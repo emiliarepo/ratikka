@@ -1,4 +1,4 @@
-import {frame} from './mesh.js'
+import {frame} from './frame.js'
 import {length} from './profile.js'
 
 // Intersect the actual path segments with a deck station plane. Start near
@@ -18,6 +18,7 @@ function railHeight(route,guess,p,dir) {
 
 export function fitBridges(bridges,routes) {
   return bridges.map(b=>{
+    if(b.heights)return b
     const n=Math.ceil(length(b)*4)
     const heights=Array.from({length:n+1},(_,i)=>{
       const f=i/n,p=frame(b,f*length(b))

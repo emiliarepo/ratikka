@@ -1,5 +1,6 @@
 """Rebuild RATIKKA locally from attributable sources. All outputs stay outside Git."""
 import argparse
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -39,8 +40,13 @@ def inputs(args):
 
 def extras():
     python('-m', 'compiler.cartography')
+    python('-m', 'compiler.piers', '--output', 'web/city/piers.rc')
     python('sources/fronts/extract.py', '--city', 'web/city')
     shutil.copyfile(CACHE / 'fronts/fronts.json', CITY / 'fronts.json')
+    source = CITY/'city.json'
+    meta = json.loads(source.read_text())
+    meta['extras'] = ['piers.rc']
+    source.write_text(json.dumps(meta, separators=(',', ':'), ensure_ascii=False))
 
 
 def main():

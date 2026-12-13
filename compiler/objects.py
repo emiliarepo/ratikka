@@ -103,6 +103,9 @@ class Buildings:
         if n>0:
             a = f.get('mesh_start')
             mesh=tri[a:a+n]
+            from .secondary import SAUNA, sauna_mesh
+            if f.id==SAUNA:
+                mesh=sauna_mesh(f,mesh)
             base = float(mesh[:,:,1].min())
             top = float(mesh[:,:,1].max())
         else:

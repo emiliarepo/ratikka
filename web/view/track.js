@@ -14,42 +14,18 @@ const railFinish=porcelain()
 
 // The 1,000 mm gauge is between the inside running faces. The inset flangeway
 // and its inner check lip are separate from the reflective head.
-function pair(batch,a,b,detailed=true){
+function pair(batch,a,b){
   for(const s of [-1,1]){
     const f=(l,r,y,c,h=y)=>batch.stripe(a,b,s*l,s*r,y,c,h)
-    if(detailed){
-      f(.413,.468,-.013,0x64564c)
-      f(.468,.5,-.011,0x211d1e)
-      f(.5,.51,-.008,0x7e736d,.001)
-      f(.51,.559,.001,0xb7bdbe)
-      f(.559,.567,.001,0x8c9393,-.008)
-      f(.567,.612,-.011,0x473e38)
-      f(.413,.413,-.014,0x5e4d44,-.086)
-      f(.612,.612,-.086,0x5b4b42,-.011)
-    }else{
-      f(.43,.612,-.012,0x443c38)
-      f(.494,.566,.001,0xa6a7a4)
-    }
+    f(.413,.468,-.013,0x64564c)
+    f(.468,.5,-.011,0x211d1e)
+    f(.5,.51,-.008,0x7e736d,.001)
+    f(.51,.559,.001,0xb7bdbe)
+    f(.559,.567,.001,0x8c9393,-.008)
+    f(.567,.612,-.011,0x473e38)
+    f(.413,.413,-.014,0x5e4d44,-.086)
+    f(.612,.612,-.086,0x5b4b42,-.011)
   }
-}
-
-function tangent(list,i){
-  const [x,y,z]=list[i],prev=list[Math.max(0,i-1)],next=list[Math.min(i+1,list.length-1)]
-  const d=Math.hypot(next[0]-prev[0],next[2]-prev[2])||1
-  return {x,y,z,tx:(next[0]-prev[0])/d,tz:(next[2]-prev[2])/d}
-}
-export function sideRails(tile,level){
-  if(level>1||!tile.rails.length)return null
-  const mesh=new Batch()
-  for(const [id,pts] of tile.rails){
-    let a=tangent(pts,0)
-    for(let i=1;i<pts.length;i++){
-      const b=tangent(pts,i)
-      pair(mesh,a,b,false)
-      a=b
-    }
-  }
-  return mesh.mesh(railFinish,'junctions')
 }
 
 function platformMesh(d){
@@ -173,8 +149,9 @@ export function createTrack(routes,paths,schedule){
   while(start<fwd.length){
     const end=Math.min(fwd.length,start+285)
     const m=new Batch(),lamps=new Batch(),mid=fwd.pose(.5*(start+end))
-    for(let s=Math.floor(start/35)*35+17.5;s<end;s+=35){
-      if(s<start)continue
+    for(let nominal=Math.floor(start/35)*35+17.5;nominal<end;nominal+=35){
+      if(nominal<start||paths.supports?.[nominal]===null)continue
+      const s=paths.supports?.[nominal]??nominal
       const p=fwd.pose(s),b=nearest(p)
       const dx=b?-(b.x-p.x)*p.tz+(b.z-p.z)*p.tx:0
       const width=b?.distance??0
@@ -199,7 +176,7 @@ export function createTrack(routes,paths,schedule){
           m.wire(xyz(p,-24,8.05),xyz(p,0,6.19),.018,iron)
           m.wire(xyz(p,0,6.19),xyz(p,24,8.05),.018,iron)
         }else{
-          const lateral=s/35%2<1?l:r
+          const lateral=nominal/35%2<1?l:r
           supportingPole(m,lamps,p,lateral,0,'street')
           poleMap.push(xyz(p,lateral))
           m.beam(xyz(p,lateral,6.26),xyz(p,0,6.17),.058,.061,collar)

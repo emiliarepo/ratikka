@@ -7,14 +7,14 @@ from scipy.ndimage import distance_transform_edt
 from shapely import box
 
 from .geo import T
-from .layout import ROAD, ROADSETTS, PAVE, STONE, SETT, CURB, CYCLE, TRAM, GRASS
+from .layout import ROAD, ROADSETTS, PAVE, STONE, SETT, CURB, CYCLE, TRAM, GRASS, ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD
 from .objects import encode
 from .space import burned, paint
 
 # Odd subdivision keeps one scanline sample exactly on each RC texel centre.
 _STEPS = 33
-_ROADS = (ROAD, ROADSETTS)
-_WALKS = (PAVE, STONE, SETT, CURB)
+_ROADS = (ROAD, ROADSETTS, CAST_ROAD)
+_WALKS = (PAVE, STONE, SETT, CURB, ASPHALT_WALK)
 
 
 def _scan(space, x, z, factor, n, vertical):
@@ -29,7 +29,7 @@ def _scan(space, x, z, factor, n, vertical):
     if beds:
         bed = burned(beds,shape,transform)
         keep = np.ones(256,dtype=bool)
-        keep[[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE]] = False
+        keep[[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_WALK,ASPHALT_CYCLE,CAST_ROAD]] = False
         data[(bed>0) & keep[data]] = TRAM
         # Same column convention as Space.textures' island override.
         if not (x+T<1800 or x>2800 or z+T<-920 or z>-570):
