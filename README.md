@@ -22,3 +22,5 @@ Read the [renderer evaluation](docs/engines.md), [baseline](docs/baseline.md), [
 Unofficial and independent of HSL, the City of Helsinki and the manufacturers. Respect the source terms in the linked documentation. This repository contains code and source inventories. The reference game and the raw data remain separate.
 
 For the line 12 build, also acquire [regional terrain and streets](docs/ground.md), [physical rails](docs/rails.md) and [selected landmark textures](docs/textured.md).
+
+[Compile a city and inspect the file format](docs/city.md) · [Open the native Metal viewer](docs/godot.md) · [Inspect orthophotos](docs/aerial.md) · [Review Espoo and HSY samples](docs/region.md)
