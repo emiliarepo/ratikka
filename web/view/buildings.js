@@ -1,3 +1,5 @@
+import {replacedIds as tori} from '../landmarks/tori/index.js'
+import {replacedIds as ateneum} from '../landmarks/ateneum/index.js'
 import {alignSashes,sashFlag} from '../kivitalo/survey.js'
 import {replacedIds as metro} from '../core/vuorikatu.js'
 import * as T from 'three'
@@ -260,7 +262,7 @@ function material(weather){
   return mat
 }
 
-const isSpecial=b=>replacedIds.includes(b.id)||ympyra.includes(b.id)||metro.includes(b.id)||b.landmark==='paanu'
+const isSpecial=b=>replacedIds.includes(b.id)||ympyra.includes(b.id)||metro.includes(b.id)||ateneum.includes(b.id)||tori.includes(b.id)||b.landmark==='paanu'
 function fillBuilding(b,cx,cz,dst,slot){
   const sash=sashFlag(b)
   const a=b.tri
