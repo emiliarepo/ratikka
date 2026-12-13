@@ -1,0 +1,69 @@
+"""Loopback-only test server and hardware browser harness for both RATIKKA builds."""
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import os
+from pathlib import Path
+from threading import Thread
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / ".local" / "captures"
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        if self.command == "GET" and str(args[1]) not in {"200","304"}:
+            print(fmt % args)
+
+@contextmanager
+def serve(root):
+    ThreadingHTTPServer.request_queue_size=128
+    handler = partial(Quiet, directory=str(root))
+    with ThreadingHTTPServer(("127.0.0.1",0), handler) as server:
+        worker=Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
+            worker.join()
+
+@contextmanager
+def chromium():
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chromium", headless=True,
+            args=["--enable-gpu","--use-angle=metal"] if os.uname().sysname=='Darwin' else ['--enable-gpu'])
+        try:
+            yield browser
+        finally:
+            browser.close()
+
+def hardware(page):
+    return page.evaluate("""() => {
+        const c = document.createElement('canvas'), gl = c.getContext('webgl2');
+        if(!gl) return {renderer:'WebGL2 unavailable'};
+        const ext=gl.getExtension('WEBGL_debug_renderer_info'), renderer=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        return {renderer,ua:navigator.userAgent};
+    }""")
+
+def meter(page):
+    page.add_init_script("""(() => {
+        window.__frames = []; window.__long = [];
+        new PerformanceObserver(e => {for (const v of e.getEntries()) __long.push([v.startTime,v.duration])}).observe({type:'longtask'});
+        function frame(time) { __frames.push(time);requestAnimationFrame(frame) } requestAnimationFrame(frame)
+    })()""")
+
+def measure(page, seconds=12):
+    values=page.evaluate("""async duration=>{
+        __frames=[];__long=[];
+        const start=performance.now();
+        await new Promise(resolve=>{function tick(){if(performance.now()-start>=duration)resolve();else requestAnimationFrame(tick)}tick()});
+        return {frames:__frames,long:__long};
+    }""",seconds*1000)
+    frames=values['frames']
+    spans=sorted(b-a for a,b in zip(frames,frames[1:]))
+    if not spans:
+        raise RuntimeError("no frame intervals captured")
+    result={f"p{q}Ms":round(spans[int((len(spans)-1)*q/100)],2) for q in (50,95,99,100)}
+    return {**result,"samples":len(spans),"fps":round(1000*len(spans)/sum(spans),2),"longTasks":len(values['long']),"over33ms":sum(i>33.4 for i in spans),"longestTasks":sorted(values['long'],key=lambda x:-x[1])[:5]}
