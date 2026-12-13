@@ -1,4 +1,4 @@
-const {app, BrowserWindow, Menu, protocol, session} = require('electron')
+const {app, shell, BrowserWindow, Menu, protocol, session} = require('electron')
 const {readFile} = require('node:fs/promises')
 const path = require('node:path')
 const {files, policy} = require('./assets.json')
@@ -14,7 +14,7 @@ const credits = root + 'data.html'
 const types = {
   '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
   '.json':'application/json', '.webp':'image/webp', '.svg':'image/svg+xml',
-  '.ttf':'font/ttf', '.txt':'text/plain', '.glb':'model/gltf-binary'
+  '.mp3':'audio/mpeg', '.ttf':'font/ttf', '.txt':'text/plain', '.glb':'model/gltf-binary'
 }
 
 function local(url) {
@@ -65,6 +65,9 @@ async function start(test = false) {
     })
     wc.on('will-redirect', event => event.preventDefault())
     wc.setWindowOpenHandler(({url}) => {
+      if (!parent && !test && url === 'https://github.com/emiliarepo/ratikka') {
+        shell.openExternal(url).catch(() => {})
+      }
       if (!parent && url === credits) {
         const child = create(win)
         child.loadURL(credits).catch(() => { if (!child.isDestroyed()) child.close() })

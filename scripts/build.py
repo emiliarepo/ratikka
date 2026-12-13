@@ -73,6 +73,10 @@ def main():
             python('-m', 'compiler.bake')
     extras()
     python('-m', 'compiler.validate')
+    if shutil.which('ffmpeg') and shutil.which('ffprobe'):
+        python('score/install.py')
+    else:
+        print('FFmpeg unavailable. The score is optional for local builds.')
     if args.mac:
         run('native/macos/build.sh')
 

@@ -19,7 +19,10 @@ export class Controls{
     this.canvas.addEventListener('pointerleave',this.desk.leave)
     this.mouse=new MouseLook(this.canvas,
       ()=>app.playing&&!app.stage.lens.free&&app.game.walking,
-      (dx,dy)=>this.look(dx,dy,.0024),()=>this.clear())
+      (dx,dy)=>this.look(dx,dy,.0024),()=>{
+        this.releasedAt=performance.now()
+        app.open('pause')
+      })
     this.touch=el('touch')
     this.keys={}
     this.pointers=new Map()
@@ -78,8 +81,8 @@ export class Controls{
       if(a.playing&&(commands[c]||move.includes(c)))e.preventDefault()
       return
     }
-    if(c==='Escape'&&(this.mouse.locked||this.mouse.pending)){
-      this.clear()
+    if(c==='Escape'&&a.pages.type==='pause'&&performance.now()-this.releasedAt<135){
+      // Some engines also deliver the unlock keystroke after pointerlockchange.
       e.preventDefault()
       return
     }
@@ -93,7 +96,7 @@ export class Controls{
     }
     if(!a.playing){
       if(a.pages.type){
-        if(c==='Escape'||(c==='KeyM'&&a.pages.type==='map'&&!e.target.matches('select,input'))){
+        if(c==='Escape'||(c==='KeyP'&&a.pages.type==='pause')||(c==='KeyM'&&a.pages.type==='map'&&!e.target.matches('select,input'))){
           a.back();e.preventDefault()
         }
       }else if(a.title.key(c))e.preventDefault()

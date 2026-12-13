@@ -27,3 +27,5 @@
 - Updated the mock vehicle in the ride-jump regression. Added a silent vehicle change case, reran both directions and verified all 43 Node tests.
 - Integrated [sunset and sea](afterglow.md), more atmospheric shade, leaf transmission, [reflected streets and glass](rainlight.md), [depth effects and local lamps](optics.md). The web game and the Mac build now share the effects.
 - [Compared](renderers.md) actual moving WebGL, Rust and Godot frames with the same sun, camera and geometry. The owner selected Three.js and WebGL 2 for production. Return to Rust for a concrete future graphics need. Keep separate [Windows and Linux packaging](desktop.md) possible.
+- Composed the 7 min 42 s score and integrated it with real audio-time scheduling, optional in-game music and an interactive title soundtrack. Validated decoding, mixer levels, pause and mute across Chromium, WebKit and simulated touch.
+- Moved line and destination controls out of the map corner and into a persistent selector with a network directory. Checked desktop, portrait and landscape. Pointer release now opens pause. P resumes as well as pauses. WebKit exercised the drag fallback.

@@ -90,6 +90,8 @@ def assemble(revision):
         if path == 'web/view/stage.js':
             data = data.replace(b'loadOperatorMark().catch(()=>false)', b'false')
         put(path[4:], data)
+    for name,data in SITE['soundtrack'](commit):
+        put(name,data)
     for name in SITE['VENDOR']:
         local('vendor/' + name)
     local('city/city.json')

@@ -19,6 +19,27 @@ def git(*args):
     return subprocess.check_output(['git', *args],cwd=ROOT)
 
 
+def soundtrack(revision):
+    if not git('ls-tree','--name-only',revision,'web/audio/score.js'):
+        return
+    take=ROOT/'.local/score/take.json'
+    if not take.is_file():
+        raise ValueError('Run score/install.py to prepare the original soundtrack.')
+    ledger=json.loads(take.read_bytes())
+    source=hashlib.sha256(b''.join(git('show',revision+':score/'+name)
+        for name in ('studio.py','journeys.py','render.py'))).hexdigest()
+    if ledger['composition'] != source:
+        raise ValueError('Re-render the score from the matching revision.')
+    for piece in ('menu','bay','city','night'):
+        name=piece+'.mp3'
+        file=ROOT/'web/audio/tracks'/name
+        data=file.read_bytes()
+        if (file.resolve()!=file or not data.startswith(b'ID3')
+                or hashlib.sha256(data).hexdigest()!=ledger['output'][name]):
+            raise ValueError('Unverified score asset '+name)
+        yield 'audio/tracks/'+name,data
+
+
 def assemble(destination, project, revision):
     if not re.fullmatch(r'appgprj_[A-Za-z0-9_-]+',project):
         raise ValueError('Pass the registered project ID for the private build.')
@@ -60,6 +81,8 @@ def assemble(destination, project, revision):
             if f=='web/view/stage.js':
                 data=data.replace(b'loadOperatorMark().catch(()=>false)',b'false')
             put(f[4:],data)
+        for name,data in soundtrack(commit):
+            put(name,data)
         for name in VENDOR:
             put('vendor/'+name,(ROOT/'web/vendor'/name).read_bytes())
         city=ROOT/'web/city'

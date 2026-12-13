@@ -69,6 +69,12 @@ def exercise(browser, url, profile, seconds=0):
         ready()
         report['readyMs'] = round((perf_counter()-start)*1000)
         shot('title')
+        act('about')
+        project=page.locator('#page a[href="https://github.com/emiliarepo/ratikka"]')
+        assert project.is_visible() and project.get_attribute('target')=='_blank'
+        assert 'noopener' in project.get_attribute('rel').split()
+        shot('credits')
+        act('back')
         act('settings')
         page.click('[data-tab="display"]')
         shot('graphics')

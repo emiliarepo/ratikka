@@ -16,7 +16,9 @@ export class MouseLook{
         this.hint(3200)
       }else if(this.active){
         this.active=false
-        onRelease()
+        // Browsers may consume Escape before a keydown reaches the page.
+        // An explicit exit for maps and camera changes is handled by clear().
+        if(eligible())onRelease()
         this.hint(4500)
       }
     })
@@ -27,7 +29,7 @@ export class MouseLook{
   hint(ms){this.until=performance.now()+ms}
   tip(touch){
     if(!this.eligible()||performance.now()>=this.until)return ''
-    if(this.locked)return 'Esc to release the mouse'
+    if(this.locked)return 'P to pause and release the mouse'
     if(touch)return 'Move with the left pad · drag to look'
     return 'W A S D to walk · '+(this.supported&&!this.denied?'click to look around':'drag to look around')
   }
@@ -58,6 +60,7 @@ export class MouseLook{
   }
   clear(){
     this.click=this.pending=null
+    this.active=false
     if(this.locked)document.exitPointerLock()
   }
 }

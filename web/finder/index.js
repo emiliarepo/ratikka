@@ -1,3 +1,4 @@
+import {lineBar,connections} from '../linjat/index.js'
 import {catalogue,vehicles,search,landing,rideOptions} from './model.js'
 import {clock} from '../core/route.js'
 import {icon,el} from '../ui/art.js'
@@ -21,39 +22,32 @@ export class Finder{
     this.selected=null
     this.cars=vehicles(this.directions,g)
     page.innerHTML=header+`
-      <div class="finder-tools">
-        <div class="drop"><input type="search" id="find-place" autocomplete="off" aria-label="Find a stop or tram" placeholder="Stop, code, line or tram number"></div>
-        <div class="finder-filters">
+      <div id="route-bar"></div><div class="finder-tools">
+        <div class="drop"><input type="search" id="find-place" autocomplete="off" aria-label="Find a stop or tram" placeholder="Stop, code, line or tram"></div>
           <div class="drop"><select id="find-kind" aria-label="Result type">
             <option value="">All</option><option value="stop">Stops</option><option value="tram">Trams</option>
           </select>${icon('down')}</div>
-          <div class="drop"><select id="find-dir" aria-label="Line and direction">
-            <option value="">All directions</option>
-          </select>${icon('down')}</div>
-        </div>
         <div class="finder-links">
           <button id="find-me">${icon('pin')}<span id="here"></span></button>
           ${this.previous?'<button id="find-return">'+icon('reset')+'Previous location</button>':''}
         </div>
       </div>
       <div class="scroll" id="find-list"></div>
+      <div id="stop-lines"></div>
       <footer id="find-detail" aria-live="polite"></footer>`
     screen.className='mapped'
     el('atlas').hidden=false
-    const input=el('find-place'),dir=el('find-dir')
-    for(const d of this.directions)dir.add(new Option(direction(d)+(d.ride?' · Playable':' · Map only'),d.key))
+    const input=el('find-place')
+    this.filter=null
+    this.bar(this.directions.find(d=>d.key===g.key))
     input.oninput=()=>this.list()
     input.onkeydown=e=>{
       if(e.key==='Enter'&&!e.isComposing)el('find-list').querySelector('button')?.click()
     }
     el('find-kind').onchange=()=>this.list()
-    dir.onchange=()=>{
-      const d=this.directions.find(d=>d.key===dir.value)
-      map.line(d?.line??'all',d?.key)
-      this.list()
-    }
     el('find-me').onclick=()=>{
-      dir.value=''
+      this.filter=null
+      this.bar(this.directions.find(d=>d.key===g.key))
       map.show({key:g.key,frame:'local',point:g.pose})
       this.list()
     }
@@ -62,17 +56,26 @@ export class Finder{
     this.list()
     this.pages.update()
   }
+  bar(current){
+    lineBar(el('route-bar'),this.directions,current,d=>{
+      this.filter=d
+      this.bar(d)
+      this.pages.map.line(d?.line??'all',d?.key)
+      this.list()
+      el('find-dir').focus({preventScroll:true})
+    },true)
+  }
   list(){
     this.selected=null
     const kind=el('find-kind').value
     const rows=search(kind==='tram'?this.cars:kind==='stop'?this.stops:[...this.cars,...this.stops],
-      el('find-place').value,el('find-dir').value,this.g.pose)
+      el('find-place').value,this.filter?.key,this.g.pose)
     const list=el('find-list')
     list.replaceChildren()
     list.scrollTop=0
     this.pages.map.mark(null)
-    el('find-detail').innerHTML='<p>Ride line '+[...new Set(this.directions.filter(d=>d.ride).map(d=>d.line))].join(', ')+
-      ' · Walk near stops in the detailed city</p>'
+    el('stop-lines').replaceChildren()
+    el('find-detail').innerHTML='<p>Walking is available on safe ground in the detailed city.</p>'
     if(!rows.length)list.textContent='No matches. Try another direction or a stop code.'
     let last
     for(const row of rows){
@@ -107,10 +110,19 @@ export class Finder{
     button??=id&&[...el('find-list').children].find(b=>b.dataset.id===id)
     button?.setAttribute('aria-pressed','true')
     button?.scrollIntoView({block:'nearest'})
+    if(row.dir)this.bar(row.dir)
     map.mark(row)
     const label=row.entry?'Board tram '+row.number:'Walk here'
     detail.innerHTML='<strong>'+esc(title(row))+'</strong><p></p><button class="confirm" disabled>'+label+icon('arrow')+'</button>'
     const status=detail.querySelector('p'),go=detail.querySelector('button')
+    const shared=connections(this.directions,row,d=>{
+      this.filter=d
+      this.bar(d)
+      this.list()
+      this.pick(d.stops.find(s=>s.code===row.code))
+      el('find-dir').focus({preventScroll:true})
+    })
+    el('stop-lines').replaceChildren(...(shared?[shared]:[]))
     status.textContent='Checking the ground…'
     let point
     if(!row.entry){

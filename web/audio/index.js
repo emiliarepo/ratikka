@@ -214,15 +214,27 @@ export function createSoundscape() {
         hit(car, hz, level, tail);
       }
     }
-    return { frame, bell };
+    return { frame, bell, quiet() { glide(master.gain, 0, .058); } };
   }
 
   let state = {};
+  function context() {
+    if (closed) return;
+    return ctx ??= new AudioContext();
+  }
   return {
+    context,
+    menu() {
+      paused = false;
+      previous = undefined;
+      mix?.quiet();
+      state = {muted:true};
+      return ctx?.resume();
+    },
     async start() {
       if (closed) return;
-      if (!ctx) {
-        ctx = new AudioContext();
+      context();
+      if (!mix) {
         mix = build(ctx);
         mix.frame(state);
       }

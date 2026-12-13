@@ -85,36 +85,10 @@ export function gestures(canvas,view,changed,pick,fit){
   return {stop,step(f){stop();zoom(f);changed()}}
 }
 
-export function controls(root,network,onLine,step,fit,routes){
+export function controls(root,step,fit){
   const panel=document.createElement('div')
   panel.style.cssText='position:absolute;bottom:14px;right:14px;display:flex;align-items:end;gap:8px;color:#102e32'
   const style='background:#fffdf7f7;border:1px solid #163b3825;border-radius:12px;box-shadow:0 2px 6px #1435381a;'
-  const selector=document.createElement('label')
-  selector.style.cssText=style+'position:relative;display:flex;align-items:center;height:38px;padding:0 12px;gap:8px;font:700 13px Manrope,sans-serif;'
-  const label=document.createElement('span'),select=document.createElement('select')
-  select.setAttribute('aria-label','Näytettävät raitiolinjat')
-  select.style.cssText='position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer'
-  const playable=new Set(Object.values(routes).map(r=>r.line))
-  for(const id of playable)select.add(new Option('Linja '+id+' · Ajettava',id))
-  select.add(new Option('Linjasto','all'))
-  const group=document.createElement('optgroup')
-  group.label='Vain kartalla'
-  for(const id of network.lines){
-    if(playable.has(id))continue
-    const r=network.get(id)[0]
-    group.append(new Option(id+' · '+r.stops[0][1]+' – '+r.headsign,id))
-  }
-  select.append(group)
-  select.onchange=()=>{set(select.value);onLine(select.value)}
-  select.onfocus=()=>selector.style.outline='2px solid #007055'
-  select.onblur=()=>selector.style.outline=''
-  function set(id){
-    select.value=id
-    label.textContent=playable.has(id)?'Linja '+id:id==='all'?'Linjasto':id+' · Vain kartalla'
-  }
-  set([...playable][0])
-  selector.append(label,document.createTextNode('⌄'),select)
-  if(network.lines.length)panel.append(selector)
   const buttons=document.createElement('div')
   buttons.style.cssText=style+'display:grid;overflow:hidden'
   const actions=[
@@ -124,7 +98,7 @@ export function controls(root,network,onLine,step,fit,routes){
   ]
   for(const [name,path,action] of actions){
     const b=document.createElement('button')
-    b.style.cssText='display:grid;place-items:center;width:40px;height:40px;color:inherit;background:transparent;border:0;padding:0;cursor:pointer;'+
+    b.style.cssText='display:grid;place-items:center;width:44px;height:44px;color:inherit;background:transparent;border:0;padding:0;cursor:pointer;'+
       (buttons.childElementCount?'border-top:1px solid #102e321a':'')
     b.title=name;b.setAttribute('aria-label',name);b.type='button'
     b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'
@@ -132,5 +106,4 @@ export function controls(root,network,onLine,step,fit,routes){
     buttons.append(b)
   }
   panel.append(buttons);root.append(panel)
-  return set
 }

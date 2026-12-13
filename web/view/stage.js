@@ -158,11 +158,12 @@ export async function makeStage(canvas,settings,progress){
       }else distance=Math.hypot(game.pose.x-p.x,game.pose.z-p.z)
       const t=game.walking?close?.entry:game.train
       const route=close?.train.route??game.route
+      ctx.watery=wet?.83:.04
       sound.update({...ctx,dt:step,view:game.walking?'walk':game.view==='cab'?'cab':
         game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t?.traction||0,
         brake:t?.brake||0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
         bridge:!!(t&&route.bridgeAt(t.s)),walking:game.pace,distance,
-        volume:settings.volume,muted:settings.muted,watery:wet?.83:.04,city:p.x<670?.93:p.x>4100?.48:.23})
+        volume:settings.volume*(settings.effects??1),muted:settings.muted,watery:wet?.83:.04,city:p.x<670?.93:p.x>4100?.48:.23})
     }
   }
   resize()

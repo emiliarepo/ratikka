@@ -9,7 +9,7 @@ final class BundleHandler: NSObject, WKURLSchemeHandler {
     private let mime = [
         "js": "text/javascript", "mjs": "text/javascript", "json": "application/json",
         "html": "text/html", "css": "text/css", "svg": "image/svg+xml",
-        "png": "image/png", "webp": "image/webp", "woff2": "font/woff2", "ttf": "font/ttf",
+        "mp3": "audio/mpeg", "png": "image/png", "webp": "image/webp", "woff2": "font/woff2", "ttf": "font/ttf",
         "wasm": "application/wasm", "glb": "model/gltf-binary", "gz": "application/gzip",
         "rc": "application/octet-stream"
     ]
@@ -60,7 +60,7 @@ final class Launcher: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         if !testing { menus() }
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(BundleHandler(), forURLScheme: "ratikka")
-        config.mediaTypesRequiringUserActionForPlayback = .all
+        config.mediaTypesRequiringUserActionForPlayback = testing ? .all : []
         if testing {
             config.websiteDataStore = .nonPersistent()
             config.preferences.inactiveSchedulingPolicy = .none
@@ -136,6 +136,10 @@ final class Launcher: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 NSWorkspace.shared.open(URL(string: "https://ratikka-helsinki.emialis.chatgpt.site/data.html")!)
                 return decisionHandler(.cancel)
             }
+            if link.absoluteString == "https://github.com/emiliarepo/ratikka" {
+                if !testing { NSWorkspace.shared.open(link) }
+                return decisionHandler(.cancel)
+            }
             if link.scheme == "https", let host = link.host,
                ["creativecommons.org", "www.openstreetmap.org", "opendatacommons.org"].contains(host) {
                 NSWorkspace.shared.open(link)
@@ -176,6 +180,10 @@ final class Launcher: NSObject, NSApplicationDelegate, WKNavigationDelegate {
           const app=window.ratikka, stage=app.stage, g=app.game
           app.setting('muted', true)
           const tap = s => document.querySelector(s).click()
+          tap('[data-do="about"]')
+          const project=document.querySelector('#page a[href="https://github.com/emiliarepo/ratikka"]')
+          check(!!project && project.target==='_blank', 'Credits link')
+          app.back()
           tap('[data-do="ride"]')
           tap('[data-do="launch"]')
           await until(() => app.playing && !app.loading)
