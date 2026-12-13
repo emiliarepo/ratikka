@@ -1,0 +1,241 @@
+import * as THREE from 'three';
+import { batch } from './geometry.js';
+import { cab } from './cab.js';
+import { fleet, logo, sign } from './finishes.js';
+import { saloon } from './saloon.js';
+import { bogie, equipment, collector } from './running.js';
+
+const dark = 0x101923,
+  black = 0x060b11,
+  steel = 0x8e9ba2,
+  metal = 0xb9c7ce;
+const sides = [-1, 1];
+function leaf(b, s, z, w, low) {
+  const { box, rod } = b;
+  box(dark, s * 1.176, 0.482, z, 0.066, 0.235, w);
+  box(dark, s * 1.176, 2.33, z, 0.066, 0.189, w);
+  for (const t of sides) box(black, s * 1.176, 1.41, z + t * (w / 2 - 0.022), 0.065, 1.733, 0.044);
+  box(black, s * 1.176, 1.153, z, 0.066, 0.056, w);
+  for (const [a, d] of [
+    [0.595, 1.129],
+    [1.178, 2.237],
+  ]) {
+    b.strip(
+      0x243b4c,
+      [
+        [s * 1.194, a, z + (s * w) / 2],
+        [s * 1.194, a, z - (s * w) / 2],
+      ],
+      [
+        [s * 1.194, d, z + (s * w) / 2],
+        [s * 1.194, d, z - (s * w) / 2],
+      ],
+      'glass',
+    );
+  }
+  if (!low) {
+    rod(metal, [1.209 * s, 1.156, z], [1.22 * s, 1.156, z], 0.05);
+    rod(0x75edaf, [1.22 * s, 1.156, z], [1.225 * s, 1.156, z], 0.029, 'glow');
+    box(metal, s * 1.126, 1.156, z, 0.04, 0.027, w - 0.04);
+    box(metal, s * 1.174, 0.382, z, 0.074, 0.035, w);
+  }
+}
+export function body(section, i, last, finishes, low, classic, doors, collectors) {
+  const rear = i === last,
+    end = i === 0 || rear;
+  const root = new THREE.Group();
+  section.group.add(root);
+  if (rear) root.rotation.y = Math.PI;
+  const b = batch(root, finishes),
+    { box, strip, rod } = b;
+  const paint = classic ? 0x00855e : 0x00bfc7,
+    white = classic ? 0xffdc75 : 0xf2f5f4;
+  const tip = -section.length / 2,
+    a = tip + (end ? 1.84 : 0.39),
+    h = -tip - 0.39;
+  const mid = (a + h) / 2,
+    d = h - a;
+  const openings = {},
+    rows = {};
+  if (end) cab(b, tip, white, low, rear, classic);
+  box(0x343f49, 0, 0.286, mid, 2.296, 0.135, d);
+  box(dark, 0, 2.831, mid, 2.315, 0.25, d);
+  equipment(b, a, h, low);
+  const wheels = end ? [tip + 4.681] : classic ? [-2.13, 2.13] : i === 2 ? [] : [0];
+  for (const p of wheels) bogie(b, p, low);
+  if (end && (!classic || !rear)) {
+    box(dark, 0, 3.467, tip + 3.46, 1.045, 0.079, 1.229);
+    if (!low || !rear) collectors.push(collector(root, finishes, tip + 3.817, rear));
+  }
+  for (const s of sides) {
+    const moves = s === (rear ? -1 : 1);
+    const single = { z: tip + 2.344, width: 0.904, single: true };
+    const double = { z: tip + 7.147, width: 1.524 };
+    openings[s] =
+      classic && !moves
+        ? []
+        : end
+          ? [single, double]
+          : i === 2 || classic
+            ? [{ z: classic ? 0 : -s * 0.754, width: 1.53 }]
+            : [];
+    rows[s] = end
+      ? [3.316, 4.122, 5.246, 6.052].map((p, j) => [tip + p, j % 2 ? -1 : 1])
+      : classic
+        ? [-3.56, -2.75, -1.89, -1.105, 1.105, 1.89, 2.75, 3.56].map((p, j) => [p, j % 2 ? -1 : 1])
+        : i === 2
+          ? [[s * 1.977, s]]
+          : [
+              [-1.69, 1],
+              [-0.889, -1],
+              [0.889, 1],
+              [1.69, -1],
+            ];
+    const side = (color, x, y, z, w, l, uv) =>
+      strip(
+        color,
+        [
+          [s * x, y, z + (s * l) / 2],
+          [s * x, y, z - (s * l) / 2],
+        ],
+        [
+          [s * x, y + w, z + (s * l) / 2],
+          [s * x, y + w, z - (s * l) / 2],
+        ],
+        'print',
+        uv,
+      );
+    box(dark, s * 1.165, 2.577, mid, 0.083, 0.32, d);
+    box(paint, s * 1.166, 2.805, mid, 0.082, 0.142, d);
+    box(white, s * 1.159, 3.113, mid, 0.093, 0.48, d);
+    box(metal, s * 1.12, 3.382, mid, 0.107, 0.067, d);
+    if (!low)
+      for (let j = 0; j < 5; j++)
+        box(j === 0 ? dark : steel, s * 1.209, 2.925 + j * 0.076, mid, 0.014, 0.026, d - 0.035);
+    if (end) {
+      strip(
+        white,
+        [
+          [s * 1.211, 2.735, a],
+          [s * 1.211, 2.735, tip + 4.078],
+        ],
+        [
+          [s * 1.211, 2.878, a],
+          [s * 1.211, 2.878, tip + 4.64],
+        ],
+      );
+      box(dark, s * 1.173, 2.096, tip + 3.672, 0.056, 0.321, 1.456);
+      side(0xffffff, 1.214, 1.948, tip + 3.672, 0.297, 1.43, sign);
+    }
+    function wall(start, stop) {
+      const l = stop - start,
+        z = (start + stop) / 2;
+      if (l < 0.005) return;
+      box(paint, s * 1.153, 0.841, z, 0.108, 0.577, l);
+      strip(
+        paint,
+        [
+          [s * 1.134, 0.164, start],
+          [s * 1.134, 0.164, stop],
+        ],
+        [
+          [s * 1.207, 0.557, start],
+          [s * 1.207, 0.557, stop],
+        ],
+      );
+      box(dark, s * 1.159, 1.147, z, 0.095, 0.044, l);
+      box(dark, s * 1.16, 2.396, z, 0.093, 0.062, l);
+      box(0xb7c4c9, s * 1.207, 2.415, z, 0.008, 0.015, l);
+      if (!low) box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
+      const n = Math.max(1, Math.round(l / 1.53));
+      for (let j = 0; j <= n; j++) {
+        const p = start + 0.027 + ((l - 0.054) * j) / n;
+        box(dark, s * 1.16, 1.766, p, 0.089, 1.218, 0.054);
+      }
+      strip(
+        0x1b3746,
+        [
+          [s * 1.188, 1.167, z + (s * l) / 2],
+          [s * 1.188, 1.167, z - (s * l) / 2],
+        ],
+        [
+          [s * 1.188, 2.367, z + (s * l) / 2],
+          [s * 1.188, 2.367, z - (s * l) / 2],
+        ],
+        'glass',
+      );
+      if (!low && l > 0.28) {
+        box(0xfc8a26, s * 1.216, 0.581, start + 0.156, 0.016, 0.034, 0.113, 'glow');
+        for (let j = 0; j < Math.floor(l / 1.4); j++) {
+          const p = start + 0.635 + j * 1.4;
+          if (end && p < tip + 4.3) continue;
+          box(0x30868a, s * 1.209, 0.889, p, 0.006, 0.136, 0.196);
+          box(paint, s * 1.213, 0.889, p, 0.006, 0.126, 0.184);
+          box(steel, s * 1.22, 0.912, p, 0.012, 0.017, 0.041);
+        }
+      }
+    }
+    let prev = a;
+    const tracks = {};
+    for (const door of openings[s]) {
+      const { z, width, single } = door;
+      wall(prev, z - width / 2);
+      prev = z + width / 2;
+      box(0xffd871, s * 1.15, 0.345, z, 0.121, 0.023, width);
+      for (const t of single ? [1] : sides) {
+        const w = single ? width : width / 2;
+        const p = z + (single ? 0 : (t * w) / 2);
+        if (!low) {
+          const key = single ? 0 : t;
+          if (!tracks[key]) {
+            const g = new THREE.Group();
+            root.add(g);
+            tracks[key] = { g, b: batch(g, finishes) };
+            const side = rear ? -s : s;
+            g.name = side === -1 ? 'left-leaf' : 'right-leaf';
+            doors.push({ g, s, side, t, travel: w + 0.03 });
+          }
+          leaf(tracks[key].b, s, p, w, low);
+        } else leaf(b, s, p, w, low);
+      }
+    }
+    Object.values(tracks).forEach((track) => track.b.finish());
+    wall(prev, h);
+    if (end) {
+      if (!low) {
+        rod(dark, [s * 1.18, 2.54, tip + 3.139], [s * 1.256, 2.54, tip + 3.139], 0.066);
+        for (let j = 0; j < 7; j++) {
+          const y = 1.365 + 0.217 * j;
+          rod(metal, [s * 1.193, y, tip + 4.297], [s * 1.202, y, tip + 4.297], 0.019);
+        }
+      }
+      const f = tip + 2.795;
+      const start = openings[s].length ? f : a;
+      // The white sweep tapers continuously into the turquoise lower skirt.
+      const curve = (y) => tip + 3.293 + 1.009 * Math.sqrt(Math.max(0, 1 - (1.14 - y) ** 2));
+      for (let j = 0; j < 16; j++) {
+        const row = (k) => {
+          const y = 0.164 + (0.967 * k) / 16,
+            x = s * (1.211 - Math.max(0, 0.554 - y) * 0.185);
+          return [
+            [x, y, start],
+            [x, y, curve(y)],
+          ];
+        };
+        strip(white, row(j), row(j + 1));
+      }
+      side(0xffffff, 1.217, 0.957, tip + 3.108, 0.152, 0.298, fleet);
+      side(0xffffff, 1.218, 0.703, tip + 4.973, 0.295, 0.548, logo);
+    }
+    for (const p of wheels) {
+      box(dark, s * 1.211, 0.522, p, 0.023, 0.064, 2.409);
+      if (!low) {
+        box(steel, s * 1.199, 0.443, p, 0.021, 0.029, 2.265);
+        for (const t of sides) box(dark, s * 1.171, 0.337, p + t * 1.183, 0.032, 0.324, 0.02, 'paint', 0);
+      }
+    }
+    for (const p of end ? [h - 0.03] : [a + 0.03, h - 0.03]) box(dark, s * 1.165, 1.75, p, 0.098, 3.142, 0.059);
+  }
+  if (!low) saloon(b, a, h, rows, openings, classic);
+  b.finish();
+}
