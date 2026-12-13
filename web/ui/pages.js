@@ -1,3 +1,4 @@
+import {Finder} from '../finder/index.js'
 import {el,button,icon,write,badge,fields} from './art.js'
 import {clock,clamp,mod} from '../core/route.js'
 import {helsinkiTime,other} from '../core/session.js'
@@ -40,12 +41,16 @@ export class Pages{
     this.form={mode:'drive',key:'12-0',index:0,point:null,number:638,time:17*3600+32*60,real:false}
     this.tab='world'
     const {meta,routes,network}=this.stage
-    this.map=createMap(el('atlas'),{meta,routes,network,onPick:p=>this.pick(p),onStop:p=>this.pick(p)})
+    this.finder=new Finder(this)
+    const pick=p=>this.live?this.finder.tap(p):this.pick(p)
+    this.map=createMap(el('atlas'),{meta,routes,network,onPick:pick,onStop:pick,
+      onTram:e=>this.finder.tap({entry:e})})
     this.page.oninput=e=>this.input(e.target)
     this.page.onchange=e=>{if(e.target.type!=='range')this.change(e.target)}
   }
   show(type){
     const from=this.type
+    if(this.g.mode==='menu')this.finder.previous=null
     this.type=type
     this.screen.hidden=false
     this.screen.dataset.page=type
@@ -53,17 +58,14 @@ export class Pages{
     this.map.hide()
     el('atlas').hidden=true
     this.page.scrollTop=0
-    if(modes[type]){
+    if(type==='map'){
+      this.form.key=this.g.key
+      this.finder.open(top('City map','On the move'))
+    }else if(modes[type]){
       const f=this.form
       f.mode=type
       f.point=null
-      if(type==='map'){
-        const {key,walking,train,pose}=this.g,r=this.stage.routes[key]
-        f.key=key
-        f.index=walking?(this.g.nearby(1e4)?.index??0):r.next(train.s)
-        this.picked=false
-        f.point={x:pose.x,z:pose.z}
-      }else if(from==='map'||type!==this.previous){
+      if(from==='map'||type!==this.previous){
         f.index=0
         f.key='12-0'
       }
@@ -153,8 +155,8 @@ export class Pages{
     if(!modes[this.type])return
     const live=this.live,game=this.g
     const t=live?game.clock:this.time
-    this.map.update({key:this.form.key,player:live?game.pose:null,traffic:live?game.traffic:this.stage.table.at(t),clock:t})
-    if(live)write('here',clock(t)+' · '+(game.walking?'On foot':'Artic '+game.number))
+    this.map.update({key:this.form.key,player:live?game.pose:null,traffic:live?this.finder.cars.map(c=>c.entry):this.stage.table.at(t),live,clock:t})
+    if(live)write('here',clock(t)+' · Locate me')
   }
   launch(){
     const f=this.form
@@ -226,7 +228,7 @@ export class Pages{
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
         toggle('invert','Invert vertical look',s.invert)+toggle('touch','Touch controls',s.touch)+
-        toggle('reduced','Reduce camera motion',s.reduced)+toggle('hints','Driving hints',s.hints)+
+        toggle('reduced','Reduce camera motion',s.reduced)+toggle('hints','Control hints',s.hints)+
         toggle('contrast','High contrast instruments',s.contrast),
       sound:toggle('muted','Mute audio',s.muted)+slider('volume','Master volume',0,100,1,Math.round(s.volume*100))+
         `<p class="explain">Listen for the motors under power, the bell, passing trams, door chimes and wind over the water.</p>`
@@ -246,6 +248,7 @@ export class Pages{
     this.app.setting(k,Number(n.value)/(k==='fov'?1:100))
   }
   change(n){
+    if(this.live)return
     const k=n.dataset.setting,f=this.form
     if(k){
       if(k==='real'){f.real=n.checked;this.journey('keep');return}
@@ -295,7 +298,7 @@ function help(){
     ['Journey',[['W A S D','Walk'],['Shift','Run'],['T','Wait for the next tram'],['E','Board or step out'],['K','Choose a seat'],['Q','Take the controls'],['X','Change ride speed']]],
     ['View',[['Drag','Look around'],['Scroll','Zoom'],['C','Change view'],['1 – 6','Driver, seat, aisle, chase, trackside, front'],['V','Reset the camera'],['M','City map'],['H','Hide instruments'],['Esc','Pause or go back']]]
   ]
-  return top('Controls')+`<div class="scroll guide"><p>Drag to look around. On a touchscreen use the left pad to walk, or hold the driving controls for power and braking.</p>
+  return top('Controls')+`<div class="scroll guide"><p>On foot, click the scene for mouse look and press Esc to release. You can also drag to look or turn with the left and right arrows. Press 1 for first person or 2 to follow. On a touchscreen use the left pad to walk, or hold the driving controls for power and braking.</p>
     ${list.map(([name,items])=>'<h3>'+name+'</h3>'+items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('')).join('')}
     <h3>At the stop</h3><p>Bring the tram to rest within 6.5 m of the platform marker. Open the doors to let people board. Close them fully before applying power.</p>
     <p>On foot, stand on the platform and wait for an open door. If you leave your tram parked, you can board it again.</p></div>`

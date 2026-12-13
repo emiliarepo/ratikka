@@ -1,3 +1,5 @@
+import {MouseLook} from './mouselook.js'
+import {createDesk} from '../desk/index.js'
 import {clamp} from '../core/route.js'
 import {el,icon,button} from './art.js'
 
@@ -13,6 +15,11 @@ export class Controls{
   constructor(app){
     this.app=app
     this.canvas=el('world')
+    this.desk=createDesk(app.stage,a=>app.action(a))
+    this.canvas.addEventListener('pointerleave',this.desk.leave)
+    this.mouse=new MouseLook(this.canvas,
+      ()=>app.playing&&!app.stage.lens.free&&app.game.walking,
+      (dx,dy)=>this.look(dx,dy,.0024),()=>this.clear())
     this.touch=el('touch')
     this.keys={}
     this.pointers=new Map()
@@ -23,28 +30,40 @@ export class Controls{
     window.addEventListener('keydown',e=>this.keyboard(e))
     window.addEventListener('keyup',e=>{this.keys[e.code]=false})
     for(const ev of ['pointerup','pointercancel','lostpointercapture']){
-      this.canvas.addEventListener(ev,e=>{this.pointers.delete(e.pointerId)})
+      this.canvas.addEventListener(ev,e=>{this.mouse.up(e);this.desk.up(e);this.pointers.delete(e.pointerId)})
     }
     this.canvas.onpointerdown=e=>{
       if(!app.playing)return
       this.canvas.focus({preventScroll:true})
+      if(!this.pointers.size&&this.desk.down(e))return
+      if(this.mouse.locked)return
+      this.mouse.down(e)
       this.pointers.set(e.pointerId,[e.clientX,e.clientY])
       this.canvas.setPointerCapture(e.pointerId)
     }
-    this.canvas.onpointermove=e=>this.drag(e)
+    this.canvas.onpointermove=e=>{if(app.playing&&!this.mouse.locked&&!this.desk.move(e))this.drag(e)}
     this.canvas.addEventListener('wheel',e=>{
       if(!app.playing)return
       app.stage.lens.zoom(e.deltaY*(e.deltaMode===1?20:1))
       e.preventDefault()
     },{passive:false})
     this.canvas.oncontextmenu=e=>e.preventDefault()
-    this.canvas.ondblclick=()=>{if(app.playing)app.action('reset')}
+    this.canvas.ondblclick=e=>{if(app.playing&&!this.mouse.locked&&!this.desk.double(e))app.action('reset')}
     this.touch.onpointerdown=e=>this.press(e)
     this.touch.onpointermove=e=>this.stick(e)
     for(const ev of ['pointerup','pointercancel','lostpointercapture'])this.touch.addEventListener(ev,e=>this.release(e))
     window.addEventListener('blur',()=>this.clear())
   }
   clear(){
+    this.mouse.clear()
+    this.desk.clear()
+    for(const [id,b] of this.holds){
+      b.classList.remove('pressed')
+      if(b.hasPointerCapture(id))b.releasePointerCapture(id)
+    }
+    for(const id of this.pointers.keys())if(this.canvas.hasPointerCapture(id))this.canvas.releasePointerCapture(id)
+    const g=this.app.game
+    if(g.walking)g.velocity.x=g.velocity.z=0
     this.keys={}
     this.holds.clear()
     this.pointers.clear()
@@ -55,6 +74,15 @@ export class Controls{
   keyboard(e){
     const a=this.app,c=e.code
     if(e.defaultPrevented||e.metaKey||e.ctrlKey||a.loading)return
+    if(e.repeat&&(commands[c]||!this.keys[c])){
+      if(a.playing&&(commands[c]||move.includes(c)))e.preventDefault()
+      return
+    }
+    if(c==='Escape'&&(this.mouse.locked||this.mouse.pending)){
+      this.clear()
+      e.preventDefault()
+      return
+    }
     if(c==='Tab'&&a.pages.type){
       const nodes=Array.from(el('screen').querySelectorAll('button,input,select,[tabindex="0"]')).filter(n=>n.getClientRects().length&&!n.disabled)
       if(!nodes.length)return
@@ -73,7 +101,6 @@ export class Controls{
     }
     if(e.target.matches('input,select,textarea')&&c!=='Escape')return
     if(!a.stage.lens.free&&e.target.matches('button')&&(c==='Enter'||c==='Space')&&e.target.matches(':focus-visible'))return
-    if(e.repeat&&commands[c]){e.preventDefault();return}
     const free=!!a.stage.lens.free
     this.keys[c]=true
     if((!free||['F2','Escape','KeyH'].includes(c))&&commands[c]){
@@ -81,7 +108,13 @@ export class Controls{
       e.preventDefault()
     }else if(move.includes(c)||c==='KeyR')e.preventDefault()
   }
+  look(dx,dy,scale){
+    const {sensitivity,invert}=this.app.settings
+    const k=scale*sensitivity
+    this.app.stage.lens.look(this.app.game,dx*k,dy*k*(invert?-1:1))
+  }
   drag(e){
+    this.mouse.move(e)
     const old=this.pointers.get(e.pointerId)
     if(!old||!this.app.playing)return
     const lens=this.app.stage.lens
@@ -91,8 +124,7 @@ export class Controls{
       lens.zoom((Math.hypot(p[0]-old[0],p[1]-old[1])-Math.hypot(p[0]-x,p[1]-y))*3)
     }else{
       const k=(e.pointerType==='touch'?2.16:1.55)/Math.max(300,Math.min(innerHeight,innerWidth))
-      const {sensitivity,invert}=this.app.settings
-      lens.look(this.app.stage.game,(x-old[0])*k*sensitivity,(y-old[1])*k*sensitivity*(invert?-1:1))
+      this.look(x-old[0],y-old[1],k)
     }
     this.pointers.set(e.pointerId,[x,y])
   }
@@ -131,7 +163,10 @@ export class Controls{
     this.last=key
     const t=this.touch
     t.hidden=!a.playing||!a.settings.touch||!!a.stage.lens.free||a.hidden
-    if(t.hidden)return
+    if(t.hidden){
+      for(const pointerId of this.holds.keys())this.release({pointerId})
+      return
+    }
     if(g.mode==='walk'){
       t.innerHTML=`<div id="joystick" data-hold="pad" aria-label="Walk"><i id="lever"></i></div>`
     }else if(g.mode==='drive'){
@@ -153,13 +188,16 @@ export class Controls{
     x.power=Math.max(press,opt(k.KeyW,k.ArrowUp))
     x.brake=Math.max(brake,opt(k.KeyS,k.ArrowDown))
     x.emergency=!!k.KeyF
+    this.desk.sample(x)
     x.forward=clamp(x.power-x.brake+this.my,-1,1)
     x.right=clamp(Number(!!k.KeyD)-Number(!!k.KeyA)+this.mx,-1,1)
     x.run=k.ShiftLeft||k.ShiftRight||Math.hypot(this.mx,this.my)>.89
     x.slow=k.AltLeft||k.AltRight
     x.lift=Number(!!k.KeyR)-Number(!!k.KeyF)
     const horizontal=arrows+(!g.walking&&!a.stage.lens.free?x.right:0)
-    if(horizontal)a.stage.lens.look(g,horizontal*1.72*dt*a.settings.sensitivity,0)
+    const turn=horizontal*1.72*a.settings.sensitivity
+    x.turn=g.walking&&!a.stage.lens.free?turn:0
+    if(turn&&!x.turn)a.stage.lens.look(g,turn*dt,0)
     return x
   }
 }

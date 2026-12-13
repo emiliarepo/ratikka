@@ -18,6 +18,7 @@ export class Cab{
   constructor(route,station,initial={}){
     this.route=route
     this.s=station
+    this.approach=route.first
     this.speed=0
     this.acceleration=0
     this.traction=0
@@ -75,15 +76,16 @@ export class Cab{
     if(!next && (this.brake>0||this.traction===0))this.holding=true
     this.speed=next*dir
     this.s+=dir*(next+v)*.5*dt
-    if(this.s<this.route.first || this.s>this.route.last){
-      this.s=clamp(this.s,this.route.first,this.route.last)
+    if(this.s>=this.route.first)this.approach=this.route.first
+    if(this.s<this.approach || this.s>this.route.last){
+      this.s=clamp(this.s,this.approach,this.route.last)
       this.speed=this.acceleration=0
       this.holding=true
     }
     if(this.speed!==0)this.stop=-1
   }
   save(){
-    const {s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding}=this
-    return {s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding}
+    const {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding}=this
+    return {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding}
   }
 }

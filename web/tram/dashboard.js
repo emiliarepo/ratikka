@@ -8,8 +8,8 @@ export function dashboard(parent, tip, line, destination, fleetNumber) {
   const c = panel.getContext('2d');
   const map = new THREE.CanvasTexture(panel);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.generateMipmaps = false;
-  map.minFilter = THREE.LinearFilter;
+  // Keep the CanvasTexture mip chain for the oblique wing displays.
+  map.anisotropy = 4;
   const material = new THREE.MeshBasicMaterial({ map, toneMapped: false });
   // Leave physical gaps between LCDs without extra draw calls.
   const geometry = new THREE.BufferGeometry(),
@@ -67,14 +67,14 @@ export function dashboard(parent, tip, line, destination, fleetNumber) {
     const metres = Number.isFinite(distance) ? Math.max(0, Math.round(distance)) : null;
     const minute = Number.isFinite(clock) ? Math.floor(clock / 60) % 1440 : null;
     material.color.setScalar(1 - 0.64 * night);
-    const key = [kph, effort, gap, open === 1, reverse, doorSide, minute, limit, nextStop, metres].join('|');
+    const key = [state.line, state.destination, kph, effort, gap, open === 1, reverse, doorSide, minute, limit, nextStop, metres].join('|');
     if (key === previous) return;
     previous = key;
     rect(0, 0, 1200, 224, shade);
     rect(0, 0, 400, 62, '#305773');
     rect(0, 0, 82, 62, '#d7e8f0');
-    text(line, 41, 49, 49, ink, 76, 'center');
-    text(destination, 96, 46, 41, white, 290);
+    text(state.line ?? line, 41, 49, 49, ink, 76, 'center');
+    text(state.destination ?? destination, 96, 46, 41, white, 290);
     text('SEURAAVA PYSÄKKI', 14, 98, 25, muted);
     text(nextStop || '—', 14, 151, 47, white, 372);
     rect(14, 167, 372, 2, '#597281');

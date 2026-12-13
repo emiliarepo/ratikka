@@ -32,11 +32,11 @@ The timetable snapshot used during development is the week of 14 December 2026. 
 
 | Activity | Controls |
 | --- | --- |
-| Drive | Hold W for power, S to brake, F for emergency braking. Release to coast. Space operates the doors at a platform. B rings the bell. R switches ends when stopped with the doors shut. |
+| Drive | Hold W for power, S to brake, F for emergency braking. Release to coast. Space operates the doors at a platform. B rings the bell. You can also use [the physical desk](docs/desk.md). At the final stop, start a return trip in the same car. R switches ends when stopped with the doors shut. |
 | Ride | E to board or step out through open doors. T advances to a departure near a stop. Q takes over. X changes ride speed. K accesses seating. |
-| Walk | WASD moves, Shift runs. Drag to look, use the scroll wheel to zoom, C for first or third person. |
+| Walk | WASD moves, Shift runs. Click to capture the mouse and press Escape to release it, or drag to look. Use the wheel to zoom, C for first or third person. |
 | Cameras | 1–6 choose driver, passenger, aisle, chase, trackside or forward view. V resets the camera. |
-| Journey | M opens the map for local travel. H hides controls. Escape pauses. Continue recovers the last local session. |
+| Journey | M finds stops, live trams and your previous location. Search by Finnish or Swedish name, line, destination or code. H hides controls. Escape pauses. Continue recovers the last local session. |
 | Inspect | F2 opens a survey camera. WASD moves, R and F change altitude. Shift accelerates, Alt slows down. |
 
 Touch devices have a steering pad on foot, cab controls and tap targets for transfers. The game has no telemetry or hosted saves.
@@ -47,6 +47,11 @@ Touch devices have a steering pad on foot, cab controls and tap targets for tran
 node --test tests/*.test.mjs
 .venv/bin/python -m pytest -q tests sources/hsl/test_convert.py sources/rails/test_match.py sources/fronts/test_fronts.py
 .venv/bin/python -m playwright install chromium --no-shell
+node qa/headways.mjs web --strict
+.venv/bin/python qa/stability.py
+.venv/bin/python qa/turns.py
+.venv/bin/python qa/finder.py
+.venv/bin/python qa/controls.py
 .venv/bin/python qa/play.py --profile all
 .venv/bin/python qa/play.py --measure 18
 ```

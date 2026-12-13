@@ -38,9 +38,9 @@ def hsl(city):
     tracks = {}
     for key,route in network['routes'].items():
         points = LineString(xz(route['points'])).simplify(2.)
-        stops = [[s['code'],s['name'],*xz([s['x'],s['y']]).round(2)] for s in route['stops']]
+        stops = [[s['code'],s['name'],*xz([s['x'],s['y']]).round(2),s.get('name_sv')] for s in route['stops']]
         tracks[key]=dict(line=route['line'],shape=np.asarray(points.coords).round(1).tolist(),
-                         headsign=route['headsign'],stops=stops)
+                         headsign=route['headsign'],headsign_sv=route.get('headsign_sv'),stops=stops)
     pack(OUT/'network.rc',dict(version=VERSION,routes=tracks,week=gtfs['week']))
     schedules = {r.key:gtfs['routes'][r.key] for r in city.routes}
     pack(OUT/'timetable.rc',dict(version=VERSION,week=gtfs['week'],routes=schedules))
@@ -163,11 +163,12 @@ def build(limit=None):
     city.counts['runs']=service['runs']
     from .catenary import supports
     rails=local_lines(city)
+    from .turns import terminal_paths
     poles=supports(city,rails)
     info('Adjusted supports',poles)
     stations=[f.p for f in city.platforms]
     pack(OUT/'paths.rc',dict(version=VERSION,routes={r.key:r.export()for r in city.routes},
-                             bridges=city.land.bridges,platforms=stations,supports=poles,
+                             bridges=city.land.bridges,platforms=stations,supports=poles,turns=terminal_paths(rails),
                              crossings=[f.p for f in city.crossings]))
     info('Service',service)
     spaces=Space(city)

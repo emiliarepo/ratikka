@@ -1,8 +1,9 @@
+import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {file} from '../core/files.js'
 import {Session,stopPoint} from '../core/session.js'
 import {routesFrom,mod} from '../core/route.js'
-import {Timetable} from '../core/service.js'
+import {DutyTable,dutyRoutes} from '../core/duties.js'
 import {fitBridges} from '../bridges/index.js'
 import {createSoundscape} from '../audio/index.js'
 import {createSky} from './weather.js'
@@ -33,7 +34,7 @@ export async function makeStage(canvas,settings,progress){
   ])
   if(meta.extras?.includes('piers.rc'))paths.piers=await file('piers.rc')
   paths.bridges=fitBridges(paths.bridges,paths.routes)
-  const routes=routesFrom(paths),table=new Timetable(routes,timetable)
+  const rails=routesFrom(paths),routes=dutyRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns)
   progress(.26)
   await nextPaint()
   const sky=createSky(scene,display)
@@ -44,10 +45,10 @@ export async function makeStage(canvas,settings,progress){
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
   const weatherFX=showers(scene)
-  const track=createTrack(routes,paths,table)
+  const track=createTrack(rails,paths,table)
   const fleet=new Fleet(routes)
   fleet.setRoute('12-0')
-  const life=new Neighbours(city,routes,paths)
+  const life=new Neighbours(city,rails,paths)
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,life.group)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
@@ -85,6 +86,7 @@ export async function makeStage(canvas,settings,progress){
     fleet.setRoute(game.key,game.number)
     return game.pose
   }
+  const warm=createWarmup(display,scene,camera,city,settings)
   async function prepare(options,report=()=>{},all=false){
     const gameMode=options.mode
     let pos
@@ -103,6 +105,7 @@ export async function makeStage(canvas,settings,progress){
     lens.reset()
     fleet.setRoute(game.key,game.number)
     lastMirror=false
+    await warm(gameMode==='menu')
     frame(0,{})
     await nextPaint()
   }

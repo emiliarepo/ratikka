@@ -1,9 +1,10 @@
 // Service time, roles and vehicle ownership are independent of input and rendering.
+import {stepWalker} from './stride.js'
 import {Cab,FixedClock} from './drive.js'
 import {clamp,mod} from './route.js'
 
 const DAY=86400
-export const numberFor=entry=>638+mod(Math.floor(entry.run.start/50),10)
+export const numberFor=entry=>entry.number??entry.run.number??638+mod(Math.floor(entry.run.start/50),10)
 export const other=key=>key==='12-0'?'12-1':'12-0'
 export function helsinkiTime(date=new Date()){
   const format=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Helsinki',weekday:'short',
@@ -68,7 +69,7 @@ export class Session{
   }
   get atEnd(){
     const s=this.train.s
-    return !this.walking&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
+    return !this.walking&&!this.ride?.run.next&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
   }
   start({mode,key,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3}){
     if(!this.routes[key]||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
@@ -104,7 +105,7 @@ export class Session{
     }else if(mode==='ride'){
       const run=rideId&&this.table.byId.get(rideId)
       const entry=run&&run.key===key&&Number.isFinite(offset)?
-        {key,run,offset,uid:run.uid,time:this.clock}:this.table.ride(key,index,this.clock)
+        {key,run,offset,uid:run.vehicle??run.uid,time:this.clock}:this.table.ride(key,index,this.clock)
       this.clock=entry.time
       this.follow(entry,isCab(view)?view:'saloon')
     }else{
@@ -121,7 +122,7 @@ export class Session{
     this.mode='ride'
     this.view=view
     this.key=entry.key
-    this.ride={key:entry.key,uid:entry.uid,offset:entry.offset,run:entry.run}
+    this.ride={key:entry.key,uid:entry.run.uid,offset:entry.offset,run:entry.run}
     this.controlled=entry.uid
     this.displaced=null
     this.number=numberFor(entry)
@@ -131,8 +132,15 @@ export class Session{
     this.walker=null
   }
   sample(){
-    const {run,offset,key}=this.ride
-    const state=this.table.charts[key].sample(run,this.clock-offset)
+    const {offset}=this.ride
+    const local=this.clock-offset
+    const run=this.table.current?.(this.ride.run,local)??this.ride.run
+    if(run!==this.ride.run){
+      this.key=run.key
+      this.ride={key:run.key,uid:run.uid,run,offset}
+    }
+    const state=this.table.charts[run.key].sample(run,local)
+    state.flip=run.flip??false
     // Let riders look around and get off a terminating car even after its
     // service has left the board. The clock stays live.
     if(!state.active&&state.stop===this.route.stops.length-1){
@@ -153,6 +161,23 @@ export class Session{
       this.traffic.push({...p.cab,key:p.key,parked:true,uid:'own',run:{start:0},number:p.number})
     }
   }
+  turnBack(){
+    const t=this.train,link=this.table.turns?.[this.key]
+    if(this.mode!=='drive'||!link||!this.atEnd||Math.abs(t.speed)>.02)return false
+    const next=this.routes[link.to]
+    if(!next)return false
+    // Keep an early stop exactly where the driver braked, including a partial
+    // door cycle. A loop carries the cab forward. A stub terminal changes ends.
+    const delta=t.s-this.route.last
+    const at=next.first+(link.reverse?-delta:delta)
+    this.key=next.key
+    this.train=new Cab(next,at,{flip:!!t.flip!==link.reverse,holding:true,
+      doors:t.doors,open:t.open,doorSide:next.stops[0].side,stop:0,interlock:t.interlock,
+      approach:Math.min(at,next.first)})
+    this.finished=false
+    this.refresh()
+    return true
+  }
   takeOver(){
     if(this.mode!=='ride')return false
     const t=this.train
@@ -164,7 +189,7 @@ export class Session{
     this.rate=1
     this.finished=false
     this.train=new Cab(this.route,t.s,{speed:t.speed,acceleration:t.acceleration,
-      holding:t.speed<.015,doors:t.doors,open:t.doors>.4,doorSide:t.doorSide,stop:t.stop})
+      flip:t.flip,holding:t.speed<.015,doors:t.doors,open:t.doors>.4,doorSide:t.doorSide,stop:t.stop})
     this.refresh()
     return true
   }
@@ -255,21 +280,7 @@ export class Session{
     return true
   }
   stride(dt,input){
-    const p=this.walker
-    const a=p.bearing,u=input.forward||0,v=input.right||0
-    const mag=(input.run?4.67:1.76)/Math.max(1,Math.hypot(u,v))
-    const vx=(Math.sin(a)*u+Math.cos(a)*v)*mag,vz=(-Math.cos(a)*u+Math.sin(a)*v)*mag
-    const r=1-Math.exp(-dt*(u||v?15:19))
-    const delta=this.velocity
-    delta.x+=(vx-delta.x)*r
-    delta.z+=(vz-delta.z)*r
-    if(Math.abs(delta.x)+Math.abs(delta.z)<.003){delta.x=delta.z=0;return}
-    const x=delta.x*dt,z=delta.z*dt
-    if(!this.ground.move(p,x,z)){
-      if(!this.ground.move(p,x,0))delta.x=0
-      if(!this.ground.move(p,0,z))delta.z=0
-    }
-    this.meters+=this.pace*dt
+    this.meters+=stepWalker(this.walker,this.velocity,input,dt,this.ground)
   }
   advance(real,input={}){
     if(this.paused||this.mode==='menu')return

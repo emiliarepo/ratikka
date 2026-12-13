@@ -211,9 +211,19 @@ export function ride(routes,key,table,Session,hz,{check,nearest}){
     const old=game.train
     game.advance(dt)
     const {s,speed,acceleration}=game.train
-    if(++frames>hz*3600||game.ride.uid!==run.uid)throw Error('Ride stalled or changed identity')
+    if(++frames>hz*3600||game.controlled!==(run.vehicle??run.uid))throw Error('Ride stalled or changed vehicle')
+    if(game.ride.uid!==run.uid){
+      if(game.ride.run!==run.next||game.clock<run.arrive.at(-1)+offset)throw Error('Unexpected switch')
+      const target=routes[run.next.key]
+      const end=route.pose(route.last),start=target.pose(game.train.s)
+      const error=Math.hypot(end.x-start.x,end.y-start.y,end.z-start.z)
+      check('terminalError'+hz,error,route.last,.001)
+      const npc=game.traffic.find(e=>e.uid===run.vehicle)
+      check('npcError'+hz,npc?.run===run.next?Math.abs(s-npc.s):1,route.last,1e-6)
+      return {hz,uid:run.uid,frames,turn:run.next.uid}
+    }
     const ds=s-old.s,expected=dt*(old.speed+speed)/2
-    const npc=game.traffic.find(e=>e.uid===run.uid)
+    const npc=game.traffic.find(e=>e.uid===(run.vehicle??run.uid))
     check('npcError'+hz,npc?Math.abs(s-npc.s):1,s,1e-6)
     const error=1000*Math.abs(ds-expected),jump=nearest(s).jumpMm,i=hz===60?0:1
     jump[i]=Math.max(jump[i],error)
@@ -230,7 +240,13 @@ export async function inspect(web){
   const {module,heights,paths,schedule}=inputs(web)
   const [{routesFrom,angle},{Timetable},{Session},{fitBridges},{deck}]=await Promise.all(
     ['core/route','core/service','core/session','bridges/fit','bridges/deck'].map(module))
-  const routes=routesFrom(paths),table=new Timetable(routes,schedule),index=decks(paths,fitBridges,deck)
+  const raw=routesFrom(paths),index=decks(paths,fitBridges,deck)
+  let routes=raw,table
+  if(paths.turns){
+    const {dutyRoutes,DutyTable}=await module('core/duties')
+    routes=dutyRoutes(raw,paths.turns)
+    table=new DutyTable(routes,schedule,paths.turns)
+  }else table=new Timetable(routes,schedule)
   const results={}
   for(const key of ['12-0','12-1']){
     const route=routes[key],stats=measurements(route),visit=alignment(route,angle,stats.check)

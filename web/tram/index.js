@@ -25,7 +25,7 @@ export function createTram({
     collectors = [],
     joints = [];
   group.name = variant + ' ' + fleetNumber;
-  const { materials, daylight, map } = finishes(line, destination, fleetNumber, low, palette);
+  const { materials, daylight, map, setService } = finishes(line, destination, fleetNumber, low, palette);
   let z = -length / 2;
   const sections = lengths.map((length, i) => {
     const section = { length, group: new THREE.Group() };
@@ -58,6 +58,11 @@ export function createTram({
       }
       g.position.x = s * 0.111 * Math.min(1, f * 6);
       g.position.z = t * travel * Math.max(0, (f - 0.15) / 0.85);
+    }
+    if (state.destination && (state.destination !== destination || state.line !== line)) {
+      line = state.line ?? line;
+      destination = state.destination;
+      setService(line, destination);
     }
     screen?.refresh(speed, f, reverse, state);
     blades?.refresh(state.weather, state.time);
