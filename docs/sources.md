@@ -1,0 +1,18 @@
+# Source inventory
+
+The checked-in code describes acquisition and processing. The cache and prepared game stay local. Each source note records the relevant coordinate system, snapshot, transformations and limitations.
+
+| Dataset | Use | Provenance and constraints |
+| --- | --- | --- |
+| HSL GTFS | Public schedule, bilingual stops and destinations | [HSL](hsl.md) CC BY 4.0. Service week and source identifier accompany the build. |
+| OpenStreetMap | Rail graph, lanes, piers, signs, streetfronts and network map | [BBBike Helsinki](ground.md), [tracks](rails.md), [premises](streetfront.md), [atlas](kartta.md). © OpenStreetMap contributors, ODbL 1.0. Keep database and attribution obligations with derived data. |
+| City of Helsinki | Surface classes, tree inventory, building register, true roofs and heights, coastline and local terrain | [Municipal data](helsinki-sources.md), [selected LoD2 models](textured.md), [façade estimates](colours.md). CC BY 4.0. |
+| National Land Survey of Finland | Terrain support, especially east of the water | [Elevation models via Paituli](ground.md) CC BY 4.0. |
+| Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](crossings.md). Technical references only. |
+| Espoo, HSY and Finnish Transport Infrastructure Agency | Samples for future corridors | [Regional coverage](region.md). Not required by line 12. |
+| Municipal aerial photography | Current construction and visual checks | [2026 flight](aerial.md). Internal reference only while distribution terms are unresolved. |
+| Helsinki operator identity | Optional local livery study | [Vehicle study](vehicle.md). Keep generated mark contours and guide outside public builds pending separate review. |
+| Typography | Finlandica and Manrope | Google Fonts [Finlandica](https://github.com/google/fonts/tree/main/ofl/finlandica) and [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), SIL OFL 1.1. The source distribution includes both notices beside the fonts. |
+| Three.js | WebGL renderer | [Three.js](https://github.com/mrdoob/three), MIT. Preserve the bundled copyright notice. |
+
+The photos used to evaluate style, the handoff archive and the reference simulator never enter a data conversion. The code creates its own drawing, vehicle, map, loading and sound assets. Before supplying any generated city to third parties, review the applicable licence links, attribute providers visibly and satisfy the ODbL distribution or offer obligations for derived databases.

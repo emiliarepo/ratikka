@@ -9,7 +9,7 @@ final class BundleHandler: NSObject, WKURLSchemeHandler {
     private let mime = [
         "js": "text/javascript", "mjs": "text/javascript", "json": "application/json",
         "html": "text/html", "css": "text/css", "svg": "image/svg+xml",
-        "png": "image/png", "webp": "image/webp", "woff2": "font/woff2",
+        "png": "image/png", "webp": "image/webp", "woff2": "font/woff2", "ttf": "font/ttf",
         "wasm": "application/wasm", "glb": "model/gltf-binary", "gz": "application/gzip",
         "rc": "application/octet-stream"
     ]
@@ -45,7 +45,8 @@ final class BundleHandler: NSObject, WKURLSchemeHandler {
 }
 
 final class Launcher: NSObject, NSApplicationDelegate, WKNavigationDelegate {
-    let smoke = CommandLine.arguments.contains("--smoke")
+    let journey = CommandLine.arguments.contains("--journey")
+    let smoke = CommandLine.arguments.contains("--smoke") || CommandLine.arguments.contains("--journey")
     let snapshot: String? = {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count else { return nil }
@@ -76,7 +77,8 @@ final class Launcher: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         view.navigationDelegate = self
         view.underPageBackgroundColor = NSColor(srgbRed: 0, green: 0.18, blue: 0.16, alpha: 1)
         windowSetup()
-        view.load(URLRequest(url: BundleHandler.home))
+        let url = journey ? BundleHandler.home.appending(queryItems: [URLQueryItem(name: "qa", value: "journey")]) : BundleHandler.home
+        view.load(URLRequest(url: url))
     }
 
     private func windowSetup() {
@@ -87,7 +89,7 @@ final class Launcher: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         window.isReleasedWhenClosed = false
         window.center()
         if testing {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 45) { self.fail("Timeout") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 90) { self.fail("Timeout") }
         } else {
             window.acceptsMouseMovedEvents = true
             window.contentMinSize = NSSize(width: 720, height: 450)
@@ -139,12 +141,66 @@ final class Launcher: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if smoke { poll() }
+        if smoke {
+            if journey { runJourney() }
+            poll()
+        }
         else if testing { DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self.capture() } }
     }
 
+    private func runJourney() {
+        // Run against the shipping modules in a non-persistent, hidden WebKit view.
+        view.evaluateJavaScript("""
+        (async () => {
+          const until = async ok => {
+            const start = Date.now()
+            while (!ok()) {
+              if (Date.now() - start > 24000) throw Error('Journey state timed out')
+              await new Promise(resolve => setTimeout(resolve, 50))
+            }
+          }
+          const check = (v, label) => { if (!v) throw Error(label) }
+          await until(() => window.ratikka && window.__ratikkaSmoke?.startsWith('PASS'))
+          const app=window.ratikka, stage=app.stage, g=app.game
+          app.setting('muted', true)
+          const tap = s => document.querySelector(s).click()
+          tap('[data-do="ride"]')
+          tap('[data-do="launch"]')
+          await until(() => app.playing && !app.loading)
+          check(g.mode === 'ride', 'Board scheduled trip')
+          app.action('seats')
+          check(document.querySelectorAll('[data-seat]').length === 68, 'Passenger seats')
+          tap('[data-seat="17"]')
+          check(g.seat===17, 'Choose seat')
+          app.action('take')
+          check(g.mode === 'drive', 'Take the cab')
+          if(!g.train.open) g.train.toggleDoors()
+          await until(() => g.train.doors > .98)
+          app.action('transfer')
+          check(g.walking, 'Alight')
+          app.action('board')
+          check(g.mode==='drive', 'Return to the cab')
+          app.action('doors')
+          await until(() => g.train.doors===0 && !g.train.interlock)
+          const from=g.train.s
+          app.input.keys.KeyW=true
+          await until(() => g.train.s>from+2)
+          app.input.keys.KeyW=false
+          const gl=stage.gl
+          stage.frame(0,{})
+          check(!gl.isContextLost() && !gl.getError(), 'WebGL')
+          check(!stage.city.failed.size, 'Missing tile')
+          window.__journeyResult='PASS ride, seat, take over, alight, board, drive · '+stage.city.active.size+' tiles'
+        })().catch(e=>{window.__journeyResult='FAIL '+e.message})
+        undefined
+        """) { _, error in
+            if let error { self.fail(error.localizedDescription) }
+        }
+    }
+
     func poll() {
-        view.evaluateJavaScript("window.__ratikkaSmoke || ''") { value, error in
+        let status = journey ? "window.__journeyResult || (window.__ratikkaSmoke?.startsWith('FAIL') ? window.__ratikkaSmoke : '')" : "window.__ratikkaSmoke || ''"
+        view.evaluateJavaScript(status) { value, error in
             if let error { self.fail(error.localizedDescription) }
             if let result = value as? String, !result.isEmpty {
                 guard result.hasPrefix("PASS ") else { self.fail(result) }

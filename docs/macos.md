@@ -36,6 +36,18 @@ native/macos/build.sh .local/mac/fixture .local/mac/test
 .local/mac/test/RATIKKA.app/Contents/MacOS/RATIKKA --smoke --snapshot "$PWD/.local/mac/result.png"
 ```
 
-A smoke page sets window.__ratikkaSmoke to a string starting with `PASS ` after its checks. Other nonempty strings fail. The timeout is 45 seconds. The release page needs no hook for snapshot mode.
+A smoke page sets window.__ratikkaSmoke to a string starting with `PASS ` after its checks. Other nonempty strings fail. The timeout is 90 seconds. The release page needs no hook for snapshot mode.
 
 On macOS 27 the fixture rendered a yellow WebGL rectangle on teal at 2× scale, with a Three.js import map, JSON and binary fetches, gzip decoding, Blob module worker and storage checks. Pixel readback was RGBA (255, 191, 0, 255). Asset MIME tests used placeholders. The fixture has no route camera or game assets. Both line 12 directions, lower frame rates, visible controls, fullscreen transitions and gesture audio remain unverified.
+
+## Packaged game verification
+
+The shipping index supports two automated WebKit runs in a hidden, non-persistent profile. The first loads the title, 689-cell city and X54 cabin. The second selects a scheduled journey, chooses a passenger seat, takes over the cab, alights, boards the same tram, closes the doors and drives away. A lower or higher number of cells is allowed on future versions. The actual GL status and tile failure list are checked before the driving capture.
+
+```sh
+mkdir -p .local/mac
+build/RATIKKA.app/Contents/MacOS/RATIKKA --smoke --snapshot "$PWD/.local/mac/title.png"
+build/RATIKKA.app/Contents/MacOS/RATIKKA --journey --snapshot "$PWD/.local/mac/cab.png"
+```
+
+Both modes passed with the integrated app on the development M1 Max. Each used the packaged city and 2× WebKit rendering. The journey used simulated controls and muted sound. Hidden windows require a timer substitute for display callbacks. Do not compare these timings against real display refresh.
