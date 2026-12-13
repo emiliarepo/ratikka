@@ -75,7 +75,12 @@ def exercise(browser, url, profile, touch=False):
           }while(performance.now()<until)
           return readings
         }""",duration)
-    tap('#foot [data-do="mute"]')
+    assert ev('!app.settings.muted && !!score.ctx')
+    assert page.locator('#foot [data-do="mute"]').get_attribute('aria-label')=='Mute audio'
+    automatic=ev("score.ctx.state==='running'")
+    print(profile, 'sound enabled, playing before interaction', automatic, flush=True)
+    if not automatic:
+        page.keyboard.press('Tab')
     wait('score.current==="menu"')
     wait('readMix()[0][0]>.0001')
     tap('#foot [data-do="settings"]')

@@ -81,7 +81,7 @@ export class Title{
   update(){
     const muted=this.app.settings.muted,still=this.app.settings.reduced||this.app.stage.game.paused
     const b=el('foot').querySelector('[data-do="mute"]')
-    const silent=muted||!this.app.score.ctx
+    const silent=muted
     b.setAttribute('aria-label',b.title=silent?'Enable audio':'Mute audio')
     b.innerHTML=icon(silent?'mute':'speaker')
     const m=el('title-motion')

@@ -59,6 +59,9 @@ class Player{
     this.title=new Title(this)
     this.pages=new Pages(this)
     this.menu()
+    // Start immediately when local policy allows playback. A browser that
+    // suspends the context keeps the preference and unlocks on a gesture.
+    if(!settings.muted&&settings.volume&&settings.music)this.unlockAudio()
     this.stale=true
     window.addEventListener('resize',()=>{stage.resize();this.stale=true})
     document.addEventListener('click',e=>{
@@ -70,6 +73,7 @@ class Player{
     })
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden&&this.playing){this.input.clear();this.save();this.open('pause')}
+      if(!document.hidden&&!this.score.ctx&&!settings.muted)this.unlockAudio()
       if(this.game.mode==='menu'&&this.score.ctx){
         if(document.hidden)stage.sound.suspend()?.catch(()=>{})
         else stage.sound.menu()?.catch(()=>{})
@@ -278,10 +282,7 @@ class Player{
       this.pages.scoreButtons()
       return
     }
-    if(a==='mute'){
-      if(!settings.muted&&!this.score.ctx){this.unlockAudio();this.title.update();return}
-      return this.setting('muted',!settings.muted)
-    }
+    if(a==='mute')return this.setting('muted',!settings.muted)
     if(a==='seats'&&g.walking)return
     if(['drive','ride','walk','settings','about','help','pause','map','seats'].includes(a))return this.open(a)
     if(a==='take')return this.changeRole(g.takeOver(),'Take the controls while riding a tram.')

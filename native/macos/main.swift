@@ -60,7 +60,7 @@ final class Launcher: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         if !testing { menus() }
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(BundleHandler(), forURLScheme: "ratikka")
-        config.mediaTypesRequiringUserActionForPlayback = .all
+        config.mediaTypesRequiringUserActionForPlayback = testing ? .all : []
         if testing {
             config.websiteDataStore = .nonPersistent()
             config.preferences.inactiveSchedulingPolicy = .none
