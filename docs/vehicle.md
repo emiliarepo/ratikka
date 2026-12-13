@@ -5,7 +5,7 @@
 ```js
 import { createTram } from './tram/index.js';
 
-const tram = createTram({ line: '12', destination: 'Laajasalo', fleetNumber: 611 });
+const tram = createTram({ line: '12', destination: 'Laajasalo', fleetNumber: 638 });
 scene.add(tram.group);
 
 // Set each section's position and quaternion from the track before this call.
@@ -19,6 +19,10 @@ The root holds one direct child per section, ordered from the leading cab. Each 
 - Night ranges from 0 to 1. It dims the procedural sky reflection and brightens the interior relative to the exterior. Supply ambient and directional scene lighting. Lamps are luminous surfaces and do not cast beams. Reflections approximate the sky and skyline.
 - Wire height is measured above local rail level. The leading collector follows it and the second X54 collector stays folded.
 - Call `tram.dispose()` to detach the instance and release its buffers, materials and textures. Create another instance to change the line, destination or fleet number.
+
+## Fleets
+
+The X54 on lines 11, 12 and 13 uses white ends, a green skirt, white operator lettering and a yellow belt above the windows. The separate line 15 uses turquoise on both bands with dark lettering. See [HSL’s announcement and diagrams](https://www.hsl.fi/hsl/uutiset/uutinen/2025/06/raitiovaunujen-varitys-uudistuu-helsingissa) and the [city fleet side elevation](https://www.sttinfo.fi/data/images/public/4396/71280958/5a059565-a73d-4e82-91a1-fcdd224bc2d7-w_960.jpg). Number 638 is the example city unit. The sRGB values are daylight approximations. `fleetFor(line, variant)` selects the palette independently of vehicle length, articulation, cab and door geometry. The optional `livery` override supports comparison renders. The older conventional Artic has a separate palette.
 
 ## Cameras
 
@@ -42,4 +46,23 @@ The optional `variant: 'Artic'` is a simplified green and yellow, three-section,
 
 ## Render checks
 
-Standalone Playwright checks used Chromium with Metal, Three.js 0.187.0 and an isolated ground grid. One fully visible high-detail X54 took 59 vehicle draws and about 56,400 triangles. The `detail: 'low'` model took 17 draws and about 10,100 triangles. These counts exclude scene fixtures, shadow passes and postprocessing. Low detail uses fixed doors, opaque windows and a simplified roof without interior furnishings. The test covered both cab ends, daytime and night, right-side boarding, cab and window-seat views, the aisle, a 24 m radius curve and both optional model configurations.
+Standalone Playwright checks used Chromium with Metal, Three.js 0.187.0 and an isolated ground grid. One fully visible high-detail X54 took 83 vehicle draws and 60,070 triangles with both sets of moving door leaves present. The `detail: 'low'` model took 17 draws and 10,620 triangles. These counts exclude scene fixtures, shadow passes and postprocessing. Low detail uses fixed doors, opaque windows and a simplified roof without interior furnishings. The test covered both cab ends, daytime and night, right-side boarding, cab and window-seat views, the aisle, a 24 m radius curve and both optional model configurations.
+
+### X54 cab and paint checks
+
+The side paint boundary and the centres of the window dots follow the same circle in elevation. Its estimated radius is 1.395 m and its centre is 5.57 m aft of each nose and 1.53 m above rail level. The coloured circular panel faces forward into the white cab at both ends. The glazing carries 15 dots in high detail and 11 in low detail. These are visual estimates from the operator photograph.
+
+For a straight tram centred at the origin, use a 1152 × 700 viewport with a 0.025 m near plane. The following cameras use world metres and vertical fields of view.
+
+| View | Position | Target | FOV |
+| --- | --- | --- | --- |
+| Low three-quarter | (5.5, 1.05, −24) | (0, 1.66, −15.2) | 27° |
+| Opposite end | (−5.5, 1.05, 24) | (0, 1.66, 15.2) | 27° |
+| Side | (12, 1.68, −13) | (0, 1.68, −13) | 27° |
+| Head-on | (0, 1.44, −24) | (0, 1.67, −16) | 34° |
+
+The low view shows the swept pillars, recessed light band and raised cover. The dotted arc clears the side route number. The driver has a clear central view between the parked wipers. Compared with the photos, the cover still has a sharper shoulder, the bumper creases are angular and the lens rings look uniformly bright. Hard shadows can show faint striping on the pale nose. The door and direction checks used 1/15 s animation steps on the stand-alone model. They do not measure route performance.
+
+## Local transport marking
+
+The X54 test model can read the original eight-loop horizontal outline in [HSL's identity guide, page 3](https://www.hsl.fi/sites/default/files/tyyliopas/hsl_mainonnanilme_2019_v.1.0.pdf#page=3). For local vehicle comparison with PyMuPDF installed, run `python3 sources/hsl/mark.py` from the repository root. The command pins the source digest and writes contours to ignored `web/city/vehicle-mark.json`. Call `loadOperatorMark()` from the finishes module before instantiating the trams. The atlas stores ink coverage and the shader composites that ink into the body colour before lighting, keeping the native aspect ratio and differing HSL and HRT weights at distance. A clean checkout displays unbranded panels. Keep the saved guide and contours local. Confirm permission and the appropriate master with HSL before including any trademark artwork in distribution. The identity of RATIKKA itself is independent.

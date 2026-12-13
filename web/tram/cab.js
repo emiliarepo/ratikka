@@ -9,25 +9,35 @@ const sides = [-1, 1];
 export function cab(b, tip, white, low, rear, classic) {
   const { strip, box, rod } = b;
   const lamp = rear ? 'tail' : 'head';
-  const n = low ? 10 : 32;
-  // Rings tighten toward the crown. Each quarter transitions from a gently
-  // bowed windscreen through the A pillar to the tangent of the door frame.
+  const n = low ? 12 : 40;
+  // Shallow bowed face with a tight return to the straight side at the door.
+  // Keep the pillar on a constant station as the screen leans aft.
   function point(t, y, out = 0) {
-    const rake = Math.min(2.03, Math.max(0, y - 0.96)) * 0.188 + Math.max(0, y - 3.02) * 0.58;
-    const inset = Math.max(0, 0.52 - y) * 0.17 + Math.max(0, y - 2.95) * (0.32 - 0.23 * Math.abs(t) ** 5);
-    const angle = (Math.abs(t) * Math.PI) / 2;
-    const q = 1 - Math.pow(Math.max(0, Math.cos(angle)), 0.63);
-    return [(1.21 - inset + out) * Math.sin((t * Math.PI) / 2), y, tip + rake + (1.84 - rake) * q - out * (1 - q)];
+    const u = Math.abs(t),
+      face = Math.min(1, u / 0.65),
+      turn = Math.max(0, (u - 0.65) / 0.35);
+    const rake = Math.max(0, Math.min(y, 3.015) - 0.97) * 0.345 + Math.max(0, y - 3.015) * 0.84;
+    const inset = Math.max(0, 0.52 - y) * 0.185 + Math.max(0, y - 3.015) * 0.16;
+    const width = 1.207 - inset;
+    const shoulder = width - 0.145;
+    const x = shoulder * face + 0.145 * turn * (2 - turn);
+    const z = rake + 0.221 * face ** 2;
+    const depth = z + (1.84 - z) * turn * (0.12 + 0.88 * turn);
+    return [Math.sign(t) * (x + out * u), y, tip + depth - out * (1 - turn)];
   }
-  function panel(color, lo, hi, a = -1, z = 1, type = 'paint', out = 0, uv) {
+  function panel(color, lo, hi, a = -1, z = 1, type = 'paint', out = 0, upperOut = out, uv) {
     const count = Math.max(2, Math.ceil(n * Math.abs(z - a)));
-    const row = (h) =>
+    const row = (h, offset) =>
       Array.from({ length: count + 1 }, (_, i) => {
         const t = a + ((z - a) * i) / count;
-        return point(t, typeof h === 'function' ? h(Math.abs(t)) : h, out);
+        return point(
+          t,
+          typeof h === 'function' ? h(Math.abs(t)) : h,
+          typeof offset === 'function' ? offset(Math.abs(t)) : offset,
+        );
       });
-    const lower = row(lo),
-      upper = row(hi);
+    const lower = row(lo, out),
+      upper = row(hi, upperOut);
     if (type === 'glass' && z > a) {
       lower.reverse();
       upper.reverse();
@@ -45,59 +55,108 @@ export function cab(b, tip, white, low, rear, classic) {
   cap(2.62, dark);
   cap(0.17, rubber);
   cap(0.46, 0x3c4650);
-  cap(3.43, steel);
-  panel(rubber, 0.15, 0.205);
-  panel(white, 0.205, 0.52);
-  const lip = (t) => 0.235 + 0.125 * Math.min(1, Math.max(0, (t - 0.495) * 8));
-  panel(0x323d49, 0.167, lip, -0.61, 0.61, 'paint', 0.009);
-  panel(0xb9c6cb, lip, (t) => lip(t) + 0.018, -0.61, 0.61, 'paint', 0.014);
-  panel(0xebf1f3, 0.534, 0.551, -0.653, 0.653, 'paint', 0.007);
-  panel(rubber, 0.52, 0.546);
-  panel(steel, 0.546, 0.744, -0.665, 0.665);
-  panel(white, 0.546, 0.744, -1, -0.665);
-  panel(white, 0.546, 0.744, 0.665, 1);
-  const brow = (t) => 0.826 + 0.095 * Math.min(1, Math.max(0, (t - 0.29) * 10));
-  panel(rubber, 0.744, brow, -0.665, 0.665);
-  panel(white, brow, 1.135, -0.665, 0.665);
-  panel(white, 0.744, 1.135, -1, -0.665);
-  panel(white, 0.744, 1.135, 0.665, 1);
-  panel(dark, 1.135, 1.22);
-  panel(dark, 1.22, 1.4, -0.61, 0.61);
-  panel(0x304656, 1.4, 2.52, -0.61, 0.61, 'glass');
-  panel(dark, 2.52, 2.995);
-  panel(0xffffff, 2.583, 2.929, 0.46, -0.46, 'print', 0.012, sign);
-  panel(steel, 2.995, 3.17);
-  panel(white, 3.17, 3.32);
-  panel(steel, 3.32, 3.43);
-  panel(dark, 3.327, 3.368, -0.14, 0.14, 'paint', 0.01);
-  panel(0xfff9df, 3.336, 3.358, -0.12, 0.12, lamp, 0.015);
+  // Raised equipment cover sits inboard of the white roof shoulder.
+  function cover(y, scale, retreat) {
+    return Array.from({ length: 2 * n + 1 }, (_, i) => {
+      const [x, , z] = point(i / n - 1, 3.305);
+      return [x * scale, y, z + retreat * (tip + 1.84 - z)];
+    });
+  }
+  const rim = cover(3.305, 1, 0),
+    base = cover(3.32, 0.83, 0.22),
+    top = cover(3.455, 0.78, 0.39);
+  strip(0xb7c4cc, rim, base);
+  strip(0x596777, base, top);
+  strip(
+    steel,
+    top,
+    top.map(() => [0, 3.455, tip + 1.84]),
+  );
+  const smooth = (v) => {
+    const f = Math.max(0, Math.min(1, v));
+    return f * f * (3 - 2 * f);
+  };
+  const lip = (t) => 0.228 + 0.174 * smooth((t - 0.38) / 0.18);
+  const brow = (t) => 0.834 + 0.078 * smooth((t - 0.282) / 0.135) + 0.023 * t;
+  const sill = (t) => 0.746 + 0.034 * t;
+  panel(rubber, 0.15, 0.19);
+  const crease = (t) => lip(t) + 0.019;
+  panel(0x384554, 0.19, 0.221, -0.56, 0.56);
+  panel(0xe0e7e8, 0.221, lip, -0.56, 0.56);
+  panel(silver, lip, crease, -0.56, 0.56);
+  panel(white, crease, 0.519, -0.56, 0.56);
+  panel(rubber, 0.519, 0.543);
+  // Bevels return into the recessed lamp band. Keep the recess flush at the seam.
+  const recess = (t) => -0.024 * (1 - smooth((t - 0.61) / 0.04));
+  panel(steel, 0.543, (t) => sill(t) - 0.015, -0.65, 0.65);
+  panel(0x546272, (t) => sill(t) - 0.015, sill, -0.65, 0.65, 'paint', 0, recess);
+  panel(rubber, sill, brow, -0.65, 0.65, 'paint', recess);
+  panel(0xadb8c1, brow, (t) => brow(t) + 0.014, -0.65, 0.65, 'paint', recess, 0);
+  panel(white, (t) => brow(t) + 0.014, 0.97, -0.65, 0.65);
+  panel(white, 0.97, 1.135, -0.65, 0.65);
+  panel(dark, 1.135, 1.345, -0.65, 0.65);
+  panel(0x304656, 1.345, 2.57, -0.65, 0.65, 'glass');
+  panel(dark, 2.57, 3.015, -0.65, 0.65);
+  panel(0xffffff, 2.624, 2.942, 0.515, -0.515, 'print', 0.009, 0.009, sign);
+  const crown = (t) => 3.19 - 0.44 * smooth((t - 0.84) / 0.16);
+  panel(0x667587, 3.015, 3.19, -0.65, 0.65);
+  panel(white, 3.19, 3.305);
+  const lampZ = tip + 1.204;
+  box(dark, 0, 3.38, lampZ, 0.404, 0.048, 0.036, 'paint', 0.66);
+  box(0xfff9df, 0, 3.38, lampZ - 0.019, 0.351, 0.023, 0.024, lamp, 0.66);
   for (const s of sides) {
-    panel(white, 1.135, 3.17, s * 0.61, s * 0.65, 'paint', 0.009);
-    panel(0x283b49, 1.22, 2.52, s * 0.65, s, 'glass');
-    panel(dark, 1.22, 2.52, s * 0.978, s);
-    panel(white, 2.51, 2.984, s * 0.611, s * 0.646, 'paint', 0.022);
-    panel(dark, 2.984, 3.12, s * 0.69, s, 'paint', 0.015);
-    panel(0xff912e, 0.296, 0.345, s * 0.365, s * 0.487, 'glow', 0.01);
-    panel(dark, 0.282, 0.357, s * 0.35, s * 0.498, 'paint', 0.005);
+    panel(white, 0.19, 0.519, s * 0.56, s);
+    panel(white, 0.543, 0.97, s * 0.65, s);
+    panel(white, 0.97, 1.135, s * 0.65, s);
+    panel(dark, 0.19, 0.519, s * 0.648, s * 0.656, 'paint', 0.005);
+    panel(dark, 0.543, 0.97, s * 0.647, s * 0.657, 'paint', 0.005);
+    panel(dark, 0.97, 1.135, s * 0.647, s * 0.657, 'paint', 0.005);
+    panel(white, 1.135, 3.015, s * 0.65, s * 0.714);
+    panel(white, 3.015, 3.19, s * 0.65, s * 0.714);
+    panel(dark, 1.135, 1.19, s * 0.714, s);
+    panel(0x283b49, 1.19, 2.57, s * 0.714, s * 0.991, 'glass');
+    panel(dark, 1.19, 2.57, s * 0.991, s);
+    panel(dark, 2.57, 2.75, s * 0.714, s);
+    panel(dark, 2.75, crown, s * 0.714, s);
+    panel(white, crown, 3.19, s * 0.84, s);
+    const marker = (t) => 0.253 + 0.047 * smooth((t - 0.386) / 0.087);
+    panel(dark, marker, (t) => marker(t) + 0.061, s * 0.328, s * 0.432, 'paint', 0.008);
+    panel(
+      0xf17a18,
+      (t) => marker(t) + 0.01,
+      (t) => marker(t) + 0.049,
+      s * 0.338,
+      s * 0.421,
+      'glow',
+      0.014,
+    );
     for (const [t, r] of [
-      [0.375, 0.046],
-      [0.455, 0.062],
-      [0.555, 0.057],
+      [0.432, 0.047],
+      [0.506, 0.055],
+      [0.598, 0.05],
     ]) {
-      const a = point(t * s, 0.826, 0.009),
-        p = point(t * s, 0.826, 0.026);
-      rod(steel, a, p, r, 'paint', 16);
-      rod(rubber, p, point(t * s, 0.826, 0.036), r * 0.84, 'paint', 16);
-      rod(0xffffff, point(t * s, 0.826, 0.037), point(t * s, 0.826, 0.044), r * 0.71, lamp, 16);
+      const lens = (d) => {
+        const p = point(t * s, 0.844 + 0.025 * t, recess(t));
+        p[0] += s * t * 0.64 * d;
+        p[2] -= d;
+        return p;
+      };
+      const facets = low ? 8 : 16;
+      rod(0x344452, lens(0), lens(0.012), r, 'paint', facets);
+      rod(steel, lens(0.011), lens(0.015), r * 0.84, 'paint', facets);
+      rod(rubber, lens(0.014), lens(0.019), r * 0.72, 'paint', facets);
+      rod(0xffffff, lens(0.018), lens(0.022), r * 0.49, lamp, facets);
     }
     if (!low) {
+      panel(0x8a99a6, 0.462, 0.51, s * 0.834, s * 0.925, 'paint', 0.006);
+      for (const u of [0.85, 0.884]) panel(silver, 0.47, 0.501, s * u, s * (u + 0.025), 'paint', 0.012);
       panel(0xb2c0c6, 0.885, 1.034, s * 0.804, s * 0.91, 'paint', 0.006);
       panel(white, 0.893, 1.026, s * 0.807, s * 0.907, 'paint', 0.009);
       panel(steel, 0.981, 0.999, s * 0.853, s * 0.886, 'paint', 0.014);
       const hinge = point(0.18 * s, 1.36, 0.055);
       for (const dt of [0, 0.026])
-        rod(rubber, point((0.18 + dt) * s, 1.36, 0.058), point(0.51 * s, 1.88 + dt, 0.065), 0.012);
-      rod(rubber, point(0.505 * s, 1.54, 0.063), point(0.548 * s, 2.405, 0.063), 0.017);
+        rod(rubber, point((0.18 + dt) * s, 1.36, 0.058), point(0.393 * s, 1.88 + dt, 0.042), 0.012);
+      rod(rubber, point(0.326 * s, 1.54, 0.035), point(0.493 * s, 2.405, 0.035), 0.017);
       rod(rubber, hinge, point(0.18 * s, 1.36, 0.09), 0.043);
       rod(dark, [s * 1.17, 2.47, tip + 1.58], [s * 1.293, 2.47, tip + 1.58], 0.044);
       box(dark, s * 1.293, 2.47, tip + 1.58, 0.114, 0.121, 0.207);
@@ -115,7 +174,7 @@ export function cab(b, tip, white, low, rear, classic) {
     return;
   }
   // Cockpit, driver partition, instrument binnacle and master controller
-  box(dark, 0, 0.79, tip + 1.69, 2.32, 1.19, 0.079);
+  box(dark, 0, 0.79, tip + 1.69, 2.246, 1.19, 0.079);
   box(dark, 0, 2.49, tip + 1.69, 2.3, 0.28, 0.08);
   for (const x of [-1.12, -0.36, 0.36, 1.12]) box(dark, x, 1.85, tip + 1.69, 0.062, 1.06, 0.08);
   box(0x244052, 0, 1.86, tip + 1.69, 2.22, 1, 0.012, 'glass');

@@ -1,0 +1,197 @@
+import {profile, length, crown} from './profile.js'
+import {frame} from './mesh.js'
+
+const pale=0xd4d3c9, steel=0x9ca5a9, shadow=0x505c66, paint=0xfff9e6
+const uv=(u,v,U,V)=>[u,v,U,v,U,V,u,V]
+
+function row(b,s){
+  const {left,right,strips}=profile(b,s)
+  const p=frame(b,s), step=strips.find(l=>l.kind==='cycle')
+  return {s,p,strips,left,right,step}
+}
+
+function rail(m,a,b,sign,divider,wind) {
+  function edge(t) {
+    const strip=divider?t.strips.find(l=>l.b===4.55):sign<0?t.strips[0]:t.strips.at(-1)
+    const x=divider?4.47:sign<0?-t.left+.18:t.right-.18
+    const y=sign<0?strip.low:strip.high
+    return (offset,h)=>t.p(x+offset*sign,y+h)
+  }
+  const p=edge(a), q=edge(b)
+  const lean=divider?0:wind?-.165:.115
+  const top=divider?1.12:wind?1.48:1.28
+  function face(x,y,X,Y,color,key,tex){
+    m.quad(p(x,y),q(x,y),q(X,Y),p(X,Y),color,key,tex)
+  }
+  function bar(x,y,w,h,color) {
+    face(x-w,y-h,x+w,y-h,shadow)
+    face(x+w,y-h,x+w,y+h,color)
+    face(x+w,y+h,x-w,y+h,pale)
+    face(x-w,y+h,x-w,y-h,color)
+  }
+  bar(0,.085,.135,.09,steel)
+  const blade=wind?-.098:.034
+  face(0,.17,lean*.71+blade,.96,0xd1d4d1,'fins',uv(a.s/1.04,0,b.s/1.04,.7))
+  face(lean*.71+blade,.96,lean,top,0xecefe9,'fins',uv(a.s/1.04,.7,b.s/1.04,1))
+  bar(lean,top,.069,.046,0xb5b7b5)
+  bar(lean*.71+blade-.043,.94,.05,.036,0xc0c4bf)
+  face(lean*.71+blade-.095,.902,lean*.71+blade-.095,.925,0xffdb9c,'lamp')
+  if(wind){
+    face(0,.16,-.05,.44,0xaab3b7)
+    bar(-.077,.38,.034,.036,0xc4a258)
+  }
+  const n=Math.floor(a.s/2.6)+1
+  if(n*2.6<=b.s){
+    const t=(n*2.6-a.s)/(b.s-a.s)
+    const at=(x,h)=>p(x,h).map((v,i)=>v+(q(x,h)[i]-v)*t)
+    m.quad(at(-.046,.16),at(.046,.16),at(lean+.046,top),at(lean-.046,top),steel)
+  }
+}
+
+function graniteRail(m,a,b,sign) {
+  const edge=t=>(x,h)=>t.p(sign*(11-x),(sign>0?t.strips.at(-1).high:t.strips[0].low)+h)
+  const p=edge(a), q=edge(b)
+  function face(x,y,X,Y,color,key='plain') {
+    m.quad(p(x,y),q(x,y),q(X,Y),p(X,Y),color,key,key==='stone'?uv(a.s/9,y/3.2,b.s/9,Y/3.2):null)
+  }
+  face(-.02,-.6,-.02,-.4,0x776762)
+  face(-.02,-.6,.09,-.6,0x463c39)
+  face(.05,.835,.46,.835,0x64514a)
+  face(-.02,-.4,.05,-.34,0xbcaba0)
+  for(const x of [.05,.46])face(x,-.34,x,.89,0x958177,'stone')
+  face(-.01,.88,-.01,1.05,0x907c72)
+  face(.52,.88,.52,1.05,0x826d64)
+  face(-.01,1.05,.52,1.05,0xb4a295)
+  face(-.01,.88,.52,.88,0x473c39)
+}
+
+// Markings are cut at the same stations as the strips they sit on.
+function span(b,m,a,c) {
+  const {quad}=m, granite=b.kind==='granite'
+  function stripe(i,start,width,color=paint,period=0,painted=0){
+    function point(t,dx){
+      const l=t.strips[i], x=start(l)+dx
+      return t.p(x,l.low+(l.high-l.low)*(x-l.a)/(l.b-l.a)+.006)
+    }
+    if(!period)return quad(point(a,0),point(c,0),point(c,width),point(a,width),color)
+    const at=(s,w)=>{
+      const p=point(a,w),q=point(c,w)
+      return p.map((v,k)=>v+(q[k]-v)*(s-a.s)/(c.s-a.s))
+    }
+    for(let s=Math.floor(a.s/period)*period;s<c.s;s+=period){
+      const lo=Math.max(s,a.s),hi=Math.min(s+painted,c.s)
+      if(hi>lo)quad(at(lo,0),at(hi,0),at(hi,width),at(lo,width),color)
+    }
+  }
+  const n=Math.ceil((c.s-a.s)*2)
+  const sub=b.heights?Array.from({length:n},(_,i)=>i===n-1?c:row(b,a.s+(c.s-a.s)*(i+1)/n)):null
+  for(const [i,l] of a.strips.entries()){
+    const k=c.strips[i], scale=l.map==='pave'?3.2:3
+    let light
+    if(!granite && l.kind==='walk'){
+      if(!i)light=[0,0,k.b-k.a,l.b-l.a]
+      if(i===a.strips.length-1)light=[l.b-l.a,k.b-k.a,0,0]
+    }
+    if(l.kind==='track' && b.heights){
+      let prev=a
+      for(const next of sub){
+        const v=prev.strips[i],w=next.strips[i]
+        quad(prev.p(v.a,v.low),next.p(w.a,w.low),next.p(w.b,w.high),prev.p(v.b,v.high),
+          l.color,l.map,uv(prev.s/scale,v.a/scale,next.s/scale,w.b/scale))
+        prev=next
+      }
+    } else quad(a.p(l.a,l.low),c.p(k.a,k.low),c.p(k.b,k.high),a.p(l.b,l.high),l.color,l.map,
+      [a.s/scale,l.a/scale,c.s/scale,k.a/scale,c.s/scale,k.b/scale,a.s/scale,l.b/scale],light)
+    if(i>0){
+      const y=a.strips[i-1].high, z=c.strips[i-1].high
+      if(y!==l.low || z!==k.low)
+        quad(a.p(l.a,y),c.p(k.a,z),c.p(k.a,k.low),a.p(l.a,l.low),0x837f78)
+    }
+    if(i===0)stripe(i,v=>v.a+(granite ? .54 : .32),.072,0x757675)
+    if(i===a.strips.length-1)stripe(i,v=>v.b-(granite ? .61 : .39),.072,0x757675)
+    if(l.kind==='cycle'){
+      const edge=b.kind==='finken'?-1:1
+      stripe(i,v=>edge<0?v.a:v.b-.11,.11)
+      const j=i+edge
+      stripe(j,v=>edge<0?v.b-.125:v.a,.125,0xe2dfd3)
+      stripe(i,v=>(v.a+v.b)/2-.04,.08,paint,3,1)
+    }
+    if(l.kind==='road'){
+      const side=l.a>0?1:-1
+      stripe(i,v=>side===1?v.b-.27:v.a+.17,.10)
+      stripe(i,v=>side===1?v.a+.05:v.b-.15,.10,paint,6,3)
+      if(l.b-l.a>5) stripe(i,v=>(v.b+v.a)/2,.1)
+    }
+    if(l.kind==='track' && !granite && (l.a< -1 || l.b>1)){
+      for(const x of [l.a+.12,l.b-.15].filter(x=>Math.abs(x)>1))stripe(i,()=>x,.03,0x756f68)
+      if(crown(b) && l.a<0)stripe(i,()=>l.b>0?-.012:l.b-.024,.024,0x928e84)
+    }
+  }
+  for(const side of [-1,1]){
+    if(granite){graniteRail(m,a,c,side);continue}
+    rail(m,a,c,side,false,crown(b)&&side>0)
+    const p=t=>(inset,h)=>t.p(side*((side>0?t.right:t.left)-inset),h)
+    const y=side>0?a.strips.at(-1).high:a.strips[0].low
+    const z=side>0?c.strips.at(-1).high:c.strips[0].low
+    const A=p(a),B=p(c)
+    const bottom=crown(b)?-1.11:b.kind==='slab'?-1.27:-.94
+    quad(A(0,y),B(0,z),B(0,z-.32),A(0,y-.32),0xafb3b0)
+    quad(A(0,y-.32),B(0,z-.32),B(1.86,bottom),A(1.86,bottom),0x757e81)
+    quad(A(0,y-.23),B(0,z-.23),B(-.035,z-.27),A(-.035,y-.27),shadow)
+    quad(A(1.86,bottom),B(1.86,bottom),c.p(0,bottom),a.p(0,bottom),0x686f74)
+  }
+  if(crown(b))rail(m,a,c,1,true,false)
+}
+
+function bike(m,t,sign) {
+  const l=t.step, x=(l.a+l.b)/2+sign*(l.b-l.a)*.25
+  const p=(u,v)=>t.p(x+u*sign,l.low+(l.high-l.low)*(x+u*sign-l.a)/(l.b-l.a)+.013,sign*v)
+  function line(a,b,c,d,w=.024){
+    const n=w/Math.hypot(c-a,d-b),u=(b-d)*n,v=(c-a)*n
+    m.quad(p(a+u,b+v),p(c+u,d+v),p(c-u,d-v),p(a-u,b-v),paint)
+  }
+  for(const z of [-.42,.42])for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,b=a+Math.PI/8
+    line(-.13+.174*Math.cos(a),z+.237*Math.sin(a),-.13+.174*Math.cos(b),z+.237*Math.sin(b))
+  }
+  line(-.13,-.42,-.11,0);line(-.11,0,.13,-.19);line(.13,-.19,-.13,-.42)
+  line(.13,-.19,.13,.22);line(.13,.22,-.11,0);line(-.13,.42,.26,.12)
+  line(.26,.12,.26,.3);line(.19,-.28,.19,-.09,.035)
+  line(0,.86,0,1.53,.042);line(-.18,1.28,0,1.55,.043);line(.18,1.28,0,1.55,.043)
+}
+
+export function deck(b,m) {
+  const L=length(b), cuts=new Set([0,L])
+  for(let i=1;i<b.points.length-1;i++)cuts.add(i*L/(b.points.length-1))
+  // Keep the steelwork on the original samples. Dashes clip independently.
+  for(const s of [1,3,5,7,L-7,L-5,L-3,L-1])cuts.add(s)
+  const rows=[...cuts].sort((a,b)=>a-b).map(s=>row(b,s))
+  for(let i=1;i<rows.length;i++)span(b,m,rows[i-1],rows[i])
+  if(crown(b) || b.kind==='slab')for(let s=5;s<L;s+=5){
+    const t=row(b,s)
+    for(const l of t.strips.filter(l=>l.kind==='track')){
+      const h=s%30===0 ? .025 : .009
+      m.quad(t.p(l.a,l.low+.003,-h),t.p(l.b,l.high+.003,-h),
+        t.p(l.b,l.high+.003,h),t.p(l.a,l.low+.003,h),h>.01?0x79756e:0xa8a196)
+    }
+  }
+  if(rows[0].step && L>30)for(let s=13;s<L-5;s+=82){
+    for(const sign of [-1,1])bike(m,row(b,s),sign)
+  }
+  if(b.kind==='granite'){
+    for(const s of [.65,16.5,37.5,58.5,L-.65])for(const side of [-1,1]){
+      const p=frame(b,s)
+      m.box(p,side*10.67,.66,0,.81,1.56,1.02,0x867169)
+      m.box(p,side*10.67,1.45,0,.92,.16,1.13,0xb39c89)
+      m.box(p,side*10.67,1.56,0,.76,.08,.98,0x927c71)
+    }
+  }
+  if(b.kind==='cable')for(const d of [-91,-68,68,91]){
+    const s=b.pylon+d,p=frame(b,s), t=row(b,s)
+    const x=t.right-.94,y=t.strips.at(-1).high
+    for(const z of [-1.22,1.22])m.box(p,x,y+.21,z,.59,.42,.16,shadow)
+    for(let i=0;i<6;i++)m.box(p,x-.28+i*.105,y+.445,0,.09,.08,3.38,i%2?0xa66940:0xbe8051)
+    for(const z of [-1.22,1.22])m.box(p,x+.26,y+.59,z,.05,.42,.09,shadow)
+    for(let i=0;i<3;i++)m.box(p,x+.26,y+.59+i*.106,0,.07,.092,3.38,0xad7249)
+  }
+}

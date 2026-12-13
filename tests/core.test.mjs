@@ -1,0 +1,88 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync,existsSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {Route,routesFrom,clock} from '../web/core/route.js'
+import {Timetable,RunningChart} from '../web/core/service.js'
+import {Cab,FixedClock} from '../web/core/drive.js'
+import {Ground,hydrate,localSurface} from '../web/core/spatial.js'
+
+const synthetic=new Route('12-0',{length:160,first:18,last:142,
+  points:Array.from({length:161},(_,i)=>[i,2,12]),speed:new Array(161).fill(40),
+  stops:[{s:18,side:-1},{s:75,side:1},{s:142,side:1}]})
+
+test('fixed steps, release, brake hold and door interlock',()=>{
+  let end
+  for(const fps of [15,30,60,90,120,144]){
+    const cab=new Cab(synthetic,18)
+    assert.equal(cab.toggleDoors(),'opening')
+    const clock=new FixedClock()
+    const run=(sec,controls)=>{
+      for(let i=0;i<sec*fps;i++)clock.add(1/fps,dt=>cab.step(dt,controls))
+    }
+    run(3,{power:1});assert.equal(cab.speed,0);assert.equal(cab.doors,1);assert.equal(cab.doorSide,-1)
+    assert(!cab.reverse());cab.toggleDoors()
+    run(2,{power:1});assert.equal(cab.speed,0)
+    run(7,{power:1});assert(cab.speed>7);assert.equal(cab.toggleDoors(),'moving')
+    run(9,{brake:1});assert.equal(cab.speed,0)
+    assert(cab.reverse());run(1,{power:1});assert(cab.speed<0)
+    if(end)assert.equal(cab.s,end)
+    end=cab.s
+    assert.equal(clock.ticks,22*120)
+  }
+})
+
+test('repeated HSL minute timestamps never skip a stop',()=>{
+  const chart=new RunningChart(synthetic)
+  const run=chart.bind({arrivals:[21000,21000,21060],departures:[21000,21000,21060]})
+  for(const [i,t] of run.arrive.entries()){
+    const tram=chart.sample(run,t+4)
+    assert.equal(tram.s,synthetic.stops[i].s);assert.equal(tram.speed,0);assert.equal(tram.doors,1)
+  }
+  assert.equal(clock(86400+123),'00:02')
+})
+
+const dir=new URL('../web/city/',import.meta.url)
+const integration=existsSync(new URL('paths.rc',dir))?test:test.skip
+const read=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))))
+integration('all 1,691 weekly journeys stop in order on the matched physical path',()=>{
+  const data=read('paths')
+  const routes=routesFrom(data),t=new Timetable(routes,read('timetable'))
+  const service=t.at(16*3600)
+  assert(service.length>=4)
+  for(const run of t.byId.values()){
+    const route=routes[run.key],chart=t.charts[run.key]
+    let prev=-1
+    for(let time=run.arrive[0];time<run.depart.at(-1);time+=3){
+      const {s,speed}=chart.sample(run,time)
+      assert(s>=prev&&speed>=0&&speed<23)
+      prev=s
+    }
+    for(const [i,stop] of route.stops.entries()){
+      const p=chart.sample(run,run.arrive[i]+3)
+      assert(p.doors===1&&p.s===stop.s&&p.doorSide===stop.side)
+    }
+  }
+  assert.equal(t.byId.size,1691)
+  for(const route of Object.values(routes)){
+    for(let s=route.first;s<route.last;s+=.9){
+      const a=route.pose(s),b=route.pose(s+.9)
+      assert(Math.abs(a.grade)<.067)
+      assert(Math.abs(a.tx-b.tx)+Math.abs(a.tz-b.tz)<.18)
+    }
+    const ride=t.ride(route.key,1,16*3600)
+    assert.equal(t.at(ride.time).find(r=>r.uid===ride.uid)?.stop,1)
+  }
+})
+integration('first island overlays surveyed bare ground on both approaches',()=>{
+  const data=read('paths'),routes=routesFrom(data)
+  const map=new Ground({cells:['-1_-1'],sea:.2,materials:[]},data,()=>{})
+  const tile=hydrate(read('tiles/-1_-1'))
+  map.tiles.set(tile.key,tile)
+  for(const dir of ['12-0','12-1']){
+    const r=routes[dir],p=r.pose(dir==='12-0'?r.first:r.last,-2.14),q=map.surface(p.x,p.z)
+    assert.equal(q.kind,'platform')
+    assert(Math.abs(q.y-p.y-.27)<.005)
+    assert(q.y>localSurface(tile,p.x,p.z).y)
+  }
+})

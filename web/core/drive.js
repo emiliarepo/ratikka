@@ -1,0 +1,89 @@
+import {clamp,approach} from './route.js'
+
+export const STEP=1/120
+export class FixedClock{
+  constructor(){this.left=0;this.ticks=0}
+  add(seconds,tick){
+    this.left+=Math.min(.5,Math.max(0,seconds))
+    while(this.left>=STEP-1e-10){
+      this.left-=STEP
+      this.ticks++
+      tick(STEP)
+    }
+    return this.left/STEP
+  }
+}
+
+export class Cab{
+  constructor(route,station,initial={}){
+    this.route=route
+    this.s=station
+    this.speed=0
+    this.acceleration=0
+    this.traction=0
+    this.brake=0
+    this.direction=1
+    this.doors=0
+    this.open=false
+    this.doorSide=1
+    this.interlock=0
+    this.stop=-1
+    this.emergency=false
+    this.holding=true
+    Object.assign(this,initial)
+  }
+  toggleDoors(){
+    if(Math.abs(this.speed)>.09)return 'moving'
+    const stop=this.route.atStop(this.s,6.5)
+    if(stop<0&&!this.open)return 'platform'
+    this.open=!this.open
+    if(this.open){
+      this.stop=stop
+      this.doorSide=this.route.stops[stop].side
+      this.holding=true
+    }else this.interlock=.45
+    return this.open?'opening':'closing'
+  }
+  reverse(){
+    if(Math.abs(this.speed)>.02||this.open||this.doors>0)return false
+    this.direction*=-1
+    this.holding=true
+    return true
+  }
+  step(dt,{power=0,brake=0,emergency=false}={}){
+    const before=this.doors
+    this.doors=approach(before,this.open?1:0,dt/(this.open?1.38:1.75))
+    if(this.doors===0)this.interlock=Math.max(0,this.interlock-dt)
+    const locked=this.open||this.doors>0||this.interlock>0
+    const ground=this.route.pose(this.s)
+    const dir=this.direction,v=this.speed*dir
+    this.emergency=emergency
+    this.brake=emergency?1:clamp(brake,0,1)
+    this.traction=locked||this.brake>0?0:clamp(power,0,1)
+    if(this.traction>0)this.holding=false
+    if((locked||this.brake>0)&&v<=.035)this.holding=true
+    if(this.holding||locked){
+      this.speed=this.acceleration=0
+      return
+    }
+    const rolling=.012+.0004*v+.000115*v*v+Math.min(.10,.92*Math.abs(ground.curvature))
+    const pull=Math.min(1.22,10.6/Math.max(v,1))*this.traction
+    const brakeForce=this.brake*(emergency?2.45:1.35)
+    const target=pull-brakeForce-rolling-9.80665*ground.grade*dir
+    this.acceleration=approach(this.acceleration,target,dt*(emergency?5.8:1.11))
+    const next=clamp(v+this.acceleration*dt,0,dir>0?22.22:3.34)
+    if(!next && (this.brake>0||this.traction===0))this.holding=true
+    this.speed=next*dir
+    this.s+=dir*(next+v)*.5*dt
+    if(this.s<this.route.first || this.s>this.route.last){
+      this.s=clamp(this.s,this.route.first,this.route.last)
+      this.speed=this.acceleration=0
+      this.holding=true
+    }
+    if(this.speed!==0)this.stop=-1
+  }
+  save(){
+    const {s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding}=this
+    return {s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding}
+  }
+}

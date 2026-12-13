@@ -16,33 +16,40 @@ export function model(id) {
   const birch=id===0,pine=id===2,spruce=id===3,bush=id===4
   const base=[.28,.25,.49,.09,.04][id]
   const radius=[.009,.014,.011,.011,.018][id]
-  const spine=t=>V(Math.sin(t*8)*.009*t,t,.016*t*t)
-  for(let i=0;i<9;i++) {
-    const t=i*.1
-    limbs.push([spine(t),spine(t+.1),radius*(1-t*.98)*(i?1:1.38),radius*(.9-t*.98),8])
+  const broad=birch || id===1
+  const spine=t=>V(Math.sin(t*8)*.009*t+(broad?.024*Math.sin(t*11)*t:0),t,
+    .016*t*t+(broad?.012*Math.sin(13*t):0))
+  const rings=[0,.028,.09,.18,.26,.34,.45,.56,.67,.78,.9]
+  const girth=t=>radius*(1-.98*t)*(1+.86*Math.exp(-42*t))
+  for(let i=1;i<rings.length;i++) {
+    const a=rings[i-1],b=rings[i]
+    limbs.push([spine(a),spine(b),girth(a),girth(b),8])
   }
-  const count=[26,28,21,68,18][id]
+  const count=[25,26,21,68,18][id]
   for(let i=0;i<count;i++) {
     const t=(i+r()*.65)/count,a=i*2.4+r()*.6
-    const y=base+t*(.92-base)
-    const shape=spruce?(1-t)**.87:Math.sin(.55+t*2.5)**(pine?.55:.68)
-    const d=width*.315*shape*(.68+r()*.43)
+    const top=spruce?.956:pine?.925:.92
+    const y=base+t*(top-base)
+    const shape=broad?Math.sin(.61+t*2.42)**.53:spruce?(1-t)**.87:Math.sin(.55+t*2.5)**(pine?.55:.68)
+    const d=width*.315*shape*(.75+r()*.36)
     const dy=(spruce?-.035:pine?.065:bush?.23:.15)*(1-t*.83)*(.68+r()*.65)
-    const root=spine(y), joint=root.clone().add(radial(a,d*.54,dy*.36))
+    const root=spine(broad?y-.044*(1-t):y)
+    const joint=root.clone().add(radial(a-.12,d*.48,dy*.48))
     const tip=root.clone().add(radial(a+.16,d,dy))
-    const b=radius*(spruce?.23:.46)*(1-t*.75)
-    limbs.push([root,joint,b,b*.57,4],[joint,tip,b*.57,b*.13,3])
-    const scale=(.82+r()*.32)*(1-.53*t)
-    for(let j=0;j<(spruce?3:5);j++) {
-      const yaw=a+j*2.4+r()*.7
-      const w=[.185,.247,.2,.152,.56][id]*scale
-      const h=[.21,.227,.166,.194,.44][id]*scale
-      const p=tip.clone().lerp(joint,j===0?.95:.06).add(radial(yaw,w*.22,(r()-.47)*h*.68))
+    const b=radius*(spruce?.23:broad?.59:.46)*(1-t*.75)
+    limbs.push([root,joint,b,b*.57,3],[joint,tip,b*.57,b*.13,3])
+    const scale=(.87+r()*.27)*(1-(broad?.39:.53)*t)
+    for(let j=0;j<(spruce?3:broad?4:5);j++) {
+      const yaw=broad?a+(j-2)*1.13+r()*.38:a+j*2.4+r()*.7
+      const w=[.236,.29,.238,.152,.56][id]*scale
+      const h=[.267,.278,.154,.194,.44][id]*scale
+      const p=tip.clone().lerp(joint,j===0?.95:.06).add(radial(yaw,w*(broad?.14:.18),(r()-.47)*h*.51))
       if(!spruce && !j) p.copy(joint)
-      if(!spruce && j && (!pine || j<4)) limbs.push([joint,p,b*.32,0,3])
-      const angle=(r()-.5)*(birch?2.6:1.6)
-      card(p,w,h,yaw,angle,spruce?1.65+r()*1.25:birch && j===4?2.95+r()*.4:(r()-.42)*1.9,
-        (.53+.55*t+.35*r())*(j?1:.69))
+      p.y=Math.max(0,Math.min(1,p.y))
+      if(!spruce && j) limbs.push([joint,p,b*.32,0,3])
+      const angle=(r()-.5)*(birch?.76:pine?.63:1.45)
+      card(p,w,h,yaw,angle,spruce?1.65+r()*1.25:(r()-.44)*(birch?.84:broad?1.28:pine?1.1:1.85),
+        (.65+.38*t+.18*r())*(j?1:.78))
     }
   }
   return {limbs,cards,width}
@@ -60,7 +67,8 @@ export function geometry(m,id) {
   }
   function quad(k) {index.push(k,k+1,k+2,k+2,k+1,k+3)}
   for(const [a,b,w,v,sides] of m.limbs) {
-    const axis=b.clone().sub(a).normalize()
+    // Shared horizontal rings leave no cracks at bends in the trunk.
+    const axis=sides===8?up:b.clone().sub(a).normalize()
     const right=axis.clone().cross(V(1,0,0)).normalize()
     const side=axis.clone().cross(right)
     const cell=id===0 && (sides===8 || w>.002)?7:15
@@ -81,12 +89,20 @@ export function geometry(m,id) {
     const axis=radial(yaw,1,0)
     const right=radial(yaw+Math.PI/2,1,0).applyAxisAngle(axis,angle)
     const vertical=up.clone().applyAxisAngle(axis,angle).applyAxisAngle(right,tilt)
-    quad(position.length/3)
+    const k=position.length/3
+    const curved=id<2
+    if(curved) {
+      // The centre sits on the twig. Fold the skirt back toward the branch.
+      index.push(k,k+1,k+4,k+1,k+3,k+4,k+3,k+2,k+4,k+2,k,k+4)
+    } else quad(k)
     for(const y of [-.5,.5]) for(const x of [-.5,.5]) {
       const q=p.clone().addScaledVector(right,x*w).addScaledVector(vertical,y*h)
-      const n=V(q.x,.12+q.y*.16,q.z).normalize()
-      vertex(q,n,id,x*.94+.5,.5-y*.94,shade*(y<0?.65:1.14))
+      if(curved) q.addScaledVector(axis,-w*.18)
+      if(id<5) q.y=Math.max(0,Math.min(1,q.y))
+      const n=V(q.x,.17+q.y*.15,q.z).addScaledVector(q.clone().sub(p),.36).normalize()
+      vertex(q,n,id,x*.94+.5,.5-y*.94,shade*(.88+.39*(q.y-p.y)/h))
     }
+    if(curved) vertex(p,V(p.x,.17+p.y*.15,p.z).normalize(),id,.5,.5,shade*.96)
   }
   return buffers(position,normal,uv,color,index)
 }
@@ -99,7 +115,7 @@ export function distant(cross) {
       position.push(i?0:x,y,i?x:0)
       normal.push(0,1,0)
       uv.push(x*.94+.5,.03+y*.94)
-      const s=y?.97:.41
+      const s=y?.85:.19
       color.push(s,s,s)
     }
     index.push(k,k+1,k+2,k+2,k+1,k+3)

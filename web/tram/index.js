@@ -1,3 +1,4 @@
+import { fleetFor, finishesByFleet } from './livery.js';
 import * as THREE from 'three';
 import { finishes } from './finishes.js';
 import { joint } from './joint.js';
@@ -7,10 +8,13 @@ import { body } from './body.js';
 export function createTram({
   line = '12',
   destination = 'Laajasalo',
-  fleetNumber = 611,
   variant = 'X54',
+  livery = fleetFor(line, variant),
+  fleetNumber = livery === 'city' ? 638 : livery === 'jokeri' ? 611 : 441,
   detail = 'high',
 } = {}) {
+  const palette = finishesByFleet[livery];
+  if (!palette) throw new RangeError('Unknown livery ' + livery);
   const classic = variant === 'Artic',
     low = detail === 'low';
   const lengths = classic ? [8.8, 10, 8.8] : [8.8, 5.15, 6.1, 5.15, 8.8];
@@ -20,7 +24,7 @@ export function createTram({
     collectors = [],
     joints = [];
   group.name = variant + ' ' + fleetNumber;
-  const { materials, daylight, map } = finishes(line, destination, fleetNumber, low);
+  const { materials, daylight, map } = finishes(line, destination, fleetNumber, low, palette);
   let z = -length / 2;
   const sections = lengths.map((length, i) => {
     const section = { length, group: new THREE.Group() };
@@ -28,7 +32,7 @@ export function createTram({
     section.group.position.z = z + length / 2;
     z += length;
     group.add(section.group);
-    body(section, i, lengths.length - 1, materials, low, classic, doors, collectors);
+    body(section, i, lengths.length - 1, materials, low, classic, doors, collectors, palette);
     return section;
   });
   for (let i = 1; i < sections.length; i++) joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
@@ -62,6 +66,8 @@ export function createTram({
     group,
     sections,
     length,
+    livery,
+    fleetNumber,
     update,
     dispose,
     driverEye: { section: 0, position: new THREE.Vector3(0, 1.816, -2.962), yaw: 0, pitch: -0.17 },

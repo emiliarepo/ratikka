@@ -17,6 +17,7 @@ function rgb(hex) {
 // Accumulate indexed triangles by finish, so a whole saloon costs one opaque draw.
 export function batch(parent, finishes) {
   const buffers = new Map();
+  const printedPanel = [];
   function buffer(color, type) {
     if (finishes.glass === finishes.paint && (type === 'glass' || type === 'glow')) type = 'paint';
     if (!buffers.has(type)) buffers.set(type, { p: [], c: [], i: [], uv: [] });
@@ -29,6 +30,7 @@ export function batch(parent, finishes) {
     const ao = b === buffers.get('paint') ? Math.min(1, 0.46 + Math.max(0, y - 0.12) * 0.97) : 1;
     b.c.push(b.color.r * ao, b.color.g * ao, b.color.b * ao);
     if (b === buffers.get('print')) b.uv.push(u, v);
+    if (b === buffers.get('paint')) printedPanel.push(b.hasLivery ? 1 : 0);
   }
   function solid(g, color, type) {
     const b = buffer(color, type),
@@ -73,6 +75,7 @@ export function batch(parent, finishes) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
+      if (type === 'paint') g.setAttribute('liveryPanel', new THREE.Uint8BufferAttribute(printedPanel, 1));
       if (b.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
       g.setIndex(b.i);
       g.computeVertexNormals();
@@ -83,5 +86,5 @@ export function batch(parent, finishes) {
     }
     buffers.clear();
   }
-  return { box, rod, strip, finish };
+  return { box, rod, strip, finish, livery(active) { buffer(0, 'paint').hasLivery = active; } };
 }

@@ -1,0 +1,93 @@
+"""Inspect the city renderer with the game UI and vehicle simulation removed."""
+from browser import ROOT, OUT, chromium, serve, hardware
+import sys
+import time
+
+PAGE="""<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">
+<style>body{margin:0}</style>
+<script type="importmap">{"imports":{"three":"./vendor/build/three.module.js"}}</script>
+<body></body>"""
+CAMERAS={
+ 'square':([-55,4.14,-156],[-151,19,-115],63,17.1,'summer','clouds'),
+ 'theatre':([-62,4.8,-181],[-17,18,-302],56,14.4,'summer','clouds'),
+ 'ateneum':([-58,4.2,-142],[-117,13,-21],51,15.2,'summer','clouds'),
+ 'street':([89,7.88,-212],[202,8,-315],64,16,'summer','clear'),
+ 'kaisa':([203,7.48,-425],[210,8,-605],61,17.2,'summer','clouds'),
+ 'granite':([228,7,-689],[234,9,-780],52,14.9,'summer','clouds'),
+ 'zoo':([2024,7.36,-799],[2048,8.5,-768],57,14,'summer','clouds'),
+ 'finken':([1910,12,-835],[1760,6,-973],59,20.8,'summer','clear'),
+ 'bridge':([3357,12,-274],[3104,54,-486],40,20.4,'summer','clouds'),
+ 'deck':([3048,26.8,-537],[3133,32,-485],57,17.9,'summer','clouds'),
+ 'nihti':([1564,6,-959],[1464,10,-972],55,19.5,'summer','clouds'),
+ 'hopealaakso':([4143,10,137],[4318,18,70],62,14,'summer','clouds'),
+ 'midnight':([-58,5.02,-168],[-12,12,-282],57,22.5,'autumn','clear'),
+ 'city':([340,119,150],[-78,16,-328],55,18,'summer','clear'),
+}
+INIT="""async()=>{
+  const T=await import('three')
+  const {createSky}=await import('./view/weather.js')
+  const {CityView}=await import('./view/city.js')
+  const {fitBridges}=await import('./bridges/index.js')
+  const {file}=await import('./core/files.js')
+  const {routesFrom}=await import('./core/route.js')
+  const [meta,paths,horizon]=await Promise.all(['city.json','paths.rc','horizon.rc'].map(file))
+  paths.bridges=fitBridges(paths.bridges,paths.routes)
+  const scene=new T.Scene(),eye=new T.PerspectiveCamera(54,innerWidth/innerHeight,.07,8000)
+  const display=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+  display.setSize(innerWidth,innerHeight)
+  document.body.append(display.domElement)
+  display.toneMapping=T.NeutralToneMapping
+  display.shadowMap.enabled=true
+  display.shadowMap.type=T.PCFShadowMap
+  const sky=createSky(scene,display)
+  const city=new CityView(scene,meta,paths,horizon,sky,1)
+  const routes=routesFrom(paths)
+  window.r={T,city,sky,display,scene,eye,paths,routes}
+  window.hook=()=>{}
+  window.capture=async([xyz,aim,fov,hour,season,weather])=>{
+    eye.position.fromArray(xyz)
+    eye.lookAt(...aim)
+    eye.fov=fov;eye.updateProjectionMatrix()
+    const forward=eye.getWorldDirection(new T.Vector3)
+    const cam={x:xyz[0],z:xyz[2],tx:forward.x,tz:forward.z}
+    const start=performance.now()
+    await city.prepare(cam,()=>{},true)
+    const ctx={time:80,hour,season,weather,wind:.4}
+    ctx.night=sky.update(ctx,eye,forward)
+    city.update(eye,forward,ctx)
+    hook(ctx)
+    const base=performance.now()
+    for(let i=0;i<3;i++){
+      sky.reflect(eye,xyz[0]>760&&xyz[0]<3900,true)
+      display.render(scene,eye)
+      await new Promise(requestAnimationFrame)
+    }
+    const now=performance.now()
+    return {load:Math.round(base-start),gpu:Math.round(now-base),...display.info.render,
+      ...display.info.memory,tiles:city.active.size,landmarks:city.surveys.length,
+      worker:!!city.reader.worker,here:city.ground.surface(xyz[0],xyz[2]).y}
+  }
+}"""
+def main():
+  with serve(ROOT/'web') as url,chromium() as browser:
+    out=OUT/'stage'
+    out.mkdir(exist_ok=True,parents=True)
+    p=browser.new_page(viewport={'width':1440,'height':900})
+    p.set_default_timeout(45000)
+    errors=[]
+    def message(text):
+        errors.append(str(text))
+        print(str(text)[:2500], flush=True)
+    p.on('pageerror',message)
+    p.on('console',lambda m:message(m.text) if m.type=='error' else None)
+    p.route(url+'/kit',lambda r:r.fulfill(body=PAGE,content_type='text/html'))
+    p.goto(url+'/kit')
+    print(hardware(p))
+    print("Started",time.time(),flush=True)
+    p.evaluate(INIT)
+    for name in (sys.argv[1:] or CAMERAS):
+      print(name,p.evaluate('(args)=>capture(args)',CAMERAS[name]),flush=True)
+      if errors:break
+      p.screenshot(path=out/(name+'.png'))
+    if errors:raise SystemExit(1)
+if __name__=="__main__":main()

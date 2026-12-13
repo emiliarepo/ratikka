@@ -1,0 +1,388 @@
+import * as T from 'three'
+import {clamp} from '../core/route.js'
+import {SIZE} from '../core/spatial.js'
+import {replacedIds} from '../landmarks/skyline/index.js'
+
+const palette={
+  small:      [0x9e9783,0xafaba0,0x897462,0x777d78],
+  works:      [0x938982,0xb6b8ae,0x995640,0x919a9f],
+  campus:     [0xa25239,0xb36a4c,0x854633,0xb98265],
+  civic:      [0xe8ddbf,0xe6c78a,0xc0ad9a,0xcfa77a],
+  timber:     [0x985139,0xd3c08e,0x7d978f,0xebe4ce,0xc3ac6f],
+  classic:    [0xeac690,0xf1dfbd,0xd8b098,0xebe5ce,0xabbbb0,0xd5a275,0xe9ce90],
+  jugend:     [0xe0ab70,0xd6956e,0xdcb77d,0xcaae89,0xb7b680,0xf2dfa8,0xbe8160],
+  functional: [0xdad7c8,0xf0e3c2,0xdfc79e,0xd3d1ba,0xca9e7a],
+  apartment:  [0xd5d0ba,0xb29980,0xe2daca,0xc5c7bf,0xe4c69e,0xbdaa96],
+  waterfront: [0xe5e2d9,0xc2bdb2,0xc78558,0xdfdfdf,0x965840,0x414c4b],
+  modern:     [0xd8d6cb,0xe6ded4,0xc8bcac,0xe1e0d5,0xa08273,0x9da2a0],
+  office:     [0x9a9287,0x737f86,0xc7b99b,0x727677,0xaaa79c,0xddd4c3],
+}
+const roof=[0x595b5e,0x797676,0x697373,0x525b60,0x6d7476,0x815b4b,0x535e5c,0x455258]
+const kind=Object.keys(palette)
+const hash=v=>{
+  v=(Math.imul(v^v>>>16,0x7feb352d))
+  v=(Math.imul(v^v>>>15,0x846ca68b))
+  return (v^v>>>16)>>>0
+}
+const color=new T.Color()
+function swatch(b){
+  const k=b.kind
+  const a=b.facade==='brick'?[0x93492e,0xa86045,0xa56c52,0xc89671,0x864533,0x98523d]:palette[k]||palette.apartment
+  return a[hash(b.seed)%a.length]
+}
+function metal(b){
+  if(b.kind==='jugend'&&b.seed%5===1)return 0x507d70
+  if(b.kind==='timber'&&b.seed%3===0)return 0x98452c
+  return roof[hash(b.seed+17)%roof.length]
+}
+
+const vary=`
+  varying vec4 vField;
+  varying vec4 vType;
+  varying vec3 vSurface, vRealNormal;
+`
+const head=vary+`
+  uniform sampler2D grains;
+  uniform vec3 skyMid,cloudShade,skyTop,sunlight,sunDir;
+  uniform float t,night,rain,snow,sunBright;
+  float hash(vec2 p){return texture2D(grains,(floor(p)+.5)/256.,-6.).r;}
+  float noise(vec2 p){return texture2D(grains,p/256.).x;}
+  float line(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,d);}
+  vec3 windows(vec3 wall,out vec3 glow){
+    float style=vType.x,seed=vType.y;
+    bool ground=vField.y<1.;
+    bool civic=style==3.;
+    bool wood=style==4.;
+    bool historic=style>=5.&&style<=6.;
+    bool jugend=style==6.;
+    bool classic=style==5.||civic;
+    bool funz=style==7.;
+    bool office=style==11.;
+    bool works=style==1.;
+    bool newbuild=style>=9.;
+    bool tower=office||newbuild;
+    bool shop=ground&&vField.w>1.5&&(historic||funz||office||style==9.);
+    bool brick=vType.z>.5;
+    bool balcony=(style==8.||style==9.||style==10.)&&!ground&&mod(floor(vField.x)+seed,3.)<.1;
+    vec2 wp=vField.xy;
+    vec2 dd=max(fwidth(wp)*.68,vec2(.0002));
+    vec2 cell=floor(wp);
+    vec2 uv=wp-cell;
+    float glassID=hash(cell+seed);
+    float fullRow=hash(vec2(seed,cell.y));
+    vec3 n=normalize(vRealNormal);
+    vec3 eye=cameraPosition-vSurface;
+    float dist=length(eye);
+    vec3 v=eye/dist;
+    vec3 refl=reflect(-v,n);
+    float fade=smoothstep(.04,.44,dd.x+dd.y);
+    float close=1.-smoothstep(40.,149.,dist);
+    float x=abs(uv.x-.5),y=uv.y;
+    float floorNo=max(.1,vField.z);
+    float headRoom=floorNo-wp.y;
+    // Grounding and the separate, often rusticated granite plinth.
+    float footing=smoothstep(.0,.54,wp.y);
+    wall*=mix(.48,1.,smoothstep(-.05,.34,wp.y));
+    wall*=.96+.086*noise(vSurface.xz*.19+vSurface.y*.11);
+    if(wp.y<.21&&!office){
+      vec3 plinth=mix(wall,vec3(.236,.209,.179),.65);
+      vec2 block=vec2(wp.x*2.35,wp.y*6.5+.22);
+      block.x+=.5*mod(floor(block.y),2.);
+      float join=1.-smoothstep(.0,.038,min(fract(block.x),fract(block.y)));
+      plinth*=.76+.31*hash(block);
+      wall=mix(plinth*(1.-close*.49*join),wall,smoothstep(.156,.18,wp.y));
+    }
+    if(brick&&wp.y>.17){
+      vec2 tile=vec2(wp.x*10.,vSurface.y*11.);
+      tile.x+=.5*mod(floor(tile.y),2.);
+      vec2 d=min(1.-fract(tile),fract(tile));
+      float grout=1.-smoothstep(.01,.079,min(d.x*2.4,d.y));
+      wall*=mix(1.,.82+.37*hash(tile)+.33*grout,close*(1.-smoothstep(.005,.04,dd.y)));
+    }else if(wood){
+      wall*=1.-.21*close*line(abs(fract(wp.x*12.)-.5),.05,dd.x*5.);
+    }else if(!newbuild&&(historic||civic||funz)){
+      if(ground||classic){
+        float band=fract(wp.y*(ground?7.:5.));
+        wall*=1.-(ground?.26:.09)*(1.-fade)*line(abs(band-.08),.043,dd.y*5.);
+      }
+      float course=abs(wp.y-1.024);
+      wall*=1.-.31*line(course,.033,dd.y);
+      wall=mix(wall,vec3(.86,.77,.60),line(abs(wp.y-1.068),.021,dd.y)*.71);
+      wall*=1.-.22*line(abs(headRoom-.145),.032,dd.y);
+      if(historic||civic){
+        float crown=line(abs(headRoom-.079),.044,dd.y);
+        float dental=step(.51,fract(uv.x*6.));
+        wall*=1.+crown*(.15+.22*dental);
+      }
+    }else if(style>=8.&&style<11.){
+      wall*=1.-.14*line(min(uv.y,1.-uv.y),.004,dd.y);
+      wall*=1.-.086*line(min(uv.x,1.-uv.x),.006,dd.x);
+    }
+    glow=vec3(0.);
+    if(style==.0||wp.y<0.||wp.y>=floorNo||vField.w<.91||headRoom<.05)return wall;
+    float halfW=shop?.417:office?.441:works?.348:historic?.244:funz?.301:tower?.319:wood?.242:civic?.258:.284;
+    float sill=shop?.103:balcony?.13:works?.40:office?.205:.225;
+    float lintel=shop?.85:civic?.812:jugend?.824:historic?.777:office?.871:.766;
+    if(vType.w<-.5){halfW*=.80;sill+=.057;}
+    bool entry=ground&&abs(cell.x-floor(vField.w*.51))<.1;
+    if(entry){sill=.012;halfW=shop?.32:.284;}
+    bool arched=(civic||historic)&&(ground||jugend&&headRoom<1.01);
+    if(arched){
+      float a=clamp(x/halfW,.0,1.);
+      lintel-=.175*(1.-sqrt(max(0.,1.-a*a)));
+    }
+    vec2 edge=vec2(halfW-x,min(y-sill,lintel-y));
+    float inner=smoothstep(-dd.x,dd.x,edge.x)*smoothstep(-dd.y,dd.y,edge.y);
+    float rimW=historic?.051:.021;
+    float outer=smoothstep(-dd.x,dd.x,edge.x+rimW)*smoothstep(-dd.y,dd.y,edge.y+rimW*.71);
+    float crown=max(.0,outer-inner);
+    // Moulded lintels and sill caps. Relief is dark on the underside.
+    vec3 trim=brick?vec3(.555,.465,.37):mix(vec3(.94,.895,.807),wall,.37);
+    if(classic||jugend||civic||wood){
+      float cap=line(abs(y-sill+.038),.015,dd.y)*line(x,halfW+.071,dd.x);
+      float shadow=line(abs(y-sill+.065),.016,dd.y)*line(x,halfW+.058,dd.x);
+      wall=mix(wall,trim*.91,max(cap,crown*.88));
+      wall*=1.-.29*shadow;
+      if(classic&&!ground){
+        float over=lintel+.071-(x*.132);
+        wall=mix(wall,trim,line(abs(y-over),.024,dd.y)*line(x,halfW+.054,dd.x));
+      }
+    }else wall*=1.-.29*crown;
+    vec2 ang=vec2(dot(v,vec3(n.z,0.,-n.x)),v.y)/max(.21,dot(v,n));
+    vec2 inset=vec2(uv.x,y)-ang*vec2(.034,.025);
+    vec2 reveal=vec2(halfW-abs(inset.x-.5),min(inset.y-sill,lintel-inset.y));
+    float pane=smoothstep(-dd.x,dd.x,reveal.x-.016)*smoothstep(-dd.y,dd.y,reveal.y-.015);
+    float room=hash(cell+seed+27.);
+    float tint=hash(cell+seed+53.);
+    vec2 inside=inset-ang*.094;
+    vec3 interior=mix(vec3(.035,.045,.054),vec3(.166,.128,.09),tint*.84);
+    float curtain=(1.-smoothstep(.07,.14,abs(abs(inside.x-.5)-halfW+.03)))*step(.32,room);
+    interior=mix(interior,vec3(.41,.37,.31),curtain*.74);
+    float blind=step(.72,room)*smoothstep(.3+glassID*.44,.33+glassID*.44,y);
+    interior=mix(interior,vec3(.63,.59,.488),blind*.85);
+    float skyRise=.1+.14*hash(vec2(floor(atan(refl.x,refl.z)*24.),seed));
+    float skyFade=smoothstep(skyRise-.019,skyRise+.019,refl.y);
+    vec3 reflected=mix(vec3(.045,.078,.092),mix(skyMid,skyTop,.27),skyFade);
+    reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),56.)*sunBright*.92;
+    float fres=.25+.63*pow(1.-max(.0,dot(n,v)),3.);
+    vec3 glass=interior*.40+vec3(.007,.027,.039);
+    if(shop)glass=mix(glass,vec3(.051,.077,.081),.58);
+    float lamp=step(shop?.12:office?.65:.54,glassID);
+    vec3 warmth=mix(vec3(1.,.43,.13),vec3(1.,.78,.41),tint);
+    float lit=lamp*(shop?.24+night:night)*(1.-curtain*.44)*(.42+.37*room);
+    if(entry){
+      float timber=(1.-smoothstep(.30,.31,y));
+      glass=mix(glass,vec3(.129,.058,.027),timber*.86);
+      lit*=1.-timber;
+    }
+    float rail=historic||wood?.013:office?.009:.011;
+    float vertical=line(abs(inset.x-.5),rail,dd.x);
+    if(!shop&&!office&&!historic&&glassID>.33)vertical=line(abs(inset.x-.372),.013,dd.x);
+    float transom=line(abs(inset.y-(shop?.727:.61)),.011,dd.y);
+    if(newbuild&&!shop||works)transom*=.24;
+    if(office||works)vertical=max(vertical,line(abs(abs(inset.x-.5)-.238),.009,dd.x));
+    float muntins=clamp(max(vertical,transom),.0,1.)*(1.-fade);
+    float aperture=inner*pane*(1.-muntins);
+    vec3 frame=wood||classic?vec3(.62,.54,.42):(funz||style==8.?vec3(.54,.51,.46):vec3(.064,.062,.06));
+    vec3 setIn=mix(wall*.36,frame,pane);
+    vec3 result=mix(wall,setIn,inner);
+    result=mix(result,glass,aperture);
+    glow=(reflected*fres*(.67+.26*fullRow)+warmth*lit)*aperture;
+    // A passing tram sees fascia, painted metal mullions and recessed shop glass.
+    if(shop){
+      float sign=line(abs(y-.919),.044,dd.y);
+      vec3 enamel=mod(seed,3.)<1.?vec3(.045,.148,.135):mod(seed,3.)<2.?vec3(.24,.062,.031):vec3(.034,.062,.088);
+      result=mix(result,enamel,sign);
+    }
+    if(balcony){
+      float rail=line(abs(y-.412),.015,dd.y)*line(x,.443,dd.x);
+      float spindles=line(abs(fract(uv.x*13.)-.5),.11,dd.x*10.)*line(x,.423,dd.x)*line(abs(y-.25),.15,dd.y);
+      float grille=max(rail,spindles*(1.-fade));
+      result=mix(result,vec3(.168,.187,.178),grille);
+      glow*=1.-grille;
+    }
+    return mix(result,wall*.79,fade*.75);
+  }
+`
+
+const finish=`
+  #include <color_fragment>
+  vec3 glowWindow=vec3(0.);
+  if(vType.x>=0.){
+    vec3 walls=windows(diffuseColor.rgb,glowWindow);
+    diffuseColor.rgb=walls;
+  }else{
+    vec2 uvRoof=vSurface.xz;
+    float fade=1.-smoothstep(75.,255.,length(cameraPosition-vSurface));
+    float courses=abs(fract((uvRoof.x*.91+uvRoof.y*.22)*1.83)-.5);
+    float rivet=1.-smoothstep(.002,.035,courses);
+    diffuseColor.rgb*=mix(.90,1.08,noise(uvRoof*.62))*(1.-.17*rivet*fade);
+    float cover=smoothstep(.47,.78,vRealNormal.y)*snow;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.744,.81,.865),cover*.91);
+  }
+  totalEmissiveRadiance+=glowWindow;
+`
+
+function material(weather){
+  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  mat.customProgramCacheKey=()=> 'helsinki-facade-1'
+  mat.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,weather.u)
+    shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vSurface=position;
+      vRealNormal=normal;
+      vField=fieldInfo;
+      vType=houseInfo;
+    `)
+    shader.fragmentShader=head+shader.fragmentShader.replace('#include <color_fragment>',finish)
+  }
+  return mat
+}
+
+const isSpecial=b=>replacedIds.includes(b.id)||b.landmark==='paanu'
+function fillBuilding(b,cx,cz,dst,slot){
+  const a=b.tri
+  const base=b.base
+  const id=kind.indexOf(b.kind)
+  const typ=id===-1?8:id
+  const height=b.top-base
+  const floorH=(typ===3||typ===5?4.05:typ===6||typ===11?3.7:typ===1?4.6:3.18)
+  const estimated=b.mesh&&height>7?height*.865:height
+  const num=clamp(Number(b.floors)||Math.round(estimated/floorH),1,55)
+  const stories=clamp(estimated/num,floorH*.90,floorH*1.14)
+  const bay=([3.65,4.4,2.93,3.54,2.33,2.97,2.79,3.1,3.35,3.15,3.42,2.72][typ])*(.964+hash(b.seed+4)%12*.007)
+  const facade=swatch(b),cap=metal(b)
+  const random=b.seed%251
+  const brick=b.facade==='brick'||typ===2
+  // Collect triangles on the same facade plane before setting out window bays.
+  // This keeps mullions aligned across triangulation diagonals.
+  const faces=[],planes=new Map()
+  for(let q=0;q<a.length;q+=9){
+    const ux=a[q+3]-a[q],uy=a[q+4]-a[q+1],uz=a[q+5]-a[q+2]
+    const vx=a[q+6]-a[q],vy=a[q+7]-a[q+1],vz=a[q+8]-a[q+2]
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx
+    const l=Math.sqrt(nx*nx+ny*ny+nz*nz)
+    if(l<1)continue
+    nx/=l;ny/=l;nz/=l
+    const roof=Math.abs(ny)>.29
+    let plane
+    if(!roof){
+      const theta=Math.round(Math.atan2(nx,nz)*38)
+      const horizontal=Math.sin(theta/38),vertical=Math.cos(theta/38)
+      const key=theta*100000+Math.round((a[q]*horizontal+a[q+2]*vertical)/58)
+      plane=planes.get(key)
+      if(!plane){
+        plane={dx:vertical,dz:-horizontal,lo:1e8,hi:-1e8,bottom:1e8,top:-1e8}
+        planes.set(key,plane)
+      }
+      for(let j=0;j<9;j+=3){
+        const u=(a[q+j]*plane.dx+a[q+j+2]*plane.dz)*.01
+        const y=a[q+j+1]*.01
+        plane.lo=Math.min(plane.lo,u);plane.hi=Math.max(plane.hi,u)
+        plane.bottom=Math.min(y,plane.bottom);plane.top=Math.max(y,plane.top)
+      }
+    }
+    faces.push({q,nx,ny,nz,plane})
+  }
+  // Estimate the occupied envelope from the dominant lengths of vertical faces.
+  let highest=base+estimated,longest=0
+  for(const p of planes.values()){
+    const width=p.hi-p.lo
+    if(width>longest&&p.top>base+estimated*.63){longest=width;highest=p.top}
+    p.spans=width<1.36?0:Math.max(1,Math.round(width/bay))
+  }
+  const storeys=clamp((highest-base)/num,stories*.9,stories*1.11)
+  const levels=clamp(Math.round((highest-base)/storeys),1,60)
+  const storey=clamp((highest-base)/levels,2.64,5.25)
+  for(const f of faces){
+    const {q,nx,ny,nz,plane:p}=f
+    color.setHex(p?facade:cap)
+    const ambient=ny<-.32?.45:1
+    for(let j=0;j<9;j+=3){
+      const v=q+j,x=a[v]*.01,y=a[v+1]*.01,z=a[v+2]*.01
+      const ip=slot*3,it=slot*4
+      dst.pos[ip]=x+cx;dst.pos[ip+1]=y;dst.pos[ip+2]=z+cz
+      dst.norm[ip]=nx;dst.norm[ip+1]=ny;dst.norm[ip+2]=nz
+      dst.rgb[ip]=color.r*ambient;dst.rgb[ip+1]=color.g*ambient;dst.rgb[ip+2]=color.b*ambient
+      if(p){
+        const width=Math.max(.001,p.hi-p.lo)
+        dst.field[it]=p.spans*((x*p.dx+z*p.dz)-p.lo)/width
+        dst.field[it+1]=(y-base)/storey
+        dst.field[it+2]=levels
+        dst.field[it+3]=p.spans
+        dst.type[it+3]=width/(p.spans||1)<2.06?-1:1
+      }
+      dst.type[it]=p?typ:-1
+      dst.type[it+1]=random;dst.type[it+2]=brick?1:0
+      slot++
+    }
+  }
+  return slot
+}
+
+export function buildingKit(weather){
+  const plaster=material(weather)
+  function build(tile,suppressed){
+    const blocks=tile.buildings.filter(b=>!isSpecial(b)&&!suppressed.has(b.ratu))
+    let count=0
+    for(const b of blocks)count+=b.tri.length/3
+    if(!count)return null
+    const dst={pos:new Float32Array(count*3),rgb:new Float32Array(count*3),norm:new Float32Array(count*3),
+      field:new Float32Array(count*4),type:new Float32Array(count*4)}
+    let i=0
+    for(const b of blocks)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i)
+    const g=new T.BufferGeometry()
+    for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]])
+      g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
+    const mesh=new T.Mesh(g,plaster)
+    mesh.castShadow=mesh.receiveShadow=true
+    mesh.name='talot '+tile.key
+    mesh.userData.dispose=()=>g.dispose()
+    return mesh
+  }
+  return {build,plaster}
+}
+
+// Coarse municipal outlines extend over the entire supplied horizon. Each cell
+// drops out atomically when its real roof triangles are ready.
+export function makeHorizon(horizon){
+  const root=new T.Group()
+  const byKey=new Map()
+  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  for(const [key,items] of Object.entries(horizon.skyline)){
+    const pos=[],rgb=[]
+    for(const [base,top,k,ring] of items){
+      const n=ring.length/2
+      if(n<3)continue
+      const wall=(palette[k]||palette.apartment)[Math.abs(Math.floor(ring[0]*79))%(palette[k]?.length||palette.apartment.length)]
+      color.setHex(wall).multiplyScalar(.78)
+      const pts=[]
+      for(let i=0;i<n;++i){
+        const j=(i+1)%n,x=ring[i*2],z=ring[i*2+1],a=ring[j*2],b=ring[j*2+1]
+        pos.push(x,base,z, x,top,z, a,top,b, x,base,z, a,top,b, a,base,b)
+        pts.push(new T.Vector2(x,z))
+        for(let v=0;v<6;v++)rgb.push(color.r,color.g,color.b)
+      }
+      for(const face of T.ShapeUtils.triangulateShape(pts,[])){
+        for(const v of face){
+          pos.push(pts[v].x,top,pts[v].y)
+          rgb.push(.192,.182,.172)
+        }
+      }
+    }
+    if(!pos.length)continue
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+    g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+    g.computeVertexNormals();g.computeBoundingSphere()
+    const mesh=new T.Mesh(g,mat)
+    const [i,k]=key.split('_').map(Number)
+    const row={key,i,k,x:(i+.5)*SIZE,z:(k+.5)*SIZE,mesh}
+    byKey.set(key,row)
+    root.add(mesh)
+  }
+  return {root,byKey,update(x,z,active,distance){
+    for(const r of byKey.values())r.mesh.visible=!active.has(r.key)&&(r.x-x)**2+(r.z-z)**2<distance*distance
+  }}
+}

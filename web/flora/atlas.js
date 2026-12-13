@@ -8,7 +8,7 @@ export function random(seed) {
 
 const size = 512
 const palettes = {
-  summer: ['849f43','749339','476b40','36583e','668434','9caa50'],
+  summer: ['7b9f69','659461','487565','365e57','63865a','91a565'],
   autumn: ['e9ac34','ce712d','49683f','38573d','b84e2a','bb984d'],
   spring: ['a6bc55','92b847','527447','406547','89a840','8fb64f'],
   winter: ['988067','8c755c','506851','405b50','836849','ac9674']
@@ -40,28 +40,51 @@ function spray(c,id,season,r) {
     }
     return
   }
-  // A forked spray with side shoots and leaflets in alternating pairs.
+  if(!needles) {
+    // Overlapping lobes keep a continuous core even when the spray is minified.
+    const birch=id===0
+    function oval(x,y,w,h,a,color) {
+      c.beginPath()
+      c.ellipse(x,y,w,h,a,0,Math.PI*2)
+      c.fillStyle=color
+      c.fill()
+    }
+    const lobes=[]
+    for(let i=0;i<17;i++) {
+      const a=i*2.4,d=147*Math.sqrt(i/17)
+      const x=256+Math.sin(a)*d,y=256+Math.cos(a)*d
+      const w=43+37*r(),h=birch?w*1.24:w*.87
+      lobes.push({x,y,w:birch?w*.72:w,h,light:1.22-y*.00116+r()*.21})
+    }
+    for(const {x,y,w,h,light} of lobes.sort((a,b)=>b.y-a.y)) {
+      oval(x,y,w*.86,h*.86,0,tint(light*.87))
+      for(let j=0;j<54;j++) {
+        const a=j*2.4,d=Math.sqrt(r()),dy=Math.cos(a)*d
+        const u=x+w*Math.sin(a)*d,v=y+h*dy
+        const l=(birch?9:13)+r()*11
+        const angle=(r()-.5)*(birch?1.5:3)
+        const k=light*(.99-dy*.18+(r()-.5)*.24)
+        oval(u,v,l*.59,l,angle,tint(k))
+        if(j%3===0) oval(u+12,v-8,l*.43,l*.86,angle+.8,tint(k*1.14))
+        if(j%4===0) oval(u-10,v+15,l*.47,l*.92,angle-.7,tint(k*.95))
+      }
+    }
+    return
+  }
+  // Needle fans.
   for(let i=-4;i<=4;i++) {
     const x=256+i*40+r()*34-17, y=76+i*i*8+r()*80
-    const sx=256,sy=462
-    line(c,sx,sy,x,y,3,'#594634')
+    const sx=256,sy=424
+    line(c,sx,sy,x,y,3,tint(.76))
     for(let j=0;j<11;j++) {
       const t=.18+j*.074, a=sx+(x-sx)*t,b=sy+(y-sy)*t
-      const u=a+(j%2?1:-1)*(26+r()*55),v=b-(needles?15:32)-r()*43
-      line(c,a,b,u,v,2,needles?tint(.74):'#695237')
-      const light=.56+.57*t+r()*.33
-      for(let k=0;k<(needles?19:id===0?8:11);k++) {
+      const u=a+(j%2?1:-1)*(26+r()*55),v=b-15-r()*43
+      line(c,a,b,u,v,2,tint(.74))
+      const light=.63+.42*t+r()*.28
+      for(let k=0;k<19;k++) {
         const f=r(), angle=(k%2?1:-1)*(.35+r()*1.25)
-        const px=a+(u-a)*f,py=b+(v-b)*f
-        const l=(needles?13:5)+r()*(needles?13:9)
-        const color=tint(light*(.76+r()*.46))
-        if(needles) line(c,px,py,px+Math.sin(angle)*l,py-Math.cos(angle)*l,2+r()*3,color)
-        else {
-          c.beginPath()
-          c.ellipse(px+Math.sin(angle)*14,py-Math.cos(angle)*13,l*.62,l,angle,0,Math.PI*2)
-          c.fillStyle=color
-          c.fill()
-        }
+        const px=a+(u-a)*f,py=b+(v-b)*f,l=13+r()*13
+        line(c,px,py,px+Math.sin(angle)*l,py-Math.cos(angle)*l,2+r()*3,tint(light*(.76+r()*.46)))
       }
     }
   }
@@ -106,12 +129,12 @@ export function paint(models,season,texture) {
     else if(i<7) herbs(c,i,season,r)
     else if(i===7 || i===15) {
       const white=i===7
-      c.fillStyle=white?'#e7e4dc':'#705843'
+      c.fillStyle=white?'#e2e2d5':'#74665b'
       c.fillRect(0,0,size,size)
       for(let j=0;j<1800;j++) {
         c.fillStyle=r()<.5?'#211e1b':'#f6eddc'
-        c.globalAlpha=r()**3*(white?.85:.47)
-        c.fillRect(r()*size,r()*size,white?r()*70:r()*10,white?r()*7:r()*84)
+        c.globalAlpha=r()**3*(white?.94:.28)
+        c.fillRect(r()*size,r()*size,white?r()*96:r()*16,white?r()*10:r()*187)
       }
     } else {
       const {limbs,cards,width}=models[i-8]
@@ -122,10 +145,20 @@ export function paint(models,season,texture) {
         c.save()
         c.translate(X(p.x),Y(p.y))
         c.scale(1/width,1)
-        c.rotate(angle)
-        c.globalAlpha=Math.min(1,shade)
+        c.rotate(-angle)
+        c.globalAlpha=Math.min(1,.55+shade*.5)
         c.drawImage(canvas,i%4*512,Math.floor((i-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
         c.restore()
+      }
+      // Preserve the open silhouette while shading the underside of the crown.
+      if(i<13) {
+        const shadow=c.createLinearGradient(0,30,0,410)
+        shadow.addColorStop(0,'rgba(15,44,49,0)')
+        shadow.addColorStop(.54,'rgba(15,44,49,.15)')
+        shadow.addColorStop(1,'rgba(15,44,49,.33)')
+        c.globalCompositeOperation='source-atop'
+        c.fillStyle=shadow
+        c.fillRect(0,0,size,size)
       }
     }
     c.restore()

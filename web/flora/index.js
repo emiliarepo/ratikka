@@ -8,7 +8,7 @@ import { model, geometry, distant } from './trees.js'
 const species=['birch','linden','pine','spruce','bush','grass','flower']
 
 function material(map,level,uniforms,depth=false) {
-  const params={map,side:DoubleSide,alphaTest:[.22,.2,.14][level]}
+  const params={map,side:DoubleSide,alphaTest:[.38,.29,.2][level]}
   const mat=depth?new MeshDepthMaterial({...params,depthPacking:RGBADepthPacking}):
     new MeshLambertMaterial({...params,vertexColors:true})
   mat.customProgramCacheKey=()=> 'flora-'+level
@@ -34,8 +34,18 @@ function material(map,level,uniforms,depth=false) {
           transformed.xz = right.xz * (transformed.x + transformed.z);
         `:''}
       `)
-    if(!depth) shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
-      ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;',''))
+    // Limit mip bleed from neighbouring cells on grazing cards in both passes.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      vec2 dx = clamp(dFdx(vMapUv), vec2(-.025), vec2(.025));
+      vec2 dy = clamp(dFdy(vMapUv), vec2(-.025), vec2(.025));
+      vec4 texel = textureGrad(map, vMapUv, dx, dy);
+      diffuseColor *= texel;
+      // Mip filtering mixes the cutout with transparent black.
+      ${depth?'':'diffuseColor.rgb /= max(.35, texel.a);'}
+    `)
+    if(!depth) shader.fragmentShader=shader.fragmentShader
+      .replace('#include <normal_fragment_begin>',
+        ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;',''))
   }
   return mat
 }
@@ -68,12 +78,14 @@ export function createFlora() {
       items.forEach(([[x,y,z,h,,seed],id],i)=>{
         const r=random(Math.imul(seed,2654435761))
         const w=h*(.84+r()*.33)*(level?models[id].width:1)
-        const d=level?w:w*(.86+r()*.28)
-        const a=level===2?0:r()*Math.PI*2
+        // Consume the same samples at every level to preserve tree colour.
+        const d=w*(.86+r()*.28)
+        const angle=r()*Math.PI*2
+        const a=level===2?0:angle
         matrix.makeRotationY(a).scale({x:w,y:h,z:d}).setPosition(x,y,z)
         mesh.setMatrixAt(i,matrix)
-        const light=.76+r()*.43
-        tint.setRGB(light*(.85+r()*.3)+(level?id*2:0),light,light*(.8+r()*.33))
+        const light=.82+r()*.34
+        tint.setRGB(light*(.81+r()*.51)+(level?id*2:0),light,light*(.88+r()*.44))
         mesh.setColorAt(i,tint)
       })
       mesh.computeBoundingSphere()
