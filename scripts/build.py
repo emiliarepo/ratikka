@@ -29,14 +29,15 @@ def inputs(args):
     python('sources/rails/extract.py')
     python('sources/rails/match.py')
     python('sources/rails/test_match.py')
-    if not args.simple:
-        # Keep the older Basis offline decoder isolated from the game dependency.
-        path = CACHE / 'textured'
-        path.mkdir(parents=True, exist_ok=True)
-        if not (path / 'node_modules/three/examples/jsm/libs/basis/basis_transcoder.js').is_file():
-            run('npm', 'install', '--prefix', str(path), '--ignore-scripts',
-                '--no-audit', '--no-fund', 'three@0.180.0')
-        python('sources/textured/extract.py')
+
+
+def decoder():
+    # The optional city palette uses the original Basis decoder offline.
+    path = CACHE / 'textured'
+    path.mkdir(parents=True, exist_ok=True)
+    if not (path / 'node_modules/three/examples/jsm/libs/basis/basis_transcoder.js').is_file():
+        run('npm', 'install', '--prefix', str(path), '--ignore-scripts',
+            '--no-audit', '--no-fund', 'three@0.180.0')
 
 
 def extras():
@@ -54,7 +55,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fetch', action='store_true', help='Acquire and normalise missing source inputs')
     parser.add_argument('--week', help='GTFS service Monday for --fetch, e.g. 2026-12-14')
-    parser.add_argument('--simple', action='store_true', help='Skip fetching photographic landmark models')
+    parser.add_argument('--simple', action='store_true', help=argparse.SUPPRESS)  # legacy no-op
     parser.add_argument('--colours', action='store_true', help='Fetch and sample the optional citywide photographic palette')
     parser.add_argument('--extras-only', action='store_true', help='Refresh map and decorations for an existing city')
     parser.add_argument('--mac', action='store_true', help='Also build the local macOS app')
@@ -69,6 +70,7 @@ def main():
     if not args.extras_only:
         python('-m', 'compiler.bake')
         if args.colours:
+            decoder()
             for task in ('acquire', 'sample', 'fit'):
                 python('sources/colours/'+task+'.py')
             python('-m', 'compiler.bake')

@@ -24,7 +24,7 @@ npm ci
 npm start
 ```
 
-`--fetch` populates the local cache, converts GTFS, matches physical rails, extracts municipal data and three selected textured models, aligns the city, draws the map and checks all tile seams. To include the optional measured wall and roof colours during a first build, add `--colours`. This downloads thousands of small municipal tiles and compiles twice. `--simple` skips fetching the textured landmarks. The full pipeline reads existing cache inputs whenever available. On a prepared checkout run `.venv/bin/python scripts/build.py` to recompile without refreshing source inputs. `--extras-only` rebuilds the map and streetfront data. `--mac` adds packaging.
+`--fetch` populates the local cache, converts GTFS, matches physical rails, extracts municipal geometry and refines low-coverage meshes, aligns the city, draws the map and checks all tile seams. To include the optional measured wall and roof colours during a first build, add `--colours`. This downloads thousands of small municipal tiles and compiles twice. The game builds its landmarks procedurally. Municipal photos only inform geometry and colour estimates. The full pipeline reads existing cache inputs whenever available. On a prepared checkout run `.venv/bin/python scripts/build.py` to recompile without refreshing source inputs. `--extras-only` rebuilds the map and streetfront data. `--mac` adds packaging.
 
 The timetable snapshot used during development is the week of 14 December 2026. A fresh download selects the first complete service week available. Pin `--week YYYY-MM-DD` only to a Monday covered by your cached GTFS feed. Public services change over time. Preserve the hash-identified input cache to reproduce an exact build. Future geometry, feature IDs and timetable changes may require new anchor reviews. No account or API key is needed for the playable build.
 
@@ -52,6 +52,7 @@ node --test tests/*.test.mjs
 node qa/headways.mjs web --strict
 .venv/bin/python qa/stability.py
 .venv/bin/python qa/turns.py
+.venv/bin/python qa/station.py
 .venv/bin/python qa/finder.py
 .venv/bin/python qa/controls.py
 .venv/bin/python qa/play.py --profile all

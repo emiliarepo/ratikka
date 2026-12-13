@@ -7,7 +7,37 @@ PAGE="""<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">
 <style>body{margin:0}</style>
 <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js"}}</script>
 <body></body>"""
+def station(p):
+    from math import cos,sin
+    x,y,z=p
+    return [x*cos(.052)+z*sin(.052)-200,y,z*cos(.052)-x*sin(.052)-100]
+
+
+def inside(eye,aim,lens,hour,weather="clear"):
+    return station(eye),station(aim),lens,hour,'summer',weather
+
+
 CAMERAS={
+ 'asema':([-244,5.75,-51],[-247,12,-99],47,12,'summer','clear'),
+ 'kaivokatu':([-182,5.75,-68],[-231,18,-122],52,14,'summer','clouds'),
+ 'asema-ilta':([-225,5.75,-57],[-246,15,-109],48,20.7,'autumn','clouds'),
+ 'western':inside((-121,13,-285),(-115,10,-196),50,15),
+ 'eliel':inside((-121,10.6,-135),(-145,16.9,-193),51,13),
+ 'eliel-door':inside((-138,5.68,-174),(-138,6,-184),45,17.2),
+ 'eliel-rush':inside((-171.8,5.64,-169.2),(-140.8,8.7,-185),63,12.5),
+ 'eliel-reverse':inside((-143,5.65,-280),(-121,13,-220),43,9.5),
+ 'eliel-sign':inside((-140,5.75,-174),(-137,7.2,-182.8),65,22.55,'clouds'),
+ 'eliel-east':inside((-72,17,-279),(-108,17,-209),43,11.3),
+ 'eliel-top':inside((-77,90,-300),(-127,12,-211),41,11.5),
+ 'eliel-arches':inside((-129.9,5.65,-237),(-126.5,6.75,-194),58,13),
+ 'platforms':inside((-46,5.75,-67),(-39,6.3,-113),54,15.2),
+ 'platforms-evening':inside((-46,5.75,-67),(-39,6.3,-113),54,21.5),
+ 'platform7':inside((-32,5.75,-119),(-25,5.8,-168),55,15.2),
+ 'hall':inside((-38,5.75,-90),(-49,7,-54),48,14),
+ 'station-north':inside((-70,144,-537),(-72,4,-352),56,17),
+ 'teatteri':([-111,4.27,-192],[-116,14,-241],55,12.2,'summer','clear'),
+ 'national':([-96,5.4,-221],[-116,8.7,-240],62,21.3,'summer','clouds'),
+
  'halli':([286,4.457,-1038],[283,4.6,-1046],56,12,'summer','clear'),
  'hallinpiha':([295,4.277,-1075],[297,7,-1129],45,12,'summer','clear'),
  'halliportal':([269,4.197,-1148],[273,8,-1131],58,11.8,'summer','clear'),
@@ -79,7 +109,7 @@ INIT="""async()=>{
     }
     const now=performance.now()
     return {load:Math.round(base-start),gpu:Math.round(now-base),...display.info.render,
-      ...display.info.memory,tiles:city.active.size,landmarks:city.surveys.length,
+      ...display.info.memory,tiles:city.active.size,landmarks:city.layers.landmarks.children.length,
       worker:!!city.reader.worker,here:city.ground.surface(xyz[0],xyz[2]).y}
   }
 }"""

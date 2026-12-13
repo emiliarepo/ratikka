@@ -6,8 +6,7 @@ import {fileURLToPath} from 'node:url'
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const base=path.join(root,'node_modules/three')
 const destination=path.join(root,'web/vendor')
-const modules=new Set(['build/three.module.js','build/three.core.js','LICENSE',
-  'examples/jsm/loaders/GLTFLoader.js','examples/jsm/utils/BufferGeometryUtils.js'])
+const modules=new Set(['build/three.module.js','build/three.core.js','LICENSE'])
 for(const source of modules){
   const filename=path.join(base,source)
   const output=path.join(destination,source)

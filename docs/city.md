@@ -19,7 +19,7 @@ Use the Python and npm environments from the README. Reserve several GB of tempo
 .venv/bin/python -m pytest -q tests
 ```
 
-[Optional textured landmarks](textured.md) are picked up when present before baking. See [ground](ground.md), [municipal sources](helsinki-sources.md), [HSL](hsl.md), [physical rails](rails.md) and [bridges](bridges.md) for attribution and hash policy. [Aerial checks](aerial.md) and [regional investigations](region.md) are separate, non-runtime inputs. Neither the old game nor personal files participate.
+The [textured model study](textured.md) is offline reference material. The [station district](eliel.md), theatre and Ateneum use site-specific models with no photographic textures. See [ground](ground.md), [municipal sources](helsinki-sources.md), [HSL](hsl.md), [physical rails](rails.md) and [bridges](bridges.md) for attribution and hash policy. [Aerial checks](aerial.md) and [regional investigations](region.md) are separate, non-runtime inputs. Neither the old game nor personal files participate.
 
 ## Spatial ownership
 
@@ -43,7 +43,7 @@ The [manual corrections](../compiler/overrides/12.json) use a named source, dist
 - `tiles/i_k.rc` covers [192i,192(i+1)] × [192k,192(k+1)] metres. The key uses mathematical floor, including negative values. h stores 193 × 193 signed 16-bit vertex elevations in centimetres, +X first, +Z down. ground is an unsigned byte material texture, (192 × factor + 2) square, with a one-texel guard band. blocked encodes row-major building occupancy bits, least significant bit first. Shared boundary samples are identical.
 - Building tri values are independent CCW triangle lists in XYZ order, signed 16-bit centimetre offsets from the cell centre at elevation zero. Godot reverses winding. Rings are absolute horizontal metre coordinates, outer contour then holes. mesh flags municipal LoD2 rather than a generated extrusion. Heights, year, facade and RATU fields allow renderers to style and replace individual records without changing geometry.
 - Plants use [x,y,z,height,type,seed,optional source id]. Props use [type,x,y,z,yaw,size,id]. Side rails, foot and vehicle lanes store an identifier and xyz polyline. `horizon.rc` includes the coarse elevation, ground and simplified nearby skyline by tile. `audit.json` logs checks and corrections. Pure sea cells can be absent.
-- `map.webp` is a north-up 2 m per pixel overview. Optional textured landmarks retain an offset relative to the city origin in the models table. Omit the ordinary renderer mesh only when its matching replacement has loaded. Keep collision and source identity.
+- `map.webp` is a north-up 2 m per pixel overview. Landmark replacements apply at both near and horizon detail from the first draw. The source buildings retain their IDs for inspection.
 
 For the road solve, secondary decks, material codes 23–25, pier extension, rail contacts and measured exceptions see [streets and landings](landings.md).
 

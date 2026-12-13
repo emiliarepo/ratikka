@@ -99,7 +99,7 @@ def assemble(revision):
     extras = meta.get('extras', [])
     check(meta['version'] == 1 and not meta['partial'] and meta['cells']
           and isinstance(extras, list) and set(extras) <= EXTRAS, 'city.json')
-    meta['models'].pop('401', None)
+    meta.pop('models', None)
     meta['attribution'] = ('© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · '
                            '© HSL 2026-12-12 · City of Helsinki · National Land Survey of Finland · '
                            'CC BY 4.0 · ../data.html')
@@ -110,9 +110,6 @@ def assemble(revision):
     for key in meta['cells']:
         check(re.fullmatch(r'-?[0-9]+_-?[0-9]+', key), key)
         local(f'city/tiles/{key}.rc')
-    for key in meta['models']:
-        check(key in ('310', '324'), key)
-        local(f'city/landmarks/{key}.glb')
     for name in ('data.html', 'identity/fonts/finlandica-LICENSE.txt',
                  'identity/fonts/manrope-LICENSE.txt', 'vendor/LICENSE'):
         check(name in assets, name)

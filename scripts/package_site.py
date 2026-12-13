@@ -9,9 +9,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = ('LICENSE','build/three.core.js','build/three.module.js',
-          'examples/jsm/loaders/GLTFLoader.js', 'examples/jsm/utils/SkeletonUtils.js',
-          'examples/jsm/utils/BufferGeometryUtils.js')
+VENDOR = ('LICENSE','build/three.core.js','build/three.module.js')
 BUNDLES = ('city.json','paths.rc','timetable.rc','network.rc','fronts.json','horizon.rc','kartta.rc','map.webp')
 
 
@@ -89,7 +87,7 @@ def assemble(destination, project, revision):
         meta=json.loads((city/'city.json').read_bytes())
         if meta['partial']:
             raise ValueError('Prepare a complete city before packaging.')
-        meta['models'].pop('401',None)  # replaced by the original Ateneum asset
+        meta.pop('models', None)
         meta['attribution']='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · © HSL 2026-12-12 · City of Helsinki · National Land Survey of Finland · CC BY 4.0 · ../data.html'
         if set(meta.get('extras',[])) != {'piers.rc'}:
             raise ValueError('Run scripts/build.py --extras-only to regenerate city extensions.')
@@ -100,11 +98,6 @@ def assemble(destination, project, revision):
             if not re.fullmatch(r'-?\d+_-?\d+',key):
                 raise ValueError('Invalid tile key')
             name = 'tiles/'+key+'.rc'
-            put('city/'+name,(city/name).read_bytes())
-        for key in meta['models']:
-            if key not in ('310','324','401'):
-                raise ValueError('Unexpected landmark')
-            name='landmarks/'+key+'.glb'
             put('city/'+name,(city/name).read_bytes())
         files = [p for p in base.rglob('*') if p.is_file()]
         size = sum(p.stat().st_size for p in files)

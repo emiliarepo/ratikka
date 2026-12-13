@@ -1,0 +1,29 @@
+# Suomen Kansallisteatteri and the Aleksis Kivi memorial
+
+Local implementation and scratch GPU review, 13 December 2026. The request is to replace the photographic theatre with a distinctive model that reads from Rautatientori, the tram and street level. No release or main-branch integration is implied.
+
+## Integration
+
+[The renderer](../web/landmarks/teatteri/index.js) exports `replacedIds=['b740009']` and `createTeatteri()`. Exclude this building at every LOD and omit RATU 310 from survey loading. Preserve ordinary building collision. Add the returned `group` to landmarks, pass sky context to `update(ctx)` each frame, remove the group and call `dispose()` on teardown.
+
+Apply [teatteriSurface(p)](../web/landmarks/teatteri/ground.js) to the normal ground result after other local corrections. The helper shares the renderer's frame and tread heights and imports no graphics libraries. It blocks the monument's 4.07 × 4.86 m outer slab centred at x,z (−113.154, −201.727), yaw 0.054 radians about +Y. It also clips the handrails and doors and gives the three approaches a walkable landing. The ordinary surface at the monument centre is 2.629 m. Ground on the centreline rises from 2.277 m at local depth 6 m to 3.280 m at 1.5 m. The fitted treads rise from 2.55 to 3.95 m, then to 4.28 m outside the doors.
+
+## Measured inputs and visual references
+
+Helsingin kaupunki, Kaupunkimittauspalvelut, [Helsinki 3D LoD2 buildings](https://kartta.hel.fi/3d/) and [municipal orthophotography](https://kartta.hel.fi/paikkatietohakemisto/pth/?id=690&l=fi), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Keep city credit and licence with distributions. Used for measurements and interpretation. Neither imagery nor survey triangles are included.
+
+- [Source tile](https://kartta.hel.fi/3d/datasource-data/e5e7158a-52df-45a1-9be0-1be8f2828abd/18/149235/75874.glb) SHA-256 `886d9074e2e9a5e58123c348537fa1858227b4319ced7af65be21d698519afe9`. [Local extraction](textured.md) 310.glb SHA-256 `bd55e78adc625e2f961e1f5cb3a9720c5d22e6d5cd56a1c451605e997d17112a`, BID_4c7b6dbd-b46b-4475-bff0-210cb76b5a42, compiled tile −1_−2. Subtract (200, 0, 100) from GLB positions to recover game east/up/south. Survey spans EPSG:3879 E 25496860.716–25496903.540, N 6673238.982–6673339.220, N2000 1.848–39.800 m.
+- The model frame starts at (−115.25, 0, −240.5). The front towers reach 31.6 m about 12.6 m either side of centre. The cross ridge reaches 27.9 m, side gables 23.8–24.5 m, stage shoulders 29 m and roof lantern 39.8 m. The park wing ends at depth −97.8 m with a 22.04 m roof. These are rounded survey levels. The memorial centre and approximate slab dimensions were read on the April 2026 orthophoto, tile −1_−2, 0.1875 m per sampled pixel, SHA-256 `2ac33409297f78d9392a377495c34447a0cd4b25552b69aac53a81c678f2538e`.
+- [Helsinki City Museum, Jugend walk, stop 7](https://www.hel.fi/hel2/kaumuseo/jugend/jugend_kavely_sa_es.pdf) identifies Onni Tarjanne's 1902 building, granite, soapstone and floral ironwork. [South façade](https://commons.wikimedia.org/wiki/File:Teatro_Nacional_de_Finlandia,_Helsinki,_Finlandia,_2012-08-14,_DD_02.JPG) SHA-256 `9b813da739c8be991bfc8f2e9c6381a31fdb19aa11905792431fa95ee3aa8891` informed the entry arches, stone courses, bays and finials. [Pieni näyttämö](https://commons.wikimedia.org/wiki/File:Pieni_nayttamo.jpg) SHA-256 `1c5eeaa1a41d06a3133dfd92f9068b06ebfbb73b1981daffc157f4ac06232c81` informed the park-facing glass grid and cladding.
+- [HAM, Aleksis Kiven muistomerkki](https://www.hamhelsinki.fi/veistos/aleksis-kiven-muistomerkki/) documents Wäinö Aaltonen's 1939 bronze. Yehia Eweis's photograph, SHA-256 `adfbaa01fb8daa916af91c82ca892b557511fab5817f322cfe16a697976f3253`, informed the chair, crossed legs, leaning pose, projecting hand and polished stone. Heights of the casting and plinth are proportional estimates.
+
+## Local inspection
+
+Scratch APFS copy of landings with the normal survey suppression retained and only the loaded 310 scene removed. Chromium 160 via ANGLE Metal on Apple M1 Max, 1500 × 940, quality and resolution 1, shadows and reflections on, summer clouds. Six meshes, 63,888 triangles including both generated inscriptions, all position components finite. Six single-material draws in the ordinary colour pass, additional passes for shadows and reflections. No journey timing benchmark.
+
+- At 17:32, square eye (−100, 4, −78) towards (−115, 15, −240), FOV 34°. Walk from x,z (−102, −196), bearing −0.26, pitch 0.23, FOV 66°. Door eye (−118, 3.8, −222) towards (−115, 10, −240), 58°. Sculpture eye (−109, 4, −193) towards (−113, 5.75, −202), 46°.
+- Front eye (−111, 4, −205) towards (−115, 16, −240), 52°, also at 22:00 and 01:00. Rear eye (−117, 5, −390) towards (−119, 12, −335), 45°. Roof eye (−79, 47, −190) towards (−116, 13, −266), 46°.
+- Line 12-0 at stop 0, saloon seat index 23, eye (−54.443, 3.783, −162.152), aim towards x,z (−115, −240) at pitch 0.103. Also checked 12-1 at the last stop. Frames used 0.016 s and selected 0.066 s simulation steps, including the return. The cab faces away and its partition blocks the rearward look. Upper roofs and towers show above the square's trees from the saloon. Foliage partly masks the frontage and bronze from the square.
+- Scratch Ground.move checks in 0.1 m increments from local z 6.6 reached all three 4.28 m entries and the two 3.95 m flanks. A 5 × 5 point grid confirmed the monument footprint and clear margins. The two ignored harnesses are `.local/teatteri/check.py` and `.local/teatteri/collision.py`.
+
+The model regularises the survey outline. The side and service openings, rear cladding, posters, lettering, reliefs and roof seams are interpreted. The stylised bronze has faceted features and symbolic chair reliefs. Glazing uses gradients and warm emission, with no furnished interior or light cast onto the pavement. The surrounding planting and square furniture are outside this model.

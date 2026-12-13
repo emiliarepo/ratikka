@@ -25,7 +25,7 @@ async function start(){
   const url=path=>new URL('./city/'+path,location.href)
   const meta=await fetch(url('city.json')).then(r=>r.json())
   const files=['city.json','paths.rc','timetable.rc','network.rc','fronts.json','horizon.rc','kartta.rc','map.webp',
-    ...(meta.extras||[]), ...Object.keys(meta.models).map(id=>'landmarks/'+id+'.glb'),
+    ...(meta.extras||[]),
     ...meta.cells.map(k=>'tiles/'+k+'.rc')]
   const list=document.getElementById('index')
   for(const name of files){
