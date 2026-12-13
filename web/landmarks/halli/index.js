@@ -1,8 +1,9 @@
+import {pavilionId,addToriha,furnitureHit} from '../toriha/index.js'
 import * as T from 'three'
 import {Batch,group,paint} from '../../view/mesh.js'
 import {tents,trading,occupied} from './market.js'
 
-export const replacedIds=['b741097']
+export const replacedIds=['b741097',pavilionId]
 const stone=0xb1a296,edge=0xd1c2a9,shadow=0x59423a,roof=0x53695e,cap=0x809180
 const pi=Math.PI
 function texture(w,h,draw){
@@ -257,8 +258,9 @@ export function createHalli({stalls=true}={}){
     market=batch.add(root,paint(),'Torikojut',true)
     market.visible=false
   }
+  const square=addToriha(root,market)
   return {group:root,
-    blocks(x,z){return !!market?.visible && occupied(x,z)},
+    blocks(x,z){return furnitureHit(x,z) || !!market?.visible && occupied(x,z)},
     update(ctx){
       if(market){
         const open=trading(ctx)
@@ -267,13 +269,14 @@ export function createHalli({stalls=true}={}){
         market.visible=open&&!defer
       }
       const night=ctx.night??0
+      square.update(night)
       windows.emissiveIntensity=night*.85
       lights.visible=night>.03
       spill.opacity=night*.24
       text.emissiveIntensity=.33+night*1.35
     },
     dispose(){
-      map.dispose();name.dispose();halo.dispose()
+      square.dispose();map.dispose();name.dispose();halo.dispose()
       root.traverse(o=>o.material?.dispose())
       root.userData.dispose()
     }}
