@@ -1,8 +1,10 @@
+import {lineBar} from '../linjat/index.js'
+import {reverse} from '../linjat/model.js'
 import {Finder} from '../finder/index.js'
 import {tracks} from '../audio/score.js'
-import {el,button,icon,write,badge,fields} from './art.js'
+import {el,button,icon,write,fields} from './art.js'
 import {clock,clamp,mod} from '../core/route.js'
-import {helsinkiTime,other} from '../core/session.js'
+import {helsinkiTime} from '../core/session.js'
 import {createMap} from '../kartta/index.js'
 import {tell} from './title.js'
 
@@ -39,7 +41,8 @@ export class Pages{
     this.page=el('page')
     this.screen=el('screen')
     this.type=''
-    this.form={mode:'drive',key:'12-0',index:0,point:null,number:638,time:17*3600+32*60,real:false}
+    this.initialKey=Object.hasOwn(this.stage.routes,this.g.key)?this.g.key:Object.keys(this.stage.routes)[0]
+    this.form={mode:'drive',key:this.initialKey,index:0,point:null,number:638,time:17*3600+32*60,real:false}
     this.tab='world'
     const {meta,routes,network}=this.stage
     this.finder=new Finder(this)
@@ -52,6 +55,7 @@ export class Pages{
   show(type){
     const from=this.type
     if(this.g.mode==='menu')this.finder.previous=null
+    this.preview=null
     this.type=type
     this.screen.hidden=false
     this.screen.dataset.page=type
@@ -68,7 +72,7 @@ export class Pages{
       f.point=null
       if(from==='map'||type!==this.previous){
         f.index=0
-        f.key='12-0'
+        f.key=this.initialKey
       }
       this.previous=type
       this.journey()
@@ -96,15 +100,18 @@ export class Pages{
   get hasPoint(){return this.form.point&&(!this.live||this.picked)}
   pick(p){
     const f=this.form
+    if(this.preview)return
     if(!('key' in p)&&!['walk','map'].includes(this.type)){
-      tell('Select a stop on the green line.')
+      tell('Select a stop on the selected line.')
       this.map.show({key:f.key,frame:'keep',selection:this.selection()})
       return
     }
     if('key' in p){
       if(!this.stage.routes[p.key])return
       if(this.type!=='map'&&this.type!=='walk'&&p.index===this.stage.routes[p.key].stops.length-1){
-        f.key=other(p.key)
+        const opposite=reverse(this.finder.directions,this.finder.directions.find(d=>d.key===p.key))
+        if(!opposite){tell('Choose an earlier stop.');this.journey('keep');return}
+        f.key=opposite.key
         f.index=0
       }else{f.key=p.key;f.index=p.index}
       f.point=null
@@ -127,9 +134,6 @@ export class Pages{
     const options=route.stops.slice(0,last+1).map((s,i)=>[i,s.name])
     if(place)options.unshift([-1,live&&!this.picked?'Current location':'Map pin'])
     const from=select('station',verbs[mode],options,place?-1:f.index)
-    const end=route.stops.at(-1),start=route.stops[0]
-    const direction=`<div class="direction">${badge}<div class="headsign"><small>${start.name}${icon('arrow')}</small>
-      <strong>${end.name}</strong></div>${button('swap','Reverse direction','swap')}</div>`
     const departure=mode==='ride'?this.stage.table.next(f.key,f.index,this.time,1)[0]:null
     const choices=split(fnTime('time',this.time,f.real,mode==='ride'?'Depart after':'Start time'),
       select('day','Service day',days.map((s,i)=>[i,s]),mod(Math.floor(this.time/86400),7),f.real?'disabled':''))
@@ -139,17 +143,30 @@ export class Pages{
       <span>Arrival <b>${clock(departure.run.arrive.at(-1)+departure.offset)}</b></span></div>`:''
     const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop or a point on land to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
       `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
-    const geography=free?`<p class="explain">Choose a tram stop or tap anywhere on land in the detailed area around line 12.</p>`:''
-    const old=frame==='keep'?this.page.querySelector('.scroll')?.scrollTop:0
-    this.page.innerHTML=top(modes[mode],live?'On the move':'')+
-      `<div class="scroll"><div class="plan">${direction}${from}${details}
-      ${live?`<div class="you">${icon('pin')}<span id="here">You are here</span>${button('locate','Locate me','map')}</div>`:
-        choices+toggle('real','Use Helsinki time',f.real)+env(this.s)+vehicle+ride+geography}</div></div>
-      <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',begin[mode])}</footer>`
-    this.page.querySelector('.scroll').scrollTop=old||0
-    this.screen.className='mapped'
-    el('atlas').hidden=false
-    this.map.show({key:f.key,selection:live&&!this.picked?null:this.selection(),point:live?this.g.pose:null,frame})
+    const geography=free?`<p class="explain">Choose a tram stop or tap anywhere on land in the detailed area shown on the map.</p>`:''
+    const current=this.preview?.overview?null:this.preview??this.finder.directions.find(d=>d.key===f.key)
+    if(this.preview){
+      this.page.innerHTML=top(modes[mode],'')+'<div id="route-bar"></div><div class="scroll"><p class="explain">Map only · Choose a playable line to start a journey.</p></div><footer>'+pill('return-line','Return to line '+route.line,'back')+'</footer>'
+      this.map.mark(null)
+      this.map.line(current?.line??'all',current?.key)
+    }else{
+      const old=frame==='keep'?this.page.querySelector('.scroll')?.scrollTop:0
+      this.page.innerHTML=top(modes[mode],live?'On the move':'')+
+        `<div id="route-bar"></div><div class="scroll"><div class="plan">${from}${details}
+        ${live?`<div class="you">${icon('pin')}<span id="here">You are here</span>${button('locate','Locate me','map')}</div>`:
+          choices+toggle('real','Use Helsinki time',f.real)+env(this.s)+vehicle+ride+geography}</div></div>
+        <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',begin[mode])}</footer>`
+      this.page.querySelector('.scroll').scrollTop=old||0
+      this.screen.className='mapped'
+      el('atlas').hidden=false
+      this.map.show({key:f.key,selection:live&&!this.picked?null:this.selection(),point:live?this.g.pose:null,frame})
+    }
+    lineBar(el('route-bar'),this.finder.directions,current,d=>{
+      this.preview=d?.ride?null:d??{overview:true}
+      if(d?.ride&&d.key!==f.key)Object.assign(f,{key:d.key,index:0,point:null})
+      this.journey()
+      el('route-dir').focus({preventScroll:true})
+    })
     this.update()
   }
   scoreButtons(){
@@ -171,6 +188,7 @@ export class Pages{
     if(live)write('here',clock(t)+' · Locate me')
   }
   launch(){
+    if(this.preview)return
     const f=this.form
     const def={mode:this.live?'walk':this.type,key:f.key,index:f.index,point:f.point,
       time:this.live?this.g.clock:this.time,number:f.number}
@@ -182,12 +200,16 @@ export class Pages{
     this.app.start(def)
   }
   swap(){
-    const f=this.form,newKey=other(f.key),src=this.stage.routes[f.key],dst=this.stage.routes[newKey]
+    const f=this.form,dirs=this.finder.directions
+    const newKey=reverse(dirs,dirs.find(d=>d.key===f.key))?.key
+    if(!newKey)return
+    const src=this.stage.routes[f.key],dst=this.stage.routes[newKey]
     const name=src.stops[f.index].name
     const idx=dst.stops.findIndex(s=>s.name===name)
     f.key=newKey
     f.index=idx>=0&&idx<dst.stops.length-1?idx:0
-    this.journey('keep')
+    this.journey()
+    el('route-dir').focus({preventScroll:true})
   }
   pause(){
     const g=this.g
@@ -292,7 +314,8 @@ export class Pages{
     el(n.id)?.focus({preventScroll:true})
   }
   act(action,node){
-    if(action==='swap')this.swap()
+    if(action==='return-line'){this.preview=null;this.journey();this.focus()}
+    else if(action==='swap')this.swap()
     else if(action==='launch')this.launch()
     else if(action==='locate'){const p=this.g.pose;this.map.focus(p.x,p.z,730)}
     else if(action==='now'){

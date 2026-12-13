@@ -14,7 +14,7 @@ The new checkout needs `web/city` and `web/vendor` first. These generated resour
 
 ## Build from open data
 
-Use Python 3.11 or newer, Node 20+ and a recent WebGL 2 browser. The tested host is an Apple Silicon Mac with Python 3.14. Allow several GB of temporary space for geospatial inputs. All commands start at the repository root.
+Use Python 3.11 or newer, Node 20+ and a recent WebGL 2 browser. Install FFmpeg with libmp3lame and ffprobe for the original music. A local build without it still has tram and city sounds. The tested host is an Apple Silicon Mac with Python 3.14. Allow several GB of temporary space for geospatial inputs. All commands start at the repository root.
 
 ```sh
 python3 -m venv .venv
@@ -36,8 +36,10 @@ The timetable snapshot used during development is the week of 14 December 2026. 
 | Ride | E to board or step out through open doors. T advances to a departure near a stop. Q takes over. X changes ride speed. K accesses seating. |
 | Walk | WASD moves, Shift runs. Click to capture the mouse and press Escape to release it, or drag to look. Use the wheel to zoom, C for first or third person. |
 | Cameras | 1–6 choose driver, passenger, aisle, chase, trackside or forward view. V resets the camera. |
-| Journey | M finds stops, live trams and your previous location. Search by Finnish or Swedish name, line, destination or code. H hides controls. Escape pauses. Continue recovers the last local session. |
+| Journey | M finds stops, live trams and your previous location. Search by Finnish or Swedish name, line, destination or code. H hides controls. P pauses and resumes. Esc also pauses once the browser releases the pointer. Continue recovers the last local session. |
 | Inspect | F2 opens a survey camera. WASD moves, R and F change altitude. Shift accelerates, Alt slows down. |
+
+Choose **All lines** above the map to see both playable services and the wider network. Open **Settings → Sound** from the title screen to audition the [score](docs/score.md), adjust the mix or turn off music during journeys.
 
 Touch devices have a steering pad on foot, cab controls and tap targets for transfers. The game has no telemetry or hosted saves.
 

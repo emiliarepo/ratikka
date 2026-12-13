@@ -57,8 +57,8 @@ export function lettering(c,{w,h,k,screen},obstacles){
     c.textAlign='center';c.textBaseline='middle';c.fillText(line,x,y+.5)
     return true
   }
-  function stops(nodes,line){
-    const playable=line==='12',small=w<540,routeInk=colour(line)
+  function stops(nodes,line,playable){
+    const small=w<540,routeInk=colour(line)
     const ordered=nodes.slice().sort((a,b)=>b.priority-a.priority)
     const printedNodes=[]
     for(const n of ordered){

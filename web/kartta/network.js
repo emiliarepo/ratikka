@@ -13,7 +13,7 @@ export function stroke(c,ink,width){
 
 // Resample the display lines on a common metre grid. A second pass matches
 // parallel neighbours, even if the HSL paths have opposite travel directions.
-function bundle(main){
+function bundle(main,active){
   const grid=new Map(),cell=(x,z)=>Math.floor(x/24)*10000+Math.floor(z/24)
   const paths=main.map(({line,shape})=>{
     const nodes=[]
@@ -43,11 +43,11 @@ function bundle(main){
         }
       }
       const lines=[...near.keys()].sort((a,b)=>a-b)
-      const master=near.get('12')?.n||near.get(lines[0]).n
+      const master=near.get(active)?.n||near.get(lines[0]).n
       const dx=-master.tz,dz=master.tx
       const delta=(master.x-n.x)*dx+(master.z-n.z)*dz
-      const rank=lines.indexOf(line)-(near.has('12')?lines.indexOf('12'):(lines.length-1)/2)
-      n.a=n.x+dx*delta;n.b=n.z+dz*delta;n.dx=dx*rank;n.dz=dz*rank;n.shared=near.has('12')
+      const rank=lines.indexOf(line)-(near.has(active)?lines.indexOf(active):(lines.length-1)/2)
+      n.a=n.x+dx*delta;n.b=n.z+dz*delta;n.dx=dx*rank;n.dz=dz*rank;n.shared=near.has(active)
     }
   }
   // Blend lane offsets over a short approach to each split. The unshifted
@@ -64,16 +64,19 @@ function bundle(main){
     })
     nodes.forEach((n,i)=>Object.assign(n,average[i]))
   }
-  return paths.filter(p=>p.line!=='12')
+  return paths.filter(p=>p.line!==active)
 }
 
 export function networkLayer(network){
   const routes=Object.values(network?.routes||{})
   const lines=[...new Set(routes.map(r=>r.line))].sort((a,b)=>a.localeCompare(b,'fi',{numeric:true}))
   const get=line=>routes.filter(r=>r.line===line)
-  let bundles
-  function overview(c,{k,screen,w}){
-    bundles??=bundle(lines.filter(s=>/^\d+$/.test(s)).map(line=>get(line)[0]))
+  let bundles,anchor
+  function overview(c,{k,screen,w},active){
+    if(anchor!==active){
+      anchor=active
+      bundles=bundle(lines.filter(s=>s===active||/^\d+$/.test(s)).map(line=>get(line)[0]),active)
+    }
     const width=Math.min(4.5,Math.max(2.15,k*9)),hero=Math.min(7,Math.max(4,w*.005))
     const projected=bundles.map(({line,nodes})=>{
       const points=nodes.map(n=>{
