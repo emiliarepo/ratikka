@@ -2,7 +2,7 @@
 
 The three-quarter view puts the pearl cab against a Baltic evening sky. The amber roof stripe, sun and rail carry the colour across the image. No text or route number ties it to a particular service. The bridge and reflected skyline are poster details, not a literal view from one point on the network.
 
-In `native/macos/Icon.swift`, the cab uses a single tilted coordinate system. Draw the lamp clusters as a mirrored pair and keep the curves of the glazing, lamp band and skirt centred on the same axis. At 32 physical pixels and below the cables and skyline disappear, the side windows merge and the running lights grow. The separate `web/identity/tram.svg` uses more of the square so it stays legible in a browser tab.
+The cab in `native/macos/Icon.swift` is drawn in three-quarter perspective. The roof falls slightly to the right while the skirt rises, and the far lamp cluster is smaller. Keep the windshield pillars upright and align the lamp band with the side windows at the near corner. At 32 physical pixels and below the cables and skyline disappear, the side windows merge and the running lights grow. The separate `web/identity/tram.svg` uses more of the square so it stays legible in a browser tab.
 
 ## Reproduce the proof on macOS
 
