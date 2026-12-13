@@ -58,7 +58,7 @@ export function finishes(line, destination, fleetNumber, low, palette) {
   const glass = new THREE.MeshPhongMaterial({
     ...opts,
     transparent: true,
-    opacity: 0.70,
+    opacity: 0.7,
     depthWrite: false,
     shininess: 110,
     specular: 0x687889,
@@ -95,33 +95,74 @@ export function finishes(line, destination, fleetNumber, low, palette) {
     shader.uniforms.vehicleAtlas = { value: map };
     shader.uniforms.badgeInk = { value: new THREE.Color(palette.mark) };
     shader.vertexShader =
-      'attribute float liveryPanel; varying float vLivery; varying vec3 carPosition;\n' +
+      'attribute float surfaceId; varying float vSurface; varying vec3 carPosition;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
-      carPosition=position; vLivery=liveryPanel;`,
+      carPosition=position; vSurface=surfaceId;`,
       );
     shader.fragmentShader =
-      'varying vec3 carPosition; varying float vLivery; uniform float daylight; uniform sampler2D vehicleAtlas; uniform vec3 badgeInk;\n' +
-      shader.fragmentShader.replace('#include <color_fragment>', `
+      'varying vec3 carPosition; varying float vSurface; uniform float daylight; uniform sampler2D vehicleAtlas; uniform vec3 badgeInk;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
         #include <color_fragment>
         // Apply the original at its native aspect ratio, before decals receive
         // lighting and shadows. Both sides read left to right from outside.
         vec2 graphic = vec2((.641-carPosition.z)*sign(carPosition.x), carPosition.y-.8305);
         vec2 uvMark = graphic * vec2(.5/.728,.375/.273) + vec2(712./1024.,233./512.);
         vec2 dxMark = dFdx(uvMark), dyMark = dFdy(uvMark);
-        if (vLivery > .5 && all(lessThan(abs(graphic), vec2(.364, .1365)))) {
+        if (vSurface > .5 && vSurface < 1.5 && all(lessThan(abs(graphic), vec2(.364, .1365)))) {
           float coverage = textureGrad(vehicleAtlas, uvMark, dxMark, dyMark).a;
           diffuseColor.rgb = mix(diffuseColor.rgb, badgeInk, coverage);
         }
-      `).replace(
-        '#include <opaque_fragment>',
-        `
+      `,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
       float cabin=(1.-smoothstep(2.55,2.65,abs(carPosition.z)))*(1.-smoothstep(1.09,1.165,abs(carPosition.x)))*step(.351,carPosition.y)*(1.-step(2.72,carPosition.y));
       outgoingLight+=diffuseColor.rgb*vec3(.64,.62,.56)*cabin*(1.-daylight);
+      // Interior surface codes travel in the same byte as the exterior print mask.
+      // Anchor grain to the car and fade the weave before it aliases at distance.
+      if (vSurface > 1.5) {
+        vec3 p = carPosition;
+        float wash = .5+.5*cos(p.z*4.1 + p.x*1.7);
+        float fill = .19 + .12*wash + .12*smoothstep(.72,1.58,p.y);
+        vec3 eyeDir = normalize(vViewPosition);
+        float grazing = 1.-abs(dot(normal, eyeDir));
+        outgoingLight += diffuseColor.rgb * fill * vec3(1.,.96,.89);
+        if (vSurface < 3.5) {
+          vec2 cloth = vec2(p.x,p.y+p.z)*172.;
+          float clarity = 1.-smoothstep(.18,.58,length(fwidth(cloth)));
+          vec2 thread = sin(6.28318*cloth);
+          float grain = fract(52.982*fract(dot(floor(cloth*3.),vec2(.06711,.005837))))-.5;
+          float weave = thread.x*thread.y*.12 + thread.y*.05 + grain*.28;
+          weave += .055*sin(cloth.x*1.7 + 1.7*sin(cloth.y*.95));
+          outgoingLight *= 1.+clarity*(vSurface < 2.5 ? weave : grain*.22);
+          if (vSurface < 2.5) {
+            // Double-stitched side panels, measured from the nearest seat centre.
+            float u = min(abs(abs(p.x)-.495),abs(abs(p.x)-.926));
+            float a = abs(u-.131);
+            float seam = 1.-smoothstep(.001,.0035,a);
+            float stitch = (1.-smoothstep(.0006,.0017,abs(a-.004))) *
+              smoothstep(-.4,.15,sin(cloth.y*3.6));
+            float edge = smoothstep(.13,.144,u);
+            outgoingLight *= 1.+(1.-smoothstep(1.39,1.43,p.y))*
+              (-.13*edge+clarity*(.32*stitch-.36*seam));
+          }
+          outgoingLight += diffuseColor.rgb*grazing*grazing*.25;
+        } else if (vSurface < 4.5) {
+          vec3 ray = reflect(-eyeDir,normal);
+          float shine = smoothstep(.58,.98,abs(ray.y+.23*ray.x));
+          outgoingLight *= .54 + .46*shine;
+          outgoingLight += vec3(.42,.48,.52)*shine*shine;
+        }
+      }
       #include <opaque_fragment>`,
-      );
+        );
   };
   const materials = {
     paint,

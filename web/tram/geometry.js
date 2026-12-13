@@ -17,7 +17,9 @@ function rgb(hex) {
 // Accumulate indexed triangles by finish, so a whole saloon costs one opaque draw.
 export function batch(parent, finishes) {
   const buffers = new Map();
-  const printedPanel = [];
+  const surface = [];
+  // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 desk, 4 metal, 5 lining.
+  let finishId = 0;
   function buffer(color, type) {
     if (finishes.glass === finishes.paint && (type === 'glass' || type === 'glow')) type = 'paint';
     if (!buffers.has(type)) buffers.set(type, { p: [], c: [], i: [], uv: [] });
@@ -25,12 +27,12 @@ export function batch(parent, finishes) {
     b.color = rgb(color);
     return b;
   }
-  function point(b, x, y, z, u = 0, v = 0) {
+  function point(b, x, y, z, u = 0, v = 0, shade = 1) {
     b.p.push(x, y, z);
-    const ao = b === buffers.get('paint') ? Math.min(1, 0.46 + Math.max(0, y - 0.12) * 0.97) : 1;
+    const ao = shade * (b === buffers.get('paint') ? Math.min(1, 0.46 + Math.max(0, y - 0.12) * 0.97) : 1);
     b.c.push(b.color.r * ao, b.color.g * ao, b.color.b * ao);
     if (b === buffers.get('print')) b.uv.push(u, v);
-    if (b === buffers.get('paint')) printedPanel.push(b.hasLivery ? 1 : 0);
+    if (b === buffers.get('paint')) surface.push(b.hasLivery ? 1 : finishId);
   }
   function solid(g, color, type) {
     const b = buffer(color, type),
@@ -70,12 +72,27 @@ export function batch(parent, finishes) {
       if (i) b.i.push(j - 2, j, j - 1, j - 1, j, j + 1);
     }
   }
+  // Shared grid vertices give rounded forms continuous normals within the paint batch.
+  function grid(color, columns, rows, sample, loop = false) {
+    const b = buffer(color, 'paint'),
+      base = b.p.length / 3;
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < columns; i++) {
+        const [x, y, z, shade] = sample(i, j);
+        point(b, x, y, z, 0, 0, shade);
+        if (!j || (!i && !loop)) continue;
+        const end = base + j * columns + i,
+          start = i ? end - 1 : end + columns - 1;
+        b.i.push(start - columns, end - columns, start, start, end - columns, end);
+      }
+    }
+  }
   function finish() {
     for (const [type, b] of buffers) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
-      if (type === 'paint') g.setAttribute('liveryPanel', new THREE.Uint8BufferAttribute(printedPanel, 1));
+      if (type === 'paint') g.setAttribute('surfaceId', new THREE.Uint8BufferAttribute(surface, 1));
       if (b.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
       g.setIndex(b.i);
       g.computeVertexNormals();
@@ -86,5 +103,17 @@ export function batch(parent, finishes) {
     }
     buffers.clear();
   }
-  return { box, rod, strip, finish, livery(active) { buffer(0, 'paint').hasLivery = active; } };
+  return {
+    box,
+    rod,
+    strip,
+    grid,
+    finish,
+    surface(id) {
+      finishId = id;
+    },
+    livery(active) {
+      buffer(0, 'paint').hasLivery = active;
+    },
+  };
 }
