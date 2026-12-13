@@ -225,4 +225,3 @@ export function terrainKit(meta,horizon,weather){
   }
   return {distant,create,mark,shared}
 }
-

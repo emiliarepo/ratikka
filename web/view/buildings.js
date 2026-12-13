@@ -386,4 +386,3 @@ export function makeHorizon(horizon){
     for(const r of byKey.values())r.mesh.visible=!active.has(r.key)&&(r.x-x)**2+(r.z-z)**2<distance*distance
   }}
 }
-

@@ -265,4 +265,3 @@ export class CityView {
     this.stepCount++
   }
 }
-

@@ -277,4 +277,3 @@ export function createSky(scene,renderer){
   }
   return {u,update,sky,water,sun,fill,reflect}
 }
-
