@@ -1,8 +1,30 @@
 # RATIKKA development roadmap
 
-## Current priority
+## Active requests • 13 December 2026
 
-Make Rautatientori–Yliskylän keskusta a continuous, explorable game in both directions. Check each landing from the cab, passenger seat and pavement. Keep the platform edges, terrain and physical rails consistent in all three views. Refine the X54 shape, light recesses and large circular green-to-white city graphics and cyan line 15 variant against real photographs.
+This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
+
+| Priority | Feature | State and acceptance check |
+| --- | --- | --- |
+| 1 | One model of the city | In progress. Resolve disagreements in the compiler. Every tram, walking query, landmark and traffic path must agree with the drawn surface. Keep repeatable tests for failures reported in play. |
+| 1 | Track continuity | In progress. Recheck the supplied view of a curved junction and all branch contacts. Walk both sides of the rails at Korkeasaari and both ends of Pitkäsilta. Test both heads against triangles at multiple detail levels and run both directions at 15 and 60 Hz. |
+| 1 | Street gradients and bridges | In progress. Remove obsolete DEM ramps around Hakaniemi, grade roads across their full width and separate the raised carriageway from paths. Check every bridge end for steps, warped or flickering pavement, water intrusions and guardrails blocking continuations. |
+| 1 | Frame pacing | In progress. Measure both full journeys on the M1 Max. Report p95, p99, worst gap and counts over 33 and 50 ms, including first crossings into new tiles. Investigate shaders, reflections, geometry, decoding and object disposal. |
+| 1 | Natural movement | In progress. Click to capture the mouse in first person. Escape releases it. Reset keys on focus changes and keep the cab desk clickable. Preserve trackpad, touch and keyboard fallbacks. Tune velocity, sensitivity, camera and braking. |
+| 1 | Stay aboard | In progress. Board through the physical doors, walk the saloon, look at any free seat to sit, then stand again. Walk to a cab to take over. Keep the optional seat selector secondary. |
+| 1 | Persistent traffic | In progress. Keep cars moving after their tile leaves view. Keep the same tram through arrival, a layover and departure in the other direction on line 12. Do not remove a vehicle in view or eject a passenger when its trip ends. |
+| 1 | Jump to a stop or a tram | Planned. Search Finnish or Swedish names, stop codes, lines and destinations from the live map. Pick a stop to walk or select a particular moving tram to ride. Support switching lines, show which services are playable, preserve time, validate the landing and make the last location easy to revisit. |
+| 2 | Turnback patterns | For later corridors, keep the line through a turning loop. Support a timed change of route on through workings at Jätkäsaari and on lines 2 and 3. Use believable duties without requiring exact fleet assignments. Keep a useful path to the depot when in service geography permits it. |
+| 2 | Light and materials | In progress. Add soft contact shadows, depth-aware sunlight, reflections on tram glass, rain-darkened pavement, more expressive waves and distant roof silhouettes. Compare warm and cold frame times with the effects enabled and disabled. |
+| 2 | Finnish visual identity | Keep the approved pantograph wordmark, menu composition and illustrated loading sequence. Keep app and web icons independent of any one route. Use measured landmarks with restrained, stylised materials. Preserve the uncluttered physical driving desk. |
+| 2 | Portable clients | Keep deterministic simulation and compiled city data independent of Three.js. Verify both the HTML game and standalone Mac bundle. Maintain the native Godot Metal probe and the browser build on phones. |
+
+## Already in the first public build
+
+- Drive, ride or walk the line 12 corridor, operate doors, ring the bell, switch cameras, explore the live map, choose time and season and resume a saved session. Only line 12 currently has a complete playable world.
+- The city X54 has a white cab, round green side transition and yellow roof accent. The model also supports a turquoise line 15 finish.
+- The University metro entrance and stairs, Hiekkasilta at Nihti, the station square kiosk and shelters and the stylised Ateneum replace earlier gaps. Recheck the surrounding grades and crossings as terrain changes.
+- The [public edition](https://ratikka-helsinki.emialis.chatgpt.site/) is independent of the earlier game. Keep both the earlier build and the ignored source archive intact.
 
 ## Owner requests • 13 December 2026
 
