@@ -20,3 +20,5 @@ Source services update over time. Preserve the hash-identified local cache to re
 Read the [renderer evaluation](docs/engines.md), [baseline](docs/baseline.md), [HSL service and shapes](docs/hsl.md), [municipal geometry](docs/helsinki-sources.md), [bridge engineering references](docs/bridges.md) and [progress log](docs/progress.md).
 
 Unofficial and independent of HSL, the City of Helsinki and the manufacturers. Respect the source terms in the linked documentation. This repository contains code and source inventories. The reference game and the raw data remain separate.
+
+For the line 12 build, also acquire [regional terrain and streets](docs/ground.md), [physical rails](docs/rails.md) and [selected landmark textures](docs/textured.md).

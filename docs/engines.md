@@ -13,3 +13,7 @@
 ## Evaluation gates
 
 Use identical poses in central blocks, a wooded cutting, a platform and an open bridge. Record device, resolution, quality, cold load, memory, draw calls, p50/p95/p99, worst frame, long tasks and major tile swaps. Test 30/60/120/144 Hz motion separately. Headless logic checks are insufficient for visual sign-off. Capture real GPU frames and review shadows, contact with ground, switch movement, passenger sightlines and approach continuity. Track native-versus-browser material differences. Compare against 16.67 ms at the chosen resolution without claiming hardware performance from documentation.
+
+## Rust option
+
+[wgpu](https://wgpu.rs/) targets native Metal and browser WebGPU or WebGL 2 via WebAssembly. [Its production users](https://docs.rs/wgpu/latest/wgpu/) include Firefox and Deno. This is a credible way to share renderer code. It still leaves terrain streaming, scene management, materials, animation, tools and UI to the team. The biggest early gain is to keep physics deterministic, choose a compact language-neutral binary layout and benchmark long drives. A Rust core can be added behind a small C and Wasm interface if simulation or decoding becomes expensive. A second full custom engine would make current visual iterations substantially slower.
