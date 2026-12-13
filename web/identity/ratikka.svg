@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 471 112" fill="#fcf9eb" fill-rule="evenodd">
+  <title>RATIKKA</title>
+  <g transform="translate(13 34) skewX(-8)">
+    <path d="M0 76V0h37C55 0 66 8 66 24c0 12-6 20-16 24l16 28H41L28 51h-6v25ZM22 17v17h14c5 0 8-3 8-9 0-5-3-8-8-8Z"/>
+    <path id="a" d="M68 76 93 5Q95 0 101 0h19l26 76h-23l-4-14H94l-4 14Zm31-31h15l-7.5-26Z"/>
+    <path d="M133 0h65v19h-23v57h-22V19h-23ZM205 0h22v76h-22Z"/>
+    <path id="k" d="M236 0h22v29L280 0h25l-27 35 28 41h-26l-18-27-4 5v22h-22Z"/>
+    <use href="#k" x="75"/>
+    <use href="#a" x="316"/>
+  </g>
+  <path fill="#ffcd4c" d="M201 28 238 15 216 4H200V0h68v4h-42l22 10 1 4-28 10Z"/>
+</svg>

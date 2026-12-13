@@ -1,0 +1,317 @@
+import {el,button,icon,write,badge,fields} from './art.js'
+import {clock,clamp,mod} from '../core/route.js'
+import {helsinkiTime,other} from '../core/session.js'
+import {createMap} from '../kartta/index.js'
+import {tell} from './title.js'
+
+const months=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
+const skies=[['clear','Clear'],['clouds','Partly cloudy'],['overcast','Overcast'],['mist','Sea mist'],['rain','Rain'],['snow','Snowfall']]
+const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
+const modes={drive:'Drive',ride:'Ride along',walk:'Explore on foot',map:'City map'}
+const begin={drive:'Start driving',ride:'Take a seat',walk:'Start walking',map:'Walk here'}
+const verbs={drive:'Leave from',ride:'Board at',walk:'Start near',map:'Go to'}
+const num=x=>Math.round(x).toLocaleString('fi')
+function top(title,tag='Ratikka'){
+  return `<header>${tag?'<div class="over">'+tag+'</div>':''}${button('back','Back','close')}
+    <h2 tabindex="-1" id="heading">${title}</h2></header>`
+}
+const select=(id,label,pairs,value,attr='')=>
+  `<label class="choose"><span>${label}</span><div class="drop">
+    <select id="${id}" aria-label="${label}" ${attr}>${fields(pairs,value)}</select>${icon('down')}</div></label>`
+const split=(a,b)=>'<div class="split">'+a+b+'</div>'
+const toggle=(name,label,on)=>`<label class="switch"><span>${label}</span><input aria-label="${label}" type="checkbox" ${on?'checked':''} data-setting="${name}"><i></i></label>`
+const slider=(name,label,min,max,step,value,unit='%')=>`<label class="slide"><span>${label}</span><output id="out-${name}">${value}${unit}</output>
+  <input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-unit="${unit}" data-setting="${name}"></label>`
+const pill=(action,label,glyph='arrow')=>`<button class="confirm" data-do="${action}">${label}${icon(glyph)}</button>`
+const sec=t=>t.split(':').reduce((n,x)=>60*n+Number(x),0)*60
+const env=s=>split(select('season','Season',months,s.season,'data-setting="season"'),select('weather','Weather',skies,s.weather,'data-setting="weather"'))
+const fnTime=(id,value,isReal,label='Time')=>`<label class="choose"><span>${label}</span>
+  <div class="drop"><input id="${id}" aria-label="${label}" type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" autocomplete="off" placeholder="hh:mm" required value="${clock(value)}" ${isReal?'disabled':''}></div></label>`
+
+export class Pages{
+  constructor(app){
+    this.app=app
+    this.stage=app.stage
+    this.g=app.stage.game
+    this.s=app.settings
+    this.page=el('page')
+    this.screen=el('screen')
+    this.type=''
+    this.form={mode:'drive',key:'12-0',index:0,point:null,number:638,time:17*3600+32*60,real:false}
+    this.tab='world'
+    const {meta,routes,network}=this.stage
+    this.map=createMap(el('atlas'),{meta,routes,network,onPick:p=>this.pick(p),onStop:p=>this.pick(p)})
+    this.page.oninput=e=>this.input(e.target)
+    this.page.onchange=e=>{if(e.target.type!=='range')this.change(e.target)}
+  }
+  show(type){
+    const from=this.type
+    this.type=type
+    this.screen.hidden=false
+    this.screen.dataset.page=type
+    this.page.className=''
+    this.map.hide()
+    el('atlas').hidden=true
+    this.page.scrollTop=0
+    if(modes[type]){
+      const f=this.form
+      f.mode=type
+      f.point=null
+      if(type==='map'){
+        const {key,walking,train,pose}=this.g,r=this.stage.routes[key]
+        f.key=key
+        f.index=walking?(this.g.nearby(1e4)?.index??0):r.next(train.s)
+        this.picked=false
+        f.point={x:pose.x,z:pose.z}
+      }else if(from==='map'||type!==this.previous){
+        f.index=0
+        f.key='12-0'
+      }
+      this.previous=type
+      this.journey()
+    }else{
+      this.page.innerHTML=type==='pause'?this.pause():type==='settings'?this.preferences():
+        type==='seats'?this.seating():type==='about'?credits():help()
+    }
+    this.focus()
+    if(type==='seats'){
+      const scroll=this.page.querySelector('.scroll')
+      const seat=scroll.querySelector('.seat[aria-pressed=true]')
+      if(seat)scroll.scrollTop=seat.offsetTop-scroll.offsetTop-scroll.clientHeight*.44
+    }
+  }
+  focus(){
+    el('heading')?.focus({preventScroll:true})
+  }
+  hide(){
+    this.type=''
+    this.screen.hidden=true
+    this.map.hide()
+  }
+  get time(){return this.form.real?helsinkiTime():this.form.time}
+  get live(){return this.type==='map'}
+  get hasPoint(){return this.form.point&&(!this.live||this.picked)}
+  pick(p){
+    const f=this.form
+    if(!('key' in p)&&!['walk','map'].includes(this.type)){
+      tell('Select a stop on the green line.')
+      this.map.show({key:f.key,frame:'keep',selection:this.selection()})
+      return
+    }
+    if('key' in p){
+      if(!this.stage.routes[p.key])return
+      if(this.type!=='map'&&this.type!=='walk'&&p.index===this.stage.routes[p.key].stops.length-1){
+        f.key=other(p.key)
+        f.index=0
+      }else{f.key=p.key;f.index=p.index}
+      f.point=null
+    }else{
+      f.point={x:p.x,z:p.z}
+    }
+    this.picked=true
+    this.journey('keep')
+  }
+  selection(){
+    const {key,index,point}=this.form
+    const stop=this.stage.routes[key].stops[index]
+    return point??{key,index,x:stop.x,z:stop.z}
+  }
+  journey(frame=this.live?'local':'line'){
+    const f=this.form,mode=this.type,live=this.live,free=mode==='walk'||live
+    const route=this.stage.routes[f.key],last=route.stops.length-(free?1:2)
+    f.index=clamp(f.index,0,last)
+    const stop=route.stops[f.index],place=f.point
+    const options=route.stops.slice(0,last+1).map((s,i)=>[i,s.name])
+    if(place)options.unshift([-1,live&&!this.picked?'Current location':'Map pin'])
+    const from=select('station',verbs[mode],options,place?-1:f.index)
+    const end=route.stops.at(-1),start=route.stops[0]
+    const direction=`<div class="direction">${badge}<div class="headsign"><small>${start.name}${icon('arrow')}</small>
+      <strong>${end.name}</strong></div>${button('swap','Reverse direction','swap')}</div>`
+    const departure=mode==='ride'?this.stage.table.next(f.key,f.index,this.time,1)[0]:null
+    const choices=split(fnTime('time',this.time,f.real,mode==='ride'?'Depart after':'Start time'),
+      select('day','Service day',days.map((s,i)=>[i,s]),mod(Math.floor(this.time/86400),7),f.real?'disabled':''))
+    const vehicle=mode==='drive'?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>Artic X54</div></div>`,
+      select('number','Fleet number',Array.from({length:10},(_,i)=>[638+i,String(638+i)]),f.number)):''
+    const ride=departure?`<div class="departure">${icon('clock')}<span>Next tram <b>${clock(departure.departure)}</b></span>
+      <span>Arrival <b>${clock(departure.run.arrive.at(-1)+departure.offset)}</b></span></div>`:''
+    const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop or a point on land to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
+      `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
+    const geography=free?`<p class="explain">Choose a tram stop or tap anywhere on land in the detailed area around line 12.</p>`:''
+    const old=frame==='keep'?this.page.querySelector('.scroll')?.scrollTop:0
+    this.page.innerHTML=top(modes[mode],live?'On the move':'')+
+      `<div class="scroll"><div class="plan">${direction}${from}${details}
+      ${live?`<div class="you">${icon('pin')}<span id="here">You are here</span>${button('locate','Locate me','map')}</div>`:
+        choices+toggle('real','Use Helsinki time',f.real)+env(this.s)+vehicle+ride+geography}</div></div>
+      <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',begin[mode])}</footer>`
+    this.page.querySelector('.scroll').scrollTop=old||0
+    this.screen.className='mapped'
+    el('atlas').hidden=false
+    this.map.show({key:f.key,selection:live&&!this.picked?null:this.selection(),point:live?this.g.pose:null,frame})
+    this.update()
+  }
+  update(){
+    if(!modes[this.type])return
+    const live=this.live,game=this.g
+    const t=live?game.clock:this.time
+    this.map.update({key:this.form.key,player:live?game.pose:null,traffic:live?game.traffic:this.stage.table.at(t),clock:t})
+    if(live)write('here',clock(t)+' · '+(game.walking?'On foot':'Artic '+game.number))
+  }
+  launch(){
+    const f=this.form
+    const def={mode:this.live?'walk':this.type,key:f.key,index:f.index,point:f.point,
+      time:this.live?this.g.clock:this.time,number:f.number}
+    if(this.live&&this.g.parked){
+      const save=this.g.save()
+      def.parked=save.parked
+      def.displaced=save.displaced
+    }
+    this.app.start(def)
+  }
+  swap(){
+    const f=this.form,newKey=other(f.key),src=this.stage.routes[f.key],dst=this.stage.routes[newKey]
+    const name=src.stops[f.index].name
+    const idx=dst.stops.findIndex(s=>s.name===name)
+    f.key=newKey
+    f.index=idx>=0&&idx<dst.stops.length-1?idx:0
+    this.journey('keep')
+  }
+  pause(){
+    const g=this.g
+    return top('Paused',clock(g.clock)+' · '+(g.walking?'Helsinki':g.route.destination))+
+    `<div class="scroll"><nav class="options">
+      ${button('back','Resume','play','text')}${button('map','City map','map','text')}
+      ${g.walking?'':button('seats','Choose a seat','ride','text')}
+      ${g.mode==='ride'?button('take','Take the controls','cabin','text'):''}
+      ${button('settings','Settings','settings','text')}${button('help','Controls','key','text')}
+      ${button('home','Save and return to menu','alight','text')}</nav></div>`
+  }
+  seating(){
+    const g=this.g,seats=this.stage.fleet.player.seats
+    const groups=[]
+    for(let i=0;i<seats.length;i++){
+      const s=seats[i],id=s.section
+      if(!groups[id])groups[id]=new Map()
+      const key=s.z.toFixed(2)
+      if(!groups[id].has(key))groups[id].set(key,[])
+      groups[id].get(key).push({...s,i})
+    }
+    const compartment=rows=>[...rows.values()].map(row=>{
+      const buttons=row.map(({x,facing,i})=>{
+        const slot=x<-.7?1:x<0?2:x<.7?4:5
+        const caption=`Seat ${i+1}, ${slot===1||slot===5?'window':'aisle'}, ${facing>0?'rear':'forward'} facing`
+        return `<button data-seat="${i}" style="grid-column:${slot}" class="seat ${facing>0?'rev':''}" aria-label="${caption}" title="${caption}"
+          aria-pressed="${g.seat===i&&g.view==='saloon'}">${i+1}</button>`
+      }).join('')
+      return '<div class="row">'+buttons+'</div>'
+    }).join('')
+    const start=groups.map(part=>'<div class="coach">'+compartment(part)+'</div>').join('')
+    return top('Choose a seat','Artic X54 · '+g.number)+'<p class="seat-hint">Front ↑ · Scroll for all 68 seats</p>'+`<div class="scroll cabin-plan">
+      <div class="seatplan">${button('cab','Driver’s view','cabin','text')}${start}</div></div>
+      <footer>${pill('stand','Stand in the aisle','walk')}</footer>`
+  }
+  preferences(){
+    const s=this.s,time=this.g.clock,live=this.g.mode!=='menu'
+    const tabs={world:'City',display:'Graphics',control:'Controls',sound:'Sound'}
+    const tab=Object.entries(tabs).map(([id,title])=>`<button data-tab="${id}" aria-pressed="${this.tab===id}">${title}</button>`).join('')
+    const body={
+      world:env(s)+(live?fnTime('set-time',time,false,'Local time')+
+        (this.g.mode==='ride'?'<p class="explain">Changing time moves you to the next service at the closest stop.</p>':'')+
+        button('now','Match Helsinki time','clock','text quiet'):
+        '<p class="explain">Pick the starting time and day when you plan a journey. The title scene always shows a summer evening.</p>'),
+      display:select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High']],s.quality,'data-setting="quality"')+
+        slider('resolution','Render scale',55,125,5,Math.round(s.resolution*100))+
+        toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Water reflections',s.reflections)+
+        toggle('fps','Performance monitor',s.fps)+
+        '<p class="explain">Light, Balanced and High cap the output at 1.2, 2.1 and 4.4 megapixels respectively.</p>',
+      control:slider('fov','Field of view',48,83,1,s.fov,'°')+
+        slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
+        toggle('invert','Invert vertical look',s.invert)+toggle('touch','Touch controls',s.touch)+
+        toggle('reduced','Reduce camera motion',s.reduced)+toggle('hints','Driving hints',s.hints)+
+        toggle('contrast','High contrast instruments',s.contrast),
+      sound:toggle('muted','Mute audio',s.muted)+slider('volume','Master volume',0,100,1,Math.round(s.volume*100))+
+        `<p class="explain">Listen for the motors under power, the bell, passing trams, door chimes and wind over the water.</p>`
+    }
+    return top('Settings')+`<div class="tabs">${tab}</div><div class="scroll"><div class="prefs">${body[this.tab]}</div></div>
+      <footer>${pill('back','Done','check')}</footer>`
+  }
+  input(n){
+    if(n.id==='time'||n.id==='set-time'){
+      const v=n.value
+      if(/^\d{3,4}$/.test(v)&&n.selectionStart===v.length)n.value=v.slice(0,2)+':'+v.slice(2)
+      return
+    }
+    if(n.type!=='range')return
+    const k=n.dataset.setting
+    write('out-'+k,n.value+n.dataset.unit)
+    this.app.setting(k,Number(n.value)/(k==='fov'?1:100))
+  }
+  change(n){
+    const k=n.dataset.setting,f=this.form
+    if(k){
+      if(k==='real'){f.real=n.checked;this.journey('keep');return}
+      this.app.setting(k,n.type==='checkbox'?n.checked:k==='quality'?Number(n.value):n.value)
+      return
+    }
+    if((n.id==='time'||n.id==='set-time')&&!n.checkValidity()){
+      n.value=clock(n.id==='time'?this.time:this.g.clock)
+      tell('Use 24-hour time, such as 17:30.')
+      return
+    }
+    if(n.id==='set-time'){
+      if(n.value)this.app.adjustClock(Math.floor(this.g.clock/86400)*86400+sec(n.value))
+      return
+    }
+    if(n.id==='number'){f.number=Number(n.value);return}
+    if(n.id==='station'&&Number(n.value)!==-1){
+      f.index=Number(n.value);f.point=null;this.picked=true
+    }
+    if(n.id==='time'&&n.value)f.time=Math.floor(f.time/86400)*86400+sec(n.value)
+    if(n.id==='day')f.time=mod(f.time,86400)+Number(n.value)*86400
+    this.journey('keep')
+    el(n.id)?.focus({preventScroll:true})
+  }
+  act(action,node){
+    if(action==='swap')this.swap()
+    else if(action==='launch')this.launch()
+    else if(action==='locate'){const p=this.g.pose;this.map.focus(p.x,p.z,730)}
+    else if(action==='now'){
+      const t=helsinkiTime();el('set-time').value=clock(t);this.app.adjustClock(t)
+    }else if(node.dataset.tab){
+      this.tab=node.dataset.tab
+      this.page.innerHTML=this.preferences()
+      this.page.querySelector('[data-tab="'+this.tab+'"]').focus()
+    }else if(node.dataset.seat!=null||action==='cab'||action==='stand'){
+      if(node.dataset.seat!=null)this.g.seat=Number(node.dataset.seat)
+      this.stage.lens.choose(this.g,action==='cab'?'cab':action==='stand'?'aisle':'saloon')
+      this.app.play()
+    }else return false
+    return true
+  }
+}
+
+function help(){
+  const list=[
+    ['Tram',[['W / ↑','Power'],['S / ↓','Brake'],['F','Emergency brake'],['Space','Open or close doors'],['R','Change ends when stopped'],['B','Bell']]],
+    ['Journey',[['W A S D','Walk'],['Shift','Run'],['T','Wait for the next tram'],['E','Board or step out'],['K','Choose a seat'],['Q','Take the controls'],['X','Change ride speed']]],
+    ['View',[['Drag','Look around'],['Scroll','Zoom'],['C','Change view'],['1 – 6','Driver, seat, aisle, chase, trackside, front'],['V','Reset the camera'],['M','City map'],['H','Hide instruments'],['Esc','Pause or go back']]]
+  ]
+  return top('Controls')+`<div class="scroll guide"><p>Drag to look around. On a touchscreen use the left pad to walk, or hold the driving controls for power and braking.</p>
+    ${list.map(([name,items])=>'<h3>'+name+'</h3>'+items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('')).join('')}
+    <h3>At the stop</h3><p>Bring the tram to rest within 6.5 m of the platform marker. Open the doors to let people board. Close them fully before applying power.</p>
+    <p>On foot, stand on the platform and wait for an open door. If you leave your tram parked, you can board it again.</p></div>`
+}
+
+function credits(){
+  return top('RATIKKA','Helsinki tram simulator')+`<div class="scroll guide">
+    <p>A journey through Helsinki on foot and by tram. This edition follows line 12 between Railway Square and Yliskylä. Other lines on the map are for orientation.</p>
+    <h3>City and landscape</h3>
+    <p>City of Helsinki, Urban Environment Division. Building register, 3D city models, terrain, streets, trees and sea areas. CC BY 4.0. Geometry, colour and land cover adapted for real-time rendering.</p>
+    <p>National Land Survey of Finland. Elevation model 2 m. CC BY 4.0.</p>
+    <h3>Network and timetable</h3>
+    <p>HSL Helsinki Region Transport, public transport data, CC BY 4.0. Timetables are simulated from the week beginning 14 December 2026. Routes, dwell times and running times have been adjusted.</p>
+    <p>© OpenStreetMap contributors. Map data under the Open Database Licence. openstreetmap.org/copyright</p>
+    <h3>Typography and software</h3>
+    <p>Finlandica and Manrope, SIL Open Font License 1.1. Three.js © Three.js authors, MIT licence.</p>
+    <p>This independent simulation is unaffiliated with the transit operator. For real journeys use current HSL travel information.</p>
+    </div>`
+}

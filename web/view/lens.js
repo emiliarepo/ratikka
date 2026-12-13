@@ -64,11 +64,11 @@ export class Lens{
   title(g,t,motion){
     const k=motion?t:0,small=innerWidth<innerHeight
     const r=g.route,s=g.train.s
-    const a=r.pose(s+(small?41:35)+Math.sin(k*.081)*5,(small?20:22)+4.8*Math.sin(.109*k))
+    const a=r.pose(s+(small?46:41)+Math.sin(k*.081)*5,(small?20:22)+4.8*Math.sin(.109*k))
     const b=r.pose(s-3,0)
     this.eye.position.set(a.x,a.y+8.35+2.35*Math.sin(.114*k),a.z)
     this.eye.lookAt(b.x,b.y+4.4,b.z)
-    this.frame(small?62:39,small?-.05:-.16,small?.092:-.048)
+    this.frame(small?62:39,small?-.016:-.093,small?.105:-.035)
   }
   walk(g,dt,opts){
     const p=g.walker,third=g.view==='follow'

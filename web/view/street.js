@@ -181,6 +181,7 @@ export class Neighbours{
     for(const trip of game.traffic)corridors.push(this.routes[trip.key].pose(trip.s))
     for(const p of this.waiting){
       if(rand(p.id+34)>density)continue
+      if(game.walker&&Math.hypot(game.walker.x-p.x,game.walker.z-p.z)<1.17)continue
       const d=close(p,pos,fwd,126)
       if(d!==false)people.push({...p,d})
     }

@@ -1,0 +1,313 @@
+import {makeStage,nextPaint} from './view/stage.js'
+import {other} from './core/session.js'
+import {cameras,names} from './view/lens.js'
+import {clock,clamp} from './core/route.js'
+import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
+import {el} from './ui/art.js'
+import {Pages} from './ui/pages.js'
+import {Controls} from './ui/controls.js'
+import {HUD} from './ui/hud.js'
+
+const coarse=matchMedia('(pointer:coarse)').matches
+const defaults={
+  quality:coarse?0:1,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
+  volume:.68,sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+  touch:coarse,hints:true,fps:false,season:'summer',weather:'clouds'
+}
+const getItem=k=>{try{return JSON.parse(localStorage.getItem('ratikka.v1.'+k))}catch{return null}}
+const putItem=(k,v)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
+const settings=Object.assign({},defaults,getItem('preferences'))
+const hideMenu=()=>{el('menu').hidden=true;el('wash').style.opacity=0}
+const fatal=e=>{
+  window.__ratikkaSmoke='FAIL '+e.message
+  failure(e)
+}
+
+class Player{
+  constructor(stage){
+    this.stage=stage
+    this.game=stage.game
+    this.settings=settings
+    this.saved=getItem('session')
+    if(this.saved?.v!==1||!Object.hasOwn(stage.routes,this.saved.key))this.saved=null
+    this.loading=false
+    this.hidden=false
+    this.playing=false
+    this.motionPaused=false
+    this.last=0;this.nextSave=0;this.nextMap=0
+    this.input=new Controls(this)
+    this.hud=new HUD(this)
+    this.title=new Title(this)
+    this.pages=new Pages(this)
+    this.menu()
+    this.stale=true
+    window.addEventListener('resize',()=>{stage.resize();this.stale=true})
+    document.addEventListener('click',e=>{
+      const b=e.target.closest('button[data-do],button[data-tab],button[data-seat]')
+      if(!b){if(e.target===el('screen'))this.back();return}
+      if(b.matches('[disabled]'))return
+      this.action(b.dataset.do,b)
+      if(e.detail&&b.isConnected)b.blur()
+    })
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden&&this.playing){this.input.clear();this.save();this.open('pause')}
+      this.last=0
+    })
+    window.addEventListener('pagehide',()=>this.save())
+    el('world').addEventListener('webglcontextlost',e=>{
+      e.preventDefault()
+      this.save()
+      fatal(new Error('The graphics context was lost. Reload to continue from your last position.'))
+    })
+    document.documentElement.classList.toggle('reduce',settings.reduced)
+  }
+  describe(save){
+    const r=this.stage.routes[save.key]
+    const point=save.point
+    let at=r.stops[0],distance=Infinity
+    for(const s of r.stops){
+      const d=point?Math.hypot(s.x-point.x,s.z-point.z):Math.abs(s.s-save.s)
+      if(d<distance){at=s;distance=d}
+    }
+    const label=({drive:'Driving',ride:'On board',walk:'On foot'})[save.mode]
+    return [label,at.name,clock(save.time)].join(' · ')
+  }
+  save(){
+    if(this.game.mode==='menu'||this.loading)return
+    this.saved=this.game.save()
+    if(!putItem('session',this.saved)&&!this.warned){
+      this.warned=true
+      tell('Storage unavailable. This session will stay in memory only.')
+    }
+  }
+  setting(name,value){
+    settings[name]=value
+    putItem('preferences',settings)
+    if(name==='reduced')document.documentElement.classList.toggle('reduce',value)
+    if(['quality','resolution','shadows','fov'].includes(name))this.stage.resize()
+    this.stale=true
+    this.title.update()
+  }
+  menu(){
+    this.loading=this.playing=false
+    this.input.clear()
+    this.pages.hide()
+    this.game.paused=this.motionPaused
+    this.game.mode='menu'
+    document.body.dataset.mode='menu'
+    this.title.show()
+    this.hud.refresh()
+    this.last=0
+    this.stale=true
+  }
+  play(){
+    this.input.clear()
+    hideMenu()
+    this.pages.hide()
+    this.game.paused=false
+    this.loading=false
+    this.playing=true
+    this.hidden=false
+    this.last=0
+    document.body.dataset.mode=this.game.mode
+    this.hud.refresh()
+    el('world').focus({preventScroll:true})
+    this.stage.sound.resume()?.catch(()=>{})
+  }
+  open(type){
+    if(this.loading)return
+    if(this.stage.lens.free)this.inspect(false)
+    if(this.playing)this.save()
+    this.playing=false
+    this.input.clear()
+    this.game.paused=true
+    this.stage.sound.suspend()?.catch(()=>{})
+    this.hud.refresh()
+    hideMenu()
+    this.pages.screen.className=''
+    this.pages.show(type)
+  }
+  back(){
+    const t=this.pages.type
+    if(this.game.mode==='menu')return this.menu()
+    if(['help','settings','about'].includes(t))return this.open('pause')
+    this.play()
+  }
+  async start(options){
+    if(this.loading)return
+    const former=this.game.mode
+    const home=options.mode==='menu'
+    this.save()
+    if(!home){
+      this.stage.sound.resume()?.catch(()=>{})
+      this.stage.sound.start().catch(()=>tell('Audio is unavailable in this browser.'))
+    }
+    this.loading=true
+    this.playing=false
+    this.input.clear()
+    const label=({drive:'Preparing tram',ride:'Finding departure',walk:'Arriving in Helsinki',menu:'Helsinki'})[options.mode]
+    loading(label)
+    hideMenu()
+    this.hud.refresh()
+    this.pages.hide()
+    const prev=this.saved
+    try{
+      await nextPaint()
+      await this.stage.prepare(options,n=>progress(.1+.78*n))
+      await nextPaint()
+      this.stage.frame(0,{})
+      progress(.97)
+      await nextPaint()
+      if(home)this.menu()
+      else {this.hintUntil=performance.now()+8000;this.play();this.save()}
+      reveal()
+    }catch(error){
+      this.loading=false
+      if(options.mode==='walk'&&error.message.includes('closer')){
+        if(former!=='menu'&&prev){
+          await this.stage.prepare(prev)
+          this.play()
+          this.open('map')
+        }else{
+          await this.stage.prepare({mode:'menu'})
+          this.menu();this.open('walk')
+        }
+        reveal()
+        tell(error.message,3900)
+      }else fatal(error)
+    }
+  }
+  adjustClock(t){
+    const g=this.game
+    if(g.mode==='ride'){
+      const nearest=g.route.stops.reduce((best,p,i)=>Math.abs(p.s-g.train.s)<Math.abs(g.route.stops[best].s-g.train.s)?i:best,0)
+      const idx=clamp(nearest,0,g.route.stops.length-2)
+      const entry=this.stage.table.ride(g.key,idx,t)
+      g.clock=entry.time
+      g.follow(entry,g.view)
+      this.stage.lens.reset()
+      tell('Boarded at '+g.route.stops[idx].name+' · '+clock(g.clock))
+    }else g.clock=t
+    g.refresh()
+    this.stale=true
+  }
+  changeRole(ok,message){
+    if(!ok){tell(message);return}
+    this.stage.lens.reset()
+    this.play()
+    this.save()
+  }
+  async inspect(enable){
+    if(!enable){
+      this.stage.lens.free=null
+      this.stage.lens.reset()
+      this.inspector?.hide()
+      this.hud.refresh()
+      return
+    }
+    if(!this.inspector){
+      const {Inspector}=await import('./ui/inspect.js')
+      this.inspector=new Inspector(this)
+    }
+    this.inspector.show()
+    this.hud.refresh()
+  }
+  action(a,b){
+    if(this.loading)return
+    const {game:g,stage:s}=this
+    if(this.pages.type&&b&&this.pages.act(a,b))return
+    if(a==='back')return this.back()
+    if(a==='escape'&&s.lens.free)return this.inspect(false)
+    if(a==='escape')a='pause'
+    if(a==='continue')return this.start(this.saved)
+    if(a==='home')return this.start({mode:'menu'})
+    if(a==='full'){
+      const op=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+      op?.catch(()=>tell('Full screen is unavailable.'))
+      return
+    }
+    if(a==='motion'){
+      if(settings.reduced)this.setting('reduced',false)
+      else this.motionPaused=!this.motionPaused
+      g.paused=this.motionPaused
+      this.title.update()
+      return
+    }
+    if(a==='mute')return this.setting('muted',!settings.muted)
+    if(a==='seats'&&g.walking)return
+    if(['drive','ride','walk','settings','about','help','pause','map','seats'].includes(a))return this.open(a)
+    if(a==='take')return this.changeRole(g.takeOver(),'Take the controls while riding a tram.')
+    if(!this.playing||!a)return
+    if(a==='inspect')return this.inspect(!s.lens.free)
+    if(a==='hud'){
+      this.hidden=!this.hidden
+      this.hud.refresh()
+      this.inspector?.toggle()
+    }else if(a==='camera'||a.startsWith('cam')){
+      if(a==='camera')s.lens.next(g)
+      else s.lens.choose(g,g.walking?(a==='cam0'?'walk':'follow'):cameras[Number(a.slice(3))])
+      if(!this.hidden)tell(names[g.view],1150)
+    }else if(a==='reset'){
+      s.lens.reset()
+      if(g.walking)g.walker.pitch=-.055
+    }else if(a==='doors'&&g.mode==='drive'){
+      const result=g.train.toggleDoors()
+      if(result==='moving')tell('Come to a complete stop first.')
+      if(result==='platform')tell('Stop within 6.5 m of a platform marker.')
+    }else if(a==='reverse'&&g.mode==='drive'){
+      if(g.train.reverse()){
+        s.lens.choose(g,'cab')
+        tell(g.train.direction<0?'Rear cab · reverse':'Front cab · forward')
+      }else tell('Stop and close the doors to change ends.')
+    }else if(a==='bell'&&g.mode==='drive')s.sound.bell()
+    else if(a==='transfer'||a==='board'){
+      if(g.walking)this.changeRole(g.board(),'Wait on the platform beside an open tram.')
+      else this.changeRole(g.alight(),'Step out when the doors are open at a stop.')
+    }else if(a==='wait'&&g.walking){
+      if(g.wait())tell('Next tram · '+clock(g.clock),1500)
+      else tell('Stand closer to a tram stop.')
+    }else if(a==='rate'&&g.mode==='ride'){
+      g.rate=g.rate>=8?1:g.rate*2
+      tell('Journey speed · '+g.rate+'×',1300)
+    }else if(a==='return'&&g.atEnd){
+      this.start({mode:g.mode,key:other(g.key),index:0,time:g.clock,number:g.number})
+    }
+    this.hud.timer=0
+  }
+  frame(now){
+    const g=this.game
+    const dt=this.last?Math.min(.33,(now-this.last)/1000):0
+    this.last=now
+    if(!this.loading){
+      if(this.playing){
+        this.stage.frame(dt,this.input.sample(dt))
+        if(g.mode==='drive'&&Math.abs(g.train.speed)>.3)this.hintUntil=0
+        this.hud.update(dt)
+        if(this.stage.lens.free)this.inspector?.update(dt)
+        if(now>this.nextSave&&!this.stage.lens.free){this.save();this.nextSave=now+12000}
+      }else if(this.pages.type){
+        if(now>this.nextMap){this.pages.update();this.nextMap=now+1000}
+        if(this.stale)this.stage.frame(0,{})
+      }else{
+        if(this.stale||!g.paused&&!settings.reduced)this.stage.frame(dt,{})
+        this.title.tick()
+      }
+      this.stale=false
+    }
+    requestAnimationFrame(t=>this.frame(t))
+  }
+}
+
+async function boot(){
+  loading('Preparing Helsinki',true)
+  const stage=await makeStage(el('world'),settings,progress)
+  const player=new Player(stage)
+  if(new URLSearchParams(location.search).has('qa'))window.ratikka=player
+  player.frame(performance.now())
+  await nextPaint()
+  reveal()
+  await new Promise(resolve=>setTimeout(resolve,560))
+  window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
+}
+
+boot().catch(fatal)
