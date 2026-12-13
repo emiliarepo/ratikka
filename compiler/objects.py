@@ -1,0 +1,136 @@
+"""Generate renderer-independent building surfaces, footprint metadata and style keys."""
+from base64 import b64encode
+from collections import defaultdict
+import mapbox_earcut as earcut
+import numpy as np
+import shapely as sh
+from shapely import Polygon
+
+from .geo import HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
+from .space import tile_key
+
+CUSTOM = {73877:'paanu',73878:'paanu',324:'station',401:'ateneum',310:'teatteri'}
+
+
+def encode(array):
+    return b64encode(np.ascontiguousarray(array)).decode('ascii')
+
+
+def centimetres(array):
+    values=np.rint(array*100)
+    if not np.all(np.isfinite(values)) or np.any(abs(values)>32767):
+        raise ValueError(f'Int16 centimetre range {values.min()}..{values.max()}')
+    return encode(values.astype('<i2'))
+
+
+def polygons(g):
+    for p in parts(g):
+        if p.geom_type=='Polygon' and p.area>.1:
+            yield sh.orient_polygons(p)
+
+
+def rings(p):
+    return [np.asarray(r.coords)[:-1,:2] for r in [p.exterior,*p.interiors]]
+
+
+def xyz(points,y):
+    return np.column_stack((points[:,0],np.broadcast_to(y,len(points)),points[:,1]))
+
+
+def prism(p,low,high):
+    boundary = rings(p)
+    coords = np.concatenate(boundary)
+    ends = np.cumsum([len(x) for x in boundary],dtype='uint32')
+    indices = earcut.triangulate_float64(coords,ends).reshape(-1,3)
+    result = [xyz(coords,high)[indices[:,::-1]]]
+    for ring in boundary:
+        bot=xyz(ring,low)
+        top=xyz(ring,high)
+        r=np.roll(top,-1,axis=0)
+        result.extend((np.stack((bot,top,r),axis=1),np.stack((bot,r,np.roll(bot,-1,axis=0)),axis=1)))
+    return np.concatenate(result)
+
+
+def style(f):
+    construction=f.get('year') or 0
+    use=f.get('tyyppi','') or ''
+    size=f.g.area
+    x,z = f.g.centroid.coords[0]
+    if f.get('high')<5.4 or size<28:
+        return 'small'
+    if use in ('Tehdas','Varastorakennus','Autotalli','Vaja','Halli','Talousrakennus'):
+        return 'works'
+    if use=='Opetusrakennus':
+        return 'campus' if construction>=1935 else 'civic'
+    if use in ('Kirkko','Kulttuurirakennus','Asemarakennus','Museo'):
+        return 'civic'
+    if use in ('Liikerakennus','Toimistorakennus','Kauppa tai kioski') and construction>=1955:
+        return 'office'
+    if f.get('facade')=='wood' or (size<175 and f.get('high')<9.5):
+        return 'timber'
+    if 0<construction<1898:
+        return 'classic'
+    if 1898<=construction<1920:
+        return 'jugend'
+    if 1920<=construction<1950:
+        return 'functional'
+    if construction>1998:
+        return 'waterfront' if x>450 and x<2000 or 3350<x<4460 else 'modern'
+    if construction==0 and x<300 and -980<z<750:
+        return 'classic'
+    return 'apartment'
+
+
+class Buildings:
+    def __init__(self,city):
+        self.city=city
+        self.by_tile=defaultdict(list)
+        self.skyline=defaultdict(list)
+        data = np.load(HEL/'buildings_lod2.npz')
+        tri = data['triangles'].astype('float64')
+        tri += data['origin']-[*ORIGIN,0.]
+        tri = tri[:,:,[0,2,1]]*[1,1,-1]
+        for feature in city.buildings:
+            self.add(feature,tri)
+
+    def add(self,f,tri):
+        x,z=f.g.centroid.coords[0]
+        i,k=tile_key(np.clip(x,X0,X1-1),np.clip(z,Z0,Z1-1))
+        n = f.get('mesh_count',0)
+        g=f.g.simplify(.105)
+        if n>0:
+            a = f.get('mesh_start')
+            mesh=tri[a:a+n]
+            base = float(mesh[:,:,1].min())
+            top = float(mesh[:,:,1].max())
+        else:
+            coords=sh.get_coordinates(g)
+            samples=self.city.land.height(coords)
+            valid=samples[samples>.31]
+            base=float(np.percentile(valid if len(valid) else samples,25))
+            top=base+f.get('high')
+            mesh=np.concatenate([prism(p,base-1.6,top) for p in polygons(g)])
+        if top-base<1.6 or top<.4:
+            self.city.issue(f,'noVolume','Mesh below grade or non-volumetric feature')
+            return
+        origin = np.array([i*T+T/2,0,k*T+T/2])
+        edges=[ [ring.round(2).tolist() for ring in rings(p)] for p in polygons(g)]
+        address = f"{f.get('katunimi_suomi') or ''} {f.get('osoitenumero') or ''}".strip()
+        custom=CUSTOM.get(f.get('ratu'))
+        item = dict(id=f.id,ratu=f.get('ratu'),kind=style(f),year=f.get('year'),facade=f.get('facade'),
+                    floors=f.get('floors'),base=round(base,2),top=round(top,2),address=address,
+                    mesh=n>0,tri=centimetres(mesh-origin),seed=digest(f.id),rings=edges)
+        if custom:
+            item['landmark']=custom
+        self.by_tile[i,k].append(item)
+        self.city.counts['mesh' if n else 'extrusion']+=1
+        self.city.counts['buildingFaces']+=len(mesh)
+        if top-base < 6 and f.g.area<150:
+            return
+        simple = g.simplify(1.35)
+        for p in polygons(simple):
+            if p.area<36:
+                continue
+            outline = np.asarray(p.exterior.coords)[:-1,:2]
+            self.skyline[i,k].append([round(base-1.8,1),round(top,1),item['kind'],
+                                       outline.round(1).ravel().tolist()])

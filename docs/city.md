@@ -1,0 +1,50 @@
+# The city compiler and RC v1
+
+The game consumes static files. No running spatial server, proprietary map API, geometry library, Python environment or live location is required at play time. The Godot Metal probe and browser share the payloads. Treat the raw data as a versioned external input to a reproducible build.
+
+## Rebuild from the repository root
+
+Use the Python and npm environments from the README. Reserve several GB of temporary space for cached sources. A full rebuild reuses existing downloads. The dated feed week below describes this snapshot. Use a matching current week when refreshing the feed, then verify route IDs and chainage anchors.
+
+```sh
+.venv/bin/python sources/acquire.py
+.venv/bin/python sources/osm/extract.py
+.venv/bin/python sources/hsl/convert.py
+.venv/bin/python sources/helsinki/normalize.py
+.venv/bin/python sources/rails/extract.py
+.venv/bin/python sources/rails/match.py
+.venv/bin/python sources/rails/test_match.py
+.venv/bin/python -m compiler.bake
+.venv/bin/python -m compiler.validate
+.venv/bin/python -m pytest -q tests
+```
+
+[Optional textured landmarks](textured.md) are picked up when present before baking. See [ground](ground.md), [municipal sources](helsinki-sources.md), [HSL](hsl.md), [physical rails](rails.md) and [bridges](bridges.md) for attribution and hash policy. [Aerial checks](aerial.md) and [regional investigations](region.md) are separate, non-runtime inputs. Neither the old game nor personal files participate.
+
+## Spatial ownership
+
+The ingested EPSG:3879 easting and northing are double precision until the compiler subtracts (25497000, 6673000). X increases east, Y is N2000 metres, Z increases south. Positive X is right of a vehicle moving north, towards negative Z. Sea level is a nominal +0.20. Both engines consume identical local metre coordinates. Keep those conventions at importer boundaries.
+
+1. Match the complete ordered journey to connected physical rails. Extend through the H0342 loop and both Yliskylä ends so the whole vehicle, including the rear truck, can stand at the platform. Project the original platform positions again within a local search interval. H0342 is a left-side stop. Both services use one physical island.
+2. Sample the 1 m municipal and 2 m national DEMs onto a common one-metre grid. Weight the newer data higher in Laajasalo. Replace known voids and false underpass readings with engineering profiles. Blend grades smoothly. Derive a common cross-section from both physical running rails. Use the same rail levels for deck landings, the cab, movement and terrain conditioning.
+3. Keep the land under grade-separated decks independent. The city hydrography takes precedence over dry elevations. Repair former seabed under the new Mieritzinranta embankment, and meet the Paanu thresholds. Modelled elevations are approximate. They have not been compared against an as-built survey.
+4. Index local features using Shapely STRtrees. Draw OSM-derived infill, municipal YLRE surfaces, rail beds and boarding areas in explicit priority order. Protect the running lines and platforms when fitting buildings. If clearance changes a footprint, discard the now-invalid mesh and use the clipped polygon. Suppress tiny residuals. The Hopealaakso platform end is shortened against a divergent siding.
+5. Check registered and supplementary trees and furniture against land, roads, platforms, structures and each other. Surveyed grates can coexist with paving. Seeds come from feature IDs or tile coordinates. Arbitrary iteration order is never used as an identity. Forest samples require classified ground. Interior building rings are retained.
+6. Bake independent cells and a shared 8 m horizon. Check both the source representation and the decoded output, including joins, grade, seating, stop order, platform size, clearance, navigation levels and non-finite values. These tests are regression guards. They cannot establish real-world accuracy.
+
+The [manual corrections](../compiler/overrides/12.json) use a named source, distance along the outbound HSL-matched path and exact IDs. Every build checks planimetric anchors and refuses to shift the whole bridge profile silently if the track geometry changes. Speed values are provisional scenario limits. They are unsuitable for operational use. An updated profile needs a review against current municipal drawings and signs.
+
+## File contract
+
+`web/city/city.json` is the index. It includes version, tile size, metre origin, coordinate system, material order and preview colours, extent, present cell keys, service week and source counts. Other than this index, the audit report, map and optional GLBs, every file is a gzip member containing compact UTF-8 JSON with version 1. Serve RC files as opaque bytes, without Content-Encoding. The loader decompresses them once. Byte strings use standard Base64 and little-endian arrays. A compressed tile is independently addressable. There are no JavaScript object serializations or engine scene dependencies.
+
+- `paths.rc` stores both directions, physical boarding islands and decks. Route xyz samples include lead-in and run-out at uniform horizontal arc length, sample station = index × length / (N − 1). The tram coordinate is its centre. Use first and last for passenger service. Side signs are +1 on the right, −1 on the left. Island and deck tuples are [x,y,z,tx,tz] with unit forward tangent. Right normal in the ground plane is [−tz,tx].
+- `timetable.rc` holds dated HSL runs on the line. `service.rc` includes the larger regional schedule and variant shapes. Raw arrival and departure times are service-day seconds, sometimes beyond midnight or identical at adjacent stops. Do not divide by zero during interpolation. `network.rc` contains simplified display geometry and bilingual stop references.
+- `tiles/i_k.rc` covers [192i,192(i+1)] × [192k,192(k+1)] metres. The key uses mathematical floor, including negative values. h stores 193 × 193 signed 16-bit vertex elevations in centimetres, +X first, +Z down. ground is an unsigned byte material texture, (192 × factor + 2) square, with a one-texel guard band. blocked encodes row-major building occupancy bits, least significant bit first. Shared boundary samples are identical.
+- Building tri values are independent CCW triangle lists in XYZ order, signed 16-bit centimetre offsets from the cell centre at elevation zero. Godot reverses winding. Rings are absolute horizontal metre coordinates, outer contour then holes. mesh flags municipal LoD2 rather than a generated extrusion. Heights, year, facade and RATU fields allow renderers to style and replace individual records without changing geometry.
+- Plants use [x,y,z,height,type,seed,optional source id]. Props use [type,x,y,z,yaw,size,id]. Side rails, foot and vehicle lanes store an identifier and xyz polyline. `horizon.rc` includes the coarse elevation, ground and simplified nearby skyline by tile. `audit.json` logs checks and corrections. Pure sea cells can be absent.
+- `map.webp` is a north-up 2 m per pixel overview. Optional textured landmarks retain an offset relative to the city origin in the models table. Omit the ordinary renderer mesh only when its matching replacement has loaded. Keep collision and source identity.
+
+## Recheck and extend
+
+Run the [Godot 4.8 viewer](godot.md) to test a second importer and use the [aerial comparison tool](aerial.md) for selected cells. Source-independent unit tests run even without a city. The end-to-end validation runs whenever city.json exists. The dry-ground rail separation is deliberately near 35 mm. Corridor or survey changes require new inspection, including both directions, all landing ramps, both sides of each terminal and all major switches.

@@ -1,0 +1,152 @@
+"""Reconcile hydrography, dated DEMs, engineering profiles and public surfaces."""
+from pathlib import Path
+import numpy as np
+from scipy.ndimage import gaussian_filter, map_coordinates
+import rasterio
+from rasterio.features import rasterize
+from rasterio.transform import Affine
+from rasterio.warp import reproject, Resampling
+import shapely as sh
+from shapely import LineString
+
+from .geo import CACHE, GRID, ORIGIN, X0, Z0, X1, Z1, Layer, Feature, registry
+from .rail import alignments, bridge_sections
+
+VERTICES = Affine.translation(X0-.5,Z0-.5)
+PROJECTED = Affine.translation(ORIGIN[0]+X0-.5, ORIGIN[1]-Z0+.5) @ Affine.scale(1,-1)
+SEA_LEVEL = .20
+
+
+def stencil(shapes, value=1, **opts):
+    return rasterize([(g,value) for g in shapes],out_shape=GRID,
+                     transform=VERTICES,dtype='uint8',**opts)
+
+
+def smooth(t):
+    x = np.clip(t,0.,1.)
+    return x*x*(3-2*x)
+
+
+def dem():
+    """Sample both surveys at common 1 m lattice vertices. Blend fine detail on
+    old streets and prefer the newer model on rapidly developing Laajasalo."""
+    mml = np.full(GRID,np.nan,dtype='float32')
+    for tile in 'ABCDEF':
+        with rasterio.open(CACHE/f'nls/2m/L4133{tile}.tif') as src:
+            reproject(rasterio.band(src,1),mml,dst_transform=PROJECTED,dst_crs=3879,
+                      resampling=Resampling.bilinear,init_dest_nodata=False,num_threads=2)
+    if not np.all(np.isfinite(mml)):
+        raise ValueError(f'{np.count_nonzero(~np.isfinite(mml))} missing MML elevations')
+    with rasterio.open(CACHE/'helsinki/raw/terrain.tif') as src:
+        city = np.zeros(GRID,dtype=np.float32)
+        reproject(rasterio.band(src,1),city,dst_transform=PROJECTED,dst_crs=3879,
+                  resampling=Resampling.bilinear,num_threads=2)
+        city[city<-100] = mml[city<-100]
+    w = (.22+.63*smooth((np.arange(X0,X1+1)-3100)/650)).astype('float32')
+    city += (mml-city)*w[None,:]
+    return city
+
+
+def project_rail(rail, xz):
+    """Project to the tangent, avoiding the staircase error of nearest vertices."""
+    _,idx = rail.tree.query(xz)
+    normal = xz-rail.xy[idx]
+    delta = np.sum(normal*rail.tangent[idx],axis=1)
+    s = np.clip(rail.station[idx]+delta,0.,rail.station[-1])
+    pos = np.column_stack([np.interp(s,rail.station,t) for t in rail.xy.T])
+    d = np.linalg.norm(xz-pos,axis=1)
+    return d,s,np.interp(s,rail.station,rail.h)
+
+
+class Land:
+    def __init__(self,ways):
+        self.sea = registry('water')
+        self.water = stencil([f.g for f in self.sea]).astype(bool)
+        self.h = dem()
+        self.routes = alignments(self.height,ways)
+        self.bridges = bridge_sections(*self.routes)
+        self.adjust()
+
+    def height(self,xy):
+        p = np.atleast_2d(xy)
+        return map_coordinates(self.h, [p[:,1]-Z0,p[:,0]-X0], order=1,mode='nearest')
+
+    def at(self,x,z):
+        return float(self.height([[x,z]])[0])
+
+    def in_water(self,xy):
+        p = np.rint(np.atleast_2d(xy)).astype(int)
+        return self.water[np.clip(p[:,1]-Z0,0,GRID[0]-1),np.clip(p[:,0]-X0,0,GRID[1]-1)]
+
+    def adjust(self):
+        """Ground and deck are distinct. Condition only on-grade corridors.
+        Offshore terrain remains beneath the water even directly under a track."""
+        f,r = self.routes
+        close = stencil([route.line.buffer(46) for route in self.routes])
+        zz,xx = np.where(close>0)
+        coords = np.column_stack((xx + X0, zz + Z0))
+        left,s,h = project_rail(f,coords)
+        right,t,k = project_rail(r,coords)
+        d = np.minimum(left,right)
+        use_reverse = (right<left)
+        station = s - f.lead
+        tr = self.h[zz,xx]
+        target = np.where(use_reverse,k,h) - .035
+        coast = self.water[zz,xx]
+        gap = np.zeros_like(s)
+        for bridge in self.bridges:
+            a,b = bridge['a'],bridge['b']
+            gap = np.maximum(gap,np.minimum(station-a,b-station))
+        # Fill newly reclaimed land in practice where both ground rasters record
+        # sea and current hydrography records a continuous embankment.
+        reclaimed = (station>2740)&(station<3460)
+        newland = (reclaimed|((station>1320)&(station<2492)))&~coast
+        along = smooth((station-2750)/38)*smooth((3430-station)/44)
+        ramp = np.maximum(0,(d-6))*.073
+        tr = np.where(newland & (tr<1.),np.maximum(tr,np.maximum(.65,target-ramp)),tr)
+        tr += (target-ramp-tr)*along*smooth((38-d)/22)*.95
+        # The lower level of both underpasses must survive the rail flattening.
+        passage = ((station>3450)&(station<3474))|((station>5845)&(station<5882))
+        tr = np.where(passage&(d<13), np.minimum(tr,target-5.3), tr)
+        # Keep the abutments tall around the first grid cell beneath the deck.
+        deck = smooth((gap-1.6)/3.2)
+        weight = smooth((16.-d)/11.5)*(1-deck)
+        tr = tr+(target-tr)*weight
+        self.h[zz,xx] = tr
+        self.h[~self.water] = np.maximum(self.h[~self.water],SEA_LEVEL+.14)
+        self.h[self.water] = -1.6
+        if not np.all(np.isfinite(self.h)):
+            raise ValueError('Non-finite terrain samples')
+
+    def platform(self,track,stop,seq,width):
+        pos = track.pose(seq)
+        normal = np.column_stack((-pos[:,4],pos[:,3]))*stop['side']
+        edge = pos[:,[0,2]] + normal*1.35
+        far = edge + normal*width
+        return sh.Polygon(np.concatenate((edge,far[::-1]))).buffer(0)
+
+    def verify(self):
+        metrics={}
+        for idx,r in enumerate(self.routes):
+            bridge = np.zeros(len(r.xy),dtype=bool)
+            for br in self.bridges:
+                a,b = (br['s0'],br['s1']) if idx==0 else (br['r0'],br['r1'])
+                bridge |= (r.station>a-.25)&(r.station<b+.25)
+            err = r.h-self.height(r.xy)
+            excess = np.where((np.abs(err)>.15)&(~bridge))[0]
+            slope = np.gradient(r.h, r.station)
+            metrics[r.key] = dict(gradePercent=round(float(np.max(abs(slope))*100),3),
+                maxDryGapM=round(float(np.max(abs(err[~bridge]))),3),
+                seaAtGrade=int(sum(self.in_water(r.xy)&~bridge)),gaps=len(excess),
+                examples=[(round(float(r.station[i]),1),round(float(err[i]),2)) for i in excess[:5]])
+        return metrics
+
+
+if __name__ == '__main__':
+    from .geo import osm
+    ways,_=osm()
+    land = Land(ways)
+    print(land.verify())
+    f,_ = land.routes
+    print([(b['name'],np.round(np.array(b['points'])[::max(1,len(b['points'])//4),1],1).tolist())
+           for b in land.bridges])

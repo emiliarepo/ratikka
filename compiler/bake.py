@@ -1,0 +1,194 @@
+"""Build the portable city bundles. All output is offline and disposable."""
+import argparse
+from collections import Counter, defaultdict
+from datetime import date
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import sys
+import time
+
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter
+import shapely as sh
+from shapely import LineString, Point, box
+
+from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
+                  cells,points_at,parts,xz,BOUND)
+from .layout import City,MATERIALS
+from .objects import Buildings,centimetres,encode
+from .space import Space,tile_key
+from .terrain import SEA_LEVEL, smooth
+
+VERSION = 1
+PALETTE = ['9da881','a6bb74','507a55','799554','aaa39d','d6bea0','b3ada3','737579',
+           'b96e5c','bfaf99','c6bdb0','a29b93','d1c9bb','98998e','af995b','b2a18c',
+           'f6c248','807d74','f2ebdd','aba89f','8c8377','b39b78','8d8a85']
+
+
+def hsl(city):
+    network = read(CACHE/'rails/routes.json')
+    gtfs = read(CACHE/'hsl/schedule.json')
+    tracks = {}
+    for key,route in network['routes'].items():
+        points = LineString(xz(route['points'])).simplify(2.)
+        stops = [[s['code'],s['name'],*xz([s['x'],s['y']]).round(2)] for s in route['stops']]
+        tracks[key]=dict(line=route['line'],shape=np.asarray(points.coords).round(1).tolist(),
+                         headsign=route['headsign'],stops=stops)
+    pack(OUT/'network.rc',dict(version=VERSION,routes=tracks,week=gtfs['week']))
+    schedules = {r.key:gtfs['routes'][r.key] for r in city.routes}
+    pack(OUT/'timetable.rc',dict(version=VERSION,week=gtfs['week'],routes=schedules))
+    pack(OUT/'service.rc',dict(version=VERSION,**gtfs))
+    return dict(feed=gtfs['feed'],week=gtfs['week'],runs=sum(map(len,schedules.values())))
+
+
+def foundation(land):
+    # The civic square at Paanu must meet two accessible thresholds at grade.
+    xs,xe,zs,ze = 1972,2134,-803,-741
+    x,z = np.meshgrid(np.arange(xs,xe),np.arange(zs,ze))
+    m = land.h[zs-Z0:ze-Z0,xs-X0:xe-X0]
+    w=smooth((x-xs)/24)*smooth((xe-x)/24)*smooth((z-zs)/14)*smooth((ze-z)/18)
+    grade = 4.977+np.clip((2044-x)*.002,-.116,.13)
+    m += (grade-m)*w
+
+
+def local_lines(city):
+    lines=defaultdict(list)
+    for way,segment in city.side_tracks():
+        pts=points_at(segment,np.linspace(0,segment.length,int(np.ceil(segment.length/1.6))+1))
+        height=city.land.height(pts)+.035
+        if way.get('bridge'):
+            height=np.interp(np.arange(len(pts)),[0,len(pts)-1],[height[0],height[-1]])
+        xyz=np.column_stack((pts[:,0],height,pts[:,1]))
+        start=0
+        for stop in range(1,len(xyz)):
+            if stop==len(xyz)-1 or stop-start>=85:
+                pos=pts[(start+stop)//2]
+                lines[tile_key(*pos)].append([way.id,xyz[start:stop+1].round(3).tolist()])
+                start=stop
+    return lines
+
+
+def safety(city):
+    stats = city.land.verify()
+    problems=[]
+    for route,data in stats.items():
+        if data['gaps'] or data['seaAtGrade'] or data['gradePercent']>5.02:
+            problems.append(f'Ground or grade issue {route}: {data}')
+    for platform in city.platforms:
+        if city.buildings.touches(platform.g):
+            problems.append('Building on platform '+platform.id)
+        if city.tracks.touches(platform.g,1.25):
+            problems.append('Rail clearance below 1.25 m at '+platform.id)
+        if min(platform.get('s')-platform.get('start'),platform.get('end')-platform.get('s'))<17.5:
+            problems.append('Boarding length below 35 m at '+platform.id)
+    if problems:
+        raise ValueError('\n'.join(problems))
+    return stats
+
+
+def landmarks():
+    models = {}
+    for ratu in (324,310,401):
+        src=CACHE/f'textured/{ratu}.glb'
+        if not src.is_file():
+            continue
+        meta=read(src.with_suffix('.json'))
+        if hashlib.sha256(src.read_bytes()).hexdigest()!=meta['sha256']:
+            raise ValueError(f'Unexpected landmark mesh {src}')
+        write(OUT/'landmarks'/src.name,src.read_bytes())
+        x,z=xz(meta['origin_EN'])
+        models[ratu]=[float(x),float(z)]
+    return models
+
+
+def horizon(space,buildings):
+    # 8 m horizon surface. Workers replace these patches with 1 m DEM cells.
+    step = 8
+    low = space.city.land.h[::step,::step]
+    mats=space.ground[::step,::step].copy()
+    mats[space.city.land.water[::step,::step]]=255
+    sky = {f'{i}_{k}':v for (i,k),v in buildings.skyline.items()}
+    pack(OUT/'horizon.rc',dict(version=VERSION,step=step,h=centimetres(low),
+                                ground=encode(mats),skyline=sky))
+    # Offline geographic inspection and map base. No external tile provider.
+    colors=np.array([list(bytes.fromhex(c)) for c in PALETTE],dtype='float32')
+    colors=colors*.54 + np.array([102,100,94])
+    rgb=colors[space.ground[::2,::2]]
+    rgb[space.blocks[::2,::2]]=[177,171,162]
+    rgb[space.city.land.water[::2,::2]]=[128,181,203]
+    thumb = Image.fromarray(rgb.clip(0,255).astype('uint8'))
+    thumb.save(OUT/'map.webp',quality=84)
+
+
+def tile(space,blocks,rails,i,k,bounds,distance):
+    x,z=i*T-X0,k*T-Z0
+    area=np.s_[z:z+T+1,x:x+T+1]
+    terrain=space.city.land.h[area]
+    built=blocks.by_tile[i,k]
+    factor=3 if distance<395 else 1
+    plants=space.understory(i,k,bounds,distance)
+    surface=space.textures(i,k,factor)
+    obstacles=np.packbits(space.blocks[area],axis=None,bitorder='little')
+    raw=dict(version=VERSION,i=i,k=k,factor=factor,h=centimetres(terrain),ground=encode(surface),
+             blocked=encode(obstacles),buildings=built,plants=plants,props=space.props[i,k],
+             paths=space.walks[i,k],roads=space.cars[i,k],rails=rails[i,k])
+    cell=f'{i}_{k}'
+    pack(OUT/'tiles'/f'{cell}.rc',raw)
+    return dict(key=cell,buildings=len(built),plants=len(plants),
+                bytes=(OUT/'tiles'/f'{cell}.rc').stat().st_size,factor=factor)
+
+
+def build(limit=None):
+    start=time.monotonic()
+    def info(*values):
+        print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
+    OUT.mkdir(parents=True,exist_ok=True)
+    city=City()
+    foundation(city.land)
+    report=safety(city)
+    info('Grade and platform checks',report)
+    service=hsl(city)
+    city.counts['runs']=service['runs']
+    stations=[f.p for f in city.platforms]
+    pack(OUT/'paths.rc',dict(version=VERSION,routes={r.key:r.export()for r in city.routes},
+                             bridges=city.land.bridges,platforms=stations))
+    info('Service',service)
+    spaces=Space(city)
+    info('Surfaces and exclusions',city.counts)
+    blocks=Buildings(city)
+    rails=local_lines(city)
+    info('Built form',city.counts['mesh'],city.counts['extrusion'])
+    horizon(spaces,blocks)
+    models=landmarks()
+    meta=dict(version=VERSION,origin=ORIGIN.tolist(),bounds=[X0,Z0,X1,Z1],tileSize=T,
+              crs='EPSG:3879',verticalDatum='N2000',sea=SEA_LEVEL,materials=MATERIALS,
+              colors=PALETTE,models=models,service=service,cells=[],partial=bool(limit))
+    candidates=[(i,k,b,b.distance(city.mainline)) for i,k,b in cells()]
+    candidates.sort(key=lambda t:(t[3],abs(t[0])+abs(t[1])))
+    total=0
+    for i,k,b,d in candidates:
+        if limit and d>limit:
+            continue
+        x,z=i*T-X0,k*T-Z0
+        if city.land.water[z:z+T+1,x:x+T+1].all() and not blocks.by_tile[i,k] and not rails[i,k]:
+            continue
+        entry=tile(spaces,blocks,rails,i,k,b,d)
+        meta['cells'].append(entry['key'])
+        total+=entry['bytes']
+        city.counts['plants']+=entry['plants']
+        if len(meta['cells'])%100==0:
+            info(len(meta['cells']),'cells',round(total/1e6,2),'MB')
+    meta['counts']=dict(city.counts)
+    write(OUT/'city.json',compact(meta))
+    write(OUT/'audit.json',compact(dict(version=VERSION,validation=report,counts=meta['counts'],
+                                         edits=city.issues,bytes=total)))
+    info('Complete',len(meta['cells']),'cells',round(total/1e6,2),'MB',city.counts['plants'],'plantings')
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--limit',type=float,help='only include tiles within this distance of a running track')
+    build(**vars(parser.parse_args()))

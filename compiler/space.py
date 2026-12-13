@@ -1,0 +1,289 @@
+"""Paint coherent land use and resolve every placement against the same indices."""
+from collections import defaultdict
+import math
+import numpy as np
+from rasterio.features import rasterize
+from rasterio.transform import Affine
+from scipy.ndimage import binary_dilation
+from scipy.spatial import cKDTree
+import shapely as sh
+from shapely import Point, LineString, box
+
+from .geo import BOUND, GRID, T, X0, X1, Z0, Z1, Layer, Feature, digest, parts, points_at
+from .layout import (GRASS,WOOD,SHRUB,ROCK,GRAVEL,PAVE,ROAD,ROADSETTS,STONE,SETT,TRAM,
+                     CYCLE,STOP,SOIL,FLOWERS,QUAY,CONCRETE,CURB,ROAD_WIDTH,PATH_WIDTH,
+                     DECKING,main_surface,width)
+from .terrain import VERTICES, stencil
+
+
+def tile_key(x,z):
+    return int(math.floor(x/T)),int(math.floor(z/T))
+
+
+def burned(entries,shape=GRID,transform=VERTICES):
+    if not entries:
+        return np.zeros(shape,dtype=np.uint8)
+    return rasterize(entries,out_shape=shape,transform=transform,dtype='uint8')
+
+
+def street_entries(city):
+    return sorted(city.surfaces,key=lambda f: f.get('priority'))
+
+
+def paint(layers, shape, transform):
+    # Low-priority OSM features fill private space and brand-new construction.
+    # Authoritative YLRE edges win wherever there is an inventory polygon.
+    return burned([(f.g,f.get('material')) for f in layers],shape,transform)
+
+
+def tree_kind(f):
+    species = str(f.get('suku') or f.get('genus') or '').lower()
+    if 'pinus' in species:
+        return 'pine'
+    if species.startswith(('picea','abies','larix')) or f.get('leaf_type')=='needleleaved':
+        return 'spruce'
+    if species.startswith(('betula','populus','alnus')):
+        return 'birch'
+    return 'linden'
+
+
+def tree_height(f):
+    size = f.get('kokoluokka') or '27'
+    diameter = int(size.split(' ')[0]) if size[:1].isdigit() else 22
+    return round(min(21.,4.7+diameter*.23) * (.87 + digest(f.id)%29*.01),1)
+
+
+class Space:
+    def __init__(self,city):
+        self.city = city
+        self.props = defaultdict(list)
+        self.plants = defaultdict(list)
+        self.walks = defaultdict(list)
+        self.cars = defaultdict(list)
+        self.trackbeds = self.make_beds()
+        self.ground = paint(street_entries(city), GRID, VERTICES)
+        self.blocks = stencil([f.g for f in city.buildings]).astype(bool)
+        self.solid = stencil([f.g.buffer(2.8) for f in city.tracks] + [f.g.buffer(.45) for f in city.platforms]
+                             + [f.g for f in city.bridges]).astype(bool)
+        self.solid |= self.blocks | city.land.water
+        self.forbid = binary_dilation(self.solid,iterations=1)
+        self.forbid |= np.isin(self.ground,[ROAD,CYCLE,ROADSETTS,STOP,TRAM])
+        # Include the railways under the railway station where they are mapped.
+        lines = [w.g for w in city.ways if w.get('railway') in ('rail','narrow_gauge') and main_surface(w)]
+        if lines:
+            self.forbid |= binary_dilation(stencil(lines).astype(bool),iterations=2)
+        self.greens = self.generate_trees()
+        self.place_furniture()
+        self.traffic()
+
+    def make_beds(self):
+        beds = []
+        for f in self.city.tracks:
+            if f.get('bridge') or f.get('tunnel') or f.get('operating'):
+                continue
+            g = f.g.simplify(.035).buffer(1.47,quad_segs=3)
+            beds.append(Feature(f.id,g,dict(material=TRAM)))
+        return Layer(beds)
+
+    def textures(self,i,k,factor):
+        x,z = i*T,k*T
+        a,b = x-X0,z-Z0
+        area = box(x-1,z-1,x+T+1,z+T+1)
+        n = T*factor+2
+        transform = Affine.translation(x-1/factor,z-1/factor) @ Affine.scale(1/factor)
+        if factor==1:
+            ground=self.ground[max(0,b-1):b+T+1,max(0,a-1):a+T+1]
+            ground=np.pad(ground,((int(b==0),0),(int(a==0),0)),mode='edge')
+        else:
+            features = sorted(self.city.surfaces.near(area), key=lambda f:f.get('priority'))
+            ground=paint(features,(n,n),transform)
+        beds = burned([(f.g,f.get('material')) for f in self.trackbeds.near(area)],(n,n),transform)
+        ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE])),TRAM,ground)
+        if not (x+T<1800 or x>2800 or z+T<-920 or z>-570):
+            # Green track slab on the island in the design. Keep the crossings.
+            green = (beds>0)&(np.arange(n)[None,:]/factor+x>2080)&(np.arange(n)[None,:]/factor+x<2640)
+            ground[green] = GRASS
+        return ground.astype(np.uint8)
+
+    def generate_trees(self):
+        candidates = sorted((f for f in self.city.trees if f.g.within(BOUND)),key=lambda f:f.id)
+        recorded = cKDTree(np.array([(f.g.x,f.g.y) for f in candidates]))
+        extra = [f for f in self.city.nodes if f.get('natural')=='tree' and f.g.within(BOUND)]
+        if extra:
+            distances = recorded.query([[f.g.x,f.g.y] for f in extra])[0]
+            candidates.extend(f for f,d in zip(extra,distances) if d>2.7)
+        coords = np.array([(f.g.x,f.g.y) for f in candidates])
+        zz = np.rint(coords[:,1]).astype(int)-Z0
+        xx = np.rint(coords[:,0]).astype(int)-X0
+        ok = ~self.forbid[zz,xx]
+        heights = self.city.land.height(coords)
+        wet = sh.contains_xy(sh.union_all([f.g for f in self.city.land.sea]),*coords.T)
+        keep = []
+        for f,(x,z),y,valid in zip(candidates,coords,heights,ok&~wet):
+            if (not valid or y<.39 or self.city.buildings.touches(f.g,.6) or
+                    self.city.tracks.touches(f.g,3.05) or self.city.platforms.touches(f.g,.6)):
+                self.city.counts['removed_tree']+=1
+                continue
+            # A surveyed street tree may sit in a grating in a pedestrian zone.
+            # Check for other surveyed trunks before adding terrestrial extras.
+            keep.append(f)
+            self.plants[tile_key(x,z)].append([round(x,2),round(float(y),2),round(z,2),
+                                                 tree_height(f),tree_kind(f),digest(f.id),f.id])
+        self.city.counts['registered_trees'] = len(keep)
+        return Layer(keep)
+
+    def understory(self,i,k,bounds,distance):
+        rng = np.random.default_rng(digest(f'vegetation/{i}/{k}'))
+        x0,z0 = i*T,k*T
+        window = self.ground[z0-Z0:z0-Z0+T,x0-X0:x0-X0+T]
+        # All random samples still need a classified planting surface. Multiple
+        # densities keep the birch margins open and the conifer stands dense.
+        tile_plants = list(self.plants[i,k])
+        if not np.any(np.isin(window,[WOOD,GRASS,SHRUB,ROCK,FLOWERS])):
+            return tile_plants
+        prescriptions = [
+            (5.75,{WOOD:1.,GRASS:.032,ROCK:.052},'wood'),
+            (2.18 if distance<330 else 3.8,{SHRUB:1.,WOOD:.09,ROCK:.011},'bush'),
+        ]
+        if distance<290:
+            prescriptions.extend([(2.35,{GRASS:.48,WOOD:.085},'grass'),
+                                  (1.24,{FLOWERS:1.,GRASS:.016},'flower')])
+        old = self.greens.near(bounds,3.2)
+        measured = cKDTree([[f.g.x,f.g.y]for f in old]) if old else None
+        for spacing,types,kind in prescriptions:
+            if not np.isin(window,list(types)).any():
+                continue
+            count = int(T/spacing)
+            # Jittered strata are aligned across shared tile boundaries.
+            points = np.column_stack([a.ravel() for a in np.meshgrid(np.arange(count),np.arange(count))])
+            points = (points+rng.uniform(.16,.84,size=points.shape))*(T/count)+[x0,z0]
+            xx = np.rint(points[:,0]).astype(int)-X0
+            zz = np.rint(points[:,1]).astype(int)-Z0
+            land = self.ground[zz,xx]
+            exclude = self.forbid[zz,xx].copy()
+            if measured and kind=='wood':
+                exclude |= measured.query(points)[0]<3.9
+            p = np.zeros(32)
+            for code,prob in types.items():
+                p[code] = prob
+            valid=(rng.random(len(xx))<p[land])&(~exclude)
+            idx = np.nonzero(valid)[0]
+            if not len(idx):
+                continue
+            chosen = points[idx]
+            # Keep invented trunks and bushes farther from pedestrian corridors
+            # than mapped grates. Cull using exact vector geometry at the end.
+            h = self.city.land.height(chosen)
+            check = sh.points(chosen)
+            ok = h > .50
+            for layer,margin in ((self.city.tracks,3.25),(self.city.buildings,1.3),
+                                 (self.city.platforms,1.),(self.city.land.sea,1.15)):
+                near = layer.index.query(check,predicate='dwithin',distance=margin)
+                ok[near[0]]=False
+            size = rng.uniform(.72,1.28,len(h))
+            seed = rng.integers(1,2**30,len(h))
+            species = rng.choice(['pine','spruce','birch','linden'],len(h),p=[.42,.19,.31,.08])
+            for j in np.nonzero(ok)[0]:
+                x,z = chosen[j]
+                plant = kind
+                if kind=='wood':
+                    plant = 'pine' if land[idx[j]]==ROCK else str(species[j])
+                    scale = (12.8 if plant!='spruce' else 15.8)*size[j]
+                else:
+                    scale = {'grass':.41,'flower':.58,'bush':1.26}[kind]*size[j]
+                tile_plants.append([round(x,2),round(float(h[j]),2),round(z,2),round(scale,2),plant,int(seed[j])])
+        return tile_plants
+
+    def place_furniture(self):
+        ways = self.city.ways
+        road = Layer(f for f in ways if f.get('highway') in ROAD_WIDTH and main_surface(f))
+        walk = Layer(f for f in ways if f.get('highway') in PATH_WIDTH and main_surface(f))
+        tracked = []
+        for f in self.city.nodes:
+            if not f.g.within(BOUND):
+                continue
+            x,z = f.g.x,f.g.y
+            if (f.get('highway')=='crossing' and f.get('crossing')!='unmarked'):
+                street = road.nearest(f.g)
+                if f.g.distance(street.g)>1.2 or not main_surface(f):
+                    continue
+                kind='zebra'
+                size = width(street,street.get('highway'))
+                route=street
+            else:
+                kind = {'street_lamp':'light','traffic_signals':'signal'}.get(f.get('highway'))
+                kind = kind or {'bench':'seat','waste_basket':'bin','bicycle_parking':'rack'}.get(f.get('amenity'))
+                if not kind or self.forbid[round(z)-Z0,round(x)-X0]:
+                    continue
+                if self.city.buildings.touches(f.g,.55) or self.city.platforms.touches(f.g,1.25):
+                    continue
+                if self.greens.touches(f.g,.85):
+                    continue
+                route = (walk if kind in ('seat','bin','rack') else road).nearest(f.g)
+                size = 1.
+                if kind=='seat':
+                    # A blocked seat is suppressed rather than projected onto an
+                    # arbitrary path. Keep a pedestrian route through wide plazas.
+                    if walk.touches(f.g,1.45) or road.touches(f.g,2.4):
+                        self.city.counts['removed_seat']+=1
+                        continue
+            s = route.g.project(f.g)
+            a,b = points_at(route.g,[s-1.6,s+1.6])
+            dx,dz=b-a
+            yaw = math.atan2(dz,dx)
+            if (x-a[0])*(-dz)+(z-a[1])*dx>0:
+                yaw += math.pi
+            y=self.city.land.at(x,z)
+            if y<.26:
+                continue
+            if kind=='seat':
+                blade = LineString([[x-.94*math.cos(yaw),z-.94*math.sin(yaw)],
+                                    [x+.94*math.cos(yaw),z+.94*math.sin(yaw)]]).buffer(.29)
+                if any(f.get('path') or f.get('road') for f in self.city.surfaces.near(blade,.05)):
+                    self.city.counts['removed_seat']+=1
+                    continue
+            self.props[tile_key(x,z)].append([kind,round(x,2),round(float(y),2),round(z,2),
+                                                 round(yaw,3),round(size,2),f.id])
+            self.city.counts[kind]+=1
+            if kind!='zebra':
+                tracked.append(Feature(f.id,f.g,{'kind':kind}))
+        self.furniture = Layer(tracked)
+
+    def traffic(self):
+        """Keep sufficiently long, obstacle-free sections for local movement."""
+        for f in self.city.ways:
+            kind = f.get('highway')
+            if f.get('area')=='yes' or not main_surface(f):
+                continue
+            pedestrian = kind in ('footway','pedestrian','path')
+            if not pedestrian and kind not in ('primary','secondary','residential','tertiary','unclassified'):
+                continue
+            minimum = 18. if pedestrian else 39.
+            if f.g.length<minimum or self.city.mainline.distance(f.g)>430:
+                continue
+            line = f.g.simplify(.12)
+            if not pedestrian:
+                line = line.offset_curve(min(width(f,kind)*.24,2.05) if f.get('oneway')!='yes' else .12)
+            if line.geom_type!='LineString' or line.length<minimum:
+                continue
+            stations=np.linspace(0,line.length,1+int(np.ceil(line.length/1.65)))
+            samples=points_at(line,stations)
+            x,z = np.rint(samples).astype(int).T
+            valid=(x>=X0)&(x<X1)&(z>=Z0)&(z<Z1)
+            x,z=np.clip(x-X0,0,X1-X0),np.clip(z-Z0,0,Z1-Z0)
+            valid &= ~self.solid[z,x]
+            if pedestrian:
+                valid &= ~np.isin(self.ground[z,x],[ROAD,ROADSETTS,CYCLE])
+            else:
+                valid &= np.isin(self.ground[z,x],[ROAD,ROADSETTS])
+            diff=np.diff(np.r_[False,valid,False].astype(int))
+            for a,b in zip(np.flatnonzero(diff==1),np.flatnonzero(diff==-1)):
+                if stations[b-1]-stations[a]<minimum:
+                    continue
+                pos=samples[a:b:2]
+                xyz=np.column_stack((pos[:,0],self.city.land.height(pos),pos[:,1]))
+                if np.any(abs(np.diff(xyz[:,1]))>.65):
+                    continue
+                x,z=pos[len(pos)//2]
+                dst = self.walks if pedestrian else self.cars
+                dst[tile_key(x,z)].append([digest(f.id+str(a)),xyz.round(2).tolist()])

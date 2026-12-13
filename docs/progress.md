@@ -6,3 +6,6 @@
 - Acquired the HSL service week, municipal ground model, streets, trees, water and building data. Matched 5,669 building meshes. Catalogued bridge plans and unresolved dimensions.
 - Chose a renderer-independent city pipeline. Next priority is matching the track graph and reconciling levels, land, transport, buildings and trees in one spatial model.
 - Verified 53 continuous physical routes against OSM topology. Cached the 2 m and 10 m national models and two more island engineering sheets. Decoded three individually identifiable textured landmarks. The terminal reference point at H0342 needs the inbound tail to cover its full platform.
+- Compiled the full 8,064 × 3,648 m line 12 area. The first complete RC v1 bake yielded 689 cells (40.25 MB), 8,460 buildings, 24 distinct islands, 1,691 runs and 1,262 matching cell boundaries. Serving both directions includes 25 platform visits. A physical clearance check shortened a ramp at Hopealaakso.
+- Imported the same gzip files into Godot 4.8 on Metal. Repeatable stationary frames proved the data contract. The native viewer has provisional materials and synchronous updates.
+- Acquired 103 aerial check tiles, kept outside the simulator pending rights review, and sampled Espoo, HSY and Väylä layers for future corridors.
