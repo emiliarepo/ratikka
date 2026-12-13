@@ -1,0 +1,133 @@
+"""Optional north-up transit atlas. Build after compiler.bake from the same OSM cache."""
+import argparse
+import base64
+from collections import defaultdict
+import gzip
+import hashlib
+import io
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+import osmium
+from pyproj import Transformer
+from scipy.ndimage import gaussian_filter
+import shapely as sh
+from shapely.ops import polygonize
+
+from .geo import CACHE, OUT, ORIGIN, pack, parts, X0, X1, Z0, Z1
+
+SOURCE = CACHE/'osm/Helsinki.osm.pbf'
+FRAME = sh.box(-13500, -11900, 12700, 5900)
+PROJECT = Transformer.from_crs(4326, 3879, always_xy=True)
+
+
+def layer(t):
+    if t.get('natural') == 'coastline':
+        return 'coast'
+    if t.get('natural') == 'water':
+        return 'water'
+    if t.get('building') and t.get('building') != 'no':
+        return 'buildings'
+    if (t.get('natural') in ('wood', 'grassland', 'scrub') or
+            t.get('leisure') in ('park', 'garden', 'golf_course') or
+            t.get('landuse') in ('forest', 'grass', 'cemetery', 'recreation_ground')):
+        return 'green'
+    if t.get('tunnel') != 'yes':
+        road = t.get('highway', '').split('_')[0]
+        if road in ('motorway', 'trunk', 'primary', 'secondary'):
+            return 'main'
+        if road in ('tertiary', 'residential', 'living', 'unclassified', 'pedestrian'):
+            return 'street'
+        if road in ('footway', 'cycleway', 'path', 'service'):
+            return 'lane'
+        if t.get('railway') == 'rail':
+            return 'rail'
+
+
+def project(lon, lat):
+    e, n = PROJECT.transform(lon, lat)
+    return e - ORIGIN[0], ORIGIN[1] - n
+
+
+def coords(g):
+    return [[round(x), round(z)] for x, z in g.coords]
+
+
+def relief():
+    """Shade the compiler's 8 m terrain and feather the edge of the survey."""
+    horizon = json.loads(gzip.decompress((OUT/'horizon.rc').read_bytes()))
+    step = horizon['step']
+    height = np.frombuffer(base64.b64decode(horizon['h']), '<i2').reshape(
+        (Z1-Z0)//step+1, (X1-X0)//step+1)
+    dz, dx = np.gradient(gaussian_filter(height.astype(float)*.01, 1.6), step)
+    y, x = np.indices(height.shape)
+    feather = np.clip(np.minimum.reduce([x, y, height.shape[1]-1-x, height.shape[0]-1-y])/22, 0, 1)
+    slope = (dx+dz)*feather
+    rgba = np.where((slope>0)[..., None], [255, 255, 244, 0], [91, 102, 82, 0]).astype('uint8')
+    rgba[..., 3] = np.clip(np.abs(slope)*155, 0, 46)
+    blob = io.BytesIO()
+    Image.fromarray(rgba).save(blob, format='PNG')
+    return dict(bounds=[X0, Z0, X1, Z1], png=base64.b64encode(blob.getvalue()).decode())
+
+
+def atlas():
+    layers, names, coast = defaultdict(list), [], []
+    stream = osmium.FileProcessor(SOURCE).with_locations().with_filter(
+        osmium.filter.KeyFilter('natural', 'building', 'highway', 'leisure', 'landuse', 'railway', 'place'))
+    for obj in stream:
+        if obj.is_node():
+            if obj.tags.get('place') in ('suburb', 'quarter', 'neighbourhood', 'island'):
+                name = obj.tags.get('name:fi') or obj.tags.get('name')
+                if name:
+                    x, z = project(obj.location.lon, obj.location.lat)
+                    if FRAME.contains(sh.Point(x, z)):
+                        names.append([obj.id, name, round(x), round(z), obj.tags['place']])
+            continue
+        if not obj.is_way() or not (kind := layer(obj.tags)):
+            continue
+        loc = [(p.lon, p.lat) for p in obj.nodes if p.location.valid()]
+        if len(loc) < 2:
+            continue
+        x, z = project(*loc[0])
+        near = -2550 <= x <= 7650 and -3150 <= z <= 2250
+        if kind in ('buildings', 'lane') and not near:
+            continue
+        if kind not in ('coast', 'water', 'green') and not (-13500 < x < 12700 and -11900 < z < 5900):
+            continue
+        e, n = PROJECT.transform(*zip(*loc))
+        line = sh.LineString([(a - ORIGIN[0], ORIGIN[1] - b) for a, b in zip(e, n)])
+        if kind == 'coast':
+            coast.extend(parts(line.intersection(FRAME)))
+            continue
+        if kind in ('green', 'water', 'buildings'):
+            if not line.is_closed or len(loc) < 4 or not line.intersects(FRAME):
+                continue
+            if sh.Polygon(line).area < (40 if near else 2500):
+                continue
+        path = coords(line.simplify(1 if near else 5))
+        if len(path) < 2 or (len(path) == 2 and path[0] == path[1]):
+            continue
+        name = (obj.tags.get('name:fi') or obj.tags.get('name')) if kind in ('main', 'street') else None
+        if kind in ('main', 'street', 'lane') and obj.tags.get('bridge') in ('yes', 'viaduct'):
+            layers['bridge'].append([obj.id, path, None])
+        layers[kind].append([obj.id, path, name])
+
+    # The sea face contains the open water south of Helsinki. Its interior
+    # rings include the islands. Drawing this face even-odd preserves them.
+    faces = list(polygonize(sh.union_all([FRAME.boundary, *coast])))
+    sea = next(p for p in faces if p.contains(sh.Point(3000, 3000)))
+    if sea.contains(sh.Point(-50, -169)):
+        raise ValueError('Broken coastline')
+    rings = [coords(r.simplify(1.5)) for r in [sea.exterior, *sea.interiors]]
+    print(len(rings), 'sea rings,', len(names), 'places,', {k: len(v) for k, v in layers.items()})
+    return dict(version=1, source=hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
+                bounds=FRAME.bounds, sea=rings, names=names, layers=layers, relief=relief(),
+                platforms=json.loads(gzip.decompress((OUT/'paths.rc').read_bytes()))['platforms'])
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', type=Path, default=OUT)
+    pack(parser.parse_args().out/'kartta.rc', atlas())
