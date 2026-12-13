@@ -19,7 +19,10 @@ export function makeCar(route,detail='high',number=638){
       o.position.set(p.x,p.y,p.z)
       o.rotation.set(p.pitch,p.yaw,0,'YXZ')
     }
-    tram.update({...state,night:ctx.night,reverse:state.direction===-1,time:ctx.time})
+    const next=route.stops[route.next(s,state.direction)]
+    tram.update({...state,night:ctx.night,reverse:state.direction===-1,time:ctx.time,
+      weather:ctx.weather,clock:ctx.clock,limit:route.pose(s).limit,
+      nextStop:next.name,distance:Math.abs(next.s-s)})
     tram.group.updateMatrixWorld()
     return sections
   }

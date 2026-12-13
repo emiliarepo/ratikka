@@ -1,0 +1,106 @@
+// Mirror fillBuilding's plane key and floor estimate, including short faces.
+// Work in metres relative to the tile centre until the instance is placed.
+const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
+function hash(v){
+  v=Math.imul(v^v>>>16,0x7feb352d)
+  v=Math.imul(v^v>>>15,0x846ca68b)
+  return (v^v>>>16)>>>0
+}
+
+export function layout(b){
+  const a=b.tri,planes=new Map(),edges=new Set()
+  let lantern=null
+  for(let q=0;q<a.length;q+=9){
+    const ux=a[q+3]-a[q],uy=a[q+4]-a[q+1],uz=a[q+5]-a[q+2]
+    const vx=a[q+6]-a[q],vy=a[q+7]-a[q+1],vz=a[q+8]-a[q+2]
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx
+    const l=Math.hypot(nx,ny,nz)
+    if(l<1)continue
+    const pts=[]
+    for(let i=q;i<q+9;i+=3)pts.push({x:a[i]*.01,y:a[i+1]*.01,z:a[i+2]*.01,id:a[i]+','+a[i+1]+','+a[i+2]})
+    if(Math.abs(ny)>.29*l){
+      if(pts.some(v=>v.y<b.base+9))continue
+      for(let j=0;j<3;j++){
+        const s=pts[j].id,t=pts[(j+1)%3].id
+        edges.add(s+'|'+t);edges.add(t+'|'+s)
+      }
+      // The incircle guarantees support across the entire lantern footprint.
+      if(pts.some(v=>v.y<b.top-.16)||Math.abs(ny)<.99996*l)continue
+      const w=pts.map((_,j)=>{
+        const s=pts[(j+1)%3],t=pts[(j+2)%3]
+        return Math.hypot(s.x-t.x,s.z-t.z)
+      })
+      const perimeter=w[0]+w[1]+w[2],r=Math.abs(ny)*.0001/perimeter
+      if(r>2.65&&(!lantern||lantern.r<r)){
+        const centre=k=>pts.reduce((a,v,i)=>a+v[k]*w[i],0)/perimeter
+        lantern={x:centre('x'),z:centre('z'),y:centre('y'),r,dx:ux*.01/w[2],dz:uz*.01/w[2]}
+      }
+      continue
+    }
+    const theta=Math.round(Math.atan2(nx,nz)*38)
+    const dx=Math.cos(theta/38),dz=-Math.sin(theta/38)
+    const key=theta*100000+Math.round((-a[q]*dz+a[q+2]*dx)/58)
+    let p=planes.get(key)
+    if(!p){
+      p={dx,dz,lo:Infinity,hi:-Infinity,top:-Infinity,faces:[]}
+      planes.set(key,p)
+    }
+    for(const v of pts){
+      v.u=v.x*dx+v.z*dz
+      p.lo=Math.min(p.lo,v.u);p.hi=Math.max(p.hi,v.u);p.top=Math.max(p.top,v.y)
+    }
+    if(Math.abs(ny)<.003*l)p.faces.push(pts)
+  }
+  const estimate=(b.top-b.base)*(b.mesh?.865:1)
+  const floors=clamp(Number(b.floors)||Math.round(estimate/3.18),1,55)
+  const h=clamp(estimate/floors,3.18*.9,3.18*1.14)
+  const bay=({apartment:3.35,waterfront:3.15,modern:3.42}[b.kind])*(.964+hash(b.seed+4)%12*.007)
+  let height=estimate,longest=0
+  for(const p of planes.values()){
+    const width=p.hi-p.lo
+    if(width>longest&&p.top>b.base+estimate*.63){height=p.top-b.base;longest=width}
+    p.count=Math.max(1,Math.round(width/bay))
+    p.pitch=width/p.count
+  }
+  const levels=clamp(Math.round(height/clamp(height/floors,h*.9,h*1.11)),1,60)
+  return {planes,edges,lantern,levels,step:clamp(height/levels,2.64,5.25)}
+}
+
+// Slice the actual triangulation, merging adjacent triangles along a vertical.
+// Plane quantisation alone can group disconnected or slightly offset walls.
+export function slice(p,u,y){
+  const spans=[]
+  for(const face of p.faces){
+    const hits=[]
+    for(let i=0;i<3;i++){
+      const a=face[i],b=face[(i+1)%3]
+      if((a.u<=u)===(b.u<=u))continue
+      const f=(u-a.u)/(b.u-a.u)
+      hits.push({x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,y:a.y+(b.y-a.y)*f})
+    }
+    if(hits.length===2)spans.push(hits.sort((a,b)=>a.y-b.y))
+  }
+  spans.sort((a,b)=>a[0].y-b[0].y)
+  let start,end
+  for(const [a,b] of spans){
+    if(a.y>y&&(!end||a.y>end.y+.025))break
+    if(!end||a.y>end.y+.025||Math.hypot(a.x-end.x,a.z-end.z)>.05)start=a
+    end=b
+  }
+  if(start&&start.y<=y&&end.y>=y&&Math.hypot(start.x-end.x,start.z-end.z)<.06)
+    return {x:start.x,z:start.z,top:end.y}
+}
+
+export function inside(b,x,z){
+  return b.rings.some(poly=>{
+    let hit=false
+    for(const ring of poly){
+      let [a,c]=ring[ring.length-1]
+      for(const [u,v] of ring){
+        if((v>z)!==(c>z)&&x<(a-u)*(z-v)/(c-v)+u)hit=!hit
+        a=u;c=v
+      }
+    }
+    return hit
+  })
+}

@@ -64,7 +64,7 @@ function readTiles(hydrate){
         ?await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
         :JSON.parse(new TextDecoder().decode(buffer))
       const tile=hydrate(obj)
-      self.postMessage({id,tile},[tile.h.buffer,tile.ground.buffer,tile.blocked.buffer,...tile.buildings.map(b=>b.tri.buffer)])
+      self.postMessage({id,tile},[tile.h.buffer,tile.ground.buffer,tile.blocked.buffer,...(tile.edgePixels?[tile.edgePixels.data.buffer]:[]),...tile.buildings.map(b=>b.tri.buffer)])
     }catch(error){self.postMessage({id,error:String(error)})}
   }
 }

@@ -11,6 +11,9 @@ CONFIG={
   'hakaniemi':(1125,26,4.76,1.54,10,0,1.75,52,17.1),
   'merihaka':(1736,29,6.41,2.94,1,0,2.8,53,18.3),
   'nihti':(2372,22,-6,2.53,7,0,1.5,60,15.1),
+  'canal':([1738,7.27,-960],[1730,3.8,-1006],51,15.2,'summer','clouds'),
+  'canalfoot':([1713.17,5.04,-1001.8],[1727,4.76,-1019.32],64,16.3,'summer','clouds'),
+  'sompa':([1535,7.07,-1136],[1504,4,-1155],50,15.4,'summer','clouds'),
   'finken':(2608,32,12.5,6.38,1,0,3.8,52,20.56),
   'zoo':(2975,26,3.88,1.67,10,0,1.95,57,15.56),
   'platform':(3324,25,3,1.86,9,0,1.33,55,14.1),
@@ -29,7 +32,8 @@ CONFIG={
 SETUP="""async()=>{
   const {T,city,display,scene,eye,paths,routes}=r
   const {file}=await import('./core/files.js')
-  const {Neighbours,streetScene}=await import('./view/street.js')
+  const {decorate}=await import('./view/decoration.js')
+  const {Neighbours}=await import('./view/street.js')
   const {Timetable}=await import('./core/service.js')
   const {createTrack,sideRails}=await import('./view/track.js')
   const {loadOperatorMark,Fleet,cameraInCar}=await import('./view/fleet.js')
@@ -40,7 +44,7 @@ SETUP="""async()=>{
   const fleet=new Fleet(routes)
   fleet.setRoute('12-0')
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group)
-  city.customTile=streetScene
+  const detail=decorate(city,await file('fronts.json'))
   const actors=new Neighbours(city,routes,paths)
   scene.add(actors.group)
   Object.assign(r,{table,track,fleet})
@@ -51,11 +55,17 @@ SETUP="""async()=>{
     ctx.clock=ctx.hour*3600
     game.clock=ctx.clock
     actors.update(game,ctx,eye,eye.getWorldDirection(new T.Vector3()))
+    detail.update(ctx)
     track.update(eye,ctx)
     fleet.update(game,ctx,eye)
     if(game.view!=='exterior')cameraInCar(eye,fleet.player,game.view,{pitch:0,yaw:0})
   }
   window.capture=async([s,u,r,y,l,k,h,fov,hour,view='exterior'])=>{
+    if(Array.isArray(s)){
+      car.s=2324
+      game.view='exterior'
+      return raw([s,u,r,y,l,k])
+    }
     car.s=s
     game.view=view
     const station=rte.atStop(s)

@@ -2,13 +2,17 @@
 
 ## Current priority
 
-Make Rautatientori–Yliskylän keskusta a continuous, explorable game in both directions. Check each landing from the cab, passenger seat and pavement. Keep the platform edges, terrain and physical rails consistent in all three views. Refine the X54 shape, light recesses and large circular cyan-to-white graphics against real photographs.
+Make Rautatientori–Yliskylän keskusta a continuous, explorable game in both directions. Check each landing from the cab, passenger seat and pavement. Keep the platform edges, terrain and physical rails consistent in all three views. Refine the X54 shape, light recesses and large circular green-to-white city graphics and cyan line 15 variant against real photographs.
 
 ## Owner requests • 13 December 2026
 
 - **Four seasons, independent of the clock.** Offer spring thaw, midsummer, ruska and snow as selectable modes at any time of day. Change tree cover, ground, water, sky, daylight duration, road treatment, visible breath, ambient sound and adhesion coherently. Check twilight and underpass legibility in each. Initial colour and vegetation changes are a starting point.
 - **Older Helsinki rolling stock.** Expand beyond the Artic family. Research the Valmet articulated generations, low-floor rebuilds and historic two-axle cars. Give each its correct profile, paint, doors, cab, wheelbase, motor character, period route board, operating constraints and compatible routes. Keep operator liveries and archive photography documented.
 - **SpåraKOFF.** Build a carefully modelled red sightseeing pub tram with its own saloon and route. Check current operation, real stop and timetable, branding permission and passenger-only options before release. Leave special encounters for the owner to curate.
+- **Every seat should work.** Allow the player to sit at either driving desk and choose any passenger seat, including those in the articulated sections. Derive camera anchors from the same seat placements as the mesh. Keep sightlines correct through curves and let players stand up, change seats, board and leave through open doors.
+- **First and third person.** Bring both perspectives to walking and to tram travel where appropriate. Preserve heading and seat selection when switching. Keep the third-person camera clear of walls and overhead wires and show the player's own character on foot.
+- **Control feel.** Tune braking, throttle response, looking, walking and camera transitions with people using keyboards, trackpads, mice, gamepads and touchscreens. Test low and variable frame rates, latency and small movements. Include separate sensitivity controls, inversion, remapping and reduced motion.
+- **Optional fursuit cheat.** A hidden, reversible physical-keyboard combination dresses both the player and NPCs in varied original furry costumes. Mix full suits with partials wearing everyday clothes and character heads, paws and tails. Retain the option across camera switches and check seated poses, doors, cab sightlines and the third-person player. Keep everyday Helsinki as the default. Do not list the combination in menus, control hints or the public guide. No touch equivalent is required.
 
 ## Beyond the first corridor
 

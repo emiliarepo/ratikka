@@ -1,3 +1,5 @@
+import {yliopistoSurface} from './vuorikatu.js'
+import {decodeEdges} from '../edges/index.js'
 import {clamp,mix} from './route.js'
 
 export const SIZE=192
@@ -14,6 +16,8 @@ export function hydrate(tile){
   tile.h=bytes(tile.h,Int16Array)
   tile.ground=bytes(tile.ground)
   tile.blocked=bytes(tile.blocked)
+  tile.edgePixels=decodeEdges(tile)
+  delete tile.edges
   tile.key=tile.i+'_'+tile.k
   tile.x=tile.i*SIZE
   tile.z=tile.k*SIZE
@@ -49,10 +53,24 @@ export function project(x,z,a,b){
   return {t,lateral:(v*dx-u*dz)/Math.hypot(dx,dz)}
 }
 const bin=(x,z)=>Math.floor(x/32)+4096*Math.floor(z/32)
+export function bridgeLevel([a,b,u,v,L,ya,yb,rise],x,z){
+  const t=clamp(((x-a)*u+(z-b)*v)/L,0,1)
+  return mix(ya,yb,t)+4*t*(1-t)*rise
+}
+
 export class Levels{
   constructor(paths,section){
     this.lookup=new Map()
     this.section=section
+    this.crossings=new Map()
+    for(const d of paths.crossings||[]){
+      const xs=d.outline.map(p=>Math.floor(p[0]/32)),zs=d.outline.map(p=>Math.floor(p[1]/32))
+      for(let i=Math.min(...xs);i<=Math.max(...xs);i++)for(let k=Math.min(...zs);k<=Math.max(...zs);k++){
+        const key=i+4096*k
+        if(!this.crossings.has(key))this.crossings.set(key,[])
+        this.crossings.get(key).push(d)
+      }
+    }
     for(const obj of [...paths.bridges,...paths.platforms]){
       const platform=!!obj.track
       const length=platform?obj.end-obj.start:obj.b-obj.a
@@ -72,6 +90,24 @@ export class Levels{
     }
   }
 
+  secondary(x,z,near=NaN){
+    const list=this.crossings.get(bin(x,z))
+    if(!list)return null
+    for(const d of list){
+      if(!contains(x,z,d.outline))continue
+      const y=bridgeLevel(d.axis,x,z)
+      if(Number.isFinite(near)&&Math.abs(y-near)>1.65)continue
+      let blocked=false
+      for(let i=1;i<d.rim.length;i++){
+        const a=d.rim[i-1],b=d.rim[i]
+        if(!a[3]||Math.abs(x-a[0])>3||Math.abs(z-a[2])>3)continue
+        const {t,lateral}=project(x,z,a,b)
+        if(t>=-.02&&t<=1.02&&Math.abs(lateral)<.27){blocked=true;break}
+      }
+      return {x,z,y,blocked,id:19,kind:'bridge',object:d,source:d.way}
+    }
+    return null
+  }
   at(x,z,near=NaN){
     const segs=this.lookup.get(bin(x,z))
     if(!segs)return null
@@ -118,13 +154,13 @@ export class Ground{
   }
   surface(x,z,y=NaN){
     const key=cellKey(x,z)
-    const deck=this.levels.at(x,z,y)
+    const deck=this.levels.at(x,z,y)||this.levels.secondary(x,z,y)
     if(deck)return {...deck,tile:key}
     const tile=this.tiles.get(key)
     if(!tile)return {x,z,y:-2,id:255,blocked:true,missing:this.keys.has(key),tile:key,kind:'water'}
     const p=localSurface(tile,x,z)
     const wet=p.y<this.meta.sea+.048||p.id===255
-    return {...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked}
+    return yliopistoSurface({...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked})
   }
   move(p,dx,dz){
     const target=this.surface(p.x+dx,p.z+dz,p.y)

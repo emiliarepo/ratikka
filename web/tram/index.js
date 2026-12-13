@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { finishes } from './finishes.js';
 import { joint } from './joint.js';
 import { dashboard } from './dashboard.js';
+import { wipers } from './cab.js';
 import { body } from './body.js';
 
 export function createTram({
@@ -35,9 +36,20 @@ export function createTram({
     body(section, i, lengths.length - 1, materials, low, classic, doors, collectors, palette);
     return section;
   });
-  for (let i = 1; i < sections.length; i++) joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
-  const screen = low ? null : dashboard(sections[0].group, line, destination, variant);
-  function update({ speed = 0, doors: open = 0, doorSide = 1, night = 0, reverse = false, wireHeight = 5.5 } = {}) {
+  for (let i = 1; i < sections.length; i++)
+    joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
+  const tip = -sections[0].length / 2;
+  const screen = low ? null : dashboard(sections[0].group, tip, line, destination, fleetNumber);
+  const blades = low ? null : wipers(sections[0].group, tip);
+  if (!low && !classic) {
+    const rear = new THREE.Group();
+    rear.rotation.y = Math.PI;
+    sections[sections.length - 1].group.add(rear);
+    rear.add(screen.mesh.clone());
+    rear.add(blades.mesh.clone());
+  }
+  function update(state = {}) {
+    const { speed = 0, doors: open = 0, doorSide = 1, night = 0, reverse = false, wireHeight = 5.5 } = state;
     const f = THREE.MathUtils.clamp(open, 0, 1);
     for (const { g, s, side, t, travel } of doors) {
       if (side !== doorSide) {
@@ -47,7 +59,8 @@ export function createTram({
       g.position.x = s * 0.111 * Math.min(1, f * 6);
       g.position.z = t * travel * Math.max(0, (f - 0.15) / 0.85);
     }
-    screen?.refresh(speed, f, reverse);
+    screen?.refresh(speed, f, reverse, state);
+    blades?.refresh(state.weather, state.time);
     materials.head.color.setHex(reverse ? 0xff2436 : 0xfff9ed);
     materials.tail.color.setHex(reverse ? 0xfff9ed : 0xff2436);
     daylight.value = 1 - 0.91 * night;
@@ -60,6 +73,7 @@ export function createTram({
     new Set(Object.values(materials)).forEach((m) => m.dispose());
     map.dispose();
     screen?.dispose();
+    blades?.dispose();
     group.removeFromParent();
   }
   return {
@@ -70,7 +84,7 @@ export function createTram({
     fleetNumber,
     update,
     dispose,
-    driverEye: { section: 0, position: new THREE.Vector3(0, 1.816, -2.962), yaw: 0, pitch: -0.17 },
+    driverEye: { section: 0, position: new THREE.Vector3(0, 1.816, -2.962), yaw: 0, pitch: -0.087 },
     passengerEye: { section: 0, position: new THREE.Vector3(0.914, 1.525, 0.735), yaw: -1.22, pitch: -0.13 },
   };
 }

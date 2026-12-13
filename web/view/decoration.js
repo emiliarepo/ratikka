@@ -1,0 +1,24 @@
+import {group} from './mesh.js'
+import {streetScene} from './street.js'
+import {createFronts} from '../streetfront/index.js'
+import {createResidential} from '../residential/index.js'
+import {createGranite} from '../granite/index.js'
+import {createQuays} from '../quays/index.js'
+
+export function decorate(city,fronts){
+  const kits=[createFronts(fronts),createResidential(),createGranite(),createQuays()]
+  city.customTile=(tile,l)=>{
+    let base=streetScene(tile,l)
+    for(const kit of kits){
+      const detail=kit.makeTile(tile,l)
+      if(!detail)continue
+      if(!base)base=group('Ranta '+tile.key)
+      base.add(detail)
+    }
+    return base
+  }
+  return {
+    update(ctx){for(const kit of kits)kit.update(ctx)},
+    dispose(){for(const kit of kits)kit.dispose?.()}
+  }
+}

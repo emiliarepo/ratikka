@@ -1,6 +1,8 @@
+import {replacedIds as metro} from '../core/vuorikatu.js'
 import * as T from 'three'
 import {clamp} from '../core/route.js'
-import {SIZE} from '../core/spatial.js'
+import {distantCity} from './distant.js'
+import {replacedIds as ympyra} from '../landmarks/ympyra/index.js'
 import {replacedIds} from '../landmarks/skyline/index.js'
 
 const palette={
@@ -25,15 +27,32 @@ const hash=v=>{
   return (v^v>>>16)>>>0
 }
 const color=new T.Color()
+// A masonry frame does not imply a bare red facade. Plaster and pale
+// brick are common in the inner city and the contemporary harbour blocks.
+function bareBrick(b){
+  if(b.facade!=='brick')return false
+  if(['classic','jugend','functional','civic'].includes(b.kind))return b.seed%6===0
+  return true
+}
+function gradeSwatch(b,fallback,offset=0){
+  const c=b.colour
+  if(!c||!c[offset])return fallback
+  const support=c[offset+1]
+  const weight=support>=.65?.87:support>=.45?.59:.22
+  return color.setHex(fallback).lerp(new T.Color(c[offset]),weight).getHex()
+}
 function swatch(b){
   const k=b.kind
-  const a=b.facade==='brick'?[0x93492e,0xa86045,0xa56c52,0xc89671,0x864533,0x98523d]:palette[k]||palette.apartment
-  return a[hash(b.seed)%a.length]
+  const brick=k==='campus'||k==='works'?
+    [0x9a6050,0x9e5945,0xa26b58,0xb78064,0xa57462,0x934c40]:
+    [0xd6c6b1,0xa86c57,0xb6977a,0xe1d8ce,0x98675b,0x856659,0xb78665,0xcbac8f,0xaa8268,0x977263,0xd3c6b5]
+  const a=bareBrick(b)?brick:palette[k]||palette.apartment
+  return gradeSwatch(b,a[hash(b.seed)%a.length])
 }
 function metal(b){
   if(b.kind==='jugend'&&b.seed%5===1)return 0x507d70
   if(b.kind==='timber'&&b.seed%3===0)return 0x98452c
-  return roof[hash(b.seed+17)%roof.length]
+  return gradeSwatch(b,roof[hash(b.seed+17)%roof.length],2)
 }
 
 const vary=`
@@ -240,7 +259,7 @@ function material(weather){
   return mat
 }
 
-const isSpecial=b=>replacedIds.includes(b.id)||b.landmark==='paanu'
+const isSpecial=b=>replacedIds.includes(b.id)||ympyra.includes(b.id)||metro.includes(b.id)||b.landmark==='paanu'
 function fillBuilding(b,cx,cz,dst,slot){
   const a=b.tri
   const base=b.base
@@ -254,7 +273,7 @@ function fillBuilding(b,cx,cz,dst,slot){
   const bay=([3.65,4.4,2.93,3.54,2.33,2.97,2.79,3.1,3.35,3.15,3.42,2.72][typ])*(.964+hash(b.seed+4)%12*.007)
   const facade=swatch(b),cap=metal(b)
   const random=b.seed%251
-  const brick=b.facade==='brick'||typ===2
+  const brick=bareBrick(b)
   // Collect triangles on the same facade plane before setting out window bays.
   // This keeps mullions aligned across triangulation diagonals.
   const faces=[],planes=new Map()
@@ -344,45 +363,4 @@ export function buildingKit(weather){
   return {build,plaster}
 }
 
-// Coarse municipal outlines extend over the entire supplied horizon. Each cell
-// drops out atomically when its real roof triangles are ready.
-export function makeHorizon(horizon){
-  const root=new T.Group()
-  const byKey=new Map()
-  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  for(const [key,items] of Object.entries(horizon.skyline)){
-    const pos=[],rgb=[]
-    for(const [base,top,k,ring] of items){
-      const n=ring.length/2
-      if(n<3)continue
-      const wall=(palette[k]||palette.apartment)[Math.abs(Math.floor(ring[0]*79))%(palette[k]?.length||palette.apartment.length)]
-      color.setHex(wall).multiplyScalar(.78)
-      const pts=[]
-      for(let i=0;i<n;++i){
-        const j=(i+1)%n,x=ring[i*2],z=ring[i*2+1],a=ring[j*2],b=ring[j*2+1]
-        pos.push(x,base,z, x,top,z, a,top,b, x,base,z, a,top,b, a,base,b)
-        pts.push(new T.Vector2(x,z))
-        for(let v=0;v<6;v++)rgb.push(color.r,color.g,color.b)
-      }
-      for(const face of T.ShapeUtils.triangulateShape(pts,[])){
-        for(const v of face){
-          pos.push(pts[v].x,top,pts[v].y)
-          rgb.push(.192,.182,.172)
-        }
-      }
-    }
-    if(!pos.length)continue
-    const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-    g.computeVertexNormals();g.computeBoundingSphere()
-    const mesh=new T.Mesh(g,mat)
-    const [i,k]=key.split('_').map(Number)
-    const row={key,i,k,x:(i+.5)*SIZE,z:(k+.5)*SIZE,mesh}
-    byKey.set(key,row)
-    root.add(mesh)
-  }
-  return {root,byKey,update(x,z,active,distance){
-    for(const r of byKey.values())r.mesh.visible=!active.has(r.key)&&(r.x-x)**2+(r.z-z)**2<distance*distance
-  }}
-}
+export const makeHorizon=(data,weather,flora)=>distantCity(data,weather,flora,swatch,metal)

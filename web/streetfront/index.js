@@ -1,0 +1,190 @@
+import * as T from 'three'
+import {makeAtlas} from './atlas.js'
+
+const ivory=0xf6f3df, bronze=0xbd9254, iron=0x203138, stone=0x73695d
+const colors=[0x23504b,0x293f56,0x71372e,0x453531,0x723745]
+
+function batch(){
+  const pos=[],rgb=[],uv=[],indices=[],color=new T.Color()
+  function quad(a,b,c,d,paint,tex=[0,0,1,1]){
+    const i=pos.length/3
+    pos.push(...a,...b,...c,...d)
+    color.setHex(paint)
+    for(let k=0;k<4;k++)rgb.push(color.r,color.g,color.b)
+    uv.push(tex[0],tex[1],tex[2],tex[1],tex[2],tex[3],tex[0],tex[3])
+    indices.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  function mesh(material){
+    if(!pos.length)return null
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+    g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    g.setIndex(indices)
+    g.computeVertexNormals()
+    const m=new T.Mesh(g,material)
+    m.receiveShadow=true
+    return m
+  }
+  return {quad,mesh}
+}
+
+function display(kind,i,seed){
+  switch(kind){
+    case 'pub': return i%2?14:2
+    case 'restaurant': case 'cafe': return (seed+i)%3
+    case 'florist': return 3
+    case 'music': return 9
+    case 'hairdresser': case 'pet_grooming': case 'beauty': return 10+i%2
+    case 'optician': return 12
+    case 'pharmacy': return 13
+    case 'kitchen': case 'casino': return 15
+    default: return 4+(seed+i)%4
+  }
+}
+
+function furnish(row,near,atlas,solid,print){
+  const [x0,z0,x1,z1]=row.wall
+  const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
+  const pt=(x,y,d)=>[x0+dx*x-dz*d,y,z0+dz*x+dx*d]
+  // Local +X reads left to right, +D points out into the street.
+  function panel(x,y,d,w,h,paint,texture){
+    const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2
+    const dest=texture?print:solid
+    dest.quad(pt(l,b,d),pt(r,b,d),pt(r,t,d),pt(l,t,d),paint,texture)
+  }
+  function box(x,y,d,w,h,depth,paint){
+    panel(x,y,d,w,h,paint)
+    if(!near)return
+    const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2,a=d-depth
+    solid.quad(pt(l,b,a),pt(l,b,d),pt(l,t,d),pt(l,t,a),paint)
+    solid.quad(pt(r,b,d),pt(r,b,a),pt(r,t,a),pt(r,t,d),paint)
+    solid.quad(pt(l,t,d),pt(r,t,d),pt(r,t,a),pt(l,t,a),paint)
+    solid.quad(pt(l,b,a),pt(r,b,a),pt(r,b,d),pt(l,b,d),paint)
+  }
+  function text(name,x,y,d,w,h,bg,serif){
+    const s=atlas.label(name,bg,serif)
+    panel(x,y,d,Math.min(w,h*s.aspect),h,0xffffff,s.uv)
+  }
+  for(const shop of row.shops){
+    const {x,y,width:w,kind,name}=shop
+    const seed=Number(shop.id.slice(1))%5
+    const food=['pub','cafe','restaurant'].includes(kind)
+    const awning=kind==='cafe'||kind==='restaurant'&&seed!==2
+    const paint=kind==='pharmacy'?0x0b7048:kind==='florist'?0x355342:colors[seed]
+    const frame=food?0x49332b:iron
+    const count=Math.max(1,Math.round(w/2.5)),bay=w/count
+    const left=x-w/2
+    box(x,y+1.49,.085,w,3.54,.095,frame)
+    box(x,y+.12,.14,w,.42,.12,stone)
+    for(let i=0;i<count;i++){
+      const u=left+bay*(i+.5)
+      const pane=display(kind,i,seed)
+      const [s,t,r,v]=atlas.panes[pane]
+      const crop=(seed+i*3)%5*.009
+      panel(u,y+1.52,.10,bay-.12,2.38,0xffffff,[s+crop,t,r,v-crop])
+      if(near){
+        box(u,y+2.28,.157,bay,.057,.06,frame)
+        box(u,y+.32,.185,bay,.085,.10,bronze)
+        box(u,y+2.64,.125,bay,.12,.026,iron)
+        box(u,y+2.43,.17,.044,.31,.06,frame)
+      }
+    }
+    for(let i=0;i<=count;i++){
+      const u=left+i*bay
+      box(u,y+1.51,.19,.115,2.51,.115,frame)
+      if(near)panel(u,y+1.51,.195,.022,2.47,bronze)
+    }
+    const sign=name.toLocaleUpperCase('fi')
+    box(x,y+3.01,.26,w,.59,.22,paint)
+    panel(x,y+3.27,.266,w,.029,bronze)
+    panel(x,y+2.75,.266,w,.029,bronze)
+    text(sign,x,y+3.005,.27,w-.28,.47,paint,food)
+    if(near&&awning){
+      const stripes=Math.round(w/.32)|1
+      for(let j=0;j<stripes;j++){
+        const a=left+j*w/stripes,b=a+w/stripes,col=j%2?ivory:paint
+        solid.quad(pt(a,y+2.50,.88),pt(b,y+2.50,.88),pt(b,y+2.74,.22),pt(a,y+2.74,.22),col)
+        panel((a+b)/2,y+2.43,.88,b-a,.14,col)
+      }
+      box(x,y+2.48,.875,w,.06,.07,iron)
+    }
+    if(near&&w>4){
+      // A double-sided projecting blade, high enough for the pavement below.
+      const u=x+w/2-.48,h=y+3.03
+      box(u,h+.39,.94,.055,.056,.76,iron)
+      box(u,h,.90,.075,.65,.58,paint)
+      const s=atlas.label(sign,paint,food)
+      for(const side of [-1,1]){
+        const v=u+side*.041,a=.61+side*.26,b=.61-side*.26
+        const rise=Math.min(.14,.28/s.aspect)
+        print.quad(pt(v,h-rise,a),pt(v,h-rise,b),pt(v,h+rise,b),pt(v,h+rise,a),0xffffff,s.uv)
+      }
+    }
+  }
+  for(const {x,y,label} of row.doors){
+    box(x,y+1.22,.195,1.67,2.66,.19,iron)
+    panel(x,y+1.28,.201,1.39,2.26,0xffffff,atlas.panes[8])
+    box(x,y+2.20,.238,1.48,.077,.05,bronze)
+    box(x,y+1.11,.234,.072,2.15,.05,iron)
+    box(x,y+.145,.234,1.48,.23,.05,stone)
+    if(near){
+      for(const s of [-1,1]){
+        box(x+s*.74,y+1.15,.255,.073,2.27,.066,bronze)
+        box(x+s*.13,y+1.08,.295,.042,.53,.065,bronze)
+      }
+      box(x-.66,y+1.38,.272,.115,.245,.04,iron)
+      for(let j=0;j<4;j++)panel(x-.66,y+1.3+j*.046,.276,.066,.015,ivory)
+    }
+    box(x,y+2.37,.253,.54,.27,.055,ivory)
+    text(label,x,y+2.37,.263,.50,.23,ivory)
+  }
+  if(row.street){
+    const {right,fi,sv,y}=row.street
+    const w=Math.min(length-.3,.14*Math.max(fi.length,sv.length)+.31)
+    const x=right?length-w/2-.24:w/2+.24
+    const h=y+(row.shops.some(s=>Math.abs(s.x-x)<(s.width+w)/2)?3.82:3.18)
+    box(x,h,.098,w+.044,.55,.105,iron)
+    panel(x,h,.105,w,.507,ivory)
+    text(fi,x,h+.117,.115,w-.064,.244,ivory)
+    text(sv,x,h-.115,.115,w-.064,.244,ivory)
+  }
+}
+
+export function createFronts(records={}){
+  const atlas=makeAtlas()
+  const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  const print=new T.MeshLambertMaterial({vertexColors:true,map:atlas.texture,emissiveMap:atlas.texture,
+    emissive:0xffe6c1,emissiveIntensity:.31})
+  // The upper atlas half holds windows. In the lower half only pale lettering
+  // emits, so enamel around names stays continuous with the painted fascia.
+  print.customProgramCacheKey=()=> 'streetfront-glass-1'
+  print.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      vec3 ink=texture2D(emissiveMap,vEmissiveMapUv).rgb;
+      if(vEmissiveMapUv.y>.5){
+        vec3 ray=normalize(vViewPosition);
+        float edge=pow(1.-abs(dot(ray,normal)),3.);
+        vec3 sky=vec3(.11,.18,.23)*(.4+edge);
+        diffuseColor.rgb=mix(diffuseColor.rgb,sky,.15+.58*edge);
+        totalEmissiveRadiance*=ink*(1.-edge*.8);
+      }else{
+        totalEmissiveRadiance*=ink*smoothstep(.35,.76,ink.g);
+      }
+    `)
+  }
+  function makeTile(tile,level){
+    if(level>1)return null
+    const walls=tile.buildings.flatMap(b=>b.landmark?[]:records[b.id]||[])
+    if(!walls.length)return null
+    const a=batch(),b=batch()
+    for(const wall of walls)furnish(wall,level===0,atlas,a,b)
+    const group=new T.Group()
+    group.name='Katutasot '+tile.key
+    for(const m of [a.mesh(solid),b.mesh(print)])if(m)group.add(m)
+    group.userData.dispose=()=>group.children.forEach(m=>m.geometry.dispose())
+    return group
+  }
+  return {makeTile,update({night=0}){print.emissiveIntensity=.31+.55*night},
+    dispose(){solid.dispose();print.dispose();atlas.texture.dispose()}}
+}

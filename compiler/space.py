@@ -64,7 +64,7 @@ class Space:
         self.ground = paint(street_entries(city), GRID, VERTICES)
         self.blocks = stencil([f.g for f in city.buildings]).astype(bool)
         self.solid = stencil([f.g.buffer(2.8) for f in city.tracks] + [f.g.buffer(.45) for f in city.platforms]
-                             + [f.g for f in city.bridges]).astype(bool)
+                             + [f.g for f in city.bridges] + [f.g for f in city.crossings]).astype(bool)
         self.solid |= self.blocks | city.land.water
         self.forbid = binary_dilation(self.solid,iterations=1)
         self.forbid |= np.isin(self.ground,[ROAD,CYCLE,ROADSETTS,STOP,TRAM])
