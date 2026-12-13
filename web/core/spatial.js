@@ -1,3 +1,4 @@
+import {decodeEdges} from '../edges/index.js'
 import {clamp,mix} from './route.js'
 
 export const SIZE=192
@@ -14,6 +15,8 @@ export function hydrate(tile){
   tile.h=bytes(tile.h,Int16Array)
   tile.ground=bytes(tile.ground)
   tile.blocked=bytes(tile.blocked)
+  tile.edgePixels=decodeEdges(tile)
+  delete tile.edges
   tile.key=tile.i+'_'+tile.k
   tile.x=tile.i*SIZE
   tile.z=tile.k*SIZE

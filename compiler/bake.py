@@ -18,6 +18,7 @@ from shapely import LineString, Point, box
 from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
                   cells,points_at,parts,xz,BOUND)
 from .layout import City,MATERIALS
+from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
 from .space import Space,tile_key
 from .terrain import SEA_LEVEL, smooth
@@ -104,7 +105,7 @@ def landmarks():
     return models
 
 
-def horizon(space,buildings):
+def horizon(space,buildings,crowns):
     # 8 m horizon surface. Workers replace these patches with 1 m DEM cells.
     step = 8
     low = space.city.land.h[::step,::step]
@@ -112,7 +113,7 @@ def horizon(space,buildings):
     mats[space.city.land.water[::step,::step]]=255
     sky = {f'{i}_{k}':v for (i,k),v in buildings.skyline.items()}
     pack(OUT/'horizon.rc',dict(version=VERSION,step=step,h=centimetres(low),
-                                ground=encode(mats),skyline=sky))
+                                ground=encode(mats),skyline=sky,crowns=crowns))
     # Offline geographic inspection and map base. No external tile provider.
     colors=np.array([list(bytes.fromhex(c)) for c in PALETTE],dtype='float32')
     colors=colors*.54 + np.array([102,100,94])
@@ -123,7 +124,7 @@ def horizon(space,buildings):
     thumb.save(OUT/'map.webp',quality=84)
 
 
-def tile(space,blocks,rails,i,k,bounds,distance):
+def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     x,z=i*T-X0,k*T-Z0
     area=np.s_[z:z+T+1,x:x+T+1]
     terrain=space.city.land.h[area]
@@ -136,6 +137,14 @@ def tile(space,blocks,rails,i,k,bounds,distance):
              blocked=encode(obstacles),buildings=built,plants=plants,props=space.props[i,k],
              paths=space.walks[i,k],roads=space.cars[i,k],rails=rails[i,k])
     cell=f'{i}_{k}'
+    raw.update(compile_edges(space,i,k,factor,surface))
+    # Compact centimetres relative to the cell origin. A sparse distant stand
+    # retains the actual tree position, ground level, height and species.
+    trees = [(round((a-i*T)*100),round(y*100),round((b-k*T)*100),
+              round(h*100),('birch','pine','linden','spruce').index(species))
+             for a,y,b,h,species,seed,*_ in plants if h>4 and (seed%3 or _)]
+    if trees:
+        crowns[cell] = encode(np.array(trees,dtype='<i2'))
     pack(OUT/'tiles'/f'{cell}.rc',raw)
     return dict(key=cell,buildings=len(built),plants=len(plants),
                 bytes=(OUT/'tiles'/f'{cell}.rc').stat().st_size,factor=factor)
@@ -161,7 +170,7 @@ def build(limit=None):
     blocks=Buildings(city)
     rails=local_lines(city)
     info('Built form',city.counts['mesh'],city.counts['extrusion'])
-    horizon(spaces,blocks)
+    crowns={}
     models=landmarks()
     meta=dict(version=VERSION,origin=ORIGIN.tolist(),bounds=[X0,Z0,X1,Z1],tileSize=T,
               crs='EPSG:3879',verticalDatum='N2000',sea=SEA_LEVEL,materials=MATERIALS,
@@ -175,12 +184,13 @@ def build(limit=None):
         x,z=i*T-X0,k*T-Z0
         if city.land.water[z:z+T+1,x:x+T+1].all() and not blocks.by_tile[i,k] and not rails[i,k]:
             continue
-        entry=tile(spaces,blocks,rails,i,k,b,d)
+        entry=tile(spaces,blocks,rails,i,k,b,d,crowns)
         meta['cells'].append(entry['key'])
         total+=entry['bytes']
         city.counts['plants']+=entry['plants']
         if len(meta['cells'])%100==0:
             info(len(meta['cells']),'cells',round(total/1e6,2),'MB')
+    horizon(spaces,blocks,crowns)
     meta['counts']=dict(city.counts)
     write(OUT/'city.json',compact(meta))
     write(OUT/'audit.json',compact(dict(version=VERSION,validation=report,counts=meta['counts'],

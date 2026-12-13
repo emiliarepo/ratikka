@@ -7,6 +7,7 @@ import {buildingKit,makeHorizon} from './buildings.js'
 import {createBridges,section} from '../bridges/index.js'
 import {createSkyline} from '../landmarks/skyline/index.js'
 import {createFlora} from '../flora/index.js'
+import {createYmpyra} from '../landmarks/ympyra/index.js'
 import {createZoo} from '../landmarks/zoo/index.js'
 export function layer(scene,name){
   const g=new T.Group()
@@ -37,15 +38,17 @@ export class CityView {
     this.ground=new Ground(meta,paths,section)
     this.terrain=terrainKit(meta,horizon,weather)
     this.buildings=buildingKit(weather)
-    this.horizon=makeHorizon(horizon)
     this.flora=createFlora()
+    this.horizon=makeHorizon(horizon,weather,this.flora)
     this.bridges=createBridges(paths.bridges)
     this.skyline=createSkyline()
+    this.ring=createYmpyra()
     this.layers={}
     for(const key of ['terrain','buildings','landmarks','trees','bridges','objects'])this.layers[key]=layer(scene,key)
     this.layers.terrain.add(this.terrain.distant)
     this.layers.buildings.add(this.horizon.root)
-    this.layers.landmarks.add(this.skyline.group)
+    this.layers.trees.add(this.horizon.trees)
+    this.layers.landmarks.add(this.skyline.group,this.ring.group)
     this.layers.bridges.add(this.bridges.group)
     this.quality=quality
     this.reader=new TileReader()
@@ -145,6 +148,7 @@ export class CityView {
     this.pump()
     if(Math.hypot(x+144,z+172)<680)this.loadMonuments()
     this.horizon.update(x,z,this.active,LODS[this.quality].coarse)
+    this.terrain.cull(x,z,LODS[this.quality].coarse)
   }
   pump(){
     while(this.pending.size<6&&this.loadQueue.length){
@@ -186,8 +190,7 @@ export class CityView {
     this.terrain.mark(tile,true)
     this.loaded.delete(tile.key)
     this.changed++
-    const far=this.horizon.byKey.get(tile.key)
-    if(far)far.mesh.visible=false
+    this.horizon.hide(tile.key)
     this.budget.tiles++
   }
   grow(tile,level){
@@ -256,6 +259,8 @@ export class CityView {
     this.flora.update(ctx)
     this.bridges.update(ctx)
     this.skyline.update(ctx)
+    this.ring.group.visible=Math.hypot(p.x-236,p.z+1166)<2200
+    if(this.ring.group.visible)this.ring.update(ctx)
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900

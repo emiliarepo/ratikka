@@ -128,9 +128,15 @@ class Buildings:
         if top-base < 6 and f.g.area<150:
             return
         simple = g.simplify(1.35)
+        first=True
         for p in polygons(simple):
             if p.area<36:
                 continue
             outline = np.asarray(p.exterior.coords)[:-1,:2]
             self.skyline[i,k].append([round(base-1.8,1),round(top,1),item['kind'],
-                                       outline.round(1).ravel().tolist()])
+                                       outline.round(1).ravel().tolist(),item['id'],item['seed'],
+                                       item['facade'],item['floors'],
+                                       item['tri'] if n and first else None])
+            if n:
+                break  # The measured mesh already includes all parts.
+            first=False

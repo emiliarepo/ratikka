@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {edgeGLSL} from '../edges/index.js'
 import {SIZE,bytes} from '../core/spatial.js'
 
 // Material identities come from the compiler. These are colour swatches in sRGB,
@@ -38,6 +39,10 @@ const fragment=`
   vec2 dim=vec2(textureSize(rcLand,0));
   vec2 st=(groundUV+1.)/dim;
   float id=floor(texture2D(rcLand,st).r*255.+.5);
+  #ifdef RC_EDGES
+    float rcAO,rcBevel;
+    rcResolve(groundUV,id,rcAO,rcBevel);
+  #endif
   vec2 p=worldPos.xz;
   float reach=distance(cameraPosition,worldPos);
   vec2 dx=vec2(1./dim.x,0.),dz=vec2(0.,1./dim.y);
@@ -104,6 +109,9 @@ const fragment=`
   // Saturated shoreline band and a narrow, wet granite edge.
   float wet=1.-smoothstep(.21,.89,worldPos.y);
   albedo*=1.-wet*.44;
+  #ifdef RC_EDGES
+    albedo*=(1.-rcAO)*mix(1.,rcBevel,nearBlend);
+  #endif
   diffuseColor.rgb=albedo;
 `.replace('smoothstep(.025,.003,abs(filling-.32))','(1.-smoothstep(.003,.025,abs(filling-.32)))')
 
@@ -121,15 +129,18 @@ function surface(shared,tile,mask=null,extent=null){
   const mat=new T.MeshLambertMaterial({side:T.FrontSide})
   const map=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)
   const origin=new T.Vector3(tile.x,tile.z,tile.factor)
-  mat.customProgramCacheKey=()=>far?'horizon-2':'city-ground-3'
+  const pixels=tile.edgePixels
+  const edgeMap=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
+  mat.customProgramCacheKey=()=>far?'horizon-2':edgeMap?'city-ground-edges-1':'city-ground-3'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared,{rcLand:{value:map},rcOrigin:{value:origin}})
+    if(edgeMap)shader.uniforms.rcEdges={value:edgeMap}
     if(far)Object.assign(shader.uniforms,{excluded:{value:mask},extent:{value:extent}})
     shader.vertexShader=vertexHead+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldPos=position;')
-    shader.fragmentShader=head+(far?'uniform vec2 extent; uniform sampler2D excluded;\n':'')+
+    shader.fragmentShader=head+(far?'uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
       shader.fragmentShader.replace('#include <color_fragment>',far?farFragment:fragment)
   }
-  mat.userData.dispose=()=>{mat.dispose();map.dispose()}
+  mat.userData.dispose=()=>{mat.dispose();map.dispose();edgeMap?.dispose()}
   return mat
 }
 
@@ -206,9 +217,32 @@ export function terrainKit(meta,horizon,weather){
   const maskW=(x1-x)/SIZE,maskH=(z1-z)/SIZE
   const mask=arrayTexture(new Uint8Array(maskW*maskH),maskW,maskH)
   const data={x,z,h:bytes(horizon.h,Int16Array),ground:bytes(horizon.ground),dim:nx+1,height:nz+1,factor:1}
-  const distant=new T.Mesh(geometry(data,horizon.step,nx,nz,true),surface(shared,data,mask,new T.Vector2(x1-x,z1-z)))
+  // A single continuous mesh defeats frustum culling for the 8 km extent.
+  // Partition it on identical grid corners, excluding entirely submerged slabs.
+  const distant=new T.Group()
+  const distantMat=surface(shared,data,mask,new T.Vector2(x1-x,z1-z))
   distant.name='Maa • far'
-  distant.renderOrder=10
+  const stride=72
+  for(let col=0;col<nx;col+=stride)for(let row=0;row<nz;row+=stride){
+    const dx=Math.min(nx-col,stride),dz=Math.min(nz-row,stride)
+    const h=new Int16Array((dx+1)*(dz+1))
+    for(let b=0;b<=dz;b++){
+      const i=col+(row+b)*(nx+1)
+      h.set(data.h.subarray(i,i+dx+1),b*(dx+1))
+    }
+    if(!h.some(t=>t>=18))continue
+    const sample={x:x+col*horizon.step,z:z+row*horizon.step,h}
+    const mesh=new T.Mesh(geometry(sample,horizon.step,dx,dz,true),distantMat)
+    mesh.renderOrder=10
+    mesh.userData.origin=[sample.x+dx*horizon.step*.5,sample.z+dz*horizon.step*.5]
+    distant.add(mesh)
+  }
+  function cull(x,z,radius){
+    for(const child of distant.children){
+      const [a,b]=child.userData.origin
+      child.visible=(a-x)**2+(b-z)**2<(radius+410)**2
+    }
+  }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
   function create(tile,level){
     const step=[1,2,4][level]
@@ -223,5 +257,5 @@ export function terrainKit(meta,horizon,weather){
     mask.image.data[i+k*maskW]=value?255:0
     mask.needsUpdate=true
   }
-  return {distant,create,mark,shared}
+  return {distant,create,mark,shared,cull}
 }
