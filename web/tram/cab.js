@@ -184,7 +184,11 @@ export function cab(b, tip, white, low, rear, classic) {
   box(dark, 0, 2.49, tip + 1.69, 2.3, 0.28, 0.08);
   for (const x of [-1.12, -0.36, 0.36, 1.12]) box(dark, x, 1.85, tip + 1.69, 0.062, 1.06, 0.08);
   box(0x244052, 0, 1.86, tip + 1.69, 2.22, 1, 0.012, 'glass');
-  box(0x36434d, 0, 0.887, tip + 0.8, 1.25, 0.623, 0.47);
+  const { grid, surface } = b;
+  // End the pedestal 10 mm below the shelf top. Both used to end at
+  // y=1.1985, leaving overlapping faces between the first row of keys.
+  surface(3);
+  box(0x36434d, 0, 0.882, tip + 0.8, 1.25, 0.613, 0.47);
   box(0x222e39, 0, 1.126, tip + 0.717, 1.59, 0.145, 0.63);
   // Coordinates on the raked desk, measured from the LCD surface.
   const at = (x, y, d) => [
@@ -193,8 +197,6 @@ export function cab(b, tip, white, low, rear, classic) {
     tip + desk.depth - y * Math.sin(desk.angle) + d * Math.cos(desk.angle),
   ];
   const block = (color, x, y, d, w, h, z, type) => box(color, ...at(x, y, d), w, h, z, type, -desk.angle);
-  const { grid, surface } = b;
-  surface(3);
   // One continuous moulding, including the swept cheeks beneath the A pillars.
   // Each cross section runs from the windscreen seal to the driver's knees.
   const stations = [
@@ -366,7 +368,8 @@ export function cab(b, tip, white, low, rear, classic) {
         box(rubber, x, 1.198, p, 0.061, 0.018, 0.062);
         box(0x6a7377, x, 1.209, p, 0.052, 0.018, 0.051);
         box([0x323d47, 0x414f55, 0xad6a24, 0x384551][(j + k) % 4], x, 1.218, p, 0.047, 0.01, 0.046);
-        box(j === 0 && k === 1 ? 0x91f7b2 : silver, x, 1.224, p - 0.009, 0.021, 0.002, 0.004, 'glow');
+        // Sink the inlay into the cap without moving its top or the pick envelope.
+        box(j === 0 && k === 1 ? 0x91f7b2 : silver, x, 1.2235, p - 0.009, 0.021, 0.003, 0.004, 'glow');
       }
     box(0x252f35, s * 0.49, 1.204, tip + 1.37, 0.29, 0.04, 0.109);
   }

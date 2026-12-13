@@ -33,12 +33,19 @@ function batch() {
 
 function build(width,full,side) {
   const body=batch(), glass=batch(), lamps=batch(), print=batch(), leds=batch()
-  function box(x,y,z,w,h,l,color,target=body) {
+  function box(x,y,z,w,h,l,color,target=body,open) {
     const a=x-w/2,b=x+w/2,c=y-h/2,d=y+h/2,e=z-l/2,f=z+l/2
     const A=[a,c,e],B=[b,c,e],C=[b,c,f],D=[a,c,f]
     const E=[a,d,e],F=[b,d,e],G=[b,d,f],H=[a,d,f]
-    for(const face of [[A,D,H,E],[C,B,F,G],[D,C,G,H],[B,A,E,F],[E,H,G,F],[A,B,C,D]])
-      target.quad(...face,color)
+    // Open either the track-facing side or both ends for printed faces.
+    if(open!=='front') target.quad(A,D,H,E,color)
+    target.quad(C,B,F,G,color)
+    if(open!=='ends') {
+      target.quad(D,C,G,H,color)
+      target.quad(B,A,E,F,color)
+    }
+    target.quad(E,H,G,F,color)
+    target.quad(A,B,C,D,color)
   }
   function round(x,y,z,r,h,color,n=16) {
     const point=(i,t)=>[x+r*Math.cos(i*2*Math.PI/n),y+t*h/2,z+r*Math.sin(i*2*Math.PI/n)]
@@ -52,6 +59,18 @@ function build(width,full,side) {
     const pt=(u,v)=>[x+dir*u*w,y+v*h,z+(dir?0:u*w)]
     target.quad(pt(-.5,-.5),pt(.5,-.5),pt(.5,.5),pt(-.5,.5),0xffffff,rect)
   }
+  // The print fills the opening exactly. No backing polygon competes for
+  // the same depth sample when the plate is only a few pixels across.
+  function plate(x,y,z,w,h,outerW,outerH,dir,rect) {
+    const corners=(a,b)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
+      [x+dir*u*a/2,y+v*b/2,z+(dir?0:u*a/2)])
+    const outer=corners(outerW,outerH),inner=corners(w,h)
+    for(let i=0;i<4;i++) {
+      const j=(i+1)%4
+      body.quad(outer[i],outer[j],inner[j],inner[i],rail)
+    }
+    panel(print,x,y,z,w,h,dir,rect)
+  }
   const back=width-.15, front=Math.max(1.53,back-1.94), depth=back-front
   const flag=Math.min(.91,width-1.42), p=1.41+flag/2, zPole=full?-5.25*side:0
   const lift=full?0:.36, py=2.86+lift
@@ -60,9 +79,9 @@ function build(width,full,side) {
   round(p,.3,zPole,.081,.48,steel)
   for(const y of [.53,1.04,1.10,2.24]) round(p,y,zPole,.058,.033,silver)
   // Stacked double-sided plates in a slim tubular carrier.
-  box(p,py,zPole,flag,.94,.068,rail)
+  box(p,py,zPole,flag,.94,.07,rail,body,'ends')
   for(const s of [-1,1]) {
-    panel(print,p,py,zPole+s*.035,flag-.042,.89,s,[0,.25,.375,.75])
+    plate(p,py,zPole+s*.035,flag-.042,.89,flag,.94,s,[0,.25,.375,.75])
     round(p+s*(flag/2-.014),py,zPole,.014,.96,rail,8)
   }
   const dx=full?front+.12:p, dz=full?1.14:.59
@@ -104,9 +123,9 @@ function build(width,full,side) {
     const sx=front+.012
     for(const z of [-2.46,-1.46,-.46]) box(sx,3.21,z,.052,.75,.035,rail)
     for(const y of [2.94,3.59]) box(sx,y,-1.46,.052,.035,2.035,rail)
-    for(const z of [-1.96,-.96]) box(sx,3.265,z,.032,.58,.97,rail)
-    panel(print,sx-.017,3.265,-1.96,.965,.57,0,[0,.53125,.375,.46875])
-    panel(print,sx-.017,3.265,-.96,.965,.57,0,[0,.25,.375,.28125])
+    for(const z of [-1.96,-.96]) box(sx,3.265,z,.034,.58,.97,rail,body,'front')
+    plate(sx-.017,3.265,-1.96,.965,.57,.97,.58,0,[0,.53125,.375,.46875])
+    plate(sx-.017,3.265,-.96,.965,.57,.97,.58,0,[0,.25,.375,.28125])
 
     // Rear glazing flows around the ends in quarter-circle returns.
     function pane(x,z,X,Z) {
@@ -322,7 +341,8 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   for(const [id,mat] of Object.entries(materials)) {
     const mesh=new Mesh(parts[id],mat)
     mesh.name=id
-    mesh.castShadow=mesh.receiveShadow=id==='body'
+    mesh.castShadow=id==='body'||id==='print'
+    mesh.receiveShadow=id==='body'
     group.add(mesh)
   }
   let previous='',disposed=false,table=[],clockLabel=''

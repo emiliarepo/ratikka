@@ -85,7 +85,7 @@ export function gestures(canvas,view,changed,pick,fit){
   return {stop,step(f){stop();zoom(f);changed()}}
 }
 
-export function controls(root,network,onLine,step,fit){
+export function controls(root,network,onLine,step,fit,routes){
   const panel=document.createElement('div')
   panel.style.cssText='position:absolute;bottom:14px;right:14px;display:flex;align-items:end;gap:8px;color:#102e32'
   const style='background:#fffdf7f7;border:1px solid #163b3825;border-radius:12px;box-shadow:0 2px 6px #1435381a;'
@@ -94,12 +94,13 @@ export function controls(root,network,onLine,step,fit){
   const label=document.createElement('span'),select=document.createElement('select')
   select.setAttribute('aria-label','Näytettävät raitiolinjat')
   select.style.cssText='position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer'
-  select.add(new Option('Linja 12 · Ajettava','12'))
+  const playable=new Set(Object.values(routes).map(r=>r.line))
+  for(const id of playable)select.add(new Option('Linja '+id+' · Ajettava',id))
   select.add(new Option('Linjasto','all'))
   const group=document.createElement('optgroup')
   group.label='Vain kartalla'
   for(const id of network.lines){
-    if(id==='12')continue
+    if(playable.has(id))continue
     const r=network.get(id)[0]
     group.append(new Option(id+' · '+r.stops[0][1]+' – '+r.headsign,id))
   }
@@ -109,9 +110,9 @@ export function controls(root,network,onLine,step,fit){
   select.onblur=()=>selector.style.outline=''
   function set(id){
     select.value=id
-    label.textContent=id==='12'?'Linja 12':id==='all'?'Linjasto':id+' · Vain kartalla'
+    label.textContent=playable.has(id)?'Linja '+id:id==='all'?'Linjasto':id+' · Vain kartalla'
   }
-  set('12')
+  set([...playable][0])
   selector.append(label,document.createTextNode('⌄'),select)
   if(network.lines.length)panel.append(selector)
   const buttons=document.createElement('div')

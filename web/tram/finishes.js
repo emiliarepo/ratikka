@@ -26,13 +26,6 @@ export function finishes(line, destination, fleetNumber, low, palette) {
     c.font = 'bold ' + px + 'px Arial, sans-serif';
     c.fillText(s, x, y, w);
   };
-  c.fillStyle = '#080e14';
-  c.fillRect(0, 0, 1024, 176);
-  text(line, 133, 91, 157, 225, '#fff5d9');
-  text(destination, 633, 92, 124, 740, '#fff8e6');
-  c.fillStyle = '#070c12';
-  for (let x = 0; x < 1024; x += 6) c.fillRect(x, 0, 1, 176);
-  for (let y = 0; y < 176; y += 6) c.fillRect(0, y, 1024, 1);
   const ink = '#133048';
   text(fleetNumber, 172, 270, 142, 320, ink);
   // The ink is a true area mask. Minified mips preserve fractional coverage,
@@ -46,12 +39,23 @@ export function finishes(line, destination, fleetNumber, low, palette) {
     c.fill(operator.outline);
     c.restore();
   }
-  c.fillStyle = '#0c2437';
-  c.fillRect(0, 384, 1024, 128);
-  text(line + '   ' + destination, 512, 447, 94, 966, '#e1fbff');
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
+  function setService(line, destination) {
+    c.fillStyle = '#080e14';
+    c.fillRect(0, 0, 1024, 176);
+    text(line, 133, 91, 157, 225, '#fff5d9');
+    text(destination, 633, 92, 124, 740, '#fff8e6');
+    c.fillStyle = '#070c12';
+    for (let x = 0; x < 1024; x += 6) c.fillRect(x, 0, 1, 176);
+    for (let y = 0; y < 176; y += 6) c.fillRect(0, y, 1024, 1);
+    c.fillStyle = '#0c2437';
+    c.fillRect(0, 384, 1024, 128);
+    text(line + '   ' + destination, 512, 447, 94, 966, '#e1fbff');
+    map.needsUpdate = true;
+  }
+  setService(line, destination);
   const opts = { side: THREE.DoubleSide, vertexColors: true };
   const paint = new THREE.MeshPhongMaterial({ ...opts, shininess: 47, specular: 0x25292e });
   const basic = (options = {}) => new THREE.MeshBasicMaterial({ ...opts, toneMapped: false, ...options });
@@ -134,14 +138,23 @@ export function finishes(line, destination, fleetNumber, low, palette) {
         vec3 eyeDir = normalize(vViewPosition);
         float grazing = 1.-abs(dot(normal, eyeDir));
         outgoingLight += diffuseColor.rgb * fill * vec3(1.,.96,.89);
+        // The sun map covers 74 mm per texel, wider than a key. Model
+        // diffuse cabin light on the desk, retaining a soft direct accent.
+        if (vSurface > 2.5 && vSurface < 3.5) {
+          outgoingLight -= .8*(reflectedLight.directDiffuse + reflectedLight.directSpecular);
+          outgoingLight += diffuseColor.rgb * .035 * daylight;
+        }
         if (vSurface < 3.5) {
           vec2 cloth = vec2(p.x,p.y+p.z)*172.;
-          float clarity = 1.-smoothstep(.18,.58,length(fwidth(cloth)));
+          float footprint = length(fwidth(cloth));
+          float clarity = 1.-smoothstep(.18,.58,footprint);
           vec2 thread = sin(6.28318*cloth);
           float grain = fract(52.982*fract(dot(floor(cloth*3.),vec2(.06711,.005837))))-.5;
           float weave = thread.x*thread.y*.12 + thread.y*.05 + grain*.28;
           weave += .055*sin(cloth.x*1.7 + 1.7*sin(cloth.y*.95));
-          outgoingLight *= 1.+clarity*(vSurface < 2.5 ? weave : grain*.22);
+          // Moulded plastic grain is three times finer than the fabric.
+          float detail = 1.-smoothstep(.15,.5,3.*footprint);
+          outgoingLight *= 1.+(vSurface < 2.5 ? clarity*weave : detail*grain*.22);
           if (vSurface < 2.5) {
             // Double-stitched side panels, measured from the nearest seat centre.
             float u = min(abs(abs(p.x)-.495),abs(abs(p.x)-.926));
@@ -173,7 +186,7 @@ export function finishes(line, destination, fleetNumber, low, palette) {
     tail: basic(),
   };
   if (low) materials.glass = paint;
-  return { materials, daylight, map };
+  return { materials, daylight, map, setService };
 }
 export const sign = [0, 0.658, 1, 1],
   fleet = [0.01, 0.31, 0.33, 0.64],

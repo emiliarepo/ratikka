@@ -110,7 +110,7 @@ export class HUD{
       if(t.emergency)tip='Emergency brake'
       else if(t.open)tip=t.doorSide>0?'Doors open on the right':'Doors open on the left'
       else if(closing||t.interlock>0)tip='Wait for the doors to lock'
-      else if(g.atEnd)tip='End of the line'
+      else if(g.atEnd)tip=s.touch?'Ready for the return trip':'R · Start the return trip'
       else if(rest&&t.direction<0)tip='Rear cab · reverse selected'
       else if(rest&&this.app.hintUntil>performance.now())tip=s.touch?'Hold power to depart':'Hold W for power · S to brake'
       else if(speedKmh>g.pose.limit+.5)tip='Slow down · '+g.pose.limit+' km/h'
@@ -126,7 +126,8 @@ export class HUD{
     else if(near?.distance<11){
       const arr=this.app.stage.table.next(near.key,near.index,g.clock,1)[0]
       if(arr)tip='Next departure · '+clock(arr.departure)
-    }else if(g.meters<3)tip=s.touch?'Move with the left pad · drag to look':'W A S D to walk · drag to look around'
+    }
+    if(walk&&!board)tip=this.app.input.mouse.tip(s.touch)||tip
     present(el('tip'),!!tip&&s.hints)
     if(tip)write('tip',tip)
     const show={

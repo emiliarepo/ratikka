@@ -1,0 +1,37 @@
+.finder-tools{padding:0 var(--pad) 0 var(--pad-l)}
+.finder-filters,.finder-links{display:flex;gap:9px;margin-top:10px}
+.finder-filters .drop:last-child{flex:1;min-width:0}
+.finder-links{justify-content:space-between;margin:3px 0;border-bottom:1px solid var(--faint)}
+.finder-links button{color:var(--jade);font:560 15px var(--title);min-height:44px;gap:5px}
+#find-place{user-select:text;-webkit-user-select:text;padding-right:10px}
+#page #find-list h3{margin:16px 0 6px;font:600 14px var(--title);text-transform:uppercase;letter-spacing:.1em}
+.find-row{width:100%;padding:13px 5px;text-align:left;border-bottom:1px solid var(--faint);gap:13px}
+.find-row:hover,.find-row[aria-pressed]{background:#e5eee4}
+.find-row[aria-pressed]{box-shadow:inset 3px 0 var(--jade)}
+.find-row .line-no{width:38px;font-size:18px}
+.find-row span:nth-child(2){flex:1;min-width:0}
+.find-row strong,#find-detail strong{display:block;font:610 20px/1.2 var(--title);letter-spacing:-.02em}
+.find-row small,#find-detail p{color:var(--grey);font:500 15px/1.35 var(--title)}
+.find-row .icon{color:var(--jade)}
+#find-detail{border-top:1px solid var(--faint)}
+#find-detail button{margin-top:10px}
+@media(max-height:530px),(max-width:695px){
+ .finder-filters{margin-top:5px}
+ .finder-links button{min-height:36px;font-size:14px}
+ .find-row{padding:8px 4px;gap:9px}
+ #page #find-list h3{margin:7px 0 2px;font-size:12px}
+ .find-row strong,#find-detail strong{font-size:17px}
+ .find-row small,#find-detail p{font-size:14px}
+ #find-detail button{margin-top:5px;min-height:40px;height:42px}
+ .finder-tools .drop select,.finder-tools .drop input{min-height:38px}
+}
+@media(max-height:430px),(max-height:720px) and (orientation:portrait){
+ #screen[data-page=map] .over{display:none}
+ #screen[data-page=map] #page header{padding-block:7px}
+ #screen[data-page=map] #page h2{font-size:25px}
+ #screen[data-page=map] #page header .tool{top:3px}
+ #screen[data-page=map] #page footer{padding-top:4px}
+ #find-detail:has(.confirm:not([hidden])) p{display:none}
+ #find-detail:has(.confirm:not([hidden])){display:flex;gap:6px;align-items:center}
+ #find-detail .confirm{width:auto;flex:1;white-space:nowrap;font-size:16px;padding:0 10px}
+}

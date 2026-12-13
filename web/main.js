@@ -102,6 +102,7 @@ class Player{
   }
   play(){
     this.input.clear()
+    this.input.mouse.hint(7500)
     hideMenu()
     this.pages.hide()
     this.game.paused=false
@@ -198,6 +199,7 @@ class Player{
     this.save()
   }
   async inspect(enable){
+    this.input.clear()
     if(!enable){
       this.stage.lens.free=null
       this.stage.lens.reset()
@@ -209,6 +211,7 @@ class Player{
       const {Inspector}=await import('./ui/inspect.js')
       this.inspector=new Inspector(this)
     }
+    if(!this.playing)return
     this.inspector.show()
     this.hud.refresh()
   }
@@ -244,6 +247,8 @@ class Player{
       this.hud.refresh()
       this.inspector?.toggle()
     }else if(a==='camera'||a.startsWith('cam')){
+      this.input.clear()
+      this.input.mouse.hint(4500)
       if(a==='camera')s.lens.next(g)
       else s.lens.choose(g,g.walking?(a==='cam0'?'walk':'follow'):cameras[Number(a.slice(3))])
       if(!this.hidden)tell(names[g.view],1150)
@@ -255,7 +260,13 @@ class Player{
       if(result==='moving')tell('Come to a complete stop first.')
       if(result==='platform')tell('Stop within 6.5 m of a platform marker.')
     }else if(a==='reverse'&&g.mode==='drive'){
-      if(g.train.reverse()){
+      if(g.atEnd&&!g.train.open&&g.train.doors===0&&g.turnBack()){
+        this.input.clear()
+        s.lens.choose(g,'cab')
+        tell('12 · '+g.route.destination)
+        this.save()
+      }else if(g.train.reverse()){
+        this.input.clear()
         s.lens.choose(g,'cab')
         tell(g.train.direction<0?'Rear cab · reverse':'Front cab · forward')
       }else tell('Stop and close the doors to change ends.')
@@ -270,7 +281,13 @@ class Player{
       g.rate=g.rate>=8?1:g.rate*2
       tell('Journey speed · '+g.rate+'×',1300)
     }else if(a==='return'&&g.atEnd){
-      this.start({mode:g.mode,key:other(g.key),index:0,time:g.clock,number:g.number})
+      if(g.mode==='drive'){
+        if(!g.turnBack())return tell('Stop at the terminus to change direction.')
+        this.input.clear()
+        s.lens.choose(g,'cab')
+        tell('12 · '+g.route.destination)
+        this.save()
+      }else this.start({mode:g.mode,key:other(g.key),index:0,time:g.clock,number:g.number})
     }
     this.hud.timer=0
   }

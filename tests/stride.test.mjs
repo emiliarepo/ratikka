@@ -1,0 +1,35 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {FixedClock} from '../web/core/drive.js'
+import {stepWalker} from '../web/core/stride.js'
+
+const floor={move(p,x,z){p.x+=x;p.z+=z;return true}}
+function simulate(hz,inputs,ground=floor){
+  const clock=new FixedClock(),p={x:0,z:0,bearing:0},v={x:0,z:0}
+  let meters=0
+  for(const input of inputs){
+    for(let i=0;i<hz;i++)clock.add(1/hz,dt=>{meters+=stepWalker(p,v,input,dt,ground)})
+  }
+  return {p,v,meters}
+}
+test('walk, turn, run, reverse, coast to rest at 15–144 Hz',()=>{
+  for(const turn of [-1.72,1.72]){
+    const sequence=[{forward:1,turn},{right:1,forward:1,run:true,turn},{forward:-1},{}]
+    const reference=simulate(120,sequence)
+    assert.deepEqual(reference.v,{x:0,z:0})
+    assert.ok(Math.abs(reference.p.bearing-2*turn)<1e-10)
+    for(const hz of [15,24,30,50,60,90,120,144])assert.deepEqual(simulate(hz,sequence),reference)
+  }
+})
+test('diagonal travel is normalized and the stick retains analog speed',()=>{
+  const length=(forward,right)=>simulate(60,[{forward,right}]).meters
+  assert.ok(Math.abs(length(1,1)-length(1,0))<1e-10)
+  assert.ok(Math.abs(length(.5,0)*2-length(1,0))<1e-10)
+})
+test('slide parallel to a wall and count distance actually travelled',()=>{
+  const wall={move(p,x,z){return !x&&floor.move(p,x,z)}}
+  const {p,meters}=simulate(15,[{forward:1,right:1}],wall)
+  assert.equal(p.x,0)
+  assert.ok(p.z< -1)
+  assert.equal(meters,-p.z)
+})

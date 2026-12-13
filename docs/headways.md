@@ -45,3 +45,9 @@ One scheduled trip per direction uses the first departure between noon and 13:00
 ## PR 8 baseline
 
 On the original local city at f225cdf, the sweep covered 46,177 outbound and 45,631 inbound stations. Near terrain failed at both ends of Pitkäsilta in both directions and outbound near Korkeasaari. The latter peaked 22.04 mm above datum at 2,975.65 m. The fitted deck surface stayed at least 31.41 mm below datum. No scheduled ride jumped or diverged from traffic. Across both directions the largest displacement residual was 0.076 mm at 60 Hz and 1.242 mm at 15 Hz, rounded upward. Re-run the gate on each rebuilt city.
+
+When `paths.rc` includes the operating turns, the sweep follows the same
+two running paths as the playable fleet, including the complete diagonal at
+Yliskylä. Compare the incoming and departing world poses when the scheduled
+trip ID changes. Vehicle identity must survive that change. Older city files
+use the original point-to-point reference check.

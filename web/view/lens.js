@@ -75,7 +75,7 @@ export class Lens{
     const eye=this.eye
     if(this.smoothY===null||this.cut)this.smoothY=p.y
     this.smoothY=damp(this.smoothY,p.y,25,dt)
-    const bob=opts.reduced?0:Math.sin(g.meters*8.46)*Math.min(.021,g.pace*.012)
+    const bob=opts.reduced?0:Math.sin(g.meters*5.2)*Math.min(.011,g.pace*.006)
     const height=this.smoothY+1.657+bob
     eye.position.set(p.x,height,p.z)
     eye.rotation.set(p.pitch,-p.bearing,0,'YXZ')
@@ -89,6 +89,9 @@ export class Lens{
         if((base.blocked&&base.kind!=='water')||base.y>height-dir.y*d-.16)break
         clear=d
       }
+      // Respect occluders immediately. Ease back out after passing a post.
+      this.arm=this.cut||opts.reduced||this.arm==null?clear:Math.min(clear,damp(this.arm,clear,9,dt))
+      clear=this.arm
       eye.position.addScaledVector(dir,-clear)
       eye.position.y+=clear*.207
       eye.rotation.x-=.113
@@ -102,7 +105,7 @@ export class Lens{
     const fov=opts.fov+this.wheel*20
     const portrait=innerWidth<innerHeight
     if(['cab','saloon','aisle'].includes(mode)){
-      cameraInCar(cam,fleet.player,mode,this,rev,g.seat)
+      cameraInCar(cam,fleet.player,mode,this,rev!==!!train.flip,g.seat)
       this.frame(fov+(mode==='cab'?0:5)+(portrait?12:0))
     }else if(mode==='front'){
       const a=route.pose(train.s+dir*16.79)

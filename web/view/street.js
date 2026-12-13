@@ -177,8 +177,8 @@ export class Neighbours{
     const when=game.clock
     const corridors=this.railTraffic
     corridors.length=0
-    if(game.mode!=='walk')corridors.push(this.routes[game.key].pose(game.train.s))
-    for(const trip of game.traffic)corridors.push(this.routes[trip.key].pose(trip.s))
+    if(game.mode!=='walk')corridors.push((game.route??this.routes[game.key]).pose(game.train.s))
+    for(const trip of game.traffic)corridors.push((game.routes??this.routes)[trip.key].pose(trip.s))
     for(const p of this.waiting){
       if(rand(p.id+34)>density)continue
       if(game.walker&&Math.hypot(game.walker.x-p.x,game.walker.z-p.z)<1.17)continue

@@ -98,7 +98,7 @@ export function lettering(c,{w,h,k,screen},obstacles){
             stroke(c,'#fdfbf4',2.7);stroke(c,'#516d68',1)
           }
           names.forEach((s,i)=>text(s,x,y+(i-(names.length-1)/2)*(size+2),end?routeInk:ink,paper,end?5:4))
-          boxes.push(r);if(playable)hits.push({r,n})
+          boxes.push(r);hits.push({r,n})
           placed=true;break
         }
         if(placed)break
