@@ -1,3 +1,5 @@
+import {createOptics} from '../optics/index.js'
+import {createRainlight} from '../rainlight/index.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {file} from '../core/files.js'
@@ -22,6 +24,7 @@ export async function makeStage(canvas,settings,progress){
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
   const display=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+  display.info.autoReset=false
   display.toneMapping=T.NeutralToneMapping
   display.shadowMap.enabled=true
   display.shadowMap.type=T.PCFShadowMap
@@ -48,6 +51,8 @@ export async function makeStage(canvas,settings,progress){
   const track=createTrack(rails,paths,table)
   const fleet=new Fleet(routes)
   fleet.setRoute('12-0')
+  const optics=createOptics(display,scene,camera,sky,city)
+  const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const life=new Neighbours(city,rails,paths)
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,life.group)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
@@ -61,6 +66,7 @@ export async function makeStage(canvas,settings,progress){
     const effective=Math.min(Math.sqrt(ceiling/px),Math.min(devicePixelRatio,[1,1.15,1.7][detail])*settings.resolution)
     display.setPixelRatio(effective)
     display.setSize(innerWidth,innerHeight,false)
+    optics.resize()
     display.shadowMap.enabled=settings.shadows
     life.detail=city.quality=detail
     city.force=true
@@ -86,7 +92,7 @@ export async function makeStage(canvas,settings,progress){
     fleet.setRoute(game.key,game.number)
     return game.pose
   }
-  const warm=createWarmup(display,scene,camera,city,settings)
+  const warm=createWarmup(display,scene,camera,city,settings,rainlight)
   async function prepare(options,report=()=>{},all=false){
     const gameMode=options.mode
     let pos
@@ -110,6 +116,7 @@ export async function makeStage(canvas,settings,progress){
     await nextPaint()
   }
   function frame(dt,inputs){
+    display.info.reset()
     const menu=game.mode==='menu'
     const step=game.paused?0:dt
     if(menu){
@@ -136,12 +143,13 @@ export async function makeStage(canvas,settings,progress){
     fleet.update(game,ctx,camera,true)
     life.update(game,ctx,camera,forward)
     weatherFX(ctx,game)
+    rainlight.update(ctx,settings.quality,settings.reflections)
     const p=camera.position
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
     const mirror=settings.reflections&&wet
     sky.reflect(camera,mirror,mirror&&(!lastMirror||tick%(settings.quality===2?2:3)===0||game.paused))
     lastMirror=mirror
-    display.render(scene,camera)
+    optics.render(ctx,settings.optics===false?0:settings.quality)
     tick++
     if(!menu){
       let close=null,distance=1e3
@@ -164,5 +172,5 @@ export async function makeStage(canvas,settings,progress){
   progress(.97)
   await nextPaint()
   return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,fleet,life,track,layers,forward,
-    lens,sound,frame,resize,prepare,title,gl,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+    lens,sound,frame,resize,prepare,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

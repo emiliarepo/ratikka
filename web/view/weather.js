@@ -4,19 +4,21 @@ const color=h=>new T.Color(h)
 const v3=(x,y,z)=>new T.Vector3(x,y,z)
 const pi=Math.PI
 const declaration=`
-  uniform float t, night, cloud, mist, rain, snow, wind, sunBright, haze;
+  uniform float t, night, cloud, mist, rain, snow, wind, sunBright, haze, amber;
   uniform vec3 sunlight, sunDir, skyTop, skyMid, horizon, cloudLight, cloudShade;
   uniform sampler2D grains;
+  const vec3 moonPos=normalize(vec3(-.64,.53,-.44));
   float noise(vec2 p){return texture2D(grains,p/256.).x;}
   vec3 gradient(vec3 d){
     float y=clamp(d.y,0.,1.);
-    vec3 a=mix(horizon,skyMid,1.-exp(-y*5.7));
-    return mix(a,skyTop,smoothstep(.04,.77,y));
+    // Interpolate radiance more gently through the blue / amber transition.
+    float air=1.-exp(-y*(5.7+amber*1.6));
+    vec3 a=mix(sqrt(horizon),sqrt(skyMid),air);
+    return mix(a*a,skyTop,smoothstep(.04,.77,y));
   }
-  vec3 glow(vec3 d,float k){
-    float u=clamp(dot(d,sunDir),0.,1.);
-    float v=max(.00001,1.-u);
-    return sunlight * sunBright * k * (exp(-4.3*v)*.22 + exp(-43.*v)*.34 + .00067/(.001+v));
+  vec3 glow(float v){
+    vec3 gold=mix(sunlight,vec3(1.,.67,.24),amber);
+    return gold*sunBright*((.07+.14*amber)*exp(-14.*v)+(.18+1.6*amber)*exp(-109.*v));
   }
 `
 
@@ -126,18 +128,13 @@ const skyFragment=declaration+`
   void main(){
     vec3 d=normalize(ray);
     float h=max(.0,d.y),distSun=max(0.,1.-dot(d,sunDir));
-    float low=1.-smoothstep(.0,.32,abs(sunDir.y));
-    float peach=low*exp(-distSun*1.9)*(1.-night)*(1.-smoothstep(.64,1.,cloud));
     vec3 col=gradient(d);
-    col=mix(col,vec3(1.,.34,.105),peach*.88*exp(-h*6.));
-    col+=glow(d,.57);
     if(night>.25){
       float dark=smoothstep(.25,.94,night);
       vec2 uv=d.xz/(1.+h)*690.;
       vec2 point=fract(uv)-.5;
       float star=texture2D(grains,(floor(uv)+.5)/256.,-6.).b;
       col+=vec3(.69,.85,1.)*smoothstep(.997,1.,star)*.57*exp(-dot(point,point)*18.)*dark*smoothstep(.04,.4,h);
-      vec3 moonPos=normalize(vec3(-.64,.53,-.44));
       float l=max(.0,1.-dot(d,moonPos));
       col+=dark*vec3(.86,.95,1.)*(.06*exp(-136.*l)+1.2*(1.-smoothstep(.00009,.000134,l)));
     }
@@ -149,9 +146,11 @@ const skyFragment=declaration+`
       vec2 drift=vec2(.00091,.00036)*t*wind;
       vec2 base=slope*.266+drift+vec2(.33,.72);
       float erosion=.065*(noise(base*116.)-.5)+.034*(noise(base*284.)-.5);
-      float cover=.565+erosion-.46*(cloud-.59)+.14*(noise(base*6.)-.5);
+      float cover=.565+.037*amber+erosion-.46*(cloud-.59)+.14*(noise(base*6.)-.5);
       vec3 light=vec3(sunDir.x,max(.23,sunDir.y),sunDir.z);
-      vec3 rim=sunlight*sunBright*(.11+.42*exp(-distSun*5.));
+      vec3 rim=sunlight*sunBright*(.075+.27*exp(-distSun*7.));
+      // Backlit banks scatter into the view, especially at their thin edges.
+      vec3 scatter=vec3(.39,.135,.038)*amber*exp(-distSun*5.);
       vec3 bank=vec3(0.);
       for(int i=0;i<6;i++){
         float f=(float(i)+.5)/6.;
@@ -160,11 +159,11 @@ const skyFragment=declaration+`
         float shape=texture(banks,p).r;
         float detail=texture(banks,p.zxy*4.68+vec3(drift,0.)).r-.5;
         float density=shape+.375*detail-cover-.44*(f-.39)*(f-.39);
-        float a=smoothstep(-.009,.063,density)*.82;
+        float a=smoothstep(-.017,.09,density)*.79;
         float shade=texture(banks,p+light*.058).r;
         float lit=smoothstep(-.106,.198,shape-shade+.16*f-.65*density);
         vec3 tint=mix(cloudShade,cloudLight,lit);
-        tint+=rim*lit;
+        tint+=rim*lit+scatter*(.42+.58*lit);
         bank+=veil*a*tint;
         veil*=1.-a;
       }
@@ -172,7 +171,11 @@ const skyFragment=declaration+`
       col=mix(col,bank+veil*col,aerial);
       veil=mix(1.,veil,aerial);
     }
-    col+=sunlight*sunBright*veil*(.48*exp(-distSun*295.)+2.6*(1.-smoothstep(.000046,.000081,distSun)));
+    float through=mix(veil,1.,amber*.76);
+    col+=vec3(1.,.89,.36)*amber*through*sunBright*2.55*exp(-distSun*244.);
+    col+=glow(distSun)*mix(.53,1.,through);
+    float disc=1.-smoothstep(.000046,.000081,distSun);
+    col+=sunBright*through*(sunlight*.44*exp(-distSun*340.)+vec3(1.,.98,.96)*disc*6.);
     col=mix(col,horizon,min(.91,mist*.93)*exp(-h*2.));
     col=mix(horizon,col,smoothstep(-.034,.022,d.y));
     gl_FragColor=vec4(col,1.);
@@ -196,7 +199,7 @@ const seaFragment=declaration+`
   uniform float showMirror;
   uniform sampler2D waves;
   vec2 slope(vec2 p){
-    return texture2D(waves,p).rg-.5;
+    return texture2D(waves,p,-.32).rg-.5;
   }
   void main(){
     vec3 v=cameraPosition-vSurface;
@@ -210,26 +213,44 @@ const seaFragment=declaration+`
     mat2 crosswind=mat2(.8,.6,-.6,.8);
     vec2 fine=slope(crosswind*uv*.29+chop*.026+vec2(.03,-.125)*phase)*crosswind;
     float gust=noise(uv*vec2(.051,.139)+phase*.03);
-    vec2 r=(swell*.155+(chop*.205+fine*.155)*(.35+1.38*gust))*(.51+wind)*rot;
+    // Short transverse ripples catch the sky between the longer wave fronts.
+    vec2 capillary=slope(uv*vec2(.31,.44)+swell*.041+vec2(-.02,-.16)*phase);
+    vec2 r=(swell*.18+(chop*.24+fine*.18+capillary*.13)*(.53+1.23*gust))*(.51+wind)*rot;
     vec3 n=normalize(vec3(r.x,1.,r.y));
     vec3 ref=reflect(-v,n);
     float c=clamp(dot(v,n),0.,1.);
-    float fresnel=.073+.83*pow(1.-c,4.7);
-    vec3 sky=gradient(ref)+glow(ref,.42);
+    float fresnel=.09+.82*pow(1.-c,3.8);
+    float angle=max(0.,1.-dot(ref,sunDir));
+    vec3 sky=gradient(ref)+glow(angle)*.58;
     vec4 proj=mirrorClip*vec4(vSurface,1.);
     vec2 m=proj.xy/max(.02,proj.w)*.5+.5;
     // The projected surface tangent accounts for camera heading and roll.
     vec4 delta=mirrorClip*vec4(ref-vec3(-v.x,v.y,-v.z),0.);
-    m+=(delta.xy-(m*2.-1.)*delta.w)*.26;
+    m+=(delta.xy-(m*2.-1.)*delta.w)*.29;
     float valid=smoothstep(.0,.065,min(min(m.x,1.-m.x),min(m.y,1.-m.y)))*step(.0,proj.w);
     vec4 mirrored=texture2D(reflection,clamp(m,.0,1.));
-    sky=mix(sky,mirrored.rgb,valid*showMirror*.96);
-    vec3 deep=mix(vec3(.021,.098,.125),vec3(.008,.052,.076),smoothstep(.04,.51,c));
+    float weight=valid*showMirror;
+    // The linear RGBA8 mirror clips hot red channels first. Keep its
+    // silhouettes, then reconstruct the solar streak below in scene light.
+    vec3 image=mirrored.rgb;
+    image.gb*=1.-vec2(.21,.17)*amber*smoothstep(.79,1.,image.r);
+    sky=mix(sky,image,weight*.95);
+    vec3 deep=mix(vec3(.026,.102,.127),vec3(.009,.058,.081),smoothstep(.04,.51,c));
     deep*=.78+.38*gust+.31*swell.y;
     vec3 col=mix(deep*mix(1.-.33*cloud,.054,night),sky,fresnel);
-    float sd=clamp(dot(ref,sunDir),.0,1.);
-    float specular=pow(sd,52.)*.075+pow(sd,650.)*.56+pow(sd,4200.)*3.4;
-    col+=sunlight*sunBright*specular;
+    // A wide path of unresolved glints under the sun, crossed by crisp
+    // individual facets. Foreshortening narrows the path toward the horizon.
+    vec2 crossSun=ref.xz-sunDir.xz+vec2(-v.z,v.x)*(.097*swell.y+.064*chop.y);
+    float path=exp(-dot(crossSun,crossSun)*214.-angle*5.);
+    float glitter=.24*exp(-angle*270.)+1.64*exp(-angle*2300.);
+    float openSky=mix(1.,smoothstep(.04,.44,image.r),weight);
+    vec3 gold=mix(sunlight,vec3(1.,.61,.22),amber);
+    col+=gold*sunBright*openSky*(glitter+path*(.06+1.72*amber)*max(0.,.5+1.84*chop.y+1.12*swell.y));
+    if(night>.25){
+      float moon=max(0.,1.-dot(ref,moonPos));
+      float silver=.044*exp(-moon*66.)+.64*exp(-moon*770.);
+      col+=vec3(.64,.83,1.)*silver*smoothstep(.25,.94,night)*(1.-cloud)*(1.-mist);
+    }
     col=mix(col,horizon,1.-exp(-d*d*haze*haze*.9));
     gl_FragColor=vec4(col,1.);
     #include <tonemapping_fragment>
@@ -240,7 +261,7 @@ const seaFragment=declaration+`
 export function createSky(scene,renderer){
   const u={grains:{value:noiseTexture()},reflection:{value:null},mirrorClip:{value:new T.Matrix4()},sunDir:{value:v3(0,1,0)}}
   for(const name of ['sunlight','skyTop','skyMid','horizon','cloudLight','cloudShade'])u[name]={value:new T.Color()}
-  for(const name of ['t','night','cloud','mist','wind','rain','snow','sunBright','haze','showMirror'])u[name]={value:0}
+  for(const name of ['t','night','cloud','mist','wind','rain','snow','sunBright','haze','showMirror','amber'])u[name]={value:0}
   const skyUniforms={...u,banks:{value:cloudTexture()}}
   const seaUniforms={...u,waves:{value:waveTexture()}}
   const sun=new T.DirectionalLight(0xffefd7,2.22)
@@ -305,7 +326,7 @@ export function createSky(scene,renderer){
 
   function update({time,hour,season,weather,wind=.57},camera,forward){
     u.t.value=mod(time,18000)
-    const key=[Math.floor(hour*180),season,weather].join(' ')
+    const key=[Math.floor(hour*3600),season,weather].join(' ')
     if(last!==key){
       last=key
       const cloud=u.cloud.value=({clear:.23,clouds:.59,overcast:.934,rain:1,mist:.58,snow:.94})[weather]??.36
@@ -317,10 +338,13 @@ export function createSky(scene,renderer){
       const h=sunVec.y
       const day=smooth((h+.145)/.33)
       const low=1-smooth((h+.018)/.37)
-      const horizonLight=smooth((h+.105)/.128)
-      const dusk=(1-smooth((h+.01)/.255))*smooth((h+.17)/.14)
+      // Sun elevation controls twilight. Western light starts warming earlier
+      // than eastern light, and retreats to cool blue after sunset.
+      const west=smooth(.5-.9*sunVec.x)
+      const dusk=(1-smooth((h-.18)/.26))*smooth((h+.105)/.14)*mix(.22,1,west)
       const night=u.night.value=1-smooth((h+.16)/.27)
       const grey=smooth((cloud-.44)/.56)
+      const amber=u.amber.value=dusk*(1-grey)*(1-mist)
       const bright=u.sunBright.value=smooth((h+.047)/.097)*(1-.94*grey)
       const blend=(key,daylight,evening,dark,storm=0x9caab1)=>{
         const c=u[key].value.setHex(daylight)
@@ -328,20 +352,23 @@ export function createSky(scene,renderer){
         c.lerp(color(storm),grey*.92)
         c.lerp(color(dark),night*.91+(1-day)*.09)
       }
-      blend('skyTop',0x286fa8,0x314577,0x091426,0x647587)
-      blend('skyMid',0x74b0d5,0x997d94,0x1d304a,0x9eabb2)
-      blend('horizon',0xf3ecd9,0xffbf89,0x414565,0xc3c9c8)
-      blend('cloudLight',0xfffdf0,0xffbf85,0x2d3953,0xc6ced1)
-      blend('cloudShade',0x8da2bf,0x795973,0x131e37,0x627588)
-      u.sunlight.value.setHex(0xfff2d8).lerp(color(0xffab5e),low)
+      blend('skyTop',0x236ba7,0x243f65,0x091426,0x647587)
+      blend('skyMid',0x68a9d8,0x485e80,0x1d304a,0x9eabb2)
+      blend('horizon',0xdde8ee,0xffa768,0x344c65,0xc3c9c8)
+      blend('cloudLight',0xf6f7f6,0xffaf75,0x2d3953,0xc6ced1)
+      blend('cloudShade',0x819bb9,0x58596b,0x131e37,0x627588)
+      u.sunlight.value.setHex(0xfff2d8).lerp(color(0xffa353),Math.max(low*.75,amber))
       sun.color.copy(u.sunlight.value).lerp(color(0x9abbee),night)
       sun.intensity=bright*mix(3.26,2.27,low)+.085*night
-      fill.color.setHex(0xd0e4ff).lerp(color(0xd6e0e9),grey).lerp(color(0x779ada),night)
-      fill.groundColor.setHex(season==='winter'?0xd2d8e6:0xe9cfb8).lerp(color(0xeeae87),dusk).lerp(color(0x766584),night)
-      fill.intensity=mix(1.72+grey*.26,1.39+grey*.7,low)*(1-night)+.68*night
+      fill.color.setHex(0xd0e4ff).lerp(color(0xd6e0e9),grey).lerp(color(0xadbfdf),amber).lerp(color(0x779ada),night)
+      fill.groundColor.setHex(season==='winter'?0xd2d8e6:0xe9cfb8).lerp(color(0xb49883),amber).lerp(color(0x766584),night)
+      // Diffuse, cool fill in open shade. Keep the warm sea at low sun angles.
+      fill.intensity=mix(2.22+grey*.27,1.39+grey*.7,low)*(1-night)+.68*night
+      const high=smooth((h-.215)/.27)
+      sun.shadow.radius=mix(2.0,2.4,high)+grey*1.1
       fog.color.copy(u.horizon.value).lerp(u.skyMid.value,.13)
-      fog.density=u.haze.value=.00052+.00021*grey+.00265*mist+.00017*night+.00024*dusk
-      renderer.toneMappingExposure=.98+.11*dusk+.03*grey+.18*night
+      fog.density=u.haze.value=.00052+.00063*high+.00046*grey+.00548*mist+.00017*night+.00039*amber
+      renderer.toneMappingExposure=.98+.035*amber+.03*grey+.18*night
     }
     u.wind.value=wind
     const d=u.sunDir.value

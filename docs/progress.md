@@ -21,3 +21,9 @@
 - Released the [new web edition](https://ratikka-helsinki.emialis.chatgpt.site/) from the work in PR 8. The anonymous journey check passed. All 699 installed files matched the database offer. The previous deployment remains untouched.
 - Rebuilt Hakaniemi and the [line 12 approaches](landings.md), reconnected the turnout at Kaivokatu, moved three conflicting supports, protected both railheads at the zoo and Pitkäsilta, and brought waterfront piers into the walkable city. All 70 rail contacts and 1,328 primary approach samples passed. The wider city still has 170 high crossfall samples. Switched the local server to persistent loopback connections after dropped imports in a cold launch.
 - Integrated click-to-look, calibrated walking, cab switching and the searchable live map. The turnback compiler preserves the entire Yliskylä diagonal. The timed fleet links 1,646 of 1,691 weekly services. A driver can start the return trip without moving the tram or changing the clock. Fixed the standalone stop prints and desk panel conflicts. Measured full-route [warmup](warm.md) on both directions at 60 m/s.
+
+## 14 December 2026
+
+- Updated the mock vehicle in the ride-jump regression. Added a silent vehicle change case, reran both directions and verified all 43 Node tests.
+- Integrated [sunset and sea](afterglow.md), more atmospheric shade, leaf transmission, [reflected streets and glass](rainlight.md), [depth effects and local lamps](optics.md). The web game and the Mac build now share the effects.
+- [Compared](renderers.md) actual moving WebGL, Rust and Godot frames with the same sun, camera and geometry. The owner selected Three.js and WebGL 2 for production. Return to Rust for a concrete future graphics need. Keep separate [Windows and Linux packaging](desktop.md) possible.

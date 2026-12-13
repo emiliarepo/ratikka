@@ -1,6 +1,8 @@
-# Renderer decision • 13 December 2026
+# Renderer choice • 14 December 2026
 
-**Build one offline city. Keep Three.js for immediate play, share the web game inside a Mac app, and test Godot 4 Forward+ on Metal against the same compiled geometry.** Only promote a second full renderer when side-by-side measurements and the quality of street-level scenes justify its maintenance. The [measured reference](baseline.md) already approaches 60 Hz with intermittent stalls.
+**Production uses Three.js, WebGL 2 and a shared offline city.** Keep one game for the standalone Mac application and the HTML edition. The owner confirmed this direction after comparing [the matched Metal scenes](renderers.md). Keep the Rust and Godot studies available for later reference. Revisit Rust if a specific visual feature is too expensive or impractical in the live renderer and it wins the same moving comparison on quality as well as pacing.
+
+## Initial alternatives
 
 | Approach | Visual and streaming case | Cost and portability |
 | --- | --- | --- |

@@ -1,12 +1,14 @@
 # RATIKKA development roadmap
 
-## Active requests • 13 December 2026
+## Active requests • 14 December 2026
 
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
 
 | Priority | Feature | State and acceptance check |
 | --- | --- | --- |
 | 1 | One model of the city | In progress. Resolve disagreements in the compiler. Every tram, walking query, landmark and traffic path must agree with the drawn surface. Keep repeatable tests for failures reported in play. |
+| 1 | Lines 13 and 11 | Start with Nihti to Maistraatintori on 13. Verify the shared track at Sompasaari, the Kalasatama and Vallilanlaakso structures, Pasilansilta, the loop, accessible stops, services, riding and both directions under load. Then connect 11 to Koirasaaret using the same rail network. Add lines only after a real journey and surface checks. |
+| 1 | Map line selection | Keep line and direction controls easy to find on the map in all layouts. Clearly distinguish playable lines from the network overview. Test shared stops, tram handoffs and keyboard use. |
 | 1 | Track continuity | [Verified branch contacts and mathematical sweeps](landings.md). Inspect every new point in motion and retain the Kaivokatu close camera. |
 | 1 | Street gradients and bridges | [Verified the Hakaniemi rebuild and landing checks](landings.md). Review remaining crossfall outliers, underpasses and edge finishes. |
 | 1 | Level crossings | In progress. Check pavement across the Laajasalo tracks and keep the running rails visible. Cover cycle strips and footways as well as road intersections. |
@@ -19,13 +21,14 @@ This is the project backlog. Start here after any handoff. **In progress** means
 | 1 | Stay aboard | In progress. Board through the physical doors, walk the saloon, look at any free seat to sit, then stand again. Walk to a cab to take over. Keep the optional seat selector secondary. |
 | 1 | Persistent traffic | [Verified line 12 terminal continuity](duties.md). Keep road vehicles moving after their tile leaves view. Handle the 45 final duties with plausible depot or layover behaviour. |
 | 1 | Jump to a stop or a tram | [Verified the finder](finder.md) on desktop, portrait and landscape. Extend ride coverage with each new operating corridor. |
+| 1 | Original soundtrack | In progress. A recognisable main theme and intermittent, calm travel pieces. Leave room for urban ambience, pause cleanly and give the player independent volume controls. |
 | 2 | Bird mode | A player-facing flight mode to enjoy the city from any height. Glide, hover, circle a tram or landmark, slow down for details, hide the HUD and return to the last safe position. Support smooth pitch and altitude changes with terrain-aware streaming. Keep the existing F2 inspection camera as a development tool. |
-| 2 | Windows and Linux | Keep shared gameplay, assets, saves and bindings portable. Exercise desktop packaging for both systems and record actual target hardware runs independently of artifact checks. Test D3D12 and Vulkan when comparing native options. |
-| 2 | Map consistency audit | Before expanding, scan every lane and crossing of each playable corridor. Test the clearance of catenary supports, signs and furniture against drivable road widths, tram swept paths and cycle lanes. Check both carriageways, waiting islands and kerbs for missing halves of crosswalks, absent junctions, misaligned roads and paths that go nowhere. Separate valid bridges, tunnels, medians and dead ends by level and access. Emit reproducible camera links and a source ID for each failure, review representative views on foot and from the cab, and keep known failures as regression tests. |
+| 2 | Windows and Linux | [Verified package contents](desktop.md). Test launch, GPU rendering, mouse capture, saves and a real journey on each OS. Keep native platform code separate from simulation. |
+| 2 | Map consistency audit | Scan every lane and crossing as each corridor expands. Test the clearance of catenary supports, signs and furniture against drivable road widths, tram swept paths and cycle lanes. Check both carriageways, waiting islands and kerbs for missing halves of crosswalks, absent junctions, misaligned roads and paths that go nowhere. Separate valid bridges, tunnels, medians and dead ends by level and access. Emit reproducible camera links and a source ID for each failure, review representative views on foot and from the cab, and keep known failures as regression tests. |
 | 2 | Turnback patterns | For later corridors, keep the line through a turning loop. Support a timed change of route on through workings at Jätkäsaari and on lines 2 and 3. Use believable duties without requiring exact fleet assignments. Keep a useful path to the depot when in service geography permits it. |
-| 2 | Light and materials | In progress. Add soft contact shadows, depth-aware sunlight, reflections on tram glass, rain-darkened pavement, more expressive waves and distant roof silhouettes. Compare warm and cold frame times with the effects enabled and disabled. |
+| 2 | Light and materials | [Compared](renderers.md) contact shading, sun haze, moving reflections, wet paving, dusk water and crown lighting. Refine steep wet roads, articulated glazing and vehicle grounding. |
 | 2 | Finnish visual identity | Keep the approved pantograph wordmark, menu composition and illustrated loading sequence. Keep app and web icons independent of any one route. Use measured landmarks with restrained, stylised materials. Preserve the uncluttered physical driving desk. |
-| 2 | Native rendering experiments | In progress. Weigh visual quality and performance together. Compare the same city on Godot Forward+ and Rust wgpu through Metal against the live WebGL 2 renderer. Check moving frames, glass, soft shadows, wet surfaces, low sunlight and water on the M1 Max. |
+| 2 | Native rendering experiments | [Decision recorded](engines.md). Stay on Three.js and WebGL 2. Park Rust and Godot. Revisit Rust when a concrete visual improvement warrants repeating the same camera and performance tests. |
 | 2 | Portable clients | Keep deterministic simulation and compiled city data independent of Three.js. Verify both the HTML game and standalone Mac bundle. Maintain the native Godot Metal probe and the browser build on phones. |
 
 ## Already in the first public build

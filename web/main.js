@@ -10,7 +10,7 @@ import {HUD} from './ui/hud.js'
 
 const coarse=matchMedia('(pointer:coarse)').matches
 const defaults={
-  quality:coarse?0:1,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
+  quality:coarse?0:1,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
   touch:coarse,hints:true,fps:false,season:'summer',weather:'clouds'
 }
