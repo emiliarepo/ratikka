@@ -1,0 +1,17 @@
+/.local/
+/.venv/
+/.cache/
+/node_modules/
+/web/city/
+/web/vendor/
+/build/
+/artifacts/
+*.pyc
+__pycache__/
+.pytest_cache/
+.DS_Store
+*.pbf
+*.tif
+*.zip
+*.gpkg
+.env*
