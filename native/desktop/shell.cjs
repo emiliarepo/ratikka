@@ -1,0 +1,88 @@
+const {app, BrowserWindow, Menu, protocol, session} = require('electron')
+const {readFile} = require('node:fs/promises')
+const path = require('node:path')
+const {files, policy} = require('./assets.json')
+
+app.enableSandbox()
+protocol.registerSchemesAsPrivileged([{
+  scheme: 'ratikka', privileges: {standard: true, secure: true, supportFetchAPI: true, corsEnabled: true}
+}])
+
+const root = 'ratikka://app/'
+const index = root + 'index.html'
+const credits = root + 'data.html'
+const types = {
+  '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
+  '.json':'application/json', '.webp':'image/webp', '.svg':'image/svg+xml',
+  '.ttf':'font/ttf', '.txt':'text/plain', '.glb':'model/gltf-binary'
+}
+
+function local(url) {
+  return url === root || (url.startsWith(root) &&
+    Object.hasOwn(files, url.slice(root.length).split('?')[0]))
+}
+
+async function serve({url, method}) {
+  if (method !== 'GET' || !local(url)) return new Response(null, {status:404})
+  const name = url.slice(root.length).split('?')[0] || 'index.html'
+  try {
+    const data = await readFile(path.join(__dirname, 'web', name))
+    return new Response(data, {headers:{
+      'Content-Type': types[path.extname(name)] || 'application/octet-stream',
+      'Content-Security-Policy': policy,
+      'X-Content-Type-Options':'nosniff'
+    }})
+  } catch {
+    return new Response(null, {status:404})
+  }
+}
+
+async function start(test = false) {
+  await app.whenReady()
+  Menu.setApplicationMenu(null)
+  const ses = session.defaultSession
+  ses.protocol.handle('ratikka', serve)
+  ses.webRequest.onBeforeRequest(({url}, done) => {
+    done({cancel: !local(url) && !url.startsWith('blob:' + root) && !url.startsWith('data:')})
+  })
+  const permit = (wc, permission) => permission === 'pointerLock' && wc &&
+    [index, index + '?qa'].includes(wc.getURL())
+  ses.setPermissionCheckHandler(permit)
+  ses.setPermissionRequestHandler((wc, permission, done) => done(!!permit(wc, permission)))
+
+  function create(parent) {
+    const win = new BrowserWindow({
+      parent, width:1280, height:800, show:!test, backgroundColor:'#102e32',
+      webPreferences:{
+        sandbox:true, contextIsolation:true, nodeIntegration:false, nodeIntegrationInWorker:false,
+        webSecurity:true, devTools:test, offscreen:test, backgroundThrottling:!test
+      }
+    })
+    const wc = win.webContents
+    wc.on('will-frame-navigate', event => {
+      event.preventDefault()
+      if (parent && event.url === root) win.close()
+    })
+    wc.on('will-redirect', event => event.preventDefault())
+    wc.setWindowOpenHandler(({url}) => {
+      if (!parent && url === credits) {
+        const child = create(win)
+        child.loadURL(credits).catch(() => { if (!child.isDestroyed()) child.close() })
+      }
+      return {action:'deny'}
+    })
+    wc.on('before-input-event', (event, key) => {
+      if (key.type !== 'keyDown' || !(key.control || key.meta)) return
+      if (key.code === 'KeyW' || (key.meta && key.code === 'KeyQ')) {
+        event.preventDefault()
+        if (key.code === 'KeyQ') app.quit()
+        else win.close()
+      }
+    })
+    return win
+  }
+  const main = create()
+  await main.loadURL(index + (test ? '?qa' : ''))
+  return main
+}
+module.exports = {start}

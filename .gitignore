@@ -15,3 +15,5 @@ __pycache__/
 *.zip
 *.gpkg
 .env*
+**/target/
+**/.godot/
