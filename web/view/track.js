@@ -1,11 +1,11 @@
+import {attachment,buildSupports,contactPoint} from '../contact/index.js'
 import * as T from 'three'
-import {Batch,group,xyz,paint,porcelain,lerp3} from './mesh.js'
-import {clamp,clock,mix} from '../core/route.js'
+import {Batch,group,paint,porcelain} from './mesh.js'
+import {clock} from '../core/route.js'
 import {platformHeight,offset} from '../core/spatial.js'
 import {createStop} from '../stops/index.js'
 
-const iron=0x323535, wire=0x393d3b, pole=0x546365, collar=0x87908c
-const glow=0xffe6ba
+const iron=0x323535, wire=0x393d3b, pole=0x546365
 const routeLamps=paint({emissive:0xffe0b0,emissiveIntensity:0})
 const wireFinish=paint()
 const sleeper=paint()
@@ -58,8 +58,6 @@ function platformMesh(d){
   return m.mesh(platform,'island '+d.name)
 }
 
-// Catenary poles are shared at the median where the measured track spacing
-// allows it. Across narrow central streets the low wire is carried by spans.
 function nearestLine(route){
   const grid=new Map()
   const key=(x,z)=>Math.floor(x/16)+Math.floor(z/16)*8192
@@ -83,32 +81,10 @@ function nearestLine(route){
     return route.nearest(p.x,p.z,(at-6)*route.step,(at+6)*route.step)
   }
 }
-function supportingPole(m,lamp,p,dx,span,armature){
-  const urban=armature==='street'
-  const h=urban?7.46:9.66
-  m.post(xyz(p,dx,-.14),.143,h+.14,pole,.077,10)
-  m.post(xyz(p,dx,-.056),.18,.39,iron,.164)
-  m.post(xyz(p,dx,.325),.169,.05,collar)
-  for(const y of [5.92,6.34,6.69,h-.21])m.post(xyz(p,dx,y),.116,.074,collar)
-  if(urban)return
-  const reach=clamp(span*.5+.76,2.1,4.7)
-  const left=dx-reach,right=dx+reach
-  m.beam(xyz(p,left,6.32),xyz(p,right,6.32),.077,.091,pole)
-  for(const s of [-1,1]){
-    const r=dx+s*(reach-.12)
-    m.beam(xyz(p,dx,7.36),xyz(p,r,6.32),.043,.044,collar)
-    m.post(xyz(p,dx+s*(reach-.64),5.58),.034,.72,pole)
-    m.beam(xyz(p,dx,h-.37),xyz(p,dx+s*2.11,h+.05),.091,.10,pole)
-    m.axis(p,dx+s*2.19,h+.034,0,.98,.134,.356,iron)
-    lamp.axis(p,dx+s*2.19,h-.036,0,.793,.02,.271,glow)
-  }
-}
-
 export function createTrack(routes,paths,schedule){
   const railLayer=group('rails'),wireLayer=group('overhead'),stops=group('platforms')
   const blocks=[],furniture=[]
   const fwd=routes['12-0'],other=routes['12-1']
-  const nearest=nearestLine(other)
   const reverseNearest=nearestLine(fwd)
   function block(mesh,layer,p,range){
     if(!mesh)return
@@ -131,65 +107,32 @@ export function createTrack(routes,paths,schedule){
       for(let j=start;j<end;j+=step){
         const k=Math.min(end,j+step)
         const a=route.pose(j*route.step),b=route.pose(k*route.step)
-        if(!outbound && (reverseNearest(a)?.distance??2)<.15)continue
-        const wave=i=>Math.sin(i*.085)*.135
-        lines.wire(xyz(a,wave(j),5.5),xyz(b,wave(k),5.5),.016,wire)
+        if(!outbound && (reverseNearest(a)?.distance??2)<.002 && (reverseNearest(b)?.distance??2)<.002)continue
+        const u=contactPoint(route,j),v=contactPoint(route,k)
+        lines.wire(u,v,.016,wire)
         if(!outbound?j<4900:j>1590){
-          const sag=i=>.39+.32*Math.cos(i/37*Math.PI*2)*.5
-          lines.wire(xyz(a,wave(j),5.5+sag(j)),xyz(b,wave(k),5.5+sag(k)),.012,iron)
-          if(j%10===0)lines.wire(xyz(a,wave(j),5.5),xyz(a,wave(j)+.001,5.5+sag(j)),.008,pole)
+          const high=([x,y,z],i)=>[x,y+.39+.16*Math.cos(i/37*Math.PI*2),z]
+          lines.wire(high(u,j),high(v,k),.012,iron)
+          if(j%10===0)lines.beam(u,high(u,j),.016,.016,pole)
         }
       }
       block(steel.mesh(railFinish,'railhead '+route.key),railLayer,mid,473)
       block(lines.mesh(wireFinish,'contact wire'),wireLayer,mid,472)
     }
   }
-  const rods=[],poleMap=[]
-  let start=0
-  while(start<fwd.length){
-    const end=Math.min(fwd.length,start+285)
-    const m=new Batch(),lamps=new Batch(),mid=fwd.pose(.5*(start+end))
-    for(let nominal=Math.floor(start/35)*35+17.5;nominal<end;nominal+=35){
-      if(nominal<start||paths.supports?.[nominal]===null)continue
-      const s=paths.supports?.[nominal]??nominal
-      const p=fwd.pose(s),b=nearest(p)
-      const dx=b?-(b.x-p.x)*p.tz+(b.z-p.z)*p.tx:0
-      const width=b?.distance??0
-      const span=fwd.bridgeAt(s)
-      const running=s>=1150&&width>=3.33&&width<7.36
-      if(running||span&&span.kind!=='granite'&&width>3.1&&width<8){
-        supportingPole(m,lamps,p,dx/2,Math.abs(dx),'median')
-        poleMap.push(xyz(p,dx/2))
-      }else if(span&&span.kind==='granite'){
-        for(const lateral of [-8.65,5.85]){
-          supportingPole(m,lamps,p,lateral,0,'street')
-          poleMap.push(xyz(p,lateral))
-        }
-        m.wire(xyz(p,-8.65,6.64),xyz(p,5.85,6.64),.018,collar)
-        m.wire(xyz(p,0,6.64),xyz(p,.001,5.5),.016,iron)
-      }else{
-        const l=width>1&&width<14?Math.min(dx-5.8,-6.8):-9
-        const r=width>1&&width<14?Math.max(dx+5.8,6.8):9
-        const cross=s<1530
-        if(cross){
-          // Façade-to-façade suspension across the older streets.
-          m.wire(xyz(p,-24,8.05),xyz(p,0,6.19),.018,iron)
-          m.wire(xyz(p,0,6.19),xyz(p,24,8.05),.018,iron)
-        }else{
-          const lateral=nominal/35%2<1?l:r
-          supportingPole(m,lamps,p,lateral,0,'street')
-          poleMap.push(xyz(p,lateral))
-          m.beam(xyz(p,lateral,6.26),xyz(p,0,6.17),.058,.061,collar)
-          m.wire(xyz(p,lateral,7.24),xyz(p,0,6.17),.024,pole)
-        }
-        m.wire(xyz(p,.001,6.23),xyz(p,0,5.5),.017,iron)
-        if(width>2&&width<12&&cross)m.wire(xyz(p,dx,6.19+Math.abs(dx)*.0775),xyz(p,dx+.001,5.5),.019,iron)
-      }
+  const via=paths.turns?.['12-0']?.via
+  if(via?.length){
+    const lines=new Batch(),lift=([x,y,z])=>[x,y+5.5,z]
+    const points=via.map(lift)
+    for(const [i,route] of [[0,fwd],[via.length-1,other]]){
+      const [x,,z]=via[i]
+      points[i]=attachment(route,route.nearest(x,z).s)
     }
-    block(m.mesh(wireFinish,'traction poles',true),wireLayer,mid,735)
-    block(lamps.mesh(routeLamps,'pole lights'),wireLayer,mid,580)
-    start=end
+    for(let i=1;i<points.length;i++)lines.wire(points[i-1],points[i],.016,wire)
+    const [x,,z]=via[0]
+    block(lines.mesh(wireFinish,'turnback contact'),wireLayer,{x,z},472)
   }
+  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps)
 
   for(const d of paths.platforms){
     const r=routes[d.track],p=r.pose(d.s)

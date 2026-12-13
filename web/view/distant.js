@@ -1,10 +1,11 @@
-import {replacedIds as tori} from '../landmarks/tori/index.js'
-import {replacedIds as ateneum} from '../landmarks/ateneum/index.js'
-import {replacedIds as metro} from '../core/vuorikatu.js'
+import {replacements as builtSites} from '../landmarks/replacements.js'
 import * as T from 'three'
 import {bytes,SIZE} from '../core/spatial.js'
-import {replacedIds as ympyra} from '../landmarks/ympyra/index.js'
-import {replacedIds} from '../landmarks/skyline/index.js'
+
+// These shells are needed on cold starts and after a model leaves view.
+// A loaded model can outlive its active tile by more than a kilometre.
+const replacements=new Map([['b740009',310],['b739621',324],
+  ['b881279','paanu'],['b881280','paanu'],['b831889','pier']])
 
 // Carry the surveyed roof profile all the way to the fog, and use the same
 // colour choice as the close material. No flattened wall around a landmark.
@@ -40,6 +41,7 @@ function simplified(weather){
 export function distantCity(data,weather,flora,swatch,metal){
   const root=new T.Group(),trees=new T.Group(),byKey=new Map()
   const color=new T.Color(),material=simplified(weather)
+  const proxies=[]
   function record(key){
     if(byKey.has(key))return byKey.get(key)
     const [i,k]=key.split('_').map(Number)
@@ -49,9 +51,12 @@ export function distantCity(data,weather,flora,swatch,metal){
   }
   for(const [key,items] of Object.entries(data.skyline)){
     const row=record(key)
-    const pos=[],rgb=[]
+    const batches=new Map()
     for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour] of items){
-      if(replacedIds.includes(id)||ympyra.includes(id)||metro.includes(id)||ateneum.includes(id)||tori.includes(id))continue
+      if(builtSites.has(id))continue
+      const model=replacements.get(id)
+      if(!batches.has(model))batches.set(model,{pos:[],rgb:[]})
+      const {pos,rgb}=batches.get(model)
       const info={id,kind,seed:seed||0,facade,floors,base,top,colour}
       const wall=swatch(info),roof=metal(info)
       if(raw){
@@ -84,13 +89,17 @@ export function distantCity(data,weather,flora,swatch,metal){
         }
       }
     }
-    if(!pos.length)continue
-    const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-    g.computeVertexNormals();g.computeBoundingSphere()
-    row.building=new T.Mesh(g,material)
-    root.add(row.building)
+    for(const [model,{pos,rgb}] of batches){
+      if(!pos.length)continue
+      const g=new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+      g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+      g.computeVertexNormals();g.computeBoundingSphere()
+      const mesh=new T.Mesh(g,material)
+      if(model)proxies.push({row,model,mesh})
+      else row.building=mesh
+      root.add(mesh)
+    }
   }
   const species=['birch','pine','linden','spruce']
   for(const [key,payload] of Object.entries(data.crowns||{})){
@@ -102,10 +111,22 @@ export function distantCity(data,weather,flora,swatch,metal){
     trees.add(row.canopy)
   }
   function show(row,enable){
+    row.enabled=enable
     if(row.building)row.building.visible=enable
     if(row.canopy)row.canopy.visible=enable
   }
   return {root,trees,byKey,hide(key){const row=byKey.get(key);if(row)show(row,false)},
+    syncModels(city){
+      for(const {row,model,mesh} of proxies){
+        if(model==='paanu'){
+          mesh.visible=!city.zoo?.group.visible&&(row.enabled||city.active.has(row.key))
+        }else if(model==='pier'){
+          mesh.visible=row.enabled&&!city.piers
+        }else{
+          mesh.visible=row.enabled&&!city.surveys.some(s=>s.userData.ratu===model&&s.visible)
+        }
+      }
+    },
     update(x,z,active,distance){
       for(const r of byKey.values())show(r,!active.has(r.key)&&(r.x-x)**2+(r.z-z)**2<distance*distance)
     }}

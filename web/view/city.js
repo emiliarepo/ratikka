@@ -1,3 +1,5 @@
+import {createHalli} from '../landmarks/halli/index.js'
+import {kaisaMesh} from '../landmarks/kaisa/index.js'
 import {createPiers} from '../piers/index.js'
 import {createAteneum} from '../landmarks/ateneum/index.js'
 import {createTori} from '../landmarks/tori/index.js'
@@ -50,18 +52,21 @@ export class CityView {
     this.buildings=buildingKit(weather)
     this.flora=createFlora()
     this.horizon=makeHorizon(horizon,weather,this.flora)
-    this.bridges=createBridges(paths.bridges)
-    this.crossings=otherBridges(paths)
+    this.bridges=createBridges(paths.bridges,weather)
+    this.crossings=otherBridges(paths,weather)
     this.skyline=createSkyline()
     this.ring=createYmpyra()
+    this.halli=createHalli()
+    this.ground.halli=this.halli
     this.university=createYliopisto()
+    if(paths.kaisa)this.university.group.add(kaisaMesh(paths.kaisa))
     this.square=[createAteneum(),createTori()]
     this.layers={}
     for(const key of ['terrain','buildings','landmarks','trees','bridges','objects'])this.layers[key]=layer(scene,key)
     this.layers.terrain.add(this.terrain.distant)
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
-    this.layers.landmarks.add(this.skyline.group,this.ring.group,this.university.group,...this.square.map(s=>s.group))
+    this.layers.landmarks.add(this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     if(this.piers)this.layers.bridges.add(this.piers.group)
     this.quality=quality
@@ -121,6 +126,7 @@ export class CityView {
           o.castShadow=o.receiveShadow=true
         })
         this.suppressed.add(Number(ratu))
+        scene.userData.ratu=Number(ratu)
         this.surveys.push(scene)
         this.layers.landmarks.add(scene)
         for(const row of this.active.values()){
@@ -286,12 +292,15 @@ export class CityView {
     if(this.university.group.visible)this.university.update(ctx)
     this.ring.group.visible=Math.hypot(p.x-236,p.z+1166)<2200
     if(this.ring.group.visible)this.ring.update(ctx)
+    this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600
+    this.halli.update(ctx)
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900
       if(this.zoo.group.visible)this.zoo.update(ctx)
     }
     for(const scene of this.surveys)scene.visible=Math.hypot(p.x+144,p.z+172)<1900
+    this.horizon.syncModels(this)
     this.stepCount++
   }
 }

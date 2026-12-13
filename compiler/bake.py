@@ -23,6 +23,7 @@ from .layout import City,MATERIALS
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
 from .space import Space
+from .walls import building_walls
 from .pointwork import local_lines, protect_railheads
 from .terrain import SEA_LEVEL, smooth
 
@@ -125,8 +126,10 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     surface=space.textures(i,k,factor)
     obstacles=np.packbits(space.blocks[area],axis=None,bitorder='little')
     raw=dict(version=VERSION,i=i,k=k,factor=factor,h=centimetres(terrain),ground=encode(surface),
-             blocked=encode(obstacles),buildings=built,plants=plants,props=space.props[i,k],
+             blocked=encode(obstacles),walls=blocks.walls[i,k],buildings=built,plants=plants,props=space.props[i,k],
              paths=space.walks[i,k],roads=space.cars[i,k],rails=rails[i,k])
+    if (i,k) in space.crosswalks:
+        raw['crosswalks']=space.crosswalks[i,k]
     if (i,k) in space.quays:
         raw['quays']=space.quays[i,k]
     cell=f'{i}_{k}'
@@ -154,6 +157,9 @@ def build(limit=None):
     finish(city)
     foundation(city.land)
     yliopisto.grade(city.land)
+    from . import kaisa, market
+    market.restore(city.land.h)
+    kaisa.prepare(city)
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)
@@ -167,13 +173,14 @@ def build(limit=None):
     poles=supports(city,rails)
     info('Adjusted supports',poles)
     stations=[f.p for f in city.platforms]
-    pack(OUT/'paths.rc',dict(version=VERSION,routes={r.key:r.export()for r in city.routes},
-                             bridges=city.land.bridges,platforms=stations,supports=poles,turns=terminal_paths(rails),
-                             crossings=[f.p for f in city.crossings]))
+    paths=dict(version=VERSION,routes={r.key:r.export()for r in city.routes},
+                             bridges=city.land.bridges,platforms=stations,supports=poles,turns=terminal_paths(rails),kaisa=kaisa.structures(),
+                             crossings=[f.p for f in city.crossings])
     info('Service',service)
     spaces=Space(city)
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)
+    blocks.walls=building_walls(blocks,city)
     spaces.quays=make_quays(spaces)
     info('Quay cells',len(spaces.quays))
     info('Built form',city.counts['mesh'],city.counts['extrusion'])
@@ -197,6 +204,10 @@ def build(limit=None):
         city.counts['plants']+=entry['plants']
         if len(meta['cells'])%100==0:
             info(len(meta['cells']),'cells',round(total/1e6,2),'MB')
+    from .contact import Clearance, compile_contact
+    paths['contact']=compile_contact(paths, Clearance(paths, meta['cells'], city.ways, city.streets))
+    pack(OUT/'paths.rc',paths)
+    info('Suspension sites',len(paths['contact']))
     horizon(spaces,blocks,crowns)
     meta['counts']=dict(city.counts)
     write(OUT/'city.json',compact(meta))

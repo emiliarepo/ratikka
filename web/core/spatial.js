@@ -1,3 +1,4 @@
+import {occupied,sweep,maxStep} from './walls.js'
 import {indexMesh} from './triangles.js'
 import {yliopistoSurface} from './vuorikatu.js'
 import {decodeEdges} from '../edges/index.js'
@@ -167,20 +168,37 @@ export class Ground{
     const tile=this.tiles.get(key)
     if(!tile)return {x,z,y:-2,id:255,blocked:true,missing:this.keys.has(key),tile:key,kind:'water'}
     const p=localSurface(tile,x,z)
+    if(tile.walls)p.blocked=occupied(tile,x,z)
+    if(this.halli?.blocks(x,z))p.blocked=true
     const wet=p.y<this.meta.sea+.048||p.id===255
     return yliopistoSurface({...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked})
   }
-  move(p,dx,dz){
-    const target=this.surface(p.x+dx,p.z+dz,p.y)
-    if(target.blocked||Math.abs(target.y-p.y)>Math.max(.41,Math.hypot(dx,dz)*.95))return false
-    p.x=target.x;p.z=target.z;p.y=target.y
+  // Map probes require an exact move. Only steering may slide on contact.
+  move(p,dx,dz,slide=false){
+    const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/maxStep))
+    if(!Number.isFinite(count))return false
+    dx/=count;dz/=count
+    let {x,y,z}=p
+    for(let i=0;i<count;i++){
+      const tile=this.tiles.get(cellKey(x,z))
+      let target=this.surface(x+dx,z+dz,y)
+      // Independent decks and piers own their barriers on the selected level.
+      if(tile?.walls&&!target.object&&target.kind!=='pier'){
+        const q=sweep(tile,x,z,dx,dz,slide)
+        if(!q)return false
+        if(q.x!==target.x||q.z!==target.z)target=this.surface(q.x,q.z,y)
+      }
+      if(target.blocked||Math.abs(target.y-y)>.41)return false
+      x=target.x;y=target.y;z=target.z
+    }
+    p.x=x;p.z=z;p.y=y
     return true
   }
   spawn(x,z,radius=35){
     for(let i=0;i<radius*radius*8;i++){
       const a=i*2.39996323,r=Math.sqrt(i*.125)
       const p=this.surface(x+r*Math.cos(a),z+r*Math.sin(a))
-      if(!p.blocked && p.kind!=='tracks'&&p.kind!=='track')return {x:p.x,y:p.y,z:p.z}
+      if(!p.blocked && p.kind!=='tracks'&&p.kind!=='track'&&p.kind!=='ballast')return {x:p.x,y:p.y,z:p.z}
     }
     return null
   }

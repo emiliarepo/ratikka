@@ -1,3 +1,4 @@
+import {deckFinish,studyWeather} from './finish.js'
 import {Group, MeshStandardMaterial, DoubleSide} from 'three'
 import {batch, texture, frame} from './mesh.js'
 import {deck} from './deck.js'
@@ -5,17 +6,18 @@ import {supports} from './supports.js'
 import {tower} from './tower.js'
 export {section} from './profile.js'
 
-export function createBridges(bridges) {
+export function createBridges(bridges,weather) {
+  const u=weather?.u??studyWeather()
   const group=new Group()
   group.name='Line 12 bridges'
   const material=options=>new MeshStandardMaterial({
     vertexColors:true,side:DoubleSide,roughness:.82,...options
   })
   const glow=texture('glow')
-  const paving=kind=>material({map:texture(kind),lightMap:glow,lightMapIntensity:0})
+  const paving=kind=>deckFinish(material({lightMap:glow,lightMapIntensity:0}),kind,u)
   const materials={
-    plain:material(), grain:paving('grain'),
-    pave:paving('pave'),stone:material({map:texture('stone')}),
+    plain:material(), grain:paving('GRAIN'), pitka:paving('PITKA'),
+    pave:paving('PAVERS'),stone:material({map:texture('stone')}),
     fins:material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
     tower:material({emissive:0xffcc98,emissiveMap:texture('wash'),emissiveIntensity:0}),
     pier:material({emissive:0xffe6c1,emissiveIntensity:0}),
@@ -23,14 +25,16 @@ export function createBridges(bridges) {
     lamp:material({emissive:0xffcd85,emissiveIntensity:0})
   }
   for(const b of bridges){
-    const m=batch(b.name,group,materials,frame(b,b.pylon||0)(0))
+    const finish=b.kind==='granite'?{...materials,grain:materials.pitka}:materials
+    const m=batch(b.name,group,finish,frame(b,b.pylon||0)(0))
     deck(b,m)
     supports(b,m)
     if(b.kind==='cable')tower(b,m)
     m.finish()
   }
-  function update({time=0,night=0}={}){
-    materials.grain.lightMapIntensity=materials.pave.lightMapIntensity=night*1.65
+  function update({time=0,night=0,weather:sky}={}){
+    if(!weather){u.t.value=time;u.rain.value=sky==='rain'?1:0}
+    materials.pitka.lightMapIntensity=materials.grain.lightMapIntensity=materials.pave.lightMapIntensity=night*1.65
     materials.pier.emissiveIntensity=night*.059
     materials.lamp.emissiveIntensity=night*1.36
     materials.tower.emissiveIntensity=night*.54
@@ -41,6 +45,7 @@ export function createBridges(bridges) {
     for(const child of group.children)child.geometry.dispose()
     group.clear()
     glow.dispose()
+    if(!weather)u.grains.value.dispose()
     for(const mat of Object.values(materials)){mat.map?.dispose();mat.emissiveMap?.dispose();mat.dispose()}
   }
   return {group,update,dispose}

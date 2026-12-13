@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Batch,group,xyz,paint,porcelain,linePose} from './mesh.js'
+import {crosswalks} from '../suojatie/index.js'
 import {sideRails} from '../pointwork/index.js'
 import {localSurface} from '../core/spatial.js'
 import {clamp,mix,mod} from '../core/route.js'
@@ -97,13 +98,14 @@ export function streetScene(tile,level){
         [...xyz(p,1.035,7.89),15,123,1,.88,.68])
     }
     else if(type==='signal')signal(p,props,lanterns)
-    else if(type==='zebra')stripes(p,paint,size,tile)
+    else if(type==='zebra'&&!tile.crosswalks)stripes(p,paint,size,tile)
     else if(level===0){
       if(type==='seat')seat(p,props)
       if(type==='rack')rack(p,props)
       if(type==='bin')bin(p,props)
     }
   }
+  if(tile.crosswalks)crosswalks(tile,level,paint)
   props.add(root,pore,'street furniture',level===0)
   lanterns.add(root,lamp,'lamp heads')
   paint.add(root,stripe,'crosswalks')

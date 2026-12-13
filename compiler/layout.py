@@ -272,6 +272,8 @@ class City:
             f.p.update(material=mat,priority=18 if mat==CURB else 13 if top=='Kevyt liikenne' else
                        14 if top=='Ajorata' else 12,road=top=='Ajorata',path=top=='Kevyt liikenne')
             out.append(f)
+        from .railcross import resolve
+        out.extend(resolve(self))
         for rock in self.land.skerries:
             out.append(Feature(rock.id,rock.g,dict(material=ROCK,priority=1)))
         for f in self.ways:
@@ -280,6 +282,8 @@ class City:
             surface = osm_surface(f)
             if surface and not surface.g.is_empty:
                 out.append(surface)
+        from .ajotie import throats
+        out.extend(throats(self))
         return Layer(out)
 
     def collect_buildings(self):

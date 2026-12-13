@@ -1,4 +1,5 @@
 // Service time, roles and vehicle ownership are independent of input and rendering.
+import {Separation,drive,spacing} from './separation.js'
 import {stepWalker} from './stride.js'
 import {Cab,FixedClock} from './drive.js'
 import {clamp,mod} from './route.js'
@@ -30,6 +31,7 @@ export class Session{
     this.ground=ground
     this.rate=1
     this.clock=66276
+    this.separation=new Separation(table,this.clock)
     this.elapsed=0
     this.fixed=new FixedClock()
     this.key='12-0'
@@ -71,12 +73,15 @@ export class Session{
     const s=this.train.s
     return !this.walking&&!this.ride?.run.next&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
   }
-  start({mode,key,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3}){
+  start({mode,key,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,queue}){
     if(!this.routes[key]||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
     index=clamp(index|0,0,route.stops.length-(mode==='ride'?2:1))
+    // A map jump to a live tram keeps that session's delayed chart.
+    if(!queue&&rideId&&time===this.clock)queue=this.separation.save()
     this.key=key
     this.clock=Number.isFinite(time)?time:helsinkiTime()
+    this.separation=new Separation(this.table,this.clock,queue)
     this.rate=1
     this.fixed=new FixedClock()
     this.meters=meters
@@ -99,7 +104,11 @@ export class Session{
       if(!manual){
         this.train.stop=route.atStop(this.train.s)
         this.train.doorSide=route.stops[this.train.stop]?.side??1
-        const adjacent=this.table.at(this.clock).find(entry=>entry.key===key&&Math.abs(entry.s-this.train.s)<60)
+        // A fresh start takes ownership of an occupied berth, including
+        // a stopped departure chart at the very same terminal platform.
+        const next=this.table.turns?.[key]?.to
+        const adjacent=this.table.at(this.clock).find(entry=>entry.key===key?
+          Math.abs(entry.s-this.train.s)<spacing:entry.key===next&&entry.stop===0&&route.last-this.train.s<6.5)
         this.displaced=adjacent?.uid??null
       }
     }else if(mode==='ride'){
@@ -119,6 +128,7 @@ export class Session{
     this.refresh()
   }
   follow(entry,view){
+    if(this.clock!==this.separation.time)this.separation=new Separation(this.table,this.clock)
     this.mode='ride'
     this.view=view
     this.key=entry.key
@@ -133,13 +143,15 @@ export class Session{
   }
   sample(){
     const {offset}=this.ride
-    const local=this.clock-offset
+    const held=this.separation.held.get(this.controlled)
+    const local=held?.local??this.clock-offset
     const run=this.table.current?.(this.ride.run,local)??this.ride.run
     if(run!==this.ride.run){
       this.key=run.key
       this.ride={key:run.key,uid:run.uid,run,offset}
     }
     const state=this.table.charts[run.key].sample(run,local)
+    if(held){state.speed=held.speed;state.acceleration=held.acceleration}
     state.flip=run.flip??false
     // Let riders look around and get off a terminating car even after its
     // service has left the board. The clock stays live.
@@ -153,11 +165,11 @@ export class Session{
     return state
   }
   refresh(){
-    this.traffic=this.table.at(this.clock)
-    if(this.displaced)this.traffic=this.traffic.filter(e=>e.uid!==this.displaced)
+    const own=this.mode==='drive'?{key:this.key,s:this.train.s}:
+      this.parked?{key:this.parked.key,s:this.parked.cab.s}:null
+    this.traffic=this.separation.at(this.clock,own,this.displaced)
     if(this.parked){
       const p=this.parked
-      this.traffic=this.traffic.filter(e=>e.key!==p.key||Math.abs(e.s-p.cab.s)>37)
       this.traffic.push({...p.cab,key:p.key,parked:true,uid:'own',run:{start:0},number:p.number})
     }
   }
@@ -288,11 +300,13 @@ export class Session{
     this.elapsed+=dt
     if(this.mode==='ride'){
       this.clock+=dt
+      this.refresh()
       this.train=this.sample()
+      return
     }else{
       this.fixed.add(dt,step=>{
         this.clock+=step
-        if(this.mode==='drive')this.train.step(step,input)
+        if(this.mode==='drive')drive(this.train,step,input,this.traffic,this.separation.project)
         else {
           this.stride(step,input)
           this.parked?.cab.step(step)
@@ -304,7 +318,7 @@ export class Session{
   save(){
     const {key,mode,view,clock,number,train,walker,displaced,ride,parked,meters}=this
     if(mode==='menu')return null
-    return {v:1,key,mode,view,seat:this.seat,time:clock,number,s:train.s,point:walker?{...walker}:null,
+    return {v:1,queue:this.separation.save(),key,mode,view,seat:this.seat,time:clock,number,s:train.s,point:walker?{...walker}:null,
       manual:mode==='drive'?train.save():null,rideId:ride?.uid,offset:ride?.offset,displaced,
       parked:parked?{key:parked.key,number:parked.number,cab:parked.cab.save()}:null,meters}
   }

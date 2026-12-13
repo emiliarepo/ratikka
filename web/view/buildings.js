@@ -1,12 +1,9 @@
-import {replacedIds as tori} from '../landmarks/tori/index.js'
-import {replacedIds as ateneum} from '../landmarks/ateneum/index.js'
+import {replacements as builtSites} from '../landmarks/replacements.js'
+import {occupiedBays} from '../solid/fronts.js'
 import {alignSashes,sashFlag} from '../kivitalo/survey.js'
-import {replacedIds as metro} from '../core/vuorikatu.js'
 import * as T from 'three'
 import {clamp} from '../core/route.js'
 import {distantCity} from './distant.js'
-import {replacedIds as ympyra} from '../landmarks/ympyra/index.js'
-import {replacedIds} from '../landmarks/skyline/index.js'
 
 const palette={
   small:      [0x9e9783,0xafaba0,0x897462,0x777d78],
@@ -60,14 +57,14 @@ function metal(b){
 
 const vary=`
   varying vec4 vField;
-  varying vec4 vType;
+  flat varying vec4 vType;
   varying vec3 vSurface, vRealNormal;
 `
 const head=vary+`
   uniform sampler2D grains;
   uniform vec3 skyMid,cloudShade,skyTop,sunlight,sunDir;
   uniform float t,night,rain,snow,sunBright;
-  float hash(vec2 p){return texture2D(grains,(floor(p)+.5)/256.,-6.).r;}
+  float hash(vec2 p){return texelFetch(grains,ivec2(mod(floor(p),256.)),0).r;}
   float noise(vec2 p){return texture2D(grains,p/256.).x;}
   float line(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,d);}
   vec3 windows(vec3 wall,out vec3 glow){
@@ -84,7 +81,8 @@ const head=vary+`
     bool newbuild=style>=9.;
     bool tower=office||newbuild;
     bool shop=ground&&vField.w>1.5&&(historic||funz||office||style==9.);
-    bool brick=vType.z>.5;
+    int flags=int(vType.z);
+    bool brick=(flags&1)!=0;
     bool balcony=(style==8.||style==9.||style==10.)&&!ground&&mod(floor(vField.x)+seed,3.)<.1;
     vec2 wp=vField.xy;
     vec2 dd=max(fwidth(wp)*.68,vec2(.0002));
@@ -106,6 +104,18 @@ const head=vary+`
     float footing=smoothstep(.0,.54,wp.y);
     wall*=mix(.48,1.,smoothstep(-.05,.34,wp.y));
     wall*=.96+.086*noise(vSurface.xz*.19+vSurface.y*.11);
+    // Continuous folded sheet on the Brynhildankuja garage. Window bays
+    // otherwise restart on each small facet of the surveyed cylinder.
+    if(vType.z<-.5){
+      glow=vec3(0.);
+      vec2 rib=vSurface.xz*4.;
+      vec2 wave=cos(6.2831853*rib)*(1.-smoothstep(vec2(.20),vec2(.52),fwidth(rib)));
+      float fold=dot(wave,n.zx*n.zx);
+      float seam=line(abs(y-.08),.018,dd.y);
+      float vent=line(abs(y-.76),.105,dd.y);
+      float light=.89+.11*fold-.24*seam-.36*vent;
+      return wall*light*mix(vec3(.58,.61,.64),vec3(.86,.95,1.),smoothstep(.10,.18,wp.y));
+    }
     if(wp.y<.21&&!office){
       vec3 plinth=mix(wall,vec3(.236,.209,.179),.65);
       vec2 block=vec2(wp.x*2.35,wp.y*6.5+.22);
@@ -119,7 +129,8 @@ const head=vary+`
       tile.x+=.5*mod(floor(tile.y),2.);
       vec2 d=min(1.-fract(tile),fract(tile));
       float grout=1.-smoothstep(.01,.079,min(d.x*2.4,d.y));
-      wall*=mix(1.,.82+.37*hash(tile)+.33*grout,close*(1.-smoothstep(.005,.04,dd.y)));
+      grout=mix(grout,.12,smoothstep(.003,.019,max(dd.x,dd.y)));
+      wall*=mix(1.,.82+.37*hash(tile)+.33*grout,close*(1.-smoothstep(.005,.04,max(dd.x,dd.y))));
     }else if(wood){
       wall*=1.-.21*close*line(abs(fract(wp.x*12.)-.5),.05,dd.x*5.);
     }else if(!newbuild&&(historic||civic||funz)){
@@ -133,7 +144,7 @@ const head=vary+`
       wall*=1.-.22*line(abs(headRoom-.145),.032,dd.y);
       if(historic||civic){
         float crown=line(abs(headRoom-.079),.044,dd.y);
-        float dental=step(.51,fract(uv.x*6.));
+        float dental=mix(step(.51,fract(uv.x*6.)),.49,smoothstep(.02,.09,dd.x));
         wall*=1.+crown*(.15+.22*dental);
       }
     }else if(style>=8.&&style<11.){
@@ -142,6 +153,8 @@ const head=vary+`
     }
     glow=vec3(0.);
     if(style==.0||wp.y<0.||wp.y>=floorNo||vField.w<.91||headRoom<.05)return wall;
+    if(ground&&flags>1&&cell.x>=0.&&cell.x<23.&&
+       (flags&(2<<int(cell.x)))!=0)return wall;
     float halfW=shop?.417:office?.441:works?.348:historic?.244:funz?.301:tower?.319:wood?.242:civic?.258:.284;
     float sill=shop?.103:balcony?.13:works?.40:office?.205:.225;
     float lintel=shop?.85:civic?.812:jugend?.824:historic?.777:office?.871:.766;
@@ -236,6 +249,7 @@ const finish=`
   }else{
     vec2 uvRoof=vSurface.xz;
     float fade=1.-smoothstep(75.,255.,length(cameraPosition-vSurface));
+    fade*=1.-smoothstep(.015,.14,fwidth(uvRoof.x*.91+uvRoof.y*.22));
     float courses=abs(fract((uvRoof.x*.91+uvRoof.y*.22)*1.83)-.5);
     float rivet=1.-smoothstep(.002,.035,courses);
     diffuseColor.rgb*=mix(.90,1.08,noise(uvRoof*.62))*(1.-.17*rivet*fade);
@@ -247,7 +261,7 @@ const finish=`
 
 function material(weather){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'helsinki-facade-1'
+  mat.customProgramCacheKey=()=> 'helsinki-facade-2'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,weather.u)
     shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -262,8 +276,8 @@ function material(weather){
   return mat
 }
 
-const isSpecial=b=>replacedIds.includes(b.id)||ympyra.includes(b.id)||metro.includes(b.id)||ateneum.includes(b.id)||tori.includes(b.id)||b.landmark==='paanu'
-function fillBuilding(b,cx,cz,dst,slot){
+const isSpecial=b=>builtSites.has(b.id)||b.landmark==='paanu'
+function fillBuilding(b,cx,cz,dst,slot,rows){
   const sash=sashFlag(b)
   const a=b.tri
   const base=b.base
@@ -296,7 +310,7 @@ function fillBuilding(b,cx,cz,dst,slot){
       const key=theta*100000+Math.round((a[q]*horizontal+a[q+2]*vertical)/58)
       plane=planes.get(key)
       if(!plane){
-        plane={dx:vertical,dz:-horizontal,lo:1e8,hi:-1e8,bottom:1e8,top:-1e8}
+        plane={x:a[q]*.01,z:a[q+2]*.01,dx:vertical,dz:-horizontal,lo:1e8,hi:-1e8,bottom:1e8,top:-1e8}
         planes.set(key,plane)
       }
       for(let j=0;j<9;j+=3){
@@ -314,6 +328,7 @@ function fillBuilding(b,cx,cz,dst,slot){
     const width=p.hi-p.lo
     if(width>longest&&p.top>base+estimated*.63){longest=width;highest=p.top}
     p.spans=width<1.36?0:Math.max(1,Math.round(width/bay))
+    p.occupied=occupiedBays(p,rows,cx,cz)
   }
   const storeys=clamp((highest-base)/num,stories*.9,stories*1.11)
   const levels=clamp(Math.round((highest-base)/storeys),1,60)
@@ -337,7 +352,7 @@ function fillBuilding(b,cx,cz,dst,slot){
         dst.type[it+3]=sash*(width/(p.spans||1)<2.06?-1:1)
       }
       dst.type[it]=p?typ:-1
-      dst.type[it+1]=random;dst.type[it+2]=brick?1:0
+      dst.type[it+1]=random;dst.type[it+2]=b.ratu===66515?-2:(brick?1:0)+2*(p?.occupied||0)
       slot++
     }
   }
@@ -354,7 +369,7 @@ export function buildingKit(weather){
     const dst={pos:new Float32Array(count*3),rgb:new Float32Array(count*3),norm:new Float32Array(count*3),
       field:new Float32Array(count*4),type:new Float32Array(count*4)}
     let i=0
-    for(const b of blocks)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i)
+    for(const b of blocks)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,kit.fronts?.[b.id])
     const g=new T.BufferGeometry()
     for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]])
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
@@ -364,7 +379,8 @@ export function buildingKit(weather){
     mesh.userData.dispose=()=>g.dispose()
     return mesh
   }
-  return {build,plaster}
+  const kit={build,plaster}
+  return kit
 }
 
 export const makeHorizon=(data,weather,flora)=>distantCity(data,weather,flora,swatch,metal)

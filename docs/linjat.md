@@ -1,6 +1,6 @@
 # Line selection
 
-Local design and integration work, 14 December 2026. No public release.
+In public version 3, 14 December 2026.
 
 The owner found line selection hard to discover. In Drive, Ride along, Explore on foot and City map, the line buttons and All lines stay above scrolling content. The amber ring identifies the selected playable line. The headsign shows the origin and destination. Reverse changes direction when a matching service exists. The first three playable lines get shortcuts, with the current line always included. All lines offers every direction and a network overview.
 

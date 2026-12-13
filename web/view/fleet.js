@@ -94,19 +94,14 @@ export class Fleet{
     const here=camera.position
     const using=new Set()
     this.visible=[]
-    const playerRoute=this.player.route
-    const carPos=inCar?playerRoute.pose(game.train.s):null
+    // Traffic owns physical separation. Comparing the centres in a straight
+    // tangent frame loses an entire adjacent tram around tight bends.
     for(const entry of game.traffic){
       if(entry.uid===game.controlled||entry.uid===game.displaced)continue
       const route=this.routes[entry.key]
       const pos=route.pose(entry.s)
       const dist=(pos.x-here.x)**2+(pos.z-here.z)**2
       if(dist>753*753)continue
-      if(inCar&&Math.abs(pos.y-carPos.y)<4){
-        const x=pos.x-carPos.x,z=pos.z-carPos.z
-        const along=x*carPos.tx+z*carPos.tz,across=z*carPos.tx-x*carPos.tz
-        if(Math.abs(along)<36&&Math.abs(across)<2.57)continue
-      }
       const detail=dist<100*100&&game.mode==='walk'?'high':'low'
       const key=detail+'/'+(entry.number??numberFor(entry))
       let cars=this.pool.get(key)

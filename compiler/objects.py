@@ -8,6 +8,8 @@ from shapely import Polygon
 
 from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
+from .facades import consolidate
+from .leikkaus import collapsed, replacement
 
 CUSTOM = {73877:'paanu',73878:'paanu',324:'station',401:'ateneum',310:'teatteri'}
 
@@ -94,6 +96,7 @@ class Buildings:
         tri = tri[:,:,[0,2,1]]*[1,1,-1]
         for feature in city.buildings:
             self.add(feature,tri)
+        city.counts["buildingFaces"] += consolidate(self.by_tile,self.skyline)
 
     def add(self,f,tri):
         x,z=f.g.centroid.coords[0]
@@ -106,6 +109,16 @@ class Buildings:
             from .secondary import SAUNA, sauna_mesh
             if f.id==SAUNA:
                 mesh=sauna_mesh(f,mesh)
+            elif collapsed(f.g,mesh):
+                fine = replacement(f)
+                if fine is None:
+                    self.city.issue(f,'collapsedFallback','Using registry walls until finer LoD2 is available')
+                    low,high = mesh[:,:,1].min(),mesh[:,:,1].max()
+                    mesh = np.concatenate([prism(p,low,high) for p in polygons(g)])
+                    n = 0
+                else:
+                    self.city.issue(f,'refinedShell','Replaced collapsed shell with finer municipal LoD2')
+                    mesh = fine
             base = float(mesh[:,:,1].min())
             top = float(mesh[:,:,1].max())
         else:

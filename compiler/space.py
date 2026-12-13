@@ -64,11 +64,16 @@ class Space:
         self.ground = paint(street_entries(city), GRID, VERTICES)
         from .secondary import sauna_base
         self.blocks = stencil([sauna_base(f) for f in city.buildings]).astype(bool)
+        from .kaisa import exclude
+        exclude(self.blocks)
         self.solid = stencil([f.g.buffer(2.8) for f in city.tracks] + [f.g.buffer(.45) for f in city.platforms]
                              + [f.g for f in city.bridges] + [f.g for f in city.crossings]).astype(bool)
         self.solid |= self.blocks | city.land.water
         self.forbid = binary_dilation(self.solid,iterations=1)
         self.forbid |= np.isin(self.ground,[ROAD,CAST_ROAD,CYCLE,ASPHALT_CYCLE,ROADSETTS,STOP,TRAM])
+        # Grass pavers remain transport infrastructure, including the margins.
+        if len(city.grass_beds):
+            self.forbid |= stencil([f.g for f in city.grass_beds]).astype(bool)
         # Include the railways under the railway station where they are mapped.
         lines = [w.g for w in city.ways if w.get('railway') in ('rail','narrow_gauge') and main_surface(w)]
         if lines:
@@ -83,7 +88,11 @@ class Space:
             if f.get('bridge') or f.get('tunnel') or f.get('operating'):
                 continue
             g = f.g.simplify(.035).buffer(1.47,quad_segs=3)
-            beds.append(Feature(f.id,g,dict(material=TRAM)))
+            # YLRE grass pavers have surveyed edges at each paved crossing.
+            if self.city.grass_beds.touches(g):
+                g = g.difference(self.city.grass_beds.union(g))
+            if not g.is_empty:
+                beds.append(Feature(f.id,g,dict(material=TRAM)))
         return Layer(beds)
 
     def textures(self,i,k,factor):
@@ -100,10 +109,6 @@ class Space:
             ground=paint(features,(n,n),transform)
         beds = burned([(f.g,f.get('material')) for f in self.trackbeds.near(area)],(n,n),transform)
         ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD])),TRAM,ground)
-        if not (x+T<1800 or x>2800 or z+T<-920 or z>-570):
-            # Green track slab on the island in the design. Keep the crossings.
-            green = (beds>0)&(np.arange(n)[None,:]/factor+x>2080)&(np.arange(n)[None,:]/factor+x<2640)
-            ground[green] = GRASS
         return ground.astype(np.uint8)
 
     def generate_trees(self):
@@ -204,30 +209,22 @@ class Space:
             if not f.g.within(BOUND):
                 continue
             x,z = f.g.x,f.g.y
-            if (f.get('highway')=='crossing' and f.get('crossing')!='unmarked'):
-                street = road.nearest(f.g)
-                if f.g.distance(street.g)>1.2 or not main_surface(f):
+            kind = {'street_lamp':'light','traffic_signals':'signal'}.get(f.get('highway'))
+            kind = kind or {'bench':'seat','waste_basket':'bin','bicycle_parking':'rack'}.get(f.get('amenity'))
+            if not kind or self.forbid[round(z)-Z0,round(x)-X0]:
+                continue
+            if self.city.buildings.touches(f.g,.55) or self.city.platforms.touches(f.g,1.25):
+                continue
+            if self.greens.touches(f.g,.85):
+                continue
+            route = (walk if kind in ('seat','bin','rack') else road).nearest(f.g)
+            size = 1.
+            if kind=='seat':
+                # A blocked seat is suppressed rather than projected onto an
+                # arbitrary path. Keep a pedestrian route through wide plazas.
+                if walk.touches(f.g,1.45) or road.touches(f.g,2.4):
+                    self.city.counts['removed_seat']+=1
                     continue
-                kind='zebra'
-                size = width(street,street.get('highway'))
-                route=street
-            else:
-                kind = {'street_lamp':'light','traffic_signals':'signal'}.get(f.get('highway'))
-                kind = kind or {'bench':'seat','waste_basket':'bin','bicycle_parking':'rack'}.get(f.get('amenity'))
-                if not kind or self.forbid[round(z)-Z0,round(x)-X0]:
-                    continue
-                if self.city.buildings.touches(f.g,.55) or self.city.platforms.touches(f.g,1.25):
-                    continue
-                if self.greens.touches(f.g,.85):
-                    continue
-                route = (walk if kind in ('seat','bin','rack') else road).nearest(f.g)
-                size = 1.
-                if kind=='seat':
-                    # A blocked seat is suppressed rather than projected onto an
-                    # arbitrary path. Keep a pedestrian route through wide plazas.
-                    if walk.touches(f.g,1.45) or road.touches(f.g,2.4):
-                        self.city.counts['removed_seat']+=1
-                        continue
             s = route.g.project(f.g)
             a,b = points_at(route.g,[s-1.6,s+1.6])
             dx,dz=b-a
@@ -246,8 +243,9 @@ class Space:
             self.props[tile_key(x,z)].append([kind,round(x,2),round(float(y),2),round(z,2),
                                                  round(yaw,3),round(size,2),f.id])
             self.city.counts[kind]+=1
-            if kind!='zebra':
-                tracked.append(Feature(f.id,f.g,{'kind':kind}))
+            tracked.append(Feature(f.id,f.g,{'kind':kind}))
+        from .suojatie import resolve
+        self.crosswalks = resolve(self.city,self.props)
         self.furniture = Layer(tracked)
 
     def traffic(self):

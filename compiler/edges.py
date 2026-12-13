@@ -7,7 +7,7 @@ from scipy.ndimage import distance_transform_edt
 from shapely import box
 
 from .geo import T
-from .layout import ROAD, ROADSETTS, PAVE, STONE, SETT, CURB, CYCLE, TRAM, GRASS, ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD
+from .layout import ROAD, ROADSETTS, PAVE, STONE, SETT, CURB, CYCLE, TRAM, ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD
 from .objects import encode
 from .space import burned, paint
 
@@ -31,10 +31,6 @@ def _scan(space, x, z, factor, n, vertical):
         keep = np.ones(256,dtype=bool)
         keep[[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_WALK,ASPHALT_CYCLE,CAST_ROAD]] = False
         data[(bed>0) & keep[data]] = TRAM
-        # Same column convention as Space.textures' island override.
-        if not (x+T<1800 or x>2800 or z+T<-920 or z>-570):
-            xx = (np.arange(n*sx)//sx-1)/factor+x
-            data[(bed>0)&(xx>2080)&(xx<2640)] = GRASS
     return data.T if vertical else data
 
 

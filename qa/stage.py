@@ -8,6 +8,10 @@ PAGE="""<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">
 <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js"}}</script>
 <body></body>"""
 CAMERAS={
+ 'halli':([286,4.457,-1038],[283,4.6,-1046],56,12,'summer','clear'),
+ 'hallinpiha':([295,4.277,-1075],[297,7,-1129],45,12,'summer','clear'),
+ 'halliportal':([269,4.197,-1148],[273,8,-1131],58,11.8,'summer','clear'),
+ 'halliilta':([243,4.657,-1109],[273,8,-1125],46,22.5,'summer','clear'),
  'metro':([78,8,-175],[88,10,-157],65,16.2,'summer','clouds'),
  'portaikko':([87,8,-166],[87,8.5,-155],64,16.2,'summer','clouds'),
  'ylin':([91,11.95,-149],[87,8,-167],69,16.2,'summer','clouds'),
