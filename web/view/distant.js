@@ -4,7 +4,7 @@ import {bytes,SIZE} from '../core/spatial.js'
 
 // These shells are needed on cold starts and after a model leaves view.
 // A loaded model can outlive its active tile by more than a kilometre.
-const replacements=new Map([['b740009',310],['b739621',324],
+const replacements=new Map([
   ['b881279','paanu'],['b881280','paanu'],['b831889','pier']])
 
 // Carry the surveyed roof profile all the way to the fog, and use the same
@@ -122,8 +122,6 @@ export function distantCity(data,weather,flora,swatch,metal){
           mesh.visible=!city.zoo?.group.visible&&(row.enabled||city.active.has(row.key))
         }else if(model==='pier'){
           mesh.visible=row.enabled&&!city.piers
-        }else{
-          mesh.visible=row.enabled&&!city.surveys.some(s=>s.userData.ratu===model&&s.visible)
         }
       }
     },

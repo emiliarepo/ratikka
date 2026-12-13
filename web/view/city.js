@@ -5,9 +5,9 @@ import {createAteneum} from '../landmarks/ateneum/index.js'
 import {createTori} from '../landmarks/tori/index.js'
 import {createYliopisto} from '../landmarks/yliopisto/index.js'
 import * as T from 'three'
-import {GLTFLoader} from '../vendor/examples/jsm/loaders/GLTFLoader.js'
+import {createTerminus} from '../landmarks/terminus.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface} from '../core/spatial.js'
-import {TileReader,asset} from '../core/files.js'
+import {TileReader} from '../core/files.js'
 import {terrainKit} from './terrain.js'
 import {buildingKit,makeHorizon} from './buildings.js'
 import {otherBridges} from '../decks/index.js'
@@ -61,12 +61,14 @@ export class CityView {
     this.university=createYliopisto()
     if(paths.kaisa)this.university.group.add(kaisaMesh(paths.kaisa))
     this.square=[createAteneum(),createTori()]
+    this.terminus=createTerminus(paths.yard,quality)
+    this.ground.terminus=this.terminus
     this.layers={}
     for(const key of ['terrain','buildings','landmarks','trees','bridges','objects'])this.layers[key]=layer(scene,key)
     this.layers.terrain.add(this.terrain.distant)
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
-    this.layers.landmarks.add(this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
+    this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     if(this.piers)this.layers.bridges.add(this.piers.group)
     this.quality=quality
@@ -80,12 +82,9 @@ export class CityView {
     if(this.piers)this.suppressed.add('b831889')
     this.raw=new Map()
     this.origin={x:1e7,z:1e7}
-    this.surveys=[]
     this.changed=0
     this.generation=0
     this.budget={tiles:0,texture:0,peak:0}
-    this.loader=new GLTFLoader()
-    this.glb=null
     this.zoom=1
     this.force=false
     this.stepCount=0
@@ -93,55 +92,6 @@ export class CityView {
     this.customTile=null
   }
 
-  loadMonuments(){
-    if(this.glb)return this.glb
-    return this.glb=Promise.all(Object.entries(this.meta.models).map(async([ratu,[x,z]])=>{
-      if(ratu==='401')return
-      try{
-        const {scene}=await this.loader.loadAsync(asset('landmarks/'+ratu+'.glb').href)
-        scene.position.set(x,0,z)
-        scene.name='Helsinki 3D • '+ratu
-        scene.traverse(o=>{
-          if(!o.isMesh)return
-          const a=o.material
-          const photo=!!a.map
-          const m=new T.MeshLambertMaterial({map:a.map,color:photo?0xffffff:0x888987,side:T.DoubleSide})
-          if(photo){
-            m.map.anisotropy=4
-            m.customProgramCacheKey=()=> 'survey-1'
-            m.onBeforeCompile=shader=>{
-              shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-                #include <map_fragment>
-                // Soften the shadow cast into the municipal photograph while
-                // preserving cornices, granite joints and copper roof detail.
-                vec3 rgb=max(vec3(.002),diffuseColor.rgb);
-                rgb=pow(rgb,vec3(.76))*.92;
-                float lum=dot(rgb,vec3(.30,.57,.13));
-                diffuseColor.rgb=mix(vec3(lum),rgb,.85)*vec3(1.05,1.,.945);
-              `)
-            }
-          }
-          a.dispose()
-          o.material=m
-          o.castShadow=o.receiveShadow=true
-        })
-        this.suppressed.add(Number(ratu))
-        scene.userData.ratu=Number(ratu)
-        this.surveys.push(scene)
-        this.layers.landmarks.add(scene)
-        for(const row of this.active.values()){
-          if(row.tile.buildings.some(b=>b.ratu===Number(ratu))){
-            remove(row.house)
-            row.house=this.buildings.build(row.tile,this.suppressed)
-            if(row.house)this.layers.buildings.add(row.house)
-          }
-        }
-        this.changed++
-      }catch(error){
-        console.warn('Using municipal massing for '+ratu,error)
-      }
-    }))
-  }
   select(x,z,tx=0,tz=0){
     this.origin={x,z}
     this.generation++
@@ -168,7 +118,6 @@ export class CityView {
     this.renderQueue=wanted.filter(r=>!this.active.has(r.key)||this.active.get(r.key).level!==r.level)
     this.loadQueue=wanted.filter(r=>!this.active.has(r.key)&&!this.loaded.has(r.key)&&!this.pending.has(r.key)&&!this.failed.has(r.key))
     this.pump()
-    if(Math.hypot(x+144,z+172)<680)this.loadMonuments()
     this.horizon.update(x,z,this.active,LODS[this.quality].coarse)
     this.terrain.cull(x,z,LODS[this.quality].coarse)
   }
@@ -268,7 +217,6 @@ export class CityView {
       if(complete===important.length)break
       await pause()
     }
-    if(Math.hypot(p.x+144,p.z+172)<450)await this.loadMonuments()
     if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
   }
   update(camera,forward,ctx){
@@ -299,7 +247,7 @@ export class CityView {
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900
       if(this.zoo.group.visible)this.zoo.update(ctx)
     }
-    for(const scene of this.surveys)scene.visible=Math.hypot(p.x+144,p.z+172)<1900
+    this.terminus.update(ctx,p)
     this.horizon.syncModels(this)
     this.stepCount++
   }

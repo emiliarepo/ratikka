@@ -1,0 +1,98 @@
+import * as T from 'three';
+
+// Flat faces with duplicated edges at material and crease boundaries.
+export function batch() {
+  const p = [],
+    c = [],
+    uv = [],
+    id = [],
+    indices = [],
+    smooth = [],
+    color = new T.Color();
+  function quad(a, b, d, e, ink, kind = 0, [x, y, w, h] = [695, 462, 0, 0], normals) {
+    const i = id.length;
+    color.set(ink);
+    for (const v of [a, b, d, e]) {
+      p.push(...v);
+      id.push(kind);
+      c.push(color.r, color.g, color.b);
+    }
+    for (const [u, v] of [
+      [x, y + h],
+      [x + w, y + h],
+      [x + w, y],
+      [x, y],
+    ])
+      uv.push(u / 1024, 1 - v / 512);
+    indices.push(i, i + 1, i + 2);
+    if (d !== e) indices.push(i, i + 2, i + 3);
+    if (normals) smooth.push([i, normals]);
+  }
+  function box(x, y, z, w, h, l, ink, kind) {
+    const v = Array.from({ length: 8 }, (_, i) => [
+      x + (i & 1 ? w : -w) / 2,
+      y + (i & 2 ? h : -h) / 2,
+      z + (i & 4 ? l : -l) / 2,
+    ]);
+    for (const [a, b, d, e] of [
+      [0, 1, 3, 2],
+      [4, 5, 7, 6],
+      [0, 2, 6, 4],
+      [1, 3, 7, 5],
+      [0, 1, 5, 4],
+      [2, 3, 7, 6],
+    ])
+      quad(v[a], v[b], v[d], v[e], ink, kind);
+  }
+  function rod(a, b, r, ink, n = 6, kind) {
+    const start = new T.Vector3(...a),
+      end = new T.Vector3(...b);
+    const axis = end.clone().sub(start).normalize();
+    const u = new T.Vector3()
+      .crossVectors(axis, Math.abs(axis.y) > 0.9 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0))
+      .normalize()
+      .multiplyScalar(r);
+    const v = u.clone().cross(axis);
+    const ring = (point, i) =>
+      point
+        .clone()
+        .addScaledVector(u, Math.cos((i * 2 * Math.PI) / n))
+        .addScaledVector(v, Math.sin((i * 2 * Math.PI) / n))
+        .toArray();
+    for (let i = 0; i < n; i++) {
+      let s = ring(start, i),
+        t = ring(end, i),
+        ss = ring(start, i + 1),
+        tt = ring(end, i + 1);
+      quad(s, t, tt, ss, ink, kind);
+      if (i > 0 && i < n - 1) quad(ring(start, 0), s, ss, ss, ink, kind);
+      if (i > 0 && i < n - 1) quad(ring(end, 0), t, tt, tt, ink, kind);
+    }
+  }
+  function build() {
+    const g = new T.BufferGeometry();
+    for (const [name, data, size] of [
+      ['position', p, 3],
+      ['color', c, 3],
+      ['uv', uv, 2],
+      ['finishId', id, 1],
+    ])
+      g.setAttribute(name, new T.Float32BufferAttribute(data, size));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    const n = g.getAttribute('normal');
+    const flat = new T.Vector3();
+    for (const [i, normals] of smooth) {
+      flat.fromBufferAttribute(n, i);
+      for (let j = 0; j < 4; j++) {
+        const v = normals[j];
+        if (flat.dot(v) < 0) v.negate();
+        n.setXYZ(i + j, v.x, v.y, v.z);
+      }
+    }
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    return g;
+  }
+  return { quad, box, rod, build };
+}

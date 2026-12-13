@@ -18,7 +18,7 @@ trap 'rm -rf "$stage"' EXIT
 contents="$stage/RATIKKA.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources/web"
 cp "$here/Info.plist" "$contents/"
-rsync -r --exclude='.*' --exclude=node_modules --exclude=__pycache__ --exclude='*.map' --exclude='*.log' --exclude=cache/ "$web/" "$contents/Resources/web/"
+rsync -r --exclude='city/landmarks' --exclude='vendor/examples' --exclude='.*' --exclude=node_modules --exclude=__pycache__ --exclude='*.map' --exclude='*.log' --exclude=cache/ "$web/" "$contents/Resources/web/"
 test -f "$contents/Resources/web/index.html"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 xcrun swiftc -O "$here/main.swift" -o "$contents/MacOS/RATIKKA"

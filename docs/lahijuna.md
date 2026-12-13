@@ -1,0 +1,43 @@
+# Sm5 at Helsinki Central
+
+Local implementation and isolated GPU checks, 13 December 2026. The station request calls for an original four-section electric unit with an economical distance version. Acceptance covers both ends, a readable destination, reversible white and red lamps, side-selective sliding doors, the roof silhouette, rail contact and six units at fewer than nine colour draws each. Yard integration, scene performance and release remain separate.
+
+## Placing the train
+
+Import `createTrain` from [the module](../web/lahijuna/index.js) in the browser. Add its `group` to the scene and call `dispose()` on removal. Each detail level shares immutable geometry until its last user goes away. One generated 1024 × 512 sheet and one Phong material per train serve all five meshes. The four moving meshes each collect six leaves travelling in the same direction on one side.
+
+```js
+const train = createTrain({ line: 'I', destination: 'Lentoasema', number: 36, detail: 1 })
+scene.add(train.group)
+train.update({ night: 0.7, time: 12, leading: true, doors: 1, side: 1 })
+```
+
+Local +Y is up. The centre of the unit is at railhead height. The B cab faces −Z and shows white when leading, the A cab faces +Z. Positive side selects +X. The first eighth of the opening fraction plugs the doors out before they slide. The caller supplies door timing, so elapsed seconds alone do nothing. Both signs retain the destination. Night controls saloon illumination and window reflections. The lamps are emissive and cast no beams.
+
+The module exports metre values for LENGTH, WIDTH, HEIGHT, FLOOR, GAUGE, DOOR_WIDTH and PANTOGRAPH_HEIGHT. DOORS gives the six signed local Z centres. Reserve 1.768 m from the centreline at mirror height and 1.705 m beside moving leaves. The platform test used a 1.78 m offset and a 0.55 m top. No track, wire, platform or collision surface is part of the asset.
+
+## Evidence and interpretation
+
+- [HSL, Sm5 trains and maintenance, slide 4](https://www.hsl.fi/sites/default/files/uploads/sm5_trains_and_maintenance_0.pdf#page=4) provides the B–C–D–A elevation and data table. The model uses the tabulated 75.200 m over couplers, 3.200 m body, 4.400 m nominal roof equipment envelope, 1.524 m gauge, 0.600 m low floor and 1.300 m clear door. The bogie wheelbases are 2.700 m powered and 2.750 m trailing. Local PDF SHA-256 `98e128141206535cadf93769562b6881a408e2ace75cc26312b93063ccf37c9b`.
+- [Stadler, Electric low-floor multiple unit FLIRT, page 2](https://junakalusto.fi/documents/sm5-flirt-brochure.pdf#page=2) gives 0.860 m powered wheels against HSL's 0.870 m. This model uses Stadler's value and 0.800 m trailing wheels. The indexed brochure was readable, but a direct download returned HTML. [Junakalusto's Finnish depot study, section 4.3](https://junakalusto.fi/documents/alustava-varikkoselvitys-raportti-2023-01-31-v1.1.pdf#page=18) identifies the fleet and its low-floor service in Helsinki.
+- Door centres at ±4.95, ±12.45 and ±27.55 m, articulated bogies at 0 and ±17.55 m and motor bogies at ±32.36 m are estimates scaled from the elevation. The 5.98 m collector height is a placement assumption. One collector folds down. Neither tracks a wire dynamically.
+- [Helsinki cab lineup](https://photrain.net/photos/photo/16628), [unit 67 at the platform](https://www.bahnbilder.de/1200/s-bahn-helsinki-vr-sm5-67-1356839.jpg) and [side and roof view](https://bahnbilder.ch/photos/original/41880.jpg) informed the sculpted shoulders, curved purple band, red face, glass, door hardware and roof vents. All geometry and print are procedural. The operator names are plain typesetting. No reference photograph, proprietary logo or extracted mesh ships with the model.
+
+## Repeating the isolated check
+
+Use the project's Three.js build with antialiasing and Neutral tone mapping at 1080 × 600, vertical FOV 42°, near 0.05 and far 300. Set the directional light to (6,7,−4) at intensity 2.86 by day or 0.22 at night. Use hemisphere fill at 1.75 or 0.68 respectively. Keep the train at the origin. Local scratch includes the camera script and captures.
+
+| View | Eye | Target | State |
+| --- | --- | --- | --- |
+| B cab | 5,2,−42 | 0,2.2,−35 | Day |
+| A cab | −4,2.2,42 | 0,2.2,35 | Day |
+| Reverse lamps | 4,2,−42 | 0,2,−35 | Night, leading false |
+| Platform | 7,2.1,−34 | 0,2,−31 | Closed |
+| Vestibule | 4.75,2,−27.5 | 1,1.8,−27.55 | Night, open +X |
+| Roof | 12,10,−22 | 0,3,−15 | Raised collector |
+| Whole unit | 30,19,−49 | 0,2,−7 | Day |
+| Approach | 11,4,−66 | 0,1.9,−28 | Detail 0 |
+
+Chromium WebGL 2 on Apple M1 Max via ANGLE Metal measured 5 draws and 24,412 triangles at detail 1, 5 draws and 10,460 triangles at detail 0. Two near and four distant units together took 30 draws and 90,664 triangles, excluding five fixture boxes. Disposal left only those five geometries and zero textures. Both levels reached Y = 0 and 5.98 and Z = ±37.6 within float precision. Attribute values were finite. State sweeps at 15 and 60 steps per second opened the requested side only. These are geometry and state checks, with no measured integrated frame times.
+
+The close pass corrected stepped paint, detached trim, hard windshield facets and blocked vestibules. The glass still uses painted seat backs and a synthetic skyline, which repeat in long side views. Vestibules stop at partitions. The distant version loses mirrors, fine roof grilles, wipers, rounded side windows and suspension detail. Inspect the contact height and moving leaf clearance again against the compiled yard.

@@ -31,3 +31,6 @@
 - Moved line and destination controls out of the map corner and into a persistent selector with a network directory. Checked desktop, portrait and landscape. Pointer release now opens pause. P resumes as well as pauses. WebKit exercised the drag fallback.
 - Released the score, new graphics, persistent line selector, GitHub link and unmuted startup in public version 3. Verified anonymous play and all 700 files of the database download.
 - Combined the crossing, building, yard-adjacent grade, curb, bridge, catenary and wall passes in 689 cells. All 1,262 seams, both strict ride sweeps, the seven repaired municipal shells, and 75 Koirasaarentie pavement samples passed. Verified 100 short moving deck frames, 12 skerry sweeps and the playable build in three desktop and touch layouts. The junction audit still flags several places for review.
+
+## 2026-12-14
+- Replaced all photographic landmarks. Added the National Theatre and Aleksis Kivi, Saarinen station, four glass vaults, terminal signs and clocks, seven stationary Sm5 units, platform travellers, the Elielinaukio bus terminal and custom Elielinaukio 5 façades. Connected the forecourt to all 19 platforms in both 15 and 60 step walking checks. Full city bake, desktop and touch journeys, signed Mac journey, 87 Node and 104 Python tests passed.

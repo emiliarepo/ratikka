@@ -8,7 +8,10 @@ import {replacedIds as ateneum} from './ateneum/index.js'
 import {replacedIds as ympyra} from './ympyra/index.js'
 import {replacedIds as halli} from './halli/index.js'
 
-export const replacements=new Set([...metro,...skyline,...tori,...ateneum,...ympyra,...halli])
+import {replacedIds as station} from './asema/index.js'
+import {replacedIds as theatre} from './teatteri/index.js'
+import {replacedIds as yard} from './yard/index.js'
+export const replacements=new Set([...station,...theatre,...yard,...metro,...skyline,...tori,...ateneum,...ympyra,...halli])
 
 export function genericParts(tile){
   if(!tile.buildings.some(b=>replacements.has(b.id)))return tile

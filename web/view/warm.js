@@ -62,19 +62,6 @@ async function scenery(city,samples,programs,rainlight){
   }
 }
 
-async function surveys(display,city){
-  await Promise.race([city.loadMonuments(),pause(600)])
-  const maps=new Set()
-  for(const survey of city.surveys)survey.traverse(o=>{
-    if(o.material?.map)maps.add(o.material.map)
-  })
-  for(const map of maps){
-    if(document.hidden)return
-    display.initTexture(map)
-    await pause()
-  }
-}
-
 export function createWarmup(display,scene,camera,city,settings,rainlight){
   const programs=new T.Group()
   let menuDone=false,driveDone=false
@@ -86,7 +73,6 @@ export function createWarmup(display,scene,camera,city,settings,rainlight){
     try{
       if(desktop){
         if(!menuDone)await scenery(city,samples,programs,rainlight)
-        if(!menu)await surveys(display,city)
       }
       if(document.hidden)return
       // An ordinary render target selects linear output without tone mapping,

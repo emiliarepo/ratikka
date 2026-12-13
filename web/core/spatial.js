@@ -1,3 +1,4 @@
+import {teatteriSurface} from '../landmarks/teatteri/ground.js'
 import {occupied,sweep,maxStep} from './walls.js'
 import {indexMesh} from './triangles.js'
 import {yliopistoSurface} from './vuorikatu.js'
@@ -163,15 +164,15 @@ export class Ground{
   }
   surface(x,z,y=NaN){
     const key=cellKey(x,z)
-    const deck=this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||this.levels.secondary(x,z,y)
+    const deck=this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||this.levels.secondary(x,z,y)
     if(deck)return {...deck,tile:key}
     const tile=this.tiles.get(key)
     if(!tile)return {x,z,y:-2,id:255,blocked:true,missing:this.keys.has(key),tile:key,kind:'water'}
     const p=localSurface(tile,x,z)
     if(tile.walls)p.blocked=occupied(tile,x,z)
-    if(this.halli?.blocks(x,z))p.blocked=true
+    if(this.halli?.blocks(x,z)||this.terminus?.blocks(x,z))p.blocked=true
     const wet=p.y<this.meta.sea+.048||p.id===255
-    return yliopistoSurface({...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked})
+    return teatteriSurface(yliopistoSurface({...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked}))
   }
   // Map probes require an exact move. Only steering may slide on contact.
   move(p,dx,dz,slide=false){

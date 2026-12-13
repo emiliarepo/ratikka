@@ -52,6 +52,8 @@ def compile_walls(by_tile, height, overrides):
 def building_walls(blocks, city):
     overrides = {f.id: outlines(sauna_base(f)) for f in city.buildings if f.id == SAUNA}
     overrides["b792319"] = ympyra()
+    from .yard import eliel_walls
+    overrides['b739969'] = eliel_walls()
     from .kaisa import add_walls
     result = compile_walls(blocks.by_tile, city.land.height, overrides)
     add_walls(result)
