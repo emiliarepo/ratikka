@@ -1,3 +1,4 @@
+import {lengths as x54} from '../interior/layout.js'
 import { fleetFor, finishesByFleet } from './livery.js';
 import * as THREE from 'three';
 import { finishes } from './finishes.js';
@@ -18,7 +19,7 @@ export function createTram({
   if (!palette) throw new RangeError('Unknown livery ' + livery);
   const classic = variant === 'Artic',
     low = detail === 'low';
-  const lengths = classic ? [8.8, 10, 8.8] : [8.8, 5.15, 6.1, 5.15, 8.8];
+  const lengths = classic ? [8.8, 10, 8.8] : x54;
   const length = classic ? 27.6 : 34;
   const group = new THREE.Group(),
     doors = [],

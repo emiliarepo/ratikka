@@ -1,0 +1,62 @@
+# Line 12 street traffic
+
+## Build and inspect
+
+Run from the root with the repository Python environment, Node 20+ and the active compiled Helsinki city. The city is read-only. Each tool accepts an optional first argument pointing to a different compiled web directory. The offline source is the Helsinki PBF acquired by the existing sources/acquire.py workflow.
+
+```sh
+.venv/bin/python sources/traffic/extract.py
+node sources/traffic/compile.mjs
+.venv/bin/python -B -m pytest -p no:cacheprovider -q sources/traffic/test_extract.py
+node sources/traffic/test.mjs
+.venv/bin/python sources/traffic/render.py
+```
+
+The default game directory is `web`. The two build stages write `.local/traffic/graph.json` and `.local/traffic/traffic.rc`. The latter is gzip JSON, version 1. Rebuild whenever the PBF, origin, paths, height grid or access rules change. The test compares the city hash and audits transition IDs and endpoint equality against the extracted graph. The last command requires Playwright Chromium with WebGL 2. It intercepts requests in memory, uses the city’s actual terrain, building, street, track and life modules, and writes centre.png, east.png and overview.png under the same ignored directory. No server, site changes or reference game are required.
+
+## Integration
+
+Load traffic.rc once through the existing fetchCity(URL) helper. Pass the parsed object, the active Ground and the dictionary of Route instances to the named export from web/traffic/index.js. Here is the per-frame split for Neighbours. Keep the existing pedestrians and waiting passengers. Remove the old tile road loop and path-based cycling when enabling the new actors.
+
+```js
+const traffic = createTraffic(data, city.ground, routes)
+// On each frame, supply the player and other trams in local metres.
+const actors = traffic.update({dt, clock: game.clock, focus: eye.position, trams, limit: 32})
+const cars = actors.filter(a => a.kind !== 'cycle')
+const riders = actors.filter(a => a.kind === 'cycle')
+life.update({time: game.clock, season, night, people: [...people, ...riders], cars})
+```
+
+- dt is elapsed simulation seconds. Use zero for pause. Clock is accepted for API compatibility. Simulation advances solely by dt, without wall-clock reseeding or midnight jumps. Construct a fresh instance on city replacement.
+- focus is {x,y,z}. trams is an array of {x,y,z,tx,tz,speed} with the centre pose, a unit horizontal tangent and speed in m/s. Include off-camera trams. The default array is empty. Limit defaults to 32. The first call seeds the fleet with the supplied routes and tram poses.
+- Output is the nearest visible actors within 215 horizontal metres, sorted by squared distance d then stable numeric id. Every actor has kind (car, bus or cycle), x, y, z, yaw in radians, speed in m/s and a braking flag after motion starts. Motor vehicles have type matching kind. Riders have pose 'cycle'. The local forward vector is (-sin(yaw), -cos(yaw)) in x,z.
+- The 10 Hz fixed-step simulation interpolates poses one tick behind. Neither culling nor tile eviction resets actors. The live surface supplies final y. Unknown, blocked or mismatched surfaces suppress a pose. Offline samples supply heights away from loaded tiles. There are no runtime network requests or renderer dependencies.
+
+## Evidence and limits
+
+The source is [BBBike Helsinki](https://download.bbbike.org/osm/bbbike/Helsinki/Helsinki.osm.pbf), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, local response last modified 2026-12-12 16:28 UTC. PBF SHA-256 is `46686832838e0abf876d372330a4d1f7749d6ccb5930363a22b33e2009f67b09`. Preserve attribution and ODbL obligations for the derived database. City surface inputs retain their own source licences. This local build is unpublished. The bundle records the live PBF hash and a SHA-256 over city.json, paths.rc and tile bytes in city cell order.
+
+OSM node IDs define topology, so touching geometries alone never create turns. Each compiled edge retains its source way w and directed node IDs a and b. Its p polyline and each next entry [destination index, connector polyline] use local [east, N2000 height, south] metres relative to the EPSG:3879 horizontal origin. The compiler tests cubic joins and lane lines at intervals up to 0.85 m against Ground, then simplifies them. Water, blocked samples, steep height discontinuities, missing coverage, platforms and unsuitable deck strips break connectivity. Only recurrent components of at least three sections and 900 m of surveyed lane length near the line survive. This is a component threshold, not a minimum individual itinerary. A seeded route planner favours through movements and avoids recently visited sections where there is a choice.
+
+This is ambient traffic. Buses follow eligible roads without a service timetable. Each direction has one representative lane chosen from directional counts, through and turn indications and bus restrictions. Widths and unmarked lanes are estimates. Construction ways, pedestrian-only links, tunnels and unsupported access are excluded. Explicit bicycle access admits shared paths. Via-node no/only turn restrictions and mode exceptions are evaluated. Via-way restrictions conservatively close entry. Reversals and turns over 135 degrees are excluded. Unmapped temporary closures, unusual conditional syntax and real traffic light phases are unresolved. Separated graph components remain separate, including gaps around Korkeasaari and the new bridges. No motor traffic is fabricated across those gaps.
+
+Vehicles check projected oriented footprints on the same level, brake for leaders, yield across conflicting approaches and check tram clearance. The tram forecast uses a straight tangent over 2.4 seconds. It cannot guarantee clearance when a tram appears inside a queue or changes course abruptly. Long-running queues can still lock at constrained junctions. The simulation does not delete or relocate blocked actors. No pedestrian collision model, steering animation, pitch or suspension is included.
+
+## Crossing control on the line 12 release
+
+A vehicle entering from rest could misjudge an approaching tram at z = 75.02 and overlap it for three updates. The simulation reserves an exit, accounts for acceleration during the crossing and checks two clear observations. The rebuilt network passed six full 12 m/s sweeps in both directions at 10, 15 and 60 Hz with zero reported tram or road contacts.
+
+## Initial fixture, 2026-12-13
+
+The 681,563-byte build contains 3,270 car sections, 570 bus sections and 4,781 cycle sections. The extraction and graph tests verified 10,578 connectors. The city input digest was `8e9732dc8374bf3d4b446cf4982f54a0839980f157e707021f59e6413d4f29b4`.
+
+The overview draws retained lanes and turn connectors, with travel arrows on longer sections. Red shows the two line 12 traces. Thin coincident lines occasionally obscure one another. The centre camera at (112, 15, −247) looks toward (142, 5, −298). It shows a white car in the right lane on Kaisaniemenkatu and two buses beyond the crossing. The east camera at (4830, 42, −239) looks toward (4864, 15, −290). A rider follows the red cycle strip and opposing cars stay on their respective sides of the rails at Gunillankallio. Density is low in the foreground. The QA scene omits vegetation and far scenery, leaving a visible horizon cut. Captures are at simulation time zero in summer daylight.
+
+The Node benchmark uses a full constant-speed 12 m/s camera and tram sweep in each direction, a fresh fleet per run, the real ground queries and up to 64 visible actors. It records fixed-step continuity, visible footprint contacts and the fraction of actor observations moving above 0.1 m/s. Timing includes traffic updates and culling, excluding rendering, city loading and validation assertions. These are local observations, with no frame rate guarantee.
+
+| Sweep | Seen IDs | Moving observations | Mean update | p95 update | NPC / tram contacts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 12-0 at 60 fps | 149 | 130,029 / 276,180 | 0.411 ms | 2.589 ms | 0 / 0 |
+| 12-1 at 10 fps | 117 | 13,325 / 36,524 | 2.318 ms | 2.826 ms | 0 / 0 |
+
+No consecutive observation exceeded the 12 m/s displacement bound. The stationary fractions show that congestion remains substantial. The conservative exit check prevents entry into a blocked crossing but can stall entire approaches, especially around Kruunuvuori. Counts refer to sampled visible bounding boxes, not a proof of collision freedom across arbitrary journeys.

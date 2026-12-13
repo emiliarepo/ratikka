@@ -10,7 +10,11 @@ export class MouseLook{
     })
     document.addEventListener('pointerlockchange',()=>{
       if(this.locked){
-        if(!this.pending||!eligible()||document.hidden){this.clear();return}
+        // A release and a new click can both be reported after the next paint.
+        // Each event reflects the current lock, even the delayed release event.
+        if(!eligible()||document.hidden){this.clear();return}
+        if(this.active)return
+        if(!this.pending){this.clear();return}
         this.active=true
         this.pending=null
         this.hint(3200)

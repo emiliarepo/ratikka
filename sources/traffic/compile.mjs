@@ -1,0 +1,161 @@
+import {readFileSync,writeFileSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
+import {meta,ground,cityHash,out,paths} from './city.mjs'
+
+const graph=JSON.parse(readFileSync(out+'graph.json'))
+if(String(graph.origin)!==String(meta.origin))throw Error('OSM origin mismatch')
+const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
+const unit=(a,b)=>[(b[0]-a[0])/distance(a,b),(b[1]-a[1])/distance(a,b)]
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]
+const move=(a,d,s)=>[a[0]+d[0]*s,a[1]+d[1]*s]
+const round=n=>Math.round(n*100)/100
+
+function lane(e,kind){
+  const {p,offset}=e
+  const dir=p.slice(1).map((b,i)=>unit(p[i],b))
+  const points=p.map((a,i)=>{
+    const u=dir[i-1]||dir[i],v=dir[i]||u
+    const scale=offset/Math.max(.7,1+dot(u,v))
+    return [a[0]-(u[1]+v[1])*scale,a[1]+(u[0]+v[0])*scale]
+  })
+  const a=points[0],b=points.at(-1),u=points[1],v=points.at(-2)
+  const trim=kind==='cycle'?1.9:kind==='bus'?9:5
+  points[0]=mix(a,u,Math.min(.41,trim/distance(a,u)))
+  points[points.length-1]=mix(b,v,Math.min(.41,trim/distance(b,v)))
+  return points
+}
+
+// Sample cubic turn connectors separately so all exits share an exact end pose.
+function bend(a,b){
+  const p=a.at(-1),q=b[0],u=unit(a.at(-2),p),v=unit(q,b[1])
+  const d=distance(p,q)
+  if(d<.08||dot(unit(p,q),u)<-.05||dot(unit(p,q),v)<-.05)return null
+  const r=move(p,u,d*.37),s=move(q,v,-d*.37)
+  const n=Math.ceil(d/.75),line=[p]
+  for(let i=1;i<n;i++){
+    const t=i/n,h=1-t
+    line.push(p.map((x,j)=>h**3*x+3*h*h*t*r[j]+3*h*t*t*s[j]+t**3*q[j]))
+  }
+  return [...line,q]
+}
+function survey(line,kind){
+  if(!line)return null
+  const xyz=[]
+  let bad=0,length=0,prev
+  for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i],d=distance(a,b),n=Math.ceil(d/.4)
+    if(!n)return null
+    const width=kind==='bus'?1.26:kind==='car'?.94:.34
+    const [tx,tz]=unit(a,b)
+    for(let j=i===1?0:1;j<=n;j++){
+      const [x,z]=mix(a,b,j/n).map(round)
+      const s=ground.surface(x,z)
+      const y=round(s.y)
+      if(!Number.isFinite(y)||s.blocked||['platform','water','divider','ballast','track'].includes(s.kind))return null
+      if(kind!=='cycle'&&['cycle','walk'].includes(s.kind)&&s.object)return null
+      // Survey the swept strip, including both flanks of the body.
+      if(kind!=='cycle')for(const r of [-width,width]){
+        const edge=ground.surface(x-r*tz,z+r*tx,y)
+        if(edge.blocked||edge.kind==='platform'||Math.abs(edge.y-y)>.45)return null
+      }
+      if(prev){
+        const ds=Math.hypot(x-prev[0],z-prev[2])
+        if(Math.abs(y-prev[1])>.13+ds*.22)return null
+        length+=ds
+        if(![7,8,11,13,18,19,22].includes(s.id)&&!s.object&&
+           !(kind==='cycle'&&[6,9,10,12].includes(s.id)))bad+=ds
+      }
+      prev=[x,y,z]
+      xyz.push(prev)
+    }
+  }
+  if(bad>Math.max(3,length*.18))return null
+  return {xyz,length}
+}
+
+// Kosaraju on legal lane transitions. A dead end is never joined to its nearest
+// neighbour. Retain sizeable recurrent components, with no escaping transition.
+function components(edges){
+  const order=[],seen=new Set(),back=edges.map(()=>[])
+  for(const [i,e] of edges.entries())for(const c of e.links)back[c.to].push(i)
+  for(let i=0;i<edges.length;i++){
+    if(seen.has(i))continue
+    const stack=[i]
+    while(stack.length){
+      const j=stack.pop()
+      if(j<0){order.push(~j);continue}
+      if(seen.has(j))continue
+      seen.add(j)
+      stack.push(~j)
+      for(const c of edges[j].links)stack.push(c.to)
+    }
+  }
+  const groups=[]
+  for(const i of order.reverse()){
+    if(!seen.has(i))continue
+    const group=[],stack=[i]
+    while(stack.length){
+      const j=stack.pop()
+      if(!seen.delete(j))continue
+      group.push(j)
+      for(const k of back[j])stack.push(k)
+    }
+    const length=group.reduce((s,j)=>s+(edges[j].road?.length||0),0)
+    if(length>430&&group.length>2)groups.push({group,length})
+  }
+  return groups.sort((a,b)=>b.length-a.length)
+}
+
+// Reduce straight samples only after testing every surface. Bound plan and
+// vertical interpolation error independently of vertex spacing.
+function simplify(p){
+  const keep=[p[0]]
+  function visit(i,j){
+    const a=p[i],b=p[j],v=b.map((x,k)=>x-a[k])
+    const d=v[0]**2+v[2]**2||1
+    let best=1,split
+    for(let k=i+1;k<j;k++){
+      const q=p[k],t=Math.max(0,Math.min(1,((q[0]-a[0])*v[0]+(q[2]-a[2])*v[2])/d))
+      const error=Math.max(...q.map((x,l)=>Math.abs(x-a[l]-t*v[l])/(l===1?.035:.018)))
+      if(error>best){best=error;split=k}
+    }
+    if(split){visit(i,split);visit(split,j)}
+    else keep.push(b)
+  }
+  visit(0,p.length-1)
+  return keep
+}
+const corridor=paths.routes['12-0'].points.filter((_,i)=>i%20===0)
+function compile(kind,edges){
+  for(const e of edges){
+    e.line=lane(e,kind)
+    e.road=survey(e.line,kind)
+    e.links=[]
+  }
+  for(const e of edges){
+    if(!e.road)continue
+    for(const to of e.next){
+      const f=edges[to]
+      if(!f.road)continue
+      const turn=survey(bend(e.line,f.line),kind)
+      if(turn)e.links.push({to,...turn})
+    }
+  }
+  const result=[]
+  console.log(kind,'surveyed',edges.filter(e=>e.road).length)
+  for(const {group,length} of components(edges)){
+    if(length<900||!group.some(i=>edges[i].p.some(([x,z])=>
+      corridor.some(([u,,v])=>(x-u)**2+(z-v)**2<400**2))))continue
+    const index=new Map(group.map((id,j)=>[id,result.length+j]))
+    console.log('  component',group.length,Math.round(length),'m',Math.round(Math.min(...group.map(i=>edges[i].p[0][0]))),'to',Math.round(Math.max(...group.map(i=>edges[i].p[0][0]))))
+    for(const i of group){
+      const {w,a,b,v,road,links}=edges[i]
+      result.push({w,a,b,v,p:simplify(road.xyz),next:links.filter(c=>index.has(c.to)).map(c=>[index.get(c.to),simplify(c.xyz)])})
+    }
+  }
+  return result
+}
+const data={version:1,osm:graph.osm,city:cityHash,origin:meta.origin,modes:{}}
+for(const [kind,edges] of Object.entries(graph.modes))data.modes[kind]=compile(kind,edges)
+writeFileSync(out+'traffic.rc',gzipSync(JSON.stringify(data),{level:9}))

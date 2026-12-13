@@ -5,7 +5,7 @@ const gOrParked=g=>g.parked?.number??g.number
 const metres=d=>d<999.5?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
 const labels={
   transfer:['E','Step out','alight'],board:['E','Board','board'],wait:['T','Wait for tram','clock'],
-  doors:['Space','Doors','door'],seats:['K','Seats','ride'],take:['Q','Drive','cabin'],
+  doors:['Space','Doors','door'],
   rate:['X','1×','forward'],return:['','Return trip','swap']
 }
 const action=key=>{
@@ -28,13 +28,13 @@ export class HUD{
         <div id="limit"></div><b id="speed">0</b><span id="unit">km/h</span><strong id="drive-dir">D</strong>
         <div id="effort"><i id="brake"></i><i id="power"></i></div></div>
       <div id="context"><div id="tip"></div><nav id="hot">${Object.keys(labels).map(action).join('')}</nav></div>
-      <div id="performance"></div>`
+      <i id="aim" hidden></i><div id="performance"></div>`
     this.timer=this.counter=this.sum=0
     this.times=[]
   }
   refresh(){
     const a=this.app,g=this.g
-    const hide=!a.playing||a.hidden||a.stage.lens.free
+    const hide=!a.playing||a.hidden||a.stage.lens.free||a.stage.lens.bird
     this.node.hidden=!!hide
     this.node.dataset.mode=g.mode
     this.node.classList.toggle('touch',a.settings.touch)
@@ -91,7 +91,7 @@ export class HUD{
     const speedKmh=kmh(speed)
     const cab=g.view==='cab'
     this.node.dataset.view=g.view
-    present(el('gauge'),!walk&&!cab)
+    present(el('gauge'),!walk&&!cab&&!(s.touch&&g.standing))
     if(!walk){
       const limit=g.pose.limit
       const excess=speedKmh>limit+.5
@@ -128,12 +128,18 @@ export class HUD{
       if(arr)tip='Next departure · '+clock(arr.departure)
     }
     if(walk&&!board)tip=this.app.input.mouse.tip(s.touch)||tip
+    const action=g.interaction()
+    present(el('aim'),g.standing)
+    const sit=Number.isInteger(action)
+    el('aim').classList.toggle('ready',sit||action==='take')
+    write('label-transfer',sit?'Sit · '+(action+1):action==='stand'?'Stand up':action==='take'?'Drive':'Step out')
+    if(g.standing&&!sit&&action!=='take')tip=this.app.input.mouse.tip(s.touch)||tip
     present(el('tip'),!!tip&&s.hints)
     if(tip)write('tip',tip)
     const show={
       doors:drive&&(at!==-1&&rest||t.doors>0),
-      transfer:!walk&&open&&rest,board:!!board,wait:walk&&!board&&near?.distance<11,
-      seats:!walk&&(!drive||rest||s.touch),take:ride,rate:ride,return:!walk&&g.atEnd
+      transfer:action!==null,board:!!board,wait:walk&&!board&&near?.distance<11,
+      rate:ride,return:!walk&&g.atEnd
     }
     for(const [key,b] of Object.entries(show))present(el('hot-'+key),!!b)
     present(el('hot'),Object.values(show).some(Boolean))

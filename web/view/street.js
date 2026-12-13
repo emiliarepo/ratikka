@@ -3,14 +3,14 @@ import {Batch,group,xyz,paint,porcelain,linePose} from './mesh.js'
 import {crosswalks} from '../suojatie/index.js'
 import {sideRails} from '../pointwork/index.js'
 import {localSurface} from '../core/spatial.js'
-import {clamp,mix,mod} from '../core/route.js'
+import {createTraffic} from '../traffic/index.js'
+import {createWalkers} from '../walkers/index.js'
 import {createLife} from '../life/index.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=paint()
 const enamel=porcelain()
 const stripe=paint({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
 const lamp=paint({emissive:0xffdd9d,emissiveIntensity:0})
-const rand=n=>(Math.imul(Math.imul(n|0,1831565813)^0x62a55f57,0x45d9f3b)>>>0)/4294967296
 
 function seat(p,m){
   for(const z of [-.691,.691]){
@@ -112,141 +112,47 @@ export function streetScene(tile,level){
   return root
 }
 
-function lane(way){
-  if(way.profile)return way.profile
-  const [id,pts]=way
-  const d=[0]
-  for(let i=1;i<pts.length;i++){
-    const a=pts[i-1],b=pts[i]
-    d.push(d[i-1]+Math.hypot(a[0]-b[0],a[2]-b[2]))
-  }
-  return way.profile={d,total:d.at(-1),id,pts}
-}
-function at(l,s){
-  const {d,pts,total}=l
-  let i=Math.min(d.length-2,Math.floor(s*(d.length-1)/total))
-  while(i>0&&d[i]>s)i--
-  while(i<d.length-2&&d[i+1]<s)i++
-  const a=pts[i],b=pts[i+1],u=clamp((s-d[i])/(d[i+1]-d[i]||1),0,1)
-  return [mix(a[0],b[0],u),mix(a[1],b[1],u),mix(a[2],b[2],u)]
-}
-function pose(l,s,reverse){
-  const a=at(l,s),b=at(l,clamp(s+1.6,0,l.total)),c=at(l,clamp(s-1.6,0,l.total))
-  return {x:a[0],y:a[1],z:a[2],yaw:Math.atan2(c[0]-b[0],c[2]-b[2])+(reverse?Math.PI:0)}
-}
-function close(actor,eye,fwd,r){
-  const dx=actor.x-eye.x,dz=actor.z-eye.z
-  const d=dx*dx+dz*dz
-  if(d>r*r||d<.9)return false
-  if(dx*fwd.x+dz*fwd.z<-.16*Math.sqrt(d)-8)return false
-  return d
-}
-function nearTrack(a,corridors,wide=1.84){
-  for(const p of corridors){
-    const dx=a.x-p.x,dz=a.z-p.z
-    if(Math.abs(dx*p.tz-dz*p.tx)<wide&&Math.abs(dx*p.tx+dz*p.tz)<19&&Math.abs(p.y-a.y)<2.9)return true
-  }
-  return false
-}
-
 export class Neighbours{
-  constructor(city,routes,paths){
+  // Standalone stock inspection supplies only paths and still gets stop groups.
+  constructor(city,routes,paths,traffic,walkers={version:1,loops:[]}){
     this.routes=routes
-    this.city=city
-    this.paths=paths
-    this.people=[]
-    this.cars=[]
+    this.traffic=traffic&&createTraffic(traffic,city.ground,routes)
+    this.walkers=createWalkers(walkers,city.ground,routes,paths)
     this.life=createLife()
     this.group=this.life.group
-    this.waiting=[]
-    this.railTraffic=[]
+    this.people=[]
+    this.cars=[]
     this.detail=1
-    for(const d of paths.platforms){
-      const route=routes[d.track]
-      const count=d.s<1490&&d.track==='12-0'?13:d.name==='Korkeasaari'?9:6
-      for(let j=0;j<count;j++){
-        const id=(d.s*53|0)+j*41
-        // Distribute either side of the shelter, preserving the boarding strip.
-        const s=(j%2?1:-1)*(3.1+(j>>1)*1.66+rand(id+4)*.79)
-        const r=.77+rand(id+3)*Math.max(.4,Math.min(d.width-1.18,2.34))
-        const p=route.pose(d.s+s,d.side*(1.35+r))
-        const dir=rand(id)-.5
-        this.waiting.push({id,x:p.x,y:p.y+.273,z:p.z,yaw:-p.bearing+Math.PI*.5*d.side+dir*.94,
-          pose:'stand',speed:0,track:d.track,s:d.s})
-      }
-    }
   }
   update(game,ctx,eye,fwd){
     lamp.emissiveIntensity=ctx.night*2.7
-    const pos=eye.position,people=[],cars=[]
-    const {hour}=ctx
-    const rush=hour>7&&hour<9||hour>15&&hour<18
-    const density=hour>1&&hour<5?.07:hour>22||hour<6?.28:rush?.99:.74
-    const when=game.clock
-    const corridors=this.railTraffic
-    corridors.length=0
-    if(game.mode!=='walk')corridors.push((game.route??this.routes[game.key]).pose(game.train.s))
-    for(const trip of game.traffic)corridors.push((game.routes??this.routes)[trip.key].pose(trip.s))
-    for(const p of this.waiting){
-      if(rand(p.id+34)>density)continue
-      if(game.walker&&Math.hypot(game.walker.x-p.x,game.walker.z-p.z)<1.17)continue
-      const d=close(p,pos,fwd,126)
-      if(d!==false)people.push({...p,d})
+    const focus=eye.position,clock=game.clock
+    const elapsed=clock-this.previous
+    this.previous=clock
+    const trams=game.traffic.filter(t=>t.uid!==game.controlled&&t.uid!==game.displaced)
+    if(game.mode!=='walk'){
+      const {s,speed,doors,doorSide,flip}=game.train
+      trams.push({uid:game.controlled??'own',key:game.key,s,speed,doors,doorSide,flip})
     }
-    const maxCars=this.detail===0?6:this.detail===1?14:22,maxPeople=12+maxCars*2
-    for(const row of this.city.active.values()){
-      if(row.level>1)continue
-      const tile=row.tile
-      for(const path of tile.paths){
-        const l=lane(path)
-        if(l.total<13)continue
-        const n=Math.max(1,Math.floor(l.total/32))
-        for(let i=0;i<n;++i){
-          const id=l.id+i*3811
-          if(rand(id+1)>density*.97)continue
-          const bike=l.total>75&&rand(id+42)>.84
-          const speed=bike?3.7:1.04+rand(id)*.52
-          const a=mod(when*speed+l.total*(rand(l.id)+i/n)*2,2*l.total)
-          const u=a>l.total?2*l.total-a:a
-          const p=pose(l,u,a>l.total),d=close(p,pos,fwd,94)
-          if(d===false||nearTrack(p,corridors))continue
-          const s=this.city.ground.surface(p.x,p.z,p.y)
-          if(s.blocked||Math.abs(s.y-p.y)>.52||s.id===13)continue
-          people.push({...p,y:s.y,id,speed,pose:bike?'cycle':'walk',d})
-        }
-      }
-      for(const path of tile.roads){
-        const l=lane(path)
-        if(l.total<23)continue
-        const n=Math.max(1,Math.round(l.total/92))
-        for(let i=0;i<n;i++){
-          const id=l.id+13533*i
-          if(rand(id)>density)continue
-          const speed=6.9+rand(l.id+1)*2.1
-          const u=mod(when*speed+l.total*(rand(l.id+21)+i/n),l.total)
-          const p=pose(l,u,false),d=close(p,pos,fwd,154)
-          if(d===false||nearTrack(p,corridors,3.3))continue
-          const type=rand(id+581)>.87?'van':'car'
-          if(cars.some(c=>(p.x-c.x)**2+(p.z-c.z)**2<32))continue
-          cars.push({...p,id,speed,braking:false,type,d})
-        }
-      }
-      if(row.level===0){
-        for(const [type,x,y,z,yaw,,id] of tile.props){
-          if(type!=='seat')continue
-          const n=parseInt(String(id).slice(1))|0
-          if(rand(n)>.25*density)continue
-          const d=close({x,z},pos,fwd,61)
-          if(d)people.push({id:n,d,x,y,z,yaw:Math.atan2(Math.sin(yaw),-Math.cos(yaw)),pose:'sit',speed:0})
-        }
-      }
+    const corridors=trams.map(t=>({...this.routes[t.key].pose(t.s),speed:t.speed}))
+    // Feed the whole approach to crossing pedestrians before applying draw limits.
+    const actors=this.traffic?.update({dt:elapsed>0&&elapsed<=1?elapsed:0,
+      focus,trams:corridors,limit:Infinity})??[]
+    const cars=[],cycles=[]
+    for(const a of actors){
+      const along=(a.x-focus.x)*fwd.x+(a.z-focus.z)*fwd.z
+      if(along<-.25*Math.sqrt(a.d)-12)continue
+      if(a.kind==='cycle')cycles.push(a)
+      else cars.push(a)
     }
-    this.people=people.sort((a,b)=>a.d-b.d).slice(0,maxPeople)
+    this.cars=cars.slice(0,[12,21,30][this.detail])
+    this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:actors,
+      walker:game.walker,limit:[26,42,56][this.detail]})
+    this.people.push(...cycles.slice(0,5+this.detail*3))
     if(game.walker&&game.mode==='walk'&&game.view==='follow'&&game.showAvatar!==false){
       const p=game.walker
       this.people.push({id:98231,x:p.x,y:p.y,z:p.z,yaw:-p.bearing,pose:game.pace>.08?'walk':'stand',speed:game.pace,d:0})
     }
-    this.cars=cars.sort((a,b)=>a.d-b.d).slice(0,maxCars)
-    this.life.update({time:when,night:ctx.night,season:ctx.season,people:this.people,cars:this.cars})
+    this.life.update({time:clock,night:ctx.night,season:ctx.season,people:this.people,cars:this.cars})
   }
 }

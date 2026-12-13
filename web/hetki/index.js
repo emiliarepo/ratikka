@@ -1,0 +1,70 @@
+import {Group} from 'three'
+import {offset,pathPoint} from '../core/spatial.js'
+import {batches} from '../life/kit.js'
+import {figures} from './figures.js'
+
+// Offsets are measured along the physical platform, independent of turnback
+// routing. Keep the centre, boarding lanes and tapered ends unobstructed.
+// Each cast entry specifies the role, inset from the back row and turn in radians.
+const scenes=[
+  {code:'H0342',along:21,from:8,to:20,spacing:.89,
+    cast:[['guide',.43,-.12],['guide',.28,-.16],['guide',.13,-.26],['visitor',.19,1.12]]},
+  {code:'H0872',along:21,from:9,to:16,spacing:.84,
+    cast:[['escort',.08,-.39],['wave',.39,.53],['wave',.78,.41],['wave',1.17,.54],['wave',1.56,.37]]},
+  {code:'H0873',along:19.5,from:17,to:24,season:'autumn',spacing:.9,
+    cast:[['ears',.26,.53],['escort',.08,-.39],['sleepy',1.26,.53]]},
+  {code:'H0889',along:-31,from:10,to:19,spacing:.81,
+    cast:[['model',.94,-.52],['grandad',.27,.68]]}
+]
+
+function place(d,scene,ground){
+  const cast=[]
+  for(const [i,[role,inset,turn]] of scene.cast.entries()){
+    const s=d.s-d.start+scene.along+d.side*(i-(scene.cast.length-1)/2)*scene.spacing
+    const length=d.end-d.start
+    if(s<3||s>length-3||d.width<2.4)return
+    const u=s*(d.points.length-1)/length,j=Math.floor(u)
+    const p=pathPoint(d.points[j],d.points[j+1],u-j)
+    // Fan the group out so the closest adult doesn't mask a smaller figure.
+    const depth=Math.max(1.47,Math.min(d.width-.55,3.18)-inset)
+    const [x,y,z]=offset(p,d.side*(1.35+depth),.27)
+    const hit=ground.surface(x,z,y)
+    if(hit.blocked||hit.kind!=='platform'||hit.source!==d.code||!Number.isFinite(hit.y))return
+    cast.push({role,i,x,y:hit.y,z,yaw:Math.atan2(-p[3],-p[4])+d.side*Math.PI/2+turn})
+  }
+  return cast
+}
+
+function overlaps(a,b,r){
+  return b&&Math.abs(a.y-b.y)<2&&(a.x-b.x)**2+(a.z-b.z)**2<r*r
+}
+
+export function createHetki({paths,routes,ground}){
+  const group=new Group(),pool=batches(group),draw=figures(pool.part)
+  group.name='Hetki'
+  const sites=[]
+  for(const scene of scenes){
+    const d=paths.platforms.find(p=>p.code===scene.code)
+    if(!d||!routes[d.track])continue
+    const cast=place(d,scene,ground)
+    if(cast)sites.push({...scene,cast})
+  }
+  group.visible=false
+  function update(ctx,eye,game){
+    pool.reset()
+    group.visible=false
+    for(const site of sites){
+      const center=site.cast[0]
+      if(Math.abs(center.y-eye.y)>22||(eye.x-center.x)**2+(eye.z-center.z)**2>96**2)continue
+      if(ctx.hour<site.from||ctx.hour>=site.to||site.season&&site.season!==ctx.season)continue
+      for(const actor of site.cast){
+        if(overlaps(actor,game?.walker??ctx.walker,actor.role==='visitor'?1:.76)||
+          ctx.people?.some(p=>overlaps(actor,p,.56)))continue
+        group.visible=true
+        draw(actor,ctx.time,ctx.time-game?.lastBellTime)
+      }
+    }
+    pool.flush()
+  }
+  return {group,update,dispose:pool.dispose}
+}

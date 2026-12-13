@@ -1,3 +1,5 @@
+import {sectionAt} from '../interior/index.js'
+import {centres,occupied} from '../interior/layout.js'
 import * as T from 'three'
 import {createTram} from '../tram/index.js'
 import {loadOperatorMark} from '../tram/finishes.js'
@@ -6,8 +8,22 @@ import {bodySections} from '../core/duties.js'
 import {numberFor} from '../core/session.js'
 
 export {loadOperatorMark}
-const v=new T.Vector3(),q=new T.Quaternion(),tmp=new T.Vector3()
-const r=code=>((Math.imul(Math.imul(code|0,1831565813)^0x62a55f57,0x45d9f3b)>>>0)%13111)/13111
+const q=new T.Quaternion(),tmp=new T.Vector3()
+const otherRotation=new T.Quaternion()
+export function aisleCamera(eye,tram,p){
+  const {i,f}=sectionAt(p.z)
+  const a=tram.sections[i].group
+  a.localToWorld(eye.position.set(p.x,1.98,p.z-centres[i]))
+  a.getWorldQuaternion(q)
+  if(f>0){
+    const b=tram.sections[i+1].group
+    b.localToWorld(tmp.set(p.x,1.98,p.z-centres[i+1]))
+    eye.position.lerp(tmp,f)
+    q.slerp(b.getWorldQuaternion(otherRotation),f)
+  }
+  eye.rotation.set(p.pitch,-p.bearing,0,'YXZ')
+  eye.quaternion.premultiply(q)
+}
 
 export function makeCar(route,detail='high',number=638){
   const destination=route.destination
@@ -73,9 +89,7 @@ export class Fleet{
     const n=tram.seats.length,seed=tram.fleetNumber*101
     for(let i=0;i<n;++i){
       const seat=tram.seats[i],body=tram.sections[seat.section].group
-      if(i===selected||r(i+171+seed)> .227)continue
-      const occupied=tram.seats[selected]
-      if(occupied&&occupied.section===seat.section&&Math.abs(occupied.z-seat.z)<.87&&Math.abs(occupied.x-seat.x)<.83)continue
+      if(i===selected||!occupied(tram.fleetNumber,i))continue
       tmp.set(seat.x,.38,seat.z)
       body.localToWorld(tmp)
       // Grade adds a tiny world-space vertical correction through localToWorld.
@@ -89,7 +103,7 @@ export class Fleet{
     this.passengers.length=0
     if(inCar){
       if(!posed)this.player.pose(game.train.s,game.train,ctx)
-      this.addPassengers(this.player,game.seat)
+      this.addPassengers(this.player,game.view==='saloon'?game.seat:null)
     }
     const here=camera.position
     const using=new Set()

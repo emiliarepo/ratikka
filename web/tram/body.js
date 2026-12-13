@@ -1,3 +1,4 @@
+import {sectionLayout} from '../interior/layout.js'
 import * as THREE from 'three';
 import { batch } from './geometry.js';
 import { cab } from './cab.js';
@@ -67,29 +68,9 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
     if (!low || !rear) collectors.push(collector(root, finishes, tip + 3.817, rear));
   }
   for (const s of sides) {
-    const moves = s === (rear ? -1 : 1);
-    const single = { z: tip + 2.344, width: 0.904, single: true };
-    const double = { z: tip + 7.147, width: 1.524 };
-    openings[s] =
-      classic && !moves
-        ? []
-        : end
-          ? [single, double]
-          : i === 2 || classic
-            ? [{ z: classic ? 0 : -s * 0.754, width: 1.53 }]
-            : [];
-    rows[s] = end
-      ? [3.316, 4.122, 5.246, 6.052].map((p, j) => [tip + p, j % 2 ? -1 : 1])
-      : classic
-        ? [-3.56, -2.75, -1.89, -1.105, 1.105, 1.89, 2.75, 3.56].map((p, j) => [p, j % 2 ? -1 : 1])
-        : i === 2
-          ? [[s * 1.977, s]]
-          : [
-              [-1.69, 1],
-              [-0.889, -1],
-              [0.889, 1],
-              [1.69, -1],
-            ];
+    const layout = sectionLayout(i, last, tip, s, classic);
+    openings[s] = layout.openings;
+    rows[s] = layout.rows;
     const side = (color, x, y, z, w, l, uv) =>
       strip(
         color,

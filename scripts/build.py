@@ -47,8 +47,15 @@ def extras():
     shutil.copyfile(CACHE / 'fronts/fronts.json', CITY / 'fronts.json')
     source = CITY/'city.json'
     meta = json.loads(source.read_text())
-    meta['extras'] = ['piers.rc']
+    meta['extras'] = ['piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc']
+    # Commit the manifest before hashing it for traffic and vessel provenance.
     source.write_text(json.dumps(meta, separators=(',', ':'), ensure_ascii=False))
+    python('sources/traffic/extract.py','web')
+    run('node','sources/traffic/compile.mjs','web')
+    python('sources/walkers/compile.py','--city','web/city')
+    for layer in ('traffic','walkers'):
+        shutil.copyfile(ROOT/'.local'/layer/(layer+'.rc'), CITY/(layer+'.rc'))
+    python('-m','compiler.marine','--city','web/city')
 
 
 def main():

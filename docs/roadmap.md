@@ -16,15 +16,15 @@ This is the project backlog. Start here after any handoff. **In progress** means
 | 1 | Helsinki Central | [Verified Elielinaukio 5 and all 19 platform routes](eliel.md), [station](asema.md), [theatre](teatteri.md), [commuter sets](lahijuna.md), [passengers](matkustajat.md), [wayfinding](raide.md) and [bus terminal](bussikatos.md). Extend heavy rail north from the 500 m cut to Pasila. Check walking transitions when the yard expands. |
 | 1 | Moving details | [Stop signs and cab keys](stability.md) and the [pylon skerry](pylon.md) have motion regressions. Add sweeps across water, streets and the rail yard to catch other depth conflicts. |
 | 1 | Surface stability | [Deck materials and self-shadowing](deckpaint.md) and [duplicate building faces](solid.md) corrected. Inspect horizontal bases and partial intersections in motion. |
-| 1 | Frame pacing | [Verified a streamed 60 m/s stress replay](warm.md). The worst frame gaps fell to 27.8 and 37.3 ms. Repeat with the next lighting pass and at realistic speed. |
-| 1 | Natural movement | [Verified mouse capture, fallback dragging and touch](controls.md). The [cab desk](desk.md) also operates by pointer. Continue tuning camera clearance and interior movement. |
-| 1 | Stay aboard | In progress. Board through the physical doors, walk the saloon, look at any free seat to sit, then stand again. Walk to a cab to take over. Keep the optional seat selector secondary. |
-| 1 | Persistent traffic | [Verified line 12 terminal continuity](duties.md). Keep road vehicles moving after their tile leaves view. Handle the 45 final duties with plausible depot or layover behaviour. |
+| 1 | Frame pacing | [Shader warmup](warm.md) fixed the biggest stalls. [High quality with street life](neighbours.md) showed two isolated gaps over 50 ms in accelerated replays. Repeat at realistic speed and on physical phones. |
+| 1 | Natural movement | [Verified mouse capture, fallback dragging and touch](controls.md). The [cab desk](desk.md) also operates by pointer. [Gamepad support](gamepad.md) needs a physical controller trial. Continue tuning camera clearance and interior movement. |
+| 1 | Stay aboard | [Verified walking through the doors, the saloon and cab takeover](interior.md). Keep the seat plan optional. Smooth the transitions into and out of a seat. |
+| 1 | Persistent traffic | [Verified line 12 terminal continuity](duties.md), [moving traffic and real boarding groups](neighbours.md). Address the 45 final duties and long road queues. |
 | 1 | Jump to a stop or a tram | [Verified the finder](finder.md) on desktop, portrait and landscape. Extend ride coverage with each new operating corridor. |
 | 1 | Original soundtrack | [Four original pieces](score.md) verified in desktop, touch and WebKit playback tests. Leave room for urban ambience, pause cleanly and give the player independent volume controls. |
 | 1 | Opposing trams | Keep every distinct car visible through curves, including Finkensilta. Model queues behind a parked or slow tram in simulation. |
 | 2 | Strict TypeScript | Migrate all first-party JavaScript, including tools and tests, in checked increments. Keep generated output out of source, validate external data and forbid any. Keep the web, desktop and Sites editions in step. |
-| 2 | Bird mode | A player-facing flight mode to enjoy the city from any height. Glide, hover, circle a tram or landmark, slow down for details, hide the HUD and return to the last safe position. Support smooth pitch and altitude changes with terrain-aware streaming. Keep the existing F2 inspection camera as a development tool. |
+| 2 | Bird mode | [Verified flight, orbit and return](lento.md) on desktop and emulated touch. Refine low-altitude collision around ornaments and the orbit response above roofs. |
 | 2 | Windows and Linux | [Verified package contents](desktop.md). Test launch, GPU rendering, mouse capture, saves and a real journey on each OS. Keep native platform code separate from simulation. |
 | 2 | Map consistency audit | Re-run the [junction audit](junctions.md) on every expanded corridor. [Mast placement](contact.md) uses pavement and clearance data. Check traffic, street furniture, overhead wires and both sides of crossings together. |
 | 2 | Turnback patterns | For later corridors, keep the line through a turning loop. Support a timed change of route on through workings at Jätkäsaari and on lines 2 and 3. Use believable duties without requiring exact fleet assignments. Keep a useful path to the depot when in service geography permits it. |
@@ -56,8 +56,8 @@ This is the project backlog. Start here after any handoff. **In progress** means
 - Record longer Metal runs, tune prefetch and mobile budgets and compare equivalent views with the Godot prototype. Keep file contracts and deterministic movement fixtures portable.
 - Expand car and pedestrian routing into full persistent journeys and boarding groups. Derive signalling, actual speed zones and intersection behaviour from verified infrastructure.
 - Review historic landmarks from street level and model missing entrances and storefronts.
-- Integrate everyday life and encounters once the geography and movement support them. The 66 starting ideas and owner responses are archived locally under `.local/design/city-life.md`. Start with line 12. Give priority to moments that passengers, drivers or people on foot can experience in one pass. Use generous multi-day or seasonal windows. Choose new scenes directly. The owner welcomes descriptions and previews. No additional pitch approval is needed. English and Finnish dialogue can coexist where appropriate. Voice support remains an open decision.
-- Add a navigable marine traffic layer to the bay. Use real navigable water and verified clearances.
+- [Four neighbourhood scenes](hetki.md) are in the first corridor. Add more from the local idea archive as the map expands. Prefer short, recognisable moments and generous calendar windows.
+- [Six vessels](marine.md) follow surveyed water and pass beneath the bridges. Next check shoreline activity and the movement of passengers at real landings.
 
 ## Launch trailer
 
