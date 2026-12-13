@@ -29,6 +29,7 @@ CONFIG={
 SETUP="""async()=>{
   const {T,city,display,scene,eye,paths,routes}=r
   const {file}=await import('./core/files.js')
+  const {createFronts}=await import('./streetfront/index.js')
   const {Neighbours,streetScene}=await import('./view/street.js')
   const {Timetable}=await import('./core/service.js')
   const {createTrack,sideRails}=await import('./view/track.js')
@@ -40,7 +41,12 @@ SETUP="""async()=>{
   const fleet=new Fleet(routes)
   fleet.setRoute('12-0')
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group)
-  city.customTile=streetScene
+  const fronts=createFronts(await file('fronts.json'))
+  city.customTile=(tile,l)=>{
+    const group=streetScene(tile,l),detail=fronts.makeTile(tile,l)
+    if(group&&detail)group.add(detail)
+    return group||detail
+  }
   const actors=new Neighbours(city,routes,paths)
   scene.add(actors.group)
   Object.assign(r,{table,track,fleet})
@@ -51,6 +57,7 @@ SETUP="""async()=>{
     ctx.clock=ctx.hour*3600
     game.clock=ctx.clock
     actors.update(game,ctx,eye,eye.getWorldDirection(new T.Vector3()))
+    fronts.update(ctx)
     track.update(eye,ctx)
     fleet.update(game,ctx,eye)
     if(game.view!=='exterior')cameraInCar(eye,fleet.player,game.view,{pitch:0,yaw:0})

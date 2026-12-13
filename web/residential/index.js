@@ -1,0 +1,216 @@
+import * as T from 'three'
+import {layout,slice,inside} from './layout.js'
+
+// View-dependent sky tint over the real wall and its lit windows. Encode panel
+// count, opening and tint as instance data in the plane's RGB attribute.
+function glazing(night){
+  const mat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,side:T.DoubleSide})
+  mat.forceSinglePass=true
+  mat.onBeforeCompile=s=>{
+    s.uniforms.dusk=night
+    s.vertexShader='varying vec2 pane; varying vec3 viewRay;\n'+s.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      pane=uv;
+      vec3 axis=mat3(instanceMatrix)*vec3(0.,0.,1.);
+      vec3 eye=cameraPosition-(instanceMatrix*vec4(position,1.)).xyz;
+      viewRay=vec3(dot(eye,axis),eye.y,length(eye));
+    `)
+    s.fragmentShader='uniform float dusk; varying vec2 pane; varying vec3 viewRay;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      float u=pane.x*vColor.r;
+      float aa=max(.001,fwidth(u));
+      float joint=1.-smoothstep(.008-aa*.42,.009+aa*.65,abs(fract(u+.5)-.5));
+      float fres=pow(1.-clamp(abs(viewRay.x)/viewRay.z,0.,1.),3.);
+      float horizon=-viewRay.y/viewRay.z;
+      float tower=.055+.068*fract(sin(floor(u*1.6)+vColor.b)*71.4);
+      float sky=smoothstep(tower-.014,tower+.019,horizon);
+      float haze=smoothstep(.03,.54,horizon);
+      float blind=step(.73,vColor.g)*smoothstep(vColor.g-.29,vColor.g-.28,pane.y);
+      vec3 light=mix(vec3(.054,.095,.11),mix(vec3(.63,.74,.78),vec3(.20,.39,.56),haze),sky);
+      light*=.77+.22*vColor.b+.06*mod(floor(u),2.);
+      light=mix(light,vec3(.61,.57,.49),blind);
+      diffuseColor=vec4(mix(light,vec3(.107,.135,.14),joint)*(1.-.86*dusk),
+        min(.91,.30+.36*fres+.18*sky+.34*joint+.39*blind));
+    `)
+  }
+  return mat
+}
+
+function district(b){
+  if(!['waterfront','apartment','modern'].includes(b.kind)||b.landmark||
+    !(b.floors>=4)||b.top-b.base<11||!(b.year>=1970))return
+  const [x,z]=b.rings[0][0][0]
+  if(x>650&&x<990&&z>-1210&&z<-920&&b.kind==='apartment')return 'meri'
+  if(b.year<2010)return
+  if(x>1370&&x<1780&&z>-1270&&z<-850)return 'nihti'
+  if(x>3800&&x<4530&&z>-180&&z<420)return 'kruunu'
+}
+
+// Positive local Z faces out. Instanced unit boxes use metre dimensions.
+// Shear the coping along its actual eaves rather than flattening pitched roofs.
+function frame(batch,x,z,dx,dz){
+  return (u,y,d,w,h,depth,color,rise=0)=>{
+    batch.push([new T.Matrix4().set(
+      dx*w,0,-dz*depth,x+dx*u-dz*d,
+      rise,h,0,y,
+      dz*w,0,dx*depth,z+dz*u+dx*d,
+      0,0,0,1),color])
+  }
+}
+
+function decorate(b,tile,near,solids,panes,area){
+  const {planes,edges,lantern,levels,step}=layout(b)
+  const cx=tile.x+96,cz=tile.z+96
+  const meri=area==='meri',nihti=area==='nihti',seed=b.seed%251
+  const zinc=0x505c60,ivory=0xdedbd0
+  const rail=meri?[0x366893,0xd4a03e,0x537e76,0xb05542][seed%4]:nihti?0x393e42:0x9ca5a6
+  const slab=meri?0xc0bcb2:nihti?[0xab9782,0xd5c8b7,0x968c82][seed%3]:ivory
+  if(lantern&&seed%3!==1){
+    const {x,z,y,dx,dz}=lantern
+    const box=frame(solids,x+cx,z+cz,dx,dz)
+    box(0,y+.11,0,4,.38,2.52,zinc)
+    box(0,y+.65,0,3.8,.74,2.32,0x466271)
+    // Shallow folded cap and overhanging ridge on the clerestory.
+    for(const side of [-1,1]){
+      box(side*1.03,y+1.17,0,2.06,.14,2.63,zinc,-side*.34)
+      box(side*.95,y+.998,0,1.9,.405,2.31,0x466271,-side*.29)
+    }
+    box(0,y+1.36,0,.135,.13,2.69,0x89969a)
+    if(near)for(let i=-2;i<=2;i++){
+      const h=1.02-Math.abs(i)*.15
+      box(i*.93,y+.29+h/2,0,.076,h,2.4,zinc)
+    }
+  }
+  for(const p of planes.values()){
+    for(const face of p.faces)for(let i=0;i<3;i++){
+      const a=face[i],c=face[(i+1)%3]
+      if(!edges.has(a.id+'|'+c.id))continue
+      const w=Math.hypot(c.x-a.x,c.z-a.z)
+      if(w<1.6||Math.abs(c.y-a.y)>.45*w)continue
+      const box=frame(solids,cx+(a.x+c.x)/2,cz+(a.z+c.z)/2,(c.x-a.x)/w,(c.z-a.z)/w)
+      box(0,(a.y+c.y)/2+.095,0,w+.03,.26,.24,zinc,c.y-a.y)
+    }
+    if(p.count<3||p.pitch<2.35||p.pitch>4.2)continue
+    for(let i=(3-seed%3)%3;i<p.count;i+=3){
+      const wide=nihti&&p.count>=6&&i+1<p.count
+      const half=wide?p.pitch*.94:p.pitch*.46
+      const u=p.lo+(i+(wide?1:.5))*p.pitch
+      const y=b.base+step
+      const a=slice(p,u-half,y),c=slice(p,u+half,y),m=slice(p,u,y)
+      if(!a||!c||!m||Math.hypot(m.x-(a.x+c.x)/2,m.z-(a.z+c.z)/2)>.045)continue
+      const w=Math.hypot(c.x-a.x,c.z-a.z)
+      const x=cx+m.x,z=cz+m.z
+      let dx=(c.x-a.x)/w,dz=(c.z-a.z)/w
+      if(inside(b,x-dz*.28,z+dx*.28)){dx=-dx;dz=-dz}
+      if(!inside(b,x+dz*.28,z-dx*.28))continue
+      const depth=meri?1.26:wide?1.1:1.47
+      // Reject re-entrant corners, adjacent wings and protected corridors.
+      const grade=clearance(tile,b,x,z,dx,dz,w,depth)
+      const top=Math.min(a.top,c.top,m.top)
+      const last=Math.min(levels,Math.floor((top-b.base+.08)/step))
+      const first=Math.max(meri?2:1,Math.ceil((grade+2.42-b.base)/step))
+      if(last<=first)continue
+      const box=frame(solids,x,z,dx,dz),glass=frame(panes,x,z,dx,dz)
+      const bottom=b.base+step*first,roof=b.base+step*last
+      const height=roof-bottom
+      for(const side of [-1,1]){
+        const edge=side*(w/2-.066)
+        const solid=meri||wide
+        box(edge,bottom+height/2,solid?depth/2+.015:depth-.09,
+          solid?.16:.085,height,solid?depth+.03:.094,solid?slab:zinc)
+        if(!solid){
+          box(edge,bottom+height/2,.055,.093,height,.11,zinc)
+        }
+        if(near&&!solid){
+          const sideGlass=frame(panes,x+edge*dx,z+edge*dz,-dz,dx)
+          sideGlass(depth/2,bottom+height/2,0,depth-.08,height,1,new T.Color(2,0,.5))
+        }
+      }
+      if(near&&wide)for(const side of [-1,1]){
+        box(side*w*.247,bottom+height/2,depth-.08,.037,height,.058,zinc)
+      }
+      if(near&&i<3&&seed%2===0){
+        const pipe=-w/2+.22
+        box(pipe,bottom+height/2,.088,.105,height,.112,zinc)
+        for(let j=first;j<last;j++)box(pipe,b.base+step*j+.43,.079,.14,.065,.158,0x92918a)
+      }
+      for(let j=first;j<last;j++){
+        const level=b.base+step*j
+        box(0,level,depth/2+.03,w,.19,depth+.06,slab)
+        const solid=meri||area==='kruunu'
+        box(0,level+(solid?.59:1.11),depth-.035,w,solid?1:.087,.105,rail)
+        const variant=(seed+17*i+31*j+j*j)%23
+        glass(0,level+step/2,depth-.104,w-.13,step-.18,1,
+          new T.Color(Math.round(w/.85),variant/23,(variant%6)/6))
+        if(near){
+          box(0,level+.115,depth-.075,w-.11,.064,.125,zinc)
+          if(area==='kruunu')for(const side of [-1,1]){
+            box(side*(w/2-.066),level+.59,depth/2,.105,1,depth,rail)
+          }
+          if(solid)box(0,level+1.13,depth-.037,w,.075,.123,ivory)
+          if(variant%4===0){
+            box(w*.19,level+.32,depth-.4,.85,.46,.39,0x967555)
+            box(w*.19,level+.63,depth-.4,.78,.26,.34,0x586849)
+          }
+        }
+      }
+      box(0,roof-.045,depth/2+.06,w+.045,.18,depth+.12,zinc)
+      if(near&&wide){
+        // A deeper terrace canopy with timber soffit under the first slab.
+        box(0,bottom-.118,depth*.57,w,.085,depth*1.14,0xb18863)
+      }
+    }
+  }
+}
+
+function clearance(tile,b,x,z,dx,dz,w,depth){
+  let grade=-Infinity
+  for(let i=0,n=Math.ceil(w/.6);i<=n;i++){
+    const u=w*(i/n-.5)
+    for(const d of [.28,depth*.62,depth+.18]){
+      const X=x+dx*u-dz*d,Z=z+dz*u+dx*d
+      if(inside(b,X,Z))return Infinity
+      const a=Math.floor((X-tile.x)*tile.factor),c=Math.floor((Z-tile.z)*tile.factor)
+      if(a<0||c<0||a>=192*tile.factor||c>=192*tile.factor)return Infinity
+      const id=tile.ground[(c+1)*tile.dim+a+1]
+      if([7,8,13,16,18,20,22].includes(id))return Infinity
+      const bit=Math.round(X-tile.x)+193*Math.round(Z-tile.z)
+      grade=Math.max(grade,tile.h[bit]*.01)
+      if(d>1&&(tile.blocked[bit>>3]&(1<<(bit&7))))return Infinity
+    }
+  }
+  return grade
+}
+
+export function createResidential(){
+  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
+  const finish=new T.MeshLambertMaterial(),night={value:0},glass=glazing(night)
+  const color=new T.Color()
+  function makeTile(tile,level){
+    if(level>1)return null
+    const solids=[],panes=[]
+    for(const b of tile.buildings){
+      const area=district(b)
+      if(area)decorate(b,tile,level===0,solids,panes,area)
+    }
+    if(!solids.length)return null
+    const group=new T.Group()
+    group.name='Parvekkeet '+tile.key
+    for(const batch of [solids,panes]){
+      if(!batch.length)continue
+      const opaque=batch===solids
+      const mesh=new T.InstancedMesh(opaque?cube:plane,opaque?finish:glass,batch.length)
+      batch.forEach(([matrix,tint],i)=>{
+        mesh.setMatrixAt(i,matrix)
+        mesh.setColorAt(i,opaque?color.setHex(tint):tint)
+      })
+      mesh.castShadow=opaque&&level===0
+      mesh.receiveShadow=opaque
+      group.add(mesh)
+    }
+    group.userData.dispose=()=>group.children.forEach(m=>m.dispose())
+    return group
+  }
+  function update(ctx){night.value=ctx.night??0}
+  function dispose(){for(const item of [cube,plane,finish,glass])item.dispose()}
+  return {makeTile,update,dispose}
+}
