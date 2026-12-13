@@ -14,7 +14,7 @@ const credits = root + 'data.html'
 const types = {
   '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
   '.json':'application/json', '.webp':'image/webp', '.svg':'image/svg+xml',
-  '.ttf':'font/ttf', '.txt':'text/plain', '.glb':'model/gltf-binary'
+  '.mp3':'audio/mpeg', '.ttf':'font/ttf', '.txt':'text/plain', '.glb':'model/gltf-binary'
 }
 
 function local(url) {

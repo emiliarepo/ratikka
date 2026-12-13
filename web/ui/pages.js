@@ -1,4 +1,5 @@
 import {Finder} from '../finder/index.js'
+import {tracks} from '../audio/score.js'
 import {el,button,icon,write,badge,fields} from './art.js'
 import {clock,clamp,mod} from '../core/route.js'
 import {helsinkiTime,other} from '../core/session.js'
@@ -151,7 +152,18 @@ export class Pages{
     this.map.show({key:f.key,selection:live&&!this.picked?null:this.selection(),point:live?this.g.pose:null,frame})
     this.update()
   }
+  scoreButtons(){
+    const active=this.app.score.request?.id||this.app.score.current
+    for(const b of this.page.querySelectorAll('[data-track]')){
+      const pressed=b.dataset.track===active
+      if(b.getAttribute('aria-pressed')!==String(pressed)){
+        b.setAttribute('aria-pressed',String(pressed))
+        b.firstElementChild.innerHTML=icon(pressed?'pause':'play')
+      }
+    }
+  }
   update(){
+    if(this.type==='settings'&&this.tab==='sound')this.scoreButtons()
     if(!modes[this.type])return
     const live=this.live,game=this.g
     const t=live?game.clock:this.time
@@ -232,7 +244,12 @@ export class Pages{
         toggle('reduced','Reduce camera motion',s.reduced)+toggle('hints','Control hints',s.hints)+
         toggle('contrast','High contrast instruments',s.contrast),
       sound:toggle('muted','Mute audio',s.muted)+slider('volume','Master volume',0,100,1,Math.round(s.volume*100))+
-        `<p class="explain">Listen for the motors under power, the bell, passing trams, door chimes and wind over the water.</p>`
+        slider('effects','Tram and city',0,100,1,Math.round(s.effects*100))+
+        slider('music','Music',0,100,1,Math.round(s.music*100))+
+        select('score-period','Music on journeys',[['sparse','Now and then'],['often','Often'],['off','Off']],s.journeys,'data-setting="journeys"')+
+        (live?'<p class="explain">Listen to the score from the title screen.</p>':
+          '<div class="score"><h3>Original score</h3>'+Object.entries(tracks).map(([id,[title,duration]])=>
+            `<button type="button" data-do="sample" data-track="${id}" aria-pressed="false"><span>${icon('play')}</span>${title}<small>${duration}</small></button>`).join('')+'</div>')
     }
     return top('Settings')+`<div class="tabs">${tab}</div><div class="scroll"><div class="prefs">${body[this.tab]}</div></div>
       <footer>${pill('back','Done','check')}</footer>`
@@ -283,6 +300,7 @@ export class Pages{
     }else if(node.dataset.tab){
       this.tab=node.dataset.tab
       this.page.innerHTML=this.preferences()
+      if(this.tab==='sound')this.scoreButtons()
       this.page.querySelector('[data-tab="'+this.tab+'"]').focus()
     }else if(node.dataset.seat!=null||action==='cab'||action==='stand'){
       if(node.dataset.seat!=null)this.g.seat=Number(node.dataset.seat)
@@ -297,9 +315,9 @@ function help(){
   const list=[
     ['Tram',[['W / ↑','Power'],['S / ↓','Brake'],['F','Emergency brake'],['Space','Open or close doors'],['R','Change ends when stopped'],['B','Bell']]],
     ['Journey',[['W A S D','Walk'],['Shift','Run'],['T','Wait for the next tram'],['E','Board or step out'],['K','Choose a seat'],['Q','Take the controls'],['X','Change ride speed']]],
-    ['View',[['Drag','Look around'],['Scroll','Zoom'],['C','Change view'],['1 – 6','Driver, seat, aisle, chase, trackside, front'],['V','Reset the camera'],['M','City map'],['H','Hide instruments'],['Esc','Pause or go back']]]
+    ['View',[['Drag','Look around'],['Scroll','Zoom'],['C','Change view'],['1 – 6','Driver, seat, aisle, chase, trackside, front'],['V','Reset the camera'],['M','City map'],['H','Hide instruments'],['Esc / P','Pause or go back']]]
   ]
-  return top('Controls')+`<div class="scroll guide"><p>On foot, click the scene for mouse look and press Esc to release. You can also drag to look or turn with the left and right arrows. Press 1 for first person or 2 to follow. On a touchscreen use the left pad to walk, or hold the driving controls for power and braking.</p>
+  return top('Controls')+`<div class="scroll guide"><p>On foot, click the scene for mouse look and press P to pause. Esc also pauses when the browser releases the mouse. You can also drag to look or turn with the left and right arrows. Press 1 for first person or 2 to follow. On a touchscreen use the left pad to walk, or hold the driving controls for power and braking.</p>
     ${list.map(([name,items])=>'<h3>'+name+'</h3>'+items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('')).join('')}
     <h3>At the stop</h3><p>Bring the tram to rest within 6.5 m of the platform marker. Open the doors to let people board. Close them fully before applying power.</p>
     <p>On foot, stand on the platform and wait for an open door. If you leave your tram parked, you can board it again.</p></div>`

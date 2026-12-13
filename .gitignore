@@ -17,3 +17,4 @@ __pycache__/
 .env*
 **/target/
 **/.godot/
+/web/audio/tracks/

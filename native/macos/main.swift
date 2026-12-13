@@ -9,7 +9,7 @@ final class BundleHandler: NSObject, WKURLSchemeHandler {
     private let mime = [
         "js": "text/javascript", "mjs": "text/javascript", "json": "application/json",
         "html": "text/html", "css": "text/css", "svg": "image/svg+xml",
-        "png": "image/png", "webp": "image/webp", "woff2": "font/woff2", "ttf": "font/ttf",
+        "mp3": "audio/mpeg", "png": "image/png", "webp": "image/webp", "woff2": "font/woff2", "ttf": "font/ttf",
         "wasm": "application/wasm", "glb": "model/gltf-binary", "gz": "application/gzip",
         "rc": "application/octet-stream"
     ]

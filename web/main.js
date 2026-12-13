@@ -7,11 +7,12 @@ import {el} from './ui/art.js'
 import {Pages} from './ui/pages.js'
 import {Controls} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
+import {Score} from './audio/score.js'
 
 const coarse=matchMedia('(pointer:coarse)').matches
 const defaults={
   quality:coarse?0:1,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
-  volume:.68,sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+  volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
   touch:coarse,hints:true,fps:false,season:'summer',weather:'clouds'
 }
 const getItem=k=>{try{return JSON.parse(localStorage.getItem('ratikka.v1.'+k))}catch{return null}}
@@ -28,6 +29,24 @@ class Player{
     this.stage=stage
     this.game=stage.game
     this.settings=settings
+    this.score=new Score(settings)
+    this.unlockAudio=()=>{
+      if(document.hidden||this.game.mode!=='menu')return
+      try{
+        const ctx=stage.sound.context()
+        this.score.attach(ctx)
+        this.title.update()
+        if(ctx.state!=='running')ctx.resume()?.catch(()=>{})
+      }catch{ /* Controls and travel stay usable without an audio device. */ }
+    }
+    const unlock=e=>{
+      if(!e.isTrusted||e.metaKey||e.ctrlKey||e.altKey||e.repeat||
+        e.target.closest?.('[data-do="mute"]')||settings.muted)return
+      if(this.score.ctx?.state!=='running')this.unlockAudio()
+    }
+    document.addEventListener('pointerdown',unlock,true)
+    document.addEventListener('keydown',unlock,true)
+    document.addEventListener('click',unlock,true)
     this.saved=getItem('session')
     if(this.saved?.v!==1||!Object.hasOwn(stage.routes,this.saved.key))this.saved=null
     this.loading=false
@@ -51,9 +70,16 @@ class Player{
     })
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden&&this.playing){this.input.clear();this.save();this.open('pause')}
+      if(this.game.mode==='menu'&&this.score.ctx){
+        if(document.hidden)stage.sound.suspend()?.catch(()=>{})
+        else stage.sound.menu()?.catch(()=>{})
+      }
       this.last=0
     })
-    window.addEventListener('pagehide',()=>this.save())
+    window.addEventListener('pagehide',e=>{
+      this.save()
+      if(!e.persisted){this.score.dispose();stage.sound.dispose()?.catch(()=>{})}
+    })
     el('world').addEventListener('webglcontextlost',e=>{
       e.preventDefault()
       this.save()
@@ -83,6 +109,10 @@ class Player{
   setting(name,value){
     settings[name]=value
     putItem('preferences',settings)
+    if(['volume','muted','journeys','music'].includes(name)){
+      if(!settings.muted&&name==='muted')this.unlockAudio()
+      this.score.configure()
+    }
     if(name==='reduced')document.documentElement.classList.toggle('reduce',value)
     if(['quality','resolution','shadows','fov'].includes(name))this.stage.resize()
     this.stale=true
@@ -94,6 +124,8 @@ class Player{
     this.pages.hide()
     this.game.paused=this.motionPaused
     this.game.mode='menu'
+    this.score.scene(true)
+    this.stage.sound.menu()?.catch(()=>{})
     document.body.dataset.mode='menu'
     this.title.show()
     this.hud.refresh()
@@ -106,6 +138,7 @@ class Player{
     hideMenu()
     this.pages.hide()
     this.game.paused=false
+    this.score.scene(false)
     this.loading=false
     this.playing=true
     this.hidden=false
@@ -122,7 +155,7 @@ class Player{
     this.playing=false
     this.input.clear()
     this.game.paused=true
-    this.stage.sound.suspend()?.catch(()=>{})
+    if(this.game.mode!=='menu')this.stage.sound.suspend()?.catch(()=>{})
     this.hud.refresh()
     hideMenu()
     this.pages.screen.className=''
@@ -140,8 +173,10 @@ class Player{
     const home=options.mode==='menu'
     this.save()
     if(!home){
+      this.score.scene(false)
       this.stage.sound.resume()?.catch(()=>{})
-      this.stage.sound.start().catch(()=>tell('Audio is unavailable in this browser.'))
+      this.stage.sound.start().then(()=>this.score.attach(this.stage.sound.context()))
+        .catch(()=>tell('Audio is unavailable in this browser.'))
     }
     this.loading=true
     this.playing=false
@@ -236,7 +271,17 @@ class Player{
       this.title.update()
       return
     }
-    if(a==='mute')return this.setting('muted',!settings.muted)
+    if(a==='sample'){
+      if(settings.muted||!settings.music||!settings.volume)return tell('Turn up music and master volume to listen.')
+      this.unlockAudio()
+      this.score.preview(b.dataset.track)
+      this.pages.scoreButtons()
+      return
+    }
+    if(a==='mute'){
+      if(!settings.muted&&!this.score.ctx){this.unlockAudio();this.title.update();return}
+      return this.setting('muted',!settings.muted)
+    }
     if(a==='seats'&&g.walking)return
     if(['drive','ride','walk','settings','about','help','pause','map','seats'].includes(a))return this.open(a)
     if(a==='take')return this.changeRole(g.takeOver(),'Take the controls while riding a tram.')
@@ -270,7 +315,7 @@ class Player{
         s.lens.choose(g,'cab')
         tell(g.train.direction<0?'Rear cab · reverse':'Front cab · forward')
       }else tell('Stop and close the doors to change ends.')
-    }else if(a==='bell'&&g.mode==='drive')s.sound.bell()
+    }else if(a==='bell'&&g.mode==='drive'){this.score.soften(2.9);s.sound.bell()}
     else if(a==='transfer'||a==='board'){
       if(g.walking)this.changeRole(g.board(),'Wait on the platform beside an open tram.')
       else this.changeRole(g.alight(),'Step out when the doors are open at a stop.')
@@ -295,6 +340,12 @@ class Player{
     const g=this.game
     const dt=this.last?Math.min(.33,(now-this.last)/1000):0
     this.last=now
+    if(!this.loading&&!document.hidden&&(this.playing||g.mode==='menu')){
+      const ctx=this.stage.ctx
+      const doors=g.train?.doors??0
+      if(this.playing&&doors>0&&doors<1)this.score.soften(1.25)
+      this.score.update({night:ctx?.night??0,watery:ctx?.watery??0})
+    }
     if(!this.loading){
       if(this.playing){
         this.stage.frame(dt,this.input.sample(dt))

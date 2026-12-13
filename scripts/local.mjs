@@ -13,7 +13,7 @@ const mime={
   '.html':'text/html; charset=utf-8','.json':'application/json','.webp':'image/webp',
   '.png':'image/png','.jpeg':'image/jpeg','.jpg':'image/jpeg','.svg':'image/svg+xml',
   '.ttf':'font/ttf','.woff2':'font/woff2','.glb':'model/gltf-binary','.rc':'application/octet-stream',
-  '.wasm':'application/wasm','.txt':'text/plain; charset=utf-8'
+  '.mp3':'audio/mpeg','.wasm':'application/wasm','.txt':'text/plain; charset=utf-8'
 }
 export async function serve(req,res){
   const skip=code=>{res.writeHead(code,{'Cache-Control':'no-store'});res.end()}

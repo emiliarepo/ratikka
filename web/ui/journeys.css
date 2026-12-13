@@ -147,3 +147,12 @@ kbd{font:570 14px/1.1 var(--title);text-align:center;display:inline-flex;align-i
 @media(min-height:791px){#page header:not(:has(.over)) .tool{margin-top:.45vh}}
 .guide a{color:var(--jade);text-underline-offset:3px}
 .guide .data-link{font-weight:690}
+#page .score h3{margin:0 0 11px;font-size:19px;color:var(--ink)}
+.score button{display:flex;width:100%;gap:12px;align-items:center;font-size:15px;letter-spacing:-.02em;min-height:44px;text-align:left;border-top:1px solid var(--faint);font-weight:550}
+.score button span{display:flex;align-items:center;color:var(--jade)}
+.score button .icon{width:18px;height:18px}
+.score button small{margin-left:auto;font:550 16px/1 var(--title);color:var(--grey)}
+.score button[aria-pressed=true],.score button:hover{color:var(--jade)}
+.score button[aria-pressed=true]{font-weight:730}
+.prefs:has(.score){gap:clamp(12px,1.9vh,20px)}
+.score button{font-variant-numeric:tabular-nums}
