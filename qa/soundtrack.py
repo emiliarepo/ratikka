@@ -159,4 +159,3 @@ if __name__=='__main__':
         else:
             with chromium() as browser:
                 exercise(browser,url,'touch' if args.touch else 'desktop',args.touch)
-

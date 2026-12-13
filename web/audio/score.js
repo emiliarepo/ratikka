@@ -39,6 +39,7 @@ export class Score {
     this.next=0
     this.duckUntil=0
     this.cue=null
+    this.request=null
     this.closed=false
   }
   attach(ctx){

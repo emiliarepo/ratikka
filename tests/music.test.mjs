@@ -31,6 +31,7 @@ test('night, city and bay, with no back-to-back repeats',()=>{
 test('no music after a late decode for the previous scene',async()=>{
   const {score,starts,advance}=instrument()
   const pending=score.update({})
+  await new Promise(r=>setImmediate(r))
   score.scene(false)
   await advance()
   await pending
@@ -85,4 +86,3 @@ test('a late onended event cannot silence the replacement piece',async()=>{
   score.dispose()
   assert.equal(score.current,'')
 })
-
