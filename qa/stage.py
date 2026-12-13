@@ -39,6 +39,7 @@ INIT="""async()=>{
   const {file}=await import('./core/files.js')
   const {routesFrom}=await import('./core/route.js')
   const [meta,paths,horizon]=await Promise.all(['city.json','paths.rc','horizon.rc'].map(file))
+  if(meta.extras?.includes('piers.rc'))paths.piers=await file('piers.rc')
   paths.bridges=fitBridges(paths.bridges,paths.routes)
   const scene=new T.Scene(),eye=new T.PerspectiveCamera(54,innerWidth/innerHeight,.07,8000)
   const display=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})

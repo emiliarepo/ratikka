@@ -61,6 +61,8 @@ def project_rail(rail, xz):
 def completed_water(ways):
     """Where documented works supersede a dated shoreline, keep the natural rock."""
     records=registry('water').by_id.copy()
+    from .landings import shore
+    records['w0']=shore(ways,records['w0'])
     corrections=read(Path(__file__).parent/'overrides/shore.json')['completedWorks']
     rocks=[]
     for rule in corrections:
@@ -84,6 +86,8 @@ class Land:
         self.sea,self.skerries,self.obsolete = completed_water(ways)
         self.water = stencil([f.g for f in self.sea]).astype(bool)
         self.h = dem()
+        from .landings import prep
+        prep(self)
         self.routes = alignments(self.height,ways)
         self.bridges = bridge_sections(*self.routes)
         self.adjust()

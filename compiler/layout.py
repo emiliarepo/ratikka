@@ -18,9 +18,10 @@ from .terrain import Land
 # distinct from the explicit surface drawing priorities below.
 MATERIALS = ['ground','meadow','trees','shrub','rock','sand','pavement','asphalt',
              'cycle','gravel','granite','setts','curb','tracks','garden','soil',
-             'platform','quay','crossing','concrete','ballast','decking','roadsetts']
+             'platform','quay','crossing','concrete','ballast','decking','roadsetts',
+             'asphalt pavement','asphalt cycleway','concrete roadway']
 (GROUND,GRASS,WOOD,SHRUB,ROCK,SAND,PAVE,ROAD,CYCLE,GRAVEL,STONE,SETT,CURB,TRAM,
- FLOWERS,SOIL,STOP,QUAY,CROSSING,CONCRETE,BALLAST,DECKING,ROADSETTS)=range(len(MATERIALS))
+ FLOWERS,SOIL,STOP,QUAY,CROSSING,CONCRETE,BALLAST,DECKING,ROADSETTS,ASPHALT_WALK,ASPHALT_CYCLE,CAST_ROAD)=range(len(MATERIALS))
 ROAD_WIDTH = {'motorway':8.,'primary':8.2,'secondary':7.,'tertiary':6.6,'residential':5.4,
               'service':3.5,'trunk':8.,'unclassified':5.,'living_street':4.,'busway':6.9}
 PATH_WIDTH = {'footway':1.9,'cycleway':2.65,'steps':2.1,'path':1.3,'pedestrian':3.8,'track':3.}
@@ -53,6 +54,15 @@ def municipal(f):
     if top=='Silta' or not kind:
         return None
     code = MAPPING.get(kind,MAPPING_MAIN.get(top))
+    # YLRE distinguishes ordinary asphalt from coloured cycle surfacing.
+    # Preserve both the use and finish. The bridge tile has its own mesh.
+    if material=='Asfalttibetoni':
+        if code==CYCLE:
+            return ASPHALT_CYCLE
+        if code==PAVE:
+            return ASPHALT_WALK
+    if material=='Betoni - valettu' and code==ROAD:
+        return CAST_ROAD
     if code in (PAVE,SETT,ROAD,GRAVEL,STONE):
         if material in ('Nupukivi','Noppakivi','Kenttäkivi'):
             return ROADSETTS if code==ROAD else SETT
@@ -103,7 +113,7 @@ def osm_surface(f):
             return Feature(f.id,area_only(Polygon(f.g)),dict(material=cover or PAVE,priority=2 if cover else 6))
     if not (highway or kind in PATH_WIDTH):
         return None
-    mat = ROAD if highway else CYCLE if kind=='cycleway' else GRAVEL if kind in ('path','track') else PAVE
+    mat = ROAD if highway else ASPHALT_CYCLE if kind=='cycleway' else GRAVEL if kind in ('path','track') else PAVE
     if f.get('surface') in ('paving_stones','cobblestone','sett'):
         mat = ROADSETTS if highway else SETT
     if f.get('surface') in ('compacted','gravel','fine_gravel','sand','dirt','earth'):
@@ -205,6 +215,9 @@ class City:
         self.platforms = platform_geometry(self.land,self.ways,self.tracks)
         from .crossings import ShoreBridges
         self.streets = registry('streets')
+        from .streets import road_bed
+        road_bed(self)
+        self.land.adjust()
         self.shore = ShoreBridges(self,self.streets)
         self.crossings = self.shore.layer
         self.surfaces = self.collect_surfaces()
@@ -236,6 +249,21 @@ class City:
 
     def collect_surfaces(self):
         out = []
+        # Bridge polygons replace rather than extend YLRE ground records.
+        # Fit an apron across any resulting sliver gaps at the throat. Keep
+        # survey pavement edges, kerbs, the shoreline and declared greens.
+        for b in self.land.bridges:
+            if b['kind'] not in ('finken','slab','granite'):
+                continue
+            for index in (0,-1):
+                x,_,z,u,v=b['points'][index]
+                def corner(r,q):
+                    d=q if index else -q
+                    return (x+u*d-v*r,z+v*d+u*r)
+                left,right=-b['left'],b['right']
+                apron=Polygon([corner(left,-3),corner(right,-3),corner(right,11),corner(left,11)])
+                out.append(Feature(f"{b['way']}-apron-{index}",apron,
+                                   dict(material=STONE if b['kind']=='finken' else ROAD,priority=4)))
         for f in self.streets:
             mat = municipal(f)
             if mat is None:

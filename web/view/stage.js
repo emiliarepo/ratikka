@@ -31,6 +31,7 @@ export async function makeStage(canvas,settings,progress){
     ...['city.json','paths.rc','horizon.rc','timetable.rc','network.rc'].map(file),
     file('fronts.json').catch(()=>({tiles:{}})),loadOperatorMark().catch(()=>false)
   ])
+  if(meta.extras?.includes('piers.rc'))paths.piers=await file('piers.rc')
   paths.bridges=fitBridges(paths.bridges,paths.routes)
   const routes=routesFrom(paths),table=new Timetable(routes,timetable)
   progress(.26)

@@ -1,4 +1,4 @@
-import {profile, length, crown} from './profile.js'
+import {profile, length, crown, stations} from './profile.js'
 import {frame} from './mesh.js'
 
 const pale=0xd4d3c9, steel=0x9ca5a9, shadow=0x505c66, paint=0xfff9e6
@@ -109,7 +109,10 @@ function span(b,m,a,c) {
     }
     if(i===0)stripe(i,v=>v.a+(granite ? .54 : .32),.072,0x757675)
     if(i===a.strips.length-1)stripe(i,v=>v.b-(granite ? .61 : .39),.072,0x757675)
-    if(l.kind==='cycle'){
+    if(l.kind==='cycle'&&granite){
+      stripe(i,v=>v.a<0?v.a:v.b-.08,.08,0xe3e1d6)
+    }
+    if(l.kind==='cycle'&&!granite){
       const edge=b.kind==='finken'?-1:1
       stripe(i,v=>edge<0?v.a:v.b-.11,.11)
       const j=i+edge
@@ -161,12 +164,20 @@ function bike(m,t,sign) {
 }
 
 export function deck(b,m) {
-  const L=length(b), cuts=new Set([0,L])
-  for(let i=1;i<b.points.length-1;i++)cuts.add(i*L/(b.points.length-1))
-  // Keep the steelwork on the original samples. Dashes clip independently.
-  for(const s of [1,3,5,7,L-7,L-5,L-3,L-1])cuts.add(s)
-  const rows=[...cuts].sort((a,b)=>a-b).map(s=>row(b,s))
+  const L=length(b),rows=stations(b).map(s=>row(b,s))
   for(let i=1;i<rows.length;i++)span(b,m,rows[i-1],rows[i])
+  // A steel nose runs down to the bank. This closes the small visible
+  // underside left when the ground is capped below the deck, even on curves.
+  for(const t of [rows[0],rows.at(-1)]){
+    if(crown(b)&&(b.kind==='cable')===(t.s===0))continue
+    for(const l of t.strips){
+      m.quad(t.p(l.a,l.low),t.p(l.b,l.high),t.p(l.b,l.high-.48),t.p(l.a,l.low-.48),0x6d6c68)
+      const side=t.s===0?1:-1
+      const Y=(x,h,q)=>t.p(x,h+.002,q*side)
+      m.quad(Y(l.a,l.low,0),Y(l.b,l.high,0),Y(l.b,l.high,.098),Y(l.a,l.low,.098),0x4c4946)
+      m.quad(Y(l.a,l.low,.098),Y(l.b,l.high,.098),Y(l.b,l.high,.13),Y(l.a,l.low,.13),0x868786)
+    }
+  }
   if(crown(b) || b.kind==='slab')for(let s=5;s<L;s+=5){
     const t=row(b,s)
     for(const l of t.strips.filter(l=>l.kind==='track')){
@@ -175,7 +186,7 @@ export function deck(b,m) {
         t.p(l.b,l.high+.003,h),t.p(l.a,l.low+.003,h),h>.01?0x79756e:0xa8a196)
     }
   }
-  if(rows[0].step && L>30)for(let s=13;s<L-5;s+=82){
+  if(rows[0].step && L>30 && b.kind!=='granite')for(let s=13;s<L-5;s+=82){
     for(const sign of [-1,1])bike(m,row(b,s),sign)
   }
   if(b.kind==='granite'){

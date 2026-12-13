@@ -45,6 +45,8 @@ The [manual corrections](../compiler/overrides/12.json) use a named source, dist
 - Plants use [x,y,z,height,type,seed,optional source id]. Props use [type,x,y,z,yaw,size,id]. Side rails, foot and vehicle lanes store an identifier and xyz polyline. `horizon.rc` includes the coarse elevation, ground and simplified nearby skyline by tile. `audit.json` logs checks and corrections. Pure sea cells can be absent.
 - `map.webp` is a north-up 2 m per pixel overview. Optional textured landmarks retain an offset relative to the city origin in the models table. Omit the ordinary renderer mesh only when its matching replacement has loaded. Keep collision and source identity.
 
+For the road solve, secondary decks, material codes 23–25, pier extension, rail contacts and measured exceptions see [streets and landings](landings.md).
+
 ## Recheck and extend
 
 Run the [Godot 4.8 viewer](godot.md) to test a second importer and use the [aerial comparison tool](aerial.md) for selected cells. Source-independent unit tests run even without a city. The end-to-end validation runs whenever city.json exists. The dry-ground rail separation is deliberately near 35 mm. Corridor or survey changes require new inspection, including both directions, all landing ramps, both sides of each terminal and all major switches.

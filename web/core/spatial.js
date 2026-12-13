@@ -1,3 +1,4 @@
+import {indexMesh} from './triangles.js'
 import {yliopistoSurface} from './vuorikatu.js'
 import {decodeEdges} from '../edges/index.js'
 import {clamp,mix} from './route.js'
@@ -29,7 +30,9 @@ export function hydrate(tile){
 export function elevation(h,x,z,width=193){
   const i=Math.floor(x),k=Math.floor(z),ux=x-i,uz=z-k
   const p=k*width+i,px=ux===0?0:1,pz=uz===0?0:width
-  return mix(mix(h[p],h[p+px],ux),mix(h[p+pz],h[p+pz+px],ux),uz)*.01
+  // Match the exact NE–SW diagonal emitted by view/terrain.
+  const a=h[p],b=h[p+px],c=h[p+pz],d=h[p+px+pz]
+  return (ux+uz<=1?a+(b-a)*ux+(c-a)*uz:d+(c-d)*(1-ux)+(b-d)*(1-uz))*.01
 }
 export function localSurface(tile,x,z){
   const a=clamp(x-tile.x,0,192),b=clamp(z-tile.z,0,192)
@@ -63,7 +66,9 @@ export class Levels{
     this.lookup=new Map()
     this.section=section
     this.crossings=new Map()
+    this.meshLevels=new Map()
     for(const d of paths.crossings||[]){
+      if(d.meshLevels)this.meshLevels.set(d,indexMesh(d))
       const xs=d.outline.map(p=>Math.floor(p[0]/32)),zs=d.outline.map(p=>Math.floor(p[1]/32))
       for(let i=Math.min(...xs);i<=Math.max(...xs);i++)for(let k=Math.min(...zs);k<=Math.max(...zs);k++){
         const key=i+4096*k
@@ -95,16 +100,19 @@ export class Levels{
     if(!list)return null
     for(const d of list){
       if(!contains(x,z,d.outline))continue
-      const y=bridgeLevel(d.axis,x,z)
+      const deck=d.meshLevels?this.meshLevels.get(d)(x,z,near):null
+      if(d.meshLevels&&!deck)continue
+      const y=deck?deck.y:bridgeLevel(d.axis,x,z)
       if(Number.isFinite(near)&&Math.abs(y-near)>1.65)continue
       let blocked=false
-      for(let i=1;i<d.rim.length;i++){
-        const a=d.rim[i-1],b=d.rim[i]
+      for(const rim of [d.rim,...d.flanks||[]])for(let i=1;i<rim.length;i++){
+        const a=rim[i-1],b=rim[i]
+        if(Math.abs(y-a[1])>1.25)continue
         if(!a[3]||Math.abs(x-a[0])>3||Math.abs(z-a[2])>3)continue
         const {t,lateral}=project(x,z,a,b)
         if(t>=-.02&&t<=1.02&&Math.abs(lateral)<.27){blocked=true;break}
       }
-      return {x,z,y,blocked,id:19,kind:'bridge',object:d,source:d.way}
+      return {x,z,y,blocked,id:deck?.material??19,featureId:deck?.featureId,kind:'bridge',object:d,source:d.way}
     }
     return null
   }
@@ -154,7 +162,7 @@ export class Ground{
   }
   surface(x,z,y=NaN){
     const key=cellKey(x,z)
-    const deck=this.levels.at(x,z,y)||this.levels.secondary(x,z,y)
+    const deck=this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||this.levels.secondary(x,z,y)
     if(deck)return {...deck,tile:key}
     const tile=this.tiles.get(key)
     if(!tile)return {x,z,y:-2,id:255,blocked:true,missing:this.keys.has(key),tile:key,kind:'water'}

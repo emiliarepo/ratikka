@@ -1,3 +1,4 @@
+import {createPiers} from '../piers/index.js'
 import {createAteneum} from '../landmarks/ateneum/index.js'
 import {createTori} from '../landmarks/tori/index.js'
 import {createYliopisto} from '../landmarks/yliopisto/index.js'
@@ -38,8 +39,13 @@ export class CityView {
   constructor(scene,meta,paths,horizon,weather,quality=1){
     this.scene=scene
     this.meta=meta
+    if(paths.piers){
+      this.piers=createPiers(paths.piers)
+      paths={...paths,crossings:paths.crossings.filter(d=>d.way!=='w1032714874')}
+    }
     this.paths=paths
     this.ground=new Ground(meta,paths,section)
+    this.ground.piers=this.piers
     this.terrain=terrainKit(meta,horizon,weather)
     this.buildings=buildingKit(weather)
     this.flora=createFlora()
@@ -57,6 +63,7 @@ export class CityView {
     this.layers.trees.add(this.horizon.trees)
     this.layers.landmarks.add(this.skyline.group,this.ring.group,this.university.group,...this.square.map(s=>s.group))
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
+    if(this.piers)this.layers.bridges.add(this.piers.group)
     this.quality=quality
     this.reader=new TileReader()
     this.active=new Map()
@@ -65,6 +72,7 @@ export class CityView {
     this.desired=new Map()
     this.failed=new Set()
     this.suppressed=new Set()
+    if(this.piers)this.suppressed.add('b831889')
     this.raw=new Map()
     this.origin={x:1e7,z:1e7}
     this.surveys=[]
@@ -268,6 +276,7 @@ export class CityView {
     this.bridges.update(ctx)
     this.crossings.update(p)
     this.skyline.update(ctx)
+    this.piers?.update(ctx)
     const fromSquare=Math.hypot(p.x+100,p.z+116)
     for(const [index,model] of this.square.entries()){
       model.group.visible=fromSquare<(index?820:2400)

@@ -57,7 +57,7 @@ function rail(m,a,b){
 function build(d,mat,fittings){
   const slab=new Batch(),detail=new Batch(),coords=[]
   const [x,z,u,v,L]=d.axis
-  const depth=clamp(.05*L,.53,1.35)
+  const depth=d.depth??clamp(.05*L,.53,1.35)
   const base=(a,dy)=>[a[0],a[1]-dy,a[2]]
   for(const [kind,id,pts] of d.faces){
     const color=surfaceColors[kind]||concrete
@@ -75,8 +75,8 @@ function build(d,mat,fittings){
       slab.i.push(j+3,j+4,j+5)
     }
   }
-  for(let i=1;i<d.rim.length;i++){
-    const a=d.rim[i-1],b=d.rim[i]
+  for(const rim of [d.rim,...d.flanks||[]])for(let i=1;i<rim.length;i++){
+    const a=rim[i-1],b=rim[i]
     if(Math.hypot(a[0]-b[0],a[2]-b[2])<.045)continue
     slab.quad(base(a,0),base(b,0),base(b,depth),base(a,depth),fascia)
     if(a[3]){
@@ -87,7 +87,15 @@ function build(d,mat,fittings){
   }
   // Estimate the support spacing only for large crossings. Short canal
   // bridges remain clear of the navigable channel.
-  const count=Math.floor(L/(d.way==='w442579249'?30:42))
+  for(const [x,h,z,tx,tz,flank] of d.supports||[]){
+    const y=h-depth+.012,span=flank?2.36:3.88
+    const point={x,y,z,tx,tz}
+    slab.post([x,-.39,z],flank?.56:.71,y+.39,0x927f71,flank?.68:.92,12)
+    slab.axis(point,0,-.238,0,span*1.9,.525,1.51,0xa8a496)
+    slab.axis(point,0,-.045,0,span*1.82,.122,1.95,0xbfb8ab)
+    slab.post([x,-.41,z],flank?.75:1,1.14,0x71675e,flank?.75:1,12)
+  }
+  const count=d.supports?0:Math.floor(L/(d.way==='w442579249'?30:42))
   const spread=d.outline.map(([a,b])=>(b-z)*u-(a-x)*v)
   const width=Math.max(...spread)-Math.min(...spread)
   for(let k=1;k<=count;k++){

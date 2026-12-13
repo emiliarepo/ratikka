@@ -1,0 +1,69 @@
+# Line 12 waterfront field report
+
+13 December 2026 · RC v1 · historical audit before the landing corrections. See [the rebuild](landings.md) for subsequent results.
+
+The two most consequential failures are the northern foot and cycle approaches to Hakaniemensilta and the outer walking strips at four line 12 deck transitions. A continuous rail profile or a wall visible in a screenshot does not establish walking continuity. The tests below use the active checkout's fitted bridges and Ground.move. No game data was edited.
+
+## Repeat the audit
+
+Run from the root with the project Python environment, Node, prepared web vendor files and the existing aerial, OSM and Helsinki caches. The optional argument to audit.py is the web directory. The other Python commands take the checkout directory. All examples use the current local Helsinki checkout.
+
+```sh
+.venv/bin/python sources/coastcheck/audit.py web
+.venv/bin/python sources/coastcheck/palosaari.py .
+.venv/bin/python sources/coastcheck/views.py .
+```
+
+Append camera names to the last command to replay selected views. It uses the project's loopback QA harness with production decoration enabled, 1440 × 900, 15.2 h, summer, clouds. The 18 PNGs in `.local/coastcheck/stage/` are hardware Chromium scene captures without vehicles or UI. The 20 annotated JPGs one level above are north up. All imagery and generated reports stay in ignored `.local/coastcheck/`. No imagery belongs in Git.
+
+The inspected city.json SHA-256 begins `14cf84077d30b84b` and paths.rc begins `1c9346e121143b07`. See inputs.json for full per-input hashes and counts. Grid coordinates below are local metres, x east and z south. EPSG:3879 E = 25497000 + x, N = 6673000 − z. Heights use N2000. CSVs include projected coordinates for hits, clusters and failed transitions.
+
+## 1 · Hakaniemensilta, both banks
+
+**North bank, confirmed break.** See hak-path.jpg, stage/hak-path.png and stage/hak-side.png. Near (644, −855) the west footway w1378702480 meets w1368084394. In the south-to-north walk the next sample is water, 7.11 m below the bridge surface including the submerged terrain. In reverse water stops the walk at (643.82, −858.73). On the approach 37 of 651 samples are wet. It is an artificial gap in a continuous paved walk visible from above. The scene shows a low path disappearing beneath a raised edge. The camera at (637, −869) reads just 0.34 m at ground level.
+
+At (647.63, −855.39), (669.03, −856.62) and (672.22, −856.78) the cycle and east footway tests step down 5.20, 5.41 and 5.44 m. The bridge outline w1284482371 has a long central tongue on the north side. Its single projected axis starts at z −896.38, while the path edges end around −855. The end-only terrain tie in compiler/crossings.py misses these inset joins. Build separate side approaches tied to the member endpoints, including w1134603259, w1134603260 and w1368066043. Carry the western walk over the short wet notch on a supported deck where needed. Grade back toward the actual street nodes and preserve the lower waterfront passage. Avoid raising the whole bank. Recheck all 24 directed joins on this bridge. Ten failed, including four south-side rim contacts near (727, −746) that need openings checked against the mapped paths.
+
+**South bank, stale approach.** See old-road.jpg and stage/old-road.png. The cliff just west of the present bridge is conspicuous. Sampled terrain at (629, −766) is about 7.5 m, versus about 2 m at (621, −764). Municipal gravel road s58744 and parking s96843 intersect estimated open water by 582 and 266 m² respectively. The connected RC paint region has 851 cells, 759 consistent with smooth open water. Submerged paint itself is hidden. The dry raised remnant is the visible issue. [The project confirms removal of the earlier bridge and street realignment](https://kruunusillat.fi/rakentaminen/kruunuhaka/). Clip these two street records to current dry support, retain any verified shore parking, and resample the old approach from current dry flanks while protecting the new bridge, cycleway and road. The aerial stops at z −768 here. The exact southern regrade needs a newer elevation source.
+
+## 2 · Main-span walking strips
+
+Each test walks 6 m perpendicular to an end plane along the bridge tangent, in both directions. Lateral spacing is 0.5 m, excluding blocked lanes at one metre inside the span. Each probe runs with 0.10 and 0.30 m displacements. The latter is a coarse movement check, not a measured frame rate. A positive offset is right facing Laajasalo. Of 1,328 directed probes, 56 failed at 14 distinct offsets. All failed in both directions and at both step sizes. Values below are magnitudes at 0.10 m walking outward. Adjacent lanes can still pass.
+
+| Approach | Local x, z near worst step | Failed offsets, m | Largest step, m | Capture |
+|---|---|---|---|---|
+| Kruunuvuorensilta, Laajasalo | 3590, −12 | 8.5–10 | 1.50 | east-walk, east-high |
+| Merihaansilta, Merihaka | 970, −926 | 9–11.5 | 1.18 | meri-west |
+| Palosaaren alikulkusilta, west approach to cable bridge | 2635, −700 | 9–10 | 1.10 | palosaari |
+| Merihaansilta, Nihti | 1380, −944 | 11.5 | 0.43 | meri-east |
+
+Pitkäsilta, Finkensilta and the direct Palosaari-to-cable deck seam passed all sampled offsets. The primary footprints follow the aerial crossings broadly. See pitka, meri, finken, zoo, palosaari, tower and east maps. The cable deck widens at the tower in the renderer. The photographic screen masks only nominal widths. Keep the existing regraded tower area and natural skerries. The [project explains removal of the temporary island](https://kruunusillat.fi/tiedotteet/pylonin-tekosaaresta-karisiian-kutupaikka/). Bright April construction pixels there are poor evidence for restoring land.
+
+**Tested proposal.** joins.mjs includes an in-memory --trial variant. It lifts only dry right shoulders at these four ends toward the local deck datum minus 35 mm. Influence ramps in between offsets 5 and 8 m, fades beyond the outer edge, reaches 1.5 m under the end and tapers to zero 17 m inland. The same 1,328 tests produced zero failures. Port the principle into the compiler's shared elevation lattice before packing. Use the actual walk profile, protect lower passages and check lateral slope and building entrances. The prototype changes only the owning tile in memory. It does not synchronise duplicate tile borders or validate a rebuilt city. Keep the physics limits unchanged.
+
+## 3 · Nihti and the canal
+
+* **Nihdinkanava north walk.** At (1531.04, −1149.69) intermittent wet cells start along w1277881301, next to municipal s650365 and wall s650378. The coarse 1 m screen flags 25.60 m. Runtime sampling at at most 10 cm finds 28 wet samples out of 2,416, approximately 2.8 m in total. See channel.jpg, stage/channel-side.png and stage/channel-walk.png. The wall is present but paving slopes down behind it. Use the surveyed wall crest and dry inner pavement to compile a supported apron up to the wall, with a matching collision surface. Do not move the path or fill the canal.
+* **Secondary decks.** Hiekkasilta w1103242090 passed 20/20 directed connections. Sompasilta w1103242089 passed 12/14. The short turning link w1284484096 from w1284484095 hits the side barrier both ways near (1519.6, −1158.8). Check for a pedestrian opening at that node before changing the rim. It is outside the cached photo by several metres. Korkeasaarensilta passed 6/6. See hiekka.jpg and stage/nihti-channel.png.
+* **Mixed building dates.** In nihti.jpg the north apartment blocks broadly match the aerial. South of the tracks, b881781 and b882143 appear as complete 27.0 and 54.8 m N2000 roof volumes over April work sites. Both have municipal meshes but no completion year. The scene pairs those buildings with a large bare brown site and disconnected strips of asphalt. On w1113132956, 59,926 of 61,489 sampled dry non-deck square metres carry soil. On northern w1113132955 the figure is 7,546 of 16,179. The polygons are construction tags, not surveyed limits of current bare earth. Keep the building IDs, check occupancy dates, and mask obsolete soil by completed blocks, yards and adopted streets first. Avoid turning all construction roads into finished roads. [Helsinki schedules southern street, shore and harbour work through June 2028](https://www.hel.fi/fi/uutiset/nihdin-muuttaminen-asuinalueeksi-jatkuu-alueen-etelaosassa). The two bright projections around (1698, −788) and (1706, −843) could be temporary port structures. No permanent fill is justified there.
+
+## 4 · Palosaari, missing piers and other exceptions
+
+**Palosaari.** See pal-tip.jpg and stage/pal-shore.png. A flat grass shelf projects under the east end of the island near (2658, −683). palosaari.py selects the entire enclosed disagreement between municipal w0 and OSM island w1064047152 by source hashes and topology. Its candidate adds 570.16 m² of water. Of 449 currently dry non-deck grid cells within it, 414 sit at the 0.34 m minimum, 236 look like open water, none carry street paint and no compiled building intersects. Only two highway ways touch it, both on the bridge. The small southern rock and the underpass need review before adopting the full candidate. The photo classifier does not confirm every cell. Apply an accepted patch to the original w0 before the existing tower correction and regenerate water, elevations and quays together. The existing completedWorks schema expects retained rings inside a box and cannot represent this island-edge difference directly. Preserve the documented [Mieritzinranta reclamation and Palosaari underpass](https://kruunusillat.fi/rakentaminen/korkeasaari/).
+
+**Korkeasaari west pier.** All 603 sampled m² of mapped pier w122522041 are unsupported sea. All 796 samples along w688861636 read water. The northern wood structure is clear on pier.jpg and absent in stage/pier-side.png. Its south return extends outside the imagery. Model an independent pier top using the source outline and landing connections w688861634–638. Do not extend terrain. Confirm access separately. [The zoo says regular waterbus service ended](https://korkeasaari.fi/vieraile/info/usein-kysyttya/).
+
+**Kruunuvuorenranta ferry.** The ramp w1032714874 passes 438/438 surface samples. Its rendered end lacks the wider landing visible in ferry.jpg. Of 460 pier cells on w480191028, 291 remain unsupported. Extend the pier surface separately and check the shed b831889 whose packed base is −1.60 m. A usable gangway does not imply scheduled service. [The city reviewed continued service after tram opening](https://paatokset.hel.fi/fi/asia/hel-2026-003342?decision=127d39f9-6c3f-4270-be1d-86da179979f6). Farther south the wooden w1164347708 at (3675, 416) is beyond aerial coverage. Its 242 wet samples merit a pier check only.
+
+**Buildings.** Two RC footprints exceeded 2 m² of uncovered water. b750233 overlaps by 393 of 398 m² and is the [documented floating Meripaviljonki](https://paatokset.hel.fi/en/case/hel-2026-002466?decision=464d0e98-089c-4e1c-a349-7ed223d3b864). Preserve it. b753832 at Hakaniemenranta 17 overlaps by 7 of 306 m² at the quay. Check edge support and the retaining face at (963, −898), without shifting the building. See saasto.jpg and merihaka.jpg. The footprint screen excludes decks, including the ferry ramp.
+
+**John Stenbergin ranta.** A 2,570-cell bright region near (357, −862) lies outside the RC wall. The aerial shows rubble and a working apron. Compare hakaniemi.jpg with stage/hak-fill.png. [The city describes preparatory works through spring 2027](https://www.hel.fi/fi/kaupunkiymparisto-ja-liikenne/kaupunkisuunnittelu-ja-rakentaminen/uutta-helsinkia-rakentamassa/hakaniemenranta). Obtain the adopted wall survey before replacing this shore. The eastern basin broadly matches the photograph. Reed margins in forest.jpg are ambiguous.
+
+## Coverage and limits
+
+The audit verified all 103 cached [Helsinki aerial](https://kartta.hel.fi/paikkatietohakemisto/pth/?id=690&l=fi) hashes, captured 14–17 April 2026, 192 m per 1024 px. It screens both route buffers at 430 m plus the complete cached tile footprint. The acquisition buffer was 130 m. Beyond the photographs only geometry is tested. It reads 2,257 packed building records and 1,669 ambient runs from intersecting cells. No ambient centreline exceeded 0.75 m of uncovered wet overlap. The game's pedestrian routes are already clipped, so missing walks can escape that test.
+
+* hits.csv contains 51 candidate source and RC intersections. The 1 m cell-centre estimate uses bilinear terrain and the sea threshold, excludes nominal deck outlines plus 0.6 m, and treats absent RC cells as water. It tests OSM surface ways and YLRE Ajorata and Kevyt liikenne polygons. Source overlap is not proof of a visible defect.
+* clusters.csv contains 136 connected screening regions from bright objects over sea, smooth water-coloured pixels connected to open water over land, and submerged street materials. Shadows, ice, boats, natural rocks and vegetation can fool these heuristics. Neither the cell counts nor the red stair-stepped lines are survey boundaries.
+* samples.csv probes flagged ways and all secondary member lines with Ground.surface. Unconstrained samples may select a higher deck. connections.csv instead calls Ground.move with the previous level along up to 6 m on each side of shared same-highway endpoints. Across the entire bundle 33 of 280 directed probes failed. Some are distant, incidental turns or blocked starting points. The 49 crossings do not all have matching endpoint pairs. joins.csv and trial.csv contain the primary tests and zones.csv the material checks.
+* Camera captures show the current build only. There was no deployment, driving benchmark, owner review, new survey or full compiler rebuild. A follow-up should rerun both directions, check low-frame-rate gameplay and inspect the same cameras after compiling any accepted changes.

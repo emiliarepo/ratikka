@@ -11,17 +11,18 @@ from shapely.affinity import translate
 
 from .geo import Feature, Layer, BOUND, X0, X1, Z0, Z1, parts, area_only
 from .terrain import smooth
+from . import secondary
 from .layout import ROAD, PAVE, TRAM, CYCLE, SETT, CURB, STONE, width
 
 # Landing heights in metres N2000. Approximations tie the current network to
 # the dry samples on both banks. (north end, south end, midspan camber above
 # linear interpolation). The source geometry controls all horizontal extents.
 TIES={
+    'w4263832':(4.44,4.14,.055),  # Väylänsuu shared road and footway
     'w1103242090':(3.24,3.32,.08),  # Hiekkasilta
     'w1103242089':(3.31,3.36,.06),  # Sompasilta
     'w637973475':(3.36,3.36,.08),
     'w637973481':(3.36,3.36,.08),
-    'w1284482371':(3.36,3.08,3.15),  # Hakaniemensilta
     'w442579249':(4.5,4.52,1.56),    # Korkeasaarensilta
     'w576469301':(3.5,3.82,1.52),
     'w442578579':(8.15,8.35,3.95),
@@ -151,11 +152,11 @@ def reconcile(land,deck):
     land.h[z-Z0,x-X0]=y+(target-y)*w
 
 
-def triangles(poly,axis):
+def triangles(poly,axis,sample=None):
     """Slice into transverse strips before triangulating curved vertical profiles."""
     org=np.array(axis[:2]);t=np.array(axis[2:4]);n=t[::-1]*(-1,1)
     L=axis[4]
-    step=4.5 if L>44 else 16
+    step=2.85 if sample else 4.5 if L>44 else 16
     intervals=np.linspace(-.08,L+.08,int(np.ceil(L/step))+1)
     batches=[]
     for a,b in zip(intervals,intervals[1:]):
@@ -169,12 +170,41 @@ def triangles(poly,axis):
             ix=earcut.triangulate_float64(verts,ends).reshape(-1,3)
             if not len(ix):
                 continue
-            xyz=np.column_stack((verts[:,0],grade(axis,verts),verts[:,1]))
+            y=sample(verts) if sample else grade(axis,verts)
+            xyz=np.column_stack((verts[:,0],y,verts[:,1]))
             batches.append(xyz[ix[:,::-1]])
     return np.concatenate(batches).round(3).reshape(-1).tolist() if batches else []
 
 
-def crossing(official,polygon,members,land,streets,estimate):
+def entrances(members,ways):
+    """Continue the member paths through the deck rim onto their mapped banks."""
+    openings=[]
+    for f in members:
+        if not f.get('highway'):
+            continue
+        for end in (0,-1):
+            p=sh.Point(f.g.coords[end])
+            for approach in ways.near(p,.012):
+                kind=approach.get('highway')
+                if (not kind or approach.get('bridge') or approach.get('tunnel') or
+                        approach.get('area')=='yes' or approach.get('level','0')!='0'):
+                    continue
+                # Only remove a fence where a *connected* access path crosses
+                # it. Parallel walkways below a bridge must leave it untouched.
+                for k in (0,-1):
+                    if sh.Point(approach.g.coords[k]).distance(p)>.012:
+                        continue
+                    size=np.clip(width(approach,kind)*.5+.18,.79,5.25)
+                    line=approach.g if k==0 else sh.reverse(approach.g)
+                    from shapely.ops import substring
+                    openings.append(substring(line,0,5.7).buffer(size))
+    return sh.union_all(openings)
+
+
+def crossing(official,polygon,members,land,streets,estimate,ways):
+    if official.id=='w1284482371':
+        from .hakaniemi import hakaniemensilta
+        return hakaniemensilta(official,members,land,streets)
     through=max(members,key=lambda f:f.g.length)
     tangent=vector(through.g)
     if np.linalg.norm(tangent)<.9:
@@ -185,6 +215,8 @@ def crossing(official,polygon,members,land,streets,estimate):
     join=2.04 if estimate else 2.42 if footprint.area<840 else 1.24
     p=translate(footprint,*(-tangent*join))
     q=translate(footprint,*(tangent*join))
+    if official.id=='w1447845265':
+        q=translate(footprint,*(tangent*(join+1.85)))
     footprint=area_only(sh.union_all([footprint,p,q])).simplify(.034)
     footprint=max((g for g in parts(footprint) if g.geom_type=='Polygon'),key=lambda g:g.area)
     vertices=np.array(footprint.exterior.coords)[:-1].round(3)
@@ -212,6 +244,9 @@ def crossing(official,polygon,members,land,streets,estimate):
     y=grade(axis,outside)
     vv=(outside[1:]-outside[:-1])
     parallel=(abs(vv@tangent)>.64*np.linalg.norm(vv,axis=1))
+    passages=entrances(members,ways)
+    if not passages.is_empty:
+        parallel &= ~sh.intersects(passages,sh.linestrings(np.stack([outside[:-1],outside[1:]],axis=1)))
     railings=np.column_stack((outside[:,0],y,outside[:,1],np.r_[parallel,False].astype(int)))
     # Keep only verified public channels with at least one real transport way.
     info=dict(way=official.id,name=official.get('name') or through.get('name') or '',
@@ -219,7 +254,10 @@ def crossing(official,polygon,members,land,streets,estimate):
         ties=official.id in TIES,outline=vertices.tolist(),rim=railings.round(3).tolist(),
         members=[f.id for f in members],faces=faces,
         kinds=sorted({roadclass(f) for f in members}))
-    return Feature(official.id,footprint,info)
+    model=Feature(official.id,footprint,info)
+    if official.id=='w442578579':
+        secondary.kulosaari(model)
+    return model
 
 
 class ShoreBridges:
@@ -229,7 +267,7 @@ class ShoreBridges:
         water=land.sea.union(BOUND)
         sh.prepare(water)
         registered={b.id for b in city.bridges}
-        footprints=[];models=[]
+        footprints=[];models=list(secondary.bryga(ways))
         for f in ways:
             if f.get('man_made')!='bridge' or not f.g.is_ring:
                 continue
@@ -244,12 +282,14 @@ class ShoreBridges:
             for s in ways.near(buf):
                 if not traversable(s):
                     continue
+                if f.id==secondary.METRO and s.id in secondary.BRYGA:
+                    continue
                 occupied=s.g.intersection(buf).length
                 if occupied>min(3.,.75*s.g.length) and occupied>.25*s.g.length:
                     members.append(s)
             if not members or shape.intersection(water).area<3:
                 continue
-            model=crossing(f,shape,members,land,streets,False)
+            model=crossing(f,shape,members,land,streets,False,ways)
             if model:
                 models.append(model)
         coverage=Layer(footprints)
@@ -261,13 +301,14 @@ class ShoreBridges:
             if f.g.is_ring or f.g.length<3.0:
                 continue
             shape=f.g.buffer(walkway_width(f)/2+.24,cap_style='flat',join_style='mitre')
-            model=crossing(f,shape,[f],land,streets,True)
+            model=crossing(f,shape,[f],land,streets,True,ways)
             if model:
                 models.append(model)
         self.layer=Layer(models)
         self.by_way={member:model for model in models for member in model.p['members']}
         for model in models:
-            reconcile(land,model)
+            if not model.get("meshLevels") or model.id=='w442578579':
+                reconcile(land,model)
         city.counts['water_crossings']=len(models)
         city.counts['crossing_members']=len(self.by_way)
         city.counts['crossing_inferred']=sum(m.get('source')=='estimated-width' for m in models)

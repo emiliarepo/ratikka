@@ -1,6 +1,6 @@
 """Build the portable city bundles. All output is offline and disposable."""
 import argparse
-from collections import Counter, defaultdict
+from collections import Counter
 from datetime import date
 import hashlib
 import json
@@ -18,17 +18,18 @@ import shapely as sh
 from shapely import LineString, Point, box
 
 from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
-                  cells,points_at,parts,xz,BOUND)
+                  cells,xz,BOUND)
 from .layout import City,MATERIALS
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
-from .space import Space,tile_key
+from .space import Space
+from .pointwork import local_lines, protect_railheads
 from .terrain import SEA_LEVEL, smooth
 
 VERSION = 1
 PALETTE = ['9da881','a6bb74','507a55','799554','aaa39d','d6bea0','b3ada3','737579',
            'b96e5c','bfaf99','c6bdb0','a29b93','d1c9bb','98998e','af995b','b2a18c',
-           'f6c248','807d74','f2ebdd','aba89f','8c8377','b39b78','8d8a85']
+           'f6c248','807d74','f2ebdd','aba89f','8c8377','b39b78','8d8a85','999997','898b8d','999591']
 
 
 def hsl(city):
@@ -53,26 +54,13 @@ def foundation(land):
     x,z = np.meshgrid(np.arange(xs,xe),np.arange(zs,ze))
     m = land.h[zs-Z0:ze-Z0,xs-X0:xe-X0]
     w=smooth((x-xs)/24)*smooth((xe-x)/24)*smooth((z-zs)/14)*smooth((ze-z)/18)
+    # Keep both railheads and the cycle strips clear of this threshold.
+    # Use the actual track distance rather than an axis-aligned exemption.
+    pts=np.column_stack((x.ravel(),z.ravel()))
+    rail=np.minimum(*(r.tree.query(pts)[0] for r in land.routes)).reshape(m.shape)
+    w*=smooth((rail-2.25)/5.25)
     grade = 4.977+np.clip((2044-x)*.002,-.116,.13)
     m += (grade-m)*w
-
-
-def local_lines(city):
-    lines=defaultdict(list)
-    for way,segment in city.side_tracks():
-        pts=points_at(segment,np.linspace(0,segment.length,int(np.ceil(segment.length/1.6))+1))
-        height=city.land.height(pts)+.035
-        if way.get('bridge'):
-            height=np.interp(np.arange(len(pts)),[0,len(pts)-1],[height[0],height[-1]])
-        height=city.shore.heights(way,pts,height)
-        xyz=np.column_stack((pts[:,0],height,pts[:,1]))
-        start=0
-        for stop in range(1,len(xyz)):
-            if stop==len(xyz)-1 or stop-start>=85:
-                pos=pts[(start+stop)//2]
-                lines[tile_key(*pos)].append([way.id,xyz[start:stop+1].round(3).tolist()])
-                start=stop
-    return lines
 
 
 def safety(city):
@@ -161,15 +149,25 @@ def build(limit=None):
         print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
     OUT.mkdir(parents=True,exist_ok=True)
     city=City()
+    from .landings import finish
+    from .decks import profiles,cut
+    finish(city)
     foundation(city.land)
     yliopisto.grade(city.land)
+    profiles(city.land)
+    cut(city.land)
+    protect_railheads(city.land)
     report=safety(city)
     info('Grade and platform checks',report)
     service=hsl(city)
     city.counts['runs']=service['runs']
+    from .catenary import supports
+    rails=local_lines(city)
+    poles=supports(city,rails)
+    info('Adjusted supports',poles)
     stations=[f.p for f in city.platforms]
     pack(OUT/'paths.rc',dict(version=VERSION,routes={r.key:r.export()for r in city.routes},
-                             bridges=city.land.bridges,platforms=stations,
+                             bridges=city.land.bridges,platforms=stations,supports=poles,
                              crossings=[f.p for f in city.crossings]))
     info('Service',service)
     spaces=Space(city)
@@ -177,7 +175,6 @@ def build(limit=None):
     blocks=Buildings(city)
     spaces.quays=make_quays(spaces)
     info('Quay cells',len(spaces.quays))
-    rails=local_lines(city)
     info('Built form',city.counts['mesh'],city.counts['extrusion'])
     crowns={}
     models=landmarks()

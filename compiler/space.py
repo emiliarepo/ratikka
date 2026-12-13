@@ -11,7 +11,7 @@ from shapely import Point, LineString, box
 
 from .geo import BOUND, GRID, T, X0, X1, Z0, Z1, Layer, Feature, digest, parts, points_at
 from .layout import (GRASS,WOOD,SHRUB,ROCK,GRAVEL,PAVE,ROAD,ROADSETTS,STONE,SETT,TRAM,
-                     CYCLE,STOP,SOIL,FLOWERS,QUAY,CONCRETE,CURB,ROAD_WIDTH,PATH_WIDTH,
+                     CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD,STOP,SOIL,FLOWERS,QUAY,CONCRETE,CURB,ROAD_WIDTH,PATH_WIDTH,
                      DECKING,main_surface,width)
 from .terrain import VERTICES, stencil
 
@@ -62,12 +62,13 @@ class Space:
         self.cars = defaultdict(list)
         self.trackbeds = self.make_beds()
         self.ground = paint(street_entries(city), GRID, VERTICES)
-        self.blocks = stencil([f.g for f in city.buildings]).astype(bool)
+        from .secondary import sauna_base
+        self.blocks = stencil([sauna_base(f) for f in city.buildings]).astype(bool)
         self.solid = stencil([f.g.buffer(2.8) for f in city.tracks] + [f.g.buffer(.45) for f in city.platforms]
                              + [f.g for f in city.bridges] + [f.g for f in city.crossings]).astype(bool)
         self.solid |= self.blocks | city.land.water
         self.forbid = binary_dilation(self.solid,iterations=1)
-        self.forbid |= np.isin(self.ground,[ROAD,CYCLE,ROADSETTS,STOP,TRAM])
+        self.forbid |= np.isin(self.ground,[ROAD,CAST_ROAD,CYCLE,ASPHALT_CYCLE,ROADSETTS,STOP,TRAM])
         # Include the railways under the railway station where they are mapped.
         lines = [w.g for w in city.ways if w.get('railway') in ('rail','narrow_gauge') and main_surface(w)]
         if lines:
@@ -98,7 +99,7 @@ class Space:
             features = sorted(self.city.surfaces.near(area), key=lambda f:f.get('priority'))
             ground=paint(features,(n,n),transform)
         beds = burned([(f.g,f.get('material')) for f in self.trackbeds.near(area)],(n,n),transform)
-        ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE])),TRAM,ground)
+        ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD])),TRAM,ground)
         if not (x+T<1800 or x>2800 or z+T<-920 or z>-570):
             # Green track slab on the island in the design. Keep the crossings.
             green = (beds>0)&(np.arange(n)[None,:]/factor+x>2080)&(np.arange(n)[None,:]/factor+x<2640)
@@ -273,9 +274,9 @@ class Space:
             x,z=np.clip(x-X0,0,X1-X0),np.clip(z-Z0,0,Z1-Z0)
             valid &= ~self.solid[z,x]
             if pedestrian:
-                valid &= ~np.isin(self.ground[z,x],[ROAD,ROADSETTS,CYCLE])
+                valid &= ~np.isin(self.ground[z,x],[ROAD,ROADSETTS,CAST_ROAD,CYCLE,ASPHALT_CYCLE])
             else:
-                valid &= np.isin(self.ground[z,x],[ROAD,ROADSETTS])
+                valid &= np.isin(self.ground[z,x],[ROAD,ROADSETTS,CAST_ROAD])
             diff=np.diff(np.r_[False,valid,False].astype(int))
             for a,b in zip(np.flatnonzero(diff==1),np.flatnonzero(diff==-1)):
                 if stations[b-1]-stations[a]<minimum:

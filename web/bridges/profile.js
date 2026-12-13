@@ -7,7 +7,33 @@ const fade = u => {
   return t*t*(3-2*t)
 }
 
+// All clients share these longitudinal cuts. Exact compiled rows also drive
+// the offline clearance pass and are readable without this runtime.
+export function stations(b){
+  if(b.surface)return b.surface.rows.map(q=>q[0])
+  const L=length(b), cuts=new Set([0,L])
+  for(let i=1;i<b.points.length-1;i++)cuts.add(i*L/(b.points.length-1))
+  for(const s of [1,3,5,7,L-7,L-5,L-3,L-1])cuts.add(s)
+  return [...cuts].sort((a,b)=>a-b)
+}
+
 export function profile(b, s) {
+  if(b.surface){
+    const {rows,bands}=b.surface
+    let low=0,high=rows.length-1
+    while(high-low>1){
+      const k=(low+high)>>>1
+      if(rows[k][0]>s)high=k
+      else low=k
+    }
+    const a=rows[low],z=rows[high],t=Math.max(0,Math.min(1,(s-a[0])/(z[0]-a[0])))
+    const val=i=>a[i]+t*(z[i]-a[i])
+    const strips=bands.map(([kind,color,map],j)=>{
+      const i=1+j*4
+      return {a:val(i),b:val(i+1),low:val(i+2),high:val(i+3),kind,color,map}
+    })
+    return {strips,left:-strips[0].a,right:strips.at(-1).b}
+  }
   const end = length(b)-s
   const ramp = fade((crown(b) ? (b.kind === 'cable' ? end : s) : Math.min(s,end))/7)
   const left = b.left
@@ -29,12 +55,15 @@ export function profile(b, s) {
     }
   }
   const paving = (to,h,color=0x9d9a95) => lane(to,'walk',color,h,h,'pave')
-  const road = to => lane(to,'road',0x555458)
+  const road = to => lane(to,'road',0x68696d)
   const cycle = (to,h,fall=0) => lane(to,'cycle',0xad5142,h,h+fall)
   if (b.kind === 'granite') {
-    paving(-6.65,.135,0xa69b90)
-    road(-3.15); track(3.15,0x646263); road(6.65)
-    paving(right,.135,0xa69b90)
+    // Separate paved cycle strips continue onto both bridge approaches.
+    lane(-9.01,'walk',0x96948f,.128,.145)
+    lane(-6.95,'cycle',0x848588,.145,.143)
+    road(-3.15); track(3.15,0x68696d); road(6.95)
+    lane(9.01,'cycle',0x848588,.143,.145)
+    lane(right,'walk',0x96948f,.145,.128)
   } else if (b.kind === 'slab') {
     lane(-4.2,'walk',0x858383,-.055,0)
     paving(-3.2,.06); track(3.2); paving(4.2,.06)

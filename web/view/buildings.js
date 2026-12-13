@@ -347,7 +347,7 @@ function fillBuilding(b,cx,cz,dst,slot){
 export function buildingKit(weather){
   const plaster=material(weather)
   function build(tile,suppressed){
-    const blocks=tile.buildings.filter(b=>!isSpecial(b)&&!suppressed.has(b.ratu))
+    const blocks=tile.buildings.filter(b=>!isSpecial(b)&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
     let count=0
     for(const b of blocks)count+=b.tri.length/3
     if(!count)return null

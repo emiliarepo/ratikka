@@ -5,9 +5,10 @@ import {SIZE,bytes} from '../core/spatial.js'
 // Material identities come from the compiler. These are colour swatches in sRGB,
 // not orthophotography. All procedural detail is in world metres across seams.
 const palette=[
-  0x919975,0x93af52,0x4f7143,0x74924c,0x978c83,0xd4ba8a,0xb7b3aa,0x66696e,
-  0xa95d4b,0xb8a790,0xbbafa4,0x998e85,0xc0b7ad,0x888684,0x957641,0x8c7661,
-  0xb7aba0,0x8e837c,0xc8c3b9,0xa7a39a,0x786e62,0xa89176,0x807d79
+  0x889477,0x799456,0x4d704a,0x6a854d,0x978c83,0xd4ba8a,0xb7b3aa,0x66696e,
+  0x995646,0xb8a790,0xbbafa4,0x998e85,0xc0b7ad,0x888684,0x957641,0x8c7661,
+  0xb7aba0,0x8e837c,0xc8c3b9,0xa7a39a,0x786e62,0xa89176,0x807d79,
+  0x92918e,0x808183,0x938f89
 ]
 const indices=new Map()
 function arrayTexture(data,w,h,format=T.RedFormat){
@@ -87,17 +88,22 @@ const fragment=`
       cell.x+=.5*mod(floor(cell.y),2.);
       a=(.68+.54*rcHash(cell))*(1.-.53*stoneJoint(q,size,.008));
       moisture=.27;
-    }else if(id==7.||id==8.){
+    }else if(id==7.||id==8.||id==23.||id==24.){
       float filling=grain(p*.5+grain(p*1.63)*.2);
-      float stainline=smoothstep(.025,.003,abs(filling-.32));
+      float stainline=1.-smoothstep(.003,.025,abs(filling-.32));
       a=(.93+.09*filling)*(1.-.165*stainline);
       albedo*=vec3(.99,1.,1.02);
       moisture=.67;
+    }else if(id==25.){
+      // A cast track bed gets broad aggregate mottling and a small paste sheen.
+      float particles=mix(.935,1.055,speck);
+      a=particles*mix(.89,1.07,patina);
+      moisture=.42;
     }
     albedo*=mix(1.,a,nearBlend);
     if(id==5.||id==9.||id==15.)albedo*=mix(.83,1.14,patina);
     float cover=smoothstep(.16,.71,stain*.84+speck*.16);
-    float snowCover=(id==7.||id==13.||id==8.)?.12:.66;
+    float snowCover=(id==7.||id==13.||id==8.||id==24.||id==25.)?.12:.66;
     albedo=mix(albedo,vec3(.796,.839,.914),snow*cover*snowCover);
   }
   // Diffuse, warm/dark flecks and lower contrast at long range.

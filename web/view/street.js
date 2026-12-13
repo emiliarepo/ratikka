@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,group,xyz,paint,porcelain,linePose} from './mesh.js'
-import {sideRails} from './track.js'
+import {sideRails} from '../pointwork/index.js'
 import {localSurface} from '../core/spatial.js'
 import {clamp,mix,mod} from '../core/route.js'
 import {createLife} from '../life/index.js'
@@ -72,7 +72,7 @@ function stripes(p,m,size,tile){
   for(let i=0;i<n;++i){
     const l=(i-n*.5)*gap+.167,r=l+.46
     const a=localSurface(tile,...[xyz(p,l)[0],xyz(p,l)[2]])
-    if(![7,8,11,13,18,19,22].includes(a.id))continue
+    if(![7,8,11,13,18,19,22,24,25].includes(a.id))continue
     for(let k=-1.52;k<1.516;k+=.76){
       const pts=[at(l,k),at(r,k),at(r,k+.76),at(l,k+.76)]
       if(pts.every(Boolean))m.quad(...pts,0xe2dfd1)

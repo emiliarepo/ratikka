@@ -6,7 +6,7 @@ import shapely as sh
 from scipy.ndimage import gaussian_filter1d
 
 from .geo import CACHE, Feature, Layer, parts, xz
-from .layout import ROAD, ROADSETTS, TRAM, CYCLE
+from .layout import ROAD, ROADSETTS, TRAM, CYCLE, ASPHALT_CYCLE, CAST_ROAD
 from .space import tile_key
 
 # Rounded municipal water coordinates used as selection guides, not replacement alignments. These
@@ -47,8 +47,26 @@ def _sources(city):
     guides = Layer(Feature('w0/'+name,sh.LineString(coords),{}) for name,coords in _GUIDES.items())
     fences = Layer(f for f in city.ways if f.get('barrier')=='fence' and not f.get('bridge')
                    and not f.get('layer') and f.get('height') in (None,'1'))
-    roads = Layer(f for f in city.surfaces if f.get('material') in (ROAD,ROADSETTS,TRAM,CYCLE))
+    roads = Layer(f for f in city.surfaces if f.get('material') in (ROAD,ROADSETTS,TRAM,CYCLE,ASPHALT_CYCLE,CAST_ROAD))
     return walls,retaining,guides,fences,roads
+
+
+def under_bridges(city,xy,cap):
+    """Keep the entire projecting coping underneath a primary road deck.
+
+    The stonework is located on the sea polygon and its cap spans 1.62 m
+    inshore to 0.42 m out. The road surface may pass above this lip.
+    Constrain shared knots, never individual tile segments.
+    """
+    for b in city.bridges.near(sh.LineString(xy),4):
+        axis=np.asarray(b.get('points'))
+        line=sh.LineString(axis[:,[0,2]])
+        s=sh.line_locate_point(line,sh.points(xy))
+        ref=np.r_[0.,np.cumsum(np.linalg.norm(np.diff(axis[:,[0,2]],axis=0),axis=1))]
+        limit=np.interp(s,ref,axis[:,1])-.24
+        near=sh.dwithin(b.g,sh.points(xy),3.7)
+        cap=np.where(near,np.minimum(cap,limit),cap)
+    return cap
 
 
 def _edge(city,line,sources):
@@ -75,7 +93,8 @@ def _edge(city,line,sources):
     height = np.interp(station,grid,trend)
     if line.is_ring:
         height[0] = height[-1] = (height[0]+height[-1])/2
-    vertices = np.column_stack((xy[:,0],height+.055,xy[:,1],n,station)).round(3).tolist()
+    top = under_bridges(city,xy,height+.055)
+    vertices = np.column_stack((xy[:,0],top,xy[:,1],n,station)).round(3).tolist()
     decks = [city.bridges]
     if hasattr(city,'crossings'):
         decks.append(city.crossings)

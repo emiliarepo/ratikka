@@ -4,7 +4,7 @@
 
 - Line 12 is playable in both directions. The broader network is a verified route graph and atlas. This edition has no completed journey or full scenery on those other lines.
 - Service times use one GTFS week. Segment timing, acceleration, gradients and speed limits include approximations. Reversing uses the same physical track and a restricted speed. Turnback for a new trip selects the opposite running path.
-- New infill at Nihti, the lower levels at Hakaniemensilta and the landing edges at several exposed decks need additional pedestrian validation. Seasonal land cover, changing waterfront construction and old DEMs disagree in places. The tower restoration uses a documented plan, with an estimated extent.
+- [The grade audit](landings.md) tracks remaining outliers. Check the changing Nihti shoreline, recent fill, crossing materials, and multi-level approaches such as Fabianinkatu and Pengerkatu in the field.
 - Off-route walking stops at unloaded cells, unsuitable surfaces and mapped obstructions. Collision is a height and occupancy model. Small street furniture, moving people and trams do not all block the player.
 - The timetable does not yet model tram signals or resolve every conflicting move around a manually controlled car. Some queued or parked cars can be culled at close range. Passenger groups and street traffic are approximations.
 
