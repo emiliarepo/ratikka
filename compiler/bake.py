@@ -5,6 +5,7 @@ from datetime import date
 import hashlib
 import json
 from pathlib import Path
+from . import yliopisto
 import shutil
 import sys
 import time
@@ -62,6 +63,7 @@ def local_lines(city):
         height=city.land.height(pts)+.035
         if way.get('bridge'):
             height=np.interp(np.arange(len(pts)),[0,len(pts)-1],[height[0],height[-1]])
+        height=city.shore.heights(way,pts,height)
         xyz=np.column_stack((pts[:,0],height,pts[:,1]))
         start=0
         for stop in range(1,len(xyz)):
@@ -157,13 +159,15 @@ def build(limit=None):
     OUT.mkdir(parents=True,exist_ok=True)
     city=City()
     foundation(city.land)
+    yliopisto.grade(city.land)
     report=safety(city)
     info('Grade and platform checks',report)
     service=hsl(city)
     city.counts['runs']=service['runs']
     stations=[f.p for f in city.platforms]
     pack(OUT/'paths.rc',dict(version=VERSION,routes={r.key:r.export()for r in city.routes},
-                             bridges=city.land.bridges,platforms=stations))
+                             bridges=city.land.bridges,platforms=stations,
+                             crossings=[f.p for f in city.crossings]))
     info('Service',service)
     spaces=Space(city)
     info('Surfaces and exclusions',city.counts)

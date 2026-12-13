@@ -87,6 +87,7 @@ export function streetScene(tile,level){
   const junctions=sideRails(tile,level)
   if(junctions)root.add(junctions)
   for(const [type,x,y,z,yaw,size,id] of tile.props){
+    if(x>81.5&&x<94.5&&z> -165&&z< -150)continue // Vuorikatu lobby and stairs
     const p=linePose(x,y,z,yaw)
     if(type==='light')light(p,props,lanterns,x<490&&z> -520)
     else if(type==='signal')signal(p,props,lanterns)

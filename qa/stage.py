@@ -8,6 +8,14 @@ PAGE="""<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">
 <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js"}}</script>
 <body></body>"""
 CAMERAS={
+ 'metro':([78,8,-175],[88,10,-157],65,16.2,'summer','clouds'),
+ 'portaikko':([87,8,-166],[87,8.5,-155],64,16.2,'summer','clouds'),
+ 'ylin':([91,11.95,-149],[87,8,-167],69,16.2,'summer','clouds'),
+ 'hiekka':([1738,7.27,-960],[1730,3.8,-1006],51,15.2,'summer','clouds'),
+ 'hiekkafoot':([1713.17,5.04,-1001.8],[1727,4.76,-1019.32],64,16.3,'summer','clouds'),
+ 'sompa':([1535,7.07,-1136],[1504,4,-1155],50,15.4,'summer','clouds'),
+ 'hakaniemen':([789,11,-857],[673,6,-801],55,19.5,'summer','clouds'),
+ 'korkeasaarensilta':([1940,11,-904],[2059,7,-931],52,20.2,'summer','clear'),
  'square':([-55,4.14,-156],[-151,19,-115],63,17.1,'summer','clouds'),
  'theatre':([-62,4.8,-181],[-17,18,-302],56,14.4,'summer','clouds'),
  'ateneum':([-58,4.2,-142],[-117,13,-21],51,15.2,'summer','clouds'),

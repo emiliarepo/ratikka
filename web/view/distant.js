@@ -1,3 +1,4 @@
+import {replacedIds as metro} from '../core/vuorikatu.js'
 import * as T from 'three'
 import {bytes,SIZE} from '../core/spatial.js'
 import {replacedIds as ympyra} from '../landmarks/ympyra/index.js'
@@ -47,9 +48,9 @@ export function distantCity(data,weather,flora,swatch,metal){
   for(const [key,items] of Object.entries(data.skyline)){
     const row=record(key)
     const pos=[],rgb=[]
-    for(const [base,top,kind,ring,id,seed,facade,floors,raw] of items){
-      if(replacedIds.includes(id)||ympyra.includes(id))continue
-      const info={id,kind,seed:seed||0,facade,floors,base,top}
+    for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour] of items){
+      if(replacedIds.includes(id)||ympyra.includes(id)||metro.includes(id))continue
+      const info={id,kind,seed:seed||0,facade,floors,base,top,colour}
       const wall=swatch(info),roof=metal(info)
       if(raw){
         const src=bytes(raw,Int16Array)
@@ -107,4 +108,3 @@ export function distantCity(data,weather,flora,swatch,metal){
       for(const r of byKey.values())show(r,!active.has(r.key)&&(r.x-x)**2+(r.z-z)**2<distance*distance)
     }}
 }
-

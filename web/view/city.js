@@ -1,9 +1,11 @@
+import {createYliopisto} from '../landmarks/yliopisto/index.js'
 import * as T from 'three'
 import {GLTFLoader} from '../vendor/examples/jsm/loaders/GLTFLoader.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface} from '../core/spatial.js'
 import {TileReader,asset} from '../core/files.js'
 import {terrainKit} from './terrain.js'
 import {buildingKit,makeHorizon} from './buildings.js'
+import {otherBridges} from '../decks/index.js'
 import {createBridges,section} from '../bridges/index.js'
 import {createSkyline} from '../landmarks/skyline/index.js'
 import {createFlora} from '../flora/index.js'
@@ -41,15 +43,17 @@ export class CityView {
     this.flora=createFlora()
     this.horizon=makeHorizon(horizon,weather,this.flora)
     this.bridges=createBridges(paths.bridges)
+    this.crossings=otherBridges(paths)
     this.skyline=createSkyline()
     this.ring=createYmpyra()
+    this.university=createYliopisto()
     this.layers={}
     for(const key of ['terrain','buildings','landmarks','trees','bridges','objects'])this.layers[key]=layer(scene,key)
     this.layers.terrain.add(this.terrain.distant)
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
-    this.layers.landmarks.add(this.skyline.group,this.ring.group)
-    this.layers.bridges.add(this.bridges.group)
+    this.layers.landmarks.add(this.skyline.group,this.ring.group,this.university.group)
+    this.layers.bridges.add(this.bridges.group,this.crossings.root)
     this.quality=quality
     this.reader=new TileReader()
     this.active=new Map()
@@ -258,7 +262,10 @@ export class CityView {
     this.process()
     this.flora.update(ctx)
     this.bridges.update(ctx)
+    this.crossings.update(p)
     this.skyline.update(ctx)
+    this.university.group.visible=Math.hypot(p.x-87,p.z+160)<1650
+    if(this.university.group.visible)this.university.update(ctx)
     this.ring.group.visible=Math.hypot(p.x-236,p.z+1166)<2200
     if(this.ring.group.visible)this.ring.update(ctx)
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0

@@ -1,3 +1,4 @@
+import {replacedIds as metro} from '../core/vuorikatu.js'
 import * as T from 'three'
 import {clamp} from '../core/route.js'
 import {distantCity} from './distant.js'
@@ -33,18 +34,25 @@ function bareBrick(b){
   if(['classic','jugend','functional','civic'].includes(b.kind))return b.seed%6===0
   return true
 }
+function gradeSwatch(b,fallback,offset=0){
+  const c=b.colour
+  if(!c||!c[offset])return fallback
+  const support=c[offset+1]
+  const weight=support>=.65?.87:support>=.45?.59:.22
+  return color.setHex(fallback).lerp(new T.Color(c[offset]),weight).getHex()
+}
 function swatch(b){
   const k=b.kind
   const brick=k==='campus'||k==='works'?
     [0x9a6050,0x9e5945,0xa26b58,0xb78064,0xa57462,0x934c40]:
     [0xd6c6b1,0xa86c57,0xb6977a,0xe1d8ce,0x98675b,0x856659,0xb78665,0xcbac8f,0xaa8268,0x977263,0xd3c6b5]
   const a=bareBrick(b)?brick:palette[k]||palette.apartment
-  return a[hash(b.seed)%a.length]
+  return gradeSwatch(b,a[hash(b.seed)%a.length])
 }
 function metal(b){
   if(b.kind==='jugend'&&b.seed%5===1)return 0x507d70
   if(b.kind==='timber'&&b.seed%3===0)return 0x98452c
-  return roof[hash(b.seed+17)%roof.length]
+  return gradeSwatch(b,roof[hash(b.seed+17)%roof.length],2)
 }
 
 const vary=`
@@ -251,7 +259,7 @@ function material(weather){
   return mat
 }
 
-const isSpecial=b=>replacedIds.includes(b.id)||ympyra.includes(b.id)||b.landmark==='paanu'
+const isSpecial=b=>replacedIds.includes(b.id)||ympyra.includes(b.id)||metro.includes(b.id)||b.landmark==='paanu'
 function fillBuilding(b,cx,cz,dst,slot){
   const a=b.tri
   const base=b.base

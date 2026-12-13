@@ -29,6 +29,8 @@ CONFIG={
 SETUP="""async()=>{
   const {T,city,display,scene,eye,paths,routes}=r
   const {file}=await import('./core/files.js')
+  const {createResidential}=await import('./residential/index.js')
+  const {createGranite}=await import('./granite/index.js')
   const {createFronts}=await import('./streetfront/index.js')
   const {Neighbours,streetScene}=await import('./view/street.js')
   const {Timetable}=await import('./core/service.js')
@@ -42,10 +44,15 @@ SETUP="""async()=>{
   fleet.setRoute('12-0')
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group)
   const fronts=createFronts(await file('fronts.json'))
+  const homes=createResidential(),stone=createGranite()
   city.customTile=(tile,l)=>{
     const group=streetScene(tile,l),detail=fronts.makeTile(tile,l)
-    if(group&&detail)group.add(detail)
-    return group||detail
+    const assets=[detail,homes.makeTile(tile,l),stone.makeTile(tile,l)].filter(Boolean)
+    if(!group&&!assets.length)return null
+    const base=group||new T.Group()
+    if(!group)base.userData.dispose=()=>base.children.forEach(c=>c.userData.dispose?.())
+    for(const child of assets)base.add(child)
+    return base
   }
   const actors=new Neighbours(city,routes,paths)
   scene.add(actors.group)
@@ -57,7 +64,7 @@ SETUP="""async()=>{
     ctx.clock=ctx.hour*3600
     game.clock=ctx.clock
     actors.update(game,ctx,eye,eye.getWorldDirection(new T.Vector3()))
-    fronts.update(ctx)
+    fronts.update(ctx);homes.update(ctx);stone.update(ctx)
     track.update(eye,ctx)
     fleet.update(game,ctx,eye)
     if(game.view!=='exterior')cameraInCar(eye,fleet.player,game.view,{pitch:0,yaw:0})

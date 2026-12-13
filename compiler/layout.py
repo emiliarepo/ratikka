@@ -203,6 +203,10 @@ class City:
         self.bridges = Layer(Feature(b['way'],bridge_poly(b),b) for b in self.land.bridges)
         self.tracks = self.collect_tracks()
         self.platforms = platform_geometry(self.land,self.ways,self.tracks)
+        from .crossings import ShoreBridges
+        self.streets = registry('streets')
+        self.shore = ShoreBridges(self,self.streets)
+        self.crossings = self.shore.layer
         self.surfaces = self.collect_surfaces()
         self.buildings = self.collect_buildings()
         self.trees = registry('trees')
@@ -232,7 +236,7 @@ class City:
 
     def collect_surfaces(self):
         out = []
-        for f in registry('streets'):
+        for f in self.streets:
             mat = municipal(f)
             if mat is None:
                 continue
