@@ -78,6 +78,10 @@ class Space:
         lines = [w.g for w in city.ways if w.get('railway') in ('rail','narrow_gauge') and main_surface(w)]
         if lines:
             self.forbid |= binary_dilation(stencil(lines).astype(bool),iterations=2)
+        # Author the apron once, shared between terrain, surface queries,
+        # vegetation, city furniture and the rendered station.
+        from .yard import exclude
+        exclude(self.forbid, self.ground)
         self.greens = self.generate_trees()
         self.place_furniture()
         self.traffic()

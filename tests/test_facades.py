@@ -88,22 +88,20 @@ def test_horizon_cold_load_visibility_and_fallback():
       const items=['b740009','b739621','b881279','b881280','ordinary'].map(id=>
         [0,20,'office',[0,0,10,0,10,10,0,10],id,5])
       const h=distantCity({skyline:{'0_0':items}},{u:{}},{},()=>0,()=>0)
-      const city={active:new Map(),surveys:[]}
+      const city={active:new Map()}
       function check(expected){
         h.update(0,0,city.active,1500)
         h.syncModels(city)
         assert.deepEqual(h.root.children.map(m=>m.visible),expected)
       }
-      check([true,true,true,true])
-      city.surveys.push({userData:{ratu:310},visible:true})
+      // The station and theatre are authored and always resident. Only
+      // the paired zoo and ordinary batch may participate in this swap.
+      check([true,true])
       city.zoo={group:{visible:true}}
-      check([false,true,false,true])
-      city.surveys.push({userData:{ratu:324},visible:true})
-      check([false,false,false,true])
+      check([false,true])
       city.active.set('0_0',{})
-      check([false,false,false,false])
+      check([false,false])
       city.active.clear()
-      city.surveys[0].visible=false
       city.zoo.group.visible=false
-      check([true,false,true,true])
+      check([true,true])
     """],check=True,cwd=Path(__file__).resolve().parents[1])

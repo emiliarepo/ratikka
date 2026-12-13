@@ -2,12 +2,10 @@
 import argparse
 from collections import Counter
 from datetime import date
-import hashlib
 import json
 from pathlib import Path
 from . import yliopisto
 from .quays import make_quays
-import shutil
 import sys
 import time
 
@@ -82,21 +80,6 @@ def safety(city):
     return stats
 
 
-def landmarks():
-    models = {}
-    for ratu in (324,310,401):
-        src=CACHE/f'textured/{ratu}.glb'
-        if not src.is_file():
-            continue
-        meta=read(src.with_suffix('.json'))
-        if hashlib.sha256(src.read_bytes()).hexdigest()!=meta['sha256']:
-            raise ValueError(f'Unexpected landmark mesh {src}')
-        write(OUT/'landmarks'/src.name,src.read_bytes())
-        x,z=xz(meta['origin_EN'])
-        models[ratu]=[float(x),float(z)]
-    return models
-
-
 def horizon(space,buildings,crowns):
     # 8 m horizon surface. Workers replace these patches with 1 m DEM cells.
     step = 8
@@ -160,6 +143,9 @@ def build(limit=None):
     from . import kaisa, market
     market.restore(city.land.h)
     kaisa.prepare(city)
+    from . import yard
+    station=yard.prepare(city)
+    yard.forecourts(city)
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)
@@ -173,7 +159,7 @@ def build(limit=None):
     poles=supports(city,rails)
     info('Adjusted supports',poles)
     stations=[f.p for f in city.platforms]
-    paths=dict(version=VERSION,routes={r.key:r.export()for r in city.routes},
+    paths=dict(version=VERSION,yard=station,routes={r.key:r.export()for r in city.routes},
                              bridges=city.land.bridges,platforms=stations,supports=poles,turns=terminal_paths(rails),kaisa=kaisa.structures(),
                              crossings=[f.p for f in city.crossings])
     info('Service',service)
@@ -185,10 +171,9 @@ def build(limit=None):
     info('Quay cells',len(spaces.quays))
     info('Built form',city.counts['mesh'],city.counts['extrusion'])
     crowns={}
-    models=landmarks()
     meta=dict(version=VERSION,origin=ORIGIN.tolist(),bounds=[X0,Z0,X1,Z1],tileSize=T,
               crs='EPSG:3879',verticalDatum='N2000',sea=SEA_LEVEL,materials=MATERIALS,
-              colors=PALETTE,models=models,service=service,cells=[],partial=bool(limit))
+              colors=PALETTE,service=service,cells=[],partial=bool(limit))
     candidates=[(i,k,b,b.distance(city.mainline)) for i,k,b in cells()]
     candidates.sort(key=lambda t:(t[3],abs(t[0])+abs(t[1])))
     total=0

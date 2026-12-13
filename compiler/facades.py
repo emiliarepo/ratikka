@@ -10,7 +10,8 @@ from .geo import T
 # The renderer can remove these shells independently. Never transfer shared
 # coverage to a shell that may disappear when its bespoke replacement loads.
 REPLACED = {'b740432','b743682','b740965','b740069','b743320','b792319',
-            'b786836','b832741','b831889'}
+            'b786836','b832741','b831889','b741097','b761168','b739969',
+            'b873275','b873276','b873277','b873278'}
 
 
 def conflicts(tri, owner=None):
