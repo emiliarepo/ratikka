@@ -48,7 +48,7 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
   if (rear) root.rotation.y = Math.PI;
   const b = batch(root, finishes),
     { box, strip, rod } = b;
-  const paint = classic ? 0x00855e : 0x00bfc7,
+  const paint = classic ? 0x00855e : 0x00bbc9,
     white = classic ? 0xffdc75 : 0xf2f5f4;
   const tip = -section.length / 2,
     a = tip + (end ? 1.84 : 0.39),
@@ -58,7 +58,7 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
   const openings = {},
     rows = {};
   if (end) cab(b, tip, white, low, rear, classic);
-  box(0x343f49, 0, 0.286, mid, 2.296, 0.135, d);
+  box(0x343f49, 0, 0.286, mid, 2.278, 0.135, d);
   box(dark, 0, 2.831, mid, 2.315, 0.25, d);
   equipment(b, a, h, low);
   const wheels = end ? [tip + 4.681] : classic ? [-2.13, 2.13] : i === 2 ? [] : [0];
@@ -106,43 +106,48 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
         uv,
       );
     box(dark, s * 1.165, 2.577, mid, 0.083, 0.32, d);
-    box(paint, s * 1.166, 2.805, mid, 0.082, 0.142, d);
+    // One circle in the side elevation, measured aft from either nose.
+    const radius = 1.395,
+      cy = 1.53,
+      centre = tip + 5.57;
+    const arc = (y) => centre - Math.sqrt(radius ** 2 - (y - cy) ** 2);
+    function band(start, stop, bottom, top, x0, x1) {
+      const split = end && start < arc(cy) && stop > centre;
+      const steps = split ? (low ? 5 : 14) : 1;
+      function row(i) {
+        const f = i / steps,
+          y = bottom + f * (top - bottom),
+          x = s * (x0 + f * (x1 - x0));
+        return [
+          [x, y, start],
+          [x, y, split ? arc(y) : start],
+          [x, y, stop],
+        ];
+      }
+      for (let j = 0; j < steps; j++) {
+        const lo = row(j),
+          hi = row(j + 1);
+        if (split) strip(white, lo.slice(0, 2), hi.slice(0, 2));
+        strip(end && stop <= arc(cy) ? white : paint, lo.slice(1), hi.slice(1));
+      }
+    }
+    band(a, h, 2.737, 2.873, 1.207, 1.207);
     box(white, s * 1.159, 3.113, mid, 0.093, 0.48, d);
     box(metal, s * 1.12, 3.382, mid, 0.107, 0.067, d);
     if (!low)
       for (let j = 0; j < 5; j++)
         box(j === 0 ? dark : steel, s * 1.209, 2.925 + j * 0.076, mid, 0.014, 0.026, d - 0.035);
     if (end) {
-      strip(
-        white,
-        [
-          [s * 1.211, 2.735, a],
-          [s * 1.211, 2.735, tip + 4.078],
-        ],
-        [
-          [s * 1.211, 2.878, a],
-          [s * 1.211, 2.878, tip + 4.64],
-        ],
-      );
-      box(dark, s * 1.173, 2.096, tip + 3.672, 0.056, 0.321, 1.456);
-      side(0xffffff, 1.214, 1.948, tip + 3.672, 0.297, 1.43, sign);
+      box(dark, s * 1.173, 2.096, tip + 3.49, 0.056, 0.321, 1.19);
+      side(0xffffff, 1.214, 1.948, tip + 3.49, 0.297, 1.16, sign);
     }
     function wall(start, stop) {
       const l = stop - start,
         z = (start + stop) / 2;
       if (l < 0.005) return;
-      box(paint, s * 1.153, 0.841, z, 0.108, 0.577, l);
-      strip(
-        paint,
-        [
-          [s * 1.134, 0.164, start],
-          [s * 1.134, 0.164, stop],
-        ],
-        [
-          [s * 1.207, 0.557, start],
-          [s * 1.207, 0.557, stop],
-        ],
-      );
+      band(start, stop, 0.164, 0.554, 1.134, 1.207);
+      band(start, stop, 0.554, 1.129, 1.207, 1.207);
+      box(0xc5cfd1, s * 1.15, 0.841, z, 0.1, 0.575, l);
       box(dark, s * 1.159, 1.147, z, 0.095, 0.044, l);
       box(dark, s * 1.16, 2.396, z, 0.093, 0.062, l);
       box(0xb7c4c9, s * 1.207, 2.415, z, 0.008, 0.015, l);
@@ -204,25 +209,25 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
     if (end) {
       if (!low) {
         rod(dark, [s * 1.18, 2.54, tip + 3.139], [s * 1.256, 2.54, tip + 3.139], 0.066);
-        for (let j = 0; j < 7; j++) {
-          const y = 1.365 + 0.217 * j;
-          rod(metal, [s * 1.193, y, tip + 4.297], [s * 1.202, y, tip + 4.297], 0.019);
-        }
       }
-      const f = tip + 2.795;
-      const start = openings[s].length ? f : a;
-      // The white sweep tapers continuously into the turquoise lower skirt.
-      const curve = (y) => tip + 3.293 + 1.009 * Math.sqrt(Math.max(0, 1 - (1.14 - y) ** 2));
-      for (let j = 0; j < 16; j++) {
-        const row = (k) => {
-          const y = 0.164 + (0.967 * k) / 16,
-            x = s * (1.211 - Math.max(0, 0.554 - y) * 0.185);
-          return [
-            [x, y, start],
-            [x, y, curve(y)],
-          ];
-        };
-        strip(white, row(j), row(j + 1));
+      // Equal arc-length spacing across glass, frame and destination blind.
+      const first = Math.asin((1.19 - cy) / radius),
+        last = Math.asin((2.69 - cy) / radius);
+      const count = low ? 10 : 14;
+      for (let j = 0; j <= count; j++) {
+        const y = cy + radius * Math.sin(first + ((last - first) * j) / count);
+        const color = y < 1.49 ? paint : y < 1.89 ? (classic ? 0x91c891 : 0x7fdee1) : white;
+        const x = s * (y < 2.33 ? 1.198 : 1.213),
+          z = arc(y);
+        const ring = Array.from({ length: low ? 9 : 13 }, (_, k) => {
+          const angle = (k * Math.PI) / (low ? 4 : 6);
+          return [x, y + 0.028 * Math.cos(angle), z + 0.028 * Math.sin(angle)];
+        });
+        strip(
+          color,
+          ring,
+          ring.map(() => [x, y, z]),
+        );
       }
       side(0xffffff, 1.217, 0.957, tip + 3.108, 0.152, 0.298, fleet);
       side(0xffffff, 1.218, 0.703, tip + 4.973, 0.295, 0.548, logo);
