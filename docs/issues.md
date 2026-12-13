@@ -13,5 +13,5 @@
 - Some photographed landmarks carry baked lighting and scaffolding. Generic buildings can still be repetitive. Busy street joins, angular shoreline edges and tree transitions remain visible. Light and precipitation are artistic interpretations.
 - Four seasonal appearances are available independently of time. Adhesion, road treatment, snow depth, weather sounds and other physical responses remain incomplete.
 - Cold shader and geometry work may stall a frame. Measure continuous turns and crossovers as well as standing views. A hidden WebKit run and emulated mobile view cannot establish Mac fullscreen performance, device heat, iOS memory use or gamepad feel.
-- The Mac app is a local ad hoc signed build. The separate native Metal renderer is a portability study. There is no installer, notarised game binary or external deployment.
+- The Mac app is a local ad hoc signed build. The separate native Metal renderer is a portability study. There is no installer or notarised game binary. The browser test edition is independent of the Mac client.
 - Check every source and attribution obligation before distribution. The real aerial study, private identity guide and derived marks remain local.

@@ -8,7 +8,7 @@ Make Rautatientori–Yliskylän keskusta a continuous, explorable game in both d
 
 - **Four seasons, independent of the clock.** Offer spring thaw, midsummer, ruska and snow as selectable modes at any time of day. Change tree cover, ground, water, sky, daylight duration, road treatment, visible breath, ambient sound and adhesion coherently. Check twilight and underpass legibility in each. Initial colour and vegetation changes are a starting point.
 - **Older Helsinki rolling stock.** Expand beyond the Artic family. Research the Valmet articulated generations, low-floor rebuilds and historic two-axle cars. Give each its correct profile, paint, doors, cab, wheelbase, motor character, period route board, operating constraints and compatible routes. Keep operator liveries and archive photography documented.
-- **SpåraKOFF.** Build a carefully modelled red sightseeing pub tram with its own saloon and route. Check current operation, real stop and timetable, branding permission and passenger-only options before release. Leave special encounters for the owner to curate.
+- **SpåraKOFF.** Build a carefully modelled red sightseeing pub tram with its own saloon and route. Check current operation, real stop and timetable, branding permission and passenger-only options before release.
 - **Every seat should work.** Allow the player to sit at either driving desk and choose any passenger seat, including those in the articulated sections. Derive camera anchors from the same seat placements as the mesh. Keep sightlines correct through curves and let players stand up, change seats, board and leave through open doors.
 - **First and third person.** Bring both perspectives to walking and to tram travel where appropriate. Preserve heading and seat selection when switching. Keep the third-person camera clear of walls and overhead wires and show the player's own character on foot.
 - **Control feel.** Tune braking, throttle response, looking, walking and camera transitions with people using keyboards, trackpads, mice, gamepads and touchscreens. Test low and variable frame rates, latency and small movements. Include separate sensitivity controls, inversion, remapping and reduced motion.
@@ -20,7 +20,9 @@ Make Rautatientori–Yliskylän keskusta a continuous, explorable game in both d
 - Record longer Metal runs, tune prefetch and mobile budgets and compare equivalent views with the Godot prototype. Keep file contracts and deterministic movement fixtures portable.
 - Expand car and pedestrian routing into full persistent journeys and boarding groups. Derive signalling, actual speed zones and intersection behaviour from verified infrastructure.
 - Review historic landmarks from street level and model missing entrances and storefronts.
-- Revisit metro expansion once transfers and grade-separated stations work. Consult the owner before introducing any local events.
+- Revisit metro expansion once transfers and grade-separated stations work.
+- Integrate everyday life and encounters once the geography and movement support them. The 66 starting ideas and owner responses are archived locally under `.local/design/city-life.md`. Start with line 12. Give priority to moments that passengers, drivers or people on foot can experience in one pass. Use generous multi-day or seasonal windows. Keep new scenes a surprise. English and Finnish dialogue can coexist where appropriate. Voice support remains an open decision.
+- Add a navigable marine traffic layer to the bay. Use real navigable water and verified clearances.
 
 ## Final production milestone
 

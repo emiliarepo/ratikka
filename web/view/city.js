@@ -1,3 +1,5 @@
+import {createAteneum} from '../landmarks/ateneum/index.js'
+import {createTori} from '../landmarks/tori/index.js'
 import {createYliopisto} from '../landmarks/yliopisto/index.js'
 import * as T from 'three'
 import {GLTFLoader} from '../vendor/examples/jsm/loaders/GLTFLoader.js'
@@ -47,12 +49,13 @@ export class CityView {
     this.skyline=createSkyline()
     this.ring=createYmpyra()
     this.university=createYliopisto()
+    this.square=[createAteneum(),createTori()]
     this.layers={}
     for(const key of ['terrain','buildings','landmarks','trees','bridges','objects'])this.layers[key]=layer(scene,key)
     this.layers.terrain.add(this.terrain.distant)
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
-    this.layers.landmarks.add(this.skyline.group,this.ring.group,this.university.group)
+    this.layers.landmarks.add(this.skyline.group,this.ring.group,this.university.group,...this.square.map(s=>s.group))
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     this.quality=quality
     this.reader=new TileReader()
@@ -80,6 +83,7 @@ export class CityView {
   loadMonuments(){
     if(this.glb)return this.glb
     return this.glb=Promise.all(Object.entries(this.meta.models).map(async([ratu,[x,z]])=>{
+      if(ratu==='401')return
       try{
         const {scene}=await this.loader.loadAsync(asset('landmarks/'+ratu+'.glb').href)
         scene.position.set(x,0,z)
@@ -264,6 +268,11 @@ export class CityView {
     this.bridges.update(ctx)
     this.crossings.update(p)
     this.skyline.update(ctx)
+    const fromSquare=Math.hypot(p.x+100,p.z+116)
+    for(const [index,model] of this.square.entries()){
+      model.group.visible=fromSquare<(index?820:2400)
+      if(model.group.visible)model.update(ctx)
+    }
     this.university.group.visible=Math.hypot(p.x-87,p.z+160)<1650
     if(this.university.group.visible)this.university.update(ctx)
     this.ring.group.visible=Math.hypot(p.x-236,p.z+1166)<2200

@@ -2,6 +2,10 @@
 
 Drive an Artic X54 between Helsinki Railway Square and Yliskylä, catch a scheduled tram at Korkeasaari or explore on foot. This independent simulator shares a game and an offline city between a WebGL 2 browser and the Mac app. The playable corridor is **line 12 in both directions**. Other services on the atlas are for orientation.
 
+## Play
+
+[Play the browser test edition](https://ratikka-helsinki.emialis.chatgpt.site/) · [Data, credits and licences](https://ratikka-helsinki.emialis.chatgpt.site/data.html) · [Verification](docs/web-edition.md)
+
 ## Play a prepared checkout
 
 Run `npm start` from the repository root and open [RATIKKA on this computer](http://127.0.0.1:8123). The local server binds to loopback. On macOS, `native/macos/build.sh` packages the same version for offline use. Launch with `open build/RATIKKA.app`. The development build is ad hoc signed for local testing.

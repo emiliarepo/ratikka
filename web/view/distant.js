@@ -1,3 +1,5 @@
+import {replacedIds as tori} from '../landmarks/tori/index.js'
+import {replacedIds as ateneum} from '../landmarks/ateneum/index.js'
 import {replacedIds as metro} from '../core/vuorikatu.js'
 import * as T from 'three'
 import {bytes,SIZE} from '../core/spatial.js'
@@ -49,7 +51,7 @@ export function distantCity(data,weather,flora,swatch,metal){
     const row=record(key)
     const pos=[],rgb=[]
     for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour] of items){
-      if(replacedIds.includes(id)||ympyra.includes(id)||metro.includes(id))continue
+      if(replacedIds.includes(id)||ympyra.includes(id)||metro.includes(id)||ateneum.includes(id)||tori.includes(id))continue
       const info={id,kind,seed:seed||0,facade,floors,base,top,colour}
       const wall=swatch(info),roof=metal(info)
       if(raw){
