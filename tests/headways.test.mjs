@@ -77,7 +77,7 @@ test('ride rejects a jump even if traffic and rider jump together',()=>{
   const route=line(),stats=measurements(route)
   const run={uid:'scheduled',day:0,start:10,arrive:[10,11]}
   class Jump {
-    start(){this.clock=9;this.ride=run;this.train={s:17,speed:0}}
+    start(){this.clock=9;this.controlled=run.uid;this.ride=run;this.train={s:17,speed:0}}
     advance(dt){
       this.clock+=dt
       this.train={s:this.clock>=10?33:17,speed:0,acceleration:0}
@@ -86,4 +86,18 @@ test('ride rejects a jump even if traffic and rider jump together',()=>{
   }
   ride({line:route},'line',{runs:{line:[[run]]}},Jump,15,stats)
   assert.deepEqual(stats.report().failures.map(f=>f.name),['jumpMm15'])
+})
+
+test('ride rejects a new vehicle even on the same scheduled trip',()=>{
+  const route=line(),stats=measurements(route)
+  const run={uid:'scheduled',vehicle:'fleet-1',day:0,start:10,arrive:[10,11]}
+  class Swap {
+    start(){this.clock=9;this.controlled=run.vehicle;this.ride=run;this.train={s:17,speed:0}}
+    advance(dt){
+      this.clock+=dt
+      this.controlled='fleet-2'
+      this.traffic=[{...this.train,uid:this.controlled}]
+    }
+  }
+  assert.throws(()=>ride({line:route},'line',{runs:{line:[[run]]}},Swap,15,stats),/changed vehicle/)
 })
