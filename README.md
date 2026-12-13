@@ -33,13 +33,14 @@ The timetable snapshot used during development is the week of 14 December 2026. 
 | Activity | Controls |
 | --- | --- |
 | Drive | Hold W for power, S to brake, F for emergency braking. Release to coast. Space operates the doors at a platform. B rings the bell. You can also use [the physical desk](docs/desk.md). At the final stop, start a return trip in the same car. R switches ends when stopped with the doors shut. |
-| Ride | E to board or step out through open doors. T advances to a departure near a stop. Q takes over. X changes ride speed. K accesses seating. |
+| Ride | Step aboard through open doors. Walk the aisle with WASD. Look at a free seat and press E to sit or stand. E also boards and steps out at the doors. T skips to the next service. Q takes the cab, X changes ride speed, K opens a seat plan. |
 | Walk | WASD moves, Shift runs. Click to capture the mouse and press Escape to release it, or drag to look. Use the wheel to zoom, C for first or third person. |
+| [Bird mode](docs/lento.md) | Press G to freeze a journey and fly. WASD moves, R and F change altitude. O orbits and Space starts or stops cruising. Press G again to return. |
 | Cameras | 1–6 choose driver, passenger, aisle, chase, trackside or forward view. V resets the camera. |
 | Journey | M finds stops, live trams and your previous location. Search by Finnish or Swedish name, line, destination or code. H hides controls. P pauses and resumes. Esc also pauses once the browser releases the pointer. Continue recovers the last local session. |
 | Inspect | F2 opens a survey camera. WASD moves, R and F change altitude. Shift accelerates, Alt slows down. |
 
-Choose **All lines** above the map to see both playable services and the wider network. Open **Settings → Sound** from the title screen to audition the [score](docs/score.md), adjust the mix or turn off music during journeys.
+Use the keyboard, touch controls or a [standard gamepad](docs/gamepad.md). Choose **All lines** above the map to see both playable services and the wider network. Open **Settings → Sound** from the title screen to audition the [score](docs/score.md), adjust the mix or turn off music during journeys.
 
 Touch devices have a steering pad on foot, cab controls and tap targets for transfers. The game has no telemetry or hosted saves.
 

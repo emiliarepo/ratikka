@@ -1,3 +1,4 @@
+import {occupied} from '../interior/layout.js'
 import {lineBar} from '../linjat/index.js'
 import {reverse} from '../linjat/model.js'
 import {Finder} from '../finder/index.js'
@@ -216,6 +217,7 @@ export class Pages{
     return top('Paused',clock(g.clock)+' · '+(g.walking?'Helsinki':g.route.destination))+
     `<div class="scroll"><nav class="options">
       ${button('back','Resume','play','text')}${button('map','City map','map','text')}
+      ${button('bird','Bird mode · G','bird','text')}
       ${g.walking?'':button('seats','Choose a seat','ride','text')}
       ${g.mode==='ride'?button('take','Take the controls','cabin','text'):''}
       ${button('settings','Settings','settings','text')}${button('help','Controls','key','text')}
@@ -235,7 +237,8 @@ export class Pages{
       const buttons=row.map(({x,facing,i})=>{
         const slot=x<-.7?1:x<0?2:x<.7?4:5
         const caption=`Seat ${i+1}, ${slot===1||slot===5?'window':'aisle'}, ${facing>0?'rear':'forward'} facing`
-        return `<button data-seat="${i}" style="grid-column:${slot}" class="seat ${facing>0?'rev':''}" aria-label="${caption}" title="${caption}"
+        const taken=occupied(g.number,i)
+        return `<button ${taken?'disabled':''} data-seat="${i}" style="grid-column:${slot}" class="seat ${facing>0?'rev':''}" aria-label="${caption}${taken?', occupied':''}" title="${taken?'Occupied':caption}"
           aria-pressed="${g.seat===i&&g.view==='saloon'}">${i+1}</button>`
       }).join('')
       return '<div class="row">'+buttons+'</div>'
@@ -264,6 +267,10 @@ export class Pages{
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
         toggle('invert','Invert vertical look',s.invert)+toggle('touch','Touch controls',s.touch)+
         toggle('reduced','Reduce camera motion',s.reduced)+toggle('hints','Control hints',s.hints)+
+        toggle('gamepad','Gamepad',s.gamepad!==false)+
+        slider('padSpeed','Gamepad look speed',20,200,5,Math.round((s.padSpeed??1)*100))+
+        toggle('padInvert','Invert gamepad vertical look',s.padInvert)+
+        toggle('padSwap','Swap gamepad A and X in play',s.padSwap)+
         toggle('contrast','High contrast instruments',s.contrast),
       sound:toggle('muted','Mute audio',s.muted)+slider('volume','Master volume',0,100,1,Math.round(s.volume*100))+
         slider('effects','Tram and city',0,100,1,Math.round(s.effects*100))+
@@ -336,14 +343,16 @@ export class Pages{
 
 function help(){
   const list=[
+    ['Gamepad',[['D-pad','Navigate menus · left/right to adjust'],['A / B','Select or go back in menus'],['Menu / View','Pause or map'],['Sticks','Move and look · click to run or centre'],['RT / LT','Power and brake · rise and descend in flight'],['B','Emergency brake'],['A','Interact · cruise in flight'],['X','Doors, seats, wait or orbit'],['Y','Change camera or leave flight'],['LB / RB','Reverse and bell · take over and ride speed'],['D-pad','Up/down zoom · left instruments · right flight']]],
     ['Tram',[['W / ↑','Power'],['S / ↓','Brake'],['F','Emergency brake'],['Space','Open or close doors'],['R','Change ends when stopped'],['B','Bell']]],
-    ['Journey',[['W A S D','Walk'],['Shift','Run'],['T','Wait for the next tram'],['E','Board or step out'],['K','Choose a seat'],['Q','Take the controls'],['X','Change ride speed']]],
+    ['Bird mode',[['G','Fly or return · journey stays paused'],['WASD','Fly · Shift fast · Alt slow'],['R / F','Rise or descend'],['Space','Cruise or hover'],['O','Orbit the tram or ground in view'],['V','Centre view']]],
+    ['Journey',[['W A S D','Walk'],['Shift','Run'],['T','Wait for the next tram'],['E','Board, sit, stand, drive or step out'],['K','Choose a seat'],['Q','Take the controls'],['X','Change ride speed']]],
     ['View',[['Drag','Look around'],['Scroll','Zoom'],['C','Change view'],['1 – 6','Driver, seat, aisle, chase, trackside, front'],['V','Reset the camera'],['M','City map'],['H','Hide instruments'],['Esc / P','Pause or go back']]]
   ]
   return top('Controls')+`<div class="scroll guide"><p>On foot, click the scene for mouse look and press P to pause. Esc also pauses when the browser releases the mouse. You can also drag to look or turn with the left and right arrows. Press 1 for first person or 2 to follow. On a touchscreen use the left pad to walk, or hold the driving controls for power and braking.</p>
     ${list.map(([name,items])=>'<h3>'+name+'</h3>'+items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('')).join('')}
     <h3>At the stop</h3><p>Bring the tram to rest within 6.5 m of the platform marker. Open the doors to let people board. Close them fully before applying power.</p>
-    <p>On foot, stand on the platform and wait for an open door. If you leave your tram parked, you can board it again.</p></div>`
+    <p>On foot, stand on the platform and walk through an open door. Walk down the aisle and look down at a free seat to sit. Stand again to reach the active cab. If you leave your tram parked, you can board it again.</p></div>`
 }
 
 function credits(){

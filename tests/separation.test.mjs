@@ -9,7 +9,11 @@ import {dutyRoutes,DutyTable} from '../web/core/duties.js'
 import {Session} from '../web/core/session.js'
 import {drive,Separation,spacing} from '../web/core/separation.js'
 
-const ground={spawn:(x,z)=>({x,z,y:0})}
+// The straight test railway has a platform along the entire boarding area.
+const ground={
+  spawn:(x,z)=>({x,z,y:0}),
+  surface:(x,z,y)=>({x,y,z,kind:'platform',blocked:false})
+}
 const key='12-0',other='12-1',week='2026-12-07'
 function fixture(){
   const routes={},source={week,routes:{}}

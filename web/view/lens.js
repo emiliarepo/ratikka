@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {cameraInCar} from './fleet.js'
+import {cameraInCar,aisleCamera} from './fleet.js'
 import {clamp,mix} from '../core/route.js'
 
 const target=new T.Vector3(),desired=new T.Vector3()
@@ -22,11 +22,12 @@ export class Lens{
     this.cut=true
   }
   look(game,dx,dy){
+    if(this.bird)return this.bird.look(dx,dy)
     if(this.free){
       this.free.yaw-=dx
       this.free.pitch=clamp(this.free.pitch-dy,-1.57,1.57)
-    }else if(game.walking){
-      const p=game.walker
+    }else if(game.walking||game.standing){
+      const p=game.walking?game.walker:game.rider
       p.bearing+=dx
       p.pitch=clamp(p.pitch-dy,-1.48,1.45)
     }else{
@@ -35,13 +36,15 @@ export class Lens{
     }
   }
   zoom(amount){
+    if(this.bird)return this.bird.scroll(amount)
     this.wheel=clamp(this.wheel+amount*.001,-1,.87)
   }
   choose(game,v){
     if(this.free)this.free=null
     if(game.walking){
       game.view=v==='follow'?'follow':'walk'
-    }else if(cameras.includes(v))game.view=v
+    }else if(game.seated&&v==='aisle')game.stand()
+    else if(cameras.includes(v))game.view=v
     this.reset()
   }
   next(game){
@@ -105,7 +108,8 @@ export class Lens{
     const fov=opts.fov+this.wheel*20
     const portrait=innerWidth<innerHeight
     if(['cab','saloon','aisle'].includes(mode)){
-      cameraInCar(cam,fleet.player,mode,this,rev!==!!train.flip,g.seat)
+      if(g.standing)aisleCamera(cam,fleet.player,g.rider)
+      else cameraInCar(cam,fleet.player,mode,this,rev!==!!train.flip,g.seat)
       this.frame(fov+(mode==='cab'?0:5)+(portrait?12:0))
     }else if(mode==='front'){
       const a=route.pose(train.s+dir*16.79)
@@ -158,7 +162,8 @@ export class Lens{
     this.frame((p.fov||60)+this.wheel*24)
   }
   update(game,fleet,dt,opts,inputs,menuTime=0){
-    if(this.free)this.inspect(dt,inputs)
+    if(this.bird)this.bird.update(this,dt,inputs,opts)
+    else if(this.free)this.inspect(dt,inputs)
     else if(game.mode==='menu')this.title(game,menuTime,!opts.reduced)
     else if(game.walking)this.walk(game,dt,opts)
     else this.train(game,fleet,dt,opts)

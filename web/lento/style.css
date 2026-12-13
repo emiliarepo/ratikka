@@ -1,0 +1,16 @@
+#bird{position:fixed;inset:0;pointer-events:none;color:white;text-align:center;font-size:14px;font-weight:650}
+#bird nav,#bird footer,#bird aside,#altitude button{background:#0b272ce8;border-radius:24px;box-shadow:0 2px 12px #071a1e22}
+#bird nav,#bird footer,#bird aside{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw}
+#bird nav,#bird footer{display:flex;padding:3px;pointer-events:auto}
+#bird nav{top:var(--safe-t)}
+#bird aside{top:calc(var(--safe-t) + 60px);padding:10px 18px;font-weight:550;line-height:1.75;border-radius:12px}
+#bird footer{bottom:var(--safe-b)}
+#bird button{min-width:44px;height:42px;border-radius:22px}
+#bird .text,#bird footer button{padding:0 15px}
+#bird footer button{min-width:78px}
+#bird button[aria-pressed=true],#altitude button.pressed{background:var(--amber);color:var(--petrol)}
+@media(hover:hover){#bird button:hover{box-shadow:inset 0 0 0 2px #ffffff80}}
+#altitude{position:absolute;right:var(--safe-r);bottom:var(--floor);display:grid;gap:8px}
+#altitude button{font:26px var(--title);width:48px;height:48px;touch-action:none}
+@media(max-width:600px){#touch:not([hidden])~#bird footer{bottom:calc(var(--safe-b) + 138px)}}
+@media(max-width:355px){#bird .text{padding:0 6px;font-size:12px}}

@@ -18,7 +18,7 @@ button,select{cursor:pointer;touch-action:manipulation}
 button{color:inherit;background:transparent;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:.56em}
 button:disabled,select:disabled{cursor:default;opacity:.5}
 button:focus{outline:none}
-:focus-visible{outline:3px solid var(--amber)!important;outline-offset:3px}
+:focus-visible,[data-pad-focus]:focus,.switch input[data-pad-focus]:focus+i{outline:3px solid var(--amber)!important;outline-offset:3px}
 #world:focus{outline:none!important}
 :where(p,ol,ul,h1,h2,h3,h4,figure){margin:0;padding:0}
 [hidden]{display:none!important}

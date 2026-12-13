@@ -138,3 +138,7 @@
  #hud[data-view=cab] #tip{text-align:right}
  #hud[data-view=cab] #hot button{font-size:13px;min-height:37px}
 }
+
+#aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;
+  border-radius:50%;background:white;box-shadow:0 0 0 1px #132626bb,0 1px 5px #0008;pointer-events:none}
+#aim.ready{background:var(--amber);width:8px;height:8px}

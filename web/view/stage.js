@@ -1,3 +1,5 @@
+import {createMarine} from '../marine/index.js'
+import {createHetki} from '../hetki/index.js'
 import {createOptics} from '../optics/index.js'
 import {createRainlight} from '../rainlight/index.js'
 import {createWarmup} from './warm.js'
@@ -31,11 +33,12 @@ export async function makeStage(canvas,settings,progress){
   const sound=createSoundscape()
   progress(.08)
   await nextPaint()
-  const [meta,paths,horizon,timetable,network,fronts]=await Promise.all([
-    ...['city.json','paths.rc','horizon.rc','timetable.rc','network.rc'].map(file),
+  const [meta,paths,horizon,timetable,network,traffic,walkers,fronts]=await Promise.all([
+    ...['city.json','paths.rc','horizon.rc','timetable.rc','network.rc','traffic.rc','walkers.rc'].map(file),
     file('fronts.json').catch(()=>({tiles:{}})),loadOperatorMark().catch(()=>false)
   ])
   if(meta.extras?.includes('piers.rc'))paths.piers=await file('piers.rc')
+  const boats=meta.extras?.includes('marine.rc')?await file('marine.rc'):undefined
   paths.bridges=fitBridges(paths.bridges,paths.routes)
   const rails=routesFrom(paths),routes=dutyRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns)
   progress(.26)
@@ -53,7 +56,11 @@ export async function makeStage(canvas,settings,progress){
   fleet.setRoute('12-0')
   const optics=createOptics(display,scene,camera,sky,city)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
-  const life=new Neighbours(city,rails,paths)
+  const life=new Neighbours(city,routes,paths,traffic,walkers)
+  const marine=createMarine(boats)
+  const hetki=createHetki({paths,routes,ground:city.ground})
+  scene.add(marine.group)
+  life.group.add(hetki.group)
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,life.group)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
@@ -133,6 +140,7 @@ export async function makeStage(canvas,settings,progress){
     time+=step*game.rate
     ctx={time,hour:mod(game.clock/3600,24),clock:game.clock,walker:game.walker,season:menu?'summer':settings.season,
       weather:menu?'clouds':settings.weather,wind:settings.weather==='rain'?.86:.47,night:sky.u.night.value}
+    if(lens.bird?.sunset)Object.assign(ctx,{hour:21.51,season:'summer',weather:'clouds'})
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking)fleet.player.pose(game.train.s,game.train,ctx)
     lens.update(game,fleet,dt,settings,inputs,titleTime)
@@ -143,16 +151,18 @@ export async function makeStage(canvas,settings,progress){
     track.update(camera,ctx)
     fleet.update(game,ctx,camera,true)
     life.update(game,ctx,camera,forward)
+    hetki.update({...ctx,people:life.people},camera.position,game)
+    marine.update(ctx,camera.position)
     weatherFX(ctx,game)
     rainlight.update(ctx,settings.quality,settings.reflections)
     const p=camera.position
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
     const mirror=settings.reflections&&wet
-    sky.reflect(camera,mirror,mirror&&(!lastMirror||tick%(settings.quality===2?2:3)===0||game.paused))
+    sky.reflect(camera,mirror,mirror&&(!lastMirror||tick%(settings.quality===2?2:3)===0||game.paused&&!lens.bird))
     lastMirror=mirror
     optics.render(ctx,settings.optics===false?0:settings.quality)
     tick++
-    if(!menu){
+    if(!menu&&!lens.bird){
       let close=null,distance=1e3
       if(game.walking){
         for(const v of fleet.visible)if(v.dist<distance*distance){close=v;distance=Math.sqrt(v.dist)}
@@ -173,6 +183,6 @@ export async function makeStage(canvas,settings,progress){
   await prepare({mode:'menu'},v=>progress(.65+v*.27))
   progress(.97)
   await nextPaint()
-  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,fleet,life,track,layers,forward,
+  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,fleet,life,marine,hetki,track,layers,forward,
     lens,sound,frame,resize,prepare,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

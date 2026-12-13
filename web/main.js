@@ -1,3 +1,4 @@
+import {Bird} from './lento/index.js'
 import {makeStage,nextPaint} from './view/stage.js'
 import {other} from './core/session.js'
 import {cameras,names} from './view/lens.js'
@@ -82,7 +83,7 @@ class Player{
     })
     window.addEventListener('pagehide',e=>{
       this.save()
-      if(!e.persisted){this.score.dispose();stage.sound.dispose()?.catch(()=>{})}
+      if(!e.persisted){this.score.dispose();stage.hetki.dispose();stage.marine.dispose();stage.sound.dispose()?.catch(()=>{})}
     })
     el('world').addEventListener('webglcontextlost',e=>{
       e.preventDefault()
@@ -154,6 +155,7 @@ class Player{
   }
   open(type){
     if(this.loading)return
+    if(this.stage.lens.bird)return this.stage.lens.bird.leave(type)
     if(this.stage.lens.free)this.inspect(false)
     if(this.playing)this.save()
     this.playing=false
@@ -250,13 +252,15 @@ class Player{
       const {Inspector}=await import('./ui/inspect.js')
       this.inspector=new Inspector(this)
     }
-    if(!this.playing)return
+    if(!this.playing||this.stage.lens.bird)return
     this.inspector.show()
     this.hud.refresh()
   }
   action(a,b){
     if(this.loading)return
     const {game:g,stage:s}=this
+    if(s.lens.bird)return s.lens.bird.action(a)
+    if(a==='bird'&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return new Bird(this)
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
     if(a==='escape'&&s.lens.free)return this.inspect(false)
@@ -301,6 +305,7 @@ class Player{
     }else if(a==='reset'){
       s.lens.reset()
       if(g.walking)g.walker.pitch=-.055
+      if(g.standing){g.rider.pitch=-.105;g.rider.bearing=g.train.flip?Math.PI:0}
     }else if(a==='doors'&&g.mode==='drive'){
       const result=g.train.toggleDoors()
       if(result==='moving')tell('Come to a complete stop first.')
@@ -316,10 +321,18 @@ class Player{
         s.lens.choose(g,'cab')
         tell(g.train.direction<0?'Rear cab · reverse':'Front cab · forward')
       }else tell('Stop and close the doors to change ends.')
-    }else if(a==='bell'&&g.mode==='drive'){this.score.soften(2.9);s.sound.bell()}
+    }else if(a==='bell'&&g.mode==='drive'){this.score.soften(2.9);s.sound.bell();g.lastBellTime=s.ctx.time}
     else if(a==='transfer'||a==='board'){
-      if(g.walking)this.changeRole(g.board(),'Wait on the platform beside an open tram.')
-      else this.changeRole(g.alight(),'Step out when the doors are open at a stop.')
+      const action=g.interaction()
+      if(action==='take')return this.action('take')
+      if(g.walking){
+        if(!g.board())return tell('Wait on the platform beside an open tram.')
+      }else if(action==='stand')g.stand()
+      else if(Number.isInteger(action)){
+        g.seat=action
+        g.view='saloon'
+      }else if(!g.alight())return tell(g.standing?'Look down at a free seat or walk to the active cab.':'Step out when the doors are open at a stop.')
+      this.transition()
     }else if(a==='wait'&&g.walking){
       if(g.wait())tell('Next tram · '+clock(g.clock),1500)
       else tell('Stand closer to a tram stop.')
@@ -337,10 +350,19 @@ class Player{
     }
     this.hud.timer=0
   }
+  transition(){
+    // Stay in first person across a threshold without dropping held movement or mouse lock.
+    if(this.game.mode==='drive')this.input.clear()
+    this.stage.lens.reset()
+    document.body.dataset.mode=this.game.mode
+    this.hud.refresh()
+    this.save()
+  }
   frame(now){
     const g=this.game
     const dt=this.last?Math.min(.33,(now-this.last)/1000):0
     this.last=now
+    this.input.pad.poll(this,now,dt)
     if(!this.loading&&!document.hidden&&(this.playing||g.mode==='menu')){
       const ctx=this.stage.ctx
       const doors=g.train?.doors??0
@@ -349,9 +371,11 @@ class Player{
     }
     if(!this.loading){
       if(this.playing){
+        const mode=g.mode
         this.stage.frame(dt,this.input.sample(dt))
+        if(mode!==g.mode)this.transition()
         if(g.mode==='drive'&&Math.abs(g.train.speed)>.3)this.hintUntil=0
-        this.hud.update(dt)
+        if(!this.stage.lens.bird)this.hud.update(dt)
         if(this.stage.lens.free)this.inspector?.update(dt)
         if(now>this.nextSave&&!this.stage.lens.free){this.save();this.nextSave=now+12000}
       }else if(this.pages.type){

@@ -1,10 +1,12 @@
+import {birdPad} from '../lento/index.js'
+import {GamepadInput} from '../gamepad/index.js'
 import {MouseLook} from './mouselook.js'
 import {createDesk} from '../desk/index.js'
 import {clamp} from '../core/route.js'
 import {el,icon,button} from './art.js'
 
 const commands={
-  Escape:'escape',KeyP:'pause',KeyM:'map',KeyC:'camera',KeyH:'hud',KeyV:'reset',KeyK:'seats',
+  KeyG:'bird',KeyO:'orbit',Escape:'escape',KeyP:'pause',KeyM:'map',KeyC:'camera',KeyH:'hud',KeyV:'reset',KeyK:'seats',
   KeyE:'transfer',KeyT:'wait',KeyB:'bell',KeyR:'reverse',KeyX:'rate',KeyQ:'take',Space:'doors',F2:'inspect',
   Digit1:'cam0',Digit2:'cam1',Digit3:'cam2',Digit4:'cam3',Digit5:'cam4',Digit6:'cam5'
 }
@@ -14,11 +16,12 @@ const opt=(n1,n2)=>Math.max(0,Number(n1||n2||0))
 export class Controls{
   constructor(app){
     this.app=app
+    this.pad=new GamepadInput()
     this.canvas=el('world')
     this.desk=createDesk(app.stage,a=>app.action(a))
     this.canvas.addEventListener('pointerleave',this.desk.leave)
     this.mouse=new MouseLook(this.canvas,
-      ()=>app.playing&&!app.stage.lens.free&&app.game.walking,
+      ()=>app.playing&&!app.stage.lens.bird&&!app.stage.lens.free&&(app.game.walking||app.game.inside),
       (dx,dy)=>this.look(dx,dy,.0024),()=>{
         this.releasedAt=performance.now()
         app.open('pause')
@@ -38,20 +41,20 @@ export class Controls{
     this.canvas.onpointerdown=e=>{
       if(!app.playing)return
       this.canvas.focus({preventScroll:true})
-      if(!this.pointers.size&&this.desk.down(e))return
+      if(!app.stage.lens.bird&&!this.pointers.size&&this.desk.down(e))return
       if(this.mouse.locked)return
       this.mouse.down(e)
       this.pointers.set(e.pointerId,[e.clientX,e.clientY])
       this.canvas.setPointerCapture(e.pointerId)
     }
-    this.canvas.onpointermove=e=>{if(app.playing&&!this.mouse.locked&&!this.desk.move(e))this.drag(e)}
+    this.canvas.onpointermove=e=>{if(app.playing&&!this.mouse.locked&&(app.stage.lens.bird||!this.desk.move(e)))this.drag(e)}
     this.canvas.addEventListener('wheel',e=>{
       if(!app.playing)return
       app.stage.lens.zoom(e.deltaY*(e.deltaMode===1?20:1))
       e.preventDefault()
     },{passive:false})
     this.canvas.oncontextmenu=e=>e.preventDefault()
-    this.canvas.ondblclick=e=>{if(app.playing&&!this.mouse.locked&&!this.desk.double(e))app.action('reset')}
+    this.canvas.ondblclick=e=>{if(app.playing&&!this.mouse.locked&&(app.stage.lens.bird||!this.desk.double(e)))app.action('reset')}
     this.touch.onpointerdown=e=>this.press(e)
     this.touch.onpointermove=e=>this.stick(e)
     for(const ev of ['pointerup','pointercancel','lostpointercapture'])this.touch.addEventListener(ev,e=>this.release(e))
@@ -66,7 +69,7 @@ export class Controls{
     }
     for(const id of this.pointers.keys())if(this.canvas.hasPointerCapture(id))this.canvas.releasePointerCapture(id)
     const g=this.app.game
-    if(g.walking)g.velocity.x=g.velocity.z=0
+    if(g.walking||g.standing)g.velocity.x=g.velocity.z=0
     this.keys={}
     this.holds.clear()
     this.pointers.clear()
@@ -86,6 +89,7 @@ export class Controls{
       e.preventDefault()
       return
     }
+    if(c==='KeyG'&&a.pages.type==='pause'){a.action('bird');e.preventDefault();return}
     if(c==='Tab'&&a.pages.type){
       const nodes=Array.from(el('screen').querySelectorAll('button,input,select,[tabindex="0"]')).filter(n=>n.getClientRects().length&&!n.disabled)
       if(!nodes.length)return
@@ -161,7 +165,7 @@ export class Controls{
   }
   draw(){
     const a=this.app,g=a.stage.game
-    const key=[a.settings.touch,g.mode,a.playing,!!a.stage.lens.free,a.hidden].join()
+    const key=[a.settings.touch,g.mode,g.standing,!!a.stage.lens.bird,a.playing,!!a.stage.lens.free,a.hidden].join()
     if(key===this.last)return
     this.last=key
     const t=this.touch
@@ -170,7 +174,8 @@ export class Controls{
       for(const pointerId of this.holds.keys())this.release({pointerId})
       return
     }
-    if(g.mode==='walk'){
+    if(a.stage.lens.bird)t.innerHTML=birdPad
+    else if(g.walking||g.standing){
       t.innerHTML=`<div id="joystick" data-hold="pad" aria-label="Walk"><i id="lever"></i></div>`
     }else if(g.mode==='drive'){
       t.innerHTML=`<div id="pedals">
@@ -182,7 +187,8 @@ export class Controls{
   sample(dt){
     const a=this.app,g=a.stage.game,k=this.keys
     const x=this.axes
-    let press=0,brake=0
+    const pad=this.pad.axes
+    let press=pad.power,brake=pad.brake
     for(const b of this.holds.values()){
       if(b.dataset.hold==='power')press=1
       if(b.dataset.hold==='brake')brake=1
@@ -190,17 +196,30 @@ export class Controls{
     const arrows=Number(!!k.ArrowRight)-Number(!!k.ArrowLeft)
     x.power=Math.max(press,opt(k.KeyW,k.ArrowUp))
     x.brake=Math.max(brake,opt(k.KeyS,k.ArrowDown))
-    x.emergency=!!k.KeyF
-    this.desk.sample(x)
+    x.emergency=!!k.KeyF||pad.emergency
+    if(!a.stage.lens.bird)this.desk.sample(x)
     x.forward=clamp(x.power-x.brake+this.my,-1,1)
     x.right=clamp(Number(!!k.KeyD)-Number(!!k.KeyA)+this.mx,-1,1)
     x.run=k.ShiftLeft||k.ShiftRight||Math.hypot(this.mx,this.my)>.89
     x.slow=k.AltLeft||k.AltRight
     x.lift=Number(!!k.KeyR)-Number(!!k.KeyF)
-    const horizontal=arrows+(!g.walking&&!a.stage.lens.free?x.right:0)
+    if(a.stage.lens.bird||g.walking||g.standing){
+      x.forward=clamp(x.forward+pad.forward,-1,1)
+      x.right=clamp(x.right+pad.right,-1,1)
+      x.run=x.run||pad.run
+    }
+    if(a.stage.lens.bird){
+      x.lift=clamp(x.lift+pad.lift,-1,1)
+      for(const b of this.holds.values())x.lift+=Number(b.dataset.hold==='up')-Number(b.dataset.hold==='down')
+      x.run=k.ShiftLeft||k.ShiftRight||pad.run
+      x.turn=pad.turn+arrows*1.72*a.settings.sensitivity
+      return x
+    }
+    const horizontal=arrows+(!g.walking&&!g.standing&&!a.stage.lens.free?x.right:0)
     const turn=horizontal*1.72*a.settings.sensitivity
-    x.turn=g.walking&&!a.stage.lens.free?turn:0
+    x.turn=(g.walking||g.standing)&&!a.stage.lens.free?turn:0
     if(turn&&!x.turn)a.stage.lens.look(g,turn*dt,0)
+    if((g.walking||g.standing)&&!a.stage.lens.free)x.turn+=pad.turn
     return x
   }
 }

@@ -1,3 +1,5 @@
+import {aisle,entrance,landing,openAtRest,sideOf,cabEnd,seatInSight,stride,beside,guardBody} from '../interior/index.js'
+import {freeSeat,seats} from '../interior/layout.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
 import {Separation,drive,spacing} from './separation.js'
 import {stepWalker} from './stride.js'
@@ -57,6 +59,25 @@ export class Session{
   }
   get route(){return this.routes[this.key]}
   get walking(){return this.mode==='walk'}
+  get standing(){return this.mode==='ride'&&this.view==='aisle'}
+  get seated(){return this.mode==='ride'&&this.view==='saloon'}
+  get inside(){return this.standing||this.seated}
+  stand(){
+    const seat=seats[this.seat]
+    this.rider=aisle(seat.z,seat.facing===1?0:Math.PI)
+    this.velocity=zero()
+    this.view='aisle'
+  }
+  interaction(){
+    if(this.seated)return 'stand'
+    if(this.standing){
+      const p=this.rider, end=cabEnd(this.train)
+      if(end*p.z>14.1&&-end*Math.cos(p.bearing)>.55)return 'take'
+      const index=seatInSight(p,this.number)
+      if(index>=0)return index
+    }
+    return !this.walking&&openAtRest(this.train)&&this.stop>=0?'exit':null
+  }
   get pace(){return Math.hypot(this.velocity.x,this.velocity.z)}
   get pose(){
     if(!this.walking)return this.route.pose(this.train.s)
@@ -73,7 +94,7 @@ export class Session{
     const s=this.train.s
     return !this.walking&&!this.ride?.run.next&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
   }
-  start({mode,key,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,queue}){
+  start({mode,key,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,queue,rider}){
     if(!this.routes[key]||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
     index=clamp(index|0,0,route.stops.length-(mode==='ride'?2:1))
@@ -85,6 +106,7 @@ export class Session{
     this.rate=1
     this.fixed=new FixedClock()
     this.meters=meters
+    this.rider=null
     this.seat=clamp(seat|0,0,67)
     this.paused=false
     this.controlled=null
@@ -117,6 +139,10 @@ export class Session{
         {key,run,offset,uid:run.vehicle??run.uid,time:this.clock}:this.table.ride(key,index,this.clock)
       this.clock=entry.time
       this.follow(entry,isCab(view)?view:'saloon')
+      if(rider&&[rider.x,rider.z,rider.bearing,rider.pitch].every(Number.isFinite)){
+        const x=beside(rider,Math.sign(rider.x))?clamp(rider.x,-1,1):clamp(rider.x,-.14,.14)
+        this.rider=aisle(rider.z,rider.bearing,clamp(rider.pitch,-1.48,1.45),x)
+      }
     }else{
       const look=point??stopPoint(route,index)
       const p=this.ground.spawn(look.x,look.z,point?51:7)
@@ -136,6 +162,8 @@ export class Session{
     this.controlled=entry.uid
     this.displaced=null
     this.number=numberFor(entry)
+    this.seat=freeSeat(this.number,this.seat)
+    this.rider=aisle(seats[this.seat].z,entry.flip?Math.PI:0)
     this.train=this.sample()
     this.finished=false
     this.velocity=zero()
@@ -193,6 +221,7 @@ export class Session{
   takeOver(){
     if(this.mode!=='ride')return false
     const t=this.train
+    this.velocity=zero()
     this.displaced=this.controlled
     this.controlled=null
     this.ride=null
@@ -212,7 +241,7 @@ export class Session{
     const p=this.walker
     let best=null,near=Infinity
     for(const entry of this.traffic){
-      if(entry.doors<.78||Math.abs(entry.speed)>.12||entry.stop<0)continue
+      if(!openAtRest(entry))continue
       const route=this.routes[entry.key]
       if(!entry.parked&&entry.stop===route.stops.length-1)continue
       const pos=route.pose(entry.s)
@@ -221,6 +250,7 @@ export class Session{
       const n=route.nearest(p.x,p.z,entry.s-20,entry.s+20)
       const r=n.lateral*entry.doorSide,dist=Math.hypot(n.distance,Math.max(0,Math.abs(n.s-entry.s)-15))
       if(r<.85||r>7.5||dist>=near||Math.abs(n.s-entry.s)>19.8)continue
+      if(!entrance(route,entry,p))continue
       best=entry;near=dist
     }
     return best
@@ -255,7 +285,10 @@ export class Session{
     return true
   }
   board(entry=this.boardable()){
-    if(!entry||!this.walking)return false
+    if(!entry||!this.walking||!openAtRest(entry))return false
+    const portal=entrance(this.routes[entry.key],entry,this.walker)
+    if(!portal)return false
+    const {d,along,out}=portal,look=this.walker
     if(entry.parked){
       const p=this.parked
       this.mode='drive'
@@ -268,22 +301,29 @@ export class Session{
       this.velocity=zero()
     }else{
       this.parked=null
-      this.follow(entry,'saloon')
+      this.follow(entry,'aisle')
+      const through=out<1.6&&Math.abs(along)<d.width/2-.17
+      this.rider=through?aisle(d.z+along,look.bearing+d.yaw,look.pitch,d.side*.99):
+        aisle(d.z,-d.side*Math.PI/2,-.12,d.side*.74)
     }
     this.rate=1
     this.refresh()
     return true
   }
-  alight(){
+  alight(through=false){
     const index=this.stop
-    if(this.walking||index<0||this.train.doors<.78||Math.abs(this.train.speed)>.1)return false
-    const a=stopPoint(this.route,index)
-    const p=this.ground.spawn(a.x,a.z,7)
+    if(this.walking||index<0||!openAtRest(this.train))return false
+    const z=this.mode==='drive'?cabEnd(this.train)*15:this.standing?this.rider.z:seats[this.seat].z
+    const p=landing(this.route,this.train,this.ground,z)
     if(!p)return false
     if(this.mode==='drive')this.parked={key:this.key,number:this.number,cab:this.train}
     this.mode='walk'
     this.view='walk'
-    this.walker={...p,bearing:a.bearing,pitch:-.061}
+    if(through){
+      p.bearing+=this.rider.bearing-sideOf(this.train)*Math.PI/2
+      p.pitch=this.rider.pitch
+    }
+    this.walker=p
     this.rate=1
     this.velocity=zero()
     this.controlled=null
@@ -296,13 +336,13 @@ export class Session{
   }
   advance(real,input={}){
     if(this.paused||this.mode==='menu')return
+    const previous=this.walking?{...this.walker}:null
     const dt=clamp(real,0,.4)*(this.mode==='ride'?this.rate:1)
     this.elapsed+=dt
     if(this.mode==='ride'){
       this.clock+=dt
       this.refresh()
       this.train=this.sample()
-      return
     }else{
       this.fixed.add(dt,step=>{
         this.clock+=step
@@ -313,12 +353,28 @@ export class Session{
         }
       })
     }
-    this.refresh()
+    if(this.mode!=='ride')this.refresh()
+    if(this.standing){
+      // A faster timetable must never accelerate footsteps.
+      this.fixed.add(real,step=>stride(this.rider,this.velocity,input,step))
+      const side=sideOf(this.train)
+      if(this.rider.x*side>=.99&&this.velocity.x*side>.05&&beside(this.rider,side))this.alight(true)
+    }else if(this.walking&&this.pace>.05){
+      for(const t of this.traffic)guardBody(this.routes[t.key],t,this.walker,previous)
+      const entry=this.boardable()
+      if(entry&&!entry.parked){
+        const door=entrance(this.routes[entry.key],entry,this.walker)
+        if(door&&door.out<1.54&&Math.abs(door.along)<door.d.width/2-.17){
+          const {yaw,side}=door.d
+          if((this.velocity.x*Math.cos(yaw)-this.velocity.z*Math.sin(yaw))*side<-.05)this.board(entry)
+        }
+      }
+    }
   }
   save(){
     const {key,mode,view,clock,number,train,walker,displaced,ride,parked,meters}=this
     if(mode==='menu')return null
-    return {v:1,queue:this.separation.save(),key,mode,view,seat:this.seat,time:clock,number,s:train.s,point:walker?{...walker}:null,
+    return {v:1,queue:this.separation.save(),key,mode,view,rider:mode==='ride'?{...this.rider}:null,seat:this.seat,time:clock,number,s:train.s,point:walker?{...walker}:null,
       manual:mode==='drive'?train.save():null,rideId:ride?.uid,offset:ride?.offset,displaced,
       parked:parked?{key:parked.key,number:parked.number,cab:parked.cab.save()}:null,meters}
   }
