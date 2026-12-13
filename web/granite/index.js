@@ -6,7 +6,8 @@ function exposure(tile){
   const {i,k,h,ground,factor,dim,blocked}=tile
   const zoo=i>=9&&i<=13&&k>=-4&&k<=-3
   const east=i>=18&&i<=24&&k>=-2&&k<=1
-  if(!zoo&&!east)return null
+  const rocks=(i===15||i===16)&&k===-3
+  if(!zoo&&!east&&!rocks)return null
   const mask=new Uint8Array(192*192)
   for(let z=0;z<192;z++)for(let x=0;x<192;x++){
     const X=x+tile.x,Z=z+tile.z,p=z*193+x

@@ -244,7 +244,11 @@ class City:
             f.p.update(material=mat,priority=18 if mat==CURB else 13 if top=='Kevyt liikenne' else
                        14 if top=='Ajorata' else 12,road=top=='Ajorata',path=top=='Kevyt liikenne')
             out.append(f)
+        for rock in self.land.skerries:
+            out.append(Feature(rock.id,rock.g,dict(material=ROCK,priority=1)))
         for f in self.ways:
+            if f.id in self.land.obsolete:
+                continue
             surface = osm_surface(f)
             if surface and not surface.g.is_empty:
                 out.append(surface)
