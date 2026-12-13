@@ -1,0 +1,164 @@
+import {clamp,mix} from './route.js'
+
+export const SIZE=192
+export const cellKey=(x,z)=>Math.floor(x/SIZE)+'_'+Math.floor(z/SIZE)
+export const cellDistance=(x,z,i,k)=>Math.hypot(Math.max(0,Math.abs((i+.5)*SIZE-x)-SIZE*.5),Math.max(0,Math.abs((k+.5)*SIZE-z)-SIZE*.5))
+
+export function bytes(s,Type=Uint8Array){
+  const u=Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+  return Type===Uint8Array?u:new Type(u.buffer,u.byteOffset,u.byteLength/Type.BYTES_PER_ELEMENT)
+}
+
+export function hydrate(tile){
+  if(tile.version!==1)throw Error('Expected RC format version 1')
+  tile.h=bytes(tile.h,Int16Array)
+  tile.ground=bytes(tile.ground)
+  tile.blocked=bytes(tile.blocked)
+  tile.key=tile.i+'_'+tile.k
+  tile.x=tile.i*SIZE
+  tile.z=tile.k*SIZE
+  tile.dim=SIZE*tile.factor+2
+  for(const b of tile.buildings)b.tri=bytes(b.tri,Int16Array)
+  return tile
+}
+
+export function elevation(h,x,z,width=193){
+  const i=Math.floor(x),k=Math.floor(z),ux=x-i,uz=z-k
+  const p=k*width+i,px=ux===0?0:1,pz=uz===0?0:width
+  return mix(mix(h[p],h[p+px],ux),mix(h[p+pz],h[p+pz+px],ux),uz)*.01
+}
+export function localSurface(tile,x,z){
+  const a=clamp(x-tile.x,0,192),b=clamp(z-tile.z,0,192)
+  const cell=Math.round(a)+193*Math.round(b)
+  const id=tile.ground[(1+Math.floor(b*tile.factor))*tile.dim+Math.floor(a*tile.factor)+1]
+  return {x,z,y:elevation(tile.h,a,b),id,blocked:!!(tile.blocked[cell>>3]&(1<<(cell&7))),tile:tile.key}
+}
+
+// Deck and platform hit tests use the same irregular swept samples as the meshes.
+// The spatial index keeps walking O(nearby sections) even on the 1.2 km bridge.
+export const platformHeight=(s,length)=>.27-.285*(1-clamp(Math.min(s,length-s)/2.3,0,1))
+export function offset(p,side=0,rise=0){
+  return [p[0]-p[4]*side,p[1]+rise,p[2]+p[3]*side]
+}
+export function pathPoint(a,b,t){
+  return [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t),mix(a[3],b[3],t),mix(a[4],b[4],t)]
+}
+export function project(x,z,a,b){
+  const u=x-a[0],v=z-a[2],dx=b[0]-a[0],dz=b[2]-a[2]
+  const t=(u*dx+v*dz)/(dx*dx+dz*dz)
+  return {t,lateral:(v*dx-u*dz)/Math.hypot(dx,dz)}
+}
+const bin=(x,z)=>Math.floor(x/32)+4096*Math.floor(z/32)
+export class Levels{
+  constructor(paths,section){
+    this.lookup=new Map()
+    this.section=section
+    for(const obj of [...paths.bridges,...paths.platforms]){
+      const platform=!!obj.track
+      const length=platform?obj.end-obj.start:obj.b-obj.a
+      const n=obj.points.length-1
+      const w=platform?obj.width+2:Math.max(obj.left,obj.right)+5
+      for(let j=0;j<n;j++){
+        const a=obj.points[j],b=obj.points[j+1]
+        const seg={a,b,j,n,obj,platform,ds:length/n,length}
+        for(let i=Math.floor((a[0]-w-4)/32);i<=Math.floor((a[0]+w+4)/32);i++){
+          for(let k=Math.floor((a[2]-w-4)/32);k<=Math.floor((a[2]+w+4)/32);k++){
+            const key=i+4096*k
+            if(!this.lookup.has(key))this.lookup.set(key,[])
+            this.lookup.get(key).push(seg)
+          }
+        }
+      }
+    }
+  }
+
+  at(x,z,near=NaN){
+    const segs=this.lookup.get(bin(x,z))
+    if(!segs)return null
+    let best=null,miss=Infinity
+    for(const {a,b,j,n,ds,length,obj,platform} of segs){
+      const {t,lateral}=project(x,z,a,b)
+      const error=Math.abs(t-clamp(t,0,1))
+      if(error>Math.min(.5,miss)||t<0&&j===0||t>1&&j===n-1)continue
+      const s=(j+t)*ds
+      let level
+      if(platform){
+        const q=lateral*obj.side
+        if(q<1.35 || q>1.35+obj.width)continue
+        level={y:platformHeight(s,length),blocked:false,kind:'platform',id:16}
+      }else{
+        level=this.section(obj,s,lateral)
+        if(lateral< -level.left-.12||lateral>level.right+.12)continue
+      }
+      const y=mix(a[1],b[1],t)+level.y
+      if(Number.isFinite(near)&&Math.abs(near-y)>1.65)continue
+      if(error===miss&&best&&Math.abs(best.y-near)<Math.abs(y-near))continue
+      best={...level,x,y,z,s,lateral,object:obj,source:obj.code??obj.way}
+      miss=error
+    }
+    return best
+  }
+}
+
+export function contains(x,z,ring){
+  let inside=false
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const [a,b]=ring[i],[c,d]=ring[j]
+    if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
+  }
+  return inside
+}
+
+export class Ground{
+  constructor(meta,paths,section){
+    this.meta=meta
+    this.tiles=new Map()
+    this.levels=new Levels(paths,section)
+    this.keys=new Set(meta.cells)
+  }
+  surface(x,z,y=NaN){
+    const key=cellKey(x,z)
+    const deck=this.levels.at(x,z,y)
+    if(deck)return {...deck,tile:key}
+    const tile=this.tiles.get(key)
+    if(!tile)return {x,z,y:-2,id:255,blocked:true,missing:this.keys.has(key),tile:key,kind:'water'}
+    const p=localSurface(tile,x,z)
+    const wet=p.y<this.meta.sea+.048||p.id===255
+    return {...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked}
+  }
+  move(p,dx,dz){
+    const target=this.surface(p.x+dx,p.z+dz,p.y)
+    if(target.blocked||Math.abs(target.y-p.y)>Math.max(.41,Math.hypot(dx,dz)*.95))return false
+    p.x=target.x;p.z=target.z;p.y=target.y
+    return true
+  }
+  spawn(x,z,radius=35){
+    for(let i=0;i<radius*radius*8;i++){
+      const a=i*2.39996323,r=Math.sqrt(i*.125)
+      const p=this.surface(x+r*Math.cos(a),z+r*Math.sin(a))
+      if(!p.blocked && p.kind!=='tracks'&&p.kind!=='track')return {x:p.x,y:p.y,z:p.z}
+    }
+    return null
+  }
+  identify(x,z){
+    const p=this.surface(x,z)
+    const i=Math.floor(x/SIZE),k=Math.floor(z/SIZE)
+    let nearest,dist=2.3
+    for(let a=i-1;a<=i+1;a++)for(let b=k-1;b<=k+1;b++){
+      const tile=this.tiles.get(a+'_'+b)
+      if(!tile)continue
+      for(const f of tile.buildings){
+        if(f.rings.some(r=>contains(x,z,r[0])&&!r.slice(1).some(h=>contains(x,z,h))))return {...p,feature:f}
+      }
+      for(const [kind,u,y,v,,,id] of tile.props){
+        const d=Math.hypot(x-u,z-v)
+        if(d<dist){dist=d;nearest={id,kind,base:y}}
+      }
+      for(const [u,y,v,height,kind,seed,id] of tile.plants){
+        const d=Math.hypot(x-u,z-v)
+        if(d<dist&&height>1.5){dist=d;nearest={id:id??'seed '+seed,kind,base:y,height}}
+      }
+    }
+    return {...p,feature:nearest}
+  }
+}
