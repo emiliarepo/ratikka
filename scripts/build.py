@@ -25,6 +25,7 @@ def inputs(args):
     python('sources/osm/extract.py')
     python('sources/hsl/convert.py', *(['--week', args.week] if args.week else []))
     python('sources/helsinki/normalize.py')
+    python('-m', 'compiler.leikkaus')
     python('sources/rails/extract.py')
     python('sources/rails/match.py')
     python('sources/rails/test_match.py')

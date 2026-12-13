@@ -20,22 +20,23 @@ def tile(url, magic):
     return acquire('lod2_'+url.removeprefix(TILES).replace('/', '_'), url, magic)
 
 
-def walk(url, node=None, matrix=np.eye(4)):
+def walk(url, node=None, matrix=np.eye(4), detail=None):
     if node is None:
         node = json.loads(tile(url, b'asset').read_bytes())['root']
     a, b, c, d, *_ = node['boundingVolume']['region']
-    if a > bounds[2] or b > bounds[3] or c < bounds[0] or d < bounds[1]:
+    clip = bounds if detail is None else detail
+    if a > clip[2] or b > clip[3] or c < clip[0] or d < clip[1]:
         return
     if 'transform' in node:
         matrix = matrix @ np.reshape(node['transform'], (4,4)).T
     # REPLACE hierarchy. Level 15 already has individual buildings and roofs.
-    if node.get('children') and not (url.split('/')[-3] == '15' and 'content' in node):
+    if node.get('children') and not (detail is None and url.split('/')[-3] == '15' and 'content' in node):
         for child in node['children']:
-            yield from walk(url, child, matrix)
+            yield from walk(url, child, matrix, detail)
     elif 'content' in node:
         link = urljoin(url, node['content']['uri'])
         if link.endswith('.json'):
-            yield from walk(link, None, matrix)
+            yield from walk(link, None, matrix, detail)
         else:
             yield tile(link, b'glTF'), matrix
 

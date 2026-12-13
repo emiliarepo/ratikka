@@ -1,0 +1,107 @@
+// All distances in metres. The compiler repeats complete outlines in a 1 m
+// halo. One starting bin therefore covers even a step across a cell seam.
+export const radius=.32, maxStep=.2
+const margin=radius+maxStep+.001
+const bins=new WeakMap()
+const bin=x=>Math.floor(x/8)
+const key=(x,z)=>x+4096*z
+
+function index(tile){
+  const grid=new Map()
+  function add(x,z,u,v,kind,item){
+    for(let i=bin(x-margin);i<=bin(u+margin);i++)for(let j=bin(z-margin);j<=bin(v+margin);j++){
+      const k=key(i,j)
+      if(!grid.has(k))grid.set(k,{polys:[],edges:[]})
+      grid.get(k)[kind].push(item)
+    }
+  }
+  for(const [,poly] of tile.walls){
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
+    for(const ring of poly){
+      let [a,b]=ring.at(-1)
+      for(const [x,z] of ring){
+        left=Math.min(left,x);right=Math.max(right,x)
+        top=Math.min(top,z);bottom=Math.max(bottom,z)
+        const length=Math.hypot(x-a,z-b)
+        if(length)add(Math.min(a,x),Math.min(b,z),Math.max(a,x),Math.max(b,z),'edges',
+          {a,b,x,z,length,u:(x-a)/length,v:(z-b)/length})
+        a=x;b=z
+      }
+    }
+    add(left,top,right,bottom,'polys',{left,right,top,bottom,poly})
+  }
+  bins.set(tile,grid)
+  return grid
+}
+
+function nearby(tile,x,z){
+  return (bins.get(tile)??index(tile)).get(key(bin(x),bin(z)))
+}
+
+export function occupied(tile,x,z){
+  const list=nearby(tile,x,z)
+  if(!list)return false
+  for(const {a,b,u,v,length} of list.edges){
+    const dx=x-a,dz=z-b,t=Math.max(0,Math.min(length,dx*u+dz*v))
+    if((dx-t*u)**2+(dz-t*v)**2<radius**2-1e-10)return true
+  }
+  for(const {left,right,top,bottom,poly} of list.polys){
+    if(x<left||x>right||z<top||z>bottom)continue
+    let inside=false
+    for(const ring of poly){
+      let [a,b]=ring.at(-1)
+      for(const [c,d] of ring){
+        if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
+        a=c;b=d
+      }
+    }
+    if(inside)return true
+  }
+  return false
+}
+
+// First entry into the capsule around each segment. Side hits are linear,
+// vertex hits quadratic. Ignore contacts moving away or parallel to the wall.
+function firstHit(edges,x,z,dx,dz){
+  let time=1,nx=0,nz=0
+  const speed2=dx*dx+dz*dz
+  function cap(a,b){
+    const p=x-a,q=z-b,dot=p*dx+q*dz
+    if(dot>=0)return
+    const det=radius**2*speed2-(p*dz-q*dx)**2
+    if(det<=1e-18)return
+    const t=(-dot-Math.sqrt(det))/speed2
+    if(t< -1e-8||t>=time)return
+    time=Math.max(0,t);nx=(p+t*dx)/radius;nz=(q+t*dz)/radius
+  }
+  for(const e of edges){
+    const {a,b,u,v,length}=e
+    const along=(x-a)*u+(z-b)*v,rate=dx*u+dz*v
+    if(Math.min(along,along+rate)<0)cap(a,b)
+    if(Math.max(along,along+rate)>length)cap(e.x,e.z)
+    const normal=dz*u-dx*v
+    if(Math.abs(normal)<1e-12)continue
+    const sign=normal<0?1:-1
+    const t=(sign*radius-((z-b)*u-(x-a)*v))/normal
+    if(t< -1e-8||t>=time||along+rate*t<0||along+rate*t>length)continue
+    time=Math.max(0,t);nx=-v*sign;nz=u*sign
+  }
+  return time<1?{time,nx,nz}:null
+}
+
+export function sweep(tile,x,z,dx,dz,slide){
+  const edges=nearby(tile,x,z)?.edges
+  if(!edges?.length)return {x:x+dx,z:z+dz}
+  for(let i=0;i<4&&dx*dx+dz*dz>1e-18;i++){
+    const hit=firstHit(edges,x,z,dx,dz)
+    if(!hit)return {x:x+dx,z:z+dz}
+    if(!slide)return null
+    const {time,nx,nz}=hit
+    const t=Math.max(0,time-1e-6)
+    x+=dx*t;z+=dz*t
+    const inward=dx*nx+dz*nz
+    dx=(1-time)*(dx-inward*nx)
+    dz=(1-time)*(dz-inward*nz)
+  }
+  return {x,z}
+}

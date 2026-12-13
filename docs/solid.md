@@ -1,0 +1,41 @@
+# Building stability • local investigation, 13 December 2026
+
+The owner reported conflicting building textures in motion. The acceptance checks are one visible shell per surveyed landmark, no repeated nonzero triangles on generic buildings, preserved upper storeys and openings at party walls, and repeatable moving views of the fitted street and residential façades. This is a local integration candidate. The public edition is unchanged.
+
+## Geometry
+
+The existing Helsinki LoD2 meshes and fallback extrusions come from the same source inventory as the city bake. No extra surveys or downloads were used. After centimetre packing, the compiler restores integer city origins and groups faces by their exact reduced plane equations, including reversed winding. Only a positive area intersection starts a repair. In particular, a parallel wall recessed by a centimetre stays separate. Adjoining triangles can join a repair to recover the full wall boundary rather than a triangulation diagonal.
+
+The compiler dissolves redundant coverage, clips the losing shell to its exposed area and triangulates polygons including holes. Measured faces take precedence over fallback prisms within a winding priority, then stable building IDs decide ties. The retained face is double-sided. A cut requiring a fractional centimetre is kept unresolved unless the whole face is covered. This avoids moving a façade to fit a cut. A separate exact comparison removes repeats and zero-area triangles. A completely covered building fails the bake for review. Keep the independent replacement IDs in the compiler aligned with bespoke renderer kits. Both the detailed cell and its measured horizon copy receive the same repaired payload.
+
+The landings snapshot contained 8,460 buildings. The independent packed-city check passed for 689 cells and 1,262 joins. Total faces including protected landmarks fell from 373,263 to 368,983. The isolated repack took about 5.1 seconds for the ownership step on the M1 Max. This was a rerun on packed records, not a full city rebuild.
+
+| Generic shell audit | Before | After |
+| --- | ---: | ---: |
+| Collapsed triangles | 404 | 0 |
+| Extra nonzero copies of exact triangles | 1,951 | 0 |
+| Excess coplanar area, m² | 73,322 | 14,406 |
+| Of which wall-dominant planes, m² | 55,734 | 3,725 |
+
+Area counts each layer beyond the first and includes hidden bases and party walls. Wall-dominant means the largest normal component is horizontal. The remaining area includes cuts off the integer grid, especially overlapping horizontal bases. This audit cannot detect nearly parallel surfaces on distinct planes.
+
+## Renderer and capture checks
+
+Loaded and visible surveys 310 and 324 now own their individual horizon shells. Paanu owns both zoo records while visible. Independently batched proxies can return on a cold load, failed survey or distant view. The municipal buildings surrounding them stay in the same tile. No depth offset, camera change or global material override is required.
+
+The wall shader uses a flat style and seed, exact noise texels for per-bay choices, and derivative filtering for fine brick, cornice and roof patterns. Fitted shop and entrance intervals reserve only the matching ground-floor bays on that wall. At Mikonkatu 19 the false upper arches are gone above the shop sign. The adjacent arches and the street door remain. Recessed display cases, glazing, projecting trim, residential balcony slabs and rails keep their original depths. A blank masonry strip can still show where the shop fascia ends short of a full storey. The reservation mask handles up to 23 bays per plane and does not change on detail-level switches, so more plain masonry can show after the fitted panels leave view.
+
+Run after integration and a city bake.
+
+    python -m pytest -q tests/test_facades.py
+    python -m compiler.validate
+    python qa/facades.py --audit
+    python qa/facades.py redi casino viher nihti zoo station kaisa
+
+The camera table is in the capture script. The test uses a 960 × 600 Metal WebGL canvas, 65 mm near plane, fixed summer light at 16 h, fitted decoration kits, and a four-metre traverse in both directions. Redi, Casino and Nihti additionally render at 15 and 60 samples per simulated second. These are sample intervals, not a frame-rate benchmark or a full line 12 drive.
+
+On ANGLE Metal, Apple M1 Max, a diagnostic changed only the generic wall material from less-or-equal to strict less at each fixed pose. Count pixels where any RGB channel changed by more than 32. At Redi, the centre view dropped from 5,419 to 142 affected pixels. Over nine positions the range fell from 5,400–5,719 to 23–580. This exposes depth ties, not the number of pixels observed flickering during normal play. The separate 0.1 mm lateral jitter test at Redi changed at most two pixels before and one after. At the warmed station the jitter peak fell from 32 to 13. The overlaid generic window grid and roof stripes on the tower, platform hall and theatre disappeared. Photographic softness remains. The Nihti balcony view had no generic depth ties before or after. The casino and Viherniemi views still show a few ties, and the street trees and thin trim change at subpixel edges. These diagnostics do not prove every decorative layer is stable.
+
+Scratch captures and logs are excluded from version control. The original and revised views are in the baseline and facades directories under the isolated capture folder. The integration patch also needs two small city lifecycle hooks for survey visibility and one decoration hook to supply the fitted shop manifest.
+
+The subsequent integrated sweep with the [seven repaired buildings](leikkaus.md) counted 368,989 generic faces. It found zero collapsed triangles, zero duplicate triangles and 13,400 m² of excess coplanar area. Approximately 9,675 m² is in horizontal planes. This area includes buried surfaces. It is not a count of visible pixels.

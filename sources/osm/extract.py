@@ -17,7 +17,7 @@ KEEP = set(KEYS) | set('name name:fi name:sv width surface lanes building:levels
                        'tram bus layer height level shelter bench operator lit crossing '
                        'sidewalk kerb tactile_paving tree_row genus species leaf_type material '
                        'incline cutting embankment construction crossing:markings railway:signal:main '
-                       'traffic_signals crossing:signals colour bridge:structure'.split())
+                       'footway cycleway access indoor traffic_signals crossing:signals colour bridge:structure'.split())
 NODE = {'highway': {'street_lamp','traffic_signals','crossing','bus_stop','stop','give_way'},
         'railway': {'tram_stop','switch','level_crossing','crossing','signal','buffer_stop'},
         'natural': {'tree','rock','stone'}, 'man_made': {'flagpole','pier','mast','tower'},

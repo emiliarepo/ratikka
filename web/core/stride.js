@@ -12,7 +12,7 @@ export function stepWalker(p,velocity,input,dt,ground){
   if(Math.abs(velocity.x)+Math.abs(velocity.z)<.003){velocity.x=velocity.z=0;return 0}
   const x=velocity.x*dt,z=velocity.z*dt
   const x0=p.x,z0=p.z
-  if(!ground.move(p,x,z)){
+  if(!ground.move(p,x,z,true)){
     if(!ground.move(p,x,0))velocity.x=0
     if(!ground.move(p,0,z))velocity.z=0
   }

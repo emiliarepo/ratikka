@@ -279,7 +279,9 @@ export function createSky(scene,renderer){
   sky.frustumCulled=false
   sky.renderOrder=9999
   sky.name='Taivas'
-  const water=new T.Mesh(new T.PlaneGeometry(20000,20000),new T.ShaderMaterial({uniforms:seaUniforms,vertexShader:seaVertex,fragmentShader:seaFragment}))
+  // Bound triangle size at grazing angles. Clipping two 20 km triangles
+  // through the eye loses enough depth precision to drown low skerries.
+  const water=new T.Mesh(new T.PlaneGeometry(20000,20000,100,100),new T.ShaderMaterial({uniforms:seaUniforms,vertexShader:seaVertex,fragmentShader:seaFragment}))
   water.name='Itämeri'
   water.rotation.x=-pi/2
   water.position.set(3000,.2,-800)

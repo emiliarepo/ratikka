@@ -1,0 +1,16 @@
+// Resolve all static landmark replacements once. A site has exactly one
+// facade at street and skyline distances, even when a neighbour tile is
+// the owner of the source building. Keep registry data for inspection.
+import {replacedIds as metro} from '../core/vuorikatu.js'
+import {replacedIds as skyline} from './skyline/index.js'
+import {replacedIds as tori} from './tori/index.js'
+import {replacedIds as ateneum} from './ateneum/index.js'
+import {replacedIds as ympyra} from './ympyra/index.js'
+import {replacedIds as halli} from './halli/index.js'
+
+export const replacements=new Set([...metro,...skyline,...tori,...ateneum,...ympyra,...halli])
+
+export function genericParts(tile){
+  if(!tile.buildings.some(b=>replacements.has(b.id)))return tile
+  return {...tile,buildings:tile.buildings.filter(b=>!replacements.has(b.id))}
+}

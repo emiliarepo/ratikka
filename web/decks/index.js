@@ -1,44 +1,14 @@
-import {Float32BufferAttribute} from 'three'
+import {deckFinish,studyWeather} from '../bridges/finish.js'
+import {BackSide,Float32BufferAttribute} from 'three'
 import {Batch,group,paint,xyz,lerp3} from '../view/mesh.js'
 import {clamp} from '../core/route.js'
 import {bridgeLevel} from '../core/spatial.js'
 
 const surfaceColors={
-  6:0xbab5ac,7:0x575958,8:0xa9523f,10:0xbdb9b2,11:0x847e76,
-  12:0xcac1b2,13:0x6d6c68,19:0x9a9993
+  6:0xb7b3aa,7:0x66696e,8:0x995646,10:0xbbafa4,11:0x998e85,
+  12:0xc0b7ad,13:0x888684,19:0xa7a39a
 }
 const concrete=0xa29d94, fascia=0x9f9e96,steel=0x677577, cap=0x878d87
-// Reuse the lane partition as a material attribute. Keep the centreline
-// accurate enough for larger granite units, even on an oblique canal deck.
-function deckFinish(){
-  const m=paint()
-  m.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute vec3 lane; varying vec3 vLane;\n'+shader.vertexShader
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvLane=lane;')
-    shader.fragmentShader='varying vec3 vLane;\n'+shader.fragmentShader
-      .replace('#include <color_fragment>',`#include <color_fragment>
-      if(vLane.z>0.){
-        float m=vLane.z;
-        vec2 p=vLane.xy;
-        float px=max(0.002,length(fwidth(p)));
-        bool granite=abs(m-10.)<.25;
-        if(granite||abs(m-11.)<.25){
-          vec2 stride=granite?vec2(.44,.67):vec2(.126,.19);
-          p.y+=mod(floor(p.x/stride.x),2.)*stride.y*.5;
-          vec2 uv=p/stride;
-          vec2 edge=(.5-abs(fract(uv)-.5))*stride;
-          float grout=smoothstep(.002,.006+px,min(edge.x,edge.y));
-          float seed=fract(sin(dot(mod(floor(uv),315.),vec2(17.67,4.92)))*714.3);
-          float detail=mix(.63,.91+.19*seed,grout);
-          diffuseColor.rgb*=mix(detail,1.,smoothstep(.006,stride.x*.77,px));
-        }else{
-          float grain=fract(sin(dot(mod(floor(p*41.),171.),vec2(41.8,14.73)))*1253.9);
-          diffuseColor.rgb*=1.+(.5-grain)*.19*(1.-smoothstep(.006,.072,px));
-        }
-      }`)
-  }
-  return m
-}
 function rail(m,a,b){
   const n=Math.max(1,Math.round(Math.hypot(a[0]-b[0],a[2]-b[2])/2.3))
   const raised=(p,y)=>[p[0],p[1]+y,p[2]]
@@ -66,7 +36,7 @@ function build(d,mat,fittings){
       for(const k of [i,i+3,i+6])slab.vertex(pts.slice(k,k+3),color)
       for(const k of [i,i+3,i+6]){
         const a=pts[k]-x,b=pts[k+2]-z
-        coords.push(b*u-a*v,a*u+b*v,kind)
+        coords.push(b*u-a*v,a*u+b*v,kind===7&&d.name==='Hakaniemensilta'?31:kind)
       }
       slab.i.push(j,j+1,j+2)
       if(kind===12)continue
@@ -119,8 +89,11 @@ function build(d,mat,fittings){
   const fine=detail.mesh(fittings,'railings '+d.way)
   return {x:x+u*L*.5,z:z+v*L*.5,main,fine,L}
 }
-export function otherBridges(paths){
-  const root=group('Muut sillat'),mat=deckFinish(),fittings=paint(),list=[]
+export function otherBridges(paths,weather){
+  const root=group('Muut sillat'),mat=deckFinish(paint(),'SECONDARY',weather?.u??studyWeather()),fittings=paint(),list=[]
+  // The slab has a reverse-wound soffit. Cast from that skin so the sun
+  // cannot write the receiving carriageway into its own shadow footprint.
+  mat.shadowSide=BackSide
   for(const deck of paths.crossings||[]){
     const model=build(deck,mat,fittings)
     if(model.main)root.add(model.main)

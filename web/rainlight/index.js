@@ -73,7 +73,7 @@ export function createRainlight(display,scene,camera,city,sky,fleet){
       if(d<46**2&&props&&city.layers.objects.visible)list.push(props)
     }
     if(city.layers.landmarks.visible)for(const obj of [
-      ...city.surveys,...city.square.map(model=>model.group),city.university.group,city.ring.group,city.zoo?.group
+      ...city.surveys,...city.square.map(model=>model.group),city.university.group,city.ring.group,city.halli?.group,city.zoo?.group
     ]){
       if(!obj)continue
       if(!obj.visible)continue
@@ -115,6 +115,10 @@ export function createRainlight(display,scene,camera,city,sky,fleet){
     patch(material,street,paving)
   }
 
+  // The bridge decks use the same planar reflection and uniforms as paving.
+  city.layers.bridges.traverse(o=>{
+    if(o.material?.userData.deckFinish)terrain(o.material)
+  })
   function prepare(){
     if(changed!==city.changed){
       changed=city.changed

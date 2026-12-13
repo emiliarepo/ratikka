@@ -97,7 +97,7 @@ function span(b,m,a,c) {
       for(const next of sub){
         const v=prev.strips[i],w=next.strips[i]
         quad(prev.p(v.a,v.low),next.p(w.a,w.low),next.p(w.b,w.high),prev.p(v.b,v.high),
-          l.color,l.map,uv(prev.s/scale,v.a/scale,next.s/scale,w.b/scale))
+          l.color,l.map,[prev.s/scale,v.a/scale,next.s/scale,w.a/scale,next.s/scale,w.b/scale,prev.s/scale,v.b/scale])
         prev=next
       }
     } else quad(a.p(l.a,l.low),c.p(k.a,k.low),c.p(k.b,k.high),a.p(l.b,l.high),l.color,l.map,
@@ -109,9 +109,6 @@ function span(b,m,a,c) {
     }
     if(i===0)stripe(i,v=>v.a+(granite ? .54 : .32),.072,0x757675)
     if(i===a.strips.length-1)stripe(i,v=>v.b-(granite ? .61 : .39),.072,0x757675)
-    if(l.kind==='cycle'&&granite){
-      stripe(i,v=>v.a<0?v.a:v.b-.08,.08,0xe3e1d6)
-    }
     if(l.kind==='cycle'&&!granite){
       const edge=b.kind==='finken'?-1:1
       stripe(i,v=>edge<0?v.a:v.b-.11,.11)
@@ -119,7 +116,7 @@ function span(b,m,a,c) {
       stripe(j,v=>edge<0?v.b-.125:v.a,.125,0xe2dfd3)
       stripe(i,v=>(v.a+v.b)/2-.04,.08,paint,3,1)
     }
-    if(l.kind==='road'){
+    if(l.kind==='road'&&!granite){
       const side=l.a>0?1:-1
       stripe(i,v=>side===1?v.b-.27:v.a+.17,.10)
       stripe(i,v=>side===1?v.a+.05:v.b-.15,.10,paint,6,3)

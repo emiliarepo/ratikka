@@ -42,6 +42,8 @@ def dem():
         reproject(rasterio.band(src,1),city,dst_transform=PROJECTED,dst_crs=3879,
                   resampling=Resampling.bilinear,num_threads=2)
         city[city<-100] = mml[city<-100]
+    from .ajotie import hallituskatu
+    hallituskatu(city, mml)
     w = (.22+.63*smooth((np.arange(X0,X1+1)-3100)/650)).astype('float32')
     city += (mml-city)*w[None,:]
     return city

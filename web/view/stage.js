@@ -103,6 +103,7 @@ export async function makeStage(canvas,settings,progress){
       pos=r.pose(options.s??r.stops[options.index??0].s)
     }
     await city.prepare(pos,report,all)
+    if(gameMode!=='menu')city.halli.update({clock:options.time??game.clock})
     if(gameMode==='walk'&&!city.ground.spawn(pos.x,pos.z,options.point?51:7)){
       throw Error('Pick a pavement or a park closer to the tram line.')
     }
@@ -130,7 +131,7 @@ export async function makeStage(canvas,settings,progress){
       if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number)fleet.setRoute(game.key,game.number)
     }
     time+=step*game.rate
-    ctx={time,hour:mod(game.clock/3600,24),clock:game.clock,season:menu?'summer':settings.season,
+    ctx={time,hour:mod(game.clock/3600,24),clock:game.clock,walker:game.walker,season:menu?'summer':settings.season,
       weather:menu?'clouds':settings.weather,wind:settings.weather==='rain'?.86:.47,night:sky.u.night.value}
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking)fleet.player.pose(game.train.s,game.train,ctx)
