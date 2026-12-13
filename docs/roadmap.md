@@ -19,5 +19,9 @@ Make Rautatientori–Yliskylän keskusta a continuous, explorable game in both d
 - Use the same physical graph, level model and tile audit on Sörnäinen, Kalasatama, Pasila, the central railway underpasses, Maari, Otaniemi, Leppävaara and line 15's tunnel. Publish the exact driveable area on the map.
 - Record longer Metal runs, tune prefetch and mobile budgets and compare equivalent views with the Godot prototype. Keep file contracts and deterministic movement fixtures portable.
 - Expand car and pedestrian routing into full persistent journeys and boarding groups. Derive signalling, actual speed zones and intersection behaviour from verified infrastructure.
-- Review historical landmarks from street level, commission or model missing entrances and storefronts, then capture a trailer only from playable footage.
+- Review historic landmarks from street level and model missing entrances and storefronts.
 - Revisit metro expansion once transfers and grade-separated stations work. Consult the owner before introducing any local events.
+
+## Final production milestone
+
+Produce a launch trailer once the game has settled into its release form. Give the film a deliberate opening, a musical build, an intimate passenger moment, a sequence showing the playable features and a memorable ending. Compose, arrange and record an original score for the edit. Use real journeys and repeatable camera tracks for gameplay. Plan a separate high-fidelity offline pass with ray-traced light, shadows and reflections using the same compiled city, trams and animation data in Blender Cycles or equivalent tools. Clearly distinguish enhanced cinematic shots from real-time gameplay. Review the final mix, colour grade, pacing, accessibility and platform cuts with the owner before any release.
