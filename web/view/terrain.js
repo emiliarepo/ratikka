@@ -1,0 +1,228 @@
+import * as T from 'three'
+import {SIZE,bytes} from '../core/spatial.js'
+
+// Material identities come from the compiler. These are colour swatches in sRGB,
+// not orthophotography. All procedural detail is in world metres across seams.
+const palette=[
+  0x919975,0x93af52,0x4f7143,0x74924c,0x978c83,0xd4ba8a,0xb7b3aa,0x66696e,
+  0xa95d4b,0xb8a790,0xbbafa4,0x998e85,0xc0b7ad,0x888684,0x957641,0x8c7661,
+  0xb7aba0,0x8e837c,0xc8c3b9,0xa7a39a,0x786e62,0xa89176,0x807d79
+]
+const indices=new Map()
+function arrayTexture(data,w,h,format=T.RedFormat){
+  const map=new T.DataTexture(data,w,h,format)
+  map.needsUpdate=true
+  return map
+}
+const vertexHead=`varying vec3 worldPos;`
+const head=`
+  varying vec3 worldPos;
+  uniform sampler2D rcLand, grains, rcTint;
+  uniform vec3 rcOrigin;
+  uniform float t, night, rain, snow, autumn;
+  uniform vec3 skyMid,sunDir,sunlight;
+  float grain(vec2 p){return texture2D(grains,p/256.).x;}
+  vec3 swatch(float id){return texture2D(rcTint,vec2((id+.5)/32.,.5)).rgb;}
+  float rcHash(vec2 uv){return texture2D(grains,(floor(uv)+.5)/256.,-4.).y;}
+  float stoneJoint(vec2 p,vec2 dims,float width){
+    vec2 g=p/dims;
+    vec2 dd=fwidth(g);
+    g.x+=.5*mod(floor(g.y),2.);
+    vec2 edge=min(fract(g),1.-fract(g))*dims;
+    vec2 seam=1.-smoothstep(vec2(width*.42),max(vec2(width),dims*dd),edge);
+    return max(seam.x,seam.y)*(1.-smoothstep(.055,.4,max(dd.x,dd.y)));
+  }
+`
+const fragment=`
+  vec2 groundUV=(worldPos.xz-rcOrigin.xy)*rcOrigin.z;
+  vec2 dim=vec2(textureSize(rcLand,0));
+  vec2 st=(groundUV+1.)/dim;
+  float id=floor(texture2D(rcLand,st).r*255.+.5);
+  vec2 p=worldPos.xz;
+  float reach=distance(cameraPosition,worldPos);
+  vec2 dx=vec2(1./dim.x,0.),dz=vec2(0.,1./dim.y);
+  vec3 base=swatch(id);
+  float nearBlend=1.-smoothstep(27.,155.,reach);
+  float speck=grain(p*6.2), patina=grain(p*.293), scatter=grain(p*.049);
+  float g=grain(p*83.);
+  float wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39);
+  float stain=clamp(scatter*.5+patina*.5,.0,1.);
+  vec3 albedo=base;
+  float moisture=.0;
+  if(id<3.5 || id==14.){
+    float m=grain(p*.71+speck*.22);
+    albedo=mix(base*vec3(.69,.78,.62),base*vec3(1.42,1.19,.86),stain);
+    albedo*=mix(.68,1.3,m)*mix(.7,1.28,grain(p*26.));
+    albedo=mix(albedo,albedo*vec3(1.55,.88,.68),autumn);
+    if(id==.0){
+      albedo=mix(albedo,vec3(.41,.364,.31),smoothstep(.42,.79,m+scatter*.15)*.64);
+    }
+    albedo=mix(albedo,vec3(.865,.89,.93)*(.87+patina*.23),snow);
+  }else if(id==4.){
+    vec2 r=mat2(.81,.586,-.586,.81)*p;
+    float band=grain(vec2(r.x*.52,r.y*3.1)+patina*.49);
+    albedo*=vec3(1.11,1.04,1.)*mix(.58,1.47,band)*wear;
+    albedo=mix(albedo,vec3(.79,.81,.84),snow*smoothstep(.22,.38,patina));
+  }else{
+    albedo*=mix(.83,1.16,stain)*wear;
+    float a=1.;
+    if(id==6.||id==10.||id==12.||id==16.||id==19.){
+      // Large Finnish concrete and granite paving slabs with a chamfered joint.
+      vec2 size=id==10.?vec2(.72,.36):id==6.?vec2(.42,.42):vec2(.45,.3);
+      vec2 q=mat2(.998,.055,-.055,.998)*p;
+      vec2 cell=q/size;
+      cell.x+=.5*mod(floor(cell.y),2.);
+      float edge=stoneJoint(q,size,.009);
+      a=(.861+.267*rcHash(cell))*(1.-edge*.49);
+      moisture=.22;
+    }else if(id==11.||id==22.||id==13.||id==20.||id==17.){
+      vec2 q=mat2(.998,.055,-.055,.998)*p;
+      vec2 size=id==13.?vec2(.206,.115):vec2(.163,.129);
+      vec2 cell=q/size;
+      cell.x+=.5*mod(floor(cell.y),2.);
+      a=(.68+.54*rcHash(cell))*(1.-.53*stoneJoint(q,size,.008));
+      moisture=.27;
+    }else if(id==7.||id==8.){
+      float filling=grain(p*.5+grain(p*1.63)*.2);
+      float stainline=smoothstep(.025,.003,abs(filling-.32));
+      a=(.93+.09*filling)*(1.-.165*stainline);
+      albedo*=vec3(.99,1.,1.02);
+      moisture=.67;
+    }
+    albedo*=mix(1.,a,nearBlend);
+    if(id==5.||id==9.||id==15.)albedo*=mix(.83,1.14,patina);
+    float cover=smoothstep(.16,.71,stain*.84+speck*.16);
+    float snowCover=(id==7.||id==13.||id==8.)?.12:.66;
+    albedo=mix(albedo,vec3(.796,.839,.914),snow*cover*snowCover);
+  }
+  // Diffuse, warm/dark flecks and lower contrast at long range.
+  albedo*=mix(.77,1.17,grain(p*.135+patina*.3));
+  vec3 reflected=reflect(normalize(worldPos-cameraPosition),vec3(0,1,0));
+  float reflectivity=rain*(.16+moisture)*smoothstep(.28,.65,patina+speck*.24);
+  albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);
+  albedo*=1.-rain*.18;
+  // Saturated shoreline band and a narrow, wet granite edge.
+  float wet=1.-smoothstep(.21,.89,worldPos.y);
+  albedo*=1.-wet*.44;
+  diffuseColor.rgb=albedo;
+`.replace('smoothstep(.025,.003,abs(filling-.32))','(1.-smoothstep(.003,.025,abs(filling-.32)))')
+
+const farFragment=`
+  vec2 uv=(worldPos.xz-rcOrigin.xy);
+  if(texture2D(excluded,uv/extent).r>.5)discard;
+  float id=floor(texture2D(rcLand,(uv/8.+.5)/vec2(textureSize(rcLand,0))).r*255.+.5);
+  vec3 base=id==255.?vec3(.09,.127,.10):swatch(id);
+  base=mix(base,vec3(.77,.8,.82),snow*.64);
+  diffuseColor.rgb=base*(.78+grain(worldPos.xz*.08)*.36);
+`
+
+function surface(shared,tile,mask=null,extent=null){
+  const far=!!mask
+  const mat=new T.MeshLambertMaterial({side:T.FrontSide})
+  const map=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)
+  const origin=new T.Vector3(tile.x,tile.z,tile.factor)
+  mat.customProgramCacheKey=()=>far?'horizon-2':'city-ground-3'
+  mat.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,shared,{rcLand:{value:map},rcOrigin:{value:origin}})
+    if(far)Object.assign(shader.uniforms,{excluded:{value:mask},extent:{value:extent}})
+    shader.vertexShader=vertexHead+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldPos=position;')
+    shader.fragmentShader=head+(far?'uniform vec2 extent; uniform sampler2D excluded;\n':'')+
+      shader.fragmentShader.replace('#include <color_fragment>',far?farFragment:fragment)
+  }
+  mat.userData.dispose=()=>{mat.dispose();map.dispose()}
+  return mat
+}
+
+function geometry(tile,step,nx=192/step,nz=nx,far=false){
+  const width=nx+1,height=nz+1
+  const count=width*height
+  const extra=far?0:4*width
+  const pos=new Float32Array(3*(count+extra))
+  const norm=new Float32Array(pos.length)
+  const pitch=far?width:193
+  const h=tile.h
+  const stride=far?1:step
+  let idx=0
+  for(let k=0;k<height;k++){
+    for(let i=0;i<width;i++){
+      const n=(k*pitch+i)*stride
+      const x=tile.x+i*step,z=tile.z+k*step
+      pos[idx]=x;pos[idx+1]=h[n]*.01;pos[idx+2]=z
+      const dx=(h[n+(i<nx?stride:0)]-h[n-(i?stride:0)])*.005/step
+      const dz=(h[n+(k<nz?pitch*stride:0)]-h[n-(k?pitch*stride:0)])*.005/step
+      const inv=1/Math.sqrt(1+dx*dx+dz*dz)
+      norm[idx]=-dx*inv;norm[idx+1]=inv;norm[idx+2]=-dz*inv
+      idx+=3
+    }
+  }
+  const key=width+'x'+height+'x'+extra
+  const cached=indices.get(key)
+  const faces=cached||(count+extra>65535?new Uint32Array(nx*nz*6):new Uint16Array((nx*nz+4*nx)*6))
+  let p=0
+  if(!cached){
+    for(let k=0;k<nz;k++){
+      for(let i=0;i<nx;i++){
+        const a=i+k*width,b=a+1,c=a+width,d=c+1
+        faces[p++]=a;faces[p++]=c;faces[p++]=b;faces[p++]=b;faces[p++]=c;faces[p++]=d
+      }
+    }
+  }
+  if(!far){
+    // Downward skirts cover the height differences between adjacent LOD steps.
+    for(let e=0;e<4;e++){
+      const start=count+e*width
+      let prev
+      for(let i=0;i<=nx;i++){
+        const j=[i,nx+i*width,count-i-1,(nx-i)*width][e]
+        const a=start+i
+        pos[3*a]=pos[3*j];pos[3*a+1]=pos[3*j+1]-5;pos[3*a+2]=pos[3*j+2]
+        norm[3*a+1]=1
+        if(!cached&&i){
+          faces[p++]=prev;faces[p++]=j;faces[p++]=a;faces[p++]=a;faces[p++]=a-1;faces[p++]=prev
+        }
+        prev=j
+      }
+    }
+  }
+  if(!cached)indices.set(key,faces)
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.BufferAttribute(pos,3))
+  g.setAttribute('normal',new T.BufferAttribute(norm,3))
+  g.setIndex(new T.BufferAttribute(faces,1))
+  g.computeBoundingSphere()
+  return g
+}
+
+export function terrainKit(meta,horizon,weather){
+  const [x,z,x1,z1]=meta.bounds
+  const nx=(x1-x)/horizon.step,nz=(z1-z)/horizon.step
+  const ints=new Uint8Array(32*4)
+  palette.forEach((v,i)=>{
+    const c=new T.Color(v)
+    ints.set([Math.round(c.r*255),Math.round(c.g*255),Math.round(c.b*255),255],i*4)
+  })
+  const shared={...weather.u,rcTint:{value:arrayTexture(ints,32,1,T.RGBAFormat)},autumn:{value:0}}
+  // Don't bind the optional reflection as a material input for ordinary terrain.
+  const maskW=(x1-x)/SIZE,maskH=(z1-z)/SIZE
+  const mask=arrayTexture(new Uint8Array(maskW*maskH),maskW,maskH)
+  const data={x,z,h:bytes(horizon.h,Int16Array),ground:bytes(horizon.ground),dim:nx+1,height:nz+1,factor:1}
+  const distant=new T.Mesh(geometry(data,horizon.step,nx,nz,true),surface(shared,data,mask,new T.Vector2(x1-x,z1-z)))
+  distant.name='Maa • far'
+  distant.renderOrder=10
+  // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
+  function create(tile,level){
+    const step=[1,2,4][level]
+    const mesh=new T.Mesh(geometry(tile,step),surface(shared,tile))
+    mesh.receiveShadow=true
+    mesh.name='maa '+tile.key
+    mesh.userData.dispose=()=>{mesh.geometry.dispose();mesh.material.userData.dispose()}
+    return mesh
+  }
+  function mark(tile,value){
+    const i=tile.i-x/SIZE,k=tile.k-z/SIZE
+    mask.image.data[i+k*maskW]=value?255:0
+    mask.needsUpdate=true
+  }
+  return {distant,create,mark,shared}
+}
+
