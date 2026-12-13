@@ -6,7 +6,7 @@ import numpy as np
 import shapely as sh
 from shapely import Polygon
 
-from .geo import HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
+from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
 
 CUSTOM = {73877:'paanu',73878:'paanu',324:'station',401:'ateneum',310:'teatteri'}
@@ -86,6 +86,8 @@ class Buildings:
         self.city=city
         self.by_tile=defaultdict(list)
         self.skyline=defaultdict(list)
+        path=CACHE/'colours/colours.json'
+        self.colour=read(path) if path.exists() else {}
         data = np.load(HEL/'buildings_lod2.npz')
         tri = data['triangles'].astype('float64')
         tri += data['origin']-[*ORIGIN,0.]
@@ -120,6 +122,11 @@ class Buildings:
         item = dict(id=f.id,ratu=f.get('ratu'),kind=style(f),year=f.get('year'),facade=f.get('facade'),
                     floors=f.get('floors'),base=round(base,2),top=round(top,2),address=address,
                     mesh=n>0,tri=centimetres(mesh-origin),seed=digest(f.id),rings=edges)
+        observation=self.colour.get(str(item['ratu']))
+        if observation and (observation['wall'] or observation['roof']):
+            item['colour']=[observation['wall'],observation['wallConfidence'],
+                            observation['roof'],observation['roofConfidence']]
+            self.city.counts['sampledColour']+=1
         if custom:
             item['landmark']=custom
         self.by_tile[i,k].append(item)
@@ -136,7 +143,7 @@ class Buildings:
             self.skyline[i,k].append([round(base-1.8,1),round(top,1),item['kind'],
                                        outline.round(1).ravel().tolist(),item['id'],item['seed'],
                                        item['facade'],item['floors'],
-                                       item['tri'] if n and first else None])
+                                       item['tri'] if n and first else None,item.get('colour')])
             if n:
                 break  # The measured mesh already includes all parts.
             first=False
