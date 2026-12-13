@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { sign } from './finishes.js';
 
 const dark = 0x101923,
@@ -5,6 +6,8 @@ const dark = 0x101923,
   steel = 0x8996a3,
   silver = 0xd4dfe2;
 const sides = [-1, 1];
+
+export const desk = { height: 1.393, depth: 0.66, angle: 0.49, step: 0.39 };
 
 export function cab(b, tip, white, low, rear, classic) {
   const { strip, box, rod } = b;
@@ -153,11 +156,6 @@ export function cab(b, tip, white, low, rear, classic) {
       panel(0xb2c0c6, 0.885, 1.034, s * 0.804, s * 0.91, 'paint', 0.006);
       panel(white, 0.893, 1.026, s * 0.807, s * 0.907, 'paint', 0.009);
       panel(steel, 0.981, 0.999, s * 0.853, s * 0.886, 'paint', 0.014);
-      const hinge = point(0.18 * s, 1.36, 0.055);
-      for (const dt of [0, 0.026])
-        rod(rubber, point((0.18 + dt) * s, 1.36, 0.058), point(0.393 * s, 1.88 + dt, 0.042), 0.012);
-      rod(rubber, point(0.326 * s, 1.54, 0.035), point(0.493 * s, 2.405, 0.035), 0.017);
-      rod(rubber, hinge, point(0.18 * s, 1.36, 0.09), 0.043);
       rod(dark, [s * 1.17, 2.47, tip + 1.58], [s * 1.293, 2.47, tip + 1.58], 0.044);
       box(dark, s * 1.293, 2.47, tip + 1.58, 0.114, 0.121, 0.207);
       rod(steel, [s * 1.293, 2.47, tip + 1.68], [s * 1.293, 2.47, tip + 1.69], 0.038);
@@ -168,6 +166,14 @@ export function cab(b, tip, white, low, rear, classic) {
   rod(silver, [0, 1.002, tip - 0.019], [0, 1.002, tip - 0.022], 0.047, 'paint', 16);
   rod(dark, [0, 0.455, tip], [0, 0.455, tip - 0.01], 0.03);
   if (low) return;
+  // Rubber reveal and the return on the inside of the white A pillars.
+  panel(rubber, 1.326, 1.36, -0.65, 0.65, 'paint', -0.016);
+  panel(dark, 2.54, 2.59, -0.65, 0.65, 'paint', -0.021);
+  for (const s of sides) {
+    panel(0x48535a, 1.15, 2.59, s * 0.65, s * 0.715, 'paint', -0.037);
+    for (const t of [0.65, 0.714]) rod(rubber, point(s * t, 1.18, -0.04), point(s * t, 2.57, -0.04), 0.025);
+    rod(dark, point(s * 0.335, 1.32, 0.015), point(s * 0.335, 1.32, 0.069), 0.032);
+  }
   if (classic && rear) {
     box(0x394550, 0, 0.761, tip + 1.24, 1.996, 0.759, 0.651);
     box(steel, 0, 1.138, tip + 1.24, 2.01, 0.066, 0.671);
@@ -180,25 +186,67 @@ export function cab(b, tip, white, low, rear, classic) {
   box(0x244052, 0, 1.86, tip + 1.69, 2.22, 1, 0.012, 'glass');
   box(0x36434d, 0, 0.887, tip + 0.8, 1.25, 0.623, 0.47);
   box(0x222e39, 0, 1.126, tip + 0.717, 1.59, 0.145, 0.63);
-  box(dark, 0, 1.274, tip + 0.637, 1.211, 0.244, 0.173, 'paint', -0.612);
-  if (rear)
-    for (const x of [-0.454, 0, 0.454]) {
-      box(0x07121b, x, 1.364, tip + 0.943, 0.398, 0.181, 0.019, 'paint', -0.35);
-      box(0x12354c, x, 1.364, tip + 0.954, 0.357, 0.154, 0.009, 'glow', -0.35);
-      for (let i = 0; i < 8; i++)
-        box(i < 5 ? 0x65e5c4 : 0xf7a850, x - 0.14 + 0.04 * i, 1.319, tip + 0.986, 0.03, 0.01, 0.004, 'glow');
-      for (let j = 0; j < 4; j++)
-        box(
-          0x9bc7df,
-          x - 0.05 + j * 0.014,
-          1.35 + j * 0.021,
-          tip + 0.971 - j * 0.007,
-          0.177 + j * 0.029,
-          0.007,
-          0.004,
-          'glow',
-        );
+  // Coordinates on the raked desk, measured from the LCD surface.
+  const at = (x, y, d) => [
+    x,
+    desk.height + y * Math.cos(desk.angle) + d * Math.sin(desk.angle),
+    tip + desk.depth - y * Math.sin(desk.angle) + d * Math.cos(desk.angle),
+  ];
+  const block = (color, x, y, d, w, h, z, type) => box(color, ...at(x, y, d), w, h, z, type, -desk.angle);
+  block(0x39454e, 0, 0, -0.092, 1.56, 0.252, 0.155);
+  block(dark, 0, 0.119, -0.047, 1.572, 0.018, 0.139);
+  rod(0x52606a, at(-0.783, 0.119, 0.022), at(0.783, 0.119, 0.022), 0.009);
+  for (const x of [-desk.step, 0, desk.step]) {
+    block(0x545e65, x, 0, -0.011, 0.336, 0.212, 0.014);
+    block(rubber, x, 0, -0.009, 0.332, 0.208, 0.014);
+    block(0x182028, x, 0, -0.002, 0.31, 0.18, 0.003);
+    for (const a of sides)
+      for (const b of sides)
+        rod(steel, at(x + a * 0.157, b * 0.094, 0.003), at(x + a * 0.157, b * 0.094, 0.005), 0.003);
+  }
+  for (const s of sides) {
+    for (let i = 0; i < 5; i++) {
+      const x = (s * desk.step) / 2,
+        y = 0.078 - i * 0.039;
+      block(rubber, x, y, 0, 0.041, 0.037, 0.032);
+      block([0xbec9c8, 0x697984, 0xe4a032, 0x5597b6, 0x3cba84][i], x, y, 0.017, 0.03, 0.025, 0.01, 'glow');
+      // Raised keys with simple engraved plus, minus and paired bars.
+      if (i < 2) {
+        block(dark, x, y, 0.023, 0.014, 0.003, 0.002);
+        if (!i) block(dark, x, y, 0.023, 0.003, 0.014, 0.002);
+      } else if (i === 2) {
+        for (const offset of [-0.004, 0.004]) block(dark, x + offset, y, 0.023, 0.003, 0.012, 0.002);
+      } else {
+        for (const a of sides)
+          for (const b of sides)
+            rod(rubber, at(x + a * 0.003, y, 0.023), at(x + a * 0.009, y + 0.006 * b, 0.023), 0.0014);
+      }
     }
+    for (let i = 0; i < 3; i++) {
+      const x = s * (0.596 + i * 0.063);
+      rod(steel, at(x, 0.05, -0.016), at(x, 0.05, 0.002), 0.026, 'paint', 16);
+      rod(0x1e272d, at(x, 0.05, 0), at(x, 0.05, 0.024), 0.022, 'paint', 16);
+      rod(0x56616a, at(x, 0.05, 0.024), at(x, 0.05, 0.026), 0.019, 'paint', 16);
+      block(silver, x, 0.061, 0.027, 0.004, 0.016, 0.002);
+      for (let j = 0; j < 5; j++) {
+        const a = (j - 2) * 0.63;
+        block(silver, x + 0.033 * Math.sin(a), 0.05 + 0.033 * Math.cos(a), -0.014, 0.003, 0.004, 0.003);
+      }
+      rod(rubber, at(x, -0.038, -0.016), at(x, -0.038, 0.005), 0.027, 'paint', 16);
+      rod(steel, at(x, -0.038, 0.005), at(x, -0.038, 0.008), 0.024, 'paint', 16);
+      rod([0x288765, 0xb27921, 0x9e3432][i], at(x, -0.038, 0.008), at(x, -0.038, 0.015), 0.02, 'glow', 16);
+      rod([0x5cd5a5, 0xffcd6a, 0xe05a48][i], at(x, -0.038, 0.015), at(x, -0.038, 0.016), 0.017, 'glow', 16);
+      if (i === 1) {
+        block(rubber, x, -0.038, 0.017, 0.016, 0.004, 0.002);
+      } else {
+        for (const a of sides)
+          for (const b of sides) {
+            const dx = a * (i === 0 ? 0.011 : 0.003);
+            rod(rubber, at(x + dx, -0.038, 0.017), at(x + a * 0.007, -0.038 + b * 0.006, 0.017), 0.0016);
+          }
+      }
+    }
+  }
   for (const s of sides) {
     box(0x35414b, s * 0.47, 1.03, tip + 1.16, 0.268, 0.24, 0.455);
     for (let j = 0; j < 4; j++)
@@ -222,4 +270,53 @@ export function cab(b, tip, white, low, rear, classic) {
   box(dark, 0, 0.923, tip + 1.348, 0.54, 0.161, 0.52);
   box(0x253342, 0, 1.393, tip + 1.593, 0.52, 0.893, 0.111);
   box(dark, 0, 1.892, tip + 1.593, 0.366, 0.201, 0.12);
+}
+
+// Both pantographs share one dynamic mesh. Evaluate the bowed glass at
+// each strip edge so even the long blades stay against the raked surface.
+export function wipers(parent, tip) {
+  const geometry = new THREE.BufferGeometry();
+  const positions = new THREE.BufferAttribute(new Float32Array(2 * (2 * 7 + 4 + 8) * 2 * 3), 3);
+  positions.setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('position', positions);
+  const material = new THREE.MeshBasicMaterial({ color: 0x10161b, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'Wipers';
+  mesh.frustumCulled = false;
+  parent.add(mesh);
+  const indices = [];
+  let previous;
+  function refresh(weather, time = 0) {
+    const cycle = weather === 'rain' ? 1.65 : weather === 'snow' ? 2.55 : 0;
+    const phase = cycle ? Math.min(1, (time % cycle) / 1.52) : 0;
+    const angle = 0.245 + 1.275 * (1 - Math.cos(phase * 2 * Math.PI));
+    if (angle === previous) return;
+    previous = angle;
+    const dx = 0.483 * Math.cos(angle),
+      dy = 0.483 * Math.sin(angle);
+    let i = 0;
+    function vertex(x, y, d) {
+      positions.setXYZ(i++, x, y, tip + 0.345 * (y - 0.97) + 0.221 * (x / 1.062) ** 2 - d);
+    }
+    function strip(x, y, u, v, w, d, n) {
+      const k = w / Math.hypot(u, v);
+      for (let j = 0; j <= n; j++) {
+        if (j && !geometry.index) indices.push(i - 2, i - 1, i, i, i - 1, i + 1);
+        const a = x + (u * j) / n,
+          b = y + (v * j) / n;
+        vertex(a - v * k, b + u * k, d);
+        vertex(a + v * k, b - u * k, d);
+      }
+    }
+    for (const s of sides) {
+      const x = s * (0.547 + dx),
+        y = 1.32 + dy;
+      for (const q of [-0.015, 0.015]) strip(s * (0.547 + q), 1.32, s * dx, dy, 0.007, 0.044, 6);
+      strip(x, y - 0.028, 0, 0.085, 0.023, 0.031, 3);
+      strip(x, y - 0.095, 0, 0.846, 0.011, 0.009, 7);
+    }
+    if (!geometry.index) geometry.setIndex(indices);
+    positions.needsUpdate = true;
+  }
+  return { mesh, refresh, dispose: () => material.dispose() };
 }

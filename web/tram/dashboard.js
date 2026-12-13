@@ -1,56 +1,158 @@
 import * as THREE from 'three';
+import { desk } from './cab.js';
 
-export function dashboard(parent, line, destination, variant) {
+export function dashboard(parent, tip, line, destination, fleetNumber) {
   const panel = document.createElement('canvas');
-  panel.width = 1536;
-  panel.height = 256;
+  panel.width = 1200;
+  panel.height = 224;
   const c = panel.getContext('2d');
   const map = new THREE.CanvasTexture(panel);
   map.colorSpace = THREE.SRGBColorSpace;
+  map.generateMipmaps = false;
+  map.minFilter = THREE.LinearFilter;
   const material = new THREE.MeshBasicMaterial({ map, toneMapped: false });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.132, 0.193), material);
-  mesh.position.set(0, 1.336, -3.681);
-  mesh.rotation.x = -0.612;
+  // Leave physical gaps between LCDs without extra draw calls.
+  const geometry = new THREE.BufferGeometry(),
+    vertices = [],
+    uv = [],
+    indices = [];
+  for (let i = 0; i < 3; i++) {
+    const x = (i - 1) * desk.step,
+      j = i * 4;
+    for (const y of [-1, 1])
+      for (const side of [-1, 1]) {
+        vertices.push(x + side * 0.15, y * 0.084, 0);
+        uv.push((i + (side + 1) / 2) / 3, (y + 1) / 2);
+      }
+    indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
+  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(indices);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(0, desk.height, tip + desk.depth);
+  mesh.rotation.x = -desk.angle;
   parent.add(mesh);
-  const rect = (x, y, w, h, fill) => {
-    c.fillStyle = fill;
+  const white = '#f3f8fa',
+    aqua = '#6ae6c1',
+    muted = '#abbdc8',
+    amber = '#ffc05c',
+    ink = '#101a22';
+  const rect = (x, y, w, h, color) => {
+    c.fillStyle = color;
     c.fillRect(x, y, w, h);
   };
-  const text = (s, x, y, px, color = '#e1f1f7', width = 420) => {
-    c.font = '600 ' + px + 'px Arial, sans-serif';
+  function text(value, x, y, px, color = white, width = 380, align = 'left', mono = false) {
+    c.font = 'bold ' + px + 'px ' + (mono ? 'Menlo, monospace' : 'Arial, sans-serif');
     c.fillStyle = color;
-    c.fillText(s, x, y, width);
-  };
-  const aqua = '#61dfce';
-  rect(0, 0, 1536, 256, '#101722');
-  for (const x of [9, 521, 1033]) {
-    rect(x, 8, 494, 240, '#163044');
-    rect(x, 8, 494, 40, '#28506a');
-    for (let i = 0; i < 6; i++) rect(x + 11 + 80 * i, 205, 72, 30, i === 0 ? '#279e9c' : '#30596e');
+    c.textAlign = align;
+    c.fillText(value, x, y, width);
   }
-  text('HSL   /   HRT', 28, 38, 27);
-  text(line, 32, 144, 82, aqua, 108);
-  text(destination, 159, 137, 46, 'white', 318);
-  text(variant === 'Artic' ? 'ARTIC' : 'ARTIC     /     X54', 538, 38, 26);
-  text('km/h', 796, 162, 28);
-  text('OVET     /     DÖRRAR', 1052, 38, 26);
-  for (let i = 0; i < 5; i++) rect(1052 + i * 91, 97, 84, 60, '#648094');
+  function ring(x, y, r, a, b, width, color) {
+    c.beginPath();
+    c.arc(x, y, r, a, b);
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.stroke();
+  }
+  const shade = c.createLinearGradient(0, 0, 0, 224);
+  shade.addColorStop(0, '#243646');
+  shade.addColorStop(1, '#0b1118');
   let previous;
-  function refresh(speed, open, reverse) {
-    const kph = Math.round(Math.abs(speed) * 3.6),
-      key = kph * 4 + (open > 0.01 ? 2 : 0) + (reverse ? 1 : 0);
+  function refresh(speed, open, reverse, state) {
+    const { clock, limit, nextStop, distance, traction = 0, brake = 0, doorSide = 1, night = 0 } = state;
+    const kph = Math.round(Math.abs(speed) * 3.6);
+    const effort = Math.round(20 * (brake > 0 ? -brake : traction));
+    const gap = Math.ceil(open * 6);
+    const metres = Number.isFinite(distance) ? Math.max(0, Math.round(distance)) : null;
+    const minute = Number.isFinite(clock) ? Math.floor(clock / 60) % 1440 : null;
+    material.color.setScalar(1 - 0.64 * night);
+    const key = [kph, effort, gap, open === 1, reverse, doorSide, minute, limit, nextStop, metres].join('|');
     if (key === previous) return;
     previous = key;
-    rect(539, 55, 462, 77, '#163044');
-    rect(539, 130, 243, 64, '#163044');
-    for (let i = 0; i < 40; i++) rect(548 + 11 * i, 68, 8, 16, i * 2 < kph ? aqua : '#45697e');
-    text(kph, 599, 180, 102, 'white', 177);
-    text(reverse ? 'R' : 'D', 941, 166, 43, aqua);
-    for (let i = 0; i < 5; i++)
-      for (let j = 0; j < 2; j++) rect(1068 + i * 91 + j * 27, 108, 23, 38, open > 0.01 ? '#ffbf57' : aqua);
+    rect(0, 0, 1200, 224, shade);
+    rect(0, 0, 400, 62, '#305773');
+    rect(0, 0, 82, 62, '#d7e8f0');
+    text(line, 41, 49, 49, ink, 76, 'center');
+    text(destination, 96, 46, 41, white, 290);
+    text('SEURAAVA PYSÄKKI', 14, 98, 25, muted);
+    text(nextStop || '—', 14, 151, 47, white, 372);
+    rect(14, 167, 372, 2, '#597281');
+    const pad = (n) => String(n).padStart(2, '0');
+    text(
+      minute === null ? '--:--' : pad(Math.floor(minute / 60)) + ':' + pad(minute % 60),
+      14,
+      211,
+      41,
+      aqua,
+      180,
+      'left',
+      true,
+    );
+    if (metres !== null) text(metres + ' m', 385, 211, 39, white, 190, 'right', true);
+
+    const start = Math.PI * 0.93,
+      span = Math.PI * 1.14;
+    const angle = (n) => start + span * Math.min(n / 80, 1);
+    const over = limit > 0 && kph > limit;
+    ring(552, 151, 126, start, start + span, 12, '#526776');
+    if (kph) ring(552, 151, 126, start, angle(kph), 12, over ? amber : aqua);
+    for (let n = 0; n <= 80; n += 5) {
+      const a = angle(n);
+      ring(552, 151, 116, a - 0.009, a + 0.009, n % 20 ? 7 : 15, white);
+    }
+    for (const n of [0, 20, 40, 60, 80]) {
+      const a = angle(n);
+      text(n, 552 + 96 * Math.cos(a), 158 + 96 * Math.sin(a), 20, muted, 28, 'center');
+    }
+    text(kph, 552, 159, 101, over ? amber : white, 172, 'center', true);
+    text('km/h', 552, 201, 32, muted, 110, 'center');
+    if (limit > 0) {
+      ring(744, 55, 39, 0, 2 * Math.PI, 9, '#fe6252');
+      c.fillStyle = white;
+      c.fill();
+      text(Math.round(limit), 744, 70, 43, ink, 65, 'center');
+    }
+    text(reverse ? 'TAAKSE' : 'ETEEN', 743, 195, 26, aqua, 96, 'center');
+    text(
+      effort < 0 ? 'JARRU' : effort > 0 ? 'VETO' : 'VAPAA',
+      745,
+      136,
+      23,
+      effort < 0 ? amber : muted,
+      95,
+      'center',
+    );
+    rect(697, 146, 94, 10, '#465964');
+    rect(697, 146, (94 * Math.abs(effort)) / 20, 10, effort < 0 ? amber : aqua);
+
+    rect(800, 0, 400, 48, '#354959');
+    text('OVET', 815, 35, 30);
+    text('VAUNU  ' + fleetNumber, 1184, 35, 27, muted, 236, 'right');
+    const active = gap ? amber : aqua;
+    for (let i = 0; i < 5; i++) {
+      const x = 845 + i * 77;
+      rect(x - 32, 68, 64, 76, '#526372');
+      rect(x - 29, 71, 58, 70, ink);
+      for (const s of [-1, 1]) {
+        const left = x + s * (12 + gap * 1.5) - 10;
+        rect(left, 77, 20, 58, active);
+        rect(left + 4, 84, 12, 25, ink);
+      }
+    }
+    text(
+      gap ? (doorSide === 1 ? 'OIKEA' : 'VASEN') + '  ·  ' + (open === 1 ? 'AUKI' : 'LIIKE') : 'OVET KIINNI',
+      1000,
+      201,
+      40,
+      active,
+      368,
+      'center',
+    );
     map.needsUpdate = true;
   }
   return {
+    mesh,
     refresh,
     dispose() {
       map.dispose();
