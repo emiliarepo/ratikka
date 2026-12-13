@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { batch } from './geometry.js';
 import { cab } from './cab.js';
-import { fleet, logo, sign } from './finishes.js';
+import { fleet, sign } from './finishes.js';
 import { saloon } from './saloon.js';
 import { bogie, equipment, collector } from './running.js';
 
@@ -146,7 +146,9 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
         z = (start + stop) / 2;
       if (l < 0.005) return;
       band(start, stop, 0.164, 0.554, 1.134, 1.207);
+      b.livery(end && !classic);
       band(start, stop, 0.554, 1.129, 1.207, 1.207);
+      b.livery(false);
       box(0xc5cfd1, s * 1.15, 0.841, z, 0.1, 0.575, l);
       box(dark, s * 1.159, 1.147, z, 0.095, 0.044, l);
       box(dark, s * 1.16, 2.396, z, 0.093, 0.062, l);
@@ -173,7 +175,7 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
         box(0xfc8a26, s * 1.216, 0.581, start + 0.156, 0.016, 0.034, 0.113, 'glow');
         for (let j = 0; j < Math.floor(l / 1.4); j++) {
           const p = start + 0.635 + j * 1.4;
-          if (end && p < tip + 4.3) continue;
+          if (end && p < tip + 5.5) continue;
           box(0x30868a, s * 1.209, 0.889, p, 0.006, 0.136, 0.196);
           box(paint, s * 1.213, 0.889, p, 0.006, 0.126, 0.184);
           box(steel, s * 1.22, 0.912, p, 0.012, 0.017, 0.041);
@@ -230,7 +232,6 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
         );
       }
       side(0xffffff, 1.217, 0.957, tip + 3.108, 0.152, 0.298, fleet);
-      side(0xffffff, 1.218, 0.703, tip + 4.973, 0.295, 0.548, logo);
     }
     for (const p of wheels) {
       box(dark, s * 1.211, 0.522, p, 0.023, 0.064, 2.409);
