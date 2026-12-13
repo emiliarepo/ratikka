@@ -24,3 +24,9 @@ Unofficial and independent of HSL, the City of Helsinki and the manufacturers. R
 For the line 12 build, also acquire [regional terrain and streets](docs/ground.md), [physical rails](docs/rails.md) and [selected landmark textures](docs/textured.md).
 
 [Compile a city and inspect the file format](docs/city.md) · [Open the native Metal viewer](docs/godot.md) · [Inspect orthophotos](docs/aerial.md) · [Review Espoo and HSY samples](docs/region.md)
+
+## Client assets
+
+Run `npm ci` to install Three.js and prepare the local vendor folder. `.venv/bin/python qa/kit.py` opens a temporary loopback harness that renders the tram, both door mechanisms, the stop, the zoo and vegetation. `PYTHONPATH=. .venv/bin/python qa/audio.py` checks the audio lifecycle and response at two update rates.
+
+Read about [vehicles](docs/vehicle.md), [public transport signs](docs/stops.md), [Paanu](docs/zoo.md), [plants](docs/flora.md), [audio](docs/sound.md) and the [AppKit host](docs/macos.md).

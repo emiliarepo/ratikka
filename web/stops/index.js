@@ -1,0 +1,395 @@
+import {
+  Group, Mesh, BufferGeometry, Float32BufferAttribute, Color, DoubleSide,
+  MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, SRGBColorSpace
+} from 'three'
+
+// All dimensions in metres. Model the right-hand platform, then turn the
+// complete assembly (including text) around for the opposite platform.
+const stock = new Map()
+const steel = 0x344852, silver = 0xb7c5c6, rubber = 0x192c35, enamel = 0xe7eeeb
+const wood = [0xbc7741,0xda985b,0xcd864b,0xe3aa6b,0xc58249]
+
+function batch() {
+  const pos=[], colors=[], uv=[], indices=[], tint=new Color()
+  function quad(a,b,c,d,color,rect=[0,0,1,1]) {
+    const i=pos.length/3, [x,y,w,h]=rect
+    pos.push(...a,...b,...c,...d)
+    uv.push(x,y,x+w,y,x+w,y+h,x,y+h)
+    tint.set(color)
+    for(let n=0;n<4;n++) colors.push(tint.r,tint.g,tint.b)
+    indices.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  function finish() {
+    const g=new BufferGeometry()
+    g.setAttribute('position',new Float32BufferAttribute(pos,3))
+    g.setAttribute('color',new Float32BufferAttribute(colors,3))
+    g.setAttribute('uv',new Float32BufferAttribute(uv,2))
+    g.setIndex(indices)
+    g.computeVertexNormals()
+    return g
+  }
+  return {quad,finish}
+}
+
+function build(width,full,side) {
+  const body=batch(), glass=batch(), lamps=batch(), print=batch(), leds=batch()
+  function box(x,y,z,w,h,l,color,target=body) {
+    const a=x-w/2,b=x+w/2,c=y-h/2,d=y+h/2,e=z-l/2,f=z+l/2
+    const A=[a,c,e],B=[b,c,e],C=[b,c,f],D=[a,c,f]
+    const E=[a,d,e],F=[b,d,e],G=[b,d,f],H=[a,d,f]
+    for(const face of [[A,D,H,E],[C,B,F,G],[D,C,G,H],[B,A,E,F],[E,H,G,F],[A,B,C,D]])
+      target.quad(...face,color)
+  }
+  function round(x,y,z,r,h,color,n=16) {
+    const point=(i,t)=>[x+r*Math.cos(i*2*Math.PI/n),y+t*h/2,z+r*Math.sin(i*2*Math.PI/n)]
+    for(let i=0;i<n;i++) {
+      body.quad(point(i+1,-1),point(i,-1),point(i,1),point(i+1,1),color)
+      body.quad([x,y+h/2,z],point(i+1,1),point(i,1),[x,y+h/2,z],color)
+    }
+  }
+  // Facing the track or facing down the platform in either direction.
+  function panel(target,x,y,z,w,h,dir=0,rect) {
+    const pt=(u,v)=>[x+dir*u*w,y+v*h,z+(dir?0:u*w)]
+    target.quad(pt(-.5,-.5),pt(.5,-.5),pt(.5,.5),pt(-.5,.5),0xffffff,rect)
+  }
+  const back=width-.15, front=Math.max(1.53,back-1.94), depth=back-front
+  const flag=Math.min(.91,width-1.42), p=1.41+flag/2, zPole=full?-5.25*side:0
+  const lift=full?0:.36, py=2.86+lift
+  round(p,(py-.45)/2,zPole,.047,py-.45,steel)
+  round(p,.06,zPole,.134,.12,rubber)
+  round(p,.3,zPole,.081,.48,steel)
+  for(const y of [.53,1.04,1.10,2.24]) round(p,y,zPole,.058,.033,silver)
+  // Stacked double-sided plates in a slim tubular carrier.
+  box(p,py,zPole,flag,.94,.068,rail)
+  for(const s of [-1,1]) {
+    panel(print,p,py,zPole+s*.035,flag-.042,.89,s,[0,.25,.375,.75])
+    round(p+s*(flag/2-.014),py,zPole,.014,.96,rail,8)
+  }
+  const dx=full?front+.12:p, dz=full?1.14:.59
+  box(dx,2.34,dz,.146,.602,1.086,rubber)
+  box(dx,2.34,dz,.151,.575,1.058,rail)
+  box(dx,2.34,dz,.155,.53,.968,0x101a22)
+  box(dx,2.64,dz,.19,.026,1.106,steel)
+  panel(leds,dx-.079,2.34,dz,.922,.514)
+  if(!full) {
+    box(p,2.65,dz,.075,.075,1.18,steel)
+    round(p,1.34,1.16,.04,2.68,steel)
+    round(p,.053,1.16,.095,.106,rubber)
+  } else {
+    const mid=(front+back)/2
+    // Folded aluminium edge, recessed sedum tray, timber soffit and lighting.
+    box(mid,2.725,0,depth+.18,.115,8.52,steel)
+    box(mid-.02,2.813,0,depth+.20,.095,8.56,enamel)
+    box(mid,2.87,0,depth+.09,.035,8.44,0x596c39)
+    for(let i=0;i<42;i++) {
+      const t=Math.sin(i*72.41)
+      box(mid,2.894+.008*t,-4.1+.2*i,depth,.028+.014*t,.2,
+        [0x788842,0x87964e,0x778c48,0x98a357,0x879348][i%5])
+    }
+    for(let i=0;i<Math.floor(depth/.09);i++)
+      box(front+.05+i*.09,2.654,0,.077,.034,8.34,wood[i%5])
+    for(const x of [front+.28,back-.32]) {
+      box(x,2.622,0,.084,.035,7.86,rubber)
+      box(x,2.601,0,.058,.011,7.8,0xfff0cc,lamps)
+    }
+    for(const z of [-3.84,-1.92,0,1.92,3.84]) {
+      box(back,1.33,z,.105,2.66,.08,steel)
+      box(back,.075,z,.19,.15,.17,steel)
+      box(back,.16,z,.126,.024,.104,silver)
+      box(mid,2.61,z,depth+.07,.093,.069,steel)
+      for(const y of [.31,2.32]) box(back-.055,y,z,.023,.052,.17,silver)
+    }
+    for(const z of [.82,1.46]) box(dx,2.65,z,.06,.10,.064,steel)
+    // The shelter flag uses the same plates side by side above the fascia.
+    const sx=front+.012
+    for(const z of [-2.46,-1.46,-.46]) box(sx,3.21,z,.052,.75,.035,rail)
+    for(const y of [2.94,3.59]) box(sx,y,-1.46,.052,.035,2.035,rail)
+    for(const z of [-1.96,-.96]) box(sx,3.265,z,.032,.58,.97,rail)
+    panel(print,sx-.017,3.265,-1.96,.965,.57,0,[0,.53125,.375,.46875])
+    panel(print,sx-.017,3.265,-.96,.965,.57,0,[0,.25,.375,.28125])
+
+    // Rear glazing flows around the ends in quarter-circle returns.
+    function pane(x,z,X,Z) {
+      function band(target,a,b,c) {
+        target.quad([x,a,z],[X,a,Z],[X,b,Z],[x,b,z],c)
+      }
+      band(glass,.185,2.565,0x75baca)
+      band(body,.145,.186,steel)
+      band(body,2.555,2.59,silver)
+      for(const y of [.91,1.51]) {
+        band(body,y,y+.014,enamel)
+        const n=Math.ceil(Math.hypot(X-x,Z-z)/.105)
+        for(let i=0;i<n;i++) {
+          const at=(u,v)=>[x+(X-x)*u/n,y+v,z+(Z-z)*u/n]
+          body.quad(at(i+.25,.041),at(i+.75,.041),at(i+.75,.074),at(i+.25,.074),enamel)
+        }
+      }
+    }
+    for(let j=0;j<4;j++) pane(back,-3.84+j*1.92,back,-1.92+j*1.92)
+    for(const s of [-1,1]) {
+      const pt=i=>[back-.31+.31*Math.cos(i*Math.PI/20),s*(3.84+.31*Math.sin(i*Math.PI/20))]
+      for(let i=0;i<10;i++) pane(...pt(i),...pt(i+1))
+      pane(...pt(10),front+.14,s*4.15)
+      round(front+.14,1.33,s*4.15,.034,2.66,steel)
+      round(front+.14,.077,s*4.15,.071,.154,silver)
+    }
+    // Two seat heights, raised arms and supports bolted through the slats.
+    for(const [z,y] of [[-.83,.46],[1.08,.54]]) {
+      for(let i=0;i<6;i++) box(back-.205-i*.08,y,z,.07,.046,1.77,wood[i%5])
+      for(let i=0;i<4;i++) box(back-.154+i*.009,y+.19+i*.085,z,.045,.074,1.77,wood[(i+2)%5])
+      for(const off of [-.79,.79]) {
+        box(back-.39,y/2,z+off,.105,y-.04,.065,steel)
+        box(back-.39,.025,z+off,.36,.05,.106,rubber)
+        for(const x of [back-.52,back-.26]) round(x,.058,z+off,.017,.016,silver,6)
+        for(let i=0;i<4;i++) box(back-.178+i*.009,y+.19+i*.085,z+off,.004,.014,.014,silver)
+        box(back-.38,y-.049,z+off,.55,.055,.06,steel)
+        box(back-.092,y+.19,z+off,.052,.54,.055,steel)
+        for(const x of [back-.22,back-.54]) round(x,y+.12,z+off,.018,.24,steel,8)
+        box(back-.38,y+.24,z+off,.406,.045,.05,steel)
+        box(back-.38,y+.267,z+off,.38,.015,.045,wood[1])
+      }
+    }
+    for(const y of [1.01,1.84]) box(back,y,-2.88,.07,.05,1.92,steel)
+    box(back-.088,1.42,-2.86,.109,1.23,1.55,steel)
+    box(back-.15,1.42,-2.86,.02,1.182,1.507,silver)
+    panel(print,back-.162,1.42,-2.86,1.45,1.124,0,[.375,0,.625,.75])
+    box(back-.21,2.044,-2.86,.22,.036,1.59,steel)
+    box(back-.25,2.022,-2.86,.066,.01,1.46,0xfff6df,lamps)
+    // Leaning rail and ribbed litter basket.
+    box(back-.22,.924,2.72,.1,.093,1.32,wood[1])
+    for(const z of [2.14,3.3]) box(back-.14,.865,z,.25,.055,.056,steel)
+    const bx=back-.37
+    round(bx,.47,3.73,.201,.74,rubber,24)
+    for(let i=0;i<24;i++) round(bx+.20*Math.cos(i*Math.PI/12),.47,3.73+.20*Math.sin(i*Math.PI/12),.017,.69,steel,6)
+    for(const y of [.115,.823,1.01]) round(bx,y,3.73,.226,.047,steel,24)
+    round(bx,.85,3.73,.202,.012,silver)
+    round(bx,.86,3.73,.17,.012,rubber)
+    for(const z of [3.54,3.92]) round(bx,.91,z,.018,.19,steel)
+  }
+  return {body:body.finish(),print:print.finish(),leds:leds.finish(),
+    ...(full?{glass:glass.finish(),lamps:lamps.finish()}:{}),refs:0}
+}
+
+const rail=0x1e433f, blue='#0075bc', ink='#102f47', white='#ffffff'
+function canvas(w,h) {
+  const c=document.createElement('canvas')
+  c.width=w
+  c.height=h
+  const ctx=c.getContext('2d')
+  const map=new CanvasTexture(c)
+  map.colorSpace=SRGBColorSpace
+  map.anisotropy=4
+  function rect(x,y,width,height,color) {
+    ctx.fillStyle=color
+    ctx.fillRect(x,y,width,height)
+  }
+  function text(value,x,y,size,color,max,align='left',weight=700) {
+    ctx.font=weight+' '+size+'px Arial, sans-serif'
+    ctx.textAlign=align
+    ctx.fillStyle=color
+    ctx.fillText(String(value),x,y,max)
+  }
+  return {map,ctx,rect,text}
+}
+
+function signs(name,nameSV,code,platform,line,destination,destinationSV,zone) {
+  const {map,ctx,rect,text}=canvas(2048,1024)
+  const black='#191b22'
+  rect(0,0,2048,1024,white)
+  rect(0,0,768,352,'#ffbe13')
+  function disc(x,y,r,color) {
+    ctx.fillStyle=color
+    ctx.beginPath()
+    ctx.arc(x,y,r,0,2*Math.PI)
+    ctx.fill()
+  }
+  // Draw the profile, glazing, bogies and diamond pantograph from primitives.
+  ctx.strokeStyle=black
+  ctx.lineWidth=10
+  ctx.beginPath()
+  ctx.moveTo(462,91)
+  ctx.lineTo(402,55)
+  ctx.lineTo(462,17)
+  ctx.lineTo(522,55)
+  ctx.closePath()
+  ctx.stroke()
+  ctx.fillStyle=black
+  ctx.beginPath()
+  ctx.moveTo(144,206)
+  ctx.lineTo(144,150)
+  ctx.lineTo(168,89)
+  ctx.lineTo(600,89)
+  ctx.lineTo(624,150)
+  ctx.lineTo(624,206)
+  ctx.fill()
+  for(let i=0;i<6;i++) rect(178+i*70,100,61,51,'#ffbe13')
+  for(const x of [214,262,506,554]) disc(x,201,18,black)
+  text(name,28,283,56,black,455)
+  text(nameSV,28,335,53,black,455,'left',400)
+  text(code,739,322,83,black,240,'right')
+  text('Laituri / Plattform',29,431,36,blue,263)
+  text(platform,316,446,77,blue,95)
+  if(zone) {
+    text('Vyöhyke',616,411,32,blue,180,'right')
+    text('Zon / Zone',616,448,32,blue,180,'right',400)
+    disc(683,416,51,blue)
+    text(zone,683,441,68,white,79,'center')
+  }
+  text(line,36,616,147,black,177)
+  text(destination,233,destinationSV?550:584,53,black,497)
+  if(destinationSV) text(destinationSV,233,613,50,black,497,'left',400)
+  for(const y of [231,352,480,640]) rect(0,y,768,4,'#59615d')
+  for(const x of [14,754]) for(const y of [36,201,293,415,560,706]) {
+    disc(x,y,7,'#52595b')
+    disc(x-1,y-2,4,'#b2b7bb')
+  }
+  ctx.save()
+  ctx.translate(768,0)
+  ctx.scale(1280/1536,1)
+  ctx.translate(-512,0)
+  // An illustrative printed schedule, independent of the live feed.
+  rect(512,256,1536,102,ink)
+  text('Aikataulut  /  Tidtabeller',550,327,55,white,920)
+  text(code,2008,327,52,white,400,'right')
+  text(line,550,480,112,blue,193)
+  text(destination,778,470,72,ink,1176)
+  for(const [i,title] of ['Ma–Pe / Må–Fr','La / Lö','Su / Sö'].entries()) {
+    const x=551+i*495
+    rect(x,517,456,52,blue)
+    text(title,x+14,555,32,white,423)
+    for(let j=0;j<12;j++) {
+      const y=571+j*35
+      rect(x,y,456,35,j%2?'#ffffff':'#e0edf3')
+      text(j+7,x+12,y+27,25,ink,51)
+      text(i===0?'02    12    22    32    42    52':'02      17      32      47',x+78,y+27,24,ink,366,'left',400)
+    }
+  }
+  ctx.restore()
+  return map
+}
+
+function swedish(destination) {
+  return ({Laajasalo:'Degerö',Yliskylä:'Uppby',Rautatientori:'Järnvägstorget',
+    Hakaniemi:'Hagnäs',Korkeasaari:'Högholmen'})[destination] ?? ''
+}
+
+export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
+  platform='1',line='12',destination='Laajasalo',destinationSV=swedish(destination),zone='',width=3.8,side=1,compact=false}={}) {
+  if(!Number.isFinite(width)||width<2) throw new RangeError('Stop needs at least 2 m')
+  const full=!compact && width>=2.85
+  const key=[width,full,side].join('/')
+  if(!stock.has(key)) stock.set(key,build(width,full,side))
+  const parts=stock.get(key)
+  parts.refs++
+  const group=new Group()
+  group.name='Pysäkki '+code+' '+name
+  if(side<0) group.rotation.y=Math.PI
+  const display=canvas(1024,576)
+  const materials={
+    body:new MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.5}),
+    print:new MeshBasicMaterial({map:signs(name,nameSV,code,platform,line,destination,destinationSV,zone),toneMapped:false}),
+    leds:new MeshBasicMaterial({map:display.map,toneMapped:false})
+  }
+  if(full) {
+    materials.glass=new MeshStandardMaterial({vertexColors:true,side:DoubleSide,
+      transparent:true,opacity:.26,depthWrite:false,roughness:.18,forceSinglePass:true})
+    // Approximate sky reflection on the bent returns without a cube map.
+    materials.glass.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
+        float edge = pow(1.0 - abs(dot(normal,normalize(vViewPosition))), 3.0);
+        diffuseColor.a += 0.46 * edge;
+        outgoingLight += vec3(.38,.47,.52) * edge * reflectedLight.indirectDiffuse;
+        #include <opaque_fragment>
+      `)
+    }
+    // Local wash from the ceiling strips without a scene light per stop.
+    const wash={value:0}
+    materials.body.userData.wash=wash
+    materials.body.onBeforeCompile=shader=>{
+      shader.uniforms.stopWash=wash
+      shader.vertexShader='varying vec3 stopPos;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nstopPos=position;')
+      shader.fragmentShader='varying vec3 stopPos; uniform float stopWash;\n'+shader.fragmentShader.replace(
+        '#include <opaque_fragment>', `
+          float lit=(1.0-smoothstep(3.55,4.23,abs(stopPos.z)))
+                  *(1.0-smoothstep(2.64,2.71,stopPos.y));
+          outgoingLight += diffuseColor.rgb * vec3(.59,.48,.36) * stopWash * lit;
+          #include <opaque_fragment>
+        `)
+    }
+    materials.lamps=new MeshBasicMaterial({vertexColors:true,toneMapped:false})
+  }
+  for(const [id,mat] of Object.entries(materials)) {
+    const mesh=new Mesh(parts[id],mat)
+    mesh.name=id
+    mesh.castShadow=mesh.receiveShadow=id==='body'
+    group.add(mesh)
+  }
+  let previous='',disposed=false,table=[],clockLabel=''
+  function update({time=0,night,departures,clock}={}) {
+    if(disposed) return
+    if(night!==undefined) {
+      const dark=Math.min(1,Math.max(0,night))
+      materials.print.color.setScalar(1-.48*dark)
+      if(full) {
+        materials.body.userData.wash.value=dark
+        materials.lamps.color.setScalar(.78+.75*dark)
+      }
+    }
+    const rows=typeof departures==='function'?departures(time):departures
+    if(!Array.isArray(rows) && clock===undefined) return
+    if(Array.isArray(rows)) table=rows.slice(0,3).map(r=>{
+      const dest=r.destination??destination
+      return [r.line??line,dest,r.destinationSV??(dest===destination?destinationSV:swedish(dest)),r.minutes??'–']
+    })
+    if(clock!==undefined) clockLabel=clock
+    const key=JSON.stringify([clockLabel,table])
+    if(previous===key) return
+    previous=key
+    const {rect,text,map,ctx}=display
+    const gradient=ctx.createLinearGradient(0,0,0,576)
+    gradient.addColorStop(0,'#0060a2')
+    gradient.addColorStop(.6,'#007fc4')
+    gradient.addColorStop(1,'#006eb1')
+    rect(0,0,1024,576,gradient)
+    text(name+' / '+nameSV,28,58,44,white,758)
+    ctx.beginPath()
+    ctx.roundRect(814,12,190,57,10)
+    ctx.fillStyle=white
+    ctx.fill()
+    text(clockLabel||code,909,56,44,ink,172,'center')
+    rect(0,81,1024,3,'#a2dbf4')
+    if(!table.length) text('Ei lähtöjä / Inga avgångar',28,312,65,white,968)
+    table.forEach(([route,dest,sv,min],i)=>{
+      if(i===0) {
+        text(route,24,222,159,white,334)
+        text(min,994,222,157,white,340,'right')
+        text('min',992,272,42,white,108,'right',400)
+        text(dest,27,321,93,white,845)
+        if(sv) text(sv,29,387,61,white,945,'left',400)
+      } else {
+        const y=405+(i-1)*84
+        rect(0,y,1024,2,'#9bceed')
+        text(route,27,y+64,60,white,132)
+        text(dest,192,y+62,54,white,622)
+        text(min,994,y+64,60,white,155,'right')
+      }
+    })
+    map.needsUpdate=true
+  }
+  update({night:0,departures:[{line,destination,minutes:'–'}]})
+  function dispose() {
+    if(disposed) return
+    disposed=true
+    group.clear()
+    for(const mat of Object.values(materials)) {
+      mat.map?.dispose()
+      mat.dispose()
+    }
+    if(--parts.refs===0) {
+      for(const id of Object.keys(materials)) parts[id].dispose()
+      stock.delete(key)
+    }
+  }
+  return {group,update,dispose}
+}

@@ -1,0 +1,176 @@
+import AppKit
+import WebKit
+import UniformTypeIdentifiers
+import Darwin
+
+final class BundleHandler: NSObject, WKURLSchemeHandler {
+    static let home = URL(string: "ratikka://app/index.html")!
+    private let root = Bundle.main.resourceURL!.resolvingSymlinksInPath().appendingPathComponent("web")
+    private let mime = [
+        "js": "text/javascript", "mjs": "text/javascript", "json": "application/json",
+        "html": "text/html", "css": "text/css", "svg": "image/svg+xml",
+        "png": "image/png", "webp": "image/webp", "woff2": "font/woff2",
+        "wasm": "application/wasm", "glb": "model/gltf-binary", "gz": "application/gzip",
+        "rc": "application/octet-stream"
+    ]
+
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url, url.host == "app", url.port == nil,
+              let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath.removingPercentEncoding,
+              !path.contains("\0"), !path.contains("\\"),
+              !path.split(separator: "/").contains("..") else {
+            task.didFailWithError(URLError(.noPermissionsToReadFile))
+            return
+        }
+        let file = root.appendingPathComponent(path).resolvingSymlinksInPath()
+        guard file.path.hasPrefix(root.path + "/"),
+              (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+              let data = try? Data(contentsOf: file, options: .mappedIfSafe) else {
+            task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: nil)!)
+            task.didFinish()
+            return
+        }
+        let ext = file.pathExtension.lowercased()
+        let type = mime[ext] ?? UTType(filenameExtension: ext)?.preferredMIMEType ?? "application/octet-stream"
+        let headers = [
+            "Content-Type": type, "Content-Length": String(data.count),
+            "Content-Security-Policy": "default-src 'self' data: blob: 'unsafe-inline' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; form-action 'none'"
+        ]
+        task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: headers)!)
+        task.didReceive(data)
+        task.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+}
+
+final class Launcher: NSObject, NSApplicationDelegate, WKNavigationDelegate {
+    let smoke = CommandLine.arguments.contains("--smoke")
+    let snapshot: String? = {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }()
+    var testing: Bool { smoke || snapshot != nil }
+    var window: NSWindow!
+    var view: WKWebView!
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if !testing { menus() }
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(BundleHandler(), forURLScheme: "ratikka")
+        config.mediaTypesRequiringUserActionForPlayback = .all
+        if testing {
+            config.websiteDataStore = .nonPersistent()
+            config.preferences.inactiveSchedulingPolicy = .none
+            // WebKit suspends display callbacks for an unordered window.
+            let frames = WKUserScript(source: """
+                if (document.hidden) {
+                    window.requestAnimationFrame = fn => setTimeout(() => fn(performance.now()), 16);
+                    window.cancelAnimationFrame = clearTimeout;
+                }
+                """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            config.userContentController.addUserScript(frames)
+        }
+        view = WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 800), configuration: config)
+        view.navigationDelegate = self
+        view.underPageBackgroundColor = NSColor(srgbRed: 0, green: 0.18, blue: 0.16, alpha: 1)
+        windowSetup()
+        view.load(URLRequest(url: BundleHandler.home))
+    }
+
+    private func windowSetup() {
+        window = NSWindow(contentRect: view.frame, styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                          backing: .buffered, defer: false)
+        window.title = "RATIKKA"
+        window.contentView = view
+        window.isReleasedWhenClosed = false
+        window.center()
+        if testing {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 45) { self.fail("Timeout") }
+        } else {
+            window.acceptsMouseMovedEvents = true
+            window.contentMinSize = NSSize(width: 720, height: 450)
+            window.setFrameAutosaveName("RATIKKA")
+            window.collectionBehavior = .fullScreenPrimary
+            window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(view)
+            NSApp.activate()
+        }
+    }
+
+    private func menus() {
+        let bar = NSMenu()
+        func menu(_ title: String) -> NSMenu {
+            let item = bar.addItem(withTitle: title, action: nil, keyEquivalent: "")
+            let submenu = NSMenu(title: title)
+            item.submenu = submenu
+            return submenu
+        }
+        let main = menu("RATIKKA")
+        main.addItem(withTitle: "About RATIKKA", action: #selector(NSApp.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        main.addItem(.separator())
+        main.addItem(withTitle: "Hide RATIKKA", action: #selector(NSApp.hide(_:)), keyEquivalent: "h")
+        main.addItem(withTitle: "Hide Others", action: #selector(NSApp.hideOtherApplications(_:)), keyEquivalent: "h").keyEquivalentModifierMask = [.command, .option]
+        main.addItem(withTitle: "Show All", action: #selector(NSApp.unhideAllApplications(_:)), keyEquivalent: "")
+        main.addItem(.separator())
+        main.addItem(withTitle: "Quit RATIKKA", action: #selector(NSApp.terminate(_:)), keyEquivalent: "q")
+        let display = menu("View")
+        display.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f").keyEquivalentModifierMask = [.control, .command]
+        let windows = menu("Window")
+        windows.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windows.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        windows.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        NSApp.windowsMenu = windows
+        NSApp.mainMenu = bar
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let url = action.request.url
+        decisionHandler(url?.scheme == "ratikka" && url?.host == "app" ? .allow : .cancel)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func fail(_ message: String) -> Never {
+        fputs(message + "\n", stderr)
+        exit(1)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if smoke { poll() }
+        else if testing { DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self.capture() } }
+    }
+
+    func poll() {
+        view.evaluateJavaScript("window.__ratikkaSmoke || ''") { value, error in
+            if let error { self.fail(error.localizedDescription) }
+            if let result = value as? String, !result.isEmpty {
+                guard result.hasPrefix("PASS ") else { self.fail(result) }
+                print(result)
+                self.capture()
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.poll() }
+            }
+        }
+    }
+
+    func capture() {
+        guard let snapshot else { exit(0) }
+        view.takeSnapshot(with: nil) { image, error in
+            guard let tiff = image?.tiffRepresentation,
+                  let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+            else { self.fail(error?.localizedDescription ?? "Snapshot failed") }
+            do { try png.write(to: URL(fileURLWithPath: snapshot), options: .atomic) }
+            catch { self.fail(error.localizedDescription) }
+            exit(0)
+        }
+    }
+}
+
+let app = NSApplication.shared
+let launcher = Launcher()
+app.setActivationPolicy(launcher.testing ? .prohibited : .regular)
+app.delegate = launcher
+app.run()
