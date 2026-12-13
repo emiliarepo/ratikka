@@ -1,6 +1,6 @@
 # Walking and looking around
 
-Click the scene while on foot to turn with the mouse. Press Esc to release the pointer, then Esc again to pause. P pauses directly. Press 1 for first person, 2 to follow, or C to switch. A camera switch releases the pointer. The cab keeps its cursor for the desk.
+Click the scene while on foot to turn with the mouse. Press P to pause or resume. Escape pauses on the first key the game receives. The browser may use the first Escape to dismiss its pointer-lock banner. Releasing the pointer through the browser also pauses. If you prefer drag look, just drag without clicking first. Press 1 for first person, 2 to follow, or C to switch. A camera switch releases the pointer. The cab keeps its cursor for the desk.
 
 Drag to look without capturing the pointer. This also works when the browser denies capture. On touchscreens, move with the left pad and drag elsewhere to look. Use W A S D to move, Shift to run and the left and right arrows to turn. V levels the view and restores zoom. Settings include sensitivity, vertical inversion, reduced camera motion and control hints.
 

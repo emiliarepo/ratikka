@@ -57,6 +57,8 @@ def check(browser, url, key, webkit=False):
             if ev('i.mouse.active'):
                 kb.press('Escape')
                 released()
+                wait("a.pages.type==='pause'")
+                kb.press('p')
     else:
         lock()
         wait("document.getElementById('tip').textContent.includes('release')")
@@ -74,7 +76,15 @@ def check(browser, url, key, webkit=False):
         wait('g.pace>0')
         kb.press('Escape')
         released()
-        assert ev('a.playing')
+        wait("a.pages.type==='pause' && !a.playing")
+        kb.press('p')
+        wait('a.playing')
+        # Native pointer release can arrive without a JavaScript key event.
+        lock()
+        ev("document.exitPointerLock()")
+        wait("a.pages.type==='pause' && !a.playing")
+        kb.press('p')
+        wait('a.playing')
         for action in ['c', 'm', 'p', 'blur']:
             lock()
             kb.down('w')
