@@ -1,0 +1,149 @@
+"""One horizontal convention throughout the compiler: x east, z south, y up."""
+from dataclasses import dataclass
+import gzip
+import json
+from pathlib import Path
+import zlib
+
+import numpy as np
+import shapely as sh
+from shapely import LineString, Point, Polygon, STRtree, box
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE = ROOT / '.local/sources'
+HEL = CACHE / 'helsinki/normalized'
+OUT = ROOT / 'web/city'
+T = 192
+# This extent fits entirely inside the city's terrain coverage. Tile names specify
+# the multiple of T at the northwest corner. Positions are in metres from ORIGIN.
+X0, Z0, X1, Z1 = -5*T, -14*T, 37*T, 5*T
+ORIGIN = np.array([25497000.,6673000.])
+BOUND = box(X0, Z0, X1, Z1)
+GRID = (Z1-Z0+1, X1-X0+1)
+
+
+def xz(en):
+    return (np.asarray(en, dtype='float64') - ORIGIN) * (1.,-1.)
+
+
+def digest(key):
+    return zlib.crc32(str(key).encode()) & 0x7fffffff
+
+
+def compact(data):
+    return json.dumps(data, ensure_ascii=False, separators=(',',':'), allow_nan=False).encode()
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(path.suffix+'.tmp')
+    part.write_bytes(data)
+    part.replace(path)
+
+
+def pack(path, obj):
+    write(path, gzip.compress(compact(obj), compresslevel=5, mtime=0))
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def points_at(line, station):
+    return sh.get_coordinates(sh.line_interpolate_point(line, np.clip(station,0,line.length)))
+
+
+def along(line, xyz):
+    return sh.line_locate_point(line, sh.points(xyz))
+
+
+def parts(g):
+    if g.is_empty:
+        return
+    if hasattr(g,'geoms'):
+        for component in g.geoms:
+            yield from parts(component)
+    else:
+        yield g
+
+
+def area_only(g):
+    if not g.is_valid:
+        g = sh.make_valid(g)
+    if g.geom_type in ('Polygon','MultiPolygon'):
+        return g
+    return sh.union_all([p for p in parts(g) if p.geom_type=='Polygon'])
+
+
+@dataclass(slots=True)
+class Feature:
+    id: str
+    g: object
+    p: dict
+
+    def get(self, name, default=None):
+        return self.p.get(name, default)
+
+    def cut(self, shape):
+        return Feature(self.id, self.g.difference(shape), self.p)
+
+
+class Layer:
+    """Immutable geometry index, stable IDs and deterministic spatial queries."""
+    def __init__(self, features):
+        self.features = list(features)
+        self.by_id = {f.id:f for f in self.features}
+        self.index = STRtree([f.g for f in self.features])
+        if len(self.by_id) != len(self.features):
+            raise ValueError(f'Duplicate feature in {self.features[0].id} layer')
+
+    def __iter__(self):
+        return iter(self.features)
+
+    def __len__(self):
+        return len(self.features)
+
+    def near(self, geometry, d=0):
+        indices = self.index.query(geometry, predicate='dwithin', distance=d) if d else \
+                  self.index.query(geometry, predicate='intersects')
+        return [self.features[i] for i in np.sort(indices)]
+
+    def union(self, geometry, d=0):
+        return sh.union_all([f.g for f in self.near(geometry,d)])
+
+    def touches(self, geometry, d=0):
+        return bool(self.index.query(geometry, predicate='dwithin', distance=d).size)
+
+    def nearest(self, geometry):
+        return self.features[self.index.nearest(geometry)]
+
+
+def registry(name):
+    features = read(HEL / f'{name}.geojson')['features']
+    shapes = sh.from_geojson([compact(f['geometry']) for f in features])
+    shapes = sh.transform(shapes,xz)
+    return Layer(Feature(name[0]+str(f['properties']['source_id']), g, f['properties'])
+                 for f,g in zip(features,shapes) if not g.is_empty)
+
+
+def osm():
+    ways,nodes = [],[]
+    with (CACHE/'osm/features.jsonl').open() as source:
+        for record in source:
+            ident,tags,positions = json.loads(record)
+            if ident[0]=='n':
+                nodes.append(Feature(ident,Point(xz(positions)),tags))
+            else:
+                x = xz(positions)
+                if len(x)<2:
+                    continue
+                g = LineString(x)
+                if g.length > 0.02:
+                    ways.append(Feature(ident,g,tags))
+    return Layer(ways),Layer(nodes)
+
+
+def cells():
+    for k in range(Z0//T,Z1//T):
+        for i in range(X0//T,X1//T):
+            yield i,k,box(i*T,k*T,(i+1)*T,(k+1)*T)

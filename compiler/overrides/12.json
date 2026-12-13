@@ -1,0 +1,30 @@
+{
+  "chainage": "Metres along matched outbound track. Zero is the HSL 12-0 shape start south of H0342. Sections use N2000 metres.",
+  "snapshots": {"osm": "2026-12-12", "hsl": "2026-12-12"},
+  "anchors": [
+    [0,-52.54,-144.81], [773,236,-723], [2830,2030.7,-802.7],
+    [3470,2653.1,-705.4], [3975,3105.4,-491.2], [4650,3588.6,-25.7], [7593,5796.5,-1050.1]
+  ],
+  "platforms": {
+    "H0342": {"side": -1, "way": ["w1551510017","w1583906434"], "width": 2.45, "length": 74, "reason": "Through road H0342. One combined left platform serving arrival and departure."},
+    "H0303": {"width": 2.1, "length": 57, "reason": "Narrow traffic island at the bend."},
+    "H0305": {"width": 2.3, "length": 60, "reason": "Narrow traffic island."},
+    "H0306": {"width": 2.25, "length": 60, "reason": "Return platform opposite H0305."}
+  },
+  "bridges": [
+    {"name":"Pitkäsilta","kind":"granite","way":"w34140075","a":736.5,"b":811.5,"left":11,"right":11,"piers":[27.0,48.0]},
+    {"name":"Merihaansilta","kind":"slab","way":"w1284482620","a":1715,"b":2137,"left":6.7,"right":12.2,"piers":[25,55,85,115,145,175,205,235,265,295,325,355,385]},
+    {"name":"Finkensilta","kind":"finken","way":"w1182055791","a":2478,"b":2771,"left":10,"right":8,"piers":[35,79,123,167,211,255]},
+    {"name":"Palosaaren alikulkusilta","kind":"passage","way":"w1315670052","a":3453,"b":3470,"left":4.65,"right":10.65,"piers":[]},
+    {"name":"Kruunuvuorensilta","kind":"cable","way":"w1119395118","a":3470,"b":4661,"left":4.65,"right":10.65,"piers":[52,118,184,250,770,832,894,956,1018,1080,1142],"pylon":510},
+    {"name":"Gunillankallion alikulku","kind":"passage","way":"w443799614","a":5845,"b":5882,"left":14,"right":13,"piers":[]}
+  ],
+  "levels": [
+    {"source":"Granite arch, inferred by interpolation across sea void in DEM","points":[[692,4.14],[733,5.0],[775,5.34],[817,5.24],[866,5.60]]},
+    {"source":"Hakaniemenranta and Merihaansilta. Modelled from design grades and 2.8 m N2000 clear navigation height","points":[[1335,2.4],[1410,2.8],[1490,3.0],[1560,3.1],[1640,3.25],[1715,3.72],[1815,4.6],[1920,4.83],[2065,4.2],[2137,3.6],[2210,3.51],[2320,3.8],[2420,3.9],[2478,4.2],[2510,5.23],[2600,9.3],[2625,9.7],[2655,9.33],[2730,6.65],[2771,5.4],[2825,5.0],[2875,4.6],[2935,4.2],[3040,3.8],[3160,3.8],[3250,4.4],[3325,4.8],[3385,5.62],[3420,6.62],[3470,8.35],[3515,10.06],[3580,12.55],[3646,15.08],[3710,17.53],[3835,22.17],[3910,24.15],[3980,24.7],[4045,24.52],[4165,23.41],[4280,21.14],[4350,19.5],[4420,17.56],[4530,14.4],[4620,11.73],[4661,10.50],[4750,7.37],[4820,5.25],[4875,4.64],[4930,4.7],[4980,5.8],[5015,6.52]]},
+    {"source":"Road bridge at Gunillankallio. DEM follows underpass","points":[[5780,5.48],[5845,6.46],[5882,7.16],[5950,8.65]]},
+    {"source":"New street grade, MML 2 m surface at Yliskylä","points":[[6840,13.43],[6910,11.5],[7000,8.12],[7080,5.1],[7130,4.45],[7210,4.53],[7340,4.27],[7455,5.18],[7580,6.2],[7640,6.38]]}
+  ],
+  "speed": [[0,20],[78,30],[239,25],[293,40],[495,30],[580,40],[897,25],[997,30],[1130,40],[1630,50],[2180,40],[2420,50],[2745,30],[2890,50],[3470,60],[4690,40],[5350,50],[6080,40],[6790,50],[7050,35],[7430,30]],
+  "exclude": {}
+}

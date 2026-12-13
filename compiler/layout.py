@@ -1,0 +1,286 @@
+"""Resolve transport, built form, land cover and public space in dependency order."""
+from collections import Counter
+import math
+import re
+import numpy as np
+from scipy.spatial import cKDTree
+import shapely as sh
+from shapely import LineString, Point, Polygon
+from shapely.ops import substring
+
+from .geo import (BOUND, CACHE, T, Feature, Layer, area_only, digest, osm, parts,
+                  points_at, read, registry, xz)
+from .rail import SETTING
+from .terrain import Land
+
+
+# Material codes are part of the interchange format. The order here is semantic,
+# distinct from the explicit surface drawing priorities below.
+MATERIALS = ['ground','meadow','trees','shrub','rock','sand','pavement','asphalt',
+             'cycle','gravel','granite','setts','curb','tracks','garden','soil',
+             'platform','quay','crossing','concrete','ballast','decking','roadsetts']
+(GROUND,GRASS,WOOD,SHRUB,ROCK,SAND,PAVE,ROAD,CYCLE,GRAVEL,STONE,SETT,CURB,TRAM,
+ FLOWERS,SOIL,STOP,QUAY,CROSSING,CONCRETE,BALLAST,DECKING,ROADSETTS)=range(len(MATERIALS))
+ROAD_WIDTH = {'motorway':8.,'primary':8.2,'secondary':7.,'tertiary':6.6,'residential':5.4,
+              'service':3.5,'trunk':8.,'unclassified':5.,'living_street':4.,'busway':6.9}
+PATH_WIDTH = {'footway':1.9,'cycleway':2.65,'steps':2.1,'path':1.3,'pedestrian':3.8,'track':3.}
+MAPPING = {'Metsä':WOOD,'Nurmikko':GRASS,'Niityt':GRASS,'Avokallio':ROCK,'Polku':GRAVEL,
+           'Puistokäytävät':GRAVEL,'Hiekkaranta':SAND,'Erotettu pyörätie':CYCLE,
+           'Pyöräilyalue/kaista':CYCLE,'Rantamuurit':QUAY,'Rantakiveys':ROCK,
+           'Katuvihreä':GRASS,'Reunatuet':CURB,'Tukimuuri':CURB,'Koroke':STONE,
+           'Aukiot':STONE,'Portaat':STONE,'Koiranulkoilualue':GRAVEL,'Ojanne':GRASS,
+           'Oja, ojanne':GRASS,'Laiturit, aallonmurtajat':QUAY,'Erotusalue':SETT,
+           'Juuristoritilä':SOIL,'Paasikivet':STONE,'Pihapiiri':PAVE,'Katuvihreä':GRASS}
+MAPPING_MAIN = {'Ajorata':ROAD,'Kevyt liikenne':PAVE,'Puut, pensaat ja köynnökset':SHRUB,
+                'Nurmikot ja niityt':GRASS,'Kukkakasvit':FLOWERS,'Kentät':SAND}
+NATURAL = {'grassland':GRASS,'wood':WOOD,'heath':GRASS,'scrub':SHRUB,'bare_rock':ROCK,
+           'rock':ROCK,'beach':SAND,'sand':SAND,'wetland':GRASS,'scree':ROCK}
+LANDUSE = {'forest':WOOD,'meadow':GRASS,'grass':GRASS,'recreation_ground':GRASS,
+           'construction':SOIL,'village_green':GRASS,'industrial':CONCRETE,'flowerbed':FLOWERS}
+LEISURE = {'park':GRASS,'pitch':GRASS,'garden':GRASS,'playground':SAND,'dog_park':GRASS}
+SPEED = re.compile(r'^([0-9]+(?:[.,][0-9]+)?)')
+
+
+def metres(tag,default):
+    m = SPEED.match(str(tag or ''))
+    return float(m[1].replace(',','.')) if m else default
+
+
+def municipal(f):
+    kind = f.get('alatyyppi')
+    material = f.get('materiaali') or ''
+    top = f.get('paatyyppi')
+    if top=='Silta' or not kind:
+        return None
+    code = MAPPING.get(kind,MAPPING_MAIN.get(top))
+    if code in (PAVE,SETT,ROAD,GRAVEL,STONE):
+        if material in ('Nupukivi','Noppakivi','Kenttäkivi'):
+            return ROADSETTS if code==ROAD else SETT
+        if material.startswith(('Graniitti','Luonnonkivi')):
+            return STONE
+        if material in ('Sora','Kivituhka'):
+            return GRAVEL
+        if material.startswith('Istutusalue'):
+            return GRASS
+        if material=='Puu':
+            return DECKING
+        if material=='Asfalttibetoni' and code==GRAVEL:
+            return PAVE
+    return code
+
+
+def main_surface(f):
+    return not (f.get('tunnel') not in (None,'no') or f.get('bridge') not in (None,'no')
+                or f.get('layer','0').startswith('-') or f.get('level','0').startswith('-'))
+
+
+def width(f,kind):
+    road = kind.removesuffix('_link')
+    lanes = metres(f.get('lanes'),0.)
+    w = ROAD_WIDTH.get(road,PATH_WIDTH.get(kind,1.8))
+    if road in ROAD_WIDTH:
+        if lanes:
+            w = lanes * 3.13 + .36
+        elif f.get('oneway')=='yes':
+            w *= .62
+    return min(22.,max(.45,metres(f.get('width'),w)))
+
+
+def osm_surface(f):
+    if not main_surface(f):
+        return None
+    kind = f.get('highway','')
+    route = kind.removesuffix('_link')
+    highway = route in ROAD_WIDTH
+    if f.get('railway')=='platform' or kind=='platform':
+        return None
+    if f.g.is_ring and len(f.g.coords)>=4:
+        cover = (NATURAL.get(f.get('natural')) or LANDUSE.get(f.get('landuse')) or
+                 LEISURE.get(f.get('leisure')))
+        if f.get('amenity')=='parking':
+            cover = CONCRETE
+        if cover is not None or (f.get('area')=='yes' and kind in PATH_WIDTH):
+            return Feature(f.id,area_only(Polygon(f.g)),dict(material=cover or PAVE,priority=2 if cover else 6))
+    if not (highway or kind in PATH_WIDTH):
+        return None
+    mat = ROAD if highway else CYCLE if kind=='cycleway' else GRAVEL if kind in ('path','track') else PAVE
+    if f.get('surface') in ('paving_stones','cobblestone','sett'):
+        mat = ROADSETTS if highway else SETT
+    if f.get('surface') in ('compacted','gravel','fine_gravel','sand','dirt','earth'):
+        mat = GRAVEL
+    # Buffer by a modest fallback width. Mapped municipal edges override it.
+    g = f.g.buffer(width(f,kind)/2,quad_segs=3,join_style='round')
+    return Feature(f.id,g,dict(material=mat,priority=8 if highway else 7,road=highway,
+                                path=not highway,source=f.id))
+
+
+def platform_geometry(land,ways,tracks):
+    spans, seen = [], set()
+    named = {w.get('ref'):w for w in ways if w.get('railway')=='platform' and w.get('ref')}
+    for rail in land.routes:
+        for i,stop in enumerate(rail.stops):
+            code = stop['code']
+            if code in seen:
+                continue
+            seen.add(code)
+            specific = SETTING['platforms'].get(code,{})
+            side = stop['side']
+            s = stop['s']
+            length = specific.get('length',58.)
+            w = specific.get('width',3.3)
+            sources = list(specific.get('way',[]))
+            mid = s
+            if (source:=named.get(code)) and source.g.is_ring:
+                # Infer the usable length and width of the mapped island but
+                # regenerate the edge parallel to the actual running curve.
+                surface = Polygon(source.g)
+                rectangle = np.asarray(surface.minimum_rotated_rectangle.exterior.coords)
+                edges = np.linalg.norm(np.diff(rectangle,axis=0),axis=1)
+                length = float(np.clip(max(edges),47,130))
+                mid = float(np.clip(rail.line.project(surface.centroid),s-length/2+20,s+length/2-20))
+                w = float(np.clip(surface.area/length,2.,5.))
+                sources.append(source.id)
+            if code=='H0342':
+                mid=s-1.
+            a,b = max(0,mid-length/2), min(rail.station[-1],mid+length/2)
+            # A swept rectangular island can run into a divergent siding.
+            # Trim the ramp on the offending end while keeping every door served.
+            for attempt in range(40):
+                seq = np.linspace(a,b,int((b-a)/1.6)+2)
+                g = land.platform(rail,stop,seq,w)
+                conflicts = [f for f in tracks.near(g,1.255) if f.g.distance(g)<1.255]
+                if not conflicts:
+                    break
+                edge = sh.shortest_line(g,conflicts[0].g)
+                local = rail.line.project(Point(edge.coords[0]))
+                if local>s+17.5 and b>s+18:
+                    b -= .5
+                elif local<s-17.5 and a<s-18:
+                    a += .5
+                else:
+                    raise ValueError(f'Platform {code} intersects {conflicts[0].id} at {local}')
+            else:
+                raise ValueError(f'Unable to trim platform {code}')
+            pose = rail.pose(seq)
+            pts = pose.round(4).tolist()
+            spans.append(Feature(code,g,dict(track=rail.key,name=stop['name'],code=code,side=side,
+                        s=round(s,3),width=round(w,3),start=round(a,2),end=round(b,2),points=pts,
+                        ids=sources,geometry='registered' if sources else 'estimated')))
+    return Layer(spans)
+
+
+def building_height(feature):
+    floors = feature.get('floors') or 0
+    kind = feature.get('tyyppi')
+    height = feature.get('height_m')
+    if height and 1.5<height<230:
+        return float(height)
+    if floors:
+        return 1.65 + min(45,floors)*(3.58 if (feature.get('year') or 1980)<1945 else 3.08)
+    if kind in ('Asuinrakennus','Asuin- ja liikerakennus'):
+        return 15.8 if feature.g.area>300 else 7.
+    if feature.g.area > 650:
+        return 11.
+    return 3.8 if feature.g.area<120 else 6.35
+
+
+def bridge_poly(br):
+    p = np.array(br['points'])
+    n = np.column_stack((-p[:,4],p[:,3]))
+    l = p[:,[0,2]] - n*br['left']
+    r = p[:,[0,2]] + n*br['right']
+    return Polygon(np.vstack((l,r[::-1]))).buffer(0)
+
+
+class City:
+    def __init__(self):
+        self.issues = []
+        self.counts = Counter()
+        self.ways,self.nodes = osm()
+        self.land = Land(self.ways)
+        self.routes = self.land.routes
+        self.mainline = sh.MultiLineString([r.line for r in self.routes])
+        self.bridges = Layer(Feature(b['way'],bridge_poly(b),b) for b in self.land.bridges)
+        self.tracks = self.collect_tracks()
+        self.platforms = platform_geometry(self.land,self.ways,self.tracks)
+        self.surfaces = self.collect_surfaces()
+        self.buildings = self.collect_buildings()
+        self.trees = registry('trees')
+        self.report_counts()
+
+    def report_counts(self):
+        for name in ('nodes','ways','platforms','bridges','tracks','surfaces','buildings','trees'):
+            self.counts[name] = len(getattr(self,name))
+
+    def issue(self,feature,code,reason):
+        self.counts[code] += 1
+        self.issues.append(dict(id=feature.id,action=code,reason=reason,
+                                x=round(feature.g.centroid.x,2),z=round(feature.g.centroid.y,2)))
+
+    def collect_tracks(self):
+        ways = read(CACHE/'rails/tracks.geojson')['features']
+        tracks = [Feature(r.key,r.line,dict(operating=True)) for r in self.routes]
+        for feature in ways:
+            props = feature['properties']
+            if props['railway']=='construction' or props.get('tunnel')=='yes':
+                continue
+            g = LineString(xz(feature['geometry']['coordinates']))
+            if not g.intersects(BOUND):
+                continue
+            tracks.append(Feature('w'+str(props['id']),g,props))
+        return Layer(tracks)
+
+    def collect_surfaces(self):
+        out = []
+        for f in registry('streets'):
+            mat = municipal(f)
+            if mat is None:
+                continue
+            top = f.get('paatyyppi')
+            f.p.update(material=mat,priority=18 if mat==CURB else 13 if top=='Kevyt liikenne' else
+                       14 if top=='Ajorata' else 12,road=top=='Ajorata',path=top=='Kevyt liikenne')
+            out.append(f)
+        for f in self.ways:
+            surface = osm_surface(f)
+            if surface and not surface.g.is_empty:
+                out.append(surface)
+        return Layer(out)
+
+    def collect_buildings(self):
+        keep = []
+        for f in registry('buildings'):
+            if not f.g.intersects(BOUND) or f.g.area<3.:
+                continue
+            if f.id in SETTING['exclude']:
+                self.issue(f,'excluded',SETTING['exclude'][f.id])
+                continue
+            if self.tracks.touches(f.g,1.90) or self.platforms.touches(f.g,.15):
+                cutters = [p.g.buffer(.15) for p in self.platforms.near(f.g,.15)]
+                cutters += [t.g.buffer(1.9) for t in self.tracks.near(f.g,1.9)]
+                cut = area_only(f.g.difference(sh.union_all(cutters)))
+                reason = 'Tramway or boarding island clearance'
+                # Large enclosing depots and station halls must never become
+                # arbitrary sawtooth remnants around every track.
+                if cut.area < max(3.,.45*f.g.area):
+                    self.issue(f,'suppressed',reason)
+                    continue
+                if f.g.area-cut.area > 1e-5:
+                    self.issue(f,'trimmed',reason)
+                    f = Feature(f.id,cut,{**f.p,'mesh_count':0,'trimmed':True})
+            f.p['high'] = building_height(f)
+            keep.append(f)
+        return Layer(keep)
+
+    def side_tracks(self):
+        """Keep branching ways past each frog and suppress coincident main rails."""
+        reserved = sh.union_all([r.line.simplify(.035).buffer(.48) for r in self.routes])
+        for track in self.tracks:
+            if track.get('operating'):
+                continue
+            shape = track.g.intersection(BOUND)
+            if track.get('bridge') and track.g.distance(self.mainline)<7:
+                continue
+            for line in parts(shape.difference(reserved)):
+                if line.geom_type!='LineString' or line.length<1.6:
+                    continue
+                yield track, line

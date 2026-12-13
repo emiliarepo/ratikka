@@ -11,3 +11,4 @@ mapbox-earcut>=2.0,<3
 DracoPy==2.2.0
 playwright>=1.55,<2
 pytest>=8.3,<10
+affine>=3.0,<4
