@@ -1,0 +1,152 @@
+import {transform,sides,V} from '../life/kit.js'
+import {smooth} from '../core/route.js'
+
+const white=0xffffff,ink=0x202838,cream=0xffefd0
+const palette=[0xcc543c,0x275779,0x26857e,0xe29e32,0xad4260]
+const skins=[0xe9ad85,0x9c5e40,0xffcb9a,0xe5a77b,0xf5bd92]
+const hairs=[0x4c3429,0x251d1e,0xba793e,0x432d24,0xe6b35a]
+
+// Feet on y=0, facing -Z. Rigid details share one instance per moving part.
+export function figures(part){
+  const body=part(5,({loft,ball,box})=>{
+    loft(white,[[.75,.194,.155],[.78,.197,.16],[1,.17,.138],[1.22,.21,.15],[1.28,.19,.12],[1.34,.09,.08]])
+    ball(white,0,1.25,.102,.164,.1,.104)
+    box(0xe4dbce,0,1.004,-.146,.014,.45,.014)
+    for(const s of sides)box(0xb7b4af,.11*s,.91,-.12,.014,.14,.02,0,-s*.55,s*.46)
+  })
+  const lower=part(5,({rod,ball})=>{
+    for(const s of sides){
+      const x=.105*s,z=.043*s
+      ball(0x756e68,x,.005,z-.045,.119,.005,.172)
+      const knee=new V(x,.44,z*.54-.037)
+      rod(0x32405a,new V(x,.09,z),knee,.071,.08)
+      rod(0x32405a,knee,new V(x*.85,.85,0),.081,.095)
+      ball(0x32405a,knee.x,knee.y,knee.z,.08,.08,.08)
+      ball(ink,x,.086,z-.04,.087,.072,.149)
+      ball(0xc9c7bc,x,.03,z-.045,.091,.031,.153)
+    }
+  })
+  const head=part(5,({ball,box})=>{
+    ball(white,0,.1,0,.103,.133,.107)
+    ball(white,0,.081,-.099,.02,.025,.02)
+    for(const s of sides)ball(0xa34b45,s*.012,.045,-.096,.016,.005,.006,0,0,s*.31)
+    for(const s of sides){
+      ball(white,.102*s,.087,0,.016,.028,.02)
+      ball(0x39251d,.04*s,.109,-.097,.011,.01,.006)
+      box(0x673f30,s*.041,.134,-.094,.038,.007,.008,0,-s*.33)
+    }
+  })
+  const hair=part(5,({ball})=>{
+    ball(white,0,.18,.012,.115,.08,.119)
+    ball(white,0,.113,.063,.109,.106,.07)
+    ball(white,-.044,.17,-.064,.067,.04,.05,0,0,.39)
+  })
+  const trim=part(3,({ball,box})=>{
+    ball(white,0,1.311,0,.155,.069,.154)
+    box(white,-.074,1.157,-.171,.087,.313,.033,.08,0,-.17)
+  })
+  const specs=part(2,({box,ball})=>{
+    box(ink,0,.12,-.106,.17,.011,.01)
+    for(const s of sides)ball(0x334451,s*.046,.107,-.101,.039,.028,.011,0,-s*.3)
+  })
+  const ponytail=part(2,({ball})=>{
+    ball(white,0,.182,.128,.071,.072,.076)
+    ball(white,0,.081,.144,.065,.132,.064,-.21)
+  })
+  const cap=part(5,({loft,ball})=>{
+    loft(white,[[.154,.121,.126],[.184,.124,.128],[.23,.106,.107],[.269,.051,.056]])
+    ball(white,0,.274,0,.039,.037,.039)
+  })
+  const vest=part(4,({loft})=>{
+    loft(0xe2f530,[[.77,.217,.18],[1.03,.198,.17],[1.235,.226,.173],[1.31,.148,.125]])
+    for(const y of [.83,.93])loft(0xe1e7de,[[y,.221,.184],[y+.044,.218,.183]])
+  })
+  const sleeve=part(20,({loft,ball})=>{
+    loft(white,[[-.298,.062,.062],[0,.077,.077]],8)
+    ball(white,0,0,0,.077,.077,.077)
+  })
+  const hand=part(10,({ball})=>{
+    ball(white,0,-.045,0,.048,.083,.05)
+    ball(white,0,-.019,-.045,.032,.043,.028)
+  })
+  const finger=part(3,({ball})=>ball(white,0,-.138,-.019,.016,.076,.018))
+  const ears=part(2,({rod})=>{
+    for(const s of sides){
+      const a=new V(.038*s,.224,0),b=new V(.16*s,.362,0),c=new V(.132*s,.144,0)
+      rod(white,a,b,.018);rod(white,b,c,.018);rod(white,c,a,.014)
+    }
+  },'lamp')
+  const bag=part(2,({box,ball,rod})=>{
+    box(white,0,.39,0,.44,.66,.29)
+    for(const s of sides){
+      for(const k of sides)ball(ink,s*.163,.055,k*.103,.046,.054,.042)
+      rod(0xafb6b9,new V(s*.091,.699,0),new V(s*.091,.996,0),.014)
+      box(0xb9c9c4,s*.143,.389,-.151,.019,.592,.01)
+    }
+    box(ink,0,.996,0,.222,.036,.038)
+    box(cream,.044,.588,-.154,.115,.066,.01,0,0,-.22)
+  })
+  const model=part(1,({box,rod})=>{
+    box(0x0b7552,0,0,0,.665,.162,.148)
+    box(0xffcf47,0,.082,0,.678,.025,.16)
+    box(ink,0,-.074,0,.641,.039,.133)
+    for(const s of sides){
+      for(let j=-3;j<=3;j++)box(0x172b3b,j*.09,.027,s*.076,.073,.071,.009)
+      box(0x202937,s*.334,.025,0,.01,.073,.125)
+      box(cream,s*.337,-.031,0,.011,.02,.107)
+      rod(ink,new V(0,.09,0),new V(s*.104,.176,0),.009)
+    }
+    box(ink,0,.176,0,.227,.014,.027)
+  })
+
+  return ({role,i,x,y,z,yaw},t,sinceBell)=>{
+    const waving=role==='wave',lit=role==='ears'||role==='sleepy',toy=role==='model'
+    const small=waving||lit||toy,scale=small?.69+i%3*.034:1+i%3*.023
+    const skin=skins[i],coat=palette[i],phase=t*1.72+i*2.7
+    const guide=role==='guide',visitor=role==='visitor',old=role==='grandad'
+    const pulse=smooth((Math.sin(t*1.3-i*.36)+.55)*2)
+    const response=waving&&sinceBell>=0?smooth((sinceBell-i*.072)*5)*smooth((4-sinceBell)*2):0
+    const feet=transform(null,x,y,z,0,yaw,0,scale,scale,scale)
+    lower(feet)
+    const bounce=response*.054*Math.sin(phase*5)
+    const base=response?transform(feet,0,bounce,0,0,0,bounce*.52):feet
+    body(base,coat)
+    if(waving)vest(base)
+    if(old||lit||role==='escort')trim(base,old?0xe7ba6a:cream)
+    const size=small?1.32:1
+    const face=transform(base,0,1.344,0,role==='sleepy'?-.61+.11*Math.cos(phase):old?-.3:.12,
+      guide?-.45*(1-pulse):visitor?.51*pulse:.17*Math.sin(phase),.05*Math.sin(phase),size,size,size)
+    head(face,skin)
+    hair(face,old?0xd4cfc5:hairs[i])
+    if(old||guide&&i===1)specs(face)
+    if(role==='escort'||guide&&i===2)ponytail(face,hairs[i])
+    if(small||old)cap(face,old?0x564f47:palette[(i+2)%5])
+    if(lit)ears(face,Math.sin(phase)>.15?0xffba57:0xff638e)
+    if(visitor)for(const s of sides)bag(base,s<0?0x168781:0xf99729,s*.364,0,-.185)
+    if(toy)model(base,white,0,1.134,-.465,0,.08*Math.sin(phase),.09*Math.sin(phase))
+    for(const s of sides){
+      let reach=.1+.06*Math.sin(phase+s),bend=.22,out=.136,elbow=.02
+      if(guide&&s===1){
+        reach=.25+1.24*pulse;bend=.35-.19*pulse;out=.18
+      }else if(waving&&(s===1||response>0)){
+        const active=s===1?.76+.24*pulse:response
+        out+=active*(1.52+.44*response)
+        elbow=active*(1.12+.55*Math.sin(phase*(2+i*.08)))
+      }else if(toy){
+        reach=.54;bend=1.19;out=.04
+      }else if(visitor){
+        reach=-.42;bend=1.98;out=.53
+      }else if(old&&s===1){
+        reach=1.14;bend=.24;out=.18
+      }else if(role==='ears'&&s===-1){
+        out=1.92;elbow=1.46+.15*Math.sin(phase)
+      }
+      const upper=transform(base,.201*s,1.24,0,reach,0,s*out)
+      const fore=transform(upper,0,-.286,0,bend,0,s*elbow)
+      sleeve(upper,coat)
+      sleeve(fore,coat,0,0,0,0,0,0,.9,.88,.9)
+      hand(fore,skin,0,-.263,0)
+      if(guide&&s===1)finger(fore,skin,0,-.263,0)
+    }
+  }
+}

@@ -1,0 +1,291 @@
+// Persistent directed traffic. No Three.js, DOM, tile ownership or wall clock.
+const step=.1, cell=40
+const bin=(x,z)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
+const lerp=(a,b,t)=>a+(b-a)*t
+const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
+const sizes={car:[2.4,.97,140],bus:[6,1.28,1300],cycle:[1,.38,390]}
+
+function profile(p,v){
+  let length=0
+  const d=[0]
+  for(let i=1;i<p.length;i++){
+    length+=Math.hypot(p[i][0]-p[i-1][0],p[i][2]-p[i-1][2])
+    d.push(length)
+  }
+  return {p,d,length,v}
+}
+function network(edges){
+  const roads=edges.map(e=>profile(e.p,e.v))
+  edges.forEach(({next,w},i)=>{
+    const road=roads[i]
+    road.w=w
+    road.exits=next.map(([j,p])=>{
+      const a=road.p.at(-2),b=road.p.at(-1),c=roads[j].p[0],d=roads[j].p[1]
+      const angle=Math.atan2(b[2]-a[2],b[0]-a[0])-Math.atan2(d[2]-c[2],d[0]-c[0])
+      const straight=Math.cos(angle)>.84
+      const turn=profile(p,Math.min(road.v,roads[j].v,straight?12:4.2))
+      turn.dest=roads[j]
+      turn.weight=straight?3:1
+      return turn
+    })
+  })
+  // Small recurrent street systems funnel most long journeys through
+  // the same junctions. Scale initial demand to the available choices.
+  for(const start of roads){
+    if(start.capacity)continue
+    const component=new Set([start])
+    for(const road of component)for(const e of road.exits)component.add(e.dest)
+    for(const road of component)road.capacity=clamp(component.size/370,.64,1)
+  }
+  return roads
+}
+function random(a){
+  a.seed=(Math.imul(a.seed,1664525)+1013904223)>>>0
+  return a.seed/4294967296
+}
+function plan(a){
+  while(a.remaining<40){
+    const road=a.path.at(-1)
+    let choice,score=-1
+    for(const exit of road.exits){
+      const value=random(a)*exit.weight*(a.recent.includes(exit.dest)?.005:1)
+      if(value>score){choice=exit;score=value}
+    }
+    a.path.push(choice,choice.dest)
+    a.recent.push(choice.dest)
+    if(a.recent.length>40)a.recent.shift()
+    a.remaining+=choice.length+choice.dest.length
+  }
+}
+function point(a,offset){
+  let s=a.s+offset,j=0
+  while(s>a.path[j].length)s-=a.path[j++].length
+  const {p,d,v}=a.path[j]
+  let lo=0,hi=d.length-1
+  while(hi-lo>1){
+    const mid=(lo+hi)>>1
+    if(d[mid]<s)lo=mid
+    else hi=mid
+  }
+  const u=p[lo],b=p[hi],l=d[hi]-d[lo],t=(s-d[lo])/l
+  return {x:lerp(u[0],b[0],t),y:lerp(u[1],b[1],t),z:lerp(u[2],b[2],t),
+    tx:(b[0]-u[0])/l,tz:(b[2]-u[2])/l,v,h:a.h,w:a.w}
+}
+
+function sample(a,offset){
+  const p=point(a,offset),q=point(a,offset+(a.kind==='cycle'?.8:a.kind==='bus'?3:1.75))
+  const d=Math.hypot(q.x-p.x,q.z-p.z)
+  if(d>.1){p.tx=(q.x-p.x)/d;p.tz=(q.z-p.z)/d}
+  return p
+}
+
+// Separating axes of two oriented footprints. Unlike centre distance this lets
+// opposing lanes pass and accounts for the complete body of a turning bus.
+export function overlaps(a,b,margin=0){
+  const x=b.x-a.x,z=b.z-a.z
+  if(Math.abs(a.y-b.y)>2.6||Math.abs(x)>a.h+b.h+margin+1||Math.abs(z)>a.h+b.h+margin+1)return false
+  const c=Math.abs(a.tx*b.tx+a.tz*b.tz),s=Math.abs(a.tx*b.tz-a.tz*b.tx)
+  return Math.abs(x*a.tx+z*a.tz)<a.h+b.h*c+b.w*s+margin&&
+    Math.abs(x*a.tz-z*a.tx)<a.w+b.w*c+b.h*s+margin&&
+    Math.abs(x*b.tx+z*b.tz)<b.h+a.h*c+a.w*s+margin&&
+    Math.abs(x*b.tz-z*b.tx)<b.w+a.w*c+a.h*s+margin
+}
+function tramBox(t,seconds){
+  const d=(t.speed||0)*seconds
+  return {...t,x:t.x+t.tx*d/2,z:t.z+t.tz*d/2,h:18+Math.abs(d)/2,w:1.75}
+}
+function insert(grid,a){
+  const key=bin(a.p.x,a.p.z)
+  if(!grid.has(key))grid.set(key,[])
+  grid.get(key).push(a)
+}
+function neighbours(grid,a){
+  const near=[],key=bin(a.p.x,a.p.z)
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    const list=grid.get(key+i+65536*j)
+    if(list)for(const b of list)if(b!==a&&
+      (a.p.x-b.p.x)**2+(a.p.z-b.p.z)**2<36**2)near.push(b)
+  }
+  return near
+}
+function spawn(data,routes,trams){
+  const actors=[],grid=new Map(),rng={seed:121212}
+  const rail=Object.values(routes||{}).flatMap(r=>(r.points||[]).filter((_,i)=>i%20===0))
+  let id=12000000
+  for(const kind of ['bus','car','cycle']){
+    const [h,w,spacing]=sizes[kind]
+    let gap=random(rng)*spacing
+    for(const road of network(data.modes[kind]||[])){
+      const [x,,z]=road.p[0]
+      const remote=rail.length&&!rail.some(([u,,v])=>(u-x)**2+(v-z)**2<300**2)
+      const density=remote?.19:1
+      for(;gap<road.length*density;gap+=spacing*(.55+.9*random(rng))){
+        const s=gap/density
+        const a={id:id++,kind,h,w,s,path:[road],recent:[road],remaining:road.length-s,
+          wait:0,seed:Math.floor(random(rng)*2**32),factor:.8+.19*random(rng)}
+        // Keep the seeding stream stable for other components and modes.
+        if(kind==='car'&&rail.length&&a.seed/2**32>road.capacity)continue
+        plan(a)
+        a.p=a.prev=sample(a,0)
+        if(neighbours(grid,a).some(b=>overlaps(a.p,b.p,.45))||
+          trams.some(t=>overlaps(a.p,tramBox(t,1))))continue
+        a.speed=a.p.v*a.factor*.7
+        actors.push(a)
+        insert(grid,a)
+      }
+      gap-=road.length*density
+    }
+  }
+  return actors
+}
+
+function rightOfWay(a,b){
+  // If one vehicle is already in the other's way it must clear first.
+  if(b.future.some(p=>overlaps(p,a.p,.25)))return true
+  if(a.future.some(p=>overlaps(p,b.p,.25)))return false
+  const dx=b.p.x-a.p.x,dz=b.p.z-a.p.z
+  const front=dx*a.p.tx+dz*a.p.tz
+  const back=-dx*b.p.tx-dz*b.p.tz
+  if(front<=0&&back>0)return true
+  if(back<=0&&front>0)return false
+  return a.id<b.id
+}
+
+// Protect crossings before the next tram is even in sight. A queue on
+// the far side must leave room for the entire vehicle to clear the rails.
+function railIndex(routes){
+  const grid=new Map()
+  const key=(x,z)=>Math.floor(x/12)+65536*Math.floor(z/12)
+  for(const route of Object.values(routes||{})){
+    const line=route.points||[]
+    // Sweep the same centre/tangent envelope used by tramBox. On a
+    // curve the nose and tail reach beyond a narrow strip along the rail.
+    let previous
+    for(let i=1;i<line.length-1;i++){
+      const [x,y,z]=line[i]
+      if(previous&&(x-previous[0])**2+(z-previous[2])**2<4)continue
+      previous=line[i]
+      const a=line[Math.max(0,i-2)],b=line[Math.min(line.length-1,i+2)]
+      const dx=b[0]-a[0],dz=b[2]-a[2],d=Math.hypot(dx,dz)
+      if(!d)continue
+      const box={x,y,z,tx:dx/d,tz:dz/d,h:18.5,w:1.98}
+      for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
+        const id=key(x,z)+j+k*65536
+        if(!grid.has(id))grid.set(id,[])
+        grid.get(id).push(box)
+      }
+    }
+  }
+  return p=>grid.get(key(p.x,p.z))?.some(q=>overlaps(p,q))||false
+}
+// Reserve only the distance needed to get the rear clear of this crossing.
+// A queue beyond clear ground must not lock both approaches indefinitely.
+function crossingPath(a,onRail){
+  const path=[]
+  let clear=false
+  // Include stopping room beyond the rear bumper and bridge short gaps
+  // between adjacent tracks. Keep the reservation within neighbour range.
+  for(let d=1;d<=27;d+=2){
+    const p=sample(a,d)
+    path.push(p)
+    const outside=!onRail(p)
+    if(clear&&outside)break
+    clear=outside
+  }
+  return path
+}
+function blockedExit(a,path,near,trams){
+  // A driver restarting from a queue needs longer than a rolling approach.
+  const accel=a.kind==='cycle'?1.1:1.9
+  const distance=2*path.length-1
+  const time=2*distance/(a.speed+Math.sqrt(a.speed**2+2*accel*distance))
+  return trams.some(t=>{
+    const x=a.p.x-t.x,z=a.p.z-t.z
+    return Math.abs(t.y-a.p.y)<2.6&&x*x+z*z<(22+Math.abs(t.speed||0)*Math.max(3.2,time+.6))**2&&
+      (x*t.tx+z*t.tz)*(t.speed<0?-1:1)>-20
+  })||near.some(b=>path.some(p=>overlaps(p,b.p,.38)||b.exit?.some(q=>overlaps(p,q,.32))))
+}
+function tick(actors,trams,onRail){
+  const grid=new Map(),boxes=trams.map(t=>tramBox(t,2.4))
+  for(const a of actors){
+    insert(grid,a)
+    a.crossing??=onRail(a.p)
+    if(a.crossing&&!a.exit)a.exit=crossingPath(a,onRail)
+    a.future=[1,3,5,7,9,11,13].map(d=>sample(a,d))
+  }
+  for(const a of actors){
+    const near=neighbours(grid,a)
+    // Do not perpetually yield to another stopped approach. Break ties
+    // deterministically, retaining physical clearance even when creeping.
+    const creep=a.wait>2+(a.id%19)*.1
+    const yieldTo=near.filter(b=>a.crossing!==b.crossing?b.crossing:(!creep||b.speed>.3)&&!rightOfWay(a,b))
+    const rails=boxes.filter(t=>!overlaps(a.p,t,.1)&&Math.abs(t.x-a.p.x)<t.h+32&&Math.abs(t.z-a.p.z)<t.h+32)
+    let target=a.p.v*a.factor
+    const horizon=3+a.speed*.65+a.speed*a.speed/7
+    for(let d=1;d<horizon;d+=1.5){
+      const p=sample(a,d)
+      target=Math.min(target,Math.sqrt((p.v*a.factor)**2+5*d))
+      if(near.some(b=>overlaps(p,b.p,.25))||
+         yieldTo.some(b=>b.future.some(q=>overlaps(p,q,.32)))||
+         rails.some(t=>overlaps(p,t,.35))){
+        target=Math.min(target,Math.sqrt(6*Math.max(0,d-2-a.speed*.42)))
+        break
+      }
+    }
+    if(creep&&target===0&&!rails.length&&!near.some(b=>overlaps(sample(a,1.3),b.p,.18)))target=.8
+    const speed=clamp(target,a.speed-.55,a.speed+(a.kind==='cycle'?.11:.19))
+    const ds=speed*step,p=sample(a,ds)
+    a.prev=a.p
+    a.braking=speed<a.speed-.04
+    const tail=sample(a,1.1+ds)
+    // Do not enter the rail swept area on a curve just because the
+    // tram's straight-line forecast misses the intersection.
+    const enters=ds>0?onRail(p):a.crossing
+    const exit=!a.crossing&&enters?(a.pending??=crossingPath(a,onRail)):null
+    const noExit=exit&&blockedExit(a,exit,near,trams)
+    if(noExit||near.some(b=>overlaps(p,b.p,.2)||
+       (overlaps(tail,b.p,.15)&&!overlaps(sample(a,1.1),b.p,.15)))||
+       yieldTo.some(b=>(b.exit||b.future).some(q=>overlaps(p,q,.22)))||rails.some(t=>overlaps(p,t,.1)&&!overlaps(a.p,t,.1))){
+      a.speed=0
+      a.braking=true
+    }else{
+      a.speed=speed
+      a.s+=ds
+      a.remaining-=ds
+      while(a.s>a.path[0].length)a.s-=a.path.shift().length
+      plan(a)
+      a.p=p
+      if(ds>0)a.pending=null
+      a.exit=enters?(exit||a.exit):null
+      a.crossing=enters
+    }
+    a.wait=a.speed<.9?a.wait+step:0
+  }
+
+}
+
+export function createTraffic(data,ground,routes){
+  if(data.version!==1)throw Error('Unsupported traffic network')
+  const onRail=railIndex(routes)
+  let actors,elapsed=0
+  return {
+    update({dt,focus,trams=[],limit=32}){
+      actors??=spawn(data,routes,trams)
+      if(!Number.isFinite(dt)||dt<0)throw RangeError('Expected finite nonnegative traffic dt')
+      elapsed+=dt
+      while(elapsed+1e-9>=step){tick(actors,trams,onRail);elapsed-=step}
+      const u=Math.max(0,elapsed/step),visible=[]
+      for(const {id,kind,prev,p,speed,braking} of actors){
+        const x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)
+        const d=(focus.x-x)**2+(focus.z-z)**2
+        if(d>215**2)continue
+        const y=lerp(prev.y,p.y,u),s=ground.surface(x,z,y)
+        if(!s||s.blocked||!Number.isFinite(s.y)||Math.abs(y-s.y)>.45||s.kind==='platform')continue
+        const yaw=Math.atan2(-lerp(prev.tx,p.tx,u),-lerp(prev.tz,p.tz,u))
+        visible.push({id,kind,x,y:s.y,z,yaw,speed,braking,d,
+          ...(kind==='cycle'?{pose:'cycle'}:{type:kind})})
+      }
+      return visible.sort((a,b)=>a.d-b.d||a.id-b.id).slice(0,limit)
+    }
+  }
+}
