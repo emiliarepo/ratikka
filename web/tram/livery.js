@@ -1,0 +1,12 @@
+// X54 is a vehicle type, not a colour. Keep decoration independent of articulation,
+// bogies, doors and operating direction. Colours are fitted to daylight photographs.
+export const finishesByFleet = Object.freeze({
+  city: { lower: 0x00834e, belt: 0xffc72b, ends: 0xf3f5f2, dots: 0x53b784, mark: 0xf7fbf6 },
+  jokeri: { lower: 0x00bdc9, belt: 0x00bdc9, ends: 0xf3f5f2, dots: 0x7fdee1, mark: 0x112d3c },
+  artic: { lower: 0x00855e, belt: 0xffcc48, ends: 0xffdc75, dots: 0x91c891, mark: 0xffffff },
+});
+
+export function fleetFor(line, variant = 'X54') {
+  if (variant === 'Artic') return 'artic';
+  return /^15(?:[^0-9]|$)/.test(String(line)) ? 'jokeri' : 'city';
+}

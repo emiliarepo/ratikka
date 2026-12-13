@@ -13,7 +13,7 @@ export async function loadOperatorMark(url = new URL('../city/vehicle-mark.json'
 }
 
 // The same generated atlas supplies destination blinds, fleet markings, and cab instruments.
-export function finishes(line, destination, fleetNumber, low) {
+export function finishes(line, destination, fleetNumber, low, palette) {
   const canvas = document.createElement('canvas');
   canvas.width = low ? 512 : 1024;
   canvas.height = low ? 256 : 512;
@@ -58,7 +58,7 @@ export function finishes(line, destination, fleetNumber, low) {
   const glass = new THREE.MeshPhongMaterial({
     ...opts,
     transparent: true,
-    opacity: 0.56,
+    opacity: 0.70,
     depthWrite: false,
     shininess: 110,
     specular: 0x687889,
@@ -80,7 +80,7 @@ export function finishes(line, destination, fleetNumber, low) {
       float roof = .075 + .09*fract(sin(floor(az*12.))*715.);
       vec3 sky = mix(vec3(.015,.033,.052), vec3(.38,.57,.72),smoothstep(roof-.018,roof+.018,ray.y));
       sky *= 1.-.55*smoothstep(.15,.64,ray.y);
-      outgoingLight = outgoingLight*.43 + daylight*sky*(.29+rim*.7);
+      outgoingLight = outgoingLight*.22 + daylight*sky*(.15+rim*.52);
       diffuseColor.a = min(.91,opacity+rim*.52);
       if (!gl_FrontFacing) {
         outgoingLight = vec3(.064,.103,.119);
@@ -93,6 +93,7 @@ export function finishes(line, destination, fleetNumber, low) {
   paint.onBeforeCompile = (shader) => {
     shader.uniforms.daylight = daylight;
     shader.uniforms.vehicleAtlas = { value: map };
+    shader.uniforms.badgeInk = { value: new THREE.Color(palette.mark) };
     shader.vertexShader =
       'attribute float liveryPanel; varying float vLivery; varying vec3 carPosition;\n' +
       shader.vertexShader.replace(
@@ -102,7 +103,7 @@ export function finishes(line, destination, fleetNumber, low) {
       carPosition=position; vLivery=liveryPanel;`,
       );
     shader.fragmentShader =
-      'varying vec3 carPosition; varying float vLivery; uniform float daylight; uniform sampler2D vehicleAtlas;\n' +
+      'varying vec3 carPosition; varying float vLivery; uniform float daylight; uniform sampler2D vehicleAtlas; uniform vec3 badgeInk;\n' +
       shader.fragmentShader.replace('#include <color_fragment>', `
         #include <color_fragment>
         // Apply the original at its native aspect ratio, before decals receive
@@ -112,7 +113,7 @@ export function finishes(line, destination, fleetNumber, low) {
         vec2 dxMark = dFdx(uvMark), dyMark = dFdy(uvMark);
         if (vLivery > .5 && all(lessThan(abs(graphic), vec2(.364, .1365)))) {
           float coverage = textureGrad(vehicleAtlas, uvMark, dxMark, dyMark).a;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.005, .020, .033), coverage);
+          diffuseColor.rgb = mix(diffuseColor.rgb, badgeInk, coverage);
         }
       `).replace(
         '#include <opaque_fragment>',

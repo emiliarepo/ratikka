@@ -40,7 +40,7 @@ function leaf(b, s, z, w, low) {
     box(metal, s * 1.174, 0.382, z, 0.074, 0.035, w);
   }
 }
-export function body(section, i, last, finishes, low, classic, doors, collectors) {
+export function body(section, i, last, finishes, low, classic, doors, collectors, palette) {
   const rear = i === last,
     end = i === 0 || rear;
   const root = new THREE.Group();
@@ -48,8 +48,7 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
   if (rear) root.rotation.y = Math.PI;
   const b = batch(root, finishes),
     { box, strip, rod } = b;
-  const paint = classic ? 0x00855e : 0x00bbc9,
-    white = classic ? 0xffdc75 : 0xf2f5f4;
+  const { lower: paint, belt, ends: white, dots } = palette;
   const tip = -section.length / 2,
     a = tip + (end ? 1.84 : 0.39),
     h = -tip - 0.39;
@@ -111,7 +110,7 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
       cy = 1.53,
       centre = tip + 5.57;
     const arc = (y) => centre - Math.sqrt(radius ** 2 - (y - cy) ** 2);
-    function band(start, stop, bottom, top, x0, x1) {
+    function band(start, stop, bottom, top, x0, x1, hue = paint) {
       const split = end && start < arc(cy) && stop > centre;
       const steps = split ? (low ? 5 : 14) : 1;
       function row(i) {
@@ -128,10 +127,10 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
         const lo = row(j),
           hi = row(j + 1);
         if (split) strip(white, lo.slice(0, 2), hi.slice(0, 2));
-        strip(end && stop <= arc(cy) ? white : paint, lo.slice(1), hi.slice(1));
+        strip(end && stop <= arc(cy) ? white : hue, lo.slice(1), hi.slice(1));
       }
     }
-    band(a, h, 2.737, 2.873, 1.207, 1.207);
+    band(a, h, 2.737, 2.873, 1.207, 1.207, belt);
     box(white, s * 1.159, 3.113, mid, 0.093, 0.48, d);
     box(metal, s * 1.12, 3.382, mid, 0.107, 0.067, d);
     if (!low)
@@ -218,7 +217,8 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
       const count = low ? 10 : 14;
       for (let j = 0; j <= count; j++) {
         const y = cy + radius * Math.sin(first + ((last - first) * j) / count);
-        const color = y < 1.49 ? paint : y < 1.89 ? (classic ? 0x91c891 : 0x7fdee1) : white;
+        const color = belt !== paint ? (y < 2.45 ? paint : dots)
+          : (y < 1.5 ? paint : y < 1.94 ? dots : white);
         const x = s * (y < 2.33 ? 1.198 : 1.213),
           z = arc(y);
         const ring = Array.from({ length: low ? 9 : 13 }, (_, k) => {
