@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>RATIKKA · Helsinki Tram Simulator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102e32">
+  <meta name="description" content="Drive, ride and walk through a living Helsinki, from Railway Square to the Baltic islands.">
+  <link rel="icon" href="./identity/tram.svg" type="image/svg+xml">
+  <link rel="preload" href="./identity/fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="./identity/fonts/Finlandica.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./ui/style.css">
+  <link rel="stylesheet" href="./ui/journeys.css">
+  <link rel="stylesheet" href="./ui/hud.css">
+  <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js"}}</script>
+</head>
+<body>
+  <canvas id="world" aria-label="Helsinki tram simulation" tabindex="-1"></canvas>
+  <div id="wash" aria-hidden="true"></div>
+  <main id="menu" hidden>
+    <div class="brand">
+      <h1><img class="mark" alt="RATIKKA" src="./identity/ratikka.svg"></h1>
+      <p>Helsinki tram simulator</p>
+    </div>
+    <nav id="journeys" aria-label="Start a journey"></nav>
+    <footer id="foot"></footer>
+    <div id="stationary">
+      <div class="caption"><strong>Kruunuvuorensilta</strong><small>HELSINKI <i></i> MIDSUMMER <i></i> <span id="menu-clock">21.31</span></small></div>
+      <button id="title-motion" data-do="motion" aria-label="Pause scene"></button>
+    </div>
+  </main>
+  <section id="hud" hidden aria-label="Trip controls"></section>
+  <section id="touch" hidden aria-label="Touch controls"></section>
+  <section id="inspection" hidden aria-label="City inspection"></section>
+  <section id="notice" role="status" hidden></section>
+  <section id="screen" hidden>
+    <div id="page" role="dialog" aria-modal="true" aria-labelledby="heading"></div>
+    <div id="atlas" hidden></div>
+  </section>
+  <div id="load" role="status" aria-live="polite">
+    <img id="print" src="./prints/ilta.svg" alt="">
+    <img alt="RATIKKA" class="mark" src="./identity/ratikka.svg">
+    <div class="credit"><b id="print-name">Ilta</b><span id="print-place">Kruunuvuorensilta</span></div>
+    <div class="load-label"><span id="state">Preparing Helsinki</span><strong id="percent">0%</strong></div>
+    <div class="track-line"><span id="progress"></span></div>
+    <div id="problem" hidden><h2>Journey interrupted</h2><p id="reason"></p><button onclick="location.reload()">Try again</button></div>
+    <noscript>RATIKKA requires JavaScript and WebGL 2.</noscript>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

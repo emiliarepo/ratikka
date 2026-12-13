@@ -79,6 +79,7 @@ export function createTram({
   return {
     group,
     sections,
+    seats: sections.flatMap(s=>s.seats??[]).sort((a,b)=>a.section-b.section||a.z-b.z||a.x-b.x),
     length,
     livery,
     fleetNumber,

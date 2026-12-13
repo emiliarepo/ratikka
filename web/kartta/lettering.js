@@ -1,0 +1,167 @@
+import {colour,stroke} from './network.js'
+const ink='#102e32',paper='#fffdf6'
+export function dot(c,x,y,r,fill,border,w=1){
+  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill()
+  if(border)stroke(c,border,w)
+}
+
+function rect(c,x,y,w,h,r,fill){
+  c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill()
+}
+
+const anchor={
+  Rautatientori:'senw',Kaisaniemenkatu:'eswn',Kaisaniemenpuisto:'ewsn',
+  Hakaniemi:'nwse',Merihaka:'snwe',Nihti:'nswe',Korkeasaari:'swne',
+  Kruunuvuori:'swne',Hopealaakso:'esnw',Gunillankallio:'eswn',Reiherintie:'wnes',
+  Yliskylänkulma:'swne','Yliskylän keskusta':'nwse'
+}
+const seas=[
+  ['Kruunuvuorenselkä',2500,530,.035],['Vanhankaupunginselkä',2630,-3640,.105],
+  ['Pohjoissatama',1160,-465,.33],['Eteläsatama',770,565,.26],['Töölönlahti',-445,-1150,.38],
+  ['Laajalahti',-5180,-3370,.095],['Seurasaarenselkä',-3420,-880,.1],
+  ['Suomenlahti',2570,4700,.025]
+]
+
+export function lettering(c,{w,h,k,screen},obstacles){
+  const boxes=[...obstacles],tracks=[],printed=new Set(),hits=[]
+  const box=(x,y,a,b)=>[x-a/2,y-b/2,x+a/2,y+b/2]
+  function clear(r,p=3){
+    return r[0]>7&&r[1]>7&&r[2]<w-7&&r[3]<h-7&&
+      !boxes.some(([l,t,a,b])=>l<r[2]+p&&t<r[3]+p&&a>r[0]-p&&b>r[1]-p)
+  }
+  function free(r){
+    return !tracks.some(([x,y])=>x>=r[0]-3&&x<=r[2]+3&&y>=r[1]-3&&y<=r[3]+3)
+  }
+  function reserve(points){
+    for(let i=1;i<points.length;i++){
+      const [x,y]=points[i-1],[a,b]=points[i]
+      if(Math.max(x,a)<0||Math.min(x,a)>w||Math.max(y,b)<0||Math.min(y,b)>h)continue
+      const n=Math.max(1,Math.ceil(Math.hypot(a-x,b-y)/6))
+      for(let j=0;j<n;j++)tracks.push([x+(a-x)*j/n,y+(b-y)*j/n])
+    }
+  }
+  function text(name,x,y,fill,halo=paper,width=4){
+    c.textAlign='center';c.textBaseline='middle'
+    c.lineWidth=width;c.strokeStyle=halo;c.strokeText(name,x,y)
+    c.fillStyle=fill;c.fillText(name,x,y)
+    printed.add(name)
+  }
+  function badge(line,x,y){
+    if(x<35||x>w-35||y<28||y>h-28)return false
+    const a=(w<480?15:20)+line.length*6,b=w<480?19:23,r=box(x,y,a,b)
+    if(!clear(r,6))return false
+    boxes.push(r)
+    rect(c,r[0]-2,r[1]-2,a+4,b+4,8,paper)
+    rect(c,r[0],r[1],a,b,6,colour(line))
+    c.font='800 '+(w<480?12:14)+'px Manrope, sans-serif';c.fillStyle='#fff'
+    c.textAlign='center';c.textBaseline='middle';c.fillText(line,x,y+.5)
+    return true
+  }
+  function stops(nodes,line){
+    const playable=line==='12',small=w<540,routeInk=colour(line)
+    const ordered=nodes.slice().sort((a,b)=>b.priority-a.priority)
+    const printedNodes=[]
+    for(const n of ordered){
+      const size=n.end?(small?5.5:7):small?2.8:5
+      if(!n.end&&printedNodes.some(p=>Math.hypot(n.u-p.u,n.v-p.v)<size+(p.end?7:4)))continue
+      printedNodes.push(n)
+      boxes.push(box(n.u,n.v,2*size+4,2*size+4))
+      dot(c,n.u,n.v,size+1.6,paper,paper,2)
+      dot(c,n.u,n.v,size,'#fff',routeInk,n.end?3:2.3)
+      if(n.end)dot(c,n.u,n.v,2,routeInk)
+    }
+    for(const n of printedNodes){
+      const {u,v,name,end}=n
+      if(small&&!end&&k<.03&&playable)continue
+      const size=(small?12:14)+(end?2:0)
+      c.font=(end?'800 ':'700 ')+size+'px Manrope, sans-serif'
+      const names=end&&small&&name.includes(' ')?name.split(' '):[name]
+      const a=Math.max(...names.map(s=>c.measureText(s).width))+6,b=(size+2)*names.length+4
+      const dirs=anchor[name]||'ewns'
+      let placed=false
+      for(const gap of [end?17:14,25,42,61]){
+        if(!end&&gap>25&&(!playable||small))break
+        for(const d of dirs){
+          let x=u+(d==='e'?1:d==='w'?-1:0)*(gap+a/2)
+          let y=v+(d==='s'?1:d==='n'?-1:0)*(gap+b/2)
+          if('sn'.includes(d))x=Math.min(w-a/2-9,Math.max(a/2+9,x))
+          const r=box(x,y,a,b)
+          if(!clear(r)||!free(r))continue
+          if(gap>20&&Math.hypot(x-u,y-v)>30){
+            const length=Math.hypot(x-u,y-v)
+            const stop=Math.min(a/2/Math.abs(x-u),b/2/Math.abs(y-v))
+            const ex=x-(x-u)*stop,ey=y-(y-v)*stop
+            const mid=box((ex+u)/2,(ey+v)/2,1,1)
+            if(!free(mid)||!clear(mid,0))continue
+            const offset=(end?9:7)/length
+            c.beginPath();c.moveTo(u+(x-u)*offset,v+(y-v)*offset);c.lineTo(ex,ey)
+            stroke(c,'#fdfbf4',2.7);stroke(c,'#516d68',1)
+          }
+          names.forEach((s,i)=>text(s,x,y+(i-(names.length-1)/2)*(size+2),end?routeInk:ink,paper,end?5:4))
+          boxes.push(r);if(playable)hits.push({r,n})
+          placed=true;break
+        }
+        if(placed)break
+      }
+    }
+  }
+  function bridges(spans){
+    if(k<.15)return
+    c.save()
+    c.font='600 12px Finlandica,sans-serif'
+    c.letterSpacing='.7px'
+    for(const {name,points,kind} of spans){
+      if(kind==='passage')continue
+      const a=points[0],b=points.at(-1),width=c.measureText(name).width
+      if(Math.hypot(a[0]-b[0],a[2]-b[2])*k<width*1.35)continue
+      const [x,,z,tx,tz]=points[Math.floor(points.length/2)]
+      const [u,v]=screen(x,z),angle=Math.atan(tz/tx)
+      const gap=Math.max(29,k*19)
+      for(const side of [-1,1]){
+        const hx=u-side*gap*Math.sin(angle),hy=v+side*gap*Math.cos(angle)
+        const r=box(hx,hy,Math.abs(width*tx)+15,Math.abs(width*tz)+14)
+        if(!clear(r,6))continue
+        c.save();c.translate(hx,hy);c.rotate(angle)
+        text(name,0,0,'#426770','#dbefeb',3);c.restore();boxes.push(r);break
+      }
+    }
+    c.restore()
+  }
+  function geography(atlas){
+    c.save()
+    c.font='italic 500 '+(k>.13?16:13)+'px Finlandica, sans-serif'
+    c.letterSpacing='1.8px'
+    for(const [name,x,z,min] of seas){
+      if(k<min||printed.has(name))continue
+      const [u,v]=screen(x,z),r=box(u,v,c.measureText(name).width,19)
+      if(clear(r,12)&&free(r)){text(name,u,v,'#457883','#bfdee0',3);boxes.push(r)}
+    }
+    c.letterSpacing=k>.17?'1.8px':'1px'
+    for(const [,name,x,z,kind] of atlas.names){
+      const major=kind==='suburb'
+      if(!major&&k<.32||printed.has(name)||k<.043)continue
+      const [u,v]=screen(x,z)
+      if(u<0||u>w||v<0||v>h)continue
+      c.font='600 '+(major&&k>.16?13:11)+'px Finlandica, sans-serif'
+      const s=name.toLocaleUpperCase('fi'),r=box(u,v,c.measureText(s).width,17)
+      if(!clear(r,k>.14?19:29)||!free(r))continue
+      text(s,u,v,'#60736b','#f6f3ebc9',3);boxes.push(r)
+    }
+    if(k>.36){
+      c.letterSpacing='.2px';c.font='500 12px Finlandica, sans-serif'
+      for(const [name,x,z,angle,length] of atlas.streets){
+        if(length*k<55||printed.has(name))continue
+        const [u,v]=screen(x,z)
+        if(u<0||u>w||v<0||v>h)continue
+        const a=c.measureText(name).width
+        if(length*k<a*.9)continue
+        const r=box(u,v,Math.abs(a*Math.cos(angle))+12,Math.abs(a*Math.sin(angle))+13)
+        if(!clear(r,9)||!free(r))continue
+        c.save();c.translate(u,v);c.rotate(angle)
+        text(name,0,0,'#686d63','#fffdf7',3);c.restore();boxes.push(r)
+      }
+    }
+    c.restore()
+  }
+  return {reserve,bridges,stops,badge,geography,hits,protect:(u,v,r)=>boxes.push(box(u,v,r*2,r*2))}
+}

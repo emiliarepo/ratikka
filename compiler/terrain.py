@@ -9,7 +9,7 @@ from rasterio.warp import reproject, Resampling
 import shapely as sh
 from shapely import LineString
 
-from .geo import CACHE, GRID, ORIGIN, X0, Z0, X1, Z1, Layer, Feature, registry
+from .geo import CACHE, GRID, ORIGIN, X0, Z0, X1, Z1, Layer, Feature, registry, read
 from .rail import alignments, bridge_sections
 
 VERTICES = Affine.translation(X0-.5,Z0-.5)
@@ -58,9 +58,30 @@ def project_rail(rail, xz):
     return d,s,np.interp(s,rail.station,rail.h)
 
 
+def completed_water(ways):
+    """Where documented works supersede a dated shoreline, keep the natural rock."""
+    records=registry('water').by_id.copy()
+    corrections=read(Path(__file__).parent/'overrides/shore.json')['completedWorks']
+    rocks=[]
+    for rule in corrections:
+        key=rule['water']
+        region=sh.box(*rule['area'])
+        source=records.get(key)
+        outlines=[ways.by_id.get(w) for w in rule['retained']]
+        if (not source or not source.g.intersects(region) or
+            not all(f and f.g.is_ring and f.get('natural')=='coastline' and f.g.within(region)
+                    for f in outlines)):
+            raise ValueError(f'Update completed-work shoreline for {key} with the new source edition')
+        retained=[Feature(f.id,sh.Polygon(f.g),f.p.copy()) for f in outlines]
+        rocks.extend(retained)
+        restored=source.g.union(region).difference(sh.union_all([f.g for f in retained]))
+        records[key]=Feature(key,restored,source.p)
+    return Layer(records.values()),rocks,{r['construction'] for r in corrections}
+
+
 class Land:
     def __init__(self,ways):
-        self.sea = registry('water')
+        self.sea,self.skerries,self.obsolete = completed_water(ways)
         self.water = stencil([f.g for f in self.sea]).astype(bool)
         self.h = dem()
         self.routes = alignments(self.height,ways)

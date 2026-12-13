@@ -1,32 +1,58 @@
 # RATIKKA
 
-A Helsinki tram simulator for driving, riding and walking. The first detailed corridor follows line 12 between Rautatientori and Yliskylän keskusta. The city is compiled offline from georeferenced sources.
+Drive an Artic X54 between Helsinki Railway Square and Yliskylä, catch a scheduled tram at Korkeasaari or explore on foot. This independent simulator shares a game and an offline city between a WebGL 2 browser and the Mac app. The playable corridor is **line 12 in both directions**. Other services on the atlas are for orientation.
 
-## Development
+## Play a prepared checkout
 
-Use Python 3.11 or newer, Node 20+ and a recent browser with WebGL 2. Run commands from the repository root.
+Run `npm start` from the repository root and open [RATIKKA on this computer](http://127.0.0.1:8123). The local server binds to loopback. On macOS, `native/macos/build.sh` packages the same version for offline use. Launch with `open build/RATIKKA.app`. The development build is ad hoc signed for local testing.
+
+The new checkout needs `web/city` and `web/vendor` first. These generated resources stay out of version control.
+
+## Build from open data
+
+Use Python 3.11 or newer, Node 20+ and a recent WebGL 2 browser. The tested host is an Apple Silicon Mac with Python 3.14. Allow several GB of temporary space for geospatial inputs. All commands start at the repository root.
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m playwright install chromium --no-shell
-.venv/bin/python sources/hsl/convert.py
-.venv/bin/python -m unittest discover -s sources/hsl
-.venv/bin/python sources/helsinki/normalize.py
+npm ci
+.venv/bin/python scripts/build.py --fetch
+npm start
 ```
 
-Source services update over time. Preserve the hash-identified local cache to repeat a particular build. No data downloads are needed for the synthetic unit tests.
+`--fetch` populates the local cache, converts GTFS, matches physical rails, extracts municipal data and three selected textured models, aligns the city, draws the map and checks all tile seams. To include the optional measured wall and roof colours during a first build, add `--colours`. This downloads thousands of small municipal tiles and compiles twice. `--simple` skips fetching the textured landmarks. The full pipeline reads existing cache inputs whenever available. On a prepared checkout run `.venv/bin/python scripts/build.py` to recompile without refreshing source inputs. `--extras-only` rebuilds the map and streetfront data. `--mac` adds packaging.
 
-Read the [renderer evaluation](docs/engines.md), [baseline](docs/baseline.md), [HSL service and shapes](docs/hsl.md), [municipal geometry](docs/helsinki-sources.md), [bridge engineering references](docs/bridges.md) and [progress log](docs/progress.md).
+The timetable snapshot used during development is the week of 14 December 2026. A fresh download selects the first complete service week available. Pin `--week YYYY-MM-DD` only to a Monday covered by your cached GTFS feed. Public services change over time. Preserve the hash-identified input cache to reproduce an exact build. Future geometry, feature IDs and timetable changes may require new anchor reviews. No account or API key is needed for the playable build.
 
-Unofficial and independent of HSL, the City of Helsinki and the manufacturers. Respect the source terms in the linked documentation. This repository contains code and source inventories. The reference game and the raw data remain separate.
+## Controls
 
-For the line 12 build, also acquire [regional terrain and streets](docs/ground.md), [physical rails](docs/rails.md) and [selected landmark textures](docs/textured.md).
+| Activity | Controls |
+| --- | --- |
+| Drive | Hold W for power, S to brake, F for emergency braking. Release to coast. Space operates the doors at a platform. B rings the bell. R switches ends when stopped with the doors shut. |
+| Ride | E to board or step out through open doors. T advances to a departure near a stop. Q takes over. X changes ride speed. K accesses seating. |
+| Walk | WASD moves, Shift runs. Drag to look, use the scroll wheel to zoom, C for first or third person. |
+| Cameras | 1–6 choose driver, passenger, aisle, chase, trackside or forward view. V resets the camera. |
+| Journey | M opens the map for local travel. H hides controls. Escape pauses. Continue recovers the last local session. |
+| Inspect | F2 opens a survey camera. WASD moves, R and F change altitude. Shift accelerates, Alt slows down. |
 
-[Compile a city and inspect the file format](docs/city.md) · [Open the native Metal viewer](docs/godot.md) · [Inspect orthophotos](docs/aerial.md) · [Review Espoo and HSY samples](docs/region.md)
+Touch devices have a steering pad on foot, cab controls and tap targets for transfers. The game has no telemetry or hosted saves.
 
-## Client assets
+## Verify
 
-Run `npm ci` to install Three.js and prepare the local vendor folder. `.venv/bin/python qa/kit.py` opens a temporary loopback harness that renders the tram, both door mechanisms, the stop, the zoo and vegetation. `PYTHONPATH=. .venv/bin/python qa/audio.py` checks the audio lifecycle and response at two update rates.
+```sh
+node --test tests/*.test.mjs
+.venv/bin/python -m pytest -q tests sources/hsl/test_convert.py sources/rails/test_match.py sources/fronts/test_fronts.py
+.venv/bin/python -m playwright install chromium --no-shell
+.venv/bin/python qa/play.py --profile all
+.venv/bin/python qa/play.py --measure 18
+```
 
-Read about [vehicles](docs/vehicle.md), [public transport signs](docs/stops.md), [Paanu](docs/zoo.md), [plants](docs/flora.md), [audio](docs/sound.md) and the [AppKit host](docs/macos.md).
+The journey test starts its own loopback server and saves game captures and measurements in `.local/captures/play`. Inspect the GPU identifier in `run.json` before comparing machines. Smaller studies use `qa/stock.py`, `qa/stage.py` and `qa/kit.py`. See the [Mac app tests](docs/macos.md) for WebKit verification. A separate [Godot Metal viewer](docs/godot.md) checks portability.
+
+## Development notes
+
+- [Architecture and migration](docs/architecture.md) · [Engine assessment](docs/engines.md) · [Compiled city format](docs/city.md)
+- [Data inventory](docs/sources.md) · [Bridge sections](docs/bridges.md) · [Tram model](docs/vehicle.md) · [Map](docs/kartta.md)
+- [Known issues](docs/issues.md) · [Roadmap](docs/roadmap.md) · [Progress](docs/progress.md) · [Reference baseline](docs/baseline.md)
+
+Unofficial and independent of HSL, the municipalities and vehicle manufacturers. The software uses public transport data, municipal models, national elevation data and OpenStreetMap. Review attribution and database obligations before any release. The previous game, its processed data, unlicensed imagery, private livery study and public deployment are outside this source tree.

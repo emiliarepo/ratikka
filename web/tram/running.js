@@ -4,13 +4,38 @@ import { batch } from './geometry.js';
 const steel = 0x697786,
   dark = 0x252f39,
   alloy = 0xbfcbd0;
-export function bogie({ box, rod }, z, low) {
-  box(dark, 0, 0.32, z, 1.82, 0.375, 2.421);
+export function bogie({ box, rod, strip, surface }, z, low) {
+  // Keep the 132.5 mm underside. The structural floor starts at 218.5 mm,
+  // so the hidden top of the frame can stop below the passenger deck.
+  box(dark, 0, 0.2375, z, 1.82, 0.21, 2.421);
   for (const s of [-1, 1]) {
     for (const t of [-1, 1]) {
       const p = z + 0.87 * t;
       rod(steel, [0.434 * s, 0.302, p], [0.565 * s, 0.302, p], 0.302, 'paint', low ? 10 : 24);
       if (low) continue;
+      // Carry the plinth finish over the exposed wheel arc beneath the seats.
+      surface(5);
+      const arch = [
+        [-0.334, 0.359],
+        [-0.295, 0.458],
+        [-0.214, 0.563],
+        [-0.125, 0.61],
+        [0.125, 0.61],
+        [0.214, 0.563],
+        [0.295, 0.458],
+        [0.334, 0.359],
+      ];
+      const edge = (x) => arch.map(([u, y]) => [s * x, y, p + u]);
+      strip(0x687782, edge(0.403), edge(0.624));
+      for (const x of [0.403, 0.624]) {
+        const side = edge(x);
+        strip(
+          0x88949a,
+          side.map(([x, , z]) => [x, 0.356, z]),
+          side,
+        );
+      }
+      surface(0);
       rod(dark, [0.566 * s, 0.302, p], [0.582 * s, 0.302, p], 0.251, 'paint', 16);
       rod(steel, [0.583 * s, 0.302, p], [0.802 * s, 0.302, p], 0.127);
       box(steel, 0.86 * s, 0.23, p, 0.218, 0.153, 0.269);

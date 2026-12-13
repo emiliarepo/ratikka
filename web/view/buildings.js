@@ -1,3 +1,4 @@
+import {alignSashes,sashFlag} from '../kivitalo/survey.js'
 import {replacedIds as metro} from '../core/vuorikatu.js'
 import * as T from 'three'
 import {clamp} from '../core/route.js'
@@ -254,13 +255,14 @@ function material(weather){
       vField=fieldInfo;
       vType=houseInfo;
     `)
-    shader.fragmentShader=head+shader.fragmentShader.replace('#include <color_fragment>',finish)
+    shader.fragmentShader=alignSashes(head)+shader.fragmentShader.replace('#include <color_fragment>',finish)
   }
   return mat
 }
 
 const isSpecial=b=>replacedIds.includes(b.id)||ympyra.includes(b.id)||metro.includes(b.id)||b.landmark==='paanu'
 function fillBuilding(b,cx,cz,dst,slot){
+  const sash=sashFlag(b)
   const a=b.tri
   const base=b.base
   const id=kind.indexOf(b.kind)
@@ -330,7 +332,7 @@ function fillBuilding(b,cx,cz,dst,slot){
         dst.field[it+1]=(y-base)/storey
         dst.field[it+2]=levels
         dst.field[it+3]=p.spans
-        dst.type[it+3]=width/(p.spans||1)<2.06?-1:1
+        dst.type[it+3]=sash*(width/(p.spans||1)<2.06?-1:1)
       }
       dst.type[it]=p?typ:-1
       dst.type[it+1]=random;dst.type[it+2]=brick?1:0

@@ -76,3 +76,7 @@ Use the [city’s final channel information and map, 10 April 2026][boat]. Value
 [pylonin-koysikotelot-on-asennettu]: https://kruunusillat.fi/kruunuvuorensilta/pylonin-koysikotelot-on-asennettu/
 [walk]: https://www.knightarchitects.co.uk/insight/crossing-kruunuvuorensilta
 [work]: https://kruunusillat.fi/finkensilta/finkensilta/
+
+## Completion date and the offshore works
+
+The municipal sea outline still connects Nimismies to the temporary construction fill. The [city’s habitat design](https://kruunusillat.fi/tiedotteet/pylonin-tekosaaresta-karisiian-kutupaikka/) puts the finished spawning gravel under water. The 2026 aerial check shows some work still in progress. For this operational scenario, `compiler/overrides/shore.json` restores water around the pedestal and retains the actual OSM polygons for Nimismies, Emäntä and a smaller adjacent skerry. The compiler checks all three source outlines before applying the override. The underwater depth is a rendering approximation, and the precise as-built limit of exposed stone remains unverified.

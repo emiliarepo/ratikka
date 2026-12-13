@@ -242,6 +242,17 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
     }
     for (const p of end ? [h - 0.03] : [a + 0.03, h - 0.03]) box(dark, s * 1.165, 1.75, p, 0.098, 3.142, 0.059);
   }
-  if (!low) saloon(b, a, h, rows, openings, classic);
+  if (!low) {
+    // Capture the same row centres used to draw the cushions. The last
+    // section builds in a rotated frame, so mirror both position and facing.
+    const flip = rear ? -1 : 1;
+    section.seats = [];
+    for (const s of sides) for (const [p, facing] of rows[s]) {
+      for (const x of [0.495, 0.926]) {
+        section.seats.push({ section: i, x: x * s * flip, z: p * flip, facing: facing * flip });
+      }
+    }
+    saloon(b, a, h, rows, openings, classic);
+  }
   b.finish();
 }

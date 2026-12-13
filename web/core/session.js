@@ -1,0 +1,300 @@
+// Service time, roles and vehicle ownership are independent of input and rendering.
+import {Cab,FixedClock} from './drive.js'
+import {clamp,mod} from './route.js'
+
+const DAY=86400
+export const numberFor=entry=>638+mod(Math.floor(entry.run.start/50),10)
+export const other=key=>key==='12-0'?'12-1':'12-0'
+export function helsinkiTime(date=new Date()){
+  const format=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Helsinki',weekday:'short',
+    hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'})
+  const values=Object.fromEntries(format.formatToParts(date).map(({type,value})=>[type,value]))
+  const day=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(values.weekday)
+  return day*DAY+Number(values.hour)*3600+Number(values.minute)*60+Number(values.second)
+}
+export function stopPoint(route,index){
+  const stop=route.stops[index]
+  const p=route.pose(stop.s+4.1,stop.side*2.39)
+  // Look back down the platform, towards the approaching tram.
+  return {...p,y:p.y+.27,bearing:p.bearing+Math.PI+stop.side*.31}
+}
+
+const isCab=view=>['cab','saloon','aisle','exterior','chase','front'].includes(view)
+const still=()=>({s:0,speed:0,acceleration:0,doors:0,doorSide:1,stop:-1,traction:0,brake:0})
+const zero=()=>({x:0,z:0})
+export class Session{
+  constructor(routes,table,ground){
+    this.routes=routes
+    this.table=table
+    this.ground=ground
+    this.rate=1
+    this.clock=66276
+    this.elapsed=0
+    this.fixed=new FixedClock()
+    this.key='12-0'
+    this.mode='menu'
+    this.view='exterior'
+    this.seat=3
+    this.number=638
+    this.train=still()
+    this.train.s=3790
+    this.walker=null
+    this.velocity=zero()
+    this.traffic=[]
+    this.controlled=null
+    this.displaced=null
+    this.ride=null
+    this.parked=null
+    this.lastEvent=''
+    this.record=null
+    this.finished=false
+    this.paused=false
+    this.meters=0
+    this.halt=0
+  }
+  get route(){return this.routes[this.key]}
+  get walking(){return this.mode==='walk'}
+  get pace(){return Math.hypot(this.velocity.x,this.velocity.z)}
+  get pose(){
+    if(!this.walking)return this.route.pose(this.train.s)
+    const p=this.walker
+    return {...p,tx:Math.sin(p.bearing),tz:-Math.cos(p.bearing)}
+  }
+  get stop(){return this.walking?-1:this.route.atStop(this.train.s,6.5)}
+  get next(){
+    const t=this.train
+    const here=this.stop
+    return here>=0&&Math.abs(t.speed)<.11&&t.doors>.001?here:this.route.next(t.s,t.direction)
+  }
+  get atEnd(){
+    const s=this.train.s
+    return !this.walking&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
+  }
+  start({mode,key,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3}){
+    if(!this.routes[key]||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
+    const route=this.routes[key]
+    index=clamp(index|0,0,route.stops.length-(mode==='ride'?2:1))
+    this.key=key
+    this.clock=Number.isFinite(time)?time:helsinkiTime()
+    this.rate=1
+    this.fixed=new FixedClock()
+    this.meters=meters
+    this.seat=clamp(seat|0,0,67)
+    this.paused=false
+    this.controlled=null
+    this.displaced=displaced??null
+    this.ride=null
+    this.parked=parked?{...parked,cab:new Cab(this.routes[parked.key],parked.cab.s,parked.cab)}:null
+    this.walker=null
+    this.velocity=zero()
+    this.number=number
+    this.mode=mode
+    this.finished=false
+    this.lastEvent=''
+    this.halt=0
+    if(mode==='drive'){
+      this.view=isCab(view)?view:'cab'
+      this.train=new Cab(route,clamp(s??route.stops[index].s,route.first,route.last),manual)
+      if(!manual){
+        this.train.stop=route.atStop(this.train.s)
+        this.train.doorSide=route.stops[this.train.stop]?.side??1
+        const adjacent=this.table.at(this.clock).find(entry=>entry.key===key&&Math.abs(entry.s-this.train.s)<60)
+        this.displaced=adjacent?.uid??null
+      }
+    }else if(mode==='ride'){
+      const run=rideId&&this.table.byId.get(rideId)
+      const entry=run&&run.key===key&&Number.isFinite(offset)?
+        {key,run,offset,uid:run.uid,time:this.clock}:this.table.ride(key,index,this.clock)
+      this.clock=entry.time
+      this.follow(entry,isCab(view)?view:'saloon')
+    }else{
+      const look=point??stopPoint(route,index)
+      const p=this.ground.spawn(look.x,look.z,point?51:7)
+      if(!p)throw Error('Choose a point on land, closer to the tram line.')
+      this.walker={...p,bearing:look.bearing??0,pitch:look.pitch??-.048}
+      this.view=view==='follow'?'follow':'walk'
+      this.train=still()
+    }
+    this.refresh()
+  }
+  follow(entry,view){
+    this.mode='ride'
+    this.view=view
+    this.key=entry.key
+    this.ride={key:entry.key,uid:entry.uid,offset:entry.offset,run:entry.run}
+    this.controlled=entry.uid
+    this.displaced=null
+    this.number=numberFor(entry)
+    this.train=this.sample()
+    this.finished=false
+    this.velocity=zero()
+    this.walker=null
+  }
+  sample(){
+    const {run,offset,key}=this.ride
+    const state=this.table.charts[key].sample(run,this.clock-offset)
+    // Let riders look around and get off a terminating car even after its
+    // service has left the board. The clock stays live.
+    if(!state.active&&state.stop===this.route.stops.length-1){
+      state.doors=1
+      state.until=0
+      this.finished=true
+    }
+    state.traction=clamp(state.acceleration/1.1,0,1)
+    state.brake=clamp(-state.acceleration/1.1,0,1)
+    return state
+  }
+  refresh(){
+    this.traffic=this.table.at(this.clock)
+    if(this.displaced)this.traffic=this.traffic.filter(e=>e.uid!==this.displaced)
+    if(this.parked){
+      const p=this.parked
+      this.traffic=this.traffic.filter(e=>e.key!==p.key||Math.abs(e.s-p.cab.s)>37)
+      this.traffic.push({...p.cab,key:p.key,parked:true,uid:'own',run:{start:0},number:p.number})
+    }
+  }
+  takeOver(){
+    if(this.mode!=='ride')return false
+    const t=this.train
+    this.displaced=this.controlled
+    this.controlled=null
+    this.ride=null
+    this.mode='drive'
+    this.view='cab'
+    this.rate=1
+    this.finished=false
+    this.train=new Cab(this.route,t.s,{speed:t.speed,acceleration:t.acceleration,
+      holding:t.speed<.015,doors:t.doors,open:t.doors>.4,doorSide:t.doorSide,stop:t.stop})
+    this.refresh()
+    return true
+  }
+  // An entry point must be on the platform side of the car. Avoid offering a
+  // train on the adjacent track or on the other level of a crossing.
+  boardable(){
+    if(!this.walking)return null
+    const p=this.walker
+    let best=null,near=Infinity
+    for(const entry of this.traffic){
+      if(entry.doors<.78||Math.abs(entry.speed)>.12||entry.stop<0)continue
+      const route=this.routes[entry.key]
+      if(!entry.parked&&entry.stop===route.stops.length-1)continue
+      const pos=route.pose(entry.s)
+      const dx=p.x-pos.x,dz=p.z-pos.z
+      if(Math.abs(p.y-pos.y)>1.65||Math.hypot(dx,dz)>25)continue
+      const n=route.nearest(p.x,p.z,entry.s-20,entry.s+20)
+      const r=n.lateral*entry.doorSide,dist=Math.hypot(n.distance,Math.max(0,Math.abs(n.s-entry.s)-15))
+      if(r<.85||r>7.5||dist>=near||Math.abs(n.s-entry.s)>19.8)continue
+      best=entry;near=dist
+    }
+    return best
+  }
+  nearby(max=36){
+    const p=this.pose
+    let closest=null
+    for(const [key,route] of Object.entries(this.routes)){
+      for(let index=0;index<route.stops.length-1;index++){
+        const stop=route.stops[index]
+        const mid=route.pose(stop.s,stop.side*2.41)
+        if(Math.hypot(mid.x-p.x,mid.z-p.z)>max+25)continue
+        const hit=route.nearest(p.x,p.z,stop.s-18,stop.s+18)
+        const dist=Math.hypot(hit.lateral-stop.side*2.41,Math.max(0,Math.abs(hit.s-stop.s)-16))
+        const cost=Math.min(Math.hypot(mid.x-p.x,mid.z-p.z),dist)+.009*Math.abs(hit.s-stop.s)
+        if(cost<max){
+          closest={key,index,stop,distance:cost}
+          max=cost
+        }
+      }
+    }
+    return closest
+  }
+  wait(){
+    if(!this.walking)return false
+    const p=this.nearby(11)
+    if(!p)return false
+    const trip=this.table.ride(p.key,p.index,this.clock+10)
+    // Jump to a held departure, preserving the player's place on the island.
+    this.clock=Math.max(this.clock,trip.time)
+    this.refresh()
+    return true
+  }
+  board(entry=this.boardable()){
+    if(!entry||!this.walking)return false
+    if(entry.parked){
+      const p=this.parked
+      this.mode='drive'
+      this.view='cab'
+      this.key=p.key
+      this.number=p.number
+      this.train=p.cab
+      this.parked=null
+      this.walker=null
+      this.velocity=zero()
+    }else{
+      this.parked=null
+      this.follow(entry,'saloon')
+    }
+    this.rate=1
+    this.refresh()
+    return true
+  }
+  alight(){
+    const index=this.stop
+    if(this.walking||index<0||this.train.doors<.78||Math.abs(this.train.speed)>.1)return false
+    const a=stopPoint(this.route,index)
+    const p=this.ground.spawn(a.x,a.z,7)
+    if(!p)return false
+    if(this.mode==='drive')this.parked={key:this.key,number:this.number,cab:this.train}
+    this.mode='walk'
+    this.view='walk'
+    this.walker={...p,bearing:a.bearing,pitch:-.061}
+    this.rate=1
+    this.velocity=zero()
+    this.controlled=null
+    this.ride=null
+    this.refresh()
+    return true
+  }
+  stride(dt,input){
+    const p=this.walker
+    const a=p.bearing,u=input.forward||0,v=input.right||0
+    const mag=(input.run?4.67:1.76)/Math.max(1,Math.hypot(u,v))
+    const vx=(Math.sin(a)*u+Math.cos(a)*v)*mag,vz=(-Math.cos(a)*u+Math.sin(a)*v)*mag
+    const r=1-Math.exp(-dt*(u||v?15:19))
+    const delta=this.velocity
+    delta.x+=(vx-delta.x)*r
+    delta.z+=(vz-delta.z)*r
+    if(Math.abs(delta.x)+Math.abs(delta.z)<.003){delta.x=delta.z=0;return}
+    const x=delta.x*dt,z=delta.z*dt
+    if(!this.ground.move(p,x,z)){
+      if(!this.ground.move(p,x,0))delta.x=0
+      if(!this.ground.move(p,0,z))delta.z=0
+    }
+    this.meters+=this.pace*dt
+  }
+  advance(real,input={}){
+    if(this.paused||this.mode==='menu')return
+    const dt=clamp(real,0,.4)*(this.mode==='ride'?this.rate:1)
+    this.elapsed+=dt
+    if(this.mode==='ride'){
+      this.clock+=dt
+      this.train=this.sample()
+    }else{
+      this.fixed.add(dt,step=>{
+        this.clock+=step
+        if(this.mode==='drive')this.train.step(step,input)
+        else {
+          this.stride(step,input)
+          this.parked?.cab.step(step)
+        }
+      })
+    }
+    this.refresh()
+  }
+  save(){
+    const {key,mode,view,clock,number,train,walker,displaced,ride,parked,meters}=this
+    if(mode==='menu')return null
+    return {v:1,key,mode,view,seat:this.seat,time:clock,number,s:train.s,point:walker?{...walker}:null,
+      manual:mode==='drive'?train.save():null,rideId:ride?.uid,offset:ride?.offset,displaced,
+      parked:parked?{key:parked.key,number:parked.number,cab:parked.cab.save()}:null,meters}
+  }
+}

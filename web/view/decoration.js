@@ -1,3 +1,4 @@
+import {createKivitalo} from '../kivitalo/index.js'
 import {group} from './mesh.js'
 import {streetScene} from './street.js'
 import {createFronts} from '../streetfront/index.js'
@@ -6,7 +7,8 @@ import {createGranite} from '../granite/index.js'
 import {createQuays} from '../quays/index.js'
 
 export function decorate(city,fronts){
-  const kits=[createFronts(fronts),createResidential(),createGranite(),createQuays()]
+  const kits=[createFronts(fronts),createResidential(),createGranite(),createQuays(),
+    createKivitalo(fronts,city.buildings.plaster)]
   city.customTile=(tile,l)=>{
     let base=streetScene(tile,l)
     for(const kit of kits){

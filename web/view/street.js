@@ -181,6 +181,7 @@ export class Neighbours{
     for(const trip of game.traffic)corridors.push(this.routes[trip.key].pose(trip.s))
     for(const p of this.waiting){
       if(rand(p.id+34)>density)continue
+      if(game.walker&&Math.hypot(game.walker.x-p.x,game.walker.z-p.z)<1.17)continue
       const d=close(p,pos,fwd,126)
       if(d!==false)people.push({...p,d})
     }
@@ -233,6 +234,10 @@ export class Neighbours{
       }
     }
     this.people=people.sort((a,b)=>a.d-b.d).slice(0,maxPeople)
+    if(game.walker&&game.mode==='walk'&&game.view==='follow'&&game.showAvatar!==false){
+      const p=game.walker
+      this.people.push({id:98231,x:p.x,y:p.y,z:p.z,yaw:-p.bearing,pose:game.pace>.08?'walk':'stand',speed:game.pace,d:0})
+    }
     this.cars=cars.sort((a,b)=>a.d-b.d).slice(0,maxCars)
     this.life.update({time:when,night:ctx.night,season:ctx.season,people:this.people,cars:this.cars})
   }
