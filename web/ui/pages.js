@@ -349,6 +349,7 @@ function help(){
 function credits(){
   return top('RATIKKA','Helsinki tram simulator')+`<div class="scroll guide">
     <p>A journey through Helsinki on foot and by tram. This edition follows line 12 between Railway Square and Yliskylä. Other lines on the map are for orientation.</p>
+    <p><a class="data-link" target="_blank" rel="noopener noreferrer" href="https://github.com/emiliarepo/ratikka">RATIKKA on GitHub ↗</a></p>
     <p><a class="data-link" target="_blank" rel="noopener" href="./data.html">Map sources, licences and data download ↗</a></p>
     <h3>City and landscape</h3>
     <p>City of Helsinki, Urban Environment Division. Building register, 3D city models, terrain, streets, trees and sea areas. CC BY 4.0. Geometry, colour and land cover adapted for real-time rendering.</p>

@@ -1,4 +1,4 @@
-const {app, BrowserWindow, Menu, protocol, session} = require('electron')
+const {app, shell, BrowserWindow, Menu, protocol, session} = require('electron')
 const {readFile} = require('node:fs/promises')
 const path = require('node:path')
 const {files, policy} = require('./assets.json')
@@ -65,6 +65,9 @@ async function start(test = false) {
     })
     wc.on('will-redirect', event => event.preventDefault())
     wc.setWindowOpenHandler(({url}) => {
+      if (!parent && !test && url === 'https://github.com/emiliarepo/ratikka') {
+        shell.openExternal(url).catch(() => {})
+      }
       if (!parent && url === credits) {
         const child = create(win)
         child.loadURL(credits).catch(() => { if (!child.isDestroyed()) child.close() })

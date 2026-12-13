@@ -136,6 +136,10 @@ final class Launcher: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 NSWorkspace.shared.open(URL(string: "https://ratikka-helsinki.emialis.chatgpt.site/data.html")!)
                 return decisionHandler(.cancel)
             }
+            if link.absoluteString == "https://github.com/emiliarepo/ratikka" {
+                if !testing { NSWorkspace.shared.open(link) }
+                return decisionHandler(.cancel)
+            }
             if link.scheme == "https", let host = link.host,
                ["creativecommons.org", "www.openstreetmap.org", "opendatacommons.org"].contains(host) {
                 NSWorkspace.shared.open(link)
@@ -176,6 +180,10 @@ final class Launcher: NSObject, NSApplicationDelegate, WKNavigationDelegate {
           const app=window.ratikka, stage=app.stage, g=app.game
           app.setting('muted', true)
           const tap = s => document.querySelector(s).click()
+          tap('[data-do="about"]')
+          const project=document.querySelector('#page a[href="https://github.com/emiliarepo/ratikka"]')
+          check(!!project && project.target==='_blank', 'Credits link')
+          app.back()
           tap('[data-do="ride"]')
           tap('[data-do="launch"]')
           await until(() => app.playing && !app.loading)
