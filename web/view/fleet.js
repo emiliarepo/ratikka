@@ -2,12 +2,12 @@ import * as T from 'three'
 import {createTram} from '../tram/index.js'
 import {loadOperatorMark} from '../tram/finishes.js'
 import {createLife} from '../life/index.js'
-import {clamp,mix} from '../core/route.js'
+import {numberFor} from '../core/session.js'
 
 export {loadOperatorMark}
 const v=new T.Vector3(),q=new T.Quaternion(),tmp=new T.Vector3()
 const r=code=>((Math.imul(Math.imul(code|0,1831565813)^0x62a55f57,0x45d9f3b)>>>0)%13111)/13111
-const numbers=[638,639,640,641,642,643,644,645,646,647]
+
 export function makeCar(route,detail='high',number=638){
   const destination=route.key==='12-0'?'Laajasalo':'Rautatientori'
   const tram=createTram({line:route.line,destination,fleetNumber:number,detail})
@@ -28,9 +28,13 @@ export function makeCar(route,detail='high',number=638){
   }
   return {...tram,pose,route}
 }
-export function cameraInCar(eye,tram,view,look,turn=false){
+export function cameraInCar(eye,tram,view,look,turn=false,seatIndex){
   const cab=view==='cab'
-  const position=cab?tram.driverEye:tram.passengerEye
+  const seat=view==='saloon'?tram.seats?.[seatIndex]:null
+  const position=seat?{
+    section:seat.section,position:tmp.set(seat.x,1.56,seat.z-.07*seat.facing),
+    yaw:(seat.facing===1?0:Math.PI)-Math.sign(seat.x)*seat.facing*(Math.abs(seat.x)>.7?1.13:.325)
+  }:cab?tram.driverEye:tram.passengerEye
   const idx=turn&&cab?tram.sections.length-1:view==='aisle'?1:position.section
   const car=tram.sections[idx].group
   if(view==='aisle')eye.position.set(0,1.941,-.15)
@@ -62,33 +66,30 @@ export class Fleet{
     this.player=makeCar(this.routes[key],'high',number)
     this.group.add(this.player.group)
   }
-  setPassengers(tram,ctx,view){
-    const detailed=['saloon','aisle','cab'].includes(view)
-    const car=tram.sections[0].group
+  setPassengers(tram,ctx,selected){
     const people=this.passengers
     people.length=0
-    // Seats are arranged in facing pairs defined by the X54 saloon template.
-    if(detailed||view==='exterior'){
-      for(const [section,x,z,turn,id] of [[0,-.87,-1.084,1,1],[0,-.86,-.278,-1,42],[0,.91,1.652,-1,35],
-        [1,-.82,-.889,-1,36],[1,.87,.889,1,49],[1,.87,1.69,-1,32],[2,-.92,-1.977,-1,14],[3,-.89,-1.69,1,23],
-        [3,.78,1.69,-1,34],[4,.926,.278,1,72],[4,-.926,-1.652,1,87]]){
-        const body=tram.sections[section]?.group
-        if(!body)continue
-        tmp.set(x,.375,z)
-        body.localToWorld(tmp)
-        people.push({id:id+300,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+(turn===1?0:Math.PI),speed:0,pose:'sit'})
-      }
+    const n=tram.seats.length
+    for(let i=0;i<n;++i){
+      const seat=tram.seats[i],body=tram.sections[seat.section].group
+      if(i===selected||r(i+171)> .227)continue
+      const occupied=tram.seats[selected]
+      if(occupied&&occupied.section===seat.section&&Math.abs(occupied.z-seat.z)<.87&&Math.abs(occupied.x-seat.x)<.83)continue
+      tmp.set(seat.x,.38,seat.z)
+      body.localToWorld(tmp)
+      // Grade adds a tiny world-space vertical correction through localToWorld.
+      people.push({id:i+315,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+(seat.facing===1?0:Math.PI),speed:0,pose:'sit'})
     }
     this.carriages.update({...ctx,people,cars:[]})
   }
 
-  update(game,ctx,camera){
+  update(game,ctx,camera,posed=false){
     const inCar=game.mode==='drive'||game.mode==='ride'||game.mode==='menu'
     this.player.group.visible=inCar
     this.carriages.group.visible=inCar
     if(inCar){
-      this.player.pose(game.train.s,game.train,ctx)
-      this.setPassengers(this.player,ctx,game.view)
+      if(!posed)this.player.pose(game.train.s,game.train,ctx)
+      this.setPassengers(this.player,ctx,game.seat)
     }
     const here=camera.position
     const using=new Set()
@@ -107,21 +108,30 @@ export class Fleet{
         if(Math.abs(along)<36&&Math.abs(across)<2.57)continue
       }
       const detail=dist<100*100&&game.mode==='walk'?'high':'low'
-      const key=entry.key+'/'+detail
+      const key=entry.key+'/'+detail+'/'+(entry.number??numberFor(entry))
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
       let train=cars.find(c=>c.uid===entry.uid&&!using.has(c))||cars.find(c=>!using.has(c))
       if(!train){
-        train=makeCar(route,detail,numbers[1+Math.round(r(entry.run.start)*8)])
+        train=makeCar(route,detail,entry.number??numberFor(entry))
         cars.push(train)
         this.group.add(train.group)
       }
+      train.usedAt=ctx.time
       train.uid=entry.uid
       using.add(train)
       train.group.visible=true
       train.pose(entry.s,entry,ctx)
       this.visible.push({entry,train,pos,dist})
     }
-    for(const cars of this.pool.values())for(const car of cars)if(!using.has(car))car.group.visible=false
+    for(const [key,cars] of this.pool){
+      for(let j=cars.length-1;j>=0;j--){
+        const car=cars[j]
+        if(using.has(car))continue
+        car.group.visible=false
+        if(Math.abs(ctx.time-car.usedAt)>36){car.dispose();cars.splice(j,1)}
+      }
+      if(!cars.length)this.pool.delete(key)
+    }
   }
 }

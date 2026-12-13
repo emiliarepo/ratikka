@@ -233,6 +233,10 @@ export class Neighbours{
       }
     }
     this.people=people.sort((a,b)=>a.d-b.d).slice(0,maxPeople)
+    if(game.walker&&game.mode==='walk'&&game.view==='follow'&&game.showAvatar!==false){
+      const p=game.walker
+      this.people.push({id:98231,x:p.x,y:p.y,z:p.z,yaw:-p.bearing,pose:game.pace>.08?'walk':'stand',speed:game.pace,d:0})
+    }
     this.cars=cars.sort((a,b)=>a.d-b.d).slice(0,maxCars)
     this.life.update({time:when,night:ctx.night,season:ctx.season,people:this.people,cars:this.cars})
   }

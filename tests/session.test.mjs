@@ -1,0 +1,83 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync,existsSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {routesFrom} from '../web/core/route.js'
+import {Timetable} from '../web/core/service.js'
+import {Session,helsinkiTime,stopPoint} from '../web/core/session.js'
+import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
+import {fitBridges,section} from '../web/bridges/index.js'
+
+test('Helsinki service weekday and DST do not depend on host time zone',()=>{
+  assert.equal(helsinkiTime(new Date('2026-07-12T21:15:36Z')),936)
+  assert.equal(helsinkiTime(new Date('2026-12-13T21:15:36Z')),6*86400+23*3600+936)
+})
+const folder=new URL('../web/city/',import.meta.url)
+if(existsSync(new URL('paths.rc',folder))){
+  const rc=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',folder))))
+  const model=JSON.parse(readFileSync(new URL('city.json',folder)))
+  const data=rc('paths')
+  data.bridges=fitBridges(data.bridges,data.routes)
+  const routes=routesFrom(data),table=new Timetable(routes,rc('timetable'))
+  const ground=new Ground(model,data,section)
+  const game=()=>new Session(routes,table,ground)
+  for(const [key,route] of Object.entries(routes)){
+    route.stops.forEach((s,i)=>{
+      const p=stopPoint(route,i),key=cellKey(p.x,p.z)
+      if(!ground.tiles.has(key))ground.tiles.set(key,hydrate(rc('tiles/'+key)))
+    })
+    test(key+' • walk, wait, board, take over, step off and return at every departure',()=>{
+      const g=game()
+      for(let index=0;index<route.stops.length-1;index++){
+        const station=route.stops[index].name
+        g.start({mode:'walk',key,index,time:44362})
+        assert.equal(g.nearby(11)?.key,key,station)
+        assert.equal(g.nearby(11)?.index,index,station)
+        assert.ok(g.wait(),station)
+        assert.ok(g.board(),station)
+        assert.equal(g.mode,'ride')
+        assert.equal(g.key,key)
+        assert.equal(g.train.stop,index)
+        const id=g.controlled
+        const seen=g.save()
+        const g2=game()
+        g2.start(JSON.parse(JSON.stringify(seen)))
+        assert.equal(g2.controlled,id)
+        assert.equal(g2.train.s,g.train.s)
+        assert.ok(g.takeOver())
+        assert.equal(g.train.open,true)
+        assert.equal(g.mode,'drive')
+        assert.equal(g.displaced,id)
+        assert.ok(g.alight())
+        assert.equal(g.mode,'walk')
+        assert.ok(g.boardable()?.parked)
+        g2.start(JSON.parse(JSON.stringify(g.save())))
+        assert.ok(g2.board())
+        assert.equal(g2.mode,'drive')
+        assert.equal(g2.train.s,g.train.s)
+        assert.equal(g2.number,g.number)
+        g2.train.toggleDoors()
+        for(let i=0;i<8*30;i++)g2.advance(1/30,{power:.9})
+        assert.ok(g2.train.speed>2,station)
+        assert.ok(!g2.alight())
+      }
+    })
+    test(key+' • full scheduled journey including every dwell, then walk away',()=>{
+      for(const dt of [1/15,1/60]){
+        const session=game(),seen=new Set()
+        session.start({mode:'ride',key,index:0,time:45000})
+        session.rate=4
+        let n=0
+        while(!session.finished&&n++<100000){
+          const a=session.train
+          if(a.doors>.93)seen.add(a.stop)
+          session.advance(dt)
+          assert.ok(session.train.s>=a.s-1e-6)
+        }
+        assert.equal(seen.size,route.stops.length)
+        assert.equal(session.train.s,route.last)
+        assert.ok(session.alight())
+      }
+    })
+  }
+}

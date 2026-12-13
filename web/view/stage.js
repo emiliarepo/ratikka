@@ -1,0 +1,164 @@
+import * as T from 'three'
+import {file} from '../core/files.js'
+import {Session,stopPoint} from '../core/session.js'
+import {routesFrom,mod} from '../core/route.js'
+import {Timetable} from '../core/service.js'
+import {fitBridges} from '../bridges/index.js'
+import {createSoundscape} from '../audio/index.js'
+import {createSky} from './weather.js'
+import {CityView} from './city.js'
+import {Fleet,loadOperatorMark} from './fleet.js'
+import {Lens} from './lens.js'
+import {showers} from './showers.js'
+import {Neighbours} from './street.js'
+import {decorate} from './decoration.js'
+import {createTrack} from './track.js'
+
+export const nextPaint=()=>new Promise(requestAnimationFrame)
+export const titleStart=4306
+
+export async function makeStage(canvas,settings,progress){
+  const scene=new T.Scene()
+  const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
+  const display=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+  display.toneMapping=T.NeutralToneMapping
+  display.shadowMap.enabled=true
+  display.shadowMap.type=T.PCFShadowMap
+  const sound=createSoundscape()
+  progress(.08)
+  await nextPaint()
+  const [meta,paths,horizon,timetable,network,fronts]=await Promise.all([
+    ...['city.json','paths.rc','horizon.rc','timetable.rc','network.rc'].map(file),
+    file('fronts.json').catch(()=>({tiles:{}})),loadOperatorMark().catch(()=>false)
+  ])
+  paths.bridges=fitBridges(paths.bridges,paths.routes)
+  const routes=routesFrom(paths),table=new Timetable(routes,timetable)
+  progress(.26)
+  await nextPaint()
+  const sky=createSky(scene,display)
+  const city=new CityView(scene,meta,paths,horizon,sky,settings.quality)
+  progress(.45)
+  await nextPaint()
+  const details=decorate(city,fronts)
+  const lens=new Lens(camera,city.ground)
+  const game=new Session(routes,table,city.ground)
+  const weatherFX=showers(scene)
+  const track=createTrack(routes,paths,table)
+  const fleet=new Fleet(routes)
+  fleet.setRoute('12-0')
+  const life=new Neighbours(city,routes,paths)
+  scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,life.group)
+  const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
+    fleet:fleet.group,people:life.group,water:sky.water}
+  const forward=new T.Vector3(),gl=display.getContext()
+  let tick=0,lastMirror=false,titleTime=0,time=0,ctx={}
+  function resize(){
+    const detail=settings.quality
+    const px=innerWidth*innerHeight
+    const ceiling=[1.17e6,2.1e6,4.4e6][detail]
+    const effective=Math.min(Math.sqrt(ceiling/px),Math.min(devicePixelRatio,[1,1.15,1.7][detail])*settings.resolution)
+    display.setPixelRatio(effective)
+    display.setSize(innerWidth,innerHeight,false)
+    display.shadowMap.enabled=settings.shadows
+    life.detail=city.quality=detail
+    city.force=true
+    camera.aspect=innerWidth/innerHeight
+    camera.updateProjectionMatrix()
+    lens.lastFov=0
+  }
+  function title(){
+    game.mode='menu'
+    game.walker=null
+    game.controlled=game.displaced=game.parked=game.ride=null
+    game.view='exterior'
+    game.key='12-0'
+    game.number=638
+    game.clock=21.51*3600
+    game.train={s:titleStart,speed:9.1,doors:0,doorSide:1,traction:.21,brake:0}
+    game.traffic=[]
+    game.rate=1
+    game.paused=false
+    titleTime=0
+    lens.free=null
+    lens.reset()
+    fleet.setRoute(game.key,game.number)
+    return game.pose
+  }
+  async function prepare(options,report=()=>{},all=false){
+    const gameMode=options.mode
+    let pos
+    if(gameMode==='menu')pos=title()
+    else if(gameMode==='walk')pos=options.point??stopPoint(routes[options.key],options.index??0)
+    else{
+      const r=routes[options.key]
+      pos=r.pose(options.s??r.stops[options.index??0].s)
+    }
+    await city.prepare(pos,report,all)
+    if(gameMode==='walk'&&!city.ground.spawn(pos.x,pos.z,options.point?51:7)){
+      throw Error('Pick a pavement or a park closer to the tram line.')
+    }
+    if(gameMode!=='menu')game.start(options)
+    lens.free=null
+    lens.reset()
+    fleet.setRoute(game.key,game.number)
+    lastMirror=false
+    frame(0,{})
+    await nextPaint()
+  }
+  function frame(dt,inputs){
+    const menu=game.mode==='menu'
+    const step=game.paused?0:dt
+    if(menu){
+      if(!settings.reduced){
+        titleTime=mod(titleTime+step,28)
+        game.train.s=titleStart+titleTime*8.15
+      }
+      game.clock=21.51*3600+titleTime
+    }else{
+      if(!game.paused&&!lens.free)game.advance(dt,inputs)
+      if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number)fleet.setRoute(game.key,game.number)
+    }
+    time+=step*game.rate
+    ctx={time,hour:mod(game.clock/3600,24),clock:game.clock,season:menu?'summer':settings.season,
+      weather:menu?'clouds':settings.weather,wind:settings.weather==='rain'?.86:.47,night:sky.u.night.value}
+    // Place the eye before the environment, then submit actors with current light.
+    if(!game.walking)fleet.player.pose(game.train.s,game.train,ctx)
+    lens.update(game,fleet,dt,settings,inputs,titleTime)
+    camera.getWorldDirection(forward)
+    ctx.night=sky.update(ctx,camera,forward)
+    city.update(camera,forward,ctx)
+    details.update(ctx)
+    track.update(camera,ctx)
+    fleet.update(game,ctx,camera,true)
+    life.update(game,ctx,camera,forward)
+    weatherFX(ctx,game)
+    const p=camera.position
+    const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
+    const mirror=settings.reflections&&wet
+    sky.reflect(camera,mirror,mirror&&(!lastMirror||tick%(settings.quality===2?2:3)===0||game.paused))
+    lastMirror=mirror
+    display.render(scene,camera)
+    tick++
+    if(!menu){
+      let close=null,distance=1e3
+      if(game.walking){
+        for(const v of fleet.visible)if(v.dist<distance*distance){close=v;distance=Math.sqrt(v.dist)}
+      }else distance=Math.hypot(game.pose.x-p.x,game.pose.z-p.z)
+      const t=game.walking?close?.entry:game.train
+      const route=close?.train.route??game.route
+      sound.update({...ctx,dt:step,view:game.walking?'walk':game.view==='cab'?'cab':
+        game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t?.traction||0,
+        brake:t?.brake||0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
+        bridge:!!(t&&route.bridgeAt(t.s)),walking:game.pace,distance,
+        volume:settings.volume,muted:settings.muted,watery:wet?.83:.04,city:p.x<670?.93:p.x>4100?.48:.23})
+    }
+  }
+  resize()
+  progress(.65)
+  await nextPaint()
+  await prepare({mode:'menu'},v=>progress(.65+v*.27))
+  progress(.97)
+  await nextPaint()
+  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,fleet,life,track,layers,forward,
+    lens,sound,frame,resize,prepare,title,gl,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+}
