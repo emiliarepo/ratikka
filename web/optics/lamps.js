@@ -1,0 +1,127 @@
+import * as T from 'three'
+
+// One instanced quad per visible pool. Recover local surface position from the
+// resolved scene depth. These lights neither add shadow passes nor introduce a
+// new shader variant every time the number of nearby lamps changes.
+const vertexShader=`
+  attribute vec4 centerView, colour;
+  varying vec4 source, emission;
+  uniform vec4 frustum;
+  void main(){
+    source=centerView;
+    emission=colour;
+    float z=-centerView.z;
+    vec2 p=centerView.xy/max(z,.1);
+    // Project the sphere conservatively from tangent bounds. The near
+    // hemisphere may intersect the eye when standing below a street lamp.
+    vec2 h=(abs(p)+1.)*centerView.w/max(z-centerView.w,.001);
+    vec2 a=clamp((p-h)/frustum.xy-frustum.zw,-1.,1.);
+    vec2 b=clamp((p+h)/frustum.xy-frustum.zw,-1.,1.);
+    gl_Position=vec4(mix(a,b,position.xy),0.,1.);
+  }`
+const fragmentShader=`
+  varying vec4 source, emission;
+  uniform sampler2D image, depthMap;
+  uniform vec2 pixel, clipRange;
+  uniform vec4 frustum;
+  uniform vec3 up;
+  uniform float wet;
+  void main(){
+    vec2 uv=gl_FragCoord.xy*pixel;
+    float depth=texture2D(depthMap,uv).r;
+    float z=clipRange.x/mix(1.,clipRange.x/clipRange.y,depth);
+    vec3 p=vec3((2.*uv-1.+frustum.zw)*frustum.xy,-1.)*z;
+    vec3 delta=source.xyz-p;
+    vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
+    float d=dot(delta,delta);
+    if(!(d<source.w*source.w))discard;
+    vec3 l=delta*inversesqrt(max(d,.00001));
+    float cone=smoothstep(-.2,.52,dot(l,up));
+    float cosine=max(dot(l,normal),.0);
+    float a=1.-d/(source.w*source.w);
+    vec3 base=texture2D(image,uv).rgb;
+    float fade=a*a*(.1+.90*cone);
+    float k=fade*emission.w/(3.5+d);
+    vec3 illum=k*(.016+min(base*1.38,vec3(.26)))*(.14+.86*cosine);
+    if(wet>.01){
+      float flatness=smoothstep(.72,.96,dot(normal,up));
+      vec3 halfVector=normalize(l-normalize(p));
+      // A long shallow lobe on damp ground and a smaller, brighter centre.
+      float spec=pow(max(0.,dot(halfVector,normal)),26.);
+      illum+=wet*flatness*k*spec*(.19+.57*spec*spec);
+    }
+    gl_FragColor=vec4(illum*emission.rgb,1.);
+  }`
+
+const COUNT=62
+export function localLights(renderer,camera,city,shared){
+  const map=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
+  const g=new T.InstancedBufferGeometry()
+  const centres=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
+  const colours=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
+  g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0,1,1,0],3))
+  g.setAttribute('centerView',centres)
+  g.setAttribute('colour',colours)
+  g.setIndex([0,1,2,2,1,3])
+  const up=new T.Vector3(),v=new T.Vector3()
+  const params={...shared,up:{value:up},wet:{value:0}}
+  const shader=new T.ShaderMaterial({uniforms:params,vertexShader,fragmentShader,
+    blending:T.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false})
+  const mesh=new T.Mesh(g,shader),screen=new T.Camera()
+  mesh.frustumCulled=false
+  const empty=new T.DataTexture(new Uint8Array(4),1,1)
+  empty.needsUpdate=true
+  shared.spill={value:empty}
+  let count=0
+  function send(x,y,z,reach,watt,r,g,b){
+    if(count===COUNT)return
+    v.set(x,y,z).applyMatrix4(camera.matrixWorldInverse)
+    const lengthSq=v.lengthSq()
+    if(v.z>reach||lengthSq>82**2)return
+    if(Math.abs(v.x)-reach>Math.max(0,reach-v.z)*shared.frustum.value.x*1.12)return
+    const weight=watt*(1-T.MathUtils.smoothstep(lengthSq,47**2,82**2))
+    if(weight<=.004)return
+    centres.setXYZW(count,v.x,v.y,v.z,reach)
+    colours.setXYZW(count,r,g,b,weight)
+    count++
+  }
+  function draw(ctx,w,h){
+    const wet=ctx.weather==='rain'?1:0
+    count=0
+    const glow=Math.max(ctx.night,wet*.94)
+    if(glow>.002&&city){
+      if(city.layers.landmarks.visible)for(const item of city.square)
+        if(item.group.visible&&item.lamps)for(const light of item.lamps){
+          const [x,y,z,range,power,r,g,b]=light
+          send(x,y,z,range,glow*power,r,g,b)
+        }
+      if(city.layers.objects.visible&&ctx.night>.005){
+        for(const row of city.active.values()){
+          const lamps=row.props?.userData.lamps
+          if(!lamps)continue
+          if((Math.abs(camera.position.x-row.tile.x-96)>180) ||
+             (Math.abs(camera.position.z-row.tile.z-96)>180))continue
+          for(const [x,y,z,range,watt,r,g,b] of lamps)send(x,y,z,range,watt*ctx.night,r,g,b)
+        }
+      }
+    }
+    shared.spill.value=count?map.texture:empty
+    if(!count)return
+    map.setSize(w,h)
+    centres.needsUpdate=colours.needsUpdate=true
+    g.instanceCount=count
+    up.set(0,1,0).transformDirection(camera.matrixWorldInverse)
+    params.wet.value=wet
+    renderer.setRenderTarget(map)
+    const old=renderer.getClearColor(vColor),alpha=renderer.getClearAlpha()
+    renderer.setClearColor(0,0)
+    try{
+      renderer.render(mesh,screen)
+    }finally{
+      renderer.setClearColor(old,alpha)
+    }
+  }
+  const vColor=new T.Color()
+  function dispose(){g.dispose();shader.dispose();map.dispose();empty.dispose()}
+  return {draw,dispose}
+}

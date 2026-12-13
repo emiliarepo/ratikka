@@ -5,7 +5,7 @@ import {SIZE,bytes} from '../core/spatial.js'
 // Material identities come from the compiler. These are colour swatches in sRGB,
 // not orthophotography. All procedural detail is in world metres across seams.
 const palette=[
-  0x889477,0x799456,0x4d704a,0x6a854d,0x978c83,0xd4ba8a,0xb7b3aa,0x66696e,
+  0x818e70,0x768956,0x4d704a,0x6a854d,0x978c83,0xd4ba8a,0xb7b3aa,0x66696e,
   0x995646,0xb8a790,0xbbafa4,0x998e85,0xc0b7ad,0x888684,0x957641,0x8c7661,
   0xb7aba0,0x8e837c,0xc8c3b9,0xa7a39a,0x786e62,0xa89176,0x807d79,
   0x92918e,0x808183,0x938f89
@@ -78,8 +78,8 @@ const fragment=`
       vec2 q=mat2(.998,.055,-.055,.998)*p;
       vec2 cell=q/size;
       cell.x+=.5*mod(floor(cell.y),2.);
-      float edge=stoneJoint(q,size,.009);
-      a=(.861+.267*rcHash(cell))*(1.-edge*.49);
+      float edge=stoneJoint(q,size,.012);
+      a=(.861+.267*rcHash(cell))*(1.-edge*.6);
       moisture=.22;
     }else if(id==11.||id==22.||id==13.||id==20.||id==17.){
       vec2 q=mat2(.998,.055,-.055,.998)*p;
@@ -90,9 +90,14 @@ const fragment=`
       moisture=.27;
     }else if(id==7.||id==8.||id==23.||id==24.){
       float filling=grain(p*.5+grain(p*1.63)*.2);
-      float stainline=1.-smoothstep(.003,.025,abs(filling-.32));
-      a=(.93+.09*filling)*(1.-.165*stainline);
-      albedo*=vec3(.99,1.,1.02);
+      float aa=max(fwidth(filling),.001);
+      float stainline=(1.-smoothstep(.003,.022+aa,abs(filling-.32)))/(1.+aa*27.);
+      // Rolled asphalt has aggregate and repaired edges rather than paver
+      // joints. Preserve the compiled colour and foot/cycle distinction.
+      float grit=mix(.85+.36*g,1.,smoothstep(.015,.056,max(fwidth(p.x),fwidth(p.y))));
+      float clumps=(.87+.28*speck)*(.9+.21*patina);
+      a=(.85+.22*filling)*mix(1.,grit*clumps,nearBlend)*(1.-.17*stainline);
+      albedo*=id==23.?vec3(1.09,1.05,1.):vec3(.99,1.,1.02);
       moisture=.67;
     }else if(id==25.){
       // A cast track bed gets broad aggregate mottling and a small paste sheen.

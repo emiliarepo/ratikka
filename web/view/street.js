@@ -84,12 +84,18 @@ export function streetScene(tile,level){
   if(level>1)return null
   const root=group('street '+tile.key)
   const props=new Batch(),lanterns=new Batch(),paint=new Batch()
+  const lamps=root.userData.lamps=[]
   const junctions=sideRails(tile,level)
   if(junctions)root.add(junctions)
   for(const [type,x,y,z,yaw,size,id] of tile.props){
     if(x>81.5&&x<94.5&&z> -165&&z< -150)continue // Vuorikatu lobby and stairs
     const p=linePose(x,y,z,yaw)
-    if(type==='light')light(p,props,lanterns,x<490&&z> -520)
+    if(type==='light'){
+      const classic=x<490&&z> -520
+      light(p,props,lanterns,classic)
+      lamps.push(classic?[x,y+5.04,z,9.7,64,1,.65,.34]:
+        [...xyz(p,1.035,7.89),15,123,1,.88,.68])
+    }
     else if(type==='signal')signal(p,props,lanterns)
     else if(type==='zebra')stripes(p,paint,size,tile)
     else if(level===0){

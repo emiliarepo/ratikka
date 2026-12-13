@@ -33,6 +33,13 @@ function material(map,level,uniforms,depth=false) {
           vec3 right = normalize(vec3(viewMatrix[0].x,0.,viewMatrix[2].x));
           transformed.xz = right.xz * (transformed.x + transformed.z);
         `:''}
+        ${level?`
+          // A rounded front across the two crossed planes or the far sprite.
+          // Project in view space so both planes agree along their join.
+          vec3 offset = mat3(modelViewMatrix) * (mat3(instanceMatrix) * transformed);
+          float height = length(instanceMatrix[1].xyz);
+          vNormal = vec3(offset.xy/height - .44*viewMatrix[1].xy, .32);
+        `:''}
       `)
     // Limit mip bleed from neighbouring cells on grazing cards in both passes.
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
@@ -43,7 +50,34 @@ function material(map,level,uniforms,depth=false) {
       // Mip filtering mixes the cutout with transparent black.
       ${depth?'':'diffuseColor.rgb /= max(.35, texel.a);'}
     `)
-    if(!depth) shader.fragmentShader=shader.fragmentShader
+    if(depth) return
+    shader.fragmentShader='uniform float floraBroadleaf;\n'+shader.fragmentShader
+      .replace('#include <lights_lambert_pars_fragment>',
+        ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;',`
+          // A thin, backlit spray passes some of the shadow-filtered sunlight.
+          // Exclude bark and bare deciduous sprays.
+          float through = saturate(-dot(directLight.direction, geometryViewDir));
+          // Cells 0..4 are birch, linden, pine, spruce and shrub.
+          float cell = floor(vMapUv.x*4.) + 4.*floor((1.-vMapUv.y)*4.) - ${level?'8.':'0.'};
+          float needles = step(2.,cell) * step(cell,3.);
+          float leaf = step(cell,4.) * max(needles, floraBroadleaf);
+          float scatter = leaf * through * through * (.19 + .56*dotNL);
+          vec3 irradiance = directLight.color * (dotNL + scatter*vec3(1.,.79,.37));
+        `))
+      .replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+          // Even in rain the brightest sky is toward the sun. Keep the
+          // directional component broad and let skylight reach the underside.
+          vec3 sun = directionalLights[0].direction;
+          float facing = dot(normal, sun);
+          float openSky = saturate(.47 + .56*facing + .28*dot(normal, viewMatrix[1].xyz));
+          vec3 sky = reflectedLight.indirectDiffuse;
+          float grey = dot(sky, vec3(.24,.62,.14));
+          reflectedLight.indirectDiffuse = mix(sky, vec3(grey), .39-.21*openSky)
+              * mix(vec3(.66,.72,.95), vec3(1.34,1.36,1.38), openSky);
+        #endif
+      `)
       .replace('#include <normal_fragment_begin>',
         ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;',''))
   }
@@ -54,7 +88,7 @@ export function createFlora() {
   let season='summer'
   const models=species.map((_,i)=>model(i))
   const map=paint(models,season)
-  const uniforms={floraTime:{value:0},floraWind:{value:1}}
+  const uniforms={floraTime:{value:0},floraWind:{value:1},floraBroadleaf:{value:1}}
   const materials=[0,1,2].map(level=>material(map,level,uniforms))
   const depth=material(map,0,uniforms,true)
   const shapes=[...models.map(geometry),distant(true),distant(false)]
@@ -84,8 +118,8 @@ export function createFlora() {
         const a=level===2?0:angle
         matrix.makeRotationY(a).scale({x:w,y:h,z:d}).setPosition(x,y,z)
         mesh.setMatrixAt(i,matrix)
-        const light=.82+r()*.34
-        tint.setRGB(light*(.81+r()*.51)+(level?id*2:0),light,light*(.88+r()*.44))
+        const light=.87+r()*.28
+        tint.setRGB(light*(.86+r()*.41)+(level?id*2:0),light,light*(.92+r()*.33))
         mesh.setColorAt(i,tint)
       })
       mesh.computeBoundingSphere()
@@ -106,6 +140,7 @@ export function createFlora() {
     if(Number.isFinite(wind)) uniforms.floraWind.value=wind
     if(next && next!==season) {
       paint(models,next,map)
+      uniforms.floraBroadleaf.value=next==='winter'?0:1
       season=next
     }
   }

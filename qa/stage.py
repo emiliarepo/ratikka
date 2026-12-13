@@ -65,10 +65,12 @@ INIT="""async()=>{
     ctx.night=sky.update(ctx,eye,forward)
     city.update(eye,forward,ctx)
     hook(ctx)
+    r.ctx=ctx
     const base=performance.now()
     for(let i=0;i<3;i++){
       sky.reflect(eye,xyz[0]>760&&xyz[0]<3900,true)
-      display.render(scene,eye)
+      if(r.draw)r.draw()
+      else display.render(scene,eye)
       await new Promise(requestAnimationFrame)
     }
     const now=performance.now()

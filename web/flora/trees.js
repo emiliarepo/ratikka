@@ -66,6 +66,8 @@ export function geometry(m,id) {
     color.push(s,s,s)
   }
   function quad(k) {index.push(k,k+1,k+2,k+2,k+1,k+3)}
+  // Use the same contact shade on both sides of each shared trunk ring.
+  const bark=y=>.21+.61*(1-Math.exp(-45*y))
   for(const [a,b,w,v,sides] of m.limbs) {
     // Shared horizontal rings leave no cracks at bends in the trunk.
     const axis=sides===8?up:b.clone().sub(a).normalize()
@@ -81,9 +83,28 @@ export function geometry(m,id) {
         if(v===0) index.push(k,k+1,k+2)
         else quad(k)
       }
-      vertex(a.clone().addScaledVector(n,w),n,cell,u,.97,a.y===0?.38:.77)
-      vertex(b.clone().addScaledVector(n,v),n,cell,u,.03,.87)
+      vertex(a.clone().addScaledVector(n,w),n,cell,u,.97,bark(a.y))
+      vertex(b.clone().addScaledVector(n,v),n,cell,u,.03,bark(b.y))
     }
+  }
+  // One rounded envelope per species plus a smaller lobe around each twig.
+  // Bake the falloff into the shared mesh, independent of wind and camera.
+  const centre=[.59,.57,.72,.44,.47][id]
+  function leaf(q,p,w,h,s,u,v) {
+    if(id>=5) {
+      const n=V(q.x,.17+q.y*.15,q.z).addScaledVector(q.clone().sub(p),.36)
+      vertex(q,n.normalize(),id,u,v,s)
+      return
+    }
+    const r=.5*m.width
+    const n=V(q.x/r,(q.y-centre)/(1-centre)+.25,q.z/r)
+    n.x+=1.05*(q.x-p.x)/w
+    n.y+=1.05*(q.y-p.y)/h
+    n.z+=1.05*(q.z-p.z)/w
+    // The centre of a dense spray has less open sky than the outer tips.
+    const openness=Math.min(1,(q.x*q.x+q.z*q.z)/(r*r)+q.y*q.y)
+    s*=.67+.42*openness
+    vertex(q,n.normalize(),id,u,v,s)
   }
   for(const {p,w,h,yaw,angle,tilt,shade} of m.cards) {
     const axis=radial(yaw,1,0)
@@ -99,10 +120,9 @@ export function geometry(m,id) {
       const q=p.clone().addScaledVector(right,x*w).addScaledVector(vertical,y*h)
       if(curved) q.addScaledVector(axis,-w*.18)
       if(id<5) q.y=Math.max(0,Math.min(1,q.y))
-      const n=V(q.x,.17+q.y*.15,q.z).addScaledVector(q.clone().sub(p),.36).normalize()
-      vertex(q,n,id,x*.94+.5,.5-y*.94,shade*(.88+.39*(q.y-p.y)/h))
+      leaf(q,p,w,h,shade*(.88+.39*(q.y-p.y)/h),x*.94+.5,.5-y*.94)
     }
-    if(curved) vertex(p,V(p.x,.17+p.y*.15,p.z).normalize(),id,.5,.5,shade*.96)
+    if(curved) leaf(p,p,w,h,shade*.96,.5,.5)
   }
   return buffers(position,normal,uv,color,index)
 }

@@ -48,10 +48,27 @@ SETUP="""async()=>{
   const actors=new Neighbours(city,routes,paths)
   scene.add(actors.group)
   Object.assign(r,{table,track,fleet})
+  // Use the same lighting materials as the game in both QA photos and native comparisons.
+  const {createRainlight}=await import('./rainlight/index.js')
+  const {createOptics}=await import('./optics/index.js')
+  const rainlight=createRainlight(display,scene,eye,city,r.sky,fleet)
+  const optics=createOptics(display,scene,eye,r.sky,city)
+  const {showers}=await import('./view/showers.js')
+  const rain=showers(scene)
+  display.info.autoReset=false
+  r.optics=optics
+  r.quality=1
+  r.draw=()=>{
+    display.info.reset()
+    rain(r.ctx,game)
+    rainlight.update(r.ctx,r.quality,true)
+    optics.render(r.ctx,r.quality)
+  }
   const raw=capture,rte=routes['12-0']
   const car={s:0,doors:0,doorSide:1,speed:8}
   const game={key:'12-0',clock:55750,mode:'drive',train:car,traffic:[],view:'exterior'}
   window.hook=ctx=>{
+    display.info.reset()
     ctx.clock=ctx.hour*3600
     game.clock=ctx.clock
     actors.update(game,ctx,eye,eye.getWorldDirection(new T.Vector3()))

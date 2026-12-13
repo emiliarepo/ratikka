@@ -22,7 +22,7 @@ function keepProgram(group,source){
 
 // Read through the normal worker. Never insert speculative tiles in the live
 // ground, change the stream origin or allow late reads to start new work.
-async function scenery(city,samples,programs){
+async function scenery(city,samples,programs,rainlight){
   const bases=[...hall,...security].map(([x,z])=>cellKey(x,z))
   const keys=new Set([...bases,'1_-4','4_-5','11_-4'])
   const tiles=new Map()
@@ -54,6 +54,7 @@ async function scenery(city,samples,programs){
       const tile=tiles.get(key)
       for(const row of tile.edgePixels?[tile,{...tile,edgePixels:null}]:[tile]){
         const mesh=city.terrain.create(row,2)
+        rainlight.terrain(mesh.material)
         keepProgram(programs,mesh.material)
         mesh.userData.dispose()
       }
@@ -74,16 +75,17 @@ async function surveys(display,city){
   }
 }
 
-export function createWarmup(display,scene,camera,city,settings){
+export function createWarmup(display,scene,camera,city,settings,rainlight){
   const programs=new T.Group()
   let menuDone=false,driveDone=false
   return async function warm(menu){
     if(document.hidden||(menu?menuDone:driveDone))return
+    rainlight.prepare()
     const samples=new T.Group()
     const desktop=!settings.touch&&settings.quality>0
     try{
       if(desktop){
-        if(!menuDone)await scenery(city,samples,programs)
+        if(!menuDone)await scenery(city,samples,programs,rainlight)
         if(!menu)await surveys(display,city)
       }
       if(document.hidden)return
@@ -94,6 +96,7 @@ export function createWarmup(display,scene,camera,city,settings){
         const target=mirror?new T.WebGLRenderTarget(1,1):null
         try{
           display.setRenderTarget(target)
+          if(mirror&&desktop&&!menu)rainlight.compile(programs,samples)
           display.compile(scene,camera)
           if(programs.children.length)display.compile(programs,camera,scene)
           if(samples.children.length)display.compile(samples,camera,scene)

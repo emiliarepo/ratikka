@@ -222,9 +222,10 @@ export class Pages{
         '<p class="explain">Pick the starting time and day when you plan a journey. The title scene always shows a summer evening.</p>'),
       display:select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High']],s.quality,'data-setting="quality"')+
         slider('resolution','Render scale',55,125,5,Math.round(s.resolution*100))+
-        toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Water reflections',s.reflections)+
+        toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Scene reflections',s.reflections)+
+        toggle('optics','Sun shafts and contact shadows',s.optics)+
         toggle('fps','Performance monitor',s.fps)+
-        '<p class="explain">Light, Balanced and High cap the output at 1.2, 2.1 and 4.4 megapixels respectively.</p>',
+        '<p class="explain">Light skips atmospheric effects. Balanced and High render up to 2.1 and 4.4 megapixels.</p>',
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
         toggle('invert','Invert vertical look',s.invert)+toggle('touch','Touch controls',s.touch)+

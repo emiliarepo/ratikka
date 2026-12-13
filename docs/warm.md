@@ -115,3 +115,9 @@ All terrain probes, browser errors and GL checks passed. These are intervals
 between application frame starts. They include scheduling and do not measure
 display scan-out. The earlier baseline includes some different geometry, so
 the change in worst gap cannot be attributed entirely to warmup.
+
+## Full lighting, 14 December
+
+With the atmospheric, wet material and foliage passes enabled, the first chase camera cut triggered a second compilation for the shadowless reflection scene. One 66.3 ms gap included 24 program operations and 63.2 ms of work in the main render. Warm the exterior materials under the reflection lights as well as the regular scene. The programme preparation runs during the illustrated transition.
+
+The next accelerated traversal at quality 2, 1440 × 900 on Apple M1 Max (Chromium, ANGLE Metal) returned 59.97 and 60.00 fps for outbound and inbound. The corresponding p95s were 17.4 and 17.3 ms. Both p99s were 17.6 ms. The longest inbound frame was 21.0 ms. One outbound gap of 95.2 ms occurred around 4,330 m. The probe recorded no cell commitment or new shader work there, and 4 ms of main render work. The previous cut did not stall. Isolate remaining gaps with a browser trace before assigning a cause. The tests accelerate the route to 60 m/s and vary camera modes. Vehicle dynamics and physical mobile heat limits require separate tests.

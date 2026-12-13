@@ -271,8 +271,10 @@ export function createTori(){
   b.add(root,paint(),'Tori · kioski ja katokset',true)
   glass.add(root,paint({transparent:true,forceSinglePass:true,opacity:.18,depthWrite:false}),'Tori · lasi')
   const lettering=sign.add(root)
-  return {group:root,
-    update(ctx){lettering.color.setScalar(.84+.25*(ctx.night??0))},
+  // Warm light leaking past the south and east service windows.
+  const lamps=[[-68.25,4.24,-124.9,6.7,26,1,.46,.135],[-65.85,4.27,-128.14,6.6,22,1,.46,.135]]
+  return {group:root,lamps,
+    update(ctx){lettering.color.setScalar(.93+.37*(ctx.night??0))},
     dispose(){
       sign.map.dispose()
       for(const child of root.children)child.material.dispose()
