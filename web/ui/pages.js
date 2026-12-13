@@ -304,12 +304,13 @@ function help(){
 function credits(){
   return top('RATIKKA','Helsinki tram simulator')+`<div class="scroll guide">
     <p>A journey through Helsinki on foot and by tram. This edition follows line 12 between Railway Square and Yliskylä. Other lines on the map are for orientation.</p>
+    <p><a class="data-link" target="_blank" rel="noopener" href="./data.html">Map sources, licences and data download ↗</a></p>
     <h3>City and landscape</h3>
     <p>City of Helsinki, Urban Environment Division. Building register, 3D city models, terrain, streets, trees and sea areas. CC BY 4.0. Geometry, colour and land cover adapted for real-time rendering.</p>
     <p>National Land Survey of Finland. Elevation model 2 m. CC BY 4.0.</p>
     <h3>Network and timetable</h3>
-    <p>HSL Helsinki Region Transport, public transport data, CC BY 4.0. Timetables are simulated from the week beginning 14 December 2026. Routes, dwell times and running times have been adjusted.</p>
-    <p>© OpenStreetMap contributors. Map data under the Open Database Licence. openstreetmap.org/copyright</p>
+    <p>© HSL 2026-12-12, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Timetables are simulated from the week beginning 14 December 2026. Routes, dwell times and running times have been adjusted.</p>
+    <p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Map data and adaptations available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database Licence 1.0</a>.</p>
     <h3>Typography and software</h3>
     <p>Finlandica and Manrope, SIL Open Font License 1.1. Three.js © Three.js authors, MIT licence.</p>
     <p>This independent simulation is unaffiliated with the transit operator. For real journeys use current HSL travel information.</p>

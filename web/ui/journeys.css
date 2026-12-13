@@ -145,3 +145,5 @@ kbd{font:570 14px/1.1 var(--title);text-align:center;display:inline-flex;align-i
 #page header:not(:has(.over)) .tool{top:50%;transform:translateY(-50%)}
 #page header:not(:has(.over)) h2{padding-right:43px}
 @media(min-height:791px){#page header:not(:has(.over)) .tool{margin-top:.45vh}}
+.guide a{color:var(--jade);text-underline-offset:3px}
+.guide .data-link{font-weight:690}

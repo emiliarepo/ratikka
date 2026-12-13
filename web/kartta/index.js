@@ -16,7 +16,7 @@ function scale(c,{k,h}){
     c.lineWidth=3;c.strokeStyle=paper;c.fillStyle=ink
     const text=halo?'strokeText':'fillText'
     c[text](label,0,-8)
-    c[text]('© OpenStreetMap · HSL',0,17)
+
     linePath(c,[[0,-3],[0,0],[metres*k,0],[metres*k,-3]])
     stroke(c,halo?paper:ink,halo?4:1.6)
   }
@@ -53,6 +53,14 @@ export function createMap(container,{meta,routes,network,onPick,onStop}){
   }
   const base=makeCanvas(),live=makeCanvas(),c=base.getContext('2d'),g=live.getContext('2d')
   live.tabIndex=0;live.setAttribute('aria-label','Raitiolinjojen kartta')
+  const credit=document.createElement('a')
+  credit.href='./data.html'
+  credit.target='_blank'
+  credit.rel='noopener'
+  credit.style.cssText='position:absolute;left:13px;bottom:5px;color:#102e32;background:#fffdf6de;padding:2px 4px;border-radius:4px;font:600 12px Finlandica,sans-serif;text-decoration:none'
+  credit.textContent='© OpenStreetMap contributors · HSL'
+  credit.setAttribute('aria-label','OpenStreetMap, HSL and municipal sources, licences and data downloads')
+  root.append(credit)
   container.append(root)
   const lines=networkLayer(network)
   let key='12-0',layer='12',shown=false,disposed=false,fitted=true,moving=false,dirty=true,frame=0
