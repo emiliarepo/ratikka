@@ -1,0 +1,140 @@
+import * as T from 'three'
+import {Batch,group,paint,xyz} from '../view/mesh.js'
+
+// Coordinates are metres along the original ring, N2000 elevation and finish.
+// Filter both the joints and the grain before they shrink below a pixel.
+function masonry(snow){
+  const mat=paint()
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.quaySnow=snow
+    shader.vertexShader='attribute vec3 quay; varying vec3 wall;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nwall=quay;')
+    shader.fragmentShader=`
+      varying vec3 wall;
+      uniform float quaySnow;
+      float fleck(vec2 p){
+        vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+        a+=dot(a,a.yzx+33.33);
+        return fract((a.x+a.y)*a.z);
+      }
+      float grain(vec2 p){
+        vec2 i=floor(p),u=fract(p);
+        u=u*u*(3.-2.*u);
+        return mix(mix(fleck(i),fleck(i+vec2(1,0)),u.x),
+                   mix(fleck(i+vec2(0,1)),fleck(i+1.),u.x),u.y);
+      }
+    `+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 p=wall.xy;
+      float footprint=max(.0001,length(fwidth(p)));
+      float stone=step(.5,wall.z), cap=step(1.5,wall.z);
+      vec2 span=mix(vec2(3.6,2.4),vec2(1.21,.43),stone);
+      span=mix(span,vec2(1.75,9.),cap);
+      vec2 cell=p/span;
+      cell.x+=.5*mod(floor(cell.y),2.)*stone;
+      vec2 edge=(.5-abs(fract(cell)-.5))*span;
+      float joint=min(edge.x,edge.y+cap);
+      float seam=(1.-smoothstep(.004,.012+footprint*.45,joint))*(1.-smoothstep(.018,.15,footprint));
+      float tint=fleck(floor(cell))-.5;
+      float stain=grain(p*vec2(2.7,.48));
+      float chips=grain(p*68.)-.5;
+      float dry=smoothstep(.22,.74,p.y+.14*(stain-.5));
+      diffuseColor.rgb*=1.+tint*mix(.16,.33,stone)+.22*(stain-.5)
+          +chips*.38*(1.-smoothstep(.008,.045,footprint))-.53*seam;
+      diffuseColor.rgb*=mix(vec3(.32,.39,.33),vec3(1.),dry);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.76,.81),cap*quaySnow*.66);
+    `)
+  }
+  return mat
+}
+
+function at([x,y,z,nx,nz],offset,h){
+  return [x+nx*offset,y+h,z+nz*offset]
+}
+
+function finish(batch,uv,a,b,kind,level){
+  const strip=(o,h,r,k,color,style=2)=>{
+    const A=at(a,o,h),B=at(b,o,h),C=at(b,r,k),D=at(a,r,k)
+    batch.quad(A,B,C,D,color)
+    uv.push(a[5],A[1],style,b[5],B[1],style,b[5],C[1],style,a[5],D[1],style)
+  }
+  // Projecting foundation covers the small facets where the 1 m terrain
+  // grid crosses the surveyed edge. Coping straddles the original line.
+  const foot=p=>Math.max(.26,p[1]*.54)
+  const stone=kind?0x95817b:0x9c988e
+  const footing=(x,h,r,k,color)=>{
+    const A=at(a,x,h(a)-a[1]),B=at(b,x,h(b)-b[1]),C=at(b,r,k(b)-b[1]),D=at(a,r,k(a)-a[1])
+    batch.quad(A,B,C,D,color)
+    uv.push(a[5],A[1],kind,b[5],B[1],kind,b[5],C[1],kind,a[5],D[1],kind)
+  }
+  footing(.33,p=>p[1]-.215,.33,foot,stone)
+  footing(.33,foot,.64,p=>foot(p)-.19,kind?0x756660:0x797871)
+  footing(.64,p=>foot(p)-.19,.67,()=>-.32,0x64645f)
+  if(level<2){
+    strip(.33,-.215,.42,-.19,0x514c48)
+    strip(.42,-.19,.42,-.032,0xafa59b)
+    strip(.42,-.032,.39,0,0xd4cdc1)
+  }else strip(.33,-.215,.39,0,0xaea59a)
+  strip(.39,0,-.57,0,0xbfb5aa)
+  strip(-.57,0,-.61,-.085,0x91857e)
+  strip(-.61,-.085,-1.62,-.13,0x9b948b)
+  strip(-1.62,-.13,-1.62,-Math.max(a[1],b[1])-.2,0x726960)
+}
+
+function fixture(batch,p,kind){
+  const steel=0x9babae, iron=0x383c3c
+  if(kind==='rescue_ladder'){
+    for(const s of [-.235,.235]){
+      batch.beam(xyz(p,.805,-p.y,s),xyz(p,.805,.21,s),.047,.047,steel)
+      batch.beam(xyz(p,.805,.21,s),xyz(p,.19,.21,s),.047,.047,steel)
+      batch.beam(xyz(p,.19,.21,s),xyz(p,.19,0,s),.047,.047,steel)
+    }
+    for(let y=-.12;y>-p.y;y-=.29)
+      batch.beam(xyz(p,.805,y,-.235),xyz(p,.805,y,.235),.038,.038,steel)
+  }else if(kind==='life_ring'){
+    batch.axis(p,-.41,.655,0,.068,1.31,.068,iron)
+    batch.axis(p,-.41,.026,0,.2,.052,.2,iron)
+    batch.axis(p,-.395,1.22,0,.14,.05,.47,steel)
+    const ring=i=>xyz(p,-.29,1.05+.31*Math.sin(i*Math.PI/12),.31*Math.cos(i*Math.PI/12))
+    for(let i=0;i<24;i++)batch.beam(ring(i),ring(i+1),.108,.108,i%6===1?0xfff1cf:0xf54b18)
+  }else if(kind==='bollard'){
+    batch.axis(p,-.31,.035,0,.38,.07,.45,iron)
+    batch.post(xyz(p,-.31,.07),.134,.25,iron,.109)
+    batch.axis(p,-.31,.32,0,.28,.09,.43,iron)
+  }
+}
+
+export function createQuays(){
+  const snow={value:0},wall=masonry(snow),metal=paint()
+  function makeTile(tile,level){
+    if(!tile.quays?.length)return null
+    const root=group('Quays'),body=new Batch(),details=new Batch(),uv=[]
+    for(const [,kind,a,b,rail,items] of tile.quays){
+      finish(body,uv,a,b,kind,level)
+      if(level===2)continue
+      if(rail){
+        for(const y of [.48,1.04])details.beam(at(a,-.2,y),at(b,-.2,y),.052,.052,0x3e4748)
+        details.beam(at(a,-.2,0),at(a,-.2,1.04),.064,.064,0x444c4e)
+        if(!level){
+          const n=Math.ceil((b[5]-a[5])/.16)
+          for(let j=1;j<n;j++){
+            const t=j/n,v=a.map((x,i)=>x+(b[i]-x)*t)
+            details.beam(at(v,-.2,.11),at(v,-.2,1.02),.019,.019,0x4c5455)
+          }
+          details.beam(at(a,-.2,.11),at(b,-.2,.11),.037,.037,0x444c4e)
+        }
+      }
+      for(const [,type,u] of items){
+        const [x,y,z]=a.map((v,i)=>v+(b[i]-v)*u)
+        const d=Math.hypot(b[0]-a[0],b[2]-a[2])
+        fixture(details,{x,y,z,tx:(b[0]-a[0])/d,tz:(b[2]-a[2])/d},type)
+      }
+    }
+    const mesh=body.add(root,wall,'Waterfront masonry')
+    mesh.geometry.setAttribute('quay',new T.Float32BufferAttribute(uv,3))
+    details.add(root,metal,'Quay fittings',level===0)
+    return root
+  }
+  return {makeTile,update({season}){snow.value=season==='winter'?1:0},
+    dispose(){wall.dispose();metal.dispose()}}
+}

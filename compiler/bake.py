@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 from . import yliopisto
+from .quays import make_quays
 import shutil
 import sys
 import time
@@ -138,6 +139,8 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     raw=dict(version=VERSION,i=i,k=k,factor=factor,h=centimetres(terrain),ground=encode(surface),
              blocked=encode(obstacles),buildings=built,plants=plants,props=space.props[i,k],
              paths=space.walks[i,k],roads=space.cars[i,k],rails=rails[i,k])
+    if (i,k) in space.quays:
+        raw['quays']=space.quays[i,k]
     cell=f'{i}_{k}'
     raw.update(compile_edges(space,i,k,factor,surface))
     # Compact centimetres relative to the cell origin. A sparse distant stand
@@ -172,6 +175,8 @@ def build(limit=None):
     spaces=Space(city)
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)
+    spaces.quays=make_quays(spaces)
+    info('Quay cells',len(spaces.quays))
     rails=local_lines(city)
     info('Built form',city.counts['mesh'],city.counts['extrusion'])
     crowns={}
