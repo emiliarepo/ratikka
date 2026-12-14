@@ -236,3 +236,4 @@ __pycache__/
 /native/metal/motion.js
 /native/metal/freeze.js
 /native/matka/pack.js
+/native/matka/prepare.js
