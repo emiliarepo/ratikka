@@ -1,0 +1,89 @@
+import json
+
+import numpy as np
+import pytest
+import rasterio
+import shapely as sh
+from shapely.geometry import mapping, shape
+
+from sources.extent.build import (CACHE, OUT, bounds, buildings, coverage, digest, terrain, water)
+
+
+def test_negative_tiles_share_exact_edges():
+    assert bounds((-42,-39,39,13)) == (25488936,6670504,25504488,6680488)
+    west = bounds((-2,-1,-1,0))
+    east = bounds((-1,-1,0,0))
+    assert west[2] == east[0] == 25496808
+    assert east[1:] == (6673000,25497000,6673192)
+    with pytest.raises(ValueError):
+        bounds((-1,-1,-1,1))
+
+
+def test_off_route_cells_distinguish_missing_roads_from_missing_city():
+    city = sh.box(*bounds((-2,-1,-1,0)))
+    road = sh.LineString([(25496812,6673010),(25496900,6673010)])
+    left,right,empty = coverage((-2,-1,1,0),city,dict(roads=[road],streets=[]))
+    assert left == dict(x=-2,z=-1,municipal_m2=36864,roads=0,streets=0)
+    assert right == dict(x=-1,z=-1,municipal_m2=0,roads=1,streets=0)
+    assert empty == dict(x=0,z=-1,municipal_m2=0,roads=0,streets=0)
+
+
+def test_missing_registry_keeps_osm_footprints_without_inventing_heights():
+    city = sh.box(0,0,10,10)
+    school = sh.box(-30,0,-10,10)
+    shed = sh.box(-60,0,-55,5)
+    result = buildings(dict(features=[]),city,[
+        [('hsy1',school,dict(floors=2))],
+        [('w3',school.buffer(.1),{}),('w5',shed,{})]])
+    assert [f['id'] for f in result['features']] == ['hsy1','w5']
+    assert result['features'][1]['properties'] == dict(source_id='w5',mesh_count=0)
+
+
+def test_coast_crossing_city_edge_preserves_island_and_water_seam():
+    area = sh.box(-10,-10,10,10)
+    city = sh.box(0,-10,10,10)
+    old = sh.box(0,-10,10,0)
+    coast = [sh.LineString([(-12,0),(12,0)]),sh.LineString(
+        [(-8,-8),(-6,-8),(-6,-6),(-8,-6),(-8,-8)])]
+    result = water(area,city,coast,[],dict(features=[dict(geometry=mapping(old))]))
+    extension = shape(result['features'][1]['geometry'])
+    assert extension.intersection(old).area == 0
+    assert old.union(extension).equals(sh.box(-10,-10,10,0).difference(sh.box(-8,-8,-6,-6)))
+
+
+def test_terrain_retains_zeroes_and_rejects_uncovered_pixels(tmp_path):
+    city = tmp_path/'city.tif'
+    with rasterio.open(city,'w',driver='GTiff',width=2,height=2,count=1,dtype='float32',
+                       crs=3879,transform=rasterio.transform.from_origin(1,3,1,1),nodata=-9999) as dst:
+        dst.write(np.array([[0,1],[2,3]],dtype='float32'),1)
+    result = terrain(sh.box(1,1,3,3),[],city,tmp_path/'ok')
+    assert result == {'1':4,'2':0,'10':0}
+    with rasterio.open(tmp_path/'ok/terrain.tif') as src:
+        assert src.read(1).tolist() == [[0,1],[2,3]]
+    with pytest.raises(ValueError,match='Missing elevation'):
+        terrain(sh.box(0,1,3,3),[],city,tmp_path/'gap')
+
+
+@pytest.mark.skipif(not (OUT/'manifest.json').exists(),reason='Run sources/extent/build.py first')
+def test_real_assembly():
+    manifest = json.loads((OUT/'manifest.json').read_bytes())
+    for name,sha in manifest['outputs'].items():
+        assert digest(OUT/name) == sha
+    rows = json.loads((OUT/'coverage.json').read_bytes())
+    x,z,right,bottom = manifest['tiles']
+    assert len(rows) == (right-x)*(bottom-z)
+    assert any(r['municipal_m2']==0 and r['buildings'] and r['roads'] for r in rows)
+    assert any(r['water'] and not r['roads'] for r in rows)
+    if manifest['tiles'] != [-42,-39,39,13]:
+        return
+    assert manifest['pixels']['10'] == 0
+    by_cell = {(r['x'],r['z']):r for r in rows}
+    assert by_cell[-40,-10]['buildings'] == 8
+    assert by_cell[0,-35]['roads'] == 26
+    assert by_cell[-30,-20]['water'] and not by_cell[-30,-20]['roads']
+    routes = CACHE/'hsl/lines.json'
+    if routes.exists():
+        shapes = json.loads(routes.read_bytes())['routes']
+        with rasterio.open(OUT/'helsinki/raw/coverage.tif') as mask:
+            for direction in ('15-0','15-1'):
+                assert {int(v[0]) for v in mask.sample(shapes[direction]['points'])} == {1,2}
