@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import date
 import json
 from pathlib import Path
-from . import haakon, niemi, yliopisto, karhupuisto, meilahti
+from . import steps, haakon, niemi, yliopisto, karhupuisto, meilahti
 from .quays import make_quays
 import sys
 import time
@@ -147,6 +147,7 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
              for a,y,b,h,species,seed,*_ in plants if h>4 and (seed%3 or _)]
     if trees:
         crowns[cell] = encode(np.array(trees,dtype='<i2'))
+    steps.attach(raw)
     pack(OUT/'tiles'/f'{cell}.rc',raw)
     return dict(key=cell,buildings=len(built),plants=len(plants),
                 bytes=(OUT/'tiles'/f'{cell}.rc').stat().st_size,factor=factor)

@@ -93,15 +93,34 @@ def triangle_height(a,b,c,d,u,v):
     return np.where(u+v<=1,a+(b-a)*u+(c-a)*v,d+(c-d)*(1-u)+(b-d)*(1-v))
 
 
-def protected(city, shape):
+def adjacent_paving(way, shape, footprint):
+    """A surveyed plaza boundary can touch the wall without crossing the floor."""
+    if (footprint is None or way.get('area') != 'yes' or way.get('highway') != 'pedestrian'
+            or way.get('covered') not in (None, 'no') or not way.g.is_ring):
+        return False
+    paving = sh.Polygon(way.g)
+    if not paving.is_valid or paving.is_empty:
+        return False
+    # Compare local interiors. Other entrances can be recessed into another
+    # part of a building while the assessed side remains continuously solid.
+    inside = footprint.buffer(-.05)
+    if shape.geom_type == 'LineString':
+        inside = inside.intersection(shape.buffer(.35))
+    return not inside.is_empty and paving.disjoint(inside)
+
+
+def protected(city, shape, footprint=None, *, separate_doors=False):
     if city.bridges.touches(shape,2) or city.crossings.touches(shape,2):
         return True
-    if any(n.get('entrance') or n.get('barrier')=='gate' for n in city.nodes.near(shape,.65)):
+    if any(n.get('barrier')=='gate' or (n.get('entrance') and not separate_doors)
+           for n in city.nodes.near(shape,.65)):
         return True
     for way in city.ways.near(shape,.65):
         if (way.get('bridge') not in (None,'no') or way.get('tunnel') not in (None,'no')
                 or way.get('cutting') not in (None,'no') or way.get('railway')
-                or way.get('highway') or way.get('indoor') or way.get('entrance')):
+                or way.get('indoor') or way.get('entrance')):
+            return True
+        if way.get('highway') and not adjacent_paving(way, shape, footprint):
             return True
     return False
 
@@ -148,7 +167,7 @@ def _kultavene(city, f, packed, origin):
     world = _KULTAVENE_EDGES*.01
     lines = sh.linestrings(world)
     if (not sh.covers(f.g.boundary.buffer(.35),lines).all()
-            or any(protected(city,line) for line in lines)):
+            or any(protected(city,line,f.g) for line in lines)):
         return
     points,owner = trace(world)
     delta = world[:,1]-world[:,0]
@@ -176,6 +195,9 @@ def fit(city, f, b, origin):
         return 0
     kind = '<i4' if b.get('wide') else '<i2'
     packed = np.frombuffer(b64decode(b['tri']),kind).reshape(-1,3,3)
+    if f.id == 'b877864':
+        from .saari_base import support
+        return support(city, f, b, packed, origin)
     if f.id=='b877865' and b['ratu']==71004 and b['base']==6.41:
         faces = _kultavene(city,f,packed,origin)
         if faces is None:
@@ -197,7 +219,7 @@ def fit(city, f, b, origin):
     if (grade.min()<35 or gap.max()>165 or gap.min() < -360
             or -40 < gap.max() < 2):
         return 0
-    if (city.land.in_water(points).any() or protected(city,f.g)
+    if (city.land.in_water(points).any() or protected(city,f.g,f.g,separate_doors=gap.max()>=2)
             or not sh.covers(f.g.boundary.buffer(.35),sh.linestrings(world)).all()):
         return 0
     # Sample the exterior too. A cut immediately outside a facade is
@@ -205,12 +227,12 @@ def fit(city, f, b, origin):
     delta = world[:,1]-world[:,0]
     normal = delta[:,[1,0]]*[1,-1]/np.linalg.norm(delta,axis=1)[:,None]
     outside = elevation(city.land.h, points+normal[owner])
-    if outside is None or not np.all(abs(outside-grade)<=65):
+    if outside is None or not np.all(np.isfinite(outside)) or np.any(grade-outside>65):
         return 0
     # The renderer uses base to place the plinth and the storey grid. Keep
     # every physical vertex in place. Re-anchor only uniformly buried walls.
     if gap.max()<=-40:
-        if (gap.min()>=-220 and np.ptp(gap)<=105 and b['top']-b['base']>=10
+        if (gap.min()>=-220 and np.ptp(gap)<=105 and np.all(outside-grade<=65) and b['top']-b['base']>=10
                 and b['kind'] not in ('small','works','civic','timber')):
             b['base'] = round((base+min(125,grade.min()-base-6))*.01,2)
             city.counts['buriedPlinths'] += 1
@@ -224,6 +246,13 @@ def fit(city, f, b, origin):
     depth = np.zeros(len(edges))
     np.maximum.at(depth,owner,gap)
     take = depth>=2
+    # Omit whole edges near doors. The verified continuous lowest slab
+    # still blocks the other sides, even if an entrance is set back.
+    doors = [node.g for node in city.nodes.near(f.g,1.) if node.get('entrance')]
+    if doors:
+        take &= sh.distance(sh.linestrings(world),sh.union_all(doors)) > .65
+    if not take.any():
+        return 0
     faces = panels(edges[take],base,depth[take])
     b['tri'] = b64encode(np.concatenate((packed,faces.astype(kind))).tobytes()).decode('ascii')
     city.counts['supportedPlinths'] += 1

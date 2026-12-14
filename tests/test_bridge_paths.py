@@ -76,7 +76,7 @@ def test_paved_but_shifted_narrow_or_bent():
 def test_other_level_or_ordinary_asphalt_does_not_prove_a_cycle_connection():
     from qa.bridge_alignment import verify_levels
     result = dict(status='aligned',way='bridge',kind='cycle',end='entry',side=1)
-    trace = dict(status='connected',way='bridge',lane='cycle',end=0,centre=9,
+    trace = dict(status='connected',way='bridge',lane='cycle',end=0,centre=9,lateral=9,width=.7,radius=.32,
                  to=dict(kind='asphalt cycleway'),**{'from':dict(kind='cycle',source='bridge')})
     assert verify_levels(result,[])['status']=='unjudged'
     assert verify_levels(result,[trace])['status']=='aligned'
@@ -84,3 +84,19 @@ def test_other_level_or_ordinary_asphalt_does_not_prove_a_cycle_connection():
     assert verify_levels(result,[trace])['status']=='landing-mismatch'
     trace['to']=dict(kind='asphalt cycleway',source='other-bridge')
     assert verify_levels(result,[trace])['status']=='landing-mismatch'
+
+
+def test_bridge_centre_cannot_clear_an_untested_shoulder():
+    from qa.bridge_alignment import verify_levels
+    result = dict(status='aligned',way='bridge',kind='walk',end='exit',side=-1)
+    def trace(x):
+        return dict(status='connected',way='bridge',lane='walk',end=1,centre=-9,
+                    lateral=-9+x,width=3.1,radius=.32,to=dict(kind='pavement'),
+                    **{'from':dict(kind='walk',source='bridge')})
+    complete = [trace(x) for x in (-1.2,-.6,0,.6,1.2)]
+    assert verify_levels(result,complete[::-1])['walks']==5
+    for incomplete in ([trace(0)],complete[1:],complete[:-1],complete[::2],
+                       complete+[trace(.6)],complete+[trace(1.3)]):
+        assert verify_levels(result,incomplete)['reason']=='incomplete width coverage'
+    complete[0]['to'] = dict(kind='lawn')
+    assert verify_levels(result,complete)['status']=='landing-mismatch'
