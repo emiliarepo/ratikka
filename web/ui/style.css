@@ -84,7 +84,7 @@ body[data-mode="menu"] #world{cursor:default}
 #title-motion{border-radius:50%;border:1px solid #fff8;width:36px;height:36px;font-size:13px}
 #title-motion:hover{background:#fff3}
 #recovery{position:fixed;inset:0;z-index:25;background:var(--petrol);color:var(--ivory);font:500 24px var(--title);display:grid;place-content:center;justify-items:center;gap:14px}
-#retry{padding:10px 24px;min-height:48px;color:var(--ink);background:var(--amber);border-radius:8px;font-size:18px}
+#retry{padding:10px 24px;min-height:48px;color:#102e32;background:var(--amber);border-radius:8px;font-size:18px}
 #load{background:#0b2529;overflow:hidden;pointer-events:auto;transition:opacity .42s ease-in;z-index:15;--inset:max(var(--safe-l),5.2vw)}
 #load.out{opacity:0;pointer-events:none}
 #load:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#061e24b8,transparent 21%),radial-gradient(ellipse at 2% 2%,#09253254,transparent 40%);pointer-events:none}

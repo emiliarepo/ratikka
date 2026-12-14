@@ -28,7 +28,7 @@ export interface MapMark extends Location {dir?:{key:string;line:string}; entry?
 interface Train {x:number;y:number;p:Pose;t:ActiveRun}
 export type CityMap=ReturnType<typeof createMap>
 
-const gold='#ffcd4c'
+const gold='#ffcd4c',marker='#102e32',rim='#fffdf6'
 
 function scale(c:CanvasRenderingContext2D,{k,h}:Projection){
   const {ink,paper}=mapColours()
@@ -49,11 +49,10 @@ function scale(c:CanvasRenderingContext2D,{k,h}:Projection){
 }
 
 function train(c:CanvasRenderingContext2D,x:number,y:number,p:Pose,k:number){
-  const {ink,paper}=mapColours()
   c.save();c.translate(x,y);c.rotate(Math.atan2(p.tz,p.tx))
   const w=clamp(34*k,13,94),h=clamp(3*k,7,10)
   c.beginPath();c.roundRect(-w/2,-h/2,w,h,h/2)
-  stroke(c,paper,3);c.fillStyle=ink;c.fill()
+  stroke(c,rim,3);c.fillStyle=marker;c.fill()
   c.beginPath();c.arc(w/2-h/2,0,h*.26,0,Math.PI*2);c.fillStyle=gold;c.fill()
   c.restore()
 }
@@ -235,7 +234,6 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     scale(c,view)
   }
   function draw(){
-    const {ink,paper}=mapColours()
     frame=0
     const {w,h,k}=view
     if(!shown||!w||!h)return
@@ -248,8 +246,8 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     const selected=selection?.index==null?selection:routes[selection.key||key]?.stops[selection.index]??selection
     if(selected&&Number.isFinite(selected.x)){
       const [x,y]=screen(selected.x,selected.z)
-      dot(g,x,y,13,'#ffcd4c55',ink,1.2);dot(g,x,y,8,gold,paper,2)
-      dot(g,x,y,3,ink)
+      dot(g,x,y,13,'#ffcd4c55',marker,1.2);dot(g,x,y,8,gold,rim,2)
+      dot(g,x,y,3,marker)
     }
     const pos=player&&screen(player.x,player.z)
     trains=[]
@@ -266,7 +264,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     }
     if(pos&&player){
       g.save();g.translate(...pos);g.rotate(Math.atan2(player.tx,-player.tz))
-      dot(g,0,0,21,'#00705525');dot(g,0,0,14,ink,paper,2)
+      dot(g,0,0,21,'#00705525');dot(g,0,0,14,marker,rim,2)
       linePath(g,[[0,-10],[7,8],[0,5],[-7,8]])
       g.closePath();g.fillStyle=gold;g.fill();g.restore()
     }

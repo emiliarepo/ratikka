@@ -89,6 +89,24 @@ def check(page, url, folder):
     page.locator('#load').wait_for(state='hidden')
     page.wait_for_function("ratikka.playing&&ratikka.game.key==='12-0'")
     shot('ride')
+    assert page.locator('#retry').evaluate("el=>getComputedStyle(el).color")=='rgb(16, 46, 50)'
+    page.keyboard.press('KeyP')
+    page.locator('#page [data-do=map]').click()
+    page.locator('#atlas canvas').first.wait_for()
+    shot('live-map')
+    markers = page.evaluate("""() => {
+      const live = document.querySelectorAll('#atlas canvas')[1]
+      const p = live.getContext('2d').getImageData(0,0,live.width,live.height).data
+      let gold=0,ink=0
+      for (let i=0;i<p.length;i+=4) {
+        if (p[i+3]!==255) continue
+        if (p[i]===255 && p[i+1]===205 && p[i+2]===76) gold++
+        if (p[i]===16 && p[i+1]===46 && p[i+2]===50) ink++
+      }
+      return {gold,ink}
+    }""")
+    assert markers['gold'] and markers['ink'], markers
+    close()
     page.keyboard.press('KeyP')
     page.locator('#page [data-do=seats]').click()
     shot('seats')
