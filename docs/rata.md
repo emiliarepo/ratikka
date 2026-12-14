@@ -6,7 +6,7 @@ Local prototype, 14 December 2026. The requested scenery joins the 19 terminal r
 
 Call `compiler.rata.prepare(city)` after `pasilansilta.prepare` and `yard.prepare`, before Space and before sampling secondary road or tram geometry. Export `city.rata` as `paths.rata`. A missing Pasila returns null and leaves no blockers. Add `city.rata_blocks` to ground occupancy. Use `city.rata_outline` for scenery suppression on rail beds. The outline leaves holes for roads below tracks. Preserve the upper railway through those holes and avoid duplicate generic structures on w205152112, w205152114, w581960522, w220224297 and w16109649.
 
-Import `createRata` from [the renderer](../web/rata/index.js). Attach the returned group if present and call `update(ctx,eye)` with a world-space camera position. Ask `surface(x,z,y)` before generic occupancy for the Linnunlaulu footbridge and north platform extensions. It returns null elsewhere. Retain the host's lower road surfaces, tile keys and Pasilansilta queries. Detach and dispose at unload.
+Import `createRata` from [the renderer](../src/rata/index.ts). Attach the returned group if present and call `update(ctx,eye)` with a world-space camera position. Ask `surface(x,z,y)` before generic occupancy for the Linnunlaulu footbridge and north platform extensions. It returns null elsewhere. Retain the host's lower road surfaces, tile keys and Pasilansilta queries. Detach and dispose at unload.
 
 ## Sources and interpretation
 
