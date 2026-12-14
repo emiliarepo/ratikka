@@ -227,3 +227,5 @@ __pycache__/
 /tests/browser-expressions.test.mjs
 /cinema/camera.js
 /native/metal/motion.js
+/native/metal/freeze.js
+/native/matka/pack.js
