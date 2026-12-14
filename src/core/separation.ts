@@ -9,7 +9,10 @@ export interface Car {
   speed?: number
   parked?: boolean
 }
-export type RoadRoom = (t:Car & {flip?:boolean},dir?:number)=>number
+export interface RoadRoom {
+  (t:Car & {flip?:boolean},dir?:number):number
+  recovery?:false|((car:Car)=>void)
+}
 export type Projection = (a: Car,b: Car,direction: number)=>number
 export interface TrafficEntry extends ActiveRun {
   run: DutyRun
@@ -131,15 +134,15 @@ class RoadHold {
   direction=0
   start=0
   elapsed=0
-  allow(car:Car,dir:number,dt:number,rail:number,road:number,wantsMotion:boolean){
-    if(rail<=.05||!wantsMotion||this.direction!==dir||this.key!==car.key||
+  allow(car:Car,dir:number,dt:number,rail:number,road:number,wantsMotion:boolean,recovery:RoadRoom['recovery']){
+    if(recovery===false||rail<=.05||!wantsMotion||this.direction!==dir||this.key!==car.key||
         (car.s-this.start)*dir<-.05||(car.s-this.start)*dir>26||road>2){
       this.direction=dir
       this.key=car.key
       this.elapsed=0
       this.start=car.s
     }
-    if(!wantsMotion||road>2||rail<=.05)return false
+    if(recovery===false||!wantsMotion||road>2||rail<=.05)return false
     if(this.elapsed>=roadTimeout)return true
     if(road>.1||road>=rail||Math.abs(car.speed??0)>.08||Math.abs(car.s-this.start)>.6){
       this.elapsed=0
@@ -147,7 +150,9 @@ class RoadHold {
       return false
     }
     this.elapsed+=dt
-    return this.elapsed>=roadTimeout
+    if(this.elapsed<roadTimeout)return false
+    recovery?.(car)
+    return true
   }
 }
 const cabHolds=new WeakMap<DrivingCab,RoadHold>()
@@ -164,7 +169,7 @@ export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: read
     let hold=cabHolds.get(cab)
     if(!hold)cabHolds.set(cab,hold=new RoadHold())
     const move=(input.power??0)>0&&!input.brake&&!input.emergency&&!cab.open&&!cab.doors&&!cab.interlock
-    creep=hold.allow(car,dir,dt,rail,road,move)
+    creep=hold.allow(car,dir,dt,rail,road,move,roadRoom?.recovery)
   }else cabHolds.delete(cab)
   const room=creep?rail:Math.min(rail,road)
   const limit=cab.s+dir*room
@@ -376,7 +381,7 @@ export class Separation{
           if(!hold)this.roadHolds.set(e.uid,hold=new RoadHold())
           const local=e.local??(time-dt-e.offset)
           const moving=e.stop<0&&!e.run.layover||this.table.charts[e.key].sample(e.run,local+dt).s>e.s+1e-10
-          if(hold.allow(e,1,dt,rail,road,moving)){
+          if(hold.allow(e,1,dt,rail,road,moving,roadRoom?.recovery)){
             // Invert the normal braking envelope for a walking-speed release.
             available=Math.min(rail,creepSpeed**2/2+e.speed*dt)
           }

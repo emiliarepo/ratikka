@@ -188,3 +188,34 @@ Players still report stalled journeys. Rebuild how vehicles claim crossings, mer
 - Extend [journey replays](../qa/road-ride.mjs) to all 30 playable directions with appropriate service days, multiple start times and 15 and 60 Hz steps. Keep the 17:32 Nihti, Karhupuisto, Hakaniemi and Havis Amanda approaches from the original departures. Exercise both driving and scheduled rides. Log the duty, time, position, blocked actor IDs and who is waiting for whom.
 - Require every scheduled stop in order, actual progress between stops, no contacts, teleports or disappearing nearby vehicles and zero emergency passes on normal fixtures. Separate scheduled dwell, intentional braking and tram spacing from road stalls. Set a maximum permitted wait for each scenario and fail the replay on timeout.
 - Retain [road-only recovery](separation.md#road-queue-recovery) for unavoidable blocks. Test it separately with a deliberately blocked lane. Verify it preserves tram spacing, doors and braking. Count every activation even if the journey completes.
+
+## Release city replays
+
+Build with `npm run build`. Run each command separately on the same local city.
+Omit the rate to step at both 15 and 60 Hz. Omit `--full` for the shorter
+approaches described above or the first two legs of other routes.
+
+```sh
+node qa/road-ride.mjs web/city 3-1 15 --full --no-recovery
+node qa/road-ride.mjs web/city 13-0 15 --drive
+node qa/road-ride.mjs web/city all --full --time=17:32 --time=07:30
+```
+
+The test selects the first service day of each line and books the next
+departure. The cab test uses power, brake and door controls at the requested
+time. It checks each open-door visit within 6.5 m of the physical berth,
+including a change of route at a shared terminal. A normal run fails on
+any road recovery, including another tram in the session. `--no-recovery`
+disables that release for every tram. The timeout remains 45 simulated
+seconds, or 15 around Havis Amanda. Each summary counts time with doors
+moving or open, braking in motion, waits with road clearance below 10 cm
+and other holds. Inspect the nearby tram list on a long wait for rail
+spacing. CPU time covers the replay loop including validation and tile reads.
+
+On the local 30-direction city at `326df46`, the 17:32 booking at Kuusitie
+gave the 17:33 departure. At 15 Hz the car on way 38026874 and the car on
+128932289 stopped together just beyond Karhupuisto. Both continued to request
+power. Without recovery the duty clock stayed at 64117.31 s at 3963.50 m.
+With recovery the tram touched road actor 12000621 at 3974.75 m. The
+Messukeskus booking reached Olympia, but a separate line 4 duty needed
+recovery at 1136.50 m. The full Nihti ride finished without a release.
