@@ -1,6 +1,6 @@
 import {type Matrix4, Vector3} from 'three'
 
-type Role = 'grower' | 'sprinter' | 'traveller'
+type Role = 'grower' | 'sprinter' | 'traveller' | 'ferry' | 'lamp' | 'poster'
 interface Scene {
   code:string
   along:number
@@ -17,7 +17,18 @@ export const northern:Scene[] = [
   {code:'H0664',along:-24,from:5,to:23,spacing:1,cast:[['traveller',.12,.52]]}
 ]
 
+// One cast per physical site, including both through-service platforms.
+export const southern:Scene[] = [
+  {code:'H0435',along:-9.4,from:7,to:22,spacing:1.58,cast:[['ferry',0,0],['ferry',0,0],['ferry',0,0]]},
+  {code:'H0255',along:-18.5,from:9,to:21,spacing:1,cast:[['lamp',.09,.57]]},
+  {code:'H0614',along:7.32,from:8,to:20,spacing:1.37,cast:[['poster',.04,-.48],['poster',.15,.62]]}
+]
+
+export const adultScale=(i:number)=>1+i%3*.023
+
 export function clearance(role:string,walking:boolean){
+  if(role==='ferry'||role==='lamp')return walking?1.32:1.14
+  if(role==='poster')return walking?1.06:.84
   if(role==='traveller')return walking?1:.93
   if(role==='visitor'&&walking)return 1
   return walking?.76:.56
@@ -27,10 +38,11 @@ export function clearance(role:string,walking:boolean){
 const hubGrip={reach:.53,bend:.98,yaw:.44}
 export function wardrobe(role:string,season:string){
   const grower=role==='grower', traveller=role==='traveller', cyclist=role==='sprinter'
+  const lamp=role==='lamp'
   return {
     traveller, grower, grip:cyclist?hubGrip:undefined,
-    scarf:(grower||traveller||cyclist)&&season==='winter',
-    coat:grower?0x277865:traveller?0x6a4079:undefined,
+    scarf:(grower||traveller||cyclist||lamp||role==='ferry')&&season==='winter',
+    coat:grower?0x277865:traveller?0x6a4079:lamp?0x146866:undefined,
     pitch:traveller?.30:grower?-.13:undefined
   }
 }
@@ -40,11 +52,12 @@ type Solid = (color:number,x:number,y:number,z:number,w:number,h:number,d:number
 interface Kit {
   box:Solid
   ball:Solid
-  rod:(color:number,a:Vector3,b:Vector3,r:number)=>void
+  rod:(color:number,a:Vector3,b:Vector3,r:number,r2?:number,n?:number)=>void
+  loft:(color:number,rows:number[][],n?:number)=>void
 }
-type Instance = (parent:Matrix4,color?:number,x?:number,y?:number,z?:number,
+export type Instance = (parent:Matrix4,color?:number,x?:number,y?:number,z?:number,
                  rx?:number,ry?:number,rz?:number,sx?:number,sy?:number,sz?:number)=>void
-type Part = (count:number,build:(kit:Kit)=>void)=>Instance
+export type Part = (count:number,build:(kit:Kit)=>void)=>Instance
 const ink=0x202739, white=0xffffff, sun=0xffbd19, spruce=0x14614d
 const sides=[-1,1]
 
