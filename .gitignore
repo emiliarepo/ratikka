@@ -419,3 +419,9 @@ __pycache__/
 /tests/halli.test.mjs
 /tests/itavayla.test.mjs
 /tests/redi.test.mjs
+
+/native/desktop/main.cjs
+/native/desktop/shell.cjs
+/native/desktop/smoke.cjs
+
+/tests/desktop-shell.test.mjs

@@ -60,6 +60,37 @@ def policy(html):
             hashed(imports) + "; script-src-attr 'unsafe-hashes' " + hashed(b'location.reload()'))
 
 
+DESKTOP_NAMES = ('main', 'shell', 'smoke')
+DESKTOP_SOURCES = tuple(name + '.cts' for name in DESKTOP_NAMES) + ('electron.d.ts',)
+
+
+def desktop_modules(commit):
+    # Read the launchers from the same selected revision as the browser payload.
+    git = SITE['git']
+    directory = 'tooling/native/desktop/'
+    sources = set(git('ls-tree', '-r', '--name-only', commit, directory).decode().splitlines())
+    if not sources:
+        return {name + '.cjs': git('show', commit + ':native/desktop/' + name + '.cjs')
+                for name in DESKTOP_NAMES}
+    check(sources == {directory + name for name in DESKTOP_SOURCES}, 'desktop launcher sources')
+    check(not git('ls-tree', '--name-only', commit,
+                  *(f'native/desktop/{name}.cjs' for name in DESKTOP_NAMES)),
+          'duplicate desktop launcher sources')
+    version = json.loads(git('show', commit + ':package.json'))['devDependencies']['typescript']
+    modules = ROOT / 'node_modules'
+    tool = modules / 'typescript'
+    check(json.loads((tool / 'package.json').read_bytes())['version'] == version, 'TypeScript version')
+    with tempfile.TemporaryDirectory() as working:
+        base = Path(working)
+        for name in DESKTOP_SOURCES:
+            (base / name).write_bytes(git('show', commit + ':' + directory + name))
+        subprocess.run(['node', str(tool / 'bin' / 'tsc'), '--strict', '--noEmitOnError',
+                        '--target', 'ES2023', '--module', 'NodeNext', '--lib', 'ES2023,DOM',
+                        '--typeRoots', str(modules / '@types'), '--types', 'node', *DESKTOP_SOURCES],
+                       cwd=base, check=True)
+        return {name + '.cjs': (base / (name + '.cjs')).read_bytes() for name in DESKTOP_NAMES}
+
+
 def assemble(revision):
     git = SITE['git']
     commit = git('rev-parse', '--verify', '--end-of-options', revision+'^{commit}').decode().strip()
@@ -122,8 +153,9 @@ def assemble(revision):
     manifest = dict(commit=commit, policy=policy(assets['index.html']),
                     files={k:digest(v) for k,v in assets.items()})
     app = {'web/'+k:v for k,v in assets.items()}
+    launchers = desktop_modules(commit)
     for name in ('main.cjs', 'shell.cjs'):
-        app[name] = (HERE / name).read_bytes()
+        app[name] = launchers[name]
     app['assets.json'] = json.dumps(manifest, indent=2).encode()
     app['package.json'] = json.dumps(dict(name='ratikka', productName='RATIKKA',
                                           version='0.0.0', main='main.cjs')).encode()
@@ -177,8 +209,11 @@ def smoke(app):
             path = base / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
+        test_runner = base / 'smoke.cjs'
+        commit = json.loads(app['assets.json'])['commit']
+        test_runner.write_bytes(desktop_modules(commit)['smoke.cjs'])
         subprocess.run([base / 'Electron.app/Contents/MacOS/Electron',
-                        '--user-data-dir='+str(base/'profile'), HERE/'smoke.cjs', base],
+                        '--user-data-dir='+str(base/'profile'), test_runner, base],
                        check=True, timeout=120, cwd=OUT,
                        env={k:v for k,v in os.environ.items() if k not in ('ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS')})
 
