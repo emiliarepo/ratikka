@@ -1,6 +1,15 @@
 import * as T from 'three'
 import {edgeGLSL} from '../edges/index.js'
-import {SIZE,bytes} from '../core/spatial.js'
+import {SIZE,bytes,type Tile} from '../core/spatial.js'
+
+type HeightField=Pick<Tile,'x'|'z'|'h'>
+type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']}
+type Bounds={bounds:readonly [number,number,number,number]}
+type Horizon={step:number; h:string; ground:string}
+type Uniforms=Record<string,T.IUniform<unknown>>
+type TerrainLevel=0|1|2
+type TerrainMesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+type Patch={sample:HeightField; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null}
 
 // Material identities come from the compiler. These are colour swatches in sRGB,
 // not orthophotography. All procedural detail is in world metres across seams.
@@ -10,8 +19,8 @@ const palette=[
   0xb7aba0,0x8e837c,0xc8c3b9,0xa7a39a,0x786e62,0xa89176,0x807d79,
   0x92918e,0x808183,0x938f89
 ]
-const indices=new Map()
-function arrayTexture(data,w,h,format=T.RedFormat){
+const indices=new Map<string,Uint16Array<ArrayBuffer>|Uint32Array<ArrayBuffer>>()
+function arrayTexture(data:Uint8Array<ArrayBuffer>,w:number,h:number,format:T.PixelFormat=T.RedFormat){
   const map=new T.DataTexture(data,w,h,format)
   map.needsUpdate=true
   return map
@@ -140,7 +149,7 @@ const farFragment=`
   diffuseColor.rgb=base*(.78+grain(worldPos.xz*.08)*.36);
 `
 
-function surface(shared,tile,mask=null,extent=null){
+function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,extent:T.Vector2|null=null){
   const far=!!mask
   const mat=new T.MeshLambertMaterial({side:T.FrontSide})
   const map=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)
@@ -163,7 +172,7 @@ function surface(shared,tile,mask=null,extent=null){
   return mat
 }
 
-function geometry(tile,step,nx=192/step,nz=nx,far=false,col=0,row=0){
+function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0,row=0){
   const width=nx+1,height=nz+1
   const count=width*height
   const end=SIZE/step,limitX=far?nx:end,limitZ=far?nz:end
@@ -207,7 +216,7 @@ function geometry(tile,step,nx=192/step,nz=nx,far=false,col=0,row=0){
     for(let e=0;e<4;e++){
       if(!edges[e])continue
       const start=count+skirt++*width
-      let prev
+      let prev=0
       for(let i=0;i<=nx;i++){
         const j=[i,nx+i*width,count-i-1,(nx-i)*width][e]
         const a=start+i
@@ -232,7 +241,7 @@ function geometry(tile,step,nx=192/step,nz=nx,far=false,col=0,row=0){
   return g
 }
 
-export function terrainKit(meta,horizon,weather){
+export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms}){
   const [x,z,x1,z1]=meta.bounds
   const nx=(x1-x)/horizon.step,nz=(z1-z)/horizon.step
   const ints=new Uint8Array(32*4)
@@ -243,14 +252,15 @@ export function terrainKit(meta,horizon,weather){
   const shared={...weather.u,rcTint:{value:arrayTexture(ints,32,1,T.RGBAFormat)},autumn:{value:0}}
   // Don't bind the optional reflection as a material input for ordinary terrain.
   const maskW=(x1-x)/SIZE,maskH=(z1-z)/SIZE
-  const mask=arrayTexture(new Uint8Array(maskW*maskH),maskW,maskH)
+  const maskData=new Uint8Array(maskW*maskH)
+  const mask=arrayTexture(maskData,maskW,maskH)
   const data={x,z,h:bytes(horizon.h,Int16Array),ground:bytes(horizon.ground),dim:nx+1,height:nz+1,factor:1}
   // A single continuous mesh defeats frustum culling for the 8 km extent.
   // Partition it on identical grid corners, excluding entirely submerged slabs.
   const distant=new T.Group()
   const distantMat=surface(shared,data,mask,new T.Vector2(x1-x,z1-z))
   distant.name='Maa • far'
-  const stride=72,step=horizon.step,patches=[]
+  const stride=72,step=horizon.step,patches:Patch[]=[]
   for(let col=0;col<nx;col+=stride)for(let row=0;row<nz;row+=stride){
     const dx=Math.min(nx-col,stride),dz=Math.min(nz-row,stride)
     const h=new Int16Array((dx+1)*(dz+1))
@@ -260,12 +270,12 @@ export function terrainKit(meta,horizon,weather){
     }
     if(!h.some(t=>t>=18))continue
     const sample={x:x+col*step,z:z+row*step,h}
-    const origin=[sample.x+dx*step*.5,sample.z+dz*step*.5]
+    const origin:[number,number]=[sample.x+dx*step*.5,sample.z+dz*step*.5]
     patches.push({sample,origin,dx,dz,mesh:null})
   }
   // Keep the 16-bit heights for recovery and return trips. Expand only
   // nearby patches, with a margin on either side of the original cutoff.
-  function cull(x,z,radius){
+  function cull(x:number,z:number,radius:number){
     const limit=radius+410
     for(const patch of patches){
       const {sample,origin,dx,dz}=patch
@@ -285,32 +295,31 @@ export function terrainKit(meta,horizon,weather){
     }
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile,level,mobile=false,material=surface(shared,tile)){
+  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'>,level:TerrainLevel,mobile=false,material=surface(shared,tile)){
     // Only the two dense grids benefit from finer culling. Each patch has
     // independent buffers so its first upload waits until it enters the view.
     const step=[1,2,4][level],parts=mobile?[3,2,1][level]:1
     const span=SIZE/step/parts
-    function patch(col,row){
+    function patch(col:number,row:number){
       const mesh=new T.Mesh(geometry(tile,step,span,span,false,col,row),material)
       mesh.receiveShadow=true
       return mesh
     }
-    const field=parts===1?patch(0,0):new T.Group()
-    if(parts>1){
-      field.material=material
+    const field=parts===1?patch(0,0):Object.assign(new T.Group(),{material})
+    if(field instanceof T.Group){
       for(let j=0;j<parts;j++)for(let i=0;i<parts;i++)field.add(patch(i*span,j*span))
     }
     field.name='maa '+tile.key
-    field.userData.dispose=keepMaterial=>{
-      if(parts===1)field.geometry.dispose()
-      else for(const child of field.children)child.geometry.dispose()
+    field.userData.dispose=(keepMaterial?:boolean)=>{
+      if(field instanceof T.Mesh)field.geometry.dispose()
+      else for(const child of field.children)if(child instanceof T.Mesh)child.geometry.dispose()
       if(!keepMaterial)material.userData.dispose()
     }
     return field
   }
-  function mark(tile,value){
+  function mark(tile:Pick<Tile,'i'|'k'>,value:boolean){
     const i=tile.i-x/SIZE,k=tile.k-z/SIZE
-    mask.image.data[i+k*maskW]=value?255:0
+    maskData[i+k*maskW]=value?255:0
     mask.needsUpdate=true
   }
   return {distant,create,mark,shared,cull}
