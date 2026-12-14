@@ -52,7 +52,7 @@ export function distantCity(data,weather,flora,swatch,metal){
   for(const [key,items] of Object.entries(data.skyline)){
     const row=record(key)
     const batches=new Map()
-    for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour] of items){
+    for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide] of items){
       if(builtSites.has(id))continue
       const model=replacements.get(id)
       if(!batches.has(model))batches.set(model,{pos:[],rgb:[]})
@@ -60,7 +60,7 @@ export function distantCity(data,weather,flora,swatch,metal){
       const info={id,kind,seed:seed||0,facade,floors,base,top,colour}
       const wall=swatch(info),roof=metal(info)
       if(raw){
-        const src=bytes(raw,Int16Array)
+        const src=bytes(raw,wide?Int32Array:Int16Array)
         for(let i=0;i<src.length;i+=9){
           const a=src[i+3]-src[i],b=src[i+4]-src[i+1],c=src[i+5]-src[i+2]
           const d=src[i+6]-src[i],e=src[i+7]-src[i+1],f=src[i+8]-src[i+2]

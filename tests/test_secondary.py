@@ -36,7 +36,7 @@ def test_layered_approaches():
         west,metro = paths['metrosilta']
         assert west['way']=='w1069674561' and metro['way']=='w731943690'
         assert set(metro['members'])=={'w18382894','w35467086','w17549805','w35467087'}
-        assert not any(set(metro['members']).intersection(c['members']) for c in models.values())
+        assert not any(set(metro['members']).intersection(c.get('members', [c['way']])) for c in models.values())
         rows = np.array(metro['rows'])
         landing = metro['landing']
         # One continuous raised double track from the station to Kulosaari.

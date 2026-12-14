@@ -94,6 +94,9 @@ class Land:
         self.bridges = bridge_sections(*self.routes[:2])
         from . import north
         north.register(self)
+        if '2-0' in {r.key for r in self.routes}:
+            from .korkeus import register
+            register(self.bridges,{r.key:r for r in self.routes[6:]},self.routes[:6])
         self.adjust()
 
     def height(self,xy):

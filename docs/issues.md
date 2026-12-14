@@ -2,7 +2,7 @@
 
 ## Map and movement
 
-- Lines 11, 12 and 13 are playable in both directions. The rest of the atlas is for orientation. The [northern route guide](northbound.md) records current geometry, timetable and junction checks.
+- Lines 2, 3, 11, 12 and 13 are playable in both directions. The rest of the atlas is for orientation. The [northern route guide](northbound.md) records current geometry, timetable and junction checks.
 - Service times use one GTFS week. Segment timing, acceleration, gradients and speed limits include approximations. Reversing uses the same physical track and a restricted speed. Turnback for a new trip selects the opposite running path.
 - [The grade audit](landings.md) tracks remaining outliers. Check the changing Nihti shoreline, recent fill, crossing materials, and multi-level approaches such as Fabianinkatu and Pengerkatu in the field.
 - Off-route walking stops at unloaded cells, unsuitable surfaces and mapped obstructions. Collision is a height and occupancy model. Small street furniture, moving people and trams do not all block the player.

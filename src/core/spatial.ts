@@ -1,6 +1,8 @@
 import {readJunatie,surface as junatieSurface,type Junatie} from '../junatie/surface.js'
+import {kallioSurface} from '../landmarks/kallio/ground.js'
+import {tuomiokirkkoSurface} from '../landmarks/tuomiokirkko/ground.js'
 import {teatteriSurface} from '../landmarks/teatteri/ground.js'
-import {occupied,sweep,maxStep} from './walls.js'
+import {occupied,sweep,maxStep,radius} from './walls.js'
 import {indexMesh} from './triangles.js'
 import {yliopistoSurface,type WalkPoint} from './vuorikatu.js'
 import {decodeEdges,decodeBase64} from '../edges/index.js'
@@ -15,7 +17,8 @@ export const cellDistance=(x:number,z:number,i:number,k:number)=>Math.hypot(Math
 
 export function bytes(s:string,Type?:Uint8ArrayConstructor):Uint8Array<ArrayBuffer>
 export function bytes(s:string,Type:Int16ArrayConstructor):Int16Array<ArrayBuffer>
-export function bytes(s:string,Type:Uint8ArrayConstructor|Int16ArrayConstructor=Uint8Array){
+export function bytes(s:string,Type:Int32ArrayConstructor):Int32Array<ArrayBuffer>
+export function bytes(s:string,Type:Uint8ArrayConstructor|Int16ArrayConstructor|Int32ArrayConstructor=Uint8Array){
   const u=decodeBase64(s)
   if(u.byteLength%Type.BYTES_PER_ELEMENT)throw Error('Incomplete RC sample')
   return Type===Uint8Array?u:new Type(u.buffer,u.byteOffset,u.byteLength/Type.BYTES_PER_ELEMENT)
@@ -26,7 +29,8 @@ type Plant = [x:number,y:number,z:number,height:number,kind:string,seed:number,i
 export interface Building extends Record<string,unknown> {
   id:string
   rings:Polygon[]
-  tri:Int16Array<ArrayBuffer>
+  tri:Int16Array<ArrayBuffer>|Int32Array<ArrayBuffer>
+  wide?:boolean
 }
 export interface Tile extends WallTile, Record<string,unknown> {
   version:1
@@ -63,7 +67,8 @@ function plant(row:unknown):row is Plant {
 // Decode in place. Renderer-only fields stay unknown until their own readers inspect them.
 function decodeBuilding(b:unknown):b is Building {
   if(!record(b)||typeof b.id!=='string'||!list(b.rings)||!b.rings.every(polygon)||typeof b.tri!=='string')return false
-  const tri=bytes(b.tri,Int16Array)
+  if(b.wide!==undefined&&typeof b.wide!=='boolean')return false
+  const tri=b.wide?bytes(b.tri,Int32Array):bytes(b.tri,Int16Array)
   if(tri.length%9)return false
   b.tri=tri
   return true
@@ -103,7 +108,14 @@ export function localSurface(tile:Pick<Tile,"key"|"h"|"ground"|"blocked"|"dim"|"
 
 // Deck and platform hit tests use the same irregular swept samples as the meshes.
 // The spatial index keeps walking O(nearby sections) even on the 1.2 km bridge.
-export const platformHeight=(s:number,length:number)=>.27-.285*(1-clamp(Math.min(s,length-s)/2.3,0,1))
+// Short kerbs are centred on the Valmet openings (outer jambs span
+// 24.97 m). Keep a continuous run down to street level even at H0813.
+export const platformRamp=(length:number)=>clamp((length-24.97)/2,.6,2.3)
+export const platformHeight=(s:number,length:number)=>.27-.285*(1-clamp(Math.min(s,length-s)/platformRamp(length),0,1))
+
+// One post between the centre and forward vestibules, inside the rear kerb.
+export const stopPostAlong=2.65
+export const stopPostInset=.33
 export function offset(p:readonly number[],side=0,rise=0):[number,number,number]{
   return [p[0]-p[4]*side,p[1]+rise,p[2]+p[3]*side]
 }
@@ -127,7 +139,7 @@ export interface Bridge {
   points:Sample[]; pylon?:number
 }
 export interface Platform {
-  track:string; code?:string; side:number; width:number; start:number; end:number
+  track:string; code?:string; s?:number; side:number; width:number; start:number; end:number
   points:Sample[]
 }
 export interface Crossing extends Mesh {
@@ -172,7 +184,7 @@ function bridge(value:unknown):value is Bridge {
 }
 function platform(value:unknown):value is Platform {
   return record(value)&&typeof value.track==='string'&&value.track.length>0&&
-    (value.code===undefined||typeof value.code==='string')&&finite(value.side)&&
+    (value.code===undefined||typeof value.code==='string')&&finite(value.side)&&(value.s===undefined||finite(value.s))&&
     width(value.width)&&finite(value.start)&&finite(value.end)&&samples(value.points)
 }
 function rim(value:unknown):value is number[][] {
@@ -273,7 +285,9 @@ export class Levels{
       if(platform){
         const q=lateral*obj.side
         if(q<1.35 || q>1.35+obj.width)continue
-        level={y:platformHeight(s,length),blocked:false,kind:'platform',id:16}
+        const blocked=obj.width<2&&obj.s!==undefined&&
+          (s+obj.start-obj.s-stopPostAlong)**2+(q-1.35-obj.width+stopPostInset)**2<(radius+.047)**2
+        level={y:platformHeight(s,length),blocked,kind:'platform',id:16}
       }else{
         if(!this.section)throw Error("Bridge section required")
         level=this.section(obj,s,lateral)
@@ -311,6 +325,7 @@ export class Ground{
   declare redi?:Barrier
   readonly junatie?:Junatie
   declare halli?:FlatBarrier
+  declare southBlocks?: (x:number,z:number,y:number)=>boolean
   constructor(meta:unknown,paths:unknown,section?:Section){
     if(!groundMeta(meta))throw Error('Bad RC ground metadata')
     this.meta=meta
@@ -330,11 +345,12 @@ export class Ground{
     if(!tile)return {x,z,y:-2,id:255,blocked:true,missing:this.keys.has(key),tile:key,kind:'water'}
     const p=localSurface(tile,x,z)
     if(tile.walls)p.blocked=occupied(tile,x,z)
-    if(this.halli?.blocks(x,z)||this.terminus?.blocks(x,z)||
+    if(this.southBlocks?.(x,z,p.y)||this.halli?.blocks(x,z)||this.terminus?.blocks(x,z)||
       this.redi?.blocks(x,z,p.y)||this.tripla?.blocks(x,z,p.y))p.blocked=true
     if(this.meta.sea===undefined||!this.meta.materials)throw Error('Missing RC ground materials')
     const wet=p.y<this.meta.sea+.048||p.id===255
-    return teatteriSurface(yliopistoSurface({...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked}))
+    const street=teatteriSurface(yliopistoSurface({...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked}))
+    return kallioSurface(tuomiokirkkoSurface(street))
   }
   // Map probes require an exact move. Only steering may slide on contact.
   move(p:Position,dx:number,dz:number,slide=false){

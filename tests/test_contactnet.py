@@ -63,8 +63,7 @@ def test_combined_city():
     plan = paths['contactNetwork']
     rows = plan['rows']
     assert len({r['id'] for r in rows})==len(rows)
-    tracks = {k:Track(paths['routes'][k]) for k in ('12-0','12-1','13-0','13-1','11-0','11-1')
-              if k in paths['routes']}
+    tracks = {k:Track(r) for k,r in paths['routes'].items()}
     partition(tracks)
     for field,key in [('s','12-0'),('reverse','12-1')]:
         tracks[key].sites = [r[field] for r in paths['contact'] if r[field] is not None]

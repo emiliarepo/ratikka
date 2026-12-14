@@ -9,6 +9,6 @@ export interface Passenger extends Position {
 }
 export function createLife():{
   group:Group
-  update(frame:{time:number,season?:string,night:number,people:Passenger[],cars:[]}):void
+  update(frame:{eye?:Position,time:number,season?:string,night:number,people:Passenger[],cars:[]}):void
   dispose():void
 }

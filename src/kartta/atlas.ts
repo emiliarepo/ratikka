@@ -1,0 +1,206 @@
+import {record,list,finite} from '../core/rc.js'
+import {bounds,path,samples,context,type Bounds,type XY,type MapMeta,type Viewport} from './data.js'
+import {asset,file} from '../core/files.js'
+
+type Street=[string,number,number,number,number]
+type Bucket={path:Path2D;l:number;r:number;t:number;b:number}
+type Prepared=Awaited<ReturnType<typeof prepare>>
+interface Frame extends Viewport {dpr:number}
+interface AtlasData {
+  bounds:Bounds
+  sea:XY[][]
+  layers:Record<string,[number,XY[],string|null][]>
+  names:[number,string,number,number,string][]
+  relief:{bounds:Bounds;png:string}
+  platforms:{points:number[][];width:number}[]
+}
+
+export function assertAtlas(raw:unknown):asserts raw is AtlasData{
+  if(!record(raw)||raw.version!==1||!bounds(raw.bounds)||!record(raw.layers)||
+     !record(raw.relief)||!bounds(raw.relief.bounds)||typeof raw.relief.png!=='string'||!raw.relief.png||
+     !list(raw.sea)||!list(raw.names)||!list(raw.platforms))throw Error('Invalid map atlas')
+  for(const key of ['green','street','main','lane','rail','buildings','water','bridge']){
+    if(!list(raw.layers[key]))throw Error('Missing layer '+key)
+  }
+  for(const [key,ways] of Object.entries(raw.layers)){
+    if(key in Object.prototype||!list(ways))throw Error('Invalid layer '+key)
+    for(const way of ways){
+      if(!list(way)||!finite(way[0])||!path(way[1])||!(way[2]===null||typeof way[2]==='string'))
+        throw Error('Invalid way in '+key)
+    }
+  }
+  for(const ring of raw.sea)if(!path(ring)||ring.length<3)throw Error('Invalid sea ring')
+  for(const n of raw.names){
+    if(!list(n)||!finite(n[0])||typeof n[1]!=='string'||!finite(n[2])||!finite(n[3])||typeof n[4]!=='string')
+      throw Error('Invalid place label')
+  }
+  for(const p of raw.platforms){
+    if(!record(p)||!finite(p.width)||p.width<=0||!samples(p.points))throw Error('Invalid map platform')
+  }
+}
+
+const land='#f5f1e7', sea='#b3d9dc'
+const inside=(b:Bounds,x:number,z:number)=>x>=b[0]&&z>=b[1]&&x<=b[2]&&z<=b[3]
+
+function add(path:Path2D,points:XY[]){
+  path.moveTo(...points[0])
+  for(let i=1;i<points.length;i++)path.lineTo(...points[i])
+}
+
+// Group paths by neighbourhood, retaining the actual extents of long ways.
+async function prepare({layers,sea:rings,names,bounds,relief,platforms}:AtlasData){
+  const water=new Path2D(), groups:Record<string,Bucket[]>={}, streets:Street[]=[]
+  for(const ring of rings){add(water,ring);water.closePath()}
+  for(const [kind,ways] of Object.entries(layers)){
+    const buckets=new Map<number,Bucket>()
+    for(const [,points,name] of ways){
+      const [x,z]=points[0],id=Math.floor(x/512)*1000+Math.floor(z/512)
+      let g=buckets.get(id)
+      if(!g){g={path:new Path2D(),l:x,r:x,t:z,b:z};buckets.set(id,g)}
+      add(g.path,points)
+      let best=0,anchor:Street|undefined
+      for(let i=0;i<points.length;i++){
+        const [u,v]=points[i]
+        g.l=Math.min(g.l,u);g.r=Math.max(g.r,u);g.t=Math.min(g.t,v);g.b=Math.max(g.b,v)
+        if(i&&name){
+          const [a,b]=points[i-1], length=Math.hypot(u-a,v-b)
+          if(length>best){
+            best=length
+            anchor=[name,(u+a)/2,(b+v)/2,Math.atan((v-b)/(u-a)),length]
+          }
+        }
+      }
+      if(best>38&&anchor)streets.push(anchor)
+    }
+    groups[kind]=[...buckets.values()]
+  }
+  streets.sort((a,b)=>b[4]-a[4])
+  const image=new Image()
+  image.src='data:image/png;base64,'+relief.png
+  await image.decode()
+  return {groups,water,names,streets,bounds,relief:{image,bounds:relief.bounds},platforms}
+}
+
+function draw(c:CanvasRenderingContext2D,{groups,water,bounds,relief,platforms}:Prepared,x:number,z:number,k:number,w:number,h:number){
+  c.save()
+  c.translate(w/2-x*k,h/2-z*k)
+  c.scale(k,k)
+  const [l,t,r,b]=bounds
+  c.beginPath();c.rect(l,t,r-l,b-t);c.clip()
+  c.fillStyle=land;c.fillRect(l,t,r-l,b-t)
+  c.lineCap=c.lineJoin='round'
+  const visible:Record<string,Bucket[]>={}
+  for(const [key,items] of Object.entries(groups))
+    visible[key]=items.filter(i=>i.l<x+w/2/k&&i.r>x-w/2/k&&i.t<z+h/2/k&&i.b>z-h/2/k)
+  function ink(path:Path2D,colour:string,width=0){
+    if(width){c.strokeStyle=colour;c.lineWidth=width;c.stroke(path)}
+    else{c.fillStyle=colour;c.fill(path,'evenodd')}
+  }
+  function layer(key:string,...args:[string,number?]){for(const {path} of visible[key])ink(path,...args)}
+  layer('green','#d4e2c6')
+  const [west,north,east,south]=relief.bounds
+  c.drawImage(relief.image,west,north,east-west,south-north)
+  if(k>.11){
+    layer('street','#e5e0d3',Math.max(11,2/k))
+    layer('main','#e1daca',Math.max(17,2.7/k))
+  }
+  if(k>.44)layer('lane','#fffdf6',3)
+  layer('rail','#d7d2c8',Math.max(4,.7/k))
+  if(k>.07)layer('street','#fffef9',Math.max(9,1.3/k))
+  layer('main','#fffefa',Math.max(14,1.9/k))
+  if(k>.105){
+    if(k>.45){
+      c.save();c.translate(1,1.7)
+      layer('buildings','#ccc6b956');c.restore()
+      layer('buildings','#ccc7bb',.85)
+    }
+    layer('buildings','#dedad0')
+  }
+  layer('water',sea)
+  ink(water,'#98c2c2',2/k)
+  ink(water,sea)
+  c.save();c.clip(water,'evenodd')
+  ink(water,'#c9e6e5',Math.min(28,9/k))
+  ink(water,'#dfefeb',Math.min(10,3/k))
+  c.restore()
+  layer('bridge','#d3cfc3',Math.max(7,2/k))
+  layer('bridge','#fffdf6',Math.max(5,1.3/k))
+  if(k>.7){
+    for(const {points,width} of platforms){
+      const path=new Path2D()
+      add(path,points.map(([x,,z])=>[x,z]))
+      ink(path,'#988e7a',width+1.4/k)
+      ink(path,'#f8e1ae',width)
+    }
+  }
+  c.restore()
+}
+
+// Feather finite source boundaries onto the paper at regional scales.
+function margins(c:CanvasRenderingContext2D,{x,z,k,w,h}:Viewport,bounds:Bounds){
+  const [l,t,r,b]=bounds
+  const L=w/2+(l-x)*k,T=h/2+(t-z)*k,R=w/2+(r-x)*k,B=h/2+(b-z)*k
+  const size=Math.min(48,(B-T)*.15)
+  for(const [a,d,u,v] of [[L,T,L+size,T],[R,B,R-size,B],[L,T,L,T+size],[R,B,R,B-size]]){
+    if(a!==u&&(Math.max(a,u)<0||Math.min(a,u)>w))continue
+    if(d!==v&&(Math.max(d,v)<0||Math.min(d,v)>h))continue
+    const fade=c.createLinearGradient(a,d,u,v)
+    fade.addColorStop(0,'#efece3');fade.addColorStop(1,'#efece300')
+    c.fillStyle=fade;c.fillRect(L,T,R-L,B-T)
+  }
+}
+
+export function atlas(meta:MapMeta,refresh:()=>void){
+  if(!bounds(meta.bounds))throw Error("Invalid city bounds")
+  let data:Prepared|null=null,backup:HTMLImageElement|null=null,cache:Frame|null=null,requested=false,closed=false
+  const buffer=document.createElement('canvas')
+  function request(){
+    if(requested)return
+    requested=true
+    file('kartta.rc').then(async raw=>{
+      if(closed)return
+      assertAtlas(raw)
+      const result=await prepare(raw)
+      if(closed)return
+      data=result
+      refresh()
+    }).catch(()=>{
+      if(closed)return
+      const img=new Image()
+      img.onload=()=>{backup=img;refresh()}
+      img.src=asset('map.webp').href
+    })
+  }
+  function paint(c:CanvasRenderingContext2D,{x,z,k,w,h,dpr}:Frame,moving:boolean){
+    request()
+    c.fillStyle='#efece3';c.fillRect(0,0,w,h)
+    if(!data){
+      if(backup){
+        const [l,t,r,b]=meta.bounds
+        c.save();c.globalAlpha=.73;c.filter='brightness(119%) saturate(78%)'
+        c.drawImage(backup,w/2+(l-x)*k,h/2+(t-z)*k,(r-l)*k,(b-t)*k);c.restore()
+        margins(c,{x,z,k,w,h},meta.bounds)
+      }
+      return
+    }
+    // A small bleed keeps drag frames a single blit, including pinch movement.
+    const reuse=cache&&cache.dpr===dpr&&
+      (moving?Math.abs(Math.log(k/cache.k))<.32:cache.k===k)&&
+      Math.abs(cache.x-x)+w/(2*k)<=cache.w/(2*cache.k)&&
+      Math.abs(cache.z-z)+h/(2*k)<=cache.h/(2*cache.k)
+    if(!cache||!reuse){
+      const bw=Math.ceil(w*1.35),bh=Math.ceil(h*1.35)
+      buffer.width=Math.ceil(bw*dpr);buffer.height=Math.ceil(bh*dpr)
+      const g=context(buffer)
+      g.scale(dpr,dpr)
+      draw(g,data,x,z,k,bw,bh)
+      cache={w:bw,h:bh,x,z,k,dpr}
+    }
+    const a=cache.w*k/cache.k,b=cache.h*k/cache.k
+    c.drawImage(buffer,(w-a)/2+(cache.x-x)*k,(h-b)/2+(cache.z-z)*k,a,b)
+    margins(c,{x,z,k,w,h},data.bounds)
+  }
+  return {paint,get names(){return data?.names||[]},get streets(){return data?.streets||[]},
+    contains:(x:number,z:number)=>inside(meta.bounds,x,z),
+    close(){closed=true;buffer.width=buffer.height=0;data=cache=backup=null}}
+}

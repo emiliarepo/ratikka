@@ -8,6 +8,7 @@ from shapely import LineString, Point
 from shapely.ops import substring
 
 from .laiturit import correct
+from .geo import SOUTH
 from .speeds import audit, capped
 from .geo import CACHE, ROOT, Layer, Feature, along, points_at, read, xz
 
@@ -63,6 +64,10 @@ class Alignment:
             off = self.line.interpolate(s).distance(Point(x,z))
             code=source['code']
             side,station=correct(key,code,SETTING['platforms'].get(code,{}).get('side',1),s,lead)
+            if SOUTH:
+                from . import kolmonen
+                side,station=kolmonen.correct(key,code,side,station,lead)
+                side,station=kolmonen.shared_12(key,code,side,station,lead)
             # H0853's HSL coordinate lies beyond the platform. Keep its actual
             # lateral error in the audit and use the registered boarding axis.
             if off > (11 if code=='H0853' else 10):
@@ -135,7 +140,15 @@ def alignments(height,ways):
         # The return alignment's chain follows the outbound elevation profile.
         path.limit = capped(path.station - path.lead, path.limit, evidence[path.key])
     from .north import extend
-    return (f, r, *extend(service, (f,r)))
+    existing=(f, r, *extend(service, (f,r)))
+    if not SOUTH:return existing
+    from . import kierros,korkeus
+    from .north import road_speeds
+    circuit=kierros.routes(service)
+    korkeus.profiles(circuit, existing, height)
+    for r in circuit.values():
+        road_speeds(r, existing)
+    return (*existing,*circuit.values())
 
 
 def bridge_sections(f,r):

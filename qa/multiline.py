@@ -44,7 +44,12 @@ def run(browser, url, out, profile):
                 action('home')
                 page.wait_for_selector('#load',state='hidden')
             action(mode)
-            click('.line-strip [aria-label="Line '+d['line']+'"]')
+            shortcut='.line-strip [aria-label="Line '+d['line']+'"]'
+            if page.locator(shortcut).is_visible():
+                click(shortcut)
+            else:
+                click('#route-dir')
+                click('.line-list [data-key="'+d['key']+'"]')
             if page.get_attribute('#route-dir','value')!=d['key']:
                 action('swap')
             assert page.get_attribute('#route-dir','value')==d['key'],tag
@@ -55,6 +60,8 @@ def run(browser, url, out, profile):
             page.wait_for_function('ratikka.playing&&!ratikka.loading&&document.querySelector("#load").hidden')
             page.wait_for_function('document.querySelector("#hud-route")?.textContent==="'+d['line']+'"')
             check('g.mode==="'+mode+'"&&g.key==="'+d['key']+'"&&g.train.stop===0')
+            if d['line'] in ('2','3'):
+                check("g.stock==='valmet'&&g.interior.seats.length===49")
             check('!s.gl.getError()&&!s.city.failed.size')
             shot(tag)
             if mode=='ride':

@@ -9,19 +9,24 @@ export const valmetNumber=(n:number)=>Number.isInteger(n)&&n>=71&&n<=112
 const artic={...standard,...layout}
 export const interior=(stock?:Stock)=>stock==='valmet'?valmet:artic
 
-// Availability is separate from route names on the map. Only enable pairs
-// whose door positions have also been walked in the compiled city.
+// The southern circuit has short kerbs. Its five doorways fit a Valmet,
+// including the non-revenue curve joining the two Kuusitie berths.
+const southern=['2-0','2-1','3-0','3-1'] as const
+export function shortPlatforms(line:string|undefined){
+  return line==='2'||line==='3'
+}
+
 export function valmetLine(line:string|undefined):boolean{
-  return line==='13'||line==='11'
+  return line==='13'||line==='11'||shortPlatforms(line)
 }
 
 export function supportsValmet(key:string,routes:Routes,turns?:Turns){
   const line=routes[key]?.line
   if(!line||!valmetLine(line))return false
-  const keys=[line+'-0',line+'-1']
+  const keys:readonly string[]=shortPlatforms(line)?southern:[line+'-0',line+'-1']
   return keys.includes(key)&&keys.every((from,i)=>{
     const route=routes[from],turn=turns?.[from]
-    return route?.line===line&&route.stops.length>=2&&route.stops.every(stop=>stop.side===1)&&
-      turn?.reverse===false&&turn.to===keys[1-i]
+    return route?.line===from.split('-')[0]&&route.stops.length>=2&&route.stops.every(stop=>stop.side===1)&&
+      turn?.reverse===false&&turn.to===keys[(i+1)%keys.length]
   })
 }

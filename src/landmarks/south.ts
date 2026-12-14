@@ -1,0 +1,66 @@
+import type {Camera,Group} from 'three'
+import type {Ground} from '../core/spatial.js'
+import {createKallio,replacedIds as church} from './kallio/index.js'
+import {createTuomiokirkko,replacedIds as cathedral} from './tuomiokirkko/index.js'
+import {createEira,blocks as hospitalBlocks,replacedIds as hospital} from './eira/index.js'
+import {createOlympia,replacedIds as terminal} from './olympia/index.js'
+import {blocks as terminalBlocks} from './olympia/site.js'
+import {createStocka,replacedIds as departmentStore} from './stocka/index.js'
+import {createVanhaHalli,replacedIds as hall} from './vanhahalli/index.js'
+
+export const southIds=[...church,...cathedral,...hospital,...terminal,...departmentStore,...hall]
+type Light={clock:number,night:number}
+type Position=Pick<Camera,'position'>
+type Building={group:Group,dispose():void}
+
+// Ground queries remain available independently of visual detail. Retire
+// nearby street models beyond their visible radius with a margin for turns.
+export function createSouth(root:Group,ground:Ground,quality:number,mobile:boolean,street?:unknown){
+  ground.southBlocks=(x,z,y)=>terminalBlocks(x,z,y)||hospitalBlocks(x,z)
+  function site<T extends Building>(x:number,z:number,radius:number,build:()=>T,
+      update:(b:T,ctx:Light,camera:Position)=>void){
+    let model:T|undefined
+    const limit=mobile?Math.min(radius,850):radius
+    function retire(){
+      if(model){
+        model.group.removeFromParent()
+        model.dispose()
+        model=undefined
+      }
+    }
+    function draw(ctx:Light,camera:Position){
+      const p=camera.position,d2=(p.x-x)**2+(p.z-z)**2
+      if(d2>limit*limit){
+        if(model)model.group.visible=false
+        if(d2>(limit+260)**2)retire()
+        return
+      }
+      if(!model){model=build();root.add(model.group)}
+      model.group.visible=true
+      update(model,ctx,camera)
+    }
+    return {draw,retire}
+  }
+  // The two churches are also distant skyline features.
+  const cathedral=createTuomiokirkko(quality),church=createKallio()
+  root.add(cathedral.group,church.group)
+  const sites=[
+    site(-222,160,1350,createStocka,(b,c)=>b.update(c.night,c.clock)),
+    site(-248,1347,1150,createEira,(b,c)=>b.update(c.night)),
+    site(378,414,1450,()=>createVanhaHalli({mobile,street}),(b,c,a)=>b.update(c,a)),
+    site(698,1026,2100,()=>createOlympia(quality,ground),(b,c,a)=>b.update(c,a,quality)),
+  ]
+  return {
+    update(ctx:Light,camera:Position){
+      cathedral.update(ctx.night)
+      church.update(ctx.night)
+      for(const entry of sites)entry.draw(ctx,camera)
+    },
+    dispose(){
+      for(const entry of sites)entry.retire()
+      cathedral.dispose()
+      church.dispose()
+      ground.southBlocks=undefined
+    }
+  }
+}

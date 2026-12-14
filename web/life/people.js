@@ -1,4 +1,7 @@
-import {pi,seed,sides,transform,V} from './kit.js'
+import {wardrobe,costumesEnabled} from './costumes.js'
+import {reach,footRise,shoulder as shoulderOffset} from '../walkers/pose.js'
+import {BufferGeometry,Float32BufferAttribute} from 'three'
+import {seed,sides,transform,V} from './kit.js'
 import {bicycles} from './bike.js'
 
 const skin=[0xf1c09b,0xd99870,0xb87753,0xeab18c,0x88533e,0xffcfac,0xe4aa80,0x643e31]
@@ -8,7 +11,33 @@ const tops=[0x25565b,0xdb7137,0x375983,0x9b3d41,0xd1ae5e,0x202838,0xf6e8d2,0xa9b
 const pants=[0x273242,0x57718b,0x343338,0x262629,0x948677,0x425265,0x585644,0x272d34]
 const white=0xffffff, ink=0x252327
 
+// Sweep webbing over the shoulder and back under the arm. Each station
+// gives the centre and the crossfall of its outer edge on the shirt.
+function strap(side){
+  const path=[
+    [.082,.337,.182,0,0],[.102,.392,.119,-.006,-.009],
+    [.114,.455,.091,-.008,-.009],[.117,.486,.044,-.007,-.004],
+    [.118,.491,-.024,-.007,.002],[.117,.469,-.083,-.006,.009],
+    [.111,.415,-.111,0,.009],[.109,.332,-.138,0,.01],
+    [.123,.262,-.109,0,.014],[.158,.205,-.054,-.017,.006],
+    [.174,.177,.008,-.018,0],[.154,.147,.079,-.018,0],
+    [.101,.107,.166,-.017,0]
+  ]
+  const vertices=[],indices=[]
+  for(const [x,y,z,dy,dz] of path){
+    const j=vertices.length/3
+    for(const k of sides)vertices.push(side*(x+k*(j<18?.019:.009)),y+k*dy,z+k*dz)
+    if(j)indices.push(j-2,j-1,j,j,j-1,j+1)
+  }
+  const geo=new BufferGeometry()
+  geo.setAttribute('position',new Float32BufferAttribute(vertices,3))
+  geo.setIndex(side<0?indices.reverse():indices)
+  geo.computeVertexNormals()
+  return geo
+}
+
 export function pedestrians(part) {
+  let suits
   const bike=bicycles(part)
   const face=part(120,({loft,ball})=>{
     loft(white,[[.005,.037,.048,-.041],[.035,.068,.084,-.014],[.102,.084,.093],[.159,.086,.096,.008],[.207,.065,.074,.008],[.22,.025,.026]])
@@ -41,11 +70,11 @@ export function pedestrians(part) {
       box(ink,s*.082,.118,-.048,.006,.008,.106)
     }
   },'paint')
-  const neck=part(120,({loft})=>loft(white,[[0,.068,.067],[.137,.052,.054]]))
+  const neck=part(120,({loft})=>loft(white,[[0,.074,.067],[.085,.054,.052,-.007],[.165,.049,.048,-.019]]))
   const trunk=part(120,({loft})=>{
-    loft(white,[[-.018,.185,.147],[.002,.185,.147],[.15,.155,.115],[.329,.189,.138,-.012],[.429,.204,.113],[.47,.172,.095],[.497,.081,.075]])
+    loft(white,[[-.018,.185,.147],[.002,.185,.147],[.15,.155,.115],[.329,.189,.138,-.012],[.426,.217,.117],[.465,.171,.098],[.495,.078,.073]])
   })
-  const collar=part(120,({loft})=>loft(0xd8d4cd,[[.482,.104,.088,-.007],[.502,.083,.073,-.009]]))
+  const collar=part(120,({loft})=>loft(0xd8d4cd,[[.483,.117,.086],[.498,.087,.079],[.504,.078,.075]]))
   const tote=part(40,({loft,rod})=>{
     loft(white,[[-.215,.06,.142],[-.194,.077,.162],[.123,.059,.151]])
     for(const s of sides) rod(white,new V(0,.1,s*.112),new V(-.078,.473,s*.039),.013)
@@ -53,8 +82,11 @@ export function pedestrians(part) {
   })
   const stripe=part(32,({loft})=>{
     for(const y of [.242,.286,.33,.374]) {
-      const w=.195+(y-.33)*.17, d=.143-Math.abs(y-.33)*.15
-      loft(0x29354a,[[y,w,d,-.012],[y+.014,w+.002,d,-.012]])
+      // Match the two conical panels on either side of the chest seam.
+      const ring=h=>h<.329
+        ?[h,.193+(h-.329)*.19,.142+(h-.329)*.128,-.012*(h-.15)/.179]
+        :[h,.193+(h-.329)*.289,.142-(h-.329)*.216,-.012*(.426-h)/.097]
+      loft(0x29354a,[ring(y),ring(y+.014)])
     }
   })
   const coat=part(120,({loft,box,ball})=>{
@@ -64,15 +96,11 @@ export function pedestrians(part) {
     for(const s of sides) box(0xaaa7a4,s*.119,.074,-.112,.014,.131,.015,0,-s*.55,s*.42)
   })
   const scarf=part(120,({ball})=>ball(white,0,.489,-.008,.134,.078,.126))
-  const pack=part(56,({loft,rod,box})=>{
-    loft(white,[[.026,.101,.063,.17],[.055,.143,.089,.17],[.331,.14,.075,.174],[.398,.09,.045,.165]])
-    box(0xae9e87,0,.164,.261,.172,.014,.012)
-    box(0xe5cc97,0,.291,.248,.055,.037,.009)
-    for(const s of sides) {
-      rod(ink,new V(s*.13,.43,.144),new V(s*.127,.456,-.075),.021)
-      rod(ink,new V(s*.127,.456,-.075),new V(s*.138,.25,-.089),.021)
-      rod(ink,new V(s*.138,.25,-.089),new V(s*.133,.144,.109),.021)
-    }
+  const pack=part(56,({loft,add,box})=>{
+    loft(white,[[.026,.101,.063,.17],[.055,.143,.089,.17],[.315,.14,.083,.174],[.398,.09,.055,.165]])
+    loft(0xd2d0ca,[[.064,.095,.047,.224],[.086,.117,.058,.221],[.184,.114,.052,.218],[.204,.094,.035,.22]])
+    box(0xe5cc97,0,.287,.258,.049,.033,.007)
+    for(const side of sides)add(strap(side),0xaba9a4)
   })
   const hips=part(120,({ball})=>ball(white,0,0,.009,.159,.099,.115))
   const thigh=part(240,({loft})=>loft(white,[[-.491,.053,.056],[-.443,.073,.078],[-.25,.081,.089],[-.106,.087,.102],[-.016,.077,.081],[.022,.052,.059]]))
@@ -83,8 +111,8 @@ export function pedestrians(part) {
   })
   const shorts=part(72,({loft})=>loft(white,[[-.399,.095,.098],[-.15,.095,.112],[-.025,.083,.086],[.012,.045,.052]]))
   const sole=part(240,({loft})=>loft(0xe5e2d9,[[-.09,.056,.139,-.047],[-.07,.062,.145,-.047]]))
-  const sleeve=part(240,({loft})=>loft(white,[[-.33,.056,.061],[-.15,.068,.07],[-.02,.08,.079],[.035,.067,.067],[.062,.037,.046]]))
-  const arm=part(240,({loft})=>loft(white,[[-.305,.037,.039],[-.218,.044,.047],[-.035,.054,.055],[.022,.042,.041]]))
+  const sleeve=part(240,({loft})=>loft(white,[[-.329,.058,.063],[-.308,.061,.064],[-.138,.069,.074],[-.024,.079,.086],[.033,.068,.075],[.067,.033,.043]],10))
+  const arm=part(240,({loft})=>loft(white,[[-.305,.032,.034],[-.218,.038,.042],[-.079,.054,.055],[-.018,.052,.054],[.023,.043,.045],[.041,.025,.026]],9))
   const hand=part(240,({ball})=>{
     ball(white,0,-.051,0,.033,.078,.046)
     ball(white,0,-.033,-.039,.02,.041,.018,-.43)
@@ -95,64 +123,98 @@ export function pedestrians(part) {
     for(const s of sides) box(ink,s*.044,.273,0,.016,.009,.093)
   })
 
-  return ({id,x,y,z,yaw,speed,pose},time,season,distance)=>{
+  return ({id,x,y,z,yaw,speed,pose,hand:rail=0,grip=0,sill,aboard},time,season,distance,eye)=>{
     const a=seed(id+117), b=seed(id+533), phase=a%71
     const cycling=pose==='cycle', sitting=pose==='sit', walking=pose==='walk'
-    const cold=season==='winter', jacket=cold||(!cycling&&season!=='summer'&&(b%4!==0))
+    const dress=costumesEnabled()&&!cycling&&eye!==null&&
+      (!eye||(x-eye.x)**2+(z-eye.z)**2+(y-eye.y)**2<32**2)
+    const compact=sitting||aboard||!!sill||!!grip
+    const cold=season==='winter', jacket=cold||dress&&a%3===0||(!cycling&&season!=='summer'&&(b%4!==0))
     const h=cycling?1:.929+(a%154)*.001, width=.91+(b%27)*.01
-    const base=transform(null,x,y,z,0,yaw,0,h,h,h)
+    const seatedSuit=dress&&sitting
+    const fit=seatedSuit?.81:1
+    const base=transform(null,x,y,z,0,yaw,0,h*fit,h,h)
     const gait=distance*(cycling?-2.1:4.48)+phase
-    const stride=walking?Math.min(1,speed*.73):0
-    const sway=Math.sin(time*1.52+phase), swing=Math.sin(gait)*stride
-    const hipY=cycling?.959:sitting?.45/h+.108:.965-.065*swing*swing
+    const stride=walking?Math.min(1,speed):0
+    const bias=a%2?1:-1
+    const sway=Math.sin(time*(1.14+.09*(a%6))+phase), swing=Math.sin(gait)*stride
+    const rest=!cycling&&!sitting&&!walking
+    const shift=rest?bias*(.022+.006*sway):.012*stride*Math.cos(gait)
+    const hipY=cycling?.959:sitting?.45/h+.108:.961-.061*swing*swing
     const hipZ=cycling?.17:0
-    const pelvis=transform(base,.006*sway*(cycling?0:1),hipY,hipZ)
-    const torso=transform(pelvis,0,0,0,cycling?-.42:sitting?-.13:-.04-.04*stride+.017*sway,.092*swing,.018*sway,width,1,1)
-    const texting=!walking&&!cycling&&b%3===1
-    const head=transform(torso,0,.528,-.032,cycling?.32:texting?-.32:.044*Math.cos(time+phase),.22*Math.sin(time*.74+phase),0,1/width,1,1)
-    const complexion=skin[(a>>>9)%8], locks=hair[(b>>>14)%8], shirt=tops[(a>>>17)%16], jeans=pants[(b>>>6)%8]
-    const striped=!jacket&&b%5===0, cloth=striped?0xf9eedc:shirt
-    neck(torso,complexion,0,.423,-.009)
-    face(head,complexion)
-    haircut(head,locks,0,0,0,0,0,0,1,cold||cycling?.86:1,1)
-    if(b%4===0) longHair(head,locks)
-    if(b%4===1&&!cycling&&!cold) bun(head,locks)
-    if(cycling) helmet(head,tops[b%16])
-    else if(cold) hat(head,tops[(b>>>3)%16])
-    if(!cold&&a%5===1) shades(head)
+    const pelvis=transform(base,shift,hipY,hipZ)
+    const torso=transform(pelvis,0,0,0,cycling?-.42:sitting?-.13:-.04-.04*stride+.017*sway,.105*swing+(rest?.11*bias:0),.014*sway-shift,width,1,1)
+    const texting=!dress&&!grip&&!walking&&!cycling&&b%3===1
+    const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+phase))
+    const head=transform(torso,0,.522,-.036,cycling?.32:texting?-.39:.054*Math.cos(time+phase),
+      texting?-.18:(rest?.41:.16)*glance,.043*sway,1/width,1,1)
+    const suit=dress?(suits??=wardrobe(part)).draw(a,b,head,pelvis,compact,sitting,sway,swing):null
+    const full=suit?.full
+    const complexion=skin[(a>>>9)%8], locks=hair[(b>>>14)%8], shirt=tops[(a>>>17)%16], jeans=full?suit.fur:pants[(b>>>6)%8]
+    const striped=!full&&!jacket&&b%5===0, cloth=full?suit.fur:striped?0xf9eedc:shirt
+    neck(torso,suit?suit.fur:complexion,0,.423,-.009)
+    if(!suit){
+      face(head,complexion)
+      haircut(head,locks,0,0,0,0,0,0,1,cold||cycling?.86:1,1)
+      if(b%4===0) longHair(head,locks)
+      if(b%4===1&&!cycling&&!cold) bun(head,locks)
+      if(cycling) helmet(head,tops[b%16])
+      else if(cold) hat(head,tops[(b>>>3)%16])
+      if(!cold&&a%5===1) shades(head)
+    }
     hips(pelvis,jeans,0,0,0,0,0,0,width)
-    if(jacket) coat(torso,cloth)
+    if(full){
+      suits.body(torso,cloth)
+      suits.bib(torso)
+      if(suit.spotted)suits.spots(torso,suit.trim)
+    }
+    else if(jacket) coat(torso,cloth)
     else {trunk(torso,cloth);collar(torso,cloth)}
     if(striped) stripe(torso)
-    if(cold) scarf(torso,tops[(a>>>5)%16])
-    if(!sitting&&(cycling||a%3===0)) pack(torso,pants[(a>>>3)%8])
-    else if(!sitting&&b%3===2) tote(torso,0xcdab7b,.242,0,.103,-.129)
+    if((cold||suit&&a%3===0)&&!full) scarf(torso,tops[(a>>>5)%16])
+    if(!full&&!sitting&&(cycling||a%3===0)) pack(torso,pants[(a>>>3)%8],0,0,0,0,0,0,jacket?1.046:1,1,jacket?1.16:1)
+    else if(!full&&!sitting&&b%3===2) tote(torso,0xcdab7b,.242,0,.103,-.129)
     if(cycling) bike(base,tops[(b>>>4)%16],gait)
     for(const s of sides) {
       const step=s*swing
       const lift=stride*Math.max(0,-s*Math.cos(gait))
-      const footZ=cycling?.032+s*.165*Math.cos(gait)+.078:sitting?-.51:.024*(s-1)+step*.324
-      const footY=.09+(cycling?.314-s*.165*Math.sin(gait):lift*.116)
+      // Flatten the planted arc and round off the change of direction at toe-off.
+      const travel=Math.asin(.965*step)/4.48
+      const footZ=cycling?.11+s*.165*Math.cos(gait):sitting?-.51:
+        rest?s*bias*(.039+.012*(b%5)):travel*(1+.32*lift)
+      const footX=s*(rest?.095+.006*(b%6):.092)
+      const footY=.09+(cycling?.314-s*.165*Math.sin(gait):lift*.116)+(sill?footRise(sill,h,footX,footZ):0)
       const dy=hipY-footY, dz=hipZ-footZ
       const bend=Math.acos(Math.min(1,Math.hypot(dy,dz)/.88))
       const angle=Math.atan2(dz,dy)
-      const leg=transform(base,s*.092,hipY,hipZ,angle+bend)
-      const bare=season==='summer'&&a%4===2
+      const leg=transform(base,s*.092+shift,hipY,hipZ,angle+bend,0,
+        (footX-s*.092-shift)/dy)
+      const bare=!suit&&season==='summer'&&a%4===2
       if(bare) shorts(leg,jeans)
       thigh(leg,bare?complexion:jeans,0,0,0,0,0,0,bare?.77:1,1,bare?.81:1)
       shin(leg,bare?complexion:jeans,0,-.44,0,-2*bend,0,0,bare?.74:1,1,bare?.76:1)
-      const boot=transform(base,s*.092,footY,footZ,-.21*lift,-.086*s)
-      shoe(boot,b%3?ink:0xf7f0e2)
-      sole(boot)
+      const boot=transform(base,footX,footY,footZ,-.21*lift,-s*(rest?.14+.064*(s===bias):.086))
+      if(full)suits.foot(boot,suit.trim)
+      else {shoe(boot,b%3?ink:0xf7f0e2);sole(boot)}
       const check=texting&&s===1
-      const upper=cycling?.36:check?.3:sitting?.37:-.13+.36*step+.043*sway
-      const elbow=cycling?1.69:check?1.82+.07*sway:sitting?.87:.24+.12*stride+.043*sway
-      const shoulder=transform(torso,s*.193,.401,0,upper,0,s*(cycling?.164:.088),1/width,1,1)
-      sleeve(shoulder,cloth,0,0,0,0,0,0,1,jacket?1:.59,1)
-      if(!jacket) arm(shoulder,complexion,0,-.032,0)
-      const fore=transform(shoulder,0,-.31,0,elbow,check?.43:0,-s*.1)
-      arm(fore,jacket?cloth:complexion,0,0,0,0,0,0,jacket?1.2:.88,.9,jacket?1.2:.88)
-      hand(fore,cold?ink:complexion,0,-.267,0)
+      const folded=rest&&!texting&&s===bias&&b%4<2
+      const hold=s===rail?grip:0
+      const relaxed=cycling?.36:check?.3:sitting?.37:folded?-.24:-.16+.38*step+.048*sway+.058*s*bias
+      const bendArm=cycling?1.69:check?1.82+.07*sway:sitting?.87:folded?.94+.054*sway:.27+.13*stride+.045*sway+.056*s*bias
+      // Reach the grab pole with the existing shoulder, elbow and hand.
+      // Anchor a planted arm in body space so the hand stays put during sway.
+      const target=hold?reach(h):null
+      const upper=target?relaxed+hold*(target.upper-relaxed):relaxed
+      const elbow=target?bendArm+hold*(target.elbow-bendArm):bendArm
+      const shoulder=hold?transform(base,s*shoulderOffset/h,hipY+.414,0,upper,0,0):
+        transform(torso,s*(seatedSuit?.163:.189),.414,0,upper,0,s*(cycling?.164:seatedSuit?-.035:.108),1/width,1,1)
+      sleeve(shoulder,cloth,0,0,0,0,0,0,1,full||jacket?1:.61,1)
+      if(!full&&!jacket) arm(shoulder,complexion,0,-.032,0,0,0,0,1.04,1,1.04)
+      const fore=transform(shoulder,0,-.31,0,elbow,hold?0:seatedSuit?s*.19:check?.43:folded?s*.53:0,hold?0:-s*(folded?.22:.1))
+      arm(fore,full?suit.fur:jacket?cloth:complexion,0,0,0,0,0,0,full?1.29:jacket?1.2:.88,.9,full?1.29:jacket?1.2:.88)
+      if(full)suits.cuff(fore,suit.trim)
+      if(suit)suits.paw(fore,suit.trim,0,-.267,0,0,0,0,hold?.81:1,1,hold?.81:1)
+      else hand(fore,cold?ink:complexion,0,-.267,0)
       if(check) phone(fore,undefined,-.018,-.329,-.025,-2.36)
     }
   }

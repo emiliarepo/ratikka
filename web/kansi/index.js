@@ -79,6 +79,12 @@ export function kansiWires(paths){
     const half=Math.max(...d.outline.map(([a,b])=>Math.abs((b-z)*u-(a-x)*v)))
     spans.push({x,z,u,v,L,half,low:d.way!=='w24424772'})
   }
+  // The depot spans immediately west of Pasila sit above the line 3
+  // underpass. Drop the collector only for the lower west span.
+  if(paths.routes?.['3-0']&&paths.rata?.spans?.some(d=>d.id==='w581960522')){
+    spans.push({x:-729.5,z:-2604,u:0,v:1,L:60,half:9.5,low:true})
+    spans.push({x:-687,z:-2622,u:0,v:1,L:82,half:29,low:false})
+  }
   function distance(p,s){
     const x=p.x-s.x,z=p.z-s.z
     return Math.max(Math.abs(x*s.u+z*s.v-s.L/2)-s.L/2,Math.abs(z*s.u-x*s.v)-s.half)

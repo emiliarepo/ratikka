@@ -5,7 +5,7 @@ import {attachment,buildSupports,contactPoint} from '../contact/index.js'
 import {railPair,railFinish} from '../ura/index.js'
 import {Batch,group,paint} from './mesh.js'
 import {clock} from '../core/route.js'
-import {platformHeight,offset} from '../core/spatial.js'
+import {platformHeight,platformRamp,pathPoint,stopPostAlong,offset} from '../core/spatial.js'
 import {createStop} from '../stops/index.js'
 
 const iron=0x323535, wire=0x393d3b, pole=0x546365
@@ -16,9 +16,19 @@ const platform=paint()
 
 function platformMesh(d){
   const m=new Batch(),n=d.points.length-1,L=d.end-d.start
+  const ramp=platformRamp(L)
   for(let i=0;i<n;++i){
-    const a=d.points[i],b=d.points[i+1]
-    const ya=platformHeight(i*L/n,L),yb=platformHeight((i+1)*L/n,L)
+    const a=d.points[i],b=d.points[i+1],lo=i*L/n,hi=(i+1)*L/n
+    // Split a slab at the ramp crest so interpolation cannot lower the sill.
+    const knee=i<n/2?ramp:L-ramp
+    if(L<34&&lo<knee&&knee<hi){
+      const mid=pathPoint(a,b,(knee-lo)/(hi-lo))
+      slab(a,mid,lo,knee,i,true)
+      slab(mid,b,knee,hi,i,false)
+    }else slab(a,b,lo,hi,i,true)
+  }
+  function slab(a,b,lo,hi,i,joint){
+    const ya=platformHeight(lo,L),yb=platformHeight(hi,L)
     const p=(pt,r,dy)=>offset(pt,(1.35+r)*d.side,dy)
     const band=(l,r,y0,y1,c)=>m.quad(p(a,l,ya+y0),p(a,r,ya+y1),p(b,r,yb+y1),p(b,l,yb+y0),c)
     const side=(r,c)=>m.quad(p(a,r,ya),p(b,r,yb),p(b,r,-.22),p(a,r,-.22),c)
@@ -36,7 +46,7 @@ function platformMesh(d){
         p(a,d.width-.06,h+.002).map((v,j)=>v+.012*(j===0?a[3]:j===2?a[4]:0)),
         p(a,.04,h+.002).map((v,j)=>v+.012*(j===0?a[3]:j===2?a[4]:0)),0x817d76)
     }
-    mark(a,ya)
+    if(joint)mark(a,ya)
     if(i>1&&i<n-2){
       for(const r of [.273,.34,.407,.474])band(r,r+.019,.006,.006,0xe2d7b8)
     }
@@ -181,7 +191,7 @@ export function createTrack(routes,paths,schedule,{mobile=false}={}){
     const stop=r.stops[index]
     const base=platformMesh(d)
     block(base,stops,p,550)
-    const origin=r.pose(d.s,d.side*1.35)
+    const origin=r.pose(d.s+(d.width<2?stopPostAlong:0),d.side*1.35)
     const services=schedule.platforms?.get(d.code)??[]
     const lines=[...new Set(services.map(({key})=>routes[key].line))].sort((a,b)=>Number(a)-Number(b))
     const target=r.destination

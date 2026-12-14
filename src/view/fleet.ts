@@ -163,9 +163,9 @@ export class Fleet{
       const pos=route.pose(entry.s)
       const dist=(pos.x-here.x)**2+(pos.z-here.z)**2
       if(dist>753*753)continue
-      // Only one duty has the selected model. Keep its actual cab and
-      // passengers alive across the platform transition, without a second kit.
-      if(entry.stock==='valmet'){
+      // Only the specific duty we just left owns the player's car.
+      // Other Valmets on the same platform need independent articulated bodies.
+      if(entry.stock==='valmet'&&game.ownsParkedCar(entry)){
         const train=this.player
         train.setRoute(route)
         train.group.visible=true
@@ -175,12 +175,13 @@ export class Fleet{
         continue
       }
       const detail=dist<100*100&&game.mode==='walk'?'high':'low'
-      const key=detail+'/'+fleetFor(route.line)+'/'+numberFor(entry)
+      const stock=entry.stock??'x54'
+      const key=detail+'/'+stock+'/'+fleetFor(route.line)+'/'+numberFor(entry)
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
       let train=cars.find(c=>c.uid===entry.uid&&!using.has(c))||cars.find(c=>!using.has(c))
       if(!train){
-        train=Object.assign(makeCar(route,detail,numberFor(entry)),{usedAt:ctx.time})
+        train=Object.assign(makeCar(route,detail,numberFor(entry),stock),{usedAt:ctx.time})
         cars.push(train)
         this.group.add(train.group)
       }
@@ -193,7 +194,7 @@ export class Fleet{
       if(detail==='high')this.addPassengers(train)
       this.visible.push({entry,train,pos,dist})
     }
-    this.carriages.update({...ctx,people:this.passengers,cars:[]})
+    this.carriages.update({...ctx,eye:here,people:this.passengers,cars:[]})
     for(const [key,cars] of this.pool){
       for(let j=cars.length-1;j>=0;j--){
         const car=cars[j]
