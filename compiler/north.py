@@ -111,6 +111,10 @@ def profile(r,base):
     # No vertical discontinuities between two lines using the same rail.
     r.h+=blend((best*-1+6)/4)*(target-r.h)
     r.finish()
+    road_speeds(r,base)
+
+
+def road_speeds(r,base):
     # Posted limits are incomplete. Use a conservative game profile on new
     # streets, with bends limited independently by their measured radii.
     theta=np.unwrap(np.arctan2(r.tangent[:,1],r.tangent[:,0]))
@@ -174,7 +178,7 @@ def paired_hill(a,b):
 def extend(service,first):
     if '13' not in LINES:return []
     extra=[]
-    for number in LINES[1:]:
+    for number in LINES[1:3]:
         a,b=pair(service,number)
         for r in (a,b):
             profile(r,[*first,*extra])
@@ -203,10 +207,13 @@ def extend(service,first):
 
 
 def turns(table):
-    for line in LINES[1:]:
+    for line in LINES[1:3]:
         for direction in (0,1):
             table[f'{line}-{direction}']=dict(to=f'{line}-{1-direction}',reverse=False)
     if '13' in LINES:table['13-1']['connector']=True
+    if '2' in LINES:
+        from .kierros import turns as link
+        link(table)
     return table
 
 
@@ -278,7 +285,8 @@ def canals(city):
     from shapely import contains_xy
     land=city.land
     land.canals=[city.crossings.by_id[k] for k in ('w1103242090','w637973481')]
-    for r in city.routes[2:]:
+    for r in city.routes:
+        if r.key.split('-')[0] not in ('13','11'):continue
         for f in land.canals:
             hit=np.flatnonzero(contains_xy(f.g,*r.xy.T))
             if not len(hit):raise ValueError(f'Missing canal {f.id} on {r.key}')

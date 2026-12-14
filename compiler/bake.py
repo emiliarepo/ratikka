@@ -73,7 +73,14 @@ def safety(city):
             problems.append('Building on platform '+platform.id)
         if city.tracks.touches(platform.g,1.25):
             problems.append('Rail clearance below 1.25 m at '+platform.id)
-        if min(platform.get('s')-platform.get('start'),platform.get('end')-platform.get('s'))<17.5-1e-6:
+        rear,front=platform.get('s')-platform.get('start'),platform.get('end')-platform.get('s')
+        # The compact inner-city platforms serve only the single-ended
+        # MLNRV II. Check each outer doorway separately, including a 15 cm
+        # margin. The Artic requires the long island wherever it can stop.
+        if platform.get('track').split('-')[0] in ('2','3'):
+            if not (rear>=12.71 and front>=12.56 and platform.get('side')==1):
+                problems.append(f'Valmet door outside usable edge at {platform.id}: {rear:.2f}, {front:.2f}')
+        elif min(rear,front)<17.5-1e-6:
             problems.append('Boarding length below 35 m at '+platform.id)
     if problems:
         raise ValueError('\n'.join(problems))
@@ -173,6 +180,9 @@ def build(limit=None):
     esteri.prepare(city)
     from . import rata
     rata.prepare(city)
+    if len(city.routes)>6:
+        from . import ylitys
+        ylitys.prepare(city)
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)

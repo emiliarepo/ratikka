@@ -15,7 +15,8 @@ export const cellDistance=(x:number,z:number,i:number,k:number)=>Math.hypot(Math
 
 export function bytes(s:string,Type?:Uint8ArrayConstructor):Uint8Array<ArrayBuffer>
 export function bytes(s:string,Type:Int16ArrayConstructor):Int16Array<ArrayBuffer>
-export function bytes(s:string,Type:Uint8ArrayConstructor|Int16ArrayConstructor=Uint8Array){
+export function bytes(s:string,Type:Int32ArrayConstructor):Int32Array<ArrayBuffer>
+export function bytes(s:string,Type:Uint8ArrayConstructor|Int16ArrayConstructor|Int32ArrayConstructor=Uint8Array){
   const u=decodeBase64(s)
   if(u.byteLength%Type.BYTES_PER_ELEMENT)throw Error('Incomplete RC sample')
   return Type===Uint8Array?u:new Type(u.buffer,u.byteOffset,u.byteLength/Type.BYTES_PER_ELEMENT)
@@ -26,7 +27,8 @@ type Plant = [x:number,y:number,z:number,height:number,kind:string,seed:number,i
 export interface Building extends Record<string,unknown> {
   id:string
   rings:Polygon[]
-  tri:Int16Array<ArrayBuffer>
+  tri:Int16Array<ArrayBuffer>|Int32Array<ArrayBuffer>
+  wide?:boolean
 }
 export interface Tile extends WallTile, Record<string,unknown> {
   version:1
@@ -63,7 +65,8 @@ function plant(row:unknown):row is Plant {
 // Decode in place. Renderer-only fields stay unknown until their own readers inspect them.
 function decodeBuilding(b:unknown):b is Building {
   if(!record(b)||typeof b.id!=='string'||!list(b.rings)||!b.rings.every(polygon)||typeof b.tri!=='string')return false
-  const tri=bytes(b.tri,Int16Array)
+  if(b.wide!==undefined&&typeof b.wide!=='boolean')return false
+  const tri=b.wide?bytes(b.tri,Int32Array):bytes(b.tri,Int16Array)
   if(tri.length%9)return false
   b.tri=tri
   return true

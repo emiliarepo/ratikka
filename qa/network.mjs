@@ -88,8 +88,9 @@ export function structures(paths,{fitBridges,deck,contains}){
 export function meshHit(b,x,z,y){
   if(!b.triangles){
     const bytes=Buffer.from(b.tri,'base64')
-    if(!bytes.length||bytes.length%18)throw Error('Bad mesh '+b.id)
-    b.triangles=new Int16Array(bytes.buffer,bytes.byteOffset,bytes.length/2)
+    const Type=b.wide?Int32Array:Int16Array
+    if(!bytes.length||bytes.length%(9*Type.BYTES_PER_ELEMENT))throw Error('Bad mesh '+b.id)
+    b.triangles=new Type(bytes.buffer,bytes.byteOffset,bytes.length/Type.BYTES_PER_ELEMENT)
   }
   const q=b.triangles,hits=[]
   for(let i=0;i<q.length;i+=9){
@@ -130,7 +131,7 @@ export function stream(meta,read,contains){
     tiles.set(key,{h,ground,n,f:t.factor})
     for(const b of t.buildings){
       if(!Number.isFinite(b.base+b.top)||b.top<b.base||b.mesh&&!b.tri)throw Error('Bad building '+b.id)
-      const solid={id:b.id,base:b.base,top:b.top,tri:b.mesh?b.tri:null,x:t.i*192+96,z:t.k*192+96}
+      const solid={id:b.id,base:b.base,top:b.top,wide:b.wide,tri:b.mesh?b.tri:null,x:t.i*192+96,z:t.k*192+96}
       for(const poly of b.rings)add(buildings,poly[0],{solid,poly})
     }
   }

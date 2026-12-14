@@ -15,7 +15,7 @@ def footprint(b, i, k, height):
         return b['rings']
     # The closed LoD2 solids have downward-facing floors, including soffits
     # over passages. Select floors at walking height, never the roof outline.
-    tri = np.frombuffer(b64decode(b['tri']), '<i2').reshape(-1, 3, 3)
+    tri = np.frombuffer(b64decode(b['tri']), '<i4' if b.get('wide') else '<i2').reshape(-1, 3, 3)
     tri = tri * .01 + [i*T + T/2, 0, k*T + T/2]
     normals = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])
     floors = tri[normals[:, 1] < -1e-6]

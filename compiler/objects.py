@@ -25,6 +25,17 @@ def centimetres(array):
     return encode(values.astype('<i2'))
 
 
+def building_data(mesh, origin):
+    # The long covered quay at West Harbour extends more than 327 m
+    # from its tile centre. Retain the same centimetre grid and origin.
+    values=np.rint((mesh-origin)*100)
+    if not np.all(np.isfinite(values)) or np.any(abs(values)>2147483647):
+        raise ValueError('Building outside city coordinate range')
+    if np.any(abs(values)>32767):
+        return dict(tri=encode(values.astype('<i4')), wide=True)
+    return dict(tri=encode(values.astype('<i2')))
+
+
 def polygons(g):
     for p in parts(g):
         if p.geom_type=='Polygon' and p.area>.1:
@@ -145,7 +156,7 @@ class Buildings:
         custom=CUSTOM.get(f.get('ratu'))
         item = dict(id=f.id,ratu=f.get('ratu'),kind=style(f),year=f.get('year'),facade=f.get('facade'),
                     floors=f.get('floors'),base=round(base,2),top=round(top,2),address=address,
-                    mesh=n>0,tri=centimetres(mesh-origin),seed=digest(f.id),rings=edges)
+                    mesh=n>0,seed=digest(f.id),rings=edges,**building_data(mesh,origin))
         observation=self.colour.get(str(item['ratu']))
         if observation and (observation['wall'] or observation['roof']):
             item['colour']=[observation['wall'],observation['wallConfidence'],
@@ -167,7 +178,8 @@ class Buildings:
             self.skyline[i,k].append([round(base-1.8,1),round(top,1),item['kind'],
                                        outline.round(1).ravel().tolist(),item['id'],item['seed'],
                                        item['facade'],item['floors'],
-                                       item['tri'] if n and first else None,item.get('colour')])
+                                       item['tri'] if n and first else None,item.get('colour')] +
+                                      ([True] if item.get('wide') and n else []))
             if n:
                 break  # The measured mesh already includes all parts.
             first=False
