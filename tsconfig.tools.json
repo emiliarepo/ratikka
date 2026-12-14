@@ -6,6 +6,6 @@
     "rootDirs": ["tooling", ".cache/qa"],
     "outDir": "."
   },
-  "include": ["tooling/**/*.mts", "tooling/web/contact/test.ts"],
+  "include": ["tooling/**/*.mts", "tooling/**/*.cts", "tooling/native/desktop/electron.d.ts", "tooling/web/contact/test.ts"],
   "exclude": ["node_modules"]
 }

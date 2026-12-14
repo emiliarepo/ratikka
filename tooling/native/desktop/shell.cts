@@ -1,7 +1,15 @@
-const {app, shell, BrowserWindow, Menu, protocol, session} = require('electron')
-const {readFile} = require('node:fs/promises')
-const path = require('node:path')
-const {files, policy} = require('./assets.json')
+import {app, shell, BrowserWindow, Menu, protocol, session, type WebContents} from 'electron'
+import {readFile} from 'node:fs/promises'
+import path = require('node:path')
+
+function record(value:unknown):value is Record<string,unknown>{
+  return !!value&&typeof value==='object'&&!Array.isArray(value)
+}
+
+const assets:unknown = require('./assets.json')
+if(!record(assets)||!record(assets.files)||typeof assets.policy!=='string')
+  throw Error('Invalid offline asset manifest')
+const {files, policy} = assets
 
 app.enableSandbox()
 protocol.registerSchemesAsPrivileged([{
@@ -11,18 +19,18 @@ protocol.registerSchemesAsPrivileged([{
 const root = 'ratikka://app/'
 const index = root + 'index.html'
 const credits = root + 'data.html'
-const types = {
+const types:Readonly<Record<string,string>> = {
   '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
   '.json':'application/json', '.webp':'image/webp', '.svg':'image/svg+xml',
   '.mp3':'audio/mpeg', '.ttf':'font/ttf', '.txt':'text/plain', '.glb':'model/gltf-binary'
 }
 
-function local(url) {
+function local(url:string) {
   return url === root || (url.startsWith(root) &&
     Object.hasOwn(files, url.slice(root.length).split('?')[0]))
 }
 
-async function serve({url, method}) {
+async function serve({url, method}:{url:string;method:string}) {
   if (method !== 'GET' || !local(url)) return new Response(null, {status:404})
   const name = url.slice(root.length).split('?')[0] || 'index.html'
   try {
@@ -37,7 +45,7 @@ async function serve({url, method}) {
   }
 }
 
-async function start(test = false) {
+export async function start(test = false) {
   await app.whenReady()
   Menu.setApplicationMenu(null)
   const ses = session.defaultSession
@@ -45,12 +53,12 @@ async function start(test = false) {
   ses.webRequest.onBeforeRequest(({url}, done) => {
     done({cancel: !local(url) && !url.startsWith('blob:' + root) && !url.startsWith('data:')})
   })
-  const permit = (wc, permission) => permission === 'pointerLock' && wc &&
+  const permit = (wc:WebContents|null, permission:string) => permission === 'pointerLock' && !!wc &&
     [index, index + '?qa'].includes(wc.getURL())
   ses.setPermissionCheckHandler(permit)
   ses.setPermissionRequestHandler((wc, permission, done) => done(!!permit(wc, permission)))
 
-  function create(parent) {
+  function create(parent?:BrowserWindow) {
     const win = new BrowserWindow({
       parent, width:1280, height:800, show:!test, backgroundColor:'#102e32',
       webPreferences:{
@@ -88,4 +96,3 @@ async function start(test = false) {
   await main.loadURL(index + (test ? '?qa' : ''))
   return main
 }
-module.exports = {start}

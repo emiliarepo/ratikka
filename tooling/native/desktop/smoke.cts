@@ -1,29 +1,42 @@
 // Runs outside the shipped app. Never show, activate or focus a native window.
-const {app, BrowserWindow} = require('electron')
-const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const {setTimeout: delay} = require('node:timers/promises')
+import {app, BrowserWindow} from 'electron'
+import assert = require('node:assert/strict')
+import fs = require('node:fs')
+import path = require('node:path')
+import {setTimeout as delay} from 'node:timers/promises'
 process.on("uncaughtException", error => {console.error(error); app.exit(1)})
 app.commandLine.appendSwitch("mute-audio")
 app.setActivationPolicy('prohibited')
-const {start} = require(path.join(process.argv.at(-1), 'shell.cjs'))
+const folder=process.argv.at(-1)
+assert.ok(folder, 'Expected the packaged app directory')
+const packaged:unknown=require(path.join(folder, 'shell.cjs'))
+assert.ok(record(packaged)&&typeof packaged.start==='function')
+
+function record(value:unknown):value is Record<string,unknown>{
+  return !!value&&typeof value==='object'&&!Array.isArray(value)
+}
+async function start(){
+  if(!record(packaged)||typeof packaged.start!=='function')throw Error('Missing packaged shell')
+  const win:unknown=await packaged.start(true)
+  assert.ok(win instanceof BrowserWindow)
+  return win
+}
 app.on('web-contents-created', (_, wc) => {
   wc.on('console-message', d => console.log(d.level, d.message.slice(0,350)))
 })
 async function run() {
-  const win = await start(true)
+  const win = await start()
   console.log("loaded",win.webContents.getURL())
   const wc = win.webContents
-  const js = code => wc.mainFrame.executeJavaScript(code, true)
-  const wait = async code => {
+  const js = (code:string) => wc.mainFrame.executeJavaScript(code, true)
+  const wait = async (code:string) => {
     for (let i=0; i<150; i++) {
       if (await js(code)) return
       await delay(120)
     }
     throw Error(code + ': ' + await js('document.body.innerText.slice(0,400)'))
   }
-  const act = async name => {
+  const act = async (name:string) => {
     console.log(name)
     const selector = '[data-do="' + name + '"]'
     await wait(`Array.from(document.querySelectorAll('${selector}')).some(e=>e.getClientRects().length)`)
@@ -69,6 +82,7 @@ async function run() {
         triangles:s.display.info.render.triangles,error:gl.getError()})
     }))`)
     console.log(report)
+    assert.ok(record(report)&&typeof report.colors==='number'&&typeof report.triangles==='number')
     assert.equal(report.route, '12-'+direction)
     assert(report.worker && !report.failed && !report.error && report.mode==='drive' &&
            report.colors>5 && report.triangles>0)
@@ -85,8 +99,9 @@ async function run() {
       console.log('offscreen pointer lock', lock)
       assert(lock === true || lock === 'The root document of this element is not valid for pointer lock.')
     }
-    for (const modifiers of [['control'], ['meta'], []]) {
-      for (const type of ['keyDown','keyUp']) wc.sendInputEvent({type,keyCode:'P',modifiers})
+    const shortcuts:('control'|'meta')[][] = [['control'], ['meta'], []]
+    for (const modifiers of shortcuts) {
+      for (const type of ['keyDown','keyUp'] as const) wc.sendInputEvent({type,keyCode:'P',modifiers})
       await delay(150)
       assert.equal(await js('ratikka.pages.type==="pause"'), !modifiers.length)
     }

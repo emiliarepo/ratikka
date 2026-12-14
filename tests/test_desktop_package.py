@@ -17,6 +17,20 @@ STAGE = (
 
 
 class DesktopAssets(unittest.TestCase):
+    def test_old_revision_launcher_inputs_are_read_from_git_not_the_checkout(self):
+        def git(*args):
+            if args == ('ls-tree', '-r', '--name-only', 'old', 'tooling/native/desktop/'):
+                return b''
+            if args[0] == 'show':
+                return args[1].encode()
+            raise AssertionError(args)
+
+        helper = DESKTOP.__globals__['desktop_modules']
+        with patch.dict(DESKTOP.__globals__, SITE=dict(SITE, git=git)):
+            modules = helper('old')
+        self.assertEqual(modules, {name:f'old:native/desktop/{name}'.encode()
+                                   for name in ('main.cjs','shell.cjs','smoke.cjs')})
+
     def test_desktop_uses_the_same_generated_filters_as_sites(self):
         for generated in (False, True):
             with self.subTest(generated=generated), TemporaryDirectory() as work:
@@ -59,7 +73,11 @@ class DesktopAssets(unittest.TestCase):
                     raise AssertionError(args)
 
                 helpers = dict(SITE, git=git, compiled_modules=lambda _: iter(generated_modules), soundtrack=lambda _: ())
-                with patch.dict(DESKTOP.__globals__, ROOT=root, HERE=here, SITE=helpers):
+                def launchers(commit):
+                    self.assertEqual(commit, 'fixture')
+                    return {name:(here/name).read_bytes() for name in ('main.cjs','shell.cjs')}
+
+                with patch.dict(DESKTOP.__globals__, ROOT=root, HERE=here, SITE=helpers, desktop_modules=launchers):
                     app = DESKTOP('fixture')
                 manifest = json.loads(app['assets.json'])['files']
                 self.assertFalse(any(name.endswith('/test.js') for name in manifest))
