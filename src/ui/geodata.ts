@@ -1,14 +1,17 @@
+import {list,record} from '../core/rc.js'
+import {requireNode} from './art.js'
+
 // Make the actual installed database available without duplicating an archive
 // on the host. A reader can also use the individual, same-origin files below.
-const save=document.getElementById('save')
-const status=document.getElementById('progress')
+const save=requireNode('save',HTMLButtonElement)
+const status=requireNode('progress')
 const encoder=new TextEncoder()
-const put=(target,data,offset)=>target.set(encoder.encode(data),offset)
+const put=(target:Uint8Array,data:string,offset:number)=>target.set(encoder.encode(data),offset)
 
-function entry(name,body){
+function entry(name:string,body:Uint8Array<ArrayBuffer>|ArrayBuffer):BlobPart[]{
   const header=new Uint8Array(512)
   const size=body.byteLength
-  const octal=(v,n)=>v.toString(8).padStart(n-1,'0')+'\0'
+  const octal=(v:number,n:number)=>v.toString(8).padStart(n-1,'0')+'\0'
   put(header,name,0)
   put(header,'0000644\0',100)
   put(header,octal(0,8),108)
@@ -21,18 +24,25 @@ function entry(name,body){
   return [header,body,new Uint8Array((512-size%512)%512)]
 }
 
+function strings(value:unknown):value is string[]{
+  return list(value)&&Array.from(value).every(item=>typeof item==='string')
+}
+
 async function start(){
-  const url=path=>new URL('./city/'+path,location.href)
-  const meta=await fetch(url('city.json')).then(r=>r.json())
+  const url=(path:string)=>new URL('./city/'+path,location.href)
+  const meta:unknown=await fetch(url('city.json')).then(r=>r.json())
+  if(!record(meta)||!strings(meta.cells))throw new Error('Invalid compiled city index')
+  const extras:unknown=meta.extras??[]
+  if(!strings(extras))throw new Error('Invalid compiled city extras')
   const files=['city.json','paths.rc','timetable.rc','network.rc','fronts.json','horizon.rc','kartta.rc','map.webp',
-    ...(meta.extras||[]),
+    ...extras,
     ...meta.cells.map(k=>'tiles/'+k+'.rc')]
-  const list=document.getElementById('index')
+  const list=requireNode('index')
   for(const name of files){
     const row=document.createElement('li'),a=document.createElement('a')
     a.textContent=name
-    a.href=url(name)
-    a.download=name.split('/').pop()
+    a.href=url(name).href
+    a.download=name.slice(name.lastIndexOf('/')+1)
     row.append(a)
     list.append(row)
   }
@@ -40,7 +50,8 @@ async function start(){
   save.disabled=false
   save.addEventListener('click',async()=>{
     save.disabled=true
-    const copy=document.getElementById('notice').cloneNode(true)
+    const copy=requireNode('notice').cloneNode(true)
+    if(!(copy instanceof HTMLElement))throw new Error('Invalid archive notice')
     for(const a of copy.querySelectorAll('a'))a.append(' ('+a.href+')')
     const notice=Array.from(copy.children,c=>c.textContent).join('\n\n')+'\n'
     const chunks=entry('README.txt',encoder.encode(notice))
@@ -70,7 +81,7 @@ async function start(){
       setTimeout(()=>URL.revokeObjectURL(a.href),60000)
       status.textContent='Archive prepared · '+(blob.size/1e6).toFixed(1)+' MB'
     }catch(error){
-      status.textContent=error.message
+      status.textContent=error instanceof Error?error.message:String(error)
     }finally{save.disabled=false}
   })
 }

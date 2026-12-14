@@ -23,6 +23,7 @@ __pycache__/
 /web/core/rc.js
 /web/core/route.js
 /web/core/service.js
+/web/ui/geodata.js
 /web/ui/glyphs.js
 /web/ui/title.js
 /web/kartta/palette.js
