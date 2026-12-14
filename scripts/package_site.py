@@ -17,8 +17,33 @@ def git(*args):
     return subprocess.check_output(['git', *args],cwd=ROOT)
 
 
+def compiled_modules(commit):
+    """Compile the selected Git tree with the locked compiler, away from local edits."""
+    sources = git('ls-tree','-r','--name-only',commit,'src/').decode().splitlines()
+    if not sources:
+        return
+    version = json.loads(git('show',commit+':package.json'))['devDependencies']['typescript']
+    tool = ROOT / 'node_modules/typescript'
+    if json.loads((tool/'package.json').read_bytes())['version'] != version:
+        raise ValueError('Run npm ci with the matching revision before staging modules.')
+    with tempfile.TemporaryDirectory(dir=ROOT/'.local') as tmp:
+        base=Path(tmp)
+        for name in ['package.json','tsconfig.json',*sources]:
+            if name.startswith('src/') and not name.endswith('.ts'):
+                raise ValueError('Unexpected source type '+name)
+            path=base/name
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(git('show',commit+':'+name))
+        subprocess.run(['node',str(tool/'bin/tsc'),'-p','tsconfig.json'],cwd=base,check=True)
+        for source in sources:
+            if source.endswith('.d.ts'):
+                continue
+            name=Path(source).relative_to('src').with_suffix('.js').as_posix()
+            yield name,(base/'web'/name).read_bytes()
+
+
 def soundtrack(revision):
-    if not git('ls-tree','--name-only',revision,'web/audio/score.js'):
+    if not git('ls-tree','--name-only',revision,'web/audio/score.js','src/audio/score.ts'):
         return
     take=ROOT/'.local/score/take.json'
     if not take.is_file():
@@ -79,6 +104,12 @@ def assemble(destination, project, revision):
             if f=='web/view/stage.js':
                 data=data.replace(b'loadOperatorMark().catch(()=>false)',b'false')
             put(f[4:],data)
+        for name,data in compiled_modules(commit):
+            if (base/name).exists():
+                raise ValueError('Both JavaScript and TypeScript provide '+name)
+            if name=='view/stage.js':
+                data=data.replace(b'loadOperatorMark().catch(()=>false)',b'false')
+            put(name,data)
         for name,data in soundtrack(commit):
             put(name,data)
         for name in VENDOR:

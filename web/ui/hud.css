@@ -142,3 +142,45 @@
 #aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;
   border-radius:50%;background:white;box-shadow:0 0 0 1px #132626bb,0 1px 5px #0008;pointer-events:none}
 #aim.ready{background:var(--amber);width:8px;height:8px}
+
+#cab-limit{display:none}
+@media(pointer:coarse){
+/* Split the controls around the sightline. Keep both rows of desk keys free. */
+#hud.touch{--control:44px}
+#hud.touch #hot button{min-height:44px;font-size:15px}
+#hud.touch #tip{white-space:normal}
+#hud.touch #hud-station small{font-size:11px;letter-spacing:.065em}
+#hud.touch .next-stop{min-width:0}
+#hud.touch #stop-title{overflow-wrap:anywhere}
+#hud.touch[data-view=cab] #cab-limit{display:grid;place-items:center;position:absolute;
+ left:max(var(--edge),var(--safe-l));top:calc(var(--roof) + 77px);width:38px;height:38px;
+ background:#fff4c9;border:4px solid #d34433;color:var(--ink);border-radius:50%;
+ font:700 19px/1 var(--title);box-shadow:0 2px 6px #0003}
+#hud.touch[data-view=cab]:not([hidden])~#touch :is(#pedals,.fixed){flex-direction:row;align-items:end;gap:8px}
+#hud.touch[data-view=cab]:not([hidden])~#touch .fixed{left:max(var(--edge),var(--safe-l));right:auto}
+#hud.touch[data-view=cab]:not([hidden])~#touch button{background:#0b272cf5;border-radius:10px;border-color:#fff5}
+#hud.touch[data-view=cab]:not([hidden])~#touch #pedals button{min-width:62px;height:60px;font-size:16px}
+#hud.touch[data-view=cab]:not([hidden])~#touch #pedals button:first-child .icon{color:#86e6bb}
+#hud.touch[data-view=cab]:not([hidden])~#touch #pedals button:last-child .icon{color:#ffb08c}
+#hud.touch[data-view=cab]:not([hidden])~#touch #pedals .pressed{background:#007452}
+#hud.touch[data-view=cab]:not([hidden])~#touch #pedals .pressed:last-child{background:#b93b2b}
+@media(orientation:landscape){
+ #hud.touch[data-view=cab]:not([hidden])~#touch :is(#pedals,.fixed){bottom:32%}
+}
+@media(max-width:620px){
+ #hud.touch #hud-station{max-width:calc(100vw - 168px)}
+ #hud.touch #hud-station small{font-size:10px;letter-spacing:.025em}
+ #hud.touch #hud-tools .tool:last-child svg{width:17px;height:17px}
+ #hud.touch[data-view=cab] #context{right:max(var(--edge),env(safe-area-inset-right))}
+ #hud.touch[data-view=cab] #hot{max-width:calc(100vw - 85px)}
+}
+@media(max-height:380px){
+ #hud.touch[data-view=cab] #context{top:calc(var(--roof) + 55px);gap:3px}
+ #hud.touch[data-view=cab] #tip{max-width:45vw;font-size:13px;padding:4px 8px}
+ #hud.touch[data-view=cab]:not([hidden])~#touch #pedals button{height:50px}
+}
+@media(orientation:portrait){
+ #hud.touch[data-view=cab]:not([hidden])~#touch .fixed{left:max(var(--safe-l),min(17vw,50vw - 120px))}
+ #hud.touch[data-view=cab]:not([hidden])~#touch #pedals{right:max(var(--safe-r),min(16vw,50vw - 139px))}
+}
+}

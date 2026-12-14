@@ -1,0 +1,80 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Route} from '../web/core/route.js'
+import {Timetable} from '../web/core/service.js'
+import {Session,isSessionSave} from '../web/core/session.js'
+
+const key='12-0',week='2026-12-07'
+const routes={[key]:new Route(key,{length:700,first:25,last:675,
+  points:Array.from({length:701},(_,x)=>[x,0,0]),speed:Array(701).fill(45),
+  stops:[25,375,675].map((s,i)=>({s,side:1,code:'H'+i}))})}
+const table=new Timetable(routes,{week,routes:{[key]:[
+  {date:week,trip_id:'out',arrivals:[100,160,220],departures:[110,175,220]}
+]}})
+const ground={
+  spawn:(x,z)=>({x,z,y:.27}),
+  surface:()=>({y:.27,kind:'platform',blocked:false})
+}
+const game=()=>new Session(routes,table,ground)
+const json=value=>JSON.parse(JSON.stringify(value))
+function snapshot(g){
+  const value=g.save()
+  assert.ok(isSessionSave(value,routes))
+  const copy=json(value)
+  assert.ok(isSessionSave(copy,routes))
+  return copy
+}
+test('validate and resume walking, riding, taking over, parking and reboarding',()=>{
+  let g=game()
+  assert.equal(g.save(),null)
+  g.start({mode:'walk',key,time:105,view:'follow'})
+  for(const mode of ['walk','ride','drive','walk','drive']){
+    const save=snapshot(g)
+    assert.equal(save.mode,mode)
+    g=game()
+    g.start(save)
+    // A resumed walk uses the idle train. The parked cab retains its chainage.
+    assert.deepEqual(snapshot(g),mode==='walk'?{...save,s:0}:save)
+    if(mode==='walk')assert.ok(g.board())
+    else if(mode==='ride')assert.ok(g.takeOver())
+    else assert.ok(g.alight())
+  }
+})
+
+test('legacy trip IDs still select the saved service, including a held car',()=>{
+  const g=game()
+  g.start({mode:'ride',key,time:105})
+  const save=snapshot(g)
+  const queue=[{id:save.rideId,local:105,offset:0,speed:0}]
+  const old={...save,rideId:week+'/out',queue,time:130}
+  assert.ok(isSessionSave(old,routes))
+  g.start(old)
+  assert.equal(g.ride.uid,save.rideId)
+  assert.equal(g.train.stop,0)
+  assert.deepEqual(snapshot(g).queue,queue)
+})
+
+test('reject malformed journeys and unsafe nested cab or queue data before restore',()=>{
+  const g=game()
+  const rejects=value=>assert.equal(isSessionSave(value,routes),false,JSON.stringify(value))
+  g.start({mode:'ride',key,time:105})
+  const r=snapshot(g)
+  for(const bad of [null,[],{},false,1,'bad'])rejects(bad)
+  for(const patch of [{v:2},{key:'constructor'},{mode:'menu'},{view:'walk'},{time:1e100},
+    {s:NaN},{number:null},{meters:'0'},{seat:68},{seat:1.5},{displaced:{}},{offset:null},
+    {rideId:3},{rider:{...r.rider,pitch:Infinity}},{rider:null},{queue:null},{queue:Array(1)},
+    {queue:[{id:r.rideId,offset:0,local:0,speed:0,staged:1}]},{queue:[{id:r.rideId}]}])rejects({...r,...patch})
+  assert.ok(g.takeOver())
+  const d=snapshot(g)
+  assert.ok(g.alight())
+  const w=snapshot(g)
+  rejects({...w,point:{...w.point,y:null}})
+  rejects({...w,parked:{...w.parked,key:'__proto__'}})
+  rejects({...w,manual:d.manual})
+  for(const patch of [{speed:null},{direction:0},{stop:3},{flip:1},{doors:2},{holding:'false'},
+    {save:'shadow'},JSON.parse('{"__proto__":{}}')]){
+    const cab={...d.manual,...patch}
+    rejects({...d,manual:cab})
+    rejects({...w,parked:{...w.parked,cab}})
+  }
+})

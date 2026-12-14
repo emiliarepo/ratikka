@@ -1,0 +1,75 @@
+// Body construction and passenger interaction share these dimensions (metres).
+export const lengths = [8.8, 5.15, 6.1, 5.15, 8.8]
+export interface Opening {
+  z: number
+  width: number
+  single?: boolean
+}
+export type Row = [z: number, facing: number]
+export interface Door {
+  section: number
+  side: number
+  z: number
+  width: number
+}
+export interface Seat {
+  section: number
+  x: number
+  z: number
+  facing: number
+}
+
+export function sectionLayout(i:number, last:number, tip:number, s:number, classic:boolean) {
+    const rear = i === last, end = i === 0 || rear
+    const moves = s === (rear ? -1 : 1)
+    const single = { z: tip + 2.344, width: 0.904, single: true };
+    const double = { z: tip + 7.147, width: 1.524 };
+    const openings: Opening[] =
+      classic && !moves
+        ? []
+        : end
+          ? [single, double]
+          : i === 2 || classic
+            ? [{ z: classic ? 0 : -s * 0.754, width: 1.53 }]
+            : [];
+    const rows: Row[] = end
+      ? [3.316, 4.122, 5.246, 6.052].map((p, j) => [tip + p, j % 2 ? -1 : 1])
+      : classic
+        ? [-3.56, -2.75, -1.89, -1.105, 1.105, 1.89, 2.75, 3.56].map((p, j) => [p, j % 2 ? -1 : 1])
+        : i === 2
+          ? [[s * 1.977, s]]
+          : [
+              [-1.69, 1],
+              [-0.889, -1],
+              [0.889, 1],
+              [1.69, -1],
+            ];
+    return {openings, rows}
+}
+
+// z increases from cab A to cab B. The B body is built facing the opposite way.
+export const centres:number[]=[], doors:Door[]=[], seats:Seat[]=[]
+let start=-lengths.reduce((sum,n)=>sum+n,0)/2
+for(const [section,length] of lengths.entries()){
+  const centre=start+length/2
+  centres.push(centre)
+  start+=length
+  const sign=section===lengths.length-1?-1:1
+  for(const s of [-1,1]){
+    const {openings,rows}=sectionLayout(section,lengths.length-1,-length/2,s,false)
+    for(const {z,width} of openings)
+      doors.push({section,side:s*sign,z:centre+sign*z,width})
+    for(const [z,facing] of rows)for(const x of [.495,.926])
+      seats.push({section,x:x*s*sign,z:centre+sign*z,facing:facing*sign})
+  }
+}
+seats.sort((a,b)=>a.z-b.z||a.x-b.x)
+
+// Preserve the existing fleet distribution and stable rider identities.
+export function occupied(number:number,index:number){
+  const code=index+171+number*101
+  return ((Math.imul(Math.imul(code|0,1831565813)^0x62a55f57,0x45d9f3b)>>>0)%13111)/13111<=.227
+}
+export function freeSeat(number:number,index:number){
+  return seats[index]&&!occupied(number,index)?index:seats.findIndex((_,i)=>!occupied(number,i))
+}

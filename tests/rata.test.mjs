@@ -33,3 +33,22 @@ for(const mesh of ties)mesh.addEventListener('dispose',()=>disposed++)
 m.dispose()
 assert.equal(disposed,ties.length)
 assert.equal(m.group.children.length,0)
+
+// The memory-constrained path should reuse the same geometry after leaving
+// Pasila, crossing the bay and returning from the opposite direction.
+const compact=createRata({rata:data},true)
+function trainView(){
+  compact.update({}, {x:-422,z:-1319})
+  const instances=compact.group.children.filter(o=>o.isInstancedMesh)
+  assert.ok(instances.some(o=>o.visible))
+  const matrices=instances.map(mesh=>mesh.instanceMatrix.array)
+  let releases=0
+  for(const mesh of instances)mesh.addEventListener('dispose',()=>releases++)
+  compact.update({},{x:4400,z:100})
+  assert.equal(releases,instances.length)
+  assert.ok(!compact.group.children.some(o=>o.isInstancedMesh))
+  return matrices
+}
+assert.deepEqual(trainView(),trainView())
+compact.dispose()
+assert.equal(compact.group.children.length,0)

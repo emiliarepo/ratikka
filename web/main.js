@@ -1,6 +1,7 @@
 import {Bird} from './lento/index.js'
 import {makeStage,nextPaint} from './view/stage.js'
-import {other} from './core/session.js'
+import {other,isSessionSave} from './core/session.js'
+import {releaseGraphics} from './view/recovery.js'
 import {cameras,names} from './view/lens.js'
 import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
@@ -48,8 +49,8 @@ class Player{
     document.addEventListener('pointerdown',unlock,true)
     document.addEventListener('keydown',unlock,true)
     document.addEventListener('click',unlock,true)
-    this.saved=getItem('session')
-    if(this.saved?.v!==1||!Object.hasOwn(stage.routes,this.saved.key))this.saved=null
+    const previous=getItem('session')
+    this.saved=isSessionSave(previous,stage.routes)?previous:null
     this.loading=false
     this.hidden=false
     this.playing=false
@@ -85,10 +86,32 @@ class Player{
       this.save()
       if(!e.persisted){this.score.dispose();stage.hetki.dispose();stage.marine.dispose();stage.sound.dispose()?.catch(()=>{})}
     })
-    el('world').addEventListener('webglcontextlost',e=>{
+    const canvas=el('world')
+    this.interrupted=false
+    el('retry').addEventListener('click',()=>location.reload())
+    canvas.addEventListener('webglcontextlost',e=>{
       e.preventDefault()
+      if(this.interrupted)return
+      this.interrupted=true
+      releaseGraphics(stage.scene)
       this.save()
-      fatal(new Error('The graphics context was lost. Reload to continue from your last position.'))
+      this.input.clear()
+      stage.sound.suspend()?.catch(()=>{})
+      el('recovery').hidden=false
+      this.recoveryTimer=setTimeout(()=>{el('retry').hidden=false},12000)
+    })
+    // The renderer registered its restore handler before the player. Keep
+    // the same session and tile buffers, and do not advance a missed frame.
+    canvas.addEventListener('webglcontextrestored',()=>{
+      if(!this.interrupted)return
+      clearTimeout(this.recoveryTimer)
+      el('recovery').hidden=el('retry').hidden=true
+      this.interrupted=false
+      this.last=0
+      this.stale=true
+      stage.resize()
+      if(this.playing&&!document.hidden)stage.sound.resume()?.catch(()=>{})
+      else if(this.game.mode==='menu'&&!document.hidden)stage.sound.menu()?.catch(()=>{})
     })
     document.documentElement.classList.toggle('reduce',settings.reduced)
   }
@@ -359,6 +382,10 @@ class Player{
     this.save()
   }
   frame(now){
+    if(this.interrupted){
+      requestAnimationFrame(t=>this.frame(t))
+      return
+    }
     const g=this.game
     const dt=this.last?Math.min(.33,(now-this.last)/1000):0
     this.last=now

@@ -79,7 +79,7 @@ export class Controls{
   }
   keyboard(e){
     const a=this.app,c=e.code
-    if(e.defaultPrevented||e.metaKey||e.ctrlKey||a.loading)return
+    if(e.defaultPrevented||e.metaKey||e.ctrlKey||a.loading||a.interrupted)return
     if(e.repeat&&(commands[c]||!this.keys[c])){
       if(a.playing&&(commands[c]||move.includes(c)))e.preventDefault()
       return

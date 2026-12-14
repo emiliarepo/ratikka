@@ -41,3 +41,6 @@
 - Added [line 13](northbound.md) in both directions. The city now covers Nihti, Sompasaari, Kalasatama, Vallilanlaakso, Pasila and Maistraatintori with grade-separated tram and pedestrian crossings.
 - Added shared platforms and rail ownership, protected diamonds, deferred admission at occupied starting platforms and a physical Nihti loop. The boarding and schedule audit checks 2,621 trips across both lines.
 - Extended the railway to Pasila, including the upper platform bridge, station entrance, commuter paths and road traffic. The new views are available in the routebook camera script.
+- Moved the simulation core, city tile loader, movement, seat coordinates, line directory, soundtrack and vehicle sound to [strict TypeScript](types.md). Checked service continuity across 2,621 scheduled trips and all 47 boarding areas on 12 and 13.
+- Open the [line directory](linjat.md) from the destination or All lines, filter by stop or line, and see playable services first. [Touch layout](puhelin.md) keeps the controls clear of the cab and lets the map sheet fold away.
+- [Streamed signs and rail geometry](memory.md), reduced retained memory at boarding, and tested six forced WebGL interruptions during the title, passenger ride and pause. The iPhone Air reload itself remains unconfirmed in desktop testing.

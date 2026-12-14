@@ -2,13 +2,15 @@
 
 The working game has a single implementation on desktop browsers, touch browsers and macOS. A Swift AppKit window hosts WKWebView and serves the packaged files through a local scheme. [The engine assessment](engines.md) compares alternatives. The [Godot viewer](godot.md) renders the same geographic inputs through a separate native Metal renderer.
 
+The [strict TypeScript build](types.md) emits modules into the web directory so the same module graph runs in all three clients. New application code belongs in `src`. During the migration, unmigrated modules still live in `web`. Keep one editable implementation for each URL.
+
 ## Boundaries
 
 | Module | Owns | Dependency boundary |
 | --- | --- | --- |
 | `sources` | Acquisition, hashes, transformations and measured identifiers | No game, old build or renderer required |
 | `compiler` | Ground, land use, bridge and track profiles, placements and deterministic tile packing | EPSG:3879 and N2000 metres converted to local coordinates. [RC v1](city.md) is the exchange contract. |
-| `web/core` | Route math, 120 Hz traction, scheduled trips, movement, surfaces and save records | Plain numbers, typed arrays and portable state. Test with Node. The optional edge decoder runs in the tile worker. |
+| `src/core` | Route math, 120 Hz traction, scheduled trips, movement, surfaces and save records | Plain numbers, typed arrays and portable state. Test with Node. The optional edge decoder runs in the tile worker. |
 | `web/view` | City streaming, draw budgets, vehicle transforms, lighting and cameras | Draw using metres, +X east, +Y up, +Z south. Stage owns the frame and camera. |
 | `web/ui`, `web/kartta` | Input, journey planner, instrument overlays, map and camera inspection | Browser DOM and Canvas. No network service required. |
 | `native/macos` | Packaging, custom scheme, file isolation, desktop window and input | Unmodified web tree with a local app host |

@@ -14,3 +14,10 @@
 #altitude button{font:26px var(--title);width:48px;height:48px;touch-action:none}
 @media(max-width:600px){#touch:not([hidden])~#bird footer{bottom:calc(var(--safe-b) + 138px)}}
 @media(max-width:355px){#bird .text{padding:0 6px;font-size:12px}}
+@media(pointer:coarse){
+#touch:not([hidden])~#bird aside{max-width:min(90vw,370px);line-height:1.35;padding:8px 12px}
+#touch:not([hidden])~#bird button{min-height:44px}
+@media(orientation:landscape) and (min-width:500px){
+ #touch:not([hidden])~#bird footer{bottom:var(--safe-b)}
+}
+}

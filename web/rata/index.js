@@ -33,27 +33,77 @@ function track(line,section){
   for(let i=1;i<p.length;i++){
     const a=frames[i-1],b=frames[i],n=length(p[i-1],p[i])
     if(n<.001)continue
-    const {base,detail,far,ties}=section((a.z+b.z)/2)
+    const row=section((a.z+b.z)/2)
+    row.segments.push({a,b,n,depot,next})
+    row.x0=Math.min(row.x0,a.x,b.x)
+    row.x1=Math.max(row.x1,a.x,b.x)
+    row.z0=Math.min(row.z0,a.z,b.z)
+    row.z1=Math.max(row.z1,a.z,b.z)
+    // Keep sleeper spacing continuous across the 144 m section boundaries.
+    while(next<n)next+=.65
+    next-=n
+  }
+}
+
+// Build the ballast and the distant rails separately from the masts, sleepers
+// and close rails. The latter account for most of the yard's geometry.
+function ballast(row,root,gravel,mat){
+  const base=new Batch(),far=new Batch()
+  for(const {a,b} of row.segments){
     base.stripe(a,b,-1.86,1.86,-.29,0x927f6c)
     for(const s of [-1,1]){
       base.stripe(a,b,s*1.86,s*2.28,-.29,0x786a5d,-.44)
       const r=s*.762
       far.stripe(a,b,r-.102,r+.102,0,0x99918a)
+    }
+  }
+  const bed=base.add(root,gravel,'Sepeli')
+  const g=bed.geometry,p=g.attributes.position,uv=new BufferAttribute(new Float32Array(p.count*2),2)
+  for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/4,p.getZ(i)/4)
+  g.setAttribute('uv',uv)
+  row.bed=bed
+  row.distant=far.add(root,mat,'Kiskot')
+  row.sphere=g.boundingSphere
+}
+
+function closeTracks(row,root,mat,tieShape,tiePaint){
+  const detail=new Batch(),ties=[]
+  for(const {a,b,n,depot,next} of row.segments){
+    for(const s of [-1,1]){
+      const r=s*.762
       detail.stripe(a,b,r-.088,r+.088,-.142,iron)
       for(const edge of [r-.037,r+.037])detail.stripe(a,b,edge,edge,0,iron,-.143)
       detail.stripe(a,b,r-.038,r+.038,0,head)
     }
-    for(;next<n;next+=.65){
-      const u=next/n
+    for(let i=next;i<n;i+=.65){
+      const u=i/n
       ties.push([a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u-.22,a.z+(b.z-a.z)*u,
         Math.atan2(a.x-b.x,a.z-b.z),depot])
     }
-    next-=n
     if(!depot||a.z> -2400){
       const contact=q=>xyz(q,0,q.z< -3020?5.518:5.98)
       detail.wire(contact(a),contact(b),.019,0x373c3b)
     }
   }
+  for(const [x,y,z,tx,ty,tz] of row.switches){
+    const p={x,y,z,tx,tz}
+    for(const s of [-1,1]){
+      detail.beam(xyz(p,s*.68,-.052,.15),xyz(p,s*.57,ty*4.8-.052,4.8),.064,.09,iron)
+    }
+    detail.axis(p,1.52,-.088,1.3,.42,.25,.68,0x3e4543)
+    detail.axis(p,1.52,.045,1.3,.45,.04,.68,0xc2a039)
+  }
+  for(const data of row.portals)portal(data,detail)
+  row.near=detail.add(root,mat,'Raiteet ja vaihteet')
+  row.sleepers=sleepers(ties,tieShape,tiePaint)
+  root.add(row.sleepers)
+}
+
+function release(row,key){
+  const mesh=row[key]
+  mesh.removeFromParent()
+  mesh.userData.dispose()
+  row[key]=null
 }
 
 function sleepers(ties,geometry,mat){
@@ -186,25 +236,19 @@ function platform({points,ids},m){
   }
 }
 
-export function createRata(paths){
+export function createRata(paths,stream=false){
   const data=paths?.rata
   if(!data)return null
   const root=group('Helsinki – Pasila'),parts=new Map()
   const section=z=>{
     const key=Math.floor(z/144)
-    if(!parts.has(key))parts.set(key,{base:new Batch(),detail:new Batch(),far:new Batch(),ties:[]})
+    if(!parts.has(key))parts.set(key,{segments:[],switches:[],portals:[],
+      x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity})
     return parts.get(key)
   }
   for(const line of data.lines)track(line,section)
-  for(const [x,y,z,tx,ty,tz] of data.points){
-    const m=section(z).detail,p={x,y,z,tx,tz}
-    for(const s of [-1,1]){
-      m.beam(xyz(p,s*.68,-.052,.15),xyz(p,s*.57,ty*4.8-.052,4.8),.064,.09,iron)
-    }
-    m.axis(p,1.52,-.088,1.3,.42,.25,.68,0x3e4543)
-    m.axis(p,1.52,.045,1.3,.45,.04,.68,0xc2a039)
-  }
-  for(const row of data.portals)portal(row,section(row.z).detail)
+  for(const sw of data.points)section(sw[2]).switches.push(sw)
+  for(const row of data.portals)section(row.z).portals.push(row)
   const structures=[]
   for(const deck of data.spans){
     const batch=new Batch()
@@ -222,19 +266,16 @@ export function createRata(paths){
     return walk(x,z,y)
   }
   structures.push(station,bridge)
-  const mat=paint(),gravel=paint({map:aggregate()}),lod=[]
+  const mat=paint(),gravel=paint({map:aggregate()})
   const decks=structures.map(batch=>batch.add(root,mat,'Sillat ja laiturit')).filter(Boolean)
   const tieShape=new BoxGeometry(2.6,.14,.236),tiePaint=paint({vertexColors:false})
-  for(const {base,detail,far,ties} of parts.values()){
-    const sleepersMesh=sleepers(ties,tieShape,tiePaint)
-    root.add(sleepersMesh)
-    const bed=base.add(root,gravel,'Sepeli')
-    const g=bed.geometry,p=g.attributes.position,uv=new BufferAttribute(new Float32Array(p.count*2),2)
-    for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/4,p.getZ(i)/4)
-    g.setAttribute('uv',uv)
-    const near=detail.add(root,mat,'Raiteet ja vaihteet'),distant=far.add(root,mat,'Kiskot')
-    distant.visible=false
-    lod.push({bed,near,distant,sleepersMesh,sphere:g.boundingSphere})
+  for(const row of parts.values()){
+    const x=(row.x0+row.x1)/2,z=(row.z0+row.z1)/2
+    row.approx={center:{x,z},radius:Math.hypot(x-row.x0,z-row.z0)+5}
+    if(stream)continue
+    ballast(row,root,gravel,mat)
+    closeTracks(row,root,mat,tieShape,tiePaint)
+    row.distant.visible=false
   }
   function update(ctx,eye){
     if(!eye)return
@@ -242,12 +283,28 @@ export function createRata(paths){
       const {center,radius}=mesh.geometry.boundingSphere
       mesh.visible=Math.hypot(center.x-eye.x,center.z-eye.z)<740+radius
     }
-    for(const {bed,near,distant,sleepersMesh,sphere} of lod){
-      const d=Math.hypot(eye.x-sphere.center.x,eye.z-sphere.center.z)-sphere.radius
-      bed.visible=d<740
-      near.visible=d<185
-      sleepersMesh.visible=d<116
-      distant.visible=bed.visible&&!near.visible
+    for(const row of parts.values()){
+      const {center,radius}=row.sphere??row.approx
+      const d=Math.hypot(eye.x-center.x,eye.z-center.z)-radius
+      if(stream&&d>408&&row.near){
+        release(row,'near')
+        release(row,'sleepers')
+      }
+      if(stream&&d>1000&&row.bed){
+        release(row,'bed')
+        release(row,'distant')
+      }
+      if(!row.bed){
+        if(d>832)continue
+        ballast(row,root,gravel,mat)
+      }
+      if(d<255&&!row.near)closeTracks(row,root,mat,tieShape,tiePaint)
+      row.bed.visible=d<740
+      row.distant.visible=d<740&&d>=185
+      if(row.near){
+        row.near.visible=d<185
+        row.sleepers.visible=d<116
+      }
     }
   }
   function dispose(){

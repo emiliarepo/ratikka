@@ -1,5 +1,6 @@
 """Line directory and journey controls on the local Three.js edition."""
-from browser import ROOT, OUT, chromium, serve
+from browser import ROOT, OUT, serve, sync_playwright
+import argparse
 
 
 def run(browser, url, profile, width, height, touch):
@@ -30,11 +31,31 @@ def run(browser, url, profile, width, height, touch):
     ready()
     action('drive')
     shot('drive')
-    key = page.input_value('#route-dir')
+    key = page.get_attribute('#route-dir','value')
     action('swap')
-    assert key != page.input_value('#route-dir')
+    assert key != page.get_attribute('#route-dir','value')
     action('swap')
-    assert key == page.input_value('#route-dir')
+    assert key == page.get_attribute('#route-dir','value')
+    # Both the text and the expanded affordance are part of the button.
+    for fraction in (.12,.92):
+        field=page.locator('#route-dir')
+        box=field.bounding_box()
+        assert box['height']>=44
+        position={'x':box['width']*fraction,'y':box['height']*.51}
+        field.tap(position=position) if touch else field.click(position=position)
+        page.wait_for_selector('.line-book[open]')
+        if touch:
+            assert page.evaluate("document.activeElement?.type!=='search'")
+        page.fill('.line-book input','13')
+        assert page.locator('.line-list button').count()==2
+        page.fill('.line-book input','nihti')
+        assert page.locator('.line-list [data-key="13-0"]').count()==1
+        page.fill('.line-book input','H0870')
+        assert page.locator('.line-list [data-key="13-0"]').count()==1
+        page.fill('.line-book input','unmatched stop')
+        assert page.locator('.line-book [role="status"]').count()==1
+        click('.line-book header button')
+        assert key==page.get_attribute('#route-dir','value')
     all_lines = '.line-strip [aria-haspopup]'
     page.focus(all_lines)
     page.keyboard.press('Enter')
@@ -45,10 +66,10 @@ def run(browser, url, profile, width, height, touch):
     page.keyboard.press('Escape')
     assert page.locator('.line-book:visible').count() == 0
     click(all_lines)
-    click('.line-list button:first-child')
+    click('.line-network')
     shot('plan-network')
     action('return-line')
-    assert page.input_value('#route-dir') == key
+    assert page.get_attribute('#route-dir','value') == key
     click(all_lines)
     click('.line-list [aria-pressed]:has-text("Nihti")')
     shot('preview')
@@ -65,13 +86,16 @@ def run(browser, url, profile, width, height, touch):
     action('map')
     shot('live')
     before = page.evaluate('ratikka.game.key')
-    assert page.input_value('#find-dir') == before
-    page.select_option('#find-dir', '13-0')
+    assert page.get_attribute('#find-dir','value') == before
+    click('#find-dir')
+    page.fill('.line-book input','13')
+    click('.line-list [data-key="13-0"]')
     shot('other')
-    click('.line-facing button')
-    assert page.input_value('#find-dir') == '13-1'
+    click('.line-swap')
+    assert page.get_attribute('#find-dir','value') == '13-1'
     assert page.evaluate('ratikka.game.key') == before
-    page.select_option('#find-dir', '')
+    click('#find-dir')
+    click('.line-network')
     shot('network')
     page.fill('#find-place', 'H0303')
     click('.find-row')
@@ -100,12 +124,19 @@ def run(browser, url, profile, width, height, touch):
     }""")
     for line in ['11','12','13']:
         click('.line-strip [aria-label="Line '+line+'"]')
-        assert page.input_value('#find-dir').startswith(line+'-')
+        assert page.get_attribute('#find-dir','value').startswith(line+'-')
         shot('fixture-'+line)
     page.close()
 
 
 if __name__ == '__main__':
-    with serve(ROOT/'web') as url, chromium() as browser:
-        for profile in [('desktop',1440,900,False),('portrait',390,844,True),('landscape',844,390,True)]:
-            run(browser,url,*profile)
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--webkit',action='store_true')
+    wk=parser.parse_args().webkit
+    with serve(ROOT/'web') as url,sync_playwright() as pw:
+        browser=pw.webkit.launch() if wk else pw.chromium.launch(channel='chromium',args=['--enable-gpu','--use-angle=metal'])
+        try:
+            for profile in [('desktop',1440,900,False),('portrait',390,844,True),('landscape',844,390,True)]:
+                run(browser,url,('wk-' if wk else '')+profile[0],*profile[1:])
+        finally:
+            browser.close()

@@ -4,11 +4,20 @@
 
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
 
+## Release order
+
+1. Stabilise mobile Ride startup and long journeys past REDI. Check memory peaks, pauses, backgrounding and graphics recovery as well as frame times. Exercise phone controls, seating and the line picker in both orientations. A desktop WebKit run cannot establish physical iPhone reliability.
+2. Move the core, player state, selector, map, scenery, renderer and developer tools to strict TypeScript in tested batches. Preserve browser, Sites and Mac clients. Gradually retire every first-party JavaScript source, including test scripts.
+3. Rebuild the weakest stretches of line 13. Inspect Nihti, Sompasaari, Kalasatama, REDI, Junatie, Verkkosaari, the valley, East Pasila, Tripla and the terminus. Fix all disconnected structures, severe terrain errors and major street-level omissions before promoting another route.
+4. Open line 11 once the approaches to Koirasaaret meet the same standard. Then add 2 and 3 with through working, single-ended cars and tested platform fit. Integrate the Valmet, then the two-car SpåraKOFF service. Keep traffic, passengers and planted areas improving with each corridor.
+5. Finish tram and city features below before producing the launch trailer. Further graphics work belongs behind gameplay and reliability. Leave metro optional.
+
 | Priority | Feature | State and acceptance check |
 | --- | --- | --- |
+| 1 | Phone stability | [Reduced retained resources](memory.md) and verified graphics recovery and a 5.75 km line 13 ride in desktop emulation. Recheck on iPhone Air, including backgrounding, thermal load and reloads. |
 | 1 | One model of the city | In progress. Resolve disagreements in the compiler. Every tram, walking query, landmark and traffic path must agree with the drawn surface. Keep repeatable tests for failures reported in play. |
-| 1 | Lines 13 and 11 | [Line 13 runs from Nihti to Maistraatintori](northbound.md). Verify the shared track at Sompasaari, the Kalasatama and Vallilanlaakso structures, Pasilansilta, the loop, accessible stops, services, riding and both directions under load. Then connect 11 to Koirasaaret using the same rail network. Add lines only after a real journey and surface checks. |
-| 1 | Map line selection | [Verified the line strip and directory](linjat.md) in all layouts. Clearly distinguish playable lines from the network overview. Test shared stops, tram handoffs and keyboard use. |
+| 1 | Lines 13 and 11 | [Line 13 is playable](northbound.md). Keep line 11 in testing until the line 13 repairs and Koirasaaret review are complete. |
+| 1 | Map line selection | [One searchable directory](linjat.md) for the full destination button and All lines, with playable lines first. Check shared stops, network previews and live journeys. |
 | 1 | Track continuity | [Verified branch contacts and mathematical sweeps](landings.md). Inspect every new point in motion and retain the Kaivokatu close camera. |
 | 1 | Street gradients and bridges | [Resolved four junctions](ajotie.md) in addition to the [Hakaniemi rebuild](landings.md). Recheck Pengerkatu, Siltavuorenranta and Abraham Wetterin tie against source and grade. |
 | 1 | Level crossings | [Paved the rail crossings](railcross.md), corrected over 1,000 [zebras](suojatie.md), and verified the [Koirasaarentie example](leikkaus.md) at 75 points. Audit the remaining ambiguous endpoints. |
@@ -23,13 +32,13 @@ This is the project backlog. Start here after any handoff. **In progress** means
 | 1 | Jump to a stop or a tram | [Verified the finder](finder.md) on desktop, portrait and landscape. Extend ride coverage with each new operating corridor. |
 | 1 | Original soundtrack | [Four original pieces](score.md) verified in desktop, touch and WebKit playback tests. Leave room for urban ambience, pause cleanly and give the player independent volume controls. |
 | 1 | Opposing trams | Keep every distinct car visible through curves, including Finkensilta. Model queues behind a parked or slow tram in simulation. |
-| 2 | Strict TypeScript | Migrate all first-party JavaScript, including tools and tests, in checked increments. Keep generated output out of source, validate external data and forbid any. Keep the web, desktop and Sites editions in step. |
+| 1 | Strict TypeScript | [In progress](types.md). The core simulation, tile loading, audio and selector now use TypeScript. Migrate remaining rendering, controls, UI, tools and tests in checked increments. Keep generated output out of source, validate external data and forbid any. Keep the web, desktop and Sites editions in step. |
 | 2 | Bird mode | [Verified flight, orbit and return](lento.md) on desktop and emulated touch. Refine low-altitude collision around ornaments and the orbit response above roofs. |
-| 2 | Windows and Linux | [Verified package contents](desktop.md). Test launch, GPU rendering, mouse capture, saves and a real journey on each OS. Keep native platform code separate from simulation. |
+| Later | Windows and Linux | [Keep the portable packaging path](desktop.md). Target OS playtests are outside the current release plan. |
 | 2 | Map consistency audit | Re-run the [junction audit](junctions.md) on every expanded corridor. [Mast placement](contact.md) uses pavement and clearance data. Check traffic, street furniture, overhead wires and both sides of crossings together. |
 | 2 | Turnback patterns | For later corridors, keep the line through a turning loop. Support a timed change of route on through workings at Jätkäsaari and on lines 2 and 3. Use believable duties without requiring exact fleet assignments. Keep a useful path to the depot when in service geography permits it. |
 | 2 | Flowers, plants and trees | Broaden Helsinki’s planting palette. Vary tree species, age, silhouette and undergrowth. Give street beds, park meadows, rocky shores and courtyards distinct mixes of flowering plants and grasses. Check seasonal colour and motion from the cab, on foot and in flight. Preserve sightlines, platform clearance and phone frame pacing. |
-| 2 | Light and materials | [Compared](renderers.md) contact shading, sun haze, moving reflections, wet paving, dusk water and crown lighting. Refine steep wet roads, articulated glazing and vehicle grounding. |
+| Later | Light and materials | [Compared](renderers.md) contact shading, sun haze, moving reflections, wet paving, dusk water and crown lighting. Refine steep wet roads, articulated glazing and vehicle grounding. |
 | 2 | Finnish visual identity | Keep the approved pantograph wordmark, menu composition and illustrated loading sequence. Keep app and web icons independent of any one route. Use measured landmarks with restrained, stylised materials. Preserve the uncluttered physical driving desk. |
 | 2 | Native rendering experiments | [Decision recorded](engines.md). Stay on Three.js and WebGL 2. Park Rust and Godot. Revisit Rust when a concrete visual improvement warrants repeating the same camera and performance tests. |
 | 2 | Portable clients | Keep deterministic simulation and compiled city data independent of Three.js. Verify both the HTML game and standalone Mac bundle. Maintain the native Godot Metal probe and the browser build on phones. |

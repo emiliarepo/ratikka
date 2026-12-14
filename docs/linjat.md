@@ -1,13 +1,13 @@
 # Line selection
 
-In public version 3, 14 December 2026.
+Drive, Ride along, Explore on foot and the live map share one line directory. Press the destination field or All lines to open it. Direct shortcuts select a playable service. The separate arrow reverses its direction. Search by line number, Finnish or Swedish stop name, destination or stop code. A numeric line number matches the complete label. Results group playable routes ahead of map-only directions. Whole network opens the geographic overview. At this stop restricts the list to departures from the selected platform.
 
-The owner found line selection hard to discover. In Drive, Ride along, Explore on foot and City map, the line buttons and All lines stay above scrolling content. The amber ring identifies the selected playable line. The headsign shows the origin and destination. Reverse changes direction when a matching service exists. The first three playable lines get shortcuts, with the current line always included. All lines offers every direction and a network overview.
+On a phone, the sheet opens without raising the virtual keyboard. With a mouse or trackpad, typing works immediately. Arrow keys move through the results, Enter selects and Escape closes. Keyboard focus returns to the opener when dismissed.
 
 ## Acceptance checks
 
 - Use the keyboard to open All lines, dismiss it with Escape, then reverse twice. Check that the selected journey survives a map-only preview and the network overview.
-- Check every direction against the loaded network. The local music build has 53 route keys and **30 distinct line labels**. The requested 31st label is absent from that bundle. The directory uses the full catalogue. The overview keeps the existing simplified bundled paths.
+- Check every direction against the loaded network. Current coverage includes 53 route keys and **30 distinct line labels**.
 - At H0303, use At this stop to inspect another direction. Only matching platform codes appear. Browsing leaves the running session intact. Walking still requires a successful ground check. Only confirmation starts a walk or boards a tram.
 - Check desktop at 1440 × 900 and touch at 390 × 844 and 844 × 390. Inspect the fitted route after changing lines, the local camera when opening City map, and the platform view after searching H0303.
 - Run `node --test tests/linjat.test.mjs tests/finder.test.mjs`, `.venv/bin/python qa/linjat.py` and `.venv/bin/python qa/finder.py` in the integrated checkout. Browser captures go to `.local/captures/linjat/` and `.local/captures/finder/`. A separate local check delayed animation callbacks by 80 ms while reversing line 12 twice.

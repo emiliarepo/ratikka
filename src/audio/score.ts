@@ -1,0 +1,208 @@
+// The score runs on audio time. Changing the timetable, simulation speed or
+// passenger seat cannot skip a phrase. Fetch on demand and allow the previous cue to fade.
+export const tracks={
+  menu:['Kesä jää ikkunaan','2:03'],
+  bay:['Selkävesi','1:52'],
+  city:['Kivijalkojen välissä','1:46'],
+  night:['Yövuoro','2:00']
+}
+
+export type TrackId = keyof typeof tracks
+type Journey = Exclude<TrackId,'menu'>
+export type JourneyPolicy = 'off' | 'sparse' | 'often'
+type Policy = JourneyPolicy | 'menu'
+export interface ScoreSettings {
+  volume: number
+  music: number
+  muted?: boolean
+  journeys: JourneyPolicy
+}
+export interface ScoreScene {
+  night?: number
+  watery?: number
+}
+type ReadTrack = (url: URL, init: {signal: AbortSignal}) => Promise<Pick<Response,'ok'|'status'|'arrayBuffer'>>
+interface ScoreOptions {
+  read?: ReadTrack
+  random?: () => number
+}
+interface Cue {
+  source: AudioBufferSourceNode
+  gain: GainNode
+}
+
+function isTrack(id: unknown): id is TrackId {
+  return typeof id==='string' && Object.hasOwn(tracks,id)
+}
+
+const journeys: Journey[]=['bay','city','night']
+export function choosePiece({night=0,watery=0}: ScoreScene,previous: TrackId | '',random=Math.random): Journey{
+  const best=night>.46?'night':watery>.28?'bay':'city'
+  const other=journeys.filter(k=>k!==previous&&k!==best)
+  if(previous!==best&&random()<.79)return best
+  return other[Math.floor(random()*other.length)]
+}
+
+export function silence(menu: boolean,policy: Policy,first: boolean,random=Math.random){
+  if(menu)return first?0:8+random()*11
+  if(policy==='off')return Infinity
+  if(policy==='often')return first?12+random()*9:27+random()*49
+  return first?48+random()*39:160+random()*152
+}
+
+function smooth(param: AudioParam,value: number,clock: number,tau: number){
+  param.cancelScheduledValues(clock)
+  param.setTargetAtTime(value,clock,tau)
+}
+
+export class Score {
+  ctx?: AudioContext
+  output?: GainNode
+  policy?: Policy
+  level=0
+  duck?: boolean
+  current: TrackId | ''=''
+  previous: TrackId | ''=''
+  failed=new Set<TrackId>()
+  menu=true
+  next=0
+  duckUntil=0
+  cue: Cue | null=null
+  request: (AbortController & {id: TrackId}) | null=null
+  closed=false
+  settings: ScoreSettings
+  read: ReadTrack
+  random: () => number
+
+  constructor(settings: ScoreSettings,{read=fetch,random=Math.random}: ScoreOptions={}){
+    this.settings=settings
+    this.read=(url,init)=>read(url,init)
+    this.random=random
+  }
+  attach(ctx: AudioContext | undefined){
+    if(this.closed||this.ctx===ctx||!ctx)return
+    this.ctx=ctx
+    this.output=ctx.createGain()
+    this.output.gain.value=0
+    this.output.connect(ctx.destination)
+    this.configure()
+  }
+  scene(menu: boolean){
+    if(this.menu===menu)return
+    this.menu=menu
+    this.cancel(menu?1.5:3.75)
+    this.duckUntil=0
+    this.next=(this.ctx?.currentTime||0)+silence(menu,this.settings.journeys,true,this.random)
+    this.configure()
+  }
+  configure(){
+    const s=this.settings,c=this.ctx
+    if(!c||this.closed)return
+    const policy=this.menu?'menu':s.journeys
+    const level=s.muted?0:s.volume*s.music
+    const changed=this.policy&&this.policy!==policy
+    this.policy=policy
+    if((policy==='off'&&!this.menu)||!level){
+      this.cancel(.06)
+      this.next=Infinity
+    }else if(!Number.isFinite(this.next)||changed&&this.next>c.currentTime){
+      this.next=c.currentTime+silence(this.menu,policy,true,this.random)
+    }
+    this.level=level
+    this.gain(true)
+  }
+  gain(force=false){
+    const c=this.ctx
+    if(!c||!this.output)return
+    const duck=this.duckUntil>c.currentTime
+    if(!force&&this.duck===duck)return
+    this.duck=duck
+    const target=this.level*(this.menu?.93:.67)*(duck?.43:1)
+    smooth(this.output.gain,target,c.currentTime,target===0?.008:duck?.045:force?.07:.76)
+  }
+  soften(seconds: number){
+    if(!this.ctx||!this.current||this.closed)return
+    this.duckUntil=Math.max(this.duckUntil,this.ctx.currentTime+seconds)
+    this.gain()
+  }
+  cancel(tail: number){
+    if(this.request){
+      this.request.abort()
+      this.request=null
+    }
+    const cue=this.cue
+    this.cue=null
+    this.current=''
+    if(!cue||!this.ctx)return
+    const now=this.ctx.currentTime
+    smooth(cue.gain.gain,0,now,Math.max(.008,tail/5))
+    cue.source.stop(now+tail)
+  }
+  preview(id: unknown){
+    if(!this.menu||!this.ctx||!isTrack(id)||this.closed||!this.level)return
+    const stopping=this.current===id||this.request?.id===id
+    this.cancel(.65)
+    this.next=this.ctx.currentTime+1
+    if(stopping){
+      this.next+=silence(true,'menu',false,this.random)
+      return
+    }
+    this.failed.delete(id)
+    this.load(id)
+  }
+  async load(id: TrackId){
+    const c=this.ctx,output=this.output
+    if(!c||!output||this.closed)return
+    const controller=Object.assign(new AbortController(),{id})
+    this.request=controller
+    try{
+      const data=await this.read(new URL('./tracks/'+id+'.mp3',import.meta.url),{signal:controller.signal})
+      if(this.request!==controller)return
+      if(!data.ok)throw Error('Music HTTP '+data.status)
+      const bytes=await data.arrayBuffer()
+      if(this.request!==controller)return
+      const buffer=await c.decodeAudioData(bytes)
+      if(this.request!==controller)return
+      const source=c.createBufferSource(),gain=c.createGain()
+      source.buffer=buffer
+      gain.gain.value=0
+      gain.gain.setTargetAtTime(1,c.currentTime,this.menu?.21:1.04)
+      source.connect(gain).connect(output)
+      const cue={source,gain}
+      source.onended=()=>{
+        source.disconnect()
+        gain.disconnect()
+        if(this.cue!==cue)return
+        this.cue=null
+        this.current=''
+        this.next=c.currentTime+silence(this.menu,this.settings.journeys,false,this.random)
+      }
+      source.start()
+      this.cue=cue
+      this.current=id
+      if(!this.menu)this.previous=id
+    }catch(error){
+      if(this.request!==controller)return
+      this.failed.add(id)
+      this.next=c.currentTime+30
+      console.warn('Skipping unavailable music',id,error instanceof Error?error.message:error)
+    }finally{
+      if(this.request===controller)this.request=null
+    }
+  }
+  update(context: ScoreScene){
+    const c=this.ctx
+    if(!c||c.state!=='running'||this.closed)return
+    this.gain()
+    if(this.request||this.cue||!this.level||c.currentTime<this.next)return
+    let id: TrackId | undefined=this.menu?'menu':choosePiece(context,this.previous,this.random)
+    if(this.failed.has(id))id=this.menu?undefined:journeys.find(x=>!this.failed.has(x)&&x!==this.previous)
+    if(!id){this.next=Infinity;return}
+    return this.load(id)
+  }
+  dispose(){
+    this.closed=true
+    this.cancel(0)
+    this.output?.disconnect()
+  }
+}

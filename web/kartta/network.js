@@ -1,5 +1,5 @@
-const palette=['','#926634','#205da2','#b83865','#603fa6','#007794','#c04f27','#407039','#a02d8a','#a67006','#425686','#a23f32','#007055','#007d87','','#5c4086']
-export const colour=line=>palette[parseInt(line)]||'#586982'
+import {colour} from './palette.js'
+export {colour}
 export const clean=name=>name.replace(/ \(M\)$/,'').replace('Katajanokan term.','Katajanokan terminaali')
 
 export function linePath(c,points){

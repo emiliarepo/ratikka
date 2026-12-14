@@ -86,3 +86,34 @@ test('a late onended event cannot silence the replacement piece',async()=>{
   score.dispose()
   assert.equal(score.current,'')
 })
+
+test('cancelled response never allocates a track body even when fetch ignores abort',async()=>{
+  const {score,starts}=instrument()
+  const response=new Response('superseded')
+  let signal
+  score.read=async(url,init)=>{
+    assert.match(url.pathname,/\/audio\/tracks\/menu\.mp3$/)
+    signal=init.signal
+    return response
+  }
+  const task=score.update({})
+  score.dispose()
+  await task
+  assert.equal(signal.aborted,true)
+  assert.equal(response.bodyUsed,false)
+  assert.deepEqual(starts,[])
+  assert.equal(score.failed.size,0)
+})
+
+test('invalid dataset track IDs cannot interrupt a valid preview',async()=>{
+  const {score,advance}=instrument()
+  score.preview('bay')
+  const request=score.request
+  for(const id of [undefined,null,'__proto__','toString','../night',['bay']]){
+    score.preview(id)
+    assert.equal(score.request,request)
+  }
+  await advance()
+  assert.equal(score.current,'bay')
+  score.dispose()
+})

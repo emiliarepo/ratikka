@@ -1,0 +1,104 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {BufferGeometry,Float32BufferAttribute,Vector3} from 'three'
+import {packSurface} from '../web/view/packed.js'
+import {canSharpen,createCadence} from '../web/view/cadence.js'
+import {terrainKit} from '../web/view/terrain.js'
+
+test('only the small high-density coarse Light preset adapts',()=>{
+  const base={quality:0,resolution:.91,shadows:false,reflections:false}
+  const eligible=(settings={},touch=true,dpr=3,area=912*420)=>canSharpen({...base,...settings},touch,dpr,area)
+  assert.ok(eligible())
+  for(const settings of [{quality:1},{quality:2},{resolution:.9},{resolution:1},{shadows:true},{reflections:true}]){
+    assert.equal(eligible(settings),false)
+  }
+  assert.ok(!eligible({},false)&&!eligible({},true,1)&&!eligible({},true,3,1180*820))
+})
+
+test('steady frames earn a boost, sustained misses back off with increasing cooldown',()=>{
+  const c=createCadence()
+  const run=(n,dt=1/60)=>Array.from({length:n},()=>c.sample(dt)).filter(x=>x!==undefined)
+  assert.deepEqual(run(80,1/30),[])
+  c.reset()
+  assert.deepEqual(run(115),[])
+  c.sample(.33)
+  assert.deepEqual(run(130),[1.05])
+  assert.deepEqual([...run(1,.08),...run(50)],[])
+  assert.deepEqual(run(20,1/15),[.91])
+  assert.deepEqual(run(500),[])
+  assert.deepEqual(run(180),[1.05])
+  assert.deepEqual(run(60,1/30),[.91])
+  assert.deepEqual(run(900),[])
+  c.reset()
+  assert.deepEqual(run(250,1/100),[1.05])
+})
+
+const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},{u:{}})
+const tile={key:'-1_1',x:-192,z:192,h:Int16Array.from({length:193**2},(_,i)=>i*173%1709-880),
+  factor:1,dim:194,ground:new Uint8Array(194**2)}
+for(const level of [0,1,2])test('ground '+level+' preserves every face, normal, outer skirt and winding',()=>{
+  const whole=kit.create(tile,level), split=kit.create(tile,level,true,whole.material)
+  const ids=new Map(),remaining=new Set(),v=new Vector3()
+  function check(field,original){
+    field.traverse(mesh=>{
+      if(!mesh.isMesh)return
+      const {attributes:{position:p,normal:n},index,boundingSphere}=mesh.geometry
+      const keys=[]
+      for(let i=0;i<p.count;i++){
+        v.fromBufferAttribute(p,i)
+        assert.ok(boundingSphere.containsPoint(v))
+        const key=[v.x,v.y,v.z,n.getX(i),n.getY(i),n.getZ(i)].join(',')
+        if(original&&!ids.has(key))ids.set(key,i)
+        assert.ok(ids.has(key))
+        keys.push(ids.get(key))
+      }
+      for(let i=0;i<index.count;i+=3){
+        const face=[keys[index.getX(i)],keys[index.getX(i+1)],keys[index.getX(i+2)]].join(',')
+        if(original)remaining.add(face)
+        else assert.ok(remaining.delete(face))
+      }
+    })
+  }
+  check(whole,true)
+  check(split,false)
+  assert.equal(remaining.size,0)
+  assert.equal(split.material,whole.material)
+  let disposed=0
+  whole.material.addEventListener('dispose',()=>disposed++)
+  whole.userData.dispose(true)
+  assert.equal(disposed,0)
+  split.userData.dispose()
+  assert.equal(disposed,1)
+})
+
+test('packed static normals and colours retain signed values within half a step',()=>{
+  const geometry=new BufferGeometry()
+  const normal=Float32Array.from({length:3072},(_,i)=>Math.sin(i))
+  const color=Float32Array.from(normal,x=>(x+1)*.5)
+  const position=new Float32BufferAttribute(normal,3)
+  geometry.setAttribute('position',position)
+  geometry.setAttribute('normal',new Float32BufferAttribute(normal,3))
+  geometry.setAttribute('color',new Float32BufferAttribute(color,3))
+  packSurface(geometry)
+  const {normal:n,color:c}=geometry.attributes
+  assert.equal(geometry.attributes.position,position)
+  assert.equal(n.data,c.data)
+  assert.equal(n.data.array.byteLength,normal.byteLength)
+  for(const [a,values] of [[n,normal],[c,color]]){
+    for(let i=0;i<values.length;i++)assert.ok(Math.abs(a.getComponent(Math.floor(i/3),i%3)-values[i])<=.50001/32767)
+  }
+  packSurface(geometry)
+  assert.equal(n,geometry.attributes.normal)
+})
+
+test('HDR tints do not get clipped',()=>{
+  const geometry=new BufferGeometry()
+  const a=new Float32BufferAttribute(new Float32Array(3072),3)
+  geometry.setAttribute('normal',a)
+  const c=a.clone()
+  c.setZ(1023,1.001)
+  geometry.setAttribute('color',c)
+  packSurface(geometry)
+  assert.equal(a,geometry.attributes.normal)
+  assert.equal(c,geometry.attributes.color)
+})

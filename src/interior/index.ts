@@ -1,0 +1,148 @@
+import {bodySections} from '../core/duties.js'
+import {clamp,type Route} from '../core/route.js'
+import {stepWalker,type Horizontal,type Walker,type WalkInput,type WalkGround} from '../core/stride.js'
+import {centres,doors,lengths,seats,occupied,type Door} from './layout.js'
+
+export interface Rider extends Walker {
+  pitch: number
+}
+export interface Position extends Horizontal {
+  y: number
+}
+export interface DoorState {
+  doorSide: number
+  flip?: boolean
+}
+export interface BodyState {
+  s: number
+  flip?: boolean
+}
+export interface RestState {
+  speed: number
+  stop: number
+}
+export interface PlatformGround {
+  surface(x:number,z:number,y:number): {kind:string,blocked:boolean,y:number}
+}
+export interface Portal extends Door {
+  y: number
+  yaw: number
+  project(p:Horizontal): {out:number,along:number}
+  point(out:number): Horizontal
+}
+export interface Entrance {
+  d: Portal
+  out: number
+  along: number
+  distance: number
+}
+
+export const limit=14.97
+export const sideOf=(t:DoorState)=>t.flip?-t.doorSide:t.doorSide
+export const openAtRest=(t:RestState & {doors:number})=>t.doors>=.78&&Math.abs(t.speed)<.01&&t.stop>=0
+export const cabEnd=(t:{direction?:number,flip?:boolean})=>(t.direction===-1)!==!!t.flip?1:-1
+
+// Blend exactly between the two ends of the bellows mesh.
+export function sectionAt(z:number){
+  for(let i=0;i<lengths.length-1;i++){
+    const d=z-centres[i]-lengths[i]/2
+    if(d<-.397)return {i,f:0}
+    if(d<=.397)return {i,f:(d+.397)/.794}
+  }
+  return {i:lengths.length-1,f:0}
+}
+
+export function aisle(z=0,bearing=0,pitch=-.105,x=0):Rider{
+  return {x,z:clamp(z,-limit,limit),bearing,pitch}
+}
+export function beside(p:{z:number},side:number){
+  return doors.find(d=>d.side===side&&Math.abs(p.z-d.z)<d.width/2-.17)
+}
+const corridor:WalkGround<Walker>={
+  move(p,dx,dz){
+    const z=clamp(p.z+dz,-limit,limit),x=p.x+dx
+    if(Math.abs(x)>.14&&!beside({z},Math.sign(x))){
+      // Slide around the vestibule rail when turning into the narrow aisle.
+      if(dz&&Math.abs(p.x)>.14){
+        p.x=Math.sign(p.x)*Math.max(.14,Math.abs(p.x)-Math.abs(dz))
+        return true
+      }
+      return false
+    }
+    p.x=clamp(x,-1,1)
+    p.z=z
+    return true
+  }
+}
+export function stride(p:Walker,velocity:Horizontal,input:WalkInput,dt:number){
+  stepWalker(p,velocity,input,dt,corridor)
+}
+export function seatInSight(p:Rider,number:number){
+  const c=Math.cos(p.pitch)
+  const dx=Math.sin(p.bearing)*c,dy=Math.sin(p.pitch),dz=-Math.cos(p.bearing)*c
+  let best=Math.cos(.24),hit=-1
+  for(const [i,s] of seats.entries()){
+    const x=s.x-p.x,z=s.z-p.z
+    if(Math.hypot(x,z)>1.75)continue
+    // Measure against a fixed point so the two seats in a pair have distinct angles.
+    const y=-1.05
+    const dot=(x*dx+y*dy+z*dz)/Math.hypot(x,y,z)
+    if(dot>best){best=dot;hit=i}
+  }
+  return hit>=0&&!occupied(number,hit)?hit:-1
+}
+
+export function portals(route:Route,t:BodyState & DoorState):Portal[]{
+  const parts=bodySections(route,t.s,lengths,t.flip)
+  return doors.filter(d=>d.side===sideOf(t)).map((d):Portal=>{
+    const a=parts[d.section],u=d.z-centres[d.section]
+    const c=Math.cos(a.yaw),s=Math.sin(a.yaw),v=u*Math.cos(a.pitch)
+    const x=a.x+v*s,z=a.z+v*c,y=a.y-u*Math.sin(a.pitch)
+    return {...d,y,yaw:a.yaw,
+      project:p=>({out:d.side*((p.x-x)*c-(p.z-z)*s),along:(p.x-x)*s+(p.z-z)*c}),
+      point:out=>({x:x+d.side*out*c,z:z-d.side*out*s})}
+  })
+}
+export function entrance(route:Route,t:BodyState & DoorState,p:Position){
+  let nearest:Entrance|null=null
+  for(const d of portals(route,t)){
+    const {out,along}=d.project(p)
+    const distance=Math.hypot(along,out-1.2)
+    if(out<.86||Math.abs(p.y-d.y)>.95||distance>(nearest?.distance??8))continue
+    nearest={d,out,along,distance}
+  }
+  return nearest
+}
+
+export function landing(route:Route,t:BodyState & DoorState,ground:PlatformGround,z:number){
+  const ordered=portals(route,t).sort((a,b)=>Math.abs(a.z-z)-Math.abs(b.z-z))
+  for(const d of ordered)for(const out of [1.73,2.1,2.5,2.9]){
+    const {x,z}=d.point(out)
+    const p=ground.surface(x,z,d.y+.27)
+    if(p.kind==='platform'&&!p.blocked&&Math.abs(p.y-d.y)<.65)
+      return {x,y:p.y,z,bearing:d.side*Math.PI/2-d.yaw,pitch:-.061}
+  }
+  return null
+}
+
+// Keep a pedestrian outside a stationary body until the actual doorway admits
+// them. Resolve only the lateral component so they can slide along the side.
+export function guardBody(route:Route,t:BodyState & RestState,p:Position,previous:Horizontal){
+  if(t.stop<0||Math.abs(t.speed)>.01)return
+  const mid=route.pose(t.s)
+  if(Math.abs(mid.y-p.y)>1.65||Math.hypot(mid.x-p.x,mid.z-p.z)>18)return
+  const sections=bodySections(route,t.s,lengths,t.flip)
+  for(const [i,a] of sections.entries()){
+    const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
+    const u=(p.x-a.x)*s+(p.z-a.z)*c
+    if(Math.abs(u)>lengths[i]/2+.04)continue
+    const old=(previous.x-a.x)*c-(previous.z-a.z)*s
+    const x=(p.x-a.x)*c-(p.z-a.z)*s
+    const side=Math.sign(old)
+    if(Math.abs(old)<1.32||x*side>=1.43||x*side>=Math.abs(old))continue
+    const push=1.43*side-x
+    p.x+=push*c
+    p.z-=push*s
+    return
+  }
+}
