@@ -194,7 +194,7 @@ export class Fleet{
       if(detail==='high')this.addPassengers(train)
       this.visible.push({entry,train,pos,dist})
     }
-    this.carriages.update({...ctx,people:this.passengers,cars:[]})
+    this.carriages.update({...ctx,eye:here,people:this.passengers,cars:[]})
     for(const [key,cars] of this.pool){
       for(let j=cars.length-1;j>=0;j--){
         const car=cars[j]

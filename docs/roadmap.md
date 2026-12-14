@@ -33,7 +33,7 @@ The next major landmark checks are West Terminal 2, Messukeskus, Parliament, Fin
 1. Ship the tested local changes in small compatible groups. The [street rail finish](ura.md) and [three northern encounters](hetki.md) join the first four scenes. Update the public game and the Mac build alongside GitHub.
 2. Finish the central lines, including weekday and weekend service, major buildings, playable terrain, track continuity, road clearance and shared terminal operation. Keep the updated [issue list](issues.md) with the route checks.
 3. Prioritise phone memory and frame pacing, line selection, transfers, saved journeys, controls and clipping. Integrate the existing strict TypeScript conversions as their dependencies land.
-4. Bring across completed passenger exchange, costumes, smoother seat cameras, ordinary façades, planting, winter ground and vehicle contact work. The pub tram has a model, interior, sound and proposed duties. Connecting these to live trips is separate work.
+4. Passenger exchange and costumes are connected. Bring across smoother seat cameras, ordinary façades, planting, winter ground and vehicle contact work. The pub tram has a model, interior, sound and proposed duties. Connecting these to live trips is separate work.
 5. On High, improve moving shadows, atmosphere, winter fog, low sun, rain, illuminated windows, wet streets and night reflections. Preserve the title composition and the lower presets.
 6. Keep additional [events](events.md), rail and water expansion and the optional metro in reserve. Make the [trailer](#launch-trailer) last, using the playable build and original music.
 
@@ -56,7 +56,7 @@ The next major landmark checks are West Terminal 2, Messukeskus, Parliament, Fin
 | 1 | Surface stability | [Deck materials and self-shadowing](deckpaint.md) and [duplicate building faces](solid.md) corrected. Inspect horizontal bases and partial intersections in motion. |
 | 1 | Frame pacing | [Shader warmup](warm.md) fixed the biggest stalls. [High quality with street life](neighbours.md) showed two isolated gaps over 50 ms in accelerated replays. Repeat at realistic speed. Prioritise iPhone Air graphics and performance together. Check resolution, thermal behaviour and loading under Safari on real hardware. |
 | 1 | In-game HUD | [Drive, Ride, Walk and Bird](hud.md) share compact tools and contextual prompts. Checked desktop, narrow portrait and short landscape layouts. Keep the main menu and poster art. |
-| 2 | Furry mode | Full and partial costumes have passed local rendering and clearance checks. Connect the reversible keyboard-only toggle to the player and crowds, check seats and reboarding, and keep the shortcut private. |
+| 2 | Furry mode | The reversible keyboard toggle now changes the player, passengers and city crowds. Check character intersections on new vehicles and leave the combination out of the public guide. |
 | 1 | Natural movement | [Verified mouse capture, fallback dragging and touch](controls.md). The [cab desk](desk.md) also operates by pointer. [Gamepad support](gamepad.md) needs a physical controller trial. Continue tuning camera clearance and interior movement. |
 | 1 | Stay aboard | [Verified walking through the doors, the saloon and cab takeover](interior.md). Keep the seat plan optional. Smooth the transitions into and out of a seat. |
 | 1 | Persistent traffic | [Verified line 12 terminal continuity](duties.md), [moving traffic and real boarding groups](neighbours.md). Address the 45 final duties and long road queues. |

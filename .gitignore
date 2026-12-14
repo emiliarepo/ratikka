@@ -46,6 +46,9 @@ __pycache__/
 /web/core/files.js
 /web/edges/index.js
 /web/landmarks/teatteri/ground.js
+/web/walkers/exchange.js
+/web/walkers/pose.js
+/web/life/costumes.js
 /web/audio/index.js
 /web/audio/score.js
 /web/ui/art.js
