@@ -1,4 +1,7 @@
 import * as T from 'three'
+type Point = readonly [x:number,y:number,z:number]
+type Shaded = readonly [x:number,y:number,z:number,shade?:number]
+type Profile = readonly [height:number,widthRadius:number,depthRadius?:number,xShift?:number,zShift?:number]
 import {east,south,angle,centre,steps} from './ground.js'
 
 export const replacedIds=['b740009']
@@ -12,20 +15,20 @@ export function createTeatteri(){
   const pi=Math.PI,stone=0xc6bcb2,ash=0x9b918c,cut=0xe6dbca,edge=0xd6cbbd
   const dark=0x30292b,iron=0x414044,oak=0xab6438,gilt=0xeeb670
   const clay=0xb55239,rust=0x903d2d,copper=0x73968a,verdigris=0x52766f
-  const masonry=[],lit=[],lamps=[],metal=[],tint=new T.Color()
+  const masonry: number[]=[],lit: number[]=[],lamps: number[]=[],metal: number[]=[],tint=new T.Color()
   let ox=0,oz=0,cos=1,sin=0,seed=310
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   function wall(x=0,z=0,a=0){ox=x;oz=z;cos=Math.cos(a);sin=Math.sin(a)}
-  function face(c,a,b,d,e,batch=masonry){
+  function face(c: number,a: Shaded,b: Shaded,d: Shaded,e?: Shaded | null,batch=masonry){
     tint.setHex(c)
     for(const [x,y,z,k=1] of e?[a,b,d,a,d,e]:[a,b,d])
       batch.push(ox+x*cos+z*sin,y,oz-x*sin+z*cos,tint.r*k,tint.g*k,tint.b*k)
   }
-  function panel(x,w,y,h,z,c,batch,k=1){
+  function panel(x: number,w: number,y: number,h: number,z: number,c: number,batch?: number[],k=1){
     const l=x-w/2,r=x+w/2
     face(c,[l,y,z,k],[r,y,z,k],[r,h,z],[l,h,z],batch)
   }
-  function box(x,w,y,h,z,t,c,batch){
+  function box(x: number,w: number,y: number,h: number,z: number,t: number,c: number,batch?: number[]){
     const l=x-w/2,r=x+w/2
     panel(x,w,y,h,z,c,batch)
     panel(x,w,y,h,t,c,batch)
@@ -33,10 +36,10 @@ export function createTeatteri(){
     for(const j of [y,h])face(c,[l,j,z],[r,j,z],[r,j,t],[l,j,t],batch)
   }
   // Loft sections [height, x radius, depth radius, x shift, z shift].
-  function loft(x,z,rows,c,n=10,batch=masonry){
-    let prev
+  function loft(x: number,z: number,rows: readonly Profile[],c: number,n=10,batch=masonry){
+    let prev: Point[] | undefined
     for(const [y,r,d=r,u=0,v=0] of rows){
-      const ring=Array.from({length:n},(_,i)=>[x+u+r*Math.sin(2*pi*i/n),y,z+v+d*Math.cos(2*pi*i/n)])
+      const ring=Array.from({length:n},(_,i): Point=>[x+u+r*Math.sin(2*pi*i/n),y,z+v+d*Math.cos(2*pi*i/n)])
       if(prev)for(let i=0;i<n;i++){
         const j=(i+1)%n
         if(r===0)face(c,prev[i],prev[j],ring[i],null,batch)
@@ -45,15 +48,15 @@ export function createTeatteri(){
       prev=ring
     }
   }
-  function rail(a,b,r,c,n=6,batch=masonry){
+  function rail(a: Point,b: Point,r: number,c: number,n=6,batch=masonry){
     const axis=new T.Vector3(...b).sub(new T.Vector3(...a)).normalize()
     const u=new T.Vector3(0,Math.abs(axis.y)>.9?0:1,Math.abs(axis.y)>.9?1:0).cross(axis).normalize()
     const v=new T.Vector3().crossVectors(axis,u)
-    const p=(pt,i)=>new T.Vector3(...pt).addScaledVector(u,r*Math.sin(i*2*pi/n)).addScaledVector(v,r*Math.cos(i*2*pi/n)).toArray()
+    const p=(pt: Point,i: number)=>new T.Vector3(...pt).addScaledVector(u,r*Math.sin(i*2*pi/n)).addScaledVector(v,r*Math.cos(i*2*pi/n)).toArray()
     for(let i=0;i<n;i++)face(c,p(a,i),p(a,i+1),p(b,i+1),p(b,i),batch)
   }
-  function arch(x,y,z,r,w,c,n=14,depth=0,full=false,batch=masonry){
-    const p=(i,s,t)=>[x+s*Math.cos(i),y+s*Math.sin(i),t]
+  function arch(x: number,y: number,z: number,r: number,w: number,c: number,n=14,depth=0,full=false,batch=masonry){
+    const p=(i: number,s: number,t: number): Point=>[x+s*Math.cos(i),y+s*Math.sin(i),t]
     for(let i=0;i<n;i++){
       const a=i*pi*(full?2:1)/n,b=(i+1)*pi*(full?2:1)/n
       const t=z+(depth&&i%2?.014:0)
@@ -67,20 +70,20 @@ export function createTeatteri(){
     }
   }
   // Individually battered faces and shadowed upper arrises over a mortar bed.
-  function blocks(x,w,y,h,z,pitch=.42){
+  function blocks(x: number,w: number,y: number,h: number,z: number,pitch=.42){
     for(let j=y;j<h-.05;j+=pitch){
       const top=Math.min(h,j+pitch)-.014
       for(let l=x-w/2;l<x+w/2-.02;){
         const r=Math.min(x+w/2,l+.55+random()*.95)
         const s=z+.02+random()*.04,k=.82+random()*.26
-        const a=[l+.012,j,s,k*.9],b=[r,j,s,k],d=[r,top-.05,s,k],e=[l+.012,top-.05,s,k]
+        const a: Shaded=[l+.012,j,s,k*.9],b: Shaded=[r,j,s,k],d: Shaded=[r,top-.05,s,k],e: Shaded=[l+.012,top-.05,s,k]
         face(stone,a,b,d,e)
         face(edge,e,d,[r,top,z,k],[l+.012,top,z,k])
         l=r
       }
     }
   }
-  function windowBay(x,w,y,h,z,arched=false,cols=2,warm=true){
+  function windowBay(x: number,w: number,y: number,h: number,z: number,arched=false,cols=2,warm: boolean | number=true){
     const r=w/2
     panel(x,w+.23,y-.1,h+.05,z+.09,ash)
     panel(x,w,y,h,z+.115,dark)
@@ -100,14 +103,14 @@ export function createTeatteri(){
     if(!arched)box(x,w+.46,h,h+.16,z+.31,z+.04,edge)
     panel(x,w,.65*y+.35*h,.65*y+.35*h+.075,z+.16,iron)
   }
-  function pinnacle(x,y,z,r){
+  function pinnacle(x: number,y: number,z: number,r: number){
     loft(x,z,[[y,r],[y+.2,r*1.25],[y+.32,r],[y+.78,r*.83],[y+.85,r],[y+1.14,0]],edge,8)
   }
-  function column(x,y,h,z,r){
+  function column(x: number,y: number,h: number,z: number,r: number){
     loft(x,z,[[y,r*1.42],[y+.16,r*1.42],[y+.27,r],[h-.43,r*.91],[h-.35,r*1.18],[h-.29,r],[h-.09,r*1.65],[h,r*1.65]],cut)
     for(const s of [-1,1])loft(x+s*r,z+.1,[[h-.41,.03],[h-.17,.13],[h-.04,0]],stone,6)
   }
-  function rose(x,y,z,r){
+  function rose(x: number,y: number,z: number,r: number){
     arch(x,y,z,0,r,ash,16,0,true)
     for(let i=0;i<8;i++){
       const a=i*pi/4
@@ -115,15 +118,15 @@ export function createTeatteri(){
     }
     arch(x,y,z+.06,0,r*.32,edge,8,0,true)
   }
-  function hip(x,z,w,d,y,h,ridge,c,along=false){
-    const p=(u,v,t)=>along?[x+v,t,z+u]:[x+u,t,z+v]
+  function hip(x: number,z: number,w: number,d: number,y: number,h: number,ridge: number,c: number,along=false){
+    const p=(u: number,v: number,t: number): Point=>along?[x+v,t,z+u]:[x+u,t,z+v]
     for(const s of [-1,1]){
       face(c,p(-w,s*d,y),p(w,s*d,y),p(ridge,s*.001,h),p(-ridge,s*.001,h))
       face(c,p(s*w,-d,y),p(s*w,d,y),p(s*ridge,0,h))
     }
   }
   // Red clay courses run round each steep, slightly bellied pavilion.
-  function tower(x){
+  function tower(x: number){
     box(x,5.9,1.8,21.65,.62,-4.5,ash)
     blocks(x,5.9,3.8,21.58,.62)
     for(const [y,h,w,c] of [[1.8,3.75,6,ash],[3.75,4.52,6,0xb49687],[4.52,4.75,6.17,edge],[8.6,8.94,6.25,cut],[21.5,21.86,6.24,cut],[21.86,22,6.42,copper]])
@@ -143,12 +146,12 @@ export function createTeatteri(){
     windowBay(x,2.77,18.05,18.66,.69,true,5)
     box(x,5.87,20.62,21.41,.81,.62,edge)
     for(let i=-4;i<=4;i++)rose(x+i*.58,21,.83,.26)
-    const p=(i,u,v)=>{
+    const p=(i: number,u: number,v: number): Point=>{
       const t=i/29,r=3.18*(1-t**1.25)+.06
       return [x+u*r,22+9.34*t,-1.82+v*.84*r]
     }
     for(let i=0;i<29;i++)for(let j=0;j<4;j++){
-      const corner=(k,m)=>p(k,m===0||m===3?-1:1,m<2?1:-1)
+      const corner=(k: number,m: number)=>p(k,m===0||m===3?-1:1,m<2?1:-1)
       const a=corner(i,j),b=corner(i,(j+1)%4),d=corner(i+1,(j+1)%4),e=corner(i+1,j)
       face(i%3?clay:0xb95c42,a,b,d,e)
       rail(a,b,.042,rust,4)
@@ -187,7 +190,7 @@ export function createTeatteri(){
     box(x,2.08,6.33,6.45,.32,.21,oak)
     for(let i=0;i<3;i++)box(x,2.22,3.94,4.05+i*.115,1.69-i*.26,.24,stone)
     loft(x,.81,[[7.47,.07],[7.74,.34],[7.96,.29],[8.36,.97],[8.53,1.28],[8.77,1.28],[8.88,1.17],[8.88,0]],edge,20)
-    const p=(j,y)=>[x+1.16*Math.cos(j*pi/20),y,.81+1.16*Math.sin(j*pi/20)]
+    const p=(j: number,y: number): Point=>[x+1.16*Math.cos(j*pi/20),y,.81+1.16*Math.sin(j*pi/20)]
     for(let j=0;j<20;j++){
       if(j%2){
         const [u,,v]=p(j,9.43)
@@ -368,8 +371,8 @@ export function createTeatteri(){
   }
   box(0,25.42,21.69,29,-35.81,-54.3,verdigris)
   for(const s of [-1,1]){
-    const p=(u,v)=>[u*12.85,29,-45.05+9.4*v]
-    const q=(u,v)=>[u*4.15,38,-45.05+2.64*v]
+    const p=(u: number,v: number): Point=>[u*12.85,29,-45.05+9.4*v]
+    const q=(u: number,v: number): Point=>[u*4.15,38,-45.05+2.64*v]
     face(copper,p(-1,s),p(1,s),q(1,s),q(-1,s))
     face(copper,p(s,-1),p(s,1),q(s,1),q(s,-1))
     for(let j=-10;j<=10;j++){
@@ -424,7 +427,7 @@ export function createTeatteri(){
     }
   }
   wall(0,centre)
-  function cast(x,z,rows,c=bronze,n=12){loft(x,z,rows,c,n,metal)}
+  function cast(x: number,z: number,rows: readonly Profile[],c: number=bronze,n=12){loft(x,z,rows,c,n,metal)}
   // Resting boot, trailing boot, cloth creases and lap.
   for(const [x,y,z,s] of [[.28,5.43,1.03,1],[-.65,5.57,.96,-1]]){
     cast(x,z,[[y,.164,.34],[y+.062,.171,.35],[y+.142,.15,.29,0,-.015],[y+.22,.118,.15,0,-.145],[y+.31,.103,.123,0,-.15]],light)
@@ -462,7 +465,7 @@ export function createTeatteri(){
   }
   cast(.693,-.183,[[6.38,.053],[6.51,.116],[6.73,.107]],light,8)
   for(let i=0;i<4;i++)rail([.746,6.55,-.25+i*.045],[.725,6.32,-.22+i*.043],.026,light,6,metal)
-  function mesh(data){
+  function mesh(data: number[]){
     const geometry=new T.BufferGeometry(),p=new Float32Array(data.length/2),c=new Float32Array(p.length)
     for(let i=0;i<p.length;i+=3)for(let j=0;j<3;j++){
       p[i+j]=data[2*i+j]
@@ -479,11 +482,12 @@ export function createTeatteri(){
     return material
   }
   const walls=mesh(masonry),glass=mesh(lit),lantern=mesh(lamps),patina=mesh(metal)
-  function inscription(text,y,z,w,h,color){
+  function inscription(text: string,y: number,z: number,w: number,h: number,color: string){
     const canvas=document.createElement('canvas')
     canvas.width=1024
     canvas.height=96
     const g=canvas.getContext('2d')
+    if(!g)throw new TypeError('Canvas 2D context unavailable')
     g.fillStyle=color
     g.textAlign='center'
     g.font='bold 77px Georgia, serif'
@@ -496,7 +500,7 @@ export function createTeatteri(){
   }
   inscription('K A N S A L L I S T E A T T E R I',14.435,.6,9.52,.34,'#e3bf88')
   inscription('A L E K S I S   K I V I',4.55,centre+1.64,2.31,.31,'#b7bda6')
-  function update({night=0}){
+  function update({night=0}: {night?: number}){
     walls.emissive.setHex(0xffe6ce).multiplyScalar(.016+.009*night)
     glass.emissive.setHex(0xffae56).multiplyScalar(.56*night)
     lantern.emissive.setHex(0xffb74c).multiplyScalar(.18+1.8*night)
@@ -504,9 +508,13 @@ export function createTeatteri(){
   }
   function dispose(){
     for(const mesh of group.children){
-      mesh.geometry.dispose()
-      mesh.material.map?.dispose()
-      mesh.material.dispose()
+      if(!(mesh instanceof T.Mesh))continue
+      const geometry:unknown=mesh.geometry,material:unknown=mesh.material
+      if(geometry instanceof T.BufferGeometry)geometry.dispose()
+      if(material instanceof T.Material){
+        if('map' in material && material.map instanceof T.Texture)material.map.dispose()
+        material.dispose()
+      }
     }
   }
   update({})

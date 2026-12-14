@@ -215,6 +215,11 @@ __pycache__/
 /tests/ympyra-geometry.test.mjs
 /tests/ateneum-geometry.test.mjs
 /web/landmarks/messukeskus/*.js
+/web/landmarks/replacements.js
+/web/landmarks/yliopisto/index.js
+/tests/yliopisto-geometry.test.mjs
+/web/landmarks/teatteri/index.js
+/tests/teatteri-geometry.test.mjs
 /web/landmarks/zoo/index.js
 /tests/zoo-geometry.test.mjs
 /web/sparakoff/*.js
