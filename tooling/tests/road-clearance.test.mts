@@ -1,24 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Route} from '../web/core/route.js'
-import {Session} from '../web/core/session.js'
+import {Route,type Point,type Routes} from '../web/core/route.js'
+import {Session,type JourneyGround} from '../web/core/session.js'
 import {Timetable} from '../web/core/service.js'
 import {createTraffic,overlaps} from '../web/traffic/index.js'
 import {createClearance} from '../web/traffic/clearance.js'
 
 const key='11-0',week='2026-12-07'
-const straight=point=>new Route(key,{length:400,first:40,last:365,
+const straight=(point:(i:number)=>Point)=>new Route(key,{length:400,first:40,last:365,
   points:Array.from({length:401},(_,i)=>point(i)),speed:Array(401).fill(45),
   stops:[40,365].map(s=>({s,side:1}))})
 const route=straight(i=>[i,0,0])
 const routes={[key]:route}
+type Edge=NonNullable<Parameters<typeof createTraffic>[0]['modes']['car']>[number]
+function railSpur(x:number){
+  return new Route('spur',{length:80,first:0,last:80,
+    points:[[x,0,-40],[x,0,0],[x,0,40]],speed:[45,45,45],stops:[]})
+}
 const table=new Timetable(routes,{week,routes:{[key]:[
   {date:week,trip_id:'shared',arrivals:[100,139],departures:[100,139]}
 ]}})
-const ground={surface:(x,z,y)=>({y})},focus={x:200,z:0}
+const ground:JourneyGround={
+  surface:(_x,_z,y)=>({y,kind:'street',blocked:false}),
+  move(){throw Error('Unexpected walking in traffic fixture')},spawn(){return null}
+},focus={x:200,z:0}
 // The first car starts halfway up a shared street. Its return leg is off track.
-function traffic(y=0,z=0,tracks=routes){
-  const at=(x,d=z)=>[x,y,d]
+function traffic(y=0,z=0,tracks:Routes=routes){
+  const at=(x:number,d=z):Point=>[x,y,d]
   return createTraffic({version:1,modes:{car:[{w:1,v:5,p:[at(0),at(400)],
     next:[[0,[at(400),at(405,5),at(405,80),at(0,80),at(-5,5),at(0)]]]}]}},ground,tracks)
 }
@@ -37,7 +45,7 @@ test('clearance uses the fleet on both approaches, independent of visibility and
   }
 })
 
-for(const mode of ['drive','ride'])for(const fps of [5,60]){
+for(const mode of ['drive','ride'] as const)for(const fps of [5,60]){
   test(mode+' follows a moving leader and clears the street at '+fps+' Hz',()=>{
     const game=new Session(routes,table,ground)
     const sim=game.roads=traffic()
@@ -75,15 +83,17 @@ test('a visit to the title screen cannot leave a car inside the selected cab',()
   const cars=sim.update({dt:0,focus})
   assert.equal(cars[0].id,lead.id)
   assert.ok(cars[0].x>lead.x)
-  game.start(game.save())
+  const saved=game.save()
+  assert.ok(saved)
+  game.start(saved)
   assert.deepEqual(sim.update({dt:0,focus}),cars)
 })
 
 test('a lazy reservation still checks the last half metre in both directions',()=>{
   let samples=0
-  const clearance=createClearance(routes,[34],()=>{samples++;return []},overlaps)
+  const clearance=createClearance(routes,[34],()=>{samples++;return []},overlaps,()=>{throw Error('Unexpected road sampling')})
   for(const dir of [1,-1]){
-    const box=d=>({x:200+dir*d,y:0,z:0,tx:dir,tz:0,h:1,w:.38})
+    const box=(d:number)=>({x:200+dir*d,y:0,z:0,tx:dir,tz:0,h:1,w:.38})
     const before=samples
     const protect=clearance.protect({key,s:200,speed:dir*8})
     assert.equal(protect(box(160)),undefined)
@@ -91,6 +101,7 @@ test('a lazy reservation still checks the last half metre in both directions',()
     // At 8 m/s the last sample is 88 m ahead. Only that sample's
     // 17 m nose reaches a rider centred 106 m away.
     const outside=protect(box(110)),committed=protect(box(106))
+    assert.ok(outside&&committed)
     assert.ok(outside(box(55),0),'closed approach')
     assert.ok(!committed(box(55),0),'let a rider on the track leave')
     assert.ok(committed(box(0),0),'protect the present tram body')
@@ -100,11 +111,12 @@ test('a lazy reservation still checks the last half metre in both directions',()
 test('only a committed turn into the occupied approach needs extra room',()=>{
   const tram={key,s:60},rider={x:104,y:0,z:0,tx:0,tz:1,h:1,w:.38}
   const lane={x:105,y:0,z:-2.8,tx:-1,tz:0,h:2.4,w:.97}
+  type Actor={p:typeof rider;prev:typeof rider;crossing:boolean;turn?:boolean}
   const cyclist={p:rider,prev:rider,crossing:true}
   const car={p:lane,prev:lane,crossing:true,turn:true}
-  const clearance=createClearance(routes,[34],()=>[],overlaps,({p,turn},d)=>
+  const clearance=createClearance<Actor,Route>(routes,[34],()=>[],overlaps,({p,turn},d)=>
     turn&&d>5?{...p,x:100,z:p.z+d-5,tx:0,tz:1}:{...p,x:p.x-d})
-  const room=(...actors)=>{
+  const room=(...actors:Actor[])=>{
     clearance.refresh(actors)
     return clearance.room(tram)
   }
@@ -121,12 +133,12 @@ test('only a committed turn into the occupied approach needs extra room',()=>{
 test('a stopped car on the track cannot reserve a merge through its own queue',()=>{
   // The seeded cross traffic starts at z=-4.52. The westbound pair at
   // x=4.01 and x=10.81 need it to get across before they can leave.
-  const loop=(w,v,p)=>({w,v,p,next:[[w-1,[p.at(-1),[-130,0,50],[100,0,80],p[0]]]]})
+  const loop=(w:number,v:number,p:Point[]):Edge=>({w,v,p,next:[[w-1,[p[p.length-1],[-130,0,50],[100,0,80],p[0]]]]})
   const car=[loop(1,1,[[0,0,-186],[0,0,74]]),
     loop(2,4,[[226,0,-1],[-169,0,-1]]),loop(3,4,[[264,0,0],[-76,0,0]])]
-  const spur={points:[[11,0,-40],[11,0,0],[11,0,40]]}
+  const spur=railSpur(11)
   const sim=createTraffic({version:1,modes:{car}},ground,{spur})
-  const view=dt=>sim.update({dt,focus:{x:0,z:0}}).sort((a,b)=>a.id-b.id)
+  const view=(dt:number)=>sim.update({dt,focus:{x:0,z:0}}).sort((a,b)=>a.id-b.id)
   let rows=view(0)
   const ids=rows.map(a=>a.id)
   assert.equal(ids.length,3)
@@ -143,10 +155,11 @@ test('a stopped car on the track cannot reserve a merge through its own queue',(
 
 test('a stopped tram lets a clear parallel lane drain past an adjacent crossing',()=>{
   const lead=traffic().update({dt:0,focus})[0]
-  const s=lead.x+30,spur={points:[[s,0,-40],[s,0,0],[s,0,40]]}
-  const approach=(z,speed)=>{
+  const s=lead.x+30,spur=railSpur(s)
+  const approach=(z:number,speed:number)=>{
     const sim=traffic(0,z,{...routes,spur}),tram={key,...route.pose(s),s,speed}
     const car=sim.update({dt:18,focus,trams:[tram]}).find(a=>a.id===lead.id)
+    assert.ok(car)
     return car.x-s
   }
   assert.ok(approach(10,0)>10,'lane clears the parked tram')
@@ -158,17 +171,19 @@ test('a parked tram blocking the exit keeps the adjacent track clear',()=>{
   const lead=traffic().update({dt:0,focus})[0]
   const x=lead.x+30,spur=straight(i=>[x,0,i-200]),far=straight(i=>[x+8,0,i-200])
   const sim=traffic(0,0,{spur,[key]:far})
-  const view=(dt,trams)=>sim.update({dt,focus,trams}).find(a=>a.id===lead.id)
+  const view=(dt:number,trams:NonNullable<Parameters<typeof sim.update>[0]['trams']>)=>sim.update({dt,focus,trams}).find(a=>a.id===lead.id)
   const stopped=view(18,[{key,s:200,speed:0}])
+  assert.ok(stopped)
   assert.ok(stopped.speed===0&&stopped.x+2.4<x-1.75,'car entered before its exit was clear')
-  assert.ok(view(15,[]).x>x+10,'car must proceed once the tram leaves')
+  const clear=view(15,[])
+  assert.ok(clear&&clear.x>x+10,'car must proceed once the tram leaves')
 })
 
 // Two left turns on a shared street. The rider at x=104 must give way
 // to an opposing car turning across the rails at x=100. Its approach
 // clears the tram, but its turn needs the space in front of the cyclist.
 for(const hz of [15,60])test('an occupied crossing leaves room for an opposing turn at '+hz+' Hz',()=>{
-  const loop=(v,p,z)=>[{w:1,v,p,next:[[0,[p.at(-1),[p.at(-1)[0],0,z],[p[0][0],0,z],p[0]]]]}]
+  const loop=(v:number,p:Point[],z:number):Edge[]=>[{w:1,v,p,next:[[0,[p[p.length-1],[p[p.length-1][0],0,z],[p[0][0],0,z],p[0]]]]}]
   const car=loop(5,[[354,0,-2.8],[102,0,-2.8],[101,0,-2.62],[100.4,0,-2.25],
     [100.1,0,-1.7],[100,0,-1.1],[100,0,10]],100)
   const cycle=loop(3,[[-280,0,0],[101,0,0],[102,0,-.08],[103,0,-.45],
@@ -196,9 +211,11 @@ for(const hz of [15,60])test('an occupied crossing leaves room for an opposing t
       assert.ok(!overlaps(box,tram),'tram contact')
       return box
     })
-    assert.ok(!overlaps(...boxes),'road contact')
-    if(rows.find(p=>p.kind==='car').z>0)turned=true
-    if(rows.find(p=>p.kind==='cycle').z< -2.8){
+    assert.ok(!overlaps(boxes[0],boxes[1]),'road contact')
+    const driver=rows.find(p=>p.kind==='car'),rider=rows.find(p=>p.kind==='cycle')
+    assert.ok(driver&&rider)
+    if(driver.z>0)turned=true
+    if(rider.z< -2.8){
       assert.ok(turned,'cyclist cut across the opposing car')
       cleared=true
     }
