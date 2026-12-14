@@ -55,3 +55,7 @@ Line 11 joins 12 at Hopealaakso, crosses the bay and turns north at Nihti to sha
 Tested all six directions on desktop, portrait and landscape, including taking control and boarding. The service test covered 80 platform visits. A parked road vehicle from the title scene could prevent a fresh departure at Koirasaaret. Newly started journeys now seed road traffic around the initial tram positions. Returning to a saved position during play preserves active traffic. Run the [street traffic checks](traffic.md) when changing following distance, actor retention or shared junctions.
 
 The three-line build uses one physical set of rail supports at the joins. The [Hopealaakso lights](opastin.md) are an advisory simulation. The [elevated road and metro approaches](roadmap.md) at Kalasatama still need work. Physical phone performance is unverified.
+
+## Journey HUD
+
+Replaced stacked instructions with a [single stop sign and contextual actions](hud.md) across the playable roles. Both browser engines passed all 87 stop visits at six touch sizes. Verified all six directions in Drive and Ride in desktop, portrait and landscape layouts.

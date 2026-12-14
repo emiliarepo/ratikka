@@ -72,3 +72,5 @@ __pycache__/
 /web/bridges/supports.js
 /web/bridges/tower.js
 /web/traffic/clearance.js
+/web/ui/hud.js
+/web/ui/guidance.js
