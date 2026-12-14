@@ -67,6 +67,15 @@ def test_packed_sampler_uses_exact_grid_diagonal_and_both_tile_owners(tmp_path,m
     assert city.seams(['0_0'])==(1,[])
 
 
+def test_rounding_to_the_last_height_vertex_keeps_the_owning_tile(tmp_path):
+    _,_,h = adjacent(tmp_path)
+    city = PackedCity(tmp_path)
+    points = np.array([[-1e-15,4.], [0.,4.]])
+    heights, material = city.sample(points)
+    assert heights.tolist()==[h[4,T],h[4,T]]
+    assert material.tolist()==[0,2]
+
+
 def test_seam_mismatch_is_reported_from_either_selected_side(tmp_path):
     adjacent(tmp_path,mismatch=12)
     city = PackedCity(tmp_path)
