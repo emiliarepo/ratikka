@@ -155,3 +155,9 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 
 - Confirmed a visible gap at Koirasaarentie 43 and overlapping colours at the Valmet desk. Ran the [depth diagnostic](solid.md#visible-depth-ties) across 13 views and its synthetic control. The 37 focused Node tests and 14 Python tests passed.
 - Queued renderer-wide flicker work, building support and diagonal checks, traffic replacement and tests for abrupt street endings in the [roadmap](roadmap.md#priority-defects-and-acceptance-tests). QA and documentation only. No gameplay or site change.
+
+## RATIKKA 1.0.0
+
+On 14 December 2026 the owner designated the current public game **1.0.0**. It covers lines 1–13 and weekend services 1T and 5T. The corresponding ChatGPT Sites deployment is revision 17. Site revision numbers are tracked separately from game versions.
+
+The [main-screen changelog and pause-menu ride planner](roadmap.md#future-menu-improvements) are queued for a later release.
