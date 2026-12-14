@@ -25,7 +25,7 @@ def test_court(circuit, monkeypatch):
     profiles = [route.h.copy() for route in routes]
     ids = {quay.COURT, *quay.KEYS, *('w'+str(k) for k in (
         39465623, 128397983, 327321390, 327321385, 1585895307, 31243936, 31243938,
-        86573676, 86573683, 86573682, 26692568, 80326996, 155133654, 128604557,
+        86573674, 86573687, 86573676, 86573683, 86573682, 26692568, 80326996, 155133654, 128604557,
         1109235195, 128398077, 28588837, 1408527173))}
     root = CACHE/'etela'
     with (root/'osm/features.jsonl').open() as stream:
@@ -74,6 +74,12 @@ def test_court(circuit, monkeypatch):
     def height(uv):
         return map_coordinates(h, (quay.world(uv)-corner).T[::-1], order=1)
 
+    ribbon=city.surfaces.by_id[quay.COURT+'-cycling'].g
+    assert ribbon.geom_type=='Polygon' and ribbon.is_valid
+    for key in ('w86573676','w86573674','w86573687','w26692568'):
+        xy=sh.get_coordinates(ways.by_id[key].g.segmentize(.25))
+        u,v=quay.local(xy).T
+        assert sh.contains_xy(ribbon,*xy[(u>-132)&(u<113)].T).all(),key
     court, stair, cycleway = city.crossings
     assert {court.id, stair.id, cycleway.id} == {quay.COURT, 'w128397983', 'w128397984'}
     for d in city.crossings:

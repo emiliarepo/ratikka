@@ -16,7 +16,7 @@ import shapely as sh
 from shapely import LineString, Point, box
 
 from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
-                  cells,xz,BOUND,SOUTH)
+                  cells,xz,BOUND,SOUTH,FULL)
 from .layout import City,MATERIALS
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
@@ -36,6 +36,8 @@ def hsl(city):
     gtfs = read(CACHE/'hsl/schedule.json')
     tracks = {}
     for key,route in network['routes'].items():
+        if str(route['line']) == '15':
+            continue
         points = LineString(xz(route['points'])).simplify(2.)
         stops = [[s['code'],s['name'],*xz([s['x'],s['y']]).round(2),s.get('name_sv')] for s in route['stops']]
         tracks[key]=dict(line=route['line'],shape=np.asarray(points.coords).round(1).tolist(),
@@ -43,7 +45,8 @@ def hsl(city):
     pack(OUT/'network.rc',dict(version=VERSION,routes=tracks,week=gtfs['week']))
     schedules = {r.key:gtfs['routes'][r.key] for r in city.routes}
     pack(OUT/'timetable.rc',dict(version=VERSION,week=gtfs['week'],routes=schedules))
-    pack(OUT/'service.rc',dict(version=VERSION,**gtfs))
+    directory = {key:trips for key,trips in gtfs['routes'].items() if key in tracks}
+    pack(OUT/'service.rc',dict(gtfs,version=VERSION,routes=directory))
     return dict(feed=gtfs['feed'],week=gtfs['week'],runs=sum(map(len,schedules.values())))
 
 
@@ -77,7 +80,7 @@ def safety(city):
         # The compact inner-city platforms serve only the single-ended
         # MLNRV II. Check each outer doorway separately, including a 15 cm
         # margin. The Artic requires the long island wherever it can stop.
-        if platform.get('track').split('-')[0] in ('2','3'):
+        if platform.get('track').split('-')[0] not in ('11','12','13'):
             if not (rear>=12.71 and front>=12.56 and platform.get('side')==1):
                 problems.append(f'Valmet door outside usable edge at {platform.id}: {rear:.2f}, {front:.2f}')
         elif min(rear,front)<17.5-1e-6:
@@ -194,6 +197,13 @@ def build(limit=None):
         ylitys.prepare(city)
         linjat3.prepare(city)
         olympiaranta.prepare(city)
+    if FULL:
+        from . import kanava,seiska,nelonen,arabia,etelataso
+        kanava.prepare(city)
+        seiska.prepare(city)
+        nelonen.prepare(city)
+        arabia.prepare(city)
+        etelataso.prepare(city)
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)
@@ -208,12 +218,13 @@ def build(limit=None):
     service=hsl(city)
     city.counts['runs']=service['runs']
     from .catenary import supports
-    rails=local_lines(city)
+    shared = sharing.compile_routes(city.routes)
+    rails=local_lines(city,shared)
     from .turns import terminal_paths
     poles=supports(city,rails)
     info('Adjusted supports',poles)
     stations=[f.p for f in city.platforms]
-    paths=dict(version=VERSION,yard=station,rata=city.rata,pasila=city.pasila,sharing=sharing.compile_routes(city.routes),
+    paths=dict(version=VERSION,yard=station,rata=city.rata,pasila=city.pasila,sharing=shared,
                              routes={r.key:r.export()for r in city.routes},
                              bridges=city.land.bridges,platforms=stations,supports=poles,turns=north.turns(terminal_paths(rails)),kaisa=kaisa.structures(),
                              crossings=[f.p for f in city.crossings])

@@ -108,7 +108,12 @@ def prepare(city):
         'tihtaali':[(1520,-976),(1683,-980),(1681,-966),(1520,-961)],
         'satama':[(1486,-945),(1688,-951),(1687,-940),(1486,-935)],
     }.items():
-        fan = Polygon(ring).difference(city.tracks.union(Polygon(ring),4).buffer(2.2))
+        # A nearby feature may be the full length of a line. Clip before
+        # noding overlapping services and buffering, beyond the cut margin.
+        area = Polygon(ring)
+        halo = area.envelope.buffer(4, join_style='mitre')
+        avoid = sh.union_all([f.g.intersection(halo) for f in city.tracks.near(area,4)])
+        fan = area.difference(avoid.buffer(2.2))
         finish(key,fan,STONE)
     # Paved margins reconnect the public paths with thresholds and courtyards.
     route = LineString(next(r for r in city.routes if r.key=='13-0').xy[:951])

@@ -145,3 +145,7 @@ __pycache__/
 /web/meilahti/*.js
 /web/landmarks/redi/*.js
 /web/itavayla/*.js
+/web/kanava/index.js
+
+/web/landmarks/finlandia/*.js
+/web/landmarks/kamppi/*.js

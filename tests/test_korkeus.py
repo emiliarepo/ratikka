@@ -48,7 +48,10 @@ def circuit():
         col, row = transform @ (ORIGIN[0]+xy[:,0], ORIGIN[1]-xy[:,1])
         return map_coordinates(grid, [row-.5, col-.5], order=1, cval=-9999)
 
-    base = [r for r in rail.alignments(height, Layer(ways)) if r.key.split('-')[0] in ('11','12','13')]
+    # Etelä is the five-line reference and ends before the Käpylä loop.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rail, 'FULL', False)
+        base = [r for r in rail.alignments(height, Layer(ways)) if r.key.split('-')[0] in ('11','12','13')]
     routes = kierros.routes(read(CACHE/'rails/routes.json')['routes'])
     expected = {r.key:r.h.copy() for r in base}
     routes['2-0'].limit = np.full(len(routes['2-0'].station), 25)

@@ -214,6 +214,9 @@ def turns(table):
     if '2' in LINES:
         from .kierros import turns as link
         link(table)
+    if '5' in LINES:
+        from .central import turns as connect
+        connect(table)
     return table
 
 
@@ -258,12 +261,31 @@ def condition(land):
     y=np.zeros_like(dist)
     # A crossing shared with 12 must not project the deck onto the sea bed.
     other=dist.copy()
+    from .geo import FULL
     for i,r in enumerate(land.routes):
-        d=on_axis(r,coords)
-        if i==0:sx=d[0]
-        closer=d[1]<dist
-        dist[closer]=d[1][closer]
-        y[closer]=d[2][closer]
+        # The blend ends at 21 m. Query only the local portion of the
+        # corridor, with room for the half-metre input samples and both rails.
+        if FULL:
+            near=np.flatnonzero(np.isfinite(r.tree.query(coords,distance_upper_bound=26)[0]))
+        else:
+            near=slice(None)
+        section=coords[near]
+        station,d,h=on_axis(r,section)
+        if i==0:
+            sx=np.full(len(x),-1e4)
+            sx[near]=station
+        closer=d<dist[near]
+        # The lower roads and valley must not take their height from a tram
+        # crossing on the upper deck. The dedicated structure fits the ends.
+        if r.key.split('-')[0] in ('6','8','7','1','1T'):
+            dx,dz=section.T
+            u=(dx-923)*.307-(dz+3456)*.952
+            v=(dx-923)*.952+(dz+3456)*.307
+            closer &= ~((abs(v)<22)&(u>-134)&(u<64))
+            closer &= ~((abs(dx-1010)<30)&(abs(dz+2172)<20))
+        hits=near[closer] if FULL else closer
+        dist[hits]=d[closer]
+        y[hits]=h[closer]
         if i==1:other=dist.copy()
     tie=blend((other-1.6)/1.8)
     h=land.h[z,x]
@@ -321,4 +343,7 @@ def supported(land,r):
         wet[hit]=False
     ground=vallila.deck_heights(land,r,ground)
     ground=pasilansilta.deck_heights(land,r,ground)
+    if hasattr(land,'arabia_decks'):
+        from .arabia import supported as upper_roads
+        ground=upper_roads(land,r,ground)
     return ground,wet

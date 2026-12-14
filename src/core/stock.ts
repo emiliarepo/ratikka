@@ -9,11 +9,16 @@ export const valmetNumber=(n:number)=>Number.isInteger(n)&&n>=71&&n<=112
 const artic={...standard,...layout}
 export const interior=(stock?:Stock)=>stock==='valmet'?valmet:artic
 
-// The southern circuit has short kerbs. Its five doorways fit a Valmet,
-// including the non-revenue curve joining the two Kuusitie berths.
-const southern=['2-0','2-1','3-0','3-1'] as const
+// A through car must fit every boarding island on its duty, including
+// the shared western berths and the non-revenue curve at Kuusitie.
+const compact=new Set(['1','1T','2','3','4','5','5T','6','7','8','9','10'])
+const through=[
+  ['2-0','2-1','3-0','3-1'],
+  ['7-0','7-1','9-0','9-1'],
+  ['5T-0','5T-1','1T-0','1T-1']
+]
 export function shortPlatforms(line:string|undefined){
-  return line==='2'||line==='3'
+  return line!==undefined&&compact.has(line)
 }
 
 export function valmetLine(line:string|undefined):boolean{
@@ -23,7 +28,7 @@ export function valmetLine(line:string|undefined):boolean{
 export function supportsValmet(key:string,routes:Routes,turns?:Turns){
   const line=routes[key]?.line
   if(!line||!valmetLine(line))return false
-  const keys:readonly string[]=shortPlatforms(line)?southern:[line+'-0',line+'-1']
+  const keys=through.find(group=>group.includes(key))??[line+'-0',line+'-1']
   return keys.includes(key)&&keys.every((from,i)=>{
     const route=routes[from],turn=turns?.[from]
     return route?.line===from.split('-')[0]&&route.stops.length>=2&&route.stops.every(stop=>stop.side===1)&&

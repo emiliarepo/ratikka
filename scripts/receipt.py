@@ -36,6 +36,8 @@ def snapshot(cache, city):
         inputs.append('signals/lights.json')
     if '2-0' in routes:
         inputs += ['etela/helsinki/manifest.json','etela/osm/manifest.json','etela/osm/features.jsonl']
+    if '5-0' in routes:
+        inputs += ['kaari/helsinki/manifest.json','kaari/osm/manifest.json','kaari/osm/features.jsonl']
     files = content(city, meta)
     return dict(week=meta['service']['week'], routes=routes, trips=meta['service']['runs'],
                 inputs={key: sha(cache / key) for key in inputs if (cache / key).is_file()},

@@ -360,7 +360,7 @@ def crossings(routes, spans, city=None):
                     rows[:,k] = np.maximum(rows[:,k],smooth((1.24-abs(stations[index]-d))/.48))
 
 
-def local_lines(city):
+def local_lines(city, shared=None):
     network = read(CACHE/'rails/network.json')
     diagnostics = read(CACHE/'rails/diagnostics.json')
     if diagnostics['osm_sha256'] != network['sha256']:
@@ -368,7 +368,7 @@ def local_lines(city):
     used = occupation(city.routes,network,read(CACHE/'rails/walks.json'))
     from .sharing import compile_routes
     secondary = defaultdict(list)
-    for span in compile_routes(city.routes)['spans']:
+    for span in (shared if shared is not None else compile_routes(city.routes))['spans']:
         knots = span['knots']
         secondary[span['other']].append((knots[0][1],knots[-1][1]))
     spans = []

@@ -1,3 +1,5 @@
+import {createKamppi,replacedIds as kamppi} from './kamppi/index.js'
+import {createFinlandia,replacedIds as finlandia} from './finlandia/index.js'
 import {createEduskunta,replacedIds as parliament} from './eduskunta/index.js'
 import {createLansi,blocks as portBlocks,replacedIds as port} from './lansi/index.js'
 import type {Camera,Group} from 'three'
@@ -10,7 +12,7 @@ import {blocks as terminalBlocks} from './olympia/site.js'
 import {createStocka,replacedIds as departmentStore} from './stocka/index.js'
 import {createVanhaHalli,replacedIds as hall} from './vanhahalli/index.js'
 
-export const southIds=[...church,...cathedral,...hospital,...terminal,...departmentStore,...hall,...port,...parliament]
+export const southIds=[...church,...cathedral,...hospital,...terminal,...departmentStore,...hall,...port,...parliament,...finlandia,...kamppi]
 type Light={clock:number,night:number}
 type Position=Pick<Camera,'position'>
 type Building={group:Group,dispose():void}
@@ -47,6 +49,8 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
   const cathedral=createTuomiokirkko(quality),church=createKallio()
   root.add(cathedral.group,church.group)
   const sites=[
+    site(-728,83,1450,()=>createKamppi(mobile?0:quality),(b,c)=>b.update(c.night,c.clock)),
+    site(-690,-670,1600,()=>createFinlandia(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(-694.53,-308.17,1650,()=>createEduskunta(quality),(b,c)=>b.update(c.night,c.clock)),
     site(-1712.7,2186.3,1720,()=>createLansi(quality),(b,c)=>b.update(c.night,c.clock)),
     site(-222,160,1350,createStocka,(b,c)=>b.update(c.night,c.clock)),

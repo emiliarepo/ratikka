@@ -6,36 +6,35 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 ## Regular routes and scenery
 
-**Playable** means both directions work in the main game. **Local** means a city, route or model has been built in development. **Lighter** describes the building work on a new street. It still needs usable terrain, continuous rails, mapped buildings, collision checks and the major landmarks seen from the tram. A shared section inherits the earlier line’s improvements. The survey covers the regular central network. A route on the map alone does not count as a finished journey.
+**Playable** means both directions work in the main game. **Beta** marks a playable first pass. Check both directions after each terrain rebuild. H and N services remain map references. Line 15 is outside this project. **Lighter** describes the building work on a new street. It still needs usable terrain, continuous rails, mapped buildings, collision checks and the major landmarks seen from the tram. A shared section inherits the earlier line’s improvements. The survey covers the regular central network. A route on the map alone does not count as a finished journey.
 
 | Service | Termini in the working timetable | Play and building coverage |
 | --- | --- | --- |
-| 1 weekdays | Telakkakatu – Pohjolanaukio | Local route and grades. Lighter along Telakkakatu and Käpylä. Check railway underpasses, Wallininkatu and the curved Pohjolanaukio platform. |
-| 1T weekends | Länsiterminaali 2 – Pohjolanaukio | Local route and grades. Lighter on the west harbour arm and Ruoholahti canal. Check the through working with 5T. |
+| 1 weekdays | Telakkakatu – Pohjolanaukio | Beta. Lighter along Telakkakatu and Käpylä. Check railway underpasses, Wallininkatu and the curved Pohjolanaukio platform. |
+| 1T weekends | Länsiterminaali 2 – Pohjolanaukio | Beta. Lighter on the west harbour arm and Ruoholahti canal. Check the through working with 5T. |
 | 2 | Olympiaterminaali – Messukeskus | Playable. Olympia Terminal, Old Market Hall, Cathedral and Stockmann are modelled. Verify the western shopping streets, turns, Pasila approach and the exhibition grounds. |
 | 3 | Olympiaterminaali – Kuusitie | Playable. Eira Hospital, Kallio Church, Kallio street cuts and the southern quays have dedicated work. Lighter in Alppila and around Kuusitie. Linked service with 2. |
-| 4 | Merisotilaantori – Saunalahdentie | Local route and grades. Lighter on Katajanokka and in Munkkiniemi. Inspect the island bridges and identify the key Mannerheimintie façades from both directions. |
-| 5 weekdays | Tahitinkatu – Katajanokan terminaali | Local stops and canal decks. Lighter in Jätkäsaari and near the ferry terminal. Check the approaches to Crusellinsilta. |
-| 5T weekends | Länsiterminaali 2 – Katajanokan terminaali | Local route and grades. Shares 5 in the centre. Check the distinct approach to West Terminal 2 and the common berths with 7 and 9. |
-| 6 | Eiranranta – Arabianranta | Local route and grades. Inherits central and Hakaniemi work. Lighter near the south waterfront, Hämeentie and Arabia. |
-| 7 | Länsiterminaali 2 – Meilahden sairaala | Local route and structures. Shares the Pasila and centre work. Lighter in Meilahti and the harbour. Confirm through working with 9. |
-| 8 | Ruusulankatu – Arabianranta | Local route and grades. Lighter in Töölö and the north. Verify the depot turn, railway clearance and the separate tram levels at Hämeentie. |
-| 9 | Länsiterminaali 2 – Ilmalantori | Local route and grades. Shares the central station neighbourhood and Pasila. Lighter at the harbour and Ilmala. Verify the connecting move between terminal stops. |
-| 10 | Tarkk’ampujankatu – Korppaanmäki | Local route and grades. Lighter on the outer northwestern streets. Shares the Mannerheimintie landmarks with 4. |
+| 4 | Merisotilaantori – Saunalahdentie | Beta. Lighter on Katajanokka and in Munkkiniemi. Inspect the island bridges and identify the key Mannerheimintie façades from both directions. |
+| 5 weekdays | Tahitinkatu – Katajanokan terminaali | Beta. Lighter in Jätkäsaari and near the ferry terminal. Check the approaches to Crusellinsilta. |
+| 5T weekends | Länsiterminaali 2 – Katajanokan terminaali | Beta. Shares 5 in the centre. Check the distinct approach to West Terminal 2 and the common berths with 7 and 9. |
+| 6 | Eiranranta – Arabianranta | Beta. Inherits central and Hakaniemi work. Lighter near the south waterfront, Hämeentie and Arabia. |
+| 7 | Länsiterminaali 2 – Meilahden sairaala | Beta. Shares the Pasila and centre work. Lighter in Meilahti and the harbour. Confirm through working with 9. |
+| 8 | Ruusulankatu – Arabianranta | Beta. Lighter in Töölö and the north. Verify the depot turn, railway clearance and the separate tram levels at Hämeentie. |
+| 9 | Länsiterminaali 2 – Ilmalantori | Beta. Shares the central station neighbourhood and Pasila. Lighter at the harbour and Ilmala. Verify the connecting move between terminal stops. |
+| 10 | Tarkk’ampujankatu – Korppaanmäki | Beta. Lighter on the outer northwestern streets. Shares the Mannerheimintie landmarks with 4. |
 | 11 | Koirasaaret – Maistraatintori | Playable. Detailed Koirasaaret terminal, Haakoninlahdenpuisto and Hopealaakso. Shares the bridge and northern work with 12 and 13. Remaining construction parcels are lighter. |
 | 12 | Rautatientori – Yliskylän keskusta | Playable. Most extensive landmark pass, including the station, theatre, Hakaniemi and bay crossings. Check island road joins and ordinary residential blocks. |
 | 13 | Nihti – Maistraatintori | Playable. Detailed Sompasaari, REDI, Junatie, Verkkosaari, Vallilanlaakso, Pasila and Tripla. Follow up on Bryga, portal seams, planting and blank walls. |
 
-West Terminal 2, Parliament House and Karhupuisto are integrated. The remaining major landmark candidates are Messukeskus, Finlandia Hall, the Opera and the Arabia factory. Verify views from the actual rails before committing time to each. Reuse shared details and reserve bespoke work for recognisable sites.
+West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) and [Kamppi shopping centre](kamppi.md) are integrated. Consider Messukeskus, the Opera and the Arabia factory after checking the new terrain. Verify views from the actual rails before committing time to each. Reuse shared details and reserve bespoke work for recognisable sites.
 
 ## Release queue
 
-1. Ship the tested local changes in small compatible groups. The [street rail finish](ura.md) and [three northern encounters](hetki.md) join the first four scenes. Update the public game and the Mac build alongside GitHub.
-2. Finish the central lines, including weekday and weekend service, major buildings, playable terrain, track continuity, road clearance and shared terminal operation. Keep the updated [issue list](issues.md) with the route checks.
-3. Prioritise phone memory and frame pacing, line selection, transfers, saved journeys, controls and clipping. Integrate the existing strict TypeScript conversions as their dependencies land.
-4. Passenger exchange and costumes are connected. Bring across smoother seat cameras, ordinary façades, planting, winter ground and vehicle contact work. The pub tram has a model, interior, sound and proposed duties. Connecting these to live trips is separate work.
-5. On High, improve moving shadows, atmosphere, winter fog, low sun, rain, illuminated windows, wet streets and night reflections. Preserve the title composition and the lower presets.
-6. Keep additional [events](events.md), rail and water expansion and the optional metro in reserve. Make the [trailer](#launch-trailer) last, using the playable build and original music.
+1. Release the [central network](central.md) and verify weekday and weekend choices. H and N services stay off the playable list.
+2. Keep fixing the most visible streets and buildings. Review elevated road seams, missing paths, abrupt ground transitions, roof geometry, tram clearance and boarding at the curved Käpylä platform. Revisit line 3 after each surface pass.
+3. Exercise the new single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Recheck road queues, especially around Hakaniemi. Keep the 30-second fallback for road traffic.
+4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, six recent encounters and the hidden costume mode. Complete [the trailer](#launch-trailer) after the network.
+5. Keep rare SpåraKOFF substitutions in the queue. No separate tourist timetable required. Defer extra [events](events.md), individual shopfronts, standalone migration work, further transport systems and the optional metro.
 
 ## Feature checks
 

@@ -1,6 +1,6 @@
 # Olympiaranta, the two levels at M1
 
-14 December 2026 · Local five-line experiment in the ignored kaivopuisto scratch folder. No production hook, full bake, change to main or public release. The requested check was a believable street and waiting area above a dry, continuous quay, with visible lower doors, crossable joints and no changes to rail grades, platforms, wires, boarding links or historic frontage.
+The main city uses a two-level forecourt with a lower service road. The cycle strip follows w86573676, w86573674, w86573687 and w26692568 across both deck and terrain. A single buffered line prevents the red strip ending at the material or tile boundary. Crossing bars retain precedence. The inspection camera in game coordinates looks from (591.94, 24.30, 903.17) towards (596, 8.3, 939).
 
 ## Integration
 
