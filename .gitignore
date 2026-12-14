@@ -226,6 +226,7 @@ __pycache__/
 /tests/speed-timing.test.mjs
 
 /native/rust/three.mjs
+/native/rust/geometry.mjs
 
 /web/landmarks/bussikatos/clock.js
 /web/landmarks/bussikatos/frame.js
