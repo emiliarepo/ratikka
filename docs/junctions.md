@@ -33,6 +33,8 @@ For a repair, rerun on the rebuilt city. Check that the named approaches connect
 
 ## Network continuity backlog
 
+The [packed lane screen](packed-lanes.md) provides a complementary source-free check of retained walking paths and road lanes, including tile seams. It cannot replace this OSM-based audit of missing source links.
+
 Extend [the junction checker](../qa/junctions.py) and [street grade scan](../qa/streetlevels.py) to find roads, footpaths and cycleways that stop abruptly. The previous scan skips many decks and ramps. A connected centreline can also run across a visible hole in the finished pavement.
 
 1. **Check both representations.** Compare expected links from the source network and authored edits with the actual packed surfaces. Follow each usable strip across tile boundaries, junctions, crossings, ramps, quays and bridge landings. Inspect its width as well as its centre. Flag missing material, height steps, blocked passage and isolated fragments separately. Check the visible surface even when a pedestrian can walk across the gap.
