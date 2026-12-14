@@ -1,0 +1,115 @@
+"""Small crossing fixtures using real directed shapes, before the combined fit."""
+import json
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import shapely as sh
+
+from compiler import etelataso as e, korkeus, landings, rail, rata, viikonloppu, ysi
+from compiler.geo import CACHE, Feature, Layer, read, xz
+
+
+@pytest.fixture(scope='module')
+def routes():
+    service = read(CACHE/'rails/routes.json')['routes']
+    routes = {**ysi.routes(service), **viikonloppu.routes(service, include1=True)}
+    for k, rows in e.CONTROLS.items():
+        r = routes[k]
+        r.h = korkeus._surface(r, lambda xy: np.full(len(xy), 4.), rows)
+        r.finish()
+    return routes
+
+
+def test_pitka(routes):
+    service = read(CACHE/'rails/routes.json')['routes']
+    base = []
+    for key in ('12-0', '12-1'):
+        r = rail.Alignment(key, dict(service[key], stops=[]), xz(service[key]['points']), 0)
+        r.h = np.zeros_like(r.station)
+        r.finish()
+        base.append(r)
+    bridges = rail.bridge_sections(*base)
+    e.register(bridges, routes, base)
+    assert set(bridges[0]['ranges']) == {'9-0', '9-1'}
+    for a, b in bridges[0]['ranges'].values():
+        assert abs(b-a-75) < .1
+    assert all('ranges' not in b for b in bridges[1:])
+
+
+@pytest.fixture(scope="module")
+def inventory():
+    root = CACHE/'kaari'
+    ids = {f'w{i}' for row in e.UPPER for i in row[1]}
+    ids.update(('w26829967', 'w26829981', 'w205152112'))
+    ids |= {f'w{i}' for i in (696192175, 772942444, 772942447, 696192131, 696192133,
+           696192163, 696192164, 696192167, 696192168, 696192172, 203860681,
+           28563029, 26427987, 26427985, 26427986, 26427992, 28582275, 21486415,
+           82888419, 4253744)}
+    with (root/'osm/features.jsonl').open() as stream:
+        ways = Layer(Feature(k, sh.LineString(xz(g)), t)
+                     for k, t, g in map(json.loads, stream) if k in ids)
+    parts = {i for row in e.UPPER for i in row[2]} | {413245, 413374}
+    streets = []
+    for f in read(root/'helsinki/normalized/streets.geojson')['features']:
+        p = f['properties']
+        if p['source_id'] in parts:
+            streets.append(Feature(f"s{p['source_id']}", sh.transform(
+                sh.geometry.shape(f['geometry']), xz), p))
+    return ways, Layer(streets)
+
+
+@pytest.fixture
+def city(monkeypatch, inventory):
+    from compiler import seiska, ylitys
+    ways, streets = inventory
+    patch = landings.Patch
+
+    def window(land, bounds):
+        a,b,c,d = np.rint(bounds).astype(int)
+        for k,v in zip(('X0','Z0','X1','Z1'), (a,b,c-1,d-1)):
+            monkeypatch.setattr(landings, k, v)
+        land.h = np.zeros((d-b, c-a))
+        land.water = np.zeros_like(land.h, dtype=bool)
+        return patch(land, bounds)
+
+    monkeypatch.setattr(landings, 'Patch', window)
+    monkeypatch.setattr(seiska, 'Patch', window)
+    monkeypatch.setattr(ylitys, 'Patch', window)
+    return SimpleNamespace(ways=ways, streets=streets, land=SimpleNamespace(),
+                           kansi_blocks=[])
+
+
+def test_underpasses(routes, city):
+    ways = city.ways
+    rim = sh.get_coordinates(ways.by_id['w205152112'].g)
+    points = np.column_stack((rim[:,0], rata.height(*rim.T)-.36, rim[:,1]))
+    city.rata = dict(spans=[dict(id='w205152112', points=points, thickness=1.04)])
+    e._railway(city, [r for k,r in routes.items() if k.startswith('1')])
+    for key,r in routes.items():
+        if key.startswith(('1T-', '9-')):
+            e._canal(city, r)
+    for prefix,*args in e.UPPER:
+        rails = [r for k,r in routes.items() if k.startswith(prefix)]
+        deck = e._upper(city, rails, *args)
+        assert deck.get('faces') and deck.get('kansi') == []
+        high = SimpleNamespace(**vars(rails[0]))
+        high.h = high.h+4
+        with pytest.raises(ValueError, match='soffit'):
+            e._check(deck, high, below=True)
+
+
+def test_reused_decks(routes, city):
+    from compiler import seiska, ylitys
+    ones = [r for k,r in routes.items() if k.startswith('1')]
+    baana = ylitys._baana(city, ones)
+    velo = seiska._velodromi(city, ones)
+    junatie = seiska._junatie(city)
+    atlantic = seiska._atlantti(city)
+    for r in ones:
+        e._check(baana, r)
+        e._check(velo, r, below=True)
+        e._check(junatie, r)
+    for key,r in routes.items():
+        if key.startswith(('9-', '5T-')):
+            e._check(atlantic, r)

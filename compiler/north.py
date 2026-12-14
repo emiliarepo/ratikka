@@ -214,6 +214,9 @@ def turns(table):
     if '2' in LINES:
         from .kierros import turns as link
         link(table)
+    if '5' in LINES:
+        from .central import turns as connect
+        connect(table)
     return table
 
 
@@ -262,6 +265,14 @@ def condition(land):
         d=on_axis(r,coords)
         if i==0:sx=d[0]
         closer=d[1]<dist
+        # The lower roads and valley must not take their height from a tram
+        # crossing on the upper deck. The dedicated structure fits the ends.
+        if r.key.split('-')[0] in ('6','8','7','1','1T'):
+            dx,dz=coords.T
+            u=(dx-923)*.307-(dz+3456)*.952
+            v=(dx-923)*.952+(dz+3456)*.307
+            closer &= ~((abs(v)<22)&(u>-134)&(u<64))
+            closer &= ~((abs(dx-1010)<30)&(abs(dz+2172)<20))
         dist[closer]=d[1][closer]
         y[closer]=d[2][closer]
         if i==1:other=dist.copy()
@@ -321,4 +332,7 @@ def supported(land,r):
         wet[hit]=False
     ground=vallila.deck_heights(land,r,ground)
     ground=pasilansilta.deck_heights(land,r,ground)
+    if hasattr(land,'arabia_decks'):
+        from .arabia import supported as upper_roads
+        ground=upper_roads(land,r,ground)
     return ground,wet

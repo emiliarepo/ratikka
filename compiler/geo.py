@@ -15,17 +15,19 @@ CACHE = ROOT / '.local/sources'
 # A subset build uses the same geographic IDs. Keep this explicit so that
 # a partially downloaded northern cache cannot silently change the world.
 LINES = tuple(os.environ.get('RATIKKA_LINES', '12,13,11,2,3').split(','))
-if LINES not in (('12',), ('12','13'), ('12','13','11'), ('12','13','11','2','3')):
-    raise ValueError('Provide the ordered playable lines 12, 12,13, 12,13,11 or 12,13,11,2,3')
+CENTRAL = ('12','13','11','2','3','5','7','9','1','1T','5T','4','10','6','8')
+FULL = LINES == CENTRAL
+if not FULL and LINES not in (('12',), ('12','13'), ('12','13','11'), ('12','13','11','2','3')):
+    raise ValueError('Use the central service set or the ordered prefix through 12, 13, 11 or 3')
 NORTH = '13' in LINES
 SOUTH = '2' in LINES
-GEODATA = Path(os.environ.get('RATIKKA_GEODATA', CACHE/'etela' if SOUTH else CACHE/'north' if NORTH else CACHE))
+GEODATA = Path(os.environ.get('RATIKKA_GEODATA', CACHE/'kaari' if FULL else CACHE/'etela' if SOUTH else CACHE/'north' if NORTH else CACHE))
 HEL = GEODATA / 'helsinki/normalized'
 OUT = ROOT / 'web/city'
 T = 192
 # This extent fits entirely inside the city's terrain coverage. Tile names specify
 # the multiple of T at the northwest corner. Positions are in metres from ORIGIN.
-X0, Z0, X1, Z1 = (-15*T,-21*T,37*T,13*T) if SOUTH else (-10*T, -21*T, 37*T, 5*T) if NORTH else (-5*T, -14*T, 37*T, 5*T)
+X0, Z0, X1, Z1 = (-24*T,-29*T,37*T,13*T) if FULL else (-15*T,-21*T,37*T,13*T) if SOUTH else (-10*T, -21*T, 37*T, 5*T) if NORTH else (-5*T, -14*T, 37*T, 5*T)
 ORIGIN = np.array([25497000.,6673000.])
 BOUND = box(X0, Z0, X1, Z1)
 GRID = (Z1-Z0+1, X1-X0+1)

@@ -53,7 +53,7 @@ def _difference(r):
     return sparse.diags([-v, v], [0, 1], shape=(n-1,n), format='csr')
 
 
-def _fit(legs, weights, target):
+def _fit(legs, weights, target, *, limit=.049):
     """Penalise changes in grade, then constrain the steepest runs."""
     starts = np.cumsum([0]+[len(r.station) for r in legs])
     differences = [_difference(r) for r in legs]
@@ -66,13 +66,15 @@ def _fit(legs, weights, target):
     y = spsolve(system.tocsc(), rhs)
     for _ in range(12):
         slope = grade@y
-        if np.max(abs(slope)) < .0505:
+        if np.max(abs(slope)) < limit+.0015:
             return np.split(y, starts[1:-1])
-        hit = abs(slope) > .049
+        hit = abs(slope) > limit
         penalty = grade[hit]*1500
         y = spsolve((system + penalty.T@penalty).tocsc(),
-                    rhs + penalty.T@(1500*.049*np.sign(slope[hit])))
-    raise ValueError('Check line 2/3 grade constraints')
+                    rhs + penalty.T@(1500*limit*np.sign(slope[hit])))
+    i=np.argmax(abs(slope))
+    leg=np.searchsorted(np.cumsum([len(r.station)-1 for r in legs]),i,side='right')
+    raise ValueError(f'Check {legs[leg].key} grade at {i-starts[leg]+leg}, {slope[i]:.5f}')
 
 
 def profiles(routes, existing, height):

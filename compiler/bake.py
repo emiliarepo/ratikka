@@ -16,7 +16,7 @@ import shapely as sh
 from shapely import LineString, Point, box
 
 from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
-                  cells,xz,BOUND,SOUTH)
+                  cells,xz,BOUND,SOUTH,FULL)
 from .layout import City,MATERIALS
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
@@ -77,7 +77,7 @@ def safety(city):
         # The compact inner-city platforms serve only the single-ended
         # MLNRV II. Check each outer doorway separately, including a 15 cm
         # margin. The Artic requires the long island wherever it can stop.
-        if platform.get('track').split('-')[0] in ('2','3'):
+        if platform.get('track').split('-')[0] not in ('11','12','13'):
             if not (rear>=12.71 and front>=12.56 and platform.get('side')==1):
                 problems.append(f'Valmet door outside usable edge at {platform.id}: {rear:.2f}, {front:.2f}')
         elif min(rear,front)<17.5-1e-6:
@@ -192,6 +192,13 @@ def build(limit=None):
         ylitys.prepare(city)
         linjat3.prepare(city)
         olympiaranta.prepare(city)
+    if FULL:
+        from . import kanava,seiska,nelonen,arabia,etelataso
+        kanava.prepare(city)
+        seiska.prepare(city)
+        nelonen.prepare(city)
+        arabia.prepare(city)
+        etelataso.prepare(city)
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)

@@ -32,6 +32,8 @@ def inputs(args):
         python('sources/north/build.py','all')
     if '2' in os.environ.get('RATIKKA_LINES','12,13,11,2,3').split(','):
         python('sources/etela/build.py','all')
+    if '5' in os.environ.get('RATIKKA_LINES','').split(','):
+        python('sources/kaari/build.py','all')
     # The active LoD2 index belongs to the extended city when line 13 is
     # enabled. Build both extents before resolving the finer leaf meshes.
     python('-m', 'compiler.leikkaus')

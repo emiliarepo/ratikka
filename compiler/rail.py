@@ -8,7 +8,7 @@ from shapely import LineString, Point
 from shapely.ops import substring
 
 from .laiturit import correct
-from .geo import SOUTH
+from .geo import SOUTH, FULL
 from .speeds import audit, capped
 from .geo import CACHE, ROOT, Layer, Feature, along, points_at, read, xz
 
@@ -68,6 +68,9 @@ class Alignment:
                 from . import kolmonen
                 side,station=kolmonen.correct(key,code,side,station,lead)
                 side,station=kolmonen.shared_12(key,code,side,station,lead)
+            if FULL:
+                from .central import correct as central_correct
+                side,station=central_correct(key,code,side,station,lead)
             # H0853's HSL coordinate lies beyond the platform. Keep its actual
             # lateral error in the audit and use the registered boarding axis.
             if off > (11 if code=='H0853' else 10):
@@ -148,7 +151,10 @@ def alignments(height,ways):
     korkeus.profiles(circuit, existing, height)
     for r in circuit.values():
         road_speeds(r, existing)
-    return (*existing,*circuit.values())
+    prior=(*existing,*circuit.values())
+    if not FULL:return prior
+    from .central import extend
+    return (*prior,*extend(service, prior, height))
 
 
 def bridge_sections(f,r):

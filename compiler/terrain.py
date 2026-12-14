@@ -31,7 +31,8 @@ def dem():
     """Sample both surveys at common 1 m lattice vertices. Blend fine detail on
     old streets and prefer the newer model on rapidly developing Laajasalo."""
     mml = np.full(GRID,np.nan,dtype='float32')
-    for tile in 'ABCDEF':
+    from .geo import FULL
+    for tile in ('ABCDEFGH' if FULL else 'ABCDEF'):
         with rasterio.open(CACHE/f'nls/2m/L4133{tile}.tif') as src:
             reproject(rasterio.band(src,1),mml,dst_transform=PROJECTED,dst_crs=3879,
                       resampling=Resampling.bilinear,init_dest_nodata=False,num_threads=2)
@@ -97,6 +98,9 @@ class Land:
         if '2-0' in {r.key for r in self.routes}:
             from .korkeus import register
             register(self.bridges,{r.key:r for r in self.routes[6:]},self.routes[:6])
+            if any(r.key=='5-0' for r in self.routes):
+                from . import central
+                central.register(self.bridges,self.routes)
         self.adjust()
 
     def height(self,xy):
@@ -153,7 +157,11 @@ class Land:
             raise ValueError('Non-finite terrain samples')
 
     def platform(self,track,stop,seq,width):
-        pos = track.pose(seq)
+        if stop['code']=='H0285':
+            from .viikonloppu import platform_pose
+            pos = platform_pose(track,stop,seq)
+        else:
+            pos = track.pose(seq)
         normal = np.column_stack((-pos[:,4],pos[:,3]))*stop['side']
         edge = pos[:,[0,2]] + normal*1.35
         far = edge + normal*width
