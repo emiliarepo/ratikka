@@ -30,3 +30,11 @@ Use the WebGL QA view at 960 × 600, summer clouds, 13.5 hours. Check the cab an
 | Rantatie reverse | 1351, 5.1, −2042 | 1364, 7, −2081 | 64° |
 
 The partial line 13 review includes the separate metro approaches. The former vertical ridge behind the west metro has been removed. The undercroft and east bank still have sparse paving and furniture. The local city only runs 12 and 13. Repeat the shared corridor on line 11 when that service is integrated, and rerun traffic and pedestrian generation in the combined bake.
+
+## Traffic and eastern approaches
+
+The lower path and planting pass restores s468081, the paired cycle connections and the footway at the eastern return using the same municipal street inventory. The undeveloped parcel beyond the return retains its gravel surface. A terrain rebuild is required for these edits.
+
+The [Itäväylä renderer](../src/itavayla/index.ts) puts 81 cars on six continuous lanes, tapering to the two western lanes at the separate bridge. It uses the service clock, including pause and camera changes. The path controls are based on w11102857, w516552945, w442600527, w343853423, w131271090 and w17436269. Low-speed turnarounds at local east −475 and +680 are approximations.
+
+Run `node --test tests/itavayla.test.mjs` after the TypeScript build. The integrated canopy check measured at least 4.89 m above the test vehicle roof and 0.37 m of lateral clearance beyond the 1.09 m half-width on the existing city. Repeat on the rebuilt terrain.

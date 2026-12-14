@@ -1,3 +1,4 @@
+import {createItavayla} from '../itavayla/index.js'
 import {kaarlenkatu} from '../linjat3/index.js'
 import {leonkatu,parkedBike} from '../leonkatu/index.js'
 import * as T from 'three'
@@ -129,6 +130,8 @@ export class Neighbours{
     this.vaihto=createVaihto(paths,city.ground)
     this.life=createLife()
     this.group=this.life.group
+    this.motorway=createItavayla(city.ground.junatie)
+    if(this.motorway)this.group.add(this.motorway.group)
     this.people=[]
     this.cars=[]
     this.detail=1
@@ -136,6 +139,7 @@ export class Neighbours{
   update(game,ctx,eye,fwd){
     lamp.emissiveIntensity=ctx.night*2.7
     const focus=eye.position,clock=game.clock
+    this.motorway?.update(clock,ctx.night,focus)
     const elapsed=clock-this.previous
     this.previous=clock
     const trams=game.traffic.filter(t=>t.uid!==game.controlled&&t.uid!==game.displaced)
