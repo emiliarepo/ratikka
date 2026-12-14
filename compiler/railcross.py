@@ -2,7 +2,7 @@
 import numpy as np
 import shapely as sh
 
-from .geo import Feature, Layer, parts
+from .geo import Feature, Layer, parts, area_only
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CYCLE, GRASS, ROAD, ROAD_WIDTH,
                      main_surface, width)
 
@@ -34,6 +34,28 @@ def cycle_finish(city,way,strip):
     return ASPHALT_CYCLE
 
 
+def paver_remnant(city,bed,tracks,ways,roads):
+    """Clip paved connections, keeping long runs of surveyed grass pavers."""
+    cuts=[w.g.buffer(width(w,w.get('highway'))/2,quad_segs=3) for w in roads]
+    for w in ways:
+        if w in roads:
+            continue
+        if w.g.intersection(bed.g).intersects(city.mainline):
+            cuts.append(w.g.buffer(width(w,w.get('highway'))/2,quad_segs=3))
+    if not cuts:
+        return bed
+    # Preserve the paved material beneath boarding islands and access ramps.
+    if hasattr(city,'platforms'):
+        cuts.extend(p.g.buffer(.15) for p in city.platforms.near(bed.g,.15))
+    pieces=[]
+    for g in parts(area_only(bed.g.difference(sh.union_all(cuts)))):
+        if g.area>=4 and any(t.g.intersection(g).length>=3 for t in tracks):
+            pieces.append(g)
+    if not pieces:
+        return None
+    return Feature(bed.id+'-pavers',sh.union_all(pieces),dict(bed.p,priority=14.5))
+
+
 def resolve(city):
     """YLRE records both beds and independent crossings as Ajorata, muu."""
     green=[]
@@ -49,12 +71,12 @@ def resolve(city):
         roads=[w for w in ways if w.get('highway').removesuffix('_link') in ROAD_WIDTH
                and w.g.intersection(f.g).length>1]
         if f.get('materiaali')=='Nurmikivi':
-            # A road can run right through a grass-paver record (Hopeakaivoksentie).
-            # Retain the original asphalt classification where sources conflict.
-            if not roads and not any(w.g.intersection(f.g).intersects(city.mainline)
-                                     for w in ways):
-                f.p.update(material=GRASS,road=False)
-                green.append(f)
+            patch=paver_remnant(city,f,tracks,ways,roads)
+            if patch is not None:
+                patch.p.update(material=GRASS,road=False)
+                green.append(patch)
+                if patch is not f:
+                    paths.append(patch)
             continue
         if f.get('materiaali')!='Asfalttibetoni':
             continue
@@ -75,5 +97,6 @@ def resolve(city):
             paths.append(Feature(f'{f.id}-{w.id}',g,dict(material=mat,priority=15,path=True)))
     city.grass_beds=Layer(green)
     city.counts['grass_beds']=len(green)
-    city.counts['rail_crossing_strips']=len(paths)
+    city.counts['rail_crossing_strips']=sum(bool(p.get('path')) for p in paths)
+    city.counts['split_grass_beds']=sum(p.id.endswith('-pavers') for p in green)
     return paths

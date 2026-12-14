@@ -29,3 +29,27 @@ test('line search handles exact numbers, stop codes and Swedish place names',()=
   for(const query of ['#13','13','Pasila','lansi','KNEKTEN','nihti 13','H0870','0870'])assert.ok(matches(d,query),query)
   for(const query of ['1','3','11','Nihti 1','Katajanokka'])assert.ok(!matches(d,query),query)
 })
+
+import {lineRows,serviceTime,runningDays} from '../web/linjat/model.js'
+
+test('one entry per line preserves selection and a one-direction stop match',()=>{
+  const network=directions.map(d=>({...d,stops:d.stops.map(s=>({...s,name:s.code+' stop'}))}))
+  const keys=(current,query)=>lineRows(network,current,query).map(d=>d.key)
+  assert.deepEqual(keys(null),['town','inner','branch'])
+  assert.deepEqual(keys(network[3]),['town','outer','branch'])
+  assert.deepEqual(keys(network[2],'H3'),['outer'])
+  assert.deepEqual(keys(network[2],'A'),['town'])
+  assert.deepEqual(keys(network[0],'H1'),['coast','inner','branch'])
+})
+test('variant selection keeps the requested hour and respects the service days',()=>{
+  const day=86400
+  for(const line of ['1','5']){
+    assert.equal(runningDays(line),'Mon–Fri')
+    assert.equal(serviceTime(line,6*day+91),7*day+91)
+    assert.equal(serviceTime(line,-day+91),91)
+    assert.equal(serviceTime(line,4*day+91),4*day+91)
+    assert.equal(serviceTime(line+'T',2*day+91),5*day+91)
+    assert.equal(serviceTime(line+'T',6*day+91),6*day+91)
+  }
+  assert.equal(serviceTime('11',123),123)
+})

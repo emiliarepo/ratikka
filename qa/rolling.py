@@ -21,7 +21,8 @@ def choose(browser, url, profile, out):
         item.tap() if touch else item.click()
 
     def select(line):
-        hit('.line-strip [aria-label="Line '+line+'"]')
+        hit('#route-dir')
+        hit('.line-list [data-line="'+line+'"]')
 
     def capture(name):
         page.wait_for_timeout(225)

@@ -47,7 +47,7 @@ def run(browser, url, profile, width, height, touch):
         if touch:
             assert page.evaluate("document.activeElement?.type!=='search'")
         page.fill('.line-book input','13')
-        assert page.locator('.line-list button').count()==2
+        assert page.locator('.line-list button').count()==1
         page.fill('.line-book input','nihti')
         assert page.locator('.line-list [data-key="13-0"]').count()==1
         page.fill('.line-book input','H0870')
@@ -56,10 +56,12 @@ def run(browser, url, profile, width, height, touch):
         assert page.locator('.line-book [role="status"]').count()==1
         click('.line-book header button')
         assert key==page.get_attribute('#route-dir','value')
-    all_lines = '.line-strip [aria-haspopup]'
+    all_lines = '#route-dir'
     page.focus(all_lines)
     page.keyboard.press('Enter')
-    assert page.locator('.line-book [aria-pressed]').count() == 53
+    assert page.locator('.line-book [aria-pressed]').count() == page.evaluate('new Set(ratikka.pages.finder.directions.map(d=>d.line)).size')
+    assert page.locator('.line-strip').count()==0
+    assert page.evaluate('Array.from(document.querySelectorAll(".line-list button")).every(b=>b.scrollWidth<=b.clientWidth+1&&b.clientHeight>=44)')
     assert page.evaluate('Object.keys(ratikka.stage.network.routes).every(key=>ratikka.pages.finder.directions.some(d=>d.key===key))')
     print('Distinct line labels', page.evaluate('new Set(ratikka.pages.finder.directions.map(d=>d.line)).size'))
     shot('directory')
@@ -71,7 +73,7 @@ def run(browser, url, profile, width, height, touch):
     action('return-line')
     assert page.get_attribute('#route-dir','value') == key
     click(all_lines)
-    click('.line-list [aria-pressed]:has-text("Nihti")')
+    click('.line-list [data-line="13"]')
     shot('preview')
     if page.locator('[data-do=return-line]').count():
         action('return-line')
@@ -123,7 +125,8 @@ def run(browser, url, profile, width, height, touch):
       mount(dirs.find(d=>d.key==='12-0'))
     }""")
     for line in ['11','12','13']:
-        click('.line-strip [aria-label="Line '+line+'"]')
+        click('#find-dir')
+        click('.line-list [data-line="'+line+'"]')
         assert page.get_attribute('#find-dir','value').startswith(line+'-')
         shot('fixture-'+line)
     page.close()
