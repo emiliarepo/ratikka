@@ -1,6 +1,10 @@
+import type {procession} from './etela.js'
+export type Anchor=Parameters<typeof procession>[0]
+type FigureActor=Anchor|NonNullable<ReturnType<typeof procession>>
+
 import {accessories,adultScale,wardrobe} from './sattuma.js'
 import {cargo,reachFor} from './etela.js'
-import {transform,sides,V} from '../life/kit.js'
+import {transform,sides,V,type Part} from '../life/kit.js'
 import {smooth} from '../core/route.js'
 
 const white=0xffffff,ink=0x202838,cream=0xffefd0
@@ -9,7 +13,7 @@ const skins=[0xe9ad85,0x9c5e40,0xffcb9a,0xe5a77b,0xf5bd92]
 const hairs=[0x4c3429,0x251d1e,0xba793e,0x432d24,0xe6b35a]
 
 // Feet on y=0, facing -Z. Rigid details share one instance per moving part.
-export function figures(part){
+export function figures(part:Part){
   const props=accessories(part)
   const body=part(5,({loft,ball,box})=>{
     loft(white,[[.75,.194,.155],[.78,.197,.16],[1,.17,.138],[1.22,.21,.15],[1.28,.19,.12],[1.34,.09,.08]])
@@ -103,7 +107,7 @@ export function figures(part){
   })
 
   const carry=cargo(part,bag)
-  return (actor,t,sinceBell,season)=>{
+  return (actor:FigureActor,t:number,sinceBell:number,season:string)=>{
     const {role,i,x,y,z,yaw}=actor
     const outfit=wardrobe(role,season)
     const waving=role==='wave',lit=role==='ears'||role==='sleepy',toy=role==='model'
@@ -142,7 +146,7 @@ export function figures(part){
         const active=s===1?.76+.24*pulse:response
         out+=active*(1.52+.44*response)
         elbow=active*(1.12+.55*Math.sin(phase*(2+i*.08)))
-      }else if(role==='ferry'){
+      }else if(role==='ferry'&&'stride' in actor){
         reach+=.53*actor.stride*Math.sin(actor.gait)
       }else if(grip){
         reach=grip.reach;bend=grip.bend;out=0

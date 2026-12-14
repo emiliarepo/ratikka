@@ -1,14 +1,27 @@
+import type {Ground,Platform} from '../core/spatial.js'
+type Point=Pick<Anchor,'x'|'y'|'z'>
+type SurfaceGround=Pick<Ground,'surface'>
+interface Scene {
+  code:string;along:number;from:number;to:number;spacing:number;season?:string
+  cast:readonly (readonly [role:string,inset:number,turn:number])[]
+}
+type Site=Omit<Scene,'cast'> & {cast:Anchor[]}
+interface Inputs {
+  paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround
+}
+interface Frame {time:number;hour:number;season:string;walker?:Point|null;people?:readonly Point[]}
+interface Game {walker?:Point|null;lastBellTime?:number}
 import {northern,southern,clearance} from './sattuma.js'
 import {procession} from './etela.js'
 import {Group} from 'three'
 import {offset,pathPoint} from '../core/spatial.js'
 import {batches} from '../life/kit.js'
-import {figures} from './figures.js'
+import {figures,type Anchor} from './figures.js'
 
 // Offsets are measured along the physical platform, independent of turnback
 // routing. Keep the centre, boarding lanes and tapered ends unobstructed.
 // Each cast entry specifies the role, inset from the back row and turn in radians.
-const scenes=[
+const scenes:readonly Scene[]=[
   ...northern,
   ...southern,
   {code:'H0342',along:21,from:8,to:20,spacing:.89,
@@ -21,8 +34,9 @@ const scenes=[
     cast:[['model',.94,-.52],['grandad',.27,.68]]}
 ]
 
-function place(d,scene,ground){
-  const cast=[]
+function place(d:Platform,scene:Scene,ground:SurfaceGround){
+  if(d.s===undefined)return
+  const cast:Anchor[]=[]
   for(const [i,[role,inset,turn]] of scene.cast.entries()){
     const s=d.s-d.start+scene.along+d.side*(i-(scene.cast.length-1)/2)*scene.spacing
     const length=d.end-d.start
@@ -39,14 +53,14 @@ function place(d,scene,ground){
   return cast
 }
 
-function overlaps(a,b,r){
+function overlaps(a:Point,b:Point|null|undefined,r:number){
   return b&&Math.abs(a.y-b.y)<2&&(a.x-b.x)**2+(a.z-b.z)**2<r*r
 }
 
-export function createHetki({paths,routes,ground}){
+export function createHetki({paths,routes,ground}:Inputs){
   const group=new Group(),pool=batches(group),draw=figures(pool.part)
   group.name='Hetki'
-  const sites=[]
+  const sites:Site[]=[]
   for(const scene of scenes){
     const d=paths.platforms.find(p=>p.code===scene.code)
     if(!d||!routes[d.track])continue
@@ -54,7 +68,7 @@ export function createHetki({paths,routes,ground}){
     if(cast)sites.push({...scene,cast})
   }
   group.visible=false
-  function update(ctx,eye,game){
+  function update(ctx:Frame,eye:Point,game?:Game){
     pool.reset()
     group.visible=false
     for(const site of sites){
@@ -67,7 +81,7 @@ export function createHetki({paths,routes,ground}){
         if(overlaps(actor,game?.walker??ctx.walker,clearance(actor.role,true))||
           ctx.people?.some(p=>overlaps(actor,p,clearance(actor.role,false))))continue
         group.visible=true
-        draw(actor,ctx.time,ctx.time-game?.lastBellTime,ctx.season)
+        draw(actor,ctx.time,ctx.time-(game?.lastBellTime??NaN),ctx.season)
       }
     }
     pool.flush()

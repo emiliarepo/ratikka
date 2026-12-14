@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto"
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHetki} from '../web/hetki/index.js'
@@ -108,4 +109,30 @@ test('Line 13 moments follow platform heights, the service clock and the simulat
     assert.deepEqual(snapshot(blocked),[])
     blocked.dispose()
   }
+})
+
+test('existing encounter roles preserve pose, tint and culling against original JS',()=>{
+  const hash=createHash('sha256')
+  for(const [code,hour,season] of [
+    ['H0342',12,'summer'],['H0872',10,'summer'],['H0873',20,'autumn'],
+    ['H0889',14,'summer'],['H0853',12,'winter'],['H0618',7,'spring'],['H0664',21,'winter'],
+    ['H0255',15,'autumn'],['H0614',12,'summer']
+  ]){
+    const h=fixture(code)
+    try {
+      for(const [i,time] of [1.01,2.38,4.35].entries()){
+        h.update({time,hour,season,people:i===1?[{x:60,y:1.28,z:3.72}]:[]},eye,{lastBellTime:1})
+        assert.equal(h.group.visible,true,code)
+        h.group.traverseVisible(mesh=>{
+          if(!mesh.isInstancedMesh)return
+          hash.update(JSON.stringify([mesh.count,mesh.material.type,mesh.castShadow,mesh.receiveShadow]))
+          for(const attribute of [mesh.instanceMatrix,mesh.instanceColor]){
+            const array=attribute.array.subarray(0,mesh.count*attribute.itemSize)
+            hash.update(Buffer.from(array.buffer,array.byteOffset,array.byteLength))
+          }
+        })
+      }
+    } finally {h.dispose()}
+  }
+  assert.equal(hash.digest('hex'),'e23af97c59a30e524a37ea81fef0a75657222ad70bd39839ee152af20da6e488')
 })

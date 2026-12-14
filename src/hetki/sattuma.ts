@@ -1,4 +1,5 @@
-import {type Matrix4, Vector3} from 'three'
+import {type Matrix4,Vector3} from 'three'
+import type {Part} from '../life/kit.js'
 
 type Role = 'grower' | 'sprinter' | 'traveller' | 'ferry' | 'lamp' | 'poster'
 interface Scene {
@@ -47,17 +48,7 @@ export function wardrobe(role:string,season:string){
   }
 }
 
-type Solid = (color:number,x:number,y:number,z:number,w:number,h:number,d:number,
-              rx?:number,ry?:number,rz?:number)=>void
-interface Kit {
-  box:Solid
-  ball:Solid
-  rod:(color:number,a:Vector3,b:Vector3,r:number,r2?:number,n?:number)=>void
-  loft:(color:number,rows:number[][],n?:number)=>void
-}
-export type Instance = (parent:Matrix4,color?:number,x?:number,y?:number,z?:number,
-                 rx?:number,ry?:number,rz?:number,sx?:number,sy?:number,sz?:number)=>void
-export type Part = (count:number,build:(kit:Kit)=>void)=>Instance
+export type {Instance,Part} from '../life/kit.js'
 const ink=0x202739, white=0xffffff, sun=0xffbd19, spruce=0x14614d
 const sides=[-1,1]
 
