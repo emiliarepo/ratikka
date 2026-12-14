@@ -176,10 +176,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const step=game.paused?0:dt
     if(menu){
       if(!settings.reduced){
-        titleTime=mod(titleTime+step,28)
-        game.train.s=titleStart+titleTime*8.15
+        titleTime=mod(titleTime+step,84)
+        game.train.s=titleStart+(titleTime%28)*8.15
       }
-      game.clock=21.51*3600+titleTime
+      game.clock=21.51*3600+titleTime%28
     }else{
       if(!game.paused&&!lens.free)game.advance(dt,inputs)
       if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number||fleet.player.stock!==game.stock)fleet.setRoute(game.key,game.number,game.stock)

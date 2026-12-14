@@ -120,9 +120,19 @@ export class Controls{
       e.preventDefault()
       return
     }
-    if(c==='KeyG'&&a.pages.type==='pause'){a.action('bird');e.preventDefault();return}
+    if(a.pages.type==='pause'){
+      if(command==='bird'||command==='map'||(command==='take'&&a.game.mode==='ride')||(command==='seats'&&!a.game.walking)){
+        a.action(command);e.preventDefault();return
+      }
+      if(c==='ArrowUp'||c==='ArrowDown'){
+        const rows=Array.from(requireNode('page').querySelectorAll<HTMLButtonElement>('.options button'))
+        const i=rows.findIndex(b=>b===document.activeElement)
+        rows[(i+rows.length+(c==='ArrowDown'?1:-1))%rows.length]?.focus()
+        e.preventDefault();return
+      }
+    }
     if(c==='Tab'&&a.pages.type){
-      const nodes=Array.from(requireNode('screen').querySelectorAll('button,input,select,[tabindex="0"]')).filter(
+      const nodes=Array.from(requireNode('screen').querySelectorAll('button,input,select,a[href],[tabindex="0"]')).filter(
         (n):n is HTMLElement=>n instanceof HTMLElement&&!!n.getClientRects().length&&!('disabled' in n&&n.disabled))
       if(!nodes.length)return
       const first=nodes[0],last=nodes[nodes.length-1],cur=document.activeElement

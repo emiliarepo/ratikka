@@ -97,8 +97,19 @@ export class Lens{
   // An uninterrupted tracking move. Small differences in truck speed and
   // camera height reveal the stay cables and the island skyline in parallax.
   title(g:Session,t:number,motion:boolean){
-    const k=motion?t:0,small=innerWidth<innerHeight
+    const k=motion?t%28:0,small=innerWidth<innerHeight
     const r=g.route,s=g.train.s
+    if(motion&&t>=28){
+      // Stay within the same streamed span. Look along the deck from
+      // behind the car, then out across the water from high overhead.
+      const high=t>=56
+      const eye=r.pose(s+(high?26:-49),high?60+8*Math.sin(k*.11):-19)
+      const aim=r.pose(s+(high?(small?2:-5):7),0)
+      this.eye.position.set(eye.x,eye.y+(high?44+k*.43:6.7+Math.sin(k*.12)*2),eye.z)
+      this.eye.lookAt(aim.x,aim.y+(high?1:4),aim.z)
+      this.frame(small?61:high?34:38,small?-.016:-.093,small?.105:-.035)
+      return
+    }
     const a=r.pose(s+(small?46:41)+Math.sin(k*.081)*5,(small?20:22)+4.8*Math.sin(.109*k))
     const b=r.pose(s-3,0)
     this.eye.position.set(a.x,a.y+8.35+2.35*Math.sin(.114*k),a.z)
