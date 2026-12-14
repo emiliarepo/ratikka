@@ -3,16 +3,59 @@ import {gunzipSync} from 'node:zlib'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
+type Point={x:number;y:number;z:number}
+interface Surface extends Point{
+  kind:string
+  blocked:boolean
+  tile?:string
+  source?:string
+  object?:object
+}
+export interface WalkGround{
+  surface(x:number,z:number,y:number):Surface
+  move(p:Point,dx:number,dz:number):boolean
+}
+type LandingStatus='deck-not-walkable'|'water-or-unpacked'|'other-level'|'blocked'|
+  'height-or-wall'|'never-left-deck'|'return-blocked'|'hard-material-transition'|
+  'unmatched-material'|'connected'|'profile-exclusion'
+interface LandingResult{
+  from:ReturnType<typeof summarize>
+  to:ReturnType<typeof summarize>
+  status:LandingStatus
+  firstBreak?:ReturnType<typeof summarize>
+}
+type Deck={name:string;way:string}
+interface AuditGround extends WalkGround{
+  keys:Set<string>
+  tiles:Map<string,unknown>
+}
+type Section=(bridge:Deck,distance:number,lateral:number)=>{y:number;blocked:boolean}
+
+// Audit the requested standalone export rather than importing a second copy
+// from this checkout. Only the functions actually used form its QA contract.
+export async function loadWeb<T extends object>(web:string,name:string,...keys:(keyof T & string)[]):Promise<T>{
+  const module:unknown=await import(pathToFileURL(resolve(web,name)).href)
+  if(typeof module!=='object'||!module)throw new Error('Invalid audit module '+name)
+  const exports=module as Record<string,unknown>
+  for(const key of keys)if(typeof exports[key]!=='function')throw new Error('Missing '+name+' export '+key)
+  return module as T
+}
+
+export function asRecord(value:unknown,label:string):Record<string,unknown>{
+  if(typeof value!=='object'||!value||Array.isArray(value))throw new Error('Invalid '+label)
+  return value as Record<string,unknown>
+}
+
 const road = /asphalt|pavement|concrete|setts|paved|crossing|stairs|platform|^walk$|^cycle$|^bridge$/
-const at=(inset,d,x,y,z,tx,tz)=>({x:x+tx*d*inset,y,z:z+tz*d*inset})
-function summarize(s){
+const at=(inset:number,d:number,x:number,y:number,z:number,tx:number,tz:number)=>({x:x+tx*d*inset,y,z:z+tz*d*inset})
+function summarize(s:Surface){
   const {x,z,kind,y,blocked,tile,source}=s
   return {x,z,kind,y,blocked,tile,source}
 }
 
 // Exercise the same movement gate a player crosses, without permitting a
 // snap onto a separate deck, or counting the lower ground as the sidewalk.
-export function landingWalk(ground,start,end,expectedDeck){
+export function landingWalk(ground:WalkGround,start:Point,end:Point,expectedDeck:object):LandingResult{
   const first=ground.surface(start.x,start.z,start.y)
   const last=ground.surface(end.x,end.z,start.y)
   const observed={from:summarize(first),to:summarize(last)}
@@ -42,7 +85,7 @@ export function landingWalk(ground,start,end,expectedDeck){
 
 // Keep the centre trace and mirror samples across the usable width. Never
 // push a player's centre into a parapet just to inspect the full strip.
-export function lateralSamples(left,right,radius){
+export function lateralSamples(left:number,right:number,radius:number){
   const centre=(left+right)/2
   const usable=(right-left)/2-radius-.03
   if(usable<=0)return [centre]
@@ -50,23 +93,35 @@ export function lateralSamples(left,right,radius){
   return Array.from({length:2*n+1},(_,i)=>centre+usable*(i-n)/n)
 }
 
-export async function audit(web,{width=false}={}){
-  const load=name=>import(pathToFileURL(resolve(web,name)))
-  const [{Ground,hydrate},{fitBridges},{frame},{length,profile,section},{radius}]=await Promise.all([
-    load('core/spatial.js'),load('bridges/fit.js'),load('bridges/frame.js'),load('bridges/profile.js'),load('core/walls.js')
+interface SpatialModule {
+  Ground:new(meta:unknown,paths:unknown,section:Section)=>AuditGround
+  hydrate:(tile:unknown)=>unknown
+}
+
+export async function audit(web:string,{width=false}={}){
+  const [{Ground,hydrate},{fitBridges},{frame},{length,profile,section},walls]=await Promise.all([
+    loadWeb<SpatialModule>(web,'core/spatial.js','Ground','hydrate'),
+    loadWeb<{fitBridges:(bridges:unknown,routes:unknown)=>Deck[]}>(web,'bridges/fit.js','fitBridges'),
+    loadWeb<{frame:(bridge:Deck,distance:number)=>(lateral:number,height?:number)=>[number,number,number]}>(web,'bridges/frame.js','frame'),
+    loadWeb<{length:(bridge:Deck)=>number;profile:(bridge:Deck,distance:number)=>{strips:{kind:string;a:number;b:number}[]};section:Section}>(web,'bridges/profile.js','length','profile','section'),
+    import(pathToFileURL(resolve(web,'core/walls.js')).href).then((value:unknown)=>asRecord(value,'wall module'))
   ])
-  const packed=name=>JSON.parse(gunzipSync(readFileSync(resolve(web,'city',name+'.rc'))))
-  const meta=JSON.parse(readFileSync(resolve(web,'city/city.json')))
-  const paths=packed('paths')
-  paths.bridges=fitBridges(paths.bridges,paths.routes)
+  const radius=walls.radius
+  if(typeof radius!=='number')throw new Error('Invalid wall radius')
+  const packed=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(resolve(web,'city',name+'.rc'))).toString())
+  const meta=asRecord(JSON.parse(readFileSync(resolve(web,'city/city.json'),'utf8')),'city metadata')
+  const paths=asRecord(packed('paths'),'paths')
+  const bridges=fitBridges(paths.bridges,paths.routes)
+  paths.bridges=bridges
   const ground=new Ground(meta,paths,section)
   const tileSize=meta.tileSize
-  const ensure=(x,z)=>{
+  if(typeof tileSize!=='number')throw new Error('Invalid tile size')
+  const ensure=(x:number,z:number)=>{
     const key=Math.floor(x/tileSize)+'_'+Math.floor(z/tileSize)
     if(ground.keys.has(key)&&!ground.tiles.has(key))ground.tiles.set(key,hydrate(packed('tiles/'+key)))
   }
   const results=[]
-  for(const bridge of paths.bridges)for(const end of [0,1]){
+  for(const bridge of bridges)for(const end of [0,1]){
     const len=length(bridge),distance=Math.min(1,len*.2)
     const s=end?len-distance:distance
     const inner=frame(bridge,s),edge=frame(bridge,end?len:0)

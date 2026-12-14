@@ -170,6 +170,10 @@ __pycache__/
 /tests/local-tooling.test.mjs
 /qa/coplanar.mjs
 /tests/coplanar.test.mjs
+/qa/bridge-walks.mjs
+/tests/bridge-walks.test.mjs
+/qa/junonkatu-crossing.mjs
+/tests/junonkatu-crossing.test.mjs
 
 /qa/waychecks/web.mjs
 /tests/waycheck-web.test.mjs
