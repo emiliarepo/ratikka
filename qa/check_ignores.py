@@ -14,6 +14,14 @@ def emitted_paths(tracked):
         yield Path("qa/traverse.mjs") if output == Path("qa/traverse.js") else output
 
 
+def git_path(path):
+    # Git tracks a symlink, never a path inside its target.
+    for parent in reversed(path.parents):
+        if parent.is_symlink():
+            return parent
+    return path
+
+
 def main():
     tracked = {Path(p) for p in subprocess.check_output(
         ["git", "ls-files", "-z"], text=True).split("\0") if p}
@@ -32,7 +40,8 @@ def main():
     )}
     for output in outputs:
         visible.add(output.with_name("unrelated" + output.suffix))
-    paths = "".join(f"{p}\0" for p in protected | visible)
+    protected = {git_path(p) for p in protected}
+    paths = "".join(f"{p}\0" for p in sorted(protected | visible))
     result = subprocess.run(["git", "check-ignore", "--no-index", "--stdin", "-z"],
                             input=paths, text=True, stdout=subprocess.PIPE)
     if result.returncode != 1:

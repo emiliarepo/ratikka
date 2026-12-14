@@ -34,6 +34,8 @@ export interface Building extends Record<string,unknown> {
   rings:Polygon[]
   tri:Int16Array<ArrayBuffer>|Int32Array<ArrayBuffer>
   wide?:boolean
+  renderTri?:Float64Array<ArrayBuffer>
+  renderSource?:Uint32Array<ArrayBuffer>
 }
 export interface Tile extends WallTile, Record<string,unknown> {
   version:1
@@ -68,12 +70,64 @@ function plant(row:unknown):row is Plant {
     typeof row[4]==='string'&&finite(row[5])&&(row[6]===undefined||typeof row[6]==='string')
 }
 
+// Both batches write world-space Float32 attributes. A cut thinner than
+// one ULP can reverse there. Preserve the source facing in the final buffer
+// by swapping vertex order only, never snapping a shared cut to another point.
+function reversedAtUpload(row:number[],j:number,cx:number,cz:number){
+  const x=row[j]*.01+cx,y=row[j+1]*.01,z=row[j+2]*.01+cz
+  const a=row[j+3]*.01+cx,b=row[j+4]*.01,c=row[j+5]*.01+cz
+  const d=row[j+6]*.01+cx,e=row[j+7]*.01,f=row[j+8]*.01+cz
+  const ux=a-x,uy=b-y,uz=c-z,vx=d-x,vy=e-y,vz=f-z
+  const round=Math.fround
+  const px=round(a)-round(x),py=round(b)-round(y),pz=round(c)-round(z)
+  const qx=round(d)-round(x),qy=round(e)-round(y),qz=round(f)-round(z)
+  return (uy*vz-uz*vy)*(py*qz-pz*qy)+(uz*vx-ux*vz)*(pz*qx-px*qz)+(ux*vy-uy*vx)*(px*qy-py*qx)<0
+}
+
+// Each row replaces one source triangle with zero or more triangles, all
+// in tile-local centimetres. Keep the integer input for non-render readers.
+export function renderTriangles(tri:Int16Array|Int32Array,cuts:unknown,cx:number,cz:number){
+  if(!list(cuts)||!cuts.length||tri.length%9)throw Error('Bad RC building cuts')
+  let previous=-1,length=tri.length
+  const rows:number[][]=[]
+  for(const row of cuts){
+    if(!numbers(row)||row.length%9!==1||!Number.isInteger(row[0])||row[0]<=previous||row[0]>=tri.length/9)
+      throw Error('Bad RC cut index or coordinates')
+    for(let i=1;i<row.length;i++)if(Math.abs(row[i])>2147483647)throw Error('Bad RC cut range')
+    previous=row[0]
+    length+=row.length-10
+    rows.push(row)
+  }
+  const renderTri=new Float64Array(length),renderSource=new Uint32Array(length/9)
+  let next=0,offset=0
+  for(let i=0;i<tri.length/9;i++){
+    const row=rows[next]
+    if(row?.[0]===i){
+      next++
+      for(let j=1;j<row.length;j+=9){
+        renderSource[offset/9]=i
+        const order=reversedAtUpload(row,j,cx,cz)?[0,6,3]:[0,3,6]
+        for(const v of order)for(let k=0;k<3;k++)renderTri[offset++]=row[j+v+k]
+      }
+    }else{
+      renderSource[offset/9]=i
+      for(let k=0;k<9;k++)renderTri[offset++]=tri[i*9+k]
+    }
+  }
+  return {renderTri,renderSource}
+}
+
 // Decode in place. Renderer-only fields stay unknown until their own readers inspect them.
-function decodeBuilding(b:unknown):b is Building {
+function decodeBuilding(b:unknown,cx:number,cz:number):b is Building {
   if(!record(b)||typeof b.id!=='string'||!list(b.rings)||!b.rings.every(polygon)||typeof b.tri!=='string')return false
   if(b.wide!==undefined&&typeof b.wide!=='boolean')return false
   const tri=b.wide?bytes(b.tri,Int32Array):bytes(b.tri,Int16Array)
   if(tri.length%9)return false
+  if(b.renderTri!==undefined||b.renderSource!==undefined)return false
+  if(b.cuts!==undefined){
+    Object.assign(b,renderTriangles(tri,b.cuts,cx,cz))
+    delete b.cuts
+  }
   b.tri=tri
   return true
 }
@@ -88,7 +142,7 @@ export function hydrate(tile:unknown):Tile {
   if(h.length!==193**2||ground.length!==dim**2||blocked.length!==Math.ceil(193**2/8))throw Error('Bad RC tile grid')
   if((walls!==undefined&&(!list(walls)||!walls.every(wall)))||
      !list(props)||!props.every(prop)||!list(plants)||!plants.every(plant)||
-     !list(buildings)||!buildings.every(decodeBuilding))throw Error('Bad RC tile features')
+     !list(buildings)||!buildings.every((b):b is Building=>decodeBuilding(b,(i+.5)*SIZE,(k+.5)*SIZE)))throw Error('Bad RC tile features')
   const edgePixels=decodeEdges({factor,edges,ground})
   delete tile.edges
   const version:1=tile.version

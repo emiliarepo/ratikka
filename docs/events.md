@@ -1,6 +1,8 @@
 # Helsinki encounters
 
-Use this list to choose small, legible moments. A single ride should be enough to catch the payoff. The city still needs quiet stretches. Tie frequency to the location, service day, weather and season. Give festivals several days or weeks and let the season selector reach them. English and Finnish both fit Helsinki.
+Use this list to choose small, legible moments. A single ride should be enough to catch the payoff. The city still needs quiet stretches. English and Finnish both fit Helsinki.
+
+**Availability.** Prefer the season the player picks in the game. Keep seasonal scenes available throughout that season, including when the real date falls outside it. Give any date-based event at least one full month. Ordinary neighbourhood moments can run all year. Location, time of day and weather can change how a scene plays. Vary individual appearances and keep each one stable while the player watches.
 
 ## On the street
 
@@ -105,9 +107,9 @@ The numbers preserve the original design discussion. Some locations have moved t
 
 ### Original winter installations
 
-67. **Stockmann Christmas window.** Build a miniature moving Helsinki behind the glass. Leave space between the spectators and the kerb. Show the display for several weeks around Christmas.
-68. **Winter light walk.** Design original sequences of light over a few public façades, inspired by the social atmosphere of Lux Helsinki. Stagger the crowds and keep the tram corridor clear. Avoid flashing effects and copied artworks.
+67. **Stockmann Christmas window.** Animate a miniature Helsinki behind the glass. Let spectators gather and make room for each other, keeping a clear route along the kerb. Choosing winter brings the window to life for the whole season.
+68. **Lux Helsinki.** Create an original winter light walk. Project slow ribbons of colour across a few façades, with a different rhythm at each site. Small groups stop to watch after dark throughout the selected winter. Keep the tram corridor clear, avoid flashing effects and never reproduce an existing installation.
 
 ## Checks for new scenes
 
-Use the passing cab, a seat by the window and both sides of the pavement. Watch the sequence in both directions. Keep doors, accessible routes, signs and sightlines clear. Verify the scene resets after changing time, weather or journey. Cull distant work on phones. Original or licensed audio must leave room for announcements.
+Use the passing cab, a seat by the window and both sides of the pavement. Watch the sequence in both directions. Keep doors, accessible routes, signs and sightlines clear. Verify the scene resets after changing time, weather or journey. Select winter on a summer date and check both installations after dark. Switch back to summer and verify the winter props and spectators disappear. Check both ends of a date-based window and its duration across year boundaries. Cull distant work on phones. Original or licensed audio must leave room for announcements.

@@ -60,3 +60,11 @@ The [southern inventory](etela.md) provides City of Helsinki YLRE, water and ter
 | helsinki/raw/terrain.tif | bd38becfac00f7e9c9ddb2318e0cf4f594d057bd9bd4d156a34729506ba4a0ac |
 | helsinki/normalized/streets.geojson | a8321f913ec6cdc9ddedf11d21ae9e706984f1ffa208a3370b3e49b71e56c1a4 |
 | helsinki/normalized/water.geojson | add7cbbbd18ab956da679e1a131b1083558d9cfd41f76004388554b86ecb8170 |
+
+### Opastinsilta glass walks · local worktree, 15 December 2026
+
+The requested diagonal trusses follow the packed s640147 / w358243282 outline, grade and light well. The [Avain Asunnot street photo](https://avainasunnot.fi/myytavien-asuntojen-asuinalueet/pasila/) shows the triangular bays on the south approach. The [City Museum view of Ratapihantie 7](https://www.finna.fi/Record/hkm.FEE16BA0-A79E-4A80-83D5-42D2D35D56A9) shows the opposite side before Tripla. Both are visual references only. Eleven outer bays, seven inner bays and the roof height are estimates. The two roof strips leave the centre open, including over the common landings where the actual roof treatment remains uncertain.
+
+In Tripla coordinates the west deck meets u ≈ 77.3 at N2000 32.82 m. Allow v −84.679 to −69.564 for the existing fascia, whose bottom is at 32.40 m. The new steel starts at u 77.319. At this end the roof strips span v −84.561 to −79.957 and −74.430 to −69.684. The soffit sits 3.67 m above the walk and the top sits 3.89 m above it, reaching 36.711 m at the west cut. Both building openings remain outside this renderer. The local base still shows closed façades.
+
+After building, run `node --test tests/opastinsilta.test.mjs` with the packed city and `.venv/bin/python qa/opastinsilta.py`. Check the north and south street views for continuous triangular bracing, the open well and unchanged tram clearance. Check both walking views for clear routes. Each 640 × 360 pair renders 0.2 seconds of fixed city updates at 15 and 60 Hz. This isolates the crossing from vehicle simulation.

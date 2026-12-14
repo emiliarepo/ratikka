@@ -1,10 +1,11 @@
+import {openingData} from '../solid/openings.js'
 import type {BufferGeometry,Mesh} from 'three'
 
 type Point={x:number;y:number;z:number}
 type WallPoint=Point & {u:number}
 type ColourSlice=ReturnType<BufferGeometry['attributes'][string]['array']['slice']>
 interface Plane {
-  faces:WallPoint[][]
+  offset:number;faces:WallPoint[][]
   step:number;count:number;levels:number;wall:ColourSlice;style:number
 }
 export interface SurveyBuilding {
@@ -75,16 +76,16 @@ function walls<B extends SurveyBuilding>(builder:SurveyBuilder<B>,tile:SurveyTil
   if(!mesh)return []
   const {position,normal,fieldInfo:f,color,houseInfo}=mesh.geometry.attributes
   const planes=new Map<number,Plane>()
+  const data=openingData(mesh.geometry)
   for(let i=0;i<position.count;i+=3){
     const nx=normal.getX(i),nz=normal.getZ(i),theta=Math.atan2(nx,nz)*180/Math.PI
     if(Math.abs(normal.getY(i))>.009||!f.getW(i)||
        !directions.some(d=>Math.cos((theta-d)*Math.PI/180)>.945))continue
-    const angle=Math.round(Math.atan2(nx,nz)*38)
-    const x=position.getX(i)-tile.x-96,z=position.getZ(i)-tile.z-96
-    const key=angle*100000+Math.round((x*Math.sin(angle/38)+z*Math.cos(angle/38))/.58)
+    const key=Math.floor(Math.abs(houseInfo.getW(i))/4)
+    if(!key)continue
     let p=planes.get(key)
     if(!p){
-      p={faces:[],step:0,count:f.getW(i),
+      p={offset:key,faces:[],step:0,count:f.getW(i),
         levels:f.getZ(i),wall:color.array.slice(i*3,i*3+3),style:houseInfo.getX(i)}
       planes.set(key,p)
     }
@@ -114,7 +115,8 @@ function walls<B extends SurveyBuilding>(builder:SurveyBuilder<B>,tile:SurveyTil
       const top=Math.min(...samples.map(s=>s.top))
       const ground=samples.every(s=>s.bottom<=b.base+.2)
       const levelEdge=samples.every(s=>s.top-top<.055)
-      result.push({levelEdge,point:samples[1].point,p:{levels:p.levels,wall:p.wall,style:p.style,count,step,pitch,nx:-dz/len,nz:dx/len},i,X,Z,top,ground})
+      const admitted=Array.from({length:p.levels},(_,j)=>!data||data[4*(p.offset+i*p.levels+j)]>0)
+      result.push({admitted,levelEdge,point:samples[1].point,p:{levels:p.levels,wall:p.wall,style:p.style,count,step,pitch,nx:-dz/len,nz:dx/len},i,X,Z,top,ground})
     }
   }
   return result

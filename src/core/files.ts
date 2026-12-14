@@ -80,7 +80,13 @@ function readTiles(hydrateTile:typeof hydrate){
         ?await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
         :JSON.parse(new TextDecoder().decode(buffer))
       const tile=hydrateTile(obj)
-      self.postMessage({id,tile} satisfies Reply,{transfer:[tile.h.buffer,tile.ground.buffer,tile.blocked.buffer,...(tile.edgePixels?[tile.edgePixels.data.buffer]:[]),...tile.buildings.map(b=>b.tri.buffer)]})
+      const transfer=[tile.h.buffer,tile.ground.buffer,tile.blocked.buffer]
+      if(tile.edgePixels)transfer.push(tile.edgePixels.data.buffer)
+      for(const b of tile.buildings){
+        transfer.push(b.tri.buffer)
+        if(b.renderTri&&b.renderSource)transfer.push(b.renderTri.buffer,b.renderSource.buffer)
+      }
+      self.postMessage({id,tile} satisfies Reply,{transfer})
     }catch(error){self.postMessage({id,error:String(error)} satisfies Reply)}
   }
 }
