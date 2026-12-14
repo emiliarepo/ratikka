@@ -351,6 +351,8 @@ __pycache__/
 /tests/tripla.test.mjs
 /tests/bussikatos.test.mjs
 /tests/yard-geometry.test.mjs
+/tests/lansi.test.mjs
+/tests/vanhahalli.test.mjs
 /tests/yard.test.mjs
 /tests/landmark-replacements.test.mjs
 /tests/flora.test.mjs
