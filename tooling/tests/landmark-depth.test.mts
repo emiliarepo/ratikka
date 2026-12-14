@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Raycaster,Vector3} from 'three'
+import {createRedi} from '../web/landmarks/redi/index.js'
 import {createAsema} from '../web/landmarks/asema/index.js'
 import {createTuomiokirkko} from '../web/landmarks/tuomiokirkko/index.js'
 
@@ -44,4 +45,28 @@ test('the backing reaches the cap at the joints on both sides of the Cathedral s
       singleFace(cathedral.group,new Vector3(x,y,z),new Vector3(0,0,1))
   }
   cathedral.dispose()
+})
+
+test('the first portal return shares its stone pier on both sides',()=>{
+  const station=createAsema()
+  for(const s of [-1,1])singleFace(station.group,new Vector3(-47.5+s*9.94,10.36,1.05),new Vector3(0,0,1))
+  station.dispose()
+})
+
+test('the south road edge is closed once across the shops and street',()=>{
+  const redi=createRedi()
+  for(const x of [12,45,91,99,151,194]){
+    for(const y of [11.95,12.67,13.43]){
+      singleFace(redi.group,new Vector3(x,y,35),new Vector3(0,0,-1))
+    }
+  }
+  redi.dispose()
+})
+
+test('the tower cap covers the ends of the corner and intermediate mullions',()=>{
+  const redi=createRedi()
+  for(const [x,z] of [[22.15,35.09],[25.11,35.187]]){
+    singleFace(redi.group,new Vector3(x,91.2,z),new Vector3(0,1,0))
+  }
+  redi.dispose()
 })

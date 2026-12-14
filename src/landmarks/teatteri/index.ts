@@ -28,12 +28,12 @@ export function createTeatteri(){
     const l=x-w/2,r=x+w/2
     face(c,[l,y,z,k],[r,y,z,k],[r,h,z],[l,h,z],batch)
   }
-  function box(x: number,w: number,y: number,h: number,z: number,t: number,c: number,batch?: number[]){
+  function box(x: number,w: number,y: number,h: number,z: number,t: number,c: number,batch?: number[],bottom=true){
     const l=x-w/2,r=x+w/2
     panel(x,w,y,h,z,c,batch)
     panel(x,w,y,h,t,c,batch)
     for(const i of [l,r])face(c,[i,y,z],[i,h,z],[i,h,t],[i,y,t],batch)
-    for(const j of [y,h])face(c,[l,j,z],[r,j,z],[r,j,t],[l,j,t],batch)
+    for(const j of bottom?[y,h]:[h])face(c,[l,j,z],[r,j,z],[r,j,t],[l,j,t],batch)
   }
   // Loft sections [height, x radius, depth radius, x shift, z shift].
   function loft(x: number,z: number,rows: readonly Profile[],c: number,n=10,batch=masonry){
@@ -188,7 +188,7 @@ export function createTeatteri(){
     }
     for(const u of [-.48,0,.48])panel(x+u,.066,6.43,6.45+Math.sqrt(.87-u*u),.26,oak)
     box(x,2.08,6.33,6.45,.32,.21,oak)
-    for(let i=0;i<3;i++)box(x,2.22,3.94,4.05+i*.115,1.69-i*.26,.24,stone)
+    for(let i=0;i<3;i++)box(x,2.22,i?4.05+(i-1)*.115:3.94,4.05+i*.115,1.69-i*.26,.24,stone,undefined,i===0)
     loft(x,.81,[[7.47,.07],[7.74,.34],[7.96,.29],[8.36,.97],[8.53,1.28],[8.77,1.28],[8.88,1.17],[8.88,0]],edge,20)
     const p=(j: number,y: number): Point=>[x+1.16*Math.cos(j*pi/20),y,.81+1.16*Math.sin(j*pi/20)]
     for(let j=0;j<20;j++){
@@ -275,7 +275,7 @@ export function createTeatteri(){
   }
   // The two street elevations step out at the stairs and stage house.
   for(const [a,b,w,h] of [[4.5,16.4,19.05,17.35],[16.4,36.1,16,17.32],[36.1,55,19.04,17.49],[55,65.8,18.55,18.18]]){
-    box(0,w*2,1.8,h,-a,-b,stone)
+    box(0,w*2,4.03,h-.28,-a,-b,stone,undefined,false)
     box(0,w*2+.38,h-.28,h,-a+.14,-b-.14,edge)
     box(0,w*2+.2,1.8,4.03,-a+.07,-b-.07,ash)
     for(const s of [-1,1]){
@@ -343,7 +343,7 @@ export function createTeatteri(){
   box(0,25.42,1.8,21.71,-35.81,-79.75,stone)
   for(const s of [-1,1]){
     box(s*14.23,3.58,17.29,17.47,-16.39,-36.12,verdigris)
-    box(s*12.57,.28,18.86,19.77,-16.39,-36.12,copper)
+    box(s*12.57,.28,18.86,19.77,-16.39,-35.81,copper)
     for(let j=0;j<14;j++){
       const z=-16.6-1.44*j
       rail([s*16.02,17.49,z],[s*12.53,17.49,z],.05,copper,4)
@@ -369,7 +369,7 @@ export function createTeatteri(){
     box(s*15.61,5.85,18.17,18.37,-55,-65.8,verdigris)
     box(s*15.7,4.84,18.56,18.64,-65.8,-79.64,verdigris)
   }
-  box(0,25.42,21.69,29,-35.81,-54.3,verdigris)
+  box(0,25.42,21.71,29,-35.81,-54.3,verdigris,undefined,false)
   for(const s of [-1,1]){
     const p=(u: number,v: number): Point=>[u*12.85,29,-45.05+9.4*v]
     const q=(u: number,v: number): Point=>[u*4.15,38,-45.05+2.64*v]
@@ -379,9 +379,9 @@ export function createTeatteri(){
       rail(p(j/10,s),q(j/10,s),.057,verdigris,4)
       rail(p(s,j/10),q(s,j/10),.057,verdigris,4)
     }
-    for(let i=-5;i<=5;i++)box(i*2.15,.12,22,29,-35.68,-54.42,copper)
     for(let i=-4;i<=4;i++)box(s*12.75,.13,22,29,-44.93+2*i,-45.09+2*i,copper)
   }
+  for(let i=-5;i<=5;i++)box(i*2.15,.12,22,29,-35.68,-54.42,copper)
   box(0,8.3,37.9,38.63,-42.41,-47.69,iron)
   hip(0,-45.05,4.35,2.77,38.63,39.8,1.53,copper)
   box(.24,38.2,1.8,22.04,-79.6,-97.8,0x646560)
@@ -413,7 +413,7 @@ export function createTeatteri(){
   box(0,4.07,2.76,3.03,2.43,-2.43,edge)
   box(0,2.61,3.03,3.11,1.58,-1.58,dark)
   box(0,2.68,3.11,5.17,1.62,-1.62,plinth)
-  box(0,2.41,5.17,5.43,1.47,-1.47,deep,metal)
+  box(0,2.41,5.17,5.43,1.47,-1.47,deep,metal,false)
   box(0,1.26,5.42,6.52,.23,-.96,deep,metal)
   box(0,1.31,6.47,6.63,.32,-1,bronze,metal)
   box(0,1.28,6.57,7.53,-.78,-1.03,bronze,metal)

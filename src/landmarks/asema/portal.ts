@@ -12,7 +12,9 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
   const arch=(a: number,b: number,t: number,u: number,c: number)=>ring(0,y,a,b,z+t,z+u,c,48,0,PI)
   const n=main?23:19,dx=2*r/n
   const crown=(x: number)=>y+sqrt(Math.max(0,r*r-x*x))
-  panel(0,r*2,3.35,y,back,0x547381,'warm',.36,1.05)
+  const sill=main?7.53:7.08,glassBase=sill+.26
+  const shadeAtBase=.36+(1.05-.36)*(glassBase-3.35)/(y-3.35)
+  panel(0,r*2,glassBase,y,back,0x547381,'warm',shadeAtBase,1.05)
   ring(0,y,0,r,back,back,0x7196a1,40,0,PI,'warm')
   for(let j=1;j<n;j++){
     const x=-r+j*dx,h=crown(x),strong=j%2===0
@@ -37,7 +39,6 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
     panel(0,2.12,9.65,11.73,back+.33,bronze)
     clock.dial(0,10.69,back+.51,.874)
   }
-  const sill=main?7.53:7.08
   panel(0,r*2,1.5,8,back+.27,ink)
   for(let i=0;i<4;i++){
     const h=(main?4.15:3.88)-i*.128
@@ -84,7 +85,8 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
     block(a,w-r,1.5,y,z-.09,back-.08,stone,true)
     for(let j=0;j<15;j++)panel(a,w-r,4.43+j*.55,4.45+j*.55,z-.065,shade)
     block(s*(r+.18),.36,3.45,y,z-.027,z-.09,light)
-    if(main)for(let j=0;j<5;j++){
+    // The first return is already the front of the stone pier.
+    if(main)for(let j=1;j<5;j++){
       const radius=outer+j*.217
       block(s*(radius+.108),.215,4.1,y,z+j*.22-.09,z-.17,light)
     }

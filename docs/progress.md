@@ -225,7 +225,6 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - #212 added [two flights of stairs at Messukeskus](steps.md), [island foundations](saari-base.md) and stricter packed bridge and roof checks to main. The release build is in progress. A synthetic stair near protected paving exposed a limit in material sampling. Check all affected terrain triangles before enabling further flights.
 - The owner asked for device-aware dark mode with a manual override. The [appearance check](../qa/appearance.py) follows device changes on a cached map, checks a saved override after reload and changes modes during a line 12 ride.
 - Prioritise traffic deadlocks and clear daytime graphics alongside import quality. Measure the effect on frame time and memory in the existing WebGL client. Keep other engine comparisons for a later session.
-||||||| parent of dd727da (Record full ferry service replays and Kampintori fixture checks)
 
 ### Local service checks for 5 and 5T
 
@@ -243,3 +242,5 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - The [public edition](https://ratikka.emialis.chatgpt.site) is still 1.1.0. Line 15 is in a separate local import with two full-length HSL service patterns. It has yet to pass stop, bridge and journey checks.
 - Confirmed the owner's [X54 observations on 4 and 5](roadmap.md#release-priorities) in the vehicle register. The cities built so far use the short-platform fleet on both. Testing eligibility requires door, ramp and body checks, including at the shared Kampintori approach.
 - The first [whole-city comparison](city-quality.md) ran on 1.1.0 and the intermediate city rebuilt from 66e780b. It checked 4,032 terrain joins, 21,746 buildings, 396 Tripla samples and the pavement and overlap inventories. It reports hidden edges separately from newly grounded walls.
+
+- On main, #218 [repaired competing model surfaces](model-surfaces.md) to reduce visible depth conflicts at the station portal, theatre stage wall, REDI towers and Valmet gangways. Matched 15 and 60 Hz pans include both line 12 directions. The dashboard and theatre square still show sensitive pixels.
