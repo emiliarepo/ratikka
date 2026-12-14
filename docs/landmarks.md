@@ -26,13 +26,15 @@ Both [Ilmala water towers](ysi.md#ilmala-water-towers) are built beside the line
 
 ## Other candidates by line
 
+The [Messukeskus south-entrance treatment](messukeskus.md) adds one nearby landmark detail on line 2. The hall shell and walkable approaches are unchanged. This is not a full replacement or a confirmed line 13 view.
+
 The first column after the line lists places to check from a cab or window. The last column also includes places better seen on foot, from above or through gaps. A shared building needs just one model. Names in the table are leads for a visual check, not promises of an unobstructed view.
 
 | Service | Tram views to check | Further views and short walks |
 | --- | --- | --- |
 | 1 | Mikael Agricola Church, Svenska Teatern | Käpylä Church, Puu-Käpylä street groups, Kulttuuritalo |
 | 1T | Hietalahti Market Hall, Alexander Theatre | West Harbour warehouses and Käpylä workers’ hall |
-| 2 | City Hall, Havis Amanda with its square, Helsinki Ice Hall, Messukeskus, Pasila Library | Olympic Stadium tower, the National Library steps |
+| 2 | City Hall, Havis Amanda with its square, Helsinki Ice Hall, remaining Messukeskus frontages, Pasila Library | Olympic Stadium tower, the National Library steps |
 | 3 | Svenska Teatern, Helsinki Ice Hall | Mikael Agricola Church, Meilahti Church, Kulttuuritalo, Linnanmäki skyline |
 | 4 | Munkkiniemi Church, Ritarihuone, the former customs and packing house | Kalastajatorppa, Katajanokan Laituri, a street-level upgrade to the existing Uspenski silhouette |
 | 5 | Katajanokka ferry terminal, old customs house, Ritarihuone and Kaapelitehdas | Tanssin talo, Helsinki Conservatory and Katajanokan Laituri |

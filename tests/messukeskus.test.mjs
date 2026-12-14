@@ -65,3 +65,52 @@ test('surveyed frontage retains its hall and stays clear of the actual line 2 al
   }
   model.dispose()
 })
+
+test('the street scene loads, hides, reuses and retires the entrance on desktop and mobile',async()=>{
+  const [{createSouth},{replacements},{Ground},{anchor}]=await Promise.all([
+    import('../web/landmarks/south.js'),
+    import('../web/landmarks/replacements.js'),
+    import('../web/core/spatial.js'),
+    import('../web/landmarks/messukeskus/index.js')
+  ])
+  const camera=new Group()
+  const find=root=>root.getObjectByName('Messukeskus · eteläinen sisäänkäynti')
+  const counts=[]
+  assert.ok(!replacements.has('b739591'))
+  for(const mobile of [false,true]){
+    const root=new Group()
+    const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+    const landmarks=createSouth(root,ground,2,mobile)
+    const update=(offset,night=0)=>{
+      camera.position.set(anchor.x+offset,18,anchor.z)
+      landmarks.update({clock:0,night},camera)
+    }
+    try{
+      update(1400)
+      assert.equal(find(root),undefined)
+      update(0,1)
+      const group=find(root)
+      assert.ok(group?.visible)
+      assert.ok(group.children[1].material.emissive.r>.3)
+      counts.push(group.children.reduce((sum,m)=>sum+m.geometry.index.count/3,0))
+      let disposed=0
+      for(const m of group.children)m.geometry.addEventListener('dispose',()=>disposed++)
+      update(anchor.radius+70)
+      assert.equal(find(root),group)
+      assert.equal(group.visible,false)
+      update(30)
+      assert.equal(find(root),group)
+      assert.equal(group.visible,true)
+      assert.equal(group.children[1].material.emissive.r,0)
+      update(1400)
+      assert.equal(find(root),undefined)
+      assert.equal(disposed,2)
+      update(30)
+      assert.notEqual(find(root),group)
+      assert.ok(find(root)?.visible)
+    }finally{landmarks.dispose()}
+    assert.equal(find(root),undefined)
+    assert.equal(ground.southBlocks,undefined)
+  }
+  assert.ok(counts[0]>counts[1])
+})

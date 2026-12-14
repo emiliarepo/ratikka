@@ -178,3 +178,7 @@ The network and headway audits still load standalone web exports through the sam
 ### Landmark replacement ownership
 
 The close and skyline replacement filters now agree on one owner per packed building ID. The retired skyline claims for Kallio Church and the Cathedral no longer reuse the IDs of their active models. A test checks the full registry and protects replacement filtering across neighboring tiles without changing the collision input.
+
+### Messukeskus entrance in the street scene
+
+Registered the [southern entrance treatment](messukeskus.md) for nearby views around line 2. It retires with the existing landmark lifecycle, leaves the municipal hall and pedestrian surfaces in place, and selects the lower mesh on mobile. No coverage claim for the other exhibition hall sides, and no deployment.
