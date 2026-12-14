@@ -1,40 +1,43 @@
 import * as T from 'three'
 
+export type Point3 = readonly [number, number, number]
+type Quad = [Point3, Point3, Point3, Point3]
+
 // Flat faces keep the narrow arrises of the painted steel visible in raking light.
 // Tubes share their end rings with the next section in a run.
-export function batch(group, material) {
-  const pos = [], colors = [], uv = [], indices = []
+export function batch<M extends T.Material>(group: T.Group, material: M) {
+  const pos: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = []
   const tint = new T.Color()
-  function quad(a,b,c,d,ink,coords) {
+  function quad(a: Point3,b: Point3,c: Point3,d: Point3,ink?: number | null,coords?: readonly number[]) {
     const n = pos.length / 3
     pos.push(...a,...b,...c,...d)
     indices.push(n,n+1,n+2,n,n+2,n+3)
     if (coords) uv.push(...coords)
     if (material.vertexColors) {
-      tint.setHex(ink)
+      tint.setHex(ink ?? 0)
       for (let i=0;i<4;i++) colors.push(tint.r,tint.g,tint.b)
     }
   }
 
-  function box(x,y,z,w,h,l,ink) {
+  function box(x: number,y: number,z: number,w: number,h: number,l: number,ink?: number) {
     const a=x-w/2,b=x+w/2,u=y-h/2,v=y+h/2,m=z-l/2,n=z+l/2
-    const base=[[a,u,m],[a,u,n],[b,u,n],[b,u,m]]
-    const top=base.map(([x,,z])=>[x,v,z])
+    const base: Quad=[[a,u,m],[a,u,n],[b,u,n],[b,u,m]]
+    const top: Quad=[[a,v,m],[a,v,n],[b,v,n],[b,v,m]]
     quad(...top,ink)
-    quad(...[...base].reverse(),ink)
+    quad(base[3],base[2],base[1],base[0],ink)
     for (let i=0;i<4;i++) {
       const j=(i+1)%4
       quad(base[i],base[j],top[j],top[i],ink)
     }
   }
 
-  function tube(a,b,width,ink,count=4,endWidth=width) {
+  function tube(a: Point3,b: Point3,width: number,ink: number,count=4,endWidth=width) {
     const axis=new T.Vector3().subVectors(new T.Vector3(...b),new T.Vector3(...a)).normalize()
     const u=new T.Vector3(0,0,1)
     if (Math.abs(axis.z)>.95) u.set(1,0,0)
     const v=new T.Vector3().crossVectors(axis,u).normalize()
     u.crossVectors(v,axis)
-    const ring=[]
+    const ring: [Point3, Point3][]=[]
     for (let i=0;i<count;i++) {
       const t=(i+.5)*2*Math.PI/count
       const d=u.clone().multiplyScalar(Math.cos(t)).addScaledVector(v,Math.sin(t))
@@ -51,7 +54,8 @@ export function batch(group, material) {
   function finish() {
     const geo=new T.BufferGeometry()
     geo.setIndex(indices)
-    for (const [name,data,size] of [['position',pos,3],['color',colors,3],['uv',uv,2]]) {
+    const attrs: [string,number[],number][]=[['position',pos,3],['color',colors,3],['uv',uv,2]]
+    for (const [name,data,size] of attrs) {
       if (data.length) geo.setAttribute(name,new T.Float32BufferAttribute(data,size))
     }
     geo.computeVertexNormals()
