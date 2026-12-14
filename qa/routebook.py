@@ -44,19 +44,23 @@ SHOTS = {
     'koirasaaret': ('11-1', 9320, 50, 25, 16, 0, 2, 47, 18.1),
 }
 
-TAKE = """async ([shot,weather,season,view])=>{
+TAKE = """async ([shot,weather,season,view,quality=2,hz=60,fixed])=>{
   const [key,distance,lateralAhead,side,height,focus,rise,fov,hour]=shot
   const a=window.ratikka,s=a.stage,g=a.game,r=s.routes[key]
   a.loading=true
-  Object.assign(a.settings,{quality:2,season,weather,resolution:1,shadows:true,optics:true,reflections:true})
+  Object.assign(a.settings,{quality,season,weather,resolution:1,shadows:true,optics:true,reflections:true})
   s.resize()
   await s.prepare({mode:'drive',key,time:hour*3600,s:distance,view:view||'exterior'})
   if(!view){
-    const p=r.pose(distance+lateralAhead,side),q=r.pose(distance+focus)
+    if(fixed?.eye){
+      const dx=fixed.aim.x-fixed.eye.x,dz=fixed.aim.z-fixed.eye.z,d=Math.hypot(dx,dz)
+      await s.city.prepare({...fixed.eye,tx:dx/d,tz:dz/d},()=>{},true)
+    }
+    const p=fixed?.eye??r.pose(distance+lateralAhead,side),q=fixed?.aim??r.pose(distance+focus,fixed?.side??0)
     s.lens.fly({...p,y:p.y+height,pitch:Math.atan2(q.y+rise-p.y-height,Math.hypot(p.x-q.x,p.z-q.z)),
       yaw:Math.atan2(p.x-q.x,p.z-q.z),fov})
   }
-  for(let i=0;i<8;i++)s.frame(1/60,{})
+  for(let i=0;i<2*hz/15;i++)s.frame(1/hz,{})
   if(s.gl.getError()||s.city.failed.size||g.key!==key)throw Error('Failed scene on '+key)
   const {x,y,z}=s.camera.position
   return {x,y,z,key,distance,number:g.number,
