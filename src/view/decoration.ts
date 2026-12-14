@@ -12,10 +12,27 @@ import {createNiemi} from '../niemi/index.js'
 import {createMeilahti} from '../meilahti/index.js'
 import {createKarhupuisto} from '../karhupuisto/index.js'
 import {createHaakon} from '../haakon/index.js'
+import type {Object3D} from 'three'
+import type {Tile} from '../core/spatial.js'
+import type {Season} from './weather.js'
+import type {buildingKit} from './buildings.js'
 
-export function decorate(city,fronts){
+type StreetGroup=ReturnType<typeof streetScene>
+export interface DecorationCity {
+  buildings:Pick<ReturnType<typeof buildingKit>,'fronts'|'plaster'>
+  customTile?:((tile:Tile,level:number)=>StreetGroup)|null
+}
+type Appearance={season:Season;night?:number}
+interface TileDetail {
+  makeTile(tile:Tile,level:number):Object3D|null|undefined
+  update(ctx:Appearance):void
+  dispose?():void
+}
+
+
+export function decorate(city:DecorationCity,fronts:unknown){
   city.buildings.fronts=fronts
-  const kits=[createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(),createGranite(),createQuays(),
+  const kits:readonly TileDetail[]=[createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(),createGranite(),createQuays(),
     createKivitalo(fronts,city.buildings.plaster,replacements)]
   city.customTile=(tile,l)=>{
     let base=streetScene(tile,l)
@@ -29,7 +46,7 @@ export function decorate(city,fronts){
     return base
   }
   return {
-    update(ctx){for(const kit of kits)kit.update(ctx)},
+    update(ctx:Appearance){for(const kit of kits)kit.update(ctx)},
     dispose(){for(const kit of kits)kit.dispose?.()}
   }
 }
