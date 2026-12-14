@@ -1,32 +1,52 @@
 import {railings} from './railings.js'
-import {deckFinish,studyWeather} from '../bridges/finish.js'
-import {BackSide,Float32BufferAttribute} from 'three'
-import {Batch,group,paint,xyz} from '../view/mesh.js'
+import {deckFinish,studyWeather,type DeckUniforms} from '../bridges/finish.js'
+import {BackSide,Float32BufferAttribute,type MeshLambertMaterial} from 'three'
+import {Batch,group,paint,xyz,type Point,type Vertex} from '../view/mesh.js'
 import {clamp} from '../core/route.js'
 import {bridgeLevel} from '../core/spatial.js'
+import {finite,list,numbers,record} from '../core/rc.js'
+import {crossingRows,deckAxis,optionalNumber,rim,rows,type DeckAxis} from './packed.js'
 
-const surfaceColors={
+type Face=[kind:number,id:unknown,positions:number[]]
+type Support=[x:number,y:number,z:number,tx:number,tz:number,flank:boolean|number]
+type Deck=DeckAxis & {name?:string|null,depth?:number|null,faces:Face[],rim:Vertex[],flanks?:Vertex[][],supports?:Support[]}
+
+function face(value:unknown):value is Face{
+  return list(value)&&finite(value[0])&&numbers(value[2])&&value[2].length%9===0
+}
+function support(value:unknown):value is Support{
+  return list(value)&&finite(value[0])&&finite(value[1])&&finite(value[2])&&finite(value[3])&&
+    finite(value[4])&&(typeof value[5]==='boolean'||finite(value[5]))
+}
+function crossing(value:unknown):value is Deck{
+  return record(value)&&deckAxis(value)&&(value.name==null||typeof value.name==='string')&&
+    optionalNumber(value.depth)&&rows(value.faces,face)&&rim(value.rim)&&
+    (value.flanks===undefined||rows(value.flanks,rim))&&(value.supports===undefined||rows(value.supports,support))
+}
+
+const surfaceColors:Record<number,number>={
   6:0xb7b3aa,7:0x66696e,8:0x995646,10:0xbbafa4,11:0x998e85,
   12:0xc0b7ad,13:0x888684,19:0xa7a39a,23:0x92918e,24:0x808183
 }
 const concrete=0xa29d94, fascia=0x9f9e96
-function build(d,mat,fittings){
-  const slab=new Batch(),coords=[]
+function build(d:Deck,mat:MeshLambertMaterial,fittings:MeshLambertMaterial){
+  const slab=new Batch(),coords:number[]=[]
   const [x,z,u,v,L]=d.axis
   const depth=d.depth??clamp(.05*L,.53,1.35)
-  const base=(a,dy)=>[a[0],a[1]-dy,a[2]]
-  for(const [kind,id,pts] of d.faces){
+  const base=(a:Vertex,dy:number):Point=>[a[0],a[1]-dy,a[2]]
+  for(const [kind,,pts] of d.faces){
+    const point=(k:number):Point=>[pts[k],pts[k+1],pts[k+2]]
     const color=surfaceColors[kind]||concrete
     for(let i=0;i<pts.length;i+=9){
       const j=slab.p.length/3
-      for(const k of [i,i+3,i+6])slab.vertex(pts.slice(k,k+3),color)
+      for(const k of [i,i+3,i+6])slab.vertex(point(k),color)
       for(const k of [i,i+3,i+6]){
         const a=pts[k]-x,b=pts[k+2]-z
         coords.push(b*u-a*v,a*u+b*v,kind===7&&d.name==='Hakaniemensilta'?31:kind)
       }
       slab.i.push(j,j+1,j+2)
       if(kind===12)continue
-      for(const k of [i+6,i+3,i])slab.vertex(base(pts.slice(k,k+3),depth),0x6a6c68)
+      for(const k of [i+6,i+3,i])slab.vertex(base(point(k),depth),0x6a6c68)
       coords.push(0,0,0,0,0,0,0,0,0)
       slab.i.push(j+3,j+4,j+5)
     }
@@ -74,19 +94,20 @@ function build(d,mat,fittings){
   const fine=railings([d.rim,...d.flanks||[]],fittings,d.way)
   return {x:x+u*L*.5,z:z+v*L*.5,main,fine,L}
 }
-export function otherBridges(paths,weather){
-  const root=group('Muut sillat'),mat=deckFinish(paint(),'SECONDARY',weather?.u??studyWeather()),fittings=paint({vertexColors:false}),list=[]
+export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null){
+  const root=group('Muut sillat'),mat=deckFinish(paint(),'SECONDARY',weather?.u??studyWeather()),fittings=paint({vertexColors:false}),models:ReturnType<typeof build>[]=[]
   // The slab has a reverse-wound soffit. Cast from that skin so the sun
   // cannot write the receiving carriageway into its own shadow footprint.
   mat.shadowSide=BackSide
-  for(const deck of paths.crossings||[]){
+  for(const deck of crossingRows(paths)){
+    if(!crossing(deck))throw new Error('Bad RC crossing deck')
     const model=build(deck,mat,fittings)
     if(model.main)root.add(model.main)
     if(model.fine)root.add(model.fine)
-    list.push(model)
+    models.push(model)
   }
-  function update(p){
-    for(const item of list){
+  function update(p:{x:number,z:number}){
+    for(const item of models){
       const dist=Math.hypot(p.x-item.x,p.z-item.z)-item.L*.53
       if(item.main){
         item.main.visible=dist<2200

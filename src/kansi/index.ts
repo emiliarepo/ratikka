@@ -1,12 +1,42 @@
-import {Batch,lerp3,paint} from '../view/mesh.js'
+import type {Object3D} from 'three'
+import {Batch,lerp3,paint,type Vertex,type Point} from '../view/mesh.js'
+import {finite,list,numbers,record} from '../core/rc.js'
+import {crossingRows,deckAxis,rim,rows,vertex} from '../decks/packed.js'
 
-const lower=([x,y,z],h)=>[x,y-h,z]
+type Step=readonly [a:Vertex,b:Vertex]
+type Bank=readonly [a:Vertex,b:Vertex,base:number,ground?:number[]|null]
+type Kansi={
+  kansi:Bank[],name?:string|null,depth:number,rim:Vertex[],flanks:Vertex[][],
+  kansiSteps?:Step[],bankSteps?:Step[][]
+}
+type Span={x:number,z:number,u:number,v:number,L:number,half:number,low:boolean}
+type XZ={x:number,z:number}
 
-function addStairs(m,steps,handrails){
+function step(row:unknown):row is Step{
+  return list(row)&&vertex(row[0])&&vertex(row[1])
+}
+function stairs(row:unknown):row is Step[]{return rows(row,step)}
+function bank(row:unknown):row is Bank{
+  return list(row)&&vertex(row[0])&&vertex(row[1])&&finite(row[2])&&(row[3]==null||numbers(row[3]))
+}
+function kansi(value:Record<string,unknown>):value is Record<string,unknown> & Kansi{
+  return rows(value.kansi,bank)&&(value.name==null||typeof value.name==='string')&&finite(value.depth)&&
+    rim(value.rim)&&rows(value.flanks,rim)&&(value.kansiSteps===undefined||stairs(value.kansiSteps))&&
+    (value.bankSteps===undefined||rows(value.bankSteps,stairs))
+}
+function hasMainlineWestSpan(paths:unknown){
+  if(!record(paths)||!record(paths.routes)||!paths.routes['3-0']||
+     !record(paths.rata)||!list(paths.rata.spans))return false
+  return paths.rata.spans.some(span=>record(span)&&span.id==='w581960522')
+}
+
+const lower=([x,y,z]:Vertex,h:number):Point=>[x,y-h,z]
+
+function addStairs(m:Batch,steps:readonly Step[],handrails:boolean){
   for(let i=1;i<steps.length;i++){
     const [a,b]=steps[i-1],[c,e]=steps[i]
     const h=Math.max(a[1],b[1])+.026
-    const top=p=>[p[0],h,p[2]]
+    const top=(p:Vertex):Point=>[p[0],h,p[2]]
     m.quad(top(a),top(b),top(e),top(c),0xbcb7a8)
     m.quad(top(c),top(e),lower(e,.05),lower(c,.05),0x797875)
     m.beam(top(c),top(e),.042,.016,0xe3dac3)
@@ -18,20 +48,21 @@ function addStairs(m,steps,handrails){
   }
 }
 
-export function addKansi(root,paths){
+export function addKansi(root:Object3D,paths:unknown){
   const material=paint()
-  for(const d of paths.crossings||[]){
-    if(!d.kansi)continue
+  for(const d of crossingRows(paths)){
+    if(!record(d)||!d.kansi)continue
+    if(!kansi(d))throw new Error('Bad RC covered crossing')
     const m=new Batch()
     for(const [a,b,base,ground] of d.kansi){
       const count=ground?ground.length-1:Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/1.85)
       for(let i=0;i<count;i++){
         const p=lerp3(a,b,i/count),q=lerp3(a,b,(i+1)/count)
-        const foot=v=>[v[0],base,v[2]]
+        const foot=(v:Vertex):Point=>[v[0],base,v[2]]
         m.quad(p,q,foot(q),foot(p),[0xa49f93,0xaaa79c,0xa7a49b][i%3])
         m.beam(foot(p),lower(p,d.depth),.047,.047,0x686966)
         if(ground){
-          const plinth=(v,y)=>[v[0],y,v[2]]
+          const plinth=(v:Vertex,y:number):Point=>[v[0],y,v[2]]
           const l=plinth(p,ground[i]),r=plinth(q,ground[i+1])
           const rise=Math.min(p[1]-l[1],q[1]-r[1])-d.depth
           if(rise>1){
@@ -71,27 +102,28 @@ export function addKansi(root,paths){
 
 // Called on the tram alignment. Keep suspension spans and high fittings
 // outside every deck, including the open parts of the paired walkways.
-export function kansiWires(paths){
-  const spans=[]
-  for(const d of paths.crossings||[]){
-    if(!d.kansi)continue
+export function kansiWires(paths:unknown){
+  const spans:Span[]=[]
+  for(const d of crossingRows(paths)){
+    if(!record(d)||!d.kansi)continue
+    if(!deckAxis(d))throw new Error('Bad RC covered crossing axis')
     const [x,z,u,v,L]=d.axis
     const half=Math.max(...d.outline.map(([a,b])=>Math.abs((b-z)*u-(a-x)*v)))
     spans.push({x,z,u,v,L,half,low:d.way!=='w24424772'})
   }
   // The depot spans immediately west of Pasila sit above the line 3
   // underpass. Drop the collector only for the lower west span.
-  if(paths.routes?.['3-0']&&paths.rata?.spans?.some(d=>d.id==='w581960522')){
+  if(hasMainlineWestSpan(paths)){
     spans.push({x:-729.5,z:-2604,u:0,v:1,L:60,half:9.5,low:true})
     spans.push({x:-687,z:-2622,u:0,v:1,L:82,half:29,low:false})
   }
-  function distance(p,s){
+  function distance(p:XZ,s:Span){
     const x=p.x-s.x,z=p.z-s.z
     return Math.max(Math.abs(x*s.u+z*s.v-s.L/2)-s.L/2,Math.abs(z*s.u-x*s.v)-s.half)
   }
   return {
-    covered:p=>spans.some(s=>distance(p,s)<10),
-    contactHeight(p){
+    covered:(p:XZ)=>spans.some(s=>distance(p,s)<10),
+    contactHeight(p:XZ){
       let t=1
       for(const s of spans)if(s.low)t=Math.min(t,Math.max(0,(distance(p,s)-4)/38))
       return 4.78+.72*t*t*(3-2*t)

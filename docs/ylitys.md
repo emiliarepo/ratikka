@@ -37,7 +37,7 @@ Keep this separate from the isolated fixture. Use the southern extent, matched c
      profiles(city.land)
 ```
 
-The four walks use the existing Kansi contact and fitting exclusions. The railway remains owned by [rata](rata.md). Its flat +9.14 m lower plane would leave the tram floating, so the new pass restores the two fitted running heights locally. A 5.50 m contact wire would still intersect the depot slab. Add the following inside [kansiWires](../web/kansi/index.js) after the loop collecting spans, before the distance function. The conservative boxes cover the mapped viaducts, including the gap in the approach envelope. Only the depot needs a reduced contact height. Check the actual collector and wire chords after integration.
+The four walks use the existing Kansi contact and fitting exclusions. The railway remains owned by [rata](rata.md). Its flat +9.14 m lower plane would leave the tram floating, so the new pass restores the two fitted running heights locally. A 5.50 m contact wire would still intersect the depot slab. Add the following inside [kansiWires](../src/kansi/index.ts) after the loop collecting spans, before the distance function. The conservative boxes cover the mapped viaducts, including the gap in the approach envelope. Only the depot needs a reduced contact height. Check the actual collector and wire chords after integration.
 
 ```js
 if(paths.rata?.spans?.some(d=>d.id==='w581960522')){
