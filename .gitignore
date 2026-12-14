@@ -84,6 +84,9 @@ __pycache__/
 /web/life/vehicles.js
 /web/audio/index.js
 /web/audio/score.js
+/tests/contact-network.test.mjs
+/tests/raide.test.mjs
+/tests/pasila2.test.mjs
 /web/raide/index.js
 /web/ui/art.js
 /web/torni/index.js
