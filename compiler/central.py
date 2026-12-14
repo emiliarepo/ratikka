@@ -53,6 +53,17 @@ def targets(r, existing, height, controls):
             mask = abs(r.station-station) <= radius
             y[mask] = level+grade*(r.station[mask]-station)
             w[mask] = 100
+    if r.key.split('-')[0] in ('1','1T','8'):
+        # The three services share both tracks through the railway cut.
+        # The coarse DEM climbs onto the viaduct. Use one east ramp from
+        # the end of the soffit for every service, in either direction.
+        x,z = r.xy.T
+        s = r.station[np.argmin((x+487)**2+(z+1735)**2)]
+        east = (r.station-s)*(1 if r.key.endswith('-0') else -1)
+        under = (east>=-69)&(east<=0)
+        climb = (east>0)&(east<293)
+        y[under], w[under] = 2.98, 1500
+        y[climb], w[climb] = 2.98+.0485*east[climb], 20
     if r.key.startswith('5-'):
         # The quay DEM has voids along the navigable channel. Use the
         # engineering crest for Crusellinsilta and the surveyed abutments
