@@ -12,7 +12,7 @@ export function browserExpression(output: string, name: string): string {
     throw new Error('Unexpected TypeScript expression emit: ' + name)
   }
   const expression = output.slice(prologue.length, -trailer.length)
-  if (!/^async \([^\r\n]*\) => \{\n/.test(expression)) {
+  if (!/^(?:async )?\([^\r\n]*\) => \{\n/.test(expression)) {
     throw new Error('Expected an inline browser function: ' + name)
   }
   // Playwright treats this source as a single function expression.
@@ -27,7 +27,7 @@ function emit() {
     execFileSync(process.execPath, ['node_modules/typescript/bin/tsc',
       '-p', 'tsconfig.browser-tools.json', '--outDir', stage],
       {cwd: root, stdio: 'inherit'})
-    for (const name of ['cinema/captions.js']) {
+    for (const name of ['cinema/captions.js', 'cinema/camera.js']) {
       const output = readFileSync(join(stage, name), 'utf8')
       writeFileSync(join(root, name), browserExpression(output, name))
     }

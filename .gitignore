@@ -209,3 +209,4 @@ __pycache__/
 /scripts/browser-expressions.mjs
 /cinema/captions.js
 /tests/browser-expressions.test.mjs
+/cinema/camera.js
