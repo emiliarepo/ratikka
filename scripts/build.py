@@ -26,11 +26,13 @@ def inputs(args):
     python('sources/osm/extract.py')
     python('sources/hsl/convert.py', *(['--week', args.week] if args.week else []))
     python('sources/helsinki/normalize.py')
-    python('-m', 'compiler.leikkaus')
     python('sources/rails/extract.py')
     python('sources/rails/match.py')
     if '13' in os.environ.get('RATIKKA_LINES','12,13').split(','):
         python('sources/north/build.py','all')
+    # The active LoD2 index belongs to the extended city when line 13 is
+    # enabled. Build both extents before resolving the finer leaf meshes.
+    python('-m', 'compiler.leikkaus')
     python('sources/rails/test_match.py')
 
 
@@ -41,6 +43,14 @@ def decoder():
     if not (path / 'node_modules/three/examples/jsm/libs/basis/basis_transcoder.js').is_file():
         run('npm', 'install', '--prefix', str(path), '--ignore-scripts',
             '--no-audit', '--no-fund', 'three@0.180.0')
+
+
+def local_decal():
+    # Keep the optional local comparison asset out of the distributable city.
+    # A null record represents an unbranded vehicle. Never replace a supplied file.
+    path = CITY / 'vehicle-mark.json'
+    if not path.exists():
+        path.write_text('null\n')
 
 
 def extras():
@@ -59,6 +69,7 @@ def extras():
     for layer in ('traffic','walkers'):
         shutil.copyfile(ROOT/'.local'/layer/(layer+'.rc'), CITY/(layer+'.rc'))
     python('-m','compiler.marine','--city','web/city')
+    local_decal()
 
 
 def main():
@@ -87,6 +98,7 @@ def main():
             python('-m', 'compiler.bake')
     extras()
     python('-m', 'compiler.validate')
+    python('scripts/receipt.py')
     if shutil.which('ffmpeg') and shutil.which('ffprobe'):
         python('score/install.py')
     else:

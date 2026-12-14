@@ -14,19 +14,16 @@ The new checkout needs `web/city` and `web/vendor` first. These generated resour
 
 ## Build from open data
 
-Use Python 3.11 or newer, Node 20+ and a recent WebGL 2 browser. Install FFmpeg with libmp3lame and ffprobe for the original music. A local build without it still has tram and city sounds. The tested host is an Apple Silicon Mac with Python 3.14. Allow several GB of temporary space for geospatial inputs. All commands start at the repository root.
+Use Python 3.11+, Node 20+ with npm and a WebGL 2 browser. Install FFmpeg with libmp3lame and ffprobe for the original music. The game also runs with just tram and city sounds. Allow several GB of temporary space and an internet connection for the first build.
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-npm ci
-.venv/bin/python scripts/build.py --fetch
+python3 scripts/setup.py
 npm start
 ```
 
-`--fetch` populates the local cache, converts GTFS, matches physical rails, extracts municipal geometry and refines low-coverage meshes, aligns the city, draws the map and checks all tile seams. To include the optional measured wall and roof colours during a first build, add `--colours`. This downloads thousands of small municipal tiles and compiles twice. The game builds its landmarks procedurally. Municipal photos only inform geometry and colour estimates. The full pipeline reads existing cache inputs whenever available. On a prepared checkout run `.venv/bin/python scripts/build.py` to recompile without refreshing source inputs. `--extras-only` rebuilds the map and streetfront data. `--mac` adds packaging.
+Setup creates a project environment, installs the dependencies, fetches open data, rebuilds Helsinki and checks tile joins. It reuses the data cache if interrupted. Add `--colours` to sample the optional municipal palette or `--mac` to build the local macOS app.
 
-The timetable snapshot used during development is the week of 14 December 2026. A fresh download selects the first complete service week available. Pin `--week YYYY-MM-DD` only to a Monday covered by your cached GTFS feed. Public services change over time. Preserve the hash-identified input cache to reproduce an exact build. Future geometry, feature IDs and timetable changes may require new anchor reviews. No account or API key is needed for the playable build.
+After setup, `.venv/bin/python scripts/build.py` recompiles from the cache. Use `npm run build` for TypeScript edits alone. See [rebuilding the city](docs/rebuilding.md) for individual steps, timetable selection, source fingerprints and offline requirements.
 
 ## Controls
 
