@@ -4,7 +4,7 @@ import base64
 
 from browser import ROOT, OUT, chromium, hardware, serve
 
-TAKE = """async ([name,hz,side])=>{
+TAKE = """async ([name,hz,side,view])=>{
   const {stage:s,game:g,settings}=ratikka
   const {luxSites}=await import('/hetki/lux.js')
   const {jouluikkuna:w}=await import('/landmarks/stocka/index.js')
@@ -12,26 +12,74 @@ TAKE = """async ([name,hz,side])=>{
   let key='12-0',hour=19,season='winter',point,target
   if(art){
     const {x,y,z,yaw}=art
-    const d=name==='bloom'?10:name==='sails'?13:9
+    key=({tide:'12-0',bloom:'2-0',sails:'7-0',loom:'13-0',orbit:'2-0'})[name]
+    const d=name==='bloom'?10:name==='sails'&&side<0?13:9
     point={x:x+d*Math.sin(yaw)+side*3*Math.cos(yaw),y,z:z+d*Math.cos(yaw)-side*3*Math.sin(yaw)}
     target={x,y:y+3.45,z}
   }else if(name==='window'||name==='ribbons'){
+    key='2-1'
     const [x,y,z]=w.center
     point=name==='window'?{x:x+2*side,y:4.2,z:z-5.3}:{x:-202+side*7,y:5,z:103}
     target=name==='window'?{x,y:y-.25,z}:{x:-202,y:16,z:126}
   }else{
-    throw Error(name)
+    const {street,onStage}=await import('/hetki/street.js')
+    const scene=street.find(a=>a.cast[0][0]===name)
+    const d=s.paths.platforms.find(k=>k.code===scene.code)
+    key=d.track
+    if(view!=='walk'&&side<0)key=key.slice(0,-1)+(key.endsWith('0')?'1':'0')
+    season=scene.season??'summer'
+    hour=12
+    while(!onStage(d.code,key,hour)&&hour<21)hour+=.5
+    const route=s.routes[d.track],at=d.s+scene.along
+    point=route.pose(at+side*3.1,2.1)
+    target=route.pose(at,1.35+Math.min(3.18,d.width-.55))
+    target.y+=1.46
   }
   point.bearing=Math.atan2(target.x-point.x,point.z-target.z)
   point.pitch=Math.atan2(target.y-point.y-1.6,Math.hypot(target.x-point.x,target.z-point.z))
   settings.season=season
-  await s.prepare({mode:'walk',key,point,time:hour*3600+2.25})
+  const time=hour*3600+2.25
+  if(view==='walk')await s.prepare({mode:'walk',key,point,time})
+  else{
+    if(side<0&&season==='winter')key=key.slice(0,-1)+(key.endsWith('0')?'1':'0')
+    const r=s.routes[key]
+    let best=Infinity,at=0
+    for(let i=0;i<r.length;i+=1){
+      const p=r.pose(i),d=Math.hypot(p.x-target.x,p.z-target.z)
+      if(d<best){best=d;at=i}
+    }
+    const long=key.startsWith('12-')||key.startsWith('13-')||key.startsWith('11-')
+    const seat=long?(side>0?11:8):(side>0?8:6)
+    const offset=view==='cab'?26:long?13:name==='window'?5:10
+    await s.prepare({mode:'drive',key,s:Math.max(0,at-offset),time,view,seat,stock:'valmet'})
+    if(g.view!==view)throw Error('Wrong view')
+    Object.assign(g.train,{speed:3.5,holding:false})
+    if(view==='saloon'){
+      const {x,y,z}=s.camera.position,dx=target.x-x,dz=target.z-z
+      s.lens.yaw=Math.atan2(-dx,-dz)-Math.atan2(-s.forward.x,-s.forward.z)
+      s.lens.pitch=Math.atan2(target.y-y,Math.hypot(dx,dz))-Math.asin(s.forward.y)
+    }
+  }
   for(let i=0;i<hz/3;i++)s.frame(1/hz,{})
   const eye=s.camera.position
   const pixels=s.display.domElement.toDataURL().split(',')[1]
   const meshes=s.hetki.group.children.filter(m=>m.visible)
+  const gl=s.gl,wid=gl.drawingBufferWidth,h=gl.drawingBufferHeight
+  const read=()=>{
+    const buf=new Uint8Array(wid*h*4)
+    gl.readPixels(0,0,wid,h,gl.RGBA,gl.UNSIGNED_BYTE,buf)
+    return buf
+  }
+  const a=read()
+  s.hetki.group.visible=false
+  s.optics.render(s.ctx,settings.quality)
+  s.hetki.group.visible=true
+  const b=read()
+  let changed=0
+  for(let i=0;i<a.length;i+=4)
+    if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>30)changed++
   if(!meshes.length||s.gl.getError()||s.city.failed.size)throw Error('Missing scene '+name)
-  return {pixels,eye:eye.toArray().map(n=>n.toFixed(1)),parts:meshes.map(m=>m.count)}
+  return {pixels,changed,key,hour,eye:eye.toArray().map(n=>n.toFixed(1)),parts:meshes.map(m=>m.count)}
 }"""
 
 
@@ -41,8 +89,9 @@ def main():
     parser.add_argument('--hz', type=int, choices=[15, 60], default=15)
     parser.add_argument('--side', type=int, choices=[-1, 1], default=1)
     parser.add_argument('--quality', type=int, choices=[0, 2], default=0)
+    parser.add_argument('--view', choices=['walk', 'cab', 'saloon'], default='walk')
     args = parser.parse_args()
-    out = OUT/'season'/f'q{args.quality}-{args.hz}-{args.side}'
+    out = OUT/'season'/f'{args.view}-q{args.quality}-{args.hz}-{args.side}'
     out.mkdir(exist_ok=True, parents=True)
     with serve(ROOT/'web') as url, chromium() as client:
         page = client.new_page(viewport=dict(width=800, height=450),
@@ -59,11 +108,13 @@ def main():
             shadows:!!quality,optics:!!quality,reflections:!!quality})
         }""", args.quality)
         names = page.evaluate("""async()=>['window','ribbons',
-          ...(await import('/hetki/lux.js')).luxSites.map(a=>a.name)]""")
+          ...(await import('/hetki/lux.js')).luxSites.map(a=>a.name),
+          ...(await import('/hetki/street.js')).street.map(a=>a.cast[0][0])]""")
         for name in args.names or names:
-            shot = page.evaluate(TAKE, [name, args.hz, args.side])
+            shot = page.evaluate(TAKE, [name, args.hz, args.side, args.view])
             (out/(name+'.png')).write_bytes(base64.b64decode(shot.pop('pixels')))
             print(name, shot, flush=True)
+            assert shot['changed'] > 50, (name, 'hidden by scenery or vehicle')
         assert not errors, errors[:5]
 
 

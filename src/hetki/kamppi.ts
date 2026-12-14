@@ -13,16 +13,20 @@ export function pickMoment<T>(pool:readonly T[],key:string,hour:number){
 }
 
 // Keep quiet visits latched too. A new service or a clock jump starts a visit.
-export function kamppiVisit(){
-  let choice:typeof choices[number]|undefined,lastKey='',lastHour=0
+export function visitChoice<T>(choose:(key:string,hour:number)=>T){
+  let choice:T|undefined,lastKey='',lastHour=0
   return (near:boolean,key:string,hour:number)=>{
     if(!near){choice=undefined;return}
     if(choice===undefined||key!==lastKey||Math.abs(hour-lastHour)>.05)
-      choice=hour>=8&&hour<22?pickMoment(choices,key,hour):null
+      choice=choose(key,hour)
     lastKey=key
     lastHour=hour
     return choice
   }
+}
+
+export function kamppiVisit(){
+  return visitChoice((key,hour)=>hour>=8&&hour<22?pickMoment(choices,key,hour):null)
 }
 
 export function kamppiActor(a:Anchor,role:typeof choices[number],time:number){

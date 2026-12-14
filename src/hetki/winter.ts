@@ -8,7 +8,9 @@ import type {Anchor} from './figures.js'
 
 const {center,normal,width,height}=jouluikkuna
 const gold=0xffc45a,snow=0xfff7df,ink=0x102343
-const pane=transform(null,...center,0,Math.atan2(normal[0],normal[2]))
+// Keep the full relief behind the bronze centre bar and ahead of the stock display.
+const pane=transform(null,center[0]-.065*normal[0],center[1],center[2]-.065*normal[2],
+  0,Math.atan2(normal[0],normal[2]),0,1,1,.55)
 const walls=[0,1,3].map(i=>{
   const w=new Wall(new Batch(),new Batch(),site[i],site[i+1])
   const p=w.point(w.length/2,18,.21)
