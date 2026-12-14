@@ -9,13 +9,19 @@ import {createFlora,type Plant} from '../web/flora/index.js'
 function snapshot(plants:readonly Plant[]){
   const sha=createHash('sha256')
   const hash=(v:unknown)=>sha.update(JSON.stringify(v))
+  // The atlas uses powers and trigonometry. Node 20 and 24 differ by
+  // at most 5.7e-14 in these canvas commands; compare them to 1e-11 of
+  // a pixel/opacity unit. Keep all other records and GPU buffers exact.
+  const rounding=new Set(['globalAlpha','quadraticCurveTo','lineTo','translate','moveTo'])
+  const canvasHash=(name:PropertyKey,args:unknown[])=>hash([name,...args.map(arg=>
+    rounding.has(String(name))&&typeof arg==='number'?Math.round(arg*1e11)/1e11:arg)])
   const canvas:{getContext?:()=>object}={}
   const ctx=new Proxy({},{
     get(_target,name){return (...args:unknown[])=>{
-      hash([name,...args.map(p=>p===canvas?'canvas':p)])
+      canvasHash(name,args.map(p=>p===canvas?'canvas':p))
       if(name==='createLinearGradient')return {addColorStop:(...stop:unknown[])=>hash(['stop',...stop])}
     }},
-    set(_target,name,value){hash([name,value]);return true}
+    set(_target,name,value){canvasHash(name,[value]);return true}
   })
   canvas.getContext=()=>ctx
   const original=Object.getOwnPropertyDescriptor(globalThis,'document')
@@ -69,7 +75,7 @@ function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry, materials and depth match original JS at every LOD',()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'d0edb43519cf7368b1a5b4ee7f66f7b86d1974a6759813f93e2ee4489d06874b')
+  assert.equal(snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'2c28675d6123ed24b558070f8c4298bda951dd80a9c8468657d2cd0f1480b30c')
 })
 
 function isPlants(value:unknown):value is Plant[]{
@@ -83,5 +89,5 @@ test('packed Helsinki flora fixture matches the original JS through all LODs',{s
   const tile:unknown=JSON.parse(gunzipSync(readFileSync(process.env.FLORA_TILE)).toString())
   assert.ok(tile&&typeof tile==='object'&&'i' in tile&&'k' in tile&&'plants' in tile&&isPlants(tile.plants))
   assert.deepEqual([tile.i,tile.k,tile.plants.length],[9,-10,536])
-  assert.equal(snapshot(tile.plants),'785cad6cf9651f7f5731607fef969ace68cc25b7ed22e5c10ad1add45051303d')
+  assert.equal(snapshot(tile.plants),'af7eca573c85cb20222f568f6e9c2eb704fff21f3eeb30b26bbd5c5370abac23')
 })
