@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {centralStation,withinYard,withinTerminal} from '../view/central.js'
 import {createAsema} from './asema/index.js'
 import {createTeatteri} from './teatteri/index.js'
 import {createEliel} from './eliel/index.js'
@@ -15,12 +15,16 @@ const services=[
   [2,'K','Kerava',60],[5,'I','Lentoasema',36],[7,'R','Riihimäki',59],
   [10,'P','Lentoasema',79],[13,'E','Kauklahti',11],[15,'U','Kirkkonummi',51],[18,'A','Leppävaara',63]
 ]
-export function createTerminus(data,quality){
-  const group=new T.Group(),station=createAsema(),theatre=createTeatteri()
-  group.name='Rautatientori ja Elielinaukio'
-  const yard=data?createYard(data):null,roof=createLaiturikatos(),front=createEliel(data?.supports||[])
+export function createTerminus(data,quality,mobile=false){
+  const front=createEliel(data?.supports||[])
+  return centralStation(mobile,[createAsema(),createTeatteri(),front],
+    group=>createPlatforms(group,data,quality,front))
+}
+
+function createPlatforms(group,data,quality,front){
+  const yard=data?createYard(data):null,roof=createLaiturikatos()
   const bus=createBussikatos(),stock=[]
-  const models=[station,theatre,bus,front,roof]
+  const models=[bus,roof]
   if(yard){
     models.push(yard)
     for(const [index,line,destination,number] of services){
@@ -31,20 +35,15 @@ export function createTerminus(data,quality){
       stock.push({sm5,pad})
     }
   }
-  for(const item of models)group.add(item.group)
+  for(const item of models){item.group.visible=false;group.add(item.group)}
   const wires=yard?traction(yard.group,data):null
   const boards=yard?createRaide(data,stock):null
   if(boards)yard.group.add(boards.group)
   const posts=[...roof.columns,...wires?.bases||[],...boards?.posts||[]]
   const travellers=yard?createTravellers({stock,surface,blocks},data):null
-  if(travellers)group.add(travellers.group)
+  if(travellers){travellers.group.visible=false;group.add(travellers.group)}
   function update(ctx,p){
     const dist=Math.hypot(p.x+270,p.z+226)
-    group.visible=dist<2260
-    if(!group.visible)return
-    station.update(ctx)
-    front.update(ctx)
-    theatre.update(ctx)
     bus.group.visible=dist<850
     if(bus.group.visible)bus.update(ctx)
     roof.group.visible=dist<1250
@@ -62,7 +61,7 @@ export function createTerminus(data,quality){
     }
   }
   function surface(x,z,y){
-    if(!yard||z> -144||z< -613||x< -392||x> -192)return null
+    if(!yard||!withinYard(x,z))return null
     const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c
     const q=yard.surface(x,z,y)
     if(!q||q.blocked)return q
@@ -85,16 +84,16 @@ export function createTerminus(data,quality){
     return q
   }
   function blocks(x,z){
-    if(x< -393||x> -268||z< -335||z> -118)return false
+    if(!withinTerminal(x,z))return false
     return bus.blocks(x,z)||front.blocks((x+200)*c-(z+100)*s,(x+200)*s+(z+100)*c)
   }
   function dispose(){
+    travellers?.group.removeFromParent()
     travellers?.dispose()
     boards?.group.removeFromParent()
     boards?.dispose()
     for(const {sm5} of stock)sm5.dispose()
-    for(const item of models)item.dispose()
-    group.clear()
+    for(const item of models){item.group.removeFromParent();item.dispose()}
   }
   return {group,models,update,blocks,stock,surface,dispose}
 }
