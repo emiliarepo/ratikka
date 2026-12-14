@@ -67,3 +67,7 @@ The mall now has a glazed arcade, entrances and a more detailed metro station. [
 ## Along lines 11 and 13
 
 Rebuilt the [Sompasaari waterfront](sompa.md), [Verkkosaari streets](verkko.md) and [Vallilanlaakso green corridor](laakso.md). The combined 1,071-tile build passed the rail and service checks, including all 3,413 trips, 3,309 duty handovers, 80 platform visits and 1,994 tile joins. Checked both driving and riding across all six directions on desktop and two phone layouts. Remaining approximations include the construction plots, occasional gaps in pavement detail and the shape of the tunnel banks.
+
+## 14 December 2026 · Northern encounters and street rails
+
+Added three [encounters](hetki.md) on line 13 and the [street rail finish](ura.md) for the existing corridors. The [route table](roadmap.md#regular-routes-and-scenery) distinguishes completed, locally built and lighter building coverage. The [event library](events.md) keeps the remaining ideas separate from the seven running scenes.

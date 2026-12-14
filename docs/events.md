@@ -1,0 +1,100 @@
+# Helsinki encounters
+
+Use this list to choose small, legible moments. A single ride should be enough to catch the payoff. The city still needs quiet stretches. Tie frequency to the location, service day, weather and season. Give festivals several days or weeks and let the season selector reach them. English and Finnish both fit Helsinki.
+
+## On the street
+
+[Four encounters](hetki.md) are live. At Rautatientori a visitor with luggage gets directions. At Korkeasaari a preschool group waves, and on autumn evenings children have blinking cat ears. A child at Yliskylä has a model tram. Keep the preschool wave as the one special bell interaction.
+
+Three more are on the northern corridor. A gardener carries a crate of seasonal flowers at Nylanderinpuisto. Two riders spin track wheels by Velodromi. A pigeon balances on a traveller's head at Pasilan asema.
+
+## Idea library
+
+The numbers preserve the original design discussion. Some locations have moved to streets within the playable network. An idea here is a candidate, even when a smaller version of the scene is already running.
+
+### The eastbound journey
+
+1. A cyclist with yellow panniers catches the tram again at the next lights.
+2. A man misses his tram at Rautatientori and turns the sprint into a deliberate training run.
+3. Two people debate where the old Kaisaniemi metro station went. A third points to the new sign.
+4. Strawberry sellers lower the price as the market closes. The last punnet goes home on the tram.
+5. The regular in the orange coffee tent waves at a friend immediately behind the driver.
+6. In a new block at Nihti one bright window reveals moving boxes, a bare bulb and a plant.
+7. Children returning from the zoo agree that the crow who stole lunch was the best animal.
+8. On autumn evenings, tired passengers wear flashing cat ears on the way home from Korkeasaari.
+9. An opposite tram sweeps past in the dark. For a second there is a hockey team, a giant plant and a passenger eating a pear.
+10. Sea smoke drifts between the islands just before freeze-up.
+11. A struggling dinghy makes almost no progress against a strong wind.
+12. A young tram enthusiast follows the driver from end to end at Yliskylä.
+
+### The city beyond the first route
+
+13. An orange fringed lamp heads home from a Kallio street sale.
+14. A football fan watching a delayed stream celebrates several seconds after the stadium does.
+15. A chorus of suitcase wheels announces the arrival of the Tallinn ferry.
+16. Guess the show at Messukeskus from the oversized cargo and outfits on the platform.
+17. A startled crow shakes the fresh snow off a row of branches.
+18. The first good snow brings ski bags and awkwardly long poles aboard.
+19. Families in spring jackets compare pictures from a farm outing.
+20. Two trams leaving an outdoor concert sing different parts of the encore.
+21. A student measures an open doorway before looking back at a very large sofa.
+22. A commuter races down from the station only to stop at the adjacent platform.
+23. An office worker pulls a swimming towel from a laptop bag at the winter waterfront.
+24. A regular still calls a service by an old route name. Another passenger understands immediately.
+
+### The sea and the saloon
+
+25. One trainee dinghy sails against the rest of the regatta.
+26. A little sauna raft crosses the bay, complete with chimney smoke and towels.
+27. A huge ferry fills the gap at the end of a narrow Katajanokka street.
+28. A low ship horn comes out of dense fog before the boat appears.
+29. A brightly coloured line of kayaks threads the arches at Merihaansilta.
+30. An icebreaker leaves an open ribbon of water by the quay.
+31. Siblings negotiate who presses the stop button. Somebody else gets there first.
+32. A passenger claims to be downtown just before the announcement gives away their location.
+33. The preschool group waves back enthusiastically at a stopped tram. Keep the existing response.
+34. The red pub tram pulls up alongside. Its riders raise a toast through the windows.
+35. One loose drinks can rolls with the curves under the seats.
+36. A traveller with two huge bags asks for the airport. Several arms point towards the trains.
+37. The shelter is packed during a downpour, but nobody boards.
+38. Riders in winter coats turn their faces to the first sunny day in March.
+39. Picnic supplies, white caps and balloons leave Kaivopuisto after Vappu.
+40. A dog show and a gaming convention let out together. A costumed visitor sits alongside a perfectly groomed dog.
+41. A row of enormous telephoto lenses follows a little bird by the shore.
+42. A platform full of students in overalls turns into a moving block of colour.
+43. A passenger steps into the harbour wind and an umbrella immediately turns inside out.
+44. Singing reaches Aleksanterinkatu before the Lucia procession appears.
+45. Two ends of the last Saturday tram know different verses of the same song.
+
+### Little scenes on either side of the glass
+
+46. Two visitors both wait by the station's stone men. They chose different pairs.
+47. A row of glasses fogs up together as riders come in from the cold.
+48. At Nihti a construction lift carries workers above the passing tram.
+49. A child by the zoo is uncertain whether a nearby wild animal has escaped.
+50. A dog stands proudly at the bow of an aluminium motorboat.
+51. Someone on a video call turns the phone towards the bridge view to show their commute.
+52. Children with willow branches compare Palm Sunday sweets at Yliskylä.
+53. Little reflective pendants swing in the headlights on a dark November evening.
+54. Muffled bass at Suvilahti gives way to music and cheering when the doors open.
+55. Two Tuska visitors in full stage makeup take turns putting sunscreen on each other's heads.
+56. A Helsinki Cup coach struggles with the team headcount until a player suggests counting the coach.
+57. Colourful rugs hang in rows at the waterfront carpet wash.
+58. Several couples and photographers queue for the same Senate Square wedding picture.
+59. Someone in a black hoodie, backpack and lanyard tries to identify themselves in a conference crowd.
+60. After an upbeat English business call, the conversation switches to dry Finnish.
+61. A design student boards with a curious handmade wooden chair. Someone asks if the seat is taken.
+62. A tourist receives a much more complicated answer than expected when asking for the centre.
+63. Two passengers recognise the same wild animal from a very ordinary supermarket car park.
+64. A June visitor photographs both the sky and the clock to prove how late it is.
+65. Everyone stamps snow off their boots twice. A child carries on for another ten beats.
+66. In the lit windows on the way home, someone cooks, a family eats and a book closes.
+
+### Original winter installations
+
+67. **Stockmann Christmas window.** Build a miniature moving Helsinki behind the glass. Leave space between the spectators and the kerb. Show the display for several weeks around Christmas.
+68. **Winter light walk.** Design original sequences of light over a few public façades, inspired by the social atmosphere of Lux Helsinki. Stagger the crowds and keep the tram corridor clear. Avoid flashing effects and copied artworks.
+
+## Checks for new scenes
+
+Use the passing cab, a seat by the window and both sides of the pavement. Watch the sequence in both directions. Keep doors, accessible routes, signs and sightlines clear. Verify the scene resets after changing time, weather or journey. Cull distant work on phones. Original or licensed audio must leave room for announcements.
