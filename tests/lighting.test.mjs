@@ -1,0 +1,124 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Scene,Vector3} from 'three'
+import {createLighting} from '../web/view/lighting.js'
+import {createSky,sunPosition} from '../web/view/weather.js'
+
+const open={levels:{secondary:()=>null,at:()=>null}}
+const driver=new Vector3(179,8,-242),forward=new Vector3(.8,0,-.6)
+const post={post:true,cover:0,adaptation:0}
+const day={season:'summer',weather:'clear',hour:12.25,time:10}
+const renderer={shadowMap:{enabled:true}}
+const scene=new Scene()
+const sky=createSky(scene,renderer)
+const {u,sun,fill}=sky
+function sample(time,lighting,position=driver){
+  sky.update(time,{position},forward,lighting)
+  return [u.high.value,u.lowSun.value,u.night.value,u.air.value,u.amber.value,
+    ...u.sunDir.value.toArray(),...u.skyMid.value.toArray(),...u.horizon.value.toArray(),
+    ...fill.position.toArray(),...fill.color.toArray(),...fill.groundColor.toArray(),
+    ...sun.color.toArray(),fill.intensity,sun.intensity,sun.shadow.radius,
+    ...sun.target.position.toArray(),renderer.toneMappingExposure,scene.fog.density]
+}
+
+test('High follows live settings and never probes the city for the menu, poster or lower tiers',()=>{
+  let calls=0
+  const roofs={levels:{...open.levels,at(){calls++;return null}}}
+  const settings={quality:0}
+  const light=createLighting(roofs,settings,true)
+  for(const [quality,menu,poster] of [[0,false,false],[1,false,false],[2,true,false],[2,false,true]]){
+    settings.quality=quality
+    assert.equal(light(driver,.02,menu,poster),undefined)
+  }
+  assert.equal(calls,0)
+  assert.equal(light(driver,.02,false).post,true)
+  const probes=calls
+  assert.ok(probes>0)
+  settings.optics=false
+  assert.equal(light(driver,.02,false).post,false)
+  assert.equal(calls,probes)
+  assert.equal(createLighting(open,{quality:2},false)(driver,.02,false).post,false)
+})
+
+test('aperture, fill, fog and sun reset even when a tier changes in the same second',()=>{
+  const base=sample(day)
+  assert.notDeepEqual(sample(day,post),base)
+  assert.ok(u.air.value>0)
+  assert.deepEqual(sample(day),base)
+  for(const weather of ['clouds','clear']){
+    const sunset={...day,hour:21.51,weather}
+    const original=sample(sunset)
+    assert.deepEqual(sample(sunset,post),original)
+    assert.equal(u.high.value,0)
+  }
+  const mist={...day,weather:'mist'}
+  sample(mist,post)
+  const layered=scene.fog.density
+  sample(mist,{...post,post:false})
+  assert.equal(u.air.value,0)
+  assert.ok(scene.fog.density>layered)
+})
+
+test('High shadows translate in whole texels, including with a clamped, shallow sun',()=>{
+  for(const hour of [4.6,5.25,12.25,23.99]){
+    const time={...day,hour}
+    const texel=position=>{
+      sample(time,post,position)
+      sun.updateMatrixWorld()
+      sun.target.updateMatrixWorld()
+      sun.shadow.updateMatrices(sun)
+      return driver.clone().applyMatrix4(sun.shadow.matrix).multiplyScalar(sun.shadow.mapSize.x)
+    }
+    const delta=texel(driver.clone().add(new Vector3(1.7,.52,-1.95))).sub(texel(driver))
+    for(const n of [delta.x,delta.y])assert.ok(Math.abs(n-Math.round(n))<1e-8)
+  }
+  const later={...day,hour:day.hour+.2/3600}
+  sample(day)
+  const old=u.sunDir.value.clone()
+  sample(later)
+  assert.deepEqual(u.sunDir.value,old)
+  sample(day,post)
+  sample(later,post)
+  assert.notDeepEqual(u.sunDir.value,old)
+  assert.deepEqual(u.sunDir.value,sunPosition(later.hour,later.season))
+})
+
+test('all weather and seasons keep the original night signal and exposure',()=>{
+  for(const season of ['spring','summer','autumn','winter']){
+    for(const weather of ['clear','clouds','overcast','rain','mist','snow']){
+      for(let hour=0;hour<24;hour+=.5){
+        const time={...day,season,weather,hour}
+        sample(time)
+        const night=u.night.value,exposure=renderer.toneMappingExposure
+        assert.ok(sample(time,{...post,cover:1,adaptation:1}).every(Number.isFinite))
+        assert.equal(u.night.value,night)
+        assert.equal(renderer.toneMappingExposure,exposure)
+        assert.ok(u.air.value>=0&&sun.intensity>=0&&fill.intensity>=0)
+      }
+    }
+  }
+})
+
+test('roof cover and recovery are bounded and independent of simulation cadence',()=>{
+  const roofs={levels:{...open.levels,secondary:x=>x>0?{y:11}:null}}
+  const run=hz=>{
+    const light=createLighting(roofs,{quality:2},true)
+    const step=(x,y=4)=>({...light(new Vector3(x,y,0),1/hz,false)})
+    assert.equal(step(-4).cover,0)
+    const first=step(4)
+    assert.ok(first.cover>first.adaptation&&first.cover<1)
+    let inside=first
+    for(let i=1;i<hz;i++)inside=step(4)
+    const outside=step(-4)
+    assert.ok(outside.adaptation<inside.adaptation&&outside.adaptation>0)
+    for(let i=1;i<hz;i++)step(-4)
+    const end=step(-4)
+    assert.ok(end.adaptation<.02)
+    assert.equal(step(100).adaptation,1)
+    assert.equal(step(200,13).cover,0)
+    assert.equal(light(driver,0,true),undefined)
+    assert.equal(step(200).adaptation,1)
+    return inside.adaptation
+  }
+  assert.ok(Math.abs(run(15)-run(60))<1e-10)
+})

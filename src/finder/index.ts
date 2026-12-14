@@ -1,0 +1,194 @@
+import type {Session,StartOptions} from '../core/session.js'
+import type {ActiveRun} from '../core/service.js'
+import type {CityMap,MapSelection} from '../kartta/index.js'
+import type {FinderDirection,FinderStage,Selection,SearchRow,StopRow,VehicleRow,Pin} from './model.js'
+import {lineBar,connections} from '../linjat/index.js'
+import {catalogue,vehicles,search,landing,rideOptions} from './model.js'
+import {clock} from '../core/route.js'
+import {icon,requireNode} from '../ui/art.js'
+import {colour} from '../kartta/network.js'
+
+export interface FinderPages {
+  g:Session
+  stage:FinderStage
+  page:HTMLElement
+  screen:HTMLElement
+  map:CityMap
+  live:boolean
+  update:()=>void
+  app:{playing:boolean;start:(options:StartOptions)=>Promise<unknown>}
+}
+
+const esc=(s:unknown)=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const direction=(d:FinderDirection)=>d.line+' → '+d.destination
+const title=(row:Selection)=>row.entry?'Tram '+row.number+' → '+row.dir.destination:row.name
+const subtitle=(row:SearchRow)=>row.entry?(row.entry.stop>=0?'At ':'Next · ')+row.stop.name:
+  [row.code,row.name_sv,row.platform&&'Platform '+row.platform].filter(Boolean).join(' · ')
+
+export class Finder{
+  readonly pages:FinderPages
+  readonly g:Session
+  readonly directions:FinderDirection[]
+  readonly stops:StopRow[]
+  cars:VehicleRow[]=[]
+  selected:Selection|null=null
+  previous:(Pin & {name:string})|null=null
+  filter:FinderDirection|null=null
+  constructor(pages:FinderPages){
+    this.pages=pages
+    this.g=pages.g
+    this.directions=catalogue(pages.stage)
+    this.stops=this.directions.flatMap(d=>d.stops)
+  }
+  open(header:string){
+    const {page,map,screen}=this.pages,g=this.g
+    this.selected=null
+    this.cars=vehicles(this.directions,g)
+    page.innerHTML=header+`
+      <div id="route-bar"></div><div class="finder-tools">
+        <div class="drop"><input type="search" id="find-place" autocomplete="off" aria-label="Find a stop or tram" placeholder="Stop, code, line or tram"></div>
+          <div class="drop"><select id="find-kind" aria-label="Result type">
+            <option value="">All</option><option value="stop">Stops</option><option value="tram">Trams</option>
+          </select>${icon('down')}</div>
+        <div class="finder-links">
+          <button id="find-me">${icon('pin')}<span id="here"></span></button>
+          ${this.previous?'<button id="find-return">'+icon('reset')+'Previous location</button>':''}
+        </div>
+      </div>
+      <div class="scroll" id="find-list"></div>
+      <div id="stop-lines"></div>
+      <footer id="find-detail" aria-live="polite"></footer>`
+    screen.className='mapped'
+    requireNode('atlas').hidden=false
+    if(matchMedia('(pointer:coarse)').matches){
+      const toggle=document.createElement('button')
+      toggle.id='map-sheet'
+      toggle.setAttribute('aria-controls','route-bar find-list')
+      const expand=(open:boolean)=>{
+        screen.classList.toggle('folded',!open)
+        toggle.setAttribute('aria-expanded',String(open))
+        toggle.innerHTML=(open?'More map':'Find a stop')+icon('down')
+      }
+      toggle.onclick=()=>expand(screen.classList.contains('folded'))
+      const heading=page.querySelector('header')
+      if(!heading)throw Error('Missing map header')
+      heading.append(toggle)
+      expand(true)
+    }
+    const input=requireNode('find-place',HTMLInputElement)
+    this.filter=null
+    this.bar(this.directions.find(d=>d.key===g.key))
+    input.oninput=()=>this.list()
+    input.onkeydown=e=>{
+      if(e.key==='Enter'&&!e.isComposing)requireNode('find-list').querySelector('button')?.click()
+    }
+    requireNode('find-kind',HTMLSelectElement).onchange=()=>this.list()
+    requireNode('find-me').onclick=()=>{
+      this.filter=null
+      this.bar(this.directions.find(d=>d.key===g.key))
+      map.show({key:g.key,frame:'local',point:g.pose})
+      this.list()
+    }
+    const previous=this.previous
+    if(previous)requireNode('find-return').onclick=()=>this.pick(previous)
+    map.show({key:g.key,frame:'local',point:g.pose})
+    this.list()
+    this.pages.update()
+  }
+  bar(current:FinderDirection|null|undefined){
+    lineBar(requireNode('route-bar'),this.directions,current??null,d=>{
+      this.filter=d
+      this.bar(d)
+      this.pages.map.line(d?.line??'all',d?.key)
+      this.list()
+      requireNode('find-dir').focus({preventScroll:true})
+    },true)
+  }
+  list(){
+    this.selected=null
+    const kind=requireNode('find-kind',HTMLSelectElement).value
+    const rows=search(kind==='tram'?this.cars:kind==='stop'?this.stops:[...this.cars,...this.stops],
+      requireNode('find-place',HTMLInputElement).value,this.filter?.key,this.g.pose)
+    const list=requireNode('find-list')
+    list.replaceChildren()
+    list.scrollTop=0
+    this.pages.map.mark(null)
+    requireNode('stop-lines').replaceChildren()
+    requireNode('find-detail').innerHTML='<p>Walking is available on safe ground in the detailed city.</p>'
+    if(!rows.length)list.textContent='No matches. Try another direction or a stop code.'
+    let last:string|undefined
+    for(const row of rows){
+      const group=row.entry?'Trams in service':'Stops'
+      if(group!==last){
+        const label=document.createElement('h3')
+        label.textContent=last=group
+        list.append(label)
+      }
+      const b=document.createElement('button')
+      b.className='find-row'
+      b.dataset.id=row.entry?.run.uid??row.code
+      b.innerHTML=`<span class="line-no" style="background:${colour(row.dir.line)}">${esc(row.dir.line)}</span>
+        <span><strong>${esc(title(row))}</strong><small>${esc(subtitle(row))}</small></span>
+        ${row.entry?icon('drive'):row.covered?icon('walk'):'<small>Map only</small>'}`
+      b.onclick=()=>this.pick(row,b)
+      list.append(b)
+    }
+  }
+  tap(p:MapSelection|{entry:ActiveRun}){
+    if('entry' in p){
+      const car=this.cars.find(c=>c.entry===p.entry)
+      if(car)this.pick(car)
+      return
+    }
+    const row=this.stops.find(s=>s.dir.key===p.key&&s.index===p.index)
+    this.pick(row??{...p,name:'Map pin'})
+  }
+  async pick(row:Selection,button?:HTMLButtonElement){
+    const {map}=this.pages,g=this.g,detail=requireNode('find-detail')
+    this.selected=row
+    requireNode('find-place',HTMLInputElement).blur()
+    requireNode('find-list').querySelector('[aria-pressed]')?.removeAttribute('aria-pressed')
+    const id=row.entry?.run.uid??row.code
+    if(id)button??=Array.from(requireNode('find-list').querySelectorAll('button')).find(b=>b.dataset.id===id)
+    button?.setAttribute('aria-pressed','true')
+    button?.scrollIntoView({block:'nearest'})
+    if(row.dir)this.bar(row.dir)
+    map.mark(row)
+    const label=row.entry?'Board tram '+row.number:'Walk here'
+    detail.innerHTML='<strong>'+esc(title(row))+'</strong><p></p><button class="confirm" disabled>'+label+icon('arrow')+'</button>'
+    const status=detail.querySelector('p'),go=detail.querySelector('button')
+    if(!status||!go)throw Error("Missing map detail controls")
+    const shared=row.code?connections(this.directions,row,d=>{
+      this.filter=d
+      this.bar(d)
+      this.list()
+      const stop=d.stops.find(s=>s.code===row.code)
+      if(stop)this.pick(stop)
+      requireNode('find-dir').focus({preventScroll:true})
+    }):null
+    requireNode('stop-lines').replaceChildren(...(shared?[shared]:[]))
+    status.textContent='Checking the ground…'
+    let point:Awaited<ReturnType<typeof landing>>=null
+    if(!row.entry){
+      try{point=await landing(row,g)}
+      catch{status.textContent='City data unavailable. Try again.';go.hidden=true;return}
+      if(!point){
+        status.textContent='Map only · No safe walking spot here'
+        go.hidden=true
+        return
+      }
+    }
+    status.textContent=row.entry?subtitle(row):row.code?row.code+' · '+direction(row.dir):'On foot · '+clock(g.clock)
+    go.disabled=false
+    go.onclick=async()=>{
+      if(this.selected!==row||!this.pages.live)return
+      const save=g.save()
+      const options:StartOptions|null=row.entry?rideOptions(g,row):{mode:'walk',key:row.dir?.ride?row.dir.key:row.key??g.key,
+        point,time:g.clock,meters:g.meters,parked:save?.parked,displaced:save?.parked?save.displaced:null}
+      if(!options){status.textContent='This service is no longer available.';go.disabled=true;return}
+      const previous={...g.pose,key:g.key,name:'Previous location'}
+      await this.pages.app.start(options)
+      if(this.pages.app.playing)this.previous=previous
+    }
+  }
+}

@@ -1,0 +1,304 @@
+import type {Pose} from '../core/route.js'
+import type {ActiveRun} from '../core/service.js'
+import type {Hit,StopNode} from './lettering.js'
+import {checkRoutes,networkFrom,context as canvasContext,type XY,type Projection,type Span,type Location,type MapStop,type MapData,type MapRoute} from './data.js'
+import {clamp} from '../core/route.js'
+import {atlas} from './atlas.js'
+import {gestures,controls} from './input.js'
+import {linePath,stroke,networkLayer,colour,clean} from './network.js'
+import {lettering,dot} from './lettering.js'
+
+export interface MapSelection extends Location {key?:string; index?:number}
+export interface StopSelection extends Location {key:string; index:number}
+export interface MapOptions extends MapData {
+  onPick?:(point:Location)=>void
+  onStop?:(point:StopSelection)=>void
+  onTram?:(entry:ActiveRun)=>void
+}
+export interface MapShow {
+  key?:string; point?:Location|null; frame?:'local'|'line'|'keep'; selection?:MapSelection|null
+}
+export interface MapState {
+  key?:string; live?:boolean; clock?:number
+  player?:Pick<Pose,'x'|'z'|'tx'|'tz'>|null
+  traffic?:readonly ActiveRun[]
+}
+export interface MapMark extends Location {dir?:{key:string;line:string}; entry?:ActiveRun}
+interface Train {x:number;y:number;p:Pose;t:ActiveRun}
+export type CityMap=ReturnType<typeof createMap>
+
+const ink='#102e32',paper='#fffdf6',gold='#ffcd4c'
+
+function scale(c:CanvasRenderingContext2D,{k,h}:Projection){
+  const base=10**Math.floor(Math.log10(92/k))
+  const metres=([5,2,1].find(i=>i*base*k<=92)??1)*base
+  c.save();c.translate(16,h-30)
+  c.font='600 12px Finlandica,sans-serif';c.textAlign='left'
+  for(const halo of [true,false]){
+    const label=metres>=1000?metres/1000+' km':metres+' m'
+    c.lineWidth=3;c.strokeStyle=paper;c.fillStyle=ink
+    const text=halo?'strokeText':'fillText'
+    c[text](label,0,-8)
+
+    linePath(c,[[0,-3],[0,0],[metres*k,0],[metres*k,-3]])
+    stroke(c,halo?paper:ink,halo?4:1.6)
+  }
+  c.restore()
+}
+
+function train(c:CanvasRenderingContext2D,x:number,y:number,p:Pose,k:number){
+  c.save();c.translate(x,y);c.rotate(Math.atan2(p.tz,p.tx))
+  const w=clamp(34*k,13,94),h=clamp(3*k,7,10)
+  c.beginPath();c.roundRect(-w/2,-h/2,w,h,h/2)
+  stroke(c,paper,3);c.fillStyle=ink;c.fill()
+  c.beginPath();c.arc(w/2-h/2,0,h*.26,0,Math.PI*2);c.fillStyle=gold;c.fill()
+  c.restore()
+}
+
+function decks(c:CanvasRenderingContext2D,{screen,k}:Projection,spans:Span[]){
+  if(k<.32)return
+  for(const {points,left,right,kind} of spans){
+    if(kind==='passage')continue
+    const edge=(d:number)=>points.map(([x,,z,tx,tz])=>screen(x-tz*d,z+tx*d))
+    linePath(c,[...edge(-left),...edge(right).reverse()])
+    c.closePath();stroke(c,'#a4b7ae',2)
+    c.fillStyle='#fffcf4';c.fill()
+  }
+}
+
+export function createMap(container:HTMLElement,{meta,routes:compiled,network:raw,onPick,onStop,onTram}:MapOptions){
+  const network=networkFrom(raw)
+  checkRoutes(compiled)
+  const routes:Record<string,MapRoute>=compiled
+  const root=document.createElement('div')
+  root.style.cssText='position:absolute;inset:0;overflow:hidden;isolation:isolate;display:none;background:#f6f3eb;user-select:none;'
+  const makeCanvas=()=>{
+    const el=document.createElement('canvas')
+    el.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab'
+    root.append(el);return el
+  }
+  const base=makeCanvas(),live=makeCanvas(),c=canvasContext(base),g=canvasContext(live)
+  live.tabIndex=0;live.setAttribute('aria-label','Raitiolinjojen kartta')
+  const credit=document.createElement('a')
+  credit.href='./data.html'
+  credit.target='_blank'
+  credit.rel='noopener'
+  credit.style.cssText='position:absolute;left:13px;bottom:5px;color:#102e32;background:#fffdf6de;padding:2px 4px;border-radius:4px;font:600 12px Finlandica,sans-serif;text-decoration:none'
+  credit.textContent='© OpenStreetMap contributors · HSL'
+  credit.setAttribute('aria-label','OpenStreetMap, HSL and municipal sources, licences and data downloads')
+  root.append(credit)
+  container.append(root)
+  const lines=networkLayer(network)
+  let interactive=false,trains:Train[]=[],direction:string|null|undefined=null
+  let key=Object.keys(routes)[0],layer=routes[key].line,shown=false,disposed=false,fitted=true,moving=false,dirty=true,frame=0
+  let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,player:MapState["player"]=null
+  let traffic:readonly ActiveRun[]=[],selection:MapSelection|null=null,nodes:StopNode[]=[],hits:Hit[]=[]
+  const view={x:0,z:0,w:0,h:0,k:.1,dpr:1,screen}
+  const land=atlas(meta,()=>invalidate())
+  const input=gestures(live,view,interact,tap,fit)
+  controls(root,input.step,fit)
+  const observer=new ResizeObserver(resize)
+  observer.observe(container)
+  document.fonts.ready.then(()=>invalidate())
+  function screen(x:number,z:number):XY{
+    return [(x-view.x)*view.k+view.w/2,(z-view.z)*view.k+view.h/2]
+  }
+  function invalidate(map=true){
+    if(!shown||disposed)return
+    dirty||=map
+    if(!frame)frame=requestAnimationFrame(draw)
+  }
+  function interact(active=false){
+    fitted=false;moving=active
+    view.x=clamp(view.x,-12400,11200);view.z=clamp(view.z,-10200,4500)
+    invalidate()
+  }
+  function fit(){
+    input.stop();moving=false;fitted=true;pendingFocus=null
+    const {w,h}=view
+    if(!w||!h)return
+    const points=(!direction||direction===key)&&layer===routes[key].line?routes[key].stops.map(s=>[s.x,s.z]):
+      (direction?[network.routes[direction]]:Object.values(network.routes)).flatMap(r=>r.shape)
+    const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+    const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...zs),b=Math.max(...zs)
+    const margin=clamp(w*.104,32,146),extra=Math.max(0,76-margin)
+    view.k=Math.min((w-2*margin-extra)/(r-l),(h-Math.min(152,h*.4))/(b-t),4.5)
+    view.x=(l+r)/2+extra/(2*view.k);view.z=(t+b)/2
+    invalidate()
+  }
+  function resize(){
+    if(!shown)return
+    const w=root.clientWidth,h=root.clientHeight,dpr=Math.min(devicePixelRatio,2)
+    if(!w||!h||w===view.w&&h===view.h&&dpr===view.dpr)return
+    Object.assign(view,{w,h,dpr})
+    for(const canvas of [base,live]){
+      canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
+      const context=canvasContext(canvas)
+      context.scale(dpr,dpr);context.lineJoin=context.lineCap='round'
+    }
+    if(pendingFocus)focus(...pendingFocus)
+    else if(fitted)fit()
+    invalidate()
+  }
+  function focus(x:number,z:number,metres=900){
+    input.stop()
+    if(!view.w||!view.h){pendingFocus=[x,z,metres];return}
+    pendingFocus=null
+    view.x=x;view.z=z
+    view.k=clamp(Math.min(view.w,view.h)/metres,.015,4.5)
+    interact()
+  }
+  function tap(u:number,v:number){
+    if(dirty){cancelAnimationFrame(frame);draw()}
+    if(interactive){
+      const car=trains.map(({x,y,p,t})=>{
+        const along=(u-x)*p.tx+(v-y)*p.tz,across=(v-y)*p.tx-(u-x)*p.tz
+        return {t,d:Math.hypot(across,Math.max(0,Math.abs(along)-clamp(34*view.k,13,94)/2+4))}
+      }).sort((a,b)=>a.d-b.d)[0]
+      if(car?.d<13){onTram?.(car.t);return}
+    }
+    const nearest=nodes.map(n=>({n,d:Math.hypot(u-n.u,v-n.v)})).sort((a,b)=>a.d-b.d)[0]
+    const hit=hits.find(({r})=>u>=r[0]&&u<=r[2]&&v>=r[1]&&v<=r[3])
+    const n=nearest?.d<12?nearest.n:hit?.n||(nearest?.d<19?nearest.n:null)
+    if(n){
+      const stop={key:n.key,index:n.index,x:n.x,z:n.z}
+      selection=stop;onStop?.({...stop})
+    }else{
+      const x=view.x+(u-view.w/2)/view.k,z=view.z+(v-view.h/2)/view.k
+      if(!interactive&&!land.contains(x,z))return
+      selection={x,z};onPick?.({...selection})
+    }
+    invalidate(false)
+  }
+  function paint(){
+    const {w,h,k}=view
+    land.paint(c,view,moving)
+    const labels=lettering(c,view,[[0,h-59,154,h],[w-62,h-151,w,h]])
+    const route=routes[key],playable=!direction||direction===key,line=playable?route.line:layer
+    const ref=(direction&&network.routes[direction])||lines.get(line)[0]
+    const stopKey=playable?key:direction??key
+    let paths:XY[][],stops:MapStop[]
+    if(playable){
+      const step=Math.max(1,Math.floor(4/k/route.step)),points:XY[]=[]
+      for(let i=Math.ceil(route.first/route.step);i<=route.last/route.step;i+=step){
+        const [x,,z]=route.points[i];points.push(screen(x,z))
+      }
+      const last=route.pose(route.last)
+      points.push(screen(last.x,last.z))
+      paths=[points];stops=route.stops
+    }else{
+      paths=[ref.shape.map(p=>screen(...p))]
+      stops=ref.stops.map(([code,name,x,z])=>({code,name,x,z}))
+    }
+    decks(c,view,route.bridgeRanges)
+    const others=layer==='all'?lines.overview(c,view,line):[]
+    const width=clamp(w*.005,4,7)
+    for(const points of paths){
+      labels.reserve(points)
+      linePath(c,points);stroke(c,paper,width+4);stroke(c,colour(line),width)
+    }
+    const visible:StopNode[]=[]
+    stops.forEach(({x,z,name},index)=>{
+      const [u,v]=screen(x,z),end=!index||index===stops.length-1
+      if(u< -8||u>w+8||v< -8||v>h+8)return
+      const priority=end?5:name.startsWith('Hakaniemi')||name==='Korkeasaari'?3:1
+      visible.push({key:stopKey,x,z,u,v,index,end,name:clean(name),priority})
+    })
+    nodes=playable||interactive?visible:[]
+    if(player)labels.protect(...screen(player.x,player.z),18)
+    if(selection?.x!=null)labels.protect(...screen(selection.x,selection.z),12)
+
+    labels.stops(visible,line,playable)
+    hits=playable||interactive?labels.hits:[]
+    badge=null
+    if(w>410||!playable){
+      const points=paths[0],mid=Math.floor(points.length/2)
+      for(let i=0;i<points.length;i+=Math.max(1,Math.floor(points.length/40))){
+        const p=points[(mid+i)%points.length]
+        if(labels.badge(line,...p)){badge=p;break}
+      }
+    }
+    for(const route of others){
+      for(let i=15;i<route.points.length;i+=26){
+        if(labels.badge(route.line,...route.points[i]))break
+      }
+    }
+    for(const route of others)labels.reserve(route.points)
+    labels.bridges(route.bridgeRanges)
+    labels.geography(land)
+    scale(c,view)
+  }
+  function draw(){
+    frame=0
+    const {w,h,k}=view
+    if(!shown||!w||!h)return
+    if(player&&badge){
+      const [x,y]=screen(player.x,player.z)
+      if(Math.hypot(x-badge[0],y-badge[1])<30)dirty=true
+    }
+    if(dirty){paint();dirty=false}
+    g.clearRect(0,0,w,h)
+    const selected=selection?.index==null?selection:routes[selection.key||key]?.stops[selection.index]??selection
+    if(selected&&Number.isFinite(selected.x)){
+      const [x,y]=screen(selected.x,selected.z)
+      dot(g,x,y,13,'#ffcd4c55',ink,1.2);dot(g,x,y,8,gold,paper,2)
+      dot(g,x,y,3,ink)
+    }
+    const pos=player&&screen(player.x,player.z)
+    trains=[]
+    if(traffic.length){
+      for(const t of traffic){
+        if(!routes[t.key]||(direction?direction!==t.key:layer!=='all'&&routes[t.key].line!==layer))continue
+        const p=routes[t.key].pose(t.s),[x,y]=screen(p.x,p.z)
+        if(pos&&Math.hypot(pos[0]-x,pos[1]-y)<20)continue
+        if(!interactive&&badge&&Math.hypot(x-badge[0],y-badge[1])<24)continue
+        if(!interactive&&k<.4&&nodes.some(n=>Math.hypot(n.u-x,n.v-y)<12))continue
+        trains.push({x,y,p,t})
+        train(g,x,y,p,k)
+      }
+    }
+    if(pos&&player){
+      g.save();g.translate(...pos);g.rotate(Math.atan2(player.tx,-player.tz))
+      dot(g,0,0,21,'#00705525');dot(g,0,0,14,ink,paper,2)
+      linePath(g,[[0,-10],[7,8],[0,5],[-7,8]])
+      g.closePath();g.fillStyle=gold;g.fill();g.restore()
+    }
+  }
+  function show({key:id=key,point,frame:mode='line',selection:sel=null}:MapShow={}){
+    if(disposed)return
+    if(id!==key){direction=null;layer=routes[id].line}
+    shown=true;root.style.display='block';key=id;selection=sel
+    if(mode!=='keep'){direction=null;layer=routes[key].line;pendingFocus=null}
+    resize()
+    if(mode==='local'&&point)focus(point.x,point.z)
+    else if(mode!=='keep')fit()
+    invalidate()
+  }
+  function hide(){
+    moving=false;shown=false;input.stop();cancelAnimationFrame(frame);frame=0;root.style.display='none'
+  }
+  function update(state:MapState){
+    interactive=!!state.live
+    const changed=!interactive&&state.key!=null&&key!==state.key
+    if(changed&&state.key!=null){key=state.key;layer=routes[key].line;direction=null}
+    player=state.player??null;traffic=state.traffic??[]
+    invalidate(changed)
+  }
+  function destroy(){hide();disposed=true;observer.disconnect();land.close();root.remove()}
+  function line(id:string,dir?:string){
+    direction=dir
+    if(dir&&routes[dir])key=dir
+    layer=id;fit()
+  }
+  function mark(row:MapMark|null){
+    selection=row&&{x:row.x,z:row.z}
+    if(row?.dir){
+      direction=row.dir.key
+      layer=row.dir.line
+      if(routes[direction])key=direction
+    }
+    if(row)focus(row.x,row.z,row.entry?460:650)
+    invalidate()
+  }
+  return {show,hide,update,focus,fit,resize,destroy,line,mark}
+}

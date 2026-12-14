@@ -1,8 +1,24 @@
 # Hetki
 
-Seven local encounters are visible from the platforms, passing trams and nearby streets. The preschool group near the zoo responds to the tram bell.
+Ten local encounters are visible from the platforms, passing trams and nearby streets in this build. The preschool group near the zoo responds to the tram bell.
 
 At Rautatientori, three people point the way for a traveller laden with suitcases. At Korkeasaari, a preschool group waves on one side and autumn evening visitors wear blinking cat ears on the other. At Yliskylä a child shows off a miniature tram alongside a grandparent. These are platform performances. They do not board vehicles, play dialogue or alter the timetable.
+
+## Lines 2 and 3
+
+The three new scenes are local to this branch. Look out of a side window on the way in or as the tram leaves. All three are visible between 09:00 and 20:00 in any season. There is no prompt or bell action.
+
+| Stop | Hours | Offset from stop centre | What to look for |
+| --- | --- | --- | --- |
+| Olympiaterminaali H0435 | 07–22 | −9.4 m | Three travellers roll their bright cases along the pavement behind the platform. Each puts the case upright, turns and follows the new leader. Look right on the 3 arriving or the 2 departing, left from the other berth. |
+| Karhupuisto H0255 | 09–21 | −18.5 m | A buyer tries to keep an orange fringed floor lamp upright. Look towards the park on the right going to Kuusitie or left going to Olympia. |
+| Messukeskus H0614 | 08–20 | +7.32 m | Two visitors with exhibitor badges tip matching oversized poster tubes by the end of the shelter, on the right on both legs of line 2. |
+
+[The choreography](../src/hetki/etela.ts) reuses the people, luggage and instancing kit. Each stop owns one cast, even when two routes use the berth. At Olympia the procession waits for the pavement tile. The feet and suitcase wheels sample the slope separately. A blocked or missing surface suppresses the traveller. Elsewhere the figures stay on their registered platforms. Passing players and nearby pedestrians take priority.
+
+Run `npm run build`, then `node --test --test-concurrency=1 tests/hetki*.test.mjs`. With the ten-direction city the tests sample a ten-second rush-hour cycle at 15 Hz, checking the intact cast and the clearance of the rendered geometry from the boarding edge. The camera check is `.venv/bin/python qa/hetki.py`. It uses the touch preset at 844 × 390, takes eight 15 Hz steps per view and saves 19 images under `.local/captures/hetki/mobile/`. The comparison frame hides just the encounter to detect obscured views. Add `--desktop` for the desktop preset. Pass shot names to repeat individual views.
+
+The local mobile run used Chromium and ANGLE Metal on an M1 Max. Olympia, Karhupuisto and Messukeskus used 52, 11 and 24 instances in 10, 7 and 8 visible batches respectively. The cab wiper and corner pillars briefly mask parts of the scenes. The clearest moving views were `port-in3`, `lamp-seat0` and `show-out`. The higher platform edge hides the bottoms of some wheels from a seated passenger. Check `port-walk` for the pavement. The mobile captures preceded a centimetre-scale caster height correction verified numerically. Physical phone performance is unverified.
 
 ## Line 13 towards Pasila
 

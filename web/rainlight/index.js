@@ -7,7 +7,8 @@ function probe(sky,camera){
   })
   const uniforms={
     rlViewer:{value:camera.position},rlImage:{value:target.texture},rlLive:{value:0},rlClip:{value:new T.Matrix4()},
-    rlHorizon:sky.u.horizon,rlTop:sky.u.skyTop,skyMid:sky.u.skyMid
+    rlHorizon:sky.u.horizon,rlTop:sky.u.skyTop,skyMid:sky.u.skyMid,
+    rlHigh:sky.u.high,rlNight:sky.u.night
   }
   return {target,uniforms,eye:new T.PerspectiveCamera(),last:-100}
 }
@@ -58,6 +59,7 @@ export function createRainlight(display,scene,camera,city,sky,fleet){
     sun.position.copy(sky.u.sunDir.value)
     sun.color.copy(sky.sun.color)
     sun.intensity=sky.sun.intensity
+    fill.position.copy(sky.fill.position)
     fill.color.copy(sky.fill.color)
     fill.groundColor.copy(sky.fill.groundColor)
     fill.intensity=sky.fill.intensity

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {campusSigns} from './signs.js'
 
 import {D,rise,top,point} from '../../core/vuorikatu.js'
 export {replacedIds} from '../../core/vuorikatu.js'
@@ -35,17 +36,6 @@ export function createYliopisto(){
     const s=ring(A),e=ring(B)
     for(let i=0;i<4;i++){const j=(i+1)%4;quad(s[i],s[j],e[j],e[i],c)}
     quad(...e,c)
-  }
-  function panel(u,v,y,w,h,angle,draw){
-    const cv=document.createElement('canvas')
-    cv.width=1024;cv.height=Math.round(1024*h/w)
-    draw(cv.getContext('2d'),cv.width,cv.height)
-    const map=new T.CanvasTexture(cv)
-    map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;textures.push(map)
-    const mat=new T.MeshBasicMaterial({map,side:T.DoubleSide})
-    const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat)
-    mesh.position.set(...point(u,y,v));mesh.rotation.y=Math.PI+angle+.05
-    group.add(mesh);lit.push(mat)
   }
   const metal=0x9ca5a5,iron=0x39464a,stone=0xaf887b,shadow=0x654e49
   const panes=[0x304350,0x243b48,0x506671,0x71909c,0x435762]
@@ -96,22 +86,9 @@ export function createYliopisto(){
   }
   for(let j=0;j<16;j++)slab(-2.44,5.26,4.88,.08,D+3.19+j*.095,D+3.236+j*.095,metal)
   slab(-2.62,4.65,5.24,.8,D+2.55,D+3.16,shadow)
-  panel(0,4.63,D+2.855,5.22,.61,0,(g,w,h)=>{
-    g.fillStyle='#e33018';g.fillRect(0,0,w,h)
-    g.fillStyle='#ecf0ea';g.fillRect(0,h*.59,w,h*.41)
-    g.fillStyle='#1456a1';g.fillRect(0,h*.59,85,h*.41);g.fillRect(w-60,h*.59,60,h*.41)
-    g.fillStyle='white';g.font='bold 45px sans-serif';g.fillText('M  Helsingin yliopisto    Helsingfors universitet',17,51,w-34)
-    g.font='bold 36px sans-serif';g.fillText('A',w-44,h-11);g.fillText('↕',30,h-10)
-  })
+  campusSigns(group,lit,textures)
   bar(point(-1.6,D,-2.55),point(-1.6,D+5.8,-2.55),.095,metal)
   slab(-2.16,-3.11,1.12,1.12,D+4.41,D+5.82,0xdf3511)
-  for(let i=0;i<4;i++){
-    const a=i*Math.PI/2
-    panel(-1.6-.564*Math.sin(a),-2.55-.564*Math.cos(a),D+5.11,1.12,1.38,a,(g,w,h)=>{
-      g.fillStyle='#ff3b0a';g.fillRect(0,0,w,h)
-      g.fillStyle='white';g.font='900 1100px sans-serif';g.textAlign='center';g.fillText('M',w/2,1010,900)
-    })
-  }
   slab(-8.66,.35,3.43,4,5.8,9.42,0x536750)
   slab(-8.8,.12,3.55,4.35,9.42,9.62,0x33433c)
   slab(-8.44,.28,2.03,.1,D+.68,8.8,0x283737)
