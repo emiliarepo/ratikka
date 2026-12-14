@@ -1,5 +1,18 @@
+import type { valmetSpec } from './spec.js';
+import type { CarSection } from '../tram/index.js';
+import type { Materials as TramMaterials } from '../tram/finishes.js';
 import * as T from 'three';
-import { batch } from '../tram/geometry.js';
+import { batch, type Batch } from '../tram/geometry.js';
+
+export type { CarSection };
+export type Materials = TramMaterials & {
+  rubber: T.MeshLambertMaterial;
+  instruments?: T.MeshBasicMaterial;
+};
+export type Move = (fraction: number) => void;
+type Door = typeof valmetSpec.doors[number];
+type Point = (u: number, y: number) => T.Vector3Tuple;
+
 export const green = 0x007245,
   yellow = 0xffd264,
   seal = 0x192528,
@@ -10,10 +23,13 @@ export const green = 0x007245,
 
 // Tile one opening with a painted surround and radiused rubber gasket.
 // u runs to the viewer's right when looking at the exterior.
-export function pane(b, point, width, bottom, top, low, margin = 0.05, r = 0.105, paint = yellow) {
+export function pane(
+  b: Batch, point: Point, width: number, bottom: number, top: number, low: boolean,
+  margin = 0.05, r = 0.105, paint = yellow,
+) {
   const w = width / 2;
-  const contour = (inset, radius) => {
-    const row = [];
+  const contour = (inset: number, radius: number) => {
+    const row: T.Vector3Tuple[] = [];
     for (const [x, y, a] of [
       [1, 1, 0],
       [-1, 1, 1],
@@ -47,7 +63,9 @@ export function pane(b, point, width, bottom, top, low, margin = 0.05, r = 0.105
   );
 }
 
-export function doors(section, d, b, materials, low, moves) {
+export function doors(
+  section: CarSection, d: Door, b: Batch, materials: Materials, low: boolean, moves: Move[],
+) {
   const { z, width, sill, kind } = d,
     plug = kind === 'plug',
     h = plug ? 2.54 : 2.67;
@@ -68,7 +86,7 @@ export function doors(section, d, b, materials, low, moves) {
     for (let i = 0; i < n / 2; i++) {
       const centre = z + t * (width / 2 - w * (i + 0.5));
       const g = low ? null : new T.Group(),
-        leaf = low ? b : batch(g, materials);
+        leaf = g ? batch(g, materials) : b;
       const x = low ? 1.146 : 0,
         p = low ? centre : 0;
       const base = plug ? 0.57 : 1.02;
@@ -76,7 +94,7 @@ export function doors(section, d, b, materials, low, moves) {
       leaf.box(seal, x, (h + sill) / 2, p + t * (w / 2 - 0.009), 0.023, h - sill, 0.018);
       if (!plug && i === 1) leaf.box(seal, x, (h + sill) / 2, p - t * (w / 2 - 0.016), 0.02, h - sill, 0.032);
       pane(leaf, (u, y) => [x, y, p - u], w, base, h, low, 0.049, 0.062);
-      if (low) continue;
+      if (!g) continue;
       if (!plug && i === 0)
         leaf.rod(steel, [0.016, sill + 0.04, (-t * w) / 2], [0.016, h - 0.03, (-t * w) / 2], 0.013);
       if (plug) leaf.box(seal, 0, 2.28, 0, 0.028, 0.034, w);
@@ -102,7 +120,10 @@ export function doors(section, d, b, materials, low, moves) {
   if (!low) b.box(yellow, 1.114, sill + 0.003, z, 0.059, 0.009, width);
 }
 
-export function wall(b, section, index, side, start, end, entries, materials, low, moves) {
+export function wall(
+  b: Batch, section: CarSection, index: number, side: number, start: number, end: number,
+  entries: readonly (Door | number)[], materials: Materials, low: boolean, moves: Move[],
+) {
   const mid = index === 1;
   let a = start;
   for (const entry of entries) {
@@ -118,9 +139,9 @@ export function wall(b, section, index, side, start, end, entries, materials, lo
     const base = mid && Math.abs(z) < 1.86 ? 0.27 : Math.abs(z) > 3.92 ? 0.61 : 0.535;
     const x = 1.15 * side;
     b.box(green, 1.118 * side, (sill + base) / 2, z, 0.064, sill - base, d);
-    const lift = (p) =>
+    const lift = (p: number) =>
       deep && Math.abs(z) > 1 ? (0.47 * (Math.abs(p) - Math.min(Math.abs(a), Math.abs(entry)))) / d : 0;
-    const point = (u, y) => {
+    const point: Point = (u, y) => {
       const p = z - side * u;
       return [x, y + (lift(p) * (3.015 - y)) / (3.015 - sill), p];
     };
@@ -161,26 +182,30 @@ export function wall(b, section, index, side, start, end, entries, materials, lo
 
 // Keep folding and plug leaves in two draws per section, including glazing.
 // Only rewrite the small dynamic vertex ranges while a door is moving.
-export function combineLeaves(section, materials, moves) {
+export function combineLeaves(section: CarSection, materials: Materials, moves: Move[]): Move {
   const leaves = section.group.children.filter((o) => o.name.endsWith('leaf'));
-  const writers = [];
-  for (const name of ['paint', 'glass']) {
+  const writers: (() => void)[] = [];
+  for (const name of ['paint', 'glass'] satisfies (keyof Materials)[]) {
     const geo = new T.BufferGeometry(),
-      indices = [];
-    const parts = leaves.map((g) => g.getObjectByName(name).geometry);
+      indices: number[] = [];
+    const parts = leaves.map((g): T.BufferGeometry => {
+      const mesh = g.getObjectByName(name);
+      if (!(mesh instanceof T.Mesh) || !(mesh.geometry instanceof T.BufferGeometry))
+        throw Error('Missing door mesh for ' + name);
+      return mesh.geometry;
+    });
     const count = parts.reduce((sum, p) => sum + p.attributes.position.count, 0);
     for (const key of ['position', 'normal', 'color', 'surfaceId']) {
       const source = parts[0].attributes[key];
       if (!source) continue;
-      const attr = new T.BufferAttribute(
-        new source.array.constructor(count * source.itemSize),
-        source.itemSize,
-      );
+      const ArrayType = source.array instanceof Uint8Array ? Uint8Array : Float32Array;
+      const attr = new T.BufferAttribute(new ArrayType(count * source.itemSize), source.itemSize);
       if (key === 'position' || key === 'normal') attr.setUsage(T.DynamicDrawUsage);
       geo.setAttribute(key, attr);
     }
     let base = 0;
     for (const p of parts) {
+      if (!p.index) throw Error('Expected indexed door geometry');
       for (const index of p.index.array) indices.push(index + base);
       for (const key of ['color', 'surfaceId']) {
         const attr = geo.attributes[key];
@@ -213,7 +238,7 @@ export function combineLeaves(section, materials, moves) {
     });
   }
   for (const g of leaves) g.removeFromParent();
-  let last;
+  let last: number | undefined;
   return (f) => {
     if (last === f) return;
     for (const move of moves) move(f);

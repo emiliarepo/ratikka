@@ -1,8 +1,9 @@
+import type { CarSection, Materials } from './panels.js';
 import * as T from 'three';
-import { batch } from '../tram/geometry.js';
+import { batch, type Batch } from '../tram/geometry.js';
 import { dark, seal, steel } from './panels.js';
 
-export function truck(parent, materials, z, low) {
+export function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {
   const g = new T.Group(),
     b = batch(g, materials);
   g.name = 'Bogie';
@@ -33,7 +34,7 @@ export function truck(parent, materials, z, low) {
   return g;
 }
 
-export function roof(b, index, a, c, low) {
+export function roof(b: Batch, index: number, a: number, c: number, low: boolean) {
   const z = (a + c) * 0.5,
     d = c - a;
   b.box(0xc5c2ae, 0, 3.193, z, 2.208, 0.171, d);
@@ -59,9 +60,9 @@ export function roof(b, index, a, c, low) {
   }
 }
 
-export function joint(a, b, materials, low) {
+export function joint(a: CarSection, b: CarSection, materials: Materials, low: boolean) {
   const n = low ? 2 : 16;
-  const profile = [
+  const profile: (T.Vector2Tuple | null)[] = [
     [-1.077, 0.59],
     [-1.077, 3.087],
     [-0.966, 3.2],
@@ -83,8 +84,8 @@ export function joint(a, b, materials, low) {
     );
   const m = profile.length,
     geo = new T.BufferGeometry(),
-    indices = [],
-    colors = [];
+    indices: number[] = [],
+    colors: number[] = [];
   const xyz = new T.BufferAttribute(new Float32Array((n + 1) * m * 3), 3).setUsage(T.DynamicDrawUsage);
   for (let i = 0; i <= n; i++)
     for (let j = 0; j < m; j++) {
@@ -112,8 +113,9 @@ export function joint(a, b, materials, low) {
     previous.copy(matrix);
     for (let i = 0; i <= n; i++)
       for (let j = 0; j < m; j++) {
-        if (!profile[j]) continue;
-        const [x, y] = profile[j],
+        const point = profile[j];
+        if (!point) continue;
+        const [x, y] = point,
           r = i % 2 && j < 7 ? 0.044 : 0;
         v.set(x + Math.sign(x) * r, y + (y > 3 ? r : 0), a.length / 2 - 0.304);
         w.set(v.x, v.y, -b.length / 2 + 0.304).applyMatrix4(matrix);

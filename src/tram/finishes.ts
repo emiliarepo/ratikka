@@ -1,32 +1,45 @@
 import * as THREE from 'three';
+import { finite, record as isRecord } from '../core/rc.js';
+import type { Palette } from './livery.js';
+
+export type Materials = ReturnType<typeof finishes>['materials'];
+export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: number];
 
 // Only load a supplied original. Neither the mark nor the identity guide is
 // part of the repository. No replacement glyphs are drawn in an unbranded build.
-let operator = null;
+let operator: { width: number; height: number; outline: Path2D } | null = null;
 export async function loadOperatorMark(url = new URL('../city/vehicle-mark.json', import.meta.url)) {
   const request = await fetch(url);
   if (!request.ok) return false;
-  const record = await request.json();
+  const record: unknown = await request.json();
   if (record === null) return false;
+  if (!isRecord(record)) throw Error('Invalid vehicle decal');
   const { width, height, path } = record;
+  if (!finite(width) || width <= 0 || !finite(height) || height <= 0 ||
+      typeof path !== 'string' || !path.trim())
+    throw Error('Invalid vehicle decal');
   if (Math.abs(width / height - 2.6834) > 0.002) throw Error('Invalid vehicle decal proportions');
   operator = { width, height, outline: new Path2D(path) };
   return true;
 }
 
 // The same generated atlas supplies destination blinds, fleet markings, and cab instruments.
-export function finishes(line, destination, fleetNumber, low, palette) {
+export function finishes(
+  line: string, destination: string, fleetNumber: number, low: boolean, palette: Pick<Palette, 'mark'>,
+) {
   const canvas = document.createElement('canvas');
   canvas.width = low ? 512 : 1024;
   canvas.height = low ? 256 : 512;
-  const c = canvas.getContext('2d');
+  const context = canvas.getContext('2d');
+  if (!context) throw Error('Cannot draw tram markings without a 2D context');
+  const c = context;
   if (low) c.scale(0.5, 0.5);
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  const text = (s, x, y, px, w, color = 'white') => {
+  const text = (s: string | number, x: number, y: number, px: number, w: number, color = 'white') => {
     c.fillStyle = color;
     c.font = 'bold ' + px + 'px Arial, sans-serif';
-    c.fillText(s, x, y, w);
+    c.fillText(String(s), x, y, w);
   };
   const ink = '#133048';
   text(fleetNumber, 172, 270, 142, 320, ink);
@@ -44,7 +57,7 @@ export function finishes(line, destination, fleetNumber, low, palette) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
-  function setService(line, destination) {
+  function setService(line: string, destination: string) {
     c.fillStyle = '#080e14';
     c.fillRect(0, 0, 1024, 176);
     text(line, 133, 91, 157, 225, '#fff5d9');
@@ -58,9 +71,10 @@ export function finishes(line, destination, fleetNumber, low, palette) {
     map.needsUpdate = true;
   }
   setService(line, destination);
-  const opts = { side: THREE.DoubleSide, vertexColors: true };
+  const opts = { side: THREE.DoubleSide, vertexColors: true } satisfies THREE.MaterialParameters;
   const paint = new THREE.MeshPhongMaterial({ ...opts, shininess: 47, specular: 0x25292e });
-  const basic = (options = {}) => new THREE.MeshBasicMaterial({ ...opts, toneMapped: false, ...options });
+  const basic = (options: THREE.MeshBasicMaterialParameters = {}) =>
+    new THREE.MeshBasicMaterial({ ...opts, toneMapped: false, ...options });
   const glass = new THREE.MeshPhongMaterial({
     ...opts,
     transparent: true,
@@ -190,6 +204,6 @@ export function finishes(line, destination, fleetNumber, low, palette) {
   if (low) materials.glass = paint;
   return { materials, daylight, map, setService };
 }
-export const sign = [0, 0.658, 1, 1],
-  fleet = [0.01, 0.31, 0.33, 0.64],
-  inside = [0, 0, 1, 0.25];
+export const sign: AtlasRegion = [0, 0.658, 1, 1],
+  fleet: AtlasRegion = [0.01, 0.31, 0.33, 0.64],
+  inside: AtlasRegion = [0, 0, 1, 0.25];

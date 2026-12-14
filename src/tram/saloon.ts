@@ -1,10 +1,16 @@
+import type { Vector2Tuple, Vector3Tuple } from 'three';
+import type { Row, Opening } from '../interior/layout.js';
+import type { Batch } from './geometry.js';
 import { inside } from './finishes.js';
 
 const alloy = 0xb3c2ca,
   trim = 0x46525c,
   shell = 0xd4dcdd,
   ochre = 0xe29b38;
-export function saloon({ box, rod, strip, grid, surface }, a, b, rows, openings, classic) {
+export function saloon(
+  { box, rod, strip, grid, surface }: Batch, a: number, b: number,
+  rows: Record<number, Row[]>, openings: Record<number, Opening[]>, classic: boolean,
+) {
   const seat = classic ? 0x337894 : ochre;
   const z = (a + b) / 2,
     d = b - a;
@@ -81,7 +87,10 @@ export function saloon({ box, rod, strip, grid, surface }, a, b, rows, openings,
           [-0.93, 0.88],
           [-0.7, 1],
         ];
-        function pad(color, levels, cup, base = 0.192) {
+        function pad(
+          color: number, levels: [y: number, width: number, offset: number, depth: number, shade: number][],
+          cup: number, base = 0.192,
+        ) {
           grid(
             color,
             contour.length,
@@ -162,8 +171,8 @@ export function saloon({ box, rod, strip, grid, surface }, a, b, rows, openings,
         );
       }
       surface(4);
-      const hand = (u, y) => [s * u, y, p + facing * (0.172 + 0.09 * (y - 0.74))];
-      const bends = [
+      const hand = (u: number, y: number): Vector3Tuple => [s * u, y, p + facing * (0.172 + 0.09 * (y - 0.74))];
+      const bends: Vector2Tuple[] = [
         [0.282, 0.734],
         [0.271, 1.38],
         [0.282, 1.436],

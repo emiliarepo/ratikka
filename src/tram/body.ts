@@ -1,8 +1,10 @@
-import {sectionLayout} from '../interior/layout.js'
+import { sectionLayout, type Seat, type Row, type Opening } from '../interior/layout.js';
+import type { CarSection } from './index.js';
+import type { Palette } from './livery.js';
 import * as THREE from 'three';
-import { batch } from './geometry.js';
+import { batch, type Batch } from './geometry.js';
 import { cab } from './cab.js';
-import { fleet, sign } from './finishes.js';
+import { fleet, sign, type Materials, type AtlasRegion } from './finishes.js';
 import { saloon } from './saloon.js';
 import { bogie, equipment, collector } from './running.js';
 
@@ -11,7 +13,17 @@ const dark = 0x101923,
   steel = 0x8e9ba2,
   metal = 0xb9c7ce;
 const sides = [-1, 1];
-function leaf(b, s, z, w, low) {
+
+export type BodySection = CarSection & { seats?: Seat[] };
+export interface DoorMotion {
+  g: THREE.Group;
+  s: number;
+  side: number;
+  t: number;
+  travel: number;
+}
+
+function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
   const { box, rod } = b;
   box(dark, s * 1.176, 0.482, z, 0.066, 0.235, w);
   box(dark, s * 1.176, 2.33, z, 0.066, 0.189, w);
@@ -41,7 +53,10 @@ function leaf(b, s, z, w, low) {
     box(metal, s * 1.174, 0.382, z, 0.074, 0.035, w);
   }
 }
-export function body(section, i, last, finishes, low, classic, doors, collectors, palette) {
+export function body(
+  section: BodySection, i: number, last: number, finishes: Materials,
+  low: boolean, classic: boolean, doors: DoorMotion[], collectors: ReturnType<typeof collector>[], palette: Palette,
+) {
   const rear = i === last,
     end = i === 0 || rear;
   const root = new THREE.Group();
@@ -55,8 +70,8 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
     h = -tip - 0.39;
   const mid = (a + h) / 2,
     d = h - a;
-  const openings = {},
-    rows = {};
+  const openings: Record<number, Opening[]> = {},
+    rows: Record<number, Row[]> = {};
   if (end) cab(b, tip, white, low, rear, classic);
   box(0x343f49, 0, 0.286, mid, 2.278, 0.135, d);
   box(dark, 0, 2.831, mid, 2.315, 0.25, d);
@@ -71,7 +86,7 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
     const layout = sectionLayout(i, last, tip, s, classic);
     openings[s] = layout.openings;
     rows[s] = layout.rows;
-    const side = (color, x, y, z, w, l, uv) =>
+    const side = (color: number, x: number, y: number, z: number, w: number, l: number, uv: AtlasRegion) =>
       strip(
         color,
         [
@@ -90,11 +105,11 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
     const radius = 1.395,
       cy = 1.53,
       centre = tip + 5.57;
-    const arc = (y) => centre - Math.sqrt(radius ** 2 - (y - cy) ** 2);
-    function band(start, stop, bottom, top, x0, x1, hue = paint) {
+    const arc = (y: number) => centre - Math.sqrt(radius ** 2 - (y - cy) ** 2);
+    function band(start: number, stop: number, bottom: number, top: number, x0: number, x1: number, hue = paint) {
       const split = end && start < arc(cy) && stop > centre;
       const steps = split ? (low ? 5 : 14) : 1;
-      function row(i) {
+      function row(i: number): THREE.Vector3Tuple[] {
         const f = i / steps,
           y = bottom + f * (top - bottom),
           x = s * (x0 + f * (x1 - x0));
@@ -121,7 +136,7 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
       box(dark, s * 1.173, 2.096, tip + 3.49, 0.056, 0.321, 1.19);
       side(0xffffff, 1.214, 1.948, tip + 3.49, 0.297, 1.16, sign);
     }
-    function wall(start, stop) {
+    function wall(start: number, stop: number) {
       const l = stop - start,
         z = (start + stop) / 2;
       if (l < 0.005) return;
@@ -163,7 +178,7 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
       }
     }
     let prev = a;
-    const tracks = {};
+    const tracks: Record<number, Batch> = {};
     for (const door of openings[s]) {
       const { z, width, single } = door;
       wall(prev, z - width / 2);
@@ -177,16 +192,16 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
           if (!tracks[key]) {
             const g = new THREE.Group();
             root.add(g);
-            tracks[key] = { g, b: batch(g, finishes) };
+            tracks[key] = batch(g, finishes);
             const side = rear ? -s : s;
             g.name = side === -1 ? 'left-leaf' : 'right-leaf';
             doors.push({ g, s, side, t, travel: w + 0.03 });
           }
-          leaf(tracks[key].b, s, p, w, low);
+          leaf(tracks[key], s, p, w, low);
         } else leaf(b, s, p, w, low);
       }
     }
-    Object.values(tracks).forEach((track) => track.b.finish());
+    Object.values(tracks).forEach((track) => track.finish());
     wall(prev, h);
     if (end) {
       if (!low) {
@@ -202,7 +217,7 @@ export function body(section, i, last, finishes, low, classic, doors, collectors
           : (y < 1.5 ? paint : y < 1.94 ? dots : white);
         const x = s * (y < 2.33 ? 1.198 : 1.213),
           z = arc(y);
-        const ring = Array.from({ length: low ? 9 : 13 }, (_, k) => {
+        const ring: THREE.Vector3Tuple[] = Array.from({ length: low ? 9 : 13 }, (_, k) => {
           const angle = (k * Math.PI) / (low ? 4 : 6);
           return [x, y + 0.028 * Math.cos(angle), z + 0.028 * Math.sin(angle)];
         });

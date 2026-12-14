@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { batch } from './geometry.js';
+import { batch, type Batch } from './geometry.js';
+import type { Materials } from './finishes.js';
 
 const steel = 0x697786,
   dark = 0x252f39,
   alloy = 0xbfcbd0;
-export function bogie({ box, rod, strip, surface }, z, low) {
+export function bogie({ box, rod, strip, surface }: Batch, z: number, low: boolean) {
   // Keep the 132.5 mm underside. The structural floor starts at 218.5 mm,
   // so the hidden top of the frame can stop below the passenger deck.
   box(dark, 0, 0.2375, z, 1.82, 0.21, 2.421);
@@ -25,7 +26,7 @@ export function bogie({ box, rod, strip, surface }, z, low) {
         [0.295, 0.458],
         [0.334, 0.359],
       ];
-      const edge = (x) => arch.map(([u, y]) => [s * x, y, p + u]);
+      const edge = (x: number): THREE.Vector3Tuple[] => arch.map(([u, y]) => [s * x, y, p + u]);
       strip(0x687782, edge(0.403), edge(0.624));
       for (const x of [0.403, 0.624]) {
         const side = edge(x);
@@ -45,7 +46,7 @@ export function bogie({ box, rod, strip, surface }, z, low) {
     box(dark, 0.73 * s, 0.114, z, 0.154, 0.118, 0.954);
   }
 }
-export function equipment({ box, rod }, a, b, low) {
+export function equipment({ box, rod }: Batch, a: number, b: number, low: boolean) {
   const z = (a + b) / 2,
     d = b - a;
   box(steel, 0, 3.015, z, 2.205, 0.34, d);
@@ -65,9 +66,9 @@ export function equipment({ box, rod }, a, b, low) {
     }
   }
 }
-export function collector(parent, materials, z, folded) {
-  const links = [];
-  const pole = (color, r) => {
+export function collector(parent: THREE.Group, materials: Materials, z: number, folded: boolean) {
+  const links: THREE.Group[] = [];
+  const pole = (color: number, r: number) => {
     const g = new THREE.Group(),
       b = batch(g, materials);
     b.rod(color, [0, 0, 0], [0, 1, 0], r);
@@ -92,8 +93,8 @@ export function collector(parent, materials, z, folded) {
   parent.add(carriage);
   const axis = new THREE.Vector3(0, 1, 0),
     v = new THREE.Vector3();
-  let last;
-  return (height) => {
+  let last: number | undefined;
+  return (height: number) => {
     if (folded) height = 3.96;
     if (last === height) return;
     last = height;

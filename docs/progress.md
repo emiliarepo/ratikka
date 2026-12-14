@@ -71,3 +71,7 @@ Rebuilt the [Sompasaari waterfront](sompa.md), [Verkkosaari streets](verkko.md) 
 ## 14 December 2026 · Northern encounters and street rails
 
 Added three [encounters](hetki.md) on line 13 and the [street rail finish](ura.md) for the existing corridors. The [route table](roadmap.md#regular-routes-and-scenery) distinguishes completed, locally built and lighter building coverage. The [event library](events.md) keeps the remaining ideas separate from the seven running scenes.
+
+## 14 December 2026 · Rolling stock in strict TypeScript
+
+Migrated both tram renderers, including the cab controls, running gear, saloon, glazing, materials and articulation. Removed six temporary declarations. The build, contract checks and 348 tests passed. Compared 56 rendered scene descriptions against the previous client at both detail levels, including the four vehicle finishes, animated gear and interior state.

@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { sign } from './finishes.js';
+import { sign, type AtlasRegion } from './finishes.js';
+import type { Batch, Finish } from './geometry.js';
+
+type Profile = number | ((t: number) => number);
 
 const dark = 0x101923,
   rubber = 0x080f16,
@@ -9,13 +12,13 @@ const sides = [-1, 1];
 
 export const desk = { height: 1.393, depth: 0.66, angle: 0.49, step: 0.39 };
 
-export function cab(b, tip, white, low, rear, classic) {
+export function cab(b: Batch, tip: number, white: number, low: boolean, rear: boolean, classic: boolean) {
   const { strip, box, rod } = b;
   const lamp = rear ? 'tail' : 'head';
   const n = low ? 12 : 40;
   // Shallow bowed face with a tight return to the straight side at the door.
   // Keep the pillar on a constant station as the screen leans aft.
-  function point(t, y, out = 0) {
+  function point(t: number, y: number, out = 0): THREE.Vector3Tuple {
     const u = Math.abs(t),
       face = Math.min(1, u / 0.65),
       turn = Math.max(0, (u - 0.65) / 0.35);
@@ -28,9 +31,12 @@ export function cab(b, tip, white, low, rear, classic) {
     const depth = z + (1.84 - z) * turn * (0.12 + 0.88 * turn);
     return [Math.sign(t) * (x + out * u), y, tip + depth - out * (1 - turn)];
   }
-  function panel(color, lo, hi, a = -1, z = 1, type = 'paint', out = 0, upperOut = out, uv) {
+  function panel(
+    color: number, lo: Profile, hi: Profile, a = -1, z = 1, type: Finish = 'paint',
+    out: Profile = 0, upperOut: Profile = out, uv?: AtlasRegion,
+  ) {
     const count = Math.max(2, Math.ceil(n * Math.abs(z - a)));
-    const row = (h, offset) =>
+    const row = (h: Profile, offset: Profile) =>
       Array.from({ length: count + 1 }, (_, i) => {
         const t = a + ((z - a) * i) / count;
         return point(
@@ -47,7 +53,7 @@ export function cab(b, tip, white, low, rear, classic) {
     }
     strip(color, lower, upper, type, uv);
   }
-  function cap(y, color) {
+  function cap(y: number, color: number) {
     const rim = Array.from({ length: n * 2 + 1 }, (_, i) => point(i / n - 1, y));
     strip(
       color,
@@ -59,7 +65,7 @@ export function cab(b, tip, white, low, rear, classic) {
   cap(0.17, rubber);
   cap(0.46, 0x3c4650);
   // Raised equipment cover sits inboard of the white roof shoulder.
-  function cover(y, scale, retreat) {
+  function cover(y: number, scale: number, retreat: number): THREE.Vector3Tuple[] {
     return Array.from({ length: 2 * n + 1 }, (_, i) => {
       const [x, , z] = point(i / n - 1, 3.305);
       return [x * scale, y, z + retreat * (tip + 1.84 - z)];
@@ -75,22 +81,22 @@ export function cab(b, tip, white, low, rear, classic) {
     top,
     top.map(() => [0, 3.455, tip + 1.84]),
   );
-  const smooth = (v) => {
+  const smooth = (v: number) => {
     const f = Math.max(0, Math.min(1, v));
     return f * f * (3 - 2 * f);
   };
-  const lip = (t) => 0.228 + 0.174 * smooth((t - 0.38) / 0.18);
-  const brow = (t) => 0.834 + 0.078 * smooth((t - 0.282) / 0.135) + 0.023 * t;
-  const sill = (t) => 0.746 + 0.034 * t;
+  const lip = (t: number) => 0.228 + 0.174 * smooth((t - 0.38) / 0.18);
+  const brow = (t: number) => 0.834 + 0.078 * smooth((t - 0.282) / 0.135) + 0.023 * t;
+  const sill = (t: number) => 0.746 + 0.034 * t;
   panel(rubber, 0.15, 0.19);
-  const crease = (t) => lip(t) + 0.019;
+  const crease = (t: number) => lip(t) + 0.019;
   panel(0x384554, 0.19, 0.221, -0.56, 0.56);
   panel(0xe0e7e8, 0.221, lip, -0.56, 0.56);
   panel(silver, lip, crease, -0.56, 0.56);
   panel(white, crease, 0.519, -0.56, 0.56);
   panel(rubber, 0.519, 0.543);
   // Bevels return into the recessed lamp band. Keep the recess flush at the seam.
-  const recess = (t) => -0.024 * (1 - smooth((t - 0.61) / 0.04));
+  const recess = (t: number) => -0.024 * (1 - smooth((t - 0.61) / 0.04));
   panel(steel, 0.543, (t) => sill(t) - 0.015, -0.65, 0.65);
   panel(0x546272, (t) => sill(t) - 0.015, sill, -0.65, 0.65, 'paint', 0, recess);
   panel(rubber, sill, brow, -0.65, 0.65, 'paint', recess);
@@ -101,7 +107,7 @@ export function cab(b, tip, white, low, rear, classic) {
   panel(0x304656, 1.345, 2.57, -0.65, 0.65, 'glass');
   panel(dark, 2.57, 3.015, -0.65, 0.65);
   panel(0xffffff, 2.624, 2.942, 0.515, -0.515, 'print', 0.009, 0.009, sign);
-  const crown = (t) => 3.19 - 0.44 * smooth((t - 0.84) / 0.16);
+  const crown = (t: number) => 3.19 - 0.44 * smooth((t - 0.84) / 0.16);
   panel(0x667587, 3.015, 3.19, -0.65, 0.65);
   panel(white, 3.19, 3.305);
   const lampZ = tip + 1.204;
@@ -122,7 +128,7 @@ export function cab(b, tip, white, low, rear, classic) {
     panel(dark, 2.57, 2.75, s * 0.714, s);
     panel(dark, 2.75, crown, s * 0.714, s);
     panel(white, crown, 3.19, s * 0.84, s);
-    const marker = (t) => 0.253 + 0.047 * smooth((t - 0.386) / 0.087);
+    const marker = (t: number) => 0.253 + 0.047 * smooth((t - 0.386) / 0.087);
     panel(dark, marker, (t) => marker(t) + 0.061, s * 0.328, s * 0.432, 'paint', 0.008);
     panel(
       0xf17a18,
@@ -138,7 +144,7 @@ export function cab(b, tip, white, low, rear, classic) {
       [0.506, 0.055],
       [0.598, 0.05],
     ]) {
-      const lens = (d) => {
+      const lens = (d: number) => {
         const p = point(t * s, 0.844 + 0.025 * t, recess(t));
         p[0] += s * t * 0.64 * d;
         p[2] -= d;
@@ -191,12 +197,13 @@ export function cab(b, tip, white, low, rear, classic) {
   box(0x36434d, 0, 0.882, tip + 0.8, 1.25, 0.613, 0.47);
   box(0x222e39, 0, 1.126, tip + 0.717, 1.59, 0.145, 0.63);
   // Coordinates on the raked desk, measured from the LCD surface.
-  const at = (x, y, d) => [
+  const at = (x: number, y: number, d: number): THREE.Vector3Tuple => [
     x,
     desk.height + y * Math.cos(desk.angle) + d * Math.sin(desk.angle),
     tip + desk.depth - y * Math.sin(desk.angle) + d * Math.cos(desk.angle),
   ];
-  const block = (color, x, y, d, w, h, z, type) => box(color, ...at(x, y, d), w, h, z, type, -desk.angle);
+  const block = (color: number, x: number, y: number, d: number, w: number, h: number, z: number, type?: Finish) =>
+    box(color, ...at(x, y, d), w, h, z, type, -desk.angle);
   // One continuous moulding, including the swept cheeks beneath the A pillars.
   // Each cross section runs from the windscreen seal to the driver's knees.
   const stations = [
@@ -253,7 +260,7 @@ export function cab(b, tip, white, low, rear, classic) {
   });
   block(0x20292e, 0, -0.116, 0.007, 1.55, 0.009, 0.012);
   // Raised radiused rims and a return down to the actual live LCD plane.
-  function bezel(cx, cy, w, h, steps, color) {
+  function bezel(cx: number, cy: number, w: number, h: number, steps: THREE.Vector3Tuple[], color: number) {
     grid(
       color,
       16,
@@ -328,7 +335,7 @@ export function cab(b, tip, white, low, rear, classic) {
         rod(0x1e272d, at(x, 0.05, 0), at(x, 0.05, 0.024), 0.022, 'paint', 16);
         rod(0x56616a, at(x, 0.05, 0.024), at(x, 0.05, 0.026), 0.019, 'paint', 16);
         const angle = (i - 1) * 0.63 * s;
-        const pointer = (r) => at(x + r * Math.sin(angle), 0.05 + r * Math.cos(angle), 0.028);
+        const pointer = (r: number) => at(x + r * Math.sin(angle), 0.05 + r * Math.cos(angle), 0.028);
         rod(rubber, pointer(-0.015), pointer(0.015), 0.006);
         rod(silver, pointer(0.003), pointer(0.017), 0.0025);
         for (let j = 0; j < 5; j++) {
@@ -424,7 +431,7 @@ export function cab(b, tip, white, low, rear, classic) {
 
 // Both pantographs share one dynamic mesh. Evaluate the bowed glass at
 // each strip edge so even the long blades stay against the raked surface.
-export function wipers(parent, tip) {
+export function wipers(parent: THREE.Group, tip: number) {
   const geometry = new THREE.BufferGeometry();
   const positions = new THREE.BufferAttribute(new Float32Array(2 * (2 * 7 + 4 + 8) * 2 * 3), 3);
   positions.setUsage(THREE.DynamicDrawUsage);
@@ -434,9 +441,9 @@ export function wipers(parent, tip) {
   mesh.name = 'Wipers';
   mesh.frustumCulled = false;
   parent.add(mesh);
-  const indices = [];
-  let previous;
-  function refresh(weather, time = 0) {
+  const indices: number[] = [];
+  let previous: number | undefined;
+  function refresh(weather?: string, time = 0) {
     const cycle = weather === 'rain' ? 1.65 : weather === 'snow' ? 2.55 : 0;
     const phase = cycle ? Math.min(1, (time % cycle) / 1.52) : 0;
     const angle = 0.245 + 1.275 * (1 - Math.cos(phase * 2 * Math.PI));
@@ -445,10 +452,10 @@ export function wipers(parent, tip) {
     const dx = 0.483 * Math.cos(angle),
       dy = 0.483 * Math.sin(angle);
     let i = 0;
-    function vertex(x, y, d) {
+    function vertex(x: number, y: number, d: number) {
       positions.setXYZ(i++, x, y, tip + 0.345 * (y - 0.97) + 0.221 * (x / 1.062) ** 2 - d);
     }
-    function strip(x, y, u, v, w, d, n) {
+    function strip(x: number, y: number, u: number, v: number, w: number, d: number, n: number) {
       const k = w / Math.hypot(u, v);
       for (let j = 0; j <= n; j++) {
         if (j && !geometry.index) indices.push(i - 2, i - 1, i, i, i - 1, i + 1);

@@ -6,7 +6,11 @@ export const finishesByFleet = Object.freeze({
   artic: { lower: 0x00855e, belt: 0xffcc48, ends: 0xffdc75, dots: 0x91c891, mark: 0xffffff },
 });
 
-export function fleetFor(line, variant = 'X54') {
+export type Livery = keyof typeof finishesByFleet;
+export type Palette = typeof finishesByFleet[Livery];
+export type Variant = 'Artic' | 'X54';
+
+export function fleetFor(line?: string | number, variant: Variant = 'X54'): Livery {
   if (variant === 'Artic') return 'artic';
   return /^15(?:[^0-9]|$)/.test(String(line)) ? 'jokeri' : 'city';
 }

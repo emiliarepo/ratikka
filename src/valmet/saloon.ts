@@ -1,12 +1,16 @@
+import type { Batch } from '../tram/geometry.js';
+import type { Vector3Tuple } from 'three';
 import { steel, dark, seal, yellow, lining } from './panels.js';
 import { inside } from '../tram/finishes.js';
 import { seats as layout } from './interior.js';
 import { valmetSpec } from './spec.js';
 
-function deck(b, x, z, w, d, y) {
+export type ValmetSeat = Omit<typeof layout[number], 'localZ'>;
+
+function deck(b: Batch, x: number, z: number, w: number, d: number, y: number) {
   b.box(0x454947, x, y - 0.057, z, w, 0.114, d);
 }
-export function floor(b, index, start, end) {
+export function floor(b: Batch, index: number, start: number, end: number) {
   b.surface(5);
   if (index === 1) {
     deck(b, 0, 0, 2.214, 3.06, 0.39);
@@ -50,14 +54,14 @@ export function floor(b, index, start, end) {
   b.surface(0);
 }
 
-export function saloon(b, index, start, end, seats) {
+export function saloon(b: Batch, index: number, start: number, end: number, seats: ValmetSeat[]) {
   const mid = index === 1;
   for (const {localZ, ...place} of layout) {
     if (place.section !== index) continue;
     const {x, facing, fold, floor:y} = place, z = localZ;
     seats.push({...place,z});
-    const p = (u, v, w) => (fold ? [x - w, y + v, z + u] : [x + u, y + v, z + w * facing]);
-    const block = (color, u, v, w, width, height, depth) =>
+    const p = (u: number, v: number, w: number): Vector3Tuple => (fold ? [x - w, y + v, z + u] : [x + u, y + v, z + w * facing]);
+    const block = (color: number, u: number, v: number, w: number, width: number, height: number, depth: number) =>
       b.box(color, ...p(u, v, w), fold ? depth : width, height, fold ? width : depth);
     b.surface(4);
     block(dark, 0, 0.24, 0.064, 0.089, 0.42, 0.094);

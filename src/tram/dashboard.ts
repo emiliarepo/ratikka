@@ -1,11 +1,14 @@
 import * as THREE from 'three';
+import type { VehicleState } from './index.js';
 import { desk } from './cab.js';
 
-export function dashboard(parent, tip, line, destination, fleetNumber) {
+export function dashboard(parent: THREE.Group, tip: number, line: string, destination: string, fleetNumber: number) {
   const panel = document.createElement('canvas');
   panel.width = 1200;
   panel.height = 224;
-  const c = panel.getContext('2d');
+  const context = panel.getContext('2d');
+  if (!context) throw Error('Cannot draw tram instruments without a 2D context');
+  const c = context;
   const map = new THREE.CanvasTexture(panel);
   map.colorSpace = THREE.SRGBColorSpace;
   // Keep the CanvasTexture mip chain for the oblique wing displays.
@@ -13,9 +16,9 @@ export function dashboard(parent, tip, line, destination, fleetNumber) {
   const material = new THREE.MeshBasicMaterial({ map, toneMapped: false });
   // Leave physical gaps between LCDs without extra draw calls.
   const geometry = new THREE.BufferGeometry(),
-    vertices = [],
-    uv = [],
-    indices = [];
+    vertices: number[] = [],
+    uv: number[] = [],
+    indices: number[] = [];
   for (let i = 0; i < 3; i++) {
     const x = (i - 1) * desk.step,
       j = i * 4;
@@ -38,17 +41,20 @@ export function dashboard(parent, tip, line, destination, fleetNumber) {
     muted = '#abbdc8',
     amber = '#ffc05c',
     ink = '#101a22';
-  const rect = (x, y, w, h, color) => {
+  const rect = (x: number, y: number, w: number, h: number, color: string | CanvasGradient) => {
     c.fillStyle = color;
     c.fillRect(x, y, w, h);
   };
-  function text(value, x, y, px, color = white, width = 380, align = 'left', mono = false) {
+  function text(
+    value: string | number, x: number, y: number, px: number, color = white,
+    width = 380, align: CanvasTextAlign = 'left', mono = false,
+  ) {
     c.font = 'bold ' + px + 'px ' + (mono ? 'Menlo, monospace' : 'Arial, sans-serif');
     c.fillStyle = color;
     c.textAlign = align;
-    c.fillText(value, x, y, width);
+    c.fillText(String(value), x, y, width);
   }
-  function ring(x, y, r, a, b, width, color) {
+  function ring(x: number, y: number, r: number, a: number, b: number, width: number, color: string) {
     c.beginPath();
     c.arc(x, y, r, a, b);
     c.strokeStyle = color;
@@ -58,14 +64,14 @@ export function dashboard(parent, tip, line, destination, fleetNumber) {
   const shade = c.createLinearGradient(0, 0, 0, 224);
   shade.addColorStop(0, '#243646');
   shade.addColorStop(1, '#0b1118');
-  let previous;
-  function refresh(speed, open, reverse, state) {
+  let previous: string | undefined;
+  function refresh(speed: number, open: number, reverse: boolean, state: VehicleState) {
     const { clock, limit, nextStop, distance, traction = 0, brake = 0, doorSide = 1, night = 0 } = state;
     const kph = Math.round(Math.abs(speed) * 3.6);
     const effort = Math.round(20 * (brake > 0 ? -brake : traction));
     const gap = Math.ceil(open * 6);
-    const metres = Number.isFinite(distance) ? Math.max(0, Math.round(distance)) : null;
-    const minute = Number.isFinite(clock) ? Math.floor(clock / 60) % 1440 : null;
+    const metres = distance !== undefined && Number.isFinite(distance) ? Math.max(0, Math.round(distance)) : null;
+    const minute = clock !== undefined && Number.isFinite(clock) ? Math.floor(clock / 60) % 1440 : null;
     material.color.setScalar(1 - 0.64 * night);
     const key = [state.line, state.destination, kph, effort, gap, open === 1, reverse, doorSide, minute, limit, nextStop, metres].join('|');
     if (key === previous) return;
@@ -78,7 +84,7 @@ export function dashboard(parent, tip, line, destination, fleetNumber) {
     text('SEURAAVA PYSÄKKI', 14, 98, 25, muted);
     text(nextStop || '—', 14, 151, 47, white, 372);
     rect(14, 167, 372, 2, '#597281');
-    const pad = (n) => String(n).padStart(2, '0');
+    const pad = (n: number) => String(n).padStart(2, '0');
     text(
       minute === null ? '--:--' : pad(Math.floor(minute / 60)) + ':' + pad(minute % 60),
       14,
@@ -93,8 +99,8 @@ export function dashboard(parent, tip, line, destination, fleetNumber) {
 
     const start = Math.PI * 0.93,
       span = Math.PI * 1.14;
-    const angle = (n) => start + span * Math.min(n / 80, 1);
-    const over = limit > 0 && kph > limit;
+    const angle = (n: number) => start + span * Math.min(n / 80, 1);
+    const over = limit !== undefined && limit > 0 && kph > limit;
     ring(552, 151, 126, start, start + span, 12, '#526776');
     if (kph) ring(552, 151, 126, start, angle(kph), 12, over ? amber : aqua);
     for (let n = 0; n <= 80; n += 5) {
@@ -107,7 +113,7 @@ export function dashboard(parent, tip, line, destination, fleetNumber) {
     }
     text(kph, 552, 159, 101, over ? amber : white, 172, 'center', true);
     text('km/h', 552, 201, 32, muted, 110, 'center');
-    if (limit > 0) {
+    if (limit !== undefined && limit > 0) {
       ring(744, 55, 39, 0, 2 * Math.PI, 9, '#fe6252');
       c.fillStyle = white;
       c.fill();
