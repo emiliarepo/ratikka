@@ -1,0 +1,219 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {readRC} from '../qa/ajot.mjs'
+import {routesFrom} from '../web/core/route.js'
+import {DutyTable,dutyRoutes} from '../web/core/duties.js'
+import {Session,isSessionSave} from '../web/core/session.js'
+import {supportsValmet} from '../web/core/stock.js'
+import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
+import {fitBridges,section} from '../web/bridges/index.js'
+import {createSharing} from '../web/sharing/index.js'
+import {valmetSections,boardingPoints} from '../web/valmet/spec.js'
+import {rideOptions} from '../web/finder/model.js'
+import * as V from '../web/valmet/interior.js'
+
+const keys=['13-0','13-1']
+test('line 13 requires right platforms and a forward loop at each end',()=>{
+  const routes=Object.fromEntries(keys.map(key=>[key,{line:'13',stops:[{side:1},{side:1}]}]))
+  const turns=Object.fromEntries(keys.map((key,i)=>[key,{to:keys[1-i],reverse:false}]))
+  assert.ok(keys.every(k=>supportsValmet(k,routes,turns)))
+  assert.equal(supportsValmet('12-0',routes,turns),false)
+  assert.equal(supportsValmet('13-0',routes),false)
+  turns['13-1'].reverse=true
+  assert.ok(keys.every(k=>!supportsValmet(k,routes,turns)))
+  turns['13-1'].reverse=false
+  routes['13-0'].stops[0].side=-1
+  assert.ok(keys.every(k=>!supportsValmet(k,routes,turns)))
+})
+
+const dir=fileURLToPath(new URL('../web/city/',import.meta.url))
+const paths=existsSync(dir+'paths.rc')&&readRC(dir,'paths')
+if(paths?.routes['13-1']){
+  paths.bridges=fitBridges(paths.bridges,paths.routes)
+  const routes=dutyRoutes(routesFrom(paths),paths.turns)
+  const table=new DutyTable(routes,readRC(dir,'timetable'),paths.turns)
+  table.sharing=createSharing(paths.sharing)
+  const ground=new Ground(JSON.parse(readFileSync(dir+'city.json')),paths,section)
+  const game=()=>new Session(routes,table,ground)
+  function save(g){
+    const copy=JSON.parse(JSON.stringify(g.save()))
+    assert.ok(isSessionSave(copy,routes),g.mode)
+    return copy
+  }
+  function restore(g){
+    const h=game()
+    h.start(save(g))
+    assert.equal(h.mode,g.mode)
+    assert.equal(h.stock,g.stock)
+    assert.equal(h.number,g.number)
+    assert.equal(h.seat,g.seat)
+    return h
+  }
+  const services=paths.routes['11-0']?[...keys,'11-0','11-1']:keys
+  for(const key of services){
+    const route=routes[key], opts={key,stock:'valmet',number:77,index:1,time:51420}
+    test(key+' • all five thresholds at every actual platform, including connector and departure berths',()=>{
+      for(const [index,stop] of route.stops.entries()){
+        const t={stop:index,s:stop.s,doors:1,doorSide:stop.side,speed:0}
+        const doors=V.portals(route,t),targets=boardingPoints(valmetSections(route,t.s))
+        assert.equal(doors.length,5)
+        for(const [i,d] of doors.entries()){
+          const p=d.point(2.1),cell=cellKey(p.x,p.z)
+          if(!ground.tiles.has(cell))ground.tiles.set(cell,hydrate(readRC(dir,'tiles/'+cell)))
+          const floor=ground.surface(p.x,p.z,d.y+d.sill)
+          const label=stop.code+' door '+(i+1)
+          assert.equal(floor.kind,'platform',label)
+          assert.ok(!floor.blocked,label)
+          const a=V.entrance(route,t,{...p,y:floor.y})
+          assert.equal(a.d.z,d.z,label)
+          const e=V.landing(route,t,ground,d.z)
+          assert.ok(e&&Math.abs(d.project(e).along-d.entryOffset)<.001,label)
+          const crowd=d.project(targets[i])
+          assert.ok(Math.abs(crowd.along)<d.width/2-.17,label)
+          assert.ok(Math.abs(crowd.out-1.35)<.001,label)
+          assert.ok(Math.abs(targets[i].height(1.2)-targets[i].y-(i===2?0:.55))<.001,label)
+        }
+      }
+    })
+    test(key+' • guarded drive and ride selection, save bounds and clearing stock',()=>{
+      const g=game()
+      for(const mode of ['drive','ride']){
+        g.start({...opts,mode,seat:67,number:638})
+        assert.equal(g.stock,'valmet')
+        assert.equal(g.number,109)
+        assert.ok(g.seat<49)
+        const valid=save(g)
+        for(const extra of [{number:638},{seat:49},{stock:'other'},{assignment:{uid:'',offset:0}}]){
+          assert.ok(!isSessionSave({...valid,...extra},routes))
+        }
+        if(mode==='drive')assert.ok(!isSessionSave({...valid,manual:{...valid.manual,flip:true}},routes))
+        g.start({...opts,key:'12-'+key.slice(-1),mode})
+        assert.equal(g.stock,'x54')
+        assert.ok(g.number>=638)
+        assert.equal(save(g).stock,undefined)
+        g.start({key,mode,time:opts.time})
+        assert.equal(g.stock,'x54')
+        assert.equal(g.interior.seats.length,68)
+      }
+    })
+    test(key+' • waiting for a later duty and boarding it clears the assignment',()=>{
+      const g=game()
+      g.start({...opts,mode:'ride',view:'aisle'})
+      const uid=g.controlled
+      g.rider=V.aisle(0,Math.PI/2)
+      assert.ok(g.alight())
+      assert.equal(g.boardable()?.uid,uid)
+      assert.equal(isSessionSave({...save(g),assignment:{uid:'',offset:0}},routes),false)
+      g.clock+=3
+      assert.ok(g.wait())
+      const next=g.boardable()
+      assert.ok(next&&next.uid!==uid)
+      assert.equal(next.stock,undefined)
+      assert.ok(g.board())
+      assert.equal(g.stock,'x54')
+      assert.equal(g.interior.seats.length,68)
+      assert.equal(save(g).assignment,undefined)
+    })
+    test(key+' • power limit follows rated watts per kg and survives a save',()=>{
+      const traces=['x54','valmet'].map(stock=>{
+        const g=game()
+        g.start({...opts,mode:'drive',stock})
+        for(let i=0;i<60*11;i++)g.advance(1/60,{power:1})
+        const copy=restore(g)
+        for(let i=0;i<60;i++){
+          g.advance(1/60,{power:1})
+          copy.advance(1/60,{power:1})
+        }
+        assert.ok(Math.abs(g.train.speed-copy.train.speed)<1e-8)
+        return g.train.speed
+      })
+      assert.ok(traces[1]>9&&traces[1]<traces[0])
+    })
+    for(const hz of [15,60]){
+      test(key+' • '+hz+' Hz park, restore, drive, reverse and forward loop',()=>{
+        let g=game()
+        g.start({...opts,mode:'drive'})
+        assert.equal(g.train.toggleDoors(),'opening')
+        for(let i=0;i<hz*2;i++)g.advance(1/hz,{power:1})
+        assert.equal(g.train.speed,0)
+        assert.ok(g.alight())
+        g=restore(g)
+        assert.ok(g.boardable()?.parked)
+        assert.equal(g.boardable()?.stock,'valmet')
+        assert.ok(g.board())
+        assert.equal(g.mode,'drive')
+        assert.equal(g.train.toggleDoors(),'closing')
+        for(let i=0;i<hz*3;i++)g.advance(1/hz)
+        assert.ok(g.train.reverse())
+        g=restore(g)
+        assert.equal(g.train.direction,-1)
+        assert.ok(g.train.reverse())
+        for(let i=0;i<hz*4;i++)g.advance(1/hz,{power:1})
+        assert.ok(g.train.speed>2)
+        assert.equal(g.train.toggleDoors(),'moving')
+        g.start({...opts,mode:'drive',s:route.last-1.1})
+        const before=valmetSections(route,g.train.s)
+        assert.ok(g.turnBack())
+        assert.equal(g.stock,'valmet')
+        assert.ok(!g.train.flip)
+        const after=valmetSections(g.route,g.train.s)
+        for(const [i,p] of after.entries())assert.ok(Math.hypot(p.x-before[i].x,p.z-before[i].z)<.001)
+      })
+      test(key+' • '+hz+' Hz reboard the assigned duty, walk to cab, save, take over',()=>{
+        let g=game()
+        g.start({...opts,mode:'ride',view:'aisle'})
+        const id=g.controlled
+        assert.equal(g.train.stop,1)
+        for(const d of V.doors){
+          g.rider=V.aisle(d.z,Math.PI/2)
+          assert.ok(g.alight())
+          g=restore(g)
+          const entry=g.boardable()
+          assert.equal(entry?.uid,id)
+          assert.equal(entry.stock,'valmet')
+          assert.equal(entry.number,77)
+          assert.ok(g.traffic.every(t=>t.uid===id||!t.stock))
+          const selected=rideOptions(g,{entry})
+          assert.equal(selected.stock,'valmet')
+          assert.equal(selected.number,77)
+          assert.ok(g.board())
+          assert.equal(g.controlled,id)
+          assert.equal(V.beside(g.rider).z,d.z)
+        }
+        g.rider=V.aisle(.1,Math.PI/2)
+        for(let i=0;i<hz&&g.standing;i++)g.advance(1/hz,{forward:1})
+        assert.ok(g.walking)
+        g.walker.bearing+=Math.PI
+        for(let i=0;i<hz&&g.walking;i++)g.advance(1/hz,{forward:1})
+        assert.ok(g.standing)
+        g.rider=V.aisle(0)
+        for(let i=0;i<3*hz;i++)g.advance(1/hz,{forward:1,run:true})
+        assert.equal(g.interaction(),'take')
+        g=restore(g)
+        assert.ok(g.takeOver())
+        assert.equal(g.displaced,id)
+        assert.equal(g.stock,'valmet')
+        assert.equal(g.number,77)
+        assert.equal(g.view,'cab')
+      })
+      test(key+' • '+hz+' Hz scheduled crossing of the forward loop preserves seat, number and duty',()=>{
+        const run=table.runs[key][0].find(r=>r.next&&r.start>42000)
+        let g=game()
+        g.start({...opts,mode:'ride',time:run.arrive.at(-1)-1,rideId:run.uid,offset:0})
+        const seat=g.seat
+        for(let i=0;i<4*hz;i++)g.advance(1/hz)
+        assert.equal(g.key,run.next.key)
+        assert.equal(g.controlled,run.vehicle)
+        assert.equal(g.stock,'valmet')
+        assert.equal(g.seat,seat)
+        assert.equal(g.number,77)
+        assert.equal(g.train.flip,false)
+        g=restore(g)
+        assert.equal(g.controlled,run.vehicle)
+        assert.equal(g.ride.run,run.next)
+      })
+    }
+  }
+}

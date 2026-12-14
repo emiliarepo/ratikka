@@ -342,8 +342,9 @@ class Player{
       }else if(g.train.reverse()){
         this.input.clear()
         s.lens.choose(g,'cab')
-        tell(g.train.direction<0?'Rear cab · reverse':'Front cab · forward')
-      }else tell('Stop and close the doors to change ends.')
+        tell(g.stock==='valmet'?(g.train.direction<0?'Reverse shunt':'Forward'):
+          g.train.direction<0?'Rear cab · reverse':'Front cab · forward')
+      }else tell('Stop and close the doors to change direction.')
     }else if(a==='bell'&&g.mode==='drive'){this.score.soften(2.9);s.sound.bell();g.lastBellTime=s.ctx.time}
     else if(a==='transfer'||a==='board'){
       const action=g.interaction()
@@ -369,7 +370,7 @@ class Player{
         s.lens.choose(g,'cab')
         tell(g.route.line+' · '+g.route.destination)
         this.save()
-      }else this.start({mode:g.mode,key:other(g.key),index:0,time:g.clock,number:g.number})
+      }else this.start({mode:g.mode,key:other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
     }
     this.hud.timer=0
   }

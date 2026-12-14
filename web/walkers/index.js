@@ -1,3 +1,4 @@
+import {valmetSections,valmetSpec,boardingPoints} from '../valmet/spec.js'
 import {bodySections} from '../core/duties.js'
 import {angle,clamp,mod} from '../core/route.js'
 
@@ -73,6 +74,7 @@ function indexLoops(loops){
 // X54 local Z positions from tram/body.js. Rear end is rotated by pi.
 // Use chord frames, just like Fleet, so doors follow the articulated car.
 function portals(parts,side){
+  if(parts.length===3)return boardingPoints(parts)
   return [[0,-2.056],[0,2.747],[2,-side*.754],[4,-2.747],[4,2.056]].map(([i,z])=>{
     const p=parts[i],c=Math.cos(p.yaw),s=Math.sin(p.yaw)
     return {x:p.x+s*z+c*side*1.35,z:p.z+c*z-s*side*1.35,y:p.y+.36,
@@ -129,10 +131,11 @@ export function createWalkers(bundle,ground,routes,paths){
     for(const t of trams){
       const route=routes[t.key]
       if(!route||dist(route.pose(t.s),focus)>260**2)continue
-      const parts=bodySections(route,t.s,lengths,t.flip)
+      const valmet=t.stock==='valmet',sizes=valmet?valmetSpec.lengths:lengths
+      const parts=valmet?valmetSections(route,t.s):bodySections(route,t.s,lengths,t.flip)
       const uid=t.uid??t.key
       local.set(uid,parts)
-      for(let i=0;i<parts.length;i++)bodies.push(body(parts[i],(t.flip?-1:1)*(t.speed||0),lengths[i]/2+.55,1.66))
+      for(let i=0;i<parts.length;i++)bodies.push(body(parts[i],(t.flip?-1:1)*(t.speed||0),sizes[i]/2+.55,1.66))
       if(Math.abs(t.speed)<.08&&t.doors>.76){
         const side=t.flip?-t.doorSide:t.doorSide
         arrivals.push({t,uid,side,doors:portals(parts,side)})
@@ -213,7 +216,7 @@ export function createWalkers(bundle,ground,routes,paths){
       if(!parts){aboard.delete(id);continue}
       const door=portals(parts,b.side)[b.index]
       b.depth=Math.min(b.end,(clock-b.entered)*1.13)
-      const p={x:door.x+door.ux*b.depth,z:door.z+door.uz*b.depth,y:door.y}
+      const p={x:door.x+door.ux*b.depth,z:door.z+door.uz*b.depth,y:door.height?.(b.depth)??door.y}
       submit(id,p,facing(door.ux,door.uz),b.depth<b.end?1.13:0,true)
     }
     // Reserve last frame's space while taking short steps. A following

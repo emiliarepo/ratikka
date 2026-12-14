@@ -112,12 +112,12 @@ export class Lens{
       // Moving backwards would pass through the headrest. Raise the eye and
       // tilt toward the LCDs, then offset the frustum to keep the road ahead.
       const touch=opts.touch&&mobile?.matches
-      const lift=touch&&mode==='cab'?clamp((1-innerWidth/innerHeight)*.78,0,.41):0
+      const lift=touch&&mode==='cab'&&g.stock!=='valmet'?clamp((1-innerWidth/innerHeight)*.78,0,.41):0
       if(g.standing)aisleCamera(cam,fleet.player,g.rider)
       else cameraInCar(cam,fleet.player,mode,this,rev!==!!train.flip,g.seat,touch,lift)
       this.frame(fov+(mode==='cab'?0:5)+(portrait?12:0)+lift*46,0,-lift*.402)
     }else if(mode==='front'){
-      const a=route.pose(train.s+dir*16.79)
+      const a=route.pose(train.s+dir*(g.stock==='valmet'?13.44:16.79))
       cam.position.set(a.x,a.y+2.01,a.z)
       cam.rotation.set(this.pitch-.119+Math.atan(a.grade)*dir,-a.bearing+this.yaw+(rev?Math.PI:0),0,'YXZ')
       this.frame(fov+1)

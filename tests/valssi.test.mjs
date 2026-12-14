@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { PerspectiveCamera, Raycaster, Vector3 } from 'three';
+import { Route, routesFrom } from '../web/core/route.js';
+import { createValmet } from '../web/valmet/index.js';
+import {interiorCamera, aisleCamera} from '../web/valmet/camera.js';
+import * as V from '../web/valmet/interior.js';
+
+const context = new Proxy({}, { get: (o, k) => o[k] ?? (() => {}) });
+globalThis.document = { createElement: () => ({ getContext: () => context }) };
+const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, a + ' vs ' + b);
+const car = createValmet(), eye = new PerspectiveCamera();
+const t = { s: 40, stop: 1, doors: 1, speed: 0, doorSide: 1 };
+const routes = [false, true].map(bend => new Route(bend ? 'curve' : 'straight', {
+  length: 100, speed: Array(201).fill(30), stops: [],
+  points: Array.from({ length: 201 }, (_, i) => bend
+    ? [19 * Math.cos(i / 38), i * .008, 19 * Math.sin(i / 38)] : [0, 0, -i / 2]),
+}));
+const paths = new URL('../web/city/paths.rc', import.meta.url);
+if (existsSync(paths)) {
+  const city = routesFrom(JSON.parse(gunzipSync(readFileSync(paths))));
+  routes.push(city['13-0'], city['13-1']);
+}
+test('every native seat, including sideways folding seats, is aimable and faces into free space', () => {
+  assert.equal(V.seats.length, 49);
+  assert.equal(V.seats.filter(s => s.fold).length, 3);
+  assert.deepEqual(V.seats.map(({ localZ, ...s }) => ({ ...s, z: localZ })), car.seats);
+  assert.equal(V.interiorPose(null, 49), null);
+  car.place(routes[1], 40);
+  car.update();
+  car.group.updateMatrixWorld(true);
+  for (const [i, s] of V.seats.entries()) {
+    const p = V.stand(i);
+    const x = s.x - p.x;
+    p.bearing = Math.sign(x) * Math.PI / 2;
+    p.pitch = Math.atan2(s.floor + .50 - V.interiorPose(p).y, Math.abs(x));
+    const fleet = Array.from({ length: 42 }, (_, k) => 71 + k);
+    const n = fleet.find(k => !V.occupied(k, i));
+    assert.equal(V.freeSeat(n, i), i);
+    assert.equal(V.seatInSight(p, n), i);
+    const busy = fleet.find(k => V.occupied(k, i));
+    assert.equal(V.seatInSight(p, busy), -1);
+    assert.notEqual(V.freeSeat(busy, i), i);
+    assert.ok(interiorCamera(eye, car, null, i));
+    const g = car.sections[s.section].group;
+    const pos = g.worldToLocal(eye.position.clone());
+    close(pos.y, s.eyeY);
+    assert.ok(Math.abs(pos.x) < .9);
+    const dir = eye.getWorldDirection(new Vector3()).transformDirection(g.matrixWorld.clone().invert());
+    assert.ok(s.fold ? dir.x > .99 : -dir.z * s.facing > .73);
+    if (!s.fold && Math.abs(s.x) > .7) assert.ok(dir.x * Math.sign(s.x) > .6);
+    const ray = new Raycaster(eye.position, eye.getWorldDirection(new Vector3()), .001, .18);
+    assert.equal(ray.intersectObject(car.group).length, 0, 'blocked seat ' + i);
+  }
+});
+test('native stair treads and floor changes', () => {
+  for (const edge of [1.53, 1.79, 2.05]) {
+    const before = V.interiorPose(V.aisle(edge - .001)).y;
+    const after = V.interiorPose(V.aisle(edge + .001)).y;
+    assert.ok(after > before && after - before < .004);
+  }
+  for (const d of V.doors) {
+    const z = Math.max(V.minZ, d.z);
+    const heights = [.99, .75, .5, .19].map(x => V.floorAt({ x, z }));
+    assert.deepEqual(heights, d.kind === 'plug' ? Array(4).fill(.39) : [.36, .545, .73, .91]);
+  }
+  for (const s of [-1, 1]) assert.deepEqual([0, 1.65, 1.9, 2.2, 3.2].map(z => V.floorAt(V.aisle(z * s))),
+    [.39, .56, .735, .91, .91]);
+});
+for (const route of routes) {
+  test(route.key + ' five right-hand thresholds, guard, boarding, walking and safe exits', () => {
+    car.place(route, t.s);
+    const portals = V.portals(route, t);
+    assert.equal(portals.length, 5);
+    for (const d of portals) {
+      const point = car.sections[d.section].group.localToWorld(new Vector3(1.43, 0, d.localZ));
+      const p = { ...d.point(1.43), y: d.y + .27, bearing: -Math.PI / 2 - d.yaw };
+      close(point.x, p.x); close(point.z, p.z); close(point.y, d.y);
+      const q = { ...d.point(1.2), y: p.y };
+      V.guardBody(route, t, q, p);
+      close(d.project(q).out, 1.38);
+      const rider = V.board(route, t, p);
+      close(rider.bearing, -Math.PI / 2);
+      assert.equal(V.beside(rider).z, d.z);
+      close(V.floorAt(rider), d.sill);
+      const ground = { surface: () => ({ y: p.y, kind: 'platform' }) };
+      const exit = V.landing(route, t, ground, rider.z);
+      close(d.project(exit).out, 1.73);
+      assert.equal(V.landing(route, t, { surface: () => ({ kind: 'platform', blocked: true, y: p.y }) }, rider.z), null);
+      for (const change of [{ doors: .5 }, { stop: -1 }, { speed: 1 }, { doorSide: -1 }]) {
+        assert.equal(V.board(route, { ...t, ...change }, p), null);
+        assert.equal(V.landing(route, { ...t, ...change }, ground, rider.z), null);
+      }
+      const v = { x: 0, z: 0 };
+      for (let k = 0; k < 8; k++) V.stride(rider, v, { forward: 1 }, 1 / 15);
+      assert.ok(rider.x < .3);
+      for (let k = 0; k < 15; k++) V.stride(rider, v, { forward: -1 }, 1 / 15);
+      assert.ok(rider.x >= .99);
+    }
+  });
+  test(route.key + ' both directions at 15/60 Hz through moving joints', () => {
+    for (const sign of [-1, 1]) {
+      const traces = [15, 60].map(hz => {
+        const p = V.aisle(sign === 1 ? V.maxZ : V.minZ, sign === 1 ? 0 : Math.PI);
+        const v = { x: 0, z: 0 }, trace = [];
+        for (let k = 1; k <= hz * 6; k++) {
+          V.stride(p, v, { forward: 1, run: true }, 1 / hz);
+          car.place(route, 40 + 4 * k / hz);
+          aisleCamera(eye, car, p);
+          if (k % (hz / 15) === 0) trace.push([p.x, p.z, ...eye.position, ...eye.quaternion]);
+        }
+        close(p.z, sign === 1 ? V.minZ : V.maxZ);
+        assert.ok(trace.flat().every(Number.isFinite));
+        return trace;
+      });
+      assert.deepEqual(...traces);
+    }
+  });
+}
+test('both bellows follow rendered end planes across a graded curve', () => {
+  car.place(routes[1], 40);
+  car.update();
+  for (const [i, z] of [-3.2, 3.2].entries()) {
+    const p = V.aisle(z);
+    aisleCamera(eye, car, p);
+    const a = car.sections[i], b = car.sections[i + 1];
+    const expected = a.group.localToWorld(new Vector3(p.x, 2.5, a.length / 2 - .304))
+      .lerp(b.group.localToWorld(new Vector3(p.x, 2.5, -b.length / 2 + .304)), .5);
+    close(expected.distanceTo(eye.position), 0);
+  }
+  car.dispose();
+});

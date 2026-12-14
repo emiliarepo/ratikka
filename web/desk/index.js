@@ -3,7 +3,7 @@ import {instruments} from './parts.js'
 
 const labels={
   power:'Hold for power · W',brake:'Hold to brake · S',emergency:'Hold for emergency brake · F',
-  doors:'Toggle doors · Space',bell:'Bell · B',reverse:'Change ends · R',
+  doors:'Toggle doors · Space',bell:'Bell · B',wiper:'Wiper · Auto / Off / On',reverse:'Reverse · R',
   lever:'Drag up for power, down to brake · W / S'
 }
 
@@ -29,10 +29,12 @@ export function createDesk(stage,action){
     model=null
   }
   function active(){
+    const player=stage.fleet.player
+    const single=player?.spec?.doubleEnded===false
     const section=game.mode==='drive'&&game.view==='cab'&&!game.paused&&!lens.free&&
-      stage.fleet.player.sections.at(game.train.direction<0?-1:0)
+      (!single||player.desk)&&player?.sections.at(!single&&game.train.direction<0?-1:0)
     if(!section){if(model)clear();return false}
-    if(!cache.has(section))cache.set(section,instruments(section))
+    if(!cache.has(section))cache.set(section,player.desk??instruments(section))
     if(model!==cache.get(section)){clear();model=cache.get(section)}
     return true
   }
@@ -52,6 +54,7 @@ export function createDesk(stage,action){
     held.set(e.pointerId,{part,y:e.clientY,value:0})
     hint(e.pointerType==='touch'?null:part)
     if(part.action==='lever')canvas.style.cursor='grabbing'
+    model.press?.(part)
     if(['bell','doors','reverse'].includes(part.action))action(part.action)
     e.preventDefault()
     return true

@@ -134,7 +134,7 @@ export class Neighbours{
     const trams=game.traffic.filter(t=>t.uid!==game.controlled&&t.uid!==game.displaced)
     if(game.mode!=='walk'){
       const {s,speed,doors,doorSide,flip}=game.train
-      trams.push({uid:game.controlled??'own',key:game.key,s,speed,doors,doorSide,flip})
+      trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip})
     }
     const corridors=trams.map(t=>({...this.routes[t.key].pose(t.s),speed:t.speed,doors:t.doors}))
     // Feed the whole approach to crossing pedestrians before applying draw limits.

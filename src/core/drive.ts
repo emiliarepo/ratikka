@@ -1,3 +1,5 @@
+import type {Stock} from './stock.js'
+import {valmetSpec} from '../valmet/spec.js'
 import {clamp,approach,type Route,type Stop} from './route.js'
 
 export const STEP=1/120
@@ -61,7 +63,11 @@ export class Cab implements CabState {
   // A fresh cab has no own flip property until a turn or restore supplies it.
   declare flip?: boolean
 
-  constructor(route:Route,station:number,initial:Partial<CabState>={}){
+  // Approximate the power-limited region with rated watts per kg.
+  // This is an empty-car bound. Low-speed adhesion and jerk stay shared.
+  readonly #specificPower:number
+  constructor(route:Route,station:number,initial:Partial<CabState>={},stock:Stock='x54'){
+    this.#specificPower=stock==='valmet'?valmetSpec.powerKW*1000/valmetSpec.massKg:10.6
     this.route=route
     this.s=station
     this.approach=route.first
@@ -114,7 +120,7 @@ export class Cab implements CabState {
       return
     }
     const rolling=.012+.0004*v+.000115*v*v+Math.min(.10,.92*Math.abs(ground.curvature))
-    const pull=Math.min(1.22,10.6/Math.max(v,1))*this.traction
+    const pull=Math.min(1.22,this.#specificPower/Math.max(v,1))*this.traction
     const brakeForce=this.brake*(emergency?2.45:1.35)
     const target=pull-brakeForce-rolling-9.80665*ground.grade*dir
     this.acceleration=approach(this.acceleration,target,dt*(emergency?5.8:1.11))
