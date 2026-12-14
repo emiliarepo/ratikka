@@ -125,3 +125,44 @@ def test_gate_bridge_shore_and_actual_wide_range():
     b['tri'] = b64encode((decode(b)+[57600,0,0]).astype('<i4')).decode('ascii')
     assert fit(city,f,b,o)==8
     assert decode(b)[:,:,0].min()>32767
+
+
+def test_walk_area_boundary_is_not_a_path_below_an_ordinary_wall():
+    city, f, b, origin = fixture()
+    x, z, right, _ = f.g.bounds
+    pavement = sh.box(x-1, z-3, right+1, z+.03)
+    city.ways = Layer([Feature('w2', pavement.exterior, dict(highway='pedestrian', area='yes'))])
+    assert fit(city, f, b, origin) == 8
+    for extra in (dict(tunnel='yes'), dict(bridge='yes'), dict(entrance='yes'),
+                  dict(highway='service'), dict(area='no'), dict(covered='yes')):
+        city, f, b, origin = fixture()
+        tags = dict(highway='pedestrian', area='yes') | extra
+        city.ways = Layer([Feature('w3', pavement.exterior, tags)])
+        assert fit(city, f, b, origin) == 0
+    for closed in [sh.box(x+1,z-2,right-1,z+.8).exterior,
+                   sh.LineString([(x,z),(right,z)])]:
+        city, f, b, origin = fixture()
+        city.ways = Layer([Feature('w4', closed, dict(highway='pedestrian', area='yes'))])
+        assert fit(city, f, b, origin) == 0
+
+
+def test_defer_entrance_wall_without_floating_the_other_three():
+    city, f, b, origin = fixture()
+    city.nodes = Layer([Feature('n2',sh.Point(X0+9,Z0+4),{'entrance':'main'})])
+    before = b.copy()
+    assert fit(city, f, b, origin) == 6
+    tri = decode(b)
+    assert not np.any((tri[-6:,:,2]==(Z0+4-origin[2])*100).all(axis=1))
+    args = (X0//192, Z0//192, city.land.height)
+    assert footprint(b,*args) == footprint(before,*args)
+    city.nodes = Layer([Feature('n2',sh.Point(X0+9,Z0+4),{'barrier':'gate'})])
+    assert fit(city, f, before, origin) == 0
+
+
+def test_uphill_bank_does_not_hide_unsupported_street_edge():
+    city, f, b, origin = fixture()
+    city.land.h[3,5:14] += .9
+    assert fit(city, f, b, origin) == 8
+    city, f, b, origin = fixture()
+    city.land.h[3,5:14] -= .9
+    assert fit(city, f, b, origin) == 0

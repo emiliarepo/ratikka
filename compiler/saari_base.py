@@ -1,11 +1,9 @@
 """Retained base under block C at Kultaveneenkatu 2, permit 45-2288-21-A."""
 from base64 import b64encode
-from types import SimpleNamespace
 
 import numpy as np
 import shapely as sh
 
-from .geo import Layer
 from .perustus import elevation, floor_edges, panels, protected, trace
 
 
@@ -24,18 +22,7 @@ def support(city, f, b, packed, origin):
             or abs(shape.area-403.77575) > .001 or shape.hausdorff_distance(f.g) > 2):
         return 0
 
-    # Kultakruununkaari's paved area follows the north wall with a 3 cm
-    # survey overlap. Keep every other access check, including new paths.
-    ways = []
-    for way in city.ways.near(shape, .65):
-        if (way.id == 'w1446332994' and way.get('area') == 'yes'
-                and way.get('highway') == 'pedestrian' and way.g.is_ring
-                and sh.Polygon(way.g).disjoint(shape.buffer(-.05))):
-            continue
-        ways.append(way)
-    site = SimpleNamespace(ways=Layer(ways), nodes=city.nodes,
-                           bridges=city.bridges, crossings=city.crossings)
-    if protected(site, shape):
+    if protected(city, shape, shape):
         return 0
 
     points, _ = trace(world)
