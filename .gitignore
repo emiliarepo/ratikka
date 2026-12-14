@@ -164,6 +164,7 @@ __pycache__/
 /web/kivitalo/display.js
 /web/streetfront/atlas.js
 /web/residential/layout.js
+/web/residential/index.js
 /web/kivitalo/survey.js
 /web/view/roof.js
 /web/view/terrain.js
