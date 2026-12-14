@@ -1,3 +1,5 @@
+import type {Part,Instance} from './kit.js'
+import type {StreetVehicle} from './index.js'
 import * as THREE from 'three'
 import {V,pi,sides,seed,transform} from './kit.js'
 
@@ -6,7 +8,7 @@ const paints=[0x914035,0x283544,0x235467,0xe3e4df,0xb7babe,0x454954,0x235189,0xf
   0x686f76,0x303437,0xb02a23,0xe4ded0,0x506e68,0x424158,0x90979b,0x23252c]
 
 // Rings run anticlockwise from the right rear. Extra points keep corners tight.
-function shell(rows,corner=.12) {
+function shell(rows:readonly (readonly [number,number,number,number])[],corner=.12) {
   const pos=[],idx=[]
   for(const [y,x,f,r] of rows){
     const a=pos.length/3, k=corner
@@ -26,7 +28,7 @@ function shell(rows,corner=.12) {
   return g
 }
 
-const specs=[
+const specs:readonly (readonly [number,number,number,number,number,number,number,number,number,number,number])[]=[
   // width radius, half length, tyre radius, axles, belt, roof, windscreen and backlight
   [.89,2.13,.321,-1.34,1.31,.887,1.47,-1.21,-.46,1.82,1.36],
   [.93,2.36,.343,-1.47,1.41,.967,1.61,-1.32,-.53,2.23,1.94],
@@ -34,7 +36,7 @@ const specs=[
   [1.01,2.66,.362,-1.65,1.61,1.12,2.15,-2.16,-1.54,2.59,2.53],
   [1.26,5.93,.486,-3.28,2.95,1.06,3.04,-5.875,-5.75,5.86,5.82]
 ]
-function vehicle(part,index) {
+function vehicle(part:Part,index:number) {
   const [w,l,r,front,rear,belt,roof,f,F,b,B]=specs[index]
   const bus=index===4,van=index===3, tall=bus||van
   const sill=w-.052, top=w-(bus?.081:van?.112:.189)
@@ -137,7 +139,7 @@ function vehicle(part,index) {
       for(let j=0;j<6;j++) box(charcoal,-s*(.145-j*.061),.438,z+s*.012,.027,.057,.006)
     }
   })
-  const lights=s=>part(capacity,({box})=>{
+  const lights=(s:number)=>part(capacity,({box})=>{
     for(const side of sides){
       box(white,side*w*.708,belt-.257,s*(l+.017),w*.388,index===2?.031:.052,.027,0,0,side*(index===0?.098:-.052))
       if(index===1) box(white,side*w*.708,belt-.311,s*(l+.018),w*.342,.021,.027)
@@ -147,7 +149,7 @@ function vehicle(part,index) {
     if(s>0) box(white,0,ty-.018,B+.046,.437,.027,.031)
   },'lamp')
   const headlights=lights(-1),tails=lights(1)
-  return (base,a,angle,braking,night,wheel)=>{
+  return (base:THREE.Matrix4,a:number,angle:number,braking:boolean|undefined,night:number,wheel:Instance)=>{
     const tint=bus?0x1465a5:van&&a%3?0xe2e1da:paints[a%16]
     body(base,tint)
     trim(base)
@@ -159,9 +161,9 @@ function vehicle(part,index) {
   }
 }
 
-export function vehicles(part) {
+export function vehicles(part:Part) {
   const wheel=part(240,({rod,tube,box})=>{
-    const disk=(color,x,r)=>rod(color,new V(x-.057,0,0),new V(x,0,0),r,r,14)
+    const disk=(color:number,x:number,r:number)=>rod(color,new V(x-.057,0,0),new V(x,0,0),r,r,14)
     tube(rubber,0,0,0,.823,.177,18)
     disk(rubber,.196,.86)
     disk(0x37393e,.206,.663)
@@ -174,7 +176,7 @@ export function vehicles(part) {
     disk(charcoal,.275,.093)
   },'paint')
   const models=specs.map((_,i)=>vehicle(part,i))
-  return ({id,x,y,z,yaw,braking,type},distance,night)=>{
+  return ({id,x,y,z,yaw,braking,type}:StreetVehicle,distance:number,night:number)=>{
     const a=seed(id+311)
     const model=models[type==='bus'?4:type==='van'?3:(a>>>9)%3]
     model(transform(null,x,y,z,0,yaw),a,distance,braking,night,wheel)

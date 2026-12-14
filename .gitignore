@@ -51,6 +51,11 @@ __pycache__/
 /web/walkers/exchange.js
 /web/walkers/pose.js
 /web/life/costumes.js
+/web/life/bike.js
+/web/life/index.js
+/web/life/kit.js
+/web/life/people.js
+/web/life/vehicles.js
 /web/audio/index.js
 /web/audio/score.js
 /web/ui/art.js

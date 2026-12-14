@@ -1,15 +1,11 @@
 import type {Matrix4} from 'three'
+import type {Instance,Part,ShapeKit} from './kit.js'
 
 let enabled=false
 export function setCostumes(on:boolean):void { enabled=on }
 export function costumesEnabled():boolean { return enabled }
 
-type Place=(parent:Matrix4,colour?:number,...pose:number[])=>void
-type Shape={
-  ball:(colour:number,...pose:number[])=>void
-  loft:(colour:number,rows:number[][],segments:number,...pose:number[])=>void
-}
-type Part=(capacity:number,build:(shape:Shape)=>void)=>Place
+type Shape=Pick<ShapeKit,'ball'|'loft'>
 const cream=0xf1e4ce,ink=0x211f25,white=0xfffdfa,rose=0xb87570
 const pelts=[
   {kind:'fox',fur:0xb5522c,trim:0x452d29,iris:0x80bca2},
@@ -66,7 +62,7 @@ function mask({ball,loft}:Shape,{kind,fur,trim,iris}:Pelt){
 }
 
 export function wardrobe(part:Part){
-  const heads=new Map<Pelt,Place>()
+  const heads=new Map<Pelt,Instance>()
   const paw=part(64,({ball})=>{
     ball(white,0,-.051,0,.052,.067,.059)
     for(const s of [-1,0,1])ball(cream,0,-.092+.01*Math.abs(s),.038*s,.041,.038,.026)
