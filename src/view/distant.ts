@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {bytes,SIZE} from '../core/spatial.js'
+import {bytes,renderTriangles,SIZE} from '../core/spatial.js'
 import {packSurface} from './packed.js'
 import type {Sky} from './weather.js'
 
@@ -19,7 +19,7 @@ export interface BuildingFinish {
 }
 type SkylineEntry=readonly [
   base:number,top:number,kind:string,ring:readonly number[],id:string,seed?:number,
-  facade?:string|null,floors?:number|null,tri?:string|null,colour?:BuildingColour|null,wide?:boolean
+  facade?:string|null,floors?:number|null,tri?:string|null,colour?:BuildingColour|null,wide?:boolean,cuts?:readonly number[][]
 ]
 export interface HorizonData {
   skyline:Readonly<Record<string,readonly SkylineEntry[]>>
@@ -90,7 +90,7 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
   }
   function buildings(row:Cell,items:readonly SkylineEntry[]){
     const batches=new Map<Proxy|undefined,{pos:number[],rgb:number[]}>()
-    for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide] of items){
+    for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide,cuts] of items){
       if(builtSites.has(id))continue
       const model=replacements.get(id)
       const batch=batches.get(model)??{pos:[],rgb:[]}
@@ -99,10 +99,13 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
       const info={id,kind,seed:seed||0,facade,floors,base,top,colour}
       const wall=swatch(info),roof=metal(info)
       if(raw){
-        const src=wide?bytes(raw,Int32Array):bytes(raw,Int16Array)
+        const tri=wide?bytes(raw,Int32Array):bytes(raw,Int16Array)
+        const patch=cuts===undefined?undefined:renderTriangles(tri,cuts,row.x,row.z)
+        const src=patch?.renderTri??tri
         for(let i=0;i<src.length;i+=9){
-          const a=src[i+3]-src[i],b=src[i+4]-src[i+1],c=src[i+5]-src[i+2]
-          const d=src[i+6]-src[i],e=src[i+7]-src[i+1],f=src[i+8]-src[i+2]
+          const q=patch?patch.renderSource[i/9]*9:i
+          const a=tri[q+3]-tri[q],b=tri[q+4]-tri[q+1],c=tri[q+5]-tri[q+2]
+          const d=tri[q+6]-tri[q],e=tri[q+7]-tri[q+1],f=tri[q+8]-tri[q+2]
           const nx=b*f-c*e,ny=c*d-a*f,nz=a*e-b*d
           color.setHex(ny*ny>.094*(nx*nx+nz*nz)?roof:wall)
           for(let j=0;j<9;j+=3){

@@ -36,7 +36,8 @@ function colour(value:unknown):value is Colour {
 function skylineRow(row:unknown):row is Horizon['skyline'][string][number] {
   return list(row)&&finite(row[0])&&finite(row[1])&&text(row[2])&&numbers(row[3])&&text(row[4])&&
     (row[5]===undefined||finite(row[5]))&&(row[6]==null||text(row[6]))&&(row[7]==null||finite(row[7]))&&
-    (row[8]==null||text(row[8]))&&(row[9]==null||colour(row[9]))&&(row[10]===undefined||typeof row[10]==='boolean')
+    (row[8]==null||text(row[8]))&&(row[9]==null||colour(row[9]))&&(row[10]===undefined||typeof row[10]==='boolean')&&
+    (row[11]===undefined||!!row[8]&&list(row[11])&&row[11].every(numbers))
 }
 function horizonData(value:unknown):value is Horizon {
   return record(value)&&finite(value.step)&&value.step>0&&text(value.h)&&text(value.ground)&&
