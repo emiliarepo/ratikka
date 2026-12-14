@@ -160,7 +160,7 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 
 On 14 December 2026 the owner designated the current public game **1.0.0**. It covers lines 1–13 and weekend services 1T and 5T. The corresponding ChatGPT Sites deployment is revision 17. Site revision numbers are tracked separately from game versions.
 
-The [main-screen changelog and pause-menu ride planner](roadmap.md#future-menu-improvements) are queued for a later release.
+The [changelog](../CHANGELOG.md) starts with this edition. The [pause-menu ride planner](roadmap.md#future-menu-improvements) remains on the backlog.
 
 ## 14 December · Priorities after 1.0.0
 
