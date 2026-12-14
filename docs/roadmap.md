@@ -92,6 +92,7 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 | 1 | Lines 13 and 11 | [Line 13 is playable](northbound.md). Line 11 links [Koirasaaret](niemi.md) and [Haakoninlahdenpuisto](haakon.md) to both [Pasila approaches](esteri.md) and the [elevated footways](kansi-approaches.md). The Koirasaaret loop and both directions are playable. Prioritise the elevated approaches and street level around REDI. |
 | 1 | Everyday streets | Treat whole blocks as the baseline for each new line. Check street gradients, pavement and crossing continuity, rock cuts, house foundations and shopfront depth from the cab, passenger window and pavement. Sweep the entire corridor, including the gaps between stops. |
 | 1 | Map line selection | [One searchable directory](linjat.md) for the full destination button and All lines, with playable lines first. Check shared stops, network previews and live journeys. |
+| 1 | Exact playable map coverage | Show the actual playable extent of the current network on the map, not just its route lines. Use the same coverage data as gameplay to distinguish streets players can explore from map-only areas, including partial corridors and gaps. Check that the boundary matches where players can actually go on desktop and phones. |
 | 1 | Track continuity | [Verified branch contacts and mathematical sweeps](landings.md). Inspect every new point in motion and retain the Kaivokatu close camera. |
 | 1 | Street gradients and bridges | [Resolved four junctions](ajotie.md) in addition to the [Hakaniemi rebuild](landings.md). Recheck Pengerkatu, Siltavuorenranta and Abraham Wetterin tie against source and grade. |
 | 1 | Level crossings | [Paved the rail crossings](railcross.md), corrected over 1,000 [zebras](suojatie.md), and verified the [Koirasaarentie example](leikkaus.md) at 75 points. Audit the remaining ambiguous endpoints. |
@@ -147,6 +148,7 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 - Expand car and pedestrian routing into full persistent journeys and boarding groups. Derive signalling, actual speed zones and intersection behaviour from verified infrastructure.
 - Review historic landmarks from street level and model missing entrances and storefronts.
 - [Ten neighbourhood scenes](hetki.md) cover lines 2, 3, 12 and 13. Start the next set in [Kamppi](events.md#kamppi-next). Prefer short, recognisable moments and generous calendar windows.
+- **Voice many local encounters.** Add spoken dialogue to a substantial share of encounters where it helps the scene, without voicing every one. Use Finnish or English as appropriate and retain on-screen text. Evaluate downloadable local AI speech models and available online speech tools for natural delivery, pronunciation of local names and usage rights. Keep playback balanced with tram announcements and city ambience.
 - [Six vessels](marine.md) follow surveyed water and pass beneath the bridges. Next check shoreline activity and the movement of passengers at real landings.
 
 ## Launch trailer
