@@ -1,5 +1,22 @@
 import * as T from 'three'
 import {batch} from '../landmarks/laiturikatos/frame.js'
+import {finite,list,record} from '../core/rc.js'
+
+type Pad={track:number,side:number,ref:string}
+type BoardData={pads:Pad[]}
+type ParkedSet={pad:{track:number},sm5:{group:{name:string}}}
+type Dial=[x:number,y:number,z:number,direction:number]
+type Post=[x:number,z:number,radius:number]
+
+function pad(value:unknown):value is Pad{
+  return record(value)&&finite(value.track)&&Number.isInteger(value.track)&&value.track>=1&&value.track<=19&&
+    finite(value.side)&&typeof value.ref==='string'
+}
+function boards(value:unknown):value is BoardData{
+  if(!record(value)||!list(value.pads))return false
+  for(const entry of value.pads)if(!pad(entry))return false
+  return true
+}
 
 // Station-local column axes, from east to west. The first island begins
 // beyond the glass hall, between the first two catenary portals.
@@ -11,22 +28,24 @@ const swedish=new Map([
 ])
 const ink=0x18202b,rail=0x485661,cap=0x909a9c
 const width=2048,height=1024
-const slot=i=>[i%5*408+8,Math.floor(i/5)*204+8]
+const slot=(i:number):[number,number]=>[i%5*408+8,Math.floor(i/5)*204+8]
 
-function paint(data,stock){
+function paint(data:BoardData,stock:readonly ParkedSet[]){
   const canvas=document.createElement('canvas')
   canvas.width=width
   canvas.height=height
-  const p=canvas.getContext('2d')
+  const context=canvas.getContext('2d')
+  if(!context)throw new Error('Station sign requires a 2D canvas context')
+  const p=context
   p.fillStyle='#10172a'
   p.fillRect(0,0,width,height)
-  function label(text,x,y,size,max,color='white',weight=700){
+  function label(text:string,x:number,y:number,size:number,max:number,color='white',weight=700){
     p.fillStyle=color
     p.font=weight+' '+size+'px Arial, sans-serif'
     p.textAlign='center'
     p.fillText(text,x,y,max)
   }
-  function panel(x,w,top,bottom){
+  function panel(x:number,w:number,top:string,bottom:string){
     const fill=p.createLinearGradient(0,0,0,188)
     fill.addColorStop(0,top)
     fill.addColorStop(1,bottom)
@@ -73,7 +92,7 @@ function paint(data,stock){
   for(const [i,fi,sv,range] of [
     [19,'Raiteet','Spår','1–3'],[20,'Raiteet','Spår','12–19'],
     [21,'Asematalo','Stationshus',''],[22,'Raiteet','Spår','4–11']
-  ]){
+  ] as const){
     p.save()
     p.translate(...slot(i))
     panel(0,392,'#15377c','#092261')
@@ -99,15 +118,16 @@ function paint(data,stock){
   return map
 }
 
-export function createRaide(data,stock){
-  const group=new T.Group(),posts=[],dials=[]
+export function createRaide(data:unknown,stock:readonly ParkedSet[]){
+  if(!boards(data))throw new Error('Bad RC station sign pads')
+  const group=new T.Group(),posts:Post[]=[],dials:Dial[]=[]
   group.name='Raiteet · Spår'
   const metal=batch(group,new T.MeshLambertMaterial({vertexColors:true}))
   const map=paint(data,stock)
   const light=new T.MeshBasicMaterial({map,toneMapped:false})
   const signs=batch(group,light)
   const {box}=metal
-  function face(x,y,z,d,w,h,index,start=0,top=0,pw=392,ph=188,cross=false){
+  function face(x:number,y:number,z:number,d:number,w:number,h:number,index:number,start=0,top=0,pw=392,ph=188,cross=false){
     const [a,b]=slot(index)
     const l=(a+start+1)/width,r=(a+start+pw-1)/width
     const t=1-(b+top+1)/height,u=1-(b+top+ph-1)/height
@@ -115,12 +135,12 @@ export function createRaide(data,stock){
     signs.quad([x-dx,y-h/2,z-dz],[x+dx,y-h/2,z+dz],[x+dx,y+h/2,z+dz],[x-dx,y+h/2,z-dz],
       0,[l,u,r,u,r,t,l,t])
   }
-  function arm(x,z,dir,end,y){
+  function arm(x:number,z:number,dir:number,end:number,y:number){
     box(x+dir*end/2,y,z,end,.11,.14,rail)
     box(x+dir*end,y,z,.08,.13,.16,cap)
     for(const a of [.79,end-.22])box(x+dir*a,y-.135,z,.074,.26,.085,rail)
   }
-  function display(n,x,z,dir){
+  function display(n:number,x:number,z:number,dir:number){
     const y=7.97
     arm(x,z,dir,3.55,y+1)
     box(x+dir*2.08,y,z,3.02,1.49,.31,ink)
@@ -132,12 +152,12 @@ export function createRaide(data,stock){
       dials.push([u,y-.362,v+d*.012,d])
     }
   }
-  function repeat(n,x,z,dir){
+  function repeat(n:number,x:number,z:number,dir:number){
     arm(x,z,dir,2.1,8.35)
     box(x+dir*1.39,7.56,z,1.37,1.12,.19,ink)
     for(const d of [-1,1])face(x+dir*1.39,7.56,z+d*.102,d,1.29,1.04,n-1,0,0,128,100)
   }
-  function guide(x,z,dir,i){
+  function guide(x:number,z:number,dir:number,i:number){
     arm(x,z,dir,3.48,8.83)
     box(x+dir*2,7.94,z,2.86,1.39,.24,ink)
     face(x+dir*2,7.94,z+.127,1,2.8,1.34,i)
@@ -175,16 +195,16 @@ export function createRaide(data,stock){
   }
   guide(-15.6,-177,1,19)
   guide(-79.6,-177,-1,20)
-  metal.finish()
-  signs.finish()
+  const frames=metal.finish()
+  const panels=signs.finish()
   // All clock hands share one small dynamic buffer. The atlas never changes.
   const geometry=new T.BufferGeometry()
   const pos=new T.BufferAttribute(new Float32Array(dials.length*36),3)
   geometry.setAttribute('position',pos.setUsage(T.DynamicDrawUsage))
   const hands=new T.Mesh(geometry,new T.MeshBasicMaterial({color:0x101524,side:T.DoubleSide}))
   group.add(hands)
-  let last
-  function update({hour=12,night=0}){
+  let last:number|undefined
+  function update({hour=12,night=0}:{hour?:number,night?:number}){
     light.color.setScalar(1-.27*night)
     const minute=Math.floor(hour*60)
     if(last===minute)return
@@ -203,7 +223,8 @@ export function createRaide(data,stock){
   function dispose(){
     group.removeFromParent()
     map.dispose()
-    for(const mesh of group.children){
+    for(const mesh of [frames,panels,hands]){
+      if(mesh.parent!==group)continue
       mesh.geometry.dispose()
       mesh.material.dispose()
     }
