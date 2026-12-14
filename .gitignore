@@ -167,6 +167,7 @@ __pycache__/
 /web/kivitalo/survey.js
 /web/view/roof.js
 /web/view/terrain.js
+/web/view/warm.js
 /web/rainlight/index.js
 /web/granite/index.js
 /web/landmarks/tuomiokirkko/*.js

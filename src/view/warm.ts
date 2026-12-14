@@ -1,31 +1,53 @@
 import * as T from 'three'
-import {cellKey,localSurface} from '../core/spatial.js'
+import {cellKey,localSurface,type Ground,type Tile} from '../core/spatial.js'
 import {createZoo,hall,security} from '../landmarks/zoo/index.js'
+import type {TileReader} from '../core/files.js'
+import type {terrainKit} from './terrain.js'
+import type {createRainlight} from '../rainlight/index.js'
 
-const pause=(ms=0)=>new Promise(resolve=>setTimeout(resolve,ms))
+type City={
+  ground:Pick<Ground,'tiles'|'keys'>
+  reader:Pick<TileReader,'read'>
+  layers:{landmarks:T.Object3D}
+  terrain:Pick<ReturnType<typeof terrainKit>,'create'>
+  zoo?:ReturnType<typeof createZoo>|null
+  customTile?(tile:Tile,level:0):T.Object3D|null
+}
+type Settings={touch:boolean; quality:number; reflections:boolean}
+type Rainlight=Pick<ReturnType<typeof createRainlight>,'terrain'|'compile'|'prepare'>
+type Program=NonNullable<T.WebGLRenderer['info']['programs']>[number]
+
+function waiting(program:Program){
+  return 'isReady' in program&&typeof program.isReady==='function'&&program.isReady()===false
+}
+
+
+const pause=(ms=0)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 
 // Three releases a program with its last material. Keep one compile-only
 // material for each transient terrain variant across tile evictions. Retain
 // shader source alone, without the sample tile, textures or per-tile uniforms.
-function keepProgram(group,source){
+function keepProgram(group:T.Group,source:T.MeshLambertMaterial){
   const material=source.clone()
   const key=source.customProgramCacheKey()
   material.customProgramCacheKey=()=>key
   const {vertexShader,fragmentShader}=T.ShaderLib.lambert
   const code={vertexShader,fragmentShader,uniforms:{}}
-  source.onBeforeCompile(code)
-  delete code.uniforms
-  material.onBeforeCompile=shader=>Object.assign(shader,code)
+  // Only our terrain and granite hooks reach this path. Their compile
+  // adapters transform shader text/uniforms without needing a renderer or
+  // Three's private program parameter object.
+  Reflect.apply(source.onBeforeCompile,source,[code])
+  material.onBeforeCompile=shader=>Object.assign(shader,{vertexShader:code.vertexShader,fragmentShader:code.fragmentShader})
   // The normal attribute selects smooth shading even for compile-only meshes.
   group.add(new T.Mesh(new T.PlaneGeometry(),material))
 }
 
 // Read through the normal worker. Never insert speculative tiles in the live
 // ground, change the stream origin or allow late reads to start new work.
-async function scenery(city,samples,programs,rainlight){
+async function scenery(city:City,samples:T.Group,programs:T.Group,rainlight:Rainlight){
   const bases=[...hall,...security].map(([x,z])=>cellKey(x,z))
   const keys=new Set([...bases,'1_-4','4_-5','11_-4'])
-  const tiles=new Map()
+  const tiles=new Map<string,Tile>()
   const reads=[]
   for(const key of keys){
     if(!city.ground.keys.has(key))continue
@@ -36,22 +58,27 @@ async function scenery(city,samples,programs,rainlight){
   await Promise.race([Promise.allSettled(reads),pause(150)])
   if(document.hidden)return
   if(!city.zoo&&bases.every(key=>tiles.has(key))){
-    city.zoo=createZoo({ground:(x,z)=>localSurface(tiles.get(cellKey(x,z)),x,z).y})
+    city.zoo=createZoo({ground:(x,z)=>{
+      const tile=tiles.get(cellKey(x,z))
+      if(!tile)throw Error('Missing warmup tile '+cellKey(x,z))
+      return localSurface(tile,x,z).y
+    }})
     city.zoo.group.visible=false
     city.layers.landmarks.add(city.zoo.group)
   }
   // Shopfronts, waterfront, balconies and rock. Use the actual kit materials
   // so Three sees their instancing flags, maps and onBeforeCompile hooks.
   for(const key of ['1_-4','4_-5','11_-4']){
-    if(!tiles.has(key))continue
+    const tile=tiles.get(key)
+    if(!tile)continue
     await pause()
-    const props=city.customTile?.(tiles.get(key),0)
+    const props=city.customTile?.(tile,0)
     if(props)samples.add(props)
     if(key==='11_-4'){
       props?.traverse(o=>{
-        if(o.material?.customProgramCacheKey()==='line12-granite-v1')keepProgram(programs,o.material)
+        if('material' in o&&o.material instanceof T.MeshLambertMaterial&&
+          o.material.customProgramCacheKey()==='line12-granite-v1')keepProgram(programs,o.material)
       })
-      const tile=tiles.get(key)
       for(const row of tile.edgePixels?[tile,{...tile,edgePixels:null}]:[tile]){
         const mesh=city.terrain.create(row,2)
         rainlight.terrain(mesh.material)
@@ -62,10 +89,10 @@ async function scenery(city,samples,programs,rainlight){
   }
 }
 
-export function createWarmup(display,scene,camera,city,settings,rainlight){
+export function createWarmup(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,city:City,settings:Settings,rainlight:Rainlight){
   const programs=new T.Group()
   let menuDone=false,driveDone=false
-  return async function warm(menu){
+  return async function warm(menu:boolean){
     if(document.hidden||(menu?menuDone:driveDone))return
     rainlight.prepare()
     const samples=new T.Group()
@@ -96,7 +123,7 @@ export function createWarmup(display,scene,camera,city,settings,rainlight){
       // only the current variant. Bound the wait over both sets of programs.
       const end=performance.now()+800
       while(!document.hidden&&performance.now()<end&&
-        display.info.programs.some(p=>p.isReady?.()===false))await pause(10)
+        display.info.programs?.some(waiting))await pause(10)
       if(menu)menuDone=true
       else driveDone=true
     }finally{
