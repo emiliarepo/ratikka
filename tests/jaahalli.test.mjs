@@ -49,3 +49,30 @@ test('packed hall and both directions of lines 2, 3 and 7 remain clear',async t=
   }
   model.dispose()
 })
+
+test('Ice Hall enters and retires in the street scene without replacing its source building',async()=>{
+  const [{createSouth},{replacements},{Ground},{anchor}]=await Promise.all([
+    import('../web/landmarks/south.js'),
+    import('../web/landmarks/replacements.js'),
+    import('../web/core/spatial.js'),
+    import('../web/landmarks/jaahalli/index.js')
+  ])
+  const root=new Group(),camera=new Group()
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  const scene=createSouth(root,ground,2,true)
+  const find=()=>root.getObjectByName('Helsingin jäähalli · pohjoisjulkisivu')
+  try{
+    assert.ok(!replacements.has('b739655'))
+    camera.position.set(anchor.x,16,anchor.z)
+    scene.update({clock:0,night:1},camera)
+    const group=find()
+    assert.ok(group?.visible && group.children[1].material.emissive.r>.3)
+    const light=createJaahalli(0)
+    try{
+      assert.equal(group.children[0].geometry.index.count,light.group.children[0].geometry.index.count)
+    }finally{light.dispose()}
+    camera.position.x+=anchor.radius+270
+    scene.update({clock:0,night:0},camera)
+    assert.equal(find(),undefined)
+  }finally{scene.dispose()}
+})

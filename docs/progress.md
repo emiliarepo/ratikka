@@ -182,3 +182,7 @@ The close and skyline replacement filters now agree on one owner per packed buil
 ### Messukeskus entrance in the street scene
 
 Registered the [southern entrance treatment](messukeskus.md) for nearby views around line 2. It retires with the existing landmark lifecycle, leaves the municipal hall and pedestrian surfaces in place, and selects the lower mesh on mobile. No coverage claim for the other exhibition hall sides, and no deployment.
+
+### Ice Hall glazing in the street scene
+
+Activated the [northern glazing detail](jaahalli.md) near lines 2, 3 and 7, keeping the surveyed hall, entrance paving and pedestrian walls. The model uses the lower geometry on mobile. No data rebuild or deployment.

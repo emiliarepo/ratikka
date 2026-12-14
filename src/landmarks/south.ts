@@ -5,6 +5,7 @@ import {createPaavali} from './civic/paavali.js'
 import {createIlmala,createVesilinna} from './civic/vesilinnat.js'
 import {createOpera} from './civic/opera.js'
 import {anchor as messukeskus,createMessukeskus} from './messukeskus/index.js'
+import {anchor as jaahalli,createJaahalli} from './jaahalli/index.js'
 import {createKamppi,replacedIds as kamppi} from './kamppi/index.js'
 import {createFinlandia,replacedIds as finlandia} from './finlandia/index.js'
 import {createEduskunta,replacedIds as parliament} from './eduskunta/index.js'
@@ -56,6 +57,7 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
   const cathedral=createTuomiokirkko(quality),church=createKallio()
   root.add(cathedral.group,church.group)
   const sites=[
+    site(jaahalli.x,jaahalli.z,jaahalli.radius,()=>createJaahalli(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(messukeskus.x,messukeskus.z,messukeskus.radius,()=>createMessukeskus(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(-900,-1300,1460,()=>createOpera(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(428,-1532,1150,()=>createKirjasto(mobile?0:quality),(b,c)=>b.update(c.night)),

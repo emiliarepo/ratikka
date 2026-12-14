@@ -26,7 +26,7 @@ Both [Ilmala water towers](ysi.md#ilmala-water-towers) are built beside the line
 
 ## Other candidates by line
 
-The [Messukeskus south-entrance treatment](messukeskus.md) adds one nearby landmark detail on line 2. The hall shell and walkable approaches are unchanged. This is not a full replacement or a confirmed line 13 view.
+The [Messukeskus south-entrance treatment](messukeskus.md) adds one nearby landmark detail on line 2. The hall shell and walkable approaches are unchanged. This is not a full replacement or a confirmed line 13 view. The [Ice Hall northern glazing](jaahalli.md) is another small detail on the shared 2, 3 and 7 corridor; the municipal shell and steps remain.
 
 The first column after the line lists places to check from a cab or window. The last column also includes places better seen on foot, from above or through gaps. A shared building needs just one model. Names in the table are leads for a visual check, not promises of an unobstructed view.
 
