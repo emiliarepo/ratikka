@@ -5,14 +5,17 @@ interface Scene {
   code:string;along:number;from:number;to:number;spacing:number;season?:string
   cast:readonly (readonly [role:string,inset:number,turn:number])[]
 }
-type Site=Omit<Scene,'cast'> & {cast:Anchor[]}
+type Site=Omit<Scene,'cast'> & {cast:Anchor[];show?:(near:boolean,key:string,hour:number)=>boolean|undefined}
 interface Inputs {
   paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround
 }
-export interface HetkiFrame {time:number;hour:number;season:string;walker?:Point|null;people?:readonly Point[]}
-export interface HetkiGame {walker?:Point|null;lastBellTime?:number}
+export interface HetkiFrame {time:number;clock?:number;hour:number;season:string;walker?:Point|null;people?:readonly Point[]}
+export interface HetkiGame {key?:string;walker?:Point|null;lastBellTime?:number}
 import {northern,southern,clearance} from './sattuma.js'
 import {procession} from './etela.js'
+import {kamppiActor,kamppiVisit,visitChoice,simonkatu} from './kamppi.js'
+import {street,onStage,isStreetRole} from './street.js'
+import {winterLights} from './winter.js'
 import {Group} from 'three'
 import {offset,pathPoint} from '../core/spatial.js'
 import {batches} from '../life/kit.js'
@@ -22,6 +25,8 @@ import {figures,type Anchor} from './figures.js'
 // routing. Keep the centre, boarding lanes and tapered ends unobstructed.
 // Each cast entry specifies the role, inset from the back row and turn in radians.
 const scenes:readonly Scene[]=[
+  simonkatu,
+  ...street,
   ...northern,
   ...southern,
   {code:'H0342',along:21,from:8,to:20,spacing:.89,
@@ -60,28 +65,43 @@ function overlaps(a:Point,b:Point|null|undefined,r:number){
 export function createHetki({paths,routes,ground}:Inputs){
   const group=new Group(),pool=batches(group),draw=figures(pool.part)
   group.name='Hetki'
+  const visit=kamppiVisit(),winter=winterLights(pool.part)
   const sites:Site[]=[]
   for(const scene of scenes){
     const d=paths.platforms.find(p=>p.code===scene.code)
     if(!d||!routes[d.track])continue
     const cast=place(d,scene,ground)
-    if(cast)sites.push({...scene,cast})
+    if(!cast)continue
+    const site:Site={...scene,cast}
+    if(isStreetRole(cast[0].role))
+      site.show=visitChoice((key,hour)=>onStage(scene.code,key,hour))
+    sites.push(site)
   }
   group.visible=false
   function update(ctx:HetkiFrame,eye:Point,game?:HetkiGame){
     pool.reset()
     group.visible=false
+    const clock=ctx.clock??ctx.time
+    if(ctx.season==='winter')group.visible=winter(eye,ground,ctx.hour,clock,a=>{
+      if(!overlaps(a,game?.walker??ctx.walker,.82)&&!ctx.people?.some(p=>overlaps(a,p,.64)))
+        draw(a,clock,NaN,ctx.season)
+    })
     for(const site of sites){
       const center=site.cast[0]
-      if(Math.abs(center.y-eye.y)>22||(eye.x-center.x)**2+(eye.z-center.z)**2>96**2)continue
+      const near=Math.abs(center.y-eye.y)<=22&&(eye.x-center.x)**2+(eye.z-center.z)**2<=96**2
+      const moment=center.role==='kamppi'?visit(near,game?.key??'',ctx.hour):undefined
+      if(site.show&&!site.show(near,game?.key??'',ctx.hour))continue
+      if(!near)continue
       if(ctx.hour<site.from||ctx.hour>=site.to||site.season&&site.season!==ctx.season)continue
+      const time=moment||site.show?clock:ctx.time
       for(const anchor of site.cast){
-        const actor=anchor.role==='ferry'?procession(anchor,ground,ctx.time):anchor
+        const actor=moment!==undefined?kamppiActor(anchor,moment,time):
+          anchor.role==='ferry'?procession(anchor,ground,ctx.time):anchor
         if(!actor)continue
-        if(overlaps(actor,game?.walker??ctx.walker,clearance(actor.role,true))||
-          ctx.people?.some(p=>overlaps(actor,p,clearance(actor.role,false))))continue
+        if(overlaps(actor,game?.walker??ctx.walker,site.show?1.03:clearance(actor.role,true))||
+          ctx.people?.some(p=>overlaps(actor,p,site.show?.88:clearance(actor.role,false))))continue
         group.visible=true
-        draw(actor,ctx.time,ctx.time-(game?.lastBellTime??NaN),ctx.season)
+        draw(actor,time,ctx.time-(game?.lastBellTime??NaN),ctx.season)
       }
     }
     pool.flush()

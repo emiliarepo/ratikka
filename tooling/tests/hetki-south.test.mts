@@ -144,3 +144,66 @@ test('Actual 2/3 platforms keep the boarding strip and rush-hour queues clear',
     assert.ok(inset>(code==='H0435'?d.width:1.45),code+' clearance '+inset)
   }
 })
+
+test('Simonkatu keeps the selected cast or quiet visit across the half hour',()=>{
+  const {h}=fixture('H0232'),game={key:'9-0'}
+  const show=(hour:number,season='summer')=>{
+    h.update({...frame,season,hour},eye,game)
+    return pose(h)
+  }
+  for(const season of ['summer','autumn','winter','spring']){
+    for(const [hour,parts] of [[9,44],[12,23],[15,0],[17,34],[22,0]]){
+      const start=show(hour,season)
+      assert.equal(start.length,parts*16)
+      assert.ok(start.every(Number.isFinite))
+      assert.ok(visible(h).length<=8)
+      for(let j=1;j<=31;j++)assert.deepEqual(show(hour+j/60,season),start)
+      h.update(frame,{...eye,y:30},game)
+      assert.equal(pose(h).length,0)
+    }
+  }
+  const clock=show(17)
+  game.key='9-1'
+  assert.notDeepEqual(show(17),clock)
+  game.key='9-0'
+  for(const hz of [15,60]){
+    for(let i=0;i<=hz;i++)h.update({...frame,hour:17,time:.75+i/hz},eye,game)
+    assert.deepEqual(pose(h),clock)
+  }
+  h.dispose()
+})
+
+test('Simonkatu performances stay behind the boarding strip on the real island',
+    {skip:!paths?.routes['9-0']},t=>{
+  assert.ok(paths)
+  const routes=routesFrom(paths), ground=new Ground(JSON.parse(readFileSync(url('city.json'),'utf8')),paths)
+  const platforms=[...new Set([...ground.levels.lookup.values()].flatMap(rows=>rows.flatMap(row=>row.platform?[row.obj]:[])))]
+  const d=platforms.find(k=>k.code==='H0232')
+  assert.ok(d&&d.s!==undefined)
+  const p=routes[d.track].pose(d.s-8),key=cellKey(p.x,p.z)
+  ground.tiles.set(key,hydrate(read('tiles/'+key)))
+  const h=createHetki({paths:{platforms},routes,ground})
+  t.after(()=>h.dispose())
+  const walkers=createWalkers({version:1,loops:[]},ground,routes,{platforms})
+  t.after(()=>walkers.dispose())
+  const matrix=new Matrix4(),v=new Vector3()
+  for(const [hour,count] of [[9,44],[12,23],[17,34]]){
+    let inset=Infinity
+    for(let j=0;j<=90;j++){
+      const time=j/15,people=walkers.update({clock:hour*3600+time,focus:p})
+      h.update({...frame,time,hour,people},p,{key:'9-0'})
+      const meshes=visible(h)
+      assert.equal(meshes.reduce((n,m)=>n+m.count,0),count,hour+' at '+time)
+      if(j%3)continue
+      for(const m of meshes)for(let i=0;i<m.count;i++){
+        m.getMatrixAt(i,matrix)
+        const positions=m.geometry.attributes.position
+        for(let k=0;k<positions.count;k++){
+          v.fromBufferAttribute(positions,k).applyMatrix4(matrix)
+          inset=Math.min(inset,d.side*((v.z-p.z)*p.tx-(v.x-p.x)*p.tz)-1.35)
+        }
+      }
+    }
+    assert.ok(inset>1.45,'Simonkatu clearance '+inset)
+  }
+})

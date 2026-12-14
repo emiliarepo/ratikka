@@ -12,14 +12,14 @@ Three more are on the northern corridor. A gardener carries a crate of seasonal 
 
 On lines 2 and 3, look for the suitcase procession at Olympia, a swaying fringed lamp at Karhupuisto and matching poster tubes at Messukeskus.
 
-## Kamppi next
+## Kamppi at Simonkatu
 
-Queue a small rotating set of original street jokes outside the shopping centre. Scout the Simonkatu approaches on 5, 5T, 7 and 9 from both directions before placing the actors. Try one scene per visit, with quiet visits in between.
+At H0232 one group performs at a time. The quiet visit is intentional. On line 9 towards Ilmala, compare 09:00, noon, 15:00 and 17:00 from the same side of the car.
 
-- **The human clock.** Two friends check the square clock and start pointing in opposite directions. A third spins one of them around to face the other way.
-- **The great escape.** A gust takes a giant silver balloon. A bystander catches the trailing ribbon, only to be handed the entire bunch.
-- **Silent disco.** Three people in headphones dance in perfect sync. Someone waiting with a shopping bag joins in two beats late.
-- **The wrong queue.** A line forms behind someone tying a shoelace. When they stand up and walk away, everyone looks around for what they were queuing for.
+- **The human clock.** [Local build](hetki.md#kamppi-at-simonkatu). Two friends point in opposite directions. A third wears a giant clock and turns the middle friend around.
+- **The great escape.** [Local build](hetki.md#kamppi-at-simonkatu). A gust takes a giant silver balloon. A bystander catches the trailing ribbon, only to be handed the entire bunch.
+- **Silent disco.** [Local build](hetki.md#kamppi-at-simonkatu). Three people in headphones dance in perfect sync. Someone waiting with a shopping bag joins in two beats late.
+- **The wrong queue.** Planned. A line forms behind someone tying a shoelace. When they stand up and walk away, everyone looks around for what they were queuing for.
 
 Pick the first scene by how clearly the joke reads during one tram pass. Reuse props and actors, keep the platform and cycleway clear, then use the [checks below](#checks-for-new-scenes) before adding another location.
 
@@ -113,3 +113,38 @@ The numbers preserve the original design discussion. Some locations have moved t
 ## Checks for new scenes
 
 Use the passing cab, a seat by the window and both sides of the pavement. Watch the sequence in both directions. Keep doors, accessible routes, signs and sightlines clear. Verify the scene resets after changing time, weather or journey. Select winter on a summer date and check both installations after dark. Switch back to summer and verify the winter props and spectators disappear. Check both ends of a date-based window and its duration across year boundaries. Cull distant work on phones. Original or licensed audio must leave room for announcements.
+
+## Local winter walk
+
+Select winter in the game at any time of year. The Christmas window runs all day in the first Stockmann bay on Aleksanterinkatu west of Keskuskatu. A family watches a green tram run below the snowy cathedral. From 16:00 until 08:00, look up for moving strands of light across three faces of the building. A second group watches from farther down Aleksi.
+
+Five more original Lux works share the same winter hours. Look for a turquoise tide at Nihti, a flower opening among the trees at Hesperian puisto, a pair of sails at Länsiterminaali 2, a weaving of lilac and ice blue at Vanha talvitie, and two intersecting orbits at Kauppatori. Spectators stand on the sampled surface and give way to the player and passing crowds. The artwork uses unlit geometry. It casts no light onto the surrounding snow.
+
+Run `python qa/hetki_season.py window ribbons tide bloom sails loom orbit` after building with local city tiles. Repeat with `--side -1 --hz 60`. Check for spectators, a visible base, a clear walking route, and a steady display. The camera may move to a nearby legal spawn. Tree branches can cross the flower and a stop sign can hide part of the ribbons. Switch back to summer to clear the displays and their audiences.
+
+## Local neighbourhood cast
+
+These 16 scenes join the Christmas window and the Lux walk in the local batch of 18. They run from 07:00 to 22:00 in all seasons except the spring willow branches. The physical stop, route key and half-hour of arrival choose between the cast and a quiet platform. The choice holds within 96 metres until a route change or a clock jump. Pause holds the pose. Loading a trip reconstructs the motion from the game clock. A fresh load after a half-hour boundary can select a different cast because the arrival latch belongs to the view.
+
+| Stop | Gallery name | Look for |
+| --- | --- | --- |
+| Merihaka H0868 | lens | Two long lenses sweep the horizon. A tiny bird rides on the second one. |
+| Nihti H0870 | move | The last thing out of the moving box is a swaying houseplant. |
+| Kruunuvuori H0874 | wind | Two pinwheels turn opposite ways in the same breeze. |
+| Hopealaakso H0876 | cake | A passenger balances a strawberry cake with two flickering candles. |
+| Reiherintie H0884 | fox | A hand puppet turns to inspect the tram. |
+| Yliskylänkulma H0886 | willow | Two neighbours compare their decorated willow branches all spring. |
+| Sörnäistenkatu H0857 | accordion | An accordion player pumps the bellows in silence. |
+| Esterinportti H0610 | key | An oversized brass key rocks between two hands. |
+| Koirasaaret H0881 | pup | A puppy peers over the rim of a blue bag and turns its head. |
+| Ruusulankatu H0128 | kite | A small diamond kite catches the wind before takeoff. |
+| Päärautatieasema H0301 | map | Two travellers turn matching maps in opposite directions. |
+| Eläintarha H0638 | scarf | Two raised scarves and a third fan on a delay. |
+| Kaapelitehdas H0291 | slate | A clapperboard opens slowly and snaps shut. |
+| Länsiterminaali 2 H0239 | duck | A toy duck has a lifebuoy of its own. |
+| Vallilan kirjasto H0333 | books | The top book slides sideways on a precarious stack. |
+| Arabianranta H0327 | cup | Daisies nod in two enormous blue cups. |
+
+Run `node --test --test-concurrency=1 tests/hetki*.test.mjs` after `npm run build`. The city tests need the local compiled network. They sample the moving geometry against the physical boarding strip and check repeated game-clock poses at 15 and 60 Hz.
+
+Run `python qa/hetki_season.py` for the pavement gallery. Use `--view saloon window lens move cake fox scarf books cup` for the passenger views or `--view cab --side -1 lens wind willow` for the return cab. The script selects a non-quiet arrival, saves the actual game frame under `.local/captures/season`, and compares it with a second render with Hetki hidden. Passing vehicles, seat backs and cab pillars can obscure individual performances. The difference covers every nearby encounter, so inspect the image when two are in range.
