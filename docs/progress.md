@@ -225,3 +225,10 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - #212 added [two flights of stairs at Messukeskus](steps.md), [island foundations](saari-base.md) and stricter packed bridge and roof checks to main. The release build is in progress. A synthetic stair near protected paving exposed a limit in material sampling. Check all affected terrain triangles before enabling further flights.
 - The owner asked for device-aware dark mode with a manual override. The [appearance check](../qa/appearance.py) follows device changes on a cached map, checks a saved override after reload and changes modes during a line 12 ride.
 - Prioritise traffic deadlocks and clear daytime graphics alongside import quality. Measure the effect on frame time and memory in the existing WebGL client. Keep other engine comparisons for a later session.
+||||||| parent of dd727da (Record full ferry service replays and Kampintori fixture checks)
+
+### Local service checks for 5 and 5T
+
+- The [journey replay](service-acceptance.md#local-scheduling-follow-up) passed in both directions at 15 and 60 Hz with live road traffic. Delayed trams can recover surplus dwell while the doors are open. The Saturday inbound 5T peak rose to 234.52 seconds at 60 Hz. Road queues remain variable.
+- The [West Harbour planner](viikonloppu.md#local-west-harbour-dispatch) keeps the 07:51 5T ahead of the 07:57 line 9 on the common approach. The 5T now leaves 25 seconds after its published time. The 7 waits at H0821 before merging. The service calendar also keeps the H0420 and H0285 layovers at the berth.
+- Both [Kampintori curves](service-acceptance.md#kampintori-fixture) passed the turn limit on a local fixture. No new city bake, public release or label change. Recheck the fitted grades, shared paths and remaining street views on the integration build.
