@@ -1,3 +1,4 @@
+import {createKansallinen} from './kansallinen/index.js'
 import {createOodi} from './civic/oodi.js'
 import {createMusiikkitalo} from './civic/musiikkitalo.js'
 import {createKirjasto} from './civic/kirjasto.js'
@@ -20,7 +21,7 @@ import {blocks as terminalBlocks} from './olympia/site.js'
 import {createStocka,replacedIds as departmentStore} from './stocka/index.js'
 import {createVanhaHalli,replacedIds as hall} from './vanhahalli/index.js'
 
-export const southIds=[...church,...cathedral,...hospital,...terminal,...departmentStore,...hall,...port,...parliament,...finlandia,...kamppi,...kiasma,'b793735','b739766','b875020','b746149','b741006','b739675','b740042','b739932']
+export const southIds=['b740067',...church,...cathedral,...hospital,...terminal,...departmentStore,...hall,...port,...parliament,...finlandia,...kamppi,...kiasma,'b793735','b739766','b875020','b746149','b741006','b739675','b740042','b739932']
 type Light={clock:number,night:number}
 type Position=Pick<Camera,'position'>
 type Building={group:Group,dispose():void}
@@ -57,6 +58,7 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
   const cathedral=createTuomiokirkko(quality),church=createKallio()
   root.add(cathedral.group,church.group)
   const sites=[
+    site(-777.3,-561.3,1650,()=>createKansallinen(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(kiasmaAnchor.x,kiasmaAnchor.z,1300,()=>createKiasma(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(messukeskus.x,messukeskus.z,messukeskus.radius,()=>createMessukeskus(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(-900,-1300,1460,()=>createOpera(mobile?0:quality),(b,c)=>b.update(c.night)),

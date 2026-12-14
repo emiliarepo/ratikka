@@ -431,3 +431,5 @@ __pycache__/
 
 /sources/textured/decode.cjs
 /tests/basis-decoder.test.mjs
+/web/landmarks/kansallinen/*.js
+/tests/kansallinen.test.mjs
