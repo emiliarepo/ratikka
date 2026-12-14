@@ -195,6 +195,13 @@ __pycache__/
 /web/landmarks/finlandia/*.js
 /web/landmarks/kamppi/*.js
 /web/landmarks/civic/*.js
+/web/landmarks/eliel/glass.js
+/web/landmarks/eliel/index.js
+/tests/eliel-geometry.test.mjs
+/web/landmarks/ateneum/index.js
+/web/landmarks/ympyra/index.js
+/tests/ympyra-geometry.test.mjs
+/tests/ateneum-geometry.test.mjs
 /web/landmarks/messukeskus/*.js
 /web/landmarks/zoo/index.js
 /tests/zoo-geometry.test.mjs

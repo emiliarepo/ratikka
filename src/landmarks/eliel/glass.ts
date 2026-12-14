@@ -2,7 +2,7 @@
 // the panes come from the room and blind behind each one, in local space.
 import * as T from 'three'
 
-export function glazing(dusk){
+export function glazing(dusk: T.IUniform<number>){
   const mat=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,
     specular:0x263031,shininess:47})
   mat.customProgramCacheKey=()=> 'eliel-office-1'
@@ -86,6 +86,7 @@ export function signage(){
   const canvas=document.createElement('canvas')
   canvas.width=1024;canvas.height=256
   const p=canvas.getContext('2d')
+  if(!p)throw new TypeError('Canvas 2D context unavailable')
   p.fillStyle='#fffcf1'
   p.textBaseline='middle'
   p.textAlign='left'

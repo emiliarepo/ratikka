@@ -10,7 +10,7 @@ const iron=0x46525b, bronze=0x524847,metal=0xa7b0ae,dark=0x343e45,
 
 export const height=33.5
 export const wings=[[-166.4,-150.35],[-137.54,-120.13],[-103.89,-83.07]]
-export function createEliel(supports){
+export function createEliel(supports: readonly (readonly [x: number,z: number,radius: number])[]){
   const group=new T.Group()
   group.name='Elielinaukio 5'
   group.position.set(-200,0,-100)
@@ -23,23 +23,23 @@ export function createEliel(supports){
     lamps=batch(group,light),letters=batch(group,print)
   let seed=91
   const next=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>8)/16777216
-  function pane(x,z,endX,endZ,lo,hi,tint,mate=-1){
+  function pane(x: number,z: number,endX: number,endZ: number,lo: number,hi: number,tint: number,mate=-1){
     const j=2*(mate<0?Math.floor(800*next()):mate)
     windows.quad([x,lo,z],[endX,lo,endZ],[endX,hi,endZ],[x,hi,z],tint,[j,0,j+.998,0,j+.998,1,j,1])
   }
-  function word(x,y,z,w,h,uv=[0,.5,1,1]){
+  function word(x: number,y: number,z: number,w: number,h: number,uv: readonly [number,number,number,number]=[0,.5,1,1]){
     const [l,b,r,t]=uv
     letters.quad([x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z],0xffffff,[l,b,r,b,r,t,l,t])
   }
-  function floor(x0,x1,z0,z1,a,b,col){
+  function floor(x0: number,x1: number,z0: number,z1: number,a: number,b: number,col: number){
     box((x0+x1)/2,(a+b)/2,(z0+z1)/2,x1-x0,b-a,z1-z0,col)
   }
   // Each facade uses real thin spandrels, recessed glazing, outer ledges
   // and a second line of mullions with a narrower leading edge.
-  function office(x,z,b,n,out,alongX=true,rows=4,base=11.54,spacing=3.56){
+  function office(x: number,z: number,b: number,n: number,out: number,alongX=true,rows=4,base=11.54,spacing=3.56){
     const step=(b-(alongX?x:z))/n
     const a=alongX?x:z
-    const part=(u,y,v,w,h,d,c)=>alongX?
+    const part=(u: number,y: number,v: number,w: number,h: number,d: number,c: number)=>alongX?
       box(u,y,z+out*v,w,h,d,c):box(x+out*v,y,u,d,h,w,c)
     const mid=(b+a)/2,wide=b-a
     for(let i=0;i<rows;i++){
@@ -301,12 +301,12 @@ export function createEliel(supports){
   windows.finish().name='Lasiseinät ja ikkunat'
   lamps.finish().name='Sisäänkäynnin valot'
   letters.finish().name='Elielinaukio 5 • opasteet'
-  function update({night=0}){
+  function update({night=0}: {night?: number}){
     dusk.value=night
     light.color.setScalar(.68+night*.44)
     print.color.setScalar(.92+night*.23)
   }
-  function blocks(u,v){
+  function blocks(u: number,v: number){
     if(u< -173||u> -82||v< -232||v> -180)return false
     return (u> -163.59&&u< -146.92&&v< -183.8&&v> -185.66)||
       (u> -143.4&&u< -131.9&&v< -183.21&&v> -186.2)||
@@ -314,8 +314,13 @@ export function createEliel(supports){
       (Math.abs(v+183.5)<.83&&Math.min(Math.abs(u+147.16),Math.abs(u+131.06))<.8)
   }
   function dispose(){
-    print.map.dispose()
-    for(const c of group.children){c.geometry.dispose();c.material.dispose()}
+    print.map?.dispose()
+    for(const mesh of group.children){
+      if(!(mesh instanceof T.Mesh))continue
+      const geometry:unknown=mesh.geometry,material:unknown=mesh.material
+      if(geometry instanceof T.BufferGeometry)geometry.dispose()
+      if(material instanceof T.Material)material.dispose()
+    }
     group.clear()
   }
   return {group,update,blocks,dispose}
