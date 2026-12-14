@@ -5,7 +5,7 @@ from collections import defaultdict
 import numpy as np
 import shapely as sh
 
-from .geo import T
+from .geo import ROOT, T, read
 
 # The renderer can remove these shells independently. Never transfer shared
 # coverage to a shell that may disappear when its bespoke replacement loads.
@@ -14,6 +14,16 @@ REPLACED = {'b740432','b743682','b740965','b740069','b743320','b792319',
             'b873275','b873276','b873277','b873278',
             'b793735','b739766','b875020','b739675','b741006','b746149',
             'b740042','b739932','b740121'}
+
+
+# Keep the existing collision/foundation input unchanged. The render pass also
+# excludes independently replaced sites, checked against the live JS registry.
+RENDER_EXCLUDED = REPLACED | {'b765817','b766658','b744793','b740267','b739700',
+                              'b741324','b831827','b794282','b794284','b739664',
+                              'b739694','b739782','b881427','b739621','b740009',
+                              'b739940','b881279','b881280'}
+for group in read(ROOT/'compiler/overrides/arcades.json').values():
+    RENDER_EXCLUDED.update(group)
 
 
 def conflicts(tri, owner=None):
@@ -74,16 +84,16 @@ def conflicts(tri, owner=None):
             yield j, eq[first], ids[indices], sign[ids[indices]], polygons[indices]
 
 
-def lift(region, axis, plane, direction):
-    """Retriangulate including holes, keeping the source winding and centimetre grid."""
+def lift(region, axis, plane, direction, *, fractional=False):
+    """Retriangulate including holes, keeping source winding in centimetres."""
     faces = sh.get_parts(sh.constrained_delaunay_triangles(region))
     xyz = np.empty((len(faces),3,3))
     xy = sh.get_coordinates(faces).reshape(-1,4,2)[:,:3]
     axes = [(axis+1)%3,(axis+2)%3]
     xyz[:,:,axes] = xy
     xyz[:,:,axis] = (plane[3]-xy@plane[axes])/plane[axis]
-    packed = np.rint(xyz).astype('int64')
-    if np.any(abs(packed-xyz)>1e-6):
+    packed = xyz if fractional else np.rint(xyz).astype('int64')
+    if not fractional and np.any(abs(packed-xyz)>1e-6):
         return None
     if not len(faces) and region.area:
         raise ValueError('Triangulation lost a facade')
@@ -162,22 +172,29 @@ def redundant(tri):
     return discard
 
 
-def consolidate(tiles, skyline):
-    """Work in city centimetres across tile edges, then repack both LODs."""
+def shells(tiles, excluded):
     records, origins, arrays = [], [], []
     for (x,z), buildings in tiles.items():
         origin = np.array([x*T+T//2,0,z*T+T//2])*100
         for b in buildings:
-            if b.get('landmark') or b['id'] in REPLACED:
+            if b.get('landmark') or b['id'] in excluded:
                 continue
             records.append(b)
             origins.append(origin)
             arrays.append(np.frombuffer(b64decode(b['tri']),'<i4' if b.get('wide') else '<i2').reshape(-1,3,3)+origin)
     if not arrays:
-        return 0
+        return [], [], []
     # Deterministic tie break even when an input layer changes iteration order.
     records,origins,arrays = map(list,zip(*sorted(zip(records,origins,arrays),
                                                key=lambda r:(not r[0]['mesh'],r[0]['id']))))
+    return records, origins, arrays
+
+
+def consolidate(tiles, skyline):
+    """Work in city centimetres across tile edges, then repack both LODs."""
+    records, origins, arrays = shells(tiles, REPLACED)
+    if not arrays:
+        return 0
     lengths = list(map(len,arrays))
     owner = np.repeat(np.arange(len(records)),lengths)
     tri = np.concatenate(arrays)
@@ -211,4 +228,76 @@ def consolidate(tiles, skyline):
         for r in rows:
             if r[8] and r[4] in changed:
                 r[8] = changed[r[4]]
+    del arrays, tri, owner, changes, discard
+    supplement(tiles, skyline)
     return total
+
+
+def partition(axis, plane, ids, signs, polys, owner, records, raw):
+    """Node once so both sides of each fractional cut use the same vertices."""
+    edges = sh.union_all(sh.boundary(polys))
+    cells = sh.get_parts(sh.polygonize(sh.get_parts(edges)))
+    # An enclosed cell with no source triangle is an opening. Keep it empty.
+    cell, source = sh.STRtree(polys).query(sh.point_on_surface(cells), predicate='covered_by')
+    def priority(j):
+        b = records[owner[ids[j]]]
+        # A tiny building may have no distant mesh. Never give it part of
+        # a raw skyline shell which still needs coverage when the tile retires.
+        return (b['id'] not in raw, axis == 1 and signs[j] < 0,
+                not b['mesh'], b['id'], -signs[j], ids[j])
+    winners = {}
+    for c,j in zip(cell,source):
+        if c not in winners or priority(j) < priority(winners[c]):
+            winners[c] = j
+    parts = defaultdict(list)
+    for c,j in sorted(winners.items()):
+        parts[j].append(cells[c])
+    result = {}
+    for j,i in enumerate(ids):
+        region = sh.coverage_union_all(parts[j])
+        result[i] = lift(region,axis,plane,signs[j],fractional=True)
+    axes = [(axis+1)%3,(axis+2)%3]
+    faces = sh.polygons(np.concatenate(list(result.values()))[:,:,axes])
+    final = sh.union_all(faces)
+    # Square centimetres. Allow only overlay arithmetic noise.
+    if (sh.union_all(polys).symmetric_difference(final).area > 1e-5 or
+            abs(sh.area(faces).sum()-final.area) > 1e-5):
+        raise ValueError(f'Facade coverage mismatch at {records[owner[ids[0]]]["id"]}')
+    return result
+
+
+def supplement(tiles, skyline):
+    """Sparse render-only replacements by post-consolidation triangle index."""
+    records, origins, arrays = shells(tiles, RENDER_EXCLUDED)
+    if not arrays:
+        return
+    lengths = list(map(len,arrays))
+    owner = np.repeat(np.arange(len(records)),lengths)
+    offsets = np.cumsum([0,*lengths])
+    tri = np.concatenate(arrays)
+    changed = {}
+    raw = {r[4]:r for rows in skyline.values() for r in rows if r[8]}
+    for group in conflicts(tri):
+        for i,faces in partition(*group,owner,records,raw).items():
+            if len(faces)==1 and any(np.array_equal(np.roll(faces[0],k,axis=0),tri[i]) for k in range(3)):
+                continue
+            row = owner[i]
+            key = records[row]['id']
+            coords = (faces-origins[row]).ravel()
+            changed.setdefault(key,[]).append([int(i-offsets[row]),*coords.tolist()])
+    for b in records:
+        b.pop('cuts',None)
+        r = raw.get(b['id'])
+        if r and len(r)>11:
+            del r[11]
+        if b['id'] not in changed:
+            continue
+        b['cuts'] = sorted(changed[b['id']])
+        if r:
+            if r[8]!=b['tri'] or bool(len(r)>10 and r[10])!=bool(b.get('wide')):
+                raise ValueError(f"Different skyline mesh for {b['id']}")
+            if len(r)==9:
+                r.append(None)
+            if len(r)==10:
+                r.append(False)
+            r.insert(11,b['cuts'])

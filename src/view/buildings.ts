@@ -11,6 +11,8 @@ import type {Sky} from './weather.js'
 
 interface Building extends BuildingFinish {
   tri:Int16Array|Int32Array
+  renderTri?:Float64Array
+  renderSource?:Uint32Array
   mesh?:boolean
   landmark?:string|null
   ratu?:number|null
@@ -56,6 +58,9 @@ function building(value:unknown):value is Building {
   const {id,kind,base,top,seed,tri,mesh,facade,floors,ratu,year,landmark,colour,sompa}=value
   return typeof id==='string'&&typeof kind==='string'&&finite(base)&&finite(top)&&finite(seed)
     &&(tri instanceof Int16Array||tri instanceof Int32Array)&&tri.length%9===0
+    &&((value.renderTri===undefined&&value.renderSource===undefined)||
+      (value.renderTri instanceof Float64Array&&value.renderSource instanceof Uint32Array&&
+       value.renderTri.length===value.renderSource.length*9))
     &&(mesh===undefined||typeof mesh==='boolean')
     &&(facade==null||typeof facade==='string')&&(floors==null||finite(floors))
     &&(ratu==null||finite(ratu))&&(year==null||finite(year))
@@ -381,7 +386,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
 
   // Collect triangles on the same facade plane before setting out window bays.
   // This keeps mullions aligned across triangulation diagonals.
-  const faces:Face[]=[],planes:Plane[]=[]
+  const source:Face[]=[],planes:Plane[]=[]
   for(let q=0;q<a.length;q+=9){
     const ux=a[q+3]-a[q],uy=a[q+4]-a[q+1],uz=a[q+5]-a[q+2]
     const vx=a[q+6]-a[q],vy=a[q+7]-a[q+1],vz=a[q+8]-a[q+2]
@@ -389,12 +394,12 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     const l=Math.sqrt(nx*nx+ny*ny+nz*nz)
     if(l<1)continue
     nx/=l;ny/=l;nz/=l
-    faces.push({q,nx,ny,nz,plane:undefined})
+    source.push({q,nx,ny,nz,plane:undefined})
   }
   // Start with the broad faces. All vertices must fit the candidate plane.
   // A rounded bearing and a single vertex can split a long diagonal or
   // merge a recessed wall with the street front.
-  const walls=faces.filter(f=>Math.abs(f.ny)<=.29)
+  const walls=source.filter(f=>Math.abs(f.ny)<=.29)
   const span=(q:number)=>Math.max(a[q],a[q+3],a[q+6])-Math.min(a[q],a[q+3],a[q+6])
     +Math.max(a[q+2],a[q+5],a[q+8])-Math.min(a[q+2],a[q+5],a[q+8])
   walls.sort((a,b)=>span(b.q)-span(a.q)||a.nx-b.nx||a.nz-b.nz)
@@ -418,12 +423,31 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     f.plane=p
     const point=(j:number):[number,number]=>[(a[j]*p.dx+a[j+2]*p.dz)*.01,a[j+1]*.01]
     const tri:Triangle=[point(q),point(q+3),point(q+6)]
-    p.triangles.push(tri)
+    if(!b.renderTri)p.triangles.push(tri)
     const [u,v,w]=tri
     p.area+=.5*Math.abs((v[0]-u[0])*(w[1]-u[1])-(w[0]-u[0])*(v[1]-u[1]))
     for(const [x,y] of tri){
       p.lo=Math.min(p.lo,x);p.hi=Math.max(p.hi,x)
       p.bottom=Math.min(p.bottom,y);p.top=Math.max(p.top,y)
+    }
+  }
+  // Keep the original survey for floor heights and bay numbers. Only the
+  // visible part of each wall can hold a window after a party-wall cut.
+  let faces=source
+  if(b.renderSource&&b.renderTri){
+    faces=[]
+    const positions=b.renderTri
+    let cursor=0
+    for(let i=0;i<b.renderSource.length;i++){
+      const original=b.renderSource[i]*9,q=i*9
+      while(cursor<source.length&&source[cursor].q<original)cursor++
+      const face=source[cursor]
+      if(!face||face.q!==original)continue
+      faces.push({...face,q})
+      const p=face.plane
+      if(!p)continue
+      const point=(j:number):[number,number]=>[(positions[j]*p.dx+positions[j+2]*p.dz)*.01,positions[j+1]*.01]
+      p.triangles.push([point(q),point(q+3),point(q+6)])
     }
   }
   // Estimate the occupied envelope from the dominant lengths of vertical faces.
@@ -492,7 +516,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
 function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined){
   const sash=sashFlag(b)
   const {faces,levels,storey,typ}=layout(b,cx,cz,atlas,rows)
-  const a=b.tri,base=b.base
+  const a=b.renderTri??b.tri,base=b.base
   const facade=swatch(b),cap=metal(b)
   const random=b.seed%251
   const brick=bareBrick(b)
@@ -542,7 +566,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
   function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>){
     const blocks=tile.buildings.filter(building).filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
     let count=0
-    for(const b of blocks)count+=b.tri.length/3
+    for(const b of blocks)count+=(b.renderTri??b.tri).length/3
     if(!count)return null
     const dst={pos:new Float32Array(count*3),rgb:new Float32Array(count*3),norm:new Float32Array(count*3),
       field:new Float32Array(count*4),type:new Float32Array(count*4)}

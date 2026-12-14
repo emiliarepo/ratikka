@@ -4,6 +4,7 @@ import {wallCoverage,type Triangle} from '../web/solid/openings.js'
 import {buildingKit,makeHorizon} from '../web/view/buildings.js'
 import {openingData} from '../web/solid/openings.js'
 import {Color,Group,Mesh} from 'three'
+import {renderTriangles} from '../web/core/spatial.js'
 
 function rect(x:number,y:number,u:number,v:number):Triangle[]{
   return [[[x,y],[u,y],[u,v]],[[x,y],[u,v],[x,v]]]
@@ -96,6 +97,59 @@ test('streamed and resident skyline meshes use the same measured openings as the
       assert.ok(Math.abs(field.getY(i)/128-32-near.f.getY(i))<.004)
     }
     mesh.geometry.dispose()
+  }
+})
+
+test('a fractional party-wall cut keeps the survey grid and hides only the crossed column in both meshes',()=>{
+  const kit=buildingKit({})
+  const tri=new Int16Array(shell(rect(0,0,11,12)))
+  const raw=Buffer.from(tri.buffer).toString('base64')
+  const cuts=[
+    [0,...shell([[[1.375,0],[11,0],[11,12]],[[1.375,0],[11,12],[1.375,1.5]]])],
+    [1,...shell([[[1.375,1.5],[11,12],[1.375,12]]])]
+  ]
+  const visible=renderTriangles(tri,cuts,96,96)
+  assert.deepEqual([...visible.renderSource],[0,0,1])
+  const mesh=kit.build({x:0,z:0,buildings:[{...block,tri,...visible}]},new Set())
+  assert.ok(mesh)
+  const expected=build([...tri]).cells(0)
+  assert.ok(expected[0]&&expected[4]&&expected[8]&&expected[12])
+  expected.fill(0,0,12)
+  const {position,fieldInfo:f,houseInfo:h,normal}=mesh.geometry.attributes
+  assert.equal(position.count,9)
+  assert.equal(position.getX(0),97.375)
+  assert.equal(f.getW(0),4)
+  assert.equal(f.getZ(0),3)
+  assert.equal(f.getX(0),.5)
+  assert.equal(normal.getZ(8),1)
+  const start=Math.floor(Math.abs(h.getW(0))/4)*4
+  assert.deepEqual(Array.from(openingData(mesh.geometry)!.slice(start,start+expected.length)),expected)
+  for(const stream of [false,true]){
+    const far=makeHorizon({skyline:{'0_0':[[-1.8,12,'office',[],block.id,block.seed,null,3,raw,null,false,cuts]]}},
+      {u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},{makeTile:()=>new Group()},stream)
+    far.update(96,96,new Set(),1000)
+    const proxy=far.root.children[0]
+    assert.ok(proxy instanceof Mesh)
+    const {openingField:field}=proxy.geometry.attributes
+    assert.equal(field.count,position.count)
+    for(let i=0;i<position.count;i++){
+      assert.ok(Math.abs(field.getX(i)/128-32-f.getX(i))<.004)
+      assert.ok(Math.abs(field.getY(i)/128-32-f.getY(i))<.004)
+    }
+    const address=Math.floor((field.getZ(0)+65536*field.getW(0))/64)*4
+    const data=openingData(proxy.geometry)
+    assert.ok(data)
+    assert.deepEqual(Array.from(data.slice(address,address+expected.length)),expected)
+    proxy.geometry.dispose()
+  }
+  mesh.geometry.dispose()
+  kit.plaster.dispose()
+})
+
+test('cut rows reject out-of-order, incomplete, duplicate and foreign face numbers',()=>{
+  const tri=new Int16Array(shell(rect(0,0,11,12)))
+  for(const invalid of [[[1],[0]],[[1,4,0,0]],[[0],[0]],[[-1]],[[2]],[[.5]],[[NaN]],[],false]){
+    assert.throws(()=>renderTriangles(tri,invalid,0,0),/Bad RC/)
   }
 })
 

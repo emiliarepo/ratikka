@@ -1,7 +1,7 @@
 import {openingMap,openingShader} from '../solid/openings.js'
 import * as T from 'three'
 import {setback} from './roof.js'
-import {bytes,SIZE} from '../core/spatial.js'
+import {bytes,renderTriangles,SIZE} from '../core/spatial.js'
 import {packSurface} from './packed.js'
 import type {Sky} from './weather.js'
 
@@ -21,7 +21,7 @@ export interface BuildingFinish {
 }
 type SkylineEntry=readonly [
   base:number,top:number,kind:string,ring:readonly number[],id:string,seed?:number,
-  facade?:string|null,floors?:number|null,tri?:string|null,colour?:BuildingColour|null,wide?:boolean
+  facade?:string|null,floors?:number|null,tri?:string|null,colour?:BuildingColour|null,wide?:boolean,cuts?:readonly number[][]
 ]
 export interface HorizonData {
   skyline:Readonly<Record<string,readonly SkylineEntry[]>>
@@ -40,7 +40,7 @@ interface Cell {
 const emptyReplacements:ReadonlySet<string>=new Set()
 
 
-type Layout=(building:BuildingFinish & {mesh:boolean;tri:Int16Array|Int32Array},cx:number,cz:number,atlas:number[])=>{
+type Layout=(building:BuildingFinish & {mesh:boolean;tri:Int16Array|Int32Array;renderTri?:Float64Array;renderSource?:Uint32Array},cx:number,cz:number,atlas:number[])=>{
   levels:number;storey:number
   faces:{q:number;plane?:{spans:number;offset:number;lo:number;hi:number;dx:number;dz:number;finish:number;bottom:number;top:number}}[]
 }
@@ -107,7 +107,7 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
   }
   function buildings(row:Cell,items:readonly SkylineEntry[]){
     const batches=new Map<Proxy|undefined,{pos:number[],rgb:number[],field:number[],atlas:number[]}>()
-    for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide] of items){
+    for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide,cuts] of items){
       if(builtSites.has(id))continue
       const model=replacements.get(id)
       const batch=batches.get(model)??{pos:[],rgb:[],field:[],atlas:[0,0,0,0]}
@@ -116,17 +116,20 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
       const info={id,kind,seed:seed||0,facade,floors,base,top,colour}
       const wall=swatch(info),roof=metal(info)
       if(raw){
-        const src=wide?bytes(raw,Int32Array):bytes(raw,Int16Array)
+        const tri=wide?bytes(raw,Int32Array):bytes(raw,Int16Array)
+        const patch=cuts===undefined?undefined:renderTriangles(tri,cuts,row.x,row.z)
+        const src=patch?.renderTri??tri
         // The skyline base includes a 1.8 m foundation skirt. Use the
         // surveyed shell datum for glazing, as on the close mesh.
         let low=Infinity,high=-Infinity
-        for(let i=1;i<src.length;i+=3){low=Math.min(low,src[i]);high=Math.max(high,src[i])}
-        const plan=layout?.({...info,base:low*.01,top:high*.01,tri:src,mesh:true},row.x,row.z,atlas)
+        for(let i=1;i<tri.length;i+=3){low=Math.min(low,tri[i]);high=Math.max(high,tri[i])}
+        const plan=layout?.({...info,base:low*.01,top:high*.01,tri,mesh:true,...patch},row.x,row.z,atlas)
         let face=0
         for(let i=0;i<src.length;i+=9){
           const p=plan?.faces[face]?.q===i?plan.faces[face++].plane:undefined
-          const a=src[i+3]-src[i],b=src[i+4]-src[i+1],c=src[i+5]-src[i+2]
-          const d=src[i+6]-src[i],e=src[i+7]-src[i+1],f=src[i+8]-src[i+2]
+          const q=patch?patch.renderSource[i/9]*9:i
+          const a=tri[q+3]-tri[q],b=tri[q+4]-tri[q+1],c=tri[q+5]-tri[q+2]
+          const d=tri[q+6]-tri[q],e=tri[q+7]-tri[q+1],f=tri[q+8]-tri[q+2]
           const nx=b*f-c*e,ny=c*d-a*f,nz=a*e-b*d
           color.setHex(ny*ny>.094*(nx*nx+nz*nz)?roof:wall)
           for(let j=0;j<9;j+=3){
