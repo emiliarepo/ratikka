@@ -2,28 +2,42 @@
 // invented return leg or interpolation across tile gaps.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
-import {load} from './city.mjs'
+import {load,type WalkLoop} from './city.mjs'
+import type {Pose} from '../../web/core/route.js'
+import type {Surface} from '../../web/core/spatial.js'
+
+type Coordinate = [id: number, x: number, z: number]
+type FootGraph = {ways: [id: number, crossing: boolean, chain: Coordinate[]][]; crossings: number[]; osm: string}
+class Vertex {
+  tree: Edge[] = []
+  parent: Vertex|null = null
+  root: Vertex = this
+  depth = -1
+  edge?: Edge
+  constructor(readonly id: number,readonly x: number,readonly z: number,readonly point: Surface){}
+}
+interface Edge {a: Vertex; b: Vertex; length: number; way: number; cross: boolean; uses: number; lane?: number}
 
 const [city,out]=process.argv.slice(2)
-const {ways,crossings,osm}=JSON.parse(readFileSync(0))
+const {ways,crossings,osm}: FootGraph=JSON.parse(readFileSync(0,'utf8'))
 const {ground,routes,hash}=load(city)
-const marked=new Set(crossings),vertices=new Map(),edges=[]
-const rails=new Map(),bin=(x,z)=>Math.floor(x/8)+4096*Math.floor(z/8)
+const marked=new Set(crossings),vertices=new Map<number,Vertex>(),edges: Edge[]=[]
+const rails=new Map<number,Pose[]>(),bin=(x: number,z: number)=>Math.floor(x/8)+4096*Math.floor(z/8)
 for(const route of Object.values(routes)){
   for(let s=0;s<route.length;s+=.65){
     const p=route.pose(s)
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const k=bin(p.x,p.z)+i+j*4096
       if(!rails.has(k))rails.set(k,[])
-      rails.get(k).push(p)
+      rails.get(k)!.push(p)
     }
   }
 }
-function vertex([id,x,z]){
-  if(!vertices.has(id))vertices.set(id,{id,x,z,tree:[],point:ground.surface(x,z)})
-  return vertices.get(id)
+function vertex([id,x,z]: Coordinate): Vertex{
+  if(!vertices.has(id))vertices.set(id,new Vertex(id,x,z,ground.surface(x,z)))
+  return vertices.get(id)!
 }
-function valid(a,b,length,cross){
+function valid(a: Vertex,b: Vertex,length: number,cross: boolean){
   const n=Math.ceil(length/.4)
   let prev=a.point
   for(let i=0;i<=n;i++){
@@ -51,10 +65,10 @@ console.log('valid edges',edges.length)
 // circuit. Vary spanning trees to avoid concentrating traffic on one spine.
 let seed=4531
 function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
-const loops=[],seen=new Set()
+const loops: WalkLoop[]=[],seen=new Set<string>()
 // Certify both directions of a passing lane. Taper to the shared node
 // over two metres so every turn remains on the original junction.
-function lane(f){
+function lane(f: Edge){
   if(f.lane!==undefined)return f.lane
   const {a,b,length}=f
   if(f.cross||length<3)return f.lane=0
@@ -73,18 +87,18 @@ function lane(f){
   }
   return f.lane=1
 }
-function ring(e){
+function ring(e: Edge){
   let a=e.a,b=e.b
-  const left=[],right=[]
+  const left: Vertex[]=[],right: Vertex[]=[]
   let length=e.length
   while(a!==b){
     if(length>1050)return
-    if(a.depth>=b.depth){left.push(a);length+=a.edge.length;a=a.parent}
-    else{right.push(b);length+=b.edge.length;b=b.parent}
+    if(a.depth>=b.depth){left.push(a);length+=a.edge!.length;a=a.parent!}
+    else{right.push(b);length+=b.edge!.length;b=b.parent!}
   }
   if(length<185||length>1050)return
   const nodes=[...left,a,...right.reverse()]
-  const links=[...left.map(n=>n.edge),...right.map(n=>n.edge),e]
+  const links=[...left.map(n=>n.edge!),...right.map(n=>n.edge!),e]
   let fresh=0,used=0,hot=false
   for(let i=0;i<nodes.length;i++){
     const p=nodes[(i+nodes.length-1)%nodes.length],q=nodes[i],r=nodes[(i+1)%nodes.length]
@@ -106,8 +120,8 @@ for(let pass=0;pass<14;pass++){
   for(let i=edges.length-1;i>0;i--){
     const j=Math.floor(random()*(i+1));[edges[i],edges[j]]=[edges[j],edges[i]]
   }
-  function root(p){while(p!==p.root){p.root=p.root.root;p=p.root}return p}
-  const rest=[]
+  function root(p: Vertex){while(p!==p.root){p.root=p.root.root;p=p.root}return p}
+  const rest: Edge[]=[]
   for(const e of edges){
     const {a,b}=e,u=root(a),v=root(b)
     if(u===v){rest.push(e);continue}
@@ -118,7 +132,7 @@ for(let pass=0;pass<14;pass++){
     if(p.depth>=0||!p.tree.length)continue
     const stack=[p];p.depth=0
     while(stack.length){
-      const a=stack.pop()
+      const a=stack.pop()!
       for(const e of a.tree){
         const b=e.a===a?e.b:e.a
         if(b.depth>=0)continue
