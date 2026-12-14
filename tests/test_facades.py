@@ -92,10 +92,10 @@ def test_ground_bay_reservation_is_local():
 def test_horizon_cold_load_visibility_and_fallback():
     subprocess.run(['node','--input-type=module','-e',"""
       import assert from 'node:assert/strict'
-      import {distantCity} from './web/view/distant.js'
+      import {makeHorizon} from './web/view/buildings.js'
       const items=['b740009','b739621','b881279','b881280','ordinary'].map(id=>
         [0,20,'office',[0,0,10,0,10,10,0,10],id,5])
-      const h=distantCity({skyline:{'0_0':items}},{u:{}},{},()=>0,()=>0)
+      const h=makeHorizon({skyline:{'0_0':items}},{u:{}},{})
       const city={active:new Map()}
       function check(expected){
         h.update(0,0,city.active,1500)
