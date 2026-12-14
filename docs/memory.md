@@ -32,3 +32,34 @@ On 14 December 2026 with a Mac M1 Max and the same four-direction city, the foll
 Canvas figures count each distinct canvas once at four bytes per pixel. Mesh figures include interleaved buffers and instance transforms. These counts exclude other JS objects, decoded audio, browser caches, compositor surfaces and additional GPU allocations. Do not equate the change to a reduction in peak process memory. The revised 5.75 km outbound replay retained at most six stop models, 119.7 MiB of scene canvases and 203.0 MiB of mesh buffers at the sampling points. Inspect physical iOS behaviour, including backgrounding, after each substantial increase in city detail.
 
 See [mobile layout](puhelin.md), [Light preset measurements](ilma.md), [city file validation](tiles.md) and [persistent state](session.md).
+
+## First load on the 30-direction city
+
+The full map has 2,171 cells. Keep coarse elevations and the skyline records,
+then expand meshes near the viewer. Far terrain starts 48 m outside its draw
+limit. A touch device starting on Light also streams distant façades, trees,
+platform bases, wires and supports. The overhead batches retain their exact
+contact points and their separate wire, light and mast cutoffs. The skyline
+loads 64 m ahead of the visible horizon. Unload margins keep material and
+geometry churn down on a return trip. Detailed building tiles still hide
+their distant copies. The shared tree materials and shapes outlive each tile.
+
+In desktop WebKit at 440 × 956, 3× scale, touch, reduced motion and Light,
+the scene held the following mesh buffers in MiB on 14 December 2026.
+The baseline was the same central build before streaming.
+
+| Scene | Previous | Streaming |
+| --- | ---: | ---: |
+| Title | 294.2 | 122.0 |
+| Line 10 outward | 330.4 | 169.1 |
+| Line 13 outward | 322.4 | 155.1 |
+| Line 10 return | 308.0 | 139.3 |
+| Back at title | 304.9 | 132.7 |
+
+Title captures matched byte for byte. Run `python qa/kiikari.py --engine webkit`
+and repeat with `--engine chromium` for the separate 22-checkpoint replay
+through 4.5 km, transfers, the station, Continue and two restarts.
+Both engines passed. Retained scene buffers exclude queued source data,
+packed elevations, the JS heap, transient decoding and render targets.
+The test cannot establish peak process memory or why a physical phone
+reloaded on launch. A long jump can still rebuild several batches together.

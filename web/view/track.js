@@ -77,7 +77,7 @@ function nearestLine(route){
     return route.nearest(p.x,p.z,(at-6)*route.step,(at+6)*route.step)
   }
 }
-export function createTrack(routes,paths,schedule,{mobile=false}={}){
+export function createTrack(routes,paths,schedule,{mobile=false,streamPlatforms=false}={}){
   const finish=railFinish()
   const railLayer=group('rails'),wireLayer=group('overhead'),stops=group('platforms')
   const blocks=[],furniture=[]
@@ -183,14 +183,41 @@ export function createTrack(routes,paths,schedule,{mobile=false}={}){
     const [x,,z]=via[0]
     block(lines.mesh(wireFinish,'turnback contact'),wireLayer,{x,z},472)
   }
-  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances)
+  // These scene meshes share the same residency rules. Fixtures that inspect
+  // every platform before visiting it keep their eager concrete bases.
+  const scenery=[]
+  function defer(mid,range,build){
+    scenery.push({mid,range,build,items:null})
+  }
+  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,mobile?defer:null)
+  function updateScenery(x,z){
+    for(const row of scenery){
+      const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
+      if(row.items&&distance>(row.range+280)**2){
+        for(const {mesh} of row.items){
+          mesh.removeFromParent()
+          mesh.userData.dispose()
+        }
+        row.items=null
+      }
+      if(!row.items&&distance<(row.range+92)**2){
+        row.items=[]
+        row.build((mesh,layer,mid,range)=>{
+          if(!mesh)return
+          layer.add(mesh)
+          row.items.push({mesh,range})
+        })
+      }
+      if(row.items)for(const {mesh,range} of row.items)mesh.visible=distance<range**2
+    }
+  }
 
   for(const d of paths.platforms){
     const r=routes[d.track],p=r.pose(d.s)
     const index=r.stops.findIndex(k=>k.code===d.code)
     const stop=r.stops[index]
-    const base=platformMesh(d)
-    block(base,stops,p,550)
+    if(streamPlatforms)defer(p,550,emit=>emit(platformMesh(d),stops,p,550))
+    else block(platformMesh(d),stops,p,550)
     const origin=r.pose(d.s+(d.width<2?stopPostAlong:0),d.side*1.35)
     const services=schedule.platforms?.get(d.code)??[]
     const lines=[...new Set(services.map(({key})=>routes[key].line))].sort((a,b)=>Number(a)-Number(b))
@@ -216,6 +243,7 @@ export function createTrack(routes,paths,schedule,{mobile=false}={}){
     const {x,z}=camera.position
     finish.update(ctx)
     if(mobile)updateRails(x,z)
+    if(scenery.length)updateScenery(x,z)
     for(const b of blocks)b.mesh.visible=(b.x-x)**2+(b.z-z)**2<b.range*b.range
     routeLamps.emissiveIntensity=ctx.night*2.5
     // Load before signs enter view and keep a little margin on the way out.
