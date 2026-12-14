@@ -291,3 +291,7 @@ __pycache__/
 
 /compiler/sections.mjs
 /tests/compiler-sections.test.mjs
+
+/sources/walkers/city.mjs
+/sources/walkers/routes.mjs
+/sources/walkers/test.mjs

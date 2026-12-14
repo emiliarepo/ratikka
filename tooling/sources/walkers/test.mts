@@ -3,6 +3,11 @@ import {load,unpack} from './city.mjs'
 import {createWalkers} from '../../web/walkers/index.js'
 import {cellKey} from '../../web/core/spatial.js'
 
+type Walker=ReturnType<ReturnType<typeof createWalkers>['update']>[number]
+type CameraFocus=Parameters<ReturnType<typeof createWalkers>['update']>[0]['focus']
+// This moving-camera fixture deliberately varies only the horizontal focus.
+const planarFocus=(x: number,z: number)=>({x,z} as CameraFocus)
+
 const {ground,paths,routes,hash}=load(process.argv[2]||'web/city')
 const bundle=unpack(process.argv[3]||'.local/walkers/walkers.rc')
 assert.equal(bundle.city,hash)
@@ -24,12 +29,13 @@ for(const {points} of bundle.loops){
 assert(min>=185&&max<=1050&&across&&crossings)
 console.log({loops:bundle.loops.length,min,max,across,crossings})
 const now=30600
-const waiting=a=>!a.aboard&&a.id>=510000&&a.id<520000
-const times=[]
+const waiting=(a: Walker)=>!a.aboard&&a.id>=510000&&a.id<520000
+const times: number[]=[]
 for(const key of ['12-0','12-1']){
   const route=routes[key]
   for(const fps of [12,60]){
     const d=paths.platforms.find(p=>p.track===key&&p.name===(key==='12-0'?'Kaisaniemenkatu':'Kaisaniemenpuisto'))
+    assert(d)
     const focus=route.pose(d.s)
     const train={key,s:d.s,speed:0,doorSide:d.side,doors:0}
     const opts={clock:now,focus,trams:[train],limit:56}
@@ -38,14 +44,14 @@ for(const key of ['12-0','12-1']){
     const fresh=make()
     assert.deepEqual(start,fresh.update(opts))
     fresh.dispose()
-    let last=new Map(),biggest=0,steps=0,boarded
+    let last=new Map<number,Walker>(),biggest=0,steps=0,boarded=0
     for(let i=1;i<=fps*16;i++){
       train.doors=i>fps*2?1:0
       const t=performance.now()
       const people=sim.update({...opts,clock:now+i/fps})
       times.push(performance.now()-t)
       assert(people.length<=56)
-      const map=new Map()
+      const map=new Map<number,Walker>()
       for(const p of people){
         assert(Number.isFinite(p.x+p.y+p.z+p.yaw+p.speed))
         assert(!map.has(p.id))
@@ -71,6 +77,7 @@ for(const key of ['12-0','12-1']){
     assert.deepEqual(sim.update(opts),start)
     assert.equal(sim.update({...opts,limit:0}).length,0)
     const walker=start.find(waiting)
+    assert(walker)
     assert(sim.update({...opts,walker}).every(a=>Math.hypot(a.x-walker.x,a.z-walker.z)>=.77))
   }
 }
@@ -82,13 +89,14 @@ sim.dispose()
 // Keep the full set of actors on that circuit, excluding other routes to
 // isolate continuity from the draw limit.
 const circuit=bundle.loops.find(l=>l.hot&&new Set(l.points.map(([x,z])=>cellKey(x,z))).size>=3)
+assert(circuit)
 const walk=createWalkers({...bundle,loops:[circuit]},ground,routes,{platforms:[]})
 const [x,z]=circuit.points[0]
-let person=walk.update({clock:now,focus:{x,z}})[0]
+let person=walk.update({clock:now,focus:planarFocus(x,z)})[0]
 assert(person)
 let travelled=0,transitions=0,culled=0,gap=0
 for(let i=1;i<=180*12;i++){
-  const focus={x:person.x+4,z:person.z+4}
+  const focus=planarFocus(person.x+4,person.z+4)
   const p=walk.update({clock:now+i/12,focus}).find(a=>a.id===person.id)
   if(!p){culled++;gap++;continue}
   const step=Math.hypot(person.x-p.x,person.z-p.z)
@@ -109,11 +117,12 @@ const focus=routes['12-0'].pose(paths.platforms[0].s)
 const opts={clock:now,focus,limit:56}
 const start=traffic.update(opts)
 const actor=start.find(a=>!waiting(a)&&a.pose==='walk')
+assert(actor)
 const u=-Math.sin(actor.yaw),v=-Math.cos(actor.yaw)
 const car={x:actor.x+2*u-8*v,z:actor.z+2*v+8*u,y:actor.y,
   yaw:Math.atan2(-v,u),speed:5,kind:'car'}
 const wait=traffic.update({...opts,clock:now+.05,cars:[car]}).find(a=>a.id===actor.id)
 assert.equal(wait?.speed,0)
 const resume=traffic.update({...opts,clock:now+.1}).find(a=>a.id===actor.id)
-assert(resume.speed>0)
+assert(resume&&resume.speed>0)
 traffic.dispose()
