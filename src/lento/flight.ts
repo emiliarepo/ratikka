@@ -1,14 +1,38 @@
-import {roof} from './roofs.js'
+import {roof,type RoofTile} from './roofs.js'
 import {clamp} from '../core/route.js'
 
-const ease=(a,b,k,dt)=>a+(b-a)*-Math.expm1(-k*dt)
-const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+import type {GroundMeta,Surface} from '../core/spatial.js'
+import type {WalkInput} from '../core/stride.js'
+import type {Position} from '../interior/index.js'
+
+export interface FlightInput extends WalkInput {lift?:number; slow?:boolean}
+export interface LaunchPose extends Position {tx:number; tz:number}
+export interface FlightGround {
+  meta:Pick<GroundMeta,'bounds'|'sea'>
+  tiles:ReadonlyMap<string,RoofTile>
+  surface(x:number,z:number):Pick<Surface,'y'|'missing'>
+}
+
+const ease=(a:number,b:number,k:number,dt:number)=>a+(b-a)*-Math.expm1(-k*dt)
+const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const speeds={Slow:2.4,Glide:14,Fast:64}
 
 // Heading is clockwise from north. Separate horizontal travel and gaze so a
 // long look down at the city never costs altitude.
 export class Flight{
-  constructor(p,ground,fov){
+  ground:FlightGround
+  speed:keyof typeof speeds
+  normal:number; fov:number; zoom:number
+  cruise:boolean; sunset:boolean
+  heading:number; yaw:number; pitch:number; tilt:number
+  x:number; y:number; z:number
+  vx=0; vy=0; vz=0
+  declare floor?:number
+  home:Position
+  orbit:Position|null=null
+  radius=0; armPitch=0; armYaw=0
+
+  constructor(p:LaunchPose,ground:FlightGround,fov:number){
     this.ground=ground
     this.speed='Glide'
     this.normal=fov
@@ -19,7 +43,6 @@ export class Flight{
     this.x=p.x
     this.z=p.z
     this.y=p.y+20
-    this.hover()
     this.place(p.x-p.tx*35,p.z-p.tz*35,this.y,true)
     this.home={x:p.x,y:p.y+1.8,z:p.z}
     this.aim(this.home)
@@ -31,8 +54,9 @@ export class Flight{
     this.orbit=null
     this.vx=this.vy=this.vz=0
   }
-  place(x,z,y,launch=false){
+  place(x:number,z:number,y:number,launch=false){
     const {bounds,sea}=this.ground.meta
+    if(!bounds||sea===undefined)throw Error("Missing flight bounds or sea level")
     x=clamp(x,bounds[0]+1,bounds[2]-1)
     z=clamp(z,bounds[1]+1,bounds[3]-1)
     const s=this.ground.surface(x,z)
@@ -50,11 +74,11 @@ export class Flight{
     }
     this.y=clamp(y,this.floor??this.y,400)
   }
-  look(dx,dy){
+  look(dx:number,dy:number){
     this.heading+=dx
     this.tilt=clamp(this.tilt-dy,-1.568,this.orbit?-.025:1.45)
   }
-  aim(p){
+  aim(p:Position){
     const dx=p.x-this.x,dz=p.z-this.z
     this.heading=this.yaw+wrap(Math.atan2(dx,-dz)-this.yaw)
     this.tilt=clamp(Math.atan2(p.y-this.y,Math.hypot(dx,dz)),-1.568,1.45)
@@ -71,14 +95,16 @@ export class Flight{
     // Intersect the centre ray with the street, or use the tram when framed.
     const dx=Math.sin(this.yaw),dz=-Math.cos(this.yaw)
     const h=this.home,x=h.x-this.x,z=h.z-this.z,d=x*dx+z*dz
-    let at
+    let at:Position|undefined
     if(d>2&&d<180&&Math.hypot(x*dz-z*dx,h.y-this.y-d*Math.tan(this.pitch))<8&&this.y>h.y)at=h
     else{
+      const {sea}=this.ground.meta
+      if(sea===undefined)throw Error("Missing flight sea level")
       const slope=Math.tan(Math.min(-.24,this.pitch))
       for(let r=3;r<=220;r+=2){
         const x=this.x+dx*r,z=this.z+dz*r,s=this.ground.surface(x,z)
         if(s.missing)break
-        at={x,z,y:Math.max(this.ground.meta.sea,s.y)}
+        at={x,z,y:Math.max(sea,s.y)}
         if(at.y>=this.y+slope*r)break
       }
     }
@@ -90,12 +116,12 @@ export class Flight{
     this.armPitch=this.tilt
     this.armYaw=this.heading
   }
-  step(dt,input,reduced=false){
+  step(dt:number,input:FlightInput,reduced=false){
     // Integrate steering and acceleration together at <= 1/120 s per step.
     const n=Math.ceil(dt*120)
     for(let i=0;i<n;i++)this.move(dt/n,input,reduced)
   }
-  move(dt,{forward=0,right=0,lift=0,run,slow,turn=0},reduced){
+  move(dt:number,{forward=0,right=0,lift=0,run,slow,turn=0}:FlightInput,reduced:boolean){
     if(forward<0)this.cruise=false
     const speed=slow?speeds.Slow:run?speeds.Fast:speeds[this.speed]
     this.heading+=dt*turn
@@ -118,7 +144,7 @@ export class Flight{
     }
     if(this.cruise)forward=1
     const k=speed/Math.max(1,Math.hypot(forward,right,lift))
-    const smooth=(v,t)=>reduced?t:ease(v,t,forward||right||lift?7:12,dt)
+    const smooth=(v:number,t:number)=>reduced?t:ease(v,t,forward||right||lift?7:12,dt)
     this.vx=smooth(this.vx,(dx*forward-dz*right)*k)
     this.vz=smooth(this.vz,(dz*forward+dx*right)*k)
     this.vy=smooth(this.vy,lift*k)

@@ -1,7 +1,16 @@
+type Click={id:number,x:number,y:number}
+
 // The caller owns camera eligibility. A short click opts in, so dragging
 // still works on the very first gesture, including in embedded browsers.
 export class MouseLook{
-  constructor(canvas,eligible,look,onRelease){
+  readonly canvas:HTMLCanvasElement
+  readonly eligible:()=>boolean
+  until:number
+  active=false
+  denied=false
+  click:Click|null=null
+  pending:Click|null=null
+  constructor(canvas:HTMLCanvasElement,eligible:()=>boolean,look:(dx:number,dy:number)=>void,onRelease:()=>void){
     this.canvas=canvas
     this.eligible=eligible
     this.until=0
@@ -29,24 +38,24 @@ export class MouseLook{
     document.addEventListener('pointerlockerror',()=>this.failed(this.pending))
   }
   get locked(){return document.pointerLockElement===this.canvas}
-  get supported(){return !!(this.canvas.requestPointerLock&&document.exitPointerLock)}
-  hint(ms){this.until=performance.now()+ms}
-  tip(touch){
+  get supported(){return typeof this.canvas.requestPointerLock==='function'&&typeof document.exitPointerLock==='function'}
+  hint(ms:number){this.until=performance.now()+ms}
+  tip(touch:boolean){
     if(!this.eligible()||performance.now()>=this.until)return ''
     if(this.locked)return 'P to pause and release the mouse'
     if(touch)return 'Move with the left pad · drag to look'
     return 'W A S D to walk · '+(this.supported&&!this.denied?'click to look around':'drag to look around')
   }
-  down(e){
+  down(e:PointerEvent){
     this.click=null
     if(e.pointerType==='mouse'&&e.button===0&&this.supported&&this.eligible()&&!this.locked&&!this.pending)
       this.click={id:e.pointerId,x:e.clientX,y:e.clientY}
   }
-  move(e){
+  move(e:PointerEvent){
     const c=this.click
     if(c&&Math.hypot(e.clientX-c.x,e.clientY-c.y)>4)this.click=null
   }
-  up(e){
+  up(e:PointerEvent){
     this.move(e)
     const c=this.click
     this.click=null
@@ -56,7 +65,7 @@ export class MouseLook{
       this.canvas.requestPointerLock()?.catch(()=>this.failed(c))
     }catch{this.failed(c)}
   }
-  failed(c){
+  failed(c:Click|null){
     if(!c||this.pending!==c)return
     this.pending=null
     this.denied=true

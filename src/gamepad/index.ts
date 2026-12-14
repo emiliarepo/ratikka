@@ -1,25 +1,38 @@
-// @ts-check
-import {Controller} from './input.js'
+import {Controller,type PadAction,type PadNavigation} from './input.js'
+import type {Session} from '../core/session.js'
+import type {Lens} from '../view/lens.js'
 
-/**
- * @typedef {{mode:'drive'|'ride'|'walk'|'menu',walking:boolean,standing:boolean}} Game
- * @typedef {{bird:unknown,free:unknown,look:(game:Game,x:number,y:number)=>void,zoom:(amount:number)=>void}} Lens
- * @typedef {{gamepad?:boolean,padSpeed?:number,padInvert?:boolean,padSwap?:boolean}} Preferences
- * @typedef {{playing:boolean,loading:boolean,game:Game,stage:{lens:Lens},settings:Preferences,
- *   pages:{type:string},title:{buttons:HTMLButtonElement[],selected:number},
- *   action:(name:string)=>void,back:()=>void}} Player
- */
+export type InputLens=Pick<Lens,'bird'|'free'|'look'|'zoom'>
+export interface PadPreferences {
+  gamepad?:boolean
+  padSpeed?:number
+  padInvert?:boolean
+  padSwap?:boolean
+}
+export interface PadPlayer {
+  playing:boolean
+  loading:boolean
+  game:Session
+  stage:{lens:InputLens}
+  settings:PadPreferences
+  pages:{type:string}
+  title:{buttons:readonly Element[],selected:number}
+  action:(name:PadAction)=>void
+  back:()=>void
+}
 
-/** @param {Element|null} element */
-function highlight(element){
+function navigation(action:PadAction|PadNavigation):action is PadNavigation{
+  return action==='back'||action==='accept'||action==='left'||action==='right'||action==='up'||action==='down'
+}
+
+function highlight(element:Element|null){
   if(!(element instanceof HTMLElement)||element.dataset.padFocus!==undefined)return
   element.dataset.padFocus=''
   element.addEventListener('blur',()=>delete element.dataset.padFocus,{once:true})
   element.scrollIntoView({block:'nearest',inline:'nearest'})
 }
 
-/** @param {Player} app @param {string} action */
-function navigate(app,action){
+function navigate(app:PadPlayer,action:PadNavigation){
   const page=app.pages.type
   if(action==='back'){
     if(page)app.back()
@@ -80,8 +93,7 @@ export class GamepadInput extends Controller{
     })
     document.addEventListener('visibilitychange',()=>this.reset())
   }
-  /** @param {Player} app @param {number} now @param {number} dt */
-  poll(app,now,dt){
+  poll(app:PadPlayer,now:number,dt:number){
     const {game,settings,stage:{lens}}=app
     if(settings.gamepad===false||app.loading||document.hidden||!document.hasFocus()||lens.free||
       !document.getElementById('load')?.hidden)return this.reset()
@@ -91,7 +103,7 @@ export class GamepadInput extends Controller{
     const mode=!app.playing||game.mode==='menu'?'ui':lens.bird?'bird':game.mode
     const action=this.sample(pads,mode,now,!!settings.padSwap)
     if(mode==='ui'){
-      if(action){
+      if(action&&navigation(action)){
         navigate(app,action)
         // A form change can rebuild the page and restore focus to a new node.
         if(!app.playing&&document.activeElement?.matches('button,input,select,a[href],[tabindex="0"]'))
@@ -108,7 +120,7 @@ export class GamepadInput extends Controller{
     const yaw=mode==='bird'||game.walking||game.standing?0:axes.turn
     if(yaw||axes.pitch)lens.look(game,yaw*dt,axes.pitch*speed*dt*(settings.padInvert?-1:1))
     if(axes.zoom)lens.zoom(axes.zoom*dt)
-    if(action){
+    if(action&&!navigation(action)){
       app.action(action)
       if(!app.playing||(lens.bird?'bird':game.mode)!==mode)this.reset()
     }

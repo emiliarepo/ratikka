@@ -1,27 +1,29 @@
+import type {Viewport,XY} from './data.js'
 import {clamp} from '../core/route.js'
 
-export function gestures(canvas,view,changed,pick,fit){
-  const down=new Map(),reduce=matchMedia('(prefers-reduced-motion: reduce)')
-  let start,dragged,vx=0,vy=0,last,frame,wheelTimer
+export function gestures(canvas:HTMLCanvasElement,view:Viewport,changed:(active?:boolean)=>void,pick:(x:number,y:number)=>void,fit:()=>void){
+  const down=new Map<number,XY>(),reduce=matchMedia('(prefers-reduced-motion: reduce)')
+  let start:XY,dragged:boolean,vx=0,vy=0,last:number,frame=0,wheelTimer=0
   function stop(){
     cancelAnimationFrame(frame);clearTimeout(wheelTimer)
     down.clear();canvas.style.cursor='grab'
     vx=vy=0
   }
-  function move(dx,dy){
+  function move(dx:number,dy:number){
     view.x-=dx/view.k;view.z-=dy/view.k
   }
-  function zoom(factor,u=view.w/2,v=view.h/2){
+  function zoom(factor:number,u=view.w/2,v=view.h/2){
     const old=view.k
     view.k=clamp(old*factor,Math.min(.03,(view.w-56)/21000),4.5)
     move((u-view.w/2)*(1-view.k/old),(v-view.h/2)*(1-view.k/old))
   }
-  function position(e){
+  function position(e:MouseEvent):XY{
     const r=canvas.getBoundingClientRect()
     return [e.clientX-r.left,e.clientY-r.top]
   }
   function pair(){
-    const [[a,b],[x,y]=[a,b]]=[...down.values()]
+    const [first,second=first]=[...down.values()]
+    const [a,b]=first,[x,y]=second
     return [(x+a)/2,(y+b)/2,Math.hypot(x-a,y-b)]
   }
   canvas.onpointerdown=e=>{
@@ -53,7 +55,7 @@ export function gestures(canvas,view,changed,pick,fit){
     if(!dragged){pick(...position(e));return}
     if(e.timeStamp-last>65||reduce.matches){changed();return}
     let t=performance.now()
-    function glide(now){
+    function glide(now:number){
       const dt=clamp(now-t,1,60),decay=Math.exp(-dt/130)
       t=now
       move(vx*130*(1-decay),vy*130*(1-decay))
@@ -75,23 +77,23 @@ export function gestures(canvas,view,changed,pick,fit){
   }
   canvas.onkeydown=e=>{
     const dir={ArrowUp:[0,70],ArrowDown:[0,-70],ArrowLeft:[70,0],ArrowRight:[-70,0]}[e.key]
-    if(dir)move(...dir)
+    if(dir)move(dir[0],dir[1])
     else if(e.key==='+'||e.key==='=')zoom(1.6)
     else if(e.key==='-')zoom(1/1.6)
     else if(e.key==='Home')fit()
     else return
     e.preventDefault();e.stopPropagation();changed()
   }
-  return {stop,step(f){stop();zoom(f);changed()}}
+  return {stop,step(f:number){stop();zoom(f);changed()}}
 }
 
-export function controls(root,step,fit){
+export function controls(root:HTMLElement,step:(factor:number)=>void,fit:()=>void){
   const panel=document.createElement('div')
   panel.style.cssText='position:absolute;bottom:14px;right:14px;display:flex;align-items:end;gap:8px;color:#102e32'
   const style='background:#fffdf7f7;border:1px solid #163b3825;border-radius:12px;box-shadow:0 2px 6px #1435381a;'
   const buttons=document.createElement('div')
   buttons.style.cssText=style+'display:grid;overflow:hidden'
-  const actions=[
+  const actions:[string,string,()=>void][]=[
     ['Lähennä','M5 12h14M12 5v14',()=>step(1.65)],
     ['Loitonna','M5 12h14',()=>step(1/1.65)],
     ['Näytä koko linja','M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',fit]

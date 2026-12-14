@@ -1,14 +1,37 @@
+import type {Pose} from '../core/route.js'
+import type {ActiveRun} from '../core/service.js'
+import type {Hit,StopNode} from './lettering.js'
+import {checkRoutes,networkFrom,context as canvasContext,type XY,type Projection,type Span,type Location,type MapStop,type MapData,type MapRoute} from './data.js'
 import {clamp} from '../core/route.js'
 import {atlas} from './atlas.js'
 import {gestures,controls} from './input.js'
 import {linePath,stroke,networkLayer,colour,clean} from './network.js'
 import {lettering,dot} from './lettering.js'
 
+export interface MapSelection extends Location {key?:string; index?:number}
+export interface StopSelection extends Location {key:string; index:number}
+export interface MapOptions extends MapData {
+  onPick?:(point:Location)=>void
+  onStop?:(point:StopSelection)=>void
+  onTram?:(entry:ActiveRun)=>void
+}
+export interface MapShow {
+  key?:string; point?:Location|null; frame?:'local'|'line'|'keep'; selection?:MapSelection|null
+}
+export interface MapState {
+  key?:string; live?:boolean; clock?:number
+  player?:Pick<Pose,'x'|'z'|'tx'|'tz'>|null
+  traffic?:readonly ActiveRun[]
+}
+export interface MapMark extends Location {dir?:{key:string;line:string}; entry?:ActiveRun}
+interface Train {x:number;y:number;p:Pose;t:ActiveRun}
+export type CityMap=ReturnType<typeof createMap>
+
 const ink='#102e32',paper='#fffdf6',gold='#ffcd4c'
 
-function scale(c,{k,h}){
+function scale(c:CanvasRenderingContext2D,{k,h}:Projection){
   const base=10**Math.floor(Math.log10(92/k))
-  const metres=[5,2,1].find(i=>i*base*k<=92)*base
+  const metres=([5,2,1].find(i=>i*base*k<=92)??1)*base
   c.save();c.translate(16,h-30)
   c.font='600 12px Finlandica,sans-serif';c.textAlign='left'
   for(const halo of [true,false]){
@@ -23,7 +46,7 @@ function scale(c,{k,h}){
   c.restore()
 }
 
-function train(c,x,y,p,k){
+function train(c:CanvasRenderingContext2D,x:number,y:number,p:Pose,k:number){
   c.save();c.translate(x,y);c.rotate(Math.atan2(p.tz,p.tx))
   const w=clamp(34*k,13,94),h=clamp(3*k,7,10)
   c.beginPath();c.roundRect(-w/2,-h/2,w,h,h/2)
@@ -32,18 +55,21 @@ function train(c,x,y,p,k){
   c.restore()
 }
 
-function decks(c,{screen,k},spans){
+function decks(c:CanvasRenderingContext2D,{screen,k}:Projection,spans:Span[]){
   if(k<.32)return
   for(const {points,left,right,kind} of spans){
     if(kind==='passage')continue
-    const edge=d=>points.map(([x,,z,tx,tz])=>screen(x-tz*d,z+tx*d))
+    const edge=(d:number)=>points.map(([x,,z,tx,tz])=>screen(x-tz*d,z+tx*d))
     linePath(c,[...edge(-left),...edge(right).reverse()])
     c.closePath();stroke(c,'#a4b7ae',2)
     c.fillStyle='#fffcf4';c.fill()
   }
 }
 
-export function createMap(container,{meta,routes,network,onPick,onStop,onTram}){
+export function createMap(container:HTMLElement,{meta,routes:compiled,network:raw,onPick,onStop,onTram}:MapOptions){
+  const network=networkFrom(raw)
+  checkRoutes(compiled)
+  const routes:Record<string,MapRoute>=compiled
   const root=document.createElement('div')
   root.style.cssText='position:absolute;inset:0;overflow:hidden;isolation:isolate;display:none;background:#f6f3eb;user-select:none;'
   const makeCanvas=()=>{
@@ -51,7 +77,7 @@ export function createMap(container,{meta,routes,network,onPick,onStop,onTram}){
     el.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab'
     root.append(el);return el
   }
-  const base=makeCanvas(),live=makeCanvas(),c=base.getContext('2d'),g=live.getContext('2d')
+  const base=makeCanvas(),live=makeCanvas(),c=canvasContext(base),g=canvasContext(live)
   live.tabIndex=0;live.setAttribute('aria-label','Raitiolinjojen kartta')
   const credit=document.createElement('a')
   credit.href='./data.html'
@@ -63,9 +89,10 @@ export function createMap(container,{meta,routes,network,onPick,onStop,onTram}){
   root.append(credit)
   container.append(root)
   const lines=networkLayer(network)
-  let interactive=false,trains=[],direction=null
+  let interactive=false,trains:Train[]=[],direction:string|null|undefined=null
   let key=Object.keys(routes)[0],layer=routes[key].line,shown=false,disposed=false,fitted=true,moving=false,dirty=true,frame=0
-  let pendingFocus=null,badge,player=null,traffic=[],selection=null,nodes=[],hits=[]
+  let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,player:MapState["player"]=null
+  let traffic:readonly ActiveRun[]=[],selection:MapSelection|null=null,nodes:StopNode[]=[],hits:Hit[]=[]
   const view={x:0,z:0,w:0,h:0,k:.1,dpr:1,screen}
   const land=atlas(meta,()=>invalidate())
   const input=gestures(live,view,interact,tap,fit)
@@ -73,7 +100,7 @@ export function createMap(container,{meta,routes,network,onPick,onStop,onTram}){
   const observer=new ResizeObserver(resize)
   observer.observe(container)
   document.fonts.ready.then(()=>invalidate())
-  function screen(x,z){
+  function screen(x:number,z:number):XY{
     return [(x-view.x)*view.k+view.w/2,(z-view.z)*view.k+view.h/2]
   }
   function invalidate(map=true){
@@ -106,14 +133,14 @@ export function createMap(container,{meta,routes,network,onPick,onStop,onTram}){
     Object.assign(view,{w,h,dpr})
     for(const canvas of [base,live]){
       canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
-      const context=canvas.getContext('2d')
+      const context=canvasContext(canvas)
       context.scale(dpr,dpr);context.lineJoin=context.lineCap='round'
     }
     if(pendingFocus)focus(...pendingFocus)
     else if(fitted)fit()
     invalidate()
   }
-  function focus(x,z,metres=900){
+  function focus(x:number,z:number,metres=900){
     input.stop()
     if(!view.w||!view.h){pendingFocus=[x,z,metres];return}
     pendingFocus=null
@@ -121,20 +148,21 @@ export function createMap(container,{meta,routes,network,onPick,onStop,onTram}){
     view.k=clamp(Math.min(view.w,view.h)/metres,.015,4.5)
     interact()
   }
-  function tap(u,v){
+  function tap(u:number,v:number){
     if(dirty){cancelAnimationFrame(frame);draw()}
     if(interactive){
       const car=trains.map(({x,y,p,t})=>{
         const along=(u-x)*p.tx+(v-y)*p.tz,across=(v-y)*p.tx-(u-x)*p.tz
         return {t,d:Math.hypot(across,Math.max(0,Math.abs(along)-clamp(34*view.k,13,94)/2+4))}
       }).sort((a,b)=>a.d-b.d)[0]
-      if(car?.d<13){onTram(car.t);return}
+      if(car?.d<13){onTram?.(car.t);return}
     }
     const nearest=nodes.map(n=>({n,d:Math.hypot(u-n.u,v-n.v)})).sort((a,b)=>a.d-b.d)[0]
     const hit=hits.find(({r})=>u>=r[0]&&u<=r[2]&&v>=r[1]&&v<=r[3])
     const n=nearest?.d<12?nearest.n:hit?.n||(nearest?.d<19?nearest.n:null)
     if(n){
-      selection={key:n.key,index:n.index,x:n.x,z:n.z};onStop?.({...selection})
+      const stop={key:n.key,index:n.index,x:n.x,z:n.z}
+      selection=stop;onStop?.({...stop})
     }else{
       const x=view.x+(u-view.w/2)/view.k,z=view.z+(v-view.h/2)/view.k
       if(!interactive&&!land.contains(x,z))return
@@ -147,11 +175,11 @@ export function createMap(container,{meta,routes,network,onPick,onStop,onTram}){
     land.paint(c,view,moving)
     const labels=lettering(c,view,[[0,h-59,154,h],[w-62,h-151,w,h]])
     const route=routes[key],playable=!direction||direction===key,line=playable?route.line:layer
-    const ref=network.routes[direction]??lines.get(line)[0]
-    const stopKey=playable?key:Object.keys(network.routes).find(id=>network.routes[id]===ref)
-    let paths,stops
+    const ref=(direction&&network.routes[direction])||lines.get(line)[0]
+    const stopKey=playable?key:direction??key
+    let paths:XY[][],stops:MapStop[]
     if(playable){
-      const step=Math.max(1,Math.floor(4/k/route.step)),points=[]
+      const step=Math.max(1,Math.floor(4/k/route.step)),points:XY[]=[]
       for(let i=Math.ceil(route.first/route.step);i<=route.last/route.step;i+=step){
         const [x,,z]=route.points[i];points.push(screen(x,z))
       }
@@ -169,7 +197,7 @@ export function createMap(container,{meta,routes,network,onPick,onStop,onTram}){
       labels.reserve(points)
       linePath(c,points);stroke(c,paper,width+4);stroke(c,colour(line),width)
     }
-    const visible=[]
+    const visible:StopNode[]=[]
     stops.forEach(({x,z,name},index)=>{
       const [u,v]=screen(x,z),end=!index||index===stops.length-1
       if(u< -8||u>w+8||v< -8||v>h+8)return
@@ -210,7 +238,7 @@ export function createMap(container,{meta,routes,network,onPick,onStop,onTram}){
     }
     if(dirty){paint();dirty=false}
     g.clearRect(0,0,w,h)
-    const selected=routes[selection?.key||key]?.stops[selection?.index]||selection
+    const selected=selection?.index==null?selection:routes[selection.key||key]?.stops[selection.index]??selection
     if(selected&&Number.isFinite(selected.x)){
       const [x,y]=screen(selected.x,selected.z)
       dot(g,x,y,13,'#ffcd4c55',ink,1.2);dot(g,x,y,8,gold,paper,2)
@@ -229,14 +257,14 @@ export function createMap(container,{meta,routes,network,onPick,onStop,onTram}){
         train(g,x,y,p,k)
       }
     }
-    if(pos){
+    if(pos&&player){
       g.save();g.translate(...pos);g.rotate(Math.atan2(player.tx,-player.tz))
       dot(g,0,0,21,'#00705525');dot(g,0,0,14,ink,paper,2)
       linePath(g,[[0,-10],[7,8],[0,5],[-7,8]])
       g.closePath();g.fillStyle=gold;g.fill();g.restore()
     }
   }
-  function show({key:id=key,point,frame:mode='line',selection:sel=null}={}){
+  function show({key:id=key,point,frame:mode='line',selection:sel=null}:MapShow={}){
     if(disposed)return
     if(id!==key){direction=null;layer=routes[id].line}
     shown=true;root.style.display='block';key=id;selection=sel
@@ -249,20 +277,20 @@ export function createMap(container,{meta,routes,network,onPick,onStop,onTram}){
   function hide(){
     moving=false;shown=false;input.stop();cancelAnimationFrame(frame);frame=0;root.style.display='none'
   }
-  function update(state){
+  function update(state:MapState){
     interactive=!!state.live
     const changed=!interactive&&state.key!=null&&key!==state.key
-    if(changed){key=state.key;layer=routes[key].line;direction=null}
+    if(changed&&state.key!=null){key=state.key;layer=routes[key].line;direction=null}
     player=state.player??null;traffic=state.traffic??[]
     invalidate(changed)
   }
   function destroy(){hide();disposed=true;observer.disconnect();land.close();root.remove()}
-  function line(id,dir){
+  function line(id:string,dir?:string){
     direction=dir
-    if(routes[dir])key=dir
+    if(dir&&routes[dir])key=dir
     layer=id;fit()
   }
-  function mark(row){
+  function mark(row:MapMark|null){
     selection=row&&{x:row.x,z:row.z}
     if(row?.dir){
       direction=row.dir.key

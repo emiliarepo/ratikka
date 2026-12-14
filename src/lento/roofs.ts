@@ -1,11 +1,25 @@
 import {SIZE,contains} from '../core/spatial.js'
 
+import type {Building} from '../core/spatial.js'
+import type {Polygon} from '../core/walls.js'
+import {finite} from '../core/rc.js'
+
+export interface RoofTile {
+  buildings:readonly (Pick<Building,'rings'>&{top?:unknown})[]
+}
+interface Box {
+  left:number; right:number; north:number; south:number
+  outer:Polygon[number]; holes:Polygon; top:number
+}
+
 // The owning cell can be next door. Cache bounds only while the tile lives.
-const boxes=new WeakMap()
-function bounds(tile){
-  if(boxes.has(tile))return boxes.get(tile)
-  const list=[]
+const boxes=new WeakMap<RoofTile,Box[]>()
+function bounds(tile:RoofTile){
+  const cached=boxes.get(tile)
+  if(cached)return cached
+  const list:Box[]=[]
   for(const {rings,top} of tile.buildings)for(const [outer,...holes] of rings){
+    if(!finite(top))continue
     let left=Infinity,right=-Infinity,north=Infinity,south=-Infinity
     for(const [x,z] of outer){
       left=Math.min(left,x);right=Math.max(right,x)
@@ -17,7 +31,7 @@ function bounds(tile){
   return list
 }
 
-export function roof(tiles,x,z){
+export function roof(tiles:ReadonlyMap<string,RoofTile>,x:number,z:number){
   const i=Math.floor(x/SIZE),k=Math.floor(z/SIZE)
   let height=-Infinity
   for(let a=i-1;a<=i+1;a++)for(let b=k-1;b<=k+1;b++){
