@@ -4,6 +4,8 @@ import {createValmet} from '../web/valmet/index.js'
 import {createTuomiokirkko} from '../web/landmarks/tuomiokirkko/index.js'
 import {createAsema} from '../web/landmarks/asema/index.js'
 import {createRedi} from '../web/landmarks/redi/index.js'
+import {createLaajasalo} from '../web/landmarks/laajasalo/index.js'
+import {createArabiaCentre,createArabiaFactory} from '../web/landmarks/arabianranta/index.js'
 import {createSaari} from '../web/landmarks/saari/index.js'
 import {createTripla} from '../web/landmarks/tripla/index.js'
 import {createKallio} from '../web/landmarks/kallio/index.js'
@@ -135,6 +137,7 @@ function withCanvas(build:()=>Object3D){
 }
 const sites=new Map<string,()=>Object3D>([
   ['valmet',()=>withCanvas(()=>createValmet().sections[0].group)],['cathedral',()=>createTuomiokirkko(2).group],['asema',()=>createAsema().group],
+  ['laajasalo',()=>createLaajasalo(2).group],['arabia',()=>createArabiaFactory(2).group],['arabia-centre',()=>createArabiaCentre(2).group],
   ['redi',()=>createRedi().group],['saari',()=>createSaari(2).group],['tripla',()=>createTripla().group],
   ['kallio',()=>createKallio().group],['ateneum',()=>withCanvas(()=>createAteneum().group)],['teatteri',()=>withCanvas(()=>createTeatteri().group)],
 ])

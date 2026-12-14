@@ -26,8 +26,8 @@ Local source SHA-256 values follow.
 
 ## Integration and checks
 
-Register each anchor with the south landmark lifecycle. Pass mobile ? 0 : quality to createArabiaFactory and createArabiaCentre, then call update with the night fraction. The matching anchors are factory and centre in web/landmarks/arabianranta/index.js. The other generated file is tests/arabianranta.test.mjs.
+The south landmark registry uses the factory and centre anchors, selects the mobile or full model and updates the night lighting. Run `node qa/overlaps.mjs arabia arabia-centre` to check the detailed models for competing faces.
 
-Run npm run build, node --test tests/arabianranta.test.mjs and python qa/arabianranta.py with the local city and vendor files installed. Before registration the browser harness injects both sites into its own HTTP response. It saves cab and passenger views for 6-0, 6-1, 8-0 and 8-1 plus street views in .local/captures/arabianranta/{0,2}. Each ride moves at 8 m/s over one fifteenth of a second. One step at 15 Hz and four steps at 60 Hz must produce identical endpoint images. These are sampled camera poses, not GPU timing or a service simulation.
+Run npm run build, node --test tests/arabianranta.test.mjs and python qa/arabianranta.py with the local city and vendor files installed. The browser uses both sites through the production landmark registry. It saves cab and passenger views for 6-0, 6-1, 8-0 and 8-1 plus street views in .local/captures/arabianranta/{0,2}. Each ride moves at 8 m/s over one fifteenth of a second. One step at 15 Hz and four steps at 60 Hz must produce identical endpoint images. These are sampled camera poses, not GPU timing or a service simulation.
 
 Trees, residential blocks and tram window posts obscure parts of the approach. The loop gives only brief views of the east wing. The lower floors still use standard city materials and the upper brick panels are flatter than the stock masonry.

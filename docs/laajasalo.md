@@ -10,4 +10,6 @@ Helsinki's building register identifies Reposalmentie 13 as RATU 47525, packed a
 
 ## Reproduce the views
 
-Build the client and run `node --test tests/laajasalo.test.mjs`. With the city installed, run `.venv/bin/python qa/laajasalo.py` before shared registration. The fixture injects one standalone model. It aims the cab, passenger and walking cameras toward the church on both approaches and samples the same 2/15 second movement at 15 and 60 Hz. It saves the first and last frames under `.local/captures/laajasalo`. The phone preset uses desktop Chromium with touch emulation. These samples check visibility and WebGL errors. They do not measure performance or verify a physical phone.
+Build the client and run `node --test tests/laajasalo.test.mjs`. With the city installed, run `.venv/bin/python qa/laajasalo.py` with the production landmark registry. The close camera checks for exactly one visible church. It aims the cab, passenger and walking cameras toward the church on both approaches and samples the same 2/15 second movement at 15 and 60 Hz. It saves the first and last frames under `.local/captures/laajasalo`. The phone preset uses desktop Chromium with touch emulation. These samples check visibility and WebGL errors. Use a physical phone for performance measurements.
+
+At the upper rim the copper cladding and cap meet at 26.4 m. The former 30 cm overlap covered 1.52 m² across two sides of the tower. Run `node qa/overlaps.mjs laajasalo` for the detailed model or `node --test tests/overlaps.test.mjs` for all three detail levels.

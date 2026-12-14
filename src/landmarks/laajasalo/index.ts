@@ -43,7 +43,7 @@ function draw(shell:Fabric,lit:Fabric,detail:boolean){
     const side=edge(tower[i],tower[(i+1)%4])
     const w=side.length
     side.panel(shell,0,w,7.08,20.5,copper)
-    if(i%2===0)side.panel(shell,0,w,20.5,26.7,copper)
+    if(i%2===0)side.panel(shell,0,w,20.5,26.4,copper)
     else{
       side.panel(shell,.12,w-.12,20.5,26.4,shadow,-.22)
       for(let j=0;j<9;j++)side.panel(shell,0,w,20.8+j*.61,20.95+j*.61,wood)
