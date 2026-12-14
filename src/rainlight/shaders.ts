@@ -27,20 +27,11 @@ const common=`
 export function paving(shader:Shader){
   const input=shader.fragmentShader
   // Leave unknown variants alone if the terrain kit changes its contract.
-  if(!['float grain(vec2 p)','float moisture=.0;','moisture=.22;','moisture=.27;',
+  if(!['float grain(vec2 p)','float stoneTone=.5,recess=0.;',
        'albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);','#include <opaque_fragment>']
     .every(token=>input.includes(token)))return
   shader.fragmentShader=input
     .replace('float grain(vec2 p)','uniform float rlHigh,rlNight;\n'+common+'\nfloat grain(vec2 p)')
-    .replace('float moisture=.0;',`
-      float rlStone=.5,rlJoint=0.;
-      float moisture=.0;`)
-    .replace('moisture=.22;',`
-      rlStone=rcHash(cell); rlJoint=edge;
-      moisture=.22;`)
-    .replace('moisture=.27;',`
-      rlStone=rcHash(cell); rlJoint=stoneJoint(q,size,.008);
-      moisture=.27;`)
     .replace('albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);',`
       float rlFootprint=max(fwidth(p.x),fwidth(p.y));
       float rlWet=(id!=20. && moisture>.0 && distance(rlViewer,cameraPosition)<.01)
@@ -49,8 +40,8 @@ export function paving(shader:Shader){
     .replace('#include <opaque_fragment>',`
       if(rlWet>.0){
         float road=step(.5,moisture);
-        float tile=mix(.5,rlStone,nearBlend);
-        float joint=rlJoint*nearBlend;
+        float tile=mix(.5,stoneTone,nearBlend);
+        float joint=recess*nearBlend;
         // Flood shallow depressions first. Anisotropic breakup at the lip
         // gives long pools smaller islands of exposed aggregate.
         float lod=max(.0,log2(max(.001,rlFootprint*8.7)));
