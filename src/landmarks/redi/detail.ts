@@ -1,8 +1,14 @@
 import * as T from 'three'
+import type {Point} from '../../view/mesh.js'
 
-// Repeated sections share one cube per batch. Only the three silhouettes use
-// shadow maps. Width goes right as seen from outside, depth points outwards.
-export function detailKit(group,night){
+export type Kit=ReturnType<typeof detailKit>
+export type Wall=ReturnType<Kit['wall']>
+export type Label=keyof typeof labels
+type Board=[number,number,number,number,number,number,number,Label]
+
+// Repeated sections share one unit mesh per batch. Width goes right as
+// seen from outside, depth points outwards. Only solid masses cast shadows.
+export function detailKit(group:T.Group,night:{value:number}){
   const matrix=new T.Matrix4(),tint=new T.Color()
   const trim=new T.MeshStandardMaterial({roughness:.67})
   const lit=new T.MeshBasicMaterial({toneMapped:false})
@@ -60,20 +66,56 @@ export function detailKit(group,night){
       diffuseColor.a=clamp(diffuseColor.a*.64+rim*rim*.39,.08,.72);
       #include <opaque_fragment>`)
   }
-  const windows=[],lamps=[],boards=[]
-  const parts=[]
-  function part(x,y,z,w,h,d,color,dx=1,dz=0,list=parts){
+  const windows:number[]=[],lamps:number[]=[],boards:Board[]=[]
+  const parts:number[]=[]
+  function part(x:number,y:number,z:number,w:number,h:number,d:number,color:number,dx=1,dz=0,list=parts){
     matrix.set(dx*w,0,-dz*d,x, 0,h,0,y, dz*w,0,dx*d,z, 0,0,0,1)
     list.push(...matrix.elements,...tint.set(color).toArray())
   }
-  function instances(data,material,name,range){
-    const mesh=new T.InstancedMesh(new T.BoxGeometry(),material,data.length/19)
+  // Ribs, pergola rails and sloping panes share the existing trim and glass draws.
+  const along=new T.Vector3(),across=new T.Vector3(),up=new T.Vector3()
+  function beam([x,y,z]:Point,[a,h,b]:Point,w:number,d:number,color:number){
+    along.set(a-x,h-y,b-z)
+    const length=along.length()
+    if(length<.001)return
+    across.set(z-b,0,a-x)
+    if(across.lengthSq()<1e-8)across.set(0,0,1)
+    across.setLength(w)
+    up.crossVectors(across,along).setLength(d)
+    matrix.makeBasis(along,up,across).setPosition((x+a)/2,(y+h)/2,(z+b)/2)
+    parts.push(...matrix.elements,...tint.set(color).toArray())
+  }
+  function sheet([x,y,z]:Point,[a,h,b]:Point,length:number,color:number){
+    const inv=1/Math.hypot(h-y,b-z)
+    matrix.set(length,a-x,0,(x+a+length)/2, 0,h-y,(z-b)*inv,(y+h)/2, 0,b-z,(h-y)*inv,(z+b)/2, 0,0,0,1)
+    windows.push(...matrix.elements,...tint.set(color).toArray())
+  }
+  function instances(data:number[],material:T.Material,name:string,range:number,open=false){
+    // A pane needs one two-sided sheet. Strip lights show the face and the
+    // underside. The canopy's long hollow sections meet at their open ends.
+    const unit=material===glass?new T.PlaneGeometry():new T.BoxGeometry()
+    const index=unit.getIndex()
+    if(index&&(material===lit||open)){
+      const faces=Array.from(index.array)
+      unit.setIndex(open?faces.slice(12):faces.slice(18,30))
+      unit.clearGroups()
+    }
+    const mesh=new T.InstancedMesh(unit,material,data.length/19)
     // Keep fine sections at the tail. Changing the instance count sheds
     // shelves, ties and fine trim without another draw or buffer upload.
-    const tiers=[[],[],[]]
+    const tiers:number[][]=[[],[],[]]
     for(let i=0;i<data.length;i+=19){
-      const w=Math.hypot(data[i],data[i+2]),h=data[i+5],d=Math.hypot(data[i+8],data[i+10])
+      const len=(k:number)=>Math.hypot(data[k],data[k+1],data[k+2])
+      const w=len(i),h=len(i+4),d=len(i+8)
       const longest=Math.max(w,h,d),area=w*h+w*d+h*d
+      if(open&&h>w){
+        // Keep the open axis along tall columns as well as long rafters.
+        for(let j=0;j<3;j++){
+          const a=data[i+j]
+          data[i+j]=data[i+4+j]
+          data[i+4+j]=-a
+        }
+      }
       const tier=material!==trim||area>4||longest>11?0:longest>=2.1&&area>.49?1:2
       tiers[tier].push(i)
     }
@@ -92,18 +134,18 @@ export function detailKit(group,night){
     data.length=0
   }
   // Coordinates use bottom and top levels in N2000. Offset is the outer face.
-  function wall(x,z,dx,dz){
-    const section=(list)=>(u,w,lo,hi,out,d,color)=>{
+  function wall(x:number,z:number,dx:number,dz:number){
+    const section=(list:number[])=>(u:number,w:number,lo:number,hi:number,out:number,d:number,color:number)=>{
       part(x+dx*u-dz*(out-d/2),(lo+hi)/2,z+dz*u+dx*(out-d/2),w,hi-lo,d,color,dx,dz,list)
     }
     const panel=section(parts),lamp=section(lamps),pane=section(windows)
-    function label(u,w,lo,hi,out,key){
+    function label(u:number,w:number,lo:number,hi:number,out:number,key:Label){
       panel(u,w+.08,lo-.04,hi+.04,out,.12,0x212933)
       boards.push([x+dx*u-dz*(out+.008),z+dz*u+dx*(out+.008),dx,dz,w,lo,hi,key])
     }
     return {panel,lamp,pane,label,x,z,dx,dz}
   }
-  function flush(name,range){instances(parts,trim,name,range)}
+  function flush(name:string,range:number,open=false){instances(parts,trim,name,range,open)}
   function finish(){
     instances(windows,glass,'Lasiseinät',420)
     instances(lamps,lit,'Valonauhat',560)
@@ -122,7 +164,7 @@ export function detailKit(group,night){
       }
     }
   }
-  return {wall,part,flush,finish}
+  return {wall,part,beam,sheet,flush,finish}
 }
 
 // One local typographic atlas, no network fonts or photographic materials.
@@ -145,13 +187,14 @@ const labels={
   bistro:['BISTRO','#523027','#ffd29a'],
   info:['ⓘ   Infopiste    •    Information','#152e36','#ffffff']
 }
-function signMesh(boards){
+function signMesh(boards:Board[]){
   const names=Object.keys(labels)
   let map=null
   if(typeof document!=='undefined'){
     const canvas=document.createElement('canvas')
     canvas.width=1024;canvas.height=512
     const ctx=canvas.getContext('2d')
+    if(!ctx)throw Error('REDI sign canvas unavailable')
     for(const [i,[text,bg,fg]] of Object.values(labels).entries()){
       const x=i%2*512,y=Math.floor(i/2)*64
       ctx.fillStyle=bg;ctx.fillRect(x,y,512,64)
@@ -167,7 +210,7 @@ function signMesh(boards){
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=4
   }
-  const pos=[],uv=[],idx=[]
+  const pos:number[]=[],uv:number[]=[],idx:number[]=[]
   for(const [x,z,dx,dz,w,lo,hi,key] of boards){
     const i=names.indexOf(key),k=pos.length/3
     for(const [a,b] of [[0,0],[1,0],[1,1],[0,1]]){
