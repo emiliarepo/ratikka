@@ -1,3 +1,4 @@
+import {mapColours} from './palette.js'
 import type {Bounds,Projection,Span,XY,Location} from './data.js'
 import type {atlas as atlasLayer} from './atlas.js'
 import {colour,stroke} from './network.js'
@@ -6,7 +7,6 @@ export interface StopNode extends Location {
   key:string; index:number; u:number; v:number; end:boolean; name:string; priority:number
 }
 export interface Hit {r:Bounds; n:StopNode}
-const ink='#102e32',paper='#fffdf6'
 export function dot(c:CanvasRenderingContext2D,x:number,y:number,r:number,fill:string,border?:string,w=1){
   c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill()
   if(border)stroke(c,border,w)
@@ -30,6 +30,8 @@ const seas:[string,number,number,number][]=[
 ]
 
 export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,obstacles:Bounds[]){
+  const colours=mapColours()
+  const {ink,paper}=colours
   const boxes=[...obstacles],tracks:XY[]=[],printed=new Set<string>(),hits:Hit[]=[]
   const box=(x:number,y:number,a:number,b:number):Bounds=>[x-a/2,y-b/2,x+a/2,y+b/2]
   function clear(r:Bounds,p=3){
@@ -65,7 +67,7 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     return true
   }
   function stops(nodes:StopNode[],line:string,playable:boolean){
-    const small=w<540,routeInk=colour(line)
+    const small=w<540,routeInk=colours.route(line)
     const ordered=nodes.slice().sort((a,b)=>b.priority-a.priority)
     const printedNodes:StopNode[]=[]
     for(const n of ordered){
@@ -74,7 +76,7 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
       printedNodes.push(n)
       boxes.push(box(n.u,n.v,2*size+4,2*size+4))
       dot(c,n.u,n.v,size+1.6,paper,paper,2)
-      dot(c,n.u,n.v,size,'#fff',routeInk,n.end?3:2.3)
+      dot(c,n.u,n.v,size,paper,routeInk,n.end?3:2.3)
       if(n.end)dot(c,n.u,n.v,2,routeInk)
     }
     for(const n of printedNodes){
@@ -102,7 +104,7 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
             if(!free(mid)||!clear(mid,0))continue
             const offset=(end?9:7)/length
             c.beginPath();c.moveTo(u+(x-u)*offset,v+(y-v)*offset);c.lineTo(ex,ey)
-            stroke(c,'#fdfbf4',2.7);stroke(c,'#516d68',1)
+            stroke(c,colours.paper,2.7);stroke(c,colours.leader,1)
           }
           names.forEach((s,i)=>text(s,x,y+(i-(names.length-1)/2)*(size+2),end?routeInk:ink,paper,end?5:4))
           boxes.push(r);hits.push({r,n})
@@ -129,7 +131,7 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
         const r=box(hx,hy,Math.abs(width*tx)+15,Math.abs(width*tz)+14)
         if(!clear(r,6))continue
         c.save();c.translate(hx,hy);c.rotate(angle)
-        text(name,0,0,'#426770','#dbefeb',3);c.restore();boxes.push(r);break
+        text(name,0,0,colours.waterLabel,colours.waterHalo,3);c.restore();boxes.push(r);break
       }
     }
     c.restore()
@@ -141,7 +143,7 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     for(const [name,x,z,min] of seas){
       if(k<min||printed.has(name))continue
       const [u,v]=screen(x,z),r=box(u,v,c.measureText(name).width,19)
-      if(clear(r,12)&&free(r)){text(name,u,v,'#457883','#bfdee0',3);boxes.push(r)}
+      if(clear(r,12)&&free(r)){text(name,u,v,colours.seaLabel,colours.seaHalo,3);boxes.push(r)}
     }
     c.letterSpacing=k>.17?'1.8px':'1px'
     for(const [,name,x,z,kind] of atlas.names){
@@ -152,7 +154,7 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
       c.font='600 '+(major&&k>.16?13:11)+'px Finlandica, sans-serif'
       const s=name.toLocaleUpperCase('fi'),r=box(u,v,c.measureText(s).width,17)
       if(!clear(r,k>.14?19:29)||!free(r))continue
-      text(s,u,v,'#60736b','#f6f3ebc9',3);boxes.push(r)
+      text(s,u,v,colours.areaLabel,colours.areaHalo,3);boxes.push(r)
     }
     if(k>.36){
       c.letterSpacing='.2px';c.font='500 12px Finlandica, sans-serif'
@@ -165,7 +167,7 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
         const r=box(u,v,Math.abs(a*Math.cos(angle))+12,Math.abs(a*Math.sin(angle))+13)
         if(!clear(r,9)||!free(r))continue
         c.save();c.translate(u,v);c.rotate(angle)
-        text(name,0,0,'#686d63','#fffdf7',3);c.restore();boxes.push(r)
+        text(name,0,0,colours.streetLabel,colours.streetHalo,3);c.restore();boxes.push(r)
       }
     }
     c.restore()

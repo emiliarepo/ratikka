@@ -2,15 +2,23 @@ import {list,numbers,record} from '../core/rc.js'
 
 export interface Flight {
   x:number; y:number; z:number; tx:number; tz:number
+  source:readonly [string,string]; landing:number
   width:number; rise:number; run:number; count:number
 }
 
 export function readFlights(raw:unknown,h:Int16Array,i:number,k:number):Flight[]|undefined {
   if(raw===undefined)return
   if(!list(raw)||raw.length>32)throw Error('Bad stair inventory')
+  const owners=new Set<string>(),samples=new Set<number>()
   return raw.map(row=>{
     if(!record(row)||!numbers(row.axis)||row.axis.length!==8||
        !list(row.bed)||row.bed.length>1024)throw Error('Bad stair section')
+    const {source,landing=0}=row
+    if(!list(source)||source.length!==2||(landing!==0&&landing!==.6))throw Error('Bad stair source or landing')
+    const [street,way]=source
+    if(typeof street!=='string'||!/^s[0-9]+$/.test(street)||typeof way!=='string'||!/^w[0-9]+$/.test(way)||
+       owners.has(street)||owners.has(way))throw Error('Bad or duplicate stair owner')
+    owners.add(street);owners.add(way)
     const [x,z,b,c,width,y,top,count]=row.axis
     const length=Math.hypot(b-x,c-z),rise=(top-y)/count,run=length/count
     if(!Number.isInteger(count)||count<1||count>128||rise<.1||rise>.22||
@@ -21,11 +29,12 @@ export function readFlights(raw:unknown,h:Int16Array,i:number,k:number):Flight[]
       if(!numbers(sample)||sample.length!==2||!sample.every(Number.isInteger))
         throw Error('Bad stair bed')
       const [index,cm]=sample
-      if(index<0||index>=h.length||Math.abs(cm)>32767||Math.abs(cm-h[index])>275)
+      if(samples.has(index)||index<0||index>=h.length||Math.abs(cm)>32767||Math.abs(cm-h[index])>275)
         throw Error('Bad stair height')
+      samples.add(index)
       h[index]=cm
     }
-    return {x,y,z,tx:(b-x)/length,tz:(c-z)/length,width,rise,run,count}
+    return {source:[street,way],landing,x,y,z,tx:(b-x)/length,tz:(c-z)/length,width,rise,run,count}
   })
 }
 
@@ -34,6 +43,7 @@ export function tread(flights:Flight[],x:number,z:number){
     const dx=x-f.x,dz=z-f.z
     if(Math.abs(dx*f.tz-dz*f.tx)>f.width/2)continue
     const q=(dx*f.tx+dz*f.tz)/f.run
-    if(q>=0&&q<=f.count)return f.y+Math.min(f.count,1+Math.floor(q))*f.rise
+    if(q>=-f.landing/f.run&&q<=f.count+f.landing/f.run)
+      return f.y+(q<0?0:Math.min(f.count,1+Math.floor(q)))*f.rise
   }
 }

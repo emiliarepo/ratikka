@@ -16,6 +16,7 @@ import type {Lens,CameraCar} from '../view/lens.js'
 import type {Season,Weather} from '../view/weather.js'
 import type {Score,ScoreSettings} from '../audio/score.js'
 import type {FinderStage,FinderDirection} from '../finder/model.js'
+import type {Appearance} from './appearance.js'
 import {checkStop,type MapMeta,type Location} from '../kartta/data.js'
 import type {CityMap,MapShow,StopSelection} from '../kartta/index.js'
 
@@ -25,6 +26,7 @@ type Form={mode:JourneyMode;key:string;index:number;point:Location|null;time:num
 type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
+  appearance:Appearance
   season:Season;weather:Weather;quality:number;resolution:number;shadows:boolean;reflections:boolean
   optics:boolean;fps:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
   hints:boolean;gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
@@ -333,7 +335,8 @@ export class Pages{
         (this.g.mode==='ride'?'<p class="explain">Changing time moves you to the next service at the closest stop.</p>':'')+
         button('now','Match Helsinki time','clock','text quiet'):
         '<p class="explain">Pick the starting time and day when you plan a journey. The title scene always shows a summer evening.</p>'),
-      display:select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High']],s.quality,'data-setting="quality"')+
+      display:select('appearance','Interface theme',[['system','System'],['light','Light'],['dark','Dark']],s.appearance,'data-setting="appearance"')+
+        select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High']],s.quality,'data-setting="quality"')+
         slider('resolution','Render scale',55,125,5,Math.round(s.resolution*100))+
         toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Scene reflections',s.reflections)+
         toggle('optics','Sun shafts and contact shadows',s.optics)+

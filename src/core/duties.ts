@@ -195,11 +195,47 @@ function delay(run: Run,seconds: number){
   }
 }
 
+// Once two services join the same sequence of stops into a terminus,
+// they cannot pass. For inverted departure slots, wait with doors open
+// on the last independent platform until the earlier car reaches the merge.
+function orderInterlinedApproaches(table: Timetable,runs: DutyRun[]){
+  const branches=new Map<string,{run:DutyRun,departure:number}[]>()
+  for(const run of runs){
+    if(!run.next||table.routes[run.key].line===table.routes[run.next.key].line)continue
+    const code=table.routes[run.key].stops.at(-1)?.code
+    if(!code||table.routes[run.next.key].stops[0].code!==code)continue
+    const cars=branches.get(code)??[]
+    cars.push({run,departure:run.next.start})
+    branches.set(code,cars)
+  }
+  const ordered=new Set<string>()
+  for(const [code,cars] of branches){
+    const lines=new Set(cars.map(({run})=>run.key))
+    if(lines.size!==2)continue
+    const [a,b]=Array.from(lines,k=>table.routes[k].stops)
+    let common=1
+    while(common<Math.min(a.length,b.length)&&a.at(-common-1)?.code&&
+          a.at(-common-1)?.code===b.at(-common-1)?.code)common++
+    if(common<2||common+1>=Math.min(a.length,b.length))continue
+    ordered.add(code)
+    cars.sort((a,b)=>a.departure-b.departure)
+    for(let i=1;i<cars.length;i++){
+      const prior=cars[i-1].run,run=cars[i].run
+      if(prior.key===run.key)continue
+      const j=run.depart.length-common-1
+      const first=prior.arrive[prior.arrive.length-common]
+      if(run.arrive[j+1]<first)run.depart[j]=Math.max(run.depart[j],first)
+    }
+  }
+  return ordered
+}
+
 // Reserve a shared berth once per visit. A paired arrival and departure
 // occupy one slot. Stage long layovers on the approach only where other
 // services need the platform, including the Nihti loop.
 function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>,visits: Map<string,number>){
-  const events: {run:DutyRun,i:number,at:number,code:string,next?:DutyRun}[]=[]
+  const ordered=orderInterlinedApproaches(table,runs)
+  const events: {run:DutyRun,i:number,at:number,ready:number,code:string,next?:DutyRun}[]=[]
   const clear=new Map<string,number>(),queue=new Map<string,number[]>(),approach=new Map<string,number>()
   // Only release a visit once its incoming departure is final, including
   // the first leg after a paired terminal visit.
@@ -208,6 +244,7 @@ function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>,v
     const next=i===run.arrive.length-1?run.next:undefined
     let at=run.arrive[i]
     if(i)at=Math.max(at,run.depart[i-1]+table.charts[run.key].legs[i-1].minimum)
+    const ready=at
     // At Olympia the only two visits are the arrival and the same car's
     // outbound start. Keep its scheduled approach and wait with doors open.
     // The clear time below still protects against the previous vehicle.
@@ -218,7 +255,7 @@ function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>,v
       at=Math.max(at,(approach.get(code)??0)+1)
       approach.set(code,at)
     }
-    events.push({run,i,at,code,next})
+    events.push({run,i,at,ready,code,next})
   }
   for(const run of runs)if(!run.previousId)enqueue(run,0)
   while(events.length){
@@ -226,8 +263,17 @@ function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>,v
     const event=events.pop()
     if(!event)break
     const {run,i,at,code,next}=event
-    let arrival=Math.max(at,clear.get(code)??0)
+    // Keep the reservation order even with a depot start in the queue.
+    // Once the berth is free, board there instead of stretching the ride.
+    let arrival=Math.max(next&&ordered.has(code)?event.ready:at,clear.get(code)??0)
     if(i===run.arrive.length-1&&shared.has(code))arrival=table.charts[run.key].layover(run,arrival,queue)
+    // Both charts must see the same instant after converting the weekly
+    // clock back to service-day seconds, even for fractional arrivals.
+    // A staged approach already has an exact endpoint from its last leg.
+    if(next&&!run.layover){
+      const offset=run.day*86400
+      arrival=(offset+arrival)-offset
+    }
     run.arrive[i]=arrival
     if(next){
       next.arrive[0]=arrival
@@ -261,14 +307,14 @@ export class DutyTable extends Timetable{
     }
     checkTurns(turns)
     this.turns=turns
-    const lines=new Map<string,string|undefined>(),shared=new Set<string>(),visits=new Map<string,number>()
-    for(const route of Object.values(routes))for(const {code} of route.stops){
-      if(!code)continue
-      visits.set(code,(visits.get(code)??0)+1)
-      if(lines.has(code)&&lines.get(code)!==route.line)shared.add(code)
-      lines.set(code,route.line)
-    }
     for(let day=0;day<7;day++){
+      const lines=new Map<string,string|undefined>(),shared=new Set<string>(),visits=new Map<string,number>()
+      for(const route of Object.values(routes))if(this.runs[route.key][day].length)for(const {code} of route.stops){
+        if(!code)continue
+        visits.set(code,(visits.get(code)??0)+1)
+        if(lines.has(code)&&lines.get(code)!==route.line)shared.add(code)
+        lines.set(code,route.line)
+      }
       const runs=Object.values(this.runs).flatMap(week=>week[day]).sort((a,b)=>a.start-b.start||a.uid.localeCompare(b.uid))
       const inbound=new Set<string>()
       for(const [from,{to,reverse}] of Object.entries(turns)){

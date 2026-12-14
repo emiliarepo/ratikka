@@ -6,7 +6,7 @@
 #find-place{user-select:text;-webkit-user-select:text;padding-right:10px}
 #page #find-list h3{margin:16px 0 6px;font:600 14px var(--title);text-transform:uppercase;letter-spacing:.1em}
 .find-row{width:100%;padding:13px 5px;text-align:left;border-bottom:1px solid var(--faint);gap:13px}
-.find-row:hover,.find-row[aria-pressed]{background:#e5eee4}
+.find-row:hover,.find-row[aria-pressed]{background:var(--tint)}
 .find-row[aria-pressed]{box-shadow:inset 3px 0 var(--jade)}
 .find-row .line-no{width:38px;font-size:18px}
 .find-row span:nth-child(2){flex:1;min-width:0}

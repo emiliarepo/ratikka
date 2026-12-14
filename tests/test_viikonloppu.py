@@ -184,3 +184,18 @@ def test_stops_and_crossings(circuit, tmp_path, monkeypatch):
             if part:
                 hsl = sh.Point(ORIGIN + np.array([t['x'], -t['z']]))
                 assert parts[part].distance(hsl) < 7, c
+
+
+@pytest.mark.parametrize('direction,centre', [('0', (-850.748, 370.508)), ('1', (-851.226, 365.028))])
+def test_kampintori(circuit, services, direction, centre):
+    r = circuit['5T-'+direction]
+    near = np.linalg.norm(r.xy-centre, axis=1) < 14
+    xy = r.xy[near].round(4)
+    assert len(xy) >= 27
+    delta = np.diff(xy, axis=0)
+    turn = np.diff(np.unwrap(np.arctan2(delta[:, 1], delta[:, 0])))
+    assert max(abs(turn)) < .1
+    assert max(abs(np.linalg.norm(delta, axis=1)-np.diff(r.station[near]))) < .01
+    for line in ('5T', '5', '7', '9'):
+        original = sh.LineString(xz(services[line+'-'+direction]['points']))
+        assert max(sh.distance(sh.points(xy), original)) < .06
