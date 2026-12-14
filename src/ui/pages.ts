@@ -4,58 +4,114 @@ import {lineBar} from '../linjat/index.js'
 import {reverse} from '../linjat/model.js'
 import {Finder} from '../finder/index.js'
 import {tracks} from '../audio/score.js'
-import {el,button,icon,write,fields} from './art.js'
+import {el,button,icon,write,fields,requireNode,type IconName} from './art.js'
 import {clock,clamp,mod} from '../core/route.js'
 import {helsinkiTime} from '../core/session.js'
 import {createMap} from '../kartta/index.js'
 import {tell} from './title.js'
+import type {Session,StartOptions,JourneyMode} from '../core/session.js'
+import type {DutyTable} from '../core/duties.js'
+import type {Lens,CameraCar} from '../view/lens.js'
+import type {Season,Weather} from '../view/weather.js'
+import type {Score,ScoreSettings} from '../audio/score.js'
+import type {FinderStage,FinderDirection} from '../finder/model.js'
+import {checkStop,type MapMeta,type Location} from '../kartta/data.js'
+import type {CityMap,MapShow,StopSelection} from '../kartta/index.js'
 
-const months=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
-const skies=[['clear','Clear'],['clouds','Partly cloudy'],['overcast','Overcast'],['mist','Sea mist'],['rain','Rain'],['snow','Snowfall']]
+type Page='drive'|'ride'|'walk'|'map'|'pause'|'settings'|'seats'|'about'|'help'
+type JourneyPage=JourneyMode|'map'
+type Form={mode:JourneyMode;key:string;index:number;point:Location|null;time:number;real:boolean}
+type Tab='world'|'display'|'control'|'sound'
+type Option=readonly [string|number,string]
+type Settings=ScoreSettings & {
+  season:Season;weather:Weather;quality:number;resolution:number;shadows:boolean;reflections:boolean
+  optics:boolean;fps:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
+  hints:boolean;gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
+  muted:boolean;effects:number
+}
+interface PagesStage extends FinderStage {
+  meta:FinderStage['meta'] & MapMeta
+  game:Session
+  table:DutyTable
+  fleet:{player:CameraCar|null}
+  lens:Pick<Lens,'choose'>
+}
+interface PagesPlayer {
+  stage:PagesStage
+  settings:Settings
+  playing:boolean
+  score:Pick<Score,'request'|'current'>
+  start(options:StartOptions):Promise<unknown>
+  setting(name:string,value:number|string|boolean):void
+  adjustClock(time:number):void
+  play():void
+}
+const travel=(type:Page|''):type is JourneyPage=>type==='drive'||type==='ride'||type==='walk'||type==='map'
+const tabName=(name:string):name is Tab=>name==='world'||name==='display'||name==='control'||name==='sound'
+
+
+const months:readonly Option[]=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
+const skies:readonly Option[]=[['clear','Clear'],['clouds','Partly cloudy'],['overcast','Overcast'],['mist','Sea mist'],['rain','Rain'],['snow','Snowfall']]
 const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
 const modes={drive:'Drive',ride:'Ride along',walk:'Explore on foot',map:'City map'}
 const begin={drive:'Start driving',ride:'Take a seat',walk:'Start walking',map:'Walk here'}
 const verbs={drive:'Leave from',ride:'Board at',walk:'Start near',map:'Go to'}
-const num=x=>Math.round(x).toLocaleString('fi')
-function top(title,tag='Ratikka'){
+const num=(x:number)=>Math.round(x).toLocaleString('fi')
+function top(title:string,tag='Ratikka'){
   return `<header>${tag?'<div class="over">'+tag+'</div>':''}${button('back','Back','close')}
     <h2 tabindex="-1" id="heading">${title}</h2></header>`
 }
-const select=(id,label,pairs,value,attr='')=>
+const select=(id:string,label:string,pairs:readonly Option[],value:string|number,attr='')=>
   `<label class="choose"><span>${label}</span><div class="drop">
     <select id="${id}" aria-label="${label}" ${attr}>${fields(pairs,value)}</select>${icon('down')}</div></label>`
-const split=(a,b)=>'<div class="split">'+a+b+'</div>'
-const toggle=(name,label,on)=>`<label class="switch"><span>${label}</span><input aria-label="${label}" type="checkbox" ${on?'checked':''} data-setting="${name}"><i></i></label>`
-const slider=(name,label,min,max,step,value,unit='%')=>`<label class="slide"><span>${label}</span><output id="out-${name}">${value}${unit}</output>
+const split=(a:string,b:string)=>'<div class="split">'+a+b+'</div>'
+const toggle=(name:string,label:string,on:boolean|undefined)=>`<label class="switch"><span>${label}</span><input aria-label="${label}" type="checkbox" ${on?'checked':''} data-setting="${name}"><i></i></label>`
+const slider=(name:string,label:string,min:number,max:number,step:number,value:number,unit='%')=>`<label class="slide"><span>${label}</span><output id="out-${name}">${value}${unit}</output>
   <input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-unit="${unit}" data-setting="${name}"></label>`
-const pill=(action,label,glyph='arrow')=>`<button class="confirm" data-do="${action}">${label}${icon(glyph)}</button>`
-const sec=t=>t.split(':').reduce((n,x)=>60*n+Number(x),0)*60
-const env=s=>split(select('season','Season',months,s.season,'data-setting="season"'),select('weather','Weather',skies,s.weather,'data-setting="weather"'))
-const fnTime=(id,value,isReal,label='Time')=>`<label class="choose"><span>${label}</span>
+const pill=(action:string,label:string,glyph:IconName='arrow')=>`<button class="confirm" data-do="${action}">${label}${icon(glyph)}</button>`
+const sec=(t:string)=>t.split(':').reduce((n,x)=>60*n+Number(x),0)*60
+const env=(s:Pick<Settings,'season'|'weather'>)=>split(select('season','Season',months,s.season,'data-setting="season"'),select('weather','Weather',skies,s.weather,'data-setting="weather"'))
+const fnTime=(id:string,value:number,isReal:boolean,label='Time')=>`<label class="choose"><span>${label}</span>
   <div class="drop"><input id="${id}" aria-label="${label}" type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" autocomplete="off" placeholder="hh:mm" required value="${clock(value)}" ${isReal?'disabled':''}></div></label>`
 
 export class Pages{
-  constructor(app){
-    this.app=app
+  readonly stage:PagesStage
+  readonly g:Session
+  private readonly s:Settings
+  readonly page:HTMLElement
+  readonly screen:HTMLElement
+  type:Page|''=''
+  private readonly initialKey:string
+  private readonly form:Form
+  private readonly stock:RollingStock
+  private tab:Tab='world'
+  readonly finder:Finder
+  readonly map:CityMap
+  private preview:FinderDirection|{overview:true}|null=null
+  private previous:JourneyMode|undefined
+  private picked=false
+
+  constructor(readonly app:PagesPlayer){
     this.stage=app.stage
     this.g=app.stage.game
     this.s=app.settings
-    this.page=el('page')
-    this.screen=el('screen')
-    this.type=''
+    this.page=requireNode('page')
+    this.screen=requireNode('screen')
     this.initialKey=Object.hasOwn(this.stage.routes,this.g.key)?this.g.key:Object.keys(this.stage.routes)[0]
     this.form={mode:'drive',key:this.initialKey,index:0,point:null,time:17*3600+32*60,real:false}
     this.stock=new RollingStock(this.stage.routes,this.stage.table.turns)
-    this.tab='world'
     const {meta,routes,network}=this.stage
     this.finder=new Finder(this)
-    const pick=p=>this.live?this.finder.tap(p):this.pick(p)
-    this.map=createMap(el('atlas'),{meta,routes,network,onPick:pick,onStop:pick,
+    const pick=(p:Location|StopSelection)=>this.live?this.finder.tap(p):this.pick(p)
+    this.map=createMap(requireNode('atlas'),{meta,routes,network,onPick:pick,onStop:pick,
       onTram:e=>this.finder.tap({entry:e})})
-    this.page.oninput=e=>this.input(e.target)
-    this.page.onchange=e=>{if(e.target.type!=='range')this.change(e.target)}
+    this.page.oninput=e=>{if(e.target instanceof HTMLInputElement)this.input(e.target)}
+    this.page.onchange=e=>{
+      const n=e.target
+      if(n instanceof HTMLSelectElement||(n instanceof HTMLInputElement&&n.type!=='range'))this.change(n)
+    }
   }
-  show(type){
+  show(type:Page){
     const from=this.type
     if(this.g.mode==='menu')this.finder.previous=null
     this.preview=null
@@ -64,12 +120,12 @@ export class Pages{
     this.screen.dataset.page=type
     this.page.className=''
     this.map.hide()
-    el('atlas').hidden=true
+    requireNode('atlas').hidden=true
     this.page.scrollTop=0
     if(type==='map'){
       this.form.key=this.g.key
       this.finder.open(top('City map','On the move'))
-    }else if(modes[type]){
+    }else if(travel(type)){
       const f=this.form
       f.mode=type
       f.point=null
@@ -86,8 +142,8 @@ export class Pages{
     this.focus()
     if(type==='seats'){
       const scroll=this.page.querySelector('.scroll')
-      const seat=scroll.querySelector('.seat[aria-pressed=true]')
-      if(seat)scroll.scrollTop=seat.offsetTop-scroll.offsetTop-scroll.clientHeight*.44
+      const seat=scroll?.querySelector('.seat[aria-pressed=true]')
+      if(scroll instanceof HTMLElement&&seat instanceof HTMLElement)scroll.scrollTop=seat.offsetTop-scroll.offsetTop-scroll.clientHeight*.44
     }
   }
   focus(){
@@ -101,7 +157,7 @@ export class Pages{
   get time(){return this.form.real?helsinkiTime():this.form.time}
   get live(){return this.type==='map'}
   get hasPoint(){return this.form.point&&(!this.live||this.picked)}
-  pick(p){
+  pick(p:Location|StopSelection){
     const f=this.form
     if(this.preview)return
     if(!('key' in p)&&!['walk','map'].includes(this.type)){
@@ -112,7 +168,8 @@ export class Pages{
     if('key' in p){
       if(!this.stage.routes[p.key])return
       if(this.type!=='map'&&this.type!=='walk'&&p.index>=this.stage.routes[p.key].serviceCount-1){
-        const opposite=reverse(this.finder.directions,this.finder.directions.find(d=>d.key===p.key))
+        const dirs=this.finder.directions,dir=dirs.find(d=>d.key===p.key)
+        const opposite=dir&&reverse(dirs,dir)
         if(!opposite){tell('Choose an earlier stop.');this.journey('keep');return}
         f.key=opposite.key
         f.index=0
@@ -126,15 +183,18 @@ export class Pages{
   }
   selection(){
     const {key,index,point}=this.form
+    if(point)return point
     const stop=this.stage.routes[key].stops[index]
-    return point??{key,index,x:stop.x,z:stop.z}
+    checkStop(stop)
+    return {key,index,x:stop.x,z:stop.z}
   }
-  journey(frame=this.live?'local':'line'){
+  journey(frame:MapShow['frame']=this.live?'local':'line'){
     const f=this.form,mode=this.type,live=this.live,free=mode==='walk'||live
+    if(!travel(mode))return
     const route=this.stage.routes[f.key],last=free?route.stops.length-1:route.serviceCount-2
     f.index=clamp(f.index,0,last)
     const stop=route.stops[f.index],place=f.point
-    const options=route.stops.slice(0,last+1).map((s,i)=>[i,s.name])
+    const options=route.stops.slice(0,last+1).map<Option>((s,i)=>{checkStop(s);return [i,s.name]})
     if(place)options.unshift([-1,live&&!this.picked?'Current location':'Map pin'])
     const from=select('station',verbs[mode],options,place?-1:f.index)
     const departure=mode==='ride'?this.stage.table.next(f.key,f.index,this.time,1)[0]:null
@@ -151,7 +211,7 @@ export class Pages{
     const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop or a point on land to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
       `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
     const geography=free?`<p class="explain">Choose a tram stop or tap anywhere on land in the detailed area shown on the map.</p>`:''
-    const current=this.preview?.overview?null:this.preview??this.finder.directions.find(d=>d.key===f.key)
+    const current=this.preview&&'overview' in this.preview?null:this.preview??this.finder.directions.find(d=>d.key===f.key)??null
     if(this.preview){
       this.page.innerHTML=top(modes[mode],'')+'<div id="route-bar"></div><div class="scroll"><p class="explain">Map only · Choose a playable line to start a journey.</p></div><footer>'+pill('return-line','Return to line '+route.line,'back')+'</footer>'
       this.map.mark(null)
@@ -163,56 +223,58 @@ export class Pages{
         ${live?`<div class="you">${icon('pin')}<span id="here">You are here</span>${button('locate','Locate me','map')}</div>`:
           choices+toggle('real','Use Helsinki time',f.real)+env(this.s)+vehicle+ride+geography}</div></div>
         <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',begin[mode])}</footer>`
-      this.page.querySelector('.scroll').scrollTop=old||0
+      const scroll=this.page.querySelector('.scroll')
+      if(scroll)scroll.scrollTop=old||0
       this.screen.className='mapped'
-      el('atlas').hidden=false
+      requireNode('atlas').hidden=false
       this.map.show({key:f.key,selection:live&&!this.picked?null:this.selection(),point:live?this.g.pose:null,frame})
     }
-    lineBar(el('route-bar'),this.finder.directions,current,d=>{
+    lineBar(requireNode('route-bar'),this.finder.directions,current,d=>{
       this.preview=d?.ride?null:d??{overview:true}
       if(d?.ride&&d.key!==f.key){
         Object.assign(f,{key:d.key,index:0,point:null})
         if(!free&&!f.real)f.time=serviceTime(d.line,f.time)
       }
       this.journey()
-      el('route-dir').focus({preventScroll:true})
+      requireNode('route-dir').focus({preventScroll:true})
     })
     this.update()
   }
   scoreButtons(){
     const active=this.app.score.request?.id||this.app.score.current
-    for(const b of this.page.querySelectorAll('[data-track]')){
+    for(const b of Array.from(this.page.querySelectorAll('[data-track]'))){
+      if(!(b instanceof HTMLButtonElement))continue
       const pressed=b.dataset.track===active
       if(b.getAttribute('aria-pressed')!==String(pressed)){
         b.setAttribute('aria-pressed',String(pressed))
-        b.firstElementChild.innerHTML=icon(pressed?'pause':'play')
+        if(b.firstElementChild)b.firstElementChild.innerHTML=icon(pressed?'pause':'play')
       }
     }
   }
   update(){
     if(this.type==='settings'&&this.tab==='sound')this.scoreButtons()
-    if(!modes[this.type])return
+    if(!travel(this.type))return
     const live=this.live,game=this.g
     const t=live?game.clock:this.time
     this.map.update({key:this.form.key,player:live?game.pose:null,traffic:live?this.finder.cars.map(c=>c.entry):this.stage.table.at(t),live,clock:t})
     if(live)write('here',clock(t)+' · Locate me')
   }
   launch(){
-    if(this.preview)return
+    if(this.preview||!travel(this.type))return
     const f=this.form
-    const def={mode:this.live?'walk':this.type,key:f.key,index:f.index,point:f.point,
+    const def:StartOptions={mode:this.type==='map'?'walk':this.type,key:f.key,index:f.index,point:f.point,
       time:this.live?this.g.clock:this.time}
     if(this.type==='drive'||this.type==='ride')Object.assign(def,this.stock.options(f.key))
     if(this.live&&this.g.parked){
       const save=this.g.save()
-      def.parked=save.parked
-      def.displaced=save.displaced
+      if(save){def.parked=save.parked;def.displaced=save.displaced}
     }
     this.app.start(def)
   }
   swap(){
     const f=this.form,dirs=this.finder.directions
-    const newKey=reverse(dirs,dirs.find(d=>d.key===f.key))?.key
+    const dir=dirs.find(d=>d.key===f.key)
+    const newKey=dir&&reverse(dirs,dir)?.key
     if(!newKey)return
     const src=this.stage.routes[f.key],dst=this.stage.routes[newKey]
     const name=src.stops[f.index].name
@@ -220,7 +282,7 @@ export class Pages{
     f.key=newKey
     f.index=idx>=0&&idx<dst.serviceCount-1?idx:0
     this.journey()
-    el('route-dir').focus({preventScroll:true})
+    requireNode('route-dir').focus({preventScroll:true})
   }
   pause(){
     const g=this.g
@@ -234,16 +296,17 @@ export class Pages{
       ${button('home','Save and return to menu','alight','text')}</nav></div>`
   }
   seating(){
-    const g=this.g,seats=this.stage.fleet.player.seats
-    const groups=[]
+    const g=this.g,seats=this.stage.fleet.player?.seats??[]
+    type Seat=typeof seats[number] & {i:number;fold:boolean}
+    const groups:Map<string,Seat[]>[]=[]
     for(let i=0;i<seats.length;i++){
       const s=seats[i],id=s.section
-      if(!groups[id])groups[id]=new Map()
-      const key=s.z.toFixed(2)
-      if(!groups[id].has(key))groups[id].set(key,[])
-      groups[id].get(key).push({...s,i})
+      const group=groups[id]??=new Map()
+      const key=s.z.toFixed(2),row=group.get(key)??[]
+      row.push({...s,i,fold:'fold' in s&&Boolean(s.fold)})
+      group.set(key,row)
     }
-    const compartment=rows=>[...rows.values()].map(row=>{
+    const compartment=(rows:Map<string,Seat[]>)=>[...rows.values()].map(row=>{
       const buttons=row.map(({x,facing,fold,i})=>{
         const slot=x<-.7?1:x<0?2:x<.7?4:5
         const rear=g.stock!=='x54'?facing<0:facing>0
@@ -295,7 +358,7 @@ export class Pages{
     return top('Settings')+`<div class="tabs">${tab}</div><div class="scroll"><div class="prefs">${body[this.tab]}</div></div>
       <footer>${pill('back','Done','check')}</footer>`
   }
-  input(n){
+  input(n:HTMLInputElement){
     if(n.id==='time'||n.id==='set-time'){
       const v=n.value
       if(/^\d{3,4}$/.test(v)&&n.selectionStart===v.length)n.value=v.slice(0,2)+':'+v.slice(2)
@@ -303,15 +366,16 @@ export class Pages{
     }
     if(n.type!=='range')return
     const k=n.dataset.setting
+    if(!k)return
     write('out-'+k,n.value+n.dataset.unit)
     this.app.setting(k,Number(n.value)/(k==='fov'?1:100))
   }
-  change(n){
+  change(n:HTMLInputElement|HTMLSelectElement){
     if(this.live)return
     const k=n.dataset.setting,f=this.form
     if(k){
-      if(k==='real'){f.real=n.checked;this.journey('keep');return}
-      this.app.setting(k,n.type==='checkbox'?n.checked:k==='quality'?Number(n.value):n.value)
+      if(k==='real'&&n instanceof HTMLInputElement){f.real=n.checked;this.journey('keep');return}
+      this.app.setting(k,n instanceof HTMLInputElement&&n.type==='checkbox'?n.checked:k==='quality'?Number(n.value):n.value)
       return
     }
     if((n.id==='time'||n.id==='set-time')&&!n.checkValidity()){
@@ -332,23 +396,23 @@ export class Pages{
     this.journey('keep')
     el(n.id)?.focus({preventScroll:true})
   }
-  act(action,node){
+  act(action:string,node:HTMLElement){
     if(action==='return-line'){this.preview=null;this.journey();this.focus()}
     else if(action==='swap')this.swap()
     else if(action==='vehicle'){
-      this.stock.select(this.form.key,node.dataset.stock)
+      this.stock.select(this.form.key,node.dataset.stock??'')
       this.journey('keep')
-      this.page.querySelector('.car-choice[aria-pressed=true]')?.focus({preventScroll:true})
+      this.page.querySelector<HTMLButtonElement>('.car-choice[aria-pressed=true]')?.focus({preventScroll:true})
     }
     else if(action==='launch')this.launch()
     else if(action==='locate'){const p=this.g.pose;this.map.focus(p.x,p.z,730)}
     else if(action==='now'){
-      const t=helsinkiTime();el('set-time').value=clock(t);this.app.adjustClock(t)
-    }else if(node.dataset.tab){
+      const t=helsinkiTime();requireNode('set-time',HTMLInputElement).value=clock(t);this.app.adjustClock(t)
+    }else if(node.dataset.tab&&tabName(node.dataset.tab)){
       this.tab=node.dataset.tab
       this.page.innerHTML=this.preferences()
       if(this.tab==='sound')this.scoreButtons()
-      this.page.querySelector('[data-tab="'+this.tab+'"]').focus()
+      this.page.querySelector<HTMLButtonElement>('[data-tab="'+this.tab+'"]')?.focus()
     }else if(node.dataset.seat!=null||action==='cab'||action==='stand'){
       if(node.dataset.seat!=null)this.g.seat=Number(node.dataset.seat)
       this.stage.lens.choose(this.g,action==='cab'?'cab':action==='stand'?'aisle':'saloon')
@@ -359,7 +423,7 @@ export class Pages{
 }
 
 function help(){
-  const list=[
+  const list:readonly (readonly [string,readonly (readonly [string,string])[]])[]=[
     ['Gamepad',[['D-pad','Navigate menus · left/right to adjust'],['A / B','Select or go back in menus'],['Menu / View','Pause or map'],['Sticks','Move and look · click to run or centre'],['RT / LT','Power and brake · rise and descend in flight'],['B','Emergency brake'],['A','Interact · cruise in flight'],['X','Doors, seats, wait or orbit'],['Y','Change camera or leave flight'],['LB / RB','Reverse and bell · take over and ride speed'],['D-pad','Up/down zoom · left instruments · right flight']]],
     ['Tram',[['W / ↑','Power'],['S / ↓','Brake'],['F','Emergency brake'],['Space','Open or close doors'],['R','Change direction when stopped'],['B','Bell']]],
     ['Bird mode',[['G','Fly or return · journey stays paused'],['WASD','Fly · Shift fast · Alt slow'],['R / F','Rise or descend'],['Space','Cruise or hover'],['O','Orbit the tram or ground in view'],['V','Centre view']]],
