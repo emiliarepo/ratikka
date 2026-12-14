@@ -60,7 +60,7 @@ export async function makeStage(canvas,settings,progress){
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
   const weatherFX=showers(scene,sky)
-  const track=createTrack(rails,paths,table,{mobile:pointer.matches})
+  const track=createTrack(rails,paths,table,{mobile:pointer.matches,streamPlatforms:pointer.matches})
   const fleet=new Fleet(routes)
   fleet.setRoute('12-0')
   const optics=createOptics(display,scene,camera,sky,city)

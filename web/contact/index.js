@@ -67,12 +67,25 @@ function suspension(m,lamps,pose,contacts,bases,median){
   }
 }
 
-export function buildSupports(routes,records,block,layer,finish,lights,network,clearances){
-  const point=network&&networkWires(routes,network,block,layer,finish,clearances)
+export function buildSupports(routes,records,block,layer,finish,lights,network,clearances,defer){
+  const point=network&&networkWires(routes,network,block,layer,finish,clearances,defer)
+  // Resolve the shared contact points and collision bases once. Only the
+  // expanded render meshes can leave the scene.
+  function supports(mid,parts){
+    if(!parts.length)return
+    function build(emit){
+      const m=new Batch(),lamps=new Batch()
+      for(const [pose,contacts,bases,median] of parts)suspension(m,lamps,pose,contacts,bases,median)
+      emit(m.mesh(finish,'traction poles',true),layer,mid,735)
+      emit(lamps.mesh(lights,'pole lights'),layer,mid,580)
+    }
+    if(defer)defer(mid,735,build)
+    else build(block)
+  }
   const fwd=routes['12-0'],back=routes['12-1'],poleMap=[]
   // Older RC files still load with running wire. Re-bake for audited supports.
   for(let i=0;i<records?.length;){
-    const m=new Batch(),lamps=new Batch(),rows=records.slice(i,i+8)
+    const parts=[],rows=records.slice(i,i+8)
     while((rows.at(-1).s==null)!==(rows[0].s==null))rows.pop()
     i+=rows.length
     const centre=rows[Math.floor(rows.length/2)]
@@ -85,16 +98,15 @@ export function buildSupports(routes,records,block,layer,finish,lights,network,c
         const q=point?point(back.key,reverse):attachment(back,reverse)
         if(!point||!points.length||Math.hypot(points[0][0]-q[0],points[0][2]-q[2])>.25)points.push(q)
       }
-      suspension(m,lamps,pose,points,bases,median)
+      parts.push([pose,points,bases,median])
       poleMap.push(...bases)
     }
-    block(m.mesh(finish,'traction poles',true),layer,mid,735)
-    block(lamps.mesh(lights,'pole lights'),layer,mid,580)
+    supports(mid,parts)
   }
   if(network){
     // Group by physical position. A shared section may skip several kilometres.
     for(let i=0;i<network.rows.length;){
-      const m=new Batch(),lamps=new Batch()
+      const parts=[]
       const poseOf=({contacts:[[key,s]]})=>routes[key].pose(s)
       const mid=poseOf(network.rows[i])
       while(i<network.rows.length){
@@ -102,20 +114,38 @@ export function buildSupports(routes,records,block,layer,finish,lights,network,c
         if(Math.hypot(pose.x-mid.x,pose.z-mid.z)>150)break
         if(clearances?.covered(pose)){i++;continue}
         const contacts=row.contacts.map(([key,s])=>point(key,s))
-        suspension(m,lamps,pose,contacts,row.bases,row.median)
+        parts.push([pose,contacts,row.bases,row.median])
         poleMap.push(...row.bases)
         i++
       }
-      block(m.mesh(finish,'traction poles',true),layer,mid,735)
-      block(lamps.mesh(lights,'pole lights'),layer,mid,580)
+      supports(mid,parts)
     }
   }
   return poleMap
 }
 
+// Keep queued wire batches independent of the temporary route lookup curves.
+function wires(mid,segments,block,layer,finish,defer){
+  if(!segments.length)return
+  function build(emit){
+    const lines=new Batch()
+    const high=([x,y,z],j)=>[x,y+.39+.16*Math.cos(j/37*Math.PI*2),z]
+    for(const [a,b,i,j,messenger] of segments){
+      lines.wire(a,b,.016,0x393d3b)
+      if(!messenger)continue
+      const u=high(a,i)
+      lines.wire(u,high(b,j),.012,iron)
+      if(i%10===0)lines.beam(a,u,.016,.016,pole)
+    }
+    emit(lines.mesh(finish,'contact wire'),layer,mid,472)
+  }
+  if(defer)defer(mid,472,build)
+  else build(block)
+}
+
 // The compiler stores distances, including fractional joins and reversed runs.
 // Snap a branch to the owner's rendered chord, including its lateral stagger.
-export function networkWires(routes,network,block,layer,finish,clearances){
+export function networkWires(routes,network,block,layer,finish,clearances,defer){
   const curves=new Map()
   function point(key,s){
     for(const [a,b,owner,c,d] of network.shared[key]){
@@ -143,7 +173,7 @@ export function networkWires(routes,network,block,layer,finish,clearances){
     }
     const indices=new Set([n,...edges.keys()])
     for(let i=0;i<n;i+=5)indices.add(i)
-    let lines=new Batch(),start=0
+    let segments=[],start=0
     for(const i of [...indices].sort((a,b)=>a-b)){
       const s=i*route.step,p=edges.get(i)??contactPoint(route,i,clearances)
       const prev=curve.at(-1)
@@ -151,18 +181,12 @@ export function networkWires(routes,network,block,layer,finish,clearances){
       if(!prev)continue
       const mid=(s+prev.s)/2
       if(!runs.some(([a,b])=>a<=mid&&mid<=b)){
-        lines.wire(prev.p,p,.016,0x393d3b)
         const messenger=key==='12-0'?prev.i>1590:key==='12-1'?prev.i<4900:true
-        if(messenger&&!clearances?.covered(route.pose(s))&&!clearances?.covered(route.pose(prev.s))){
-          const high=([x,y,z],j)=>[x,y+.39+.16*Math.cos(j/37*Math.PI*2),z]
-          const u=high(prev.p,prev.i)
-          lines.wire(u,high(p,i),.012,iron)
-          if(prev.i%10===0)lines.beam(prev.p,u,.016,.016,pole)
-        }
+        segments.push([prev.p,p,prev.i,i,messenger&&!clearances?.covered(route.pose(s))&&!clearances?.covered(route.pose(prev.s))])
       }
       if(i-start>=185||i===n){
-        block(lines.mesh(finish,'contact wire'),layer,route.pose((start+i)*route.step/2),472)
-        lines=new Batch()
+        wires(route.pose((start+i)*route.step/2),segments,block,layer,finish,defer)
+        segments=[]
         start=i
       }
     }

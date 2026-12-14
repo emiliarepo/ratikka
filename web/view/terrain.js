@@ -250,7 +250,7 @@ export function terrainKit(meta,horizon,weather){
   const distant=new T.Group()
   const distantMat=surface(shared,data,mask,new T.Vector2(x1-x,z1-z))
   distant.name='Maa • far'
-  const stride=72
+  const stride=72,step=horizon.step,patches=[]
   for(let col=0;col<nx;col+=stride)for(let row=0;row<nz;row+=stride){
     const dx=Math.min(nx-col,stride),dz=Math.min(nz-row,stride)
     const h=new Int16Array((dx+1)*(dz+1))
@@ -259,16 +259,29 @@ export function terrainKit(meta,horizon,weather){
       h.set(data.h.subarray(i,i+dx+1),b*(dx+1))
     }
     if(!h.some(t=>t>=18))continue
-    const sample={x:x+col*horizon.step,z:z+row*horizon.step,h}
-    const mesh=new T.Mesh(geometry(sample,horizon.step,dx,dz,true),distantMat)
-    mesh.renderOrder=10
-    mesh.userData.origin=[sample.x+dx*horizon.step*.5,sample.z+dz*horizon.step*.5]
-    distant.add(mesh)
+    const sample={x:x+col*step,z:z+row*step,h}
+    const origin=[sample.x+dx*step*.5,sample.z+dz*step*.5]
+    patches.push({sample,origin,dx,dz,mesh:null})
   }
+  // Keep the 16-bit heights for recovery and return trips. Expand only
+  // nearby patches, with a margin on either side of the original cutoff.
   function cull(x,z,radius){
-    for(const child of distant.children){
-      const [a,b]=child.userData.origin
-      child.visible=(a-x)**2+(b-z)**2<(radius+410)**2
+    const limit=radius+410
+    for(const patch of patches){
+      const {sample,origin,dx,dz}=patch
+      const d2=(origin[0]-x)**2+(origin[1]-z)**2
+      if(patch.mesh&&d2>(limit+192)**2){
+        patch.mesh.removeFromParent()
+        patch.mesh.geometry.dispose()
+        patch.mesh=null
+      }
+      if(!patch.mesh&&d2<(limit+48)**2){
+        const mesh=patch.mesh=new T.Mesh(geometry(sample,step,dx,dz,true),distantMat)
+        mesh.renderOrder=10
+        mesh.userData.origin=origin
+        distant.add(mesh)
+      }
+      if(patch.mesh)patch.mesh.visible=d2<limit**2
     }
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.

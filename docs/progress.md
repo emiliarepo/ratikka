@@ -106,3 +106,10 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 
 - Recorded the [launch film](../cinema/README.md) using the released 30-direction game. Four seconds of Cycles lighting precede 22 in-game shots. The final decode passed for 1,392 frames at 1920 × 1080 and 24 fps with 58 seconds of stereo audio. The measured mix is −14.0 LUFS integrated and −3.3 dBTP. Rendered video is delivered separately.
 - Recorded the [landmark requests](landmarks.md) for all regular lines and both weekend variants. Oodi and Musiikkitalo are candidates for a later scenery pass. No buildings changed in the film work.
+
+## 14 December 2026 · Loading the expanded city
+
+- Streamed terrain and the touch skyline, overhead lines and platform bases.
+  [Mobile measurements](memory.md#first-load-on-the-30-direction-city) cover
+  the title, lines 10 and 13, a return to the menu and repeat journeys.
+  Physical iPhone launch reliability remains open.

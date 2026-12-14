@@ -102,3 +102,28 @@ test('HDR tints do not get clipped',()=>{
   assert.equal(a,geometry.attributes.normal)
   assert.equal(c,geometry.attributes.color)
 })
+
+test('far land keeps its visibility boundary and rebuilds after a distant jump',()=>{
+  const h=new Int16Array(145*73)
+  h.fill(123)
+  const ground=terrainKit({bounds:[0,0,1152,576]},{step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},{u:{}})
+  const {children}=ground.distant
+  assert.equal(children.length,0)
+  ground.cull(288,288,100)
+  assert.equal(children.length,1)
+  const [first]=children
+  assert.ok(first.visible)
+  let disposed=0
+  first.geometry.addEventListener('dispose',()=>disposed++)
+  ground.cull(-222,288,100)
+  assert.equal(first.visible,false)
+  assert.equal(disposed,0)
+  ground.cull(-500,288,100)
+  assert.equal(disposed,1)
+  assert.equal(children.length,0)
+  ground.cull(288,288,100)
+  assert.notEqual(children[0],first)
+  assert.equal(children[0].material,first.material)
+  for(const name of ['position','normal'])assert.deepEqual(children[0].geometry.attributes[name].array,first.geometry.attributes[name].array)
+  assert.deepEqual(children[0].geometry.index.array,first.geometry.index.array)
+})

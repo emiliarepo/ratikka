@@ -64,7 +64,7 @@ export class CityView {
     this.terrain=terrainKit(meta,horizon,weather)
     this.buildings=buildingKit(weather)
     this.flora=createFlora()
-    this.horizon=makeHorizon(horizon,weather,this.flora)
+    this.horizon=makeHorizon(horizon,weather,this.flora,mobile)
     this.bridges=createBridges(paths.bridges,weather)
     this.crossings=otherBridges(paths,weather)
     this.skyline=createSkyline()
@@ -106,7 +106,7 @@ export class CityView {
     }
     if(this.piers)this.layers.bridges.add(this.piers.group)
     if(mobile){
-      for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,this.horizon.root,
+      for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,
         this.ring.group,this.halli.group,...this.square.map(s=>s.group)]){
         group?.traverse(obj=>{if(obj.isMesh)packSurface(obj.geometry)})
       }
@@ -166,7 +166,7 @@ export class CityView {
     this.renderQueue=wanted.filter(r=>!this.active.has(r.key)||this.active.get(r.key).level!==r.level)
     this.loadQueue=wanted.filter(r=>!this.active.has(r.key)&&!this.loaded.has(r.key)&&!this.pending.has(r.key)&&!this.failed.has(r.key))
     this.pump()
-    this.horizon.update(x,z,this.active,LODS[this.quality].coarse)
+    this.horizon.update(x,z,this.active,LODS[this.quality].coarse,this.mobile)
     this.terrain.cull(x,z,LODS[this.quality].coarse)
   }
   pump(){

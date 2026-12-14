@@ -1,6 +1,7 @@
 import {replacements as builtSites} from '../landmarks/replacements.js'
 import * as T from 'three'
 import {bytes,SIZE} from '../core/spatial.js'
+import {packSurface} from './packed.js'
 
 // These shells are needed on cold starts and after a model leaves view.
 // A loaded model can outlive its active tile by more than a kilometre.
@@ -38,10 +39,10 @@ function simplified(weather){
   return mat
 }
 
-export function distantCity(data,weather,flora,swatch,metal){
+export function distantCity(data,weather,flora,swatch,metal,stream=false){
   const root=new T.Group(),trees=new T.Group(),byKey=new Map()
   const color=new T.Color(),material=simplified(weather)
-  const proxies=[]
+  const proxies=new Set()
   function record(key){
     if(byKey.has(key))return byKey.get(key)
     const [i,k]=key.split('_').map(Number)
@@ -49,8 +50,7 @@ export function distantCity(data,weather,flora,swatch,metal){
     byKey.set(key,row)
     return row
   }
-  for(const [key,items] of Object.entries(data.skyline)){
-    const row=record(key)
+  function buildings(row,items){
     const batches=new Map()
     for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide] of items){
       if(builtSites.has(id))continue
@@ -95,20 +95,53 @@ export function distantCity(data,weather,flora,swatch,metal){
       g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
       g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
       g.computeVertexNormals();g.computeBoundingSphere()
+      if(stream)packSurface(g)
       const mesh=new T.Mesh(g,material)
-      if(model)proxies.push({row,model,mesh})
+      if(model)proxies.add({row,model,mesh})
       else row.building=mesh
       root.add(mesh)
     }
   }
   const species=['birch','pine','linden','spruce']
-  for(const [key,payload] of Object.entries(data.crowns||{})){
-    const row=record(key),a=bytes(payload,Int16Array),p=[]
+  function crowns(row,payload,mobile){
+    const a=bytes(payload,Int16Array),p=[]
     for(let i=0;i<a.length;i+=5){
       p.push([row.x-96+a[i]*.01,a[i+1]*.01,row.z-96+a[i+2]*.01,a[i+3]*.01,species[a[i+4]],a[i]*1511+a[i+2]])
     }
     row.canopy=flora.makeTile(p,2)
+    if(mobile)for(const mesh of row.canopy.children)mesh.renderOrder=2
     trees.add(row.canopy)
+  }
+  // The full city has more than two thousand cells. Keep the compact input
+  // on phones and only expand tiles around the current horizon. Desktop can
+  // discard the original description after its one-time build.
+  for(const [key,items] of Object.entries(data.skyline)){
+    const row=record(key)
+    if(stream)row.items=items
+    else buildings(row,items)
+  }
+  for(const [key,payload] of Object.entries(data.crowns||{})){
+    const row=record(key)
+    if(stream)row.payload=payload
+    else crowns(row,payload,false)
+  }
+  function retire(row){
+    if(row.building){
+      row.building.removeFromParent()
+      row.building.geometry.dispose()
+      row.building=null
+    }
+    for(const entry of proxies)if(entry.row===row){
+      entry.mesh.removeFromParent()
+      entry.mesh.geometry.dispose()
+      proxies.delete(entry)
+    }
+    if(row.canopy){
+      row.canopy.removeFromParent()
+      row.canopy.userData.dispose()
+      row.canopy=null
+    }
+    row.resident=false
   }
   function show(row,enable){
     row.enabled=enable
@@ -125,7 +158,20 @@ export function distantCity(data,weather,flora,swatch,metal){
         }
       }
     },
-    update(x,z,active,distance){
-      for(const r of byKey.values())show(r,!active.has(r.key)&&(r.x-x)**2+(r.z-z)**2<distance*distance)
+    update(x,z,active,distance,mobile=false){
+      const load=(distance+64)**2,release=(distance+SIZE)**2
+      for(const r of byKey.values()){
+        const d2=(r.x-x)**2+(r.z-z)**2
+        if(stream){
+          if(r.resident&&d2>release)retire(r)
+          if(!r.resident){
+            if(d2>=load)continue
+            if(r.items)buildings(r,r.items)
+            if(r.payload)crowns(r,r.payload,mobile)
+            r.resident=true
+          }
+        }
+        show(r,!active.has(r.key)&&d2<distance*distance)
+      }
     }}
 }
