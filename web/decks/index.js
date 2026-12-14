@@ -7,7 +7,7 @@ import {bridgeLevel} from '../core/spatial.js'
 
 const surfaceColors={
   6:0xb7b3aa,7:0x66696e,8:0x995646,10:0xbbafa4,11:0x998e85,
-  12:0xc0b7ad,13:0x888684,19:0xa7a39a
+  12:0xc0b7ad,13:0x888684,19:0xa7a39a,23:0x92918e,24:0x808183
 }
 const concrete=0xa29d94, fascia=0x9f9e96
 function build(d,mat,fittings){

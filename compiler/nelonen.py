@@ -223,6 +223,30 @@ _SPANS = (
 )
 
 
+# Follow the Helsinki surface polygons all the way to each extended end.
+# Crossing ways on layer -1 and the lower pavements only belong to the ground.
+_UPPER = {
+    'w1196555233': (637059, 637061, 56310, 56321, 56463, 56320, 251577,
+                    637063, 56275, 56269, 56270),
+    'w1103647933': (90853, 90852, 90892, 90891, 90850, 55288, 48775, 48777,
+                    51174, 51652, 51668, 51138, 51148, 55446),
+    'w41284830': (49200, 55622, 49197, 49198, 49199, 49195, 49191, 49193, 49194),
+    'w1315510717': (29280, 29281, 56618, 91603, 29265, 51656, 91614, 91623,
+                    29262, 51237),
+}
+
+
+def upper_lanes(key, poly, streets, members):
+    from .vallila import paths
+    from .layout import ASPHALT_CYCLE, ROAD
+
+    for kind, source, patch in paths(poly, streets, members, _UPPER[key]):
+        # The reserved strip continues in light machine-laid asphalt on both banks.
+        if source == 's56275' and kind == ROAD:
+            kind = ASPHALT_CYCLE
+        yield kind, source, patch
+
+
 def _cut(city, deck, tunnel, sample):
     from .landings import Patch, ease
     from .vallila import wall
@@ -255,7 +279,6 @@ def prepare(city):
     import shapely as sh
     from shapely.affinity import translate
     from . import kanava
-    from .crossings import lanes
     from .geo import Layer
     from .vallila import frame, span
 
@@ -277,7 +300,7 @@ def prepare(city):
         poly = sh.union_all([poly, translate(poly, *(3*u)), translate(poly, *(-3*u))])
         a, u, n, length = frame(poly, direction)
         axis, sample = kanava._surface(rails, a, u, n, length)
-        deck = span(key, name, poly, axis, depth, lanes(poly, city.streets, members),
+        deck = span(key, name, poly, axis, depth, upper_lanes(key, poly, city.streets, members),
                     members, True, sample)
         if tunnel:
             _cut(city, deck, tunnel, sample)
@@ -296,3 +319,101 @@ def prepare(city):
     city.shore.layer = Layer([d for d in city.shore.layer if retain(d)]+models)
     city.shore.by_way.update({k: m for m in models for k in m.get('members')})
     city.land.canals = [d for d in city.land.canals if retain(d)]+models
+
+
+def approaches(city):
+    """Carry the lower streets past both slab ends, after upper rail protection."""
+    from .landings import Patch, ease
+
+    _link(city)
+    _underpasses(city)
+    for _, _, _, _, _, tunnel in _SPANS:
+        if not tunnel:
+            continue
+        key, width, left, right = tunnel
+        a, b = np.array(city.ways.by_id[key].g.coords)[[0, -1]]
+        bike = key == 'w385796113'
+        if bike:
+            a, b = (np.array([a, b])+np.array(city.ways.by_id['w1196555235'].g.coords)[[0, -1]])/2
+        length = np.linalg.norm(b-a)
+        u = (b-a)/length
+        n = u[::-1]*(-1, 1)
+        p = Patch(city.land, LineString([a, b]).buffer(28).bounds)
+        s = ((p.pts-a)@u).reshape(p.h.shape)
+        t = ((p.pts-a)@n).reshape(p.h.shape)
+        if bike:
+            # The original channel was below the sea plane. Tie the two
+            # running surfaces to the dry banks without filling the bay.
+            level = np.interp(s, [-15, 0, length, length+13], [.83, .46, .44, .75])
+            longitudinal = ease((s+17)/8)*ease((length+15-s)/7)
+            apron = width+.2
+        else:
+            # Tilkanvierto. The DEM catches the upper street at both mouths.
+            # Continue the underpass grade to the actual roadway beyond it.
+            level = np.interp(s, [-24, 0, length, length+13], [6.58, left, right, 8.29])
+            longitudinal = ease((s+25)/6)*ease((length+17-s)/6)
+            apron = width+.1
+        # Do not drag a second trench through the previously fitted banks.
+        # Inside the barrel, the retaining wall already hides the outer lip.
+        edge = np.minimum(s, length-s)
+        side = 1.1 + (0.8 if bike else 1.2)*ease((-edge-1)/7)
+        if bike:
+            t = t-np.interp(s, [-16, 0, length, length+15], [2, 0, 0, -1.6])
+        p.blend(level, longitudinal*ease((apron+side-abs(t))/side))
+
+
+def _underpasses(city):
+    """Sort overlapping pavement by level within the two underpasses."""
+    from .geo import Feature, Layer, area_only
+    from .layout import ASPHALT_WALK, ASPHALT_CYCLE
+
+    # The upper road and median still need their complete polygons in
+    # upper_lanes. On the lower lattice keep the city's actual lane edges.
+    fill = []
+    for key, width, ids in (
+        ('w385796113', 8, (537808, 537809)),
+        ('w16732727', 16, (636825, 617798, 48905, 48910, 617788, 636829, 636831, 636833, 636835)),
+    ):
+        window = city.ways.by_id[key].g.buffer(width)
+        for i in ids:
+            f = city.surfaces.by_id['s'+str(i)]
+            g = area_only(f.g.intersection(window))
+            if g.is_empty:
+                raise ValueError(f'Check lower pavement {f.id}')
+            # The tunnel paths are recorded as park walks in YLRE.
+            # Use their specific asphalt surfaces and modes from OSM.
+            mat = {537808: ASPHALT_CYCLE, 537809: ASPHALT_WALK}.get(i, f.get('material'))
+            fill.append(Feature('under-'+f.id, g, dict(f.p, priority=17, material=mat)))
+    city.surfaces = Layer([*city.surfaces, *fill])
+    city.counts['surfaces'] = len(city.surfaces)
+
+
+def _link(city):
+    """The one-storey glass connector over Tilkanvierto has no ground storeys."""
+    import shapely as sh
+    feature = city.buildings.by_id['b794033']
+    if feature.get('ratu') != 65226 or feature.get('floors') != 1:
+        raise ValueError('Recheck Tilkanvierto 4 connector')
+    spans = [city.ways.by_id['w'+str(i)].g
+             for i in (655705572, 655705570, 655705574, 674128809, 674128812)]
+    if not all(feature.g.intersects(line) for line in spans[:3]):
+        raise ValueError('Recheck Tilkanvierto road and pavements')
+    # Two end returns and a bent at the change of alignment. Positions are
+    # inferred from the surveyed outline, leaving the mapped passages clear.
+    piers = sh.union_all([feature.g.intersection(sh.box(-2450, lo, -2435, hi))
+                          for lo, hi in [(-3109, -3107.4), (-3083.0, -3081.6), (-3064.6, -3063)]])
+    if len(piers.geoms) != 3 or piers.distance(sh.union_all(spans)) < .85:
+        raise ValueError('Recheck Tilkanvierto supports')
+    city.tilkka_piers = piers
+
+
+def tilkka_mesh(mesh, piers):
+    from .geo import Feature
+    from .verkko import shell
+    # The survey base slopes by 14 cm. Level its buried feet before using
+    # the standard covered-passage builder. Keep the 18.70 m roof intact.
+    if not np.all((mesh[:, :, 1] < 8.3) | (mesh[:, :, 1] > 18.6)):
+        raise ValueError('Recheck Tilkanvierto shell levels')
+    clean = mesh.copy()
+    clean[:, :, 1] = np.where(mesh[:, :, 1] < 8.3, 7.55, mesh[:, :, 1])
+    return shell(Feature('b794033', piers, {'soffit': 14.85}), clean)

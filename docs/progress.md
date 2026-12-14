@@ -132,3 +132,9 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 ## 14 December · Ordinary roofs
 
 - The five civic landmarks reached main in PR #51. [Mikonkatu](roof.md) now has a shared upper-wall classification and standing-seam finish. Verified 24 matched views, 19 focused tests and both directions of line 12 at 8×. Some angular survey ridges remain.
+
+## 14 December · Western crossings and Ilmala
+
+- [Four line 4 and 10 crossings](nelonen.md) carry mapped pavement and cycling surfaces. The Paciuksenkatu passage is dry, and the Tilkanvierto road, lanes and footways run beneath both the tram bridge and senior housing link.
+- [Line 9](ysi.md) stays on the raised square at Ilmalantori. Its two brick water towers, walkable stairs and platform guard replace the generic appearance of the works and the exposed drop at H0622.
+- Rebuilt 2,171 cells and the traffic, pedestrian, service and map data. Verified 16,987 trips, 16,303 handoffs and 590 platform visits at 15 and 60 Hz. The network audit retains 21 existing turn, yaw and articulation flags across lines 5T, 7, 8 and 9. The two line 9 peak vertical gaps fell from 121 to 72 mm and 118 to 94 mm. Remaining concerns include narrow kerb seams and angular banks behind the square.

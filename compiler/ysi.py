@@ -72,6 +72,27 @@ def turns(table):
     return table
 
 
+def square(land, ways):
+    """Use the walking level of the terminal square for both rail and ground."""
+    from shapely import Polygon
+    from .landings import Patch, ease
+
+    outline = ways.by_id['w457493348']
+    if not outline.g.is_ring or outline.get('name') != 'Ilmalantori':
+        raise ValueError('Recheck the elevated Ilmalantori pedestrian square')
+    deck = Polygon(outline.g)
+    # The DEM descends to the construction site on the station side. Use
+    # the +40 m public level, tied into the surviving south paving samples.
+    # Include the strip of Ilmalankuja between the square and the inbound
+    # rail, and end the apron well before the lower Hakamäentie carriageway.
+    mouth = LineString([(-1444, -4072), (-1424, -4110), (-1404, -4149)])
+    patch = Patch(land, deck.union(mouth).buffer(17).bounds)
+    weight = np.maximum(ease((12 - patch.distance(deck))/9),
+                        ease((16 - patch.distance(mouth))/9))
+    level = 40.37 + .003*(patch.x + 1424) + .002*(patch.z + 4110)
+    patch.blend(level, weight)
+
+
 def _ilmala(incoming, outgoing):
     """Use the outer one-way road serving H0622, bypassing the inner siding."""
     ways = {f['properties']['id']: f['geometry']['coordinates']

@@ -12,6 +12,8 @@ The [Music Centre, Oodi, National Opera, Kallio Library and St Paul’s Church](
 | National Museum of Finland | Check the tower beyond the tracks and the entrance level | Fit the stone base and steep copper tower to the current site survey. |
 | Lasipalatsi and Amos Rex | Check the tram street first, then the courtyard on foot | Keep the low roofline, arcade and cinema sign. Only add the courtyard domes if the route into the square works. |
 
+Both [Ilmala water towers](ysi.md#ilmala-water-towers) are built beside the line 9 terminus. The Arabia factory is still a candidate, though closer buildings screen much of it on the tram approach.
+
 ## Other candidates by line
 
 The first column after the line lists places to check from a cab or window. The last column also includes places better seen on foot, from above or through gaps. A shared building needs just one model. Names in the table are leads for a visual check, not promises of an unobstructed view.

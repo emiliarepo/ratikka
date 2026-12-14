@@ -1,3 +1,4 @@
+import {ilmalaSurface} from '../landmarks/civic/ilmalantori.js'
 import {eduskuntaSurface} from '../landmarks/eduskunta/ground.js'
 import {readJunatie,surface as junatieSurface,type Junatie} from '../junatie/surface.js'
 import {kallioSurface} from '../landmarks/kallio/ground.js'
@@ -351,7 +352,7 @@ export class Ground{
     if(this.meta.sea===undefined||!this.meta.materials)throw Error('Missing RC ground materials')
     const wet=p.y<this.meta.sea+.048||p.id===255
     const street=teatteriSurface(yliopistoSurface({...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked}))
-    return eduskuntaSurface(kallioSurface(tuomiokirkkoSurface(street)))
+    return ilmalaSurface(eduskuntaSurface(kallioSurface(tuomiokirkkoSurface(street))))
   }
   // Map probes require an exact move. Only steering may slide on contact.
   move(p:Position,dx:number,dz:number,slide=false){

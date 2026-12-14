@@ -66,7 +66,9 @@ class Space:
         columns=[q for key in ('vallila_blocks','kansi_blocks','pasila_blocks','rata_blocks','niemi_blocks','junatie_blocks','metrosilta_blocks')
                  for q in getattr(city,key,())]
         columns.extend(getattr(city,'sompa_blocks',{}).values())
-        self.blocks=stencil([sauna_base(f).difference(city.sompa_cut)
+        self.blocks=stencil([city.tilkka_piers
+                             if f.id=='b794033' and hasattr(city,'tilkka_piers') else
+                             sauna_base(f).difference(city.sompa_cut)
                              if f.id=='b873795' and hasattr(city,'sompa_cut') else sauna_base(f)
                              for f in city.buildings]+columns).astype(bool)
         from .kaisa import exclude

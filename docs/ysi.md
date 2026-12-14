@@ -1,8 +1,8 @@
 # Ilmalantori and the line 7 handoff
 
-Local CPU prototype for 14–20 December 2026. Preserve continuous forward
-operation, the real passenger calls and common boarding edges. No city build,
-grade, traffic integration, street render, moving sweep or publication here.
+The 14–20 December 2026 network keeps continuous forward operation, the
+scheduled passenger calls and shared boarding edges. See the [square and
+terminal loop](#ilmalantori-square-and-terminal-loop) for the combined build.
 
 ## Integration
 
@@ -97,3 +97,19 @@ ends from test_kolmonen. No physical accessibility claim follows.
 See [source inventory](sources.md), [platform sources](kolmonen.md) and
 [service hash](vitoset.md). The Etelä terrain.tif SHA-256 was
 `bd38becfac00f7e9c9ddb2318e0cf4f594d057bd9bd4d156a34729506ba4a0ac`.
+
+## Ilmalantori square and terminal loop
+
+In the completed Kaari city, call `ysi.square` before fitting any route. The old terrain dipped to a lower construction level under the plaza, pulling the loop down to +33.3 m. The [Helsinki plan for Ilmalantori](https://paatokset.hel.fi/en/case/hel-2018-012556?decision=74778ba5-c651-4af3-a02c-8dc30eeaf744) puts the public square at about +40 m. Use its mapped pedestrian outline w457493348 and the southern Ilmalankuja tie-in. The +40.37 m datum at (−1424, −4110) and gentle drainage slopes are fitted to intact paving samples. Leave the lower road and water alone and feather dry ground over nine metres. The platform positions and paths in plan stay fixed.
+
+With the joint solve the terminal rail is between +40.07 and +40.42 m on 9-0 from 9760 m and the first 216 m of 9-1. The checks in `tests/approaches.test.mjs` cover both sections and two walks across the square. Use the same [two-level inspection cameras](nelonen.md) when rebuilding. The separate lower streets and shoulders beyond the public space retain their original survey relief.
+
+## Ilmala water towers
+
+The two models use the Kaari Helsinki building survey and roof planes in N2000. Ilmala 1 is b740042 (RATU 4021), a square reservoir behind the terminal with a stair tower reaching +75.15 m. Ilmala 2 is b739932 (RATU 4022), a wider pair with a narrow join and an upper room reaching +75.95 m. Retain the city's building collisions. The [models](../src/landmarks/civic/vesilinnat.ts) use two opaque draws each, including the night windows. They total 5,620 triangles on the phone preset and 9,678 in the detailed version. Only detailed rendering uses the filtered brick pattern.
+
+For reference see the [HSY history and aerial photograph](https://vesihistoriikki.hsy.fi/1900/1950-luku/1957/), [Helsinki's study, p. 19](https://www.hel.fi/static/public/hela/Kaupunginhallitus/Suomi/Paatos/2011/Halke_2011-10-24_Khs_37_Pk/1CD37FFE-7C16-4B5B-9AE2-CE5FA3049CAA/Liite.pdf#page=19) and [Tuula Sipilä's views from Ilmalantori](https://riveri68.blogaaja.fi/2024/12/02/katselmusta-helsingin-vesitorneihin-valokuvien-kautta/). These informed the solid upper courses, recessed offices, parapets and stair layout. The game contains original geometry. The reservoir soffit at +55.58 m is an approximate fit to the old section, with the modern survey taking precedence for the roof. Window spacing, plant rooms, gates and railings are interpretations.
+
+The [walkable terrace](../src/landmarks/civic/ilmalantori.ts) follows OpenStreetMap ways w1092837650, w631034883, w631034878, w631034880 and w631034882. Two 17-step flights follow w573434546 from w617132664 to w631034885. The upper paving meets service way w28926896. The strip behind H0622 has a guard along retaining wall w1023640834, leaving a clear boarding path. The lower bank beyond that guard is still steep. Stair heights and the outer yard returns are fitted to the surrounding ground.
+
+Run the full build, then use `node --test tests/civic.test.mjs tests/approaches.test.mjs` and `python3 qa/northwest.py`. These cover geometry, disposal, walks in both directions at 15 and 60 Hz, rail clearance, the departure edge, and views from the cab, passenger window, square and waterworks.

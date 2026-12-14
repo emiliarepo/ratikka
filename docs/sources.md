@@ -32,3 +32,7 @@ The photos used to evaluate style, the handoff archive and the reference simulat
 The [civic model inventory](civic.md) lists the Helsinki survey records, OSM identifiers, photographic references and estimates for Oodi, Musiikkitalo, the National Opera, Kallio Library and Paavalinkirkko. These use the existing Kaari inputs. No photographs, external meshes or new textures are distributed.
 
 [Upper storeys and standing seams](roof.md) derive from each packed Helsinki building and the existing colours. No new downloads or geometry sources.
+
+The [western crossings and Tilkanvierto link](nelonen.md) and [Ilmalantori terminal](ysi.md) reuse the Kaari municipal surface, building and OpenStreetMap extracts. The linked City of Helsinki planning documents informed the clearance and square-level interpretation. The game contains no extracts of their illustrations.
+
+The [Ilmala waterworks inventory](ysi.md#ilmala-water-towers) records the two RATU IDs, mapped retaining walls, staircase, HSY archive, Helsinki planning section and street photographs used for the original models. No photographic textures or external meshes are required.
