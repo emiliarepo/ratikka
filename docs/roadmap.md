@@ -26,14 +26,14 @@ This is the project backlog. Start here after any handoff. **In progress** means
 | 12 | Rautatientori – Yliskylän keskusta | Playable. Most extensive landmark pass, including the station, theatre, Hakaniemi and bay crossings. Check island road joins and ordinary residential blocks. |
 | 13 | Nihti – Maistraatintori | Playable. Detailed Sompasaari, REDI, Junatie, Verkkosaari, Vallilanlaakso, Pasila and Tripla. Follow up on Bryga, portal seams, planting and blank walls. |
 
-West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) and [Kamppi shopping centre](kamppi.md) are integrated. Consider Messukeskus, the Opera and the Arabia factory after checking the new terrain. Verify views from the actual rails before committing time to each. Reuse shared details and reserve bespoke work for recognisable sites.
+West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) and [Kamppi shopping centre](kamppi.md) are integrated. The [landmark backlog by line](landmarks.md) includes Musiikkitalo, Oodi, Messukeskus, the Opera and the Arabia factory. Check actual tram views before assigning further work.
 
 ## Release queue
 
-1. Release the [central network](central.md) and verify weekday and weekend choices. H and N services stay off the playable list.
+1. The [central network](central.md) is live with 13 numbered lines and both weekend variants. Keep weekday and weekend choices under test. H and N services stay off the playable list.
 2. Keep fixing the most visible streets and buildings. Review elevated road seams, missing paths, abrupt ground transitions, roof geometry, tram clearance and boarding at the curved Käpylä platform. Revisit line 3 after each surface pass.
 3. Exercise the new single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Recheck road queues, especially around Hakaniemi. Keep the 30-second fallback for road traffic.
-4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, six recent encounters and the hidden costume mode. Complete [the trailer](#launch-trailer) after the network.
+4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, six recent encounters and the hidden costume mode. Keep the [trailer](#launch-trailer) reproducible from the game.
 5. Preserve the rare [SpåraKOFF](sparakoff.md) vehicle on ordinary forward duties. Defer extra [events](events.md), individual shopfronts, standalone migration work, further transport systems and the optional metro.
 
 ## Feature checks
@@ -103,7 +103,7 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 
 ## Launch trailer
 
-After the remaining tram and city features, make the trailer with the release gameplay build. Metro expansion is not a dependency. Give the film a deliberate opening, a musical build, an intimate passenger moment, a sequence showing the playable features and a memorable ending. Compose, arrange and record an original score for the edit. Use real journeys and repeatable camera tracks for gameplay. Plan a separate high-fidelity offline pass with ray-traced light, shadows and reflections using the same compiled city, trams and animation data in Blender Cycles or equivalent tools. Clearly distinguish enhanced cinematic shots from real-time gameplay. Review the final mix, colour grade, pacing, accessibility and platform cuts with the owner before any release.
+[Yli veden](../cinema/README.md) is the 58-second launch film. Its first four seconds show the game’s Artic X54 in a Blender Cycles depot with ray-traced light and reflections. The rest uses the High WebGL renderer at 24 frames per second with choreographed camera and vehicle movement. The edit includes the playable network, the three trams, boarding and exploration, and credits with the public game address. The score and sound effects are original. Keep rendered media out of the game download and source repository.
 
 
 ## Optional expansion after the trailer

@@ -101,3 +101,8 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 - Integrated [Kamppi shopping centre](kamppi.md), [Finlandia Hall](finlandia.md), the REDI roof, towers and elevated road traffic, the [Olympia](olympiaranta.md) cycleway connections and [Töölö corridor repairs](luode.md). The seven western and northern tiles remove 363 steep paved squares without adding new ones. All 27 neighbouring height and material edges match.
 - At Junatie, the surveyed upper deck outline extended beyond both bearings, but the surface triangulation stopped short. The new end strips carry the road and tramway to the ends of the same outline. The lower street keeps its previous grade.
 - [SpåraKOFF](sparakoff.md) can appear on a regular duty. Number 175 has two working doors and a 24-seat saloon. The timetable is a game interpretation.
+
+## 14 December 2026 · Yli veden
+
+- Recorded the [launch film](../cinema/README.md) using the released 30-direction game. Four seconds of Cycles lighting precede 22 in-game shots. The final decode passed for 1,392 frames at 1920 × 1080 and 24 fps with 58 seconds of stereo audio. The measured mix is −14.0 LUFS integrated and −3.3 dBTP. Rendered video is delivered separately.
+- Recorded the [landmark requests](landmarks.md) for all regular lines and both weekend variants. Oodi and Musiikkitalo are candidates for a later scenery pass. No buildings changed in the film work.
