@@ -31,6 +31,9 @@ __pycache__/
 /web/linjat/index.js
 /web/view/cadence.js
 /web/decks/railings.js
+/web/decks/index.js
+/web/decks/packed.js
+/web/kansi/index.js
 /web/core/duties.js
 /web/core/separation.js
 /web/sharing/index.js
