@@ -1,3 +1,4 @@
+import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/costumes.js'
 import {Bird} from './lento/index.js'
 import {makeStage,nextPaint} from './view/stage.js'
@@ -57,12 +58,7 @@ class Player{
     this.playing=false
     this.motionPaused=false
     this.last=0;this.nextSave=0;this.nextMap=0
-    document.addEventListener('keydown',e=>{
-      if(e.code!=='KeyY'||!e.shiftKey||e.metaKey||e.ctrlKey||e.altKey||e.repeat||
-        e.defaultPrevented||e.isComposing||e.target.closest?.('input,textarea,select,[contenteditable]'))return
-      e.preventDefault()
-      setCostumes(!costumesEnabled())
-    })
+    installCodes({furrymode:()=>setCostumes(!costumesEnabled())})
     this.input=new Controls(this)
     this.hud=new HUD(this)
     this.title=new Title(this)
