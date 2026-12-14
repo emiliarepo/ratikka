@@ -5,6 +5,7 @@ import numpy as np
 import shapely as sh
 
 from .facades import REPLACED
+from .slab_rim import surveyed_rim
 from .geo import ROOT, X0, Z0, read
 
 # Independent ground floors and shop/door surveys. Keep these out of the
@@ -207,8 +208,12 @@ def fit(city, f, b, origin):
         return len(faces)
     tri = packed.astype(np.int64)
     edges = floor_edges(tri)
+    evidence = None
     if edges is None:
-        return 0
+        rim = surveyed_rim(tri)
+        if rim is None:
+            return 0
+        edges,evidence = rim
     world = edges*.01+origin[[0,2]]
     points,owner = trace(world)
     grade = elevation(city.land.h,points)
@@ -223,7 +228,9 @@ def fit(city, f, b, origin):
         return 0
     lines = sh.linestrings(world)
     matched = sh.covers(f.g.boundary.buffer(.35),lines)
-    partial = not matched.all()
+    if evidence is not None:
+        matched &= evidence
+    partial = evidence is not None or not matched.all()
     footprint = f.g
     if partial:
         # A registry recess or annex can disagree with one side of the

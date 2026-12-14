@@ -49,7 +49,7 @@ def candidates(city, buildings, counts):
         yield key,f,b,o
 
 
-def replay():
+def replay(select=candidates, verify=None):
     packed = PackedCity(OUT)
     buildings = registry('buildings').by_id
     ways,nodes = osm()
@@ -71,7 +71,7 @@ def replay():
                            crossings=Layer([]),tracks=tracks,counts=Counter())
     counts = Counter()
     changes = {}
-    for key,f,b,o in candidates(packed,buildings,counts):
+    for key,f,b,o in select(packed,buildings,counts):
         if protected(city,f.g,f.g,separate_doors=True):
             counts['protected registry'] += 1
             continue
@@ -92,6 +92,8 @@ def replay():
             counts['slab, terrain or edge veto'] += 1
             continue
         assert fit(city,f,second,o)==n and first==second
+        if verify:
+            verify(packed,city,key,b,first,o)
         t = decode(first)
         assert np.array_equal(t[:-n],decode(b))
         faces = t[-n::2]
