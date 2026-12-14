@@ -57,6 +57,7 @@ export function distance(a: Car,b: Car){
 // contact, give the closer moving car the road (stable tie by route key).
 // A stationary car with its nose clear of the junction can wait off-line.
 // Keep the rear protected past a split, including on very short overlaps.
+const diamondClearance=29,turnClearance=70,brakingRange=256
 const endClearance=22 // half a car plus the working margin
 function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number){
   let nearest=Infinity
@@ -94,8 +95,8 @@ export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'
     const approach=direction*(s-a.s),other=t-b.s
     // Keep an articulated car stationed clear of both swept ends on the
     // diverging curve. Once past the diamond it has to finish crossing.
-    if(approach<=0||other< -29||other>approach||
-       (other===approach&&a.key<b.key)||other>29&&!b.speed)continue
+    if(approach<=0||other< -diamondClearance||other>approach||
+       (other===approach&&a.key<b.key)||other>diamondClearance&&!b.speed)continue
     room=Math.min(room,Math.max(0,approach-32)+spacing)
   }
   // The crossover isn't on the raw alignment. Protect a linked departure
@@ -105,7 +106,7 @@ export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'
   if(turn?.to===outgoing.key&&table.routes){
     const exit=outgoing.s-table.routes[outgoing.key].first
     const approach=table.routes[incoming.key].last-incoming.s
-    if(exit<=70)room=Math.min(room,approach+(turn.reverse?Math.max(0,exit-30):exit))
+    if(exit<=turnClearance)room=Math.min(room,approach+(turn.reverse?Math.max(0,exit-30):exit))
   }
   return Number.isFinite(room)?direction*room:Infinity
 }
@@ -222,6 +223,8 @@ function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,li
   return false
 }
 
+interface Approach {key:string,min:number,max:number}
+
 export class Separation{
   table: TrafficTable
   time: number
@@ -233,7 +236,7 @@ export class Separation{
   previous: TrafficEntry[]=[]
 
   private readonly networkProjection: Projection
-  private readonly connections=new Map<string,Map<number,string[]>>()
+  private readonly connections=new Map<string,Map<number,Approach[]>>()
 
   // Only for ordinary forward scheduled traffic. Group leaders by the
   // lines that can reach this 150 m segment within braking range. Shared
@@ -245,11 +248,34 @@ export class Separation{
     const saved=route.get(block)
     if(saved)return saved
     const sharing=this.table.sharing!
-    const lo=block*150,hi=lo+150+256+spacing
-    const result=Object.keys(this.table.routes).filter(other=>
-      other===key||this.table.turns?.[key]?.to===other||
-      sharing.ranges(key,other).some(k=>k[0][0]<=hi&&k[k.length-1][0]>=lo)||
-      sharing.diamonds?.get(key)?.get(other)?.some(([at])=>at>=lo&&at<=hi))
+    const lo=block*150,hi=lo+150+brakingRange+spacing
+    const result:Approach[]=[]
+    for(const other of Object.keys(this.table.routes)){
+      if(other===key){
+        result.push({key:other,min:lo,max:hi})
+        continue
+      }
+      // Reject leaders which cannot reach this block on their own route.
+      // Keep the entire mapped span, the earliest possible competing
+      // approach (including the tie tolerance), and the rear clearance.
+      let min=Infinity,max=-Infinity
+      if(this.table.turns?.[key]?.to===other){
+        min=-Infinity
+        max=this.table.routes[other].first+turnClearance
+      }
+      for(const knots of sharing.ranges(key,other)){
+        const [entry,join]=knots[0],[exit,split]=knots[knots.length-1]
+        if(entry>hi||exit<lo)continue
+        min=Math.min(min,join-Math.max(0,entry-lo)-1e-5)
+        max=Math.max(max,split+spacing)
+      }
+      for(const [at,join] of sharing.diamonds?.get(key)?.get(other)??[]){
+        if(at<lo||at>hi)continue
+        min=Math.min(min,join-(at-lo)-1e-5)
+        max=Math.max(max,join+diamondClearance)
+      }
+      if(min!==Infinity)result.push({key:other,min,max})
+    }
     route.set(block,result)
     return result
   }
@@ -333,10 +359,14 @@ export class Separation{
         if(e.uid===displaced)continue
         const held=this.held.get(e.uid)
         let rail=Infinity
-        if(indexed&&e.speed*dt+(e.speed+1.2*dt)**2/2<256){
-          for(const key of this.approaches(e.key,e.s)){
+        if(indexed&&e.speed*dt+(e.speed+1.2*dt)**2/2<brakingRange){
+          for(const {key,min,max} of this.approaches(e.key,e.s)){
             const group=byRoute.get(key)
-            if(group)rail=Math.min(rail,clearance(e,group,this.project))
+            if(group)for(const other of group){
+              if(other===e||other.s<min||other.s>max)continue
+              const d=this.project(e,other,1)
+              if(d>=0)rail=Math.min(rail,Math.max(0,d-spacing))
+            }
           }
         }else rail=clearance(e,held?traffic:leaders,this.project)
         const road=roadRoom?.(e)??Infinity

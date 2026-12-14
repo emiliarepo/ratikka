@@ -4,7 +4,7 @@ import {existsSync} from 'node:fs'
 import {readRC} from '../qa/ajot.mjs'
 import {routesFrom} from '../web/core/route.js'
 import {DutyTable,dutyRoutes} from '../web/core/duties.js'
-import {Separation,dutyDistance} from '../web/core/separation.js'
+import {Separation,dutyDistance,spacing} from '../web/core/separation.js'
 import {createSharing} from '../web/sharing/index.js'
 import {createTraffic} from '../web/traffic/index.js'
 
@@ -76,4 +76,47 @@ test('indexed departures and shared track match full scans through clock and ser
       const now=63295+i*.5
       assert.deepEqual(snapshot(fast.at(now)),snapshot(slow.at(now)))
     }
+  })
+
+// Compare the cached bounds with a direct calculation on either side of
+// each boundary. An omitted leader inside braking range can change a ride.
+test('approach pruning keeps leaders at merges, diamonds and linked departures',
+  {skip:!existsSync(dir+'/timetable.rc')},()=>{
+    const paths=readRC(dir,'paths')
+    const routes=dutyRoutes(routesFrom(paths),paths.turns)
+    const table=new DutyTable(routes,readRC(dir,'timetable'),paths.turns)
+    table.sharing=createSharing(paths.sharing)
+    const sep=new Separation(table,0)
+    let excluded=0
+    for(const [key,r] of Object.entries(routes)){
+      for(let low=0;low<r.last;low+=150){
+        const spans=new Map(sep.approaches(key,low).map(x=>[x.key,x]))
+        for(const other of Object.keys(routes)){
+          const links=table.sharing.ranges(key,other)
+          const diamonds=table.sharing.diamonds?.get(key)?.get(other)??[]
+          const turn=table.turns?.[key]?.to===other
+          if(!links.length&&!diamonds.length&&!turn&&other!==key)continue
+          const span=spans.get(other)
+          for(const s of [low,low+.02,low+75,low+149.999999]){
+            const a={s,key},b={s:0,key:other,speed:5}
+            const tests=[0,routes[other].first,routes[other].last]
+            if(other===key)tests.push(s,s+spacing,s+spacing+256)
+            if(turn)tests.push(routes[other].first+70)
+            for(const knots of links){
+              const [entry,join]=knots[0],split=knots.at(-1)[1]
+              tests.push(join,join-(entry-s),split,split+spacing)
+            }
+            for(const [at,join] of diamonds)tests.push(join-(at-s),join+29)
+            for(const edge of tests)for(const d of [-1e-5,-1e-6,0,1e-6,1e-5]){
+              b.s=edge+d
+              if(span&&b.s>=span.min&&b.s<=span.max)continue
+              excluded++
+              const gap=dutyDistance(table,a,b)
+              if(gap>=0&&gap<spacing+256)assert.fail(JSON.stringify({a,b,span,gap}))
+            }
+          }
+        }
+      }
+    }
+    assert.ok(excluded>0)
   })
