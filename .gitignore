@@ -194,3 +194,8 @@ __pycache__/
 /web/landmarks/laiturikatos/index.js
 /web/landmarks/jaahalli/index.js
 /tests/laiturikatos-geometry.test.mjs
+
+# Standalone browser expressions and tooling tests
+/scripts/browser-expressions.mjs
+/cinema/captions.js
+/tests/browser-expressions.test.mjs
