@@ -1,12 +1,19 @@
 import * as T from 'three'
-import {makeAtlas} from './atlas.js'
+import {makeAtlas,type AtlasUV} from './atlas.js'
+import {displayPanels,streetRows,type StreetRow} from './model.js'
+import {finite,record} from '../core/rc.js'
+import type {Tile} from '../core/spatial.js'
+
+type Point=[number,number,number]
+type Batch=ReturnType<typeof batch>
+type Atlas=ReturnType<typeof makeAtlas>
 
 const ivory=0xf6f3df, bronze=0xbd9254, iron=0x203138, stone=0x73695d
 const colors=[0x23504b,0x293f56,0x71372e,0x453531,0x723745]
 
 function batch(){
-  const pos=[],rgb=[],uv=[],indices=[],color=new T.Color()
-  function quad(a,b,c,d,paint,tex=[0,0,1,1]){
+  const pos:number[]=[],rgb:number[]=[],uv:number[]=[],indices:number[]=[],color=new T.Color()
+  function quad(a:Point,b:Point,c:Point,d:Point,paint:number,tex:AtlasUV=[0,0,1,1]){
     const i=pos.length/3
     pos.push(...a,...b,...c,...d)
     color.setHex(paint)
@@ -14,7 +21,7 @@ function batch(){
     uv.push(tex[0],tex[1],tex[2],tex[1],tex[2],tex[3],tex[0],tex[3])
     indices.push(i,i+1,i+2,i,i+2,i+3)
   }
-  function mesh(material){
+  function mesh(material:T.MeshLambertMaterial){
     if(!pos.length)return null
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -29,7 +36,7 @@ function batch(){
   return {quad,mesh}
 }
 
-function display(kind,i,seed){
+function display(kind:string,i:number,seed:number){
   switch(kind){
     case 'pub': return i%2?14:2
     case 'restaurant': case 'cafe': return (seed+i)%3
@@ -43,17 +50,17 @@ function display(kind,i,seed){
   }
 }
 
-function furnish(row,near,atlas,solid,print){
+function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch){
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
-  const pt=(x,y,d)=>[x0+dx*x-dz*d,y,z0+dz*x+dx*d]
+  const pt=(x:number,y:number,d:number):Point=>[x0+dx*x-dz*d,y,z0+dz*x+dx*d]
   // Local +X reads left to right, +D points out into the street.
-  function panel(x,y,d,w,h,paint,texture){
+  function panel(x:number,y:number,d:number,w:number,h:number,paint:number,texture?:AtlasUV){
     const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2
     const dest=texture?print:solid
     dest.quad(pt(l,b,d),pt(r,b,d),pt(r,t,d),pt(l,t,d),paint,texture)
   }
-  function box(x,y,d,w,h,depth,paint){
+  function box(x:number,y:number,d:number,w:number,h:number,depth:number,paint:number){
     panel(x,y,d,w,h,paint)
     if(!near)return
     const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2,a=d-depth
@@ -62,7 +69,7 @@ function furnish(row,near,atlas,solid,print){
     solid.quad(pt(l,t,d),pt(r,t,d),pt(r,t,a),pt(l,t,a),paint)
     solid.quad(pt(l,b,a),pt(r,b,a),pt(r,b,d),pt(l,b,d),paint)
   }
-  function text(name,x,y,d,w,h,bg,serif){
+  function text(name:string,x:number,y:number,d:number,w:number,h:number,bg:number,serif?:boolean){
     const s=atlas.label(name,bg,serif)
     panel(x,y,d,Math.min(w,h*s.aspect),h,0xffffff,s.uv)
   }
@@ -151,7 +158,8 @@ function furnish(row,near,atlas,solid,print){
   }
 }
 
-export function createFronts(records={}){
+export function createFronts(data:unknown={}){
+  const records=record(data)?data:{}
   const atlas=makeAtlas()
   const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const print=new T.MeshLambertMaterial({vertexColors:true,map:atlas.texture,emissiveMap:atlas.texture,
@@ -173,19 +181,19 @@ export function createFronts(records={}){
       }
     `)
   }
-  function makeTile(tile,level){
+  function makeTile(tile:Tile,level:number){
     if(level>1)return null
-    const walls=tile.buildings.flatMap(b=>b.landmark?[]:records[b.id]||b.sompa?.fronts||[])
-    const windows=tile.buildings.filter(b=>b.sompa)
+    const walls=tile.buildings.flatMap(b=>b.landmark?[]:streetRows(records[b.id]||(record(b.sompa)?b.sompa.fronts:undefined)))
+    const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
     const a=batch(),b=batch()
     for(const wall of walls)furnish(wall,level===0,atlas,a,b)
     for(const building of windows){
-      for(const [i,[x,z,yaw,w,y,,free]] of building.sompa.panels.entries()){
+      for(const [i,[x,z,yaw,w,y,,free]] of building.panels.entries()){
         const code=(building.seed+i)%7
         if(!free||w<2.32||![2,3,6].includes(code))continue
         const dx=Math.cos(yaw),dz=Math.sin(yaw)
-        const pt=(u,h)=>[x+dx*u-dz*.079,y+h,z+dz*u+dx*.079]
+        const pt=(u:number,h:number):Point=>[x+dx*u-dz*.079,y+h,z+dz*u+dx*.079]
         const half=(w-.6)*.5
         b.quad(pt(-half,.42),pt(half,.42),pt(half,2.63),pt(-half,2.63),
           0xffffff,atlas.panes[code===6?3:code===3?15:10+i%2])
@@ -193,10 +201,11 @@ export function createFronts(records={}){
     }
     const group=new T.Group()
     group.name='Katutasot '+tile.key
-    for(const m of [a.mesh(solid),b.mesh(print)])if(m)group.add(m)
-    group.userData.dispose=()=>group.children.forEach(m=>m.geometry.dispose())
+    const meshes=[a.mesh(solid),b.mesh(print)].filter(m=>m!==null)
+    group.add(...meshes)
+    group.userData.dispose=()=>meshes.forEach(m=>m.geometry.dispose())
     return group
   }
-  return {makeTile,update({night=0}){print.emissiveIntensity=.31+.55*night},
+  return {makeTile,update({night=0}:{night?:number}){print.emissiveIntensity=.31+.55*night},
     dispose(){solid.dispose();print.dispose();atlas.texture.dispose()}}
 }
