@@ -428,3 +428,6 @@ __pycache__/
 
 /sources/textured/decode.cjs
 /tests/basis-decoder.test.mjs
+
+/web/landmarks/saari/*.js
+/tests/saari.test.mjs
