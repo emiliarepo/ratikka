@@ -3,6 +3,7 @@ import {count,half,going,lip,pavilions,tread} from './ground.js'
 
 const granite=[0xaea195,0xaa9e94,0xa3978c,0xb6a69a,0xb2a69a,0xa5988c]
 const capstone=0xc6b7a5
+const capHeight=.24
 
 function stairs(f:Frame){
   const n=f.detail?22:5
@@ -40,7 +41,7 @@ function retaining(f:Frame,w:number,top:number){
       f.face(w*((a+b)/2/n-.5),y,.02,(b-a)*w/n-.026,.689,granite[(i*7+j*3+Math.floor(i*j/3))%6])
     }
   }
-  f.box(0,top-.12,-.57,w+.11,.24,1.43,capstone)
+  f.box(0,top-capHeight/2,-.57,w+.11,capHeight,1.43,capstone)
 }
 
 function pavilion(f:Frame,w:number,d:number){
@@ -87,9 +88,9 @@ export function terrace(f:Frame){
   for(const s of sides){
     const z=s===1?55.68:54.99
     const inner=s===1?55.78:55.98
-    const w=inner-31.7
-    f.box(s*(31.7+w/2),10.75,(z+38.5)/2,w,6.12,z-38.5,0xa99f95)
-    retaining(f.at(s*(31.7+w/2),z),w,14.18)
+    const w=inner-31.7,top=14.18,base=7.69,underside=top-capHeight
+    f.box(s*(31.7+w/2),(base+underside)/2,(z+38.5)/2,w,underside-base,z-38.5,0xa99f95)
+    retaining(f.at(s*(31.7+w/2),z),w,top)
     // Only the upper run stands free. The lower courses already have a
     // solid plinth behind them, including the returns beside the steps.
     const upper=f.at(s*(31.7+w/2),39.95)

@@ -34,3 +34,14 @@ for(const quality of [0,1])test('terrace returns have one exposed skin at qualit
   singleFace(cathedral.group,new Vector3(-64.609,11.964,53.39),new Vector3(0,0,1))
   cathedral.dispose()
 })
+
+test('the backing reaches the cap at the joints on both sides of the Cathedral steps',()=>{
+  const cathedral=createTuomiokirkko(1)
+  for(const [sign,edge,z] of [[1,55.78,55.68],[-1,55.98,54.99]]){
+    const width=edge-31.7
+    const x=sign*(31.7+4*width/Math.ceil(width/2.29))
+    for(const y of [13.8,13.88,13.935])
+      singleFace(cathedral.group,new Vector3(x,y,z),new Vector3(0,0,1))
+  }
+  cathedral.dispose()
+})
