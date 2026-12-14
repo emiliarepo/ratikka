@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BufferGeometry,Float32BufferAttribute,Vector3} from 'three'
+import {BufferGeometry,Float32BufferAttribute,InterleavedBufferAttribute,Mesh,Object3D,Vector3} from 'three'
 import {packSurface} from '../web/view/packed.js'
 import {canSharpen,createCadence} from '../web/view/cadence.js'
 import {terrainKit} from '../web/view/terrain.js'
 
 test('only the small high-density coarse Light preset adapts',()=>{
   const base={quality:0,resolution:.91,shadows:false,reflections:false}
-  const eligible=(settings={},touch=true,dpr=3,area=912*420)=>canSharpen({...base,...settings},touch,dpr,area)
+  const eligible=(settings:Partial<Parameters<typeof canSharpen>[0]>={},touch=true,dpr=3,area=912*420)=>canSharpen({...base,...settings},touch,dpr,area)
   assert.ok(eligible())
   for(const settings of [{quality:1},{quality:2},{resolution:.9},{resolution:1},{shadows:true},{reflections:true}]){
     assert.equal(eligible(settings),false)
@@ -17,7 +17,7 @@ test('only the small high-density coarse Light preset adapts',()=>{
 
 test('steady frames earn a boost, sustained misses back off with increasing cooldown',()=>{
   const c=createCadence()
-  const run=(n,dt=1/60)=>Array.from({length:n},()=>c.sample(dt)).filter(x=>x!==undefined)
+  const run=(n:number,dt=1/60)=>Array.from({length:n},()=>c.sample(dt)).filter(x=>x!==undefined)
   assert.deepEqual(run(80,1/30),[])
   c.reset()
   assert.deepEqual(run(115),[])
@@ -36,21 +36,23 @@ test('steady frames earn a boost, sustained misses back off with increasing cool
 const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},{u:{}})
 const tile={key:'-1_1',x:-192,z:192,h:Int16Array.from({length:193**2},(_,i)=>i*173%1709-880),
   factor:1,dim:194,ground:new Uint8Array(194**2)}
-for(const level of [0,1,2])test('ground '+level+' preserves every face, normal, outer skirt and winding',()=>{
+for(const level of [0,1,2] as const)test('ground '+level+' preserves every face, normal, outer skirt and winding',()=>{
   const whole=kit.create(tile,level), split=kit.create(tile,level,true,whole.material)
-  const ids=new Map(),remaining=new Set(),v=new Vector3()
-  function check(field,original){
+  const ids=new Map<string,number>(),remaining=new Set<string>(),v=new Vector3()
+  function check(field:Object3D,original:boolean){
     field.traverse(mesh=>{
-      if(!mesh.isMesh)return
+      if(!(mesh instanceof Mesh))return
       const {attributes:{position:p,normal:n},index,boundingSphere}=mesh.geometry
-      const keys=[]
+      assert.ok(index&&boundingSphere)
+      const keys:number[]=[]
       for(let i=0;i<p.count;i++){
         v.fromBufferAttribute(p,i)
         assert.ok(boundingSphere.containsPoint(v))
         const key=[v.x,v.y,v.z,n.getX(i),n.getY(i),n.getZ(i)].join(',')
         if(original&&!ids.has(key))ids.set(key,i)
-        assert.ok(ids.has(key))
-        keys.push(ids.get(key))
+        const id=ids.get(key)
+        assert.ok(id!==undefined)
+        keys.push(id)
       }
       for(let i=0;i<index.count;i+=3){
         const face=[keys[index.getX(i)],keys[index.getX(i+1)],keys[index.getX(i+2)]].join(',')
@@ -82,9 +84,10 @@ test('packed static normals and colours retain signed values within half a step'
   packSurface(geometry)
   const {normal:n,color:c}=geometry.attributes
   assert.equal(geometry.attributes.position,position)
+  assert.ok(n instanceof InterleavedBufferAttribute&&c instanceof InterleavedBufferAttribute)
   assert.equal(n.data,c.data)
   assert.equal(n.data.array.byteLength,normal.byteLength)
-  for(const [a,values] of [[n,normal],[c,color]]){
+  for(const [a,values] of [[n,normal],[c,color]] as const){
     for(let i=0;i<values.length;i++)assert.ok(Math.abs(a.getComponent(Math.floor(i/3),i%3)-values[i])<=.50001/32767)
   }
   packSurface(geometry)
@@ -112,7 +115,7 @@ test('far land keeps its visibility boundary and rebuilds after a distant jump',
   ground.cull(288,288,100)
   assert.equal(children.length,1)
   const [first]=children
-  assert.ok(first.visible)
+  assert.ok(first instanceof Mesh&&first.visible)
   let disposed=0
   first.geometry.addEventListener('dispose',()=>disposed++)
   ground.cull(-222,288,100)
@@ -122,8 +125,10 @@ test('far land keeps its visibility boundary and rebuilds after a distant jump',
   assert.equal(disposed,1)
   assert.equal(children.length,0)
   ground.cull(288,288,100)
-  assert.notEqual(children[0],first)
-  assert.equal(children[0].material,first.material)
-  for(const name of ['position','normal'])assert.deepEqual(children[0].geometry.attributes[name].array,first.geometry.attributes[name].array)
-  assert.deepEqual(children[0].geometry.index.array,first.geometry.index.array)
+  const restored=children[0]
+  assert.ok(restored instanceof Mesh&&restored.geometry.index&&first.geometry.index)
+  assert.notEqual(restored,first)
+  assert.equal(restored.material,first.material)
+  for(const name of ['position','normal'])assert.deepEqual(restored.geometry.attributes[name].array,first.geometry.attributes[name].array)
+  assert.deepEqual(restored.geometry.index.array,first.geometry.index.array)
 })
