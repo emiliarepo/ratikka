@@ -173,3 +173,5 @@ __pycache__/
 
 /sources/speeds/timing.mjs
 /tests/speed-timing.test.mjs
+
+/native/rust/three.mjs
