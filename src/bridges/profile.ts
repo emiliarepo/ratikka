@@ -6,7 +6,9 @@ export interface Strip {
   a:number; b:number; low:number; high:number
   kind:Lane; color:number; map:Paving
 }
+type PathEnd=[number,number,number] // road edge, cycle edge, outer pavement
 export interface DeckProfile extends Bridge {
+  pairedPaths?:[[PathEnd,PathEnd],[PathEnd,PathEnd]]
   surface?:{rows:number[][]; bands:[Lane,number,Paving][]}
   heights?:[number,number][]
 }
@@ -99,6 +101,16 @@ export function profile(b:DeckProfile, s:number) {
     lane(5.3+3.75*bend,'divider',0x98958e,-.045,-.49,'pave')
     cycle(8.3+3.6*bend,-.49,-.07)
     lane(right,'walk',0xada69c,-.5,-.455,'pave')
+  } else if (b.pairedPaths) {
+    const [[li,lo,lw],[ri,ro,rw]]=b.pairedPaths.map(([a,z])=>a.map((x,i)=>x+(z[i]-x)*s/length(b)))
+    if(b.pairedPaths[0].every(e=>left-e[2]>.33))lane(-lw,'divider',0x98958e,.14)
+    paving(-lo,.14)
+    lane(-li,'cycle',0x848588)
+    road(-3.65); track(3.65,0x807f78); road(ri)
+    lane(ro,'cycle',0x848588)
+    if(b.pairedPaths[1].every(e=>right-e[2]>.33)){
+      paving(rw,.14); lane(right,'divider',0x98958e,.14)
+    }else paving(right,.14)
   } else {
     paving(-10.5,.14); road(-3.65); track(3.65,0x807f78)
     road(7.05); cycle(10,.12); paving(right,.17)

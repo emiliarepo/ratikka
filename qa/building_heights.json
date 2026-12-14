@@ -1,0 +1,21 @@
+{
+  "changed": {"Asuinrakennus": 116, "Autotalli": 110},
+  "unmeasured": 8718,
+  "inferred": 226,
+  "sha256": "2cce46b07cc595651e86ce082fc9eb27b9d757767f4492b2785f7a810022a4b8",
+  "scores": {
+    "Asuin- ja liikerakennus": [18, 3.821, 1.675, 10.435, 10.965],
+    "Asuinrakennus": [8056, 2.011, 1.073, 4.888, 3.068],
+    "Asuinrakennus off route": [5008, 1.703, 0.96, 4.341, 2.652],
+    "Autotalli": [110, 1.05, 0.582, 2.049, 1.853],
+    "Autotalli off route": [105, 1.058, 0.583, 2.043, 1.819],
+    "Liikerakennus": [61, 4.95, 2.77, 8.831, 6.47],
+    "Muu rakennus": [12, 2.106, 1.157, 3.827, 2.509],
+    "Opetusrakennus": [5, 9.351, 6.351, 12.686, 9.686],
+    "Sauna": [2, 0.584, 0.252, 0.605, 0.261],
+    "Talousrakennus": [177, 1.042, 0.999, 3.808, 4.005],
+    "Tehdas": [57, 1.91, 1.64, 6.242, 4.185],
+    "Varastorakennus": [93, 1.488, 1.51, 4.271, 5.3],
+    "all": [12864, 2.203, 1.389, 6.215, 5.506]
+  }
+}

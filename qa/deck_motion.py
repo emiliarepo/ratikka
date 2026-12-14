@@ -5,7 +5,7 @@ import approaches
 from stage import ROOT, PAGE, INIT, chromium, serve, hardware
 
 SETUP="""async shared=>{
- const {city,eye,display,scene,sky,routes}=r
+ const {city,eye,display,scene,sky,routes,paths}=r
  const {createRainlight}=await import('./rainlight/index.js')
  const {createOptics}=await import('./optics/index.js')
  const fleet={player:{group:new r.T.Group(),sections:[]},visible:[]}
@@ -26,7 +26,13 @@ SETUP="""async shared=>{
  window.sweep=async([view,k,weather,hz,i])=>{
    const dir=k?-1:1, ds=10*i/hz
    let a,b
-   if(view==='under'){
+   if(['approach','departure','cab-in','cab-out'].includes(view)){
+     const span=paths.bridges.find(b=>b.way==='w443799614')
+     const s=span[(k?'r':'s')+(['approach','cab-in'].includes(view)?0:1)]+ds
+     const cab=view.startsWith('cab-')
+     const at=(d,h)=>{const p=routes['12-'+k].pose(s+d,cab ? .75 : 7.9);return [p.x,p.y+h,p.z]}
+     a=at(-11,cab?2.45:5);b=at(2,0)
+   }else if(view==='under'){
      a=[638+ds,4.6,-868];b=[678,4.5,-865]
    }else if(view.startsWith('hakan')){
      const z=(view==='hakan'?-860:k?-739:-909)+dir*ds
@@ -70,7 +76,7 @@ def main():
         p.evaluate(SETUP,'--shared' in sys.argv)
         for view in [v for v in sys.argv[2:] if v!='--shared'] or ['pitka','enter','exit','hakan','hakanend','meri','finken','under']:
             for k,weather in [(0,'clear'),(1,'rain')]:
-                for hz in [15,60] if view in ('pitka','hakan','enter','exit') else [15]:
+                for hz in [15,60] if view in ('pitka','hakan','enter','exit','approach','departure','cab-in','cab-out') else [15]:
                     for i in range(5):
                         data=p.evaluate('args=>sweep(args)',[view,k,weather,hz,i])
                         if errors:

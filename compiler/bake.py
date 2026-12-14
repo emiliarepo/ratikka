@@ -204,6 +204,8 @@ def build(limit=None):
         nelonen.prepare(city)
         arabia.prepare(city)
         etelataso.prepare(city)
+    from . import bridge_paths
+    bridge_paths.prepare(city)
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)
