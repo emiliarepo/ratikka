@@ -157,6 +157,9 @@ __pycache__/
 /web/rainlight/shaders.js
 /web/view/windows.js
 /web/solid/fronts.js
+/web/kivitalo/display.js
+/web/streetfront/atlas.js
+/web/residential/layout.js
 /web/kivitalo/survey.js
 /web/view/roof.js
 /web/view/terrain.js
