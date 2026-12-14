@@ -60,3 +60,35 @@ test('every shell vertex and winding matches the retained packed survey', {skip:
     assert.deepEqual(vertices.slice(v,v+3),[signed(idx)+x,signed(idx+long),signed(idx+long*2)+z])
   }
 })
+
+test('the street scene draws Kiasma once at road level and preserves its packed collision record',async()=>{
+  const [{createSouth,southIds},{genericParts,replacements},{Ground}]=await Promise.all([
+    import('../web/landmarks/south.js'),
+    import('../web/landmarks/replacements.js'),
+    import('../web/core/spatial.js')
+  ])
+  const [id]=replacedIds
+  assert.equal(southIds.filter(key=>key===id).length,1)
+  assert.ok(replacements.has(id))
+  const retained={id}
+  const tile={key:'-3_-2',buildings:[retained,{id:'ordinary'}]}
+  assert.deepEqual(genericParts(tile).buildings,[{id:'ordinary'}])
+  assert.equal(tile.buildings[0],retained)
+  const root=new Group(),camera=new Group()
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  const scene=createSouth(root,ground,2,true)
+  const find=()=>root.getObjectByName('Kiasma')
+  try{
+    camera.position.set(anchor.x,10,anchor.z+50)
+    scene.update({clock:0,night:1},camera)
+    const group=find()
+    assert.ok(group?.visible && group.children[1].material.emissive.r>.3)
+    const low=createKiasma(0)
+    try{
+      assert.equal(group.children[0].geometry.index.count,low.group.children[0].geometry.index.count)
+    }finally{low.dispose()}
+    camera.position.x+=1400
+    scene.update({clock:0,night:0},camera)
+    assert.equal(find(),undefined)
+  }finally{scene.dispose()}
+})

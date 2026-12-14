@@ -182,3 +182,7 @@ The close and skyline replacement filters now agree on one owner per packed buil
 ### Messukeskus entrance in the street scene
 
 Registered the [southern entrance treatment](messukeskus.md) for nearby views around line 2. It retires with the existing landmark lifecycle, leaves the municipal hall and pedestrian surfaces in place, and selects the lower mesh on mobile. No coverage claim for the other exhibition hall sides, and no deployment.
+
+### Kiasma in the street scene
+
+Activated the [Kiasma exterior](kiasma.md) with one renderer owner for its existing survey shell. The new zinc and glass treatment keeps the curved silhouette and the packed walking geometry. Future compilations protect shared façade coverage at the same replacement ID. No deployment.
