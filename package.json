@@ -8,13 +8,14 @@
     "three": "0.187.0"
   },
   "scripts": {
-    "prepare": "node scripts/vendor.mjs && npm run build",
+    "prepare": "npm run build && node scripts/vendor.mjs",
     "start": "node scripts/local.mjs",
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.check.json",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.tools.json",
+    "typecheck": "tsc -p tsconfig.check.json && tsc -p tsconfig.tools.json --noEmit",
     "prestart": "npm run build"
   },
   "devDependencies": {
+    "@types/node": "20.19.43",
     "@types/three": "0.187.0",
     "typescript": "7.0.2"
   }

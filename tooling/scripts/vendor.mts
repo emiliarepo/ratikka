@@ -14,7 +14,9 @@ for(const source of modules){
   await copyFile(filename,output)
   if(!source.endsWith('.js'))continue
   const js=await readFile(filename,'utf8')
-  for(const [,dependency] of js.matchAll(/from\s+['"](\.[^'"]+\.js)['"]/g)){
+  for(const match of js.matchAll(/from\s+['"](\.[^'"]+\.js)['"]/g)){
+    const dependency=match[1]
+    if(dependency===undefined)continue
     const name=path.normalize(path.join(path.dirname(source),dependency))
     if(name.startsWith('..'))throw new Error('Unexpected three.js module path')
     modules.add(name)

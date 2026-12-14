@@ -166,3 +166,7 @@ The [main-screen changelog and pause-menu ride planner](roadmap.md#future-menu-i
 
 - Prioritise [automated checks across the playable city](roadmap.md#automated-city-checks), a [substantial graphics upgrade with better 3D trees](roadmap.md#graphics-and-trees) and [wider custom model coverage](landmarks.md#custom-3d-coverage). Use manual review for flagged defects and key views.
 - Restored [later projects](roadmap.md#later-projects) and queued [line 15 and the metro](roadmap.md#expansion-after-the-current-tram-network) after the existing tram network is in good shape. This backlog update leaves the playable network unchanged.
+
+## 14 December 2026 · Checked local build tooling
+
+Moved the local HTTP server and offline Three.js copy command to strict TypeScript. The generated Node entrypoints keep their existing paths. A city-free CLI test checks the served response and copied files, not private helpers.

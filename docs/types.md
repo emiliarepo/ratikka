@@ -40,3 +40,7 @@ node qa/ajot.mjs web/city
 ```
 
 Use the full playable network for release checks. Reserve `--13-only` for a focused run on lines 12 and 13. Those checks exercise shared track and platform behavior. They do not establish release readiness.
+
+## Node tooling
+
+Checked Node entrypoints live under `tooling/` and emit to their original `scripts/` or `tests/` paths. `npm run build` emits the tooling as well as the browser client; `npm run typecheck` checks both configurations. Keeping the generated `.mjs` commands preserves Node 20 support without a TypeScript runtime loader. After a build, `node --test tests/local-tooling.test.mjs` checks the HTTP server and Three.js vendor command without needing city data.
