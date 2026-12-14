@@ -39,6 +39,9 @@ __pycache__/
 /web/contact/test.js
 /web/kansi/index.js
 /web/vallila/index.js
+/tests/kansi-walks.mjs
+/tests/junatie.test.mjs
+/tests/metrosilta.test.mjs
 /web/core/duties.js
 /web/core/separation.js
 /tests/diamonds.test.mjs

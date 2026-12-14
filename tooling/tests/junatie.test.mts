@@ -6,16 +6,18 @@ import {Raycaster,Vector3} from 'three'
 import {Ground,cellKey,hydrate} from '../web/core/spatial.js'
 import {readJunatie,frame,section} from '../web/junatie/surface.js'
 import {createJunatie} from '../web/junatie/index.js'
+import {list,record} from '../web/core/rc.js'
+type XZ=[number,number]
 
 const root=new URL('../web/city/',import.meta.url)
-const rc=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',root))))
+const rc=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',root))).toString())
 const paths=existsSync(new URL('paths.rc',root))?rc('paths'):null
 const model=readJunatie(paths)
 const local={skip:model?false:'Requires a northern bake with Junatie'}
 const c=Math.cos(frame.angle),s=Math.sin(frame.angle)
-const world=(u,v)=>[frame.x+c*u-s*v,frame.z+s*u+c*v]
+const world=(u:number,v:number):XZ=>[frame.x+c*u-s*v,frame.z+s*u+c*v]
 function ground(){
-  const g=new Ground(JSON.parse(readFileSync(new URL('city.json',root))),paths)
+  const g=new Ground(JSON.parse(readFileSync(new URL('city.json',root),'utf8')),paths)
   for(const u of [-430,-400,-305,-100,-50,0,100,200,270,300,350,490,580]){
     for(const v of [-84,-40,-10,0,40,80]){
       const key=cellKey(...world(u,v))
@@ -33,11 +35,14 @@ test('Junatie is optional and rejects malformed rows',()=>{
 })
 
 test('the approach skin, collision and REDI meet at both edges',local,()=>{
-  const wrong=structuredClone(model)
-  wrong.road.find(([u])=>u===222)[1]=12.7
+  assert.ok(model)
+  const wrong=structuredClone(model),landing=wrong.road.find(([u])=>u===222)
+  assert.ok(landing)
+  landing[1]=12.7
   assert.throws(()=>readJunatie({junatie:wrong}),/Bad Junatie/)
   const g=ground(),bridge=createJunatie(model)
-  assert.ok(!paths.crossings.some(d=>d.way==='w442578579'))
+  assert.ok(record(paths)&&list(paths.crossings))
+  assert.ok(!paths.crossings.some(d=>record(d)&&d.way==='w442578579'))
   bridge.group.updateMatrixWorld()
   for(const u of [-38.01,222.01])for(const v of [0,5,13,18,26,32]){
     const [x,z]=world(u,v),p=g.surface(x,z,12.8)
@@ -71,9 +76,10 @@ test('the approach skin, collision and REDI meet at both edges',local,()=>{
 
 test('both paths, ramp and the streets below at 15 and 60 Hz',local,()=>{
   const g=ground()
-  const traces=[
-    model.road.map(([u,,n,l])=>[u,(n+l)/2]),
-    model.road.map(([u,,,,,r,t])=>[u,(r+t)/2]),
+  assert.ok(model)
+  const traces:XZ[][]=[
+    model.road.map(([u,,n,l]):XZ=>[u,(n+l)/2]),
+    model.road.map(([u,,,,,r,t]):XZ=>[u,(r+t)/2]),
     [[276,-4.65],[292.65,-4.75],[431.85,-4.95],[432.29,.43],[446,.43]],
     [[-52,38],[-52,-23]],
     [[-409,-52.1],[-413.1,-41.3],[-414.5,-30.6],[-417.4,-18.3]],
@@ -85,7 +91,7 @@ test('both paths, ramp and the streets below at 15 and 60 Hz',local,()=>{
     [[-107.3,54],[-98.8,57],[-36.3,74.8],[-28.7,76],[-22.5,75.2]]
   ]
   // Stair transfers climb much more steeply than the road and ramp.
-  const steps=[
+  const steps:XZ[][]=[
     [[-413.1,-41.3],[-422.6,-42.6],[-423.4,-34.7],[-436.5,-35.8]],
     [[-413.1,-41.3],[-422.6,-42.6],[-421.8,-50.4],[-435.2,-51.4]]
   ]
