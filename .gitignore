@@ -182,3 +182,9 @@ __pycache__/
 /tests/speed-timing.test.mjs
 
 /native/rust/three.mjs
+
+/web/landmarks/laiturikatos/frame.js
+/web/landmarks/laiturikatos/glass.js
+/web/landmarks/laiturikatos/index.js
+/web/landmarks/jaahalli/index.js
+/tests/laiturikatos-geometry.test.mjs

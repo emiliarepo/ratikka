@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // One skin, seen from either side. UVs count panes, even on the end screens.
 // Integrate the narrow glazing bars over a pixel before they become subpixel.
-export function glazing(dusk) {
+export function glazing(dusk: T.IUniform<number>) {
   const mat=new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,depthWrite:false})
   mat.forceSinglePass=true
   mat.onBeforeCompile=shader=>{

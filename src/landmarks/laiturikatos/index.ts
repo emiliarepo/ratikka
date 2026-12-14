@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { batch } from './frame.js'
+import { batch, type Point3 } from './frame.js'
 import { glazing } from './glass.js'
 
 const iron=0x345765, petrol=0x286073, zinc=0x97b1b8, silver=0xd4dedb
@@ -10,7 +10,7 @@ const ends=[cross,-81,-97,-113,-129,-145,-161,-177,-193,-209,north]
 const sides=[-1,1]
 
 export function createLaiturikatos() {
-  const group=new T.Group(), columns=[]
+  const group=new T.Group(), columns: [x: number,z: number,radius: number][]=[]
   group.name='Päärautatieaseman laiturikatos'
   group.position.set(-200,0,-100)
   group.rotation.y=.052
@@ -37,9 +37,9 @@ export function createLaiturikatos() {
   const primary=batch(group,enamel)
   const {box,tube}=frame
 
-  function pillar(x,z) {
+  function pillar(x: number,z: number) {
     columns.push([x,z,.46])
-    function drum(a,b,w,color,end=w) {
+    function drum(a: number,b: number,w: number,color: number,end=w) {
       primary.tube([x,a,z],[x,b,z],w,color,12,end)
     }
     drum(4.09,4.27,.82,dark,.75)
@@ -59,7 +59,7 @@ export function createLaiturikatos() {
     box(x,13.31,z,4.49,.22,.38,iron)
   }
 
-  function spine(x) {
+  function spine(x: number) {
     const length=cross-north, mid=(cross+north)/2
     primary.box(x,13.59,mid,4.48,.25,length,lead)
     box(x,12.23,mid,.33,.23,length,iron)
@@ -95,9 +95,9 @@ export function createLaiturikatos() {
     }
   }
 
-  function vault(x) {
+  function vault(x: number) {
     // Circular segment. The lower chord curves more gently than the glass.
-    const point=(i,z,drop=0)=>{
+    const point=(i: number,z: number,drop=0): Point3=>{
       const dx=(i-6)*.96
       return [x+dx,7.44+Math.sqrt(70.56-dx*dx)-drop,z]
     }
@@ -146,7 +146,7 @@ export function createLaiturikatos() {
   const west=-81.9, east=-13.3
   for (let i=0;i<8;i++) {
     const z=south+(cross-south)*i/8, next=z+(cross-south)/8
-    const h=t=>15.14+.145*(south-t)+.54*Math.sin(Math.PI*(t-south)/(cross-south))
+    const h=(t: number)=>15.14+.145*(south-t)+.54*Math.sin(Math.PI*(t-south)/(cross-south))
     glass.quad([west,h(z),z],[east,h(z),z],[east,h(next),next],[west,h(next),next],
       null,[0,i,36,i,36,i+1,0,i+1])
     primary.tube([west,h(z)-.12,z],[east,h(z)-.12,z],.135,iron)
@@ -171,7 +171,7 @@ export function createLaiturikatos() {
     tube([x,16.71,cross],[x+16,16.71,cross],.31,iron,8)
     for (let j=0;j<8;j++) {
       const p=x+j*2
-      const y=t=>15.46+.019*(t-x-8)**2
+      const y=(t: number)=>15.46+.019*(t-x-8)**2
       tube([p,y(p),cross],[p+2,y(p+2),cross],.092,zinc)
       tube([p,16.71,cross],[p,y(p),cross],.064,iron)
       if (j===0||j===4) lights.box(p+1,16.51,cross,1.85,.115,.26)
@@ -181,15 +181,18 @@ export function createLaiturikatos() {
   frame.finish()
   lights.finish()
   glass.finish()
-  function update({night=0}={}) {
+  function update({night=0}: {night?: number}={}) {
     dusk.value=night
     opal.color.setRGB(1+night*1.5,.89+night,.68+night*.49)
     enamel.emissive.setRGB(.026*night,.047*night,.057*night)
   }
   function dispose() {
     group.removeFromParent()
-    for (const mesh of group.children) mesh.geometry.dispose()
-    for (const mat of new Set(group.children.map(m=>m.material))) mat.dispose()
+    const meshes=group.children.filter(child=>child instanceof T.Mesh)
+    for (const mesh of meshes) mesh.geometry.dispose()
+    for (const mat of new Set(meshes.map(m=>m.material))) {
+      if (mat instanceof T.Material) mat.dispose()
+    }
   }
   update()
   return {group,columns,update,dispose}
