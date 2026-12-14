@@ -20,7 +20,7 @@
 
 | Building | Tile | Probe x, z | Gap | Evidence |
 | --- | --- | --- | ---: | --- |
-| Koirasaarentie 43, b877865 | 20_0 | 3844.14, 59.86 | 1.86 | Visible gap from both track approaches. Use the two Koirasaarentie views in the [depth diagnostic](solid.md#visible-depth-ties). |
+| Koirasaarentie 43, b877865 | 20_0 | 3844.14, 59.86 | 1.86 | Visible from both approaches in the published baseline. [The bounded compiler support](perustus.md#koirasaarentie-43-closed-west-foundation) closes it in a paired local tile replay; full repack/release pending. |
 | Koirasaarentie 49, b878675 | 19_0 | 3694.48, 43.88 | 1.15 | About 8 m from the nearest rail alignment. Check the sloping corner behind the trees. |
 | Kultaveneenkatu 2, b877864 | 20_0 | 3846.56, 39.31 | 4.53 | Check the actual supporting level. The nearer building obscures this probe from the track. |
 

@@ -120,6 +120,54 @@ def panels(edges, base, depth):
     return corners[:,[[0,1,2],[0,2,3]]].reshape(-1,3,3)
 
 
+# Permit 45-2288-21-A, drawing 1903_005_002: Koirasaarentie 43's
+# closed west stair-side base and adjoining street-facing foundation.
+# Match the exact surveyed base edges in world centimetres and refuse to
+# extend courtyard faces, thresholds or retaining stairs.
+_KULTAVENE_EDGES = np.array([[[389051,6584],[384434,6434]],
+                            [[384434,6434],[384373,5082]]])
+
+
+def _kultavene(city, f, packed, origin):
+    expected = _KULTAVENE_EDGES-np.rint(origin[[0,2]]*100).astype(np.int64)
+    tri = packed.astype(np.int64)
+    if tri[:,:,1].min()!=641:
+        return
+    same_floor = tri[:,:,1]==641
+    ids = np.flatnonzero(same_floor.sum(axis=1)==2)
+    high = np.argmin(same_floor[ids],axis=1)
+    edges = tri[ids[:,None],(high[:,None]+[2,1])%3][:,:,[0,2]]
+    match = (edges[:,None]==expected).all(axis=(2,3))
+    if not (match.sum(axis=0)==1).all():
+        return
+    face = tri[ids[match.argmax(axis=0)]]
+    n = np.cross(face[:,1]-face[:,0],face[:,2]-face[:,0])
+    length = np.linalg.norm(n,axis=1)
+    if (length==0).any() or (abs(n[:,1])>.04*length).any():
+        return
+    world = _KULTAVENE_EDGES*.01
+    lines = sh.linestrings(world)
+    if (not sh.covers(f.g.boundary.buffer(.35),lines).all()
+            or any(protected(city,line) for line in lines)):
+        return
+    points,owner = trace(world)
+    delta = world[:,1]-world[:,0]
+    normal = delta[:,[1,0]]*[1,-1]/np.linalg.norm(delta,axis=1)[:,None]
+    grade = elevation(city.land.h,points)
+    sides = [elevation(city.land.h,points+sign*normal[owner]) for sign in (-1,1)]
+    if any(v is None or not np.isfinite(v).all() for v in (grade,*sides)):
+        return
+    # Ground changed enough to need a fresh site check. Do not repair
+    # a steep cut on either wall side or a foundation in water.
+    gap = 641-grade
+    if (gap.min()<35 or gap.max()>200 or
+            any((abs(side-grade)>65).any() for side in sides) or city.land.in_water(points).any()):
+        return
+    # Both repairs meet at the same buried corner, only below the
+    # existing wall line. No path, floor or terrain elevation changes.
+    return panels(expected,641,np.full(len(expected),gap.max()))
+
+
 def fit(city, f, b, origin):
     """Only add vertical faces. Keep the existing floor for walking queries."""
     if (not b['mesh'] or b.get('landmark') or f.id in SPECIAL or b['ratu'] in FITTED
@@ -128,6 +176,13 @@ def fit(city, f, b, origin):
         return 0
     kind = '<i4' if b.get('wide') else '<i2'
     packed = np.frombuffer(b64decode(b['tri']),kind).reshape(-1,3,3)
+    if f.id=='b877865' and b['ratu']==71004 and b['base']==6.41:
+        faces = _kultavene(city,f,packed,origin)
+        if faces is None:
+            return 0
+        b['tri'] = b64encode(np.concatenate((packed,faces.astype(kind))).tobytes()).decode('ascii')
+        city.counts['supportedPlinths'] += 1
+        return len(faces)
     tri = packed.astype(np.int64)
     edges = floor_edges(tri)
     if edges is None:

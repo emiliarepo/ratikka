@@ -89,8 +89,44 @@ No repair is made by this audit. The surveyed wall at the corner
 does not make the entire house eligible, because the steep upslope also
 exceeds the compiler's burial and crossfall gates. Confirm the low-side
 support against source/site evidence before adding a local side treatment.
-Do not raise or flatten the slope to conceal the opening. The other
-reported green-edge cases still need their own camera checks.
+Do not raise or flatten the slope to conceal the opening. The [Isosaarentie 8
+permit 49-0747-24-A](https://ahjojulkaisu.hel.fi/D63C47E2-8D89-CB0F-AC40-8F194A600000.pdf)
+specifies a shared structured courtyard at +9.45 m and garage at +6.10 m,
+plus landscaped cuts along retained rock. Those designed levels establish
+why bare-ground readings alone cannot identify load-bearing surfaces, but
+do not establish the as-built detail of the low meadow edge.
+
+#### Koirasaarentie 43, closed west foundation
+
+The [building permit 45-2288-21-A](https://paatokset.hel.fi/fi/asia/hel-2021-008818)
+and the [Anttinen Oiva elevation drawings](https://ahjojulkaisu.hel.fi/FCCBA977-72DC-C707-9724-7BF2F3C00000.pdf)
+show a raised garden over a parking level, a west stair and a closed solid
+base at its side (PDF pp. 4, 9–11). A [February 2024 photograph by Tuula
+Sipilä, Helsinki City Museum](https://hkm.finna.fi/Record/hkm.231eb796-f9d0-428e-b782-4bfd156aa610)
+shows the built stair and retaining base. Do not repair courtyard probes
+against bare ground; the yard and its stair are real changes of level.
+
+For b877865 (RATU 71004), the packed base of the surveyed west wall
+from (3844.34, 64.34) to (3843.73, 50.82), and of the adjoining south wall
+from (3890.51, 65.84) to (3844.34, 64.34), is +6.41 m N2000 while
+ground along them is +4.55–5.91 m. Correct only these continuous
+exterior wall planes below the existing floor, adding four faces to meet
+terrain. Require an exact wall edge and base match; reject changed grades,
+nearby protected mapped access, water or excessive slope across either
+side. Nothing projects past the surveyed walls. The neighboring parking
+deck, stairs, street and courtyard remain outside the correction.
+
+Replaying the published wall tile `20_0` (SHA-256 prefix
+`20f70cf21a23901da`) with the matching live municipal boundary and
+available packed paths preserves the walking mask and every other
+building field; the original wall triangles remain byte-for-byte identical
+before the four appended faces. At (3844.14, 59.86), the measured wall gap
+falls from 186.45 cm to −8.55 cm. This is a local compiler-stage replay,
+not a complete city repack. Matched [west and east approach cameras](solid.md#visible-depth-ties)
+in the game's WebGL 2 renderer with four published cells (Chrome SwiftShader,
+clear sky, 14.5 h) confirm that the visible gap is closed on these walls.
+The stepped courtyard and the separately visible gap at Kultaveneenkatu 2
+were not changed. No physical GPU performance or full trip was checked.
 
 ## Local checks and budget
 
