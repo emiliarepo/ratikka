@@ -191,7 +191,7 @@ def fit(city, f, b, origin):
     """Only add vertical faces. Keep the existing floor for walking queries."""
     if (not b['mesh'] or b.get('landmark') or f.id in SPECIAL or b['ratu'] in FITTED
             or f.get('tyyppi') not in ORDINARY or f.get('trimmed')
-            or f.g.geom_type!='Polygon' or f.g.interiors or f.g.area<25):
+            or f.g.geom_type!='Polygon' or not f.g.is_valid or f.g.interiors or f.g.area<25):
         return 0
     kind = '<i4' if b.get('wide') else '<i2'
     packed = np.frombuffer(b64decode(b['tri']),kind).reshape(-1,3,3)
@@ -219,9 +219,24 @@ def fit(city, f, b, origin):
     if (grade.min()<35 or gap.max()>165 or gap.min() < -360
             or -40 < gap.max() < 2):
         return 0
-    if (city.land.in_water(points).any() or protected(city,f.g,f.g,separate_doors=gap.max()>=2)
-            or not sh.covers(f.g.boundary.buffer(.35),sh.linestrings(world)).all()):
+    if city.land.in_water(points).any() or protected(city,f.g,f.g,separate_doors=gap.max()>=2):
         return 0
+    lines = sh.linestrings(world)
+    matched = sh.covers(f.g.boundary.buffer(.35),lines)
+    partial = not matched.all()
+    footprint = f.g
+    if partial:
+        # A registry recess or annex can disagree with one side of the
+        # measured solid. Guard both footprints, including the part omitted
+        # by the registry. Never infer a new window datum from a partial fit.
+        if gap.max()<2 or not matched.any():
+            return 0
+        footprint, = sh.get_parts(sh.polygonize(lines))
+        if protected(city,footprint,footprint,separate_doors=True):
+            return 0
+        for layer in ('tracks','platforms'):
+            if hasattr(city,layer) and getattr(city,layer).touches(footprint,1.9):
+                return 0
     # Sample the exterior too. A cut immediately outside a facade is
     # grounds for review even if the floor appears to be uniformly buried.
     delta = world[:,1]-world[:,0]
@@ -245,12 +260,20 @@ def fit(city, f, b, origin):
         return 0
     depth = np.zeros(len(edges))
     np.maximum.at(depth,owner,gap)
-    take = depth>=2
+    take = (depth>=2) & matched
+    if partial:
+        # Require the solid side of each retained wall to agree too.
+        # The registry boundary could otherwise belong to an adjacent wing.
+        # Stop the parallel probe short of adjoining walls at corners.
+        inset = np.minimum(.25,.5/np.linalg.norm(delta,axis=1))
+        trim = (delta*inset[:,None])[:,None,:]*np.array([[1],[-1]])
+        inside = sh.linestrings(world+trim-.4*normal[:,None,:])
+        take &= sh.covers(f.g,inside)
     # Omit whole edges near doors. The verified continuous lowest slab
     # still blocks the other sides, even if an entrance is set back.
-    doors = [node.g for node in city.nodes.near(f.g,1.) if node.get('entrance')]
+    doors = [node.g for node in city.nodes.near(footprint,1.) if node.get('entrance')]
     if doors:
-        take &= sh.distance(sh.linestrings(world),sh.union_all(doors)) > .65
+        take &= sh.distance(lines,sh.union_all(doors)) > .65
     if not take.any():
         return 0
     faces = panels(edges[take],base,depth[take])
