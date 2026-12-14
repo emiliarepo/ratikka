@@ -182,6 +182,8 @@ __pycache__/
 /web/landmarks/kamppi/*.js
 /web/landmarks/civic/*.js
 /web/landmarks/messukeskus/*.js
+/web/landmarks/zoo/index.js
+/tests/zoo-geometry.test.mjs
 /web/sparakoff/*.js
 /web/core/compact.js
 /web/core/restaurant.js
