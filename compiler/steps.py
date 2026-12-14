@@ -316,11 +316,17 @@ def authored(paths):
 def update(apply=False):
     existing = sh.STRtree(list(authored(json.loads(gzip.decompress((OUT/'paths.rc').read_bytes())))))
     cells = set(read(OUT/'city.json')['cells'])
-    for (i,k),pairs in sorted(inventory().items()):
-        if f'{i}_{k}' not in cells:
+    sources = inventory()
+    for cell in sorted(cells):
+        i,k = map(int,cell.split('_'))
+        pairs = sources.get((i,k),{})
+        if not pairs and not apply:
             continue
-        path = OUT/'tiles'/f'{i}_{k}.rc'
-        raw = json.loads(gzip.decompress(path.read_bytes()))
+        path = OUT/'tiles'/f'{cell}.rc'
+        packed = gzip.decompress(path.read_bytes())
+        if not pairs and b'"steps"' not in packed:
+            continue
+        raw = json.loads(packed)
         results = list(decisions(raw,existing))
         for pair,status,reason,section in results:
             a,b,_ = pairs[pair]

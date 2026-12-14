@@ -94,6 +94,27 @@ def hillside(monkeypatch):
     return raw,pairs
 
 
+def test_refresh_drops_entire_removed_source_tile(hillside,tmp_path,monkeypatch):
+    raw,_ = hillside
+    monkeypatch.setattr(steps,'OUT',tmp_path)
+    steps.write(tmp_path/'city.json',steps.compact(dict(cells=['0_0'])))
+    steps.write(tmp_path/'audit.json',steps.compact(dict(bytes=0)))
+    steps.pack(tmp_path/'paths.rc',dict(crossings=[]))
+    path = tmp_path/'tiles/0_0.rc'
+    steps.pack(path,{k:v.decode() if isinstance(v,bytes) else v for k,v in raw.items()})
+    pristine = path.read_bytes()
+    steps.update(True)
+    assert json.loads(gzip.decompress(path.read_bytes()))['steps']
+    monkeypatch.setattr(steps,'inventory',lambda:{})
+    steps.update(False)
+    assert path.read_bytes()!=pristine
+    steps.update(True)
+    assert path.read_bytes()==pristine
+    assert steps.read(tmp_path/'audit.json')['bytes']==len(pristine)
+    steps.update(True)
+    assert path.read_bytes()==pristine
+
+
 def test_new_source_owns_supported_treads_and_landings(hillside):
     raw,pairs = hillside
     before = raw.copy()

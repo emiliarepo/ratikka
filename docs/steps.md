@@ -32,6 +32,8 @@ Run `python -m compiler.steps` with the matching city and sources. It reports th
 
 `python -m compiler.steps --apply` refreshes candidate tiles and the audit byte total. The sparse bed never edits the original height grid. Repeating the command produced identical tile and audit hashes. The ordinary tile writer works from source data and packed collisions before paths.rc exists. The offline audit also intersects existing crossing treads and checks that both writers agree before replacing a tile.
 
+Applying a refresh also scans previously packed tiles for existing stairs. Removing the last matching survey from a tile removes the walking surface and the bed together. A dry run leaves every tile untouched.
+
 ### How a flight qualifies
 
 A single public OSM stair way must point uphill along a rectangular YLRE stair. Check material pixels in all four terrain squares around every changed vertex, including all six incident triangles. This deliberately includes two extra half squares. A street, crossing, railway, platform, quay, cycleway or water there stops the fit. Check nearby levels, walls, entrances, barriers, paths, vegetation and props before accepting the two 60 cm level ends. A connecting path can meet an end but cannot pass through the middle. Preserve nearby paving outside the stair margin. Reject duplicate sources and shared bed samples.
