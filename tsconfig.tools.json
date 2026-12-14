@@ -3,6 +3,7 @@
   "compilerOptions": {
     "types": ["node"],
     "rootDir": "tooling",
+    "rootDirs": ["tooling", ".cache/qa"],
     "outDir": "."
   },
   "include": ["tooling/**/*.mts"],
