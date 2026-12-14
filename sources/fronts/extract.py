@@ -5,12 +5,17 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import sys
 
 import numpy as np
 import osmium
 from pyproj import Transformer
 
+from east12 import ENTRANCES, decorate
+
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from qa.packed_lanes import City  # use the same rendered height/occupancy evaluation as QA
 PBF = ROOT / '.local/sources/osm/Helsinki.osm.pbf'
 OUT = ROOT / '.local/sources/fronts'
 GK = Transformer.from_crs(4326, 3879, always_xy=True)
@@ -55,13 +60,14 @@ SHORT = {8768084124:'Fazer Café', 9022417915:'Kierrätyskeskus', 316422245:'Duc
          349041878:'Sokos Emotion', 12119641130:'Apteekki'}
 
 
-def sources():
+def sources(pbf):
     ways = {abs(w) for _,_,w,_,_ in FACES if w}
     nodes = {945672272} | {n for _,_,_,shops,doors in FACES for n in doors+[s[0] for s in shops]}
+    candidates = nodes | {n for n,*_ in ENTRANCES}
     data = {}
-    for o in osmium.FileProcessor(PBF, osmium.osm.NODE | osmium.osm.WAY).with_filter(
-            osmium.filter.IdFilter(list(nodes | ways))):
-        if o.is_node() and o.id in nodes:
+    for o in osmium.FileProcessor(pbf, osmium.osm.NODE | osmium.osm.WAY).with_filter(
+            osmium.filter.IdFilter(list(candidates | ways))):
+        if o.is_node() and o.id in candidates:
             e,n = GK.transform(o.location.lon, o.location.lat)
             data[o.id] = (dict(o.tags), np.array([e-25497000,6673000-n]))
         elif o.is_way() and o.id in ways:
@@ -84,13 +90,15 @@ def plane(b, center, hint):
     return ends[match[0]]
 
 
-def build(city):
-    tags = sources()
-    ids = {f'b{i}' for i,*_ in FACES}
+def build(city, pbf=PBF, out=OUT):
+    tags = sources(pbf)
+    packed = City(lambda path: (city/path).read_bytes())
+    ids = {f'b{i}' for i,*_ in FACES} | {b for _,b,*_ in ENTRANCES}
+    east_tiles = {tile for _,_,tile,_ in ENTRANCES} & packed.keys
     buildings, heights, hashes = {}, {}, {}
     for file in sorted((city/'tiles').glob('*.rc')):
         i,k = map(int,file.stem.split('_'))
-        if not (-1<=i<=9 and -7<=k<=0):
+        if not (-1<=i<=9 and -7<=k<=0) and file.stem not in east_tiles:
             continue
         raw = file.read_bytes()
         hashes[file.name] = hashlib.sha256(raw).hexdigest()
@@ -157,15 +165,21 @@ def build(city):
             if a['x']+a['width']/2 >= bay['x']-bay['width']/2:
                 raise ValueError(f'Overlapping shop fronts on {key}')
         records.setdefault(key,[]).append(row)
-    OUT.mkdir(exist_ok=True,parents=True)
-    metadata = dict(osm=hashlib.sha256(PBF.read_bytes()).hexdigest(), tiles=hashes,
+    east = decorate(records, buildings, tags, packed, plane)
+    out.mkdir(exist_ok=True,parents=True)
+    with pbf.open('rb') as f:
+        osm_hash = hashlib.file_digest(f, 'sha256').hexdigest()
+    metadata = dict(osm=osm_hash, tiles=hashes, east12=east,
                     attribution='© OpenStreetMap contributors (ODbL), City of Helsinki (CC BY 4.0)')
     for stem,value in [('fronts',records),('sources',metadata)]:
-        (OUT/f'{stem}.json').write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n')
-    print(len(records),'buildings,',len(FACES),'planes')
+        (out/f'{stem}.json').write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n')
+    print(len(records),'buildings,',sum(map(len, records.values())),'planes; eastern entries',east)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--city',type=Path,default=ROOT/'web/city')
-    build(parser.parse_args().city)
+    parser.add_argument('--pbf',type=Path,default=PBF)
+    parser.add_argument('--out',type=Path,default=OUT)
+    options = parser.parse_args()
+    build(options.city, options.pbf, options.out)
