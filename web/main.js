@@ -88,6 +88,7 @@ class Player{
     })
     const canvas=el('world')
     this.interrupted=false
+    el('retry').addEventListener('click',()=>location.reload())
     canvas.addEventListener('webglcontextlost',e=>{
       e.preventDefault()
       if(this.interrupted)return
