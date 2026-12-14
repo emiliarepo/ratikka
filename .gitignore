@@ -124,6 +124,8 @@ __pycache__/
 /web/valmet/kahva.js
 /web/ui/rolling.js
 /web/ui/pages.js
+/web/ui/appearance.js
+/tests/appearance.test.mjs
 /web/ui/codes.js
 /web/haakon/index.js
 /web/niemi/index.js

@@ -26,7 +26,7 @@
 #to-next{position:absolute;bottom:0;left:0;right:0;height:3px;background:#1a61552a}
 #to-next i{display:block;width:100%;height:100%;background:#00966b;transform-origin:0 50%;transition:transform .12s linear}
 #hud[data-mode=walk] #to-next,#hud.stopped #to-next{display:none}
-#hud.alert #hud-station{background:#ffdf88}
+#hud.alert #hud-station{background:#ffdf88;color:#122f32}
 #hud.alert #stop-tag{color:#7d2c10;font-weight:700}
 #hud.alert #to-next i{background:#a23820}
 #hud-tools,#gauge,#context,#performance{background:var(--night);border-radius:var(--radius);box-shadow:inset 0 0 0 1px var(--rim),var(--soft)}
@@ -168,7 +168,13 @@
 .layers input{margin-left:0}
 #inspection :is(form,.camera-list){display:flex;gap:7px;align-items:flex-end}
 #inspection form label{flex:1;min-width:0}
-#inspection select,#inspection input[type=number]{background:#e8efe7;color:var(--ink);border:0;border-radius:3px;padding:6px 3px;min-width:0;width:100%;font-size:13px;appearance:textfield}
+#inspection select,#inspection input[type=number]{background:var(--raised);color:var(--ink);border:0;border-radius:3px;padding:6px 3px;min-width:0;width:100%;font-size:13px;appearance:textfield}
 #inspection input::-webkit-inner-spin-button{appearance:none}
 #inspection button:not(.tool){background:#ffffff1a;border-radius:4px;padding:6px}
 #inspection button:hover{color:var(--amber)}
+
+[data-theme=dark] #hud{--sign:#10272bf7;--night:#0b2327f7;--rim:#d8fff033}
+[data-theme=dark] #hud.contrast{--sign:#031517;--night:#031517;--rim:#ffffff80}
+[data-theme=dark] #hud:not(.alert) #stop-tag{color:var(--grey)}
+[data-theme=dark] #hud:not(.alert) #to-next{background:var(--faint)}
+[data-theme=dark] #hud:not(.alert) #to-next i{background:var(--jade)}

@@ -44,6 +44,7 @@ Use Koirasaaret and the line 13 street work as references. Automate coverage of 
 
 ## Release priorities
 
+- **Sunny streets.** Refine direct sun, sky fill, foliage depth and distant shade at midday. Preserve warm sunsets and compare the same moving views for GPU time and memory on Light and High. Keep Godot and Rust comparisons for a later session.
 - **AAA-level graphics.** Aim for film-quality lighting, believable materials, detailed trees and grounded contact shadows in motion. Capture the same cab, street and window views by day, rain, sunset and night. Measure shimmer, frame times and memory against the previous release, including a lower-tier phone. Keep demanding effects optional. Compare renderers on these same shots.
 - **Artic X34.** Build Helsinki’s shorter low-floor city tram with its own chassis, cab, passenger layout, door positions, seat views and sound. Verify boarding at every assigned stop, wheel tracking and clearance through city curves. Keep the existing X54 available for light rail.
 - **More music variety.** Compose original tracks with different tempos, arrangements and moods for the menu, city, waterfront, rain and late shifts. Vary selection across consecutive journeys, avoid immediate repeats and leave quiet intervals for street sounds and announcements. Check pause, volume controls, touch unlock and streaming memory.
@@ -86,6 +87,8 @@ The current game is [RATIKKA 1.0.0](progress.md#ratikka-100). Keep the main scre
 - **Redesign Pause.** Put frequent actions first and make it easy to resume, plan another ride, check the map or adjust settings. Use short, parallel action labels. Show bound shortcuts consistently in a separate position for every applicable option, including remapped controls. Avoid an isolated key hint in one description. Check narrow screens and long labels, and make sure touch users can find the same actions without keyboard instructions.
 
 **Release history and journey planning**
+
+- **Interface theme.** Default to System. Keep Light and Dark in Settings under Graphics. Change the palette immediately when the device changes in System mode, including any visible map. Reload a saved override, check portrait and landscape, then switch back to System without changing the weather, clock, lighting or journey.
 
 - **Main-screen changelog.** Keep [What’s new](../CHANGELOG.md) next to the version. List only shipped changes, newest first. Preserve the selected journey and keep Continue easy to reach on a phone. Check with `.venv/bin/python qa/release_history.py`.
 - **Plan a ride from Pause.** Give the player a direct way to choose another ride without returning to the title. Reuse the [line picker](linjat.md), direction swap, boarding stop, map and next departure from Ride along. Start with the current location and time where possible. Keep Resume and City map available. Only switch journeys when the player confirms.

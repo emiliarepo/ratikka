@@ -1,3 +1,4 @@
+import {mapColours} from './palette.js'
 import type {Pose} from '../core/route.js'
 import type {ActiveRun} from '../core/service.js'
 import type {Hit,StopNode} from './lettering.js'
@@ -5,7 +6,7 @@ import {checkRoutes,networkFrom,context as canvasContext,type XY,type Projection
 import {clamp} from '../core/route.js'
 import {atlas} from './atlas.js'
 import {gestures,controls} from './input.js'
-import {linePath,stroke,networkLayer,colour,clean} from './network.js'
+import {linePath,stroke,networkLayer,clean} from './network.js'
 import {lettering,dot} from './lettering.js'
 
 export interface MapSelection extends Location {key?:string; index?:number}
@@ -27,9 +28,10 @@ export interface MapMark extends Location {dir?:{key:string;line:string}; entry?
 interface Train {x:number;y:number;p:Pose;t:ActiveRun}
 export type CityMap=ReturnType<typeof createMap>
 
-const ink='#102e32',paper='#fffdf6',gold='#ffcd4c'
+const gold='#ffcd4c'
 
 function scale(c:CanvasRenderingContext2D,{k,h}:Projection){
+  const {ink,paper}=mapColours()
   const base=10**Math.floor(Math.log10(92/k))
   const metres=([5,2,1].find(i=>i*base*k<=92)??1)*base
   c.save();c.translate(16,h-30)
@@ -47,6 +49,7 @@ function scale(c:CanvasRenderingContext2D,{k,h}:Projection){
 }
 
 function train(c:CanvasRenderingContext2D,x:number,y:number,p:Pose,k:number){
+  const {ink,paper}=mapColours()
   c.save();c.translate(x,y);c.rotate(Math.atan2(p.tz,p.tx))
   const w=clamp(34*k,13,94),h=clamp(3*k,7,10)
   c.beginPath();c.roundRect(-w/2,-h/2,w,h,h/2)
@@ -61,8 +64,8 @@ function decks(c:CanvasRenderingContext2D,{screen,k}:Projection,spans:Span[]){
     if(kind==='passage')continue
     const edge=(d:number)=>points.map(([x,,z,tx,tz])=>screen(x-tz*d,z+tx*d))
     linePath(c,[...edge(-left),...edge(right).reverse()])
-    c.closePath();stroke(c,'#a4b7ae',2)
-    c.fillStyle='#fffcf4';c.fill()
+    c.closePath();stroke(c,mapColours().deckEdge,2)
+    c.fillStyle=mapColours().deck;c.fill()
   }
 }
 
@@ -71,7 +74,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   checkRoutes(compiled)
   const routes:Record<string,MapRoute>=compiled
   const root=document.createElement('div')
-  root.style.cssText='position:absolute;inset:0;overflow:hidden;isolation:isolate;display:none;background:#f6f3eb;user-select:none;'
+  root.style.cssText='position:absolute;inset:0;overflow:hidden;isolation:isolate;display:none;background:var(--paper);user-select:none;'
   const makeCanvas=()=>{
     const el=document.createElement('canvas')
     el.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab'
@@ -83,7 +86,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   credit.href='./data.html'
   credit.target='_blank'
   credit.rel='noopener'
-  credit.style.cssText='position:absolute;left:13px;bottom:5px;color:#102e32;background:#fffdf6de;padding:2px 4px;border-radius:4px;font:600 12px Finlandica,sans-serif;text-decoration:none'
+  credit.style.cssText='position:absolute;left:13px;bottom:5px;color:var(--ink);background:var(--map-credit);padding:2px 4px;border-radius:4px;font:600 12px Finlandica,sans-serif;text-decoration:none'
   credit.textContent='© OpenStreetMap contributors · HSL'
   credit.setAttribute('aria-label','OpenStreetMap, HSL and municipal sources, licences and data downloads')
   root.append(credit)
@@ -99,6 +102,8 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   controls(root,input.step,fit)
   const observer=new ResizeObserver(resize)
   observer.observe(container)
+  const scheme=new MutationObserver(()=>invalidate())
+  scheme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
   document.fonts.ready.then(()=>invalidate())
   function screen(x:number,z:number):XY{
     return [(x-view.x)*view.k+view.w/2,(z-view.z)*view.k+view.h/2]
@@ -171,6 +176,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     invalidate(false)
   }
   function paint(){
+    const {paper,route:colour}=mapColours()
     const {w,h,k}=view
     land.paint(c,view,moving)
     const labels=lettering(c,view,[[0,h-59,154,h],[w-62,h-151,w,h]])
@@ -229,6 +235,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     scale(c,view)
   }
   function draw(){
+    const {ink,paper}=mapColours()
     frame=0
     const {w,h,k}=view
     if(!shown||!w||!h)return
@@ -284,7 +291,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     player=state.player??null;traffic=state.traffic??[]
     invalidate(changed)
   }
-  function destroy(){hide();disposed=true;observer.disconnect();land.close();root.remove()}
+  function destroy(){hide();disposed=true;observer.disconnect();scheme.disconnect();land.close();root.remove()}
   function line(id:string,dir?:string){
     direction=dir
     if(dir&&routes[dir])key=dir

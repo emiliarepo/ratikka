@@ -3,12 +3,21 @@
 :root{
   --petrol:#102e32;--ink:#122f32;--paper:#f8f6ee;--ivory:#fcf9eb;--grey:#526967;--faint:#d5ded6;
   --jade:#007052;--amber:#ffce4d;--amber-a:#ffd555;
+  --surface:#fffef9;--raised:#e8ebe2;--hover:#dce4d9;--tint:#e2eee3;--border:#c5d0c8;
+  --action:var(--jade);--on-action:var(--ivory);--action-hover:#005e44;--scroll:#21545435;
+  --map-control:#fffdf7f7;--map-edge:#163b3825;--map-credit:#fffdf6de;
   --safe-t:max(env(safe-area-inset-top),18px);--safe-b:max(env(safe-area-inset-bottom),17px);
   --safe-l:max(env(safe-area-inset-left),18px);--safe-r:max(env(safe-area-inset-right),18px);
   --left:max(var(--safe-l),7.4vw);--right:max(var(--safe-r),4.3vw);
   --title:'Finlandica',sans-serif;--ui:'Manrope',system-ui,sans-serif;
   --gauge:1;color-scheme:light;font-size:16px;
   font-family:var(--ui);font-weight:550;color:var(--ivory);-webkit-font-smoothing:antialiased
+}
+:root[data-theme=dark]{
+  color-scheme:dark;--petrol:#0c2024;--ink:#f3f5ef;--paper:#10272b;--grey:#aac3c2;--faint:#315053;
+  --jade:#73e1bd;--surface:#193639;--raised:#214246;--hover:#2a5051;--tint:#16483f;--border:#477073;
+  --action:#78e4bf;--on-action:#083530;--action-hover:#9deccd;--scroll:#acd1c044;
+  --map-control:#10272bf7;--map-edge:#d6e5de44;--map-credit:#10272bde
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overscroll-behavior:none;overflow:hidden;background:var(--petrol)}
