@@ -21,7 +21,7 @@ test('the station retains its lettering strokes, masonry, clock and glazing laye
     assert.ok(geometry instanceof BufferGeometry && material instanceof Material)
     geometry.addEventListener('dispose',()=>geometriesDisposed++)
     material.addEventListener('dispose',()=>materialsDisposed++)
-    if(material instanceof MeshLambertMaterial)emissive.push([mesh.name,material.emissive.toArray()])
+    if(material instanceof MeshLambertMaterial)emissive.push([mesh.name,stableLight(material.emissive.toArray())])
     const hash=createHash('sha256')
     for(const [name,attr] of Object.entries(geometry.attributes).sort(([a],[b])=>a.localeCompare(b))){
       assert.ok(attr instanceof BufferAttribute)
@@ -40,13 +40,19 @@ test('the station retains its lettering strokes, masonry, clock and glazing laye
     ['Asema · cold','f6ecfb26c9e2ee8396e0a418e7b768bde925816e0218066f1dc088e15ab70f66',false,false,'MeshLambertMaterial'],
   ])
   assert.deepEqual(emissive,[
-    ['Asema · stone',[.01026,.007267935501626725,.005599132973569396]],
-    ['Asema · warm',[.3024,.13973208469256598,.03935327054825779]],
-    ['Asema · opal',[.8413999999999999,.6990097743150954,.4281727433596577]],
-    ['Asema · dim',[.07026404146374907,.04011074791007315,.021445142760794924]],
-    ['Asema · cold',[.003564056893547382,.0062431267998550545,.009486522818879541]],
+    ['Asema · stone',stableLight([.01026,.007267935501626725,.005599132973569396])],
+    ['Asema · warm',stableLight([.3024,.13973208469256598,.03935327054825779])],
+    ['Asema · opal',stableLight([.8413999999999999,.6990097743150954,.4281727433596577])],
+    ['Asema · dim',stableLight([.07026404146374907,.04011074791007315,.021445142760794924])],
+    ['Asema · cold',stableLight([.003564056893547382,.0062431267998550545,.009486522818879541])],
   ])
   station.dispose()
   assert.equal(geometriesDisposed,6)
   assert.equal(materialsDisposed,6)
 })
+
+// The same decoded sRGB value can differ by one double-precision ULP
+// between supported Node versions. The geometry buffers stay exact.
+function stableLight(channels:readonly number[]):number[]{
+  return channels.map(channel=>Number(channel.toFixed(12)))
+}

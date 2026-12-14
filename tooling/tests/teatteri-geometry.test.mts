@@ -37,16 +37,22 @@ test('National Theatre retains the original masonry, statue, signs and night col
     }
     if(geometry.index)hash.update(bytes(geometry.index.array))
     return [hash.digest('hex'),mesh.castShadow,mesh.receiveShadow,material.type,
-      material instanceof MeshLambertMaterial ? material.emissive.toArray() : null]
+      material instanceof MeshLambertMaterial ? stableLight(material.emissive.toArray()) : null]
   })
   // Original JavaScript model at a matching dusk sample.
   assert.deepEqual(actual,[
-    ['aa05b8467ffcede5fc800afbfb6b1ab1686c6c8f1f4af3ad04823853382087ee',true,true,'MeshLambertMaterial',[.01978,.015651873259690908,.012208345804510615]],
-    ['b5605c2f9cbeaed1ff49d30267d71e23a72ad5a200ee942a70b80cd1d115ddc6',false,false,'MeshLambertMaterial',[.23520000000000002,.09955255597835669,.021887468059499558]],
-    ['7a2ae8471f3812b7edf9b0daaaf9146d80e3bb27338d889f50306cb1a6e9f75a',false,false,'MeshLambertMaterial',[.9359999999999999,.443225480385596,.06764645223122454]],
-    ['54d1808037cadb37df734e156a0031aa89dee3c41dde55500c1f8a325f898a6d',true,true,'MeshLambertMaterial',[.00982952606668023,.02017244173549828,.015602360572062967]],
+    ['aa05b8467ffcede5fc800afbfb6b1ab1686c6c8f1f4af3ad04823853382087ee',true,true,'MeshLambertMaterial',stableLight([.01978,.015651873259690908,.012208345804510615])],
+    ['b5605c2f9cbeaed1ff49d30267d71e23a72ad5a200ee942a70b80cd1d115ddc6',false,false,'MeshLambertMaterial',stableLight([.23520000000000002,.09955255597835669,.021887468059499558])],
+    ['7a2ae8471f3812b7edf9b0daaaf9146d80e3bb27338d889f50306cb1a6e9f75a',false,false,'MeshLambertMaterial',stableLight([.9359999999999999,.443225480385596,.06764645223122454])],
+    ['54d1808037cadb37df734e156a0031aa89dee3c41dde55500c1f8a325f898a6d',true,true,'MeshLambertMaterial',stableLight([.00982952606668023,.02017244173549828,.015602360572062967])],
     ['5afdc248e070783e706be4d23361f3e395f1bdd9b4ba125903c9aee2e44888e6',false,false,'MeshBasicMaterial',null],
     ['bf9074168d6645b3e2ce0f839f5597082308c79b098afa3d74e1612eb5d65223',false,false,'MeshBasicMaterial',null],
   ])
   model.dispose()
 })
+
+// The same decoded sRGB value can differ by one double-precision ULP
+// between supported Node versions. The geometry buffers stay exact.
+function stableLight(channels:readonly number[]):number[]{
+  return channels.map(channel=>Number(channel.toFixed(12)))
+}
