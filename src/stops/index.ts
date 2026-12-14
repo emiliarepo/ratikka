@@ -1,18 +1,35 @@
 import {
   Group, Mesh, BufferGeometry, Float32BufferAttribute, Color, DoubleSide,
-  MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, SRGBColorSpace
+  MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, SRGBColorSpace, type ColorRepresentation
 } from 'three'
 import {stopPostInset} from '../core/spatial.js'
+import type {Point} from '../core/route.js'
+
+type Rect=readonly [x:number,y:number,width:number,height:number]
+type Part='body'|'print'|'leds'|'glass'|'lamps'
+type Parts=Record<'body'|'print'|'leds',BufferGeometry> & Partial<Record<'glass'|'lamps',BufferGeometry>> & {refs:number}
+type Material=MeshStandardMaterial|MeshBasicMaterial
+type Caption=string|number
+type DisplayRow=readonly [line:Caption,destination:string,swedish:string,minutes:Caption]
+type Departure={line?:Caption|null,destination?:string|null,destinationSV?:string|null,minutes?:Caption|null}
+export interface StopOptions {
+  name?:string;nameSV?:string;code?:string;platform?:Caption;line?:Caption;
+  destination?:string;destinationSV?:string;zone?:string;width?:number;side?:number;compact?:boolean;scale?:number
+}
+export interface StopDisplay {
+  time?:number;night?:number;departures?:readonly Departure[]|((time:number)=>readonly Departure[]);clock?:Caption
+}
+function departureArray(value:StopDisplay['departures']):value is readonly Departure[]{return Array.isArray(value)}
 
 // All dimensions in metres. Model the right-hand platform, then turn the
 // complete assembly (including text) around for the opposite platform.
-const stock = new Map()
+const stock = new Map<string,Parts>()
 const steel = 0x344852, silver = 0xb7c5c6, rubber = 0x192c35, enamel = 0xe7eeeb
 const wood = [0xbc7741,0xda985b,0xcd864b,0xe3aa6b,0xc58249]
 
 function batch() {
-  const pos=[], colors=[], uv=[], indices=[], tint=new Color()
-  function quad(a,b,c,d,color,rect=[0,0,1,1]) {
+  const pos:number[]=[], colors:number[]=[], uv:number[]=[], indices:number[]=[], tint=new Color()
+  function quad(a:Point,b:Point,c:Point,d:Point,color:ColorRepresentation,rect:Rect=[0,0,1,1]) {
     const i=pos.length/3, [x,y,w,h]=rect
     pos.push(...a,...b,...c,...d)
     uv.push(x,y,x+w,y,x+w,y+h,x,y+h)
@@ -32,12 +49,12 @@ function batch() {
   return {quad,finish}
 }
 
-function build(width,full,side) {
+function build(width:number,full:boolean,side:number):Parts {
   const body=batch(), glass=batch(), lamps=batch(), print=batch(), leds=batch()
-  function box(x,y,z,w,h,l,color,target=body,open) {
+  function box(x:number,y:number,z:number,w:number,h:number,l:number,color:ColorRepresentation,target=body,open?:'front'|'ends') {
     const a=x-w/2,b=x+w/2,c=y-h/2,d=y+h/2,e=z-l/2,f=z+l/2
-    const A=[a,c,e],B=[b,c,e],C=[b,c,f],D=[a,c,f]
-    const E=[a,d,e],F=[b,d,e],G=[b,d,f],H=[a,d,f]
+    const A:Point=[a,c,e],B:Point=[b,c,e],C:Point=[b,c,f],D:Point=[a,c,f]
+    const E:Point=[a,d,e],F:Point=[b,d,e],G:Point=[b,d,f],H:Point=[a,d,f]
     // Open either the track-facing side or both ends for printed faces.
     if(open!=='front') target.quad(A,D,H,E,color)
     target.quad(C,B,F,G,color)
@@ -48,22 +65,22 @@ function build(width,full,side) {
     target.quad(E,H,G,F,color)
     target.quad(A,B,C,D,color)
   }
-  function round(x,y,z,r,h,color,n=16) {
-    const point=(i,t)=>[x+r*Math.cos(i*2*Math.PI/n),y+t*h/2,z+r*Math.sin(i*2*Math.PI/n)]
+  function round(x:number,y:number,z:number,r:number,h:number,color:ColorRepresentation,n=16) {
+    const point=(i:number,t:number):Point=>[x+r*Math.cos(i*2*Math.PI/n),y+t*h/2,z+r*Math.sin(i*2*Math.PI/n)]
     for(let i=0;i<n;i++) {
       body.quad(point(i+1,-1),point(i,-1),point(i,1),point(i+1,1),color)
       body.quad([x,y+h/2,z],point(i+1,1),point(i,1),[x,y+h/2,z],color)
     }
   }
   // Facing the track or facing down the platform in either direction.
-  function panel(target,x,y,z,w,h,dir=0,rect) {
-    const pt=(u,v)=>[x+dir*u*w,y+v*h,z+(dir?0:u*w)]
+  function panel(target:ReturnType<typeof batch>,x:number,y:number,z:number,w:number,h:number,dir=0,rect?:Rect) {
+    const pt=(u:number,v:number):Point=>[x+dir*u*w,y+v*h,z+(dir?0:u*w)]
     target.quad(pt(-.5,-.5),pt(.5,-.5),pt(.5,.5),pt(-.5,.5),0xffffff,rect)
   }
   // The print fills the opening exactly. No backing polygon competes for
   // the same depth sample when the plate is only a few pixels across.
-  function plate(x,y,z,w,h,outerW,outerH,dir,rect) {
-    const corners=(a,b)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
+  function plate(x:number,y:number,z:number,w:number,h:number,outerW:number,outerH:number,dir:number,rect:Rect) {
+    const corners=(a:number,b:number)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v]):Point=>
       [x+dir*u*a/2,y+v*b/2,z+(dir?0:u*a/2)])
     const outer=corners(outerW,outerH),inner=corners(w,h)
     for(let i=0;i<4;i++) {
@@ -136,8 +153,8 @@ function build(width,full,side) {
     plate(sx-.017,3.265,-.96,.965,.57,.97,.58,0,[0,.25,.375,.28125])
 
     // Rear glazing flows around the ends in quarter-circle returns.
-    function pane(x,z,X,Z) {
-      function band(target,a,b,c) {
+    function pane(x:number,z:number,X:number,Z:number) {
+      function band(target:ReturnType<typeof batch>,a:number,b:number,c:ColorRepresentation) {
         target.quad([x,a,z],[X,a,Z],[X,b,Z],[x,b,z],c)
       }
       band(glass,.185,2.565,0x75baca)
@@ -147,14 +164,14 @@ function build(width,full,side) {
         band(body,y,y+.014,enamel)
         const n=Math.ceil(Math.hypot(X-x,Z-z)/.105)
         for(let i=0;i<n;i++) {
-          const at=(u,v)=>[x+(X-x)*u/n,y+v,z+(Z-z)*u/n]
+          const at=(u:number,v:number):Point=>[x+(X-x)*u/n,y+v,z+(Z-z)*u/n]
           body.quad(at(i+.25,.041),at(i+.75,.041),at(i+.75,.074),at(i+.25,.074),enamel)
         }
       }
     }
     for(let j=0;j<4;j++) pane(back,-3.84+j*1.92,back,-1.92+j*1.92)
     for(const s of [-1,1]) {
-      const pt=i=>[back-.31+.31*Math.cos(i*Math.PI/20),s*(3.84+.31*Math.sin(i*Math.PI/20))]
+      const pt=(i:number):[number,number]=>[back-.31+.31*Math.cos(i*Math.PI/20),s*(3.84+.31*Math.sin(i*Math.PI/20))]
       for(let i=0;i<10;i++) pane(...pt(i),...pt(i+1))
       pane(...pt(10),front+.14,s*4.15)
       round(front+.14,1.33,s*4.15,.034,2.66,steel)
@@ -198,20 +215,22 @@ function build(width,full,side) {
 }
 
 const rail=0x1e433f, blue='#0075bc', ink='#102f47', white='#ffffff'
-function canvas(w,h,scale) {
+function canvas(w:number,h:number,scale:number) {
   const c=document.createElement('canvas')
   c.width=w*scale
   c.height=h*scale
-  const ctx=c.getContext('2d')
+  const context=c.getContext('2d')
+  if(!context)throw new Error('Stop display requires a 2D canvas context')
+  const ctx=context
   ctx.scale(scale,scale)
   const map=new CanvasTexture(c)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
-  function rect(x,y,width,height,color) {
+  function rect(x:number,y:number,width:number,height:number,color:string|CanvasGradient) {
     ctx.fillStyle=color
     ctx.fillRect(x,y,width,height)
   }
-  function text(value,x,y,size,color,max,align='left',weight=700) {
+  function text(value:Caption,x:number,y:number,size:number,color:string,max:number,align:CanvasTextAlign='left',weight=700) {
     ctx.font=weight+' '+size+'px Arial, sans-serif'
     ctx.textAlign=align
     ctx.fillStyle=color
@@ -220,12 +239,13 @@ function canvas(w,h,scale) {
   return {map,ctx,rect,text}
 }
 
-function signs(name,nameSV,code,platform,line,destination,destinationSV,zone,scale) {
+function signs(name:string,nameSV:string,code:string,platform:Caption,line:Caption,destination:string,
+    destinationSV:string,zone:string,scale:number) {
   const {map,ctx,rect,text}=canvas(2048,1024,scale)
   const black='#191b22'
   rect(0,0,2048,1024,white)
   rect(0,0,768,352,'#ffbe13')
-  function disc(x,y,r,color) {
+  function disc(x:number,y:number,r:number,color:string) {
     ctx.fillStyle=color
     ctx.beginPath()
     ctx.arc(x,y,r,0,2*Math.PI)
@@ -296,33 +316,40 @@ function signs(name,nameSV,code,platform,line,destination,destinationSV,zone,sca
   return map
 }
 
-function swedish(destination) {
-  return ({Laajasalo:'Degerö',Yliskylä:'Uppby',Rautatientori:'Järnvägstorget',
-    Hakaniemi:'Hagnäs',Korkeasaari:'Högholmen'})[destination] ?? ''
-}
+const translations:Record<string,string>={Laajasalo:'Degerö',Yliskylä:'Uppby',Rautatientori:'Järnvägstorget',
+  Hakaniemi:'Hagnäs',Korkeasaari:'Högholmen'}
+function swedish(destination:string) {return translations[destination] ?? ''}
 
 export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
-  platform='1',line='12',destination='Laajasalo',destinationSV=swedish(destination),zone='',width=3.8,side=1,compact=false,scale=1}={}) {
+  platform='1',line='12',destination='Laajasalo',destinationSV=swedish(destination),zone='',width=3.8,side=1,compact=false,scale=1}:StopOptions={}) {
   if(!Number.isFinite(width)||width<1.4) throw new RangeError('Stop needs at least 1.4 m for a clear walking strip')
   const full=!compact && width>=2.85
   const key=[width,full,side].join('/')
-  if(!stock.has(key)) stock.set(key,build(width,full,side))
-  const parts=stock.get(key)
+  let cached=stock.get(key)
+  if(!cached){
+    cached=build(width,full,side)
+    stock.set(key,cached)
+  }
+  const parts=cached
   parts.refs++
   const group=new Group()
   group.name='Pysäkki '+code+' '+name
   if(side<0) group.rotation.y=Math.PI
   const display=canvas(1024,576,scale)
-  const materials={
-    body:new MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.5}),
-    print:new MeshBasicMaterial({map:signs(name,nameSV,code,platform,line,destination,destinationSV,zone,scale),toneMapped:false}),
-    leds:new MeshBasicMaterial({map:display.map,toneMapped:false})
-  }
+  const printedBody=new MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.5})
+  const signMap=signs(name,nameSV,code,platform,line,destination,destinationSV,zone,scale)
+  const printedSigns=new MeshBasicMaterial({map:signMap,toneMapped:false})
+  const ledDisplay=new MeshBasicMaterial({map:display.map,toneMapped:false})
+  const materials:[id:Part,mat:Material,texture?:CanvasTexture][]=[
+    ['body',printedBody],['print',printedSigns,signMap],['leds',ledDisplay,display.map]
+  ]
+  const wash={value:0}
+  let lamps:MeshBasicMaterial|undefined
   if(full) {
-    materials.glass=new MeshStandardMaterial({vertexColors:true,side:DoubleSide,
+    const glass=new MeshStandardMaterial({vertexColors:true,side:DoubleSide,
       transparent:true,opacity:.26,depthWrite:false,roughness:.18,forceSinglePass:true})
     // Approximate sky reflection on the bent returns without a cube map.
-    materials.glass.onBeforeCompile=shader=>{
+    glass.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
         float edge = pow(1.0 - abs(dot(normal,normalize(vViewPosition))), 3.0);
         diffuseColor.a += 0.46 * edge;
@@ -331,9 +358,8 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
       `)
     }
     // Local wash from the ceiling strips without a scene light per stop.
-    const wash={value:0}
-    materials.body.userData.wash=wash
-    materials.body.onBeforeCompile=shader=>{
+    printedBody.userData.wash=wash
+    printedBody.onBeforeCompile=shader=>{
       shader.uniforms.stopWash=wash
       shader.vertexShader='varying vec3 stopPos;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>', '#include <begin_vertex>\nstopPos=position;')
@@ -345,29 +371,32 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
           #include <opaque_fragment>
         `)
     }
-    materials.lamps=new MeshBasicMaterial({vertexColors:true,toneMapped:false})
+    lamps=new MeshBasicMaterial({vertexColors:true,toneMapped:false})
+    materials.push(['glass',glass],['lamps',lamps])
   }
-  for(const [id,mat] of Object.entries(materials)) {
-    const mesh=new Mesh(parts[id],mat)
+  for(const [id,mat] of materials) {
+    const geometry=parts[id]
+    if(!geometry)throw new Error('Missing stop fixture geometry '+id)
+    const mesh=new Mesh(geometry,mat)
     mesh.name=id
     mesh.castShadow=id==='body'||id==='print'
     mesh.receiveShadow=id==='body'
     group.add(mesh)
   }
-  let previous='',disposed=false,table=[],clockLabel=''
-  function update({time=0,night,departures,clock}={}) {
+  let previous='',disposed=false,table:DisplayRow[]=[],clockLabel:Caption=''
+  function update({time=0,night,departures,clock}:StopDisplay={}) {
     if(disposed) return
     if(night!==undefined) {
       const dark=Math.min(1,Math.max(0,night))
-      materials.print.color.setScalar(1-.48*dark)
-      if(full) {
-        materials.body.userData.wash.value=dark
-        materials.lamps.color.setScalar(.78+.75*dark)
+      printedSigns.color.setScalar(1-.48*dark)
+      if(lamps) {
+        wash.value=dark
+        lamps.color.setScalar(.78+.75*dark)
       }
     }
     const rows=typeof departures==='function'?departures(time):departures
-    if(!Array.isArray(rows) && clock===undefined) return
-    if(Array.isArray(rows)) table=rows.slice(0,3).map(r=>{
+    if(!departureArray(rows) && clock===undefined) return
+    if(departureArray(rows)) table=rows.slice(0,3).map((r):DisplayRow=>{
       const dest=r.destination??destination
       return [r.line??line,dest,r.destinationSV??(dest===destination?destinationSV:swedish(dest)),r.minutes??'–']
     })
@@ -411,10 +440,10 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
     if(disposed) return
     disposed=true
     group.clear()
-    for(const mat of Object.values(materials)) {
-      if(mat.map){
-        const surface=mat.map.image
-        mat.map.dispose()
+    for(const [,mat,texture] of materials) {
+      if(texture){
+        const surface=texture.image
+        texture.dispose()
         // Relinquish this stop's canvas backing stores now. WebKit may
         // otherwise keep them until long after a GPU texture was deleted.
         surface.width=surface.height=0
@@ -422,7 +451,7 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
       mat.dispose()
     }
     if(--parts.refs===0) {
-      for(const id of Object.keys(materials)) parts[id].dispose()
+      for(const [id] of materials) parts[id]?.dispose()
       stock.delete(key)
     }
   }

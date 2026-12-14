@@ -1,6 +1,6 @@
 # Line 12 passenger furniture
 
-Import `createStop` from `web/stops/index.js` in a browser with the project's
+Import `createStop` from the generated browser module `web/stops/index.js` (source: [`src/stops/index.ts`](../src/stops/index.ts)) with the project's
 `three` import map. Place the returned group at the compiled paving height at
 the midpoint of the trackside edge. Local −Z follows travel, +Y is up. Use
 `side: -1` for a platform extending towards −X. Supply the actual width in
