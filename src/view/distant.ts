@@ -52,19 +52,19 @@ const replacements=new Map<string,Proxy>([
 
 // Carry the surveyed roof profile all the way to the fog, and use the same
 // colour choice as the close material. No flattened wall around a landmark.
-function simplified(weather:WeatherUniforms,map:T.DataTexture){
+function simplified(weather:WeatherUniforms,map:T.DataTexture,paletted:boolean){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'islands-5'
+  mat.customProgramCacheKey=()=> 'islands-6'
   mat.onBeforeCompile=shader=>{
     const v='varying vec3 rcNormal; varying vec2 rcField; flat varying int rcIndex; \n'
-    Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
+    Object.assign(shader.uniforms,weather.u,{openings:{value:map},paletted:{value:paletted}})
     shader.vertexShader=v+'attribute vec4 openingField;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       rcNormal=normal;
       rcField=openingField.xy/128.-32.;
       rcIndex=int(openingField.z)+65536*int(openingField.w);
     `)
-    shader.fragmentShader=v+openingShader+'uniform vec3 skyMid; uniform float night,snow;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader=v+openingShader+'uniform bool paletted; uniform vec3 skyMid; uniform float night,snow;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       if(rcIndex>0){
         vec2 st=rcField;
@@ -73,7 +73,12 @@ function simplified(weather:WeatherUniforms,map:T.DataTexture){
         ivec2 cell=ivec2(floor(st));
         float w=0.;
         if(cell.x>=0&&cell.y>=0&&cell.y<levels){
-          vec3 bay=openingAt(rcIndex/64+cell.x*levels+cell.y).xyz;
+          int address=rcIndex/64+cell.x*levels+cell.y;
+          if(paletted){
+            vec4 codes=openingAt(256+address/4);
+            address=int(codes[address%4]*255.+.5);
+          }
+          vec3 bay=openingAt(address).xyz;
           vec2 uv=fract(st);
           vec2 edge=vec2(bay.x-abs(uv.x-.5),min(uv.y-bay.y,bay.z-uv.y));
           vec2 lightwell=smoothstep(-aa,aa,edge);
@@ -89,6 +94,67 @@ function simplified(weather:WeatherUniforms,map:T.DataTexture){
     `)
   }
   return mat
+}
+
+// The first row holds up to 256 RGBA values. Subsequent rows pack four
+// cell codes per texel. Keep the direct layout when it costs no more.
+function palette(atlas:number[]){
+  const cells=atlas.length/4
+  if(Math.ceil(cells/256)<=1+Math.ceil(cells/1024))return atlas
+  const packed=new Array<number>(1024+cells).fill(0)
+  const codes=new Map<number,number>()
+  for(let i=0;i<atlas.length;i+=4){
+    const rgba=atlas[i]|atlas[i+1]<<8|atlas[i+2]<<16|atlas[i+3]<<24
+    let code=codes.get(rgba)
+    if(code===undefined){
+      if(codes.size===256)return atlas
+      code=codes.size
+      codes.set(rgba,code)
+      for(let j=0;j<4;j++)packed[4*code+j]=atlas[i+j]
+    }
+    packed[1024+i/4]=code
+  }
+  return packed
+}
+
+// Only the streamed, packed layout has a fixed 32-byte vertex. Compare all
+// eight words after computing flat normals so no crease gets smoothed.
+function indexPacked(g:T.BufferGeometry){
+  const {position,normal,openingField}=g.attributes
+  if(!(normal instanceof T.InterleavedBufferAttribute)||position.count>65535)return
+  const pos=new Uint32Array(position.array.buffer),surface=new Uint32Array(normal.array.buffer)
+  const field=new Uint32Array(openingField.array.buffer)
+  const count=position.count,indices=new Uint16Array(count)
+  const mask=2**Math.ceil(Math.log2(count*2))-1,table=new Uint16Array(mask+1)
+  let used=0
+  for(let i=0;i<count;i++){
+    const a=3*i,b=2*i
+    let slot=Math.imul(pos[a]^pos[a+1]^pos[a+2]^field[b]^field[b+1],0x9e3779b1)>>>0
+    slot=(slot^(slot>>>16))&mask
+    while(table[slot]){
+      const j=table[slot]-1,c=3*j,d=2*j
+      if(pos[a]===pos[c]&&pos[a+1]===pos[c+1]&&pos[a+2]===pos[c+2]&&
+        surface[a]===surface[c]&&surface[a+1]===surface[c+1]&&surface[a+2]===surface[c+2]&&
+        field[b]===field[d]&&field[b+1]===field[d+1])break
+      slot=(slot+1)&mask
+    }
+    if(!table[slot]){
+      for(let k=0;k<3;k++){
+        pos[3*used+k]=pos[a+k]
+        surface[3*used+k]=surface[a+k]
+      }
+      field[2*used]=field[b]
+      field[2*used+1]=field[b+1]
+      table[slot]=++used
+    }
+    indices[i]=table[slot]-1
+  }
+  g.setIndex(new T.BufferAttribute(indices,1))
+  g.setAttribute('position',new T.BufferAttribute(position.array.slice(0,3*used),3))
+  g.setAttribute('openingField',new T.BufferAttribute(openingField.array.slice(0,4*used),4))
+  const buffer=new T.InterleavedBuffer(normal.array.slice(0,6*used),6)
+  g.setAttribute('normal',new T.InterleavedBufferAttribute(buffer,3,0,true))
+  g.setAttribute('color',new T.InterleavedBufferAttribute(buffer,3,3,true))
 }
 
 export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora,
@@ -179,8 +245,9 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
       // Six low bits store the column stride, at most 60 storeys.
       g.setAttribute('openingField',new T.Uint16BufferAttribute(field,4))
       g.computeVertexNormals();g.computeBoundingSphere()
-      if(stream)packSurface(g)
-      const map=openingMap(g,atlas),material=simplified(weather,map)
+      if(stream){packSurface(g);indexPacked(g)}
+      const pixels=stream?palette(atlas):atlas
+      const map=openingMap(g,pixels),material=simplified(weather,map,pixels!==atlas)
       g.addEventListener('dispose',()=>{map.dispose();material.dispose()})
       const mesh=new T.Mesh(g,material)
       if(model)proxies.add({row,model,mesh})

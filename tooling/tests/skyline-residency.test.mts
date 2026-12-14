@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Color,Group,Mesh} from 'three'
+import {Color,Group,Mesh,type BufferGeometry} from 'three'
+import {makeHorizon} from '../web/view/buildings.js'
+import {packSurface} from '../web/view/packed.js'
+import {openingData} from '../web/solid/openings.js'
 import {distantCity,type HorizonData} from '../web/view/distant.js'
 
 const block=(id:string):HorizonData['skyline'][string][number]=>[0,20,'office',[0,0,10,0,10,10,0,10],id,5]
@@ -60,4 +63,47 @@ test('landmark fallbacks follow the active model after repeated releases',()=>{
     h.syncModels(city)
     assert.equal(h.root.children.length,0)
   }
+})
+
+test('Light preserves every triangle corner, crease and opening in a mixed skyline batch',()=>{
+  const items:HorizonData['skyline'][string][number][]=[]
+  const raw=Buffer.from(new Int16Array([
+    0,0,0,1100,0,0,1100,1200,0, 0,0,0,1100,1200,0,0,1200,0,
+  ]).buffer).toString('base64')
+  for(let i=0;i<40;i++){
+    const x=12*i
+    items.push([-1.8,12,'office',[x,0,x+10,0,x+10,10,x,10],'ring'+i,i])
+    items.push([-1.8,12,'office',[],'wall'+i,i,null,3,raw])
+  }
+  function geometry(stream:boolean):BufferGeometry{
+    const h=makeHorizon({skyline:{'0_0':items}},
+      {u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},{makeTile:()=>new Group()},stream)
+    h.update(96,96,new Set(),1000)
+    assert.equal(h.root.children.length,1)
+    const mesh=h.root.children[0]
+    assert.ok(mesh instanceof Mesh)
+    return mesh.geometry
+  }
+  const original=geometry(false),light=geometry(true)
+  packSurface(original)
+  const indices=light.index
+  assert.ok(indices)
+  assert.equal(indices.count,original.attributes.position.count)
+  assert.ok(light.attributes.position.count<indices.count)
+  for(const [name,attr] of Object.entries(original.attributes)){
+    const packed=light.attributes[name]
+    for(let i=0;i<indices.count;i++){
+      const j=indices.getX(i)
+      assert.ok(j<packed.count)
+      for(let k=0;k<attr.itemSize;k++)assert.equal(packed.getComponent(j,k),attr.getComponent(i,k))
+    }
+  }
+  const direct=openingData(original),packed=openingData(light)
+  assert.ok(direct&&packed&&packed.length<direct.length)
+  for(let i=0;i<direct.length/4;i++){
+    const offset:number=4*packed[1024+i]
+    assert.deepEqual(packed.subarray(offset,offset+4),direct.subarray(i*4,i*4+4))
+  }
+  original.dispose()
+  light.dispose()
 })
