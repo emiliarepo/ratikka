@@ -73,4 +73,4 @@ interface NativeProbeSky {
   u: {sunDir: {value: ExportPoint}}
 }
 interface NativeProbeScene extends ExportNode {updateMatrixWorld(): void}
-interface NativeRenderProbe {fleet: {group: ExportNode}}
+interface NativeRenderProbe {fleet: NativeProbeFleet}
