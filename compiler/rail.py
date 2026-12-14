@@ -51,6 +51,12 @@ class Alignment:
         self.line = sh.remove_repeated_points(LineString(coords),tolerance=.01)
         self.station = np.linspace(0,self.line.length,int(np.ceil(self.line.length))+1)
         self.xy = points_at(self.line,self.station)
+        # Keep line and station as the survey datum for calls and turnbacks.
+        # Grade, spatial index and vehicle poses use the faired samples.
+        if key.split('-')[0] in ('7', '8', '9'):
+            from .track_joints import repair
+            boundaries = [lead, lead + props['length'], *(lead + t['s'] for t in props['stops'])]
+            self.xy = repair(self.station, self.xy, boundaries)
         self.tree = cKDTree(self.xy)
         self.lead = lead
         self.chain = self.station - self.lead
