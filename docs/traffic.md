@@ -149,3 +149,33 @@ road-user observations with no contacts, jumps or nearby losses.
 The ten-direction city seeds a different fleet and already cleared this
 crossing before the change. To keep the same half-metre sweep with more
 simultaneous trams, reservations now construct body samples on demand.
+
+## Line 3 approaching Karhupuisto
+
+On the local ten-direction city, choose All lines, line 3 from Meilahti
+(`3-1`), Ride and the default 17:32 time. The 17:33 departure boards at
+Kuusitie. On the original replay the duty froze at 63983.55 s and
+3469.50 m, 49 m beyond Urheilutalo. The next stop displayed was
+Karhupuisto (H0256), still 380 m ahead.
+
+Cars on way 16995846 queued across the tracks as two approaches merged
+onto 30242135. The driver on the rails claimed priority through two
+stopped cars, preventing the other approach from clearing the merge.
+The simulation now checks the queue before moving any driver. A driver
+unable to advance two metres behind a stationary vehicle keeps its
+physical space but cannot reserve the next merge through that vehicle.
+On the adjacent curve, a stationary tram inside the approach radius
+allows a car to leave only if its planned exit clears the tram's body
+and reservation. A moving tram retains its time-to-clear protection.
+
+Run `node qa/road-ride.mjs web/city 3-1` to replay the full approach
+at 15 and 60 Hz. Starting at the park would seed a fresh fleet and
+miss the queue. The test continues through Karhupuisto to Kallion
+virastotalo (H0254), checking every intervening stop. It also checks
+the Valmet's three sections, including the cab and tail swing, against
+the full road-user footprints. Append `--full` for Olympiaterminaali.
+
+With the road changes alone, both 15 and 60 Hz runs opened the doors
+at Karhupuisto at 17:47:42 and Kallion virastotalo at 17:49:33. The
+selected duty never froze. The 800,242 road-user observations across
+the two runs recorded no contacts, jumps or losses within 85 m.

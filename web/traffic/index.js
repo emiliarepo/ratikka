@@ -197,15 +197,21 @@ function crossingPath(a,onRail){
   }
   return path
 }
-function blockedExit(a,path,near,trams){
+function blockedExit(a,path,near,trams,reservations){
   // A driver restarting from a queue needs longer than a rolling approach.
   const accel=a.kind==='cycle'?1.1:1.9
   const distance=2*path.length-1
   const time=2*distance/(a.speed+Math.sqrt(a.speed**2+2*accel*distance))
-  return trams.some(t=>{
+  return trams.some((t,j)=>{
     const x=a.p.x-t.x,z=a.p.z-t.z
-    return Math.abs(t.y-a.p.y)<2.6&&x*x+z*z<(22+Math.abs(t.speed||0)*Math.max(3.2,time+.6))**2&&
-      (x*t.tx+z*t.tz)*(t.speed<0?-1:1)>-20
+    if(Math.abs(t.y-a.p.y)>=2.6||x*x+z*z>=(22+Math.abs(t.speed||0)*Math.max(3.2,time+.6))**2||
+       (x*t.tx+z*t.tz)*(t.speed<0?-1:1)<=-20)return false
+    // At a bend a parallel lane can be inside the approach radius.
+    // A stationary tram can let it drain if the entire exit clears its
+    // body and reservation. Keep the time-to-clear rule for moving trams.
+    if(t.speed||!t.key||!Number.isFinite(t.s))return true
+    const blocks=reservations[j](a.p)
+    return !blocks||path.some(p=>blocks(p,.35))
   })||near.some(b=>path.some(p=>overlaps(p,b.p,.38)||b.exit?.some(q=>overlaps(p,q,.32))))
 }
 function tick(actors,trams,onRail,clearance){
@@ -224,6 +230,12 @@ function tick(actors,trams,onRail,clearance){
     if(a.crossing&&!a.exit)a.exit=crossingPath(a,onRail)
     a.future=[1,2,3,4,5,7,9,11,13].map(d=>sample(a,d))
   }
+  // Decide from the same pre-move snapshot for every approach. A stopped
+  // driver with no room to move two metres cannot claim a merge through
+  // the queue ahead. The driver's actual footprint remains protected.
+  for(const a of actors){
+    a.queued=a.crossing&&a.speed<=.3&&neighbours(grid,a).some(b=>b.speed<=.3&&overlaps(a.future[1],b.p,.2))
+  }
   for(const a of actors){
     const near=neighbours(grid,a)
     // Do not perpetually yield to another stopped approach. Break ties
@@ -232,7 +244,7 @@ function tick(actors,trams,onRail,clearance){
     const yieldTo=near.filter(b=>{
       // A merging car already across the exit needs to clear first, even
       // when the car on the rails has priority over a fresh approach.
-      if(a.crossing!==b.crossing)return b.crossing&&!b.future.some(q=>overlaps(a.p,q,.25))
+      if(a.crossing!==b.crossing)return b.crossing&&!b.queued&&!b.future.some(q=>overlaps(a.p,q,.25))
       return (!creep||b.speed>.3)&&!rightOfWay(a,b)
     })
     // A long vehicle can swing its rear into the merging approach after
@@ -266,7 +278,7 @@ function tick(actors,trams,onRail,clearance){
     // tram's straight-line forecast misses the intersection.
     const enters=ds>0?onRail(p):a.crossing
     const exit=!a.crossing&&enters?(a.pending??=crossingPath(a,onRail)):null
-    const noExit=exit&&blockedExit(a,exit,near,trams)
+    const noExit=exit&&blockedExit(a,exit,near,trams,reservations)
     if(noExit||(swing(p)&&!swing(a.p))||near.some(b=>overlaps(p,b.p,.2)||
        (overlaps(tail,b.p,.15)&&!overlaps(sample(a,1.1),b.p,.15)))||
        yieldTo.some(b=>b.future.some(q=>overlaps(p,q,.28))||b.exit?.some(q=>overlaps(p,q,.22)))||
