@@ -93,8 +93,10 @@ class PackedCity:
             if tile is None:
                 continue
             _,h,ground,factor = tile
-            x,z = (points[take]-np.array([i,k])*T).T
-            u,v = np.floor(x).astype(int),np.floor(z).astype(int)
+            # A position just west of zero can round to exactly T in local
+            # coordinates. Interpolate the last cell at its far vertex.
+            x,z = np.clip(points[take]-np.array([i,k])*T,0,T).T
+            u,v = np.minimum([x,z],T-1).astype(int)
             a,b,c,d = np.array([h[v,u],h[v,u+1],h[v+1,u],h[v+1,u+1]],dtype=float)
             heights[take] = triangle_height(a,b,c,d,x-u,z-v)
             materials[take] = ground[(z*factor).astype(int)+1,(x*factor).astype(int)+1]
