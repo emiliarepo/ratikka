@@ -28,16 +28,18 @@ if(existsSync(new URL('paths.rc',folder))){
     })
     test(key+' • walk, wait, board, take over, step off and return at every departure',()=>{
       const g=game()
-      for(let index=0;index<route.stops.length-1;index++){
+      for(let index=0;index<route.serviceCount-1;index++){
         const station=route.stops[index].name
         g.start({mode:'walk',key,index,time:44362})
         assert.equal(g.nearby(11)?.key,key,station)
         assert.equal(g.nearby(11)?.index,index,station)
+        const first=table.nextAt(route.stops[index].code,g.clock+10,1,key)[0]
+        assert.ok(first)
         assert.ok(g.wait(),station)
         assert.ok(g.board(),station)
         assert.equal(g.mode,'ride')
-        assert.equal(g.key,key)
-        assert.equal(g.train.stop,index)
+        assert.equal(g.key,first.key)
+        assert.equal(g.train.stop,first.index)
         const id=g.controlled
         const seen=g.save()
         const g2=game()

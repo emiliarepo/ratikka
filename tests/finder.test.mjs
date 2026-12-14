@@ -75,9 +75,15 @@ if(existsSync(new URL('paths.rc',folder))){
     test(key+' exact run and service time at '+hz+' Hz',()=>{
       const g=new Session(routes,table,ground)
       g.clock=17*3600+32*60+7*86400
-      g.refresh()
-      const cars=vehicles(dirs,g)
-      const row=cars.find(c=>c.dir.key===key&&c.entry.speed>1)
+      // A less frequent service can have every car dwelling simultaneously.
+      let row,cars
+      for(let i=0;i<60&&!row;i++){
+        g.refresh()
+        cars=vehicles(dirs,g)
+        row=cars.find(c=>c.dir.key===key&&c.entry.speed>1)
+        if(!row)g.clock+=10
+      }
+      assert.ok(row,'Expected a moving car in the next ten minutes on '+key)
       assert.ok(search(cars,'tram '+row.number,key,row).includes(row))
       const before=g.clock,options=rideOptions(g,row)
       g.traffic=[]

@@ -56,7 +56,7 @@ def foundation(land):
     # Keep both railheads and the cycle strips clear of this threshold.
     # Use the actual track distance rather than an axis-aligned exemption.
     pts=np.column_stack((x.ravel(),z.ravel()))
-    rail=np.minimum(*(r.tree.query(pts)[0] for r in land.routes)).reshape(m.shape)
+    rail=np.minimum.reduce([r.tree.query(pts)[0] for r in land.routes]).reshape(m.shape)
     w*=smooth((rail-2.25)/5.25)
     grade = 4.977+np.clip((2044-x)*.002,-.116,.13)
     m += (grade-m)*w
@@ -73,7 +73,7 @@ def safety(city):
             problems.append('Building on platform '+platform.id)
         if city.tracks.touches(platform.g,1.25):
             problems.append('Rail clearance below 1.25 m at '+platform.id)
-        if min(platform.get('s')-platform.get('start'),platform.get('end')-platform.get('s'))<17.5:
+        if min(platform.get('s')-platform.get('start'),platform.get('end')-platform.get('s'))<17.5-1e-6:
             problems.append('Boarding length below 35 m at '+platform.id)
     if problems:
         raise ValueError('\n'.join(problems))
@@ -146,6 +146,15 @@ def build(limit=None):
     from . import yard
     station=yard.prepare(city)
     yard.forecourts(city)
+    from . import north,koirasaaret,vallila,kansi,pasilansilta,sornainen,sharing
+    koirasaaret.grade(city)
+    north.canals(city)
+    sornainen.prepare(city)
+    vallila.prepare(city)
+    kansi.prepare(city)
+    pasilansilta.prepare(city)
+    from . import rata
+    rata.prepare(city)
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)
@@ -159,8 +168,9 @@ def build(limit=None):
     poles=supports(city,rails)
     info('Adjusted supports',poles)
     stations=[f.p for f in city.platforms]
-    paths=dict(version=VERSION,yard=station,routes={r.key:r.export()for r in city.routes},
-                             bridges=city.land.bridges,platforms=stations,supports=poles,turns=terminal_paths(rails),kaisa=kaisa.structures(),
+    paths=dict(version=VERSION,yard=station,rata=city.rata,pasila=city.pasila,sharing=sharing.compile_routes(city.routes),
+                             routes={r.key:r.export()for r in city.routes},
+                             bridges=city.land.bridges,platforms=stations,supports=poles,turns=north.turns(terminal_paths(rails)),kaisa=kaisa.structures(),
                              crossings=[f.p for f in city.crossings])
     info('Service',service)
     spaces=Space(city)

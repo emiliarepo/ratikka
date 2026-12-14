@@ -1,5 +1,6 @@
 """One horizontal convention throughout the compiler: x east, z south, y up."""
 from dataclasses import dataclass
+import os
 import gzip
 import json
 from pathlib import Path
@@ -11,12 +12,19 @@ from shapely import LineString, Point, Polygon, STRtree, box
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / '.local/sources'
-HEL = CACHE / 'helsinki/normalized'
+# A subset build uses the same geographic IDs. Keep this explicit so that
+# a partially downloaded northern cache cannot silently change the world.
+LINES = tuple(os.environ.get('RATIKKA_LINES', '12,13').split(','))
+if LINES not in (('12',), ('12','13'), ('12','13','11')):
+    raise ValueError('Provide the ordered playable lines 12, 12,13 or 12,13,11')
+NORTH = '13' in LINES
+GEODATA = Path(os.environ.get('RATIKKA_GEODATA', CACHE/'north' if NORTH else CACHE))
+HEL = GEODATA / 'helsinki/normalized'
 OUT = ROOT / 'web/city'
 T = 192
 # This extent fits entirely inside the city's terrain coverage. Tile names specify
 # the multiple of T at the northwest corner. Positions are in metres from ORIGIN.
-X0, Z0, X1, Z1 = -5*T, -14*T, 37*T, 5*T
+X0, Z0, X1, Z1 = (-10*T, -21*T, 37*T, 5*T) if NORTH else (-5*T, -14*T, 37*T, 5*T)
 ORIGIN = np.array([25497000.,6673000.])
 BOUND = box(X0, Z0, X1, Z1)
 GRID = (Z1-Z0+1, X1-X0+1)
@@ -128,7 +136,7 @@ def registry(name):
 
 def osm():
     ways,nodes = [],[]
-    with (CACHE/'osm/features.jsonl').open() as source:
+    with (GEODATA/'osm/features.jsonl').open() as source:
         for record in source:
             ident,tags,positions = json.loads(record)
             if ident[0]=='n':

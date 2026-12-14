@@ -1,6 +1,6 @@
 """Topology tests run offline. Set RATIKKA_POINTWORK_CITY for packed QA."""
 from base64 import b64decode
-from collections import defaultdict
+from collections import Counter, defaultdict
 import gzip
 import json
 import os
@@ -12,8 +12,8 @@ import pytest
 import shapely as sh
 from scipy.spatial import cKDTree
 
-from compiler.geo import Feature, GRID, Layer, ORIGIN, T, X0, Z0, read
-from compiler.pointwork import (Joint, branches, crossings, free_intervals,
+from compiler.geo import Feature, GRID, LINES, Layer, ORIGIN, T, X0, Z0, read
+from compiler.pointwork import (Joint, branches, clear_chords, crossings, free_intervals,
                                 occupation, protect_railheads, sample, shared_tangent, unit)
 
 
@@ -101,15 +101,52 @@ def terrain_gap(grid, xy, y, step):
     return y-ground
 
 
+def test_triangle_peak_between_samples_at_both_lods():
+    land = SimpleNamespace(h=np.zeros((9,9)))
+    land.h[4,4] = 5.
+    xy = np.array([[X0+3.5,Z0+4],[X0+4.5,Z0+4]])
+    clear_chords(land,xy,np.array([4.7,4.7]))
+    assert 4.66 < land.h[4,4] < 4.69
+    assert np.count_nonzero(land.h)==1
+
+
+def expected_contacts():
+    # Original 35 pairs on line 12. Count each switch end separately.
+    pairs = Counter([1115650137,1115650138,1122867283,1144476444,1144476445,
+                     122876630,1242064148,130273713,1307476766,28590358,
+                     327387108,44949455,44949955,44949956,688888643,986960991,986960993])
+    pairs.update([1295830783,1295830784,1354191065,1354191066,1354192350,
+                  1354192351,1463997197,1463997198,987231683]*2)
+    if '13' in LINES:
+        # The two Sompasaari curves and Nihti loop now carry mainline steel.
+        pairs.subtract([1307476766,986960993,987231683,987231683])
+        pairs.update([1030605673,1030605675,1076844397,1076844398,1086391277,
+                      1086391277,1098280661,1098280662,1208085032,1242064148,
+                      22957489,327265016,327265199,327265249,369522522,369522527,
+                      729373321,736859621,830220091,986960991,987231684,987231684])
+    if '11' in LINES:
+        # Two more through curves and the island junction become active.
+        pairs.subtract([1144476444,1144476445,1242064148,1242064148,986960991,986960991])
+        pairs.update([1194422854,1194422854])
+    return Counter({'w'+str(k):2*v for k,v in pairs.items()})
+
+
 @pytest.mark.skipif('RATIKKA_POINTWORK_CITY' not in os.environ,reason='requires rebaked tiles')
-def test_line12_packed_contacts():
+def test_packed_contacts():
     root = Path(os.environ['RATIKKA_POINTWORK_CITY'])
     def unpack(name):
         return json.loads(gzip.decompress((root/(name+'.rc')).read_bytes()))
     meta = read(root/'city.json')
     assert not meta['partial']
     mains = []
-    for route in unpack('paths')['routes'].values():
+    paths = unpack('paths')
+    routes = paths['routes']
+    assert set(routes)=={f'{line}-{i}' for line in LINES for i in (0,1)}
+    hidden = defaultdict(list)
+    for span in paths.get('sharing',{}).get('spans',[]):
+        knots = span['knots']
+        hidden[span['other']].append((knots[0][1],knots[-1][1]))
+    for route in routes.values():
         points = np.array(route['points'])
         q = points[:,[0,2]]
         i = np.arange(len(q))
@@ -130,6 +167,10 @@ def test_line12_packed_contacts():
     # The full bake omits all-water cells under offshore decks.
     grid = np.full(GRID,-160,dtype=np.int16)
     ends = defaultdict(list)
+    upper = Counter()
+    if '13' in LINES:
+        from compiler.crossings import grade
+        deck = next(d for d in paths['crossings'] if d['way']=='w30262108')
     for key in meta['cells']:
         tile = unpack('tiles/'+key)
         x,z = tile['i']*T-X0,tile['k']*T-Z0
@@ -142,25 +183,44 @@ def test_line12_packed_contacts():
             assert np.all(cells==np.array(key.split('_'),int))
             for sign in (-1,1):
                 xy = p[:,[0,2]]+p[:,[4,3]]*[-sign*.534,sign*.534]
+                if '13' in LINES and way in ('w729373321','w1242064148','w986960991'):
+                    run = np.linalg.norm(np.diff(xy,axis=0),axis=1)
+                    rise = np.abs(np.diff(p[:,5 if sign<0 else 6]))
+                    assert np.all(rise <= .05*run+.00002), way
+                if '13' in LINES and way in deck['tramway']:
+                    upper[way] += len(xy)-1
+                    assert np.max(abs(p[:,5 if sign<0 else 6]-grade(deck['axis'],xy)-.035)) < .0001
                 if main.query(xy,distance_upper_bound=13)[0].min()<13:
                     probe(xy,p[:,5 if sign<0 else 6])
                 for i in [0,-1]:
                     ends[tuple(xy[i].round(5))].append((way,p[i,5 if sign<0 else 6]))
+    if '13' in LINES:
+        assert set(upper)=={'w17101260','w28557303'}
     hits = []
+    observed = Counter()
     for xy,records in ends.items():
         assert np.ptp([h for _,h in records])<.001, records
         if len(records)>1:
             continue
         p = sh.Point(xy)
-        g,s,y = mains[tree.nearest(p)]
-        if p.distance(g)>25:
+        if p.distance(mains[tree.nearest(p)][0])>25:
             continue
-        dx = p.distance(g)
-        dy = abs(np.interp(g.project(p),s,y)-records[0][1])
+        candidates = []
+        for index in tree.query(p,predicate='dwithin',distance=.001):
+            g,s,y = mains[index]
+            d = g.project(p)
+            key = list(routes)[index//2]
+            chain = np.interp(d,s,np.linspace(0,routes[key]['length'],len(s)))
+            if any(lo <= chain <= hi for lo,hi in hidden[key]):
+                continue
+            candidates.append((p.distance(g),abs(np.interp(d,s,y)-records[0][1])))
+        assert candidates, (xy,records)
+        dx,dy = min(candidates)
+        observed[records[0][0]] += 1
         assert dx < .001 and dy < .001, (xy,records,dx,dy)
         hits.append((dx,dy))
-    assert len(hits)==70
-    print('Line 12 bonded rail ends',len(hits),'max errors (m)',np.max(hits,axis=0))
+    assert observed == expected_contacts()
+    print(LINES,'bonded rail ends',len(hits),'max errors (m)',np.max(hits,axis=0))
     rows = np.concatenate(samples)
     xy,y = rows[:,:2],rows[:,2]
     near = main.query(xy,distance_upper_bound=12)[0]<12

@@ -83,20 +83,31 @@ export function bodySections(route,s,lengths,flip){
 }
 
 export function dutyRoutes(routes,turns){
-  const turn=turns?.['12-0'],cross=turn?.via
-  if(!cross?.length)throw Error('The city is missing the Yliskylä crossover. Recompile paths.rc.')
-  const out=routes['12-0'],raw=routes[turn.to]
-  const [x,,z]=cross.at(-1)
-  const join=raw.nearest(x,z,0,raw.first+90)
-  // HSL gives two stop markers on different tracks. Use the departing side
-  // for both. Clear the last switch by a half-car, the stopping tolerance
-  // and a metre. Keep the two original platforms in the fixed scene.
-  const first=Math.min(raw.first,join.s-17-6.5-1)
-  if(first<24)throw Error('No safe turnback berth at '+turn.to)
-  const stops=raw.stops.slice()
-  stops[0]={...stops[0],s:first}
-  const back=Object.assign(Object.create(Route.prototype),raw,{stops,first})
-  return {...routes,'12-0':approach(out,back,true,cross),'12-1':approach(back,out,false)}
+  const berths={...routes}
+  for(const [key,route] of Object.entries(routes)){
+    const turn=turns?.[key]
+    if(!routes[turn?.to])throw Error('Missing turn for '+key)
+    if(turn.connector)berths[key]=Object.assign(Object.create(Route.prototype),route,{serviceCount:route.stops.length-1})
+    if(!turn.reverse)continue
+    if(!turn.via?.length)throw Error('Missing crossover for '+key+'. Recompile paths.rc.')
+    const raw=routes[turn.to],[x,,z]=turn.via.at(-1)
+    const join=raw.nearest(x,z,0,raw.first+90)
+    // Allow half a car, stopping tolerance and a metre past the switch.
+    const first=Math.min(raw.first,join.s-17-6.5-1)
+    if(first<24)throw Error('No safe turnback berth at '+turn.to)
+    const stops=raw.stops.slice()
+    stops[0]={...stops[0],s:first}
+    berths[turn.to]=Object.assign(Object.create(Route.prototype),raw,{stops,first})
+  }
+  const result={}
+  for(const [key,incoming] of Object.entries(berths)){
+    const {to,reverse,via}=turns[key]
+    if(!reverse&&incoming.stops.at(-1).code!==berths[to].stops[0].code)
+      throw Error('Missing physical loop from '+key+' to '+to)
+    result[key]=approach(incoming,berths[to],reverse,via)
+    result[key].turn=turns[key]
+  }
+  return result
 }
 
 // Each terminal has one usable departure berth. Pair in chronological order.
@@ -126,12 +137,60 @@ function delay(run,seconds){
   }
 }
 
+// Reserve a shared berth once per visit. A paired arrival and departure
+// occupy one slot. Absorb long layovers on the approach, including the Nihti
+// loop. Keep the public schedule immutable when a following car has to wait.
+function reservePlatforms(table,runs,shared){
+  const events=[],clear=new Map(),queue=new Map(),approach=new Map()
+  // Only release a visit once its incoming departure is final, including
+  // the first leg after a paired terminal visit.
+  function enqueue(run,i){
+    const code=table.routes[run.key].stops[i].code
+    const next=i===run.arrive.length-1?run.next:null
+    let at=run.arrive[i]
+    if(i)at=Math.max(at,run.depart[i-1]+table.charts[run.key].legs[i-1].minimum)
+    if(next&&shared.has(code))at=Math.max(at,next.start-40)
+    // Cars enter each loop in departure order from its single upstream berth.
+    if(i===run.arrive.length-1&&shared.has(code)){
+      at=Math.max(at,(approach.get(code)??0)+1)
+      approach.set(code,at)
+    }
+    events.push({run,i,at,code,next})
+  }
+  for(const run of runs)if(!run.previousId)enqueue(run,0)
+  while(events.length){
+    events.sort((a,b)=>b.at-a.at||b.run.uid.localeCompare(a.run.uid))
+    const {run,i,at,code,next}=events.pop()
+    let arrival=Math.max(at,clear.get(code)??0)
+    if(i===run.arrive.length-1&&shared.has(code))arrival=table.charts[run.key].layover(run,arrival,queue)
+    run.arrive[i]=arrival
+    if(next){
+      next.arrive[0]=arrival
+      next.start=next.depart[0]=run.depart[i]=Math.max(next.start,arrival+25)
+    }else{
+      const dwell=i===0?25:i===run.arrive.length-1?38:14
+      run.depart[i]=Math.max(run.depart[i],arrival+dwell)
+      if(!i)run.start=run.depart[0]
+    }
+    if(shared.has(code))clear.set(code,run.depart[i]+22)
+    if(next)enqueue(next,1)
+    else if(i+1<run.arrive.length)enqueue(run,i+1)
+  }
+}
+
 export class DutyTable extends Timetable{
-  constructor(routes,source,turns=line12Turns){
+  constructor(routes,source,turns){
     super(routes,source)
+    turns??=Object.fromEntries(Object.entries(routes).map(([key,r])=>[key,r.turn??line12Turns[key]]).filter(([,turn])=>turn))
     this.turns=turns
+    const lines=new Map(),shared=new Set()
+    for(const route of Object.values(routes))for(const {code} of route.stops){
+      if(!code)continue
+      if(lines.has(code)&&lines.get(code)!==route.line)shared.add(code)
+      lines.set(code,route.line)
+    }
     for(let day=0;day<7;day++){
-      const runs=Object.values(this.runs).flatMap(week=>week[day]).sort((a,b)=>a.start-b.start)
+      const runs=Object.values(this.runs).flatMap(week=>week[day]).sort((a,b)=>a.start-b.start||a.uid.localeCompare(b.uid))
       const inbound=new Set()
       for(const [from,{to,reverse}] of Object.entries(turns)){
         if(!this.runs[from]||!this.runs[to])continue
@@ -168,6 +227,7 @@ export class DutyTable extends Timetable{
           run.depart[last]=run.next.start
         }else run.depart[last]=arrival+38
       }
+      if(shared.size)reservePlatforms(this,runs,shared)
     }
   }
 

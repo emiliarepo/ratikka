@@ -223,6 +223,9 @@ def resolve(city,props):
         if not result:
             continue
         line,axis,step,footprint,road=result
+        pasila=getattr(city,'pasila_outline',None)
+        if pasila is not None and pasila.intersects(footprint):
+            continue
         x,z=line.centroid.coords[0]
         if not BOUND.contains(line):
             continue

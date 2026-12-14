@@ -1,3 +1,6 @@
+import {createSharing} from '../sharing/index.js'
+import {covered,contactHeight} from '../vallila/index.js'
+import {kansiWires} from '../kansi/index.js'
 import {attachment,buildSupports,contactPoint} from '../contact/index.js'
 import * as T from 'three'
 import {Batch,group,paint,porcelain} from './mesh.js'
@@ -86,25 +89,50 @@ export function createTrack(routes,paths,schedule){
   const blocks=[],furniture=[]
   const fwd=routes['12-0'],other=routes['12-1']
   const reverseNearest=nearestLine(fwd)
+  const sharing=createSharing(paths.sharing)
+  const k=kansiWires(paths)
+  const clearances={
+    covered:p=>covered(p)||k.covered(p),height:p=>Math.min(contactHeight(p),k.contactHeight(p))
+  }
+  const joins=new Map()
+  for(const {other,knots} of paths.sharing?.spans??[]){
+    if(!joins.has(other))joins.set(other,new Set())
+    const stations=joins.get(other)
+    stations.add(knots[0][1])
+    stations.add(knots.at(-1)[1])
+  }
   function block(mesh,layer,p,range){
     if(!mesh)return
     layer.add(mesh)
     blocks.push({mesh,x:p.x,z:p.z,range})
   }
-  for(const route of [fwd,other]){
+  for(const route of Object.values(routes)){
     const outbound=route===fwd
+    const breaks=[...(joins.get(route.key)??[])].sort((a,b)=>a-b)
+    const draws=p=>sharing.owner(route.key,p)
+    let cut=0
     const n=route.points.length-1
     for(let start=0;start<n;start+=185){
       const end=Math.min(n,start+185),steel=new Batch(),lines=new Batch()
       const mid=route.pose((start+end)*.5*route.step)
       let a=route.pose(start*route.step)
       for(let j=start+1;j<=end;++j){
-        const b=route.pose(j*route.step)
-        if(outbound || (reverseNearest(a)?.distance??2)>.15)pair(steel,a,b)
+        const to=j*route.step
+        let from=to-route.step
+        while(cut<breaks.length&&breaks[cut]<to){
+          const s=breaks[cut++]
+          if(s<=from+1e-6)continue
+          const next=route.pose(s)
+          if(draws((from+s)/2))pair(steel,a,next)
+          from=s
+          a=next
+        }
+        const b=route.pose(to)
+        if(draws((from+to)/2)&&(route!==other||(reverseNearest(a)?.distance??2)>.15))pair(steel,a,b)
         a=b
       }
       const step=5
-      for(let j=start;j<end;j+=step){
+      if(!paths.contactNetwork)for(let j=start;j<end;j+=step){
         const k=Math.min(end,j+step)
         const a=route.pose(j*route.step),b=route.pose(k*route.step)
         if(!outbound && (reverseNearest(a)?.distance??2)<.002 && (reverseNearest(b)?.distance??2)<.002)continue
@@ -132,7 +160,7 @@ export function createTrack(routes,paths,schedule){
     const [x,,z]=via[0]
     block(lines.mesh(wireFinish,'turnback contact'),wireLayer,{x,z},472)
   }
-  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps)
+  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances)
 
   for(const d of paths.platforms){
     const r=routes[d.track],p=r.pose(d.s)
@@ -141,10 +169,12 @@ export function createTrack(routes,paths,schedule){
     const base=platformMesh(d)
     block(base,stops,p,550)
     const origin=r.pose(d.s,d.side*1.35)
+    const services=schedule.platforms?.get(d.code)??[]
+    const lines=[...new Set(services.map(({key})=>routes[key].line))].sort((a,b)=>Number(a)-Number(b))
     const target=r.destination
     const fixture=createStop({
       name:d.name,nameSV:stop.name_sv,code:d.code,platform:stop.platform,side:d.side,
-      width:d.width,line:'12',destination:target,destinationSV:r.destinationSV
+      width:d.width,line:lines.join(' ')||r.line,destination:target,destinationSV:r.destinationSV
     })
     fixture.group.position.set(origin.x,origin.y+.27,origin.z)
     fixture.group.rotation.y+=-origin.bearing
@@ -161,9 +191,11 @@ export function createTrack(routes,paths,schedule){
       fixture.group.visible=visible
       if(!visible)continue
       const localTime=ctx.clock??ctx.time
-      const departures=schedule.next(d.track,index,localTime).map(r=>({line:'12',destination:target,minutes:r.minutes}))
+      const departures=schedule.nextAt(d.code,localTime,3,d.track).map(r=>({
+        line:r.line,destination:r.destination,destinationSV:routes[r.key].destinationSV,minutes:r.minutes
+      }))
       fixture.update({time:localTime,night:ctx.night,departures,clock:clock(localTime)})
     }
   }
-  return {railLayer,wireLayer,stops,blocks,furniture,poleMap,update}
+  return {railLayer,wireLayer,stops,blocks,furniture,poleMap,update,clearances}
 }

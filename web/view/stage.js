@@ -1,3 +1,4 @@
+import {createSharing} from '../sharing/index.js'
 import {createMarine} from '../marine/index.js'
 import {createHetki} from '../hetki/index.js'
 import {createOptics} from '../optics/index.js'
@@ -41,6 +42,7 @@ export async function makeStage(canvas,settings,progress){
   const boats=meta.extras?.includes('marine.rc')?await file('marine.rc'):undefined
   paths.bridges=fitBridges(paths.bridges,paths.routes)
   const rails=routesFrom(paths),routes=dutyRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns)
+  table.sharing=createSharing(paths.sharing)
   progress(.26)
   await nextPaint()
   const sky=createSky(scene,display)
@@ -138,7 +140,7 @@ export async function makeStage(canvas,settings,progress){
       if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number)fleet.setRoute(game.key,game.number)
     }
     time+=step*game.rate
-    ctx={time,hour:mod(game.clock/3600,24),clock:game.clock,walker:game.walker,season:menu?'summer':settings.season,
+    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:game.walker,season:menu?'summer':settings.season,
       weather:menu?'clouds':settings.weather,wind:settings.weather==='rain'?.86:.47,night:sky.u.night.value}
     if(lens.bird?.sunset)Object.assign(ctx,{hour:21.51,season:'summer',weather:'clouds'})
     // Place the eye before the environment, then submit actors with current light.

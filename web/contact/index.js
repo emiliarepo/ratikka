@@ -5,10 +5,11 @@ const iron=0x323535,pole=0x546365,collar=0x87908c,glow=0xffe6ba
 const level=([x,,z],y)=>[x,y,z]
 
 // The common terminal track and the turnback use centred contact.
-export function contactPoint(route,i){
+export function contactPoint(route,i,clearances){
   const s=i*route.step
   const wave=Math.min(1,Math.max(0,(Math.min(s,route.length-s)-115)/30))*.135*Math.sin(i*.085)
-  return xyz(route.pose(s),wave,5.5)
+  const p=route.pose(s)
+  return xyz(p,wave,clearances?.height(p)??5.5)
 }
 
 export function attachment(route,s){
@@ -66,7 +67,8 @@ function suspension(m,lamps,pose,contacts,bases,median){
   }
 }
 
-export function buildSupports(routes,records,block,layer,finish,lights){
+export function buildSupports(routes,records,block,layer,finish,lights,network,clearances){
+  const point=network&&networkWires(routes,network,block,layer,finish,clearances)
   const fwd=routes['12-0'],back=routes['12-1'],poleMap=[]
   // Older RC files still load with running wire. Re-bake for audited supports.
   for(let i=0;i<records?.length;){
@@ -78,13 +80,93 @@ export function buildSupports(routes,records,block,layer,finish,lights){
     for(const {s,reverse,bases,median} of rows){
       const pose=s==null?back.pose(reverse):fwd.pose(s)
       const points=[]
-      if(s!=null)points.push(attachment(fwd,s))
-      if(reverse!=null)points.push(attachment(back,reverse))
+      if(s!=null)points.push(point?point(fwd.key,s):attachment(fwd,s))
+      if(reverse!=null){
+        const q=point?point(back.key,reverse):attachment(back,reverse)
+        if(!point||!points.length||Math.hypot(points[0][0]-q[0],points[0][2]-q[2])>.25)points.push(q)
+      }
       suspension(m,lamps,pose,points,bases,median)
       poleMap.push(...bases)
     }
     block(m.mesh(finish,'traction poles',true),layer,mid,735)
     block(lamps.mesh(lights,'pole lights'),layer,mid,580)
   }
+  if(network){
+    // Group by physical position. A shared section may skip several kilometres.
+    for(let i=0;i<network.rows.length;){
+      const m=new Batch(),lamps=new Batch()
+      const poseOf=({contacts:[[key,s]]})=>routes[key].pose(s)
+      const mid=poseOf(network.rows[i])
+      while(i<network.rows.length){
+        const row=network.rows[i],pose=poseOf(row)
+        if(Math.hypot(pose.x-mid.x,pose.z-mid.z)>150)break
+        if(clearances?.covered(pose)){i++;continue}
+        const contacts=row.contacts.map(([key,s])=>point(key,s))
+        suspension(m,lamps,pose,contacts,row.bases,row.median)
+        poleMap.push(...row.bases)
+        i++
+      }
+      block(m.mesh(finish,'traction poles',true),layer,mid,735)
+      block(lamps.mesh(lights,'pole lights'),layer,mid,580)
+    }
+  }
   return poleMap
+}
+
+// The compiler stores distances, including fractional joins and reversed runs.
+// Snap a branch to the owner's rendered chord, including its lateral stagger.
+export function networkWires(routes,network,block,layer,finish,clearances){
+  const curves=new Map()
+  function point(key,s){
+    for(const [a,b,owner,c,d] of network.shared[key]){
+      if(a<=s&&s<=b)return point(owner,c+(s-a)/(b-a)*(d-c))
+    }
+    const curve=curves.get(key)
+    let lo=0,hi=curve.length-1
+    while(hi-lo>1){
+      const mid=(lo+hi)>>1
+      if(curve[mid].s<=s)lo=mid
+      else hi=mid
+    }
+    const a=curve[lo],b=curve[hi]
+    return lerp3(a.p,b.p,(s-a.s)/(b.s-a.s))
+  }
+  for(const key of ['12-0','12-1','13-0','13-1','11-0','11-1']){
+    const runs=network.shared[key]
+    if(!runs)continue
+    const route=routes[key],n=route.points.length-1
+    const curve=[]
+    curves.set(key,curve)
+    const edges=new Map()
+    for(const [a,b,owner,c,d] of runs){
+      edges.set(Math.round(a/route.step),point(owner,c))
+      edges.set(Math.round(b/route.step),point(owner,d))
+    }
+    const indices=new Set([n,...edges.keys()])
+    for(let i=0;i<n;i+=5)indices.add(i)
+    let lines=new Batch(),start=0
+    for(const i of [...indices].sort((a,b)=>a-b)){
+      const s=i*route.step,p=edges.get(i)??contactPoint(route,i,clearances)
+      const prev=curve.at(-1)
+      curve.push({s,p,i})
+      if(!prev)continue
+      const mid=(s+prev.s)/2
+      if(!runs.some(([a,b])=>a<=mid&&mid<=b)){
+        lines.wire(prev.p,p,.016,0x393d3b)
+        const messenger=key==='12-0'?prev.i>1590:key==='12-1'?prev.i<4900:true
+        if(messenger&&!clearances?.covered(route.pose(s))&&!clearances?.covered(route.pose(prev.s))){
+          const high=([x,y,z],j)=>[x,y+.39+.16*Math.cos(j/37*Math.PI*2),z]
+          const u=high(prev.p,prev.i)
+          lines.wire(u,high(p,i),.012,iron)
+          if(prev.i%10===0)lines.beam(prev.p,u,.016,.016,pole)
+        }
+      }
+      if(i-start>=185||i===n){
+        block(lines.mesh(finish,'contact wire'),layer,route.pose((start+i)*route.step/2),472)
+        lines=new Batch()
+        start=i
+      }
+    }
+  }
+  return point
 }

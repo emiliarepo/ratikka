@@ -1,4 +1,4 @@
-"""Continuous line 12 replay through the integrated game."""
+"""Continuous route replay through the integrated game."""
 import argparse
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
@@ -190,6 +190,7 @@ def main():
     parser.add_argument('--quality', type=int, choices=range(3), default=1)
     parser.add_argument('--speed', type=float, default=15, help='Metres per wall second (default 15)')
     parser.add_argument('--distance', type=float, help='Limit metres from first stop')
+    parser.add_argument('--line', default='12',help='Line number in the active city')
     parser.add_argument('--direction', choices=['0','1','both'], default='both')
     parser.add_argument('--views', help='Equal distance bands from '+','.join(VIEWS),
                         default='cab,chase,exterior,saloon,cab,chase,exterior,saloon')
@@ -206,7 +207,7 @@ def main():
     routes = []
     with serve(ROOT/'web') as base, chromium() as browser:
         for direction in ('01' if opts.direction == 'both' else opts.direction):
-            key = '12-'+direction
+            key = opts.line+'-'+direction
             errors = []
             page, gpu = launch(browser, base, key, opts.quality, views[0], errors)
             args = dict(speed=opts.speed, distance=opts.distance, views=views)

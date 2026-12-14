@@ -1,5 +1,6 @@
 """Rebuild RATIKKA locally from attributable sources. All outputs stay outside Git."""
 import argparse
+import os
 import json
 from pathlib import Path
 import shutil
@@ -28,6 +29,8 @@ def inputs(args):
     python('-m', 'compiler.leikkaus')
     python('sources/rails/extract.py')
     python('sources/rails/match.py')
+    if '13' in os.environ.get('RATIKKA_LINES','12,13').split(','):
+        python('sources/north/build.py','all')
     python('sources/rails/test_match.py')
 
 

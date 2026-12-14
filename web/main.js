@@ -223,7 +223,7 @@ class Player{
     const g=this.game
     if(g.mode==='ride'){
       const nearest=g.route.stops.reduce((best,p,i)=>Math.abs(p.s-g.train.s)<Math.abs(g.route.stops[best].s-g.train.s)?i:best,0)
-      const idx=clamp(nearest,0,g.route.stops.length-2)
+      const idx=clamp(nearest,0,g.route.serviceCount-2)
       const entry=this.stage.table.ride(g.key,idx,t)
       g.clock=entry.time
       g.follow(entry,g.view)
@@ -314,7 +314,7 @@ class Player{
       if(g.atEnd&&!g.train.open&&g.train.doors===0&&g.turnBack()){
         this.input.clear()
         s.lens.choose(g,'cab')
-        tell('12 · '+g.route.destination)
+        tell(g.route.line+' · '+g.route.destination)
         this.save()
       }else if(g.train.reverse()){
         this.input.clear()
@@ -344,7 +344,7 @@ class Player{
         if(!g.turnBack())return tell('Stop at the terminus to change direction.')
         this.input.clear()
         s.lens.choose(g,'cab')
-        tell('12 · '+g.route.destination)
+        tell(g.route.line+' · '+g.route.destination)
         this.save()
       }else this.start({mode:g.mode,key:other(g.key),index:0,time:g.clock,number:g.number})
     }

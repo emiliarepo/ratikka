@@ -16,7 +16,11 @@ export class Route {
     Object.assign(this,data)
     this.key=key
     this.step=this.length/(this.points.length-1)
-    this.bridgeRanges=bridges.map(b=>({...b,a:key==='12-0'?b.s0:b.r0,b:key==='12-0'?b.s1:b.r1})).sort((a,b)=>a.a-b.a)
+    this.serviceCount=data.serviceCount??this.stops.length
+    this.bridgeRanges=bridges.flatMap(bridge=>{
+      const [a,b]=bridge.ranges?.[key]??(key==='12-0'?[bridge.s0,bridge.s1]:key==='12-1'?[bridge.r0,bridge.r1]:[])
+      return Number.isFinite(a)&&Number.isFinite(b)?[{...bridge,a,b}]:[]
+    }).sort((a,b)=>a.a-b.a)
     this.bearings=new Float64Array(this.points.length)
     this.grades=new Float64Array(this.points.length)
     this.curves=new Float64Array(this.points.length)
@@ -98,5 +102,5 @@ export class Route {
 
 export function routesFrom(data){
   if(data.version!==1)throw Error('Unsupported city path version')
-  return Object.fromEntries(Object.entries(data.routes).map(([k,r])=>[k,new Route(k,r,data.bridges)]))
+  return Object.fromEntries(Object.entries(data.routes).map(([k,r])=>[k,new Route(k,data.turns?.[k]?.connector?{...r,serviceCount:r.stops.length-1}:r,data.bridges)]))
 }
