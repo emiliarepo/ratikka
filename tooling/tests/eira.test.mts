@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Group,Raycaster,Triangle,Vector3} from 'three'
+import {Box3,BufferAttribute,BufferGeometry,Group,Mesh,MeshLambertMaterial,MeshPhongMaterial,Raycaster,Triangle,Vector3} from 'three'
 import {createEira,groundPlan,replacedIds,blocks} from '../web/landmarks/eira/index.js'
-import {occupied,sweep} from '../web/core/walls.js'
+import {occupied,sweep,type WallTile} from '../web/core/walls.js'
 
 test('Eira occupies one registered site and keeps the measured turret height',()=>{
   assert.deepEqual(replacedIds,['b744793'])
@@ -14,13 +14,14 @@ test('Eira occupies one registered site and keeps the measured turret height',()
   for(const [x,z,minY] of [[-230.34,1336.19,28.8],[-221.98,1330.23,19],[-242.6,1358.83,18.6],
     [-232.5,1343,18.6],[-250.65,1335.23,24.5],[-236,1325.8,21.3]]){
     ray.ray.origin.set(x,40,z)
-    assert.ok(ray.intersectObject(model.group)[0]?.point.y>minY,[x,z].join(','))
+    const hit=ray.intersectObject(model.group)[0]
+    assert.ok(hit && hit.point.y>minY,[x,z].join(','))
   }
   model.dispose()
 })
 
 test('Eira footprint and gate walls leave the two footways and alley clear',()=>{
-  const tile={walls:[[replacedIds[0],groundPlan]]}
+  const tile:WallTile={walls:[[replacedIds[0],groundPlan]]}
   for(const [a,b] of [[[-247,1322],[-216,1319.32]],[[-254.9,1327],[-246.56,1362]],[[-220.51,1322],[-216.8,1338]]]){
     for(const dir of [-1,1])for(const hz of [15,60]){
       const [x,z]=dir===1?a:b,[u,v]=dir===1?b:a
@@ -50,23 +51,28 @@ test('Eira uses four indexed batches, independent lit panes and releases every r
   const meshes=model.group.children
   assert.equal(meshes.length,4)
   let count=0,disposed=0
-  for(const [i,{geometry:g,material:m}] of meshes.entries()){
+  for(const [i,child] of meshes.entries()){
+    const {geometry:g,material:m}=part(child)
+    const {geometry:comparison}=part(replay.group.children[i])
     for(const [key,attr] of Object.entries(g.attributes)){
-      assert.ok(attr.array.every(Number.isFinite))
-      assert.deepEqual(attr.array,replay.group.children[i].geometry.attributes[key].array)
+      assert.ok(attr instanceof BufferAttribute && attr.array.every(Number.isFinite))
+      assert.deepEqual(attr.array,comparison.attributes[key].array)
     }
-    assert.ok(!m.map && g.index.array.every(v=>v<g.attributes.position.count))
+    const position=g.attributes.position
+    assert.ok(position instanceof BufferAttribute && g.index)
+    assert.ok(!m.map && g.index.array.every(v=>v<position.count))
     const t=new Triangle()
     for(let j=0;j<g.index.count;j+=3){
-      t.setFromAttributeAndIndices(g.attributes.position,...g.index.array.subarray(j,j+3))
+      t.setFromAttributeAndIndices(position,g.index.array[j],g.index.array[j+1],g.index.array[j+2])
       assert.ok(t.getArea()>1e-7)
     }
     count+=g.index.count/3
-    for(const resource of [g,m])resource.addEventListener('dispose',()=>disposed++)
+    g.addEventListener('dispose',()=>disposed++)
+    m.addEventListener('dispose',()=>disposed++)
   }
   assert.ok(count<18000)
-  const rooms=model.group.getObjectByName('Osastot').material
-  const glass=model.group.getObjectByName('Ikkunat').material
+  const rooms=part(model.group.getObjectByName('Osastot')).material
+  const glass=part(model.group.getObjectByName('Ikkunat')).material
   const day=glass.emissive.clone()
   model.update(.5)
   const dusk=rooms.emissiveIntensity
@@ -81,3 +87,10 @@ test('Eira uses four indexed batches, independent lit panes and releases every r
   assert.equal(model.group.parent,null)
   replay.dispose()
 })
+
+function part(input:unknown){
+  assert.ok(input instanceof Mesh)
+  const geometry:unknown=input.geometry,material:unknown=input.material
+  assert.ok(geometry instanceof BufferGeometry && (material instanceof MeshLambertMaterial||material instanceof MeshPhongMaterial))
+  return {geometry,material}
+}

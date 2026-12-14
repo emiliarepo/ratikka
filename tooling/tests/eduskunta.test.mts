@@ -2,18 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Box3,Group,Raycaster,Vector3} from 'three'
+import {Box3,BufferAttribute,BufferGeometry,Group,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
 import {Ground,hydrate,localSurface} from '../web/core/spatial.js'
 import {createEduskunta,eduskuntaSurface,replacedIds} from '../web/landmarks/eduskunta/index.js'
 
 const angle=Math.atan2(.955,-.296),sin=Math.sin(angle),cos=Math.cos(angle)
-function point(u,v){
+function point(u:number,v:number){
   return {x:-694.53+u*cos+v*sin,z:-308.17-u*sin+v*cos,y:12.32,blocked:false}
 }
-function near(a,b,epsilon=1e-4){
+function near(a:number,b:number,epsilon=1e-4){
   assert.ok(Math.abs(a-b)<epsilon,`${a} vs ${b}`)
 }
-function cast(root,position,direction){
+function cast(root:Group,position:[number,number,number],direction:[number,number,number]){
   const origin=root.localToWorld(new Vector3(...position))
   const ray=new Raycaster(origin,new Vector3(...direction).transformDirection(root.matrixWorld))
   const hit=ray.intersectObject(root)[0]
@@ -31,16 +31,20 @@ test('one surveyed register building, bounded topology, day/night lights and ful
     const size=new Box3()
     let triangles=0,bytes=0,cleaned=0
     assert.equal(model.group.children.length,3)
-    const seen=new Set()
-    for(const {geometry:g,material} of model.group.children){
+    const seen=new Set<string>()
+    for(const mesh of model.group.children){
+      const {geometry:g,material}=part(mesh)
+      assert.ok(g.index)
       const p=g.attributes.position
+      assert.ok(p instanceof BufferAttribute)
       for(const attr of Object.values(g.attributes)){
-        assert.ok(attr.array.every(Number.isFinite))
+        assert.ok(attr instanceof BufferAttribute && attr.array.every(Number.isFinite))
         bytes+=attr.array.byteLength
       }
       bytes+=g.index.array.byteLength
       assert.ok(g.index.array.every(v=>v<p.count))
       g.computeBoundingBox()
+      assert.ok(g.boundingBox)
       size.union(g.boundingBox)
       triangles+=g.index.count/3
       if(quality<=1){
@@ -66,7 +70,7 @@ test('one surveyed register building, bounded topology, day/night lights and ful
     assert.ok(triangles<(quality?34000:13000)&&bytes<3000000,`${quality}, ${triangles} faces, ${bytes} bytes`)
     if(quality>1)assert.equal(triangles,count)
     count=triangles
-    const light=()=>Math.max(...model.group.children.map(o=>o.material.emissive.r))
+    const light=()=>Math.max(...model.group.children.map(o=>part(o).material.emissive.r))
     model.update(1,3600)
     const night=light()
     model.update(0,43200)
@@ -82,7 +86,7 @@ test('fourteen round shafts with clear bays and an unbroken granite skyline in b
   for(const q of [0,1]){
     const {group,dispose}=createEduskunta(q)
     group.updateMatrixWorld()
-    const front=(x,y)=>cast(group,[x,y,5],[0,0,-1]).z
+    const front=(x:number,y:number)=>cast(group,[x,y,5],[0,0,-1]).z
     for(let i=0;i<14;i++){
       const x=(i-6.5)*3.52
       near(front(x,25),-.28,.06)
@@ -145,13 +149,13 @@ test('handrails and open edges stop a walker without obstructing the landings or
 
 const tile=new URL('../web/city/tiles/-4_-2.rc',import.meta.url)
 test('city terrain, walls and 15 and 60 Hz walks from Mannerheimintie and back',{skip:!existsSync(tile)},()=>{
-  const t=hydrate(JSON.parse(gunzipSync(readFileSync(tile))))
+  const t=hydrate(JSON.parse(gunzipSync(readFileSync(tile)).toString()))
   assert.equal(t.buildings.find(b=>b.id==='b739664')?.ratu,2736)
   const ground=new Ground({cells:[t.key],sea:.2,materials:Array(256).fill('stone')},{bridges:[],platforms:[]})
   ground.tiles.set(t.key,t)
   const surface=ground.surface.bind(ground)
   ground.surface=(...args)=>eduskuntaSurface(surface(...args))
-  const start=(u,v)=>{
+  const start=(u:number,v:number)=>{
     const {x,z}=point(u,v)
     const p=ground.surface(x,z)
     assert.equal(p.blocked,false)
@@ -166,7 +170,11 @@ test('city terrain, walls and 15 and 60 Hz walks from Mannerheimintie and back',
     for(let i=0;i<n;i++)assert.ok(ground.move(p,sin*step,cos*step),`down ${hz} ${u} ${i}`)
     near(p.y,start(u,20.7).y)
   }
-  const path=t.paths.find(([id])=>String(id)==='17780462')[1]
+  assert.ok(Array.isArray(t.paths))
+  const paths:unknown[]=t.paths
+  const pathRecord=paths.find(entry=>Array.isArray(entry)&&String(entry[0])==='17780462')
+  assert.ok(Array.isArray(pathRecord) && Array.isArray(pathRecord[1]) && pathRecord[1].every(point3))
+  const path:[number,number,number][]=pathRecord[1]
   const walker=ground.surface(path[0][0],path[0][2])
   for(const [x,,z] of path){
     assert.deepEqual(ground.surface(x,z),surface(x,z))
@@ -188,3 +196,13 @@ test('city terrain, walls and 15 and 60 Hz walks from Mannerheimintie and back',
     if(!p.blocked)assert.ok(p.y>localSurface(t,x,z).y+.04,`terrain through stair at ${u}, ${v}`)
   }
 })
+
+function part(input:unknown){
+  assert.ok(input instanceof Mesh)
+  const geometry:unknown=input.geometry,material:unknown=input.material
+  assert.ok(geometry instanceof BufferGeometry && material instanceof MeshLambertMaterial)
+  return {geometry,material}
+}
+function point3(input:unknown):input is [number,number,number]{
+  return Array.isArray(input) && typeof input[0]==='number' && typeof input[1]==='number' && typeof input[2]==='number'
+}

@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {Raycaster,Vector3} from 'three'
+import {BufferAttribute,BufferGeometry,InterleavedBufferAttribute,Mesh,Raycaster,Vector3} from 'three'
 import {elevation} from '../web/core/spatial.js'
 import {createOlympia,replacedIds} from '../web/landmarks/olympia/index.js'
 import {columns,world,local,outline,tubs} from '../web/landmarks/olympia/site.js'
 
-const check=(model,u,v,y=8.7)=>model.blocks(...world(u,v),y)
-const eye=(u,v)=>{const [x,z]=world(u,v);return {position:{x,z}}}
+const check=(model:ReturnType<typeof createOlympia>,u:number,v:number,y=8.7)=>model.blocks(...world(u,v),y)
+const eye=(u:number,v:number)=>{const [x,z]=world(u,v);return {position:{x,z}}}
 
 test('Olympia replaces only M1, preserves the open NW recess and upper walk',()=>{
   assert.deepEqual(replacedIds,['b740267'])
@@ -43,17 +43,20 @@ test('Independent near detail, finite packed meshes and stable disposal',()=>{
     assert.equal(m.group.children.length,4)
     let disposed=0,triangles=0,bytes=0
     for(const obj of m.group.children){
-      const g=obj.geometry
+      const g=geometry(obj)
+      assert.ok(g.index)
+      const position=g.attributes.position
+      assert.ok(position instanceof BufferAttribute)
       g.addEventListener('dispose',()=>disposed++)
       const buffers=new Set([g.index.array])
       for(const attr of Object.values(g.attributes)){
-        assert.ok(attr.array.every(Number.isFinite))
-        assert.equal(attr.count,g.attributes.position.count)
+        assert.ok((attr instanceof BufferAttribute||attr instanceof InterleavedBufferAttribute) && attr.array.every(Number.isFinite))
+        assert.equal(attr.count,position.count)
         buffers.add(attr.array)
       }
       bytes+=[...buffers].reduce((n,a)=>n+a.byteLength,0)
       triangles+=g.index.count/3
-      assert.ok(g.index.array.every(i=>i<g.attributes.position.count))
+      assert.ok(g.index.array.every(i=>i<position.count))
     }
     assert.ok(bytes<550000 && triangles<7500)
     m.update({night:.2},eye(40,300))
@@ -61,7 +64,8 @@ test('Independent near detail, finite packed meshes and stable disposal',()=>{
     m.update({night:0},eye(40,550))
     const distant=m.group.children.filter(o=>o.visible)
     assert.equal(distant.length,1)
-    assert.ok(distant[0].geometry.index.count/3<500)
+    const index=geometry(distant[0]).index
+    assert.ok(index && index.count/3<500)
     m.update({night:0},eye(40,3600))
     assert.ok(!m.group.visible)
     m.dispose()
@@ -72,25 +76,35 @@ test('Independent near detail, finite packed meshes and stable disposal',()=>{
 
 const source=new URL('../.local/captures/olympia/sample.json',import.meta.url)
 test('2/3 clearance on both sides, canopy headroom and mapped approaches',{skip:!existsSync(source)},()=>{
-  const data=JSON.parse(readFileSync(source,'utf8'))
-  const ground=(x,z)=>elevation(data.h,x-data.x,z-data.z,data.n+1)
+  const data:unknown=JSON.parse(readFileSync(source,'utf8'))
+  assert.ok(record(data) && record(data.paths) && record(data.walks))
+  const {h,x,z,n}=data
+  assert.ok(numbers(h) && typeof x==='number' && typeof z==='number' && typeof n==='number')
+  const ground=(a:number,b:number)=>elevation(h,a-x,b-z,n+1)
   const model=createOlympia()
   model.group.updateMatrixWorld()
   const ray=new Raycaster(new Vector3(),new Vector3(0,1,0))
-  function above(x,z,y){
+  function above(x:number,z:number,y:number){
     ray.ray.origin.set(x,y+.01,z)
     return ray.intersectObject(model.group)[0]?.distance??Infinity
   }
   let checks=0,walk=0,lowest=Infinity,minDistance=Infinity
-  for(const {samples} of Object.values(data.paths)){
-    for(const [x,y,z,tx,tz] of samples)for(const d of [-1.86,0,1.86]){
+  for(const route of Object.values(data.paths)){
+    assert.ok(record(route) && Array.isArray(route.samples))
+    const samples:unknown[]=route.samples
+    for(const entry of samples){
+      assert.ok(numbers(entry) && entry.length>=5)
+      const [x,y,z,tx,tz]=entry
+      for(const d of [-1.86,0,1.86]){
       const a=x-tz*d,b=z+tx*d
       assert.ok(!model.blocks(a,b,y)&&above(a,b,y)>6.5)
       minDistance=Math.min(minDistance,Math.hypot(a-697,b-1025))
       checks++
+      }
     }
   }
   for(const [key,path] of Object.entries(data.walks)){
+    assert.ok(Array.isArray(path) && path.every(point),key)
     for(let i=1;i<path.length;i++){
       const [x,z]=path[i-1],[a,b]=path[i],n=Math.ceil(Math.hypot(a-x,b-z)*10)
       for(let j=0;j<=n;j++){
@@ -116,3 +130,19 @@ test('2/3 clearance on both sides, canopy headroom and mapped approaches',{skip:
   console.log({checks,walk,lowest,minDistance})
   model.dispose()
 })
+
+function geometry(input:unknown){
+  assert.ok(input instanceof Mesh)
+  const geometry:unknown=input.geometry
+  assert.ok(geometry instanceof BufferGeometry)
+  return geometry
+}
+function record(input:unknown):input is Record<string,unknown>{
+  return !!input && typeof input==='object' && !Array.isArray(input)
+}
+function numbers(input:unknown):input is number[]{
+  return Array.isArray(input) && input.every((n:unknown)=>typeof n==='number' && Number.isFinite(n))
+}
+function point(input:unknown):input is [number,number]{
+  return numbers(input) && input.length>=2
+}
