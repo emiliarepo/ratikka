@@ -5,7 +5,7 @@ from scipy.interpolate import PchipInterpolator
 
 from .geo import Feature, Layer, T
 from .landings import Patch, ease
-from .layout import ASPHALT_CYCLE, GRASS, GRAVEL, SETT, STONE
+from .layout import ASPHALT_CYCLE, CURB, GRASS, GRAVEL, SETT, SHRUB, STONE
 from .sornainen import BASIS, ORIGIN, frame, world
 
 # Lower and upper landings of w17366344 and w37624660, either side
@@ -49,6 +49,9 @@ UPPER = {
     's65208','s65209','s65210','s65211','s65212','s65213','s65214',
     's614566','s614568','s614570','s614572','s614593','s614595','s614597',
     's614607','s614611','s614617','s614623','s614627','s614629',
+    # These short footways join the overhead w343475043/w1023356145
+    # cycle tracks and leave isolated paving discs under the bridge.
+    'w1446665254','w1446665255',
     'w32788212','w343853423','w349747645','w442600527','w593108314','w724673757',
 }
 
@@ -115,13 +118,25 @@ def terrain(land, road):
 
     # From the shared east plaza to the cross street. Follow the measured
     # lower grade through the cycle ramp toe. Preserve the dry/wet lattice.
-    p,u,v = window(land,(209,-50,342,75))
+    p,u,v = window(land,(152,-78,342,78))
     street = 3.83+.006*(v+4.75)-.85*ease((v-23)/37)
     target = 3.15-.002*v
     target += (street-target)*ease((u-226)/48)
     # Blend back to the bank beyond the sidewalks, not down their length.
     margin = np.minimum.reduce([v+27,39-v,300+.31*v-u])
     p.blend(target,ease((margin+21)/21)*ease((u-215)/6))
+    # The upper return leaks through the north windows at (209,-30)
+    # and through the south cycle bend at (200,45). Fade behind the
+    # glass and carry the street crossfall over both public approaches.
+    north = np.minimum.reduce([u-201,248-u,v+65,-24-v])
+    plaza = 3.15-.002*v-.19*ease((u-213)/32)
+    p.blend(target+(plaza-target)*ease((-v-25)/27),ease((north+10)/10))
+    # Rise from the south apron to Arielinkatu. Preserve the joint at
+    # v=38 and the surveyed street elevations past the footway.
+    south = np.minimum.reduce([u-166,262-u,v-35,65-v])
+    road_edge = 3.98-.007*(u-220)
+    p.blend(target+(road_edge-target)*ease((v-38)/29)*ease((u-165)/43),
+            ease((south+10)/10))
     # On Kulosaari the rising bank reaches the underside before the seam.
     p,u,v = window(land,(548,-14,600,45))
     margin = np.minimum.reduce([u-562,580-u,v+6,34-v])
@@ -246,6 +261,10 @@ def surfaces(city):
     def patch(name,g,mat,priority):
         return Feature(name,g,dict(material=mat,path=mat in (STONE,ASPHALT_CYCLE),
                                    priority=priority))
+
+    def polygon(points):
+        return sh.Polygon(world(points))
+
     # The lower cycle ramp flares into the bridge toe.
     yield patch('junatie-entry',frame(285,-7.1,293,-2.3),ASPHALT_CYCLE,15)
     # Infill the narrow gap between the two recorded lawn polygons.
@@ -254,12 +273,54 @@ def surfaces(city):
     yield patch('s595586-bank',lawn,GRASS,3)
     yield patch('junatie-west',frame(-56,-9,-20,39),SETT,6)
     yield patch('junatie-return',frame(-55,35,-24,41),STONE,7)
-    yield patch('junatie-east',frame(199,-6,257,35),GRAVEL,4)
-    yield patch('junatie-plaza',frame(202,-8,232,37),SETT,6)
-    yield patch('junatie-apron',frame(221,32,260,36),STONE,6)
+    yield patch('junatie-east',polygon([(199,-22),(258,-22),(278,33),(199,35)]),GRAVEL,4)
+    yield patch('junatie-plaza',frame(202,-8,232,34),SETT,6)
+    yield patch('junatie-apron',polygon([(207,33),(278,30),(280,34),(207,37)]),STONE,6)
     for key in ('w792635992','w835038221','w792635991','w989352626'):
         way = city.ways.by_id[key]
         yield patch(key+'-under',way.g.buffer(1.63),ASPHALT_CYCLE,16)
+
+    # North square. The YLRE openings include two tree grates and the
+    # cycle stands. Bed the latter in setts below the surveyed surfaces.
+    square = city.streets.by_id['s468081']
+    yield patch('s468081-bays',sh.Polygon(square.g.exterior),SETT,5)
+    yield patch('s468081-return',polygon([(204,-68.5),(211,-68.5),(211,-28),
+                                          (226,-28),(217,-4),(204,-4)]),STONE,6.5)
+    # Meet both surveyed lane edges at the end of s635027. The OSM
+    # buffer on w989352628 runs into the sidewalk next to this joint.
+    yield patch('s635021-link',polygon([(222,-22),(231,-22),(224.5,-8),
+                                        (264,-8),(266,-4),(216,-4)]),STONE,8)
+    yield patch('s635023-tie',polygon([(224.3,-21.1),(227.8,-21.1),
+                                       (221.6,-4.3),(218.6,-5.5)]),ASPHALT_CYCLE,15)
+    drain = city.streets.by_id['s635027']
+    if drain.get('alatyyppi')!='Pintavesikourut':
+        raise ValueError('Recheck s635027 drainage channel')
+    # Include the edging stones so the channel clears a diagonal of
+    # the 1/3 m surface grid even at its narrowest point.
+    yield patch(drain.id,drain.g.buffer(.1,join_style='mitre'),CURB,18)
+    yield patch('s635021-verge',polygon([(228,-20),(247,-59),(261,-20)]),GRASS,4.5)
+    # Paved strip below the metro, with granite flanking the cycleway.
+    yield patch('junatie-metro',polygon([(218,-20),(261,-20),(265,-8),(218,-8)]),SETT,6)
+    yield patch('junatie-link',polygon([(218,-8),(265,-8),(268,-1),(217,-1)]),STONE,6.5)
+
+    # Granite along the south forecourt, then a soft edge at the vacant
+    # plot. Keep the public cycle link visible all the way to the square.
+    yield patch('s468069-return',polygon([(178,35),(221,34),(209,65),
+                                          (203,77),(170,71)]),STONE,6.5)
+    plot = city.ways.by_id.get('w1449865959')
+    if plot and plot.get('landuse')=='brownfield' and plot.g.is_ring:
+        # Gravel shoulder up to the Arielinkatu footway.
+        yield patch(plot.id+'-yard',sh.Polygon(plot.g).buffer(2.6,join_style='mitre'),GRAVEL,3)
+    # A narrow, low verge keeps the tree line away from the fascia.
+    yield patch('junatie-bank',polygon([(219,36),(267,34),(269,40),
+                                        (217,43)]),GRASS,5)
+    yield patch('junatie-hedge',polygon([(220,38),(247,37),(248,39),
+                                         (219,40)]),SHRUB,5.5)
+    link = city.ways.by_id['w1075866427'].g.buffer(1.63).intersection(frame(155,30,212,80))
+    yield patch('w1075866427-under',link,ASPHALT_CYCLE,16)
+    for u,v,_,w,d,_ in city.junatie['columns']:
+        if 220<u<260:
+            yield patch(f'junatie-foot-{u}-{v}',frame(u-w,v-d,u+w,v+d),SETT,9)
 
 
 def prepare(city):
@@ -285,6 +346,11 @@ def prepare(city):
     terrain(city.land,road)
     rantatie(city)
     city.surfaces = Layer(surfaces(city))
+    # Reserve the mown verges from random trees and flower clumps near
+    # the fascias. Keep the low hedge in the existing shrub batch.
+    ground = city.surfaces.by_id
+    lawn = ground['junatie-bank'].g.difference(ground['junatie-hedge'].g)
+    city.junatie_outline = sh.union_all([city.junatie_outline,lawn,ground['s635021-verge'].g])
     city.counts['surfaces'] = len(city.surfaces)
     # The former generic slab also raised unrelated ground paths.
     city.crossings = Layer(f for f in city.crossings if f.id!=BRIDGE)
