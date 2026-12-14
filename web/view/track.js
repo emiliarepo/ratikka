@@ -2,8 +2,8 @@ import {createSharing} from '../sharing/index.js'
 import {covered,contactHeight} from '../vallila/index.js'
 import {kansiWires} from '../kansi/index.js'
 import {attachment,buildSupports,contactPoint} from '../contact/index.js'
-import * as T from 'three'
-import {Batch,group,paint,porcelain} from './mesh.js'
+import {railPair,railFinish} from '../ura/index.js'
+import {Batch,group,paint} from './mesh.js'
 import {clock} from '../core/route.js'
 import {platformHeight,offset} from '../core/spatial.js'
 import {createStop} from '../stops/index.js'
@@ -13,23 +13,6 @@ const routeLamps=paint({emissive:0xffe0b0,emissiveIntensity:0})
 const wireFinish=paint()
 const sleeper=paint()
 const platform=paint()
-const railFinish=porcelain()
-
-// The 1,000 mm gauge is between the inside running faces. The inset flangeway
-// and its inner check lip are separate from the reflective head.
-function pair(batch,a,b){
-  for(const s of [-1,1]){
-    const f=(l,r,y,c,h=y)=>batch.stripe(a,b,s*l,s*r,y,c,h)
-    f(.413,.468,-.013,0x64564c)
-    f(.468,.5,-.011,0x211d1e)
-    f(.5,.51,-.008,0x7e736d,.001)
-    f(.51,.559,.001,0xb7bdbe)
-    f(.559,.567,.001,0x8c9393,-.008)
-    f(.567,.612,-.011,0x473e38)
-    f(.413,.413,-.014,0x5e4d44,-.086)
-    f(.612,.612,-.086,0x5b4b42,-.011)
-  }
-}
 
 function platformMesh(d){
   const m=new Batch(),n=d.points.length-1,L=d.end-d.start
@@ -85,6 +68,7 @@ function nearestLine(route){
   }
 }
 export function createTrack(routes,paths,schedule,{mobile=false}={}){
+  const finish=railFinish()
   const railLayer=group('rails'),wireLayer=group('overhead'),stops=group('platforms')
   const blocks=[],furniture=[]
   const fwd=routes['12-0'],other=routes['12-1']
@@ -112,6 +96,10 @@ export function createTrack(routes,paths,schedule,{mobile=false}={}){
   function rails(route,start,end,breaks){
     const steel=new Batch()
     const draws=p=>sharing.owner(route.key,p)
+    // A block can span the end of a bridge. Retain the deck finish for
+    // every chord touching it, including fragments at shared route cuts.
+    const pair=(a,b,from,to)=>railPair(steel,a,b,from,to,
+      route.bridgeRanges.some(span=>from<=span.b&&to>=span.a))
     let cut=0
     let a=route.pose(start*route.step)
     for(let j=start+1;j<=end;++j){
@@ -121,15 +109,15 @@ export function createTrack(routes,paths,schedule,{mobile=false}={}){
         const s=breaks[cut++]
         if(s<=from+1e-6)continue
         const next=route.pose(s)
-        if(draws((from+s)/2))pair(steel,a,next)
+        if(draws((from+s)/2))pair(a,next,from,s)
         from=s
         a=next
       }
       const b=route.pose(to)
-      if(draws((from+to)/2)&&(route!==other||(reverseNearest(a)?.distance??2)>.15))pair(steel,a,b)
+      if(draws((from+to)/2)&&(route!==other||(reverseNearest(a)?.distance??2)>.15))pair(a,b,from,to)
       a=b
     }
-    return steel.mesh(railFinish,'railhead '+route.key)
+    return steel.mesh(finish.material,'railhead '+route.key)
   }
   for(const route of Object.values(routes)){
     const outbound=route===fwd
@@ -216,6 +204,7 @@ export function createTrack(routes,paths,schedule,{mobile=false}={}){
   }
   function update(camera,ctx){
     const {x,z}=camera.position
+    finish.update(ctx)
     if(mobile)updateRails(x,z)
     for(const b of blocks)b.mesh.visible=(b.x-x)**2+(b.z-z)**2<b.range*b.range
     routeLamps.emissiveIntensity=ctx.night*2.5

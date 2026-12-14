@@ -70,3 +70,42 @@ test('Only the waving group reacts, and simulation time fixes the pose at 15 and
     h.dispose()
   }
 })
+
+test('Line 13 moments follow platform heights, the service clock and the simulation clock',()=>{
+  for(const [code,from,to,parts] of [['H0853',7,21,15],['H0618',6,22,24],['H0664',5,23,15]]){
+    const h=fixture(code)
+    const at=(hour,time=1,season='summer',lastBellTime=0)=>{
+      h.update({...ctx,time,hour,season},eye,{lastBellTime})
+      return snapshot(h)
+    }
+    assert.deepEqual(at(from-.01),[])
+    const initial=at(from)
+    assert.equal(initial.flat().length,parts*16)
+    assert.ok(initial.length<=9)
+    assert.deepEqual(at(to-.01,1,'summer',.92),initial)
+    assert.deepEqual(at(to),[])
+    assert.notDeepEqual(at(12,1.5),initial)
+    assert.notDeepEqual(at(12,1,'winter'),initial)
+    const run=hz=>{
+      let pose
+      for(let i=0;i<=hz;i++)pose=at(12,i/hz)
+      return pose
+    }
+    assert.deepEqual(run(15),initial)
+    assert.deepEqual(run(60),initial)
+    // The leg assembly is anchored at the sampled deck, outside boarding lanes.
+    const feet=initial.find(row=>Math.abs(row[13]-1.28)<1e-6&&row[14]>3)
+    assert.ok(feet)
+    const [x,y,z]=feet.slice(12,15)
+    h.update(ctx,eye,{walker:{x,y,z}})
+    assert.ok(snapshot(h).flat().length<parts*16)
+    h.update(ctx,{x:x+97,y,z},{})
+    assert.deepEqual(snapshot(h),[])
+    h.dispose()
+    assert.equal(h.group.children.length,0)
+    const blocked=fixture(code,true)
+    blocked.update(ctx,eye,{})
+    assert.deepEqual(snapshot(blocked),[])
+    blocked.dispose()
+  }
+})

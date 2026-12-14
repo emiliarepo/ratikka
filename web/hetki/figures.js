@@ -1,3 +1,4 @@
+import {accessories,wardrobe} from './sattuma.js'
 import {transform,sides,V} from '../life/kit.js'
 import {smooth} from '../core/route.js'
 
@@ -8,6 +9,7 @@ const hairs=[0x4c3429,0x251d1e,0xba793e,0x432d24,0xe6b35a]
 
 // Feet on y=0, facing -Z. Rigid details share one instance per moving part.
 export function figures(part){
+  const props=accessories(part)
   const body=part(5,({loft,ball,box})=>{
     loft(white,[[.75,.194,.155],[.78,.197,.16],[1,.17,.138],[1.22,.21,.15],[1.28,.19,.12],[1.34,.09,.08]])
     ball(white,0,1.25,.102,.164,.1,.104)
@@ -99,11 +101,12 @@ export function figures(part){
     box(ink,0,.176,0,.227,.014,.027)
   })
 
-  return ({role,i,x,y,z,yaw},t,sinceBell)=>{
+  return ({role,i,x,y,z,yaw},t,sinceBell,season)=>{
+    const outfit=wardrobe(role,season)
     const waving=role==='wave',lit=role==='ears'||role==='sleepy',toy=role==='model'
     const small=waving||lit||toy,scale=small?.69+i%3*.034:1+i%3*.023
-    const skin=skins[i],coat=palette[i],phase=t*1.72+i*2.7
-    const guide=role==='guide',visitor=role==='visitor',old=role==='grandad'
+    const skin=skins[i],coat=outfit.coat??palette[i],phase=t*1.72+i*2.7
+    const guide=role==='guide',visitor=role==='visitor'||outfit.traveller,old=role==='grandad'
     const pulse=smooth((Math.sin(t*1.3-i*.36)+.55)*2)
     const response=waving&&sinceBell>=0?smooth((sinceBell-i*.072)*5)*smooth((4-sinceBell)*2):0
     const feet=transform(null,x,y,z,0,yaw,0,scale,scale,scale)
@@ -112,19 +115,21 @@ export function figures(part){
     const base=response?transform(feet,0,bounce,0,0,0,bounce*.52):feet
     body(base,coat)
     if(waving)vest(base)
-    if(old||lit||role==='escort')trim(base,old?0xe7ba6a:cream)
+    if(old||lit||outfit.scarf||role==='escort')trim(base,old?0xe7ba6a:cream)
     const size=small?1.32:1
-    const face=transform(base,0,1.344,0,role==='sleepy'?-.61+.11*Math.cos(phase):old?-.3:.12,
+    const face=transform(base,0,1.344,0,role==='sleepy'?-.61+.11*Math.cos(phase):old?-.3:outfit.pitch??.12,
       guide?-.45*(1-pulse):visitor?.51*pulse:.17*Math.sin(phase),.05*Math.sin(phase),size,size,size)
     head(face,skin)
     hair(face,old?0xd4cfc5:hairs[i])
     if(old||guide&&i===1)specs(face)
     if(role==='escort'||guide&&i===2)ponytail(face,hairs[i])
-    if(small||old)cap(face,old?0x564f47:palette[(i+2)%5])
+    if(small||old||outfit.grower)cap(face,old?0x564f47:palette[(i+2)%5])
     if(lit)ears(face,Math.sin(phase)>.15?0xffba57:0xff638e)
+    props(role,base,face,i,t,season)
     if(visitor)for(const s of sides)bag(base,s<0?0x168781:0xf99729,s*.364,0,-.185)
     if(toy)model(base,white,0,1.134,-.465,0,.08*Math.sin(phase),.09*Math.sin(phase))
     for(const s of sides){
+      const grip=s===1&&outfit.grip
       let reach=.1+.06*Math.sin(phase+s),bend=.22,out=.136,elbow=.02
       if(guide&&s===1){
         reach=.25+1.24*pulse;bend=.35-.19*pulse;out=.18
@@ -132,7 +137,9 @@ export function figures(part){
         const active=s===1?.76+.24*pulse:response
         out+=active*(1.52+.44*response)
         elbow=active*(1.12+.55*Math.sin(phase*(2+i*.08)))
-      }else if(toy){
+      }else if(grip){
+        reach=grip.reach;bend=grip.bend;out=0
+      }else if(toy||outfit.grower){
         reach=.54;bend=1.19;out=.04
       }else if(visitor){
         reach=-.42;bend=1.98;out=.53
@@ -141,7 +148,8 @@ export function figures(part){
       }else if(role==='ears'&&s===-1){
         out=1.92;elbow=1.46+.15*Math.sin(phase)
       }
-      const upper=transform(base,.201*s,1.24,0,reach,0,s*out)
+      const shoulder=grip?transform(base,.201,1.24,0,0,grip.yaw):null
+      const upper=shoulder?transform(shoulder,0,0,0,reach):transform(base,.201*s,1.24,0,reach,0,s*out)
       const fore=transform(upper,0,-.286,0,bend,0,s*elbow)
       sleeve(upper,coat)
       sleeve(fore,coat,0,0,0,0,0,0,.9,.88,.9)

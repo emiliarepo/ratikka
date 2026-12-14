@@ -2,13 +2,14 @@
 
 ## Map and movement
 
-- Lines 12 and 13 are playable in both directions. The rest of the atlas is for orientation. The [northern route guide](northbound.md) records current geometry, timetable and junction checks.
+- Lines 11, 12 and 13 are playable in both directions. The rest of the atlas is for orientation. The [northern route guide](northbound.md) records current geometry, timetable and junction checks.
 - Service times use one GTFS week. Segment timing, acceleration, gradients and speed limits include approximations. Reversing uses the same physical track and a restricted speed. Turnback for a new trip selects the opposite running path.
 - [The grade audit](landings.md) tracks remaining outliers. Check the changing Nihti shoreline, recent fill, crossing materials, and multi-level approaches such as Fabianinkatu and Pengerkatu in the field.
 - Off-route walking stops at unloaded cells, unsuitable surfaces and mapped obstructions. Collision is a height and occupancy model. Small street furniture, moving people and trams do not all block the player.
 - The timetable still lacks enforced signals, depot runs and some conflicting moves. Road actors wait for trams and preserve their identities through tile changes. Off-camera traffic is simulated in a limited area. Long queues and sparse island buses remain. Passenger groups can overlap near doorways.
 - Mobile Safari returned to the loading screen at Ride startup and north of REDI on line 13. The [mobile resource tests](memory.md) cover graphics interruptions and reduce retained allocations. The physical cause and sustained performance remain open.
-- Inspect the elevated streets and metro at REDI, the Tripla base, Pasila footbridges and crossings along the whole of 13 before expanding again.
+- REDI still has overlapping metal panels, a thin eastern roof edge, boxy park trees and a material seam on the road. Check the same surfaces from a moving street camera and from Bird. Recheck the lower walk, Tripla and the Pasila footbridges.
+- The [route table](roadmap.md#regular-routes-and-scenery) separates playable, locally built and lighter areas. Check narrow kerbs, shared platforms and through movements on 2 and 3. Verify weekend berth conflicts and the outer door gap on the tight Käpylä loop before extending service.
 - Bird mode suspends the journey. Low flights can clip small building details. Boarding thresholds and seat changes snap to position. Test the gamepad controls on physical hardware.
 
 ## Visual and platform work
