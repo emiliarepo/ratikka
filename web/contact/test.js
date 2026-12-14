@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict'
 import {routesFrom} from '../core/route.js'
 import {dutyRoutes,bodySections} from '../core/duties.js'
-import {buildSupports} from './index.js'
+import {buildSupports,networkWires} from './index.js'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 
-const source=new URL('../city/paths.rc',import.meta.url)
+const source=process.argv[2]??new URL('../city/paths.rc',import.meta.url)
 if(!existsSync(source))process.exit(0)
 const paths=JSON.parse(gunzipSync(readFileSync(source)))
 const routes=routesFrom(paths)
@@ -18,9 +18,32 @@ const block=(mesh,_,centre)=>{
     assert.ok(Math.hypot(p.getX(i)-centre.x,p.getZ(i)-centre.z)<200)
   }
 }
-const bases=buildSupports(routes,paths.contact,block)
-assert.deepEqual(bases,paths.contact.flatMap(r=>r.bases))
+const bases=buildSupports(routes,paths.contact,block,null,undefined,undefined,paths.contactNetwork)
+assert.deepEqual(bases,[...paths.contact,...(paths.contactNetwork?.rows??[])].flatMap(r=>r.bases))
 assert.ok(bases.length>150)
+if(paths.contactNetwork){
+  // Check endpoints and interior samples in both orientation orders. A route
+  // with no independent track must add no wire geometry.
+  const network=paths.contactNetwork
+  const point=networkWires(routes,network,()=>{})
+  for(const [key,runs] of Object.entries(network.shared)){
+    for(const [a,b,owner,c,d] of runs){
+      for(const t of [0,.25,.5,.75,1]){
+        const p=point(key,a+(b-a)*t),q=point(owner,c+(d-c)*t)
+        assert.ok(Math.hypot(...p.map((x,i)=>x-q[i]))<1e-5)
+      }
+    }
+  }
+  const route=routes['12-0']
+  let vertices=0
+  const count=mesh=>{if(mesh)vertices+=mesh.geometry.attributes.position.count}
+  networkWires(routes,{shared:{'12-0':[]}},count)
+  const original=vertices
+  vertices=0
+  networkWires({...routes,'13-0':route},{shared:{'13-0':[[0,route.length,'12-0',0,route.length]],'12-0':[]}},count)
+  assert.ok(original>0)
+  assert.equal(vertices,original)
+}
 const lengths=[8.8,5.15,6.1,5.15,8.8]
 for(const route of Object.values(dutyRoutes(routes,paths.turns))){
   let gap=Infinity

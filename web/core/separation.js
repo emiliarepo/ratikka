@@ -1,26 +1,69 @@
-// Vehicle centres on a directed route, in metres. A future shared-track
-// resolver can project both chainages onto the same directed compiler edge.
+// Vehicle centres on a directed route, in metres.
 export const spacing=39
 export function distance(a,b){
   return a.key===b.key?b.s-a.s:Infinity
 }
 
-// Only linked duty paths share a terminal berth. Treat a reversing departure
-// as occupying the switch until its rear has left the short common approach.
-export function dutyDistance(table,a,b){
-  const turn=table.turns?.[a.key]
-  if(turn?.to!==b.key)return distance(a,b)
-  const exit=b.s-table.routes[b.key].first
-  if(exit>70)return Infinity
-  const approach=table.routes[a.key].last-a.s
-  return approach+(turn.reverse?Math.max(0,exit-30):exit)
+// A car on the common rail has priority over either approach. Before
+// contact, give the closer moving car the road (stable tie by route key).
+// A stationary car with its nose clear of the junction can wait off-line.
+// Keep the rear protected past a split, including on very short overlaps.
+const endClearance=22 // half a car plus the working margin
+function sharedDistance(sharing,a,b,dir){
+  let nearest=Infinity
+  for(const knots of sharing.ranges(a.key,b.key)){
+    const [entry,join]=dir>0?knots[0]:knots.at(-1)
+    const [exit,split]=dir>0?knots.at(-1):knots[0]
+    const approach=dir*(entry-a.s),other=dir*(join-b.s)
+    const beyond=dir*(b.s-split)
+    if(dir*(a.s-exit)>0||beyond>spacing)continue
+    let gap
+    if(other>0){
+      if(approach<=0||other>approach+1e-6)continue
+      if(Math.abs(other-approach)<=1e-6&&a.key<b.key)continue
+      if(other>endClearance&&!b.speed)continue
+      // The stop line is on our own approach. The branches do not share
+      // chainage before contact and waiting trams must not block both arms.
+      gap=approach
+    }else if(beyond>0){
+      gap=dir*(exit-a.s)+beyond
+    }else{
+      gap=dir*(sharing.map(b.key,a.key,b.s)-a.s)
+    }
+    if(gap>=0)nearest=Math.min(nearest,gap)
+  }
+  return nearest
+}
+
+export function dutyDistance(table,a,b,direction=1){
+  if(a.key===b.key)return distance(a,b)
+  let room=table.sharing?sharedDistance(table.sharing,a,b,direction):Infinity
+  const diamonds=table.sharing?.diamonds?.get(a.key)?.get(b.key)
+  if(diamonds)for(const [s,t] of diamonds){
+    const approach=direction*(s-a.s),other=t-b.s
+    // Keep an articulated car stationed clear of both swept ends on the
+    // diverging curve. Once past the diamond it has to finish crossing.
+    if(approach<=0||other< -29||other>approach||
+       (other===approach&&a.key<b.key)||other>29&&!b.speed)continue
+    room=Math.min(room,Math.max(0,approach-32)+spacing)
+  }
+  // The crossover isn't on the raw alignment. Protect a linked departure
+  // until its rear has cleared the switch, also when backing into a berth.
+  const [incoming,outgoing]=direction>0?[a,b]:[b,a]
+  const turn=table.turns?.[incoming.key]
+  if(turn?.to===outgoing.key){
+    const exit=outgoing.s-table.routes[outgoing.key].first
+    const approach=table.routes[incoming.key].last-incoming.s
+    if(exit<=70)room=Math.min(room,approach+(turn.reverse?Math.max(0,exit-30):exit))
+  }
+  return Number.isFinite(room)?direction*room:Infinity
 }
 
 function clearance(car,others,project,direction=1){
   let room=Infinity
   for(const other of others){
-    if(other===car||other.parked)continue
-    const d=project(car,other)*direction
+    if(other===car)continue
+    const d=project(car,other,direction)*direction
     if(d>=0)room=Math.min(room,d-spacing)
   }
   return Math.max(0,room)
@@ -30,7 +73,7 @@ function clearance(car,others,project,direction=1){
 // reversing driver and covers an already unsafe initial speed or steep grade.
 export function drive(cab,dt,input,traffic,project=distance){
   const dir=cab.direction,v=Math.abs(cab.speed)
-  const room=clearance({key:cab.route.key,s:cab.s},traffic,project,dir)
+  const room=clearance({key:cab.route.key,s:cab.s,speed:cab.speed},traffic,project,dir)
   const limit=cab.s+dir*room
   const stop=v*v/1.8+v*1.6+Math.max(0,cab.acceleration)*2
   cab.step(dt,room<=stop?{...input,brake:1}:input)
@@ -72,23 +115,43 @@ function advance(table,e,local,dt,room){
   return {...e,...chart.sample(run,lo),local:lo,speed:allowed,acceleration:(allowed-v)/dt}
 }
 
+function occupied(table,e,own,live){
+  const same=other=>{
+    if(!other||other.uid===e.uid)return false
+    const s=other.key===e.key?other.s:table.sharing?.map(other.key,e.key,other.s)
+    if(s!=null)return Math.abs(e.s-s)<spacing
+    if(table.turns?.[other.key]?.to===e.key){
+      return table.routes[other.key].last-other.s+e.s-table.routes[e.key].first<spacing
+    }
+    return false
+  }
+  if(same(own))return true
+  for(const other of live.values())if(same(other))return true
+  return false
+}
+
 export class Separation{
-  constructor(table,time,saved=[],project=(a,b)=>dutyDistance(table,a,b)){
+  constructor(table,time,saved=[],project=(a,b,dir)=>dutyDistance(table,a,b,dir)){
     this.table=table
     this.time=time
     this.project=project
     this.held=new Map()
-    for(const {id,offset,local,speed} of saved){
+    this.staged=new Map()
+    this.initial=!saved.length
+    for(const {id,offset,local,speed,staged} of saved){
       const run=table.byId.get(id)
       if(!run)continue
       const uid=run.vehicle??run.uid
-      this.held.set(uid,{...table.charts[run.key].sample(run,local),run,uid,key:run.key,
+      const storage=staged?this.staged:this.held
+      storage.set(uid,{...table.charts[run.key].sample(run,local),run,uid,key:run.key,
         offset,local,speed,number:run.number,flip:run.flip})
     }
     this.previous=[]
   }
   save(){
-    return Array.from(this.held.values(),e=>({id:e.run.uid,offset:e.offset,local:e.local,speed:e.speed}))
+    const result=Array.from(this.held.values(),e=>({id:e.run.uid,offset:e.offset,local:e.local,speed:e.speed}))
+    for(const e of this.staged.values())result.push({id:e.run.uid,offset:e.offset,local:e.local,speed:0,staged:true})
+    return result
   }
   at(time,own,displaced){
     // Waiting on an island can skip several minutes. Step through arrivals
@@ -96,43 +159,89 @@ export class Separation{
     // A seek to another part of the service week starts a fresh snapshot.
     if(time<this.time||time-this.time>3600){
       this.held.clear()
+      this.staged.clear()
+      this.initial=true
       this.previous=[]
       this.time=time
     }
-    while((own||this.held.size)&&time-this.time>.5)this.update(this.time+.5,own,displaced)
+    if(this.initial){
+      this.initial=false
+      if(this.table.sharing?.diamonds?.size){
+        // Recreate the approach to a junction on a time jump. Otherwise
+        // trips whose posted times overlap are born inside each other.
+        const end=this.time
+        this.time=end-180
+        this.update(this.time,null,null)
+        while(this.time<end)this.update(Math.min(end,this.time+.5),null,null)
+      }
+    }
+    while((own||this.held.size||this.table.sharing)&&time-this.time>.5)this.update(this.time+.5,own,displaced)
     return this.update(time,own,displaced)
   }
   update(time,own,displaced){
     const dt=time-this.time
     this.time=time
     const all=this.table.at(time)
-    if(!own&&!this.held.size){
+    if(!own&&!this.held.size&&!this.table.sharing){
       this.previous=displaced?all.filter(e=>e.uid!==displaced):all
       return this.previous
     }
     const live=new Map()
     for(const e of all)if(e.uid!==displaced)live.set(e.uid,e)
     this.held.delete(displaced)
+    this.staged.delete(displaced)
     if(dt>0){
-      const leaders=own?[own]:[]
-      leaders.push(...this.held.values())
       const traffic=own?[...this.previous,own]:this.previous
+      // Even nominal runs can converge at a merge. Legacy tables only
+      // need to check for delays introduced by the driver or the queue.
+      const leaders=this.table.sharing?traffic:[...this.held.values()]
+      if(!this.table.sharing&&own)leaders.push(own)
       for(const e of this.previous){
         if(e.uid===displaced)continue
         const held=this.held.has(e.uid)
         const available=clearance(e,held?traffic:leaders,this.project)
         if(!held&&available>e.speed*dt+(e.speed+1.2*dt)**2/2)continue
-        if(held&&available<1e-5&&!e.speed&&e.stop<0){
+        if(held&&available<1e-5&&!e.speed&&e.stop<0&&!e.run.layover){
           if(e.acceleration)this.held.set(e.uid,{...e,acceleration:0})
           continue
         }
         const local=e.local??(time-dt-e.offset)
         const next=advance(this.table,e,local,dt,available)
+        // Recover delay only inside a closed-door layover. Each interval
+        // ends at the next movement, never skip a leg or a platform call.
+        if(held&&next.run.layover&&next.stop<0&&!next.speed){
+          const stages=next.run.layover
+          for(let i=1;i<stages.length;i++){
+            const {leg,start}=stages[i-1]
+            if(next.local>=start+leg.minimum&&next.local<stages[i].start){
+              next.local=Math.min(time-next.offset,stages[i].start)
+              break
+            }
+          }
+        }
         if(!next.active)this.held.delete(e.uid)
         else if(held||next.local<local+dt)this.held.set(e.uid,next)
       }
     }
     for(const [uid,e] of this.held)live.set(uid,e)
+    // A depot start has no predecessor. Admit it to the network once its
+    // first berth is free. Never withdraw a car which is already in play.
+    if(own||this.staged.size||this.held.size){
+      for(const [uid,e] of live){
+        if(!e.run||e.run.previousId||e.stop!==0||this.held.has(uid)||this.staged.has(uid)||
+           time-e.offset-e.run.arrive[0]>dt+1e-6||this.previous.some(p=>p.uid===uid))continue
+        if(occupied(this.table,e,own,live)){
+          this.staged.set(uid,{...e,local:e.run.arrive[0],speed:0,doors:0})
+        }
+      }
+      for(const [uid,e] of this.staged){
+        live.delete(uid)
+        if(occupied(this.table,e,own,live))continue
+        this.staged.delete(uid)
+        this.held.set(uid,e)
+        live.set(uid,e)
+      }
+    }
     this.previous=Array.from(live.values())
     return this.previous.slice()
   }

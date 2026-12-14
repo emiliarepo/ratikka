@@ -14,4 +14,4 @@ The owner found line selection hard to discover. In Drive, Ride along, Explore o
 
 ## Limits of this build
 
-Only line 12 runs in this local bundle. The QA-only three-line layout uses real network paths and stops for 11 and 13. It does not simulate their timetables, driving, or boarding. Verify those journeys after their compiled services arrive. In the fitted phone view, closely spaced stops can lose intermediate labels. Zoom in for names. On short screens, shared stops leave little room for search results, so the selected single result appears in the detail area alone.
+The original layout test used an atlas-only fixture for the two northern lines. Run `qa/multiline.py --profile all` for the integrated journey checks on every direction in the installed city.

@@ -9,7 +9,7 @@ from rasterio.warp import reproject, Resampling
 import shapely as sh
 from shapely import LineString
 
-from .geo import CACHE, GRID, ORIGIN, X0, Z0, X1, Z1, Layer, Feature, registry, read
+from .geo import CACHE, GEODATA, GRID, ORIGIN, X0, Z0, X1, Z1, Layer, Feature, registry, read
 from .rail import alignments, bridge_sections
 
 VERTICES = Affine.translation(X0-.5,Z0-.5)
@@ -37,7 +37,7 @@ def dem():
                       resampling=Resampling.bilinear,init_dest_nodata=False,num_threads=2)
     if not np.all(np.isfinite(mml)):
         raise ValueError(f'{np.count_nonzero(~np.isfinite(mml))} missing MML elevations')
-    with rasterio.open(CACHE/'helsinki/raw/terrain.tif') as src:
+    with rasterio.open(GEODATA/'helsinki/raw/terrain.tif') as src:
         city = np.zeros(GRID,dtype=np.float32)
         reproject(rasterio.band(src,1),city,dst_transform=PROJECTED,dst_crs=3879,
                   resampling=Resampling.bilinear,num_threads=2)
@@ -91,7 +91,9 @@ class Land:
         from .landings import prep
         prep(self)
         self.routes = alignments(self.height,ways)
-        self.bridges = bridge_sections(*self.routes)
+        self.bridges = bridge_sections(*self.routes[:2])
+        from . import north
+        north.register(self)
         self.adjust()
 
     def height(self,xy):
@@ -108,8 +110,8 @@ class Land:
     def adjust(self):
         """Ground and deck are distinct. Condition only on-grade corridors.
         Offshore terrain remains beneath the water even directly under a track."""
-        f,r = self.routes
-        close = stencil([route.line.buffer(46) for route in self.routes])
+        f,r = self.routes[:2]
+        close = stencil([route.line.buffer(46) for route in (f,r)])
         zz,xx = np.where(close>0)
         coords = np.column_stack((xx + X0, zz + Z0))
         left,s,h = project_rail(f,coords)
@@ -140,6 +142,8 @@ class Land:
         weight = smooth((16.-d)/11.5)*(1-deck)
         tr = tr+(target-tr)*weight
         self.h[zz,xx] = tr
+        from . import north
+        north.condition(self)
         self.h[~self.water] = np.maximum(self.h[~self.water],SEA_LEVEL+.14)
         self.h[self.water] = -1.6
         if not np.all(np.isfinite(self.h)):
@@ -154,17 +158,16 @@ class Land:
 
     def verify(self):
         metrics={}
-        for idx,r in enumerate(self.routes):
-            bridge = np.zeros(len(r.xy),dtype=bool)
-            for br in self.bridges:
-                a,b = (br['s0'],br['s1']) if idx==0 else (br['r0'],br['r1'])
-                bridge |= (r.station>a-.25)&(r.station<b+.25)
-            err = r.h-self.height(r.xy)
+        from .north import bridge_mask, supported
+        for r in self.routes:
+            bridge=bridge_mask(self.bridges,r)
+            ground,wet=supported(self,r)
+            err=r.h-ground
             excess = np.where((np.abs(err)>.15)&(~bridge))[0]
             slope = np.gradient(r.h, r.station)
             metrics[r.key] = dict(gradePercent=round(float(np.max(abs(slope))*100),3),
                 maxDryGapM=round(float(np.max(abs(err[~bridge]))),3),
-                seaAtGrade=int(sum(self.in_water(r.xy)&~bridge)),gaps=len(excess),
+                seaAtGrade=int(sum(wet&~bridge)),gaps=len(excess),
                 examples=[(round(float(r.station[i]),1),round(float(err[i]),2)) for i in excess[:5]])
         return metrics
 

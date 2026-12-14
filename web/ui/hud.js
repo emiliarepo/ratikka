@@ -87,6 +87,7 @@ export class HUD{
       const amount=walk?0:here?1:prev?clamp(1-distance/Math.max(1,Math.abs(st.s-prev.s)),0,1):0
       el('to-next').firstElementChild.style.transform='scaleX('+amount+')'
     }
+    write('hud-route',near?g.routes[near.key].line:g.route.line)
     write('clock',clock(g.clock))
     const speedKmh=kmh(speed)
     const cab=g.view==='cab'
@@ -122,10 +123,10 @@ export class HUD{
       if(g.atEnd)tip='End of the line'
       else if(rest&&open&&t.until>0)tip='Departure in '+Math.ceil(t.until)+' s'
       else if(bridge)tip=bridge.name
-    }else if(board)tip=board.parked?'Your tram · '+gOrParked(g):'12 · '+this.app.stage.routes[board.key].destination
+    }else if(board)tip=board.parked?'Your tram · '+gOrParked(g):g.routes[board.key].line+' · '+g.routes[board.key].destination
     else if(near?.distance<11){
-      const arr=this.app.stage.table.next(near.key,near.index,g.clock,1)[0]
-      if(arr)tip='Next departure · '+clock(arr.departure)
+      const arr=this.app.stage.table.nextAt(near.stop.code,g.clock,1,near.key)[0]
+      if(arr)tip='Next · '+arr.line+' '+arr.destination+' · '+clock(arr.departure)
     }
     if(walk&&!board)tip=this.app.input.mouse.tip(s.touch)||tip
     const action=g.interaction()

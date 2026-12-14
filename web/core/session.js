@@ -8,7 +8,12 @@ import {clamp,mod} from './route.js'
 
 const DAY=86400
 export const numberFor=entry=>entry.number??entry.run.number??638+mod(Math.floor(entry.run.start/50),10)
-export const other=key=>key==='12-0'?'12-1':'12-0'
+export const other=key=>key.replace(/-([01])$/,(_,direction)=>'-'+(1-direction))
+
+function preferred(a,b,key){
+  if(a.key!==b.key)return a.key===key||b.key!==key&&a.key<b.key
+  return (a.uid??a.index)<(b.uid??b.index)
+}
 export function helsinkiTime(date=new Date()){
   const format=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Helsinki',weekday:'short',
     hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'})
@@ -97,7 +102,7 @@ export class Session{
   start({mode,key,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,queue,rider}){
     if(!this.routes[key]||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
-    index=clamp(index|0,0,route.stops.length-(mode==='ride'?2:1))
+    index=clamp(index|0,0,mode==='ride'?route.serviceCount-2:route.stops.length-1)
     // A map jump to a live tram keeps that session's delayed chart.
     if(!queue&&rideId&&time===this.clock)queue=this.separation.save()
     this.key=key
@@ -111,6 +116,10 @@ export class Session{
     this.paused=false
     this.controlled=null
     this.displaced=displaced??null
+    if(displaced&&!this.table.byId.has(displaced)){
+      const old=Object.keys(this.routes).map(k=>displaced.replace('/', '/'+k+'/')).find(id=>this.table.byId.has(id))
+      this.displaced=old??displaced
+    }
     this.ride=null
     this.parked=parked?{...parked,cab:new Cab(this.routes[parked.key],parked.cab.s,parked.cab)}:null
     this.walker=null
@@ -129,12 +138,16 @@ export class Session{
         // A fresh start takes ownership of an occupied berth, including
         // a stopped departure chart at the very same terminal platform.
         const next=this.table.turns?.[key]?.to
-        const adjacent=this.table.at(this.clock).find(entry=>entry.key===key?
-          Math.abs(entry.s-this.train.s)<spacing:entry.key===next&&entry.stop===0&&route.last-this.train.s<6.5)
+        const adjacent=this.table.at(this.clock).find(entry=>{
+          const at=entry.key===key?entry.s:this.table.sharing?.map(entry.key,key,entry.s)
+          if(at!=null&&Math.abs(at-this.train.s)<spacing)return true
+          return entry.key===next&&entry.stop===0&&route.last-this.train.s<6.5
+        })
         this.displaced=adjacent?.uid??null
       }
     }else if(mode==='ride'){
-      const run=rideId&&this.table.byId.get(rideId)
+      // Pre-network saves used date/trip instead of date/route/trip.
+      const run=rideId&&(this.table.byId.get(rideId)??this.table.byId.get(rideId.replace('/', '/'+key+'/')))
       const entry=run&&run.key===key&&Number.isFinite(offset)?
         {key,run,offset,uid:run.vehicle??run.uid,time:this.clock}:this.table.ride(key,index,this.clock)
       this.clock=entry.time
@@ -163,7 +176,7 @@ export class Session{
     this.displaced=null
     this.number=numberFor(entry)
     this.seat=freeSeat(this.number,this.seat)
-    this.rider=aisle(seats[this.seat].z,entry.flip?Math.PI:0)
+    this.rider=aisle(seats[this.seat].z,entry.run.flip?Math.PI:0)
     this.train=this.sample()
     this.finished=false
     this.velocity=zero()
@@ -193,7 +206,7 @@ export class Session{
     return state
   }
   refresh(){
-    const own=this.mode==='drive'?{key:this.key,s:this.train.s}:
+    const own=this.mode==='drive'?{key:this.key,s:this.train.s,speed:this.train.speed}:
       this.parked?{key:this.parked.key,s:this.parked.cab.s}:null
     this.traffic=this.separation.at(this.clock,own,this.displaced)
     if(this.parked){
@@ -243,13 +256,14 @@ export class Session{
     for(const entry of this.traffic){
       if(!openAtRest(entry))continue
       const route=this.routes[entry.key]
-      if(!entry.parked&&entry.stop===route.stops.length-1)continue
+      if(!entry.parked&&entry.stop>=route.serviceCount-1)continue
       const pos=route.pose(entry.s)
       const dx=p.x-pos.x,dz=p.z-pos.z
       if(Math.abs(p.y-pos.y)>1.65||Math.hypot(dx,dz)>25)continue
       const n=route.nearest(p.x,p.z,entry.s-20,entry.s+20)
       const r=n.lateral*entry.doorSide,dist=Math.hypot(n.distance,Math.max(0,Math.abs(n.s-entry.s)-15))
-      if(r<.85||r>7.5||dist>=near||Math.abs(n.s-entry.s)>19.8)continue
+      if(r<.85||r>7.5||Math.abs(n.s-entry.s)>19.8)continue
+      if(best&&(dist>near+.05||Math.abs(dist-near)<=.05&&!preferred(entry,best,this.key)))continue
       if(!entrance(route,entry,p))continue
       best=entry;near=dist
     }
@@ -259,17 +273,17 @@ export class Session{
     const p=this.pose
     let closest=null
     for(const [key,route] of Object.entries(this.routes)){
-      for(let index=0;index<route.stops.length-1;index++){
+      for(let index=0;index<route.serviceCount-1;index++){
         const stop=route.stops[index]
         const mid=route.pose(stop.s,stop.side*2.41)
-        if(Math.hypot(mid.x-p.x,mid.z-p.z)>max+25)continue
+        if(Math.abs(mid.y-p.y)>2||Math.hypot(mid.x-p.x,mid.z-p.z)>max+25)continue
         const hit=route.nearest(p.x,p.z,stop.s-18,stop.s+18)
         const dist=Math.hypot(hit.lateral-stop.side*2.41,Math.max(0,Math.abs(hit.s-stop.s)-16))
         const cost=Math.min(Math.hypot(mid.x-p.x,mid.z-p.z),dist)+.009*Math.abs(hit.s-stop.s)
-        if(cost<max){
-          closest={key,index,stop,distance:cost}
-          max=cost
-        }
+        if(cost>=max)continue
+        const candidate={key,index,stop,distance:cost}
+        const tie=closest&&Math.abs(cost-closest.distance)<(stop.code===closest.stop.code ? .5 : .001)
+        if(!closest||(tie?preferred(candidate,closest,this.key):cost<closest.distance))closest=candidate
       }
     }
     return closest
@@ -278,7 +292,10 @@ export class Session{
     if(!this.walking)return false
     const p=this.nearby(11)
     if(!p)return false
-    const trip=this.table.ride(p.key,p.index,this.clock+10)
+    const when=this.clock+10
+    const first=this.table.nextAt(p.stop.code,when,1,this.key)[0]
+    if(!first)return false
+    const trip=this.table.ride(first.key,first.index,when)
     // Jump to a held departure, preserving the player's place on the island.
     this.clock=Math.max(this.clock,trip.time)
     this.refresh()
@@ -286,6 +303,7 @@ export class Session{
   }
   board(entry=this.boardable()){
     if(!entry||!this.walking||!openAtRest(entry))return false
+    if(!this.traffic.includes(entry)||(!entry.parked&&entry.stop>=this.routes[entry.key].serviceCount-1))return false
     const portal=entrance(this.routes[entry.key],entry,this.walker)
     if(!portal)return false
     const {d,along,out}=portal,look=this.walker

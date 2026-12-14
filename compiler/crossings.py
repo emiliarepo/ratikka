@@ -19,10 +19,10 @@ from .layout import ROAD, PAVE, TRAM, CYCLE, SETT, CURB, STONE, width
 # linear interpolation). The source geometry controls all horizontal extents.
 TIES={
     'w4263832':(4.44,4.14,.055),  # Väylänsuu shared road and footway
-    'w1103242090':(3.24,3.32,.08),  # Hiekkasilta
+    'w1103242090':(3.193,3.642,0.),  # Hiekkasilta
     'w1103242089':(3.31,3.36,.06),  # Sompasilta
     'w637973475':(3.36,3.36,.08),
-    'w637973481':(3.36,3.36,.08),
+    'w637973481':(3.372,3.313,0.),
     'w442579249':(4.5,4.52,1.56),    # Korkeasaarensilta
     'w576469301':(3.5,3.82,1.52),
     'w442578579':(8.15,8.35,3.95),
@@ -275,7 +275,7 @@ class ShoreBridges:
             if shape.is_empty:
                 continue
             footprints.append(Feature(f.id,shape.buffer(1.7),{}))
-            if f.id in registered or not shape.intersects(BOUND) or not water.intersects(shape):
+            if f.id in registered or f.id in ('w155457229','w205152112','w205152114','w581960522','w220224297','w16109649') or not shape.intersects(BOUND) or not water.intersects(shape):
                 continue
             members=[]
             buf=shape.buffer(.83)

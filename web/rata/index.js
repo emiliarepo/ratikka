@@ -1,0 +1,262 @@
+import {BoxGeometry,Color,InstancedMesh,Matrix4,BufferAttribute,DataTexture,RepeatWrapping,LinearMipmapLinearFilter,ShapeUtils,Vector2} from 'three'
+import {Batch,group,paint,xyz,lerp3} from '../view/mesh.js'
+
+const iron=0x59483f,head=0xc6c4bd,steel=0x40585c,stone=0x99958c
+const lift=([x,y,z],h)=>[x,y+h,z]
+const length=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2])
+function pose(p,a,b){
+  const n=length(a,b)||1
+  return {x:p[0],y:p[1],z:p[2],tx:(b[0]-a[0])/n,tz:(b[2]-a[2])/n}
+}
+
+// Local, repeatable granite chips. Mipmaps filter the grain along the track.
+function aggregate(){
+  const n=128,pixels=new Uint8Array(n*n*4)
+  let seed=505
+  for(let i=0;i<pixels.length;i+=4){
+    seed=Math.imul(seed,1664525)+1013904223
+    pixels[i]=pixels[i+1]=pixels[i+2]=112+(seed>>>25)
+    pixels[i+3]=255
+  }
+  const t=new DataTexture(pixels,n,n)
+  t.wrapS=t.wrapT=RepeatWrapping
+  t.generateMipmaps=true
+  t.minFilter=LinearMipmapLinearFilter
+  t.needsUpdate=true
+  return t
+}
+
+function track(line,section){
+  const {points:p,depot}=line
+  const frames=p.map((q,i)=>pose(q,p[Math.max(0,i-1)],p[Math.min(i+1,p.length-1)]))
+  let next=.31
+  for(let i=1;i<p.length;i++){
+    const a=frames[i-1],b=frames[i],n=length(p[i-1],p[i])
+    if(n<.001)continue
+    const {base,detail,far,ties}=section((a.z+b.z)/2)
+    base.stripe(a,b,-1.86,1.86,-.29,0x927f6c)
+    for(const s of [-1,1]){
+      base.stripe(a,b,s*1.86,s*2.28,-.29,0x786a5d,-.44)
+      const r=s*.762
+      far.stripe(a,b,r-.102,r+.102,0,0x99918a)
+      detail.stripe(a,b,r-.088,r+.088,-.142,iron)
+      for(const edge of [r-.037,r+.037])detail.stripe(a,b,edge,edge,0,iron,-.143)
+      detail.stripe(a,b,r-.038,r+.038,0,head)
+    }
+    for(;next<n;next+=.65){
+      const u=next/n
+      ties.push([a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u-.22,a.z+(b.z-a.z)*u,
+        Math.atan2(a.x-b.x,a.z-b.z),depot])
+    }
+    next-=n
+    if(!depot||a.z> -2400){
+      const contact=q=>xyz(q,0,q.z< -3020?5.518:5.98)
+      detail.wire(contact(a),contact(b),.019,0x373c3b)
+    }
+  }
+}
+
+function sleepers(ties,geometry,mat){
+  const mesh=new InstancedMesh(geometry,mat,ties.length)
+  const matrix=new Matrix4(),timber=new Color(0x73635a),cement=new Color(0xa69b8c)
+  mesh.name='Ratapölkyt'
+  for(let i=0;i<ties.length;i++){
+    const [x,y,z,yaw,depot]=ties[i]
+    mesh.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(x,y,z))
+    mesh.setColorAt(i,depot?timber:cement)
+  }
+  mesh.userData.dispose=()=>mesh.dispose()
+  return mesh
+}
+
+function portal({z,y,posts,tracks},m){
+  const left=posts[0]-.35,right=posts.at(-1)+.35
+  for(const x of posts){
+    m.beam([x,y-.45,z],[x,y+.6,z],.55,.55,stone)
+    m.beam([x,y+.6,z],[x,y+8.77,z],.23,.26,steel)
+    for(const s of [-1,1]){
+      if(x+s*2>left&&x+s*2<right)m.beam([x,y+6.85,z],[x+s*1.8,y+8.14,z],.12,.13,steel)
+    }
+  }
+  for(const h of [8.14,8.69])m.beam([left,y+h,z],[right,y+h,z],.16,.13,steel)
+  const n=Math.ceil((right-left)/1.34)
+  for(let i=0;i<n;i++){
+    const a=left+(right-left)*i/n,b=left+(right-left)*(i+1)/n
+    m.beam([a,y+8.14+.55*(i%2),z],[b,y+8.69-.55*(i%2),z],.058,.061,steel)
+  }
+  for(const x of tracks){
+    m.beam([x,y+8.15,z],[x,y+(z< -3020?5.518:5.98),z],.038,.038,steel)
+    m.beam([x,y+8.11,z],[x,y+7.78,z],.16,.16,0x343936)
+  }
+}
+
+function span({points,road,axes,thickness:thick,piers=[]},m){
+  const rim=points.slice(0,-1)
+  const faces=ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
+  for(const h of [0,-thick]){
+    const offset=m.p.length/3
+    for(const a of rim)m.vertex(lift(a,h),h?0x696759:0x756d62)
+    for(const [a,b,c] of faces)m.i.push(offset+a,offset+c,offset+b)
+  }
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],u=lift(a,-thick),v=lift(b,-thick)
+    m.quad(a,b,v,u,stone)
+    if(axes)continue
+    if(Math.abs(b[2]-a[2])>Math.abs(b[0]-a[0])){
+      m.beam(a,b,.36,.33,0xc0bcae)
+      m.beam(lift(a,1.12),lift(b,1.12),.065,.065,steel)
+      const n=Math.ceil(length(a,b)/1.8)
+      for(let j=0;j<n;j++){
+        const p=lerp3(a,b,j/n)
+        m.beam(p,lift(p,1.12),.054,.054,steel)
+      }
+    }else m.quad(u,v,[v[0],road-.5,v[2]],[u[0],road-.5,u[2]],0x78766e)
+  }
+  for(const [x,y,z,top] of piers){
+    m.post([x,y-.16,z],.58,top-y-.24,stone,.58,10)
+    m.post([x,top-.41,z],.59,.48,0x77746b,1.05,10)
+  }
+  if(axes)for(const [i,axis] of axes.entries()){
+    const [a,b]=axis.map(([x,z])=>[x,road+.04,z]),r=i?1.88:3.25
+    const p=pose(a,a,b),q=pose(b,a,b)
+    m.stripe(p,q,-r,r,0,i?0x938e84:0x555557)
+    for(const s of [-1,1]){
+      const outer=s*(r+.18)
+      m.stripe(p,q,s*r,s*r,-.33,stone,4.52)
+      m.stripe(p,q,s*r,outer,.095,0xb7b4a8)
+      for(const end of [p,q])m.axis(end,s*r,2,0,.34,4.68,.52,stone)
+      m.stripe(p,q,s*r,s*r,.57,0x466469,.76)
+    }
+    m.stripe(p,q,-r,r,3.8,0x76736b)
+    m.beam(xyz(p,0,3.74),xyz(q,0,3.74),.12,.06,0xffefcf)
+  }
+}
+
+function crossing(axis,m){
+  const a=axis[0],b=axis.at(-1)
+  const p=pose(a,a,b),q=pose(b,a,b)
+  m.stripe(p,q,-2.46,2.46,0,0x97795d)
+  for(const s of [-1,1]){
+    const r=2.41*s
+    for(const h of [-.25,1.14,3.55])m.beam(xyz(p,r,h),xyz(q,r,h),.17,h<0?.55:.14,steel)
+    for(let i=0;i<20;i++){
+      const at=(k,h)=>lerp3(xyz(p,r,h),xyz(q,r,h),k/20)
+      m.beam(at(i,0),at(i,3.55),.14,.14,steel)
+      m.beam(at(i,(i%2)*3.55),at(i+1,((i+1)%2)*3.55),.15,.15,steel)
+    }
+  }
+  for(const end of [p,q]){
+    m.axis(end,0,-4,0,5.25,8,1.25,stone)
+    m.beam(xyz(end,-2.41,0),xyz(end,-2.41,3.55),.16,.16,steel)
+    m.beam(xyz(end,2.41,0),xyz(end,2.41,3.55),.16,.16,steel)
+  }
+  return (x,z,y)=>{
+    const t=((x-p.x)*p.tx+(z-p.z)*p.tz)/length(a,b)
+    const r=Math.abs((z-p.z)*p.tx-(x-p.x)*p.tz)
+    if(t<0||t>1||r>2.46||y<12)return null
+    return {x,y:p.y+t*(q.y-p.y),z,blocked:r>2.16,id:'w122872053',kind:'bridge'}
+  }
+}
+
+function platform({points,ids},m){
+  const rim=points.slice(0,-1)
+  const faces=ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
+  const k=m.p.length/3
+  for(const a of rim)m.vertex(a,0xb4afa4)
+  for(const [a,b,c] of faces)m.i.push(k+a,k+c,k+b)
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i]
+    m.quad(a,b,lift(b,-1.15),lift(a,-1.15),0x75736e)
+    m.beam(a,b,.19,.04,0xe2c069)
+  }
+  // Sample the rendered triangles including the graded north ends.
+  return (x,z,y)=>{
+    for(const [i,j,k] of faces){
+      const a=rim[i],b=rim[j],c=rim[k]
+      const dx=x-a[0],dz=z-a[2],u=b[0]-a[0],v=b[2]-a[2],r=c[0]-a[0],s=c[2]-a[2]
+      const det=u*s-r*v
+      if(Math.abs(det)<1e-8)continue
+      const t=(dx*s-dz*r)/det,w=(dz*u-dx*v)/det
+      if(t<0||w<0||t+w>1)continue
+      const h=a[1]+t*(b[1]-a[1])+w*(c[1]-a[1])
+      if(Math.abs(h-y)>1.65)return null
+      return {x,z,y:h,blocked:false,kind:'platform',id:ids[0]}
+    }
+    return null
+  }
+}
+
+export function createRata(paths){
+  const data=paths?.rata
+  if(!data)return null
+  const root=group('Helsinki – Pasila'),parts=new Map()
+  const section=z=>{
+    const key=Math.floor(z/144)
+    if(!parts.has(key))parts.set(key,{base:new Batch(),detail:new Batch(),far:new Batch(),ties:[]})
+    return parts.get(key)
+  }
+  for(const line of data.lines)track(line,section)
+  for(const [x,y,z,tx,ty,tz] of data.points){
+    const m=section(z).detail,p={x,y,z,tx,tz}
+    for(const s of [-1,1]){
+      m.beam(xyz(p,s*.68,-.052,.15),xyz(p,s*.57,ty*4.8-.052,4.8),.064,.09,iron)
+    }
+    m.axis(p,1.52,-.088,1.3,.42,.25,.68,0x3e4543)
+    m.axis(p,1.52,.045,1.3,.45,.04,.68,0xc2a039)
+  }
+  for(const row of data.portals)portal(row,section(row.z).detail)
+  const structures=[]
+  for(const deck of data.spans){
+    const batch=new Batch()
+    span(deck,batch)
+    structures.push(batch)
+  }
+  const station=new Batch(),bridge=new Batch()
+  const islands=data.islands.map(island=>platform(island,station))
+  const walk=crossing(data.footbridge,bridge)
+  function surface(x,z,y){
+    if(z< -3200&&z> -3480&&x> -820&&x< -620)for(const sample of islands){
+      const hit=sample(x,z,y)
+      if(hit)return hit
+    }
+    return walk(x,z,y)
+  }
+  structures.push(station,bridge)
+  const mat=paint(),gravel=paint({map:aggregate()}),lod=[]
+  const decks=structures.map(batch=>batch.add(root,mat,'Sillat ja laiturit')).filter(Boolean)
+  const tieShape=new BoxGeometry(2.6,.14,.236),tiePaint=paint({vertexColors:false})
+  for(const {base,detail,far,ties} of parts.values()){
+    const sleepersMesh=sleepers(ties,tieShape,tiePaint)
+    root.add(sleepersMesh)
+    const bed=base.add(root,gravel,'Sepeli')
+    const g=bed.geometry,p=g.attributes.position,uv=new BufferAttribute(new Float32Array(p.count*2),2)
+    for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/4,p.getZ(i)/4)
+    g.setAttribute('uv',uv)
+    const near=detail.add(root,mat,'Raiteet ja vaihteet'),distant=far.add(root,mat,'Kiskot')
+    distant.visible=false
+    lod.push({bed,near,distant,sleepersMesh,sphere:g.boundingSphere})
+  }
+  function update(ctx,eye){
+    if(!eye)return
+    for(const mesh of decks){
+      const {center,radius}=mesh.geometry.boundingSphere
+      mesh.visible=Math.hypot(center.x-eye.x,center.z-eye.z)<740+radius
+    }
+    for(const {bed,near,distant,sleepersMesh,sphere} of lod){
+      const d=Math.hypot(eye.x-sphere.center.x,eye.z-sphere.center.z)-sphere.radius
+      bed.visible=d<740
+      near.visible=d<185
+      sleepersMesh.visible=d<116
+      distant.visible=bed.visible&&!near.visible
+    }
+  }
+  function dispose(){
+    root.userData.dispose()
+    tieShape.dispose()
+    tiePaint.dispose()
+    gravel.map.dispose()
+    gravel.dispose()
+    mat.dispose()
+  }
+  return {group:root,update,surface,dispose}
+}

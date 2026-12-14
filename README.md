@@ -1,6 +1,6 @@
 # RATIKKA
 
-Drive an Artic X54 between Helsinki Railway Square and Yliskylä, catch a scheduled tram at Korkeasaari or explore on foot. This independent simulator shares a game and an offline city between a WebGL 2 browser and the Mac app. The playable corridor is **line 12 in both directions**. Other services on the atlas are for orientation.
+Drive an Artic X54 between Helsinki Railway Square and Yliskylä on **line 12**, or take **line 13** from Nihti through Kalasatama and Vallilanlaakso to Pasila. Both run in either direction. Board a scheduled tram, change seats, explore the city on foot or fly above the tracks. This independent simulator shares a game and an offline city between a WebGL 2 browser and the Mac app. The atlas also shows services beyond the playable area.
 
 ## Play
 
@@ -40,11 +40,13 @@ The timetable snapshot used during development is the week of 14 December 2026. 
 | Journey | M finds stops, live trams and your previous location. Search by Finnish or Swedish name, line, destination or code. H hides controls. P pauses and resumes. Esc also pauses once the browser releases the pointer. Continue recovers the last local session. |
 | Inspect | F2 opens a survey camera. WASD moves, R and F change altitude. Shift accelerates, Alt slows down. |
 
-Use the keyboard, touch controls or a [standard gamepad](docs/gamepad.md). Choose **All lines** above the map to see both playable services and the wider network. Open **Settings → Sound** from the title screen to audition the [score](docs/score.md), adjust the mix or turn off music during journeys.
+Use the keyboard, touch controls or a [standard gamepad](docs/gamepad.md). Choose **All lines** above the map to see the playable services and the wider network. Open **Settings → Sound** from the title screen to audition the [score](docs/score.md), adjust the mix or turn off music during journeys.
 
 Touch devices have a steering pad on foot, cab controls and tap targets for transfers. The game has no telemetry or hosted saves.
 
 ## Verify
+
+Start with the [route and integration checks](docs/northbound.md) for the northern extension. Run them with the same set of lines used for the city build.
 
 ```sh
 node --test tests/*.test.mjs

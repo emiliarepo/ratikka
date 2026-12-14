@@ -1,4 +1,4 @@
-"""Resolve line 12 overhead support footprints against the finished RC city."""
+"""Resolve overhead support footprints against the finished RC city."""
 import base64
 import gzip
 import json
@@ -65,12 +65,14 @@ def chords(points):
 
 class Clearance:
     def __init__(self, paths, cells, ways, streets):
-        self.bridges = paths['bridges']
         self.tiles = {}
         self.layers = []
         routes = paths['routes']
         self.axes = [line(routes[k]['points']) for k in ('12-0', '12-1')]
-        area = sh.MultiLineString(self.axes).simplify(2).buffer(36)
+        # A new deck can have the same station numbers as a legacy bridge.
+        self.bridges = [b for b in paths['bridges'] if b.get('track','12-0')=='12-0'
+                        and line(b['points']).distance(self.axes[0])<12]
+        area = sh.MultiLineString([line(r['points']) for r in routes.values()]).simplify(2).buffer(36)
         rails = [(key, line(r['points'])) for key, r in routes.items()]
         for key, route in routes.items():
             rails.extend((key, g) for g in chords(route['points']))
@@ -127,15 +129,21 @@ class Clearance:
         self.add('road', roads, .35)
         self.add('cycle', cycles, .35)
         self.add('crossing', walks, .35)
+        self.legacy_layers = len(self.layers)
+        if len(routes)>2:
+            from .contactnet import exclusions
+            self.add('structure', exclusions(routes), .4)
+            self.structures = self.layers[-1][1]
+            self.add('bridge', [(b['way'], line(b['points'])) for b in paths['bridges']], 12)
 
     def add(self, name, entries, distance):
         ids = [ident for ident, _ in entries]
         self.layers.append((name, sh.STRtree([g for _, g in entries]), ids, distance))
 
-    def check(self, s, x, z, y):
+    def check(self, s, x, z, y, key='12-0'):
         p = sh.Point(x, z)
-        bridge = next((b for b in self.bridges if b['s0'] <= s <= b['s1']), None)
-        for name, tree, ids, distance in self.layers:
+        bridge = key=='12-0' and next((b for b in self.bridges if b['s0'] <= s <= b['s1']), None)
+        for name, tree, ids, distance in (self.layers[:self.legacy_layers] if key=='12-0' else self.layers):
             # At a grade separation the station profile owns the carriageway.
             if bridge and name not in ('rail', 'platform'):
                 continue
@@ -249,6 +257,10 @@ def compile_contact(paths, clearance):
         stops = sorted(r[field] for r in records if r[field] is not None)
         if max(np.diff([0, *stops, routes[key]['length']]))>52:
             raise ValueError(f'Check overhead span spacing on {key}')
+    paths.pop('contactNetwork', None)
+    if len(routes)>2:
+        from .contactnet import network
+        paths['contactNetwork'] = network(paths, clearance, records)
     return records
 
 

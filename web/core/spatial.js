@@ -164,13 +164,18 @@ export class Ground{
   }
   surface(x,z,y=NaN){
     const key=cellKey(x,z)
-    const deck=this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||this.levels.secondary(x,z,y)
-    if(deck)return {...deck,tile:key}
+    const deck=this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||
+      this.pasila?.surface(x,z,y)||this.rata?.surface(x,z,y)||this.levels.secondary(x,z,y)
+    if(deck){
+      const seen=this.tripla?.blocks(x,z,deck.y)||this.redi?.blocks(x,z,deck.y)
+      return {...deck,tile:key,blocked:!!(deck.blocked||seen)}
+    }
     const tile=this.tiles.get(key)
     if(!tile)return {x,z,y:-2,id:255,blocked:true,missing:this.keys.has(key),tile:key,kind:'water'}
     const p=localSurface(tile,x,z)
     if(tile.walls)p.blocked=occupied(tile,x,z)
-    if(this.halli?.blocks(x,z)||this.terminus?.blocks(x,z))p.blocked=true
+    if(this.halli?.blocks(x,z)||this.terminus?.blocks(x,z)||
+      this.redi?.blocks(x,z,p.y)||this.tripla?.blocks(x,z,p.y))p.blocked=true
     const wet=p.y<this.meta.sea+.048||p.id===255
     return teatteriSurface(yliopistoSurface({...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked}))
   }

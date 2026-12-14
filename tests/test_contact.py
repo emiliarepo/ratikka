@@ -50,7 +50,15 @@ def test_all_finished_bases(paths):
     if not (CACHE/'osm/features.jsonl').exists() or not (HEL/'streets.geojson').exists():
         pytest.skip('requires local OSM and street inventory')
     index = Clearance(paths, read(OUT/'city.json')['cells'], osm()[0], registry('streets'))
+    expected = paths.get('contactNetwork')
     assert paths['contact'] == compile_contact(paths, index)
+    assert paths.get('contactNetwork') == expected
+    for row in (expected or {}).get('rows', []):
+        key,s = row['contacts'][0]
+        for x,y,z in row['bases']:
+            conflict,h = index.check(s,x,z,y,key)
+            assert not conflict, (row['id'], x, z, conflict)
+            assert abs(h-y) < .001
     for row in paths['contact']:
         for x, y, z in row['bases']:
             conflict, h = index.check(row['s'], x, z, y)
@@ -71,7 +79,8 @@ def test_all_finished_bases(paths):
 def test_directed_traffic(paths):
     if not (OUT/'traffic.rc').exists():
         pytest.skip('optional directed graph absent')
-    bases = sh.points([[x, z] for row in paths['contact'] for x, _, z in row['bases']])
+    rows = paths['contact'] + paths.get('contactNetwork', {}).get('rows', [])
+    bases = sh.points([[x, z] for row in rows for x, _, z in row['bases']])
     modes = json.load(gzip.open(OUT/'traffic.rc'))['modes']
     for mode, radius in [('cycle',.75), ('bus',1.6), ('car',1.35)]:
         lanes = [line(p) for edge in modes[mode] for p in [edge['p'], *(q for _, q in edge['next'])]

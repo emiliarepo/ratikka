@@ -8,7 +8,7 @@ from scipy.interpolate import CubicHermiteSpline
 import shapely as sh
 from shapely.ops import substring
 
-from .geo import BOUND, CACHE, T, X0, Z0, parts, read, xz
+from .geo import BOUND, CACHE, LINES, T, X0, Z0, parts, read, xz
 from .space import tile_key
 from .terrain import project_rail, smooth
 
@@ -31,6 +31,49 @@ def protect_railheads(land):
         x,z = xy.T
         mask = (d<2.1) & (land.h[z-Z0,x-X0] > grade-.024)
         land.h[z[mask]-Z0,x[mask]-X0] = grade[mask]-.035
+
+
+def clear_chords(land, xy, y, corridor=None):
+    """Lower protruding terrain at the extrema of each rail/triangle gap.
+
+    The gap is affine between crossings of x, z and x+z grid lines.
+    Both terrain LODs have integer edges, so a single partition suffices.
+    """
+    starts, ends = xy[:-1], xy[1:]
+    probes = [np.column_stack((xy,y))]
+    for a,b in zip((*starts.T,starts.sum(1)), (*ends.T,ends.sum(1))):
+        lo,hi = np.minimum(a,b),np.maximum(a,b)
+        for offset in range(1,int(np.ceil((hi-lo).max()))+1):
+            edge = np.floor(lo)+offset
+            take = edge<hi
+            t = (edge[take]-a[take])/(b[take]-a[take])
+            probes.append(np.column_stack((starts[take]+t[:,None]*(ends-starts)[take],
+                                           y[:-1][take]+t*np.diff(y)[take])))
+    x,z,h = np.concatenate(probes).T
+    if corridor is not None:
+        # A long branch can run far beyond the playable junction.
+        near = corridor.query(np.column_stack((x,z)),distance_upper_bound=13)[0]<13
+        x,z,h = x[near],z[near],h[near]
+    for step in (1,2):
+        u,v = (x-X0)/step,(z-Z0)/step
+        i,j = u.astype(int),v.astype(int)
+        a,b = u-i,v-j
+        corners = [(0,0,np.maximum(0,1-a-b)),(1,1,np.maximum(0,a+b-1)),
+                   (1,0,np.minimum(a,1-b)),(0,1,np.minimum(1-a,b))]
+        ground = sum(w*land.h[(j+dz)*step,(i+dx)*step] for dx,dz,w in corners)
+        # Allow for centimetre packing and the rounded render coordinates.
+        hit = ground>h-.015
+        if not hit.any():
+            continue
+        # Minimum squared displacement on the affected triangle. Take
+        # the deepest requested cut at vertices shared by several probes.
+        cut = (ground[hit]-h[hit]+.025)/sum(w[hit]**2 for _,_,w in corners)
+        edits = []
+        for dx,dz,w in corners:
+            index = ((j[hit]+dz)*step,(i[hit]+dx)*step)
+            edits.append((index,land.h[index]-w[hit]*cut))
+        for index,value in edits:
+            np.minimum.at(land.h,index,value)
 
 
 def occupation(routes, network, walks):
@@ -66,6 +109,16 @@ def occupation(routes, network, walks):
                         d = line.project(point)
                         lo, hi = min(lo, d), max(hi, d)
             used['w'+str(key)].append((lo, hi))
+    if '13-1' in {r.key for r in routes}:
+        from .nihti import _tracks, ENTRY, LOOP, EXIT
+        tracks=_tracks()
+        end=next(r for r in routes if r.key=='13-1')
+        # Only the connector is extra. Account for the continuing stock rail
+        # on each side so we never paint a second set of rails underneath.
+        for ref in (ENTRY, LOOP):
+            used['w'+str(ref)].append((0.,tracks[ref].length))
+        way=sh.LineString(xz(tracks[EXIT].coords))
+        used['w'+str(EXIT)].append((0.,way.project(sh.Point(end.xy[-1]))))
     return used
 
 
@@ -147,10 +200,10 @@ def contact(route, p):
     j, t = j[k], t[k]
     ends = np.array([j,j+1])
     tangents = unit(route.xy[np.minimum(ends+2,len(route.xy)-1)]-route.xy[np.maximum(ends-2,0)])
-    return np.linalg.norm(q[k]-p), q[k], unit((1-t)*tangents[0]+t*tangents[1])
+    return np.linalg.norm(q[k]-p), q[k], unit((1-t)*tangents[0]+t*tangents[1]), j+t
 
 
-def sample(city, coords, left, right):
+def sample(city, coords, left, right, secondary=None, ties=None):
     delta = np.diff(coords, axis=0)
     s = np.r_[0.,np.linalg.norm(delta,axis=1).cumsum()]
     v = unit(delta)
@@ -160,13 +213,24 @@ def sample(city, coords, left, right):
         arms = joint.arms
         t = shared_tangent(direction*tangents[i],arms)*direction
         if joint.running:
-            distance, p, axis = min((contact(r,coords[i]) for r in city.routes),key=lambda c:c[0])
+            candidates = []
+            for r in city.routes:
+                distance,p,axis,index = contact(r,coords[i])
+                if secondary and any(lo <= index*r.station[1] <= hi for lo,hi in secondary[r.key]):
+                    continue
+                candidates.append((distance,p,axis,r,index))
+            distance,p,axis,owner,index = min(candidates,key=lambda c:c[0])
             if distance > .35:
                 raise ValueError(f'Unmatched rail contact {coords[i]} ({distance:.3f} m)')
             coords[i] = p
             # At diamonds only the point is shared, not the bearing.
             if len(arms) < 4 and abs(axis @ t) > .85:
                 t = axis if axis @ t > 0 else -axis
+                if ties is not None:
+                    # Each head interpolates the same two stock rail heights.
+                    # A second service can be closer but draw no steel here.
+                    j = min(int(index),len(owner.h)-2)
+                    ties[i] = owner.h[j]+(index-j)*(owner.h[j+1]-owner.h[j])
         tangents[i] = t
         if len(arms)==3 and sum((a @ t)*direction > 0 for a in arms)==2:
             blades.append(i)
@@ -188,22 +252,58 @@ def sample(city, coords, left, right):
     return point,tangent,blade
 
 
-def levels(city, way, xy):
+def levels(city, way, xy, secondary):
     """Each rail follows its own road crossfall. Bind to running grade on decks."""
+    from .crossings import grade
+    from .vallila import HAME
+    deck = city.shore.by_way.get(way.id)
+    if deck and deck.id == HAME:
+        # Never project the upper tracks onto the valley floor.
+        return grade(deck.p['axis'],xy)+.035
     h = city.land.height(xy)+.035
-    if way.get('bridge'):
+    if way.get('bridge') or way.id == 'w729373321':
         distance = np.r_[0.,np.linalg.norm(np.diff(xy,axis=0),axis=1).cumsum()]
         h = np.interp(distance,[0,distance[-1]],[h[0],h[-1]])
     h = city.shore.heights(way,xy,h)
+    if way.id == 'w729373321' and hasattr(city.land,'pasila_rows'):
+        # The eastern turnout is on the slab, above the bicycle underpass.
+        # Follow the road crown into the switch and tie to the street end.
+        from .pasilansilta import local
+        rows = city.land.pasila_rows
+        u = local(xy)[:,0]
+        slab = np.interp(u,rows[:,0],rows[:,19])+.035
+        h = slab+(h[0]-slab[0])*smooth(1-distance/3)
+    if way.id in ('w17101264','w327279465','w327275891','w28557302'):
+        deck = city.crossings.by_id.get(HAME)
+        if deck:
+            # The abutment terrain has a 20 mm recess below deck level.
+            end = min((xy[0],xy[-1]),key=lambda p: deck.g.distance(sh.Point(p)))
+            d = np.linalg.norm(xy-end,axis=1)
+            h += (grade(deck.p['axis'],xy)+.035-h)*smooth(1-d/3)
     if way.g.distance(city.mainline) > 5:
         return h
-    d,_,y = project_rail(city.routes[0],xy)
-    e,_,z = project_rail(city.routes[1],xy)
-    target = np.where(d<=e,y,z)
-    return h + (target-h)*smooth((1.6-np.minimum(d,e))/.85)
+    d=np.full(len(h),np.inf)
+    target=h.copy()
+    for r in city.routes:
+        if way.g.distance(r.line)>5: continue
+        e,s,z=project_rail(r,xy)
+        hit=e<d
+        for lo,hi in secondary[r.key]:
+            hit &= (s<lo)|(s>hi)
+        target[hit]=z[hit]
+        d[hit]=e[hit]
+    h += (target-h)*smooth((1.6-d)/.85)
+    if way.id in ('w1242064148','w986960991') and '13' in LINES:
+        # The Sompasaari curves cross an abrupt raster step between graded
+        # streets. Extend each high sample along the rail at 5% maximum
+        # fall until it meets the existing bed, preserving both junctions.
+        fall = .05*np.r_[0.,np.linalg.norm(np.diff(xy,axis=0),axis=1).cumsum()]
+        h = np.maximum.accumulate(h+fall)-fall
+        h = np.maximum.accumulate((h-fall)[::-1])[::-1]+fall
+    return h
 
 
-def crossings(routes, spans):
+def crossings(routes, spans, city=None):
     """Mark the wing and check rails at physical head intersections.
 
     A pair of intersecting track axes has four such points. A turnout
@@ -220,6 +320,14 @@ def crossings(routes, spans):
         for i, sign in enumerate((-1,1)):
             xy = rows[:,[0,2]]+rows[:,[4,3]]*[-sign*.534,sign*.534]
             heads.append((sh.LineString(xy), rows[:,5+i]))
+    if city is not None:
+        from scipy.spatial import cKDTree
+        corridor = cKDTree(np.concatenate([r.xy for r in routes]))
+        for index,(g,y) in enumerate(heads):
+            if index < 2*len(routes):
+                clear_chords(city.land,np.asarray(g.coords),y)
+            elif sh.dwithin(g,city.mainline,14):
+                clear_chords(city.land,np.asarray(g.coords),y,corridor)
     tree = sh.STRtree([g for g,_ in heads])
     stations = [np.r_[0,np.cumsum(np.linalg.norm(np.diff(g.coords,axis=0),axis=1))]
                 for g,_ in heads]
@@ -258,16 +366,23 @@ def local_lines(city):
     if diagnostics['osm_sha256'] != network['sha256']:
         raise ValueError('Run sources/rails/match.py after refreshing the rail network')
     used = occupation(city.routes,network,read(CACHE/'rails/walks.json'))
+    from .sharing import compile_routes
+    secondary = defaultdict(list)
+    for span in compile_routes(city.routes)['spans']:
+        knots = span['knots']
+        secondary[span['other']].append((knots[0][1],knots[-1][1]))
     spans = []
     lines = defaultdict(list)
     for way,coords,left,right in branches(city,used,network):
-        xy,t,blade = sample(city,coords,left,right)
+        ties = {}
+        xy,t,blade = sample(city,coords,left,right,secondary,ties)
         normal = np.column_stack((-t[:,1],t[:,0]))*.534
-        h = levels(city,way,xy)
-        low,high = [levels(city,way,xy+sign*normal) for sign in (-1,1)]
+        h,low,high = [levels(city,way,xy+sign*normal,secondary) for sign in (0,-1,1)]
+        for i,height in ties.items():
+            h[i] = low[i] = high[i] = height
         rows = np.column_stack((xy[:,0],h,xy[:,1],t,low,high,blade)).round(5)
         spans.append((way, np.pad(rows,((0,0),(0,2)))))
-    crossings(city.routes, spans)
+    crossings(city.routes, spans, city)
     for way,rows in spans:
         xy = rows[:,[0,2]]
         cells = np.floor((xy[1:]+xy[:-1])/(2*T))

@@ -1,0 +1,7 @@
+name	sha256	url
+Haakoninlahdenkatu 30094/1	1964a87e0f53ed5b8bc22872850f057943e45a8dc1510f9b9ba4b625c38be458	https://www.hel.fi/static/kv/tontti/tontinvarauskierros-2016/haakoninlahdenkatu_katusuunnitelma.pdf
+Haakoninlahdenkatu 30094/102	be61c5e76134b4893d914df7f790f6b5f0697870b920a266f0a63ee10b290db6	https://www.hel.fi/static/hkr/nahtavilla/030516/30094_102_Haakoninlahdenkatu_katusuunnitelma2.pdf
+Haakoninlahdenkatu 31278/1	ff31e367735e55e226188e3facb39a883a9fe58e31eb71d4993e62ec9bfae8f9	https://ahjojulkaisu.hel.fi/D1A1A278-566B-C6DA-9804-7D084B400000.pdf
+Koirasaarentie 31409/1 amended	e52fe9d6ad5b731dcb209b6c08be9fc7fbddcb67550acaf29f102bbd380e00ab	https://ahjojulkaisu.hel.fi/C484665C-D555-C728-97D8-7F1AD8B00000.pdf
+Kantakartta	61e9634f5879bd91ee1162d36b64355c54278023ff46189f5f92718d3b8fc9e3	https://kartta.hel.fi/ws/geoserver/avoindata/wms?service=WMS&request=GetMap&version=1.1.1&styles=&layers=avoindata%3AKantakartta&srs=EPSG%3A3879&bbox=25500700%2C6672040%2C25501250%2C6672890&width=1100&height=1700&format=image%2Fjpeg
+2026 orthophoto local inspection only	af77118a88027ed6d68bcca63972fd61ab2d8be9882af9f7eb9b2817a178329d	https://kartta.hel.fi/ws/geoserver/avoindata/wms?service=WMS&request=GetMap&version=1.1.1&styles=&layers=avoindata%3AOrtoilmakuva_2026_5cm&srs=EPSG%3A3879&bbox=25500700%2C6672040%2C25501250%2C6672890&width=1100&height=1700&format=image%2Fjpeg

@@ -1,3 +1,9 @@
+import {createPasilansilta} from '../pasilansilta/index.js'
+import {createRata} from '../rata/index.js'
+import {createRedi,replacedWays} from '../landmarks/redi/index.js'
+import {createTripla} from '../landmarks/tripla/index.js'
+import {addVallila} from '../vallila/index.js'
+import {addKansi} from '../kansi/index.js'
 import {createHalli} from '../landmarks/halli/index.js'
 import {kaisaMesh} from '../landmarks/kaisa/index.js'
 import {createPiers} from '../piers/index.js'
@@ -45,6 +51,7 @@ export class CityView {
       this.piers=createPiers(paths.piers)
       paths={...paths,crossings:paths.crossings.filter(d=>d.way!=='w1032714874')}
     }
+    if(paths.pasila)paths={...paths,crossings:paths.crossings.filter(d=>!replacedWays.includes(d.way))}
     this.paths=paths
     this.ground=new Ground(meta,paths,section)
     this.ground.piers=this.piers
@@ -70,6 +77,17 @@ export class CityView {
     this.layers.trees.add(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
+    if(paths.pasila){
+      this.pasila=this.ground.pasila=createPasilansilta(paths,weather)
+      this.rata=this.ground.rata=createRata(paths)
+      this.redi=this.ground.redi=createRedi()
+      this.tripla=this.ground.tripla=createTripla()
+      this.layers.bridges.add(this.pasila.group)
+      if(this.rata)this.layers.bridges.add(this.rata.group)
+      this.layers.landmarks.add(this.redi.group,this.tripla.group)
+      addVallila(this.crossings.root,paths)
+      addKansi(this.crossings.root,paths)
+    }
     if(this.piers)this.layers.bridges.add(this.piers.group)
     this.quality=quality
     this.reader=new TileReader()
@@ -248,6 +266,15 @@ export class CityView {
       if(this.zoo.group.visible)this.zoo.update(ctx)
     }
     this.terminus.update(ctx,p)
+    if(this.pasila){
+      const distance=(p.x+700)**2+(p.z+3133)**2
+      this.pasila.group.visible=distance<1620**2
+      if(this.pasila.group.visible)this.pasila.update(ctx.night)
+      this.rata?.update(ctx,p)
+      this.tripla.group.visible=distance<3900**2
+      if(this.tripla.group.visible)this.tripla.update(ctx.night)
+      this.redi.update(ctx,camera)
+    }
     this.horizon.syncModels(this)
     this.stepCount++
   }

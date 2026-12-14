@@ -48,8 +48,9 @@ def check():
             assert stop['side'] in (1,-1)
             assert stop['name_sv']
             report['stations']+=1
+        n=len(stations)-int(paths['turns'][key].get('connector',False))
         for trip in service['routes'][key]:
-            assert len(trip['arrivals'])==len(stations)==len(trip['departures'])
+            assert len(trip['arrivals'])==n==len(trip['departures'])
             times=np.column_stack((trip['arrivals'],trip['departures'])).ravel()
             assert np.min(np.diff(times))>=0
             report['runs']+=1

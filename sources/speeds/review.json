@@ -1,0 +1,20 @@
+{
+  "hashes": {
+    "osm/Helsinki.osm.pbf": "46686832838e0abf876d372330a4d1f7749d6ccb5930363a22b33e2009f67b09",
+    "hsl/lines.json": "76cf9494f450607999d58ab7179ab77e4e6e96307dbbc54eb47dd1c1296c3fb2",
+    "rails/network.json": "b4c9d2c849b2f0b8142809b432ca9bd6014e3eb92a62da281cf4591466096e5b",
+    "rails/walks.json": "608458dc1053dd315368ab52ddc73fdd1882cc054c09206f359f2a97efd7ebe8",
+    "rails/routes.json": "8f9ed4f6c2ff77c900baa1cb97093737a78149b469592a23dafaaa72c625cbbe"
+  },
+  "source": "https://kruunusillat.hel.fi/hanketietoa/usein-kysytyt-kysymykset/",
+  "reviewed": "2026-12-14",
+  "kind": "operating-peak",
+  "place": "Kruunuvuorensilta",
+  "kmh": 60,
+  "ways": {
+    "12-0": 576084801,
+    "12-1": 1024835263,
+    "11-0": 1024835263,
+    "11-1": 576084801
+  }
+}

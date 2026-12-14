@@ -1,0 +1,70 @@
+import {Batch,lerp3,paint} from '../view/mesh.js'
+
+const lower=([x,y,z],h)=>[x,y-h,z]
+
+export function addKansi(root,paths){
+  const material=paint()
+  for(const d of paths.crossings||[]){
+    if(!d.kansi)continue
+    const m=new Batch()
+    for(const [a,b,base] of d.kansi){
+      const count=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/1.85)
+      for(let i=0;i<count;i++){
+        const p=lerp3(a,b,i/count),q=lerp3(a,b,(i+1)/count)
+        const foot=v=>[v[0],base,v[2]]
+        m.quad(p,q,foot(q),foot(p),[0xa49f93,0xaaa79c,0xa7a49b][i%3])
+        m.beam(foot(p),lower(p,d.depth),.035,.035,0x686966)
+        m.beam(lower(p,d.depth+.2),lower(q,d.depth+.2),.42,.39,0x89857a)
+        m.beam(lower(p,d.depth+.53),lower(q,d.depth+.53),.08,.18,0x406367)
+        if(i%3===1)m.beam(lower(p,d.depth+.34),lower(q,d.depth+.34),.47,.07,0xffefc6)
+      }
+    }
+    const steps=d.kansiSteps||[]
+    for(let i=1;i<steps.length;i++){
+      const [a,b]=steps[i-1],[c,e]=steps[i]
+      const h=Math.max(a[1],b[1])+.015
+      const top=p=>[p[0],h,p[2]]
+      m.quad(top(a),top(b),top(e),top(c),0xbcb7a8)
+      m.quad(top(c),top(e),lower(e,.05),lower(c,.05),0x797875)
+      m.beam(top(c),top(e),.042,.016,0xe3dac3)
+      for(const [p,q] of [[a,c],[b,e]]){
+        if(i%4===1)m.beam(p,lower(p,-1),.055,.055,0x405655)
+        m.beam(lower(p,-1),lower(q,-1),.069,.069,0x465b59)
+        m.beam(lower(p,-.08),lower(q,-.08),.14,.28,0x87887f)
+      }
+    }
+    for(const rim of [d.rim,...d.flanks]){
+      for(let i=1;i<rim.length;i++){
+        const a=rim[i-1],b=rim[i]
+        if(!a[3])continue
+        m.beam(lower(a,.19),lower(b,.19),.115,.08,0x406367)
+        m.beam(lower(a,d.depth-.035),lower(b,d.depth-.035),.125,.065,0x555955)
+      }
+    }
+    m.add(root,material,d.name+' • maatukimuuri',true)
+  }
+}
+
+// Called on the tram alignment. Keep suspension spans and high fittings
+// outside every deck, including the open parts of the paired walkways.
+export function kansiWires(paths){
+  const spans=[]
+  for(const d of paths.crossings||[]){
+    if(!d.kansi)continue
+    const [x,z,u,v,L]=d.axis
+    const half=Math.max(...d.outline.map(([a,b])=>Math.abs((b-z)*u-(a-x)*v)))
+    spans.push({x,z,u,v,L,half,low:d.way!=='w24424772'})
+  }
+  function distance(p,s){
+    const x=p.x-s.x,z=p.z-s.z
+    return Math.max(Math.abs(x*s.u+z*s.v-s.L/2)-s.L/2,Math.abs(z*s.u-x*s.v)-s.half)
+  }
+  return {
+    covered:p=>spans.some(s=>distance(p,s)<10),
+    contactHeight(p){
+      let t=1
+      for(const s of spans)if(s.low)t=Math.min(t,Math.max(0,(distance(p,s)-4)/38))
+      return 4.78+.72*t*t*(3-2*t)
+    }
+  }
+}

@@ -54,6 +54,12 @@ def building_walls(blocks, city):
     overrides["b792319"] = ympyra()
     from .yard import eliel_walls
     overrides['b739969'] = eliel_walls()
+    if getattr(city,'pasila',None):
+        # The station and mall bridge the streets. Use the same solids as
+        # the hand-authored entrances and upper deck at the walking height.
+        from .geo import ROOT,read
+        for ids in read(ROOT/'compiler/overrides/arcades.json').values():
+            overrides.update((feature,[]) for feature in ids)
     from .kaisa import add_walls
     result = compile_walls(blocks.by_tile, city.land.height, overrides)
     add_walls(result)

@@ -6,7 +6,7 @@ from .terrain import project_rail
 
 def supports(city,rails):
     """Shift a conflicting support along the track, preserving the stagger."""
-    f,r=city.routes
+    f,r=city.routes[:2]
     lines=[sh.LineString(np.array(pts)[:,[0,2]]) for group in rails.values() for _,pts in group]
     tree=sh.STRtree([*lines,f.line,r.line])
     shifts={}

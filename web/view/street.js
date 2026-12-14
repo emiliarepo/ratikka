@@ -6,6 +6,7 @@ import {localSurface} from '../core/spatial.js'
 import {createTraffic} from '../traffic/index.js'
 import {createWalkers} from '../walkers/index.js'
 import {createLife} from '../life/index.js'
+import {createVaihto} from '../vaihto/index.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=paint()
 const enamel=porcelain()
@@ -118,6 +119,7 @@ export class Neighbours{
     this.routes=routes
     this.traffic=traffic&&createTraffic(traffic,city.ground,routes)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
+    this.vaihto=createVaihto(paths,city.ground)
     this.life=createLife()
     this.group=this.life.group
     this.people=[]
@@ -134,7 +136,7 @@ export class Neighbours{
       const {s,speed,doors,doorSide,flip}=game.train
       trams.push({uid:game.controlled??'own',key:game.key,s,speed,doors,doorSide,flip})
     }
-    const corridors=trams.map(t=>({...this.routes[t.key].pose(t.s),speed:t.speed}))
+    const corridors=trams.map(t=>({...this.routes[t.key].pose(t.s),speed:t.speed,doors:t.doors}))
     // Feed the whole approach to crossing pedestrians before applying draw limits.
     const actors=this.traffic?.update({dt:elapsed>0&&elapsed<=1?elapsed:0,
       focus,trams:corridors,limit:Infinity})??[]
@@ -153,6 +155,8 @@ export class Neighbours{
       const p=game.walker
       this.people.push({id:98231,x:p.x,y:p.y,z:p.z,yaw:-p.bearing,pose:game.pace>.08?'walk':'stand',speed:game.pace,d:0})
     }
+    this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
+      walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
     this.life.update({time:clock,night:ctx.night,season:ctx.season,people:this.people,cars:this.cars})
   }
 }

@@ -126,6 +126,7 @@ def osm_surface(f):
 
 def platform_geometry(land,ways,tracks):
     spans, seen = [], set()
+    from .laiturit import PLATFORMS
     named = {w.get('ref'):w for w in ways if w.get('railway')=='platform' and w.get('ref')}
     for rail in land.routes:
         for i,stop in enumerate(rail.stops):
@@ -133,14 +134,15 @@ def platform_geometry(land,ways,tracks):
             if code in seen:
                 continue
             seen.add(code)
-            specific = SETTING['platforms'].get(code,{})
+            measured=PLATFORMS.get(code) if not rail.key.startswith('12-') else None
+            specific = measured or SETTING['platforms'].get(code,{})
             side = stop['side']
             s = stop['s']
             length = specific.get('length',58.)
             w = specific.get('width',3.3)
             sources = list(specific.get('way',[]))
-            mid = s
-            if (source:=named.get(code)) and source.g.is_ring:
+            mid = s + specific.get('midOffset',0.)
+            if not measured and (source:=named.get(code)) and source.g.is_ring:
                 # Infer the usable length and width of the mapped island but
                 # regenerate the edge parallel to the actual running curve.
                 surface = Polygon(source.g)

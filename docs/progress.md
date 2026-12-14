@@ -35,3 +35,9 @@
 ## 2026-12-14
 - Replaced all photographic landmarks. Added the National Theatre and Aleksis Kivi, Saarinen station, four glass vaults, terminal signs and clocks, seven stationary Sm5 units, platform travellers, the Elielinaukio bus terminal and custom Elielinaukio 5 façades. Connected the forecourt to all 19 platforms in both 15 and 60 step walking checks. Full city bake, desktop and touch journeys, signed Mac journey, 87 Node and 104 Python tests passed.
 - Integrated the walkable X54 aisle and seat interactions, Bird mode and standard gamepad controls. Connected road traffic and walking circuits to the same compiled city, with four local encounters and six boats. Replayed both directions at 10, 15 and 60 Hz to fix a conflict when entering a crossing from rest. Fixed a rapid pointer recapture race after changing camera. Added reproducible [street and tram cameras](../qa/postcards.py).
+
+## 14 December 2026
+
+- Added [line 13](northbound.md) in both directions. The city now covers Nihti, Sompasaari, Kalasatama, Vallilanlaakso, Pasila and Maistraatintori with grade-separated tram and pedestrian crossings.
+- Added shared platforms and rail ownership, protected diamonds, deferred admission at occupied starting platforms and a physical Nihti loop. The boarding and schedule audit checks 2,621 trips across both lines.
+- Extended the railway to Pasila, including the upper platform bridge, station entrance, commuter paths and road traffic. The new views are available in the routebook camera script.

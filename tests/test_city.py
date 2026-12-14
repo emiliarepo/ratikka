@@ -5,7 +5,7 @@ from compiler.geo import Feature,Layer,OUT,xz
 from compiler.objects import prism
 from compiler.layout import osm_surface,municipal,ROAD,SETT,GRASS
 from compiler.rail import bounded
-from compiler.validate import check
+from compiler.validate import check, unpack
 
 
 def test_local_coordinates_preserve_millimetres():
@@ -47,6 +47,8 @@ def test_profile_limits_are_in_metres():
 @pytest.mark.skipif(not (OUT/'city.json').exists(),reason='compile the city first')
 def test_compiled_city():
     report=check()
-    assert report['stations']==25
+    keys = unpack('paths.rc')['routes']
+    assert report['stations'] == sum(len(r['stops']) for r in keys.values())
+    assert sum(len(keys['12-'+d]['stops']) for d in '01')==25
     assert report['runs']>0
     assert report['cells']>25

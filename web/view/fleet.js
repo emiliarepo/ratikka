@@ -1,6 +1,7 @@
 import {sectionAt} from '../interior/index.js'
 import {centres,occupied} from '../interior/layout.js'
 import * as T from 'three'
+import {fleetFor} from '../tram/livery.js'
 import {createTram} from '../tram/index.js'
 import {loadOperatorMark} from '../tram/finishes.js'
 import {createLife} from '../life/index.js'
@@ -40,6 +41,7 @@ export function makeCar(route,detail='high',number=638){
     tram.update({...state,night:ctx.night,reverse:(state.direction===-1)!==!!state.flip,
       doorSide:state.flip?-state.doorSide:state.doorSide,line:route.line,destination:route.destination,time:ctx.time,
       weather:ctx.weather,clock:ctx.clock,limit:route.pose(s).limit,
+      wireHeight:ctx.contactHeight?.(sections[Math.floor(sections.length/2)])??5.5,
       nextStop:next.name,distance:Math.abs(next.s-s)})
     tram.group.updateMatrixWorld()
     return sections
@@ -79,7 +81,10 @@ export class Fleet{
     this.populated=false
   }
   setRoute(key,number=638){
-    if(this.player?.fleetNumber===number){this.player.setRoute(this.routes[key]);return}
+    if(this.player?.fleetNumber===number&&fleetFor(this.player.route.line)===fleetFor(this.routes[key].line)){
+      this.player.setRoute(this.routes[key])
+      return
+    }
     this.player?.dispose()
     this.player=makeCar(this.routes[key],'high',number)
     this.group.add(this.player.group)
@@ -117,7 +122,7 @@ export class Fleet{
       const dist=(pos.x-here.x)**2+(pos.z-here.z)**2
       if(dist>753*753)continue
       const detail=dist<100*100&&game.mode==='walk'?'high':'low'
-      const key=detail+'/'+(entry.number??numberFor(entry))
+      const key=detail+'/'+fleetFor(route.line)+'/'+numberFor(entry)
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
       let train=cars.find(c=>c.uid===entry.uid&&!using.has(c))||cars.find(c=>!using.has(c))

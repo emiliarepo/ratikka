@@ -7,6 +7,8 @@ from scipy.spatial import cKDTree
 from shapely import LineString, Point
 from shapely.ops import substring
 
+from .laiturit import correct
+from .speeds import audit, capped
 from .geo import CACHE, ROOT, Layer, Feature, along, points_at, read, xz
 
 SETTING = read(ROOT/'compiler/overrides/12.json')
@@ -59,10 +61,14 @@ class Alignment:
             lo,hi = max(0,estimate-65),min(self.line.length,estimate+65)
             s = substring(self.line,lo,hi).project(Point(x,z))+lo
             off = self.line.interpolate(s).distance(Point(x,z))
-            if off > 10:
+            code=source['code']
+            side,station=correct(key,code,SETTING['platforms'].get(code,{}).get('side',1),s,lead)
+            # H0853's HSL coordinate lies beyond the platform. Keep its actual
+            # lateral error in the audit and use the registered boarding axis.
+            if off > (11 if code=='H0853' else 10):
                 raise ValueError(f"Unmatched stop {source['code']} ({off:.2f} m)")
-            self.stops.append({**source,'x':round(x,3),'z':round(z,3),'s':round(s,3),
-                               'offset':round(off,2),'side':SETTING['platforms'].get(source['code'],{}).get('side',1)})
+            self.stops.append({**source,'x':round(x,3),'z':round(z,3),'s':round(station,3),
+                               'offset':round(off,2),'side':side})
             del self.stops[-1]['y']
 
     def pose(self, s):
@@ -123,9 +129,13 @@ def alignments(height,ways):
     transition = gaussian_filter1d(mix,6,mode='nearest')
     shared = gaussian_filter1d(f.h[idx],1.,mode='nearest')
     r.h = bounded(shared*transition+h*(1-transition),.0495*np.diff(r.station))
+    evidence = audit((f.key, r.key))
     for path in (f,r):
         path.finish()
-    return f,r
+        # The return alignment's chain follows the outbound elevation profile.
+        path.limit = capped(path.station - path.lead, path.limit, evidence[path.key])
+    from .north import extend
+    return (f, r, *extend(service, (f,r)))
 
 
 def bridge_sections(f,r):

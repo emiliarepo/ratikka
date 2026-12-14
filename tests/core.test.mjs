@@ -45,7 +45,7 @@ test('repeated HSL minute timestamps never skip a stop',()=>{
 const dir=new URL('../web/city/',import.meta.url)
 const integration=existsSync(new URL('paths.rc',dir))?test:test.skip
 const read=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))))
-integration('all 1,691 weekly journeys stop in order on the matched physical path',()=>{
+integration('all weekly journeys stop in order on the matched physical path',()=>{
   const data=read('paths')
   const routes=routesFrom(data),t=new Timetable(routes,read('timetable'))
   const service=t.at(16*3600)
@@ -63,7 +63,10 @@ integration('all 1,691 weekly journeys stop in order on the matched physical pat
       assert(p.doors===1&&p.s===stop.s&&p.doorSide===stop.side)
     }
   }
-  assert.equal(t.byId.size,1691)
+  const expected={'12':1691,'13':930,'11':792}
+  for(const [line,count] of Object.entries(expected)){
+    if(routes[line+'-0'])assert.equal([...t.byId.values()].filter(r=>r.key.startsWith(line+'-')).length,count)
+  }
   for(const route of Object.values(routes)){
     for(let s=route.first;s<route.last;s+=.9){
       const a=route.pose(s),b=route.pose(s+.9)

@@ -109,7 +109,7 @@ export class Pages{
     }
     if('key' in p){
       if(!this.stage.routes[p.key])return
-      if(this.type!=='map'&&this.type!=='walk'&&p.index===this.stage.routes[p.key].stops.length-1){
+      if(this.type!=='map'&&this.type!=='walk'&&p.index>=this.stage.routes[p.key].serviceCount-1){
         const opposite=reverse(this.finder.directions,this.finder.directions.find(d=>d.key===p.key))
         if(!opposite){tell('Choose an earlier stop.');this.journey('keep');return}
         f.key=opposite.key
@@ -129,7 +129,7 @@ export class Pages{
   }
   journey(frame=this.live?'local':'line'){
     const f=this.form,mode=this.type,live=this.live,free=mode==='walk'||live
-    const route=this.stage.routes[f.key],last=route.stops.length-(free?1:2)
+    const route=this.stage.routes[f.key],last=free?route.stops.length-1:route.serviceCount-2
     f.index=clamp(f.index,0,last)
     const stop=route.stops[f.index],place=f.point
     const options=route.stops.slice(0,last+1).map((s,i)=>[i,s.name])
@@ -141,7 +141,7 @@ export class Pages{
     const vehicle=mode==='drive'?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>Artic X54</div></div>`,
       select('number','Fleet number',Array.from({length:10},(_,i)=>[638+i,String(638+i)]),f.number)):''
     const ride=departure?`<div class="departure">${icon('clock')}<span>Next tram <b>${clock(departure.departure)}</b></span>
-      <span>Arrival <b>${clock(departure.run.arrive.at(-1)+departure.offset)}</b></span></div>`:''
+      <span>Arrival <b>${clock(departure.run.arrive[route.serviceCount-1]+departure.offset)}</b></span></div>`:''
     const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop or a point on land to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
       `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
     const geography=free?`<p class="explain">Choose a tram stop or tap anywhere on land in the detailed area shown on the map.</p>`:''
@@ -208,7 +208,7 @@ export class Pages{
     const name=src.stops[f.index].name
     const idx=dst.stops.findIndex(s=>s.name===name)
     f.key=newKey
-    f.index=idx>=0&&idx<dst.stops.length-1?idx:0
+    f.index=idx>=0&&idx<dst.serviceCount-1?idx:0
     this.journey()
     el('route-dir').focus({preventScroll:true})
   }
@@ -357,7 +357,7 @@ function help(){
 
 function credits(){
   return top('RATIKKA','Helsinki tram simulator')+`<div class="scroll guide">
-    <p>A journey through Helsinki on foot and by tram. This edition follows line 12 between Railway Square and Yliskylä. Other lines on the map are for orientation.</p>
+    <p>A journey through Helsinki on foot and by tram. Drive from Railway Square to Yliskylä or travel north from Nihti through Kalasatama to Pasila. The map also shows lines outside the playable city.</p>
     <p><a class="data-link" target="_blank" rel="noopener noreferrer" href="https://github.com/emiliarepo/ratikka">RATIKKA on GitHub ↗</a></p>
     <p><a class="data-link" target="_blank" rel="noopener" href="./data.html">Map sources, licences and data download ↗</a></p>
     <h3>City and landscape</h3>
