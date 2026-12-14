@@ -121,7 +121,13 @@ export function underpass(g: ReturnType<typeof atelier>){
       for(let j=1;j<length/2;j++)panel(j*2-length/2,.037,20.5,24,k*.268,slate)
       panel(0,length,20.12,20.66,k*.28,slate)
       panel(0,length,21.14,21.33,k*.28,bronze)
-      panel(0,length-.55,23.45,23.55,k*.28,gold,'lamp')
+      let left=-(length-.55)/2,right=-left
+      if(w)for(const [a,b,,depth] of walls){
+        if(!depth||Math.abs(Math.abs(z+k*.28-b)-depth/2)>.001)continue
+        if(Math.abs(x+right-a)<.26)right=a-x-.26
+        if(Math.abs(x+left-a)<.26)left=a-x+.26
+      }
+      if(left<right)panel((left+right)/2,right-left,23.45,23.55,k*.28,gold,'lamp')
     }
   }
 }

@@ -1,3 +1,4 @@
+import {opastinsilta} from './opastinsilta.js'
 import {railings} from './railings.js'
 import {deckFinish,studyWeather,type DeckUniforms} from '../bridges/finish.js'
 import {BackSide,Float32BufferAttribute,type MeshLambertMaterial} from 'three'
@@ -91,7 +92,8 @@ function build(d:Deck,mat:MeshLambertMaterial,fittings:MeshLambertMaterial){
     attrs.set(coords)
     main.geometry.setAttribute('lane',new Float32BufferAttribute(attrs,3))
   }
-  const fine=railings([d.rim,...d.flanks||[]],fittings,d.way)
+  const well=d.flanks?.[0]
+  const fine=d.way==='w358243282'&&well?opastinsilta(d,well):railings([d.rim,...d.flanks||[]],fittings,d.way)
   return {x:x+u*L*.5,z:z+v*L*.5,main,fine,L}
 }
 export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null){

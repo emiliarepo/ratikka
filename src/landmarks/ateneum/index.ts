@@ -229,7 +229,7 @@ export function createAteneum(){
       panel(x+k,.87,6.04,6.12,.43,gold)
       panel(x+k,.87,3.85,3.95,.43,granite)
     }
-    block(x,.09,8.35,9.45,-.48,-.38,bronze)
+    block(x,.09,8.53,9.45,-.48,-.38,bronze)
     batch=bright
     disk(x,8.22,.19,.28,-.48,0xffdb91)
     batch=solid

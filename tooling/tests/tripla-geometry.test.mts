@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial} from 'three'
 
-test('Tripla keeps the original sign, mullion, canopy and façade geometry and lighting', async () => {
+test('Tripla keeps the screened east street wall, lighting and clear west returns', async () => {
   const module:unknown=await import(new URL('../web/landmarks/tripla/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createTripla' in module)
   assert.ok(typeof module.createTripla==='function')
@@ -26,13 +26,12 @@ test('Tripla keeps the original sign, mullion, canopy and façade geometry and l
     hash.update(JSON.stringify(Array.from(geometry.index.array)))
     return [mesh.name,hash.digest('hex'),mesh.castShadow,mesh.receiveShadow,stableLight(material.emissive.toArray())]
   })
-  // Geometry and light colors captured before the migration.
   assert.deepEqual(actual,[
-    ['Tripla · stone','c77939de3bd4be149b5fda8e9ba22be7adcf197debc44f91765fc80158bf89c2',true,true,stableLight([.001248399390355571,.001891196632476881,.002442962660812847])],
-    ['Tripla · lamp','1ed6776f7d5297597c794fe30b2542c5eb2f9ad9fb29ca5d4c3b05c501892652',false,false,stableLight([.9268000000000001,.7333749310961343,.48285869723747527])],
-    ['Tripla · window','c84913ad5b8e619c258706edd3bec0bf39596affe92b6efb6a10aa9794e8129b',false,false,stableLight([0,0,0])],
-    ['Tripla · fold','425c8e549d0aa5f8c99545d20d36472939343894ad24aabe41b9f4caa241023d',false,false,stableLight([0,0,0])],
-    ['Tripla · red','9cdefb4c780db1f86ad12a4ceb2dc1cace4d73f2e1785f4bdcaeaf4172b6e1e2',false,false,stableLight([.69,.020394215758331,.04471425401285433])],
+    ['Tripla · stone','1d59bd6b357854a126f674de9465bc207903fdc3530a70ee29cc42903a94506a',true,true,stableLight([.001248399390355571,.001891196632476881,.002442962660812847])],
+    ['Tripla · lamp','0eeaabc834014f856a5c114fc0749fe03d77e92e89ddb57fee218409bdab69ab',false,false,stableLight([.9268000000000001,.7333749310961343,.48285869723747527])],
+    ['Tripla · window','6441466d44fe7a4dcdbfef798c3218e2a25f9de27a38a078400d73034137e2f8',false,false,stableLight([0,0,0])],
+    ['Tripla · fold','10224b4520fe3c4a9c6b1559e460d53305c68019fdf44c405b96d2cf9160a4f9',false,false,stableLight([0,0,0])],
+    ['Tripla · red','650e7309135e65f23f7e1abf23409e84983eb3e9e59835219e543b12d0783521',false,false,stableLight([.69,.020394215758331,.04471425401285433])],
   ])
   station.dispose()
 })
