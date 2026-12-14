@@ -388,3 +388,9 @@ __pycache__/
 
 /tests/finder.test.mjs
 /tests/kartasto.test.mjs
+
+/tests/esteri.test.mjs
+/tests/haakon.test.mjs
+/tests/halli.test.mjs
+/tests/itavayla.test.mjs
+/tests/redi.test.mjs

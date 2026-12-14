@@ -1,9 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {BackSide,Color,DoubleSide,Raycaster,Vector3} from 'three'
+import {BackSide,Color,DoubleSide,InstancedMesh,Mesh,MeshLambertMaterial,MeshStandardMaterial,Raycaster,Vector3,type Object3D} from 'three'
 import {coplanar} from '../qa/coplanar.mjs'
 import {createRedi,replacedIds,replacedWays} from '../web/landmarks/redi/index.js'
+
+function meshOf(object: Object3D|undefined): Mesh {
+  assert(object instanceof Mesh)
+  return object
+}
+function objectOf(object: Object3D|undefined): Object3D {
+  assert(object)
+  return object
+}
 
 test('REDI suppresses the register shells and keeps both grade crossings open',()=>{
   const model=createRedi()
@@ -21,7 +30,7 @@ test('REDI suppresses the register shells and keeps both grade crossings open',(
     const hit=ray.intersectObject(model.group)[0]
     assert.ok(hit.distance>6.5&&hit.distance<8)
   }
-  for(const mesh of model.group.children){
+  for(const mesh of model.group.children.map(meshOf)){
     assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
     assert.ok(mesh.geometry.attributes.normal.array.every(Number.isFinite))
   }
@@ -52,14 +61,14 @@ for(const [dir,start,end] of [[0,1050,1450],[1,4450,4800]]){
 test('REDI maintains deck seams, soffit clearance and the mapped door thresholds',()=>{
   const {group,blocks,dispose}=createRedi()
   group.updateMatrixWorld()
-  const world=(u,y,v)=>group.localToWorld(new Vector3(u,y,v))
+  const world=(u: number,y: number,v: number)=>group.localToWorld(new Vector3(u,y,v))
   for(const [u,v,d] of [[20,-8.63,-1],[-21,-16.9,1],[-21,-10.56,1],[20,49.5,-1]]){
     for(const offset of [-.3,.3]){
       const {x,z}=world(u+offset*d,4,v)
       assert.equal(blocks(x,z,4),offset<0)
     }
   }
-  const decks=group.getObjectByName('Junatie ja Kalasataman metroasema')
+  const decks=meshOf(group.getObjectByName('Junatie ja Kalasataman metroasema'))
   const down=new Raycaster(new Vector3(),new Vector3(0,-1,0))
   for(const u of [-37.99,221.99,-77.99,206.99]){
     const metro=u< -38 || u===206.99
@@ -82,28 +91,29 @@ test('REDI maintains deck seams, soffit clearance and the mapped door thresholds
 test('REDI detail is finite, locally culled and released',()=>{
   const model=createRedi()
   let bytes=0,triangles=0,disposed=0
-  for(const mesh of model.group.children){
+  for(const mesh of model.group.children.map(meshOf)){
     const g=mesh.geometry
-    for(const attr of [...Object.values(g.attributes),g.index,mesh.instanceMatrix,mesh.instanceColor]){
+    for(const attr of [...Object.values(g.attributes),g.index,mesh instanceof InstancedMesh?mesh.instanceMatrix:null,mesh instanceof InstancedMesh?mesh.instanceColor:null]){
       if(!attr)continue
       assert.ok(attr.array.every(Number.isFinite))
       bytes+=attr.array.byteLength
     }
-    triangles+=(mesh.count??1)*g.index.count/3
+    triangles+=(mesh instanceof InstancedMesh?mesh.count:1)*g.index!.count/3
     g.addEventListener('dispose',()=>disposed++)
   }
   assert.ok(bytes<1024*1024)
   assert.ok(triangles<72000)
   // The park and canopy cull separately. Road and rail have one draw each.
   assert.ok(model.group.children.length<=13)
-  assert.ok(model.group.children.reduce((sum,m)=>sum+(m.geometry.groups.length&&Array.isArray(m.material)?m.geometry.groups.length:1),0)<=14)
+  assert.ok(model.group.children.map(meshOf).reduce((sum,m)=>sum+(m.geometry.groups.length&&Array.isArray(m.material)?m.geometry.groups.length:1),0)<=14)
   model.update({night:1},{position:{x:1742,z:-1942}})
-  const panes=model.group.getObjectByName('Lasiseinät')
+  const panes=meshOf(model.group.getObjectByName('Lasiseinät'))
+  assert(!Array.isArray(panes.material))
   const night=panes.material.opacity
   model.update({night:0},{position:{x:900,z:-1942}})
   assert.ok(panes.material.opacity>night)
   assert.equal(panes.visible,false)
-  assert.equal(model.group.getObjectByName('Kalasataman tornit').visible,true)
+  assert.equal(objectOf(model.group.getObjectByName('Kalasataman tornit')).visible,true)
   model.dispose()
   assert.equal(disposed,model.group.children.length)
 })
@@ -111,7 +121,7 @@ test('REDI detail is finite, locally culled and released',()=>{
 test('copper, upper cladding and tower supports share no same-facing surface area',()=>{
   const model=createRedi()
   for(const name of ['Kauppakeskus ja Bryga','Kalasataman tornit','Junatie ja Kalasataman metroasema']){
-    const mesh=model.group.getObjectByName(name)
+    const mesh=meshOf(model.group.getObjectByName(name))
     assert.deepEqual(coplanar(mesh.geometry),[],name)
   }
   model.dispose()
@@ -120,11 +130,13 @@ test('copper, upper cladding and tower supports share no same-facing surface are
 test('Bryga meets the two graded bridge landings without closing the metro well',()=>{
   const {group,dispose}=createRedi()
   group.updateMatrixWorld()
-  const roof=group.getObjectByName('Kauppakeskus ja Bryga')
+  const roof=objectOf(group.getObjectByName('Kauppakeskus ja Bryga'))
   const down=new Raycaster(new Vector3(),new Vector3(0,-1,0))
-  function height(u,v){
+  function height(u: number,v: number){
     down.ray.origin.copy(group.localToWorld(new Vector3(u,33,v)))
-    return down.intersectObject(roof)[0]?.point.y
+    const hit=down.intersectObject(roof)[0]
+    assert(hit)
+    return hit.point.y
   }
   for(const [u,v,path] of [[55.6,3.35,22.92],[59,-22.2,26.34],[144,5,22.24],[150.7,-22.2,25.78]]){
     assert.ok(Math.abs(height(u,v)-(path-.12))<.001,`landing at ${u}, ${v}`)
@@ -140,14 +152,16 @@ test('both sound covers have curved transparent roofs and leave lanes and rails 
   const {group,dispose}=createRedi()
   group.updateMatrixWorld()
   const up=new Raycaster(new Vector3(),new Vector3(0,1,0))
-  const glass=group.getObjectByName('Lasiseinät')
-  function height(u,v){
+  const glass=objectOf(group.getObjectByName('Lasiseinät'))
+  function height(u: number,v: number){
     up.ray.origin.copy(group.localToWorld(new Vector3(u,14,v)))
-    return up.intersectObject(glass)[0]?.point.y
+    const hit=up.intersectObject(glass)[0]
+    assert(hit)
+    return hit.point.y
   }
   assert.ok(height(201,15)>height(211,.5)+3)
   assert.ok(height(238,-14)>height(238,-17.5)+1)
-  const frame=group.getObjectByName('Bryga – katokset ja runko')
+  const frame=objectOf(group.getObjectByName('Bryga – katokset ja runko'))
   for(const u of [6,41,131,186,202,211]){
     for(const v of [-15.95,-12.1,.4,5.1,8.5,12,18.9,22.7,26.5,31]){
       up.ray.origin.copy(group.localToWorld(new Vector3(u,13.2,v)))
@@ -161,18 +175,19 @@ test('both sound covers have curved transparent roofs and leave lanes and rails 
 test('road and rail use approach finishes and the sleeper grid continues through the platform',()=>{
   const {group,dispose}=createRedi()
   group.updateMatrixWorld()
-  const decks=group.getObjectByName('Junatie ja Kalasataman metroasema')
+  const decks=meshOf(group.getObjectByName('Junatie ja Kalasataman metroasema'))
   const down=new Raycaster(new Vector3(),new Vector3(0,-1,0))
-  function surface(u,v){
+  function surface(u: number,v: number){
     down.ray.origin.copy(group.localToWorld(new Vector3(u,13,v)))
     const [hit]=down.intersectObject(decks)
+    assert(Array.isArray(decks.material)&&hit.face)
     const material=decks.material[hit.face.materialIndex]
     const colour=new Color().fromBufferAttribute(decks.geometry.attributes.color,hit.face.a)
-    return [material,colour.getHex(),hit.point.y]
+    return [material,colour.getHex(),hit.point.y] as const
   }
   for(const u of [-37.99,221.99]){
     const [m,c,y]=surface(u,7.4)
-    assert.ok(m.isMeshStandardMaterial&&m.roughness===.65&&m.side===DoubleSide&&m.shadowSide===BackSide)
+    assert.ok(m instanceof MeshStandardMaterial&&m.roughness===.65&&m.side===DoubleSide&&m.shadowSide===BackSide)
     assert.equal(c,0x494c50)
     assert.ok(Math.abs(y-12.8)<.001)
   }
@@ -180,7 +195,7 @@ test('road and rail use approach finishes and the sleeper grid continues through
     for(const i of [291,292,330,444]){
       const u=207-(i+.5)*.64
       const [m,c,y]=surface(u,v)
-      assert.ok(m.isMeshLambertMaterial&&m.side===DoubleSide&&m.shadowSide===BackSide)
+      assert.ok(m instanceof MeshLambertMaterial&&m.side===DoubleSide&&m.shadowSide===BackSide)
       assert.ok(Math.abs(y-12.082)<.001&&[0x928e84,0x827d72].includes(c))
       assert.equal(surface(u+.12,v)[1],0x605e5a)
     }
