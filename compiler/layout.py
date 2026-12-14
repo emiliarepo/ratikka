@@ -12,6 +12,7 @@ from .geo import (BOUND, CACHE, T, Feature, Layer, area_only, digest, osm, parts
                   points_at, read, registry, xz)
 from .rail import SETTING
 from .terrain import Land
+from .sidewalk import asphalt_sidewalk
 
 
 # Material codes are part of the interchange format. The order here is semantic,
@@ -114,6 +115,8 @@ def osm_surface(f):
     if not (highway or kind in PATH_WIDTH):
         return None
     mat = ROAD if highway else ASPHALT_CYCLE if kind=='cycleway' else GRAVEL if kind in ('path','track') else PAVE
+    if asphalt_sidewalk(f):
+        mat = ASPHALT_WALK
     if f.get('surface') in ('paving_stones','cobblestone','sett'):
         mat = ROADSETTS if highway else SETT
     if f.get('surface') in ('compacted','gravel','fine_gravel','sand','dirt','earth'):
