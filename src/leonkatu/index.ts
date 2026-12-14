@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {SIZE,localSurface} from '../core/spatial.js'
-import {xyz} from '../view/mesh.js'
+import {SIZE,localSurface,type Tile} from '../core/spatial.js'
+import {xyz,type Batch,type LinePose,type Point} from '../view/mesh.js'
 
 const angle=Math.atan2(.222,.975),c=Math.cos(angle),s=Math.sin(angle)
 const ink=0x343f46,zinc=0x98a4a8,granite=0x777679,white=0xe7e4d7
@@ -11,6 +11,7 @@ function mural(){
   const canvas=document.createElement('canvas')
   canvas.width=1024;canvas.height=256
   const g=canvas.getContext('2d')
+  if(!g)throw Error('Leonkatu mural requires a 2D canvas')
   g.fillStyle='#17536a';g.fillRect(0,0,1024,256)
   g.fillStyle='#88c7ce';g.beginPath();g.arc(810,118,92,0,Math.PI*2);g.fill()
   for(let i=0;i<16;i++){
@@ -34,16 +35,16 @@ function mural(){
   return map
 }
 
-function works(tile,level,root,props){
+function works(tile:Tile,level:number,root:T.Group,props:Batch){
   const pos=[],uv=[],index=[]
   for(const [key,[ring]] of tile.walls||[]){
     if(!key.startsWith('w1094782827-fence-'))continue
     // Draw the same segment the walking sweep sees, including the returns.
-    const centre=(a,b)=>a.map((n,i)=>(n+b[i])/2)
+    const centre=(a:readonly number[],b:readonly number[])=>a.map((n,i)=>(n+b[i])/2)
     const [x,z]=centre(ring[2],ring[3]),[a,b]=centre(ring[0],ring[1])
     const length=Math.hypot(a-x,b-z),tx=(a-x)/length,tz=(b-z)/length
     const n=Math.max(1,Math.round(length/2.5)),pitch=length/n
-    const at=i=>{
+    const at=(i:number)=>{
       const u=x+i*pitch*tx,v=z+i*pitch*tz
       return {x:u,y:localSurface(tile,u,v).y,z:v,tx,tz}
     }
@@ -80,20 +81,20 @@ function works(tile,level,root,props){
   root.add(mesh)
 }
 
-export function leonkatu(tile,level,root,props,paint){
+export function leonkatu(tile:Tile,level:number,root:T.Group,props:Batch,paint:Batch){
   if(tile.key==='9_-10')works(tile,level,root,props)
   if(level||!['8_-11','9_-11','9_-10','9_-12'].includes(tile.key))return
   // Recessed drain channels, ribbed stone guides and entrance mats. Sample
   // the compiled triangle at each corner rather than projecting a flat plane.
-  function point(u,v,h){
+  function point(u:number,v:number,h:number):Point{
     const x=1742+c*u-s*v,z=-1942+s*u+c*v
     return [x,localSurface(tile,x,z).y+h,z]
   }
-  function owns(u,v){
+  function owns(u:number,v:number){
     const x=1742+c*u-s*v,z=-1942+s*u+c*v
     return x>=tile.x&&x<tile.x+SIZE&&z>=tile.z&&z<tile.z+SIZE
   }
-  function strip(l,r,a,b,color,h=.016){
+  function strip(l:number,r:number,a:number,b:number,color:number,h=.016){
     if(!owns((l+r)/2,(a+b)/2))return
     paint.quad(point(l,a,h),point(l,b,h),point(r,b,h),point(r,a,h),color)
   }
@@ -117,7 +118,7 @@ export function leonkatu(tile,level,root,props,paint){
   }
   // Northbound arrows on the mapped one-way cycle lane w816748133.
   for(const [u,v] of [[13.6,-194],[14.5,-153],[14.9,-118],[13.2,-48],[10.1,-19],[9.8,27],[9.9,57]]){
-    const p=(a,b)=>point(u+a,v+b,.028)
+    const p=(a:number,b:number)=>point(u+a,v+b,.028)
     if(owns(u,v))paint.quad(p(0,-1.05),p(-.43,-.11),p(0,-.31),p(.43,-.11),white)
     strip(u-.085,u+.085,v-.31,v+.78,white,.027)
   }
@@ -125,10 +126,10 @@ export function leonkatu(tile,level,root,props,paint){
 
 // A handful of parked bikes at the square. The compiler owns stand positions
 // and orientation. Keep both wheels inside the same row as the steel loops.
-export function parkedBike(p,props,key){
+export function parkedBike(p:LinePose,props:Batch,key:string){
   if(!/^w(99693699[0-3]|1075173612)-row-1$/.test(key))return
   const tube=key.startsWith('w99693699')?0xb95b36:0x487677
-  const at=(x,y)=>xyz(p,x,y,.23)
+  const at=(x:number,y:number)=>xyz(p,x,y,.23)
   for(const x of [-.51,.51]){
     let prev=at(x+.323,.33)
     for(let i=1;i<=12;i++){

@@ -40,6 +40,9 @@ __pycache__/
 /web/core/duties.js
 /web/core/separation.js
 /web/sharing/index.js
+/web/view/street.js
+/web/leonkatu/index.js
+/web/vaihto/index.js
 /web/matkustajat/*.js
 /web/core/drive.js
 /web/core/stride.js
