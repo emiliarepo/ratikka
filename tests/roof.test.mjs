@@ -1,0 +1,66 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {hydrate} from '../web/core/spatial.js'
+import {roofFinish,sheet,enclosure,setback} from '../web/view/roof.js'
+import {buildingKit} from '../web/view/buildings.js'
+
+const wall=(y,h,w,coverage=1)=>({lo:0,hi:w,bottom:y,top:y+h,area:w*h*coverage})
+test('roof strips and plant casings get a solid finish, real upper storeys keep their windows',()=>{
+  const finish=p=>roofFinish(p,2,30,3.8)
+  assert.equal(finish(wall(27,1.51,23.9,.5)),sheet)
+  assert.equal(finish(wall(26,3.41,3.41)),enclosure)
+  assert.equal(finish(wall(24,5.55,20,.5)),sheet)
+  assert.equal(finish(wall(28,3.64,17)),setback)
+  assert.equal(finish(wall(2,29.9,24,.5)),0)
+  assert.equal(finish(wall(4,2,4)),0)
+  assert.equal(finish(wall(20,10,7)),0)
+  assert.equal(roofFinish(wall(3,1,3),0,4,3),0)
+})
+
+function build(b){
+  const k=buildingKit({u:{}})
+  const m=k.build({x:-96,z:-96,buildings:[b]},new Set())
+  const {houseInfo,fieldInfo,position,normal}=m.geometry.attributes
+  m.userData.dispose()
+  k.plaster.dispose()
+  return {houseInfo,fieldInfo,position,normal}
+}
+
+test('split attic diagonals get one complete band, ground bays do not become sheet metal',()=>{
+  const rect=(low,high,x,z)=>[x,low,z,x+1200,low,z,x+1200,high,z,
+    x,low,z,x+1200,high,z,x,high,z]
+  const b={id:'test',ratu:1,base:0,top:25,floors:7,kind:'office',seed:42,mesh:true,
+    tri:new Int16Array([...rect(0,2000,0,0),...rect(2100,2440,0,100),...rect(2440,2500,0,200)])}
+  const {houseInfo:h,fieldInfo:f}=build(b)
+  for(let i=0;i<12;i++)assert.ok(h.getX(i)>=0)
+  assert.equal(f.getY(0),0)
+  assert.equal(f.getY(6),f.getZ(6)-1)
+  assert.equal(f.getY(8),f.getZ(8))
+  for(let i=12;i<18;i++)assert.equal(h.getX(i),sheet)
+})
+
+const dir=new URL('../web/city/tiles/',import.meta.url)
+test('surveyed Mikonkatu 11 and Yliopistonkatu 7 retain façades below the roof',{
+  skip:!existsSync(new URL('-1_-1.rc',dir))
+},t=>{
+  const blocks=['-1_-1','0_-1'].flatMap(key=>hydrate(JSON.parse(gunzipSync(
+    readFileSync(new URL(key+'.rc',dir))))).buildings)
+  for(const [id,lower,upper] of [['b744152',27.19,30.70],['b741129',31,32.7]]){
+    const b=blocks.find(b=>b.id===id)
+    if(!b)return t.skip('No matching survey')
+    const {position:p,houseInfo:h,normal:n}=build(b)
+    let roof=0,front=0
+    for(let i=0;i<p.count;i+=3){
+      if(Math.abs(n.getY(i))>.29)continue
+      const y=[p.getY(i),p.getY(i+1),p.getY(i+2)]
+      if(Math.min(...y)>=lower&&Math.max(...y)<upper){
+        assert.ok(h.getX(i)<0,id+' clipped window row at '+y)
+        roof++
+      }
+      if(Math.min(...y)<3&&Math.max(...y)>20&&h.getX(i)>=0)front++
+    }
+    assert.ok(roof>0&&front>0,id+' has visible walls and solid roof returns')
+  }
+})

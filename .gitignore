@@ -130,6 +130,7 @@ __pycache__/
 /web/optics/lamps.js
 /web/rainlight/shaders.js
 /web/view/windows.js
+/web/view/roof.js
 /web/landmarks/tuomiokirkko/*.js
 /web/landmarks/eira/*.js
 /web/landmarks/south.js
