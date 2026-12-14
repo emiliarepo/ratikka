@@ -11,7 +11,7 @@ const route=new Route('12-0',{length:100,first:20,last:80,
 test('fixed clock limits long frames and carries a fractional tick',()=>{
   const clock=new FixedClock()
   let calls=0
-  const tick=dt=>{assert.equal(dt,STEP);calls++}
+  const tick=(dt:number)=>{assert.equal(dt,STEP);calls++}
   assert.equal(clock.add(-1,tick),0)
   assert.equal(clock.add(STEP/2,tick),.5)
   assert.ok(Math.abs(clock.add(2,tick)-.5)<1e-8)
@@ -28,14 +28,16 @@ test('restoring an open cab keeps the same doors and entrance in either orientat
     const cab=new Cab(route,20,{flip})
     assert.equal(cab.toggleDoors(),'opening')
     new FixedClock().add(.5,dt=>cab.step(dt))
-    const saved=JSON.parse(JSON.stringify(cab.save()))
+    const snapshot=cab.save()
+    const saved:unknown=JSON.parse(JSON.stringify(snapshot))
+    assert.deepEqual(saved,snapshot)
     const copy=new Cab(route,saved.s,saved)
     assert.deepEqual(copy.save(),saved)
     assert.equal(sideOf(copy),flip?1:-1)
     for(const door of portals(route,cab)){
       const p={...door.point(1.2),y:door.y}
       const hit=entrance(route,copy,p)
-      assert.equal(hit.d.z,door.z)
+      assert.equal(hit?.d.z,door.z)
       assert.ok(hit.distance<1e-10)
     }
   }
