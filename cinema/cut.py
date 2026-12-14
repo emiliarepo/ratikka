@@ -77,7 +77,9 @@ def titles():
 
 
 def playlist(rough=False):
+    from PIL import Image, JpegImagePlugin
     frames=[]
+    layout=None
     overlays=[]
     for name,start,length,title in CUT:
         base=FILM/'frames'/name
@@ -86,6 +88,14 @@ def playlist(rough=False):
             if not frame.is_file() and rough and name=='depot':
                 frame=sorted(base.glob('0???.jpg'))[-1]
             if not frame.is_file():raise FileNotFoundError(frame)
+            # Mixing 4:4:4 and 4:2:0 JPEGs resets FFmpeg's filter graph,
+            # including the presentation clock, halfway through the film.
+            with Image.open(frame) as picture:
+                current=(picture.size,JpegImagePlugin.get_sampling(picture))
+            if layout is None:
+                layout=current
+            if current!=layout:
+                raise ValueError(f'Inconsistent JPEG sampling or resolution at {frame}: {current}, expected {layout}')
             frames.append(frame)
             overlays.append(FILM/'type'/(f'{title}{offset:04d}.png' if title else 'blank.png'))
     # One concat entry per still. Reset both input clocks to the film rate
@@ -110,6 +120,7 @@ def edit(rough):
     playlist(rough)
     out=FILM/'assembly.mp4' if rough else ROOT/'build'/MASTER
     out.parent.mkdir(exist_ok=True,parents=True)
+    target=out.with_suffix('.partial.mp4')
     command=['ffmpeg','-hide_banner','-loglevel','warning','-nostats','-y']
     for name in ['picture','captions']:
         command+=['-threads','2','-f','concat','-safe','0','-i',name+'.ffconcat']
@@ -127,13 +138,14 @@ def edit(rough):
               '-af',loudness(),'-c:a','aac','-b:a','256k','-movflags','+faststart',
               '-metadata','title=RATIKKA | Helsinki Tram Simulator',
               '-metadata','comment=Original score — Yli veden. Play at https://ratikka.emialis.chatgpt.site/',
-              str(out)]
+              str(target)]
     subprocess.run(command,check=True,cwd=FILM)
-    meta=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',out]))
+    meta=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',target]))
     video,audio=meta['streams']
     assert int(video['nb_frames'])==TOTAL and video['r_frame_rate']=='24/1'
     assert video['width']==width and video['height']==width*9//16
     assert abs(float(audio['duration'])-TOTAL/FPS)<.025
+    target.replace(out)
     print(out,TOTAL,'frames',audio['sample_rate'],'Hz',out.stat().st_size,'bytes')
 
 

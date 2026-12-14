@@ -110,7 +110,7 @@ def main():
                     from io import BytesIO
                     with Image.open(BytesIO(b64decode(jpeg))) as picture:
                         picture.resize((width,height),Image.Resampling.LANCZOS).save(
-                            path,quality=98,subsampling=0)
+                            path,quality=98,subsampling=2)
             print(tag,length,result,round(time.monotonic()-start,1),flush=True)
 
 if __name__=='__main__':

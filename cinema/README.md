@@ -4,7 +4,7 @@ A 58-second film for [RATIKKA](https://ratikka.emialis.chatgpt.site/). The cut i
 
 ## Make the film
 
-Use a working [central build](../docs/central.md), including the compiled city, client, typefaces and the vendored Three.js modules. The recording uses the project’s Python environment, NumPy, SciPy, Playwright Chromium with WebGL 2, Blender with Cycles, and FFmpeg and ffprobe with libx264 and AAC. The release was recorded with Blender 5.3.1 on Apple Silicon. No remote footage or music is fetched. Run from the repository root.
+Use a working [central build](../docs/central.md), including the compiled city, client, typefaces and the vendored Three.js modules. The recording uses the project’s Python environment, NumPy, SciPy, Pillow, Playwright Chromium with WebGL 2, Blender with Cycles, and FFmpeg and ffprobe with libx264 and AAC. The release was recorded with Blender 5.3.1 on Apple Silicon. No remote footage or music is fetched. Run from the repository root.
 
 ```sh
 .venv/bin/python cinema/shoot.py
@@ -18,6 +18,22 @@ Use a working [central build](../docs/central.md), including the compiled city, 
 Omit `--metal` for CPU rendering. Set `--proof` after Blender’s `--` for three small sample frames, or run `cinema/shoot.py --proof 3` for a gameplay contact pass. Pass shot names such as `trees doors` to re-record just those takes. The recorder owns the frame clock, so a slow capture still yields 24 samples per second. Fixed seeds and camera paths help reproduce the edit. GPU, browser and streamed crowd variations can affect individual pixels.
 
 The output is `build/RATIKKA-trailer.mp4`. The untracked `.local/dev/film/` folder holds the intermediary images, exported tram, original PCM master and transparent titles. Rerun `cut.py --reuse-titles` to avoid re-rendering unchanged graphics. A half-size `--rough` assembly allows a temporary held frame during the depot render. The full edit requires every frame of every selected take.
+
+The shot files in the release all use 1920 × 1080 JPEG with 4:2:0
+chroma sampling. The editor checks the input sequence before encoding and
+validates a temporary file before replacing the master. Mismatched sampling
+can silently restart FFmpeg's frame counter partway through the film.
+Re-record the named shot with the same settings if this check fails.
+
+For the lighter 720p copy, retain the master’s stereo mix and first check
+the master decodes all the way through.
+
+```sh
+ffmpeg -v error -xerror -i build/RATIKKA-trailer.mp4 -f null -
+ffmpeg -i build/RATIKKA-trailer.mp4 -vf scale=1280:720:flags=lanczos \
+  -c:v libx264 -crf 20 -maxrate 6200k -bufsize 12400k -preset fast \
+  -tag:v avc1 -c:a copy -movflags +faststart build/RATIKKA-trailer-720p.mp4
+```
 
 ## Picture and sound
 
