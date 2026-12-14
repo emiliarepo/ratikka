@@ -92,7 +92,7 @@ for (const detail of ['high', 'low'] as const) {
         for (const id of surfaceId.array) surfaces.add(id);
       });
       const high = detail === 'high';
-      assert.deepEqual([draws, triangles, car.seats.length], high ? [86, 97632, 68] : [17, 10612, 0]);
+      assert.deepEqual([draws, triangles, car.seats.length], high ? [86, 98912, 68] : [17, 10612, 0]);
       assert.deepEqual(surfaces, new Set(high ? [0, 1, 2, 3, 4, 5] : [0, 1]));
       assert.equal(!!car.group.getObjectByName('glass'), high);
       assert.equal(!!car.group.getObjectByName('glow'), high);

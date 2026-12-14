@@ -1,3 +1,4 @@
+import { panelGeometry } from '../view/panels.js';
 import * as THREE from 'three';
 import type { AtlasRegion, Materials } from './finishes.js';
 
@@ -33,7 +34,8 @@ function rgb(hex: number) {
 }
 
 // Accumulate indexed triangles by finish, so a whole saloon costs one opaque draw.
-export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THREE.Material>>) {
+export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THREE.Material>>, staticBody = false) {
+  const panels: number[] = [];
   const buffers = new Map<Finish, Buffer>();
   const surface: number[] = [];
   // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 desk, 4 metal, 5 lining.
@@ -64,6 +66,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
       point(b, vertex.x, vertex.y, vertex.z);
     }
     for (const i of g.index.array) b.i.push(offset + i);
+    return b.i.length;
   }
   function box(
     color: number, x: number, y: number, z: number, w: number, h: number, d: number,
@@ -73,7 +76,10 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
       .makeRotationX(pitch)
       .scale(vertex.set(w, h, d))
       .setPosition(x, y, z);
-    solid(cube, color, type);
+    const end = solid(cube, color, type);
+    if (staticBody && !pitch && type === 'paint' && surface.at(-1) !== 1) {
+      for (let j = end - 36; j < end; j += 6) panels.push(j);
+    }
   }
   function rod(color: number, a: THREE.Vector3Tuple, b: THREE.Vector3Tuple, r: number, type: Finish = 'paint', n = 8) {
     let cylinder = cylinders.get(n);
@@ -122,12 +128,15 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     for (const [type, b] of buffers) {
       const material = finishes[type];
       if (!material) throw Error('Missing tram finish ' + type);
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
-      if (type === 'paint') g.setAttribute('surfaceId', new THREE.Uint8BufferAttribute(surface, 1));
-      if (b.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
-      g.setIndex(b.i);
+      let g = type === 'paint' ? panelGeometry({ ...b, surface }, panels, material) : undefined;
+      if (!g) {
+        g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
+        if (type === 'paint') g.setAttribute('surfaceId', new THREE.Uint8BufferAttribute(surface, 1));
+        if (b.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+        g.setIndex(b.i);
+      }
       g.computeVertexNormals();
       const mesh = new THREE.Mesh(g, material);
       mesh.name = type;
@@ -135,6 +144,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
       parent.add(mesh);
     }
     buffers.clear();
+    surface.length = panels.length = 0;
   }
   return {
     box,

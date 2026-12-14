@@ -30,10 +30,10 @@ test('the station retains its lettering strokes, masonry, clock and glazing laye
     hash.update(JSON.stringify(geometry.index?Array.from(geometry.index.array):null))
     return [mesh.name,hash.digest('hex'),mesh.castShadow,mesh.receiveShadow,material.type]
   })
-  // Each hash covers the existing original browser mesh at the same clock time.
+  // Each hash covers the browser mesh with single-owner tower and portal faces at the same clock time.
   assert.deepEqual(actual,[
     ['Asema · viisarit','95f484125454c6ef359ebb7db20e26be2e1cc255d3a45affc023d7b81c0bfbdd',false,false,'MeshBasicMaterial'],
-    ['Asema · stone','5a6b9cfc1786e84874a593179b73d6eb060c34591bd571c2ae75ed0a84420c53',true,true,'MeshLambertMaterial'],
+    ['Asema · stone','6456a5e18988a22b3edc7bf574e0588ad2eeccfb6502a2d256362d1a7347326b',true,true,'MeshLambertMaterial'],
     ['Asema · warm','043dddbc1f709a2cec020e62eee089f5a7d137f21f09b4937cd70454054d4418',false,false,'MeshLambertMaterial'],
     ['Asema · opal','147f7a687f5e9f396280bfd1a46344c9315633a2aaabb472abd269faa733f582',false,false,'MeshLambertMaterial'],
     ['Asema · dim','eef908a1934fc3054ef90d695ad637a9db2f12f2b73a4813d3f939678a4d2f31',false,false,'MeshLambertMaterial'],

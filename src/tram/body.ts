@@ -62,7 +62,7 @@ export function body(
   const root = new THREE.Group();
   section.group.add(root);
   if (rear) root.rotation.y = Math.PI;
-  const b = batch(root, finishes),
+  const b = batch(root, finishes, !low),
     { box, strip, rod } = b;
   const { lower: paint, belt, ends: white, dots } = palette;
   const tip = -section.length / 2,

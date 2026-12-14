@@ -83,7 +83,7 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
     const a=s*(w+r)/2
     block(a,w-r,1.5,y,z-.09,back-.08,stone,true)
     for(let j=0;j<15;j++)panel(a,w-r,4.43+j*.55,4.45+j*.55,z-.065,shade)
-    block(s*(r+.18),.36,3.45,y,z-.027,back,light)
+    block(s*(r+.18),.36,3.45,y,z-.027,z-.09,light)
     if(main)for(let j=0;j<5;j++){
       const radius=outer+j*.217
       block(s*(radius+.108),.215,4.1,y,z+j*.22-.09,z-.17,light)

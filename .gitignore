@@ -301,6 +301,7 @@ __pycache__/
 /web/landmarks/asema/portal.js
 /web/landmarks/asema/wings.js
 /tests/asema-geometry.test.mjs
+/tests/landmark-depth.test.mjs
 /web/landmarks/tripla/glass.js
 /web/landmarks/tripla/index.js
 /web/landmarks/tripla/sign.js
@@ -431,3 +432,9 @@ __pycache__/
 
 /sources/textured/decode.cjs
 /tests/basis-decoder.test.mjs
+
+/web/view/panels.js
+/tests/panels.test.mjs
+
+/web/landmarks/saari/*.js
+/tests/saari.test.mjs

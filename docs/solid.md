@@ -67,3 +67,18 @@ It holds the camera, lighting and geometry fixed and changes how opaque surfaces
 On 14 December the Valmet controller housing and desk both ended at 1.630 m in section A. Three rays from the cab hit both colours at the same distance. With logarithmic depth at 880 × 510 on M1 Max Metal, the straight view flagged seven pixels. Both angled views flagged 147. Lowering just the housing top by 1 mm in a temporary comparison reduced those counts to seven and three respectively. The shipped geometry is unchanged.
 
 **Global fix queued.** Check generated and custom meshes for overlapping visible faces across batches. Give each exposed patch one owner. Preserve genuine seams, openings and intentional overlays. Require no competing top faces at the Valmet lever, then repeat the same check on other cabs, landmarks and ordinary buildings. Where the depth test is clean, isolate texture aliasing, moving shadows and detail transitions with matched 15 and 60 Hz camera runs. Include the station clock, Cathedral and Mikonkatu. Compare across all presets and retain mobile performance checks.
+
+### Static panel ownership · local branch, 14 December
+
+The shared [panel pass](../src/view/panels.ts) runs once when a static mesh is built. It groups known rectangular faces by axis and exact float32 plane, sweeps projected bounds and subtracts later opaque panels from earlier ones. Cuts keep the original plane, winding, vertex shading and paint code. A full cover drops the losing indices. Touching edges, distinct packed depths, openings and uncovered parts stay in place.
+
+Enabled for high-detail Valmet and Artic/X54 section paint boxes, Kallio stonework and plain high-detail civic shells. Default batches, moving parts, merged low-detail tram materials, glazing, decals, angled panels, arbitrary triangles and separate draws remain outside the pass. Extending it requires checking for additional vertex attributes, animation and geometry budgets. In particular, applying it to every city batch exceeded two mobile civic triangle limits. Those limits and the low-detail meshes are unchanged.
+
+Run after `npm run build` with the expanded city.
+
+    node --test tests/panels.test.mjs tests/mesh.test.mjs tests/tram.test.mjs tests/valmet.test.mjs tests/civic.test.mjs
+    .venv/bin/python qa/depth_ties.py valmet valmet-left valmet-lever x54 artic sparakoff kallio clock cathedral
+
+The 880 × 510 Metal check above went from 147 to 3 affected pixels at Valmet left, 147 to 7 at the lever and 18 to 4 at Kallio. Straight Valmet stayed at 7, X54 and Artic at 29 each, SpåraKOFF at 0, the station clock at 289 and the Cathedral at 77. The housing now owns the desk overlap at 1.630 m. The lever scale, perimeter trim and exposed desktop remain visible. The Kallio view retains the granite blocks and recessed openings. Isolated ties remain and the station and Cathedral views still need separate work.
+
+The X54 high-detail model went from 97,632 to 98,912 triangles at the same 86 draws. Valmet went from 51,250 to 52,060 and Kallio from 48,410 to 49,238. In local Node 20 construction samples with a stub canvas (five warmups then 30 builds, disposal outside the sample), median times in ms were about 16 before and 16–18 after for Valmet, 29 and 27–30 for X54, 15 and 17–20 for Kallio. These noisy CPU samples cannot establish a frame-time change. Mobile GPU cost is unmeasured.
