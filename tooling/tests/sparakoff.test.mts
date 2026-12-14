@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { Vector3, Group } from "three";
+import { BufferAttribute, Vector3, Group, Mesh, MeshBasicMaterial } from "three";
 import { createTram } from "../web/sparakoff/index.js";
 import { routesFrom } from "../web/core/route.js";
 import { Cab, FixedClock } from "../web/core/drive.js";
-const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} vs ${b}`);
-const parts = (tram, name) => tram.group.getObjectsByProperty("name", name);
-const counts = {};
-for (const detail of ["high", "low"])
+const near = (a:number, b:number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} vs ${b}`);
+const parts = (tram:ReturnType<typeof createTram>, name:string) => tram.group.getObjectsByProperty("name", name);
+const counts={high:0,low:0};
+for (const detail of ["high", "low"] as const)
   test(detail + " rigid HM V, kinematics and resource ownership", () => {
     const tram = createTram({
       detail,
@@ -31,17 +31,20 @@ for (const detail of ["high", "low"])
       triangles = 0,
       disposed = 0;
     tram.group.traverse((o) => {
-      if (!o.isMesh) return;
+      if (!(o instanceof Mesh)) return;
+      assert.ok(o.geometry.index);
       geometries++;
       triangles += o.geometry.index.count / 3;
-      for (const a of Object.values(o.geometry.attributes))
+      for (const a of Object.values(o.geometry.attributes)){
+        assert.ok(a instanceof BufferAttribute);
         assert(a.array.every(Number.isFinite));
+      }
       o.geometry.addEventListener("dispose", () => disposed++);
     });
     counts[detail] = triangles;
     console.log({ detail, geometries, triangles });
     if (detail === "low") assert(triangles < counts.high / 4);
-    const part = (name) => parts(tram, name)[0];
+    const part = (name:string) => parts(tram, name)[0];
     tram.update({ doors: 1, doorSide: -1, wireHeight: 4.7 });
     near(part("door").rotation.y, 0);
     for (const wireHeight of [4.5, 5.5, 6.1]) {
@@ -76,7 +79,9 @@ for (const detail of ["high", "low"])
           .distanceTo(part("contact").position),
         0,
       );
-      assert.equal(part("head").material.color.getHex(), 0xff293a);
+      const head=part("head");
+      assert.ok(head instanceof Mesh&&head.material instanceof MeshBasicMaterial);
+      assert.equal(head.material.color.getHex(),0xff293a);
     }
     tram.update();
     near(part("door").rotation.y, 0);
@@ -88,11 +93,11 @@ for (const detail of ["high", "low"])
   });
 const file = new URL("../web/city/paths.rc", import.meta.url);
 if (existsSync(file)) {
-  const routes = routesFrom(JSON.parse(gunzipSync(readFileSync(file))));
+  const routes = routesFrom(JSON.parse(gunzipSync(readFileSync(file)).toString()));
   for (const key of ["12-0", "12-1"])
-    for (const detail of ["high", "low"])
+    for (const detail of ["high", "low"] as const)
       test(key + " " + detail + " at 15 and 60 Hz", () => {
-        function run(hz) {
+        function run(hz:number) {
           const tram = createTram({ detail }),
             route = routes[key],
             clock = new FixedClock(),
@@ -105,16 +110,19 @@ if (existsSync(file)) {
             tram.place(route, cab.s);
             const b = tram.sections[0].group;
             tram.update({ ...cab, time: i / hz, weather: "rain" });
-            if (i % hz === 0)
+            if (i % hz === 0){
+              const wiper=tram.group.getObjectByName("wiper");
+              assert.ok(wiper);
               frames.push([
                 cab.s,
                 cab.speed,
                 ...b.localToWorld(tram.driverEye.position.clone()).toArray(),
-                tram.group.getObjectByName("wiper").rotation.z,
+                wiper.rotation.z,
               ]);
+            }
           }
           assert(frames[3][1] > 1);
-          near(frames.at(-1)[1], 0);
+          near(frames[frames.length-1][1], 0);
           tram.dispose();
           return frames;
         }

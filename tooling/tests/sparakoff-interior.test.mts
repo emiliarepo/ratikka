@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PerspectiveCamera, Quaternion, Raycaster, Vector3 } from "three";
-import { Route, routesFrom } from "../web/core/route.js";
+import { Route, assertPaths, routesFrom, type Point, type Bridge } from "../web/core/route.js";
 import { Ground, hydrate, cellKey } from "../web/core/spatial.js";
 import { fitBridges, section } from "../web/bridges/index.js";
 import { dutyRoutes } from "../web/core/duties.js";
@@ -13,7 +13,7 @@ import { steps, boardingPoints, sparakoffSections, sparakoffSpec as spec } from 
 import { interiorCamera, aisleCamera } from "../web/sparakoff/camera.js";
 import * as S from "../web/sparakoff/interior.js";
 
-const close = (a, b, eps = 1e-7) => assert.ok(Math.abs(a - b) < eps, a + " vs " + b);
+const close = (a:number, b:number, eps = 1e-7) => assert.ok(Math.abs(a - b) < eps, a + " vs " + b);
 const stopped = { s: 40, stop: 1, speed: 0, doorSide: 1, doors: 1 };
 const curve = new Route("graded bend", {
   length: 160,
@@ -24,19 +24,32 @@ const curve = new Route("graded bend", {
   points: Array.from({ length: 321 }, (_, i) => [19 * Math.cos(i / 38), 0.008 * i, 19 * Math.sin(i / 38)]),
 });
 const dir = fileURLToPath(new URL("../web/city/", import.meta.url));
-const paths = existsSync(dir + "paths.rc") && readRC(dir, "paths");
-if (paths) paths.bridges = fitBridges(paths.bridges, paths.routes);
+function fitReady(bridge:Bridge):bridge is Bridge & Parameters<typeof fitBridges>[0][number]{
+  return bridge.s0!==undefined&&bridge.s1!==undefined&&bridge.r0!==undefined&&bridge.r1!==undefined&&
+    'a' in bridge&&typeof bridge.a==='number'&&'b' in bridge&&typeof bridge.b==='number'&&
+    'points' in bridge&&Array.isArray(bridge.points)&&bridge.points.every(
+      p=>Array.isArray(p)&&p.length===5&&p.every(Number.isFinite));
+}
+function packedPaths(){
+  if(!existsSync(dir+"paths.rc"))return null;
+  const data=readRC(dir,"paths");
+  assertPaths(data);
+  assert.ok(data.bridges?.every(fitReady));
+  return {...data,bridges:fitBridges(data.bridges,data.routes)};
+}
+const paths=packedPaths();
 const routes = paths ? dutyRoutes(routesFrom(paths), paths.turns) : {};
-const local = (car, point) => car.sections[0].group.worldToLocal(point.clone());
+type Vehicle=ReturnType<typeof createTram>;
+const local = (car:Vehicle, point:Vector3) => car.sections[0].group.worldToLocal(point.clone());
 const velocity = () => ({ x: 0, z: 0 });
-const ray = (car, eye, direction, far) =>
+const ray = (car:Vehicle, eye:Vector3, direction:Vector3, far:number) =>
   new Raycaster(eye, direction, 0.001, far).intersectObject(car.group);
-const checkHead = (car, eye, clearance = 0.105) => {
+const checkHead = (car:Vehicle, eye:PerspectiveCamera, clearance = 0.105) => {
   for (const axis of [
     [1, 0, 0],
     [0, 1, 0],
     [0, 0, 1],
-  ])
+  ] as Point[])
     for (const side of [-1, 1]) {
       const dir = new Vector3(...axis)
         .multiplyScalar(side)
@@ -64,9 +77,10 @@ test("24 visible cushions retain mesh order and support sitting, looking and sta
   car.place(curve, 40);
   for (const [i, s] of S.seats.entries()) {
     const p = S.stand(i);
+    assert.ok(p);
     const x = s.x - p.x;
     p.bearing = (Math.sign(x) * Math.PI) / 2;
-    p.pitch = Math.atan2(s.floor + 0.5 - S.interiorPose(p).y, Math.abs(x));
+    p.pitch = Math.atan2(s.floor + 0.5 - (S.interiorPose(p)?.y??NaN), Math.abs(x));
     assert.equal(S.seatInSight(p, 175), i);
     assert.equal(S.freeSeat(175, i), i);
     assert.equal(S.occupied(175, i), false);
@@ -107,7 +121,7 @@ test("both physical stair wells match their rubber treads and ease the eye at ea
       const hits = ray(car, new Vector3(x, 1, d.z), new Vector3(0, -1, 0), 1);
       close(hits[0].point.y, top, 1e-6);
       close(S.floorAt({ x, z: d.z }), top);
-      const eye = (x) => S.interiorPose(S.aisle(d.z, 0, 0, x)).y;
+      const eye = (x:number) => {const pose=S.interiorPose(S.aisle(d.z,0,0,x));assert.ok(pose);return pose.y;};
       assert.ok(eye(edge - 0.001) > eye(edge + 0.001));
       assert.ok(eye(edge - 0.001) - eye(edge + 0.001) < 0.003);
     }
@@ -122,7 +136,7 @@ test("bench ends, WC, cab partition, standing shelf, poles and bar remain solid"
   const car = createTram(),
     eye = new PerspectiveCamera();
   car.place(curve, 40);
-  const shove = (z, right) => {
+  const shove = (z:number, right:number) => {
     const p = S.aisle(z),
       v = velocity();
     for (let i = 0; i < 15; i++) S.stride(p, v, { right, run: true }, 1 / 15);
@@ -172,6 +186,7 @@ for (const route of [curve, ...Object.values(routes).filter((r) => r.key.startsW
       close(d.project(pushed).out, 1.38);
       const ground = { surface: () => ({ kind: "platform", y: p.y, blocked: false }) };
       const exit = S.landing(route, t, ground, d.z);
+      assert.ok(exit);
       close(d.project(exit).out, 1.73);
       close(d.project(exit).along, 0);
       close(exit.bearing, Math.PI / 2 - d.yaw);
@@ -194,6 +209,7 @@ for (const route of [curve, ...Object.values(routes).filter((r) => r.key.startsW
       for (const hz of [15, 60]) {
         const rider = S.board(route, t, p),
           v = velocity();
+        assert.ok(rider);
         close(rider.bearing, -Math.PI / 2);
         close(rider.pitch, p.pitch);
         close(rider.z, d.z + 0.07);
@@ -209,7 +225,7 @@ for (const route of [curve, ...Object.values(routes).filter((r) => r.key.startsW
         assert.ok(rider.x <= 0.35);
         for (let j = 0; j < hz; j++) S.stride(rider, v, { forward: -1 }, 1 / hz);
         assert.ok(rider.x >= 0.99 && v.x > 0);
-        assert.equal(S.beside(rider, 1).z, d.z);
+        assert.equal(S.beside(rider,1)?.z, d.z);
         assert.equal(S.beside(rider, -1), undefined);
       }
     }
@@ -239,6 +255,7 @@ for (const route of [curve, ...Object.values(routes).filter((r) => r.key.startsW
             const index = ((k * 15) / hz) % spec.seats;
             assert.ok(interiorCamera(eye, car, null, index));
             const pose = S.interiorPose(null, index);
+            assert.ok(pose);
             const rotation = car.sections[0].group
               .getWorldQuaternion(new Quaternion())
               .invert()
@@ -253,7 +270,7 @@ for (const route of [curve, ...Object.values(routes).filter((r) => r.key.startsW
         assert.ok(trace.flat().every(Number.isFinite));
         return trace;
       });
-      assert.deepEqual(...traces);
+      assert.deepEqual(traces[0],traces[1]);
     }
     car.dispose();
   });
@@ -261,7 +278,7 @@ for (const route of [curve, ...Object.values(routes).filter((r) => r.key.startsW
 
 if (paths)
   test("both door landings on actual right-hand platforms, no left-hand service", () => {
-    const ground = new Ground(JSON.parse(readFileSync(dir + "city.json")), paths, section);
+    const ground = new Ground(JSON.parse(readFileSync(dir + "city.json","utf8")), paths, section);
     let count = 0,
       left = 0;
     for (const route of Object.values(routes))
@@ -326,12 +343,12 @@ test("one continuous walk from either platform through the car to the other door
   for (const [a, b] of [S.portals(curve, stopped), S.portals(curve, stopped).reverse()]) {
     const traces = [15, 60].map((hz) => {
       const p = S.board(curve, stopped, { ...a.point(1.43), y: a.y + 0.27, bearing: -a.yaw - Math.PI / 2 });
-      const v = velocity(),
-        trace = [];
-      const tick = (input) => {
-        S.stride(p, v, input, 1 / hz, stopped);
-        aisleCamera(eye, car, p);
-        trace.push([p.x, p.z, ...eye.position]);
+      assert.ok(p);
+      const walker=p,v=velocity(),trace:number[][]=[];
+      const tick = (input:Parameters<typeof S.stride>[2]) => {
+        S.stride(walker, v, input, 1 / hz, stopped);
+        aisleCamera(eye, car, walker);
+        trace.push([walker.x, walker.z, ...eye.position]);
       };
       for (let i = 0; i < hz; i++) tick({ forward: 1 });
       for (let i = 0; i < hz; i++) tick({});
@@ -344,7 +361,7 @@ test("one continuous walk from either platform through the car to the other door
       assert.ok(p.x >= 0.99 && v.x > 0);
       assert.equal(S.beside(p)?.z, b.z);
       const ground = {
-        surface: (x, z) => ({
+        surface: (x:number, z:number) => ({
           kind: "platform",
           y: b.y + 0.27,
           blocked: Math.abs(b.project({ x, z }).along) > 0.3,
@@ -355,7 +372,7 @@ test("one continuous walk from either platform through the car to the other door
       return trace;
     });
     for (const trace of traces) assert.ok(trace.flat().every(Number.isFinite));
-    close(traces[0].at(-1)[1], traces[1].at(-1)[1], 0.12);
+    close(traces[0][traces[0].length-1][1],traces[1][traces[1].length-1][1],0.12);
   }
   car.dispose();
 });
