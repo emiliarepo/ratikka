@@ -255,3 +255,6 @@ __pycache__/
 /native/metal/freeze.js
 /native/matka/pack.js
 /native/matka/prepare.js
+
+/compiler/sections.mjs
+/tests/compiler-sections.test.mjs
