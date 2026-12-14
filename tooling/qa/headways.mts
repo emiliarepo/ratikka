@@ -4,48 +4,63 @@ import {gunzipSync} from 'node:zlib'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
+import {loadWeb} from './bridge-walks.mjs'
+import {fittings,record} from './waychecks/paths.mjs'
+import type {Route,Routes,Section} from '../web/core/route.js'
+import type {Timetable} from '../web/core/service.js'
+import type {Session} from '../web/core/session.js'
+
+type Point={s:number;x:number;y:number;z:number;tx:number;tz:number}
+type Detail=number|{side?:number;id?:string|number;expected?:string;actual?:string;x?:number;z?:number;base?:number;top?:number}|string
+type Check=(name:string,value:number,s:number,limit:number,detail?:Detail)=>void
+type StopStats={name?:string;s:number;lod:number[];jumpMm:number[];terrainMm?:number;deckMm?:number}
+type Peak={value:number;s:number;detail?:Detail;stop?:string}
+type Failure={name:string;stop?:string;start:number;end:number;worst:number;limit:number;s?:number;detail?:Detail}
+
 // terrain.js uses the b-c diagonal, including on the decimated grids.
-export function terrain(h,x,z,step){
+export function terrain(h:ArrayLike<number>,x:number,z:number,step:number){
   const i=Math.floor(x/step),j=Math.floor(z/step),p=(i+193*j)*step
   const u=x/step-i,v=z/step-j
   const a=h[p],b=h[p+step],c=h[p+193*step],d=h[p+194*step]
   return .01*(u+v<=1?a*(1-u-v)+b*u+c*v:d*(u+v-1)+b*(1-v)+c*(1-u))
 }
 
-function ground(read,meta){
-  const cells=new Set(meta.cells),cache=new Map()
-  if(meta.tileSize!==192||meta.partial)throw Error('Expected complete 192 m cells')
-  return (x,z)=>{
+function ground(read:(name:string)=>unknown,meta:unknown){
+  if(!record(meta)||meta.tileSize!==192||meta.partial)throw Error('Expected complete 192 m cells')
+  if(!Array.isArray(meta.cells)||!meta.cells.every((key:unknown)=>typeof key==='string'))throw Error('Invalid tile list')
+  const cells=new Set(meta.cells),cache=new Map<string,Int16Array>()
+  return (x:number,z:number)=>{
     const i=Math.floor(x/192),j=Math.floor(z/192),key=i+'_'+j
     if(!cells.has(key))return [] // Unmeshed sea under a bridge
-    if(!cache.has(key)){
+    let h=cache.get(key)
+    if(!h){
       const tile=read('tiles/'+key)
+      if(!record(tile)||typeof tile.h!=='string'||tile.i!==i||tile.k!==j)throw Error('Bad tile '+key)
       const bytes=Buffer.from(tile.h,'base64')
-      const h=new Int16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2)
-      if(h.length!==193**2||tile.i!==i||tile.k!==j)throw Error('Bad tile '+key)
+      h=new Int16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2)
+      if(h.length!==193**2)throw Error('Bad tile '+key)
       cache.set(key,h)
     }
-    const h=cache.get(key)
     return [1,2,4].map(step=>terrain(h,x-i*192,z-j*192,step))
   }
 }
 
-function inputs(web){
+function inputs(web:string){
   const root=resolve(web)
   const vendor=resolve(root,'vendor/build/three.module.js')
   register('./waychecks/web.mjs',import.meta.url,{data:{
     root:pathToFileURL(root+'/').href,
     three:existsSync(vendor)?pathToFileURL(vendor).href:import.meta.resolve('three')
   }})
-  const read=name=>{
+  const read=(name:string):unknown=>{
     const data=readFileSync(resolve(root,'city',name))
-    return JSON.parse(data[0]===31?gunzipSync(data):data)
+    return JSON.parse((data[0]===31?gunzipSync(data):data).toString())
   }
-  return {module:name=>import(pathToFileURL(resolve(root,name+'.js'))),
+  return {root,
     heights:ground(n=>read(n+'.rc'),read('city.json')),paths:read('paths.rc'),schedule:read('timetable.rc')}
 }
 
-export function* stations(route){
+export function* stations(route:Route){
   const count=Math.ceil(route.step/.19)
   for(let i=0;i<route.points.length-1;i++){
     const a=route.pose(i*route.step),b=route.pose((i+1)*route.step)
@@ -61,12 +76,12 @@ export function* stations(route){
 // Capture the actual fitted track strips and expansion joints from deck.js.
 // Project the two triangles of each quad, exactly as bridges/mesh.js indexes it.
 export function deckIndex(){
-  const grid=new Map(),cell=x=>Math.floor(x/2),key=(i,j)=>i+j*65536
-  function triangle(a,b,c,id){
+  const grid=new Map<number,{id:string;height(x:number,z:number):number}[]>(),cell=(x:number)=>Math.floor(x/2),key=(i:number,j:number)=>i+j*65536
+  function triangle(a:readonly number[],b:readonly number[],c:readonly number[],id:string){
     const dx=b[0]-a[0],dz=b[2]-a[2],ex=c[0]-a[0],ez=c[2]-a[2]
     const det=dx*ez-ex*dz
     if(Math.abs(det)<1e-10)return
-    const face={id,height(x,z){
+    const face={id,height(x:number,z:number){
       const u=((x-a[0])*ez-(z-a[2])*ex)/det,v=(dx*(z-a[2])-dz*(x-a[0]))/det
       return u>=-1e-8&&v>=-1e-8&&u+v<=1.00000001?a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]):-Infinity
     }}
@@ -74,11 +89,11 @@ export function deckIndex(){
       for(let j=cell(Math.min(a[2],b[2],c[2]));j<=cell(Math.max(a[2],b[2],c[2]));j++){
         const k=key(i,j)
         if(!grid.has(k))grid.set(k,[])
-        grid.get(k).push(face)
+        grid.get(k)?.push(face)
       }
   }
-  function top(x,z){
-    let y=-Infinity,id
+  function top(x:number,z:number){
+    let y=-Infinity,id:string|undefined
     for(const face of grid.get(key(cell(x),cell(z)))||[]){
       const h=face.height(x,z)
       if(h>y){y=h;id=face.id}
@@ -88,9 +103,9 @@ export function deckIndex(){
   return {triangle,top}
 }
 
-function decks(paths,fitBridges,deck){
+function decks(paths:ReturnType<typeof fittings>,routes:Routes,fitBridges:typeof import('../web/bridges/fit.js').fitBridges,deck:typeof import('../web/bridges/deck.js').deck){
   const index=deckIndex()
-  for(const bridge of fitBridges(paths.bridges,paths.routes)){
+  for(const bridge of fitBridges(paths.bridges,routes)){
     deck(bridge,{box(){},quad(a,b,c,d,color,map){
       if(map!=='grain'&&map!=='pave'&&color!==0x79756e&&color!==0xa8a196)return
       index.triangle(a,b,c,bridge.way)
@@ -104,13 +119,13 @@ function decks(paths,fitBridges,deck){
   return index
 }
 
-const round=v=>Math.round(v*1e6)/1e6
-export function measurements(route){
-  const peaks={},failures=[],active=new Map(),lod=[0,0,0]
-  const stops=route.stops.map(({name,s})=>({name,s,lod:[0,0,0],jumpMm:[0,0]}))
-  const nearest=s=>stops.reduce((a,b)=>Math.abs(a.s-s)<Math.abs(b.s-s)?a:b)
+const round=(v:number)=>Math.round(v*1e6)/1e6
+export function measurements(route:Route){
+  const peaks:Record<string,Peak>={},failures:Failure[]=[],active=new Map<string,Failure>(),lod=[0,0,0]
+  const stops:StopStats[]=route.stops.map(({name,s})=>({name,s,lod:[0,0,0],jumpMm:[0,0]}))
+  const nearest=(s:number)=>stops.reduce((a,b)=>Math.abs(a.s-s)<Math.abs(b.s-s)?a:b)
 
-  function check(name,value,s,limit,detail){
+  function check(name:string,value:number,s:number,limit:number,detail?:Detail){
     if(!Number.isFinite(value+s))throw Error('Non-finite '+name+' on '+route.key+' at '+s)
     if(!peaks[name]||value>peaks[name].value)peaks[name]={value,s,detail}
     if(value<=limit)return
@@ -131,11 +146,11 @@ export function measurements(route){
 }
 
 const offsets=[-.559,-.5345,-.51,-.5,-.468,-.44,-.413,-.3,-.15,0,.15,.3,.413,.44,.468,.5,.51,.5345,.559]
-export function surfaces(route,p,heights,index,{check,lod,nearest}){
+export function surfaces(route:Route,p:Point,heights:(x:number,z:number)=>number[],index:ReturnType<typeof deckIndex>,{check,lod,nearest}:ReturnType<typeof measurements>){
   const {s,y}=p,bridge=route.bridgeAt(s)
   const stop=nearest(s)
-  const worst=[-Infinity,-Infinity,-Infinity],sides=[]
-  let deckWorst=-Infinity,deckSide,deckId,missing=false
+  const worst=[-Infinity,-Infinity,-Infinity],sides:number[]=[]
+  let deckWorst=-Infinity,deckSide:number|undefined,deckId:string|undefined,missing=false
   for(const side of offsets){
     const x=p.x-p.tz*side,z=p.z+p.tx*side
     const levels=heights(x,z),top=index.top(x,z)
@@ -159,13 +174,13 @@ export function surfaces(route,p,heights,index,{check,lod,nearest}){
 
 // X54 section lengths in tram/index.js. Fleet uses YXZ rotations.
 const lengths=[8.8,5.15,6.1,5.15,8.8]
-function end(p,d){
+function end(p:Section,d:number){
   const h=d*Math.cos(p.pitch)
   return [p.x-h*Math.sin(p.yaw),p.y+d*Math.sin(p.pitch),p.z-h*Math.cos(p.yaw)]
 }
-export function alignment(route,angle,check){
-  let prev,cars,bearing
-  return p=>{
+export function alignment(route:Route,angle:(a:number,b:number)=>number,check:Check){
+  let prev:Point|undefined,cars:Section[]|undefined,bearing:number|undefined
+  return (p:Point)=>{
     const {x,z,s}=p,q=route.pose(s)
     const next=route.sections(s,lengths)
     const ds=prev?s-prev.s:0
@@ -198,56 +213,65 @@ export function alignment(route,angle,check){
   }
 }
 
-export function ride(routes,key,table,Session,hz,{check,nearest}){
+export function ride(routes:Routes,key:string,table:Timetable,Session:typeof import('../web/core/session.js').Session,hz:number,{check,nearest}:ReturnType<typeof measurements>){
   const route=routes[key],game=new Session(routes,table)
   const runs=table.runs[key].flat()
   const run=runs.find(r=>r.start>=43200&&r.start<46800)??runs[0]
   if(!run)throw Error('No scheduled run for '+key)
   const offset=run.day*86400,dt=1/hz
+  const vehicle='vehicle' in run?run.vehicle:undefined
   game.start({mode:'ride',key,rideId:run.uid,time:offset+run.start-1,offset})
   let frames=0
-  const stop=run.arrive.at(-1)+offset+1
+  const arrival=run.arrive[run.arrive.length-1]
+  const stop=arrival+offset+1
   while(game.clock<stop){
     const old=game.train
     game.advance(dt)
     const {s,speed,acceleration}=game.train
-    if(++frames>hz*3600||game.controlled!==(run.vehicle??run.uid))throw Error('Ride stalled or changed vehicle')
-    if(game.ride.uid!==run.uid){
-      if(game.ride.run!==run.next||game.clock<run.arrive.at(-1)+offset)throw Error('Unexpected switch')
+    if(++frames>hz*3600||game.controlled!==(vehicle??run.uid))throw Error('Ride stalled or changed vehicle')
+    if(game.ride?.uid!==run.uid){
+      if(!('next' in run)||!run.next||typeof run.next!=='object'||!('key' in run.next)||typeof run.next.key!=='string'||!('uid' in run.next)||typeof run.next.uid!=='string'||game.ride?.run!==run.next||game.clock<arrival+offset)throw Error('Unexpected switch')
       const target=routes[run.next.key]
       const end=route.pose(route.last),start=target.pose(game.train.s)
       const error=Math.hypot(end.x-start.x,end.y-start.y,end.z-start.z)
       check('terminalError'+hz,error,route.last,.001)
-      const npc=game.traffic.find(e=>e.uid===run.vehicle)
+      const npc=game.traffic.find(e=>e.uid===vehicle)
       check('npcError'+hz,npc?.run===run.next?Math.abs(s-npc.s):1,route.last,1e-6)
       return {hz,uid:run.uid,frames,turn:run.next.uid}
     }
     const ds=s-old.s,expected=dt*(old.speed+speed)/2
-    const npc=game.traffic.find(e=>e.uid===(run.vehicle??run.uid))
+    const npc=game.traffic.find(e=>e.uid===(vehicle??run.uid))
     check('npcError'+hz,npc?Math.abs(s-npc.s):1,s,1e-6)
     const error=1000*Math.abs(ds-expected),jump=nearest(s).jumpMm,i=hz===60?0:1
     jump[i]=Math.max(jump[i],error)
     check('jumpMm'+hz,error,s,1.5)
     check('backwardM'+hz,-ds,s,1e-6)
-    check('acceleration'+hz,Math.max(Math.abs(speed-old.speed)*hz,Math.abs(acceleration)),s,1.25)
+    check('acceleration'+hz,Math.max(Math.abs(speed-old.speed)*hz,Math.abs(acceleration??NaN)),s,1.25)
     check('lateralAccel'+hz,speed*speed*Math.abs(route.pose(s).curvature),s,1.6)
   }
   check('terminalError'+hz,Math.abs(game.train.s-route.last),game.train.s,.001)
   return {hz,uid:run.uid,frames}
 }
 
-export async function inspect(web){
-  const {module,heights,paths,schedule}=inputs(web)
-  const [{routesFrom,angle},{Timetable},{Session},{fitBridges},{deck}]=await Promise.all(
-    ['core/route','core/service','core/session','bridges/fit','bridges/deck'].map(module))
-  const raw=routesFrom(paths),index=decks(paths,fitBridges,deck)
+export async function inspect(web:string){
+  const {root,heights,paths,schedule}=inputs(web)
+  const [{routesFrom,angle},{Timetable},{Session},{fitBridges},{deck}]=await Promise.all([
+    loadWeb<typeof import('../web/core/route.js')>(root,'core/route.js','routesFrom','angle'),
+    loadWeb<typeof import('../web/core/service.js')>(root,'core/service.js','Timetable'),
+    loadWeb<typeof import('../web/core/session.js')>(root,'core/session.js','Session'),
+    loadWeb<typeof import('../web/bridges/fit.js')>(root,'bridges/fit.js','fitBridges'),
+    loadWeb<typeof import('../web/bridges/deck.js')>(root,'bridges/deck.js','deck')
+  ])
+  const raw=routesFrom(paths),index=decks(fittings(paths),raw,fitBridges,deck)
   let routes=raw,table
-  if(paths.turns){
-    const {dutyRoutes,DutyTable}=await module('core/duties')
+  if(record(paths)&&paths.turns){
+    const {dutyRoutes,DutyTable}=await loadWeb<typeof import('../web/core/duties.js')>(root,'core/duties.js','dutyRoutes','DutyTable')
     routes=dutyRoutes(raw,paths.turns)
     table=new DutyTable(routes,schedule,paths.turns)
   }else table=new Timetable(routes,schedule)
-  const results={}
+  const results:Record<string,ReturnType<ReturnType<typeof measurements>['report']> & {
+    samples:number;pitch:number;rides:ReturnType<typeof ride>[]
+  }>={}
   for(const key of ['12-0','12-1']){
     const route=routes[key],stats=measurements(route),visit=alignment(route,angle,stats.check)
     let samples=0

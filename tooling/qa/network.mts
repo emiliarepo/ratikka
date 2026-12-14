@@ -5,10 +5,35 @@ import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {alignment,deckIndex,measurements,stations,terrain} from './headways.mjs'
 
+import {loadWeb} from './bridge-walks.mjs'
+import {fittings,isPair,list,numbers,record,type AuditCrossing,type FittableBridge} from './waychecks/paths.mjs'
+import type {Route,Routes,Stop} from '../web/core/route.js'
+import type {Levels,contains as containsFn} from '../web/core/spatial.js'
+import type {portals} from '../web/interior/index.js'
+import type {fitBridges as fitBridgesFn} from '../web/bridges/fit.js'
+import type {deck as deckFn} from '../web/bridges/deck.js'
+
+type Point2=[number,number]
+type Rings=Point2[][]
+type Solid={
+  id:string|number
+  base:number
+  top:number
+  wide?:boolean
+  tri?:string|null
+  x:number
+  z:number
+  triangles?:Int16Array|Int32Array
+  uncertain?:boolean
+}
+type Pasila={rows:number[][];way:string}
+type Sample=ReturnType<typeof stations> extends Generator<infer P>?P:never
+type Seen=Record<string,{start:number;samples:number;end?:number}>
+
 const shared=['w1182055791','w1315670052','w1119395118']
 // Independent cuts from the projected 13-0 survey in compiler/overrides/13.json.
 // Project to each directed path so changing a lead cannot shift the gate.
-const cuts={
+const cuts:Record<string,Point2[]>={
   w1103242090:[[1722.79,-998.47],[1735.52,-1013.14]],
   w637973481:[[1867.19,-1416.3],[1870.92,-1432.9]],
   w1184171057:[[338.58,-3416.09],[324.45,-3408.98]],
@@ -17,21 +42,21 @@ const cuts={
 const northern=Object.keys(cuts)
 const primary=['w34140075','w1284482620',...shared,'w443799614']
 const offsets=[-.559,-.5345,-.51,-.5,-.468,-.44,-.413,-.3,-.15,0,.15,.3,.413,.44,.468,.5,.51,.5345,.559]
-const bin=(x,z)=>Math.floor(x/16)+65536*Math.floor(z/16)
+const bin=(x:number,z:number)=>Math.floor(x/16)+65536*Math.floor(z/16)
 
-function add(grid,points,item){
+function add<T>(grid:Map<number,T[]>,points:readonly Point2[],item:T){
   const xs=points.map(p=>Math.floor(p[0]/16)),zs=points.map(p=>Math.floor(p[1]/16))
   const right=Math.max(...xs),bottom=Math.max(...zs)
   for(let i=Math.min(...xs);i<=right;i++)for(let j=Math.min(...zs);j<=bottom;j++){
     const key=i+65536*j
     if(!grid.has(key))grid.set(key,[])
-    grid.get(key).push(item)
+    grid.get(key)?.push(item)
   }
 }
 
-export function pasilaMesh({rows,way}){
+export function pasilaMesh({rows,way}:Pasila){
   const c=Math.cos(.233),s=Math.sin(.233),index=deckIndex()
-  const point=(r,k)=>{
+  const point=(r:readonly number[],k:number)=>{
     const u=r[0],v=k<0?r[1]:k===0?r[27]:r[k+1]
     return [-700+c*u+s*v,r[14+Math.max(k,0)],-3133-s*u+c*v]
   }
@@ -47,8 +72,8 @@ export function pasilaMesh({rows,way}){
   return index
 }
 
-export function structures(paths,{fitBridges,deck,contains}){
-  const index=deckIndex(),grid=new Map()
+export function structures(paths:ReturnType<typeof fittings> & {routes:Routes;pasila?:Pasila},{fitBridges,deck,contains}:{fitBridges:typeof fitBridgesFn;deck:typeof deckFn;contains:typeof containsFn}){
+  const index=deckIndex(),grid=new Map<number,{d:AuditCrossing;mesh:ReturnType<typeof deckIndex>}[]>()
   for(const b of fitBridges(paths.bridges,paths.routes)){
     deck(b,{box(){},quad(a,q,c,d,color,map){
       if(map!=='grain'&&map!=='pave'&&color!==0x79756e&&color!==0xa8a196)return
@@ -65,8 +90,8 @@ export function structures(paths,{fitBridges,deck,contains}){
     add(grid,d.outline,{d,mesh})
   }
   const pasila=paths.pasila&&pasilaMesh(paths.pasila)
-  return (x,z,y)=>{
-    let top=index.top(x,z),overhead=Infinity,roof,missing
+  return (x:number,z:number,y:number)=>{
+    let top=index.top(x,z),overhead=Infinity,roof:string|undefined,missing:string|undefined
     if(pasila){
       const p=pasila.top(x,z)
       if(p.y>top.y)top=p
@@ -85,14 +110,15 @@ export function structures(paths,{fitBridges,deck,contains}){
 
 // A vertical ray through a closed LoD2 solid encounters alternating floors
 // and roofs. An odd count is ambiguous, e.g. an open or clipped shell.
-export function meshHit(b,x,z,y){
+export function meshHit(b:Solid,x:number,z:number,y:number){
   if(!b.triangles){
+    if(typeof b.tri!=='string')throw Error('Bad mesh '+b.id)
     const bytes=Buffer.from(b.tri,'base64')
     const Type=b.wide?Int32Array:Int16Array
     if(!bytes.length||bytes.length%(9*Type.BYTES_PER_ELEMENT))throw Error('Bad mesh '+b.id)
     b.triangles=new Type(bytes.buffer,bytes.byteOffset,bytes.length/Type.BYTES_PER_ELEMENT)
   }
-  const q=b.triangles,hits=[]
+  const q=b.triangles,hits:number[]=[]
   for(let i=0;i<q.length;i+=9){
     const dx=(x-b.x)*100-q[i],dz=(z-b.z)*100-q[i+2]
     const ax=q[i+3]-q[i],az=q[i+5]-q[i+2],bx=q[i+6]-q[i],bz=q[i+8]-q[i+2]
@@ -110,11 +136,19 @@ export function meshHit(b,x,z,y){
 
 // Cache height and material grids. Buildings are assigned
 // to one owner cell even when their walls extend into neighbouring cells.
-export function stream(meta,read,contains){
-  if(meta.version!==1||meta.tileSize!==192||meta.partial||!Number.isFinite(meta.sea))throw Error('Expected complete RC1 city')
-  const tiles=new Map(),buildings=new Map()
-  for(const key of meta.cells){
-    const t=read('tiles/'+key+'.rc'),n=192*t.factor+2
+export function stream(meta:unknown,read:(name:string)=>unknown,contains:typeof containsFn){
+  if(!record(meta)||meta.version!==1||meta.tileSize!==192||meta.partial||typeof meta.sea!=='number'||!Number.isFinite(meta.sea))
+    throw Error('Expected complete RC1 city')
+  const {cells,sea}=meta
+  if(!list(cells)||!cells.every((key):key is string=>typeof key==='string'))throw Error('Invalid city cells')
+  const tiles=new Map<string,{h:Int16Array;ground:Buffer;n:number;f:number}>()
+  const buildings=new Map<number,{solid:Solid;poly:Rings}[]>()
+  for(const key of cells){
+    const t=read('tiles/'+key+'.rc')
+    if(!record(t)||typeof t.factor!=='number'||typeof t.h!=='string'||typeof t.ground!=='string'||
+      typeof t.blocked!=='string'||typeof t.i!=='number'||typeof t.k!=='number'||!list(t.buildings))
+      throw Error('Bad tile '+key)
+    const n=192*t.factor+2
     const bytes=Buffer.from(t.h,'base64'),ground=Buffer.from(t.ground,'base64')
     if(t.version!==1||t.i+'_'+t.k!==key||tiles.has(key)||bytes.length!==2*193**2||
       !Number.isInteger(t.factor)||t.factor<1||ground.length!==n*n||Buffer.from(t.blocked,'base64').length!==Math.ceil(193**2/8))
@@ -130,21 +164,28 @@ export function stream(meta,read,contains){
     }
     tiles.set(key,{h,ground,n,f:t.factor})
     for(const b of t.buildings){
-      if(!Number.isFinite(b.base+b.top)||b.top<b.base||b.mesh&&!b.tri)throw Error('Bad building '+b.id)
-      const solid={id:b.id,base:b.base,top:b.top,wide:b.wide,tri:b.mesh?b.tri:null,x:t.i*192+96,z:t.k*192+96}
-      for(const poly of b.rings)add(buildings,poly[0],{solid,poly})
+      if(!record(b))throw Error('Bad building')
+      const {id,base,top,wide,mesh,tri,rings}=b
+      if((typeof id!=='string'&&typeof id!=='number')||typeof base!=='number'||typeof top!=='number'||
+         !Number.isFinite(base+top)||top<base||mesh&&typeof tri!=='string'||!list(rings))
+        throw Error('Bad building '+id)
+      const solid:Solid={id,base,top,wide:!!wide,tri:mesh&&typeof tri==='string'?tri:null,x:t.i*192+96,z:t.k*192+96}
+      for(const poly of rings){
+        if(!list(poly)||!poly.every((r):r is Point2[]=>list(r)&&r.every(isPair)))throw Error('Bad building rings '+id)
+        add(buildings,poly[0],{solid,poly})
+      }
     }
   }
-  function ground(x,z){
+  function ground(x:number,z:number){
     const i=Math.floor(x/192),j=Math.floor(z/192),tile=tiles.get(i+'_'+j)
     if(!tile)return null
     const {h,ground,n,f}=tile,u=x-i*192,v=z-j*192
     const y=terrain(h,u,v,1)
-    return {y,wet:y<meta.sea+.048||ground[(1+Math.floor(v*f))*n+1+Math.floor(u*f)]===255,
+    return {y,wet:y<sea+.048||ground[(1+Math.floor(v*f))*n+1+Math.floor(u*f)]===255,
       medium:terrain(h,u,v,2),far:terrain(h,u,v,4)}
   }
-  function building(x,z,y){
-    let review
+  function building(x:number,z:number,y:number){
+    let review:Solid|undefined
     for(const {solid:b,poly} of buildings.get(bin(x,z))??[]){
       if(b.top<y+.2||b.base>y+3.6)continue
       if(!contains(x,z,poly[0])||poly.slice(1).some(r=>contains(x,z,r)))continue
@@ -157,13 +198,13 @@ export function stream(meta,read,contains){
   return {ground,building,cells:tiles.size}
 }
 
-export function requiredSpans(route,bridges){
+export function requiredSpans(route:Route,bridges:readonly FittableBridge[]){
   const ids=route.line==='12'?primary:route.line==='11'?[...shared,...northern]:route.line==='13'?northern:[]
   const spans=[]
   for(const id of ids){
     const b=bridges.find(b=>b.way===id)
-    if(!b&&!cuts[id])continue
-    const points=cuts[id]??[b.points[0],b.points.at(-1)].map(([x,,z])=>[x,z])
+    const points=cuts[id]??(b&&[b.points[0],b.points[b.points.length-1]].map(([x,,z]):Point2=>[x,z]))
+    if(!points)continue
     const ends=points.map(([x,z])=>route.nearest(x,z))
     const [a,e]=ends.sort((p,q)=>p.s-q.s)
     if(Math.max(a.distance,e.distance)>8||e.s-a.s<2)throw Error(route.key+' misses '+id)
@@ -172,7 +213,9 @@ export function requiredSpans(route,bridges){
   return {ids,spans}
 }
 
-export function surface(p,world,required,seen,check,warn){
+type World=ReturnType<typeof stream> & {deck:ReturnType<typeof structures>;levels:Pick<Levels,'at'>;portals:typeof portals;angle:(a:number,b:number)=>number}
+type Check=ReturnType<typeof measurements>['check']
+export function surface(p:Sample,world:Pick<World,'ground'|'deck'>,required:string|undefined,seen:Seen,check:Check,warn:Check){
   const {s,y}=p
   for(const side of offsets){
     const x=p.x-p.tz*side,z=p.z+p.tx*side
@@ -198,7 +241,7 @@ export function surface(p,world,required,seen,check,warn){
   }
 }
 
-export function doorsAt(route,stop,{portals,levels}){
+export function doorsAt(route:Route,stop:Stop,{portals,levels}:Pick<World,'portals'|'levels'>){
   const doors=portals(route,{s:stop.s,doorSide:stop.side,flip:false})
   if(doors.length!==5)throw Error('Missing door geometry at '+stop.name)
   const missed=[]
@@ -212,13 +255,13 @@ export function doorsAt(route,stop,{portals,levels}){
   return {name:stop.name,code:stop.code,s:stop.s,reachable:doors.length-missed.length,missed}
 }
 
-export function scan(route,paths,world){
+export function scan(route:Route,paths:{bridges:FittableBridge[]},world:World){
   if(!route.line||!route.stops.length||route.points.length<2||!Number.isFinite(route.length)||route.length<=0||
     route.speed.length!==route.points.length||route.points.some(p=>p.length<3||!p.every(Number.isFinite))||
     route.stops.some((p,i)=>!Number.isFinite(p.s)||p.s<17||p.s>route.length-17||
       ![-1,1].includes(p.side)||i&&p.s<=route.stops[i-1].s))throw Error('Invalid path '+route.key)
   const stats=measurements(route),reviews=measurements(route),{check}=stats,warn=reviews.check
-  const visit=alignment(route,world.angle,check),seen={},required=requiredSpans(route,paths.bridges)
+  const visit=alignment(route,world.angle,check),seen:Seen={},required=requiredSpans(route,paths.bridges)
   let samples=0
   for(const [i,b] of route.points.entries()){
     if(!i)continue
@@ -246,23 +289,35 @@ export function scan(route,paths,world){
   return {samples,peaks,seen,missing,doors,failures,warnings:reviews.report().failures}
 }
 
-export async function inspect(city){
+export async function inspect(city:string){
   const root=resolve(city,'..'),vendor=resolve(root,'vendor/build/three.module.js')
   register('./waychecks/web.mjs',import.meta.url,{data:{root:pathToFileURL(root+'/').href,
     three:existsSync(vendor)?pathToFileURL(vendor).href:import.meta.resolve('three')}})
-  const load=name=>import(pathToFileURL(resolve(root,name+'.js')))
-  const [{routesFrom,angle},{fitBridges},{deck},{contains,Levels},{portals}]=await Promise.all(
-    ['core/route','bridges/fit','bridges/deck','core/spatial','interior/index'].map(load))
-  const read=name=>{
+  const [{routesFrom,angle},{fitBridges},{deck},{contains,Levels},{portals}]=await Promise.all([
+    loadWeb<typeof import('../web/core/route.js')>(root,'core/route.js','routesFrom','angle'),
+    loadWeb<typeof import('../web/bridges/fit.js')>(root,'bridges/fit.js','fitBridges'),
+    loadWeb<typeof import('../web/bridges/deck.js')>(root,'bridges/deck.js','deck'),
+    loadWeb<typeof import('../web/core/spatial.js')>(root,'core/spatial.js','contains','Levels'),
+    loadWeb<typeof import('../web/interior/index.js')>(root,'interior/index.js','portals')
+  ])
+  const read=(name:string):unknown=>{
     const data=readFileSync(resolve(city,name))
-    return JSON.parse(data[0]===31?gunzipSync(data):data)
+    return JSON.parse((data[0]===31?gunzipSync(data):data).toString())
   }
   const paths=read('paths.rc'),routes=routesFrom(paths)
   if(!Object.keys(routes).length)throw Error('No routes')
-  const world={...stream(read('city.json'),read,contains),angle,portals,
-    levels:new Levels({bridges:[],platforms:paths.platforms}),deck:structures(paths,{fitBridges,deck,contains})}
-  const results={}
-  for(const route of Object.values(routes))results[route.key]=scan(route,paths,world)
+  if(!record(paths))throw Error('Missing audit paths')
+  let pasila:Pasila|undefined
+  if(paths.pasila){
+    if(!record(paths.pasila)||typeof paths.pasila.way!=='string'||!list(paths.pasila.rows)||!paths.pasila.rows.every(numbers))
+      throw Error('Bad Pasila mesh')
+    pasila={way:paths.pasila.way,rows:paths.pasila.rows}
+  }
+  const geometry=fittings(paths)
+  const world:World={...stream(read('city.json'),read,contains),angle,portals,
+    levels:new Levels({bridges:[],platforms:paths.platforms}),deck:structures({...geometry,routes,pasila},{fitBridges,deck,contains})}
+  const results:Record<string,ReturnType<typeof scan>>={}
+  for(const route of Object.values(routes))results[route.key]=scan(route,geometry,world)
   return {ok:Object.values(results).every(r=>!r.failures.length&&!r.missing.length),cells:world.cells,results}
 }
 
