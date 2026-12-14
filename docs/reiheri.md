@@ -14,7 +14,7 @@ The packed tile `25_-2.rc` has SHA-256 `f8f7922fdb95780923cdec3cdc524570db164db9
 | 19 | b794180, 64913 | 4863.15, −304.01 | 4896.89, −338.58 | 34.12 |
 | 19 return | b794180, 64913 | 4896.89, −338.58 | 4885.83, −345.42 | 34.12 |
 
-The [eastern entrance pass](eastern-fronts.md) supplies the doors. The local packed fronts lacked these rows. For the review, the browser loaded a temporary copy with rows matched by [east12](../sources/fronts/east12.py) against the pinned OSM extract. At 21 the two centres lie 13.612 and 46.072 m along the wall at heights 12.682 and 12.692 m. At 19 the centre lies 32.289 m along at 13.007 m. Refresh fronts before release. Without those rows the dark surrounds have no numbered doors.
+The [eastern entrance pass](eastern-fronts.md) supplies the doors. The initial public snapshot lacked these rows. Regenerating the fronts from the pinned OSM extract and running both directions on the resulting file confirmed the three entrances. At 21 the two centres lie 13.612 and 46.072 m along the wall at heights 12.682 and 12.692 m. At 19 the centre lies 32.289 m along at 13.007 m. Refresh fronts before release. Without those rows the dark surrounds have no numbered doors.
 
 The street registry loads the group within 350 m. The municipal shells, opening IDs, terrain and collision remain unchanged. The backing hides the generated windows on these three planes. The upper bays project up to 1.37 m. Number 21's higher roof structure and the adjoining side walls retain their original finishes.
 

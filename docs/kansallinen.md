@@ -1,6 +1,6 @@
 # National Museum of Finland from Mannerheimintie
 
-Local branch, 15 December 2026. Both line 4 cab approaches exposed the generic apartment windows running into the spire. The south layer now replaces the visual owner of **b740067** only. The entrance faces the southbound end of the site. Its profile is clearest from the northbound tram. The opposite approach first shows the tower above the long street wing.
+Both line 4 cab approaches exposed the generic apartment windows running into the spire. The south layer now replaces the visual owner of **b740067** only. The entrance faces the southbound end of the site. Its profile is clearest from the northbound tram. The opposite approach first shows the tower above the long street wing.
 
 ## Measurements and references
 
