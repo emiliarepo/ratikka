@@ -85,6 +85,7 @@ __pycache__/
 /web/valmet/camera.js
 /web/core/stock.js
 /web/view/fleet.js
+/web/view/track.js
 /web/valmet/kahva.js
 /web/ui/rolling.js
 /web/ui/pages.js
