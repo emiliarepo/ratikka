@@ -165,3 +165,5 @@ __pycache__/
 
 /qa/waychecks/web.mjs
 /tests/waycheck-web.test.mjs
+
+/web/landmarks/kiasma/*.js
