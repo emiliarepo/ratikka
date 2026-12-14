@@ -1,5 +1,6 @@
 import {createMetrosilta} from '../metrosilta/index.js'
 import {createJunatie} from '../junatie/index.js'
+import {campus} from './central.js'
 import {packSurface} from './packed.js'
 import {createPasilansilta} from '../pasilansilta/index.js'
 import {createRata} from '../rata/index.js'
@@ -21,6 +22,7 @@ import {terrainKit} from './terrain.js'
 import {buildingKit,makeHorizon} from './buildings.js'
 import {otherBridges} from '../decks/index.js'
 import {createBridges,section} from '../bridges/index.js'
+import {createSouth} from '../landmarks/south.js'
 import {createSkyline} from '../landmarks/skyline/index.js'
 import {createFlora} from '../flora/index.js'
 import {createYmpyra} from '../landmarks/ympyra/index.js'
@@ -68,10 +70,13 @@ export class CityView {
     this.ring=createYmpyra()
     this.halli=createHalli()
     this.ground.halli=this.halli
-    this.university=createYliopisto()
-    if(paths.kaisa)this.university.group.add(kaisaMesh(paths.kaisa))
+    this.university=campus(mobile,()=>{
+      const model=createYliopisto()
+      if(paths.kaisa)model.group.add(kaisaMesh(paths.kaisa))
+      return model
+    })
     this.square=[createAteneum(),createTori()]
-    this.terminus=createTerminus(paths.yard,quality)
+    this.terminus=createTerminus(paths.yard,quality,mobile)
     this.ground.terminus=this.terminus
     this.layers={}
     for(const key of ['terrain','buildings','landmarks','trees','bridges','objects'])this.layers[key]=layer(scene,key)
@@ -79,6 +84,7 @@ export class CityView {
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
+    this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     if(paths.pasila){
       this.pasila=this.ground.pasila=createPasilansilta(paths,weather)
@@ -99,7 +105,7 @@ export class CityView {
     if(this.piers)this.layers.bridges.add(this.piers.group)
     if(mobile){
       for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,this.horizon.root,
-        this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group)]){
+        this.ring.group,this.halli.group,...this.square.map(s=>s.group)]){
         group?.traverse(obj=>{if(obj.isMesh)packSurface(obj.geometry)})
       }
     }
@@ -253,6 +259,8 @@ export class CityView {
   }
   async prepare(p,progress=()=>{},all=false){
     this.select(p.x,p.z,p.tx,p.tz)
+    this.terminus.prepare(p)
+    this.university.prepare(p)
     const important=[...this.desired.values()].filter(r=>all||r.distance<255)
     const generation=this.generation
     for(;;){
@@ -278,14 +286,14 @@ export class CityView {
     this.junatie?.update(p)
     this.metrosilta?.update(p)
     this.skyline.update(ctx)
+    this.south.update(ctx,camera)
     this.piers?.update(ctx)
     const fromSquare=Math.hypot(p.x+100,p.z+116)
     for(const [index,model] of this.square.entries()){
       model.group.visible=fromSquare<(index?820:2400)
       if(model.group.visible)model.update(ctx)
     }
-    this.university.group.visible=Math.hypot(p.x-87,p.z+160)<1650
-    if(this.university.group.visible)this.university.update(ctx)
+    this.university.update(ctx,p)
     this.ring.group.visible=Math.hypot(p.x-236,p.z+1166)<2200
     if(this.ring.group.visible)this.ring.update(ctx)
     this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600

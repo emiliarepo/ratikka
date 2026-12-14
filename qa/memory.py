@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from browser import ROOT, OUT, serve, sync_playwright
 
 
@@ -63,9 +64,9 @@ def exercise(browser, url, out, engine, landscape, route, start, end, rate):
     """)
     dev=page.context.new_cdp_session(page) if engine=='chromium' else None
     samples=[]
-    def record(label,shot=False):
+    def record(label,shot=False,**details):
         data=page.evaluate(COLLECT)
-        data['event']=label
+        data.update(event=label,**details)
         if dev:
             memory=dev.send('Runtime.getHeapUsage')
             data.update({k:round(v/1048576,1) for k,v in memory.items()})
@@ -85,9 +86,15 @@ def exercise(browser, url, out, engine, landscape, route, start, end, rate):
         page.wait_for_selector('#route-dir')
         page.wait_for_timeout(650)
         record('planner',True)
-        tap('.line-strip [aria-label="Line '+route.split('-')[0]+'"]')
-        if page.eval_on_selector('#route-dir','el=>el.value')!=route:
-            tap('[data-do="swap"]')
+        shortcut='.line-strip [aria-label="Line '+route.split('-')[0]+'"]'
+        if page.locator(shortcut).is_visible():
+            tap(shortcut)
+            if page.eval_on_selector('#route-dir','el=>el.value')!=route:
+                tap('[data-do="swap"]')
+        else:
+            tap('#route-dir')
+            tap('.line-list [data-key="'+route+'"]')
+        assert page.eval_on_selector('#route-dir','el=>el.value')==route
         page.select_option('#station',str(start))
         record('line',True)
         tap('[data-do="launch"]')
@@ -99,7 +106,24 @@ def exercise(browser, url, out, engine, landscape, route, start, end, rate):
             page.evaluate('(rate)=>{ratikka.game.rate=rate}',rate)
             last=samples[-1]['s']
             for target in [*range(last//250*250+250,end,250),end]:
-                page.wait_for_function('s=>ratikka.game.train.s>=s||ratikka.game.atEnd',arg=target,timeout=185000)
+                try:
+                    page.wait_for_function('s=>ratikka.game.train.s>=s||ratikka.game.atEnd',arg=target,timeout=185000)
+                except PlaywrightTimeoutError:
+                    # Preserve the actual position and the two independent clearance
+                    # checks. A held service can keep rendering indefinitely.
+                    state=page.evaluate("""first=>{
+                      const {game:g,playing,stage}=ratikka,t=g.train
+                      const car={...t,key:g.key,uid:g.controlled}
+                      const gaps=g.traffic.filter(e=>e.uid!==car.uid)
+                        .map(e=>g.separation.project(car,e,1)).filter(d=>d>=0&&Number.isFinite(d))
+                      const room=g.roads?.room(car)
+                      return {sameDocument:documentKey===first,playing,paused:g.paused,tick:stage.tick,
+                        duty:g.controlled,service:g.ride?.run?.uid,heldLocal:g.separation.held.get(car.uid)?.local,
+                        position:t.s,speed:t.speed,stop:t.stop,doors:t.doors,
+                        roadRoom:Number.isFinite(room)?room:null,tramGap:gaps.length?Math.min(...gaps):null}
+                    }""",first)
+                    record('timeout-'+str(target),True,journey=state)
+                    raise
                 record(str(target),target%1000==0)
             assert page.evaluate('ratikka.game.train.s')>=end
         # A real page reload runs the init script again, even if it ends up

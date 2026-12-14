@@ -105,3 +105,18 @@ def test_horizon_cold_load_visibility_and_fallback():
       city.zoo.group.visible=false
       check([true,true])
     """],check=True,cwd=Path(__file__).resolve().parents[1])
+
+
+def test_west_harbour_scale_keeps_centimetres_during_mesh_repair():
+    from compiler.objects import building_data
+    origin = np.array([96.,0,96.])
+    # A single covered walkway is over 630 m long in the southern extract.
+    wide = panel(-24938,38131,283,1980)
+    small = panel(-314,600)
+    records = [dict(id=str(i),mesh=True,**building_data(t/100+origin,origin))
+               for i,t in enumerate((wide,small+np.array([0,0,5000])))]
+    assert records[0]['wide'] and 'wide' not in records[1]
+    consolidate({(0,0):records},{})
+    for b,a,kind in zip(records,(wide,small+np.array([0,0,5000])),('<i4','<i2')):
+        raw = np.frombuffer(b64decode(b['tri']),kind).reshape(a.shape)
+        np.testing.assert_array_equal(raw,a)

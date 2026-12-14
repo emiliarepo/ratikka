@@ -161,8 +161,8 @@ export function checkBoarding(dir,paths,table){
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const dir=process.argv.slice(2).find(arg=>!arg.startsWith('--'))??'web/city'
-  const lines=process.argv.includes('--13-only')?['12','13']:undefined
   const paths=readRC(dir,'paths')
+  const lines=process.argv.includes('--13-only')?['12','13']:paths.routes['2-0']?['12','13','11','2','3']:undefined
   const {table,count,links,spacing}=checkService(paths,readRC(dir,'timetable'),readRC(dir,'service'),lines)
   if(!process.argv.includes('--paths-only'))console.log(checkBoarding(dir,paths,table)+' platform visits checked')
   console.log('Minimum queued centre spacing sampled every two seconds (m)',spacing)

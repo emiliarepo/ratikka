@@ -127,6 +127,8 @@ def osm_surface(f):
 def platform_geometry(land,ways,tracks):
     spans, seen = [], set()
     from .laiturit import PLATFORMS
+    from .geo import SOUTH
+    if SOUTH:from . import kolmonen
     named = {w.get('ref'):w for w in ways if w.get('railway')=='platform' and w.get('ref')}
     for rail in land.routes:
         for i,stop in enumerate(rail.stops):
@@ -135,6 +137,8 @@ def platform_geometry(land,ways,tracks):
                 continue
             seen.add(code)
             measured=PLATFORMS.get(code) if not rail.key.startswith('12-') else None
+            if SOUTH and (rail.key[:2] in ('2-','3-') or code in kolmonen.SHARED_12):
+                measured=kolmonen.PLATFORMS.get(code)
             specific = measured or SETTING['platforms'].get(code,{})
             side = stop['side']
             s = stop['s']

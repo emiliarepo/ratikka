@@ -1,3 +1,5 @@
+import {installCodes} from './ui/codes.js'
+import {costumesEnabled,setCostumes} from './life/costumes.js'
 import {Bird} from './lento/index.js'
 import {makeStage,nextPaint} from './view/stage.js'
 import {other,isSessionSave} from './core/session.js'
@@ -56,6 +58,7 @@ class Player{
     this.playing=false
     this.motionPaused=false
     this.last=0;this.nextSave=0;this.nextMap=0
+    installCodes({furrymode:()=>setCostumes(!costumesEnabled())})
     this.input=new Controls(this)
     this.hud=new HUD(this)
     this.title=new Title(this)
@@ -370,7 +373,7 @@ class Player{
         s.lens.choose(g,'cab')
         tell(g.route.line+' · '+g.route.destination)
         this.save()
-      }else this.start({mode:g.mode,key:other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
+      }else this.start({mode:g.mode,key:s.table.turns[g.key]?.to??other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
     }
     this.hud.timer=0
   }

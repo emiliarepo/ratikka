@@ -33,9 +33,9 @@ export function createLife() {
   const steps=odometer(), wheels=odometer()
   return {
     group,
-    update({time,season='summer',night=0,people=[],cars=[]}) {
+    update({time,season='summer',night=0,people=[],cars=[],eye}) {
       pool.reset()
-      for(const actor of people) person(actor,time,season,steps.advance(actor,time))
+      for(const actor of people) person(actor,time,season,steps.advance(actor,time),eye)
       for(const actor of cars) car(actor,wheels.advance(actor,time),night)
       steps.finish()
       wheels.finish()

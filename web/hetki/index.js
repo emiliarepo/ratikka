@@ -1,4 +1,5 @@
-import {northern,clearance} from './sattuma.js'
+import {northern,southern,clearance} from './sattuma.js'
+import {procession} from './etela.js'
 import {Group} from 'three'
 import {offset,pathPoint} from '../core/spatial.js'
 import {batches} from '../life/kit.js'
@@ -9,6 +10,7 @@ import {figures} from './figures.js'
 // Each cast entry specifies the role, inset from the back row and turn in radians.
 const scenes=[
   ...northern,
+  ...southern,
   {code:'H0342',along:21,from:8,to:20,spacing:.89,
     cast:[['guide',.43,-.12],['guide',.28,-.16],['guide',.13,-.26],['visitor',.19,1.12]]},
   {code:'H0872',along:21,from:9,to:16,spacing:.84,
@@ -59,7 +61,9 @@ export function createHetki({paths,routes,ground}){
       const center=site.cast[0]
       if(Math.abs(center.y-eye.y)>22||(eye.x-center.x)**2+(eye.z-center.z)**2>96**2)continue
       if(ctx.hour<site.from||ctx.hour>=site.to||site.season&&site.season!==ctx.season)continue
-      for(const actor of site.cast){
+      for(const anchor of site.cast){
+        const actor=anchor.role==='ferry'?procession(anchor,ground,ctx.time):anchor
+        if(!actor)continue
         if(overlaps(actor,game?.walker??ctx.walker,clearance(actor.role,true))||
           ctx.people?.some(p=>overlaps(actor,p,clearance(actor.role,false))))continue
         group.visible=true

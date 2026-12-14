@@ -73,7 +73,7 @@ def sources():
 
 
 def plane(b, center, hint):
-    a = np.frombuffer(base64.b64decode(b['tri']), '<i2').reshape(-1,3,3)*.01
+    a = np.frombuffer(base64.b64decode(b['tri']), '<i4' if b.get('wide') else '<i2').reshape(-1,3,3)*.01
     n = np.cross(a[:,1]-a[:,0],a[:,2]-a[:,0])
     order = (a[:,:,0]*n[:,2,None]-a[:,:,2]*n[:,0,None]).argsort(axis=1)
     ends = a[np.arange(len(a))[:,None],order[:,[0,2]]][:,:,[0,2]] + center

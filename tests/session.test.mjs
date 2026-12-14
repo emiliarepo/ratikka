@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {routesFrom} from '../web/core/route.js'
-import {Timetable} from '../web/core/service.js'
+import {dutyRoutes,DutyTable} from '../web/core/duties.js'
 import {Session,helsinkiTime,stopPoint} from '../web/core/session.js'
 import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
 import {fitBridges,section} from '../web/bridges/index.js'
@@ -18,7 +18,7 @@ if(existsSync(new URL('paths.rc',folder))){
   const model=JSON.parse(readFileSync(new URL('city.json',folder)))
   const data=rc('paths')
   data.bridges=fitBridges(data.bridges,data.routes)
-  const routes=routesFrom(data),table=new Timetable(routes,rc('timetable'))
+  const routes=dutyRoutes(routesFrom(data),data.turns),table=new DutyTable(routes,rc('timetable'),data.turns)
   const ground=new Ground(model,data,section)
   const game=()=>new Session(routes,table,ground)
   for(const [key,route] of Object.entries(routes)){
@@ -72,12 +72,30 @@ if(existsSync(new URL('paths.rc',folder))){
         let n=0
         while(!session.finished&&n++<100000){
           const a=session.train
-          if(a.doors>.93)seen.add(a.stop)
+          if(a.doors>.93){
+            seen.add(a.stop)
+            // Stop at this arrival. A linked duty can immediately take the
+            // same car onto a different line with its own local distances.
+            if(a.stop===route.stops.length-1)break
+          }
           session.advance(dt)
+          if(session.key!==key){
+            assert.equal(session.key,data.turns[key].to)
+            assert.equal(session.route.stops[0].code,route.stops.at(-1).code)
+            assert.equal(session.train.s,session.route.first)
+            // Door motors start at the incoming arrival, after the handoff.
+            for(let wait=0;wait<4&&session.train.doors<=.93;wait+=dt){
+              session.advance(dt)
+              assert.equal(session.train.s,session.route.first)
+            }
+            assert.ok(session.train.doors>.93)
+            seen.add(route.stops.length-1)
+            break
+          }
           assert.ok(session.train.s>=a.s-1e-6)
         }
         assert.equal(seen.size,route.stops.length)
-        assert.equal(session.train.s,route.last)
+        assert.equal(session.train.s,session.key===key?route.last:session.route.first)
         assert.ok(session.alight())
       }
     })

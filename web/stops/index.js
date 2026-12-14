@@ -2,6 +2,7 @@ import {
   Group, Mesh, BufferGeometry, Float32BufferAttribute, Color, DoubleSide,
   MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, SRGBColorSpace
 } from 'three'
+import {stopPostInset} from '../core/spatial.js'
 
 // All dimensions in metres. Model the right-hand platform, then turn the
 // complete assembly (including text) around for the opposite platform.
@@ -72,7 +73,9 @@ function build(width,full,side) {
     panel(print,x,y,z,w,h,dir,rect)
   }
   const back=width-.15, front=Math.max(1.53,back-1.94), depth=back-front
-  const flag=Math.min(.91,width-1.42), p=1.41+flag/2, zPole=full?-5.25*side:0
+  const narrow=width<2
+  const flag=narrow?.60:Math.min(.91,width-1.42)
+  const p=narrow?width-stopPostInset:1.41+flag/2, zPole=full?-5.25*side:0
   const lift=full?0:.36, py=2.86+lift
   round(p,(py-.45)/2,zPole,.047,py-.45,steel)
   round(p,.06,zPole,.134,.12,rubber)
@@ -84,16 +87,21 @@ function build(width,full,side) {
     plate(p,py,zPole+s*.035,flag-.042,.89,flag,.94,s,[0,.25,.375,.75])
     round(p+s*(flag/2-.014),py,zPole,.014,.96,rail,8)
   }
-  const dx=full?front+.12:p, dz=full?1.14:.59
+  const dx=full?front+.12:narrow?p-.16:p, dz=full?1.14:narrow?0:.59
   box(dx,2.34,dz,.146,.602,1.086,rubber)
   box(dx,2.34,dz,.151,.575,1.058,rail)
   box(dx,2.34,dz,.155,.53,.968,0x101a22)
   box(dx,2.64,dz,.19,.026,1.106,steel)
   panel(leds,dx-.079,2.34,dz,.922,.514)
   if(!full) {
-    box(p,2.65,dz,.075,.075,1.18,steel)
-    round(p,1.34,1.16,.04,2.68,steel)
-    round(p,.053,1.16,.095,.106,rubber)
+    if(narrow){
+      // Centre the display on the shaft so it cannot hide one face of the flag.
+      for(const y of [2.13,2.55])box(p-.056,y,0,.12,.046,.065,steel)
+    }else{
+      box(p,2.65,dz,.075,.075,1.18,steel)
+      round(p,1.34,1.16,.04,2.68,steel)
+      round(p,.053,1.16,.095,.106,rubber)
+    }
   } else {
     const mid=(front+back)/2
     // Folded aluminium edge, recessed sedum tray, timber soffit and lighting.
@@ -295,7 +303,7 @@ function swedish(destination) {
 
 export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   platform='1',line='12',destination='Laajasalo',destinationSV=swedish(destination),zone='',width=3.8,side=1,compact=false,scale=1}={}) {
-  if(!Number.isFinite(width)||width<2) throw new RangeError('Stop needs at least 2 m')
+  if(!Number.isFinite(width)||width<1.4) throw new RangeError('Stop needs at least 1.4 m for a clear walking strip')
   const full=!compact && width>=2.85
   const key=[width,full,side].join('/')
   if(!stock.has(key)) stock.set(key,build(width,full,side))

@@ -1,0 +1,127 @@
+"""Street-level foundation contacts on the same triangle grid as the client."""
+from base64 import b64decode, b64encode
+from collections import Counter
+from types import SimpleNamespace
+
+import numpy as np
+import shapely as sh
+
+from compiler.geo import Feature, Layer, X0, Z0
+from compiler.objects import prism
+from compiler.perustus import elevation, fit, floor_edges, trace
+from compiler.walls import footprint
+
+
+def fixture(grade=3.5, wide=False):
+    origin = np.array([X0+96,0,Z0+96])
+    g = sh.box(X0+4,Z0+4,X0+14,Z0+12)
+    feature = Feature('b1',g,dict(tyyppi='Asuinrakennus'))
+    shell = prism(g,4,19)
+    floor = shell[:2,::-1].copy()
+    floor[:,:,1] = 4
+    tri = np.rint((np.concatenate((shell,floor))-origin)*100).astype('<i4' if wide else '<i2')
+    b = dict(id='b1',base=4.,top=19.,kind='modern',mesh=True,ratu=1,
+             wide=wide,tri=b64encode(tri).decode('ascii'))
+    land = SimpleNamespace(h=np.full((24,24),grade,dtype='float32'),
+                           height=lambda p:np.full(len(p),grade),
+                           in_water=lambda p:np.zeros(len(p),bool))
+    city = SimpleNamespace(land=land,bridges=Layer([]),crossings=Layer([]),nodes=Layer([]),
+                           ways=Layer([]),counts=Counter())
+    return city,feature,b,origin
+
+
+def decode(b):
+    return np.frombuffer(b64decode(b['tri']),'<i4' if b['wide'] else '<i2').reshape(-1,3,3).astype(int)
+
+
+def test_diagonal_and_interior_low_point():
+    h = np.array([[5.,3.],[3.,5.]])
+    points,owner = trace(np.array([[[.1,.1],[.9,.9]]])+[X0,Z0])
+    assert len(owner)==3
+    assert np.allclose(elevation(h,points),[460,460,300])
+    city,f,b,o = fixture(4.1)
+    city.land.h[4,9] = 3.6
+    assert fit(city,f,b,o)==2
+    assert decode(b)[:,:,1].min()==352
+
+
+def test_surveyed_floor_survives_and_new_panels_face_out():
+    for wide in (False,True):
+        city,f,b,o = fixture(wide=wide)
+        initial = b.copy()
+        city.land.h += np.arange(24)*.04
+        assert fit(city,f,b,o)==6
+        tri = decode(b)
+        assert np.array_equal(tri[:-6],decode(initial))
+        n = np.cross(tri[-6:,1]-tri[-6:,0],tri[-6:,2]-tri[-6:,0])
+        centre = np.array([X0+9,0,Z0+8])
+        assert (n[:,1]==0).all()
+        assert np.all(np.sum(n*(tri[-6:,0]*.01+o-centre),axis=1)>0)
+        assert b['base']==4 and b['top']==19
+        args = (X0//192,Z0//192,city.land.height)
+        assert footprint(initial,*args)==footprint(b,*args)
+        assert fit(city,f,b,o)==0
+
+
+def test_guarded_ground_and_buildings():
+    for key in ('tunnel','bridge','highway','entrance','cutting','railway'):
+        city,f,b,o = fixture()
+        city.ways = Layer([Feature('w1',f.g.boundary,{key:'yes'})])
+        assert fit(city,f,b,o)==0
+    for extra in ({'landmark':'station'},{'mesh':False},{'ratu':285}):
+        city,f,b,o = fixture()
+        assert fit(city,f,{**b,**extra},o)==0
+    for key in ('b794284','b881427','b872803','b739969'):
+        city,f,b,o = fixture()
+        f.id = b['id'] = key
+        assert fit(city,f,b,o)==0
+    city,f,b,o = fixture()
+    city.land.h[3,7] = 1.
+    assert fit(city,f,b,o)==0
+    city,f,b,o = fixture()
+    city.land.height = lambda p:np.full(len(p),1.)
+    assert fit(city,f,b,o)==0
+    city,f,b,o = fixture()
+    f.g = f.g.difference(f.g.buffer(-2))
+    assert fit(city,f,b,o)==0
+    for grade in (2.,8.,np.nan):
+        city,f,b,o = fixture(grade)
+        initial = b.copy()
+        assert fit(city,f,b,o)==0 and b==initial
+
+
+def test_split_floor_soffit_and_open_wall():
+    _,_,b,_ = fixture()
+    tri = decode(b)
+    assert floor_edges(tri) is not None
+    assert floor_edges(tri[:-1]) is None
+    assert floor_edges(np.delete(tri,6,axis=0)) is None
+    assert floor_edges(np.concatenate([tri,tri[-1:]+[0,320,0]])) is None
+    assert floor_edges(np.concatenate([tri,tri+[1300,0,0]])) is None
+
+
+def test_buried_window_datum_preserves_vertices_and_hillside():
+    city,f,b,o = fixture(5.)
+    initial = b.copy()
+    assert fit(city,f,b,o)==0
+    assert b=={**initial,'base':4.94}
+    city.land.h[4,9] = 4.1
+    assert fit(city,f,initial,o)==0
+    assert initial['base']==4.
+
+
+def test_gate_bridge_shore_and_actual_wide_range():
+    city,f,b,o = fixture()
+    city.nodes = Layer([Feature('n1',sh.Point(f.g.exterior.coords[0]),{'barrier':'gate'})])
+    assert fit(city,f,b,o)==0
+    city.nodes = Layer([])
+    city.bridges = Layer([Feature('bridge',f.g,{})])
+    assert fit(city,f,b,o)==0
+    city.bridges = Layer([])
+    city.land.in_water = lambda p:np.ones(len(p),bool)
+    assert fit(city,f,b,o)==0
+    city,f,b,o = fixture(wide=True)
+    o[0] -= 576
+    b['tri'] = b64encode((decode(b)+[57600,0,0]).astype('<i4')).decode('ascii')
+    assert fit(city,f,b,o)==8
+    assert decode(b)[:,:,0].min()>32767

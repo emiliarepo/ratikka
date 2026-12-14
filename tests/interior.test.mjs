@@ -1,3 +1,4 @@
+import {shortPlatforms} from '../web/core/stock.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
@@ -34,7 +35,9 @@ if(existsSync(new URL('paths.rc',dir))){
   const data=rc('paths'),routes=dutyRoutes(routesFrom(data),data.turns)
   const table=new DutyTable(routes,rc('timetable'))
   const ground=new Ground(JSON.parse(readFileSync(new URL('city.json',dir))),data,section)
-  for(const key of Object.keys(routes))for(const hz of [15,60]){
+  // The articulated X54 has five modules. Valmet-only routes use the
+  // separate five-door walk and seating tests.
+  for(const key of Object.keys(routes).filter(k=>!shortPlatforms(routes[k].line)))for(const hz of [15,60]){
     const run=table.runs[key][0].find(r=>r.next&&r.start>42000)
     const ride=time=>{
       const g=new Session(routes,table,ground)
