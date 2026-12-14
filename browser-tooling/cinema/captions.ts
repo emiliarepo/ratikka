@@ -1,4 +1,8 @@
-async ({fonts,mark,lines})=>{
+// Keep this a standalone expression for Playwright page.evaluate, not a module.
+type FilmPoint = [number, number]
+type FilmInput = { fonts: Record<string, string>; mark: string; lines: FilmPoint[][] }
+async ({fonts,mark,lines}: FilmInput)=>{
+
   for(const [family,url] of Object.entries(fonts)){
     const font=new FontFace(family,'url('+url+')',{weight:'100 900'})
     await font.load()
@@ -10,36 +14,36 @@ async ({fonts,mark,lines})=>{
   const canvas=document.createElement('canvas')
   canvas.width=1920
   canvas.height=1080
-  const p=canvas.getContext('2d')
+  const p=canvas.getContext('2d')!
   const cream='#fcf9eb',yellow='#ffcd4c',petrol='#03292f'
-  const clamp=x=>Math.min(1,Math.max(0,x))
-  const smooth=x=>clamp(x)**2*(3-2*clamp(x))
-  const ease=x=>1-Math.pow(1-clamp(x),3)
-  function label(text,x,y,size,weight,tracking=0,ink=cream,family='Manrope',align='left'){
+  const clamp=(x: number)=>Math.min(1,Math.max(0,x))
+  const smooth=(x: number)=>clamp(x)**2*(3-2*clamp(x))
+  const ease=(x: number)=>1-Math.pow(1-clamp(x),3)
+  function label(text: string,x: number,y: number,size: number,weight: number,tracking=0,ink=cream,family='Manrope',align: CanvasTextAlign='left'){
     p.textAlign=align
     p.fillStyle=ink
     p.font=weight+' '+size+'px '+family
     p.letterSpacing=tracking+'px'
     p.fillText(text,x,y)
   }
-  function stop(x,y,r,ink){
+  function stop(x: number,y: number,r: number,ink: string){
     p.fillStyle=ink
     p.beginPath()
     p.arc(x,y,r,0,Math.PI*2)
     p.fill()
   }
-  function line(a,b,y,w=4,ink=yellow){
+  function line(a: number,b: number,y: number,w=4,ink=yellow){
     p.fillStyle=ink
     p.fillRect(a,y,b-a,w)
   }
-  function gradient(y0,y1,alpha){
+  function gradient(y0: number,y1: number,alpha: number){
     const g=p.createLinearGradient(0,y0,0,y1)
     g.addColorStop(0,'rgba(1,18,24,0)')
     g.addColorStop(1,'rgba(1,18,24,'+alpha+')')
     p.fillStyle=g
     p.fillRect(0,0,1920,1080)
   }
-  function cue(title,t,len){
+  function cue(title: string,t: number,len: number){
     const on=ease(t/.48)
     p.globalAlpha=smooth(t/.34)*smooth((len-t)/.32)
     const cab=title==='Drive'
@@ -56,7 +60,7 @@ async ({fonts,mark,lines})=>{
   const bounds=[0,1].map(i=>[Math.min(...coords.map(c=>c[i])),Math.max(...coords.map(c=>c[i]))])
   const scale=Math.min(1050/(bounds[0][1]-bounds[0][0]),801/(bounds[1][1]-bounds[1][0]))
   const route=lines.map(points=>{
-    const xy=points.map(([x,z])=>[(x-bounds[0][0])*scale,(z-bounds[1][0])*scale])
+    const xy=points.map<FilmPoint>(([x,z])=>[(x-bounds[0][0])*scale,(z-bounds[1][0])*scale])
     const path=new Path2D()
     path.moveTo(...xy[0])
     let length=0
@@ -66,7 +70,7 @@ async ({fonts,mark,lines})=>{
     })
     return {path,length,xy}
   })
-  function map(t){
+  function map(t: number){
     const reveal=smooth(t/.34),fall=smooth((4-t)/.36)
     p.globalAlpha=reveal*fall
     p.fillStyle='rgba(0,31,37,.83)'
@@ -81,7 +85,7 @@ async ({fonts,mark,lines})=>{
       p.strokeStyle='#688789'
       p.stroke(path)
     }
-    const dots=[]
+    const dots: FilmPoint[]=[]
     route.forEach(({path,length,xy},j)=>{
       const progress=ease((t-.075-(j%5)*.11)/(2.48+(j%3)*.1))
       if(progress<=0)return
@@ -91,7 +95,7 @@ async ({fonts,mark,lines})=>{
       p.stroke(path)
       p.setLineDash([])
       dots.push(xy[0])
-      if(progress>.995)dots.push(xy.at(-1))
+      if(progress>.995)dots.push(xy.at(-1)!)
     })
     for(const [x,y] of dots){
       stop(x,y,9,petrol)
@@ -108,7 +112,7 @@ async ({fonts,mark,lines})=>{
     label('Weekday and weekend',5,119,46,510,-.45,cream,'Finlandica')
     label('timetables',5,177,46,510,-.45,cream,'Finlandica')
   }
-  function end(t){
+  function end(t: number){
     const a=ease(t/.71)
     const scale=1+(1-a)*.06+.011*t/6
     p.globalAlpha=a
@@ -130,11 +134,11 @@ async ({fonts,mark,lines})=>{
     label('openstreetmap.org/copyright   ·   ratikka.emialis.chatgpt.site/data',
       960,1026,23,460,.1,cream,'Finlandica','center')
   }
-  window.frame=(name,t,len)=>{
+  Object.assign(window,{frame:(name: string,t: number,len: number)=>{
     p.reset()
     if(name==='network')map(t)
     else if(name==='end')end(t)
     else cue(name,t,len)
     return canvas.toDataURL('image/png').split(',')[1]
-  }
+  }})
 }
