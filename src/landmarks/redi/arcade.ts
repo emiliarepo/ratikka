@@ -1,3 +1,8 @@
+import type {Kit,Wall} from './detail.js'
+import type {Plan} from './passages.js'
+
+export type Facet=(wall:Wall,poly:Plan[],out:number,colour:number)=>void
+
 const ink=0x202c31, frame=0x43575d, zinc=0x97a4a4, rust=0x7e4332, cream=0xe0dcd2
 const gold=0xffdb97, amber=0xff972b
 
@@ -8,7 +13,7 @@ const folds=[
   [[[0,0],[0,1],[.32,.35]],[[0,1],[.68,1],[1,.57],[.32,.35]],[[0,0],[.32,.35],[1,.57],[1,.31],[.78,0]]],
   [[[0,0],[0,.8],[.16,1],[.23,.16]],[[.16,1],[.44,1],[.44,0],[.23,.16]],[[0,0],[.23,.16],[.44,0]]]
 ]
-function logo(wall,facet,u,y,size,out){
+function logo(wall:Wall,facet:Facet,u:number,y:number,size:number,out:number){
   const {panel}=wall
   panel(u,3.8*size,y-.05,y+size+.05,out,.16,ink)
   for(const [i,letter] of folds.entries()){
@@ -19,7 +24,7 @@ function logo(wall,facet,u,y,size,out){
   }
 }
 
-function lobby(wall,facet,u,y,metro){
+function lobby(wall:Wall,facet:Facet,u:number,y:number,metro:boolean){
   const {panel,lamp,pane,label}=wall
   const half=metro?2.54:4.48,top=metro?9.8:10.1
   // Recessed lobby, luminous perimeter and glazed vestibule. The closed
@@ -68,7 +73,7 @@ function lobby(wall,facet,u,y,metro){
   }
 }
 
-export function arcade({wall,flush},facet){
+export function arcade({wall,flush}:Kit,facet:Facet){
   const mall=wall(20,0,0,1),station=wall(-21,0,0,-1)
   const {panel,lamp,pane,label}=mall
   const corner=wall(20,-68,-1,0)
@@ -86,7 +91,7 @@ export function arcade({wall,flush},facet){
     corner.panel(u,4.45,6.43,6.52,.1,.24,frame)
     corner.panel(u,4.45,8.09,8.4,1.78,4.26,ink)
     corner.lamp(u,4.28,8.03,8.09,1.58,.11,gold)
-    if(i%4===0)corner.label(u,3.77,6.76,7.53,.22,['fashion','grocery','sport','pharmacy'][i/4])
+    if(i%4===0)corner.label(u,3.77,6.76,7.53,.22,(['fashion','grocery','sport','pharmacy'] as const)[i/4])
   }
   corner.panel(-.12,.42,0,10.44,.19,2.8,ink)
   // Recesses return to the registry outline at the south and east edges.
@@ -98,7 +103,7 @@ export function arcade({wall,flush},facet){
   lobby(mall,facet,49.5,3.53,false)
   // High street windows with alternating shop partitions and a real second
   // skin. Short panels sit inside the structural piers on each side.
-  for(const [a,b,count,key] of [[-68,-23,10,'pharmacy'],[-23,-13.1,2,'info'],[-4.15,35,9,'cafe'],[35,45.02,2,'bistro'],[53.98,88,8,'grocery']]){
+  for(const [a,b,count,key] of [[-68,-23,10,'pharmacy'],[-23,-13.1,2,'info'],[-4.15,35,9,'cafe'],[35,45.02,2,'bistro'],[53.98,88,8,'grocery']] as const){
     const pitch=(b-a)/count
     for(let i=0;i<count;i++){
       const u=a+(i+.5)*pitch,y=3.25+u*.006
@@ -144,10 +149,10 @@ export function arcade({wall,flush},facet){
     lamp(u,span-.34,9.74,9.8,2.4,.09,gold)
   }
   // North corner directory, oxidised steel returns, pearl-coloured rainscreen.
-  for(const [face,start,end] of [[mall,-68,-23],[mall,35,88],[wall(20,-68,-1,0),-66,0]]){
+  for(const [face,start,end] of [[mall,-68,-23],[mall,35,88],[wall(20,-68,-1,0),-66,0]] as const){
     const {panel,label}=face
     const north=end!==88
-    const top=north?24.95:22.8
+    const top=north?26.22:22.8
     for(let i=start;i<end-.1;i+=1.5){
       const w=Math.min(1.5,end-i),u=i+w*.5
       const pale=north?u>-56&&u<-31&&end!==0:u<64
@@ -158,7 +163,7 @@ export function arcade({wall,flush},facet){
     for(const h of [10.48,top-.22])panel((start+end)/2,end-start,h,h+.19,.52,.56,frame)
     const center=end===0?-5:north?-62.7:80.8
     logo(face,facet,center,top-2.95,2.09,.61)
-    for(const [i,key] of ['fashion','sport','pharmacy','grocery','shop'].entries()){
+    for(const [i,key] of (['fashion','sport','pharmacy','grocery','shop'] as const).entries()){
       const y=top-5.3-i*1.52
       label(center,i===0?3.15:7.45,y,y+1.18,.59,key)
     }
@@ -189,11 +194,12 @@ export function arcade({wall,flush},facet){
   for(const [x,z,width,top] of [[20,87,43,22.8],[63,107,25,29.2],[113,112,23,30],[141,68,22,30]]){
     const upper=wall(x,z,1,0)
     const n=Math.floor(width/4.2),pitch=width/n
+    const base=x<100?13.2:14.4
     for(let i=0;i<n;i++){
       const u=(i+.5)*pitch
-      upper.panel(u,pitch-.04,13.24,top,.18,.27,i%3===0?0xb5b3a9:0xcecec6)
-      upper.panel(u-pitch/2,.095,13.24,top,.33,.2,frame)
-      for(let y=14.32;y<top-3;y+=3.91){
+      upper.panel(u,pitch-.04,base+.04,top,.18,.27,i%3===0?0xb5b3a9:0xcecec6)
+      upper.panel(u-pitch/2,.095,base+.04,top,.33,.2,frame)
+      for(let y=base+1.12;y<top-3;y+=3.91){
         upper.panel(u,pitch-.67,y,y+2.72,.24,.14,ink)
         upper.panel(u,pitch-.98,y+.13,y+2.56,.26,.1,0x527080)
         upper.panel(u,.082,y,y+2.71,.31,.08,zinc)

@@ -144,3 +144,4 @@ __pycache__/
 /web/landmarks/eduskunta/*.js
 /web/karhupuisto/*.js
 /web/meilahti/*.js
+/web/landmarks/redi/*.js
