@@ -86,14 +86,10 @@ def exercise(browser, url, out, engine, landscape, route, start, end, rate):
         page.wait_for_selector('#route-dir')
         page.wait_for_timeout(650)
         record('planner',True)
-        shortcut='.line-strip [aria-label="Line '+route.split('-')[0]+'"]'
-        if page.locator(shortcut).is_visible():
-            tap(shortcut)
-            if page.eval_on_selector('#route-dir','el=>el.value')!=route:
-                tap('[data-do="swap"]')
-        else:
-            tap('#route-dir')
-            tap('.line-list [data-key="'+route+'"]')
+        tap('#route-dir')
+        tap('.line-list [data-line="'+route.split('-')[0]+'"]')
+        if page.eval_on_selector('#route-dir','el=>el.value')!=route:
+            tap('[data-do="swap"]')
         assert page.eval_on_selector('#route-dir','el=>el.value')==route
         page.select_option('#station',str(start))
         record('line',True)
