@@ -21,6 +21,7 @@ test('Cab lever picking respects the body transform and restores position and co
   const ray=new Ray(new Vector3(1.47,2,13.9),new Vector3(0,-1,0))
   const lever=model.pick(ray)
   assert.equal(lever?.action,'lever')
+  assert(lever)
   const {position,color,normal}=geometry.attributes
   const before=[position,color,normal].map(a=>a.array.slice())
   model.update(lever,1,1)

@@ -1,20 +1,22 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Controller,stick,trigger} from '../web/gamepad/input.js'
+import {Controller,stick,trigger,type PadMode,type Pad} from '../web/gamepad/input.js'
 import {Cab,FixedClock} from '../web/core/drive.js'
-import {stepWalker} from '../web/core/stride.js'
+import {Route,type Point} from '../web/core/route.js'
+import {stepWalker,type Walker} from '../web/core/stride.js'
 
-function device(){
+type Device = {-readonly [K in keyof Omit<Pad,'axes'|'buttons'>]: Pad[K]} & {axes: number[]; buttons: {pressed: boolean; value: number; touched: boolean}[]}
+function device(): Device{
   return {id:'Pad',index:2,mapping:'standard',connected:true,axes:[0,0,0,0],
-    buttons:Array.from({length:17},()=>({pressed:false,value:0}))}
+    buttons:Array.from({length:17},()=>({pressed:false,value:0,touched:false}))}
 }
-function fixture(mode){
+function fixture(mode: PadMode){
   const c=new Controller(),pad=device()
   const poll=(m=mode,t=0,swap=false)=>c.sample([null,pad],m,t,swap)
   poll()
   return {c,pad,poll}
 }
-const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-10,`${a} vs ${b}`)
+const close=(a: number,b: number)=>assert.ok(Math.abs(a-b)<1e-10,`${a} vs ${b}`)
 
 test('Radial dead zone, light touch, diagonal saturation and trigger range',()=>{
   assert.deepEqual(stick(.1,-.1),{x:0,y:0})
@@ -82,10 +84,12 @@ test('Disconnect, remap, blur and pause clear power until RT is released indepen
   }
 })
 
-function journey(steps){
+function journey(steps: number[]){
   const {pad,poll,c}=fixture('drive'),clock=new FixedClock()
-  const cab=new Cab({first:0,last:200,pose:()=>({grade:0,curvature:0})},0)
-  const walker={x:0,z:0,bearing:0},v={x:0,z:0},ground={move(p,x,z){p.x+=x;p.z+=z;return true}}
+  const rail=new Route('fixture',{length:200,first:0,last:200,
+    points:Array.from({length:201},(_,x): Point=>[x,0,0]),speed:Array(201).fill(30),stops:[]})
+  const cab=new Cab(rail,0)
+  const walker={x:0,z:0,bearing:0},v={x:0,z:0},ground={move(p: Walker,x: number,z: number){p.x+=x;p.z+=z;return true}}
   let yaw=0,pitch=0
   for(const phase of ['power','brake','walk']){
     if(phase==='walk'){pad.axes.fill(0);poll('walk')}

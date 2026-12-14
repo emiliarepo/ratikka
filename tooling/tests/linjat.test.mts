@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {matches,playableLines,reverse,atPlatform} from '../web/linjat/model.js'
+import {matches,playableLines,reverse,atPlatform,type Direction} from '../web/linjat/model.js'
 
-const directions=[
-  {line:'A',key:'coast',ride:false,stops:[{code:'H1'}]},
-  {line:'A',key:'town',ride:true,stops:[{code:'H2'}]},
-  {line:'B',key:'inner',ride:true,stops:[{code:'H1'},{code:'H1'}]},
-  {line:'B',key:'outer',ride:true,stops:[{code:'H3'}]},
-  {line:'C',key:'branch',ride:false,stops:[{code:'H1'}]}
+const directions: Direction[]=[
+  {line:'A',key:'coast',ride:false,destination: 'Terminus',stops:[{code:'H1',name:'Stop H1'}]},
+  {line:'A',key:'town',ride:true,destination: 'Terminus',stops:[{code:'H2',name:'Stop H2'}]},
+  {line:'B',key:'inner',ride:true,destination: 'Terminus',stops:[{code:'H1',name:'Stop H1'},{code:'H1',name:'Stop H1'}]},
+  {line:'B',key:'outer',ride:true,destination: 'Terminus',stops:[{code:'H3',name:'Stop H3'}]},
+  {line:'C',key:'branch',ride:false,destination: 'Terminus',stops:[{code:'H1',name:'Stop H1'}]}
 ]
 
 test('playable shortcuts follow available services, including a one-way route',()=>{
@@ -16,8 +16,8 @@ test('playable shortcuts follow available services, including a one-way route',(
 })
 test('swap uses the same service with opaque keys and never enters a map-only direction',()=>{
   assert.equal(reverse(directions,directions[1]),undefined)
-  assert.equal(reverse(directions,directions[2]).key,'outer')
-  assert.equal(reverse(directions,directions[3]).key,'inner')
+  assert.equal(reverse(directions,directions[2])?.key,'outer')
+  assert.equal(reverse(directions,directions[3])?.key,'inner')
 })
 test('shared platform includes each matching direction once and excludes adjacent platforms',()=>{
   assert.deepEqual(atPlatform(directions,'H1').map(d=>d.key),['coast','inner','branch'])
@@ -25,7 +25,7 @@ test('shared platform includes each matching direction once and excludes adjacen
 })
 
 test('line search handles exact numbers, stop codes and Swedish place names',()=>{
-  const d={line:'13',destination:'Länsi-Pasila',stops:[{code:'H0870',name:'Nihti',name_sv:'Knekten'}]}
+  const d: Direction={key:'13-0',ride:true,line:'13',destination:'Länsi-Pasila',stops:[{code:'H0870',name:'Nihti',name_sv:'Knekten'}]}
   for(const query of ['#13','13','Pasila','lansi','KNEKTEN','nihti 13','H0870','0870'])assert.ok(matches(d,query),query)
   for(const query of ['1','3','11','Nihti 1','Katajanokka'])assert.ok(!matches(d,query),query)
 })
@@ -34,7 +34,7 @@ import {lineRows,serviceTime,runningDays} from '../web/linjat/model.js'
 
 test('one entry per line preserves selection and a one-direction stop match',()=>{
   const network=directions.map(d=>({...d,stops:d.stops.map(s=>({...s,name:s.code+' stop'}))}))
-  const keys=(current,query)=>lineRows(network,current,query).map(d=>d.key)
+  const keys=(current: Direction|null,query?: string)=>lineRows(network,current,query).map(d=>d.key)
   assert.deepEqual(keys(null),['town','inner','branch'])
   assert.deepEqual(keys(network[3]),['town','outer','branch'])
   assert.deepEqual(keys(network[2],'H3'),['outer'])

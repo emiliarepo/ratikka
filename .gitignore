@@ -344,3 +344,10 @@ __pycache__/
 /sources/traffic/compile.mjs
 /sources/traffic/test.mjs
 /sources/traffic/render.mjs
+
+/tests/gamepad.test.mjs
+/tests/control-desk.test.mjs
+/tests/guidance.test.mjs
+/tests/linjat.test.mjs
+/tests/session-save.test.mjs
+/tests/session.test.mjs
