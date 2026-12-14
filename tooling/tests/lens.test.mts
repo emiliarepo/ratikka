@@ -1,14 +1,23 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Group,Vector3} from 'three'
-import {Lens,cameras} from '../web/view/lens.js'
+import {Lens,cameras,type CameraGame} from '../web/view/lens.js'
 import {roof} from '../web/lento/roofs.js'
 import {aisle} from '../web/interior/index.js'
+import {Session} from '../web/core/session.js'
+import {DutyTable} from '../web/core/duties.js'
+import {Route} from '../web/core/route.js'
+import {makeCar} from '../web/view/fleet.js'
+import type {RoofTile} from '../web/lento/roofs.js'
+import type {Polygon} from '../web/core/walls.js'
+
+const drawing:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>drawing)})
+Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>drawing})},configurable:true})
 
 test('roof cache respects adjacent cells, courtyards, replacement tiles and malformed heights',()=>{
-  const ring=r=>[[-r,-r],[r,-r],[r,r],[-r,r]]
+  const ring=(r:number):Polygon[number]=>[[-r,-r],[r,-r],[r,r],[-r,r]]
   const rings=[[ring(10),ring(3)]]
-  const tiles=new Map([['-1_0',{buildings:[{rings,top:15},{rings,top:'bad'}]}]])
+  const tiles=new Map<string,RoofTile>([['-1_0',{buildings:[{rings,top:15},{rings,top:'bad'}]}]])
   assert.equal(roof(tiles,5,0),15)
   assert.equal(roof(tiles,1,1),-Infinity)
   tiles.set('-1_0',{buildings:[{rings,top:32}]})
@@ -18,15 +27,22 @@ test('roof cache respects adjacent cells, courtyards, replacement tiles and malf
 test('camera sequence, cab reversal, aisle, walking occlusion and free inspection',t=>{
   for(const [key,value] of Object.entries({innerWidth:1280,innerHeight:720})){
     Object.defineProperty(globalThis,key,{value,configurable:true})
-    t.after(()=>delete globalThis[key])
+    t.after(()=>Reflect.deleteProperty(globalThis,key))
   }
   const eye=new PerspectiveCamera()
   let blocked=false
-  const lens=new Lens(eye,{surface:()=>({y:0,blocked,kind:'street'})})
-  const point={section:0,position:new Vector3(0,1.8,-3),yaw:0}
-  const fleet={player:{driverEye:point,passengerEye:point,sections:Array.from({length:5},()=>({group:new Group()}))}}
-  const g={view:'walk',train:{direction:1,s:0,speed:0},elapsed:0,
-    route:{pose:(s,x=0)=>({x,y:0,z:-s,bearing:0,grade:0})}}
+  const lens=new Lens(eye,{surface:(x,z)=>({x,y:0,z,blocked,kind:'street',tile:'0_0'})})
+  const point={section:0,position:new Vector3(0,1.8,-3),yaw:0,pitch:0}
+  const route=new Route('test',{length:100,first:0,last:100,points:[[0,0,0],[0,0,-100]],speed:[10,10],
+    stops:[{s:0,side:1},{s:100,side:1}]})
+  route.pose=(s,x=0)=>({x,y:0,z:-s,bearing:0,grade:0,tx:0,tz:-1,limit:10,curvature:0})
+  const stock=makeCar(route)
+  for(const {group} of stock.sections){group.position.set(0,0,0);group.rotation.set(0,0,0)}
+  stock.group.updateMatrixWorld()
+  t.after(()=>stock.dispose())
+  const fleet={player:{...stock,driverEye:point,passengerEye:point,seats:[]}}
+  const g:CameraGame=new Session({test:route},new DutyTable({},{week:'2026-12-14',routes:{}},{}))
+  g.key='test';g.mode='drive';g.view='walk';g.train.s=0;g.train.direction=1
   const update=()=>lens.update(g,fleet,1/15,{fov:66,reduced:true,touch:false},{})
   for(const v of cameras){
     lens.next(g)
@@ -40,16 +56,16 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
   update()
   assert.equal(eye.position.z,3)
   lens.choose(g,'front')
-  for(const [stock,offset] of [['valmet',13.44],['x54',16.79]]){
+  for(const [stock,offset] of [['valmet',13.44],['x54',16.79]] as const){
     g.stock=stock
     update()
     assert.equal(eye.position.z,offset)
   }
-  Object.assign(g,{standing:true,rider:aisle(),view:'aisle'})
+  g.mode='ride';g.rider=aisle();g.view='aisle'
   lens.look(g,.2,0)
   update()
   assert.equal(g.rider.bearing,.2)
-  Object.assign(g,{standing:false,walking:true,walker:{...aisle(),y:0},view:'walk'})
+  g.mode='walk';g.walker={...aisle(),y:0};g.view='walk';g.rider=null
   lens.next(g)
   update()
   assert.equal(g.showAvatar,true)
