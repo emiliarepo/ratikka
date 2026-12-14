@@ -1,36 +1,41 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Matrix4,Vector3} from 'three'
+import {Group,InstancedMesh,Matrix4,Vector3,type BufferGeometry} from 'three'
 import {batches} from '../web/life/kit.js'
 import {pedestrians} from '../web/life/people.js'
-import {Route} from '../web/core/route.js'
-import {Ground} from '../web/core/spatial.js'
+import {Route,type Stop} from '../web/core/route.js'
+import {Ground,type Platform} from '../web/core/spatial.js'
 import {createWalkers} from '../web/walkers/index.js'
 
-function fixture(hz){
-  const stops=[{code:'a',s:40,side:-1},{code:'b',s:240,side:1}]
+type Update=ReturnType<typeof createWalkers>['update']
+type People=ReturnType<Update>
+type Tram=NonNullable<Parameters<Update>[0]['trams']>[number]
+
+function fixture(hz:number){
+  const stops:Stop[]=[{code:'a',s:40,side:-1},{code:'b',s:240,side:1}]
   const route=new Route('line',{length:280,first:40,last:240,stops,
     points:[[0,0,0],[0,0,-280]],speed:[10,10]})
-  const paths={bridges:[],platforms:stops.map(({code,s,side})=>({
+  const paths={bridges:[],platforms:stops.map(({code,s,side}):Platform=>({
     track:'line',code,side,width:2.2,start:s-30,end:s+30,
     points:Array.from({length:61},(_,i)=>[0,0,30-s-i,0,-1])
   }))}
   const ground=new Ground({cells:[]},paths)
   const sim=createWalkers({version:1,loops:[]},ground,{line:route},paths)
-  const t={key:'line',uid:'vehicle',s:40,doorSide:-1,doors:0,speed:0,player:true}
+  const t:Tram={key:'line',uid:'vehicle',s:40,doorSide:-1,doors:0,speed:0,player:true}
   let clock=30600
   function tick(steps=1,walking=false){
-    let people
+    let people:People|undefined
     for(let i=0;i<steps;i++){
       clock+=1/hz
       people=sim.update({clock,focus:route.pose(t.s,5),trams:[t],walking,limit:26})
       assert.equal(people.length,new Set(people.map(a=>a.id)).size)
     }
+    assert.ok(people)
     return people
   }
   return {t,tick,jump(){clock+=86400}}
 }
-const riders=people=>people.filter(a=>a.aboard).map(a=>a.id).sort()
+const riders=(people:People)=>people.filter(a=>a.aboard).map(a=>a.id).sort()
 for(const hz of [15,60]){
   test('opposite platforms, departure and rewind at '+hz+' Hz',()=>{
     const {t,tick,jump}=fixture(hz)
@@ -83,9 +88,16 @@ test('static traffic leaves cannot be used, wrong-side doors cannot exchange',()
 test('actual instanced palms meet the pole and planted soles contact the deck',()=>{
   const group=new Group(),pool=batches(group),draw=pedestrians(pool.part)
   const mat=new Matrix4(),p=new Vector3()
-  for(const mesh of group.children)mesh.geometry.computeBoundingBox()
-  const sole=group.children.find(m=>Math.abs(m.geometry.boundingBox.min.y+.09)<1e-6&&Math.abs(m.geometry.boundingBox.max.y+.07)<1e-6)
-  const hand=group.children.find(m=>Math.abs(m.geometry.boundingBox.min.y+.129)<1e-6)
+  const meshes=group.children.map(mesh=>{
+    assert(mesh instanceof InstancedMesh)
+    const geometry:BufferGeometry=mesh.geometry
+    geometry.computeBoundingBox()
+    const bounds=geometry.boundingBox
+    assert(bounds)
+    return {mesh,bounds}
+  })
+  const sole=meshes.find(({bounds})=>Math.abs(bounds.min.y+.09)<1e-6&&Math.abs(bounds.max.y+.07)<1e-6)?.mesh
+  const hand=meshes.find(({bounds})=>Math.abs(bounds.min.y+.129)<1e-6)?.mesh
   assert(hand&&sole)
   for(const side of [-1,1])for(let i=0;i<96;i++){
     pool.reset()

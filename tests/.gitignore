@@ -3,6 +3,9 @@
 /duty-inputs.test.mjs
 /codes.test.mjs
 /sharing.test.mjs
+/headways.test.mjs
+/network.test.mjs
+/virta.test.mjs
 /rc.test.mjs
 /stride.test.mjs
 /sisus.test.mjs
