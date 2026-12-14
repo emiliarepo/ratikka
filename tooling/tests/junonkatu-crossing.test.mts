@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type {WalkGround} from '../qa/bridge-walks.mjs'
 import {audit,compareDeck,spanWalk} from '../qa/junonkatu-crossing.mjs'
 
 test('a similarly shaped deck on a different level does not pass',()=>{
@@ -12,15 +13,15 @@ test('a similarly shaped deck on a different level does not pass',()=>{
 
 test('a span with two clear ends still fails if movement stops in the interior',()=>{
   const deck={}
-  const ground={
-    surface(x,z,y){return {x,z,y,object:deck,blocked:false}},
+  const ground:WalkGround={
+    surface(x,z,y){return {x,z,y,kind:'walk',object:deck,blocked:false}},
     move(p,dx,dz){if(Math.abs(p.x+dx)<.4)return false;p.x+=dx;p.z+=dz;return true}
   }
   const bank=[{x:-3,y:3.37,z:0},{x:3,y:3.37,z:0}]
   for(const [i,start] of bank.entries()){
     const result=spanWalk(ground,start,bank[1-i],deck)
     assert.equal(result.status,'blocked')
-    assert.ok(Math.abs(result.at.x)<.4)
+    assert.ok('at' in result && Math.abs(result.at.x)<.4)
   }
 })
 
@@ -31,7 +32,7 @@ test('packed crossing matches visible deck, both banks and the separate water le
   assert.equal(results.length,9)
   for(const r of results){
     assert.deepEqual(Object.keys(r.counts),['matched'])
-    assert.ok(r.counts.matched>100&&r.worst<.04)
+    assert.ok((r.counts.matched??0)>100&&r.worst<.04)
     assert.ok(r.lower.checked>100&&r.lower.wrongDeck===0)
     assert.ok(r.spans.every(s=>s.status==='connected'))
     assert.ok(r.landings.every(s=>['connected','hard-material-transition'].includes(s.status)))
