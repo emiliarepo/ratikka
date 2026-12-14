@@ -1,0 +1,120 @@
+import {icon,button,requireNode,write} from './art.js'
+import {clock} from '../core/route.js'
+import type {SessionSave} from '../core/session.js'
+import type {IconName} from './art.js'
+
+const prints:readonly (readonly [string,string,string])[]=[
+  ['ilta','Ilta','Kruunuvuorensilta'],
+  ['ilma','Ilma','Korkeasaari'],
+  ['tori','Tori','Rautatientori']
+]
+let which=0,timeout=0
+export function loading(label:string,first=false){
+  clearTimeout(timeout)
+  if(!first){
+    which=(which+1)%prints.length
+    const [image,title,place]=prints[which]
+    const prev=requireNode('print',HTMLImageElement),img=prev.cloneNode(false)
+    if(!(img instanceof HTMLImageElement))throw new Error('Invalid loading print')
+    img.src='./prints/'+image+'.svg'
+    prev.replaceWith(img)
+    write('print-name',title)
+    write('print-place',place)
+  }
+  write('state',label)
+  progress(0)
+  requireNode('load').hidden=false
+  requireNode('load').classList.remove('out')
+  requireNode('problem').hidden=true
+}
+export function progress(n:number){
+  const pos=Math.max(0,Math.min(100,Math.round(n*100)))
+  write('percent',pos+'%')
+  requireNode('progress').style.setProperty('--done',pos+'%')
+}
+export function reveal(){
+  progress(1)
+  requireNode('load').classList.add('out')
+  timeout=setTimeout(()=>{requireNode('load').hidden=true},460)
+}
+export function failure(e:unknown){
+  console.error(e)
+  requireNode('load').hidden=false
+  requireNode('load').classList.remove('out')
+  requireNode('problem').hidden=false
+  write('reason',(typeof e==='object'&&e!==null&&'message' in e&&e.message)?String(e.message):String(e))
+}
+let clear:number|undefined
+export function tell(message:string,ms=2400){
+  clearTimeout(clear)
+  const n=requireNode('notice')
+  n.hidden=false
+  n.textContent=message
+  clear=setTimeout(()=>{n.hidden=true},ms)
+}
+const choices:readonly (readonly [IconName,string])[]=[['drive','Drive'],['ride','Ride along'],['walk','Explore on foot']]
+interface TitlePlayer {
+  saved:SessionSave|null
+  describe(save:SessionSave):string
+  settings:{muted:boolean,reduced:boolean}
+  stage:{game:{clock:number,paused:boolean},titleTime:number}
+  motionPaused:boolean
+}
+
+export class Title{
+  private buttons:HTMLButtonElement[]=[]
+  private selected=0
+  constructor(private readonly app:TitlePlayer){
+    requireNode('foot').innerHTML=button('settings','Settings','settings','text tool')+
+      button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+
+      button('mute','Mute audio','speaker')+(document.fullscreenEnabled?button('full','Full screen','full'):'')
+  }
+  show(){
+    requireNode('menu').hidden=false
+    const local=this.app.saved
+    const actions:readonly (readonly [IconName,string])[]=local?[['continue','Continue'],...choices]:choices
+    requireNode('journeys').innerHTML=actions.map(([key,name])=>{
+      const sub=key==='continue'&&local?'<small>'+this.app.describe(local)+'</small>':''
+      return `<button type="button" class="depart ${sub?'resume':''}" data-do="${key}">
+        <span class="line-icon">${icon(key)}</span><span>${name}${sub}</span>
+        <span class="marker">${icon('arrow')}</span></button>`
+    }).join('')
+    this.buttons=Array.from(requireNode('journeys').querySelectorAll('button.depart')).filter(b=>b instanceof HTMLButtonElement)
+    this.buttons.forEach((b,i)=>{
+      b.onfocus=b.onpointerenter=()=>this.select(i)
+    })
+    this.select(0)
+    this.update()
+  }
+  select(i:number){
+    this.selected=i
+    this.buttons.forEach((b,j)=>b.classList.toggle('on',j===i))
+  }
+  update(){
+    const muted=this.app.settings.muted,still=this.app.settings.reduced||this.app.stage.game.paused
+    const b=requireNode('foot').querySelector('[data-do="mute"]')
+    if(!(b instanceof HTMLButtonElement))throw new Error('Missing mute control')
+    const silent=muted
+    b.setAttribute('aria-label',b.title=silent?'Enable audio':'Mute audio')
+    b.innerHTML=icon(silent?'mute':'speaker')
+    const m=requireNode('title-motion')
+    m.innerHTML=icon(still?'play':'pause')
+    m.setAttribute('aria-label',m.title=still?'Play scene':'Pause scene')
+  }
+  key(key:string){
+    const d=key==='ArrowUp'||key==='KeyW'?-1:key==='KeyS'||key==='ArrowDown'?1:0
+    if(!this.buttons.length)return false
+    if(d){
+      const n=this.buttons.length
+      this.buttons[(this.selected+n+d)%n].focus()
+    }else if(key==='Enter'&&document.activeElement?.tagName!=='BUTTON'){
+      this.buttons[this.selected].click()
+    }else return false
+    return true
+  }
+  tick(){
+    const {game,titleTime}=this.app.stage
+    write('menu-clock',clock(game.clock).replace(':','.'))
+    requireNode('wash').style.opacity=this.app.settings.reduced||this.app.motionPaused?'0':String(Math.max(0,1-Math.min(titleTime,28-titleTime)*1.62))
+  }
+}
