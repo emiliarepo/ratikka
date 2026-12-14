@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
-import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises'
+import {mkdir,mkdtemp,rm,symlink,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join,sep} from 'node:path'
 import test from 'node:test'
@@ -16,15 +16,17 @@ test('QA loads a standalone web bundle with its vendored Three.js, scoped to tha
     await mkdir(near)
     await Promise.all([
       writeFile(join(temp,'package.json'),'{"type":"commonjs"}'),
-      writeFile(join(web,'three.mjs'),'export const revision="vendored"'),
+      writeFile(join(web,'three.js'),'export const revision="vendored"'),
       writeFile(join(web,'route.js'),'import {revision} from "three"; export const route=revision+" route"'),
       writeFile(join(near,'caller.js'),'module.exports = () => import("three")')
     ])
+    const alias=join(temp,'export')
+    await symlink(web,alias,'junction')
     const code=`
       import assert from 'node:assert/strict';
       import {register} from 'node:module';
-      const root=${JSON.stringify(pathToFileURL(web+sep).href)};
-      register(${JSON.stringify(hook)}, {data:{root,three:new URL('three.mjs',root).href}});
+      const root=${JSON.stringify(pathToFileURL(alias+sep).href)};
+      register(${JSON.stringify(hook)}, {data:{root,three:new URL('three.js',root).href}});
       assert.equal((await import(new URL('route.js',root))).route,'vendored route');
       const outside=await import(${JSON.stringify(pathToFileURL(join(near,'caller.js')).href)});
       await assert.rejects(outside.default(),{code:'ERR_MODULE_NOT_FOUND'});
