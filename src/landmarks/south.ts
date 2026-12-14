@@ -1,9 +1,11 @@
+import {createKansallinen} from './kansallinen/index.js'
 import {createOodi} from './civic/oodi.js'
 import {createMusiikkitalo} from './civic/musiikkitalo.js'
 import {createKirjasto} from './civic/kirjasto.js'
 import {createPaavali} from './civic/paavali.js'
 import {createIlmala,createVesilinna} from './civic/vesilinnat.js'
 import {createOpera} from './civic/opera.js'
+import {anchor as reiheri,createReiheri} from './reiheri/index.js'
 import {anchor as messukeskus,createMessukeskus} from './messukeskus/index.js'
 import {anchor as saari,createSaari} from './saari/index.js'
 import {anchor as kiasmaAnchor,createKiasma,replacedIds as kiasma} from './kiasma/index.js'
@@ -21,7 +23,7 @@ import {blocks as terminalBlocks} from './olympia/site.js'
 import {createStocka,replacedIds as departmentStore} from './stocka/index.js'
 import {createVanhaHalli,replacedIds as hall} from './vanhahalli/index.js'
 
-export const southIds=[...church,...cathedral,...hospital,...terminal,...departmentStore,...hall,...port,...parliament,...finlandia,...kamppi,...kiasma,'b793735','b739766','b875020','b746149','b741006','b739675','b740042','b739932']
+export const southIds=['b740067',...church,...cathedral,...hospital,...terminal,...departmentStore,...hall,...port,...parliament,...finlandia,...kamppi,...kiasma,'b793735','b739766','b875020','b746149','b741006','b739675','b740042','b739932']
 type Light={clock:number,night:number}
 type Position=Pick<Camera,'position'>
 type Building={group:Group,dispose():void}
@@ -58,7 +60,9 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
   const cathedral=createTuomiokirkko(quality),church=createKallio()
   root.add(cathedral.group,church.group)
   const sites=[
+    site(-777.3,-561.3,1650,()=>createKansallinen(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(kiasmaAnchor.x,kiasmaAnchor.z,1300,()=>createKiasma(mobile?0:quality),(b,c)=>b.update(c.night)),
+    site(reiheri.x,reiheri.z,reiheri.radius,()=>createReiheri(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(messukeskus.x,messukeskus.z,messukeskus.radius,()=>createMessukeskus(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(saari.x,saari.z,saari.radius,()=>createSaari(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(-900,-1300,1460,()=>createOpera(mobile?0:quality),(b,c)=>b.update(c.night)),

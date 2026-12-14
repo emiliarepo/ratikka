@@ -19,6 +19,10 @@ The checked-in code describes acquisition and processing. The cache and prepared
 
 The photos used to evaluate style, the handoff archive and the reference simulator never enter a data conversion. The code creates its own drawing, vehicle, map, loading and sound assets. Before supplying any generated city to third parties, review the applicable licence links, attribute providers visibly and satisfy the ODbL distribution or offer obligations for derived databases.
 
+## December street survey
+
+The [National Museum](kansallinen.md) uses the city’s register and measured roofs for building `b740067`. The [Saari shopping centre](saari.md) and [Gunillankallio apartment frontages](reiheri.md) keep their municipal shells. The [eastern entrance survey](eastern-fronts.md) supplies their mapped entrances. The site notes distinguish measured positions from visual estimates. The distribution contains original geometry and lettering. Reference photographs stay outside the game.
+
 ## Kallio and Arkadianmäki
 
 [Karhupuisto](karhupuisto.md) documents municipal planting and path geometry, the park inventory and measured street checks. [Parliament House](eduskunta.md) records the source outline, references for the colonnade, estimated step dimensions and ground fit.
