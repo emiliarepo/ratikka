@@ -3,29 +3,51 @@
 import {readFileSync as read} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {asRecord,loadWeb} from './bridge-walks.mjs'
+
+type Span={name:string}
+interface Lane{a:number;b:number;low:number;high:number;kind:string}
+interface TerrainProbe{
+  step:number
+  peak:number|null
+  clashes:number
+  samples:number
+  missing:number
+  missingAtLanding:number
+  firstMissing?:{x:number;z:number;d:number;lane:string}
+  d?:number
+  r?:number
+  x?:number
+  z?:number
+  lane?:string
+}
 const web=resolve(process.argv.slice(2).find(x=>!x.startsWith('--'))??'web')
-const load=name=>import(pathToFileURL(resolve(web,name)))
-const {frame}=await load('bridges/frame.js')
-const {profile,length}=await load('bridges/profile.js')
-const {fitBridges}=await load('bridges/fit.js')
-const unpack=name=>JSON.parse(gunzipSync(read(resolve(web,'city',name+'.rc'))))
-const {cells,tileSize}=JSON.parse(read(resolve(web,'city/city.json')))
+const {frame}=await loadWeb<{frame:(span:Span,s:number)=>(r:number,y:number)=>[number,number,number]}>(web,'bridges/frame.js','frame')
+const {profile,length}=await loadWeb<{profile:(span:Span,s:number)=>{strips:Lane[]};length:(span:Span)=>number}>(web,'bridges/profile.js','profile','length')
+const {fitBridges}=await loadWeb<{fitBridges:(bridges:unknown,routes:unknown)=>Span[]}>(web,'bridges/fit.js','fitBridges')
+const unpack=(name:string)=>asRecord(JSON.parse(gunzipSync(read(resolve(web,'city',name+'.rc'))).toString()),name+'.rc')
+const {cells,tileSize}=asRecord(JSON.parse(read(resolve(web,'city/city.json'),'utf8')),'city metadata')
+if(!Array.isArray(cells)||!cells.every((key:unknown)=>typeof key==='string'))throw new Error('Invalid terrain cell list')
 const ids=new Set(cells)
-if(!Number.isInteger(tileSize)||tileSize<4||tileSize%4)throw new Error('Unsupported bridge audit tile size')
+if(typeof tileSize!=='number'||!Number.isInteger(tileSize)||tileSize<4||tileSize%4)throw new Error('Unsupported bridge audit tile size')
+const size=tileSize
 const raw=unpack('paths')
-const heights=new Map()
-function terrain(x,z,step){
-  const i=Math.floor(x/tileSize),j=Math.floor(z/tileSize)
+const heights=new Map<string,Int16Array>()
+function terrain(x:number,z:number,step:number){
+  const i=Math.floor(x/size),j=Math.floor(z/size)
   const key=i+'_'+j
   if(!ids.has(key))return null
-  if(!heights.has(key)){
-    const h=Buffer.from(unpack('tiles/'+key).h,'base64')
-    if(h.length!==2*(tileSize+1)**2)throw new Error('Invalid terrain heights: '+key)
-    heights.set(key,new Int16Array(h.buffer,h.byteOffset,h.byteLength/2))
+  let h=heights.get(key)
+  if(!h){
+    const encoded=unpack('tiles/'+key).h
+    if(typeof encoded!=='string')throw new Error('Invalid terrain heights: '+key)
+    const bytes=Buffer.from(encoded,'base64')
+    if(bytes.length!==2*(size+1)**2)throw new Error('Invalid terrain heights: '+key)
+    h=new Int16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2)
+    heights.set(key,h)
   }
-  const h=heights.get(key),u=(x-tileSize*i)/step,v=(z-tileSize*j)/step
-  const stride=tileSize+1
+  const u=(x-size*i)/step,v=(z-size*j)/step
+  const stride=size+1
   const p=step*(stride*Math.floor(v)+Math.floor(u))
   const a=h[p],b=h[p+step],c=h[p+stride*step],d=h[p+(stride+1)*step]
   const du=u%1,dv=v%1
@@ -36,8 +58,8 @@ const report=[]
 for(const span of spans){
   const l=length(span)
   for(const end of [0,1]){
-    const h=[1,2,4].map(step=>({step,peak:null,clashes:0,samples:0,missing:0,missingAtLanding:0}))
-    const byLane={}
+    const h=[1,2,4].map((step):TerrainProbe=>({step,peak:null,clashes:0,samples:0,missing:0,missingAtLanding:0}))
+    const byLane:Record<string,number>={}
     for(let d=.05;d<Math.min(l/2,80);d+=.3){
       const s=end?l-d:d
       const pt=frame(span,s)
