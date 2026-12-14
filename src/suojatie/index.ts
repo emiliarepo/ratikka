@@ -1,6 +1,13 @@
+import {list,numbers,record} from '../core/rc.js'
+import type {Batch} from '../view/mesh.js'
+
+type PaintPoint=readonly [x:number,z:number,diagonal:number]
+type PaintTile={x:number,z:number,h:ArrayLike<number>}
+type PaintBatch=Pick<Batch,'p'|'i'|'vertex'>
+
 // The compiler clips paint to pavement and cells. Split each convex piece
 // on the actual terrain triangles (including the 2 m middle-distance mesh).
-function drape(poly,plane,step,tile,batch){
+function drape(poly:readonly PaintPoint[],plane:number,step:number,tile:PaintTile,batch:PaintBatch){
   for(;plane<3;plane++){
     let lo=Infinity,hi=-Infinity
     for(const v of poly){
@@ -9,13 +16,13 @@ function drape(poly,plane,step,tile,batch){
     }
     const cut=(Math.floor((lo+1e-7)/step)+1)*step
     if(hi<=cut+1e-7)continue
-    const a=[],b=[]
+    const a:PaintPoint[]=[],b:PaintPoint[]=[]
     let prev=poly[poly.length-1]
     for(const v of poly){
       const u=prev[plane]-cut,w=v[plane]-cut
       if(u*w<0){
         const t=u/(u-w),x=prev[0]+t*(v[0]-prev[0]),z=prev[1]+t*(v[1]-prev[1])
-        const p=[x,z,x+z]
+        const p:PaintPoint=[x,z,x+z]
         a.push(p);b.push(p)
       }
       if(w<=0)a.push(v)
@@ -43,10 +50,13 @@ function drape(poly,plane,step,tile,batch){
   }
 }
 
-export function crosswalks(tile,level,batch){
-  for(const [,,,rings] of Object.values(tile.crosswalks)){
-    for(const ring of rings){
-      const poly=[]
+export function crosswalks(tile:PaintTile & {crosswalks:unknown},level:number,batch:PaintBatch){
+  if(!record(tile.crosswalks))throw new Error('Bad RC tile crossings')
+  for(const row of Object.values(tile.crosswalks)){
+    if(!list(row)||!list(row[3]))throw new Error('Bad RC tile crossing')
+    for(const ring of row[3]){
+      if(!numbers(ring)||ring.length%2)throw new Error('Bad RC tile crossing ring')
+      const poly:PaintPoint[]=[]
       for(let i=0;i<ring.length;i+=2){
         const x=ring[i]*.01,z=ring[i+1]*.01
         poly.push([x,z,x+z])
