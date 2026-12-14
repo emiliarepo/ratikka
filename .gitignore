@@ -193,6 +193,12 @@ __pycache__/
 
 /native/rust/three.mjs
 
+/web/landmarks/bussikatos/clock.js
+/web/landmarks/bussikatos/frame.js
+/web/landmarks/bussikatos/index.js
+/web/landmarks/bussikatos/signs.js
+/tests/bussikatos-geometry.test.mjs
+
 /web/landmarks/laiturikatos/frame.js
 /web/landmarks/laiturikatos/glass.js
 /web/landmarks/laiturikatos/index.js
