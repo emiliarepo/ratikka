@@ -1,0 +1,173 @@
+"""Line 15 lower running levels and independent upper transport surfaces."""
+import numpy as np
+import shapely as sh
+from shapely.ops import substring
+
+from .crossings import lanes, vector, walkway_width
+from .geo import Feature, Layer
+from .landings import Patch, ease
+from .layout import GRASS, TRAM
+from .terrain import project_rail
+from .vallila import frame, span
+
+# Design envelope above running level, including the contact and messenger.
+CLEAR = 7.1
+DEPTH = .65
+
+
+def pairs(land):
+    a, b = (land.jokeri.routes[k] for k in ('15-1', '15-0'))
+    inv = land.jokeri_inventory
+    for row in inv[a.key]:
+        if row['kind'] not in ('tunnel', 'underpass'):
+            continue
+        mid = a.line.interpolate((row['start']+row['end'])/2)
+        s = b.line.project(mid)
+        other, = [r for r in inv[b.key] if r['kind'] == row['kind']
+                  and r['start']-4 <= s <= r['end']+4]
+        yield [(a, row), (b, other)]
+
+
+def corridor(pair):
+    """Sample both outer faces in common travel order, including boarding space."""
+    (a, row), (b, back) = pair
+    s = np.linspace(row['start'], row['end'], int(np.ceil((row['end']-row['start'])/3))+1)
+    t = sh.line_locate_point(b.line, sh.points(a.pose(s)[:, [0, 2]]))
+    t = np.interp(t, [t[-1], t[0]], [back['start'], back['end']])
+    if np.any(np.diff(t) >= 0):
+        raise ValueError(f"Unpaired section {row['ways']}")
+    sides = []
+    for (rail, _), stations in zip(pair, (s, t)):
+        x, y, z, tx, tz = rail.pose(stations).T
+        width = np.full(len(x), 3.45)
+        for stop in rail.stops:
+            edge = rail.jokeri_platforms[stop['code']]
+            d = abs(stations-stop['s']-edge['midOffset'])-edge['length']/2
+            width = np.maximum(width, (edge['width']+2.55)*ease((35-d)/22))
+        sides.append(np.column_stack((x-tz*width, y, z+tx*width)))
+    return sides
+
+
+def floor(land, pair, area):
+    patch = Patch(land, area.buffer(28).bounds)
+    a, b = [project_rail(r, patch.pts) for r, _ in pair]
+    level = np.where(a[0] < b[0], a[2], b[2])-.035
+    # Keep the metre lattice flat through both portals and under the lining.
+    weight = ease((4-patch.distance(area))/3)
+    for (distance, s, _), (_, row) in zip((a, b), pair):
+        gap = np.maximum(row['start']-s, s-row['end'])
+        approach = ease((6-distance)/3)*ease((24-gap)/6)
+        weight = np.maximum(weight, approach.reshape(weight.shape))
+    patch.blend(level.reshape(patch.h.shape), weight)
+    return Feature('bed-'+pair[0][1]['ways'][0], area, dict(material=TRAM, priority=20))
+
+
+def tunnel(city, pair, sides, area):
+    from .jokeri_grade import terrain
+    land = city.land
+    if not hasattr(land, 'jokeri_cover'):
+        land.jokeri_cover = terrain(land.jokeri)
+    rail, row = pair[0]
+    key = row['ways'][0]
+    u = vector(substring(rail.line, row['start'], row['end']))
+
+    def height(points):
+        _, s, y = project_rail(rail, points)
+        return np.maximum(y+CLEAR+DEPTH+.25, np.interp(s, rail.station, land.jokeri_cover[rail.key]))
+    # Extend the cap beyond the wall to meet the uncut hillside.
+    # A transverse apron would project a floating slab beyond each mouth.
+    left, right = (side[:, ::2] for side in sides)
+    spread = left-right
+    margin = 4.5*spread/np.linalg.norm(spread, axis=1)[:, None]
+    cap = sh.Polygon(np.vstack((left+margin, (right-margin)[::-1])))
+    if not cap.is_valid or not cap.covers(area.buffer(-.05)):
+        raise ValueError(f'Invalid cover over {key}')
+    upper = [f for f in city.ways.near(cap) if not f.get('tunnel') and
+             (f.get('railway') == 'rail' or f.get('highway') not in (None, 'platform'))
+             and f.g.geom_type == 'LineString' and f.g.crosses(rail.line)]
+    partitions = [(GRASS if source == 'infill' else kind, source, g)
+                  for kind, source, g in lanes(cap, Layer([]), upper)]
+    org, u, _, length = frame(cap, u)
+    axis = [*org, *u, length, *height(np.array([org, org+u*length])), 0.]
+    name = {'w687747591': 'Patterimäki', 'w1302561872': 'Huopalahti'}.get(key, key)
+    model = span(key, name, cap, axis, DEPTH, partitions, upper, False, height)
+    for vertex in model.p['rim']:
+        vertex[3] = 0
+    for side, offset in zip(sides, (margin, -margin)):
+        # Seal the outside face where the design roof clears the hillside.
+        outer = side[:, ::2]+offset
+        ground = land.height(outer)
+        crown = height(outer)
+        for i in range(len(outer)-1):
+            if np.max(crown[i:i+2]-ground[i:i+2]) > DEPTH:
+                a, b = ([outer[j, 0], crown[j], outer[j, 1]] for j in (i, i+1))
+                model.p['walls'].append([a, b, float(ground[i:i+2].min()-1)])
+        top = side.copy()
+        top[:, 1] = height(side[:, ::2])
+        for a, b in zip(top, top[1:]):
+            model.p['walls'].append([a.tolist(), b.tolist(), float(side[:, 1].min()-1)])
+    for i in (0, -1):
+        for edge, outer in ((left[i], left[i]+margin[i]), (right[i], right[i]-margin[i])):
+            y = height(np.array([edge, outer]))
+            model.p['walls'].append([[edge[0], y[0], edge[1]], [outer[0], y[1], outer[1]],
+                                     float(sides[0][i, 1]-1)])
+    model.p['lining'] = [np.column_stack((a[:,0], a[:,1]+CLEAR, a[:,2])).round(3).tolist()
+                         for a in sides]
+    return model
+
+
+def overhead(city, pair, area):
+    refs = sorted({key for _, row in pair for key in row['ways']})
+    ways = [city.ways.by_id[k] for k in refs]
+    lines = [f for f in ways if f.get('area') != 'yes']
+    shapes = [sh.Polygon(f.g) if f.get('area') == 'yes' else
+              f.g.buffer(walkway_width(f)/2+.38, cap_style='flat', join_style='mitre')
+              for f in ways]
+    highest = max(r.h[(r.station >= w['start']-4)&(r.station <= w['end']+4)].max()
+                  for r, w in pair)
+    for poly in sh.get_parts(sh.union_all(shapes)):
+        members = [f for f in lines if f.g.intersects(poly)]
+        if not members:
+            members = [f for f in ways if f.g.intersects(poly)]
+        main = max(members, key=lambda f: f.g.length)
+        direction = vector(main.g) if not main.g.is_ring else np.array([1., 0.])
+        org, u, _, length = frame(poly, direction)
+        ends = city.land.height(np.array([org, org+u*length]))
+        level = max(highest+CLEAR+DEPTH, float(np.median(ends)))
+        axis = [*org, *u, length, level, level, 0.]
+        model = span(main.id, main.get('name') or main.id, poly, axis, DEPTH,
+                     lanes(poly, city.streets, members), members, True)
+        # Keep the bearings outside both track and platform envelopes.
+        for part in sh.get_parts(main.g.intersection(area.buffer(2.5))):
+            if part.geom_type != 'LineString' or part.length < 5:
+                continue
+            for point in (part.coords[0], part.coords[-1]):
+                if area.distance(sh.Point(point)) > 2.4:
+                    model.p['supports'].append([point[0], level, point[1], *u, True])
+        yield model
+
+
+def prepare(city):
+    if not hasattr(city.land, 'jokeri'):
+        return
+    models, beds = [], []
+    for pair in pairs(city.land):
+        sides = corridor(pair)
+        area = sh.Polygon(np.vstack((sides[0], sides[1][::-1]))[:, ::2])
+        if not area.is_valid:
+            raise ValueError(f"Invalid passage {pair[0][1]['ways']}")
+        if pair[0][1]['kind'] == 'tunnel':
+            models.append(tunnel(city, pair, sides, area))
+        else:
+            models.extend(overhead(city, pair, area))
+        beds.append(floor(city.land, pair, area))
+    city.surfaces = Layer([*city.surfaces, *beds])
+    city.crossings = Layer([*city.crossings, *models])
+    # Space already rasterizes the shared Vallila wall and bearing schedule.
+    city.vallila_blocks = list(getattr(city, 'vallila_blocks', ()))
+    for model in models:
+        for side in model.get('lining', []):
+            city.vallila_blocks.append(sh.LineString(np.asarray(side)[:, ::2]).buffer(.45))
+        for x, _, z, *_ in model.get('supports'):
+            city.vallila_blocks.append(sh.Point(x, z).buffer(.8))
+        city.shore.by_way.update(dict.fromkeys(model.get('members'), model))
