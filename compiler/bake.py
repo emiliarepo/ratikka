@@ -242,6 +242,10 @@ def build(limit=None):
     if metro:
         paths['metrosilta'] = metro
     info('Service',service)
+    from .landcover import complete
+    complete(city)
+    from .path_gaps import complete as complete_paths
+    complete_paths(city)
     spaces=Space(city)
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)

@@ -14,11 +14,10 @@ Run `npm run build` and `node --test tests/landmark-replacements.test.mjs tests/
 
 ## First shared corridor
 
-The [Music Centre, Oodi, National Opera, Kallio Library and St Paul’s Church](civic.md) are built. [Kiasma](kiasma.md) also uses its measured shell in game. Next look at the National Museum and Lasipalatsi. Use both travel directions on 1, 1T, 2, 4 and 10. Parliament and Finlandia Hall already anchor this stretch.
+The [Music Centre, Oodi, National Opera, Kallio Library and St Paul’s Church](civic.md) are built. [Kiasma](kiasma.md) also uses its measured shell in game. The [National Museum](kansallinen.md) is on main. Next look at Lasipalatsi. Use both travel directions on 1, 1T, 2, 4 and 10. Parliament and Finlandia Hall already anchor this stretch.
 
 | Building | Check first | What would make the model useful |
 | --- | --- | --- |
-| National Museum of Finland | Check the tower beyond the tracks and the entrance level | Fit the stone base and steep copper tower to the current site survey. |
 | Lasipalatsi and Amos Rex | Check the tram street first, then the courtyard on foot | Keep the low roofline, arcade and cinema sign. Only add the courtyard domes if the route into the square works. |
 
 Both [Ilmala water towers](ysi.md#ilmala-water-towers) are built beside the line 9 terminus. The Arabia factory is still a candidate, though closer buildings screen much of it on the tram approach.
