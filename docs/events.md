@@ -12,9 +12,9 @@ Three more are on the northern corridor. A gardener carries a crate of seasonal 
 
 On lines 2 and 3, look for the suitcase procession at Olympia, a swaying fringed lamp at Karhupuisto and matching poster tubes at Messukeskus.
 
-## Kamppi next
+## Kamppi at Simonkatu
 
-Queue a small rotating set of original street jokes outside the shopping centre. Scout the Simonkatu approaches on 5, 5T, 7 and 9 from both directions before placing the actors. Try one scene per visit, with quiet visits in between.
+At H0232 one group performs at a time. The quiet visit is intentional. On line 9 towards Ilmala, compare 09:00, noon, 15:00 and 17:00 from the same side of the car.
 
 - **The human clock.** [Local build](hetki.md#kamppi-at-simonkatu). Two friends point in opposite directions. A third wears a giant clock and turns the middle friend around.
 - **The great escape.** [Local build](hetki.md#kamppi-at-simonkatu). A gust takes a giant silver balloon. A bystander catches the trailing ribbon, only to be handed the entire bunch.
@@ -116,7 +116,7 @@ Use the passing cab, a seat by the window and both sides of the pavement. Watch 
 
 ## Local winter walk
 
-The owner asked for Lux artworks around the city with people watching. In this branch, select winter at any real date. The Christmas window runs all day in the first Stockmann bay on Aleksanterinkatu west of Keskuskatu. A family watches a green tram run below the snowy cathedral. From 16:00 until 08:00, look up for moving strands of light across three faces of the building. A second group watches from farther down Aleksi.
+Select winter in the game at any time of year. The Christmas window runs all day in the first Stockmann bay on Aleksanterinkatu west of Keskuskatu. A family watches a green tram run below the snowy cathedral. From 16:00 until 08:00, look up for moving strands of light across three faces of the building. A second group watches from farther down Aleksi.
 
 Five more original Lux works share the same winter hours. Look for a turquoise tide at Nihti, a flower opening among the trees at Hesperian puisto, a pair of sails at Länsiterminaali 2, a weaving of lilac and ice blue at Vanha talvitie, and two intersecting orbits at Kauppatori. Spectators stand on the sampled surface and give way to the player and passing crowds. The artwork uses unlit geometry. It casts no light onto the surrounding snow.
 

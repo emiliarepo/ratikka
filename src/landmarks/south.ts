@@ -8,6 +8,8 @@ import {createOpera} from './civic/opera.js'
 import {anchor as reiheri,createReiheri} from './reiheri/index.js'
 import {anchor as messukeskus,createMessukeskus} from './messukeskus/index.js'
 import {anchor as saari,createSaari} from './saari/index.js'
+import {anchor as laajasalo,createLaajasalo} from './laajasalo/index.js'
+import {factory,centre,createArabiaFactory,createArabiaCentre} from './arabianranta/index.js'
 import {anchor as kiasmaAnchor,createKiasma,replacedIds as kiasma} from './kiasma/index.js'
 import {createKamppi,replacedIds as kamppi} from './kamppi/index.js'
 import {createFinlandia,replacedIds as finlandia} from './finlandia/index.js'
@@ -65,6 +67,9 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
     site(reiheri.x,reiheri.z,reiheri.radius,()=>createReiheri(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(messukeskus.x,messukeskus.z,messukeskus.radius,()=>createMessukeskus(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(saari.x,saari.z,saari.radius,()=>createSaari(mobile?0:quality),(b,c)=>b.update(c.night)),
+    site(laajasalo.x,laajasalo.z,laajasalo.radius,()=>createLaajasalo(mobile?0:quality),(b,c)=>b.update(c.night)),
+    site(factory.x,factory.z,factory.radius,()=>createArabiaFactory(mobile?0:quality),(b,c)=>b.update(c.night)),
+    site(centre.x,centre.z,centre.radius,()=>createArabiaCentre(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(-900,-1300,1460,()=>createOpera(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(428,-1532,1150,()=>createKirjasto(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(776,-3073,1760,()=>createPaavali(mobile?0:quality),(b,c)=>b.update(c.night)),

@@ -513,6 +513,15 @@ __pycache__/
 /tests/kansallinen.test.mjs
 
 /web/landmarks/reiheri/index.js
+/web/landmarks/laajasalo/index.js
+/web/landmarks/arabianranta/index.js
+/tests/laajasalo.test.mjs
+/tests/arabianranta.test.mjs
+/web/hetki/kamppi.js
+/web/hetki/lux.js
+/web/hetki/street.js
+/web/hetki/winter.js
+/tests/hetki-season.test.mjs
 /tests/reiheri.test.mjs
 
 /qa/anchors.mjs

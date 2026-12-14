@@ -20,18 +20,6 @@ STREET = {
 }
 
 
-def register(route):
-    source = (ROOT/'web/landmarks/south.js').read_text()
-    if 'arabianranta/index.js' not in source:
-        source = "import {factory, centre, createArabiaFactory, createArabiaCentre} from './arabianranta/index.js';\n" + source
-        sites = ''.join(
-            f'site({key}.x,{key}.z,{key}.radius,()=>createArabia{key.title()}(mobile?0:quality),(b,c)=>b.update(c.night)),\n'
-            for key in ('factory', 'centre'))
-        assert 'site(reiheri.x' in source
-        source = source.replace('site(reiheri.x', sites+'site(reiheri.x')
-    route.fulfill(body=source, content_type='text/javascript')
-
-
 def run():
     with gzip.open(ROOT/'web/city/paths.rc') as stream:
         routes = json.load(stream)['routes']
@@ -43,7 +31,6 @@ def run():
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.route(url+'/kit', lambda r: r.fulfill(body=PAGE, content_type='text/html'))
-            page.route(url+'/landmarks/south.js', register)
             page.goto(url+'/kit')
             print(tier, hardware(page), flush=True)
             page.evaluate(INIT.replace('horizon,sky,1', f'horizon,sky,{tier}'))

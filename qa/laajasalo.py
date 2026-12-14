@@ -6,20 +6,6 @@ from browser import ROOT, OUT, chromium, serve, hardware
 from civic import PREPARE
 from stage import INIT, PAGE
 
-INSTALL = """async quality=>{
-  const {createLaajasalo}=await import('./landmarks/laajasalo/index.js')
-  const church=createLaajasalo(quality)
-  r.city.layers.landmarks.add(church.group)
-  const update=hook
-  window.hook=ctx=>{
-    update(ctx)
-    church.update(ctx.night)
-    if(r.city.layers.landmarks.children.filter(o=>o.name===church.group.name).length!==1)
-      throw Error('Expected one church')
-  }
-}"""
-
-
 def run():
     out = OUT/'laajasalo'
     out.mkdir(exist_ok=True, parents=True)
@@ -35,7 +21,6 @@ def run():
             print(hardware(page),flush=True)
             page.evaluate(INIT.replace('horizon,sky,1',f'horizon,sky,{q},{str(q==0).lower()}'))
             page.evaluate(PREPARE.replace('tram.setRoute','tram.group.visible=true;tram.setRoute'),routes)
-            page.evaluate(INSTALL,q)
             for key,s,seat,cab,walk in [('12-0',7548,19,7480,[5811,7.15,-1000]),
                                         ('12-1',135,20,63,[5790.944,7.15,-1029.543])]:
                 for mode in ['cab','seat','walk']:
@@ -56,6 +41,13 @@ def run():
                                 page.screenshot(path=out/f'{name}-{frame}.jpg',quality=94)
                         print(name,flush=True)
             page.evaluate('v=>street(v)',[[5920,10,-938],[5948,15,-955],60,13])
+            assert page.evaluate("""() => {
+                let count = 0
+                r.city.layers.landmarks.traverse(o => {
+                  if(o.name === 'Laajasalon kirkko' && o.visible) count++
+                })
+                return count
+            }""") == 1
             page.screenshot(path=out/f'{preset}-church.jpg',quality=94)
             page.close()
 
