@@ -300,6 +300,9 @@ __pycache__/
 /web/landmarks/laiturikatos/index.js
 /web/landmarks/jaahalli/index.js
 /tests/laiturikatos-geometry.test.mjs
+/tests/hetki.test.mjs
+/tests/hetki-south.test.mjs
+/tests/vaihto.test.mjs
 
 # Standalone browser expressions and tooling tests
 /scripts/browser-expressions.mjs

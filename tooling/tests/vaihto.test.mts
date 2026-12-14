@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -9,41 +9,48 @@ import {createTripla} from '../web/landmarks/tripla/index.js'
 import {createVaihto} from '../web/vaihto/index.js'
 
 const url=new URL('../web/city/paths.rc',import.meta.url)
-const paths=existsSync(url)?JSON.parse(gunzipSync(readFileSync(url))):{}
+const paths:unknown=existsSync(url)?JSON.parse(gunzipSync(readFileSync(url)).toString()):{}
+const hasPasila=!!paths&&typeof paths==='object'&&'pasila' in paths&&!!paths.pasila
 const c=Math.cos(.233),s=Math.sin(.233)
-function local({x,z}){return [(x+700)*c-(z+3133)*s,(x+700)*s+(z+3133)*c]}
-function fixture(t){
-  const ground=new Ground({cells:[]},paths,()=>({left:0,right:0,y:0}))
-  ground.pasila=createPasilansilta(paths)
-  ground.tripla=createTripla()
-  t.after(()=>{ground.pasila.dispose();ground.tripla.dispose()})
+function local({x,z}:{x:number;z:number}):[number,number]{return [(x+700)*c-(z+3133)*s,(x+700)*s+(z+3133)*c]}
+function fixture(t:TestContext){
+  const ground=new Ground({cells:[]},paths,()=>({left:0,right:0,y:0,kind:'bridge',blocked:false}))
+  const pasila=createPasilansilta(paths),tripla=createTripla()
+  assert.ok(pasila)
+  ground.pasila=pasila
+  ground.tripla=tripla
+  t.after(()=>{pasila.dispose();tripla.dispose()})
   const camera=new OrthographicCamera(-300,300,300,-300,.1,700)
   camera.position.set(-700,200,-3133)
   camera.lookAt(-700,0,-3133)
   camera.updateMatrixWorld()
   const flow=createVaihto(paths,ground)
-  function tick(dt,options={}){
-    const people=[],cars=[]
-    flow.update({dt,camera,people,cars,...options})
+  assert.ok(flow)
+  const active=flow
+  type Frame=Parameters<typeof flow.update>[0]
+  function tick(dt:number,options:Pick<Frame,'trams'|'walker'>={}){
+    const people:Frame['people']=[],cars:Frame['cars']=[]
+    active.update({dt,camera,people,cars,...options})
     return {people,cars}
   }
-  return {camera,ground,tick}
+  return {camera,ground,tick,pasila,tripla}
 }
-test('optional deck',()=>assert.equal(createVaihto({},{}),null))
-for(const hz of [15,60])test('Pasila deck circulation at '+hz+' Hz',{skip:!paths.pasila},t=>{
-  const {tick,ground,camera}=fixture(t)
-  const seen=new Set(),previous=new Map()
+test('optional deck',()=>assert.equal(createVaihto({},{surface:()=>({y:0})}),null))
+for(const hz of [15,60])test('Pasila deck circulation at '+hz+' Hz',{skip:!hasPasila},t=>{
+  const {tick,ground,camera,pasila,tripla}=fixture(t)
+  const seen=new Set(),previous=new Map<number,{x:number;z:number}>()
   for(let i=0;i<hz*185;i++){
     const {cars,people}=tick(1/hz)
     assert.equal(cars.length,6)
     assert.equal(people.length,32,'time '+i/hz+' '+people.map(a=>a.id%100))
     for(const a of [...people,...cars]){
-      const [u,v]=local(a),deck=ground.pasila.surface(a.x,a.z)
+      const [u,v]=local(a),deck=pasila.surface(a.x,a.z)
+      assert.ok(deck)
       const prev=previous.get(a.id)
       if(prev)assert.ok(Math.hypot(a.x-prev.x,a.z-prev.z)<8/hz+.001)
       previous.set(a.id,a)
-      assert.ok(Math.abs(a.y-deck.y)<.4&&!ground.tripla.blocks(a.x,a.z,a.y))
-      if(a.type){
+      assert.ok(Math.abs(a.y-deck.y)<.4&&!tripla.blocks(a.x,a.z,a.y))
+      if('type' in a&&a.type){
         assert.equal(deck.id,7)
         for(const b of cars)if(a!==b)assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>5.9)
         for(const b of people)assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>2.65,'car contact '+[i/hz,u,v,...local(b)])
@@ -60,13 +67,13 @@ for(const hz of [15,60])test('Pasila deck circulation at '+hz+' Hz',{skip:!paths
   camera.position.x+=501
   assert.deepEqual(tick(.5),{people:[],cars:[]})
 })
-test('held tram protects the zebra until release, unseen ends recycle', {skip:!paths.pasila},t=>{
+test('held tram protects the zebra until release, unseen ends recycle', {skip:!hasPasila},t=>{
   const {tick,camera}=fixture(t)
   camera.left=-33
   camera.right=33
   camera.updateProjectionMatrix()
   const held={x:-700-12*c,z:-3133+12*s,y:31.5,speed:0,doors:1}
-  const ids=new Map()
+  const ids=new Map<number | 'held',number>()
   for(let i=0;i<15*240;i++){
     const {cars,people}=tick(1/15,{trams:i<15*19?[held]:[]})
     for(const a of cars){
@@ -81,5 +88,5 @@ test('held tram protects the zebra until release, unseen ends recycle', {skip:!p
   }
   assert.equal(ids.get('held'),1)
   assert.equal(ids.size,7)
-  assert.ok(ids.get(13701000)>4)
+  assert.ok((ids.get(13701000)??0)>4)
 })
