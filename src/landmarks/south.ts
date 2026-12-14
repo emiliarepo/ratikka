@@ -5,6 +5,7 @@ import {createKirjasto} from './civic/kirjasto.js'
 import {createPaavali} from './civic/paavali.js'
 import {createIlmala,createVesilinna} from './civic/vesilinnat.js'
 import {createOpera} from './civic/opera.js'
+import {anchor as reiheri,createReiheri} from './reiheri/index.js'
 import {anchor as messukeskus,createMessukeskus} from './messukeskus/index.js'
 import {anchor as saari,createSaari} from './saari/index.js'
 import {anchor as kiasmaAnchor,createKiasma,replacedIds as kiasma} from './kiasma/index.js'
@@ -61,6 +62,7 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
   const sites=[
     site(-777.3,-561.3,1650,()=>createKansallinen(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(kiasmaAnchor.x,kiasmaAnchor.z,1300,()=>createKiasma(mobile?0:quality),(b,c)=>b.update(c.night)),
+    site(reiheri.x,reiheri.z,reiheri.radius,()=>createReiheri(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(messukeskus.x,messukeskus.z,messukeskus.radius,()=>createMessukeskus(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(saari.x,saari.z,saari.radius,()=>createSaari(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(-900,-1300,1460,()=>createOpera(mobile?0:quality),(b,c)=>b.update(c.night)),
