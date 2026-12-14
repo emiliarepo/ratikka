@@ -1,22 +1,47 @@
+export type MarineKind='ferry'|'launch'|'sloop'
+type Cubic=readonly [number,number,number,number,number,number,number,number]
+interface MarineRoute {id:string;kind:MarineKind;speed:number;segments:readonly Cubic[]}
+interface Pose {x:number;z:number;heading:number;phase:number}
+export interface MarineFrame {time:number;clock?:number;hour:number;weather:string;season:string;night?:number}
+interface MarineData {sea:number;routes:MarineRoute[]}
+function record(value:unknown):value is Record<string,unknown>{
+  return !!value&&typeof value==='object'&&!Array.isArray(value)
+}
+function cubic(value:unknown):value is Cubic{
+  return Array.isArray(value)&&value.length===8&&value.every(
+    value=>typeof value==='number'&&Number.isFinite(value))&&value.slice(0,6).some(value=>value!==0)
+}
+function route(value:unknown):value is MarineRoute{
+  return record(value)&&typeof value.id==='string'&&
+    (value.kind==='ferry'||value.kind==='launch'||value.kind==='sloop')&&
+    typeof value.speed==='number'&&Number.isFinite(value.speed)&&value.speed>0&&
+    Array.isArray(value.segments)&&value.segments.length>=3&&value.segments.every(cubic)
+}
+function readMarine(data:unknown):MarineData|undefined{
+  if(!data)return
+  if(!record(data)||data.version!==1||typeof data.sea!=='number'||!Number.isFinite(data.sea)||!Array.isArray(data.routes))
+    throw Error('Unsupported marine data')
+  const routes:MarineRoute[]=[]
+  for(const value of data.routes){
+    if(!route(value))throw Error('Invalid marine route')
+    routes.push(value)
+  }
+  return {sea:data.sea,routes}
+}
+
 import * as T from 'three'
 import {vessel} from './models.js'
 
-/** @typedef {{id:string,kind:'ferry'|'launch'|'sloop',speed:number,segments:number[][]}} Route */
-/** @typedef {{x:number,z:number,heading:number,phase:number}} Pose */
-/** @typedef {{time:number,clock?:number,hour:number,weather:string,season:string,night:number}} Context */
 
 const {sin,cos,PI}=Math
-/** @param {number} v @param {number} n */
-const wrap=(v,n)=>v-n*Math.floor(v/n)
+const wrap=(v:number,n:number)=>v-n*Math.floor(v/n)
 
 // Invert distance with a small monotonic table, then evaluate the actual
 // checked cubic and its analytic tangent. No tile-local clocks or integrators.
-/** @param {Route} route @returns {(clock:number,out:Pose)=>void} */
-export function navigation({segments,speed}) {
+export function navigation({segments,speed}:Pick<MarineRoute,'segments'|'speed'>) {
   const count=segments.length*128
   const distance=new Float64Array(count+1)
-  /** @param {number} t @param {Pose} out */
-  function sample(t,out) {
+  function sample(t:number,out:Pose) {
     const [a,b,c,d,e,f,g,h]=segments[Math.floor(t)%segments.length]
     const u=t%1
     out.x=((a*u+c)*u+e)*u+g
@@ -33,7 +58,7 @@ export function navigation({segments,speed}) {
   const length=distance[count]
   // Whole circuits per day so wrapped simulation clocks join at midnight.
   const rate=length*Math.round(86400*speed/length)/86400
-  return (clock,out)=>{
+  return (clock:number,out:Pose)=>{
     const t=wrap(clock,86400), tide=2*PI*t/43200
     const s=wrap(rate*t+11*sin(tide*9)+3*sin(tide*43),length)
     let i=0,j=count
@@ -52,8 +77,7 @@ export function navigation({segments,speed}) {
 
 // Flat translucent foam just above the mirror. Vertex alpha fades to zero
 // at both edges and at the tail. No displacement, depth writes or shadow.
-/** @param {number} length @param {number} beam @param {T.Material} material */
-function wash(length,beam,material) {
+function wash(length:number,beam:number,material:T.Material) {
   const xyz=[],rgba=[],index=[]
   for(const side of [-2,-1,0,1,2]) {
     const crest=Math.abs(side)===2
@@ -83,25 +107,16 @@ function wash(length,beam,material) {
   return mesh
 }
 
-/** @param {{version:number,sea:number,routes:Route[]}|undefined} data */
-export function createMarine(data) {
-  if(data && (data.version!==1 || !Number.isFinite(data.sea) || !Array.isArray(data.routes)))
-    throw new Error('Unsupported marine data')
-  for(const route of data?.routes??[]) {
-    if(!['ferry','launch','sloop'].includes(route.kind) ||
-       !Number.isFinite(route.speed) || route.speed<=0 ||
-       !Array.isArray(route.segments) || route.segments.length<3 ||
-       !route.segments.every(row=>Array.isArray(row) && row.length===8 && row.every(Number.isFinite)
-         && row.slice(0,6).some(value=>value!==0)))throw new Error('Invalid marine route')
-  }
+export function createMarine(data?:unknown) {
+  const packed=readMarine(data)
   const group=new T.Group()
   group.name='Vesiliikenne'
   const paint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const light=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   const foam=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide})
   foam.forceSinglePass=true
-  const sea=data?.sea??0
-  const boats=(data?.routes??[]).map((route,i)=>{
+  const sea=packed?.sea??0
+  const boats=(packed?.routes??[]).map((route,i)=>{
     const {hull,length,beam,detail}=vessel(route.kind,i,paint,light)
     const trail=wash(length,beam,foam)
     const root=new T.Group()
@@ -111,8 +126,7 @@ export function createMarine(data) {
     trail.position.y=.045
     return {root,hull,trail,detail,route,locate:navigation(route),pose:{x:0,z:0,heading:0,phase:0}}
   })
-  /** @param {Context} ctx @param {T.Vector3} eye */
-  function update(ctx,eye) {
+  function update(ctx:MarineFrame,eye:{x:number;z:number}) {
     group.visible=ctx.season!=='winter'
     if(!group.visible)return
     const night=ctx.night??0

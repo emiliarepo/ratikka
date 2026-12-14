@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto"
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
@@ -107,4 +108,32 @@ test('deck fittings share the hull batches and drop out at distance',()=>{
     assert.equal(triangles(),close)
     layer.dispose()
   }
+})
+
+test('marine mesh buffers, wakes, culling, and motion match original JS',()=>{
+  const routes=['ferry','launch','sloop'].map(kind=>({...circle,kind,id:kind}))
+  const scene=createMarine({version:1,sea:.2,routes})
+  const hash=createHash('sha256')
+  const add=values=>hash.update(JSON.stringify(values))
+  try {
+    scene.group.traverse(o=>{
+      if(!o.isMesh)return
+      add([o.castShadow,o.receiveShadow,o.renderOrder,o.material.type,o.material.vertexColors,
+        o.material.side,o.material.transparent,o.material.depthWrite,o.material.forceSinglePass])
+      for(const {array} of Object.values(o.geometry.attributes))
+        hash.update(Buffer.from(array.buffer,array.byteOffset,array.byteLength))
+    })
+    for(const [clock,weather,season,hour,night,d] of [
+      [0,'clear','summer',12,0,0],[.5,'clear','summer',12,0,0],
+      [600,'rain','autumn',10,.48,40],[600.5,'clear','winter',10,.48,0],
+      [74000,'clear','summer',23,.92,800],[86399.99,'clear','spring',12,.1,0],[86400,'clear','spring',12,.1,0]
+    ]){
+      scene.update({clock,weather,season,hour,night},new Vector3(d,0,0))
+      scene.group.traverse(o=>{
+        add([o.visible,o.position.toArray(),o.rotation.toArray(),o.scale.toArray()])
+        if(o.isMesh)add([o.geometry.drawRange,o.material.opacity,o.material.color.toArray()])
+      })
+    }
+    assert.equal(hash.digest('hex'),'3c2b4b8d2ad1c795c6a1b73dda27906a6954d643a9737a43d0cd72d2cb0123b6')
+  } finally {scene.dispose()}
 })
