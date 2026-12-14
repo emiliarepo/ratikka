@@ -194,6 +194,9 @@ __pycache__/
 /qa/waychecks/web.mjs
 /tests/waycheck-web.test.mjs
 
+/web/landmarks/asema/atelier.js
+/web/landmarks/asema/letters.js
+/tests/asema-geometry.test.mjs
 /web/landmarks/kiasma/*.js
 /web/landmarks/skyline/footprints.js
 /web/landmarks/skyline/index.js
