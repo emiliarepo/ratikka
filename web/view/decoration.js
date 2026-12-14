@@ -9,11 +9,12 @@ import {createResidential} from '../residential/index.js'
 import {createGranite} from '../granite/index.js'
 import {createQuays} from '../quays/index.js'
 import {createNiemi} from '../niemi/index.js'
+import {createKarhupuisto} from '../karhupuisto/index.js'
 import {createHaakon} from '../haakon/index.js'
 
 export function decorate(city,fronts){
   city.buildings.fronts=fronts
-  const kits=[createNiemi(),createHaakon(),createSompa(),createVerkko(),createFronts(fronts),createResidential(),createGranite(),createQuays(),
+  const kits=[createNiemi(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(),createGranite(),createQuays(),
     createKivitalo(fronts,city.buildings.plaster)]
   city.customTile=(tile,l)=>{
     let base=streetScene(tile,l)
