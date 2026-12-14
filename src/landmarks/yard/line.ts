@@ -2,23 +2,24 @@
 // The gantries use the bays between platform pairs. Near the station the
 // contact wire hangs from the arch girders and the western undercroft.
 import * as T from 'three'
-import {batch} from '../laiturikatos/frame.js'
+import {batch,type Point3} from '../laiturikatos/frame.js'
+import type {YardPoint,OverheadData} from './data.js'
 import {PANTOGRAPH_HEIGHT} from '../../lahijuna/index.js'
 
 const c=0x345360,mid=0x69848a,iron=0x313e42,zinc=0xb6bbb4
 const gantries=[-144,-127.9,-111.9,-95.8,-79.8,-63.7,-47.7,-31.6,-15.6,.46]
 const rows=[-247,-300,-350,-400,-450,-498]
-export function at(points,z){
+export function at(points: readonly [YardPoint,...YardPoint[]],z: number){
   for(let i=0;i<points.length-1;i++){
     const [x,t]=points[i],[u,b]=points[i+1]
     if(z>=b&&z<=t)return x+(u-x)*(z-t)/(b-t)
   }
-  return (z>points[0][1]?points[0]:points.at(-1))[0]
+  return (z>points[0][1]?points[0]:points[points.length-1])[0]
 }
-export function traction(group,data){
+export function traction(group: T.Group,data: OverheadData){
   const g=batch(group,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
   const {tube,box}=g
-  const bases=[]
+  const bases: [x: number,z: number,radius: number][]=[]
   for(const z of rows){
     let left=gantries[0]
     for(const x of gantries){
@@ -50,12 +51,12 @@ export function traction(group,data){
     const y=3.55+PANTOGRAPH_HEIGHT
     const pad=data.pads[t.track-1]
     const anchors=[pad.bufferZ+1.92,...[-116,-146,-176,-207,...rows].filter(z=>z<pad.bufferZ-12)]
-    let last
+    let last: {here: Point3; cable: Point3} | undefined
     for(let i=0;i<anchors.length;i++){
       const z=anchors[i],x=at(t.points,z),top=z<=-247?11.8:(t.track>=12?10.19:13.21)
       const bracket=top-y<1.46?.275:1.04
-      const here=[x,y,z]
-      const cable=[x,y+bracket,z]
+      const here: Point3=[x,y,z]
+      const cable: Point3=[x,y+bracket,z]
       tube([x,top,z],cable,.045,c)
       tube(cable,here,.03,iron)
       box(x,top-.24,z,.135,.315,.142,iron)
@@ -65,7 +66,7 @@ export function traction(group,data){
         for(let j=1;j<=6;j++){
           const f=j/6,u=last.here[0]*(1-f)+x*f,v=last.here[2]*(1-f)+z*f
           const h=last.cable[1]*(1-f)+cable[1]*f-.242*Math.sin(f*Math.PI)
-          const b=[u,h,v]
+          const b: Point3=[u,h,v]
           tube(a,b,.025,iron)
           if(j<6)tube(b,[u,y,v],.015,iron)
           a=b
