@@ -7,7 +7,7 @@ import {pitches,trading,occupied} from '../web/landmarks/halli/market.js'
 
 test('outdoor market observes Helsinki service week and half-open trading hours',()=>{
   for(const day of [0,5,6,7]){
-    const open=hour=>trading({clock:day*86400+hour*3600})
+    const open=(hour: number)=>trading({clock:day*86400+hour*3600})
     assert.equal(open(6.49),false)
     assert.equal(open(6.5),day!==6)
     assert.equal(open(14.99),day!==6)
@@ -25,8 +25,8 @@ test('canopies and counters have world-space collision and an open central aisle
 
 const tile=new URL('../web/city/tiles/1_-6.rc',import.meta.url)
 test('market plots stay on dry unoccupied setts, clear of mapped traffic and furniture',{skip:!existsSync(tile)},()=>{
-  const t=hydrate(JSON.parse(gunzipSync(readFileSync(tile))))
-  assert.equal(t.buildings.find(b=>b.id==='b741097').ratu,2062)
+  const t=hydrate(JSON.parse(gunzipSync(readFileSync(tile)).toString()))
+  assert.equal(t.buildings.find(b=>b.id==='b741097')?.ratu,2062)
   for(const [x,z,y] of pitches){
     assert.ok(Math.abs(localSurface(t,x,z).y-y)<.006)
     for(let i=-3;i<=3;i+=.25)for(let j=-3;j<=3;j+=.25){
@@ -35,7 +35,9 @@ test('market plots stay on dry unoccupied setts, clear of mapped traffic and fur
     }
     for(const [,u,,v] of t.props)assert.ok(Math.hypot(u-x,v-z)>6)
     for(const [u,,v] of t.plants)assert.ok(Math.hypot(u-x,v-z)>6)
-    for(const [,points] of [...t.paths,...t.rails,...t.roads]){
+    type SurveyedLine = [unknown,[number,number,number][]]
+    const lines=[...t.paths as SurveyedLine[],...t.rails as SurveyedLine[],...t.roads as SurveyedLine[]]
+    for(const [,points] of lines){
       for(let j=1;j<points.length;j++){
         const [u,,v]=points[j-1],[a,,b]=points[j],dx=a-u,dz=b-v
         const k=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)))

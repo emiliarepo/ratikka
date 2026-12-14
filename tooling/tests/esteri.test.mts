@@ -2,20 +2,24 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {Color,Mesh} from 'three'
 import {section} from '../web/bridges/index.js'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {createTripla} from '../web/landmarks/tripla/index.js'
 import {createPasilansilta} from '../web/pasilansilta/index.js'
 
 const root=new URL('../web/city/',import.meta.url)
-const read=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',root))))
+const read=(name: string)=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',root))).toString())
 const c=Math.cos(.233),s=Math.sin(.233)
-const world=(u,v)=>[-700+u*c+v*s,-3133-u*s+v*c]
+type UV = [number,number]
+const world=(u: number,v: number): UV=>[-700+u*c+v*s,-3133-u*s+v*c]
 
 test('Esterinportti has a continuous foundation and a recessed entrance',t=>{
   const tripla=createTripla()
   t.after(()=>tripla.dispose())
-  const lamp=tripla.group.getObjectByName('Tripla · lamp').material
+  const lampMesh=tripla.group.getObjectByName('Tripla · lamp')
+  assert(lampMesh instanceof Mesh&&!Array.isArray(lampMesh.material)&&'emissive' in lampMesh.material&&lampMesh.material.emissive instanceof Color)
+  const lamp=lampMesh.material
   const day=lamp.emissive.clone()
   tripla.update(1)
   assert.ok(lamp.emissive.r>day.r)
@@ -34,13 +38,15 @@ const available=keys.every(k=>existsSync(new URL('tiles/'+k+'.rc',root)))
 test('West Pasila walks at grade, over and under the service access',{skip:!available},t=>{
   const paths=read('paths')
   if(!paths.pasila)return t.skip('No northern routes')
-  const ground=new Ground(JSON.parse(readFileSync(new URL('city.json',root))),paths,section)
-  ground.tripla=createTripla()
-  ground.pasila=createPasilansilta(paths)
-  t.after(()=>{ground.tripla.dispose();ground.pasila.dispose()})
+  const ground=new Ground(JSON.parse(readFileSync(new URL('city.json',root),'utf8')),paths,section)
+  const tripla=ground.tripla=createTripla()
+  const pasila=createPasilansilta(paths)
+  assert(pasila)
+  ground.pasila=pasila
+  t.after(()=>{tripla.dispose();pasila.dispose()})
   for(const key of keys)ground.tiles.set(key,hydrate(read('tiles/'+key)))
-  const at=(u,v,y)=>ground.surface(...world(u,v),y)
-  function walk(points,hz=15){
+  const at=(u: number,v: number,y?: number)=>ground.surface(...world(u,v),y)
+  function walk(points: UV[],hz=15){
     const p=at(...points[0])
     assert.ok(!p.blocked)
     for(const [u,v] of points.slice(1)){
@@ -52,13 +58,13 @@ test('West Pasila walks at grade, over and under the service access',{skip:!avai
     return p.y
   }
   for(const hz of [15,60]){
-    const loop=[[-352,-229],[-352.4,-247.8],[-352.8,-268.9],[-355.1,-268.8],[-364.4,-268.8],
+    const loop: UV[]=[[-352,-229],[-352.4,-247.8],[-352.8,-268.9],[-355.1,-268.8],[-364.4,-268.8],
                 [-370.8,-262],[-371,-252.1],[-371,-247.8],[-352.4,-247.8],[-352,-229]]
     walk(loop,hz)
     walk(loop.reverse(),hz)
     walk([[-262,-140],[-262,-40],[-262,-140]],hz)
     for(const [u,v] of [[-225,-22.46],[-219,-35.38],[-214,-44],[-200,-44],[-183,-44]]){
-      const path=[[u,v+2],[u,v-2],[u,v+2]]
+      const path: UV[]=[[u,v+2],[u,v-2],[u,v+2]]
       assert.ok(Math.abs(at(u,v-.12).y-at(u,v+.12).y)<.18,'grade at '+u)
       walk(path,hz)
     }
