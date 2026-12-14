@@ -4,6 +4,8 @@ import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {bridgeLevel, Ground, hydrate} from '../web/core/spatial.js'
 import {section} from '../web/bridges/index.js'
+import {list,numbers,record} from '../web/core/rc.js'
+import {routesFrom} from '../web/core/route.js'
 
 // Local metre coordinates of the seven independent transport axes on
 // Hiekkasilta, from the December Helsinki extract, © OpenStreetMap contributors.
@@ -17,7 +19,7 @@ const corridors=[
   [1307476767,1732.86,-1014.84,1720.29,-1000.39]
 ]
 const dir=new URL('../web/city/',import.meta.url)
-const rc=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))))
+const rc=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))).toString())
 const missing=!existsSync(new URL('paths.rc',dir))
 
 test('supplementary grades are continuous and clamped at both landings',()=>{
@@ -29,33 +31,41 @@ test('supplementary grades are continuous and clamped at both landings',()=>{
 
 test('cross Hiekkasilta on every lane without dropping through either bank',{skip:missing},()=>{
   const paths=rc('paths')
-  const meta=JSON.parse(readFileSync(new URL('city.json',dir)))
+  const meta=JSON.parse(readFileSync(new URL('city.json',dir),'utf8'))
   const ground=new Ground(meta,paths,section)
-  const deck=paths.crossings.find(c=>c.way==='w1103242090')
+  assert.ok(record(paths)&&list(paths.crossings))
+  const deck=paths.crossings.find(c=>record(c)&&c.way==='w1103242090')
+  assert.ok(record(deck)&&numbers(deck.axis)&&list(deck.faces)&&list(deck.members))
+  const {axis,members,way:deckWay}=deck
   assert.equal(deck.source,'outline')
   assert.equal(deck.name,'Hiekkasilta')
-  assert.ok(deck.faces.some(([m,id])=>m===8&&id.startsWith('s')))
+  assert.ok(deck.faces.some(face=>list(face)&&face[0]===8&&typeof face[1]==='string'&&face[1].startsWith('s')))
   const rails=new Set()
   for(const name of ['8_-6','9_-6']){
     const tile=hydrate(rc('tiles/'+name))
     ground.tiles.set(tile.key,tile)
-    for(const [way,pts] of tile.rails){
-      if(!['w1307476765','w1307476767'].includes(way))continue
+    assert.ok(list(tile.rails))
+    for(const span of tile.rails){
+      assert.ok(list(span))
+      const [way,pts]=span
+      if(way!=='w1307476765'&&way!=='w1307476767')continue
+      assert.ok(list(pts)&&pts.every(numbers))
       rails.add(way)
-      for(const [x,y,z] of pts)assert.ok(Math.abs(y-bridgeLevel(deck.axis,x,z)-.035)<.001,way+' railhead')
+      for(const [x,y,z] of pts)assert.ok(Math.abs(y-bridgeLevel(axis,x,z)-.035)<.001,way+' railhead')
     }
   }
-  if(paths.routes['13-0']){
+  const routes=routesFrom(paths)
+  if(routes['13-0']){
     assert.equal(rails.size,0,'avoid secondary duplicates of active tracks')
     for(const key of ['13-0','13-1']){
-      const inside=paths.routes[key].points.filter(([x,,z])=>ground.levels.secondary(x,z)?.source===deck.way)
+      const inside=routes[key].points.filter(([x,,z])=>ground.levels.secondary(x,z)?.source===deckWay)
       assert.ok(inside.length>=17,key+' missing canal span')
       for(const [x,y,z] of inside)
-        assert.ok(Math.abs(y-bridgeLevel(deck.axis,x,z)-.035)<.001,key+' railhead')
+        assert.ok(Math.abs(y-bridgeLevel(axis,x,z)-.035)<.001,key+' railhead')
     }
   }else assert.equal(rails.size,2)
   for(const [id,x0,z0,x1,z1] of corridors){
-    assert.ok(deck.members.includes('w'+id))
+    assert.ok(members.includes('w'+id))
     const len=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/len,dz=(z1-z0)/len
     for(const reverse of [false,true]){
       const s=reverse?len+5:-5
@@ -75,7 +85,7 @@ test('cross Hiekkasilta on every lane without dropping through either bank',{ski
 
 
 test('Vuorikatu stair treads stay connected to the lobby and pedestrian street',{skip:missing},()=>{
-  const ground=new Ground(JSON.parse(readFileSync(new URL('city.json',dir))),rc('paths'),section)
+  const ground=new Ground(JSON.parse(readFileSync(new URL('city.json',dir),'utf8')),rc('paths'),section)
   const tile=hydrate(rc('tiles/0_-1'))
   ground.tiles.set(tile.key,tile)
   assert.ok(tile.buildings.find(b=>b.id==='b740069'))

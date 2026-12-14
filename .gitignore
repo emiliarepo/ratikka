@@ -65,6 +65,8 @@ __pycache__/
 /web/core/session.js
 /web/view/recovery.js
 /web/core/spatial.js
+/tests/crossings.test.mjs
+/tests/tiles.test.mjs
 /web/core/triangles.js
 /web/core/vuorikatu.js
 /web/core/walls.js
