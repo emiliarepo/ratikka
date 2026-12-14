@@ -86,3 +86,46 @@ Outliers include vertically separated places on Fabianinkatu and Pengerkatu.
 A ground sample alone cannot resolve those levels. The crossfall test excludes
 decks. Close pavement seams, side grades and the shape of the reclaimed shore
 still warrant visual inspection on each rebake.
+
+## Olympia west approach and bridge bank widths
+
+Local work for the reported cut beside H0430 on lines 2 and 3. Check that the
+cycle track and seaward pavement retain their width into ordinary asphalt.
+Keep the lower service road, land heights and court faces unchanged.
+
+In the [Olympia frame](olympiaranta.md) the old red buffer ended at u = −150
+(near x 573, z 880). Paving ended at −131 (near x 579, z 899). The screenshot
+shows the same west approach, but the copied city already extended the red
+band farther than the paving. It covered part of the surveyed sidewalk and
+left a second sliver of asphalt cycle track on the road side.
+
+The new joint at u = −140 uses Helsinki street sections s336584 and s41193
+for the walk and s41192 for cycling. The outer walk starts at v = 15.21,
+the cycle edges at 18.01 and 19.85. Intermediate edges are estimates along
+the bend towards s336583 and OSM w86573676. The road-side apron narrows to
+zero. Both finishes change together at the bank. Asphalt is still grey.
+
+Run `python -m qa.landings` with the matching street cache and installed
+city. Every 25 cm the check follows each expected centre and measures the
+contiguous matching finish in both transverse directions at 10 cm intervals,
+up to 6 m per side. Compare adjacent metre medians. Flag jumps over 70 cm
+(roughly two fine texels) and any lost centre. This screens packed ground
+materials only. A lost centre can indicate lateral drift. Raster width is
+approximate, especially at skewed edges. Use [bridge alignment](bridge-alignment.md)
+for elevated geometry and walking ownership.
+
+On the copied build the cycle centre missed at −123.5 and the walk at
+−146.25. Replaying ground and changed edge cuts in 2_4 and 3_4 retained
+both centres from −155 to −106. Minimum widths were 1.6 m for cycling and
+2.0 m for walking. Largest jumps were 0.25 and 0.35 m respectively.
+The replay retained placement, contact shading and bevels. It needs a fresh
+integrated bake. At Gunillankallio seven of eight surveyed ground approaches
+passed from 1 to 14 m. The entry right cycle probe missed at 1 m on the
+copied city, which predates the paired bridge repair. Recheck after baking.
+The other 28 combinations lack verified ownership.
+
+For matched WebGL views use 560 × 350, 54°, clear summer at 15 h. Aim at
+(u, y, v) = (−139, 8, 18). Set u = −139 ± (10t − 18), y = 19 and
+v = 18 + 0.24(u + 139). Sample 0 through 1/15 s at 15 and 60 Hz. Both
+directions showed the narrower asphalt continuation. The colour boundary
+and a thin separator beside the road remain visible.

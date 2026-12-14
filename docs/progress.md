@@ -198,3 +198,16 @@ The offline speed-report reader and running-time comparison now build from stric
 ### Static panel ownership · local worktree
 
 Repaired the Valmet controller and desk overlap in the shared mesh builders without moving either surface. Added indexed coverage tests and matched cab and Kallio views. The [local results and limits](solid.md#static-panel-ownership--local-branch-14-december) cover selected static batches. Separate draws and other city geometry remain open. No city bake or public release.
+
+## 2026-12-15
+
+- Main through #205 includes the standalone tooling fix, [1.0.0 release history](../CHANGELOG.md), [asphalt footways](sidewalk-finish.md), [height inference](building-heights.md), [Gunillankallio approaches](bridge-alignment.md), [panel ownership](solid.md), [station and Cathedral details](landmark-depth.md), [Saari](saari.md), the [National Museum](kansallinen.md) and [Koirasaarentie 19 and 21](reiheri.md). Browser and tooling scripts now build from TypeScript. Public deployment is a separate step.
+- Local rebuild with the early land-cover and shared-wall passes validated 2,171 tiles and 4,032 joins. The packed tops of all 226 inferred buildings matched the proposed heights. The field checks at Gunillankallio found eight continuous approaches. The other 28 profiles lack independent ownership and remain unjudged.
+- Local [path audit](path-gaps.md) covers the whole city, including 843 candidate or ambiguous interruptions more than 150 m from transit. The [Olympia approach](landings.md) now connects to the mapped cycle lane and sidewalk in a focused replay. Recheck the combined build before release.
+- The initial eastern Tripla pier study missed the continuous street wall visible from Ratapihantie. Replace the study with a screened base, retain the two footpaths and walking levels under Opastinsilta, and compare a matched street view and both tram approaches.
+
+### 1.1.0 release candidate
+
+On main, #206 extended the pavement scan to ordinary tiles, recovered mapped green areas and adjusted the west paths at Olympia. #207 narrowed script ignores to generated outputs and checked source visibility. The line 12 source evidence and the remaining unjudged bridge ends are recorded above.
+
+The [release queue](roadmap.md#release-priorities) includes a separate city Artic X34, greater music variety and AAA-level graphics as a target. Seasonal encounters use the player's chosen season or at least one full month. Keep Beta until each route passes its journey and street checks. Group related work and publish tested releases with dated in-game notes.
