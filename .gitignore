@@ -425,3 +425,6 @@ __pycache__/
 /native/desktop/smoke.cjs
 
 /tests/desktop-shell.test.mjs
+
+/sources/textured/decode.cjs
+/tests/basis-decoder.test.mjs
