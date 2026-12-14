@@ -1,12 +1,23 @@
-const common = `
-varying vec2 vUv;
-uniform sampler2D image, depthMap, spill;
-uniform vec2 pixel, clipRange;
-uniform float night, exposure;
+// Invert Three's perspective depth for both the live stage and ordinary
+// depth targets used by standalone scenes. Shadow maps stay orthographic.
+export const viewDepth = `
+uniform highp sampler2D depthMap;
+uniform vec2 clipRange;
 float distanceAt(vec2 uv) {
   float z = texture2D(depthMap,uv).r;
-  return clipRange.x / mix(1.,clipRange.x/clipRange.y,z);
+  #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
+    return exp2(z * log2(clipRange.y + 1.)) - 1.;
+  #else
+    return clipRange.x / mix(1.,clipRange.x/clipRange.y,z);
+  #endif
 }
+`
+
+const common = viewDepth + `
+varying vec2 vUv;
+uniform sampler2D image, spill;
+uniform vec2 pixel;
+uniform float night, exposure;
 `
 
 export const field = common + `

@@ -13,6 +13,30 @@ const day=86400
 const gap=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)
 const lengths=[8.8,5.15,6.1,5.15,8.8]
 
+test('a shared through berth keeps recovery time at the platform',()=>{
+  const keys=['2-1','3-0'],week='2026-12-07'
+  const routes={},source={week,routes:{}}
+  for(const [i,key] of keys.entries()){
+    const start=20000+i*360
+    routes[key]=new Route(key,{line:key[0],length:140,first:20,last:120,
+      points:Array.from({length:141},(_,x)=>[x+i*100,0,0]),speed:Array(141).fill(30),
+      stops:[{s:20,side:1,code:i?'H0434':'H0432'},{s:120,side:1,code:i?'H0440':'H0434'}]})
+    source.routes[key]=[{date:week,trip_id:key,departures:[start,start+26],arrivals:[start,start+26]}]
+  }
+  const t=new DutyTable(routes,source,{'2-1':{to:'3-0',reverse:false}})
+  const inbound=t.runs['2-1'][0][0],outbound=inbound.next
+  assert.ok(inbound.arrive[1]<20045)
+  assert.equal(outbound.start,20360)
+  for(const time of [20080,20200,20355]){
+    const cars=t.at(time)
+    assert.equal(cars.length,1)
+    assert.equal(cars[0].run,outbound)
+    assert.equal(cars[0].speed,0)
+    assert.equal(cars[0].stop,0)
+  }
+  assert.ok(t.at(20361)[0].speed>0)
+})
+
 test('a late inbound can become a different service without leaving early',()=>{
   const keys=['2-in','3-out'],week='2026-12-07'
   const routes={},source={week,routes:{}}

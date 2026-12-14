@@ -200,14 +200,18 @@ const skyFragment=declaration+`
 `.replace('varying vec3 ray;', '#include <common>\n#include <dithering_pars_fragment>\nvarying vec3 ray;')
 
 const seaVertex=`
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
   varying vec3 vSurface;
   void main(){
     vSurface=(modelMatrix*vec4(position,1.)).xyz;
     gl_Position=projectionMatrix*viewMatrix*vec4(vSurface,1.);
+    #include <logdepthbuf_vertex>
   }
 `
 const seaFragment=declaration+`
   varying vec3 vSurface;
+  #include <logdepthbuf_pars_fragment>
   uniform sampler2D reflection;
   uniform mat4 mirrorClip;
   uniform float showMirror;
@@ -216,6 +220,7 @@ const seaFragment=declaration+`
     return texture2D(waves,p,-.32).rg-.5;
   }
   void main(){
+    #include <logdepthbuf_fragment>
     vec3 v=cameraPosition-vSurface;
     float d=length(v);
     v/=d;

@@ -188,12 +188,16 @@ function railIndex(routes){
     let previous
     for(let i=1;i<line.length-1;i++){
       const [x,y,z]=line[i]
-      if(previous&&(x-previous[0])**2+(z-previous[2])**2<4)continue
+      // A straight box sampled every 2–3 m misses the articulated nose and
+      // tail on sub-30 m bends. Keep every survey point and another 47 cm
+      // of swing clearance there so waiting traffic stops outside the turn.
+      const bend=Math.abs(route.curves?.[i]??0)>.034
+      if(!bend&&previous&&(x-previous[0])**2+(z-previous[2])**2<4)continue
       previous=line[i]
       const a=line[Math.max(0,i-2)],b=line[Math.min(line.length-1,i+2)]
       const dx=b[0]-a[0],dz=b[2]-a[2],d=Math.hypot(dx,dz)
       if(!d)continue
-      const box={x,y,z,tx:dx/d,tz:dz/d,h:18.5,w:1.98}
+      const box={x,y,z,tx:dx/d,tz:dz/d,h:18.5,w:bend?2.45:1.98}
       for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
         const id=key(x,z)+j+k*65536
         if(!grid.has(id))grid.set(id,[])

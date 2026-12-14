@@ -39,3 +39,21 @@ On ANGLE Metal, Apple M1 Max, a diagnostic changed only the generic wall materia
 Scratch captures and logs are excluded from version control. The original and revised views are in the baseline and facades directories under the isolated capture folder. The integration patch also needs two small city lifecycle hooks for survey visibility and one decoration hook to supply the fitted shop manifest.
 
 The subsequent integrated sweep with the [seven repaired buildings](leikkaus.md) counted 368,989 generic faces. It found zero collapsed triangles, zero duplicate triangles and 13,400 m² of excess coplanar area. Approximately 9,675 m² is in horizontal planes. This area includes buried surfaces. It is not a count of visible pixels.
+
+## Depth precision in the live city · 14 December
+
+The cab needs a near plane just 6.5 cm away while distant landmarks remain visible over kilometres. Ordinary perspective depth loses enough precision to merge separate roof edges and trim at city-block distances. The live renderer now uses Three's logarithmic depth buffer. Water and precipitation share the same depth convention. The optical effects and light spill invert the stored depth before estimating distance, fog or surface normals. Standalone scenes with conventional depth retain their existing conversion.
+
+Run `.venv/bin/python qa/building_depth.py` against the expanded city. The script compares the same seven views, each shifted horizontally in eight 1 mm steps at 880 × 510, with the shadow map frozen. It counts pixel changes exceeding 32 levels in any colour channel across those steps. Counts include genuine edge motion and are useful for matched comparisons on the same hardware.
+
+| Camera | Conventional | Logarithmic |
+|---|---:|---:|
+| Station clock, street | 853 | 769 |
+| Cathedral, street | 1,222 | 1,096 |
+| Station skyline | 4,840 | 209 |
+| Cathedral skyline | 7,598 | 373 |
+| Mikonkatu roofs | 4,614 | 584 |
+| REDI | 1,478 | 1,148 |
+| South Harbour | 2,042 | 1,666 |
+
+Chromium on Apple M1 Max, ANGLE Metal. The largest gains are at distance. Exactly overlapping faces, fine silhouettes and changes between levels of detail still need individual checks. Fragment depth writes can affect GPU cost on phones. Recheck sustained play on hardware.
