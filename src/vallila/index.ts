@@ -1,29 +1,72 @@
-import {Color,LOD,Group} from 'three'
-import {Batch,paint,lerp3,xyz} from '../view/mesh.js'
+import {Color,LOD,Group,Mesh,type Object3D} from 'three'
+import {Batch,paint,lerp3,xyz,type Point,type Vertex,type LinePose,type Ink} from '../view/mesh.js'
+import {finite,list,numbers,record} from '../core/rc.js'
+import {crossingRows,rows,vertex} from '../decks/packed.js'
+
+type XZ=Pick<LinePose,'x'|'z'>
+type Wall=[start:Vertex,end:Vertex,base:number]
+type Wing=[start:Vertex,end:Vertex,side:number]
+type Hut=[key:string,x:number,z:number,y:number,tx:number,tz:number,width:number,length:number,shed:boolean]
+type Border=[key:string,row:Vertex[]]
+type Wire=[a:Vertex,b:Vertex,...hangers:Vertex[]]
+type Track=[x:number,y:number,z:number,tx:number,tz:number]
+type Trams=Record<string,Track[]>
+type SceneDeck={way:string,name?:string|null,depth:number,walls:Wall[],wings?:Wing[],
+  suspension?:Wire[],tramway?:Trams,banks?:Vertex[],stone?:Vertex[],cottages?:Hut[],hedges?:Border[],
+  parking?:Vertex[][],retaining?:Border[],enclosures?:Border[],brook?:number[]}
+
+function wall(value:unknown):value is Wall{
+  return list(value)&&vertex(value[0])&&vertex(value[1])&&finite(value[2])
+}
+function hut(value:unknown):value is Hut{
+  return list(value)&&typeof value[0]==='string'&&numbers(value.slice(1,8))&&typeof value[8]==='boolean'
+}
+function border(value:unknown):value is Border{
+  return list(value)&&typeof value[0]==='string'&&rows(value[1],vertex)
+}
+function wire(value:unknown):value is Wire{
+  return rows(value,vertex)&&value.length>=2
+}
+function track(value:unknown):value is Track{
+  return numbers(value)&&value.length>=5
+}
+function optionalRows<T>(value:unknown,read:(row:unknown)=>row is T):value is T[]|undefined{
+  return value===undefined||rows(value,read)
+}
+function surfaceDeck(value:Record<string,unknown>):value is Record<string,unknown>&SceneDeck{
+  return typeof value.way==='string'&&(value.name==null||typeof value.name==='string')&&
+    finite(value.depth)&&rows(value.walls,wall)&&optionalRows(value.wings,wall)&&
+    optionalRows(value.suspension,wire)&&
+    (value.tramway===undefined||(record(value.tramway)&&Object.values(value.tramway).every(points=>rows(points,track))))&&
+    optionalRows(value.banks,vertex)&&optionalRows(value.stone,vertex)&&optionalRows(value.cottages,hut)&&
+    optionalRows(value.hedges,border)&&optionalRows(value.retaining,border)&&optionalRows(value.enclosures,border)&&
+    optionalRows(value.parking,(row):row is Vertex[]=>rows(row,vertex))&&
+    (value.brook===undefined||(numbers(value.brook)&&value.brook.length%9===0))
+}
 
 // Distances along the mapped box and across the Hämeentie viaduct.
 // Both tracks share the same contact profile, including the approaches.
-function boxDistance({x,z}){
+function boxDistance({x,z}:XZ){
   const a=x-167.83,b=z+3423.73
   return Math.max(Math.abs(.839*a+.544*b)-21,Math.abs(.839*b-.544*a)-5)
 }
-export function covered(p){
+export function covered(p:XZ){
   const a=p.x-924,b=p.z+3456
   return boxDistance(p)<10 ||
     (Math.abs(.952*a+.307*b)<25 && Math.abs(.952*b-.307*a)<12)
 }
-export function contactHeight(p){
+export function contactHeight(p:XZ){
   const t=Math.min(1,Math.max(0,(boxDistance(p)-4)/38))
   return 4.81+.69*t*t*(3-2*t)
 }
 
-const lower=(p,h)=>[p[0],p[1]-h,p[2]]
-function panels(m,d){
+const lower=(p:Vertex,h:number):Point=>[p[0],p[1]-h,p[2]]
+function panels(m:Batch,d:SceneDeck){
   const tunnel=d.way==='w1189565327'
   for(const [a,b,side] of d.wings||[]){
     const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz)
-    const outer=p=>[p[0]-side*dz/length*1.52,p[1],p[2]+side*dx/length*1.52]
-    const base=p=>[p[0],8.94,p[2]]
+    const outer=(p:Vertex):Point=>[p[0]-side*dz/length*1.52,p[1],p[2]+side*dx/length*1.52]
+    const base=(p:Vertex):Point=>[p[0],8.94,p[2]]
     const count=Math.ceil(length/2)
     for(let i=0;i<count;i++){
       const p=lerp3(a,b,i/count),q=lerp3(a,b,(i+1)/count)
@@ -41,7 +84,7 @@ function panels(m,d){
     const count=Math.ceil(Math.hypot(a[0]-b[0],a[2]-b[2])/2.5)
     for(let i=0;i<count;i++){
       const p=lerp3(a,b,i/count),q=lerp3(a,b,(i+1)/count)
-      const foot=v=>[v[0],base,v[2]]
+      const foot=(v:Vertex):Point=>[v[0],base,v[2]]
       m.quad(p,q,foot(q),foot(p),i%3===0?0x99978c:0xa6a49a)
       m.beam(lower(p,d.depth+.12),lower(q,d.depth+.12),.34,.27,0x827f77)
       if(tunnel){
@@ -56,10 +99,10 @@ function panels(m,d){
 }
 // The shared deck shader already weathers asphalt. Supply the two municipal
 // tints on its existing vertices, without a second near-coplanar top skin.
-function paving(root,d){
-  const g=root.getObjectByName('deck '+d.name)?.geometry
-  if(!g)return
-  const {lane,color}=g.attributes
+function paving(root:Object3D,d:SceneDeck){
+  const mesh=root.getObjectByName('deck '+d.name)
+  if(!(mesh instanceof Mesh))return
+  const {lane,color}=mesh.geometry.attributes
   const swatches=new Map([[1,new Color(0x819353)],[23,new Color(0x92918e)],[24,new Color(0x808183)]])
   for(let i=0;i<lane.count;i++){
     const c=swatches.get(lane.getZ(i))
@@ -68,15 +111,15 @@ function paving(root,d){
   color.needsUpdate=true
 }
 
-function triangle(m,a,b,c,color){
+function triangle(m:Batch,a:Vertex,b:Vertex,c:Vertex,color:Ink){
   const i=m.p.length/3
   for(const p of [a,b,c])m.vertex(p,color)
   m.i.push(i,i+1,i+2)
 }
 
-function cottage(m,[key,x,z,y,tx,tz,width,length,shed]){
+function cottage(m:Batch,[key,x,z,y,tx,tz,width,length,shed]:Hut){
   const p={x,y,z,tx,tz},w=width/2,l=length/2
-  const at=(u,v,t)=>xyz(p,u,v,t)
+  const at=(u:number,v:number,t:number)=>xyz(p,u,v,t)
   const seed=Number(key.slice(1))
   const siding=[0x963c2b,0xb87c43,0xe3bd73,0x809589,0xb05235,0xd9d3b2][seed%6]
   const roof=[0x43494b,0x7d4637,0x556563,0x5d5653][seed%4],trim=0xf5ebd6
@@ -95,14 +138,14 @@ function cottage(m,[key,x,z,y,tx,tz,width,length,shed]){
     const e=s*(w+.31),end=s*(l+.31)
     m.quad(at(e,2.62,-l-.31),at(0,ridge,-l-.31),at(0,ridge,l+.31),at(e,2.62,l+.31),roof)
     m.quad(at(e,2.62,-l-.31),at(e,2.51,-l-.31),at(e,2.51,l+.31),at(e,2.62,l+.31),trim)
-    const face=(u,v,t=.045)=>at(u,v,s*(l+t))
+    const face=(u:number,v:number,t=.045)=>at(u,v,s*(l+t))
     m.quad(face(-w,-.32),face(w,-.32),face(w,2.69),face(-w,2.69),siding)
     triangle(m,face(-w,2.69),face(w,2.69),face(0,ridge),siding)
     for(const side of [-1,1]){
       const corner=side*(w+.31)
       m.quad(at(corner,2.52,end),at(0,ridge-.1,end),at(0,ridge,end),at(corner,2.62,end),trim)
     }
-    const panel=(a,b,h,k,t,c)=>m.quad(face(a,h,t),face(b,h,t),face(b,k,t),face(a,k,t),c)
+    const panel=(a:number,b:number,h:number,k:number,t:number,c:Ink)=>m.quad(face(a,h,t),face(b,h,t),face(b,k,t),face(a,k,t),c)
     panel(-w,w,-.32,.19,.05,0x696662)
     if(s===1){
       panel(-.53,.53,.19,2.35,.08,trim)
@@ -134,7 +177,7 @@ function cottage(m,[key,x,z,y,tx,tz,width,length,shed]){
   if(seed%3)m.axis(p,.55,ridge-.07,.42,.4,1.1,.45,0x825043)
 }
 
-function hedgerows(m,hedges){
+function hedgerows(m:Batch,hedges:Border[]){
   const leaves=[0x577336,0x496a32,0x6a813a,0x406538,0x547638]
   for(const [key,row] of hedges){
     const seed=Number(key.slice(1)),h=.81+(seed%5)*.11
@@ -142,12 +185,12 @@ function hedgerows(m,hedges){
       const a=row[i-1],b=row[i]
       const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz)
       if(length<.01)continue
-      const point=(p,u,y,t)=>[p[0]+(t*dx-u*dz)/length,p[1]+y,p[2]+(t*dz+u*dx)/length]
+      const point=(p:Vertex,u:number,y:number,t:number):Point=>[p[0]+(t*dx-u*dz)/length,p[1]+y,p[2]+(t*dz+u*dx)/length]
       const ink=leaves[(seed+Math.floor(i/3))%5]
       const cap=h+.07*Math.sin(i*1.76)
       // Share the two pentagonal sections between sides, crown and ends.
       const base=m.p.length/3
-      for(const [p,t] of [[a,-.12],[b,.12]]){
+      for(const [p,t] of [[a,-.12],[b,.12]] as const){
         m.vertex(point(p,-.44,-.28,t),0x344c28)
         m.vertex(point(p,-.33,cap,t),ink)
         m.vertex(point(p,0,cap+.1,t),0x77904d)
@@ -167,13 +210,13 @@ function hedgerows(m,hedges){
   }
 }
 
-function waterside(m,banks,stone){
+function waterside(m:Batch,banks:Vertex[],stone:Vertex[]){
   for(const [i,[x,y,z]] of stone.entries()){
     const a=i*2.39,r=.28+.095*Math.sin(i*.47)
     const p={x,y,z,tx:Math.cos(a),tz:Math.sin(a)}
     const tint=[0x92857a,0xa79e90,0x746e64,0x87857c,0x897a75][i%5]
     for(let k=0;k<5;k++){
-      const corner=(j,scale,h)=>xyz(p,r*scale*Math.cos(j*1.257),h,r*scale*Math.sin(j*1.257))
+      const corner=(j:number,scale:number,h:number)=>xyz(p,r*scale*Math.cos(j*1.257),h,r*scale*Math.sin(j*1.257))
       m.quad(corner(k,1.36,-.28),corner(k+1,1.36,-.28),corner(k+1,.59,r*.68),corner(k,.59,r*.68),tint)
       triangle(m,corner(k,.59,r*.68),corner(k+1,.59,r*.68),xyz(p,0,r),tint)
     }
@@ -194,11 +237,11 @@ function waterside(m,banks,stone){
   }
 }
 
-function edges(m,d){
+function edges(m:Batch,d:SceneDeck){
   for(const row of d.parking||[]){
     for(let i=1;i<row.length;i++){
       const a=row[i-1],b=row[i],dx=b[0]-a[0],dz=b[2]-a[2]
-      const edge=(p,s)=>[p[0]-dz*s,p[1]+.027,p[2]+dx*s]
+      const edge=(p:Vertex,s:number):Point=>[p[0]-dz*s,p[1]+.027,p[2]+dx*s]
       m.quad(edge(a,-.07),edge(a,.07),edge(b,.07),edge(b,-.07),0xe7e2cd)
     }
   }
@@ -222,9 +265,10 @@ function edges(m,d){
   }
 }
 
-export function addVallila(root,paths){
-  for(const d of paths.crossings||[]){
-    if(!d.walls?.length)continue
+export function addVallila(root:Object3D,paths:unknown){
+  for(const d of crossingRows(paths)){
+    if(!record(d)||!list(d.walls)||!d.walls.length)continue
+    if(!surfaceDeck(d))throw new Error('Bad RC crossing scenery '+d.way)
     const m=new Batch()
     panels(m,d)
     for(const [a,b,...hangers] of d.suspension||[]){
@@ -233,7 +277,7 @@ export function addVallila(root,paths){
       for(const p of hangers)m.beam(lower(p,-5.535),lower(p,-6.32),.035,.035,0x4e5656)
     }
     for(const points of Object.values(d.tramway||{})){
-      let a
+      let a:LinePose|undefined
       for(const [x,y,z,tx,tz] of points){
         const b={x,y,z,tx,tz}
         // The tiled pointwork owns both upper rails through the abutments.
@@ -249,11 +293,14 @@ export function addVallila(root,paths){
     edges(extra,d)
     if(extra.i.length){
       const detail=extra.mesh(paint(),d.name+' • ympäristö')
+      if(!detail)throw new Error('Missing Vallila scenery geometry')
+      const bounds=detail.geometry.boundingSphere
+      if(!bounds)throw new Error('Missing Vallila scenery bounds')
       const lod=new LOD()
-      lod.position.copy(detail.geometry.boundingSphere.center)
+      lod.position.copy(bounds.center)
       detail.position.copy(lod.position).negate()
       lod.addLevel(detail,0)
-      lod.addLevel(new Group(),detail.geometry.boundingSphere.radius+310,.06)
+      lod.addLevel(new Group(),bounds.radius+310,.06)
       lod.userData.dispose=()=>{
         detail.userData.dispose()
         detail.material.dispose()
@@ -264,7 +311,7 @@ export function addVallila(root,paths){
       for(let i=0;i<d.brook.length;i+=9){
         const j=m.p.length/3
         for(let k=i;k<i+9;k+=3){
-          const p=d.brook.slice(k,k+3)
+          const p:Point=[d.brook[k],d.brook[k+1],d.brook[k+2]]
           const light=.5+.5*Math.sin(.53*p[2]+.16*p[0])
           m.vertex(p,new Color(0x395f60).lerp(new Color(0x698778),light))
         }
