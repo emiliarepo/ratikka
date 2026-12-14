@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {Raycaster,Vector3} from 'three'
+import {BackSide,Color,DoubleSide,Raycaster,Vector3} from 'three'
+import {coplanar} from '../qa/coplanar.mjs'
 import {createRedi,replacedIds,replacedWays} from '../web/landmarks/redi/index.js'
 
 test('REDI suppresses the register shells and keeps both grade crossings open',()=>{
@@ -93,7 +94,9 @@ test('REDI detail is finite, locally culled and released',()=>{
   }
   assert.ok(bytes<1024*1024)
   assert.ok(triangles<72000)
-  assert.ok(model.group.children.length<=12)
+  // The park and canopy cull separately. Road and rail have one draw each.
+  assert.ok(model.group.children.length<=13)
+  assert.ok(model.group.children.reduce((sum,m)=>sum+(m.geometry.groups.length&&Array.isArray(m.material)?m.geometry.groups.length:1),0)<=14)
   model.update({night:1},{position:{x:1742,z:-1942}})
   const panes=model.group.getObjectByName('Lasiseinät')
   const night=panes.material.opacity
@@ -103,4 +106,87 @@ test('REDI detail is finite, locally culled and released',()=>{
   assert.equal(model.group.getObjectByName('Kalasataman tornit').visible,true)
   model.dispose()
   assert.equal(disposed,model.group.children.length)
+})
+
+test('copper, upper cladding and tower supports share no same-facing surface area',()=>{
+  const model=createRedi()
+  for(const name of ['Kauppakeskus ja Bryga','Kalasataman tornit','Junatie ja Kalasataman metroasema']){
+    const mesh=model.group.getObjectByName(name)
+    assert.deepEqual(coplanar(mesh.geometry),[],name)
+  }
+  model.dispose()
+})
+
+test('Bryga meets the two graded bridge landings without closing the metro well',()=>{
+  const {group,dispose}=createRedi()
+  group.updateMatrixWorld()
+  const roof=group.getObjectByName('Kauppakeskus ja Bryga')
+  const down=new Raycaster(new Vector3(),new Vector3(0,-1,0))
+  function height(u,v){
+    down.ray.origin.copy(group.localToWorld(new Vector3(u,33,v)))
+    return down.intersectObject(roof)[0]?.point.y
+  }
+  for(const [u,v,path] of [[55.6,3.35,22.92],[59,-22.2,26.34],[144,5,22.24],[150.7,-22.2,25.78]]){
+    assert.ok(Math.abs(height(u,v)-(path-.12))<.001,`landing at ${u}, ${v}`)
+  }
+  for(const u of [56,103,149,193])assert.ok(height(u,-14)<19)
+  assert.ok(Math.abs(height(100,15)-22.46)<.001)
+  assert.ok(height(185,4)>22)
+  assert.ok(Math.abs(height(185,29)-10.45)<.001)
+  dispose()
+})
+
+test('both sound covers have curved transparent roofs and leave lanes and rails clear',()=>{
+  const {group,dispose}=createRedi()
+  group.updateMatrixWorld()
+  const up=new Raycaster(new Vector3(),new Vector3(0,1,0))
+  const glass=group.getObjectByName('Lasiseinät')
+  function height(u,v){
+    up.ray.origin.copy(group.localToWorld(new Vector3(u,14,v)))
+    return up.intersectObject(glass)[0]?.point.y
+  }
+  assert.ok(height(201,15)>height(211,.5)+3)
+  assert.ok(height(238,-14)>height(238,-17.5)+1)
+  const frame=group.getObjectByName('Bryga – katokset ja runko')
+  for(const u of [6,41,131,186,202,211]){
+    for(const v of [-15.95,-12.1,.4,5.1,8.5,12,18.9,22.7,26.5,31]){
+      up.ray.origin.copy(group.localToWorld(new Vector3(u,13.2,v)))
+      const hit=up.intersectObject(frame)[0]
+      if(hit)assert.ok(hit.point.y>16.5,`obstructed passage at ${u}, ${v}`)
+    }
+  }
+  dispose()
+})
+
+test('road and rail use approach finishes and the sleeper grid continues through the platform',()=>{
+  const {group,dispose}=createRedi()
+  group.updateMatrixWorld()
+  const decks=group.getObjectByName('Junatie ja Kalasataman metroasema')
+  const down=new Raycaster(new Vector3(),new Vector3(0,-1,0))
+  function surface(u,v){
+    down.ray.origin.copy(group.localToWorld(new Vector3(u,13,v)))
+    const [hit]=down.intersectObject(decks)
+    const material=decks.material[hit.face.materialIndex]
+    const colour=new Color().fromBufferAttribute(decks.geometry.attributes.color,hit.face.a)
+    return [material,colour.getHex(),hit.point.y]
+  }
+  for(const u of [-37.99,221.99]){
+    const [m,c,y]=surface(u,7.4)
+    assert.ok(m.isMeshStandardMaterial&&m.roughness===.65&&m.side===DoubleSide&&m.shadowSide===BackSide)
+    assert.equal(c,0x494c50)
+    assert.ok(Math.abs(y-12.8)<.001)
+  }
+  for(const v of [-15.95,-12.1]){
+    for(const i of [291,292,330,444]){
+      const u=207-(i+.5)*.64
+      const [m,c,y]=surface(u,v)
+      assert.ok(m.isMeshLambertMaterial&&m.side===DoubleSide&&m.shadowSide===BackSide)
+      assert.ok(Math.abs(y-12.082)<.001&&[0x928e84,0x827d72].includes(c))
+      assert.equal(surface(u+.12,v)[1],0x605e5a)
+    }
+    assert.equal(surface(21.08,v)[1],0x605e5a,'the approach supplies this sleeper')
+    assert.equal(surface(206.98,v+.76)[1],0xbec1bc)
+    assert.equal(surface(206.98,v)[1],0x605e5a)
+  }
+  dispose()
 })

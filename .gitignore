@@ -138,8 +138,13 @@ __pycache__/
 /web/landmarks/vanhahalli/*.js
 /web/landmarks/stocka/*.js
 /web/linjat3/index.js
+<<<<<<< HEAD
 /web/landmarks/lansi/*.js
 
 /web/landmarks/eduskunta/*.js
 /web/karhupuisto/*.js
 /web/meilahti/*.js
+||||||| efecd62
+=======
+/web/landmarks/redi/*.js
+>>>>>>> f985381
