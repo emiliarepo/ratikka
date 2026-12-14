@@ -6,6 +6,16 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.1.0',
+    date:'2026-12-15',
+    notes:[
+      'Ride line 12 to Yliskylä for a closer look at Saari shopping centre and the glazed balconies along Koirasaarentie. On Mannerheimintie, look for the National Museum tower.',
+      'Follow both cycle lanes across Gunillankallio. The path at Olympia now meets the waterfront pavement, and more gardens and woods appear between buildings.',
+      'The Valmet dashboard, station clock and Cathedral steps flicker less as you move.',
+      'Open What’s new on the title screen to read the release history.'
+    ]
+  },
+  {
     version:'1.0.0',
     date:'2026-12-14',
     notes:[
