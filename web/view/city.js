@@ -82,7 +82,7 @@ export class CityView {
       this.pasila=this.ground.pasila=createPasilansilta(paths,weather)
       this.rata=this.ground.rata=createRata(paths,mobile)
       this.redi=this.ground.redi=createRedi()
-      this.tripla=this.ground.tripla=createTripla()
+      this.tripla=this.ground.tripla=createTripla(paths.pasila.rows)
       this.layers.bridges.add(this.pasila.group)
       if(this.rata)this.layers.bridges.add(this.rata.group)
       this.layers.landmarks.add(this.redi.group,this.tripla.group)

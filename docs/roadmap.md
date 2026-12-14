@@ -16,7 +16,7 @@ This is the project backlog. Start here after any handoff. **In progress** means
 | --- | --- | --- |
 | 1 | Phone stability | [Reduced retained resources](memory.md) and verified graphics recovery and a 5.75 km line 13 ride in desktop emulation. Recheck on iPhone Air, including backgrounding, thermal load and reloads. |
 | 1 | One model of the city | In progress. Resolve disagreements in the compiler. Every tram, walking query, landmark and traffic path must agree with the drawn surface. Keep repeatable tests for failures reported in play. |
-| 1 | Lines 13 and 11 | [Line 13 is playable](northbound.md). Keep line 11 in testing until the line 13 repairs and Koirasaaret review are complete. |
+| 1 | Lines 13 and 11 | [Line 13 is playable](northbound.md). Line 11 is in parallel testing with both [Pasila approaches](esteri.md) and the [elevated footways](kansi-approaches.md). Finish checking the Koirasaaret terminus and Kalasatama before opening those sections. |
 | 1 | Map line selection | [One searchable directory](linjat.md) for the full destination button and All lines, with playable lines first. Check shared stops, network previews and live journeys. |
 | 1 | Track continuity | [Verified branch contacts and mathematical sweeps](landings.md). Inspect every new point in motion and retain the Kaivokatu close camera. |
 | 1 | Street gradients and bridges | [Resolved four junctions](ajotie.md) in addition to the [Hakaniemi rebuild](landings.md). Recheck Pengerkatu, Siltavuorenranta and Abraham Wetterin tie against source and grade. |

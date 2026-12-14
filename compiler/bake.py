@@ -146,13 +146,14 @@ def build(limit=None):
     from . import yard
     station=yard.prepare(city)
     yard.forecourts(city)
-    from . import north,koirasaaret,vallila,kansi,pasilansilta,sornainen,sharing
+    from . import north,koirasaaret,vallila,kansi,pasilansilta,sornainen,sharing,esteri
     koirasaaret.grade(city)
     north.canals(city)
     sornainen.prepare(city)
     vallila.prepare(city)
     kansi.prepare(city)
     pasilansilta.prepare(city)
+    esteri.prepare(city)
     from . import rata
     rata.prepare(city)
     profiles(city.land)
@@ -177,6 +178,7 @@ def build(limit=None):
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)
     blocks.walls=building_walls(blocks,city)
+    kansi.index_walls(blocks.walls,city)
     spaces.quays=make_quays(spaces)
     info('Quay cells',len(spaces.quays))
     info('Built form',city.counts['mesh'],city.counts['extrusion'])
