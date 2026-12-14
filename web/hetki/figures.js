@@ -1,4 +1,5 @@
-import {accessories,wardrobe} from './sattuma.js'
+import {accessories,adultScale,wardrobe} from './sattuma.js'
+import {cargo,reachFor} from './etela.js'
 import {transform,sides,V} from '../life/kit.js'
 import {smooth} from '../core/route.js'
 
@@ -78,7 +79,7 @@ export function figures(part){
       rod(white,a,b,.018);rod(white,b,c,.018);rod(white,c,a,.014)
     }
   },'lamp')
-  const bag=part(2,({box,ball,rod})=>{
+  const bag=part(3,({box,ball,rod})=>{
     box(white,0,.39,0,.44,.66,.29)
     for(const s of sides){
       for(const k of sides)ball(ink,s*.163,.055,k*.103,.046,.054,.042)
@@ -101,34 +102,38 @@ export function figures(part){
     box(ink,0,.176,0,.227,.014,.027)
   })
 
-  return ({role,i,x,y,z,yaw},t,sinceBell,season)=>{
+  const carry=cargo(part,bag)
+  return (actor,t,sinceBell,season)=>{
+    const {role,i,x,y,z,yaw}=actor
     const outfit=wardrobe(role,season)
     const waving=role==='wave',lit=role==='ears'||role==='sleepy',toy=role==='model'
-    const small=waving||lit||toy,scale=small?.69+i%3*.034:1+i%3*.023
+    const small=waving||lit||toy,scale=small?.69+i%3*.034:adultScale(i)
     const skin=skins[i],coat=outfit.coat??palette[i],phase=t*1.72+i*2.7
     const guide=role==='guide',visitor=role==='visitor'||outfit.traveller,old=role==='grandad'
     const pulse=smooth((Math.sin(t*1.3-i*.36)+.55)*2)
     const response=waving&&sinceBell>=0?smooth((sinceBell-i*.072)*5)*smooth((4-sinceBell)*2):0
     const feet=transform(null,x,y,z,0,yaw,0,scale,scale,scale)
-    lower(feet)
+    if(role!=='ferry')lower(feet)
     const bounce=response*.054*Math.sin(phase*5)
     const base=response?transform(feet,0,bounce,0,0,0,bounce*.52):feet
+    const load=carry(actor,base,t)
     body(base,coat)
     if(waving)vest(base)
     if(old||lit||outfit.scarf||role==='escort')trim(base,old?0xe7ba6a:cream)
     const size=small?1.32:1
-    const face=transform(base,0,1.344,0,role==='sleepy'?-.61+.11*Math.cos(phase):old?-.3:outfit.pitch??.12,
-      guide?-.45*(1-pulse):visitor?.51*pulse:.17*Math.sin(phase),.05*Math.sin(phase),size,size,size)
+    const face=transform(base,0,1.344,0,role==='sleepy'?-.61+.11*Math.cos(phase):old?-.3:load?.pitch??outfit.pitch??.12,
+      guide?-.45*(1-pulse):visitor?.51*pulse:load?.turn??.17*Math.sin(phase),.05*Math.sin(phase),size,size,size)
     head(face,skin)
     hair(face,old?0xd4cfc5:hairs[i])
     if(old||guide&&i===1)specs(face)
     if(role==='escort'||guide&&i===2)ponytail(face,hairs[i])
-    if(small||old||outfit.grower)cap(face,old?0x564f47:palette[(i+2)%5])
+    if(small||old||outfit.grower||role==='ferry'&&i===1)cap(face,old?0x564f47:palette[(i+2)%5])
     if(lit)ears(face,Math.sin(phase)>.15?0xffba57:0xff638e)
     props(role,base,face,i,t,season)
     if(visitor)for(const s of sides)bag(base,s<0?0x168781:0xf99729,s*.364,0,-.185)
     if(toy)model(base,white,0,1.134,-.465,0,.08*Math.sin(phase),.09*Math.sin(phase))
     for(const s of sides){
+      const palm=s===1?load?.right:load?.left
       const grip=s===1&&outfit.grip
       let reach=.1+.06*Math.sin(phase+s),bend=.22,out=.136,elbow=.02
       if(guide&&s===1){
@@ -137,6 +142,8 @@ export function figures(part){
         const active=s===1?.76+.24*pulse:response
         out+=active*(1.52+.44*response)
         elbow=active*(1.12+.55*Math.sin(phase*(2+i*.08)))
+      }else if(role==='ferry'){
+        reach+=.53*actor.stride*Math.sin(actor.gait)
       }else if(grip){
         reach=grip.reach;bend=grip.bend;out=0
       }else if(toy||outfit.grower){
@@ -149,8 +156,9 @@ export function figures(part){
         out=1.92;elbow=1.46+.15*Math.sin(phase)
       }
       const shoulder=grip?transform(base,.201,1.24,0,0,grip.yaw):null
-      const upper=shoulder?transform(shoulder,0,0,0,reach):transform(base,.201*s,1.24,0,reach,0,s*out)
-      const fore=transform(upper,0,-.286,0,bend,0,s*elbow)
+      const arms=palm&&reachFor(base,s,palm)
+      const upper=arms?arms[0]:shoulder?transform(shoulder,0,0,0,reach):transform(base,.201*s,1.24,0,reach,0,s*out)
+      const fore=arms?arms[1]:transform(upper,0,-.286,0,bend,0,s*elbow)
       sleeve(upper,coat)
       sleeve(fore,coat,0,0,0,0,0,0,.9,.88,.9)
       hand(fore,skin,0,-.263,0)
