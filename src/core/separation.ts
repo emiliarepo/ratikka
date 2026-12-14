@@ -106,7 +106,10 @@ export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'
   if(turn?.to===outgoing.key&&table.routes){
     const exit=outgoing.s-table.routes[outgoing.key].first
     const approach=table.routes[incoming.key].last-incoming.s
-    if(exit<=turnClearance)room=Math.min(room,approach+(turn.reverse?Math.max(0,exit-30):exit))
+    const shared=table.routes[incoming.key].turnbackLength??0
+    // Hold outside a long opposing movement until the departing rear clears.
+    if(shared+spacing>turnClearance&&exit<=shared+spacing)room=Math.min(room,Math.max(0,approach-shared))
+    else if(exit<=turnClearance)room=Math.min(room,approach+(turn.reverse?Math.max(0,exit-30):exit))
   }
   return Number.isFinite(room)?direction*room:Infinity
 }
@@ -214,7 +217,10 @@ function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,li
     const s=other.key===e.key?other.s:table.sharing?.map(other.key,e.key,other.s)
     if(s!=null)return Math.abs(e.s-s)<spacing
     if(table.turns?.[other.key]?.to===e.key){
-      return table.routes[other.key].last-other.s+e.s-table.routes[e.key].first<spacing
+      const incoming=table.routes[other.key]
+      const shared=incoming.turnbackLength??0
+      if(shared+spacing>turnClearance&&incoming.last-other.s<shared+spacing)return true
+      return incoming.last-other.s+e.s-table.routes[e.key].first<spacing
     }
     return false
   }
@@ -261,7 +267,8 @@ export class Separation{
       let min=Infinity,max=-Infinity
       if(this.table.turns?.[key]?.to===other){
         min=-Infinity
-        max=this.table.routes[other].first+turnClearance
+        const shared=this.table.routes[key].turnbackLength??0
+        max=this.table.routes[other].first+Math.max(turnClearance,shared+spacing)
       }
       for(const knots of sharing.ranges(key,other)){
         const [entry,join]=knots[0],[exit,split]=knots[knots.length-1]

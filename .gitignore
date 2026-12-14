@@ -410,6 +410,7 @@ __pycache__/
 /tests/core.test.mjs
 
 /tests/duties.test.mjs
+/tests/jokeri-duties.test.mjs
 
 /tests/separation.test.mjs
 
