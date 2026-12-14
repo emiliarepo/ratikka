@@ -4,6 +4,7 @@ import {atelier,noise,PI} from '../asema/atelier.js'
 import {sign} from './sign.js'
 import {west,cut,underpass,lowerBlocks} from './west.js'
 import {light} from './glass.js'
+import {eastWallBlocks,officeBay,officeShell,ratapihantie} from './ratapihantie.js'
 
 export const replacedIds=[nodeId,'b873086','b873087','b873089','b873090','b873091',
   'b794482','b872768','b794760','b794761','b874932']
@@ -24,15 +25,21 @@ const towers: Tower[]=[
 
 function tower(g: Atelier,[l,r,n,s,y,h,rows,nx,nz]: Tower,id: number){
   const {wall,block,panel}=g,w=r-l,d=s-n,c=(l+r)/2
+  if(id===1)officeShell(g)
   wall(c,s)
-  block(0,w,y,h,0,-d,id<2?chalk:0xd3cfc6,true)
+  if(id!==1)block(0,w,y,h,0,-d,id<2?chalk:0xd3cfc6,true)
   block(0,w+.26,h-.31,h+.12,.13,-d-.13,metal,true)
   block(0,w*.67,h+.12,h+1.68,-d*.22,-d*.79,0x84949c,true)
   for(const [x,z,a,width,count] of [[c,s,0,w,nx],[c,n,PI,w,nx],[l,(s+n)/2,PI/2,d,nz],[r,(s+n)/2,-PI/2,d,nz]]){
+    if(id===1&&a===-PI/2)continue
     wall(x,z,a)
     const pitch=width/count,step=(h-y-.32)/rows
     for(let i=0;i<count;i++)for(let j=0;j<rows;j++){
       const u=(i+.5)*pitch-width/2,b=y+j*step+.36,t=b+step-.68
+      if(id===1&&a===PI){
+        officeBay(g,u,pitch,j,i+37*j)
+        continue
+      }
       const v=noise(id*123+i*35+j+17*a)
       const tint=v>.87?0x96a6a8:v>.52?0x50758a:v>.19?0x345975:0x213f56
       panel(u,pitch-.48,b-.1,t+.08,.047,ink)
@@ -153,11 +160,13 @@ function hall(g: Atelier){
   }
 }
 
-function podium(g: Atelier,l: number,r: number,n: number,s: number,b: number,h: number,level: number){
+function podium(g: Atelier,l: number,r: number,n: number,s: number,b: number,h: number,level: number,reveal=0){
   const {wall,block}=g,c=(l+r)/2,w=r-l
   wall(c,s)
-  block(0,w,b,h,0,n-s,ink,true)
+  block(-reveal/2,w-reveal,b,h,0,n-s,ink,true)
+  if(reveal)block(w/2-reveal/2,reveal,b,h,-29.6,-48.4,ink,true)
   for(const [x,z,a,d] of [[c,s,0,w],[c,n,PI,w],[l,(s+n)/2,PI/2,s-n],[r,(s+n)/2,-PI/2,s-n]]){
+    if(reveal&&(a===-PI/2||a===PI))continue
     wall(x,z,a)
     shops(g,d,level,h,Math.round(d/2.5))
     const count=Math.ceil(d/8)
@@ -215,7 +224,9 @@ export function createTripla(rows?: ForecourtRows){
   construction(g)
   if(rows)forecourtDetails(g,rows)
   hall(g)
-  for(const [l,r,n,s] of towers.slice(0,2))podium(g,l,r,n,s,30,37,31.85)
+  for(const [id,[l,r,n,s]] of towers.slice(0,2).entries()){
+    podium(g,l,r,n,s,30,37,31.85,id===1 ? .32 : 0)
+  }
   mall(g)
   towers.forEach((t,i)=>tower(g,t,i))
   g.wall(0,0)
@@ -225,6 +236,7 @@ export function createTripla(rows?: ForecourtRows){
     g.loft([[x,37.52,z,2.1],[x,37.81,z,3.97]],0xffe7c2,24,'lamp')
     g.loft([[x,36.16,z,.42],[x,36.38,z,.48]],0xffdb9d,20,'lamp')
   }
+  ratapihantie(g)
   const update=light(g.finish())
   for(const mesh of group.children)mesh.name=mesh.name.replace('Asema','Tripla')
   update()
@@ -241,6 +253,7 @@ export function createTripla(rows?: ForecourtRows){
 
 function blocks(x: number,z: number,y: number,rows?: ForecourtRows){
   const u=(x+700)*cos-(z+3133)*sin,v=(x+700)*sin+(z+3133)*cos
+  if(eastWallBlocks(u,v,y))return true
   if(rows&&plazaBlocks(u,v,y))return true
   if(lowerBlocks(u,v,y))return true
   if(v> -14||v< -142||u< -261||u>78)return false

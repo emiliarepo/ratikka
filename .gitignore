@@ -372,6 +372,7 @@ __pycache__/
 /tests/landmark-depth.test.mjs
 /web/landmarks/tripla/glass.js
 /web/landmarks/tripla/index.js
+/web/landmarks/tripla/ratapihantie.js
 /web/landmarks/tripla/sign.js
 /web/landmarks/tripla/west.js
 /tests/tripla-geometry.test.mjs
@@ -513,3 +514,12 @@ __pycache__/
 
 /web/landmarks/reiheri/index.js
 /tests/reiheri.test.mjs
+
+/qa/anchors.mjs
+/tests/anchors.test.mjs
+
+/web/decks/opastinsilta.js
+/tests/opastinsilta.test.mjs
+
+/qa/overlaps.mjs
+/tests/overlaps.test.mjs
