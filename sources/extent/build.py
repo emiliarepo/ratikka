@@ -119,6 +119,10 @@ def project(points):
     return np.round(np.column_stack(extract.TO_GK.transform(*points.T)),3)
 
 
+LINE_FEATURES = {'place','covered','segregated','building','sidewalk:left','sidewalk:right',
+                 'sidewalk:both','cycleway:left','cycleway:right','cycleway:both'}
+
+
 def osm(area, prior):
     folder = OUT/'osm'
     folder.mkdir(exist_ok=True)
@@ -185,7 +189,7 @@ def osm(area, prior):
                 points = points.tolist()
             else:
                 continue
-            tags = {k:v for k,v in obj.tags if k in extract.KEEP}
+            tags = {k:v for k,v in obj.tags if k in extract.KEEP or k in LINE_FEATURES}
             output.write((json.dumps([uid,tags,points],ensure_ascii=False,separators=(',',':'))+'\n').encode())
     write(folder/'manifest.json',dict(bbox=area.bounds, source=prior['source'],
                                      sha256=digest(folder/'features.jsonl')))

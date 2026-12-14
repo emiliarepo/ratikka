@@ -35,6 +35,8 @@ def inputs(args):
         python('sources/etela/build.py','all')
     if not active or '5' in active.split(','):
         python('sources/kaari/build.py','all')
+    if active and '15' in active.split(','):
+        python('sources/extent/build.py')
     # The active LoD2 index belongs to the extended city when line 13 is
     # enabled. Build both extents before resolving the finer leaf meshes.
     python('-m', 'compiler.leikkaus')

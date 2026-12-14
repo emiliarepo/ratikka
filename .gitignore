@@ -46,6 +46,7 @@ __pycache__/
 /web/contact/test.js
 /web/kansi/index.js
 /web/vallila/index.js
+/web/jokeri/passages.js
 /tests/kansi-walks.mjs
 /tests/junatie.test.mjs
 /tests/metrosilta.test.mjs
@@ -514,3 +515,4 @@ __pycache__/
 
 /web/landmarks/reiheri/index.js
 /tests/reiheri.test.mjs
+/qa/corridor_review.mjs

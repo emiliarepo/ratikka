@@ -8,6 +8,7 @@ import {createRedi,replacedWays} from '../landmarks/redi/index.js'
 import {createTripla} from '../landmarks/tripla/index.js'
 import {addKanava} from '../kanava/index.js'
 import {addVallila} from '../vallila/index.js'
+import {addPassageLights} from '../jokeri/passages.js'
 import {addKansi} from '../kansi/index.js'
 import {createHalli} from '../landmarks/halli/index.js'
 import {kaisaMesh} from '../landmarks/kaisa/index.js'
@@ -181,6 +182,7 @@ export class CityView {
       if(this.rata)this.layers.bridges.add(this.rata.group)
       this.layers.landmarks.add(this.redi.group,this.tripla.group)
       addVallila(this.crossings.root,paths)
+      addPassageLights(this.crossings.root,paths)
       addKanava(this.crossings.root,paths)
       addKansi(this.crossings.root,paths)
       this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta)
