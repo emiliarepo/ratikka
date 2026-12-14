@@ -34,6 +34,8 @@ For the next full review, log each affected tile, building ID and camera positio
 
 ## Visual and platform work
 
+- **Trees look like flat crosses.** The [foliage renderer](../web/flora/index.js) switches to [two intersecting planes](../web/flora/trees.js) at intermediate detail and a single plane in the distance. Check where these silhouettes become obvious along the track and from above. See [graphics and trees](roadmap.md#graphics-and-trees) for the proposed fix and motion checks.
+
 - Flicker remains visible on the older Valmet dashboard and around the city despite logarithmic depth. The [shared depth diagnostic](solid.md#visible-depth-ties) confirms one overlapping surface. Motion stability and repairs remain open.
 
 - Helsinki Central has a walkable yard. Commuter trains remain parked. The [rail corridor](rata.md) continues to Pasila, with some approximate viaducts and service tracks. Glass is an approximation, interior doors remain closed and station crowds circulate independently of the train schedule. Generic buildings can still be repetitive. Busy street joins, angular shoreline edges and tree transitions remain visible. Light and precipitation are artistic interpretations.

@@ -2,6 +2,12 @@
 
 Check the sightline from a moving tram before assigning a building. The [route table](roadmap.md#regular-routes-and-scenery) records the current level of detail on each line. Keep fixing broken streets, passages and foundations before adding decorative work.
 
+## Custom 3D coverage
+
+Expand beyond individual landmarks to recognisable apartment blocks, station entrances, bridge approaches and street frontages. Prioritise long stretches of generic scenery and places visible from several services. Use simple, accurately shaped models where a roofline, façade or entrance carries the view. Reuse shared details and reserve elaborate modelling for the most distinctive sites.
+
+Track the share of the route with custom 3D work in view. Sample the same cab and side-window positions in both directions, record which authored models are visible and map the longest remaining gaps. Report per-line coverage alongside unique model counts so a shared landmark counts once citywide. Keep distant silhouettes distinct from street-level replacements. Run [alignment, support and access checks](roadmap.md#automated-city-checks) on every replacement.
+
 ## First shared corridor
 
 The [Music Centre, Oodi, National Opera, Kallio Library and St Paul’s Church](civic.md) are built. Next look at Kiasma and the National Museum together. Use both travel directions on 1, 1T, 2, 4 and 10. Parliament and Finlandia Hall already anchor this stretch.

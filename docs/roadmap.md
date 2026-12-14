@@ -4,7 +4,15 @@
 
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
 
-**Next up.** Finish the [strict TypeScript rewrite](types.md#remaining-work) in small releases. Build a [continuity check for roads, pavements and cycleways](junctions.md#network-continuity-backlog) alongside a detailed scenery pass on **eastern line 12**. Use the same standard across the network. The work below is queued unless a check is recorded.
+**Next up.** Improve the existing tram network through [automated city checks](#automated-city-checks), [better graphics](#graphics-and-trees) and [more custom 3D models](landmarks.md#custom-3d-coverage). Start the scenery work on **eastern line 12**. Continue the [strict TypeScript rewrite](types.md#remaining-work) in small releases. [Line 15 and the metro](#expansion-after-the-current-tram-network) stay on the backlog until the current lines are in good shape.
+
+### Automated city checks
+
+Use repeatable checks for coverage across every playable tile. Spend manual review time on failures, representative journeys and places where a custom model makes a visible difference.
+
+1. Extend the [packed network checks](network-gate.md) to compare the rendered surface, collision and walking levels with the rail bed, overhead equipment, platforms, door thresholds and bridge landings. Test both sides of tile seams and each level of stacked crossings.
+2. Run the [street continuity checks](junctions.md#network-continuity-backlog) and [foundation checks](perustus.md) together. Catch cut-off roads, footpaths and cycleways, unsupported walls and buried entrances. Apply the same rules to generated buildings and custom replacements.
+3. Run changed tiles and neighbours on each edit and the full network before release. Report coverage, skipped cases and new failures by line and tile. Attach stable feature IDs, measured differences and a camera position. Fix recurring causes in the compiler or renderer and retain each confirmed example as a regression test.
 
 ### Priority defects and acceptance tests
 
@@ -21,13 +29,13 @@ For each confirmed defect, retain a small example that fails before repair and p
 2. **Lines 2 and 3.** Retain the [Messukeskus, eastern Tripla and floating building reports](issues.md#terrain-and-building-support). Revisit the Olympia cycleway and the approaches through Kallio.
 3. **Every remaining corridor.** Use the [route table](#regular-routes-and-scenery) to cover all 30 playable directions, including the weekend branches and a fresh check of 11 and 13. Reuse shared terrain fixes, then review each approach independently.
 
-Use the Koirasaaret work on line 11 and the line 13 street work as the quality bar. At every stop and between stops, inspect from the cab, passenger window and pavement. Check track support, crossings, usable paths, foundations, roofs and façades. Add [simple custom buildings](landmarks.md) where a silhouette or frontage defines the view. Record tile, direction, camera, finding and before/after evidence. Track unchecked tiles separately, including side streets, shared boundaries and playable areas beyond the tracks.
+Use Koirasaaret and the line 13 street work as references. Automate coverage of every stop and the stretches between stops. Sample cab, passenger and pavement views in both directions. Inspect flagged locations and high-impact views by hand. Keep before and after evidence. Track untested tiles separately, including side streets and areas beyond the tracks.
 
 **Longer term.** Grow an [independently editable Helsinki](junctions.md#a-city-we-can-keep-editing) block by block. Preserve authored streets and buildings across data refreshes, even if they eventually replace most of the original imports.
 
 ## Regular routes and scenery
 
-**Playable** means both directions work in the main game. **Beta** marks a playable first pass. Check both directions after each terrain rebuild. H and N services remain map references. Line 15 is outside this project. **Lighter** describes the building work on a new street. It still needs usable terrain, continuous rails, mapped buildings, collision checks and the major landmarks seen from the tram. A shared section inherits the earlier line’s improvements. The survey covers the regular central network. A route on the map alone does not count as a finished journey.
+**Playable** means both directions work in the main game. **Beta** marks a playable first pass. Check both directions after each terrain rebuild. H and N services remain map references. Line 15 is a [future expansion](#expansion-after-the-current-tram-network). **Lighter** describes the building work on a new street. It still needs usable terrain, continuous rails, mapped buildings, collision checks and the major landmarks seen from the tram. A shared section inherits the earlier line’s improvements. The survey covers the regular central network. A route on the map alone does not count as a finished journey.
 
 | Service | Termini in the working timetable | Play and building coverage |
 | --- | --- | --- |
@@ -64,8 +72,15 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 2. Ship the TypeScript and scenery work above in reviewable increments. Preserve the existing checks at elevated roads and the curved Käpylä platform.
 3. Exercise the new single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Keep the 30-second road fallback while replacing the traffic algorithm. Count each activation separately.
 4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, all ten existing encounters and the hidden costume mode. Keep the [trailer](#launch-trailer) reproducible from the game.
-5. Add [short comic encounters around Kamppi](events.md#kamppi-next), then rotate more local scenes across the network. Preserve the rare [SpåraKOFF](sparakoff.md) vehicle on ordinary forward duties. Individual shopfront commissions, further transport systems and the optional metro can wait.
-6. Aim for a substantial graphics upgrade. Compare [Three.js, Godot and Rust](engines.md#next-graphics-comparison) on the same moving scenes before choosing a production direction.
+5. Add [short comic encounters around Kamppi](events.md#kamppi-next), then rotate more local scenes across the network. Preserve the rare [SpåraKOFF](sparakoff.md) vehicle on ordinary forward duties. Keep [later projects](#later-projects) visible alongside the release queue.
+6. Deliver a [substantial graphics upgrade](#graphics-and-trees) alongside the city repairs. Keep browser and phone play viable.
+
+## Graphics and trees
+
+**Priority 1.** Make the visual improvement apparent from a moving tram. Target stable shadows and fine detail, light and shade under vehicles and bridges, convincing glass and lit interiors, varied ground materials, winter snow cover, wet streets and water reflections. Compare the current game with proposed improvements in [matched moving scenes](engines.md#next-graphics-comparison). Keep expensive effects on High. Measure frame pacing and memory on lower settings too.
+
+- **Trees should hold their shape from every angle.** Replace obvious crossed planes near the player and at middle distances with lightweight 3D trunks, branching limbs and irregular crowns. Vary species, size and silhouette. Keep cheaper distant representations only where the change is hard to see.
+- **Test the transition.** Follow the same row of trees from a passenger window, walk around one, then fly above it in Bird mode. Check summer and leafless views for visible X shapes, edge-on gaps, sudden jumps in size or colour, drifting shadows and flicker. Repeat on a phone preset with the same tree positions and route.
 
 ## Feature checks
 
@@ -100,7 +115,7 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 | 2 | Automatic turnarounds | Follow the same AI tram through alighting, the turning loop, layover and return. Check Kuusitie at the north end of line 3 first, then other termini. Preserve its identity through loops and timetable changes at Olympia and Jätkäsaari. Check both from aboard and from the pavement. |
 | 2 | Depot runs | When a duty ends, let the same tram follow mapped tracks to its depot. Show the familiar part of the trip as 3H, then change the destination display to H on the final depot leg (3 → 3H → H). Verify the actual pattern for each route. Keep H and N off the playable list. |
 | 2 | Low-floor city Artic | Add Helsinki’s modern low-floor Artic for inner-city routes as a separate vehicle from the X54 light rail tram. Check the shorter body, cab, passenger layout, door positions, step-free boarding, turning clearance and sound on the city network. |
-| 2 | Flowers, plants and trees | Sixteen tree profiles, shrubs and a flower kit are built locally. Integrate them with the inventory and the renderer. Vary tree species, age, silhouette and undergrowth. Give street beds, park meadows, rocky shores and courtyards distinct mixes of flowering plants and grasses. Check seasonal colour and motion from the cab, on foot and in flight. Preserve sightlines, platform clearance and phone frame pacing. |
+| 2 | Planting variety | Sixteen tree profiles, shrubs and a flower kit are built locally. Integrate them with the inventory and the renderer. Vary tree species, age, silhouette and undergrowth. Give street beds, park meadows, rocky shores and courtyards distinct mixes of flowering plants and grasses. Check seasonal colour and motion from the cab, on foot and in flight. Preserve sightlines, platform clearance and phone frame pacing. |
 | Later | Christmas at Stockmann | Once the centre is ready, add an original moving display to the shop window, with a small shifting crowd. Leave through space on the pavement and test from both the tram and street. Run it for several weeks around Christmas. |
 | Later | New Year light festival | After central landmarks and streets are finished, create original light art at a handful of public sites inspired by the atmosphere of Lux Helsinki. Give spectators space to gather safely and watch from the tram. Use a generous window around New Year. Do not copy existing installations. |
 | 1 | Light and materials | [Compared](renderers.md) contact shading, sun haze, moving reflections, wet paving, dusk water and crown lighting. Refine steep wet roads, articulated glazing and vehicle grounding. |
@@ -139,6 +154,15 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 [Yli veden](../cinema/README.md) is the 58-second launch film. Its first four seconds show the game’s Artic X54 in a Blender Cycles depot with ray-traced light and reflections. The rest uses the High WebGL renderer at 24 frames per second with choreographed camera and vehicle movement. The edit includes the playable network, the three trams, boarding and exploration, and credits with the public game address. The score and sound effects are original. Keep rendered media out of the game download and source repository.
 
 
-## Optional expansion after the trailer
+## Later projects
 
-Evaluate metro as a separate project once rail transfers and multilevel collision are dependable. It needs dedicated stock and physics, grade-separated stations with vertical pedestrian access, tunnel rendering, signals and its own service checks. Keep tram authenticity and the release ahead of that cost.
+- **Street detail.** Revisit the reusable [shopfronts](streetfront.md), ordinary façades, planting, winter ground treatment and vehicle contact shadows. Check existing work against the current city before rebuilding anything. Reserve bespoke entrances for visible sites.
+- **Commuter rail and waterfront.** Bring the [parked trains](lahijuna.md) at Helsinki Central into service with working boarding and alighting. Add vessel movements and passenger activity around the quays.
+- **Special services.** Retain rare SpåraKOFF appearances in ordinary service. Keep the optional two-car [summer circuit](pubirata.md) as a later idea with staggered departures and a separate game timetable. Keep H and N services off the playable list.
+
+## Expansion after the current tram network
+
+**Queued only.** Start neither expansion until the existing network is in good shape. Check all 30 playable directions on their service days. Review uninterrupted journeys, boarding and transfers, traffic stalls, track and street alignment, building support, conspicuous visual defects and phone stability. Resolve major failures and record remaining minor issues before starting new corridors.
+
+- **Tram 15, Itäkeskus – Keilaniemi.** Extend the [regional samples](region.md) to continuous coverage across Helsinki and Espoo. Include the tunnel, bridges, Leppävaara, Maari and Otaniemi. Check light rail platforms, the turquoise [Artic X54](vehicle.md), timetable, transfers and the actual playable extent on the map.
+- **Playable metro lines.** Cover both branches and their shared section. Plan dedicated trains, physics, signalling and service patterns. Model tunnels, elevated approaches, underground stations and walkable transfers between street, tram and platform. Check boarding, clearances and movement between levels in both directions.
