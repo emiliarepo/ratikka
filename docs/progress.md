@@ -186,3 +186,7 @@ Registered the [southern entrance treatment](messukeskus.md) for nearby views ar
 ### Kiasma in the street scene
 
 Activated the [Kiasma exterior](kiasma.md) with one renderer owner for its existing survey shell. The new zinc and glass treatment keeps the curved silhouette and the packed walking geometry. Future compilations protect shared façade coverage at the same replacement ID. No deployment.
+
+### Coastcheck CLI migration
+
+The walking and bridge approach diagnostic now builds from strict TypeScript. Existing commands keep their paths and output. A subprocess test uses the compiled collision module and a tiny packed city to exercise a continuous seam and a missing neighbor.
