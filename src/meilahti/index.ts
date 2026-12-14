@@ -1,5 +1,4 @@
 import {finite, list} from '../core/rc.js'
-import type {Tile} from '../core/spatial.js'
 import {Batch, lerp3, paint, xyz, type LinePose, type Point} from '../view/mesh.js'
 
 type Detail = [kind:'guard'|'kerb'|'dash'|'line'|'grate', id:string, points:Point[]]
@@ -78,7 +77,7 @@ function build(m:Batch,[kind,,points]:Detail,near:boolean){
 
 export function createMeilahti(){
   const material=paint({polygonOffset:true,polygonOffsetFactor:-.6,polygonOffsetUnits:-1})
-  function makeTile(tile:Tile,level:number){
+  function makeTile(tile:{key?:string;meilahti?:unknown},level:number){
     if(level>1||tile.meilahti===undefined)return null
     if(!list(tile.meilahti))throw Error('Invalid Meilahti tile')
     const m=new Batch()
