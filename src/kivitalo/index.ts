@@ -90,7 +90,7 @@ function reserved(rows:readonly StreetRow[],X:number,Z:number,w:number){
   return y
 }
 
-function elevation({p,i,X,Z,top,ground,point,levelEdge}:Bay,b:KivitaloBuilding,rows:readonly StreetRow[]|undefined,near:boolean,draw:Batch,glazing:Glass|undefined,cases:DisplayCase[]){
+function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloBuilding,rows:readonly StreetRow[]|undefined,near:boolean,draw:Batch,glazing:Glass|undefined,cases:DisplayCase[]){
   const {nx,nz,pitch:w,levels,step:h,count,style}=p
   const jugend=style===6,classic=style===5||style===3,office=style===11
   const palace=classic||jugend,early=b.year<1931&&!palace
@@ -178,7 +178,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge}:Bay,b:KivitaloBuilding,r
   }
   for(let j=first;j<levels;j++){
     const floor=y0+h*j,sill=floor+.225*h,head=floor+h*(classic?(style===3?.812:.777):jugend?.824:office?.871:.766)
-    if(head>H-.09||sill-.23<cap)continue
+    if(!admitted[j]||head>H-.09||sill-.23<cap)continue
     const r=w*(jugend||style===5?.244:style===3?.258:office?.441:style===2?.284:.301)
     const d=oriel&&j<endFloor?.72:0,arch=jugend&&j===levels-1
     if(b.ratu===360&&j===first){
@@ -218,7 +218,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge}:Bay,b:KivitaloBuilding,r
       }else if(!oriel&&j===1&&early)box(0,head+.14,2*r+.37,.11,.21,trim)
     }
   }
-  if(!near||!ground||b.ratu===360||cap>y0||style===3||style===2||count<2)return
+  if(!near||!ground||!admitted[0]||b.ratu===360||cap>y0||style===3||style===2||count<2)return
   const entry=i===Math.floor(count*.51),r=w*(entry?.32:.417)
   const sill=y0+h*(entry?.012:.103),head=y0+h*.85,stop=palace?head-h*.175:head
   if(!entry)band(y0+.05*h,.105*h,.143,granite)

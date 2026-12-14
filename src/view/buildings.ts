@@ -1,3 +1,4 @@
+import {wallCoverage,openingMap,openingShader,type Triangle} from '../solid/openings.js'
 import {frontRows,occupiedBays,type BayPlane,type FrontRow} from '../solid/fronts.js'
 import {alignSashes,sashFlag} from '../kivitalo/survey.js'
 import * as T from 'three'
@@ -10,6 +11,8 @@ import type {Sky} from './weather.js'
 
 interface Building extends BuildingFinish {
   tri:Int16Array|Int32Array
+  renderTri?:Float64Array
+  renderSource?:Uint32Array
   mesh?:boolean
   landmark?:string|null
   ratu?:number|null
@@ -23,7 +26,11 @@ interface BuildingTile {
   buildings:readonly unknown[]
 }
 type WeatherUniforms=Partial<Pick<Sky,'u'>>
-interface Plane extends WallExtent,BayPlane {finish:number;occupied:number}
+interface Plane extends WallExtent,BayPlane {
+  finish:number;occupied:number;offset:number
+  triangles:Triangle[]
+  nx:number;ny:number;nz:number;distance:number
+}
 interface Face {q:number;nx:number;ny:number;nz:number;plane:Plane|undefined}
 interface Attributes {
   pos:Float32Array;rgb:Float32Array;norm:Float32Array
@@ -51,6 +58,9 @@ function building(value:unknown):value is Building {
   const {id,kind,base,top,seed,tri,mesh,facade,floors,ratu,year,landmark,colour,sompa}=value
   return typeof id==='string'&&typeof kind==='string'&&finite(base)&&finite(top)&&finite(seed)
     &&(tri instanceof Int16Array||tri instanceof Int32Array)&&tri.length%9===0
+    &&((value.renderTri===undefined&&value.renderSource===undefined)||
+      (value.renderTri instanceof Float64Array&&value.renderSource instanceof Uint32Array&&
+       value.renderTri.length===value.renderSource.length*9))
     &&(mesh===undefined||typeof mesh==='boolean')
     &&(facade==null||typeof facade==='string')&&(floors==null||finite(floors))
     &&(ratu==null||finite(ratu))&&(year==null||finite(year))
@@ -114,9 +124,10 @@ function metal(b:BuildingFinish){
 const vary=`
   varying vec4 vField;
   flat varying vec4 vType;
+  flat varying int vOffset;
   varying vec3 vSurface, vRealNormal;
 `
-const head=vary+`
+const head=vary+openingShader+`
   uniform sampler2D grains;
   uniform vec3 skyMid,cloudShade,skyTop,sunlight,sunDir;
   uniform float t,night,rain,snow,sunBright,high,lowSun;
@@ -209,7 +220,8 @@ const head=vary+`
     }
     glow=vec3(0.);
     if(style==.0||wp.y<0.||wp.y>=floorNo||vField.w<.91||headRoom<.05)return wall;
-    if(ground&&flags>1&&cell.x>=0.&&cell.x<23.&&
+    if(cell.x<0.||cell.x>=vField.w)return wall;
+    if(ground&&flags>1&&cell.x<23.&&
        (flags&(2<<int(cell.x)))!=0)return wall;
     float halfW=shop?.417:office?.441:works?.348:historic?.244:funz?.301:tower?.319:wood?.242:civic?.258:.284;
     float sill=shop?.103:balcony?.13:works?.40:office?.205:.225;
@@ -217,6 +229,12 @@ const head=vary+`
     if(vType.w<-.5){halfW*=.80;sill+=.057;}
     bool entry=ground&&abs(cell.x-floor(vField.w*.51))<.1;
     if(entry){sill=.012;halfW=shop?.32:.284;}
+    float rhythm=0.;
+    if(vOffset>0){
+      vec4 bay=openingAt(vOffset+int(cell.x)*int(floorNo)+int(cell.y));
+      if(bay.x==0.)return wall;
+      halfW=bay.x;sill=bay.y;lintel=bay.z;rhythm=bay.w;
+    }
     bool arched=(civic||historic)&&(ground||jugend&&headRoom<1.01);
     if(arched){
       float a=clamp(x/halfW,.0,1.);
@@ -224,9 +242,28 @@ const head=vary+`
     }
     vec2 edge=vec2(halfW-x,min(y-sill,lintel-y));
     float inner=smoothstep(-dd.x,dd.x,edge.x)*smoothstep(-dd.y,dd.y,edge.y);
-    float rimW=historic?.051:.021;
+    float rimW=historic?.051:rhythm>.8?.036:.021;
     float outer=smoothstep(-dd.x,dd.x,edge.x+rimW)*smoothstep(-dd.y,dd.y,edge.y+rimW*.71);
     float crown=max(.0,outer-inner);
+    // Keep stair bays aligned from floor to floor. All finishes stay on
+    // the admitted wall, including the return beside a recessed balcony.
+    float facade=mod(seed,7.);
+    bool landing=rhythm>.5&&rhythm<.8;
+    if(landing){
+      vec3 tile=facade<3.?vec3(.105,.181,.177):facade<5.?vec3(.257,.14,.091):vec3(.258,.279,.268);
+      float strip=line(x,halfW+.039,dd.x);
+      wall=mix(wall,tile*(.74+.4*y),strip*(1.-fade)*.79);
+      wall*=1.-.26*strip*line(abs(y-lintel-.028),.02,dd.y);
+    }else if(!ground&&office){
+      float backing=line(x,halfW+.018,dd.x);
+      vec3 metal=facade<3.?vec3(.095,.145,.16):vec3(.226,.217,.207);
+      wall=mix(wall,metal,backing*(1.-fade)*.79);
+      wall*=1.+.26*line(abs(y-sill+.021),.012,dd.y)*backing;
+    }else if(balcony){
+      float recess=line(x,.425,dd.x)*line(abs(y-.494),.448,dd.y);
+      float returnSide=smoothstep(.29,.419,x);
+      wall*=1.-recess*(.31+.25*returnSide+.18*y)*(1.-fade);
+    }
     // Moulded lintels and sill caps. Relief is dark on the underside.
     vec3 trim=brick?vec3(.555,.465,.37):mix(vec3(.94,.895,.807),wall,.37);
     if(classic||jugend||civic||wood){
@@ -236,7 +273,15 @@ const head=vary+`
       wall*=1.-.29*shadow;
       if(classic&&!ground){
         float over=lintel+.071-(x*.132);
-        wall=mix(wall,trim,line(abs(y-over),.024,dd.y)*line(x,halfW+.054,dd.x));
+        if(facade<3.)over=lintel+.054;
+        if(facade>=5.)over-=x*x*.41;
+        float capWidth=line(x,halfW+.054,dd.x);
+        wall=mix(wall,trim,line(abs(y-over),.024,dd.y)*capWidth);
+        wall*=1.-.19*capWidth*line(abs(y-over+.028),.012,dd.y);
+      }
+      if(arched&&headRoom>.4){
+        float key=line(x,.039+.048*max(y-lintel,0.),dd.x)*line(abs(y-lintel-.042),.044,dd.y);
+        wall=mix(wall,trim*1.17,key*(1.-fade)*.75);
       }
     }else wall*=1.-.29*crown;
     vec2 ang=vec2(dot(v,vec3(n.z,0.,-n.x)),v.y)/max(.21,dot(v,n));
@@ -273,6 +318,16 @@ const head=vary+`
     float transom=line(abs(inset.y-(shop?.727:.61)),.011,dd.y);
     if(newbuild&&!shop||works)transom*=.24;
     if(office||works)vertical=max(vertical,line(abs(abs(inset.x-.5)-.238),.009,dd.x));
+    if(rhythm>.8){
+      // A paired casement with a masonry pier and a common recessed head.
+      float pier=line(x,.041,dd.x);
+      wall=mix(wall,trim,pier*.26);
+      inner*=1.-pier;
+      vertical=line(abs(abs(inset.x-.5)-.194),.011,dd.x);
+    }else if(rhythm>.5){
+      vertical=line(abs(inset.x-.5),.016,dd.x);
+      transom=line(abs(inset.y-.52),.019,dd.y);
+    }
     float muntins=clamp(max(vertical,transom),.0,1.)*(1.-fade);
     float aperture=inner*pane*(1.-muntins);
     vec3 frame=wood||classic?vec3(.62,.54,.42):(funz||style==8.?vec3(.54,.51,.46):vec3(.064,.062,.06));
@@ -282,15 +337,27 @@ const head=vary+`
     glow=(reflected*fres*(.67+.26*fullRow)+warmth*lit)*aperture;
     // A passing tram sees fascia, painted metal mullions and recessed shop glass.
     if(shop){
-      float sign=line(abs(y-.919),.044,dd.y);
+      float sign=line(abs(y-.919),.044,dd.y)*line(x,.487,dd.x);
       vec3 enamel=mod(seed,3.)<1.?vec3(.045,.148,.135):mod(seed,3.)<2.?vec3(.24,.062,.031):vec3(.034,.062,.088);
       result=mix(result,enamel,sign);
     }
     if(balcony){
-      float rail=line(abs(y-.412),.015,dd.y)*line(x,.443,dd.x);
-      float spindles=line(abs(fract(uv.x*13.)-.5),.11,dd.x*10.)*line(x,.423,dd.x)*line(abs(y-.25),.15,dd.y);
-      float grille=max(rail,spindles*(1.-fade));
-      result=mix(result,vec3(.168,.187,.178),grille);
+      float width=line(x,.434,dd.x);
+      float rail=line(abs(y-.412),.015,dd.y)*width;
+      float ledge=line(abs(y-.086),.023,dd.y)*width;
+      float lower=line(x,.423,dd.x)*line(abs(y-.25),.15,dd.y);
+      float posts=line(abs(fract(uv.x*13.)-.5),.11,dd.x*10.);
+      float grille=posts*(1.-smoothstep(.012,.066,dd.x));
+      vec3 screen=vec3(.168,.187,.178);
+      if(newbuild&&facade<5.){
+        grille=.58+.39*line(abs(x-.205),.009,dd.x);
+        screen=mix(vec3(.103,.166,.154),reflected,.42);
+      }else if(facade>=5.){
+        grille=.97;
+        screen=mix(trim,wall,.4)*(.72+.62*y);
+      }
+      grille=max(max(ledge,rail),grille*lower);
+      result=mix(result,mix(screen,trim,max(rail,ledge)),grille);
       glow*=1.-grille;
     }
     return mix(result,wall*.79,fade*.75);
@@ -324,26 +391,28 @@ const finish=`
   totalEmissiveRadiance+=glowWindow;
 `
 
-function material(weather:WeatherUniforms){
+function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'helsinki-facade-3'
+  mat.customProgramCacheKey=()=> 'helsinki-facade-4'
   mat.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,weather.u)
+    Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
     shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vSurface=position;
       vRealNormal=normal;
       vField=fieldInfo;
       vType=houseInfo;
+      vOffset=int(abs(houseInfo.w))/4;
+      vType.w=sign(houseInfo.w)*mod(abs(houseInfo.w),4.);
     `)
     shader.fragmentShader=alignSashes(head)+shader.fragmentShader.replace('#include <color_fragment>',finish)
   }
   return mat
 }
 
-function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,rows:readonly FrontRow[]|undefined){
-  const sash=sashFlag(b)
+function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[]){
   const a=b.tri
+  const fitted=sashFlag(b)===2
   const base=b.base
   const id=kind.indexOf(b.kind)
   const typ=id===-1?8:id
@@ -353,12 +422,10 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   const num=clamp(Number(b.floors)||Math.round(estimated/floorH),1,55)
   const stories=clamp(estimated/num,floorH*.90,floorH*1.14)
   const bay=([3.65,4.4,2.93,3.54,2.33,2.97,2.79,3.1,3.35,3.15,3.42,2.72][typ])*(.964+hash(b.seed+4)%12*.007)
-  const facade=swatch(b),cap=metal(b)
-  const random=b.seed%251
-  const brick=bareBrick(b)
+
   // Collect triangles on the same facade plane before setting out window bays.
   // This keeps mullions aligned across triangulation diagonals.
-  const faces:Face[]=[],planes=new Map<number,Plane>()
+  const source:Face[]=[],planes:Plane[]=[]
   for(let q=0;q<a.length;q+=9){
     const ux=a[q+3]-a[q],uy=a[q+4]-a[q+1],uz=a[q+5]-a[q+2]
     const vx=a[q+6]-a[q],vy=a[q+7]-a[q+1],vz=a[q+8]-a[q+2]
@@ -366,40 +433,132 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
     const l=Math.sqrt(nx*nx+ny*ny+nz*nz)
     if(l<1)continue
     nx/=l;ny/=l;nz/=l
-    const roof=Math.abs(ny)>.29
-    let plane:Plane|undefined
-    if(!roof){
-      const theta=Math.round(Math.atan2(nx,nz)*38)
-      const horizontal=Math.sin(theta/38),vertical=Math.cos(theta/38)
-      const key=theta*100000+Math.round((a[q]*horizontal+a[q+2]*vertical)/58)
-      plane=planes.get(key)
-      if(!plane){
-        plane={x:a[q]*.01,z:a[q+2]*.01,dx:vertical,dz:-horizontal,lo:1e8,hi:-1e8,bottom:1e8,top:-1e8,area:0,finish:0,spans:0,occupied:0}
-        planes.set(key,plane)
-      }
-      plane.area+=l*.00005 // cross product in square centimetres, twice the face area
-      for(let j=0;j<9;j+=3){
-        const u=(a[q+j]*plane.dx+a[q+j+2]*plane.dz)*.01
-        const y=a[q+j+1]*.01
-        plane.lo=Math.min(plane.lo,u);plane.hi=Math.max(plane.hi,u)
-        plane.bottom=Math.min(y,plane.bottom);plane.top=Math.max(y,plane.top)
-      }
+    source.push({q,nx,ny,nz,plane:undefined})
+  }
+  // Start with the broad faces. All vertices must fit the candidate plane.
+  // A rounded bearing and a single vertex can split a long diagonal or
+  // merge a recessed wall with the street front.
+  const walls=source.filter(f=>Math.abs(f.ny)<=.29)
+  const span=(q:number)=>Math.max(a[q],a[q+3],a[q+6])-Math.min(a[q],a[q+3],a[q+6])
+    +Math.max(a[q+2],a[q+5],a[q+8])-Math.min(a[q+2],a[q+5],a[q+8])
+  walls.sort((a,b)=>span(b.q)-span(a.q)||a.nx-b.nx||a.nz-b.nz)
+  for(const f of walls){
+    const {q,nx,ny,nz}=f
+    let p=planes.find(p=>{
+      const dot=nx*p.nx+ny*p.ny+nz*p.nz
+      if(dot<.9995)return false
+      const tolerance=dot>1-1e-12?.001:1.6
+      for(let j=q;j<q+9;j+=3)
+        if(Math.abs(a[j]*p.nx+a[j+1]*p.ny+a[j+2]*p.nz-p.distance)>tolerance)return false
+      return true
+    })
+    if(!p){
+      const theta=Math.round(Math.atan2(nx||0,nz)*38)/38
+      p={x:a[q]*.01,z:a[q+2]*.01,dx:Math.cos(theta),dz:-Math.sin(theta),lo:Infinity,hi:-Infinity,
+        bottom:Infinity,top:-Infinity,area:0,finish:0,spans:0,occupied:0,offset:0,triangles:[],
+        nx,ny,nz,distance:a[q]*nx+a[q+1]*ny+a[q+2]*nz}
+      planes.push(p)
     }
-    faces.push({q,nx,ny,nz,plane})
+    f.plane=p
+    const point=(j:number):[number,number]=>[(a[j]*p.dx+a[j+2]*p.dz)*.01,a[j+1]*.01]
+    const tri:Triangle=[point(q),point(q+3),point(q+6)]
+    if(!b.renderTri)p.triangles.push(tri)
+    const [u,v,w]=tri
+    p.area+=.5*Math.abs((v[0]-u[0])*(w[1]-u[1])-(w[0]-u[0])*(v[1]-u[1]))
+    for(const [x,y] of tri){
+      p.lo=Math.min(p.lo,x);p.hi=Math.max(p.hi,x)
+      p.bottom=Math.min(p.bottom,y);p.top=Math.max(p.top,y)
+    }
+  }
+  // Keep the original survey for floor heights and bay numbers. Only the
+  // visible part of each wall can hold a window after a party-wall cut.
+  let faces=source
+  if(b.renderSource&&b.renderTri){
+    faces=[]
+    const positions=b.renderTri
+    let cursor=0
+    for(let i=0;i<b.renderSource.length;i++){
+      const original=b.renderSource[i]*9,q=i*9
+      while(cursor<source.length&&source[cursor].q<original)cursor++
+      const face=source[cursor]
+      if(!face||face.q!==original)continue
+      faces.push({...face,q})
+      const p=face.plane
+      if(!p)continue
+      const point=(j:number):[number,number]=>[(positions[j]*p.dx+positions[j+2]*p.dz)*.01,positions[j+1]*.01]
+      p.triangles.push([point(q),point(q+3),point(q+6)])
+    }
   }
   // Estimate the occupied envelope from the dominant lengths of vertical faces.
   let highest=base+estimated,longest=0
-  for(const p of planes.values()){
+  for(const p of planes){
     const width=p.hi-p.lo
     p.finish=b.mesh?roofFinish(p,base,height,stories):0
     if(p.finish<0)continue
-    if(p.finish!==setback&&width>longest&&p.top>base+estimated*.63){longest=width;highest=p.top}
+    if(p.finish!==setback&&(width>longest||width===longest&&p.top>highest)&&p.top>base+estimated*.63){longest=width;highest=p.top}
     p.spans=width<1.36?0:Math.max(1,Math.round(width/bay))
     p.occupied=occupiedBays(p,rows,cx,cz)
   }
   const storeys=clamp((highest-base)/num,stories*.9,stories*1.11)
   const levels=clamp(Math.round((highest-base)/storeys),1,60)
   const storey=clamp((highest-base)/levels,2.64,5.25)
+  for(const p of planes){
+    if(!p.spans||!typ)continue
+    const pitch=(p.hi-p.lo)/p.spans
+    const step=p.finish===setback?p.top-p.bottom:storey
+    const datum=p.finish===setback?p.bottom-step*(levels-1):base
+    const fits=wallCoverage(p.triangles)
+    p.offset=atlas.length/4
+    for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
+      const ground=j===0,top=j===levels-1
+      const historic=typ===5||typ===6,office=typ===11
+      const shop=ground&&p.spans>1&&(historic||typ===7||office||typ===9)
+      const entry=ground&&i===Math.floor(p.spans*.51)
+      const balcony=typ>=8&&typ<=10&&!ground&&(i+b.seed%251)%3===0
+      let width=shop?.417:office?.441:typ===1?.348:historic?.244:typ===7?.301:typ>=9?.319:typ===4?.242:typ===3?.258:.284
+      let sill=shop?.103:balcony?.13:typ===1?.40:office?.205:.225
+      let head=shop?.85:typ===3?.812:typ===6?.824:historic?.777:office?.871:.766
+      let rhythm=0
+      if(pitch<2.06){width*=.8;sill+=.057}
+      if(entry){sill=.012;width=shop?.32:.284}
+      // Near fitted frames retain their measured dimensions. The skyline
+      // lacks address metadata, so test the same envelope for both variants.
+      const plainWidth=width,plainSill=sill,plainHead=head
+      if(!ground&&pitch>=2.4){
+        const phase=(i+b.seed%251)%5
+        if(typ>=7&&typ<=10&&!balcony){
+          if(phase===0){width=.172;sill=.16;head=.868;rhythm=170}
+          else if(phase===2||phase===3){width=.372;rhythm=255}
+          else if(top){sill=.306;head=.738}
+        }else if(office){
+          if(phase===0){width=.268;sill=.144;rhythm=170}
+          else if(top){sill=.316;head=.802}
+        }else if(historic||typ===3){
+          if(top&&levels>2){width*=.91;sill=.294;head=.71}
+          else if(phase===2){width=.328;rhythm=255}
+        }
+      }
+      const center=p.lo+(i+.5)*pitch,y=datum+j*step
+      const trim=historic||typ===3||typ===4
+      const jamb=Math.max(shop?.493:balcony?.46:0,Math.max(width,plainWidth)+(trim?.075:.04))*pitch
+      const left=center-jamb,right=center+jamb
+      const bottom=y+(entry?0:Math.min(sill,plainSill)-(trim?.085:.03))*step
+      const lintel=y+Math.max(shop?.97:0,Math.max(head,plainHead)+(trim?.1:.045))*step
+      if(!fits(left,right,bottom,lintel))atlas.push(0,0,0,0)
+      else if(fitted)atlas.push(Math.round(plainWidth*255),Math.round(plainSill*255),Math.round(plainHead*255),0)
+      else atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
+    }
+  }
+  return {faces,levels,storey,typ}
+}
+
+function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined){
+  const sash=sashFlag(b)
+  const {faces,levels,storey,typ}=layout(b,cx,cz,atlas,rows)
+  const a=b.renderTri??b.tri,base=b.base
+  const facade=swatch(b),cap=metal(b)
+  const random=b.seed%251
+  const brick=bareBrick(b)
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const p=plane&&plane.finish>=0?plane:undefined
@@ -425,7 +584,8 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         dst.field[it+1]=p.finish===setback?levels-1+(y-p.bottom)/(p.top-p.bottom):(y-base)/storey
         dst.field[it+2]=levels
         dst.field[it+3]=p.spans
-        dst.type[it+3]=sash*(width/(p.spans||1)<2.06?-1:1)
+        // Preserve the signed narrow and fitted flags in the low two bits.
+        dst.type[it+3]=(p.offset*4+sash)*(width/(p.spans||1)<2.06?-1:1)
       }else{
         dst.field[it]=(x*acrossX+z*acrossZ)*1.83
         dst.field[it+1]=plane?y-plane.bottom:0
@@ -445,17 +605,24 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
   function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>){
     const blocks=tile.buildings.filter(building).filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
     let count=0
-    for(const b of blocks)count+=b.tri.length/3
+    for(const b of blocks)count+=(b.renderTri??b.tri).length/3
     if(!count)return null
     const dst={pos:new Float32Array(count*3),rgb:new Float32Array(count*3),norm:new Float32Array(count*3),
       field:new Float32Array(count*4),type:new Float32Array(count*4)}
+    const atlas=[0,0,0,0]
     let i=0
     const fronts=record(kit.fronts)?kit.fronts:undefined
-    for(const b of blocks)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,frontRows(fronts?.[b.id]??b.sompa?.fronts))
+    for(const b of blocks)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(fronts?.[b.id]??b.sompa?.fronts))
     const g=new T.BufferGeometry()
     for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]] as const)
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
-    const mesh=new T.Mesh(g,plaster)
+    const map=openingMap(g,atlas)
+    const surface=material(weather,map)
+    surface.onBeforeRender=()=>{surface.depthFunc=plaster.depthFunc}
+    g.addEventListener('dispose',()=>{map.dispose();surface.dispose()})
+    const mesh=new T.Mesh(g,surface)
+    // Draw the shell before its trim regardless of tile material creation order.
+    mesh.renderOrder=-1
     mesh.castShadow=mesh.receiveShadow=true
     mesh.name='talot '+tile.key
     mesh.userData.dispose=()=>g.dispose()
@@ -467,4 +634,4 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
 
 type HorizonInput=Parameters<typeof distantCity>
 export const makeHorizon=(data:HorizonInput[0],weather:HorizonInput[1],flora:HorizonInput[2],
-  stream=false,builtSites:ReadonlySet<string>=unrestricted):ReturnType<typeof distantCity>=>distantCity(data,weather,flora,swatch,metal,stream,builtSites)
+  stream=false,builtSites:ReadonlySet<string>=unrestricted):ReturnType<typeof distantCity>=>distantCity(data,weather,flora,swatch,metal,stream,builtSites,layout)

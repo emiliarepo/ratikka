@@ -129,3 +129,131 @@ def test_west_harbour_scale_keeps_centimetres_during_mesh_repair():
     for b,a,kind in zip(records,(wide,small+np.array([0,0,5000])),('<i4','<i2')):
         raw = np.frombuffer(b64decode(b['tri']),kind).reshape(a.shape)
         np.testing.assert_array_equal(raw,a)
+
+
+def rendered(b):
+    kind='<i4' if b.get('wide') else '<i2'
+    src=np.frombuffer(b64decode(b['tri']),kind).reshape(-1,3,3)
+    cuts={i:np.array(coords).reshape(-1,3,3) for i,*coords in b.get('cuts',[])}
+    return np.concatenate([cuts.get(i,src[i:i+1]) for i in range(len(src))])
+
+
+def test_render_registry_matches_independent_runtime_replacements():
+    import json
+    from compiler.facades import RENDER_EXCLUDED
+    ids=subprocess.check_output(['node','--input-type=module','-e',"""
+      import {replacements} from './web/landmarks/replacements.js'
+      console.log(JSON.stringify([...replacements]))
+    """],cwd=Path(__file__).resolve().parents[1])
+    assert RENDER_EXCLUDED==set(json.loads(ids))|{'b881279','b881280','b831889'}
+
+
+def test_cross_tile_wide_fractional_wall_keeps_source_yaw_and_raw_skyline():
+    from compiler.facades import supplement
+    # In a common frame the wall follows z=x/2. Neither winding is expendable
+    # outside the overlap. One tile owns a long, 32-bit surveyed triangle.
+    def wall(points):
+        return np.array([[[x,y,x//2] for x,y in points]])
+    left=wall([(9400,0),(9800,0),(9400,603)])
+    right=wall([(9520,500),(41000,500),(9520,0)])
+    a=building('a',left)
+    local=right-[19200,0,0]
+    b=dict(id='b',mesh=True,wide=True,tri=b64encode(local.astype('<i4')).decode())
+    originals=a['tri'],b['tri']
+    sky=[[0,6,'office',[],k,0,None,None,t,None,k=='b'] for k,t in zip('ab',originals)]
+    supplement({(1,0):[b],(0,0):[a]},{'sky':sky})
+    assert (a['tri'],b['tri'])==originals
+    assert b['cuts']==sky[1][11] and sky[1][8]==b['tri']
+    cut=rendered(b)+[19200,0,0]
+    assert np.any(cut!=np.rint(cut))
+    assert np.allclose(cut[:,:,0],2*cut[:,:,2])
+    n=np.cross(cut[:,1]-cut[:,0],cut[:,2]-cut[:,0])
+    assert np.all(n[:,2]<0) and np.allclose(n[:,0],-n[:,2]/2)
+    effective=sh.polygons(np.concatenate([rendered(a),cut])[:,:,:2])
+    before=sh.union_all(sh.polygons(np.concatenate([left,right])[:,:,:2]))
+    assert before.symmetric_difference(sh.union_all(effective)).area<1e-6
+    assert abs(sh.area(effective).sum()-before.area)<1e-6
+    old=a.copy(),b.copy()
+    supplement({(0,0):[a],(1,0):[b]},{'sky':sky})
+    assert old==(a,b)
+
+
+def test_same_plane_fractional_cuts_leave_hole_and_recess():
+    from compiler.facades import supplement
+    # A skew overlap at the head of the arch must not close the opening.
+    surround=sh.box(0,0,800,600).difference(sh.box(200,100,500,450))
+    wall=lift(surround,2,np.array([0,0,1,0]),1)
+    peak=np.array([[[0,475,0],[800,495,0],[331,713,0]]])
+    b=building('b',np.concatenate([wall,peak,panel(0,800,z=-1)]))
+    consolidate({(0,0):[b]}, {})
+    supplement({(0,0):[b]}, {})
+    assert 'cuts' in b
+    faces=rendered(b)
+    assert np.allclose(faces[faces[:,0,2]==-1],panel(0,800,z=-1))
+    parts=sh.polygons(faces[faces[:,0,2]==0,:,:2])
+    shape=sh.union_all(parts)
+    assert not shape.covers(sh.Point(350,200))
+    assert shape.symmetric_difference(surround.union(sh.Polygon(peak[0,:,:2]))).area<1e-6
+    assert abs(sh.area(parts).sum()-shape.area)<1e-6
+
+
+def test_cut_reader_preserves_source_and_distant_geometry():
+    subprocess.run(['node','--input-type=module','-e',"""
+      import assert from 'node:assert/strict'
+      import {hydrate,renderTriangles} from './web/core/spatial.js'
+      import {makeHorizon} from './web/view/buildings.js'
+      const bytes=n=>Buffer.alloc(n).toString('base64')
+      const a=[0,0,0,400,0,0,0,600,0],b=[0,0,0,400,0,0,0,600,1]
+      const tri=new Int32Array([...a,...b,...a])
+      const raw=Buffer.from(tri.buffer).toString('base64')
+      const cuts=[[0],[1,...b,0,0,0,399.25,0,0,0,600,1]]
+      const buildings=[{id:'a',tri:raw,rings:[],wide:true,cuts},{id:'old',tri:raw,rings:[],wide:true}]
+      const tile=hydrate({version:1,i:0,k:0,factor:1,h:bytes(193**2*2),ground:bytes(194**2),
+        blocked:bytes(Math.ceil(193**2/8)),props:[],plants:[],buildings})
+      const [patched,legacy]=tile.buildings
+      assert.deepEqual(patched.tri,tri)
+      assert.deepEqual([...patched.renderSource],[1,1,2])
+      assert.equal(patched.renderTri[12],399.25)
+      assert.equal(legacy.renderTri,undefined)
+      for(const invalid of [[],[[1],[1]],[[2],[0]],[[3]],[[.5]],[[0,1]],[[0,...a.slice(1),NaN]]])
+        assert.throws(()=>renderTriangles(tri,invalid,96,96))
+      // A sub-millimetre sliver reverses when uploaded at x=4128 m.
+      const narrow=[0,0,0,100,0,100,10,0,10.001]
+      const upload=renderTriangles(new Int16Array([0,0,0,100,0,100,0,0,100]),[[0,...narrow]],4128,96)
+      const [x,,z,a1,,b1,c1,,d1]=Float32Array.from(upload.renderTri,(v,i)=>v*.01+[4128,0,96][i%3])
+      assert.ok((a1-x)*(d1-z)-(b1-z)*(c1-x)>0)
+      const row=[0,6,'office',[],'a',5,null,null,raw,null,true,cuts]
+      for(const stream of [false,true]){
+        const h=makeHorizon({skyline:{'0_0':[row]}},{u:{}},{},stream)
+        h.update(0,0,new Map(),1500)
+        const pos=h.root.children[0].geometry.attributes.position
+        assert.equal(pos.count,9)
+        assert.equal(pos.getX(4),Math.fround(96+399.25*.01))
+      }
+    """],check=True,cwd=Path(__file__).resolve().parents[1])
+
+
+def test_packed_gate_detects_uncut_duplicate_across_two_blocks_and_mirror_drift():
+    from qa.mesh_audit import measure
+    from compiler.facades import supplement
+    import pytest
+    wall = np.array([[[9400,0,4700],[9800,0,4900],[9400,603,4700]]])
+    a = building("a",wall)
+    b = building("b",wall-[19200,0,0])
+    tiles = {(0,0):[a],(1,0):[b]}
+    sky = dict(all=[[0,6,'office',[],f['id'],0,None,None,f['tri'],None,False] for f in (a,b)])
+    raw = measure(tiles,sky)
+    assert not raw['valid'] and raw['renderExcessM2']>13 and raw['skylineExcessM2']>13
+    supplement(tiles,sky)
+    out = measure(tiles,sky)
+    assert out['valid'] and out['effectiveFaces']==1 and out['float32Collapsed']==0
+    assert out['renderExcessM2']==out['skylineExcessM2']==out['coverageChangeM2']==0
+    sky['all'][0][10] = True
+    with pytest.raises(ValueError,match='Different skyline mesh'):
+        measure(tiles,sky)
+    with pytest.raises(ValueError,match='Different skyline mesh'):
+        supplement(tiles,sky)
+    sky['all'][0][10] = False
+    sky['all'][0][8] = 'invalid'
+    with pytest.raises(ValueError,match='Different skyline mesh'):
+        measure(tiles,sky)

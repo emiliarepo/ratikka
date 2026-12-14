@@ -503,6 +503,10 @@ __pycache__/
 /sources/textured/decode.cjs
 /tests/basis-decoder.test.mjs
 
+/web/solid/openings.js
+/qa/openings.mjs
+/tests/openings.test.mjs
+
 /web/view/panels.js
 /tests/panels.test.mjs
 

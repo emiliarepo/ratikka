@@ -250,6 +250,8 @@ def build(limit=None):
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)
     blocks.walls=building_walls(blocks,city)
+    from .facades import supplement
+    city.counts['retriangulatedWallFaces']=supplement(blocks.by_tile,blocks.skyline)
     kansi.index_walls(blocks.walls,city)
     metrosilta.index_walls(blocks.walls,city)
     if SOUTH:

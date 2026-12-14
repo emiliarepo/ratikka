@@ -4,7 +4,6 @@ from stage import INIT, PAGE, CAMERAS
 import numpy as np
 from PIL import Image
 import base64
-import gzip
 import io
 import json
 import sys
@@ -37,27 +36,12 @@ SETUP = """async()=>{
 
 
 def audit():
-    """Count excess area once per extra layer, including opposite windings."""
     sys.path.insert(0,str(ROOT))
-    import shapely as sh
-    from compiler.facades import conflicts, redundant, REPLACED
-    from compiler.geo import T
-    arrays=[]
-    for path in sorted((ROOT/'web/city/tiles').glob('*.rc')):
-        with gzip.open(path) as f:
-            tile=json.load(f)
-        origin=np.array([T*tile['i']+T//2,0,T*tile['k']+T//2])*100
-        for b in tile['buildings']:
-            if not b.get('landmark') and b['id'] not in REPLACED:
-                arrays.append(np.frombuffer(base64.b64decode(b['tri']),'<i4' if b.get('wide') else '<i2').reshape(-1,3,3)+origin)
-    tri=np.concatenate(arrays)
-    collapsed=~np.any(np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]),axis=1)
-    print('faces',len(tri),'collapsed',collapsed.sum(),'duplicates',redundant(tri[~collapsed]).sum())
-    area=np.zeros(3)
-    for axis,plane,_,_,polys in conflicts(tri):
-        excess=sh.area(polys).sum()-sh.union_all(polys).area
-        area[axis]+=excess*np.linalg.norm(plane[:3])/plane[axis]*.0001
-    print('excess m² by dominant normal',area,'total',area.sum())
+    from qa.mesh_audit import packed
+    report=packed(ROOT/'web/city')
+    print(json.dumps(report,sort_keys=True,allow_nan=False))
+    if not report['valid']:
+        raise SystemExit(1)
 
 
 def main():
