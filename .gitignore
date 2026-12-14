@@ -138,10 +138,11 @@ __pycache__/
 /web/landmarks/vanhahalli/*.js
 /web/landmarks/stocka/*.js
 /web/linjat3/index.js
-/web/kanava/index.js
 /web/landmarks/lansi/*.js
 
 /web/landmarks/eduskunta/*.js
 /web/karhupuisto/*.js
 /web/meilahti/*.js
 /web/landmarks/redi/*.js
+/web/itavayla/*.js
+/web/kanava/index.js
