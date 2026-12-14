@@ -8,10 +8,15 @@ export function createSteps(){
       if(!tile.flights||level===2)return null
       const m=new Batch()
       for(const f of tile.flights){
-        const {count,rise,run,width}=f
+        const {count,rise,run,width,landing}=f
+        const depth=landing ? .5 : .32
+        if(landing){
+          m.axis(f,0,-depth/2,-landing/2,width,depth,landing,0x93928d)
+          m.axis(f,0,count*rise-depth/2,count*run+landing/2,width,depth,landing,0x93928d)
+        }
         for(let j=0;j<count;j++){
           const y=(j+1)*rise
-          m.axis(f,0,y-.16,(j+.5)*run,width,.32,run,0x93928d)
+          m.axis(f,0,y-depth/2,(j+.5)*run,width,depth,run,0x93928d)
           m.axis(f,0,y-.020,j*run+.025,width+.008,.046,.057,0xcac8bb)
         }
         for(const side of [-1,1]){
