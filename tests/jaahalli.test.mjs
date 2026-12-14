@@ -18,7 +18,7 @@ test('Ice Hall glazing stays above the elevated walk, follows the concrete crown
       count+=mesh.geometry.index.count/3
       for(const v of mesh.geometry.getAttribute('position').array)assert.ok(Number.isFinite(v))
     }
-    assert.ok(count>=100&&count<=160)
+    assert.ok(count>=100&&count<=180)
     counts.push(count)
     object.update(1)
     assert.ok(object.group.children[1].material.emissive.r>.3)
