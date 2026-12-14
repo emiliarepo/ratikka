@@ -1,8 +1,25 @@
 # Hetki
 
-Ten local encounters are visible from the platforms, passing trams and nearby streets in this build. The preschool group near the zoo responds to the tram bell.
+The original ten encounters are visible from the platforms, passing trams and nearby streets in this build. The preschool group near the zoo responds to the tram bell.
 
 At Rautatientori, three people point the way for a traveller laden with suitcases. At Korkeasaari, a preschool group waves on one side and autumn evening visitors wear blinking cat ears on the other. At Yliskylä a child shows off a miniature tram alongside a grandparent. These are platform performances. They do not board vehicles, play dialogue or alter the timetable.
+
+## Kamppi at Simonkatu
+
+This local build adds three performances at the back of H0232, eight metres before the stop centre. Look right on 5, 5T, 7 or 9 in direction 0, or left across the other track in direction 1. No input or bell is needed. The opposite island is too narrow for this cast.
+
+The route key and half-hour of arrival select one scene or a quiet visit between 08:00 and 22:00 in all four seasons. The choice holds inside the 96 m viewing radius, including across a half-hour boundary. Changing route or jumping the clock by more than three minutes resets it. Leave the area before trying a new arrival. The actors yield to walkers and nearby passengers.
+
+| Arrival on 9-0 | What to watch |
+| --- | --- |
+| 09:00 | Three dancers in turquoise headphones swing their arms together. A shopper with a pink bag joins two beats late. |
+| 12:00 | A silver balloon breaks loose. The bystander reaches for the ribbon and inherits the other balloons too. |
+| 15:00 | The platform has its usual passengers. |
+| 17:00 | Two friends disagree on the direction. The one wearing a clock turns the middle friend around. |
+
+Run `npm run build` and `node --test --test-concurrency=1 tests/hetki*.test.mjs` with the compiled city. Run `python qa/hetki_kamppi.py` for the moving Valmet cab, window and walking views at 15 and 60 Hz with Light and High scenery. The script compares each frame with the same view minus Hetki. Use `--quality 0 --hz 15 escape-return escape-catch escape-bunch` for a short repeatable sequence under `.local/captures/kamppi/q0-15/`.
+
+Passing trams can completely hide the return view. Seat backs, window pillars and the roof can mask part of the cast or a high balloon. The clock turn is a timed gesture without hand contact. The balloons follow a scripted arc. There is no wind simulation.
 
 ## Lines 2 and 3
 
