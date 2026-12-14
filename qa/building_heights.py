@@ -1,5 +1,6 @@
 """Compare measured heights by 768 m holdout block and count packed changes."""
 import argparse
+from base64 import b64decode
 from collections import Counter, defaultdict
 import gzip
 from hashlib import sha256
@@ -25,7 +26,23 @@ def sample(city):
             and f.g.intersects(BOUND) and f.g.area >= 3}
 
 
-def check(city):
+def check_top(building, estimate):
+    """Compare the proposal to both the packed datum and the triangles a player sees."""
+    ident = building['id']
+    if building['mesh'] or building.get('landmark'):
+        raise ValueError(f'{ident} is no longer an inferred prism')
+    expected = building['base'] + estimate
+    top = building['top']
+    # Base and top were rounded independently to centimetres.
+    if abs(top - expected) > .010001:
+        raise ValueError(f'{ident} has packed top {top}, expected {expected:.3f}')
+    coords = np.frombuffer(b64decode(building['tri'], validate=True), '<i4' if building.get('wide') else '<i2')
+    mesh_top = int(coords.reshape(-1,3,3)[:,:,1].max())
+    if mesh_top != round(top*100):
+        raise ValueError(f'{ident} has triangle top {mesh_top/100:.2f}, expected {top}')
+
+
+def check(city, *, packed_tops=False):
     buildings = sample(city)
     predictions = estimates(buildings.values(), holdout=True)
     with gzip.open(city/'paths.rc') as source:
@@ -69,6 +86,8 @@ def check(city):
         for ident, height in group.items():
             b = models[ident]
             assert not b['mesh'] and not b.get('landmark'), ident
+            if packed_tops:
+                check_top(b,height)
             packed[ident] = height
     unmeasured = sum(not f.get('mesh_count') and f.get('height_m') is None for f in buildings.values())
     return dict(scores=scores, unmeasured=unmeasured, inferred=len(inferred),
@@ -80,8 +99,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--city', type=Path, default=OUT)
     parser.add_argument('--verify-kaari', action='store_true')
+    parser.add_argument('--packed-tops', action='store_true', help='require rebuilt tile heights and geometry')
     args = parser.parse_args()
-    result = check(args.city)
+    result = check(args.city, packed_tops=args.packed_tops)
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     if args.verify_kaari and result != read(Path(__file__).with_name('building_heights.json')):
         raise SystemExit('Kaari height comparison differs from the checked sample')

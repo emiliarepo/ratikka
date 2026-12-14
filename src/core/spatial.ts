@@ -1,3 +1,4 @@
+import {readFlights,tread,type Flight} from '../steps/surface.js'
 import {ilmalaSurface} from '../landmarks/civic/ilmalantori.js'
 import {eduskuntaSurface} from '../landmarks/eduskunta/ground.js'
 import {readJunatie,surface as junatieSurface,type Junatie} from '../junatie/surface.js'
@@ -42,6 +43,7 @@ export interface Tile extends WallTile, Record<string,unknown> {
   h:Int16Array<ArrayBuffer>
   ground:Uint8Array<ArrayBuffer>
   blocked:Uint8Array<ArrayBuffer>
+  flights?:Flight[]
   edgePixels:ReturnType<typeof decodeEdges>
   buildings:Building[]
   props:Prop[]
@@ -144,7 +146,7 @@ export function hydrate(tile:unknown):Tile {
   const edgePixels=decodeEdges({factor,edges,ground})
   delete tile.edges
   const version:1=tile.version
-  return Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels,
+  return Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels,flights:readFlights(tile.steps,h,i,k),
     key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls})
 }
 
@@ -400,6 +402,7 @@ export class Ground{
     const tile=this.tiles.get(key)
     if(!tile)return {x,z,y:-2,id:255,blocked:true,missing:this.keys.has(key),tile:key,kind:'water'}
     const p=localSurface(tile,x,z)
+    if(tile.flights)p.y=tread(tile.flights,x,z)??p.y
     if(tile.walls)p.blocked=occupied(tile,x,z)
     if(this.southBlocks?.(x,z,p.y)||this.halli?.blocks(x,z)||this.terminus?.blocks(x,z)||
       this.redi?.blocks(x,z,p.y)||this.tripla?.blocks(x,z,p.y))p.blocked=true
