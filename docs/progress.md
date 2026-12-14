@@ -145,3 +145,8 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 - Protected the articulated swing at tight bends before cars enter. Both full 17:32 passenger replays from Messukeskus (15 and 60 Hz) reached Olympiaterminaali without a road hold, contact or nearby vehicle loss across 624,836 observations. The line 3 control through Karhupuisto also cleared at 15 Hz.
 - Improved [building depth precision](solid.md#depth-precision-in-the-live-city--14-december). Checked seven moving views and the live renderer on all quality tiers, including rain and snow. Physical iPhone performance remains open.
 - Added modest custom landmarks, automatic loop and depot runs, and the low-floor city Artic to the [roadmap](roadmap.md).
+
+## 14 December · Next development priorities
+
+- [PR #55](https://github.com/emiliarepo/ratikka/pull/55) reached main and the public site in version 17. All seven changed modules matched the package. Mobile WebKit started rides on 2 and 3. Physical iPhone performance remains open.
+- [Backlog update](roadmap.md#scenery-review-across-all-lines) only. Prioritise finishing TypeScript, checking for broken streets and paths, and reviewing every line to the standard of 11 and 13, starting at Yliskylä. Queue Kamppi encounters and a new graphics comparison including Godot and Rust. Production remains on Three.js.

@@ -4,7 +4,17 @@
 
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
 
-**Next terrain review (deferred).** Start with [Messukeskus, eastern Tripla and floating buildings on lines 2 and 3](issues.md#terrain-and-building-support). Then review every playable tile in detail. Track coverage by tile and route direction so shared streets, off-track areas and tile boundaries get checked too.
+**Next up.** Finish the [strict TypeScript rewrite](types.md#remaining-work) in small releases. Build a [continuity check for roads, pavements and cycleways](junctions.md#network-continuity-backlog) alongside a detailed scenery pass on **eastern line 12**. Use the same standard across the network. The work below is queued unless a check is recorded.
+
+### Scenery review across all lines
+
+1. **Eastern line 12.** Start at Yliskylän keskusta. Ride west through Yliskylänkulma, Reiherintie, Gunillankallio and Hopealaakso to Kruunuvuori, then return. Check the changes of level, street edges and ordinary apartment blocks as closely as the major crossings.
+2. **Lines 2 and 3.** Retain the [Messukeskus, eastern Tripla and floating building reports](issues.md#terrain-and-building-support). Revisit the Olympia cycleway and the approaches through Kallio.
+3. **Every remaining corridor.** Use the [route table](#regular-routes-and-scenery) to cover all 30 playable directions, including the weekend branches and a fresh check of 11 and 13. Reuse shared terrain fixes, then review each approach independently.
+
+Use the Koirasaaret work on line 11 and the line 13 street work as the quality bar. At every stop and between stops, inspect from the cab, passenger window and pavement. Check track support, crossings, usable paths, foundations, roofs and façades. Add [simple custom buildings](landmarks.md) where a silhouette or frontage defines the view. Record tile, direction, camera, finding and before/after evidence. Track unchecked tiles separately, including side streets, shared boundaries and playable areas beyond the tracks.
+
+**Longer term.** Grow an [independently editable Helsinki](junctions.md#a-city-we-can-keep-editing) block by block. Preserve authored streets and buildings across data refreshes, even if they eventually replace most of the original imports.
 
 ## Regular routes and scenery
 
@@ -25,18 +35,19 @@ This is the project backlog. Start here after any handoff. **In progress** means
 | 9 | Länsiterminaali 2 – Ilmalantori | Beta. Shares the central station neighbourhood and Pasila. [Ilmalantori](ysi.md) now carries the terminal loop on the plaza level. Both water towers and the stairs to the waterworks are built. The harbour approaches and the station side of Ilmala still have a lighter building pass. |
 | 10 | Tarkk’ampujankatu – Korppaanmäki | Beta. Lighter on the outer northwestern streets. The [Töölö terrain repairs](luode.md) cover seven cells shared with other lines. Shares the Mannerheimintie landmarks with 4. Check the [Tilkanvierto passage and Korppaanmäentie crossing](nelonen.md) from both levels. |
 | 11 | Koirasaaret – Maistraatintori | Playable. Detailed Koirasaaret terminal, Haakoninlahdenpuisto and Hopealaakso. Shares the bridge and northern work with 12 and 13. Remaining construction parcels are lighter. |
-| 12 | Rautatientori – Yliskylän keskusta | Playable. Most extensive landmark pass, including the station, theatre, Hakaniemi and bay crossings. Check island road joins and ordinary residential blocks. |
+| 12 | Rautatientori – Yliskylän keskusta | Playable. Detailed central landmarks and bay crossings. **Priority scenery gap** east of Kruunuvuori. Review terrain and buildings through Yliskylä in both directions. |
 | 13 | Nihti – Maistraatintori | Playable. Detailed Sompasaari, REDI, Junatie, Verkkosaari, Vallilanlaakso, Pasila and Tripla. Follow up on Bryga, portal seams, planting and blank walls. |
 
-West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) and [Kamppi shopping centre](kamppi.md) are integrated. The [next five landmarks](civic.md) cover Oodi, Musiikkitalo, the Opera, Kallio Library and Paavalinkirkko on the Vallila approach. The [landmark backlog by line](landmarks.md) includes Kiasma, the National Museum, Messukeskus and the Arabia factory. Check actual tram views before assigning further work.
+West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) and [Kamppi shopping centre](kamppi.md) are integrated. The [five civic landmarks](civic.md) cover Oodi, Musiikkitalo, the Opera, Kallio Library and Paavalinkirkko on the Vallila approach. The [landmark backlog by line](landmarks.md) includes Kiasma, the National Museum, Messukeskus and the Arabia factory. Check actual tram views before assigning further work.
 
 ## Release queue
 
 1. The [central network](central.md) is live with 13 numbered lines and both weekend variants. Keep weekday and weekend choices under test. H and N services stay off the playable list.
-2. Add more [recognisable buildings](landmarks.md) along the routes using simple custom models. Prioritise silhouettes, façades and rooflines that stand out from the cab or passenger window. Reserve flagship-level detail for a few sites. Keep fixing the most visible streets and buildings. Review elevated road seams, missing paths, abrupt ground transitions, roof geometry, tram clearance and boarding at the curved Käpylä platform. Revisit line 3 after each surface pass.
+2. Ship the TypeScript and scenery work above in reviewable increments. Preserve the existing checks at elevated roads and the curved Käpylä platform.
 3. Exercise the new single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Recheck road queues, especially around Hakaniemi. Keep the 30-second fallback for road traffic.
-4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, six recent encounters and the hidden costume mode. Keep the [trailer](#launch-trailer) reproducible from the game.
-5. Preserve the rare [SpåraKOFF](sparakoff.md) vehicle on ordinary forward duties. Defer extra [events](events.md), individual shopfronts, standalone migration work, further transport systems and the optional metro.
+4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, all ten existing encounters and the hidden costume mode. Keep the [trailer](#launch-trailer) reproducible from the game.
+5. Add [short comic encounters around Kamppi](events.md#kamppi-next), then rotate more local scenes across the network. Preserve the rare [SpåraKOFF](sparakoff.md) vehicle on ordinary forward duties. Individual shopfront commissions, further transport systems and the optional metro can wait.
+6. Aim for a substantial graphics upgrade. Compare [Three.js, Godot and Rust](engines.md#next-graphics-comparison) on the same moving scenes before choosing a production direction.
 
 ## Feature checks
 
@@ -64,10 +75,10 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 | 1 | Jump to a stop or a tram | [Verified the finder](finder.md) on desktop, portrait and landscape. Extend ride coverage with each new operating corridor. |
 | 1 | Original soundtrack | [Four original pieces](score.md) verified in desktop, touch and WebKit playback tests. Leave room for urban ambience, pause cleanly and give the player independent volume controls. |
 | 1 | Opposing trams | Keep every distinct car visible through curves, including Finkensilta. Model queues behind a parked or slow tram in simulation. |
-| 1 | Strict TypeScript | [In progress](types.md). The core simulation, tile loading, audio and selector now use TypeScript. Migrate remaining rendering, controls, UI, tools and tests in checked increments. Keep generated output out of source, validate external data and forbid any. Keep the web, desktop and Sites editions in step. |
+| 1 | Strict TypeScript | [Finish the rewrite](types.md#remaining-work) soon. Replace the remaining first-party JavaScript and temporary declarations, then finish the supporting tools and tests. Verify clean builds, strict checks and playable releases. |
 | 2 | Bird mode | [Verified flight, orbit and return](lento.md) on desktop and emulated touch. Refine low-altitude collision around ornaments and the orbit response above roofs. |
 | Later | Windows and Linux | [Keep the portable packaging path](desktop.md). Target OS playtests are outside the current release plan. |
-| 2 | Map consistency audit | Re-run the [junction audit](junctions.md) on every expanded corridor. [Mast placement](contact.md) uses pavement and clearance data. Check traffic, street furniture, overhead wires and both sides of crossings together. |
+| 1 | Street and path continuity | Extend the [junction audit](junctions.md#network-continuity-backlog) across every route. Find abrupt ends, missing strips and disconnected crossings in the baked surfaces. Keep repeatable tests for confirmed defects. Check [mast placement](contact.md), traffic, street furniture and overhead wires at the same sites. |
 | 2 | Automatic turnarounds | Follow the same AI tram through alighting, the turning loop, layover and return. Check Kuusitie at the north end of line 3 first, then other termini. Preserve its identity through loops and timetable changes at Olympia and Jätkäsaari. Check both from aboard and from the pavement. |
 | 2 | Depot runs | When a duty ends, let the same tram follow mapped tracks to its depot. Show the familiar part of the trip as 3H, then change the destination display to H on the final depot leg (3 → 3H → H). Verify the actual pattern for each route. Keep H and N off the playable list. |
 | 2 | Low-floor city Artic | Add Helsinki’s modern low-floor Artic for inner-city routes as a separate vehicle from the X54 light rail tram. Check the shorter body, cab, passenger layout, door positions, step-free boarding, turning clearance and sound on the city network. |
@@ -76,7 +87,7 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 | Later | New Year light festival | After central landmarks and streets are finished, create original light art at a handful of public sites inspired by the atmosphere of Lux Helsinki. Give spectators space to gather safely and watch from the tram. Use a generous window around New Year. Do not copy existing installations. |
 | 1 | Light and materials | [Compared](renderers.md) contact shading, sun haze, moving reflections, wet paving, dusk water and crown lighting. Refine steep wet roads, articulated glazing and vehicle grounding. |
 | 2 | Finnish visual identity | Keep the approved pantograph wordmark, menu composition and illustrated loading sequence. Keep app and web icons independent of any one route. Use measured landmarks with restrained, stylised materials. Preserve the uncluttered physical driving desk. |
-| Later | Native rendering experiments | [Decision recorded](engines.md). Stay on Three.js and WebGL 2. Park Rust and Godot. Revisit Rust when a concrete visual improvement warrants repeating the same camera and performance tests. |
+| 1 | Graphics comparison | [Reopen both native options](engines.md#next-graphics-comparison) against the current game. Compare motion quality, lighting, materials, stability, frame pacing, memory and the cost of retaining web and mobile play. |
 | 2 | Portable clients | Keep deterministic simulation and compiled city data independent of Three.js. Verify both the HTML game and standalone Mac bundle. Maintain the native Godot Metal probe and the browser build on phones. |
 
 ## Already in the first public build
@@ -99,10 +110,10 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 ## Beyond the first corridor
 
 - Verify the same level model and tile audit on every additional tram corridor.
-- Record longer Metal runs, tune prefetch and mobile budgets and compare equivalent views with the Godot prototype. Keep file contracts and deterministic movement fixtures portable.
+- Record longer Metal runs, tune prefetch and mobile budgets and compare equivalent views with the Godot and Rust prototypes. Keep file contracts and deterministic movement fixtures portable.
 - Expand car and pedestrian routing into full persistent journeys and boarding groups. Derive signalling, actual speed zones and intersection behaviour from verified infrastructure.
 - Review historic landmarks from street level and model missing entrances and storefronts.
-- [Seven neighbourhood scenes](hetki.md) cover the first two corridors. Keep the [idea library](events.md) for future additions. Prefer short, recognisable moments and generous calendar windows.
+- [Ten neighbourhood scenes](hetki.md) cover lines 2, 3, 12 and 13. Start the next set in [Kamppi](events.md#kamppi-next). Prefer short, recognisable moments and generous calendar windows.
 - [Six vessels](marine.md) follow surveyed water and pass beneath the bridges. Next check shoreline activity and the movement of passengers at real landings.
 
 ## Launch trailer

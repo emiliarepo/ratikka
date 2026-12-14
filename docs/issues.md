@@ -14,7 +14,9 @@
 
 ## Terrain and building support
 
-Reported in passenger mode, pending reproduction. Start line 2 at Messukeskus toward Olympiaterminaali. Check for distorted terrain at spawn and along the departure. Inspect **Tripla’s eastern side** for a visible gap beneath the building. The previous west frontage repair covered a different location. Other buildings reportedly float along both lines 2 and 3.
+**Eastern line 12.** The terrain and buildings around the Yliskylä end have been reported as rough. Specific defects still need locating. Inspect both directions through the residential streets and terminus, using the [network review](roadmap.md#scenery-review-across-all-lines). Check pavement and cycleway ends against the [continuity plan](junctions.md#network-continuity-backlog).
+
+**Lines 2 and 3.** Reported in passenger mode, pending reproduction. Start line 2 at Messukeskus toward Olympiaterminaali. Check for distorted terrain at spawn and along the departure. Inspect **Tripla’s eastern side** for a visible gap beneath the building. The previous west frontage repair covered a different location. Other buildings reportedly float along both lines 2 and 3.
 
 For the next full review, log each affected tile, building ID and camera position. Compare matching cab, passenger and street views in both directions. Check for unsupported walls, abrupt slopes and cracks at tile joins. Verify that repairs keep the pavements walkable and preserve intentional openings under bridges, overhangs and raised entrances.
 
@@ -24,7 +26,7 @@ For the next full review, log each affected tile, building ID and camera positio
 - The high lighting pass approximates one mirrored plane for wet streets and one for the nearest tram. Pavement on steep slopes and the far car on a bend can reflect the wrong section of sky. Some decks and raised platforms still lack wet reflections.
 - Four seasonal appearances are available independently of time. Adhesion, road treatment, snow depth, weather sounds and other physical responses remain incomplete.
 - Cold shader and geometry work may stall a frame. Measure continuous turns and crossovers as well as standing views. A hidden WebKit run and emulated mobile view cannot establish Mac fullscreen performance, device heat, iOS memory use or gamepad feel.
-- The Mac app is a local ad hoc signed build. The separate Metal studies are parked. Windows and Linux test packages have only had archive checks, with neither OS run locally. There is no installer or notarised game binary. The browser test edition is independent of the Mac client.
+- The Mac app is a local ad hoc signed build. The [next graphics comparison](engines.md#next-graphics-comparison) includes both native studies. Windows and Linux test packages have only had archive checks, with neither OS run locally. There is no installer or notarised game binary. The browser test edition is independent of the Mac client.
 - Check every source and attribution obligation before distribution. The real aerial study, private identity guide and derived marks remain local.
 
 ## Footway checks away from the tram
