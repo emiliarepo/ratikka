@@ -1,20 +1,22 @@
+import type {TreeModel} from './trees.js'
 // Original procedural drawings. Coordinates within each atlas cell are in pixels.
 import { CanvasTexture, SRGBColorSpace } from 'three'
 
-export function random(seed) {
+export function random(seed:number) {
   let s = seed >>> 0
   return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296)
 }
 
 const size = 512
-const palettes = {
+export type Season='summer'|'autumn'|'spring'|'winter'
+const palettes:Record<Season,readonly string[]> = {
   summer: ['7b9f69','659461','487565','365e57','63865a','91a565'],
   autumn: ['e9ac34','ce712d','49683f','38573d','b84e2a','bb984d'],
   spring: ['a6bc55','92b847','527447','406547','89a840','8fb64f'],
   winter: ['988067','8c755c','506851','405b50','836849','ac9674']
 }
 
-function line(c,x,y,u,v,w,color) {
+function line(c:CanvasRenderingContext2D,x:number,y:number,u:number,v:number,w:number,color:string) {
   c.beginPath()
   c.moveTo(x,y)
   c.lineTo(u,v)
@@ -23,11 +25,11 @@ function line(c,x,y,u,v,w,color) {
   c.stroke()
 }
 
-function spray(c,id,season,r) {
+function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) {
   const needles = id===2 || id===3
   const base = parseInt(palettes[season][id],16)
   const bare = season==='winter' && !needles
-  const tint = k => 'rgb('+[base>>16,base>>8&255,base&255].map(n=>Math.round(n*k)).join(',')+')'
+  const tint = (k:number) => 'rgb('+[base>>16,base>>8&255,base&255].map(n=>Math.round(n*k)).join(',')+')'
   c.lineCap='round'
   if(bare) {
     // Leaf cards are attached to the supporting twig at their centre.
@@ -43,7 +45,7 @@ function spray(c,id,season,r) {
   if(!needles) {
     // Overlapping lobes keep a continuous core even when the spray is minified.
     const birch=id===0
-    function oval(x,y,w,h,a,color) {
+    function oval(x:number,y:number,w:number,h:number,a:number,color:string) {
       c.beginPath()
       c.ellipse(x,y,w,h,a,0,Math.PI*2)
       c.fillStyle=color
@@ -90,7 +92,7 @@ function spray(c,id,season,r) {
   }
 }
 
-function herbs(c,id,season,r) {
+function herbs(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) {
   const dry=season==='winter'||season==='autumn'
   for(let i=0;i<43;i++) {
     const x=116+r()*280,dx=(r()-.5)*210,y=46+r()**.58*413
@@ -114,10 +116,11 @@ function herbs(c,id,season,r) {
   }
 }
 
-export function paint(models,season,texture) {
+export function paint(models:readonly TreeModel[],season:Season,texture?:CanvasTexture<HTMLCanvasElement>) {
   const canvas=texture?.image ?? document.createElement('canvas')
   canvas.width=canvas.height=size*4
   const c=canvas.getContext('2d')
+  if(!c)throw Error('Flora atlas requires a 2D canvas')
   for(let i=0;i<16;i++) {
     c.save()
     c.translate(i%4*size,Math.floor(i/4)*size)
@@ -138,7 +141,7 @@ export function paint(models,season,texture) {
       }
     } else {
       const {limbs,cards,width}=models[i-8]
-      const X=x=>256+x*500/width,Y=y=>498-y*484
+      const X=(x:number)=>256+x*500/width,Y=(y:number)=>498-y*484
       for(const [a,b,w] of limbs)
         line(c,X(a.x),Y(a.y),X(b.x),Y(b.y),Math.max(1,w*850/width),i===8?'#aba596':'#584133')
       for(const {p,w,h,angle,shade} of [...cards].sort((a,b)=>a.p.z-b.p.z)) {

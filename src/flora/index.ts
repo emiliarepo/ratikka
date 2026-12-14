@@ -1,13 +1,18 @@
+import type {CanvasTexture,IUniform} from 'three'
+
+export type Plant=readonly [x:number,y:number,z:number,height:number,species:string,seed:number,id?:string]
+export interface FloraFrame {time?:number;season?:Season;wind?:number}
+type Uniforms=Record<'floraTime'|'floraWind'|'floraBroadleaf',IUniform<number>>
 import {
   Color, DoubleSide, Group, InstancedMesh, Matrix4, MeshDepthMaterial,
-  MeshLambertMaterial, RGBADepthPacking, ShaderChunk
+  MeshLambertMaterial, RGBADepthPacking, ShaderChunk, Vector3
 } from 'three'
-import { paint, random } from './atlas.js'
+import { paint, random, type Season } from './atlas.js'
 import { model, geometry, distant } from './trees.js'
 
 const species=['birch','linden','pine','spruce','bush','grass','flower']
 
-function material(map,level,uniforms,depth=false) {
+function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uniforms,depth=false) {
   const params={map,side:DoubleSide,alphaTest:[.38,.29,.2][level]}
   const mat=depth?new MeshDepthMaterial({...params,depthPacking:RGBADepthPacking}):
     new MeshLambertMaterial({...params,vertexColors:true})
@@ -85,25 +90,27 @@ function material(map,level,uniforms,depth=false) {
 }
 
 export function createFlora() {
-  let season='summer'
+  let season:Season='summer'
   const models=species.map((_,i)=>model(i))
   const map=paint(models,season)
-  const uniforms={floraTime:{value:0},floraWind:{value:1},floraBroadleaf:{value:1}}
+  const uniforms:Uniforms={floraTime:{value:0},floraWind:{value:1},floraBroadleaf:{value:1}}
   const materials=[0,1,2].map(level=>material(map,level,uniforms))
   const depth=material(map,0,uniforms,true)
   const shapes=[...models.map(geometry),distant(true),distant(false)]
-  const tiles=new Set()
+  const tiles=new Map<Group,()=>void>()
 
-  function makeTile(plants,level=0) {
-    const group=new Group(), buckets=new Map()
+  function makeTile(plants:readonly Plant[],level=0) {
+    const group=new Group(), buckets=new Map<number,[Plant,number][]>()
     for(const plant of plants) {
       const id=species.indexOf(plant[4])
       if(id<0 || !(plant[3]>0)) continue
       const key=level?6+level:id
-      if(!buckets.has(key)) buckets.set(key,[])
-      buckets.get(key).push([plant,id])
+      const bucket=buckets.get(key)
+      if(bucket) bucket.push([plant,id])
+      else buckets.set(key,[[plant,id]])
     }
-    const matrix=new Matrix4(),tint=new Color()
+    const matrix=new Matrix4(),tint=new Color(),scale=new Vector3()
+    const meshes:InstancedMesh[]=[]
     for(const [key,items] of buckets) {
       const mesh=new InstancedMesh(shapes[key],materials[level],items.length)
       mesh.castShadow=level===0 && key<5
@@ -116,28 +123,30 @@ export function createFlora() {
         const d=w*(.86+r()*.28)
         const angle=r()*Math.PI*2
         const a=level===2?0:angle
-        matrix.makeRotationY(a).scale({x:w,y:h,z:d}).setPosition(x,y,z)
+        matrix.makeRotationY(a).scale(scale.set(w,h,d)).setPosition(x,y,z)
         mesh.setMatrixAt(i,matrix)
         const light=.87+r()*.28
         tint.setRGB(light*(.86+r()*.41)+(level?id*2:0),light,light*(.92+r()*.33))
         mesh.setColorAt(i,tint)
       })
       mesh.computeBoundingSphere()
-      mesh.boundingSphere.radius+=2
+      if(mesh.boundingSphere)mesh.boundingSphere.radius+=2
       group.add(mesh)
+      meshes.push(mesh)
     }
-    tiles.add(group)
-    group.userData.dispose=()=>{
+    const disposeTile=()=>{
       if(!tiles.delete(group)) return
-      for(const mesh of group.children) mesh.dispose()
+      for(const mesh of meshes) mesh.dispose()
       group.clear()
     }
+    tiles.set(group,disposeTile)
+    group.userData.dispose=disposeTile
     return group
   }
 
-  function update({time,season:next,wind}={}) {
-    if(Number.isFinite(time)) uniforms.floraTime.value=time
-    if(Number.isFinite(wind)) uniforms.floraWind.value=wind
+  function update({time,season:next,wind}:FloraFrame={}) {
+    if(typeof time==='number'&&Number.isFinite(time)) uniforms.floraTime.value=time
+    if(typeof wind==='number'&&Number.isFinite(wind)) uniforms.floraWind.value=wind
     if(next && next!==season) {
       paint(models,next,map)
       uniforms.floraBroadleaf.value=next==='winter'?0:1
@@ -146,7 +155,7 @@ export function createFlora() {
   }
 
   function dispose() {
-    for(const tile of tiles) tile.userData.dispose()
+    for(const disposeTile of tiles.values()) disposeTile()
     for(const resource of [...shapes,...materials,depth,map]) resource.dispose()
   }
   return {makeTile,update,dispose}
