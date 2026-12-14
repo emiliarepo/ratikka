@@ -1,4 +1,6 @@
+import {openingMap,openingShader} from '../solid/openings.js'
 import * as T from 'three'
+import {setback} from './roof.js'
 import {bytes,SIZE} from '../core/spatial.js'
 import {packSurface} from './packed.js'
 import type {Sky} from './weather.js'
@@ -38,6 +40,11 @@ interface Cell {
 const emptyReplacements:ReadonlySet<string>=new Set()
 
 
+type Layout=(building:BuildingFinish & {mesh:boolean;tri:Int16Array|Int32Array},cx:number,cz:number,atlas:number[])=>{
+  levels:number;storey:number
+  faces:{q:number;plane?:{spans:number;offset:number;lo:number;hi:number;dx:number;dz:number;finish:number;bottom:number;top:number}}[]
+}
+
 // These shells are needed on cold starts and after a model leaves view.
 // A loaded model can outlive its active tile by more than a kilometre.
 const replacements=new Map<string,Proxy>([
@@ -45,23 +52,33 @@ const replacements=new Map<string,Proxy>([
 
 // Carry the surveyed roof profile all the way to the fog, and use the same
 // colour choice as the close material. No flattened wall around a landmark.
-function simplified(weather:WeatherUniforms){
+function simplified(weather:WeatherUniforms,map:T.DataTexture){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'islands-4'
+  mat.customProgramCacheKey=()=> 'islands-5'
   mat.onBeforeCompile=shader=>{
-    const v='varying vec3 rcPosition,rcNormal; \n'
-    Object.assign(shader.uniforms,weather.u)
-    shader.vertexShader=v+shader.vertexShader.replace('#include <begin_vertex>',`
+    const v='varying vec3 rcNormal; varying vec2 rcField; flat varying int rcIndex; \n'
+    Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
+    shader.vertexShader=v+'attribute vec4 openingField;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      rcPosition=position;rcNormal=normal;
+      rcNormal=normal;
+      rcField=openingField.xy/128.-32.;
+      rcIndex=int(openingField.z)+65536*int(openingField.w);
     `)
-    shader.fragmentShader=v+'uniform vec3 skyMid; uniform float night,snow;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader=v+openingShader+'uniform vec3 skyMid; uniform float night,snow;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      if(abs(rcNormal.y)<.29){
-        vec2 st=vec2(dot(rcPosition.xz,vec2(-rcNormal.z,rcNormal.x)),rcPosition.y)/vec2(3.2,3.37);
+      if(rcIndex>0){
+        vec2 st=rcField;
         vec2 aa=clamp(fwidth(st)*.55,.001,.48);
-        vec2 lightwell=1.-smoothstep(vec2(.26,.285)-aa,vec2(.26,.285)+aa,abs(fract(st)-.5));
-        float w=lightwell.x*lightwell.y;
+        int levels=rcIndex%64;
+        ivec2 cell=ivec2(floor(st));
+        float w=0.;
+        if(cell.x>=0&&cell.y>=0&&cell.y<levels){
+          vec3 bay=openingAt(rcIndex/64+cell.x*levels+cell.y).xyz;
+          vec2 uv=fract(st);
+          vec2 edge=vec2(bay.x-abs(uv.x-.5),min(uv.y-bay.y,bay.z-uv.y));
+          vec2 lightwell=smoothstep(-aa,aa,edge);
+          if(bay.x>0.)w=lightwell.x*lightwell.y;
+        }
         vec3 window=mix(vec3(.085,.146,.204),skyMid,.26);
         diffuseColor.rgb=mix(diffuseColor.rgb,window,.69*w);
         float lit=fract(dot(floor(st),vec2(.27123,.318716)));
@@ -76,9 +93,9 @@ function simplified(weather:WeatherUniforms){
 
 export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora,
   swatch:(b:BuildingFinish)=>number,metal:(b:BuildingFinish)=>number,stream=false,
-  builtSites:ReadonlySet<string>=emptyReplacements){
+  builtSites:ReadonlySet<string>=emptyReplacements,layout?:Layout){
   const root=new T.Group(),trees=new T.Group(),byKey=new Map<string,Cell>()
-  const color=new T.Color(),material=simplified(weather)
+  const color=new T.Color()
   const proxies=new Set<{row:Cell,model:Proxy,mesh:Mesh}>()
   function record(key:string):Cell{
     const existing=byKey.get(key)
@@ -89,23 +106,37 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
     return row
   }
   function buildings(row:Cell,items:readonly SkylineEntry[]){
-    const batches=new Map<Proxy|undefined,{pos:number[],rgb:number[]}>()
+    const batches=new Map<Proxy|undefined,{pos:number[],rgb:number[],field:number[],atlas:number[]}>()
     for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide] of items){
       if(builtSites.has(id))continue
       const model=replacements.get(id)
-      const batch=batches.get(model)??{pos:[],rgb:[]}
+      const batch=batches.get(model)??{pos:[],rgb:[],field:[],atlas:[0,0,0,0]}
       batches.set(model,batch)
-      const {pos,rgb}=batch
+      const {pos,rgb,field,atlas}=batch
       const info={id,kind,seed:seed||0,facade,floors,base,top,colour}
       const wall=swatch(info),roof=metal(info)
       if(raw){
         const src=wide?bytes(raw,Int32Array):bytes(raw,Int16Array)
+        // The skyline base includes a 1.8 m foundation skirt. Use the
+        // surveyed shell datum for glazing, as on the close mesh.
+        let low=Infinity,high=-Infinity
+        for(let i=1;i<src.length;i+=3){low=Math.min(low,src[i]);high=Math.max(high,src[i])}
+        const plan=layout?.({...info,base:low*.01,top:high*.01,tri:src,mesh:true},row.x,row.z,atlas)
+        let face=0
         for(let i=0;i<src.length;i+=9){
+          const p=plan?.faces[face]?.q===i?plan.faces[face++].plane:undefined
           const a=src[i+3]-src[i],b=src[i+4]-src[i+1],c=src[i+5]-src[i+2]
           const d=src[i+6]-src[i],e=src[i+7]-src[i+1],f=src[i+8]-src[i+2]
           const nx=b*f-c*e,ny=c*d-a*f,nz=a*e-b*d
           color.setHex(ny*ny>.094*(nx*nx+nz*nz)?roof:wall)
           for(let j=0;j<9;j+=3){
+            if(p?.offset&&plan){
+              const x=src[i+j]*.01,y=src[i+j+1]*.01,z=src[i+j+2]*.01
+              const u=p.spans*((x*p.dx+z*p.dz)-p.lo)/(p.hi-p.lo)
+              const v=p.finish===setback?plan.levels-1+(y-p.bottom)/(p.top-p.bottom):(y-low*.01)/plan.storey
+              const index=p.offset*64+plan.levels
+              field.push(Math.round((u+32)*128),Math.round((v+32)*128),index&65535,index>>>16)
+            }else field.push(0,0,0,0)
             pos.push(src[i+j]*.01+row.x,src[i+j+1]*.01,src[i+j+2]*.01+row.z)
             rgb.push(color.r,color.g,color.b)
           }
@@ -116,6 +147,13 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
       color.setHex(wall)
       for(let i=0;i<n;++i){
         const j=(i+1)%n,x=ring[i*2],z=ring[i*2+1],a=ring[j*2],b=ring[j*2+1]
+        const spans=Math.max(1,Math.round(Math.hypot(a-x,b-z)/3.2))
+        const levels=Math.max(1,Math.min(60,Math.round((top-base-1.8)/3.37)))
+        const index=atlas.length/4*64+levels
+        for(let k=0;k<levels*spans;k++)atlas.push(66,55,200,0)
+        const foot=-1.8*levels/Math.max(1,top-base-1.8)
+        for(const [u,v] of [[0,foot],[0,levels],[spans,levels],[0,foot],[spans,levels],[spans,foot]])
+          field.push(Math.round((u+32)*128),Math.round((v+32)*128),index&65535,index>>>16)
         pos.push(x,base,z, x,top,z, a,top,b, x,base,z, a,top,b, a,base,b)
         pts.push(new T.Vector2(x,z))
         for(let v=0;v<6;v++)rgb.push(color.r,color.g,color.b)
@@ -123,18 +161,24 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
       color.setHex(roof)
       for(const face of T.ShapeUtils.triangulateShape(pts,[])){
         for(const v of face){
+          field.push(0,0,0,0)
           pos.push(pts[v].x,top,pts[v].y)
           rgb.push(color.r,color.g,color.b)
         }
       }
     }
-    for(const [model,{pos,rgb}] of batches){
+    for(const [model,{pos,rgb,field,atlas}] of batches){
       if(!pos.length)continue
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
       g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+      // Two fixed-point coordinates and one split 32-bit atlas address.
+      // Six low bits store the column stride, at most 60 storeys.
+      g.setAttribute('openingField',new T.Uint16BufferAttribute(field,4))
       g.computeVertexNormals();g.computeBoundingSphere()
       if(stream)packSurface(g)
+      const map=openingMap(g,atlas),material=simplified(weather,map)
+      g.addEventListener('dispose',()=>{map.dispose();material.dispose()})
       const mesh=new T.Mesh(g,material)
       if(model)proxies.add({row,model,mesh})
       else row.building=mesh
