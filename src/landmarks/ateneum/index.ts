@@ -1,4 +1,6 @@
 import * as T from 'three'
+type Point = readonly [x:number,y:number,z:number,gain?:number]
+type Profile = readonly [height:number,radius:number,offset?:number]
 
 export const replacedIds=['b739940']
 
@@ -12,20 +14,20 @@ export function createAteneum(){
   const plaster=0xefdab6,stone=0xfff1d2,marble=0xfff1d8,shade=0xb09880
   const granite=0xaa9e98,base=0x867f7c,clay=0xc48465,red=0x814c3c
   const slate=0x758591,seam=0x52636d,bronze=0x503b34,gold=0xeeb66a
-  const solid=[],bright=[],dim=[],color=new T.Color()
+  const solid: number[]=[],bright: number[]=[],dim: number[]=[],color=new T.Color()
   let batch=solid,ox=0,oz=0,dx=1,dz=0
-  function wall(x,z,u,v){ox=x;oz=z;dx=u;dz=v}
-  function face(c,a,b,d,e){
+  function wall(x: number,z: number,u: number,v: number){ox=x;oz=z;dx=u;dz=v}
+  function face(c: number,a: Point,b: Point,d: Point,e?: Point){
     color.setHex(c)
     for(const [x,y,z,gain=1] of e?[a,b,d,a,d,e]:[a,b,d])
       batch.push(ox+x*dx-z*dz,y,oz+x*dz+z*dx,color.r*gain,color.g*gain,color.b*gain)
   }
-  function panel(x,w,y,h,z,c){
+  function panel(x: number,w: number,y: number,h: number,z: number,c: number){
     const l=x-w/2,r=x+w/2
     face(c,[l,y,z],[l,h,z],[r,h,z],[r,y,z])
   }
   // An open-backed projection, from front plane z to the supporting wall at t.
-  function block(x,w,y,h,z,t,c){
+  function block(x: number,w: number,y: number,h: number,z: number,t: number,c: number){
     const l=x-w/2,r=x+w/2
     panel(x,w,y,h,z,c)
     face(c,[l,y,z],[l,y,t],[l,h,t],[l,h,z])
@@ -33,25 +35,25 @@ export function createAteneum(){
     face(c,[l,h,z],[l,h,t],[r,h,t],[r,h,z])
     face(c,[l,y,t],[l,y,z],[r,y,z],[r,y,t])
   }
-  function ring(x,y,r,h,z,b,c,start=0,end=Math.PI,n=10){
-    const p=(a,k)=>[x+(r+k)*Math.cos(a),y+(h+k)*Math.sin(a),z]
+  function ring(x: number,y: number,r: number,h: number,z: number,b: number,c: number,start=0,end=Math.PI,n=10){
+    const p=(a: number,k: number): Point=>[x+(r+k)*Math.cos(a),y+(h+k)*Math.sin(a),z]
     for(let i=0;i<n;i++){
       const a=start+(end-start)*i/n,d=start+(end-start)*(i+1)/n
       face(c,p(a,0),p(d,0),p(d,b),p(a,b))
     }
   }
-  function disk(x,y,r,h,z,c){
-    const p=i=>[x+r*Math.cos(i*Math.PI/6),y+h*Math.sin(i*Math.PI/6),z]
+  function disk(x: number,y: number,r: number,h: number,z: number,c: number){
+    const p=(i: number): Point=>[x+r*Math.cos(i*Math.PI/6),y+h*Math.sin(i*Math.PI/6),z]
     for(let i=0;i<12;i++)face(c,[x,y,z],p(i+1),p(i))
   }
-  function band(x,w,y,z){
+  function band(x: number,w: number,y: number,z: number){
     block(x,w,y,y+.18,z-.24,z,shade)
     block(x,w+.08,y+.18,y+.41,z-.43,z,stone)
     block(x,w+.1,y+.41,y+.49,z-.47,z,seam)
   }
   // Each bay is built around a hole. Both the arch soffit and the jambs
   // return to the glass plane. The portico gets a deeper reveal.
-  function opening(x,w,y,h,z,r,sill,spring,rise,lit,large=false){
+  function opening(x: number,w: number,y: number,h: number,z: number,r: number,sill: number,spring: number,rise: number,lit: boolean,large=false){
     const l=x-r,u=x+r,t=z+(large?.48:.24),c=y<4?0xe5cfad:plaster
     const a=x-w/2,b=x+w/2
     panel((a+l)/2,l-a,y,h,z,c)
@@ -60,7 +62,7 @@ export function createAteneum(){
     for(const q of [l,u])face(shade,[q,sill,z],[q,spring,z],[q,spring,t],[q,sill,t])
     face(stone,[l,sill,z],[l,sill,t],[u,sill,t],[u,sill,z])
     const n=large?16:8
-    const arc=(i,d)=>[x-r*Math.cos(i*Math.PI/n),spring+rise*Math.sin(i*Math.PI/n),d]
+    const arc=(i: number,d: number): Point=>[x-r*Math.cos(i*Math.PI/n),spring+rise*Math.sin(i*Math.PI/n),d]
     const pane=lit?bright:dim
     batch=pane
     const tint=.86+.16*Math.cos(x*3+y)
@@ -96,14 +98,14 @@ export function createAteneum(){
     }
     block(x,.23,spring+rise-.09,spring+rise+.33,z-.18,z,shade)
   }
-  function pier(x,w,y,h,z){
+  function pier(x: number,w: number,y: number,h: number,z: number){
     block(x,w,y,h,z-.14,z,stone)
     panel(x,w*.6,y+.37,h-.46,z-.15,plaster)
     block(x,w+.18,y,y+.26,z-.23,z,stone)
     block(x,w+.21,h-.35,h-.16,z-.23,z,shade)
     block(x,w+.29,h-.16,h,z-.29,z,marble)
   }
-  function range(x,w,z,n,end=false){
+  function range(x: number,w: number,z: number,n: number,end=false){
     const step=w/n
     block(x,w,1.96,3.55,z-.14,z+.45,granite)
     block(x,w,3.55,3.8,z-.22,z,base)
@@ -147,14 +149,14 @@ export function createAteneum(){
   }
   // Small faceted carvings. Horizontal sections describe the folded skirts,
   // waist, shoulders and capitals, with separate arms standing off the wall.
-  function carve(x,y,z,sections,c){
-    const at=([h,r,u=0],i)=>[x+u+r*Math.cos(i*Math.PI/4),y+h,z+r*Math.sin(i*Math.PI/4),.84+.16*Math.cos(i*Math.PI/4)]
+  function carve(x: number,y: number,z: number,sections: readonly Profile[],c: number){
+    const at=([h,r,u=0]: Profile,i: number): Point=>[x+u+r*Math.cos(i*Math.PI/4),y+h,z+r*Math.sin(i*Math.PI/4),.84+.16*Math.cos(i*Math.PI/4)]
     for(let j=1;j<sections.length;j++)for(let i=0;i<8;i++){
       const a=sections[j-1],b=sections[j]
       face(c,at(a,i),at(b,i),at(b,i+1),at(a,i+1))
     }
   }
-  function figure(x,y,z){
+  function figure(x: number,y: number,z: number){
     carve(x,y,z,[[0,.44],[.21,.47],[1.68,.29,.07],[2.12,.34],[2.45,.23],[2.95,.4],[3.09,.34],[3.18,.15],[3.35,.235],[3.62,.21],[3.7,.1]],marble)
     for(const s of [-1,1]){
       carve(x,y,z-.13,[[1.81,.06,.24*s],[2.37,.115,.47*s],[2.98,.14,.34*s],[3.06,.07,.29*s]],stone)
@@ -168,7 +170,7 @@ export function createAteneum(){
       face(stone,[x+k-.05,y+.15,z-.47,.65],[x+k*.6+.06,y+1.91,z-.33],[x+k+.045,y+.15,z-.47])
     block(x,.75,y+3.68,y+3.86,z-.36,z+.41,stone)
   }
-  function gable(x,w,y,h,z){
+  function gable(x: number,w: number,y: number,h: number,z: number){
     const a=x-w/2,b=x+w/2
     face(clay,[a,y,z],[x,y+h,z],[b,y,z])
     for(const u of [a,b]){
@@ -255,7 +257,7 @@ export function createAteneum(){
     for(let i=1;i<6;i++){
       const x=s*i*.91,h=1.81-i*.27
       const y=23.09
-      const pt=(u,v)=>[x+s*u,y+h*v,-1.702]
+      const pt=(u: number,v: number): Point=>[x+s*u,y+h*v,-1.702]
       face(stone,pt(-.53,0),pt(-.15,.42),pt(.22,.37),pt(.67,0))
       face(marble,pt(-.28,.24),pt(-.19,.7),pt(.18,.68),pt(.29,.18))
       disk(x-.03*s,y+h*.81,.14,.164,-1.72,marble)
@@ -269,7 +271,7 @@ export function createAteneum(){
 
   // The park and courtyard elevations have the same storey datums but
   // simpler, square-headed openings and continuous string courses.
-  function gallery(w,n){
+  function gallery(w: number,n: number){
     block(0,w,1.96,3.8,-.12,.3,granite)
     for(const y of [3.8,9.94,15.46]){
       const h=y<4?9.45:y<10?14.97:21.9
@@ -305,10 +307,10 @@ export function createAteneum(){
   gallery(78,22)
   wall(0,0,1,0)
   // Hipped standing-seam roof, raised transverse galleries and central ridge.
-  function roof(x,w,z,t,eave,peak,hip){
+  function roof(x: number,w: number,z: number,t: number,eave: number,peak: number,hip: number){
     const l=x-w/2,r=x+w/2,m=(z+t)/2
-    const a=[l,eave,z],b=[r,eave,z],c=[r,eave,t],d=[l,eave,t]
-    const u=[l+hip,peak,m],v=[r-hip,peak,m]
+    const a: Point=[l,eave,z],b: Point=[r,eave,z],c: Point=[r,eave,t],d: Point=[l,eave,t]
+    const u: Point=[l+hip,peak,m],v: Point=[r-hip,peak,m]
     face(slate,a,u,v,b)
     face(slate,d,c,v,u)
     face(seam,a,d,u)
@@ -347,7 +349,7 @@ export function createAteneum(){
     for(let i=-2;i<=2;i++)panel(x+i*.17,.08,13.97,14.2,-1.17,gold)
   }
   // Build once, in local metres. Only the emission changes with the sky.
-  function mesh(data){
+  function mesh(data: readonly number[]){
     const geo=new T.BufferGeometry(),pos=new Float32Array(data.length/2),rgb=new Float32Array(pos.length)
     for(let i=0;i<data.length;i+=6){
       for(let j=0;j<3;j++){
@@ -369,6 +371,7 @@ export function createAteneum(){
   const canvas=document.createElement('canvas')
   canvas.width=1024;canvas.height=112
   const pen=canvas.getContext('2d')
+  if(!pen)throw new TypeError('Canvas 2D context unavailable')
   pen.fillStyle='#ffdc96'
   pen.font='bold 54px Georgia, serif'
   pen.textAlign='center'
@@ -379,14 +382,19 @@ export function createAteneum(){
   sign.rotation.y=Math.PI
   sign.position.set(0,22.05,-1.22)
   group.add(sign)
-  function update({night=0}){
+  function update({night=0}: {night?: number}){
     windows.emissive.setHex(0xffb461).multiplyScalar(.51*night)
     glass.emissive.setHex(0x7091af).multiplyScalar(.07*night)
     masonry.emissive.setHex(0xffead3).multiplyScalar(.017+.005*night)
   }
   function dispose(){
     map.dispose()
-    for(const child of group.children){child.geometry.dispose();child.material.dispose()}
+    for(const mesh of group.children){
+      if(!(mesh instanceof T.Mesh))continue
+      const geometry:unknown=mesh.geometry,material:unknown=mesh.material
+      if(geometry instanceof T.BufferGeometry)geometry.dispose()
+      if(material instanceof T.Material)material.dispose()
+    }
   }
   update({})
   return {group,update,dispose}

@@ -1,18 +1,20 @@
 import * as T from 'three'
+type Point = readonly [x:number,y:number,z:number]
+type Style = [paint:number,kind?:number,id?:number]
 
 export const replacedIds = ['b792319']
 
 // The two register circles are not quite concentric. Keep their common axis
 // within 7 cm. Angles increase clockwise from east, heights are N2000.
 const X=163.54, Z=-1166.22, bays=144, step=Math.PI*2/bays
-const point=(i,r,y)=>[Math.cos(i*step)*r,y,Math.sin(i*step)*r]
+const point=(i: number,r: number,y: number): Point=>[Math.cos(i*step)*r,y,Math.sin(i*step)*r]
 const bronze=0x594e45, lip=0x9b9784, dark=0x292a2b, copper=0x83998d
 const pane=1, patina=2, shop=3, lamp=4, fluting=5, timber=6
 
 // One opaque pass. Retain the city's hemisphere, shadows, fog and exposure.
 // Skylines in the glass are a procedural proxy. The reflected ray moves with
 // the eye while the blinds and office partitions stay fixed to the sash.
-function facade(night){
+function facade(night: T.IUniform<number>){
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.55})
   m.onBeforeCompile=s=>{
     s.uniforms.uNight=night
@@ -129,9 +131,9 @@ export function createYmpyra(){
   const group=new T.Group(), night={value:0}
   group.name='Ympyrätalo · 2078'
   group.position.set(X,0,Z)
-  const pos=[],rgb=[],panel=[],indices=[],color=new T.Color()
+  const pos: number[]=[],rgb: number[]=[],panel: number[]=[],indices: number[]=[],color=new T.Color()
   // Lower left, upper left, upper right, lower right as seen from outside.
-  function quad(a,b,c,d,paint,kind=0,id=0){
+  function quad(a: Point,b: Point,c: Point,d: Point,paint: number,kind=0,id=0){
     const j=pos.length/3
     pos.push(...a,...b,...c,...d)
     color.setHex(paint)
@@ -140,14 +142,14 @@ export function createYmpyra(){
     indices.push(j,j+1,j+2,j,j+2,j+3)
   }
   // Also describes flashings, soffits and roofs by moving radially inward.
-  function sweep(i,j,r,y,s,h,...style){
+  function sweep(i: number,j: number,r: number,y: number,s: number,h: number,...style: Style){
     quad(point(i,r,y),point(i,s,h),point(j,s,h),point(j,r,y),...style)
   }
-  function wall(i,j,r,y,h,...style){sweep(i,j,r,y,r,h,...style)}
-  function drum(r,y,h,paint,kind=0,count=bays){
+  function wall(i: number,j: number,r: number,y: number,h: number,...style: Style){sweep(i,j,r,y,r,h,...style)}
+  function drum(r: number,y: number,h: number,paint: number,kind=0,count=bays){
     for(let i=0;i<count;i++)wall(i*bays/count,(i+1)*bays/count,r,y,h,paint,kind,i+813)
   }
-  function deck(r,s,y,paint,kind=0){
+  function deck(r: number,s: number,y: number,paint: number,kind=0){
     for(let i=0;i<bays;i++)sweep(i,i+1,r,y,s,y,paint,kind)
   }
   for(let floor=0;floor<7;floor++){
@@ -198,7 +200,7 @@ export function createYmpyra(){
     [3.83,3.76,3.71,3.62,3.57,3.55,3.53,3.55,3.59,3.57,3.58,3.6,3.66,3.73,3.75,3.78,3.84,3.91,4.05,4.12,4.14,4.09,3.97,3.87],
     [3.71,3.6,3.52,3.54,3.52,3.5,3.47,3.51,3.53,3.48,3.52,3.53,3.62,3.63,3.66,3.73,3.83,4,4.15,4.23,4.22,4.12,4.01,3.88]
   ]
-  function slab(i,n){
+  function slab(i: number,n: number){
     const j=Math.floor(i/6),samples=grade[n]
     return point(i,[15,26,32,38][n],.085+T.MathUtils.lerp(samples[j%24],samples[(j+1)%24],i%6/6))
   }
@@ -207,10 +209,10 @@ export function createYmpyra(){
     quad(point(i,38,3),slab(i,3),slab(i+1,3),point(i+1,38,3),0x665d54)
   }
 
-  function column(i,r){
+  function column(i: number,r: number){
     const [x,,z]=point(i,r,0)
     for(const [lo,hi,radius,tint] of [[3,4.42,.588,dark],[4.42,10.65,.56,0x83827a],[10.65,10.69,.62,bronze]]){
-      const p=(n,y)=>[x+radius*Math.cos(n*step*9),y,z+radius*Math.sin(n*step*9)]
+      const p=(n: number,y: number): Point=>[x+radius*Math.cos(n*step*9),y,z+radius*Math.sin(n*step*9)]
       for(let n=0;n<16;n++)quad(p(n,lo),p(n,hi),p(n+1,hi),p(n+1,lo),tint,fluting)
     }
   }
@@ -278,6 +280,7 @@ export function createYmpyra(){
   canvas.width=1024
   canvas.height=512
   const ctx=canvas.getContext('2d')
+  if(!ctx)throw new TypeError('Canvas 2D context unavailable')
   const labels=['YMPYRÄTALO','APTEEKKI','KAHVILA','18']
   ctx.textAlign='center'
   ctx.textBaseline='middle'
@@ -293,8 +296,8 @@ export function createYmpyra(){
   const atlas=new T.CanvasTexture(canvas)
   atlas.colorSpace=T.SRGBColorSpace
   atlas.anisotropy=4
-  const vertices=[],uv=[],faces=[]
-  function letters(label,start,width,y,r=38.31){
+  const vertices: number[]=[],uv: number[]=[],faces: number[]=[]
+  function letters(label: number,start: number,width: number,y: number,r=38.31){
     for(let n=0;n<width;n++){
       const i=start+n, j=vertices.length/3, v=1-(label+1)/4
       vertices.push(...point(i,r,y),...point(i,r,y+.87),...point(i+1,r,y+.87),...point(i+1,r,y))
@@ -316,7 +319,7 @@ export function createYmpyra(){
   type.setIndex(faces)
   const enamel=new T.MeshBasicMaterial({map:atlas,alphaTest:.32})
   group.add(new T.Mesh(type,enamel))
-  return {group,update(ctx){
+  return {group,update(ctx: {night: number}){
     night.value=ctx.night
     enamel.color.setScalar(.87+.4*ctx.night)
   },dispose(){
