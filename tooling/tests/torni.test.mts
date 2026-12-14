@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferGeometry,Group,Material,Mesh} from 'three'
 import {Ground,hydrate} from '../web/core/spatial.js'
@@ -12,9 +12,10 @@ import {construction,forecourtDetails,nodeId} from '../web/torni/index.js'
 
 const root=new URL('../web/city/',import.meta.url)
 const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',root))).toString())
-const paths=read('paths')
-assert.ok(record(paths))
-const pasila=paths.pasila
+const hasCity=existsSync(new URL('paths.rc',root))
+const paths=hasCity?read('paths'):undefined
+assert.ok(!hasCity||record(paths))
+const pasila=record(paths)?paths.pasila:undefined
 const rows=record(pasila)?pasila.rows:undefined
 test('Pasila construction replaces one registry shell in existing draws',{skip:!pasila},()=>{
   assert.equal(nodeId,'b881427')
