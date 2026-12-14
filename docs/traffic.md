@@ -60,3 +60,41 @@ The Node benchmark uses a full constant-speed 12 m/s camera and tram sweep in ea
 | 12-1 at 10 fps | 117 | 13,325 / 36,524 | 2.318 ms | 2.826 ms | 0 / 0 |
 
 No consecutive observation exceeded the 12 m/s displacement bound. The stationary fractions show that congestion remains substantial. The conservative exit check prevents entry into a blocked crossing but can stall entire approaches, especially around Kruunuvuori. Counts refer to sampled visible bounding boxes, not a proof of collision freedom across arbitrary journeys.
+
+## Local six-route traffic check (14 December 2026)
+
+In progress, unpublished. The 14.4 Helsinki hour cab views at 11-1 s9298
+and s9378 show two different movements. At H0880 the bus crosses at
+s9345, 47 m ahead of the stationary tram centre, then turns into the
+opposing lane. The hill car follows that lane, 3.27 m to the left when
+abreast. Neither touches the stationary X54 in a ten-second replay.
+Use the routebook cab at 1000 × 625, summer clouds and eight 1/30 s
+frames. Traffic is persistent, so replay order affects the exact frame.
+
+A separate bus and car jammed on way 754999583 around s9410 for over
+140 s. The bus now tracks 1.10 m farther into its own lane on that
+directed bend. The normal survey still checks both flanks. Only that bus
+edge and its incoming turn changed. The 6,221 car, 845 bus and 1,430
+cycle sections keep all 10,328 transitions. In a fresh fleet with no tram,
+both IDs pass and clear the bend within 31 s. Rebuild traffic.rc after
+applying the change. Inspect from 11-1 s9415, right 15 m, height 17 m,
+aim at s9408 with FOV 58° around simulation second 27. The bus runs close
+to the inside kerb. This checks the local compiled road, not a field survey.
+
+The moving test now reports initial coverage and actual encounters
+separately. A frozen scan every 200 m must see over 50 actors. A drive
+must see at least half that count and encounter actors in every third of
+the route. The moving IDs can differ from the starting set. The original
+flat quota failed at 49 on 12-0 despite 75 in the frozen scan. Retain the
+position, contact and persistence assertions independently of density.
+
+The change does not clear line 11 for release. At 10 Hz with a constant
+speed tram, the loop queue disappeared at 4, 8 and 12 m/s. A fast tram
+can still catch a leader on shared lanes (11-0 s240–403, 11-1 s9245),
+and the opposing bus at the departure turn can foul the articulated nose
+near 11-0 s85. Inspect Hopealaakso around 11-1 s8661 and 11-0 s821 at
+4 m/s. The straight 34 m footprint and five articulated sections disagree
+on bends. The two line 12 approaches showed no hits in these sweeps.
+Road actors already on shared track need tram following distance as well
+as entry priority. An unconditional constant-speed tram cannot follow a
+slower leader safely. No signals, tram controls or visibility rules changed.

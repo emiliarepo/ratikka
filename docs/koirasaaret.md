@@ -1,6 +1,6 @@
 # Hopealaakso to Koirasaaret
 
-14 December 2026. Local compiler pass and fixture, awaiting integration and a real journey. The public game is unchanged. The objective is continuous dry ground, streets, footways, cycle strips and four supported islands on the southern branch of line 11 without disturbing line 12.
+The objective is continuous dry ground, streets, footways, cycle strips and four supported islands on the southern branch of line 11 without disturbing line 12.
 
 ## Integration
 

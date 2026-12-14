@@ -147,6 +147,30 @@ def flat_join(a,b):
         axis.finish()
 
 
+def paired_hill(a,b):
+    """Fit the Haakoninlahdenkatu crest to one vertical section per cross street."""
+    mask=(a.station>300)&(a.station<880)
+    s=a.station[mask]
+    t,d,h=on_axis(b,a.xy[mask])
+    # Differing inside and outside curve lengths matter here. A grade that
+    # fits the longer running line can be too steep for the shorter one.
+    longitudinal=gaussian_filter1d(t,2.4)
+    if np.any(np.diff(longitudinal)>=0) or d.max()>7:
+        raise ValueError('Recheck the parallel tracks above Haakoninlahti')
+    # The lower envelope is independent of route traversal order. Do not
+    # reconstruct it from either line's one-sided gradient clamp.
+    step=np.minimum(np.diff(s),-np.diff(longitudinal))
+    total=np.r_[0,np.cumsum(step*.0486)]
+    raw=.5*(a.h[mask]+h)
+    lower=np.minimum.accumulate(raw-total)+total
+    lower=np.minimum(lower,np.minimum.accumulate((raw+total)[::-1])[::-1]-total)
+    target=gaussian_filter1d(lower,5)
+    for r,along in ((a,a.station),(b,np.interp(b.station,longitudinal[::-1],s[::-1]))):
+        w=blend((along-350)/95)*blend((843-along)/18)
+        r.h+=w*(np.interp(along,s,target)-r.h)
+        r.finish()
+
+
 def extend(service,first):
     if '13' not in LINES:return []
     extra=[]
@@ -158,6 +182,7 @@ def extend(service,first):
         # apart. Survey anchors on opposite approaches were rounded on
         # different longitudinal sections, raising one rail up to 20 cm.
         # Use the same along-slope coordinate across the running width.
+        if number=='11':paired_hill(a,b)
         if number=='13':
             _,d,h=on_axis(b,a.xy)
             join=blend((a.station-4390)/42)*blend((4570-a.station)/38)

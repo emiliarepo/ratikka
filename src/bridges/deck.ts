@@ -1,29 +1,36 @@
-import {profile, length, crown, stations} from './profile.js'
+import type {BridgeBatch,UV,Lights} from './mesh.js'
+import {lerp3} from '../view/mesh.js'
+import type {Point} from '../core/route.js'
+import {profile,length,crown,stations,pylon,type Strip,type DeckProfile} from './profile.js'
 import {frame} from './mesh.js'
 
-const pale=0xd4d3c9, steel=0x9ca5a9, shadow=0x505c66, paint=0xfff9e6
-const uv=(u,v,U,V)=>[u,v,U,v,U,V,u,V]
+type DeckBatch=Pick<BridgeBatch,'quad'|'box'>
+type Row=ReturnType<typeof row>
 
-function row(b,s){
+const pale=0xd4d3c9, steel=0x9ca5a9, shadow=0x505c66, paint=0xfff9e6
+const uv=(u:number,v:number,U:number,V:number):UV=>[u,v,U,v,U,V,u,V]
+
+function row(b:DeckProfile,s:number){
   const {left,right,strips}=profile(b,s)
   const p=frame(b,s), step=strips.find(l=>l.kind==='cycle')
   return {s,p,strips,left,right,step}
 }
 
-function rail(m,a,b,sign,divider,wind) {
-  function edge(t) {
+function rail(m:DeckBatch,a:Row,b:Row,sign:number,divider:boolean,wind:boolean) {
+  function edge(t:Row) {
     const strip=divider?t.strips.find(l=>l.b===4.55):sign<0?t.strips[0]:t.strips.at(-1)
+    if(!strip)throw new Error('Missing bridge railing strip')
     const x=divider?4.47:sign<0?-t.left+.18:t.right-.18
     const y=sign<0?strip.low:strip.high
-    return (offset,h)=>t.p(x+offset*sign,y+h)
+    return (offset:number,h:number)=>t.p(x+offset*sign,y+h)
   }
   const p=edge(a), q=edge(b)
   const lean=divider?0:wind?-.165:.115
   const top=divider?1.12:wind?1.48:1.28
-  function face(x,y,X,Y,color,key,tex){
+  function face(x:number,y:number,X:number,Y:number,color:number,key?:'fins'|'lamp',tex?:UV){
     m.quad(p(x,y),q(x,y),q(X,Y),p(X,Y),color,key,tex)
   }
-  function bar(x,y,w,h,color) {
+  function bar(x:number,y:number,w:number,h:number,color:number) {
     face(x-w,y-h,x+w,y-h,shadow)
     face(x+w,y-h,x+w,y+h,color)
     face(x+w,y+h,x-w,y+h,pale)
@@ -43,15 +50,15 @@ function rail(m,a,b,sign,divider,wind) {
   const n=Math.floor(a.s/2.6)+1
   if(n*2.6<=b.s){
     const t=(n*2.6-a.s)/(b.s-a.s)
-    const at=(x,h)=>p(x,h).map((v,i)=>v+(q(x,h)[i]-v)*t)
+    const at=(x:number,h:number)=>lerp3(p(x,h),q(x,h),t)
     m.quad(at(-.046,.16),at(.046,.16),at(lean+.046,top),at(lean-.046,top),steel)
   }
 }
 
-function graniteRail(m,a,b,sign) {
-  const edge=t=>(x,h)=>t.p(sign*(11-x),(sign>0?t.strips.at(-1).high:t.strips[0].low)+h)
+function graniteRail(m:DeckBatch,a:Row,b:Row,sign:number) {
+  const edge=(t:Row)=>(x:number,h:number)=>t.p(sign*(11-x),(sign>0?t.strips[t.strips.length-1].high:t.strips[0].low)+h)
   const p=edge(a), q=edge(b)
-  function face(x,y,X,Y,color,key='plain') {
+  function face(x:number,y:number,X:number,Y:number,color:number,key:'plain'|'stone'='plain') {
     m.quad(p(x,y),q(x,y),q(X,Y),p(X,Y),color,key,key==='stone'?uv(a.s/9,y/3.2,b.s/9,Y/3.2):null)
   }
   face(-.02,-.6,-.02,-.4,0x776762)
@@ -66,17 +73,18 @@ function graniteRail(m,a,b,sign) {
 }
 
 // Markings are cut at the same stations as the strips they sit on.
-function span(b,m,a,c) {
+function span(b:DeckProfile,m:DeckBatch,a:Row,c:Row) {
   const {quad}=m, granite=b.kind==='granite'
-  function stripe(i,start,width,color=paint,period=0,painted=0){
-    function point(t,dx){
+  function stripe(i:number,start:(l:Strip)=>number,width:number,color=paint,period=0,painted=0){
+    function point(t:Row,dx:number){
       const l=t.strips[i], x=start(l)+dx
       return t.p(x,l.low+(l.high-l.low)*(x-l.a)/(l.b-l.a)+.006)
     }
     if(!period)return quad(point(a,0),point(c,0),point(c,width),point(a,width),color)
-    const at=(s,w)=>{
+    const at=(s:number,w:number):Point=>{
       const p=point(a,w),q=point(c,w)
-      return p.map((v,k)=>v+(q[k]-v)*(s-a.s)/(c.s-a.s))
+      const value=(k:number)=>p[k]+(q[k]-p[k])*(s-a.s)/(c.s-a.s)
+      return [value(0),value(1),value(2)]
     }
     for(let s=Math.floor(a.s/period)*period;s<c.s;s+=period){
       const lo=Math.max(s,a.s),hi=Math.min(s+painted,c.s)
@@ -87,12 +95,12 @@ function span(b,m,a,c) {
   const sub=b.heights?Array.from({length:n},(_,i)=>i===n-1?c:row(b,a.s+(c.s-a.s)*(i+1)/n)):null
   for(const [i,l] of a.strips.entries()){
     const k=c.strips[i], scale=l.map==='pave'?3.2:3
-    let light
+    let light:Lights|undefined
     if(!granite && l.kind==='walk'){
       if(!i)light=[0,0,k.b-k.a,l.b-l.a]
       if(i===a.strips.length-1)light=[l.b-l.a,k.b-k.a,0,0]
     }
-    if(l.kind==='track' && b.heights){
+    if(l.kind==='track' && sub){
       let prev=a
       for(const next of sub){
         const v=prev.strips[i],w=next.strips[i]
@@ -130,9 +138,9 @@ function span(b,m,a,c) {
   for(const side of [-1,1]){
     if(granite){graniteRail(m,a,c,side);continue}
     rail(m,a,c,side,false,crown(b)&&side>0)
-    const p=t=>(inset,h)=>t.p(side*((side>0?t.right:t.left)-inset),h)
-    const y=side>0?a.strips.at(-1).high:a.strips[0].low
-    const z=side>0?c.strips.at(-1).high:c.strips[0].low
+    const p=(t:Row)=>(inset:number,h:number)=>t.p(side*((side>0?t.right:t.left)-inset),h)
+    const y=side>0?a.strips[a.strips.length-1].high:a.strips[0].low
+    const z=side>0?c.strips[c.strips.length-1].high:c.strips[0].low
     const A=p(a),B=p(c)
     const bottom=crown(b)?-1.11:b.kind==='slab'?-1.27:-.94
     quad(A(0,y),B(0,z),B(0,z-.32),A(0,y-.32),0xafb3b0)
@@ -143,10 +151,11 @@ function span(b,m,a,c) {
   if(crown(b))rail(m,a,c,1,true,false)
 }
 
-function bike(m,t,sign) {
+function bike(m:DeckBatch,t:Row,sign:number) {
+  if(!t.step)throw new Error('Missing bridge cycle strip')
   const l=t.step, x=(l.a+l.b)/2+sign*(l.b-l.a)*.25
-  const p=(u,v)=>t.p(x+u*sign,l.low+(l.high-l.low)*(x+u*sign-l.a)/(l.b-l.a)+.013,sign*v)
-  function line(a,b,c,d,w=.024){
+  const p=(u:number,v:number)=>t.p(x+u*sign,l.low+(l.high-l.low)*(x+u*sign-l.a)/(l.b-l.a)+.013,sign*v)
+  function line(a:number,b:number,c:number,d:number,w=.024){
     const n=w/Math.hypot(c-a,d-b),u=(b-d)*n,v=(c-a)*n
     m.quad(p(a+u,b+v),p(c+u,d+v),p(c-u,d-v),p(a-u,b-v),paint)
   }
@@ -160,17 +169,17 @@ function bike(m,t,sign) {
   line(0,.86,0,1.53,.042);line(-.18,1.28,0,1.55,.043);line(.18,1.28,0,1.55,.043)
 }
 
-export function deck(b,m) {
+export function deck(b:DeckProfile,m:DeckBatch) {
   const L=length(b),rows=stations(b).map(s=>row(b,s))
   for(let i=1;i<rows.length;i++)span(b,m,rows[i-1],rows[i])
   // A steel nose runs down to the bank. This closes the small visible
   // underside left when the ground is capped below the deck, even on curves.
-  for(const t of [rows[0],rows.at(-1)]){
+  for(const t of [rows[0],rows[rows.length-1]]){
     if(crown(b)&&(b.kind==='cable')===(t.s===0))continue
     for(const l of t.strips){
       m.quad(t.p(l.a,l.low),t.p(l.b,l.high),t.p(l.b,l.high-.48),t.p(l.a,l.low-.48),0x6d6c68)
       const side=t.s===0?1:-1
-      const Y=(x,h,q)=>t.p(x,h+.002,q*side)
+      const Y=(x:number,h:number,q:number)=>t.p(x,h+.002,q*side)
       m.quad(Y(l.a,l.low,0),Y(l.b,l.high,0),Y(l.b,l.high,.098),Y(l.a,l.low,.098),0x4c4946)
       m.quad(Y(l.a,l.low,.098),Y(l.b,l.high,.098),Y(l.b,l.high,.13),Y(l.a,l.low,.13),0x868786)
     }
@@ -195,8 +204,8 @@ export function deck(b,m) {
     }
   }
   if(b.kind==='cable')for(const d of [-91,-68,68,91]){
-    const s=b.pylon+d,p=frame(b,s), t=row(b,s)
-    const x=t.right-.94,y=t.strips.at(-1).high
+    const s=pylon(b)+d,p=frame(b,s), t=row(b,s)
+    const x=t.right-.94,y=t.strips[t.strips.length-1].high
     for(const z of [-1.22,1.22])m.box(p,x,y+.21,z,.59,.42,.16,shadow)
     for(let i=0;i<6;i++)m.box(p,x-.28+i*.105,y+.445,0,.09,.08,3.38,i%2?0xa66940:0xbe8051)
     for(const z of [-1.22,1.22])m.box(p,x+.26,y+.59,z,.05,.42,.09,shadow)

@@ -93,3 +93,16 @@ def test_combined_city():
         if key.startswith('13-'):
             assert shared>60
     subprocess.run(['node','web/contact/test.js',str(source)],cwd=ROOT,check=True)
+
+
+def test_compiler_uses_one_joint_for_three_loop_copies():
+    from compiler.contactnet import connect_turns
+    prior={'one':Track(straight(range(201))), 'two':Track(straight(range(201)))}
+    prior['two'].shared=[[0,110.,'one',90.,200.]]
+    for runs in ([[0,110,'one',90,199.996],[110,200,'two',110.003,200]],
+                 [[0,90,'two',200,110.003],[90,200,'one',199.996,90]]):
+        connect_turns(runs,prior)
+        assert sorted((runs[0][4],runs[1][3]))==[110.,200.]
+    split=[[0,110,'one',90,199.996],[110.05,200,'two',110.003,200]]
+    connect_turns(split,prior)
+    assert split[1][3]==110.003

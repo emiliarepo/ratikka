@@ -12,7 +12,10 @@ const move=(a,d,s)=>[a[0]+d[0]*s,a[1]+d[1]*s]
 const round=n=>Math.round(n*100)/100
 
 function lane(e,kind){
-  const {p,offset}=e
+  const {p}=e
+  // Koirasaaret inner bend. Leave swing room for the rear corner of
+  // a northbound bus passing the opposing lane on the loop.
+  const offset=e.offset+(kind==='bus'&&e.w===754999583&&e.a===5526343552?1.1:0)
   const dir=p.slice(1).map((b,i)=>unit(p[i],b))
   const points=p.map((a,i)=>{
     const u=dir[i-1]||dir[i],v=dir[i]||u
@@ -126,7 +129,7 @@ function simplify(p){
   visit(0,p.length-1)
   return keep
 }
-const corridor=paths.routes['12-0'].points.filter((_,i)=>i%20===0)
+const corridor=Object.values(paths.routes).flatMap(r=>r.points.filter((_,i)=>i%20===0))
 function compile(kind,edges){
   for(const e of edges){
     e.line=lane(e,kind)

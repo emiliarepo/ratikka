@@ -140,6 +140,7 @@ export class Neighbours{
     // Feed the whole approach to crossing pedestrians before applying draw limits.
     const actors=this.traffic?.update({dt:elapsed>0&&elapsed<=1?elapsed:0,
       focus,trams:corridors,limit:Infinity})??[]
+    this.roadUsers=actors
     const cars=[],cycles=[]
     for(const a of actors){
       const along=(a.x-focus.x)*fwd.x+(a.z-focus.z)*fwd.z

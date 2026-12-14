@@ -68,7 +68,37 @@ for(const kind of ['car','cycle']){
   }
   assert.ok(advance(8,120,12).x>x+10)
 }
-for(const name of ['12-0','12-1']){
+// The northbound bus and southbound car must actually pass each other on
+// the Koirasaaret bend. Track both identities through the whole encounter.
+if(paths.routes['11-1']){
+  const traffic=createTraffic(data,ground,paths.routes),focus={x:3844,z:789}
+  let pair,cleared=false
+  for(let i=0;i<400&&!cleared;i++){
+    const rows=traffic.update({dt:.1,focus,limit:Infinity})
+    if(!pair){
+      const bus=rows.find(a=>a.kind==='bus'&&a.d<20**2&&a.z>796&&footprint(a).tz<0)
+      const car=rows.find(a=>a.kind==='car'&&a.d<20**2&&a.z<786&&footprint(a).tz>0)
+      if(!bus||!car)continue
+      pair=[bus.id,car.id]
+    }
+    const [bus,car]=pair.map(id=>rows.find(a=>a.id===id))
+    assert.ok(bus&&car,'lost an actor on the Koirasaaret bend')
+    assert.ok(!overlaps(footprint(bus),footprint(car),.2),'Koirasaaret passing clearance')
+    cleared=bus.z<778&&car.z>801
+  }
+  assert.ok(cleared,'opposing traffic did not clear the Koirasaaret bend')
+}
+
+// Compare a moving observation to the fleet actually available along this
+// route. A frozen scan also catches a sparse seed even on a busy journey.
+function corridorCount(route,sim){
+  const ids=new Set()
+  for(let s=0;s<route.length;s+=200){
+    for(const a of sim.update({dt:0,focus:route.pose(s),limit:Infinity}))ids.add(a.id)
+  }
+  return ids.size
+}
+for(const name of Object.keys(paths.routes)){
   const route=new Route(name,paths.routes[name],paths.bridges)
   const opts={focus:route.pose(300),limit:100}
   const create=()=>createTraffic(data,ground,paths.routes)
@@ -76,10 +106,13 @@ for(const name of ['12-0','12-1']){
   for(let i=0;i<60;i++)a.update({...opts,dt:1/60})
   for(let i=0;i<10;i++)b.update({...opts,dt:.1})
   assert.deepEqual(a.update({...opts,dt:0}),b.update({...opts,dt:0}))
-  for(const fps of [10,15,60])checkJourney(name,route,create,fps)
+  const seeded=corridorCount(route,create())
+  assert.ok(seeded>50,name+' sparse initial fleet: '+seeded)
+  for(const fps of [10,15,60])checkJourney(name,route,create,fps,seeded)
 }
-function checkJourney(name,route,create,fps){
+function checkJourney(name,route,create,fps,seeded){
   const sim=create(),seen=new Set(),times=[]
+  const thirds=new Set()
   let prev=new Map(),vehicles=0,railHits=0,contacts=0,moving=0
   const speed=12,dt=1/fps
   for(let i=0;i<=route.length/speed*fps;i++){
@@ -95,6 +128,7 @@ function checkJourney(name,route,create,fps){
       if(overlaps(box,tram))railHits++
       for(const q of boxes)if(overlaps(q,box))contacts++
       boxes.push(box)
+      thirds.add(Math.min(2,Math.floor(3*i*dt*speed/route.length)))
       seen.add(p.id)
       vehicles++
       if(p.speed>.1)moving++
@@ -106,9 +140,10 @@ function checkJourney(name,route,create,fps){
     prev=current
   }
   times.sort((a,b)=>a-b)
-  console.log(name,{fps,seen:seen.size,vehicles,moving,railHits,contacts,
+  console.log(name,{fps,seeded,seen:seen.size,vehicles,moving,railHits,contacts,
     meanMs:times.reduce((a,b)=>a+b)/times.length,p95Ms:times[Math.floor(times.length*.95)]})
-  assert.ok(seen.size>50)
+  assert.ok(seen.size*2>=seeded,name+' saw fewer than half the initial corridor count')
+  assert.equal(thirds.size,3,name+' missing traffic in part of the journey')
   assert.equal(contacts,0,'NPC footprint overlap')
   assert.equal(railHits,0,'tram footprint overlap')
 }

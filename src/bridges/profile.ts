@@ -1,15 +1,34 @@
+import type {Bridge} from '../core/spatial.js'
+
+export type Lane='walk'|'road'|'cycle'|'track'|'divider'
+type Paving='grain'|'pave'
+export interface Strip {
+  a:number; b:number; low:number; high:number
+  kind:Lane; color:number; map:Paving
+}
+export interface DeckProfile extends Bridge {
+  surface?:{rows:number[][]; bands:[Lane,number,Paving][]}
+  heights?:[number,number][]
+}
+export interface RenderBridge extends DeckProfile {name:string; piers:number[]}
+
+export function pylon(b:Bridge){
+  if(b.pylon===undefined)throw new Error('Missing cable bridge pylon')
+  return b.pylon
+}
+
 // Distances follow outbound chainage. The short Palosaari span is a continuation
 // of the cable bridge cross-section, with no ramp or joint at the shared end.
-export const crown = b => b.kind === 'cable' || (b.kind === 'passage' && b.left < 5)
-export const length = b => b.b - b.a
-const fade = u => {
+export const crown = (b:Pick<Bridge,'kind'|'left'>) => b.kind === 'cable' || (b.kind === 'passage' && b.left < 5)
+export const length = (b:Pick<Bridge,'a'|'b'>) => b.b - b.a
+const fade = (u:number) => {
   const t = Math.min(1, Math.max(0, u))
   return t*t*(3-2*t)
 }
 
 // All clients share these longitudinal cuts. Exact compiled rows also drive
 // the offline clearance pass and are readable without this runtime.
-export function stations(b){
+export function stations(b:DeckProfile){
   if(b.surface)return b.surface.rows.map(q=>q[0])
   const L=length(b), cuts=new Set([0,L])
   for(let i=1;i<b.points.length-1;i++)cuts.add(i*L/(b.points.length-1))
@@ -17,7 +36,7 @@ export function stations(b){
   return [...cuts].sort((a,b)=>a-b)
 }
 
-export function profile(b, s) {
+export function profile(b:DeckProfile, s:number) {
   if(b.surface){
     const {rows,bands}=b.surface
     let low=0,high=rows.length-1
@@ -27,24 +46,24 @@ export function profile(b, s) {
       else low=k
     }
     const a=rows[low],z=rows[high],t=Math.max(0,Math.min(1,(s-a[0])/(z[0]-a[0])))
-    const val=i=>a[i]+t*(z[i]-a[i])
+    const val=(i:number)=>a[i]+t*(z[i]-a[i])
     const strips=bands.map(([kind,color,map],j)=>{
       const i=1+j*4
       return {a:val(i),b:val(i+1),low:val(i+2),high:val(i+3),kind,color,map}
     })
-    return {strips,left:-strips[0].a,right:strips.at(-1).b}
+    return {strips,left:-strips[0].a,right:strips[strips.length-1].b}
   }
   const end = length(b)-s
   const ramp = fade((crown(b) ? (b.kind === 'cable' ? end : s) : Math.min(s,end))/7)
   const left = b.left
   let right = b.right
-  const strips = []
+  const strips:Strip[] = []
   let x = -left
-  function lane(to, kind, color, start=0, finish=start, map='grain') {
+  function lane(to:number, kind:Lane, color:number, start=0, finish=start, map:Paving='grain') {
     strips.push({a:x,b:to,kind,color,low:-.035+start*ramp,high:-.035+finish*ramp,map})
     x = to
   }
-  const track = (to, color=0xd2cbbb) => {
+  const track = (to:number, color=0xd2cbbb) => {
     if(!b.heights)return lane(to,'track',color)
     const h=b.heights,n=h.length-1,u=n*Math.max(0,Math.min(1,s/length(b)))
     const i=Math.min(n-1,Math.floor(u))
@@ -54,9 +73,9 @@ export function profile(b, s) {
       x=edge
     }
   }
-  const paving = (to,h,color=0x9d9a95) => lane(to,'walk',color,h,h,'pave')
-  const road = to => lane(to,'road',0x68696d)
-  const cycle = (to,h,fall=0) => lane(to,'cycle',0xad5142,h,h+fall)
+  const paving = (to:number,h:number,color=0x9d9a95) => lane(to,'walk',color,h,h,'pave')
+  const road = (to:number) => lane(to,'road',0x68696d)
+  const cycle = (to:number,h:number,fall=0) => lane(to,'cycle',0xad5142,h,h+fall)
   if (b.kind === 'granite') {
     // Separate paved cycle strips continue onto both bridge approaches.
     lane(-9.01,'walk',0x96948f,.128,.145)
@@ -72,7 +91,7 @@ export function profile(b, s) {
     paving(-7.35,.055); cycle(-4.35,-.06,.06); paving(-3.45,.065)
     track(3.45,0x888684); paving(4.25,.065); paving(right,.105,0xb6b1a9)
   } else if (crown(b)) {
-    const d = Math.abs(s-b.pylon)
+    const d = b.kind==='cable'?Math.abs(s-pylon(b)):0
     const bend = b.kind === 'cable' ? fade((50-d)/39) : 0
     const plaza = b.kind === 'cable' ? fade((161-d)/54) : 0
     right += 3.5*plaza+.5*bend
@@ -87,14 +106,14 @@ export function profile(b, s) {
   return {left,right,strips}
 }
 
-export function section(b,s,x) {
+export function section(b:DeckProfile,s:number,x:number) {
   const {left,right,strips} = profile(b,s)
-  const lane = strips.find(l => x<=l.b) || strips.at(-1)
+  const lane = strips.find(l => x<=l.b) || strips[strips.length-1]
   const t = Math.max(0,Math.min(1,(x-lane.a)/(lane.b-lane.a)))
   const y = lane.low+(lane.high-lane.low)*t
   const post = b.kind==='granite' && [.65,16.5,37.5,58.5,length(b)-.65].some(d=>Math.abs(s-d)<.6)
   const margin = b.kind==='granite' ? (post ? .82 : .53) : .33
-  const bench = b.kind === 'cable' && [68,91].some(d=>Math.abs(Math.abs(s-b.pylon)-d)<1.9)
+  const bench = b.kind === 'cable' && [68,91].some(d=>Math.abs(Math.abs(s-pylon(b))-d)<1.9)
   const blocked = s<0 || s>length(b) || x<=-left+margin || x>=right-(crown(b) ? .52 : margin) ||
     lane.kind==='divider' || (crown(b) && x>4.31 && x<=4.55) || (bench && x>right-1.42)
   return {y,left,right,kind:lane.kind,blocked}

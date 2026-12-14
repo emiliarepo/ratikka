@@ -13,6 +13,36 @@ from compiler.layout import CYCLE, ROAD, platform_geometry
 from compiler.rail import Alignment
 
 
+def test_parallel_hill_uses_one_grade_on_both_tracks():
+    from compiler.north import paired_hill, on_axis
+    # Unequal end controls and opposite travel used to introduce a large
+    # crossfall at the crest, even though each profile passed on its own.
+    from scipy.spatial import cKDTree
+    class Strip:
+        def __init__(self,x,z,h):
+            self.station=np.arange(len(x),dtype=float)
+            self.xy=np.column_stack([x,np.full_like(x,z)])
+            self.tree=cKDTree(self.xy)
+            self.tangent=np.gradient(self.xy,axis=0)
+            self.h=h
+            self.finish()
+        def finish(self):
+            self.xyz=np.column_stack([self.xy[:,0],self.h,self.xy[:,1]])
+    x=np.arange(1024,dtype=float)
+    y=4+np.maximum(0,(245-abs(x-620))*.044)
+    a=Strip(x,0,y.copy())
+    other=y+np.maximum(0,1-abs(x-625)/135)*.9
+    b=Strip(x[::-1],4,other[::-1])
+    paired_hill(a,b)
+    _,_,paired=on_axis(b,a.xy)
+    assert np.max(abs(a.h-paired))<.002
+    for route in [a,b]:
+        assert np.max(abs(np.diff(route.h)))<.05
+        assert np.array_equal(route.h,route.xyz[:,1])
+    assert np.array_equal(a.h[:345],y[:345])
+    assert np.array_equal(a.h[845:],y[845:])
+
+
 def test_line12_city_is_unchanged():
     koirasaaret.grade(SimpleNamespace(routes=[SimpleNamespace(key='12-0')]))
 
