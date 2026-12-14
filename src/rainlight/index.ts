@@ -1,22 +1,45 @@
 import * as T from 'three'
 import {paving,glazing} from './shaders.js'
+import type {Sky,Season,Weather} from '../view/weather.js'
 
-function probe(sky,camera){
+type Point={x:number; z:number}
+type Model={group:T.Object3D}
+type MaterialField=T.Object3D & {material:T.Material}
+type TileRow={tile:Point; field:MaterialField; house?:T.Object3D|null; trees:readonly T.Object3D[]; props?:T.Object3D|null}
+type City={
+  active:ReadonlyMap<string,TileRow>; changed:number
+  layers:Record<'terrain'|'buildings'|'trees'|'objects'|'landmarks'|'bridges',T.Object3D>
+  terminus?:Model|null; square:readonly Model[]; university:Model; ring:Model; halli?:Model|null; zoo?:Model|null
+  ground:{surface(x:number,z:number):{y:number}}
+}
+type Section={group:T.Object3D; length:number}
+type Car=Model & {sections:readonly Section[]}
+type Fleet={player:Car; visible:readonly {train:Car}[]}
+type Frame={weather:Weather; season:Season; hour:number}
+type Shader=Parameters<T.Material['onBeforeCompile']>[0]
+type CarData={body:T.Object3D[]; glass:T.Material|undefined}
+
+function material(object:T.Object3D){
+  return 'material' in object&&object.material instanceof T.Material?object.material:undefined
+}
+
+function probe(sky:Sky,camera:T.PerspectiveCamera,mirror?:T.Vector3){
   const target=new T.WebGLRenderTarget(1,1,{
     generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   })
   const uniforms={
     rlViewer:{value:camera.position},rlImage:{value:target.texture},rlLive:{value:0},rlClip:{value:new T.Matrix4()},
     rlHorizon:sky.u.horizon,rlTop:sky.u.skyTop,skyMid:sky.u.skyMid,
-    rlHigh:sky.u.high,rlNight:sky.u.night
+    rlHigh:sky.u.high,rlNight:sky.u.night,...(mirror?{rlMirror:{value:mirror}}:{})
   }
   return {target,uniforms,eye:new T.PerspectiveCamera(),last:-100}
 }
 
-export function createRainlight(display,scene,camera,city,sky,fleet){
-  const street=probe(sky,camera),pane=probe(sky,camera)
-  const patches=new Map(),cars=new WeakMap()
-  function patch(mat,source,extend){
+export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,city:City,sky:Sky,fleet:Fleet){
+  const glassNormal=new T.Vector3()
+  const street=probe(sky,camera),pane=probe(sky,camera,glassNormal)
+  const patches=new Map<T.Material,()=>void>(),cars=new WeakMap<Car,CarData>()
+  function patch(mat:T.Material,source:ReturnType<typeof probe>,extend:(shader:Shader)=>void){
     if(patches.has(mat))return
     const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey,base=key.call(mat)
     function restore(){
@@ -46,11 +69,9 @@ export function createRainlight(display,scene,camera,city,sky,fleet){
   const direction=new T.Vector3(),aim=new T.Vector3(),local=new T.Vector3()
   const lastRotation=new T.Quaternion(),inverse=new T.Quaternion(),lastSide=new T.Vector3()
   const paneRotation=new T.Quaternion(),paneEye=new T.Vector3(),forward=new T.Vector3()
-  const glassNormal=new T.Vector3()
-  pane.uniforms.rlMirror={value:glassNormal}
-  let lastWeather,lastHour,lastQuality
+  let lastWeather:Weather|undefined,lastHour=NaN,lastQuality:number|undefined
   let tick=0,changed=-1
-  function draw(source,w,h,body){
+  function draw(source:ReturnType<typeof probe>,w:number,h:number,body?:readonly T.Object3D[]|null){
     const {target,eye,uniforms}=source
     target.setSize(w,h)
     eye.updateMatrixWorld()
@@ -99,28 +120,33 @@ export function createRainlight(display,scene,camera,city,sky,fleet){
     }
   }
 
-  function carData(car){
-    if(!cars.has(car)){
-      const body=[]
-      let glass
-      car.group.traverse(o=>{
-        if(o.name==='glass'&&o.material?.transparent)glass=o.material
-        if(o.name==='paint'||o.name==='head'||o.name==='tail')body.push(o)
-      })
-      if(glass)patch(glass,pane,glazing)
-      cars.set(car,{body,glass})
-    }
-    return cars.get(car)
+  function carData(car:Car):CarData{
+    const existing=cars.get(car)
+    if(existing)return existing
+    const body:T.Object3D[]=[]
+    let glass:T.Material|undefined
+    car.group.traverse(o=>{
+      if(o.name==='glass'){
+        const candidate=material(o)
+        if(candidate?.transparent)glass=candidate
+      }
+      if(o.name==='paint'||o.name==='head'||o.name==='tail')body.push(o)
+    })
+    if(glass)patch(glass,pane,glazing)
+    const result={body,glass}
+    cars.set(car,result)
+    return result
   }
 
   // Compile the actual terrain and car shader variants during loading too.
-  function terrain(material){
+  function terrain(material:T.Material){
     patch(material,street,paving)
   }
 
   // The bridge decks use the same planar reflection and uniforms as paving.
   city.layers.bridges.traverse(o=>{
-    if(o.material?.userData.deckFinish)terrain(o.material)
+    const deck=material(o)
+    if(deck?.userData.deckFinish)terrain(deck)
   })
   function prepare(){
     if(changed!==city.changed){
@@ -132,7 +158,7 @@ export function createRainlight(display,scene,camera,city,sky,fleet){
 
   // The pane and road use a shadowless fill + sun pair. Precompile those
   // programs before the first exterior cut, without detaching live objects.
-  function compile(programs,samples){
+  function compile(programs:T.Group,samples:T.Group){
     pass.fog=scene.fog
     const list=pass.children
     list.push(sun,fill,sky.sky,city.layers.landmarks,programs,samples)
@@ -147,26 +173,27 @@ export function createRainlight(display,scene,camera,city,sky,fleet){
     }
   }
 
-  function update(ctx,quality=1,enabled=true){
+  function update(ctx:Frame,quality=1,enabled=true){
     tick++
     prepare()
     const p=camera.position
-    let nearest=null,section,distance=75**2,inside=false
-    function consider(car){
+    const selection:{candidate:{nearest:Car; section:T.Object3D}|null}={candidate:null}
+    let distance=75**2,inside=false
+    function consider(car:Car){
       if(!car.group.visible||!carData(car).glass)return
       for(const {group,length} of car.sections){
         local.copy(p).sub(group.position).applyQuaternion(inverse.copy(group.quaternion).invert())
         const d=local.lengthSq()
         if(d<distance){
           distance=d
-          nearest=car
-          section=group
+          selection.candidate={nearest:car,section:group}
         }
         if(Math.abs(local.x)<1.25&&Math.abs(local.z)<length*.5&&local.y>0&&local.y<3)inside=true
       }
     }
     consider(fleet.player)
     for(const {train} of fleet.visible)consider(train)
+    const nearest=selection.candidate?.nearest
     const live=enabled&&quality>0
     const wet=live&&ctx.weather==='rain'&&ctx.season!=='winter'
     const high=quality===2
@@ -198,9 +225,10 @@ export function createRainlight(display,scene,camera,city,sky,fleet){
         draw(street,high?512:352,high?288:198,nearest&&!inside?carData(nearest).body:null)
       }
     }
-    const exterior=live&&nearest&&!inside
+    const exterior=live&&!inside&&selection.candidate
     pane.uniforms.rlLive.value=exterior?1:0
     if(!exterior){pane.last=-100;return}
+    const {section}=exterior
     const eye=pane.eye
     direction.set(1,0,0).applyQuaternion(section.quaternion)
     local.copy(p).sub(section.position)
