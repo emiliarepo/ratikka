@@ -90,14 +90,17 @@ export function detailKit(group:T.Group,night:{value:number}){
     matrix.set(length,a-x,0,(x+a+length)/2, 0,h-y,(z-b)*inv,(y+h)/2, 0,b-z,(h-y)*inv,(z+b)/2, 0,0,0,1)
     windows.push(...matrix.elements,...tint.set(color).toArray())
   }
-  function instances(data:number[],material:T.Material,name:string,range:number,open=false){
+  type Profile='closed'|'openEnds'|'wall'
+  function instances(data:number[],material:T.Material,name:string,range:number,profile:Profile='closed'){
+    const open=profile==='openEnds'
     // A pane needs one two-sided sheet. Strip lights show the face and the
     // underside. The canopy's long hollow sections meet at their open ends.
     const unit=material===glass?new T.PlaneGeometry():new T.BoxGeometry()
     const index=unit.getIndex()
-    if(index&&(material===lit||open)){
+    if(index&&(material===lit||profile!=='closed')){
       const faces=Array.from(index.array)
-      unit.setIndex(open?faces.slice(12):faces.slice(18,30))
+      // Wall trim is backed by the facade. Its local -Z face would sit on the glazing.
+      unit.setIndex(profile==='wall'?faces.slice(0,30):open?faces.slice(12):faces.slice(18,30))
       unit.clearGroups()
     }
     const mesh=new T.InstancedMesh(unit,material,data.length/19)
@@ -145,7 +148,7 @@ export function detailKit(group:T.Group,night:{value:number}){
     }
     return {panel,lamp,pane,label,x,z,dx,dz}
   }
-  function flush(name:string,range:number,open=false){instances(parts,trim,name,range,open)}
+  function flush(name:string,range:number,profile:Profile='closed'){instances(parts,trim,name,range,profile)}
   function finish(){
     instances(windows,glass,'Lasiseinät',420)
     instances(lamps,lit,'Valonauhat',560)

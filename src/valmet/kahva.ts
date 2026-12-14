@@ -54,8 +54,13 @@ export function controller(b:Batch, board:Batch, group:T.Group, materials:Record
   const axis = new T.Vector3(1, 0, 0);
   const at = (x:number, y:number, d:number) =>
     new T.Vector3(x, y, d).applyAxisAngle(axis, slope).add(new T.Vector3(-0.007, 1.707, -4.58));
-  b.box(seal, ...at(0.536, 0, -0.055).toArray(), 0.45, 0.205, 0.107, 'paint', slope);
-  b.box(0x475951, ...at(0.536, 0, -0.006).toArray(), 0.44, 0.192, 0.012, 'paint', slope);
+  const rim = (w:number, h:number, depth:number) =>
+    [[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([x,y]) => at(.536+x*w/2, y*h/2, depth).toArray());
+  const back = rim(.45, .205, -.1085), front = rim(.45, .205, 0), inset = rim(.44, .192, 0);
+  b.strip(seal, back, front);
+  b.strip(seal, front, inset);
+  b.strip(seal, [back[1],back[0]], [back[2],back[3]]);
+  b.strip(0x475951, [inset[0],inset[1]], [inset[3],inset[2]]);
   board.strip(
     0xffffff,
     [at(0.321, 0.039, 0.002).toArray(), at(0.751, 0.039, 0.002).toArray()],

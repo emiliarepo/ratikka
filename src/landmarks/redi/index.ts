@@ -2,7 +2,7 @@ import * as T from 'three'
 import {detailKit,type Wall} from './detail.js'
 import {arcade} from './arcade.js'
 import {stationDetail} from './station.js'
-import {passages,porticoes,type Plan} from './passages.js'
+import {passages,porticoes,southCorner,type Plan} from './passages.js'
 import {bryga} from './bryga.js'
 
 // Helsinki LoD2, registry footprints and OSM. Survey notes and credit in docs/redi.md.
@@ -263,12 +263,12 @@ export function createRedi(){
       const {panel}=kit.wall(a,b,(x-a)/length,(z-b)/length)
       const count=bays(i,length),span=length/count
       const width=[.81,.51,.46,.32,.32,.54][i]
-      for(const u of [width/2,length-width/2])panel(u,width,18,top,.29,.34,finishes[i])
+      for(const u of [width/2,length-width/2])panel(u,width,18,top-.38,.29,.29,finishes[i])
       const balcony=(i===5&&j===4)||(i===2&&j===3)||(i===1&&j===2)||(i===3&&j===2)
       for(let k=1;k<count;k++){
         if((balcony&&k%3!==0)||(i===5&&j===3&&k%2!==0))continue
         const w=i===0||k%3===0?width:width*.46
-        panel(k*span,w,18,top,.18,.24,finishes[i])
+        panel(k*span,w,18,top-.38,.18,.18,finishes[i])
       }
       if(balcony||i===0||i===5||i===3){
         for(let k=1;k<floors;k++){
@@ -277,7 +277,7 @@ export function createRedi(){
         }
       }
       if(i===5||i===0){
-        panel(length/2,length,18,19.12,.32,.36,chalk)
+        panel(length/2,length,18,19.12,.32,.32,chalk)
         panel(length/2,length,18.97,19.19,.33,.38,0x829396)
       }
       if(i===4)continue
@@ -286,7 +286,7 @@ export function createRedi(){
       for(let k=0;k<count;k++)attic.panel((k+.5)*w/count,.21,top,height-.48,.16,.22,chalk)
     }
   }
-  kit.flush('Tornit – parvekkeet',930)
+  kit.flush('Tornit – parvekkeet',930,'wall')
 
   // Four retail islands leave Kalasatamankatu open at street level.
   const shops:Plan[][]=[
@@ -307,7 +307,7 @@ export function createRedi(){
     // The upper walls stop at the two elevated corridors. Intersect the
     // oblique east face with the cut instead of pulling the corner south.
     const trimmed:Plan[]=i<2?p.map(([x,z])=>[x,Math.min(z,-22.14)]):
-      p.map(([x,z])=>[x===206?206-43*38/74:x,Math.max(z,35)])
+      p.map(([x,z])=>[x===206?southCorner:x,Math.max(z,35)])
     if(i<2){
       prism(trimmed,10.45,14.4,bronze,screen)
       prism(trimmed,14.4,top,stone,office,0x93978a)
@@ -321,7 +321,7 @@ export function createRedi(){
   }
   const releasePark=bryga(group,kit,prism)
   porticoes(kit)
-  kit.flush('Bryga – katokset ja runko',610,true)
+  kit.flush('Bryga – katokset ja runko',610,'openEnds')
   box(-36,-24,12.6,22,-1,10.5,glass,retail)
   solids[solids.length-1]=[rect(-36,-24,15,22),-1,10.5]
   box(-36,-24,15,22,18.42,18.9,steel)

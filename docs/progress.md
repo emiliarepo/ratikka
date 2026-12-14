@@ -225,3 +225,5 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - #212 added [two flights of stairs at Messukeskus](steps.md), [island foundations](saari-base.md) and stricter packed bridge and roof checks to main. The release build is in progress. A synthetic stair near protected paving exposed a limit in material sampling. Check all affected terrain triangles before enabling further flights.
 - The owner asked for device-aware dark mode with a manual override. The [appearance check](../qa/appearance.py) follows device changes on a cached map, checks a saved override after reload and changes modes during a line 12 ride.
 - Prioritise traffic deadlocks and clear daytime graphics alongside import quality. Measure the effect on frame time and memory in the existing WebGL client. Keep other engine comparisons for a later session.
+
+- Local work on [four model surface checks](model-surfaces.md) reduced visible depth conflicts at the station portal, theatre stage wall, REDI towers and Valmet gangways. Matched 15 and 60 Hz pans include both line 12 directions. The dashboard and theatre square still show sensitive pixels.

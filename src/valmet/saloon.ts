@@ -18,7 +18,7 @@ export function floor(b: Batch, index: number, start: number, end: number) {
       for (const [a, d, y] of [
         [1.53, 0.26, 0.56],
         [1.79, 0.26, 0.735],
-        [2.05, 0.88, 0.91],
+        [2.05, end - 2.05, 0.91],
       ]) {
         deck(b, 0, (a + d / 2) * s, 2.216, d, y);
         b.box(steel, 0, y - 0.095, (a + 0.016) * s, 2.203, 0.177, 0.031);
@@ -38,7 +38,8 @@ export function floor(b: Batch, index: number, start: number, end: number) {
       ]) {
         deck(b, x, z, 0.25, width, y);
         b.box(steel, x - 0.14, y + 0.086, z, 0.026, 0.172, width);
-        b.box(yellow, x + 0.086, y + 0.004, z, 0.048, 0.008, width);
+        // The door threshold carries the lowest yellow edge.
+        if (y > 0.36) b.box(yellow, x + 0.086, y + 0.004, z, 0.048, 0.008, width);
       }
       for (const s of [-1, 1]) {
         b.box(dark, 0.752, 0.632, z + (s * width) / 2, 0.726, 0.553, 0.027);
