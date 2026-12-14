@@ -232,10 +232,33 @@ export class Separation{
   initial: boolean
   previous: TrafficEntry[]=[]
 
-  constructor(table: TrafficTable,time: number,saved: readonly SavedCar[]=[],project: Projection=(a,b,dir)=>dutyDistance(table,a,b,dir)){
+  private readonly networkProjection: Projection
+  private readonly connections=new Map<string,Map<number,string[]>>()
+
+  // Only for ordinary forward scheduled traffic. Group leaders by the
+  // lines that can reach this 150 m segment within braking range. Shared
+  // and diamond distances still use their full, exact chainage mappings.
+  private approaches(key:string,s:number){
+    let route=this.connections.get(key)
+    if(!route)this.connections.set(key,route=new Map())
+    const block=Math.floor(s/150)
+    const saved=route.get(block)
+    if(saved)return saved
+    const sharing=this.table.sharing!
+    const lo=block*150,hi=lo+150+256+spacing
+    const result=Object.keys(this.table.routes).filter(other=>
+      other===key||this.table.turns?.[key]?.to===other||
+      sharing.ranges(key,other).some(k=>k[0][0]<=hi&&k[k.length-1][0]>=lo)||
+      sharing.diamonds?.get(key)?.get(other)?.some(([at])=>at>=lo&&at<=hi))
+    route.set(block,result)
+    return result
+  }
+
+  constructor(table: TrafficTable,time: number,saved: readonly SavedCar[]=[],project?: Projection){
     this.table=table
     this.time=time
-    this.project=project
+    this.networkProjection=(a,b,dir)=>dutyDistance(table,a,b,dir)
+    this.project=project??this.networkProjection
     this.initial=!saved.length
     for(const {id,offset,local,speed,staged} of saved){
       const run: DutyRun|undefined=table.byId.get(id)
@@ -299,10 +322,23 @@ export class Separation{
       // need to check for delays introduced by the driver or the queue.
       const leaders: Car[]=this.table.sharing?traffic:[...this.held.values()]
       if(!this.table.sharing&&own)leaders.push(own)
+      const byRoute=new Map<string,Car[]>()
+      const indexed=!!this.table.sharing&&this.project===this.networkProjection&&traffic.length>12
+      if(indexed)for(const car of traffic){
+        const list=byRoute.get(car.key)
+        if(list)list.push(car)
+        else byRoute.set(car.key,[car])
+      }
       for(const e of this.previous){
         if(e.uid===displaced)continue
         const held=this.held.get(e.uid)
-        const rail=clearance(e,held?traffic:leaders,this.project)
+        let rail=Infinity
+        if(indexed&&e.speed*dt+(e.speed+1.2*dt)**2/2<256){
+          for(const key of this.approaches(e.key,e.s)){
+            const group=byRoute.get(key)
+            if(group)rail=Math.min(rail,clearance(e,group,this.project))
+          }
+        }else rail=clearance(e,held?traffic:leaders,this.project)
         const road=roadRoom?.(e)??Infinity
         let available=Math.min(rail,road)
         if(road<=2&&e.active&&e.doors===0){

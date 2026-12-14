@@ -111,16 +111,38 @@ function neighbours(grid,a){
   }
   return near
 }
+function intersectsTrain(p,t,clearance){
+  // The longest car is 34 m. Avoid materialising articulated sections
+  // and swept boxes across town when seeding or rejoining a road.
+  if((p.x-t.x)**2+(p.z-t.z)**2>(54+Math.abs(t.speed||0))**2)return false
+  return overlaps(p,tramBox(t,1))||clearance.occupied(t,p)
+}
 function spawn(data,routes,trams,clearance){
   const actors=[],grid=new Map(),rng={seed:121212}
   const rail=Object.values(routes||{}).flatMap(r=>(r.points||[]).filter((_,i)=>i%20===0))
+  // Index the same 20 m samples once. The spacing and random stream must
+  // be identical regardless of how many services share a street.
+  const cells=new Map(),cellKey=(x,z)=>Math.floor(x/300)+65536*Math.floor(z/300)
+  for(const p of rail){
+    const at=cellKey(p[0],p[2])
+    if(!cells.has(at))cells.set(at,[])
+    cells.get(at).push(p)
+  }
+  function nearLine(x,z){
+    const at=cellKey(x,z)
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const points=cells.get(at+i+65536*j)
+      if(points)for(const p of points)if((p[0]-x)**2+(p[2]-z)**2<300**2)return true
+    }
+    return false
+  }
   let id=12000000
   for(const kind of ['bus','car','cycle']){
     const [h,w,spacing]=sizes[kind]
     let gap=random(rng)*spacing
     for(const road of network(data.modes[kind]||[])){
       const [x,,z]=road.p[0]
-      const remote=rail.length&&!rail.some(([u,,v])=>(u-x)**2+(v-z)**2<300**2)
+      const remote=rail.length&&!nearLine(x,z)
       const density=remote?.19:1
       for(;gap<road.length*density;gap+=spacing*(.55+.9*random(rng))){
         const s=gap/density
@@ -131,7 +153,7 @@ function spawn(data,routes,trams,clearance){
         plan(a)
         a.p=a.prev=sample(a,0)
         if(neighbours(grid,a).some(b=>overlaps(a.p,b.p,.45))||
-          trams.some(t=>overlaps(a.p,tramBox(t,1))||clearance.occupied(t,a.p)))continue
+          trams.some(t=>intersectsTrain(a.p,t,clearance)))continue
         a.speed=a.p.v*a.factor*.7
         actors.push(a)
         insert(grid,a)
@@ -251,7 +273,11 @@ function tick(actors,trams,onRail,clearance){
     // its front has already turned. Keep the second bus clear of that sweep.
     const turns=a.kind==='bus'?near.filter(b=>b.kind==='bus'&&b.crossing&&!a.crossing):[]
     const swing=p=>turns.some(b=>b.exit?.some(q=>overlaps(p,q,.8)))
-    const rails=reservations.map(reserve=>reserve(a.p)).filter(Boolean)
+    const rails=[]
+    for(const reserve of reservations){
+      const lock=reserve(a.p)
+      if(lock)rails.push(lock)
+    }
     let target=a.p.v*a.factor
     const horizon=3+a.speed*.65+a.speed*a.speed/7
     for(let d=1;d<horizon;d+=1.5){
@@ -305,31 +331,91 @@ export function createTraffic(data,ground,routes){
   if(data.version!==1)throw Error('Unsupported traffic network')
   const onRail=railIndex(routes)
   const clearance=createClearance(routes,lengths,bodySections,overlaps,sample)
-  let actors,elapsed=0
-  function advance(dt,trams){
+  let actors,active,centre,elapsed=0,phase=0
+  // Feed the perimeter without running distant steering, collisions or
+  // crossing forecasts. Stagger one second of route travel over ten ticks.
+  function coast(a){
+    const ds=a.p.v*a.factor*.7
+    a.s+=ds
+    a.remaining-=ds
+    while(a.s>a.path[0].length)a.s-=a.path.shift().length
+    plan(a)
+    a.p=sample(a,0)
+    a.speed=ds
+    a.wait=0
+  }
+  // A passenger can accelerate the clock eightfold. Keep the same 10 Hz
+  // physics on their approaches, and suspend road-only movement well past
+  // the 215 m view. Never tie traffic to camera direction, zoom or frame rate.
+  // Leave cars in the pool with their route, lane, seed and ID intact.
+  function nearby(focus,trains,moving=false){
+    centre=focus
+    if(!focus||actors.length<320)return actors
+    if(moving)phase=(phase+1)%10
+    const here=[],waiting=[]
+    for(const a of actors){
+      const d=(focus.x-a.p.x)**2+(focus.z-a.p.z)**2
+      if(d>(a.sleeping?335:390)**2){
+        if(moving&&a.sleeping&&d<1050**2&&a.id%10===phase)coast(a)
+        a.sleeping=true
+        continue
+      }
+      if(a.sleeping)waiting.push(a)
+      else here.push(a)
+    }
+    if(!waiting.length)return here
+    // Rejoin outside the visible range, once neither a moving vehicle nor
+    // the current tram envelope occupies the waiting driver's slot.
+    const grid=new Map()
+    for(const a of here)insert(grid,a)
+    for(const a of waiting){
+      if(neighbours(grid,a).some(b=>overlaps(a.p,b.p,.45))||
+        trains.some(t=>intersectsTrain(a.p,t,clearance)))continue
+      a.sleeping=false
+      a.prev=a.p
+      a.pending=null
+      a.exit=null
+      a.crossing=undefined
+      here.push(a)
+      insert(grid,a)
+    }
+    return here.sort((a,b)=>a.id-b.id)
+  }
+  function advance(dt,trams,focus){
     if(!Number.isFinite(dt)||dt<0)throw RangeError('Expected finite nonnegative traffic dt')
     elapsed+=dt
-    if(actors&&elapsed+1e-9<step)return
-    const trains=trams.map(t=>t.key&&Number.isFinite(t.s)?{...routes[t.key].pose(t.s),...t}:t)
+    const jumped=focus&&centre&&(centre.x-focus.x)**2+(centre.z-focus.z)**2>85**2
+    if(actors&&elapsed+1e-9<step&&!jumped)return
+    const trains=trams.map(t=>{
+      if(!t.key||!Number.isFinite(t.s))return t
+      const {x,y,z,tx,tz}=routes[t.key].pose(t.s)
+      return {x,y,z,tx,tz,key:t.key,s:t.s,speed:t.speed,flip:t.flip}
+    })
     if(!actors){
       actors=spawn(data,routes,trains,clearance)
-      clearance.refresh(actors)
+    }
+    if(!active||jumped){
+      active=nearby(focus,trains)
+      clearance.refresh(active)
     }
     while(elapsed+1e-9>=step){
-      tick(actors,trains,onRail,clearance)
-      clearance.refresh(actors)
+      active=nearby(focus,trains,true)
+      const close=active===actors?trains:trains.filter(t=>
+        (focus.x-t.x)**2+(focus.z-t.z)**2<820**2)
+      tick(active,close,onRail,clearance)
+      clearance.refresh(active)
       elapsed-=step
     }
   }
   return {
     // A title-screen flyover runs its own clock and has no passenger
     // service. The new journey must start with its actual berths reserved.
-    begin(){actors=undefined;elapsed=0;clearance.refresh([])},
+    begin(){actors=active=centre=undefined;elapsed=phase=0;clearance.refresh([])},
     room:clearance.room,advance,
     update({dt,focus,trams=[],limit=32}){
-      advance(dt,trams)
+      if(!actors||dt)advance(dt,trams,focus)
       const u=Math.max(0,elapsed/step),visible=[]
-      for(const {id,kind,prev,p,speed,braking} of actors){
+      for(const {id,kind,prev,p,speed,braking} of active){
         const x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)
         const d=(focus.x-x)**2+(focus.z-z)**2
         if(d>215**2)continue

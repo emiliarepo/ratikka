@@ -214,7 +214,7 @@ export class Session{
   rate:number
   clock:number
   separation:Separation
-  roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean})[]):void}
+  roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean})[],focus?:{x:number,z:number}):void}
   elapsed:number
   fixed:FixedClock
   key:string
@@ -390,7 +390,7 @@ export class Session{
     // Transfers, map jumps, turnarounds and seat changes keep the fleet.
     if(fromTitle)this.roads?.begin?.()
     this.refresh()
-    if(fromTitle)this.advanceRoads(0)
+    this.advanceRoads(0)
   }
   private advanceRoads(dt:number){
     if(!this.roads)return
@@ -399,7 +399,7 @@ export class Session{
       const {s,speed,flip}=this.train
       trams.push({key:this.key,s,speed,flip})
     }
-    this.roads.advance(dt,trams)
+    this.roads.advance(dt,trams,this.pose)
   }
   follow(entry:Ride,view:JourneyView){
     if(this.clock!==this.separation.time)this.separation=new Separation(this.table,this.clock)

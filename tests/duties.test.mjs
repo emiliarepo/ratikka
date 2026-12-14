@@ -130,14 +130,16 @@ if(existsSync(new URL('paths.rc',dir))){
   })
   for(const key of Object.keys(routes))for(const hz of [15,60]){
     test(key+' continuous approach, hold, boarding and departure at '+hz+' Hz',()=>{
-      const run=table.runs[key][0].find(r=>r.next&&r.start>42000)
-      const end=run.arrive.at(-1),start=run.next.start
+      const run=table.runs[key].flat().find(r=>r.next&&r.start>42000)
+      assert.ok(run,'expected a linked duty for '+key)
+      const offset=run.day*86400
+      const end=run.arrive.at(-1)+offset,start=run.next.start+offset
       let previous
       for(let frame=-12*hz;frame<=(start-end+10)*hz;frame++){
         const time=end+frame/hz
         const e=table.at(time).find(e=>e.uid===run.vehicle)
         assert.ok(e)
-        assert.equal(e.run,table.current(run,time))
+        assert.equal(e.run,table.current(run,time-offset))
         const p=routes[e.key].pose(e.s)
         if(previous)assert.ok(gap(p,previous)<15/hz)
         if(time>=end&&time<=start)assert.equal(e.speed,0)
@@ -157,8 +159,10 @@ if(existsSync(new URL('paths.rc',dir))){
   }
   for(const key of Object.keys(routes))for(const hz of [15,60])test(key+' ride, step off and reboard at '+hz+' Hz',()=>{
     let g=new Session(routes,table,ground)
-    const run=table.runs[key][0].find(r=>r.next&&r.start>42000)
-    g.start({mode:'ride',key,rideId:run.uid,time:run.arrive.at(-1)-12,offset:0,seat:32})
+    const run=table.runs[key].flat().find(r=>r.next&&r.start>42000)
+    assert.ok(run,'expected a linked duty for '+key)
+    const offset=run.day*86400
+    g.start({mode:'ride',key,rideId:run.uid,time:run.arrive.at(-1)+offset-12,offset,seat:32})
     const id=g.controlled,number=g.number,seat=g.seat
     for(let i=0;i<16*hz;i++)g.advance(1/hz)
     assert.equal(g.controlled,id)
@@ -176,7 +180,7 @@ if(existsSync(new URL('paths.rc',dir))){
     g.start(JSON.parse(JSON.stringify(save)))
     assert.equal(g.controlled,id)
     assert.equal(g.ride.run,run.next)
-    while(g.clock<run.next.start+6)g.advance(1/hz)
+    while(g.clock<run.next.start+offset+6)g.advance(1/hz)
     assert.ok(g.train.speed>0)
     assert.equal(g.controlled,id)
     assert.ok(g.takeOver())

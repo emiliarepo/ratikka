@@ -74,7 +74,10 @@ if(existsSync(new URL('paths.rc',folder))){
   for(const key of Object.keys(routes))for(const hz of [15,60]){
     test(key+' exact run and service time at '+hz+' Hz',()=>{
       const g=new Session(routes,table,ground)
-      g.clock=17*3600+32*60+7*86400
+      // Keep the second-week lookup, using the first day of actual service.
+      const day=table.runs[key].findIndex(runs=>runs.length)
+      assert.ok(day>=0,'expected a service day for '+key)
+      g.clock=17*3600+32*60+(7+day)*86400
       // A less frequent service can have every car dwelling simultaneously.
       let row,cars
       for(let i=0;i<60&&!row;i++){
