@@ -288,6 +288,9 @@ __pycache__/
 /web/landmarks/tripla/sign.js
 /web/landmarks/tripla/west.js
 /tests/tripla-geometry.test.mjs
+/tests/torni.test.mjs
+/tests/civic.test.mjs
+/tests/approaches.test.mjs
 /tests/street.test.mjs
 /tests/leonkatu.test.mjs
 /tests/matkustajat.test.mjs
@@ -333,6 +336,8 @@ __pycache__/
 /web/landmarks/yard/line.js
 /web/landmarks/terminus.js
 /tests/terminus-landmark.test.mjs
+/tests/tripla.test.mjs
+/tests/bussikatos.test.mjs
 /tests/yard-geometry.test.mjs
 /tests/yard.test.mjs
 /tests/landmark-replacements.test.mjs

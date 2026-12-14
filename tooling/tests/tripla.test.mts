@@ -1,26 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {BufferAttribute,BufferGeometry,Material,Mesh,MeshLambertMaterial} from 'three'
 import {createTripla,replacedIds} from '../web/landmarks/tripla/index.js'
 
 test('Pasila has five finite batches and no daytime state left over after dusk',()=>{
   const {group,update,dispose}=createTripla()
   assert.equal(group.children.length,5)
   let released=0,triangles=0
-  for(const {geometry,material} of group.children){
+  for(const mesh of group.children){
+    assert.ok(mesh instanceof Mesh)
+    const geometry:unknown=mesh.geometry,material:unknown=mesh.material
+    assert.ok(geometry instanceof BufferGeometry && material instanceof Material)
+    assert.ok(geometry.index)
     triangles+=geometry.index.count/3
-    for(const a of Object.values(geometry.attributes))assert.ok(a.array.every(Number.isFinite))
+    for(const a of Object.values(geometry.attributes))assert.ok(a instanceof BufferAttribute && a.array.every(Number.isFinite))
     assert.ok(geometry.index.array.every(i=>i<geometry.attributes.position.count))
     for(const resource of [geometry,material])resource.addEventListener('dispose',()=>released++)
   }
   // The mall, western shopfront, building site and cranes share these
   // five draws. The tower alone has its own budget in torni.test.mjs.
   assert.ok(triangles<60000)
-  const lamp=group.getObjectByName('Tripla · lamp').material
+  const light=group.getObjectByName('Tripla · lamp')
+  assert.ok(light instanceof Mesh && light.material instanceof MeshLambertMaterial)
+  const lamp=light.material
   const day=lamp.emissive.clone()
-  update({night:1,dt:1/20})
+  update({night:1})
   assert.ok(lamp.emissive.r>day.r)
-  update({night:0,dt:1/60})
+  update({night:0})
   assert.ok(lamp.emissive.equals(day))
   dispose()
   assert.equal(released,10)
@@ -43,10 +50,13 @@ test('Station occupies its deck with a clear railway below and forecourt in fron
 
 test('Pasilansilta shared alignment clears the station in both directions',()=>{
   const {blocks,dispose}=createTripla()
-  const {projected}=JSON.parse(readFileSync(new URL('../compiler/overrides/13.json',import.meta.url)))
+  const override:unknown=JSON.parse(readFileSync(new URL('../compiler/overrides/13.json',import.meta.url),'utf8'))
+  assert.ok(object(override) && object(override.projected))
+  const projected=override.projected
   for(const route of ['13-0','13-1','11-0','11-1']){
     let checked=0
     const points=projected[route]
+    assert.ok(Array.isArray(points) && points.every(projectedPoint),route)
     for(let i=1;i<points.length;i++){
       const [,x,z,h]=points[i-1],[,X,Z,H]=points[i]
       if(x< -980||x> -580||z< -3180||z> -3050)continue
@@ -63,3 +73,11 @@ test('Pasilansilta shared alignment clears the station in both directions',()=>{
   }
   dispose()
 })
+
+
+function object(input:unknown):input is Record<string,unknown>{
+  return !!input && typeof input==='object' && !Array.isArray(input)
+}
+function projectedPoint(input:unknown):input is [distance:number,x:number,z:number,y:number,...unknown[]]{
+  return Array.isArray(input) && input.length>=4 && input.slice(0,4).every((n:unknown)=>typeof n==='number' && Number.isFinite(n))
+}
