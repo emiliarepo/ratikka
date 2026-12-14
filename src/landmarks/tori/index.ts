@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {Lamp} from "../../optics/lamps.js"
 import {Batch,group,paint,type Vertex,type LinePose} from '../../view/mesh.js'
 
 export const replacedIds=['b786836','b832741']
@@ -279,7 +280,7 @@ export function createTori(){
   glass.add(root,paint({transparent:true,forceSinglePass:true,opacity:.18,depthWrite:false}),'Tori · lasi')
   const lettering=sign.add(root)
   // Warm light leaking past the south and east service windows.
-  const lamps=[[-68.25,4.24,-124.9,6.7,26,1,.46,.135],[-65.85,4.27,-128.14,6.6,22,1,.46,.135]]
+  const lamps:readonly Lamp[]=[[-68.25,4.24,-124.9,6.7,26,1,.46,.135],[-65.85,4.27,-128.14,6.6,22,1,.46,.135]]
   return {group:root,lamps,
     update(ctx: {night?: number}){lettering.color.setScalar(.93+.37*(ctx.night??0))},
     dispose(){

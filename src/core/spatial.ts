@@ -200,12 +200,12 @@ function crossing(value:unknown):value is Crossing {
     list(value.faces)&&value.faces.every(f=>list(f)&&finite(f[0])&&typeof f[1]==='string'&&
       list(f[2])&&f[2].length%9===0&&f[2].every(coordinate))
 }
-function levelPaths(value:unknown):value is LevelPaths {
+export function levelPaths(value:unknown):value is LevelPaths {
   return record(value)&&list(value.bridges)&&value.bridges.every(bridge)&&
     list(value.platforms)&&value.platforms.every(platform)&&
     (value.crossings===undefined||list(value.crossings)&&value.crossings.every(crossing))
 }
-function groundMeta(value:unknown):value is GroundMeta {
+export function groundMeta(value:unknown):value is GroundMeta {
   return record(value)&&list(value.cells)&&value.cells.every(k=>typeof k==='string')&&
     (value.bounds===undefined||numbers(value.bounds)&&value.bounds.length===4)&&
     (value.sea===undefined||finite(value.sea))&&

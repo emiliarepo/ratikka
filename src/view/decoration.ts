@@ -17,10 +17,9 @@ import type {Tile} from '../core/spatial.js'
 import type {Season} from './weather.js'
 import type {buildingKit} from './buildings.js'
 
-type StreetGroup=ReturnType<typeof streetScene>
 export interface DecorationCity {
   buildings:Pick<ReturnType<typeof buildingKit>,'fronts'|'plaster'>
-  customTile?:((tile:Tile,level:number)=>StreetGroup)|null
+  customTile?:((tile:Tile,level:0|1|2)=>Object3D|null)|null
 }
 type Appearance={season:Season;night?:number}
 interface TileDetail {

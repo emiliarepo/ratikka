@@ -3,11 +3,11 @@ import {viewDepth} from './shaders.js'
 import type {Weather} from '../view/weather.js'
 
 export interface LightTime {night:number,weather:Weather}
-type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number]
+export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number]
 type Visible=Pick<T.Object3D,'visible'>
 interface LightTile {
   tile:{x:number,z:number}
-  props?:Visible & {userData:{lamps?:readonly Lamp[]}}
+  props?:(Visible & {userData:{lamps?:readonly Lamp[]}})|null
 }
 export interface LightCity {
   layers:{landmarks:Visible,objects:Visible}

@@ -10,7 +10,7 @@ function key(value: unknown): value is string {
   return typeof value==='string' && value.length>0
 }
 
-function checkSharing(data: unknown): asserts data is Sharing {
+export function checkSharing(data: unknown): asserts data is Sharing {
   if(!record(data)||data.version!==1)throw Error('Unsupported rail sharing version')
   if(!list(data.spans))throw Error('Invalid shared rail spans')
   for(const span of data.spans){
