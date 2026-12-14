@@ -23,7 +23,11 @@ VIEWS = {
     'noon': (*SHOTS['juno'][:-1], 13),
     'bay': (*SHOTS['bay'][:-1], 14),
 }
-CATHEDRAL = dict(eye=dict(x=315,y=7.5,z=50), aim=dict(x=345,y=32,z=-56))
+CATHEDRAL = dict(eye=dict(x=315,y=9.10,z=50), aim=dict(x=345,y=32,z=-56))
+
+
+def fixed_camera(name):
+    return {'cathedral': CATHEDRAL, 'forest': dict(side=-55)}.get(name)
 
 
 def main(label, quality, hz):
@@ -39,7 +43,7 @@ def main(label, quality, hz):
         assert page.evaluate('window.__ratikkaSmoke').startswith('PASS'), errors
         print(hardware(page), flush=True)
         for name, shot in VIEWS.items():
-            fixed = {'cathedral': CATHEDRAL, 'forest': dict(side=-55)}.get(name)
+            fixed = fixed_camera(name)
             data = page.evaluate(TAKE, [shot, 'clear', 'summer', 'cab' if name == 'cab' else None,
                                        quality, hz, fixed])
             (out/(name+'.png')).write_bytes(base64.b64decode(data.pop('pixels')))
