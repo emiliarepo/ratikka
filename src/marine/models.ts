@@ -1,17 +1,14 @@
+import type {MarineKind} from './index.js'
+
+interface Batch {positions:number[];colors:number[]}
+interface Vertex {x:number;y:number;z:number;tint:number}
+type Point=[number,number,number]
 import * as T from 'three'
 
-/** @typedef {{positions:number[],colors:number[]}} Batch */
-/** @typedef {{x:number,y:number,z:number,tint:number}} Vertex */
 
 // East-facing, starboard +Z. One flat-shaded batch and one luminous batch.
 // Dimensions in metres, relative to still water.
-/**
- * @param {string} kind
- * @param {number} variant
- * @param {T.Material} paint
- * @param {T.Material} light
- */
-export function vessel(kind, variant, paint, light) {
+export function vessel(kind:MarineKind, variant:number, paint:T.Material, light:T.Material) {
   const ferry = kind === 'ferry', sail = kind === 'sloop'
   const length = ferry ? 23 : sail ? 9.2 : 7.4
   const beam = ferry ? 6 : sail ? 2.86 : 2.54
@@ -19,23 +16,18 @@ export function vessel(kind, variant, paint, light) {
   const white = 0xfff6df, navy = 0x173445, rubber = 0x20262b, teak = 0xaa7545
   const accent = ferry ? 0x14697a : [0x274864,0xbe4830,0x26685f][variant%3]
   const steel = 0xb9c4c2, red = 0xe34925
-  /** @type {Batch} */
-  const body = {positions:[],colors:[]}
-  /** @type {Batch} */
-  const lights = {positions:[],colors:[]}
+  const body:Batch = {positions:[],colors:[]}
+  const lights:Batch = {positions:[],colors:[]}
   const color = new T.Color()
-  /** @param {number[]} a @param {number[]} b @param {number[]} c @param {number[]} d @param {number} tint */
-  function quad(a,b,c,d,tint,batch=body) {
+  function quad(a:readonly number[],b:readonly number[],c:readonly number[],d:readonly number[],tint:number,batch=body) {
     color.setHex(tint)
     for (const point of [a,b,c,a,c,d]) {
       batch.positions.push(...point)
       batch.colors.push(color.r,color.g,color.b)
     }
   }
-  /** @param {number} x @param {number} y @param {number} z @param {number} l @param {number} h @param {number} w @param {number} tint */
-  function box(x,y,z,l,h,w,tint,batch=body) {
-    /** @param {number} dy */
-    const ring = dy => [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[x+l*u/2,y+dy*h/2,z+w*v/2])
+  function box(x:number,y:number,z:number,l:number,h:number,w:number,tint:number,batch=body) {
+    const ring = (dy:number) => [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[x+l*u/2,y+dy*h/2,z+w*v/2])
     const a=ring(-1), b=ring(1)
     quad(a[0],a[1],a[2],a[3],tint,batch)
     quad(b[3],b[2],b[1],b[0],tint,batch)
@@ -45,10 +37,9 @@ export function vessel(kind, variant, paint, light) {
     }
   }
   // Loft the transom, chines, boot stripe, topsides and rubbing strake.
-  const stations = [[-.5,.69,.01],[-.44,.87,.01],[-.26,1,0],[.09,1,0],
+  const stations:Point[] = [[-.5,.69,.01],[-.44,.87,.01],[-.26,1,0],[.09,1,0],
     [.26,.92,.025],[.39,.62,.09],[.46,.32,.16],[.5,0,.24]]
-  /** @param {number[]} station */
-  const section = ([u,v,r]) => [
+  const section = ([u,v,r]:Point) => [
     [-.72,.54,navy],[.06,.87,red],[.145,.9,ferry?navy:accent],
     [deck*.76+r,.99,white],[deck*.86+r,1,rubber],[deck*.95+r,1,white],[deck+r,.98,teak]
   ].map(([y,width,tint])=> {
@@ -56,8 +47,7 @@ export function vessel(kind, variant, paint, light) {
     return {x,y,z:width*v*beam/2,tint}
   })
   const sections=stations.map(section)
-  /** @param {Vertex} p @param {number} side */
-  const point=(p,side)=>[p.x,p.y,p.z*side]
+  const point=(p:Vertex,side:number)=>[p.x,p.y,p.z*side]
   for(let i=1;i<sections.length;i++) {
     const a=sections[i-1], b=sections[i]
     for(const side of [-1,1]) for(let j=0;j<a.length-1;j++)
@@ -70,8 +60,7 @@ export function vessel(kind, variant, paint, light) {
     const a=stern[i-1], b=stern[i]
     quad(point(a,-1),point(b,-1),point(b,1),point(a,1),a.tint)
   }
-  /** @param {number} x @param {number} y @param {number} l @param {number} h @param {number} w @param {number} n */
-  function cabin(x,y,l,h,w,n) {
+  function cabin(x:number,y:number,l:number,h:number,w:number,n:number) {
     box(x,y+h/2,0,l,h,w,white)
     box(x,y+h+.055,0,l+.32,.14,w+.25,accent)
     box(x,y+h+.15,0,l+.22,.06,w+.18,white)
@@ -84,15 +73,12 @@ export function vessel(kind, variant, paint, light) {
         box(x+side*(l/2+.014),y+h*.61,i*w*.30,.035,h*.56,w*.272,navy)
     }
   }
-  /** @typedef {[number,number,number]} Point */
   // Tapered round stock, also used for the limbs of the fixed deck figures.
-  /** @param {Point} a @param {Point} b @param {number} r @param {number} tint */
-  function spar(a,b,r,tint,end=r,n=6) {
+  function spar(a:readonly number[],b:readonly number[],r:number,tint:number,end=r,n=6) {
     const axis=new T.Vector3().fromArray(b).sub(new T.Vector3().fromArray(a)).normalize()
     const u=new T.Vector3(0,Math.abs(axis.y)>.9?0:1,Math.abs(axis.y)>.9?1:0).cross(axis).normalize()
     const v=axis.clone().cross(u)
-    /** @param {Point} p @param {number} radius @param {number} i */
-    function rim(p,radius,i) {
+    function rim(p:readonly number[],radius:number,i:number) {
       const t=i*2*Math.PI/n
       return p.map((c,k)=>c+radius*(u.getComponent(k)*Math.cos(t)+v.getComponent(k)*Math.sin(t)))
     }
@@ -106,12 +92,9 @@ export function vessel(kind, variant, paint, light) {
       }
     }
   }
-  /** @param {number} x @param {number} y @param {number} z @param {number} yaw
-   * @param {number} coat @param {number} hair @param {boolean} seated */
-  function person(x,y,z,yaw,coat,hair,seated=false,scale=1,skin=0xd79b72) {
+  function person(x:number,y:number,z:number,yaw:number,coat:number,hair:number,seated=false,scale=1,skin=0xd79b72) {
     const c=Math.cos(yaw)*scale,s=Math.sin(yaw)*scale,h=seated?.53:.91
-    /** @param {number} a @param {number} b @param {number} d @returns {Point} */
-    const p=(a,b,d)=>[x+c*a-s*d,y+b*scale,z+s*a+c*d]
+    const p=(a:number,b:number,d:number):Point=>[x+c*a-s*d,y+b*scale,z+s*a+c*d]
     for(const k of [-1,1]) {
       const knee=p(seated?.41:.055,.46,k*.105), foot=seated?.47:.09*k
       spar(knee,p(0,h,k*.093),.09,navy,.113)
@@ -129,8 +112,7 @@ export function vessel(kind, variant, paint, light) {
     if(hair===navy||hair===white)
       spar(p(.116,h+.724,0),p(.116,h+.75,0),.109,hair,.109,8)
   }
-  /** @param {number} x @param {number} y @param {number} z */
-  function buoy(x,y,z) {
+  function buoy(x:number,y:number,z:number) {
     for(let i=0;i<16;i++) {
       const a=i*Math.PI/8,b=a+Math.PI/8
       spar([x+.326*Math.cos(a),y+.326*Math.sin(a),z],
@@ -138,12 +120,9 @@ export function vessel(kind, variant, paint, light) {
     }
   }
   // Chamfered deckhouse courses. The bridge windscreens rake out towards the visor.
-  /** @param {number} aft @param {number} fore @param {number} w @param {number} y
-   * @param {number} h @param {number} tint */
-  function course(aft,fore,w,y,h,tint,rake=0) {
+  function course(aft:number,fore:number,w:number,y:number,h:number,tint:number,rake=0) {
     const cut=.56
-    /** @param {number} dy */
-    const ring=dy=>[[aft,-w],[fore-cut+dy*rake,-w],[fore+dy*rake,cut-w],
+    const ring=(dy:number)=>[[aft,-w],[fore-cut+dy*rake,-w],[fore+dy*rake,cut-w],
       [fore+dy*rake,w-cut],[fore-cut+dy*rake,w],[aft,w]].map(([x,z])=>[x,y+h*dy,z])
     const a=ring(0),b=ring(1)
     for(let i=0;i<6;i++)quad(a[i],b[i],b[(i+1)%6],a[(i+1)%6],tint)
@@ -192,8 +171,7 @@ export function vessel(kind, variant, paint, light) {
     // Sewn panels with a cambered leech, a coloured reef band and a headsail.
     for(const jib of [false,true]) {
       const tack=jib?3.92:-3.34, head=jib?9.8:11.92
-      /** @param {number} u @param {number} v */
-      function panel(u,v) {
+      function panel(u:number,v:number) {
         const chord=(1-v)*(tack-.64)
         return [.64+chord*u,1.74+v*(head-1.74)-(jib?.48:0)*u*(1-v),
           (1-v)*(.54*u+.34*Math.sin(Math.PI*u))]
@@ -223,8 +201,7 @@ export function vessel(kind, variant, paint, light) {
   box(x,deck+s,0,.05,2*s,.05,teak)
   for(const [a,b] of [[0,.66],[.66,.94],[.94,1.55]])
     for(const [c,d] of [[0,.35],[.35,.61],[.61,.96]]) {
-      /** @param {number} u @param {number} v */
-    const p=(u,v)=>[x-u*s,deck+(1.96-v-u*.1)*s,-u*s*.24]
+    const p=(u:number,v:number)=>[x-u*s,deck+(1.96-v-u*.1)*s,-u*s*.24]
       quad(p(a,c),p(b,c),p(b,d),p(a,d),a===.66||c===.35?0x164781:white)
     }
   // Both batches have a contiguous distant silhouette. Trimming the draw
@@ -235,8 +212,7 @@ export function vessel(kind, variant, paint, light) {
     // Follow the sheer and the narrowing bow all the way to the stem.
     for(let i=1;i<sections.length;i++) {
       const a=sections[i-1][6],b=sections[i][6],n=Math.ceil((b.x-a.x)/1.35)
-      /** @param {number} t @param {number} h @returns {Point} */
-      const edge=(t,h)=>[a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t+h,(a.z+(b.z-a.z)*t)*side*.977]
+      const edge=(t:number,h:number)=>[a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t+h,(a.z+(b.z-a.z)*t)*side*.977]
       for(let j=0;j<n;j++)spar(edge(j/n,0),edge(j/n,height),radius,steel,radius,4)
       for(const h of [height*.48,height])spar(edge(0,h),edge(1,h),radius,h===height?white:steel,radius,5)
     }
@@ -342,8 +318,7 @@ export function vessel(kind, variant, paint, light) {
     }
     buoy(-.49,1.58,-1.14)
   }
-  /** @param {Batch} batch @param {T.Material} material */
-  function mesh(batch,material) {
+  function mesh(batch:Batch,material:T.Material) {
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(batch.positions,3))
     geometry.setAttribute('color',new T.Float32BufferAttribute(batch.colors,3))
@@ -354,8 +329,7 @@ export function vessel(kind, variant, paint, light) {
   hull.castShadow=hull.receiveShadow=true
   const lamps=mesh(lights,light)
   hull.add(lamps)
-  /** @param {boolean} near */
-  function detail(near) {
+  function detail(near:boolean) {
     hull.geometry.setDrawRange(0,near?Infinity:bodyCount)
     lamps.geometry.setDrawRange(0,near?Infinity:lampCount)
   }
