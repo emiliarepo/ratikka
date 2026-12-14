@@ -66,6 +66,8 @@ def building_walls(blocks, city):
     if HOSPITAL in city.buildings.by_id:
         overrides[HOSPITAL] = outlines(hospital_base(city.buildings.by_id[HOSPITAL].g))
     from .kaisa import add_walls
+    from . import lansi
+    overrides.update(lansi.wall_overrides())
     result = compile_walls(blocks.by_tile, city.land.height, overrides)
     add_walls(result)
     from .sornainen import site_walls

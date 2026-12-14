@@ -1,3 +1,4 @@
+import {createLansi,blocks as portBlocks,replacedIds as port} from './lansi/index.js'
 import type {Camera,Group} from 'three'
 import type {Ground} from '../core/spatial.js'
 import {createKallio,replacedIds as church} from './kallio/index.js'
@@ -8,7 +9,7 @@ import {blocks as terminalBlocks} from './olympia/site.js'
 import {createStocka,replacedIds as departmentStore} from './stocka/index.js'
 import {createVanhaHalli,replacedIds as hall} from './vanhahalli/index.js'
 
-export const southIds=[...church,...cathedral,...hospital,...terminal,...departmentStore,...hall]
+export const southIds=[...church,...cathedral,...hospital,...terminal,...departmentStore,...hall,...port]
 type Light={clock:number,night:number}
 type Position=Pick<Camera,'position'>
 type Building={group:Group,dispose():void}
@@ -16,7 +17,7 @@ type Building={group:Group,dispose():void}
 // Ground queries remain available independently of visual detail. Retire
 // nearby street models beyond their visible radius with a margin for turns.
 export function createSouth(root:Group,ground:Ground,quality:number,mobile:boolean,street?:unknown){
-  ground.southBlocks=(x,z,y)=>terminalBlocks(x,z,y)||hospitalBlocks(x,z)
+  ground.southBlocks=(x,z,y)=>terminalBlocks(x,z,y)||hospitalBlocks(x,z)||portBlocks(x,z,y)
   function site<T extends Building>(x:number,z:number,radius:number,build:()=>T,
       update:(b:T,ctx:Light,camera:Position)=>void){
     let model:T|undefined
@@ -45,6 +46,7 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
   const cathedral=createTuomiokirkko(quality),church=createKallio()
   root.add(cathedral.group,church.group)
   const sites=[
+    site(-1712.7,2186.3,1720,()=>createLansi(quality),(b,c)=>b.update(c.night,c.clock)),
     site(-222,160,1350,createStocka,(b,c)=>b.update(c.night,c.clock)),
     site(-248,1347,1150,createEira,(b,c)=>b.update(c.night)),
     site(378,414,1450,()=>createVanhaHalli({mobile,street}),(b,c,a)=>b.update(c,a)),
