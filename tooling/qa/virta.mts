@@ -1,23 +1,36 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {routesFrom} from '../web/core/route.js'
-import {Ground} from '../web/core/spatial.js'
+import {routesFrom,type Stop} from '../web/core/route.js'
+import {Ground,type Platform} from '../web/core/spatial.js'
 import {createWalkers} from '../web/walkers/index.js'
 import {doors,centres,lengths} from '../web/interior/layout.js'
 import {bodySections} from '../web/core/duties.js'
 import {fitBridges,section} from '../web/bridges/index.js'
+import {finite,list,record} from '../web/core/rc.js'
+import {bridgeFittings} from './waychecks/paths.mjs'
 
-const paths=JSON.parse(gunzipSync(readFileSync('web/city/paths.rc')))
-paths.bridges=fitBridges(paths.bridges,paths.routes)
+const point=(value:unknown):value is Platform['points'][number]=>list(value)&&value.length===5&&value.every(finite)
+function platform(value:unknown):value is Platform {
+  return record(value)&&typeof value.track==='string'&&finite(value.side)&&finite(value.width)&&finite(value.start)&&finite(value.end)&&
+    (value.code===undefined||typeof value.code==='string')&&(value.s===undefined||finite(value.s))&&
+    list(value.points)&&value.points.every(point)
+}
+const paths:unknown=JSON.parse(gunzipSync(readFileSync('web/city/paths.rc')).toString())
+assert.ok(record(paths),'Invalid paths')
+const raw=routesFrom(paths)
+paths.bridges=fitBridges(bridgeFittings(paths.bridges),raw)
 const routes=routesFrom(paths),ground=new Ground({cells:[]},paths,section)
-const make=()=>createWalkers({version:1,loops:[]},ground,routes,paths)
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
+const platforms=paths.platforms
+assert.ok(list(platforms)&&platforms.every(platform),'Invalid passenger platforms')
+const make=()=>createWalkers({version:1,loops:[]},ground,routes,{platforms})
+type Point={x:number;y:number;z:number}
+const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 let maxSpeed=0,minGap=Infinity,count=0
-function run(key,stop,hz,flip,close=10){
+function run(key:string,stop:Stop,hz:number,flip:boolean,close=10){
   const sim=make(),route=routes[key],focus=route.pose(stop.s,stop.side*5)
   const t={uid:'one',key,s:stop.s,doors:0,doorSide:stop.side,flip,speed:0,open:false}
-  const tick=time=>sim.update({clock:30600+time,focus,trams:[t],limit:26})
+  const tick=(time:number)=>sim.update({clock:30600+time,focus,trams:[t],limit:26})
   const start=tick(0),queue=start.filter(a=>!a.aboard),side=flip?-stop.side:stop.side
   const parts=bodySections(route,stop.s,lengths,flip)
   const label=key+' '+stop.code+' '+hz+' '+flip+' '+close

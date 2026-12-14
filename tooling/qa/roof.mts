@@ -1,20 +1,28 @@
 // Count solid vertical rooftop faces in the actual game buffer, by building.
 // Run after npm run build and a full bake. Use --all to include off-route cells.
 import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {buildingKit} from '../web/view/buildings.js'
 import {hydrate} from '../web/core/spatial.js'
 import {enclosure} from '../web/view/roof.js'
+import {list,record} from '../web/core/rc.js'
+import {assertPaths} from '../web/core/route.js'
 
 const base=new URL('../web/city/',import.meta.url)
-const meta=JSON.parse(readFileSync(new URL('city.json',base)))
-const packed=name=>JSON.parse(gunzipSync(readFileSync(new URL(name,base))))
+const meta:unknown=JSON.parse(readFileSync(new URL('city.json',base),'utf8'))
+assert.ok(record(meta)&&list(meta.cells)&&meta.cells.every((key):key is string=>typeof key==='string'))
+const packed=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(new URL(name,base))).toString())
 const all=process.argv.includes('--all')
-const routes=packed('paths.rc').routes,cells=new Set()
-if(!all)for(const {points} of Object.values(routes)){
-  for(const [x,,z] of points)cells.add(Math.floor(x/192)+'_'+Math.floor(z/192))
+const paths=packed('paths.rc'),cells=new Set<string>()
+if(!all){
+  assertPaths(paths)
+  for(const {points} of Object.values(paths.routes)){
+    for(const [x,,z] of points)cells.add(Math.floor(x/192)+'_'+Math.floor(z/192))
+  }
 }
-const kit=buildingKit({u:{}}),skip=new Set()
+// This CPU audit never compiles a shader and needs no weather uniforms.
+const kit=buildingKit({}),skip=new Set<string>()
 let read=0,changed=0,wedge=0,caseCount=0,triangles=0
 for(const key of meta.cells){
   if(!all&&!cells.has(key))continue
@@ -36,10 +44,14 @@ for(const key of meta.cells){
       changed++
       wedge+=strips
       caseCount+=plant
-      if(b.address?.startsWith('Mikonkatu ')||b.id==='b741129')
-        console.log(key,b.id,b.address,{strips,plant})
+      const address=b.address
+      assert.ok(address==null||typeof address==='string')
+      if(address?.startsWith('Mikonkatu ')||b.id==='b741129')
+        console.log(key,b.id,address,{strips,plant})
     }
-    mesh.userData.dispose()
+    const dispose:unknown=mesh.userData.dispose
+    assert.ok(typeof dispose==='function')
+    dispose()
   }
 }
 kit.plaster.dispose()
