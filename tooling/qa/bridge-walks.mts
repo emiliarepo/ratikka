@@ -146,7 +146,8 @@ export async function audit(web:string,{width=false}={}){
           // The source bridge profile marks parapet, pier or bench setback.
           result.status='profile-exclusion'
         }
-        results.push({bridge:bridge.name,way:bridge.way,end,lane:lane.kind,centre,lateral,start,finish,...result})
+        results.push({bridge:bridge.name,way:bridge.way,end,lane:lane.kind,centre,lateral,
+          width:lane.b-lane.a,radius,start,finish,...result})
       }
     }
   }
