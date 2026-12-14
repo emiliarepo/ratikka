@@ -12,6 +12,30 @@ ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ('LICENSE','build/three.core.js','build/three.module.js')
 BUNDLES = ('city.json','paths.rc','timetable.rc','network.rc','fronts.json','horizon.rc','kartta.rc','map.webp')
 
+MARK_NAME = re.compile(rb'\bloadOperatorMark\b')
+MARK_CALL = re.compile(rb'(?<![\w$.])loadOperatorMark\s*\(\s*\)\s*\.\s*catch\s*\(\s*\(\s*\)\s*=>\s*false\s*\)')
+FLEET_IMPORT = re.compile(rb"""(?m)^import\s*\{([^}]*)\}\s*from\s*(['"])\./fleet\.js\2""")
+
+
+def public_stage(data):
+    """Disable the optional local operator mark in the staged browser entrypoint."""
+    if not MARK_NAME.search(data):
+        return data
+
+    def remove_import(match):
+        names = [entry.strip() for entry in match[1].split(b',') if entry.strip()]
+        if names.count(b'loadOperatorMark') != 1:
+            return match[0]
+        names.remove(b'loadOperatorMark')
+        return (b'import {' + b', '.join(names) + b'} from ' +
+                match[2] + b'./fleet.js' + match[2]) if names else b''
+
+    data, calls = MARK_CALL.subn(b'false', data)
+    data = FLEET_IMPORT.sub(remove_import, data)
+    if calls != 1 or MARK_NAME.search(data):
+        raise ValueError('Could not fully remove the local operator mark loader from the public stage.')
+    return data
+
 
 def git(*args):
     return subprocess.check_output(['git', *args],cwd=ROOT)
@@ -102,13 +126,15 @@ def assemble(destination, project, revision):
                 raise ValueError('Review new source type '+f)
             data = git('show',commit+':'+f)
             if f=='web/view/stage.js':
-                data=data.replace(b'loadOperatorMark().catch(()=>false)',b'false')
+                data=public_stage(data)
             put(f[4:],data)
         for name,data in compiled_modules(commit):
+            if name.endswith('/test.js'):
+                continue
             if (base/name).exists():
                 raise ValueError('Both JavaScript and TypeScript provide '+name)
             if name=='view/stage.js':
-                data=data.replace(b'loadOperatorMark().catch(()=>false)',b'false')
+                data=public_stage(data)
             put(name,data)
         for name,data in soundtrack(commit):
             put(name,data)
