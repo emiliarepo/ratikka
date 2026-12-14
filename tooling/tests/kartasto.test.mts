@@ -11,7 +11,7 @@ import {Session} from '../web/core/session.js'
 
 const shape=[[0,0],[20,5]]
 const route={line:'12',headsign:'Nihti',stops:[['H0870','Nihti',20,5]],shape}
-const network=r=>({routes:{east:r}})
+const network=(r: unknown)=>({routes:{east:r}})
 const atlas={version:1,bounds:[0,0,10,10],sea:[],names:[],platforms:[],
   layers:{green:[],street:[],main:[],lane:[],rail:[],buildings:[],water:[],bridge:[]},
   relief:{bounds:[0,0,10,10],png:'xyz'}}
@@ -21,7 +21,7 @@ test('map requires usable geometry while a search-only direction may omit it',()
   for(const invalid of [undefined,[],[[0,0]],[[1,1],[1,1]],[[0,0],[1,Infinity]],Array(2)]){
     assert.throws(()=>networkFrom(network({...route,shape:invalid})),/shape|length/)
   }
-  const lookup=r=>catalogue({network:network(r),routes:{},meta:{cells:[]}})
+  const lookup=(r: unknown)=>catalogue({network:network(r),routes:{},meta:{cells:[]}})
   assert.equal(lookup({...route,shape:undefined})[0].stops[0].name,'Nihti')
   for(const stops of [[],[null],[['H0870','Nihti',NaN,0]],[['H0870',5,0,0]]]){
     assert.throws(()=>lookup({...route,stops}),/service|stop/)
@@ -39,7 +39,7 @@ test('atlas rejects malformed drawing inputs before touching canvas',()=>{
 
 const city=new URL('../web/city/',import.meta.url)
 if(['kartta','network','paths'].every(name=>existsSync(new URL(name+'.rc',city)))){
-  const rc=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',city))))
+  const rc=(name: string)=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',city))).toString())
   test('compiled atlas, service shapes and playable stops share the map contract',()=>{
     assertAtlas(rc('kartta'))
     const paths=rc('paths'),network=networkFrom(rc('network'))
@@ -67,14 +67,15 @@ if(['kartta','network','paths'].every(name=>existsSync(new URL(name+'.rc',city))
       }
       assert.ok(!search(cars,'artic',null,car).includes(car))
       const options=rideOptions(g,car)
+      assert(options)
       assert.equal(options.stock,'valmet')
       assert.equal(options.number,car.number)
       g.start(options)
       assert.equal(g.number,car.number)
       assert.equal(g.stock,'valmet')
       assert.equal(g.controlled,car.entry.uid)
-      assert.equal(g.ride.run,car.entry.run)
-      assert.equal(g.ride.offset,car.entry.offset)
+      assert.equal(g.ride?.run,car.entry.run)
+      assert.equal(g.ride?.offset,car.entry.offset)
     })
   }
 }

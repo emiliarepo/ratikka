@@ -5,9 +5,9 @@ import {gunzipSync} from 'node:zlib'
 import {routesFrom} from '../web/core/route.js'
 import {dutyRoutes,DutyTable} from '../web/core/duties.js'
 import {Session} from '../web/core/session.js'
-import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
+import {Ground,hydrate,cellKey,type Tile} from '../web/core/spatial.js'
 import {fitBridges,section} from '../web/bridges/index.js'
-import {catalogue,vehicles,landing,rideOptions,search} from '../web/finder/model.js'
+import {catalogue,vehicles,landing,rideOptions,search,type VehicleRow} from '../web/finder/model.js'
 
 test('search uses the full stop code, Swedish aliases, route variants and direction',()=>{
   const pose={x:0,z:0}
@@ -27,8 +27,8 @@ test('search uses the full stop code, Swedish aliases, route variants and direct
 
 const folder=new URL('../web/city/',import.meta.url)
 if(existsSync(new URL('paths.rc',folder))){
-  const rc=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',folder))))
-  const meta=JSON.parse(readFileSync(new URL('city.json',folder)))
+  const rc=(name: string)=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',folder))).toString())
+  const meta=JSON.parse(readFileSync(new URL('city.json',folder),'utf8'))
   const data=rc('paths')
   data.bridges=fitBridges(data.bridges,data.routes)
   const routes=dutyRoutes(routesFrom(data),data.turns),table=new DutyTable(routes,rc('timetable'),data.turns)
@@ -42,10 +42,10 @@ if(existsSync(new URL('paths.rc',folder))){
   })
   test('all stop landings respect compiled dry ground and coverage',async t=>{
     const g=new Session(routes,table,ground)
-    const cache=new Map()
-    const read=key=>{
+    const cache=new Map<string,Tile>()
+    const read=(key: string)=>{
       if(!cache.has(key))cache.set(key,hydrate(rc('tiles/'+key)))
-      return cache.get(key)
+      return cache.get(key)!
     }
     const rows=[...new Map(stops.map(r=>[r.code,r])).values(),...stops.filter(r=>r.dir.ride)]
     let covered=0,landed=0
@@ -79,7 +79,7 @@ if(existsSync(new URL('paths.rc',folder))){
       assert.ok(day>=0,'expected a service day for '+key)
       g.clock=17*3600+32*60+(7+day)*86400
       // A less frequent service can have every car dwelling simultaneously.
-      let row,cars
+      let row: VehicleRow|undefined,cars: VehicleRow[]=[]
       for(let i=0;i<60&&!row;i++){
         g.refresh()
         cars=vehicles(dirs,g)
@@ -91,13 +91,16 @@ if(existsSync(new URL('paths.rc',folder))){
       const before=g.clock,options=rideOptions(g,row)
       g.traffic=[]
       assert.equal(rideOptions(g,row),null)
+      assert(options)
       g.start(options)
       assert.equal(g.clock,before)
       assert.equal(g.train.s,row.entry.s)
-      assert.equal(g.ride.run,row.entry.run)
-      assert.equal(g.ride.offset,row.entry.offset)
+      assert.equal(g.ride?.run,row.entry.run)
+      assert.equal(g.ride?.offset,row.entry.offset)
       for(let i=0;i<5*hz;i++)g.advance(1/hz)
-      assert.equal(g.train.s,g.traffic.find(t=>t.run===row.entry.run).s)
+      const live=g.traffic.find(t=>t.run===row.entry.run)
+      assert(live)
+      assert.equal(g.train.s,live.s)
     })
   }
 }
