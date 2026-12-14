@@ -1,10 +1,24 @@
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
-const color=h=>new T.Color(h)
-const v3=(x,y,z)=>new T.Vector3(x,y,z)
+import type {Lighting} from './lighting.js'
+
+export type Season='spring'|'summer'|'autumn'|'winter'
+export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
+export interface SkyTime {
+  time:number
+  hour:number
+  season:Season
+  weather:Weather
+  wind?:number
+}
+type Colour='skyTop'|'skyMid'|'horizon'|'cloudLight'|'cloudShade'
+const color=(h:number)=>new T.Color(h)
+const v3=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
+const scalar=()=>({value:0})
+const tint=()=>({value:new T.Color()})
 const pi=Math.PI
 const declaration=`
-  uniform float t, night, cloud, mist, rain, snow, wind, sunBright, haze, amber;
+  uniform float t, night, cloud, mist, rain, snow, wind, sunBright, haze, amber, high;
   uniform vec3 sunlight, sunDir, skyTop, skyMid, horizon, cloudLight, cloudShade;
   uniform sampler2D grains;
   const vec3 moonPos=normalize(vec3(-.64,.53,-.44));
@@ -32,7 +46,7 @@ function noiseTexture(){
   const map=new T.DataTexture(pixels,256,256,T.RGBAFormat)
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.magFilter=T.LinearFilter
-  map.minFilter=T.LinearMipMapLinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
   map.generateMipmaps=true
   map.needsUpdate=true
   return map
@@ -40,14 +54,14 @@ function noiseTexture(){
 
 // The apparent sun is evaluated at 60.17°N, 24.94°E with the regional time
 // zone and four representative solar declinations. Clock and season are free.
-export function sunPosition(hour,season){
+export function sunPosition(hour:number,season:Season,out=v3(0,0,0)){
   const decl={spring:.151,summer:.39,autumn:-.062,winter:-.395}[season]
   const phi=60.17*pi/180
   const h=(hour-(season==='winter'?12.34:13.34))*pi/12
   const east=-Math.cos(decl)*Math.sin(h)
   const south=Math.sin(phi)*Math.cos(decl)*Math.cos(h)-Math.cos(phi)*Math.sin(decl)
   const up=Math.sin(phi)*Math.sin(decl)+Math.cos(phi)*Math.cos(decl)*Math.cos(h)
-  return v3(east,up,south).normalize()
+  return out.set(east,up,south).normalize()
 }
 
 // One periodic, mipmapped density field. Sampling along the ray gives the
@@ -130,7 +144,7 @@ const skyFragment=declaration+`
     float h=max(.0,d.y),distSun=max(0.,1.-dot(d,sunDir));
     vec3 col=gradient(d);
     if(night>.25){
-      float dark=smoothstep(.25,.94,night);
+      float dark=smoothstep(.25,.94,night)*(1.-high*smoothstep(.55,.95,cloud));
       vec2 uv=d.xz/(1.+h)*690.;
       vec2 point=fract(uv)-.5;
       float star=texture2D(grains,(floor(uv)+.5)/256.,-6.).b;
@@ -261,10 +275,17 @@ const seaFragment=declaration+`
   }
 `
 
-export function createSky(scene,renderer){
-  const u={grains:{value:noiseTexture()},reflection:{value:null},mirrorClip:{value:new T.Matrix4()},sunDir:{value:v3(0,1,0)}}
-  for(const name of ['sunlight','skyTop','skyMid','horizon','cloudLight','cloudShade'])u[name]={value:new T.Color()}
-  for(const name of ['t','night','cloud','mist','wind','rain','snow','sunBright','haze','showMirror','amber'])u[name]={value:0}
+export function createSky(scene:T.Scene,renderer:T.WebGLRenderer){
+  const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
+  const mirror=new T.WebGLRenderTarget(544,312,{depthBuffer:true})
+  const u={
+    grains:{value:noiseTexture()},reflection:{value:mirror.texture},
+    mirrorClip:{value:new T.Matrix4()},sunDir:{value:v3(0,1,0)},
+    sunlight:tint(),skyTop:tint(),skyMid:tint(),horizon:tint(),cloudLight:tint(),cloudShade:tint(),
+    t:scalar(),night:scalar(),cloud:scalar(),mist:scalar(),wind:scalar(),rain:scalar(),snow:scalar(),
+    sunBright:scalar(),haze:scalar(),showMirror:scalar(),amber:scalar(),
+    high:scalar(),lowSun:scalar(),air:scalar(),airTint:tint(),cover:scalar(),adaptation:scalar()
+  }
   const skyUniforms={...u,banks:{value:cloudTexture()}}
   const seaUniforms={...u,waves:{value:waveTexture()}}
   const sun=new T.DirectionalLight(0xffefd7,2.22)
@@ -292,10 +313,8 @@ export function createSky(scene,renderer){
   scene.add(sky,water,sun,sun.target,fill)
   let last=''
   const mirrorCamera=new T.PerspectiveCamera()
-  const mirror=new T.WebGLRenderTarget(544,312,{depthBuffer:true})
   const mTarget=v3(0,0,0)
-  u.reflection.value=mirror.texture
-  function reflect(camera,enable,draw){
+  function reflect(camera:T.PerspectiveCamera,enable:boolean,draw:boolean){
     u.showMirror.value=enable?1:0
     if(!enable||!draw||!water.visible||camera.position.y<.3)return
     mirrorCamera.copy(camera,false)
@@ -321,17 +340,23 @@ export function createSky(scene,renderer){
     renderer.shadowMap.autoUpdate=false
     renderer.shadowMap.needsUpdate=false
     water.visible=false
-    renderer.setRenderTarget(mirror)
-    renderer.render(scene,mirrorCamera)
-    renderer.setRenderTarget(rt)
-    water.visible=true
-    renderer.shadowMap.autoUpdate=auto
-    renderer.shadowMap.needsUpdate=shadowUpdate
+    try{
+      renderer.setRenderTarget(mirror)
+      renderer.render(scene,mirrorCamera)
+    }finally{
+      renderer.setRenderTarget(rt)
+      water.visible=true
+      renderer.shadowMap.autoUpdate=auto
+      renderer.shadowMap.needsUpdate=shadowUpdate
+    }
   }
 
-  function update({time,hour,season,weather,wind=.57},camera,forward){
+  function update({time,hour,season,weather,wind=.57}:SkyTime,camera:Pick<T.Camera,'position'>,
+                  forward:T.Vector3,lighting?:Lighting){
     u.t.value=mod(time,18000)
-    const key=[Math.floor(hour*3600),season,weather].join(' ')
+    u.cover.value=lighting?.cover??0
+    u.adaptation.value=lighting?.adaptation??0
+    const key=[Math.floor(hour*3600),season,weather,lighting?(lighting.post?2:1):0].join(' ')
     if(last!==key){
       last=key
       const cloud=u.cloud.value=({clear:.23,clouds:.59,overcast:.934,rain:1,mist:.58,snow:.94})[weather]??.36
@@ -351,7 +376,7 @@ export function createSky(scene,renderer){
       const grey=smooth((cloud-.44)/.56)
       const amber=u.amber.value=dusk*(1-grey)*(1-mist)
       const bright=u.sunBright.value=smooth((h+.047)/.097)*(1-.94*grey)
-      const blend=(key,daylight,evening,dark,storm=0x9caab1)=>{
+      const blend=(key:Colour,daylight:number,evening:number,dark:number,storm=0x9caab1)=>{
         const c=u[key].value.setHex(daylight)
         c.lerp(color(evening),dusk)
         c.lerp(color(storm),grey*.92)
@@ -371,8 +396,63 @@ export function createSky(scene,renderer){
       fill.intensity=mix(2.22+grey*.27,1.39+grey*.7,low)*(1-night)+.68*night
       const high=smooth((h-.215)/.27)
       sun.shadow.radius=mix(2.0,2.4,high)+grey*1.1
+      // Preserve the approved western summer sky, including its sea and
+      // building reflections. Ease out on both sides of the golden hour.
+      const clear=weather==='clear'||weather==='clouds'
+      const sunset=season==='summer'&&clear&&sunVec.x<0?
+        smooth((.48-h)/.14)*smooth((h+.12)/.12):0
+      const strength=u.high.value=lighting?1-sunset:0
+      const daylight=clear?strength*smooth((h-.44)/.19):0
+      const grazing=u.lowSun.value=strength*bright*(1-high)*(1-mist)
+      fill.position.set(0,1,0)
+      u.air.value=0
+      if(strength>0){
+        // Tilt the existing hemisphere towards the open, anti-solar sky.
+        // Leave the storm sky diffuse and keep a little winter snow bounce.
+        const tilt=.9*daylight+.53*grazing
+        fill.position.set(-sunVec.x*tilt,1,-sunVec.z*tilt)
+        fill.color.lerp(color(0xb5d8ff),daylight).lerp(color(0xa6c8ef),grazing*.74)
+        fill.groundColor.lerp(color(0xd0c3ba),daylight)
+        sun.color.lerp(color(0xffebcd),daylight).lerp(color(0xffb363),grazing*.61)
+        sun.intensity*=1+.065*daylight+.24*grazing
+        sun.shadow.radius+=.35*daylight+.27*grazing
+
+        // Rose light in the east, blue ambient in the shadows. Reflections
+        // read these same colours from the sky instead of a separate grade.
+        const dawn=grazing*(1-west)
+        u.horizon.value.lerp(color(0xffb892),.76*dawn)
+        u.skyMid.value.lerp(color(0x8586af),.62*dawn)
+        u.cloudLight.value.lerp(color(0xffbe94),.81*dawn)
+        u.cloudShade.value.lerp(color(0x736e8d),.63*dawn)
+        u.sunlight.value.lerp(color(0xffb566),.74*grazing)
+        u.amber.value+=dawn*.37
+        const storm=strength*grey*(1-night)
+        fill.color.lerp(color(0xb8cedd),storm*.81)
+        fill.groundColor.lerp(color(0xacafb5),storm*.63)
+        u.horizon.value.lerp(color(0xa4b9cc),storm*.84)
+        u.cloudShade.value.lerp(color(0x41536d),storm*.67)
+
+        // City light on low cloud. Preserve the time signal driving the
+        // trams, shopfronts and lamps and lift only their surroundings.
+        const blue=strength*night
+        fill.color.lerp(color(0x89a6df),blue)
+        fill.groundColor.lerp(color(0xb29087),blue*.78)
+        fill.intensity+=blue*(.25+.095*grey)
+        u.horizon.value.lerp(color(0x566689),blue*.77)
+        u.cloudShade.value.lerp(color(0x433c4d),blue*grey*.78)
+        u.cloudLight.value.lerp(color(0x8c7161),blue*grey*.36)
+        if(lighting?.post){
+          u.air.value=strength*(.00032+.00058*grazing+.0058*mist+.00052*night)
+          u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
+        }
+      }
       fog.color.copy(u.horizon.value).lerp(u.skyMid.value,.13)
-      fog.density=u.haze.value=.00052+.00063*high+.00046*grey+.00548*mist+.00017*night+.00039*amber
+      let density=.00052+.00063*high+.00046*grey+.00548*mist+.00017*night+.00039*amber
+      density*=1-.15*daylight
+      // In HDR a near-ground layer takes over some of the distance fog.
+      // Keep the full single layer for direct output and unsupported GPUs.
+      if(lighting?.post)density*=1-strength*(.11+.54*mist)
+      fog.density=u.haze.value=density
       renderer.toneMappingExposure=.98+.035*amber+.03*grey+.18*night
     }
     u.wind.value=wind
@@ -380,11 +460,32 @@ export function createSky(scene,renderer){
     const aim=sun.target.position
     aim.copy(camera.position).addScaledVector(forward,27)
     aim.y=clamp(camera.position.y-2,1.7,32)
-    aim.x=Math.round(aim.x*2)*.5
-    aim.z=Math.round(aim.z*2)*.5
+    if(u.high.value>0){
+      // Update the direction between whole-second palette samples.
+      sunPosition(hour,season,d)
+      if(renderer.shadowMap.enabled){
+        // Match the orthographic light camera's lookAt basis. Quantising
+        // world X/Z instead changes the depth-map sample phase while driving.
+        const {camera:box,mapSize}=sun.shadow
+        const dx=(box.right-box.left)/mapSize.x,dy=(box.top-box.bottom)/mapSize.y
+        // The directional light stops at a shallow angle below the disc.
+        // Use its real axis even when the visible sun is below the horizon.
+        lightDir.set(d.x,Math.max(d.y,.09),d.z).normalize()
+        right.crossVectors(box.up,lightDir).normalize()
+        up.crossVectors(lightDir,right)
+        const x=aim.dot(right),y=aim.dot(up)
+        aim.addScaledVector(right,Math.round(x/dx)*dx-x)
+        aim.addScaledVector(up,Math.round(y/dy)*dy-y)
+      }
+    }else{
+      aim.x=Math.round(aim.x*2)*.5
+      aim.z=Math.round(aim.z*2)*.5
+    }
     sun.position.copy(aim).addScaledVector(d,160)
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
   return {u,update,sky,water,sun,fill,reflect}
 }
+
+export type Sky=ReturnType<typeof createSky>

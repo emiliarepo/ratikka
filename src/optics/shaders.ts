@@ -14,7 +14,8 @@ uniform vec4 frustum;
 uniform vec3 sunEye;
 uniform mat4 sunClip;
 uniform highp sampler2DShadow visibility;
-uniform float scattering;
+uniform float scattering, high;
+uniform vec4 vertical;
 
 vec3 ray(vec2 uv) {
   return vec3((2.*uv-1.+frustum.zw)*frustum.xy,-1.);
@@ -28,26 +29,56 @@ vec3 tangentAt(vec3 p, vec2 uv, vec2 stepUV) {
   vec3 b = -offsetAt(p,uv-stepUV);
   return abs(a.z)<abs(b.z) ? a : b;
 }
-float obscurance(vec2 uv, vec3 p, float seed) {
-  if (-p.z>105.) return 0.;
+vec2 contact(vec2 uv, vec3 p, float seed) {
+  if (-p.z>105.) return vec2(0.);
   vec3 n = cross(tangentAt(p,uv,vec2(pixel.x,0.)),tangentAt(p,uv,vec2(0.,pixel.y)));
   n *= inversesqrt(max(dot(n,n),1.e-18));
   float metres = -2.*p.z*pixel.y*frustum.y;
   float radius = min(1.45,metres*78.);
   float angle = seed*6.2831853;
   vec2 dir = vec2(cos(angle),sin(angle));
-  float sum = 0.;
+  float sum = 0., bounce = 0.;
   for(int i=0;i<TAPS;i++){
     float f = (float(i)+.55)/float(TAPS);
     vec2 d = round(dir*(1.+radius/metres*f*f))*pixel;
-    vec3 delta = offsetAt(p,clamp(uv+d,.5*pixel,1.-.5*pixel));
+    vec2 sampleUV = clamp(uv+d,.5*pixel,1.-.5*pixel);
+    vec3 delta = offsetAt(p,sampleUV);
     float r2 = dot(delta,delta);
     float facing = dot(n,delta)*inversesqrt(max(r2,1.e-10));
     float range = max(0.,1.-r2/(radius*radius));
     sum += max(0.,facing-.085)*range*range;
     dir = mat2(-.73737,.67549,-.67549,-.73737)*dir;
   }
-  return min(.46,sum*(2.55/float(TAPS)))*(1.-smoothstep(42.,105.,-p.z));
+  float occlusion = min(.46,sum*(2.55/float(TAPS)));
+  #ifdef WINDOW_LIGHT
+    // On upward-facing surfaces, look just above the receiver for visible
+    // shopfronts. Use depth to bound the light to the first few metres of
+    // pavement. A distant window above a roof cannot light the parapet.
+    float upward=smoothstep(.22,.85,dot(n,vertical.xyz));
+    if(high*night>.005&&upward>.0&&-p.z>2.){
+      // A stratified arc on the image plane, rotated with the camera.
+      vec2 axis=vertical.xy+vertical.z*p.xy/-p.z;
+      axis*=inversesqrt(max(dot(axis,axis),.0001));
+      vec2 side=vec2(axis.y,-axis.x);
+      for(int i=0;i<8;i++){
+        float f=(float(i)+seed)/8.;
+        float height=.42+1.93*fract(f*3.+seed*.62);
+        vec2 shift=side*(f-.5)*3.1+axis*height;
+        vec2 q=uv+shift/(2.*frustum.xy*max(-p.z,6.));
+        vec2 edge=min(q,1.-q);
+        float valid=smoothstep(.0,.018,min(edge.x,edge.y));
+        vec3 delta=offsetAt(p,q);
+        float r2=dot(delta,delta);
+        float facing=max(0.,dot(n,delta)*inversesqrt(max(.01,r2)));
+        float falloff=max(0.,1.-r2/21.);
+        vec3 c=texture2D(image,q).rgb;
+        float flux=clamp(dot(c,vec3(.55,.41,.04))-.11,0.,.86);
+        bounce+=valid*flux*facing*falloff*falloff;
+      }
+      bounce*=upward/8.;
+    }
+  #endif
+  return vec2(occlusion,bounce)*(1.-smoothstep(42.,105.,-p.z));
 }
 
 // Integrate the illuminated part of the viewing ray in the existing
@@ -81,7 +112,8 @@ void main() {
   vec2 uv = (floor(vUv/pixel)+.5)*pixel;
   vec3 p = ray(uv)*distanceAt(uv);
   float seed = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  gl_FragColor = vec4(obscurance(uv,p,seed),shafts(p,seed),-p.z,1.);
+  vec2 surface = contact(uv,p,seed);
+  gl_FragColor = vec4(surface.x,shafts(p,seed),-p.z,surface.y);
 }
 `
 
@@ -93,15 +125,15 @@ uniform sampler2D raw;
 void main(){
   vec2 texel = 1./vec2(textureSize(raw,0));
   vec3 center = texture2D(raw,vUv).xyz;
-  vec3 sum = vec3(0.);
+  vec4 sum = vec4(0.);
   for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
     vec2 d = vec2(x,y);
-    vec3 sampleValue = texture2D(raw,vUv+d*texel).xyz;
+    vec4 sampleValue = texture2D(raw,vUv+d*texel);
     float dz = (sampleValue.z-center.z)/(.018+.044*center.z);
     float w = 1./(1.+.45*dot(d,d)+dz*dz);
-    sum += vec3(sampleValue.xy,1.)*w;
+    sum += vec4(sampleValue.xyw,1.)*w;
   }
-  gl_FragColor = vec4(sum.xy/sum.z,center.z,1.);
+  gl_FragColor = vec4(sum.xy/sum.w,center.z,sum.z/sum.w);
 }
 `
 
@@ -137,25 +169,51 @@ void main(){
 
 export const composite = common + `
 uniform sampler2D lighting,bloom;
-uniform vec3 sunlight;
+uniform vec3 sunlight,airTint,sunEye;
+uniform vec4 frustum,vertical;
+uniform float high,lowSun,air,adaptation;
+
+// Integrate an exponentially thinning layer between eye and surface. The two
+// quadrature points keep a clear view over the fog from high bridge decks.
+vec3 atmosphere(vec3 c,float z){
+  vec3 v = vec3((2.*vUv-1.+frustum.zw)*frustum.xy,-1.)*z;
+  float reach = length(v);
+  float nearEye = smoothstep(2.,6.,reach);
+  float shadow = 1.-smoothstep(.055,.32,dot(c,vec3(.21,.72,.07)));
+  c *= 1.+.18*adaptation*nearEye*shadow*(1.-smoothstep(16.,40.,reach));
+  if(z>2600. || reach<5.)return c;
+  float rise = dot(v,vertical.xyz);
+  vec2 height = max(vec2(0.),vertical.w+rise*vec2(.211325,.788675));
+  float layer = dot(exp2(-height/27.),vec2(.5));
+  float opticalDepth = (reach-5.)*air*layer;
+  float amount = (1.-exp(-opticalDepth))*(1.-smoothstep(1200.,2600.,z));
+  float forward = max(0.,dot(v/reach,sunEye));
+  vec3 haze = mix(airTint,sunlight,lowSun*.58*pow(forward,6.));
+  return mix(c,haze,amount);
+}
 void main(){
   float z = distanceAt(vUv);
   vec2 size = vec2(textureSize(lighting,0));
   vec2 p = vUv*size-.5;
-  vec3 sum = vec3(0.);
+  vec4 sum = vec4(0.);
   for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
     vec2 q = floor(p+.5)+vec2(x,y);
-    vec3 s = texture2D(lighting,(q+.5)/size).xyz;
+    vec4 s = texture2D(lighting,(q+.5)/size);
     float dz = (s.z-z)/(.012+.036*z);
     vec2 d = abs(q-p);
     vec2 k = mix(.75-d*d,.5*(1.5-d)*(1.5-d),step(.5,d));
     float w = k.x*k.y/(1.+dz*dz);
-    sum += vec3(s.xy,1.)*w;
+    sum += vec4(s.xyw,1.)*w;
   }
-  vec2 fx = sum.xy/max(sum.z,.09);
+  vec3 fx = sum.xyz/max(sum.w,.09);
   vec3 c = texture2D(image,vUv).rgb+texture2D(spill,vUv).rgb;
   c *= 1.-fx.x*(1.-.35*night)*vec3(1.,.96,.89);
-  c += sunlight*fx.y+texture2D(bloom,vUv).rgb*mix(.16,.32,night);
+  if(high>0.){
+    vec3 albedo = min(vec3(1.),.37+12.*c);
+    c += high*night*min(.20,1.44*fx.z)*albedo*vec3(1.,.61,.29)*smoothstep(2.,5.,z);
+    c = atmosphere(c,z);
+  }
+  c += sunlight*fx.y+texture2D(bloom,vUv).rgb*mix(.16,.32+.075*high,night);
   gl_FragColor = vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

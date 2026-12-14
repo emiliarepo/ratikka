@@ -4,6 +4,7 @@ import {alignSashes,sashFlag} from '../kivitalo/survey.js'
 import * as T from 'three'
 import {clamp} from '../core/route.js'
 import {distantCity} from './distant.js'
+import {windowLight} from './windows.js'
 
 const palette={
   small:      [0x9e9783,0xafaba0,0x897462,0x777d78],
@@ -63,7 +64,7 @@ const vary=`
 const head=vary+`
   uniform sampler2D grains;
   uniform vec3 skyMid,cloudShade,skyTop,sunlight,sunDir;
-  uniform float t,night,rain,snow,sunBright;
+  uniform float t,night,rain,snow,sunBright,high,lowSun;
   float hash(vec2 p){return texelFetch(grains,ivec2(mod(floor(p),256.)),0).r;}
   float noise(vec2 p){return texture2D(grains,p/256.).x;}
   float line(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,d);}
@@ -205,6 +206,7 @@ const head=vary+`
     float lamp=step(shop?.12:office?.65:.54,glassID);
     vec3 warmth=mix(vec3(1.,.43,.13),vec3(1.,.78,.41),tint);
     float lit=lamp*(shop?.24+night:night)*(1.-curtain*.44)*(.42+.37*room);
+    ${windowLight}
     if(entry){
       float timber=(1.-smoothstep(.30,.31,y));
       glass=mix(glass,vec3(.129,.058,.027),timber*.86);
