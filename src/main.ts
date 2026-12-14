@@ -1,35 +1,88 @@
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/costumes.js'
 import {Bird} from './lento/index.js'
-import {makeStage,nextPaint} from './view/stage.js'
-import {other,isSessionSave} from './core/session.js'
+import {makeStage,nextPaint,type Stage,type StageSettings} from './view/stage.js'
+import {other,isSessionSave,type Session,type SessionSave} from './core/session.js'
 import {releaseGraphics} from './view/recovery.js'
 import {cameras,names} from './view/lens.js'
 import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
-import {el} from './ui/art.js'
+import {el,requireNode as get} from './ui/art.js'
 import {Pages} from './ui/pages.js'
-import {Controls} from './ui/controls.js'
+import {Controls,type ControlSettings} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
-import {Score} from './audio/score.js'
+import {Score,type ScoreSettings} from './audio/score.js'
+import {Cab} from './core/drive.js'
+import {finite,record} from './core/rc.js'
+import type {Inspector} from './ui/inspect.js'
+
+type Page=Parameters<Pages['show']>[0]
+type Start=Parameters<Stage['prepare']>[0]
+type Settings=StageSettings & ControlSettings & ScoreSettings & {
+  effects:number; contrast:boolean; hints:boolean; fps:boolean
+}
+function pageAction(a:string):a is Page {
+  return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='help'||a==='pause'||a==='map'||a==='seats'
+}
+const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','hints','fps','gamepad','padInvert','padSwap'] as const
+const sizes=['resolution','fov','volume','effects','music','sensitivity','padSpeed'] as const
+function preference(out:Settings,name:string,value:unknown):boolean {
+  if(typeof value==='boolean')for(const key of flags)if(name===key){out[key]=value;return true}
+  if(finite(value))for(const key of sizes)if(name===key){out[key]=value;return true}
+  if(name==='quality'&&(value===0||value===1||value===2)){out.quality=value;return true}
+  if(name==='season'&&(value==='spring'||value==='summer'||value==='autumn'||value==='winter')){out.season=value;return true}
+  if(name==='weather'&&(value==='clear'||value==='clouds'||value==='overcast'||value==='mist'||value==='rain'||value==='snow')){out.weather=value;return true}
+  if(name==='journeys'&&(value==='off'||value==='sparse'||value==='often')){out.journeys=value;return true}
+  return false
+}
+declare global {
+  interface Window {__ratikkaSmoke?:string;ratikka?:Player}
+}
+const message=(error:unknown)=>error instanceof Error?error.message:String(error)
 
 const coarse=matchMedia('(pointer:coarse)').matches
-const defaults={
+const defaults:Settings={
   quality:coarse?0:1,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
   touch:coarse,hints:true,fps:false,season:'summer',weather:'clouds'
 }
-const getItem=k=>{try{return JSON.parse(localStorage.getItem('ratikka.v1.'+k))}catch{return null}}
-const putItem=(k,v)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
-const settings=Object.assign({},defaults,getItem('preferences'))
-const hideMenu=()=>{el('menu').hidden=true;el('wash').style.opacity=0}
-const fatal=e=>{
-  window.__ratikkaSmoke='FAIL '+e.message
+const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
+const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
+const settings={...defaults}
+const savedPreferences=getItem('preferences')
+if(record(savedPreferences))for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
+const hideMenu=()=>{get('menu').hidden=true;get('wash').style.opacity='0'}
+const fatal=(e:unknown)=>{
+  window.__ratikkaSmoke='FAIL '+message(e)
   failure(e)
 }
 
 class Player{
-  constructor(stage){
+  stage:Stage
+  game:Session
+  settings:Settings
+  score:Score
+  unlockAudio:()=>void
+  input:Controls
+  hud:HUD
+  title:Title
+  pages:Pages
+  saved:SessionSave|null
+  loading:boolean
+  hidden:boolean
+  playing:boolean
+  motionPaused:boolean
+  last:number
+  nextSave:number
+  nextMap:number
+  stale:boolean
+  interrupted:boolean
+  declare warned?:boolean
+  declare recoveryTimer?:ReturnType<typeof setTimeout>
+  declare hintUntil?:number
+  declare inspector?:Inspector
+
+  constructor(stage:Stage){
     this.stage=stage
     this.game=stage.game
     this.settings=settings
@@ -38,14 +91,15 @@ class Player{
       if(document.hidden||this.game.mode!=='menu')return
       try{
         const ctx=stage.sound.context()
+        if(!ctx)return
         this.score.attach(ctx)
         this.title.update()
         if(ctx.state!=='running')ctx.resume()?.catch(()=>{})
       }catch{ /* Controls and travel stay usable without an audio device. */ }
     }
-    const unlock=e=>{
-      if(!e.isTrusted||e.metaKey||e.ctrlKey||e.altKey||e.repeat||
-        e.target.closest?.('[data-do="mute"]')||settings.muted)return
+    const unlock=(e:MouseEvent|KeyboardEvent)=>{
+      if(!e.isTrusted||e.metaKey||e.ctrlKey||e.altKey||('repeat' in e&&e.repeat)||
+        (e.target instanceof Element&&e.target.closest('[data-do="mute"]'))||settings.muted)return
       if(this.score.ctx?.state!=='running')this.unlockAudio()
     }
     document.addEventListener('pointerdown',unlock,true)
@@ -70,8 +124,8 @@ class Player{
     this.stale=true
     window.addEventListener('resize',()=>{stage.resize();this.stale=true})
     document.addEventListener('click',e=>{
-      const b=e.target.closest('button[data-do],button[data-tab],button[data-seat]')
-      if(!b){if(e.target===el('screen'))this.back();return}
+      const b=e.target instanceof Element?e.target.closest('button[data-do],button[data-tab],button[data-seat]'):null
+      if(!(b instanceof HTMLButtonElement)){if(e.target===el('screen'))this.back();return}
       if(b.matches('[disabled]'))return
       this.action(b.dataset.do,b)
       if(e.detail&&b.isConnected)b.blur()
@@ -89,9 +143,9 @@ class Player{
       this.save()
       if(!e.persisted){this.score.dispose();stage.hetki.dispose();stage.marine.dispose();stage.sound.dispose()?.catch(()=>{})}
     })
-    const canvas=el('world')
+    const canvas=get('world',HTMLCanvasElement)
     this.interrupted=false
-    el('retry').addEventListener('click',()=>location.reload())
+    get('retry').addEventListener('click',()=>location.reload())
     canvas.addEventListener('webglcontextlost',e=>{
       e.preventDefault()
       if(this.interrupted)return
@@ -100,15 +154,15 @@ class Player{
       this.save()
       this.input.clear()
       stage.sound.suspend()?.catch(()=>{})
-      el('recovery').hidden=false
-      this.recoveryTimer=setTimeout(()=>{el('retry').hidden=false},12000)
+      get('recovery').hidden=false
+      this.recoveryTimer=setTimeout(()=>{get('retry').hidden=false},12000)
     })
     // The renderer registered its restore handler before the player. Keep
     // the same session and tile buffers, and do not advance a missed frame.
     canvas.addEventListener('webglcontextrestored',()=>{
       if(!this.interrupted)return
       clearTimeout(this.recoveryTimer)
-      el('recovery').hidden=el('retry').hidden=true
+      get('recovery').hidden=get('retry').hidden=true
       this.interrupted=false
       this.last=0
       this.stale=true
@@ -118,12 +172,12 @@ class Player{
     })
     document.documentElement.classList.toggle('reduce',settings.reduced)
   }
-  describe(save){
+  describe(save:SessionSave){
     const r=this.stage.routes[save.key]
     const point=save.point
     let at=r.stops[0],distance=Infinity
     for(const s of r.stops){
-      const d=point?Math.hypot(s.x-point.x,s.z-point.z):Math.abs(s.s-save.s)
+      const d=point?Math.hypot((s.x??NaN)-point.x,(s.z??NaN)-point.z):Math.abs(s.s-save.s)
       if(d<distance){at=s;distance=d}
     }
     const label=({drive:'Driving',ride:'On board',walk:'On foot'})[save.mode]
@@ -137,14 +191,14 @@ class Player{
       tell('Storage unavailable. This session will stay in memory only.')
     }
   }
-  setting(name,value){
-    settings[name]=value
+  setting(name:string,value:unknown){
+    if(!preference(settings,name,value))return
     putItem('preferences',settings)
     if(['volume','muted','journeys','music'].includes(name)){
       if(!settings.muted&&name==='muted')this.unlockAudio()
       this.score.configure()
     }
-    if(name==='reduced')document.documentElement.classList.toggle('reduce',value)
+    if(name==='reduced')document.documentElement.classList.toggle('reduce',settings.reduced)
     if(['quality','resolution','shadows','fov'].includes(name))this.stage.resize()
     this.stale=true
     this.title.update()
@@ -176,10 +230,10 @@ class Player{
     this.last=0
     document.body.dataset.mode=this.game.mode
     this.hud.refresh()
-    el('world').focus({preventScroll:true})
+    get('world').focus({preventScroll:true})
     this.stage.sound.resume()?.catch(()=>{})
   }
-  open(type){
+  open(type:Page){
     if(this.loading)return
     if(this.stage.lens.bird)return this.stage.lens.bird.leave(type)
     if(this.stage.lens.free)this.inspect(false)
@@ -196,10 +250,10 @@ class Player{
   back(){
     const t=this.pages.type
     if(this.game.mode==='menu')return this.menu()
-    if(['help','settings','about'].includes(t))return this.open('pause')
+    if(t==='help'||t==='settings'||t==='about')return this.open('pause')
     this.play()
   }
-  async start(options){
+  async start(options:Start){
     if(this.loading)return
     const former=this.game.mode
     const home=options.mode==='menu'
@@ -231,7 +285,7 @@ class Player{
       reveal()
     }catch(error){
       this.loading=false
-      if(options.mode==='walk'&&error.message.includes('closer')){
+      if(options.mode==='walk'&&message(error).includes('closer')){
         if(former!=='menu'&&prev){
           await this.stage.prepare(prev)
           this.play()
@@ -241,11 +295,11 @@ class Player{
           this.menu();this.open('walk')
         }
         reveal()
-        tell(error.message,3900)
+        tell(message(error),3900)
       }else fatal(error)
     }
   }
-  adjustClock(t){
+  adjustClock(t:number){
     const g=this.game
     if(g.mode==='ride'){
       const nearest=g.route.stops.reduce((best,p,i)=>Math.abs(p.s-g.train.s)<Math.abs(g.route.stops[best].s-g.train.s)?i:best,0)
@@ -259,13 +313,13 @@ class Player{
     g.refresh()
     this.stale=true
   }
-  changeRole(ok,message){
+  changeRole(ok:unknown,message:string){
     if(!ok){tell(message);return}
     this.stage.lens.reset()
     this.play()
     this.save()
   }
-  async inspect(enable){
+  async inspect(enable:boolean){
     this.input.clear()
     if(!enable){
       this.stage.lens.free=null
@@ -282,7 +336,7 @@ class Player{
     this.inspector.show()
     this.hud.refresh()
   }
-  action(a,b){
+  action(a='',b?:HTMLButtonElement):void|Promise<void>|Bird{
     if(this.loading)return
     const {game:g,stage:s}=this
     if(s.lens.bird)return s.lens.bird.action(a)
@@ -291,7 +345,7 @@ class Player{
     if(a==='back')return this.back()
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
-    if(a==='continue')return this.start(this.saved)
+    if(a==='continue'){if(this.saved)return this.start(this.saved);return}
     if(a==='home')return this.start({mode:'menu'})
     if(a==='full'){
       const op=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
@@ -308,13 +362,13 @@ class Player{
     if(a==='sample'){
       if(settings.muted||!settings.music||!settings.volume)return tell('Turn up music and master volume to listen.')
       this.unlockAudio()
-      this.score.preview(b.dataset.track)
+      this.score.preview(b?.dataset.track)
       this.pages.scoreButtons()
       return
     }
     if(a==='mute')return this.setting('muted',!settings.muted)
     if(a==='seats'&&g.walking)return
-    if(['drive','ride','walk','settings','about','help','pause','map','seats'].includes(a))return this.open(a)
+    if(pageAction(a))return this.open(a)
     if(a==='take')return this.changeRole(g.takeOver(),'Take the controls while riding a tram.')
     if(!this.playing||!a)return
     if(a==='inspect')return this.inspect(!s.lens.free)
@@ -330,13 +384,13 @@ class Player{
       if(!this.hidden)tell(names[g.view],1150)
     }else if(a==='reset'){
       s.lens.reset()
-      if(g.walking)g.walker.pitch=-.055
-      if(g.standing){g.rider.pitch=-.105;g.rider.bearing=g.train.flip?Math.PI:0}
-    }else if(a==='doors'&&g.mode==='drive'){
+      if(g.walking&&g.walker)g.walker.pitch=-.055
+      if(g.standing&&g.rider){g.rider.pitch=-.105;g.rider.bearing=g.train.flip?Math.PI:0}
+    }else if(a==='doors'&&g.mode==='drive'&&g.train instanceof Cab){
       const result=g.train.toggleDoors()
       if(result==='moving')tell('Come to a complete stop first.')
       if(result==='platform')tell('Stop within 6.5 m of a platform marker.')
-    }else if(a==='reverse'&&g.mode==='drive'){
+    }else if(a==='reverse'&&g.mode==='drive'&&g.train instanceof Cab){
       if(g.atEnd&&!g.train.open&&g.train.doors===0&&g.turnBack()){
         this.input.clear()
         s.lens.choose(g,'cab')
@@ -355,7 +409,7 @@ class Player{
       if(g.walking){
         if(!g.board())return tell('Wait on the platform beside an open tram.')
       }else if(action==='stand')g.stand()
-      else if(Number.isInteger(action)){
+      else if(typeof action==='number'&&Number.isInteger(action)){
         g.seat=action
         g.view='saloon'
       }else if(!g.alight())return tell(g.standing?'Look down at a free seat or walk to the active cab.':'Step out when the doors are open at a stop.')
@@ -373,7 +427,7 @@ class Player{
         s.lens.choose(g,'cab')
         tell(g.route.line+' · '+g.route.destination)
         this.save()
-      }else this.start({mode:g.mode,key:s.table.turns[g.key]?.to??other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
+      }else if(g.mode!=='menu')this.start({mode:g.mode,key:s.table.turns[g.key]?.to??other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
     }
     this.hud.timer=0
   }
@@ -385,7 +439,7 @@ class Player{
     this.hud.refresh()
     this.save()
   }
-  frame(now){
+  frame(now:number){
     if(this.interrupted){
       requestAnimationFrame(t=>this.frame(t))
       return
@@ -424,7 +478,7 @@ class Player{
 
 async function boot(){
   loading('Preparing Helsinki',true)
-  const stage=await makeStage(el('world'),settings,progress)
+  const stage=await makeStage(get('world',HTMLCanvasElement),settings,progress)
   const player=new Player(stage)
   if(new URLSearchParams(location.search).has('qa'))window.ratikka=player
   player.frame(performance.now())
