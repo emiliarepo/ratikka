@@ -1,22 +1,33 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { routesFrom } from '../web/core/route.js'
+import { routesFrom, type Pose } from '../web/core/route.js'
 import { DutyTable, dutyRoutes, bodySections } from '../web/core/duties.js'
 import { Session } from '../web/core/session.js'
 import { Separation } from '../web/core/separation.js'
 import { createSharing } from '../web/sharing/index.js'
+import { finite, list, numbers, record } from '../web/core/rc.js'
 import { lengths } from '../web/interior/layout.js'
 import { Vector3, Matrix3, Matrix4, Euler } from 'three'
 import { OBB } from 'three/addons/math/OBB.js'
 import assert from 'node:assert/strict'
-const read = (name) =>
-  JSON.parse(gunzipSync(readFileSync(new URL('../web/city/' + name + '.rc', import.meta.url))))
-const paths = read('paths'),
-  routes = dutyRoutes(routesFrom(paths), paths.turns)
+type Location={key:string;s:number;flip?:boolean;boxes?:[OBB,OBB][]}
+type Observation=Location & {uid:string;number?:number;speed:number;p:Pose;run?:unknown;delay:number}
+type ReportTag=ReturnType<typeof tag>
+type Contact={start:number;min:number;level:number;end:number;at?:number;pair?:[ReportTag,ReportTag]}
+type Event=Contact|[kind:string,sec:number,first:ReportTag,second?:ReportTag]
+type Cases=[day:number,start:number,duration:number,key?:string,index?:number,wait?:number]
+type RunArgs=[day:number,start:number,duration:number,hz:number,key?:string,index?:number,wait?:number]
+
+const read = (name:string):unknown =>
+  JSON.parse(gunzipSync(readFileSync(new URL('../web/city/' + name + '.rc', import.meta.url))).toString())
+const paths = read('paths')
+assert(record(paths),'Invalid paths')
+const routes = dutyRoutes(routesFrom(paths), paths.turns)
 const table = new DutyTable(routes, read('timetable'), paths.turns)
-table.sharing = createSharing(paths.sharing)
+const sharing = createSharing(paths.sharing)
+table.sharing = sharing
 assert(routes['13-1'], 'The Nihti replay requires at least lines 12 and 13')
-assert(table.sharing.diamonds.size > 0, 'Rebuild the city with crossing stations')
+assert(sharing.diamonds.size > 0, 'Rebuild the city with crossing stations')
 if (process.argv.includes('info')) {
   console.log(table.week)
   for (const r of Object.values(routes))
@@ -27,12 +38,16 @@ if (process.argv.includes('info')) {
       r.stops.map((p) => p.name + ' ' + Math.round(p.s)).join(', '),
       r.bridgeRanges.map((b) => [b.name, b.a, b.b])
     )
-  for (const { owner, other, knots } of paths.sharing.spans) console.log(owner, other, knots[0], knots.at(-1))
+  assert(record(paths.sharing)&&list(paths.sharing.spans),'Invalid sharing spans')
+  for (const span of paths.sharing.spans){
+    assert(record(span)&&typeof span.owner==='string'&&typeof span.other==='string'&&list(span.knots)&&span.knots.every(numbers))
+    console.log(span.owner, span.other, span.knots[0], span.knots.at(-1))
+  }
   process.exit()
 }
-const round = (n) => Math.round(n * 1000) / 1000
-function boxes(e) {
-  return (e.boxes ??= bodySections(routes[e.key], e.s, lengths, e.flip).map((p, i) => {
+const round = (n:number) => Math.round(n * 1000) / 1000
+function boxes(e:Location) {
+  return (e.boxes ??= bodySections(routes[e.key], e.s, lengths, e.flip).map((p, i):[OBB,OBB] => {
     const rot = new Matrix3().setFromMatrix4(
       new Matrix4().makeRotationFromEuler(new Euler(p.pitch, p.yaw, 0, 'YXZ'))
     )
@@ -43,7 +58,7 @@ function boxes(e) {
     ]
   }))
 }
-function touch(a, b) {
+function touch(a:Location,b:Location) {
   let level = 0
   for (const x of boxes(a))
     for (const y of boxes(b)) {
@@ -57,7 +72,7 @@ function touch(a, b) {
 }
 // Resolve close approaches between low-rate updates in path coordinates.
 // Do not interpolate across a route handoff or a new vehicle.
-function sweep(a, b, prev, hz) {
+function sweep(a:Observation,b:Observation,prev:ReadonlyMap<string,Observation>,hz:number) {
   let level = touch(a, b)
   if (hz >= 60 || level === 2 || process.env.RAW) return level
   const u = prev.get(a.uid),
@@ -65,56 +80,57 @@ function sweep(a, b, prev, hz) {
   if (!u || !v || a.key !== u.key || b.key !== v.key) return level
   const steps = Math.ceil((Math.abs(a.s - u.s) + Math.abs(b.s - v.s)) / 0.25)
   for (let j = 1; j < steps && level < 2; j++) {
-    const sample = (e, start) => ({ key: e.key, flip: e.flip, s: start.s + ((e.s - start.s) * j) / steps })
+    const sample = (e:Location,start:Location) => ({ key: e.key, flip: e.flip, s: start.s + ((e.s - start.s) * j) / steps })
     level = Math.max(level, touch(sample(a, u), sample(b, v)))
   }
   return level
 }
-function tag(e) {
+function tag(e:Observation) {
   return [e.uid, e.number, e.key, ...[e.s, e.speed, e.p.x, e.p.y, e.p.z, e.delay].map(round)]
 }
-function run(day, start, duration, hz, key, index, wait = 0) {
+function run(day:number,start:number,duration:number,hz:number,key?:string,index?:number,wait=0) {
   const t0 = day * 86400 + start,
     warm = Number(process.env.WARM ?? 0),
     sep = new Separation(table, t0 - warm),
-    game = key && new Session(routes, table)
-  if (game) game.start({ mode: 'drive', key, index, time: t0 })
+    game = key ? new Session(routes, table) : undefined
+  if (game&&key) game.start({ mode: 'drive', key, index, time: t0 })
 
   if (warm) {
     assert(!game && !process.env.RAW && warm > 0 && warm <= 3600)
     sep.at(t0 - warm)
     sep.at(t0)
   }
-  const hit = new Map(),
-    events = [],
-    seen = new Set(),
-    areas = new Set(),
-    orders = new Map()
+  const hit = new Map<string,Contact>(),
+    events:Event[] = [],
+    seen = new Set<string>(),
+    areas = new Set<string|undefined>(),
+    orders = new Map<string,{f:number;gap:number}>()
   let handoffs = 0,
     minGap = Infinity,
-    prev = new Map(),
+    prev = new Map<string,Observation>(),
     delay = 0,
     ended = 0,
     frames = 0
   for (let f = 0; f <= duration * hz; f++) {
     const t = t0 + f / hz,
       sec = round(t - day * 86400)
-    if (game && f) {
+    if (game && key && f) {
       const cab = game.train,
         v = cab.speed,
         target = Math.min(13, routes[key].pose(cab.s).limit / 3.6)
       game.advance(1 / hz, f <= wait * hz ? {} : v > target ? { brake: 0.6 } : { power: 0.8 })
     }
-    const cars = game
+    const cars = game&&key
       ? [...game.traffic, { ...game.train, key, uid: 'cab', number: game.number }]
       : process.env.RAW
         ? table.at(t)
         : sep.at(t)
-    const now = new Map()
+    const now = new Map<string,Observation>()
     for (const c of cars) {
       const r = routes[c.key],
         p = r.pose(c.s)
-      const e = {
+      const local = 'local' in c ? c.local : undefined
+      const e:Observation = {
         uid: c.uid,
         key: c.key,
         s: c.s,
@@ -122,12 +138,12 @@ function run(day, start, duration, hz, key, index, wait = 0) {
         flip: c.flip,
         number: c.number,
         p,
-        run: c.run,
-        delay: c.local == null ? 0 : t - c.offset - c.local
+        run: 'run' in c ? c.run : undefined,
+        delay: local == null || !('offset' in c) ? 0 : t - c.offset - local
       }
       seen.add(c.key)
       if (process.env.TRACE && f % hz === 0 && c.number === Number(process.env.TRACE))
-        console.error(sec, c.uid, c.s, c.speed, c.local)
+        console.error(sec, c.uid, c.s, c.speed, local)
       if (e.delay > delay) delay = e.delay
       if (c.key === '13-1' && c.s > 5935) areas.add('NihtiLoop')
       if (c.key === '13-0' && c.s > 5750) areas.add('Pasila')
@@ -143,7 +159,7 @@ function run(day, start, duration, hz, key, index, wait = 0) {
         const d2 = (p.x - b.p.x) ** 2 + (p.y - b.p.y) ** 2 + (p.z - b.p.z) ** 2
         if (d2 > 43 ** 2) continue
         const id = e.uid < b.uid ? e.uid + ' ' + b.uid : b.uid + ' ' + e.uid
-        const mapped = e.key === b.key ? e.s : table.sharing.map(e.key, b.key, e.s)
+        const mapped = e.key === b.key ? e.s : sharing.map(e.key, b.key, e.s)
         if (mapped != null) {
           const gap = (mapped - b.s) * (e.uid < b.uid ? 1 : -1),
             prior = orders.get(id)
@@ -156,7 +172,7 @@ function run(day, start, duration, hz, key, index, wait = 0) {
         frames++
         let h = hit.get(id)
         if (!h || sec - h.end > 1.1 / hz) {
-          h = { start: sec, min: Infinity, level: 0 }
+          h = { start: sec, min: Infinity, level: 0, end: sec }
           hit.set(id, h)
           events.push(h)
         }
@@ -172,13 +188,13 @@ function run(day, start, duration, hz, key, index, wait = 0) {
     }
     for (const e of prev.values())
       if (!now.has(e.uid)) {
-        if (!e.run || e.run.next || Math.abs(e.s - routes[e.key].last) > 0.2)
+        if (!e.run || record(e.run)&&e.run.next || Math.abs(e.s - routes[e.key].last) > 0.2)
           events.push(['lost', sec, tag(e)])
         else ended++
       }
     prev = now
   }
-  for (const h of events) if (h.min != null) h.min = round(Math.sqrt(h.min))
+  for (const h of events) if (!Array.isArray(h)) h.min = round(Math.sqrt(h.min))
   if (!process.env.RAW && events.length) process.exitCode = 1
   console.log(
     JSON.stringify({
@@ -204,7 +220,7 @@ function run(day, start, duration, hz, key, index, wait = 0) {
     })
   )
 }
-const cases = {
+const cases:Record<string,Cases[]> = {
   replay: [
     [0, 54840, 240],
     [6, 32880, 240],
@@ -217,17 +233,29 @@ const cases = {
     [0, 27000, 900],
     [5, 43200, 900]
   ],
-  manual: [
+  manual: ([
     ['13-0', 0, 300],
     ['11-1', 0, 180],
     ['12-0', 5, 210],
     ['12-1', 7, 250],
     ['13-1', 11, 270],
     ['11-0', 4, 230]
-  ].map((x) => [0, 27000, 900, ...x])
+  ] as const).map(([key,index,wait]):Cases => [0, 27000, 900,key,index,wait])
 }
 const name = process.argv[2] ?? 'replay'
 if (Object.hasOwn(cases, name)) {
   for (const [d, t, n, ...driver] of cases[name])
     if (!driver[0] || routes[driver[0]]) for (const hz of [10, 60]) run(d, t, n, hz, ...driver)
-} else for (const args of JSON.parse(name)) run(...args)
+} else {
+  const cases:unknown=JSON.parse(name)
+  assert(list(cases),'Replay arguments must be a list')
+  for(const args of cases){
+    assert(replayArgs(args),'Invalid replay arguments')
+    run(...args)
+  }
+}
+function replayArgs(args:unknown):args is RunArgs{
+  return list(args)&&args.length>=4&&args.length<=7&&args.slice(0,4).every(finite)&&
+    (args[4]===undefined||typeof args[4]==='string')&&(args[5]===undefined||finite(args[5]))&&
+    (args[6]===undefined||finite(args[6]))
+}
