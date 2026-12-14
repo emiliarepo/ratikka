@@ -50,6 +50,24 @@ zero. Reserve an available trip with enough dwell or end duty. Do not assign
 a second car the same departure. HSL trips.txt has no block_id. Timing and
 rail continuity support the cycle without identifying actual vehicle duties.
 
+## Local West Harbour dispatch
+
+A service day counts only active routes when assigning berths. A car can
+wait at H0420 or H0285 with its doors open while the other calendar is
+inactive. At H0238 and H0239 two incoming lines share their last three
+calls and change line number at the terminus. Order the linked departures
+before entering that common section. If the order would invert, the later
+car waits at its last independent stop until the earlier one is due at the
+first shared stop. The berth still reserves 22 seconds after departure.
+Once its slot is clear, the incoming tram can finish the ride and board
+at the terminus. Depot starts keep their place in the reservation order.
+
+For example, on Saturday the 07:05 trip on 7 holds at H0821 until 07:47:54.
+The 07:14 trip on 1T reaches H0238 at 07:51. The same car leaves as 5T
+at 07:51:25. The 7 reaches the berth at 07:51:47 and leaves as 9 at 07:57.
+The extra wait at H0821 is a simulation choice. The shared approach has
+no passing track. See [service acceptance](service-acceptance.md).
+
 ## Geometry and open checks
 
 The 5T shapes span EPSG:3879 E25494841.110–25498363.129,
@@ -83,6 +101,14 @@ municipal pavement. H0446's 30 m strip is provisional. H0807's marker
 moves back 8 m to clear a crossing. Verify the narrow 1.45 m H0281 strip
 and street furniture. Shared H0331 projections differ by 31 mm.
 
+At Kampintori, 5T uses the same rail corridor as 5, 7 and 9. Two sharp
+chords in the matched 5T shapes need a local correction. The compiler
+smooths the source vertices within 8 m of each matched joint, with a
+cosine taper and a 60 mm displacement limit. The other shapes stay fixed.
+The test compares rounded metre samples to all four source lines within
+60 mm, inside the 150 mm range of full weight for shared grade ties.
+Recheck the anchors if the matched shapes change.
+
 At H0285 both shapes meet on one-way w53185059 with an 11.28° chord break.
 The compiler eases 8 m either side with displacement capped at 22 cm.
 The lead reduces a clipped 12.519 m source offset to 4.16 m. The outer
@@ -91,7 +117,7 @@ to clear swinging car ends. The ten stationary jamb gaps span 0.155–1.006 m.
 The middle doors need boarding treatment. Do not claim level accessibility.
 
 Run `python -m pytest -q tests/test_viikonloppu.py` with the platform hooks.
-Six checks passed locally. These cover schedule arrays and dates, selected
+Eight checks passed locally. These cover the Kampintori curves, schedule arrays and dates, selected
 keys, joins over ±30 m, right-hand edges, crossing centres, stationary walls
 and jambs, plus H0285 body walls sampled every 25 cm over ±30 m. Verify
 moving traffic, rendered boarding, walking and both directions at normal

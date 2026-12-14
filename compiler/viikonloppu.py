@@ -104,6 +104,21 @@ def _pohjolanaukio(incoming, outgoing):
             LineString([*curve[32:], *list(b.coords)[1:]]))
 
 
+def _kampintori(line, joint):
+    """Ease a single matched shape joint without shifting the nearby platforms."""
+    xy = np.array(line.coords)
+    distance = np.linalg.norm(xy-joint, axis=1)
+    if distance.min() > .001:
+        raise ValueError('Recheck Kampintori shape joint')
+    use = distance < 8
+    weight = np.cos(distance[use]*np.pi/16)**2
+    delta = (gaussian_filter1d(xy, 1.1, axis=0)[use]-xy[use])*weight[:, None]
+    if np.max(np.linalg.norm(delta, axis=1)) > .06:
+        raise ValueError('Recheck Kampintori rail displacement')
+    xy[use] += delta
+    return LineString(xy)
+
+
 def routes(service, include1=False):
     """Borrow the adjacent 1T rail at both cuts even for standalone 5T."""
     lines = {}
@@ -117,6 +132,8 @@ def routes(service, include1=False):
             raise ValueError(f'Recheck full matched service {key}')
         lines[key] = LineString(data['points'])
 
+    lines['5T-0'] = _kampintori(lines['5T-0'], (25496149.252, 6672629.492))
+    lines['5T-1'] = _kampintori(lines['5T-1'], (25496148.774, 6672634.972))
     if include1:
         for line_id in ("1", "1T"):
             a, b = line_id+"-0", line_id+"-1"
