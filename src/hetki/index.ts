@@ -14,6 +14,7 @@ export interface HetkiGame {key?:string;walker?:Point|null;lastBellTime?:number}
 import {northern,southern,clearance} from './sattuma.js'
 import {procession} from './etela.js'
 import {kamppiActor,kamppiVisit,simonkatu} from './kamppi.js'
+import {winterLights} from './winter.js'
 import {Group} from 'three'
 import {offset,pathPoint} from '../core/spatial.js'
 import {batches} from '../life/kit.js'
@@ -62,7 +63,7 @@ function overlaps(a:Point,b:Point|null|undefined,r:number){
 export function createHetki({paths,routes,ground}:Inputs){
   const group=new Group(),pool=batches(group),draw=figures(pool.part)
   group.name='Hetki'
-  const visit=kamppiVisit()
+  const visit=kamppiVisit(),winter=winterLights(pool.part)
   const sites:Site[]=[]
   for(const scene of scenes){
     const d=paths.platforms.find(p=>p.code===scene.code)
@@ -74,6 +75,11 @@ export function createHetki({paths,routes,ground}:Inputs){
   function update(ctx:HetkiFrame,eye:Point,game?:HetkiGame){
     pool.reset()
     group.visible=false
+    const clock=ctx.clock??ctx.time
+    if(ctx.season==='winter')group.visible=winter(eye,ground,ctx.hour,clock,a=>{
+      if(!overlaps(a,game?.walker??ctx.walker,.82)&&!ctx.people?.some(p=>overlaps(a,p,.64)))
+        draw(a,clock,NaN,ctx.season)
+    })
     for(const site of sites){
       const center=site.cast[0]
       const near=Math.abs(center.y-eye.y)<=22&&(eye.x-center.x)**2+(eye.z-center.z)**2<=96**2

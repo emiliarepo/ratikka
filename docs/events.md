@@ -113,3 +113,11 @@ The numbers preserve the original design discussion. Some locations have moved t
 ## Checks for new scenes
 
 Use the passing cab, a seat by the window and both sides of the pavement. Watch the sequence in both directions. Keep doors, accessible routes, signs and sightlines clear. Verify the scene resets after changing time, weather or journey. Select winter on a summer date and check both installations after dark. Switch back to summer and verify the winter props and spectators disappear. Check both ends of a date-based window and its duration across year boundaries. Cull distant work on phones. Original or licensed audio must leave room for announcements.
+
+## Local winter walk
+
+The owner asked for Lux artworks around the city with people watching. In this branch, select winter at any real date. The Christmas window runs all day in the first Stockmann bay on Aleksanterinkatu west of Keskuskatu. A family watches a green tram run below the snowy cathedral. From 16:00 until 08:00, look up for moving strands of light across three faces of the building. A second group watches from farther down Aleksi.
+
+Five more original Lux works share the same winter hours. Look for a turquoise tide at Nihti, a flower opening among the trees at Hesperian puisto, a pair of sails at Länsiterminaali 2, a weaving of lilac and ice blue at Vanha talvitie, and two intersecting orbits at Kauppatori. Spectators stand on the sampled surface and give way to the player and passing crowds. The artwork uses unlit geometry. It casts no light onto the surrounding snow.
+
+Run `python qa/hetki_season.py window ribbons tide bloom sails loom orbit` after building with local city tiles. Repeat with `--side -1 --hz 60`. Check for spectators, a visible base, a clear walking route, and a steady display. The camera may move to a nearby legal spawn. Tree branches can cross the flower and a stop sign can hide part of the ribbons. Switch back to summer to clear the displays and their audiences.

@@ -112,7 +112,8 @@ export function figures(part:Part){
     const {role,i,x,y,z,yaw}=actor
     const outfit=wardrobe(role,season)
     const waving=role==='wave',lit=role==='ears'||role==='sleepy',toy=role==='model'
-    const small=waving||lit||toy,scale=small?.69+i%3*.034:adultScale(i)
+    const watching=role==='watcher'||role==='child'
+    const small=role==='child'||waving||lit||toy,scale=small?.69+i%3*.034:adultScale(i)
     const skin=skins[i],coat=outfit.coat??palette[i],phase=t*1.72+i*2.7
     const guide=role==='guide',visitor=role==='visitor'||outfit.traveller,old=role==='grandad'
     const pulse=smooth((Math.sin(t*1.3-i*.36)+.55)*2)
@@ -130,9 +131,9 @@ export function figures(part:Part){
     const load=carry(actor,base,t)
     body(base,coat)
     if(waving)vest(base)
-    if(old||lit||outfit.scarf||role==='escort')trim(base,old?0xe7ba6a:cream)
+    if(watching||old||lit||outfit.scarf||role==='escort')trim(base,old?0xe7ba6a:cream)
     const size=small?1.32:1
-    const face=transform(base,0,1.344,0,role==='sleepy'?-.61+.11*Math.cos(phase):old?-.3:load?.pitch??outfit.pitch??.12,
+    const face=transform(base,0,1.344,0,watching?.42+.1*Math.sin(phase):role==='sleepy'?-.61+.11*Math.cos(phase):old?-.3:load?.pitch??outfit.pitch??.12,
       guide?-.45*(1-pulse):visitor?.51*pulse:load?.turn??.17*Math.sin(phase),.05*Math.sin(phase),size,size,size)
     head(face,skin)
     if(clock&&i===2)dial(base,white,0,1.05,-.16)
