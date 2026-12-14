@@ -64,6 +64,7 @@ __pycache__/
 /web/core/walls.js
 /web/core/files.js
 /web/edges/index.js
+/web/quays/index.js
 /web/landmarks/teatteri/ground.js
 /web/walkers/exchange.js
 /web/walkers/pose.js

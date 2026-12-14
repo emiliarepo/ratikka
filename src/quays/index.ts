@@ -1,9 +1,32 @@
 import * as T from 'three'
-import {Batch,group,paint,xyz} from '../view/mesh.js'
+import {Batch,group,paint,xyz,type Point,type LinePose,type Ink} from '../view/mesh.js'
+import {finite,list,numbers,record} from '../core/rc.js'
+
+type Sample=[x:number,y:number,z:number,nx:number,nz:number,distance:number]
+type Fixture=[id:string,kind:string,along:number]
+type Quay=[id:string,kind:number,a:Sample,b:Sample,rail:string|null,fixtures:Fixture[]]
+type Height=(p:Sample)=>number
+
+function sample(value:unknown):value is Sample{
+  return numbers(value)&&value.length>=6
+}
+function placement(value:unknown):value is Fixture{
+  return list(value)&&typeof value[0]==='string'&&typeof value[1]==='string'&&finite(value[2])
+}
+function quay(value:unknown):value is Quay{
+  if(!list(value)||typeof value[0]!=='string'||!finite(value[1])||!sample(value[2])||!sample(value[3])||
+     !(value[4]===null||typeof value[4]==='string')||!list(value[5]))return false
+  for(const item of value[5])if(!placement(item))return false
+  return true
+}
+function along(a:Sample,b:Sample,t:number):Sample{
+  const at=(i:number)=>a[i]+(b[i]-a[i])*t
+  return [at(0),at(1),at(2),at(3),at(4),at(5)]
+}
 
 // Coordinates are metres along the original ring, N2000 elevation and finish.
 // Filter both the joints and the grain before they shrink below a pixel.
-function masonry(snow){
+function masonry(snow:{value:number}){
   const mat=paint()
   mat.onBeforeCompile=shader=>{
     shader.uniforms.quaySnow=snow
@@ -48,21 +71,21 @@ function masonry(snow){
   return mat
 }
 
-function at([x,y,z,nx,nz],offset,h){
+function at([x,y,z,nx,nz]:Sample,offset:number,h:number):Point{
   return [x+nx*offset,y+h,z+nz*offset]
 }
 
-function finish(batch,uv,a,b,kind,level){
-  const strip=(o,h,r,k,color,style=2)=>{
+function finish(batch:Batch,uv:number[],a:Sample,b:Sample,kind:number,level:number){
+  const strip=(o:number,h:number,r:number,k:number,color:Ink,style=2)=>{
     const A=at(a,o,h),B=at(b,o,h),C=at(b,r,k),D=at(a,r,k)
     batch.quad(A,B,C,D,color)
     uv.push(a[5],A[1],style,b[5],B[1],style,b[5],C[1],style,a[5],D[1],style)
   }
   // Projecting foundation covers the small facets where the 1 m terrain
   // grid crosses the surveyed edge. Coping straddles the original line.
-  const foot=p=>Math.max(.26,p[1]*.54)
+  const foot=(p:Sample)=>Math.max(.26,p[1]*.54)
   const stone=kind?0x95817b:0x9c988e
-  const footing=(x,h,r,k,color)=>{
+  const footing=(x:number,h:Height,r:number,k:Height,color:Ink)=>{
     const A=at(a,x,h(a)-a[1]),B=at(b,x,h(b)-b[1]),C=at(b,r,k(b)-b[1]),D=at(a,r,k(a)-a[1])
     batch.quad(A,B,C,D,color)
     uv.push(a[5],A[1],kind,b[5],B[1],kind,b[5],C[1],kind,a[5],D[1],kind)
@@ -81,7 +104,7 @@ function finish(batch,uv,a,b,kind,level){
   strip(-1.62,-.13,-1.62,-Math.max(a[1],b[1])-.2,0x726960)
 }
 
-function fixture(batch,p,kind){
+function fixture(batch:Batch,p:LinePose,kind:string){
   const steel=0x9babae, iron=0x383c3c
   if(kind==='rescue_ladder'){
     for(const s of [-.235,.235]){
@@ -95,7 +118,7 @@ function fixture(batch,p,kind){
     batch.axis(p,-.41,.655,0,.068,1.31,.068,iron)
     batch.axis(p,-.41,.026,0,.2,.052,.2,iron)
     batch.axis(p,-.395,1.22,0,.14,.05,.47,steel)
-    const ring=i=>xyz(p,-.29,1.05+.31*Math.sin(i*Math.PI/12),.31*Math.cos(i*Math.PI/12))
+    const ring=(i:number)=>xyz(p,-.29,1.05+.31*Math.sin(i*Math.PI/12),.31*Math.cos(i*Math.PI/12))
     for(let i=0;i<24;i++)batch.beam(ring(i),ring(i+1),.108,.108,i%6===1?0xfff1cf:0xf54b18)
   }else if(kind==='bollard'){
     batch.axis(p,-.31,.035,0,.38,.07,.45,iron)
@@ -106,10 +129,15 @@ function fixture(batch,p,kind){
 
 export function createQuays(){
   const snow={value:0},wall=masonry(snow),metal=paint()
-  function makeTile(tile,level){
-    if(!tile.quays?.length)return null
-    const root=group('Quays'),body=new Batch(),details=new Batch(),uv=[]
-    for(const [,kind,a,b,rail,items] of tile.quays){
+  function makeTile(tile:unknown,level:number){
+    if(!record(tile)||tile.quays==null)return null
+    const {quays}=tile
+    if(!list(quays))throw new Error('Bad RC quays list')
+    if(!quays.length)return null
+    const root=group('Quays'),body=new Batch(),details=new Batch(),uv:number[]=[]
+    for(const row of quays){
+      if(!quay(row))throw new Error('Bad RC quay segment')
+      const [,kind,a,b,rail,items]=row
       finish(body,uv,a,b,kind,level)
       if(level===2)continue
       if(rail){
@@ -118,23 +146,24 @@ export function createQuays(){
         if(!level){
           const n=Math.ceil((b[5]-a[5])/.16)
           for(let j=1;j<n;j++){
-            const t=j/n,v=a.map((x,i)=>x+(b[i]-x)*t)
+            const t=j/n,v=along(a,b,t)
             details.beam(at(v,-.2,.11),at(v,-.2,1.02),.019,.019,0x4c5455)
           }
           details.beam(at(a,-.2,.11),at(b,-.2,.11),.037,.037,0x444c4e)
         }
       }
       for(const [,type,u] of items){
-        const [x,y,z]=a.map((v,i)=>v+(b[i]-v)*u)
+        const [x,y,z]=along(a,b,u)
         const d=Math.hypot(b[0]-a[0],b[2]-a[2])
         fixture(details,{x,y,z,tx:(b[0]-a[0])/d,tz:(b[2]-a[2])/d},type)
       }
     }
     const mesh=body.add(root,wall,'Waterfront masonry')
+    if(!mesh)throw new Error('Missing waterfront masonry')
     mesh.geometry.setAttribute('quay',new T.Float32BufferAttribute(uv,3))
     details.add(root,metal,'Quay fittings',level===0)
     return root
   }
-  return {makeTile,update({season}){snow.value=season==='winter'?1:0},
+  return {makeTile,update({season}:{season?:string}){snow.value=season==='winter'?1:0},
     dispose(){wall.dispose();metal.dispose()}}
 }

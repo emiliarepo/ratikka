@@ -6,7 +6,7 @@ After the city has its final land, building and deck geometry, call
 `quays = make_quays(space)` from `compiler.quays` once. For each existing
 RC v1 tile include `tile['quays'] = quays[i,k]` when that key exists.
 The current JS hydrator preserves unknown fields. Create one
-`createQuays()` from `web/quays/index.js` per scene, add the non-null group
+`createQuays()` from the generated `web/quays/index.js` ([source](../src/quays/index.ts)) per scene, add the non-null group
 returned by `makeTile(tile, level)` to the tile's object group, forward
 `update(ctx)` and call the tile group's `userData.dispose()` on eviction.
 Call the factory's `dispose()` on scene teardown. Keep other object groups
