@@ -98,6 +98,7 @@ __pycache__/
 /web/ui/art.js
 /web/torni/index.js
 /web/valmet/spec.js
+/tests/vaunu.test.mjs
 /web/valmet/interior.js
 /web/valmet/camera.js
 /web/core/stock.js

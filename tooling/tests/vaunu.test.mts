@@ -4,7 +4,10 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {readRC} from '../qa/ajot.mjs'
-import {routesFrom} from '../web/core/route.js'
+import {Route,routesFrom} from '../web/core/route.js'
+import {record} from '../web/core/rc.js'
+import {bridgeFittings} from '../qa/waychecks/paths.mjs'
+import {Cab} from '../web/core/drive.js'
 import {DutyTable,dutyRoutes} from '../web/core/duties.js'
 import {Session,isSessionSave} from '../web/core/session.js'
 import {supportsValmet} from '../web/core/stock.js'
@@ -17,7 +20,8 @@ import * as V from '../web/valmet/interior.js'
 
 const keys=['13-0','13-1']
 test('line 13 requires right platforms and a forward loop at each end',()=>{
-  const routes=Object.fromEntries(keys.map(key=>[key,{line:'13',stops:[{side:1},{side:1}]}]))
+  const routes=Object.fromEntries(keys.map(key=>[key,new Route(key,{line:'13',length:10,first:0,last:10,
+    points:[[0,0,0],[0,0,-10]],speed:[12,12],stops:[{side:1,s:0},{side:1,s:10}]})]))
   const turns=Object.fromEntries(keys.map((key,i)=>[key,{to:keys[1-i],reverse:false}]))
   assert.ok(keys.every(k=>supportsValmet(k,routes,turns)))
   assert.equal(supportsValmet('12-0',routes,turns),false)
@@ -31,19 +35,20 @@ test('line 13 requires right platforms and a forward loop at each end',()=>{
 
 const dir=fileURLToPath(new URL('../web/city/',import.meta.url))
 const paths=existsSync(dir+'paths.rc')&&readRC(dir,'paths')
-if(paths?.routes['13-1']){
-  paths.bridges=fitBridges(paths.bridges,paths.routes)
-  const routes=dutyRoutes(routesFrom(paths),paths.turns)
+if(record(paths)&&record(paths.routes)&&paths.routes['13-1']){
+  const raw=routesFrom(paths)
+  paths.bridges=fitBridges(bridgeFittings(paths.bridges),raw)
+  const routes=dutyRoutes(raw,paths.turns)
   const table=new DutyTable(routes,readRC(dir,'timetable'),paths.turns)
   table.sharing=createSharing(paths.sharing)
-  const ground=new Ground(JSON.parse(readFileSync(dir+'city.json')),paths,section)
+  const ground=new Ground(JSON.parse(readFileSync(dir+'city.json','utf8')),paths,section)
   const game=()=>new Session(routes,table,ground)
-  function save(g){
-    const copy=JSON.parse(JSON.stringify(g.save()))
+  function save(g:Session){
+    const copy:unknown=JSON.parse(JSON.stringify(g.save()))
     assert.ok(isSessionSave(copy,routes),g.mode)
     return copy
   }
-  function restore(g){
+  function restore(g:Session){
     const h=game()
     h.start(save(g))
     assert.equal(h.mode,g.mode)
@@ -52,9 +57,9 @@ if(paths?.routes['13-1']){
     assert.equal(h.seat,g.seat)
     return h
   }
-  const services=paths.routes['11-0']?[...keys,'11-0','11-1']:keys
+  const services=routes['11-0']?[...keys,'11-0','11-1']:keys
   for(const key of services){
-    const route=routes[key], opts={key,stock:'valmet',number:77,index:1,time:51420}
+    const route=routes[key], opts={key,stock:'valmet' as const,number:77,index:1,time:51420}
     test(key+' • all five thresholds at every actual platform, including connector and departure berths',()=>{
       for(const [index,stop] of route.stops.entries()){
         const t={stop:index,s:stop.s,doors:1,doorSide:stop.side,speed:0}
@@ -68,6 +73,7 @@ if(paths?.routes['13-1']){
           assert.equal(floor.kind,'platform',label)
           assert.ok(!floor.blocked,label)
           const a=V.entrance(route,t,{...p,y:floor.y})
+          assert.ok(a,label)
           assert.equal(a.d.z,d.z,label)
           const e=V.landing(route,t,ground,d.z)
           assert.ok(e&&Math.abs(d.project(e).along-d.entryOffset)<.001,label)
@@ -80,7 +86,7 @@ if(paths?.routes['13-1']){
     })
     test(key+' • guarded drive and ride selection, save bounds and clearing stock',()=>{
       const g=game()
-      for(const mode of ['drive','ride']){
+      for(const mode of ['drive','ride'] as const){
         g.start({...opts,mode,seat:67,number:638})
         assert.equal(g.stock,'valmet')
         assert.equal(g.number,109)
@@ -119,7 +125,7 @@ if(paths?.routes['13-1']){
       assert.equal(save(g).assignment,undefined)
     })
     test(key+' • power limit follows rated watts per kg and survives a save',()=>{
-      const traces=['x54','valmet'].map(stock=>{
+      const traces=(['x54','valmet'] as const).map(stock=>{
         const g=game()
         g.start({...opts,mode:'drive',stock})
         for(let i=0;i<60*11;i++)g.advance(1/60,{power:1})
@@ -137,6 +143,7 @@ if(paths?.routes['13-1']){
       test(key+' • '+hz+' Hz park, restore, drive, reverse and forward loop',()=>{
         let g=game()
         g.start({...opts,mode:'drive'})
+        assert.ok(g.train instanceof Cab)
         assert.equal(g.train.toggleDoors(),'opening')
         for(let i=0;i<hz*2;i++)g.advance(1/hz,{power:1})
         assert.equal(g.train.speed,0)
@@ -146,10 +153,12 @@ if(paths?.routes['13-1']){
         assert.equal(g.boardable()?.stock,'valmet')
         assert.ok(g.board())
         assert.equal(g.mode,'drive')
+        assert.ok(g.train instanceof Cab)
         assert.equal(g.train.toggleDoors(),'closing')
         for(let i=0;i<hz*3;i++)g.advance(1/hz)
         assert.ok(g.train.reverse())
         g=restore(g)
+        assert.ok(g.train instanceof Cab)
         assert.equal(g.train.direction,-1)
         assert.ok(g.train.reverse())
         for(let i=0;i<hz*4;i++)g.advance(1/hz,{power:1})
@@ -173,11 +182,13 @@ if(paths?.routes['13-1']){
           assert.ok(g.alight())
           g=restore(g)
           const entry=g.boardable()
-          assert.equal(entry?.uid,id)
+          assert.ok(entry&&!entry.parked)
+          assert.equal(entry.uid,id)
           assert.equal(entry.stock,'valmet')
           assert.equal(entry.number,77)
           for(const t of g.traffic){
             if(t.uid===id)continue
+            assert.ok(!t.parked)
             const short=shortPlatforms(routes[t.key].line)
             if(short&&t.run.restaurant&&!t.flip){
               assert.equal(t.stock,'sparakoff')
@@ -185,15 +196,18 @@ if(paths?.routes['13-1']){
             }else assert.equal(t.stock,short?'valmet':undefined)
           }
           const selected=rideOptions(g,{entry})
+          assert.ok(selected)
           assert.equal(selected.stock,'valmet')
           assert.equal(selected.number,77)
           assert.ok(g.board())
           assert.equal(g.controlled,id)
-          assert.equal(V.beside(g.rider).z,d.z)
+          assert.ok(g.rider)
+          assert.equal(V.beside(g.rider)?.z,d.z)
         }
         g.rider=V.aisle(.1,Math.PI/2)
         for(let i=0;i<hz&&g.standing;i++)g.advance(1/hz,{forward:1})
         assert.ok(g.walking)
+        assert.ok(g.walker)
         g.walker.bearing+=Math.PI
         for(let i=0;i<hz&&g.walking;i++)g.advance(1/hz,{forward:1})
         assert.ok(g.standing)
@@ -209,11 +223,13 @@ if(paths?.routes['13-1']){
       })
       test(key+' • '+hz+' Hz scheduled crossing of the forward loop preserves seat, number and duty',()=>{
         const run=table.runs[key][0].find(r=>r.next&&r.start>42000)
+        assert.ok(run?.next)
+        const next=run.next
         let g=game()
-        g.start({...opts,mode:'ride',time:run.arrive.at(-1)-1,rideId:run.uid,offset:0})
+        g.start({...opts,mode:'ride',time:run.arrive[run.arrive.length-1]-1,rideId:run.uid,offset:0})
         const seat=g.seat
         for(let i=0;i<4*hz;i++)g.advance(1/hz)
-        assert.equal(g.key,run.next.key)
+        assert.equal(g.key,next.key)
         assert.equal(g.controlled,run.vehicle)
         assert.equal(g.stock,'valmet')
         assert.equal(g.seat,seat)
@@ -221,7 +237,7 @@ if(paths?.routes['13-1']){
         assert.equal(g.train.flip,false)
         g=restore(g)
         assert.equal(g.controlled,run.vehicle)
-        assert.equal(g.ride.run,run.next)
+        assert.equal(g.ride?.run,next)
       })
     }
   }
