@@ -42,7 +42,7 @@
 - Added shared platforms and rail ownership, protected diamonds, deferred admission at occupied starting platforms and a physical Nihti loop. The boarding and schedule audit checks 2,621 trips across both lines.
 - Extended the railway to Pasila, including the upper platform bridge, station entrance, commuter paths and road traffic. The new views are available in the routebook camera script.
 - Moved the simulation core, city tile loader, movement, seat coordinates, line directory, soundtrack and vehicle sound to [strict TypeScript](types.md). Checked service continuity across 2,621 scheduled trips and all 47 boarding areas on 12 and 13.
-- Open the [line directory](linjat.md) from the destination or All lines, filter by stop or line, and see playable services first. [Touch layout](puhelin.md) keeps the controls clear of the cab and lets the map sheet fold away.
+- Open the [line directory](linjat.md) from the destination field, filter by stop or line, and see playable services first. [Touch layout](puhelin.md) keeps the controls clear of the cab and lets the map sheet fold away.
 - [Streamed signs and rail geometry](memory.md), reduced retained memory at boarding, and tested six forced WebGL interruptions during the title, passenger ride and pause. The iPhone Air reload itself remains unconfirmed in desktop testing.
 - Rebuilt Pasila’s [western streets](esteri.md), [station skyline](torni.md) and [East Pasila walking decks](kansi-approaches.md) on line 13. The upper pedestrian bridges now have their own stairs and ramps. Access from the bridge to the west plaza and the two lanes under the construction site both have walking checks.
 

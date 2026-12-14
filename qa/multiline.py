@@ -44,12 +44,8 @@ def run(browser, url, out, profile):
                 action('home')
                 page.wait_for_selector('#load',state='hidden')
             action(mode)
-            shortcut='.line-strip [aria-label="Line '+d['line']+'"]'
-            if page.locator(shortcut).is_visible():
-                click(shortcut)
-            else:
-                click('#route-dir')
-                click('.line-list [data-key="'+d['key']+'"]')
+            click('#route-dir')
+            click('.line-list [data-line="'+d['line']+'"]')
             if page.get_attribute('#route-dir','value')!=d['key']:
                 action('swap')
             assert page.get_attribute('#route-dir','value')==d['key'],tag
@@ -85,7 +81,9 @@ def run(browser, url, out, profile):
             assert page.get_attribute('#find-dir','value')==d['key'],tag
             other=dirs[(index+2)%len(dirs)]
             click('#find-dir')
-            click('.line-list [data-key="'+other['key']+'"]')
+            click('.line-list [data-line="'+other['line']+'"]')
+            if page.get_attribute('#find-dir','value')!=other['key']:
+                click('.line-swap')
             assert page.get_attribute('#find-dir','value')==other['key']
             check('g.key==="'+d['key']+'"')
             action('back')

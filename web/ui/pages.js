@@ -1,3 +1,4 @@
+import {serviceTime} from '../linjat/model.js'
 import {occupied} from '../interior/layout.js'
 import {RollingStock} from './rolling.js'
 import {lineBar} from '../linjat/index.js'
@@ -144,7 +145,9 @@ export class Pages{
     const fleet=mode==='drive'?select('number','Fleet number',this.stock.list(f.key),this.stock.options(f.key).number):''
     const vehicle=models?'':fleet?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>Artic X54</div></div>`,fleet):''
     const stock=models?`<div class="select-stock">${models}${fleet}</div>`:''
-    const ride=departure?`<div class="departure">${icon('clock')}<span>Next tram <b>${clock(departure.departure)}</b></span>
+    const dayLabel=departure&&Math.floor(departure.departure/86400)!==Math.floor(this.time/86400)
+      ?days[mod(Math.floor(departure.departure/86400),7)]+' ':''
+    const ride=departure?`<div class="departure">${icon('clock')}<span>Next tram <b>${dayLabel}${clock(departure.departure)}</b></span>
       <span>Arrival <b>${clock(departure.run.arrive[route.serviceCount-1]+departure.offset)}</b></span></div>`:''
     const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop or a point on land to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
       `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
@@ -168,7 +171,10 @@ export class Pages{
     }
     lineBar(el('route-bar'),this.finder.directions,current,d=>{
       this.preview=d?.ride?null:d??{overview:true}
-      if(d?.ride&&d.key!==f.key)Object.assign(f,{key:d.key,index:0,point:null})
+      if(d?.ride&&d.key!==f.key){
+        Object.assign(f,{key:d.key,index:0,point:null})
+        if(!free&&!f.real)f.time=serviceTime(d.line,f.time)
+      }
       this.journey()
       el('route-dir').focus({preventScroll:true})
     })

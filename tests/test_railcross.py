@@ -104,3 +104,23 @@ def test_green_pavers_and_asphalt_share_the_same_edge_scans():
         if vertical:
             centre=centre.T
         assert centre[row+1,cols+1].tolist()==expected
+
+
+def test_long_paver_record_retains_grass_at_both_sides_of_crossings_and_skips_kerb():
+    city=junction()
+    rail=Feature('rail',sh.LineString([(-90,0),(90,0)]),{})
+    city.mainline=rail.g
+    city.tracks=Layer([rail])
+    bed=Feature('long',sh.box(-88,-3,88,3),dict(alatyyppi='Ajorata, muu',
+                materiaali='Nurmikivi',material=ROAD,priority=14))
+    city.streets=Layer([bed])
+    city.ways=Layer([*city.ways,
+        Feature('road',sh.LineString([(40,-8),(40,8)]),dict(highway='residential',width='8')),
+        Feature('high',sh.LineString([(60,-8),(60,8)]),dict(highway='cycleway',bridge='yes'))])
+    city.platforms=Layer([Feature('kerb',sh.box(-30,1.35,-4,4),{})])
+    patch,=resolve(city)
+    assert patch.get('material')==GRASS and bed.get('material')==ROAD
+    assert city.counts['split_grass_beds']==1 and city.counts['rail_crossing_strips']==0
+    assert [patch.g.covers(sh.Point(x,0)) for x in (-82,-20,0,10,37,43,60,82)]==[1,1,0,1,0,0,1,1]
+    assert not patch.g.covers(sh.Point(-20,2))
+    assert patch.g.equals(city.grass_beds.by_id[patch.id].g)

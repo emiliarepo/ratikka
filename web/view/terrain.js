@@ -57,12 +57,17 @@ const fragment=`
   float moisture=.0;
   if(id<3.5 || id==14.){
     float m=grain(p*.71+speck*.22);
-    albedo=mix(base*vec3(.69,.78,.62),base*vec3(1.42,1.19,.86),stain);
-    albedo*=mix(.68,1.3,m)*mix(.7,1.28,grain(p*26.));
-    albedo=mix(albedo,albedo*vec3(1.55,.88,.68),autumn);
-    if(id==.0){
-      albedo=mix(albedo,vec3(.41,.364,.31),smoothstep(.42,.79,m+scatter*.15)*.64);
+    // Unclassified verges should read as one surface from the tram.
+    // Avoid metre-wide patches of bare soil and sub-pixel grain at a distance.
+    float turf=grain(p*26.);
+    if(id==0.){
+      albedo=base*mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain);
+      albedo*=1.+(.16*(m-.5)+.28*(turf-.5))*nearBlend;
+    }else{
+      albedo=mix(base*vec3(.77,.84,.71),base*vec3(1.33,1.15,.88),stain);
+      albedo*=mix(.80,1.17,m)*mix(1.,mix(.72,1.26,turf),nearBlend);
     }
+    albedo=mix(albedo,albedo*vec3(1.55,.88,.68),autumn);
     albedo=mix(albedo,vec3(.865,.89,.93)*(.87+patina*.23),snow);
   }else if(id==4.){
     vec2 r=mat2(.81,.586,-.586,.81)*p;

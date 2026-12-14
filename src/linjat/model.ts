@@ -30,3 +30,31 @@ export function matches(d:Direction,query:string):boolean{
     ?t===fold(d.line)||d.stops.some(s=>s.code.slice(1)===t)
     :names.includes(t)||fold(d.line).startsWith(t))
 }
+
+// A search may match just one direction (a boarding code, for example).
+// Preserve the current direction when possible; prefer a playable service
+// when the atlas also contains an unplayable variant with the same number.
+export function lineRows<T extends Direction>(directions:readonly T[],current:T|null,query=''){
+  const grouped=new Map<string,T>()
+  for(const d of directions){
+    if(query&&!matches(d,query))continue
+    const saved=grouped.get(d.line)
+    if(!saved||d.ride&&!saved.ride||d.key===current?.key&&saved.ride===d.ride)grouped.set(d.line,d)
+  }
+  return [...grouped.values()]
+}
+
+export function runningDays(line:string){
+  if(line==='1T'||line==='5T')return 'Sat–Sun'
+  if(line==='1'||line==='5')return 'Mon–Fri'
+  return ''
+}
+
+// Keep the clock time when choosing a variant that needs a different day.
+export function serviceTime(line:string,time:number){
+  const day=Math.floor(time/86400),weekday=((day%7)+7)%7
+  const days=runningDays(line)
+  if(days==='Sat–Sun'&&weekday<5)return time+(5-weekday)*86400
+  if(days==='Mon–Fri'&&weekday>4)return time+(7-weekday)*86400
+  return time
+}
