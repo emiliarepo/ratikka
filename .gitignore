@@ -432,3 +432,6 @@ __pycache__/
 
 /web/view/panels.js
 /tests/panels.test.mjs
+
+/web/landmarks/saari/*.js
+/tests/saari.test.mjs
