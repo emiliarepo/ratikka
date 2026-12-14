@@ -93,9 +93,10 @@ def test_horizon_cold_load_visibility_and_fallback():
     subprocess.run(['node','--input-type=module','-e',"""
       import assert from 'node:assert/strict'
       import {makeHorizon} from './web/view/buildings.js'
+      import {replacements} from './web/landmarks/replacements.js'
       const items=['b740009','b739621','b881279','b881280','ordinary'].map(id=>
         [0,20,'office',[0,0,10,0,10,10,0,10],id,5])
-      const h=makeHorizon({skyline:{'0_0':items}},{u:{}},{})
+      const h=makeHorizon({skyline:{'0_0':items}},{u:{}},{},false,replacements)
       const city={active:new Map()}
       function check(expected){
         h.update(0,0,city.active,1500)
