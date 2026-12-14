@@ -146,3 +146,20 @@ for (const detail of ['high', 'low'] as const)
     }
     car.dispose();
   });
+
+test('each gangway meets both decks without overlapping or leaving a step', () => {
+  const car = createValmet();
+  car.group.updateMatrixWorld(true);
+  for (const section of car.sections) {
+    for (const sign of [-1, 1]) {
+      if (section === car.sections[0] && sign < 0 || section === car.sections[2] && sign > 0) continue;
+      for (const offset of [-0.002, 0.002]) {
+        const eye = section.group.localToWorld(new T.Vector3(0.13, 1, sign * (section.length / 2 - 0.304 + offset)));
+        const hits = new T.Raycaster(eye, new T.Vector3(0, -1, 0), 0, 0.1).intersectObject(car.group);
+        assert.equal(hits.length, 1);
+        close(hits[0].point.y, 0.91);
+      }
+    }
+  }
+  car.dispose();
+});
