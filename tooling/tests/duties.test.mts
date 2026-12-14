@@ -220,3 +220,22 @@ if(existsSync(new URL('paths.rc',dir))){
     assert.equal(other.train.flip,run.next.flip)
   })
 }
+
+test('a calendar variant does not reserve a berth on its day off',()=>{
+  const week='2026-12-14'
+  const routes:Routes={},trips:Record<string,JourneyTimes[]>={}
+  for(const line of ['5','5T'])for(const i of [0,1]){
+    const key=line+'-'+i,start=20000+i*360
+    routes[key]=new Route(key,{line,length:140,first:20,last:120,
+      points:Array.from({length:141},(_,x):Point=>[x,0,0]),speed:Array(141).fill(30),
+      stops:[{s:20,side:1,code:i?'B':'A'},{s:120,side:1,code:i?'A':'B'}]})
+    trips[key]=[{date:line==='5'?week:'2026-12-19',trip_id:key,departures:[start,start+26],arrivals:[start,start+26]}]
+  }
+  const table=new DutyTable(routes,{week,routes:trips},{'5-0':{to:'5-1',reverse:false},'5T-0':{to:'5T-1',reverse:false}})
+  for(const day of [0,5]){
+    const [car]=table.at(day*86400+20100)
+    assert.equal(car.key,day?'5T-1':'5-1')
+    assert.equal(car.doors,1)
+    assert.equal(car.until,260)
+  }
+})

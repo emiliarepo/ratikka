@@ -224,3 +224,19 @@ for(const hz of [15,60]){
     assert.ok(cab.s>28&&cab.s<=30)
   })
 }
+
+for(const hz of [15,60])test('late arrivals use spare dwell once and keep a full door cycle at '+hz+' Hz',()=>{
+  const table=fixture(),run=table.runs[key][0][0]
+  run.depart[1]=run.arrive[1]+36
+  const arrival=run.arrive[1],time=arrival+30
+  const q=new Separation(table,time,[{id:run.uid,offset:0,local:arrival,speed:0}])
+  for(let i=0;i<15*hz;i++){
+    const e=q.at(time+i/hz).find(e=>e.uid===run.uid)
+    assert(e)
+    const elapsed=i/hz
+    if(elapsed<14)assert.equal(e.stop,1)
+    if(elapsed>14.1)assert.ok(e.s>375)
+    if(elapsed>2&&elapsed<10)assert.equal(e.doors,1)
+    if(elapsed>12.5)assert.equal(e.doors,0)
+  }
+})
