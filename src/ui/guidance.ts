@@ -53,7 +53,7 @@ export function journey(g:Session){
     else if(over)warning='Slow to '+limit+' km/h'
     else if(!rest&&at>=0&&speed<2.1)warning='Stop here'
     else if(!rest&&speed>1&&distance<speed*speed/2.34+speed*1.35+6)warning='Brake for stop'
-    else if(rest&&(t.direction??1)<0)status=g.stock==='valmet'?'Reverse shunt':'Rear cab · reverse'
+    else if(rest&&(t.direction??1)<0)status=g.stock!=='x54'?'Reverse shunt':'Rear cab · reverse'
   }else if(board){
     detail=board.parked?'Your tram · '+(g.parked?.number??g.number):g.routes[board.key].line+' · '+g.routes[board.key].destination
   }else if(near&&nearby&&near.stop.code){

@@ -12,6 +12,8 @@ import type {Rider,Position} from '../interior/index.js'
 import {valmetLine,type Stock} from '../core/stock.js'
 import type {Service} from '../tram/index.js'
 import {sectionPoint} from '../valmet/spec.js'
+import {interiorCamera as restaurantCamera} from '../sparakoff/camera.js'
+import {createTram as restaurantCar} from '../sparakoff/index.js'
 import {interiorCamera} from '../valmet/camera.js'
 import {aisle} from '../valmet/interior.js'
 
@@ -37,6 +39,7 @@ export {loadOperatorMark}
 const q=new T.Quaternion(),tmp=new T.Vector3()
 const otherRotation=new T.Quaternion()
 export function aisleCamera(eye:T.Camera,tram:Car,p:Rider){
+  if(tram.stock==='sparakoff')return restaurantCamera(eye,tram,p)
   if(tram.stock==='valmet')return interiorCamera(eye,tram,p)
   const {i,f}=sectionAt(p.z)
   const a=tram.sections[i].group
@@ -55,18 +58,18 @@ export function aisleCamera(eye:T.Camera,tram:Car,p:Rider){
 export function makeCar(route:Route,detail:Service['detail']='high',number=638,stock:Stock='x54'){
   const destination=route.destination
   if(stock==='valmet'&&(!kit||!valmetLine(route.line)))throw Error('Valmet needs a prepared loop service')
-  const tram=stock==='valmet'&&kit?kit.createValmet({line:route.line,destination,number,detail}):createTram({line:route.line,destination,fleetNumber:number,detail})
+  const tram=stock==='sparakoff'?restaurantCar({detail,destination}):stock==='valmet'&&kit?kit.createValmet({line:route.line,destination,number,detail}):createTram({line:route.line,destination,fleetNumber:number,detail})
   const lengths=tram.sections.map(s=>s.length)
   function pose(s:number,state:Train|SessionTraffic,ctx:Frame){
-    const sections=tram.livery==='valmet'?tram.place(route,s):bodySections(route,s,lengths,state.flip)
-    if(tram.livery!=='valmet')for(let i=0;i<sections.length;i++){
+    const sections='place' in tram?tram.place(route,s):bodySections(route,s,lengths,state.flip)
+    if(!('place' in tram))for(let i=0;i<sections.length;i++){
       const p=sections[i],o=tram.sections[i].group
       o.position.set(p.x,p.y,p.z)
       o.rotation.set(p.pitch,p.yaw,0,'YXZ')
     }
     const direction='direction' in state?state.direction:1
     const next=route.stops[route.next(s,direction)]
-    const contact=tram.livery==='valmet'?sectionPoint(sections[0],0,tram.spec.collector.z):sections[Math.floor(sections.length/2)]
+    const contact='place' in tram?sectionPoint(sections[0],0,tram.spec.collector.z):sections[Math.floor(sections.length/2)]
     tram.update({...state,night:ctx.night,reverse:(direction===-1)!==!!state.flip,
       doorSide:state.flip?-state.doorSide:state.doorSide,line:route.line,destination:route.destination,time:ctx.time,
       weather:ctx.weather,clock:ctx.clock,limit:route.pose(s).limit,
@@ -78,6 +81,11 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
   return {...tram,stock,pose,get route(){return route},setRoute(next:Route){route=next}}
 }
 export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false,lift=0){
+  if(tram.livery==='sparakoff'){
+    if(view==='cab')return tram.cabView(eye,look)
+    if(view==='aisle')return restaurantCamera(eye,tram,aisle(0,Math.PI),-1,look)
+    if(view==='saloon')return restaurantCamera(eye,tram,null,seatIndex,look)
+  }
   if(tram.livery==='valmet'){
     if(view==='cab')return tram.cabView(eye,look)
     if(view==='aisle')return interiorCamera(eye,tram,aisle(0,Math.PI),-1,look)
@@ -132,6 +140,7 @@ export class Fleet{
     this.group.add(this.player.group)
   }
   addPassengers(tram:Car,selected?:number|null){
+    if(tram.stock==='sparakoff')return
     const people=this.passengers
     const n=tram.seats.length,seed=tram.fleetNumber*101
     for(let i=0;i<n;++i){
@@ -165,7 +174,7 @@ export class Fleet{
       if(dist>753*753)continue
       // Only the specific duty we just left owns the player's car.
       // Other Valmets on the same platform need independent articulated bodies.
-      if(entry.stock==='valmet'&&game.ownsParkedCar(entry)){
+      if((entry.stock==='valmet'||entry.stock==='sparakoff')&&game.ownsParkedCar(entry)){
         const train=this.player
         train.setRoute(route)
         train.group.visible=true

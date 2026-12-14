@@ -53,7 +53,7 @@ export function vehicles(directions:readonly FinderDirection[],g:Pick<Session,"t
     const route=g.routes[entry.key],{x,z}=route.pose(entry.s)
     const stop=dir.stops[entry.stop>=0?entry.stop:route.next(entry.s)]
     const number=entry.number??numberFor(entry)
-    const stock=entry.stock==='valmet'?'valmet':'artic'
+    const stock=entry.stock==='sparakoff'?'SpåraKOFF':entry.stock==='valmet'?'valmet':'artic'
     out.push({dir,entry,x,z,number,stop,alias:fold('tram '+stock+' '+number+' '+stop.alias)})
   }
   return out
@@ -115,6 +115,6 @@ export function rideOptions(g:Pick<Session,"traffic"|"table"|"clock"|"meters"|"s
     t.run.uid===entry.run.uid&&t.offset===entry.offset&&t.uid===entry.uid)
   if(!live||live.parked||g.table.byId.get(live.run.uid)!==live.run)return null
   return {mode:'ride',key:live.key,time:g.clock,s:live.s,rideId:live.run.uid,
-    ...(live.stock==='valmet'?{stock:live.stock,number:live.number}:{}),
+    ...(live.stock==='valmet'||live.stock==='sparakoff'?{stock:live.stock,number:live.number}:{}),
     offset:live.offset,meters:g.meters,seat:g.seat}
 }

@@ -1,6 +1,7 @@
 import type {Routes} from '../core/route.js'
 import type {Turns} from '../core/duties.js'
-import {shortPlatforms,supportsValmet,valmetNumber,type Stock} from '../core/stock.js'
+import {shortPlatforms,supportsValmet,valmetNumber,type Stock as Model} from '../core/stock.js'
+type Stock=Exclude<Model,'sparakoff'>
 import {icon} from './art.js'
 
 const labels:Record<Stock,string>={x54:'Artic X54',valmet:'Valmet MLNRV II'}

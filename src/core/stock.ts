@@ -1,26 +1,24 @@
+import {shortPlatforms} from './compact.js'
 import type {Routes} from './route.js'
 import type {Turns} from './duties.js'
 import * as standard from '../interior/index.js'
 import * as layout from '../interior/layout.js'
 import * as valmet from '../valmet/interior.js'
+import * as restaurant from '../sparakoff/interior.js'
 
-export type Stock = 'x54'|'valmet'
+export {shortPlatforms}
+export type Stock = 'x54'|'valmet'|'sparakoff'
 export const valmetNumber=(n:number)=>Number.isInteger(n)&&n>=71&&n<=112
 const artic={...standard,...layout}
-export const interior=(stock?:Stock)=>stock==='valmet'?valmet:artic
+export const interior=(stock?:Stock)=>stock==='sparakoff'?restaurant:stock==='valmet'?valmet:artic
 
 // A through car must fit every boarding island on its duty, including
 // the shared western berths and the non-revenue curve at Kuusitie.
-const compact=new Set(['1','1T','2','3','4','5','5T','6','7','8','9','10'])
 const through=[
   ['2-0','2-1','3-0','3-1'],
   ['7-0','7-1','9-0','9-1'],
   ['5T-0','5T-1','1T-0','1T-1']
 ]
-export function shortPlatforms(line:string|undefined){
-  return line!==undefined&&compact.has(line)
-}
-
 export function valmetLine(line:string|undefined):boolean{
   return line==='13'||line==='11'||shortPlatforms(line)
 }

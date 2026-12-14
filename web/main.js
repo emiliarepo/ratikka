@@ -345,7 +345,7 @@ class Player{
       }else if(g.train.reverse()){
         this.input.clear()
         s.lens.choose(g,'cab')
-        tell(g.stock==='valmet'?(g.train.direction<0?'Reverse shunt':'Forward'):
+        tell(g.stock!=='x54'?(g.train.direction<0?'Reverse shunt':'Forward'):
           g.train.direction<0?'Rear cab · reverse':'Front cab · forward')
       }else tell('Stop and close the doors to change direction.')
     }else if(a==='bell'&&g.mode==='drive'){this.score.soften(2.9);s.sound.bell();g.lastBellTime=s.ctx.time}
