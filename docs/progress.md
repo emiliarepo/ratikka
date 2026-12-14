@@ -82,6 +82,8 @@ The shared build now carries five lines in both directions. The normal data fetc
 
 Replaced six generic or distant façades with Helsinki Cathedral, Kallio Church, Stockmann, Eira Hospital, Olympia Terminal and the Old Market Hall. Added the stepped quay and forecourt, Pasila deck joins, Kallio street cuts, compact boarding furniture and support beneath sloping blocks. [Scenery coverage](roadmap.md#regular-routes-and-scenery) records the remaining lighter streets. Shoulder slopes, some short kerb ends, route traffic and physical phone performance need further review.
 
+A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservations and their crossings, adds the mapped street and platform edges, and grades the transfer path. A 14-cell partial bake passed walking checks on all six islands. The wider grid reproduced the same street details.
+
 ## 14 December 2026 · Doors and crowds
 
 [Passenger exchange](virta.md) now uses the active car's door positions, step heights and platform side. The boarding area clears before passengers enter. Street, vehicle and station crowds also share a reversible costume setting for the current page. Ordinary clothing is the default.
