@@ -98,6 +98,26 @@ def _zebra(ways, road, width):
     return sh.union_all(stripes(sh.LineString([a,b]), across, along, footprint))
 
 
+def _cycle(ways):
+    """One cycle ribbon on the slab and the landward bank, including the exit."""
+    segments = [ways[key].g for key in ('w86573676','w86573674','w86573687','w26692568')]
+    path = sh.line_merge(sh.union_all(segments))
+    if path.geom_type != 'LineString':
+        raise ValueError('Check the Olympiaranta cycleway joins')
+    window = area([(-150,0),(-87,0),(121,-26),(121,0),(72,41),(-43,49),(-150,36)])
+    return path.buffer(1.37,quad_segs=4).intersection(window)
+
+
+def _ties(ways):
+    lane = _cycle(ways)
+    # Continue the paving to the first full-width joints. This is above
+    # the quay, and ends short of the platform and both tram tracks.
+    walkway = area([(-131,18.3),(-108,22.4),(-104,23.8),(-86,31.5),(-82,38),
+                    (-85,39.6),(-106,31.4),(-131,23.65)])
+    return [Feature(COURT+'-tie',walkway,dict(material=PAVE,priority=36)),
+            Feature(COURT+'-cycling',lane,dict(material=CYCLE,priority=37))]
+
+
 def _structures(ways):
     # The apron mesh samples a square around the doors. Continue its plane
     # inside M1, where the model's own wall ring closes the vestibule.
@@ -111,7 +131,7 @@ def _structures(ways):
                            ('w327321390', 'w327321385', 'w1585895307')])
     exit_lane = ways['w31243936'].g.buffer(3.15, quad_segs=3)
     parking = sh.Polygon(ways['w31243938'].g)
-    cycle = ways['w86573676'].g.buffer(1.37, quad_segs=2)
+    cycle = _cycle(ways)
     walk = area([(-58, 5), (45, 5), (53, 10), (60, 21), (55, 24),
                  (45, 10.1), (-56, 10.1)])
     # The terrain zebra is below the deck. Carry the crossing bars in
@@ -123,9 +143,10 @@ def _structures(ways):
         (PAVE, 'n1006156557', _zebra(ways, 'w31243936', 3.15).intersection(exit_lane)),
         (PAVE, 'w31243938-lines', sh.union_all(parking_lines).intersection(parking)),
         (STONE, 'w28588837', walk),
+        (CYCLE, 'w86573676', cycle),
         (SETT, 'w86573682', ways['w86573682'].g.buffer(1.04, quad_segs=2)),
         (ROAD, 'w327321390', pickup), (ROAD, 'w31243936', exit_lane),
-        (ROAD, 'w31243938', parking), (CYCLE, 'w86573676', cycle),
+        (ROAD, 'w31243938', parking),
     ], guards)
     # Two millimetres of overlap at both shared edges covers independent
     # RC triangle rounding at cuts along different axes.
@@ -136,7 +157,7 @@ def _structures(ways):
     # the truck lane into the portal. Tie it into the road below the flight.
     curb = [D, *RETURN]
     path = area([*EAST[::-1], E, *curb, (114, -9), (76, 24.3), (65.29, 23.5)])
-    lane = ways['w26692568'].g.buffer(1.55, quad_segs=2)
+    lane = cycle
     cycleway = _span('w128397984', path, middle, [
         (CYCLE, 'w26692568', lane), (ROAD, 'w80326996', ways['w80326996'].g.buffer(3.45)),
     ], line(curb))
@@ -242,5 +263,5 @@ def prepare(city):
     for key in (*KEYS, 'w155133654', 'w128604557', 'w1109235195', 'w128398077'):
         lane = ways[key].g.buffer(2.85, quad_segs=3).intersection(floor)
         additions.append(Feature(key+'-quay', lane, dict(material=ROAD, priority=23)))
-    city.surfaces = Layer([*city.surfaces, *additions])
+    city.surfaces = Layer([*city.surfaces, *additions, *_ties(ways)])
     city.counts['surfaces'] = len(city.surfaces)

@@ -20,7 +20,8 @@ def services():
 @pytest.fixture(scope='module')
 def circuit(services):
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(rail, 'correct', arabia.correct)
+        if not rail.FULL:
+            patch.setattr(rail, 'correct', arabia.correct)
         routes = arabia.routes(services)
     for r in routes.values():
         r.h = np.zeros_like(r.station)
@@ -103,6 +104,15 @@ def test_crossing_meshes(circuit, monkeypatch):
     city = SimpleNamespace(land=land, routes=list(circuit.values()), ways=ways,
                            crossings=Layer([hame]), streets=Layer([]),
                            shore=SimpleNamespace(by_way={}), vallila_blocks=[])
+    # Fit the synthetic zero-height tracks to the survey controls before
+    # checking the physical deck. Preserve the independent door fixture.
+    import copy
+    city.routes = [copy.copy(r) for r in city.routes]
+    for r in city.routes:
+        r.h = np.zeros_like(r.station)
+        for s, x, z, radius, elevation, slope, key in arabia.CONTROLS[r.key]:
+            if key=='w203860681':
+                r.h[:] = elevation+slope*(r.station-s)
     arabia.prepare(city)
     for key in ('w203860681', 'w203856080'):
         deck = city.crossings.by_id[key]

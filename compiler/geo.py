@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / '.local/sources'
 # A subset build uses the same geographic IDs. Keep this explicit so that
 # a partially downloaded northern cache cannot silently change the world.
-LINES = tuple(os.environ.get('RATIKKA_LINES', '12,13,11,2,3').split(','))
 CENTRAL = ('12','13','11','2','3','5','7','9','1','1T','5T','4','10','6','8')
+LINES = tuple(os.environ.get('RATIKKA_LINES', ','.join(CENTRAL)).split(','))
 FULL = LINES == CENTRAL
 if not FULL and LINES not in (('12',), ('12','13'), ('12','13','11'), ('12','13','11','2','3')):
     raise ValueError('Use the central service set or the ordered prefix through 12, 13, 11 or 3')

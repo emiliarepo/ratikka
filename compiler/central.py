@@ -34,6 +34,16 @@ def register(bridges, routes):
     base = {r.key:r for r in routes}
     seiska.register(bridges, base, base)
     etelataso.register(bridges, base, base)
+    # Line 6 uses the same physical pair of tracks as line 3 at Pitkäsilta.
+    bridge = next(b for b in bridges if b['way'] == 'w34140075')
+    for direction, prefix in enumerate(('s', 'r')):
+        route = base[f'6-{direction}']
+        ends = [bridge[prefix+str(i)] for i in range(2)]
+        anchor = base[f'12-{direction}'].pose(ends)[:, [0,2]]
+        d, station, _ = project_rail(route, anchor)
+        if max(d) > .1 or abs((station[1]-station[0])-(ends[1]-ends[0])) > .1:
+            raise ValueError(f'Recheck Pitkäsilta on {route.key}')
+        bridge['ranges'][route.key] = station.round(4).tolist()
 
 
 def separated(a, b, x, z):

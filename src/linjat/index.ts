@@ -1,6 +1,6 @@
 import {icon} from '../ui/glyphs.js'
 import {colour} from '../kartta/palette.js'
-import {lineRows,runningDays,reverse,atPlatform,type Direction} from './model.js'
+import {lineRows,runningDays,isBeta,reverse,atPlatform,type Direction} from './model.js'
 
 function button(label:string,action?:()=>void){
   const b=document.createElement('button')
@@ -8,6 +8,13 @@ function button(label:string,action?:()=>void){
   b.textContent=label
   if(action)b.onclick=action
   return b
+}
+
+function addBeta(label:HTMLElement){
+  const badge=document.createElement('span')
+  badge.className='line-beta'
+  badge.textContent='Beta'
+  label.append(' ',badge)
 }
 
 function disc(line:string){
@@ -63,6 +70,7 @@ function directory<T extends Direction>(directions:readonly T[],current:T|null,c
     const days=runningDays(d.line)
     names.textContent=platform?d.destination:d.stops[0].name+' – '+d.destination
     small.textContent=platform?'From '+d.stops[0].name:days
+    if(isBeta(d))addBeta(names)
     if(small.textContent)names.append(small)
     row.append(disc(d.line),names)
     if(d.key===current?.key)row.insertAdjacentHTML('beforeend',icon('check'))
@@ -131,6 +139,7 @@ export function lineBar<T extends Direction>(root:HTMLElement,directions:readonl
   const days=current&&runningDays(current.line)
   small.textContent=current?(current.ride?'From ':'Map only · ')+current.stops[0].name+(days?' · '+days:''):'City map'
   strong.textContent=current?'→ '+current.destination:'Whole network'
+  if(current&&isBeta(current))addBeta(small)
   sign.append(small,strong)
   if(current)field.append(disc(current.line))
   field.setAttribute('aria-label',current?'Choose a line. Line '+current.line+' from '+current.stops[0].name+' to '+current.destination:'Choose a line. Whole network')

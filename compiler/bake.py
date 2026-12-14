@@ -36,6 +36,8 @@ def hsl(city):
     gtfs = read(CACHE/'hsl/schedule.json')
     tracks = {}
     for key,route in network['routes'].items():
+        if str(route['line']) == '15':
+            continue
         points = LineString(xz(route['points'])).simplify(2.)
         stops = [[s['code'],s['name'],*xz([s['x'],s['y']]).round(2),s.get('name_sv')] for s in route['stops']]
         tracks[key]=dict(line=route['line'],shape=np.asarray(points.coords).round(1).tolist(),
@@ -43,7 +45,8 @@ def hsl(city):
     pack(OUT/'network.rc',dict(version=VERSION,routes=tracks,week=gtfs['week']))
     schedules = {r.key:gtfs['routes'][r.key] for r in city.routes}
     pack(OUT/'timetable.rc',dict(version=VERSION,week=gtfs['week'],routes=schedules))
-    pack(OUT/'service.rc',dict(version=VERSION,**gtfs))
+    directory = {key:trips for key,trips in gtfs['routes'].items() if key in tracks}
+    pack(OUT/'service.rc',dict(gtfs,version=VERSION,routes=directory))
     return dict(feed=gtfs['feed'],week=gtfs['week'],runs=sum(map(len,schedules.values())))
 
 
@@ -215,12 +218,13 @@ def build(limit=None):
     service=hsl(city)
     city.counts['runs']=service['runs']
     from .catenary import supports
-    rails=local_lines(city)
+    shared = sharing.compile_routes(city.routes)
+    rails=local_lines(city,shared)
     from .turns import terminal_paths
     poles=supports(city,rails)
     info('Adjusted supports',poles)
     stations=[f.p for f in city.platforms]
-    paths=dict(version=VERSION,yard=station,rata=city.rata,pasila=city.pasila,sharing=sharing.compile_routes(city.routes),
+    paths=dict(version=VERSION,yard=station,rata=city.rata,pasila=city.pasila,sharing=shared,
                              routes={r.key:r.export()for r in city.routes},
                              bridges=city.land.bridges,platforms=stations,supports=poles,turns=north.turns(terminal_paths(rails)),kaisa=kaisa.structures(),
                              crossings=[f.p for f in city.crossings])

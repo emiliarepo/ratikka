@@ -227,6 +227,11 @@ def _span(city, key, name, ids, direction, ya, yb, rise, depth):
     a, u, n, length = frame(poly, direction)
     axis = [*a, *u, length, ya, yb, rise]
     if key == 'w203860681':
+        # The surveyed edges cross the abutments on a skew. Carry the
+        # wearing course over the bank triangles, without moving the lower
+        # road, walls or the surveyed gradient between bearings.
+        from shapely.affinity import translate
+        poly = sh.union_all([poly,translate(poly,*(2.5*u)),translate(poly,*(-2.5*u))])
         # Reserve the tram strip before the municipal carriageway polygons.
         strips = lanes(poly, Layer([]), members[:2])
         rest = strips.pop()[2]

@@ -1,6 +1,6 @@
 # RATIKKA
 
-Follow **lines 2 and 3** through the centre in a classic Valmet, cross the bay from Koirasaaret to Pasila on **line 11**, drive **line 12** between Railway Square and Yliskylä, or take **line 13** from Nihti through Kalasatama to Pasila. All three run in both directions. Choose between the classic Valmet and the Artic on lines 11 and 13. Board a scheduled tram, change seats, explore the city on foot or fly above the tracks. This independent simulator shares a game and an offline city between a WebGL 2 browser and the Mac app. The atlas also shows services beyond the playable area.
+Drive Helsinki tram lines **1–13**, take a seat as a passenger, or explore the city on foot. Lines **1, 4–10, 1T and 5T** are in beta. The line selector switches between the weekend and weekday service days. Choose a direction with the swap button. Lines 11 and 13 offer both the classic Valmet and the Artic.
 
 ## Play
 

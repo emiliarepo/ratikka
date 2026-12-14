@@ -53,3 +53,12 @@ test('variant selection keeps the requested hour and respects the service days',
   }
   assert.equal(serviceTime('11',123),123)
 })
+
+import {isBeta} from '../web/linjat/model.js'
+test('Beta belongs to a playable expansion and its weekend pattern only',()=>{
+  for(const line of ['1','1T','4','5','5T','6','7','8','9','10']){
+    assert.ok(isBeta({line,ride:true}))
+    assert.equal(isBeta({line,ride:false}),false)
+  }
+  for(const line of ['2','3','11','12','13','H','N','15'])assert.equal(isBeta({line,ride:true}),false)
+})

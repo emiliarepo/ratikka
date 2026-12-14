@@ -271,9 +271,10 @@ def prepare(city):
         if not poly.is_valid or any(r.line.intersection(poly).length < 8 for r in rails):
             raise ValueError(f'Check crossing {key}')
         direction = np.subtract(*np.array(rails[0].line.intersection(poly).coords)[[-1, 0]])
-        if not tunnel:
-            u = direction/np.linalg.norm(direction)
-            poly = sh.union_all([poly, translate(poly, *(3*u)), translate(poly, *(-3*u))])
+        # Continue over the one-metre terrain triangles behind the retaining
+        # walls. The lower footpaths keep their surveyed cross section.
+        u = direction/np.linalg.norm(direction)
+        poly = sh.union_all([poly, translate(poly, *(3*u)), translate(poly, *(-3*u))])
         a, u, n, length = frame(poly, direction)
         axis, sample = kanava._surface(rails, a, u, n, length)
         deck = span(key, name, poly, axis, depth, lanes(poly, city.streets, members),

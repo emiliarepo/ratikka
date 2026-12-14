@@ -124,7 +124,9 @@ def test_seven(monkeypatch):
     with (ROOT/'osm/features.jsonl').open() as stream:
         ways = Layer(Feature(k, sh.LineString(xz(c)), p) for k, p, c in map(json.loads, stream)
                      if k in ('w1115650137', 'w1115650138'))
-    base = rail.alignments(height, ways)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rail,'FULL',False)  # This control uses the smaller Etelä DEM.
+        base = rail.alignments(height, ways)
     # Exercise the controls independently of which optional services are enabled.
     weights = []
     for r in rails:
