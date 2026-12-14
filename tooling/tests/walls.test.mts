@@ -4,19 +4,19 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Ground,hydrate,localSurface} from '../web/core/spatial.js'
 import {stepWalker} from '../web/core/stride.js'
-import {radius} from '../web/core/walls.js'
+import {radius,type Polygon} from '../web/core/walls.js'
 
-const box=(x,z,u,v)=>[[x,z],[u,z],[u,v],[x,v]]
-function street(...polys){
+const box=(x:number,z:number,u:number,v:number):Polygon[number]=>[[x,z],[u,z],[u,v],[x,v]]
+function street(...polys:Polygon[]){
   const g=new Ground({cells:['0_0','1_0'],materials:['pavement','ballast'],sea:0},{bridges:[],platforms:[]})
   for(const i of [0,1]){
-    g.tiles.set(i+'_0',{x:i*192,z:0,key:i+'_0',factor:1,dim:194,
+    g.tiles.set(i+'_0',{version:1,i,k:0,x:i*192,z:0,key:i+'_0',factor:1,dim:194,plants:[],props:[],buildings:[],edgePixels:null,
       h:new Int16Array(193**2).fill(200),ground:new Uint8Array(194**2),
       blocked:new Uint8Array(4657),walls:polys.map((poly,j)=>['b'+j,poly])})
   }
   return g
 }
-const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' vs '+b)
+const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-5,a+' vs '+b)
 
 test('a single destination tile protects cross-cell facades, courtyards and spawn clearance',()=>{
   const g=street([box(185,8,207,24),box(193,12,204,21)])
@@ -26,7 +26,9 @@ test('a single destination tile protects cross-cell facades, courtyards and spaw
   assert.equal(g.surface(194,14).blocked,false)
   const p=g.spawn(195,10)
   assert.ok(p&&!g.surface(p.x,p.z).blocked)
-  g.tiles.get('1_0').ground.fill(1)
+  const tile=g.tiles.get('1_0')
+  assert.ok(tile)
+  tile.ground.fill(1)
   assert.equal(g.spawn(194,14,1),null)
 })
 
@@ -60,7 +62,7 @@ test('open passage, elevated deck, and blocked railing keep separate occupancy',
   const g=street([box(5,5,20,10)],[box(5,11,20,20)])
   const p=g.surface(3,10.5)
   assert.ok(g.move(p,20,0))
-  g.levels.at=(x,z)=>({x,z,y:9,blocked:x>18,kind:'walk',object:{}})
+  g.levels.at=(x,z)=>({x,z,y:9,blocked:x>18,kind:'walk',left:1,right:1,s:0,lateral:0,source:'deck',object:{way:'deck',kind:'walk',a:0,b:1,left:1,right:1,points:[]}})
   const q=g.surface(3,8)
   assert.ok(g.move(q,14,0))
   assert.equal(g.move(q,2,0),false)
@@ -69,12 +71,14 @@ test('open passage, elevated deck, and blocked railing keep separate occupancy',
 const dir=new URL('../web/city/',import.meta.url)
 const path=new URL('tiles/0_0.rc',dir)
 test('Aleksanterinkatu 36b running turn against the actual drawn facade',{skip:!existsSync(path)},t=>{
-  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(path))))
+  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(path)).toString()))
   if(!tile.walls)return t.skip('Rebake RC tiles with wall outlines')
-  const g=new Ground(JSON.parse(readFileSync(new URL('city.json',dir))),{bridges:[],platforms:[]})
+  const g=new Ground(JSON.parse(readFileSync(new URL('city.json',dir),'utf8')),{bridges:[],platforms:[]})
   g.tiles.set(tile.key,tile)
-  const tri=tile.buildings.find(b=>b.id==='b741307').tri
-  const gap=(x,z)=>-.04933661*(x-141.225)-.99878221*(z-109.385)
+  const building=tile.buildings.find(b=>b.id==='b741307')
+  assert.ok(building)
+  const tri=building.tri
+  const gap=(x:number,z:number)=>-.04933661*(x-141.225)-.99878221*(z-109.385)
   let faces=0
   for(let i=0;i<tri.length;i+=9){
     if([0,3,6].every(j=>Math.abs(gap(96+tri[i+j]/100,96+tri[i+j+2]/100))<.01))faces++
@@ -87,7 +91,7 @@ test('Aleksanterinkatu 36b running turn against the actual drawn facade',{skip:!
     const velocity={x:0,z:0}
     let closest=Infinity
     for(let i=0;i<2.2*hz;i++){
-      stepWalker(p,velocity,{forward:1,run:true,turn:i/hz>.7?turn*1.08:0},1/hz,g)
+      stepWalker<typeof p>(p,velocity,{forward:1,run:true,turn:i/hz>.7?turn*1.08:0},1/hz,g)
       closest=Math.min(closest,gap(p.x,p.z))
     }
     close(closest,radius)
@@ -96,9 +100,9 @@ test('Aleksanterinkatu 36b running turn against the actual drawn facade',{skip:!
 })
 
 test('Ympyrätalo has two open arcades but a solid core and shopfronts',{skip:!existsSync(path)},t=>{
-  const g=new Ground(JSON.parse(readFileSync(new URL('city.json',dir))),{bridges:[],platforms:[]})
+  const g=new Ground(JSON.parse(readFileSync(new URL('city.json',dir),'utf8')),{bridges:[],platforms:[]})
   for(const key of ['0_-7','0_-6','1_-7','1_-6']){
-    const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL('tiles/'+key+'.rc',dir)))))
+    const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL('tiles/'+key+'.rc',dir))).toString()))
     if(!tile.walls)return t.skip('Rebake RC tiles with wall outlines')
     g.tiles.set(key,tile)
   }

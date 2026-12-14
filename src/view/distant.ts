@@ -3,7 +3,7 @@ import {bytes,SIZE} from '../core/spatial.js'
 import {packSurface} from './packed.js'
 import type {Sky} from './weather.js'
 
-type WeatherUniforms=Pick<Sky,'u'>
+type WeatherUniforms={u:Pick<Sky['u'],'skyMid'|'night'|'snow'>}
 type Proxy='paanu'|'pier'
 type Mesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
 export type BuildingColour=readonly [wall:string|number|null,wallConfidence:number,roof:string|number|null,roofConfidence:number]

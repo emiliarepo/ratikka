@@ -6,9 +6,9 @@ import {hydrate} from '../web/core/spatial.js'
 import {roofFinish,sheet,enclosure,setback} from '../web/view/roof.js'
 import {buildingKit} from '../web/view/buildings.js'
 
-const wall=(y,h,w,coverage=1)=>({lo:0,hi:w,bottom:y,top:y+h,area:w*h*coverage})
+const wall=(y:number,h:number,w:number,coverage=1)=>({lo:0,hi:w,bottom:y,top:y+h,area:w*h*coverage})
 test('roof strips and plant casings get a solid finish, real upper storeys keep their windows',()=>{
-  const finish=p=>roofFinish(p,2,30,3.8)
+  const finish=(p:Parameters<typeof roofFinish>[0])=>roofFinish(p,2,30,3.8)
   assert.equal(finish(wall(27,1.51,23.9,.5)),sheet)
   assert.equal(finish(wall(26,3.41,3.41)),enclosure)
   assert.equal(finish(wall(24,5.55,20,.5)),sheet)
@@ -19,17 +19,20 @@ test('roof strips and plant casings get a solid finish, real upper storeys keep 
   assert.equal(roofFinish(wall(3,1,3),0,4,3),0)
 })
 
-function build(b){
-  const k=buildingKit({u:{}})
+function build(b:unknown){
+  const k=buildingKit({})
   const m=k.build({x:-96,z:-96,buildings:[b]},new Set())
+  assert.ok(m)
   const {houseInfo,fieldInfo,position,normal}=m.geometry.attributes
-  m.userData.dispose()
+  const cleanup:unknown=m.userData.dispose
+  assert.equal(typeof cleanup,'function')
+  if(typeof cleanup==='function')cleanup()
   k.plaster.dispose()
   return {houseInfo,fieldInfo,position,normal}
 }
 
 test('split attic diagonals get one complete band, ground bays do not become sheet metal',()=>{
-  const rect=(low,high,x,z)=>[x,low,z,x+1200,low,z,x+1200,high,z,
+  const rect=(low:number,high:number,x:number,z:number)=>[x,low,z,x+1200,low,z,x+1200,high,z,
     x,low,z,x+1200,high,z,x,high,z]
   const b={id:'test',ratu:1,base:0,top:25,floors:7,kind:'office',seed:42,mesh:true,
     tri:new Int16Array([...rect(0,2000,0,0),...rect(2100,2440,0,100),...rect(2440,2500,0,200)])}
@@ -46,8 +49,8 @@ test('surveyed Mikonkatu 11 and Yliopistonkatu 7 retain façades below the roof'
   skip:!existsSync(new URL('-1_-1.rc',dir))
 },t=>{
   const blocks=['-1_-1','0_-1'].flatMap(key=>hydrate(JSON.parse(gunzipSync(
-    readFileSync(new URL(key+'.rc',dir))))).buildings)
-  for(const [id,lower,upper] of [['b744152',27.19,30.70],['b741129',31,32.7]]){
+    readFileSync(new URL(key+'.rc',dir))).toString())).buildings)
+  for(const [id,lower,upper] of [['b744152',27.19,30.70],['b741129',31,32.7]] as const){
     const b=blocks.find(b=>b.id===id)
     if(!b)return t.skip('No matching survey')
     const {position:p,houseInfo:h,normal:n}=build(b)

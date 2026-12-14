@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Mesh} from 'three'
-import {distantCity} from '../web/view/distant.js'
+import {Color,Group,Mesh} from 'three'
+import {distantCity,type HorizonData} from '../web/view/distant.js'
 
-const block=id=>[0,20,'office',[0,0,10,0,10,10,0,10],id,5]
-const build=(data,flora,stream)=>distantCity(data,{u:{}},flora,()=>0x847378,()=>0x3c8475,stream)
+const block=(id:string):HorizonData['skyline'][string][number]=>[0,20,'office',[0,0,10,0,10,10,0,10],id,5]
+const build=(data:HorizonData,flora:Parameters<typeof distantCity>[2],stream:boolean)=>distantCity(data,{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},flora,()=>0x847378,()=>0x3c8475,stream)
 
 test('distant neighbourhoods retain the same tree and building draw boundary across jumps',()=>{
   let canopies=0,disposed=0
-  const flora={makeTile(items,lod){
+  const flora={makeTile(items:Parameters<Parameters<typeof distantCity>[2]['makeTile']>[0],lod:number){
     assert.equal(items.length,1)
     assert.equal(lod,2)
     const group=new Group()
@@ -21,9 +21,10 @@ test('distant neighbourhoods retain the same tree and building draw boundary acr
   const data={skyline:{'0_0':[block('town')],'20_0':[block('park')]},crowns:{'0_0':tree,'20_0':tree}}
   const h=build(data,flora,true),active=new Map()
   assert.equal(h.root.children.length,0)
-  function shift(dx){h.update(96+dx,96,active,1450,true)}
+  function shift(dx:number){h.update(96+dx,96,active,1450,true)}
   shift(1470)
   const first=h.root.children[0]
+  assert.ok(first instanceof Mesh)
   assert.equal(first.visible,false)
   first.geometry.addEventListener('dispose',()=>disposed++)
   shift(1449)
@@ -41,12 +42,14 @@ test('distant neighbourhoods retain the same tree and building draw boundary acr
   shift(0)
   assert.equal(canopies,1)
   assert.notEqual(h.root.children[0],first)
-  assert.deepEqual(h.root.children[0].geometry.attributes.position.array,first.geometry.attributes.position.array)
+  const reloaded=h.root.children[0]
+  assert.ok(reloaded instanceof Mesh)
+  assert.deepEqual(reloaded.geometry.attributes.position.array,first.geometry.attributes.position.array)
 })
 
 test('landmark fallbacks follow the active model after repeated releases',()=>{
   const data={skyline:{'0_0':[block('b881279'),block('b831889'),block('home')]}}
-  const h=build(data,{},true),city={active:new Map()}
+  const h=build(data,{makeTile(){throw Error('No canopy is expected in this fixture')}},true),city={active:new Map()}
   for(let i=0;i<3;i++){
     h.update(0,0,city.active,1450)
     h.syncModels(city)

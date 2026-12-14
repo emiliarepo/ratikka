@@ -3,15 +3,16 @@ import {existsSync, readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {Ground, hydrate, localSurface, cellKey} from '../web/core/spatial.js'
+import {list,record,finite} from '../web/core/rc.js'
 import {section} from '../web/bridges/index.js'
 import {createSompa} from '../web/sompa/index.js'
 
 const dir=new URL('../web/city/',import.meta.url)
-const rc=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))))
+const rc=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))).toString())
 const paths=existsSync(new URL('paths.rc',dir))&&rc('paths')
-const skip=!paths?.routes?.['13-0']
+const skip=!(record(paths)&&record(paths.routes)&&paths.routes['13-0'])
 function district(){
-  const ground=new Ground(JSON.parse(readFileSync(new URL('city.json',dir))),paths,section)
+  const ground=new Ground(JSON.parse(readFileSync(new URL('city.json',dir),'utf8')),paths,section)
   for(const name of ['7_-5','7_-6','8_-5','8_-6','9_-6','9_-7','9_-8','9_-9','10_-9']){
     const tile=hydrate(rc('tiles/'+name))
     ground.tiles.set(tile.key,tile)
@@ -35,7 +36,9 @@ test('Aallonhalkoja passage, both landings and Junonkadun silta on foot',{skip},
       for(let j=0;j<n;j++){
         assert.ok(ground.move(p,(u-x)*step,(v-z)*step),id+' at '+j+'/'+n)
         if(id===1285960458){
-          const sample=localSurface(ground.tiles.get(cellKey(p.x,p.z)),p.x,p.z)
+          const tile=ground.tiles.get(cellKey(p.x,p.z))
+          assert.ok(tile)
+          const sample=localSurface(tile,p.x,p.z)
           assert.ok(!sample.blocked&&sample.id===10&&sample.y<7)
         }else assert.ok(p.y>3&&p.y<4)
       }
@@ -54,7 +57,12 @@ test('temporary site pieces have solid walls and finite decoration',{skip},()=>{
       assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
       mesh.userData.dispose()
     }
-    for(const [kind,id,x,y,z] of tile.sompa||[]){
+    const sites=tile.sompa??[]
+    assert.ok(list(sites))
+    for(const site of sites){
+      assert.ok(list(site))
+      const [kind,id,x,y,z]=site
+      assert.ok(typeof kind==='string'&&typeof id==='string'&&finite(x)&&finite(y)&&finite(z))
       assert.ok(!ids.has(id))
       ids.add(id)
       if(kind==='crane')cranes++
@@ -62,9 +70,15 @@ test('temporary site pieces have solid walls and finite decoration',{skip},()=>{
       assert.ok(p.blocked&&Math.abs(p.y-y)<.2,id)
     }
     for(const b of tile.buildings){
-      for(const row of b.sompa?.fronts||[])for(const s of row.shops){
-        assert.ok(!shops.has(s.id),s.id)
-        shops.add(s.id)
+      if(b.sompa===undefined)continue
+      assert.ok(record(b.sompa)&&list(b.sompa.fronts))
+      for(const row of b.sompa.fronts){
+        assert.ok(record(row)&&list(row.shops))
+        for(const shop of row.shops){
+          assert.ok(record(shop)&&typeof shop.id==='string')
+          assert.ok(!shops.has(shop.id),shop.id)
+          shops.add(shop.id)
+        }
       }
     }
   }
@@ -85,7 +99,7 @@ test('Nihti plazas and Aallonhalkoja promenade leave mapped walks open',{skip},(
     [[1802.634,-1182.307],[1800.421,-1184.458]],
   ]){
     for(const order of [path,[...path].reverse()]){
-      const p=ground.surface(...order[0])
+      const p=ground.surface(order[0][0],order[0][1])
       assert.ok(!p.blocked)
       for(const [x,z] of order.slice(1)){
         assert.ok(ground.move(p,x-p.x,z-p.z),'walk to '+[x,z])
