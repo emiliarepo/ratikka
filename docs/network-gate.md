@@ -26,3 +26,17 @@ Warnings retain intervals without changing the exit status. Inspect coarse 2 and
 The 689-cell line 12 bake passed 46,177 outbound and 45,631 inbound samples. All 125 door probes reached platforms across 25 directed stops. Two inbound 4 m terrain warnings remain near Kruunuvuori at 2937.97–2939.14 and 2943.97–2944.47 m. The worst coarse surface sits 4.22 mm below datum.
 
 A separate synthetic check used all six exported alignment profiles from the northern compiler, its Pasila rows and Kumpulanpuro triangles, and the earlier line 12 bridge and canal meshes. All required span interiors had deck coverage. The 13-0 profile exceeded the curvature limit at 4547.26–4547.76 m and the turn limit at 4559.76 m. The 11-0 turn at 8071.02 m also exceeded 0.1 rad. Both outbound findings are near Asemapäällikönkatu. The older canal meshes disagreed with the new heights in both directions, including up to 52 mm burial at Junonkadun silta and excessive gaps at Hiekkasilta. Recheck with the matching northern bake. This fixture establishes neither full northern stream acceptance nor public release status.
+
+## Fitted bridge deck terrain coverage
+
+Run `node --test tests/decks.test.mjs` for the landing audit fixtures, or
+`node qa/decks.mjs web --json --strict` against a complete trusted build.
+The standalone deck audit samples both ends of each fitted strip, independently
+of the rail gate. At each terrain step, `samples` counts only measured probes.
+`missing` and `firstMissing` identify probes outside the packed cell inventory;
+an unmeasured side has `peak: null`, not artificial low ground. Strict mode
+rejects clashes, missing ground probes within the first four metres of a
+landing, wholly unmeasured sides, and an empty fitted span set. Missing ground
+farther inward remains diagnostic, since open water below a deck is normal. This
+checks terrain intrusion into a deck, not sidewalk connectivity, and does not
+require the separate ground below a raised deck to meet that deck.
