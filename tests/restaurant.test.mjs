@@ -1,0 +1,73 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {restaurantCandidate,assignRestaurants} from '../web/core/restaurant.js'
+import {dutyRoutes,DutyTable} from '../web/core/duties.js'
+import {routesFrom} from '../web/core/route.js'
+import {Session,isSessionSave} from '../web/core/session.js'
+
+function sample(){
+  return Array.from({length:5000},(_,i)=>'restaurant/'+i).filter(restaurantCandidate)
+}
+
+test('restaurant cars stay on forward duties and never reroll at the next terminus',()=>{
+  const keys=sample()
+  assert.ok(keys.length>40&&keys.length<175)
+  assert.deepEqual(keys,sample())
+  const routes={'2-0':{line:'2'},'2-1':{line:'2'},'12-0':{line:'12'}}
+  const runs=keys.slice(0,7).map((uid,i)=>({uid,key:'2-0',start:100+i,depart:[100,1000]}))
+  runs[0].flip=true
+  runs[1].key='12-0'
+  runs[2].next={key:'2-1',reverses:true}
+  runs[3].next={key:'2-1',depart:[2000]}
+  runs[6].start=1300
+  runs[6].depart=[3000]
+  assignRestaurants(runs,routes)
+  assert.deepEqual(runs.map(r=>!!r.restaurant),[false,false,false,true,true,false,true])
+  assert.equal(runs[3].next.restaurant,true)
+})
+
+const dir=process.env.RATIKKA_TEST_CITY||'web/city'
+const load=name=>JSON.parse(gunzipSync(readFileSync(dir+'/'+name+'.rc')))
+test('scheduled restaurant can be found on foot, boarded and restored on the same duty',t=>{
+  if(!existsSync(dir+'/timetable.rc'))return t.skip('requires a city')
+  const paths=load('paths'),all=dutyRoutes(routesFrom(paths),paths.turns)
+  if(!all['2-0'])return t.skip('requires the southern tram loop')
+  const table=new DutyTable(all,load('timetable'),paths.turns)
+  const runs=[...table.byId.values()],assigned=runs.filter(r=>r.restaurant)
+  assert.ok(assigned.length>0&&assigned.length<runs.length/18)
+  for(const r of assigned){
+    assert.equal(r.flip,false)
+    if(r.next)assert.ok(r.next.restaurant)
+  }
+  const run=assigned.find(r=>!r.previousId),offset=run.day*86400
+  const ground={surface:(x,z,y)=>({kind:'platform',x,z,y,blocked:false}),spawn:(x,z,y)=>({x,z,y})}
+  const g=new Session(all,table,ground)
+  // Start far from the chosen duty. Check the actual dispatch, before any
+  // player-supplied stock or saved assignment has a chance to override it.
+  g.start({mode:'drive',key:'12-0',time:offset+run.start-5})
+  const passing=g.traffic.find(t=>t.run.uid===run.uid)
+  assert.equal(passing?.stock,'sparakoff')
+  assert.equal(passing?.number,175)
+  g.start({mode:'ride',key:run.key,stock:'sparakoff',number:175,rideId:run.uid,time:offset+run.start-5,offset,seat:17})
+  assert.equal(g.interior.seats.length,24)
+  assert.ok(g.alight())
+  const entry=g.boardable()
+  assert.ok(entry)
+  assert.equal(entry.number,175)
+  assert.equal(entry.stock,'sparakoff')
+  assert.ok(g.board())
+  assert.equal(g.stock,'sparakoff')
+  assert.equal(g.number,175)
+  const saved=g.save()
+  assert.ok(isSessionSave(saved,all))
+  assert.equal(isSessionSave({...saved,number:109},all),false)
+  assert.equal(isSessionSave({...saved,seat:24},all),false)
+  const h=new Session(all,table,ground)
+  h.start(saved)
+  assert.equal(h.stock,'sparakoff')
+  assert.equal(h.controlled,g.controlled)
+  assert.equal(h.view,'aisle')
+  assert.equal(h.number,175)
+})

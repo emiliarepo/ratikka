@@ -1,5 +1,4 @@
 import {serviceTime} from '../linjat/model.js'
-import {occupied} from '../interior/layout.js'
 import {RollingStock} from './rolling.js'
 import {lineBar} from '../linjat/index.js'
 import {reverse} from '../linjat/model.js'
@@ -247,16 +246,16 @@ export class Pages{
     const compartment=rows=>[...rows.values()].map(row=>{
       const buttons=row.map(({x,facing,fold,i})=>{
         const slot=x<-.7?1:x<0?2:x<.7?4:5
-        const rear=g.stock==='valmet'?facing<0:facing>0
+        const rear=g.stock!=='x54'?facing<0:facing>0
         const caption=`Seat ${i+1}, ${slot===1||slot===5?'window':'aisle'}, ${fold?'side':rear?'rear':'forward'} facing`
-        const taken=occupied(g.number,i)
+        const taken=g.interior.occupied(g.number,i)
         return `<button ${taken?'disabled':''} data-seat="${i}" style="grid-column:${slot}" class="seat ${rear?'rev':''}" aria-label="${caption}${taken?', occupied':''}" title="${taken?'Occupied':caption}"
           aria-pressed="${g.seat===i&&g.view==='saloon'}">${i+1}</button>`
       }).join('')
       return '<div class="row">'+buttons+'</div>'
     }).join('')
     const start=groups.map(part=>'<div class="coach">'+compartment(part)+'</div>').join('')
-    const model=g.stock==='valmet'?'Valmet MLNRV II':'Artic X54'
+    const model=g.stock==='sparakoff'?'SpåraKOFF':g.stock==='valmet'?'Valmet MLNRV II':'Artic X54'
     return top('Choose a seat',model+' · '+g.number)+'<p class="seat-hint">Front ↑ · Scroll for all '+seats.length+' seats</p>'+`<div class="scroll cabin-plan">
       <div class="seatplan">${button('cab','Driver’s view','cabin','text')}${start}</div></div>
       <footer>${pill('stand','Stand in the aisle','walk')}</footer>`

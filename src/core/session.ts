@@ -1,5 +1,6 @@
 import {aisle,openAtRest,sideOf,cabEnd,beside} from '../interior/index.js'
 import {interior,shortPlatforms,supportsValmet,valmetLine,valmetNumber,type Stock} from './stock.js'
+import * as pub from '../sparakoff/interior.js'
 import * as valmet from '../valmet/interior.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
 import {Separation,drive,spacing} from './separation.js'
@@ -149,11 +150,12 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
   if(!record(value)||value.v!==1||!knownRoute(value.key,routes)||
     !finite(value.time)||!Number.isSafeInteger(Math.trunc(value.time/STEP))||
     !finite(value.s)||!finite(value.number)||!finite(value.meters)||
-    !finite(value.seat)||!Number.isInteger(value.seat)||value.seat<0||value.seat>=interior(value.stock==='valmet'?'valmet':'x54').seats.length||
-    (value.stock!==undefined&&value.stock!=='x54'&&value.stock!=='valmet')||
-    (shortPlatforms(routes[value.key].line)&&value.stock!=='valmet'&&(value.mode!=='walk'||value.parked!=null))||
+    !finite(value.seat)||!Number.isInteger(value.seat)||value.seat<0||value.seat>=interior(value.stock==='sparakoff'?'sparakoff':value.stock==='valmet'?'valmet':'x54').seats.length||
+    (value.stock!==undefined&&value.stock!=='x54'&&value.stock!=='valmet'&&value.stock!=='sparakoff')||
+    (value.stock==='sparakoff'&&(value.number!==175||!shortPlatforms(routes[value.key].line)))||
+    (shortPlatforms(routes[value.key].line)&&value.stock!=='valmet'&&value.stock!=='sparakoff'&&(value.mode!=='walk'||value.parked!=null))||
     (value.stock==='valmet'&&(!valmetNumber(value.number)||!valmetLine(routes[value.key].line)))||
-    (value.assignment!==undefined&&(value.mode!=='walk'||value.stock!=='valmet'||value.parked!==null||
+    (value.assignment!==undefined&&(value.mode!=='walk'||(value.stock!=='valmet'&&value.stock!=='sparakoff')||value.parked!==null||
       !record(value.assignment)||typeof value.assignment.uid!=='string'||!value.assignment.uid||!finite(value.assignment.offset)))||
     (value.index!==undefined&&!finite(value.index))||!isQueue(value.queue)||
     (value.displaced!==null&&typeof value.displaced!=='string'))return false
@@ -163,15 +165,15 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
     if(parked!==null){
       if(!record(parked)||!knownRoute(parked.key,routes)||!finite(parked.number)||
         !isSavedCab(parked.cab,routes[parked.key]))return false
-      if(value.stock==='valmet'&&(parked.key!==value.key||parked.number!==value.number||
+      if((value.stock==='valmet'||value.stock==='sparakoff')&&(parked.key!==value.key||parked.number!==value.number||
         parked.cab.flip||parked.cab.doorSide!==1))return false
-    }else if(value.stock==='valmet'&&!value.assignment)return false
+    }else if((value.stock==='valmet'||value.stock==='sparakoff')&&!value.assignment)return false
   }else if(!isTrainView(value.view)||value.point!==null||value.parked!==null)return false
   if(value.mode==='ride')return value.manual===null&&typeof value.rideId==='string'&&
     finite(value.offset)&&isRider(value.rider)
   return value.rider===null&&value.rideId===undefined&&value.offset===undefined&&
     (value.mode==='walk'?value.manual===null:value.mode==='drive'&&isSavedCab(value.manual,routes[value.key])&&
-      (value.stock!=='valmet'||(!value.manual.flip&&value.manual.doorSide===1)))
+      ((value.stock!=='valmet'&&value.stock!=='sparakoff')||(!value.manual.flip&&value.manual.doorSide===1)))
 }
 
 const DAY=86400
@@ -276,7 +278,7 @@ export class Session{
   get inside(){return this.standing||this.seated}
   stand(){
     const seat=this.interior.seats[this.seat]
-    this.rider=this.stock==='valmet'?valmet.stand(this.seat):aisle(seat.z,seat.facing===1?0:Math.PI)
+    this.rider=this.stock==='sparakoff'?pub.stand(this.seat):this.stock==='valmet'?valmet.stand(this.seat):aisle(seat.z,seat.facing===1?0:Math.PI)
     this.velocity=zero()
     this.view='aisle'
   }
@@ -284,7 +286,7 @@ export class Session{
     if(this.seated)return 'stand'
     if(this.standing&&this.rider){
       const p=this.rider, end=cabEnd(this.train)
-      const atCab=this.stock==='valmet'?p.z<valmet.minZ+.75&&p.x<.4&&Math.cos(p.bearing)>.55:
+      const atCab=this.stock!=='x54'?p.z<(this.stock==='sparakoff'?pub:valmet).minZ+.75&&p.x<.4&&Math.cos(p.bearing)>.55:
         end*p.z>14.1&&-end*Math.cos(p.bearing)>.55
       if(atCab)return 'take'
       const index=this.interior.seatInSight(p,this.number)
@@ -329,7 +331,8 @@ export class Session{
       !cab?.flip&&cab?.doorSide!==-1&&(!parked||parked.key===key)&&
       (mode!=='walk'||parked||assignment)?'valmet':'x54'
     if(required&&this.stock!=='valmet')throw Error('Missing a right-hand stop or forward connection on '+key)
-    this.assignment=this.stock==='valmet'&&mode==='walk'&&!parked?assignment:undefined
+    if(required&&stock==='sparakoff')this.stock='sparakoff'
+    this.assignment=this.stock!=='x54'&&mode==='walk'&&!parked?assignment:undefined
     this.seat=clamp(seat|0,0,this.interior.seats.length-1)
     this.paused=false
     this.controlled=null
@@ -342,7 +345,7 @@ export class Session{
     this.parked=parked?{...parked,cab:new Cab(this.routes[parked.key],parked.cab.s,parked.cab,this.stock)}:null
     this.walker=null
     this.velocity=zero()
-    this.number=this.stock==='valmet'?(valmetNumber(number)?number:109):(valmetNumber(number)?638:number)
+    this.number=this.stock==='sparakoff'?175:this.stock==='valmet'?(valmetNumber(number)?number:109):(valmetNumber(number)?638:number)
     this.mode=mode
     this.finished=false
     this.lastEvent=''
@@ -371,7 +374,7 @@ export class Session{
       this.clock=entry.time
       this.follow(entry,isTrainView(view)?view:'saloon')
       if(rider&&[rider.x,rider.z,rider.bearing,rider.pitch].every(Number.isFinite)){
-        const x=this.stock==='valmet'?rider.x:beside(rider,Math.sign(rider.x))?clamp(rider.x,-1,1):clamp(rider.x,-.14,.14)
+        const x=this.stock!=='x54'?rider.x:beside(rider,Math.sign(rider.x))?clamp(rider.x,-1,1):clamp(rider.x,-.14,.14)
         this.rider=this.interior.aisle(rider.z,rider.bearing,clamp(rider.pitch,-1.48,1.45),x)
       }
     }else{
@@ -406,9 +409,10 @@ export class Session{
     this.ride={key:entry.key,uid:entry.run.uid,offset:entry.offset,run:entry.run}
     this.controlled=entry.uid
     this.displaced=null
-    if(this.stock==='valmet'&&(entry.run.flip||!supportsValmet(entry.key,this.routes,this.table.turns)))this.stock='x54'
+    if(this.stock!=='x54'&&(entry.run.flip||!supportsValmet(entry.key,this.routes,this.table.turns)))this.stock='x54'
     this.assignment=undefined
     if(this.stock==='x54')this.number=numberFor(entry)
+    if(this.stock==='sparakoff')this.number=175
     this.seat=this.interior.freeSeat(this.number,this.seat)
     this.rider=this.interior.aisle(this.interior.seats[this.seat].z,entry.run.flip?Math.PI:0)
     this.train=this.sample()
@@ -449,6 +453,7 @@ export class Session{
       const line=this.routes[t.key].line
       if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&valmetLine(line)&&!t.flip)
         return {...t,stock:this.stock,number:this.number}
+      if(t.run.restaurant&&shortPlatforms(line)&&!t.flip)return {...t,stock:'sparakoff',number:175}
       if(shortPlatforms(line))return {...t,stock:'valmet',number:71+mod(numberFor(t)-638,42)}
       return t
     })
@@ -563,7 +568,8 @@ export class Session{
       this.walker=null
       this.velocity=zero()
     }else{
-      const rider='entryOffset' in portal.d?valmet.enter({...portal,d:portal.d},look):null
+      const rider=entry.stock==='sparakoff'?pub.board(this.routes[entry.key],entry,{...this.walker,...look}):
+        'entryOffset' in portal.d&&portal.d.kind!=='hinged'?valmet.enter({...portal,d:portal.d},look):null
       this.parked=null
       this.stock=entry.stock??'x54'
       this.number=numberFor(entry)
@@ -579,12 +585,12 @@ export class Session{
   alight(through=false){
     const index=this.stop
     if(this.walking||index<0||!this.ground||!canExit(this.train))return false
-    const driverZ=this.stock==='valmet'?valmet.minZ:cabEnd(this.train)*15
+    const driverZ=this.stock==='sparakoff'?pub.minZ:this.stock==='valmet'?valmet.minZ:cabEnd(this.train)*15
     const z=this.mode==='drive'?driverZ:this.standing&&this.rider?this.rider.z:this.interior.seats[this.seat].z
     const p=this.interior.landing(this.route,this.train,this.ground,z)
     if(!p)return false
     if(this.mode==='drive'&&this.train instanceof Cab)this.parked={key:this.key,number:this.number,cab:this.train}
-    if(this.stock==='valmet'&&this.ride&&this.controlled)this.assignment={uid:this.controlled,offset:this.ride.offset}
+    if(this.stock!=='x54'&&this.ride&&this.controlled)this.assignment={uid:this.controlled,offset:this.ride.offset}
     this.mode='walk'
     this.view='walk'
     if(through&&this.rider){
@@ -659,7 +665,7 @@ export class Session{
     const {key,mode,view,clock,number,train,walker,displaced,ride,parked,meters}=this
     if(mode==='menu')return null
     const base:SaveBase={v:1,queue:this.separation.save(),key,seat:this.seat,time:clock,number,s:train.s,displaced,meters}
-    if(this.stock==='valmet'){
+    if(this.stock!=='x54'){
       base.stock=this.stock
       if(this.assignment)base.assignment={...this.assignment}
     }

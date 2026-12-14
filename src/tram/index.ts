@@ -37,7 +37,7 @@ export interface Vehicle {
   passengerEye: Eye;
   fleetNumber: number;
   length: number;
-  livery: Livery | 'valmet';
+  livery: Livery | 'valmet' | 'sparakoff';
   update(state?: VehicleState): void;
   dispose(): void;
 }

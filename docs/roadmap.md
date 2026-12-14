@@ -34,7 +34,7 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 2. Keep fixing the most visible streets and buildings. Review elevated road seams, missing paths, abrupt ground transitions, roof geometry, tram clearance and boarding at the curved Käpylä platform. Revisit line 3 after each surface pass.
 3. Exercise the new single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Recheck road queues, especially around Hakaniemi. Keep the 30-second fallback for road traffic.
 4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, six recent encounters and the hidden costume mode. Complete [the trailer](#launch-trailer) after the network.
-5. Keep rare SpåraKOFF substitutions in the queue. No separate tourist timetable required. Defer extra [events](events.md), individual shopfronts, standalone migration work, further transport systems and the optional metro.
+5. Preserve the rare [SpåraKOFF](sparakoff.md) vehicle on ordinary forward duties. Defer extra [events](events.md), individual shopfronts, standalone migration work, further transport systems and the optional metro.
 
 ## Feature checks
 
@@ -86,7 +86,7 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 
 - **Four seasons, independent of the clock.** Offer spring thaw, midsummer, ruska and snow as selectable modes at any time of day. Change tree cover, ground, water, sky, daylight duration, road treatment, visible breath, ambient sound and adhesion coherently. Check twilight and underpass legibility in each. Initial colour and vegetation changes are a starting point.
 - **Older Helsinki rolling stock.** Expand beyond the Artic family. Research the Valmet articulated generations, low-floor rebuilds and historic two-axle cars. Give each its correct profile, paint, doors, cab, wheelbase, motor character, period route board, operating constraints and compatible routes. Keep operator liveries and archive photography documented.
-- **SpåraKOFF.** Give the red pub tram a bar saloon and multiple plausible summer circuits. Start with two staggered cars citywide and frequent departures. Treat the service as a game timetable, separate from HSL. Verify the turn at each terminus, real boarding areas, branding and the single-ended cab. [Route evidence](pubirata.md).
+- **SpåraKOFF.** The 24-seat red tram can substitute on a small number of scheduled services. Find number 175 in the live vehicle search or board from the pavement. Keep the dedicated timetable and vehicle selector out of the first release.
 - **Every seat should work.** Allow the player to sit at either driving desk and choose any passenger seat, including those in the articulated sections. Derive camera anchors from the same seat placements as the mesh. Keep sightlines correct through curves and let players stand up, change seats, board and leave through open doors.
 - **First and third person.** Bring both perspectives to walking and to tram travel where appropriate. Preserve heading and seat selection when switching. Keep the third-person camera clear of walls and overhead wires and show the player's own character on foot.
 - **Control feel.** Tune braking, throttle response, looking, walking and camera transitions with people using keyboards, trackpads, mice, gamepads and touchscreens. Test low and variable frame rates, latency and small movements. Include separate sensitivity controls, inversion, remapping and reduced motion.
