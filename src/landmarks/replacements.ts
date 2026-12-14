@@ -18,7 +18,7 @@ import {southIds as south} from './south.js'
 export const replacementGroups={south,redi,tripla,station,theatre,yard,metro,skyline,tori,ateneum,ympyra,halli}
 export const replacements=new Set(Object.values(replacementGroups).flat())
 
-export function genericParts(tile){
+export function genericParts<B extends {id: string},T>(tile: T & {buildings: B[]}){
   if(!tile.buildings.some(b=>replacements.has(b.id)))return tile
   return {...tile,buildings:tile.buildings.filter(b=>!replacements.has(b.id))}
 }

@@ -3,15 +3,17 @@ import {campusSigns} from './signs.js'
 
 import {D,rise,top,point} from '../../core/vuorikatu.js'
 export {replacedIds} from '../../core/vuorikatu.js'
-const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
+type Point = ReturnType<typeof point>
+type Ring = readonly (readonly [number,number])[]
+const clamp=(x: number,a: number,b: number)=>Math.max(a,Math.min(x,b))
 
 export function createYliopisto(){
-  const group=new T.Group(),pos=[],rgb=[],uv=[],lit=[],textures=[],brickwork=[]
+  const group=new T.Group(),pos: number[]=[],rgb: number[]=[],uv: number[]=[],lit: T.MeshBasicMaterial[]=[],textures: T.Texture[]=[],brickwork: number[]=[]
   group.name='Vuorikatu 12 · Helsingin yliopisto'
   let seed=369
   function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const color=new T.Color()
-  function quad(a,b,c,d,tint){
+  function quad(a: Point,b: Point,c: Point,d: Point,tint: number){
     color.set(tint)
     const flat=Math.abs(b[0]-a[0])>Math.abs(b[2]-a[2])
     for(const v of [a,b,c,a,c,d]){
@@ -20,26 +22,26 @@ export function createYliopisto(){
       uv.push(v[flat?0:2]*.55,(v[1]+(a[1]===c[1]?v[flat?2:0]:0))*.55)
     }
   }
-  function slab(u,v,w,l,base,h,c){
-    const corners=y=>[[u,v],[u+w,v],[u+w,v+l],[u,v+l]].map(([x,z])=>point(x,y,z))
+  function slab(u: number,v: number,w: number,l: number,base: number,h: number,c: number){
+    const corners=(y: number): [Point,Point,Point,Point]=>[point(u,y,v),point(u+w,y,v),point(u+w,y,v+l),point(u,y,v+l)]
     const a=corners(base),b=corners(h)
     quad(...b,c)
     for(let i=0;i<4;i++){const j=(i+1)%4;quad(a[i],a[j],b[j],b[i],c)}
   }
-  function bar(a,b,r,c){
+  function bar(a: Point,b: Point,r: number,c: number){
     const A=new T.Vector3(...a),B=new T.Vector3(...b),dir=B.clone().sub(A).normalize()
     const right=new T.Vector3(1,0,0)
     if(Math.abs(dir.x)>.9)right.set(0,0,1)
     right.cross(dir).normalize().multiplyScalar(r)
     const up=right.clone().cross(dir)
-    const ring=p=>[right,up,right.clone().negate(),up.clone().negate()].map(q=>p.clone().add(q).toArray())
+    const ring=(p: T.Vector3)=>[right,up,right.clone().negate(),up.clone().negate()].map(q=>p.clone().add(q).toArray())
     const s=ring(A),e=ring(B)
     for(let i=0;i<4;i++){const j=(i+1)%4;quad(s[i],s[j],e[j],e[i],c)}
-    quad(...e,c)
+    quad(e[0],e[1],e[2],e[3],c)
   }
   const metal=0x9ca5a5,iron=0x39464a,stone=0xaf887b,shadow=0x654e49
   const panes=[0x304350,0x243b48,0x506671,0x71909c,0x435762]
-  const pick=a=>a[Math.floor(rand()*a.length)]
+  const pick=(a: readonly number[])=>a[Math.floor(rand()*a.length)]
   // Granite forecourt and raised promenade
   for(let i=0;i<16;i++)for(let j=0;j<10;j++){
     const u=-5.3+i*.755,v=-5.8+j*.58
@@ -127,22 +129,22 @@ export function createYliopisto(){
   for(let i=0;i<10;i++)slab(-6.13,.26,.65,.05,D+.7+i*.16,D+.74+i*.16,metal)
   slab(-8.46,-.08,2.09,.5,D+.64,D+.74,0x97826a)
   // Kaisa House. Follow the measured curved street edge by arc length.
-  const kaisa=[[164.52,-186.48],[166.16,-156.35],[130.31,-154.36],[131.91,-124.59],
+  const kaisa: Ring=[[164.52,-186.48],[166.16,-156.35],[130.31,-154.36],[131.91,-124.59],
     [96.11,-122.57],[94.33,-156.6],[94.13,-163.35],[94.3,-169.52],[95.13,-178.59],
     [95.69,-182.36],[148.68,-185.12],[148.65,-185.62]]
-  const west=[[78.28,-159.04],[80.03,-156.92],[82.14,-156.93],[82.38,-151.69],
+  const west: Ring=[[78.28,-159.04],[80.03,-156.92],[82.14,-156.93],[82.38,-151.69],
     [80.18,-151.59],[81.56,-121.46],[69.39,-120.81],[69.31,-134.3],[67.31,-134.32],
     [51.73,-121.88],[51.79,-119.87],[37.9,-119.13],[34.26,-124.94],[55.54,-140.16],[66.36,-148.77]]
-  function cap(ring,y,c){
+  function cap(ring: Ring,y: number,c: number){
     for(const tri of T.ShapeUtils.triangulateShape(ring.map(([x,z])=>new T.Vector2(x,z)),[])){
-      const [a,b,d]=tri.map(i=>[ring[i][0],y,ring[i][1]])
+      const [a,b,d]=tri.map((i): Point=>[ring[i][0],y,ring[i][1]])
       quad(a,b,d,a,c)
     }
   }
-  function wall(A,B){
+  function wall(A: Ring[number],B: Ring[number]){
     const dx=B[0]-A[0],dz=B[1]-A[1],w=Math.hypot(dx,dz)
-    const at=(s,h,o=0)=>[A[0]+(dx*s+dz*o)/w,h,A[1]+(dz*s-dx*o)/w]
-    const rect=(l,r,b,t,o,c)=>quad(at(l,b,o),at(r,b,o),at(r,t,o),at(l,t,o),c)
+    const at=(s: number,h: number,o=0): Point=>[A[0]+(dx*s+dz*o)/w,h,A[1]+(dz*s-dx*o)/w]
+    const rect=(l: number,r: number,b: number,t: number,o: number,c: number)=>quad(at(l,b,o),at(r,b,o),at(r,t,o),at(l,t,o),c)
     return {w,at,rect}
   }
   const brick=0x926958
@@ -155,10 +157,10 @@ export function createYliopisto(){
       rect(0,w,3,y,0,old?0x8c5a48:brick)
       if(old){
         // A shared ridge at each corner prevents open mitres.
-        const ridge=[[76.44,-149.29],[76.44,-149.29],[76.44,-149.29],[76.57,-146.63],
+        const ridge: Ring=[[76.44,-149.29],[76.44,-149.29],[76.44,-149.29],[76.57,-146.63],
           [76.57,-146.63],[77.74,-121.26],[73.86,-124.71],[68.7,-141.4],
           [68.7,-141.4],[50,-127],[47,-125],[40,-125],[40,-125],[57,-136],[68.7,-141.4]]
-        const high=j=>[ridge[j][0],j<8||j===14?33.17:28.69,ridge[j][1]]
+        const high=(j: number): Point=>[ridge[j][0],j<8||j===14?33.17:28.69,ridge[j][1]]
         quad(at(0,y),at(w,y),high((i+1)%ring.length),high(i),0x38434a)
         if(w>6&&i<8)for(let s=1.6;s<w-1;s+=3.4){
           rect(s-.62,s+.62,28.28,30.22,-.28,0x29363a)
@@ -193,15 +195,16 @@ export function createYliopisto(){
   }
   cap([[76.44,-149.29],[76.57,-146.63],[77.74,-121.26],[73.86,-124.71],[68.7,-141.4]],33.17,0x45535b)
   const faces=kaisa.slice(4,9).map((a,i)=>wall(a,kaisa[i+5]))
-  function facade(s,y,o=0){
+  function facade(s: number,y: number,o=0){
     for(const f of faces){if(s<=f.w)return f.at(s,y,o);s-=f.w}
-    return faces.at(-1).at(faces.at(-1).w,y,o)
+    const last=faces[faces.length-1]
+    return last.at(last.w,y,o)
   }
   const length=faces.reduce((n,f)=>n+f.w,0)
-  const arch=(x,r,h)=>h*Math.max(0,1-(x/r)**2)
-  const sill=s=>Math.max(4+arch(s-47.6,9.8,13.3),7.4+arch(s-25,7.4,11.4),s<35?7.4:4)
-  const crown=s=>31.69-arch(s-35,15.4,17.2)
-  function patch(a,b,y,h,o,c){
+  const arch=(x: number,r: number,h: number)=>h*Math.max(0,1-(x/r)**2)
+  const sill=(s: number)=>Math.max(4+arch(s-47.6,9.8,13.3),7.4+arch(s-25,7.4,11.4),s<35?7.4:4)
+  const crown=(s: number)=>31.69-arch(s-35,15.4,17.2)
+  function patch(a: number,b: number,y: number,h: number,o: number,c: number){
     quad(facade(a,y,o),facade(b,y,o),facade(b,h,o),facade(a,h,o),c)
   }
   // Paved undercroft, glazed arcade and a recessed band of warm shop lights.
@@ -242,12 +245,13 @@ export function createYliopisto(){
     patch(s-.48,s+.48,y,y+.065,.07,0xad8570)
   }
   for(const [x,z,w,l,y] of [[98,-172,32,44,35.88],[131,-184,31,26,35.68],[109,-163,14,30,39.13]]){
-    const roof=[[x,z],[x+w,z],[x+w,z+l],[x,z+l]]
+    const roof: Ring=[[x,z],[x+w,z],[x+w,z+l],[x,z+l]]
     cap(roof,y,0x535b5c)
     roof.forEach((a,i)=>{const f=wall(a,roof[(i+1)%4]);f.rect(0,f.w,31,y,0,0x686967)})
   }
   const geo=new T.BufferGeometry()
-  for(const [key,data,size] of [['position',pos,3],['color',rgb,3],['uv',uv,2],['masonry',brickwork,1]])
+  const attrs: [string,number[],number][]=[['position',pos,3],['color',rgb,3],['uv',uv,2],['masonry',brickwork,1]]
+  for(const [key,data,size] of attrs)
     geo.setAttribute(key,new T.Float32BufferAttribute(data,size))
   geo.computeVertexNormals()
   const noise=new Uint8Array(128*128*4)
@@ -278,7 +282,13 @@ export function createYliopisto(){
   const mesh=new T.Mesh(geo,mat)
   mesh.castShadow=mesh.receiveShadow=true
   group.add(mesh)
-  return {group,update({night}){for(const m of lit)m.color.setScalar(.95+.62*night)},
-    dispose(){for(const m of group.children){m.geometry.dispose();m.material.dispose()}
+  return {group,update({night}: {night: number}){for(const m of lit)m.color.setScalar(.95+.62*night)},
+    dispose(){
+      for(const m of group.children){
+        if(!(m instanceof T.Mesh))continue
+        const geometry:unknown=m.geometry,material:unknown=m.material
+        if(geometry instanceof T.BufferGeometry)geometry.dispose()
+        if(material instanceof T.Material)material.dispose()
+      }
       for(const t of textures)t.dispose();group.clear()}}
 }
