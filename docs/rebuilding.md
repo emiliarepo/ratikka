@@ -35,6 +35,8 @@ The acquisition code, survey controls, overrides, validation and game assets liv
 
 After validation, `.local/city-build.json` records the actual service week, route keys, number of trips, SHA-256 fingerprints of key input files and the runtime city file hashes. It lists just the current manifest's tiles. Obsolete files left from larger builds are excluded. Compare those records to distinguish source changes from changes in the compiled output. To refresh just this record run `.venv/bin/python scripts/receipt.py`.
 
+Before restoring a full central legacy cache, run `python3 scripts/check_source_provenance.py /path/to/.local/sources`. This read-only JSON report distinguishes a receipt that differs from its pinned SHA-256 from an input or output that differs from the receipt, or a missing file. The report checks North, Etelä and Kaari together with their referenced municipal and OSM artifacts. Refetched bytes may reproduce the documented feature counts but still generate different receipts because they record retrieval times. A file that matches a new receipt does not establish that it matches the legacy edition. Restore the original chain and artifacts rather than replacing the expected hashes. The command does not download data or replace compiler validation.
+
 A checksum cannot retrieve an old feed. To repeat a historical build, keep the same Git revision, tool versions, optional palette, input cache and receipt together outside the repository. Public feeds change shape, IDs and availability. Rerun the survey and boarding checks when updating them. Wall and roof estimates can change colours without changing the timetable, stop geometry or terrain.
 
 ## Clean checkout checks
