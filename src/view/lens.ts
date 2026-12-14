@@ -1,18 +1,46 @@
 import * as T from 'three'
-import {cameraInCar,aisleCamera} from './fleet.js'
+import {cameraInCar, type makeCar} from './fleet.js'
 import {clamp,mix} from '../core/route.js'
+
+import type {Session,JourneyView,TrainView} from '../core/session.js'
+import type {Ground} from '../core/spatial.js'
+import type {Position} from '../interior/index.js'
+import {Passenger} from './passenger.js'
+import type {FlightInput} from '../lento/flight.js'
+import type {Bird} from '../lento/index.js'
+
+export interface LensSettings {fov:number; touch:boolean; reduced:boolean}
+export interface FreeCamera extends Position {yaw:number; pitch:number; fov?:number}
+export type CameraCar=ReturnType<typeof makeCar>
+export interface CameraFleet {player:CameraCar|null}
+export type CameraGame=Session & {showAvatar?:boolean}
 
 const mobile=globalThis.matchMedia?.('(pointer:coarse)')
 const target=new T.Vector3(),desired=new T.Vector3()
-const damp=(a,b,k,dt)=>mix(a,b,1-Math.exp(-dt*k))
-export const cameras=['cab','saloon','aisle','chase','exterior','front']
-export const names={cab:'Driver',saloon:'Window seat',aisle:'Aisle',chase:'Following',exterior:'Trackside',front:'Front window',walk:'On foot',follow:'Over the shoulder',free:'Free camera'}
+const damp=(a:number,b:number,k:number,dt:number)=>mix(a,b,1-Math.exp(-dt*k))
+export const cameras:TrainView[]=['cab','saloon','aisle','chase','exterior','front']
+export const names:Record<JourneyView|'free',string>={cab:'Driver',saloon:'Window seat',aisle:'Aisle',chase:'Following',exterior:'Trackside',front:'Front window',walk:'On foot',follow:'Over the shoulder',free:'Free camera'}
 
 export class Lens{
-  constructor(camera,ground){
+  private passenger=new Passenger()
+  eye:T.PerspectiveCamera
+  ground:Pick<Ground,'surface'>
+  yaw=0; pitch=0; wheel=0
+  smoothY:number|null=null
+  cut=true
+  horizon:boolean
+  free:FreeCamera|null
+  declare bird:Bird|null|undefined
+  lastFov:number
+  declare shift?:number
+  declare shiftY?:number
+  declare w?:number
+  declare h?:number
+  declare arm?:number
+
+  constructor(camera:T.PerspectiveCamera,ground:Pick<Ground,'surface'>){
     this.eye=camera
     this.ground=ground
-    this.reset()
     this.horizon=false
     this.free=null
     this.lastFov=0
@@ -22,13 +50,14 @@ export class Lens{
     this.smoothY=null
     this.cut=true
   }
-  look(game,dx,dy){
+  look(game:Session,dx:number,dy:number){
     if(this.bird)return this.bird.look(dx,dy)
     if(this.free){
       this.free.yaw-=dx
       this.free.pitch=clamp(this.free.pitch-dy,-1.57,1.57)
     }else if(game.walking||game.standing){
       const p=game.walking?game.walker:game.rider
+      if(!p)throw Error('Missing camera subject')
       p.bearing+=dx
       p.pitch=clamp(p.pitch-dy,-1.48,1.45)
     }else{
@@ -36,23 +65,23 @@ export class Lens{
       this.pitch=clamp(this.pitch-dy,-1.42,1.38)
     }
   }
-  zoom(amount){
+  zoom(amount:number){
     if(this.bird)return this.bird.scroll(amount)
     this.wheel=clamp(this.wheel+amount*.001,-1,.87)
   }
-  choose(game,v){
+  choose(game:Session,v:JourneyView){
     if(this.free)this.free=null
     if(game.walking){
       game.view=v==='follow'?'follow':'walk'
     }else if(game.seated&&v==='aisle')game.stand()
-    else if(cameras.includes(v))game.view=v
+    else if(cameras.some(mode=>mode===v))game.view=v
     this.reset()
   }
-  next(game){
+  next(game:Session){
     if(game.walking)this.choose(game,game.view==='walk'?'follow':'walk')
-    else this.choose(game,cameras[(cameras.indexOf(game.view)+1)%cameras.length])
+    else this.choose(game,cameras[(cameras.findIndex(mode=>mode===game.view)+1)%cameras.length])
   }
-  frame(fov,shift=0,shiftY=0){
+  frame(fov:number,shift=0,shiftY=0){
     const c=this.eye,w=innerWidth,h=innerHeight
     const vertical=clamp(fov,28,95)
     if(this.lastFov===vertical&&this.shift===shift&&this.shiftY===shiftY&&this.w===w&&this.h===h)return
@@ -65,7 +94,7 @@ export class Lens{
   }
   // An uninterrupted tracking move. Small differences in truck speed and
   // camera height reveal the stay cables and the island skyline in parallax.
-  title(g,t,motion){
+  title(g:Session,t:number,motion:boolean){
     const k=motion?t:0,small=innerWidth<innerHeight
     const r=g.route,s=g.train.s
     const a=r.pose(s+(small?46:41)+Math.sin(k*.081)*5,(small?20:22)+4.8*Math.sin(.109*k))
@@ -74,8 +103,9 @@ export class Lens{
     this.eye.lookAt(b.x,b.y+4.4,b.z)
     this.frame(small?62:39,small?-.016:-.093,small?.105:-.035)
   }
-  walk(g,dt,opts){
+  walk(g:CameraGame,dt:number,opts:LensSettings){
     const p=g.walker,third=g.view==='follow'
+    if(!p)throw Error('Missing walker')
     const eye=this.eye
     if(this.smoothY===null||this.cut)this.smoothY=p.y
     this.smoothY=damp(this.smoothY,p.y,25,dt)
@@ -103,19 +133,22 @@ export class Lens{
     }
     this.frame(opts.fov+(third?0:this.wheel*19))
   }
-  train(g,fleet,dt,opts){
+  train(g:Session,fleet:CameraFleet,dt:number,opts:LensSettings){
     const cam=this.eye,train=g.train,route=g.route,mode=g.view
     const rev=train.direction===-1,dir=rev?-1:1
     const fov=opts.fov+this.wheel*20
     const portrait=innerWidth<innerHeight
-    if(['cab','saloon','aisle'].includes(mode)){
+    if(mode==='cab'||mode==='saloon'||mode==='aisle'){
+      if(!fleet.player)throw Error('Missing camera car')
       // Moving backwards would pass through the headrest. Raise the eye and
       // tilt toward the LCDs, then offset the frustum to keep the road ahead.
       const touch=opts.touch&&mobile?.matches
       const lift=touch&&mode==='cab'&&g.stock!=='valmet'?clamp((1-innerWidth/innerHeight)*.78,0,.41):0
-      if(g.standing)aisleCamera(cam,fleet.player,g.rider)
-      else cameraInCar(cam,fleet.player,mode,this,rev!==!!train.flip,g.seat,touch,lift)
-      this.frame(fov+(mode==='cab'?0:5)+(portrait?12:0)+lift*46,0,-lift*.402)
+      let vertical=fov+(mode==='cab'?0:5)+(portrait?12:0)+lift*46
+      if(g.standing||mode==='saloon'&&fleet.player.seats?.[g.seat]){
+        vertical=this.passenger.update(cam,g,fleet.player,dt,opts.reduced,vertical,this.yaw,this.pitch,!!touch)
+      }else cameraInCar(cam,fleet.player,mode,this,rev!==!!train.flip,g.seat,touch,lift)
+      this.frame(vertical,0,-lift*.402)
     }else if(mode==='front'){
       const a=route.pose(train.s+dir*(g.stock==='valmet'?13.44:16.79))
       cam.position.set(a.x,a.y+2.01,a.z)
@@ -147,7 +180,7 @@ export class Lens{
       cam.position.y+=pulse
     }
   }
-  fly(state){
+  fly(state?:FreeCamera|null){
     const c=this.eye
     if(!state){
       const rot=new T.Euler().setFromQuaternion(c.quaternion,'YXZ')
@@ -155,8 +188,9 @@ export class Lens{
     }else this.free={...state}
     this.reset()
   }
-  inspect(dt,input){
+  inspect(dt:number,input:FlightInput){
     const c=this.eye,p=this.free
+    if(!p)throw Error('Missing free camera')
     c.rotation.set(p.pitch,p.yaw,0,'YXZ')
     const pace=(input.run?44:input.slow?1.7:9)*dt
     const delta=desired.set(input.right||0,0,-(input.forward||0)).applyQuaternion(c.quaternion)
@@ -166,11 +200,17 @@ export class Lens{
     c.position.set(p.x,p.y,p.z)
     this.frame((p.fov||60)+this.wheel*24)
   }
-  update(game,fleet,dt,opts,inputs,menuTime=0){
+  update(game:CameraGame,fleet:CameraFleet,dt:number,opts:LensSettings,inputs:FlightInput,menuTime=0){
+    if(this.bird||this.free||game.mode==='menu'||!(game.view==='walk'||game.standing||game.view==='saloon'))
+      this.passenger.clear()
     if(this.bird)this.bird.update(this,dt,inputs,opts)
     else if(this.free)this.inspect(dt,inputs)
     else if(game.mode==='menu')this.title(game,menuTime,!opts.reduced)
-    else if(game.walking)this.walk(game,dt,opts)
+    else if(game.walking){
+      this.walk(game,dt,opts)
+      if(game.view==='walk'&&fleet.player)
+        this.frame(this.passenger.update(this.eye,game,fleet.player,dt,opts.reduced,this.eye.fov))
+    }
     else this.train(game,fleet,dt,opts)
     this.cut=false
     this.eye.updateMatrixWorld()

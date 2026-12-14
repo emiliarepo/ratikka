@@ -1,10 +1,13 @@
-// @ts-check
-/** @typedef {'drive'|'ride'|'walk'|'bird'|'ui'} Mode */
-/** @typedef {Pick<Gamepad,'mapping'|'id'|'index'|'connected'|'axes'|'buttons'>} Pad */
-/** @param {number} v */
-const unit=v=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0
-/** @param {number} x @param {number} y */
-export function stick(x,y){
+import type {JourneyMode} from '../core/session.js'
+
+export type PadMode=JourneyMode|'bird'|'ui'
+export type Pad=Pick<Gamepad,'mapping'|'id'|'index'|'connected'|'axes'|'buttons'>
+const directions:readonly (''|'up'|'down'|'left'|'right')[]=['','up','down','left','right']
+export type PadNavigation=Exclude<typeof directions[number],''>|'back'|'accept'
+export type PadAction=Exclude<ReturnType<typeof command>,''>
+
+const unit=(v:number)=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0
+export function stick(x:number,y:number){
   x=unit(x);y=unit(y)
   const radius=Math.hypot(x,y)
   if(radius<=.16)return {x:0,y:0}
@@ -13,15 +16,12 @@ export function stick(x,y){
   const scale=travel*(.48+.52*travel)/radius
   return {x:x*scale,y:y*scale}
 }
-/** @param {number} value */
-export const trigger=value=>Math.max(0,(unit(value)-.05)/.95)
+export const trigger=(value:number)=>Math.max(0,(unit(value)-.05)/.95)
 
-/** @param {number} mask @param {number} i */
-const down=(mask,i)=>!!(mask&(1<<i))
+const down=(mask:number,i:number)=>!!(mask&(1<<i))
 const idle={power:0,brake:0,emergency:false,forward:0,right:0,lift:0,run:false,turn:0,pitch:0,zoom:0}
 
-/** @param {Mode} mode @param {number} edge @param {boolean} swap */
-function command(mode,edge,swap){
+function command(mode:PadMode,edge:number,swap:boolean){
   if(down(edge,9))return 'pause'
   if(down(edge,8))return 'map'
   if(down(edge,11))return 'reset'
@@ -38,7 +38,7 @@ function command(mode,edge,swap){
 export class Controller{
   axes=idle
   id=''
-  context=''
+  context:PadMode|''=''
   held=0
   blocked=0
   direction=0
@@ -48,8 +48,7 @@ export class Controller{
     this.context=''
     this.direction=0
   }
-  /** @param {readonly (Pad|null)[]} pads @param {Mode} mode @param {number} now @param {boolean} swap */
-  sample(pads,mode,now,swap){
+  sample(pads:readonly (Pad|null)[],mode:PadMode,now:number,swap:boolean):PadAction|PadNavigation|''{
     const pad=pads.find(p=>p?.connected&&p.mapping==='standard'&&p.axes.length>=4&&p.buttons.length>=16)
     this.axes=idle
     if(!pad){this.reset();return ''}
@@ -80,7 +79,7 @@ export class Controller{
       this.direction=dir
       if(!dir||(!changed&&now<this.repeatAt))return ''
       this.repeatAt=now+(changed?375:105)
-      return ['','up','down','left','right'][dir]
+      return directions[dir]
     }
     const power=down(this.blocked,19)?0:rt,brake=down(this.blocked,18)?0:lt
     this.axes={

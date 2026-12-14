@@ -1,38 +1,45 @@
+import type {Bounds,Projection,Span,XY,Location} from './data.js'
+import type {atlas as atlasLayer} from './atlas.js'
 import {colour,stroke} from './network.js'
+
+export interface StopNode extends Location {
+  key:string; index:number; u:number; v:number; end:boolean; name:string; priority:number
+}
+export interface Hit {r:Bounds; n:StopNode}
 const ink='#102e32',paper='#fffdf6'
-export function dot(c,x,y,r,fill,border,w=1){
+export function dot(c:CanvasRenderingContext2D,x:number,y:number,r:number,fill:string,border?:string,w=1){
   c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill()
   if(border)stroke(c,border,w)
 }
 
-function rect(c,x,y,w,h,r,fill){
+function rect(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,fill:string){
   c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill()
 }
 
-const anchor={
+const anchor:Record<string,string>={
   Rautatientori:'senw',Kaisaniemenkatu:'eswn',Kaisaniemenpuisto:'ewsn',
   Hakaniemi:'nwse',Merihaka:'snwe',Nihti:'nswe',Korkeasaari:'swne',
   Kruunuvuori:'swne',Hopealaakso:'esnw',Gunillankallio:'eswn',Reiherintie:'wnes',
   Yliskylänkulma:'swne','Yliskylän keskusta':'nwse'
 }
-const seas=[
+const seas:[string,number,number,number][]=[
   ['Kruunuvuorenselkä',2500,530,.035],['Vanhankaupunginselkä',2630,-3640,.105],
   ['Pohjoissatama',1160,-465,.33],['Eteläsatama',770,565,.26],['Töölönlahti',-445,-1150,.38],
   ['Laajalahti',-5180,-3370,.095],['Seurasaarenselkä',-3420,-880,.1],
   ['Suomenlahti',2570,4700,.025]
 ]
 
-export function lettering(c,{w,h,k,screen},obstacles){
-  const boxes=[...obstacles],tracks=[],printed=new Set(),hits=[]
-  const box=(x,y,a,b)=>[x-a/2,y-b/2,x+a/2,y+b/2]
-  function clear(r,p=3){
+export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,obstacles:Bounds[]){
+  const boxes=[...obstacles],tracks:XY[]=[],printed=new Set<string>(),hits:Hit[]=[]
+  const box=(x:number,y:number,a:number,b:number):Bounds=>[x-a/2,y-b/2,x+a/2,y+b/2]
+  function clear(r:Bounds,p=3){
     return r[0]>7&&r[1]>7&&r[2]<w-7&&r[3]<h-7&&
       !boxes.some(([l,t,a,b])=>l<r[2]+p&&t<r[3]+p&&a>r[0]-p&&b>r[1]-p)
   }
-  function free(r){
+  function free(r:Bounds){
     return !tracks.some(([x,y])=>x>=r[0]-3&&x<=r[2]+3&&y>=r[1]-3&&y<=r[3]+3)
   }
-  function reserve(points){
+  function reserve(points:XY[]){
     for(let i=1;i<points.length;i++){
       const [x,y]=points[i-1],[a,b]=points[i]
       if(Math.max(x,a)<0||Math.min(x,a)>w||Math.max(y,b)<0||Math.min(y,b)>h)continue
@@ -40,13 +47,13 @@ export function lettering(c,{w,h,k,screen},obstacles){
       for(let j=0;j<n;j++)tracks.push([x+(a-x)*j/n,y+(b-y)*j/n])
     }
   }
-  function text(name,x,y,fill,halo=paper,width=4){
+  function text(name:string,x:number,y:number,fill:string,halo=paper,width=4){
     c.textAlign='center';c.textBaseline='middle'
     c.lineWidth=width;c.strokeStyle=halo;c.strokeText(name,x,y)
     c.fillStyle=fill;c.fillText(name,x,y)
     printed.add(name)
   }
-  function badge(line,x,y){
+  function badge(line:string,x:number,y:number){
     if(x<35||x>w-35||y<28||y>h-28)return false
     const a=(w<480?15:20)+line.length*6,b=w<480?19:23,r=box(x,y,a,b)
     if(!clear(r,6))return false
@@ -57,10 +64,10 @@ export function lettering(c,{w,h,k,screen},obstacles){
     c.textAlign='center';c.textBaseline='middle';c.fillText(line,x,y+.5)
     return true
   }
-  function stops(nodes,line,playable){
+  function stops(nodes:StopNode[],line:string,playable:boolean){
     const small=w<540,routeInk=colour(line)
     const ordered=nodes.slice().sort((a,b)=>b.priority-a.priority)
-    const printedNodes=[]
+    const printedNodes:StopNode[]=[]
     for(const n of ordered){
       const size=n.end?(small?5.5:7):small?2.8:5
       if(!n.end&&printedNodes.some(p=>Math.hypot(n.u-p.u,n.v-p.v)<size+(p.end?7:4)))continue
@@ -105,14 +112,14 @@ export function lettering(c,{w,h,k,screen},obstacles){
       }
     }
   }
-  function bridges(spans){
+  function bridges(spans:Span[]){
     if(k<.15)return
     c.save()
     c.font='600 12px Finlandica,sans-serif'
     c.letterSpacing='.7px'
     for(const {name,points,kind} of spans){
       if(kind==='passage')continue
-      const a=points[0],b=points.at(-1),width=c.measureText(name).width
+      const a=points[0],b=points[points.length-1],width=c.measureText(name).width
       if(Math.hypot(a[0]-b[0],a[2]-b[2])*k<width*1.35)continue
       const [x,,z,tx,tz]=points[Math.floor(points.length/2)]
       const [u,v]=screen(x,z),angle=Math.atan(tz/tx)
@@ -127,7 +134,7 @@ export function lettering(c,{w,h,k,screen},obstacles){
     }
     c.restore()
   }
-  function geography(atlas){
+  function geography(atlas:ReturnType<typeof atlasLayer>){
     c.save()
     c.font='italic 500 '+(k>.13?16:13)+'px Finlandica, sans-serif'
     c.letterSpacing='1.8px'
@@ -163,5 +170,5 @@ export function lettering(c,{w,h,k,screen},obstacles){
     }
     c.restore()
   }
-  return {reserve,bridges,stops,badge,geography,hits,protect:(u,v,r)=>boxes.push(box(u,v,r*2,r*2))}
+  return {reserve,bridges,stops,badge,geography,hits,protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
 }

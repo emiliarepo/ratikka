@@ -1,23 +1,46 @@
+import type {Session,StartOptions} from '../core/session.js'
+import type {ActiveRun} from '../core/service.js'
+import type {CityMap,MapSelection} from '../kartta/index.js'
+import type {FinderDirection,FinderStage,Selection,SearchRow,StopRow,VehicleRow,Pin} from './model.js'
 import {lineBar,connections} from '../linjat/index.js'
 import {catalogue,vehicles,search,landing,rideOptions} from './model.js'
 import {clock} from '../core/route.js'
-import {icon,el} from '../ui/art.js'
+import {icon,requireNode} from '../ui/art.js'
 import {colour} from '../kartta/network.js'
 
-const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const direction=d=>d.line+' → '+d.destination
-const title=row=>row.entry?'Tram '+row.number+' → '+row.dir.destination:row.name
-const subtitle=row=>row.entry?(row.entry.stop>=0?'At ':'Next · ')+row.stop.name:
+export interface FinderPages {
+  g:Session
+  stage:FinderStage
+  page:HTMLElement
+  screen:HTMLElement
+  map:CityMap
+  live:boolean
+  update:()=>void
+  app:{playing:boolean;start:(options:StartOptions)=>Promise<unknown>}
+}
+
+const esc=(s:unknown)=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const direction=(d:FinderDirection)=>d.line+' → '+d.destination
+const title=(row:Selection)=>row.entry?'Tram '+row.number+' → '+row.dir.destination:row.name
+const subtitle=(row:SearchRow)=>row.entry?(row.entry.stop>=0?'At ':'Next · ')+row.stop.name:
   [row.code,row.name_sv,row.platform&&'Platform '+row.platform].filter(Boolean).join(' · ')
 
 export class Finder{
-  constructor(pages){
+  readonly pages:FinderPages
+  readonly g:Session
+  readonly directions:FinderDirection[]
+  readonly stops:StopRow[]
+  cars:VehicleRow[]=[]
+  selected:Selection|null=null
+  previous:(Pin & {name:string})|null=null
+  filter:FinderDirection|null=null
+  constructor(pages:FinderPages){
     this.pages=pages
     this.g=pages.g
     this.directions=catalogue(pages.stage)
     this.stops=this.directions.flatMap(d=>d.stops)
   }
-  open(header){
+  open(header:string){
     const {page,map,screen}=this.pages,g=this.g
     this.selected=null
     this.cars=vehicles(this.directions,g)
@@ -36,61 +59,64 @@ export class Finder{
       <div id="stop-lines"></div>
       <footer id="find-detail" aria-live="polite"></footer>`
     screen.className='mapped'
-    el('atlas').hidden=false
+    requireNode('atlas').hidden=false
     if(matchMedia('(pointer:coarse)').matches){
       const toggle=document.createElement('button')
       toggle.id='map-sheet'
       toggle.setAttribute('aria-controls','route-bar find-list')
-      const expand=open=>{
+      const expand=(open:boolean)=>{
         screen.classList.toggle('folded',!open)
         toggle.setAttribute('aria-expanded',String(open))
         toggle.innerHTML=(open?'More map':'Find a stop')+icon('down')
       }
       toggle.onclick=()=>expand(screen.classList.contains('folded'))
-      page.querySelector('header').append(toggle)
+      const heading=page.querySelector('header')
+      if(!heading)throw Error('Missing map header')
+      heading.append(toggle)
       expand(true)
     }
-    const input=el('find-place')
+    const input=requireNode('find-place',HTMLInputElement)
     this.filter=null
     this.bar(this.directions.find(d=>d.key===g.key))
     input.oninput=()=>this.list()
     input.onkeydown=e=>{
-      if(e.key==='Enter'&&!e.isComposing)el('find-list').querySelector('button')?.click()
+      if(e.key==='Enter'&&!e.isComposing)requireNode('find-list').querySelector('button')?.click()
     }
-    el('find-kind').onchange=()=>this.list()
-    el('find-me').onclick=()=>{
+    requireNode('find-kind',HTMLSelectElement).onchange=()=>this.list()
+    requireNode('find-me').onclick=()=>{
       this.filter=null
       this.bar(this.directions.find(d=>d.key===g.key))
       map.show({key:g.key,frame:'local',point:g.pose})
       this.list()
     }
-    if(this.previous)el('find-return').onclick=()=>this.pick(this.previous)
+    const previous=this.previous
+    if(previous)requireNode('find-return').onclick=()=>this.pick(previous)
     map.show({key:g.key,frame:'local',point:g.pose})
     this.list()
     this.pages.update()
   }
-  bar(current){
-    lineBar(el('route-bar'),this.directions,current,d=>{
+  bar(current:FinderDirection|null|undefined){
+    lineBar(requireNode('route-bar'),this.directions,current??null,d=>{
       this.filter=d
       this.bar(d)
       this.pages.map.line(d?.line??'all',d?.key)
       this.list()
-      el('find-dir').focus({preventScroll:true})
+      requireNode('find-dir').focus({preventScroll:true})
     },true)
   }
   list(){
     this.selected=null
-    const kind=el('find-kind').value
+    const kind=requireNode('find-kind',HTMLSelectElement).value
     const rows=search(kind==='tram'?this.cars:kind==='stop'?this.stops:[...this.cars,...this.stops],
-      el('find-place').value,this.filter?.key,this.g.pose)
-    const list=el('find-list')
+      requireNode('find-place',HTMLInputElement).value,this.filter?.key,this.g.pose)
+    const list=requireNode('find-list')
     list.replaceChildren()
     list.scrollTop=0
     this.pages.map.mark(null)
-    el('stop-lines').replaceChildren()
-    el('find-detail').innerHTML='<p>Walking is available on safe ground in the detailed city.</p>'
+    requireNode('stop-lines').replaceChildren()
+    requireNode('find-detail').innerHTML='<p>Walking is available on safe ground in the detailed city.</p>'
     if(!rows.length)list.textContent='No matches. Try another direction or a stop code.'
-    let last
+    let last:string|undefined
     for(const row of rows){
       const group=row.entry?'Trams in service':'Stops'
       if(group!==last){
@@ -108,19 +134,22 @@ export class Finder{
       list.append(b)
     }
   }
-  tap(p){
-    const row=p.entry?this.cars.find(c=>c.entry===p.entry):
-      this.stops.find(s=>s.dir.key===p.key&&s.index===p.index)
-    if(p.entry&&!row)return
+  tap(p:MapSelection|{entry:ActiveRun}){
+    if('entry' in p){
+      const car=this.cars.find(c=>c.entry===p.entry)
+      if(car)this.pick(car)
+      return
+    }
+    const row=this.stops.find(s=>s.dir.key===p.key&&s.index===p.index)
     this.pick(row??{...p,name:'Map pin'})
   }
-  async pick(row,button){
-    const {map}=this.pages,g=this.g,detail=el('find-detail')
+  async pick(row:Selection,button?:HTMLButtonElement){
+    const {map}=this.pages,g=this.g,detail=requireNode('find-detail')
     this.selected=row
-    el('find-place').blur()
-    el('find-list').querySelector('[aria-pressed]')?.removeAttribute('aria-pressed')
+    requireNode('find-place',HTMLInputElement).blur()
+    requireNode('find-list').querySelector('[aria-pressed]')?.removeAttribute('aria-pressed')
     const id=row.entry?.run.uid??row.code
-    button??=id&&[...el('find-list').children].find(b=>b.dataset.id===id)
+    if(id)button??=Array.from(requireNode('find-list').querySelectorAll('button')).find(b=>b.dataset.id===id)
     button?.setAttribute('aria-pressed','true')
     button?.scrollIntoView({block:'nearest'})
     if(row.dir)this.bar(row.dir)
@@ -128,16 +157,18 @@ export class Finder{
     const label=row.entry?'Board tram '+row.number:'Walk here'
     detail.innerHTML='<strong>'+esc(title(row))+'</strong><p></p><button class="confirm" disabled>'+label+icon('arrow')+'</button>'
     const status=detail.querySelector('p'),go=detail.querySelector('button')
-    const shared=connections(this.directions,row,d=>{
+    if(!status||!go)throw Error("Missing map detail controls")
+    const shared=row.code?connections(this.directions,row,d=>{
       this.filter=d
       this.bar(d)
       this.list()
-      this.pick(d.stops.find(s=>s.code===row.code))
-      el('find-dir').focus({preventScroll:true})
-    })
-    el('stop-lines').replaceChildren(...(shared?[shared]:[]))
+      const stop=d.stops.find(s=>s.code===row.code)
+      if(stop)this.pick(stop)
+      requireNode('find-dir').focus({preventScroll:true})
+    }):null
+    requireNode('stop-lines').replaceChildren(...(shared?[shared]:[]))
     status.textContent='Checking the ground…'
-    let point
+    let point:Awaited<ReturnType<typeof landing>>=null
     if(!row.entry){
       try{point=await landing(row,g)}
       catch{status.textContent='City data unavailable. Try again.';go.hidden=true;return}
@@ -152,8 +183,8 @@ export class Finder{
     go.onclick=async()=>{
       if(this.selected!==row||!this.pages.live)return
       const save=g.save()
-      const options=row.entry?rideOptions(g,row):{mode:'walk',key:row.dir?.ride?row.dir.key:row.key??g.key,
-        point,time:g.clock,meters:g.meters,parked:save.parked,displaced:save.parked?save.displaced:null}
+      const options:StartOptions|null=row.entry?rideOptions(g,row):{mode:'walk',key:row.dir?.ride?row.dir.key:row.key??g.key,
+        point,time:g.clock,meters:g.meters,parked:save?.parked,displaced:save?.parked?save.displaced:null}
       if(!options){status.textContent='This service is no longer available.';go.disabled=true;return}
       const previous={...g.pose,key:g.key,name:'Previous location'}
       await this.pages.app.start(options)

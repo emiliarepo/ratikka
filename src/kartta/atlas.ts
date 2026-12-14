@@ -1,25 +1,64 @@
+import {record,list,finite} from '../core/rc.js'
+import {bounds,path,samples,context,type Bounds,type XY,type MapMeta,type Viewport} from './data.js'
 import {asset,file} from '../core/files.js'
 
-const land='#f5f1e7', sea='#b3d9dc'
-const inside=(b,x,z)=>x>=b[0]&&z>=b[1]&&x<=b[2]&&z<=b[3]
+type Street=[string,number,number,number,number]
+type Bucket={path:Path2D;l:number;r:number;t:number;b:number}
+type Prepared=Awaited<ReturnType<typeof prepare>>
+interface Frame extends Viewport {dpr:number}
+interface AtlasData {
+  bounds:Bounds
+  sea:XY[][]
+  layers:Record<string,[number,XY[],string|null][]>
+  names:[number,string,number,number,string][]
+  relief:{bounds:Bounds;png:string}
+  platforms:{points:number[][];width:number}[]
+}
 
-function add(path,points){
+export function assertAtlas(raw:unknown):asserts raw is AtlasData{
+  if(!record(raw)||raw.version!==1||!bounds(raw.bounds)||!record(raw.layers)||
+     !record(raw.relief)||!bounds(raw.relief.bounds)||typeof raw.relief.png!=='string'||!raw.relief.png||
+     !list(raw.sea)||!list(raw.names)||!list(raw.platforms))throw Error('Invalid map atlas')
+  for(const key of ['green','street','main','lane','rail','buildings','water','bridge']){
+    if(!list(raw.layers[key]))throw Error('Missing layer '+key)
+  }
+  for(const [key,ways] of Object.entries(raw.layers)){
+    if(key in Object.prototype||!list(ways))throw Error('Invalid layer '+key)
+    for(const way of ways){
+      if(!list(way)||!finite(way[0])||!path(way[1])||!(way[2]===null||typeof way[2]==='string'))
+        throw Error('Invalid way in '+key)
+    }
+  }
+  for(const ring of raw.sea)if(!path(ring)||ring.length<3)throw Error('Invalid sea ring')
+  for(const n of raw.names){
+    if(!list(n)||!finite(n[0])||typeof n[1]!=='string'||!finite(n[2])||!finite(n[3])||typeof n[4]!=='string')
+      throw Error('Invalid place label')
+  }
+  for(const p of raw.platforms){
+    if(!record(p)||!finite(p.width)||p.width<=0||!samples(p.points))throw Error('Invalid map platform')
+  }
+}
+
+const land='#f5f1e7', sea='#b3d9dc'
+const inside=(b:Bounds,x:number,z:number)=>x>=b[0]&&z>=b[1]&&x<=b[2]&&z<=b[3]
+
+function add(path:Path2D,points:XY[]){
   path.moveTo(...points[0])
   for(let i=1;i<points.length;i++)path.lineTo(...points[i])
 }
 
 // Group paths by neighbourhood, retaining the actual extents of long ways.
-async function prepare({layers,sea:rings,names,bounds,relief,platforms}){
-  const water=new Path2D(), groups={}, streets=[]
+async function prepare({layers,sea:rings,names,bounds,relief,platforms}:AtlasData){
+  const water=new Path2D(), groups:Record<string,Bucket[]>={}, streets:Street[]=[]
   for(const ring of rings){add(water,ring);water.closePath()}
   for(const [kind,ways] of Object.entries(layers)){
-    const buckets=new Map()
+    const buckets=new Map<number,Bucket>()
     for(const [,points,name] of ways){
       const [x,z]=points[0],id=Math.floor(x/512)*1000+Math.floor(z/512)
-      if(!buckets.has(id))buckets.set(id,{path:new Path2D(),l:x,r:x,t:z,b:z})
-      const g=buckets.get(id)
+      let g=buckets.get(id)
+      if(!g){g={path:new Path2D(),l:x,r:x,t:z,b:z};buckets.set(id,g)}
       add(g.path,points)
-      let best=0,anchor
+      let best=0,anchor:Street|undefined
       for(let i=0;i<points.length;i++){
         const [u,v]=points[i]
         g.l=Math.min(g.l,u);g.r=Math.max(g.r,u);g.t=Math.min(g.t,v);g.b=Math.max(g.b,v)
@@ -31,7 +70,7 @@ async function prepare({layers,sea:rings,names,bounds,relief,platforms}){
           }
         }
       }
-      if(best>38)streets.push(anchor)
+      if(best>38&&anchor)streets.push(anchor)
     }
     groups[kind]=[...buckets.values()]
   }
@@ -42,7 +81,7 @@ async function prepare({layers,sea:rings,names,bounds,relief,platforms}){
   return {groups,water,names,streets,bounds,relief:{image,bounds:relief.bounds},platforms}
 }
 
-function draw(c,{groups,water,bounds,relief,platforms},x,z,k,w,h){
+function draw(c:CanvasRenderingContext2D,{groups,water,bounds,relief,platforms}:Prepared,x:number,z:number,k:number,w:number,h:number){
   c.save()
   c.translate(w/2-x*k,h/2-z*k)
   c.scale(k,k)
@@ -50,14 +89,14 @@ function draw(c,{groups,water,bounds,relief,platforms},x,z,k,w,h){
   c.beginPath();c.rect(l,t,r-l,b-t);c.clip()
   c.fillStyle=land;c.fillRect(l,t,r-l,b-t)
   c.lineCap=c.lineJoin='round'
-  const visible={}
+  const visible:Record<string,Bucket[]>={}
   for(const [key,items] of Object.entries(groups))
     visible[key]=items.filter(i=>i.l<x+w/2/k&&i.r>x-w/2/k&&i.t<z+h/2/k&&i.b>z-h/2/k)
-  function ink(path,colour,width=0){
+  function ink(path:Path2D,colour:string,width=0){
     if(width){c.strokeStyle=colour;c.lineWidth=width;c.stroke(path)}
     else{c.fillStyle=colour;c.fill(path,'evenodd')}
   }
-  function layer(key,...args){for(const {path} of visible[key])ink(path,...args)}
+  function layer(key:string,...args:[string,number?]){for(const {path} of visible[key])ink(path,...args)}
   layer('green','#d4e2c6')
   const [west,north,east,south]=relief.bounds
   c.drawImage(relief.image,west,north,east-west,south-north)
@@ -98,7 +137,7 @@ function draw(c,{groups,water,bounds,relief,platforms},x,z,k,w,h){
 }
 
 // Feather finite source boundaries onto the paper at regional scales.
-function margins(c,{x,z,k,w,h},bounds){
+function margins(c:CanvasRenderingContext2D,{x,z,k,w,h}:Viewport,bounds:Bounds){
   const [l,t,r,b]=bounds
   const L=w/2+(l-x)*k,T=h/2+(t-z)*k,R=w/2+(r-x)*k,B=h/2+(b-z)*k
   const size=Math.min(48,(B-T)*.15)
@@ -111,14 +150,16 @@ function margins(c,{x,z,k,w,h},bounds){
   }
 }
 
-export function atlas(meta,refresh){
-  let data,backup,cache,requested=false,closed=false
+export function atlas(meta:MapMeta,refresh:()=>void){
+  if(!bounds(meta.bounds))throw Error("Invalid city bounds")
+  let data:Prepared|null=null,backup:HTMLImageElement|null=null,cache:Frame|null=null,requested=false,closed=false
   const buffer=document.createElement('canvas')
   function request(){
     if(requested)return
     requested=true
     file('kartta.rc').then(async raw=>{
       if(closed)return
+      assertAtlas(raw)
       const result=await prepare(raw)
       if(closed)return
       data=result
@@ -127,10 +168,10 @@ export function atlas(meta,refresh){
       if(closed)return
       const img=new Image()
       img.onload=()=>{backup=img;refresh()}
-      img.src=asset('map.webp')
+      img.src=asset('map.webp').href
     })
   }
-  function paint(c,{x,z,k,w,h,dpr},moving){
+  function paint(c:CanvasRenderingContext2D,{x,z,k,w,h,dpr}:Frame,moving:boolean){
     request()
     c.fillStyle='#efece3';c.fillRect(0,0,w,h)
     if(!data){
@@ -147,10 +188,10 @@ export function atlas(meta,refresh){
       (moving?Math.abs(Math.log(k/cache.k))<.32:cache.k===k)&&
       Math.abs(cache.x-x)+w/(2*k)<=cache.w/(2*cache.k)&&
       Math.abs(cache.z-z)+h/(2*k)<=cache.h/(2*cache.k)
-    if(!reuse){
+    if(!cache||!reuse){
       const bw=Math.ceil(w*1.35),bh=Math.ceil(h*1.35)
       buffer.width=Math.ceil(bw*dpr);buffer.height=Math.ceil(bh*dpr)
-      const g=buffer.getContext('2d')
+      const g=context(buffer)
       g.scale(dpr,dpr)
       draw(g,data,x,z,k,bw,bh)
       cache={w:bw,h:bh,x,z,k,dpr}
@@ -160,6 +201,6 @@ export function atlas(meta,refresh){
     margins(c,{x,z,k,w,h},data.bounds)
   }
   return {paint,get names(){return data?.names||[]},get streets(){return data?.streets||[]},
-    contains:(x,z)=>inside(meta.bounds,x,z),
+    contains:(x:number,z:number)=>inside(meta.bounds,x,z),
     close(){closed=true;buffer.width=buffer.height=0;data=cache=backup=null}}
 }
