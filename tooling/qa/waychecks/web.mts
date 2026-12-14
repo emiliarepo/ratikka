@@ -1,3 +1,6 @@
+import {realpathSync} from 'node:fs'
+import {sep} from 'node:path'
+import {pathToFileURL} from 'node:url'
 import type {ResolveHook} from 'node:module'
 
 // Standalone web exports have an import map, not a Node package or dependencies.
@@ -8,14 +11,13 @@ export function initialize(data:unknown):void{
   if(typeof data!=='object'||data===null||!('root' in data)||!('three' in data)||
       typeof data.root!=='string'||typeof data.three!=='string')
     throw new TypeError('Expected web root and Three.js module URLs')
-  root=data.root
+  root=pathToFileURL(realpathSync(new URL(data.root))+sep).href
   three=data.three
 }
 
 export const resolve:ResolveHook=async(specifier,context,next)=>{
-  if(root&&three&&specifier==='three'&&context.parentURL?.startsWith(root))
-    return {url:three,shortCircuit:true}
-  const result=await next(specifier,context)
+  const mapped=root&&three&&specifier==='three'&&context.parentURL?.startsWith(root)?three:specifier
+  const result=await next(mapped,context)
   if(root&&result.url.startsWith(root)&&result.url.endsWith('.js'))result.format='module'
   return result
 }
