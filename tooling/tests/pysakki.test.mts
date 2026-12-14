@@ -1,16 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route} from '../web/core/route.js'
-import {Ground,platformHeight,stopPostAlong,stopPostInset} from '../web/core/spatial.js'
+import {Ground,platformHeight,stopPostAlong,stopPostInset,type Platform} from '../web/core/spatial.js'
 import {valmetSections,boardingPoints} from '../web/valmet/spec.js'
 import {createWalkers} from '../web/walkers/index.js'
 import {createStop} from '../web/stops/index.js'
 
-const d={track:'3-0',code:'H0813',s:30,width:1.46,side:1,start:17.22,end:42.62,
+const d:Platform & {code:string;s:number;side:1}={track:'3-0',code:'H0813',s:30,width:1.46,side:1,start:17.22,end:42.62,
   points:Array.from({length:17},(_,i)=>[17.22+i*25.4/16,5,0,1,0])}
 const paths={bridges:[],platforms:[d]}
 const ground=new Ground({cells:[]},paths)
-const route=new Route(d.track,{length:60,stops:[d],points:Array.from({length:61},(_,x)=>[x,5,0]),speed:Array(61).fill(25)})
+const route=new Route(d.track,{length:60,first:0,last:60,stops:[d],points:Array.from({length:61},(_,x)=>[x,5,0]),speed:Array(61).fill(25)})
 
 test('short kerb has five flat Valmet landings and a continuous walking strip',()=>{
   for(const p of boardingPoints(valmetSections(route,d.s))){
@@ -40,7 +40,7 @@ test('short kerb queues follow Valmet openings',()=>{
 })
 
 test('waiting passengers cross a 12 cm sill gap at low and high frame rates',()=>{
-  const shifted={...d,points:d.points.map(([x,y,,tx,tz])=>[x,y,.12,tx,tz])}
+  const shifted:Platform={...d,points:d.points.map(([x,y,,tx,tz])=>[x,y,.12,tx,tz])}
   const paths={bridges:[],platforms:[shifted]}
   const ground=new Ground({cells:[]},paths)
   const trams=[{key:d.track,stock:'valmet',s:d.s,doors:1,doorSide:1,speed:0}]

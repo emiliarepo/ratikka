@@ -8,19 +8,22 @@ import { createValmet } from '../web/valmet/index.js';
 import {interiorCamera, aisleCamera} from '../web/valmet/camera.js';
 import * as V from '../web/valmet/interior.js';
 
-const context = new Proxy({}, { get: (o, k) => o[k] ?? (() => {}) });
-globalThis.document = { createElement: () => ({ getContext: () => context }) };
-const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, a + ' vs ' + b);
+const context = new Proxy({}, { get: (o, k) => Reflect.get(o,k) ?? (() => {}) });
+Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}});
+const close = (a:number, b:number) => assert.ok(Math.abs(a - b) < 1e-7, a + ' vs ' + b);
 const car = createValmet(), eye = new PerspectiveCamera();
 const t = { s: 40, stop: 1, doors: 1, speed: 0, doorSide: 1 };
 const routes = [false, true].map(bend => new Route(bend ? 'curve' : 'straight', {
-  length: 100, speed: Array(201).fill(30), stops: [],
+  length:100,first:0,last:100,speed: Array(201).fill(30), stops: [],
   points: Array.from({ length: 201 }, (_, i) => bend
     ? [19 * Math.cos(i / 38), i * .008, 19 * Math.sin(i / 38)] : [0, 0, -i / 2]),
 }));
+function eyeHeight(p:NonNullable<ReturnType<typeof V.stand>>){
+  const pose=V.interiorPose(p);assert.ok(pose);return pose.y;
+}
 const paths = new URL('../web/city/paths.rc', import.meta.url);
 if (existsSync(paths)) {
-  const city = routesFrom(JSON.parse(gunzipSync(readFileSync(paths))));
+  const city = routesFrom(JSON.parse(gunzipSync(readFileSync(paths)).toString()));
   routes.push(city['13-0'], city['13-1']);
 }
 test('every native seat, including sideways folding seats, is aimable and faces into free space', () => {
@@ -33,14 +36,17 @@ test('every native seat, including sideways folding seats, is aimable and faces 
   car.group.updateMatrixWorld(true);
   for (const [i, s] of V.seats.entries()) {
     const p = V.stand(i);
+    assert.ok(p);
     const x = s.x - p.x;
     p.bearing = Math.sign(x) * Math.PI / 2;
-    p.pitch = Math.atan2(s.floor + .50 - V.interiorPose(p).y, Math.abs(x));
+    p.pitch = Math.atan2(s.floor + .50 - eyeHeight(p), Math.abs(x));
     const fleet = Array.from({ length: 42 }, (_, k) => 71 + k);
     const n = fleet.find(k => !V.occupied(k, i));
+    assert.ok(n!==undefined);
     assert.equal(V.freeSeat(n, i), i);
     assert.equal(V.seatInSight(p, n), i);
     const busy = fleet.find(k => V.occupied(k, i));
+    assert.ok(busy!==undefined);
     assert.equal(V.seatInSight(p, busy), -1);
     assert.notEqual(V.freeSeat(busy, i), i);
     assert.ok(interiorCamera(eye, car, null, i));
@@ -57,8 +63,8 @@ test('every native seat, including sideways folding seats, is aimable and faces 
 });
 test('native stair treads and floor changes', () => {
   for (const edge of [1.53, 1.79, 2.05]) {
-    const before = V.interiorPose(V.aisle(edge - .001)).y;
-    const after = V.interiorPose(V.aisle(edge + .001)).y;
+    const before = eyeHeight(V.aisle(edge-.001));
+    const after = eyeHeight(V.aisle(edge+.001));
     assert.ok(after > before && after - before < .004);
   }
   for (const d of V.doors) {
@@ -82,11 +88,13 @@ for (const route of routes) {
       V.guardBody(route, t, q, p);
       close(d.project(q).out, 1.38);
       const rider = V.board(route, t, p);
+      assert.ok(rider);
       close(rider.bearing, -Math.PI / 2);
-      assert.equal(V.beside(rider).z, d.z);
+      assert.equal(V.beside(rider)?.z, d.z);
       close(V.floorAt(rider), d.sill);
-      const ground = { surface: () => ({ y: p.y, kind: 'platform' }) };
+      const ground = { surface: () => ({ y: p.y, kind: 'platform',blocked:false }) };
       const exit = V.landing(route, t, ground, rider.z);
+      assert.ok(exit);
       close(d.project(exit).out, 1.73);
       assert.equal(V.landing(route, t, { surface: () => ({ kind: 'platform', blocked: true, y: p.y }) }, rider.z), null);
       for (const change of [{ doors: .5 }, { stop: -1 }, { speed: 1 }, { doorSide: -1 }]) {
@@ -115,7 +123,7 @@ for (const route of routes) {
         assert.ok(trace.flat().every(Number.isFinite));
         return trace;
       });
-      assert.deepEqual(...traces);
+      assert.deepEqual(traces[0],traces[1]);
     }
   });
 }
