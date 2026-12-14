@@ -20,3 +20,5 @@ The packing step filters short, blocked or unsupported lane fragments, so a clea
 ## First public-corpus spot check
 
 The published manifest SHA-256 started `3ee20f59e2ee05b46` and listed 2,171 cells. A read-only check on owner tiles `20_0`, `29_-4`, `30_-5` and `30_-4` used eight additional sampled neighbours. It checked 45 walking and 17 road lanes (10,013 centre samples); three bracketed surface leads appeared on two walking lanes. They were at (5655.97, 8.17, −661.47), (5784.98, 3.87, −608.54) and (5767.36, 4.51, −600.46). The largest sampled interval was 27.5 m. No lead was classified as a confirmed gameplay defect: these may be legal unpaved transitions. This run does not cover every line or the Yliskylä terminus.
+
+Use the [local walking catchment](walk-catchment.md) to compare the surrounding ground from a fixed start and named points; it independently reports where coverage or level prevents a verdict.
