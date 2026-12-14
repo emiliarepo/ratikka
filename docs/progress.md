@@ -81,3 +81,7 @@ Migrated both tram renderers, including the cab controls, running gear, saloon, 
 The shared build now carries five lines in both directions. The normal data fetch includes the southern sources. Both directions of 2 and 3 use the single-ended Valmet with five doors. The timetable handles non-passenger running between the Kuusitie berths and through service at Olympia Terminal. The city has 1,461 cells. Network and headway checks passed, and the timetable replay checked 6,237 weekly trips, 6,023 handoffs and 162 platform visits at 15 and 60 Hz. All ten directions opened in Drive and Ride on desktop.
 
 Replaced six generic or distant façades with Helsinki Cathedral, Kallio Church, Stockmann, Eira Hospital, Olympia Terminal and the Old Market Hall. Added the stepped quay and forecourt, Pasila deck joins, Kallio street cuts, compact boarding furniture and support beneath sloping blocks. [Scenery coverage](roadmap.md#regular-routes-and-scenery) records the remaining lighter streets. Shoulder slopes, some short kerb ends, route traffic and physical phone performance need further review.
+
+## 14 December 2026 · Doors and crowds
+
+[Passenger exchange](virta.md) now uses the active car's door positions, step heights and platform side. The boarding area clears before passengers enter. Street, vehicle and station crowds also share a reversible costume setting for the current page. Ordinary clothing is the default.

@@ -89,11 +89,11 @@ export function createTravellers(terminus,data){
         const d=(eye.x-a.x)**2+(eye.z-a.z)**2
         if(refresh)p.close=d<24**2
         if(!p.close){
-          if(d<96**2)far(a,time,ctx.season??'summer',a.distance)
+          if(d<96**2)far(a,time,ctx.season??'summer',a.distance,null)
           continue
         }
         if(!giveWay(a,ctx.walker,terminus))continue
-        near(a,time,ctx.season??'summer',a.distance)
+        near(a,time,ctx.season??'summer',a.distance,eye)
         const base=transform(null,a.x,a.y+.018,a.z,0,a.yaw)
         shadows.setMatrixAt(shadows.count++,base)
         if(p.bag){

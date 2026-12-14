@@ -140,8 +140,8 @@ export class Neighbours{
     this.previous=clock
     const trams=game.traffic.filter(t=>t.uid!==game.controlled&&t.uid!==game.displaced)
     if(game.mode!=='walk'){
-      const {s,speed,doors,doorSide,flip}=game.train
-      trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip})
+      const {s,speed,doors,doorSide,flip,open,until}=game.train
+      trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip,open,until,player:true})
     }
     const corridors=trams.map(t=>({...this.routes[t.key].pose(t.s),key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors}))
     // Feed the whole approach to crossing pedestrians before applying draw limits.
@@ -156,7 +156,7 @@ export class Neighbours{
       else cars.push(a)
     }
     this.cars=cars.slice(0,[12,21,30][this.detail])
-    this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:actors,
+    this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:actors,walking:game.mode==='walk',
       walker:game.walker,limit:[26,42,56][this.detail]})
     this.people.push(...cycles.slice(0,5+this.detail*3))
     if(game.walker&&game.mode==='walk'&&game.view==='follow'&&game.showAvatar!==false){
@@ -165,6 +165,6 @@ export class Neighbours{
     }
     this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
-    this.life.update({time:clock,night:ctx.night,season:ctx.season,people:this.people,cars:this.cars})
+    this.life.update({eye:focus,time:clock,night:ctx.night,season:ctx.season,people:this.people,cars:this.cars})
   }
 }
