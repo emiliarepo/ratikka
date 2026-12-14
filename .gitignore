@@ -167,3 +167,6 @@ __pycache__/
 /tests/waycheck-web.test.mjs
 
 /web/landmarks/kiasma/*.js
+
+/sources/coastcheck/joins.mjs
+/tests/coastcheck.test.mjs
