@@ -2,7 +2,7 @@
 import gzip
 import json
 import subprocess
-from math import atan, degrees
+from math import atan, degrees, isclose
 from compiler.bridge_paths import bank, connected, slice_at
 from compiler.geo import OUT, ROOT, registry
 
@@ -57,6 +57,17 @@ def verify_levels(result, walks):
               r['end']==int(result['end']=='exit') and r['centre']*result['side']>0]
     if not traces:
         return dict(result,status='unjudged',reason='no packed walk')
+    first = traces[0]
+    centre, width, radius = first['centre'],first['width'],first['radius']
+    edge = max(0,width/2-radius-.03)
+    offsets = sorted(trace['lateral']-centre for trace in traces)
+    if (width <= 0 or radius <= 0
+            or any(t['centre']!=centre or t['width']!=width or t['radius']!=radius for t in traces)
+            or not isclose(offsets[0],-edge,abs_tol=1e-6)
+            or not isclose(offsets[-1],edge,abs_tol=1e-6)
+            or not any(abs(x)<1e-6 for x in offsets)
+            or any(not 0 < b-a <= .650001 for a,b in zip(offsets,offsets[1:]))):
+        return dict(result,status='unjudged',reason='incomplete width coverage',walks=len(traces))
     for trace in traces:
         start,finish = trace['from'],trace['to']
         if (trace['status']!='connected' or start.get('source')!=result['way'] or

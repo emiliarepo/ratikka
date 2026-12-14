@@ -11,6 +11,19 @@ from compiler.geo import Feature, Layer
 from compiler.objects import Buildings
 
 
+@pytest.mark.parametrize('wide',[False,True])
+def test_packed_height_must_reach_the_estimate_in_both_metadata_and_geometry(wide):
+    from base64 import b64encode
+    from qa.building_heights import check_top
+    xyz = np.array([[0,1401,0],[100,1401,0],[0,1401,100]],'<i4' if wide else '<i2')
+    b = dict(id='sample',base=6.,top=14.01,mesh=False,wide=wide,tri=b64encode(xyz).decode())
+    check_top(b,8.)
+    with pytest.raises(ValueError,match='packed top'):
+        check_top(b,9.)
+    with pytest.raises(ValueError,match='triangle top'):
+        check_top(dict(b,top=14.02),8.02)
+
+
 def house(i, x=200, **props):
     p = dict(tyyppi='Asuinrakennus', year=1980, floors=1, mesh_count=0)
     p.update(props)
