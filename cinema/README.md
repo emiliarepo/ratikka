@@ -39,7 +39,7 @@ ffmpeg -i build/RATIKKA-trailer.mp4 -vf scale=1280:720:flags=lanczos \
 
 - **0–4 s** · A moving close-up in a purpose-built depot. [Export](export.py) takes the same Artic X54 geometry as the game. [Cycles](macro.py) lights the headlamps, glass and rail-side details. This is the only ray-traced shot.
 - **4–16 s** · Cross the water, find the station and cathedral, then trace one real alignment for each numbered line. The [map and type](../browser-tooling/cinema/captions.ts) use the game’s route pack, wordmark, Manrope and Finlandica.
-- **16–36 s** · Drive, board, ride and walk. Look for Karhupuisto’s lamp, the green Valmet and the red SpåraKOFF. [Shot list](shoot.py) and [recorder](camera.js) use the actual stage, lens, tram and actors.
+- **16–36 s** · Drive, board, ride and walk. Look for Karhupuisto’s lamp, the green Valmet and the red SpåraKOFF. [Shot list](shoot.py) and [recorder](../browser-tooling/cinema/camera.ts) use the actual stage, lens, tram and actors.
 - **36–58 s** · Change light, weather and season. The [cut](cut.py) lets the last bell ring over the bridge before the logo, play address and map credits.
 - [Score and foley](viiva.py) arrange the opening notes of the game’s title into a new piece using the [instrument studio](../score/studio.py). Motor tones, rail noise, doors, rain and bell are synthesised for the edit. The master uses two-pass loudness measurement, BT.709 video and 48 kHz stereo AAC.
 

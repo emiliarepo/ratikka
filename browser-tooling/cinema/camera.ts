@@ -1,24 +1,62 @@
+// Runtime view of the QA hook consumed by the offline recorder.
+type FilmVec2 = [number, number]
+type FilmVec3 = [number, number, number]
+type FilmShot = {
+  name: string; seconds: number; key: string; s: number; speed: number; hour: number; fov: number;
+  eye?: FilmVec3|null; look?: FilmVec3|null; dolly?: FilmVec3; aim?: FilmVec3;
+  angle?: FilmVec2; pan?: FilmVec2; world?: boolean; doors?: boolean;
+  season?: string; weather?: string; view?: string; seat?: number; stock?: string; fullRaster?: boolean;
+}
+type RecorderApp = {
+  loading: boolean
+  settings: object
+  stage: {
+    lens: {free: unknown; yaw: number; pitch: number;
+      fly(pose: {x: number; y: number; z: number; pitch: number; yaw: number; fov: number}): void}
+    frame(dt: number, input: object): void
+    resize(): void
+    prepare(request: {mode: 'drive'; view: string; key: string; s: number;
+      time: number; seat: number; stock?: string}): Promise<unknown>
+    routes: Record<string, {first: number}>
+    gl: Pick<WebGL2RenderingContext, 'getError'|'isContextLost'|'drawingBufferWidth'|'drawingBufferHeight'>
+    city: {failed: {size: number}}
+    display: {setPixelRatio(ratio: number): void; domElement: HTMLCanvasElement}
+  }
+  game: {
+    stock: unknown
+    route: {pose(s: number, lateral: number): {x: number; y: number; z: number}}
+    train: {s: number; speed: number; open: boolean; holding: boolean; stop: unknown}
+    advance(dt: number, input: object): void
+  }
+}
+
+interface Window { ratikka: RecorderApp }
+
 ()=>{
   // The main loop relinquishes the frame clock to the recorder. Each take
   // still renders the game's train, crowds, lights, weather and passing traffic.
   const a=window.ratikka,s=a.stage,g=a.game
   a.loading=true
-  let shot
-  const slide=(p,d,q)=>p.map((x,i)=>x+(d?.[i]??0)*q)
-  function frame(u,dt){
+  let shot: FilmShot
+  function slide(p: FilmVec2,d: FilmVec2|undefined,q: number): FilmVec2
+  function slide(p: FilmVec3,d: FilmVec3|undefined,q: number): FilmVec3
+  function slide(p: number[],d: number[]|undefined,q: number): number[] {
+    return p.map((x,i)=>x+(d?.[i]??0)*q)
+  }
+  function frame(u: number,dt: number){
     const sh=shot, q=u*.73+.27*u*u*(3-2*u)
     const station=sh.s+u*sh.seconds*sh.speed
     const lens=s.lens
     const orient=slide(sh.angle??[0,0],sh.pan,q)
     const r=g.route
-    function world(v){
+    function world(v: FilmVec3): FilmVec3{
       if(sh.world)return v
       const p=r.pose(station+v[0],v[1])
       return [p.x,p.y+v[2],p.z]
     }
     if(sh.eye){
       const [x,y,z]=world(slide(sh.eye,sh.dolly,q))
-      const [tx,ty,tz]=world(slide(sh.look,sh.aim,q))
+      const [tx,ty,tz]=world(slide(sh.look!,sh.aim,q))
       lens.fly({x,y,z,pitch:Math.atan2(ty-y,Math.hypot(tx-x,tz-z)),
         yaw:Math.atan2(x-tx,z-tz),fov:sh.fov})
     }else{
@@ -41,8 +79,8 @@
     if(s.gl.getError()||s.city.failed.size||s.gl.isContextLost())throw Error('Failed scene '+sh.name)
   }
 
-  window.director={
-    async start(sh){
+  Object.assign(window,{director:{
+    async start(sh: FilmShot){
       shot=sh
       Object.assign(a.settings,{quality:2,season:sh.season??'summer',weather:sh.weather??'clouds',
         fov:sh.fov,resolution:1,shadows:true,optics:true,reflections:true,muted:true,reduced:false})
@@ -57,9 +95,9 @@
       for(let j=0;j<10;j++)frame(0,.01)
       return [g.stock,g.train.stop,s.gl.drawingBufferWidth,s.gl.drawingBufferHeight]
     },
-    render(u,dt){
+    render(u: number,dt: number){
       frame(u,dt)
       return s.display.domElement.toDataURL('image/jpeg',.987).split(',')[1]
     }
-  }
+  }})
 }

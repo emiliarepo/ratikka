@@ -18,3 +18,8 @@ test('rejects changed wrappers, module tails and non-function output', () => {
   assert.throws(() => browserExpression(wrapped + 'export {};\n', name), SyntaxError)
   assert.throws(() => browserExpression('"use strict";\n4;\n', name), /inline browser function/)
 })
+
+test('also accepts the synchronous recorder entry point', () => {
+  const source = '"use strict";\n() => {\n    return 24;\n};\n'
+  assert.equal(runInNewContext(browserExpression(source, 'cinema/camera.js'))(), 24)
+})
