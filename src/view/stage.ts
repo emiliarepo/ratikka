@@ -8,13 +8,13 @@ import {createRainlight} from '../rainlight/index.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {file} from '../core/files.js'
-import {Session,stopPoint} from '../core/session.js'
+import {Session,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../core/session.js'
 import {shortPlatforms} from '../core/stock.js'
 import {routesFrom,mod} from '../core/route.js'
 import {DutyTable,dutyRoutes} from '../core/duties.js'
 import {fitBridges} from '../bridges/index.js'
 import {createSoundscape} from '../audio/index.js'
-import {createSky} from './weather.js'
+import {createSky,type SkyTime} from './weather.js'
 import {createLighting} from './lighting.js'
 import {CityView} from './city.js'
 import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
@@ -23,11 +23,32 @@ import {showers} from './showers.js'
 import {Neighbours} from './street.js'
 import {decorate} from './decoration.js'
 import {createTrack} from './track.js'
+import {readSceneData} from './scene-data.js'
 
-export const nextPaint=()=>new Promise(requestAnimationFrame)
+export interface StageSettings {
+  quality:0|1|2
+  optics:boolean
+  shadows:boolean
+  reflections:boolean
+  resolution:number
+  fov:number
+  muted:boolean
+  volume:number
+  effects?:number
+  reduced:boolean
+  touch:boolean
+  season:SkyTime['season']
+  weather:SkyTime['weather']
+}
+type SceneFrame=SkyTime & {
+  clock:number; walker:Pedestrian|null; night:number; watery?:number
+  contactHeight(p:{x:number; z:number}):number
+}
+type StageStart=StartOptions|{mode:'menu'}
+export const nextPaint=()=>new Promise<number>(requestAnimationFrame)
 export const titleStart=4306
 
-export async function makeStage(canvas,settings,progress){
+export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void){
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
   const display=new T.WebGLRenderer({canvas,antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance',alpha:false})
@@ -38,10 +59,11 @@ export async function makeStage(canvas,settings,progress){
   const sound=createSoundscape()
   progress(.08)
   await nextPaint()
-  const [meta,paths,horizon,timetable,network,traffic,walkers,fronts]=await Promise.all([
-    ...['city.json','paths.rc','horizon.rc','timetable.rc','network.rc','traffic.rc','walkers.rc'].map(file),
-    file('fronts.json').catch(()=>({tiles:{}})),loadOperatorMark().catch(()=>false)
+  const [cityRaw,pathsRaw,horizonRaw,timetable,network,trafficRaw,walkersRaw,fronts]=await Promise.all([
+    file('city.json'),file('paths.rc'),file('horizon.rc'),file('timetable.rc'),file('network.rc'),
+    file('traffic.rc'),file('walkers.rc'),file('fronts.json').catch(()=>({tiles:{}})),loadOperatorMark().catch(()=>false)
   ])
+  const {meta,paths,horizon,traffic,walkers}=readSceneData(cityRaw,pathsRaw,horizonRaw,trafficRaw,walkersRaw)
   if(meta.extras?.includes('piers.rc'))paths.piers=await file('piers.rc')
   const signals=createSignals(meta.extras?.includes('signals.rc')?await file('signals.rc'):null)
   scene.add(signals.group)
@@ -67,7 +89,7 @@ export async function makeStage(canvas,settings,progress){
   const lighting=createLighting(city.ground,settings,optics.supported)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const life=new Neighbours(city,routes,paths,traffic,walkers)
-  game.roads=life.traffic
+  game.roads=life.traffic??undefined
   const marine=createMarine(boats)
   const hetki=createHetki({paths,routes,ground:city.ground})
   scene.add(marine.group)
@@ -76,7 +98,8 @@ export async function makeStage(canvas,settings,progress){
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
   const forward=new T.Vector3(),gl=display.getContext()
-  let tick=0,lastMirror=false,titleTime=0,time=0,ctx={}
+  let tick=0,lastMirror=false,titleTime=0,time=0
+  let ctx:SceneFrame
   const cadence=createCadence()
   let adaptive=false
   function resize(){
@@ -118,7 +141,7 @@ export async function makeStage(canvas,settings,progress){
     return game.pose
   }
   const warm=createWarmup(display,scene,camera,city,settings,rainlight)
-  async function prepare(options,report=()=>{},all=false){
+  async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false){
     signals.reset()
     const gameMode=options.mode
     let pos
@@ -143,7 +166,7 @@ export async function makeStage(canvas,settings,progress){
     frame(0,{})
     await nextPaint()
   }
-  function frame(dt,inputs){
+  function frame(dt:number,inputs:Partial<JourneyInput>){
     if(adaptive){
       const ratio=cadence.sample(dt)
       if(ratio!==undefined)display.setDrawingBufferSize(innerWidth,innerHeight,ratio)
@@ -197,8 +220,8 @@ export async function makeStage(canvas,settings,progress){
       const route=close?.train.route??game.route
       ctx.watery=wet?.83:.04
       sound.update({...ctx,stock:game.walking?close?.entry.stock:game.stock,dt:step,view:game.walking?'walk':game.view==='cab'?'cab':
-        game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t?.traction||0,
-        brake:t?.brake||0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
+        game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t&&'traction' in t&&typeof t.traction==='number'?t.traction||0:0,
+        brake:t&&'brake' in t&&typeof t.brake==='number'?t.brake||0:0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
         bridge:!!(t&&route.bridgeAt(t.s)),walking:game.pace,distance,
         volume:settings.volume*(settings.effects??1),muted:settings.muted,watery:wet?.83:.04,city:p.x<670?.93:p.x>4100?.48:.23})
     }
@@ -212,3 +235,5 @@ export async function makeStage(canvas,settings,progress){
   return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,frame,resize,prepare,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
+
+export type Stage=Awaited<ReturnType<typeof makeStage>>

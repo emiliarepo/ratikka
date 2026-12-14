@@ -11,7 +11,7 @@ type City={
   layers:{landmarks:T.Object3D}
   terrain:Pick<ReturnType<typeof terrainKit>,'create'>
   zoo?:ReturnType<typeof createZoo>|null
-  customTile?(tile:Tile,level:0):T.Object3D|null
+  customTile?:((tile:Tile,level:0)=>T.Object3D|null)|null
 }
 type Settings={touch:boolean; quality:number; reflections:boolean}
 type Rainlight=Pick<ReturnType<typeof createRainlight>,'terrain'|'compile'|'prepare'>

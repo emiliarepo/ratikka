@@ -31,6 +31,8 @@ __pycache__/
 /web/linjat/model.js
 /web/linjat/index.js
 /web/view/cadence.js
+/web/view/stage.js
+/web/view/scene-data.js
 /web/view/city.js
 /web/decks/railings.js
 /web/decks/index.js

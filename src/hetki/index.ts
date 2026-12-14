@@ -9,8 +9,8 @@ type Site=Omit<Scene,'cast'> & {cast:Anchor[]}
 interface Inputs {
   paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround
 }
-interface Frame {time:number;hour:number;season:string;walker?:Point|null;people?:readonly Point[]}
-interface Game {walker?:Point|null;lastBellTime?:number}
+export interface HetkiFrame {time:number;hour:number;season:string;walker?:Point|null;people?:readonly Point[]}
+export interface HetkiGame {walker?:Point|null;lastBellTime?:number}
 import {northern,southern,clearance} from './sattuma.js'
 import {procession} from './etela.js'
 import {Group} from 'three'
@@ -68,7 +68,7 @@ export function createHetki({paths,routes,ground}:Inputs){
     if(cast)sites.push({...scene,cast})
   }
   group.visible=false
-  function update(ctx:Frame,eye:Point,game?:Game){
+  function update(ctx:HetkiFrame,eye:Point,game?:HetkiGame){
     pool.reset()
     group.visible=false
     for(const site of sites){

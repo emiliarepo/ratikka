@@ -34,7 +34,7 @@ export interface ActiveDuty extends ActiveRun {
   flip: boolean
 }
 
-function checkTurns(data: unknown): asserts data is Turns {
+export function checkTurns(data: unknown): asserts data is Turns {
   if(!record(data))throw Error('Missing turns')
   for(const [key,t] of Object.entries(data)){
     if(!key||key in Object.prototype||!record(t)||typeof t.to!=='string'||!t.to||t.to in Object.prototype||
