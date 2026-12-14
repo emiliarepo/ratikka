@@ -150,3 +150,8 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 
 - [PR #55](https://github.com/emiliarepo/ratikka/pull/55) reached main and the public site in version 17. All seven changed modules matched the package. Mobile WebKit started rides on 2 and 3. Physical iPhone performance remains open.
 - [Backlog update](roadmap.md#scenery-review-across-all-lines) only. Prioritise finishing TypeScript, checking for broken streets and paths, and reviewing every line to the standard of 11 and 13, starting at Yliskylä. Queue Kamppi encounters and a new graphics comparison including Godot and Rust. Production remains on Three.js.
+
+## 14 December · Verification backlog
+
+- Confirmed a visible gap at Koirasaarentie 43 and overlapping colours at the Valmet desk. Ran the [depth diagnostic](solid.md#visible-depth-ties) across 13 views and its synthetic control. The 37 focused Node tests and 14 Python tests passed.
+- Queued renderer-wide flicker work, building support and diagonal checks, traffic replacement and tests for abrupt street endings in the [roadmap](roadmap.md#priority-defects-and-acceptance-tests). QA and documentation only. No gameplay or site change.

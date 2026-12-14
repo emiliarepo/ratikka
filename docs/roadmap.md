@@ -6,6 +6,15 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 **Next up.** Finish the [strict TypeScript rewrite](types.md#remaining-work) in small releases. Build a [continuity check for roads, pavements and cycleways](junctions.md#network-continuity-backlog) alongside a detailed scenery pass on **eastern line 12**. Use the same standard across the network. The work below is queued unless a check is recorded.
 
+### Priority defects and acceptance tests
+
+- **Trams still get stuck.** Rebuild [traffic priority and queue handling](traffic.md#traffic-rewrite-backlog). Measure whether each service actually progresses without needing the 30-second recovery.
+- **Flicker across the game.** Tackle shared causes in the renderer, materials and mesh generators. Keep the [Valmet desk and city views](solid.md#visible-depth-ties) as regression cases across graphics settings.
+- **Floating buildings and diagonal cuts.** Check [foundations and template buildings](issues.md#terrain-and-building-support) across the entire network, including lines 11 and 13. Detailed scenery still needs the same checks.
+- **Broken street geometry.** Turn the [continuity plan](junctions.md#network-continuity-backlog) into automated tests of the finished city, including roads, footpaths, cycleways, kerbs, crossings and bridge ends.
+
+For each confirmed defect, retain a small example that fails before repair and passes afterwards. Report untested areas, intentional exceptions and new suspects separately. Use the same tests on hand-built and imported geometry.
+
 ### Scenery review across all lines
 
 1. **Eastern line 12.** Start at Yliskylän keskusta. Ride west through Yliskylänkulma, Reiherintie, Gunillankallio and Hopealaakso to Kruunuvuori, then return. Check the changes of level, street edges and ordinary apartment blocks as closely as the major crossings.
@@ -34,7 +43,7 @@ Use the Koirasaaret work on line 11 and the line 13 street work as the quality b
 | 8 | Ruusulankatu – Arabianranta | Beta. The Opera and Paavalinkirkko are modelled. Lighter in Töölö and the north. Verify the depot turn, railway clearance and the separate tram levels at Hämeentie. |
 | 9 | Länsiterminaali 2 – Ilmalantori | Beta. Shares the central station neighbourhood and Pasila. [Ilmalantori](ysi.md) now carries the terminal loop on the plaza level. Both water towers and the stairs to the waterworks are built. The harbour approaches and the station side of Ilmala still have a lighter building pass. |
 | 10 | Tarkk’ampujankatu – Korppaanmäki | Beta. Lighter on the outer northwestern streets. The [Töölö terrain repairs](luode.md) cover seven cells shared with other lines. Shares the Mannerheimintie landmarks with 4. Check the [Tilkanvierto passage and Korppaanmäentie crossing](nelonen.md) from both levels. |
-| 11 | Koirasaaret – Maistraatintori | Playable. Detailed Koirasaaret terminal, Haakoninlahdenpuisto and Hopealaakso. Shares the bridge and northern work with 12 and 13. Remaining construction parcels are lighter. |
+| 11 | Koirasaaret – Maistraatintori | Playable. Detailed Koirasaaret terminal, Haakoninlahdenpuisto and Hopealaakso. Check floating buildings at the Kruunuvuorensilta landing shared with 12 and on the northern corridor shared with 13. Remaining construction parcels are lighter. |
 | 12 | Rautatientori – Yliskylän keskusta | Playable. Detailed central landmarks and bay crossings. **Priority scenery gap** east of Kruunuvuori. Review terrain and buildings through Yliskylä in both directions. |
 | 13 | Nihti – Maistraatintori | Playable. Detailed Sompasaari, REDI, Junatie, Verkkosaari, Vallilanlaakso, Pasila and Tripla. Follow up on Bryga, portal seams, planting and blank walls. |
 
@@ -44,7 +53,7 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 
 1. The [central network](central.md) is live with 13 numbered lines and both weekend variants. Keep weekday and weekend choices under test. H and N services stay off the playable list.
 2. Ship the TypeScript and scenery work above in reviewable increments. Preserve the existing checks at elevated roads and the curved Käpylä platform.
-3. Exercise the new single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Recheck road queues, especially around Hakaniemi. Keep the 30-second fallback for road traffic.
+3. Exercise the new single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Keep the 30-second road fallback while replacing the traffic algorithm. Count each activation separately.
 4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, all ten existing encounters and the hidden costume mode. Keep the [trailer](#launch-trailer) reproducible from the game.
 5. Add [short comic encounters around Kamppi](events.md#kamppi-next), then rotate more local scenes across the network. Preserve the rare [SpåraKOFF](sparakoff.md) vehicle on ordinary forward duties. Individual shopfront commissions, further transport systems and the optional metro can wait.
 6. Aim for a substantial graphics upgrade. Compare [Three.js, Godot and Rust](engines.md#next-graphics-comparison) on the same moving scenes before choosing a production direction.

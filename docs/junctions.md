@@ -41,6 +41,10 @@ Extend [the junction checker](../qa/junctions.py) and [street grade scan](../qa/
 4. **Prove the checks work.** Start on eastern line 12. Recreate the [Kumpulanpuro cycleway gap](vallila.md#kumpulanpuro-approaches) as a failing fixture and verify the repaired crossing passes. Inspect the [Olympia](olympiaranta.md) landing and the [two off-route leads](issues.md#footway-checks-away-from-the-tram) before labelling them. Include a severed pavement across two tiles, a road that narrows to a sliver, a valid dead end and two overlapping streets at different heights.
 5. **Catch regressions.** Run affected tiles and their neighbours after edits, then the whole playable city before release. Compare to the last reviewed report. Fail on regressions in confirmed fixtures and surface new candidates for inspection. Retest repaired locations in motion and on foot.
 
+### Abrupt endings to test
+
+Add failing fixtures for a road surface cut short despite connected lane data, a pavement ending in grass before a zebra, a cycle strip truncated at a bridge or tile seam, a missing kerb ramp, a stranded traffic island and a junction where only a thin triangle connects two otherwise full-width surfaces. Check both approaches and include kerbs, verges and markings. Measure unsupported length, usable width and height change. Keep a legal cul-de-sac, a dropped kerb, an intended material change and a path under a bridge as passing controls. Report missing source coverage explicitly.
+
 ### A city we can keep editing
 
 Over time more of Helsinki may be built by hand. Keep each replacement in versioned source with a stable identity, geometry, elevations, material, access and connections to neighbouring features. Record which earlier features it replaces, which inputs it still depends on and how to rebuild it. Preserve provenance and attribution for retained and derived data. Support entirely original streets without upstream IDs. Run the same continuity checks on imported, edited and original geometry. A fresh [city rebuild](rebuilding.md) must preserve the edits without resurrecting duplicate surfaces.

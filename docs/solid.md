@@ -57,3 +57,13 @@ Run `.venv/bin/python qa/building_depth.py` against the expanded city. The scrip
 | South Harbour | 2,042 | 1,666 |
 
 Chromium on Apple M1 Max, ANGLE Metal. The largest gains are at distance. Exactly overlapping faces, fine silhouettes and changes between levels of detail still need individual checks. Fragment depth writes can affect GPU cost on phones. Recheck sustained play on hardware.
+
+## Visible depth ties
+
+Run `.venv/bin/python qa/depth_ties.py` after building the game with the 30-direction city. For a short check pass `valmet valmet-lever valmet-left x54`. The [diagnostic](../qa/depth_ties.py) also covers the seven city views above and both approaches to Koirasaarentie 43. Original frames and magenta masks go under `.local/captures/depth-ties`.
+
+It holds the camera, lighting and geometry fixed and changes how opaque surfaces resolve equal depth. A change of at least four levels in any RGB channel marks a pixel. Restoring the original state must reproduce the frame exactly. A synthetic pair of overlapping panels must register and a separated pair must stay clear. The masks locate order-sensitive pixels. They cannot establish how often a player sees flicker in motion.
+
+On 14 December the Valmet controller housing and desk both ended at 1.630 m in section A. Three rays from the cab hit both colours at the same distance. With logarithmic depth at 880 × 510 on M1 Max Metal, the straight view flagged seven pixels. Both angled views flagged 147. Lowering just the housing top by 1 mm in a temporary comparison reduced those counts to seven and three respectively. The shipped geometry is unchanged.
+
+**Global fix queued.** Check generated and custom meshes for overlapping visible faces across batches. Give each exposed patch one owner. Preserve genuine seams, openings and intentional overlays. Require no competing top faces at the Valmet lever, then repeat the same check on other cabs, landmarks and ordinary buildings. Where the depth test is clean, isolate texture aliasing, moving shadows and detail transitions with matched 15 and 60 Hz camera runs. Include the station clock, Cathedral and Mikonkatu. Compare across all presets and retain mobile performance checks.

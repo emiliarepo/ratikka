@@ -179,3 +179,12 @@ With the road changes alone, both 15 and 60 Hz runs opened the doors
 at Karhupuisto at 17:47:42 and Kallion virastotalo at 17:49:33. The
 selected duty never froze. The 800,242 road-user observations across
 the two runs recorded no contacts, jumps or losses within 85 m.
+
+## Traffic rewrite backlog
+
+Players still report stalled journeys. Rebuild how vehicles claim crossings, merges and shared lanes. Require room to leave a junction before entering it. Prevent a stopped queue from claiming space through its leader. Resolve circular waits deterministically and check that continuously eligible vehicles eventually get a turn.
+
+- Exercise a blocked exit, a circular queue, competing turns, a bus merging across traffic, a cyclist and an articulated tram on a tight curve. For small fixtures enumerate vehicle orderings and check mutual exclusion and bounded progress once the exit clears.
+- Extend [journey replays](../qa/road-ride.mjs) to all 30 playable directions with appropriate service days, multiple start times and 15 and 60 Hz steps. Keep the 17:32 Nihti, Karhupuisto, Hakaniemi and Havis Amanda approaches from the original departures. Exercise both driving and scheduled rides. Log the duty, time, position, blocked actor IDs and who is waiting for whom.
+- Require every scheduled stop in order, actual progress between stops, no contacts, teleports or disappearing nearby vehicles and zero emergency passes on normal fixtures. Separate scheduled dwell, intentional braking and tram spacing from road stalls. Set a maximum permitted wait for each scenario and fail the replay on timeout.
+- Retain [road-only recovery](separation.md#road-queue-recovery) for unavoidable blocks. Test it separately with a deliberately blocked lane. Verify it preserves tram spacing, doors and braking. Count every activation even if the journey completes.
