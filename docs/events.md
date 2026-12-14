@@ -14,10 +14,10 @@ On lines 2 and 3, look for the suitcase procession at Olympia, a swaying fringed
 
 Queue a small rotating set of original street jokes outside the shopping centre. Scout the Simonkatu approaches on 5, 5T, 7 and 9 from both directions before placing the actors. Try one scene per visit, with quiet visits in between.
 
-- **The human clock.** Two friends check the square clock and start pointing in opposite directions. A third spins one of them around to face the other way.
-- **The great escape.** A gust takes a giant silver balloon. A bystander catches the trailing ribbon, only to be handed the entire bunch.
-- **Silent disco.** Three people in headphones dance in perfect sync. Someone waiting with a shopping bag joins in two beats late.
-- **The wrong queue.** A line forms behind someone tying a shoelace. When they stand up and walk away, everyone looks around for what they were queuing for.
+- **The human clock.** [Local build](hetki.md#kamppi-at-simonkatu). Two friends point in opposite directions. A third wears a giant clock and turns the middle friend around.
+- **The great escape.** [Local build](hetki.md#kamppi-at-simonkatu). A gust takes a giant silver balloon. A bystander catches the trailing ribbon, only to be handed the entire bunch.
+- **Silent disco.** [Local build](hetki.md#kamppi-at-simonkatu). Three people in headphones dance in perfect sync. Someone waiting with a shopping bag joins in two beats late.
+- **The wrong queue.** Planned. A line forms behind someone tying a shoelace. When they stand up and walk away, everyone looks around for what they were queuing for.
 
 Pick the first scene by how clearly the joke reads during one tram pass. Reuse props and actors, keep the platform and cycleway clear, then use the [checks below](#checks-for-new-scenes) before adding another location.
 
