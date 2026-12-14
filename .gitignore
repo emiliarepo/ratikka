@@ -170,6 +170,7 @@ __pycache__/
 /web/view/windows.js
 /web/solid/fronts.js
 /web/kivitalo/display.js
+/web/kivitalo/index.js
 /web/streetfront/atlas.js
 /web/streetfront/index.js
 /web/streetfront/model.js

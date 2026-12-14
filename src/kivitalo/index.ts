@@ -1,16 +1,39 @@
 import * as T from 'three'
-import {replacements} from '../landmarks/replacements.js'
 import {buildingKit} from '../view/buildings.js'
-import {displays} from './display.js'
-import {survey} from './survey.js'
+import {displays,type DisplayCase} from './display.js'
+import {survey,type SurveyBuilding} from './survey.js'
+import {streetRows,type StreetRow} from '../streetfront/model.js'
+import {finite,record} from '../core/rc.js'
+import type {Building,Tile} from '../core/spatial.js'
+
+interface KivitaloBuilding extends Building,SurveyBuilding {
+  id:string
+  base:number
+  year:number
+  seed:number
+  ratu?:number|null
+  landmark?:string|null
+}
+type Bay=ReturnType<ReturnType<typeof survey<KivitaloBuilding>>>[number]['bays'][number]
+type Batch=ReturnType<typeof batch>
+type Glass=ReturnType<typeof bayGlass>
+type Colour=number|T.Color
+type SurveyTile=Pick<Tile,'x'|'z'|'key'> & {buildings:KivitaloBuilding[]}
+
+function surveyed(value:Building):value is KivitaloBuilding {
+  const {base,seed,year,ratu,landmark}=value
+  return finite(base)&&finite(seed)&&finite(year)
+    &&(ratu==null||finite(ratu))&&(landmark==null||typeof landmark==='string')
+}
+
 
 const brass=0xbb9258,iron=0x32383b,granite=0x716860,shadow=0x62574c,cream=0xede4cf
 const sides=[-1,1]
 
 // Same red texel as weather.js's grain texture, sampled at the cell centre.
 // Jump ahead four LCG steps at a time (one RGBA pixel).
-let red
-function offset(seed,x,y){
+let red:Uint8Array|undefined
+function offset(seed:number,x:number,y:number){
   if(!red){
     red=new Uint8Array(65536)
     let s=672036
@@ -25,10 +48,10 @@ function offset(seed,x,y){
 
 // Cache matrices in a flat arena. All returns, hoods and arch segments share
 // one unit cube and a single material, including sloping and splayed pieces.
-function batch(cube,material){
+function batch(cube:T.BoxGeometry,material:T.MeshLambertMaterial){
   const m=new T.Matrix4(),c=new T.Color()
   let data=new Float32Array(19*512),n=0
-  function box(x,y,z,dx,dz,w,h,d,tint,angle=0){
+  function box(x:number,y:number,z:number,dx:number,dz:number,w:number,h:number,d:number,tint:Colour,angle=0){
     const a=Math.cos(angle),b=Math.sin(angle)
     m.set(dx*a*w,-dx*b*h,-dz*d,x,b*w,a*h,0,y,dz*a*w,-dz*b*h,dx*d,z,0,0,0,1)
     if(n*19===data.length){
@@ -54,7 +77,7 @@ function batch(cube,material){
 
 // Streetfront owns the whole depth of every furnished opening, including
 // projecting signs. Use world distances so curved and split walls work too.
-function reserved(rows,X,Z,w){
+function reserved(rows:readonly StreetRow[],X:number,Z:number,w:number){
   let y=-Infinity
   for(const row of rows){
     const [x,z,u,v]=row.wall,l=Math.hypot(u-x,v-z)
@@ -67,7 +90,7 @@ function reserved(rows,X,Z,w){
   return y
 }
 
-function elevation({p,i,X,Z,top,ground,point,levelEdge},b,rows,near,draw,glazing,cases){
+function elevation({p,i,X,Z,top,ground,point,levelEdge}:Bay,b:KivitaloBuilding,rows:readonly StreetRow[]|undefined,near:boolean,draw:Batch,glazing:Glass|undefined,cases:DisplayCase[]){
   const {nx,nz,pitch:w,levels,step:h,count,style}=p
   const jugend=style===6,classic=style===5||style===3,office=style===11
   const palace=classic||jugend,early=b.year<1931&&!palace
@@ -84,15 +107,15 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge},b,rows,near,draw,glazing
   const first=b.ratu===360?2:1
   const line=y0+h*first
   if(H<line+.8)return
-  function box(x,y,width,height,depth,col,back=-.014,angle=0){
+  function box(x:number,y:number,width:number,height:number,depth:number,col:Colour,back=-.014,angle=0){
     const t=(depth+back)*.5
     const origin=back>.5?{x:X,z:Z}:point(y)
     draw.box(origin.x+x*nz+t*nx,y,origin.z-x*nx+t*nz,nz,-nx,width,height,depth-back,col,angle)
   }
-  function slope(a,y,u,v,t,d,col,back=-.01){
+  function slope(a:number,y:number,u:number,v:number,t:number,d:number,col:Colour,back=-.01){
     box((a+u)/2,(y+v)/2,Math.hypot(u-a,v-y)+.012,t,d,col,back,Math.atan2(v-y,u-a))
   }
-  function band(y,t,d,col){box(0,y,w-.003,t,d,col)}
+  function band(y:number,t:number,d:number,col:Colour){box(0,y,w-.003,t,d,col)}
   const cornice=palace?.47:early?.32:office?.12:.23
   // Cut diagonals at setbacks are not eaves. Do not follow a descending
   // edge with a stair of short cornices through the shader's window rows.
@@ -234,9 +257,9 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge},b,rows,near,draw,glazing
 }
 
 // Retain the game's reflective and illuminated panes on projected fronts.
-function bayGlass(material){
-  const pos=[],rgb=[],normal=[],field=[],type=[]
-  function front(p,b,i,X,Z,a,t,r,d){
+function bayGlass(material:T.MeshLambertMaterial){
+  const pos:number[]=[],rgb:number[]=[],normal:number[]=[],field:number[]=[],type:number[]=[]
+  function front(p:Bay['p'],b:KivitaloBuilding,i:number,X:number,Z:number,a:number,t:number,r:number,d:number){
     for(const [s,y] of [[-1,a],[1,a],[1,t],[-1,a],[1,t],[-1,t]]){
       pos.push(X+p.nx*d+s*r*p.nz,y,Z+p.nz*d-s*r*p.nx)
       rgb.push(...p.wall);normal.push(p.nx,0,p.nz)
@@ -244,7 +267,7 @@ function bayGlass(material){
       type.push(p.style,b.seed%251,0,1)
     }
   }
-  function gable(X,Z,p,y,r,d,trim,height){
+  function gable(X:number,Z:number,p:Bay['p'],y:number,r:number,d:number,trim:T.Color,height:number){
     for(const [s,h,t] of [[-r,0,d],[r,0,d],[0,height,d]]){
       pos.push(X+p.nx*t+s*p.nz,y+h,Z+p.nz*t-s*p.nx)
       rgb.push(trim.r,trim.g,trim.b);normal.push(p.nx,0,p.nz)
@@ -254,7 +277,7 @@ function bayGlass(material){
   function finish(){
     if(!pos.length)return
     const g=new T.BufferGeometry()
-    for(const [name,data,size] of [['position',pos,3],['normal',normal,3],['color',rgb,3],['fieldInfo',field,4],['houseInfo',type,4]])
+    for(const [name,data,size] of [['position',pos,3],['normal',normal,3],['color',rgb,3],['fieldInfo',field,4],['houseInfo',type,4]] as const)
       g.setAttribute(name,new T.Float32BufferAttribute(data,size))
     const m=new T.Mesh(g,material)
     m.receiveShadow=true
@@ -263,16 +286,23 @@ function bayGlass(material){
   return {front,gable,finish}
 }
 
-export function createKivitalo(fronts,plaster){
-  const builder=buildingKit({},replacements),plan=survey(builder),shops=displays()
+export function createKivitalo(data?:unknown,plaster?:T.MeshLambertMaterial,replacements?:ReadonlySet<string>){
+  const builder=buildingKit({},replacements),plan=survey<KivitaloBuilding>(builder),shops=displays()
+  const fronts=record(data)?data:undefined
+  const cache=new WeakMap<Tile,SurveyTile>()
   const cube=new T.BoxGeometry(),material=new T.MeshLambertMaterial()
-  function makeTile(tile,level){
+  function makeTile(tile:Tile,level:number){
     if(level>1)return null
-    const houses=plan(tile)
+    let measured=cache.get(tile)
+    if(!measured){
+      measured={x:tile.x,z:tile.z,key:tile.key,buildings:tile.buildings.filter(surveyed)}
+      cache.set(tile,measured)
+    }
+    const houses=plan(measured)
     if(!houses.length)return null
-    const cases=[],draws=batch(cube,material),glass=plaster&&bayGlass(plaster)
+    const cases:DisplayCase[]=[],draws=batch(cube,material),glass=plaster&&bayGlass(plaster)
     for(const {b,bays} of houses){
-      const rows=fronts&&(fronts[b.id]||[])
+      const rows=fronts&&streetRows(fronts[b.id])
       for(const bay of bays)elevation(bay,b,rows,level===0,draws,glass,cases)
     }
     const mesh=draws.finish()
