@@ -122,3 +122,9 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
   replaced the station clock tower's separate masonry strips with filtered
   joints. [Motion regression](../cinema/stability.py) covers the station and
   cathedral. Re-recorded both shots and the cycleway with 4K sampling.
+
+## 14 December · City landmarks
+
+- Added [Oodi, Musiikkitalo, the Opera, Kallio Library and Paavalinkirkko](civic.md). The last two give lines 3, 6, 8 and 9 distinctive buildings outside the central square. Updated the [future list](landmarks.md).
+- Verified 16 WebGL views and both geometry tiers. Checked the altered collision outlines against eight packed tiles and drove both directions of line 12 at 8×. Some views still pass behind trees or window posts.
+- Next requests are a shared correction for rooftop structures, especially Mikonkatu, and better street and cycleway continuity on the new lines.

@@ -1,3 +1,8 @@
+import {createOodi} from './civic/oodi.js'
+import {createMusiikkitalo} from './civic/musiikkitalo.js'
+import {createKirjasto} from './civic/kirjasto.js'
+import {createPaavali} from './civic/paavali.js'
+import {createOpera} from './civic/opera.js'
 import {createKamppi,replacedIds as kamppi} from './kamppi/index.js'
 import {createFinlandia,replacedIds as finlandia} from './finlandia/index.js'
 import {createEduskunta,replacedIds as parliament} from './eduskunta/index.js'
@@ -12,7 +17,7 @@ import {blocks as terminalBlocks} from './olympia/site.js'
 import {createStocka,replacedIds as departmentStore} from './stocka/index.js'
 import {createVanhaHalli,replacedIds as hall} from './vanhahalli/index.js'
 
-export const southIds=[...church,...cathedral,...hospital,...terminal,...departmentStore,...hall,...port,...parliament,...finlandia,...kamppi]
+export const southIds=[...church,...cathedral,...hospital,...terminal,...departmentStore,...hall,...port,...parliament,...finlandia,...kamppi,'b793735','b739766','b875020','b746149','b741006','b739675']
 type Light={clock:number,night:number}
 type Position=Pick<Camera,'position'>
 type Building={group:Group,dispose():void}
@@ -49,6 +54,11 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
   const cathedral=createTuomiokirkko(quality),church=createKallio()
   root.add(cathedral.group,church.group)
   const sites=[
+    site(-900,-1300,1460,()=>createOpera(mobile?0:quality),(b,c)=>b.update(c.night)),
+    site(428,-1532,1150,()=>createKirjasto(mobile?0:quality),(b,c)=>b.update(c.night)),
+    site(776,-3073,1760,()=>createPaavali(mobile?0:quality),(b,c)=>b.update(c.night)),
+    site(-437,-425,1430,()=>createOodi(mobile?0:quality),(b,c)=>b.update(c.night)),
+    site(-608,-432,1320,()=>createMusiikkitalo(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(-728,83,1450,()=>createKamppi(mobile?0:quality),(b,c)=>b.update(c.night,c.clock)),
     site(-690,-670,1600,()=>createFinlandia(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(-694.53,-308.17,1650,()=>createEduskunta(quality),(b,c)=>b.update(c.night,c.clock)),

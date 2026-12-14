@@ -26,3 +26,7 @@ The photos used to evaluate style, the handoff archive and the reference simulat
 ## Launch film
 
 [Yli veden](../cinema/README.md) uses the game’s original tram model, existing city and type assets, and original music, synthesis and animation. The route overlay reads the same compiled map geometry as the game. The [landmark shortlist](landmarks.md) uses horizontal offsets from the existing HSL and OpenStreetMap survey inputs. No new asset downloads are required.
+
+## Five city landmarks
+
+The [civic model inventory](civic.md) lists the Helsinki survey records, OSM identifiers, photographic references and estimates for Oodi, Musiikkitalo, the National Opera, Kallio Library and Paavalinkirkko. These use the existing Kaari inputs. No photographs, external meshes or new textures are distributed.

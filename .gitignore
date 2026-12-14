@@ -149,6 +149,7 @@ __pycache__/
 
 /web/landmarks/finlandia/*.js
 /web/landmarks/kamppi/*.js
+/web/landmarks/civic/*.js
 /web/sparakoff/*.js
 /web/core/compact.js
 /web/core/restaurant.js

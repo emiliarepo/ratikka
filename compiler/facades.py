@@ -11,7 +11,8 @@ from .geo import T
 # coverage to a shell that may disappear when its bespoke replacement loads.
 REPLACED = {'b740432','b743682','b740965','b740069','b743320','b792319',
             'b786836','b832741','b831889','b741097','b761168','b739969',
-            'b873275','b873276','b873277','b873278'}
+            'b873275','b873276','b873277','b873278',
+            'b793735','b739766','b875020','b739675','b741006','b746149'}
 
 
 def conflicts(tri, owner=None):
