@@ -58,6 +58,7 @@ __pycache__/
 /web/landmarks/teatteri/ground.js
 /web/walkers/exchange.js
 /web/walkers/pose.js
+/web/walkers/index.js
 /web/life/costumes.js
 /web/life/bike.js
 /web/life/index.js

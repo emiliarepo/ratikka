@@ -1,27 +1,47 @@
+import type {Layout} from './exchange.js'
+import type {Sill} from './pose.js'
+import type {StreetPerson} from '../life/index.js'
+
+interface Planar {x:number; z:number}
+interface Point extends Planar {y:number}
+interface Pose extends Point {yaw:number}
+interface Body extends Pose {u:number;v:number;speed:number;half:number;width:number}
+interface Car extends Pose {kind:string;speed?:number}
+type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
+  {uid?:string;player?:boolean;stock?:string}
+type LoopPoint=readonly [x:number,z:number,seed:number,aux?:number,cross?:number|boolean,lane?:number|boolean]
+interface LoopSource {points:readonly LoopPoint[];hot?:boolean}
+interface LoopActor {id:number;phase:number;speed:number;lag:number;stamp:number}
+interface Loop {points:readonly LoopPoint[];length:number;d:number[];actors:LoopActor[]}
+interface Frame {
+  clock:number;focus:Point;trams?:readonly Tram[];cars?:readonly Car[]
+  walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
+}
+type Visible=StreetPerson & {d:number;rank:number}
 import {sparakoffSections} from '../sparakoff/spec.js'
 import {valmetSections} from '../valmet/spec.js'
 import {createExchange,x54,valmet} from './exchange.js'
 import {bodySections} from '../core/duties.js'
 import {angle,clamp,mod} from '../core/route.js'
 
-function rand(n){
+function rand(n:number){
   n=Math.imul(n^(n>>>16),0x7feb352d)
   n=Math.imul(n^(n>>>15),0x846ca68b)
   return ((n^(n>>>16))>>>0)/4294967296
 }
-const bin=(x,z)=>Math.floor(x/128)+4096*Math.floor(z/128)
-const dist=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2
-const facing=(dx,dz)=>Math.atan2(-dx,-dz)
+const bin=(x:number,z:number)=>Math.floor(x/128)+4096*Math.floor(z/128)
+const dist=(a:Planar,b:Planar)=>(a.x-b.x)**2+(a.z-b.z)**2
+const facing=(dx:number,dz:number)=>Math.atan2(-dx,-dz)
 
 
 // Resolve the moving body in its local frame. Both the pedestrian and the
 // obstacle move during the forecast. Slab intersection catches fast vehicles
 // even when neither sampled endpoint would be inside the body.
-function body(p,speed,half,width){
+function body(p:Pose,speed:number,half:number,width:number):Body{
   const u=-Math.sin(p.yaw),v=-Math.cos(p.yaw)
   return {...p,u,v,speed,half,width}
 }
-function conflict(p,dx,dz,bodies,seconds){
+function conflict(p:Point,dx:number,dz:number,bodies:readonly Body[],seconds:number){
   for(const b of bodies){
     if(Math.abs(p.y-b.y)>2.35)continue
     const x=p.x-b.x,z=p.z-b.z
@@ -34,7 +54,7 @@ function conflict(p,dx,dz,bodies,seconds){
   }
   return false
 }
-function sample(loop,s,dir=0){
+function sample(loop:Loop,s:number,dir=0){
   const {points,d,length}=loop
   s=mod(s,length)
   let lo=0,hi=points.length
@@ -47,18 +67,18 @@ function sample(loop,s,dir=0){
   const r=a[5]?dir*.42*Math.min(1,(s-d[lo])/2,(d[hi]-s)/2)/(d[hi]-d[lo]):0
   return {x:a[0]+(b[0]-a[0])*t-(b[1]-a[1])*r,z:a[1]+(b[1]-a[1])*t+(b[0]-a[0])*r,cross:a[4]}
 }
-function indexLoops(loops){
-  const cells=new Map()
+function indexLoops(loops:readonly LoopSource[]){
+  const cells=new Map<number,Loop[]>()
   for(const {points,hot} of loops){
-    const d=[0],keys=new Set()
+    const d=[0],keys=new Set<number>()
     for(let i=0;i<points.length;i++){
       const a=points[i],b=points[(i+1)%points.length]
       d.push(d[i]+Math.hypot(a[0]-b[0],a[1]-b[1]))
       for(let j=0;j<=4;j++)keys.add(bin(a[0]+(b[0]-a[0])*j/4,a[1]+(b[1]-a[1])*j/4))
     }
-    const length=d.at(-1),count=Math.ceil(length/(hot?36:105))
+    const length=d[d.length-1],count=Math.ceil(length/(hot?36:105))
     const seed=points.reduce((s,p)=>Math.imul(s^p[2],16777619),2166136261)
-    const actors=[]
+    const actors:LoopActor[]=[]
     for(let i=0;i<count;i++){
       const id=1000000+((seed+Math.imul(i,3811))>>>0)
       actors.push({id,phase:(i+rand(id)*.6)*length/count,
@@ -66,18 +86,21 @@ function indexLoops(loops){
     }
     const loop={points,length,d,actors}
     for(const key of keys){
-      if(!cells.has(key))cells.set(key,[])
-      cells.get(key).push(loop)
+      const group=cells.get(key)
+      if(group)group.push(loop)
+      else cells.set(key,[loop])
     }
   }
   return cells
 }
 
-export function createWalkers(bundle,ground,routes,paths,layoutFor=t=>t.stock==='valmet'?valmet:x54){
+export function createWalkers(bundle:{version:number;loops:readonly LoopSource[]},
+  ground:Parameters<typeof createExchange>[2],routes:Parameters<typeof createExchange>[0],
+  paths:{platforms:Parameters<typeof createExchange>[1]},layoutFor:(t:Tram)=>Layout=t=>t.stock==='valmet'?valmet:x54){
   if(bundle.version!==1)throw Error('Unsupported walkers bundle')
   const cells=indexLoops(bundle.loops),exchange=createExchange(routes,paths.platforms,ground,rand)
-  let previous,hadWalker=false,frame=0,last=new Map()
-  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking}){
+  let previous=NaN,hadWalker=false,frame=0,last=new Map<number,Visible>()
+  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)
     const dt=reset?0:delta
@@ -85,7 +108,7 @@ export function createWalkers(bundle,ground,routes,paths,layoutFor=t=>t.stock===
     frame++;previous=clock
     const hour=mod(clock/3600,24)
     const density=hour>1&&hour<5?.07:hour>22||hour<6?.29:hour>7&&hour<9||hour>15&&hour<18?1:.76
-    const bodies=[],people=[]
+    const bodies:Body[]=[],people:Visible[]=[]
     exchange.begin(focus,density,trams.find(t=>t.player)?.stock==='valmet'?valmet:x54)
     for(const car of cars){
       const large=car.kind==='bus'||car.kind==='truck'
@@ -108,7 +131,7 @@ export function createWalkers(bundle,ground,routes,paths,layoutFor=t=>t.stock===
       // Fleet only animates leaves on the player and close walk-mode cars.
       if(t.player||walking===undefined||walking&&distance<100**2)exchange.vehicle(uid,t,parts,layout,dt,submit)
     }
-    function submit(id,p,yaw,speed,riding=false,hand=0,grip=0,sill){
+    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill){
       const d=dist(focus,p)
       if(d>126**2||d<(riding?.24:.72))return
       // An avatar can run right through a crowd. Suppress spawning inside
@@ -123,14 +146,15 @@ export function createWalkers(bundle,ground,routes,paths,layoutFor=t=>t.stock===
     exchange.platform(submit,dt)
     // Reserve last frame's space while taking short steps. A following
     // walker can pause behind a slower one without losing their identity.
-    const occupied=new Map()
-    const bucket=p=>Math.floor(p.x/2)+16384*Math.floor(p.z/2)
+    const occupied=new Map<number,Visible[]>()
+    const bucket=(p:Planar)=>Math.floor(p.x/2)+16384*Math.floor(p.z/2)
     for(const p of last.values()){
       const key=bucket(p)
-      if(!occupied.has(key))occupied.set(key,[])
-      occupied.get(key).push(p)
+      const group=occupied.get(key)
+      if(group)group.push(p)
+      else occupied.set(key,[p])
     }
-    function following(id,p,dx,dz){
+    function following(id:number,p:Point,dx:number,dz:number){
       const k=bucket(p)
       for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
         const group=occupied.get(k+i+j*16384)
@@ -141,7 +165,7 @@ export function createWalkers(bundle,ground,routes,paths,layoutFor=t=>t.stock===
       }
       return false
     }
-    const nearby=new Set(),key=bin(focus.x,focus.z)
+    const nearby=new Set<Loop>(),key=bin(focus.x,focus.z)
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       for(const l of cells.get(key+i+j*4096)||[])nearby.add(l)
     }
@@ -170,7 +194,7 @@ export function createWalkers(bundle,ground,routes,paths,layoutFor=t=>t.stock===
       submit(id,groundPoint,yaw,halt?0:Math.abs(speed))
     }
     people.sort((a,b)=>a.rank-b.rank||a.id-b.id)
-    const visible=[],next=new Map()
+    const visible:Visible[]=[],next=new Map<number,Visible>()
     for(const p of people){
       if(visible.length>=limit)break
       if(visible.some(q=>dist(p,q)<.72**2&&Math.abs(p.y-q.y)<2))continue
