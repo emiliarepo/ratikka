@@ -280,7 +280,16 @@ def prepare(city):
     wallini = _span(city, 'w203856080', 'Wallininkatu',
                     (5236092, 189765350, 31340848, 31340852),
                     (.219, -.976), 24.62, 24.48, .54, .82)
+    from .terrain import project_rail
+    from .crossings import grade
+    for route in city.routes:
+        xy = sh.get_coordinates(junatie.g.intersection(route.line).segmentize(.2))
+        if len(xy) and np.max(np.abs(grade(junatie.get('axis'), xy)+.035-
+                                      project_rail(route, xy)[2])) > .09:
+            raise ValueError(f'Check shared Hämeentie deck on {route.key}')
     city.land.arabia_decks = (hame, junatie)
+    if hasattr(city.land, 'canals'):
+        city.land.canals = [d for d in city.land.canals if d.id != junatie.id] + [junatie]
     models = [junatie, wallini]
     owned = {key for m in models for key in [m.id, *m.get('members')]}
     city.crossings = Layer([d for d in city.crossings if d.id not in owned

@@ -111,9 +111,9 @@ export function checkService(paths,source,feed,lines=['12','13','11']){
       assert.ok(g.turnBack())
       g.advance(1/hz)
       pose().forEach((p,i)=>assert.ok(gap(p,before[i])<.0001,key+' cab jump'))
-      const run=table.runs[key][0].find(r=>r.next&&r.start>38000)
+      const run=table.runs[key].flat().find(r=>r.next&&r.start>38000)
       assert.ok(run,key+' has no afternoon handoff')
-      g.start({mode:'ride',key,rideId:run.uid,time:run.arrive.at(-1)-3,offset:0,seat:32})
+      g.start({mode:'ride',key,rideId:run.uid,time:run.day*86400+run.arrive.at(-1)-3,offset:run.day*86400,seat:32})
       const id=g.controlled,seat=g.seat
       for(let i=0;i<6*hz;i++){
         const p=g.pose
@@ -144,7 +144,7 @@ export function checkBoarding(dir,paths,table){
       const label=key+' '+route.stops[index].code
       const p=stopPoint(route,index),k=cellKey(p.x,p.z)
       if(!ground.tiles.has(k))ground.tiles.set(k,hydrate(readRC(dir,'tiles/'+k)))
-      const trip=table.ride(key,index,41800)
+      const trip=table.ride(key,index,(table.runs[key].findIndex(day=>day.length>0))*86400+41800)
       game.start({mode:'walk',key,index,time:trip.time})
       assert.equal(game.nearby(11)?.key,key,label+' platform')
       assert.equal(game.boardable()?.uid,trip.uid,label+' vehicle')
@@ -162,7 +162,7 @@ export function checkBoarding(dir,paths,table){
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const dir=process.argv.slice(2).find(arg=>!arg.startsWith('--'))??'web/city'
   const paths=readRC(dir,'paths')
-  const lines=process.argv.includes('--13-only')?['12','13']:paths.routes['2-0']?['12','13','11','2','3']:undefined
+  const lines=process.argv.includes('--13-only')?['12','13']:[...new Set(Object.values(paths.routes).map(r=>r.line))]
   const {table,count,links,spacing}=checkService(paths,readRC(dir,'timetable'),readRC(dir,'service'),lines)
   if(!process.argv.includes('--paths-only'))console.log(checkBoarding(dir,paths,table)+' platform visits checked')
   console.log('Minimum queued centre spacing sampled every two seconds (m)',spacing)

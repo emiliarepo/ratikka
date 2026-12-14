@@ -134,7 +134,11 @@ def prepare(city):
     if not routes.keys() & CONTROLS.keys():
         return
     rails = [routes[k] for k in CONTROLS]
-    upper = [_atlantti(city), _junatie(city)]
+    # In a joint build 6 and 8 supply the common Hämeentie deck and both
+    # abutments using the crossfall of the fitted shared rails.
+    upper = [_atlantti(city)]
+    if '6-0' not in routes:
+        upper.append(_junatie(city))
     # A standalone 7 goes around the Tahitinkatu loop, while a through
     # car continues as 9. On that circuit 9 owns both Atlantinsilta runs.
     loop = [0, 0] if '9-0' in routes else [0, 2]
