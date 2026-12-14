@@ -94,7 +94,9 @@ class Buildings:
         tri = data['triangles'].astype('float64')
         tri += data['origin']-[*ORIGIN,0.]
         tri = tri[:,:,[0,2,1]]*[1,1,-1]
-        for feature in city.buildings:
+        # The registry service can return identical features in a different
+        # order. Stable IDs keep draw order, tile bytes and wall indices aligned.
+        for feature in sorted(city.buildings,key=lambda f:f.id):
             self.add(feature,tri)
         city.counts["buildingFaces"] += consolidate(self.by_tile,self.skyline)
 

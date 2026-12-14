@@ -1,0 +1,85 @@
+"""Run without network, a source cache, a city or a deployed build."""
+import gzip
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from scripts import build, receipt, setup
+
+
+@pytest.mark.parametrize('lines', [None,'12','12,13','12,13,11'])
+def test_sources_precede_mesh_selection(lines, monkeypatch):
+    commands = []
+    monkeypatch.setattr(build, 'python', lambda *args: commands.append(args))
+    if lines is None:
+        monkeypatch.delenv('RATIKKA_LINES', raising=False)
+    else:
+        monkeypatch.setenv('RATIKKA_LINES', lines)
+    build.inputs(SimpleNamespace(week='2026-12-14'))
+    mesh = commands.index(('-m','compiler.leikkaus'))
+    assert commands.index(('sources/helsinki/normalize.py',)) < mesh
+    assert commands.index(('sources/rails/match.py',)) < mesh
+    assert ('sources/hsl/convert.py','--week','2026-12-14') in commands
+    extended = ('sources/north/build.py','all')
+    if lines == '12':
+        assert extended not in commands
+    else:
+        assert commands.index(extended) < mesh
+
+
+def test_setup_uses_local_interpreter_and_forwards_options(monkeypatch, tmp_path):
+    py = tmp_path / 'python'
+    monkeypatch.setattr(setup, 'install', lambda: py)
+    calls = []
+    monkeypatch.setattr(setup.subprocess, 'run', lambda command, **kw: calls.append((command,kw)))
+    monkeypatch.setattr(setup.sys, 'argv', ['setup.py','--week','2026-12-14','--mac'])
+    setup.main()
+    assert calls == [([py, '-B', 'scripts/build.py', '--fetch','--week','2026-12-14','--mac'],
+                      dict(cwd=setup.ROOT, check=True))]
+
+
+def test_cached_build_skips_acquisition(monkeypatch):
+    calls=[]
+    monkeypatch.setattr(build.sys, 'argv', ['build.py'])
+    monkeypatch.setattr(build, 'run', lambda *command: calls.append(command))
+    monkeypatch.setattr(build, 'extras', lambda: calls.append(('extras',)))
+    monkeypatch.setattr(build.shutil, 'which', lambda _: None)
+    build.main()
+    assert ('npm','run','build') in calls
+    assert [task[-1] for task in calls[2:]] == ['compiler.bake','extras','compiler.validate','scripts/receipt.py']
+
+
+def test_optional_mark_preserves_local_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(build, 'CITY', tmp_path)
+    build.local_decal()
+    p=tmp_path/'vehicle-mark.json'
+    assert json.loads(p.read_bytes()) is None
+    p.write_text('{"local":true}')
+    build.local_decal()
+    assert json.loads(p.read_bytes()) == {'local':True}
+
+
+def test_receipt_only_includes_the_declared_city(tmp_path):
+    city=tmp_path/'city'
+    (city/'tiles').mkdir(parents=True)
+    (city/'city.json').write_text(json.dumps(dict(cells=['0_0'],extras=['boats.rc'],
+                                                    service=dict(week='2026-12-14',runs=42))))
+    for name in ['fronts.json','horizon.rc','kartta.rc','map.webp','network.rc','paths.rc',
+                 'service.rc','boats.rc','tiles/0_0.rc']:
+        (city/name).write_bytes(b'v1')
+    (city/'timetable.rc').write_bytes(gzip.compress(b'{"routes":{"12-1":[],"12-0":[]}}'))
+    cache=tmp_path/'cache'
+    (cache/'hsl').mkdir(parents=True)
+    (cache/'hsl/hsl.zip').write_bytes(b'source')
+    before=receipt.snapshot(cache,city)
+    assert before['routes']==['12-0','12-1'] and before['trips']==42
+    assert list(before['inputs'])==['hsl/hsl.zip']
+    (city/'tiles/0_1.rc').write_bytes(b'old town')
+    (city/'vehicle-mark.json').write_text('null')
+    assert receipt.snapshot(cache,city)==before
+    (city/'tiles/0_0.rc').write_bytes(b'changed')
+    assert receipt.snapshot(cache,city)['output']!=before['output']
+    (city/'boats.rc').unlink()
+    with pytest.raises(FileNotFoundError):
+        receipt.snapshot(cache,city)

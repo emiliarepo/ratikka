@@ -6,7 +6,9 @@ let operator = null;
 export async function loadOperatorMark(url = new URL('../city/vehicle-mark.json', import.meta.url)) {
   const request = await fetch(url);
   if (!request.ok) return false;
-  const { width, height, path } = await request.json();
+  const record = await request.json();
+  if (record === null) return false;
+  const { width, height, path } = record;
   if (Math.abs(width / height - 2.6834) > 0.002) throw Error('Invalid vehicle decal proportions');
   operator = { width, height, outline: new Path2D(path) };
   return true;
