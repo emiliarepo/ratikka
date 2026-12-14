@@ -1,3 +1,6 @@
+import type {Part,Row} from './kit.js'
+import type {StreetPerson} from './index.js'
+import type {Position} from '../interior/index.js'
 import {wardrobe,costumesEnabled} from './costumes.js'
 import {reach,footRise,shoulder as shoulderOffset} from '../walkers/pose.js'
 import {BufferGeometry,Float32BufferAttribute} from 'three'
@@ -13,8 +16,8 @@ const white=0xffffff, ink=0x252327
 
 // Sweep webbing over the shoulder and back under the arm. Each station
 // gives the centre and the crossfall of its outer edge on the shirt.
-function strap(side){
-  const path=[
+function strap(side:number){
+  const path:readonly (readonly [number,number,number,number,number])[]=[
     [.082,.337,.182,0,0],[.102,.392,.119,-.006,-.009],
     [.114,.455,.091,-.008,-.009],[.117,.486,.044,-.007,-.004],
     [.118,.491,-.024,-.007,.002],[.117,.469,-.083,-.006,.009],
@@ -23,7 +26,7 @@ function strap(side){
     [.174,.177,.008,-.018,0],[.154,.147,.079,-.018,0],
     [.101,.107,.166,-.017,0]
   ]
-  const vertices=[],indices=[]
+  const vertices:number[]=[],indices:number[]=[]
   for(const [x,y,z,dy,dz] of path){
     const j=vertices.length/3
     for(const k of sides)vertices.push(side*(x+k*(j<18?.019:.009)),y+k*dy,z+k*dz)
@@ -36,8 +39,8 @@ function strap(side){
   return geo
 }
 
-export function pedestrians(part) {
-  let suits
+export function pedestrians(part:Part) {
+  let suits:ReturnType<typeof wardrobe>|undefined
   const bike=bicycles(part)
   const face=part(120,({loft,ball})=>{
     loft(white,[[.005,.037,.048,-.041],[.035,.068,.084,-.014],[.102,.084,.093],[.159,.086,.096,.008],[.207,.065,.074,.008],[.22,.025,.026]])
@@ -83,7 +86,7 @@ export function pedestrians(part) {
   const stripe=part(32,({loft})=>{
     for(const y of [.242,.286,.33,.374]) {
       // Match the two conical panels on either side of the chest seam.
-      const ring=h=>h<.329
+      const ring=(h:number):Row=>h<.329
         ?[h,.193+(h-.329)*.19,.142+(h-.329)*.128,-.012*(h-.15)/.179]
         :[h,.193+(h-.329)*.289,.142-(h-.329)*.216,-.012*(.426-h)/.097]
       loft(0x29354a,[ring(y),ring(y+.014)])
@@ -123,7 +126,7 @@ export function pedestrians(part) {
     for(const s of sides) box(ink,s*.044,.273,0,.016,.009,.093)
   })
 
-  return ({id,x,y,z,yaw,speed,pose,hand:rail=0,grip=0,sill,aboard},time,season,distance,eye)=>{
+  return ({id,x,y,z,yaw,speed,pose,hand:rail=0,grip=0,sill,aboard}:StreetPerson,time:number,season:string,distance:number,eye?:Position|null)=>{
     const a=seed(id+117), b=seed(id+533), phase=a%71
     const cycling=pose==='cycle', sitting=pose==='sit', walking=pose==='walk'
     const dress=costumesEnabled()&&!cycling&&eye!==null&&
@@ -149,9 +152,9 @@ export function pedestrians(part) {
     const head=transform(torso,0,.522,-.036,cycling?.32:texting?-.39:.054*Math.cos(time+phase),
       texting?-.18:(rest?.41:.16)*glance,.043*sway,1/width,1,1)
     const suit=dress?(suits??=wardrobe(part)).draw(a,b,head,pelvis,compact,sitting,sway,swing):null
-    const full=suit?.full
-    const complexion=skin[(a>>>9)%8], locks=hair[(b>>>14)%8], shirt=tops[(a>>>17)%16], jeans=full?suit.fur:pants[(b>>>6)%8]
-    const striped=!full&&!jacket&&b%5===0, cloth=full?suit.fur:striped?0xf9eedc:shirt
+    const full=suit?.full ? suit : null
+    const complexion=skin[(a>>>9)%8], locks=hair[(b>>>14)%8], shirt=tops[(a>>>17)%16], jeans=full?full.fur:pants[(b>>>6)%8]
+    const striped=!full&&!jacket&&b%5===0, cloth=full?full.fur:striped?0xf9eedc:shirt
     neck(torso,suit?suit.fur:complexion,0,.423,-.009)
     if(!suit){
       face(head,complexion)
@@ -164,9 +167,9 @@ export function pedestrians(part) {
     }
     hips(pelvis,jeans,0,0,0,0,0,0,width)
     if(full){
-      suits.body(torso,cloth)
-      suits.bib(torso)
-      if(suit.spotted)suits.spots(torso,suit.trim)
+      suits?.body(torso,cloth)
+      suits?.bib(torso)
+      if(full.spotted)suits?.spots(torso,full.trim)
     }
     else if(jacket) coat(torso,cloth)
     else {trunk(torso,cloth);collar(torso,cloth)}
@@ -193,8 +196,8 @@ export function pedestrians(part) {
       if(bare) shorts(leg,jeans)
       thigh(leg,bare?complexion:jeans,0,0,0,0,0,0,bare?.77:1,1,bare?.81:1)
       shin(leg,bare?complexion:jeans,0,-.44,0,-2*bend,0,0,bare?.74:1,1,bare?.76:1)
-      const boot=transform(base,footX,footY,footZ,-.21*lift,-s*(rest?.14+.064*(s===bias):.086))
-      if(full)suits.foot(boot,suit.trim)
+      const boot=transform(base,footX,footY,footZ,-.21*lift,-s*(rest?.14+.064*Number(s===bias):.086))
+      if(full)suits?.foot(boot,full.trim)
       else {shoe(boot,b%3?ink:0xf7f0e2);sole(boot)}
       const check=texting&&s===1
       const folded=rest&&!texting&&s===bias&&b%4<2
@@ -211,9 +214,9 @@ export function pedestrians(part) {
       sleeve(shoulder,cloth,0,0,0,0,0,0,1,full||jacket?1:.61,1)
       if(!full&&!jacket) arm(shoulder,complexion,0,-.032,0,0,0,0,1.04,1,1.04)
       const fore=transform(shoulder,0,-.31,0,elbow,hold?0:seatedSuit?s*.19:check?.43:folded?s*.53:0,hold?0:-s*(folded?.22:.1))
-      arm(fore,full?suit.fur:jacket?cloth:complexion,0,0,0,0,0,0,full?1.29:jacket?1.2:.88,.9,full?1.29:jacket?1.2:.88)
-      if(full)suits.cuff(fore,suit.trim)
-      if(suit)suits.paw(fore,suit.trim,0,-.267,0,0,0,0,hold?.81:1,1,hold?.81:1)
+      arm(fore,full?full.fur:jacket?cloth:complexion,0,0,0,0,0,0,full?1.29:jacket?1.2:.88,.9,full?1.29:jacket?1.2:.88)
+      if(full)suits?.cuff(fore,full.trim)
+      if(suit)suits?.paw(fore,suit.trim,0,-.267,0,0,0,0,hold?.81:1,1,hold?.81:1)
       else hand(fore,cold?ink:complexion,0,-.267,0)
       if(check) phone(fore,undefined,-.018,-.329,-.025,-2.36)
     }

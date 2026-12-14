@@ -7,13 +7,14 @@ const white = 0xffffff
 const up = new V(0, 1, 0)
 const q = new THREE.Quaternion(), e = new THREE.Euler(), p = new V(), scale = new V()
 const tmp = new THREE.Matrix4()
-export function transform(parent, x=0,y=0,z=0, rx=0,ry=0,rz=0, sx=1,sy=1,sz=1, out=new THREE.Matrix4()) {
+export function transform(parent:THREE.Matrix4|null, x=0,y=0,z=0, rx=0,ry=0,rz=0, sx=1,sy=1,sz=1, out=new THREE.Matrix4()) {
   out.compose(p.set(x,y,z),q.setFromEuler(e.set(rx,ry,rz)),scale.set(sx,sy,sz))
   return parent ? out.premultiply(parent) : out
 }
 
 // Horizontal elliptical sections [height, half width, half depth, depth offset].
-function loft(rows, n) {
+export type Row=readonly [number,number,number,number?]
+function loft(rows:readonly Row[], n:number) {
   const pos=[], idx=[]
   for (const [y,w,d,z=0] of rows) {
     const start=pos.length/3
@@ -33,9 +34,15 @@ function loft(rows, n) {
 }
 
 // Bake the rigid details once, retaining vertex colours for trim and shading.
-export function shape(build) {
-  const parts=[]
-  function add(g,c=white,x=0,y=0,z=0,rx=0,ry=0,rz=0) {
+export type ShapeKit={box:Solid,ball:Solid,rod:(c:Color,a:THREE.Vector3,b:THREE.Vector3,r:number,r2?:number,n?:number)=>void,tube:(c:Color,x:number,y:number,z:number,r:number,t:number,n?:number,arc?:number,offset?:number)=>THREE.BufferGeometry,add:Add,loft:(c:Color,rows:readonly Row[],n?:number,...args:Pose)=>THREE.BufferGeometry}
+type Builder=(kit:ShapeKit)=>void
+type Color=THREE.ColorRepresentation|undefined
+type Pose=[x?:number,y?:number,z?:number,rx?:number,ry?:number,rz?:number]
+type Solid=(c:Color,x:number,y:number,z:number,w:number,h:number,d:number,...rot:[rx?:number,ry?:number,rz?:number])=>THREE.BufferGeometry
+type Add=(g:THREE.BufferGeometry,c?:Color,...pose:Pose)=>THREE.BufferGeometry
+export function shape(build:Builder) {
+  const parts:THREE.BufferGeometry[]=[]
+  function add(g:THREE.BufferGeometry,c:Color=white,x=0,y=0,z=0,rx=0,ry=0,rz=0) {
     if(!g.index) throw new Error('Expected indexed geometry')
     g.deleteAttribute('uv')
     g.applyMatrix4(transform(null,x,y,z,rx,ry,rz))
@@ -45,13 +52,13 @@ export function shape(build) {
     parts.push(g)
     return g
   }
-  const box=(c,x,y,z,w,h,d,...rot)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z,...rot)
-  const ball=(c,x,y,z,w,h,d,...rot)=>add(new THREE.SphereGeometry(1,8,5).scale(w,h,d),c,x,y,z,...rot)
-  const rod=(c,a,b,r,r2=r,n=8)=>{
+  const box:Solid=(c,x,y,z,w,h,d,...rot)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z,...rot)
+  const ball:Solid=(c,x,y,z,w,h,d,...rot)=>add(new THREE.SphereGeometry(1,8,5).scale(w,h,d),c,x,y,z,...rot)
+  const rod=(c:Color,a:THREE.Vector3,b:THREE.Vector3,r:number,r2=r,n=8)=>{
     const dir=new V().subVectors(b,a), m=a.clone().lerp(b,.5)
     add(new THREE.CylinderGeometry(r2,r,dir.length(),n).applyQuaternion(q.setFromUnitVectors(up,dir.normalize())),c,m.x,m.y,m.z)
   }
-  const tube=(c,x,y,z,r,t,n=24,arc=2*pi,offset=0)=>add(new THREE.TorusGeometry(r,t,5,n,arc),c,x,y,z,offset,pi/2)
+  const tube=(c:Color,x:number,y:number,z:number,r:number,t:number,n=24,arc=2*pi,offset=0)=>add(new THREE.TorusGeometry(r,t,5,n,arc),c,x,y,z,offset,pi/2)
   build({box,ball,rod,tube,add,loft:(c,rows,n=12,...args)=>add(loft(rows,n),c,...args)})
   const merged=new THREE.BufferGeometry(), indices=[]
   for(const name of ['position','normal','color']) {
@@ -59,7 +66,11 @@ export function shape(build) {
     let offset=0
     for(const g of parts) {
       values.set(g.attributes[name].array,offset)
-      if(name==='position') for(const i of g.index.array) indices.push(i+offset/3)
+      if(name==='position') {
+        const index=g.getIndex()
+        if(!index)throw new Error('Expected indexed geometry')
+        for(const i of index.array) indices.push(i+offset/3)
+      }
       offset+=g.attributes[name].array.length
     }
     merged.setAttribute(name,new THREE.BufferAttribute(values,3))
@@ -68,29 +79,31 @@ export function shape(build) {
   return merged
 }
 
-export function batches(group) {
-  const all=[], color=new THREE.Color()
+export type Part=ReturnType<typeof batches>['part']
+export type Instance=ReturnType<Part>
+export function batches(group:THREE.Group) {
+  const all:{reset():void;flush():void;dispose():void}[]=[], color=new THREE.Color()
   const materials={
     cloth:new THREE.MeshLambertMaterial({vertexColors:true}),
     paint:new THREE.MeshPhongMaterial({vertexColors:true,shininess:40,specular:0x57595c}),
     glass:new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.66,depthWrite:false,shininess:65,specular:0x96a6b0}),
     lamp:new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})
   }
-  function part(count,build,material='cloth') {
+  function part(count:number,build:Builder,material:keyof typeof materials='cloth') {
     const geo=shape(build)
-    let mesh
-    function allocate(size) {
+    let mesh:THREE.InstancedMesh
+    function allocate(size:number) {
       const next=new THREE.InstancedMesh(geo,materials[material],size)
       next.count=0
       next.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       next.setColorAt(0,color)
-      next.instanceColor.setUsage(THREE.DynamicDrawUsage)
+      next.instanceColor?.setUsage(THREE.DynamicDrawUsage)
       next.frustumCulled=false
       next.castShadow=material==='cloth'||material==='paint'
       next.receiveShadow=material!=='lamp'
       if(mesh) {
         next.instanceMatrix.array.set(mesh.instanceMatrix.array)
-        next.instanceColor.array.set(mesh.instanceColor.array)
+        if(next.instanceColor&&mesh.instanceColor)next.instanceColor.array.set(mesh.instanceColor.array)
         next.count=mesh.count
         group.remove(mesh)
         mesh.dispose()
@@ -104,6 +117,7 @@ export function batches(group) {
       flush(){
         mesh.visible=mesh.count>0
         if(mesh.visible) for(const a of [mesh.instanceMatrix,mesh.instanceColor]){
+          if(!a)continue
           a.clearUpdateRanges()
           a.addUpdateRange(0,mesh.count*a.itemSize)
           a.needsUpdate=true
@@ -111,7 +125,7 @@ export function batches(group) {
       },
       dispose(){mesh.dispose();geo.dispose()}
     })
-    return (base,tint=white,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>{
+    return (base:THREE.Matrix4,tint:Color=white,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>{
       if(mesh.count===mesh.instanceMatrix.count) allocate(mesh.count*2)
       mesh.setMatrixAt(mesh.count,transform(base,x,y,z,rx,ry,rz,sx,sy,sz,tmp))
       mesh.setColorAt(mesh.count++,color.set(tint))
@@ -121,7 +135,7 @@ export function batches(group) {
     dispose(){for(const b of all)b.dispose();for(const m of Object.values(materials))m.dispose();group.clear()}}
 }
 
-export function seed(id) {
+export function seed(id:number) {
   let x=Math.imul(id ^ (id>>>16),0x45d9f3b)
   x=Math.imul(x ^ (x>>>16),0x45d9f3b)
   return (x ^ (x>>>16))>>>0

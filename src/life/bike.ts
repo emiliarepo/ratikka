@@ -1,6 +1,8 @@
+import type {Matrix4} from 'three'
+import type {Part} from './kit.js'
 import {V,pi,sides} from './kit.js'
 
-export function bicycles(part) {
+export function bicycles(part:Part) {
   const black=0x242729, alloy=0xb3b6b4
   const wheel=part(48,({tube,rod})=>{
     tube(black,0,0,0,.323,.021,32)
@@ -45,7 +47,7 @@ export function bicycles(part) {
     rod(alloy,new V(),new V(0,0,.165),.012)
     box(black,.043,0,.165,.093,.017,.077)
   })
-  return (base,tint,angle)=>{
+  return (base:Matrix4,tint:number,angle:number)=>{
     frame(base,tint)
     fittings(base)
     for(const s of sides){
