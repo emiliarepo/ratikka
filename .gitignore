@@ -79,7 +79,9 @@ __pycache__/
 /web/view/central.js
 /web/view/distant.js
 /web/sompa/index.js
-/web/steps/
+/web/steps/index.js
+/web/steps/surface.js
+/tests/steps.test.mjs
 /web/view/buildings.js
 /web/view/decoration.js
 /web/verkko/index.js
