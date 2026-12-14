@@ -10,9 +10,10 @@
   "scripts": {
     "prepare": "npm run build && node scripts/vendor.mjs",
     "start": "node scripts/local.mjs",
-    "build": "tsc -p tsconfig.json && tsc -p tsconfig.tools.json && node scripts/browser-expressions.mjs",
-    "typecheck": "tsc -p tsconfig.check.json && tsc -p tsconfig.tools.json --noEmit && tsc -p tsconfig.browser-tools.json --noEmit",
-    "prestart": "npm run build"
+    "build": "tsc -p tsconfig.json && npm run types:browser && tsc -p tsconfig.tools.json && node scripts/browser-expressions.mjs",
+    "typecheck": "tsc -p tsconfig.check.json && npm run types:browser && tsc -p tsconfig.tools.json --noEmit && tsc -p tsconfig.browser-tools.json --noEmit",
+    "prestart": "npm run build",
+    "types:browser": "node -e \"require('node:fs').rmSync('.cache/qa/web',{recursive:true,force:true})\" && tsc -p tsconfig.browser-contracts.json"
   },
   "devDependencies": {
     "@types/node": "20.19.43",

@@ -38,7 +38,7 @@ interface Ride {
   run:DutyRun
   offset:number
 }
-interface Nearby {
+export interface Nearby {
   key:string
   index:number
   stop:Stop

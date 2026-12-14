@@ -155,7 +155,7 @@ type Section=(bridge:Bridge,s:number,lateral:number)=>{
   left:number; right:number; kind:string; blocked:boolean; y:number
 }
 type Position=Pick<WalkPoint,'x'|'y'|'z'>
-interface Deck extends WalkPoint {
+export interface Deck extends WalkPoint {
   kind:string; id?:number|string; source?:string; object?:object; featureId?:string
   lateral?:number; s?:number
 }
