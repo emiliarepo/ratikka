@@ -1,9 +1,13 @@
+import type {atelier} from '../asema/atelier.js'
+
 // The folded screen is opaque. Shade the inner galleries and frit on the
 // same surface to avoid sorting dozens of translucent fins in a moving cab.
-export function light(materials){
+export function light(materials: ReturnType<ReturnType<typeof atelier>['finish']>){
+  const {window,fold,lamp,red,stone}=materials
+  if(!window || !fold || !lamp || !red || !stone)throw new TypeError('Incomplete Tripla lighting materials')
   const dusk={value:0}
-  for(const name of ['window','fold']){
-    const mat=materials[name]
+  const screens: [string,typeof window][]=[['window',window],['fold',fold]]
+  for(const [name,mat] of screens){
     mat.customProgramCacheKey=()=> 'pasila-'+name
     mat.onBeforeCompile=shader=>{
       shader.uniforms.pasilaDusk=dusk
@@ -40,11 +44,11 @@ export function light(materials){
       `)
     }
   }
-  return (state=0)=>{
+  return (state: number | {night?: number}=0)=>{
     const night=typeof state==='number'?state:state.night??0
     dusk.value=night
-    materials.lamp.emissive.setHex(0xffe6bf).multiplyScalar(.28+1.54*night)
-    materials.red.emissive.setHex(0xff3048).multiplyScalar(.27+night)
-    materials.stone.emissive.setHex(0x71899a).multiplyScalar(.018*night)
+    lamp.emissive.setHex(0xffe6bf).multiplyScalar(.28+1.54*night)
+    red.emissive.setHex(0xff3048).multiplyScalar(.27+night)
+    stone.emissive.setHex(0x71899a).multiplyScalar(.018*night)
   }
 }

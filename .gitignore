@@ -199,6 +199,11 @@ __pycache__/
 /web/landmarks/asema/atelier.js
 /web/landmarks/asema/letters.js
 /tests/asema-geometry.test.mjs
+/web/landmarks/tripla/glass.js
+/web/landmarks/tripla/index.js
+/web/landmarks/tripla/sign.js
+/web/landmarks/tripla/west.js
+/tests/tripla-geometry.test.mjs
 /web/landmarks/kiasma/*.js
 /web/landmarks/skyline/footprints.js
 /web/landmarks/skyline/index.js

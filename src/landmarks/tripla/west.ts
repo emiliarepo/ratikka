@@ -1,4 +1,4 @@
-import {PI,noise} from '../asema/atelier.js'
+import {PI,noise,type atelier} from '../asema/atelier.js'
 import {sign} from './sign.js'
 
 const slate=0x35444a, bronze=0x997253, pearl=0xd4cabc, gold=0xffdbac, stone=0x908679
@@ -6,7 +6,7 @@ const door=-91.4
 
 // Pasilankatu descends almost a storey past the lower shopping level.
 // Step the glazing and granite kick plates down beneath a continuous lintel.
-export function west(g){
+export function west(g: ReturnType<typeof atelier>){
   const {wall,block,panel,bar}=g
   wall(-260.6,door,PI/2)
   for(const [a,b] of [[-49.9,-4],[4,50.1]]){
@@ -81,7 +81,7 @@ export function west(g){
 }
 
 // A stepped stone toe protects the foot/cycle path below the mapped rock cut.
-export function cut(g){
+export function cut(g: ReturnType<typeof atelier>){
   const {wall,block,panel}=g
   wall(-257.6,28,PI/2)
   for(let i=0;i<14;i++){
@@ -100,7 +100,7 @@ const walls=[[-356.22,-258.95,0,13.55],[-348,-260.65,0,18.9],
   [-345.61,-242.83,4.87,0],[-377.82,-242.83,5.88,0],[-352,-274.1,8.85,0]]
 // The lower road keeps descending between the raised access lanes.
 const wings=[[-356.9,1,22.94],[-347.51,-1,24.36]]
-export function underpass(g){
+export function underpass(g: ReturnType<typeof atelier>){
   const {wall,block,panel}=g
   for(const [u,side,top] of wings){
     wall(u,-242.56,-side*PI/2)
@@ -126,7 +126,7 @@ export function underpass(g){
   }
 }
 
-export function lowerBlocks(u,v,y){
+export function lowerBlocks(u: number,v: number,y: number){
   if(v>=-242.56&&v<=-206.56&&u>-360&&u< -345&&
      wings.some(([x,side])=>side*(u-x)<.23&&side*(u-x)>-2))return true
   if(v< -240&&y<24.01&&u< -342&&u> -382)return walls.some(([x,z,w,d])=>

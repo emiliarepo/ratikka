@@ -12,14 +12,17 @@ const angle=.233,cos=Math.cos(angle),sin=Math.sin(angle)
 const chalk=0xdedbd2,metal=0xa9bbc0,ink=0x20303b,gold=0xc99c62
 const parasols=[[-21,-35],[-11,-31],[-3,-37],[-3,-47],[6,-51],[-4,-57]]
 // [west,east,north,south,base,roof,storeys,front bays,side bays]
-const towers=[
+type Tower = [west: number,east: number,north: number,south: number,base: number,roof: number,storeys: number,frontBays: number,sideBays: number]
+type Atelier = ReturnType<typeof atelier>
+type ForecourtRows = Parameters<typeof forecourtDetails>[1]
+const towers: Tower[]=[
   [-29.1,-11.5,-141,-41,37,78,11,5,26],[59.9,77.3,-141,-41,37,78,11,5,26],
-  ...[-143.6,-90].flatMap(x=>[[x,x+47,-56.6,-41,43.4,93,14,12,4],
+  ...[-143.6,-90].flatMap<Tower>(x=>[[x,x+47,-56.6,-41,43.4,93,14,12,4],
     [x,x+47,-141,-121,43.4,93.15,14,12,5]]),
   [-260.6,-246,-141.6,-41.3,42.6,72.6,9,4,27],[-175,-160.4,-141.3,-41,42.6,72.4,9,4,27]
 ]
 
-function tower(g,[l,r,n,s,y,h,rows,nx,nz],id){
+function tower(g: Atelier,[l,r,n,s,y,h,rows,nx,nz]: Tower,id: number){
   const {wall,block,panel}=g,w=r-l,d=s-n,c=(l+r)/2
   wall(c,s)
   block(0,w,y,h,0,-d,id<2?chalk:0xd3cfc6,true)
@@ -40,7 +43,7 @@ function tower(g,[l,r,n,s,y,h,rows,nx,nz],id){
   }
 }
 
-function shops(g,w,y,h,count){
+function shops(g: Atelier,w: number,y: number,h: number,count: number){
   const {block,panel,bar,ring}=g,step=w/count
   for(let i=0;i<count;i++){
     const u=(i+.5)*step-w/2
@@ -67,7 +70,7 @@ function shops(g,w,y,h,count){
   block(0,w,h-.3,h,.4,-.01,ink)
 }
 
-function entrance(g,x,y,w,label){
+function entrance(g: Atelier,x: number,y: number,w: number,label: string){
   const {panel,block,bar}=g
   block(x,w+.9,y-.12,y+4.57,.51,.1,ink)
   for(let i=0;i<8;i++){
@@ -83,7 +86,7 @@ function entrance(g,x,y,w,label){
   if(label)sign(g,label,x,y+3.77,.6,.54,label==='TRIPLA')
   // An inner segmental arch is visible behind the straight outer transom.
   for(let i=0;i<24;i++){
-    const p=j=>[x+w*.48*Math.cos(j*PI/24),y+4.54+1.38*Math.sin(j*PI/24)]
+    const p=(j: number): [number,number]=>[x+w*.48*Math.cos(j*PI/24),y+4.54+1.38*Math.sin(j*PI/24)]
     const [a,b]=p(i),[c,d]=p(i+1)
     g.face(0x42647a,[a,y+4.53,.19],[c,y+4.53,.19],[c,d,.19],[a,b,.19],'window')
     if(i%2===1)bar(a,y+4.54,a,b,.065,.22,metal)
@@ -92,7 +95,7 @@ function entrance(g,x,y,w,label){
   }
 }
 
-function hall(g){
+function hall(g: Atelier){
   const {wall,block,panel,face,bar}=g
   wall(24.2,-62)
   block(0,71.4,30.05,54.8,0,-55,ink,true)
@@ -150,7 +153,7 @@ function hall(g){
   }
 }
 
-function podium(g,l,r,n,s,b,h,level){
+function podium(g: Atelier,l: number,r: number,n: number,s: number,b: number,h: number,level: number){
   const {wall,block}=g,c=(l+r)/2,w=r-l
   wall(c,s)
   block(0,w,b,h,0,n-s,ink,true)
@@ -162,7 +165,7 @@ function podium(g,l,r,n,s,b,h,level){
   }
 }
 
-function mall(g){
+function mall(g: Atelier){
   const {wall,block,panel,bar}=g
   podium(g,-143.6,-43,-136.3,-45.6,29.3,43.4,32.24)
   wall(-93.3,-45.6)
@@ -203,7 +206,7 @@ function mall(g){
   }
 }
 
-export function createTripla(rows){
+export function createTripla(rows?: ForecourtRows){
   const group=new T.Group()
   group.name='Pasila · Böle'
   group.position.set(-700,0,-3133)
@@ -226,12 +229,17 @@ export function createTripla(rows){
   for(const mesh of group.children)mesh.name=mesh.name.replace('Asema','Tripla')
   update()
   function dispose(){
-    for(const mesh of group.children){mesh.geometry.dispose();mesh.material.dispose()}
+    for(const mesh of group.children){
+      if(!(mesh instanceof T.Mesh))continue
+      const geometry:unknown=mesh.geometry,material:unknown=mesh.material
+      if(geometry instanceof T.BufferGeometry)geometry.dispose()
+      if(material instanceof T.Material)material.dispose()
+    }
   }
-  return {group,update,dispose,blocks:(x,z,y=32)=>blocks(x,z,y,rows)}
+  return {group,update,dispose,blocks:(x: number,z: number,y=32)=>blocks(x,z,y,rows)}
 }
 
-function blocks(x,z,y,rows){
+function blocks(x: number,z: number,y: number,rows?: ForecourtRows){
   const u=(x+700)*cos-(z+3133)*sin,v=(x+700)*sin+(z+3133)*cos
   if(rows&&plazaBlocks(u,v,y))return true
   if(lowerBlocks(u,v,y))return true

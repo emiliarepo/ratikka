@@ -197,7 +197,7 @@ export function construction(g:Atelier){
 type Pt=[number,number,number]
 interface Plaza extends Atelier {
   face(color:number,a:Pt,b:Pt,c:Pt,d:Pt):void
-  loft(rows:number[][],color:number,n:number):void
+  loft(rows:readonly (readonly [number,number,number,number,number?])[],color:number,n:number):void
 }
 type Rows=readonly (readonly number[])[]
 const parked:[number,number,number,boolean][]=[
