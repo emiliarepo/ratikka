@@ -2,12 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MeshLambertMaterial,Vector3,Matrix4,Color} from 'three'
 import {railings} from '../web/decks/railings.js'
+import type {Vertex} from '../web/view/mesh.js'
 
 test('instanced railings keep posts plumb, follow the deck slope and release their own buffers',()=>{
   const material=new MeshLambertMaterial()
-  const a=[301,7,-390,1],b=[305,8,-387,1],gap=[401,7,-390,0]
+  const a:Vertex=[301,7,-390,1],b:Vertex=[305,8,-387,1],gap:Vertex=[401,7,-390,0]
   assert.equal(railings([[gap,a,a]],material,'gap'),null)
   const mesh=railings([[gap,a,b]],material,'incline')
+  assert.ok(mesh)
   assert.equal(mesh.count,26)
   const color=new Color(),matrix=new Matrix4()
   for(let i=0;i<mesh.count;i++){
@@ -21,7 +23,7 @@ test('instanced railings keep posts plumb, follow the deck slope and release the
       assert.ok(Math.abs(p.z-(-390+i*3/22))<.00003)
     }
   }
-  for(const [z,p] of [[.5,a],[-.5,b]]){
+  for(const [z,p] of [[.5,a],[-.5,b]] as const){
     const target=new Vector3().fromArray(p)
     target.y+=1.145
     assert.ok(target.distanceTo(new Vector3(0,0,z).applyMatrix4(matrix))<.00003)
@@ -31,7 +33,10 @@ test('instanced railings keep posts plumb, follow the deck slope and release the
   mesh.getColorAt(25,color)
   assert.equal(color.getHex(),0x878d87)
   let disposed=0
-  for(const resource of [mesh,mesh.geometry,material])resource.addEventListener('dispose',()=>disposed++)
+  const released=()=>disposed++
+  mesh.addEventListener('dispose',released)
+  mesh.geometry.addEventListener('dispose',released)
+  material.addEventListener('dispose',released)
   mesh.userData.dispose()
   assert.equal(disposed,2)
   material.dispose()
