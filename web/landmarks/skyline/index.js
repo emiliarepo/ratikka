@@ -2,7 +2,6 @@ import * as T from 'three'
 import {footprints} from './footprints.js'
 import {masonry} from './masonry.js'
 
-export const replacedIds=Object.keys(footprints)
 const gold=0xf5bd50, copper=0x407873, seam=0x285652, granite=0xa79a8d
 const signs=[-1,1]
 const pi=Math.PI
@@ -143,10 +142,13 @@ function uspenski(m){
   })
 }
 
+const sites=[['b743682',uspenski]]
+export const replacedIds=sites.map(([id])=>id)
+
 export function createSkyline(){
   const group=new T.Group()
   group.name='Helsinki skyline'
-  const panes=[uspenski].map(build=>{
+  const panes=sites.map(([,build])=>{
     const m=masonry(group,build.name)
     build(m)
     return m.finish()

@@ -174,3 +174,7 @@ Moved the local HTTP server and offline Three.js copy command to strict TypeScri
 ### Standalone QA resolver migration
 
 The network and headway audits still load standalone web exports through the same module hook. The hook now builds from strict TypeScript, with a Node subprocess regression for loading the web modules and keeping the Three.js mapping inside the selected bundle. No game or deployment change.
+
+### Landmark replacement ownership
+
+The close and skyline replacement filters now agree on one owner per packed building ID. The retired skyline claims for Kallio Church and the Cathedral no longer reuse the IDs of their active models. A test checks the full registry and protects replacement filtering across neighboring tiles without changing the collision input.
