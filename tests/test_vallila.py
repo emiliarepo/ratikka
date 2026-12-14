@@ -12,6 +12,27 @@ from compiler.geo import CACHE, ROOT, Layer, Feature, read, xz
 from compiler.rail import Alignment
 
 
+def test_brook_cycle_lane_keeps_its_width_on_both_banks():
+    # The measured bridge surface extends 2.1 m beyond the western slab.
+    # At the east end a piece of dry-road inventory lies inside the slab.
+    deck = Feature(vallila.PURO,sh.box(.4,0,16.2,7),{})
+    streets = Layer([
+        Feature('s644851',sh.box(-5,0,.91,4.2),{}),
+        Feature('s644858',sh.box(.91,0,18.3,4.2),
+                dict(paatyyppi='Silta',alatyyppi='Pyörätie')),
+        Feature('s644866',sh.box(.94,4.5,18.3,7),
+                dict(paatyyppi='Silta',alatyyppi='Jalkakäytävä')),
+    ])
+    pieces = list(vallila.stream_lanes(deck.g,streets,[]))
+    cycle = sh.union_all([g for kind,_,g in pieces if kind==vallila.CYCLE])
+    assert cycle.covers(sh.box(.4,.1,16.2,4.1))
+    assert sum(g.area for _,_,g in pieces)==pytest.approx(deck.g.area)
+    land = {f.get('material'):f.g for f in vallila.stream_landings(streets,deck)}
+    assert land[vallila.CYCLE].covers(sh.box(16.1,.1,18.3,4.1))
+    assert land[vallila.ASPHALT_WALK].covers(sh.box(16.1,4.6,18.3,6.9))
+    assert all(not g.intersects(sh.box(5,1,11,6)) for g in land.values())
+
+
 def test_contact_transition():
     subprocess.run(['node','--input-type=module','-e',"""
         import assert from 'node:assert/strict'

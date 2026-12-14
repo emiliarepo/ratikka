@@ -69,6 +69,8 @@ def main():
     parser.add_argument('scenes',nargs='*')
     parser.add_argument('--proof',type=int,default=0,help='sample N frames per shot')
     parser.add_argument('--width',type=int)
+    parser.add_argument('--supersample',type=int,choices=[1,2],default=1,
+                        help='render at double resolution and filter down for fine moving architecture')
     args=parser.parse_args()
     width=args.width or (768 if args.proof else 1920)
     out=FILM/('proof' if args.proof else 'frames')
@@ -76,7 +78,8 @@ def main():
     catalog={s['name']:s for s in SHOTS}
     out.mkdir(exist_ok=True,parents=True)
     with serve(ROOT/'web') as url,chromium() as c:
-        p=c.new_page(viewport=dict(width=width,height=round(width*9/16)))
+        height=round(width*9/16)
+        p=c.new_page(viewport=dict(width=width*args.supersample,height=height*args.supersample))
         errors=[]
         p.on('pageerror',lambda e: errors.append(str(e)))
         p.goto(url+'/?qa',wait_until='domcontentloaded')
@@ -85,19 +88,29 @@ def main():
         p.evaluate(CAMERA)
         for tag in chosen:
             start=time.monotonic()
-            shot=catalog[tag]
+            shot=dict(catalog[tag],fullRaster=args.supersample>1)
             n=FPS*shot['seconds']
             length=args.proof or n
             folder=out/tag
             folder.mkdir(exist_ok=True)
             result=p.evaluate('async sh=>await director.start(sh)',shot)
+            if args.supersample>1:
+                assert result[2:]==[width*args.supersample,height*args.supersample],result
             p.wait_for_timeout(315)
             for i in range(length):
                 u=i/(length-1) if length>1 else .5
                 jpeg=p.evaluate('([u,dt])=>director.render(u,dt)',[u,1/FPS])
                 if not jpeg or errors:
                     raise RuntimeError([tag,i,errors])
-                (folder/f'{i:04d}.jpg').write_bytes(b64decode(jpeg))
+                path=folder/f'{i:04d}.jpg'
+                if args.supersample==1:
+                    path.write_bytes(b64decode(jpeg))
+                else:
+                    from PIL import Image
+                    from io import BytesIO
+                    with Image.open(BytesIO(b64decode(jpeg))) as picture:
+                        picture.resize((width,height),Image.Resampling.LANCZOS).save(
+                            path,quality=98,subsampling=0)
             print(tag,length,result,round(time.monotonic()-start,1),flush=True)
 
 if __name__=='__main__':

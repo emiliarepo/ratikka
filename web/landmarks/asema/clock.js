@@ -27,8 +27,8 @@ export function clocks(g,group){
       const a=2.61*s
       block(a,2.88,2,40.55,4.22,2.75,stone,true)
       block(a,3.02,2,5.06,4.3,3.73,plinth)
-      for(let j=-2;j<=2;j++)panel(a+j*.475,.026,5.06,40.55,4.232,shade)
-      for(let j=0;j<49;j++)panel(a,2.84,5.1+j*.73,5.119+j*.73,4.234,plinth)
+      // Mortar on these piers is filtered into the stone shader. Separate
+      // 19 mm strips on top of it fight the wall from across the square.
       block(a,2.9,40.38,40.55,4.31,4.19,seam)
       block(a,2.87,40.55,42.89,4.27,1.22,copper,true)
       block(a,2.96,42.85,43.06,4.33,1.1,edge,true)
