@@ -1,21 +1,25 @@
 import * as THREE from 'three'
+type XZ = readonly [x: number,z: number]
+type Point = readonly [x: number,y: number,z: number]
+type Ground = (x: number,z: number)=>number
+interface Batch {p: number[]; uv: number[]; rgb: number[]; idx: number[]; mat: THREE.MeshStandardMaterial}
 
 // Helsinki 2025 building register, simplified to centimetres in RATIKKA X,Z.
 // Rings start at the north-west and run east along the plaza.
-export const hall = [[2026.47,-772.91],[2038.05,-771.54],[2038.17,-772.62],
+export const hall: XZ[] = [[2026.47,-772.91],[2038.05,-771.54],[2038.17,-772.62],
   [2049.17,-771.40],[2049.06,-770.32],[2051.36,-770.07],[2077.51,-781.68],
   [2112.92,-780.86],[2103.6,-776.77],[2106.04,-771.22],[2099.13,-768.19],
   [2096.75,-773.61],[2057.24,-756.28],[2025.32,-759.81],[2025.07,-757.59],
   [2022.98,-757.82],[2023.82,-765.59],[2025.63,-765.38]]
-export const security = [[1998.08,-776.04],[2018.89,-773.75],[2011.8,-764.11],
+export const security: XZ[] = [[1998.08,-776.04],[2018.89,-773.75],[2011.8,-764.11],
   [2000.66,-772.30],[1999.64,-773.30],[1999.21,-773.96]]
 export const exclusions = [881279,881280]
 export const foundation = 4.979
 
 // Quadratic fillets at the two bends in the northern eave.
-export const footprint = [[1998.08,-776.04],[2012,-775.77],[2046,-772.65]]
-function bend(cx,cz,x,z) {
-  const [a,b]=footprint.at(-1)
+export const footprint: XZ[] = [[1998.08,-776.04],[2012,-775.77],[2046,-772.65]]
+function bend(cx: number,cz: number,x: number,z: number) {
+  const [a,b]=footprint[footprint.length-1]
   for(let i=1;i<=12;i++){
     const t=i/12, s=1-t
     footprint.push([a*s*s+2*s*t*cx+x*t*t,b*s*s+2*s*t*cz+z*t*t])
@@ -30,19 +34,19 @@ footprint.push([2103,-782.15],[2112.92,-780.86],[2103.6,-776.77],[2107.1,-766.3]
 
 // Piecewise fall from the saddle above the west passage to both low tips.
 const ridge=2023.08
-const top = x => 13.193+(x-ridge)*(x<ridge ? .127 : -.0398)
+const top = (x: number) => 13.193+(x-ridge)*(x<ridge ? .127 : -.0398)
 const metal=0x443b34, bronze=0x756353, pine=0xe0bb90, dark=0x302620
-const edges = ring => ring.map((a,i)=>[a,ring[(i+1)%ring.length]])
+const edges = (ring: readonly XZ[]) => ring.map((a,i): [XZ,XZ]=>[a,ring[(i+1)%ring.length]])
 
-export function createZoo({ground=(x,z)=>5}={}) {
+export function createZoo({ground=()=>5}: {ground?: Ground}={}) {
   const group=new THREE.Group()
   group.name='Paanu · Korkeasaari'
   group.position.set(2050,0,-770)
   let seed=73877
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const batches=[]
-  function batch(options={}) {
-    const b={p:[],uv:[],rgb:[],idx:[],mat:new THREE.MeshStandardMaterial({
+  const batches: Batch[]=[]
+  function batch(options: THREE.MeshStandardMaterialParameters={}) {
+    const b: Batch={p:[],uv:[],rgb:[],idx:[],mat:new THREE.MeshStandardMaterial({
       vertexColors:true,side:THREE.DoubleSide,roughness:.82,...options})}
     batches.push(b)
     return b
@@ -50,7 +54,7 @@ export function createZoo({ground=(x,z)=>5}={}) {
   const interior=batch({emissive:0xffae56}), solid=batch(), glass=batch({transparent:true,opacity:.61,depthWrite:false,roughness:.19,
     metalness:.16,emissive:0x18272e}), lights=batch({emissive:0xffc178})
   const color=new THREE.Color()
-  function face(b,points,tint,value=1,u=1,v=1){
+  function face(b: Batch,points: readonly Point[],tint: THREE.ColorRepresentation,value=1,u=1,v=1){
     const n=b.p.length/3
     color.set(tint).multiplyScalar(value)
     for(const [x,y,z] of points){
@@ -62,14 +66,14 @@ export function createZoo({ground=(x,z)=>5}={}) {
     if(points.length===4){ b.idx.push(n,n+2,n+3);b.uv.push(0,v) }
   }
   // Local s increases along the edge, d is positive outwards.
-  function edge([x,z],[X,Z]){
+  function edge([x,z]: XZ,[X,Z]: XZ){
     const L=Math.hypot(X-x,Z-z),a=(X-x)/L,b=(Z-z)/L
-    const pt=(s,y,d=0)=>[x+a*s+b*d,y,z+b*s-a*d]
-    const height=s=>top(x+a*s)
-    function panel(s,t,y,Y,d,c,k=1,m=solid){
+    const pt=(s: number,y: number,d=0): Point=>[x+a*s+b*d,y,z+b*s-a*d]
+    const height=(s: number)=>top(x+a*s)
+    function panel(s: number,t: number,y: number,Y: number,d: number,c: number,k=1,m=solid){
       face(m,[pt(s,y,d),pt(t,y,d),pt(t,Y,d),pt(s,Y,d)],c,k)
     }
-    function box(s,t,y,Y,d,D,c,m=solid,k=1){
+    function box(s: number,t: number,y: number,Y: number,d: number,D: number,c: number,m=solid,k=1){
       panel(s,t,y,Y,D,c,k,m)
       panel(t,s,y,Y,d,c,k,m)
       for(const r of [s,t])face(m,[pt(r,y,d),pt(r,y,D),pt(r,Y,D),pt(r,Y,d)],c,k*.84)
@@ -82,10 +86,12 @@ export function createZoo({ground=(x,z)=>5}={}) {
   const canvas=typeof document==='undefined'?null:document.createElement('canvas')
   const labels=['Korkeasaari ZOO','LIPUT   ·   BILJETTER   ·   TICKETS','KAHVILA   ·   KAFÉ   ·   CAFÉ',
     'KAUPPA   ·   BUTIK   ·   SHOP','WC','KAHVILA','VALVOMO','ULOSKÄYNTI   /   EXIT','TERVETULOA','KORKEASAARI']
-  let lettering,sedum=solid
+  type Edge = ReturnType<typeof edge>
+  let lettering: Batch | undefined,sedum=solid
   if(canvas){
     canvas.width=1024;canvas.height=128*labels.length
     const ctx=canvas.getContext('2d')
+    if(!ctx)throw new TypeError('Canvas 2D context unavailable')
     ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle'
     labels.forEach((s,i)=>{
       ctx.font=i===0?'bold 112px Georgia, serif':'bold 100px Arial, sans-serif'
@@ -100,6 +106,7 @@ export function createZoo({ground=(x,z)=>5}={}) {
     const mat=document.createElement('canvas')
     mat.width=mat.height=256
     const garden=mat.getContext('2d')
+    if(!garden)throw new TypeError('Canvas 2D context unavailable')
     garden.fillStyle='#ced29c';garden.fillRect(0,0,256,256)
     for(let i=0;i<6800;i++){
       garden.fillStyle=['#a69b71','#b7c087','#788358','#d6bf86'][i%4]
@@ -112,9 +119,12 @@ export function createZoo({ground=(x,z)=>5}={}) {
     sedum=batch({map:leaves})
     const sky=document.createElement('canvas')
     sky.width=1024;sky.height=256
-    const c=sky.getContext('2d'),g=c.createLinearGradient(0,0,0,256)
-    for(const [p,t] of [[0,'#556773'],[.46,'#cee5e9'],[.57,'#ffecbc'],
-      [.64,'#697475'],[.75,'#879498'],[1,'#c6c1af']])g.addColorStop(p,t)
+    const c=sky.getContext('2d')
+    if(!c)throw new TypeError('Canvas 2D context unavailable')
+    const g=c.createLinearGradient(0,0,0,256)
+    const stops: [number,string][]=[[0,'#556773'],[.46,'#cee5e9'],[.57,'#ffecbc'],
+      [.64,'#697475'],[.75,'#879498'],[1,'#c6c1af']]
+    for(const [p,t] of stops)g.addColorStop(p,t)
     c.fillStyle=g;c.fillRect(0,0,1024,256)
     for(let i=0;i<700;i++){
       const x=rand()*1024,h=19+Math.sin(x*.024)*6+rand()*22
@@ -132,14 +142,14 @@ export function createZoo({ground=(x,z)=>5}={}) {
     glass.mat.emissiveMap=texture
     glass.mat.forceSinglePass=true
   }
-  function sign(e,i,s,y,w,h,d){
+  function sign(e: Edge,i: number,s: number,y: number,w: number,h: number,d: number){
     if(!lettering)return
     const {pt}=e
     face(lettering,[pt(s+w/2,y,d),pt(s-w/2,y,d),pt(s-w/2,y+h,d),pt(s+w/2,y+h,d)],0x502f22)
     const v=1-(i+1)/labels.length
     lettering.uv.splice(-8,8,0,v,1,v,1,v+1/labels.length,0,v+1/labels.length)
   }
-  function boards(e,s,t,y,Y,d=0){
+  function boards(e: Edge,s: number,t: number,y: number,Y: number,d=0){
     const count=Math.ceil((t-s)/.167),w=(t-s)/count
     e.panel(s,t,y,Y,d-.012,bronze)
     for(let i=0;i<count;i++){
@@ -147,7 +157,7 @@ export function createZoo({ground=(x,z)=>5}={}) {
       e.panel(r,r+w-.006,y,Y,d+rand()*.007,pine,.81+rand()*.29)
     }
   }
-  function windows(e,s,t,y,Y,d,door=false){
+  function windows(e: Edge,s: number,t: number,y: number,Y: number,d: number,door=false){
     const n=door?Math.max(2,Math.round((t-s)/1.12)):Math.ceil((t-s)/1.52)
     for(let j=0;j<=n;j++){
       const r=s+(t-s)*j/n
@@ -168,7 +178,7 @@ export function createZoo({ground=(x,z)=>5}={}) {
         e.box(r,r+.105,y,Y,d+.02,d+.071,metal)
     }
   }
-  function portal(e,s,t,y,index){
+  function portal(e: Edge,s: number,t: number,y: number,index: number){
     const mid=(s+t)/2,w=index===0?3.38:1.28,H=y+2.6
     boards(e,s,mid-w,y,H,.06);boards(e,mid+w,t,y,H,.06)
     boards(e,s,t,H,y+3.68,.06)
@@ -190,9 +200,9 @@ export function createZoo({ground=(x,z)=>5}={}) {
       for(let i=1;i<=3;i++)sign(e,i,s+1.05,H+1-i*.292,1.72,.18,.094)
     }
   }
-  function floor(ring,h,c,b=solid){
+  function floor(ring: readonly XZ[],h: (x: number)=>number,c: number,b=solid){
     for(const tri of THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[])){
-      face(b,tri.map(i=>{const [x,z]=ring[i];return [x,h(x),z]}),c)
+      face(b,tri.map((i): Point=>{const [x,z]=ring[i];return [x,h(x),z]}),c)
       if(b!==solid)b.uv.splice(-6,6,...tri.flatMap(i=>ring[i].map(v=>v/11)))
     }
   }
@@ -257,7 +267,7 @@ export function createZoo({ground=(x,z)=>5}={}) {
   }
   // Clip the roof at the ridge before triangulation so it cannot sag across it.
   for(const side of [1,-1]){
-    const ring=[]
+    const ring: XZ[]=[]
     for(const [a,b] of edges(footprint)){
       if((a[0]-ridge)*side>0)ring.push(a)
       if((a[0]-ridge)*(b[0]-ridge)<0)
@@ -266,7 +276,7 @@ export function createZoo({ground=(x,z)=>5}={}) {
     floor(ring,x=>top(x)-.105,0xc0c895,sedum)
     floor(ring,x=>top(x)-1.38,0x493728)
   }
-  function shakes(e,s,t,rows,full=false){
+  function shakes(e: Edge,s: number,t: number,rows: number,full=false){
     const {pt,height}=e
     const n=Math.ceil((t-s)/.155),w=(t-s)/n
     for(let j=0;j<rows;j++){
@@ -283,12 +293,12 @@ export function createZoo({ground=(x,z)=>5}={}) {
   }
   edges(footprint).forEach(([a,b],i)=>{
     const crosses=(a[0]-ridge)*(b[0]-ridge)<0
-    const path=crosses?[a,[ridge,a[1]+(b[1]-a[1])*(ridge-a[0])/(b[0]-a[0])],b]:[a,b]
+    const path: XZ[]=crosses?[a,[ridge,a[1]+(b[1]-a[1])*(ridge-a[0])/(b[0]-a[0])],b]:[a,b]
     for(let j=1;j<path.length;j++)clad(path[j-1],path[j],i)
   })
-  function clad(a,b,i){
+  function clad(a: XZ,b: XZ,i: number){
     const e=edge(a,b),{pt,height,L}=e
-    function strip(lo,hi,d,c){
+    function strip(lo: number,hi: number,d: number,c: number){
       face(solid,[pt(0,height(0)-lo,d),pt(L,height(L)-lo,d),
         pt(L,height(L)-hi,d),pt(0,height(0)-hi,d)],c)
     }
@@ -344,7 +354,8 @@ export function createZoo({ground=(x,z)=>5}={}) {
   for(const y of [5.26,5.66,6.08])rail.box(0,2.64,y,y+.045,-.035,.035,bronze)
   for(const b of batches){
     const g=new THREE.BufferGeometry()
-    for(const [name,array,size] of [['position',b.p,3],['color',b.rgb,3],['uv',b.uv,2]])
+    const attrs: [string,number[],number][]=[['position',b.p,3],['color',b.rgb,3],['uv',b.uv,2]]
+    for(const [name,array,size] of attrs)
       g.setAttribute(name,new THREE.Float32BufferAttribute(array,size))
     g.setIndex(b.idx)
     g.computeVertexNormals()
@@ -352,9 +363,9 @@ export function createZoo({ground=(x,z)=>5}={}) {
     mesh.castShadow=b===solid
     mesh.receiveShadow=true
     group.add(mesh)
-    b.p=b.rgb=b.uv=b.idx=null
+    b.p=[];b.rgb=[];b.uv=[];b.idx=[]
   }
-  function update({night=0}={}){
+  function update({night=0}: {night?: number}={}){
     interior.mat.emissiveIntensity=.1+night*.49
     lights.mat.emissiveIntensity=1.5+night*2.3
     glass.mat.opacity=.62-night*.34
@@ -365,9 +376,13 @@ export function createZoo({ground=(x,z)=>5}={}) {
   update()
   return {group,update,dispose(){
     for(const mesh of group.children){
-      mesh.geometry.dispose()
-      mesh.material.map?.dispose()
-      mesh.material.dispose()
+      if(!(mesh instanceof THREE.Mesh))continue
+      const geometry:unknown=mesh.geometry,material:unknown=mesh.material
+      if(geometry instanceof THREE.BufferGeometry)geometry.dispose()
+      if(material instanceof THREE.MeshStandardMaterial){
+        material.map?.dispose()
+        material.dispose()
+      }
     }
     group.clear()
   }}
