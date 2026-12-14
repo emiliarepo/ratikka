@@ -1,3 +1,4 @@
+import {createSteps} from '../steps/index.js'
 import {createSompa} from '../sompa/index.js'
 import {createVerkko} from '../verkko/index.js'
 import {genericParts,replacements} from '../landmarks/replacements.js'
@@ -31,7 +32,7 @@ interface TileDetail {
 
 export function decorate(city:DecorationCity,fronts:unknown){
   city.buildings.fronts=fronts
-  const kits:readonly TileDetail[]=[createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(),createGranite(),createQuays(),
+  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(),createGranite(),createQuays(),
     createKivitalo(fronts,city.buildings.plaster,replacements)]
   city.customTile=(tile,l)=>{
     let base=streetScene(tile,l)
