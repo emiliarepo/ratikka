@@ -66,3 +66,23 @@ def test_quantisation_tolerance():
     assert len(repair(tri)) == 4
     tri[middle, 0] += 1
     assert not repair(tri)
+
+
+def test_render_and_horizon_follow_the_same_strip_after_collision():
+    from base64 import b64decode, b64encode
+    from compiler.facades import consolidate, supplement
+    original = fan()
+    raw = b64encode(original).decode('ascii')
+    survey = dict(id='b', mesh=True, tri=raw)
+    skyline = [0, 15, 'office', [], 'b', 0, None, None, raw, None]
+    rows = {(2, -3): [survey]}
+    far = {(2, -3): [skyline]}
+    consolidate(rows, far)
+    assert survey['tri'] == raw
+    assert supplement(rows, far) == len(repair(original))
+    assert survey['tri'] == skyline[8] != raw
+    updated = np.frombuffer(b64decode(survey['tri']), '<i2').reshape(-1, 3, 3)
+    assert boundary(updated) == boundary(original)
+    assert not repair(updated)
+    assert supplement(rows, far) == 0
+    assert survey['tri'] == skyline[8]

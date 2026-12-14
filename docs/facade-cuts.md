@@ -1,6 +1,6 @@
 # Fractional façade cuts
 
-Local implementation and private replay, 14 December 2026. A full bake, integration of the near renderer and release remain separate.
+The near and distant renderers consume the same visual cuts. Collision continues to use the surveyed floors. The measurements here cover a packed-city replay before publication.
 
 ## Format and ownership
 
@@ -8,7 +8,7 @@ After the existing centimetre consolidation, `compiler.facades.supplement(tiles,
 
 The optional RC v1 building field `cuts` is an ordered list of rows. A row is a zero-based triangle index in `tri`, followed by zero or more groups of nine tile-local centimetre coordinates. An index alone removes a face from drawing. Raw skyline entries carry the same rows at index 11 after the wide flag. Ring-only distant approximations keep their existing format. The integer `tri`, rings, entrances, collision and foundation inputs stay unchanged by this pass. Old readers ignore the extension. Records without it allocate no additional mesh.
 
-Hydration exposes `renderTri` in double precision and `renderSource` mapping each output face to its original triangle. The near renderer must derive its planes, openings, storeys and normals from the original mesh, then emit the mapped positions. Computing the storeys from the visible remainder changed the top-floor windows in the wall camera below. Both batches write world-space Float32 positions. The decoder exchanges two vertices if that conversion would reverse a new triangle. It never offsets vertices or changes depth settings.
+Hydration exposes `renderTri` in double precision and `renderSource` mapping each output face to its original triangle. The near renderer derives its planes, openings, storeys and normals from the original mesh, then emit the mapped positions. Computing the storeys from the visible remainder changed the top-floor windows in the wall camera below. Both batches write world-space Float32 positions. The decoder exchanges two vertices if that conversion would reverse a new triangle. It never offsets vertices or changes depth settings.
 
 ## Checks
 
@@ -26,3 +26,9 @@ Two matched 960 × 600 Chromium WebGL 2 Metal captures used the city stage at 16
 | Roof | -558, 62, -3820 | -568, 25, -3872 | 42° |
 
 The party wall is mostly enclosed by the two buildings. The roof view still shows steep ground cutting into the façade and abrupt pavement ends. These captures check appearance at two viewpoints only.
+
+## Integrated replay
+
+Run `python -m qa.mesh_audit web/city` to check the cells named by the manifest. The program fails on missing tiles, changed coverage, competing surface area, mismatched raw skyline mirrors, invalid source indices or reversed replacement fragments. It prints one JSON record for automation. On earlier cities it reports unresolved overlap and exits with an error so a missing supplement cannot silently pass.
+
+After adding the museum replacement and applying the [wall strip repair](wall-faces.md), 876,423 source triangles yielded 891,265 visible triangles. 1,969 buildings carried replacements, of which 1,844 have raw skyline mirrors. The overlapping area on those source planes was 30,952.313 m². The effective meshes overlapped by less than 10⁻⁶ m² at both distances. The 379 Float32 slivers and 83 winding corrections remain a separate precision limit. This check covers exact coincident planes on measured stock geometry. It cannot certify distant depth precision or visibility of fine detail on moving cameras.

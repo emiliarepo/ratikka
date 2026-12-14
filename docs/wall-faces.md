@@ -1,4 +1,4 @@
-# Bent survey walls · local experiment
+# Bent survey walls · visual mesh repair
 
 At Eteläranta 10 (b739961, tile 1_2), triangle 99 connects a short bend at
 ground level to the far end of an 83 m façade. Its unit normal has vertical
@@ -49,3 +49,5 @@ summer weather, 56° field of view, looking at (356,16,509) from (394,17,508),
 disappeared and windows continued across the bend. The repetitive window
 pattern and sparse street-level detail remain visible. The other five
 buildings have geometry checks only. No full bake or public release.
+
+The production hook runs in `compiler.facades.supplement` from the bake, after collision generation. The integrated replay detected 50 bent faces and wrote the six affected shells and their raw skyline mirrors.

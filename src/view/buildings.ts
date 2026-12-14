@@ -245,6 +245,25 @@ const head=vary+openingShader+`
     float rimW=historic?.051:rhythm>.8?.036:.021;
     float outer=smoothstep(-dd.x,dd.x,edge.x+rimW)*smoothstep(-dd.y,dd.y,edge.y+rimW*.71);
     float crown=max(.0,outer-inner);
+    // Keep stair bays aligned from floor to floor. All finishes stay on
+    // the admitted wall, including the return beside a recessed balcony.
+    float facade=mod(seed,7.);
+    bool landing=rhythm>.5&&rhythm<.8;
+    if(landing){
+      vec3 tile=facade<3.?vec3(.105,.181,.177):facade<5.?vec3(.257,.14,.091):vec3(.258,.279,.268);
+      float strip=line(x,halfW+.039,dd.x);
+      wall=mix(wall,tile*(.74+.4*y),strip*(1.-fade)*.79);
+      wall*=1.-.26*strip*line(abs(y-lintel-.028),.02,dd.y);
+    }else if(!ground&&office){
+      float backing=line(x,halfW+.018,dd.x);
+      vec3 metal=facade<3.?vec3(.095,.145,.16):vec3(.226,.217,.207);
+      wall=mix(wall,metal,backing*(1.-fade)*.79);
+      wall*=1.+.26*line(abs(y-sill+.021),.012,dd.y)*backing;
+    }else if(balcony){
+      float recess=line(x,.425,dd.x)*line(abs(y-.494),.448,dd.y);
+      float returnSide=smoothstep(.29,.419,x);
+      wall*=1.-recess*(.31+.25*returnSide+.18*y)*(1.-fade);
+    }
     // Moulded lintels and sill caps. Relief is dark on the underside.
     vec3 trim=brick?vec3(.555,.465,.37):mix(vec3(.94,.895,.807),wall,.37);
     if(classic||jugend||civic||wood){
@@ -254,7 +273,15 @@ const head=vary+openingShader+`
       wall*=1.-.29*shadow;
       if(classic&&!ground){
         float over=lintel+.071-(x*.132);
-        wall=mix(wall,trim,line(abs(y-over),.024,dd.y)*line(x,halfW+.054,dd.x));
+        if(facade<3.)over=lintel+.054;
+        if(facade>=5.)over-=x*x*.41;
+        float capWidth=line(x,halfW+.054,dd.x);
+        wall=mix(wall,trim,line(abs(y-over),.024,dd.y)*capWidth);
+        wall*=1.-.19*capWidth*line(abs(y-over+.028),.012,dd.y);
+      }
+      if(arched&&headRoom>.4){
+        float key=line(x,.039+.048*max(y-lintel,0.),dd.x)*line(abs(y-lintel-.042),.044,dd.y);
+        wall=mix(wall,trim*1.17,key*(1.-fade)*.75);
       }
     }else wall*=1.-.29*crown;
     vec2 ang=vec2(dot(v,vec3(n.z,0.,-n.x)),v.y)/max(.21,dot(v,n));
@@ -315,10 +342,22 @@ const head=vary+openingShader+`
       result=mix(result,enamel,sign);
     }
     if(balcony){
-      float rail=line(abs(y-.412),.015,dd.y)*line(x,.443,dd.x);
-      float spindles=line(abs(fract(uv.x*13.)-.5),.11,dd.x*10.)*line(x,.423,dd.x)*line(abs(y-.25),.15,dd.y);
-      float grille=max(rail,spindles*(1.-fade));
-      result=mix(result,vec3(.168,.187,.178),grille);
+      float width=line(x,.434,dd.x);
+      float rail=line(abs(y-.412),.015,dd.y)*width;
+      float ledge=line(abs(y-.086),.023,dd.y)*width;
+      float lower=line(x,.423,dd.x)*line(abs(y-.25),.15,dd.y);
+      float posts=line(abs(fract(uv.x*13.)-.5),.11,dd.x*10.);
+      float grille=posts*(1.-smoothstep(.012,.066,dd.x));
+      vec3 screen=vec3(.168,.187,.178);
+      if(newbuild&&facade<5.){
+        grille=.58+.39*line(abs(x-.205),.009,dd.x);
+        screen=mix(vec3(.103,.166,.154),reflected,.42);
+      }else if(facade>=5.){
+        grille=.97;
+        screen=mix(trim,wall,.4)*(.72+.62*y);
+      }
+      grille=max(max(ledge,rail),grille*lower);
+      result=mix(result,mix(screen,trim,max(rail,ledge)),grille);
       glow*=1.-grille;
     }
     return mix(result,wall*.79,fade*.75);

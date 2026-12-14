@@ -228,8 +228,6 @@ def consolidate(tiles, skyline):
         for r in rows:
             if r[8] and r[4] in changed:
                 r[8] = changed[r[4]]
-    del arrays, tri, owner, changes, discard
-    supplement(tiles, skyline)
     return total
 
 
@@ -267,16 +265,37 @@ def partition(axis, plane, ids, signs, polys, owner, records, raw):
 
 
 def supplement(tiles, skyline):
-    """Sparse render-only replacements by post-consolidation triangle index."""
+    """Finish visual meshes after deriving collision from the surveyed floors."""
+    from .wall_faces import repair
     records, origins, arrays = shells(tiles, RENDER_EXCLUDED)
     if not arrays:
-        return
+        return 0
+    raw = {r[4]:r for rows in skyline.values() for r in rows if r[8]}
+    restored = 0
+    for b, origin, faces in zip(records, origins, arrays):
+        if not b['mesh']:
+            continue
+        changes = repair(faces)
+        if not changes:
+            continue
+        mirror = raw.get(b['id'])
+        if mirror and mirror[8] != b['tri']:
+            raise ValueError(f"Different skyline mesh for {b['id']}")
+        for index, replacement in changes.items():
+            faces[index] = replacement
+        kind = '<i4' if b.get('wide') else '<i2'
+        local = faces - origin
+        if np.any(abs(local)>np.iinfo(kind).max):
+            raise ValueError(f"Façade outside tile storage for {b['id']}")
+        b['tri'] = b64encode(local.astype(kind)).decode('ascii')
+        if mirror:
+            mirror[8] = b['tri']
+        restored += len(changes)
     lengths = list(map(len,arrays))
     owner = np.repeat(np.arange(len(records)),lengths)
     offsets = np.cumsum([0,*lengths])
     tri = np.concatenate(arrays)
     changed = {}
-    raw = {r[4]:r for rows in skyline.values() for r in rows if r[8]}
     for group in conflicts(tri):
         for i,faces in partition(*group,owner,records,raw).items():
             if len(faces)==1 and any(np.array_equal(np.roll(faces[0],k,axis=0),tri[i]) for k in range(3)):
@@ -301,3 +320,4 @@ def supplement(tiles, skyline):
             if len(r)==10:
                 r.append(False)
             r.insert(11,b['cuts'])
+    return restored

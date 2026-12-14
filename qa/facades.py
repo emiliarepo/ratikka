@@ -4,7 +4,6 @@ from stage import INIT, PAGE, CAMERAS
 import numpy as np
 from PIL import Image
 import base64
-import gzip
 import io
 import json
 import sys
@@ -37,82 +36,12 @@ SETUP = """async()=>{
 
 
 def audit():
-    """Compare rendered coverage on the original integer planes, including raw LOD mirrors."""
     sys.path.insert(0,str(ROOT))
-    import shapely as sh
-    from compiler.facades import conflicts, redundant, RENDER_EXCLUDED, shells
-    tiles={}
-    for path in sorted((ROOT/'web/city/tiles').glob('*.rc')):
-        with gzip.open(path) as f:
-            tile=json.load(f)
-        tiles[tile['i'],tile['k']]=tile['buildings']
-    records,origins,arrays=shells(tiles,RENDER_EXCLUDED)
-    with gzip.open(ROOT/'web/city/horizon.rc') as f:
-        sky=json.load(f)['skyline']
-    raw={r[4]:r for rows in sky.values() for r in rows if r[8]}
-    patches={}
-    offset=mirrors=changed=0
-    for b,origin,src in zip(records,origins,arrays):
-        r=raw.get(b['id'])
-        if r:
-            assert r[8]==b['tri'] and (r[11] if len(r)>11 else None)==b.get('cuts'),b['id']
-        if 'cuts' in b:
-            changed+=1
-            mirrors+=int(bool(r))
-        for index,*coords in b.get('cuts',[]):
-            assert 0<=index<len(src) and offset+index not in patches
-            patches[offset+index]=np.array(coords).reshape(-1,3,3)+origin
-        offset+=len(src)
-    tri=np.concatenate(arrays)
-    collapsed=~np.any(np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]),axis=1)
-    print('source faces',len(tri),'collapsed',collapsed.sum(),'duplicates',redundant(tri[~collapsed]).sum())
-    print('patched buildings',changed,'raw mirrors',mirrors,'patched faces',len(patches),
-          'effective faces',len(tri)+sum(len(v)-1 for v in patches.values()))
-    # Report the separate precision limit of world-space Float32 attributes.
-    # Measure before GPU rasterisation, retaining the source winding as truth.
-    if patches:
-        pieces=np.concatenate(list(patches.values()))*.01
-        gpu=pieces.astype('float32').astype('float64')
-        def normals(a):
-            return np.cross(a[:,1]-a[:,0],a[:,2]-a[:,0])
-        n=normals(pieces)
-        facing=(n*normals(gpu)).sum(axis=1)
-        print('Float32 cut fragments collapsed',int((facing==0).sum()),
-              'requiring winding correction',int((facing<0).sum()),
-              'collapsed input m²',np.linalg.norm(n[facing==0],axis=1).sum()*.5)
-    area=np.zeros((5,3))
-    distant=np.repeat([b["id"] in raw for b in records],list(map(len,arrays)))
-    for axis,plane,ids,signs,polys in conflicts(tri):
-        axes=[(axis+1)%3,(axis+2)%3]
-        effective=[]
-        skyline=[]
-        for i,s,p in zip(ids,signs,polys):
-            if i not in patches:
-                effective.append(p)
-                if distant[i]:skyline.append(p)
-                continue
-            faces=patches.pop(i)
-            error=abs(faces@plane[:3]-plane[3])/plane[axis]
-            assert np.all(error<1e-6),i
-            assert np.all(np.cross(faces[:,1]-faces[:,0],faces[:,2]-faces[:,0])[:,axis]*s>0),i
-            parts=sh.polygons(faces[:,:,axes])
-            assert sh.union_all(parts).difference(p).area<1e-5,i
-            effective.extend(parts)
-            if distant[i]:skyline.extend(parts)
-        before=sh.union_all(polys)
-        after=sh.union_all(effective)
-        far=sh.union_all(skyline)
-        scale=np.linalg.norm(plane[:3])/plane[axis]*.0001
-        area[:,axis]+=np.array([sh.area(polys).sum()-before.area,
-                                abs(sh.area(effective).sum()-after.area),
-                                before.symmetric_difference(after).area,
-                                abs(sh.area(skyline).sum()-far.area),
-                                sh.union_all(polys[distant[ids]]).symmetric_difference(far).area])*scale
-    assert not patches,'Cuts outside conflict groups'
-    for label,row in zip(('source excess','render excess','changed coverage','skyline excess','skyline changed coverage'),area):
-        print(label,'m² by dominant normal',row,'total',row.sum())
-    if changed:
-        assert area[1:].sum()<1e-6
+    from qa.mesh_audit import packed
+    report=packed(ROOT/'web/city')
+    print(json.dumps(report,sort_keys=True,allow_nan=False))
+    if not report['valid']:
+        raise SystemExit(1)
 
 
 def main():

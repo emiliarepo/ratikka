@@ -179,12 +179,14 @@ def test_cross_tile_wide_fractional_wall_keeps_source_yaw_and_raw_skyline():
 
 
 def test_same_plane_fractional_cuts_leave_hole_and_recess():
+    from compiler.facades import supplement
     # A skew overlap at the head of the arch must not close the opening.
     surround=sh.box(0,0,800,600).difference(sh.box(200,100,500,450))
     wall=lift(surround,2,np.array([0,0,1,0]),1)
     peak=np.array([[[0,475,0],[800,495,0],[331,713,0]]])
     b=building('b',np.concatenate([wall,peak,panel(0,800,z=-1)]))
     consolidate({(0,0):[b]}, {})
+    supplement({(0,0):[b]}, {})
     assert 'cuts' in b
     faces=rendered(b)
     assert np.allclose(faces[faces[:,0,2]==-1],panel(0,800,z=-1))
@@ -229,3 +231,23 @@ def test_cut_reader_preserves_source_and_distant_geometry():
         assert.equal(pos.getX(4),Math.fround(96+399.25*.01))
       }
     """],check=True,cwd=Path(__file__).resolve().parents[1])
+
+
+def test_packed_gate_detects_uncut_duplicate_across_two_blocks_and_mirror_drift():
+    from qa.mesh_audit import measure
+    from compiler.facades import supplement
+    import pytest
+    wall = np.array([[[9400,0,4700],[9800,0,4900],[9400,603,4700]]])
+    a = building("a",wall)
+    b = building("b",wall-[19200,0,0])
+    tiles = {(0,0):[a],(1,0):[b]}
+    sky = dict(all=[[0,6,'office',[],f['id'],0,None,None,f['tri'],None,False] for f in (a,b)])
+    raw = measure(tiles,sky)
+    assert not raw['valid'] and raw['renderExcessM2']>13 and raw['skylineExcessM2']>13
+    supplement(tiles,sky)
+    out = measure(tiles,sky)
+    assert out['valid'] and out['effectiveFaces']==1 and out['float32Collapsed']==0
+    assert out['renderExcessM2']==out['skylineExcessM2']==out['coverageChangeM2']==0
+    sky['all'][0][8] = 'invalid'
+    with pytest.raises(ValueError,match='Different skyline mesh'):
+        measure(tiles,sky)
