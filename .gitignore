@@ -1,5 +1,5 @@
 /.local/
-/.venv/
+/.venv
 /.cache/
 /node_modules/
 /web/city/

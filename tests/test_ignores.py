@@ -27,7 +27,12 @@ class IgnoreRules(unittest.TestCase):
             subprocess.run(["git", "add", "."], cwd=repo, check=True)
             command = [sys.executable, str(ROOT / "qa/check_ignores.py")]
             subprocess.run(command, cwd=repo, check=True)
+            (repo / ".local/reference").mkdir(parents=True)
+            for name in (".local/reference/ratikka", ".venv"):
+                (repo / name).symlink_to(repo / "missing", target_is_directory=True)
+            subprocess.run(command, cwd=repo, check=True)
             for rule, path in (
+                ("!/.venv", ".venv"),
                 ("!/web/main.js", "web/main.js"),
                 ("!/scripts/vendor.mjs", "scripts/vendor.mjs"),
                 ("!/native/desktop/main.cjs", "native/desktop/main.cjs"),
