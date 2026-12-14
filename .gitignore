@@ -193,3 +193,9 @@ __pycache__/
 /web/landmarks/laiturikatos/index.js
 /web/landmarks/jaahalli/index.js
 /tests/laiturikatos-geometry.test.mjs
+
+/web/landmarks/bussikatos/clock.js
+/web/landmarks/bussikatos/frame.js
+/web/landmarks/bussikatos/index.js
+/web/landmarks/bussikatos/signs.js
+/tests/bussikatos-geometry.test.mjs

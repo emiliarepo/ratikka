@@ -1,10 +1,11 @@
 import * as T from 'three'
+import type {frame, Point3} from './frame.js'
 
-export function clock(group,{quad,glow,box},x,y,z){
+export function clock(group: T.Group,{quad,glow,box}: Pick<ReturnType<typeof frame>,'quad'|'glow'|'box'>,x: number,y: number,z: number){
   const ink=0x172327,r=.4
   box(x,y+.51,z,.07,.29,.085,ink)
   for(const s of [-1,1]){
-    function p(i,radius,d){
+    function p(i: number,radius: number,d: number): Point3{
       const a=i*Math.PI/30
       return [x+s*radius*Math.sin(a),y+radius*Math.cos(a),z+s*d]
     }
@@ -22,8 +23,8 @@ export function clock(group,{quad,glow,box},x,y,z){
   const hands=new T.Mesh(geo,new T.MeshBasicMaterial({color:ink,side:T.DoubleSide}))
   hands.name='Eliel · viisarit'
   group.add(hands)
-  let last
-  return hour=>{
+  let last: number | undefined
+  return (hour: number)=>{
     const minute=Math.floor(hour*60)
     if(last===minute)return
     last=minute

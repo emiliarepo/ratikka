@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {frame} from './frame.js'
+import {frame, type Point3} from './frame.js'
 import {clock} from './clock.js'
 import {services} from './signs.js'
 
 // The long shelter is absent from the building register. Keep RATU 327.
-export const replacedIds=[]
+export const replacedIds: string[]=[]
 const angle=.052,c=Math.cos(angle),s=Math.sin(angle)
 const steel=0x394744,edge=0x738685,dark=0x263230,alloy=0xadb9b3
 const axis=-148.2, north=-163.2, pitch=71.5/11
@@ -15,9 +15,9 @@ export function createBussikatos(){
   group.position.set(-200,0,-100)
   group.rotation.y=angle
   const g=frame(group),{beam,box,quad,glass,print,lamp}=g
-  const obstacles=[]
-  function foot(x,z,w,d){obstacles.push([x,z,w/2,d/2])}
-  function post(x,z,y,top,w){
+  const obstacles: [x: number,z: number,halfWidth: number,halfDepth: number][]=[]
+  function foot(x: number,z: number,w: number,d: number){obstacles.push([x,z,w/2,d/2])}
+  function post(x: number,z: number,y: number,top: number,w: number){
     beam([x,y-.15,z],[x,top,z],w,w,steel)
     box(x,y+.09,z,w+.09,.22,w+.09,dark)
     foot(x,z,w+.09,w+.09)
@@ -87,7 +87,7 @@ export function createBussikatos(){
   const levels=[[4.14,4.05,4.01,3.94],[4.08,4.02,3.98,3.91],[4.11,4.02,3.98,3.91],
     [4.09,4.02,3.95,3.88],[4.12,4.04,3.99,3.86],[4.13,4.07,4.01,3.89],
     [4.12,4.04,4.02,3.94],[4.15,4.05,4.03,3.96],[4.08,4.08,4.05,4.01]]
-  function stop(i,x,y,z){
+  function stop(i: number,x: number,y: number,z: number){
     const u=i%4*512,v=Math.floor(i/4)*256
     post(x,z,y,y+3.46,.091)
     box(x+.35,y+3.12,z,.75,.84,.098,steel)
@@ -107,24 +107,24 @@ export function createBussikatos(){
   levels.forEach(([y,a,b,d],i)=>{
     const z=-109.7-6.7*i
     stop(i+1,-144.18,y,z)
-    const inner=[-141.8,a+.018,z+2.1],corner=[-139.7,b+.018,z]
+    const inner: Point3=[-141.8,a+.018,z+2.1],corner: Point3=[-139.7,b+.018,z]
     beam(inner,corner,.32,.11,0xcac7b9)
     beam(corner,[-136,d+.018,z+3.55],.32,.11,0xb7b5ab)
     if(i){
-      const tip=[-134.85,d+.021,z+9.1]
-      const prev=[-136,levels[i-1][3]+.018,z+10.25]
+      const tip: Point3=[-134.85,d+.021,z+9.1]
+      const prev: Point3=[-136,levels[i-1][3]+.018,z+10.25]
       beam(inner,tip,.32,.11,0xd1cfc3)
       beam(tip,[-135.25,prev[1],z+10.12],.32,.11,0xb7b5ab)
       beam([-135.25,prev[1],z+10.12],prev,.32,.11,0xb7b5ab)
     }
   })
   const panels=g.finish()
-  function update({night=0,time=0,hour=time/3600}){
+  function update({night=0,time=0,hour=time/3600}: {night?: number; time?: number; hour?: number}){
     panels.color.setScalar(.85+night*.44)
     tick(hour)
   }
   update({})
-  function blocks(x,z){
+  function blocks(x: number,z: number){
     const dx=x+200,dz=z+100,u=c*dx-s*dz,v=s*dx+c*dz
     if(u< -180||u> -142||v< -165||v> -55)return false
     return obstacles.some(([a,b,w,d])=>
@@ -133,9 +133,13 @@ export function createBussikatos(){
   function dispose(){
     group.removeFromParent()
     for(const mesh of group.children){
-      mesh.geometry.dispose()
-      mesh.material.map?.dispose()
-      mesh.material.dispose()
+      if(!(mesh instanceof T.Mesh))continue
+      const geometry: unknown=mesh.geometry, material: unknown=mesh.material
+      if(geometry instanceof T.BufferGeometry)geometry.dispose()
+      if(material instanceof T.Material){
+        if('map' in material && material.map instanceof T.Texture)material.map.dispose()
+        material.dispose()
+      }
     }
   }
   return {group,update,blocks,dispose}

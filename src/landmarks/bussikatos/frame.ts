@@ -1,23 +1,28 @@
 import * as T from 'three'
 import {signage} from './signs.js'
 
-export function frame(group){
-  const solid=[],glass=[],lit=[],tint=new T.Color()
-  function quad(a,b,c,d,color,layer=solid,uv){
+export type Point3 = readonly [number, number, number]
+type Quad = [Point3, Point3, Point3, Point3]
+type Rectangle = readonly [number, number, number, number]
+interface Face {points: Quad; color: number; uv?: Rectangle}
+
+export function frame(group: T.Group){
+  const solid: Face[]=[],glass: Face[]=[],lit: Face[]=[],tint=new T.Color()
+  function quad(a: Point3,b: Point3,c: Point3,d: Point3,color: number,layer=solid,uv?: Rectangle){
     layer.push({points:[a,b,c,d],color,uv})
   }
   // An orthogonal beam between arbitrary endpoints. For posts the width
   // is along X. For horizontal rails depth is the vertical dimension.
-  function beam(a,b,w,h,color,layer=solid){
+  function beam(a: Point3,b: Point3,w: number,h: number,color: number,layer=solid){
     const p=new T.Vector3(...a),q=new T.Vector3(...b)
     const v=q.clone().sub(p).normalize()
     const u=new T.Vector3(v.z,0,-v.x)
     if(!u.lengthSq())u.x=1
     u.normalize()
     const t=v.clone().cross(u)
-    function corners(o){
-      return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>
-        o.clone().addScaledVector(u,w*i/2).addScaledVector(t,h*j/2).toArray())
+    function corners(o: T.Vector3): Quad{
+      const p=(i: number,j: number)=>o.clone().addScaledVector(u,w*i/2).addScaledVector(t,h*j/2).toArray()
+      return [p(-1,-1),p(1,-1),p(1,1),p(-1,1)]
     }
     const l=corners(p),r=corners(q)
     quad(l[3],l[2],l[1],l[0],color,layer)
@@ -27,22 +32,22 @@ export function frame(group){
       quad(l[i],l[j],r[j],r[i],color,layer)
     }
   }
-  function box(x,y,z,w,h,d,color){
+  function box(x: number,y: number,z: number,w: number,h: number,d: number,color: number){
     beam([x,y,z-d/2],[x,y,z+d/2],w,h,color)
   }
-  function print(x,y,z,w,h,side,[u,v,a,b]){
+  function print(x: number,y: number,z: number,w: number,h: number,side: number,[u,v,a,b]: Rectangle){
     const l=x-side*w/2,r=x+side*w/2
     quad([l,y-h/2,z],[r,y-h/2,z],[r,y+h/2,z],[l,y+h/2,z],0xffffff,lit,
       [u/2048,1-(v+b)/1024,(u+a)/2048,1-v/1024])
   }
-  function glow(a,b,c,d){
+  function glow(a: Point3,b: Point3,c: Point3,d: Point3){
     quad(a,b,c,d,0xffffff,lit,[.55,.09,.56,.11])
   }
-  function lamp(x,y,z,length){
+  function lamp(x: number,y: number,z: number,length: number){
     glow([x-.045,y,z-length/2],[x+.045,y,z-length/2],[x+.045,y,z+length/2],
       [x-.045,y,z+length/2])
   }
-  function batch(name,layer,material){
+  function batch(name: string,layer: Face[],material: T.Material){
     const xyz=[],rgb=[],idx=[],tex=[]
     for(const {points,color,uv} of layer){
       const n=xyz.length/3
