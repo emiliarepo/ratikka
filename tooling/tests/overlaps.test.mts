@@ -2,6 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial} from 'three'
 import {audit,auditSite} from '../qa/overlaps.mjs'
+import {createLaajasalo} from '../web/landmarks/laajasalo/index.js'
+import {createArabiaCentre,createArabiaFactory} from '../web/landmarks/arabianranta/index.js'
+
+test('church and Arabia panels meet without competing faces at every detail level',()=>{
+  for(const make of [createLaajasalo,createArabiaCentre,createArabiaFactory]){
+    for(const quality of [0,1,2]){
+      const model=make(quality)
+      try{
+        const result=audit(model.group)
+        assert.ok(result.triangles>0)
+        assert.deepEqual(Object.keys(result.overlaps).filter(key=>key.startsWith('coincident/')),[],model.group.name)
+      }finally{model.dispose()}
+    }
+  }
+})
 
 test('Tripla and Ateneum lamp faces have exclusive ownership across draws',()=>{
   for(const name of ['tripla','ateneum']){

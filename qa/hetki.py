@@ -28,13 +28,13 @@ SHOTS = {
     'show-return': ('H0614', '2-0', 'walk', 3.1, 0),
 }
 
-TAKE = """async ([code,key,view,at,seat])=>{
+TAKE = """async ([code,key,view,at,seat,hour=12,hz=15,phase=0])=>{
   const {stage:s,game:g,settings}=ratikka, {southern}=await import('/hetki/sattuma.js')
   const d=s.paths.platforms.find(k=>k.code===code), r=s.routes[d.track], route=s.routes[key]
-  const along=southern.find(k=>k.code===code).along
+  const along=code==='H0232'?(await import('/hetki/kamppi.js')).simonkatu.along:southern.find(k=>k.code===code).along
   const p=r.pose(d.s+along,code==='H0435'?5.4:3.85)
   const stop=route.stops.find(k=>k.name===d.name)
-  const walk=view==='walk', time=12*3600
+  const walk=view==='walk', time=hour*3600+phase
   if(walk){
     const point=r.pose(d.s+along+at,2.1)
     point.bearing=Math.atan2(p.x-point.x,point.z-p.z)
@@ -56,7 +56,7 @@ TAKE = """async ([code,key,view,at,seat])=>{
   }
   const pose=()=>s.hetki.group.children.filter(m=>m.visible).flatMap(m=>Array.from(m.instanceMatrix.array.subarray(0,m.count*16)))
   const before=pose(),start=s.camera.position.clone()
-  for(let i=0;i<8;i++)s.frame(1/15,walk?{forward:1}:{})
+  for(let i=0;i<8*hz/15;i++)s.frame(1/hz,walk?{forward:1}:{})
   const after=pose(), travel=s.camera.position.distanceTo(start)
   if(travel<.5||!after.length||!after.every(Number.isFinite)||!after.some((x,i)=>Math.abs(x-before[i])>.015))
     throw Error('Missing movement '+JSON.stringify([code,key,view,travel,before.length,after.length]))

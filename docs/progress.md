@@ -211,3 +211,12 @@ Repaired the Valmet controller and desk overlap in the shared mesh builders with
 On main, #206 extended the pavement scan to ordinary tiles, recovered mapped green areas and adjusted the west paths at Olympia. #207 narrowed script ignores to generated outputs and checked source visibility. The line 12 source evidence and the remaining unjudged bridge ends are recorded above.
 
 The [release queue](roadmap.md#release-priorities) includes a separate city Artic X34, greater music variety and AAA-level graphics as a target. Seasonal encounters use the player's chosen season or at least one full month. Keep Beta until each route passes its journey and street checks. Group related work and publish tested releases with dated in-game notes.
+
+### Pasila and the wider city
+
+Main includes the release history and package metadata for 1.1.0 in #208. The public edition stays separate until the new city has passed packaging and a journey check.
+
+- #209 replaces the open pier study at Tripla with the [Ratapihantie frontage](anchors.md) and glazed [Opastinsilta walks](ylitys.md). The reference view shows a continuous patterned wall, circular openings and the recessed office bay. At street height, the corner remains more open than in the photograph. The tested Tripla and Ateneum lamp faces now have [one visible surface each](overlaps.md).
+- #210 corrects six [diagonal wall fans](wall-faces.md) and fits [complete openings](openings.md) to visible walls across ordinary blocks. A replay of 2,171 cells admitted 1,524,496 openings with zero clipped panes. The [packed audit](facade-cuts.md) now rejects skyline and nearby geometry with incompatible coordinate widths. Subpixel motion and collapsed fragments remain separate checks.
+- Groups of related work should share one investigation, implementation and set of cameras. For example, take 15–20 related encounters through the same checks as a single batch. Keep a second person available to check the integrated result.
+- The [Kamppi performances and 18 new encounters](events.md), [Laajasalo Church](laajasalo.md) and [Arabia landmarks](arabianranta.md) are in integration. The winter scenes follow the season chosen for the ride. Check them in daylight, in darkness, and after leaving winter. The expanded scene list is separate from the 1.1.0 package.
