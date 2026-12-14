@@ -4,13 +4,36 @@
 
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
 
+## Regular routes
+
+The reference week is 14–20 December 2026. A route on the map has a matched path, but it still needs usable terrain, stops, traffic and a service day before a player can board it. Keep this table complete when planning the next release.
+
+| Line | Terminals for the reference service | Progress and next step |
+| --- | --- | --- |
+| 1 | Telakkakatu – Pohjolanaukio | Extend the northern terrain and check the Käpylä loop. |
+| 2 | Olympiaterminaali – Messukeskus | First terrain build. Fit the Pasila turnout, platform approaches and 2/3 handoffs. |
+| 3 | Olympiaterminaali – Kuusitie | First terrain build. Review Kallio grades, Karjalankatu and the Kuusitie connection. |
+| 4 | Merisotilaantori – Saunalahdentie | Reuse Katajanokka, then extend the northwest and check the Munkkiniemi bridges. |
+| 5 | Tahitinkatu – Katajanokan terminaali | Both directions mapped inside the southern survey. Fit Crusellinsilta, the canal and short platforms. Check weekday availability. |
+| 6 | Eiranranta – Arabianranta | Extend Arabianranta and verify the waterfront and southern terminus. |
+| 7 | Länsiterminaali 2 – Meilahden sairaala | Survey the western port, shared station deck and the connection with 9. |
+| 8 | Ruusulankatu – Arabianranta | Share Arabianranta with 6, check westward branches and through service. |
+| 9 | Länsiterminaali 2 – Ilmalantori | Fit the port handoff with 7 and extend the northern terminal. |
+| 10 | Tarkk’ampujankatu – Korppaanmäki | Extend the northwest beyond the shared Mannerheimintie tracks. |
+| 11 | Koirasaaret – Maistraatintori | Playable. Check shared road traffic, queues and shoreline terrain as the city grows. |
+| 12 | Rautatientori – Yliskylän keskusta | Playable. Keep the two-ended Artic, working terminal reversals and bridge runs. |
+| 13 | Nihti – Maistraatintori | Playable. Improve residential streets, REDI, Junatie, Vallilanlaakso and long phone rides. |
+| 15 | Itäkeskus – Keilaniemi | Separate cross-city expansion through Helsinki and Espoo. Survey tunnel, bridges, light rail platforms and turquoise cars. |
+
+Keep short workings, depot and lettered variants visible in the atlas. Review their actual service and physical continuity individually. The current directory includes 1T, 5T, 9N and H variants. Keep the separate two-car SpåraKOFF service on the list.
+
 ## Release order
 
-1. Stabilise mobile Ride startup and long journeys past REDI. Check memory peaks, pauses, backgrounding and graphics recovery as well as frame times. Exercise phone controls, seating and the line picker in both orientations. A desktop WebKit run cannot establish physical iPhone reliability.
-2. Move the core, player state, selector, map, scenery, renderer and developer tools to strict TypeScript in tested batches. Preserve browser, Sites and Mac clients. Gradually retire every first-party JavaScript source, including test scripts.
-3. Rebuild the weakest stretches of line 13. Inspect Nihti, Sompasaari, Kalasatama, REDI, Junatie, Verkkosaari, the valley, East Pasila, Tripla and the terminus. Repair disconnected structures and severe terrain errors at their source. Review each new corridor at street level before opening it.
-4. Verify the shared approaches via Koirasaaret and Nihti. Add 2 and 3 with through working, single-ended cars and tested platform fit. Follow with the two-car SpåraKOFF service. Keep traffic, passengers and planted areas improving with each corridor.
-5. Finish tram and city features below before producing the launch trailer. Further graphics work belongs behind gameplay and reliability. Leave metro optional.
+1. Prioritise a dependable trip through ordinary streets. Align rails, roads, terrain and stop surfaces. Ground buildings, keep major landmarks recognisable, and check collision, clipping and phone stability. Reuse shared façades and verified entrances. Bespoke shop interiors can wait.
+2. Keep shipping small playable increments to GitHub and the public site. Use the same line selector for all playable services. Mention rough edges in release notes. Do not add a preview badge. Check entry, travel, exit and return to menu before sharing.
+3. Extend strict TypeScript across the client in tested batches, including scenery, controls, map, renderer and developer tools. Keep the browser, Sites and Mac clients on the same game.
+4. Continue passenger movement, seasonal vegetation, sound, events, **furry mode** and mobile usability alongside corridor work. Try restrained daylight and shadow improvements when there is capacity. Compare moving cameras, title, low settings and sunset before adopting them.
+5. Produce the launch trailer after the outstanding tram and city features. Playable metro stays optional.
 
 | Priority | Feature | State and acceptance check |
 | --- | --- | --- |
@@ -28,7 +51,8 @@ This is the project backlog. Start here after any handoff. **In progress** means
 | 1 | Moving details | [Stop signs and cab keys](stability.md) and the [pylon skerry](pylon.md) have motion regressions. Add sweeps across water, streets and the rail yard to catch other depth conflicts. |
 | 1 | Surface stability | [Deck materials and self-shadowing](deckpaint.md) and [duplicate building faces](solid.md) corrected. Inspect horizontal bases and partial intersections in motion. |
 | 1 | Frame pacing | [Shader warmup](warm.md) fixed the biggest stalls. [High quality with street life](neighbours.md) showed two isolated gaps over 50 ms in accelerated replays. Repeat at realistic speed. Prioritise iPhone Air graphics and performance together. Check resolution, thermal behaviour and loading under Safari on real hardware. |
-| 1 | In-game HUD | Review Drive, Ride, Walk and Bird together on desktop and phones. Keep the approved main menu, wordmark and loading artwork. Let the physical cab instruments lead, keep actions clear of the controls, and simplify prompts, boarding directions and status displays. |
+| 1 | In-game HUD | [Drive, Ride, Walk and Bird](hud.md) share compact tools and contextual prompts. Checked desktop, narrow portrait and short landscape layouts. Keep the main menu and poster art. |
+| 2 | Furry mode | Original partial and full costume models are in testing. Connect the reversible keyboard-only toggle to the player and crowds, check seats and reboarding, and keep the shortcut private. |
 | 1 | Natural movement | [Verified mouse capture, fallback dragging and touch](controls.md). The [cab desk](desk.md) also operates by pointer. [Gamepad support](gamepad.md) needs a physical controller trial. Continue tuning camera clearance and interior movement. |
 | 1 | Stay aboard | [Verified walking through the doors, the saloon and cab takeover](interior.md). Keep the seat plan optional. Smooth the transitions into and out of a seat. |
 | 1 | Persistent traffic | [Verified line 12 terminal continuity](duties.md), [moving traffic and real boarding groups](neighbours.md). Address the 45 final duties and long road queues. |
@@ -50,7 +74,7 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 ## Already in the first public build
 
-- Drive, ride or walk the line 12 corridor, operate doors, ring the bell, switch cameras, explore the live map, choose time and season and resume a saved session. Only line 12 currently has a complete playable world.
+- Drive, ride or walk the line 12 corridor, operate doors, ring the bell, switch cameras, explore the live map, choose time and season and resume a saved session. Line 12 was the first playable corridor.
 - The city X54 has a white cab, round green side transition and yellow roof accent. The model also supports a turquoise line 15 finish.
 - The University metro entrance and stairs, Hiekkasilta at Nihti, the station square kiosk and shelters and the stylised Ateneum replace earlier gaps. Recheck the surrounding grades and crossings as terrain changes.
 - The [public edition](https://ratikka-helsinki.emialis.chatgpt.site/) is independent of the earlier game. Keep both the earlier build and the ignored source archive intact.

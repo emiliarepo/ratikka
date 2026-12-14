@@ -1,0 +1,158 @@
+import {button,icon,badge,requireNode as get,write,present,type IconName} from './art.js'
+import {clock} from '../core/route.js'
+import type {Session} from '../core/session.js'
+import {journey} from './guidance.js'
+
+interface Host {
+  stage:{game:Session,lens:{free:unknown,bird:unknown},display:{info:{render:{calls:number}}}}
+  settings:{hints:boolean,touch:boolean,contrast:boolean,fps:boolean}
+  input:{draw():void,mouse:{readonly locked:boolean,tip(touch:boolean):string}}
+  playing:boolean
+  hidden:boolean
+  hintUntil?:number
+}
+
+const choices=[
+  ['doors','Space','Open doors','door'],['return','','Return trip','swap'],
+  ['board','E','Board','board'],['wait','T','Wait for tram','clock'],
+  ['transfer','E','Step out','alight'],['rate','X','1×','forward']
+] as const satisfies readonly (readonly [string,string,string,IconName])[]
+type Choice=typeof choices[number][0]
+
+function control([key,cap,name,sign]:typeof choices[number]){
+  const pointer=key==='board'?'<i id="to-door" aria-hidden="true"><i></i></i>':''
+  return `<button type="button" id="hot-${key}" data-do="${key}">
+    ${cap?'<kbd>'+cap+'</kbd>':''}${icon(sign)}${pointer}<span id="label-${key}">${name}</span></button>`
+}
+
+// Prefer compound boundaries on narrow phones. A wbr leaves the exact HSL
+// string intact for screen readers, copying and station matching.
+function writeStop(name:string){
+  const node=get('stop-title')
+  if(node.textContent===name)return
+  const part=name.match(/^(.{4,}?)(tori|katu|puisto|kallio|saaret|saari|portti|laakso|vuori|kulma|niemi|ranta|tie|lahti|sillan|linja|aukio)$/iu)
+  if(part)node.replaceChildren(part[1],document.createElement('wbr'),part[2])
+  else node.textContent=name
+}
+
+export class HUD{
+  readonly node=get('hud')
+  private readonly g:Session
+  private readonly progress:HTMLElement
+  private readonly compass:HTMLElement
+  private readonly buttons:ReadonlyArray<readonly [Choice,HTMLButtonElement]>
+  private readonly times:number[]=[]
+  private sum=0
+  timer=0
+
+  constructor(private readonly app:Host){
+    this.g=app.stage.game
+    this.node.innerHTML=`<div id="journey-sign">
+      <div id="hud-station"><div id="stop-line">${badge}
+        <div class="next-stop"><small id="stop-tag"></small><b id="stop-title" lang="fi"></b></div>
+        <span id="cab-limit" aria-label="Speed limit in kilometres per hour"></span>
+        <div id="to-next"><i id="stop-progress"></i></div></div></div>
+      <div id="context"><div id="tip"></div><nav id="hot" aria-label="Journey controls">${choices.map(control).join('')}</nav></div>
+      </div>
+      <div id="hud-tools"><time id="clock"></time>${button('camera','Change view (C)','lens')}${button('map','City map (M)','map')}${button('pause','Pause (Esc)','pause')}</div>
+      <div id="gauge"><span id="drive-dir">D</span><b id="speed">0</b><span id="unit">km/h</span><span id="limit"></span>
+        <div id="effort"><i id="brake"></i><i id="power"></i></div></div>
+      <i id="aim" hidden></i><div id="performance"></div>`
+    this.progress=get('stop-progress')
+    this.compass=get('to-door')
+    this.buttons=choices.map(([key])=>[key,get('hot-'+key,HTMLButtonElement)] as const)
+  }
+
+  refresh(){
+    const a=this.app
+    this.node.hidden=!!(!a.playing||a.hidden||a.stage.lens.free||a.stage.lens.bird)
+    this.node.classList.toggle('touch',a.settings.touch)
+    this.node.classList.toggle('contrast',a.settings.contrast)
+    this.timer=0
+    a.input.draw()
+    this.update(0)
+  }
+
+  private performance(dt:number){
+    if(!(dt>0&&this.app.settings.fps))return
+    const times=this.times
+    times.push(dt*1000)
+    if(times.length>300)times.shift()
+    this.sum+=dt
+    if(this.sum<.46)return
+    this.sum=0
+    const sorted=times.slice().sort((a,b)=>a-b)
+    const p=(f:number)=>sorted[Math.floor((sorted.length-1)*f)].toFixed(1)
+    const fps=Math.round(times.length*1000/times.reduce((t,v)=>t+v,0))
+    write('performance',`${fps} fps · p95 ${p(.95)} · p99 ${p(.99)} ms · ${this.app.stage.display.info.render.calls} draws`)
+  }
+
+  update(dt:number){
+    if(this.node.hidden)return
+    this.performance(dt)
+    this.timer-=dt
+    if(this.timer>0)return
+    this.timer=.048
+    const g=this.g,s=this.app.settings,t=g.train
+    const j=journey(g)
+    const {drive,ride,walk,here,doors,terminal,action,warning,boarding}=j
+    if(this.node.dataset.mode!==g.mode)this.node.dataset.mode=g.mode
+    if(this.node.dataset.view!==g.view)this.node.dataset.view=g.view
+    this.node.classList.toggle('standing',g.standing)
+    present(get('performance'),s.fps)
+    present(get('hud-station'),!!j.name)
+    write('hud-route',j.line)
+    write('clock',clock(g.clock))
+    write('stop-tag',warning||j.status)
+    writeStop(j.name??'')
+    this.node.classList.toggle('alert',!!warning)
+    this.node.classList.toggle('stopped',here)
+    this.progress.style.transform='scaleX('+j.progress+')'
+
+    const cab=g.view==='cab'
+    present(get('gauge'),drive&&!cab)
+    present(get('cab-limit'),drive&&s.touch&&cab)
+    if(drive){
+      this.node.classList.toggle('fast',j.over)
+      write('speed',j.speed)
+      write('cab-limit',j.limit)
+      write('limit',j.limit)
+      write('drive-dir',t.direction===-1?'R':t.open||t.doors>.01?'P':'D')
+      get('power').style.transform='scaleX('+t.traction+')'
+      get('brake').style.transform='scaleX('+t.brake+')'
+    }
+    const show:Record<Choice,boolean>={
+      doors,transfer:action!==null,board:!!j.board,wait:walk&&!j.board&&j.nearby,rate:ride,return:terminal
+    }
+    write('label-doors',j.closing?'Closing…':j.locking?'Locking…':t.open?'Close doors':'Open doors')
+    write('label-transfer',j.transfer)
+    write('label-rate',g.rate+'×')
+    write('label-board',boarding?'Board · '+boarding.distance:'Board')
+    if(boarding)this.compass.style.transform='rotate('+boarding.angle+'deg)'
+    present(this.compass,!!boarding)
+    const rate=get('hot-rate')
+    rate.title=`Playback speed · ${g.rate}× (X)`
+    rate.setAttribute('aria-label',rate.title)
+    const aimed=typeof action==='number'||action==='take'
+    present(get('aim'),g.standing)
+    get('aim').classList.toggle('ready',aimed)
+    let visible=false
+    for(const [key,b] of this.buttons){
+      present(b,show[key])
+      if(key==='doors')b.disabled=j.locking
+      if(show[key])visible=true
+    }
+    const mouse=this.app.input.mouse
+    let tip=mouse.locked?mouse.tip(s.touch)||j.detail:j.detail
+    if((walk&&!j.nearby&&!j.board||g.standing&&!aimed&&action===null)&&!tip){
+      tip=this.app.input.mouse.tip(s.touch)
+    }else if(drive&&!visible&&!warning&&j.speed===0&&(this.app.hintUntil??0)>performance.now()){
+      tip=s.touch?'Hold power to depart':'W for power · S to brake'
+    }
+    const offer=!!tip&&s.hints
+    if(offer)write('tip',tip)
+    present(get('tip'),offer)
+    present(get('hot'),visible)
+    present(get('context'),offer||visible)
+  }
+}
