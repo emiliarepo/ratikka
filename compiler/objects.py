@@ -126,6 +126,9 @@ class Buildings:
             from .secondary import SAUNA, sauna_mesh
             if f.id==SAUNA:
                 mesh=sauna_mesh(f,mesh)
+            elif f.id=='b794033' and hasattr(self.city,'tilkka_piers'):
+                from .nelonen import tilkka_mesh
+                mesh=tilkka_mesh(mesh,self.city.tilkka_piers)
             elif f.id=='b873795' and hasattr(self.city,'sompa_cut'):
                 from .sompa import open_passage
                 mesh=open_passage(mesh,self.city.sompa_cut)

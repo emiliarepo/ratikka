@@ -8,6 +8,7 @@ import {createMusiikkitalo} from '../web/landmarks/civic/musiikkitalo.js'
 import {createOpera} from '../web/landmarks/civic/opera.js'
 import {createKirjasto} from '../web/landmarks/civic/kirjasto.js'
 import {createPaavali} from '../web/landmarks/civic/paavali.js'
+import {createIlmala,createVesilinna} from '../web/landmarks/civic/vesilinnat.js'
 import {southIds} from '../web/landmarks/south.js'
 import {Ground, hydrate} from '../web/core/spatial.js'
 
@@ -17,6 +18,8 @@ const sites=[
   [createOpera,'b739675',36.84,2000],
   [createKirjasto,'b746149',39.99,1200],
   [createPaavali,'b741006',72.41,2000],
+  [createIlmala,'b740042',75.15,3500],
+  [createVesilinna,'b739932',75.95,3400],
 ]
 
 for(const [make,id,crest,mobile] of sites)test(id+' is registered once, lit and disposable at both levels',()=>{

@@ -216,6 +216,7 @@ def build(limit=None):
     if FULL:
         from . import luode
         luode.prepare(city)
+        nelonen.approaches(city)
     report=safety(city)
     info('Grade and platform checks',report)
     service=hsl(city)

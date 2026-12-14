@@ -91,6 +91,10 @@ class Land:
         self.h = dem()
         from .landings import prep
         prep(self)
+        from .geo import FULL
+        if FULL:
+            from .ysi import square
+            square(self, ways)
         self.routes = alignments(self.height,ways)
         self.bridges = bridge_sections(*self.routes[:2])
         from . import north

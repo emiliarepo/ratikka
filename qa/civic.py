@@ -32,10 +32,20 @@ PREPARE = """async routes=>{
   const {makeCar,cameraInCar}=await import('./view/fleet.js')
   const {decorate}=await import('./view/decoration.js')
   const {file}=await import('./core/files.js')
+  const {createTrack}=await import('./view/track.js')
+  const {DutyTable,dutyRoutes}=await import('./core/duties.js')
+  const table=new DutyTable(dutyRoutes(r.routes,r.paths.turns),await file('timetable.rc'),r.paths.turns)
+  const track=createTrack(r.routes,r.paths,table)
+  scene.add(track.railLayer,track.wireLayer,track.stops)
   const decor=decorate(city,await file('fronts.json'))
-  const tram=makeCar(new Route('4-0',routes['4-0']))
+  const first=Object.keys(routes)[0]
+  const tram=makeCar(new Route(first,routes[first]))
   scene.add(tram.group)
-  window.hook=ctx=>decor.update(ctx)
+  window.hook=ctx=>{
+    ctx.clock=ctx.hour*3600
+    decor.update(ctx)
+    track.update(eye,ctx)
+  }
   window.ride=async ([name,key,s,seat,target])=>{
     tram.setRoute(new Route(key,routes[key]))
     tram.pose(s,{doors:0,doorSide:1,speed:8},{night:0,clock:46800,time:80,weather:'clear'})
@@ -49,10 +59,10 @@ PREPARE = """async routes=>{
 }"""
 
 
-def main():
+def capture(folder, views, street):
     with gzip.open(ROOT/'web/city/paths.rc') as stream:
         routes = json.load(stream)['routes']
-    out = OUT/'civic'
+    out = OUT/folder
     out.mkdir(exist_ok=True, parents=True)
     with serve(ROOT/'web') as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 1152, 'height': 696})
@@ -63,17 +73,17 @@ def main():
         page.goto(url+'/kit')
         print(hardware(page), flush=True)
         page.evaluate(INIT)
-        page.evaluate(PREPARE, {v[1]: routes[v[1]] for v in VIEWS})
-        for view in VIEWS:
+        page.evaluate(PREPARE, {v[1]: routes[v[1]] for v in views})
+        for view in views:
             page.evaluate('v=>ride(v)', view)
             page.screenshot(path=out/(view[0]+'.jpg'), quality=94)
-        for key, view in STREET.items():
+        for key, view in street.items():
             page.evaluate('v=>street(v)', view)
             page.screenshot(path=out/(key+'.jpg'), quality=94)
         if errors:
             raise RuntimeError(errors)
-        print('Saved', len(VIEWS)+len(STREET), 'views in', out)
+        print('Saved', len(views)+len(street), 'views in', out)
 
 
 if __name__ == '__main__':
-    main()
+    capture('civic', VIEWS, STREET)

@@ -13,15 +13,15 @@ This is the project backlog. Start here after any handoff. **In progress** means
 | 1 weekdays | Telakkakatu – Pohjolanaukio | Beta. Lighter along Telakkakatu and Käpylä. Check railway underpasses, Wallininkatu and the curved Pohjolanaukio platform. |
 | 1T weekends | Länsiterminaali 2 – Pohjolanaukio | Beta. Lighter on the west harbour arm and Ruoholahti canal. Check the through working with 5T. |
 | 2 | Olympiaterminaali – Messukeskus | Playable. Olympia Terminal, Old Market Hall, Cathedral and Stockmann are modelled. Verify the western shopping streets, turns, Pasila approach and the exhibition grounds. |
-| 3 | Olympiaterminaali – Kuusitie | Playable. Eira Hospital, Kallio Church, Kallio street cuts and the southern quays have dedicated work. Lighter in Alppila and around Kuusitie. Linked service with 2. |
-| 4 | Merisotilaantori – Saunalahdentie | Beta. Lighter on Katajanokka and in Munkkiniemi. Inspect the island bridges and identify the key Mannerheimintie façades from both directions. |
+| 3 | Olympiaterminaali – Kuusitie | Playable. Eira Hospital, Kallio Church, Kallio Library, Kallio street cuts and the southern quays have dedicated work. Lighter in Alppila and around Kuusitie. Linked service with 2. |
+| 4 | Merisotilaantori – Saunalahdentie | Beta. Lighter on Katajanokka and in Munkkiniemi. [Paciuksenkatu](nelonen.md) has separate surfaces for the bay crossing and lower walking and cycling route. Shares Musiikkitalo, Oodi and the Opera with 10. |
 | 5 weekdays | Tahitinkatu – Katajanokan terminaali | Beta. Lighter in Jätkäsaari and near the ferry terminal. Check the approaches to Crusellinsilta. |
 | 5T weekends | Länsiterminaali 2 – Katajanokan terminaali | Beta. Shares 5 in the centre. Check the distinct approach to West Terminal 2 and the common berths with 7 and 9. |
-| 6 | Eiranranta – Arabianranta | Beta. Inherits central and Hakaniemi work. Lighter near the south waterfront, Hämeentie and Arabia. |
+| 6 | Eiranranta – Arabianranta | Beta. Inherits central and Hakaniemi work. Paavalinkirkko marks the climb towards Arabia. Lighter near the south waterfront, Hämeentie and Arabia. |
 | 7 | Länsiterminaali 2 – Meilahden sairaala | Beta. Shares the Pasila and centre work. Lighter in Meilahti and the harbour. Confirm through working with 9. |
-| 8 | Ruusulankatu – Arabianranta | Beta. Lighter in Töölö and the north. Verify the depot turn, railway clearance and the separate tram levels at Hämeentie. |
-| 9 | Länsiterminaali 2 – Ilmalantori | Beta. Shares the central station neighbourhood and Pasila. Lighter at the harbour and Ilmala. Verify the connecting move between terminal stops. |
-| 10 | Tarkk’ampujankatu – Korppaanmäki | Beta. Lighter on the outer northwestern streets. The [Töölö terrain repairs](luode.md) cover seven cells shared with other lines. Shares the Mannerheimintie landmarks with 4. |
+| 8 | Ruusulankatu – Arabianranta | Beta. The Opera and Paavalinkirkko are modelled. Lighter in Töölö and the north. Verify the depot turn, railway clearance and the separate tram levels at Hämeentie. |
+| 9 | Länsiterminaali 2 – Ilmalantori | Beta. Shares the central station neighbourhood and Pasila. [Ilmalantori](ysi.md) now carries the terminal loop on the plaza level. Both water towers and the stairs to the waterworks are built. The harbour approaches and the station side of Ilmala still have a lighter building pass. |
+| 10 | Tarkk’ampujankatu – Korppaanmäki | Beta. Lighter on the outer northwestern streets. The [Töölö terrain repairs](luode.md) cover seven cells shared with other lines. Shares the Mannerheimintie landmarks with 4. Check the [Tilkanvierto passage and Korppaanmäentie crossing](nelonen.md) from both levels. |
 | 11 | Koirasaaret – Maistraatintori | Playable. Detailed Koirasaaret terminal, Haakoninlahdenpuisto and Hopealaakso. Shares the bridge and northern work with 12 and 13. Remaining construction parcels are lighter. |
 | 12 | Rautatientori – Yliskylän keskusta | Playable. Most extensive landmark pass, including the station, theatre, Hakaniemi and bay crossings. Check island road joins and ordinary residential blocks. |
 | 13 | Nihti – Maistraatintori | Playable. Detailed Sompasaari, REDI, Junatie, Verkkosaari, Vallilanlaakso, Pasila and Tripla. Follow up on Bryga, portal seams, planting and blank walls. |
