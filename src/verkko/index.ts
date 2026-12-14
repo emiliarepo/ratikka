@@ -1,24 +1,42 @@
-import {Batch,paint,xyz} from '../view/mesh.js'
-import {localSurface} from '../core/spatial.js'
+import {Batch,paint,xyz,type Point} from '../view/mesh.js'
+import {localSurface,type Tile} from '../core/spatial.js'
+import {finite,list,numbers} from '../core/rc.js'
+
+type Line=[x:number,z:number,bx:number,bz:number]
+type Detail=['fence',...Line,number[]]
+  | ['front',...Line,number,number]
+  | ['bays',...Line,y?:number]
+  | ['drain'|'east'|'arcade'|'wash'|'portal'|'canopy'|'dock',...Line,number]
+
+function detail(value:unknown):value is Detail {
+  if(!list(value)||value.length<5||!numbers(value.slice(1,5)))return false
+  const [kind,,,,,y,count]=value
+  if(kind==='fence')return numbers(y)
+  if(kind==='bays')return y===undefined||finite(y)
+  if(kind==='front')return finite(y)&&finite(count)
+  return finite(y)&&(kind==='drain'||kind==='east'||kind==='arcade'||kind==='wash'
+    ||kind==='portal'||kind==='canopy'||kind==='dock')
+}
+
 
 const iron=0x293941, aluminium=0x959c9b, glass=0x385568, light=0xe6e1d0,
   clay=0x9a5944, ochre=0xe0a14d, green=0x00887e, blue=0x115e84
 
 // One shared vertex-colour batch per occupied near tile. Ground openings
 // and soffits already exist in the compiled shells at every detail level.
-function street(m,tile,level,[kind,x,z,bx,bz,y,count]){
+function street(m:Batch,tile:Tile,level:number,[kind,x,z,bx,bz,y,count]:Detail){
   const len=Math.hypot(bx-x,bz-z),tx=(bx-x)/len,tz=(bz-z)/len
   const p={x,y:typeof y==='number'?y:0,z,tx,tz}
-  const at=(s,d,h)=>xyz(p,d,h,s)
-  const box=(s,d,h,w,t,a,c)=>m.axis(p,d,h,s,t,a,w,c)
-  const panel=(s,d,h,w,a,c)=>m.quad(at(s-w/2,d,h-a/2),at(s+w/2,d,h-a/2),
+  const at=(s:number,d:number,h:number)=>xyz(p,d,h,s)
+  const box=(s:number,d:number,h:number,w:number,t:number,a:number,c:number)=>m.axis(p,d,h,s,t,a,w,c)
+  const panel=(s:number,d:number,h:number,w:number,a:number,c:number)=>m.quad(at(s-w/2,d,h-a/2),at(s+w/2,d,h-a/2),
     at(s+w/2,d,h+a/2),at(s-w/2,d,h+a/2),c)
   const near=level===0
   if(kind==='fence'){
     const n=y.length-1
     for(let i=0;i<n;i++){
       const a=i*len/n,b=(i+1)*len/n
-      const strip=(lo,hi,c)=>m.quad(at(a,0,y[i]+lo),at(b,0,y[i+1]+lo),
+      const strip=(lo:number,hi:number,c:number)=>m.quad(at(a,0,y[i]+lo),at(b,0,y[i+1]+lo),
         at(b,0,y[i+1]+hi),at(a,0,y[i]+hi),c)
       strip(.13,1.82,i%3===0?0x687d81:0x738a8d)
       strip(1.82,1.88,light)
@@ -92,7 +110,7 @@ function street(m,tile,level,[kind,x,z,bx,bz,y,count]){
     // Shallow arch over the first clear span.
     for(let j=0;j<20;j++){
       const a=3+j*.63,b=a+.63
-      const h=u=>-4.9+4.21*Math.sqrt(Math.max(0,1-((u-9.3)/6.3)**2))
+      const h=(u:number)=>-4.9+4.21*Math.sqrt(Math.max(0,1-((u-9.3)/6.3)**2))
       m.quad(at(a,.055,.2),at(b,.055,.2),at(b,.055,h(b)),at(a,.055,h(a)),0xb8a894)
       m.quad(at(a,.055,h(a)),at(b,.055,h(b)),at(b,-1.12,h(b)),at(a,-1.12,h(a)),0x887462)
       m.beam(at(a,.07,h(a)),at(b,.07,h(b)),.13,.14,0xdec7ab)
@@ -211,7 +229,7 @@ function street(m,tile,level,[kind,x,z,bx,bz,y,count]){
     for(let j=0;j<=n;j++){
       const s=len*j/n
       for(let k=0;k<5;k++){
-        const point=d=>{
+        const point=(d:number):Point=>{
           const [a,,b]=at(s,d,0)
           return [a,localSurface(tile,a,b).y+.029,b]
         }
@@ -224,10 +242,10 @@ function street(m,tile,level,[kind,x,z,bx,bz,y,count]){
 export function createVerkko(){
   const mat=paint()
   return {
-    makeTile(tile,level){
-      if(level===2||!tile.verkko)return null
+    makeTile(tile:Tile,level:number){
+      if(level===2||!list(tile.verkko))return null
       const m=new Batch()
-      for(const row of tile.verkko)street(m,tile,level,row)
+      for(const row of tile.verkko)if(detail(row))street(m,tile,level,row)
       return m.mesh(mat,'Hermannin rantatie',false)
     },
     update(){},
