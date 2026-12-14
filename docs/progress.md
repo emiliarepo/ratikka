@@ -194,3 +194,7 @@ The walking and bridge approach diagnostic now builds from strict TypeScript. Ex
 ### Speed counterfactual CLI migration
 
 The offline speed-report reader and running-time comparison now build from strict TypeScript. The emitted CLI still uses the game route and running chart modules and never modifies packed route data.
+
+### Static panel ownership · local worktree
+
+Repaired the Valmet controller and desk overlap in the shared mesh builders without moving either surface. Added indexed coverage tests and matched cab and Kallio views. The [local results and limits](solid.md#static-panel-ownership--local-branch-14-december) cover selected static batches. Separate draws and other city geometry remain open. No city bake or public release.
