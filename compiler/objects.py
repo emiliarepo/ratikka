@@ -149,7 +149,7 @@ class Buildings:
             samples=self.city.land.height(coords)
             valid=samples[samples>.31]
             base=float(np.percentile(valid if len(valid) else samples,25))
-            top=base+f.get('high')
+            top=base+f.get('extrusion_height', f.get('high'))
             mesh=np.concatenate([prism(p,base-1.6,top) for p in polygons(g)])
         if top-base<1.6 or top<.4:
             self.city.issue(f,'noVolume','Mesh below grade or non-volumetric feature')
