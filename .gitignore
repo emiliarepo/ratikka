@@ -256,6 +256,10 @@ __pycache__/
 
 /web/landmarks/laiturikatos/frame.js
 /web/landmarks/laiturikatos/glass.js
+/web/landmarks/yard/data.js
+/web/landmarks/yard/index.js
+/web/landmarks/yard/line.js
+/tests/yard-geometry.test.mjs
 /web/landmarks/laiturikatos/index.js
 /web/landmarks/jaahalli/index.js
 /tests/laiturikatos-geometry.test.mjs

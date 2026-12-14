@@ -1,12 +1,15 @@
 import * as T from 'three'
 import {batch} from '../laiturikatos/frame.js'
+import type {YardData} from './data.js'
+type Finish = 'deck'|'bed'|'studs'
+type Batch = ReturnType<typeof batch>
 
 export const replacedIds=['b739969']
 const c=Math.cos(.052),s=Math.sin(.052)
 const steel=0x5a4940, ink=0x303638, zinc=0xb3b6b2, red=0xc03725
 
 // Four metres across. Seeded aggregate, staggered paving joints and studs.
-function finish(kind){
+function finish(kind: Finish){
   const n=512,pixels=new Uint8Array(n*n*4)
   let seed=771
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -38,7 +41,7 @@ function finish(kind){
   return map
 }
 
-function buffer(g,x,z){
+function buffer(g: Batch,x: number,z: number){
   const {box,tube}=g
   for(const d of [-1,1]){
     const u=x+d*.762
@@ -56,16 +59,16 @@ function buffer(g,x,z){
   box(x,5.25,z+.05,.45,.1,.025,0xfff7df)
 }
 
-export function createYard(data){
+export function createYard(data: YardData){
   const group=new T.Group()
   group.name='Helsinki Central • Raiteet 1–19'
   group.position.set(-200,0,-100)
   group.rotation.y=.052
-  const make=kind=>batch(group,new T.MeshPhongMaterial({
+  const make=(kind?: Finish)=>batch(group,new T.MeshPhongMaterial({
     vertexColors:true,side:T.DoubleSide,map:kind?finish(kind):null,shininess:5
   }))
   const g=make(),deck=make('deck'),bed=make('bed'),studs=make('studs')
-  function strip(target,a,b,l,m,r,t,y,color){
+  function strip(target: Batch,a: number,b: number,l: number,m: number,r: number,t: number,y: number,color: number){
     target.quad([l,y,a],[r,y,a],[t,y,b],[m,y,b],color,
       [l,a,r,a,t,b,m,b].map(n=>n/4))
   }
@@ -76,12 +79,12 @@ export function createYard(data){
         g.quad([x,3,a],[u,3,b],[u,4.1,b],[x,4.1,a],0x746e64)
     }else strip(bed,a,b,l,m,r,t,3.26,0x817469)
   }
-  const sleepers=[]
+  const sleepers: [x: number,z: number,yaw: number][]=[]
   for(const tr of [...data.tracks,...data.branches]){
     let next=.24
     for(let i=1;i<tr.points.length;i++){
       const [x,a]=tr.points[i-1],[u,b]=tr.points[i]
-      const line=(lo,hi,y,color,target=g)=>strip(target,a,b,x+lo,u+lo,x+hi,u+hi,y,color)
+      const line=(lo: number,hi: number,y: number,color: number,target=g)=>strip(target,a,b,x+lo,u+lo,x+hi,u+hi,y,color)
       for(const d of [-.762,.762]){
         line(d-.092,d+.092,3.4,steel)
         for(const e of [-.028,.028])
@@ -94,7 +97,7 @@ export function createYard(data){
       next-=a-b
       if(a<=tr.end)continue
       const end=Math.max(b,tr.end),v=x+(u-x)*(a-end)/(a-b)
-      const band=(l,r,h,col,target=g)=>{
+      const band=(l: number,r: number,h: number,col: number,target=g)=>{
         const d=tr.side
         strip(target,a,end,x+l*d,v+l*d,x+r*d,v+r*d,h,col)
       }
@@ -124,7 +127,7 @@ export function createYard(data){
   group.add(ties)
   for(const target of [deck,bed,studs,g])target.finish()
 
-  function surface(x,z,y){
+  function surface(x: number,z: number,y: number){
     const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c
     if(u< -147||u>8.6||v< -500||v> -53.3)return null
     if(v> -58.2 && [[-76,6.1],[-54.4,4],[-40.5,4],[-19,6]].some(
@@ -141,10 +144,14 @@ export function createYard(data){
   }
   function dispose(){
     for(const mesh of group.children){
-      if(mesh.isInstancedMesh)mesh.dispose()
-      mesh.geometry.dispose()
-      mesh.material.map?.dispose()
-      mesh.material.dispose()
+      if(mesh instanceof T.InstancedMesh)mesh.dispose()
+      if(!(mesh instanceof T.Mesh))continue
+      const geometry:unknown=mesh.geometry,material:unknown=mesh.material
+      if(geometry instanceof T.BufferGeometry)geometry.dispose()
+      if(material instanceof T.Material){
+        if('map' in material && material.map instanceof T.Texture)material.map.dispose()
+        material.dispose()
+      }
     }
     group.clear()
   }
