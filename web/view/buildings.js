@@ -411,4 +411,4 @@ export function buildingKit(weather){
   return kit
 }
 
-export const makeHorizon=(data,weather,flora,stream=false)=>distantCity(data,weather,flora,swatch,metal,stream)
+export const makeHorizon=(data,weather,flora,stream=false)=>distantCity(data,weather,flora,swatch,metal,stream,builtSites)

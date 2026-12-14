@@ -47,6 +47,7 @@ __pycache__/
 /web/interior/layout.js
 /web/view/packed.js
 /web/view/central.js
+/web/view/distant.js
 /web/landmarks/yliopisto/signs.js
 /web/core/session.js
 /web/view/recovery.js

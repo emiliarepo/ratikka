@@ -1,16 +1,51 @@
-import {replacements as builtSites} from '../landmarks/replacements.js'
 import * as T from 'three'
 import {bytes,SIZE} from '../core/spatial.js'
 import {packSurface} from './packed.js'
+import type {Sky} from './weather.js'
+
+type WeatherUniforms=Pick<Sky,'u'>
+type Proxy='paanu'|'pier'
+type Mesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+export type BuildingColour=readonly [wall:string|number|null,wallConfidence:number,roof:string|number|null,roofConfidence:number]
+export interface BuildingFinish {
+  id:string
+  kind:string
+  seed:number
+  facade?:string|null
+  floors?:number|null
+  base:number
+  top:number
+  colour?:BuildingColour|null
+}
+type SkylineEntry=readonly [
+  base:number,top:number,kind:string,ring:readonly number[],id:string,seed?:number,
+  facade?:string|null,floors?:number|null,tri?:string|null,colour?:BuildingColour|null,wide?:boolean
+]
+export interface HorizonData {
+  skyline:Readonly<Record<string,readonly SkylineEntry[]>>
+  crowns?:Readonly<Record<string,string>>
+}
+type Crown=[x:number,y:number,z:number,height:number,species:'birch'|'pine'|'linden'|'spruce',seed:number]
+type Flora={makeTile(items:Crown[],lod:number):T.Group}
+type Active={has(key:string):boolean}
+type ModelScene={active:Active; zoo?:{group:{visible:boolean}}; piers?:unknown}
+interface Cell {
+  key:string;x:number;z:number
+  enabled?:boolean;resident?:boolean
+  items?:readonly SkylineEntry[];payload?:string
+  building?:Mesh|null;canopy?:T.Group|null
+}
+const emptyReplacements:ReadonlySet<string>=new Set()
+
 
 // These shells are needed on cold starts and after a model leaves view.
 // A loaded model can outlive its active tile by more than a kilometre.
-const replacements=new Map([
+const replacements=new Map<string,Proxy>([
   ['b881279','paanu'],['b881280','paanu'],['b831889','pier']])
 
 // Carry the surveyed roof profile all the way to the fog, and use the same
 // colour choice as the close material. No flattened wall around a landmark.
-function simplified(weather){
+function simplified(weather:WeatherUniforms){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   mat.customProgramCacheKey=()=> 'islands-4'
   mat.onBeforeCompile=shader=>{
@@ -39,28 +74,32 @@ function simplified(weather){
   return mat
 }
 
-export function distantCity(data,weather,flora,swatch,metal,stream=false){
-  const root=new T.Group(),trees=new T.Group(),byKey=new Map()
+export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora,
+  swatch:(b:BuildingFinish)=>number,metal:(b:BuildingFinish)=>number,stream=false,
+  builtSites:ReadonlySet<string>=emptyReplacements){
+  const root=new T.Group(),trees=new T.Group(),byKey=new Map<string,Cell>()
   const color=new T.Color(),material=simplified(weather)
-  const proxies=new Set()
-  function record(key){
-    if(byKey.has(key))return byKey.get(key)
+  const proxies=new Set<{row:Cell,model:Proxy,mesh:Mesh}>()
+  function record(key:string):Cell{
+    const existing=byKey.get(key)
+    if(existing)return existing
     const [i,k]=key.split('_').map(Number)
     const row={key,x:(i+.5)*SIZE,z:(k+.5)*SIZE}
     byKey.set(key,row)
     return row
   }
-  function buildings(row,items){
-    const batches=new Map()
+  function buildings(row:Cell,items:readonly SkylineEntry[]){
+    const batches=new Map<Proxy|undefined,{pos:number[],rgb:number[]}>()
     for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide] of items){
       if(builtSites.has(id))continue
       const model=replacements.get(id)
-      if(!batches.has(model))batches.set(model,{pos:[],rgb:[]})
-      const {pos,rgb}=batches.get(model)
+      const batch=batches.get(model)??{pos:[],rgb:[]}
+      batches.set(model,batch)
+      const {pos,rgb}=batch
       const info={id,kind,seed:seed||0,facade,floors,base,top,colour}
       const wall=swatch(info),roof=metal(info)
       if(raw){
-        const src=bytes(raw,wide?Int32Array:Int16Array)
+        const src=wide?bytes(raw,Int32Array):bytes(raw,Int16Array)
         for(let i=0;i<src.length;i+=9){
           const a=src[i+3]-src[i],b=src[i+4]-src[i+1],c=src[i+5]-src[i+2]
           const d=src[i+6]-src[i],e=src[i+7]-src[i+1],f=src[i+8]-src[i+2]
@@ -102,9 +141,9 @@ export function distantCity(data,weather,flora,swatch,metal,stream=false){
       root.add(mesh)
     }
   }
-  const species=['birch','pine','linden','spruce']
-  function crowns(row,payload,mobile){
-    const a=bytes(payload,Int16Array),p=[]
+  const species:readonly Crown[4][]=['birch','pine','linden','spruce']
+  function crowns(row:Cell,payload:string,mobile:boolean){
+    const a=bytes(payload,Int16Array),p:Crown[]=[]
     for(let i=0;i<a.length;i+=5){
       p.push([row.x-96+a[i]*.01,a[i+1]*.01,row.z-96+a[i+2]*.01,a[i+3]*.01,species[a[i+4]],a[i]*1511+a[i+2]])
     }
@@ -125,7 +164,7 @@ export function distantCity(data,weather,flora,swatch,metal,stream=false){
     if(stream)row.payload=payload
     else crowns(row,payload,false)
   }
-  function retire(row){
+  function retire(row:Cell){
     if(row.building){
       row.building.removeFromParent()
       row.building.geometry.dispose()
@@ -138,27 +177,28 @@ export function distantCity(data,weather,flora,swatch,metal,stream=false){
     }
     if(row.canopy){
       row.canopy.removeFromParent()
-      row.canopy.userData.dispose()
+      const {dispose}:Record<string,unknown>=row.canopy.userData
+      if(typeof dispose==='function')dispose.call(row.canopy.userData)
       row.canopy=null
     }
     row.resident=false
   }
-  function show(row,enable){
+  function show(row:Cell,enable:boolean){
     row.enabled=enable
     if(row.building)row.building.visible=enable
     if(row.canopy)row.canopy.visible=enable
   }
-  return {root,trees,byKey,hide(key){const row=byKey.get(key);if(row)show(row,false)},
-    syncModels(city){
+  return {root,trees,byKey,hide(key:string){const row=byKey.get(key);if(row)show(row,false)},
+    syncModels(city:ModelScene){
       for(const {row,model,mesh} of proxies){
         if(model==='paanu'){
-          mesh.visible=!city.zoo?.group.visible&&(row.enabled||city.active.has(row.key))
+          mesh.visible=!city.zoo?.group.visible&&(row.enabled===true||city.active.has(row.key))
         }else if(model==='pier'){
-          mesh.visible=row.enabled&&!city.piers
+          mesh.visible=row.enabled===true&&!city.piers
         }
       }
     },
-    update(x,z,active,distance,mobile=false){
+    update(x:number,z:number,active:Active,distance:number,mobile=false){
       const load=(distance+64)**2,release=(distance+SIZE)**2
       for(const r of byKey.values()){
         const d2=(r.x-x)**2+(r.z-z)**2
