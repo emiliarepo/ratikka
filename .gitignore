@@ -245,6 +245,8 @@ __pycache__/
 /qa/coplanar.mjs
 /tests/coplanar.test.mjs
 /tests/livery.test.mjs
+/tests/fast-forward.test.mjs
+/tests/road-clearance.test.mjs
 /tests/life.test.mjs
 /tests/walkers.test.mjs
 /tests/traffic-parity.test.mjs
