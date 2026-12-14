@@ -15,11 +15,13 @@ export function signage(){
   canvas.width=2048
   canvas.height=1024
   const g=canvas.getContext('2d')
-  function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
-  function label(x,y,size,text,max,c='#fff'){
-    g.font='bold '+size+'px Arial, sans-serif'
-    g.fillStyle=c
-    g.fillText(text,x,y,max)
+  if(!g)throw new TypeError('Canvas 2D context unavailable')
+  const ctx=g
+  function rect(x: number,y: number,w: number,h: number,c: string){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+  function label(x: number,y: number,size: number,text: string,max: number,c='#fff'){
+    ctx.font='bold '+size+'px Arial, sans-serif'
+    ctx.fillStyle=c
+    ctx.fillText(text,x,y,max)
   }
   rect(0,0,2048,1024,'#1b2529')
   services.forEach((rows,i)=>{
@@ -49,11 +51,12 @@ export function signage(){
   })
   rect(1060,798,200,200,'#fff2cd')
   // The three directory inserts group the actual destinations by bay.
-  for(const [column,entries] of [
+  const directory: [number,...string[]][][]=[
     [[22,'200 Espoon keskus','202N Leppävaara','227N Jorvi','231N Vanhakartano','235N Espoon keskus']],
     [[23,'345  345K  345N','Rinnekoti'],[24,'321 Vanhakartano'],[25,'300 Myyrmäki']],
     [[28,'415N Lentoasema','436N Kalajärvi'],[29,'431 Kivistö','431B Vantaanlaakso','431N Lentoasema']]
-  ].entries()){
+  ]
+  for(const [column,entries] of directory.entries()){
     const x=1290+column*240
     rect(x,777,228,240,'#e5eceb')
     let y=783
