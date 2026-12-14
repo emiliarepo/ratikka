@@ -85,3 +85,8 @@ Replaced six generic or distant façades with Helsinki Cathedral, Kallio Church,
 ## 14 December 2026 · Doors and crowds
 
 [Passenger exchange](virta.md) now uses the active car's door positions, step heights and platform side. The boarding area clears before passengers enter. Street, vehicle and station crowds also share a reversible costume setting for the current page. Ordinary clothing is the default.
+
+## Kallio and Mannerheimintie · 14 December
+
+- Integrated the [Karhupuisto park](karhupuisto.md) at H0255 and H0256. The four tiles keep their original tracks, elevations and markings. Both directions use the same seven walking paths.
+- Added [Parliament House](eduskunta.md) to the landmark layer, with all three stair flights available on foot and the generic building suppressed in both street and skyline views.

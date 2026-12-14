@@ -140,4 +140,6 @@ __pycache__/
 /web/linjat3/index.js
 /web/kanava/index.js
 /web/landmarks/lansi/*.js
+
 /web/landmarks/eduskunta/*.js
+/web/karhupuisto/*.js

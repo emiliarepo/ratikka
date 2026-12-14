@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import date
 import json
 from pathlib import Path
-from . import haakon, niemi, yliopisto
+from . import haakon, niemi, yliopisto, karhupuisto
 from .quays import make_quays
 import sys
 import time
@@ -132,6 +132,7 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
         raw['quays']=space.quays[i,k]
     cell=f'{i}_{k}'
     haakon.attach(raw,space.city)
+    karhupuisto.attach(raw,space.city)
     niemi.detail(space.city,raw)
     raw.update(compile_edges(space,i,k,factor,surface))
     # Compact centimetres relative to the cell origin. A sparse distant stand
