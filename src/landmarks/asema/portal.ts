@@ -1,16 +1,17 @@
 import {letters} from './letters.js'
-import {PI,cos,sin,sqrt,stone,light,shade,plinth,brass,bronze,ink,copper,edge,seam,cream,noise} from './atelier.js'
+import {PI,cos,sin,sqrt,stone,light,shade,plinth,brass,bronze,ink,copper,edge,seam,cream,noise,type atelier,type Point3,type LoftSlice} from './atelier.js'
+import type {clocks} from './clock.js'
 import {bearers} from './bearers.js'
 
 // Fanlight over a broad bronze marquee. Each vertical stops at the actual
 // arch, and a stepped return separates the stone voussoirs from the glazing.
-export function portal(g,clock,main=false){
+export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<typeof clocks>,'dial'>,main=false){
   const {face,panel,block,ring,loft,bar}=g
   const r=main?6.24:5.7,y=main?12.75:10.72,w=main?10.92:8.56
   const z=main?1.14:0,back=z-2.37,top=main?24.28:21.94
-  const arch=(a,b,t,u,c)=>ring(0,y,a,b,z+t,z+u,c,48,0,PI)
+  const arch=(a: number,b: number,t: number,u: number,c: number)=>ring(0,y,a,b,z+t,z+u,c,48,0,PI)
   const n=main?23:19,dx=2*r/n
-  const crown=x=>y+sqrt(Math.max(0,r*r-x*x))
+  const crown=(x: number)=>y+sqrt(Math.max(0,r*r-x*x))
   panel(0,r*2,3.35,y,back,0x547381,'warm',.36,1.05)
   ring(0,y,0,r,back,back,0x7196a1,40,0,PI,'warm')
   for(let j=1;j<n;j++){
@@ -68,7 +69,7 @@ export function portal(g,clock,main=false){
   const outer=main?w-1.08:w
   for(let j=0;j<40;j++){
     const a=PI*j/40,b=PI*(j+1)/40
-    const p=(angle,k)=>[k*cos(angle),y+k*sin(angle),z-.09,.88+.19*noise(j)]
+    const p=(angle: number,k: number): Point3=>[k*cos(angle),y+k*sin(angle),z-.09,.88+.19*noise(j)]
     face(stone,p(a,r+.46),p(a,outer),p(b,outer),p(b,r+.46))
     if(!main)face(stone,p(a,w),[w*cos(a),top,z-.09],[w*cos(b),top,z-.09],p(b,w))
     else{
@@ -122,7 +123,7 @@ export function portal(g,clock,main=false){
     }
     for(let j=0;j<18;j++)panel(x,width,5.81+j*.58,5.835+j*.58,t+.033,shade)
     block(x,width+.27,h-.23,h+.09,t+.37,-4,seam,true)
-    const cap=(a,b,c)=>[x,a,t-2.36,b*width,c]
+    const cap=(a: number,b: number,c: number): LoftSlice=>[x,a,t-2.36,b*width,c]
     loft([cap(h,.552,3.13),cap(h+.43,.552,3.13),cap(h+1.83,.48,2.88),cap(h+2.34,0,0)],copper,8)
     loft([cap(h+.41,.565,3.2),cap(h+.54,.565,3.2)],edge,8)
     for(let j=-1;j<=1;j++){

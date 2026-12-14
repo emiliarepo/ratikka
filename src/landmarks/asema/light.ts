@@ -1,8 +1,12 @@
+import type {atelier} from './atelier.js'
+
 // All light is local to the model. Neither floodlights nor interior lights
 // need a shadow pass or affect the lighting budget of surrounding tiles.
-export function lighting(m){
+export function lighting(materials: ReturnType<ReturnType<typeof atelier>['finish']>){
+  const {stone,warm,dim,cold,opal}=materials
+  if(!stone || !warm || !dim || !cold || !opal)throw new TypeError('Incomplete station lighting materials')
   const dusk={value:0}
-  m.stone.onBeforeCompile=shader=>{
+  stone.onBeforeCompile=shader=>{
     shader.uniforms.stationDusk=dusk
     shader.vertexShader='varying vec3 station;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\n station=position;')
@@ -59,7 +63,7 @@ export function lighting(m){
       totalEmissiveRadiance+=stationDusk*facade*vColor.rgb*vec3(1.,.844,.63);
     `)
   }
-  for(const mat of [m.warm,m.dim,m.cold]){
+  for(const mat of [warm,dim,cold]){
     mat.onBeforeCompile=shader=>{
       shader.vertexShader='varying vec3 pane;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>','#include <begin_vertex>\n pane=position;')
@@ -82,12 +86,12 @@ export function lighting(m){
       `)
     }
   }
-  return night=>{
+  return (night: number)=>{
     dusk.value=night
-    m.stone.emissive.setHex(0xffdbc3).multiplyScalar(.009+.003*night)
-    m.warm.emissive.setHex(0xffb565).multiplyScalar(.72*night)
-    m.dim.emissive.setHex(0xfac393).multiplyScalar(.175*night)
-    m.cold.emissive.setHex(0x779aba).multiplyScalar(.046*night)
-    m.opal.emissive.setHex(0xffebbd).multiplyScalar(.14+1.67*night)
+    stone.emissive.setHex(0xffdbc3).multiplyScalar(.009+.003*night)
+    warm.emissive.setHex(0xffb565).multiplyScalar(.72*night)
+    dim.emissive.setHex(0xfac393).multiplyScalar(.175*night)
+    cold.emissive.setHex(0x779aba).multiplyScalar(.046*night)
+    opal.emissive.setHex(0xffebbd).multiplyScalar(.14+1.67*night)
   }
 }

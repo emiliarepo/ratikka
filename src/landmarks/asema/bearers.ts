@@ -1,10 +1,10 @@
-import {PI,cos,sin,shade,plinth,bronze,seam,light} from './atelier.js'
+import {PI,cos,sin,shade,plinth,bronze,seam,light,type atelier,type Point3} from './atelier.js'
 
 // Wikström's figures turn into fluted columns below the belt. The hand,
 // cheek and brow planes are exaggerated a little for the view across Kaivokatu.
-export function bearers({loft,block,face,panel,bar},x){
+export function bearers({loft,block,face,panel,bar}: Pick<ReturnType<typeof atelier>,'loft'|'block'|'face'|'panel'|'bar'>,x: number){
   const granite=0xc79c88,lit=0xd8ae99,hair=0xa87e6d
-  const body=(rows,c=granite,n=12)=>loft(rows.map(([y,z,r,d])=>[x,y,z,r,d]),c,n)
+  const body=(rows: readonly (readonly [number,number,number,number?])[],c: number=granite,n=12)=>loft(rows.map(([y,z,r,d])=>[x,y,z,r,d]),c,n)
   block(x,2.52,2,5.51,4.31,2.8,plinth,true)
   block(x,2.57,5.49,5.77,4.45,3,granite,true)
   body([[5.7,3.54,.87,.79],[9.78,3.54,.82,.77],[10.49,3.56,.86,.75],[11.27,3.57,1.08,.88],
@@ -17,7 +17,7 @@ export function bearers({loft,block,face,panel,bar},x){
   }
   for(const y of [5.82,7.88,9.81,10.48])body([[y,3.55,.93,.87],[y+.062,3.55,.93,.87]],hair)
   for(const s of [-1,1]){
-    const limb=(rows,c=granite)=>loft(rows.map(([dx,y,z,r,d])=>[x+s*dx,y,z,r,d]),c,9)
+    const limb=(rows: readonly (readonly [number,number,number,number,number?])[],c: number=granite)=>loft(rows.map(([dx,y,z,r,d])=>[x+s*dx,y,z,r,d]),c,9)
     limb([[.94,10.03,3.8,.23,.26],[1,10.28,3.83,.38,.42],[1,11.06,3.65,.42,.49],
       [.91,11.59,3.59,.48,.48],[.78,11.89,3.61,.29,.28],[.65,12,3.59,.02,.02]])
     limb([[.47,10.78,4.08,.22,.11],[.49,10.96,4.1,.51,.32],[.49,11.32,4.1,.58,.36],
@@ -47,7 +47,7 @@ export function bearers({loft,block,face,panel,bar},x){
     bar(x,12.66,x+s*.23,12.61,.04,4.271,bronze)
   }
   const r=[.32,.68,.82,.68,.32],h=[9.73,10.02,10.53,11.02,11.31]
-  const p=(j,a)=>[x+r[j]*cos(a),h[j],5.19+r[j]*sin(a)]
+  const p=(j: number,a: number): Point3=>[x+r[j]*cos(a),h[j],5.19+r[j]*sin(a)]
   for(let i=0;i<12;i++){
     const a=i*PI/6,b=a+PI/6
     for(let j=0;j<4;j++){

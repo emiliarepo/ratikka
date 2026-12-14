@@ -198,6 +198,12 @@ __pycache__/
 
 /web/landmarks/asema/atelier.js
 /web/landmarks/asema/letters.js
+/web/landmarks/asema/index.js
+/web/landmarks/asema/bearers.js
+/web/landmarks/asema/clock.js
+/web/landmarks/asema/light.js
+/web/landmarks/asema/portal.js
+/web/landmarks/asema/wings.js
 /tests/asema-geometry.test.mjs
 /web/landmarks/kiasma/*.js
 /web/landmarks/skyline/footprints.js
