@@ -28,3 +28,9 @@ The local surfaces checkout passed 71 Node tests including all 12 separation che
 Run `.venv/bin/python qa/passing.py` against the built game. A pair of scheduled services meet on the curve at the west end of the bridge. In the 14 December week the first example uses the 07:21 outbound and 07:20 inbound. The harness also looks up an equivalent pass in a newer snapshot.
 
 At the two trams’ closest approach their centres were 3.66 m apart. The old visibility test treated a 36 m tangent at the player as straight track. It lost the inbound tram for 172 of 540 simulated frames at 60 Hz and 42 of 135 at 15 Hz. On an outbound manual takeover the same tram disappeared for 50 of 135 frames. Rendering now excludes only the vehicle under player control or displaced by it. The tests verify six passes, both directions, a stable physical tram object, visible sections, and a single instance of each service. All 1,620 simulated frames passed in Chromium on Metal, with a matching camera capture at 07:31:06. These are geometry and visibility tests, not frame-rate measurements.
+
+## Road queue recovery
+
+If road traffic alone prevents departure for 30 simulated seconds at a standstill, the service tram can creep at up to 1.8 m/s past the blockage. The exception ends at clear road, an intervening tram, a direction change, a stop or after 26 m. Objects stay visible, so the exceptional passage may briefly overlap a road vehicle. The normal timetable, doors and spacing between trams still apply. In the cab, keep applying power to use the same release. Braking cancels it. A timetable seek starts a fresh wait.
+
+The 15 and 60 Hz fixtures in `tests/separation.test.mjs` check automatic recovery, the next platform visit, emergency braking and an occupied track.

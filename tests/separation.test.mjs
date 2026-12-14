@@ -178,3 +178,40 @@ test('waiting advances a queue, a clock seek to another week resets it',()=>{
   assert.deepEqual(q.at(7*86400+120,own),table.at(7*86400+120))
   assert.equal(q.held.size,0)
 })
+
+for(const hz of [15,60]){
+  test('a persistent road obstruction releases only the delayed car at '+hz+' Hz',()=>{
+    const table=fixture(),q=new Separation(table,95),id=table.runs[key][0][0].uid
+    const road=e=>e.key!==key||e.s>185?Infinity:Math.max(0,175-e.s)
+    let heldAt,movedAt,served=false,last
+    for(let i=0;i<118*hz;i++){
+      const time=95+i/hz
+      const car=q.at(time,null,null,road).find(e=>e.uid===id)
+      if(!car)continue
+      if(last)assert.ok(car.s>=last.s&&car.s-last.s<=13/hz)
+      if(car.s>174.999&&car.speed<.001)heldAt??=time
+      if(car.s>175.001)movedAt??=time
+      if(car.s>175.001&&car.s<185)assert.ok(car.speed<=1.81)
+      if(car.stop===1&&car.doors>.9)served=true
+      last=car
+    }
+    assert.ok(movedAt-heldAt>29.7&&movedAt-heldAt<31,JSON.stringify({heldAt,movedAt}))
+    assert.ok(served)
+  })
+  test('a road timeout never releases a tram leader or replaces driver input at '+hz+' Hz',()=>{
+    const cab=new Cab(fixture().routes[key],25)
+    const hold=(secs,cmd,traffic=[],road=()=>0)=>{
+      for(let i=0;i<secs*hz;i++)drive(cab,1/hz,cmd,traffic,undefined,road)
+    }
+    hold(35,{})
+    hold(29,{power:1})
+    assert.equal(cab.s,25)
+    hold(2,{emergency:true,power:1})
+    hold(31,{power:1},[{key,s:25+spacing}])
+    assert.equal(cab.s,25)
+    hold(29,{power:1})
+    assert.equal(cab.s,25)
+    hold(12,{power:1},[{key,s:25+spacing+5}])
+    assert.ok(cab.s>28&&cab.s<=30)
+  })
+}
