@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,InstancedMesh,MeshDepthMaterial,MeshLambertMaterial} from 'three'
+import {distant,geometry,model} from '../web/flora/trees.js'
 import {createFlora,type Plant} from '../web/flora/index.js'
 
 function snapshot(plants:readonly Plant[]){
@@ -73,9 +74,9 @@ function snapshot(plants:readonly Plant[]){
   }
 }
 
-test('vegetation atlases, geometry, materials and depth match original JS at every LOD',()=>{
+test('vegetation atlases, geometry, materials and depth at every LOD',()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'2c28675d6123ed24b558070f8c4298bda951dd80a9c8468657d2cd0f1480b30c')
+  assert.equal(snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'864d5f1684c43d489272a04cd4d06a3ce2de4c2715a17f9f3d67dcf660067e47')
 })
 
 function isPlants(value:unknown):value is Plant[]{
@@ -84,10 +85,42 @@ function isPlants(value:unknown):value is Plant[]{
     (p.length===6||typeof p[6]==='string'))
 }
 
-test('packed Helsinki flora fixture matches the original JS through all LODs',{skip:!process.env.FLORA_TILE},()=>{
+test('packed Helsinki flora fixture through all LODs',{skip:!process.env.FLORA_TILE},()=>{
   assert.ok(process.env.FLORA_TILE)
   const tile:unknown=JSON.parse(gunzipSync(readFileSync(process.env.FLORA_TILE)).toString())
   assert.ok(tile&&typeof tile==='object'&&'i' in tile&&'k' in tile&&'plants' in tile&&isPlants(tile.plants))
   assert.deepEqual([tile.i,tile.k,tile.plants.length],[9,-10,536])
-  assert.equal(snapshot(tile.plants),'af7eca573c85cb20222f568f6e9c2eb704fff21f3eeb30b26bbd5c5370abac23')
+  assert.equal(snapshot(tile.plants),'211de4145d3afbeb92383b8cc7a83e9e333b8988c1dc07a6b2e83eee3339d439')
+})
+
+
+test('crown layers have distinct depth and the background stays a single quad',()=>{
+  const mid=distant(true),far=distant(false)
+  assert.equal(mid.attributes.position.count,12)
+  assert.equal(far.attributes.position.count,4)
+  const cells=new Set<number>()
+  for(const g of [mid,far]){
+    const {position,uv}=g.attributes
+    for(let i=0;i<position.count;i+=4){
+      const cell=(j:number)=>Math.floor(uv.getX(j)*2)+2*Math.floor(uv.getY(j)*2)
+      cells.add(cell(i))
+      for(let j=i;j<i+4;j++){
+        assert.equal(position.getZ(j),position.getZ(i))
+        assert.equal(cell(j),cell(i))
+      }
+    }
+  }
+  assert.equal(cells.size,4)
+  assert.deepEqual([0,4,8].map(i=>Math.sign(mid.attributes.position.getZ(i))),[1,0,-1])
+})
+
+test('woody plants keep their root and valid tapered branch indices',()=>{
+  for(let id=0;id<5;id++){
+    const g=geometry(model(id),id),p=g.attributes.position
+    assert.ok(g.index)
+    for(const i of g.index.array)assert.ok(i>=0&&i<p.count)
+    assert.equal(p.getY(0),0)
+    assert.ok(Math.abs(p.getX(0)+p.getX(8))<1e-6)
+    assert.ok(Math.abs(p.getZ(0)+p.getZ(8))<1e-6)
+  }
 })

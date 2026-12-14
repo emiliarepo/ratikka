@@ -125,3 +125,31 @@ test('roof cover and recovery are bounded and independent of simulation cadence'
   }
   assert.ok(Math.abs(run(15)-run(60))<1e-10)
 })
+
+test('clear High daylight separates sun and shade without bleaching open foliage',()=>{
+  sample(day)
+  const baseFill=fill.intensity,baseSun=sun.intensity
+  const materials=()=>[...u.wallGrain.value.toArray(),...u.canopyLight.value.toArray()]
+  const original=materials()
+  sample(day,post)
+  assert.ok(fill.intensity<baseFill&&sun.intensity>baseSun)
+  const {x,y,z}=u.canopyLight.value
+  assert.ok(y>x&&y>z)
+  const {x:floor,y:range}=u.wallGrain.value
+  assert.ok(range>original[1])
+  assert.ok(Math.abs(floor+range/2-(original[0]+original[1]/2))<1e-6)
+  const noonBlue=sun.color.b
+  for(const hour of [8.5,18.5]){
+    sample({...day,hour},post)
+    assert.ok(sun.color.b<noonBlue)
+  }
+  for(const time of [{...day,hour:21.51},{...day,hour:0},{...day,season:'winter'},
+    {...day,weather:'rain'},{...day,weather:'clouds'}] satisfies SkyTime[]){
+    sample(day,post)
+    sample(time,post)
+    assert.deepEqual(materials(),original)
+  }
+  sample(day,post)
+  sample(day)
+  assert.deepEqual(materials(),original)
+})
