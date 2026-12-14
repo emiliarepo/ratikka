@@ -1,0 +1,38 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {BufferAttribute, BufferGeometry, Group, Material, Mesh} from 'three'
+
+test('the station retains its lettering strokes, masonry, clock and glazing layers', async () => {
+  const module: unknown = await import(new URL('../web/landmarks/asema/index.js',import.meta.url).href)
+  assert.ok(module && typeof module==='object' && 'createAsema' in module)
+  assert.ok(typeof module.createAsema==='function')
+  const station: unknown = module.createAsema()
+  assert.ok(station && typeof station==='object' && 'group' in station && station.group instanceof Group)
+  assert.ok('update' in station && typeof station.update==='function')
+  assert.ok('dispose' in station && typeof station.dispose==='function')
+  station.update({hour:7.5,night:.42})
+
+  const actual=station.group.children.map(mesh=>{
+    assert.ok(mesh instanceof Mesh)
+    const geometry:unknown=mesh.geometry,material:unknown=mesh.material
+    assert.ok(geometry instanceof BufferGeometry && material instanceof Material)
+    const hash=createHash('sha256')
+    for(const [name,attr] of Object.entries(geometry.attributes).sort(([a],[b])=>a.localeCompare(b))){
+      assert.ok(attr instanceof BufferAttribute)
+      hash.update(JSON.stringify([name,attr.itemSize,attr.count,Array.from(attr.array)]))
+    }
+    hash.update(JSON.stringify(geometry.index?Array.from(geometry.index.array):null))
+    return [mesh.name,hash.digest('hex'),mesh.castShadow,mesh.receiveShadow,material.type]
+  })
+  // Each hash covers the existing original browser mesh at the same clock time.
+  assert.deepEqual(actual,[
+    ['Asema · viisarit','95f484125454c6ef359ebb7db20e26be2e1cc255d3a45affc023d7b81c0bfbdd',false,false,'MeshBasicMaterial'],
+    ['Asema · stone','5a6b9cfc1786e84874a593179b73d6eb060c34591bd571c2ae75ed0a84420c53',true,true,'MeshLambertMaterial'],
+    ['Asema · warm','043dddbc1f709a2cec020e62eee089f5a7d137f21f09b4937cd70454054d4418',false,false,'MeshLambertMaterial'],
+    ['Asema · opal','147f7a687f5e9f396280bfd1a46344c9315633a2aaabb472abd269faa733f582',false,false,'MeshLambertMaterial'],
+    ['Asema · dim','eef908a1934fc3054ef90d695ad637a9db2f12f2b73a4813d3f939678a4d2f31',false,false,'MeshLambertMaterial'],
+    ['Asema · cold','f6ecfb26c9e2ee8396e0a418e7b768bde925816e0218066f1dc088e15ab70f66',false,false,'MeshLambertMaterial'],
+  ])
+  station.dispose()
+})
