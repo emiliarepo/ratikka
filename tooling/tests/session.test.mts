@@ -4,6 +4,7 @@ import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {routesFrom} from '../web/core/route.js'
 import {dutyRoutes,DutyTable} from '../web/core/duties.js'
+import {Cab} from '../web/core/drive.js'
 import {Session,helsinkiTime,stopPoint} from '../web/core/session.js'
 import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
 import {fitBridges,section} from '../web/bridges/index.js'
@@ -14,8 +15,8 @@ test('Helsinki service weekday and DST do not depend on host time zone',()=>{
 })
 const folder=new URL('../web/city/',import.meta.url)
 if(existsSync(new URL('paths.rc',folder))){
-  const rc=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',folder))))
-  const model=JSON.parse(readFileSync(new URL('city.json',folder)))
+  const rc=(name: string)=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',folder))).toString())
+  const model=JSON.parse(readFileSync(new URL('city.json',folder),'utf8'))
   const data=rc('paths')
   data.bridges=fitBridges(data.bridges,data.routes)
   const routes=dutyRoutes(routesFrom(data),data.turns),table=new DutyTable(routes,rc('timetable'),data.turns)
@@ -33,7 +34,7 @@ if(existsSync(new URL('paths.rc',folder))){
         g.start({mode:'walk',key,index,time:44362})
         assert.equal(g.nearby(11)?.key,key,station)
         assert.equal(g.nearby(11)?.index,index,station)
-        const first=table.nextAt(route.stops[index].code,g.clock+10,1,key)[0]
+        const first=table.nextAt(route.stops[index].code!,g.clock+10,1,key)[0]
         assert.ok(first)
         assert.ok(g.wait(),station)
         assert.ok(g.board(),station)
@@ -58,6 +59,7 @@ if(existsSync(new URL('paths.rc',folder))){
         assert.equal(g2.mode,'drive')
         assert.equal(g2.train.s,g.train.s)
         assert.equal(g2.number,g.number)
+        assert(g2.train instanceof Cab)
         g2.train.toggleDoors()
         for(let i=0;i<8*30;i++)g2.advance(1/30,{power:.9})
         assert.ok(g2.train.speed>2,station)
@@ -81,7 +83,7 @@ if(existsSync(new URL('paths.rc',folder))){
           session.advance(dt)
           if(session.key!==key){
             assert.equal(session.key,data.turns[key].to)
-            assert.equal(session.route.stops[0].code,route.stops.at(-1).code)
+            assert.equal(session.route.stops[0].code,route.stops.at(-1)?.code)
             assert.equal(session.train.s,session.route.first)
             // Door motors start at the incoming arrival, after the handoff.
             for(let wait=0;wait<4&&session.train.doors<=.93;wait+=dt){

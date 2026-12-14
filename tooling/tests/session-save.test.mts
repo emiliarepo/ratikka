@@ -1,23 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Route} from '../web/core/route.js'
+import {Route,type Point} from '../web/core/route.js'
 import {Timetable} from '../web/core/service.js'
-import {Session,isSessionSave} from '../web/core/session.js'
+import {Session,isSessionSave,type JourneyGround} from '../web/core/session.js'
 
 const key='12-0',week='2026-12-07'
 const routes={[key]:new Route(key,{length:700,first:25,last:675,
-  points:Array.from({length:701},(_,x)=>[x,0,0]),speed:Array(701).fill(45),
-  stops:[25,375,675].map((s,i)=>({s,side:1,code:'H'+i}))})}
+  points:Array.from({length:701},(_,x): Point=>[x,0,0]),speed:Array(701).fill(45),
+  stops:[25,375,675].map((s,i)=>({s,side:1 as const,code:'H'+i}))})}
 const table=new Timetable(routes,{week,routes:{[key]:[
   {date:week,trip_id:'out',arrivals:[100,160,220],departures:[110,175,220]}
 ]}})
-const ground={
+const ground: Pick<JourneyGround,'spawn'|'surface'>={
   spawn:(x,z)=>({x,z,y:.27}),
   surface:()=>({y:.27,kind:'platform',blocked:false})
 }
-const game=()=>new Session(routes,table,ground)
-const json=value=>JSON.parse(JSON.stringify(value))
-function snapshot(g){
+const game=()=>new Session(routes,table,ground as JourneyGround)
+const json=(value: unknown): unknown=>JSON.parse(JSON.stringify(value))
+function snapshot(g: Session){
   const value=g.save()
   assert.ok(isSessionSave(value,routes))
   const copy=json(value)
@@ -45,20 +45,22 @@ test('legacy trip IDs still select the saved service, including a held car',()=>
   const g=game()
   g.start({mode:'ride',key,time:105})
   const save=snapshot(g)
+  assert(save.mode==='ride')
   const queue=[{id:save.rideId,local:105,offset:0,speed:0}]
   const old={...save,rideId:week+'/out',queue,time:130}
   assert.ok(isSessionSave(old,routes))
   g.start(old)
-  assert.equal(g.ride.uid,save.rideId)
+  assert.equal(g.ride?.uid,save.rideId)
   assert.equal(g.train.stop,0)
   assert.deepEqual(snapshot(g).queue,queue)
 })
 
 test('reject malformed journeys and unsafe nested cab or queue data before restore',()=>{
   const g=game()
-  const rejects=value=>assert.equal(isSessionSave(value,routes),false,JSON.stringify(value))
+  const rejects=(value: unknown)=>assert.equal(isSessionSave(value,routes),false,JSON.stringify(value))
   g.start({mode:'ride',key,time:105})
   const r=snapshot(g)
+  assert(r.mode==='ride')
   for(const bad of [null,[],{},false,1,'bad'])rejects(bad)
   for(const patch of [{v:2},{key:'constructor'},{mode:'menu'},{view:'walk'},{time:1e100},
     {s:NaN},{number:null},{meters:'0'},{seat:68},{seat:1.5},{displaced:{}},{offset:null},
@@ -66,8 +68,10 @@ test('reject malformed journeys and unsafe nested cab or queue data before resto
     {queue:[{id:r.rideId,offset:0,local:0,speed:0,staged:1}]},{queue:[{id:r.rideId}]}])rejects({...r,...patch})
   assert.ok(g.takeOver())
   const d=snapshot(g)
+  assert(d.mode==='drive')
   assert.ok(g.alight())
   const w=snapshot(g)
+  assert(w.mode==='walk')
   rejects({...w,point:{...w.point,y:null}})
   rejects({...w,parked:{...w.parked,key:'__proto__'}})
   rejects({...w,manual:d.manual})
