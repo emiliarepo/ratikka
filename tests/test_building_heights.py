@@ -1,0 +1,78 @@
+from collections import Counter, defaultdict
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from shapely import box
+
+from compiler import layout
+from compiler.building_heights import building_height, estimates
+from compiler.geo import Feature, Layer
+from compiler.objects import Buildings
+
+
+def house(i, x=200, **props):
+    p = dict(tyyppi='Asuinrakennus', year=1980, floors=1, mesh_count=0)
+    p.update(props)
+    return Feature(str(i), box(x, 0, x+20, 10), p)
+
+
+def measured(heights, x=800, **props):
+    return [house(i, x+i*21, height_m=h, mesh_count=12, **props)
+            for i, h in enumerate(heights)]
+
+
+def test_loader_changes_only_the_extrusion_top(monkeypatch):
+    f = house('home')
+    rows = [f, *measured([6, 6, 6.5, 7, 8])]
+    monkeypatch.setattr(layout, 'registry', lambda name: rows)
+    city = SimpleNamespace(tracks=Layer([]), platforms=Layer([]), counts=Counter(),
+                           land=SimpleNamespace(height=lambda coords: np.full(len(coords), 11.)))
+    layer = layout.City.collect_buildings(city)
+    model = Buildings.__new__(Buildings)
+    model.city = city
+    model.colour = {}
+    model.by_tile = defaultdict(list)
+    model.skyline = defaultdict(list)
+    model.add(layer.by_id['home'], None)
+    item, = model.by_tile[1, 0]
+    assert (item['kind'], item['base'], item['top']) == ('small', 11., 17.5)
+    assert model.skyline[1, 0][0][1] == 17.5
+    assert [b.get('high') for b in rows[1:]] == [6, 6, 6.5, 7, 8]
+
+
+@pytest.mark.parametrize('props', [
+    dict(tyyppi='Varastorakennus'), dict(year=1940), dict(floors=2),
+    dict(floors=True), dict(year='1980'), dict(mesh_count=1), dict(trimmed=True),
+    dict(roof_z=11), dict(base_z=4), dict(height_m=5), dict(height_m=float('nan')),
+    dict(height_m='4'), dict(ratu=324), dict(ratu=285), dict(mesh_count=None),
+])
+def test_ineligible_targets_keep_fallback_or_survey(props):
+    assert not estimates([house('home', **props), *measured([6]*5)])
+
+
+def test_sparse_distant_and_inconsistent_peers():
+    home = house('home')
+    assert not estimates([home, *measured([6, 6, 6, 6, 100])])
+    assert not estimates([home, *measured([6]*5, x=2000)])
+    assert not estimates([home, *measured([3, 3, 5, 8, 8])])
+    assert building_height(house('bad', floors=-2, height_m='bad')) == 7
+
+
+def test_holdout_excludes_entire_block_and_caps_large_corrections():
+    rows = measured([4]*6, x=100)
+    assert not estimates(rows, holdout=True)
+    extra = measured([8]*5, x=900)
+    for f in extra:
+        f.id = 'other'+f.id
+    assert estimates(rows+extra, holdout=True)['0'] == pytest.approx(7.73)
+    assert estimates(reversed(rows+extra), holdout=True) == estimates(rows+extra, holdout=True)
+
+
+def test_only_single_storey_garages_and_homes_use_the_estimate():
+    for use, floors, height, enabled in [('Autotalli', 1, 4, True), ('Autotalli', 2, 7, False),
+                                         ('Talousrakennus', 1, 4, False), ('Varastorakennus', 1, 4, False)]:
+        props = dict(tyyppi=use, floors=floors)
+        rows = [house('target', **props), *measured([height]*5, **props)]
+        assert estimates(rows) == ({'target': height} if enabled else {})
+    assert building_height(house('bad', floors=1000)) == 7

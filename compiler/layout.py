@@ -10,6 +10,7 @@ from shapely.ops import substring
 
 from .geo import (BOUND, CACHE, T, Feature, Layer, area_only, digest, osm, parts,
                   points_at, read, registry, xz)
+from .building_heights import building_height, estimates
 from .rail import SETTING
 from .terrain import Land
 
@@ -192,21 +193,6 @@ def platform_geometry(land,ways,tracks):
     return Layer(spans)
 
 
-def building_height(feature):
-    floors = feature.get('floors') or 0
-    kind = feature.get('tyyppi')
-    height = feature.get('height_m')
-    if height and 1.5<height<230:
-        return float(height)
-    if floors:
-        return 1.65 + min(45,floors)*(3.58 if (feature.get('year') or 1980)<1945 else 3.08)
-    if kind in ('Asuinrakennus','Asuin- ja liikerakennus'):
-        return 15.8 if feature.g.area>300 else 7.
-    if feature.g.area > 650:
-        return 11.
-    return 3.8 if feature.g.area<120 else 6.35
-
-
 def bridge_poly(br):
     p = np.array(br['points'])
     n = np.column_stack((-p[:,4],p[:,3]))
@@ -320,8 +306,12 @@ class City:
                 if f.g.area-cut.area > 1e-5:
                     self.issue(f,'trimmed',reason)
                     f = Feature(f.id,cut,{**f.p,'mesh_count':0,'trimmed':True})
-            f.p['high'] = building_height(f)
             keep.append(f)
+        inferred = estimates(keep)
+        for f in keep:
+            f.p['high'] = building_height(f)
+            if f.id in inferred:
+                f.p['extrusion_height'] = inferred[f.id]
         return Layer(keep)
 
     def side_tracks(self):
