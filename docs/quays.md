@@ -63,6 +63,8 @@ PY
 ```
 
 In a QA page with the Three.js import map, run
+[The checked QA module](../src/quays/test.ts) emits to the same browser path:
+
 `(await import('./quays/test.js')).checkQuays(Object.values(data))`
 where data maps RC keys to quay rows. This checks finite attributes,
 indices, mesh counts, empty inputs and geometry disposal. Triangle totals

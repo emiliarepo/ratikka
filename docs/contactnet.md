@@ -24,7 +24,7 @@ CONTACT_RC=fixture.rc .venv/bin/python -m pytest -qs tests/test_contactnet.py te
 
 The last command uses software WebGL 2 and the actual contact meshes. The 960 × 540 camera looks from 13-0 at 195 m, lateral −8 m, height +8 m toward 230 m, height +4 m, vertical field 54°. Both wires follow the bend with one row of supports on each side. Fine messenger lines break into dots in the distance. The blue centrelines are guides. Ground, vehicles and buildings are absent.
 
-After a complete city bake run `python -m pytest -qs tests/test_contact.py tests/test_contactnet.py` from the integration checkout without CONTACT_RC. This rechecks the placement against the current source inventory, the finished tiles and optional directed traffic including connectors. The Node sweep accepts a separate file with `node web/contact/test.js path/to/paths.rc`. The standalone contact refresh uses the local compiler's default source loaders. Ensure these include the northern coverage before refreshing a combined bake.
+After a complete city bake run `python -m pytest -qs tests/test_contact.py tests/test_contactnet.py` from the integration checkout without CONTACT_RC. This rechecks the placement against the current source inventory, the finished tiles and optional directed traffic including connectors. The [checked Node sweep](../tooling/web/contact/test.ts) emits to its existing path and accepts a separate file with `node web/contact/test.js path/to/paths.rc`. The standalone contact refresh uses the local compiler's default source loaders. Ensure these include the northern coverage before refreshing a combined bake.
 
 ## Scratch measurements
 
