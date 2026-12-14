@@ -6,6 +6,7 @@ import {hydrate} from '../web/core/spatial.js'
 import {Color,Mesh} from 'three'
 import {readSceneData} from '../web/view/scene-data.js'
 import {buildingKit,makeHorizon} from '../web/view/buildings.js'
+import {replacements} from '../web/landmarks/replacements.js'
 import {openingData} from '../web/solid/openings.js'
 
 if(process.argv[2]==='cost'){
@@ -15,7 +16,7 @@ if(process.argv[2]==='cost'){
   }
   const {horizon}=readSceneData(file('city.json'),file('paths.rc'),file('horizon.rc'),file('traffic.rc'),file('walkers.rc'))
   const sky=makeHorizon({skyline:horizon.skyline},{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},
-    {makeTile(){throw Error('No trees in this audit')}},true)
+    {makeTile(){throw Error('No trees in this audit')}},true,replacements)
   sky.update(-50,-169,new Set(),1450,true)
   let fields=0,textures=0
   for(const mesh of sky.root.children){
@@ -29,7 +30,8 @@ if(process.argv[2]==='cost'){
   process.exit(0)
 }
 
-const kit=buildingKit({})
+const kit=buildingKit({},replacements)
+kit.fronts=JSON.parse(readFileSync(new URL('../web/city/fronts.json',import.meta.url),'utf8'))
 const keys=process.argv.slice(2)
 for(const key of keys.length?keys:['-1_-1','0_-1','0_-2','1_-3','2_-5','8_-6','21_0','22_0','29_-4']){
   const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL('../web/city/tiles/'+key+'.rc',import.meta.url))).toString()))

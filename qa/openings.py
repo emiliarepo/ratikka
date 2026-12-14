@@ -19,12 +19,21 @@ VIEWS = {
     'hakaniemi': ([427,8,-928],[428,15,-964],48),
 }
 
+def run_audit(keys):
+    from subprocess import PIPE, Popen
+    with Popen(['node','qa/openings.mjs',*keys],cwd=ROOT,stdout=PIPE) as process:
+        yield from process.stdout
+        if process.wait():
+            raise RuntimeError('Building mesh extraction failed')
+
+
 def audit(keys):
     import json
     from collections import Counter
-    from subprocess import check_output
     import shapely as sh
-    if keys==['routes']:
+    if keys==['all']:
+        keys=sorted(json.loads((ROOT/'web/city/city.json').read_text())['cells'])
+    elif keys==['routes']:
         import gzip
         city=ROOT/'web/city'
         with gzip.open(city/'paths.rc') as f:
@@ -34,7 +43,7 @@ def audit(keys):
         keys=sorted(crossed.intersection(json.loads((city/'city.json').read_text())['cells']))
         print('packed',len(keys),'outside manifest',sorted(crossed.difference(keys)))
     totals = Counter()
-    for line in check_output(['node','qa/openings.mjs',*keys],cwd=ROOT).splitlines():
+    for line in run_audit(keys):
         row=json.loads(line)
         count=Counter(tiles=1,vertices=row['vertices'],bytes=row['bytes'],cut=0)
         for p in row['planes']:

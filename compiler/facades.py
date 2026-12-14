@@ -21,7 +21,7 @@ REPLACED = {'b740432','b743682','b740965','b740069','b743320','b792319',
 RENDER_EXCLUDED = REPLACED | {'b765817','b766658','b744793','b740267','b739700',
                               'b741324','b831827','b794282','b794284','b739664',
                               'b739694','b739782','b881427','b739621','b740009',
-                              'b739940','b881279','b881280'}
+                              'b739940','b881279','b881280','b740067'}
 for group in read(ROOT/'compiler/overrides/arcades.json').values():
     RENDER_EXCLUDED.update(group)
 
