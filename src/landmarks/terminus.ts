@@ -1,3 +1,6 @@
+import type {Group} from 'three'
+import type {Deck} from '../core/spatial.js'
+import type {YardData} from './yard/data.js'
 import {centralStation,withinYard,withinTerminal} from '../view/central.js'
 import {createAsema} from './asema/index.js'
 import {createTeatteri} from './teatteri/index.js'
@@ -11,21 +14,38 @@ import {createRaide} from '../raide/index.js'
 import {createTrain} from '../lahijuna/index.js'
 
 const c=Math.cos(.052),s=Math.sin(.052)
-const services=[
+interface RailPad {
+  track: number
+  side: number
+  x: number
+  y: number
+  z: number
+  yaw: number
+  ref: string
+  bufferZ: number
+  platformX: number
+}
+export interface TerminusData extends YardData {
+  pads: readonly RailPad[]
+}
+type StationFrame = Parameters<ReturnType<typeof centralStation>['update']>[0]
+type StationPoint = Parameters<ReturnType<typeof centralStation>['update']>[1]
+type Model = Parameters<typeof centralStation>[1][number]
+const services: [track: number,line: string,destination: string,number: number][]=[
   [2,'K','Kerava',60],[5,'I','Lentoasema',36],[7,'R','Riihimäki',59],
   [10,'P','Lentoasema',79],[13,'E','Kauklahti',11],[15,'U','Kirkkonummi',51],[18,'A','Leppävaara',63]
 ]
-export function createTerminus(data,quality,mobile=false){
+export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false): ReturnType<typeof centralStation>{
   const front=createEliel(data?.supports||[])
   return centralStation(mobile,[createAsema(),createTeatteri(),front],
     group=>createPlatforms(group,data,quality,front))
 }
 
-function createPlatforms(group,data,quality,front){
+function createPlatforms(group: Group,data: TerminusData | null | undefined,quality: number,front: ReturnType<typeof createEliel>){
   const yard=data?createYard(data):null,roof=createLaiturikatos()
-  const bus=createBussikatos(),stock=[]
-  const models=[bus,roof]
-  if(yard){
+  const bus=createBussikatos(),stock: {sm5: ReturnType<typeof createTrain>; pad: RailPad}[]=[]
+  const models: Model[]=[bus,roof]
+  if(data&&yard){
     models.push(yard)
     for(const [index,line,destination,number] of services){
       const pad=data.pads[index-1],sm5=createTrain({line,destination,number,detail:quality>0?1:0})
@@ -36,19 +56,19 @@ function createPlatforms(group,data,quality,front){
     }
   }
   for(const item of models){item.group.visible=false;group.add(item.group)}
-  const wires=yard?traction(yard.group,data):null
-  const boards=yard?createRaide(data,stock):null
-  if(boards)yard.group.add(boards.group)
+  const wires=data&&yard?traction(yard.group,data):null
+  const boards=data&&yard?createRaide(data,stock):null
+  if(boards&&yard)yard.group.add(boards.group)
   const posts=[...roof.columns,...wires?.bases||[],...boards?.posts||[]]
   const travellers=yard?createTravellers({stock,surface,blocks},data):null
   if(travellers){travellers.group.visible=false;group.add(travellers.group)}
-  function update(ctx,p){
+  function update(ctx: StationFrame,p: StationPoint){
     const dist=Math.hypot(p.x+270,p.z+226)
     bus.group.visible=dist<850
     if(bus.group.visible)bus.update(ctx)
     roof.group.visible=dist<1250
     if(roof.group.visible)roof.update(ctx)
-    if(yard){
+    if(yard&&wires&&boards&&travellers){
       yard.group.visible=dist<1040
       wires.mesh.visible=dist<620
       boards.group.visible=dist<620
@@ -60,10 +80,10 @@ function createPlatforms(group,data,quality,front){
       }
     }
   }
-  function surface(x,z,y){
-    if(!yard||!withinYard(x,z))return null
+  function surface(x: number,z: number,y?: number): Deck | null{
+    if(!data||!yard||!withinYard(x,z))return null
     const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c
-    const q=yard.surface(x,z,y)
+    const q: Deck | null=yard.surface(x,z,y)
     if(!q||q.blocked)return q
     q.object=data
     // Leave the walker radius in front of the projecting station wings.
@@ -83,7 +103,7 @@ function createPlatforms(group,data,quality,front){
     }
     return q
   }
-  function blocks(x,z){
+  function blocks(x: number,z: number){
     if(!withinTerminal(x,z))return false
     return bus.blocks(x,z)||front.blocks((x+200)*c-(z+100)*s,(x+200)*s+(z+100)*c)
   }
