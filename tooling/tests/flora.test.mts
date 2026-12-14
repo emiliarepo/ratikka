@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,InstancedMesh,MeshDepthMaterial,MeshLambertMaterial} from 'three'
+import {distant,geometry,model} from '../web/flora/trees.js'
 import {createFlora,type Plant} from '../web/flora/index.js'
 
 function snapshot(plants:readonly Plant[]){
@@ -75,7 +76,7 @@ function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry, materials and depth at every LOD',()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'6dc2cf27299d41d626b33c016de87c6a2964a3643263ba97dd9ad18031bbba93')
+  assert.equal(snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'864d5f1684c43d489272a04cd4d06a3ce2de4c2715a17f9f3d67dcf660067e47')
 })
 
 function isPlants(value:unknown):value is Plant[]{
@@ -89,5 +90,37 @@ test('packed Helsinki flora fixture through all LODs',{skip:!process.env.FLORA_T
   const tile:unknown=JSON.parse(gunzipSync(readFileSync(process.env.FLORA_TILE)).toString())
   assert.ok(tile&&typeof tile==='object'&&'i' in tile&&'k' in tile&&'plants' in tile&&isPlants(tile.plants))
   assert.deepEqual([tile.i,tile.k,tile.plants.length],[9,-10,536])
-  assert.equal(snapshot(tile.plants),'acf4a5bc3bc251db193917c61e2a76c30d162363a913fe006b634f7ec5d58742')
+  assert.equal(snapshot(tile.plants),'211de4145d3afbeb92383b8cc7a83e9e333b8988c1dc07a6b2e83eee3339d439')
+})
+
+
+test('crown layers have distinct depth and the background stays a single quad',()=>{
+  const mid=distant(true),far=distant(false)
+  assert.equal(mid.attributes.position.count,12)
+  assert.equal(far.attributes.position.count,4)
+  const cells=new Set<number>()
+  for(const g of [mid,far]){
+    const {position,uv}=g.attributes
+    for(let i=0;i<position.count;i+=4){
+      const cell=(j:number)=>Math.floor(uv.getX(j)*2)+2*Math.floor(uv.getY(j)*2)
+      cells.add(cell(i))
+      for(let j=i;j<i+4;j++){
+        assert.equal(position.getZ(j),position.getZ(i))
+        assert.equal(cell(j),cell(i))
+      }
+    }
+  }
+  assert.equal(cells.size,4)
+  assert.deepEqual([0,4,8].map(i=>Math.sign(mid.attributes.position.getZ(i))),[1,0,-1])
+})
+
+test('woody plants keep their root and valid tapered branch indices',()=>{
+  for(let id=0;id<5;id++){
+    const g=geometry(model(id),id),p=g.attributes.position
+    assert.ok(g.index)
+    for(const i of g.index.array)assert.ok(i>=0&&i<p.count)
+    assert.equal(p.getY(0),0)
+    assert.ok(Math.abs(p.getX(0)+p.getX(8))<1e-6)
+    assert.ok(Math.abs(p.getZ(0)+p.getZ(8))<1e-6)
+  }
 })

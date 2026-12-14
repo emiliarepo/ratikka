@@ -38,9 +38,15 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
           vec3 right = normalize(vec3(viewMatrix[0].x,0.,viewMatrix[2].x));
           transformed.xz = right.xz * (transformed.x + transformed.z);
         `:''}
+        ${level===1?`
+          // A tree's bearing depends on eye position only. Panning inside
+          // the tram must not spin the crown or move its foot.
+          vec2 eye = cameraPosition.xz - origin.xz;
+          vec2 front = eye * inversesqrt(max(.0001,dot(eye,eye)));
+          transformed.xz = vec2(front.y,-front.x)*transformed.x + front*transformed.z;
+        `:''}
         ${level?`
-          // A rounded front across the two crossed planes or the far sprite.
-          // Project in view space so both planes agree along their join.
+          // Project all slices onto one rounded envelope.
           vec3 offset = mat3(modelViewMatrix) * (mat3(instanceMatrix) * transformed);
           float height = length(instanceMatrix[1].xyz);
           vNormal = vec3(offset.xy/height - .44*viewMatrix[1].xy, .32);
@@ -123,8 +129,8 @@ export function createFlora() {
         // Consume the same samples at every level to preserve tree colour.
         const d=w*(.86+r()*.28)
         const angle=r()*Math.PI*2
-        const a=level===2?0:angle
-        matrix.makeRotationY(a).scale(scale.set(w,h,d)).setPosition(x,y,z)
+        const a=level?0:angle
+        matrix.makeRotationY(a).scale(scale.set(w,h,level?w:d)).setPosition(x,y,z)
         mesh.setMatrixAt(i,matrix)
         const light=.87+r()*.28
         tint.setRGB(light*(.86+r()*.41)+(level?id*2:0),light,light*(.92+r()*.33))
