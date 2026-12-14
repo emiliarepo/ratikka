@@ -196,9 +196,9 @@ function delay(run: Run,seconds: number){
 }
 
 // Reserve a shared berth once per visit. A paired arrival and departure
-// occupy one slot. Absorb long layovers on the approach, including the Nihti
-// loop. Keep the public schedule immutable when a following car has to wait.
-function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>){
+// occupy one slot. Stage long layovers on the approach only where other
+// services need the platform, including the Nihti loop.
+function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>,visits: Map<string,number>){
   const events: {run:DutyRun,i:number,at:number,code:string,next?:DutyRun}[]=[]
   const clear=new Map<string,number>(),queue=new Map<string,number[]>(),approach=new Map<string,number>()
   // Only release a visit once its incoming departure is final, including
@@ -208,7 +208,11 @@ function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>){
     const next=i===run.arrive.length-1?run.next:undefined
     let at=run.arrive[i]
     if(i)at=Math.max(at,run.depart[i-1]+table.charts[run.key].legs[i-1].minimum)
-    if(next&&shared.has(code))at=Math.max(at,next.start-40)
+    // At Olympia the only two visits are the arrival and the same car's
+    // outbound start. Keep its scheduled approach and wait with doors open.
+    // The clear time below still protects against the previous vehicle.
+    if(next&&shared.has(code)&&(visits.get(code)!==2||table.routes[next.key].stops[0].code!==code))
+      at=Math.max(at,next.start-40)
     // Cars enter each loop in departure order from its single upstream berth.
     if(i===run.arrive.length-1&&shared.has(code)){
       at=Math.max(at,(approach.get(code)??0)+1)
@@ -257,9 +261,10 @@ export class DutyTable extends Timetable{
     }
     checkTurns(turns)
     this.turns=turns
-    const lines=new Map<string,string|undefined>(),shared=new Set<string>()
+    const lines=new Map<string,string|undefined>(),shared=new Set<string>(),visits=new Map<string,number>()
     for(const route of Object.values(routes))for(const {code} of route.stops){
       if(!code)continue
+      visits.set(code,(visits.get(code)??0)+1)
       if(lines.has(code)&&lines.get(code)!==route.line)shared.add(code)
       lines.set(code,route.line)
     }
@@ -301,7 +306,7 @@ export class DutyTable extends Timetable{
           run.depart[last]=run.next.start
         }else run.depart[last]=arrival+38
       }
-      if(shared.size)reservePlatforms(this,runs,shared)
+      if(shared.size)reservePlatforms(this,runs,shared,visits)
       assignRestaurants(runs,routes)
     }
   }

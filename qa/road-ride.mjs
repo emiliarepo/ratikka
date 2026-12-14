@@ -1,5 +1,5 @@
 // Ride the planner's 17:32 booking with the real duty and road clocks.
-// node qa/road-ride.mjs [city directory] [13-0|13-1|3-1] [10|15|60] [--full]
+// node qa/road-ride.mjs [city directory] [13-0|13-1|3-1|2-1] [10|15|60] [--full]
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -30,14 +30,17 @@ const surface=(x,z,y)=>{
 }
 const sizes={bus:[6,1.28],car:[2.4,.97],cycle:[1,.38]}
 function ride(key,hz){
-  assert.ok(['13-0','13-1','3-1'].includes(key)&&[10,15,60].includes(hz))
+  assert.ok(['13-0','13-1','3-1','2-1'].includes(key)&&[10,15,60].includes(hz))
   const game=new Session(routes,table,ground)
   game.roads=createTraffic(roads,{surface},routes)
   // From Kuusitie, keep the full approach to Karhupuisto. Starting at the
   // park itself would seed a fresh fleet without the preceding queues.
   const route=routes[key]
   const index=!full&&key==='13-1'?route.stops.findIndex(s=>s.code==='H0860'):0
-  const last=full?route.serviceCount-1:key==='3-1'?route.stops.findIndex(s=>s.code==='H0254'):index+2
+  const destination=key==='2-1'?'H0432':key==='3-1'?'H0254':null
+  const from=key==='2-1'?route.stops.find(s=>s.code==='H0430').s:Infinity
+  const to=key==='2-1'?route.stops.find(s=>s.code==='H0432').s:Infinity
+  const last=full?route.serviceCount-1:destination?route.stops.findIndex(s=>s.code===destination):index+2
   assert.ok(index>=0&&last>index&&last<route.serviceCount)
   game.start({mode:'ride',key,index,time:17*3600+32*60})
   const uid=game.controlled,run=game.ride.run,seen=new Set()
@@ -51,7 +54,8 @@ function ride(key,hz){
     const chart=game.separation.held.get(uid)?.local??game.clock-game.ride.offset
     held=!frames||chart>local+1e-8?0:held+1/hz
     longest=Math.max(longest,held)
-    assert.ok(held<45&&game.clock<deadline,here+' duty stalled at '+chart.toFixed(2))
+    const havis=game.route.key===key&&t.s>from&&t.s<to
+    assert.ok(held<(havis?15:45)&&game.clock<deadline,here+' duty stalled at '+chart.toFixed(2))
     local=chart
     // Check both the road planner's reserved envelope and the Valmet's
     // actual cab and tail swing on lines with short platforms.

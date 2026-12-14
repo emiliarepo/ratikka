@@ -18,6 +18,8 @@ export function showers(scene:T.Scene,sky?:Sky){
   const mat=new T.ShaderMaterial({
     uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,
     vertexShader:`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
       attribute vec4 seed;
       uniform float tm,flakes,roof,high,cover;
       varying float alpha;
@@ -47,14 +49,17 @@ export function showers(scene:T.Scene,sky?:Sky){
         }
         alpha*=1.-high*smoothstep(.01,.92,cover);
         gl_Position=projectionMatrix*mv;
+        #include <logdepthbuf_vertex>
         uv0=vec2(position.x,position.y-.5);
       }
     `,
     fragmentShader:`
+      #include <logdepthbuf_pars_fragment>
       uniform float night,flakes,high;
       varying float alpha;
       varying vec2 uv0;
       void main(){
+        #include <logdepthbuf_fragment>
         float v=alpha*(1.-smoothstep(.15,.55,length(uv0)))*mix(.44,.9,flakes);
         vec3 tint=mix(vec3(.81,.88,.95),vec3(.46,.61,.8),night);
         if(high>.0&&flakes<.5){

@@ -30,7 +30,7 @@ export const titleStart=4306
 export async function makeStage(canvas,settings,progress){
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
-  const display=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+  const display=new T.WebGLRenderer({canvas,antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance',alpha:false})
   display.info.autoReset=false
   display.toneMapping=T.NeutralToneMapping
   display.shadowMap.enabled=true

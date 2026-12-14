@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {viewDepth} from './shaders.js'
 import type {Weather} from '../view/weather.js'
 
 export interface LightTime {night:number,weather:Weather}
@@ -42,17 +43,16 @@ const vertexShader=`
     vec2 b=clamp((p+h)/frustum.xy-frustum.zw,-1.,1.);
     gl_Position=vec4(mix(a,b,position.xy),0.,1.);
   }`
-const fragmentShader=`
+const fragmentShader=viewDepth+`
   varying vec4 source, emission;
-  uniform sampler2D image, depthMap;
-  uniform vec2 pixel, clipRange;
+  uniform sampler2D image;
+  uniform vec2 pixel;
   uniform vec4 frustum;
   uniform vec3 up;
   uniform float wet,high;
   void main(){
     vec2 uv=gl_FragCoord.xy*pixel;
-    float depth=texture2D(depthMap,uv).r;
-    float z=clipRange.x/mix(1.,clipRange.x/clipRange.y,depth);
+    float z=distanceAt(uv);
     vec3 p=vec3((2.*uv-1.+frustum.zw)*frustum.xy,-1.)*z;
     vec3 delta=source.xyz-p;
     vec3 normal=normalize(cross(dFdx(p),dFdy(p)));

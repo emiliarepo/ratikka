@@ -138,3 +138,10 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 - [Four line 4 and 10 crossings](nelonen.md) carry mapped pavement and cycling surfaces. The Paciuksenkatu passage is dry, and the Tilkanvierto road, lanes and footways run beneath both the tram bridge and senior housing link.
 - [Line 9](ysi.md) stays on the raised square at Ilmalantori. Its two brick water towers, walkable stairs and platform guard replace the generic appearance of the works and the exposed drop at H0622.
 - Rebuilt 2,171 cells and the traffic, pedestrian, service and map data. Verified 16,987 trips, 16,303 handoffs and 590 platform visits at 15 and 60 Hz. The network audit retains 21 existing turn, yaw and articulation flags across lines 5T, 7, 8 and 9. The two line 9 peak vertical gaps fell from 121 to 72 mm and 118 to 94 mm. Remaining concerns include narrow kerb seams and angular banks behind the square.
+
+## 14 December · Olympia dwell, Havis Amanda and building stability
+
+- Restored [the final approaches of lines 2 and 3](kierros.md#through-service-in-the-expanded-city--14-december) and moved recovery time to the platform. Checked 16,987 trips, 16,303 handoffs, 590 boarding visits and 155 focused tests.
+- Protected the articulated swing at tight bends before cars enter. Both full 17:32 passenger replays from Messukeskus (15 and 60 Hz) reached Olympiaterminaali without a road hold, contact or nearby vehicle loss across 624,836 observations. The line 3 control through Karhupuisto also cleared at 15 Hz.
+- Improved [building depth precision](solid.md#depth-precision-in-the-live-city--14-december). Checked seven moving views and the live renderer on all quality tiers, including rain and snow. Physical iPhone performance remains open.
+- Added modest custom landmarks, automatic loop and depot runs, and the low-floor city Artic to the [roadmap](roadmap.md).
