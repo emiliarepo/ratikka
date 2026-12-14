@@ -3,10 +3,15 @@
 import {readFileSync} from 'node:fs'
 import {fitBridges} from '../web/bridges/fit.js'
 import {stations,profile} from '../web/bridges/profile.js'
-const {bridges,routes}=JSON.parse(readFileSync(0,'utf8'))
-const exact=n=>Math.round(n*1e6)/1e6
+import type {DeckProfile} from '../web/bridges/profile.js'
+
+type Span = DeckProfile & {name?: string; s0: number; s1: number; r0: number; r1: number}
+type SectionRequest = {bridges: Span[]; routes: Parameters<typeof fitBridges<Span>>[1]}
+type Bands = NonNullable<DeckProfile['surface']>['bands']
+const {bridges,routes}: SectionRequest=JSON.parse(readFileSync(0,'utf8'))
+const exact=(n: number)=>Math.round(n*1e6)/1e6
 const surfaces=fitBridges(bridges,routes).map(b=>{
-  let bands
+  let bands: Bands|undefined
   const rows=stations(b).map(s=>{
     const {strips}=profile(b,s)
     if(!bands)bands=strips.map(({kind,color,map})=>[kind,color,map])
