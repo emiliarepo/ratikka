@@ -26,7 +26,6 @@ function stairs(f:Frame){
 }
 
 function retaining(f:Frame,w:number,top:number){
-  f.box(0,(top+6.92)/2,-.69,w,top-7.08,1.37,0x8e8073)
   const n=Math.ceil(w/2.29)
   for(let j=0;j<(top-8)/.71;j++){
     const y=top-.49-j*.71
@@ -91,7 +90,11 @@ export function terrace(f:Frame){
     const w=inner-31.7
     f.box(s*(31.7+w/2),10.75,(z+38.5)/2,w,6.12,z-38.5,0xa99f95)
     retaining(f.at(s*(31.7+w/2),z),w,14.18)
-    retaining(f.at(s*(31.7+w/2),39.95),w,17.36)
+    // Only the upper run stands free. The lower courses already have a
+    // solid plinth behind them, including the returns beside the steps.
+    const upper=f.at(s*(31.7+w/2),39.95)
+    upper.box(0,12.14,-.69,w,10.28,1.37,0x8e8073)
+    retaining(upper,w,17.36)
     f.box(s*(31.7+w/2),13.97,(z+38)/2,w,.41,z-40,0xb8afa3)
     const side=f.at(s*30.52,0)
     for(let j=0;j<4;j++){
