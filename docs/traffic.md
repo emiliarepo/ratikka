@@ -1,4 +1,4 @@
-# Line 12 street traffic
+# Street traffic
 
 ## Build and inspect
 
@@ -88,13 +88,22 @@ the route. The moving IDs can differ from the starting set. The original
 flat quota failed at 49 on 12-0 despite 75 in the frozen scan. Retain the
 position, contact and persistence assertions independently of density.
 
-The change does not clear line 11 for release. At 10 Hz with a constant
-speed tram, the loop queue disappeared at 4, 8 and 12 m/s. A fast tram
-can still catch a leader on shared lanes (11-0 s240–403, 11-1 s9245),
-and the opposing bus at the departure turn can foul the articulated nose
-near 11-0 s85. Inspect Hopealaakso around 11-1 s8661 and 11-0 s821 at
-4 m/s. The straight 34 m footprint and five articulated sections disagree
-on bends. The two line 12 approaches showed no hits in these sweeps.
-Road actors already on shared track need tram following distance as well
-as entry priority. An unconditional constant-speed tram cannot follow a
-slower leader safely. No signals, tram controls or visibility rules changed.
+## Passing a road vehicle on shared track
+
+At 10 Hz an unbraked tram could catch slower traffic on 11-0 at 240–403 m
+and on 11-1 at 9,245 m. An opposing bus could also foul the nose near the
+85 m turn. Repeat the checks at Hopealaakso around 11-1 at 8,661 m and 11-0
+at 821 m at 4, 8 and 12 m/s. Keep the 34 m straight envelope and the five
+articulated sections in the checks. They differ on bends.
+
+The road planner samples the route every half metre. Drivers reaching a
+conflict yield before entering. A car already on shared track can leave
+while the tram follows at a safe distance. A stopped car can delay a
+departure. The controls and scheduled drivers use the same physical
+clearance. The camera and visible vehicle count play no role in the decision.
+The longer Artic envelope can lead to conservative braking with the Valmet.
+
+Build the TypeScript modules and run `node --test tests/road-clearance.test.mjs`.
+The longer traffic replay for every line runs with `node sources/traffic/test.mjs web`
+after a city rebuild. Check contact frames, stopped time, disappearing actors
+and the fraction of traffic encountered along the route independently.

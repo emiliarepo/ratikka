@@ -1,6 +1,6 @@
 # Valmet MLNRV II
 
-Choose line 13 in Drive or Ride along, then choose the Valmet next to the Artic. Fleet number selection is available to drivers. Both modes accept `stock: 'valmet'` and an integer fleet number from 71 to 112. A missing or incompatible number selects 109. The X54 remains the default. The planner remembers the last number for each model and only offers compatible cars.
+Choose line 11 or 13 in Drive or Ride along, then choose the Valmet next to the Artic. Fleet number selection is available to drivers. Both modes accept `stock: 'valmet'` and an integer fleet number from 71 to 112. A missing or incompatible number selects 109. The X54 remains the default. The planner remembers the last number for each model and only offers compatible cars.
 
 ## Operating the tram
 

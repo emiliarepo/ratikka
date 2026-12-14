@@ -1,3 +1,6 @@
+import {createClearance} from './clearance.js'
+import {bodySections} from '../core/duties.js'
+import {lengths} from '../interior/layout.js'
 // Persistent directed traffic. No Three.js, DOM, tile ownership or wall clock.
 const step=.1, cell=40
 const bin=(x,z)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
@@ -108,7 +111,7 @@ function neighbours(grid,a){
   }
   return near
 }
-function spawn(data,routes,trams){
+function spawn(data,routes,trams,clearance){
   const actors=[],grid=new Map(),rng={seed:121212}
   const rail=Object.values(routes||{}).flatMap(r=>(r.points||[]).filter((_,i)=>i%20===0))
   let id=12000000
@@ -128,7 +131,7 @@ function spawn(data,routes,trams){
         plan(a)
         a.p=a.prev=sample(a,0)
         if(neighbours(grid,a).some(b=>overlaps(a.p,b.p,.45))||
-          trams.some(t=>overlaps(a.p,tramBox(t,1))))continue
+          trams.some(t=>overlaps(a.p,tramBox(t,1))||clearance.occupied(t,a.p)))continue
         a.speed=a.p.v*a.factor*.7
         actors.push(a)
         insert(grid,a)
@@ -205,34 +208,55 @@ function blockedExit(a,path,near,trams){
       (x*t.tx+z*t.tz)*(t.speed<0?-1:1)>-20
   })||near.some(b=>path.some(p=>overlaps(p,b.p,.38)||b.exit?.some(q=>overlaps(p,q,.32))))
 }
-function tick(actors,trams,onRail){
-  const grid=new Map(),boxes=trams.map(t=>tramBox(t,2.4))
+function tick(actors,trams,onRail,clearance){
+  const grid=new Map()
+  const reservations=trams.map(t=>{
+    if(t.key&&Number.isFinite(t.s))return clearance.protect(t)
+    const box=tramBox(t,2.4)
+    return p=>{
+      if(!overlaps(p,box,.1)&&Math.abs(box.x-p.x)<box.h+32&&Math.abs(box.z-p.z)<box.h+32)
+        return (q,margin)=>overlaps(q,box,margin)
+    }
+  })
   for(const a of actors){
     insert(grid,a)
     a.crossing??=onRail(a.p)
     if(a.crossing&&!a.exit)a.exit=crossingPath(a,onRail)
-    a.future=[1,3,5,7,9,11,13].map(d=>sample(a,d))
+    a.future=[1,2,3,4,5,7,9,11,13].map(d=>sample(a,d))
   }
   for(const a of actors){
     const near=neighbours(grid,a)
     // Do not perpetually yield to another stopped approach. Break ties
     // deterministically, retaining physical clearance even when creeping.
     const creep=a.wait>2+(a.id%19)*.1
-    const yieldTo=near.filter(b=>a.crossing!==b.crossing?b.crossing:(!creep||b.speed>.3)&&!rightOfWay(a,b))
-    const rails=boxes.filter(t=>!overlaps(a.p,t,.1)&&Math.abs(t.x-a.p.x)<t.h+32&&Math.abs(t.z-a.p.z)<t.h+32)
+    const yieldTo=near.filter(b=>{
+      // A merging car already across the exit needs to clear first, even
+      // when the car on the rails has priority over a fresh approach.
+      if(a.crossing!==b.crossing)return b.crossing&&!b.future.some(q=>overlaps(a.p,q,.25))
+      return (!creep||b.speed>.3)&&!rightOfWay(a,b)
+    })
+    // A long vehicle can swing its rear into the merging approach after
+    // its front has already turned. Keep the second bus clear of that sweep.
+    const turns=a.kind==='bus'?near.filter(b=>b.kind==='bus'&&b.crossing&&!a.crossing):[]
+    const swing=p=>turns.some(b=>b.exit?.some(q=>overlaps(p,q,.8)))
+    const rails=reservations.map(reserve=>reserve(a.p)).filter(Boolean)
     let target=a.p.v*a.factor
     const horizon=3+a.speed*.65+a.speed*a.speed/7
     for(let d=1;d<horizon;d+=1.5){
       const p=sample(a,d)
       target=Math.min(target,Math.sqrt((p.v*a.factor)**2+5*d))
-      if(near.some(b=>overlaps(p,b.p,.25))||
+      if(swing(p)||near.some(b=>overlaps(p,b.p,.25))||
          yieldTo.some(b=>b.future.some(q=>overlaps(p,q,.32)))||
-         rails.some(t=>overlaps(p,t,.35))){
+         rails.some(blocked=>blocked(p,.35))){
         target=Math.min(target,Math.sqrt(6*Math.max(0,d-2-a.speed*.42)))
         break
       }
     }
-    if(creep&&target===0&&!rails.length&&!near.some(b=>overlaps(sample(a,1.3),b.p,.18)))target=.8
+    if(creep&&target===0){
+      const nose=sample(a,1.3)
+      if(!swing(nose)&&!yieldTo.some(b=>b.future.some(q=>overlaps(nose,q,.28)))&&
+         !rails.some(blocked=>blocked(nose,.18))&&!near.some(b=>overlaps(nose,b.p,.18)))target=.8
+    }
     const speed=clamp(target,a.speed-.55,a.speed+(a.kind==='cycle'?.11:.19))
     const ds=speed*step,p=sample(a,ds)
     a.prev=a.p
@@ -243,9 +267,10 @@ function tick(actors,trams,onRail){
     const enters=ds>0?onRail(p):a.crossing
     const exit=!a.crossing&&enters?(a.pending??=crossingPath(a,onRail)):null
     const noExit=exit&&blockedExit(a,exit,near,trams)
-    if(noExit||near.some(b=>overlaps(p,b.p,.2)||
+    if(noExit||(swing(p)&&!swing(a.p))||near.some(b=>overlaps(p,b.p,.2)||
        (overlaps(tail,b.p,.15)&&!overlaps(sample(a,1.1),b.p,.15)))||
-       yieldTo.some(b=>(b.exit||b.future).some(q=>overlaps(p,q,.22)))||rails.some(t=>overlaps(p,t,.1)&&!overlaps(a.p,t,.1))){
+       yieldTo.some(b=>b.future.some(q=>overlaps(p,q,.28))||b.exit?.some(q=>overlaps(p,q,.22)))||
+       rails.some(blocked=>blocked(p,.1)&&!blocked(a.p,.1))){
       a.speed=0
       a.braking=true
     }else{
@@ -267,13 +292,30 @@ function tick(actors,trams,onRail){
 export function createTraffic(data,ground,routes){
   if(data.version!==1)throw Error('Unsupported traffic network')
   const onRail=railIndex(routes)
+  const clearance=createClearance(routes,lengths,bodySections,overlaps,sample)
   let actors,elapsed=0
+  function advance(dt,trams){
+    if(!Number.isFinite(dt)||dt<0)throw RangeError('Expected finite nonnegative traffic dt')
+    elapsed+=dt
+    if(actors&&elapsed+1e-9<step)return
+    const trains=trams.map(t=>t.key&&Number.isFinite(t.s)?{...routes[t.key].pose(t.s),...t}:t)
+    if(!actors){
+      actors=spawn(data,routes,trains,clearance)
+      clearance.refresh(actors)
+    }
+    while(elapsed+1e-9>=step){
+      tick(actors,trains,onRail,clearance)
+      clearance.refresh(actors)
+      elapsed-=step
+    }
+  }
   return {
+    // A title-screen flyover runs its own clock and has no passenger
+    // service. The new journey must start with its actual berths reserved.
+    begin(){actors=undefined;elapsed=0;clearance.refresh([])},
+    room:clearance.room,advance,
     update({dt,focus,trams=[],limit=32}){
-      actors??=spawn(data,routes,trams)
-      if(!Number.isFinite(dt)||dt<0)throw RangeError('Expected finite nonnegative traffic dt')
-      elapsed+=dt
-      while(elapsed+1e-9>=step){tick(actors,trams,onRail);elapsed-=step}
+      advance(dt,trams)
       const u=Math.max(0,elapsed/step),visible=[]
       for(const {id,kind,prev,p,speed,braking} of actors){
         const x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)

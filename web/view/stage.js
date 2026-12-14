@@ -64,6 +64,7 @@ export async function makeStage(canvas,settings,progress){
   const optics=createOptics(display,scene,camera,sky,city)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const life=new Neighbours(city,routes,paths,traffic,walkers)
+  game.roads=life.traffic
   const marine=createMarine(boats)
   const hetki=createHetki({paths,routes,ground:city.ground})
   scene.add(marine.group)

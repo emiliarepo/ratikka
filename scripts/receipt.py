@@ -32,6 +32,8 @@ def snapshot(cache, city):
         routes = sorted(json.load(stream)['routes'])
     if '13-0' not in routes:
         inputs = [key for key in inputs if not key.startswith('north/')]
+    if 'signals.rc' in meta['extras']:
+        inputs.append('signals/lights.json')
     files = content(city, meta)
     return dict(week=meta['service']['week'], routes=routes, trips=meta['service']['runs'],
                 inputs={key: sha(cache / key) for key in inputs if (cache / key).is_file()},

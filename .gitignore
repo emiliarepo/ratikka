@@ -71,3 +71,4 @@ __pycache__/
 /web/bridges/profile.js
 /web/bridges/supports.js
 /web/bridges/tower.js
+/web/traffic/clearance.js

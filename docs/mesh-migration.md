@@ -1,6 +1,6 @@
 # Scene batches and line 12 bridges
 
-This batch preserves the shared scene construction API, both directions of rail fitting, and the original packed geometry. It has only been checked in an isolated workspace.
+This batch preserves the shared scene construction API, both directions of rail fitting, and the original packed geometry. The same modules are used on all lines in the game and by the geometry checks.
 
 ## Using the modules
 

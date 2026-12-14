@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createTraffic,overlaps} from '../../web/traffic/index.js'
+import {lengths} from '../../web/interior/layout.js'
+import {bodySections} from '../../web/core/duties.js'
 import {Route,ground,paths,out,cityHash} from './city.mjs'
 
 const rc=readFileSync(out+'traffic.rc')
@@ -98,10 +100,10 @@ function corridorCount(route,sim){
   }
   return ids.size
 }
-for(const name of Object.keys(paths.routes)){
-  const route=new Route(name,paths.routes[name],paths.bridges)
+const routes=Object.fromEntries(Object.entries(paths.routes).map(([k,r])=>[k,new Route(k,r,paths.bridges)]))
+for(const [name,route] of Object.entries(routes)){
   const opts={focus:route.pose(300),limit:100}
-  const create=()=>createTraffic(data,ground,paths.routes)
+  const create=()=>createTraffic(data,ground,routes)
   const a=create(),b=create()
   for(let i=0;i<60;i++)a.update({...opts,dt:1/60})
   for(let i=0;i<10;i++)b.update({...opts,dt:.1})
@@ -109,16 +111,23 @@ for(const name of Object.keys(paths.routes)){
   const seeded=corridorCount(route,create())
   assert.ok(seeded>50,name+' sparse initial fleet: '+seeded)
   for(const fps of [10,15,60])checkJourney(name,route,create,fps,seeded)
+  const window={'11-0':[40,1320],'11-1':[8160,9600],'12-0':[4900,5600],'12-1':[2120,2800]}[name]
+  if(window)for(const cruise of [4,8,12])checkJourney(name,route,create,10,undefined,cruise,...window)
 }
-function checkJourney(name,route,create,fps,seeded){
+function checkJourney(name,route,create,fps,seeded,cruise=12,from=0,to=route.length){
   const sim=create(),seen=new Set(),times=[]
   const thirds=new Set()
   let prev=new Map(),vehicles=0,railHits=0,contacts=0,moving=0
-  const speed=12,dt=1/fps
-  for(let i=0;i<=route.length/speed*fps;i++){
-    const focus=route.pose(i*dt*speed),tram={...focus,speed,h:17,w:1.35}
+  const dt=1/fps
+  let s=from,speed=cruise,braking=0,articulated=0,idle=0
+  for(let i=0;s<=to;i++){
+    assert.ok(i*dt<2*(to-from)/cruise+30,name+' failed to progress at '+s)
+    const focus=route.pose(s),tram={...focus,key:name,s,speed,h:17,w:1.35}
+    const bodies=bodySections(route,s,lengths).map((b,j)=>({...b,h:lengths[j]/2,w:1.35,
+      tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw)}))
     const start=performance.now()
     const rows=sim.update({dt,focus,trams:[tram],clock:i*dt,limit:64})
+    const room=sim.room(tram)
     times.push(performance.now()-start)
     const boxes=[]
     for(const p of rows){
@@ -126,9 +135,10 @@ function checkJourney(name,route,create,fps,seeded){
       if(last)assert.ok(Math.hypot(p.x-last.x,p.z-last.z)<=12*dt+.001,'position discontinuity')
       assert.ok(Number.isFinite(p.yaw)&&Number.isFinite(p.y))
       if(overlaps(box,tram))railHits++
+      if(bodies.some(b=>overlaps(box,b)))articulated++
       for(const q of boxes)if(overlaps(q,box))contacts++
       boxes.push(box)
-      thirds.add(Math.min(2,Math.floor(3*i*dt*speed/route.length)))
+      thirds.add(Math.min(2,Math.floor(3*(s-from)/(to-from))))
       seen.add(p.id)
       vehicles++
       if(p.speed>.1)moving++
@@ -138,12 +148,23 @@ function checkJourney(name,route,create,fps,seeded){
       if(p.d<85**2)assert(current.has(p.id),'lost nearby '+p.kind+' '+p.id+' on '+name+' at '+i)
     }
     prev=current
+    // Ask for the same cruise speed through the whole run. Use the same
+    // stopping and acceleration limits as a delayed chart, and check every
+    // observed frame, including the ones spent waiting for a road leader.
+    const next=Math.min(cruise,speed+1.2*dt,Math.sqrt(2*Math.max(0,room-speed*dt)))
+    if(next<cruise)braking++
+    idle=next===0?idle+dt:0
+    assert.ok(idle<45,name+' stalled at '+s)
+    s+=Math.min(room,(speed+next)*dt/2)
+    speed=next
   }
   times.sort((a,b)=>a-b)
-  console.log(name,{fps,seeded,seen:seen.size,vehicles,moving,railHits,contacts,
+  console.log(name,{fps,from,to,cruise,braking,seeded,seen:seen.size,vehicles,moving,railHits,articulated,contacts,
     meanMs:times.reduce((a,b)=>a+b)/times.length,p95Ms:times[Math.floor(times.length*.95)]})
-  assert.ok(seen.size*2>=seeded,name+' saw fewer than half the initial corridor count')
-  assert.equal(thirds.size,3,name+' missing traffic in part of the journey')
+  if(seeded===undefined)assert.ok(moving>0&&seen.size>0)
+  else assert.ok(seen.size*2>=seeded,name+' saw fewer than half the initial corridor count')
+  if(seeded!==undefined)assert.equal(thirds.size,3,name+' missing traffic in part of the journey')
+  assert.equal(articulated,0,'articulated tram footprint overlap')
   assert.equal(contacts,0,'NPC footprint overlap')
   assert.equal(railHits,0,'tram footprint overlap')
 }
