@@ -27,7 +27,12 @@ export class Bird extends Flight{
     document.body.append(this.node)
     this.help=this.node.querySelector('aside')
     this.help.hidden=!app.settings.hints
-    this.timer=setTimeout(()=>this.help.hidden=true,8500)
+    const mobile=app.settings.touch&&matchMedia('(pointer:coarse)').matches
+    this.timer=setTimeout(()=>this.help.hidden=true,mobile?4000:8500)
+    this.dismiss=e=>{
+      if(!e.target.closest('[data-do="guide"]'))this.help.hidden=true
+    }
+    if(mobile)document.addEventListener('pointerdown',this.dismiss,true)
     el('notice').hidden=true
     app.save()
     app.input.clear()
@@ -83,6 +88,7 @@ export class Bird extends Flight{
     app.playing=false
     app.input.draw()
     clearTimeout(this.timer)
+    document.removeEventListener('pointerdown',this.dismiss,true)
     this.node.hidden=false
     this.node.innerHTML='<aside>Returning to your journey…</aside>'
     // Keep the last frame on screen while the original neighbourhood streams

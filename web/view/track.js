@@ -84,7 +84,7 @@ function nearestLine(route){
     return route.nearest(p.x,p.z,(at-6)*route.step,(at+6)*route.step)
   }
 }
-export function createTrack(routes,paths,schedule){
+export function createTrack(routes,paths,schedule,{mobile=false}={}){
   const railLayer=group('rails'),wireLayer=group('overhead'),stops=group('platforms')
   const blocks=[],furniture=[]
   const fwd=routes['12-0'],other=routes['12-1']
@@ -106,31 +106,40 @@ export function createTrack(routes,paths,schedule){
     layer.add(mesh)
     blocks.push({mesh,x:p.x,z:p.z,range})
   }
+  // The RC centreline is authoritative even when a rail mesh isn't
+  // resident. Overlapping lines keep the same exact ownership cuts.
+  const sections=[]
+  function rails(route,start,end,breaks){
+    const steel=new Batch()
+    const draws=p=>sharing.owner(route.key,p)
+    let cut=0
+    let a=route.pose(start*route.step)
+    for(let j=start+1;j<=end;++j){
+      const to=j*route.step
+      let from=to-route.step
+      while(cut<breaks.length&&breaks[cut]<to){
+        const s=breaks[cut++]
+        if(s<=from+1e-6)continue
+        const next=route.pose(s)
+        if(draws((from+s)/2))pair(steel,a,next)
+        from=s
+        a=next
+      }
+      const b=route.pose(to)
+      if(draws((from+to)/2)&&(route!==other||(reverseNearest(a)?.distance??2)>.15))pair(steel,a,b)
+      a=b
+    }
+    return steel.mesh(railFinish,'railhead '+route.key)
+  }
   for(const route of Object.values(routes)){
     const outbound=route===fwd
     const breaks=[...(joins.get(route.key)??[])].sort((a,b)=>a-b)
-    const draws=p=>sharing.owner(route.key,p)
-    let cut=0
     const n=route.points.length-1
     for(let start=0;start<n;start+=185){
-      const end=Math.min(n,start+185),steel=new Batch(),lines=new Batch()
+      const end=Math.min(n,start+185),lines=new Batch()
       const mid=route.pose((start+end)*.5*route.step)
-      let a=route.pose(start*route.step)
-      for(let j=start+1;j<=end;++j){
-        const to=j*route.step
-        let from=to-route.step
-        while(cut<breaks.length&&breaks[cut]<to){
-          const s=breaks[cut++]
-          if(s<=from+1e-6)continue
-          const next=route.pose(s)
-          if(draws((from+s)/2))pair(steel,a,next)
-          from=s
-          a=next
-        }
-        const b=route.pose(to)
-        if(draws((from+to)/2)&&(route!==other||(reverseNearest(a)?.distance??2)>.15))pair(steel,a,b)
-        a=b
-      }
+      if(mobile)sections.push({route,start,end,mid,breaks,mesh:null,built:false})
+      else block(rails(route,start,end,breaks),railLayer,mid,473)
       const step=5
       if(!paths.contactNetwork)for(let j=start;j<end;j+=step){
         const k=Math.min(end,j+step)
@@ -144,8 +153,24 @@ export function createTrack(routes,paths,schedule){
           if(j%10===0)lines.beam(u,high(u,j),.016,.016,pole)
         }
       }
-      block(steel.mesh(railFinish,'railhead '+route.key),railLayer,mid,473)
       block(lines.mesh(wireFinish,'contact wire'),wireLayer,mid,472)
+    }
+  }
+  function updateRails(x,z){
+    for(const row of sections){
+      const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
+      if(row.built&&distance>760**2){
+        row.mesh?.removeFromParent()
+        row.mesh?.userData.dispose()
+        row.mesh=null
+        row.built=false
+      }
+      if(!row.built&&distance<565**2){
+        row.mesh=rails(row.route,row.start,row.end,row.breaks)
+        if(row.mesh)railLayer.add(row.mesh)
+        row.built=true
+      }
+      if(row.mesh)row.mesh.visible=distance<473**2
     }
   }
   const via=paths.turns?.['12-0']?.via
@@ -172,24 +197,42 @@ export function createTrack(routes,paths,schedule){
     const services=schedule.platforms?.get(d.code)??[]
     const lines=[...new Set(services.map(({key})=>routes[key].line))].sort((a,b)=>Number(a)-Number(b))
     const target=r.destination
-    const fixture=createStop({
+    const sign={
       name:d.name,nameSV:stop.name_sv,code:d.code,platform:stop.platform,side:d.side,
-      width:d.width,line:lines.join(' ')||r.line,destination:target,destinationSV:r.destinationSV
-    })
+      width:d.width,line:lines.join(' ')||r.line,destination:target,destinationSV:r.destinationSV,
+      scale:mobile?.5:1
+    }
+    furniture.push({p,d,sign,origin,fixture:null})
+  }
+  function ensureStop(row){
+    if(row.fixture)return row.fixture
+    const {origin,sign}=row
+    const fixture=row.fixture=createStop(sign)
     fixture.group.position.set(origin.x,origin.y+.27,origin.z)
     fixture.group.rotation.y+=-origin.bearing
     stops.add(fixture.group)
     fixture.group.visible=false
-    furniture.push({fixture,p,d,index,stop,target,displayed:-1})
+    return fixture
   }
   function update(camera,ctx){
     const {x,z}=camera.position
+    if(mobile)updateRails(x,z)
     for(const b of blocks)b.mesh.visible=(b.x-x)**2+(b.z-z)**2<b.range*b.range
     routeLamps.emissiveIntensity=ctx.night*2.5
-    for(const {fixture,p,d,index,target} of furniture){
-      const visible=(p.x-x)**2+(p.z-z)**2<253*253
-      fixture.group.visible=visible
-      if(!visible)continue
+    // Load before signs enter view and keep a little margin on the way out.
+    // The logical platform and timetable exist throughout the journey.
+    for(const row of furniture){
+      const {p,d}=row
+      const distance=(p.x-x)**2+(p.z-z)**2
+      if(distance>352**2&&row.fixture){
+        row.fixture.group.removeFromParent()
+        row.fixture.dispose()
+        row.fixture=null
+      }
+      if(!row.fixture&&distance>285**2)continue
+      const fixture=ensureStop(row)
+      fixture.group.visible=distance<253**2
+      if(!fixture.group.visible)continue
       const localTime=ctx.clock??ctx.time
       const departures=schedule.nextAt(d.code,localTime,3,d.track).map(r=>({
         line:r.line,destination:r.destination,destinationSV:routes[r.key].destinationSV,minutes:r.minutes
@@ -197,5 +240,5 @@ export function createTrack(routes,paths,schedule){
       fixture.update({time:localTime,night:ctx.night,departures,clock:clock(localTime)})
     }
   }
-  return {railLayer,wireLayer,stops,blocks,furniture,poleMap,update,clearances}
+  return {railLayer,wireLayer,stops,blocks,furniture,poleMap,update,clearances,ensureStop}
 }

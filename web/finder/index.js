@@ -37,6 +37,19 @@ export class Finder{
       <footer id="find-detail" aria-live="polite"></footer>`
     screen.className='mapped'
     el('atlas').hidden=false
+    if(matchMedia('(pointer:coarse)').matches){
+      const toggle=document.createElement('button')
+      toggle.id='map-sheet'
+      toggle.setAttribute('aria-controls','route-bar find-list')
+      const expand=open=>{
+        screen.classList.toggle('folded',!open)
+        toggle.setAttribute('aria-expanded',String(open))
+        toggle.innerHTML=(open?'More map':'Find a stop')+icon('down')
+      }
+      toggle.onclick=()=>expand(screen.classList.contains('folded'))
+      page.querySelector('header').append(toggle)
+      expand(true)
+    }
     const input=el('find-place')
     this.filter=null
     this.bar(this.directions.find(d=>d.key===g.key))

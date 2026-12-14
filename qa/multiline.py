@@ -45,9 +45,9 @@ def run(browser, url, out, profile):
                 page.wait_for_selector('#load',state='hidden')
             action(mode)
             click('.line-strip [aria-label="Line '+d['line']+'"]')
-            if page.input_value('#route-dir')!=d['key']:
+            if page.get_attribute('#route-dir','value')!=d['key']:
                 action('swap')
-            assert page.input_value('#route-dir')==d['key'],tag
+            assert page.get_attribute('#route-dir','value')==d['key'],tag
             assert page.locator('#station option').count()==d['count']-1,tag
             page.select_option('#station','0')
             if mode=='drive':shot('plan-'+d['key'])
@@ -75,10 +75,11 @@ def run(browser, url, out, profile):
                 page.keyboard.up('w')
                 check('g.train.s>r.first')
             action('map')
-            assert page.input_value('#find-dir')==d['key'],tag
+            assert page.get_attribute('#find-dir','value')==d['key'],tag
             other=dirs[(index+2)%len(dirs)]
-            page.select_option('#find-dir',other['key'])
-            assert page.input_value('#find-dir')==other['key']
+            click('#find-dir')
+            click('.line-list [data-key="'+other['key']+'"]')
+            assert page.get_attribute('#find-dir','value')==other['key']
             check('g.key==="'+d['key']+'"')
             action('back')
             print(profile,tag,'ok',flush=True)

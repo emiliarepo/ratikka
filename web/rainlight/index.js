@@ -19,6 +19,7 @@ export function createRainlight(display,scene,camera,city,sky,fleet){
     if(patches.has(mat))return
     const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey,base=key.call(mat)
     function restore(){
+      if(display.getContext().isContextLost())return
       mat.removeEventListener('dispose',restore)
       mat.onBeforeCompile=compile
       mat.customProgramCacheKey=key

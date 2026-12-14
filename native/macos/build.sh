@@ -6,6 +6,7 @@ web=${1:-"$root/web"}
 out=${2:-"$root/build"}
 [[ -f "$web/index.html" && ! -L "$web" ]] || { echo "Expected a web directory with index.html" >&2; exit 1; }
 web=$(cd "$web" && pwd -P)
+if [[ "$web" == "$root/web" ]]; then npm --prefix "$root" run build; fi
 mkdir -p "$out"
 out=$(cd "$out" && pwd -P)
 case "$out/" in "$web/"*) echo "Output inside web source" >&2; exit 1 ;; esac

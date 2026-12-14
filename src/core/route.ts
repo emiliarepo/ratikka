@@ -1,0 +1,236 @@
+import {finite, list, numbers, record} from './rc.js'
+
+export type Point = [x: number, y: number, z: number]
+export interface Stop {
+  s: number
+  side: -1 | 1
+  code?: string
+  name?: string
+  name_sv?: string
+  id?: string
+  platform?: string
+  x?: number
+  z?: number
+  offset?: number
+}
+export interface RouteData {
+  length: number
+  first: number
+  last: number
+  points: Point[]
+  speed: number[]
+  stops: Stop[]
+  line?: string
+  destination?: string
+  destinationSV?: string
+  serviceCount?: number
+}
+
+export interface Bridge {
+  name?: string
+  s0?: number
+  s1?: number
+  r0?: number
+  r1?: number
+  ranges?: Record<string, [number, number]>
+}
+export interface Paths {
+  version: 1
+  routes: Record<string, RouteData>
+  bridges?: Bridge[]
+  turns?: Record<string, {connector?: boolean}>
+}
+export type Routes = Record<string, Route>
+export interface Pose {
+  x: number
+  y: number
+  z: number
+  tx: number
+  tz: number
+  bearing: number
+  grade: number
+  curvature: number
+  limit: number
+}
+export interface Section {
+  x: number
+  y: number
+  z: number
+  yaw: number
+  pitch: number
+}
+
+// Engine-free path math. Distances are horizontal metres from the start of the
+// extended geometry. A tram's reference position is its longitudinal centre.
+export const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(n,hi))
+export const mix=(a:number,b:number,t:number)=>a+(b-a)*t
+export const mod=(a:number,n:number)=>((a%n)+n)%n
+export const smooth=(t:number)=>(t=clamp(t,0,1),t*t*(3-2*t))
+export const approach=(v:number,t:number,step:number)=>v+clamp(t-v,-step,step)
+export const TAU=Math.PI*2
+export const angle=(a:number,b:number)=>mod(b-a+Math.PI,TAU)-Math.PI
+export const kmh=(speed:number)=>Math.abs(speed)*3.6
+export const pad=(n:number)=>String(Math.floor(n)).padStart(2,'0')
+export const clock=(sec:number)=>pad(mod(Math.floor(sec/3600),24))+':'+pad(mod(Math.floor(sec/60),60))
+
+// Retain compiler metadata used by other clients. Only checked fields are typed.
+export interface Route extends RouteData {}
+export class Route {
+  key: string
+  step: number
+  serviceCount: number
+  bridgeRanges: (Bridge & {a: number, b: number})[]
+  bearings: Float64Array
+  grades: Float64Array
+  curves: Float64Array
+
+  constructor(key: string, data: RouteData, bridges: Bridge[] = []){
+    Object.assign(this,data)
+    this.key=key
+    this.step=this.length/(this.points.length-1)
+    this.serviceCount=data.serviceCount??this.stops.length
+    this.bridgeRanges=bridges.flatMap(bridge=>{
+      const [a,b]=bridge.ranges?.[key]??(key==='12-0'?[bridge.s0,bridge.s1]:key==='12-1'?[bridge.r0,bridge.r1]:[])
+      return finite(a)&&finite(b)?[{...bridge,a,b}]:[]
+    }).sort((a,b)=>a.a-b.a)
+    this.bearings=new Float64Array(this.points.length)
+    this.grades=new Float64Array(this.points.length)
+    this.curves=new Float64Array(this.points.length)
+    for(let i=0;i<this.points.length;i++){
+      const lo=Math.max(0,i-2),hi=Math.min(this.points.length-1,i+2),a=this.points[lo],b=this.points[hi]
+      this.bearings[i]=Math.atan2(b[0]-a[0],-(b[2]-a[2]))
+      this.grades[i]=(b[1]-a[1])/((hi-lo)*this.step)
+    }
+    for(let i=0;i<this.points.length;i++){
+      const lo=Math.max(0,i-3),hi=Math.min(this.points.length-1,i+3)
+      this.curves[i]=angle(this.bearings[lo],this.bearings[hi])/((hi-lo)*this.step)
+    }
+  }
+
+  pose(s: number,lateral=0): Pose {
+    const t=clamp(s/this.step,0,this.points.length-1)
+    const i=Math.min(Math.floor(t),this.points.length-2),j=i+1,u=t-i
+    const a=this.points[i],b=this.points[j]
+    const bearing=this.bearings[i]+angle(this.bearings[i],this.bearings[j])*u
+    const tx=Math.sin(bearing),tz=-Math.cos(bearing)
+    const over=s-t*this.step
+    const grade=mix(this.grades[i],this.grades[j],u)
+    return {
+      x:mix(a[0],b[0],u)-tz*lateral+tx*over,y:mix(a[1],b[1],u)+over*grade,z:mix(a[2],b[2],u)+tx*lateral+tz*over,
+      tx,tz,bearing,grade,curvature:mix(this.curves[i],this.curves[j],u),limit:this.speed[Math.round(t)]
+    }
+  }
+
+  nearest(x: number,z: number,lo=0,hi=this.length){
+    const first=Math.max(0,Math.floor(lo/this.step)),last=Math.min(this.points.length-1,Math.ceil(hi/this.step))
+    let dst=Infinity,s=lo
+    for(let i=first;i<last;i++){
+      const [ax,,az]=this.points[i],b=this.points[i+1],dx=b[0]-ax,dz=b[2]-az
+      const u=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1)
+      const d=(ax+dx*u-x)**2+(az+dz*u-z)**2
+      if(d<dst){dst=d;s=(i+u)*this.step}
+    }
+    const p=this.pose(s)
+    return {...p,s,distance:Math.sqrt(dst),lateral:(x-p.x)*(-p.tz)+(z-p.z)*p.tx}
+  }
+
+  bridgeAt(s: number){
+    return this.bridgeRanges.find(b=>s>=b.a && s<=b.b)
+  }
+
+  atStop(s: number,radius=5.5){
+    return this.stops.findIndex(stop=>Math.abs(stop.s-s)<radius)
+  }
+
+  next(s: number,direction=1){
+    if(direction<0){
+      for(let i=this.stops.length-1;i>=0;i--)if(this.stops[i].s<s-3)return i
+      return 0
+    }
+    const n=this.stops.findIndex(p=>p.s>s+3)
+    return n<0?this.stops.length-1:n
+  }
+
+  sections(this: Pick<Route, 'pose'>, s: number, lengths: readonly number[]): Section[]{
+    // Use end-to-end chords, keeping every articulation coincident on bends.
+    let at=s+lengths.reduce((sum,n)=>sum+n,0)*.5
+    let nose=this.pose(at)
+    const result: Section[]=[]
+    for(const len of lengths){
+      let step=len,tail=nose
+      for(let j=0;j<3;j++){
+        tail=this.pose(at-step)
+        step+=len-Math.hypot(nose.x-tail.x,nose.y-tail.y,nose.z-tail.z)
+      }
+      const dx=nose.x-tail.x,dz=nose.z-tail.z
+      result.push({x:(nose.x+tail.x)*.5,y:(nose.y+tail.y)*.5,z:(nose.z+tail.z)*.5,
+        yaw:Math.atan2(-dx,-dz),pitch:Math.atan2(nose.y-tail.y,Math.hypot(dx,dz))})
+      at-=step
+      nose=tail
+    }
+    return result
+  }
+}
+
+const textField = (v: unknown) => v === undefined || typeof v === 'string'
+const optionalNumber = (v: unknown) => v === undefined || finite(v)
+
+function checkRoute(key: string, r: unknown): asserts r is RouteData {
+  const label = 'paths.rc '+key+' needs '
+  if (!key || key in Object.prototype || !record(r) || Object.keys(r).some(field => field in Route.prototype))
+    throw Error(label+'a route record without reserved names')
+  if (!finite(r.first) || !finite(r.last) || !finite(r.length) ||
+      r.first < 0 || r.last <= r.first || r.last > r.length)
+    throw Error(label+'ordered finite route distances')
+  if (!list(r.points) || r.points.length < 2) throw Error(label+'at least two XYZ points')
+  for (const p of r.points)
+    if (!numbers(p) || p.length !== 3) throw Error(label+'finite XYZ points')
+  if (!numbers(r.speed) || r.speed.length !== r.points.length || r.speed.some(n => n <= 0))
+    throw Error(label+'one positive speed per point')
+  if (!list(r.stops) || r.stops.length < 2) throw Error(label+'at least two stops')
+  let previous = -Infinity
+  for (const p of r.stops) {
+    if (!record(p) || !finite(p.s) || p.s <= previous || p.s < 0 || p.s > r.length ||
+        (p.side !== 1 && p.side !== -1) ||
+        ![p.code,p.name,p.name_sv,p.id,p.platform].every(textField) ||
+        ![p.x,p.z,p.offset].every(optionalNumber))
+      throw Error(label+'ordered stops with distance, side and valid metadata')
+    previous = p.s
+  }
+  if (r.serviceCount !== undefined && r.serviceCount !== r.stops.length && r.serviceCount !== r.stops.length-1)
+    throw Error(label+'a valid serviceCount')
+  if (![r.line,r.destination,r.destinationSV].every(textField))
+    throw Error(label+'text line and destination')
+}
+
+function range(a: unknown, b: unknown) {
+  return (a === undefined && b === undefined) || (finite(a) && finite(b) && a <= b)
+}
+
+export function assertPaths(data: unknown): asserts data is Paths {
+  if (!record(data) || data.version !== 1 || !record(data.routes) || !Object.keys(data.routes).length)
+    throw Error('paths.rc needs version 1 and a route map')
+  for (const [key,r] of Object.entries(data.routes)) checkRoute(key,r)
+  if (data.bridges !== undefined) {
+    if (!list(data.bridges)) throw Error('paths.rc needs a bridge array')
+    for (const b of data.bridges) {
+      if (!record(b) || !textField(b.name) || !range(b.s0,b.s1) || !range(b.r0,b.r1) ||
+          (b.ranges !== undefined && (!record(b.ranges) ||
+            !Object.values(b.ranges).every(v => numbers(v) && v.length === 2 && range(v[0],v[1])))))
+        throw Error('paths.rc needs valid bridge ranges')
+    }
+  }
+  if (data.turns !== undefined && (!record(data.turns) || !Object.values(data.turns).every(t =>
+    record(t) && (t.connector === undefined || typeof t.connector === 'boolean'))))
+    throw Error('paths.rc needs a turn map')
+}
+
+export function routesFrom(data: unknown): Routes {
+  assertPaths(data)
+  const routes: Routes = {}
+  for (const [key,r] of Object.entries(data.routes)) {
+    const path = data.turns?.[key]?.connector ? {...r,serviceCount:r.stops.length-1} : r
+    routes[key] = new Route(key,path,data.bridges)
+  }
+  return routes
+}

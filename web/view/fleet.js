@@ -48,22 +48,24 @@ export function makeCar(route,detail='high',number=638){
   }
   return {...tram,pose,get route(){return route},setRoute(next){route=next}}
 }
-export function cameraInCar(eye,tram,view,look,turn=false,seatIndex){
+export function cameraInCar(eye,tram,view,look,turn=false,seatIndex,touch=false,lift=0){
   const cab=view==='cab'
   const seat=view==='saloon'?tram.seats?.[seatIndex]:null
+  const windowAngle=touch?1.42:1.13
   const position=seat?{
     section:seat.section,position:tmp.set(seat.x,1.56,seat.z-.07*seat.facing),
-    yaw:(seat.facing===1?0:Math.PI)-Math.sign(seat.x)*seat.facing*(Math.abs(seat.x)>.7?1.13:.325)
+    yaw:(seat.facing===1?0:Math.PI)-Math.sign(seat.x)*seat.facing*(Math.abs(seat.x)>.7?windowAngle:.325)
   }:cab?tram.driverEye:tram.passengerEye
   const idx=turn&&cab?tram.sections.length-1:view==='aisle'?1:position.section
   const car=tram.sections[idx].group
   if(view==='aisle')eye.position.set(0,1.941,-.15)
   else eye.position.copy(position.position)
+  if(cab)eye.position.y+=lift
   if(turn&&cab)eye.position.z*=-1
   car.localToWorld(eye.position)
   const yaw=(view==='aisle'?Math.PI:position.yaw)+(turn&&cab?Math.PI:0)
   const pitch=view==='aisle'?-.09:cab?-.087:-.055
-  eye.rotation.set(pitch+look.pitch,yaw+look.yaw,0,'YXZ')
+  eye.rotation.set(pitch+look.pitch-lift*1.35,yaw+look.yaw,0,'YXZ')
   eye.quaternion.premultiply(car.getWorldQuaternion(q))
 }
 

@@ -51,7 +51,8 @@ def run(browser, url, profile, width, height, touch):
         shot('overview')
         for i, key in enumerate(['12-0','12-1']):
             page.select_option('#find-kind','tram')
-            page.select_option('#find-dir',key)
+            click('#find-dir')
+            click('.line-list [data-key="'+key+'"]')
             car = state("f.cars.filter(c=>c.dir.key==='"+key+"'&&c.entry.speed>1).sort((a,b)=>a.x-b.x)[0].entry")
             before = state('g.clock')
             page.fill('#find-place', str(car.get('number') or (638+int(car['run']['start']/50)%10)))

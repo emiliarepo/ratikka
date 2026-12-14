@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {playableLines,reverse,atPlatform} from '../web/linjat/model.js'
+import {matches,playableLines,reverse,atPlatform} from '../web/linjat/model.js'
 
 const directions=[
   {line:'A',key:'coast',ride:false,stops:[{code:'H1'}]},
@@ -22,4 +22,10 @@ test('swap uses the same service with opaque keys and never enters a map-only di
 test('shared platform includes each matching direction once and excludes adjacent platforms',()=>{
   assert.deepEqual(atPlatform(directions,'H1').map(d=>d.key),['coast','inner','branch'])
   assert.deepEqual(atPlatform(directions,null),[])
+})
+
+test('line search handles exact numbers, stop codes and Swedish place names',()=>{
+  const d={line:'13',destination:'Länsi-Pasila',stops:[{code:'H0870',name:'Nihti',name_sv:'Knekten'}]}
+  for(const query of ['#13','13','Pasila','lansi','KNEKTEN','nihti 13','H0870','0870'])assert.ok(matches(d,query),query)
+  for(const query of ['1','3','11','Nihti 1','Katajanokka'])assert.ok(!matches(d,query),query)
 })

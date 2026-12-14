@@ -49,7 +49,7 @@ INIT = """async () => {
     return [crop(882,437,410,268),crop(716,171,210,113)]
   }
   window.flag=([code,side,d])=>{
-    const f=track.stops.children.find(o=>o.name.startsWith('Pysäkki '+code+' '))
+    const f=track.ensureStop(track.furniture.find(row=>row.d.code===code)).group
     const g=f.getObjectByName('print').geometry.attributes.position
     const centre=new T.Vector3().fromBufferAttribute(g,0).lerp(new T.Vector3().fromBufferAttribute(g,2),.5)
     centre.z=(g.getZ(0)+g.getZ(4))/2
@@ -70,8 +70,8 @@ INIT = """async () => {
     body.visible=true
     return [actual,reference]
   }
-  const signs=track.stops.children.filter(o=>o.name.startsWith('Pysäkki '))
-  if(signs.length!==paths.platforms.length||new Set(signs.map(o=>o.name)).size!==signs.length)
+  const signs=track.furniture
+  if(signs.length!==paths.platforms.length||new Set(signs.map(o=>o.d.code)).size!==signs.length)
     throw Error('missing or duplicate fixture')
   return {bits:gl.getParameter(gl.DEPTH_BITS),platforms:paths.platforms.length,signs:signs.length}
 }"""

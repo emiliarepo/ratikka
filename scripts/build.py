@@ -75,6 +75,7 @@ def main():
     if args.week and not args.fetch:
         parser.error('--week applies to --fetch')
     run('node', 'scripts/vendor.mjs')
+    run('npm', 'run', 'build')
     if args.fetch:
         inputs(args)
     if not args.extras_only:

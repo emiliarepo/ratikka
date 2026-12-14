@@ -1,3 +1,4 @@
+import {canSharpen,createCadence} from './cadence.js'
 import {createSharing} from '../sharing/index.js'
 import {createMarine} from '../marine/index.js'
 import {createHetki} from '../hetki/index.js'
@@ -46,14 +47,15 @@ export async function makeStage(canvas,settings,progress){
   progress(.26)
   await nextPaint()
   const sky=createSky(scene,display)
-  const city=new CityView(scene,meta,paths,horizon,sky,settings.quality)
+  const pointer=matchMedia('(pointer:coarse)')
+  const city=new CityView(scene,meta,paths,horizon,sky,settings.quality,pointer.matches&&settings.quality===0)
   progress(.45)
   await nextPaint()
   const details=decorate(city,fronts)
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
   const weatherFX=showers(scene)
-  const track=createTrack(rails,paths,table)
+  const track=createTrack(rails,paths,table,{mobile:pointer.matches})
   const fleet=new Fleet(routes)
   fleet.setRoute('12-0')
   const optics=createOptics(display,scene,camera,sky,city)
@@ -68,9 +70,15 @@ export async function makeStage(canvas,settings,progress){
     fleet:fleet.group,people:life.group,water:sky.water}
   const forward=new T.Vector3(),gl=display.getContext()
   let tick=0,lastMirror=false,titleTime=0,time=0,ctx={}
+  const cadence=createCadence()
+  let adaptive=false
   function resize(){
     const detail=settings.quality
     const px=innerWidth*innerHeight
+    const coarse=pointer.matches
+    city.setMobile(coarse&&detail===0)
+    adaptive=canSharpen(settings,coarse,devicePixelRatio,px)
+    cadence.reset()
     const ceiling=[1.17e6,2.1e6,4.4e6][detail]
     const effective=Math.min(Math.sqrt(ceiling/px),Math.min(devicePixelRatio,[1,1.15,1.7][detail])*settings.resolution)
     display.setPixelRatio(effective)
@@ -126,6 +134,10 @@ export async function makeStage(canvas,settings,progress){
     await nextPaint()
   }
   function frame(dt,inputs){
+    if(adaptive){
+      const ratio=cadence.sample(dt)
+      if(ratio!==undefined)display.setDrawingBufferSize(innerWidth,innerHeight,ratio)
+    }
     display.info.reset()
     const menu=game.mode==='menu'
     const step=game.paused?0:dt

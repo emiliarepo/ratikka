@@ -8,7 +8,14 @@
     "three": "0.187.0"
   },
   "scripts": {
-    "prepare": "node scripts/vendor.mjs",
-    "start": "node scripts/local.mjs"
+    "prepare": "node scripts/vendor.mjs && npm run build",
+    "start": "node scripts/local.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "prestart": "npm run build"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2"
   }
 }

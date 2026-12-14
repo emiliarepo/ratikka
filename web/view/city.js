@@ -1,3 +1,4 @@
+import {packSurface} from './packed.js'
 import {createPasilansilta} from '../pasilansilta/index.js'
 import {createRata} from '../rata/index.js'
 import {createRedi,replacedWays} from '../landmarks/redi/index.js'
@@ -44,7 +45,7 @@ const pause=()=>new Promise(resolve=>setTimeout(resolve,0))
 // Each generation takes a snapshot of the desired tile set. Old worker replies
 // are retained only if their key is still wanted after fast travel.
 export class CityView {
-  constructor(scene,meta,paths,horizon,weather,quality=1){
+  constructor(scene,meta,paths,horizon,weather,quality=1,mobile=false){
     this.scene=scene
     this.meta=meta
     if(paths.piers){
@@ -79,7 +80,7 @@ export class CityView {
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     if(paths.pasila){
       this.pasila=this.ground.pasila=createPasilansilta(paths,weather)
-      this.rata=this.ground.rata=createRata(paths)
+      this.rata=this.ground.rata=createRata(paths,mobile)
       this.redi=this.ground.redi=createRedi()
       this.tripla=this.ground.tripla=createTripla()
       this.layers.bridges.add(this.pasila.group)
@@ -89,6 +90,13 @@ export class CityView {
       addKansi(this.crossings.root,paths)
     }
     if(this.piers)this.layers.bridges.add(this.piers.group)
+    if(mobile){
+      for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,this.horizon.root,
+        this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group)]){
+        group?.traverse(obj=>{if(obj.isMesh)packSurface(obj.geometry)})
+      }
+    }
+    this.mobile=false
     this.quality=quality
     this.reader=new TileReader()
     this.active=new Map()
@@ -108,6 +116,13 @@ export class CityView {
     this.stepCount=0
     this.renderQueue=[]
     this.customTile=null
+  }
+
+  setMobile(enabled){
+    if(enabled===this.mobile)return
+    this.mobile=enabled
+    // Draw the cutout cards after the cab, façades and nearby ground.
+    this.layers.trees.traverse(obj=>{if(obj.isMesh)obj.renderOrder=enabled?2:0})
   }
 
   select(x,z,tx=0,tz=0){
@@ -160,7 +175,8 @@ export class CityView {
   }
   make(tile,level){
     const row=this.active.get(tile.key)
-    const field=this.terrain.create(tile,level)
+    const retained=this.mobile?row?.field.material:undefined
+    const field=this.terrain.create(tile,level,this.mobile,retained)
     const house=row?row.house:this.buildings.build(tile,this.suppressed)
     if(house){
       if(!row)this.layers.buildings.add(house)
@@ -170,13 +186,15 @@ export class CityView {
     const props=this.customTile?.(tile,level)
     if(props)this.layers.objects.add(props)
     if(row){
-      for(const obj of [row.field,row.props,...row.trees])remove(obj)
+      row.field.removeFromParent()
+      row.field.userData.dispose(!!retained)
+      for(const obj of [row.props,...row.trees])remove(obj)
     }
     this.layers.terrain.add(field)
     for(const obj of trees)this.layers.trees.add(obj)
     this.active.set(tile.key,{tile,level,field,trees,house,props})
     this.ground.tiles.set(tile.key,tile)
-    this.terrain.mark(tile,true)
+    if(!row)this.terrain.mark(tile,true)
     this.loaded.delete(tile.key)
     this.changed++
     this.horizon.hide(tile.key)
@@ -194,7 +212,10 @@ export class CityView {
       const n=level>0?level:d2<radius*radius?0:1
       sets[n].push(item)
     }
-    return sets.flatMap((list,level)=>list.length?[this.flora.makeTile(list,level)]:[])
+    const groups=sets.flatMap((list,level)=>list.length?[this.flora.makeTile(list,level)]:[])
+    // Alpha-tested foliage benefits from opaque depth, including the cab.
+    if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
+    return groups
   }
   process(timeBudget=2.7){
     const start=performance.now()

@@ -151,35 +151,42 @@ function surface(shared,tile,mask=null,extent=null){
     shader.fragmentShader=head+(far?'uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
       shader.fragmentShader.replace('#include <color_fragment>',far?farFragment:fragment)
   }
-  mat.userData.dispose=()=>{mat.dispose();map.dispose();edgeMap?.dispose()}
+  // The compiler maps live in custom uniforms, outside the standard
+  // material texture slots. Also release them on a WebGL context reset.
+  mat.addEventListener('dispose',()=>{map.dispose();edgeMap?.dispose()})
+  mat.userData.dispose=()=>mat.dispose()
   return mat
 }
 
-function geometry(tile,step,nx=192/step,nz=nx,far=false){
+function geometry(tile,step,nx=192/step,nz=nx,far=false,col=0,row=0){
   const width=nx+1,height=nz+1
   const count=width*height
-  const extra=far?0:4*width
+  const end=SIZE/step,limitX=far?nx:end,limitZ=far?nz:end
+  const edges=far?[]:[row===0,col+nx===end,row+nz===end,col===0]
+  const extra=edges.filter(Boolean).length*width
   const pos=new Float32Array(3*(count+extra))
   const norm=new Float32Array(pos.length)
   const pitch=far?width:193
   const h=tile.h
   const stride=far?1:step
-  let idx=0
+  let idx=0,lo=Infinity,hi=-Infinity
   for(let k=0;k<height;k++){
     for(let i=0;i<width;i++){
-      const n=(k*pitch+i)*stride
-      const x=tile.x+i*step,z=tile.z+k*step
+      const n=((k+row)*pitch+i+col)*stride
+      const x=tile.x+(i+col)*step,z=tile.z+(k+row)*step
+      lo=Math.min(lo,h[n]);hi=Math.max(hi,h[n])
       pos[idx]=x;pos[idx+1]=h[n]*.01;pos[idx+2]=z
-      const dx=(h[n+(i<nx?stride:0)]-h[n-(i?stride:0)])*.005/step
-      const dz=(h[n+(k<nz?pitch*stride:0)]-h[n-(k?pitch*stride:0)])*.005/step
+      const dx=(h[n+(i+col<limitX?stride:0)]-h[n-(i+col?stride:0)])*.005/step
+      const dz=(h[n+(k+row<limitZ?pitch*stride:0)]-h[n-(k+row?pitch*stride:0)])*.005/step
       const inv=1/Math.sqrt(1+dx*dx+dz*dz)
       norm[idx]=-dx*inv;norm[idx+1]=inv;norm[idx+2]=-dz*inv
       idx+=3
     }
   }
-  const key=width+'x'+height+'x'+extra
+  const key=width+'x'+height+'x'+edges.map(Number).join('')
   const cached=indices.get(key)
-  const faces=cached||(count+extra>65535?new Uint32Array(nx*nz*6):new Uint16Array((nx*nz+4*nx)*6))
+  const Index=count+extra>65535?Uint32Array:Uint16Array
+  const faces=cached||new Index((nx*nz+extra/width*nx)*6)
   let p=0
   if(!cached){
     for(let k=0;k<nz;k++){
@@ -191,8 +198,10 @@ function geometry(tile,step,nx=192/step,nz=nx,far=false){
   }
   if(!far){
     // Downward skirts cover the height differences between adjacent LOD steps.
+    let skirt=0
     for(let e=0;e<4;e++){
-      const start=count+e*width
+      if(!edges[e])continue
+      const start=count+skirt++*width
       let prev
       for(let i=0;i<=nx;i++){
         const j=[i,nx+i*width,count-i-1,(nx-i)*width][e]
@@ -211,7 +220,10 @@ function geometry(tile,step,nx=192/step,nz=nx,far=false){
   g.setAttribute('position',new T.BufferAttribute(pos,3))
   g.setAttribute('normal',new T.BufferAttribute(norm,3))
   g.setIndex(new T.BufferAttribute(faces,1))
-  g.computeBoundingSphere()
+  // We already visited every height. Avoid two more vertex scans per patch.
+  const skirtDepth=extra?5:0
+  const centre=new T.Vector3(tile.x+(col+nx*.5)*step,(hi+lo)*.005-skirtDepth*.5,tile.z+(row+nz*.5)*step)
+  g.boundingSphere=new T.Sphere(centre,Math.hypot(nx*step,nz*step,(hi-lo)*.01+skirtDepth)*.5+.001)
   return g
 }
 
@@ -255,13 +267,28 @@ export function terrainKit(meta,horizon,weather){
     }
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile,level){
-    const step=[1,2,4][level]
-    const mesh=new T.Mesh(geometry(tile,step),surface(shared,tile))
-    mesh.receiveShadow=true
-    mesh.name='maa '+tile.key
-    mesh.userData.dispose=()=>{mesh.geometry.dispose();mesh.material.userData.dispose()}
-    return mesh
+  function create(tile,level,mobile=false,material=surface(shared,tile)){
+    // Only the two dense grids benefit from finer culling. Each patch has
+    // independent buffers so its first upload waits until it enters the view.
+    const step=[1,2,4][level],parts=mobile?[3,2,1][level]:1
+    const span=SIZE/step/parts
+    function patch(col,row){
+      const mesh=new T.Mesh(geometry(tile,step,span,span,false,col,row),material)
+      mesh.receiveShadow=true
+      return mesh
+    }
+    const field=parts===1?patch(0,0):new T.Group()
+    if(parts>1){
+      field.material=material
+      for(let j=0;j<parts;j++)for(let i=0;i<parts;i++)field.add(patch(i*span,j*span))
+    }
+    field.name='maa '+tile.key
+    field.userData.dispose=keepMaterial=>{
+      if(parts===1)field.geometry.dispose()
+      else for(const child of field.children)child.geometry.dispose()
+      if(!keepMaterial)material.userData.dispose()
+    }
+    return field
   }
   function mark(tile,value){
     const i=tile.i-x/SIZE,k=tile.k-z/SIZE

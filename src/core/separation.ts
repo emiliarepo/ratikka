@@ -1,0 +1,301 @@
+import type {ActiveRun,Timetable} from './service.js'
+import type {DutyRun,Turns} from './duties.js'
+import type {RailSharing} from '../sharing/index.js'
+
+export interface Car {
+  key: string
+  s: number
+  uid?: string
+  speed?: number
+  parked?: boolean
+}
+export type Projection = (a: Car,b: Car,direction: number)=>number
+export interface TrafficEntry extends ActiveRun {
+  run: DutyRun
+  local?: number
+  number?: number
+  flip?: boolean
+}
+export interface HeldEntry extends TrafficEntry {local: number}
+export interface SavedCar {
+  id: string
+  offset: number
+  local: number
+  speed: number
+  staged?: boolean
+}
+export interface TrafficTable extends Pick<Timetable,'charts'|'routes'|'byId'|'at'> {
+  sharing?: RailSharing
+  turns?: Turns
+  current?(run: DutyRun,local: number): DutyRun
+}
+export interface DriveInput {power?: number,brake?: number,emergency?: boolean}
+export interface DrivingCab {
+  route: {key:string}
+  direction: number
+  speed: number
+  acceleration: number
+  traction: number
+  holding: boolean
+  brake: number
+  s: number
+  step(dt: number,input: DriveInput): void
+}
+
+// Vehicle centres on a directed route, in metres.
+export const spacing=39
+export function distance(a: Car,b: Car){
+  return a.key===b.key?b.s-a.s:Infinity
+}
+
+// A car on the common rail has priority over either approach. Before
+// contact, give the closer moving car the road (stable tie by route key).
+// A stationary car with its nose clear of the junction can wait off-line.
+// Keep the rear protected past a split, including on very short overlaps.
+const endClearance=22 // half a car plus the working margin
+function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number){
+  let nearest=Infinity
+  for(const knots of sharing.ranges(a.key,b.key)){
+    const [entry,join]=dir>0?knots[0]:knots[knots.length-1]
+    const [exit,split]=dir>0?knots[knots.length-1]:knots[0]
+    const approach=dir*(entry-a.s),other=dir*(join-b.s)
+    const beyond=dir*(b.s-split)
+    if(dir*(a.s-exit)>0||beyond>spacing)continue
+    let gap
+    if(other>0){
+      if(approach<=0||other>approach+1e-6)continue
+      if(Math.abs(other-approach)<=1e-6&&a.key<b.key)continue
+      if(other>endClearance&&!b.speed)continue
+      // The stop line is on our own approach. The branches do not share
+      // chainage before contact and waiting trams must not block both arms.
+      gap=approach
+    }else if(beyond>0){
+      gap=dir*(exit-a.s)+beyond
+    }else{
+      const mapped=sharing.map(b.key,a.key,b.s)
+      if(mapped===null)continue
+      gap=dir*(mapped-a.s)
+    }
+    if(gap>=0)nearest=Math.min(nearest,gap)
+  }
+  return nearest
+}
+
+export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'sharing'>>,a: Car,b: Car,direction=1){
+  if(a.key===b.key)return distance(a,b)
+  let room=table.sharing?sharedDistance(table.sharing,a,b,direction):Infinity
+  const diamonds=table.sharing?.diamonds?.get(a.key)?.get(b.key)
+  if(diamonds)for(const [s,t] of diamonds){
+    const approach=direction*(s-a.s),other=t-b.s
+    // Keep an articulated car stationed clear of both swept ends on the
+    // diverging curve. Once past the diamond it has to finish crossing.
+    if(approach<=0||other< -29||other>approach||
+       (other===approach&&a.key<b.key)||other>29&&!b.speed)continue
+    room=Math.min(room,Math.max(0,approach-32)+spacing)
+  }
+  // The crossover isn't on the raw alignment. Protect a linked departure
+  // until its rear has cleared the switch, also when backing into a berth.
+  const [incoming,outgoing]=direction>0?[a,b]:[b,a]
+  const turn=table.turns?.[incoming.key]
+  if(turn?.to===outgoing.key&&table.routes){
+    const exit=outgoing.s-table.routes[outgoing.key].first
+    const approach=table.routes[incoming.key].last-incoming.s
+    if(exit<=70)room=Math.min(room,approach+(turn.reverse?Math.max(0,exit-30):exit))
+  }
+  return Number.isFinite(room)?direction*room:Infinity
+}
+
+function clearance(car: Car,others: readonly Car[],project: Projection,direction=1){
+  let room=Infinity
+  for(const other of others){
+    if(other===car)continue
+    const d=project(car,other,direction)*direction
+    if(d>=0)room=Math.min(room,d-spacing)
+  }
+  return Math.max(0,room)
+}
+
+// Feed the cab's own jerk-limited brake. The final bound also protects a
+// reversing driver and covers an already unsafe initial speed or steep grade.
+export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: readonly Car[],project: Projection=distance){
+  const dir=cab.direction,v=Math.abs(cab.speed)
+  const room=clearance({key:cab.route.key,s:cab.s,speed:cab.speed},traffic,project,dir)
+  const limit=cab.s+dir*room
+  const stop=v*v/1.8+v*1.6+Math.max(0,cab.acceleration)*2
+  cab.step(dt,room<=stop?{...input,brake:1}:input)
+  if(dir*(cab.s-limit)>0){
+    cab.s=limit
+    cab.speed=cab.acceleration=cab.traction=0
+    cab.holding=true
+    cab.brake=1
+  }
+}
+
+// Each held duty keeps its immutable service-day offset and a separate chart
+// clock. Sample the chart even while slowing: doors, dwell and the handoff to
+// the next run must all follow the actual car rather than wall time.
+function advance(table: TrafficTable,e: TrafficEntry,local: number,dt: number,room: number): HeldEntry{
+  const {run}=e,chart=table.charts[e.key]
+  const end=local+dt
+  const next=chart.sample(run,end)
+  const v=e.speed
+  const allowed=room<1e-5?0:Math.min(v+1.2*dt,Math.sqrt(2*Math.max(0,room-v*dt)))
+  const travel=Math.min(room,(v+allowed)*.5*dt)
+  if(next.s-e.s<=travel+1e-8){
+    const current=table.current?.(run,end)??run
+    if(current!==run)return {...e,...table.charts[current.key].sample(current,end),
+      key:current.key,run:current,flip:current.flip,local:end}
+    return {...e,...next,local:end}
+  }
+
+  // Invert only this frame's monotone chart segment. Never move a sampled
+  // position by hand: that could put open doors between platforms.
+  let lo=local,hi=end
+  if(travel>1e-8){
+    for(let i=0;i<22;i++){
+      const mid=(lo+hi)/2
+      if(chart.sample(run,mid).s<=e.s+travel)lo=mid
+      else hi=mid
+    }
+  }
+  return {...e,...chart.sample(run,lo),local:lo,speed:allowed,acceleration:(allowed-v)/dt}
+}
+
+function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,live: Map<string,TrafficEntry>){
+  const same=(other?: Car|null)=>{
+    if(!other||other.uid===e.uid)return false
+    const s=other.key===e.key?other.s:table.sharing?.map(other.key,e.key,other.s)
+    if(s!=null)return Math.abs(e.s-s)<spacing
+    if(table.turns?.[other.key]?.to===e.key){
+      return table.routes[other.key].last-other.s+e.s-table.routes[e.key].first<spacing
+    }
+    return false
+  }
+  if(same(own))return true
+  for(const other of live.values())if(same(other))return true
+  return false
+}
+
+export class Separation{
+  table: TrafficTable
+  time: number
+  project: Projection
+  held=new Map<string,HeldEntry>()
+  staged=new Map<string,HeldEntry>()
+  initial: boolean
+  previous: TrafficEntry[]=[]
+
+  constructor(table: TrafficTable,time: number,saved: readonly SavedCar[]=[],project: Projection=(a,b,dir)=>dutyDistance(table,a,b,dir)){
+    this.table=table
+    this.time=time
+    this.project=project
+    this.initial=!saved.length
+    for(const {id,offset,local,speed,staged} of saved){
+      const run: DutyRun|undefined=table.byId.get(id)
+      if(!run)continue
+      const uid=run.vehicle??run.uid
+      const storage=staged?this.staged:this.held
+      storage.set(uid,{...table.charts[run.key].sample(run,local),run,uid,key:run.key,
+        offset,local,speed,number:run.number,flip:run.flip})
+    }
+  }
+  save(){
+    const result: SavedCar[]=Array.from(this.held.values(),e=>({id:e.run.uid,offset:e.offset,local:e.local,speed:e.speed}))
+    for(const e of this.staged.values())result.push({id:e.run.uid,offset:e.offset,local:e.local,speed:0,staged:true})
+    return result
+  }
+  at(time: number,own?: Car|null,displaced?: string|null): TrafficEntry[]{
+    // Waiting on an island can skip several minutes. Step through arrivals
+    // during the skip so an approaching car cannot leap past a parked cab.
+    // A seek to another part of the service week starts a fresh snapshot.
+    if(time<this.time||time-this.time>3600){
+      this.held.clear()
+      this.staged.clear()
+      this.initial=true
+      this.previous=[]
+      this.time=time
+    }
+    if(this.initial){
+      this.initial=false
+      if(this.table.sharing?.diamonds?.size){
+        // Recreate the approach to a junction on a time jump. Otherwise
+        // trips whose posted times overlap are born inside each other.
+        const end=this.time
+        this.time=end-180
+        this.update(this.time,null,null)
+        while(this.time<end)this.update(Math.min(end,this.time+.5),null,null)
+      }
+    }
+    while((own||this.held.size||this.table.sharing)&&time-this.time>.5)this.update(this.time+.5,own,displaced)
+    return this.update(time,own,displaced)
+  }
+  update(time: number,own?: Car|null,displaced?: string|null): TrafficEntry[]{
+    const dt=time-this.time
+    this.time=time
+    const all=this.table.at(time)
+    if(!own&&!this.held.size&&!this.table.sharing){
+      this.previous=displaced?all.filter(e=>e.uid!==displaced):all
+      return this.previous
+    }
+    const live=new Map<string,TrafficEntry>()
+    for(const e of all)if(e.uid!==displaced)live.set(e.uid,e)
+    if(displaced!=null){
+      this.held.delete(displaced)
+      this.staged.delete(displaced)
+    }
+    if(dt>0){
+      const traffic=own?[...this.previous,own]:this.previous
+      // Even nominal runs can converge at a merge. Legacy tables only
+      // need to check for delays introduced by the driver or the queue.
+      const leaders: Car[]=this.table.sharing?traffic:[...this.held.values()]
+      if(!this.table.sharing&&own)leaders.push(own)
+      for(const e of this.previous){
+        if(e.uid===displaced)continue
+        const held=this.held.get(e.uid)
+        const available=clearance(e,held?traffic:leaders,this.project)
+        if(!held&&available>e.speed*dt+(e.speed+1.2*dt)**2/2)continue
+        if(held&&available<1e-5&&!e.speed&&e.stop<0&&!e.run.layover){
+          if(e.acceleration)this.held.set(e.uid,{...e,local:held.local,acceleration:0})
+          continue
+        }
+        const local=e.local??(time-dt-e.offset)
+        const next=advance(this.table,e,local,dt,available)
+        // Recover delay only inside a closed-door layover. Each interval
+        // ends at the next movement, never skip a leg or a platform call.
+        if(held&&next.run.layover&&next.stop<0&&!next.speed){
+          const stages=next.run.layover
+          for(let i=1;i<stages.length;i++){
+            const {leg,start}=stages[i-1]
+            if(next.local>=start+leg.minimum&&next.local<stages[i].start){
+              next.local=Math.min(time-next.offset,stages[i].start)
+              break
+            }
+          }
+        }
+        if(!next.active)this.held.delete(e.uid)
+        else if(held||next.local<local+dt)this.held.set(e.uid,next)
+      }
+    }
+    for(const [uid,e] of this.held)live.set(uid,e)
+    // A depot start has no predecessor. Admit it to the network once its
+    // first berth is free. Never withdraw a car which is already in play.
+    if(own||this.staged.size||this.held.size){
+      for(const [uid,e] of live){
+        if(!e.run||e.run.previousId||e.stop!==0||this.held.has(uid)||this.staged.has(uid)||
+           time-e.offset-e.run.arrive[0]>dt+1e-6||this.previous.some(p=>p.uid===uid))continue
+        if(occupied(this.table,e,own,live)){
+          this.staged.set(uid,{...e,local:e.run.arrive[0],speed:0,doors:0})
+        }
+      }
+      for(const [uid,e] of this.staged){
+        live.delete(uid)
+        if(occupied(this.table,e,own,live))continue
+        this.staged.delete(uid)
+        this.held.set(uid,e)
+        live.set(uid,e)
+      }
+    }
+    this.previous=Array.from(live.values())
+    return this.previous.slice()
+  }
+}

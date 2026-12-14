@@ -172,7 +172,8 @@ export function createGranite(){
     mesh.renderOrder=1
     group.name='Kallio '+tile.key
     group.add(mesh)
-    group.userData.dispose=()=>{mesh.geometry.dispose();mat.dispose();tex.dispose()}
+    mat.addEventListener('dispose',()=>tex.dispose())
+    group.userData.dispose=()=>{mesh.geometry.dispose();mat.dispose()}
     return group
   }
   function update({season}){

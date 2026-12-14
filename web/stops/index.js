@@ -190,11 +190,12 @@ function build(width,full,side) {
 }
 
 const rail=0x1e433f, blue='#0075bc', ink='#102f47', white='#ffffff'
-function canvas(w,h) {
+function canvas(w,h,scale) {
   const c=document.createElement('canvas')
-  c.width=w
-  c.height=h
+  c.width=w*scale
+  c.height=h*scale
   const ctx=c.getContext('2d')
+  ctx.scale(scale,scale)
   const map=new CanvasTexture(c)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
@@ -211,8 +212,8 @@ function canvas(w,h) {
   return {map,ctx,rect,text}
 }
 
-function signs(name,nameSV,code,platform,line,destination,destinationSV,zone) {
-  const {map,ctx,rect,text}=canvas(2048,1024)
+function signs(name,nameSV,code,platform,line,destination,destinationSV,zone,scale) {
+  const {map,ctx,rect,text}=canvas(2048,1024,scale)
   const black='#191b22'
   rect(0,0,2048,1024,white)
   rect(0,0,768,352,'#ffbe13')
@@ -293,7 +294,7 @@ function swedish(destination) {
 }
 
 export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
-  platform='1',line='12',destination='Laajasalo',destinationSV=swedish(destination),zone='',width=3.8,side=1,compact=false}={}) {
+  platform='1',line='12',destination='Laajasalo',destinationSV=swedish(destination),zone='',width=3.8,side=1,compact=false,scale=1}={}) {
   if(!Number.isFinite(width)||width<2) throw new RangeError('Stop needs at least 2 m')
   const full=!compact && width>=2.85
   const key=[width,full,side].join('/')
@@ -303,10 +304,10 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   const group=new Group()
   group.name='Pysäkki '+code+' '+name
   if(side<0) group.rotation.y=Math.PI
-  const display=canvas(1024,576)
+  const display=canvas(1024,576,scale)
   const materials={
     body:new MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.5}),
-    print:new MeshBasicMaterial({map:signs(name,nameSV,code,platform,line,destination,destinationSV,zone),toneMapped:false}),
+    print:new MeshBasicMaterial({map:signs(name,nameSV,code,platform,line,destination,destinationSV,zone,scale),toneMapped:false}),
     leds:new MeshBasicMaterial({map:display.map,toneMapped:false})
   }
   if(full) {
@@ -403,7 +404,13 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
     disposed=true
     group.clear()
     for(const mat of Object.values(materials)) {
-      mat.map?.dispose()
+      if(mat.map){
+        const surface=mat.map.image
+        mat.map.dispose()
+        // Relinquish this stop's canvas backing stores now. WebKit may
+        // otherwise keep them until long after a GPU texture was deleted.
+        surface.width=surface.height=0
+      }
       mat.dispose()
     }
     if(--parts.refs===0) {

@@ -35,3 +35,29 @@
  #find-detail:has(.confirm:not([hidden])){display:flex;gap:6px;align-items:center}
  #find-detail .confirm{width:auto;flex:1;white-space:nowrap;font-size:16px;padding:0 10px}
 }
+
+/* The atlas keeps its own viewport and gesture surface as the sheet resizes. */
+#map-sheet{font:600 16px var(--title);color:var(--jade);min-height:44px;gap:4px}
+#map-sheet[aria-expanded=false] .icon{transform:rotate(180deg)}
+#screen.mapped #page:has(#map-sheet) header{display:flex;align-items:center;gap:12px;padding:4px var(--pad) 4px var(--pad-l)}
+#page:has(#map-sheet) header .over{display:none}
+#screen.mapped #page:has(#map-sheet) header .tool{position:static;transform:none;order:2;width:44px;height:44px;margin-left:auto}
+#screen.mapped #page:has(#map-sheet) h2{font-size:23px}
+#screen.mapped.folded{flex-direction:column-reverse}
+#screen.mapped.folded #page{width:100%;height:auto;padding-top:0}
+#screen.folded #page>:not(header,#find-detail),#screen.folded #find-detail:not(:has(strong)){display:none}
+#screen[data-page=map].folded #page #find-detail{padding-block:5px;max-height:none}
+#screen.folded #find-detail .confirm{margin-top:0;min-height:44px}
+@media(min-width:696px),(orientation:landscape){
+ #screen[data-page=map].folded #page #find-detail:has(strong){display:flex;align-items:center;gap:12px}
+ #screen[data-page=map].folded #page #find-detail .confirm{margin-left:auto;width:auto}
+}
+@media(max-height:460px),(max-width:695px) and (orientation:portrait){
+ #screen.mapped:not(.folded) #page:has(#map-sheet){overflow-y:auto}
+ #page:has(#map-sheet) #find-list{min-height:115px}
+ #screen.mapped #page:has(#map-sheet) header{position:sticky;top:0;z-index:3;background:var(--paper)}
+}
+@media(max-width:365px){
+ #screen.mapped #page:has(#map-sheet) header{gap:7px;padding-inline:12px}
+ #screen.mapped #page:has(#map-sheet) h2{font-size:21px}
+}

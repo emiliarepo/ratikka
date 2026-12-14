@@ -222,19 +222,23 @@ const seaFragment=declaration+`
     float fresnel=.09+.82*pow(1.-c,3.8);
     float angle=max(0.,1.-dot(ref,sunDir));
     vec3 sky=gradient(ref)+glow(angle)*.58;
-    vec4 proj=mirrorClip*vec4(vSurface,1.);
-    vec2 m=proj.xy/max(.02,proj.w)*.5+.5;
-    // The projected surface tangent accounts for camera heading and roll.
-    vec4 delta=mirrorClip*vec4(ref-vec3(-v.x,v.y,-v.z),0.);
-    m+=(delta.xy-(m*2.-1.)*delta.w)*.29;
-    float valid=smoothstep(.0,.065,min(min(m.x,1.-m.x),min(m.y,1.-m.y)))*step(.0,proj.w);
-    vec4 mirrored=texture2D(reflection,clamp(m,.0,1.));
-    float weight=valid*showMirror;
-    // The linear RGBA8 mirror clips hot red channels first. Keep its
-    // silhouettes, then reconstruct the solar streak below in scene light.
-    vec3 image=mirrored.rgb;
-    image.gb*=1.-vec2(.21,.17)*amber*smoothstep(.79,1.,image.r);
-    sky=mix(sky,image,weight*.95);
+    float openSky=1.;
+    if(showMirror>.5){
+      vec4 proj=mirrorClip*vec4(vSurface,1.);
+      vec2 m=proj.xy/max(.02,proj.w)*.5+.5;
+      // The projected surface tangent accounts for camera heading and roll.
+      vec4 delta=mirrorClip*vec4(ref-vec3(-v.x,v.y,-v.z),0.);
+      m+=(delta.xy-(m*2.-1.)*delta.w)*.29;
+      float valid=smoothstep(.0,.065,min(min(m.x,1.-m.x),min(m.y,1.-m.y)))*step(.0,proj.w);
+      vec4 mirrored=texture2D(reflection,clamp(m,.0,1.));
+      float weight=valid;
+      // The linear RGBA8 mirror clips hot red channels first. Keep its
+      // silhouettes, then reconstruct the solar streak below in scene light.
+      vec3 image=mirrored.rgb;
+      image.gb*=1.-vec2(.21,.17)*amber*smoothstep(.79,1.,image.r);
+      sky=mix(sky,image,weight*.95);
+      openSky=mix(1.,smoothstep(.04,.44,image.r),weight);
+    }
     vec3 deep=mix(vec3(.026,.102,.127),vec3(.009,.058,.081),smoothstep(.04,.51,c));
     deep*=.78+.38*gust+.31*swell.y;
     vec3 col=mix(deep*mix(1.-.33*cloud,.054,night),sky,fresnel);
@@ -243,7 +247,6 @@ const seaFragment=declaration+`
     vec2 crossSun=ref.xz-sunDir.xz+vec2(-v.z,v.x)*(.097*swell.y+.064*chop.y);
     float path=exp(-dot(crossSun,crossSun)*214.-angle*5.);
     float glitter=.24*exp(-angle*270.)+1.64*exp(-angle*2300.);
-    float openSky=mix(1.,smoothstep(.04,.44,image.r),weight);
     vec3 gold=mix(sunlight,vec3(1.,.61,.22),amber);
     col+=gold*sunBright*openSky*(glitter+path*(.06+1.72*amber)*max(0.,.5+1.84*chop.y+1.12*swell.y));
     if(night>.25){

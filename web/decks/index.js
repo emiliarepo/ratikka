@@ -1,6 +1,7 @@
+import {railings} from './railings.js'
 import {deckFinish,studyWeather} from '../bridges/finish.js'
 import {BackSide,Float32BufferAttribute} from 'three'
-import {Batch,group,paint,xyz,lerp3} from '../view/mesh.js'
+import {Batch,group,paint,xyz} from '../view/mesh.js'
 import {clamp} from '../core/route.js'
 import {bridgeLevel} from '../core/spatial.js'
 
@@ -8,24 +9,9 @@ const surfaceColors={
   6:0xb7b3aa,7:0x66696e,8:0x995646,10:0xbbafa4,11:0x998e85,
   12:0xc0b7ad,13:0x888684,19:0xa7a39a
 }
-const concrete=0xa29d94, fascia=0x9f9e96,steel=0x677577, cap=0x878d87
-function rail(m,a,b){
-  const n=Math.max(1,Math.round(Math.hypot(a[0]-b[0],a[2]-b[2])/2.3))
-  const raised=(p,y)=>[p[0],p[1]+y,p[2]]
-  for(let i=0;i<n;++i){
-    const c=lerp3(a,b,i/n)
-    m.beam(raised(c,.05),raised(c,1.144),.064,.068,steel)
-    for(let k=1;k<11;k++){
-      const v=lerp3(a,b,(i+k/11)/n)
-      m.beam(raised(v,.237),raised(v,1.02),.019,.021,cap)
-    }
-  }
-  for(const [h,w,color] of [[.078,.164,0xc0b8a8],[.24,.058,steel],[1.025,.046,steel],[1.145,.068,cap]]){
-    m.beam(raised(a,h),raised(b,h),w,w,color)
-  }
-}
+const concrete=0xa29d94, fascia=0x9f9e96
 function build(d,mat,fittings){
-  const slab=new Batch(),detail=new Batch(),coords=[]
+  const slab=new Batch(),coords=[]
   const [x,z,u,v,L]=d.axis
   const depth=d.depth??clamp(.05*L,.53,1.35)
   const base=(a,dy)=>[a[0],a[1]-dy,a[2]]
@@ -52,7 +38,6 @@ function build(d,mat,fittings){
     if(a[3]){
       slab.beam(base(a,.08),base(b,.08),.238,.189,concrete)
       slab.beam(base(a,depth*.84),base(b,depth*.84),.094,.109,0x676863)
-      rail(detail,a,b)
     }
   }
   // Estimate the support spacing only for large crossings. Short canal
@@ -86,11 +71,11 @@ function build(d,mat,fittings){
     attrs.set(coords)
     main.geometry.setAttribute('lane',new Float32BufferAttribute(attrs,3))
   }
-  const fine=detail.mesh(fittings,'railings '+d.way)
+  const fine=railings([d.rim,...d.flanks||[]],fittings,d.way)
   return {x:x+u*L*.5,z:z+v*L*.5,main,fine,L}
 }
 export function otherBridges(paths,weather){
-  const root=group('Muut sillat'),mat=deckFinish(paint(),'SECONDARY',weather?.u??studyWeather()),fittings=paint(),list=[]
+  const root=group('Muut sillat'),mat=deckFinish(paint(),'SECONDARY',weather?.u??studyWeather()),fittings=paint({vertexColors:false}),list=[]
   // The slab has a reverse-wound soffit. Cast from that skin so the sun
   // cannot write the receiving carriageway into its own shadow footprint.
   mat.shadowSide=BackSide

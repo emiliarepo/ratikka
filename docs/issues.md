@@ -7,7 +7,8 @@
 - [The grade audit](landings.md) tracks remaining outliers. Check the changing Nihti shoreline, recent fill, crossing materials, and multi-level approaches such as Fabianinkatu and Pengerkatu in the field.
 - Off-route walking stops at unloaded cells, unsuitable surfaces and mapped obstructions. Collision is a height and occupancy model. Small street furniture, moving people and trams do not all block the player.
 - The timetable still lacks enforced signals, depot runs and some conflicting moves. Road actors wait for trams and preserve their identities through tile changes. Off-camera traffic is simulated in a limited area. Long queues and sparse island buses remain. Passenger groups can overlap near doorways.
-- An iPhone Air playtest of the public game reported both weak graphics and poor frame pacing. Reproduce in Safari and compare resolution, lighting, memory pressure and time spent loading. Emulated phone viewports on the M1 Max do not measure handheld performance.
+- Mobile Safari returned to the loading screen at Ride startup and north of REDI on line 13. The [mobile resource tests](memory.md) cover graphics interruptions and reduce retained allocations. The physical cause and sustained performance remain open.
+- Inspect the elevated streets and metro at REDI, the Tripla base, Pasila footbridges and crossings along the whole of 13 before expanding again.
 - Bird mode suspends the journey. Low flights can clip small building details. Boarding thresholds and seat changes snap to position. Test the gamepad controls on physical hardware.
 
 ## Visual and platform work

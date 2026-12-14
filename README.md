@@ -40,7 +40,7 @@ The timetable snapshot used during development is the week of 14 December 2026. 
 | Journey | M finds stops, live trams and your previous location. Search by Finnish or Swedish name, line, destination or code. H hides controls. P pauses and resumes. Esc also pauses once the browser releases the pointer. Continue recovers the last local session. |
 | Inspect | F2 opens a survey camera. WASD moves, R and F change altitude. Shift accelerates, Alt slows down. |
 
-Use the keyboard, touch controls or a [standard gamepad](docs/gamepad.md). Choose **All lines** above the map to see the playable services and the wider network. Open **Settings → Sound** from the title screen to audition the [score](docs/score.md), adjust the mix or turn off music during journeys.
+Use the keyboard, touch controls or a [standard gamepad](docs/gamepad.md). Tap the destination or choose **All lines** above the map to see the playable services and the wider network. Open **Settings → Sound** from the title screen to audition the [score](docs/score.md), adjust the mix or turn off music during journeys.
 
 Touch devices have a steering pad on foot, cab controls and tap targets for transfers. The game has no telemetry or hosted saves.
 
@@ -49,6 +49,8 @@ Touch devices have a steering pad on foot, cab controls and tap targets for tran
 Start with the [route and integration checks](docs/northbound.md) for the northern extension. Run them with the same set of lines used for the city build.
 
 ```sh
+npm run typecheck
+npm run build
 node --test tests/*.test.mjs
 .venv/bin/python -m pytest -q tests sources/hsl/test_convert.py sources/rails/test_match.py sources/fronts/test_fronts.py
 .venv/bin/python -m playwright install chromium --no-shell
@@ -66,7 +68,7 @@ The journey test starts its own loopback server and saves game captures and meas
 
 ## Development notes
 
-- [Architecture and migration](docs/architecture.md) · [Engine assessment](docs/engines.md) · [Compiled city format](docs/city.md)
+- [Strict TypeScript](docs/types.md) · [Architecture](docs/architecture.md) · [Engine assessment](docs/engines.md) · [Compiled city format](docs/city.md)
 - [Data inventory](docs/sources.md) · [Bridge sections](docs/bridges.md) · [Tram model](docs/vehicle.md) · [Map](docs/kartta.md)
 - [Known issues](docs/issues.md) · [Roadmap](docs/roadmap.md) · [Progress](docs/progress.md) · [Reference baseline](docs/baseline.md)
 

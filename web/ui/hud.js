@@ -23,6 +23,7 @@ export class HUD{
       <div id="stop-line">${badge}<div class="next-stop"><small id="stop-tag"></small><b id="stop-title"></b></div></div>
       <div id="to-next"><span></span></div></div>
       <div id="hud-tools"><time id="clock"></time>${button('camera','Change view (C)','lens')}${button('map','City map (M)','map')}${button('pause','Pause (Esc)','pause')}</div>
+      <span id="cab-limit" aria-label="Speed limit"></span>
       <div id="gauge">
         <svg viewBox="0 0 114 114" aria-hidden="true">${ring('recess',49,135)}${ring('velocity',49,135)}</svg>
         <div id="limit"></div><b id="speed">0</b><span id="unit">km/h</span><strong id="drive-dir">D</strong>
@@ -99,6 +100,7 @@ export class HUD{
       el('gauge').classList.toggle('fast',excess)
       write('speed',Math.round(speedKmh))
       write('limit',limit)
+      if(cab&&s.touch)write('cab-limit',limit)
       el('velocity').style.strokeDasharray=(Math.min(80,speedKmh)*.9375)+' 100'
       el('power').style.transform='scaleX('+(t.traction||0)+')'
       el('brake').style.transform='scaleX('+(t.brake||0)+')'
