@@ -1,9 +1,9 @@
-import {PI,cos,sin,stone,light,shade,plinth,brass,bronze,ink,slate,copper,edge,seam,cream,noise} from './atelier.js'
+import {PI,cos,sin,stone,light,shade,plinth,brass,bronze,ink,slate,copper,edge,seam,cream,noise,type atelier} from './atelier.js'
 
-export function wings(g){
+export function wings(g: ReturnType<typeof atelier>){
   const {face,panel,block,ring,wall}=g
   // Shallow sky reflections above a dark sill. Some panes retain warm light.
-  function windowBay(x,w,y,h,z,i,cols=3,publicRoom=false){
+  function windowBay(x: number,w: number,y: number,h: number,z: number,i: number,cols=3,publicRoom=false){
     const c=noise(i*4.1+y),a=publicRoom||c>.58?'warm':c>.3?'dim':'cold'
     panel(x,w+.23,y-.12,h+.12,z,ink)
     panel(x,w,y,h,z+.027,c>.5?0x72919d:0x618092,a,.25+c*.21,1.08+c*.64)
@@ -20,7 +20,7 @@ export function wings(g){
     }
   }
 
-  function roof(x,w,z,d,y,h,c=slate){
+  function roof(x: number,w: number,z: number,d: number,y: number,h: number,c: number=slate){
     const rows=[[z+.21,y],[z-d*.115,y+.59*h],[z-d*.27,y+.875*h],[z-d*.5,y+h],
       [z-d*.73,y+.875*h],[z-d*.88,y+.59*h],[z-d-.21,y]]
     for(let i=1;i<rows.length;i++){
@@ -42,7 +42,7 @@ export function wings(g){
       block(t,1.59,y+h+.64,y+h+.81,z-d*.47+.08,z-d*.53-.08,ink,true)
     }
   }
-  function dormer(x,y,z,r){
+  function dormer(x: number,y: number,z: number,r: number){
     ring(x,y,0,r,z,z,0x8097a0,10,0,PI,'dim')
     ring(x,y,r,r+.16,z+.064,z+.064,ink,10,0,PI)
     ring(x,y,r+.16,r+.25,z+.071,z+.071,plinth,10,0,PI)
@@ -55,7 +55,7 @@ export function wings(g){
     }
   }
 
-  function gallery(x,w,count,h,base,colour=stone,deep=false){
+  function gallery(x: number,w: number,count: number,h: number,base: number,colour: number=stone,deep=false){
     const dx=w/count
     panel(x,w,1.1,h,-.5,shade)
     block(x,w,1.1,base+.18,.15,-.52,plinth)
@@ -89,7 +89,7 @@ export function wings(g){
     }
   }
 
-  function hotel(x,w,count,h,base,colour,attic=false){
+  function hotel(x: number,w: number,count: number,h: number,base: number,colour: number,attic=false){
     const dx=w/count
     block(x,w,1.19,h,-.19,-.73,colour)
     block(x,w,1.13,base+.39,.063,-.32,plinth)
@@ -107,7 +107,7 @@ export function wings(g){
     }
   }
 
-  function hotelEntrance(x){
+  function hotelEntrance(x: number){
     const c=0xe7c2a2
     block(x,5.64,1.41,19.02,.37,-.43,c)
     block(x,5.72,1.36,2.88,.5,-.41,plinth)

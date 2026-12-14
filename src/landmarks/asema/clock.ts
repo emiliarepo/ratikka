@@ -1,11 +1,12 @@
 import * as T from 'three'
-import {PI,cos,sin,stone,shade,brass,plinth,ink,copper,seam,edge,bronze,cream} from './atelier.js'
+import {PI,cos,sin,stone,shade,brass,plinth,ink,copper,seam,edge,bronze,cream,type atelier} from './atelier.js'
 
 // One moving mesh for all ten hands, including the smaller hall clock.
-export function clocks(g,group){
+export function clocks(g: ReturnType<typeof atelier>,group: T.Group){
   const {wall,face,point,ring,panel,block,loft,bar}=g
-  const dials=[]
-  function dial(x,y,z,r){
+  type Position = ReturnType<typeof g.point>
+  const dials: {origin: Position; right: Position; r: number}[]=[]
+  function dial(x: number,y: number,z: number,r: number){
     ring(x,y,r,r*1.14,z,z-.09,seam,48)
     ring(x,y,r*1.08,r*1.12,z+.015,z+.015,edge,48)
     ring(x,y,0,r,z,z,0xfff6df,48,0,PI*2,'opal')
@@ -89,8 +90,8 @@ export function clocks(g,group){
     const hands=[[PI/6,.066,1.19/1.5],[2*PI,.039,1]].map(([speed,w,h])=>({
       speed,outline:[[-w,-.15],[w,-.15],[w*.54,h],[w*.54,h],[-w*.54,h],[-w,-.15]]
     }))
-    let last
-    return hour=>{
+    let last: number | undefined
+    return (hour: number)=>{
       if(hour===last)return
       last=hour
       let i=0

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {atelier,PI,cos,sin,stone,shade,slate,seam,bronze,plinth} from './atelier.js'
+import {atelier,PI,cos,sin,stone,shade,slate,seam,bronze,plinth,type Point3} from './atelier.js'
 import {lighting} from './light.js'
 import {clocks} from './clock.js'
 import {portal} from './portal.js'
@@ -22,7 +22,7 @@ export function createAsema(){
   portal(g,clock,true)
   // Barrel vault and its north lunette.
   for(let i=0;i<32;i++){
-    const p=(j,z)=>[10.93*cos(j*PI/32),12.75+11.46*sin(j*PI/32),z]
+    const p=(j: number,z: number): Point3=>[10.93*cos(j*PI/32),12.75+11.46*sin(j*PI/32),z]
     face(slate,p(i,1.49),p(i+1,1.49),p(i+1,-37.32),p(i,-37.32))
     face(shade,p(i,-37.32),p(i+1,-37.32),[0,12.75,-37.32])
     face(seam,p(i,1.58),p(i,-37.34),[p(i,0)[0],p(i,0)[1]+.067,-37.34],
@@ -122,12 +122,17 @@ export function createAsema(){
   }
 
   const time=clock.hands(),light=lighting(g.finish())
-  function update({hour=12,night=0}){
+  function update({hour=12,night=0}: {hour?: number; night?: number}){
     time(hour)
     light(night)
   }
   function dispose(){
-    for(const child of group.children){child.geometry.dispose();child.material.dispose()}
+    for(const child of group.children){
+      if(!(child instanceof T.Mesh))continue
+      const geometry:unknown=child.geometry,material:unknown=child.material
+      if(geometry instanceof T.BufferGeometry)geometry.dispose()
+      if(material instanceof T.Material)material.dispose()
+    }
   }
   update({})
   return {group,update,dispose}
