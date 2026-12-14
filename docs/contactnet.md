@@ -4,7 +4,7 @@ Local solver and matched-route fixture, 14 December 2026. Lines 13 and 11 use on
 
 ## Integration
 
-The compiler calls `compile_contact` with the installed road and track geometry. The network extension is in `compiler/contactnet.py` and the renderer is in `web/contact/index.js`.
+The compiler calls `compile_contact` with the installed road and track geometry. The network extension is in `compiler/contactnet.py` and the renderer source is [`src/contact/index.ts`](../src/contact/index.ts) and builds to `web/contact/index.js`.
 
 The existing assignment `paths['contact'] = compile_contact(paths, clearance)` still returns the line 12 list. With extra routes it also sets `paths['contactNetwork']` before packing. Supply complete outbound and return pairs, metre-sampled XYZ, all platform polygons, tile keys, OSM ways and municipal streets for the whole region. A bridge may specify `track` to identify its station axis. Line 12 retains its compiled deck profile. Additional routes use the spatial exclusions from the 13 and 11-south overrides, bridge axes and crossing polygons. They receive no mast bases at excluded sites. A row without bases uses approximate transverse suspension. The 48 m cross-wires have no surveyed anchors and can extend beyond a bridge or through nearby walls.
 
