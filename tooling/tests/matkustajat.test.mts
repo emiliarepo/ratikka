@@ -1,6 +1,7 @@
 import {createHash} from "node:crypto"
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {InstancedMesh} from 'three'
 import {plan,sample,demand,giveWay} from '../web/matkustajat/flow.js'
 import {createTravellers} from '../web/matkustajat/index.js'
 
@@ -12,11 +13,11 @@ const station={stock:[2,5,7,10,13,15,18].map(i=>({pad:data.pads[i-1]})),
 
 test('peak demand, late service, waiting groups and occupied tracks',()=>{
   const people=plan(station,data)
-  const count=h=>people.filter(p=>p.rank<demand(h)).length
+  const count=(h:number)=>people.filter(p=>p.rank<demand(h)).length
   assert.ok(count(8)>count(12)&&count(16.5)>count(6)&&count(6)>count(2))
   assert.ok(count(2)>0)
   assert.ok(people.some(p=>p.bag&&people.some(q=>q.id===p.id+1&&q.rank===p.rank)))
-  const moving=track=>people.filter(p=>p.speed&&Math.floor(p.id/1000)===track).length
+  const moving=(track:number)=>people.filter(p=>p.speed&&Math.floor(p.id/1000)===track).length
   assert.ok(moving(5)>moving(6))
   assert.equal(new Set(people.map(p=>p.id)).size,people.length)
   assert.equal(plan(station,null).length,0)
@@ -27,6 +28,7 @@ test('15 and 60 Hz agree through turns and loop boundaries',()=>{
   const people=plan(station,data)
   for(const p of people.filter(p=>p.speed&&p.id%1000===0)){
     let a=sample(p,0)
+    assert.ok(p.path)
     const duration=Math.ceil(p.path.period/p.speed)
     for(let i=1;i<=duration*60;i++){
       const b=sample(p,i/60)
@@ -52,18 +54,18 @@ test('player clearance checks walkability, and cannot displace onto a track',()=
 })
 
 test('station-only rendering, camera culling and disposal',()=>{
-  const t=createTravellers(station,data),eye={x:-240,z:-195}
+  const t=createTravellers(station,data),eye={x:-240,y:0,z:-195}
   for(const hz of [15,60]){
     for(let i=0;i<8;i++)t.update({hour:8,clock:28800+i/hz,season:'winter',walker:eye},eye)
     let instances=0
     t.group.traverseVisible(m=>{
-      if(!m.isInstancedMesh)return
+      if(!(m instanceof InstancedMesh))return
       instances+=m.count
       assert.ok(m.instanceMatrix.array.subarray(0,m.count*16).every(Number.isFinite))
     })
     assert.ok(instances>0)
   }
-  t.update({time:80,hour:14},{x:0,z:0})
+  t.update({time:80,hour:14},{x:0,y:0,z:0})
   assert.equal(t.group.visible,false)
   t.dispose()
   assert.equal(t.group.children.length,0)
@@ -71,11 +73,11 @@ test('station-only rendering, camera culling and disposal',()=>{
 test('fixed-time passenger scenes match the original JS',()=>{
   const eye={x:-240,y:5.7,z:-195}, t=createTravellers(station,data)
   const snapshots=[]
-  for(const [hour,time,season] of [[8,28800,'winter'],[8,28800.02,'winter'],[12,43200,'summer']]){
+  for(const [hour,time,season] of [[8,28800,'winter'],[8,28800.02,'winter'],[12,43200,'summer']] as const){
     t.update({hour,time,season,walker:eye},eye)
     const h=createHash('sha256')
     t.group.traverseVisible(mesh=>{
-      if(!mesh.isInstancedMesh)return
+      if(!(mesh instanceof InstancedMesh))return
       h.update(String(mesh.count)+':')
       for(const attr of [mesh.instanceMatrix,mesh.instanceColor]){
         if(!attr)continue
