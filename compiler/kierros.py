@@ -53,6 +53,33 @@ def _kuusitie(incoming, outgoing, tracks):
     return loop
 
 
+def _karjalankatu(line, tracks):
+    # The two consecutive OSM chords on w330236615 meet with a 19° step.
+    # Use their joint as a survey control, keeping the following tangents
+    # and both branch cuts unchanged outside a 36 m interval.
+    feature = next(f for f in tracks['features'] if f['properties']['id'] == 330236615)
+    points = np.asarray(feature['geometry']['coordinates'])
+    error = np.linalg.norm(points-[25496340.75,6675584.92],axis=1)
+    if error.min()>.15:
+        raise ValueError('Recheck Karjalankatu OSM bend')
+    center = Point(points[error.argmin()])
+    if center.distance(line)>.25:
+        raise ValueError('Unmatched Karjalankatu track')
+    station = line.project(center)
+    xy = np.asarray(line.coords)
+    ds = np.linalg.norm(np.diff(xy,axis=0),axis=1)
+    where = np.abs(np.r_[0,np.cumsum(ds)]-station)
+    local = where<18
+    weight = np.clip((18-where[local])/8,0,1)
+    x = xy[local]
+    smooth = gaussian_filter1d(x,1.8/np.median(ds),axis=0)
+    shift = (smooth-x)*(weight**2*(3-2*weight))[:,None]
+    if np.max(np.linalg.norm(shift,axis=1))>.17:
+        raise ValueError('Recheck Karjalankatu chord fit')
+    xy[local] += shift
+    return LineString(xy)
+
+
 def _angle(u, v):
     return np.degrees(np.arctan2(abs(u[0]*v[1]-u[1]*v[0]), np.dot(u, v)))
 
@@ -80,6 +107,7 @@ def routes(service, tracks=None):
         raise ValueError('Expected Kuusitie arrival H0137')
     if tracks is None:
         tracks = read(CACHE/'rails/tracks.geojson')
+    lines['3-1'] = _karjalankatu(lines['3-1'], tracks)
     loop = _kuusitie(lines['3-0'], lines['3-1'], tracks)
     _check_join(lines['3-0'], loop)
     lines['3-0'] = LineString([*lines['3-0'].coords, *list(loop.coords)[1:]])

@@ -70,7 +70,10 @@ _EDGES = {
     "H0254": (0, 68099, -13, 17, 2.5),
     "H0252": (1113145702, 67979, -57.6, 34.9, 3.35),
     "H0306": (27193200, 56938, -50.9, 7.6, 2.25),
-    "H0304": (34071761, 56916, -47.4, 11.9, 3.4),
+    # The YLRE pavement includes the curved return to Vuorikatu 14.
+    # A full-width rectangular kerb cuts through b741738. Stop at its
+    # narrowest usable section, keeping 36 cm clear of the registry wall.
+    "H0304": (34071761, 56916, -47.4, 11.9, 2.45),
     "H0302": (1135803010, 96250, -33.9, 20, 4.09),
     "H0702": (1135803775, 57121, -54.7, 24, 3.7),
     "H0802": (42919368, 469260, -18.5, 7.5, 2.35),

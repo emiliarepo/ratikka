@@ -1,0 +1,170 @@
+"""Close short gaps below a single surveyed ground floor, in packed centimetres."""
+from base64 import b64decode, b64encode
+
+import numpy as np
+import shapely as sh
+
+from .facades import REPLACED
+from .geo import ROOT, X0, Z0, read
+
+# Independent ground floors and shop/door surveys. Keep these out of the
+# generic treatment even when their optional decoration cache is absent.
+SPECIAL = REPLACED | {'b881427', 'b874238', 'b794284'}
+for group in read(ROOT/'compiler/overrides/arcades.json').values():
+    SPECIAL.update(group)
+FITTED = {285,286,291,295,305,375,287,288,289,290,360,361,362,377,379,378,
+          248,228,231,2104,2106,2101,2128,2112,2127,2123,2122,2418,2409,
+          2421,2423,47744,2102,71149,72743,66515}
+ORDINARY = {'Asuinrakennus', 'Asuin- ja liikerakennus', 'Liikerakennus',
+            'Toimistorakennus', 'Varastorakennus', 'Talousrakennus', 'Tehdas',
+            'Opetusrakennus', 'Päiväkoti', 'Muuntamo', 'Pienteollisuusrakennus'}
+
+
+def floor_edges(tri):
+    """Require one simple floor and a matching wall on every boundary edge."""
+    bottom = tri[:, :, 1] == tri[:, :, 1].min()
+    n = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])
+    floor = bottom.all(axis=1) & (n[:, 1] < 0)
+    # Downward soffits, galleries, ramps and split levels. A small inward
+    # lean of a surveyed vertical facade is common after cm quantisation.
+    if not floor.any() or np.any(~floor & (n[:, 1] < -.04*np.linalg.norm(n, axis=1))):
+        return
+    walls = (bottom.sum(axis=1) == 2) & (abs(n[:, 1]) <= .04*np.linalg.norm(n, axis=1))
+    ids = np.flatnonzero(walls)
+    high = np.argmin(bottom[ids], axis=1)
+    edges = tri[ids[:, None], (high[:, None]+[2, 1]) % 3][:, :, [0, 2]]
+    if len(edges) < 3:
+        return
+    # Floor winding is CCW in x,z. Cancel only internal diagonals. A
+    # missing wall beside an entrance must never be reconstructed.
+    rim = set()
+    for a,b,c in tri[floor][:, :, [0, 2]].tolist():
+        a,b,c = tuple(a),tuple(b),tuple(c)
+        for u,v in ((a,b),(b,c),(c,a)):
+            if (v,u) in rim:
+                rim.remove((v,u))
+            else:
+                rim.add((u,v))
+    if len(rim) != len(edges) or rim != {(tuple(a),tuple(b)) for a,b in edges.tolist()}:
+        return
+    links = dict(rim)
+    point = min(links)
+    ring = []
+    while point in links:
+        ring.append(point)
+        point = links.pop(point)
+    if len(ring) != len(edges) or ring[0] != point:
+        return
+    shape = sh.Polygon(ring)
+    if not shape.is_valid or shape.area != -n[floor,1].sum()*.5:
+        return
+    return edges
+
+
+def trace(edges):
+    """All extrema of each edge on the rendered NE–SW triangle grid."""
+    a,b = edges.transpose(1,0,2)
+    # x, z and x+z crossing integral metres are the three families of edges.
+    start = np.column_stack((a,a.sum(axis=1)))
+    end = np.column_stack((b,b.sum(axis=1)))
+    lo = np.floor(np.minimum(start,end)).astype(int)+1
+    count = np.maximum(0,np.ceil(np.maximum(start,end)).astype(int)-lo)
+    row = np.repeat(np.arange(count.size),count.ravel())
+    i,j = divmod(row,3)
+    line = lo[i,j] + np.arange(len(i)) - (count.cumsum()-count.ravel())[row]
+    t = (line-start[i,j])/(end[i,j]-start[i,j])
+    both = np.tile(np.arange(len(a)),2)
+    return np.r_[a,b,a[i]+t[:,None]*(b-a)[i]], np.r_[both,i]
+
+
+def elevation(h, points):
+    """Match web/core/spatial.elevation including tile quantisation."""
+    p = points - [X0,Z0]
+    i,k = np.floor(p).astype(int).T
+    if i.min()<0 or k.min()<0 or i.max()+1>=h.shape[1] or k.max()+1>=h.shape[0]:
+        return
+    u,v = p.T - [i,k]
+    a,b,c,d = np.rint(np.array([h[k,i],h[k,i+1],h[k+1,i],h[k+1,i+1]])*100)
+    return np.where(u+v<=1,a+(b-a)*u+(c-a)*v,d+(c-d)*(1-u)+(b-d)*(1-v))
+
+
+def protected(city, shape):
+    if city.bridges.touches(shape,2) or city.crossings.touches(shape,2):
+        return True
+    if any(n.get('entrance') or n.get('barrier')=='gate' for n in city.nodes.near(shape,.65)):
+        return True
+    for way in city.ways.near(shape,.65):
+        if (way.get('bridge') not in (None,'no') or way.get('tunnel') not in (None,'no')
+                or way.get('cutting') not in (None,'no') or way.get('railway')
+                or way.get('highway') or way.get('indoor') or way.get('entrance')):
+            return True
+    return False
+
+
+def panels(edges, base, depth):
+    # The upper two vertices coincide with the surveyed wall. Eight cm
+    # below the lowest rendered crossing leaves a buried construction joint.
+    a,c = edges.transpose(1,0,2)
+    y = base-np.ceil(depth).astype(int)-8
+    top = np.full(len(a),base)
+
+    def vertex(xz,h):
+        return np.column_stack((xz[:,0],h,xz[:,1]))
+
+    corners = np.stack((vertex(a,top),vertex(c,top),vertex(c,y),vertex(a,y)),axis=1)
+    return corners[:,[[0,1,2],[0,2,3]]].reshape(-1,3,3)
+
+
+def fit(city, f, b, origin):
+    """Only add vertical faces. Keep the existing floor for walking queries."""
+    if (not b['mesh'] or b.get('landmark') or f.id in SPECIAL or b['ratu'] in FITTED
+            or f.get('tyyppi') not in ORDINARY or f.get('trimmed')
+            or f.g.geom_type!='Polygon' or f.g.interiors or f.g.area<25):
+        return 0
+    kind = '<i4' if b.get('wide') else '<i2'
+    packed = np.frombuffer(b64decode(b['tri']),kind).reshape(-1,3,3)
+    tri = packed.astype(np.int64)
+    edges = floor_edges(tri)
+    if edges is None:
+        return 0
+    world = edges*.01+origin[[0,2]]
+    points,owner = trace(world)
+    grade = elevation(city.land.h,points)
+    if grade is None or not np.isfinite(grade).all():
+        return 0
+    base = tri[:,:,1].min()
+    gap = base-grade
+    if (grade.min()<35 or gap.max()>165 or gap.min() < -360
+            or -40 < gap.max() < 2):
+        return 0
+    if (city.land.in_water(points).any() or protected(city,f.g)
+            or not sh.covers(f.g.boundary.buffer(.35),sh.linestrings(world)).all()):
+        return 0
+    # Sample the exterior too. A cut immediately outside a facade is
+    # grounds for review even if the floor appears to be uniformly buried.
+    delta = world[:,1]-world[:,0]
+    normal = delta[:,[1,0]]*[1,-1]/np.linalg.norm(delta,axis=1)[:,None]
+    outside = elevation(city.land.h, points+normal[owner])
+    if outside is None or not np.all(abs(outside-grade)<=65):
+        return 0
+    # The renderer uses base to place the plinth and the storey grid. Keep
+    # every physical vertex in place. Re-anchor only uniformly buried walls.
+    if gap.max()<=-40:
+        if (gap.min()>=-220 and np.ptp(gap)<=105 and b['top']-b['base']>=10
+                and b['kind'] not in ('small','works','civic','timber')):
+            b['base'] = round((base+min(125,grade.min()-base-6))*.01,2)
+            city.counts['buriedPlinths'] += 1
+        return 0
+    # The collision compiler accepts floors up to 1.85 m above local
+    # ground. Do not introduce a solid side beside a walkable undercroft.
+    floors = tri[(tri[:,:,1]==base).all(axis=1)]
+    centres = floors[:,:,[0,2]].mean(axis=1)*.01+origin[[0,2]]
+    if not np.all(city.land.height(centres)>=base*.01-1.85):
+        return 0
+    depth = np.zeros(len(edges))
+    np.maximum.at(depth,owner,gap)
+    take = depth>=2
+    faces = panels(edges[take],base,depth[take])
+    b['tri'] = b64encode(np.concatenate((packed,faces.astype(kind))).tobytes()).decode('ascii')
+    city.counts['supportedPlinths'] += 1
+    return len(faces)

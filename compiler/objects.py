@@ -9,6 +9,7 @@ from shapely import Polygon
 from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
 from .facades import consolidate
+from .perustus import fit
 from .leikkaus import collapsed, replacement
 
 CUSTOM = {73877:'paanu',73878:'paanu',324:'station',401:'ateneum',310:'teatteri'}
@@ -164,6 +165,7 @@ class Buildings:
             self.city.counts['sampledColour']+=1
         if custom:
             item['landmark']=custom
+        self.city.counts["buildingFaces"] += fit(self.city,f,item,origin)
         self.by_tile[i,k].append(item)
         self.city.counts['mesh' if n else 'extrusion']+=1
         self.city.counts['buildingFaces']+=len(mesh)

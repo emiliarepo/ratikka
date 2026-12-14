@@ -183,6 +183,8 @@ def build(limit=None):
     if len(city.routes)>6:
         from . import ylitys
         ylitys.prepare(city)
+        from . import olympiaranta
+        olympiaranta.prepare(city)
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)
