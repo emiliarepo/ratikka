@@ -1,14 +1,17 @@
+type Limb=[Vector3,Vector3,number,number,number]
+interface Card {p:Vector3;w:number;h:number;yaw:number;angle:number;tilt:number;shade:number}
+export interface TreeModel {limbs:Limb[];cards:Card[];width:number}
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
 import { random } from './atlas.js'
 
-const V=(x,y,z)=>new Vector3(x,y,z)
-const radial=(a,d,y)=>V(Math.sin(a)*d,y,Math.cos(a)*d)
+const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
+const radial=(a:number,d:number,y:number)=>V(Math.sin(a)*d,y,Math.cos(a)*d)
 const up=V(0,1,0)
 
-export function model(id) {
-  const r=random(3209+id), limbs=[],cards=[]
+export function model(id:number):TreeModel {
+  const r=random(3209+id), limbs:Limb[]=[],cards:Card[]=[]
   const width=[.66,.84,.64,.5,1.64,1.6,1.6][id]
-  const card=(p,w,h,yaw,angle,tilt,shade)=>cards.push({p,w,h,yaw,angle,tilt,shade})
+  const card=(p:Vector3,w:number,h:number,yaw:number,angle:number,tilt:number,shade:number)=>cards.push({p,w,h,yaw,angle,tilt,shade})
   if(id>=5) {
     for(let i=0;i<4;i++) card(V(0,.5,0),width,1,i*.785,0,.15,.95)
     return {limbs,cards,width}
@@ -17,10 +20,10 @@ export function model(id) {
   const base=[.28,.25,.49,.09,.04][id]
   const radius=[.009,.014,.011,.011,.018][id]
   const broad=birch || id===1
-  const spine=t=>V(Math.sin(t*8)*.009*t+(broad?.024*Math.sin(t*11)*t:0),t,
+  const spine=(t:number)=>V(Math.sin(t*8)*.009*t+(broad?.024*Math.sin(t*11)*t:0),t,
     .016*t*t+(broad?.012*Math.sin(13*t):0))
   const rings=[0,.028,.09,.18,.26,.34,.45,.56,.67,.78,.9]
-  const girth=t=>radius*(1-.98*t)*(1+.86*Math.exp(-42*t))
+  const girth=(t:number)=>radius*(1-.98*t)*(1+.86*Math.exp(-42*t))
   for(let i=1;i<rings.length;i++) {
     const a=rings[i-1],b=rings[i]
     limbs.push([spine(a),spine(b),girth(a),girth(b),8])
@@ -57,17 +60,17 @@ export function model(id) {
 
 // Unit-height meshes, shared across every tile. Crown normals span the leaf
 // cards so diffuse illumination follows the canopy instead of each flat face.
-export function geometry(m,id) {
-  const position=[],normal=[],uv=[],color=[],index=[]
-  function vertex(p,n,cell,u,v,s) {
+export function geometry(m:TreeModel,id:number) {
+  const position:number[]=[],normal:number[]=[],uv:number[]=[],color:number[]=[],index:number[]=[]
+  function vertex(p:Vector3,n:Vector3,cell:number,u:number,v:number,s:number) {
     position.push(...p)
     normal.push(...n)
     uv.push((cell%4+u)/4,1-(Math.floor(cell/4)+v)/4)
     color.push(s,s,s)
   }
-  function quad(k) {index.push(k,k+1,k+2,k+2,k+1,k+3)}
+  function quad(k:number) {index.push(k,k+1,k+2,k+2,k+1,k+3)}
   // Use the same contact shade on both sides of each shared trunk ring.
-  const bark=y=>.21+.61*(1-Math.exp(-45*y))
+  const bark=(y:number)=>.21+.61*(1-Math.exp(-45*y))
   for(const [a,b,w,v,sides] of m.limbs) {
     // Shared horizontal rings leave no cracks at bends in the trunk.
     const axis=sides===8?up:b.clone().sub(a).normalize()
@@ -90,7 +93,7 @@ export function geometry(m,id) {
   // One rounded envelope per species plus a smaller lobe around each twig.
   // Bake the falloff into the shared mesh, independent of wind and camera.
   const centre=[.59,.57,.72,.44,.47][id]
-  function leaf(q,p,w,h,s,u,v) {
+  function leaf(q:Vector3,p:Vector3,w:number,h:number,s:number,u:number,v:number) {
     if(id>=5) {
       const n=V(q.x,.17+q.y*.15,q.z).addScaledVector(q.clone().sub(p),.36)
       vertex(q,n.normalize(),id,u,v,s)
@@ -127,8 +130,8 @@ export function geometry(m,id) {
   return buffers(position,normal,uv,color,index)
 }
 
-export function distant(cross) {
-  const position=[],normal=[],uv=[],color=[],index=[]
+export function distant(cross:boolean) {
+  const position:number[]=[],normal:number[]=[],uv:number[]=[],color:number[]=[],index:number[]=[]
   for(let i=0;i<(cross?2:1);i++) {
     const k=position.length/3
     for(const y of [0,1]) for(const x of [-.5,.5]) {
@@ -143,7 +146,7 @@ export function distant(cross) {
   return buffers(position,normal,uv,color,index)
 }
 
-function buffers(position,normal,uv,color,index) {
+function buffers(position:number[],normal:number[],uv:number[],color:number[],index:number[]) {
   const g=new BufferGeometry()
   for(const [name,data] of Object.entries({position,normal,uv,color}))
     g.setAttribute(name,new Float32BufferAttribute(data,name==='uv'?2:3))
