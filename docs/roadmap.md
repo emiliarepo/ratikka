@@ -1,10 +1,12 @@
 # RATIKKA development roadmap
 
-## Active requests • 14 December 2026
+## Active requests • 15 December 2026
 
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
 
-**Next up.** Improve the existing tram network through [automated city checks](#automated-city-checks), [better graphics](#graphics-and-trees) and [more custom 3D models](landmarks.md#custom-3d-coverage). Start the scenery work on **eastern line 12**. The [strict TypeScript migration](types.md) is complete on main. Keep new client and tooling code in strict TypeScript. [Line 15 and the metro](#expansion-after-the-current-tram-network) stay on the backlog until the current lines are in good shape.
+**First priority is tile import.** Every ordinary tile should get the same [geometry checks](#automated-city-checks), including places people walk to away from tram lines. Repair clear cases automatically. Keep uncertain geometry intact and return the source, location, level and reason for review. Test negative coordinates, missing neighbours, contradictory elevations, malformed footprints and pedestrian passages. Make quick local rebuilds produce the same result as a fresh city. Keep ignored paths limited to generated files, caches, private inputs and protected data. Verify the ignore rules in a clean checkout.
+
+**In parallel.** Use eastern line 12 and Pasila to test the importer, then apply the same rules across the city. Balance [custom landmarks](landmarks.md) with general improvements to stock buildings, paths and planting. Start [line 15](#expansion-after-the-current-tram-network) from the survey and timetable. Increase [encounter variety](events.md) and improve [moving graphics](#graphics-and-trees). Keep the metro in the expansion queue. The [TypeScript migration](types.md) is complete on main.
 
 ### Automated city checks
 
@@ -42,7 +44,7 @@ Use Koirasaaret and the line 13 street work as references. Automate coverage of 
 
 ## Regular routes and scenery
 
-**Playable** means both directions work in the main game. **Beta** marks a playable first pass. Check both directions after each terrain rebuild. H and N services remain map references. Line 15 is a [future expansion](#expansion-after-the-current-tram-network). **Lighter** describes the building work on a new street. It still needs usable terrain, continuous rails, mapped buildings, collision checks and the major landmarks seen from the tram. A shared section inherits the earlier line’s improvements. The survey covers the regular central network. A route on the map alone does not count as a finished journey.
+**Playable** means both directions work in the main game. **Beta** marks a playable first pass. Check both directions after each terrain rebuild. H and N services remain map references. Line 15 is an [expansion in progress](#expansion-after-the-current-tram-network). **Lighter** describes the building work on a new street. It still needs usable terrain, continuous rails, mapped buildings, collision checks and the major landmarks seen from the tram. A shared section inherits the earlier line’s improvements. The survey covers the regular central network. A route on the map alone does not count as a finished journey.
 
 | Service | Termini in the working timetable | Play and building coverage |
 | --- | --- | --- |
@@ -124,7 +126,7 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 | 1 | Jump to a stop or a tram | [Verified the finder](finder.md) on desktop, portrait and landscape. Extend ride coverage with each new operating corridor. |
 | 1 | Original soundtrack | [Four original pieces](score.md) verified in desktop, touch and WebKit playback tests. Leave room for urban ambience, pause cleanly and give the player independent volume controls. |
 | 1 | Opposing trams | Keep every distinct car visible through curves, including Finkensilta. Model queues behind a parked or slow tram in simulation. |
-| 1 | Strict TypeScript | [Finish the rewrite](types.md#remaining-work) soon. Replace the remaining first-party JavaScript and temporary declarations, then finish the supporting tools and tests. Verify clean builds, strict checks and playable releases. |
+| 1 | Strict TypeScript | [Converted on main](types.md). Check a clean install, production and tooling builds, strict types and behaviour. Keep new generated scripts out of Git without hiding unrelated source files. |
 | 2 | Bird mode | [Verified flight, orbit and return](lento.md) on desktop and emulated touch. Refine low-altitude collision around ornaments and the orbit response above roofs. |
 | Later | Windows and Linux | [Keep the portable packaging path](desktop.md). Target OS playtests are outside the current release plan. |
 | 1 | Street and path continuity | Extend the [junction audit](junctions.md#network-continuity-backlog) across every route. Find abrupt ends, missing strips and disconnected crossings in the baked surfaces. Keep repeatable tests for confirmed defects. Check [mast placement](contact.md), traffic, street furniture and overhead wires at the same sites. |
@@ -179,7 +181,7 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 
 ## Expansion after the current tram network
 
-**Queued only.** Start neither expansion until the existing network is in good shape. Check all 30 playable directions on their service days. Review uninterrupted journeys, boarding and transfers, traffic stalls, track and street alignment, building support, conspicuous visual defects and phone stability. Resolve major failures and record remaining minor issues before starting new corridors.
+**In progress.** Line 15 is the first test of the expanded tile importer. Verify the current 30 directions on their service days. Compare shared pavement, rail, frontages, stop levels and path joins before exposing the new service. Check a complete ride, change of ends, transfers and phone loading. A partial metro release can follow once its route, tunnels and stations support continuous journeys.
 
 - **Tram 15, Itäkeskus – Keilaniemi.** Extend the [regional samples](region.md) to continuous coverage across Helsinki and Espoo. Include the tunnel, bridges, Leppävaara, Maari and Otaniemi. Check light rail platforms, the turquoise [Artic X54](vehicle.md), timetable, transfers and the actual playable extent on the map.
 - **Playable metro lines.** Cover both branches and their shared section. Plan dedicated trains, physics, signalling and service patterns. Model tunnels, elevated approaches, underground stations and walkable transfers between street, tram and platform. Check boarding, clearances and movement between levels in both directions.
