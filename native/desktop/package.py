@@ -88,11 +88,13 @@ def assemble(revision):
               and Path(path).suffix in {'.js', '.html', '.css', '.txt', '.ttf', '.svg'}, path)
         data = git('cat-file', 'blob', info.split()[2])
         if path == 'web/view/stage.js':
-            data = data.replace(b'loadOperatorMark().catch(()=>false)', b'false')
+            data = SITE['public_stage'](data)
         put(path[4:], data)
     for name,data in SITE['compiled_modules'](commit):
+        if name.endswith('/test.js'):
+            continue
         if name == 'view/stage.js':
-            data = data.replace(b'loadOperatorMark().catch(()=>false)', b'false')
+            data = SITE['public_stage'](data)
         put(name, data)
     for name,data in SITE['soundtrack'](commit):
         put(name,data)
