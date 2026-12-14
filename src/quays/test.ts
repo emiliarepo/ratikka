@@ -1,8 +1,9 @@
 import {createQuays} from './index.js'
+import {BufferAttribute,BufferGeometry,Mesh} from 'three'
 
 // Run in the QA page with its Three.js import map. Supply decoded RC rows
 // to check the current city in addition to the single-segment fixture.
-export function checkQuays(tiles=[]){
+export function checkQuays(tiles:readonly unknown[]=[]){
   const q=createQuays()
   if(q.makeTile({},0)!==null||q.makeTile({quays:[]},2)!==null)throw Error('Empty quay allocated')
   const sample=[['example',1,[0,2,0,0,1,0],[2,2,0,0,1,2],null,
@@ -14,14 +15,19 @@ export function checkQuays(tiles=[]){
       if(!group?.isGroup||group.children.length>(level===2?1:2))throw Error('Batch count')
       let outstanding=group.children.length
       for(const mesh of group.children){
-        const g=mesh.geometry
+        if(!(mesh instanceof Mesh))throw Error('Expected quay mesh')
+        const g:unknown=mesh.geometry
+        if(!(g instanceof BufferGeometry))throw Error('Expected quay geometry')
         g.addEventListener('dispose',()=>outstanding--)
+        const position:unknown=g.attributes.position
+        if(!(position instanceof BufferAttribute))throw Error('Expected quay positions')
         for(const attribute of Object.values(g.attributes)){
-          if(attribute.count!==g.attributes.position.count||!attribute.array.every(Number.isFinite))
+          if(!(attribute instanceof BufferAttribute)||attribute.count!==position.count||!attribute.array.every(Number.isFinite))
             throw Error('Invalid quay buffer')
         }
-        if(!g.index.array.every(i=>i<g.attributes.position.count))throw Error('Bad index')
-        if(quays!==sample)counts[level]+=g.index.count/3
+        const index=g.index
+        if(!index||!index.array.every(i=>i<position.count))throw Error('Bad index')
+        if(quays!==sample)counts[level]+=index.count/3
       }
       group.userData.dispose()
       if(outstanding||group.children.length)throw Error('Leaked quay mesh')

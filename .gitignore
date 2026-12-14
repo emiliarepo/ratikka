@@ -35,6 +35,7 @@ __pycache__/
 /web/decks/index.js
 /web/decks/packed.js
 /web/contact/index.js
+/web/contact/test.js
 /web/kansi/index.js
 /web/vallila/index.js
 /web/core/duties.js
@@ -69,6 +70,7 @@ __pycache__/
 /web/core/files.js
 /web/edges/index.js
 /web/quays/index.js
+/web/quays/test.js
 /web/landmarks/teatteri/ground.js
 /web/walkers/exchange.js
 /web/walkers/pose.js

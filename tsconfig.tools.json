@@ -6,6 +6,6 @@
     "rootDirs": ["tooling", ".cache/qa"],
     "outDir": "."
   },
-  "include": ["tooling/**/*.mts"],
+  "include": ["tooling/**/*.mts", "tooling/web/contact/test.ts"],
   "exclude": ["node_modules"]
 }
