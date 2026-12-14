@@ -8,6 +8,10 @@ Expand beyond individual landmarks to recognisable apartment blocks, station ent
 
 Track the share of the route with custom 3D work in view. Sample the same cab and side-window positions in both directions, record which authored models are visible and map the longest remaining gaps. Report per-line coverage alongside unique model counts so a shared landmark counts once citywide. Keep distant silhouettes distinct from street-level replacements. Run [alignment, support and access checks](roadmap.md#automated-city-checks) on every replacement.
 
+### Registration checks
+
+Run `npm run build` and `node --test tests/landmark-replacements.test.mjs tests/civic.test.mjs` before merging a landmark replacement. Give every packed building ID exactly one renderer owner, even for sites that touch several tiles. The skyline keeps only the IDs for models it still renders; the separately built churches are owned by the street landmark layer. This registration check does not establish a clear cab view, foundation contact or pedestrian access.
+
 ## First shared corridor
 
 The [Music Centre, Oodi, National Opera, Kallio Library and St Paul’s Church](civic.md) are built. Next look at Kiasma and the National Museum together. Use both travel directions on 1, 1T, 2, 4 and 10. Parliament and Finlandia Hall already anchor this stretch.

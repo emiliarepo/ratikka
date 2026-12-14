@@ -13,8 +13,10 @@ import {replacedIds as theatre} from './teatteri/index.js'
 import {replacedIds as yard} from './yard/index.js'
 import {replacedIds as redi} from './redi/index.js'
 import {replacedIds as tripla} from './tripla/index.js'
-import {southIds} from './south.js'
-export const replacements=new Set([...southIds,...redi,...tripla,...station,...theatre,...yard,...metro,...skyline,...tori,...ateneum,...ympyra,...halli])
+import {southIds as south} from './south.js'
+
+export const replacementGroups={south,redi,tripla,station,theatre,yard,metro,skyline,tori,ateneum,ympyra,halli}
+export const replacements=new Set(Object.values(replacementGroups).flat())
 
 export function genericParts(tile){
   if(!tile.buildings.some(b=>replacements.has(b.id)))return tile
