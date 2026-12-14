@@ -371,3 +371,6 @@ __pycache__/
 /tests/separation.test.mjs
 
 /tests/saattue.test.mjs
+
+/tests/finder.test.mjs
+/tests/kartasto.test.mjs
