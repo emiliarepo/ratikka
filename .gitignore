@@ -148,6 +148,7 @@ __pycache__/
 /web/gamepad/index.js
 /web/gamepad/input.js
 /web/desk/index.js
+/tests/kahva.test.mjs
 /web/desk/parts.js
 /web/lento/flight.js
 /web/lento/index.js
