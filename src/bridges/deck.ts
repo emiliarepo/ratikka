@@ -118,17 +118,17 @@ function span(b:DeckProfile,m:DeckBatch,a:Row,c:Row) {
     if(i===0)stripe(i,v=>v.a+(granite ? .54 : .32),.072,0x757675)
     if(i===a.strips.length-1)stripe(i,v=>v.b-(granite ? .61 : .39),.072,0x757675)
     if(l.kind==='cycle'&&!granite){
-      const edge=b.kind==='finken'?-1:1
+      const edge=l.b<0?-1:1
       stripe(i,v=>edge<0?v.a:v.b-.11,.11)
       const j=i+edge
       stripe(j,v=>edge<0?v.b-.125:v.a,.125,0xe2dfd3)
-      stripe(i,v=>(v.a+v.b)/2-.04,.08,paint,3,1)
+      if(!b.pairedPaths)stripe(i,v=>(v.a+v.b)/2-.04,.08,paint,3,1)
     }
     if(l.kind==='road'&&!granite){
       const side=l.a>0?1:-1
       stripe(i,v=>side===1?v.b-.27:v.a+.17,.10)
       stripe(i,v=>side===1?v.a+.05:v.b-.15,.10,paint,6,3)
-      if(l.b-l.a>5) stripe(i,v=>(v.b+v.a)/2,.1)
+      if(!b.pairedPaths && l.b-l.a>5) stripe(i,v=>(v.b+v.a)/2,.1)
     }
     if(l.kind==='track' && !granite && (l.a< -1 || l.b>1)){
       for(const x of [l.a+.12,l.b-.15].filter(x=>Math.abs(x)>1))stripe(i,()=>x,.03,0x756f68)
@@ -192,7 +192,7 @@ export function deck(b:DeckProfile,m:DeckBatch) {
         t.p(l.b,l.high+.003,h),t.p(l.a,l.low+.003,h),h>.01?0x79756e:0xa8a196)
     }
   }
-  if(rows[0].step && L>30 && b.kind!=='granite')for(let s=13;s<L-5;s+=82){
+  if(!b.pairedPaths && rows[0].step && L>30 && b.kind!=='granite')for(let s=13;s<L-5;s+=82){
     for(const sign of [-1,1])bike(m,row(b,s),sign)
   }
   if(b.kind==='granite'){
