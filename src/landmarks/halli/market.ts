@@ -1,16 +1,18 @@
+import type {Batch, Vertex} from '../../view/mesh.js'
+
 // Centimetre DEM sampled at each centre in RC 1_-6. The two rows face
 // one another across a six metre aisle. +local z points to the counter.
-export const pitches=[
+export const pitches: [x: number,z: number,y: number,side: number][]=[
   [281,-1049,2.790,1],[281.3,-1044,2.766,1],[281.6,-1039,2.736,1],
   [291,-1050,2.870,-1],[291.3,-1045,2.843,-1],[291.6,-1040,2.866,-1]
 ]
 const c=Math.cos(.06),s=Math.sin(.06)
-export function trading({clock,hour}){
+export function trading({clock,hour}: {clock?: number; hour?: number}){
   const day=Math.floor((clock??0)/86400)
   const h=hour??((clock??0)/3600)%24
   return (day%7+7)%7!==6 && h>=6.5 && h<15
 }
-export function occupied(x,z){
+export function occupied(x: number,z: number){
   if(x<278||x>295||z< -1053||z> -1036)return false
   return pitches.some(([a,b])=>{
     const dx=x-a,dz=z-b
@@ -18,13 +20,13 @@ export function occupied(x,z){
   })
 }
 
-export function tents(b){
+export function tents(b: Batch){
   const cloth=[0xe77128,0xffae38,0xc8482d,0xe68c2c,0x537a67,0xf48229]
   const crops=[0xdd4836,0x9cad50,0xf29333,0xddb971,0x82556a,0xe3cd71]
   pitches.forEach(([x,z,y,side],i)=>{
     const p={x,y,z,tx:-c*side,tz:s*side}
-    const at=(u,h,v)=>[x+side*(c*v-s*u),y+h,z-side*(c*u+s*v)]
-    const box=(u,h,v,w,H,d,color)=>b.axis(p,u,h,-v,w,H,d,color)
+    const at=(u: number,h: number,v: number): Vertex=>[x+side*(c*v-s*u),y+h,z-side*(c*u+s*v)]
+    const box=(u: number,h: number,v: number,w: number,H: number,d: number,color: number)=>b.axis(p,u,h,-v,w,H,d,color)
     const fabric=cloth[i]
     for(const a of [-1,1]){
       for(const q of [-1,1])box(a*1.76,1.05,q*1.43,.083,2.44,.083,0x73695d)

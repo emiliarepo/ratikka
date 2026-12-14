@@ -1,15 +1,17 @@
 import {pavilionId,addToriha,furnitureHit} from '../toriha/index.js'
 import * as T from 'three'
-import {Batch,group,paint} from '../../view/mesh.js'
+import {Batch,group,paint,type Vertex} from '../../view/mesh.js'
 import {tents,trading,occupied} from './market.js'
 
 export const replacedIds=['b741097',pavilionId]
 const stone=0xb1a296,edge=0xd1c2a9,shadow=0x59423a,roof=0x53695e,cap=0x809180
 const pi=Math.PI
-function texture(w,h,draw){
+function texture(w: number,h: number,draw: (ctx: CanvasRenderingContext2D)=>void){
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h
-  draw(canvas.getContext('2d'))
+  const ctx=canvas.getContext('2d')
+  if(!ctx)throw new TypeError('Canvas 2D context unavailable')
+  draw(ctx)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
@@ -45,23 +47,30 @@ function letters(){
   })
 }
 
-export function createHalli({stalls=true}={}){
+interface HallContext {
+  clock?: number
+  hour?: number
+  night?: number
+  walker?: {x: number; z: number} | null
+}
+
+export function createHalli({stalls=true}: {stalls?: boolean}={}){
   const root=group('Hakaniemen kauppahalli'),hall=group('Hämeentie 1a')
   hall.position.set(265.19,0,-1126.44)
   hall.rotation.y=Math.atan2(.5946,.804)
   root.add(hall)
   const b=new Batch(),brick=new Batch(),glass=new Batch(),sign=new Batch()
-  const glow=new Batch(),lightUV=[]
-  const uv=[],labels=[],map=masonry(),name=letters()
-  function wall(x,z,a){
+  const glow=new Batch(),lightUV: number[]=[]
+  const uv: number[]=[],labels: number[]=[],map=masonry(),name=letters()
+  function wall(x: number,z: number,a: number){
     const c=Math.cos(a),s=Math.sin(a),p={x,y:0,z,tx:-s,tz:-c}
-    const at=(u,h,d)=>[x+c*u+s*d,h,z-s*u+c*d]
-    const box=(u,h,d,w,H,D,color)=>b.axis(p,u,h,-d,w,H,D,color)
-    function panel(batch,u,y,w,h,d,color){
+    const at=(u: number,h: number,d: number): Vertex=>[x+c*u+s*d,h,z-s*u+c*d]
+    const box=(u: number,h: number,d: number,w: number,H: number,D: number,color: number)=>b.axis(p,u,h,-d,w,H,D,color)
+    function panel(batch: Batch,u: number,y: number,w: number,h: number,d: number,color: number){
       const l=u-w/2,r=u+w/2
       batch.quad(at(l,y,d),at(r,y,d),at(r,y+h,d),at(l,y+h,d),color)
     }
-    function surface(w,h){
+    function surface(w: number,h: number){
       panel(brick,0,2.95,w,h-2.95,0,0xffffff)
       uv.push(0,0,w/2.85,0,w/2.85,(h-2.95)/2.88,0,(h-2.95)/2.88)
       box(0,1.48,-.06,w,3.04,.16,0x776b66)
@@ -72,7 +81,7 @@ export function createHalli({stalls=true}={}){
       box(0,h-.31,.07,w,.19,.46,edge)
       box(0,h-.12,.06,w,.2,.53,roof)
     }
-    function ribbon(u,width,n,y=9.57,h=2.14){
+    function ribbon(u: number,width: number,n: number,y=9.57,h=2.14){
       box(u,y-.07,.1,width+.32,.16,.4,stone)
       box(u,y+h+.09,.03,width+.18,.17,.22,stone)
       panel(b,u,y,width,h,.028,shadow)
@@ -83,11 +92,11 @@ export function createHalli({stalls=true}={}){
         if(j)box(v-width/n*.5,y+h/2,.067,.17,h,.19,0x9d5037)
       }
     }
-    function arch(u,r,portal=false,base=2.87){
+    function arch(u: number,r: number,portal=false,base=2.87){
       const y=portal?5.05:5.48,frame=portal?0x635046:0xd9d4bd
       panel(glow,u,y-r-1.6,2*r+3,2*r+3,.31,0xffffff)
       lightUV.push(0,0,1,0,1,1,0,1)
-      const pt=(t,w,d)=>at(u+Math.cos(t)*w,y+Math.sin(t)*w,d)
+      const pt=(t: number,w: number,d: number)=>at(u+Math.cos(t)*w,y+Math.sin(t)*w,d)
       panel(glass,u,base,2*r,y-base,.052,0x32424a)
       for(let i=0;i<20;i++){
         const t=i*pi/20,q=(i+1)*pi/20
@@ -117,7 +126,7 @@ export function createHalli({stalls=true}={}){
         for(const side of [-1,1])box(u+side*.13,base+1,.2,.057,.54,.07,0xd7b477)
       }
     }
-    function entrance(width,base){
+    function entrance(width: number,base: number){
       surface(width,15.24)
       arch(0,2.14,true,base)
       ribbon(0,3.05,5,8.48,3.12)
@@ -130,7 +139,7 @@ export function createHalli({stalls=true}={}){
       }
       box(0,15.34,.1,.68,.54,.45,stone)
     }
-    function bays(width,count){
+    function bays(width: number,count: number){
       surface(width,12.78)
       const step=width/count
       for(let j=0;j<count;j++){
@@ -139,7 +148,7 @@ export function createHalli({stalls=true}={}){
         ribbon(u,step-.86,6)
       }
     }
-    function lettering(y,w){
+    function lettering(y: number,w: number){
       panel(sign,0,y,w,w*.1875,.16,0xffffff)
       labels.push(0,0,1,0,1,1,0,1)
       for(let j=-2;j<=2;j++)box(j*w*.22,y+w*.08,0,.068,w*.2,.07,roof)
@@ -191,7 +200,7 @@ export function createHalli({stalls=true}={}){
     if(w>1)face.ribbon(0,w-.33,3,3.17,4.87)
     b.quad([x,9.29,z],[u,9.29,v],[39.77,9.75,33.4],[39.77,9.75,33.4],roof)
   }
-  function ridge(x,z,a,len,width,eave,peak){
+  function ridge(x: number,z: number,a: number,len: number,width: number,eave: number,peak: number){
     const {at,box}=wall(x,z,a)
     const l=len/2,w=width/2
     box(0,eave-.15,0,len,.29,width,shadow)
@@ -245,23 +254,29 @@ export function createHalli({stalls=true}={}){
   const spill=new T.MeshBasicMaterial({map:halo,transparent:true,depthWrite:false,
     blending:T.AdditiveBlending,side:T.DoubleSide,forceSinglePass:true})
   const lights=glow.add(hall,spill,'Valo')
+  if(!lights)throw new TypeError('Empty market hall lighting geometry')
   lights.geometry.setAttribute('uv',new T.Float32BufferAttribute(lightUV,2))
   const text=paint({map:name,transparent:true,depthWrite:false,forceSinglePass:true,emissive:0xffb541,emissiveMap:name})
   b.add(hall,paint(),'Graniitti ja kupari',true)
-  brick.add(hall,paint({map}),'Tiilimuuraus',true).geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  const bricks=brick.add(hall,paint({map}),'Tiilimuuraus',true)
+  if(!bricks)throw new TypeError('Empty market hall masonry geometry')
+  bricks.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   glass.add(hall,windows,'Ikkunat')
-  sign.add(hall,text,'Valokirjaimet').geometry.setAttribute('uv',new T.Float32BufferAttribute(labels,2))
-  let market
+  const signs=sign.add(hall,text,'Valokirjaimet')
+  if(!signs)throw new TypeError('Empty market hall lettering geometry')
+  signs.geometry.setAttribute('uv',new T.Float32BufferAttribute(labels,2))
+  let market: T.Object3D | null | undefined
   if(stalls){
     const batch=new Batch()
     tents(batch)
     market=batch.add(root,paint(),'Torikojut',true)
+    if(!market)throw new TypeError('Empty market stall geometry')
     market.visible=false
   }
   const square=addToriha(root,market)
   return {group:root,
-    blocks(x,z){return furnitureHit(x,z) || !!market?.visible && occupied(x,z)},
-    update(ctx){
+    blocks(x: number,z: number){return furnitureHit(x,z) || !!market?.visible && occupied(x,z)},
+    update(ctx: HallContext){
       if(market){
         const open=trading(ctx)
         // Give a walker already standing in a stall footprint time to leave.
@@ -277,7 +292,11 @@ export function createHalli({stalls=true}={}){
     },
     dispose(){
       square.dispose();map.dispose();name.dispose();halo.dispose()
-      root.traverse(o=>o.material?.dispose())
+      root.traverse(o=>{
+        if(!(o instanceof T.Mesh))return
+        const material:unknown=o.material
+        if(material instanceof T.Material)material.dispose()
+      })
       root.userData.dispose()
     }}
 }
