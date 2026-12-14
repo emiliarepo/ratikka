@@ -231,6 +231,9 @@ __pycache__/
 /tests/finlandia.test.mjs
 /web/landmarks/kamppi/*.js
 /web/landmarks/civic/*.js
+/tests/eira.test.mjs
+/tests/stocka.test.mjs
+/tests/olympia.test.mjs
 /web/landmarks/tori/index.js
 /tests/tori-geometry.test.mjs
 /web/landmarks/halli/index.js
@@ -348,6 +351,9 @@ __pycache__/
 /web/landmarks/yard/line.js
 /web/landmarks/terminus.js
 /tests/terminus-landmark.test.mjs
+/tests/eduskunta.test.mjs
+/tests/kamppi.test.mjs
+/tests/karhupuisto.test.mjs
 /tests/tripla.test.mjs
 /tests/bussikatos.test.mjs
 /tests/yard-geometry.test.mjs
