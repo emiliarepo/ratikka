@@ -77,6 +77,7 @@ export const clock=(sec:number)=>pad(mod(Math.floor(sec/3600),24))+':'+pad(mod(M
 export interface Route extends RouteData {}
 export class Route {
   key: string
+  turnbackLength?: number
   step: number
   serviceCount: number
   bridgeRanges: (Bridge & {a: number, b: number})[]
