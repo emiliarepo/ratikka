@@ -118,14 +118,14 @@ def additions(city):
     from .space import paint
     n = T*F+2*HALO
     for i,k,area in cells():
-        if city.mainline.distance(area)>150:
-            continue
         x,z = i*T-HALO/F,k*T-HALO/F
         layers = sorted(city.surfaces.near(area,6),key=lambda f:f.get('priority'))
+        if not any(f.get('material') in MODES for f in layers):
+            continue
         grid = paint(layers,(n,n),Affine.translation(x,z) @ Affine.scale(1/F))
         for axis,m,b in sections(grid,x,z):
             cx,cz = (b[0]+b[2])/2,(b[1]+b[3])/2
-            if (int(cx//T),int(cz//T))!=(i,k) or city.mainline.distance(sh.Point(cx,cz))>150:
+            if (int(cx//T),int(cz//T))!=(i,k):
                 continue
             patch = repair(city,axis,m,b)
             if patch:

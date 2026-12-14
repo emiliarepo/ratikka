@@ -1,4 +1,4 @@
-"""Line 12 material cross-sections, including adjacent tile interiors."""
+"""Survey every packed street and path, including the edges between tiles."""
 import argparse
 import gzip
 import hashlib
@@ -30,15 +30,27 @@ def window(city, i, k):
     return a
 
 
-def audit(city, radius):
+def audit(city, radius=None, line=None):
     if city.names != MATERIALS:
         raise ValueError('Unexpected material dictionary')
     raw = city.read('paths.rc')
     payload = hashlib.sha256(raw)
     paths = json.loads(gzip.decompress(raw))
-    route = sh.MultiLineString([np.array(paths['routes'][key]['points'])[:,[0,2]]
-                                for key in ('12-0','12-1')])
-    tracks = sh.MultiLineString([np.array(r['points'])[:,[0,2]] for r in paths['routes'].values()])
+    if radius is not None and (not np.isfinite(radius) or radius<0):
+        raise ValueError('Expected a finite non-negative radius')
+    if line is not None and radius is None:
+        raise ValueError('Choose a radius for a line-specific survey')
+    sections_by_route = []
+    for key,r in sorted(paths['routes'].items()):
+        p = np.array(r['points'])[:,[0,2]]
+        sections_by_route.extend((key,sh.LineString(p[i:i+65])) for i in range(0,len(p)-1,64))
+    tracks = sh.STRtree([g for _,g in sections_by_route])
+    focus = [g for key,g in sections_by_route if key.rsplit('-',1)[0]==line]
+    if line is not None and not focus:
+        raise ValueError('Unknown line '+line)
+    nearby = sh.STRtree(focus) if line is not None else tracks
+    def included(g):
+        return radius is None or nearby.geometries[nearby.nearest(g)].distance(g)<=radius
     masks = [sh.Polygon(r['outline']).buffer(1) for r in paths['crossings']]
     for r in paths['bridges']+paths['platforms']:
         width = max(r.get('width',0),r.get('left',0),r.get('right',0))
@@ -50,7 +62,7 @@ def audit(city, radius):
     for key in sorted(city.keys):
         i,k = map(int,key.split('_'))
         x,z = i*s,k*s
-        if route.distance(sh.box(x,z,x+s,z+s)) > radius:
+        if not included(sh.box(x,z,x+s,z+s)):
             continue
         grid = window(city,i,k)
         payload.update(key.encode())
@@ -58,9 +70,11 @@ def audit(city, radius):
         for axis,m,b in sections(grid,x-HALO/F,z-HALO/F):
             x0,z0,x1,z1 = b
             cx,cz = (x0+x1)/2,(z0+z1)/2
-            distance = route.distance(sh.Point(cx,cz))
-            if tile_key(cx,cz,s) != key or distance > radius:
+            centre = sh.Point(cx,cz)
+            if tile_key(cx,cz,s) != key or not included(centre):
                 continue
+            indices,distances = tracks.query_nearest(centre,return_distance=True)
+            nearest = min(sections_by_route[i][0] for i in indices) if len(indices) else None
             points = samples(axis,b)
             hits = [city.at(*p) for p in points]
             ys = [h[1] for h in hits]
@@ -70,7 +84,7 @@ def audit(city, radius):
                 reasons.append('grade')
             if any(h[2] for h in hits):
                 reasons.append('blocked')
-            if tracks.distance(sh.box(*b))<=4:
+            if len(tracks.query(sh.box(*b),predicate='dwithin',distance=4)):
                 reasons.append('track')
             if mask.intersects(sh.box(*b)):
                 reasons.append('structure')
@@ -85,16 +99,17 @@ def audit(city, radius):
                              bounds=[round(t,3) for t in b],materials=materials,
                              tiles=sorted({tile_key(*p,s) for p in points}),
                              lengthM=round(length,3),widthM=round(width,3),
-                             line12M=round(distance,2)))
-    rows.sort(key=lambda r:(r['status'], -r['lengthM']*r['widthM']/(10+r['line12M']),r['id']))
+                             nearestRoute=nearest,distanceM=round(float(min(distances)),2) if nearest else None))
+    rows.sort(key=lambda r:(r['status'], -r['lengthM']*r['widthM']/(10+(r['distanceM'] or 0)),r['id']))
     return dict(manifestSHA256=city.manifest_hash,pathsAndMaterialSHA256=payload.hexdigest(),
-                radiusM=radius,findings=rows)
+                radiusM=radius,line=line,findings=rows)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('city',type=Path)
-    parser.add_argument('--radius',type=float,default=150)
+    parser.add_argument('--radius',type=float)
+    parser.add_argument('--line')
     args = parser.parse_args()
-    print(json.dumps(audit(City(lambda name:(args.city/name).read_bytes()),args.radius),
+    print(json.dumps(audit(City(lambda name:(args.city/name).read_bytes()),args.radius,args.line),
                      indent=2,allow_nan=False))

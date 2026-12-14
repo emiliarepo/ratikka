@@ -57,6 +57,15 @@ class Gaps(unittest.TestCase):
         row = report['findings'][0]
         self.assertEqual(row['tiles'],['-1_0','0_0'])
         self.assertEqual(row['status'],'candidate')
+        paths['routes']={'15-1':dict(points=[[-10,0,320],[10,0,320]])}
+        self.assertEqual(audit(city,150,'15')['findings'],[])
+        remote=audit(city)['findings'][0]
+        self.assertEqual(remote['id'],row['id'])
+        self.assertEqual(remote['nearestRoute'],'15-1')
+        self.assertGreater(remote['distanceM'],300)
+        with self.assertRaisesRegex(ValueError,'Unknown line'):
+            audit(city,150,'12')
+        paths['routes']={'12-0':dict(points=[[-10,0,11],[10,0,11]])}
         city.at = lambda x,z:('ground',3 if x<0 else 6,False)
         self.assertEqual(audit(city,20)['findings'][0]['status'],'unknown')
         city.keys.remove('-1_0')
@@ -85,7 +94,7 @@ class Gaps(unittest.TestCase):
         left.p.update(source='way',priority=8)
         city.streets = Layer([right])
         city.ways = Layer([Feature('way',sh.LineString([(-2,-1),(-2,4)]),dict(highway='service'))])
-        city.mainline = sh.LineString([(-20,5),(20,5)])
+        city.mainline = sh.LineString([(-20,530),(20,530)])
         city.counts = {}
         # The clipped banks continue past both ends of the 3 m test segment.
         with patch('compiler.path_gaps.cells',return_value=[
