@@ -2,19 +2,19 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {createTraffic} from '../web/traffic/index.js'
-import {Route} from '../web/core/route.js'
+import {Route,type Point} from '../web/core/route.js'
 
 test('road traffic matches original seeding, tram clearance, stepping and reset',()=>{
   const key='11-0'
   const route=new Route(key,{length:540,first:40,last:485,
     points:Array.from({length:541},(_,i)=>[i,0,0]),speed:Array(541).fill(45),
     stops:[40,485].map(s=>({s,side:1}))})
-  function street(z,v){
-    const p=(x,d=0)=>[x,0,z+d]
+  function street(z:number,v:number):NonNullable<Parameters<typeof createTraffic>[0]['modes']['car']>[number]{
+    const p=(x:number,d=0):Point=>[x,0,z+d]
     return {v,w:1,p:[p(0),p(530)],next:[[0,[p(530),p(535,4),p(535,22),p(0,22),p(-5,8),p(0)]]]}
   }
   const modes={car:[street(0,7)],cycle:[street(3,4)],bus:[street(71,10)]}
-  const ground={surface:(x,z,y)=>({y})},routes={[key]:route}
+  const ground:Parameters<typeof createTraffic>[1]={surface:(_x,_z,y)=>({y})},routes={[key]:route}
   const sim=createTraffic({version:1,modes},ground,routes)
   const hash=createHash('sha256')
   let count=0,cars=0,cycles=0,buses=0

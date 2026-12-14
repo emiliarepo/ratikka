@@ -220,6 +220,9 @@ __pycache__/
 /qa/coplanar.mjs
 /tests/coplanar.test.mjs
 /tests/livery.test.mjs
+/tests/life.test.mjs
+/tests/walkers.test.mjs
+/tests/traffic-parity.test.mjs
 /qa/karvat.mjs
 /qa/bridge-walks.mjs
 /tests/bridge-walks.test.mjs
