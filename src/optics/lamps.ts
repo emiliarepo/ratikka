@@ -1,4 +1,27 @@
 import * as T from 'three'
+import type {Weather} from '../view/weather.js'
+
+export interface LightTime {night:number,weather:Weather}
+type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number]
+type Visible=Pick<T.Object3D,'visible'>
+interface LightTile {
+  tile:{x:number,z:number}
+  props?:Visible & {userData:{lamps?:readonly Lamp[]}}
+}
+export interface LightCity {
+  layers:{landmarks:Visible,objects:Visible}
+  square:readonly {group:Visible,lamps?:readonly Lamp[]}[]
+  active:ReadonlyMap<string,LightTile>
+}
+interface Inputs {
+  image:T.IUniform<T.Texture>
+  depthMap:T.IUniform<T.DepthTexture|null>
+  spill:T.IUniform<T.Texture|null>
+  pixel:T.IUniform<T.Vector2>
+  clipRange:T.IUniform<T.Vector2>
+  frustum:T.IUniform<T.Vector4>
+  high:T.IUniform<number>
+}
 
 // One instanced quad per visible pool. Recover local surface position from the
 // resolved scene depth. These lights neither add shadow passes nor introduce a
@@ -25,7 +48,7 @@ const fragmentShader=`
   uniform vec2 pixel, clipRange;
   uniform vec4 frustum;
   uniform vec3 up;
-  uniform float wet;
+  uniform float wet,high;
   void main(){
     vec2 uv=gl_FragCoord.xy*pixel;
     float depth=texture2D(depthMap,uv).r;
@@ -43,18 +66,32 @@ const fragmentShader=`
     float fade=a*a*(.1+.90*cone);
     float k=fade*emission.w/(3.5+d);
     vec3 illum=k*(.016+min(base*1.38,vec3(.26)))*(.14+.86*cosine);
+    if(high>.0){
+      // A soft shoulder where the existing fixture meets the pavement.
+      // Keep the screen-space light bounded by its compiled position/range.
+      illum*=1.+high*(.21+.18*(1.-a))*cone;
+    }
     if(wet>.01){
       float flatness=smoothstep(.72,.96,dot(normal,up));
       vec3 halfVector=normalize(l-normalize(p));
       // A long shallow lobe on damp ground and a smaller, brighter centre.
       float spec=pow(max(0.,dot(halfVector,normal)),26.);
       illum+=wet*flatness*k*spec*(.19+.57*spec*spec);
+      if(high>.0){
+        // Grazing light spreads along the reflection, across fewer stones
+        // sideways. Reject silhouette edges using the surface normal.
+        vec3 across=cross(normal,normalize(p));
+        float lateral=dot(across,halfVector);
+        float lobe=exp(-116.*lateral*lateral)*sqrt(spec);
+        illum+=high*wet*flatness*k*lobe*(.14+.26*spec);
+      }
     }
     gl_FragColor=vec4(illum*emission.rgb,1.);
   }`
 
 const COUNT=62
-export function localLights(renderer,camera,city,shared){
+export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
+                            city:LightCity|undefined,shared:Inputs){
   const map=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
   const g=new T.InstancedBufferGeometry()
   const centres=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
@@ -71,9 +108,9 @@ export function localLights(renderer,camera,city,shared){
   mesh.frustumCulled=false
   const empty=new T.DataTexture(new Uint8Array(4),1,1)
   empty.needsUpdate=true
-  shared.spill={value:empty}
+  shared.spill.value=empty
   let count=0
-  function send(x,y,z,reach,watt,r,g,b){
+  function send(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number){
     if(count===COUNT)return
     v.set(x,y,z).applyMatrix4(camera.matrixWorldInverse)
     const lengthSq=v.lengthSq()
@@ -85,7 +122,7 @@ export function localLights(renderer,camera,city,shared){
     colours.setXYZW(count,r,g,b,weight)
     count++
   }
-  function draw(ctx,w,h){
+  function draw(ctx:LightTime,w:number,h:number){
     const wet=ctx.weather==='rain'?1:0
     count=0
     const glow=Math.max(ctx.night,wet*.94)
@@ -98,7 +135,7 @@ export function localLights(renderer,camera,city,shared){
       if(city.layers.objects.visible&&ctx.night>.005){
         for(const row of city.active.values()){
           const lamps=row.props?.userData.lamps
-          if(!lamps)continue
+          if(!lamps||shared.high.value>0&&row.props?.visible===false)continue
           if((Math.abs(camera.position.x-row.tile.x-96)>180) ||
              (Math.abs(camera.position.z-row.tile.z-96)>180))continue
           for(const [x,y,z,range,watt,r,g,b] of lamps)send(x,y,z,range,watt*ctx.night,r,g,b)

@@ -14,6 +14,7 @@ import {DutyTable,dutyRoutes} from '../core/duties.js'
 import {fitBridges} from '../bridges/index.js'
 import {createSoundscape} from '../audio/index.js'
 import {createSky} from './weather.js'
+import {createLighting} from './lighting.js'
 import {CityView} from './city.js'
 import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
 import {Lens} from './lens.js'
@@ -57,11 +58,12 @@ export async function makeStage(canvas,settings,progress){
   const details=decorate(city,fronts)
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
-  const weatherFX=showers(scene)
+  const weatherFX=showers(scene,sky)
   const track=createTrack(rails,paths,table,{mobile:pointer.matches})
   const fleet=new Fleet(routes)
   fleet.setRoute('12-0')
   const optics=createOptics(display,scene,camera,sky,city)
+  const lighting=createLighting(city.ground,settings,optics.supported)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const life=new Neighbours(city,routes,paths,traffic,walkers)
   game.roads=life.traffic
@@ -166,7 +168,8 @@ export async function makeStage(canvas,settings,progress){
     if(!game.walking)fleet.player.pose(game.train.s,game.train,ctx)
     lens.update(game,fleet,dt,settings,inputs,titleTime)
     camera.getWorldDirection(forward)
-    ctx.night=sky.update(ctx,camera,forward)
+    // The camera can fly across a covered area while the timetable is paused.
+    ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,menu,lens.bird?.sunset))
     city.update(camera,forward,ctx)
     details.update(ctx)
     track.update(camera,ctx)

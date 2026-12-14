@@ -96,3 +96,11 @@ __pycache__/
 /web/valmet/panels.js
 /web/valmet/running.js
 /web/valmet/saloon.js
+/web/view/weather.js
+/web/view/showers.js
+/web/view/lighting.js
+/web/optics/shaders.js
+/web/optics/index.js
+/web/optics/lamps.js
+/web/rainlight/shaders.js
+/web/view/windows.js
