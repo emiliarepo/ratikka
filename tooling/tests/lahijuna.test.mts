@@ -1,50 +1,65 @@
+import {BufferAttribute,Group,Mesh,MeshPhongMaterial,Vector2} from 'three';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createTrain } from '../web/lahijuna/index.js';
 
 function printSheet() {
-  const commands = [];
+  const commands:unknown[][] = [];
   const ctx = new Proxy({}, {
     set(_, key, value) { commands.push([key, value]); return true; },
     get(_, key) {
-      return (...args) => {
+      return (...args:unknown[]) => {
         commands.push([key, ...args]);
         if (key === 'createLinearGradient')
-          return { addColorStop: (...stops) => commands.push(['stop', ...stops]) };
+          return { addColorStop: (...stops:unknown[]) => commands.push(['stop', ...stops]) };
       };
     },
   });
   return { commands, document: { createElement: () => ({ getContext: () => ctx }) } };
 }
 
-function signature(group, commands, shader) {
+interface FixtureShader {
+  uniforms:{trainState?:{value:Vector2}};
+  vertexShader:string;
+  fragmentShader:string;
+}
+function signature(group:Group,commands:unknown[][],shader:FixtureShader) {
   const h = createHash('sha256');
   h.update(JSON.stringify([commands, shader.vertexShader, shader.fragmentShader]));
-  for (const { geometry, material, receiveShadow } of group.children) {
+  for (const child of group.children) {
+    assert.ok(child instanceof Mesh);
+    const { geometry, material, receiveShadow } = child;
+    assert.ok(material instanceof MeshPhongMaterial&&material.map);
     h.update(JSON.stringify([material.type, material.shininess, material.side,
       material.map.colorSpace, material.map.anisotropy, receiveShadow]));
-    for (const { array } of [...Object.values(geometry.attributes), geometry.index])
+    for (const attr of [...Object.values(geometry.attributes), geometry.index]) {
+      assert.ok(attr instanceof BufferAttribute);
+      const {array}=attr;
       h.update(Buffer.from(array.buffer, array.byteOffset, array.byteLength));
+    }
   }
   return h.digest('hex');
 }
 
 test('Sm5 preserves print sheet, shader, geometry, door motion and stock lifetime', () => {
   const fixture = printSheet();
-  const original = globalThis.document;
-  globalThis.document = fixture.document;
-  const trains = [];
+  const original=Object.getOwnPropertyDescriptor(globalThis,'document');
+  Object.defineProperty(globalThis,'document',{configurable:true,value:fixture.document});
+  const trains:ReturnType<typeof createTrain>[] = [];
   try {
     for (const detail of [0, 1]) {
       fixture.commands.length = 0;
       const train = createTrain({ line: 'P', destination: 'Helsinki', number: 31, detail });
       trains.push(train);
       const shell = train.group.children[0];
-      const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <opaque_fragment>' };
-      shell.material.onBeforeCompile(shader);
+      assert.ok(shell instanceof Mesh&&shell.material instanceof MeshPhongMaterial);
+      const shader:FixtureShader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <opaque_fragment>' };
+      // This shader-only callback is independent of the WebGL renderer.
+      Reflect.apply(shell.material.onBeforeCompile,shell.material,[shader]);
       assert.equal(signature(train.group, fixture.commands, shader), ['e00cdbc27ef555a309832d7519b722827621b32ac7cad9dd71ce84196f510914', '5ebeac305b2503a99414e06613fd90f008db2884f94322e1010d14cf37883811'][detail]);
       train.update({ night: 1.5, leading: false, doors: 1, side: -1 });
+      assert.ok(shader.uniforms.trainState);
       assert.deepEqual(shader.uniforms.trainState.value.toArray(), [1, -1]);
       const position = train.group.children.slice(1).map(door => door.position.toArray());
       assert.deepEqual(position, [[-.109,0,-.681],[-.109,0,.681],[0,0,-0],[0,0,0]]);
@@ -52,7 +67,9 @@ test('Sm5 preserves print sheet, shader, geometry, door motion and stock lifetim
       assert.deepEqual(train.group.children.slice(1).map(door => Math.sign(door.position.x)), [-0,-0,1,1]);
       const twin = createTrain({ detail });
       trains.push(twin);
-      assert.equal(twin.group.children[0].geometry, shell.geometry);
+      const twinShell=twin.group.children[0];
+      assert.ok(twinShell instanceof Mesh);
+      assert.equal(twinShell.geometry, shell.geometry);
       let releases = 0;
       shell.geometry.addEventListener('dispose', () => releases++);
       train.dispose();
@@ -63,6 +80,7 @@ test('Sm5 preserves print sheet, shader, geometry, door motion and stock lifetim
     }
   } finally {
     for (const train of trains) train.dispose();
-    globalThis.document = original;
+    if(original)Object.defineProperty(globalThis,'document',original);
+    else Reflect.deleteProperty(globalThis,'document');
   }
 });
