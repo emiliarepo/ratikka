@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Color,Group,MeshStandardMaterial} from 'three'
+import {BufferAttribute,BufferGeometry,Color,Group,Mesh,MeshStandardMaterial} from 'three'
 import {Batch,group,paint,linePose,xyz,lerp3} from '../web/view/mesh.js'
 import {batch,frame} from '../web/bridges/mesh.js'
 import {fitBridges,section} from '../web/bridges/index.js'
@@ -8,6 +8,7 @@ import {deck} from '../web/bridges/deck.js'
 import {supports} from '../web/bridges/supports.js'
 import {tower} from '../web/bridges/tower.js'
 import {studyWeather,deckFinish} from '../web/bridges/finish.js'
+import type {RenderBridge} from '../web/bridges/profile.js'
 
 test('scene batches keep precision until packing and dispose only owned geometry',()=>{
   const root=group('street'),child=group('fittings'),m=new Batch(),mat=paint()
@@ -28,7 +29,9 @@ test('scene batches keep precision until packing and dispose only owned geometry
   m.axis(p,0,0,0,1,2,3,0xffffff)
   m.stripe(p,linePose(1825,5,-183,0),0,1,0,0x999999,.1)
   const mesh=m.add(child,mat,'fittings',true)
+  assert.ok(mesh)
   const {geometry:g}=mesh
+  assert.ok(g.index)
   assert.equal(mesh.material,mat)
   assert.ok(mesh.castShadow&&mesh.receiveShadow)
   assert.equal(g.attributes.position.count,22*4)
@@ -47,7 +50,7 @@ test('scene batches keep precision until packing and dispose only owned geometry
   assert.equal(releases,2)
 })
 
-const span={a:0,b:10,left:5,right:9,kind:'slab',points:[[0,2,0,1,0],[10,2,0,1,0]],s0:1,s1:11,r0:1,r1:11}
+const span:RenderBridge & {s0:number;s1:number;r0:number;r1:number}={way:'fixture',name:'span',piers:[],a:0,b:10,left:5,right:9,kind:'slab',points:[[0,2,0,1,0],[10,2,0,1,0]],s0:1,s1:11,r0:1,r1:11}
 test('station offsets use unit tangents and both rails fit by plane intersection',()=>{
   const p=frame({...span,points:[[0,2,0,1,0],[10,2,0,0,1]]},5)
   const [x,y,z]=p(3,2,4)
@@ -67,23 +70,32 @@ test('station offsets use unit tangents and both rails fit by plane intersection
 })
 
 test('cable deck, supports and tower pack matching vertex channels and valid indices',()=>{
-  const b={...span,name:'span',kind:'cable',left:4.5,right:13,b:520,pylon:260,piers:[55,465],
+  const b:RenderBridge={...span,name:'span',kind:'cable',left:4.5,right:13,b:520,pylon:260,piers:[55,465],
     points:Array.from({length:53},(_,i)=>[i*10,8,0,1,0])}
   const group=new Group(),mat=new MeshStandardMaterial()
-  const materials=Object.fromEntries('plain grain pave stone fins tower pier beacon lamp'.split(' ').map(k=>[k,mat]))
+  const materials={plain:mat,grain:mat,pave:mat,stone:mat,fins:mat,tower:mat,pier:mat,beacon:mat,lamp:mat}
+  assert.ok(b.pylon!==undefined)
   const m=batch(b.name,group,materials,frame(b,b.pylon)(0))
   deck(b,m);supports(b,m);tower(b,m);m.finish()
-  const parts=new Map(group.children.map(mesh=>[mesh.name,mesh.geometry]))
-  assert.ok(parts.get('span / tower').attributes.uv)
-  assert.ok(parts.get('span / pave').attributes.uv1)
-  assert.ok(parts.get('span / grain').attributes.uv1)
+  const parts=new Map(group.children.map(mesh=>{
+    assert.ok(mesh instanceof Mesh)
+    const geometry:unknown=mesh.geometry
+    assert.ok(geometry instanceof BufferGeometry)
+    return [mesh.name,geometry]
+  }))
+  assert.ok(parts.get('span / tower')?.attributes.uv)
+  assert.ok(parts.get('span / pave')?.attributes.uv1)
+  assert.ok(parts.get('span / grain')?.attributes.uv1)
   for(const g of parts.values()){
-    const n=g.attributes.position.count
+    const position:unknown=g.attributes.position
+    assert.ok(position instanceof BufferAttribute)
+    const n=position.count
     for(const a of Object.values(g.attributes)){
+      assert.ok(a instanceof BufferAttribute)
       assert.equal(a.count,n)
       assert.ok(a.array.every(Number.isFinite))
     }
-    assert.ok(g.index.array.every(i=>i<n))
+    assert.ok(g.index&&g.index.array.every(i=>i<n))
     g.dispose()
   }
   mat.dispose()
@@ -93,7 +105,7 @@ test('secondary paving shares weather uniforms and retains its Lambert material'
   const u=studyWeather(),mat=paint()
   assert.equal(deckFinish(mat,'SECONDARY',u),mat)
   assert.equal(mat.userData.deckFinish,u)
-  assert.equal(mat.defines.SECONDARY,1)
-  assert.equal(u.grains.value.image.data.length,256*256*4)
+  assert.equal(mat.defines?.SECONDARY,1)
+  assert.equal(u.grains.value.image.data?.length,256*256*4)
   mat.dispose();u.grains.value.dispose()
 })
