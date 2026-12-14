@@ -1,18 +1,20 @@
-import {Float32BufferAttribute} from 'three'
-import {studyWeather} from '../bridges/finish.js'
-import {paint} from '../view/mesh.js'
+import {Float32BufferAttribute,type BufferGeometry,type Mesh} from 'three'
+import {studyWeather,type DeckUniforms} from '../bridges/finish.js'
+import {paint,type Batch,type Vertex,type Ink} from '../view/mesh.js'
+
+export type PavingWeather={u?:DeckUniforms}
 
 // Coordinates stay in the surveyed deck frame. Distances to both sides of
 // each strip follow its taper, even on the approaches and under the paint.
-export function paving(batch){
-  const lanes=[]
-  function face(p,q,r,t,id,color){
+export function paving(batch:Batch){
+  const lanes:number[]=[]
+  function face(p:Vertex,q:Vertex,r:Vertex,t:Vertex,id:number,color:Ink){
     while(lanes.length<batch.p.length)lanes.push(0,0,0)
     const a=q[2]-p[2],b=r[2]-t[2]
     lanes.push(id,0,a,id,a,0,id,b,0,id,0,b)
     batch.quad(p,q,r,t,color)
   }
-  function bind(mesh){
+  function bind(mesh:Mesh<BufferGeometry>){
     while(lanes.length<batch.p.length)lanes.push(0,0,0)
     mesh.geometry.setAttribute('section',new Float32BufferAttribute(lanes,3))
   }
@@ -114,11 +116,11 @@ if(strip.x>.5){
 }
 `
 
-export function deckMaterial(weather){
+export function deckMaterial(weather?:PavingWeather|null){
   const u=weather?.u??studyWeather()
   const material=paint()
   material.onBeforeCompile=shader=>{
-    for(const key of ['grains','rain','snow','skyMid'])shader.uniforms[key]=u[key]
+    for(const key of ['grains','rain','snow','skyMid'] as const)shader.uniforms[key]=u[key]
     shader.vertexShader=common+'attribute vec3 section;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\ndeckPoint=position.xz;strip=section;')
     shader.fragmentShader=head+shader.fragmentShader.replace(
