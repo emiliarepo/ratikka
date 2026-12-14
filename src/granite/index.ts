@@ -1,8 +1,12 @@
 import * as T from 'three'
+import type {Tile} from '../core/spatial.js'
+import type {Season} from '../view/weather.js'
+
+type RockTile=Pick<Tile,'i'|'k'|'x'|'z'|'h'|'ground'|'factor'|'dim'|'blocked'|'plants'|'key'>
 
 // RC v1. Keep metre cells only when *every* ground texel is eligible.
 // The east landing works and the new north shore of the zoo are excluded.
-function exposure(tile){
+function exposure(tile:RockTile){
   const {i,k,h,ground,factor,dim,blocked}=tile
   const zoo=i>=9&&i<=13&&k>=-4&&k<=-3
   const east=i>=18&&i<=24&&k>=-2&&k<=1
@@ -44,8 +48,8 @@ function exposure(tile){
   const clean=mask.slice()
   let count=0
   for(let p=0;p<mask.length;p++)if(mask[p]){
-    const n=(p%192===0||mask[p-1]>0)+(p%192===191||mask[p+1]>0)+
-      (p<192||mask[p-192]>0)+(p>=192*191||mask[p+192]>0)
+    const n=Number(p%192===0||mask[p-1]>0)+Number(p%192===191||mask[p+1]>0)+
+      Number(p<192||mask[p-192]>0)+Number(p>=192*191||mask[p+192]>0)
     if(n<2)clean[p]=0
     else count++
   }
@@ -54,10 +58,10 @@ function exposure(tile){
 
 // Use the same diagonals, sampling stride and float positions as view/terrain.
 // Depth bias only. No added silhouette, collision or shifted shoreline.
-function patches(tile,step,mask){
-  const pos=[],norm=[],faces=[],indices=new Uint16Array(193*193)
+function patches(tile:RockTile,step:number,mask:Uint8Array){
+  const pos:number[]=[],norm:number[]=[],faces:number[]=[],indices=new Uint16Array(193*193)
   const {h}=tile
-  function vertex(x,z){
+  function vertex(x:number,z:number){
     const p=z*193+x
     if(indices[p])return indices[p]-1
     pos.push(tile.x+x,h[p]*.01,tile.z+z)
@@ -145,7 +149,7 @@ export function createGranite(){
   map.minFilter=T.LinearMipmapLinearFilter
   map.generateMipmaps=map.needsUpdate=true
   const shared={mineral:{value:map},frost:{value:0},amber:{value:0}}
-  function makeTile(tile,level){
+  function makeTile(tile:RockTile,level:0|1|2){
     const mask=exposure(tile)
     if(!mask)return null
     const tex=new T.DataTexture(mask,192,192,T.RedFormat)
@@ -176,7 +180,7 @@ export function createGranite(){
     group.userData.dispose=()=>{mesh.geometry.dispose();mat.dispose()}
     return group
   }
-  function update({season}){
+  function update({season}:{season:Season}){
     shared.frost.value=season==='winter'?1:0
     shared.amber.value=season==='autumn'?1:0
   }
