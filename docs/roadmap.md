@@ -49,6 +49,15 @@ Use the Koirasaaret work on line 11 and the line 13 street work as the quality b
 
 West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) and [Kamppi shopping centre](kamppi.md) are integrated. The [five civic landmarks](civic.md) cover Oodi, Musiikkitalo, the Opera, Kallio Library and Paavalinkirkko on the Vallila approach. The [landmark backlog by line](landmarks.md) includes Kiasma, the National Museum, Messukeskus and the Arabia factory. Check actual tram views before assigning further work.
 
+## Future menu improvements
+
+The current game is [RATIKKA 1.0.0](progress.md#ratikka-100). Keep the main screen artwork and the existing Ride along flow.
+
+- **Main-screen changelog.** Add a discreet “What’s new” link near the version number. Start with 1.0.0 and show dated, player-facing changes newest first. Include only shipped changes. Opening and closing the list should preserve the selected journey and keep Continue easy to reach on a phone.
+- **Plan a ride from Pause.** Give the player a direct way to choose another ride without returning to the title. Reuse the [line picker](linjat.md), direction swap, boarding stop, map and next departure from Ride along. Start with the current location and time where possible. Keep Resume and City map available. Only switch journeys when the player confirms.
+
+Check on desktop and a narrow phone. For the same line, stop, direction and service time, both entry points should offer the same tram. Back or Escape should restore the paused trip with its seat, position, clock and save intact.
+
 ## Release queue
 
 1. The [central network](central.md) is live with 13 numbered lines and both weekend variants. Keep weekday and weekend choices under test. H and N services stay off the playable list.
