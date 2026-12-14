@@ -232,6 +232,7 @@ export class Session{
   train:Train|Cab
   walker:Pedestrian|null
   declare rider?:Rider|null
+  declare lastBellTime?:number
   traffic:SessionTraffic[]
   controlled:string|null
   displaced:string|null

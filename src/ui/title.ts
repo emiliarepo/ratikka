@@ -62,8 +62,8 @@ interface TitlePlayer {
 }
 
 export class Title{
-  private buttons:HTMLButtonElement[]=[]
-  private selected=0
+  buttons:HTMLButtonElement[]=[]
+  selected=0
   constructor(private readonly app:TitlePlayer){
     requireNode('foot').innerHTML=button('settings','Settings','settings','text tool')+
       button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+

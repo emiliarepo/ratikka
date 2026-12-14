@@ -20,6 +20,7 @@ __pycache__/
 /web/audio/tracks/
 
 # Browser modules emitted from src/ by npm run build.
+/web/main.js
 /web/core/rc.js
 /web/core/route.js
 /web/core/service.js
