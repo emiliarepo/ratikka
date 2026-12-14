@@ -10,7 +10,7 @@ EXTRA = """async()=>{
   const {decorate}=await import('./view/decoration.js')
   const {file}=await import('./core/files.js')
   const details=decorate(city,await file('fronts.json'))
-  const track=createTrack(routes,paths,{next:()=>[]})
+  const track=createTrack(routes,paths,{nextAt:()=>[]})
   scene.add(track.railLayer,track.stops,track.wireLayer)
   window.hook=ctx=>{track.update(eye,ctx);details.update(ctx)}
   const cameras={}

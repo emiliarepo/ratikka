@@ -19,11 +19,20 @@ export function clocks(g: ReturnType<typeof atelier>,group: T.Group){
   }
 
   const x=4.49,z=-32.02
+  // Each square course shares one cap and one wall per elevation.
+  function course(r:number,bottom:number,top:number,colour:number){
+    for(let i=0;i<4;i++){
+      wall(x,z,i*PI/2)
+      panel(0,2*r,bottom,top,r,colour)
+    }
+    face(colour,[-r,top,r],[r,top,r],[r,top,-r],[-r,top,-r])
+    face(colour,[-r,bottom,-r],[r,bottom,-r],[r,bottom,r],[-r,bottom,r])
+  }
+  course(3.94,1.4,34.45,stone)
+  course(2.65,34.4,45.75,copper)
+  course(2.46,44,47.86,copper)
   for(let i=0;i<4;i++){
     wall(x,z,i*PI/2)
-    block(0,7.88,1.4,34.45,3.94,0,stone)
-    block(0,5.3,34.4,45.75,2.65,0,copper)
-    block(0,4.92,44,47.86,2.46,0,copper)
     for(const s of [-1,1]){
       const a=2.61*s
       block(a,2.88,2,40.55,4.22,2.75,stone,true)

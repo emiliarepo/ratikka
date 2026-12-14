@@ -24,3 +24,21 @@ test('section compiler retains its stdin/stdout JSON contract',()=>{
   assert.equal(rows[0].length,1+4*bands.length)
   assert.equal(rows[rows.length-1][0],10)
 })
+
+test('surveyed paired cycle lanes leave both roads and fitted tracks intact',()=>{
+  const span={kind:'passage',a:0,b:40,left:14,right:13,points:[[0,2,0,1,0],[40,2,0,1,0]],
+    heights:[[0,.01],[.01,0]]}
+  const pairedPaths=[[[8.7,10.4,12.9],[8.5,10.3,12.8]],[[8.7,10.4,13],[8.9,10.6,13.1]]]
+  type Profile={surface:{bands:[string,number,string][];rows:number[][]}}
+  const [base,fit]:Profile[]=JSON.parse(run({bridges:[span,{...span,pairedPaths}],routes:{}}))
+  const strips=({surface}:Profile,row:number,kind:string)=>surface.bands.flatMap(([k],i)=>
+    k===kind?[surface.rows[row].slice(1+4*i,5+4*i)]:[])
+  for(const i of fit.surface.rows.keys()){
+    assert.deepEqual(strips(fit,i,'track'),strips(base,i,'track'))
+    assert.equal(strips(fit,i,'cycle').length,2)
+    assert.ok(strips(fit,i,'road').every(([a,b])=>b-a>=3))
+    assert.ok(fit.surface.bands.every((_,j)=>fit.surface.rows[i][4*j+2]>fit.surface.rows[i][4*j+1]))
+  }
+  assert.deepEqual(strips(fit,0,'cycle').map(s=>s.slice(0,2)),[[-10.4,-8.7],[8.7,10.4]])
+  assert.deepEqual(strips(fit,fit.surface.rows.length-1,'cycle').map(s=>s.slice(0,2)),[[-10.3,-8.5],[8.9,10.6]])
+})
