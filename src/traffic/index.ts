@@ -1,14 +1,65 @@
+import type {Routes} from '../core/route.js'
+
+type XYZ=readonly [number,number,number]
+interface Planar {x:number;z:number}
+interface Axis extends Planar {y:number;tx:number;tz:number}
+interface Box extends Axis {h:number;w:number}
+interface RoadSample extends Box {v:number}
+interface Tram extends Axis {speed?:number;key?:string;s?:number;flip?:boolean}
+type TimedTram=Tram & {key:string;s:number}
+interface VisibleRoadUser extends Planar {
+  id:number;y:number;yaw:number;speed:number;braking?:boolean;d:number
+}
+type RoadUser=VisibleRoadUser & (
+  {kind:'cycle';pose:'cycle';type?:undefined} |
+  {kind:'car'|'bus';type:'car'|'bus';pose?:undefined}
+)
+interface TrafficFrame {dt:number;focus:Planar;trams?:readonly Tram[];limit?:number}
+interface RoadTraffic {
+  begin():void
+  room(train:{key:string;s:number;speed?:number;flip?:boolean},dir?:number):number
+  advance(dt:number,trams:readonly Tram[],focus?:Planar|null):void
+  update(frame:TrafficFrame):RoadUser[]
+}
+type Kind='car'|'bus'|'cycle'
+interface Edge {p:readonly XYZ[];v:number;w:number;next:readonly (readonly [number,readonly XYZ[]])[]}
+interface TrafficData {version:number;modes:Partial<Record<Kind,readonly Edge[]>>}
+interface Ground {
+  surface(x:number,z:number,y:number):{y:number;blocked?:boolean;kind?:string}|null|undefined
+}
+interface Profile {p:readonly XYZ[];d:number[];length:number;v:number}
+interface Road extends Profile {w:number;exits:Turn[];capacity:number;dest?:undefined}
+interface Turn extends Profile {dest:Road;weight:number}
+interface RouteState {
+  kind:Kind;h:number;w:number;s:number;path:(Road|Turn)[];recent:Road[];remaining:number;seed:number
+}
+interface Actor extends RouteState {
+  id:number;wait:number;factor:number;p:RoadSample;prev:RoadSample;speed:number;
+  braking?:boolean;crossing?:boolean;exit?:RoadSample[]|null;pending?:RoadSample[]|null;
+  future:RoadSample[];queued?:boolean;sleeping?:boolean
+}
+type Grid<T>=Map<number,T[]>
+type Contact=(p:Box,margin:number)=>boolean
+type Reservation=(p:Box)=>Contact|undefined
+type Clearance=ReturnType<typeof createClearance<Actor,Routes[string]>>
+const timed=(t:Tram):t is TimedTram=>!!t.key&&Number.isFinite(t.s)
+function add<T>(grid:Grid<T>,key:number,value:T){
+  const row=grid.get(key)
+  if(row)row.push(value)
+  else grid.set(key,[value])
+}
 import {createClearance} from './clearance.js'
 import {bodySections} from '../core/duties.js'
 import {lengths} from '../interior/layout.js'
 // Persistent directed traffic. No Three.js, DOM, tile ownership or wall clock.
 const step=.1, cell=40
-const bin=(x,z)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
-const lerp=(a,b,t)=>a+(b-a)*t
-const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
-const sizes={car:[2.4,.97,140],bus:[6,1.28,1300],cycle:[1,.38,390]}
+const bin=(x:number,z:number)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
+const lerp=(a:number,b:number,t:number)=>a+(b-a)*t
+const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(x,hi))
+const kinds:readonly Kind[]=['bus','car','cycle']
+const sizes:Record<Kind,readonly [number,number,number]>={car:[2.4,.97,140],bus:[6,1.28,1300],cycle:[1,.38,390]}
 
-function profile(p,v){
+function profile(p:readonly XYZ[],v:number):Profile{
   let length=0
   const d=[0]
   for(let i=1;i<p.length;i++){
@@ -17,19 +68,15 @@ function profile(p,v){
   }
   return {p,d,length,v}
 }
-function network(edges){
-  const roads=edges.map(e=>profile(e.p,e.v))
-  edges.forEach(({next,w},i)=>{
+function network(edges:readonly Edge[]){
+  const roads:Road[]=edges.map(e=>({...profile(e.p,e.v),w:e.w,exits:[],capacity:0}))
+  edges.forEach(({next},i)=>{
     const road=roads[i]
-    road.w=w
     road.exits=next.map(([j,p])=>{
-      const a=road.p.at(-2),b=road.p.at(-1),c=roads[j].p[0],d=roads[j].p[1]
+      const a=road.p[road.p.length-2],b=road.p[road.p.length-1],c=roads[j].p[0],d=roads[j].p[1]
       const angle=Math.atan2(b[2]-a[2],b[0]-a[0])-Math.atan2(d[2]-c[2],d[0]-c[0])
       const straight=Math.cos(angle)>.84
-      const turn=profile(p,Math.min(road.v,roads[j].v,straight?12:4.2))
-      turn.dest=roads[j]
-      turn.weight=straight?3:1
-      return turn
+      return {...profile(p,Math.min(road.v,roads[j].v,straight?12:4.2)),dest:roads[j],weight:straight?3:1}
     })
   })
   // Small recurrent street systems funnel most long journeys through
@@ -42,25 +89,27 @@ function network(edges){
   }
   return roads
 }
-function random(a){
+function random(a:{seed:number}){
   a.seed=(Math.imul(a.seed,1664525)+1013904223)>>>0
   return a.seed/4294967296
 }
-function plan(a){
+function plan(a:RouteState){
   while(a.remaining<40){
-    const road=a.path.at(-1)
-    let choice,score=-1
+    const road=a.path[a.path.length-1]
+    if(road.dest)throw Error('Traffic route must end on a road')
+    let choice:Turn|undefined,score=-1
     for(const exit of road.exits){
       const value=random(a)*exit.weight*(a.recent.includes(exit.dest)?.005:1)
       if(value>score){choice=exit;score=value}
     }
+    if(!choice)throw Error('Traffic road has no exit')
     a.path.push(choice,choice.dest)
     a.recent.push(choice.dest)
     if(a.recent.length>40)a.recent.shift()
     a.remaining+=choice.length+choice.dest.length
   }
 }
-function point(a,offset){
+function point(a:RouteState,offset:number):RoadSample{
   let s=a.s+offset,j=0
   while(s>a.path[j].length)s-=a.path[j++].length
   const {p,d,v}=a.path[j]
@@ -75,7 +124,7 @@ function point(a,offset){
     tx:(b[0]-u[0])/l,tz:(b[2]-u[2])/l,v,h:a.h,w:a.w}
 }
 
-function sample(a,offset){
+function sample(a:RouteState,offset:number){
   const p=point(a,offset),q=point(a,offset+(a.kind==='cycle'?.8:a.kind==='bus'?3:1.75))
   const d=Math.hypot(q.x-p.x,q.z-p.z)
   if(d>.1){p.tx=(q.x-p.x)/d;p.tz=(q.z-p.z)/d}
@@ -84,7 +133,7 @@ function sample(a,offset){
 
 // Separating axes of two oriented footprints. Unlike centre distance this lets
 // opposing lanes pass and accounts for the complete body of a turning bus.
-export function overlaps(a,b,margin=0){
+export function overlaps(a:Box,b:Box,margin=0){
   const x=b.x-a.x,z=b.z-a.z
   if(Math.abs(a.y-b.y)>2.6||Math.abs(x)>a.h+b.h+margin+1||Math.abs(z)>a.h+b.h+margin+1)return false
   const c=Math.abs(a.tx*b.tx+a.tz*b.tz),s=Math.abs(a.tx*b.tz-a.tz*b.tx)
@@ -93,16 +142,15 @@ export function overlaps(a,b,margin=0){
     Math.abs(x*b.tx+z*b.tz)<b.h+a.h*c+a.w*s+margin&&
     Math.abs(x*b.tz-z*b.tx)<b.w+a.w*c+a.h*s+margin
 }
-function tramBox(t,seconds){
+function tramBox(t:Tram,seconds:number){
   const d=(t.speed||0)*seconds
   return {...t,x:t.x+t.tx*d/2,z:t.z+t.tz*d/2,h:18+Math.abs(d)/2,w:1.75}
 }
-function insert(grid,a){
+function insert(grid:Grid<Actor>,a:Actor){
   const key=bin(a.p.x,a.p.z)
-  if(!grid.has(key))grid.set(key,[])
-  grid.get(key).push(a)
+  add(grid,key,a)
 }
-function neighbours(grid,a){
+function neighbours(grid:Grid<Actor>,a:Actor){
   const near=[],key=bin(a.p.x,a.p.z)
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
     const list=grid.get(key+i+65536*j)
@@ -111,24 +159,23 @@ function neighbours(grid,a){
   }
   return near
 }
-function intersectsTrain(p,t,clearance){
+function intersectsTrain(p:Box,t:Tram,clearance:Clearance){
   // The longest car is 34 m. Avoid materialising articulated sections
   // and swept boxes across town when seeding or rejoining a road.
   if((p.x-t.x)**2+(p.z-t.z)**2>(54+Math.abs(t.speed||0))**2)return false
-  return overlaps(p,tramBox(t,1))||clearance.occupied(t,p)
+  return overlaps(p,tramBox(t,1))||(timed(t)&&clearance.occupied(t,p))
 }
-function spawn(data,routes,trams,clearance){
-  const actors=[],grid=new Map(),rng={seed:121212}
+function spawn(data:TrafficData,routes:Routes,trams:readonly Tram[],clearance:Clearance){
+  const actors:Actor[]=[],grid:Grid<Actor>=new Map(),rng={seed:121212}
   const rail=Object.values(routes||{}).flatMap(r=>(r.points||[]).filter((_,i)=>i%20===0))
   // Index the same 20 m samples once. The spacing and random stream must
   // be identical regardless of how many services share a street.
-  const cells=new Map(),cellKey=(x,z)=>Math.floor(x/300)+65536*Math.floor(z/300)
+  const cells:Grid<XYZ>=new Map(),cellKey=(x:number,z:number)=>Math.floor(x/300)+65536*Math.floor(z/300)
   for(const p of rail){
     const at=cellKey(p[0],p[2])
-    if(!cells.has(at))cells.set(at,[])
-    cells.get(at).push(p)
+    add(cells,at,p)
   }
-  function nearLine(x,z){
+  function nearLine(x:number,z:number){
     const at=cellKey(x,z)
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const points=cells.get(at+i+65536*j)
@@ -137,7 +184,7 @@ function spawn(data,routes,trams,clearance){
     return false
   }
   let id=12000000
-  for(const kind of ['bus','car','cycle']){
+  for(const kind of kinds){
     const [h,w,spacing]=sizes[kind]
     let gap=random(rng)*spacing
     for(const road of network(data.modes[kind]||[])){
@@ -146,12 +193,13 @@ function spawn(data,routes,trams,clearance){
       const density=remote?.19:1
       for(;gap<road.length*density;gap+=spacing*(.55+.9*random(rng))){
         const s=gap/density
-        const a={id:id++,kind,h,w,s,path:[road],recent:[road],remaining:road.length-s,
+        const seed={id:id++,kind,h,w,s,path:[road],recent:[road],remaining:road.length-s,
           wait:0,seed:Math.floor(random(rng)*2**32),factor:.8+.19*random(rng)}
         // Keep the seeding stream stable for other components and modes.
-        if(kind==='car'&&rail.length&&a.seed/2**32>road.capacity)continue
-        plan(a)
-        a.p=a.prev=sample(a,0)
+        if(kind==='car'&&rail.length&&seed.seed/2**32>road.capacity)continue
+        plan(seed)
+        const p=sample(seed,0)
+        const a:Actor={...seed,p,prev:p,speed:0,future:[]}
         if(neighbours(grid,a).some(b=>overlaps(a.p,b.p,.45))||
           trams.some(t=>intersectsTrain(a.p,t,clearance)))continue
         a.speed=a.p.v*a.factor*.7
@@ -164,7 +212,7 @@ function spawn(data,routes,trams,clearance){
   return actors
 }
 
-function rightOfWay(a,b){
+function rightOfWay(a:Actor,b:Actor){
   // If one vehicle is already in the other's way it must clear first.
   if(b.future.some(p=>overlaps(p,a.p,.25)))return true
   if(a.future.some(p=>overlaps(p,b.p,.25)))return false
@@ -178,14 +226,14 @@ function rightOfWay(a,b){
 
 // Protect crossings before the next tram is even in sight. A queue on
 // the far side must leave room for the entire vehicle to clear the rails.
-function railIndex(routes){
-  const grid=new Map()
-  const key=(x,z)=>Math.floor(x/12)+65536*Math.floor(z/12)
+function railIndex(routes:Routes){
+  const grid:Grid<Box>=new Map()
+  const key=(x:number,z:number)=>Math.floor(x/12)+65536*Math.floor(z/12)
   for(const route of Object.values(routes||{})){
     const line=route.points||[]
     // Sweep the same centre/tangent envelope used by tramBox. On a
     // curve the nose and tail reach beyond a narrow strip along the rail.
-    let previous
+    let previous:XYZ|undefined
     for(let i=1;i<line.length-1;i++){
       const [x,y,z]=line[i]
       // A straight box sampled every 2–3 m misses the articulated nose and
@@ -200,16 +248,15 @@ function railIndex(routes){
       const box={x,y,z,tx:dx/d,tz:dz/d,h:18.5,w:bend?2.45:1.98}
       for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
         const id=key(x,z)+j+k*65536
-        if(!grid.has(id))grid.set(id,[])
-        grid.get(id).push(box)
+        add(grid,id,box)
       }
     }
   }
-  return p=>grid.get(key(p.x,p.z))?.some(q=>overlaps(p,q))||false
+  return (p:Box)=>grid.get(key(p.x,p.z))?.some(q=>overlaps(p,q))||false
 }
 // Reserve only the distance needed to get the rear clear of this crossing.
 // A queue beyond clear ground must not lock both approaches indefinitely.
-function crossingPath(a,onRail){
+function crossingPath(a:Actor,onRail:(p:Box)=>boolean){
   const path=[]
   let clear=false
   // Include stopping room beyond the rear bumper and bridge short gaps
@@ -223,7 +270,7 @@ function crossingPath(a,onRail){
   }
   return path
 }
-function blockedExit(a,path,near,trams,reservations){
+function blockedExit(a:Actor,path:readonly RoadSample[],near:readonly Actor[],trams:readonly Tram[],reservations:readonly Reservation[]){
   // A driver restarting from a queue needs longer than a rolling approach.
   const accel=a.kind==='cycle'?1.1:1.9
   const distance=2*path.length-1
@@ -231,7 +278,7 @@ function blockedExit(a,path,near,trams,reservations){
   return trams.some((t,j)=>{
     const x=a.p.x-t.x,z=a.p.z-t.z
     if(Math.abs(t.y-a.p.y)>=2.6||x*x+z*z>=(22+Math.abs(t.speed||0)*Math.max(3.2,time+.6))**2||
-       (x*t.tx+z*t.tz)*(t.speed<0?-1:1)<=-20)return false
+       (x*t.tx+z*t.tz)*((t.speed??0)<0?-1:1)<=-20)return false
     // At a bend a parallel lane can be inside the approach radius.
     // A stationary tram can let it drain if the entire exit clears its
     // body and reservation. Keep the time-to-clear rule for moving trams.
@@ -240,10 +287,10 @@ function blockedExit(a,path,near,trams,reservations){
     return !blocks||path.some(p=>blocks(p,.35))
   })||near.some(b=>path.some(p=>overlaps(p,b.p,.38)||b.exit?.some(q=>overlaps(p,q,.32))))
 }
-function tick(actors,trams,onRail,clearance){
-  const grid=new Map()
-  const reservations=trams.map(t=>{
-    if(t.key&&Number.isFinite(t.s))return clearance.protect(t)
+function tick(actors:readonly Actor[],trams:readonly Tram[],onRail:(p:Box)=>boolean,clearance:Clearance){
+  const grid:Grid<Actor>=new Map()
+  const reservations=trams.map((t):Reservation=>{
+    if(timed(t))return clearance.protect(t)
     const box=tramBox(t,2.4)
     return p=>{
       if(!overlaps(p,box,.1)&&Math.abs(box.x-p.x)<box.h+32&&Math.abs(box.z-p.z)<box.h+32)
@@ -276,8 +323,8 @@ function tick(actors,trams,onRail,clearance){
     // A long vehicle can swing its rear into the merging approach after
     // its front has already turned. Keep the second bus clear of that sweep.
     const turns=a.kind==='bus'?near.filter(b=>b.kind==='bus'&&b.crossing&&!a.crossing):[]
-    const swing=p=>turns.some(b=>b.exit?.some(q=>overlaps(p,q,.8)))
-    const rails=[]
+    const swing=(p:Box)=>turns.some(b=>b.exit?.some(q=>overlaps(p,q,.8)))
+    const rails:Contact[]=[]
     for(const reserve of reservations){
       const lock=reserve(a.p)
       if(lock)rails.push(lock)
@@ -319,7 +366,10 @@ function tick(actors,trams,onRail,clearance){
       a.speed=speed
       a.s+=ds
       a.remaining-=ds
-      while(a.s>a.path[0].length)a.s-=a.path.shift().length
+      while(a.s>a.path[0].length){
+        a.s-=a.path[0].length
+        a.path.shift()
+      }
       plan(a)
       a.p=p
       if(ds>0)a.pending=null
@@ -331,18 +381,21 @@ function tick(actors,trams,onRail,clearance){
 
 }
 
-export function createTraffic(data,ground,routes){
+export function createTraffic(data:TrafficData,ground:Ground,routes:Routes):RoadTraffic{
   if(data.version!==1)throw Error('Unsupported traffic network')
   const onRail=railIndex(routes)
-  const clearance=createClearance(routes,lengths,bodySections,overlaps,sample)
-  let actors,active,centre,elapsed=0,phase=0
+  const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
+  let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
   // Feed the perimeter without running distant steering, collisions or
   // crossing forecasts. Stagger one second of route travel over ten ticks.
-  function coast(a){
+  function coast(a:Actor){
     const ds=a.p.v*a.factor*.7
     a.s+=ds
     a.remaining-=ds
-    while(a.s>a.path[0].length)a.s-=a.path.shift().length
+    while(a.s>a.path[0].length){
+        a.s-=a.path[0].length
+        a.path.shift()
+      }
     plan(a)
     a.p=sample(a,0)
     a.speed=ds
@@ -352,7 +405,7 @@ export function createTraffic(data,ground,routes){
   // physics on their approaches, and suspend road-only movement well past
   // the 215 m view. Never tie traffic to camera direction, zoom or frame rate.
   // Leave cars in the pool with their route, lane, seed and ID intact.
-  function nearby(focus,trains,moving=false){
+  function nearby(actors:Actor[],focus:Planar|null|undefined,trains:readonly Tram[],moving=false){
     centre=focus
     if(!focus||actors.length<320)return actors
     if(moving)phase=(phase+1)%10
@@ -370,7 +423,7 @@ export function createTraffic(data,ground,routes){
     if(!waiting.length)return here
     // Rejoin outside the visible range, once neither a moving vehicle nor
     // the current tram envelope occupies the waiting driver's slot.
-    const grid=new Map()
+    const grid:Grid<Actor>=new Map()
     for(const a of here)insert(grid,a)
     for(const a of waiting){
       if(neighbours(grid,a).some(b=>overlaps(a.p,b.p,.45))||
@@ -385,13 +438,13 @@ export function createTraffic(data,ground,routes){
     }
     return here.sort((a,b)=>a.id-b.id)
   }
-  function advance(dt,trams,focus){
+  function advance(dt:number,trams:readonly Tram[],focus?:Planar|null){
     if(!Number.isFinite(dt)||dt<0)throw RangeError('Expected finite nonnegative traffic dt')
     elapsed+=dt
     const jumped=focus&&centre&&(centre.x-focus.x)**2+(centre.z-focus.z)**2>85**2
     if(actors&&elapsed+1e-9<step&&!jumped)return
     const trains=trams.map(t=>{
-      if(!t.key||!Number.isFinite(t.s))return t
+      if(!timed(t))return t
       const {x,y,z,tx,tz}=routes[t.key].pose(t.s)
       return {x,y,z,tx,tz,key:t.key,s:t.s,speed:t.speed,flip:t.flip}
     })
@@ -399,12 +452,12 @@ export function createTraffic(data,ground,routes){
       actors=spawn(data,routes,trains,clearance)
     }
     if(!active||jumped){
-      active=nearby(focus,trains)
+      active=nearby(actors,focus,trains)
       clearance.refresh(active)
     }
     while(elapsed+1e-9>=step){
-      active=nearby(focus,trains,true)
-      const close=active===actors?trains:trains.filter(t=>
+      active=nearby(actors,focus,trains,true)
+      const close=active===actors||!focus?trains:trains.filter(t=>
         (focus.x-t.x)**2+(focus.z-t.z)**2<820**2)
       tick(active,close,onRail,clearance)
       clearance.refresh(active)
@@ -416,18 +469,18 @@ export function createTraffic(data,ground,routes){
     // service. The new journey must start with its actual berths reserved.
     begin(){actors=active=centre=undefined;elapsed=phase=0;clearance.refresh([])},
     room:clearance.room,advance,
-    update({dt,focus,trams=[],limit=32}){
+    update({dt,focus,trams=[],limit=32}:TrafficFrame){
       if(!actors||dt)advance(dt,trams,focus)
-      const u=Math.max(0,elapsed/step),visible=[]
-      for(const {id,kind,prev,p,speed,braking} of active){
+      const u=Math.max(0,elapsed/step),visible:RoadUser[]=[]
+      for(const {id,kind,prev,p,speed,braking} of active??[]){
         const x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)
         const d=(focus.x-x)**2+(focus.z-z)**2
         if(d>215**2)continue
         const y=lerp(prev.y,p.y,u),s=ground.surface(x,z,y)
         if(!s||s.blocked||!Number.isFinite(s.y)||Math.abs(y-s.y)>.45||s.kind==='platform')continue
         const yaw=Math.atan2(-lerp(prev.tx,p.tx,u),-lerp(prev.tz,p.tz,u))
-        visible.push({id,kind,x,y:s.y,z,yaw,speed,braking,d,
-          ...(kind==='cycle'?{pose:'cycle'}:{type:kind})})
+        const visibleRow={x,y:s.y,z,yaw,speed,braking,d}
+        visible.push(kind==='cycle'?{id,kind,...visibleRow,pose:'cycle'}:{id,kind,...visibleRow,type:kind})
       }
       return visible.sort((a,b)=>a.d-b.d||a.id-b.id).slice(0,limit)
     }
