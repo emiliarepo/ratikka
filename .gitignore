@@ -199,6 +199,9 @@ __pycache__/
 /web/landmarks/bussikatos/signs.js
 /tests/bussikatos-geometry.test.mjs
 
+/web/landmarks/kaisa/index.js
+/tests/kaisa-geometry.test.mjs
+
 /web/landmarks/laiturikatos/frame.js
 /web/landmarks/laiturikatos/glass.js
 /web/landmarks/laiturikatos/index.js

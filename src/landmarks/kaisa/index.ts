@@ -1,13 +1,18 @@
 import * as T from 'three'
 
+export type KaisaPart = readonly [
+  left: number, right: number, startZ: number, endZ: number,
+  startY: number, endY: number, height: number, color: number,
+]
+
 // One static draw call for the compiler's sloped retaining walls and stair cover.
-export function kaisaMesh(parts){
-  const pos=[],rgb=[],tint=new T.Color()
+export function kaisaMesh(parts: readonly KaisaPart[]){
+  const pos: number[]=[],rgb: number[]=[],tint=new T.Color()
   for(const [x,r,a,b,ya,yb,h,colour] of parts){
     const base=[[x,ya,a],[r,ya,a],[r,yb,b],[x,yb,b]]
     const points=[...base,...base.map(([u,y,v])=>[u,y+h,v])]
     tint.setHex(colour)
-    function quad(i,j,k,l){
+    function quad(i: number,j: number,k: number,l: number){
       for(const n of [i,j,k,i,k,l]){
         pos.push(...points[n])
         rgb.push(tint.r,tint.g,tint.b)
