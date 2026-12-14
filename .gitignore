@@ -438,3 +438,5 @@ __pycache__/
 
 /web/landmarks/saari/*.js
 /tests/saari.test.mjs
+/web/landmarks/kansallinen/*.js
+/tests/kansallinen.test.mjs
