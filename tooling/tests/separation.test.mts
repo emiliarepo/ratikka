@@ -210,6 +210,25 @@ for(const hz of [15,60]){
     assert.ok(served)
     assert.equal(releases,1)
   })
+  test('another tram clearing a road queue suspends recovery at '+hz+' Hz',()=>{
+    const cab=new Cab(fixture().routes[key],25)
+    const road:RoadRoom=()=>0
+    let releases=0,serving=true
+    road.recovery=()=>releases++
+    road.yielding=()=>serving
+    const hold=(seconds:number)=>{
+      for(let i=0;i<seconds*hz;i++)drive(cab,1/hz,{power:1},[],undefined,road)
+    }
+    hold(50)
+    assert.equal(cab.s,25)
+    serving=false
+    hold(28)
+    assert.equal(releases,0)
+    assert.equal(cab.s,25)
+    hold(4)
+    assert.equal(releases,1)
+    assert.ok(cab.s>25)
+  })
   test('diagnostic replay can suppress recovery at '+hz+' Hz',()=>{
     const cab=new Cab(fixture().routes[key],25)
     const road:RoadRoom=()=>0

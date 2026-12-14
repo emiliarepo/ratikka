@@ -11,6 +11,7 @@ export interface Car {
 }
 export interface RoadRoom {
   (t:Car & {flip?:boolean},dir?:number):number
+  yielding?(t:Car & {flip?:boolean},dir?:number):boolean
   recovery?:false|((car:Car)=>void)
 }
 export type Projection = (a: Car,b: Car,direction: number)=>number
@@ -165,7 +166,7 @@ export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: read
   const rail=clearance(car,traffic,project,dir)
   const road=roadRoom?.(car,dir)??Infinity
   let creep=false
-  if(road<=2){
+  if(road<=2&&!roadRoom?.yielding?.(car,dir)){
     let hold=cabHolds.get(cab)
     if(!hold)cabHolds.set(cab,hold=new RoadHold())
     const move=(input.power??0)>0&&!input.brake&&!input.emergency&&!cab.open&&!cab.doors&&!cab.interlock
@@ -376,7 +377,7 @@ export class Separation{
         }else rail=clearance(e,held?traffic:leaders,this.project)
         const road=roadRoom?.(e)??Infinity
         let available=Math.min(rail,road)
-        if(road<=2&&e.active&&e.doors===0){
+        if(road<=2&&e.active&&e.doors===0&&!roadRoom?.yielding?.(e)){
           let hold=this.roadHolds.get(e.uid)
           if(!hold)this.roadHolds.set(e.uid,hold=new RoadHold())
           const local=e.local??(time-dt-e.offset)
