@@ -1,26 +1,43 @@
+import type {Position} from '../interior/index.js'
+
+interface Frame {clock?:number;time?:number;season?:string;hour?:number;walker?:Planar|null}
+interface Chunk {
+  batch:ReturnType<typeof batches>
+  block:Instance
+  tick:number|null
+  x:number
+  z:number
+  season?:string
+  level:number
+  actors:Traveller[]
+}
+
 import {Group,Matrix4,Vector3,MeshBasicMaterial,PlaneGeometry,InstancedMesh,DataTexture} from 'three'
-import {batches,shape,transform,seed} from '../life/kit.js'
+import {batches,shape,transform,seed,type Instance} from '../life/kit.js'
 import {pedestrians} from '../life/people.js'
-import {demand,giveWay,plan,sample} from './flow.js'
+import {demand,giveWay,plan,sample,type Planar,type Station,type StationData,type Traveller} from './flow.js'
 
 // Keep the same clothes, proportions and animated joints beyond 24 metres.
 // A single instanced low-poly batch replaces the finely modelled body parts.
-function distant(block){
+function distant(block:Instance){
   const matrix=new Matrix4()
-  return pedestrians((count,build)=>{
+  return pedestrians((_count,build)=>{
     const g=shape(build)
     g.computeBoundingBox()
-    const size=g.boundingBox.getSize(new Vector3()),p=g.boundingBox.getCenter(new Vector3())
+    const bounds=g.boundingBox
+    if(!bounds)throw new Error('Missing traveller part bounds')
+    const size=bounds.getSize(new Vector3()),p=bounds.getCenter(new Vector3())
     g.dispose()
     if(Math.min(size.x,size.y,size.z)<.06)return ()=>{}
-    return (base,tint,x,y,z,rx,ry,rz,sx,sy,sz)=>{
+    const place:Instance=(base,tint,x,y,z,rx,ry,rz,sx,sy,sz)=>{
       transform(base,x,y,z,rx,ry,rz,sx,sy,sz,matrix)
       block(matrix,tint,p.x,p.y,p.z,0,0,0,size.x,size.y,size.z)
     }
+    return place
   })
 }
 
-function cases(pool){
+function cases(pool:ReturnType<typeof batches>){
   return pool.part(32,({box,ball})=>{
     const ink=0x343338
     box(0xffffff,0,.32,0,.34,.52,.225)
@@ -33,7 +50,7 @@ function cases(pool){
   })
 }
 
-function contacts(group,count){
+function contacts(group:Group,count:number){
   const pixels=new Uint8Array(32*32*4)
   for(let i=0;i<1024;i++){
     const r=((i%32-15.5)**2+((i>>5)-15.5)**2)/256
@@ -48,7 +65,7 @@ function contacts(group,count){
   return mesh
 }
 
-export function createTravellers(terminus,data){
+export function createTravellers(terminus:Station,data:StationData|null|undefined){
   const group=new Group()
   group.name='Matkustajat'
   const people=plan(terminus,data),pool=batches(group)
@@ -57,17 +74,17 @@ export function createTravellers(terminus,data){
   const shadows=contacts(group,people.length)
   // Stagger four distant batches across frames. Cache the detail decision
   // with each batch so a boundary crossing cannot draw a traveller twice.
-  const chunks=Array.from({length:4},(_,i)=>{
+  const chunks=Array.from({length:4},(_,i):Chunk=>{
     const layer=new Group(),batch=batches(layer)
     group.add(layer)
     const block=batch.part(2048,({loft})=>loft(0xffffff,[[-.5,.44,.44],[.5,.47,.47]],6))
     layer.children[0].castShadow=false
-    return {batch,block,tick:null,actors:people.filter((_,j)=>j%4===i)}
+    return {batch,block,tick:null,x:NaN,z:NaN,level:NaN,actors:people.filter((_,j)=>j%4===i)}
   })
-  let current
-  const far=distant((...args)=>current.block(...args))
+  let current:Chunk|undefined
+  const far=distant((...args)=>current?.block(...args))
   for(const mesh of group.children)mesh.castShadow=false
-  function update(ctx,eye){
+  function update(ctx:Frame,eye:Position){
     group.visible=people.length>0&&eye.x> -470&&eye.x< -85&&eye.z> -580&&eye.z< -54
     if(!group.visible)return
     pool.reset()
@@ -110,7 +127,7 @@ export function createTravellers(terminus,data){
     pool.flush()
   }
   function dispose(){
-    shadows.material.map.dispose()
+    shadows.material.map?.dispose()
     shadows.material.dispose()
     shadows.geometry.dispose()
     shadows.dispose()

@@ -4,7 +4,7 @@ import type {Sill} from '../walkers/pose.js'
 interface Clock {time:number;distance:number}
 interface MovingActor extends Position {id:number;speed:number;yaw:number}
 export interface StreetPerson extends MovingActor {
-  pose?:'sit'|'cycle'|'walk'|'stand'
+  pose?:'sit'|'cycle'|'walk'|'stand'|'wait'
   hand?:number
   grip?:number
   sill?:Sill

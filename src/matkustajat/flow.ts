@@ -1,19 +1,36 @@
+import type {StreetPerson} from '../life/index.js'
+
+export interface Planar {x:number; z:number}
+export interface Station {
+  surface(x:number,z:number):{kind?:string; blocked?:boolean}|null|undefined
+  blocks?(x:number,z:number):boolean
+  stock?:readonly {pad:{track:number}}[]
+}
+export interface StationData {pads?:readonly (Planar & {track:number; side:number})[]}
+interface LocalPoint {u:number;v:number}
+type Circuit=ReturnType<typeof circuit>
+interface TravellerState {id:number;speed:number;rank:number;close?:boolean}
+export type Traveller=TravellerState & (
+  {path:Circuit;offset:number;bag?:undefined} |
+  (LocalPoint & {yaw:number;path?:undefined;bag:boolean})
+)
+
 import {seed} from '../life/kit.js'
 
 const c=Math.cos(.052),s=Math.sin(.052)
-const random=id=>seed(id)/4294967296
+const random=(id:number)=>seed(id)/4294967296
 
-function world(u,v){
+function world(u:number,v:number){
   return {x:u*c+v*s-200,z:v*c-u*s-100}
 }
 
-function clear(station,u,v){
+function clear(station:Station,u:number,v:number){
   const {x,z}=world(u,v)
   const q=station.surface(x,z)
   return q?.kind==='platform'&&!q.blocked&&!station.blocks?.(x,z)
 }
 
-export function demand(hour){
+export function demand(hour:number){
   const peak=Math.min(Math.abs(hour-8),Math.abs(hour-16.5))
   const day=Math.max(0,Math.min(1,(hour-4.5)/2.5,(24-hour)/4))
   return .055+day*(.41+.535*Math.max(0,1-peak/2.5))
@@ -21,9 +38,9 @@ export function demand(hour){
 
 // An oval in platform coordinates. The two semicircles turn the walker
 // continuously without teleporting between the concourse and train.
-function circuit(u,start,end,side,cross){
+function circuit(u:number,start:number,end:number,side:number,cross:boolean){
   const radius=.46,length=start-end,bend=Math.PI*radius,period=2*(length+bend)
-  function point(d){
+  function point(d:number){
     const returning=d>=length+bend
     if(returning)d-=length+bend
     const sign=returning?-1:1
@@ -36,10 +53,10 @@ function circuit(u,start,end,side,cross){
   return {period,point}
 }
 
-export function plan(station,data){
-  const people=[],waiting=[]
+export function plan(station:Station,data:StationData|null|undefined){
+  const people:Traveller[]=[],waiting:LocalPoint[]=[]
   const occupied=new Set(station.stock?.map(({pad})=>pad.track))
-  function stream(path,key,count){
+  function stream(path:Circuit,key:number,count:number){
     for(let d=0;d<path.period;d+=.42){
       const {u,v}=path.point(d)
       if(!clear(station,u,v))return
@@ -50,8 +67,8 @@ export function plan(station,data){
       // A few close-following pairs leave wider gaps in the stream.
       const companion=i%3===1&&random(id+111)<.54
       const previous=people.at(-1)
-      const offset=companion?previous.offset+1.65:path.period*(i+.64*random(id+201))/count
-      const rank=companion?previous.rank:random(id+381)
+      const offset=companion&&previous?.path?previous.offset+1.65:path.period*(i+.64*random(id+201))/count
+      const rank=companion&&previous?previous.rank:random(id+381)
       people.push({id,path,offset,speed,rank})
     }
   }
@@ -81,14 +98,14 @@ export function plan(station,data){
   return people
 }
 
-export function sample(person,time){
+export function sample(person:Traveller,time:number):StreetPerson & {distance:number}{
   const distance=person.speed*time
   const p=person.path?person.path.point((distance+person.offset)%person.path.period):person
   return {...world(p.u,p.v),y:4.1,yaw:p.yaw+.052,id:person.id,speed:person.speed,
     pose:person.speed?'walk':'wait',distance}
 }
 
-export function giveWay(actor,player,station){
+export function giveWay(actor:Planar & {yaw:number},player:Planar|null|undefined,station:Station){
   if(!player)return true
   const dx=actor.x-player.x,dz=actor.z-player.z
   if(dx*dx+dz*dz>4)return true
