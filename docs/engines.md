@@ -1,6 +1,12 @@
 # Renderer choice • 14 December 2026
 
-**Production uses Three.js, WebGL 2 and a shared offline city.** Keep one game for the standalone Mac application and the HTML edition. The owner confirmed this direction after comparing [the matched Metal scenes](renderers.md). Keep the Rust and Godot studies available for later reference. Revisit Rust if a specific visual feature is too expensive or impractical in the live renderer and it wins the same moving comparison on quality as well as pacing.
+**Production uses Three.js, WebGL 2 and a shared offline city.** The earlier [matched Metal scenes](renderers.md) informed that choice. The next graphics review is open to both Godot and Rust. No engine change has been selected.
+
+## Next graphics comparison
+
+- Repeat the four existing scenes with the current game as the baseline. Add a moving run past the apartment blocks on eastern line 12 and a rainy evening through Kamppi. Use identical city data, actor paths, camera, weather, resolution and time of day.
+- Look for visible gains in contact shadows, foliage, glass, wet streets, interior lighting and atmospheric depth. Inspect fine roof details, tile transitions and reflections throughout a turn. Save short matched clips and record the costs below.
+- Compare improvements in the current renderer with Godot and Rust/wgpu. Document the web, mobile and Mac delivery path for each option, including phone memory, fallback quality, asset conversion and the cost of maintaining shared gameplay. Preserve the compiled city and simulation checks whichever renderer wins.
 
 ## Initial alternatives
 

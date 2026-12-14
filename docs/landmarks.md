@@ -33,7 +33,7 @@ The first column after the line lists places to check from a cab or window. The 
 | 9 | Pasila locomotive works, Ilmala station and Yle Mediatalo | Yle Studiotalo and remaining machine-shop halls |
 | 10 | Johanneksenkirkko, Kirurginen sairaala, Kamppi Chapel, Kela headquarters | Meilahti Church and the terraced residential buildings in Pikku Huopalahti |
 | 11 | Kruunuvuorenranta’s Helmi community building, Korkeasaari wildlife hospital, Kalasatama school | Suvilahti gas holders and the shore toward Stansvik |
-| 12 | Korkeasaari wildlife hospital and the Yliskylä shopping centre approach | Kaisaniemi glasshouses and the distant Töölönlahti landmarks from the station end |
+| 12 | Yliskylä shopping centre approach and the most visible apartment blocks on the [eastern run](roadmap.md#scenery-review-across-all-lines) | Korkeasaari wildlife hospital, Kaisaniemi glasshouses and the distant Töölönlahti landmarks from the station end |
 | 13 | Kalasatama school, remaining Suvilahti industrial buildings and the Pasila exhibition halls | The two gas holders and the Teurastamo courtyard. Check occlusion from REDI and the elevated roads. |
 
 ## Evidence and scope

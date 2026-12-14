@@ -1,6 +1,16 @@
 # Strict TypeScript migration
 
-The complete simulation core, street surface decoding, timetable, shared-track protection, seat and driving physics, soundtrack and vehicle sound, line directory, UI primitives, map palette, bridge railings and selected renderer utilities use strict TypeScript. JavaScript still supplies most 3D models, the renderer and UI host.
+The simulation core, surface decoding, timetable, shared-track protection, seat and driving physics, audio, line directory, controls, map, cameras and parts of the renderer already use strict TypeScript.
+
+## Remaining work
+
+Finish the rewrite in small, independently releasable changes. At [the PR #55 merge](https://github.com/emiliarepo/ratikka/commit/f4aad996ad88cf26592ba32d5e31e08708feef37), Git tracked 191 TypeScript implementations and two declaration files under `src/`, plus 103 JavaScript files under `web/`. Of those 103, 39 are in `web/landmarks/`. Count tracked files to see what remains after a build.
+
+1. Convert `web/ui/` and `web/life/` alongside their callers. Retire `src/ui/title.d.ts` and `src/life/index.d.ts` as their implementations land. Check menu, boarding and passenger interactions.
+2. Convert the remaining scene, traffic, track, building and landmark modules in groups. Compare geometry, disposal, motion and rendering with matched fixtures. Keep the engine comparison independent of this work.
+3. Finish the application entry point and any remaining client code. Move first-party JavaScript tooling, QA and tests to checked TypeScript with equivalent runnable commands. Keep Python city compilation and external libraries outside the rewrite.
+
+For client completion, a clean checkout should build every first-party browser module from typed sources. Check `git ls-files 'web/*.js'` for leftovers, remove temporary declarations and run the checks below. Keep the browser, Mac and Sites packages on the same sources.
 
 ## Source and build
 
@@ -26,7 +36,7 @@ Build, check the compile-only contracts and run `node --test tests/*.test.mjs`. 
 ```sh
 node qa/network.mjs web/city
 node qa/headways.mjs web --strict
-node qa/ajot.mjs web/city --13-only
+node qa/ajot.mjs web/city
 ```
 
-With a six-route city, omit `--13-only` for the service gate and rerun `tests/saattue.test.mjs` against that city. Those checks exercise shared track and platform behavior. They do not establish release readiness.
+Use the full playable network for release checks. Reserve `--13-only` for a focused run on lines 12 and 13. Those checks exercise shared track and platform behavior. They do not establish release readiness.

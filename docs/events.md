@@ -4,9 +4,22 @@ Use this list to choose small, legible moments. A single ride should be enough t
 
 ## On the street
 
-[Four encounters](hetki.md) are live. At Rautatientori a visitor with luggage gets directions. At Korkeasaari a preschool group waves, and on autumn evenings children have blinking cat ears. A child at Yliskylä has a model tram. Keep the preschool wave as the one special bell interaction.
+The [ten existing encounters](hetki.md) include four on line 12. At Rautatientori a visitor with luggage gets directions. At Korkeasaari a preschool group waves, and on autumn evenings children have blinking cat ears. A child at Yliskylä has a model tram. Keep the preschool wave as the one special bell interaction.
 
 Three more are on the northern corridor. A gardener carries a crate of seasonal flowers at Nylanderinpuisto. Two riders spin track wheels by Velodromi. A pigeon balances on a traveller's head at Pasilan asema.
+
+On lines 2 and 3, look for the suitcase procession at Olympia, a swaying fringed lamp at Karhupuisto and matching poster tubes at Messukeskus.
+
+## Kamppi next
+
+Queue a small rotating set of original street jokes outside the shopping centre. Scout the Simonkatu approaches on 5, 5T, 7 and 9 from both directions before placing the actors. Try one scene per visit, with quiet visits in between.
+
+- **The human clock.** Two friends check the square clock and start pointing in opposite directions. A third spins one of them around to face the other way.
+- **The great escape.** A gust takes a giant silver balloon. A bystander catches the trailing ribbon, only to be handed the entire bunch.
+- **Silent disco.** Three people in headphones dance in perfect sync. Someone waiting with a shopping bag joins in two beats late.
+- **The wrong queue.** A line forms behind someone tying a shoelace. When they stand up and walk away, everyone looks around for what they were queuing for.
+
+Pick the first scene by how clearly the joke reads during one tram pass. Reuse props and actors, keep the platform and cycleway clear, then use the [checks below](#checks-for-new-scenes) before adding another location.
 
 ## Idea library
 
