@@ -5,7 +5,8 @@ type FigureActor=Anchor|NonNullable<ReturnType<typeof procession>>
 import {accessories,adultScale,wardrobe} from './sattuma.js'
 import {cargo,reachFor} from './etela.js'
 import {transform,sides,V,type Part} from '../life/kit.js'
-import {smooth} from '../core/route.js'
+import {kamppiProps,danceBeat} from './kamppi.js'
+import {mod,smooth} from '../core/route.js'
 
 const white=0xffffff,ink=0x202838,cream=0xffefd0
 const palette=[0xcc543c,0x275779,0x26857e,0xe29e32,0xad4260]
@@ -14,7 +15,7 @@ const hairs=[0x4c3429,0x251d1e,0xba793e,0x432d24,0xe6b35a]
 
 // Feet on y=0, facing -Z. Rigid details share one instance per moving part.
 export function figures(part:Part){
-  const props=accessories(part)
+  const props=accessories(part),{phones,shopping,foil,dial}=kamppiProps(part)
   const body=part(5,({loft,ball,box})=>{
     loft(white,[[.75,.194,.155],[.78,.197,.16],[1,.17,.138],[1.22,.21,.15],[1.28,.19,.12],[1.34,.09,.08]])
     ball(white,0,1.25,.102,.164,.1,.104)
@@ -119,7 +120,13 @@ export function figures(part:Part){
     const feet=transform(null,x,y,z,0,yaw,0,scale,scale,scale)
     if(role!=='ferry')lower(feet)
     const bounce=response*.054*Math.sin(phase*5)
-    const base=response?transform(feet,0,bounce,0,0,0,bounce*.52):feet
+    const disco=role==='disco',clock=role==='clock',escape=role==='escape'
+    const dance=disco?danceBeat(i,t):0,sway=dance*Math.sin(t*Math.PI*2)
+    const cycle=clock||escape?mod(t,6):0
+    const lowerHand=!escape?0:i===2?1-smooth((cycle-.6)/1.1)+smooth(cycle-5):
+      smooth((cycle-3.7)/.5)*smooth((4.9-cycle)/.5)
+    const point=clock?smooth(cycle*2)*smooth((5.5-cycle)*2):0
+    const base=disco?transform(feet,.13*sway,0,0,0,.28*sway,.16*sway):response?transform(feet,0,bounce,0,0,0,bounce*.52):feet
     const load=carry(actor,base,t)
     body(base,coat)
     if(waving)vest(base)
@@ -128,6 +135,15 @@ export function figures(part:Part){
     const face=transform(base,0,1.344,0,role==='sleepy'?-.61+.11*Math.cos(phase):old?-.3:load?.pitch??outfit.pitch??.12,
       guide?-.45*(1-pulse):visitor?.51*pulse:load?.turn??.17*Math.sin(phase),.05*Math.sin(phase),size,size,size)
     head(face,skin)
+    if(clock&&i===2)dial(base,white,0,1.05,-.16)
+    if(disco&&i<3)phones(face)
+    if(escape&&i===1){
+      const gust=smooth((cycle-.6)/1.2)-smooth((cycle-4.9)/1.1)
+      const bunch=smooth((cycle-2.5)/1.2)-smooth((cycle-4.9)/1.1)
+      const drift=.1*Math.sin(t*4)
+      foil(base,0xc3e6ff,.27+.58*gust,1.46+.36*Math.sin(Math.PI*gust),-.34,0,0,drift,1.5,1.5,1.5)
+      for(const side of sides)foil(base,side<0?0xff4169:0xffb91c,.27+.58*bunch,1.46,-.34,0,0,side*.44+drift)
+    }
     hair(face,old?0xd4cfc5:hairs[i])
     if(old||guide&&i===1)specs(face)
     if(role==='escort'||guide&&i===2)ponytail(face,hairs[i])
@@ -137,10 +153,17 @@ export function figures(part:Part){
     if(visitor)for(const s of sides)bag(base,s<0?0x168781:0xf99729,s*.364,0,-.185)
     if(toy)model(base,white,0,1.134,-.465,0,.08*Math.sin(phase),.09*Math.sin(phase))
     for(const s of sides){
-      const palm=s===1?load?.right:load?.left
+      const palm=escape&&s===(i===1?1:-1)?new V(s*.27,1.46-.61*lowerHand,-.34):s===1?load?.right:load?.left
       const grip=s===1&&outfit.grip
       let reach=.1+.06*Math.sin(phase+s),bend=.22,out=.136,elbow=.02
-      if(guide&&s===1){
+      if(disco){
+        out+=dance*(1.55+s*.76*Math.sin(t*Math.PI*2))
+        elbow+=dance*(.86+.44*Math.cos(t*Math.PI*4))
+        if(i===3&&s===1){out=.47;elbow=.07}
+      }else if(clock&&s===(i===1?1:-1)){
+        out+=point*(i===2?1.32*smooth((cycle-1.6)*3)*smooth((3.4-cycle)*2):1.55+.48*Math.sin(t*2))
+        bend=.04
+      }else if(guide&&s===1){
         reach=.25+1.24*pulse;bend=.35-.19*pulse;out=.18
       }else if(waving&&(s===1||response>0)){
         const active=s===1?.76+.24*pulse:response
@@ -166,7 +189,8 @@ export function figures(part:Part){
       sleeve(upper,coat)
       sleeve(fore,coat,0,0,0,0,0,0,.9,.88,.9)
       hand(fore,skin,0,-.263,0)
-      if(guide&&s===1)finger(fore,skin,0,-.263,0)
+      if(disco&&i===3&&s===1)shopping(fore,white,0,-.31,0,-reach-bend,0,-out-elbow)
+      if(guide&&s===1||clock&&s===(i===1?1:-1))finger(fore,skin,0,-.263,0)
     }
   }
 }
