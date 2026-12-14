@@ -110,10 +110,16 @@ def _cycle(ways):
 
 def _ties(ways):
     lane = _cycle(ways)
-    # Continue the paving to the first full-width joints. This is above
-    # the quay, and ends short of the platform and both tram tracks.
-    walkway = area([(-131,18.3),(-108,22.4),(-104,23.8),(-86,31.5),(-82,38),
-                    (-85,39.6),(-106,31.4),(-131,23.65)])
+    # At u=-140 meet YLRE s41193 and s41192. Widen both edges gradually
+    # towards the court, following the bend at s336583 beside the quay.
+    joint = line([(-106, 20), (-106, 33)])
+    lo, hi = sorted(local(sh.get_coordinates(lane.intersection(joint)))[:, 1])
+    taper = area([(-140,18.01),(-134,18.85),(-125,20.60),(-116,23.00),(-106,lo),
+                  (-106,hi),(-116,25.85),(-125,23.07),(-134,21.07),(-140,19.85)])
+    lane = lane.difference(area([(-160,0),(-106.01,0),(-106.01,40),(-160,40)])).union(taper)
+    walkway = area([(-140,15.21),(-134,15.96),(-125,17.97),(-116,20.54),(-106,23.1),
+                    (-104,23.8),(-86,31.5),(-82,38),(-85,39.6),(-106,31.4),
+                    (-116,27.57),(-125,23.92),(-134,21.07),(-140,19.85)])
     return [Feature(COURT+'-tie',walkway,dict(material=PAVE,priority=36)),
             Feature(COURT+'-cycling',lane,dict(material=CYCLE,priority=37))]
 
