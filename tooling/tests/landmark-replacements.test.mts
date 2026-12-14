@@ -4,7 +4,7 @@ import {genericParts,replacementGroups,replacements} from '../web/landmarks/repl
 import {createSkyline} from '../web/landmarks/skyline/index.js'
 
 test('each generic building replacement has one rendering owner',()=>{
-  const owners=new Map()
+  const owners=new Map<string,string>()
   for(const [name,ids] of Object.entries(replacementGroups))for(const id of ids){
     assert.ok(!owners.has(id),`${id} is claimed by ${owners.get(id)} and ${name}`)
     owners.set(id,name)
@@ -24,7 +24,8 @@ test('replaced IDs are filtered on either side of a tile seam without mutating c
   const church={id:'b740432'}
   const west={key:'0_-1',buildings:[church,{id:'west'}]}
   const east={key:'1_-1',buildings:[{id:'east'},church]}
-  for(const [tile,id] of [[west,'west'],[east,'east']]){
+  const sides: [typeof west,string][]=[[west,'west'],[east,'east']]
+  for(const [tile,id] of sides){
     assert.deepEqual(genericParts(tile),{...tile,buildings:[{id}]})
     assert.equal(tile.buildings.length,2)
     assert.ok(tile.buildings.includes(church))

@@ -305,6 +305,8 @@ __pycache__/
 /web/landmarks/terminus.js
 /tests/terminus-landmark.test.mjs
 /tests/yard-geometry.test.mjs
+/tests/yard.test.mjs
+/tests/landmark-replacements.test.mjs
 /tests/flora.test.mjs
 /tests/lahijuna.test.mjs
 /tests/marine.test.mjs
