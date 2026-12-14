@@ -2,22 +2,22 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Route,routesFrom,clock} from '../web/core/route.js'
+import {Route,routesFrom,clock,type Point} from '../web/core/route.js'
 import {Timetable,RunningChart} from '../web/core/service.js'
-import {Cab,FixedClock} from '../web/core/drive.js'
+import {Cab,FixedClock,type DriveInput} from '../web/core/drive.js'
 import {Ground,hydrate,localSurface} from '../web/core/spatial.js'
 
 const synthetic=new Route('12-0',{length:160,first:18,last:142,
-  points:Array.from({length:161},(_,i)=>[i,2,12]),speed:new Array(161).fill(40),
+  points:Array.from({length:161},(_,i): Point=>[i,2,12]),speed:new Array(161).fill(40),
   stops:[{s:18,side:-1},{s:75,side:1},{s:142,side:1}]})
 
 test('fixed steps, release, brake hold and door interlock',()=>{
-  let end
+  let end: number|undefined
   for(const fps of [15,30,60,90,120,144]){
     const cab=new Cab(synthetic,18)
     assert.equal(cab.toggleDoors(),'opening')
     const clock=new FixedClock()
-    const run=(sec,controls)=>{
+    const run=(sec: number,controls: DriveInput)=>{
       for(let i=0;i<sec*fps;i++)clock.add(1/fps,dt=>cab.step(dt,controls))
     }
     run(3,{power:1});assert.equal(cab.speed,0);assert.equal(cab.doors,1);assert.equal(cab.doorSide,-1)
@@ -44,7 +44,7 @@ test('repeated HSL minute timestamps never skip a stop',()=>{
 
 const dir=new URL('../web/city/',import.meta.url)
 const integration=existsSync(new URL('paths.rc',dir))?test:test.skip
-const read=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))))
+const read=(name: string): unknown=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))).toString())
 integration('all weekly journeys stop in order on the matched physical path',()=>{
   const data=read('paths')
   const routes=routesFrom(data),t=new Timetable(routes,read('timetable'))
@@ -53,7 +53,7 @@ integration('all weekly journeys stop in order on the matched physical path',()=
   for(const run of t.byId.values()){
     const route=routes[run.key],chart=t.charts[run.key]
     let prev=-1
-    for(let time=run.arrive[0];time<run.depart.at(-1);time+=3){
+    for(let time=run.arrive[0];time<run.depart.at(-1)!;time+=3){
       const {s,speed}=chart.sample(run,time)
       assert(s>=prev&&speed>=0&&speed<23)
       prev=s
@@ -74,12 +74,13 @@ integration('all weekly journeys stop in order on the matched physical path',()=
       assert(Math.abs(a.tx-b.tx)+Math.abs(a.tz-b.tz)<.18)
     }
     const ride=t.ride(route.key,1,16*3600)
+    assert(ride)
     assert.equal(t.at(ride.time).find(r=>r.uid===ride.uid)?.stop,1)
   }
 })
 integration('first island overlays surveyed bare ground on both approaches',()=>{
   const data=read('paths'),routes=routesFrom(data)
-  const map=new Ground({cells:['-1_-1'],sea:.2,materials:[]},data,()=>{})
+  const map=new Ground({cells:['-1_-1'],sea:.2,materials:[]},data,()=>{throw new Error('Unexpected bridge section for the island fixture')})
   const tile=hydrate(read('tiles/-1_-1'))
   map.tiles.set(tile.key,tile)
   for(const dir of ['12-0','12-1']){

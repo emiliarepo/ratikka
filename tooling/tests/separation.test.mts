@@ -2,26 +2,29 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Route,routesFrom} from '../web/core/route.js'
+import {Route,routesFrom,type Routes,type Point} from '../web/core/route.js'
 import {Cab} from '../web/core/drive.js'
 import {Timetable} from '../web/core/service.js'
 import {dutyRoutes,DutyTable} from '../web/core/duties.js'
-import {Session} from '../web/core/session.js'
-import {drive,Separation,spacing} from '../web/core/separation.js'
+import {Session,type JourneyGround} from '../web/core/session.js'
+import {drive,Separation,spacing,type Car,type RoadRoom} from '../web/core/separation.js'
 
 // The straight test railway has a platform along the entire boarding area.
-const ground={
+type SeenCar = ReturnType<Separation['at']>[number]
+interface JourneyTimes {date: string; trip_id: string; departures: number[]; arrivals: number[]}
+const flat: Pick<JourneyGround,'spawn'|'surface'>={
   spawn:(x,z)=>({x,z,y:0}),
   surface:(x,z,y)=>({x,y,z,kind:'platform',blocked:false})
 }
+const ground=flat as JourneyGround
 const key='12-0',other='12-1',week='2026-12-07'
 function fixture(){
-  const routes={},source={week,routes:{}}
+  const routes: Routes={},source: {week: string; routes: Record<string,JourneyTimes[]>}={week,routes:{}}
   for(const name of [key,other]){
     // Coincident geometry is deliberate. Only route chainage decides order.
     routes[name]=new Route(name,{length:700,first:25,last:675,
-      points:Array.from({length:701},(_,i)=>[i,0,0]),speed:Array(701).fill(45),
-      stops:[25,375,675].map(s=>({s,side:1}))})
+      points:Array.from({length:701},(_,i): Point=>[i,0,0]),speed:Array(701).fill(45),
+      stops:[25,375,675].map(s=>({s,side:1 as const}))})
     source.routes[name]=[100,160,220].map(start=>({date:week,trip_id:name+'/'+start,
       arrivals:[start,start+45,start+105],departures:[start,start+60,start+105]}))
   }
@@ -41,7 +44,7 @@ test('nominal charts stay exact and a shared edge requires an explicit projectio
 
 for(const hz of [15,60]){
   test('cab braking in both gears at '+hz+' Hz',()=>{
-    for(const direction of [1,-1]){
+    for(const direction of [1,-1] as const){
       const cab=new Cab(fixture().routes[key],direction===1?25:480,{direction})
       const leader={key,s:375},opposite={key:other,s:cab.s}
       let braking=false,peak=0
@@ -61,46 +64,48 @@ for(const hz of [15,60]){
     const table=fixture()
     let g=new Session(table.routes,table,ground)
     g.start({mode:'drive',key,index:1,time:95})
+    assert(g.train instanceof Cab)
     g.train.toggleDoors()
     g.advance(.4)
     for(let i=0;i<2*hz;i++)g.advance(1/hz)
     assert.ok(g.alight())
     const ids=table.runs[key][0].map(r=>r.uid)
-    const car=i=>g.traffic.find(e=>e.uid===ids[i])
+    const car=(i: number)=>g.traffic.find(e=>e.uid===ids[i])
     let previous=car(0)
     for(let i=0;i<190*hz;i++){
       g.advance(1/hz)
       const e=car(0)
-      assert.ok(e&&e.s>=previous.s&&e.s<=375-spacing+1e-6)
-      assert.ok(e.s-previous.s<=13/hz)
+      assert.ok(e&&e.s>=previous!.s&&e.s<=375-spacing+1e-6)
+      assert.ok(e.s-previous!.s<=13/hz)
       if(e.stop<0)assert.equal(e.doors,0)
       previous=e
     }
     assert.ok(!table.at(g.clock).some(e=>e.uid===ids[0]))
-    const before=ids.map((_,i)=>car(i).s)
+    const before=ids.map((_,i)=>car(i)!.s)
     const save=JSON.parse(JSON.stringify(g.save()))
     g=new Session(table.routes,table,ground)
     g.start(save)
     for(const [i,s] of before.entries()){
-      assert.equal(s,car(i).s)
+      assert.equal(s,car(i)!.s)
       assert.ok(Math.abs(s-(375-(i+1)*spacing))<.01)
-      assert.equal(car(i).stop,-1)
-      assert.equal(car(i).speed,0)
+      assert.equal(car(i)!.stop,-1)
+      assert.equal(car(i)!.speed,0)
     }
     assert.ok(g.boardable()?.parked)
     assert.ok(g.board())
+    assert(g.train instanceof Cab)
     g.train.toggleDoors()
     previous=car(0)
-    for(let i=0;i<25*hz&&car(0).doors<.9;i++){
+    for(let i=0;i<25*hz&&car(0)!.doors<.9;i++){
       g.advance(1/hz,{power:1})
       const e=car(0)
-      assert.ok(e.speed<=previous.speed+1.201/hz)
-      assert.ok(e.s>=previous.s&&e.s-previous.s<=13/hz)
-      assert.ok(e.s-car(1).s>=spacing-1e-5)
+      assert.ok(e&&e.speed<=previous!.speed+1.201/hz)
+      assert.ok(e.s>=previous!.s&&e.s-previous!.s<=13/hz)
+      assert.ok(e.s-car(1)!.s>=spacing-1e-5)
       previous=e
     }
-    assert.equal(car(0).stop,1)
-    assert.ok(car(0).doors>.8)
+    assert.equal(car(0)!.stop,1)
+    assert.ok(car(0)!.doors>.8)
     // Select the live vehicle through the same options as the map.
     g.start({mode:'ride',key,rideId:ids[0],offset:0,time:g.clock})
     assert.equal(g.train.s,375)
@@ -111,7 +116,7 @@ for(const hz of [15,60]){
     assert.equal(g.finished,false)
     for(let i=0;i<30*hz;i++)g.advance(1/hz)
     assert.ok(g.train.s>375&&g.train.s<675)
-    assert.equal(g.train.s,car(0).s)
+    assert.equal(g.train.s,car(0)!.s)
     assert.ok(g.takeOver())
     assert.equal(car(0),undefined)
   })
@@ -119,21 +124,23 @@ for(const hz of [15,60]){
 
 const dir=new URL('../web/city/',import.meta.url)
 if(existsSync(new URL('paths.rc',dir))){
-  const rc=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))))
+  const rc=(name: string)=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))).toString())
   const paths=rc('paths'),routes=dutyRoutes(routesFrom(paths),paths.turns)
   const table=new DutyTable(routes,rc('timetable'),paths.turns)
   for(const name of [key,other])test(name+' waits outside a linked berth and changes runs once',()=>{
     const run=table.runs[name][0].find(r=>r.next&&r.start>39000)
-    const end=run.arrive.at(-1),q=new Separation(table,end-55)
+    assert(run?.next)
+    const end=run.arrive.at(-1)!,q=new Separation(table,end-55)
     const own={key:run.next.key,s:routes[run.next.key].first}
     q.at(end-55,own)
     const held=q.at(end+45,own).find(e=>e.uid===run.vehicle)
+    assert(held)
     assert.equal(held.key,name)
     assert.equal(held.doors,0)
     assert.ok(routes[name].last-held.s>=spacing-1e-5)
     let e=held
     for(let i=1;i<=600&&e.key===name;i++){
-      const rows=q.at(end+45+i/15,null).filter(x=>x.uid===run.vehicle)
+      const rows: SeenCar[]=q.at(end+45+i/15,null).filter(x=>x.uid===run.vehicle)
       assert.equal(rows.length,1)
       e=rows[0]
     }
@@ -147,6 +154,7 @@ if(existsSync(new URL('paths.rc',dir))){
       const route=routes[name],index=5,s=route.stops[index].s
       for(let day=0;day<7;day++){
         const run=table.runs[name][day].find(r=>r.start>39000)
+        assert(run)
         const g=new Session(routes,table,ground)
         g.start({mode:'drive',key:name,index,time:day*86400+run.arrive[index]-45})
         const behind=()=>g.traffic.find(e=>e.uid===run.vehicle)
@@ -156,11 +164,11 @@ if(existsSync(new URL('paths.rc',dir))){
           assert.ok(e&&e.s<=s-spacing+1e-6&&e.key===name)
           if(e.stop<0)assert.equal(e.doors,0)
         }
-        assert.ok(Math.abs(behind().s-s+spacing)<.01)
-        assert.equal(behind().speed,0)
+        assert.ok(Math.abs(behind()!.s-s+spacing)<.01)
+        assert.equal(behind()!.speed,0)
         for(let i=0;i<20*hz;i++)g.advance(1/hz,{power:1})
-        assert.equal(behind().stop,index)
-        assert.ok(behind().doors>.8)
+        assert.equal(behind()!.stop,index)
+        assert.ok(behind()!.doors>.8)
       }
     })
   }
@@ -182,8 +190,8 @@ test('waiting advances a queue, a clock seek to another week resets it',()=>{
 for(const hz of [15,60]){
   test('a persistent road obstruction releases only the delayed car at '+hz+' Hz',()=>{
     const table=fixture(),q=new Separation(table,95),id=table.runs[key][0][0].uid
-    const road=e=>e.key!==key||e.s>185?Infinity:Math.max(0,175-e.s)
-    let heldAt,movedAt,served=false,last
+    const road: RoadRoom=e=>e.key!==key||e.s>185?Infinity:Math.max(0,175-e.s)
+    let heldAt: number|undefined,movedAt: number|undefined,served=false,last: SeenCar|undefined
     for(let i=0;i<118*hz;i++){
       const time=95+i/hz
       const car=q.at(time,null,null,road).find(e=>e.uid===id)
@@ -195,12 +203,13 @@ for(const hz of [15,60]){
       if(car.stop===1&&car.doors>.9)served=true
       last=car
     }
+    assert(heldAt!==undefined&&movedAt!==undefined)
     assert.ok(movedAt-heldAt>29.7&&movedAt-heldAt<31,JSON.stringify({heldAt,movedAt}))
     assert.ok(served)
   })
   test('a road timeout never releases a tram leader or replaces driver input at '+hz+' Hz',()=>{
     const cab=new Cab(fixture().routes[key],25)
-    const hold=(secs,cmd,traffic=[],road=()=>0)=>{
+    const hold=(secs: number,cmd: Parameters<typeof drive>[2],traffic: Car[]=[],road: RoadRoom=()=>0)=>{
       for(let i=0;i<secs*hz;i++)drive(cab,1/hz,cmd,traffic,undefined,road)
     }
     hold(35,{})

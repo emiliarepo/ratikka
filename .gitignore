@@ -355,3 +355,11 @@ __pycache__/
 /tests/linjat.test.mjs
 /tests/session-save.test.mjs
 /tests/session.test.mjs
+
+/tests/core.test.mjs
+
+/tests/duties.test.mjs
+
+/tests/separation.test.mjs
+
+/tests/saattue.test.mjs
