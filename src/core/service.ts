@@ -259,6 +259,19 @@ export class Timetable {
   byId = new Map<string,Run>()
   platforms = new Map<string,Platform[]>()
   boards = new Map<string,Run[][]>()
+  // Linked duties can extend a terminal stay after the base table is
+  // constructed. Index on first use, keeping the original tie order.
+  private activeWindows = new WeakMap<Run[],{start:number,runs:Run[]}>()
+
+  private candidates(day:Run[],time:number){
+    const start=Math.floor(time/300)*300
+    let window=this.activeWindows.get(day)
+    if(!window||window.start!==start){
+      window={start,runs:day.filter(r=>r.arrive[0]<start+300&&lastDeparture(r)>=start)}
+      this.activeWindows.set(day,window)
+    }
+    return window.runs
+  }
 
   constructor(routes: Routes,data: unknown){
     const source=scheduleFrom(data,routes)
@@ -293,7 +306,7 @@ export class Timetable {
       for(const d of [current-1,current,current+1]){
         const offset=d*DAY,t=time-offset
         if(t < -60 || t>DAY+21600)continue
-        for(const run of this.runs[key][mod(d,7)]){
+        for(const run of this.candidates(this.runs[key][mod(d,7)],t)){
           if(t<run.arrive[0]||t>lastDeparture(run))continue
           all.push({...this.charts[key].sample(run,t),key,run,offset,uid:run.uid})
         }
