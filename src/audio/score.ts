@@ -26,9 +26,34 @@ interface ScoreOptions {
   read?: ReadTrack
   random?: () => number
 }
-interface Cue {
-  source: AudioBufferSourceNode
-  gain: GainNode
+type GainControl=Pick<AudioParam,'value'> & {
+  cancelScheduledValues(time:number):unknown
+  setTargetAtTime(value:number,time:number,constant:number):unknown
+}
+interface CueGain<Node> {
+  gain:GainControl
+  connect(destination:Node):Node
+  disconnect():void
+}
+interface CueSource<Buffer,Node> {
+  buffer:Buffer|null
+  connect(destination:Node):{connect(destination:Node):unknown}
+  onended:((event:Event)=>void)|null
+  start():void
+  stop(when:number):void
+  disconnect():void
+}
+export interface ScoreContext<Buffer=AudioBuffer,Node=AudioNode> {
+  readonly currentTime:number
+  readonly state:AudioContextState
+  destination:Node
+  decodeAudioData(bytes:ArrayBuffer):Promise<Buffer>
+  createGain():Node & CueGain<Node>
+  createBufferSource():CueSource<Buffer,Node>
+}
+interface Cue<Buffer,Node> {
+  source:ReturnType<ScoreContext<Buffer,Node>['createBufferSource']>
+  gain:Node & CueGain<Node>
 }
 
 function isTrack(id: unknown): id is TrackId {
@@ -50,14 +75,14 @@ export function silence(menu: boolean,policy: Policy,first: boolean,random=Math.
   return first?48+random()*39:160+random()*152
 }
 
-function smooth(param: AudioParam,value: number,clock: number,tau: number){
+function smooth(param: GainControl,value: number,clock: number,tau: number){
   param.cancelScheduledValues(clock)
   param.setTargetAtTime(value,clock,tau)
 }
 
-export class Score {
-  ctx?: AudioContext
-  output?: GainNode
+export class Score<Buffer=AudioBuffer,Node=AudioNode> {
+  ctx?: ScoreContext<Buffer,Node>
+  output?: Node & CueGain<Node>
   policy?: Policy
   level=0
   duck?: boolean
@@ -67,7 +92,7 @@ export class Score {
   menu=true
   next=0
   duckUntil=0
-  cue: Cue | null=null
+  cue: Cue<Buffer,Node> | null=null
   request: (AbortController & {id: TrackId}) | null=null
   closed=false
   settings: ScoreSettings
@@ -79,7 +104,7 @@ export class Score {
     this.read=(url,init)=>read(url,init)
     this.random=random
   }
-  attach(ctx: AudioContext | undefined){
+  attach(ctx: ScoreContext<Buffer,Node> | undefined){
     if(this.closed||this.ctx===ctx||!ctx)return
     this.ctx=ctx
     this.output=ctx.createGain()

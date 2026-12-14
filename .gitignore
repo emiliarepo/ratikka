@@ -95,6 +95,7 @@ __pycache__/
 /web/life/vehicles.js
 /web/audio/index.js
 /web/audio/score.js
+/tests/music.test.mjs
 /tests/contact-network.test.mjs
 /tests/raide.test.mjs
 /tests/pasila2.test.mjs
