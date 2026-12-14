@@ -292,6 +292,8 @@ __pycache__/
 /tests/leonkatu.test.mjs
 /tests/matkustajat.test.mjs
 /web/landmarks/kiasma/*.js
+/tests/kiasma.test.mjs
+/tests/messukeskus.test.mjs
 /web/landmarks/skyline/footprints.js
 /web/landmarks/skyline/index.js
 /web/landmarks/skyline/masonry.js
