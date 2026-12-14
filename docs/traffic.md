@@ -1,4 +1,4 @@
-# Line 12 street traffic
+# Street traffic
 
 ## Build and inspect
 
@@ -60,3 +60,50 @@ The Node benchmark uses a full constant-speed 12 m/s camera and tram sweep in ea
 | 12-1 at 10 fps | 117 | 13,325 / 36,524 | 2.318 ms | 2.826 ms | 0 / 0 |
 
 No consecutive observation exceeded the 12 m/s displacement bound. The stationary fractions show that congestion remains substantial. The conservative exit check prevents entry into a blocked crossing but can stall entire approaches, especially around Kruunuvuori. Counts refer to sampled visible bounding boxes, not a proof of collision freedom across arbitrary journeys.
+
+## Local six-route traffic check (14 December 2026)
+
+In progress, unpublished. The 14.4 Helsinki hour cab views at 11-1 s9298
+and s9378 show two different movements. At H0880 the bus crosses at
+s9345, 47 m ahead of the stationary tram centre, then turns into the
+opposing lane. The hill car follows that lane, 3.27 m to the left when
+abreast. Neither touches the stationary X54 in a ten-second replay.
+Use the routebook cab at 1000 × 625, summer clouds and eight 1/30 s
+frames. Traffic is persistent, so replay order affects the exact frame.
+
+A separate bus and car jammed on way 754999583 around s9410 for over
+140 s. The bus now tracks 1.10 m farther into its own lane on that
+directed bend. The normal survey still checks both flanks. Only that bus
+edge and its incoming turn changed. The 6,221 car, 845 bus and 1,430
+cycle sections keep all 10,328 transitions. In a fresh fleet with no tram,
+both IDs pass and clear the bend within 31 s. Rebuild traffic.rc after
+applying the change. Inspect from 11-1 s9415, right 15 m, height 17 m,
+aim at s9408 with FOV 58° around simulation second 27. The bus runs close
+to the inside kerb. This checks the local compiled road, not a field survey.
+
+The moving test now reports initial coverage and actual encounters
+separately. A frozen scan every 200 m must see over 50 actors. A drive
+must see at least half that count and encounter actors in every third of
+the route. The moving IDs can differ from the starting set. The original
+flat quota failed at 49 on 12-0 despite 75 in the frozen scan. Retain the
+position, contact and persistence assertions independently of density.
+
+## Passing a road vehicle on shared track
+
+At 10 Hz an unbraked tram could catch slower traffic on 11-0 at 240–403 m
+and on 11-1 at 9,245 m. An opposing bus could also foul the nose near the
+85 m turn. Repeat the checks at Hopealaakso around 11-1 at 8,661 m and 11-0
+at 821 m at 4, 8 and 12 m/s. Keep the 34 m straight envelope and the five
+articulated sections in the checks. They differ on bends.
+
+The road planner samples the route every half metre. Drivers reaching a
+conflict yield before entering. A car already on shared track can leave
+while the tram follows at a safe distance. A stopped car can delay a
+departure. The controls and scheduled drivers use the same physical
+clearance. The camera and visible vehicle count play no role in the decision.
+The longer Artic envelope can lead to conservative braking with the Valmet.
+
+Build the TypeScript modules and run `node --test tests/road-clearance.test.mjs`.
+The longer traffic replay for every line runs with `node sources/traffic/test.mjs web`
+after a city rebuild. Check contact frames, stopped time, disappearing actors
+and the fraction of traffic encountered along the route independently.

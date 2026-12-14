@@ -1,6 +1,6 @@
 # RATIKKA
 
-Drive an Artic X54 between Helsinki Railway Square and Yliskylä on **line 12**, or take **line 13** from Nihti through Kalasatama and Vallilanlaakso to Pasila. Both run in either direction. Board a scheduled tram, change seats, explore the city on foot or fly above the tracks. This independent simulator shares a game and an offline city between a WebGL 2 browser and the Mac app. The atlas also shows services beyond the playable area.
+Cross the bay from Koirasaaret to Pasila on **line 11**, drive **line 12** between Railway Square and Yliskylä, or take **line 13** from Nihti through Kalasatama to Pasila. All three run in both directions. Choose between the classic Valmet and the Artic on lines 11 and 13. Board a scheduled tram, change seats, explore the city on foot or fly above the tracks. This independent simulator shares a game and an offline city between a WebGL 2 browser and the Mac app. The atlas also shows services beyond the playable area.
 
 ## Play
 

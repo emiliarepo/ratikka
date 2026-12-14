@@ -9,6 +9,7 @@ export interface Car {
   speed?: number
   parked?: boolean
 }
+export type RoadRoom = (t:Car & {flip?:boolean},dir?:number)=>number
 export type Projection = (a: Car,b: Car,direction: number)=>number
 export interface TrafficEntry extends ActiveRun {
   run: DutyRun
@@ -33,6 +34,7 @@ export interface DriveInput {power?: number,brake?: number,emergency?: boolean}
 export interface DrivingCab {
   route: {key:string}
   direction: number
+  flip?: boolean
   speed: number
   acceleration: number
   traction: number
@@ -117,9 +119,10 @@ function clearance(car: Car,others: readonly Car[],project: Projection,direction
 
 // Feed the cab's own jerk-limited brake. The final bound also protects a
 // reversing driver and covers an already unsafe initial speed or steep grade.
-export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: readonly Car[],project: Projection=distance){
+export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: readonly Car[],project: Projection=distance,roadRoom?:RoadRoom){
   const dir=cab.direction,v=Math.abs(cab.speed)
-  const room=clearance({key:cab.route.key,s:cab.s,speed:cab.speed},traffic,project,dir)
+  const car={key:cab.route.key,s:cab.s,speed:cab.speed,flip:cab.flip}
+  const room=Math.min(clearance(car,traffic,project,dir),roadRoom?.(car,dir)??Infinity)
   const limit=cab.s+dir*room
   const stop=v*v/1.8+v*1.6+Math.max(0,cab.acceleration)*2
   cab.step(dt,room<=stop?{...input,brake:1}:input)
@@ -204,7 +207,7 @@ export class Separation{
     for(const e of this.staged.values())result.push({id:e.run.uid,offset:e.offset,local:e.local,speed:0,staged:true})
     return result
   }
-  at(time: number,own?: Car|null,displaced?: string|null): TrafficEntry[]{
+  at(time: number,own?: Car|null,displaced?: string|null,roadRoom?:RoadRoom): TrafficEntry[]{
     // Waiting on an island can skip several minutes. Step through arrivals
     // during the skip so an approaching car cannot leap past a parked cab.
     // A seek to another part of the service week starts a fresh snapshot.
@@ -227,13 +230,13 @@ export class Separation{
       }
     }
     while((own||this.held.size||this.table.sharing)&&time-this.time>.5)this.update(this.time+.5,own,displaced)
-    return this.update(time,own,displaced)
+    return this.update(time,own,displaced,roadRoom)
   }
-  update(time: number,own?: Car|null,displaced?: string|null): TrafficEntry[]{
+  update(time: number,own?: Car|null,displaced?: string|null,roadRoom?:RoadRoom): TrafficEntry[]{
     const dt=time-this.time
     this.time=time
     const all=this.table.at(time)
-    if(!own&&!this.held.size&&!this.table.sharing){
+    if(!roadRoom&&!own&&!this.held.size&&!this.table.sharing){
       this.previous=displaced?all.filter(e=>e.uid!==displaced):all
       return this.previous
     }
@@ -252,7 +255,7 @@ export class Separation{
       for(const e of this.previous){
         if(e.uid===displaced)continue
         const held=this.held.get(e.uid)
-        const available=clearance(e,held?traffic:leaders,this.project)
+        const available=Math.min(clearance(e,held?traffic:leaders,this.project),roadRoom?.(e)??Infinity)
         if(!held&&available>e.speed*dt+(e.speed+1.2*dt)**2/2)continue
         if(held&&available<1e-5&&!e.speed&&e.stop<0&&!e.run.layover){
           if(e.acceleration)this.held.set(e.uid,{...e,local:held.local,acceleration:0})

@@ -136,10 +136,11 @@ export class Neighbours{
       const {s,speed,doors,doorSide,flip}=game.train
       trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip})
     }
-    const corridors=trams.map(t=>({...this.routes[t.key].pose(t.s),speed:t.speed,doors:t.doors}))
+    const corridors=trams.map(t=>({...this.routes[t.key].pose(t.s),key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors}))
     // Feed the whole approach to crossing pedestrians before applying draw limits.
-    const actors=this.traffic?.update({dt:elapsed>0&&elapsed<=1?elapsed:0,
+    const actors=this.traffic?.update({dt:game.mode==='menu'&&elapsed>0&&elapsed<=1?elapsed:0,
       focus,trams:corridors,limit:Infinity})??[]
+    this.roadUsers=actors
     const cars=[],cycles=[]
     for(const a of actors){
       const along=(a.x-focus.x)*fwd.x+(a.z-focus.z)*fwd.z

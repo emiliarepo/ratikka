@@ -1,4 +1,5 @@
 import {canSharpen,createCadence} from './cadence.js'
+import {createSignals} from '../opastin/index.js'
 import {createSharing} from '../sharing/index.js'
 import {createMarine} from '../marine/index.js'
 import {createHetki} from '../hetki/index.js'
@@ -40,6 +41,8 @@ export async function makeStage(canvas,settings,progress){
     file('fronts.json').catch(()=>({tiles:{}})),loadOperatorMark().catch(()=>false)
   ])
   if(meta.extras?.includes('piers.rc'))paths.piers=await file('piers.rc')
+  const signals=createSignals(meta.extras?.includes('signals.rc')?await file('signals.rc'):null)
+  scene.add(signals.group)
   const boats=meta.extras?.includes('marine.rc')?await file('marine.rc'):undefined
   paths.bridges=fitBridges(paths.bridges,paths.routes)
   const rails=routesFrom(paths),routes=dutyRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns)
@@ -61,6 +64,7 @@ export async function makeStage(canvas,settings,progress){
   const optics=createOptics(display,scene,camera,sky,city)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const life=new Neighbours(city,routes,paths,traffic,walkers)
+  game.roads=life.traffic
   const marine=createMarine(boats)
   const hetki=createHetki({paths,routes,ground:city.ground})
   scene.add(marine.group)
@@ -112,6 +116,7 @@ export async function makeStage(canvas,settings,progress){
   }
   const warm=createWarmup(display,scene,camera,city,settings,rainlight)
   async function prepare(options,report=()=>{},all=false){
+    signals.reset()
     const gameMode=options.mode
     let pos
     if(gameMode==='menu')pos=title()
@@ -167,6 +172,7 @@ export async function makeStage(canvas,settings,progress){
     track.update(camera,ctx)
     fleet.update(game,ctx,camera,true)
     life.update(game,ctx,camera,forward)
+    signals.update(ctx,camera.position,game,life.roadUsers)
     hetki.update({...ctx,people:life.people},camera.position,game)
     marine.update(ctx,camera.position)
     weatherFX(ctx,game)
@@ -199,6 +205,6 @@ export async function makeStage(canvas,settings,progress){
   await prepare({mode:'menu'},v=>progress(.65+v*.27))
   progress(.97)
   await nextPaint()
-  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,fleet,life,marine,hetki,track,layers,forward,
+  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,frame,resize,prepare,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

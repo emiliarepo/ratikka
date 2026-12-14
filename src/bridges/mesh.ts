@@ -1,16 +1,26 @@
+import type {Group,Material,ColorRepresentation} from 'three'
+import type {Point} from '../core/route.js'
 import {BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, CanvasTexture,
   RepeatWrapping, SRGBColorSpace} from 'three'
+
+type Part='plain'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'
+type Buffers={pos:number[];rgb:number[];idx:number[];tex:number[];lit:number[]}
+export type UV=[number,number,number,number,number,number,number,number]
+export type Lights=[number,number,number,number]
+export type BridgeBatch=ReturnType<typeof batch>
+
 export {frame} from './frame.js'
 
 // Repeatable metre-scale surface grain. Tileable mortar with an alternating
 // stretcher bond, and a separate alpha-tested, bevel-shaded steel fin screen.
-export function texture(kind) {
+export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=512
   const ctx=canvas.getContext('2d')
+  if(!ctx)throw new Error('Bridge texture requires a 2D context')
   let seed=34140075
   function random(){ seed=(Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296 }
-  const grey=v=>'rgb('+v+','+v+','+v+')'
+  const grey=(v:number)=>'rgb('+v+','+v+','+v+')'
   if(kind==='glow'){
     // Channel 1 stores distance from the nearest illuminated handrail.
     const g=ctx.createLinearGradient(0,0,512,0)
@@ -54,11 +64,12 @@ export function texture(kind) {
   return map
 }
 
-export function batch(name,group,materials,origin) {
-  const parts=new Map(), tint=new Color()
-  function quad(a,b,c,d,color,key='plain',uv,light) {
-    if(!parts.has(key))parts.set(key,{pos:[],rgb:[],idx:[],tex:[],lit:[]})
-    const {pos,rgb,idx,tex,lit}=parts.get(key), i=pos.length/3
+export function batch(name:string,group:Group,materials:Record<Part,Material>,origin:Point) {
+  const parts=new Map<Part,Buffers>(), tint=new Color()
+  function quad(a:Point,b:Point,c:Point,d:Point,color:ColorRepresentation,key:Part='plain',uv?:UV|null,light?:Lights) {
+    let part=parts.get(key)
+    if(!part)parts.set(key,part={pos:[],rgb:[],idx:[],tex:[],lit:[]})
+    const {pos,rgb,idx,tex,lit}=part, i=pos.length/3
     pos.push(...a,...b,...c,...d)
     idx.push(i,i+1,i+2,i,i+2,i+3)
     if(uv)tex.push(...uv)
@@ -70,7 +81,7 @@ export function batch(name,group,materials,origin) {
     tint.set(color)
     for(let j=0;j<4;j++)rgb.push(tint.r,tint.g,tint.b)
   }
-  function loft(low,high,color,key='plain',caps=true) {
+  function loft(low:Point[],high:Point[],color:ColorRepresentation|ColorRepresentation[],key:Part='plain',caps=true) {
     const n=low.length
     for(let i=0;i<n;i++){
       const j=(i+1)%n
@@ -80,15 +91,15 @@ export function batch(name,group,materials,origin) {
       for(let j=1;j<n-1;j+=2)quad(ring[0],ring[j],ring[j+1],ring[(j+2)%n],Array.isArray(color)?color[0]:color,key)
     }
   }
-  function box(p,r,y,z,w,h,l,color,key){
-    const ring=v=>[p(r-w/2,v,z-l/2),p(r+w/2,v,z-l/2),p(r+w/2,v,z+l/2),p(r-w/2,v,z+l/2)]
+  function box(p:(x:number,y:number,z:number)=>Point,r:number,y:number,z:number,w:number,h:number,l:number,color:ColorRepresentation,key?:Part){
+    const ring=(v:number)=>[p(r-w/2,v,z-l/2),p(r+w/2,v,z-l/2),p(r+w/2,v,z+l/2),p(r-w/2,v,z+l/2)]
     loft(ring(y-h/2),ring(y+h/2),color,key)
   }
-  function tube(a,b,r,color,n=8,key='plain',r2=r){
+  function tube(a:Point,b:Point,r:number,color:ColorRepresentation,n=8,key:Part='plain',r2=r){
     const dir=new Vector3().subVectors(new Vector3(...b),new Vector3(...a)).normalize()
     const u=new Vector3().crossVectors(dir,Math.abs(dir.y)>.96?new Vector3(1,0,0):new Vector3(0,1,0)).normalize()
     const v=new Vector3().crossVectors(dir,u)
-    const ring=(p,r)=>Array.from({length:n},(_,i)=>{
+    const ring=(p:Point,r:number)=>Array.from({length:n},(_,i)=>{
       const t=2*Math.PI*i/n
       return new Vector3(...p).addScaledVector(u,r*Math.sin(t)).addScaledVector(v,r*Math.cos(t)).toArray()
     })

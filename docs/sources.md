@@ -7,6 +7,7 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | HSL GTFS | Public schedule, bilingual stops and destinations | [HSL](hsl.md) CC BY 4.0. Service week and source identifier accompany the build. |
 | OpenStreetMap | Rail graph, lanes, piers, signs, streetfronts and network map | [BBBike Helsinki](ground.md), [tracks](rails.md), [premises](streetfront.md), [atlas](kartta.md). © OpenStreetMap contributors, ODbL 1.0. Keep database and attribution obligations with derived data. |
 | City of Helsinki | Surface classes, tree inventory, building register, true roofs and heights, coastline and local terrain | [Municipal data](helsinki-sources.md), [selected LoD2 models](textured.md), [façade estimates](colours.md). CC BY 4.0. |
+| City of Helsinki junction register | [Hopealaakso](opastin.md) junction 655, joined to OSM rail walks | Liikennevalot_piste, CC BY 4.0. Under construction. Head placement and timing are simulated. |
 | National Land Survey of Finland | Terrain support, especially east of the water | [Elevation models via Paituli](ground.md) CC BY 4.0. |
 | Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](crossings.md). Technical references only. |
 | Espoo, HSY and Finnish Transport Infrastructure Agency | Samples for future corridors | [Regional coverage](region.md). Not required by line 12. |

@@ -1,3 +1,5 @@
+import type {RenderBridge} from './profile.js'
+import type {BridgeBatch} from './mesh.js'
 import {frame} from './mesh.js'
 import {length,profile} from './profile.js'
 
@@ -5,13 +7,13 @@ const concrete=0xbbbdb7, shade=0x797e80, steel=0x425465, dark=0x293848
 const sides=[-1,1]
 
 // An eight-sided section. w is transverse, l runs along the alignment.
-function ring(p,x,y,z,w,l,cut=.23) {
+function ring(p:ReturnType<typeof frame>,x:number,y:number,z:number,w:number,l:number,cut=.23) {
   const a=w/2,b=l/2,c=Math.min(a,b)*cut
   return [[-a+c,-b],[a-c,-b],[a,-b+c],[a,b-c],[a-c,b],[-a+c,b],[-a,b-c],[-a,-b+c]]
     .map(([u,v])=>p(x+u,y,z+v))
 }
 
-function vaults(b,m) {
+function vaults(b:RenderBridge,m:BridgeBatch) {
   const {quad,box}=m
   // Extrados blocks and radial joints are independent of the regular wall courses.
   for(const [a,end] of [[0,8.5],[24.5,29.5],[45.5,50.5],[66.5,75]]){
@@ -28,7 +30,7 @@ function vaults(b,m) {
     }
   }
   for(const center of [16.5,37.5,58.5]){
-    const point=i=>{
+    const point=(i:number)=>{
       const t=i/25*2-1, s=center+t*8
       return {p:frame(b,s),s,h:-1.64-1.98*t*t,t}
     }
@@ -41,8 +43,8 @@ function vaults(b,m) {
         quad(a.p(x,a.h),c.p(x,c.h),c.p(x,-.32),a.p(x,-.32),0xaf9989,'stone',
           [a.s/10,a.h/4,c.s/10,c.h/4,c.s/10,-.08,a.s/10,-.08])
         const stone=i%3===0?0xb5a497:i%3===1?0x9e8d81:0xb39c89
-        const base=(t,d)=>t.p(x+side*.074,t.h,d)
-        const top=(t,d)=>t.p(x+side*.074,t.h+(i===12 ? .86 : .62),d+t.t*.27)
+        const base=(t:ReturnType<typeof point>,d:number)=>t.p(x+side*.074,t.h,d)
+        const top=(t:ReturnType<typeof point>,d:number)=>t.p(x+side*.074,t.h+(i===12 ? .86 : .62),d+t.t*.27)
         quad(base(a,.012),base(c,-.012),top(c,-.012),top(a,.012),stone)
         quad(a.p(x,a.h),c.p(x,c.h),base(c,0),base(a,0),0x51433f)
       }
@@ -50,7 +52,7 @@ function vaults(b,m) {
   }
 }
 
-function abutment(b,m,s,dir,depth) {
+function abutment(b:RenderBridge,m:BridgeBatch,s:number,dir:number,depth:number) {
   const p=frame(b,s), mid=(b.right-b.left)/2, w=b.right+b.left
   const h=-frame(b,s)(0)[1]-1
   m.box(p,mid,(h+depth)/2,-dir*1.115,w-.12,depth-h,2.2,0x858585)
@@ -61,7 +63,7 @@ function abutment(b,m,s,dir,depth) {
   }
 }
 
-function portal(b,m) {
+function portal(b:RenderBridge,m:BridgeBatch) {
   const short=b.left<5, L=length(b), w=b.left+b.right, mid=(b.right-b.left)*.5
   const reveal=short?2.45:5.8
   for(const dir of sides){
@@ -81,7 +83,7 @@ function portal(b,m) {
   }
 }
 
-function girders(b,m) {
+function girders(b:RenderBridge,m:BridgeBatch) {
   const main=b.kind==='cable', mid=(b.right-b.left)/2
   const bottom=main?-2.79:-1.89
   const top=main?-1.1:-.93
@@ -109,7 +111,7 @@ function girders(b,m) {
   }
 }
 
-function pier(b,m,s){
+function pier(b:RenderBridge,m:BridgeBatch,s:number){
   const p=frame(b,s),base=-p(0)[1],mid=(b.right-b.left)/2
   if(b.kind==='slab'){
     for(const x of [mid-6.1,mid,mid+6.1]){
@@ -131,7 +133,7 @@ function pier(b,m,s){
   }
 }
 
-export function supports(b,m){
+export function supports(b:RenderBridge,m:BridgeBatch){
   if(b.kind==='granite')return vaults(b,m)
   if(b.kind==='passage')return portal(b,m)
   if(b.kind!=='slab')girders(b,m)

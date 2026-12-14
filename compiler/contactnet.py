@@ -61,7 +61,22 @@ def partition(tracks):
                                      float(np.clip(start,0,owner.length)), float(np.clip(end,0,owner.length))])
             free[match] = False
         track.shared.sort()
+        connect_turns(track.shared,prior)
         prior[key] = track
+
+
+def connect_turns(runs,prior):
+    # A third service may cross a handoff between two copies of a loop.
+    # Their fractional station samples put the switch at slightly different
+    # chainages. Anchor both sides to the earlier physical wire joint.
+    for left,right in zip(runs,runs[1:]):
+        if left[1]!=right[0]:continue
+        for before,j,after,k in ((left,4,right,3),(right,3,left,4)):
+            for a,b,name,c,d in prior[after[2]].shared:
+                if name!=before[2]:continue
+                for joint,other in ((a,c),(b,d)):
+                    if abs(after[k]-joint)<.1 and abs(before[j]-other)<.1:
+                        after[k],before[j]=joint,other
 
 
 def exclusions(routes):

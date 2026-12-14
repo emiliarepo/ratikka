@@ -28,12 +28,14 @@ def inputs(args):
     python('sources/helsinki/normalize.py')
     python('sources/rails/extract.py')
     python('sources/rails/match.py')
-    if '13' in os.environ.get('RATIKKA_LINES','12,13').split(','):
+    if '13' in os.environ.get('RATIKKA_LINES', '12,13,11').split(','):
         python('sources/north/build.py','all')
     # The active LoD2 index belongs to the extended city when line 13 is
     # enabled. Build both extents before resolving the finer leaf meshes.
     python('-m', 'compiler.leikkaus')
     python('sources/rails/test_match.py')
+    if not (CACHE/'signals/lights.json').is_file():
+        python('sources/signals/fetch.py')
 
 
 def decoder():
@@ -61,8 +63,12 @@ def extras():
     source = CITY/'city.json'
     meta = json.loads(source.read_text())
     meta['extras'] = ['piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc']
+    if (CACHE/'signals/lights.json').is_file():
+        meta['extras'].append('signals.rc')
     # Commit the manifest before hashing it for traffic and vessel provenance.
     source.write_text(json.dumps(meta, separators=(',', ':'), ensure_ascii=False))
+    if 'signals.rc' in meta['extras']:
+        python('-m','compiler.signals')
     python('sources/traffic/extract.py','web')
     run('node','sources/traffic/compile.mjs','web')
     python('sources/walkers/compile.py','--city','web/city')

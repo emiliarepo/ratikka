@@ -63,7 +63,7 @@ class Space:
         self.trackbeds = self.make_beds()
         self.ground = paint(street_entries(city), GRID, VERTICES)
         from .secondary import sauna_base
-        columns=[q for key in ('vallila_blocks','kansi_blocks','pasila_blocks','rata_blocks')
+        columns=[q for key in ('vallila_blocks','kansi_blocks','pasila_blocks','rata_blocks','niemi_blocks')
                  for q in getattr(city,key,())]
         self.blocks=stencil([sauna_base(f) for f in city.buildings]+columns).astype(bool)
         from .kaisa import exclude

@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import date
 import json
 from pathlib import Path
-from . import yliopisto
+from . import haakon, niemi, yliopisto
 from .quays import make_quays
 import sys
 import time
@@ -116,6 +116,8 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     if (i,k) in space.quays:
         raw['quays']=space.quays[i,k]
     cell=f'{i}_{k}'
+    haakon.attach(raw,space.city)
+    niemi.detail(space.city,raw)
     raw.update(compile_edges(space,i,k,factor,surface))
     # Compact centimetres relative to the cell origin. A sparse distant stand
     # retains the actual tree position, ground level, height and species.
@@ -148,11 +150,15 @@ def build(limit=None):
     yard.forecourts(city)
     from . import north,koirasaaret,vallila,kansi,pasilansilta,sornainen,sharing,esteri
     koirasaaret.grade(city)
+    niemi.prepare(city)
+    haakon.prepare(city)
     north.canals(city)
     sornainen.prepare(city)
     vallila.prepare(city)
     kansi.prepare(city)
     pasilansilta.prepare(city)
+    from . import toivo
+    toivo.prepare(city)
     esteri.prepare(city)
     from . import rata
     rata.prepare(city)

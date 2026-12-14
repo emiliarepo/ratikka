@@ -12,7 +12,7 @@ import type {PlatformGround,Position,Rider} from '../interior/index.js'
 import type {CabSave,CabState,DriveInput} from './drive.js'
 import type {DutyRun} from './duties.js'
 import type {Route,Routes,Stop} from './route.js'
-import type {SavedCar,TrafficEntry,TrafficTable} from './separation.js'
+import type {Car,RoadRoom,SavedCar,TrafficEntry,TrafficTable} from './separation.js'
 import type {Sample,Timetable} from './service.js'
 import type {Horizontal,WalkGround,WalkInput} from './stride.js'
 
@@ -211,6 +211,7 @@ export class Session{
   rate:number
   clock:number
   separation:Separation
+  roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean})[]):void}
   elapsed:number
   fixed:FixedClock
   key:string
@@ -308,6 +309,7 @@ export class Session{
     if(!knownRoute(key,this.routes)||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
     index=clamp(index|0,0,mode==='ride'?route.serviceCount-2:route.stops.length-1)
+    const fromTitle=this.mode==='menu'
     // A map jump to a live tram keeps that session's delayed chart.
     if(!queue&&rideId&&time===this.clock)queue=this.separation.save()
     this.key=key
@@ -374,7 +376,21 @@ export class Session{
       this.view=view==='follow'?'follow':'walk'
       this.train=still()
     }
+    // The title camera simulates a separate evening without the active
+    // timetable. Never import traffic from that world into a new game.
+    // Transfers, map jumps, turnarounds and seat changes keep the fleet.
+    if(fromTitle)this.roads?.begin?.()
     this.refresh()
+    if(fromTitle)this.advanceRoads(0)
+  }
+  private advanceRoads(dt:number){
+    if(!this.roads)return
+    const trams:(Car & {flip?:boolean})[]=this.traffic.filter(t=>t.uid!==this.controlled&&t.uid!==this.displaced)
+    if(!this.walking){
+      const {s,speed,flip}=this.train
+      trams.push({key:this.key,s,speed,flip})
+    }
+    this.roads.advance(dt,trams)
   }
   follow(entry:Ride,view:JourneyView){
     if(this.clock!==this.separation.time)this.separation=new Separation(this.table,this.clock)
@@ -419,7 +435,7 @@ export class Session{
   refresh(){
     const own=this.mode==='drive'?{key:this.key,s:this.train.s,speed:this.train.speed}:
       this.parked?{key:this.parked.key,s:this.parked.cab.s}:null
-    const traffic=this.separation.at(this.clock,own,this.displaced)
+    const traffic=this.separation.at(this.clock,own,this.displaced,this.roads?.room)
     // Keep this substitution local to the selected duty, including while
     // on foot. Separation retains the unmodified schedule and fleet IDs.
     const assignment=this.assignment
@@ -577,6 +593,17 @@ export class Session{
   }
   advance(real:number,input:JourneyInput={}){
     if(this.paused||this.mode==='menu')return
+    // Roads have their own 10 Hz clock. At accelerated playback or low
+    // frame rates exchange positions at least once per road tick.
+    const rate=this.mode==='ride'?this.rate:1
+    let left=clamp(real,0,.4)
+    while(this.roads&&left*rate>.1+1e-9){
+      this.move(.1/rate,input)
+      left-=.1/rate
+    }
+    this.move(left,input)
+  }
+  move(real:number,input:JourneyInput){
     const previous=this.walking&&this.walker?{...this.walker}:null
     const dt=clamp(real,0,.4)*(this.mode==='ride'?this.rate:1)
     this.elapsed+=dt
@@ -589,7 +616,7 @@ export class Session{
         this.clock+=step
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
-          drive(this.train,step,input,this.traffic,this.separation.project)
+          drive(this.train,step,input,this.traffic,this.separation.project,this.roads?.room)
         }else{
           this.stride(step,input)
           this.parked?.cab.step(step)
@@ -597,6 +624,7 @@ export class Session{
       })
     }
     if(this.mode!=='ride')this.refresh()
+    this.advanceRoads(dt)
     if(this.standing&&this.rider){
       // A faster timetable must never accelerate footsteps.
       const rider=this.rider

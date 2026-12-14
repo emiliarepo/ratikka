@@ -120,7 +120,7 @@ def assemble(destination, project, revision):
             raise ValueError('Prepare a complete city before packaging.')
         meta.pop('models', None)
         meta['attribution']='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · © HSL 2026-12-12 · City of Helsinki · National Land Survey of Finland · CC BY 4.0 · ../data.html'
-        if set(meta.get('extras',[])) != {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}:
+        if set(meta.get('extras',[])) - {'signals.rc'} != {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}:
             raise ValueError('Run scripts/build.py --extras-only to regenerate city extensions.')
         for name in (*BUNDLES, *meta['extras']):
             data=json.dumps(meta,separators=(',',':'),ensure_ascii=False).encode() if name=='city.json' else (city/name).read_bytes()

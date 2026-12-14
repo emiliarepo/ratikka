@@ -1,4 +1,14 @@
+import type {Material,Texture} from 'three'
 import {Color,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter} from 'three'
+
+export type Finish='SECONDARY'|'PITKA'|'PAVERS'|'GRAIN'
+export interface DeckUniforms {
+  grains:{value:Texture}
+  skyMid:{value:Color}
+  rain:{value:number}
+  snow:{value:number}
+  t:{value:number}
+}
 
 // Standalone bridge studies have no sky kit. CityView can supply weather.u
 // to use the exact same noise field and lighting as the banks.
@@ -130,7 +140,7 @@ const finish=`
   diffuseColor.rgb=albedo;
 `
 
-export function deckFinish(material,kind,uniforms){
+export function deckFinish<M extends Material>(material:M,kind:Finish,uniforms:DeckUniforms){
   material.defines={...material.defines,[kind]:1}
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms)

@@ -22,7 +22,7 @@ SHA = {
     'win32-x64': '911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82',
 }
 SITE = runpy.run_path(str(ROOT / 'scripts/package_site.py'))
-EXTRAS = {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}
+EXTRAS = {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc', 'signals.rc'}
 
 
 def check(condition, name):

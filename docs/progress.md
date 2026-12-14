@@ -47,3 +47,11 @@
 - Rebuilt Pasila’s [western streets](esteri.md), [station skyline](torni.md) and [East Pasila walking decks](kansi-approaches.md) on line 13. The upper pedestrian bridges now have their own stairs and ramps. Access from the bridge to the west plaza and the two lanes under the construction site both have walking checks.
 
 - Added the [Valmet MLNRV II](valmet.md) to Drive and Ride along on compatible forward loops. Its five doorways, stairs, 49 seats, single cab, sounds and handoffs follow the same vehicle throughout a journey. The illustrated planner keeps a separate number for each car type. Checked the picker in four layouts, cab controls in motion and scheduled services at 15 and 60 Hz. The X54 remains the default.
+
+## Koirasaaret to Pasila
+
+Line 11 joins 12 at Hopealaakso, crosses the bay and turns north at Nihti to share the Pasila corridor with 13. The full week has 3,413 journeys and 3,309 linked movements. Both ends have forward loops. The planner offers the Artic X54 and the Valmet MLNRV II. The new port and park include walking routes to both platforms. Elevations and worksite details on the unfinished waterfront remain estimates.
+
+Tested all six directions on desktop, portrait and landscape, including taking control and boarding. The service test covered 80 platform visits. A parked road vehicle from the title scene could prevent a fresh departure at Koirasaaret. Newly started journeys now seed road traffic around the initial tram positions. Returning to a saved position during play preserves active traffic. Run the [street traffic checks](traffic.md) when changing following distance, actor retention or shared junctions.
+
+The three-line build uses one physical set of rail supports at the joins. The [Hopealaakso lights](opastin.md) are an advisory simulation. The [elevated road and metro approaches](roadmap.md) at Kalasatama still need work. Physical phone performance is unverified.

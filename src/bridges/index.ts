@@ -1,20 +1,25 @@
+import type {RenderBridge} from './profile.js'
+import type {Finish,DeckUniforms} from './finish.js'
 import {deckFinish,studyWeather} from './finish.js'
-import {Group, MeshStandardMaterial, DoubleSide} from 'three'
+import {Group,Mesh,MeshStandardMaterial,DoubleSide,type MeshStandardMaterialParameters} from 'three'
 import {batch, texture, frame} from './mesh.js'
 import {deck} from './deck.js'
 import {supports} from './supports.js'
 import {tower} from './tower.js'
+
+type Lighting={time?:number;night?:number;weather?:string}
+
 export {section} from './profile.js'
 
-export function createBridges(bridges,weather) {
+export function createBridges(bridges:readonly RenderBridge[],weather?:{u:DeckUniforms}|null) {
   const u=weather?.u??studyWeather()
   const group=new Group()
   group.name='Line 12 bridges'
-  const material=options=>new MeshStandardMaterial({
+  const material=(options?:MeshStandardMaterialParameters)=>new MeshStandardMaterial({
     vertexColors:true,side:DoubleSide,roughness:.82,...options
   })
   const glow=texture('glow')
-  const paving=kind=>deckFinish(material({lightMap:glow,lightMapIntensity:0}),kind,u)
+  const paving=(kind:Exclude<Finish,'SECONDARY'>)=>deckFinish(material({lightMap:glow,lightMapIntensity:0}),kind,u)
   const materials={
     plain:material(), grain:paving('GRAIN'), pitka:paving('PITKA'),
     pave:paving('PAVERS'),stone:material({map:texture('stone')}),
@@ -32,7 +37,7 @@ export function createBridges(bridges,weather) {
     if(b.kind==='cable')tower(b,m)
     m.finish()
   }
-  function update({time=0,night=0,weather:sky}={}){
+  function update({time=0,night=0,weather:sky}:Lighting={}){
     if(!weather){u.t.value=time;u.rain.value=sky==='rain'?1:0}
     materials.pitka.lightMapIntensity=materials.grain.lightMapIntensity=materials.pave.lightMapIntensity=night*1.65
     materials.pier.emissiveIntensity=night*.059
@@ -42,7 +47,12 @@ export function createBridges(bridges,weather) {
   }
   function dispose(){
     group.removeFromParent()
-    for(const child of group.children)child.geometry.dispose()
+    for(const child of group.children){
+      if(child instanceof Mesh){
+        const mesh:Mesh=child
+        mesh.geometry.dispose()
+      }
+    }
     group.clear()
     glow.dispose()
     if(!weather)u.grains.value.dispose()

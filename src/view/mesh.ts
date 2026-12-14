@@ -1,32 +1,45 @@
 import * as T from 'three'
-const tint=new T.Color(),up=new T.Vector3(0,1,0),v=new T.Vector3(),w=new T.Vector3(),u=new T.Vector3()
-const hex=new Map()
-function rgb(c){
-  if(typeof c==='object')return c
-  if(!hex.has(c))hex.set(c,new T.Color(c))
-  return hex.get(c)
+import type {Point,Pose} from '../core/route.js'
+
+export type {Point}
+export type LinePose=Pick<Pose,'x'|'y'|'z'|'tx'|'tz'>
+export type Vertex=readonly [x:number,y:number,z:number,...detail:number[]]
+export type Ink=T.ColorRepresentation | Pick<T.Color,'r'|'g'|'b'>
+
+function withCleanup<O extends T.Object3D>(object:O,dispose:()=>void){
+  const userData:Record<string,unknown> & {dispose:()=>void}=Object.assign(object.userData,{dispose})
+  return Object.assign(object,{userData})
 }
-export const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]]
-export const lerp3=(a,b,u)=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u]
-export const xyz=(p,r=0,h=0,along=0)=>[p.x-p.tz*r+p.tx*along,p.y+h,p.z+p.tx*r+p.tz*along]
+
+const up=new T.Vector3(0,1,0),v=new T.Vector3(),u=new T.Vector3()
+const hex=new Map<number|string,T.Color>()
+function rgb(c:Ink){
+  if(typeof c==='object')return c
+  let color=hex.get(c)
+  if(!color)hex.set(c,color=new T.Color(c))
+  return color
+}
+export const add=(a:Vertex,b:Vertex):Point=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]]
+export const lerp3=(a:Vertex,b:Vertex,u:number):Point=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u]
+export const xyz=(p:LinePose,r=0,h=0,along=0):Point=>[p.x-p.tz*r+p.tx*along,p.y+h,p.z+p.tx*r+p.tz*along]
 export class Batch {
-  constructor(){
-    this.p=[];this.c=[];this.i=[]
-  }
-  vertex(p,color){
+  p:number[]=[]
+  c:number[]=[]
+  i:number[]=[]
+  vertex(p:Vertex,color:Ink){
     this.p.push(p[0],p[1],p[2])
     const c=rgb(color)
     this.c.push(c.r,c.g,c.b)
   }
-  quad(a,b,c,d,ink){
+  quad(a:Vertex,b:Vertex,c:Vertex,d:Vertex,ink:Ink){
     const j=this.p.length/3
     this.vertex(a,ink);this.vertex(b,ink);this.vertex(c,ink);this.vertex(d,ink)
     this.i.push(j,j+1,j+2,j,j+2,j+3)
   }
-  stripe(a,b,l,r,top,color,bottom=top){
+  stripe(a:LinePose,b:LinePose,l:number,r:number,top:number,color:Ink,bottom=top){
     this.quad(xyz(a,l,top),xyz(a,r,bottom),xyz(b,r,bottom),xyz(b,l,top),color)
   }
-  axis(p,x,y,z,width,height,depth,color){
+  axis(p:LinePose,x:number,y:number,z:number,width:number,height:number,depth:number,color:Ink){
     const lo=x-width*.5,hi=x+width*.5,h=y+height*.5,t=y-height*.5
     const l=z-depth*.5,r=z+depth*.5
     const A=xyz(p,lo,t,l), B=xyz(p,hi,t,l), C=xyz(p,hi,t,r),D=xyz(p,lo,t,r)
@@ -34,14 +47,14 @@ export class Batch {
     this.quad(E,F,G,H,color);this.quad(D,C,B,A,color)
     this.quad(A,B,F,E,color);this.quad(B,C,G,F,color);this.quad(C,D,H,G,color);this.quad(D,A,E,H,color)
   }
-  beam(a,b,w,h,color){
+  beam(a:Vertex,b:Vertex,w:number,h:number,color:Ink){
     const ax=v.fromArray(a),delta=u.fromArray(b).sub(ax)
     const len=delta.length()
     if(len<.0005)return
     delta.normalize()
     const right=wDir.crossVectors(delta,Math.abs(delta.y)>.995?fallback:up).normalize().multiplyScalar(w*.5)
     const above=hDir.crossVectors(right,delta).normalize().multiplyScalar(h*.5)
-    const at=(p,dx,dy)=>[
+    const at=(p:Vertex,dx:number,dy:number):Point=>[
       p[0]+dx*right.x+dy*above.x,
       p[1]+dx*right.y+dy*above.y,
       p[2]+dx*right.z+dy*above.z]
@@ -51,8 +64,8 @@ export class Batch {
     this.quad(A,E,F,B,color);this.quad(B,F,G,C,color)
     this.quad(C,G,H,D,color);this.quad(D,H,E,A,color)
   }
-  post(a,r,height,color,topR=r,n=8){
-    const pts=[]
+  post(a:Vertex,r:number,height:number,color:Ink,topR=r,n=8){
+    const pts:[Point,Point][]=[]
     for(let i=0;i<n;++i){
       const theta=i*Math.PI*2/n
       const x=Math.cos(theta),z=Math.sin(theta)
@@ -63,13 +76,13 @@ export class Batch {
       this.quad(a,b,d,c,color)
     }
   }
-  wire(a,b,r,color){
+  wire(a:Vertex,b:Vertex,r:number,color:Ink){
     this.quad([a[0],a[1]-r,a[2]],[b[0],b[1]-r,b[2]],[b[0],b[1]+r,b[2]],[a[0],a[1]+r,a[2]],color)
     const dx=b[0]-a[0],dz=b[2]-a[2],f=r/(Math.hypot(dx,dz)||1)
     this.quad([a[0]-dz*f,a[1],a[2]+dx*f],[b[0]-dz*f,b[1],b[2]+dx*f],
       [b[0]+dz*f,b[1],b[2]-dx*f],[a[0]+dz*f,a[1],a[2]-dx*f],color)
   }
-  mesh(mat,name,shadow=false){
+  mesh<M extends T.Material | T.Material[]>(mat:M,name:string,shadow=false){
     if(!this.i.length)return null
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(this.p,3))
@@ -79,27 +92,28 @@ export class Batch {
     g.computeBoundingSphere()
     const o=new T.Mesh(g,mat)
     o.name=name;o.castShadow=shadow;o.receiveShadow=true
-    o.userData.dispose=()=>g.dispose()
-    return o
+    return withCleanup(o,()=>g.dispose())
   }
-  add(group,mat,name,shadow=false){
+  add<M extends T.Material | T.Material[]>(group:T.Object3D,mat:M,name:string,shadow=false){
     const mesh=this.mesh(mat,name,shadow)
     if(mesh)group.add(mesh)
     return mesh
   }
 }
 const wDir=new T.Vector3(),hDir=new T.Vector3(),fallback=new T.Vector3(0,0,1)
-export function group(name){
+export function group(name:string){
   const root=new T.Group()
   root.name=name
-  root.userData.dispose=()=>{
-    for(const child of root.children)child.userData.dispose?.()
+  return withCleanup(root,()=>{
+    for(const child of root.children){
+      const data:Record<string,unknown>=child.userData
+      if(typeof data.dispose==='function')data.dispose()
+    }
     root.clear()
-  }
-  return root
+  })
 }
-export function linePose(x,y,z,theta){
+export function linePose(x:number,y:number,z:number,theta:number):LinePose{
   return {x,y,z,tx:Math.cos(theta),tz:Math.sin(theta)}
 }
-export const paint=(props={})=>new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,...props})
+export const paint=(props:T.MeshLambertMaterialParameters={})=>new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,...props})
 export const porcelain=()=>new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:39,specular:0x343737})
