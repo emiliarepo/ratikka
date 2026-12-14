@@ -54,3 +54,35 @@ def test_holes_reserves_and_priorities(monkeypatch,factor):
     for x,z in [(2,2),(10,2),(16,2),(21,2),(26,2),(31,2),(2,12),(16,12),(25,12)]:
         assert after[z*factor,x*factor]==0
     assert after[18*factor,35*factor]==WOOD
+
+
+def test_pbf_recovers_relation_with_hole_and_checks_source(tmp_path,monkeypatch):
+    import hashlib
+    import json
+    import osmium
+    from pyproj import Transformer
+    from compiler.geo import ORIGIN
+
+    folder = tmp_path/'osm'
+    folder.mkdir()
+    source = folder/'Helsinki.osm.pbf'
+    to_wgs = Transformer.from_crs(3879,4326,always_xy=True)
+    with osmium.SimpleWriter(str(source)) as writer:
+        for i,(x,z) in enumerate([(0,0),(40,0),(40,40),(0,40),
+                                  (5,5),(10,5),(10,10),(5,10)],1):
+            location = to_wgs.transform(ORIGIN[0]+x,ORIGIN[1]-z)
+            writer.add_node(osmium.osm.mutable.Node(id=i,location=location))
+        for i,nodes in enumerate(([1,2,3],[3,4,1],[5,6,7,8,5]),1):
+            writer.add_way(osmium.osm.mutable.Way(id=i,nodes=nodes))
+        writer.add_relation(osmium.osm.mutable.Relation(id=123,
+            members=[('w',1,'outer'),('w',2,'outer'),('w',3,'inner')],
+            tags={'type':'multipolygon','leisure':'garden'}))
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    (folder/'manifest.json').write_text(json.dumps({'source':{'sha256':digest}}))
+    monkeypatch.setattr(landcover,'GEODATA',tmp_path)
+    patch, = landcover.relations()
+    assert patch.id=='r123' and patch.get('material')==GRASS
+    assert patch.g.contains(Point(20,20)) and not patch.g.contains(Point(8,8))
+    source.write_bytes(b'wrong edition')
+    with pytest.raises(ValueError,match='OSM source changed'):
+        list(landcover.relations())
