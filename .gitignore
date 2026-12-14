@@ -151,6 +151,8 @@ __pycache__/
 /web/optics/lamps.js
 /web/rainlight/shaders.js
 /web/view/windows.js
+/web/solid/fronts.js
+/web/kivitalo/survey.js
 /web/view/roof.js
 /web/view/terrain.js
 /web/landmarks/tuomiokirkko/*.js
