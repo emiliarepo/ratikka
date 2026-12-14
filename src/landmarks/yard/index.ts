@@ -127,7 +127,7 @@ export function createYard(data: YardData){
   group.add(ties)
   for(const target of [deck,bed,studs,g])target.finish()
 
-  function surface(x: number,z: number,y: number){
+  function surface(x: number,z: number,y?: number){
     const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c
     if(u< -147||u>8.6||v< -500||v> -53.3)return null
     if(v> -58.2 && [[-76,6.1],[-54.4,4],[-40.5,4],[-19,6]].some(

@@ -3,6 +3,7 @@ import {SIZE, type Ground} from '../core/spatial.js'
 import {packSurface} from './packed.js'
 
 type Point={x:number,z:number}
+type Eye=Point & {y:number}
 type Frame={night:number,hour:number,clock:number}
 interface Model {
   group:Group
@@ -12,7 +13,7 @@ interface Model {
 interface Platforms extends NonNullable<Ground['terminus']> {
   stock:readonly {pad:{track:number},sm5:{group:Group}}[]
   models:readonly Model[]
-  update(ctx:Frame,p:Point):void
+  update(ctx:Frame,p:Eye):void
   dispose():void
 }
 
@@ -46,7 +47,7 @@ export function centralStation(mobile:boolean,facades:Model[],build:(parent:Grou
     detail.select(distance)
     return distance
   }
-  function update(ctx:Frame,p:Point){
+  function update(ctx:Frame,p:Eye){
     group.visible=prepare(p)<2260
     if(!group.visible)return
     for(const item of facades)item.update(ctx)
