@@ -1,9 +1,23 @@
 import * as T from 'three'
-import {layout,slice,inside} from './layout.js'
+import {layout,slice,inside,type Residence} from './layout.js'
+import {finite} from '../core/rc.js'
+import type {Building,Tile} from '../core/spatial.js'
+
+type Area='meri'|'sompa'|'nihti'|'kruunu'
+interface House extends Residence,Building {floors:number;year:number}
+type Instance=[matrix:T.Matrix4,tint:number|T.Color]
+
+function house(value:Building):value is House {
+  const {kind,seed,base,top,mesh,floors,year,rings}=value
+  return (kind==='waterfront'||kind==='apartment'||kind==='modern')
+    &&finite(seed)&&finite(base)&&finite(top)&&finite(floors)&&finite(year)
+    &&(mesh===undefined||typeof mesh==='boolean')&&rings.length>0
+}
+
 
 // View-dependent sky tint over the real wall and its lit windows. Encode panel
 // count, opening and tint as instance data in the plane's RGB attribute.
-function glazing(night){
+function glazing(night:{value:number}){
   const mat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,side:T.DoubleSide})
   mat.forceSinglePass=true
   mat.onBeforeCompile=s=>{
@@ -35,7 +49,7 @@ function glazing(night){
   return mat
 }
 
-function district(b){
+function district(b:House):Area|undefined{
   if(!['waterfront','apartment','modern'].includes(b.kind)||b.landmark||
     !(b.floors>=4)||b.top-b.base<11||!(b.year>=1970))return
   const [x,z]=b.rings[0][0][0]
@@ -48,8 +62,8 @@ function district(b){
 
 // Positive local Z faces out. Instanced unit boxes use metre dimensions.
 // Shear the coping along its actual eaves rather than flattening pitched roofs.
-function frame(batch,x,z,dx,dz){
-  return (u,y,d,w,h,depth,color,rise=0)=>{
+function frame(batch:Instance[],x:number,z:number,dx:number,dz:number){
+  return (u:number,y:number,d:number,w:number,h:number,depth:number,color:number|T.Color,rise=0)=>{
     batch.push([new T.Matrix4().set(
       dx*w,0,-dz*depth,x+dx*u-dz*d,
       rise,h,0,y,
@@ -58,7 +72,7 @@ function frame(batch,x,z,dx,dz){
   }
 }
 
-function decorate(b,tile,near,solids,panes,area){
+function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],area:Area){
   const {planes,edges,lantern,levels,step}=layout(b)
   const cx=tile.x+96,cz=tile.z+96
   const meri=area==='meri',nihti=area==='nihti',seed=b.seed%251
@@ -163,7 +177,7 @@ function decorate(b,tile,near,solids,panes,area){
   }
 }
 
-function clearance(tile,b,x,z,dx,dz,w,depth){
+function clearance(tile:Tile,b:House,x:number,z:number,dx:number,dz:number,w:number,depth:number){
   let grade=-Infinity
   for(let i=0,n=Math.ceil(w/.6);i<=n;i++){
     const u=w*(i/n-.5)
@@ -186,10 +200,12 @@ export function createResidential(){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const finish=new T.MeshLambertMaterial(),night={value:0},glass=glazing(night)
   const color=new T.Color()
-  function makeTile(tile,level){
+  function makeTile(tile:Tile,level:number){
     if(level>1)return null
-    const solids=[],panes=[]
+    const solids:Instance[]=[],panes:Instance[]=[]
+    const meshes:T.InstancedMesh[]=[]
     for(const b of tile.buildings){
+      if(!house(b))continue
       const area=district(b)
       if(area)decorate(b,tile,level===0,solids,panes,area)
     }
@@ -202,16 +218,17 @@ export function createResidential(){
       const mesh=new T.InstancedMesh(opaque?cube:plane,opaque?finish:glass,batch.length)
       batch.forEach(([matrix,tint],i)=>{
         mesh.setMatrixAt(i,matrix)
-        mesh.setColorAt(i,opaque?color.setHex(tint):tint)
+        mesh.setColorAt(i,typeof tint==='number'?color.setHex(tint):tint)
       })
       mesh.castShadow=opaque&&level===0
       mesh.receiveShadow=opaque
+      meshes.push(mesh)
       group.add(mesh)
     }
-    group.userData.dispose=()=>group.children.forEach(m=>m.dispose())
+    group.userData.dispose=()=>meshes.forEach(m=>m.dispose())
     return group
   }
-  function update(ctx){night.value=ctx.night??0}
+  function update(ctx:{night?:number}){night.value=ctx.night??0}
   function dispose(){for(const item of [cube,plane,finish,glass])item.dispose()}
   return {makeTile,update,dispose}
 }
