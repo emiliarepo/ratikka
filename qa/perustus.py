@@ -149,6 +149,8 @@ def main():
     parser.add_argument('--limit',type=int,default=5)
     parser.add_argument('--tile',action='append',help='Scan buildings stored in this packed tile; repeat for more tiles')
     parser.add_argument('--green',action='store_true',help='Keep probes facing a meadow, tree, shrub or garden material')
+    parser.add_argument('--building',action='append',default=[],metavar='ID',
+                        help='Limit to these stable packed building IDs; repeat for several. Use with --tile.')
     args = parser.parse_args()
     city = PackedCity(args.city)
     keys = list(dict.fromkeys(args.tile)) if args.tile else city.keys
@@ -164,16 +166,30 @@ def main():
     hits = {line:{name:[] for name in kinds} for line in trees}
     green = [i for i,name in enumerate(city.materials) if name in GREEN]
     incomplete = audited = 0
+    selected,found = set(args.building),set()
     for tile,b,o in city.buildings(keys):
         key = b['id']
+        if selected and key not in selected:
+            continue
+        found.add(key)
         if b.get('landmark') or key in SPECIAL:
+            if selected:
+                print('protected custom shell',key,'in',tile)
             continue
         result = audit(b,o,city)
         if result is None:
             incomplete += 1
+            if selected:
+                print('incomplete building',key,'in',tile)
             continue
         audited += 1
         p,material,values = result
+        if selected:
+            # Always summarize both the high and low sides for the building.
+            # The green and track filters below only change the outlier rows.
+            g,bury,fall = (values[n] for n in ('gap','burial','crossfall'))
+            print('building',key,'in',tile,'probes',len(p),
+                  'max gap/burial/crossfall cm',*(round(float(v.max()),1) for v in (g,bury,fall)))
         facing = np.isin(material,green) if args.green else np.ones(len(p),dtype=bool)
         if not facing.any():
             continue
@@ -192,6 +208,8 @@ def main():
                 surface = city.materials[m] if 0<=m<len(city.materials) else 'unknown'
                 row = (round(v[j],1),key,b.get('address',''),*p[j].round(2),round(d[j],1),tile,surface)
                 hits[line][name].append(row)
+    if missing := selected-found:
+        parser.error('Building IDs not found in scanned tiles: '+', '.join(sorted(missing)))
     print('audited',audited,'incomplete terrain or geometry',incomplete)
     checked,seams = city.seams(keys)
     print('checked packed ground seams',checked,'mismatches',len(seams))

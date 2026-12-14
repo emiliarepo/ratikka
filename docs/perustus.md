@@ -29,7 +29,11 @@ probes but are not scanned for buildings. Missing neighbours make affected
 walls incomplete rather than assigning a height. The summary compares both
 height copies at each available east/west or north/south border touching a
 selected cell. It does not imply that pavement, walls or decks meet at those
-borders.
+borders. Each repeatable `--building ID` selects a stable packed building for
+inspection and prints whole-perimeter maxima before any route or green filter.
+Pair it with the building owner `--tile` to avoid loading the complete city.
+Missing IDs fail instead of silently reporting a clear result. Named protected
+shells and incomplete candidates are shown explicitly.
 
 The report groups both directions of each line and lists the stable ID,
 address, extremum in centimetres, local x and z, approximate track distance,
@@ -54,9 +58,39 @@ and found no height differences across nine available shared ground edges.
 A meadow-facing probe at Isosaarentie 8 (`b880510`, owner `29_-4`, local
 `5747.00, -734.48`) measured 78 cm above ground. That record and
 Koirasaarentie 43 do not satisfy the existing simple-surveyed-floor check,
-so neither is a candidate for blanket plinth insertion. These results have
-not been validated from rendered views. The manifest SHA-256 for the
+so neither is a candidate for blanket plinth insertion. The manifest SHA-256 for the
 spot check is `3ee20f59e2ee05b462fd08c7dcfeb76daad397e951bb0c4078034056f2e9553e`.
+
+#### Isosaarentie 8, both sides of the hill
+
+```sh
+python qa/perustus.py edition/city --tile=29_-4 --building=b880510 --green --limit=1
+```
+
+Public edition: 294 wall probes; whole-perimeter extrema are a 78.0 cm
+gap, 729.4 cm of burial above the surveyed floor datum, and 218.5 cm of
+crossfall one metre outward. Three available shared ground edges matched
+exactly. The closest line 12 centerline distances from the low-side point
+are 30.86 m in 12-0 and 27.55 m in 12-1. The street-level walking path
+`299084765` is 7.60 m away horizontally; this is not a walking clearance
+certification.
+
+A Chrome SwiftShader WebGL 2 replay with four published local cells,
+unchanged walls and clear weather at 14.5 h confirmed visible grass under part of
+the low meadow-side plinth. Eye `(5749, 5.1, -745)`, look at
+`(5747, 3.8, -734.48)`, 60° vertical FOV. The opposite close angle
+`(5754, 6.03, -727)` aimed at the same point at 55° shows the plinth
+meeting the higher ground further along the wall. It is not a continuous
+gap around the building.
+
+No repair is made by this audit. The surveyed wall at the corner
+`(5750.79, -733.22)` includes a triangle with vertical-normal ratio
+0.076 (wall gate 0.04); matching the remaining simple-floor edges manually
+does not make the entire house eligible, because the steep upslope also
+exceeds the compiler's burial and crossfall gates. Confirm the low-side
+support against source/site evidence before adding a local side treatment.
+Do not raise or flatten the slope to conceal the opening. The other
+reported green-edge cases still need their own camera checks.
 
 ## Local checks and budget
 
