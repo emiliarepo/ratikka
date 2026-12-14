@@ -4,14 +4,40 @@ import * as T from 'three'
 import {fleetFor} from '../tram/livery.js'
 import {createTram} from '../tram/index.js'
 import {loadOperatorMark} from '../tram/finishes.js'
-import {createLife} from '../life/index.js'
+import {createLife,type Passenger} from '../life/index.js'
 import {bodySections} from '../core/duties.js'
-import {numberFor} from '../core/session.js'
+import {numberFor,type Session,type SessionTraffic,type Train} from '../core/session.js'
+import type {Pose,Route,Routes} from '../core/route.js'
+import type {Rider,Position} from '../interior/index.js'
+import {valmetLine,type Stock} from '../core/stock.js'
+import type {Service} from '../tram/index.js'
+import {sectionPoint} from '../valmet/spec.js'
+import {interiorCamera} from '../valmet/camera.js'
+import {aisle} from '../valmet/interior.js'
+
+type Look={pitch:number,yaw:number}
+interface Frame {
+  time:number
+  clock:number
+  night:number
+  weather:string
+  season?:string
+  contactHeight?(p:Position):number
+}
+type Car=ReturnType<typeof makeCar>
+type Pooled=Car & {uid?:string,usedAt:number}
+type Visible={entry:SessionTraffic,train:Car,pos:Pose,dist:number}
+
+let kit:typeof import('../valmet/index.js')|undefined
+export async function loadValmet(){
+  kit??=await import('../valmet/index.js')
+}
 
 export {loadOperatorMark}
 const q=new T.Quaternion(),tmp=new T.Vector3()
 const otherRotation=new T.Quaternion()
-export function aisleCamera(eye,tram,p){
+export function aisleCamera(eye:T.Camera,tram:Car,p:Rider){
+  if(tram.stock==='valmet')return interiorCamera(eye,tram,p)
   const {i,f}=sectionAt(p.z)
   const a=tram.sections[i].group
   a.localToWorld(eye.position.set(p.x,1.98,p.z-centres[i]))
@@ -26,29 +52,37 @@ export function aisleCamera(eye,tram,p){
   eye.quaternion.premultiply(q)
 }
 
-export function makeCar(route,detail='high',number=638){
+export function makeCar(route:Route,detail:Service['detail']='high',number=638,stock:Stock='x54'){
   const destination=route.destination
-  const tram=createTram({line:route.line,destination,fleetNumber:number,detail})
+  if(stock==='valmet'&&(!kit||!valmetLine(route.line)))throw Error('Valmet needs a prepared loop service')
+  const tram=stock==='valmet'&&kit?kit.createValmet({line:route.line,destination,number,detail}):createTram({line:route.line,destination,fleetNumber:number,detail})
   const lengths=tram.sections.map(s=>s.length)
-  function pose(s,state,ctx){
-    const sections=bodySections(route,s,lengths,state.flip)
-    for(let i=0;i<sections.length;i++){
+  function pose(s:number,state:Train|SessionTraffic,ctx:Frame){
+    const sections=tram.livery==='valmet'?tram.place(route,s):bodySections(route,s,lengths,state.flip)
+    if(tram.livery!=='valmet')for(let i=0;i<sections.length;i++){
       const p=sections[i],o=tram.sections[i].group
       o.position.set(p.x,p.y,p.z)
       o.rotation.set(p.pitch,p.yaw,0,'YXZ')
     }
-    const next=route.stops[route.next(s,state.direction)]
-    tram.update({...state,night:ctx.night,reverse:(state.direction===-1)!==!!state.flip,
+    const direction='direction' in state?state.direction:1
+    const next=route.stops[route.next(s,direction)]
+    const contact=tram.livery==='valmet'?sectionPoint(sections[0],0,tram.spec.collector.z):sections[Math.floor(sections.length/2)]
+    tram.update({...state,night:ctx.night,reverse:(direction===-1)!==!!state.flip,
       doorSide:state.flip?-state.doorSide:state.doorSide,line:route.line,destination:route.destination,time:ctx.time,
       weather:ctx.weather,clock:ctx.clock,limit:route.pose(s).limit,
-      wireHeight:ctx.contactHeight?.(sections[Math.floor(sections.length/2)])??5.5,
+      wireHeight:ctx.contactHeight?.(contact)??5.5,
       nextStop:next.name,distance:Math.abs(next.s-s)})
     tram.group.updateMatrixWorld()
     return sections
   }
-  return {...tram,pose,get route(){return route},setRoute(next){route=next}}
+  return {...tram,stock,pose,get route(){return route},setRoute(next:Route){route=next}}
 }
-export function cameraInCar(eye,tram,view,look,turn=false,seatIndex,touch=false,lift=0){
+export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false,lift=0){
+  if(tram.livery==='valmet'){
+    if(view==='cab')return tram.cabView(eye,look)
+    if(view==='aisle')return interiorCamera(eye,tram,aisle(0,Math.PI),-1,look)
+    if(view==='saloon')return interiorCamera(eye,tram,null,seatIndex,look)
+  }
   const cab=view==='cab'
   const seat=view==='saloon'?tram.seats?.[seatIndex]:null
   const windowAngle=touch?1.42:1.13
@@ -70,41 +104,47 @@ export function cameraInCar(eye,tram,view,look,turn=false,seatIndex,touch=false,
 }
 
 export class Fleet{
-  constructor(routes){
+  routes:Routes
+  group:T.Group
+  pool=new Map<string,Pooled[]>()
+  visible:Visible[]=[]
+  private current?:Car
+  get player(){
+    if(!this.current)throw Error('Missing player tram')
+    return this.current
+  }
+  carriages:ReturnType<typeof createLife>
+  passengers:Passenger[]=[]
+  constructor(routes:Routes){
     this.routes=routes
     this.group=new T.Group()
     this.group.name='vaunut'
-    this.pool=new Map()
-    this.visible=[]
-    this.player=null
     this.carriages=createLife()
     this.group.add(this.carriages.group)
-    this.passengers=[]
-    this.populated=false
   }
-  setRoute(key,number=638){
-    if(this.player?.fleetNumber===number&&fleetFor(this.player.route.line)===fleetFor(this.routes[key].line)){
+  setRoute(key:string,number=638,stock:Stock='x54'){
+    if(this.current?.stock===stock&&this.player.fleetNumber===number&&fleetFor(this.player.route.line)===fleetFor(this.routes[key].line)){
       this.player.setRoute(this.routes[key])
       return
     }
-    this.player?.dispose()
-    this.player=makeCar(this.routes[key],'high',number)
+    this.current?.dispose()
+    this.current=makeCar(this.routes[key],'high',number,stock)
     this.group.add(this.player.group)
   }
-  addPassengers(tram,selected){
+  addPassengers(tram:Car,selected?:number|null){
     const people=this.passengers
     const n=tram.seats.length,seed=tram.fleetNumber*101
     for(let i=0;i<n;++i){
       const seat=tram.seats[i],body=tram.sections[seat.section].group
       if(i===selected||!occupied(tram.fleetNumber,i))continue
-      tmp.set(seat.x,.38,seat.z)
+      tmp.set(seat.x,seat.floor??.38,seat.z)
       body.localToWorld(tmp)
       // Grade adds a tiny world-space vertical correction through localToWorld.
-      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+(seat.facing===1?0:Math.PI),speed:0,pose:'sit'})
+      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+(seat.yaw??(seat.facing===1?0:Math.PI)),speed:0,pose:'sit'})
     }
   }
 
-  update(game,ctx,camera,posed=false){
+  update(game:Session,ctx:Frame,camera:T.Camera,posed=false){
     const inCar=game.mode==='drive'||game.mode==='ride'||game.mode==='menu'
     this.player.group.visible=inCar
     this.passengers.length=0
@@ -113,7 +153,7 @@ export class Fleet{
       this.addPassengers(this.player,game.view==='saloon'?game.seat:null)
     }
     const here=camera.position
-    const using=new Set()
+    const using=new Set<Car>()
     this.visible=[]
     // Traffic owns physical separation. Comparing the centres in a straight
     // tangent frame loses an entire adjacent tram around tight bends.
@@ -123,13 +163,24 @@ export class Fleet{
       const pos=route.pose(entry.s)
       const dist=(pos.x-here.x)**2+(pos.z-here.z)**2
       if(dist>753*753)continue
+      // Only one duty has the selected model. Keep its actual cab and
+      // passengers alive across the platform transition, without a second kit.
+      if(entry.stock==='valmet'){
+        const train=this.player
+        train.setRoute(route)
+        train.group.visible=true
+        train.pose(entry.s,entry,ctx)
+        this.addPassengers(train)
+        this.visible.push({entry,train,pos,dist})
+        continue
+      }
       const detail=dist<100*100&&game.mode==='walk'?'high':'low'
       const key=detail+'/'+fleetFor(route.line)+'/'+numberFor(entry)
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
       let train=cars.find(c=>c.uid===entry.uid&&!using.has(c))||cars.find(c=>!using.has(c))
       if(!train){
-        train=makeCar(route,detail,entry.number??numberFor(entry))
+        train=Object.assign(makeCar(route,detail,numberFor(entry)),{usedAt:ctx.time})
         cars.push(train)
         this.group.add(train.group)
       }

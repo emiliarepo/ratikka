@@ -14,7 +14,7 @@ import {fitBridges} from '../bridges/index.js'
 import {createSoundscape} from '../audio/index.js'
 import {createSky} from './weather.js'
 import {CityView} from './city.js'
-import {Fleet,loadOperatorMark} from './fleet.js'
+import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
 import {Lens} from './lens.js'
 import {showers} from './showers.js'
 import {Neighbours} from './street.js'
@@ -97,6 +97,7 @@ export async function makeStage(canvas,settings,progress){
     game.controlled=game.displaced=game.parked=game.ride=null
     game.view='exterior'
     game.key='12-0'
+    game.stock='x54'
     game.number=638
     game.clock=21.51*3600
     game.train={s:titleStart,speed:9.1,doors:0,doorSide:1,traction:.21,brake:0}
@@ -106,7 +107,7 @@ export async function makeStage(canvas,settings,progress){
     titleTime=0
     lens.free=null
     lens.reset()
-    fleet.setRoute(game.key,game.number)
+    fleet.setRoute(game.key,game.number,game.stock)
     return game.pose
   }
   const warm=createWarmup(display,scene,camera,city,settings,rainlight)
@@ -125,9 +126,10 @@ export async function makeStage(canvas,settings,progress){
       throw Error('Pick a pavement or a park closer to the tram line.')
     }
     if(gameMode!=='menu')game.start(options)
+    if(game.stock==='valmet')await loadValmet()
     lens.free=null
     lens.reset()
-    fleet.setRoute(game.key,game.number)
+    fleet.setRoute(game.key,game.number,game.stock)
     lastMirror=false
     await warm(gameMode==='menu')
     frame(0,{})
@@ -149,7 +151,7 @@ export async function makeStage(canvas,settings,progress){
       game.clock=21.51*3600+titleTime
     }else{
       if(!game.paused&&!lens.free)game.advance(dt,inputs)
-      if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number)fleet.setRoute(game.key,game.number)
+      if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number||fleet.player.stock!==game.stock)fleet.setRoute(game.key,game.number,game.stock)
     }
     time+=step*game.rate
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:game.walker,season:menu?'summer':settings.season,
@@ -184,7 +186,7 @@ export async function makeStage(canvas,settings,progress){
       const t=game.walking?close?.entry:game.train
       const route=close?.train.route??game.route
       ctx.watery=wet?.83:.04
-      sound.update({...ctx,dt:step,view:game.walking?'walk':game.view==='cab'?'cab':
+      sound.update({...ctx,stock:game.walking?close?.entry.stock:game.stock,dt:step,view:game.walking?'walk':game.view==='cab'?'cab':
         game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t?.traction||0,
         brake:t?.brake||0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
         bridge:!!(t&&route.bridgeAt(t.s)),walking:game.pace,distance,

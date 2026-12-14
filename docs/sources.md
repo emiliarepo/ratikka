@@ -11,6 +11,7 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](crossings.md). Technical references only. |
 | Espoo, HSY and Finnish Transport Infrastructure Agency | Samples for future corridors | [Regional coverage](region.md). Not required by line 12. |
 | Municipal aerial photography | Current construction and visual checks | [2026 flight](aerial.md). Internal reference only while distribution terms are unresolved. |
+| Valmet MLNRV II | Dimensions, equipment, interior and finish | [Vehicle references and assumptions](valmet.md). Original model and generated instrument faces. Keep the reference drawings and photographs out of builds. |
 | Helsinki operator identity | Optional local livery study | [Vehicle study](vehicle.md). Keep generated mark contours and guide outside public builds pending separate review. |
 | Typography | Finlandica and Manrope | Google Fonts [Finlandica](https://github.com/google/fonts/tree/main/ofl/finlandica) and [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), SIL OFL 1.1. The source distribution includes both notices beside the fonts. |
 | Three.js | WebGL renderer | [Three.js](https://github.com/mrdoob/three), MIT. Preserve the bundled copyright notice. |

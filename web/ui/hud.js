@@ -114,7 +114,7 @@ export class HUD{
       else if(t.open)tip=t.doorSide>0?'Doors open on the right':'Doors open on the left'
       else if(closing||t.interlock>0)tip='Wait for the doors to lock'
       else if(g.atEnd)tip=s.touch?'Ready for the return trip':'R · Start the return trip'
-      else if(rest&&t.direction<0)tip='Rear cab · reverse selected'
+      else if(rest&&t.direction<0)tip=g.stock==='valmet'?'Reverse shunt selected':'Rear cab · reverse selected'
       else if(rest&&this.app.hintUntil>performance.now())tip=s.touch?'Hold power to depart':'Hold W for power · S to brake'
       else if(speedKmh>g.pose.limit+.5)tip='Slow down · '+g.pose.limit+' km/h'
       else if(at!==-1&&speed<2.1)tip='Stop here for '+g.route.stops[at].name

@@ -1,4 +1,5 @@
 import {occupied} from '../interior/layout.js'
+import {RollingStock} from './rolling.js'
 import {lineBar} from '../linjat/index.js'
 import {reverse} from '../linjat/model.js'
 import {Finder} from '../finder/index.js'
@@ -43,7 +44,8 @@ export class Pages{
     this.screen=el('screen')
     this.type=''
     this.initialKey=Object.hasOwn(this.stage.routes,this.g.key)?this.g.key:Object.keys(this.stage.routes)[0]
-    this.form={mode:'drive',key:this.initialKey,index:0,point:null,number:638,time:17*3600+32*60,real:false}
+    this.form={mode:'drive',key:this.initialKey,index:0,point:null,time:17*3600+32*60,real:false}
+    this.stock=new RollingStock(this.stage.routes,this.stage.table.turns)
     this.tab='world'
     const {meta,routes,network}=this.stage
     this.finder=new Finder(this)
@@ -138,8 +140,10 @@ export class Pages{
     const departure=mode==='ride'?this.stage.table.next(f.key,f.index,this.time,1)[0]:null
     const choices=split(fnTime('time',this.time,f.real,mode==='ride'?'Depart after':'Start time'),
       select('day','Service day',days.map((s,i)=>[i,s]),mod(Math.floor(this.time/86400),7),f.real?'disabled':''))
-    const vehicle=mode==='drive'?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>Artic X54</div></div>`,
-      select('number','Fleet number',Array.from({length:10},(_,i)=>[638+i,String(638+i)]),f.number)):''
+    const models=free?'':this.stock.picker(f.key)
+    const fleet=mode==='drive'?select('number','Fleet number',this.stock.list(f.key),this.stock.options(f.key).number):''
+    const vehicle=models?'':fleet?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>Artic X54</div></div>`,fleet):''
+    const stock=models?`<div class="select-stock">${models}${fleet}</div>`:''
     const ride=departure?`<div class="departure">${icon('clock')}<span>Next tram <b>${clock(departure.departure)}</b></span>
       <span>Arrival <b>${clock(departure.run.arrive[route.serviceCount-1]+departure.offset)}</b></span></div>`:''
     const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop or a point on land to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
@@ -153,7 +157,7 @@ export class Pages{
     }else{
       const old=frame==='keep'?this.page.querySelector('.scroll')?.scrollTop:0
       this.page.innerHTML=top(modes[mode],live?'On the move':'')+
-        `<div id="route-bar"></div><div class="scroll"><div class="plan">${from}${details}
+        `<div id="route-bar"></div><div class="scroll"><div class="plan">${stock}${from}${details}
         ${live?`<div class="you">${icon('pin')}<span id="here">You are here</span>${button('locate','Locate me','map')}</div>`:
           choices+toggle('real','Use Helsinki time',f.real)+env(this.s)+vehicle+ride+geography}</div></div>
         <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',begin[mode])}</footer>`
@@ -192,7 +196,8 @@ export class Pages{
     if(this.preview)return
     const f=this.form
     const def={mode:this.live?'walk':this.type,key:f.key,index:f.index,point:f.point,
-      time:this.live?this.g.clock:this.time,number:f.number}
+      time:this.live?this.g.clock:this.time}
+    if(this.type==='drive'||this.type==='ride')Object.assign(def,this.stock.options(f.key))
     if(this.live&&this.g.parked){
       const save=this.g.save()
       def.parked=save.parked
@@ -234,17 +239,19 @@ export class Pages{
       groups[id].get(key).push({...s,i})
     }
     const compartment=rows=>[...rows.values()].map(row=>{
-      const buttons=row.map(({x,facing,i})=>{
+      const buttons=row.map(({x,facing,fold,i})=>{
         const slot=x<-.7?1:x<0?2:x<.7?4:5
-        const caption=`Seat ${i+1}, ${slot===1||slot===5?'window':'aisle'}, ${facing>0?'rear':'forward'} facing`
+        const rear=g.stock==='valmet'?facing<0:facing>0
+        const caption=`Seat ${i+1}, ${slot===1||slot===5?'window':'aisle'}, ${fold?'side':rear?'rear':'forward'} facing`
         const taken=occupied(g.number,i)
-        return `<button ${taken?'disabled':''} data-seat="${i}" style="grid-column:${slot}" class="seat ${facing>0?'rev':''}" aria-label="${caption}${taken?', occupied':''}" title="${taken?'Occupied':caption}"
+        return `<button ${taken?'disabled':''} data-seat="${i}" style="grid-column:${slot}" class="seat ${rear?'rev':''}" aria-label="${caption}${taken?', occupied':''}" title="${taken?'Occupied':caption}"
           aria-pressed="${g.seat===i&&g.view==='saloon'}">${i+1}</button>`
       }).join('')
       return '<div class="row">'+buttons+'</div>'
     }).join('')
     const start=groups.map(part=>'<div class="coach">'+compartment(part)+'</div>').join('')
-    return top('Choose a seat','Artic X54 · '+g.number)+'<p class="seat-hint">Front ↑ · Scroll for all 68 seats</p>'+`<div class="scroll cabin-plan">
+    const model=g.stock==='valmet'?'Valmet MLNRV II':'Artic X54'
+    return top('Choose a seat',model+' · '+g.number)+'<p class="seat-hint">Front ↑ · Scroll for all '+seats.length+' seats</p>'+`<div class="scroll cabin-plan">
       <div class="seatplan">${button('cab','Driver’s view','cabin','text')}${start}</div></div>
       <footer>${pill('stand','Stand in the aisle','walk')}</footer>`
   }
@@ -311,7 +318,7 @@ export class Pages{
       if(n.value)this.app.adjustClock(Math.floor(this.g.clock/86400)*86400+sec(n.value))
       return
     }
-    if(n.id==='number'){f.number=Number(n.value);return}
+    if(n.id==='number'){this.stock.number(f.key,Number(n.value));return}
     if(n.id==='station'&&Number(n.value)!==-1){
       f.index=Number(n.value);f.point=null;this.picked=true
     }
@@ -323,6 +330,11 @@ export class Pages{
   act(action,node){
     if(action==='return-line'){this.preview=null;this.journey();this.focus()}
     else if(action==='swap')this.swap()
+    else if(action==='vehicle'){
+      this.stock.select(this.form.key,node.dataset.stock)
+      this.journey('keep')
+      this.page.querySelector('.car-choice[aria-pressed=true]')?.focus({preventScroll:true})
+    }
     else if(action==='launch')this.launch()
     else if(action==='locate'){const p=this.g.pose;this.map.focus(p.x,p.z,730)}
     else if(action==='now'){
@@ -344,7 +356,7 @@ export class Pages{
 function help(){
   const list=[
     ['Gamepad',[['D-pad','Navigate menus · left/right to adjust'],['A / B','Select or go back in menus'],['Menu / View','Pause or map'],['Sticks','Move and look · click to run or centre'],['RT / LT','Power and brake · rise and descend in flight'],['B','Emergency brake'],['A','Interact · cruise in flight'],['X','Doors, seats, wait or orbit'],['Y','Change camera or leave flight'],['LB / RB','Reverse and bell · take over and ride speed'],['D-pad','Up/down zoom · left instruments · right flight']]],
-    ['Tram',[['W / ↑','Power'],['S / ↓','Brake'],['F','Emergency brake'],['Space','Open or close doors'],['R','Change ends when stopped'],['B','Bell']]],
+    ['Tram',[['W / ↑','Power'],['S / ↓','Brake'],['F','Emergency brake'],['Space','Open or close doors'],['R','Change direction when stopped'],['B','Bell']]],
     ['Bird mode',[['G','Fly or return · journey stays paused'],['WASD','Fly · Shift fast · Alt slow'],['R / F','Rise or descend'],['Space','Cruise or hover'],['O','Orbit the tram or ground in view'],['V','Centre view']]],
     ['Journey',[['W A S D','Walk'],['Shift','Run'],['T','Wait for the next tram'],['E','Board, sit, stand, drive or step out'],['K','Choose a seat'],['Q','Take the controls'],['X','Change ride speed']]],
     ['View',[['Drag','Look around'],['Scroll','Zoom'],['C','Change view'],['1 – 6','Driver, seat, aisle, chase, trackside, front'],['V','Reset the camera'],['M','City map'],['H','Hide instruments'],['Esc / P','Pause or go back']]]

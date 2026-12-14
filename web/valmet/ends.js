@@ -1,0 +1,161 @@
+import { green, yellow, seal, steel, dark, pane } from './panels.js';
+import { sign, fleet } from '../tram/finishes.js';
+import * as T from 'three';
+import { batch } from '../tram/geometry.js';
+
+export function end(b, front, low) {
+  const t = front ? -1 : 1,
+    edge = front ? 4.18 : 4.33;
+  const depth = (y) => t * (4.861 - Math.max(0, y - 1.72) * (front ? 0.075 : 0.153));
+  const width = front ? 0.795 : 0.824;
+  const profile = (y) => [
+    [-1.15, y, t * edge],
+    [-width, y, depth(y)],
+    [width, y, depth(y)],
+    [1.15, y, t * edge],
+  ];
+  for (const [a, c, color] of [
+    [0.62, 0.76, 0x005339],
+    [0.76, 1.71, green],
+    [1.71, 1.762, yellow],
+    [front ? 2.798 : 3.035, 3.201, yellow],
+  ]) {
+    b.strip(color, profile(a), profile(c));
+  }
+  const top = front ? 2.798 : 3.035;
+  pane(b, (u, y) => [t * u, y, depth(y)], width * 2, 1.762, top, low, 0.039, 0.096);
+  for (const s of [-1, 1]) {
+    pane(
+      b,
+      (u, y) => {
+        const f = 0.5 - (t * s * u) / 0.62;
+        return [s * (1.15 + (width - 1.15) * f), y, t * edge + (depth(y) - t * edge) * f];
+      },
+      0.62,
+      1.762,
+      top,
+      low,
+      0.045,
+      0.086,
+    );
+  }
+  b.box(dark, 0, 0.701, t * 4.68, 1.59, 0.189, 0.52);
+  b.box(seal, 0, 0.705, t * 4.978, 1.53, 0.152, 0.104);
+  b.box(yellow, 0, 3.195, t * (edge + 0.182), 1.69, 0.105, 0.487);
+  b.strip(
+    yellow,
+    profile(3.2),
+    profile(3.2).map(([x, y, z]) => [x * 0.98, y + 0.074, z - t * 0.048]),
+  );
+  b.strip(
+    yellow,
+    profile(3.274).map(([x, y, z]) => [x * 0.98, y, z - t * 0.048]),
+    profile(3.274).map(([x, y]) => [x * 0.98, y, t * (edge - 0.042)]),
+  );
+  b.strip(
+    0xffda73,
+    [
+      [-0.156, 1.001, t * 4.866],
+      [0.156, 1.001, t * 4.866],
+    ],
+    [
+      [-0.156, 1.228, t * 4.866],
+      [0.156, 1.228, t * 4.866],
+    ],
+    'print',
+    front ? [fleet[2], fleet[1], fleet[0], fleet[3]] : fleet,
+  );
+  for (const s of [-1, 1]) {
+    if (front) {
+      b.box(steel, s * 0.532, 0.99, -4.88, 0.367, 0.242, 0.067);
+      b.box(seal, s * 0.532, 0.99, -4.921, 0.326, 0.208, 0.028);
+      b.box(0xfff8d8, s * 0.532, 0.99, -4.94, 0.286, 0.166, 0.024, 'head');
+      if (!low)
+        for (let k = -3; k <= 3; k++)
+          b.box(0xdfe6df, s * 0.532 + k * 0.036, 0.99, -4.955, 0.006, 0.159, 0.008);
+    } else {
+      b.box(seal, s * 0.736, 1.209, 4.873, 0.089, 0.42, 0.04);
+      for (const [i, color] of [0xe8ecdd, 0xd81929, 0xff9827].entries())
+        b.box(color, s * 0.736, 1.08 + i * 0.129, 4.906, 0.072, 0.118, 0.033, i === 1 ? 'tail' : 'glow');
+    }
+    if (!low) {
+      b.rod(dark, [s * 0.686, 0.625, t * 4.8], [s * 0.686, 0.135, t * 4.977], 0.013);
+      b.box(0xf7921a, s * 0.99, 1.286, t * 4.525, 0.066, 0.094, 0.086, 'glow');
+    }
+  }
+  b.box(green, 0, 0.138, t * 4.977, 1.405, 0.076, 0.087);
+  if (!front) {
+    b.box(0xff1b26, 0, 3.116, 4.663, 0.25, 0.056, 0.03, 'tail');
+    if (!low) b.rod(seal, [0, 1.78, 4.875], [0.622, 1.879, 4.858], 0.017);
+    return;
+  }
+  b.box(yellow, 0, 2.811, -4.858, 1.688, 0.084, 0.331);
+  b.box(0xb68b40, 0, 2.756, -4.849, 1.616, 0.029, 0.319);
+  b.box(seal, 0, 3.01, -4.779, 1.388, 0.317, 0.079);
+  b.strip(
+    0xffc460,
+    [
+      [0.661, 2.876, -4.821],
+      [-0.661, 2.876, -4.821],
+    ],
+    [
+      [0.661, 3.144, -4.821],
+      [-0.661, 3.144, -4.821],
+    ],
+    'print',
+    sign,
+  );
+  if (low) return;
+  b.box(dark, 0, 0.487, -4.423, 0.763, 0.243, 0.568);
+  b.rod(steel, [0, 0.494, -4.692], [0, 0.494, -4.821], 0.106, 'paint', 16);
+  b.rod(seal, [0, 0.494, -4.811], [0, 0.494, -4.869], 0.083, 'paint', 16);
+  for (const s of [-1, 1]) {
+    b.box(0x24352e, s * 0.532, 0.99, -4.866, 0.412, 0.292, 0.061);
+    b.box(steel, s * 0.532, 1.109, -4.932, 0.352, 0.021, 0.047);
+    b.box(steel, s * 0.532, 0.864, -4.932, 0.352, 0.021, 0.047);
+    b.box(0x004630, s * 0.734, 1.302, -4.864, 0.011, 0.741, 0.01);
+    b.box(steel, s * 0.728, 1.611, -4.872, 0.017, 0.017, 0.013);
+    b.box(0x126b4a, s * 0.351, 0.185, -4.975, 0.682, 0.013, 0.035);
+  }
+  b.box(0x172b22, 0, 0.801, -4.94, 1.501, 0.018, 0.137);
+  b.box(0xffdf8d, 0, 2.857, -4.997, 1.623, 0.018, 0.042);
+  // Kerb mirror and the narrow service hatch beneath the windscreen.
+  b.rod(yellow, [0.911, 2.755, -4.527], [1.32, 2.755, -4.527], 0.017);
+  b.rod(yellow, [1.32, 2.755, -4.527], [1.32, 2.492, -4.527], 0.017);
+  b.box(seal, 1.32, 2.366, -4.527, 0.164, 0.319, 0.07);
+  b.box(steel, 1.32, 2.366, -4.484, 0.141, 0.29, 0.018);
+  b.box(0x005235, -0.087, 1.68, -4.871, 0.266, 0.172, 0.028);
+  b.box(green, -0.087, 1.68, -4.889, 0.242, 0.149, 0.015);
+  b.box(seal, 0, 2.796, -4.693, 1.515, 0.054, 0.143);
+}
+
+export function blade(group, materials) {
+  const arm = new T.Group(),
+    b = batch(arm, materials);
+  arm.position.set(-0.087, 1.68, -4.921);
+  arm.rotation.order = 'XYZ';
+  arm.rotation.x = 0.075;
+  b.rod(seal, [0, 0, 0], [0, 0.768, 0], 0.017);
+  b.rod(dark, [0.032, 0, 0], [0.032, 0.658, 0], 0.009);
+  b.rod(seal, [0, 0.314, 0.026], [0, 1.064, 0.026], 0.016);
+  b.finish();
+  group.add(arm);
+  arm.name = 'Valmet wiper arm';
+  let start,
+    previous = 0,
+    parkAt;
+  const period = Math.PI / 2;
+  return (enabled, time = 0) => {
+    if (time < previous) start = undefined;
+    previous = time;
+    if (enabled) {
+      start ??= time;
+      parkAt = undefined;
+    } else if (start !== undefined) {
+      parkAt ??= start + Math.ceil((time - start) / period) * period;
+      if (time >= parkAt) start = undefined;
+    }
+    const phase = start === undefined ? 0 : (time - start) * 4;
+    arm.rotation.z = -0.87 + 0.77 * (1 - Math.cos(phase));
+  };
+}

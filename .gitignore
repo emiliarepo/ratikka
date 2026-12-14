@@ -50,3 +50,10 @@ __pycache__/
 /web/audio/score.js
 /web/ui/art.js
 /web/torni/index.js
+/web/valmet/spec.js
+/web/valmet/interior.js
+/web/valmet/camera.js
+/web/core/stock.js
+/web/view/fleet.js
+/web/valmet/kahva.js
+/web/ui/rolling.js
