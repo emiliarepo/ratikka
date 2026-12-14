@@ -1,3 +1,4 @@
+import {sparakoffSections} from '../sparakoff/spec.js'
 import {valmetSections} from '../valmet/spec.js'
 import {createExchange,x54,valmet} from './exchange.js'
 import {bodySections} from '../core/duties.js'
@@ -96,6 +97,10 @@ export function createWalkers(bundle,ground,routes,paths,layoutFor=t=>t.stock===
       if(!route)continue
       const distance=dist(route.pose(t.s),focus)
       if(distance>260**2)continue
+      if(t.stock==='sparakoff'){
+        bodies.push(body(sparakoffSections(route,t.s)[0],t.speed||0,7.3,1.66))
+        continue
+      }
       const layout=layoutFor(t),{lengths}=layout
       const parts=layout===valmet?valmetSections(route,t.s):bodySections(route,t.s,lengths,t.flip)
       const uid=t.uid??t.key

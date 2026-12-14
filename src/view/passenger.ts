@@ -1,3 +1,4 @@
+import {interiorPose as restaurantPose} from '../sparakoff/interior.js'
 import {Vector3, Quaternion, type PerspectiveCamera} from 'three'
 import {angle, mix, smooth} from '../core/route.js'
 import type {Session} from '../core/session.js'
@@ -33,6 +34,11 @@ function project(camera:PerspectiveCamera,car:CameraCar,p:Eye,door?:Door){
 
 function seatEye(g:Session,yaw:number,pitch:number,touch:boolean):Eye{
   const s=g.interior.seats[g.seat],side=Math.sign(s.x)
+  if(g.stock==='sparakoff'){
+    const p=restaurantPose(null,g.seat)!
+    const standing=restaurantPose({x:p.x,z:p.z,bearing:0,pitch:0})!
+    return {x:p.x,z:p.z,drop:standing.y-p.y,bearing:-p.yaw-yaw,pitch:p.pitch+pitch}
+  }
   const valmet=g.stock==='valmet'
   const native=valmet?interiorPose(null,g.seat):null
   const forward=s.facing===1?0:Math.PI
@@ -79,7 +85,7 @@ function seatEye(g:Session,yaw:number,pitch:number,touch:boolean):Eye{
 function platformEye(g:Session,car:CameraCar,d:Door,world:Vector3,bearing:number,pitch:number):Eye{
   const p=car.sections[d.section].group.worldToLocal(world.clone())
   const rider={x:p.x,z:p.z+g.interior.centres[d.section],bearing:bearing+d.yaw,pitch}
-  const height=g.stock==='valmet'?interiorPose({...rider,z:laneAt(d)})?.y:1.98
+  const height=g.stock==='sparakoff'?restaurantPose(rider)?.y:g.stock==='valmet'?interiorPose({...rider,z:laneAt(d)})?.y:1.98
   return {...rider,drop:(height??p.y)-p.y}
 }
 
