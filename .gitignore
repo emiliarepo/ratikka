@@ -154,3 +154,8 @@ __pycache__/
 /web/sparakoff/*.js
 /web/core/compact.js
 /web/core/restaurant.js
+
+# JavaScript emitted by the checked Node tooling build
+/scripts/local.mjs
+/scripts/vendor.mjs
+/tests/local-tooling.test.mjs

@@ -96,8 +96,8 @@ def main():
         parser.error('Refresh city inputs separately from --extras-only')
     if args.week and not args.fetch:
         parser.error('--week applies to --fetch')
-    run('node', 'scripts/vendor.mjs')
     run('npm', 'run', 'build')
+    run('node', 'scripts/vendor.mjs')
     if args.fetch:
         inputs(args)
     if not args.extras_only:
