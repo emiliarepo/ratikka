@@ -8,6 +8,7 @@ Use a working [central build](../docs/central.md), including the compiled city, 
 
 ```sh
 .venv/bin/python cinema/shoot.py
+.venv/bin/python cinema/shoot.py steeple square curve --supersample 2
 .venv/bin/python cinema/export.py
 /Applications/Blender.app/Contents/MacOS/Blender -b -t 6 --python-exit-code 1 --python cinema/macro.py -- --metal
 .venv/bin/python cinema/viiva.py
@@ -27,3 +28,17 @@ The output is `build/RATIKKA-trailer.mp4`. The untracked `.local/dev/film/` fold
 - [Score and foley](viiva.py) arrange the opening notes of the game’s title into a new piece using the [instrument studio](../score/studio.py). Motor tones, rail noise, doors, rain and bell are synthesised for the edit. The master uses two-pass loudness measurement, BT.709 video and 48 kHz stereo AAC.
 
 [City and transport credits](../docs/sources.md) and [the in-game data notice](https://ratikka.emialis.chatgpt.site/data) apply to the photographed game. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+## Architectural detail in motion
+
+`python cinema/stability.py` replays the station and cathedral at 1280 × 720.
+It advances the eye 4 mm per frame through a frozen scene and counts pixels
+with three or more large luminance changes across eight frame pairs. A
+single high-contrast edge passing a pixel is expected. Repeated reversals
+suggest unstable depth or undersampling. Run on the same renderer for both
+passes. The comparison uses the 65 mm indoor near plane and the live
+outdoor camera. It is a regression check for these two views.
+
+The second recording command above renders the two buildings and the
+Kumpulanpuro cycleway at 3840 × 2160 before downsampling to 1080p. This
+offline override leaves interactive resolution limits unchanged.

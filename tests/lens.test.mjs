@@ -33,6 +33,7 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
     assert.equal(g.view,v)
     update()
     assert.ok(eye.matrixWorld.elements.every(Number.isFinite))
+    assert.equal(eye.near,v==='front'?.4:['chase','exterior'].includes(v)?.5:.065)
   }
   lens.choose(g,'cab')
   g.train.direction=-1
@@ -59,6 +60,11 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
   const start=eye.position.clone()
   lens.inspect(1,{run:true,right:1,lift:1})
   assert.ok(Math.abs(start.distanceTo(eye.position)-44)<1e-8)
+  assert.equal(eye.near,.5)
+  const z=eye.projectionMatrix.elements[14]
+  lens.frame(eye.fov)
+  assert.equal(eye.near,.065)
+  assert.notEqual(eye.projectionMatrix.elements[14],z)
   lens.zoom(-9999)
   lens.frame(5)
   assert.equal(eye.fov,28)

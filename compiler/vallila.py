@@ -6,7 +6,7 @@ from shapely.ops import substring
 from .crossings import grade, lanes, triangles
 from .geo import Feature, Layer
 from .landings import Patch, ease
-from .layout import (TRAM, PAVE, CURB, GRASS, SETT, CYCLE, ASPHALT_CYCLE,
+from .layout import (TRAM, PAVE, CURB, GRASS, SETT, CYCLE, ASPHALT_CYCLE, ASPHALT_WALK,
                      FLOWERS, municipal)
 from .terrain import project_rail
 
@@ -186,6 +186,40 @@ def tunnel(city, rails):
     return deck
 
 
+def stream_landings(streets, deck):
+    """Keep the surveyed paths beyond the Kumpulanpuro bridge bearings."""
+    # The road inventory labels these entire polygons as bridge surfaces.
+    # Their west ends continue over dry land for another two metres. Feed
+    # that strip into the same raster as the approaches, with one guarded
+    # texel below the deck so a diagonal seam never exposes the grass base.
+    inside = deck.g.buffer(-.4)
+    for code, material in ((644858, CYCLE), (644866, ASPHALT_WALK),
+                           (644898, SETT), (644693, SETT)):
+        source = streets.by_id.get('s'+str(code))
+        if source is None or not source.g.intersects(deck.g):
+            continue
+        shape = source.g.difference(inside)
+        if not shape.is_empty:
+            yield Feature(source.id+'-landing',shape,
+                          dict(material=material,priority=17,path=True))
+
+
+def stream_lanes(area, streets, members):
+    """Continue the measured east approach across the first half metre of deck."""
+    # The named bridge polygons begin slightly inside the outline. OSM's
+    # centreline fallback there would narrow the four-metre cycle lane and
+    # insert grey triangles across both edges. Each point has one top face.
+    for code, material in ((644851, CYCLE), (644896, SETT), (644864, PAVE)):
+        source = streets.by_id.get('s'+str(code))
+        if source is None:
+            continue
+        overlap = area.intersection(source.g)
+        if overlap.area > .01:
+            yield material, source.id, overlap
+            area = area.difference(source.g)
+    yield from lanes(area, streets, members)
+
+
 def stream(city, rails):
     ways = city.ways.by_id
     poly = sh.Polygon(ways[PURO].g)
@@ -196,7 +230,7 @@ def stream(city, rails):
     axis = [*a,*u,length,*height(np.array([a,a+u*length])),0.]
     axis[-1] = float(height(np.array([a+.5*length*u]))[0]-np.mean(axis[5:7]))
     deck = span(PURO,'Kumpulanpuro',poly,axis,.61,
-                lanes(poly,city.streets,members),members,True,lambda xy:grade(axis,xy))
+                stream_lanes(poly,city.streets,members),members,True,lambda xy:grade(axis,xy))
     # Follow the bend through both banks. This inland stream is well above
     # the sea plane and must not be rasterised into the coastal water mask.
     line = sh.line_merge(sh.union_all([ways[k].g for k in ('w31114161','w31114163')]))
@@ -379,7 +413,7 @@ def prepare(city):
     # Upper paths have their own surface. The box floor below is a tram bed.
     floor = sh.Polygon(city.ways.by_id['w1256145389'].g)
     surface = Feature('w1256145389',floor,dict(material=TRAM,priority=20))
-    additions = [surface]
+    additions = [surface, *stream_landings(city.streets,models[-1])]
     if hasattr(city,'buildings'):
         models[0].p.update(parking=frontages(city,additions),
                            retaining=boundaries(city,['w1180709175']))

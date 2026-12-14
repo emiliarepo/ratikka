@@ -113,3 +113,12 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
   [Mobile measurements](memory.md#first-load-on-the-30-direction-city) cover
   the title, lines 10 and 13, a return to the menu and repeat journeys.
   Physical iPhone launch reliability remains open.
+
+## 14 December 2026 · Paving and camera movement
+
+- Reconnected both ends of the [Kumpulanpuro cycleway](vallila.md#kumpulanpuro-approaches).
+  Checked both directions over the brook in the full city.
+- Improved exterior depth precision, kept the interior near plane, and
+  replaced the station clock tower's separate masonry strips with filtered
+  joints. [Motion regression](../cinema/stability.py) covers the station and
+  cathedral. Re-recorded both shots and the cycleway with 4K sampling.

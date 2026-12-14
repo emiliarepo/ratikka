@@ -81,13 +81,15 @@ export class Lens{
     if(game.walking)this.choose(game,game.view==='walk'?'follow':'walk')
     else this.choose(game,cameras[(cameras.findIndex(mode=>mode===game.view)+1)%cameras.length])
   }
-  frame(fov:number,shift=0,shiftY=0){
+  frame(fov:number,shift=0,shiftY=0,near=.065){
+    // A cabin needs the first few centimetres for the dashboard and window.
+    // City views can spend that depth precision on distant masonry instead.
     const c=this.eye,w=innerWidth,h=innerHeight
     const vertical=clamp(fov,28,95)
-    if(this.lastFov===vertical&&this.shift===shift&&this.shiftY===shiftY&&this.w===w&&this.h===h)return
+    if(c.near===near&&this.lastFov===vertical&&this.shift===shift&&this.shiftY===shiftY&&this.w===w&&this.h===h)return
     this.lastFov=vertical
     this.shift=shift;this.shiftY=shiftY;this.w=w;this.h=h
-    c.fov=vertical;c.aspect=w/h
+    c.fov=vertical;c.aspect=w/h;c.near=near
     if(shift||shiftY)c.setViewOffset(w,h,shift*w,shiftY*h,w,h)
     else c.clearViewOffset()
     c.updateProjectionMatrix()
@@ -131,7 +133,7 @@ export class Lens{
       eye.rotation.x-=.113
       g.showAvatar=clear>.88
     }
-    this.frame(opts.fov+(third?0:this.wheel*19))
+    this.frame(opts.fov+(third?0:this.wheel*19),0,0,third?.35:.14)
   }
   train(g:Session,fleet:CameraFleet,dt:number,opts:LensSettings){
     const cam=this.eye,train=g.train,route=g.route,mode=g.view
@@ -153,7 +155,7 @@ export class Lens{
       const a=route.pose(train.s+dir*(g.stock==='sparakoff'?5.393:g.stock==='valmet'?13.44:16.79))
       cam.position.set(a.x,a.y+2.01,a.z)
       cam.rotation.set(this.pitch-.119+Math.atan(a.grade)*dir,-a.bearing+this.yaw+(rev?Math.PI:0),0,'YXZ')
-      this.frame(fov+1)
+      this.frame(fov+1,0,0,.4)
     }else{
       const following=mode==='chase'
       const side=following?0:6.7
@@ -173,7 +175,7 @@ export class Lens{
       target.set(b.x,b.y+1.41,b.z)
       cam.position.lerp(desired,this.cut||opts.reduced?1:1-Math.exp(-18*dt))
       cam.lookAt(target)
-      this.frame((following?fov-3:opts.fov-13)+(portrait?11:0))
+      this.frame((following?fov-3:opts.fov-13)+(portrait?11:0),0,0,.5)
     }
     if(!opts.reduced){
       const pulse=Math.sin(g.elapsed*11.713)*.00186*Math.min(1,Math.abs(train.speed)/7)
@@ -198,7 +200,7 @@ export class Lens{
     if(delta.lengthSq()>1)delta.normalize()
     p.x+=delta.x*pace;p.y+=delta.y*pace;p.z+=delta.z*pace
     c.position.set(p.x,p.y,p.z)
-    this.frame((p.fov||60)+this.wheel*24)
+    this.frame((p.fov||60)+this.wheel*24,0,0,.5)
   }
   update(game:CameraGame,fleet:CameraFleet,dt:number,opts:LensSettings,inputs:FlightInput,menuTime=0){
     if(this.bird||this.free||game.mode==='menu'||!(game.view==='walk'||game.standing||game.view==='saloon'))

@@ -27,3 +27,18 @@ The separate local WebGL 2 fixture used the north terrain raster, street invento
 Repeat the cab views at 13-0 chainages 3130, 3748 and 3907 m and 13-1 chainages 2650, 2040 and 1860 m. Set the camera 2.55 m above rail level looking 21 m ahead at +2 m with 54° vertical field of view. Also look from (173,28,-3405) toward (168,13,-3424) over the roof and from (350,7,-3393) toward (330,6,-3412) along the brook.
 
 The isolated render shows faceted banks at the portals. The short water ribbon blends into terrain at the sample ends and does not model the entire stream. Fixture ground uses a plain tint and omits the surrounding buildings, traffic, vegetation and production lighting. Repeat the views with the final grades, textured surfaces, tram collectors, traffic and integrated walk mask. No full-service, frame-time or deployment claim follows from these checks.
+
+## Kumpulanpuro approaches
+
+Helsinki YLRE bridge surfaces s644858, s644866, s644898 and s644693 extend
+past the w1184171057 outline. On the west bank the discrepancy reaches
+2.1 m. Keep their landward ends in the normal terrain raster and end the
+overlap 40 cm under the slab. The east side has the opposite discrepancy.
+Use s644851, s644896 and s644864 to partition the first part of the slab
+before filling in from the OSM centre lines. This preserves the width of
+the red cycleway without adding a second top surface or filling the brook.
+
+Run `python -m pytest -q tests/test_vallila.py` and inspect the shared
+11 and 13 crossing with `python qa/corridors.py 13-0 13-1 --at 3836 2143 --target 329 8 -3416 --height 19 --back 10 --fov 66 --side 2 --width 1024`.
+The city release needs both the crossing faces in `paths.rc` and the
+ground and material edges in `tiles/1_-18.rc`.

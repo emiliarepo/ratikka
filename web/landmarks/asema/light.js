@@ -23,8 +23,8 @@ export function lighting(m){
       float granite=float(vColor.r>vColor.g*1.25 && vColor.r>.157);
       // Broken courses of rose granite, with mortar fading below pixel size.
       vec2 uv=vec2((p.x+p.z)*.746,y*1.72);
-      uv.x+=floor(uv.y)*.5;
       vec2 span=max(fwidth(uv),vec2(.0001));
+      uv.x+=floor(uv.y)*.5;
       vec2 joint=abs(fract(uv+.5)-.5);
       vec2 line=1.-smoothstep(vec2(0.),span+.016,joint);
       float strength=1.-smoothstep(.09,.47,span.y);
@@ -32,8 +32,23 @@ export function lighting(m){
       float block=fleck(floor(uv));
       float portal=1.-smoothstep(10.85,11.02,abs(p.x+47.5));
       float ashlar=1.-portal*step(-2.,p.z)*step(12.73,y);
-      float tooling=(grain-.5)*.165+ashlar*((block-.5)*.133-.21*max(line.x,line.y));
+      float speck=1.-smoothstep(.012,.042,max(span.x,span.y));
+      float tooling=(grain-.5)*.165*speck+ashlar*((block-.5)*.133-.21*max(line.x,line.y));
       diffuseColor.rgb*=1.+granite*strength*tooling;
+      // The four faces of the clock tower have the same coursing. Integrate
+      // each joint over the pixel footprint, then converge on its mean tint.
+      vec2 delta=abs(p.xz-vec2(4.49,-32.02));
+      float across=min(delta.x,delta.y)-2.61;
+      vec2 repeatSize=vec2(.475,.73);
+      vec2 local=vec2(across,y-5.1095);
+      vec2 fw=max(fwidth(local),vec2(.0001));
+      if(abs(max(delta.x,delta.y)-4.22)<.001 && abs(across)<1.42 && y>5.06 && y<40.55){
+        vec2 d=abs(fract(local/repeatSize+.5)-.5)*repeatSize;
+        vec2 w=vec2(.026,.019);
+        vec2 coverage=clamp((.5*(fw+w)-d)/fw,vec2(0.),min(vec2(1.),w/fw));
+        coverage=mix(coverage,w/repeatSize,smoothstep(.48*repeatSize,repeatSize,fw));
+        diffuseColor.rgb*=1.-max(.43*coverage.x,.59*coverage.y);
+      }
       diffuseColor.rgb*=mix(.68,1.,smoothstep(3.66,5.53,y));
       // Falloff on the arch, paired figures, tower piers and copper lantern.
       float dx=abs(p.x+47.5);

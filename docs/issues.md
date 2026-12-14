@@ -20,3 +20,12 @@
 - Cold shader and geometry work may stall a frame. Measure continuous turns and crossovers as well as standing views. A hidden WebKit run and emulated mobile view cannot establish Mac fullscreen performance, device heat, iOS memory use or gamepad feel.
 - The Mac app is a local ad hoc signed build. The separate Metal studies are parked. Windows and Linux test packages have only had archive checks, with neither OS run locally. There is no installer or notarised game binary. The browser test edition is independent of the Mac client.
 - Check every source and attribution obligation before distribution. The real aerial study, private identity guide and derived marks remain local.
+
+## Footway checks away from the tram
+
+- Check the Rajasaarenpenger transition between w40801050 and w40801049
+  at (−2165, −1250). The packed surface suggests a 4 m interruption.
+- Check the Killingholmanpolku transition between w30621339 and w295558869
+  at (5002, −1283). The packed surface suggests a 4.5 m interruption.
+  Both approaches are over 750 m from the nearest tram. Confirm the
+  walkable level in a close view before changing either bridge.

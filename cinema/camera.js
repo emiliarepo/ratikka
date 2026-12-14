@@ -51,6 +51,9 @@
       shot.s=Math.max(r.first,sh.s)
       await s.prepare({mode:'drive',view:sh.view??'exterior',key:sh.key,s:shot.s,
         time:sh.hour*3600,seat:sh.seat??0,stock:sh.stock})
+      // Recording is offline. The interactive High pixel budget would cap
+      // 3840 × 2160 at about 2.8k and defeat the supersampling pass.
+      if(sh.fullRaster)s.display.setPixelRatio(1)
       for(let j=0;j<10;j++)frame(0,.01)
       return [g.stock,g.train.stop,s.gl.drawingBufferWidth,s.gl.drawingBufferHeight]
     },

@@ -90,7 +90,7 @@ export class Bird extends Flight{
     this.step(dt,input,settings.reduced)
     lens.eye.position.set(this.x,this.y,this.z)
     lens.eye.rotation.set(this.pitch,-this.yaw,0,'YXZ')
-    lens.frame(this.fov)
+    lens.frame(this.fov,0,0,.5)
     if(this.lastCruise!==this.cruise){
       this.lastCruise=this.cruise
       pressed(this.control('cruise'),this.cruise)
