@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { batch } from './batch.js';
+import { batch, type Batch, type Rect, type Vertex } from './batch.js';
 import { cab, join, lilac, pearl, rubber, slate, steel, violet } from './cab.js';
 import { finish, GLASS, SALOON, LED, STRIP, badge, pane, sign, button, plate } from './finish.js';
 import { bogie, roof } from './gear.js';
@@ -14,16 +14,19 @@ export const LENGTH = 75.2,
 export const DOORS = Object.freeze([-27.55, -12.45, -4.95, 4.95, 12.45, 27.55]);
 const white = 0xffffff,
   sides = [-1, 1];
-const cache = new Map();
+type Part = { geo: T.BufferGeometry } & ({ s: number; dir: number } | { s?: undefined; dir?: undefined });
+const cache = new Map<boolean, {parts: Part[]; refs: number}>();
+interface TrainOptions {line?: string; destination?: string; number?: number; detail?: number}
+interface TrainFrame {night?: number; leading?: boolean; doors?: number; side?: number}
 
-function build(high) {
+function build(high: boolean) {
   const body = batch(),
     { box, quad } = body,
     leaves = [];
-  function panel(buf, s) {
-    return (x, z, y, w, h, ink, kind, map, r = 0) => {
-      function band(a, b, wa, wb) {
-        const u = map && [map[0], map[1] + map[3] * (1 - b / h), map[2], (map[3] * (b - a)) / h];
+  function panel(buf: Batch, s: number) {
+    return (x: number, z: number, y: number, w: number, h: number, ink: number, kind?: number, map?: Rect, r = 0) => {
+      function band(a: number, b: number, wa: number, wb: number) {
+        const u: Rect | undefined = map && [map[0], map[1] + map[3] * (1 - b / h), map[2], (map[3] * (b - a)) / h];
         buf.quad(
           [s * x, y + a, z + s * wa],
           [s * x, y + a, z - s * wa],
@@ -139,7 +142,7 @@ function build(high) {
         face(1.592, center - tip * 0.36, 1.29, w - 0.72 * Math.abs(tip), 1.69, violet);
         face(1.594, center - tip * 0.97, 1.42, w - 1.94 * Math.abs(tip), 1.44, 0x464550);
         if (tip) {
-          const arc = (j, d) => [
+          const arc = (j: number, d: number): Vertex => [
             s * 1.592,
             2.135 + d * 0.845 * Math.sin((j * Math.PI) / 24),
             tip * (join - 0.72 + 0.65 * Math.cos((j * Math.PI) / 24)),
@@ -202,25 +205,29 @@ function build(high) {
   return [{ geo: body.build() }, ...leaves];
 }
 
-export function createTrain({ line = 'I', destination = 'Lentoasema', number = 36, detail = 1 } = {}) {
+export function createTrain({ line = 'I', destination = 'Lentoasema', number = 36, detail = 1 }: TrainOptions = {}) {
   const high = !!detail;
-  if (!cache.has(high)) cache.set(high, { parts: build(high), refs: 0 });
-  const stock = cache.get(high);
+  let stock = cache.get(high);
+  if (!stock) {
+    stock = {parts: build(high), refs: 0};
+    cache.set(high, stock);
+  }
+  const retained = stock;
   stock.refs++;
   const { material, state } = finish(line, destination, number);
   const group = new T.Group();
   group.name = 'Sm5 ' + number + ' · ' + line + ' ' + destination;
-  const leaves = [];
+  const leaves: {mesh: T.Mesh; s: number; dir: number}[] = [];
   for (const { geo, s, dir } of stock.parts) {
     const mesh = new T.Mesh(geo, material);
     mesh.receiveShadow = true;
     group.add(mesh);
-    if (s) leaves.push({ mesh, s, dir });
+    if (s && dir !== undefined) leaves.push({ mesh, s, dir });
   }
   let disposed = false;
   return {
     group,
-    update({ night = 0, leading = true, doors = 0, side = 1 } = {}) {
+    update({ night = 0, leading = true, doors = 0, side = 1 }: TrainFrame = {}) {
       state.value.set(T.MathUtils.clamp(night, 0, 1), leading ? 1 : -1);
       for (const { mesh, s, dir } of leaves) {
         const t = s === side ? T.MathUtils.clamp(doors, 0, 1) : 0;
@@ -231,10 +238,10 @@ export function createTrain({ line = 'I', destination = 'Lentoasema', number = 3
       if (disposed) return;
       disposed = true;
       group.removeFromParent();
-      material.map.dispose();
+      material.map?.dispose();
       material.dispose();
-      if (--stock.refs === 0) {
-        for (const { geo } of stock.parts) geo.dispose();
+      if (--retained.refs === 0) {
+        for (const { geo } of retained.parts) geo.dispose();
         cache.delete(high);
       }
     },

@@ -1,6 +1,7 @@
+import type { Batch, Vertex } from './batch.js';
 import { rubber, steel, slate } from './cab.js';
 
-export function bogie({ box, rod }, z, motor, high) {
+export function bogie({ box, rod }: Batch, z: number, motor: boolean, high: boolean) {
   const r = motor ? 0.43 : 0.4,
     d = motor ? 1.35 : 1.375;
   box(0, 0.52, z, 2.1, 0.38, 3.3, rubber);
@@ -20,7 +21,7 @@ export function bogie({ box, rod }, z, motor, high) {
   }
 }
 
-export function roof({ box, rod }, s, high) {
+export function roof({ box, rod }: Batch, s: number, high: boolean) {
   for (const [z, len] of [
     [26, 6.8],
     [8, 3.4],
@@ -44,7 +45,7 @@ export function roof({ box, rod }, s, high) {
   // The collector on the B half is raised. The opposite knuckle folds flat.
   const h = s > 0 ? 5.98 : 4.54,
     knee = s > 0 ? 4.99 : 4.35;
-  const elbow = [0, knee, -s * 15.05];
+  const elbow: Vertex = [0, knee, -s * 15.05];
   box(0, 4.29, -s * 16.35, 1.58, 0.066, 2.7, rubber);
   for (let d of [-1, 1]) {
     for (const z of [15.46, 17.29]) rod([d * 0.57, 4.32, -s * z], [d * 0.57, 4.395, -s * z], 0.1, 0x8e5147);
