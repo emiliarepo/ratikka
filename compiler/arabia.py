@@ -1,5 +1,6 @@
 """Directed Arabia services. Apply correct once inside rail.Alignment."""
 import numpy as np
+import shapely as sh
 from scipy.interpolate import BSpline
 from shapely import LineString, Point
 from shapely.ops import substring

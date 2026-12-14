@@ -98,8 +98,14 @@ def _land(city, model, sample, a, u, n):
 def _coping(land, model, sample, a, u, n):
     """Cover the metre lattice transition at the surveyed water boundary."""
     window = model.g.buffer(13)
-    sea = land.sea.union(window)
+    # A query can pick up linear shoreline fragments alongside polygons.
+    # A mixed collection has no Shapely boundary. Only wet areas own coping.
+    wet = land.sea.union(window)
+    sea = sh.union_all([part for part in sh.get_parts(wet)
+                        if part.geom_type in ('Polygon','MultiPolygon')])
     model.p['coping'] = []
+    if sea.is_empty:
+        return
     for line in sh.get_parts(sea.boundary.intersection(window)):
         if line.length<4:
             continue
