@@ -2,16 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {BufferAttribute,BufferGeometry,Material,Mesh,MeshBasicMaterial} from 'three'
 import {createBussikatos,replacedIds} from '../web/landmarks/bussikatos/index.js'
 import {services} from '../web/landmarks/bussikatos/signs.js'
 import {hydrate,localSurface} from '../web/core/spatial.js'
 
 const c=Math.cos(.052),s=Math.sin(.052)
-const world=(x,z)=>[x*c+z*s-200,z*c-x*s-100]
+const world=(x:number,z:number): [number,number]=>[x*c+z*s-200,z*c-x*s-100]
 
 test('Eliel keeps the restaurant and both walking lanes open',()=>{
   const terminal=createBussikatos()
-  const hit=(x,z)=>terminal.blocks(...world(x,z))
+  const hit=(x:number,z:number)=>terminal.blocks(...world(x,z))
   assert.deepEqual(replacedIds,[])
   for(const [x,z] of [[-148.61,-163.2],[-148.2,-153.45],[-148.6,-153.45],
     [-147.16,-150.2],[-151.26,-56.2],[-178.61,-79.75]])assert.ok(hit(x,z))
@@ -40,15 +41,23 @@ test('two clock faces, night signage, finite geometry and cleanup',()=>{
   const meshes=terminal.group.children
   assert.equal(meshes.length,4)
   let triangles=0,disposed=0
-  for(const {geometry,material} of meshes){
-    for(const attr of Object.values(geometry.attributes))assert.ok(attr.array.every(Number.isFinite))
+  for(const mesh of meshes){
+    assert.ok(mesh instanceof Mesh)
+    const geometry:unknown=mesh.geometry,material:unknown=mesh.material
+    assert.ok(geometry instanceof BufferGeometry && material instanceof Material)
+    for(const attr of Object.values(geometry.attributes))assert.ok(attr instanceof BufferAttribute && attr.array.every(Number.isFinite))
     if(geometry.index)assert.ok(geometry.index.array.every(i=>i<geometry.attributes.position.count))
     triangles+=(geometry.index??geometry.attributes.position).count/3
     for(const resource of [geometry,material])resource.addEventListener('dispose',()=>disposed++)
   }
   assert.ok(triangles<8000)
-  const hands=terminal.group.getObjectByName('Eliel · viisarit').geometry.attributes.position
-  const signs=terminal.group.getObjectByName('Eliel · opasteet').material
+  const clock=terminal.group.getObjectByName('Eliel · viisarit')
+  const signage=terminal.group.getObjectByName('Eliel · opasteet')
+  assert.ok(clock instanceof Mesh && clock.geometry instanceof BufferGeometry)
+  assert.ok(signage instanceof Mesh && signage.material instanceof MeshBasicMaterial)
+  const hands=clock.geometry.attributes.position
+  assert.ok(hands instanceof BufferAttribute)
+  const signs=signage.material
   const day=signs.color.r
   terminal.update({time:10800,night:1})
   assert.ok(signs.color.r>day)
@@ -61,7 +70,7 @@ test('two clock faces, night signage, finite geometry and cleanup',()=>{
 
 const tile=new URL('../web/city/tiles/-2_-2.rc',import.meta.url)
 test('central platform lies on dry walkable pavement',{skip:!existsSync(tile)},()=>{
-  const t=hydrate(JSON.parse(gunzipSync(readFileSync(tile))))
+  const t=hydrate(JSON.parse(gunzipSync(readFileSync(tile)).toString()))
   for(let z=-163;z< -100;z+=.25)for(const x of [-150,-146]){
     const p=localSurface(t,...world(x,z))
     assert.ok(!p.blocked&&p.id===10&&p.y>4&&p.y<4.3,JSON.stringify(p))

@@ -6,18 +6,44 @@ import {ilmalaSurface} from '../web/landmarks/civic/ilmalantori.js'
 import {Ground, hydrate} from '../web/core/spatial.js'
 
 const city = new URL('../web/city/', import.meta.url)
-const read = file => readFileSync(new URL(file, city))
-const rc = name => JSON.parse(gunzipSync(read(name+'.rc')))
-const paths = existsSync(new URL('paths.rc',city)) && rc('paths')
-const ready = {skip: !paths?.routes?.['10-0'] && 'Needs the complete central city'}
+const read = (file:string) => readFileSync(new URL(file, city))
+const rc = (name:string):unknown => JSON.parse(gunzipSync(read(name+'.rc')).toString())
+const paths:unknown = existsSync(new URL('paths.rc',city)) ? rc('paths') : undefined
+const ready = {skip: !(record(paths)&&record(paths.routes)&&paths.routes['10-0']) && 'Needs the complete central city'}
 
-function terrain(cells) {
-  const g = new Ground(JSON.parse(read('city.json')),paths)
+type XZ = readonly [number,number]
+type Axis = readonly [number,number,number,number,number,number,...number[]]
+function record(input:unknown):input is Record<string,unknown>{
+  return !!input && typeof input==='object' && !Array.isArray(input)
+}
+function crossing(way:string){
+  assert.ok(record(paths) && Array.isArray(paths.crossings))
+  const crossings:unknown[]=paths.crossings
+  const candidate=crossings.find(p=>record(p)&&p.way===way)
+  assert.ok(record(candidate),way)
+  return candidate
+}
+function axis(input:unknown):input is Axis{
+  return Array.isArray(input) && input.length>=6 && input.every((n:unknown)=>typeof n==='number' && Number.isFinite(n))
+}
+function routePoints(key:string): [number,number,number][]{
+  assert.ok(record(paths) && record(paths.routes))
+  const route=paths.routes[key]
+  assert.ok(record(route) && Array.isArray(route.points),key)
+  const points:unknown[]=route.points
+  return points.map(p=>{
+    assert.ok(Array.isArray(p) && typeof p[0]==='number' && typeof p[1]==='number' && typeof p[2]==='number')
+    return [p[0],p[1],p[2]]
+  })
+}
+
+function terrain(cells:readonly string[]) {
+  const g = new Ground(JSON.parse(read('city.json').toString()),paths)
   for(const key of cells) g.tiles.set(key,hydrate(rc('tiles/'+key)))
   return g
 }
 
-function walk(g,a,b,y,maxRise=.085) {
+function walk(g:Ground,a:XZ,b:XZ,y:number,maxRise=.085) {
   for(const hz of [15,60]) for(const [[x,z],[endX,endZ]] of [[a,b],[b,a]]) {
     const p = g.surface(x,z,y)
     assert.ok(!p.blocked, 'Start '+[x,z,p.kind])
@@ -34,18 +60,25 @@ function walk(g,a,b,y,maxRise=.085) {
 
 test('Upper pedestrian and cycle surfaces continue over each western crossing',ready,()=>{
   for(const way of ['w1196555233','w1103647933','w41284830','w1315510717']) {
-    const {faces} = paths.crossings.find(d=>d.way===way)
-    for(const k of [23,24]) assert.ok(faces.some(([kind,id,vertices])=>
-      kind===k && id.startsWith('s') && vertices.length>0), way+' material '+k)
+    const {faces}=crossing(way)
+    assert.ok(Array.isArray(faces),way)
+    for(const k of [23,24]) assert.ok(faces.some((face:unknown)=>{
+      if(!Array.isArray(face))return false
+      const [kind,id,vertices]:unknown[]=face
+      return kind===k && typeof id==='string' && id.startsWith('s') && Array.isArray(vertices) && vertices.length>0
+    }), way+' material '+k)
   }
 })
 
 test('Independent street and deck levels are walkable on both sides',ready,()=>{
   const g = terrain(['-17_-16','-17_-15','-14_-17','-14_-16','-13_-17','-13_-16'])
-  for(const [way,offsets] of [['w1196555233',[-19,-17,17,19]],['w1103647933',[-12,-11,10,12]]]) {
-    const [x,z,u,v,length,h] = paths.crossings.find(d=>d.way===way).axis
+  const crossings: [string,number[]][]=[['w1196555233',[-19,-17,17,19]],['w1103647933',[-12,-11,10,12]]]
+  for(const [way,offsets] of crossings) {
+    const coords=crossing(way).axis
+    assert.ok(axis(coords),way)
+    const [x,z,u,v,length,h]=coords
     for(const t of offsets) {
-      const at = s=>[x+u*s-v*t,z+v*s+u*t]
+      const at = (s:number):XZ=>[x+u*s-v*t,z+v*s+u*t]
       walk(g,at(-6),at(length+7),h)
     }
   }
@@ -62,10 +95,11 @@ test('Independent street and deck levels are walkable on both sides',ready,()=>{
 
 test('Pavements below Mannerheimintie and Paciuksenkatu keep their own markings',ready,()=>{
   const g = terrain(['-17_-16','-17_-15','-14_-17','-14_-16','-13_-17','-13_-16'])
-  for(const [[x,z],[a,b],level,lanes] of [
+  const segments: [XZ,XZ,number,[number,number][]][]=[
     [[-3161.56,-2846.36],[-3138.62,-2882.78],.5,[[-3,23],[0,24]]],
     [[-2482.54,-3069.39],[-2454.73,-3071.23],7,[[-5,23],[-2.75,8],[0,7],[2.25,8],[6.5,23]]]
-  ]) {
+  ]
+  for(const [[x,z],[a,b],level,lanes] of segments){
     const length = Math.hypot(a-x,b-z), u = (a-x)/length, v = (b-z)/length
     for(const [t,id] of lanes) for(let s=.5;s<length-.5;s+=.2) {
       const p = g.surface(x+s*u-t*v,z+s*v+t*u,level)
@@ -79,7 +113,7 @@ test('Ilmalantori keeps both directions, the connecting loop and paving on the s
   const g = terrain(['-8_-22','-8_-21'])
   for(const key of ['9-0','9-1']) {
     let count = 0
-    for(const [x,y,z] of paths.routes[key].points) {
+    for(const [x,y,z] of routePoints(key)) {
       if(x< -1490 || x> -1390 || z< -4210 || z> -4106) continue
       assert.ok(y>39.8 && y<40.7,'Rail elevation at '+[x,y,z])
       assert.ok(Math.abs(g.surface(x,z,y).y-y)<.15)
@@ -93,8 +127,8 @@ test('Ilmalantori keeps both directions, the connecting loop and paving on the s
 
 test('The Ilmala waterworks stair connects the street and yard past the retaining wall',ready,()=>{
   const g=terrain(['-8_-22','-8_-21','-9_-22'])
-  const at=(u,v)=>[-1501.768+.886302*u-.463108*v,-4106.644+.463108*u+.886302*v]
-  const points=[[61,-43.3],[56.75,-43.3],[56.75,-31.44],[53.65,-31.44],
+  const at=(u:number,v:number):XZ=>[-1501.768+.886302*u-.463108*v,-4106.644+.463108*u+.886302*v]
+  const points:XZ[]=[[61,-43.3],[56.75,-43.3],[56.75,-31.44],[53.65,-31.44],
     [53.65,-40.54],[48.3,-40.1],[44.4,-37.5],[35,-29.4]]
   for(let i=1;i<points.length;i++){
     walk(g,at(...points[i-1]),at(...points[i]),41,.21)
@@ -108,7 +142,7 @@ test('The Ilmala waterworks stair connects the street and yard past the retainin
     assert.ok(g.surface(...at(x,-108.87),40).blocked)
     assert.ok(!g.surface(...at(x,-107.55),40).blocked)
   }
-  for(const key of ['9-0','9-1'])for(const [x,y,z] of paths.routes[key].points){
+  for(const key of ['9-0','9-1'])for(const [x,y,z] of routePoints(key)){
     if(x< -1540||x> -1400||z< -4175||z> -4040)continue
     for(const [dx,dz] of [[0,0],[1.6,0],[-1.6,0],[0,1.6],[0,-1.6]]){
       const p={x:x+dx,z:z+dz,y,blocked:false}
