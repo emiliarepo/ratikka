@@ -58,6 +58,8 @@ def building_walls(blocks, city):
         # The station and mall bridge the streets. Use the same solids as
         # the hand-authored entrances and upper deck at the walking height.
         from .geo import ROOT,read
+        from .esteri import tower_footprints
+        overrides['b881427'] = outlines(tower_footprints())
         for ids in read(ROOT/'compiler/overrides/arcades.json').values():
             overrides.update((feature,[]) for feature in ids)
     from .kaisa import add_walls

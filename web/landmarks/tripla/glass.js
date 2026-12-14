@@ -40,7 +40,8 @@ export function light(materials){
       `)
     }
   }
-  return ({night=0}={})=>{
+  return (state=0)=>{
+    const night=typeof state==='number'?state:state.night??0
     dusk.value=night
     materials.lamp.emissive.setHex(0xffe6bf).multiplyScalar(.28+1.54*night)
     materials.red.emissive.setHex(0xff3048).multiplyScalar(.27+night)

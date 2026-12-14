@@ -19,13 +19,16 @@ function sample(rows,u,v){
   if(v<at(1)||v>at(13))return null
   let k=0
   while(k<11&&v>at(k+2))k++
-  if(k===0&&v<at(27))return {y:at(14),id:6,blocked:v<at(1)+.26}
+  // The western apron continues across the station square at the same
+  // grade. Keep the barrier only where the deck has a free northern edge.
+  const northEdge=u> -175&&v<at(1)+.26
+  if(k===0&&v<at(27))return {y:at(14),id:6,blocked:northEdge}
   const start=k===0?27:k+1
   const diagonal=a[start]*(1-t)+b[k+2]*t
   const row=v>diagonal?a:b
   const y=a[k+14]*(1-t)+b[k+15]*t+
     (v-diagonal)*(row[k+15]-row[k+14])/(row[k+2]-row[start])
-  return {y,id:ids[k],blocked:v>at(13)-.32||v<at(1)+.26}
+  return {y,id:ids[k],blocked:v>at(13)-.32||northEdge}
 }
 
 function deck(m,lights,rows,finish){

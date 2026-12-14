@@ -2,37 +2,61 @@ import {Batch,lerp3,paint} from '../view/mesh.js'
 
 const lower=([x,y,z],h)=>[x,y-h,z]
 
+function addStairs(m,steps,handrails){
+  for(let i=1;i<steps.length;i++){
+    const [a,b]=steps[i-1],[c,e]=steps[i]
+    const h=Math.max(a[1],b[1])+.026
+    const top=p=>[p[0],h,p[2]]
+    m.quad(top(a),top(b),top(e),top(c),0xbcb7a8)
+    m.quad(top(c),top(e),lower(e,.05),lower(c,.05),0x797875)
+    m.beam(top(c),top(e),.042,.016,0xe3dac3)
+    if(handrails)for(const [p,q] of [[a,c],[b,e]]){
+      if(i%4===1)m.beam(p,lower(p,-1),.055,.055,0x405655)
+      m.beam(lower(p,-1),lower(q,-1),.069,.069,0x465b59)
+      m.beam(lower(p,-.08),lower(q,-.08),.14,.28,0x87887f)
+    }
+  }
+}
+
 export function addKansi(root,paths){
   const material=paint()
   for(const d of paths.crossings||[]){
     if(!d.kansi)continue
     const m=new Batch()
-    for(const [a,b,base] of d.kansi){
-      const count=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/1.85)
+    for(const [a,b,base,ground] of d.kansi){
+      const count=ground?ground.length-1:Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/1.85)
       for(let i=0;i<count;i++){
         const p=lerp3(a,b,i/count),q=lerp3(a,b,(i+1)/count)
         const foot=v=>[v[0],base,v[2]]
         m.quad(p,q,foot(q),foot(p),[0xa49f93,0xaaa79c,0xa7a49b][i%3])
-        m.beam(foot(p),lower(p,d.depth),.035,.035,0x686966)
+        m.beam(foot(p),lower(p,d.depth),.047,.047,0x686966)
+        if(ground){
+          const plinth=(v,y)=>[v[0],y,v[2]]
+          const l=plinth(p,ground[i]),r=plinth(q,ground[i+1])
+          const rise=Math.min(p[1]-l[1],q[1]-r[1])-d.depth
+          if(rise>1){
+            m.beam(lower(l,-.16),lower(r,-.16),.15,.52,0x625f59)
+            m.beam(lower(l,-.43),lower(r,-.43),.17,.064,0x928e84)
+          }
+          if(rise>2.65){
+            // Recessed green ceramic bays between pale concrete ribs.
+            const ledge=lower(p,d.depth+.72),end=lower(q,d.depth+.72)
+            m.beam(ledge,end,.086,.24,i%4===0?0x506660:0x607a72)
+            m.beam(lower(l,-.45),lower(p,d.depth+.5),.18,.16,0xaca99e)
+            if(i%3===1){
+              const centre=lerp3(p,q,.5)
+              m.beam(lower(centre,d.depth+.52),lower(centre,d.depth+1.25),.11,.12,0x394742)
+              m.beam(lower(centre,d.depth+.82),lower(centre,d.depth+1.13),.17,.14,0xffe6b4)
+            }
+          }
+        }
         m.beam(lower(p,d.depth+.2),lower(q,d.depth+.2),.42,.39,0x89857a)
         m.beam(lower(p,d.depth+.53),lower(q,d.depth+.53),.08,.18,0x406367)
         if(i%3===1)m.beam(lower(p,d.depth+.34),lower(q,d.depth+.34),.47,.07,0xffefc6)
       }
     }
-    const steps=d.kansiSteps||[]
-    for(let i=1;i<steps.length;i++){
-      const [a,b]=steps[i-1],[c,e]=steps[i]
-      const h=Math.max(a[1],b[1])+.015
-      const top=p=>[p[0],h,p[2]]
-      m.quad(top(a),top(b),top(e),top(c),0xbcb7a8)
-      m.quad(top(c),top(e),lower(e,.05),lower(c,.05),0x797875)
-      m.beam(top(c),top(e),.042,.016,0xe3dac3)
-      for(const [p,q] of [[a,c],[b,e]]){
-        if(i%4===1)m.beam(p,lower(p,-1),.055,.055,0x405655)
-        m.beam(lower(p,-1),lower(q,-1),.069,.069,0x465b59)
-        m.beam(lower(p,-.08),lower(q,-.08),.14,.28,0x87887f)
-      }
-    }
+    if(d.kansiSteps)addStairs(m,d.kansiSteps,!d.kansi[0]?.[3])
+    for(const steps of d.bankSteps||[])addStairs(m,steps,true)
     for(const rim of [d.rim,...d.flanks]){
       for(let i=1;i<rim.length;i++){
         const a=rim[i-1],b=rim[i]

@@ -1,9 +1,11 @@
+import {nodeId,construction,forecourtDetails,plazaBlocks} from '../../torni/index.js'
 import * as T from 'three'
 import {atelier,noise,PI} from '../asema/atelier.js'
 import {sign} from './sign.js'
+import {west,cut,underpass,lowerBlocks} from './west.js'
 import {light} from './glass.js'
 
-export const replacedIds=['b873086','b873087','b873089','b873090','b873091',
+export const replacedIds=[nodeId,'b873086','b873087','b873089','b873090','b873091',
   'b794482','b872768','b794760','b794761','b874932']
 
 const angle=.233,cos=Math.cos(angle),sin=Math.sin(angle)
@@ -181,7 +183,11 @@ function mall(g){
   block(0,13.9,30,44,0,-26,ink,true)
   shops(g,13.9,32,44,6)
   // Lower western court and the two apartment bars.
-  for(const x of [-260.6,-175])podium(g,x,x+14.6,-141.3,-41.3,24.7,42.6,27.23)
+  podium(g,-260.6,-246,-141.3,-41.3,27.1,42.6,27.23)
+  podium(g,-175,-160.4,-141.3,-41.3,24.7,42.6,27.23)
+  west(g)
+  cut(g)
+  underpass(g)
   podium(g,-246,-175,-141.3,-71,24.7,42.6,27.23)
   podium(g,-208,-188.8,-70,-47,24.7,37.9,27.23)
   wall(-198.4,-47)
@@ -197,12 +203,14 @@ function mall(g){
   }
 }
 
-export function createTripla(){
+export function createTripla(rows){
   const group=new T.Group()
   group.name='Pasila · Böle'
   group.position.set(-700,0,-3133)
   group.rotation.y=angle
   const g=atelier(group)
+  construction(g)
+  if(rows)forecourtDetails(g,rows)
   hall(g)
   for(const [l,r,n,s] of towers.slice(0,2))podium(g,l,r,n,s,30,37,31.85)
   mall(g)
@@ -220,11 +228,13 @@ export function createTripla(){
   function dispose(){
     for(const mesh of group.children){mesh.geometry.dispose();mesh.material.dispose()}
   }
-  return {group,update,dispose,blocks}
+  return {group,update,dispose,blocks:(x,z,y=32)=>blocks(x,z,y,rows)}
 }
 
-function blocks(x,z,y=32){
+function blocks(x,z,y,rows){
   const u=(x+700)*cos-(z+3133)*sin,v=(x+700)*sin+(z+3133)*cos
+  if(rows&&plazaBlocks(u,v,y))return true
+  if(lowerBlocks(u,v,y))return true
   if(v> -14||v< -142||u< -261||u>78)return false
   if(y>=29.9&&y<55.55&&u>=-11.5&&u<=59.9&&v>=-117&&v<=-62)return true
   if(y>=(u<=-107?26.8:29.3)&&y<43.4&&u>=-143.6&&u<=-43&&v>=-136.3&&v<=-45.6)return true
@@ -236,7 +246,7 @@ function blocks(x,z,y=32){
     if(Math.abs(i)<=6&&i!==3&&Math.abs(u+93.3-i*7.7)<.32)return true
   }
   for(const [l,r,n,s,b,h] of towers){
-    const base=b===37?30:b===42.6?24.7:b
+    const base=l===-260.6?27.1:b===37?30:b===42.6?24.7:b
     if(y>=base&&y<h&&u>=l&&u<=r&&v>=n&&v<=s)return true
   }
   if(y>=30.9&&y<38)for(const [a,b] of parasols)if((u-a)**2+(v-b)**2<.34**2)return true

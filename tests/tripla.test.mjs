@@ -13,7 +13,9 @@ test('Pasila has five finite batches and no daytime state left over after dusk',
     assert.ok(geometry.index.array.every(i=>i<geometry.attributes.position.count))
     for(const resource of [geometry,material])resource.addEventListener('dispose',()=>released++)
   }
-  assert.ok(triangles<50000)
+  // The mall, western shopfront, building site and cranes share these
+  // five draws. The tower alone has its own budget in torni.test.mjs.
+  assert.ok(triangles<60000)
   const lamp=group.getObjectByName('Tripla · lamp').material
   const day=lamp.emissive.clone()
   update({night:1,dt:1/20})
@@ -34,8 +36,8 @@ test('Station occupies its deck with a clear railway below and forecourt in fron
   assert.ok(blocks(-810,-3160,32))
   assert.ok(!blocks(-770,-3174,16))
   for(const [x,z] of [[-680.636,-3139.754],[-666.256,-3135.458]])assert.ok(!blocks(x,z,31.4))
-  assert.equal(new Set(replacedIds).size,10)
-  assert.ok(!replacedIds.includes('b881427'))
+  assert.equal(new Set(replacedIds).size,11)
+  assert.ok(replacedIds.includes('b881427'))
   dispose()
 })
 
