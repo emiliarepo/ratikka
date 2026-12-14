@@ -75,6 +75,13 @@
 .prefs output{font:630 17px/1 var(--title);color:var(--jade)}
 .slide input{grid-column:span 2;width:100%;margin:3px 0;cursor:pointer}
 .guide{padding-bottom:30px}
+.releases article{padding:18px 0;border-top:1px solid var(--faint)}
+#page .releases h3{margin:0 0 3px}
+.releases time{font:500 15px var(--title);color:var(--grey)}
+.releases ul{padding-left:1.15em;font-size:15px;line-height:1.55;font-weight:500}
+.releases li{margin-top:14px;padding-left:.2em}
+.releases li::marker{color:var(--jade)}
+#page .releases:focus-visible{outline-offset:-4px}
 #page h3{margin:27px 0 12px;font-size:22px;color:var(--jade);letter-spacing:-.025em;font-weight:600}
 .guide p{margin-bottom:14px;font-size:15px}
 .guide>div{display:grid;grid-template-columns:84px 1fr;align-items:center;padding:7px 0;gap:10px;font-size:15px}

@@ -4,9 +4,16 @@
 
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
 
-**Next up.** Improve the existing tram network through [automated city checks](#automated-city-checks), [better graphics](#graphics-and-trees) and [more custom 3D models](landmarks.md#custom-3d-coverage). Start the scenery work on **eastern line 12**. Continue the [strict TypeScript rewrite](types.md#remaining-work) in small releases. [Line 15 and the metro](#expansion-after-the-current-tram-network) stay on the backlog until the current lines are in good shape.
+**Next up.** Improve the existing tram network through [automated city checks](#automated-city-checks), [better graphics](#graphics-and-trees) and [more custom 3D models](landmarks.md#custom-3d-coverage). Start the scenery work on **eastern line 12**. The [strict TypeScript migration](types.md) is complete on main. Keep new client and tooling code in strict TypeScript. [Line 15 and the metro](#expansion-after-the-current-tram-network) stay on the backlog until the current lines are in good shape.
 
 ### Automated city checks
+
+The December follow-up pairs a review of everyday buildings with targeted work on malls, libraries, churches and other local landmarks. Use the same source and geometry rules across districts. The [city plan in PR 86](https://github.com/emiliarepo/ratikka/pull/86/changes) is a design reference.
+
+- **Stock façades.** Vary window groups and ground floors by building use, age and street frontage. Test that complete openings fit inside the wall at setbacks, corners, sloped roofs and courtyards. Compare both tram directions, street views and distant views. Count lost openings as well as cut ones.
+- **Stock terrain.** Keep measured surfaces and levels ahead of inferred paving or vegetation. Include negative controls for mixed streets, courtyards, parks and the line 12 terminus.
+- **Bridge continuity.** The Laajasalo cycleway shifted sideways across an entire bridge. Check the centre, width, heading and level of each strip against both banks. Record a missing independent survey as unknown. Include the approach from each direction at 15 and 60 Hz.
+- **Flicker.** Resolve competing opaque faces in shared geometry builders and the compiled city. Check identical, partial and reversed surfaces, doors, recesses and tile boundaries. Measure rendering order sensitivity separately from edge shimmer during motion.
 
 Use repeatable checks for coverage across every playable tile. Spend manual review time on failures, representative journeys and places where a custom model makes a visible difference.
 
@@ -61,7 +68,7 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 
 The current game is [RATIKKA 1.0.0](progress.md#ratikka-100). Keep the main screen artwork and the existing Ride along flow.
 
-- **Main-screen changelog.** Add a discreet “What’s new” link near the version number. Start with 1.0.0 and show dated, player-facing changes newest first. Include only shipped changes. Opening and closing the list should preserve the selected journey and keep Continue easy to reach on a phone.
+- **Main-screen changelog.** Keep [What’s new](../CHANGELOG.md) next to the version. List only shipped changes, newest first. Preserve the selected journey and keep Continue easy to reach on a phone. Check with `.venv/bin/python qa/release_history.py`.
 - **Plan a ride from Pause.** Give the player a direct way to choose another ride without returning to the title. Reuse the [line picker](linjat.md), direction swap, boarding stop, map and next departure from Ride along. Start with the current location and time where possible. Keep Resume and City map available. Only switch journeys when the player confirms.
 
 Check on desktop and a narrow phone. For the same line, stop, direction and service time, both entry points should offer the same tram. Back or Escape should restore the paused trip with its seat, position, clock and save intact.

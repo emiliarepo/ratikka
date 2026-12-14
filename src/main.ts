@@ -22,7 +22,7 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   effects:number; contrast:boolean; hints:boolean; fps:boolean
 }
 function pageAction(a:string):a is Page {
-  return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='help'||a==='pause'||a==='map'||a==='seats'
+  return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
 const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','hints','fps','gamepad','padInvert','padSwap'] as const
 const sizes=['resolution','fov','volume','effects','music','sensitivity','padSpeed'] as const
@@ -249,6 +249,13 @@ class Player{
   }
   back(){
     const t=this.pages.type
+    if(t==='changes'){
+      const selected=this.title.selected
+      this.menu()
+      this.title.select(selected)
+      get('changes').focus({preventScroll:true})
+      return
+    }
     if(this.game.mode==='menu')return this.menu()
     if(t==='help'||t==='settings'||t==='about')return this.open('pause')
     this.play()

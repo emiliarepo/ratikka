@@ -1,5 +1,6 @@
 import {icon,button,requireNode,write} from './art.js'
 import {clock} from '../core/route.js'
+import {releases} from './releases.js'
 import type {SessionSave} from '../core/session.js'
 import type {IconName} from './art.js'
 
@@ -65,6 +66,7 @@ export class Title{
   buttons:HTMLButtonElement[]=[]
   selected=0
   constructor(private readonly app:TitlePlayer){
+    write('release-version','v'+releases[0].version)
     requireNode('foot').innerHTML=button('settings','Settings','settings','text tool')+
       button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+
       button('mute','Mute audio','speaker')+(document.fullscreenEnabled?button('full','Full screen','full'):'')

@@ -9,6 +9,7 @@ import {clock,clamp,mod} from '../core/route.js'
 import {helsinkiTime} from '../core/session.js'
 import {createMap} from '../kartta/index.js'
 import {tell} from './title.js'
+import {releases} from './releases.js'
 import type {Session,StartOptions,JourneyMode} from '../core/session.js'
 import type {DutyTable} from '../core/duties.js'
 import type {Lens,CameraCar} from '../view/lens.js'
@@ -18,7 +19,7 @@ import type {FinderStage,FinderDirection} from '../finder/model.js'
 import {checkStop,type MapMeta,type Location} from '../kartta/data.js'
 import type {CityMap,MapShow,StopSelection} from '../kartta/index.js'
 
-type Page='drive'|'ride'|'walk'|'map'|'pause'|'settings'|'seats'|'about'|'help'
+type Page='drive'|'ride'|'walk'|'map'|'pause'|'settings'|'seats'|'about'|'changes'|'help'
 type JourneyPage=JourneyMode|'map'
 type Form={mode:JourneyMode;key:string;index:number;point:Location|null;time:number;real:boolean}
 type Tab='world'|'display'|'control'|'sound'
@@ -137,7 +138,7 @@ export class Pages{
       this.journey()
     }else{
       this.page.innerHTML=type==='pause'?this.pause():type==='settings'?this.preferences():
-        type==='seats'?this.seating():type==='about'?credits():help()
+        type==='seats'?this.seating():type==='about'?credits():type==='changes'?historyPage():help()
     }
     this.focus()
     if(type==='seats'){
@@ -434,6 +435,16 @@ function help(){
     ${list.map(([name,items])=>'<h3>'+name+'</h3>'+items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('')).join('')}
     <h3>At the stop</h3><p>Bring the tram to rest within 6.5 m of the platform marker. Open the doors to let people board. Close them fully before applying power.</p>
     <p>On foot, stand on the platform and walk through an open door. Walk down the aisle and look down at a free seat to sit. Stand again to reach the active cab. If you leave your tram parked, you can board it again.</p></div>`
+}
+
+function historyPage(){
+  const calendar=new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeZone:'UTC'})
+  return top('What’s new')+`<div class="scroll releases" tabindex="0" role="region" aria-label="Release history">
+    ${releases.map(({version,date,notes})=>`<article>
+      <h3>Version ${version}</h3>
+      <time datetime="${date}">${calendar.format(new Date(date))}</time>
+      <ul>${notes.map(note=>`<li>${note}</li>`).join('')}</ul>
+    </article>`).join('')}</div>`
 }
 
 function credits(){
