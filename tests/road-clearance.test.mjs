@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {Route} from '../web/core/route.js'
 import {Session} from '../web/core/session.js'
 import {Timetable} from '../web/core/service.js'
-import {createTraffic} from '../web/traffic/index.js'
+import {createTraffic,overlaps} from '../web/traffic/index.js'
+import {createClearance} from '../web/traffic/clearance.js'
 
 const key='11-0',week='2026-12-07'
 const route=new Route(key,{length:400,first:40,last:365,
@@ -75,4 +76,85 @@ test('a visit to the title screen cannot leave a car inside the selected cab',()
   assert.ok(cars[0].x>lead.x)
   game.start(game.save())
   assert.deepEqual(sim.update({dt:0,focus}),cars)
+})
+
+test('a lazy reservation still checks the last half metre in both directions',()=>{
+  let samples=0
+  const clearance=createClearance(routes,[34],()=>{samples++;return []},overlaps)
+  for(const dir of [1,-1]){
+    const box=d=>({x:200+dir*d,y:0,z:0,tx:dir,tz:0,h:1,w:.38})
+    const before=samples
+    const protect=clearance.protect({key,s:200,speed:dir*8})
+    assert.equal(protect(box(160)),undefined)
+    assert.equal(samples,before,'distant traffic filled the sweep')
+    // At 8 m/s the last sample is 88 m ahead. Only that sample's
+    // 17 m nose reaches a rider centred 106 m away.
+    const outside=protect(box(110)),committed=protect(box(106))
+    assert.ok(outside(box(55),0),'closed approach')
+    assert.ok(!committed(box(55),0),'let a rider on the track leave')
+    assert.ok(committed(box(0),0),'protect the present tram body')
+  }
+})
+
+test('only a committed turn into the occupied approach needs extra room',()=>{
+  const tram={key,s:60},rider={x:104,y:0,z:0,tx:0,tz:1,h:1,w:.38}
+  const lane={x:105,y:0,z:-2.8,tx:-1,tz:0,h:2.4,w:.97}
+  const cyclist={p:rider,prev:rider,crossing:true}
+  const car={p:lane,prev:lane,crossing:true,turn:true}
+  const clearance=createClearance(routes,[34],()=>[],overlaps,({p,turn},d)=>
+    turn&&d>5?{...p,x:100,z:p.z+d-5,tx:0,tz:1}:{...p,x:p.x-d})
+  const room=(...actors)=>{
+    clearance.refresh(actors)
+    return clearance.room(tram)
+  }
+  const ordinary=room(cyclist)
+  assert.ok(ordinary>0&&Number.isFinite(ordinary))
+  assert.equal(room(car),Infinity)
+  assert.equal(room(cyclist,{...car,crossing:false}),ordinary)
+  assert.equal(room(cyclist,{...car,turn:false}),ordinary)
+  const bridge={...lane,y:5}
+  assert.equal(room(cyclist,{...car,p:bridge,prev:bridge}),ordinary)
+  assert.ok(room(cyclist,car)<ordinary)
+})
+
+// Two left turns on a shared street. The rider at x=104 must give way
+// to an opposing car turning across the rails at x=100. Its approach
+// clears the tram, but its turn needs the space in front of the cyclist.
+for(const hz of [15,60])test('an occupied crossing leaves room for an opposing turn at '+hz+' Hz',()=>{
+  const loop=(v,p,z)=>[{w:1,v,p,next:[[0,[p.at(-1),[p.at(-1)[0],0,z],[p[0][0],0,z],p[0]]]]}]
+  const car=loop(5,[[354,0,-2.8],[102,0,-2.8],[101,0,-2.62],[100.4,0,-2.25],
+    [100.1,0,-1.7],[100,0,-1.1],[100,0,10]],100)
+  const cycle=loop(3,[[-280,0,0],[101,0,0],[102,0,-.08],[103,0,-.45],
+    [103.6,0,-1],[103.9,0,-1.7],[104,0,-2.4],[104,0,-10]],-100)
+  const game=new Session(routes,table,ground)
+  const sim=game.roads=createTraffic({version:1,modes:{car,cycle}},ground,routes)
+  game.start({mode:'ride',key,index:0,time:95})
+  const view=()=>sim.update({dt:0,focus,limit:Infinity})
+  const previous=new Map(view().map(p=>[p.id,p]))
+  assert.equal(previous.size,2)
+  const uid=game.controlled
+  let turned=false,cleared=false
+  for(let i=0;i<45*hz&&game.train.s<130;i++){
+    game.advance(1/hz)
+    assert.equal(game.controlled,uid)
+    const tram={...game.pose,h:17,w:1.35}
+    const rows=view()
+    assert.equal(rows.length,2)
+    const boxes=rows.map(p=>{
+      const last=previous.get(p.id)
+      assert.ok(last&&Math.hypot(p.x-last.x,p.z-last.z)<=5/hz+.001,'lost or moved a road user')
+      previous.set(p.id,p)
+      const [h,w]=p.kind==='car'?[2.4,.97]:[1,.38]
+      const box={...p,tx:-Math.sin(p.yaw),tz:-Math.cos(p.yaw),h,w}
+      assert.ok(!overlaps(box,tram),'tram contact')
+      return box
+    })
+    assert.ok(!overlaps(...boxes),'road contact')
+    if(rows.find(p=>p.kind==='car').z>0)turned=true
+    if(rows.find(p=>p.kind==='cycle').z< -2.8){
+      assert.ok(turned,'cyclist cut across the opposing car')
+      cleared=true
+    }
+  }
+  assert.ok(cleared&&game.train.s>=130,'crossing stalled at '+game.train.s)
 })

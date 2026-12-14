@@ -16,19 +16,25 @@ The default game directory is `web`. The two build stages write `.local/traffic/
 
 ## Integration
 
-Load traffic.rc once through the existing fetchCity(URL) helper. Pass the parsed object, the active Ground and the dictionary of Route instances to the named export from web/traffic/index.js. Here is the per-frame split for Neighbours. Keep the existing pedestrians and waiting passengers. Remove the old tile road loop and path-based cycling when enabling the new actors.
+Load `traffic.rc` once. The stage attaches the same traffic instance to
+`Session` and `Neighbours` before starting a journey. The session advances
+the fleet and exchanges clearance with every tram. The street view reads
+interpolated positions with zero elapsed time.
 
 ```js
 const traffic = createTraffic(data, city.ground, routes)
-// On each frame, supply the player and other trams in local metres.
-const actors = traffic.update({dt, clock: game.clock, focus: eye.position, trams, limit: 32})
+game.roads = traffic
+game.start({mode: 'ride', key: '13-0', index: 0, time: 17*3600+32*60})
+// On each frame
+game.advance(dt)
+const actors = traffic.update({dt: 0, focus: eye.position, limit: Infinity})
 const cars = actors.filter(a => a.kind !== 'cycle')
 const riders = actors.filter(a => a.kind === 'cycle')
 life.update({time: game.clock, season, night, people: [...people, ...riders], cars})
 ```
 
 - dt is elapsed simulation seconds. Use zero for pause. Clock is accepted for API compatibility. Simulation advances solely by dt, without wall-clock reseeding or midnight jumps. Construct a fresh instance on city replacement.
-- focus is {x,y,z}. trams is an array of {x,y,z,tx,tz,speed} with the centre pose, a unit horizontal tangent and speed in m/s. Include off-camera trams. The default array is empty. Limit defaults to 32. The first call seeds the fleet with the supplied routes and tram poses.
+- `focus` is {x,y,z}. The session supplies {key,s,flip,speed} for the controlled tram and other services, including off-camera trams. The first call seeds the fleet around the actual starting positions. The view limit defaults to 32.
 - Output is the nearest visible actors within 215 horizontal metres, sorted by squared distance d then stable numeric id. Every actor has kind (car, bus or cycle), x, y, z, yaw in radians, speed in m/s and a braking flag after motion starts. Motor vehicles have type matching kind. Riders have pose 'cycle'. The local forward vector is (-sin(yaw), -cos(yaw)) in x,z.
 - The 10 Hz fixed-step simulation interpolates poses one tick behind. Neither culling nor tile eviction resets actors. The live surface supplies final y. Unknown, blocked or mismatched surfaces suppress a pose. Offline samples supply heights away from loaded tiles. There are no runtime network requests or renderer dependencies.
 
@@ -40,7 +46,7 @@ OSM node IDs define topology, so touching geometries alone never create turns. E
 
 This is ambient traffic. Buses follow eligible roads without a service timetable. Each direction has one representative lane chosen from directional counts, through and turn indications and bus restrictions. Widths and unmarked lanes are estimates. Construction ways, pedestrian-only links, tunnels and unsupported access are excluded. Explicit bicycle access admits shared paths. Via-node no/only turn restrictions and mode exceptions are evaluated. Via-way restrictions conservatively close entry. Reversals and turns over 135 degrees are excluded. Unmapped temporary closures, unusual conditional syntax and real traffic light phases are unresolved. Separated graph components remain separate, including gaps around Korkeasaari and the new bridges. No motor traffic is fabricated across those gaps.
 
-Vehicles check projected oriented footprints on the same level, brake for leaders, yield across conflicting approaches and check tram clearance. The tram forecast uses a straight tangent over 2.4 seconds. It cannot guarantee clearance when a tram appears inside a queue or changes course abruptly. Long-running queues can still lock at constrained junctions. The simulation does not delete or relocate blocked actors. No pedestrian collision model, steering animation, pitch or suspension is included.
+Vehicles check projected oriented footprints on the same level, brake for leaders, yield across conflicting approaches and check tram clearance. In a journey the forecast follows the tram's route and articulation. A standalone pose without a route key uses a straight tangent over 2.4 seconds. Long-running queues can still lock at constrained junctions. The simulation does not delete or relocate blocked actors. No pedestrian collision model, steering animation, pitch or suspension is included.
 
 ## Crossing control on the line 12 release
 
@@ -107,3 +113,39 @@ Build the TypeScript modules and run `node --test tests/road-clearance.test.mjs`
 The longer traffic replay for every line runs with `node sources/traffic/test.mjs web`
 after a city rebuild. Check contact frames, stopped time, disappearing actors
 and the fraction of traffic encountered along the route independently.
+
+## Line 13 at Sompasaari
+
+The six-direction city reproduced [a standstill](kiikari.md#the-1732-replay) on the default 17:32 Ride
+from Nihti. At 667.50 m the game clock advanced while the selected duty
+stayed at 63270.60 s. A cyclist on the rails was waiting for a car turning
+from way 160807826 onto 461766151. The approach lane cleared the tram's
+flank. Stopping just behind the cyclist put the tram's nose in the way of
+the car's turn.
+
+At an occupied crossing, clearance now checks the planned turn of an
+oncoming vehicle already committed to the crossing. The tram leaves space
+for the turn and follows the cyclist out. The same rule applies in Drive
+and Ride. The checks use positions and planned paths, independent of IDs,
+time of day and route names.
+
+Run `node --test tests/road-clearance.test.mjs` after building. The small
+two-turn circuit reproduces the original wait at 81.50 m without city
+files. Both road users must complete their turns in order with
+continuous positions, distinct identities and no footprint contacts.
+
+Run `node qa/road-ride.mjs web/city` for the real timetable, shared tracks,
+surface tiles and road network. At 15 and 60 Hz the test boards at Nihti
+and checks the next two stops. The reverse check starts at Kalasatama
+and crosses the same junction toward Sompasaari. Use `--full` to start
+both at their termini and run to the last passenger stop. The test checks
+the duty clock and identity, the 34 m tram envelope and its five sections,
+road-to-road contacts, motion bounds and lost road users within 85 m.
+
+On the local six-direction replay the outbound duty resumed after holds
+of at most 4.67 s at 15 Hz and 3.65 s at 60 Hz before Polariksenkatu.
+Both reverse runs reached Sompasaari. The four runs recorded 316,284
+road-user observations with no contacts, jumps or nearby losses.
+The ten-direction city seeds a different fleet and already cleared this
+crossing before the change. To keep the same half-metre sweep with more
+simultaneous trams, reservations now construct body samples on demand.
