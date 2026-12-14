@@ -89,8 +89,8 @@ export function gestures(canvas:HTMLCanvasElement,view:Viewport,changed:(active?
 
 export function controls(root:HTMLElement,step:(factor:number)=>void,fit:()=>void){
   const panel=document.createElement('div')
-  panel.style.cssText='position:absolute;bottom:14px;right:14px;display:flex;align-items:end;gap:8px;color:#102e32'
-  const style='background:#fffdf7f7;border:1px solid #163b3825;border-radius:12px;box-shadow:0 2px 6px #1435381a;'
+  panel.style.cssText='position:absolute;bottom:14px;right:14px;display:flex;align-items:end;gap:8px;color:var(--ink)'
+  const style='background:var(--map-control);border:1px solid var(--map-edge);border-radius:12px;box-shadow:0 2px 6px #1435381a;'
   const buttons=document.createElement('div')
   buttons.style.cssText=style+'display:grid;overflow:hidden'
   const actions:[string,string,()=>void][]=[
@@ -101,10 +101,10 @@ export function controls(root:HTMLElement,step:(factor:number)=>void,fit:()=>voi
   for(const [name,path,action] of actions){
     const b=document.createElement('button')
     b.style.cssText='display:grid;place-items:center;width:44px;height:44px;color:inherit;background:transparent;border:0;padding:0;cursor:pointer;'+
-      (buttons.childElementCount?'border-top:1px solid #102e321a':'')
+      (buttons.childElementCount?'border-top:1px solid var(--map-edge)':'')
     b.title=name;b.setAttribute('aria-label',name);b.type='button'
     b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'
-    b.onclick=action;b.onmouseenter=()=>b.style.background='#00705510';b.onmouseleave=()=>b.style.background='transparent'
+    b.onclick=action;b.onmouseenter=()=>b.style.background='var(--hover)';b.onmouseleave=()=>b.style.background='transparent'
     buttons.append(b)
   }
   panel.append(buttons);root.append(panel)

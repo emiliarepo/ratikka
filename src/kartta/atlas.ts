@@ -1,3 +1,4 @@
+import {mapColours} from './palette.js'
 import {record,list,finite} from '../core/rc.js'
 import {bounds,path,samples,context,type Bounds,type XY,type MapMeta,type Viewport} from './data.js'
 import {asset,file} from '../core/files.js'
@@ -39,7 +40,6 @@ export function assertAtlas(raw:unknown):asserts raw is AtlasData{
   }
 }
 
-const land='#f5f1e7', sea='#b3d9dc'
 const inside=(b:Bounds,x:number,z:number)=>x>=b[0]&&z>=b[1]&&x<=b[2]&&z<=b[3]
 
 function add(path:Path2D,points:XY[]){
@@ -85,6 +85,8 @@ function draw(c:CanvasRenderingContext2D,{groups,water,bounds,relief,platforms}:
   c.save()
   c.translate(w/2-x*k,h/2-z*k)
   c.scale(k,k)
+  const colours=mapColours()
+  const {land,sea}=colours
   const [l,t,r,b]=bounds
   c.beginPath();c.rect(l,t,r-l,b-t);c.clip()
   c.fillStyle=land;c.fillRect(l,t,r-l,b-t)
@@ -97,40 +99,40 @@ function draw(c:CanvasRenderingContext2D,{groups,water,bounds,relief,platforms}:
     else{c.fillStyle=colour;c.fill(path,'evenodd')}
   }
   function layer(key:string,...args:[string,number?]){for(const {path} of visible[key])ink(path,...args)}
-  layer('green','#d4e2c6')
+  layer('green',colours.park)
   const [west,north,east,south]=relief.bounds
   c.drawImage(relief.image,west,north,east-west,south-north)
   if(k>.11){
-    layer('street','#e5e0d3',Math.max(11,2/k))
-    layer('main','#e1daca',Math.max(17,2.7/k))
+    layer('street',colours.streetEdge,Math.max(11,2/k))
+    layer('main',colours.mainEdge,Math.max(17,2.7/k))
   }
-  if(k>.44)layer('lane','#fffdf6',3)
-  layer('rail','#d7d2c8',Math.max(4,.7/k))
-  if(k>.07)layer('street','#fffef9',Math.max(9,1.3/k))
-  layer('main','#fffefa',Math.max(14,1.9/k))
+  if(k>.44)layer('lane',colours.lane,3)
+  layer('rail',colours.rail,Math.max(4,.7/k))
+  if(k>.07)layer('street',colours.street,Math.max(9,1.3/k))
+  layer('main',colours.main,Math.max(14,1.9/k))
   if(k>.105){
     if(k>.45){
       c.save();c.translate(1,1.7)
-      layer('buildings','#ccc6b956');c.restore()
-      layer('buildings','#ccc7bb',.85)
+      layer('buildings',colours.shadow);c.restore()
+      layer('buildings',colours.outline,.85)
     }
-    layer('buildings','#dedad0')
+    layer('buildings',colours.building)
   }
   layer('water',sea)
-  ink(water,'#98c2c2',2/k)
+  ink(water,colours.quay,2/k)
   ink(water,sea)
   c.save();c.clip(water,'evenodd')
-  ink(water,'#c9e6e5',Math.min(28,9/k))
-  ink(water,'#dfefeb',Math.min(10,3/k))
+  ink(water,colours.shallow,Math.min(28,9/k))
+  ink(water,colours.rim,Math.min(10,3/k))
   c.restore()
-  layer('bridge','#d3cfc3',Math.max(7,2/k))
-  layer('bridge','#fffdf6',Math.max(5,1.3/k))
+  layer('bridge',colours.bridge,Math.max(7,2/k))
+  layer('bridge',colours.lane,Math.max(5,1.3/k))
   if(k>.7){
     for(const {points,width} of platforms){
       const path=new Path2D()
       add(path,points.map(([x,,z])=>[x,z]))
-      ink(path,'#988e7a',width+1.4/k)
-      ink(path,'#f8e1ae',width)
+      ink(path,colours.platformEdge,width+1.4/k)
+      ink(path,colours.platform,width)
     }
   }
   c.restore()
@@ -145,14 +147,15 @@ function margins(c:CanvasRenderingContext2D,{x,z,k,w,h}:Viewport,bounds:Bounds){
     if(a!==u&&(Math.max(a,u)<0||Math.min(a,u)>w))continue
     if(d!==v&&(Math.max(d,v)<0||Math.min(d,v)>h))continue
     const fade=c.createLinearGradient(a,d,u,v)
-    fade.addColorStop(0,'#efece3');fade.addColorStop(1,'#efece300')
+    const edge=mapColours().edge
+    fade.addColorStop(0,edge);fade.addColorStop(1,edge+'00')
     c.fillStyle=fade;c.fillRect(L,T,R-L,B-T)
   }
 }
 
 export function atlas(meta:MapMeta,refresh:()=>void){
   if(!bounds(meta.bounds))throw Error("Invalid city bounds")
-  let data:Prepared|null=null,backup:HTMLImageElement|null=null,cache:Frame|null=null,requested=false,closed=false
+  let data:Prepared|null=null,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false
   const buffer=document.createElement('canvas')
   function request(){
     if(requested)return
@@ -173,18 +176,19 @@ export function atlas(meta:MapMeta,refresh:()=>void){
   }
   function paint(c:CanvasRenderingContext2D,{x,z,k,w,h,dpr}:Frame,moving:boolean){
     request()
-    c.fillStyle='#efece3';c.fillRect(0,0,w,h)
+    c.fillStyle=mapColours().edge;c.fillRect(0,0,w,h)
     if(!data){
       if(backup){
         const [l,t,r,b]=meta.bounds
-        c.save();c.globalAlpha=.73;c.filter='brightness(119%) saturate(78%)'
+        c.save();c.globalAlpha=.73;c.filter=document.documentElement.dataset.theme==='dark'?'brightness(37%) saturate(72%)':'brightness(119%) saturate(78%)'
         c.drawImage(backup,w/2+(l-x)*k,h/2+(t-z)*k,(r-l)*k,(b-t)*k);c.restore()
         margins(c,{x,z,k,w,h},meta.bounds)
       }
       return
     }
     // A small bleed keeps drag frames a single blit, including pinch movement.
-    const reuse=cache&&cache.dpr===dpr&&
+    const palette=mapColours()
+    const reuse=cache&&cache.palette===palette&&cache.dpr===dpr&&
       (moving?Math.abs(Math.log(k/cache.k))<.32:cache.k===k)&&
       Math.abs(cache.x-x)+w/(2*k)<=cache.w/(2*cache.k)&&
       Math.abs(cache.z-z)+h/(2*k)<=cache.h/(2*cache.k)
@@ -194,7 +198,7 @@ export function atlas(meta:MapMeta,refresh:()=>void){
       const g=context(buffer)
       g.scale(dpr,dpr)
       draw(g,data,x,z,k,bw,bh)
-      cache={w:bw,h:bh,x,z,k,dpr}
+      cache={w:bw,h:bh,x,z,k,dpr,palette}
     }
     const a=cache.w*k/cache.k,b=cache.h*k/cache.k
     c.drawImage(buffer,(w-a)/2+(cache.x-x)*k,(h-b)/2+(cache.z-z)*k,a,b)

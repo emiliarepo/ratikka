@@ -1,3 +1,4 @@
+import {mapColours} from './palette.js'
 import type {Network,Projection,XY} from './data.js'
 import {colour} from './palette.js'
 
@@ -91,8 +92,9 @@ export function networkLayer(network:Network){
       })
       return {line,points}
     })
-    for(const {points} of projected){linePath(c,points);stroke(c,'#fffdf5',width+2.2)}
-    for(const {line,points} of projected){linePath(c,points);stroke(c,colour(line),width)}
+    const colours=mapColours()
+    for(const {points} of projected){linePath(c,points);stroke(c,colours.paper,width+2.2)}
+    for(const {line,points} of projected){linePath(c,points);stroke(c,colours.route(line),width)}
     return projected
   }
   return {lines,get,overview}
