@@ -40,6 +40,8 @@ __pycache__/
 /web/vallila/index.js
 /web/core/duties.js
 /web/core/separation.js
+/tests/diamonds.test.mjs
+/tests/layovers.test.mjs
 /web/sharing/index.js
 /web/hetki/figures.js
 /web/hetki/index.js

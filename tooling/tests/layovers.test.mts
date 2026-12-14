@@ -8,10 +8,11 @@ import {DutyTable,dutyRoutes} from '../web/core/duties.js'
 import {Session,stopPoint} from '../web/core/session.js'
 import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
 import {section} from '../web/bridges/index.js'
+import {record} from '../web/core/rc.js'
 
 const dir=fileURLToPath(new URL('../web/city/',import.meta.url))
-const paths=existsSync(dir+'paths.rc')&&readRC(dir,'paths')
-if(paths?.routes['11-0']&&paths.routes['13-1']){
+const paths=existsSync(dir+'paths.rc')?readRC(dir,'paths'):undefined
+if(record(paths)&&record(paths.routes)&&paths.routes['11-0']&&paths.routes['13-1']){
   const routes=dutyRoutes(routesFrom(paths),paths.turns)
   const table=new DutyTable(routes,readRC(dir,'timetable'),paths.turns)
 
@@ -22,7 +23,9 @@ if(paths?.routes['11-0']&&paths.routes['13-1']){
         assert.ok(run.arrive[i+1]>=run.depart[i]+leg.minimum-1e-6,run.uid+' leg '+i)
       }
       if(!run.layover)continue
-      let time=run.depart.at(-2),s=chart.legs.at(-1).start
+      const end=chart.legs.at(-1),depart=run.depart.at(-2)
+      assert.ok(end&&depart!==undefined)
+      let time=depart,s=end.start
       for(const {start,leg} of run.layover){
         assert.ok(start>=time)
         assert.ok(Math.abs(leg.start-s)<1e-6)
@@ -41,7 +44,7 @@ if(paths?.routes['11-0']&&paths.routes['13-1']){
   })
 
   for(const hz of [15,60])test('board arriving cars and ride away at '+hz+' Hz',()=>{
-    const ground=new Ground(JSON.parse(readFileSync(dir+'city.json')),paths,section)
+    const ground=new Ground(JSON.parse(readFileSync(dir+'city.json','utf8')),paths,section)
     for(const [key,route] of Object.entries(routes)){
       const index=1,p=stopPoint(route,index),k=cellKey(p.x,p.z)
       ground.tiles.set(k,hydrate(readRC(dir,'tiles/'+k)))
