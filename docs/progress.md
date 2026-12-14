@@ -169,4 +169,4 @@ The [main-screen changelog and pause-menu ride planner](roadmap.md#future-menu-i
 
 ## 14 December 2026 · Checked local build tooling
 
-Moved the local HTTP server and offline Three.js copy command to strict TypeScript. The generated Node entrypoints keep their existing paths. A city-free CLI test checks the served response and copied files, not private helpers.
+Moved the local HTTP server and offline Three.js copy command to strict TypeScript. The generated Node entrypoints keep their existing paths. A city-free CLI test checks the served response and copied files, not private helpers. Moved the coplanar-triangle audit and its fixtures to the same checked tooling build. The REDI overlap test still calls the emitted audit.

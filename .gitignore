@@ -159,3 +159,5 @@ __pycache__/
 /scripts/local.mjs
 /scripts/vendor.mjs
 /tests/local-tooling.test.mjs
+/qa/coplanar.mjs
+/tests/coplanar.test.mjs

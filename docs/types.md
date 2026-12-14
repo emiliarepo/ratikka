@@ -43,4 +43,6 @@ Use the full playable network for release checks. Reserve `--13-only` for a focu
 
 ## Node tooling
 
-Checked Node entrypoints live under `tooling/` and emit to their original `scripts/` or `tests/` paths. `npm run build` emits the tooling as well as the browser client; `npm run typecheck` checks both configurations. Keeping the generated `.mjs` commands preserves Node 20 support without a TypeScript runtime loader. After a build, `node --test tests/local-tooling.test.mjs` checks the HTTP server and Three.js vendor command without needing city data.
+Checked Node entrypoints live under `tooling/` and emit to their original `scripts/`, `qa/` or `tests/` paths. `npm run build` emits the tooling as well as the browser client; `npm run typecheck` checks both configurations. Keeping the generated `.mjs` commands preserves Node 20 support without a TypeScript runtime loader. After a build, `node --test tests/local-tooling.test.mjs` checks the HTTP server and Three.js vendor command without needing city data.
+
+The coplanar audit remains available as `qa/coplanar.mjs` after a build. Its checked source models each triangle and reported intersection explicitly. The tooling config inherits the DOM declarations required by Three.js types, although this audit runs without a browser. `node --test tests/coplanar.test.mjs tests/redi.test.mjs` checks the audit independently and through a landmark caller; the two driven REDI checks skip without the local alignment survey CSVs.
