@@ -1,17 +1,50 @@
+import type {Camera} from 'three'
+import type {StreetPerson,StreetVehicle} from '../life/index.js'
+
+interface Planar {x:number;z:number}
+interface Point extends Planar {y:number}
+interface Tram extends Point {speed?:number;doors?:number}
+interface DeckHit {y:number;blocked?:boolean}
+interface DeckGround {
+  surface(x:number,z:number,y:number):DeckHit
+  pasila?:{surface(x:number,z:number,y:number):DeckHit|null|undefined}
+}
+interface Frame {
+  dt:number;camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'>;
+  trams?:readonly Tram[];walker?:Point|null;
+  people:(StreetPerson&{d:number})[];cars:(StreetVehicle&{d:number})[]
+}
+type Pedestrian=ReturnType<ReturnType<typeof circuit>['at']> & {
+  id:number;path:ReturnType<typeof circuit>;pace:number;distance:number;speed?:number
+}
+interface DeckCar {id:number;dir:number;u:number;speed:number;active:boolean;braking?:boolean}
+interface Pasila {rows:number[][];crossings:Record<string,number[][]>}
+function record(value:unknown):value is Record<string,unknown>{
+  return !!value&&typeof value==='object'&&!Array.isArray(value)
+}
+function rows(value:unknown,width:number,min:number):value is number[][]{
+  return Array.isArray(value)&&value.length>=min&&value.every(
+    row=>Array.isArray(row)&&row.length>=width&&row.every(x=>typeof x==='number'&&Number.isFinite(x)))
+}
+function pasila(value:unknown):value is Pasila{
+  return record(value)&&rows(value.rows,11,2)&&record(value.crossings)&&
+    Object.values(value.crossings).every(value=>rows(value,1,1))
+}
+
 // Feed Neighbours' existing life batches. All measurements here are in Tripla's
 // local frame. The city owns both the slab and the separate platform ramps.
 import {Frustum,Matrix4,Sphere} from 'three'
 
 const c=Math.cos(.233),s=Math.sin(.233)
-const world=(u,v)=>({x:-700+c*u+s*v,z:-3133-s*u+c*v})
-const east=p=>(p.x+700)*c-(p.z+3133)*s
-const south=p=>(p.x+700)*s+(p.z+3133)*c
-const facing=(du,dv)=>.233+Math.atan2(-du,-dv)
-const clamp=x=>Math.min(1,Math.max(0,x))
+const world=(u:number,v:number)=>({x:-700+c*u+s*v,z:-3133-s*u+c*v})
+const east=(p:Planar)=>(p.x+700)*c-(p.z+3133)*s
+const south=(p:Planar)=>(p.x+700)*s+(p.z+3133)*c
+const facing=(du:number,dv:number)=>.233+Math.atan2(-du,-dv)
+const clamp=(x:number)=>Math.min(1,Math.max(0,x))
 
 // Closed walks. The two sides of each zebra turn onto the end of the
 // boarding island outside the rail envelope. The door leaves stay closed.
-const walks=[
+const walks:readonly (readonly [number,number,readonly (readonly [number,number])[]])[]=[
   [7,1.31,[[1,-60.6],[2,-51],[-7,-39],[-13,-34],[-12.6,-27],[-12.6,-3.65],[-5,-3.65],
     [-4,-2.65],[-11.6,-2.65],[-11.6,-25],[-6,-38],[4,-50],[4,-60.6]]],
   [9,1.45,[[42,-60.6],[40,-52],[16,-43],[8,-35],[5,-26],[-18,-23],[-53,-30],
@@ -26,14 +59,14 @@ const walks=[
     [-135,-17],[-119,-23],[-92,-29],[-72,-38],[-72,-44.3]]]
 ]
 
-function circuit(points){
+function circuit(points:readonly (readonly [number,number])[]){
   let length=0
   const legs=points.map(([u,v],i)=>{
     const [x,z]=points[(i+1)%points.length],d=Math.hypot(x-u,z-v)
     length+=d
     return {u,v,du:(x-u)/d,dv:(z-v)/d,start:length-d,end:length}
   })
-  return {length,at(distance){
+  return {length,at(distance:number){
     const leg=legs.find(l=>distance<l.end)??legs[0]
     const {u,v,du,dv,start}=leg
     return {u:u+du*(distance-start),v:v+dv*(distance-start),yaw:facing(du,dv)}
@@ -42,21 +75,22 @@ function circuit(points){
 
 // Road boundaries are columns 3/4 and 9/10. Blend through the lane
 // drops under the zebra paint. Centre narrow tapers before the last bend.
-function lane(rows,u,dir){
+function lane(rows:readonly number[][],u:number,dir:number){
   const n=u-rows[0][0],i=Math.floor(n),k=dir<0?3:9
-  const at=j=>rows[i][j]+(rows[i+1][j]-rows[i][j])*(n-i)
+  const at=(j:number)=>rows[i][j]+(rows[i+1][j]-rows[i][j])*(n-i)
   const left=at(k),width=at(k+1)-left
   const split=clamp((u+17)/12)
   const fraction=dir<0?.25+split*clamp((70-u)/10)/4:.5+split/4
   return left+width*(.5+(fraction-.5)*clamp((width-4.1)/1.4))
 }
 
-export function createVaihto(paths,ground){
-  if(!paths.pasila||!ground.pasila)return null
+export function createVaihto(paths:unknown,ground:DeckGround){
+  if(!record(paths)||!pasila(paths.pasila)||!ground.pasila)return null
+  const deckSurface=ground.pasila
   const {rows,crossings}=paths.pasila
-  const low=rows[0][0]+4,high=rows.at(-1)[0]-4
+  const low=rows[0][0]+4,high=rows[rows.length-1][0]-4
   const stripes=Object.values(crossings).map(line=>line[Math.floor(line.length/2)][0])
-  const people=[],cars=[]
+  const people:Pedestrian[]=[],cars:DeckCar[]=[]
   for(const [count,pace,points] of walks){
     const path=circuit(points)
     for(let i=0;i<count;i++){
@@ -69,17 +103,17 @@ export function createVaihto(paths,ground){
   }
 
   const frustum=new Frustum(),matrix=new Matrix4(),bubble=new Sphere()
-  function visible(u,v,y,radius){
+  function visible(u:number,v:number,y:number,radius:number){
     const {x,z}=world(u,v)
     bubble.center.set(x,y+.9,z)
     bubble.radius=radius
     return frustum.intersectsSphere(bubble)
   }
-  function roadVisible(u,dir){
+  function roadVisible(u:number,dir:number){
     const v=lane(rows,u,dir),{x,z}=world(u,v)
-    return visible(u,v,ground.pasila.surface(x,z).y,4)
+    return visible(u,v,deckSurface.surface(x,z,NaN)?.y??NaN,4)
   }
-  function step(dt,trams,walker){
+  function step(dt:number,trams:readonly Tram[],walker:Point|null|undefined){
     for(const p of people){
       const distance=(p.distance+p.pace*dt)%p.path.length
       const next=p.path.at(distance)
@@ -116,7 +150,7 @@ export function createVaihto(paths,ground){
       if(walker){
         const w=east(walker),ahead=(w-u)*dir
         if(ahead>0&&ahead<25&&w>=low&&w<=high&&Math.abs(south(walker)-lane(rows,w,dir))<1.85&&
-          Math.abs(walker.y-ground.pasila.surface(walker.x,walker.z).y)<1.5)
+          Math.abs(walker.y-(deckSurface.surface(walker.x,walker.z,NaN)?.y??NaN))<1.5)
           gap=Math.min(gap,ahead-4)
       }
       let target=7.6
@@ -129,7 +163,7 @@ export function createVaihto(paths,ground){
           const du=east(t)-x
           if(Math.abs(du)<21+Math.abs(t.speed||0)*1.5){
             target=3.5
-            if(ahead>4&&t.doors>.05)gap=Math.min(gap,ahead-6)
+            if(ahead>4&&(t.doors??0)>.05)gap=Math.min(gap,ahead-6)
           }
         }
       }
@@ -140,20 +174,20 @@ export function createVaihto(paths,ground){
     }
   }
 
-  return {update({dt,camera,trams=[],walker,people:out,cars:vehicles}){
+  return {update({dt,camera,trams=[],walker,people:out,cars:vehicles}:Frame){
     const focus=camera.position
     if((focus.x+700)**2+(focus.z+3133)**2>500**2)return
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     for(let t=dt>0&&dt<=1?dt:0;t>0;t-=1/15)step(Math.min(t,1/15),trams,walker)
-    function emit(a,u,v,yaw,car){
+    function emit(a:Pedestrian|DeckCar,u:number,v:number,yaw:number,car:boolean){
       const {x,z}=world(u,v),d=(focus.x-x)**2+(focus.z-z)**2
       if(!visible(u,v,31,car?8:4))return
-      const deck=ground.pasila.surface(x,z)
+      const deck=deckSurface.surface(x,z,NaN)
       if(!deck||deck.blocked)return
       const hit=car?deck:ground.surface(x,z,deck.y)
       if(hit.blocked||Math.abs(hit.y-deck.y)>.4)return
-      const actor={id:a.id,x,z,y:hit.y,yaw,d,speed:a.speed??a.pace}
-      if(car)vehicles.push({...actor,type:'car',braking:a.braking})
+      const actor={id:a.id,x,z,y:hit.y,yaw,d,speed:a.speed??('pace' in a?a.pace:0)}
+      if(car&&'dir' in a)vehicles.push({...actor,type:'car',braking:a.braking})
       else out.push({...actor,pose:actor.speed?'walk':'stand'})
     }
     for(const p of people)emit(p,p.u,p.v,p.yaw,false)

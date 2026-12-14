@@ -1,8 +1,20 @@
+import type {Session} from '../core/session.js'
+import type {Routes} from '../core/route.js'
+import type {Ground,Tile} from '../core/spatial.js'
+import type {StreetPerson,StreetVehicle} from '../life/index.js'
+
+type Point=Pick<T.Vector3,'x'|'y'|'z'>
+type Lamp=[number,number,number,number,number,number,number,number]
+type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
+type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
+type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'walker'|'view'|'walking'|'pace'> &
+  {showAvatar?:boolean}
+interface StreetTime {night:number;season?:string}
 import {createItavayla} from '../itavayla/index.js'
 import {kaarlenkatu} from '../linjat3/index.js'
 import {leonkatu,parkedBike} from '../leonkatu/index.js'
 import * as T from 'three'
-import {Batch,group,xyz,paint,porcelain,linePose} from './mesh.js'
+import {Batch,group,xyz,paint,porcelain,linePose,type LinePose,type Point as Vertex} from './mesh.js'
 import {crosswalks} from '../suojatie/index.js'
 import {sideRails} from '../pointwork/index.js'
 import {localSurface} from '../core/spatial.js'
@@ -16,7 +28,7 @@ const enamel=porcelain()
 const stripe=paint({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
 const lamp=paint({emissive:0xffdd9d,emissiveIntensity:0})
 
-function seat(p,m){
+function seat(p:LinePose,m:Batch){
   for(const z of [-.691,.691]){
     m.axis(p,.057,.189,z,.363,.42,.06,dark)
     m.axis(p,.047,.374,z,.543,.039,.08,trim)
@@ -27,20 +39,20 @@ function seat(p,m){
   for(let i=0;i<5;i++)m.axis(p,-.17+i*.102,.436,0,.088,.055,1.844,wood)
   for(let i=0;i<3;i++)m.axis(p,-.184-i*.019,.563+i*.116,0,.061,.101,1.844,wood)
 }
-function rack(p,m){
+function rack(p:LinePose,m:Batch){
   for(const z of [-.8,0,.8]){
     for(const dir of [-1,1])m.post(xyz(p,dir*.319,-.07,z),.028,.821,steel)
     m.beam(xyz(p,-.342,.741,z),xyz(p,.347,.741,z),.05,.05,steel)
   }
 }
-function bin(p,m){
+function bin(p:LinePose,m:Batch){
   m.post(xyz(p,0,-.08),.126,.31,trim)
   m.post(xyz(p,0,.15),.204,.63,0x334f49,.22)
   m.post(xyz(p,0,.75),.223,.048,0x889189)
   m.post(xyz(p,0,.79),.196,.131,trim)
   m.post(xyz(p,0,.922),.233,.077,0x314b48,.02)
 }
-function signal(p,m,l){
+function signal(p:LinePose,m:Batch,l:Batch){
   m.post(xyz(p,0,-.124),.067,3.051,steel)
   m.axis(p,0,2.77,0,.321,.91,.263,0x162529)
   for(let i=0;i<3;i++){
@@ -50,7 +62,7 @@ function signal(p,m,l){
   }
   m.axis(p,-.054,1.23,0,.123,.179,.124,0xf4c227)
 }
-function light(p,m,l,classic){
+function light(p:LinePose,m:Batch,l:Batch,classic:boolean){
   const h=classic?5.06:7.91
   m.post(xyz(p,0,-.18),.098,h+.19,classic?dark:rural,.046,8)
   m.post(xyz(p,0,-.09),.13,.53,dark,.124,8)
@@ -65,10 +77,10 @@ function light(p,m,l,classic){
     l.axis(p,1.035,h+.002,0,.534,.03,.254,0xe6e1d5)
   }
 }
-function stripes(p,m,size,tile){
+function stripes(p:LinePose,m:Batch,size:number,tile:Tile){
   const gap=.94,n=Math.round(size/gap)
   // Paint discrete strips in the carriageway, subdivided to lie on the grade.
-  const at=(d,k)=>{
+  const at=(d:number,k:number):Vertex|null=>{
     const a=xyz(p,d,0,k)
     const s=localSurface(tile,a[0],a[2])
     if(s.id===255||Math.abs(s.y-p.y)>.49)return null
@@ -76,21 +88,24 @@ function stripes(p,m,size,tile){
   }
   for(let i=0;i<n;++i){
     const l=(i-n*.5)*gap+.167,r=l+.46
-    const a=localSurface(tile,...[xyz(p,l)[0],xyz(p,l)[2]])
+    const edge=xyz(p,l)
+    const a=localSurface(tile,edge[0],edge[2])
     if(![7,8,11,13,18,19,22,24,25].includes(a.id))continue
     for(let k=-1.52;k<1.516;k+=.76){
-      const pts=[at(l,k),at(r,k),at(r,k+.76),at(l,k+.76)]
-      if(pts.every(Boolean))m.quad(...pts,0xe2dfd1)
+      const [a,b,c,d]=[at(l,k),at(r,k),at(r,k+.76),at(l,k+.76)]
+      if(a&&b&&c&&d)m.quad(a,b,c,d,0xe2dfd1)
     }
   }
 }
 
-export function streetScene(tile,level){
+function hasCrosswalks(tile:Tile):tile is Tile & {crosswalks:unknown}{return !!tile.crosswalks}
+
+export function streetScene(tile:Tile,level:number){
   if(level>1)return null
   const root=group('street '+tile.key)
   const props=new Batch(),lanterns=new Batch(),paint=new Batch()
-  const lamps=root.userData.lamps=[]
-  const junctions=sideRails(tile,level)
+  const lamps:Lamp[]=root.userData.lamps=[]
+  const junctions=sideRails({rails:tile.rails},level)
   if(junctions)root.add(junctions)
   for(const [type,x,y,z,yaw,size,id] of tile.props){
     if(x>81.5&&x<94.5&&z> -165&&z< -150)continue // Vuorikatu lobby and stairs
@@ -113,7 +128,7 @@ export function streetScene(tile,level){
     }
   }
   leonkatu(tile,level,root,props,paint)
-  if(tile.crosswalks)crosswalks(tile,level,paint)
+  if(hasCrosswalks(tile))crosswalks(tile,level,paint)
   kaarlenkatu(tile,level,props)
   props.add(root,pore,'street furniture',level===0)
   lanterns.add(root,lamp,'lamp heads')
@@ -122,8 +137,22 @@ export function streetScene(tile,level){
 }
 
 export class Neighbours{
+  readonly routes:Routes
+  readonly traffic?:ReturnType<typeof createTraffic>|null
+  readonly walkers:ReturnType<typeof createWalkers>
+  readonly vaihto:ReturnType<typeof createVaihto>
+  readonly life:ReturnType<typeof createLife>
+  readonly group:T.Group
+  readonly motorway:ReturnType<typeof createItavayla>
+  people:(StreetPerson&{d:number})[]=[]
+  cars:(StreetVehicle&{d:number})[]=[]
+  declare roadUsers?:RoadUser[]
+  detail=1
+  private previous=NaN
+
   // Standalone stock inspection supplies only paths and still gets stop groups.
-  constructor(city,routes,paths,traffic,walkers={version:1,loops:[]}){
+  constructor(city:{ground:Ground},routes:Routes,paths:Parameters<typeof createWalkers>[3],
+    traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]}){
     this.routes=routes
     this.traffic=traffic&&createTraffic(traffic,city.ground,routes)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
@@ -132,19 +161,17 @@ export class Neighbours{
     this.group=this.life.group
     this.motorway=createItavayla(city.ground.junatie)
     if(this.motorway)this.group.add(this.motorway.group)
-    this.people=[]
-    this.cars=[]
-    this.detail=1
   }
-  update(game,ctx,eye,fwd){
+  update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point){
     lamp.emissiveIntensity=ctx.night*2.7
     const focus=eye.position,clock=game.clock
     this.motorway?.update(clock,ctx.night,focus)
     const elapsed=clock-this.previous
     this.previous=clock
-    const trams=game.traffic.filter(t=>t.uid!==game.controlled&&t.uid!==game.displaced)
+    const trams:WalkingTram[]=game.traffic.filter(t=>t.uid!==game.controlled&&t.uid!==game.displaced)
     if(game.mode!=='walk'){
-      const {s,speed,doors,doorSide,flip,open,until}=game.train
+      const {s,speed,doors,doorSide,flip,open}=game.train
+      const until='until' in game.train?game.train.until:undefined
       trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip,open,until,player:true})
     }
     const corridors=trams.map(t=>({...this.routes[t.key].pose(t.s),key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors}))
