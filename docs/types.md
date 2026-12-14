@@ -50,3 +50,5 @@ The coplanar audit remains available as `qa/coplanar.mjs` after a build. Its che
 The standalone web resolver also compiles from strict TypeScript to `qa/waychecks/web.mjs`, which the network and headway checks still register. After building, `node --test tests/waycheck-web.test.mjs` loads a temporary standalone bundle in Node, resolves its vendored Three.js, and checks that the hook does not affect a neighboring directory.
 
 The coastcheck CLI builds to the existing `sources/coastcheck/joins.mjs` path. It still loads the caller-selected compiled web tree. Run `node --test tests/coastcheck.test.mjs` after building to exercise reciprocal walking across packed tile seams, a coverage boundary and the existing JSON output modes.
+
+The speed-report counterfactual still runs as `node sources/speeds/timing.mjs` after building. It reads the report on standard input and compares the existing game running chart without changing the speed profile or city. `node --test tests/speed-timing.test.mjs` checks both directions and the assertion that a reviewed speed profile cannot change the baseline.
