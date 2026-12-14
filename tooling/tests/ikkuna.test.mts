@@ -1,36 +1,41 @@
-import test from 'node:test'
+import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Raycaster,Vector2,Vector3} from 'three'
 import {Session} from '../web/core/session.js'
+import {DutyTable} from '../web/core/duties.js'
+import {Route} from '../web/core/route.js'
+import {FixedClock} from '../web/core/drive.js'
+import type {Stock} from '../web/core/stock.js'
 import {Lens} from '../web/view/lens.js'
-import {createTram} from '../web/tram/index.js'
-import {createValmet} from '../web/valmet/index.js'
-import {aisleCamera,cameraInCar} from '../web/view/fleet.js'
+import {aisleCamera,cameraInCar,makeCar,loadValmet} from '../web/view/fleet.js'
 import {interiorPose} from '../web/valmet/interior.js'
 
-const ctx=new Proxy({},{get:(target,key)=>target[key]??(()=>ctx)})
-globalThis.document={createElement:()=>({getContext:()=>ctx})}
+const ctx:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>ctx)})
+Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>ctx})},configurable:true})
+await loadValmet()
 globalThis.innerWidth=1200
 globalThis.innerHeight=750
-const close=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,`${a} vs ${b}`)
-const direction=c=>c.getWorldDirection(new Vector3())
+const close=(a:number,b:number,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,`${a} vs ${b}`)
+const direction=(c:PerspectiveCamera)=>c.getWorldDirection(new Vector3())
 
-function setup(t,stock){
-  const car=stock==='x54'?createTram():createValmet()
+function setup(t:TestContext,stock:Exclude<Stock,'sparakoff'>){
+  const route=new Route('test',{line:stock==='valmet'?'13':'12',length:100,first:0,last:100,
+    stops:[{s:0,side:1},{s:100,side:1}],speed:[10,10],points:[[0,0,0],[0,0,-100]]})
+  const car=makeCar(route,'high',stock==='valmet'?109:648,stock)
   t.after(()=>car.dispose())
-  car.stock=stock
-  const g=Object.assign(Object.create(Session.prototype),{
-    mode:'ride',view:'saloon',fixed:{},routes:{},stock,elapsed:0,number:stock==='valmet'?109:648,
-    train:{s:0,doors:0,speed:0,doorSide:1},seat:stock==='valmet'?6:0})
+  const g=new Session({test:route},new DutyTable({},{week:'2026-12-14',routes:{}},{}))
+  g.key='test'
+  g.mode='ride';g.view='saloon';g.stock=stock;g.number=stock==='valmet'?109:648
+  g.train.s=0;g.seat=stock==='valmet'?6:0
   for(const [i,s] of car.sections.entries())s.group.position.set(0,0,g.interior.centres[i])
   car.group.updateMatrixWorld()
-  const cam=new PerspectiveCamera(66,1.6,.065,8000),lens=new Lens(cam,{})
+  const cam=new PerspectiveCamera(66,1.6,.065,8000),lens=new Lens(cam,{surface:(x,z)=>({x,y:0,z,blocked:false,kind:'street',tile:'0_0'})})
   const step=(dt=0,reduced=false)=>lens.update(g,{player:car},dt,{reduced,touch:false,fov:66},{})
   step()
   return {car,cam,g,lens,step}
 }
 
-for(const stock of ['x54','valmet']){
+for(const stock of ['x54','valmet'] as const){
   test(stock+' • every cushion retains its anchor and facing, window rays clear the actual frame',t=>{
     const {g,car,cam,step}=setup(t,stock)
     const ray=new Raycaster()
@@ -39,16 +44,18 @@ for(const stock of ['x54','valmet']){
       step(0,true)
       assert.equal(g.seat,i)
       const dir=direction(cam)
-      close(cam.position.x,s.x+(s.fold?.055:0))
-      close(cam.position.y,s.eyeY??1.56)
-      if(s.fold)assert.ok(dir.x>.99)
+      const fold='fold' in s&&s.fold===true
+      const eyeY='eyeY' in s&&typeof s.eyeY==='number'?s.eyeY:1.56
+      close(cam.position.x,s.x+(fold?.055:0))
+      close(cam.position.y,eyeY)
+      if(fold)assert.ok(dir.x>.99)
       else assert.ok(dir.z*s.facing<0,'seat '+i)
       if(stock==='valmet'){
         const original=cam.clone()
         cameraInCar(original,car,'saloon',{yaw:0,pitch:0},false,i)
         close(original.position.distanceTo(cam.position),0)
       }
-      if(s.fold||Math.abs(s.x)<.7&&i>2)continue
+      if(fold||Math.abs(s.x)<.7&&i>2)continue
       ray.setFromCamera(new Vector2(),cam)
       ray.far=1.5
       const hits=ray.intersectObject(car.sections[s.section].group,true)
@@ -65,7 +72,7 @@ for(const stock of ['x54','valmet']){
   test(stock+' • stand and sit clear of occupied seats at 15/60 Hz and turn with the car',t=>{
     const {g,car,cam,lens,step}=setup(t,stock)
     const original=cam.position.clone(),seat=g.seat
-    const frames=[]
+    const frames:Vector3[]=[]
     for(const hz of [15,60]){
       const stride=hz/15
       g.stand()
@@ -77,10 +84,15 @@ for(const stock of ['x54','valmet']){
         car.group.position.set(21*time,0,6*time)
         step(1/hz)
         const local=car.group.worldToLocal(cam.position.clone())
-        const height=stock==='valmet'?interiorPose({...g.rider,x:local.x,z:local.z}).y:1.98
+        let height=1.98
+        if(stock==='valmet'){
+          const pose=interiorPose({x:local.x,z:local.z,bearing:g.rider?.bearing??0,pitch:g.rider?.pitch??0})
+          assert.ok(pose)
+          height=pose.y
+        }
         if(Math.abs(local.x-original.x)>.05)assert.ok(local.y>=height-.09)
         if(n<=hz/6)assert.ok(local.y>original.y&&local.y<height)
-        if(n===hz)close(local.x,g.rider.x)
+        if(n===hz){assert.ok(g.rider);close(local.x,g.rider.x)}
         if(n===hz*2)close(local.distanceTo(original),0)
         if(hz===15)frames.push(local)
         else if(n%stride===0)close(local.distanceTo(frames[n/stride-1]),0)
@@ -107,12 +119,13 @@ for(const stock of ['x54','valmet']){
     lens.choose(g,'saloon')
     step(.2)
     assert.ok(Math.abs(cam.position.z-initial.z)<.01)
-    g.fixed={}
+    g.fixed=new FixedClock()
     step()
     assert.ok(cam.position.z>8)
     g.stand()
     step(.08,true)
     const expected=cam.clone()
+    assert.ok(g.rider)
     aisleCamera(expected,car,g.rider)
     close(cam.position.distanceTo(expected.position),0)
     close(cam.quaternion.angleTo(expected.quaternion),0)
@@ -133,12 +146,14 @@ for(const stock of ['x54','valmet']){
       previous.copy(p)
     }
     assert.ok(centre)
-    close(cam.position.x,g.interior.seats.at(-1).x)
+    const last=g.interior.seats.at(-1)
+    assert.ok(last)
+    close(cam.position.x,last.x)
     assert.ok(cam.position.z>8)
   })
 }
 
-for(const [stock,number] of [['x54',654],['valmet',108]]){
+for(const [stock,number] of [['x54',654],['valmet',108]] as const){
   test(stock+' • first two windows occupied, retain the actual free cushion',t=>{
     const {g,car,cam,step}=setup(t,stock)
     g.number=number
@@ -155,21 +170,21 @@ for(const [stock,number] of [['x54',654],['valmet',108]]){
   })
   test(stock+' • both ways through each open door, including a misaligned approach',t=>{
     const {g,car,cam,lens,step}=setup(t,stock)
-    g.routes.test={sections:()=>g.interior.centres.map((z,i)=>({
-      x:0,y:0,z:stock==='valmet'?z-(i-1)*1.83:z,yaw:0,pitch:0}))}
+    g.routes.test.sections=()=>g.interior.centres.map((z,i)=>({
+      x:0,y:0,z:stock==='valmet'?z-(i-1)*1.83:z,yaw:0,pitch:0}))
     g.key='test'
     g.meters=0
     g.velocity={x:0,z:0}
     g.train.doors=1
-    for(const side of stock==='valmet'?[1]:[-1,1]){
+    for(const side of stock==='valmet'?[1] as const:[-1,1] as const){
       g.train.doorSide=side
       for(const d of g.interior.portals(g.route,g.train)){
         g.mode='ride'
         g.view='aisle'
-        g.rider=g.interior.aisle(d.z+(d.entryOffset??0),side*Math.PI/2,0,side*.99)
+        g.rider=g.interior.aisle(d.z+('entryOffset' in d&&typeof d.entryOffset==='number'?d.entryOffset:0),side*Math.PI/2,0,side*.99)
         step(0,true)
         const z=g.rider.z
-        const follow=(seconds)=>{
+        const follow=(seconds:number)=>{
           let crossed=false
           const last=cam.position.clone()
           for(let n=0;n<60*seconds;n++){

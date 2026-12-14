@@ -167,6 +167,8 @@ __pycache__/
 /web/lento/roofs.js
 /web/view/lens.js
 /web/view/passenger.js
+/tests/lens.test.mjs
+/tests/ikkuna.test.mjs
 /web/tram/body.js
 /web/tram/cab.js
 /web/tram/dashboard.js
