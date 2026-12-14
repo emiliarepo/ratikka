@@ -4,7 +4,7 @@ Drive Helsinki tram lines **1–13**, take a seat as a passenger, or explore the
 
 ## Play
 
-[Play in the browser](https://ratikka.emialis.chatgpt.site/) · [Data, credits and licences](https://ratikka.emialis.chatgpt.site/data) · [Verification](docs/web-edition.md)
+[Play in the browser](https://ratikka.emialis.chatgpt.site/) · [Changelog](CHANGELOG.md) · [Data, credits and licences](https://ratikka.emialis.chatgpt.site/data) · [Verification](docs/web-edition.md)
 
 ## Play a prepared checkout
 

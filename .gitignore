@@ -28,6 +28,9 @@ __pycache__/
 /web/ui/inspect.js
 /web/ui/glyphs.js
 /web/ui/title.js
+/web/ui/releases.js
+/scripts/changelog.mjs
+/tests/releases.test.mjs
 /web/kartta/palette.js
 /web/linjat/model.js
 /web/linjat/index.js

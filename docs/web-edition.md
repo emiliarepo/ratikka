@@ -1,5 +1,11 @@
 # Web edition
 
+## Release history
+
+For each public release, prepend a dated entry to [the game history](../src/ui/releases.ts) and update the package version and lockfile. Run `npm run changelog` to refresh [CHANGELOG.md](../CHANGELOG.md). Check `node --test tests/releases.test.mjs`, then run `.venv/bin/python qa/release_history.py` against the playable game. Keep work in progress in the [roadmap](roadmap.md). A Sites revision and a game version use separate numbers.
+
+## Package the game
+
 The public test build has its own Sites project, deployment checkout and URL. Leave all earlier projects alone. Source reviews and GitHub merges do not publish a game.
 
 Build the current checkout as described in the README. Keep the staging repository and every archive outside the source tree or under ignored local storage. Use the existing project ID in its local hosting configuration. To assemble the static edition and verify its data offer locally, run the following from the root with the ID set in `PROJECT_ID`.
