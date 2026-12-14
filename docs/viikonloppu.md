@@ -50,6 +50,24 @@ zero. Reserve an available trip with enough dwell or end duty. Do not assign
 a second car the same departure. HSL trips.txt has no block_id. Timing and
 rail continuity support the cycle without identifying actual vehicle duties.
 
+## Local West Harbour dispatch
+
+A service day counts only active routes when assigning berths. A car can
+wait at H0420 or H0285 with its doors open while the other calendar is
+inactive. At H0238 and H0239 two incoming lines share their last three
+calls and change line number at the terminus. Order the linked departures
+before entering that common section. If the order would invert, the later
+car waits at its last independent stop until the earlier one is due at the
+first shared stop. The berth still reserves 22 seconds after departure.
+Once its slot is clear, the incoming tram can finish the ride and board
+at the terminus. Depot starts keep their place in the reservation order.
+
+For example, on Saturday the 07:05 trip on 7 holds at H0821 until 07:47:54.
+The 07:14 trip on 1T reaches H0238 at 07:51. The same car leaves as 5T
+at 07:51:25. The 7 reaches the berth at 07:51:47 and leaves as 9 at 07:57.
+The extra wait at H0821 is a simulation choice. The shared approach has
+no passing track. See [service acceptance](service-acceptance.md).
+
 ## Geometry and open checks
 
 The 5T shapes span EPSG:3879 E25494841.110–25498363.129,

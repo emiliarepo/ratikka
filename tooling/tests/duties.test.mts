@@ -1,4 +1,5 @@
 import {shortPlatforms} from '../web/core/stock.js'
+import {createSharing} from '../web/sharing/index.js'
 import {Cab} from '../web/core/drive.js'
 import {Session,stopPoint} from '../web/core/session.js'
 import {cellKey,Ground,hydrate} from '../web/core/spatial.js'
@@ -8,7 +9,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Route,routesFrom,type Routes,type Point,type Pose} from '../web/core/route.js'
-import {bodySections,dutyRoutes,DutyTable} from '../web/core/duties.js'
+import {bodySections,dutyRoutes,DutyTable,type DutyRun} from '../web/core/duties.js'
 
 const day=86400
 type Position = Pick<Pose,'x'|'y'|'z'>
@@ -138,6 +139,8 @@ if(existsSync(new URL('paths.rc',dir))){
       assert.ok(!seen.has(next.uid))
       seen.add(next.uid)
       assert.equal(next.arrive[0],run.arrive.at(-1)!)
+      const clock=run.day*day+next.arrive[0]
+      if(!run.layover)assert.equal(table.current(run,clock-run.day*day),next)
       assert.equal(next.vehicle,run.vehicle)
       assert.equal(next.number,run.number)
       assert.ok(next.start>=next.arrive[0]+25)
@@ -219,6 +222,26 @@ if(existsSync(new URL('paths.rc',dir))){
     other.start(JSON.parse(JSON.stringify(g.save())))
     assert.equal(other.train.flip,run.next.flip)
   })
+  if(table.week==='2026-12-14'&&routes['5T-0'])test('Saturday H0238 boards 5T before the 07:57 service',()=>{
+    const first=table.runs['5T-0'][5].find(r=>r.id.endsWith('_0751'))
+    const second=table.runs['9-0'][5].find(r=>r.id.endsWith('_0757'))
+    assert(first&&second)
+    assert.equal(first.start,first.trip.departures[0]+25)
+    assert.equal(second.start,second.trip.departures[0])
+    assert.ok(second.arrive[0]>=first.start+22)
+    const active=new DutyTable(routes,rc('timetable'))
+    active.sharing=createSharing(rc('paths').sharing)
+    const departures: DutyRun[]=[first,second]
+    for(const hz of [15,60])for(const run of departures){
+      const game=new Session(routes,active,ground)
+      game.start({mode:'walk',key:run.key,index:0,time:5*day+run.start-8})
+      assert.equal(game.boardable()?.uid,run.vehicle)
+      assert.ok(game.board())
+      for(let i=0;i<15*hz;i++)game.advance(1/hz)
+      assert.equal(game.controlled,run.vehicle)
+      assert.ok(game.train.speed>0)
+    }
+  })
 }
 
 test('a calendar variant does not reserve a berth on its day off',()=>{
@@ -238,4 +261,26 @@ test('a calendar variant does not reserve a berth on its day off',()=>{
     assert.equal(car.doors,1)
     assert.equal(car.until,260)
   }
+})
+
+test('interlined duties enter a common terminal approach in departure order',()=>{
+  const week='2026-12-19',routes:Routes={},trips:Record<string,JourneyTimes[]>={}
+  for(const [key,codes,start] of [
+    ['7-1',['A','B','C','D','E'],1000],['9-0',['E','F'],1800],
+    ['1T-1',['G','H','C','D','E'],1150],['5T-0',['E','I'],1400]
+  ] as const){
+    const stops=codes.map((code,i)=>({code,s:20+i*100,side:1 as const}))
+    const length=stops[stops.length-1].s+20
+    routes[key]=new Route(key,{line:key.split('-')[0],first:20,last:length-20,length,stops,
+      points:Array.from({length:length+1},(_,x):Point=>[x,0,0]),speed:Array(length+1).fill(30)})
+    const times=codes.map((_,i)=>start+i*45)
+    trips[key]=[{date:week,trip_id:key,departures:times,arrivals:times}]
+  }
+  const t=new DutyTable(routes,{week,routes:trips},{'7-1':{to:'9-0',reverse:false},'1T-1':{to:'5T-0',reverse:false}})
+  const first=t.runs['1T-1'][0][0],second=t.runs['7-1'][0][0]
+  assert.equal(first.next?.start,1400)
+  assert.equal(second.next?.start,1800)
+  assert.ok(second.depart[1]>=first.arrive[2])
+  for(const i of [2,3,4])assert.ok(second.arrive[i]>=first.depart[i]+22)
+  assert.equal(t.at(1600).find(e=>e.uid===second.vehicle)?.doors,1)
 })

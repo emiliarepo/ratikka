@@ -388,7 +388,19 @@ export class Separation{
         }
         const local=e.local??(time-dt-e.offset)
         const next=advance(this.table,e,local,dt,available)
-        // Recover delay only inside a closed-door layover. Each interval
+        // Once the doors are fully open, spend only surplus dwell on
+        // recovery. Keep the closing cycle and never depart ahead of time.
+        if(held&&next.doors===1&&e.doors<1&&next.stop<next.run.arrive.length-1){
+          const i=next.stop,arrival=next.run.arrive[i]
+          const minimum=i===0?25:14
+          const spare=next.run.depart[i]-arrival-minimum
+          const saved=Math.min(spare,time-next.offset-next.local)
+          if(saved>0){
+            next.local+=saved
+            next.until-=saved
+          }
+        }
+        // Recover delay inside a closed-door layover. Each interval
         // ends at the next movement, never skip a leg or a platform call.
         if(held&&next.run.layover&&next.stop<0&&!next.speed){
           const stages=next.run.layover

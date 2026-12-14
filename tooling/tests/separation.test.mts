@@ -240,3 +240,21 @@ for(const hz of [15,60])test('late arrivals use spare dwell once and keep a full
     if(elapsed>12.5)assert.equal(e.doors,0)
   }
 })
+
+test('origin recovery respects both the boarding minimum and the timetable',()=>{
+  const table=fixture(),run=table.runs[key][0][0]
+  run.arrive[0]=run.start-60
+  for(const delay of [5,50]){
+    const time=run.arrive[0]+delay
+    const q=new Separation(table,time,[{id:run.uid,offset:0,local:run.arrive[0],speed:0}])
+    const departure=Math.max(time+25,run.start)
+    for(let i=0;i<=(departure-time+1)*15;i++){
+      const now=time+i/15
+      const car=q.at(now).find(e=>e.uid===run.uid)
+      assert(car)
+      if(now<departure)assert.equal(car.stop,0)
+      if(now>departure+.1)assert.ok(car.speed>0)
+      if(now>time+2&&now<departure-4)assert.equal(car.doors,1)
+    }
+  }
+})
