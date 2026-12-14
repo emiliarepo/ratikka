@@ -68,6 +68,14 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 
 The current game is [RATIKKA 1.0.0](progress.md#ratikka-100). Keep the main screen artwork and the existing Ride along flow.
 
+**Backlog only • 14 December.** These three changes can wait until the city work is in good shape.
+
+- **Rotating Helsinki scenes.** Give the loading screen and main menu several backgrounds each. Cycle on separate timers, faster during loading and slower on the title screen. Try a deliberately slow load and leave the title running through two rotations. Avoid immediate repeats, preserve readable progress and controls, respect reduced motion and leave a quick load quick. Pick the intervals after watching both screens.
+- **Keep the menu visible behind dialogs.** Opening Credits, Controls, Settings or What’s new should leave the title, buttons and selected journey visible in place behind the dialog where space permits. Limit interaction to the foreground. Test touch, keyboard and gamepad. Closing should restore focus without restarting the background or changing the journey.
+- **Redesign Pause.** Put frequent actions first and make it easy to resume, plan another ride, check the map or adjust settings. Use short, parallel action labels. Show bound shortcuts consistently in a separate position for every applicable option, including remapped controls. Avoid an isolated key hint in one description. Check narrow screens and long labels, and make sure touch users can find the same actions without keyboard instructions.
+
+**Release history and journey planning**
+
 - **Main-screen changelog.** Keep [What’s new](../CHANGELOG.md) next to the version. List only shipped changes, newest first. Preserve the selected journey and keep Continue easy to reach on a phone. Check with `.venv/bin/python qa/release_history.py`.
 - **Plan a ride from Pause.** Give the player a direct way to choose another ride without returning to the title. Reuse the [line picker](linjat.md), direction swap, boarding stop, map and next departure from Ride along. Start with the current location and time where possible. Keep Resume and City map available. Only switch journeys when the player confirms.
 
