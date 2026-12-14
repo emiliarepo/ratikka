@@ -14,13 +14,16 @@ interface DeskCar {
   spec?:Pick<Valmet['spec'],'doubleEnded'>
   desk?:ValmetDesk
 }
-export interface DeskStage {
-  game:Session
+export interface DeskSurfaceStage {
+  game:Pick<Session,'mode'|'view'|'paused'> & {train:Pick<Session['train'],'direction'>}
   lens:Pick<Lens,'free'>
   camera:Camera
-  display:{domElement:HTMLCanvasElement}
+  display:{domElement:Pick<HTMLCanvasElement,'title'|'clientHeight'|'removeAttribute'|'setPointerCapture'>
+    & {style:Pick<CSSStyleDeclaration,'cursor'>;getBoundingClientRect():Pick<DOMRect,'left'|'top'|'width'|'height'>}}
   fleet:{player:DeskCar|null}
 }
+export interface DeskStage extends DeskSurfaceStage {game:Session}
+type DeskPointer=Pick<PointerEvent,'pointerId'|'pointerType'|'buttons'|'button'|'preventDefault'|'timeStamp'|'clientX'|'clientY'>
 export type DeskCommand=Extract<DeskAction,'doors'|'bell'|'reverse'>
 const labels:Record<DeskAction,string>={
   power:'Hold for power · W',brake:'Hold to brake · S',emergency:'Hold for emergency brake · F',
@@ -28,7 +31,7 @@ const labels:Record<DeskAction,string>={
   lever:'Drag up for power, down to brake · W / S'
 }
 
-export function createDesk(stage:DeskStage,action:(command:DeskCommand)=>void){
+export function createDesk(stage:DeskSurfaceStage,action:(command:DeskCommand)=>void){
   type Model=ReturnType<typeof bind>
   const {game,lens,camera}=stage,canvas=stage.display.domElement
   const cache=new WeakMap<DeskSection,Model>(),caster=new Raycaster(),cursor=new Vector2()
@@ -89,12 +92,12 @@ export function createDesk(stage:DeskStage,action:(command:DeskCommand)=>void){
     if(model!==next){clear();model=next}
     return next
   }
-  function pick(e:PointerEvent,model:Model,press=false){
+  function pick(e:DeskPointer,model:Model,press=false){
     const r=canvas.getBoundingClientRect()
     caster.setFromCamera(cursor.set(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height),camera)
     return model.pick(caster.ray,press)
   }
-  function down(e:PointerEvent){
+  function down(e:DeskPointer){
     if(e.button!==0)return false
     const model=active()
     if(!model)return false
@@ -111,7 +114,7 @@ export function createDesk(stage:DeskStage,action:(command:DeskCommand)=>void){
     e.preventDefault()
     return true
   }
-  function move(e:PointerEvent){
+  function move(e:DeskPointer){
     const model=active()
     if(!model)return false
     const hold=held.get(e.pointerId)
@@ -127,7 +130,7 @@ export function createDesk(stage:DeskStage,action:(command:DeskCommand)=>void){
     }
     return true
   }
-  function up(e:PointerEvent){
+  function up(e:DeskPointer){
     if(held.delete(e.pointerId)){
       hint(null)
       canvas.style.cursor=''

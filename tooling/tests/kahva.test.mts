@@ -2,23 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { createValmet } from '../web/valmet/index.js';
-import { createDesk } from '../web/desk/index.js';
+import type { CabSound } from '../web/valmet/cab.js';
+import { createDesk, type DeskCommand, type DeskSurfaceStage } from '../web/desk/index.js';
 
 const noop = () => {};
-const ink = new Map();
+const ink = new Map<string,unknown>();
 const context = new Proxy(
   {
-    fillText(text) {
-      ink.set(text, this.fillStyle);
+    fillText(text:string) {
+      ink.set(text, Reflect.get(this,'fillStyle'));
     },
   },
-  { get: (obj, key) => obj[key] ?? noop },
+  { get: (obj:Record<PropertyKey,unknown>, key) => obj[key] ?? noop },
 );
-globalThis.document = { createElement: () => ({ getContext: () => context }) };
+Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>context})},configurable:true});
 
 function fixture() {
-  const sounds = [],
-    actions = [];
+  const sounds:Parameters<NonNullable<CabSound>>[] = [],
+    actions:DeskCommand[] = [];
   const car = createValmet({ onCabSound: (...args) => sounds.push(args) });
   const camera = new T.PerspectiveCamera(66, 1.6, 0.07, 8000);
   car.group.position.set(182, 6, -430);
@@ -27,19 +28,27 @@ function fixture() {
   car.cabView(camera);
   camera.updateMatrixWorld();
   const canvas = {
-    style: {},
+    title: '',
+    style: {cursor:''},
     clientHeight: 900,
     removeAttribute: noop,
     setPointerCapture: noop,
     getBoundingClientRect: () => ({ width: 1440, height: 900, left: 30, top: 21 }),
   };
-  const game = { mode: 'drive', view: 'cab', train: { direction: -1 } };
+  const game:DeskSurfaceStage['game'] = { mode: 'drive', view: 'cab', paused:false, train: { direction: -1 } };
   const desk = createDesk(
-    { game, camera, lens: {}, display: { domElement: canvas }, fleet: { player: car } },
+    { game, camera, lens: {free:null}, display: { domElement: canvas }, fleet: { player: car } },
     (a) => actions.push(a),
   );
-  const part = (key) => car.desk.parts.find((p) => p.action === key);
-  function event(key, pointerId = 1) {
+  const cabDesk=car.desk;
+  assert.ok(cabDesk);
+  const part = (key:typeof cabDesk.parts[number]['action']) => {
+    assert.ok(cabDesk);
+    const hit=cabDesk.parts.find(p=>p.action===key);
+    assert.ok(hit);
+    return hit;
+  };
+  function event(key:Parameters<typeof part>[0], pointerId = 1) {
     const v = key === 'lever' ? new T.Vector3(0, 0.168, 0) : new T.Vector3(0, 0, 0.018);
     part(key).mesh.localToWorld(v).project(camera);
     assert.ok(Math.abs(v.x) < 1 && Math.abs(v.y) < 1);
@@ -47,6 +56,7 @@ function fixture() {
       pointerId,
       pointerType: pointerId === 1 ? 'mouse' : 'touch',
       button: 0,
+      buttons: 1,
       preventDefault: noop,
       timeStamp: 50,
       clientX: 30 + (v.x + 1) * 720,
@@ -58,12 +68,12 @@ function fixture() {
     desk.sample(axes);
     return axes;
   }
-  return { game, car, desk, camera, part, event, sample, sounds, actions };
+  return { game, car, desk, camera, part, event, sample, sounds, actions, cabDesk };
 }
 
 test('single cab on a turned and graded A section, held axes and release on pause', () => {
   const { game, car, desk, part, event, sample, actions, sounds } = fixture();
-  for (const name of ['doors', 'bell', 'reverse', 'wiper']) {
+  for (const name of ['doors', 'bell', 'reverse', 'wiper'] as const) {
     const e = event(name, 2);
     assert.equal(desk.down(e), true);
     sample();
@@ -97,9 +107,14 @@ test('single cab on a turned and graded A section, held axes and release on paus
 
 test('effective effort, displayed side, interlock, reverse, sound edges and cached instruments', () => {
   const { car, part, sounds, camera } = fixture();
-  const map = car.group.getObjectByName('print').material.map;
+  const print=car.group.getObjectByName('print');
+  assert.ok(print instanceof T.Mesh);
+  const material:unknown=print.material;
+  assert.ok(material instanceof T.MeshBasicMaterial || material instanceof T.MeshLambertMaterial);
+  const map=material.map;
+  assert.ok(map);
   const before = camera.position.clone();
-  const state = {
+  const state:Parameters<typeof car.update>[0] = {
     traction: 0.5,
     direction: -1,
     speed: -3,
@@ -136,13 +151,14 @@ test('effective effort, displayed side, interlock, reverse, sound edges and cach
 });
 
 test('15 and 60 Hz manual, automatic and parking strokes agree', () => {
-  function run(hz) {
-    const { car, part } = fixture();
+  function run(hz:number) {
+    const { car, part, cabDesk } = fixture();
     const arm = car.group.getObjectByName('Valmet wiper arm');
-    const trace = [];
+    assert.ok(arm);
+    const trace:number[][] = [];
     for (let i = 0; i <= hz * 5; i++) {
       const time = i / hz;
-      if ([1, 2, 3].includes(time)) car.desk.press(part('wiper'));
+      if ([1, 2, 3].includes(time)) cabDesk.press(part('wiper'));
       car.update({ time, weather: time < 2 ? 'rain' : 'clear', traction: time / 5 });
       if (i % (hz / 15) === 0) trace.push([arm.rotation.z, part('lever').mesh.rotation.x]);
     }
@@ -154,5 +170,5 @@ test('15 and 60 Hz manual, automatic and parking strokes agree', () => {
   assert.ok(trace[10][0] > 0);
   assert.equal(trace[0][0], trace[28][0]);
   assert.ok(trace[40][0] > 0);
-  assert.equal(trace[0][0], trace.at(-1)[0]);
+  assert.equal(trace[0][0], trace[trace.length-1][0]);
 });
