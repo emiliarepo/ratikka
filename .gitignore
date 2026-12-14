@@ -255,6 +255,9 @@ __pycache__/
 /web/landmarks/tripla/sign.js
 /web/landmarks/tripla/west.js
 /tests/tripla-geometry.test.mjs
+/tests/street.test.mjs
+/tests/leonkatu.test.mjs
+/tests/matkustajat.test.mjs
 /web/landmarks/kiasma/*.js
 /web/landmarks/skyline/footprints.js
 /web/landmarks/skyline/index.js
