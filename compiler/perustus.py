@@ -85,6 +85,11 @@ def elevation(h, points):
         return
     u,v = p.T - [i,k]
     a,b,c,d = np.rint(np.array([h[k,i],h[k,i+1],h[k+1,i],h[k+1,i+1]])*100)
+    return triangle_height(a,b,c,d,u,v)
+
+
+def triangle_height(a,b,c,d,u,v):
+    """Height along the client's NE–SW diagonal; input and output share units."""
     return np.where(u+v<=1,a+(b-a)*u+(c-a)*v,d+(c-d)*(1-u)+(b-d)*(1-v))
 
 

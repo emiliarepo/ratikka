@@ -24,6 +24,8 @@
 | Koirasaarentie 49, b878675 | 19_0 | 3694.48, 43.88 | 1.15 | About 8 m from the nearest rail alignment. Check the sloping corner behind the trees. |
 | Kultaveneenkatu 2, b877864 | 20_0 | 3846.56, 39.31 | 4.53 | Check the actual supporting level. The nearer building obscures this probe from the track. |
 
+The [sparse green-edge probe](perustus.md#public-line-12-spot-check) adds Isosaarentie 8 (b880510): 78 cm to ground at a meadow-facing wall. The packed record does not pass the simple-floor check. Inspect in-game before changing its support.
+
 Test the entire load-bearing wall along each terrain triangle boundary, including neighbouring tiles. Flag gaps over 5 cm for review. Require continuous support on repaired edges and preserve intentional passages and entrances.
 
 **Diagonal slices on template houses.** Check for [malformed shells](leikkaus.md) separately from window grids, cladding or [roof finishes](roof.md) changing across a triangle edge. Test the same plain wall triangulated both ways. Its courses, window positions and finish should agree along the shared diagonal. Compare projected coverage against the intended footprint, preserving courtyards, sloping roofs and setbacks. Check near and distant representations. Record the actual failing building IDs when reproduced.

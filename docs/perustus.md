@@ -14,13 +14,49 @@ Leave gaps above 1.65 m, burial beyond 3.6 m, measured exterior changes above 65
 
 ## Reproduction
 
-Run from the project root using the existing municipal and OSM inventories. The five-line extent uses the etela source set. Choose the line list matching the packed city.
+Run from the project root. The audit reads packed tile coordinates from the
+city manifest; it does not need the compiler source cache or a matching
+`RATIKKA_LINES` setting.
 
-    python -m pytest -q tests/test_perustus.py tests/test_facades.py
-    RATIKKA_LINES=12,13,11 python qa/perustus.py web/city --limit 5
-    RATIKKA_LINES=12,13,11,2,3 python qa/perustus.py web/city --limit 5
+    python -m pytest -q tests/test_perustus.py tests/test_facades.py tests/test_perustus_audit.py
+    python qa/perustus.py web/city --limit 5
+    python qa/perustus.py edition/city --tile 19_0 --tile 20_0 --tile 29_-4 --tile 30_-4 --green --limit 4
 
-The report groups both directions of each line and lists the stable ID, address, extremum in centimetres, local x and z, and approximate track distance in metres. The default radius is 80 m. The crossfall probe measures the absolute height change one metre outward. The step probe measures the absolute second difference along that offset at one-metre intervals. Burial uses the window datum. Gaps use the lowest packed edge of each panel. Rows include shared walls, ramps and buildings with several levels. These are review candidates, not a count of visible faults. Incomplete probes at missing tiles are counted separately.
+For a sparse run, supply `city.json`, `paths.rc`, the selected building tiles
+under `tiles/` and their available neighbours from the same packed edition.
+Repeat `--tile` to choose building owner cells; their neighbours are used for
+probes but are not scanned for buildings. Missing neighbours make affected
+walls incomplete rather than assigning a height. The summary compares both
+height copies at each available east/west or north/south border touching a
+selected cell. It does not imply that pavement, walls or decks meet at those
+borders.
+
+The report groups both directions of each line and lists the stable ID,
+address, extremum in centimetres, local x and z, approximate track distance,
+building owner tile, and material one metre outward. Radius defaults to
+80 m. `--green` keeps probes facing meadow, tree, shrub or garden material;
+this is a nearby-surface filter, not a mapped park boundary. Crossfall
+measures absolute height change one metre outward. Step measures the
+absolute second difference along that offset at one-metre intervals.
+Burial uses the window datum. Gaps use the lowest packed edge of each
+panel. All four metrics are relative to **ground**, not a bridge deck,
+retaining wall, platform or other supporting surface. Known custom shells
+are excluded; remaining rows can still include shared walls, ramps or
+several floor levels. Review openings, upper surfaces and both directions
+before treating a row as a repair target.
+
+### Public line 12 spot check
+
+Four selected cells and their available neighbours from the public 14 December
+edition reproduced the known shrub-edge differences at Kultaveneenkatu 2
+and Koirasaarentie 43/49. The run audited 63 buildings, counted five incomplete
+and found no height differences across nine available shared ground edges.
+A meadow-facing probe at Isosaarentie 8 (`b880510`, owner `29_-4`, local
+`5747.00, -734.48`) measured 78 cm above ground. That record and
+Koirasaarentie 43 do not satisfy the existing simple-surveyed-floor check,
+so neither is a candidate for blanket plinth insertion. These results have
+not been validated from rendered views. The manifest SHA-256 for the
+spot check is `3ee20f59e2ee05b462fd08c7dcfeb76daad397e951bb0c4078034056f2e9553e`.
 
 ## Local checks and budget
 
