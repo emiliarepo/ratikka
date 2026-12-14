@@ -1,0 +1,32 @@
+{
+  "northSha256": {
+    "osm/features.jsonl": "4c73bfb8dee37650ed2b30a6abda07d8c868b70f7970e26864666b60c85b7639",
+    "helsinki/normalized/buildings.geojson": "655f216bd79b86f0758ae43b301e1976493d23fbd99bb4a577616fb9c348a533",
+    "helsinki/normalized/buildings_lod2.npz": "47fc5fa66f2a7cb87ba3eed1ef5987319461730eb41b0333fa434ac5db406772",
+    "helsinki/normalized/streets.geojson": "4026571b8ddf6caef40017bc1582edc804f44b084ba8873552a608122b3347b1"
+  },
+  "architecturalPlansSha256": "22d399d4f88140c4f6ac58b4d183d85d892cf9174b6a89e1c701cf3eca44771c",
+  "orthophotoReview": {
+    "wms": "https://kartta.hel.fi/ws/geoserver/avoindata/wms",
+    "layer": "avoindata:Ortoilmakuva_2026_5cm",
+    "credit": "© Helsingin kaupunki, kaupunkimittauspalvelut",
+    "tileMetres": 192,
+    "pixels": 1024,
+    "sha256": {
+      "7_-14": "20476859178b90b5830f2c61accb31127d8917eb2144e7d1df3c2d36e05ffc0d",
+      "7_-15": "ca7f57f2a42d6114de00d5b3547d99accee2c3275f525ba6f4a7ae4d02fd7578",
+      "7_-16": "aaedce37a51a2a12d87f78f3cf19a7366fa15b11fb30b551d36595cb2e942ce0",
+      "7_-17": "2d8d6b462e74f5e4ebd2bcfe67f654c2c25d69b056c8cb7b0c8cece25d3f3dac",
+      "8_-12": "d5669359487f7cd16778b967fd4019f7821a4f74c73377ff057531e6a995eaa4",
+      "8_-13": "0c5b94c0f4d74e82c7e2d8e372d3f81dd28ac723273f8d2fc58f64991dfaf2c3",
+      "8_-14": "a9219f7aa64f262b7f74020fbe1c250981d0766eac0dbff2a7d011df87fd15a4",
+      "8_-15": "c0025687213b001e7f2556763a2c5ad3dabcb48870f860bf3da3bf879e68b190",
+      "8_-16": "2bc4c0367a97e6ad12a6a1c4b1b3d5f64b7f767373a722486ce4d42cb8c7d1d2",
+      "8_-17": "591337998b7a20eae04a44e3a46605806ff5a82918c58ea3d6b8951fdcc19150",
+      "9_-12": "d38835b5e7952b2ced37707d9dca268ea07ad1d96ba369138b67902543483dba",
+      "9_-13": "98f9b5c3d812d6f93383ff024f8ff816d1617586a58273d16a55c018d7367395",
+      "9_-14": "fe8ec0c7596426c4a8150de5712b7e2c99024c47c4751eb7230cecc33c796a51",
+      "9_-15": "735fb7dd2f27b78b7522c35e836900052bc298911adfc32ba471d19901ba2958"
+    }
+  }
+}

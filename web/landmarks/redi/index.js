@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {detailKit} from './detail.js'
+import {arcade} from './arcade.js'
+import {stationDetail} from './station.js'
 
 // Helsinki LoD2, registry footprints and OSM. Survey notes and credit in docs/redi.md.
 // Local axes follow the metro east and Hermannin rantatie south.
@@ -51,7 +54,7 @@ function material(night){
         vec2 f=fract(cell);
         float room=randomBay(floor(cell*vec2(.5,1.)));
         float detail=1.-smoothstep(.09,.8,px);
-        float frame=max(step(f.x,.06),step(f.y,.055))*detail;
+        float frame=max(step(f.x,.054),step(f.y,.04))*detail;
         float sky=clamp(normalize(vViewPosition).y*-.85+.48,.05,1.);
         vec3 reflection=mix(vec3(.027,.047,.061),vec3(.46,.64,.76),sky*sky);
         outgoingLight=outgoingLight*(home?vec3(.055,.105,.15)+vec3(.09,.15,.18)*room:vec3(.25+room*.4))+reflection*(1.-rediNight*.91)*.54;
@@ -70,8 +73,11 @@ function material(night){
         }
         outgoingLight+=vec3(1.,.58,.26)*lit*inner*(.3+room);
         if(home){
-          float ribbon=1.-smoothstep(.155,.19,f.y);
-          float panel=step(.76,randomBay(vec2(floor(cell.x),floor(cell.y/4.))));
+          float ribbon=1.-smoothstep(.13,.16,f.y);
+          float panel=step(.86,randomBay(vec2(floor(cell.x),floor(cell.y/8.))));
+          float blind=smoothstep(.71+.2*room,.76+.2*room,f.y);
+          outgoingLight*=.73+.27*smoothstep(.0,.32,min(f.y,1.-f.x));
+          outgoingLight+=vec3(.11,.12,.12)*blind*(1.-rediNight);
           float enamel=max(ribbon,panel*.8);
           outgoingLight=mix(outgoingLight,reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,enamel);
         }
@@ -97,6 +103,7 @@ export function createRedi(){
   group.name='REDI'
   group.position.set(1742,0,-1942)
   group.rotation.y=-angle
+  const kit=detailKit(group,night)
   let xyz=[],rgb=[],bay=[],indices=[]
   const tint=new T.Color()
   function batch(name,range=Infinity){
@@ -114,11 +121,12 @@ export function createRedi(){
     xyz=[];rgb=[];bay=[];indices=[]
   }
   // Clockwise on the plan with south down. Top and bottom have independent normals.
-  function prism(p,lo,hi,color,kind=0,roof=color){
+  function prism(p,lo,hi,color,kind=0,roof=color,open=false){
     tint.set(color)
     if(lo<5&&hi>4)solids.push([p,lo,hi])
     for(let i=0;i<p.length;i++){
       const [x,z]=p[i],[a,b]=p[(i+1)%p.length],u=Math.hypot(a-x,b-z),k=xyz.length/3
+      if(open&&x===a)continue
       xyz.push(x,lo,z,x,hi,z,a,hi,b,a,lo,b)
       bay.push(0,lo,kind,0,hi,kind,u,hi,kind,u,lo,kind)
       for(let j=0;j<4;j++)rgb.push(tint.r,tint.g,tint.b)
@@ -135,6 +143,17 @@ export function createRedi(){
     }
   }
   function box(x,z,w,d,...args){prism(rect(x,z,w,d),...args)}
+  // Sign folds are convex polygons in the same frame as the door head.
+  function facet({x,z,dx,dz},poly,out,color){
+    const k=xyz.length/3
+    tint.set(color)
+    for(const [u,y] of poly){
+      xyz.push(x+dx*u-dz*out,y,z+dz*u+dx*out)
+      rgb.push(tint.r,tint.g,tint.b);bay.push(0,0,light)
+    }
+    const faces=T.ShapeUtils.triangulateShape(poly.map(([u,y])=>new T.Vector2(u,y)),[])
+    for(const [a,b,c] of faces)indices.push(k+a,k+b,k+c)
+  }
   function expand(p,factor){
     const x=p.reduce((s,v)=>s+v[0],0)/p.length,z=p.reduce((s,v)=>s+v[1],0)/p.length
     return p.map(([a,b])=>[x+(a-x)*factor,z+(b-z)*factor])
@@ -148,6 +167,31 @@ export function createRedi(){
     for(let y=31.5;y<h-3;y+=6.3)prism(expand(p,1.026),y-.26,y,chalk)
   }
   batch('Kalasataman tornit')
+  for(const [i,[height,plan]] of towers.entries()){
+    if(i===4)continue
+    for(const [j,[x,z]] of plan.entries()){
+      const [a,b]=plan[(j+1)%plan.length],length=Math.hypot(a-x,b-z)
+      if(length<8)continue
+      const {panel}=kit.wall(a,b,(x-a)/length,(z-b)/length)
+      const lo=i===0?22.8:25.7
+      for(const u of [.31,length-.31])panel(u,.62,lo,height-.5,.37,.45,chalk)
+      const count=Math.round(length/(i===0?4.7:6))
+      for(let k=1;k<count;k++){
+        panel(k*length/count,i===0?.73:.28,lo,height-2.2,.27,.39,i===1?0x9caeae:chalk)
+      }
+      if(i<2||j%2===0){
+        for(let y=28.35;y<height-2.35;y+=3.15){
+          panel(length/2,length,y-.32,y,.43,.49,i===1?0xabb9b8:chalk)
+          if(i!==0&&j%2===0){
+            panel(length*.29,length*.52,y,y+.86,.48,.12,0x617984)
+            panel(length*.29,length*.52,y+.85,y+.92,.53,.2,stone)
+          }
+        }
+      }
+      panel(length/2,length,height-2.27,height-2.12,.54,.67,steel)
+    }
+  }
+  kit.flush('Tornit – parvekkeet',930)
 
   // Four retail islands leave Kalasatamankatu open at street level.
   const shops=[
@@ -158,9 +202,13 @@ export function createRedi(){
   ]
   for(const [i,p] of shops.entries()){
     const top=[24.95,25.7,13.2,14.4][i]
-    prism(p,-1,8.35,glass,retail)
-    prism(expand(p,1.009),8.35,8.8,steel)
-    prism(p,8.8,10.45,bronze,screen)
+    // Keep occupancy on the original exterior. Behind the glazed line a
+    // continuous 2.4 m recess lets displays sit inside the building.
+    const inset=i%2===0?p.map(([x,z])=>[x===20?22.4:x,z===-68?-65.6:z]):p
+    prism(inset,-1,8.35,glass,retail)
+    solids[solids.length-1]=[p,-1,8.35]
+    prism(inset,8.35,8.8,steel)
+    prism(inset,8.8,10.45,bronze,screen)
     const edge=i<2?-23:35
     const trimmed=p.map(([x,z])=>[x,i<2?Math.min(z,edge):Math.max(z,edge)])
     prism(trimmed,10.45,top,i<2?stone:bronze,screen,0x818e73)
@@ -171,7 +219,8 @@ export function createRedi(){
   // Bryga above both transport levels.
   box(20,-23,187,58,17.8,18.65,stone,0,0x809458)
   box(20,0,73,34,18.65,22.8,0x929893,screen,0x798859)
-  box(-36,-24,15,22,-1,10.5,glass,retail)
+  box(-36,-24,12.6,22,-1,10.5,glass,retail)
+  solids[solids.length-1]=[rect(-36,-24,15,22),-1,10.5]
   box(-36,-24,15,22,18.42,18.9,steel)
   box(-41,-17,5,8,-1,10.5,stone,screen)
   // Roof courts, inset lawns and the long public promenade.
@@ -194,9 +243,10 @@ export function createRedi(){
   batch('Kauppakeskus ja Bryga')
 
   // Junatie. Keep the two lanes of tram track and both roadways underneath clear.
-  box(-38,-2,260,37,11.42,12.58,stone)
-  box(-38,-2,260,37,12.58,12.8,0x494c50)
-  for(const z of [-2,15.8,34.45])box(-38,z,260,.55,12.8,13.69,stone)
+  function through(x,z,w,d,lo,hi,color){box(x,z,w,d,lo,hi,color,0,color,true)}
+  through(-38,-2,260,37,11.42,12.58,stone)
+  through(-38,-2,260,37,12.58,12.8,0x494c50)
+  for(const z of [-2,15.8,34.45])through(-38,z,260,.55,12.8,13.69,stone)
   for(const z of [6.8,10.2,21.3,24.7]){
     for(let x=-37;x<219;x+=12)box(x,z,5,.14,12.8,12.825,chalk)
   }
@@ -206,78 +256,57 @@ export function createRedi(){
       box(x-.8,z-.7,3.15,4.4,10.55,11.42,stone)
     }
   }
-  for(const z of [-1.6,4,10,16,22,28,33.85])box(-38,z,58,1.05,10.44,11.42,0x777d7d)
+  for(const z of [-1.6,4,10,16,22,28,33.85])through(-38,z,58,1.05,10.44,11.42,0x777d7d)
   // Two platform edges outside a continuous clear train box.
-  box(-78,-22.6,285,19.5,10.5,11.91,stone)
+  through(-78,-22.6,285,19.5,10.5,11.91,stone)
   for(const z of [-15.95,-12.1]){
-    box(-78,z-1.42,285,2.84,11.91,12.06,steel)
-    for(const offset of [-.76,.76])box(-78,z+offset,285,.09,12.06,12.2,0xa9a9a7)
+    through(-78,z-1.42,285,2.84,11.91,12.06,steel)
+    for(const offset of [-.76,.76])through(-78,z+offset-.045,285,.09,12.06,12.2,0xa9a9a7)
   }
   for(const z of [-22.55,-10.07])box(-77,z,128,4.6,11.91,13.25,stone)
-  for(const z of [-22.65,-4.5]){
-    box(-77,z,97,.32,13.25,17.87,glass,station)
-    box(-77,z-.06,97,.44,13.25,13.6,0xc45c2b)
-  }
-  box(-77,-23,97,19.6,17.87,18.42,chalk)
+  // Skylights above the two platforms flank a solid acoustic ceiling.
+  box(-77,-18.27,97,8.52,17.87,18.42,0x8c9393)
+  for(const z of [-22.95,-9.75])box(-77,z,97,4.68,17.89,18.02,0x9ab3bb,light)
   for(const x of [-68,-48,14])box(x,-16,1.8,5,-1,10.5,stone)
   batch('Junatie ja Kalasataman metroasema')
 
-  // Copper fins and recessed luminous shopfronts along the tram side.
-  for(const [a,b] of [[-68,-23],[35,88]]){
-    const entrance=a+11
-    box(17.2,entrance,2.85,7,7.36,7.84,bronze)
-    for(const z of [entrance,entrance+6.65])box(17.2,z,2.83,.35,0,7.36,bronze)
-    box(19.05,entrance+.35,1,6.3,0,7.36,steel,retail)
-    for(const z of [1.85,3.5,5.15])box(18.97,entrance+z,.09,.08,0,6.52,steel)
-    box(18.95,entrance+.35,.1,6.3,6.51,6.69,0xffd0a1,light)
-    box(19.83,a,.2,b-a,0,3.96,steel)
-    box(17.6,a,2.5,b-a,7.88,8.33,steel)
-    box(17.7,a,.21,b-a,7.79,7.88,0xffdba2,light)
-    for(let z=a;z<b;z+=3.8){
-      if(z>entrance&&z<entrance+7)continue
-      box(19.45,z,.57,.23,0,7.88,0x685448)
-      box(19.23,z,.78,.28,8.8,13.12,bronze)
+  arcade(kit,facet)
+  batch('REDI – taitetut kirjaimet',560)
+  stationDetail(kit)
+  const detail=kit.finish()
+
+  for(const mesh of group.children){
+    if(!Number.isFinite(mesh.userData.range))continue
+    if(mesh.isInstancedMesh)mesh.computeBoundingSphere()
+    else{
+      mesh.geometry.computeBoundingSphere()
+      mesh.boundingSphere=mesh.geometry.boundingSphere
     }
   }
-  for(let x=-76;x<20;x+=3.8){
-    for(const z of [-22.87,-4.34])box(x,z,.18,.4,13.27,17.87,chalk)
-  }
-  for(const z of [-1.9,34.85]){
-    box(-38,z,58,.21,13.72,13.84,steel)
-    for(let x=-38;x<20;x+=2)box(x,z,.09,.09,13.6,13.78,steel)
-  }
-  for(const z of [-20,-14,-8,2,8,14,20,26,32]){
-    const y=z<0?10.5:11.42
-    for(let x=-19;x<17;x+=6)box(x,z,4.6,.24,y-.12,y,0xffe6bc,light)
-  }
-  // Wayfinding in block lettering. Facing west, +z is screen right.
-  const glyphs=['111101101111110101101','111100100110100100111','110101101101101101110','111010010010010010111']
-  for(const center of [-39,76]){
-    box(18.9,center-5,.4,10,9,13,0x923931)
-    glyphs.forEach((bits,i)=>{
-      for(let j=0;j<bits.length;j++)if(bits[j]==='1'){
-        const y=12.4-.4*Math.floor(j/3)
-        box(18.82,center-3.85+2*i+.5*(j%3),.08,.5,y-.4,y,0xfff1de,light)
-      }
-    })
-  }
-  box(-9,-22.98,3,.32,13.68,16.68,0xe96626)
-  for(const [i,row] of ['10001','11011','10101','10001','10001'].entries())
-    for(let k=0;k<5;k++)if(row[k]==='1')
-      box(-6.62-k*.45,-23.05,.45,.08,15.86-i*.45,16.31-i*.45,chalk,light)
-  batch('Sisäänkäynnit ja laiturit',550)
-
   return {group,update(ctx,camera){
     night.value=ctx.night
+    detail.update()
     const eye=camera?.position
-    if(eye)for(const m of group.children)
-      m.visible=Math.hypot(eye.x-1742,eye.z+1942)<m.userData.range
+    if(eye){
+      const dx=eye.x-1742,dz=eye.z+1942,u=C*dx+S*dz,v=C*dz-S*dx
+      for(const m of group.children){
+        if(!Number.isFinite(m.userData.range))continue
+        const {center,radius}=m.boundingSphere
+        const distance=Math.hypot(u-center.x,v-center.z)-radius
+        m.visible=distance<m.userData.range
+        if(m.isInstancedMesh)m.count=m.userData.counts[distance>240?0:distance>90?1:2]
+      }
+    }
   },blocks(x,z,y=4){
     const dx=x-1742,dz=z+1942,u=C*dx+S*dz,v=C*dz-S*dx
     if(u< -79||u>215||v< -74||v>114)return false
     return solids.some(([p,lo,hi])=>y>=lo&&y<hi&&contains(p,u,v))
   },dispose(){
-    for(const m of group.children)m.geometry.dispose()
+    for(const m of group.children){
+      if(m.isInstancedMesh)m.dispose()
+      m.geometry.dispose()
+    }
+    detail.dispose()
     mat.dispose()
   }}
 }

@@ -1,3 +1,4 @@
+import {readJunatie,surface as junatieSurface,type Junatie} from '../junatie/surface.js'
 import {teatteriSurface} from '../landmarks/teatteri/ground.js'
 import {occupied,sweep,maxStep} from './walls.js'
 import {indexMesh} from './triangles.js'
@@ -308,16 +309,18 @@ export class Ground{
   declare rata?:SurfaceProvider
   declare tripla?:Barrier
   declare redi?:Barrier
+  readonly junatie?:Junatie
   declare halli?:FlatBarrier
   constructor(meta:unknown,paths:unknown,section?:Section){
     if(!groundMeta(meta))throw Error('Bad RC ground metadata')
     this.meta=meta
     this.levels=new Levels(paths,section)
+    this.junatie=readJunatie(paths)
     this.keys=new Set(meta.cells)
   }
   surface(x:number,z:number,y=NaN):Surface {
     const key=cellKey(x,z)
-    const deck=this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||
+    const deck=(this.junatie&&junatieSurface(this.junatie,x,z,y))||this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||
       this.pasila?.surface(x,z,y)||this.rata?.surface(x,z,y)||this.levels.secondary(x,z,y)
     if(deck){
       const seen=this.tripla?.blocks(x,z,deck.y)||this.redi?.blocks(x,z,deck.y)

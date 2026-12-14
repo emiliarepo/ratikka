@@ -40,6 +40,7 @@ function district(b){
     !(b.floors>=4)||b.top-b.base<11||!(b.year>=1970))return
   const [x,z]=b.rings[0][0][0]
   if(x>650&&x<990&&z>-1210&&z<-920&&b.kind==='apartment')return 'meri'
+  if(b.sompa&&x>=1780)return 'sompa'
   if(b.year<2010)return
   if(x>1370&&x<1780&&z>-1270&&z<-850)return 'nihti'
   if(x>3800&&x<4530&&z>-180&&z<420)return 'kruunu'

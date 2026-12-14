@@ -106,11 +106,16 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     built=blocks.by_tile[i,k]
     factor=3 if distance<395 else 1
     plants=space.understory(i,k,bounds,distance)
+    plants.extend(getattr(space.city,"verkko_plants",{}).get((i,k),()))
     surface=space.textures(i,k,factor)
     obstacles=np.packbits(space.blocks[area],axis=None,bitorder='little')
     raw=dict(version=VERSION,i=i,k=k,factor=factor,h=centimetres(terrain),ground=encode(surface),
              blocked=encode(obstacles),walls=blocks.walls[i,k],buildings=built,plants=plants,props=space.props[i,k],
              paths=space.walks[i,k],roads=space.cars[i,k],rails=rails[i,k])
+    if (i,k) in getattr(space.city,'verkko',{}):
+        raw['verkko']=space.city.verkko[i,k]
+    if (i,k) in getattr(space.city,'sompa',{}):
+        raw['sompa']=space.city.sompa[i,k]
     if (i,k) in space.crosswalks:
         raw['crosswalks']=space.crosswalks[i,k]
     if (i,k) in space.quays:
@@ -154,6 +159,12 @@ def build(limit=None):
     haakon.prepare(city)
     north.canals(city)
     sornainen.prepare(city)
+    from . import junatie
+    junatie.prepare(city)
+    from . import metrosilta
+    metro = metrosilta.prepare(city)
+    from . import verkko
+    verkko.prepare(city)
     vallila.prepare(city)
     kansi.prepare(city)
     pasilansilta.prepare(city)
@@ -165,6 +176,8 @@ def build(limit=None):
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)
+    from . import sompa
+    sompa.prepare(city)
     report=safety(city)
     info('Grade and platform checks',report)
     service=hsl(city)
@@ -179,12 +192,18 @@ def build(limit=None):
                              routes={r.key:r.export()for r in city.routes},
                              bridges=city.land.bridges,platforms=stations,supports=poles,turns=north.turns(terminal_paths(rails)),kaisa=kaisa.structures(),
                              crossings=[f.p for f in city.crossings])
+    if hasattr(city,'junatie'):
+        paths['junatie'] = city.junatie
+    if metro:
+        paths['metrosilta'] = metro
     info('Service',service)
     spaces=Space(city)
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)
     blocks.walls=building_walls(blocks,city)
     kansi.index_walls(blocks.walls,city)
+    metrosilta.index_walls(blocks.walls,city)
+    sompa.complete(city,blocks)
     spaces.quays=make_quays(spaces)
     info('Quay cells',len(spaces.quays))
     info('Built form',city.counts['mesh'],city.counts['extrusion'])

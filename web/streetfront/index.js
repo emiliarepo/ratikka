@@ -175,10 +175,22 @@ export function createFronts(records={}){
   }
   function makeTile(tile,level){
     if(level>1)return null
-    const walls=tile.buildings.flatMap(b=>b.landmark?[]:records[b.id]||[])
-    if(!walls.length)return null
+    const walls=tile.buildings.flatMap(b=>b.landmark?[]:records[b.id]||b.sompa?.fronts||[])
+    const windows=tile.buildings.filter(b=>b.sompa)
+    if(!walls.length&&!windows.length)return null
     const a=batch(),b=batch()
     for(const wall of walls)furnish(wall,level===0,atlas,a,b)
+    for(const building of windows){
+      for(const [i,[x,z,yaw,w,y,,free]] of building.sompa.panels.entries()){
+        const code=(building.seed+i)%7
+        if(!free||w<2.32||![2,3,6].includes(code))continue
+        const dx=Math.cos(yaw),dz=Math.sin(yaw)
+        const pt=(u,h)=>[x+dx*u-dz*.079,y+h,z+dz*u+dx*.079]
+        const half=(w-.6)*.5
+        b.quad(pt(-half,.42),pt(half,.42),pt(half,2.63),pt(-half,2.63),
+          0xffffff,atlas.panes[code===6?3:code===3?15:10+i%2])
+      }
+    }
     const group=new T.Group()
     group.name='Katutasot '+tile.key
     for(const m of [a.mesh(solid),b.mesh(print)])if(m)group.add(m)

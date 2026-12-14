@@ -35,3 +35,5 @@ Of 149 LoD2 references, two use the empty scene and one tile (15/18660/9479) con
 All points fit x −1920…7104 and z −4032…960. Rail distance includes tram and light rail, including construction, following the matcher. This measures extract consistency because the alignments already use OSM. Terrain alone cannot establish deck height. Line 11 has municipal coverage gaps inside the previous window. Maximum distances are 60.26 m at (25500940.801, 6672320.754) and 60.53 m at (25501114.823, 6672628.338). Review surface and bridge treatment separately.
 
 Credit City of Helsinki, [municipal layers and urban model](helsinki-sources.md), extended and normalized on 14 December local time, and © OpenStreetMap contributors, [ODbL and extract limitations](ground.md). Snapshot manifest SHA-256 values are `9a4dac919441fe304260f893527c43b466eb47c5d90a6b1b83d4ceb9b019cea5` for Helsinki and `19968f2b016ab4f184e0494e7e4a2a08d189d75d4023e5da72ae962daca597fc` for OSM.
+
+[Nihti and Sompasaari](sompa.md) also use selected entrance and shop nodes from the same Helsinki PBF. The filtered line extract omits these tags. The compiler retains their OSM IDs and local metre offsets.

@@ -15,7 +15,7 @@ from compiler.space import paint, street_entries
 
 def fixture():
     land = Land.__new__(Land)
-    land.h = np.full((-1810-Z0, 1830-X0), 12.8, dtype=np.float32)
+    land.h = np.full((-1750-Z0, 1990-X0), 12.8, dtype=np.float32)
     land.water = np.zeros_like(land.h, dtype=bool)
     south = np.arange(-70., 81.)
     routes = [SimpleNamespace(key=f'13-{i}', xy=street.world(np.column_stack(
@@ -55,10 +55,11 @@ def test_separate_ground_without_moving_rail_or_adjacent_approach():
     assert east.distance(street.frame(14,-16,15.8,-11)) > .8
     for route,h in zip(city.routes,before):
         np.testing.assert_array_equal(route.h,h)
+    ids = set(city.surfaces.by_id)
     ground = city.land.h.copy()
     street.prepare(city)
     np.testing.assert_array_equal(city.land.h,ground)
-    assert len(city.surfaces) == 1+len(street.WALKS)
+    assert set(city.surfaces.by_id) == ids
 
 
 def test_no_operating_route_no_change():
@@ -143,3 +144,57 @@ def test_north_survey():
         i,j = np.rint(walk).astype(int).T
         assert np.all(ground[j+2000,i-1670] == street.PAVE)
         assert np.max(abs(np.diff(city.land.height(walk)))) < .25*.05
+
+
+def test_frontage_graph_has_clearance_and_shared_nodes():
+    # The source line clips the projecting south return. At the narrowest
+    # corner preserve at least .65 m to glass and 1.9 m to the tram centre.
+    chains = [(354380964,False,[[i,*street.world(p)] for i,p in enumerate(
+        [(83.951,108.18),(44.12,96.86),(19.9,87.79)],1)]),
+        (731943692,False,[[4,*street.world((87.97,109.65))],[1,*street.world((83.951,108.18))]]),
+        (1134539569,True,[[5,*street.world((19.59,90.96))],[3,*street.world((19.9,87.79))]])]
+    street.walking_graph(chains)
+    a,b,c = [chain for _,_,chain in chains]
+    assert a[0] == b[-1] and a[-1] == c[-1]
+    assert [row[0] for row in a] == [1,-354380964,2,3]
+    wall = sh.LineString(street.world([(20,88),(63,108),(88,110)]))
+    rail = sh.LineString(street.world([(20.3,97.43),(45,105.38),(63.19,111.02),(80.4,116.26)]))
+    line = sh.LineString([row[1:] for row in a])
+    assert line.distance(wall) > .65
+    assert line.distance(rail) > 1.9
+
+
+def test_threshold_and_cycle_surfaces():
+    city = fixture()
+    street.prepare(city)
+    layers = street_entries(city)
+    def at(u,v):
+        q = sh.Point(street.world([u,v]))
+        return next(f.get('material') for f in reversed(layers) if f.g.covers(q))
+    for v in [-8.63,49.5]:
+        for u in np.arange(16,22,.2):
+            assert at(u,v) == street.PAVE
+    for v in [-10.56,-16.9]:
+        for u in np.arange(-23,-18,.2):
+            assert at(u,v) == street.PAVE
+    for v in np.arange(-6.3,1.9,.05):
+        assert at(7,v) == street.ROAD
+        assert at(10,v) == street.ASPHALT_CYCLE
+        assert at(-10,v) == street.ROAD
+
+
+def test_dry_passages_below_eastern_decks():
+    land = fixture().land
+    x,z = np.rint(street.world([212,8])).astype(int)
+    land.water[z-Z0,x-X0] = True
+    street.east_grade(land)
+    assert land.at(x,z) == pytest.approx(12.8)
+    for u in [100,195,221]:
+        v = np.arange(-24,39.)
+        samples = street.world(np.column_stack((np.full_like(v,u),v)))
+        np.testing.assert_allclose(land.height(samples),3.15-.002*v,atol=.001)
+    assert land.at(1742,-1942) == pytest.approx(12.8)
+    before = land.h.copy()
+    street.east_grade(land)
+    np.testing.assert_array_equal(land.h,before)
+    assert land.height(street.world([[138,84]]))[0] < 3.19

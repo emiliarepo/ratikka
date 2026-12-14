@@ -1,3 +1,4 @@
+import {leonkatu,parkedBike} from '../leonkatu/index.js'
 import * as T from 'three'
 import {Batch,group,xyz,paint,porcelain,linePose} from './mesh.js'
 import {crosswalks} from '../suojatie/index.js'
@@ -102,10 +103,14 @@ export function streetScene(tile,level){
     else if(type==='zebra'&&!tile.crosswalks)stripes(p,paint,size,tile)
     else if(level===0){
       if(type==='seat')seat(p,props)
-      if(type==='rack')rack(p,props)
+      if(type==='rack'){
+        rack(p,props)
+        if(tile.key==='9_-10')parkedBike(p,props,id)
+      }
       if(type==='bin')bin(p,props)
     }
   }
+  leonkatu(tile,level,root,props,paint)
   if(tile.crosswalks)crosswalks(tile,level,paint)
   props.add(root,pore,'street furniture',level===0)
   lanterns.add(root,lamp,'lamp heads')

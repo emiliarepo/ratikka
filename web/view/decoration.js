@@ -1,3 +1,5 @@
+import {createSompa} from '../sompa/index.js'
+import {createVerkko} from '../verkko/index.js'
 import {genericParts} from '../landmarks/replacements.js'
 import {createKivitalo} from '../kivitalo/index.js'
 import {group} from './mesh.js'
@@ -11,7 +13,7 @@ import {createHaakon} from '../haakon/index.js'
 
 export function decorate(city,fronts){
   city.buildings.fronts=fronts
-  const kits=[createNiemi(),createHaakon(),createFronts(fronts),createResidential(),createGranite(),createQuays(),
+  const kits=[createNiemi(),createHaakon(),createSompa(),createVerkko(),createFronts(fronts),createResidential(),createGranite(),createQuays(),
     createKivitalo(fronts,city.buildings.plaster)]
   city.customTile=(tile,l)=>{
     let base=streetScene(tile,l)

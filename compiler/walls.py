@@ -65,6 +65,10 @@ def building_walls(blocks, city):
     from .kaisa import add_walls
     result = compile_walls(blocks.by_tile, city.land.height, overrides)
     add_walls(result)
+    from .sornainen import site_walls
+    site_walls(result, city)
+    from . import junatie
+    junatie.walls(result, city)
     return result
 
 

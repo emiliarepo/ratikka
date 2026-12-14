@@ -369,7 +369,7 @@ export function buildingKit(weather){
     const dst={pos:new Float32Array(count*3),rgb:new Float32Array(count*3),norm:new Float32Array(count*3),
       field:new Float32Array(count*4),type:new Float32Array(count*4)}
     let i=0
-    for(const b of blocks)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,kit.fronts?.[b.id])
+    for(const b of blocks)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,kit.fronts?.[b.id]??b.sompa?.fronts)
     const g=new T.BufferGeometry()
     for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]])
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
