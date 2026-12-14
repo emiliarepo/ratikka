@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {replacements} from '../landmarks/replacements.js'
 import {buildingKit} from '../view/buildings.js'
 import {displays} from './display.js'
 import {survey} from './survey.js'
@@ -263,7 +264,7 @@ function bayGlass(material){
 }
 
 export function createKivitalo(fronts,plaster){
-  const builder=buildingKit({}),plan=survey(builder),shops=displays()
+  const builder=buildingKit({},replacements),plan=survey(builder),shops=displays()
   const cube=new T.BoxGeometry(),material=new T.MeshLambertMaterial()
   function makeTile(tile,level){
     if(level>1)return null

@@ -1,13 +1,65 @@
-import {replacements as builtSites} from '../landmarks/replacements.js'
-import {occupiedBays} from '../solid/fronts.js'
+import {frontRows,occupiedBays,type BayPlane,type FrontRow} from '../solid/fronts.js'
 import {alignSashes,sashFlag} from '../kivitalo/survey.js'
 import * as T from 'three'
 import {clamp} from '../core/route.js'
-import {distantCity} from './distant.js'
-import {roofFinish,sheet,setback} from './roof.js'
+import {distantCity,type BuildingColour,type BuildingFinish} from './distant.js'
+import {roofFinish,sheet,setback,type WallExtent} from './roof.js'
 import {windowLight} from './windows.js'
+import {finite,list,record} from '../core/rc.js'
+import type {Sky} from './weather.js'
 
-const palette={
+interface Building extends BuildingFinish {
+  tri:Int16Array|Int32Array
+  mesh?:boolean
+  landmark?:string|null
+  ratu?:number|null
+  year?:number|null
+  sompa?:{fronts?:unknown}|null
+}
+interface BuildingTile {
+  x:number
+  z:number
+  key?:string
+  buildings:readonly unknown[]
+}
+type WeatherUniforms=Partial<Pick<Sky,'u'>>
+interface Plane extends WallExtent,BayPlane {finish:number;occupied:number}
+interface Face {q:number;nx:number;ny:number;nz:number;plane:Plane|undefined}
+interface Attributes {
+  pos:Float32Array;rgb:Float32Array;norm:Float32Array
+  field:Float32Array;type:Float32Array
+}
+type Mesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+interface BuildingKit {
+  build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>):Mesh|null
+  plaster:T.MeshLambertMaterial
+  fronts?:unknown
+}
+const unrestricted:ReadonlySet<string>=new Set()
+
+function colourTuple(value:unknown):value is BuildingColour {
+  if(!list(value)||value.length!==4)return false
+  const [wall,w,roof,r]=value
+  const color=(item:unknown)=>item===null||finite(item)||typeof item==='string'
+  return color(wall)&&color(roof)&&finite(w)&&finite(r)
+}
+
+// The shared hydrator owns triangle decoding. This pass consumes only the
+// renderer hints it actually understands, without changing the stored tile.
+function building(value:unknown):value is Building {
+  if(!record(value))return false
+  const {id,kind,base,top,seed,tri,mesh,facade,floors,ratu,year,landmark,colour,sompa}=value
+  return typeof id==='string'&&typeof kind==='string'&&finite(base)&&finite(top)&&finite(seed)
+    &&(tri instanceof Int16Array||tri instanceof Int32Array)&&tri.length%9===0
+    &&(mesh===undefined||typeof mesh==='boolean')
+    &&(facade==null||typeof facade==='string')&&(floors==null||finite(floors))
+    &&(ratu==null||finite(ratu))&&(year==null||finite(year))
+    &&(landmark==null||typeof landmark==='string')
+    &&(colour==null||colourTuple(colour))&&(sompa==null||record(sompa))
+}
+
+
+const palette:Readonly<Partial<Record<string,readonly number[]>> & {apartment:readonly number[]}>={
   small:      [0x9e9783,0xafaba0,0x897462,0x777d78],
   works:      [0x938982,0xb6b8ae,0x995640,0x919a9f],
   campus:     [0xa25239,0xb36a4c,0x854633,0xb98265],
@@ -23,7 +75,7 @@ const palette={
 }
 const roof=[0x595b5e,0x797676,0x697373,0x525b60,0x6d7476,0x815b4b,0x535e5c,0x455258]
 const kind=Object.keys(palette)
-const hash=v=>{
+const hash=(v:number)=>{
   v=(Math.imul(v^v>>>16,0x7feb352d))
   v=(Math.imul(v^v>>>15,0x846ca68b))
   return (v^v>>>16)>>>0
@@ -31,19 +83,21 @@ const hash=v=>{
 const color=new T.Color()
 // A masonry frame does not imply a bare red facade. Plaster and pale
 // brick are common in the inner city and the contemporary harbour blocks.
-function bareBrick(b){
+function bareBrick(b:BuildingFinish){
   if(b.facade!=='brick')return false
   if(['classic','jugend','functional','civic'].includes(b.kind))return b.seed%6===0
   return true
 }
-function gradeSwatch(b,fallback,offset=0){
+function gradeSwatch(b:BuildingFinish,fallback:number,offset:0|2=0){
   const c=b.colour
-  if(!c||!c[offset])return fallback
-  const support=c[offset+1]
+  if(!c)return fallback
+  const sample=c[offset]
+  if(!sample)return fallback
+  const support=offset===0?c[1]:c[3]
   const weight=support>=.65?.87:support>=.45?.59:.22
-  return color.setHex(fallback).lerp(new T.Color(c[offset]),weight).getHex()
+  return color.setHex(fallback).lerp(new T.Color(sample),weight).getHex()
 }
-function swatch(b){
+function swatch(b:BuildingFinish){
   const k=b.kind
   const brick=k==='campus'||k==='works'?
     [0x9a6050,0x9e5945,0xa26b58,0xb78064,0xa57462,0x934c40]:
@@ -51,7 +105,7 @@ function swatch(b){
   const a=bareBrick(b)?brick:palette[k]||palette.apartment
   return gradeSwatch(b,a[hash(b.seed)%a.length])
 }
-function metal(b){
+function metal(b:BuildingFinish){
   if(b.kind==='jugend'&&b.seed%5===1)return 0x507d70
   if(b.kind==='timber'&&b.seed%3===0)return 0x98452c
   return gradeSwatch(b,roof[hash(b.seed+17)%roof.length],2)
@@ -270,7 +324,7 @@ const finish=`
   totalEmissiveRadiance+=glowWindow;
 `
 
-function material(weather){
+function material(weather:WeatherUniforms){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   mat.customProgramCacheKey=()=> 'helsinki-facade-3'
   mat.onBeforeCompile=shader=>{
@@ -287,8 +341,7 @@ function material(weather){
   return mat
 }
 
-const isSpecial=b=>builtSites.has(b.id)||b.landmark==='paanu'
-function fillBuilding(b,cx,cz,dst,slot,rows){
+function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,rows:readonly FrontRow[]|undefined){
   const sash=sashFlag(b)
   const a=b.tri
   const base=b.base
@@ -305,7 +358,7 @@ function fillBuilding(b,cx,cz,dst,slot,rows){
   const brick=bareBrick(b)
   // Collect triangles on the same facade plane before setting out window bays.
   // This keeps mullions aligned across triangulation diagonals.
-  const faces=[],planes=new Map()
+  const faces:Face[]=[],planes=new Map<number,Plane>()
   for(let q=0;q<a.length;q+=9){
     const ux=a[q+3]-a[q],uy=a[q+4]-a[q+1],uz=a[q+5]-a[q+2]
     const vx=a[q+6]-a[q],vy=a[q+7]-a[q+1],vz=a[q+8]-a[q+2]
@@ -314,14 +367,14 @@ function fillBuilding(b,cx,cz,dst,slot,rows){
     if(l<1)continue
     nx/=l;ny/=l;nz/=l
     const roof=Math.abs(ny)>.29
-    let plane
+    let plane:Plane|undefined
     if(!roof){
       const theta=Math.round(Math.atan2(nx,nz)*38)
       const horizontal=Math.sin(theta/38),vertical=Math.cos(theta/38)
       const key=theta*100000+Math.round((a[q]*horizontal+a[q+2]*vertical)/58)
       plane=planes.get(key)
       if(!plane){
-        plane={x:a[q]*.01,z:a[q+2]*.01,dx:vertical,dz:-horizontal,lo:1e8,hi:-1e8,bottom:1e8,top:-1e8,area:0,finish:0}
+        plane={x:a[q]*.01,z:a[q+2]*.01,dx:vertical,dz:-horizontal,lo:1e8,hi:-1e8,bottom:1e8,top:-1e8,area:0,finish:0,spans:0,occupied:0}
         planes.set(key,plane)
       }
       plane.area+=l*.00005 // cross product in square centimetres, twice the face area
@@ -349,7 +402,7 @@ function fillBuilding(b,cx,cz,dst,slot,rows){
   const storey=clamp((highest-base)/levels,2.64,5.25)
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
-    const p=plane?.finish<0?undefined:plane
+    const p=plane&&plane.finish>=0?plane:undefined
     color.setHex(p?facade:cap)
     const finish=plane?.finish||sheet
     // Fold from eave to ridge. Quantise the run across the slope to keep
@@ -387,19 +440,20 @@ function fillBuilding(b,cx,cz,dst,slot,rows){
   return slot
 }
 
-export function buildingKit(weather){
+export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted):BuildingKit{
   const plaster=material(weather)
-  function build(tile,suppressed){
-    const blocks=tile.buildings.filter(b=>!isSpecial(b)&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
+  function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>){
+    const blocks=tile.buildings.filter(building).filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
     let count=0
     for(const b of blocks)count+=b.tri.length/3
     if(!count)return null
     const dst={pos:new Float32Array(count*3),rgb:new Float32Array(count*3),norm:new Float32Array(count*3),
       field:new Float32Array(count*4),type:new Float32Array(count*4)}
     let i=0
-    for(const b of blocks)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,kit.fronts?.[b.id]??b.sompa?.fronts)
+    const fronts=record(kit.fronts)?kit.fronts:undefined
+    for(const b of blocks)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,frontRows(fronts?.[b.id]??b.sompa?.fronts))
     const g=new T.BufferGeometry()
-    for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]])
+    for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]] as const)
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
     const mesh=new T.Mesh(g,plaster)
     mesh.castShadow=mesh.receiveShadow=true
@@ -407,8 +461,10 @@ export function buildingKit(weather){
     mesh.userData.dispose=()=>g.dispose()
     return mesh
   }
-  const kit={build,plaster}
+  const kit:BuildingKit={build,plaster}
   return kit
 }
 
-export const makeHorizon=(data,weather,flora,stream=false)=>distantCity(data,weather,flora,swatch,metal,stream,builtSites)
+type HorizonInput=Parameters<typeof distantCity>
+export const makeHorizon=(data:HorizonInput[0],weather:HorizonInput[1],flora:HorizonInput[2],
+  stream=false,builtSites:ReadonlySet<string>=unrestricted):ReturnType<typeof distantCity>=>distantCity(data,weather,flora,swatch,metal,stream,builtSites)

@@ -20,6 +20,7 @@ import {createTerminus} from '../landmarks/terminus.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface} from '../core/spatial.js'
 import {TileReader} from '../core/files.js'
 import {terrainKit} from './terrain.js'
+import {replacements} from '../landmarks/replacements.js'
 import {buildingKit,makeHorizon} from './buildings.js'
 import {otherBridges} from '../decks/index.js'
 import {createBridges,section} from '../bridges/index.js'
@@ -62,9 +63,9 @@ export class CityView {
     this.ground=new Ground(meta,paths,section)
     this.ground.piers=this.piers
     this.terrain=terrainKit(meta,horizon,weather)
-    this.buildings=buildingKit(weather)
+    this.buildings=buildingKit(weather,replacements)
     this.flora=createFlora()
-    this.horizon=makeHorizon(horizon,weather,this.flora,mobile)
+    this.horizon=makeHorizon(horizon,weather,this.flora,mobile,replacements)
     this.bridges=createBridges(paths.bridges,weather)
     this.crossings=otherBridges(paths,weather)
     this.skyline=createSkyline()
