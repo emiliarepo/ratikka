@@ -118,6 +118,13 @@ def test_crossing_meshes(circuit, monkeypatch):
         deck = city.crossings.by_id[key]
         assert deck.get('faces') and len(deck.get('walls')) == 2
         assert all(city.shore.by_way[m] is deck for m in deck.get('members'))
+        if key == 'w203860681':
+            # The wearing course projects beyond both bearings, or the
+            # first sloping triangle on each bank can expose the rail.
+            axis = np.asarray(deck.get('axis'))
+            verts = np.concatenate([np.reshape(q, (-1, 3)) for _, _, q in deck.get('faces')])
+            station = (verts[:, (0, 2)]-axis[:2])@axis[2:4]
+            assert station.min() <= -2.49 and station.max() >= axis[4]+2.49
     for r in circuit.values():
         level = arabia.supported(land, r, np.zeros(len(r.xy)))
         assert np.count_nonzero(level) > 210

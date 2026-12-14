@@ -226,19 +226,20 @@ def _span(city, key, name, ids, direction, ya, yb, rise, depth):
     members = [city.ways.by_id[f'w{i}'] for i in ids]
     a, u, n, length = frame(poly, direction)
     axis = [*a, *u, length, ya, yb, rise]
-    if key == 'w203860681':
+    apron = 2.5 if key == 'w203860681' else 0.
+    if apron:
         # The surveyed edges cross the abutments on a skew. Carry the
         # wearing course over the bank triangles, without moving the lower
         # road, walls or the surveyed gradient between bearings.
         from shapely.affinity import translate
-        poly = sh.union_all([poly,translate(poly,*(2.5*u)),translate(poly,*(-2.5*u))])
+        poly = sh.union_all([poly,translate(poly,*(apron*u)),translate(poly,*(-apron*u))])
         # Reserve the tram strip before the municipal carriageway polygons.
         strips = lanes(poly, Layer([]), members[:2])
         rest = strips.pop()[2]
         parts = strips + lanes(rest, city.streets, members[2:])
     else:
         parts = lanes(poly, city.streets, members)
-    model = span(key, name, poly, axis, depth, parts, members, True)
+    model = span(key, name, poly, axis, depth, parts, members, True, overhang=apron)
     p = Patch(city.land, poly.buffer(10).bounds)
     along = (p.pts-a)@u
     depth_in = np.minimum(along, length-along)

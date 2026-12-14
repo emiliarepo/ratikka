@@ -21,7 +21,7 @@ This is the project backlog. Start here after any handoff. **In progress** means
 | 7 | Länsiterminaali 2 – Meilahden sairaala | Beta. Shares the Pasila and centre work. Lighter in Meilahti and the harbour. Confirm through working with 9. |
 | 8 | Ruusulankatu – Arabianranta | Beta. Lighter in Töölö and the north. Verify the depot turn, railway clearance and the separate tram levels at Hämeentie. |
 | 9 | Länsiterminaali 2 – Ilmalantori | Beta. Shares the central station neighbourhood and Pasila. Lighter at the harbour and Ilmala. Verify the connecting move between terminal stops. |
-| 10 | Tarkk’ampujankatu – Korppaanmäki | Beta. Lighter on the outer northwestern streets. Shares the Mannerheimintie landmarks with 4. |
+| 10 | Tarkk’ampujankatu – Korppaanmäki | Beta. Lighter on the outer northwestern streets. The [Töölö terrain repairs](luode.md) cover seven cells shared with other lines. Shares the Mannerheimintie landmarks with 4. |
 | 11 | Koirasaaret – Maistraatintori | Playable. Detailed Koirasaaret terminal, Haakoninlahdenpuisto and Hopealaakso. Shares the bridge and northern work with 12 and 13. Remaining construction parcels are lighter. |
 | 12 | Rautatientori – Yliskylän keskusta | Playable. Most extensive landmark pass, including the station, theatre, Hakaniemi and bay crossings. Check island road joins and ordinary residential blocks. |
 | 13 | Nihti – Maistraatintori | Playable. Detailed Sompasaari, REDI, Junatie, Verkkosaari, Vallilanlaakso, Pasila and Tripla. Follow up on Bryga, portal seams, planting and blank walls. |

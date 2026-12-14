@@ -152,12 +152,16 @@ def reconcile(land,deck):
     land.h[z-Z0,x-X0]=y+(target-y)*w
 
 
-def triangles(poly,axis,sample=None):
+def triangles(poly,axis,sample=None,*,overhang=0.):
     """Slice into transverse strips before triangulating curved vertical profiles."""
     org=np.array(axis[:2]);t=np.array(axis[2:4]);n=t[::-1]*(-1,1)
     L=axis[4]
     step=2.85 if sample else 4.5 if L>44 else 16
     intervals=np.linspace(-.08,L+.08,int(np.ceil(L/step))+1)
+    if overhang:
+        # Keep the original sections between bearings. The short approach
+        # slabs outside them have a constant end grade.
+        intervals=np.r_[-overhang-.08,intervals,L+overhang+.08]
     batches=[]
     for a,b in zip(intervals,intervals[1:]):
         p=Polygon([org+t*a+n*150,org+t*a-n*150,org+t*b-n*150,org+t*b+n*150])

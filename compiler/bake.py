@@ -213,6 +213,9 @@ def build(limit=None):
     from . import sompa
     sompa.prepare(city)
     meilahti.prepare(city)
+    if FULL:
+        from . import luode
+        luode.prepare(city)
     report=safety(city)
     info('Grade and platform checks',report)
     service=hsl(city)
