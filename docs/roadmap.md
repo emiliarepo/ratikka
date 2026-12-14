@@ -26,7 +26,7 @@ This is the project backlog. Start here after any handoff. **In progress** means
 | 12 | Rautatientori – Yliskylän keskusta | Playable. Most extensive landmark pass, including the station, theatre, Hakaniemi and bay crossings. Check island road joins and ordinary residential blocks. |
 | 13 | Nihti – Maistraatintori | Playable. Detailed Sompasaari, REDI, Junatie, Verkkosaari, Vallilanlaakso, Pasila and Tripla. Follow up on Bryga, portal seams, planting and blank walls. |
 
-The next major landmark checks are West Terminal 2, Messukeskus, Parliament, Finlandia Hall, the Opera and the Arabia factory. Verify views from the actual rails before committing time to each. Reuse shared details and reserve bespoke work for recognisable sites.
+West Terminal 2, Parliament House and Karhupuisto are integrated. The remaining major landmark candidates are Messukeskus, Finlandia Hall, the Opera and the Arabia factory. Verify views from the actual rails before committing time to each. Reuse shared details and reserve bespoke work for recognisable sites.
 
 ## Release queue
 
