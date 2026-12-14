@@ -18,9 +18,9 @@ interface MetalMotionTimer {
 }
 interface NativeRenderProbe {
   eye: MetalMotionEye
-  T: {Vector3: new () => MetalMotionVector}
-  scene: object
-  sky: {reflect(eye: MetalMotionEye, reflectWater: boolean, force: boolean): void}
+  T: NativeProbeThree
+  scene: NativeProbeScene
+  sky: NativeProbeSky
   display: {getContext(): WebGL2RenderingContext; info: {reset(): void}}
   ctx: {time: number}
   draw(): void
