@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto"
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {plan,sample,demand,giveWay} from '../web/matkustajat/flow.js'
@@ -66,4 +67,28 @@ test('station-only rendering, camera culling and disposal',()=>{
   assert.equal(t.group.visible,false)
   t.dispose()
   assert.equal(t.group.children.length,0)
+})
+test('fixed-time passenger scenes match the original JS',()=>{
+  const eye={x:-240,y:5.7,z:-195}, t=createTravellers(station,data)
+  const snapshots=[]
+  for(const [hour,time,season] of [[8,28800,'winter'],[8,28800.02,'winter'],[12,43200,'summer']]){
+    t.update({hour,time,season,walker:eye},eye)
+    const h=createHash('sha256')
+    t.group.traverseVisible(mesh=>{
+      if(!mesh.isInstancedMesh)return
+      h.update(String(mesh.count)+':')
+      for(const attr of [mesh.instanceMatrix,mesh.instanceColor]){
+        if(!attr)continue
+        const data=attr.array.subarray(0,mesh.count*attr.itemSize)
+        h.update(Buffer.from(data.buffer,data.byteOffset,data.byteLength))
+      }
+    })
+    snapshots.push(h.digest('hex'))
+  }
+  t.dispose()
+  assert.deepEqual(snapshots,[
+    '7a419f432700b34d078b502e03be6050fcbcdd4696a32f859abfb45d6bcfbbef',
+    'b0eed2d719d38e01403f0439f530df508db2e5e0ab10dcfee8a669059043308b',
+    'd05efbf7564decacd816b50880c0b1e35ac9a761997120e6d724e8fc08845cd6'
+  ])
 })

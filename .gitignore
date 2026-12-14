@@ -34,6 +34,7 @@ __pycache__/
 /web/core/duties.js
 /web/core/separation.js
 /web/sharing/index.js
+/web/matkustajat/*.js
 /web/core/drive.js
 /web/core/stride.js
 /web/lahijuna/*.js
