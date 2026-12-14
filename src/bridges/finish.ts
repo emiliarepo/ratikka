@@ -62,6 +62,7 @@ const finish=`
   float g=grain(p*83.);
   float pixel=max(fwidth(p.x),fwidth(p.y));
   vec3 albedo=diffuseColor.rgb;
+  float stoneTone=.5,recess=0.;
   float moisture=.0;
   if(id>0.){
     float wear=mix(mix(.86,1.14,g),mix(.91,1.09,speck),.39);
@@ -75,13 +76,11 @@ const finish=`
       vec2 cell=q/size;
       cell.x+=.5*mod(floor(cell.y),2.);
       float edge=stoneJoint(q,size,small?.008:.012);
-      float detail=1.+(rcHash(cell)-.5)*(small?.49:.26);
+      stoneTone=rcHash(cell);
+      recess=edge;
+      float detail=1.+(stoneTone-.5)*(small?.49:.26);
       albedo*=mix(detail*(1.-edge*.57),1.,smoothstep(.04,.48,pixel/size.y));
-      if(small){
-        moisture=.27;
-      }else{
-        moisture=.22;
-      }
+      moisture=small?.27:.22;
     }else{
       float filling=grain(p*.5+grain(p*1.63)*.2);
       float grit=mix(.94+.12*g,1.,smoothstep(.012,.035,pixel));
