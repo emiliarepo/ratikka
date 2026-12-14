@@ -176,7 +176,14 @@ if(paths?.routes['13-1']){
           assert.equal(entry?.uid,id)
           assert.equal(entry.stock,'valmet')
           assert.equal(entry.number,77)
-          assert.ok(g.traffic.every(t=>t.uid===id||(shortPlatforms(routes[t.key].line)?t.stock==='valmet':!t.stock)))
+          for(const t of g.traffic){
+            if(t.uid===id)continue
+            const short=shortPlatforms(routes[t.key].line)
+            if(short&&t.run.restaurant&&!t.flip){
+              assert.equal(t.stock,'sparakoff')
+              assert.equal(t.number,175)
+            }else assert.equal(t.stock,short?'valmet':undefined)
+          }
           const selected=rideOptions(g,{entry})
           assert.equal(selected.stock,'valmet')
           assert.equal(selected.number,77)

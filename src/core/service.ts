@@ -152,6 +152,12 @@ class RunSection {
   }
 }
 
+// Use one field order for moving, dwelling and laying-over cars. These
+// objects are read repeatedly while comparing every scheduled approach.
+function moving({s,speed,acceleration}:Pick<Sample,'s'|'speed'|'acceleration'>):Sample{
+  return {s,speed,acceleration,doors:0,doorSide:1,stop:-1,until:0,active:true}
+}
+
 export class RunningChart {
   route: Route
   legs: RunSection[]
@@ -239,15 +245,14 @@ export class RunningChart {
       const doors=clamp(Math.min((t-run.arrive[i]-.4)/1.4,(until-1.6)/1.8),0,1)
       return {s:this.route.stops[i].s,speed:0,acceleration:0,doors,doorSide:this.route.stops[i].side,stop:i,until,active:t>=run.arrive[0]&&t<=lastDeparture(run)}
     }
-    const moving: Omit<Sample,'s'|'speed'|'acceleration'>={doors:0,doorSide:1,stop:-1,until:0,active:true}
     if(run.layover&&i===this.legs.length-1){
       const step=run.layover.findLast(step=>step.start<=t)
       if(!step)throw Error('Missing layover step for '+run.id)
       const {leg,start}=step
-      if(t>=start+leg.minimum)return {...moving,s:leg.start+leg.length,speed:0,acceleration:0}
-      return {...moving,...leg.at(t-start,leg.minimum)}
+      if(t>=start+leg.minimum)return moving({s:leg.start+leg.length,speed:0,acceleration:0})
+      return moving(leg.at(t-start,leg.minimum))
     }
-    return {...moving,...this.legs[i].at(-until,run.arrive[i+1]-run.depart[i])}
+    return moving(this.legs[i].at(-until,run.arrive[i+1]-run.depart[i]))
   }
 }
 
@@ -308,7 +313,8 @@ export class Timetable {
         if(t < -60 || t>DAY+21600)continue
         for(const run of this.candidates(this.runs[key][mod(d,7)],t)){
           if(t<run.arrive[0]||t>lastDeparture(run))continue
-          all.push({...this.charts[key].sample(run,t),key,run,offset,uid:run.uid})
+          const {s,speed,acceleration,doors,doorSide,stop,until,active}=this.charts[key].sample(run,t)
+          all.push({s,speed,acceleration,doors,doorSide,stop,until,active,key,run,offset,uid:run.uid})
         }
       }
     }

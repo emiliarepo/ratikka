@@ -80,7 +80,7 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 - Drive, ride or walk the line 12 corridor, operate doors, ring the bell, switch cameras, explore the live map, choose time and season and resume a saved session. Line 12 was the first playable corridor.
 - The city X54 has a white cab, round green side transition and yellow roof accent.
 - The University metro entrance and stairs, Hiekkasilta at Nihti, the station square kiosk and shelters and the stylised Ateneum replace earlier gaps. Recheck the surrounding grades and crossings as terrain changes.
-- The [public edition](https://ratikka-helsinki.emialis.chatgpt.site/) is independent of the earlier game. Keep both the earlier build and the ignored source archive intact.
+- The [public edition](https://ratikka.emialis.chatgpt.site/) uses the original address. The longer ratikka-helsinki address forwards players and credits links here. Publish game updates only to the canonical site. Retain the earlier build and the ignored source archive for recovery.
 
 ## Owner requests • 13 December 2026
 
