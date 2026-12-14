@@ -65,7 +65,10 @@ class Space:
         from .secondary import sauna_base
         columns=[q for key in ('vallila_blocks','kansi_blocks','pasila_blocks','rata_blocks','niemi_blocks','junatie_blocks','metrosilta_blocks')
                  for q in getattr(city,key,())]
-        self.blocks=stencil([sauna_base(f) for f in city.buildings]+columns).astype(bool)
+        columns.extend(getattr(city,'sompa_blocks',{}).values())
+        self.blocks=stencil([sauna_base(f).difference(city.sompa_cut)
+                             if f.id=='b873795' and hasattr(city,'sompa_cut') else sauna_base(f)
+                             for f in city.buildings]+columns).astype(bool)
         from .kaisa import exclude
         exclude(self.blocks)
         self.solid = stencil([f.g.buffer(2.8) for f in city.tracks] + [f.g.buffer(.45) for f in city.platforms]

@@ -108,9 +108,15 @@ class Buildings:
         if n>0:
             a = f.get('mesh_start')
             mesh=tri[a:a+n]
+            if f.get("soffit"):
+                from .verkko import shell
+                mesh=shell(f,mesh)
             from .secondary import SAUNA, sauna_mesh
             if f.id==SAUNA:
                 mesh=sauna_mesh(f,mesh)
+            elif f.id=='b873795' and hasattr(self.city,'sompa_cut'):
+                from .sompa import open_passage
+                mesh=open_passage(mesh,self.city.sompa_cut)
             elif collapsed(f.g,mesh):
                 fine = replacement(f)
                 if fine is None:
