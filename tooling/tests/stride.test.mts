@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {FixedClock} from '../web/core/drive.js'
-import {stepWalker} from '../web/core/stride.js'
+import {stepWalker,type Walker,type WalkInput,type WalkGround} from '../web/core/stride.js'
 
-const floor={move(p,x,z){p.x+=x;p.z+=z;return true}}
-function simulate(hz,inputs,ground=floor){
+const floor:WalkGround<Walker>={move(p,x,z){p.x+=x;p.z+=z;return true}}
+function simulate(hz:number,inputs:readonly WalkInput[],ground=floor){
   const clock=new FixedClock(),p={x:0,z:0,bearing:0},v={x:0,z:0}
   let meters=0
   for(const input of inputs){
@@ -22,12 +22,12 @@ test('walk, turn, run, reverse, coast to rest at 15–144 Hz',()=>{
   }
 })
 test('diagonal travel is normalized and the stick retains analog speed',()=>{
-  const length=(forward,right)=>simulate(60,[{forward,right}]).meters
+  const length=(forward:number,right:number)=>simulate(60,[{forward,right}]).meters
   assert.ok(Math.abs(length(1,1)-length(1,0))<1e-10)
   assert.ok(Math.abs(length(.5,0)*2-length(1,0))<1e-10)
 })
 test('slide parallel to a wall and count distance actually travelled',()=>{
-  const wall={move(p,x,z){return !x&&floor.move(p,x,z)}}
+  const wall:WalkGround<Walker>={move(p,x,z){return !x&&floor.move(p,x,z)}}
   const {p,meters}=simulate(15,[{forward:1,right:1}],wall)
   assert.equal(p.x,0)
   assert.ok(p.z< -1)

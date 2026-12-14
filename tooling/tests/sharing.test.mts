@@ -28,7 +28,9 @@ test('interpolate both ways including Pasila, with no extrapolation', () => {
   const {map} = createSharing(data)
   for (const s of [139.75,400,893.75,4984,5871.464]) {
     const t = map('13-0','11-0',s)
-    assert.ok(Math.abs(map('11-0','13-0',t)-s) < 1e-9)
+    assert.ok(t!==null)
+    const back=map('11-0','13-0',t)
+    assert.ok(back!==null && Math.abs(back-s) < 1e-9)
   }
   assert.equal(map('13-0','11-0',893.75),4400.0864)
   assert.equal(map('13-0','11-0',5871.4641),null)

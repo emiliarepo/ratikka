@@ -5,7 +5,7 @@ import {keySequence} from '../web/ui/codes.js'
 test('only contiguous letters count, including deliberate double letters',()=>{
   let enabled=false
   const {press,reset}=keySequence({furrymode:()=>{enabled=!enabled}})
-  const type=text=>[...text].map(press)
+  const type=(text:string)=>[...text].map(press)
   for(const extra of ['a','Escape','Backspace','Shift','1','ArrowUp',' ']){
     type('fur')
     assert.equal(press(extra),false)
@@ -23,9 +23,9 @@ test('only contiguous letters count, including deliberate double letters',()=>{
 })
 
 test('the matcher restarts on a shared prefix without consuming unrelated keys',()=>{
-  const results=[]
+  const results:number[]=[]
   const {press}=keySequence({paws:()=>results.push(1),paint:()=>results.push(2),idle:()=>results.push(3)})
-  const type=text=>[...text].map(press)
+  const type=(text:string)=>[...text].map(press)
   assert.deepEqual(type('pax'),[false,true,false])
   type('papawspapaintpaidle')
   assert.deepEqual(results,[1,2,3])

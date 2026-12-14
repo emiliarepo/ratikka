@@ -19,7 +19,7 @@ test('wrong RC data fails at the route or timetable boundary',()=>{
 })
 
 test('malformed samples and trip times identify the offending route',()=>{
-  const load=changes=>routesFrom({...paths,routes:{[key]:{...route,...changes}}})
+  const load=(changes:Record<string,unknown>)=>routesFrom({...paths,routes:{[key]:{...route,...changes}}})
   assert.throws(()=>load({speed:[30]}),/paths.rc 13-1.*speed/)
   assert.throws(()=>load({points:[[0,0,0],[1,null,0]]}),/paths.rc 13-1.*XYZ/)
   assert.throws(()=>load({stops:[]}),/paths.rc 13-1.*stops/)
@@ -50,7 +50,7 @@ test('check bridge bounds and turn flags, including sparse inputs',()=>{
     assert.throws(()=>routesFrom({...paths,bridges}),/bridge/)
   assert.throws(()=>routesFrom({...paths,turns:{[key]:{connector:1}}}),/turn/)
   const r=routesFrom({...paths,bridges:[{name:'span',ranges:{[key]:[3,9]}}]})[key]
-  assert.equal(r.bridgeAt(3).name,'span')
+  assert.equal(r.bridgeAt(3)?.name,'span')
   assert.equal(r.bridgeAt(10),undefined)
 })
 
@@ -62,7 +62,9 @@ test('reject malformed weeks, trip records, sparse arrays and direct chart input
   for(const rows of [null,{},[,],[null],[{...trip,date:'2026-12-32'}],[{...trip,trip_id:7}],
     ...[null,{},[1,,],[100,'2'],[NaN,1],[1,-Infinity],[1]].map(departures=>[{...trip,departures}])])
     assert.throws(()=>new Timetable(routes,{week,routes:{[key]:rows}}),/timetable.rc.*13-1/)
-  assert.throws(()=>table.charts[key].bind({...trip,arrivals:[100,,]}),/2 arrivals/)
+  // JS callers can still pass a sparse array to the typed chart API.
+  const chart=table.charts[key]
+  assert.throws(()=>Reflect.apply(chart.bind,chart,[{...trip,arrivals:[100,,]}]),/2 arrivals/)
   assert.throws(()=>new Timetable(routes,{week,routes:{[key]:[trip,trip]}}),/Duplicate service/)
 })
 
@@ -72,6 +74,7 @@ test('published times stay separate from the extra physical leg',()=>{
     routes:{[key]:{...route,length:30,last:30,points:[[0,0,0],[30,0,0]],stops}}})
   const table=new Timetable(routes,{week,routes:{[key]:[trip],unused:null}})
   const run=table.byId.get(week+'/'+key+'/loop')
+  assert.ok(run)
   assert.equal(run.trip,trip)
   assert.equal(run.trip.arrivals.length,2)
   assert.equal(run.arrive.length,3)
