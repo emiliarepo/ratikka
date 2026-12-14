@@ -190,3 +190,7 @@ Activated the [Kiasma exterior](kiasma.md) with one renderer owner for its exist
 ### Coastcheck CLI migration
 
 The walking and bridge approach diagnostic now builds from strict TypeScript. Existing commands keep their paths and output. A subprocess test uses the compiled collision module and a tiny packed city to exercise a continuous seam and a missing neighbor.
+
+### Speed counterfactual CLI migration
+
+The offline speed-report reader and running-time comparison now build from strict TypeScript. The emitted CLI still uses the game route and running chart modules and never modifies packed route data.

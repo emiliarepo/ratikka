@@ -170,3 +170,6 @@ __pycache__/
 
 /sources/coastcheck/joins.mjs
 /tests/coastcheck.test.mjs
+
+/sources/speeds/timing.mjs
+/tests/speed-timing.test.mjs
