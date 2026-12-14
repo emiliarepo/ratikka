@@ -64,6 +64,8 @@ Replaced stacked instructions with a [single stop sign and contextual actions](h
 
 The mall now has a glazed arcade, entrances and a more detailed metro station. [Leonkatu](sornainen.md) passes under the elevated structures at street level. The [Junatie road deck](junatie.md) and [metro viaducts](metrosilta.md) continue across both sides of REDI. These structures remain part of the scenery. The playable vehicles are trams.
 
+On the local [Bryga branch](redi.md#bryga-and-the-eastern-portals), rebuilt the planted deck, separated the two glass portals and aligned retail cladding with the copper below. Kept the improved tower glazing and crowns. Compared the eastern approach from Bird and the Kalasatamankatu return at street level. Both tram directions passed the 15 Hz clearance checks. Publication is pending integration.
+
 ## Along lines 11 and 13
 
 Rebuilt the [Sompasaari waterfront](sompa.md), [Verkkosaari streets](verkko.md) and [Vallilanlaakso green corridor](laakso.md). The combined 1,071-tile build passed the rail and service checks, including all 3,413 trips, 3,309 duty handovers, 80 platform visits and 1,994 tile joins. Checked both driving and riding across all six directions on desktop and two phone layouts. Remaining approximations include the construction plots, occasional gaps in pavement detail and the shape of the tunnel banks.

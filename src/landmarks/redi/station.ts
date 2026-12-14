@@ -1,7 +1,9 @@
+import type {Kit} from './detail.js'
+
 const graphite=0x29383e,steel=0x5c6e74,aluminium=0xadb9b9,white=0xe0ded2
 const gold=0xc89943,concrete=0xafa79a,brick=0x713b33
 
-export function stationDetail({wall,part,flush}){
+export function stationDetail({wall,part,flush}:Kit){
   // West pavilion under the elevated station. Door centres taken from
   // w95841047 and w159206278 at the clipped public path endpoints.
   const west=wall(-21,0,0,-1)
@@ -102,9 +104,6 @@ export function stationDetail({wall,part,flush}){
   for(let z=-17.68;z<-10.12;z+=.52)part(-28.5,17.8,z,96.8,.18,.41,0x808689)
   for(let x=-77;x<21;x+=2.8)part(x,12.93,-14.03,.065,1.94,.075,graphite)
   for(const y of [12.51,13.35,13.88])part(-28.5,y,-14.03,97,.046,.048,graphite)
-  for(const z of [-15.95,-12.1]){
-    for(let x=-77.56;x<21;x+=.78)part(x,12.09,z,.21,.067,2.34,0x776b5b)
-  }
   flush('Metroasema – laiturit',390)
 
   // Gold ceramic pier infill, pale arrises, bearing plates and service ducts.
