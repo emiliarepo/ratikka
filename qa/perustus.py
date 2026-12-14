@@ -1,36 +1,104 @@
 """List wall/terrain outliers near operating routes in an already packed city."""
 import argparse
 from base64 import b64decode
+from functools import lru_cache
 import gzip
 import json
 from pathlib import Path
+import re
 import sys
 
 import numpy as np
 from scipy.spatial import cKDTree
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from compiler.geo import OUT, T, X0, Z0, X1, Z1, read
-from compiler.perustus import SPECIAL, elevation, trace
+from compiler.geo import OUT, T, read
+from compiler.perustus import SPECIAL, trace, triangle_height
+
+GREEN = {'meadow','trees','shrub','garden'}
 
 
-def load(path):
-    meta = read(path/'city.json')
-    if meta['bounds'] != [X0,Z0,X1,Z1]:
-        raise ValueError('Set RATIKKA_LINES to match the packed city extent')
-    h = np.full((Z1-Z0+1,X1-X0+1),np.nan,dtype='float32')
-    with gzip.open(path/'paths.rc') as src:
-        paths = json.load(src)
-    records = {}
-    for key in meta['cells']:
-        with gzip.open(path/'tiles'/(key+'.rc')) as src:
-            tile = json.load(src)
-        x,z = tile['i']*T,tile['k']*T
-        h[z-Z0:z-Z0+T+1,x-X0:x-X0+T+1] = np.frombuffer(
-            b64decode(tile['h']),'<i2').reshape(T+1,T+1)*.01
-        for b in tile['buildings']:
-            records[b['id']] = b,np.array([x+T//2,0,z+T//2])
-    return records,h,paths
+class PackedCity:
+    def __init__(self,path):
+        self.path = path
+        meta = read(path/'city.json')
+        if meta['version']!=1 or meta['tileSize']!=T:
+            raise ValueError('Expected RC v1 with 192 m tiles')
+        self.keys = tuple(meta['cells'])
+        if any(not re.fullmatch(r'-?\d+_-?\d+',k) for k in self.keys):
+            raise ValueError('Invalid tile key in city manifest')
+        self.cells = set(self.keys)
+        self.materials = meta['materials']
+
+    @lru_cache(maxsize=24)
+    def tile(self,key):
+        if key not in self.cells:
+            return
+        try:
+            with gzip.open(self.path/'tiles'/(key+'.rc')) as src:
+                tile = json.load(src)
+        except FileNotFoundError:
+            return
+        i,k = map(int,key.split('_'))
+        factor = tile['factor']
+        if (tile['version']!=1 or tile['i']!=i or tile['k']!=k or factor not in (1,3)):
+            raise ValueError(f'Bad RC tile header for {key}')
+        h = np.frombuffer(b64decode(tile['h']),'<i2').reshape(T+1,T+1)
+        dim = T*factor+2
+        ground = np.frombuffer(b64decode(tile['ground']),np.uint8).reshape(dim,dim)
+        return tile['buildings'],h,ground,factor
+
+    def buildings(self,keys):
+        for key in keys:
+            i,k = map(int,key.split('_'))
+            tile = self.tile(key)
+            if tile is None:
+                raise ValueError(f'Missing selected building tile {key}; supply an available --tile')
+            origin = np.array([i*T+T//2,0,k*T+T//2])
+            for building in tile[0]:
+                yield key,building,origin
+
+    def seams(self,keys):
+        """Compare both packed copies of each available border touching a selected tile."""
+        pairs = set()
+        for key in keys:
+            i,k = map(int,key.split('_'))
+            pairs.update((i+dx,k+dz,axis) for dx,dz,axis in (
+                (0,0,'east'),(-1,0,'east'),(0,0,'south'),(0,-1,'south')))
+        checked = 0
+        differences = []
+        for i,k,axis in sorted(pairs):
+            a = f'{i}_{k}'
+            b = f'{i+1}_{k}' if axis=='east' else f'{i}_{k+1}'
+            left,right = self.tile(a),self.tile(b)
+            if left is None or right is None:
+                continue
+            checked += 1
+            L,R = left[1],right[1]
+            first,last = (L[:,-1],R[:,0]) if axis=='east' else (L[-1,:],R[0,:])
+            delta = int(np.max(abs(first.astype(int)-last.astype(int))))
+            if delta:
+                differences.append((a,b,delta))
+        return checked,differences
+
+    def sample(self,points):
+        """Centimetres and material IDs, using the same tile owner as Ground.surface."""
+        cells = np.floor(points/T).astype(int)
+        unique,groups = np.unique(cells,axis=0,return_inverse=True)
+        heights = np.full(len(points),np.nan)
+        materials = np.full(len(points),-1,dtype=int)
+        for group,(i,k) in enumerate(unique):
+            take = np.flatnonzero(groups==group)
+            tile = self.tile(f'{i}_{k}')
+            if tile is None:
+                continue
+            _,h,ground,factor = tile
+            x,z = (points[take]-np.array([i,k])*T).T
+            u,v = np.floor(x).astype(int),np.floor(z).astype(int)
+            a,b,c,d = np.array([h[v,u],h[v,u+1],h[v+1,u],h[v+1,u+1]],dtype=float)
+            heights[take] = triangle_height(a,b,c,d,x-u,z-v)
+            materials[take] = ground[(z*factor).astype(int)+1,(x*factor).astype(int)+1]
+        return heights,materials
 
 
 def bottom(b,origin):
@@ -52,7 +120,7 @@ def bottom(b,origin):
     return e,np.array(list(by_edge.values()))
 
 
-def audit(b,origin,h):
+def audit(b,origin,city):
     edges,foot = bottom(b,origin)
     d = edges[:,1]-edges[:,0]
     length = np.linalg.norm(d,axis=1)
@@ -63,15 +131,15 @@ def audit(b,origin,h):
     tangent = d[use]/length[use,None]
     points,owner = trace(edges)
     normal = tangent[owner][:,[1,0]]*[1,-1]
-    samples = [elevation(h,p) for p in (points,points+normal,
-                points+normal-tangent[owner],points+normal+tangent[owner])]
-    if any(v is None or not np.isfinite(v).all() for v in samples):
+    outside = points+normal
+    probes = np.concatenate((points,outside,outside-tangent[owner],outside+tangent[owner]))
+    h,material = city.sample(probes)
+    if not np.isfinite(h).all():
         return
-    grade,outside,left,right = samples
-    # The window datum differs from the buried toe on extrusions. Report
-    # visible burial against that datum and daylight against real geometry.
-    return points,dict(gap=foot[owner]-grade,burial=grade-100*b['base'],
-                       crossfall=abs(outside-grade),step=abs(2*outside-left-right))
+    grade,outside,left,right = np.split(h,4)
+    return points,material[len(points):2*len(points)],dict(
+        gap=foot[owner]-grade,burial=grade-100*b['base'],
+        crossfall=abs(outside-grade),step=abs(2*outside-left-right))
 
 
 def main():
@@ -79,40 +147,60 @@ def main():
     parser.add_argument('city',type=Path,nargs='?',default=OUT)
     parser.add_argument('--radius',type=float,default=80)
     parser.add_argument('--limit',type=int,default=5)
+    parser.add_argument('--tile',action='append',help='Scan buildings stored in this packed tile; repeat for more tiles')
+    parser.add_argument('--green',action='store_true',help='Keep probes facing a meadow, tree, shrub or garden material')
     args = parser.parse_args()
-    buildings,h,paths = load(args.city)
+    city = PackedCity(args.city)
+    keys = list(dict.fromkeys(args.tile)) if args.tile else city.keys
+    if any(key not in city.cells for key in keys):
+        parser.error('A selected --tile is not listed in city.json')
+    with gzip.open(args.city/'paths.rc') as src:
+        paths = json.load(src)
     lines = {}
     for route in paths['routes'].values():
         lines.setdefault(str(route['line']),[]).extend(route['points'])
-    rows = []
-    skipped = 0
-    for key,(b,o) in buildings.items():
+    trees = {line:cKDTree(np.asarray(track)[:,[0,2]]) for line,track in lines.items()}
+    kinds = {'gap':5,'burial':120,'crossfall':25,'step':25}
+    hits = {line:{name:[] for name in kinds} for line in trees}
+    green = [i for i,name in enumerate(city.materials) if name in GREEN]
+    incomplete = audited = 0
+    for tile,b,o in city.buildings(keys):
+        key = b['id']
         if b.get('landmark') or key in SPECIAL:
             continue
-        result = audit(b,o,h)
+        result = audit(b,o,city)
         if result is None:
-            skipped += 1
+            incomplete += 1
             continue
-        points,values = result
-        rows.append((key,b['address'],points,values))
-    print('audited',len(rows),'incomplete terrain or geometry',skipped)
-    for line,track in lines.items():
-        tree = cKDTree(np.asarray(track)[:,[0,2]])
-        hits = {name:[] for name in ('gap','burial','crossfall','step')}
-        for key,address,p,values in rows:
-            # First reject distant blocks with a conservative bounding circle.
-            c = (p.min(axis=0)+p.max(axis=0))*.5
-            if tree.query(c)[0] > args.radius+np.linalg.norm(np.ptp(p,axis=0))*.5:
+        audited += 1
+        p,material,values = result
+        facing = np.isin(material,green) if args.green else np.ones(len(p),dtype=bool)
+        if not facing.any():
+            continue
+        c = (p.min(axis=0)+p.max(axis=0))*.5
+        extent = np.linalg.norm(np.ptp(p,axis=0))*.5
+        for line,tree in trees.items():
+            if tree.query(c)[0] > args.radius+extent:
                 continue
             d = tree.query(p,distance_upper_bound=args.radius)[0]
-            if not np.isfinite(d).any():
+            eligible = facing & np.isfinite(d)
+            if not eligible.any():
                 continue
             for name,v in values.items():
-                j = np.argmax(np.where(np.isfinite(d),v,-np.inf))
-                hits[name].append((round(v[j],1),key,address,*p[j].round(2),round(d[j],1)))
-        for name,threshold in zip(hits,(5,120,25,25)):
-            cases = [v for v in hits[name] if v[0]>threshold]
-            print('line',line,name,'>',threshold,'cm',len(cases),'of',len(hits[name]))
+                j = np.argmax(np.where(eligible,v,-np.inf))
+                m = material[j]
+                surface = city.materials[m] if 0<=m<len(city.materials) else 'unknown'
+                row = (round(v[j],1),key,b.get('address',''),*p[j].round(2),round(d[j],1),tile,surface)
+                hits[line][name].append(row)
+    print('audited',audited,'incomplete terrain or geometry',incomplete)
+    checked,seams = city.seams(keys)
+    print('checked packed ground seams',checked,'mismatches',len(seams))
+    for a,b,delta in seams[:args.limit]:
+        print(' ',a,b,'max difference',delta,'cm')
+    for line,metrics in hits.items():
+        for name,threshold in kinds.items():
+            cases = [v for v in metrics[name] if v[0]>threshold]
+            print('line',line,name,'>',threshold,'cm',len(cases),'of',len(metrics[name]))
             for row in sorted(cases,reverse=True)[:args.limit]:
                 print(' ',*row)
 
