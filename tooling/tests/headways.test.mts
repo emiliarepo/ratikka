@@ -24,13 +24,13 @@ test('highest deck triangle wins across negative grid cells',()=>{
 })
 
 const line=()=>new Route('12-0',{length:50,first:17,last:33,points:Array.from({length:51},(_,i)=>[i,0,0]),
-  stops:[{name:'a',s:17},{name:'b',s:33}],speed:Array(51).fill(20)})
+  stops:[{name:'a',s:17,side:1},{name:'b',s:33,side:1}],speed:Array(51).fill(20)})
 
 test('each running edge, check lip and centre blocks on near terrain alone',()=>{
   const route=line(),index=deckIndex()
   for(const side of [-.559,-.44,0,.44,.559]){
     const stats=measurements(route)
-    const heights=(x,z)=>[z===side?-.012:-.03,0,1]
+    const heights=(_x:number,z:number)=>[z===side?-.012:-.03,0,1]
     surfaces(route,{...route.pose(10),s:10},heights,index,stats)
     const {failures,lod}=stats.report()
     assert.deepEqual(lod,[1,1,1])
@@ -47,13 +47,15 @@ test('a deck obstruction reports its feature separately from clear ground',()=>{
   const {failures}=stats.report()
   assert.equal(failures.length,1)
   assert.equal(failures[0].name,'deckMm')
-  assert.equal(failures[0].detail.id,'deck')
+  const detail=failures[0].detail
+  assert.ok(detail&&typeof detail==='object')
+  assert.equal(detail.id,'deck')
 })
 
 test('sweep covers both ends and flags a sideways kink and detached car',()=>{
   const route=line(),points=[...stations(route)]
   assert.equal(points[0].s,0)
-  assert.equal(points.at(-1).s,route.length)
+  assert.equal(points.at(-1)?.s,route.length)
   assert.ok(points.slice(1).every((p,i)=>p.s-points[i].s<=.2))
   const measure=()=>{
     const stats=measurements(route),visit=alignment(route,angle,stats.check)
@@ -77,8 +79,11 @@ test('ride rejects a jump even if traffic and rider jump together',()=>{
   const route=line(),stats=measurements(route)
   const run={uid:'scheduled',day:0,start:10,arrive:[10,11]}
   class Jump {
+    clock=0;controlled='';ride=run
+    train:{s:number;speed:number;acceleration?:number}={s:0,speed:0}
+    traffic:{uid:string;s:number}[]=[]
     start(){this.clock=9;this.controlled=run.uid;this.ride=run;this.train={s:17,speed:0}}
-    advance(dt){
+    advance(dt:number){
       this.clock+=dt
       this.train={s:this.clock>=10?33:17,speed:0,acceleration:0}
       this.traffic=[{...this.train,uid:run.uid}]
@@ -92,8 +97,11 @@ test('ride rejects a new vehicle even on the same scheduled trip',()=>{
   const route=line(),stats=measurements(route)
   const run={uid:'scheduled',vehicle:'fleet-1',day:0,start:10,arrive:[10,11]}
   class Swap {
+    clock=0;controlled='';ride=run
+    train={s:0,speed:0}
+    traffic:{uid:string;s:number}[]=[]
     start(){this.clock=9;this.controlled=run.vehicle;this.ride=run;this.train={s:17,speed:0}}
-    advance(dt){
+    advance(dt:number){
       this.clock+=dt
       this.controlled='fleet-2'
       this.traffic=[{...this.train,uid:this.controlled}]

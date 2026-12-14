@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url'
 import {alignment,deckIndex,measurements,stations,terrain} from './headways.mjs'
 
 import {loadWeb} from './bridge-walks.mjs'
-import {fittings,isPair,list,numbers,record,type AuditCrossing,type FittableBridge} from './waychecks/paths.mjs'
+import {fittings,isPair,list,numbers,record,type AuditCrossing} from './waychecks/paths.mjs'
 import type {Route,Routes,Stop} from '../web/core/route.js'
 import type {Levels,contains as containsFn} from '../web/core/spatial.js'
 import type {portals} from '../web/interior/index.js'
@@ -23,7 +23,7 @@ type Solid={
   tri?:string|null
   x:number
   z:number
-  triangles?:Int16Array|Int32Array
+  triangles?:ArrayLike<number>
   uncertain?:boolean
 }
 type Pasila={rows:number[][];way:string}
@@ -110,7 +110,7 @@ export function structures(paths:ReturnType<typeof fittings> & {routes:Routes;pa
 
 // A vertical ray through a closed LoD2 solid encounters alternating floors
 // and roofs. An odd count is ambiguous, e.g. an open or clipped shell.
-export function meshHit(b:Solid,x:number,z:number,y:number){
+export function meshHit(b:Pick<Solid,'x'|'z'> & Partial<Pick<Solid,'triangles'|'id'|'tri'|'wide'>>,x:number,z:number,y:number){
   if(!b.triangles){
     if(typeof b.tri!=='string')throw Error('Bad mesh '+b.id)
     const bytes=Buffer.from(b.tri,'base64')
@@ -198,7 +198,9 @@ export function stream(meta:unknown,read:(name:string)=>unknown,contains:typeof 
   return {ground,building,cells:tiles.size}
 }
 
-export function requiredSpans(route:Route,bridges:readonly FittableBridge[]){
+type SpanRoute=Pick<Route,'key'|'line'> & {nearest(x:number,z:number):Pick<ReturnType<Route['nearest']>,'s'|'distance'>}
+type SpanLink={way:string;points:readonly (readonly [number,number,number,...number[]])[]}
+export function requiredSpans(route:SpanRoute,bridges:readonly SpanLink[]){
   const ids=route.line==='12'?primary:route.line==='11'?[...shared,...northern]:route.line==='13'?northern:[]
   const spans=[]
   for(const id of ids){
@@ -213,7 +215,12 @@ export function requiredSpans(route:Route,bridges:readonly FittableBridge[]){
   return {ids,spans}
 }
 
-type World=ReturnType<typeof stream> & {deck:ReturnType<typeof structures>;levels:Pick<Levels,'at'>;portals:typeof portals;angle:(a:number,b:number)=>number}
+type World={
+  ground:ReturnType<typeof stream>['ground']
+  deck(x:number,z:number,y:number):{y:number;id?:string;overhead:number;roof?:string;missing?:string}
+  building(x:number,z:number,y:number):(Pick<Solid,'id'> & Partial<Pick<Solid,'base'|'top'|'uncertain'>>)|null|undefined
+  levels:Pick<Levels,'at'>;portals:typeof portals;angle:(a:number,b:number)=>number
+}
 type Check=ReturnType<typeof measurements>['check']
 export function surface(p:Sample,world:Pick<World,'ground'|'deck'>,required:string|undefined,seen:Seen,check:Check,warn:Check){
   const {s,y}=p
@@ -255,7 +262,7 @@ export function doorsAt(route:Route,stop:Stop,{portals,levels}:Pick<World,'porta
   return {name:stop.name,code:stop.code,s:stop.s,reachable:doors.length-missed.length,missed}
 }
 
-export function scan(route:Route,paths:{bridges:FittableBridge[]},world:World){
+export function scan(route:Route,paths:{bridges:readonly SpanLink[]},world:World){
   if(!route.line||!route.stops.length||route.points.length<2||!Number.isFinite(route.length)||route.length<=0||
     route.speed.length!==route.points.length||route.points.some(p=>p.length<3||!p.every(Number.isFinite))||
     route.stops.some((p,i)=>!Number.isFinite(p.s)||p.s<17||p.s>route.length-17||
@@ -314,7 +321,7 @@ export async function inspect(city:string){
     pasila={way:paths.pasila.way,rows:paths.pasila.rows}
   }
   const geometry=fittings(paths)
-  const world:World={...stream(read('city.json'),read,contains),angle,portals,
+  const world:World & {cells:number}={...stream(read('city.json'),read,contains),angle,portals,
     levels:new Levels({bridges:[],platforms:paths.platforms}),deck:structures({...geometry,routes,pasila},{fitBridges,deck,contains})}
   const results:Record<string,ReturnType<typeof scan>>={}
   for(const route of Object.values(routes))results[route.key]=scan(route,geometry,world)

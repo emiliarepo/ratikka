@@ -7,8 +7,6 @@ import {pathToFileURL} from 'node:url'
 import {loadWeb} from './bridge-walks.mjs'
 import {fittings,record} from './waychecks/paths.mjs'
 import type {Route,Routes,Section} from '../web/core/route.js'
-import type {Timetable} from '../web/core/service.js'
-import type {Session} from '../web/core/session.js'
 
 type Point={s:number;x:number;y:number;z:number;tx:number;tz:number}
 type Detail=number|{side?:number;id?:string|number;expected?:string;actual?:string;x?:number;z?:number;base?:number;top?:number}|string
@@ -213,13 +211,28 @@ export function alignment(route:Route,angle:(a:number,b:number)=>number,check:Ch
   }
 }
 
-export function ride(routes:Routes,key:string,table:Timetable,Session:typeof import('../web/core/session.js').Session,hz:number,{check,nearest}:ReturnType<typeof measurements>){
+interface ReplayRun {
+  uid:string;day:number;start:number;arrive:readonly number[]
+  vehicle?:string
+  next?:{key:string;uid:string}|null
+}
+interface ReplayTable {runs:Record<string,readonly (readonly ReplayRun[])[]>}
+interface ReplayGame {
+  clock:number;controlled:string|null
+  ride?:{uid:string;run?:unknown}|null
+  train:{s:number;speed:number;acceleration?:number}
+  traffic:readonly {uid:string;s:number;run?:unknown}[]
+  start(request:{mode:'ride';key:string;rideId:string;time:number;offset:number}):void
+  advance(dt:number):void
+}
+export function ride<T extends ReplayTable>(routes:Routes,key:string,table:T,
+  Session:new(routes:Routes,table:T)=>ReplayGame,hz:number,{check,nearest}:ReturnType<typeof measurements>){
   const route=routes[key],game=new Session(routes,table)
   const runs=table.runs[key].flat()
   const run=runs.find(r=>r.start>=43200&&r.start<46800)??runs[0]
   if(!run)throw Error('No scheduled run for '+key)
   const offset=run.day*86400,dt=1/hz
-  const vehicle='vehicle' in run?run.vehicle:undefined
+  const vehicle=run.vehicle
   game.start({mode:'ride',key,rideId:run.uid,time:offset+run.start-1,offset})
   let frames=0
   const arrival=run.arrive[run.arrive.length-1]
@@ -230,14 +243,15 @@ export function ride(routes:Routes,key:string,table:Timetable,Session:typeof imp
     const {s,speed,acceleration}=game.train
     if(++frames>hz*3600||game.controlled!==(vehicle??run.uid))throw Error('Ride stalled or changed vehicle')
     if(game.ride?.uid!==run.uid){
-      if(!('next' in run)||!run.next||typeof run.next!=='object'||!('key' in run.next)||typeof run.next.key!=='string'||!('uid' in run.next)||typeof run.next.uid!=='string'||game.ride?.run!==run.next||game.clock<arrival+offset)throw Error('Unexpected switch')
-      const target=routes[run.next.key]
+      const next=run.next
+      if(!next||game.ride?.run!==next||game.clock<arrival+offset)throw Error('Unexpected switch')
+      const target=routes[next.key]
       const end=route.pose(route.last),start=target.pose(game.train.s)
       const error=Math.hypot(end.x-start.x,end.y-start.y,end.z-start.z)
       check('terminalError'+hz,error,route.last,.001)
       const npc=game.traffic.find(e=>e.uid===vehicle)
-      check('npcError'+hz,npc?.run===run.next?Math.abs(s-npc.s):1,route.last,1e-6)
-      return {hz,uid:run.uid,frames,turn:run.next.uid}
+      check('npcError'+hz,npc?.run===next?Math.abs(s-npc.s):1,route.last,1e-6)
+      return {hz,uid:run.uid,frames,turn:next.uid}
     }
     const ds=s-old.s,expected=dt*(old.speed+speed)/2
     const npc=game.traffic.find(e=>e.uid===(vehicle??run.uid))
