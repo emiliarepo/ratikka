@@ -1,21 +1,27 @@
 import * as T from 'three'
 
+export type AtlasUV=[number,number,number,number]
+type Label={uv:AtlasUV;aspect:number}
+type Paint=string|CanvasGradient|CanvasPattern
+
 // One shared, mipmapped sheet. All drawing coordinates are in local pixels.
 export function makeAtlas(){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=2048
-  const c=canvas.getContext('2d')
-  const rect=(x,y,w,h,paint)=>{
+  const context=canvas.getContext('2d')
+  if(!context)throw new Error('Missing streetfront Canvas2D')
+  const c=context
+  const rect=(x:number,y:number,w:number,h:number,paint:Paint)=>{
     c.fillStyle=paint
     c.fillRect(x,y,w,h)
   }
-  const disc=(x,y,r,paint)=>{
+  const disc=(x:number,y:number,r:number,paint:Paint)=>{
     c.fillStyle=paint
     c.beginPath()
     c.arc(x,y,r,0,Math.PI*2)
     c.fill()
   }
-  const uv=(x,y,w,h)=>[x/2048,1-(y+h)/2048,(x+w)/2048,1-y/2048]
+  const uv=(x:number,y:number,w:number,h:number):AtlasUV=>[x/2048,1-(y+h)/2048,(x+w)/2048,1-y/2048]
   const panes=[]
   for(let i=0;i<16;i++){
     const x=i%4*512,y=Math.floor(i/4)*256
@@ -32,7 +38,7 @@ export function makeAtlas(){
     rect(0,0,512,512,shade)
     const wood='#422d21',iron='#142126',paper='#e4d3ab'
     const inks=['#aa593a','#d2b88a','#686650','#d89a53','#813d29','#49706c']
-    const ink=n=>inks[(i+n)%6]
+    const ink=(n:number)=>inks[(i+n)%6]
     for(let k=0;k<4&&i<8;k++){
       rect(38+k*123,106,94,152,wood)
       rect(44+k*123,112,82,140,ink(3*k))
@@ -163,10 +169,11 @@ export function makeAtlas(){
   const texture=new T.CanvasTexture(canvas)
   texture.colorSpace=T.SRGBColorSpace
   texture.anisotropy=4
-  const labels=new Map()
-  function label(name,bg,serif=false){
+  const labels=new Map<string,Label>()
+  function label(name:string,bg:number,serif=false){
     const key=[name,bg,serif].join('|')
-    if(labels.has(key))return labels.get(key)
+    const existing=labels.get(key)
+    if(existing)return existing
     const slot=labels.size
     if(slot>=64)throw Error('Streetfront atlas full')
     const x=slot%4*512,y=1024+Math.floor(slot/4)*64

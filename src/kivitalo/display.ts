@@ -3,6 +3,10 @@ import * as T from 'three'
 // Unlabelled display cases behind the bronze frames. The room is sampled
 // behind the glass and the sky is sampled in front, so the two slip in
 // opposite directions during a pass. No baked light or external textures.
+export interface DisplayCase {
+  x:number;y:number;z:number;nx:number;nz:number;w:number;h:number;arch:number;id:number
+}
+
 export function displays(){
   const plane=new T.PlaneGeometry()
   const night={value:0}
@@ -48,7 +52,7 @@ export function displays(){
       diffuseColor.rgb=c;
     `)
   }
-  function make(list){
+  function make(list:readonly DisplayCase[]){
     if(!list.length)return
     const m=new T.InstancedMesh(plane,mat,list.length)
     const matrix=new T.Matrix4(),code=new T.Color()
@@ -58,5 +62,5 @@ export function displays(){
     })
     return m
   }
-  return {make,update(ctx){night.value=ctx.night??0},dispose(){plane.dispose();mat.dispose()}}
+  return {make,update(ctx:{night?:number}){night.value=ctx.night??0},dispose(){plane.dispose();mat.dispose()}}
 }
