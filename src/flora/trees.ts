@@ -70,24 +70,25 @@ export function geometry(m:TreeModel,id:number) {
   }
   function quad(k:number) {index.push(k,k+1,k+2,k+2,k+1,k+3)}
   // Use the same contact shade on both sides of each shared trunk ring.
-  const bark=(y:number)=>.21+.61*(1-Math.exp(-45*y))
+  const bark=(y:number)=>.18+.68*(1-Math.exp(-32*y))
   for(const [a,b,w,v,sides] of m.limbs) {
     // Shared horizontal rings leave no cracks at bends in the trunk.
     const axis=sides===8?up:b.clone().sub(a).normalize()
     const right=axis.clone().cross(V(1,0,0)).normalize()
     const side=axis.clone().cross(right)
     const cell=id===0 && (sides===8 || w>.002)?7:15
-    for(let i=0;i<=sides;i++) {
+    const start=position.length/3
+    // Fine twigs end in a single point. Their bark is subpixel at street
+    // distance, so wrap the final face back to the first vertex.
+    if(v===0)vertex(b,axis,cell,.5,.03,bark(b.y))
+    for(let i=0;i<(v===0?sides:sides+1);i++) {
       const angle=i*2*Math.PI/sides
       const n=right.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side,Math.sin(angle))
       const u=.03+.94*i/sides
-      if(i<sides) {
-        const k=position.length/3
-        if(v===0) index.push(k,k+1,k+2)
-        else quad(k)
-      }
+      if(v===0)index.push(start+1+i,start,start+1+(i+1)%sides)
+      else if(i<sides)quad(position.length/3)
       vertex(a.clone().addScaledVector(n,w),n,cell,u,.97,bark(a.y))
-      vertex(b.clone().addScaledVector(n,v),n,cell,u,.03,bark(b.y))
+      if(v!==0)vertex(b.clone().addScaledVector(n,v),n,cell,u,.03,bark(b.y))
     }
   }
   // One rounded envelope per species plus a smaller lobe around each twig.
@@ -121,7 +122,14 @@ export function geometry(m:TreeModel,id:number) {
     } else quad(k)
     for(const y of [-.5,.5]) for(const x of [-.5,.5]) {
       const q=p.clone().addScaledVector(right,x*w).addScaledVector(vertical,y*h)
-      if(curved) q.addScaledVector(axis,-w*.18)
+      if(curved) {
+        q.addScaledVector(axis,-w*.21)
+        q.y-=h*(id===0?.12:.065)
+      } else if(id<5) {
+        // Twist the fan around the supporting diagonal, keeping the
+        // attachment at p without spending extra triangles on needles.
+        q.addScaledVector(axis,-w*.16*Math.abs(x+y))
+      }
       if(id<5) q.y=Math.max(0,Math.min(1,q.y))
       leaf(q,p,w,h,shade*(.88+.39*(q.y-p.y)/h),x*.94+.5,.5-y*.94)
     }
@@ -130,15 +138,16 @@ export function geometry(m:TreeModel,id:number) {
   return buffers(position,normal,uv,color,index)
 }
 
-export function distant(cross:boolean) {
+export function distant(layered:boolean) {
   const position:number[]=[],normal:number[]=[],uv:number[]=[],color:number[]=[],index:number[]=[]
-  for(let i=0;i<(cross?2:1);i++) {
+  for(const layer of layered?[2,0,1]:[3]) {
     const k=position.length/3
+    const depth=[0,-.21,.21,0][layer]
     for(const y of [0,1]) for(const x of [-.5,.5]) {
-      position.push(i?0:x,y,i?x:0)
+      position.push(x,y,depth)
       normal.push(0,1,0)
-      uv.push(x*.94+.5,.03+y*.94)
-      const s=y?.85:.19
+      uv.push((layer%2+x*.94+.5)*.5,(1-Math.floor(layer/2)+.03+y*.94)*.5)
+      const s=y?.96:.32
       color.push(s,s,s)
     }
     index.push(k,k+1,k+2,k+2,k+1,k+3)
