@@ -8,10 +8,10 @@ import { routesFrom, Route } from '../web/core/route.js';
 
 // Geometry and state checks need only a canvas drawing sink. Browser QA exercises the actual atlas.
 const noop = () => {};
-const context = new Proxy({}, { get: (target, key) => target[key] ?? noop });
-globalThis.document = { createElement: () => ({ getContext: () => context }) };
-const close = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
-const world = (s, z) => s.group.localToWorld(new T.Vector3(0, 0, z));
+const context = new Proxy({}, { get: (target, key) => Reflect.get(target,key) ?? noop });
+Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}});
+const close = (a:number, b:number, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
+const world = (s:ReturnType<typeof createValmet>['sections'][number], z:number) => s.group.localToWorld(new T.Vector3(0, 0, z));
 
 test('MLNRV II dimensions, deck and capacity', () => {
   close(
@@ -19,7 +19,7 @@ test('MLNRV II dimensions, deck and capacity', () => {
     spec.length,
   );
   assert.throws(() => createValmet({ number: 113 }), RangeError);
-  assert.throws(() => createValmet({ detail: 'medium' }), RangeError);
+  assert.throws(() => Reflect.apply(createValmet,null,[{detail:'medium'}]), RangeError);
   const car = createValmet({ number: 77 });
   assert.equal(car.fleetNumber, 77);
   assert.equal(car.seats.length, 49);
@@ -48,14 +48,19 @@ test('MLNRV II dimensions, deck and capacity', () => {
 
 test('folding steps, plug door, wire, service and disposal', () => {
   const car = createValmet();
-  const leaves = car.sections.map(
-    (s) => s.group.children.find((o) => o.userData.door && o.name === 'paint').geometry.attributes.position,
-  );
+  const leaves=car.sections.map(s=>{
+    const leaf=s.group.children.find(o=>o.userData.door&&o.name==='paint');
+    assert.ok(leaf instanceof T.Mesh);
+    const position=leaf.geometry.attributes.position;
+    assert.ok(position instanceof T.BufferAttribute);
+    return position;
+  });
   const closed = leaves.map((p) => p.array.slice());
   car.update({ doors: 1, doorSide: -1 });
   leaves.forEach((p, i) => assert.deepEqual(p.array, closed[i]));
-  const map = car.group.getObjectByName('print').material.map,
-    version = map.version;
+  const print=car.group.getObjectByName('print');
+  assert.ok(print instanceof T.Mesh&&print.material instanceof T.MeshBasicMaterial&&print.material.map);
+  const map=print.material.map,version=map.version;
   car.update({
     doors: 1,
     doorSide: 1,
@@ -87,18 +92,19 @@ test('folding steps, plug door, wire, service and disposal', () => {
 
 const path = new URL('../web/city/paths.rc', import.meta.url);
 const fixture = new Route('arc', {
-  length: 160, stops: [],
+  length: 160,first:0,last:160,stops: [],
   points: Array.from({ length: 321 }, (_, i) => [19 * Math.cos(i / 38), i * 0.008, 19 * Math.sin(i / 38)]),
   speed: Array(321).fill(30),
 });
-const routes = existsSync(path) ? routesFrom(JSON.parse(gunzipSync(readFileSync(path)))) : null;
-for (const detail of ['high', 'low'])
+const routes = existsSync(path) ? routesFrom(JSON.parse(gunzipSync(readFileSync(path)).toString())) : null;
+for (const detail of ['high', 'low'] as const)
   test(detail + ' LOD through a graded arc and available Helsinki paths at 15 and 60 Hz', () => {
     const car = createValmet({ detail });
     let draws = 0,
       triangles = 0;
     car.group.traverse((o) => {
-      if (!o.isMesh) return;
+      if (!(o instanceof T.Mesh)) return;
+      assert.ok(o.geometry.index);
       draws++;
       triangles += o.geometry.index.count / 3;
       assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));
@@ -107,16 +113,10 @@ for (const detail of ['high', 'low'])
     console.log({ detail, draws, triangles, city: !!routes });
     assert.ok(draws <= (detail === 'low' ? 20 : 38));
     if (detail === 'low') assert.equal(car.seats.length, 0);
-    for (const [route, start] of [
-      [fixture, 42],
-      ...(routes
-        ? [
-            [routes['13-0'], 84],
-            [routes['13-1'], routes['13-1'].length - 140],
-          ]
-        : []),
-    ]) {
-      const traces = [];
+    const cases:[Route,number][]=[[fixture,42]];
+    if(routes)cases.push([routes['13-0'],84],[routes['13-1'],routes['13-1'].length-140]);
+    for (const [route,start] of cases) {
+      const traces:number[][][] = [];
       for (const hz of [15, 60]) {
         const trace = [];
         for (let i = 0; i <= hz * 5; i++) {
@@ -134,15 +134,15 @@ for (const detail of ['high', 'low'])
             const a = car.sections[j],
               b = car.sections[j + 1];
             assert.ok(world(a, a.length / 2).distanceTo(world(b, -b.length / 2)) < 0.003);
-            assert.ok(
-              a.group.getObjectByName('Bellows').geometry.attributes.position.array.every(Number.isFinite),
-            );
+            const bellows=a.group.getObjectByName('Bellows');
+            assert.ok(bellows instanceof T.Mesh);
+            assert.ok(bellows.geometry.attributes.position.array.every(Number.isFinite));
           }
           if (i % (hz / 15) === 0) trace.push(world(car.sections[0], -5.03).toArray());
         }
         traces.push(trace);
       }
-      assert.deepEqual(...traces);
+      assert.deepEqual(traces[0],traces[1]);
     }
     car.dispose();
   });

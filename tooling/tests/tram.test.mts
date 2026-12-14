@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, PerspectiveCamera, SRGBColorSpace, Vector3 } from 'three';
+import { BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, SRGBColorSpace, Vector3 } from 'three';
 import { Route } from '../web/core/route.js';
 import { centres, seats } from '../web/interior/layout.js';
 import { createTram } from '../web/tram/index.js';
@@ -8,20 +8,22 @@ import { cameraInCar, loadOperatorMark, loadValmet, makeCar } from '../web/view/
 
 // Only stub the canvas drawing surface. Exercise the emitted kits, Three geometry and fleet loader.
 const noop = () => {};
-globalThis.document = {
+Object.defineProperty(globalThis,'document',{configurable:true,value:{
   createElement: () => ({
     getContext: () => new Proxy({ createLinearGradient: () => ({ addColorStop: noop }) }, {
-      get: (target, key) => target[key] ?? noop,
+      get: (target, key) => Reflect.get(target,key) ?? noop,
     }),
   }),
-};
+}});
 
 test('X54 saloon, door sides, cab displays and service atlas', () => {
   const car = createTram();
   const parent = new Group();
   parent.add(car.group);
-  const named = name => car.group.getObjectsByProperty('name', name);
-  const atlas = named('print')[0].material.map;
+  const named = (name:string) => car.group.getObjectsByProperty('name', name);
+  const print=named('print')[0];
+  assert.ok(print instanceof Mesh&&print.material instanceof MeshBasicMaterial&&print.material.map);
+  const atlas=print.material.map;
   let disposed = 0;
   atlas.addEventListener('dispose', () => disposed++);
   try {
@@ -29,16 +31,20 @@ test('X54 saloon, door sides, cab displays and service atlas', () => {
     assert.equal(car.fleetNumber, 638);
     assert.deepEqual(car.seats.map(s => ({ ...s, z: centres[s.section] + s.z })), seats);
     assert.equal(atlas.colorSpace, SRGBColorSpace);
-    assert.deepEqual([atlas.image.width, atlas.image.height], [1024, 512]);
+    const image:unknown=atlas.image;
+    assert.ok(image&&typeof image==='object'&&'width' in image&&'height' in image);
+    assert.deepEqual([image.width,image.height],[1024,512]);
     const version = atlas.version;
     const [front, back] = named('Wipers');
+    assert.ok(front instanceof Mesh&&back instanceof Mesh);
     assert.equal(front.geometry, back.geometry);
     const blade = front.geometry.attributes.position;
+    assert.ok(blade instanceof BufferAttribute);
     const parked = blade.array.slice();
     const right = named('right-leaf'), left = named('left-leaf');
     assert.equal(left.length, 8);
     assert.equal(right.length, 8);
-    const state = { doors: 1, doorSide: 1, weather: 'rain', time: 0.4, line: '13', destination: 'Nihti' };
+    const state:Parameters<typeof car.update>[0] = { doors: 1, doorSide: 1, weather: 'rain', time: 0.4, line: '13', destination: 'Nihti' };
     car.update(state);
     assert.equal(atlas.version, version + 1);
     assert.notDeepEqual(blade.array, parked);
@@ -48,7 +54,9 @@ test('X54 saloon, door sides, cab displays and service atlas', () => {
     car.update({ ...state, doorSide: -1, reverse: true });
     assert.equal(blade.version, moving);
     assert.equal(atlas.version, version + 1);
-    assert.equal(named('head')[0].material.color.getHex(), 0xff2436);
+    const head=named('head')[0];
+    assert.ok(head instanceof Mesh&&head.material instanceof MeshBasicMaterial);
+    assert.equal(head.material.color.getHex(), 0xff2436);
     assert.ok(left.every(o => Math.abs(o.position.x) === 0.111));
     assert.ok(right.every(o => o.position.lengthSq() === 0));
     car.update();
@@ -61,7 +69,7 @@ test('X54 saloon, door sides, cab displays and service atlas', () => {
   assert.equal(disposed, 1);
 });
 
-for (const detail of ['high', 'low']) {
+for (const detail of ['high', 'low'] as const) {
   test('Jokeri X54 indexed geometry and material batches at ' + detail + ' detail', () => {
     const car = createTram({ line: '15', detail });
     try {
@@ -70,7 +78,7 @@ for (const detail of ['high', 'low']) {
       const surfaces = new Set();
       let draws = 0, triangles = 0;
       car.group.traverse(o => {
-        if (!o.isMesh) return;
+        if (!(o instanceof Mesh)) return;
         const { index, attributes: { position, color, surfaceId, uv } } = o.geometry;
         draws++;
         assert.ok(index);
@@ -106,7 +114,7 @@ test('fleet places both kits together on a grade and keeps the single cab fixed 
   try {
     const eye = new PerspectiveCamera(), look = { yaw: 0, pitch: 0 };
     for (const car of [x54, valmet]) {
-      const poses = car.pose(50, { speed: 5, doors: 0, doorSide: 1, direction: 1 }, {
+      const poses = car.pose(50, {s:50,speed:5,doors:0,doorSide:1,direction:1,traction:0,brake:0}, {
         time: 1, clock: 32400, weather: 'clear', night: 0, contactHeight: () => 5.85,
       });
       assert.equal(poses.length, car === x54 ? 5 : 3);
@@ -119,9 +127,12 @@ test('fleet places both kits together on a grade and keeps the single cab fixed 
       const i = car.seats.length - 1, seat = car.seats[i];
       cameraInCar(eye, car, 'saloon', look, false, i);
       const local = car.sections[seat.section].group.worldToLocal(eye.position.clone());
-      const expected = car === x54
-        ? new Vector3(seat.x, 1.56, seat.z - 0.07 * seat.facing)
-        : new Vector3(seat.x - 0.055 * Math.sin(seat.yaw), seat.eyeY, seat.z - 0.055 * Math.cos(seat.yaw));
+      let expected:Vector3;
+      if(car===x54)expected=new Vector3(seat.x,1.56,seat.z-.07*seat.facing);
+      else{
+        assert.ok('eyeY' in seat&&seat.yaw!==undefined);
+        expected=new Vector3(seat.x-.055*Math.sin(seat.yaw),seat.eyeY,seat.z-.055*Math.cos(seat.yaw));
+      }
       assert.ok(local.distanceTo(expected) < 1e-8, car.livery);
     }
   } finally {
@@ -131,11 +142,12 @@ test('fleet places both kits together on a grade and keeps the single cab fixed 
 });
 
 test('public null decal and missing asset are optional, malformed records fail before Path2D', async t => {
-  let payload = null;
+  let payload:unknown = null;
   let ok = true;
-  t.mock.method(globalThis, 'fetch', async url => {
+  t.mock.method(globalThis, 'fetch', async (url:URL) => {
+    assert.ok(url instanceof URL);
     assert.equal(url.href, new URL('../web/city/vehicle-mark.json', import.meta.url).href);
-    return { ok, json: async () => payload };
+    return Response.json(payload,{status:ok?200:404});
   });
   assert.equal(await loadOperatorMark(), false);
   ok = false;
@@ -146,15 +158,16 @@ test('public null decal and missing asset are optional, malformed records fail b
     { width: 268.34, height: 100, path: 3 }, { width: 1, height: 1, path: 'M0 0' },
   ]) await assert.rejects(loadOperatorMark(), /Invalid vehicle decal/);
 
-  payload = { width: 268.34, height: 100, path: 'M0 0L1 1' };
-  const path = globalThis.Path2D;
-  globalThis.Path2D = class {
-    constructor(value) { assert.equal(value, payload.path); }
-  };
+  const expected={width:268.34,height:100,path:'M0 0L1 1'};
+  payload=expected;
+  const path=Object.getOwnPropertyDescriptor(globalThis,'Path2D');
+  Object.defineProperty(globalThis,'Path2D',{configurable:true,value:class {
+    constructor(value:unknown){assert.equal(value,expected.path);}
+  }});
   try {
     assert.equal(await loadOperatorMark(), true);
   } finally {
-    if (path === undefined) delete globalThis.Path2D;
-    else globalThis.Path2D = path;
+    if(path)Object.defineProperty(globalThis,'Path2D',path);
+    else Reflect.deleteProperty(globalThis,'Path2D');
   }
 });
