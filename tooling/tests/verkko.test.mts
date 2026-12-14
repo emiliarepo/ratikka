@@ -3,18 +3,20 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {cellKey,Ground,hydrate,localSurface} from '../web/core/spatial.js'
+import {list,record} from '../web/core/rc.js'
 import {stepWalker} from '../web/core/stride.js'
 import {createVerkko} from '../web/verkko/index.js'
 
 const root=new URL('../web/city/',import.meta.url)
 const meta=new URL('city.json',root)
-const city=existsSync(meta)&&JSON.parse(readFileSync(meta))
-const enabled=city&&city.cells.includes('9_-12')&&city.cells.includes('9_-14')
+const city:unknown=existsSync(meta)&&JSON.parse(readFileSync(meta,'utf8'))
+const cells=record(city)&&list(city.cells)?city.cells:[]
+const enabled=cells.includes('9_-12')&&cells.includes('9_-14')
 function load(){
   const ground=new Ground(city,{bridges:[],platforms:[]})
-  for(const key of city.cells.filter(k=>/^[789]_-1[2-7]$/.test(k))){
+  for(const key of cells.filter((k):k is string=>typeof k==='string'&&/^[789]_-1[2-7]$/.test(k))){
     const path=new URL('tiles/'+key+'.rc',root)
-    ground.tiles.set(key,hydrate(JSON.parse(gunzipSync(readFileSync(path)))))
+    ground.tiles.set(key,hydrate(JSON.parse(gunzipSync(readFileSync(path)).toString())))
   }
   return ground
 }
@@ -34,14 +36,16 @@ test('line 13 covered routes stay clear in both raw occupancy and swept walking'
       const walker={...ground.surface(x,z),bearing:Math.atan2(u-x,z-v)}
       const velocity={x:0,z:0}
       const ticks=Math.round(Math.hypot(u-x,v-z)*hz/1.76)
-      for(let i=0;i<ticks;i++)stepWalker(walker,velocity,{forward:1},1/hz,ground)
+      for(let i=0;i<ticks;i++)stepWalker<typeof walker>(walker,velocity,{forward:1},1/hz,ground)
       assert.ok(Math.hypot(walker.x-u,walker.z-v)<.2)
     }
     for(let i=0;i<=300;i++){
       const a=x+(u-x)*i/300,b=z+(v-z)*i/300
-      const surface=localSurface(ground.tiles.get(cellKey(a,b)),a,b)
+      const tile=ground.tiles.get(cellKey(a,b))
+      assert.ok(tile)
+      const surface=localSurface(tile,a,b)
       assert.equal(surface.blocked,false)
-      assert.ok([7,10,11,23].includes(surface.id))
+      assert.ok(typeof surface.id==='number'&&[7,10,11,23].includes(surface.id))
     }
   }
   assert.ok(ground.surface(1790,-2334).blocked)
@@ -49,7 +53,7 @@ test('line 13 covered routes stay clear in both raw occupancy and swept walking'
   assert.ok(ground.surface(1738,-2510).blocked)
   for(const [x,z] of [[1790,-2420],[1786,-2351],[1651,-2733]]){
     const p=ground.surface(x,z)
-    assert.ok(!p.blocked&&[7,19,23].includes(p.id))
+    assert.ok(!p.blocked&&typeof p.id==='number'&&[7,19,23].includes(p.id))
   }
 })
 
@@ -65,7 +69,7 @@ test('Hermannin rantatie adds at most one detail mesh per close cell and none fa
       if(!mesh)continue
       assert.ok(mesh.isMesh)
       assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
-      assert.ok(mesh.geometry.index.count/3<12000)
+      assert.ok(mesh.geometry.index&&mesh.geometry.index.count/3<12000)
       mesh.userData.dispose()
     }
   }

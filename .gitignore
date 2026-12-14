@@ -274,6 +274,11 @@ __pycache__/
 /web/landmarks/skyline/index.js
 /web/landmarks/skyline/masonry.js
 /tests/skyline-geometry.test.mjs
+/tests/roof.test.mjs
+/tests/skyline-residency.test.mjs
+/tests/sompa.test.mjs
+/tests/verkko.test.mjs
+/tests/walls.test.mjs
 
 /sources/coastcheck/joins.mjs
 /tests/coastcheck.test.mjs
