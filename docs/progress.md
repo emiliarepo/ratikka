@@ -94,3 +94,10 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 
 - Integrated the [Karhupuisto park](karhupuisto.md) at H0255 and H0256. The four tiles keep their original tracks, elevations and markings. Both directions use the same seven walking paths.
 - Added [Parliament House](eduskunta.md) to the landmark layer, with all three stair flights available on foot and the generic building suppressed in both street and skyline views.
+
+## 14 December 2026 · Central network
+
+- The [central build](central.md) covers 30 directions. The first joint timetable simulation checked 16,987 trips. The Kaari terrain build emitted 2,171 cells. H and N are map references, and line 15 is excluded.
+- Integrated [Kamppi shopping centre](kamppi.md), [Finlandia Hall](finlandia.md), the REDI roof, towers and elevated road traffic, the [Olympia](olympiaranta.md) cycleway connections and [Töölö corridor repairs](luode.md). The seven western and northern tiles remove 363 steep paved squares without adding new ones. All 27 neighbouring height and material edges match.
+- At Junatie, the surveyed upper deck outline extended beyond both bearings, but the surface triangulation stopped short. The new end strips carry the road and tramway to the ends of the same outline. The lower street keeps its previous grade.
+- [SpåraKOFF](sparakoff.md) can appear on a regular duty. Number 175 has two working doors and a 24-seat saloon. The timetable is a game interpretation.

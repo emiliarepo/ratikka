@@ -23,7 +23,7 @@ def frame(poly, direction):
     return a, u, n, np.ptp(xy@u)
 
 
-def span(key, name, poly, axis, depth, partitions, members, rail, sample=None):
+def span(key, name, poly, axis, depth, partitions, members, rail, sample=None, *, overhang=0.):
     points = np.array(poly.exterior.segmentize(1.7).coords)
     height = sample or (lambda p: grade(axis, p))
     edge = np.diff(points, axis=0)
@@ -33,7 +33,7 @@ def span(key, name, poly, axis, depth, partitions, members, rail, sample=None):
     faces = []
     for kind, source, shape in partitions:
         # CURB is an overlay without a soffit in the shared renderer.
-        values = triangles(shape, axis, sample)
+        values = triangles(shape, axis, sample, overhang=overhang)
         if values:
             faces.append([PAVE if kind == CURB else kind, source, values])
     return Feature(key, poly, dict(way=key, name=name, source='outline',
