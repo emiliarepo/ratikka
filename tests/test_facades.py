@@ -248,6 +248,12 @@ def test_packed_gate_detects_uncut_duplicate_across_two_blocks_and_mirror_drift(
     out = measure(tiles,sky)
     assert out['valid'] and out['effectiveFaces']==1 and out['float32Collapsed']==0
     assert out['renderExcessM2']==out['skylineExcessM2']==out['coverageChangeM2']==0
+    sky['all'][0][10] = True
+    with pytest.raises(ValueError,match='Different skyline mesh'):
+        measure(tiles,sky)
+    with pytest.raises(ValueError,match='Different skyline mesh'):
+        supplement(tiles,sky)
+    sky['all'][0][10] = False
     sky['all'][0][8] = 'invalid'
     with pytest.raises(ValueError,match='Different skyline mesh'):
         measure(tiles,sky)

@@ -273,14 +273,14 @@ def supplement(tiles, skyline):
     raw = {r[4]:r for rows in skyline.values() for r in rows if r[8]}
     restored = 0
     for b, origin, faces in zip(records, origins, arrays):
+        mirror = raw.get(b['id'])
+        if mirror and (mirror[8]!=b['tri'] or bool(len(mirror)>10 and mirror[10])!=bool(b.get('wide'))):
+            raise ValueError(f"Different skyline mesh for {b['id']}")
         if not b['mesh']:
             continue
         changes = repair(faces)
         if not changes:
             continue
-        mirror = raw.get(b['id'])
-        if mirror and mirror[8] != b['tri']:
-            raise ValueError(f"Different skyline mesh for {b['id']}")
         for index, replacement in changes.items():
             faces[index] = replacement
         kind = '<i4' if b.get('wide') else '<i2'
@@ -313,8 +313,6 @@ def supplement(tiles, skyline):
             continue
         b['cuts'] = sorted(changed[b['id']])
         if r:
-            if r[8]!=b['tri'] or bool(len(r)>10 and r[10])!=bool(b.get('wide')):
-                raise ValueError(f"Different skyline mesh for {b['id']}")
             if len(r)==9:
                 r.append(None)
             if len(r)==10:

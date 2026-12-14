@@ -32,7 +32,8 @@ def measure(tiles,sky):
     for b,origin,src in zip(records,origins,arrays):
         r=raw.get(b['id'])
         if r:
-            if r[8]!=b['tri'] or (r[11] if len(r)>11 else None)!=b.get('cuts'):
+            if (r[8]!=b['tri'] or bool(len(r)>10 and r[10])!=bool(b.get('wide'))
+                    or (r[11] if len(r)>11 else None)!=b.get('cuts')):
                 raise ValueError(f"Different skyline mesh for {b['id']}")
         if 'cuts' in b:
             changed+=1
