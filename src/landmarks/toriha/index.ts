@@ -1,27 +1,31 @@
-import {Batch,paint} from '../../view/mesh.js'
+import type {Object3D} from 'three'
+import {Batch,paint,type Vertex} from '../../view/mesh.js'
 import {pitches} from '../halli/market.js'
 import {sheet} from './paint.js'
 
 export const pavilionId='b761168'
-export const corners=[[269.33,-1054.99],[283.41,-1055.73],[282.41,-1074.94],[268.32,-1074.2]]
+type XZ = readonly [x: number,z: number]
+type Layer = ReturnType<ReturnType<typeof sheet>['layer']>
+type Panel = Layer['panel']
+export const corners: [XZ,XZ,XZ,XZ]=[[269.33,-1054.99],[283.41,-1055.73],[282.41,-1074.94],[268.32,-1074.2]]
 const steel=0x30414d,silver=0x99a6a4
 // Low seats at the two light standards, outside the cycle strip.
 export const seats=[[292.22,2.86,-1065.89],[289.53,2.71,-1094.12]]
-export function furnitureHit(x,z){
+export function furnitureHit(x: number,z: number){
   if(x<269||x>295||z< -1095||z> -1053)return false
   if((x-270.15)**2+(z+1054.58)**2<.24 || (x-278.92)**2+(z+1055.04)**2<.24)return true
   return (x>283.39&&x<284.8&&z> -1059.62&&z< -1056.86) ||
     x>287&&seats.some(([a,,b])=>Math.abs(x-a)<1.86&&Math.abs(z-b)<.68)
 }
 
-function pavilion(b,panel){
+function pavilion(b: Batch,panel: Panel){
   for(let i=0;i<4;i++){
     const [x,z]=corners[i],[X,Z]=corners[(i+1)%4]
     const w=Math.hypot(X-x,Z-z),c=(X-x)/w,s=(Z-z)/w
     const p={x:(X+x)/2,y:0,z:(Z+z)/2,tx:s,tz:-c}
-    const at=(u,h,v)=>[p.x+c*u-s*v,h,p.z+s*u+c*v]
-    const box=(u,h,v,W,H,D,col)=>b.axis(p,u,h,-v,W,H,D,col)
-    const face=(u,y,W,H,d,...uv)=>panel([
+    const at=(u: number,h: number,v: number): Vertex=>[p.x+c*u-s*v,h,p.z+s*u+c*v]
+    const box=(u: number,h: number,v: number,W: number,H: number,D: number,col: number)=>b.axis(p,u,h,-v,W,H,D,col)
+    const face=(u: number,y: number,W: number,H: number,d: number,...uv: [number,number,number,number,number?])=>panel([
       at(u-W/2,y,d),at(u+W/2,y,d),at(u+W/2,y+H,d),at(u-W/2,y+H,d)],...uv)
     box(0,2.55,-.094,w,1.12,.19,0x897f77)
     box(0,3.11,-.045,w,.07,.12,silver)
@@ -57,7 +61,8 @@ function pavilion(b,panel){
       }
     }
   }
-  b.quad(...corners.map(([x,z])=>[x,7.76,z]),0x434d52)
+  const roof=([x,z]: XZ): Vertex=>[x,7.76,z]
+  b.quad(roof(corners[0]),roof(corners[1]),roof(corners[2]),roof(corners[3]),0x434d52)
   // Low roof vents visible from above.
   for(let j=-1;j<=1;j++){
     const p={x:277,y:0,z:-1065+j*1.62,tx:-.0525,tz:-.99862}
@@ -66,7 +71,7 @@ function pavilion(b,panel){
   }
 }
 
-function furniture(b){
+function furniture(b: Batch){
   for(const [x,y,z] of seats){
     const p={x,y,z,tx:0,tz:-1}
     for(const a of [-1,1]){
@@ -93,44 +98,44 @@ function furniture(b){
   }
 }
 
-function cloth(panel){
+function cloth(panel: Panel){
   const c=Math.cos(.06),s=Math.sin(.06)
   pitches.forEach(([x,z,y,side],i)=>{
-    const at=(u,h,v)=>[x+side*(c*v-s*u),y+h,z-side*(c*u+s*v)]
-    const label=(u,h,v,w,H,k,price=false)=>panel([
+    const at=(u: number,h: number,v: number): Vertex=>[x+side*(c*v-s*u),y+h,z-side*(c*u+s*v)]
+    const label=(u: number,h: number,v: number,w: number,H: number,k: number,price=false)=>panel([
       at(u-w/2,h,v),at(u+w/2,h,v),at(u+w/2,h+H,v),at(u-w/2,h+H,v)],
       340*k+5,price?858:537,330,price?160:306)
     label(0,1.2,-1.385,.87,.79,i%3)
     for(const a of [-1,1])label(a*.68,.096,1.49,.42,.39,i%3)
     for(let j=i%2;j<10;j+=2){
       const u=(j-4.5)*.396
-      const flower=(dx,h)=>at(u+dx,h,1.709)
+      const flower=(dx: number,h: number)=>at(u+dx,h,1.709)
       panel([flower(-.084,2.073),flower(.084,2.073),flower(.084,2.238),flower(-.084,2.238)],
         (i%3)*340+93,579,154,158)
     }
     for(const j of [-1,0,1])label(j*1.356,.536,1.55,.379,.175,(i+j+3)%3,true)
     for(const a of [-1,1]){
-      const corner=(v,h)=>at(a*1.84,h,-a*v)
+      const corner=(v: number,h: number)=>at(a*1.84,h,-a*v)
       panel([corner(-.61,.51),corner(.61,.51),corner(.61,1.66),corner(-.61,1.66)],
         i%3*340+5,537,330,306)
     }
   })
 }
 
-export function addToriha(root,market){
+export function addToriha(root: Object3D,market?: Object3D | null){
   const b=new Batch(),atlas=sheet(),glass=atlas.layer()
   pavilion(b,glass.panel)
   furniture(b)
   b.add(root,paint(),'Hakaniementori',true)
   glass.add(root,'Hakaniemi – Hagnäs C')
-  let slates
+  let slates: ReturnType<Layer['add']> | undefined
   if(market){
     const signs=atlas.layer()
     cloth(signs.panel)
     slates=signs.add(market,'Toritaulut')
   }
   return {
-    update(night){atlas.material.emissiveIntensity=.08+night*.32},
+    update(night: number){atlas.material.emissiveIntensity=.08+night*.32},
     dispose(){slates?.userData.dispose();atlas.map.dispose()}
   }
 }

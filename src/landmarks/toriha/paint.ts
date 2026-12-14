@@ -1,21 +1,21 @@
 // One sheet for the pavilion, hand-painted cloth and chalk slates.
 // All marks are original. No aerial or photographic pixels in the client.
 import * as T from 'three'
-import {Batch,paint} from '../../view/mesh.js'
+import {Batch,paint,type Vertex} from '../../view/mesh.js'
 
 const cream='#fff0c8'
-function draw(g){
-  function rect(x,y,w,h,ink){
+function draw(g: CanvasRenderingContext2D){
+  function rect(x: number,y: number,w: number,h: number,ink: string | CanvasGradient){
     g.fillStyle=ink
     g.fillRect(x,y,w,h)
   }
-  function text(label,x,y,w,font,ink=cream){
+  function text(label: string,x: number,y: number,w: number,font: string,ink=cream){
     g.textAlign='center'
     g.fillStyle=ink
     g.font=font
     g.fillText(label,x,y,w)
   }
-  function oval(x,y,w,h,a,ink){
+  function oval(x: number,y: number,w: number,h: number,a: number,ink: string){
     g.beginPath()
     g.ellipse(x,y,w,h,a,0,Math.PI*2)
     g.fillStyle=ink
@@ -23,7 +23,8 @@ function draw(g){
   }
   // Opposite rooflines in smoked glass, with long reflected sky streaks.
   const sky=g.createLinearGradient(0,0,0,340)
-  for(const [t,col] of [[0,'#83adc5'],[.36,'#c1d9d4'],[.57,'#668492'],[.79,'#263f4c'],[1,'#577280']])sky.addColorStop(t,col)
+  const stops: [number,string][]=[[0,'#83adc5'],[.36,'#c1d9d4'],[.57,'#668492'],[.79,'#263f4c'],[1,'#577280']]
+  for(const [t,col] of stops)sky.addColorStop(t,col)
   rect(0,0,1024,340,sky)
   for(let i=0;i<8;i++){
     const x=i*143-44,y=80+39*Math.sin(i*2.35)
@@ -78,21 +79,24 @@ function draw(g){
 export function sheet(){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=1024
-  draw(canvas.getContext('2d'))
+  const ctx=canvas.getContext('2d')
+  if(!ctx)throw new TypeError('Canvas 2D context unavailable')
+  draw(ctx)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   const material=paint({map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:0})
   function layer(){
-    const b=new Batch(),uv=[]
+    const b=new Batch(),uv: number[]=[]
     return {
-      panel(points,x,y,w,h,tint=0xffffff){
+      panel(points: readonly [Vertex,Vertex,Vertex,Vertex],x: number,y: number,w: number,h: number,tint=0xffffff){
         b.quad(...points,tint)
         const l=x/1024,r=(x+w)/1024,t=1-y/1024,d=t-h/1024
         uv.push(l,d,r,d,r,t,l,t)
       },
-      add(root,name){
+      add(root: T.Object3D,name: string){
         const m=b.add(root,material,name)
+        if(!m)throw new TypeError('Empty pavilion panel geometry')
         m.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
         return m
       }

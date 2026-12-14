@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Batch,group,paint} from '../../view/mesh.js'
+import {Batch,group,paint,type Vertex,type LinePose} from '../../view/mesh.js'
 
 export const replacedIds=['b786836','b832741']
 const metal=0x304047,steel=0xadb4ad,stone=0xb3a99b,lip=0xe6e1d4,red=0xc62224
@@ -7,7 +7,11 @@ const pi=Math.PI
 
 // Local right and outward normal, with zero looking south. Keep lettering
 // on one shared atlas, including the night-lit route panels.
-function frame(x,y,z,a=.054){
+interface Frame extends LinePose {
+  at(u: number,h: number,v: number): Vertex
+  face(u: number,v: number,angle: number): Frame
+}
+function frame(x: number,y: number,z: number,a=.054): Frame{
   const c=Math.cos(a),s=Math.sin(a)
   return {x,y,z,tx:-s,tz:-c,at:(u,h,v)=>[x+c*u+s*v,y+h,z-s*u+c*v],
     face:(u,v,angle)=>frame(x+c*u+s*v,y,z-s*u+c*v,a+angle)}
@@ -15,21 +19,23 @@ function frame(x,y,z,a=.054){
 function graphics(){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=1024
-  const g=canvas.getContext('2d'),batch=new Batch(),uv=[]
+  const context=canvas.getContext('2d'),batch=new Batch(),uv: number[]=[]
+  if(!context)throw new TypeError('Canvas 2D context unavailable')
+  const g=context
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  function panel(x,y,w,h,bg){
+  function panel(x: number,y: number,w: number,h: number,bg: string){
     g.fillStyle=bg
     g.fillRect(x,y,w,h)
-    return (p,u,h0,v,width,height)=>{
-      const corner=(a,b)=>p.at(u+a*width,h0+b*height,v)
+    return (p: Frame,u: number,h0: number,v: number,width: number,height: number)=>{
+      const corner=(a: number,b: number)=>p.at(u+a*width,h0+b*height,v)
       batch.quad(corner(-.5,-.5),corner(.5,-.5),corner(.5,.5),corner(-.5,.5),0xffffff)
       const l=(x+2)/1024,r=(x+w-2)/1024,b=1-(y+h-2)/1024,t=1-(y+2)/1024
       uv.push(l,b,r,b,r,t,l,t)
     }
   }
-  function text(str,x,y,size,width,ink='white'){
+  function text(str: string,x: number,y: number,size: number,width: number,ink='white'){
     g.font='900 '+size+'px Arial, sans-serif'
     g.fillStyle=ink
     g.textAlign='center'
@@ -69,31 +75,32 @@ function graphics(){
   for(let i=0;i<16;i++){
     g.fillStyle=i%4?'#94a9b0':'#106894';g.fillRect(800,250+i*15,193-i%3*13,7)
   }
-  function bay(i,n,lines){
+  function bay(i: number,n: number,lines: string){
     const x=i%3*340,y=540+Math.floor(i/3)*158
     const sign=panel(x,y,338,150,'#10252d')
     g.fillStyle='#047bbe';g.fillRect(x,y,115,150)
-    text(n,x+57,y+110,94,105)
+    text(String(n),x+57,y+110,94,105)
     text('Rautatientori',x+224,y+36,29,206)
     text('Järnvägstorget',x+224,y+62,22,206)
     text(lines,x+224,y+117,42,203,'#ffc460')
     return sign
   }
-  return {name,menu,poster,wc,transit,bay,map,add(root){
+  return {name,menu,poster,wc,transit,bay,map,add(root: T.Group){
     const mesh=batch.add(root,new T.MeshBasicMaterial({map}),'Tori · opasteet')
+    if(!mesh)throw new TypeError('Empty Rautatientori sign geometry')
     mesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     return mesh.material
   }}
 }
 
-function triangle(b,a,c,d,color){
+function triangle(b: Batch,a: Vertex,c: Vertex,d: Vertex,color: number){
   const i=b.p.length/3
   for(const point of [a,c,d])b.vertex(point,color)
   b.i.push(i,i+1,i+2)
 }
 
 // Rolled sheet edges around the corners of the broad projecting eaves.
-function band(b,p,w,d,r,lo,hi,color){
+function band(b: Batch,p: Frame,w: number,d: number,r: number,lo: number,hi: number,color: number){
   const points=[]
   for(let j=0;j<4;j++)for(let i=0;i<=5;i++){
     const a=(j+i/5)*pi/2
@@ -108,7 +115,7 @@ function band(b,p,w,d,r,lo,hi,color){
     triangle(b,p.at(0,lo,0),a,c,color)
   }
 }
-function grill(b,sign){
+function grill(b: Batch,sign: ReturnType<typeof graphics>){
   const p=frame(-68.35,1.88,-128.14,.056)
   band(b,p,3.54,5.08,.32,-.12,.18,0x645c54)
   band(b,p,3.48,5,.3,.18,2.7,0xd4bb93)
@@ -152,9 +159,9 @@ function grill(b,sign){
 }
 
 // Batch.axis measures depth along the forward vector, into the facade.
-function box(b,p,u,y,v,w,h,d,color){b.axis(p,u,y,-v,w,h,d,color)}
+function box(b: Batch,p: Frame,u: number,y: number,v: number,w: number,h: number,d: number,color: number){b.axis(p,u,y,-v,w,h,d,color)}
 
-function restroom(b,sign){
+function restroom(b: Batch,sign: ReturnType<typeof graphics>){
   const p=frame(-73.505,2.23,-202.45,.061)
   band(b,p,2.1,3.9,.45,-.12,.2,0x645f59)
   band(b,p,2.06,3.84,.44,.2,2.53,0x475f58)
@@ -178,14 +185,14 @@ function restroom(b,sign){
   }
 }
 
-const shelters=[
+const shelters: [number,number,number,number,string][]=[
   // Roof centres from the April ortho. Heights sampled on the decoded tile.
   [-176.2,2.50,-135.2,4,'23'],[-162.7,2.715,-124.9,7,'600'],[-150,2.68,-115.5,10,'65 66 67'],
   [-177.7,2.296,-164.2,5,'75 717'],[-164.55,2.44,-165.1,8,'77 611'],[-151.4,2.525,-165.5,11,'61 64'],
   [-179.5,2.109,-199.1,0,''],[-166.45,2.228,-199.8,0,''],[-153.5,2.248,-200.6,12,'633N 643N'],
   [-67.9,1.929,-138,0,'']
 ]
-function waiting(b,glass,sign){
+function waiting(b: Batch,glass: Batch,sign: ReturnType<typeof graphics>){
   shelters.forEach(([x,y,z,n,lines],i)=>{
     const p=frame(x,y,z),half=i===9?2.16:4.26
     box(b,p,0,2.49,0,1.53,.1,half*2,metal)
@@ -226,7 +233,7 @@ const tubs=[
   [-94.62,-93.56,2.092],[-92.45,-93.68,2.078],[-90.43,-93.78,2.07],
   [-87.82,-93.92,2.059],[-85.94,-94.02,2.06]
 ]
-function apron(b){
+function apron(b: Batch){
   tubs.forEach(([x,z,y],i)=>{
     const p=frame(x,y,z)
     box(b,p,0,.22,0,.96,.64,.96,0x817e73)
@@ -240,9 +247,9 @@ function apron(b){
     }
   })
   // Flush two-tone stone inlay. Fit the local crossfall over ten metres.
-  const point=(x,z,h=0)=>[-108.22+x,2.206-.0075*x+.001*z+h,-105.23+z]
+  const point=(x: number,z: number,h=0): Vertex=>[-108.22+x,2.206-.0075*x+.001*z+h,-105.23+z]
   const p=frame(-108.22,0,-105.23,.052)
-  function corner(x,z){
+  function corner(x: number,z: number){
     const [u,,v]=p.at(x,0,z)
     return point(u-p.x,v-p.z)
   }
@@ -251,7 +258,7 @@ function apron(b){
     b.quad(corner(x,z),corner(x,z+1),corner(x+1,z+1),corner(x+1,z),
       [0x807f7b,0x868582,0x898781][(i*7+j*j)%3])
   }
-  const arc=(a,r)=>point(Math.cos(a)*r,Math.sin(a)*r,.008)
+  const arc=(a: number,r: number)=>point(Math.cos(a)*r,Math.sin(a)*r,.008)
   for(let i=0;i<48;i++){
     const a=pi*i/24,c=pi*(i+1)/24
     b.quad(arc(a,4.7),arc(c,4.7),arc(c,4.91),arc(a,4.91),0xd6c9b3)
@@ -274,10 +281,14 @@ export function createTori(){
   // Warm light leaking past the south and east service windows.
   const lamps=[[-68.25,4.24,-124.9,6.7,26,1,.46,.135],[-65.85,4.27,-128.14,6.6,22,1,.46,.135]]
   return {group:root,lamps,
-    update(ctx){lettering.color.setScalar(.93+.37*(ctx.night??0))},
+    update(ctx: {night?: number}){lettering.color.setScalar(.93+.37*(ctx.night??0))},
     dispose(){
       sign.map.dispose()
-      for(const child of root.children)child.material.dispose()
+      for(const child of root.children){
+        if(!(child instanceof T.Mesh))continue
+        const material:unknown=child.material
+        if(material instanceof T.Material)material.dispose()
+      }
       root.userData.dispose()
     }}
 }
