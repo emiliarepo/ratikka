@@ -119,16 +119,13 @@ class Space:
 
     def textures(self,i,k,factor):
         x,z = i*T,k*T
-        a,b = x-X0,z-Z0
         area = box(x-1,z-1,x+T+1,z+T+1)
         n = T*factor+2
         transform = Affine.translation(x-1/factor,z-1/factor) @ Affine.scale(1/factor)
-        if factor==1:
-            ground=self.ground[max(0,b-1):b+T+1,max(0,a-1):a+T+1]
-            ground=np.pad(ground,((int(b==0),0),(int(a==0),0)),mode='edge')
-        else:
-            features = sorted(self.city.surfaces.near(area), key=lambda f:f.get('priority'))
-            ground=paint(features,(n,n),transform)
+        # Ground textures are cell-centred at both resolutions. The placement
+        # grid (self.ground) samples vertices and would shift coarse materials.
+        features = sorted(self.city.surfaces.near(area), key=lambda f:f.get('priority'))
+        ground=paint(features,(n,n),transform)
         beds = burned([(f.g,f.get('material')) for f in self.trackbeds.near(area)],(n,n),transform)
         ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD])),TRAM,ground)
         return ground.astype(np.uint8)
