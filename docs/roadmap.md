@@ -4,6 +4,8 @@
 
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
 
+**Next terrain review (deferred).** Start with [Messukeskus, eastern Tripla and floating buildings on lines 2 and 3](issues.md#terrain-and-building-support). Then review every playable tile in detail. Track coverage by tile and route direction so shared streets, off-track areas and tile boundaries get checked too.
+
 ## Regular routes and scenery
 
 **Playable** means both directions work in the main game. **Beta** marks a playable first pass. Check both directions after each terrain rebuild. H and N services remain map references. Line 15 is outside this project. **Lighter** describes the building work on a new street. It still needs usable terrain, continuous rails, mapped buildings, collision checks and the major landmarks seen from the tram. A shared section inherits the earlier line’s improvements. The survey covers the regular central network. A route on the map alone does not count as a finished journey.
