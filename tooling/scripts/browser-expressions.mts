@@ -27,9 +27,10 @@ function emit() {
     execFileSync(process.execPath, ['node_modules/typescript/bin/tsc',
       '-p', 'tsconfig.browser-tools.json', '--outDir', stage],
       {cwd: root, stdio: 'inherit'})
-    for (const name of ['cinema/captions.js', 'cinema/camera.js', 'native/metal/motion.js', 'native/metal/freeze.js', 'native/matka/pack.js', 'native/matka/prepare.js']) {
+    for (const name of ['cinema/captions.js', 'cinema/camera.js', 'native/metal/motion.js', 'native/metal/freeze.js', 'native/matka/pack.js', 'native/matka/prepare.js', 'qa/traverse.js']) {
       const output = readFileSync(join(stage, name), 'utf8')
-      writeFileSync(join(root, name), browserExpression(output, name))
+      const destination = name === 'qa/traverse.js' ? 'qa/traverse.mjs' : name
+      writeFileSync(join(root, destination), browserExpression(output, destination))
     }
   } finally {
     rmSync(stage, {recursive: true, force: true})
