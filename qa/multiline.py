@@ -81,7 +81,9 @@ def run(browser, url, out, profile):
             assert page.get_attribute('#find-dir','value')==d['key'],tag
             other=dirs[(index+2)%len(dirs)]
             click('#find-dir')
-            click('.line-list [data-key="'+other['key']+'"]')
+            click('.line-list [data-line="'+other['line']+'"]')
+            if page.get_attribute('#find-dir','value')!=other['key']:
+                click('.line-swap')
             assert page.get_attribute('#find-dir','value')==other['key']
             check('g.key==="'+d['key']+'"')
             action('back')
