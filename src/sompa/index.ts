@@ -1,15 +1,36 @@
 // One opaque batch per nearby cell. Locations and N2000 thresholds come from
 // the same compiler pass as the ground, wall outlines and blocked samples.
-import {Batch,linePose,paint,xyz} from '../view/mesh.js'
+import {Batch,linePose,paint,xyz,type Point,type LinePose} from '../view/mesh.js'
+import {finite,list,numbers,record} from '../core/rc.js'
+import type {Building,Tile} from '../core/spatial.js'
+import {displayPanels,streetRows} from '../streetfront/model.js'
+
+type ShopSite=readonly [kind:string,id:string,x:number,y:number,z:number,yaw:number,width:number,depth:number]
+type LocalPoint=(u:number,h:number,v:number)=>Point
+type LocalBox=(u:number,h:number,v:number,a:number,b:number,c:number,ink:number)=>void
+type SompaHints=Record<string,unknown>
+type Facade=Building & {seed:number;base:number;sompa:SompaHints}
+
+function siteRow(value:unknown):value is ShopSite {
+  return list(value)&&value.length===8&&typeof value[0]==='string'&&typeof value[1]==='string'
+    &&numbers(value.slice(2))
+}
+function facade(value:Building):value is Facade {
+  return record(value.sompa)&&finite(value.seed)&&finite(value.base)
+}
+function path(value:unknown):value is Point[] {
+  return list(value)&&value.length>=2&&Array.from(value).every(point=>numbers(point)&&point.length===3)
+}
+
 
 const iron=0x34434a, zinc=0x798384, chalk=0xe6dfcd, pine=0xbd8655
 const trim=[0x446764,0x854431,0x304451,0x8c6441,0x605958]
 
-function crane(batch,p,seed,near){
+function crane(batch:Batch,p:LinePose,seed:number,near:boolean){
   const orange=0xeaa533,bar=0xba6c20,H=seed?31:39
-  const pt=(u,h,v)=>xyz(p,v,h,u)
-  const box=(u,h,v,a,b,c,color)=>batch.axis(p,v,h,u,c,b,a,color)
-  const strut=(a,b,w=.1,c=orange)=>batch.beam(pt(...a),pt(...b),w,w,c)
+  const pt=(u:number,h:number,v:number)=>xyz(p,v,h,u)
+  const box=(u:number,h:number,v:number,a:number,b:number,c:number,color:number)=>batch.axis(p,v,h,u,c,b,a,color)
+  const strut=(a:Point,b:Point,w=.1,c=orange)=>batch.beam(pt(...a),pt(...b),w,w,c)
   box(0,.35,0,4.6,1.15,4.6,zinc)
   for(const s of [-1,1]){
     for(const t of [-1,1])box(s,H/2,t,.205,H,.205,orange)
@@ -37,7 +58,7 @@ function crane(batch,p,seed,near){
   box(14,H-8,0,.46,.88,.32,orange)
 }
 
-function planter(batch,pt,box,w,near){
+function planter(batch:Batch,pt:LocalPoint,box:LocalBox,w:number,near:boolean){
   box(0,.18,0,w,.69,1.28,0x806959)
   box(0,.52,-.22,w+.03,.11,.85,pine)
   for(let i=-2;i<=2;i++)box(0,.59,-.22+i*.154,w,.044,.138,0xba8251)
@@ -59,17 +80,17 @@ function planter(batch,pt,box,w,near){
     batch.beam(pt(u,.69,v),pt(u,h+.063,v),.014,.014,leaves[0])
     for(let i=0;i<5;i++){
       const a=i*1.257,c=Math.cos(a),s=Math.sin(a)
-      const petal=(l,r)=>pt(u+c*l-s*r,h+.062+l*.48,v+s*l+c*r)
+      const petal=(l:number,r:number)=>pt(u+c*l-s*r,h+.062+l*.48,v+s*l+c*r)
       batch.quad(petal(0,0),petal(.047,.036),petal(.073,0),petal(.047,-.036),
         j%2?0xf9b339:0xd98698)
     }
   }
 }
 
-function site(batch,[kind,id,x,y,z,yaw,w,d],near){
+function site(batch:Batch,[kind,id,x,y,z,yaw,w,d]:ShopSite,near:boolean){
   const p=linePose(x,y,z,yaw),seed=Number(id.split('/').pop())
-  const box=(u,h,v,a,b,c,color)=>batch.axis(p,v,h,u,c,b,a,color)
-  const pt=(u,h,v)=>xyz(p,v,h,u)
+  const box=(u:number,h:number,v:number,a:number,b:number,c:number,color:number)=>batch.axis(p,v,h,u,c,b,a,color)
+  const pt=(u:number,h:number,v:number)=>xyz(p,v,h,u)
   if(kind==='crane')return crane(batch,p,seed,near)
   if(kind==='seat')return planter(batch,pt,box,w,near)
   if(kind==='fence'){
@@ -115,10 +136,10 @@ function site(batch,[kind,id,x,y,z,yaw,w,d],near){
   if(!hut)for(let i=-2;i<=2;i++)box(i*1.12,h/2,0,.11,h,d+.18,iron)
 }
 
-function treads(batch,steps){
-  const [x,,z]=steps[0],[u,,v]=steps.at(-1),length=Math.hypot(u-x,v-z)
+function treads(batch:Batch,steps:Point[]){
+  const [x,,z]=steps[0],[u,,v]=steps[steps.length-1],length=Math.hypot(u-x,v-z)
   const nx=(z-v)/length,nz=(u-x)/length
-  const side=([x,,z],y,r)=>[x+nx*r,y,z+nz*r]
+  const side=([x,,z]:Point,y:number,r:number):Point=>[x+nx*r,y,z+nz*r]
   for(let j=1;j<steps.length;j++){
     const a=steps[j-1],b=steps[j],h=b[1]+.021
     const l=side(a,h,-1.365),r=side(a,h,1.365)
@@ -128,15 +149,15 @@ function treads(batch,steps){
   }
 }
 
-function passage(batch,points,head,near){
+function passage(batch:Batch,points:Point[],head:number,near:boolean){
   // The cut returns run in opposite directions, each facing into the passage.
-  const [x,,z]=points[0],[u,,v]=points.at(-1),length=Math.hypot(u-x,v-z)
+  const [x,,z]=points[0],[u,,v]=points[points.length-1],length=Math.hypot(u-x,v-z)
   const nx=(z-v)/length,nz=(u-x)/length
-  const at=([x,y,z],h,d=0)=>[x+nx*d,y+h,z+nz*d]
+  const at=([x,y,z]:Point,h:number,d=0):Point=>[x+nx*d,y+h,z+nz*d]
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i]
-    const strip=(lo,hi,d,color)=>batch.quad(at(a,lo,d),at(b,lo,d),at(b,hi,d),at(a,hi,d),color)
-    const cap=p=>[p[0],head,p[2]]
+    const strip=(lo:number,hi:number,d:number,color:number)=>batch.quad(at(a,lo,d),at(b,lo,d),at(b,hi,d),at(a,hi,d),color)
+    const cap=(p:Point):Point=>[p[0],head,p[2]]
     batch.quad(at(a,-.36),at(b,-.36),cap(b),cap(a),i%2?0xa29381:0xb1a28e)
     strip(-.34,.4,.02,iron)
     strip(1.27,1.51,.02,0x296363)
@@ -147,17 +168,18 @@ function passage(batch,points,head,near){
   }
 }
 
-function face(batch,b,near){
-  if(b.sompa.steps){
-    for(const points of b.sompa.tunnel)passage(batch,points,b.sompa.head,near)
-    treads(batch,b.sompa.steps)
+function face(batch:Batch,b:Facade,near:boolean){
+  const {steps,tunnel,head,panels,fronts}=b.sompa
+  if(path(steps)){
+    if(finite(head)&&list(tunnel))for(const points of tunnel)if(path(points))passage(batch,points,head,near)
+    treads(batch,steps)
   }
   const accent=trim[b.seed%trim.length]
-  for(const [i,[x,z,yaw,w,y,low,free]] of b.sompa.panels.entries()){
+  for(const [i,[x,z,yaw,w,y,low,free]] of displayPanels(panels).entries()){
     const p=linePose(x,y,z,yaw)
-    const box=(u,h,v,a,b,c,color)=>batch.axis(p,v,h,u,c,b,a,color)
-    const panel=(u,h,v,a,b,color)=>{
-      const pt=(s,t)=>xyz(p,v,h+t*b,u+s*a)
+    const box=(u:number,h:number,v:number,a:number,b:number,c:number,color:number)=>batch.axis(p,v,h,u,c,b,a,color)
+    const panel=(u:number,h:number,v:number,a:number,b:number,color:number)=>{
+      const pt=(s:number,t:number)=>xyz(p,v,h+t*b,u+s*a)
       batch.quad(pt(-.5,-.5),pt(.5,-.5),pt(.5,.5),pt(-.5,.5),color)
     }
     // Continuous granite plinth, including the surveyed base above terrain.
@@ -196,7 +218,7 @@ function face(batch,b,near){
       for(let j=-2;j<=2;j++)box(j*(width-.64)/5,.88+.052*(j%2),.18,(width-.55)/5,.21,.23,j%2?0x536535:0x758542)
     }
   }
-  for(const row of b.sompa.fronts){
+  for(const row of streetRows(fronts)){
     const [x,z,u,v]=row.wall,angle=Math.atan2(v-z,u-x)
     for(const d of row.doors){
       const p=linePose(x,d.y,z,angle)
@@ -211,11 +233,11 @@ function face(batch,b,near){
 export function createSompa(){
   const mat=paint()
   return {
-    makeTile(tile,level){
+    makeTile(tile:Tile,level:number){
       if(level>1||(!tile.sompa&&!tile.buildings.some(b=>b.sompa)))return null
       const batch=new Batch()
-      for(const item of tile.sompa||[])site(batch,item,level===0)
-      for(const b of tile.buildings)if(b.sompa)face(batch,b,level===0)
+      if(list(tile.sompa))for(const item of tile.sompa)if(siteRow(item))site(batch,item,level===0)
+      for(const b of tile.buildings)if(facade(b))face(batch,b,level===0)
       return batch.mesh(mat,'Nihdinranta '+tile.key,level===0)
     },
     update(){},
