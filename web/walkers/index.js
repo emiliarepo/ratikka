@@ -86,13 +86,22 @@ function stopGroups(paths,routes){
     const route=routes[d.track],center=route.pose(d.s)
     const dense=d.name==='Rautatientori'||d.name==='Kaisaniemenkatu'
     const slots=[]
+    const short=d.end-d.start<34
+    const entries=short?boardingPoints(valmetSections(route,d.s)).map(
+      p=>route.nearest(p.x,p.z,d.start,d.end).s):null
     for(let j=0;j<(dense?13:7);j++){
       const id=510000+i*100+j,door=j%5
       const dir=door<2?1:door>2?-1:d.side
-      const along=[14.656,9.853,d.side*.754,-9.853,-14.656][door]
       const off=[-.82,.51,1.66][Math.floor(j/5)]
-      const s=d.s+along+dir*(off+.29*rand(id))
-      if(s<d.start+2.6||s>d.end-2.6)continue
+      let s
+      if(entries){
+        // Queue inboard of the end openings. Keep the second row off the ramps.
+        s=entries[door]+dir*(off+.29*rand(id))
+        if(s<d.start+1.4||s>d.end-1.4)continue
+      }else{
+        s=d.s+[14.656,9.853,d.side*.754,-9.853,-14.656][door]+dir*(off+.29*rand(id))
+        if(s<d.start+2.6||s>d.end-2.6)continue
+      }
       const r=door===2?.77+.24*rand(id+1):.76+rand(id+1)*Math.min(d.width-1.23,1.62)
       const home=route.pose(s,d.side*(1.35+r))
       slots.push({id,home,door,delay:Math.floor(j/5)*2.8+.18+rand(id+3)*.65,
@@ -170,6 +179,7 @@ export function createWalkers(bundle,ground,routes,paths){
         if(rand(id+983)>density&&!last.has(id)){a.p=null;continue}
         if(!active||!a.p){
           a.p=ground.surface(home.x,home.z,home.y+.27)
+          if(a.p.blocked){a.p=null;continue}
           a.gone=false;a.yaw=undefined;a.speed=0
         }
         if(a.p.object!==d)continue
@@ -200,7 +210,10 @@ export function createWalkers(bundle,ground,routes,paths){
           continue
         }
         let speed=dt?0:a.speed
-        if(dt&&(next.object===d||boarding&&dist(next,door)<.1**2)&&(boarding||Math.abs(next.lateral)>=Math.min(1.89,Math.abs(a.p.lateral)))&&
+        // The rear Valmet sill at curved H0431 is 12 cm inside the kerb.
+        const reach=arrival?.t.stock==='valmet'?.16:.1
+        const clear=next.object===d?!next.blocked:boarding&&dist(next,door)<reach**2
+        if(dt&&clear&&(boarding||Math.abs(next.lateral)>=Math.min(1.89,Math.abs(a.p.lateral)))&&
            !slots.some(b=>b!==a&&b.p&&!b.gone&&dist(next,b.p)<.76**2&&dist(next,b.p)<dist(a.p,b.p))){
           a.p=next.object===d?next:{...next,object:d,y:door.y};speed=dt?step/dt:0
         }

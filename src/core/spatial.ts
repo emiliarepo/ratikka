@@ -1,6 +1,6 @@
 import {readJunatie,surface as junatieSurface,type Junatie} from '../junatie/surface.js'
 import {teatteriSurface} from '../landmarks/teatteri/ground.js'
-import {occupied,sweep,maxStep} from './walls.js'
+import {occupied,sweep,maxStep,radius} from './walls.js'
 import {indexMesh} from './triangles.js'
 import {yliopistoSurface,type WalkPoint} from './vuorikatu.js'
 import {decodeEdges,decodeBase64} from '../edges/index.js'
@@ -106,7 +106,14 @@ export function localSurface(tile:Pick<Tile,"key"|"h"|"ground"|"blocked"|"dim"|"
 
 // Deck and platform hit tests use the same irregular swept samples as the meshes.
 // The spatial index keeps walking O(nearby sections) even on the 1.2 km bridge.
-export const platformHeight=(s:number,length:number)=>.27-.285*(1-clamp(Math.min(s,length-s)/2.3,0,1))
+// Short kerbs are centred on the Valmet openings (outer jambs span
+// 24.97 m). Keep a continuous run down to street level even at H0813.
+export const platformRamp=(length:number)=>clamp((length-24.97)/2,.6,2.3)
+export const platformHeight=(s:number,length:number)=>.27-.285*(1-clamp(Math.min(s,length-s)/platformRamp(length),0,1))
+
+// One post between the centre and forward vestibules, inside the rear kerb.
+export const stopPostAlong=2.65
+export const stopPostInset=.33
 export function offset(p:readonly number[],side=0,rise=0):[number,number,number]{
   return [p[0]-p[4]*side,p[1]+rise,p[2]+p[3]*side]
 }
@@ -130,7 +137,7 @@ export interface Bridge {
   points:Sample[]; pylon?:number
 }
 export interface Platform {
-  track:string; code?:string; side:number; width:number; start:number; end:number
+  track:string; code?:string; s?:number; side:number; width:number; start:number; end:number
   points:Sample[]
 }
 export interface Crossing extends Mesh {
@@ -175,7 +182,7 @@ function bridge(value:unknown):value is Bridge {
 }
 function platform(value:unknown):value is Platform {
   return record(value)&&typeof value.track==='string'&&value.track.length>0&&
-    (value.code===undefined||typeof value.code==='string')&&finite(value.side)&&
+    (value.code===undefined||typeof value.code==='string')&&finite(value.side)&&(value.s===undefined||finite(value.s))&&
     width(value.width)&&finite(value.start)&&finite(value.end)&&samples(value.points)
 }
 function rim(value:unknown):value is number[][] {
@@ -276,7 +283,9 @@ export class Levels{
       if(platform){
         const q=lateral*obj.side
         if(q<1.35 || q>1.35+obj.width)continue
-        level={y:platformHeight(s,length),blocked:false,kind:'platform',id:16}
+        const blocked=obj.width<2&&obj.s!==undefined&&
+          (s+obj.start-obj.s-stopPostAlong)**2+(q-1.35-obj.width+stopPostInset)**2<(radius+.047)**2
+        level={y:platformHeight(s,length),blocked,kind:'platform',id:16}
       }else{
         if(!this.section)throw Error("Bridge section required")
         level=this.section(obj,s,lateral)

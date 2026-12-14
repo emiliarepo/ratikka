@@ -16,7 +16,7 @@ import shapely as sh
 from shapely import LineString, Point, box
 
 from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
-                  cells,xz,BOUND)
+                  cells,xz,BOUND,SOUTH)
 from .layout import City,MATERIALS
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
@@ -113,6 +113,9 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     built=blocks.by_tile[i,k]
     factor=3 if distance<395 else 1
     plants=space.understory(i,k,bounds,distance)
+    if SOUTH and (i,k)==(1,-9):
+        from . import kallio
+        plants=kallio.clear_steps(plants)
     plants.extend(getattr(space.city,"verkko_plants",{}).get((i,k),()))
     surface=space.textures(i,k,factor)
     obstacles=np.packbits(space.blocks[area],axis=None,bitorder='little')
@@ -154,6 +157,10 @@ def build(limit=None):
     finish(city)
     foundation(city.land)
     yliopisto.grade(city.land)
+    if SOUTH:
+        from . import kallio,tuomiokirkko
+        kallio.grade(city.land)
+        tuomiokirkko.grade(city.land)
     from . import kaisa, market
     market.restore(city.land.h)
     kaisa.prepare(city)
@@ -180,14 +187,17 @@ def build(limit=None):
     esteri.prepare(city)
     from . import rata
     rata.prepare(city)
-    if len(city.routes)>6:
-        from . import ylitys
+    if SOUTH:
+        from . import ylitys,linjat3,olympiaranta
         ylitys.prepare(city)
-        from . import olympiaranta
+        linjat3.prepare(city)
         olympiaranta.prepare(city)
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)
+    if SOUTH:
+        from . import vanhahalli
+        quay_steps=vanhahalli.prepare(city)
     from . import sompa
     sompa.prepare(city)
     report=safety(city)
@@ -204,6 +214,9 @@ def build(limit=None):
                              routes={r.key:r.export()for r in city.routes},
                              bridges=city.land.bridges,platforms=stations,supports=poles,turns=north.turns(terminal_paths(rails)),kaisa=kaisa.structures(),
                              crossings=[f.p for f in city.crossings])
+    if SOUTH:
+        paths['crossings'].append(quay_steps)
+        paths['vanhahalli']=vanhahalli.street(city.land.at)
     if hasattr(city,'junatie'):
         paths['junatie'] = city.junatie
     if metro:
@@ -215,6 +228,8 @@ def build(limit=None):
     blocks.walls=building_walls(blocks,city)
     kansi.index_walls(blocks.walls,city)
     metrosilta.index_walls(blocks.walls,city)
+    if SOUTH:
+        vanhahalli.index_walls(blocks.walls,city.buildings,paths['vanhahalli'])
     sompa.complete(city,blocks)
     spaces.quays=make_quays(spaces)
     info('Quay cells',len(spaces.quays))

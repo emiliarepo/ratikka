@@ -68,18 +68,22 @@ def profile(r, u):
     return [np.interp(u,x[take][order],a[take][order]) for a in (z,r.h)]
 
 
-def sections(rails):
+def sections(rails, turnout=None):
     # v boundaries follow the road, boarding islands and cycle paths on
     # w155457229. The northern paved forecourt continues to the door sills.
-    u = np.arange(-228.,80.)
+    # Carry the east lip over the full width of the cycle passage.
+    u = np.arange(-228.,80. if turnout is None else 83.)
     a,b = [profile(r,u) for r in rails]
     h = (a[1]+b[1])*.5-.035
     def across(values):
         return np.interp(u,[-228,-160,-45,-25,4,54,79],values)
-    north = np.interp(u,[-228,-215,-175,-151,-30,-11,60,76,79],
-                      [-16,-44,-44,-46,-46,-62,-62,-41,-16])
-    sill = np.interp(u,[-228,-215,-175,-144,-43,-29,-11,60,77,79],
-                     [h[0],27.23,27.23,32.3,32.3,31.85,31.94,31.94,31.85,h[-1]])
+    # Keep the cycle tunnel mouth under the lip. The apron returns
+    # along its skew toward Ratapihantie at the lower street level.
+    end,level = (-16,h[-1]) if turnout is None else (-24,29.61)
+    north = np.interp(u,[-228,-215,-175,-151,-30,-11,60,76,u[-1]],
+                      [-16,-44,-44,-46,-46,-62,-62,-41,end])
+    sill = np.interp(u,[-228,-215,-175,-144,-43,-29,-11,60,77 if turnout is None else 76,u[-1]],
+                     [h[0],27.23,27.23,32.3,32.3,31.85,31.94,31.94,31.85,level])
     cycle = across([-10.5,-10.3,-10.3,-11.5,-15.3,-15.1,-9.2])
     south = across([14.8,15.1,15.3,19.3,27,27.1,27.1])
     road = across([9,9,9,11.8,15,15,14])
@@ -96,6 +100,15 @@ def sections(rails):
     hs[0] = sill
     hs[4:6] = a[1]-.035
     hs[6:8] = b[1]-.035
+    if turnout is not None:
+        # w729373321 joins from the north on a steeper grade. Fit the
+        # approach paving to its tangent plane while retaining the two
+        # original running lines and the station sill.
+        from .terrain import project_rail
+        for k in range(1,5):
+            xy = world(np.column_stack((u,vs[k])))
+            _,_,y = project_rail(turnout,xy)
+            hs[k] += ease((u-61)/12)*np.minimum(y-.045-hs[k],0)
     assert np.all(np.diff(vs,axis=0)>0)
     # Keep a level threshold under hotel columns and hall canopies.
     apron = np.minimum(vs[0]+5.6,(vs[0]+vs[1])*.5)
@@ -108,15 +121,27 @@ def deck_heights(land,r,ground):
         return ground
     out = ground.copy()
     u,v = local(r.xy).T
-    for i in np.flatnonzero((u>=rows[0,0]) & (u<=rows[-1,0]) & (abs(v)<6)):
+    # The entering curve occupies the northern roadway before it merges.
+    inside = abs(v)<6
+    if r.key == '2-1' and rows[-1,0] >= 82:
+        inside |= (u>61) & (v>-12) & (v<0)
+    for i in np.flatnonzero((u>=rows[0,0]) & (u<=rows[-1,0]) & inside):
         d = u[i]-rows[0,0]
         j = min(int(d),len(rows)-2)
         row = rows[j]+(rows[j+1]-rows[j])*(d-j)
-        out[i] = np.interp(v[i],row[1:14],row[14:27])
+        # Follow the same diagonal as the two mesh triangles. On the
+        # skewed approach a bilinear sample can miss the sloping kerb.
+        k = np.searchsorted(row[1:14],v[i])
+        t = d-j
+        a,b = rows[j:j+2]
+        diagonal = (1-t)*a[k]+t*b[k+1]
+        edge = a if v[i]>diagonal else b
+        crossfall = (edge[k+14]-edge[k+13])/(edge[k+1]-edge[k])
+        out[i] = (1-t)*a[k+13]+t*b[k+14]+(v[i]-diagonal)*crossfall
     return out
 
 
-def terrain(land,rows):
+def terrain(land,rows,turnout=None):
     patch = Patch(land,(-975,-3290,-562,-2990))
     u,v = local(patch.pts).T.reshape(2,*patch.h.shape)
     # Retaining wall between Veturitie and the higher rail yard fans west.
@@ -136,6 +161,28 @@ def terrain(land,rows):
     tie = np.where(u>74,np.maximum(throat,ease((u-77)/2)),tie)
     edge = np.where(u>0,ease((v+18)/4)*ease((29-v)/3),ease((17-abs(v))/3))
     patch.blend(grade-.025,tie*ease((u+233)/4)*ease((84-u)/4)*edge)
+    if turnout is not None:
+        from .terrain import project_rail
+        d,_,y = project_rail(turnout,patch.pts)
+        approach = ease((6-d.reshape(u.shape))/3)*ease((u-77)/3)*ease((90-u)/5)
+        approach *= ease((v+36)/9)*ease((9-v)/5)
+        patch.blend(y.reshape(u.shape)-.035,approach)
+        # Recess the buried terrain below the slab, tapering into the
+        # street a metre before the east joint. Leave the yard underneath.
+        ceiling = np.interp(u,rows[:,0],rows[:,19])-.12
+        covered = ease((u-66)/5)*ease((82-u)/1.5)*ease((v+24)/4)*ease((27-v)/3)
+        patch.blend(np.minimum(patch.h,ceiling),covered)
+        # Meet the outer pavements and cycle lanes without introducing a
+        # step at the asphalt joint. The centre already follows the rails.
+        end = rows[-1]
+        lip = np.interp(v,np.r_[end[27],end[2:14]],end[14:27])
+        shoulders = np.maximum(ease((-v-10)/3),ease((v-9)/5))
+        joint = ease((u-80)/1.2)*ease((86-u)/3)*ease((v+25)/4)*ease((31-v)/4)
+        patch.blend(lip-.012,shoulders*joint)
+        # Keep every terrain triangle beneath the 3.06 m wide cycleway
+        # at yard grade, including the vertices along its eastern edge.
+        cut = ease((4-abs(u-east_path))/1.1)*ease((v+26)/5)*ease((33-v)/5)
+        patch.blend(bed,cut)
 
 
 def prepare(city):
@@ -145,13 +192,14 @@ def prepare(city):
                  if k+'-0' in routes and k+'-1' in routes),None)
     if not pair:
         return
-    rows = sections(pair)
+    turnout = routes.get('2-1')
+    rows = sections(pair,turnout)
     lines = [way(city,ids,kind) for kind,group in
              [('rail',TRACKS),('road',ROADS),('path',PATHS),('tunnel',TUNNEL)] for ids in group]
     rim = np.vstack((rows[:,[0,1]],rows[::-1][:,[0,13]]))
     city.pasila_outline = sh.Polygon(world(rim))
     city.land.pasila_rows = rows
-    terrain(city.land,rows)
+    terrain(city.land,rows,turnout)
     # Keep column faces out of all lower axes, including curved platform ends.
     ways = [(sh.LineString(np.array(f['points'])[:,::2]),dict(rail=2.35,road=5,path=2.25)[f['kind']])
             for f in lines if f['kind']!='tunnel']

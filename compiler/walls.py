@@ -62,6 +62,9 @@ def building_walls(blocks, city):
         overrides['b881427'] = outlines(tower_footprints())
         for ids in read(ROOT/'compiler/overrides/arcades.json').values():
             overrides.update((feature,[]) for feature in ids)
+    from .eira import HOSPITAL, hospital_base
+    if HOSPITAL in city.buildings.by_id:
+        overrides[HOSPITAL] = outlines(hospital_base(city.buildings.by_id[HOSPITAL].g))
     from .kaisa import add_walls
     result = compile_walls(blocks.by_tile, city.land.height, overrides)
     add_walls(result)

@@ -29,6 +29,36 @@ def _street(p, rails, width):
     p.blend((h-.035).reshape(p.h.shape), ease((width-d.reshape(p.h.shape))/3))
 
 
+def _approaches(poly, direction, west, east):
+    """Extend only the outer edges of a paired walk, retaining its light wells."""
+    a, u, _, length = frame(poly, direction)
+
+    def extend(xy):
+        s = (xy-a)@u
+        shift = np.where(s < .02, -west, np.where(s > length-.02, east, 0))
+        return xy+np.outer(shift, u)
+
+    return sh.transform(poly, extend)
+
+
+def _opastinsilta(city, poly, direction):
+    # The registry footprint of Opastinsilta 12 includes the bridge.
+    # After clipping for tram clearance a generic eight-storey extrusion
+    # would seal both carriageways and both upper walks. Retain the actual
+    # office east of the connector and let s640147 own the shared volume.
+    office = city.buildings.by_id['b739658']
+    a, u, n, _ = frame(poly, direction)
+    connector = sh.Polygon([a+s*u+t*n for s,t in
+                            ((-1,-8), (38.35,-8), (38.35,8), (-1,8))])
+    if (office.get('ratu') != 3983 or office.get('mesh_count')
+            or not 300 < office.g.intersection(connector).area < 550):
+        raise ValueError('Recheck Opastinsilta 12 and Ratapihantie clearance')
+    cut = office.cut(connector)
+    city.buildings = Layer(cut if f is office else f for f in city.buildings)
+    # Meet the closed façades of Tripla and the office at deck level.
+    return _approaches(poly, direction, 1.48, .35)
+
+
 def _upper(city, rails, part, key, ids, direction, ya, yb, rise, depth):
     street = city.streets.by_id[f's{part}']
     poly = street.g
@@ -36,6 +66,14 @@ def _upper(city, rails, part, key, ids, direction, ya, yb, rise, depth):
     if (not poly.is_valid or poly.geom_type != 'Polygon' or
             any(m.get('bridge') != 'yes' or m.g.intersection(poly.buffer(.6)).length < 1 for m in members)):
         raise ValueError(f'Recheck elevated walks at {key}')
+    # In a streets-only model there are no façade thresholds to meet.
+    enclosed = part == 640147 and getattr(city, 'buildings', None) is not None
+    if enclosed:
+        poly = _opastinsilta(city, poly, direction)
+    if part == 43477:
+        # s43469 / s100492 and s43478 / s43479 continue the paired walks.
+        # Carry their landings past w79613412 and w80861355 below.
+        poly = _approaches(poly, direction, 6.5, 8.)
     a, u, n, length = frame(poly, direction)
     axis = [*a, *u, length, ya, yb, rise]
     material = STONE if members[0].get('surface') == 'paving_stones' else PAVE
@@ -56,20 +94,34 @@ def _upper(city, rails, part, key, ids, direction, ya, yb, rise, depth):
         if np.min(grade(axis, xy)-depth-project_rail(r, xy)[2]) < 5:
             raise ValueError(f'Check {key} soffit over {r.key}')
 
-    p = Patch(city.land, poly.buffer(12).bounds)
+    p = Patch(city.land, poly.buffer(18 if part == 43477 or enclosed else 12).bounds)
     s = (p.pts-a)@u
     inside = np.minimum(s, length-s).reshape(p.h.shape)
-    # Anchor both ends including the skewed pavement ends at Auroransilta.
-    distance = p.distance(poly)
-    landing = grade(axis, p.pts).reshape(p.h.shape)-.025
     # Clear the raster deck while retaining the hills away from the tramway.
-    _street(p, below, 14)
-    p.blend(landing, ease((9-distance)/6)*ease((5.5-inside)/2.5))
+    if part == 43477 or enclosed:
+        # Keep both carriageways and the ground-level crossing on the
+        # lower street grade. The DEM also contains the upper cycleway.
+        across = abs((p.pts-a)@n).reshape(p.h.shape)
+        floor = project_rail(below[0], p.pts)[2].reshape(p.h.shape)-.035
+        bank = ease((inside+6)/5) if enclosed else ease((inside+1)/4)
+        p.blend(floor, ease((19-across)/7)*bank)
+    else:
+        _street(p, below, 14)
+    if not enclosed:
+        # Open ends including the skewed pavements at Auroransilta.
+        distance = p.distance(poly)
+        landing = grade(axis, p.pts).reshape(p.h.shape)-.025
+        p.blend(landing, ease((9-distance)/6)*ease((5.5-inside)/2.5))
     # Recess the abutments behind the shoulders. Split them at light wells
     # and keep the ground barriers clear of all running paths.
-    for station in (3.8, length-3.8):
+    recess = 6 if part == 43477 else 3.8
+    ends = (1.5, length-.45) if enclosed else (recess, length-recess)
+    for station in ends:
         c = a+station*u
         section = poly.intersection(sh.LineString([c-20*n, c+20*n]))
+        if enclosed and station == ends[1]:
+            # Keep two wings either side of the eastern entrance.
+            section = section.difference(sh.LineString([c-u, c+u]).buffer(1.25))
         for line in sh.get_parts(section):
             if line.length < .1:
                 continue
