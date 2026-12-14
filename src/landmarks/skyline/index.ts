@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {footprints} from './footprints.js'
-import {masonry} from './masonry.js'
+import {masonry, type Point2} from './masonry.js'
 
 const gold=0xf5bd50, copper=0x407873, seam=0x285652, granite=0xa79a8d
 const signs=[-1,1]
 const pi=Math.PI
 
-function cross({box,round},base,h,orthodox=false){
+type Masonry = ReturnType<typeof masonry>
+
+function cross({box,round}: Pick<Masonry,'box'|'round'>,base: number,h: number,orthodox=false){
   round(0,base,0,.135*h,.21*h,gold,.06*h,8)
   box(0,base+.56*h,0,.058*h,.88*h,.06*h,gold)
   box(0,base+.69*h,0,.47*h,.061*h,.065*h,gold)
@@ -16,7 +18,7 @@ function cross({box,round},base,h,orthodox=false){
   }
 }
 
-function ribbedDome({profile,around,place,box},base,cap,color){
+function ribbedDome({profile,around,place,box}: Pick<Masonry,'profile'|'around'|'place'|'box'>,base: number,cap: readonly Point2[],color: number){
   profile(base,cap,color,48)
   around(24,0,()=>{
     for(let j=1;j<cap.length;j++){
@@ -26,15 +28,15 @@ function ribbedDome({profile,around,place,box},base,cap,color){
   })
 }
 
-function uspenski(m){
+function uspenski(m: Masonry){
   const {foundation,place,around,round,profile,plate,window,box,gable}=m
   const brick=0xab5338, terra=0xd27c4c, dark=0x743c30, roof=0x679486
   foundation(footprints.b743682,14.21,19.37,dark)
-  function onion(y,r){
+  function onion(y: number,r: number){
     profile(y,[[.54*r,0],[.88*r,.16*r],[r,.56*r],[.89*r,.94*r],[.4*r,1.31*r],[0,1.79*r]],gold,16)
     cross(m,y+1.49*r,2.24*r,true)
   }
-  function pinnacle(y,w){
+  function pinnacle(y: number,w: number){
     box(0,y-3,0,w,6,w,brick)
     around(4,0,()=>{
       window(0,y-4.9,w/2,w*.43,3.8,terra,true,dark)
@@ -142,7 +144,7 @@ function uspenski(m){
   })
 }
 
-const sites=[['b743682',uspenski]]
+const sites: [string,(m: Masonry)=>void][]=[['b743682',uspenski]]
 export const replacedIds=sites.map(([id])=>id)
 
 export function createSkyline(){
@@ -155,12 +157,17 @@ export function createSkyline(){
   })
   return {
     group,
-    update({night=0}={}){
+    update({night=0}: {night?: number}={}){
       for(const material of panes)material.emissive.setHex(0xffaf55).multiplyScalar(.54*night)
     },
     dispose(){
       group.removeFromParent()
-      for(const mesh of group.children){mesh.geometry.dispose();mesh.material.dispose()}
+      for(const mesh of group.children){
+        if(!(mesh instanceof T.Mesh))continue
+        const geometry: unknown=mesh.geometry,material: unknown=mesh.material
+        if(geometry instanceof T.BufferGeometry)geometry.dispose()
+        if(material instanceof T.Material)material.dispose()
+      }
       group.clear()
     },
   }

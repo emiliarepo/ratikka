@@ -1,3 +1,5 @@
+import type {Point2} from './masonry.js'
+
 // City of Helsinki, CC BY 4.0. Compiler rings in local X,Z metres (see docs/skyline.md).
 export const footprints = {
   b740432: [
@@ -51,4 +53,4 @@ export const footprints = {
     [174.2, -1595.31],[174.33, -1594.73],[175.64, -1594.83],[174.73, -1614.79],[174.35, -1614.76],
     [174.24, -1623.16],[176.38, -1623.34],
   ],
-}
+} satisfies Record<string,Point2[]>
