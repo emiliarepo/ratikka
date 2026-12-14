@@ -69,11 +69,12 @@ export function doors(
   const { z, width, sill, kind } = d,
     plug = kind === 'plug',
     h = plug ? 2.54 : 2.67;
+  const jambWidth = 0.025, jambCentre = 0.009;
   const n = plug ? 2 : 4,
     w = width / n;
   b.box(yellow, 1.119, (h + 3.03) / 2, z, 0.06, 3.03 - h, width);
   for (const t of [-1, 1]) {
-    b.box(seal, 1.123, (h + sill) / 2, z + t * (width / 2 + 0.009), 0.064, h - sill, 0.025);
+    b.box(seal, 1.123, (h + sill) / 2, z + t * (width / 2 + jambCentre), 0.064, h - sill, jambWidth);
     if (!low && Math.abs(z + (t * width) / 2) < 4) {
       b.box(steel, 1.151, 1.29, z + t * (width / 2 + 0.115), 0.025, 0.124, 0.114);
       b.rod(
@@ -91,7 +92,9 @@ export function doors(
         p = low ? centre : 0;
       const base = plug ? 0.57 : 1.02;
       leaf.box(green, x - 0.018, (base + sill) / 2, p, 0.033, base - sill, w - 0.011);
-      leaf.box(seal, x, (h + sill) / 2, p + t * (w / 2 - 0.009), 0.023, h - sill, 0.018);
+      const inset = i === 0 ? jambWidth / 2 - jambCentre : 0;
+      const sealWidth = 0.018 - inset;
+      leaf.box(seal, x, (h + sill) / 2, p + t * (w / 2 - inset - sealWidth / 2), 0.023, h - sill, sealWidth);
       if (!plug && i === 1) leaf.box(seal, x, (h + sill) / 2, p - t * (w / 2 - 0.016), 0.02, h - sill, 0.032);
       pane(leaf, (u, y) => [x, y, p - u], w, base, h, low, 0.049, 0.062);
       if (!g) continue;
@@ -117,7 +120,7 @@ export function doors(
     }
   }
   b.box(dark, 1.07, sill - 0.037, z, 0.17, 0.065, width);
-  if (!low) b.box(yellow, 1.114, sill + 0.003, z, 0.059, 0.009, width);
+  if (!low) b.box(yellow, 1.114, sill + 0.003, z, 0.059, 0.009, width - (plug ? 0 : 0.027));
 }
 
 export function wall(
@@ -172,7 +175,7 @@ export function wall(
   }
   const len = end - start,
     centre = (start + end) / 2;
-  b.box(yellow, side * 1.112, 3.106, centre, 0.076, 0.192, len);
+  b.box(yellow, side * 1.112, 3.1085, centre, 0.076, 0.187, len);
   b.box(0xd69e3b, side * 1.151, 3.025, centre, 0.027, 0.027, len);
   if (!low) {
     b.box(lining, side * 1.06, 3.014, centre, 0.105, 0.099, len);
