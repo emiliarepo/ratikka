@@ -1,13 +1,14 @@
+import type { Rect } from './batch.js';
 import * as T from 'three';
 
 // Rectangles in the generated print sheet, measured from its top left.
-export const sign = [6, 6, 1012, 132],
-  badge = [6, 150, 490, 138],
-  fleetA = [520, 150, 232, 138],
-  fleetB = [774, 150, 232, 138],
-  pane = [6, 300, 600, 206],
-  button = [620, 300, 110, 110],
-  plate = [750, 300, 262, 190];
+export const sign: Rect = [6, 6, 1012, 132],
+  badge: Rect = [6, 150, 490, 138],
+  fleetA: Rect = [520, 150, 232, 138],
+  fleetB: Rect = [774, 150, 232, 138],
+  pane: Rect = [6, 300, 600, 206],
+  button: Rect = [620, 300, 110, 110],
+  plate: Rect = [750, 300, 262, 190];
 export const GLASS = 1,
   SALOON = 2,
   LED = 3,
@@ -15,21 +16,23 @@ export const GLASS = 1,
   RED = 5,
   STRIP = 6;
 
-function atlas(line, destination, number) {
+function atlas(line: string, destination: string, number: number) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 512;
   const c = canvas.getContext('2d');
-  function rect(x, y, w, h, color) {
-    c.fillStyle = color;
-    c.fillRect(x, y, w, h);
+  if (!c) throw new Error('Sm5 print sheet requires a 2D canvas');
+  const ctx = c;
+  function rect(x: number, y: number, w: number, h: number, color: string | CanvasGradient) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
   }
-  function type(s, x, y, size, width, color = '#fff') {
-    c.textBaseline = 'middle';
-    c.textAlign = 'center';
-    c.font = 'bold ' + size + 'px Arial, sans-serif';
-    c.fillStyle = color;
-    c.fillText(s, x, y, width);
+  function type(s: string, x: number, y: number, size: number, width: number, color = '#fff') {
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold ' + size + 'px Arial, sans-serif';
+    ctx.fillStyle = color;
+    ctx.fillText(s, x, y, width);
   }
   rect(0, 0, 1024, 512, 'white');
   rect(0, 0, 1024, 143, '#100f11');
@@ -46,7 +49,7 @@ function atlas(line, destination, number) {
   for (const [x, letter] of [
     [636, 'A'],
     [890, 'B'],
-  ]) {
+  ] as const) {
     type(number + ' ' + letter, x, 198, 98, 220, '#165170');
     type('LÄHIJUNA   /   Sm5', x, 262, 23, 213, '#315269');
   }
@@ -77,10 +80,10 @@ function atlas(line, destination, number) {
     [49, '#95ffb6'],
     [41, '#263637'],
     [35, '#147596'],
-  ]) {
+  ] as const) {
     c.beginPath();
     c.arc(675, 355, r, 0, Math.PI * 2);
-    c.fillStyle = color;
+    ctx.fillStyle = color;
     c.fill();
   }
   type('◀ ▶', 675, 356, 26, 61);
@@ -94,7 +97,7 @@ function atlas(line, destination, number) {
   return map;
 }
 
-export function finish(line, destination, number) {
+export function finish(line: string, destination: string, number: number) {
   const state = { value: new T.Vector2(0, 1) };
   const material = new T.MeshPhongMaterial({
     map: atlas(line, destination, number),

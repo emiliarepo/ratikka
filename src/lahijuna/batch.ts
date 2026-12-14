@@ -1,15 +1,19 @@
+export type Vertex = readonly [number, number, number];
+export type Rect = readonly [number, number, number, number];
+type Normals = readonly [T.Vector3, T.Vector3, T.Vector3, T.Vector3];
+export type Batch = ReturnType<typeof batch>;
 import * as T from 'three';
 
 // Flat faces with duplicated edges at material and crease boundaries.
 export function batch() {
-  const p = [],
-    c = [],
-    uv = [],
-    id = [],
-    indices = [],
-    smooth = [],
+  const p: number[] = [],
+    c: number[] = [],
+    uv: number[] = [],
+    id: number[] = [],
+    indices: number[] = [],
+    smooth: [number, Normals][] = [],
     color = new T.Color();
-  function quad(a, b, d, e, ink, kind = 0, [x, y, w, h] = [695, 462, 0, 0], normals) {
+  function quad(a: Vertex, b: Vertex, d: Vertex, e: Vertex, ink: number, kind = 0, [x, y, w, h]: Rect = [695, 462, 0, 0], normals?: Normals) {
     const i = id.length;
     color.set(ink);
     for (const v of [a, b, d, e]) {
@@ -28,8 +32,8 @@ export function batch() {
     if (d !== e) indices.push(i, i + 2, i + 3);
     if (normals) smooth.push([i, normals]);
   }
-  function box(x, y, z, w, h, l, ink, kind) {
-    const v = Array.from({ length: 8 }, (_, i) => [
+  function box(x: number, y: number, z: number, w: number, h: number, l: number, ink: number, kind?: number) {
+    const v = Array.from({ length: 8 }, (_, i): Vertex => [
       x + (i & 1 ? w : -w) / 2,
       y + (i & 2 ? h : -h) / 2,
       z + (i & 4 ? l : -l) / 2,
@@ -44,7 +48,7 @@ export function batch() {
     ])
       quad(v[a], v[b], v[d], v[e], ink, kind);
   }
-  function rod(a, b, r, ink, n = 6, kind) {
+  function rod(a: Vertex, b: Vertex, r: number, ink: number, n = 6, kind?: number) {
     const start = new T.Vector3(...a),
       end = new T.Vector3(...b);
     const axis = end.clone().sub(start).normalize();
@@ -53,7 +57,7 @@ export function batch() {
       .normalize()
       .multiplyScalar(r);
     const v = u.clone().cross(axis);
-    const ring = (point, i) =>
+    const ring = (point: T.Vector3, i: number): Vertex =>
       point
         .clone()
         .addScaledVector(u, Math.cos((i * 2 * Math.PI) / n))
@@ -76,7 +80,7 @@ export function batch() {
       ['color', c, 3],
       ['uv', uv, 2],
       ['finishId', id, 1],
-    ])
+    ] as const)
       g.setAttribute(name, new T.Float32BufferAttribute(data, size));
     g.setIndex(indices);
     g.computeVertexNormals();

@@ -36,6 +36,7 @@ __pycache__/
 /web/sharing/index.js
 /web/core/drive.js
 /web/core/stride.js
+/web/lahijuna/*.js
 /web/interior/index.js
 /web/interior/layout.js
 /web/view/packed.js

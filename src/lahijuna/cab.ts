@@ -1,3 +1,5 @@
+import type { Batch, Rect, Vertex } from './batch.js';
+type Level = number | ((f: number) => number);
 import { Vector3 } from 'three';
 import { GLASS, LED, WHITE, RED, sign, fleetA, fleetB } from './finish.js';
 
@@ -10,10 +12,10 @@ export const pearl = 0xf5f4f1,
 const white = 0xffffff;
 export const join = 34.1;
 
-export function cab({ quad, rod, box }, end, high) {
+export function cab({ quad, rod, box }: Batch, end: number, high: boolean) {
   // Horizontal stations run from the centreline over the shoulder to
   // the car seam. The crown falls away across the last 28 cm of roof.
-  function surface(t, y, offset = 0) {
+  function surface(t: number, y: number, offset = 0): Vertex {
     const a = Math.abs(t),
       angle = (Math.max(0, a - 1) * Math.PI) / 2;
     const rake = 0.29 * Math.max(0, y - 1.6) ** 2 + 0.13 * Math.max(0, 1.42 - y);
@@ -24,13 +26,13 @@ export function cab({ quad, rod, box }, end, high) {
     const z = join + (nose - join) * (Math.cos(angle) - 0.105 * Math.sin(2 * angle));
     return [end * Math.sign(t) * (x + offset * Math.sin(angle)), y, -end * (z + offset * Math.cos(angle))];
   }
-  function ribbon(t0, t1, lo, hi, ink, off = 0, kind = 0, map, steps = high ? 12 : 10) {
+  function ribbon(t0: number, t1: number, lo: Level, hi: Level, ink: number, off = 0, kind = 0, map?: Rect, steps = high ? 12 : 10) {
     for (let i = 0; i < steps; i++) {
       const a = i / steps,
         b = (i + 1) / steps;
-      const at = (f, y) => surface(t0 + (t1 - t0) * f, typeof y === 'function' ? y(f) : y, off);
+      const at = (f: number, y: Level) => surface(t0 + (t1 - t0) * f, typeof y === 'function' ? y(f) : y, off);
       // Share the moulded shell normal across the decal and glazing boundaries.
-      function normal(f, level) {
+      function normal(f: number, level: Level) {
         const t = t0 + (t1 - t0) * f,
           y = typeof level === 'function' ? level(f) : level;
         const u = new Vector3(...surface(t + 0.001, y)).sub(new Vector3(...surface(t - 0.001, y)));
@@ -84,7 +86,7 @@ export function cab({ quad, rod, box }, end, high) {
       );
     }
     ribbon(0, s, 1.42, 1.79, 0xd31733, 0.009);
-    const stripe = (f) => 1.53 + 1.8 * (1 - (1 - f) ** 1.85);
+    const stripe = (f: number) => 1.53 + 1.8 * (1 - (1 - f) ** 1.85);
     ribbon(s, s * 2, stripe, (f) => stripe(f) + 0.123, violet, 0.032);
     ribbon(
       s,
@@ -95,7 +97,7 @@ export function cab({ quad, rod, box }, end, high) {
       0.033,
     );
     for (let j = 0; j < 4; j++) {
-      const cap = (f, i) =>
+      const cap = (f: number, i: number) =>
         3.42 + 0.55 * (1 - (1 - f) ** 2) + ((4.11 - 3.42 - 0.55 * (1 - (1 - f) ** 2)) * i) / 4;
       ribbon(
         s * 0.986,
@@ -126,8 +128,8 @@ export function cab({ quad, rod, box }, end, high) {
       if (high) rod(q, surface(s * a, 1.61, 0.096), 0.088, 0x71777d, 14);
       rod(q, surface(s * a, 1.61, 0.103), 0.073, kind === WHITE ? 0x99a3a2 : 0x751730, 12, kind * end);
     }
-    const lower = (f) => 1.92 - 0.07 * Math.sin(f * Math.PI);
-    const upper = (f) => 2.03 + 1.03 * (1 - (1 - f) ** 2.7);
+    const lower = (f: number) => 1.92 - 0.07 * Math.sin(f * Math.PI);
+    const upper = (f: number) => 2.03 + 1.03 * (1 - (1 - f) ** 2.7);
     ribbon(s * 1.39, s * 1.954, lower, upper, rubber, 0.042);
     ribbon(
       s * 1.416,
@@ -191,7 +193,7 @@ export function cab({ quad, rod, box }, end, high) {
         [-0.67, 2.76],
       ],
     ]) {
-      let p = surface(...a, 0.058);
+      let p = surface(a[0], a[1], 0.058);
       for (let i = 1; i <= 5; i++) {
         let q = surface(a[0] + ((b[0] - a[0]) * i) / 5, a[1] + ((b[1] - a[1]) * i) / 5, 0.058);
         rod(p, q, 0.016, rubber, 4);
