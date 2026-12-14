@@ -63,8 +63,7 @@ export function createEliel(supports){
   }
 
   // The offices cantilever over four platform pairs. The roof is comb
-  // shaped with two lower courts. The north glazed screens sit behind
-  // the wing tips and reflect the tracks.
+  // shaped with two lower courts open to the tracks above the podium.
   const west=-166.4,east=-83.07,north=-231.3,south=-194
   floor(west,east,north,south,10.96,11.53,dark)
   floor(west,east,-209.92,south,11.52,25.79,iron)
@@ -85,20 +84,13 @@ export function createEliel(supports){
     const x=(a+b)*.5,w=b-a
     floor(a,b,north,-210.1,11.49,14.45,0x566367)
     office(a,-210.12,b,Math.round(w/1.49),-1)
-    for(const z of [-231.05]){
-      for(let n=0;n<10;n++){
-        const l=a+w/10*n
-        pane(l,z,l+w/10,z,11.56,14.09,0x40525c)
-        box(l,12.85,z-.09,.06,2.52,.083,iron)
-        for(let i=0;i<3;i++){
-          const y=14.75+3.7*i
-          pane(l,z,l+w/10,z,y,y+3.67,i%2?0x486573:0x527080,4)
-        }
-        box(l,20.23,z-.07,.043,11.12,.08,0x869393)
-      }
-      for(let i=0;i<4;i++)box(x,14.69+i*3.71,z-.12,w,.088,.25,0x93a2a3)
-      box(x,14.4,z-.13,w,.43,.28,0x535f68)
+    const z=-231.05
+    for(let n=0;n<10;n++){
+      const l=a+w/10*n
+      pane(l,z,l+w/10,z,11.56,14.09,0x40525c)
+      box(l,12.85,z-.09,.06,2.52,.083,iron)
     }
+    box(x,14.4,z-.13,w,.43,.28,0x535f68)
     for(let i=0;i<7;i++)box(x,14.64,-211.9-i*2.83,w,.08,.28,metal)
   }
   office(east,north,south,26,1,false)
