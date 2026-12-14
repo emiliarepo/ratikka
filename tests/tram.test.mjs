@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Group, PerspectiveCamera, SRGBColorSpace, Vector3 } from 'three';
+import { Route } from '../web/core/route.js';
+import { centres, seats } from '../web/interior/layout.js';
+import { createTram } from '../web/tram/index.js';
+import { cameraInCar, loadOperatorMark, loadValmet, makeCar } from '../web/view/fleet.js';
+
+// Only stub the canvas drawing surface. Exercise the emitted kits, Three geometry and fleet loader.
+const noop = () => {};
+globalThis.document = {
+  createElement: () => ({
+    getContext: () => new Proxy({ createLinearGradient: () => ({ addColorStop: noop }) }, {
+      get: (target, key) => target[key] ?? noop,
+    }),
+  }),
+};
+
+test('X54 saloon, door sides, cab displays and service atlas', () => {
+  const car = createTram();
+  const parent = new Group();
+  parent.add(car.group);
+  const named = name => car.group.getObjectsByProperty('name', name);
+  const atlas = named('print')[0].material.map;
+  let disposed = 0;
+  atlas.addEventListener('dispose', () => disposed++);
+  try {
+    assert.equal(car.livery, 'city');
+    assert.equal(car.fleetNumber, 638);
+    assert.deepEqual(car.seats.map(s => ({ ...s, z: centres[s.section] + s.z })), seats);
+    assert.equal(atlas.colorSpace, SRGBColorSpace);
+    assert.deepEqual([atlas.image.width, atlas.image.height], [1024, 512]);
+    const version = atlas.version;
+    const [front, back] = named('Wipers');
+    assert.equal(front.geometry, back.geometry);
+    const blade = front.geometry.attributes.position;
+    const parked = blade.array.slice();
+    const right = named('right-leaf'), left = named('left-leaf');
+    assert.equal(left.length, 8);
+    assert.equal(right.length, 8);
+    const state = { doors: 1, doorSide: 1, weather: 'rain', time: 0.4, line: '13', destination: 'Nihti' };
+    car.update(state);
+    assert.equal(atlas.version, version + 1);
+    assert.notDeepEqual(blade.array, parked);
+    assert.ok(right.every(o => Math.abs(o.position.x) === 0.111 && Math.abs(o.position.z) > 0.7));
+    assert.ok(left.every(o => o.position.lengthSq() === 0));
+    const moving = blade.version;
+    car.update({ ...state, doorSide: -1, reverse: true });
+    assert.equal(blade.version, moving);
+    assert.equal(atlas.version, version + 1);
+    assert.equal(named('head')[0].material.color.getHex(), 0xff2436);
+    assert.ok(left.every(o => Math.abs(o.position.x) === 0.111));
+    assert.ok(right.every(o => o.position.lengthSq() === 0));
+    car.update();
+    assert.deepEqual(blade.array, parked);
+    assert.ok(left.every(o => o.position.lengthSq() === 0));
+  } finally {
+    car.dispose();
+  }
+  assert.equal(parent.children.length, 0);
+  assert.equal(disposed, 1);
+});
+
+for (const detail of ['high', 'low']) {
+  test('Jokeri X54 indexed geometry and material batches at ' + detail + ' detail', () => {
+    const car = createTram({ line: '15', detail });
+    try {
+      assert.equal(car.livery, 'jokeri');
+      assert.equal(car.fleetNumber, 611);
+      const surfaces = new Set();
+      let draws = 0, triangles = 0;
+      car.group.traverse(o => {
+        if (!o.isMesh) return;
+        const { index, attributes: { position, color, surfaceId, uv } } = o.geometry;
+        draws++;
+        assert.ok(index);
+        triangles += index.count / 3;
+        assert.ok(position.array.every(Number.isFinite));
+        if (o.name === 'print') assert.equal(uv.count, position.count);
+        if (o.name !== 'paint') return;
+        assert.equal(color.count, position.count);
+        assert.equal(surfaceId.count, position.count);
+        assert.ok(surfaceId.array instanceof Uint8Array);
+        for (const id of surfaceId.array) surfaces.add(id);
+      });
+      const high = detail === 'high';
+      assert.deepEqual([draws, triangles, car.seats.length], high ? [86, 97632, 68] : [17, 10612, 0]);
+      assert.deepEqual(surfaces, new Set(high ? [0, 1, 2, 3, 4, 5] : [0, 1]));
+      assert.equal(!!car.group.getObjectByName('glass'), high);
+      assert.equal(!!car.group.getObjectByName('glow'), high);
+    } finally {
+      car.dispose();
+    }
+  });
+}
+
+test('fleet places both kits together on a grade and keeps the single cab fixed when reversing', async () => {
+  const route = new Route('13-0', {
+    line: '13', destination: 'Pasila', first: 0, last: 100, length: 100,
+    points: [[0, 0, 0], [0, 1, -50], [0, 2, -100]], speed: [30, 30, 30],
+    stops: [{ s: 0, side: 1, name: 'Nihti' }, { s: 100, side: 1, name: 'Pasila' }],
+  });
+  await loadValmet();
+  const x54 = makeCar(route, 'high', 638, 'x54');
+  const valmet = makeCar(route, 'high', 109, 'valmet');
+  try {
+    const eye = new PerspectiveCamera(), look = { yaw: 0, pitch: 0 };
+    for (const car of [x54, valmet]) {
+      const poses = car.pose(50, { speed: 5, doors: 0, doorSide: 1, direction: 1 }, {
+        time: 1, clock: 32400, weather: 'clear', night: 0, contactHeight: () => 5.85,
+      });
+      assert.equal(poses.length, car === x54 ? 5 : 3);
+      cameraInCar(eye, car, 'cab', look);
+      const front = eye.position.clone();
+      assert.ok(front.distanceTo(car.sections[0].group.localToWorld(car.driverEye.position.clone())) < 1e-8);
+      cameraInCar(eye, car, 'cab', look, true);
+      if (car === x54) assert.ok(eye.position.distanceTo(front) > 25);
+      else assert.ok(eye.position.distanceTo(front) < 1e-8);
+      const i = car.seats.length - 1, seat = car.seats[i];
+      cameraInCar(eye, car, 'saloon', look, false, i);
+      const local = car.sections[seat.section].group.worldToLocal(eye.position.clone());
+      const expected = car === x54
+        ? new Vector3(seat.x, 1.56, seat.z - 0.07 * seat.facing)
+        : new Vector3(seat.x - 0.055 * Math.sin(seat.yaw), seat.eyeY, seat.z - 0.055 * Math.cos(seat.yaw));
+      assert.ok(local.distanceTo(expected) < 1e-8, car.livery);
+    }
+  } finally {
+    x54.dispose();
+    valmet.dispose();
+  }
+});
+
+test('public null decal and missing asset are optional, malformed records fail before Path2D', async t => {
+  let payload = null;
+  let ok = true;
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url.href, new URL('../web/city/vehicle-mark.json', import.meta.url).href);
+    return { ok, json: async () => payload };
+  });
+  assert.equal(await loadOperatorMark(), false);
+  ok = false;
+  assert.equal(await loadOperatorMark(), false);
+  ok = true;
+  for (payload of [
+    false, {}, { width: 0, height: 0, path: 'M0 0' },
+    { width: 268.34, height: 100, path: 3 }, { width: 1, height: 1, path: 'M0 0' },
+  ]) await assert.rejects(loadOperatorMark(), /Invalid vehicle decal/);
+
+  payload = { width: 268.34, height: 100, path: 'M0 0L1 1' };
+  const path = globalThis.Path2D;
+  globalThis.Path2D = class {
+    constructor(value) { assert.equal(value, payload.path); }
+  };
+  try {
+    assert.equal(await loadOperatorMark(), true);
+  } finally {
+    if (path === undefined) delete globalThis.Path2D;
+    else globalThis.Path2D = path;
+  }
+});

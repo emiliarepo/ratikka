@@ -1,5 +1,10 @@
+import type { Route, Section } from '../core/route.js';
+import type { Service, Vehicle, VehicleState } from '../tram/index.js';
+import type { CarSection, Materials, Move } from './panels.js';
+import type { CabSound } from './cab.js';
+import type { ValmetSeat } from './saloon.js';
 import * as T from 'three';
-import { batch } from '../tram/geometry.js';
+import { batch, type Batch } from '../tram/geometry.js';
 import { finishes, sign, fleet } from '../tram/finishes.js';
 import { collector } from '../tram/running.js';
 import { valmetSpec as spec, valmetSections } from './spec.js';
@@ -10,7 +15,22 @@ import { cab } from './cab.js';
 import { joint, roof, truck } from './running.js';
 export { valmetSpec, valmetSections, floorHeight } from './spec.js';
 
-function sides(b, section, i, materials, low, moves) {
+type State = VehicleState & { wipers?: boolean };
+type Options = Partial<Service> & { number?: number; onCabSound?: CabSound };
+
+export interface Valmet extends Vehicle {
+  livery: 'valmet';
+  spec: typeof spec;
+  seats: ValmetSeat[];
+  desk?: ReturnType<typeof cab>['desk'];
+  place(route: Route, s: number): Section[];
+  update(state?: State): void;
+  cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
+}
+
+function sides(
+  b: Batch, section: CarSection, i: number, materials: Materials, low: boolean, moves: Move[],
+): [number, number] {
   const [a, c, d, e, f] = spec.doors;
   const start = i === 0 ? -4.18 : -section.length / 2 + 0.3,
     end = i === 2 ? 4.33 : section.length / 2 - 0.3;
@@ -33,8 +53,8 @@ function sides(b, section, i, materials, low, moves) {
           z = -1.426,
           y = 0.998;
         b.box(blue, 1.156, y, z, 0.011, 0.217, 0.217);
-        const point = (u, v) => [1.165, y + v, z - u];
-        const stroke = (u, v, w, h) => b.rod(0xffffff, point(u, v), point(w, h), 0.007, 'glow', 6);
+        const point = (u: number, v: number): T.Vector3Tuple => [1.165, y + v, z - u];
+        const stroke = (u: number, v: number, w: number, h: number) => b.rod(0xffffff, point(u, v), point(w, h), 0.007, 'glow', 6);
         for (let k = 0; k < 12; k++) {
           const a = 1 + k * 0.35;
           stroke(
@@ -123,19 +143,20 @@ export function createValmet({
   detail = 'high',
   line = '4',
   destination = 'Katajanokka',
-} = {}) {
+}: Options = {}): Valmet {
   if (!Number.isInteger(number) || number < 71 || number > 112)
     throw new RangeError('MLNRV II fleet number must be 71–112');
   if (detail !== 'high' && detail !== 'low') throw new RangeError('Expected high or low detail');
   const low = detail === 'low',
     group = new T.Group(),
-    seats = [],
-    moves = [];
+    seats: ValmetSeat[] = [],
+    moves: Move[] = [];
   group.name = 'MLNRV II ' + number;
-  const { materials, map, daylight, setService } = finishes(line, destination, number, low, {
+  const { materials: finishesByName, map, daylight, setService } = finishes(line, destination, number, low, {
     mark: 0xffffff,
   });
   const ctx = map.image.getContext('2d');
+  if (!ctx) throw Error('Cannot draw Valmet markings without a 2D context');
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 177, 359, 199);
@@ -144,34 +165,40 @@ export function createValmet({
   ctx.fillStyle = '#ffda79';
   ctx.fillRect(0, 177, 359, 199);
   ctx.restore();
-  materials.rubber = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true });
-  let z = -spec.length / 2,
-    screen,
-    wiper,
-    wire;
-  const sections = spec.lengths.map((length, i) => {
+  const materials = {
+    ...finishesByName,
+    rubber: new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }),
+  };
+  let z = -spec.length / 2;
+  function buildSection(i: 0 | 1 | 2) {
+    const length = spec.lengths[i];
     const section = { length, group: new T.Group() };
     section.group.name = 'Section ' + 'ACB'[i];
     section.group.position.z = z + length / 2;
     group.add(section.group);
     z += length;
     const b = batch(section.group, materials);
-    const leaves = [];
+    const leaves: Move[] = [];
     const [a, c] = sides(b, section, i, materials, low, leaves);
     if (!low) moves.push(combineLeaves(section, materials, leaves));
     if (i !== 1) end(b, i === 0, low);
     if (!low) saloon(b, i, a, c, seats);
-    if (i === 0) {
-      wire = collector(section.group, materials, spec.collector.z, false);
-      if (!low) {
-        screen = cab(b, section.group, materials, number, onCabSound);
-        wiper = blade(section.group, materials);
-      }
-    }
-    b.finish();
+    return { section, body: b };
+  }
+  const { section: a, body } = buildSection(0);
+  const wire = collector(a.group, materials, spec.collector.z, false);
+  const screen = low ? undefined : {
+    ...cab(body, a.group, materials, number, onCabSound),
+    wipe: blade(a.group, materials),
+  };
+  body.finish();
+  function finishSection(i: 1 | 2) {
+    const { section, body } = buildSection(i);
+    body.finish();
     return section;
-  });
-  const [a, c, b] = sections;
+  }
+  const c = finishSection(1), b = finishSection(2);
+  const sections = [a, c, b];
   const joints = [joint(a, c, materials, low), joint(c, b, materials, low)];
   const trucks = [
     truck(a.group, materials, -1.37, low),
@@ -182,7 +209,7 @@ export function createValmet({
   seats.sort((u, v) => u.section - v.section || u.z - v.z || u.x - v.x);
   const inverse = new T.Quaternion(),
     identity = new T.Quaternion();
-  const pivots = [
+  const pivots: [number, CarSection][] = [
     [1, a],
     [2, b],
   ];
@@ -190,7 +217,7 @@ export function createValmet({
   // track tangent beneath each pivot, including the end overhang on curves.
   const pivot = new T.Vector3(),
     tangent = new T.Euler();
-  function place(route, s) {
+  function place(route: Route, s: number) {
     const poses = valmetSections(route, s);
     for (let i = 0; i < sections.length; i++) {
       const g = sections[i].group,
@@ -210,7 +237,7 @@ export function createValmet({
     }
     return poses;
   }
-  function update(state = {}) {
+  function update(state: State = {}) {
     const open =
       state.doorSide === undefined || state.doorSide === 1 ? T.MathUtils.clamp(state.doors ?? 0, 0, 1) : 0;
     for (const move of moves) move(open);
@@ -226,7 +253,7 @@ export function createValmet({
     materials.head.color.setHex(reverse ? 0xff4034 : 0xfff9ec);
     materials.tail.color.setHex(reverse ? 0xfff9ec : 0xff2727);
     wire(state.wireHeight ?? spec.collector.nominalHeight);
-    if (screen) wiper(screen.draw({ ...state, reverse, doors: open }), state.time);
+    if (screen) screen.wipe(screen.draw({ ...state, reverse, doors: open }), state.time);
     for (const connect of joints) connect();
     for (const [i, section] of pivots) {
       inverse.copy(c.group.quaternion).invert();
@@ -263,9 +290,14 @@ export function createValmet({
     passengerEye: { section: 0, position: new T.Vector3(0.855, 2.09, 1.43), yaw: -1.13, pitch: -0.055 },
     dispose() {
       group.removeFromParent();
-      group.traverse((o) => o.geometry?.dispose());
-      for (const m of new Set(Object.values(materials))) {
-        m.map?.dispose();
+      group.traverse((o) => {
+        if (o instanceof T.Mesh) {
+          const mesh: T.Mesh = o;
+          mesh.geometry.dispose();
+        }
+      });
+      for (const m of new Set<T.Material>(Object.values(materials))) {
+        if ('map' in m && m.map instanceof T.Texture) m.map.dispose();
         m.dispose();
       }
     },

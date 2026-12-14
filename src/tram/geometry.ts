@@ -1,4 +1,18 @@
 import * as THREE from 'three';
+import type { AtlasRegion, Materials } from './finishes.js';
+
+export type Batch = ReturnType<typeof batch>;
+export type Finish = keyof Materials;
+type Sample = (column: number, row: number) => [x: number, y: number, z: number, shade?: number];
+type Surface = 0 | 1 | 2 | 3 | 4 | 5;
+interface Buffer {
+  p: number[];
+  c: number[];
+  i: number[];
+  uv: number[];
+  color: THREE.Color;
+  hasLivery: boolean;
+}
 
 const Y = new THREE.Vector3(0, 1, 0);
 const vertex = new THREE.Vector3(),
@@ -6,35 +20,42 @@ const vertex = new THREE.Vector3(),
 const rotation = new THREE.Quaternion(),
   matrix = new THREE.Matrix4();
 const cube = new THREE.BoxGeometry();
-const cylinders = new Map(),
-  colors = new Map();
+const cylinders = new Map<number, THREE.CylinderGeometry>(),
+  colors = new Map<number, THREE.Color>();
 
-function rgb(hex) {
-  if (!colors.has(hex)) colors.set(hex, new THREE.Color(hex));
-  return colors.get(hex);
+function rgb(hex: number) {
+  let color = colors.get(hex);
+  if (!color) {
+    color = new THREE.Color(hex);
+    colors.set(hex, color);
+  }
+  return color;
 }
 
 // Accumulate indexed triangles by finish, so a whole saloon costs one opaque draw.
-export function batch(parent, finishes) {
-  const buffers = new Map();
-  const surface = [];
+export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THREE.Material>>) {
+  const buffers = new Map<Finish, Buffer>();
+  const surface: number[] = [];
   // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 desk, 4 metal, 5 lining.
-  let finishId = 0;
-  function buffer(color, type) {
+  let finishId: Surface = 0;
+  function buffer(color: number, type: Finish) {
     if (finishes.glass === finishes.paint && (type === 'glass' || type === 'glow')) type = 'paint';
-    if (!buffers.has(type)) buffers.set(type, { p: [], c: [], i: [], uv: [] });
-    const b = buffers.get(type);
-    b.color = rgb(color);
+    let b = buffers.get(type);
+    if (!b) {
+      b = { p: [], c: [], i: [], uv: [], color: rgb(color), hasLivery: false };
+      buffers.set(type, b);
+    } else b.color = rgb(color);
     return b;
   }
-  function point(b, x, y, z, u = 0, v = 0, shade = 1) {
+  function point(b: Buffer, x: number, y: number, z: number, u = 0, v = 0, shade = 1) {
     b.p.push(x, y, z);
     const ao = shade * (b === buffers.get('paint') ? Math.min(1, 0.46 + Math.max(0, y - 0.12) * 0.97) : 1);
     b.c.push(b.color.r * ao, b.color.g * ao, b.color.b * ao);
     if (b === buffers.get('print')) b.uv.push(u, v);
     if (b === buffers.get('paint')) surface.push(b.hasLivery ? 1 : finishId);
   }
-  function solid(g, color, type) {
+  function solid(g: THREE.BufferGeometry, color: number, type: Finish) {
+    if (!g.index) throw Error('Tram solids require indexed geometry');
     const b = buffer(color, type),
       offset = b.p.length / 3;
     const pos = g.attributes.position;
@@ -44,24 +65,34 @@ export function batch(parent, finishes) {
     }
     for (const i of g.index.array) b.i.push(offset + i);
   }
-  function box(color, x, y, z, w, h, d, type = 'paint', pitch = 0) {
+  function box(
+    color: number, x: number, y: number, z: number, w: number, h: number, d: number,
+    type: Finish = 'paint', pitch = 0,
+  ) {
     matrix
       .makeRotationX(pitch)
       .scale(vertex.set(w, h, d))
       .setPosition(x, y, z);
     solid(cube, color, type);
   }
-  function rod(color, a, b, r, type = 'paint', n = 8) {
-    if (!cylinders.has(n)) cylinders.set(n, new THREE.CylinderGeometry(1, 1, 1, n));
+  function rod(color: number, a: THREE.Vector3Tuple, b: THREE.Vector3Tuple, r: number, type: Finish = 'paint', n = 8) {
+    let cylinder = cylinders.get(n);
+    if (!cylinder) {
+      cylinder = new THREE.CylinderGeometry(1, 1, 1, n);
+      cylinders.set(n, cylinder);
+    }
     start.fromArray(a);
     vertex.fromArray(b).sub(start);
     const length = vertex.length();
     rotation.setFromUnitVectors(Y, vertex.normalize());
     start.addScaledVector(vertex, length / 2);
     matrix.compose(start, rotation, vertex.set(r, length, r));
-    solid(cylinders.get(n), color, type);
+    solid(cylinder, color, type);
   }
-  function strip(color, lower, upper, type = 'paint', uv = [0, 0, 1, 1]) {
+  function strip(
+    color: number, lower: THREE.Vector3Tuple[], upper: THREE.Vector3Tuple[],
+    type: Finish = 'paint', uv: AtlasRegion = [0, 0, 1, 1],
+  ) {
     const b = buffer(color, type),
       base = b.p.length / 3;
     for (let i = 0; i < lower.length; i++) {
@@ -73,7 +104,7 @@ export function batch(parent, finishes) {
     }
   }
   // Shared grid vertices give rounded forms continuous normals within the paint batch.
-  function grid(color, columns, rows, sample, loop = false) {
+  function grid(color: number, columns: number, rows: number, sample: Sample, loop = false) {
     const b = buffer(color, 'paint'),
       base = b.p.length / 3;
     for (let j = 0; j < rows; j++) {
@@ -89,6 +120,8 @@ export function batch(parent, finishes) {
   }
   function finish() {
     for (const [type, b] of buffers) {
+      const material = finishes[type];
+      if (!material) throw Error('Missing tram finish ' + type);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
@@ -96,7 +129,7 @@ export function batch(parent, finishes) {
       if (b.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
       g.setIndex(b.i);
       g.computeVertexNormals();
-      const mesh = new THREE.Mesh(g, finishes[type]);
+      const mesh = new THREE.Mesh(g, material);
       mesh.name = type;
       mesh.castShadow = mesh.receiveShadow = type === 'paint';
       parent.add(mesh);
@@ -109,10 +142,10 @@ export function batch(parent, finishes) {
     strip,
     grid,
     finish,
-    surface(id) {
+    surface(id: Surface) {
       finishId = id;
     },
-    livery(active) {
+    livery(active: boolean) {
       buffer(0, 'paint').hasLivery = active;
     },
   };

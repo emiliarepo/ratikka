@@ -1,14 +1,15 @@
+import type { Materials } from './panels.js';
 import { green, yellow, seal, steel, dark, pane } from './panels.js';
 import { sign, fleet } from '../tram/finishes.js';
 import * as T from 'three';
-import { batch } from '../tram/geometry.js';
+import { batch, type Batch } from '../tram/geometry.js';
 
-export function end(b, front, low) {
+export function end(b: Batch, front: boolean, low: boolean) {
   const t = front ? -1 : 1,
     edge = front ? 4.18 : 4.33;
-  const depth = (y) => t * (4.861 - Math.max(0, y - 1.72) * (front ? 0.075 : 0.153));
+  const depth = (y: number) => t * (4.861 - Math.max(0, y - 1.72) * (front ? 0.075 : 0.153));
   const width = front ? 0.795 : 0.824;
-  const profile = (y) => [
+  const profile = (y: number): T.Vector3Tuple[] => [
     [-1.15, y, t * edge],
     [-width, y, depth(y)],
     [width, y, depth(y)],
@@ -129,7 +130,7 @@ export function end(b, front, low) {
   b.box(seal, 0, 2.796, -4.693, 1.515, 0.054, 0.143);
 }
 
-export function blade(group, materials) {
+export function blade(group: T.Group, materials: Materials) {
   const arm = new T.Group(),
     b = batch(arm, materials);
   arm.position.set(-0.087, 1.68, -4.921);
@@ -141,11 +142,11 @@ export function blade(group, materials) {
   b.finish();
   group.add(arm);
   arm.name = 'Valmet wiper arm';
-  let start,
+  let start: number | undefined,
     previous = 0,
-    parkAt;
+    parkAt: number | undefined;
   const period = Math.PI / 2;
-  return (enabled, time = 0) => {
+  return (enabled: boolean, time = 0) => {
     if (time < previous) start = undefined;
     previous = time;
     if (enabled) {

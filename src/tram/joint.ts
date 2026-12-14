@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import type { CarSection } from './index.js';
 
 // Loft each pleat between the independently posed section ends, including grade changes.
-export function joint(front, back, material, low) {
+export function joint(front: CarSection, back: CarSection, material: THREE.Material, low: boolean) {
   const count = low ? 2 : 16;
-  const profile = [
+  const profile: (THREE.Vector2Tuple | null)[] = [
     [-1.124, 0.197],
     [-1.171, 0.53],
     [-1.171, 2.94],
@@ -27,8 +28,8 @@ export function joint(front, back, material, low) {
     );
   const N = profile.length,
     geo = new THREE.BufferGeometry(),
-    indices = [],
-    colors = [];
+    indices: number[] = [],
+    colors: number[] = [];
   const positions = new THREE.BufferAttribute(new Float32Array((count + 1) * N * 3), 3).setUsage(
     THREE.DynamicDrawUsage,
   );
@@ -60,8 +61,9 @@ export function joint(front, back, material, low) {
     initialized = true;
     for (let i = 0; i <= count; i++)
       for (let j = 0; j < N; j++) {
-        if (!profile[j]) continue;
-        const [x, y] = profile[j],
+        const point = profile[j];
+        if (!point) continue;
+        const [x, y] = point,
           r = i % 2 ? 0.049 : 0;
         v.set(x + Math.sign(x) * r, y + (y > 2.9 ? r : 0), front.length / 2 - 0.397);
         w.set(v.x, v.y, -back.length / 2 + 0.397).applyMatrix4(matrix);

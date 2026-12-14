@@ -1,9 +1,21 @@
+import type { Materials } from './panels.js';
 import { controller, legends } from './kahva.js';
 import * as T from 'three';
 import { dark, seal, steel, lining } from './panels.js';
-import { batch } from '../tram/geometry.js';
+import { batch, type Batch } from '../tram/geometry.js';
 
-export function cab(b, group, materials, number, sound) {
+export type CabSound = Parameters<typeof controller>[4];
+type Desk = ReturnType<typeof controller>;
+type DisplayState = Omit<Parameters<Desk['read']>[0], 'doorSide'> & {
+  doors: number;
+  clock?: number;
+  nextStop?: string;
+};
+
+export function cab(b: Batch, group: T.Group, materials: Materials, number: number, sound?: CabSound): {
+  desk: Desk;
+  draw(state: DisplayState): boolean;
+} {
   b.surface(3);
   b.box(dark, 0, 1.228, -4.593, 1.539, 0.669, 0.432);
   b.box(0x293535, 0, 1.572, -4.514, 1.578, 0.116, 0.525);
@@ -21,8 +33,10 @@ export function cab(b, group, materials, number, sound) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 400;
-  const c = canvas.getContext('2d'),
-    map = new T.CanvasTexture(canvas);
+  const context = canvas.getContext('2d');
+  if (!context) throw Error('Cannot draw Valmet instruments without a 2D context');
+  const c = context;
+  const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   materials.instruments = new T.MeshBasicMaterial({ map, toneMapped: false });
   const board = batch(group, { ...materials, print: materials.instruments });
@@ -44,14 +58,14 @@ export function cab(b, group, materials, number, sound) {
   board.finish();
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  const label = (text, x, y, px, color = '#eee6c5', max = 370) => {
+  const label = (text: string | number, x: number, y: number, px: number, color = '#eee6c5', max = 370) => {
     c.font = 'bold ' + px + 'px monospace';
     c.fillStyle = color;
-    c.fillText(text, x, y, max);
+    c.fillText(String(text), x, y, max);
   };
   let last = '';
   legends(c, label);
-  function draw(state) {
+  function draw(state: DisplayState) {
     const { effort, reverse, locked, wiping, mode } = desk.read(state);
     const speed = Math.round(Math.abs(state.speed ?? 0) * 18) / 5,
       open = state.doors > 0,
@@ -63,15 +77,15 @@ export function cab(b, group, materials, number, sound) {
     last = key;
     c.fillStyle = '#27312d';
     c.fillRect(0, 0, 1024, 320);
-    const dial = (x, y, r, value, unit, limit, min = 0) => {
-      const point = (v, k) => [
+    const dial = (x: number, y: number, r: number, value: number, unit: string, limit: number, min = 0) => {
+      const point = (v: number, k: number): [number, number] => [
         x + Math.sin(((v - min) / (limit - min) - 0.5) * 4.66) * r * k,
         y - Math.cos(((v - min) / (limit - min) - 0.5) * 4.66) * r * k * 0.875,
       ];
       for (const [k, col] of [
         [1, '#b0ac99'],
         [0.96, '#111613'],
-      ]) {
+      ] satisfies [number, string][]) {
         c.fillStyle = col;
         c.beginPath();
         c.ellipse(x, y, r * k, r * k * 0.875, 0, 0, Math.PI * 2);
@@ -116,7 +130,7 @@ export function cab(b, group, materials, number, sound) {
       '#ffb95d',
     );
     label(stop, 813, 101, 33, '#f3c477', 370);
-    const lamps = [
+    const lamps: [string, boolean, string][] = [
       [open ? 'OVET' : 'LUKKO', locked, '#ffb247'],
       [reverse ? 'PER' : 'AJO', true, reverse ? '#ff9352' : '#9ce68b'],
       [state.emergency ? 'HÄTÄ' : 'JARRU', effort < 0, '#ff7052'],
