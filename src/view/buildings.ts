@@ -129,6 +129,7 @@ const vary=`
 `
 const head=vary+openingShader+`
   uniform sampler2D grains;
+  uniform vec2 wallGrain;
   uniform vec3 skyMid,cloudShade,skyTop,sunlight,sunDir;
   uniform float t,night,rain,snow,sunBright,high,lowSun;
   float hash(vec2 p){return texelFetch(grains,ivec2(mod(floor(p),256.)),0).r;}
@@ -170,7 +171,7 @@ const head=vary+openingShader+`
     // Grounding and the separate, often rusticated granite plinth.
     float footing=smoothstep(.0,.54,wp.y);
     wall*=mix(.48,1.,smoothstep(-.05,.34,wp.y));
-    wall*=.96+.086*noise(vSurface.xz*.19+vSurface.y*.11);
+    wall*=wallGrain.x+wallGrain.y*noise(vSurface.xz*.19+vSurface.y*.11);
     // Continuous folded sheet on the Brynhildankuja garage. Window bays
     // otherwise restart on each small facet of the surveyed cylinder.
     if(vType.z<-.5){
