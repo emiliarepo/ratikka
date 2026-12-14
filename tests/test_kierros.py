@@ -7,7 +7,7 @@ import pytest
 from shapely import LineString, Point
 from shapely.ops import substring
 
-from compiler import kierros
+from compiler import kierros, rail
 from compiler.geo import CACHE, read, xz
 
 
@@ -30,10 +30,17 @@ def test_reject_gap_and_reverse():
 
 @pytest.fixture(scope='module')
 def circuit():
+    # Measure the source projection here, before the physical kerb adjustment.
+    # test_kolmonen checks the final boarding stations separately.
+    real_south = rail.SOUTH
     if not all((CACHE/'rails'/f).exists() for f in ('routes.json', 'tracks.geojson')):
         pytest.skip('Requires local matched rails')
     services = read(CACHE/'rails/routes.json')['routes']
-    routes = kierros.routes(services)
+    try:
+        rail.SOUTH = False
+        routes = kierros.routes(services)
+    finally:
+        rail.SOUTH = real_south
     assert len(services['3-0']['stops']) == 26
     assert services['3-0']['points'][-1] != services['3-1']['points'][0]
     return routes
@@ -42,7 +49,7 @@ def circuit():
 def test_mapped_markers(circuit):
     shared = {}
     for key, first, last in zip(kierros.ORDER, [58.105, 59.906, 60.104, 57.623],
-                                [6714.965, 6322.259, 8722.689, 8572.400]):
+                                [6714.965, 6322.259, 8722.689, 8572.332]):
         r = circuit[key]
         assert r.line.is_simple
         assert r.lead == pytest.approx(65)

@@ -3,7 +3,7 @@
 Local horizontal fit, 14 December 2026. The [compiler table](../compiler/kolmonen.py)
 covers 87 physical visits, including the Kuusitie connector, at 81 distinct
 boarding points. All use the right side (+1) of a forward-moving, single-ended
-tram. No grade, runtime integration, city bake, render or public change.
+tram. This measurement report covers the horizontal fit. See [integration results](progress.md) for the graded build.
 
 ## Shared positions
 
@@ -16,7 +16,7 @@ applying them after Alignment construction. The corrected connector runs from
 
 | Code | Circuit station | Second visit or other routes | Shift from HSL, m |
 |---|---|---|---:|
-| H0435 | 3-1 8565.450 | 2-0 51.155 | −6.95 |
+| H0435 | 3-1 8565.382 | 2-0 51.155 | −6.95 |
 | H0614 | 2-0 6707.915 | 2-1 52.856 | −7.05 |
 | H0434 | 2-1 6318.509 | 3-0 56.354 | −3.75 |
 | H0132 | 3-0 8714.189 | 3-1 49.123 | −8.50 |

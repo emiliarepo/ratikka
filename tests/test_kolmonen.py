@@ -7,7 +7,7 @@ import shapely as sh
 from shapely.ops import substring
 
 from compiler import kierros, kolmonen, laiturit
-from compiler.geo import CACHE, ORIGIN, read, xz
+from compiler.geo import CACHE, ORIGIN, read, xz, SOUTH
 
 
 def test_scope_and_doors():
@@ -34,6 +34,8 @@ def circuit():
     for key, r in routes.items():
         r.h = np.zeros_like(r.station)
         r.finish()
+        if SOUTH:  # Alignment already applied the measured boarding centres.
+            continue
         for stop in r.stops:
             stop["side"], stop["s"] = kolmonen.correct(key, stop["code"], stop["side"],
                                                        stop["s"], r.lead)

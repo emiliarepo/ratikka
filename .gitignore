@@ -96,9 +96,9 @@ __pycache__/
 /web/valmet/panels.js
 /web/valmet/running.js
 /web/valmet/saloon.js
-||||||| parent of ff9237f (Seat the Pasila crossing, Kallio streets and narrow Valmet stops in the through circuit)
 /web/landmarks/tuomiokirkko/*.js
 /web/landmarks/eira/*.js
+/web/landmarks/south.js
 /web/landmarks/kallio/*.js
 /web/landmarks/olympia/*.js
 /web/landmarks/vanhahalli/*.js

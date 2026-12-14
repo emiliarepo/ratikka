@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / '.local/sources'
 # A subset build uses the same geographic IDs. Keep this explicit so that
 # a partially downloaded northern cache cannot silently change the world.
-LINES = tuple(os.environ.get('RATIKKA_LINES', '12,13,11').split(','))
+LINES = tuple(os.environ.get('RATIKKA_LINES', '12,13,11,2,3').split(','))
 if LINES not in (('12',), ('12','13'), ('12','13','11'), ('12','13','11','2','3')):
     raise ValueError('Provide the ordered playable lines 12, 12,13, 12,13,11 or 12,13,11,2,3')
 NORTH = '13' in LINES

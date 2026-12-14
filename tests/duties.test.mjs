@@ -1,3 +1,4 @@
+import {shortPlatforms} from '../web/core/stock.js'
 import {Session,stopPoint} from '../web/core/session.js'
 import {cellKey,Ground,hydrate} from '../web/core/spatial.js'
 import {section} from '../web/bridges/index.js'
@@ -82,7 +83,7 @@ if(existsSync(new URL('paths.rc',dir))){
       assert.equal(g.turnBack(),true)
       assert.notEqual(g.key,key)
       assert.equal(g.clock,54262)
-      assert.equal(g.number,701)
+      assert.equal(g.number,shortPlatforms(routes[key].line)?109:701)
       assert.equal(g.train.doors,door)
       assert.equal(g.train.flip,key==='12-0')
       g.advance(.2)

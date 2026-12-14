@@ -1,4 +1,6 @@
 import {readJunatie,surface as junatieSurface,type Junatie} from '../junatie/surface.js'
+import {kallioSurface} from '../landmarks/kallio/ground.js'
+import {tuomiokirkkoSurface} from '../landmarks/tuomiokirkko/ground.js'
 import {teatteriSurface} from '../landmarks/teatteri/ground.js'
 import {occupied,sweep,maxStep,radius} from './walls.js'
 import {indexMesh} from './triangles.js'
@@ -323,6 +325,7 @@ export class Ground{
   declare redi?:Barrier
   readonly junatie?:Junatie
   declare halli?:FlatBarrier
+  declare southBlocks?: (x:number,z:number,y:number)=>boolean
   constructor(meta:unknown,paths:unknown,section?:Section){
     if(!groundMeta(meta))throw Error('Bad RC ground metadata')
     this.meta=meta
@@ -342,11 +345,12 @@ export class Ground{
     if(!tile)return {x,z,y:-2,id:255,blocked:true,missing:this.keys.has(key),tile:key,kind:'water'}
     const p=localSurface(tile,x,z)
     if(tile.walls)p.blocked=occupied(tile,x,z)
-    if(this.halli?.blocks(x,z)||this.terminus?.blocks(x,z)||
+    if(this.southBlocks?.(x,z,p.y)||this.halli?.blocks(x,z)||this.terminus?.blocks(x,z)||
       this.redi?.blocks(x,z,p.y)||this.tripla?.blocks(x,z,p.y))p.blocked=true
     if(this.meta.sea===undefined||!this.meta.materials)throw Error('Missing RC ground materials')
     const wet=p.y<this.meta.sea+.048||p.id===255
-    return teatteriSurface(yliopistoSurface({...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked}))
+    const street=teatteriSurface(yliopistoSurface({...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked}))
+    return kallioSurface(tuomiokirkkoSurface(street))
   }
   // Map probes require an exact move. Only steering may slide on contact.
   move(p:Position,dx:number,dz:number,slide=false){

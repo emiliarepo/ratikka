@@ -11,7 +11,7 @@ The HSL week beginning 2026-12-14 has four full patterns. Line 2 runs around Mes
 | 2-0 | 1002_20260831_1 | 18 | 709 | H0435 58.105 | H0614 6714.965 | 2-1 |
 | 2-1 | 1002_20260831_2 | 17 | 704 | H0614 59.906 | H0434 6322.259 | 3-0 |
 | 3-0 | 1003_20260828_1 | 26 | 710 | H0434 60.104 | H0132 8722.689 | 3-1 |
-| 3-1 | 1003_20260828_2 | 25 | 701 | H0132 57.623 | H0435 8572.400 | 2-0 |
+| 3-1 | 1003_20260828_2 | 25 | 701 | H0132 57.623 | H0435 8572.332 | 2-0 |
 
 The 83 short workings in HSL schedule variants start partway along these lines. They comprise eight 2-0~1 from H0107, 34 2-1~1 from H0108 and 41 3-1~1 from H0702. Exclude them from the full charts.
 

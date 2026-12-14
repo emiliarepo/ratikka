@@ -28,9 +28,9 @@ def inputs(args):
     python('sources/helsinki/normalize.py')
     python('sources/rails/extract.py')
     python('sources/rails/match.py')
-    if '13' in os.environ.get('RATIKKA_LINES', '12,13,11').split(','):
+    if '13' in os.environ.get('RATIKKA_LINES', '12,13,11,2,3').split(','):
         python('sources/north/build.py','all')
-    if '2' in os.environ.get('RATIKKA_LINES','').split(','):
+    if '2' in os.environ.get('RATIKKA_LINES','12,13,11,2,3').split(','):
         python('sources/etela/build.py','all')
     # The active LoD2 index belongs to the extended city when line 13 is
     # enabled. Build both extents before resolving the finer leaf meshes.

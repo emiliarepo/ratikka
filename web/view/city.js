@@ -21,6 +21,7 @@ import {terrainKit} from './terrain.js'
 import {buildingKit,makeHorizon} from './buildings.js'
 import {otherBridges} from '../decks/index.js'
 import {createBridges,section} from '../bridges/index.js'
+import {createSouth} from '../landmarks/south.js'
 import {createSkyline} from '../landmarks/skyline/index.js'
 import {createFlora} from '../flora/index.js'
 import {createYmpyra} from '../landmarks/ympyra/index.js'
@@ -79,6 +80,7 @@ export class CityView {
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
+    this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     if(paths.pasila){
       this.pasila=this.ground.pasila=createPasilansilta(paths,weather)
@@ -278,6 +280,7 @@ export class CityView {
     this.junatie?.update(p)
     this.metrosilta?.update(p)
     this.skyline.update(ctx)
+    this.south.update(ctx,camera)
     this.piers?.update(ctx)
     const fromSquare=Math.hypot(p.x+100,p.z+116)
     for(const [index,model] of this.square.entries()){
