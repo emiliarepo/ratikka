@@ -5,14 +5,23 @@ import {createTraffic,overlaps} from '../../web/traffic/index.js'
 import {lengths} from '../../web/interior/layout.js'
 import {bodySections} from '../../web/core/duties.js'
 import {Route,ground,paths,out,cityHash} from './city.mjs'
+import type {Graph,GraphEdge,TrafficRecord} from './compile.mjs'
+import type {Routes} from '../../web/core/route.js'
+
+type Bundle = {version: number; osm: string; city: string; modes: Record<string,TrafficRecord[]>}
+type Simulation = ReturnType<typeof createTraffic>
+type Actor = ReturnType<Simulation['update']>[number]
+type TrafficTram = NonNullable<Parameters<Simulation['update']>[0]['trams']>[number]
+type GameRoute = InstanceType<typeof Route>
+type XY = [number,number,number]
 
 const rc=readFileSync(out+'traffic.rc')
-const data=JSON.parse(gunzipSync(rc))
+const data: Bundle=JSON.parse(gunzipSync(rc).toString())
 assert.equal(data.city,cityHash,'Rebuild against the active city')
-const graph=JSON.parse(readFileSync(out+'graph.json'))
+const graph: Graph=JSON.parse(readFileSync(out+'graph.json','utf8'))
 assert.equal(data.osm,graph.osm)
 console.log('bytes',rc.length,'OSM',data.osm,'city',cityHash)
-const key=e=>[e.w,e.a,e.b].join('/')
+const key=(e: Pick<GraphEdge,'w'|'a'|'b'>)=>[e.w,e.a,e.b].join('/')
 for(const [kind,edges] of Object.entries(data.modes)){
   const input=graph.modes[kind],lookup=new Map(input.map(e=>[key(e),e]))
   let links=0
@@ -31,7 +40,7 @@ for(const [kind,edges] of Object.entries(data.modes)){
 }
 const flat={surface:()=>({y:0})},focus={x:100,y:0,z:0}
 // A crossing on the long straight of a closed test circuit.
-const test={version:1,modes:{car:[{w:1,v:9,p:[[0,0,0],[400,0,0]],
+const test: Parameters<typeof createTraffic>[0]={version:1,modes:{car:[{w:1,v:9,p:[[0,0,0],[400,0,0]],
   next:[[0,[[400,0,0],[405,0,5],[405,0,80],[0,0,80],[-5,0,5],[0,0,0]]]]}]}}
 const sim=createTraffic(test,flat,{})
 const lead=sim.update({dt:0,focus}).find(a=>a.x<140)
@@ -41,40 +50,46 @@ assert.equal(lead.kind,'car')
 assert.equal(lead.type,'car')
 assert.deepEqual(sim.update({dt:0,focus:{x:9999,z:-9999}}),[])
 assert.deepEqual(sim.update({dt:0,focus,limit:0}),[])
-assert.ok(sim.update({dt:0,clock:86400,focus}).some(p=>p.id===lead.id&&p.x===lead.x))
+const nextDay={dt:0,clock:86400,focus}
+assert.ok(sim.update(nextDay).some(p=>p.id===lead.id&&p.x===lead.x))
 const blocked=createTraffic(test,{surface:()=>({y:0,blocked:true})},{})
 assert.deepEqual(blocked.update({dt:.1,focus}),[])
 const raised=createTraffic(test,{surface:()=>({y:.18})},{})
 assert.equal(raised.update({dt:0,focus})[0].y,.18)
 assert.throws(()=>sim.update({dt:-1,focus}),RangeError)
 const tram={x:lead.x+30,y:0,z:0,tx:0,tz:1,speed:0}
-const run=trams=>sim.update({dt:10,focus,trams}).find(a=>a.id===lead.id)
+const run=(trams: TrafficTram[])=>sim.update({dt:10,focus,trams}).find(a=>a.id===lead.id)
 const stopped=run([tram])
+assert(stopped)
 assert.ok(stopped.x>lead.x&&stopped.x<tram.x-4&&stopped.speed===0)
-assert.ok(run([]).x>tram.x)
-const footprint=a=>({...a,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),
+const unimpeded=run([])
+assert.ok(unimpeded&&unimpeded.x>tram.x)
+const footprint=(a: Actor)=>({...a,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),
   h:{bus:5.93,car:2.36,cycle:.95}[a.kind],w:{bus:1.26,car:.93,cycle:.34}[a.kind]})
 // A queue starts moving just as another tram approaches a double track.
 // Wait outside the swept area, then clear both tracks with the same actor.
 for(const kind of ['car','cycle']){
-  const circuit={version:1,modes:{[kind]:test.modes.car}}
-  const track=x=>({points:[[x,0,-10],[x,0,0],[x,0,10]]})
+  const circuit: Parameters<typeof createTraffic>[0]={version:1,modes:{[kind]:test.modes.car}}
+  // This circuit supplies a rail polyline but never a route-keyed tram pose.
+  const track=(x: number)=>({points:[[x,0,-10],[x,0,0],[x,0,10]] as XY[]} as GameRoute)
   const first=createTraffic(circuit,flat,{a:track(100)}).update({dt:0,focus})[0]
   const x=first.x+30
   const queue=createTraffic(circuit,flat,{a:track(x),b:track(x+5)})
-  const advance=(dt,z,speed)=>queue.update({dt,focus:{x,z:0},trams:[{...tram,x,z,speed}]}).find(a=>a.id===first.id)
-  assert.equal(advance(10,0,0).speed,0)
+  const advance=(dt: number,z: number,speed: number)=>queue.update({dt,focus:{x,z:0},trams:[{...tram,x,z,speed}]}).find(a=>a.id===first.id)
+  assert.equal(advance(10,0,0)?.speed,0)
   for(let i=0;i<80;i++){
     const p=advance(.1,-76+i*1.2,12)
+    assert(p)
     assert.ok(p.x+footprint(p).h<x-1.75,kind+' entered without room to clear')
   }
-  assert.ok(advance(8,120,12).x>x+10)
+  const last=advance(8,120,12)
+  assert.ok(last&&last.x>x+10)
 }
 // The northbound bus and southbound car must actually pass each other on
 // the Koirasaaret bend. Track both identities through the whole encounter.
 if(paths.routes['11-1']){
-  const traffic=createTraffic(data,ground,paths.routes),focus={x:3844,z:789}
-  let pair,cleared=false
+  const traffic=createTraffic(data,ground,paths.routes as Routes),focus={x:3844,z:789}
+  let pair: [number,number]|undefined,cleared=false
   for(let i=0;i<400&&!cleared;i++){
     const rows=traffic.update({dt:.1,focus,limit:Infinity})
     if(!pair){
@@ -93,7 +108,7 @@ if(paths.routes['11-1']){
 
 // Compare a moving observation to the fleet actually available along this
 // route. A frozen scan also catches a sparse seed even on a busy journey.
-function corridorCount(route,sim){
+function corridorCount(route: GameRoute,sim: Simulation){
   const ids=new Set()
   for(let s=0;s<route.length;s+=200){
     for(const a of sim.update({dt:0,focus:route.pose(s),limit:Infinity}))ids.add(a.id)
@@ -111,13 +126,14 @@ for(const [name,route] of Object.entries(routes)){
   const seeded=corridorCount(route,create())
   assert.ok(seeded>50,name+' sparse initial fleet: '+seeded)
   for(const fps of [10,15,60])checkJourney(name,route,create,fps,seeded)
-  const window={'11-0':[40,1320],'11-1':[8160,9600],'12-0':[4900,5600],'12-1':[2120,2800]}[name]
+  const windows: Record<string,[number,number]|undefined>={'11-0':[40,1320],'11-1':[8160,9600],'12-0':[4900,5600],'12-1':[2120,2800]}
+  const window=windows[name]
   if(window)for(const cruise of [4,8,12])checkJourney(name,route,create,10,undefined,cruise,...window)
 }
-function checkJourney(name,route,create,fps,seeded,cruise=12,from=0,to=route.length){
-  const sim=create(),seen=new Set(),times=[]
+function checkJourney(name: string,route: GameRoute,create: ()=>Simulation,fps: number,seeded: number|undefined,cruise=12,from=0,to=route.length){
+  const sim=create(),seen=new Set<number>(),times: number[]=[]
   const thirds=new Set()
-  let prev=new Map(),vehicles=0,railHits=0,contacts=0,moving=0
+  let prev=new Map<number,Actor>(),vehicles=0,railHits=0,contacts=0,moving=0
   const dt=1/fps
   let s=from,speed=cruise,braking=0,articulated=0,idle=0
   for(let i=0;s<=to;i++){
@@ -126,10 +142,11 @@ function checkJourney(name,route,create,fps,seeded,cruise=12,from=0,to=route.len
     const bodies=bodySections(route,s,lengths).map((b,j)=>({...b,h:lengths[j]/2,w:1.35,
       tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw)}))
     const start=performance.now()
-    const rows=sim.update({dt,focus,trams:[tram],clock:i*dt,limit:64})
+    const frame={dt,focus,trams:[tram],clock:i*dt,limit:64}
+    const rows=sim.update(frame)
     const room=sim.room(tram)
     times.push(performance.now()-start)
-    const boxes=[]
+    const boxes: ReturnType<typeof footprint>[]=[]
     for(const p of rows){
       const last=prev.get(p.id),box=footprint(p)
       if(last)assert.ok(Math.hypot(p.x-last.x,p.z-last.z)<=12*dt+.001,'position discontinuity')

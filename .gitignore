@@ -317,3 +317,8 @@ __pycache__/
 /sources/walkers/city.mjs
 /sources/walkers/routes.mjs
 /sources/walkers/test.mjs
+
+/sources/traffic/city.mjs
+/sources/traffic/compile.mjs
+/sources/traffic/test.mjs
+/sources/traffic/render.mjs

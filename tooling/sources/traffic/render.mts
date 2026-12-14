@@ -1,35 +1,54 @@
 import * as T from 'three'
-import {file,fetchCity} from './core/files.js'
-import {Ground,hydrate} from './core/spatial.js'
-import {section} from './bridges/profile.js'
-import {createSky} from './view/weather.js'
-import {terrainKit} from './view/terrain.js'
-import {buildingKit} from './view/buildings.js'
-import {streetScene} from './view/street.js'
-import {createLife} from './life/index.js'
-import {createTraffic} from './traffic.js'
-import {Route} from './core/route.js'
-import {createTrack} from './view/track.js'
+import type {Paths,Point,Routes} from '../../web/core/route.js'
+import type {GroundMeta} from '../../web/core/spatial.js'
+import type {TrafficRecord} from './compile.mjs'
 
-const [meta,paths,horizon,data]=await Promise.all([file('city.json'),file('paths.rc'),
-  file('horizon.rc'),fetchCity(new URL('/traffic.rc',location.href))])
+// Python serves this module at /render.mjs. Its relative runtime imports
+// intentionally resolve at the fixture origin, not beside this source file.
+const load = <Module,>(file: string): Promise<Module> => import(file)
+const [
+  {file,fetchCity}, {Ground,hydrate}, {section}, {createSky}, {terrainKit},
+  {buildingKit}, {streetScene}, {createLife}, {createTraffic}, {Route}, {createTrack}
+] = await Promise.all([
+  load<typeof import('../../web/core/files.js')>('./core/files.js'),
+  load<typeof import('../../web/core/spatial.js')>('./core/spatial.js'),
+  load<typeof import('../../web/bridges/profile.js')>('./bridges/profile.js'),
+  load<typeof import('../../web/view/weather.js')>('./view/weather.js'),
+  load<typeof import('../../web/view/terrain.js')>('./view/terrain.js'),
+  load<typeof import('../../web/view/buildings.js')>('./view/buildings.js'),
+  load<typeof import('../../web/view/street.js')>('./view/street.js'),
+  load<typeof import('../../web/life/index.js')>('./life/index.js'),
+  load<typeof import('../../web/traffic/index.js')>('./traffic.js'),
+  load<typeof import('../../web/core/route.js')>('./core/route.js'),
+  load<{createTrack(routes: Routes, paths: Paths, schedule: {next: () => never[]}): {
+    railLayer: T.Object3D; wireLayer: T.Object3D; stops: T.Object3D
+    update(camera: T.Camera, state: {night: number; time: number}): void
+  }}>('./view/track.js')
+])
+type RenderMeta = GroundMeta & Parameters<typeof terrainKit>[0]
+type Horizon = Parameters<typeof terrainKit>[1]
+type PackedTraffic = {version: number; modes: Record<string,TrafficRecord[]>}
+
+const [meta,paths,horizon,data]=(await Promise.all([file('city.json'),file('paths.rc'),
+  file('horizon.rc'),fetchCity(new URL('/traffic.rc',location.href))])) as [RenderMeta,Paths,Horizon,PackedTraffic]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(51,1.6,.15,2300)
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
 renderer.setSize(1280,800)
 document.body.appendChild(renderer.domElement)
 const weather=createSky(scene,renderer)
 const terrain=terrainKit(meta,horizon,weather),buildings=buildingKit(weather)
-const ground=new Ground(meta,paths,section),sim=createTraffic(data,ground,paths.routes)
+const ground=new Ground(meta,paths,section),sim=createTraffic(data,ground,paths.routes as Routes)
 const life=createLife()
 const routes=Object.fromEntries(Object.entries(paths.routes).map(([k,r])=>[k,new Route(k,r,paths.bridges)]))
 const tracks=createTrack(routes,paths,{next:()=>[]})
 scene.add(life.group,tracks.railLayer,tracks.wireLayer,tracks.stops)
-const views={centre:[112,15,-247,142,5,-298],east:[4830,42,-239,4864,15,-290]}
+const views: Record<'centre'|'east',[number,number,number,number,number,number]>={centre:[112,15,-247,142,5,-298],east:[4830,42,-239,4864,15,-290]}
 const tiles=new T.Group()
 scene.add(tiles)
+declare global { interface Window { capture(name: 'centre'|'east'|'overview'): Promise<void> } }
 window.capture=async name=>{
   if(name==='overview'){
-    const c=document.createElement('canvas'),ctx=c.getContext('2d')
+    const c=document.createElement('canvas'),ctx=c.getContext('2d')!
     c.width=1280;c.height=800
     document.body.replaceChildren(c)
     ctx.fillStyle='#122235';ctx.fillRect(0,0,1280,800)
@@ -37,7 +56,7 @@ window.capture=async name=>{
       ctx.save()
       ctx.beginPath();ctx.rect(j*640+8,68,624,680);ctx.clip()
       ctx.translate(j*640+320,408);ctx.scale(.4,.4);ctx.translate(-cx,-cz)
-      function draw(p,color,width){
+      function draw(p: readonly Point[],color: string,width: number){
         ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath()
         for(const [x,,z] of p)ctx.lineTo(x,z)
         ctx.stroke()
@@ -45,7 +64,7 @@ window.capture=async name=>{
       for(const [k,color] of [['cycle','#509681'],['car','#b5cada'],['bus','#ffa755']]){
         for(const e of data.modes[k]){
           draw(e.p,color,2)
-          const [x,,z]=e.p[0],[u,,v]=e.p.at(-1)
+          const [x,,z]=e.p[0],[u,,v]=e.p.at(-1)!
           if(Math.hypot(u-x,v-z)>45){
             const i=Math.floor(e.p.length/2),[a,,b]=e.p[i-1],[c,,d]=e.p[i]
             const h=Math.atan2(d-b,c-a)
