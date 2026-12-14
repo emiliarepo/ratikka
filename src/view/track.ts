@@ -1,12 +1,36 @@
-import {createSharing} from '../sharing/index.js'
+import {createSharing,type Sharing} from '../sharing/index.js'
 import {covered,contactHeight} from '../vallila/index.js'
 import {kansiWires} from '../kansi/index.js'
-import {attachment,buildSupports,contactPoint} from '../contact/index.js'
+import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer} from '../contact/index.js'
 import {railPair,railFinish} from '../ura/index.js'
-import {Batch,group,paint} from './mesh.js'
-import {clock} from '../core/route.js'
-import {platformHeight,platformRamp,pathPoint,stopPostAlong,offset} from '../core/spatial.js'
-import {createStop} from '../stops/index.js'
+import {Batch,group,paint,type Ink} from './mesh.js'
+import {clock,type Point,type Pose,type Route,type Routes} from '../core/route.js'
+import {platformHeight,platformRamp,pathPoint,stopPostAlong,offset,type Platform} from '../core/spatial.js'
+import {createStop,type StopOptions} from '../stops/index.js'
+import type {Timetable} from '../core/service.js'
+import type {Turn} from '../core/duties.js'
+import type {Camera,Group} from 'three'
+
+type XZ=Pick<Pose,'x'|'z'>
+type TrackPlatform=Platform & {code:string; s:number; name:string}
+type Sample=Platform['points'][number]
+export type TrackPaths={
+  platforms:TrackPlatform[]
+  sharing?:Sharing|null
+  turns?:Readonly<Record<string,Pick<Turn,'via'>>>
+  contact?:unknown
+  contactNetwork?:unknown
+}
+type Schedule=Pick<Timetable,'nextAt'> & Partial<Pick<Timetable,'platforms'>>
+type Emit=ContactEmit<Group>
+type TrackMesh=NonNullable<Parameters<Emit>[0]>
+type Station={
+  p:Pose; d:TrackPlatform; sign:StopOptions; origin:Pose; fixture:ReturnType<typeof createStop>|null
+}
+type TrackSection={route:Route; start:number; end:number; mid:Pose; breaks:number[]; mesh:TrackMesh|null; built:boolean}
+type Resident={mesh:TrackMesh; range:number}
+type Scenery={mid:XZ; range:number; build:(emit:Emit)=>void; items:Resident[]|null}
+type Frame={weather:string;season:string;night:number;clock?:number;time:number}
 
 const iron=0x323535, wire=0x393d3b, pole=0x546365
 const routeLamps=paint({emissive:0xffe0b0,emissiveIntensity:0})
@@ -14,7 +38,7 @@ const wireFinish=paint()
 const sleeper=paint()
 const platform=paint()
 
-function platformMesh(d){
+function platformMesh(d:TrackPlatform){
   const m=new Batch(),n=d.points.length-1,L=d.end-d.start
   const ramp=platformRamp(L)
   for(let i=0;i<n;++i){
@@ -27,11 +51,11 @@ function platformMesh(d){
       slab(mid,b,knee,hi,i,false)
     }else slab(a,b,lo,hi,i,true)
   }
-  function slab(a,b,lo,hi,i,joint){
+  function slab(a:Sample,b:Sample,lo:number,hi:number,i:number,joint:boolean){
     const ya=platformHeight(lo,L),yb=platformHeight(hi,L)
-    const p=(pt,r,dy)=>offset(pt,(1.35+r)*d.side,dy)
-    const band=(l,r,y0,y1,c)=>m.quad(p(a,l,ya+y0),p(a,r,ya+y1),p(b,r,yb+y1),p(b,l,yb+y0),c)
-    const side=(r,c)=>m.quad(p(a,r,ya),p(b,r,yb),p(b,r,-.22),p(a,r,-.22),c)
+    const p=(pt:Sample,r:number,dy:number)=>offset(pt,(1.35+r)*d.side,dy)
+    const band=(l:number,r:number,y0:number,y1:number,c:Ink)=>m.quad(p(a,l,ya+y0),p(a,r,ya+y1),p(b,r,yb+y1),p(b,l,yb+y0),c)
+    const side=(r:number,c:Ink)=>m.quad(p(a,r,ya),p(b,r,yb),p(b,r,-.22),p(a,r,-.22),c)
     side(0,0x928780)
     side(d.width,0x827a73)
     band(0,.033,-.027,0,0xcac8c2)
@@ -41,10 +65,11 @@ function platformMesh(d){
     band(.52,.56,0,0,0xb2aba0)
     band(.56,d.width-.106,0,0,i%3?0xb5afa5:0xb8b3a8)
     band(d.width-.106,d.width,0,-.013,0xd2cfc4)
-    const mark=(a,h)=>{
+    const mark=(a:Sample,h:number)=>{
+      const shift=([x,y,z]:Point):Point=>[x+.012*a[3],y+0,z+.012*a[4]]
       m.quad(p(a,.04,h+.002),p(a,d.width-.06,h+.002),
-        p(a,d.width-.06,h+.002).map((v,j)=>v+.012*(j===0?a[3]:j===2?a[4]:0)),
-        p(a,.04,h+.002).map((v,j)=>v+.012*(j===0?a[3]:j===2?a[4]:0)),0x817d76)
+        shift(p(a,d.width-.06,h+.002)),
+        shift(p(a,.04,h+.002)),0x817d76)
     }
     if(joint)mark(a,ya)
     if(i>1&&i<n-2){
@@ -54,15 +79,16 @@ function platformMesh(d){
   return m.mesh(platform,'island '+d.name)
 }
 
-function nearestLine(route){
-  const grid=new Map()
-  const key=(x,z)=>Math.floor(x/16)+Math.floor(z/16)*8192
+function nearestLine(route:Route){
+  const grid=new Map<number,number[]>()
+  const key=(x:number,z:number)=>Math.floor(x/16)+Math.floor(z/16)*8192
   for(let i=0;i<route.points.length;i+=3){
     const [x,,z]=route.points[i],k=key(x,z)
-    if(!grid.has(k))grid.set(k,[])
-    grid.get(k).push(i)
+    const bucket=grid.get(k)
+    if(bucket)bucket.push(i)
+    else grid.set(k,[i])
   }
-  return p=>{
+  return (p:XZ)=>{
     const k=key(p.x,p.z)
     let best=23*23,at=-1
     for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
@@ -77,38 +103,38 @@ function nearestLine(route){
     return route.nearest(p.x,p.z,(at-6)*route.step,(at+6)*route.step)
   }
 }
-export function createTrack(routes,paths,schedule,{mobile=false,streamPlatforms=false}={}){
+export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mobile=false,streamPlatforms=false}={}){
   const finish=railFinish()
   const railLayer=group('rails'),wireLayer=group('overhead'),stops=group('platforms')
-  const blocks=[],furniture=[]
+  const blocks:(Resident & XZ)[]=[],furniture:Station[]=[]
   const fwd=routes['12-0'],other=routes['12-1']
   const reverseNearest=nearestLine(fwd)
   const sharing=createSharing(paths.sharing)
   const k=kansiWires(paths)
   const clearances={
-    covered:p=>covered(p)||k.covered(p),height:p=>Math.min(contactHeight(p),k.contactHeight(p))
+    covered:(p:XZ)=>covered(p)||k.covered(p),height:(p:XZ)=>Math.min(contactHeight(p),k.contactHeight(p))
   }
-  const joins=new Map()
+  const joins=new Map<string,Set<number>>()
   for(const {other,knots} of paths.sharing?.spans??[]){
-    if(!joins.has(other))joins.set(other,new Set())
-    const stations=joins.get(other)
+    const stations=joins.get(other)??new Set<number>()
+    joins.set(other,stations)
     stations.add(knots[0][1])
-    stations.add(knots.at(-1)[1])
+    stations.add(knots[knots.length-1][1])
   }
-  function block(mesh,layer,p,range){
+  const block:Emit=(mesh,layer,p,range)=>{
     if(!mesh)return
     layer.add(mesh)
     blocks.push({mesh,x:p.x,z:p.z,range})
   }
   // The RC centreline is authoritative even when a rail mesh isn't
   // resident. Overlapping lines keep the same exact ownership cuts.
-  const sections=[]
-  function rails(route,start,end,breaks){
+  const sections:TrackSection[]=[]
+  function rails(route:Route,start:number,end:number,breaks:readonly number[]){
     const steel=new Batch()
-    const draws=p=>sharing.owner(route.key,p)
+    const draws=(p:number)=>sharing.owner(route.key,p)
     // A block can span the end of a bridge. Retain the deck finish for
     // every chord touching it, including fragments at shared route cuts.
-    const pair=(a,b,from,to)=>railPair(steel,a,b,from,to,
+    const pair=(a:Pose,b:Pose,from:number,to:number)=>railPair(steel,a,b,from,to,
       route.bridgeRanges.some(span=>from<=span.b&&to>=span.a))
     let cut=0
     let a=route.pose(start*route.step)
@@ -146,7 +172,7 @@ export function createTrack(routes,paths,schedule,{mobile=false,streamPlatforms=
         const u=contactPoint(route,j),v=contactPoint(route,k)
         lines.wire(u,v,.016,wire)
         if(!outbound?j<4900:j>1590){
-          const high=([x,y,z],i)=>[x,y+.39+.16*Math.cos(i/37*Math.PI*2),z]
+          const high=([x,y,z]:Point,i:number):Point=>[x,y+.39+.16*Math.cos(i/37*Math.PI*2),z]
           lines.wire(high(u,j),high(v,k),.012,iron)
           if(j%10===0)lines.beam(u,high(u,j),.016,.016,pole)
         }
@@ -154,7 +180,7 @@ export function createTrack(routes,paths,schedule,{mobile=false,streamPlatforms=
       block(lines.mesh(wireFinish,'contact wire'),wireLayer,mid,472)
     }
   }
-  function updateRails(x,z){
+  function updateRails(x:number,z:number){
     for(const row of sections){
       const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
       if(row.built&&distance>760**2){
@@ -173,9 +199,10 @@ export function createTrack(routes,paths,schedule,{mobile=false,streamPlatforms=
   }
   const via=paths.turns?.['12-0']?.via
   if(via?.length){
-    const lines=new Batch(),lift=([x,y,z])=>[x,y+5.5,z]
+    const lines=new Batch(),lift=([x,y,z]:Point):Point=>[x,y+5.5,z]
     const points=via.map(lift)
-    for(const [i,route] of [[0,fwd],[via.length-1,other]]){
+    const ends:readonly [number,Route][]=[[0,fwd],[via.length-1,other]]
+    for(const [i,route] of ends){
       const [x,,z]=via[i]
       points[i]=attachment(route,route.nearest(x,z).s)
     }
@@ -185,12 +212,12 @@ export function createTrack(routes,paths,schedule,{mobile=false,streamPlatforms=
   }
   // These scene meshes share the same residency rules. Fixtures that inspect
   // every platform before visiting it keep their eager concrete bases.
-  const scenery=[]
-  function defer(mid,range,build){
+  const scenery:Scenery[]=[]
+  const defer:ContactDefer<Group>=(mid,range,build)=>{
     scenery.push({mid,range,build,items:null})
   }
   const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,mobile?defer:null)
-  function updateScenery(x,z){
+  function updateScenery(x:number,z:number){
     for(const row of scenery){
       const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
       if(row.items&&distance>(row.range+280)**2){
@@ -201,11 +228,12 @@ export function createTrack(routes,paths,schedule,{mobile=false,streamPlatforms=
         row.items=null
       }
       if(!row.items&&distance<(row.range+92)**2){
-        row.items=[]
-        row.build((mesh,layer,mid,range)=>{
+        const items:Resident[]=[]
+        row.items=items
+        row.build((mesh,layer,_mid,range)=>{
           if(!mesh)return
           layer.add(mesh)
-          row.items.push({mesh,range})
+          items.push({mesh,range})
         })
       }
       if(row.items)for(const {mesh,range} of row.items)mesh.visible=distance<range**2
@@ -229,7 +257,7 @@ export function createTrack(routes,paths,schedule,{mobile=false,streamPlatforms=
     }
     furniture.push({p,d,sign,origin,fixture:null})
   }
-  function ensureStop(row){
+  function ensureStop(row:Station){
     if(row.fixture)return row.fixture
     const {origin,sign}=row
     const fixture=row.fixture=createStop(sign)
@@ -239,7 +267,7 @@ export function createTrack(routes,paths,schedule,{mobile=false,streamPlatforms=
     fixture.group.visible=false
     return fixture
   }
-  function update(camera,ctx){
+  function update(camera:Camera,ctx:Frame){
     const {x,z}=camera.position
     finish.update(ctx)
     if(mobile)updateRails(x,z)
