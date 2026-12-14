@@ -213,6 +213,9 @@ __pycache__/
 /web/kanava/index.js
 
 /web/landmarks/finlandia/*.js
+/tests/jaahalli.test.mjs
+/tests/toriha.test.mjs
+/tests/finlandia.test.mjs
 /web/landmarks/kamppi/*.js
 /web/landmarks/civic/*.js
 /web/landmarks/tori/index.js

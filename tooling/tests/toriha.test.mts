@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
+import {BufferAttribute,BufferGeometry,Mesh,MeshLambertMaterial,Texture} from 'three'
 import {hydrate,localSurface} from '../web/core/spatial.js'
 import {group,Batch,paint} from '../web/view/mesh.js'
 import {addToriha,corners,furnitureHit,pavilionId,seats} from '../web/landmarks/toriha/index.js'
@@ -18,32 +19,44 @@ test('market aisle and east bypass pass at both walking step sizes',()=>{
 
 test('one shared atlas, finite buffers and price signs owned by trading group',t=>{
   const noop=()=>{}
-  const ctx=new Proxy({createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop})
-  const previous=globalThis.document
-  globalThis.document={createElement:()=>({getContext:()=>ctx})}
-  t.after(()=>{if(previous===undefined)delete globalThis.document;else globalThis.document=previous})
+  const ctx=new Proxy({createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>Reflect.get(o,k)??noop})
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>ctx})}})
+  t.after(()=>{
+    if(previous)Object.defineProperty(globalThis,'document',previous)
+    else Reflect.deleteProperty(globalThis,'document')
+  })
   const root=group('test'),b=new Batch()
   b.quad([0,0,0],[1,0,0],[1,1,0],[0,1,0],0xffffff)
   const market=b.add(root,paint(),'test stall')
+  assert.ok(market)
   const square=addToriha(root,market)
-  const signs=market.children[0]
-  assert.equal(signs.material.map,root.getObjectByName('Hakaniemi – Hagnäs C').material.map)
+  const signs=part(market.children[0])
+  const pavilion=part(root.getObjectByName('Hakaniemi – Hagnäs C'))
+  assert.ok(signs.material.map instanceof Texture)
+  assert.equal(signs.material.map,pavilion.material.map)
   let triangles=0
   root.traverse(o=>{
-    if(!o.geometry)return
-    const {position,uv}=o.geometry.attributes
+    if(!(o instanceof Mesh))return
+    const {geometry}=part(o)
+    const {position,uv:rawUV}=geometry.attributes
+    assert.ok(position instanceof BufferAttribute)
+    const uv:unknown=rawUV
     for(const n of position.array)assert.ok(Number.isFinite(n))
     if(uv){
+      assert.ok(uv instanceof BufferAttribute)
       assert.equal(uv.count,position.count)
       for(const n of uv.array)assert.ok(n>=0&&n<=1)
     }
-    triangles+=o.geometry.index.count/3
+    assert.ok(geometry.index)
+    triangles+=geometry.index.count/3
   })
   assert.ok(triangles<4000)
   square.update(1)
   assert.ok(signs.material.emissiveIntensity>0)
   let disposed=0
-  for(const resource of [signs.geometry,signs.material.map])resource.addEventListener('dispose',()=>disposed++)
+  signs.geometry.addEventListener('dispose',()=>disposed++)
+  signs.material.map.addEventListener('dispose',()=>disposed++)
   square.dispose()
   root.userData.dispose()
   assert.equal(disposed,2)
@@ -51,9 +64,11 @@ test('one shared atlas, finite buffers and price signs owned by trading group',t
 
 const path=new URL('../web/city/tiles/1_-6.rc',import.meta.url)
 const data=existsSync(path)&&readFileSync(path)
-const tile=data&&hydrate(JSON.parse(gunzipSync(data)))
+const tile=data&&hydrate(JSON.parse(gunzipSync(data).toString()))
 test('RATU 2063 corners match the RC shell',{skip:!tile},()=>{
+  assert.ok(tile)
   const b=tile.buildings.find(o=>o.id===pavilionId)
+  assert.ok(b)
   assert.equal(b.ratu,2063)
   assert.deepEqual(b.rings[0][0].slice().reverse(),corners)
 })
@@ -61,6 +76,7 @@ test('RATU 2063 corners match the RC shell',{skip:!tile},()=>{
 const pit=data&&createHash('sha256').update(data).digest('hex')===
   '269d1ce03c7c60e39b850736d3220fc0a4be7b3ef02b247ab189ecce843e4631'
 test('seats remain on restored public setts',{skip:!tile||(pit&&'requires the market grade rebuild')},()=>{
+  assert.ok(tile)
   for(const [x,y,z] of seats){
     for(let dx=-1.67;dx<=1.68;dx+=.1)for(const dz of [-.32,.32]){
       const p=localSurface(tile,x+dx,z+dz)
@@ -68,3 +84,10 @@ test('seats remain on restored public setts',{skip:!tile||(pit&&'requires the ma
     }
   }
 })
+
+function part(input:unknown){
+  assert.ok(input instanceof Mesh)
+  const geometry:unknown=input.geometry,material:unknown=input.material
+  assert.ok(geometry instanceof BufferGeometry && material instanceof MeshLambertMaterial)
+  return {geometry,material}
+}
