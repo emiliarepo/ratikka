@@ -69,6 +69,14 @@ def test_landmark_never_owns_generic_coverage():
     assert [a,b]==before
 
 
+def test_kiasma_shell_cannot_own_generic_coverage_after_render_replacement():
+    replacement = building('b740121', panel(0, 900))
+    untouched = building('adjacent', panel(100, 300))
+    before = [replacement.copy(), untouched.copy()]
+    assert consolidate({(0, 0): [replacement, untouched]}, {}) == 0
+    assert [replacement, untouched] == before
+
+
 def test_ground_bay_reservation_is_local():
     subprocess.run(['node','--input-type=module','-e',"""
       import assert from 'node:assert/strict'
