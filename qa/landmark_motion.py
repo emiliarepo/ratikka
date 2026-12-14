@@ -1,4 +1,5 @@
 """Sample a 0.4 second pan at 60 Hz and every fourth frame at 15 Hz."""
+import argparse
 import base64
 from io import BytesIO
 
@@ -7,10 +8,25 @@ from PIL import Image
 
 from browser import ROOT, OUT, chromium, serve, hardware
 from building_depth import VIEWS
-from stage import INIT, PAGE
+from stage import CAMERAS, INIT, PAGE
+
+MODELS = {
+    'asema': CAMERAS['asema'][:3],
+    'teatteri': CAMERAS['teatteri'][:3],
+    'stage-roof': ([-65, 53, -265], [-115, 25, -266], 42),
+    'stage-wall': ([-93, 21, -274], [-104.5, 19.2, -277.2], 23),
+    'redi': VIEWS['redi'],
+    'redi-west': ([1733, 5, -1941], [1717, 6, -1959], 59),
+    'redi-roof': ([1716, 117, -1862], [1754, 91, -1880], 38),
+    'valmet': None,
+    'valmet-step': ([.22, 2.45, -5.35], [1, .4, -5.35], 56),
+    'valmet-joint': ([0, 2.43, -4.37], [0, .91, -3.48], 50),
+    '12-0': None, '12-1': None,
+}
 
 SETUP = """async ([name, view]) => {
-  const {eye, display, routes, scene, T} = r
+  const {eye, display, routes, T} = r
+  let scene = r.scene
   eye.near = .065
   if (name.startsWith('12-')) {
     const route = routes[name]
@@ -19,7 +35,21 @@ SETUP = """async ([name, view]) => {
     view = [[p.x,p.y+2,p.z],[-197,32,-132],32]
   }
   display.shadowMap.autoUpdate = true
-  await capture([...view,12,'summer','clear'])
+  window.car?.dispose()
+  window.car = null
+  if (name.startsWith('valmet')) {
+    scene = new T.Scene()
+    const {cameraInCar} = await import('./view/fleet.js')
+    const car = window.car = (await import('./valmet/index.js')).createValmet()
+    scene.add(car.group, new T.HemisphereLight(0xffffff,0xdddddd,2.4))
+    car.group.updateMatrixWorld(true)
+    eye.fov = view ? view[2] : 66
+    eye.updateProjectionMatrix()
+    if (view) {
+      eye.position.set(...view[0])
+      eye.lookAt(...view[1])
+    } else cameraInCar(eye,car,'cab',{pitch:-.15,yaw:.12})
+  } else await capture([...view,12,'summer','clear'])
   display.shadowMap.autoUpdate = false
   const materials = new Set()
   scene.traverseVisible(o => {
@@ -45,7 +75,11 @@ SETUP = """async ([name, view]) => {
 
 
 def measure():
-    out = OUT/'landmark-motion'
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--models', action='store_true')
+    parser.add_argument('--label', default='')
+    args = parser.parse_args()
+    out = OUT/'landmark-motion'/args.label
     out.mkdir(exist_ok=True, parents=True)
     with serve(ROOT/'web') as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 880, 'height': 510})
@@ -56,8 +90,9 @@ def measure():
         page.goto(url+'/kit')
         print(hardware(page))
         page.evaluate(INIT.replace('antialias:true', 'antialias:true,logarithmicDepthBuffer:true'))
-        for name in ['clock','12-0','12-1','cathedral','square']:
-            print(name, page.evaluate(SETUP, [name, VIEWS.get(name)]), flush=True)
+        views = MODELS if args.models else {k: VIEWS.get(k) for k in ('clock','12-0','12-1','cathedral','square')}
+        for name, view in views.items():
+            print(name, page.evaluate(SETUP, [name, view]), flush=True)
             frames, ties = [], []
             for i in range(25):
                 images = [base64.b64decode(data) for data in page.evaluate('i=>frame(i)', i)]
@@ -65,6 +100,8 @@ def measure():
                                   for data in images]
                 (out/f'{name}-{i:02}.png').write_bytes(images[0])
                 mask = np.max(np.abs(normal - strict), axis=2) >= 4
+                if i == 12:
+                    Image.fromarray(mask.astype(np.uint8)*255).save(out/f'{name}-ties.png')
                 frames.append(normal)
                 ties.append(mask.sum())
                 assert not errors, errors

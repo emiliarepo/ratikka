@@ -101,3 +101,11 @@ test('overlapping copies in one instanced draw are counted separately',()=>{
   assert.equal(result.draws.length,1)
   assert.equal(result.overlaps['coincident/instances/same'].pairAreaM2,.5)
 })
+
+for(const site of ['asema','teatteri','valmet']){
+  test(site+' has no coincident same-facing surfaces across draws',()=>{
+    const result=auditSite(site)
+    assert.ok(result.draws.length>1&&result.triangles>1000)
+    assert.equal(result.overlaps['coincident/cross/same'],undefined)
+  })
+}

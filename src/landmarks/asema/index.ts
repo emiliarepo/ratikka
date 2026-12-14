@@ -102,9 +102,10 @@ export function createAsema(){
     block(0,w,1.28,19.64,-.42,-16.28,pink,true)
   }
   // Light concrete infill on the north side and the semicircular courtyard.
+  wall(24.55,-215.55)
+  block(0,40.81,1.26,23.94,-.32,-13.56,0xf5dfc4,true)
   for(const [z,a] of [[-229.43,PI],[-215.55,0]]){
     wall(24.55,z,a)
-    block(0,40.81,1.26,23.94,-.32,-7.2,0xf5dfc4,true)
     for(let i=-6;i<=6;i++){
       const x=i*3.13
       windowBay(x,1.94,3.26,6.41,-.22,i,1)
