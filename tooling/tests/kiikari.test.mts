@@ -4,8 +4,8 @@ import {Group} from 'three'
 import {campus,centralStation} from '../web/view/central.js'
 
 const ctx={hour:12,clock:43200,night:0}
-const stationAt=d=>({x:d-270,z:-226})
-const campusAt=d=>({x:d+87,z:-160})
+const stationAt=(d:number)=>({x:d-270,z:-226,y:0})
+const campusAt=(d:number)=>({x:d+87,z:-160})
 
 function model(){
   return {group:new Group(),frames:0,disposals:0,
@@ -13,8 +13,8 @@ function model(){
     dispose(){this.disposals++;this.group.removeFromParent()}}
 }
 
-function station(mobile){
-  const facade=model(),visits=[]
+function station(mobile:boolean){
+  const facade=model(),visits:ReturnType<typeof model>[]=[]
   const view=centralStation(mobile,[facade],parent=>{
     const roof=model()
     parent.add(roof.group)
@@ -31,7 +31,7 @@ test('the mobile station keeps its façade while nearby models enter and leave o
   view.update(ctx,stationAt(1500))
   assert.equal(facade.frames,1)
   assert.deepEqual(view.models,[facade])
-  assert.deepEqual(view.stock,[])
+  assert.equal(view.stock.length,0)
   view.prepare(stationAt(1297))
   const [first]=visits
   assert.deepEqual(view.models,[facade,first])
@@ -59,19 +59,19 @@ test('remote ground probes load supports and walls only inside their own bounds'
   assert.equal(view.surface(-393,-200,4),null)
   assert.equal(view.blocks(-267,-200),false)
   assert.equal(visits.length,0)
-  assert.equal(view.surface(-392,-613,4).y,4)
+  assert.equal(view.surface(-392,-613,4)?.y,4)
   assert.equal(view.blocks(-393,-118),true)
   assert.equal(visits.length,1)
   view.prepare(stationAt(2000))
   assert.equal(visits[0].disposals,1)
   assert.equal(view.blocks(-268,-335),true)
-  assert.equal(view.surface(-192,-144,5).kind,'platform')
+  assert.equal(view.surface(-192,-144,5)?.kind,'platform')
   assert.equal(visits.length,2)
   view.dispose()
 })
 
 test('mobile campus prepares before drawing and rebuilds on a direct return',()=>{
-  const visits=[]
+  const visits:ReturnType<typeof model>[]=[]
   const view=campus(true,()=>{const m=model();visits.push(m);return m})
   view.update(ctx,campusAt(1700))
   assert.equal(visits.length,0)

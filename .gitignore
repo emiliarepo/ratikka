@@ -281,6 +281,10 @@ __pycache__/
 /web/landmarks/skyline/index.js
 /web/landmarks/skyline/masonry.js
 /tests/skyline-geometry.test.mjs
+/tests/lento.test.mjs
+/tests/kiikari.test.mjs
+/tests/lighting.test.mjs
+/tests/interior.test.mjs
 /tests/roof.test.mjs
 /tests/skyline-residency.test.mjs
 /tests/sompa.test.mjs

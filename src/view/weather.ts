@@ -280,7 +280,10 @@ const seaFragment=declaration+`
   }
 `
 
-export function createSky(scene:T.Scene,renderer:T.WebGLRenderer){
+export interface SkyRenderer extends Pick<T.WebGLRenderer,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
+  shadowMap:Pick<T.WebGLRenderer['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
+}
+export function createSky(scene:T.Scene,renderer:SkyRenderer){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
   const mirror=new T.WebGLRenderTarget(544,312,{depthBuffer:true})
   const u={
