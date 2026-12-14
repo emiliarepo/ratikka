@@ -183,3 +183,7 @@ kbd{font:570 14px/1.1 var(--title);text-align:center;display:inline-flex;align-i
  .select-stock .choose{display:flex;justify-content:space-between;align-items:center;flex:1 0 100%}
  .select-stock .choose .drop{flex:1;max-width:49%}
 }
+
+.select-stock .fixed-car{flex:1;min-width:0;font-size:15px}
+.select-stock .fixed-car .tram-profile{width:clamp(72px,23%,113px);height:auto;flex-shrink:0}
+@media (max-width:380px){.select-stock .fixed-car .tram-profile{display:none}}

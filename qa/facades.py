@@ -49,7 +49,7 @@ def audit():
         origin=np.array([T*tile['i']+T//2,0,T*tile['k']+T//2])*100
         for b in tile['buildings']:
             if not b.get('landmark') and b['id'] not in REPLACED:
-                arrays.append(np.frombuffer(base64.b64decode(b['tri']),'<i2').reshape(-1,3,3)+origin)
+                arrays.append(np.frombuffer(base64.b64decode(b['tri']),'<i4' if b.get('wide') else '<i2').reshape(-1,3,3)+origin)
     tri=np.concatenate(arrays)
     collapsed=~np.any(np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]),axis=1)
     print('faces',len(tri),'collapsed',collapsed.sum(),'duplicates',redundant(tri[~collapsed]).sum())

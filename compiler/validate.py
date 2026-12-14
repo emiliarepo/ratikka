@@ -90,7 +90,7 @@ def check():
             ident=building['id']
             assert ident not in ids
             ids.add(ident)
-            triangles=decode(building['tri'],'<i2').reshape(-1,3,3)
+            triangles=decode(building['tri'],'<i4' if building.get('wide') else '<i2').reshape(-1,3,3)
             assert len(triangles)>=1
             assert building['top']>building['base']
             report['buildings']+=1

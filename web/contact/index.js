@@ -131,7 +131,7 @@ export function networkWires(routes,network,block,layer,finish,clearances){
     const a=curve[lo],b=curve[hi]
     return lerp3(a.p,b.p,(s-a.s)/(b.s-a.s))
   }
-  for(const key of ['12-0','12-1','13-0','13-1','11-0','11-1']){
+  for(const key of ['12-0','12-1','13-0','13-1','11-0','11-1','2-0','2-1','3-0','3-1']){
     const runs=network.shared[key]
     if(!runs)continue
     const route=routes[key],n=route.points.length-1

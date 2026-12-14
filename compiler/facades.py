@@ -170,7 +170,7 @@ def consolidate(tiles, skyline):
                 continue
             records.append(b)
             origins.append(origin)
-            arrays.append(np.frombuffer(b64decode(b['tri']),'<i2').reshape(-1,3,3)+origin)
+            arrays.append(np.frombuffer(b64decode(b['tri']),'<i4' if b.get('wide') else '<i2').reshape(-1,3,3)+origin)
     if not arrays:
         return 0
     # Deterministic tie break even when an input layer changes iteration order.
@@ -196,9 +196,10 @@ def consolidate(tiles, skyline):
         if not len(faces):
             raise ValueError(f"Fully covered building requires review: {b['id']}")
         local = np.asarray(faces)-origins[row]
-        if np.any(abs(local)>32767):
+        kind = '<i4' if b.get('wide') else '<i2'
+        if np.any(abs(local)>np.iinfo(kind).max):
             raise ValueError(b['id'])
-        packed = b64encode(local.astype('<i2')).decode('ascii')
+        packed = b64encode(local.astype(kind)).decode('ascii')
         if packed==b['tri']:
             continue
         b['tri'] = packed

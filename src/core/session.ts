@@ -1,5 +1,5 @@
 import {aisle,openAtRest,sideOf,cabEnd,beside} from '../interior/index.js'
-import {interior,supportsValmet,valmetLine,valmetNumber,type Stock} from './stock.js'
+import {interior,shortPlatforms,supportsValmet,valmetLine,valmetNumber,type Stock} from './stock.js'
 import * as valmet from '../valmet/interior.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
 import {Separation,drive,spacing} from './separation.js'
@@ -151,6 +151,7 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
     !finite(value.s)||!finite(value.number)||!finite(value.meters)||
     !finite(value.seat)||!Number.isInteger(value.seat)||value.seat<0||value.seat>=interior(value.stock==='valmet'?'valmet':'x54').seats.length||
     (value.stock!==undefined&&value.stock!=='x54'&&value.stock!=='valmet')||
+    (shortPlatforms(routes[value.key].line)&&value.stock!=='valmet'&&(value.mode!=='walk'||value.parked!=null))||
     (value.stock==='valmet'&&(!valmetNumber(value.number)||!valmetLine(routes[value.key].line)))||
     (value.assignment!==undefined&&(value.mode!=='walk'||value.stock!=='valmet'||value.parked!==null||
       !record(value.assignment)||typeof value.assignment.uid!=='string'||!value.assignment.uid||!finite(value.assignment.offset)))||
@@ -264,6 +265,9 @@ export class Session{
     this.meters=0
     this.halt=0
   }
+  ownsParkedCar(entry:SessionTraffic){
+    return !!entry.parked||!!(this.assignment&&entry.uid===this.assignment.uid&&entry.offset===this.assignment.offset)
+  }
   get interior(){return interior(this.stock)}
   get route(){return this.routes[this.key]}
   get walking(){return this.mode==='walk'}
@@ -320,9 +324,11 @@ export class Session{
     this.meters=meters
     this.rider=null
     const cab=manual??parked?.cab
-    this.stock=stock==='valmet'&&supportsValmet(key,this.routes,this.table.turns)&&
+    const required=shortPlatforms(route.line)&&(mode!=='walk'||!!parked||!!assignment)
+    this.stock=(required||stock==='valmet')&&supportsValmet(key,this.routes,this.table.turns)&&
       !cab?.flip&&cab?.doorSide!==-1&&(!parked||parked.key===key)&&
       (mode!=='walk'||parked||assignment)?'valmet':'x54'
+    if(required&&this.stock!=='valmet')throw Error('Missing a right-hand stop or forward connection on '+key)
     this.assignment=this.stock==='valmet'&&mode==='walk'&&!parked?assignment:undefined
     this.seat=clamp(seat|0,0,this.interior.seats.length-1)
     this.paused=false
@@ -436,11 +442,16 @@ export class Session{
     const own=this.mode==='drive'?{key:this.key,s:this.train.s,speed:this.train.speed}:
       this.parked?{key:this.parked.key,s:this.parked.cab.s}:null
     const traffic=this.separation.at(this.clock,own,this.displaced,this.roads?.room)
-    // Keep this substitution local to the selected duty, including while
-    // on foot. Separation retains the unmodified schedule and fleet IDs.
+    // Keep the selected car's paint and number while its driver or rider
+    // walks on the platform. Other duties keep their own model and identity.
     const assignment=this.assignment
-    this.traffic=assignment?traffic.map(t=>t.uid===assignment.uid&&t.offset===assignment.offset&&
-      valmetLine(this.routes[t.key].line)&&!t.flip?{...t,stock:this.stock,number:this.number}:t):traffic
+    this.traffic=traffic.map(t=>{
+      const line=this.routes[t.key].line
+      if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&valmetLine(line)&&!t.flip)
+        return {...t,stock:this.stock,number:this.number}
+      if(shortPlatforms(line))return {...t,stock:'valmet',number:71+mod(numberFor(t)-638,42)}
+      return t
+    })
     if(this.parked){
       const p=this.parked
       this.traffic.push({...p.cab,key:p.key,parked:true,uid:'own',run:{start:0},number:p.number,stock:this.stock})
@@ -555,6 +566,7 @@ export class Session{
       const rider='entryOffset' in portal.d?valmet.enter({...portal,d:portal.d},look):null
       this.parked=null
       this.stock=entry.stock??'x54'
+      this.number=numberFor(entry)
       this.follow(entry,'aisle')
       const through=out<1.6&&Math.abs(along)<d.width/2-.17
       this.rider=rider??(through?aisle(d.z+along,look.bearing+d.yaw,look.pitch,d.side*.99):

@@ -42,7 +42,7 @@ export function search(rows,query,filter,pose){
     if(filter&&dir.key!==filter)continue
     const line=fold(dir.line),id=fold(code)
     const matches=words.every(w=>{
-      if(w===line||entry&&w==='#'+row.number)return true
+      if(w===line||entry&&(w==='#'+row.number||w===String(row.number)))return true
       if(/^\d{1,2}[a-z]?$/.test(w))return !entry&&w.startsWith('0')&&id.slice(1).startsWith(w)
       if(/^\d+$/.test(w))return id.slice(1).startsWith(w)||String(row.number)===w
       return id.startsWith(w)||alias.includes(w)||dir.alias.includes(w)

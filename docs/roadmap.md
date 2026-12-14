@@ -12,8 +12,8 @@ This is the project backlog. Start here after any handoff. **In progress** means
 | --- | --- | --- |
 | 1 weekdays | Telakkakatu – Pohjolanaukio | Local route and grades. Lighter along Telakkakatu and Käpylä. Check railway underpasses, Wallininkatu and the curved Pohjolanaukio platform. |
 | 1T weekends | Länsiterminaali 2 – Pohjolanaukio | Local route and grades. Lighter on the west harbour arm and Ruoholahti canal. Check the through working with 5T. |
-| 2 | Olympiaterminaali – Messukeskus | Local ten-direction build. Olympia Terminal, Old Market Hall, Cathedral and Stockmann models ready. Verify the western shopping streets, turns, Pasila approach and the exhibition grounds. |
-| 3 | Olympiaterminaali – Kuusitie | Local ten-direction build. Eira Hospital, Kallio Church, Kallio street cuts and the southern quays have dedicated work. Lighter in Alppila and around Kuusitie. Check the through service with 2. |
+| 2 | Olympiaterminaali – Messukeskus | Playable. Olympia Terminal, Old Market Hall, Cathedral and Stockmann are modelled. Verify the western shopping streets, turns, Pasila approach and the exhibition grounds. |
+| 3 | Olympiaterminaali – Kuusitie | Playable. Eira Hospital, Kallio Church, Kallio street cuts and the southern quays have dedicated work. Lighter in Alppila and around Kuusitie. Linked service with 2. |
 | 4 | Merisotilaantori – Saunalahdentie | Local route and grades. Lighter on Katajanokka and in Munkkiniemi. Inspect the island bridges and identify the key Mannerheimintie façades from both directions. |
 | 5 weekdays | Tahitinkatu – Katajanokan terminaali | Local stops and canal decks. Lighter in Jätkäsaari and near the ferry terminal. Check the approaches to Crusellinsilta. |
 | 5T weekends | Länsiterminaali 2 – Katajanokan terminaali | Local route and grades. Shares 5 in the centre. Check the distinct approach to West Terminal 2 and the common berths with 7 and 9. |

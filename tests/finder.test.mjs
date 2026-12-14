@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {routesFrom} from '../web/core/route.js'
-import {Timetable} from '../web/core/service.js'
+import {dutyRoutes,DutyTable} from '../web/core/duties.js'
 import {Session} from '../web/core/session.js'
 import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
 import {fitBridges,section} from '../web/bridges/index.js'
@@ -31,7 +31,7 @@ if(existsSync(new URL('paths.rc',folder))){
   const meta=JSON.parse(readFileSync(new URL('city.json',folder)))
   const data=rc('paths')
   data.bridges=fitBridges(data.bridges,data.routes)
-  const routes=routesFrom(data),table=new Timetable(routes,rc('timetable'))
+  const routes=dutyRoutes(routesFrom(data),data.turns),table=new DutyTable(routes,rc('timetable'),data.turns)
   const ground=new Ground(meta,data,section)
   const dirs=catalogue({network:rc('network'),routes,meta})
   const stops=dirs.flatMap(d=>d.stops)

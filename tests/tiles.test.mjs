@@ -63,3 +63,14 @@ test('stacked triangles select the nearest level and retain feature IDs',()=>{
   assert.throws(()=>new Levels({bridges:[],platforms:[],crossings:[crossing]}),/geometry/)
   assert.throws(()=>new Ground({cells:[null]},{bridges:[],platforms:[]}),/metadata/)
 })
+
+test('long roofs use full centimetre offsets without overflowing short coordinates',()=>{
+  const values=[-24938,283,-1390,38131,283,-1330,38131,1980,-1330]
+  const tri=Buffer.from(new Int32Array(values).buffer).toString('base64')
+  const tile=hydrate({...plain,buildings:[{...building,wide:true,tri}]})
+  assert.ok(tile.buildings[0].tri instanceof Int32Array)
+  assert.deepEqual([...tile.buildings[0].tri],values)
+  for(const wide of [1,'true',null]){
+    assert.throws(()=>hydrate({...plain,buildings:[{...building,wide,tri}]}))
+  }
+})

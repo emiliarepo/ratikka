@@ -1,10 +1,10 @@
 # RATIKKA
 
-Cross the bay from Koirasaaret to Pasila on **line 11**, drive **line 12** between Railway Square and Yliskylä, or take **line 13** from Nihti through Kalasatama to Pasila. All three run in both directions. Choose between the classic Valmet and the Artic on lines 11 and 13. Board a scheduled tram, change seats, explore the city on foot or fly above the tracks. This independent simulator shares a game and an offline city between a WebGL 2 browser and the Mac app. The atlas also shows services beyond the playable area.
+Follow **lines 2 and 3** through the centre in a classic Valmet, cross the bay from Koirasaaret to Pasila on **line 11**, drive **line 12** between Railway Square and Yliskylä, or take **line 13** from Nihti through Kalasatama to Pasila. All three run in both directions. Choose between the classic Valmet and the Artic on lines 11 and 13. Board a scheduled tram, change seats, explore the city on foot or fly above the tracks. This independent simulator shares a game and an offline city between a WebGL 2 browser and the Mac app. The atlas also shows services beyond the playable area.
 
 ## Play
 
-[Play the browser test edition](https://ratikka-helsinki.emialis.chatgpt.site/) · [Data, credits and licences](https://ratikka-helsinki.emialis.chatgpt.site/data.html) · [Verification](docs/web-edition.md)
+[Play in the browser](https://ratikka-helsinki.emialis.chatgpt.site/) · [Data, credits and licences](https://ratikka-helsinki.emialis.chatgpt.site/data.html) · [Verification](docs/web-edition.md)
 
 ## Play a prepared checkout
 

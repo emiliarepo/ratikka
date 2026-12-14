@@ -96,3 +96,11 @@ __pycache__/
 /web/valmet/panels.js
 /web/valmet/running.js
 /web/valmet/saloon.js
+/web/landmarks/tuomiokirkko/*.js
+/web/landmarks/eira/*.js
+/web/landmarks/south.js
+/web/landmarks/kallio/*.js
+/web/landmarks/olympia/*.js
+/web/landmarks/vanhahalli/*.js
+/web/landmarks/stocka/*.js
+/web/linjat3/index.js

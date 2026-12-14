@@ -370,7 +370,7 @@ class Player{
         s.lens.choose(g,'cab')
         tell(g.route.line+' · '+g.route.destination)
         this.save()
-      }else this.start({mode:g.mode,key:other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
+      }else this.start({mode:g.mode,key:s.table.turns[g.key]?.to??other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
     }
     this.hud.timer=0
   }

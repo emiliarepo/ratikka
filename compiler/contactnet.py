@@ -98,7 +98,7 @@ def exclusions(routes):
 
 def network(paths, clearance, legacy):
     routes = paths['routes']
-    tracks = {k:Track(routes[k]) for k in ('12-0','12-1','13-0','13-1','11-0','11-1') if k in routes}
+    tracks = {k:Track(routes[k]) for k in ('12-0','12-1','13-0','13-1','11-0','11-1','2-0','2-1','3-0','3-1') if k in routes}
     partition(tracks)
     rows = []
     bases = [p for r in legacy for p in r['bases']]

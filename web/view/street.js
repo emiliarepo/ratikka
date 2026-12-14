@@ -1,3 +1,4 @@
+import {kaarlenkatu} from '../linjat3/index.js'
 import {leonkatu,parkedBike} from '../leonkatu/index.js'
 import * as T from 'three'
 import {Batch,group,xyz,paint,porcelain,linePose} from './mesh.js'
@@ -112,6 +113,7 @@ export function streetScene(tile,level){
   }
   leonkatu(tile,level,root,props,paint)
   if(tile.crosswalks)crosswalks(tile,level,paint)
+  kaarlenkatu(tile,level,props)
   props.add(root,pore,'street furniture',level===0)
   lanterns.add(root,lamp,'lamp heads')
   paint.add(root,stripe,'crosswalks')

@@ -9,6 +9,7 @@ import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {file} from '../core/files.js'
 import {Session,stopPoint} from '../core/session.js'
+import {shortPlatforms} from '../core/stock.js'
 import {routesFrom,mod} from '../core/route.js'
 import {DutyTable,dutyRoutes} from '../core/duties.js'
 import {fitBridges} from '../bridges/index.js'
@@ -131,7 +132,7 @@ export async function makeStage(canvas,settings,progress){
       throw Error('Pick a pavement or a park closer to the tram line.')
     }
     if(gameMode!=='menu')game.start(options)
-    if(game.stock==='valmet')await loadValmet()
+    if(game.stock==='valmet'||(gameMode!=='menu'&&Object.values(routes).some(r=>shortPlatforms(r.line))))await loadValmet()
     lens.free=null
     lens.reset()
     fleet.setRoute(game.key,game.number,game.stock)

@@ -15,7 +15,7 @@ def footprint(b, i, k, height):
         return b['rings']
     # The closed LoD2 solids have downward-facing floors, including soffits
     # over passages. Select floors at walking height, never the roof outline.
-    tri = np.frombuffer(b64decode(b['tri']), '<i2').reshape(-1, 3, 3)
+    tri = np.frombuffer(b64decode(b['tri']), '<i4' if b.get('wide') else '<i2').reshape(-1, 3, 3)
     tri = tri * .01 + [i*T + T/2, 0, k*T + T/2]
     normals = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])
     floors = tri[normals[:, 1] < -1e-6]
@@ -62,6 +62,9 @@ def building_walls(blocks, city):
         overrides['b881427'] = outlines(tower_footprints())
         for ids in read(ROOT/'compiler/overrides/arcades.json').values():
             overrides.update((feature,[]) for feature in ids)
+    from .eira import HOSPITAL, hospital_base
+    if HOSPITAL in city.buildings.by_id:
+        overrides[HOSPITAL] = outlines(hospital_base(city.buildings.by_id[HOSPITAL].g))
     from .kaisa import add_walls
     result = compile_walls(blocks.by_tile, city.land.height, overrides)
     add_walls(result)

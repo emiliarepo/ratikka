@@ -1,6 +1,6 @@
 import type {Routes} from '../core/route.js'
 import type {Turns} from '../core/duties.js'
-import {supportsValmet,valmetNumber,type Stock} from '../core/stock.js'
+import {shortPlatforms,supportsValmet,valmetNumber,type Stock} from '../core/stock.js'
 import {icon} from './art.js'
 
 const labels:Record<Stock,string>={x54:'Artic X54',valmet:'Valmet MLNRV II'}
@@ -19,10 +19,12 @@ export class RollingStock {
   }
 
   current(key:string):Stock{
+    if(shortPlatforms(this.routes[key]?.line))return 'valmet'
     return this.allows(key)?this.preference:'x54'
   }
 
   select(key:string,stock:string){
+    if(shortPlatforms(this.routes[key]?.line))return
     if(stock==='x54'||(stock==='valmet'&&this.allows(key)))this.preference=stock
   }
 
@@ -49,6 +51,8 @@ export class RollingStock {
   picker(key:string){
     if(!this.allows(key))return ''
     const stock=this.current(key)
+    if(shortPlatforms(this.routes[key]?.line))
+      return '<div class="stock fixed-car">'+portrait(stock)+'<div><small>Rolling stock</small>'+labels[stock]+'</div></div>'
     return '<div class="fleet-choice" role="group" aria-label="Tram model">'+choices.map(kind=>
       `<button type="button" class="car-choice" data-do="vehicle" data-stock="${kind}" aria-pressed="${stock===kind}">
         ${portrait(kind)}<span>${labels[kind]}</span>${stock===kind?icon('check'):''}</button>`).join('')+'</div>'
