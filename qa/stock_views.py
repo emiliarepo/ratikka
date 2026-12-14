@@ -16,9 +16,7 @@ SHOTS = {
 }
 
 
-def main():
-    changes = json.loads(Path(sys.argv[1]).read_text())
-    out = OUT/'stock-foundations'
+def capture(changes,shots,out,expected):
     out.mkdir(exist_ok=True,parents=True)
     take = TAKE.replace('const p=ground.surface', 'await s.city.prepare({x,z,tx:0,tz:0}); const p=ground.surface')
     served = set()
@@ -42,13 +40,14 @@ def main():
         page.wait_for_function('window.__ratikkaSmoke',timeout=80000)
         assert page.evaluate('window.__ratikkaSmoke').startswith('PASS')
         print(hardware(page))
-        for name,shot in SHOTS.items():
+        for name,shot in shots.items():
             for hz in (15,60):
                 data = page.evaluate(take,[name,*shot,hz])
                 (out/f'{name}-{hz}.png').write_bytes(base64.b64decode(data.pop('pixels')))
                 print(name,data,flush=True)
-        assert {'b875459','b764897'} <= served
+        assert expected <= served
 
 
 if __name__=='__main__':
-    main()
+    capture(json.loads(Path(sys.argv[1]).read_text()),SHOTS,OUT/'stock-foundations',
+            {'b875459','b764897'})
