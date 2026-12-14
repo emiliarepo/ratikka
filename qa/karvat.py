@@ -15,8 +15,15 @@ with serve(ROOT/'web') as server, chromium() as browser:
     mode="async()=> (await import('/life/costumes.js')).costumesEnabled()"
     assert not p.evaluate(mode)
     p.keyboard.press('Shift+Y')
+    p.keyboard.type('furXrymode')
+    assert not p.evaluate(mode)
+    p.evaluate("()=>document.body.appendChild(document.createElement('input')).focus()")
+    p.keyboard.type('furrymode')
+    assert not p.evaluate(mode)
+    p.evaluate("()=>document.activeElement.remove()")
+    p.keyboard.type('furrymode')
     assert p.evaluate(mode)
-    p.keyboard.press('Shift+Y')
+    p.keyboard.type('furrymode')
     assert not p.evaluate(mode)
     p.evaluate("""async()=>{
       const a=window.ratikka,s=window.s=a.stage,g=window.g=a.game

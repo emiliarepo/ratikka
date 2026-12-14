@@ -60,6 +60,7 @@ __pycache__/
 /web/view/fleet.js
 /web/valmet/kahva.js
 /web/ui/rolling.js
+/web/ui/codes.js
 /web/haakon/index.js
 /web/niemi/index.js
 /web/opastin/index.js
