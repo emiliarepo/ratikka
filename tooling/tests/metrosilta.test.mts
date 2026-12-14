@@ -2,10 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Group,Raycaster,Vector3} from 'three'
+import {BufferAttribute,BufferGeometry,Group,Mesh,MeshLambertMaterial,Raycaster,Vector3,type Object3D} from 'three'
 import {createMetrosilta} from '../web/metrosilta/index.js'
 import {readMetro} from '../web/metrosilta/data.js'
 import {xyz} from '../web/view/mesh.js'
+import {record} from '../web/core/rc.js'
 
 test('older cities stay empty, malformed approaches cannot leave a partial bridge',()=>{
   const root=new Group()
@@ -22,18 +23,30 @@ test('older cities stay empty, malformed approaches cannot leave a partial bridg
 })
 
 const file=new URL('../web/city/paths.rc',import.meta.url)
-const city=existsSync(file)&&JSON.parse(gunzipSync(readFileSync(file)))
+const raw:unknown=existsSync(file)?JSON.parse(gunzipSync(readFileSync(file)).toString()):null
+const city=record(raw)?raw:undefined
+function meshData(o:Object3D){
+  assert.ok(o instanceof Mesh)
+  const geometry:unknown=o.geometry,material:unknown=o.material
+  assert.ok(geometry instanceof BufferGeometry&&material instanceof MeshLambertMaterial)
+  const cleanup:unknown=o.userData.dispose
+  assert.ok(typeof cleanup==='function')
+  return {geometry,material,cleanup}
+}
 test('both double tracks meet REDI and stay at 1.52 m on curves',{skip:!city?.pasila},()=>{
   const root=new Group()
+  assert.ok(city)
   const bridge=createMetrosilta(root,city.metrosilta)
+  assert.ok(bridge)
   assert.equal(root.children.length,4)
   const down=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.20)
   let triangles=0,bytes=0
   for(const mesh of root.children){
-    const g=mesh.geometry
+    const {geometry:g}=meshData(mesh)
+    assert.ok(g.index)
     triangles+=g.index.count/3
     for(const attr of [...Object.values(g.attributes),g.index]){
-      assert.ok(attr.array.every(Number.isFinite))
+      assert.ok(attr instanceof BufferAttribute&&attr.array.every(Number.isFinite))
       bytes+=attr.array.byteLength
     }
   }
@@ -58,16 +71,18 @@ test('both double tracks meet REDI and stay at 1.52 m on curves',{skip:!city?.pa
   bridge.update({x:5300,z:-1942})
   assert.ok(root.children.every(m=>!m.visible&&!m.castShadow))
   let released=0
-  root.children[0].material.addEventListener('dispose',()=>released++)
+  meshData(root.children[0]).material.addEventListener('dispose',()=>released++)
   for(const mesh of root.children){
-    mesh.geometry.addEventListener('dispose',()=>released++)
-    mesh.userData.dispose()
+    const {geometry,cleanup}=meshData(mesh)
+    geometry.addEventListener('dispose',()=>released++)
+    cleanup.call(mesh.userData)
   }
   assert.equal(released,5)
 })
 
 test('soffits, bearing caps and piers clear the mapped streets',{skip:!city?.pasila},()=>{
   const root=new Group()
+  assert.ok(city)
   createMetrosilta(root,city.metrosilta)
   const ray=new Raycaster(new Vector3(),new Vector3(0,1,0),0,12)
   // OSM chords cut by the 9 m core, with local upper bounds on packed ground.
