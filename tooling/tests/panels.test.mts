@@ -1,0 +1,126 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {Batch,paint} from '../web/view/mesh.js'
+import {batch} from '../web/tram/geometry.js'
+import {createValmet} from '../web/valmet/index.js'
+import {createKallio} from '../web/landmarks/kallio/index.js'
+
+function geometry(o:T.Object3D|undefined):T.BufferGeometry{
+  assert.ok(o instanceof T.Mesh && o.geometry instanceof T.BufferGeometry && o.geometry.index)
+  return o.geometry
+}
+
+// Evaluate coverage independently from the rectangle splitter. Points are
+// deliberately off the triangle diagonals and away from rectangle edges.
+function owners(g:T.BufferGeometry,x:number,y:number,z:number){
+  const {position:p,color,surfaceId}=g.attributes,idx=g.index
+  assert.ok(idx)
+  const point=new T.Vector3(x,y,z),tri=new T.Triangle(),owners=[]
+  for(let k=0;k<idx.count;k+=3){
+    const a=idx.getX(k)
+    tri.setFromAttributeAndIndices(p,a,idx.getX(k+1),idx.getX(k+2))
+    if(tri.closestPointToPoint(point,new T.Vector3()).distanceTo(point)<1e-8)
+      owners.push([new T.Color().fromBufferAttribute(color,a).getHex(),surfaceId?.getX(a)])
+  }
+  return owners
+}
+
+test('overlapping, touching and reversed panels keep the painted union and an open courtyard',()=>{
+  const b=new Batch('static')
+  const rects=[
+    [0,0,8,2,0xff0000],[0,2,2,8,0xff0000],[6,2,8,8,0xff0000],[2,6,6,8,0xff0000],
+    [1,1,7,2,0x0000ff],[3,0,6,2,0xffff00],[4,0,5,1,0x00ffff],[4,0,5,1,0x00ff00],
+  ]
+  for(const [l,t,r,d,c] of rects){
+    const z=c===0x00ff00?1+1e-9:1
+    b.quad([l,t,z],[r,t,z],[r,d,z],[l,d,z],c)
+  }
+  b.quad([1,1,1],[1,5,1],[2,5,1],[2,1,1],0x123456)
+  rects.push([1,1,2,5,0x123456])
+  const m=paint(),g=geometry(b.mesh(m,'ring')!)
+  assert.deepEqual(g.index?.array,b.mesh(m,'repeat')?.geometry.index?.array)
+  assert.deepEqual(g.attributes.position.array,b.mesh(m,'repeat')?.geometry.attributes.position.array)
+  for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+    const expected=rects.findLast(([l,t,r,d])=>i>=l&&i<r&&j>=t&&j<d)
+    assert.deepEqual(owners(g,i+.321,j+.239,1),expected?[[expected[4],undefined]]:[])
+  }
+})
+
+test('retain distinct planes, sloped quads, dynamic batches and special materials',()=>{
+  const b=new Batch('static')
+  for(const z of [1,1+2**-23])b.quad([0,0,z],[1,0,z],[1,1,z],[0,1,z],0)
+  for(let i=0;i<2;i++)b.quad([0,0,1],[1,0,1],[1,1,2],[0,1,2],0)
+  assert.equal(b.mesh(paint(),'untouched')?.geometry.index?.count,24)
+  const custom=paint()
+  custom.onBeforeCompile=()=>{}
+  for(const mode of [undefined,'static'] as const){
+    const m=new Batch(mode)
+    for(let i=0;i<2;i++)m.quad([0,0,1],[1,0,1],[1,1,1],[0,1,1],i)
+    for(const material of [custom,paint({transparent:true}),paint({map:new T.Texture()}),
+      paint({polygonOffset:true}),paint({depthWrite:false}),paint({side:T.FrontSide})])
+      assert.equal(m.mesh(material,'untouched')?.geometry.index?.count,12)
+    assert.equal(m.mesh(paint(),'plain')?.geometry.index?.count,mode?6:12)
+  }
+})
+
+test('dynamic boxes, livery, pitched solids and transparent finishes keep their layers',()=>{
+  for(const kind of ['dynamic','livery','pitch','glass']){
+    const root=new T.Group(),b=batch(root,{paint:paint({transparent:kind==='glass'})},kind!=='dynamic')
+    b.livery(kind==='livery')
+    for(let i=0;i<2;i++)b.box(i,0,1,0,2,2,2,'paint',kind==='pitch'?.5:0)
+    b.finish()
+    assert.equal(geometry(root.children[0]).index?.count,72)
+  }
+})
+
+test('box cutouts retain winding, interpolated shading and byte surface IDs on every axis',()=>{
+  const root=new T.Group(),b=batch(root,{paint:paint()},true)
+  b.surface(3)
+  b.box(0xffffff,0,.5,0,2,1,2)
+  b.surface(4)
+  b.box(0xff0000,.75,.5,0,.5,.5,.5)
+  b.box(0xff0000,0,.875,0,.5,.25,.5)
+  b.box(0xff0000,0,.5,.75,.5,.5,.5)
+  b.finish()
+  const g=geometry(root.children[0]),{position:p,normal,color,surfaceId}=g.attributes
+  assert.ok(surfaceId.array instanceof Uint8Array)
+  assert.equal(surfaceId.count,p.count)
+  assert.equal(color.count,p.count)
+  assert.deepEqual(owners(g,1,.43,.015).map(a=>a[1]),[4])
+  assert.deepEqual(owners(g,.02,1,.11),[[0xff0000,4]])
+  assert.deepEqual(owners(g,.02,.43,1).map(a=>a[1]),[4])
+  assert.deepEqual(owners(g,.81,1,.11),[[0xffffff,3]])
+  for(let i=0;i<p.count;i++){
+    if(surfaceId.getX(i)!==3)continue
+    assert.ok(Math.abs(color.getX(i)-(.46+.54*p.getY(i)))<1e-6)
+    assert.ok(new T.Vector3().fromBufferAttribute(p,i).sub(new T.Vector3(0,.5,0))
+      .dot(new T.Vector3().fromBufferAttribute(normal,i))>0)
+  }
+})
+
+test('Valmet section A has one housing top and keeps the uncovered desk',()=>{
+  const context=new Proxy({}, {get:(target,key)=>Reflect.get(target,key)??(()=>{})})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+  const car=createValmet()
+  try{
+    const g=geometry(car.sections[0].group.children.find(o=>o.name==='paint'&&!o.userData.door))
+    for(const x of [-.607,-.566,-.371])
+      assert.deepEqual(owners(g,x,Math.fround(1.63),-4.411),[[0x35443e,3]])
+    assert.deepEqual(owners(g,-.656,Math.fround(1.63),-4.411),[[0x293535,3]])
+  }finally{car.dispose();Reflect.deleteProperty(globalThis,'document')}
+})
+
+test('Kallio stonework retains its indexed coverage across independent builds',()=>{
+  const first=createKallio(),second=createKallio()
+  try{
+    const a=geometry(first.group.children[0]),b=geometry(second.group.children[0])
+    // Partially intersecting granite blocks in the east wing.
+    assert.deepEqual(owners(a,16.3,29.67,Math.fround(-34.03)),[[0xb6aca0,undefined]])
+    assert.deepEqual(owners(a,16.3,28.91,Math.fround(-34.03)),[[0xb4a79a,undefined]])
+    assert.deepEqual(a.index?.array,b.index?.array)
+    assert.deepEqual(a.attributes.position.array,b.attributes.position.array)
+    assert.ok(a.index?.array.every(i=>i<a.attributes.position.count))
+    assert.ok(a.attributes.normal.array.every(Number.isFinite))
+  }finally{first.dispose();second.dispose()}
+})

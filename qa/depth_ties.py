@@ -17,9 +17,12 @@ CABS = {
     'valmet-lever': [-.025, .01],
     'valmet-left': [-.15, .12],
     'x54': [0, 0],
+    'artic': [0, 0],
+    'sparakoff': [0, 0],
 }
 CITY = {
     **VIEWS,
+    'kallio': ([186, 44, -1528], [189, 47, -1594], 54),
     'koirasaarentie-west': ([3827.19, 6.64, 77.46], [3844.14, 6, 59.86], 64),
     'koirasaarentie-east': ([3859.17, 7.08, 78.50], [3844.14, 6, 59.86], 60),
 }
@@ -52,7 +55,8 @@ PROBE = """async ([name, view, look]) => {
     } else {
       const {cameraInCar} = await import('./view/fleet.js')
       car = name.startsWith('valmet') ? (await import('./valmet/index.js')).createValmet()
-                              : (await import('./tram/index.js')).createTram()
+          : name === 'sparakoff' ? (await import('./sparakoff/index.js')).createTram()
+          : (await import('./tram/index.js')).createTram({variant:name === 'artic' ? 'Artic' : 'X54'})
       scene.add(car.group, new T.HemisphereLight(0xffffff,0xdddddd,2.4))
       car.group.updateMatrixWorld(true)
       cameraInCar(eye,car,'cab',{pitch:look[0],yaw:look[1]})
