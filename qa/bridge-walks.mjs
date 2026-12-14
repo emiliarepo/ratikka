@@ -40,10 +40,20 @@ export function landingWalk(ground,start,end,expectedDeck){
   return {...observed,status:'connected'}
 }
 
-export async function audit(web){
+// Keep the centre trace and mirror samples across the usable width. Never
+// push a player's centre into a parapet just to inspect the full strip.
+export function lateralSamples(left,right,radius){
+  const centre=(left+right)/2
+  const usable=(right-left)/2-radius-.03
+  if(usable<=0)return [centre]
+  const n=Math.ceil(usable/.65)
+  return Array.from({length:2*n+1},(_,i)=>centre+usable*(i-n)/n)
+}
+
+export async function audit(web,{width=false}={}){
   const load=name=>import(pathToFileURL(resolve(web,name)))
-  const [{Ground,hydrate},{fitBridges},{frame},{length,profile,section}]=await Promise.all([
-    load('core/spatial.js'),load('bridges/fit.js'),load('bridges/frame.js'),load('bridges/profile.js')
+  const [{Ground,hydrate},{fitBridges},{frame},{length,profile,section},{radius}]=await Promise.all([
+    load('core/spatial.js'),load('bridges/fit.js'),load('bridges/frame.js'),load('bridges/profile.js'),load('core/walls.js')
   ])
   const packed=name=>JSON.parse(gunzipSync(readFileSync(resolve(web,'city',name+'.rc'))))
   const meta=JSON.parse(readFileSync(resolve(web,'city/city.json')))
@@ -62,25 +72,34 @@ export async function audit(web){
     const inner=frame(bridge,s),edge=frame(bridge,end?len:0)
     for(const lane of profile(bridge,s).strips){
       if(lane.kind!=='walk'&&lane.kind!=='cycle')continue
-      const lateral=(lane.a+lane.b)/2
-      const [x,y,z]=inner(lateral,section(bridge,s,lateral).y)
-      const [a,,b]=edge(lateral)
-      const dx=a-x,dz=b-z,d=Math.hypot(dx,dz)
-      if(!d)throw new Error('Degenerate bridge landing '+bridge.way)
-      const start={x,y,z},finish=at(2.5,distance,a,y,b,dx/d,dz/d)
-      for(let f=0;f<=1;f+=.05){
-        const X=x+(finish.x-x)*f,Z=z+(finish.z-z)*f
-        for(const ox of [-.6,0,.6])for(const oz of [-.6,0,.6])ensure(X+ox,Z+oz)
+      const centre=(lane.a+lane.b)/2
+      const offsets=width?lateralSamples(lane.a,lane.b,radius):[centre]
+      for(const lateral of offsets){
+        const deck=section(bridge,s,lateral)
+        const [x,y,z]=inner(lateral,deck.y)
+        const [a,,b]=edge(lateral)
+        const dx=a-x,dz=b-z,d=Math.hypot(dx,dz)
+        if(!d)throw new Error('Degenerate bridge landing '+bridge.way)
+        const start={x,y,z},finish=at(2.5,distance,a,y,b,dx/d,dz/d)
+        for(let f=0;f<=1;f+=.05){
+          const X=x+(finish.x-x)*f,Z=z+(finish.z-z)*f
+          for(const ox of [-.6,0,.6])for(const oz of [-.6,0,.6])ensure(X+ox,Z+oz)
+        }
+        ensure(finish.x,finish.z)
+        const result=landingWalk(ground,start,finish,bridge)
+        if(result.status==='deck-not-walkable'&&deck.blocked&&ground.surface(x,z,y).object===bridge){
+          // The source bridge profile marks parapet, pier or bench setback.
+          result.status='profile-exclusion'
+        }
+        results.push({bridge:bridge.name,way:bridge.way,end,lane:lane.kind,centre,lateral,start,finish,...result})
       }
-      ensure(finish.x,finish.z)
-      const result=landingWalk(ground,start,finish,bridge)
-      results.push({bridge:bridge.name,way:bridge.way,end,lane:lane.kind,lateral,start,finish,...result})
     }
   }
   return results
 }
 
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
-  const results=await audit(process.argv[2]??'web')
+  const args=process.argv.slice(2)
+  const results=await audit(args.find(x=>!x.startsWith('--'))??'web',{width:args.includes('--width')})
   console.log(JSON.stringify({results},null,2))
 }

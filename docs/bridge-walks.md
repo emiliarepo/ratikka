@@ -18,3 +18,20 @@ a bicycle rehearsal, or coverage of independently modelled Pasila/crossing
 approaches. It does not assert that a clear walk physically matches every
 surface seen in a moving cab. Compare suspicious cases with the rendered deck
 in both directions before changing surface ownership or height.
+
+## Wider landing sampling
+
+Add `--width` to sample parallel tracks at most 0.65 m apart across the
+strip, while retaining the centreline and leaving a player's radius plus
+3 cm at either edge. A `profile-exclusion` is a start point that the fitted
+bridge profile itself marks blocked (for example a parapet/bench setback).
+It is distinct from a new obstruction or a step found during traversal.
+The report still covers only short fitted-bridge joins, not independent
+crossing meshes or an entire bridge from one end to the other.
+
+A width replay of the public packed reference produced 202 traces. Of these,
+160 connected to paved ground, 28 made a walkable hard-material transition,
+six remained walkable but ended on meadow/ground at Gunillankallio, and eight
+hit existing profile setbacks at Pitkäsilta, Palosaari or Kruunuvuorensilta.
+No hard movement failure was identified in the other anchors. Verify the
+meadow/ground traces against both approach views before changing materials.

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {landingWalk} from '../qa/bridge-walks.mjs'
+import {landingWalk,lateralSamples} from '../qa/bridge-walks.mjs'
 
 const surveyedDeck={}
 const start={x:-1,y:5,z:0},end={x:2.5,y:5,z:0}
@@ -42,4 +42,20 @@ test('height break, missing ground and a separate stacked surface remain distinc
 test('a traversable verge is a material lead, not a physical break',()=>{
   assert.equal(landingWalk(fixture({kind:'grass'}),start,end,surveyedDeck).status,'unmatched-material')
   assert.equal(landingWalk(fixture({kind:'curb'}),start,end,surveyedDeck).status,'hard-material-transition')
+})
+
+test('width probes expose a landing obstruction missed by the centre trace',()=>{
+  const base=fixture()
+  const ground={
+    surface(x,z,y){return {...base.surface(x,z,y),blocked:x>0&&z>.65}},
+    move(p,dx,dz){return !(p.x+dx>0&&p.z+dz>.65)&&base.move(p,dx,dz)}
+  }
+  const stat=z=>landingWalk(ground,{...start,z},{...end,z},surveyedDeck).status
+  const offsets=lateralSamples(-1.5,1.5,.32)
+  assert.ok(offsets.every(z=>Math.abs(z)<=1.15))
+  assert.ok(offsets.slice(1).every((z,i)=>z-offsets[i]<=.65))
+  assert.equal(stat(0),'connected')
+  assert.equal(stat(offsets.at(-1)),'blocked')
+  assert.ok(offsets.includes(0))
+  assert.deepEqual(lateralSamples(-.2,.2,.32),[0])
 })
