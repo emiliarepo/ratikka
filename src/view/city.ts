@@ -17,7 +17,7 @@ import {createTori} from '../landmarks/tori/index.js'
 import {createYliopisto} from '../landmarks/yliopisto/index.js'
 import * as T from 'three'
 import {createTerminus} from '../landmarks/terminus.js'
-import {SIZE,Ground,cellDistance,cellKey,localSurface} from '../core/spatial.js'
+import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../core/spatial.js'
 import {TileReader} from '../core/files.js'
 import {terrainKit} from './terrain.js'
 import {replacements} from '../landmarks/replacements.js'
@@ -29,7 +29,40 @@ import {createSkyline} from '../landmarks/skyline/index.js'
 import {createFlora} from '../flora/index.js'
 import {createYmpyra} from '../landmarks/ympyra/index.js'
 import {createZoo} from '../landmarks/zoo/index.js'
-export function layer(scene,name){
+import type {Sky,Season,Weather} from './weather.js'
+import type {Pose} from '../core/route.js'
+
+type Quality=0|1|2
+type TerrainKit=ReturnType<typeof terrainKit>
+type Horizon=Parameters<typeof terrainKit>[1] & Parameters<typeof makeHorizon>[0]
+type Meta=GroundMeta & Parameters<typeof terrainKit>[0]
+type CityCrossing=Crossing & NonNullable<Parameters<typeof addKanava>[1]['crossings']>[number]
+type Paths={
+  crossings:CityCrossing[]
+  bridges:Parameters<typeof createBridges>[0]
+  piers?:unknown
+  pasila?:{rows?:Parameters<typeof createTripla>[0]}
+  kaisa?:Parameters<typeof kaisaMesh>[0]
+  yard?:Parameters<typeof createTerminus>[0]
+  vanhahalli?:unknown
+  metrosilta?:unknown
+}
+type Selection={key:string; distance:number; level:Quality; score:number}
+type Position=Pick<Pose,'x'|'z'>
+type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
+type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
+type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number}
+type Active={
+  tile:Tile
+  level:Quality
+  field:ReturnType<TerrainKit['create']>
+  house:ReturnType<ReturnType<typeof buildingKit>['build']>
+  trees:ReturnType<ReturnType<typeof createFlora>['makeTile']>[]
+  props:T.Object3D|null|undefined
+}
+const keys=['terrain','buildings','landmarks','trees','bridges','objects'] as const
+
+export function layer(scene:T.Object3D,name:string){
   const g=new T.Group()
   g.name=name
   scene.add(g)
@@ -41,17 +74,65 @@ const LODS=[
   {radius:485,coarse:2100,high:91,mid:232},
   {radius:636,coarse:3160,high:134,mid:318}
 ]
-function remove(obj){
+function remove(obj:T.Object3D|null|undefined){
   if(!obj)return
   obj.removeFromParent()
-  obj.userData.dispose?.()
+  const dispose:unknown=obj.userData.dispose
+  if(typeof dispose==='function')dispose.call(obj.userData)
 }
-const pause=()=>new Promise(resolve=>setTimeout(resolve,0))
+const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0))
 
 // Each generation takes a snapshot of the desired tile set. Old worker replies
 // are retained only if their key is still wanted after fast travel.
 export class CityView {
-  constructor(scene,meta,paths,horizon,weather,quality=1,mobile=false){
+  scene:T.Scene
+  meta:Meta
+  paths:Paths
+  ground:Ground
+  terrain:TerrainKit
+  buildings:ReturnType<typeof buildingKit>
+  flora:ReturnType<typeof createFlora>
+  horizon:ReturnType<typeof makeHorizon>
+  bridges:ReturnType<typeof createBridges>
+  crossings:ReturnType<typeof otherBridges>
+  skyline:ReturnType<typeof createSkyline>
+  ring:ReturnType<typeof createYmpyra>
+  halli:ReturnType<typeof createHalli>
+  university:ReturnType<typeof campus>
+  square:[ReturnType<typeof createAteneum>,ReturnType<typeof createTori>]
+  terminus:ReturnType<typeof createTerminus>
+  layers:Record<Layer,T.Group>
+  south:ReturnType<typeof createSouth>
+  pasila?:ReturnType<typeof createPasilansilta>
+  rata?:ReturnType<typeof createRata>
+  redi?:ReturnType<typeof createRedi>
+  tripla?:ReturnType<typeof createTripla>
+  metrosilta?:ReturnType<typeof createMetrosilta>
+  junatie?:ReturnType<typeof createJunatie>
+  piers?:ReturnType<typeof createPiers>
+  zoo?:ReturnType<typeof createZoo>
+  mobile=false
+  quality:Quality
+  reader:TileReader
+  active:Map<string,Active>
+  pending:Map<string,Promise<void>>
+  loaded:Map<string,Tile>
+  desired:Map<string,Selection>
+  failed:Set<string>
+  suppressed:Set<string>
+  raw:Map<string,unknown>
+  origin:Position
+  changed:number
+  generation:number
+  budget:{tiles:number; texture:number; peak:number}
+  zoom:number
+  force:boolean
+  stepCount:number
+  renderQueue:Selection[]
+  loadQueue:Selection[]=[]
+  customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
+
+  constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,weather:Sky,quality:Quality=1,mobile=false){
     this.scene=scene
     this.meta=meta
     if(paths.piers){
@@ -80,8 +161,8 @@ export class CityView {
     this.square=[createAteneum(),createTori()]
     this.terminus=createTerminus(paths.yard,quality,mobile)
     this.ground.terminus=this.terminus
-    this.layers={}
-    for(const key of ['terrain','buildings','landmarks','trees','bridges','objects'])this.layers[key]=layer(scene,key)
+    const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
+    this.layers={terrain,buildings,landmarks,trees,bridges,objects}
     this.layers.terrain.add(this.terrain.distant)
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
@@ -89,8 +170,11 @@ export class CityView {
     this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     if(paths.pasila){
-      this.pasila=this.ground.pasila=createPasilansilta(paths,weather)
-      this.rata=this.ground.rata=createRata(paths,mobile)
+      this.pasila=createPasilansilta(paths,weather)
+      if(!this.pasila)throw Error('Missing compiled Pasila deck')
+      this.ground.pasila=this.pasila
+      this.rata=createRata(paths,mobile)
+      this.ground.rata=this.rata??undefined
       this.redi=this.ground.redi=createRedi()
       this.tripla=this.ground.tripla=createTripla(paths.pasila.rows)
       this.layers.bridges.add(this.pasila.group)
@@ -109,7 +193,7 @@ export class CityView {
     if(mobile){
       for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,
         this.ring.group,this.halli.group,...this.square.map(s=>s.group)]){
-        group?.traverse(obj=>{if(obj.isMesh)packSurface(obj.geometry)})
+        group?.traverse((obj:T.Object3D)=>{if(obj instanceof T.Mesh)packSurface(obj.geometry)})
       }
     }
     this.mobile=false
@@ -134,18 +218,18 @@ export class CityView {
     this.customTile=null
   }
 
-  setMobile(enabled){
+  setMobile(enabled:boolean){
     if(enabled===this.mobile)return
     this.mobile=enabled
     // Draw the cutout cards after the cab, façades and nearby ground.
-    this.layers.trees.traverse(obj=>{if(obj.isMesh)obj.renderOrder=enabled?2:0})
+    this.layers.trees.traverse(obj=>{if(obj instanceof T.Mesh)obj.renderOrder=enabled?2:0})
   }
 
-  select(x,z,tx=0,tz=0){
+  select(x:number,z:number,tx=0,tz=0){
     this.origin={x,z}
     this.generation++
     const {radius,high,mid}=LODS[this.quality]
-    const wanted=[]
+    const wanted:Selection[]=[]
     const ahead=93
     const ix=Math.floor(x/SIZE),kz=Math.floor(z/SIZE),n=Math.ceil((radius+ahead)/SIZE)+1
     for(let i=ix-n;i<=ix+n;i++)for(let k=kz-n;k<=kz+n;k++){
@@ -164,7 +248,7 @@ export class CityView {
     this.desired=new Map(wanted.map(r=>[r.key,r]))
     for(const [key,row] of this.active)if(!this.desired.has(key))this.evict(key,row)
     for(const [key] of this.loaded)if(!this.desired.has(key))this.loaded.delete(key)
-    this.renderQueue=wanted.filter(r=>!this.active.has(r.key)||this.active.get(r.key).level!==r.level)
+    this.renderQueue=wanted.filter(r=>this.active.get(r.key)?.level!==r.level)
     this.loadQueue=wanted.filter(r=>!this.active.has(r.key)&&!this.loaded.has(r.key)&&!this.pending.has(r.key)&&!this.failed.has(r.key))
     this.pump()
     this.horizon.update(x,z,this.active,LODS[this.quality].coarse,this.mobile)
@@ -172,7 +256,9 @@ export class CityView {
   }
   pump(){
     while(this.pending.size<6&&this.loadQueue.length){
-      const {key}=this.loadQueue.shift()
+      const next=this.loadQueue.shift()
+      if(!next)break
+      const {key}=next
       const task=this.reader.read(key).then(tile=>{
         if(this.desired.has(key))this.loaded.set(key,tile)
       }).catch(e=>{this.failed.add(key);console.error(key,e)}).finally(()=>{
@@ -182,14 +268,14 @@ export class CityView {
       this.pending.set(key,task)
     }
   }
-  evict(key,row){
+  evict(key:string,row:Active){
     for(const obj of [row.house,row.field,row.props,...row.trees])remove(obj)
     this.terrain.mark(row.tile,false)
     this.ground.tiles.delete(key)
     this.active.delete(key)
     this.changed++
   }
-  make(tile,level){
+  make(tile:Tile,level:Quality){
     const row=this.active.get(tile.key)
     const retained=this.mobile?row?.field.material:undefined
     const field=this.terrain.create(tile,level,this.mobile,retained)
@@ -216,9 +302,9 @@ export class CityView {
     this.horizon.hide(tile.key)
     this.budget.tiles++
   }
-  grow(tile,level){
+  grow(tile:Tile,level:Quality){
     const {x,z}=this.origin
-    const sets=[[],[],[]]
+    const sets:[Tile['plants'],Tile['plants'],Tile['plants']]=[[],[],[]]
     const radius=LODS[this.quality].high
     for(const item of tile.plants){
       const small=item[3]<2.2
@@ -253,14 +339,14 @@ export class CityView {
   ensureZoo(){
     if(this.zoo||Math.hypot(this.origin.x-2043,this.origin.z+772)>650)return
     if(!this.ground.tiles.has(cellKey(2043,-772)))return
-    const ground=(x,z)=>{
+    const ground=(x:number,z:number)=>{
       const tile=this.ground.tiles.get(cellKey(x,z))
       return tile?localSurface(tile,x,z).y:4.88
     }
     this.zoo=createZoo({ground})
     this.layers.landmarks.add(this.zoo.group)
   }
-  async prepare(p,progress=()=>{},all=false){
+  async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false){
     this.select(p.x,p.z,p.tx,p.tz)
     this.terminus.prepare(p)
     this.university.prepare(p)
@@ -276,7 +362,7 @@ export class CityView {
     }
     if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
   }
-  update(camera,forward,ctx){
+  update(camera:T.Camera,forward:T.Vector3,ctx:Frame){
     const p=camera.position
     if(this.force||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
       this.select(p.x,p.z,forward.x,forward.z)
@@ -312,9 +398,11 @@ export class CityView {
       this.pasila.group.visible=distance<1620**2
       if(this.pasila.group.visible)this.pasila.update(ctx.night)
       this.rata?.update(ctx,p)
-      this.tripla.group.visible=distance<3900**2
-      if(this.tripla.group.visible)this.tripla.update(ctx.night)
-      this.redi.update(ctx,camera)
+      if(this.tripla){
+        this.tripla.group.visible=distance<3900**2
+        if(this.tripla.group.visible)this.tripla.update(ctx.night)
+      }
+      this.redi?.update(ctx,camera)
     }
     this.horizon.syncModels(this)
     this.stepCount++
