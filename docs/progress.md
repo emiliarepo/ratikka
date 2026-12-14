@@ -128,3 +128,7 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 - Added [Oodi, Musiikkitalo, the Opera, Kallio Library and Paavalinkirkko](civic.md). The last two give lines 3, 6, 8 and 9 distinctive buildings outside the central square. Updated the [future list](landmarks.md).
 - Verified 16 WebGL views and both geometry tiers. Checked the altered collision outlines against eight packed tiles and drove both directions of line 12 at 8×. Some views still pass behind trees or window posts.
 - Next requests are a shared correction for rooftop structures, especially Mikonkatu, and better street and cycleway continuity on the new lines.
+
+## 14 December · Ordinary roofs
+
+- The five civic landmarks reached main in PR #51. [Mikonkatu](roof.md) now has a shared upper-wall classification and standing-seam finish. Verified 24 matched views, 19 focused tests and both directions of line 12 at 8×. Some angular survey ridges remain.

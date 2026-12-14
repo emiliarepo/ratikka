@@ -4,6 +4,7 @@ import {alignSashes,sashFlag} from '../kivitalo/survey.js'
 import * as T from 'three'
 import {clamp} from '../core/route.js'
 import {distantCity} from './distant.js'
+import {roofFinish,sheet,setback} from './roof.js'
 import {windowLight} from './windows.js'
 
 const palette={
@@ -251,10 +252,18 @@ const finish=`
   }else{
     vec2 uvRoof=vSurface.xz;
     float fade=1.-smoothstep(75.,255.,length(cameraPosition-vSurface));
-    fade*=1.-smoothstep(.015,.14,fwidth(uvRoof.x*.91+uvRoof.y*.22));
-    float courses=abs(fract((uvRoof.x*.91+uvRoof.y*.22)*1.83)-.5);
-    float rivet=1.-smoothstep(.002,.035,courses);
-    diffuseColor.rgb*=mix(.90,1.08,noise(uvRoof*.62))*(1.-.17*rivet*fade);
+    float pitch=max(fwidth(vField.x),.005);
+    float seam=abs(fract(vField.x)-.5);
+    float rib=line(seam,.028,pitch*.55)*(1.-smoothstep(.08,.56,pitch));
+    float wear=noise(uvRoof*.62+vSurface.y*.11);
+    diffuseColor.rgb*=mix(.90,1.08,wear)*(1.-.24*rib*fade*vField.w);
+    if(vType.x< -1.5){
+      // Small elevated casings have a folded cap and a shadow at the foot.
+      float base=smoothstep(.0,.32,vField.y);
+      float cap=1.-smoothstep(.08,.16,vField.z);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.183,.19,.19),.38)
+                       *(.67+.33*base+.18*cap);
+    }
     float cover=smoothstep(.47,.78,vRealNormal.y)*snow;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.744,.81,.865),cover*.91);
   }
@@ -263,7 +272,7 @@ const finish=`
 
 function material(weather){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'helsinki-facade-2'
+  mat.customProgramCacheKey=()=> 'helsinki-facade-3'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,weather.u)
     shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -312,9 +321,10 @@ function fillBuilding(b,cx,cz,dst,slot,rows){
       const key=theta*100000+Math.round((a[q]*horizontal+a[q+2]*vertical)/58)
       plane=planes.get(key)
       if(!plane){
-        plane={x:a[q]*.01,z:a[q+2]*.01,dx:vertical,dz:-horizontal,lo:1e8,hi:-1e8,bottom:1e8,top:-1e8}
+        plane={x:a[q]*.01,z:a[q+2]*.01,dx:vertical,dz:-horizontal,lo:1e8,hi:-1e8,bottom:1e8,top:-1e8,area:0,finish:0}
         planes.set(key,plane)
       }
+      plane.area+=l*.00005 // cross product in square centimetres, twice the face area
       for(let j=0;j<9;j+=3){
         const u=(a[q+j]*plane.dx+a[q+j+2]*plane.dz)*.01
         const y=a[q+j+1]*.01
@@ -328,7 +338,9 @@ function fillBuilding(b,cx,cz,dst,slot,rows){
   let highest=base+estimated,longest=0
   for(const p of planes.values()){
     const width=p.hi-p.lo
-    if(width>longest&&p.top>base+estimated*.63){longest=width;highest=p.top}
+    p.finish=b.mesh?roofFinish(p,base,height,stories):0
+    if(p.finish<0)continue
+    if(p.finish!==setback&&width>longest&&p.top>base+estimated*.63){longest=width;highest=p.top}
     p.spans=width<1.36?0:Math.max(1,Math.round(width/bay))
     p.occupied=occupiedBays(p,rows,cx,cz)
   }
@@ -336,8 +348,15 @@ function fillBuilding(b,cx,cz,dst,slot,rows){
   const levels=clamp(Math.round((highest-base)/storeys),1,60)
   const storey=clamp((highest-base)/levels,2.64,5.25)
   for(const f of faces){
-    const {q,nx,ny,nz,plane:p}=f
+    const {q,nx,ny,nz,plane}=f
+    const p=plane?.finish<0?undefined:plane
     color.setHex(p?facade:cap)
+    const finish=plane?.finish||sheet
+    // Fold from eave to ridge. Quantise the run across the slope to keep
+    // near-coplanar centimetre survey triangles on the same seam grid.
+    const ribbed=!p&&Math.abs(ny)<.993
+    const angle=ribbed?Math.round(Math.atan2(nx,nz)*32)/32:0
+    const acrossX=ribbed?Math.cos(angle):0,acrossZ=ribbed?-Math.sin(angle):0
     const ambient=ny<-.32?.45:1
     for(let j=0;j<9;j+=3){
       const v=q+j,x=a[v]*.01,y=a[v+1]*.01,z=a[v+2]*.01
@@ -348,12 +367,19 @@ function fillBuilding(b,cx,cz,dst,slot,rows){
       if(p){
         const width=Math.max(.001,p.hi-p.lo)
         dst.field[it]=p.spans*((x*p.dx+z*p.dz)-p.lo)/width
-        dst.field[it+1]=(y-base)/storey
+        // Fit one full course to a rectangular recessed attic. Keep the
+        // main elevation's shop and apartment rows on their original datum.
+        dst.field[it+1]=p.finish===setback?levels-1+(y-p.bottom)/(p.top-p.bottom):(y-base)/storey
         dst.field[it+2]=levels
         dst.field[it+3]=p.spans
         dst.type[it+3]=sash*(width/(p.spans||1)<2.06?-1:1)
+      }else{
+        dst.field[it]=(x*acrossX+z*acrossZ)*1.83
+        dst.field[it+1]=plane?y-plane.bottom:0
+        dst.field[it+2]=plane?plane.top-y:0
+        dst.field[it+3]=ribbed?1:0
       }
-      dst.type[it]=p?typ:-1
+      dst.type[it]=p?typ:finish
       dst.type[it+1]=random;dst.type[it+2]=b.ratu===66515?-2:(brick?1:0)+2*(p?.occupied||0)
       slot++
     }

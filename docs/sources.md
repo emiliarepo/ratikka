@@ -30,3 +30,5 @@ The photos used to evaluate style, the handoff archive and the reference simulat
 ## Five city landmarks
 
 The [civic model inventory](civic.md) lists the Helsinki survey records, OSM identifiers, photographic references and estimates for Oodi, Musiikkitalo, the National Opera, Kallio Library and Paavalinkirkko. These use the existing Kaari inputs. No photographs, external meshes or new textures are distributed.
+
+[Upper storeys and standing seams](roof.md) derive from each packed Helsinki building and the existing colours. No new downloads or geometry sources.
