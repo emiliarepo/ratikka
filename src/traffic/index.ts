@@ -6,7 +6,9 @@ interface Axis extends Planar {y:number;tx:number;tz:number}
 interface Box extends Axis {h:number;w:number}
 interface RoadSample extends Box {v:number}
 interface Tram extends Axis {speed?:number;key?:string;s?:number;flip?:boolean}
-type TimedTram=Tram & {key:string;s:number}
+// A Session sends route chainage; camera/title callers can use a placed body.
+type TimedTram=Pick<Tram,'speed'|'flip'> & {key:string;s:number}
+type TramInput=Tram|TimedTram
 interface VisibleRoadUser extends Planar {
   id:number;y:number;yaw:number;speed:number;braking?:boolean;d:number
 }
@@ -14,11 +16,11 @@ type RoadUser=VisibleRoadUser & (
   {kind:'cycle';pose:'cycle';type?:undefined} |
   {kind:'car'|'bus';type:'car'|'bus';pose?:undefined}
 )
-interface TrafficFrame {dt:number;focus:Planar;trams?:readonly Tram[];limit?:number}
+interface TrafficFrame {dt:number;focus:Planar;trams?:readonly TramInput[];limit?:number}
 interface RoadTraffic {
   begin():void
   room(train:{key:string;s:number;speed?:number;flip?:boolean},dir?:number):number
-  advance(dt:number,trams:readonly Tram[],focus?:Planar|null):void
+  advance(dt:number,trams:readonly TramInput[],focus?:Planar|null):void
   update(frame:TrafficFrame):RoadUser[]
 }
 type Kind='car'|'bus'|'cycle'
@@ -42,7 +44,7 @@ type Grid<T>=Map<number,T[]>
 type Contact=(p:Box,margin:number)=>boolean
 type Reservation=(p:Box)=>Contact|undefined
 type Clearance=ReturnType<typeof createClearance<Actor,Routes[string]>>
-const timed=(t:Tram):t is TimedTram=>!!t.key&&Number.isFinite(t.s)
+const timed=(t:TramInput):t is TimedTram=>!!t.key&&Number.isFinite(t.s)
 function add<T>(grid:Grid<T>,key:number,value:T){
   const row=grid.get(key)
   if(row)row.push(value)
@@ -438,7 +440,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes):Road
     }
     return here.sort((a,b)=>a.id-b.id)
   }
-  function advance(dt:number,trams:readonly Tram[],focus?:Planar|null){
+  function advance(dt:number,trams:readonly TramInput[],focus?:Planar|null){
     if(!Number.isFinite(dt)||dt<0)throw RangeError('Expected finite nonnegative traffic dt')
     elapsed+=dt
     const jumped=focus&&centre&&(centre.x-focus.x)**2+(centre.z-focus.z)**2>85**2
