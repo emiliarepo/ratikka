@@ -2,19 +2,19 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Vector3} from 'three'
+import {Mesh,CircleGeometry,Vector3} from 'three'
 import {createSignals} from '../web/opastin/index.js'
-import {Priority,request} from '../web/opastin/priority.js'
+import {Priority,request,validData,type Snapshot} from '../web/opastin/priority.js'
 import {routesFrom} from '../web/core/route.js'
 
 const head={id:'west',x:0,y:0,z:0,yaw:0}
-const movement={key:'12-0',entry:300,exit:340,head:head.id,axis:[[0,0],[1,0]]}
+const movement:Parameters<typeof request>[0][number]={key:'12-0',entry:300,exit:340,head:head.id,axis:[[0,0],[1,0]]}
 const moves=[movement,{...movement,key:'11-1'},{...movement,key:'12-1',head:'east'},
   {...movement,key:'11-0',head:null}]
 const train={s:275,direction:1,speed:5}
-const game={key:'12-0',mode:'drive',train,traffic:[]}
+const game:Snapshot={key:'12-0',mode:'drive',train,traffic:[]}
 const npc={...train,key:'12-0',uid:'run'}
-const walk={mode:'walk',traffic:[npc]}
+const walk:Snapshot={mode:'walk',key:'12-0',train:null,traffic:[npc]}
 const crossing={kind:'car',x:0,z:9,yaw:0,speed:6}
 
 test('drive, ride, NPC and full rear clearance on every arm',()=>{
@@ -22,7 +22,7 @@ test('drive, ride, NPC and full rear clearance on every arm',()=>{
     for(const mode of ['drive','ride']){
       assert.equal(request(moves,{...game,key:m.key,mode})?.move,m)
     }
-    const active=car=>request(moves,{...walk,traffic:[{...npc,key:m.key,...car}]})
+    const active=(car:Partial<Snapshot['traffic'][number]>)=>request(moves,{...walk,traffic:[{...npc,key:m.key,...car}]})
     assert.equal(active({s:178})?.move,m)
     assert.equal(active({s:357})?.move,m)
     for(const car of [{direction:-1},{parked:true},{s:177.99},{s:357.01},{s:200,speed:0}]){
@@ -75,8 +75,9 @@ test('one shell and lamp per head, culling, invalid input and disposal',()=>{
   assert.throws(()=>createSignals({...data,heads:[{...head,x:NaN}]}))
   const kit=createSignals(data)
   const [body]=kit.group.children,[disc]=body.children
+  assert.ok(disc instanceof Mesh&&disc.geometry instanceof CircleGeometry)
   assert.equal(disc.geometry.parameters.radius,.105)
-  for(const [clock,name] of [[0,'stop'],[1,'go'],[2,'caution']]){
+  for(const [clock,name] of [[0,'stop'],[1,'go'],[2,'caution']] as const){
     kit.update({clock,night:.4},new Vector3(0,2,8),clock<2?game:{...game,mode:'walk'})
     assert.equal(disc.name,name)
     assert.equal(body.visible,true)
@@ -88,15 +89,17 @@ test('one shell and lamp per head, culling, invalid input and disposal',()=>{
   createSignals(null).dispose()
 })
 
-const file=name=>new URL('../web/city/'+name+'.rc',import.meta.url)
-const read=name=>JSON.parse(gunzipSync(readFileSync(file(name))))
+const file=(name:string)=>new URL('../web/city/'+name+'.rc',import.meta.url)
+const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(file(name))).toString())
 test('sweep articulated X54 body against both full head envelopes',
   {skip:!existsSync(file('signals'))},()=>{
     const routes=routesFrom(read('paths'))
-    const {heads,movements}=read('signals')
+    const data=read('signals')
+    assert.ok(validData(data))
+    const {heads,movements}=data
     for(const m of movements){
       const route=routes[m.key]
-      for(const [station,point] of [[m.entry,m.axis[0]],[m.exit,m.axis.at(-1)]]){
+      for(const [station,point] of [[m.entry,m.axis[0]],[m.exit,m.axis[m.axis.length-1]]] as const){
         assert.ok(Math.abs(route.nearest(...point).s-station)<.02)
       }
     }

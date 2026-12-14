@@ -270,6 +270,8 @@ __pycache__/
 /qa/karvat.mjs
 /qa/bridge-walks.mjs
 /tests/bridge-walks.test.mjs
+/tests/opastin.test.mjs
+/tests/ilma.test.mjs
 /qa/junonkatu-crossing.mjs
 /tests/junonkatu-crossing.test.mjs
 /qa/decks.mjs
