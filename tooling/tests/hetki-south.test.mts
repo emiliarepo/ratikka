@@ -2,26 +2,27 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Matrix4,Vector3} from 'three'
-import {Ground,cellKey,hydrate} from '../web/core/spatial.js'
-import {routesFrom} from '../web/core/route.js'
+import {InstancedMesh,Matrix4,Vector3} from 'three'
+import {Ground,cellKey,hydrate,type Platform} from '../web/core/spatial.js'
+import {assertPaths,routesFrom} from '../web/core/route.js'
 import {createWalkers} from '../web/walkers/index.js'
 import {createHetki} from '../web/hetki/index.js'
 import {adultScale,southern} from '../web/hetki/sattuma.js'
 import {procession} from '../web/hetki/etela.js'
 
-const counts={H0435:52,H0255:11,H0614:24}
+const counts:Record<string,number>={H0435:52,H0255:11,H0614:24}
 const eye={x:32,y:3,z:0}
 const frame={hour:12,time:1.75,season:'summer'}
-const visible=h=>h.group.children.filter(m=>m.visible)
-const pose=h=>visible(h).flatMap(m=>Array.from(m.instanceMatrix.array.subarray(0,m.count*16)))
+type Scene=ReturnType<typeof createHetki>
+const visible=(h:Scene)=>h.group.children.filter((m):m is InstancedMesh=>m instanceof InstancedMesh&&m.visible)
+const pose=(h:Scene)=>visible(h).flatMap(m=>Array.from(m.instanceMatrix.array.subarray(0,m.count*16)))
 
-function fixture(code){
-  const platform={code,track:'test',s:32,start:0,end:64,width:3.1,side:1,
+function fixture(code:string){
+  const platform:Platform={code,track:'test',s:32,start:0,end:64,width:3.1,side:1,
     points:[[0,1,0,1,0],[64,1,0,1,0]]}
-  const ground={loaded:true,surface(x,z){
-    if(z>4.45)return {kind:'pavement',blocked:!this.loaded,y:1+.01*(x-22)}
-    return {kind:'platform',source:code,blocked:false,y:1.27}
+  const ground={loaded:true,surface(x:number,z:number){
+    if(z>4.45)return {x,z,kind:'pavement',blocked:!this.loaded,y:1+.01*(x-22),tile:'fixture'}
+    return {x,z,kind:'platform',source:code,blocked:false,y:1.27,tile:'fixture'}
   }}
   return {ground,h:createHetki({paths:{platforms:[platform]},routes:{test:{}},ground})}
 }
@@ -53,7 +54,8 @@ test('Through-service discoveries keep the bell, cast and distance limits indepe
     }
     h.update({...frame,time:2.25},eye,{})
     assert.notDeepEqual(pose(h),baseline)
-    h.update({...frame,season:'winter',weather:'snow'},eye,{})
+    const winter={...frame,season:'winter',weather:'snow'}
+    h.update(winter,eye,{})
     assert.ok(h.group.visible)
     h.update(frame,eye,{})
     assert.deepEqual(pose(h),baseline)
@@ -68,7 +70,7 @@ test('Olympia waits for the pavement and the travellers turn without teleporting
   h.update(frame,eye,{})
   assert.deepEqual(pose(h),[])
   ground.loaded=true
-  let first,last
+  let first=NaN,last=NaN
   for(let i=0;i<=150;i++){
     h.update({...frame,time:i/15},eye,{})
     const [x,y,z]=pose(h).slice(12,15)
@@ -87,6 +89,7 @@ test('The leading suitcase wheels follow the slope independently of the shoes',(
   const a={role:'ferry',i:2,x:23,y:1.27,z:3.9,yaw:0}
   for(let j=0;j<=150;j++){
     const b=procession(a,ground,j/15)
+    assert.ok(b)
     const axle=new Vector3(0,.055,-.103).applyMatrix4(b.handle).multiplyScalar(adultScale(a.i))
     const x=b.x+axle.x*Math.cos(b.yaw)+axle.z*Math.sin(b.yaw)
     const z=b.z+axle.z*Math.cos(b.yaw)-axle.x*Math.sin(b.yaw)
@@ -96,19 +99,29 @@ test('The leading suitcase wheels follow the slope independently of the shoes',(
   h.dispose()
 })
 
-const url=name=>new URL('../web/city/'+name,import.meta.url)
-const read=name=>JSON.parse(gunzipSync(readFileSync(url(name+'.rc'))))
-const paths=existsSync(url('paths.rc'))?read('paths'):null
+const url=(name:string)=>new URL('../web/city/'+name,import.meta.url)
+const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(url(name+'.rc'))).toString())
+function packedPaths(){
+  if(!existsSync(url('paths.rc')))return null
+  const data=read('paths')
+  assertPaths(data)
+  return data
+}
+const paths=packedPaths()
 test('Actual 2/3 platforms keep the boarding strip and rush-hour queues clear',
     {skip:!paths?.routes['3-1']},t=>{
-  const routes=routesFrom(paths), ground=new Ground(JSON.parse(readFileSync(url('city.json'))),paths)
-  const h=createHetki({paths,routes,ground})
+  assert.ok(paths)
+  const routes=routesFrom(paths), ground=new Ground(JSON.parse(readFileSync(url('city.json'),'utf8')),paths)
+  const platforms=[...new Set([...ground.levels.lookup.values()].flatMap(rows=>rows.flatMap(row=>row.platform?[row.obj]:[])))]
+  const h=createHetki({paths:{platforms},routes,ground})
   t.after(()=>h.dispose())
-  const walkers=createWalkers({version:1,loops:[]},ground,routes,paths)
+  const walkers=createWalkers({version:1,loops:[]},ground,routes,{platforms})
   t.after(()=>walkers.dispose())
   const matrix=new Matrix4(),v=new Vector3()
   for(const {code,along} of southern){
-    const d=paths.platforms.find(k=>k.code===code), p=routes[d.track].pose(d.s+along)
+    const d=platforms.find(k=>k.code===code)
+    assert.ok(d&&d.s!==undefined)
+    const p=routes[d.track].pose(d.s+along)
     const key=cellKey(p.x,p.z)
     ground.tiles.set(key,hydrate(read('tiles/'+key)))
     let inset=Infinity
