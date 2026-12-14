@@ -1,17 +1,17 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Flight} from '../web/lento/flight.js'
+import {Flight,type FlightGround,type FlightInput} from '../web/lento/flight.js'
 
 function launch(dir=1){
-  const ground={meta:{sea:.2,bounds:[-900,-900,900,900]},tiles:new Map(),surface:()=>({y:-10})}
+  const ground:FlightGround={meta:{sea:.2,bounds:[-900,-900,900,900]},tiles:new Map(),surface:()=>({y:-10})}
   return new Flight({x:0,y:0,z:0,tx:dir,tz:0},ground,66)
 }
-function run(b,hz,seconds,input={}){
+function run(b:Flight,hz:number,seconds:number,input:FlightInput={}){
   for(let i=0;i<hz*seconds;i++)b.step(1/hz,input)
   return [b.x,b.y,b.z,b.pitch,b.yaw,b.fov]
 }
 for(const dir of [-1,1])test('15 and 60 Hz agree in direction '+dir,()=>{
-  function journey(hz){
+  function journey(hz:number){
     const b=launch(dir)
     b.circle()
     const result=run(b,hz,2,{right:.4,forward:.25})
@@ -39,7 +39,7 @@ test('sea, slope, unknown cells and city bounds',()=>{
 })
 test('low flight stops at a mapped wall and can climb over it',()=>{
   const b=launch()
-  b.ground.tiles.set('0_0',{buildings:[{top:29,rings:[[[[0,-5],[10,-5],[10,5],[0,5]]]]}]})
+  b.ground.tiles=new Map([['0_0',{buildings:[{top:29,rings:[[[[0,-5],[10,-5],[10,5],[0,5]]]]}]}]])
   run(b,60,3,{forward:1})
   assert.ok(b.x<0&&b.x>-.2)
   run(b,60,1,{lift:1})

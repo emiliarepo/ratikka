@@ -4,7 +4,7 @@ import type {Ground} from '../core/spatial.js'
 import {surface as junatieSurface} from '../junatie/surface.js'
 
 type Roofs = Pick<Ground,'junatie'> & {
-  levels: Pick<Ground['levels'],'at'|'secondary'>
+  levels: {at(x:number,z:number):{y:number}|null;secondary(x:number,z:number):{y:number}|null}
 }
 type Settings = Readonly<{quality:number, optics?:boolean}>
 export interface Lighting {

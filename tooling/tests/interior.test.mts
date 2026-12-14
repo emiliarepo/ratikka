@@ -1,3 +1,4 @@
+import {record} from '../web/core/rc.js'
 import {shortPlatforms} from '../web/core/stock.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -5,7 +6,7 @@ import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {centres,seats,doors,occupied} from '../web/interior/layout.js'
 import {aisle,seatInSight,stride,limit,cabEnd,portals,sideOf} from '../web/interior/index.js'
-import {Session} from '../web/core/session.js'
+import {Session,isSessionSave} from '../web/core/session.js'
 import {routesFrom} from '../web/core/route.js'
 import {DutyTable,dutyRoutes} from '../web/core/duties.js'
 import {Ground} from '../web/core/spatial.js'
@@ -31,15 +32,19 @@ test('saloon walls and aisle ends constrain walking',()=>{
 
 const dir=new URL('../web/city/',import.meta.url)
 if(existsSync(new URL('paths.rc',dir))){
-  const rc=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))))
-  const data=rc('paths'),routes=dutyRoutes(routesFrom(data),data.turns)
+  const rc=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))).toString())
+  const data=rc('paths')
+  assert.ok(record(data))
+  const routes=dutyRoutes(routesFrom(data),data.turns)
   const table=new DutyTable(routes,rc('timetable'))
-  const ground=new Ground(JSON.parse(readFileSync(new URL('city.json',dir))),data,section)
+  const ground=new Ground(JSON.parse(readFileSync(new URL('city.json',dir),'utf8')),data,section)
   // The articulated X54 has five modules. Valmet-only routes use the
   // separate five-door walk and seating tests.
   for(const key of Object.keys(routes).filter(k=>!shortPlatforms(routes[k].line)))for(const hz of [15,60]){
     const run=table.runs[key][0].find(r=>r.next&&r.start>42000)
-    const ride=time=>{
+    assert.ok(run?.next)
+    const next=run.next
+    const ride=(time:number)=>{
       const g=new Session(routes,table,ground)
       g.start({mode:'ride',key,rideId:run.uid,time,offset:0,view:'aisle'})
       return g
@@ -60,16 +65,18 @@ if(existsSync(new URL('paths.rc',dir))){
       }
     })
     test(key+' • hold local pose and ownership through the turn and resume at '+hz+' Hz',()=>{
-      const g=ride(run.arrive.at(-1)-1),id=g.controlled
+      const g=ride(run.arrive[run.arrive.length-1]-1),id=g.controlled
       g.rider=aisle(-8.2,1.8,-.4)
       const before={...g.rider}
       for(let i=0;i<5*hz;i++)g.advance(1/hz)
-      assert.equal(g.key,run.next.key)
-      const save=JSON.parse(JSON.stringify(g.save()))
+      assert.equal(g.key,next.key)
+      const save:unknown=JSON.parse(JSON.stringify(g.save()))
+      assert.ok(isSessionSave(save,routes))
       g.start(save)
       assert.equal(g.controlled,id)
       assert.deepEqual(g.rider,before)
       assert.ok(g.alight())
+      assert.ok(g.walker)
       assert.equal(ground.surface(g.walker.x,g.walker.z).kind,'platform')
       g.walker.bearing+=Math.PI
       for(let i=0;i<hz&&g.walking;i++)g.advance(1/hz,{forward:1})
@@ -88,7 +95,9 @@ if(existsSync(new URL('paths.rc',dir))){
         for(const d of choices){
           g.mode='ride';g.view='aisle';g.rider=aisle(d.z)
           assert.ok(g.alight(),st.name)
-          assert.ok(choices.some(p=>Math.abs(p.project(g.walker).along)<.001))
+          const walker=g.walker
+          assert.ok(walker)
+          assert.ok(choices.some(p=>Math.abs(p.project(walker).along)<.001))
         }
       }
     })

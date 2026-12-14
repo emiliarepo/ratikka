@@ -1,19 +1,21 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Scene,Vector3} from 'three'
-import {createLighting} from '../web/view/lighting.js'
-import {createSky,sunPosition} from '../web/view/weather.js'
+import {FogExp2,Scene,Vector3} from 'three'
+import {createLighting,type Lighting} from '../web/view/lighting.js'
+import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRenderer} from '../web/view/weather.js'
 
 const open={levels:{secondary:()=>null,at:()=>null}}
 const driver=new Vector3(179,8,-242),forward=new Vector3(.8,0,-.6)
 const post={post:true,cover:0,adaptation:0}
-const day={season:'summer',weather:'clear',hour:12.25,time:10}
-const renderer={shadowMap:{enabled:true}}
+const day:SkyTime={season:'summer',weather:'clear',hour:12.25,time:10}
+const renderer:SkyRenderer={toneMappingExposure:0,shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},
+  getRenderTarget:()=>null,setRenderTarget(){},render(){}}
 const scene=new Scene()
 const sky=createSky(scene,renderer)
 const {u,sun,fill}=sky
-function sample(time,lighting,position=driver){
+function sample(time:SkyTime,lighting?:Lighting,position=driver){
   sky.update(time,{position},forward,lighting)
+  assert.ok(scene.fog instanceof FogExp2)
   return [u.high.value,u.lowSun.value,u.night.value,u.air.value,u.amber.value,
     ...u.sunDir.value.toArray(),...u.skyMid.value.toArray(),...u.horizon.value.toArray(),
     ...fill.position.toArray(),...fill.color.toArray(),...fill.groundColor.toArray(),
@@ -24,20 +26,20 @@ function sample(time,lighting,position=driver){
 test('High follows live settings and never probes the city for the menu, poster or lower tiers',()=>{
   let calls=0
   const roofs={levels:{...open.levels,at(){calls++;return null}}}
-  const settings={quality:0}
+  const settings:{quality:number;optics?:boolean}={quality:0}
   const light=createLighting(roofs,settings,true)
-  for(const [quality,menu,poster] of [[0,false,false],[1,false,false],[2,true,false],[2,false,true]]){
+  for(const [quality,menu,poster] of [[0,false,false],[1,false,false],[2,true,false],[2,false,true]] as const){
     settings.quality=quality
     assert.equal(light(driver,.02,menu,poster),undefined)
   }
   assert.equal(calls,0)
-  assert.equal(light(driver,.02,false).post,true)
+  assert.equal(light(driver,.02,false)?.post,true)
   const probes=calls
   assert.ok(probes>0)
   settings.optics=false
-  assert.equal(light(driver,.02,false).post,false)
+  assert.equal(light(driver,.02,false)?.post,false)
   assert.equal(calls,probes)
-  assert.equal(createLighting(open,{quality:2},false)(driver,.02,false).post,false)
+  assert.equal(createLighting(open,{quality:2},false)(driver,.02,false)?.post,false)
 })
 
 test('aperture, fill, fog and sun reset even when a tier changes in the same second',()=>{
@@ -45,14 +47,15 @@ test('aperture, fill, fog and sun reset even when a tier changes in the same sec
   assert.notDeepEqual(sample(day,post),base)
   assert.ok(u.air.value>0)
   assert.deepEqual(sample(day),base)
-  for(const weather of ['clouds','clear']){
+  for(const weather of ['clouds','clear'] as const){
     const sunset={...day,hour:21.51,weather}
     const original=sample(sunset)
     assert.deepEqual(sample(sunset,post),original)
     assert.equal(u.high.value,0)
   }
-  const mist={...day,weather:'mist'}
+  const mist:SkyTime={...day,weather:'mist'}
   sample(mist,post)
+  assert.ok(scene.fog instanceof FogExp2)
   const layered=scene.fog.density
   sample(mist,{...post,post:false})
   assert.equal(u.air.value,0)
@@ -62,7 +65,7 @@ test('aperture, fill, fog and sun reset even when a tier changes in the same sec
 test('High shadows translate in whole texels, including with a clamped, shallow sun',()=>{
   for(const hour of [4.6,5.25,12.25,23.99]){
     const time={...day,hour}
-    const texel=position=>{
+    const texel=(position:Vector3)=>{
       sample(time,post,position)
       sun.updateMatrixWorld()
       sun.target.updateMatrixWorld()
@@ -84,8 +87,8 @@ test('High shadows translate in whole texels, including with a clamped, shallow 
 })
 
 test('all weather and seasons keep the original night signal and exposure',()=>{
-  for(const season of ['spring','summer','autumn','winter']){
-    for(const weather of ['clear','clouds','overcast','rain','mist','snow']){
+  for(const season of ['spring','summer','autumn','winter'] satisfies Season[]){
+    for(const weather of ['clear','clouds','overcast','rain','mist','snow'] satisfies Weather[]){
       for(let hour=0;hour<24;hour+=.5){
         const time={...day,season,weather,hour}
         sample(time)
@@ -100,10 +103,10 @@ test('all weather and seasons keep the original night signal and exposure',()=>{
 })
 
 test('roof cover and recovery are bounded and independent of simulation cadence',()=>{
-  const roofs={levels:{...open.levels,secondary:x=>x>0?{y:11}:null}}
-  const run=hz=>{
+  const roofs={levels:{...open.levels,secondary:(x:number)=>x>0?{y:11}:null}}
+  const run=(hz:number)=>{
     const light=createLighting(roofs,{quality:2},true)
-    const step=(x,y=4)=>({...light(new Vector3(x,y,0),1/hz,false)})
+    const step=(x:number,y=4)=>{const result=light(new Vector3(x,y,0),1/hz,false);assert.ok(result);return {...result}}
     assert.equal(step(-4).cover,0)
     const first=step(4)
     assert.ok(first.cover>first.adaptation&&first.cover<1)
