@@ -15,6 +15,11 @@ use an existing project-local toolchain. A fresh installation can use
 Use a completed RC v1 bake with compiled bridge surface rows. Set WEB to
 the matching checkout's web directory. The measurements used the local
 landings worktree while its compiler was in development.
+The historical export calls the study checkout's two-argument `createTrack`.
+The published v17 build now requires a third schedule argument, so pointing
+this study CLI directly at v17 stops before writing triangle output. The
+TypeScript migration preserves that historical contract; it does not update
+the exporter to retarget modern web snapshots.
 
 ```sh
 export RUSTUP_HOME="$PWD/.local/tools/rustup"
