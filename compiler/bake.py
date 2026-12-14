@@ -154,6 +154,10 @@ def build(limit=None):
     haakon.prepare(city)
     north.canals(city)
     sornainen.prepare(city)
+    from . import junatie
+    junatie.prepare(city)
+    from . import metrosilta
+    metro = metrosilta.prepare(city)
     vallila.prepare(city)
     kansi.prepare(city)
     pasilansilta.prepare(city)
@@ -179,12 +183,17 @@ def build(limit=None):
                              routes={r.key:r.export()for r in city.routes},
                              bridges=city.land.bridges,platforms=stations,supports=poles,turns=north.turns(terminal_paths(rails)),kaisa=kaisa.structures(),
                              crossings=[f.p for f in city.crossings])
+    if hasattr(city,'junatie'):
+        paths['junatie'] = city.junatie
+    if metro:
+        paths['metrosilta'] = metro
     info('Service',service)
     spaces=Space(city)
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)
     blocks.walls=building_walls(blocks,city)
     kansi.index_walls(blocks.walls,city)
+    metrosilta.index_walls(blocks.walls,city)
     spaces.quays=make_quays(spaces)
     info('Quay cells',len(spaces.quays))
     info('Built form',city.counts['mesh'],city.counts['extrusion'])

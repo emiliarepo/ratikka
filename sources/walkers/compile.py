@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 
 import osmium
 from pyproj import Transformer
@@ -49,6 +50,10 @@ def extract(city):
                 ways.append([obj.id, 'crossing' in (t.get('footway'),t.get('cycleway')), chain])
             e, y = project.transform(n.lon, n.lat)
             chain.append([n.ref, round(e-east,3), round(north-y,3)])
+    if top <= -1942 and right > 1742:
+        sys.path.insert(0,str(ROOT))
+        from compiler.sornainen import walking_graph
+        walking_graph(ways)
     return dict(crossings=list(nodes), ways=ways, osm=hashlib.sha256(PBF.read_bytes()).hexdigest())
 
 

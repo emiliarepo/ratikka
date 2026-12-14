@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import shapely as sh
 
-from compiler.geo import CACHE, OUT, ROOT, Feature, osm
+from compiler.geo import GEODATA, OUT, ROOT, Feature, osm
 from compiler.secondary import SAUNA, sauna_base, sauna_mesh
 
 
@@ -25,15 +25,36 @@ def test_portus_clearance_preserves_upper_envelope():
     assert np.isclose(new[:,:,1].max(),11.43)
 
 
-@pytest.mark.skipif(not (OUT/'paths.rc').exists() or not (CACHE/'osm/features.jsonl').exists(),
+@pytest.mark.skipif(not (OUT/'paths.rc').exists() or not (GEODATA/'osm/features.jsonl').exists(),
                     reason='requires a local city and matching OSM cache')
 def test_layered_approaches():
     ways,_ = osm()
-    models = {c['way']:c for c in json.load(gzip.open(OUT/'paths.rc'))['crossings']}
-    metro = models['w731943690']
+    paths = json.load(gzip.open(OUT/'paths.rc'))
+    models = {c['way']:c for c in paths['crossings']}
+    if paths.get('pasila'):
+        assert 'w731943690' not in models
+        west,metro = paths['metrosilta']
+        assert west['way']=='w1069674561' and metro['way']=='w731943690'
+        assert set(metro['members'])=={'w18382894','w35467086','w17549805','w35467087'}
+        assert not any(set(metro['members']).intersection(c['members']) for c in models.values())
+        rows = np.array(metro['rows'])
+        landing = metro['landing']
+        # One continuous raised double track from the station to Kulosaari.
+        assert 0<landing<len(rows)-1 and np.all(np.diff(rows[:,0])>0)
+        np.testing.assert_allclose(rows[0,4:9],[1.925,12.2,12.2,-8.575,10.925])
+        np.testing.assert_allclose(rows[landing,:2],[2323.794,-1824.11],atol=.05)
+        for side,key in ((-1,'w18382894'),(1,'w35467086')):
+            points = rows[:landing+1]
+            axis = points[:,:2] + side*points[:,[3,2]]*[-1,1]*points[:,4,None]
+            assert sh.hausdorff_distance(sh.LineString(axis),ways.by_id[key].g)<1
+        crest = rows[:,5:7].max()
+        assert 12.9<crest<13.3
+    else:
+        metro = models['w731943690']
+        crest = max(metro['axis'][5:7])+metro['axis'][7]
     for key,member in [('w1095467437','w631518600'),('w1095467436','w1095467434')]:
         assert member in models[key]['members'] and member not in metro['members']
-        assert min(models[key]['axis'][5:7]) > max(metro['axis'][5:7])+metro['axis'][7]+2
+        assert min(models[key]['axis'][5:7]) > crest+2
     probes = {}
     for ids in ((1095467432,631518600),(1095467434,1075172467),
                 (1075172468,1450016886,1095467434),(265932306,792635991),
@@ -67,7 +88,7 @@ def _top(triangles, points):
     return heights
 
 
-@pytest.mark.skipif(not (OUT/'paths.rc').exists() or not (CACHE/'osm/features.jsonl').exists(),
+@pytest.mark.skipif(not (OUT/'paths.rc').exists() or not (GEODATA/'osm/features.jsonl').exists(),
                     reason='requires a local city and matching OSM cache')
 def test_bryga_walks_clear_rendered_roof():
     import base64

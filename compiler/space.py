@@ -63,7 +63,7 @@ class Space:
         self.trackbeds = self.make_beds()
         self.ground = paint(street_entries(city), GRID, VERTICES)
         from .secondary import sauna_base
-        columns=[q for key in ('vallila_blocks','kansi_blocks','pasila_blocks','rata_blocks','niemi_blocks')
+        columns=[q for key in ('vallila_blocks','kansi_blocks','pasila_blocks','rata_blocks','niemi_blocks','junatie_blocks','metrosilta_blocks')
                  for q in getattr(city,key,())]
         self.blocks=stencil([sauna_base(f) for f in city.buildings]+columns).astype(bool)
         from .kaisa import exclude
@@ -75,6 +75,11 @@ class Space:
         if outline is not None:
             self.solid|=stencil([outline]).astype(bool)
         self.forbid = binary_dilation(self.solid,iterations=1)
+        if hasattr(city,'metrosilta_outline'):
+            # Preserve the traffic traces beneath the elevated railway.
+            self.forbid |= binary_dilation(stencil([city.metrosilta_outline]),iterations=1)
+        if hasattr(city,'junatie_outline'):
+            self.forbid |= stencil([city.junatie_outline]).astype(bool)
         self.forbid |= np.isin(self.ground,[ROAD,CAST_ROAD,CYCLE,ASPHALT_CYCLE,ROADSETTS,STOP,TRAM])
         # Grass pavers remain transport infrastructure, including the margins.
         if len(city.grass_beds):

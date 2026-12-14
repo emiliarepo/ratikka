@@ -47,3 +47,60 @@ for(const [dir,start,end] of [[0,1050,1450],[1,4450,4800]]){
     model.dispose()
   })
 }
+
+test('REDI maintains deck seams, soffit clearance and the mapped door thresholds',()=>{
+  const {group,blocks,dispose}=createRedi()
+  group.updateMatrixWorld()
+  const world=(u,y,v)=>group.localToWorld(new Vector3(u,y,v))
+  for(const [u,v,d] of [[20,-8.63,-1],[-21,-16.9,1],[-21,-10.56,1],[20,49.5,-1]]){
+    for(const offset of [-.3,.3]){
+      const {x,z}=world(u+offset*d,4,v)
+      assert.equal(blocks(x,z,4),offset<0)
+    }
+  }
+  const decks=group.getObjectByName('Junatie ja Kalasataman metroasema')
+  const down=new Raycaster(new Vector3(),new Vector3(0,-1,0))
+  for(const u of [-37.99,221.99,-77.99,206.99]){
+    const metro=u< -38 || u===206.99
+    for(const v of metro?[-16.71,-15.19,-12.86,-11.34]:[4,12,23,30]){
+      down.ray.origin.copy(world(u,13,v))
+      const [hit]=down.intersectObject(decks)
+      assert.ok(Math.abs(hit.point.y-(metro?12.2:12.8))<.001,`join ${u}, ${v} height ${hit.point.y}`)
+    }
+  }
+  const up=new Raycaster(new Vector3(),new Vector3(0,1,0),0,10.379-3.8)
+  for(const u of [-4.4,-2.8,-1.2,.4,2]){
+    for(let v=-23;v<=35;v+=.5){
+      up.ray.origin.copy(world(u,3.8,v))
+      assert.equal(up.intersectObject(group).length,0,`low fixture at ${u}, ${v}`)
+    }
+  }
+  dispose()
+})
+
+test('REDI detail is finite, locally culled and released',()=>{
+  const model=createRedi()
+  let bytes=0,triangles=0,disposed=0
+  for(const mesh of model.group.children){
+    const g=mesh.geometry
+    for(const attr of [...Object.values(g.attributes),g.index,mesh.instanceMatrix,mesh.instanceColor]){
+      if(!attr)continue
+      assert.ok(attr.array.every(Number.isFinite))
+      bytes+=attr.array.byteLength
+    }
+    triangles+=(mesh.count??1)*g.index.count/3
+    g.addEventListener('dispose',()=>disposed++)
+  }
+  assert.ok(bytes<1024*1024)
+  assert.ok(triangles<72000)
+  assert.ok(model.group.children.length<=12)
+  model.update({night:1},{position:{x:1742,z:-1942}})
+  const panes=model.group.getObjectByName('Lasiseinät')
+  const night=panes.material.opacity
+  model.update({night:0},{position:{x:900,z:-1942}})
+  assert.ok(panes.material.opacity>night)
+  assert.equal(panes.visible,false)
+  assert.equal(model.group.getObjectByName('Kalasataman tornit').visible,true)
+  model.dispose()
+  assert.equal(disposed,model.group.children.length)
+})

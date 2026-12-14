@@ -59,3 +59,7 @@ The three-line build uses one physical set of rail supports at the joins. The [H
 ## Journey HUD
 
 Replaced stacked instructions with a [single stop sign and contextual actions](hud.md) across the playable roles. Both browser engines passed all 87 stop visits at six touch sizes. Verified all six directions in Drive and Ride in desktop, portrait and landscape layouts.
+
+## Kalasatama streets
+
+The mall now has a glazed arcade, entrances and a more detailed metro station. [Leonkatu](sornainen.md) passes under the elevated structures at street level. The [Junatie road deck](junatie.md) and [metro viaducts](metrosilta.md) continue across both sides of REDI. These structures remain part of the scenery. The playable vehicles are trams.

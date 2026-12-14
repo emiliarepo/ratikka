@@ -74,3 +74,7 @@ __pycache__/
 /web/traffic/clearance.js
 /web/ui/hud.js
 /web/ui/guidance.js
+/web/junatie/index.js
+/web/junatie/surface.js
+/web/metrosilta/index.js
+/web/metrosilta/data.js

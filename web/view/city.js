@@ -1,3 +1,5 @@
+import {createMetrosilta} from '../metrosilta/index.js'
+import {createJunatie} from '../junatie/index.js'
 import {packSurface} from './packed.js'
 import {createPasilansilta} from '../pasilansilta/index.js'
 import {createRata} from '../rata/index.js'
@@ -88,6 +90,11 @@ export class CityView {
       this.layers.landmarks.add(this.redi.group,this.tripla.group)
       addVallila(this.crossings.root,paths)
       addKansi(this.crossings.root,paths)
+      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta)
+      if(this.ground.junatie){
+        this.junatie=createJunatie(this.ground.junatie)
+        this.crossings.root.add(this.junatie.group)
+      }
     }
     if(this.piers)this.layers.bridges.add(this.piers.group)
     if(mobile){
@@ -268,6 +275,8 @@ export class CityView {
     this.flora.update(ctx)
     this.bridges.update(ctx)
     this.crossings.update(p)
+    this.junatie?.update(p)
+    this.metrosilta?.update(p)
     this.skyline.update(ctx)
     this.piers?.update(ctx)
     const fromSquare=Math.hypot(p.x+100,p.z+116)
