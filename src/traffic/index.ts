@@ -38,14 +38,14 @@ interface RoadTraffic {
   update(frame:TrafficFrame):RoadUser[]
 }
 type Kind='car'|'bus'|'cycle'
-interface Edge {p:readonly XYZ[];v:number;w:number;next:readonly (readonly [number,readonly XYZ[]])[]}
+interface Edge {p:readonly XYZ[];v:number;w:number;d?:number;next:readonly (readonly [number,readonly XYZ[]])[]}
 interface TrafficData {version:number;modes:Partial<Record<Kind,readonly Edge[]>>}
 interface Ground {
   surface(x:number,z:number,y:number):{y:number;blocked?:boolean;kind?:string}|null|undefined
 }
 interface Profile {p:readonly XYZ[];d:number[];length:number;v:number}
 interface Ring {length:number}
-interface Road extends Profile {ring?:Ring;w:number;exits:Turn[];capacity:number;dest?:undefined}
+interface Road extends Profile {ring?:Ring;w:number;demand:number;exits:Turn[];capacity:number;dest?:undefined}
 interface Turn extends Profile {dest:Road;weight:number}
 interface RouteState {
   kind:Kind;h:number;w:number;s:number;path:(Road|Turn)[];recent:Road[];remaining:number;seed:number
@@ -124,14 +124,16 @@ function circulation(start:Road){
 }
 
 function network(edges:readonly Edge[]){
-  const roads:Road[]=edges.map(e=>({...profile(e.p,e.v),w:e.w,exits:[],capacity:0}))
+  const roads:Road[]=edges.map(e=>({...profile(e.p,e.v),w:e.w,
+    demand:Number.isFinite(e.d)?clamp(e.d as number,.2,2.2):1,exits:[],capacity:0}))
   edges.forEach(({next},i)=>{
     const road=roads[i]
     road.exits=next.map(([j,p])=>{
       const a=road.p[road.p.length-2],b=road.p[road.p.length-1],c=roads[j].p[0],d=roads[j].p[1]
       const angle=Math.atan2(b[2]-a[2],b[0]-a[0])-Math.atan2(d[2]-c[2],d[0]-c[0])
       const straight=Math.cos(angle)>.84
-      return {...profile(p,Math.min(road.v,roads[j].v,straight?12:4.2)),dest:roads[j],weight:straight?3:1}
+      return {...profile(p,Math.min(road.v,roads[j].v,straight?12:4.2)),dest:roads[j],
+        weight:(straight?3:1)*roads[j].demand}
     })
   })
   for(const road of roads)circulation(road)
@@ -271,7 +273,7 @@ function spawn(data:TrafficData,routes:Routes,trams:readonly Tram[],clearance:Cl
     for(const road of network(data.modes[kind]||[])){
       const [x,,z]=road.p[0]
       const remote=rail.length&&!nearLine(x,z)
-      const density=remote?.19:1
+      const density=(remote?.19:1)*road.demand
       for(;gap<road.length*density;gap+=spacing*(.55+.9*random(rng))){
         const s=gap/density
         const seed={id:id++,kind,h,w,s,path:[road],recent:[road],remaining:road.length-s,

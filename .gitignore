@@ -648,6 +648,7 @@ __pycache__/
 /tests/hetki-setpieces.test.mjs
 /web/hetki/choreography.js
 /web/hetki/setpieces.js
+/tests/traffic-demand.test.mjs
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py
