@@ -89,6 +89,16 @@ function line(data:MetroData,d:MetroDirection){
     }
     return value/3.6
   }
+  // Brake to the exact start of each lower limit. Sampling ahead in
+  // whole metres can put the first frame across a portal over its limit.
+  function speedCeiling(s:number){
+    let speed=limit(s)
+    for(const [at,n] of d.limits){
+      if(at<=s||n/3.6>=speed)continue
+      speed=Math.min(speed,Math.sqrt((n/3.6)**2+2*(at-s)))
+    }
+    return speed
+  }
   const entryLength=stops[0].s-M300_LENGTH/2
   const approach=tail(entryLength,limit(0))
   const restartSeconds=Math.ceil(approach.seconds+Math.min(limit(0),14)/(2*acceleration))
@@ -209,7 +219,7 @@ function line(data:MetroData,d:MetroDirection){
     }
     return rows
   }
-  return {id,stops,stations,length,pose,limit,runs,next,sample,at,restartExtra}
+  return {id,stops,stations,length,pose,limit,speedCeiling,runs,next,sample,at,restartExtra}
 }
 export type MetroRoute=ReturnType<typeof line>
 export function metroService(data:MetroData){

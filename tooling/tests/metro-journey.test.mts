@@ -58,10 +58,42 @@ test('all station landing points and door positions meet the walkable platform a
       assert.ok(j.clock>=week)
       assert.ok(j.canBoard())
       for(let i=0;i<5*hz;i++)j.advance(1/hz,{forward:1,run:true})
-      const platform=stationFrame(station)
+      const platform=stationFrame(j.station)
       const [x,,z]=platform.local([j.person.x,j.person.y,j.person.z])
       assert.ok(x>=.4&&x<=platform.length-.4)
       assert.ok(Math.abs(z)<platform.half(x)-.29)
+    }
+  }
+})
+
+test('right-hand platform arrivals return via the correct opposite deck',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const)for(const hz of [15,60]){
+    const j=new MetroJourney(service,[])
+    for(const [index,s] of service.routes[direction].stations.entries()){
+      if(!s.platforms)continue
+      j.start({mode:'walk',direction,index,time:43200})
+      const arrival=j.person
+      assert.equal(j.nearerTrack(),direction)
+      assert.ok(j.exitDistance()<.02)
+      const island=stationFrame(s)
+      const [u]=island.local([arrival.x,arrival.y,arrival.z])
+      for(const v of [-1,1]){
+        const [x,,z]=island.world([u,0,v*island.half(u)])
+        assert.ok(!j.move(arrival,x-arrival.x,z-arrival.z))
+      }
+      assert.ok(j.wait())
+      const i=j.index(),p=j.route.pose(j.route.stops[i].s)
+      const right=(j.person.z-p.z)*p.tx-(j.person.x-p.x)*p.tz
+      assert.ok(Math.abs(right-2.86)<.1,right+' m')
+      assert.equal(j.direction,1)
+      assert.equal(j.nearerTrack(),1)
+      assert.equal(j.station.platform,s.platforms[1])
+      assert.ok(j.board())
+      const train=j.train!.run
+      j.advance(1/hz,{})
+      assert.ok(j.alight()&&j.board())
+      assert.equal(j.train!.run,train)
     }
   }
 })
@@ -136,7 +168,8 @@ test('finishing a late shift keeps other moving trains in place through handover
   const service=source()
   for(const direction of [0,1] as const){
     const j=new MetroJourney(service,[]),route=service.routes[direction]
-    const run=route.runs.find(r=>route.at(r.calls[0].depart).some(t=>t.run!==r&&t.speed>0))??
+    const run=route.runs.find(r=>route.at(r.calls[0].arrive+300).some(t=>t.run.order<r.order&&t.speed>0))??
+      route.runs.find(r=>route.at(r.calls[0].depart).some(t=>t.run!==r&&t.speed>0))??
       route.runs.find(r=>route.at(r.calls[0].depart).some(t=>t.run!==r))
     assert.ok(run)
     j.start({direction,index:0,time:run.calls[0].arrive,mode:'drive'})
@@ -157,12 +190,16 @@ test('finishing a late shift keeps other moving trains in place through handover
   }
 })
 
+function closestPair(r:ReturnType<typeof source>['routes'][number],index:number){
+  const headway=(i:number)=>r.runs[i+1].calls[index].depart-r.runs[i].calls[index].depart
+  return r.runs.slice(1,-1).reduce((a,b)=>headway(b.order)<headway(a.order)?b:a)
+}
+
 test('releasing the same cab repeatedly keeps the next train outside the occupied platform',packed,()=>{
   const service=source()
   for(const direction of [0,1] as const)for(const hz of [15,60]){
     const j=new MetroJourney(service,[]),r=service.routes[direction],index=1
-    const run=r.runs.find((run,k)=>r.runs[k+1]?.calls[index].depart-run.calls[index].depart===120)
-    assert.ok(run)
+    const run=closestPair(r,index)
     j.start({direction,index,time:run.calls[index].arrive,mode:'drive'})
     j.advance(8,{})
     const clear=()=>{
@@ -221,8 +258,7 @@ test('a late driver holds following services at stations without delaying the tr
   const service=source()
   for(const direction of [0,1] as const){
     const j=new MetroJourney(service,[]),r=service.routes[direction],index=1
-    const run=r.runs.find((run,k)=>k>0&&r.runs[k+1]?.calls[index].depart-run.calls[index].depart===120)
-    assert.ok(run)
+    const run=closestPair(r,index)
     j.start({direction,index,time:run.calls[index].arrive,mode:'drive'})
     const following=r.runs[run.order+1]
     let waiting=false
