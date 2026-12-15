@@ -610,6 +610,10 @@ __pycache__/
 /web/metro/dispatch.js
 /qa/line9_queues.mjs
 /qa/entries.mjs
+/tests/kalasatama.test.mjs
+/web/metro/kalasatama/index.js
+/tests/hameentie.test.mjs
+/web/landmarks/hameentie/index.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py
@@ -629,6 +633,8 @@ __pycache__/
 /web/audio/speech/stops/H0014.mp3
 /web/audio/speech/stops/H0016.mp3
 /web/audio/speech/stops/H0020.mp3
+/web/audio/speech/stops/H0024.mp3
+/web/audio/speech/stops/H0026.mp3
 /web/audio/speech/stops/H0101.mp3
 /web/audio/speech/stops/H0103.mp3
 /web/audio/speech/stops/H0105.mp3

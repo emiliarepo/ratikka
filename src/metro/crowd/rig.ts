@@ -1,5 +1,5 @@
 import * as T from 'three';
-import type { Person, pose } from './cast.js';
+import type { CrowdFrame, Person, pose } from './cast.js';
 
 const coats = [
   0x30465a, 0x35423e, 0xd39844, 0x873d48, 0x473b42, 0x2a2a33, 0x557683, 0xad6243, 0x92907a, 0x39435c, 0x376b65,
@@ -90,7 +90,17 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
     rounded.setMatrixAt(rounded.count, matrix.multiplyMatrices(root, local));
     rounded.setColorAt(rounded.count++, color.setHex(c));
   }
-  function draw(p: Person, m: ReturnType<typeof pose>, clock: number, yaw: number, position: number[]) {
+  function draw(
+    p: Person,
+    m: ReturnType<typeof pose>,
+    clock: number,
+    yaw: number,
+    position: number[],
+    eye: CrowdFrame['eye'],
+  ) {
+    // Hide the body while the walking camera passes through it.
+    const height = eye.y - position[1];
+    if (height > 0 && height < 2 && Math.hypot(eye.x - position[0], eye.z - position[2]) < 0.4) return;
     const { style, role, scale } = p,
       { step, walking, gesture: g } = m;
     const t = clock + p.phase;

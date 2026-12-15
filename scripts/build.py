@@ -64,10 +64,13 @@ def local_decal():
         path.write_text('null\n')
 
 
+METRO_SECTIONS = {'central': 'metro', 'extended': 'metro-five', 'east': 'metro-east', 'daylight': 'metro-daylight'}
+
+
 def install_metro(meta, section='central'):
-    extended = section == 'extended'
-    python('-m', 'compiler.metro', *(['--extended'] if extended else []))
-    packed = ROOT / '.local' / ('metro-five' if extended else 'metro') / 'metro.rc'
+    folder = METRO_SECTIONS[section]
+    python('-m', 'compiler.metro', *([] if section == 'central' else ['--' + section]))
+    packed = ROOT / '.local' / folder / 'metro.rc'
     with gzip.open(packed) as stream:
         week = json.load(stream)['week']
     if week != meta['service']['week']:
@@ -108,8 +111,8 @@ def main():
     parser.add_argument('--simple', action='store_true', help=argparse.SUPPRESS)  # legacy no-op
     parser.add_argument('--colours', action='store_true', help='Fetch and sample the optional citywide photographic palette')
     parser.add_argument('--extras-only', action='store_true', help='Refresh map and decorations for an existing city')
-    parser.add_argument('--metro', nargs='?', const='extended', choices=['central', 'extended'],
-                        help='Include Ruoholahti to Hakaniemi, or central for Kamppi to Helsingin yliopisto')
+    parser.add_argument('--metro', nargs='?', const='daylight', choices=METRO_SECTIONS,
+                        help='Include the metro to Kalasatama, or select an earlier section')
     parser.add_argument('--mac', action='store_true', help='Also build the local macOS app')
     args = parser.parse_args()
     if args.extras_only and (args.fetch or args.colours):

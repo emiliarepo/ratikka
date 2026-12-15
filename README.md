@@ -18,7 +18,7 @@ Drive across the water to Laajasalo, take a window seat on the way to Espoo, or 
 
 | Line | Where to look |
 | --- | --- |
-| **Metro · Hakaniemi** | Choose **Metro**, start at Ruoholahti and ride the orange M300. Look out for the curved ceiling at Kamppi. Get off at Rautatientori and follow the green signs back to the street. |
+| **Metro · Kalasatama** | Start at Ruoholahti and ride the orange M300 past the curved ceiling at Kamppi. Switch to the cab after Sörnäinen to watch the city appear at the tunnel mouth. |
 | **15 · Keilaniemi** | Start at Itäkeskus on the turquoise X54. Ride through the rock at Patterimäki, then step out at Aalto-yliopisto and walk the red-brick campus. |
 | **12 · Laajasalo** | Take the cab at sunset. Follow the rails past Korkeasaari and across Kruunuvuorensilta, then look for the glazed balconies on Koirasaarentie as you approach Yliskylä. |
 | **9 · Ilmala** | Look right at Simonkatu around noon. Someone in the crowd is having trouble holding on to a silver balloon. |
@@ -29,7 +29,7 @@ Drive across the water to Laajasalo, take a window seat on the way to Espoo, or 
 
 The tram network covers **lines 1–13 and 15**, with **1T and 5T** taking over from 1 and 5 at weekends. On lines 11 and 13, try the same stretch in the classic Valmet and the Artic. Lines 1, 1T, 4, 6, 9 and 10 carry a Beta label while their routes and street details get another pass.
 
-The [first metro section](docs/metro.md) covers **five stations** from Ruoholahti to Hakaniemi. M1 and M2 share this stretch. Trains display their full destinations, so check the last playable station in the journey picker. The next-stop announcements and street dialogue use AI-generated voices.
+The [metro](docs/metro.md) covers **seven stations** from Ruoholahti to Kalasatama. M1 and M2 share this stretch. Trains display their full destinations, so check the last playable station in the journey picker. The next-stop announcements and street dialogue use AI-generated voices.
 
 ## From the cab to the street
 
@@ -84,7 +84,7 @@ After setup, `.venv/bin/python scripts/build.py` recompiles from the cache. Use 
 
 For line 15, follow the [expanded city instructions](docs/extent.md#compile-the-expanded-city). The default local build covers the central tram network. [Bilingual stop calls and street dialogue](docs/speech-playback.md) use optional, locally generated voice files.
 
-Add `--metro` to build the [five metro stations](docs/metro-sources.md) or `--metro central` for the three inner stations. These are optional local builds. For an existing expanded city, keep the same line selection when adding the metro.
+Add `--metro` to build the [seven metro stations](docs/metro-sources.md) or `--metro central` for the three inner stations. These are optional local builds. For an existing expanded city, keep the same line selection when adding the metro.
 
 ## Verify
 

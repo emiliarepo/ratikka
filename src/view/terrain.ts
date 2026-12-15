@@ -227,21 +227,21 @@ const farFragment=`
   diffuseColor.rgb=outside>0.?perimeter():base*(.78+grain(worldPos.xz*.08)*.36);
 `
 
-function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,extent:T.Vector2|null=null){
+function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,extent:T.Vector2|null=null,cut=''){
   const far=!!mask
   const mat=new T.MeshLambertMaterial({side:T.FrontSide})
   const map=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)
   const origin=new T.Vector3(tile.x,tile.z,tile.factor)
   const pixels=tile.edgePixels
   const edgeMap=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
-  mat.customProgramCacheKey=()=>far?'horizon-3':edgeMap?'city-ground-edges-1':'city-ground-3'
+  mat.customProgramCacheKey=()=>(far?'horizon-3':edgeMap?'city-ground-edges-1':'city-ground-3')+cut
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared,{rcLand:{value:map},rcOrigin:{value:origin}})
     if(edgeMap)shader.uniforms.rcEdges={value:edgeMap}
     if(far)Object.assign(shader.uniforms,{excluded:{value:mask},extent:{value:extent}})
     shader.vertexShader=vertexHead+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldPos=position;')
     shader.fragmentShader=head+(far?'uniform vec3 horizon; uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
-      shader.fragmentShader.replace('#include <color_fragment>',far?farFragment:fragment)
+      shader.fragmentShader.replace('#include <color_fragment>',far?farFragment:cut+fragment)
     if(!far)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',
       '#include <lights_fragment_end>\nreflectedLight.directDiffuse*=1.+rcSunRim;')
     if(far)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -337,7 +337,7 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
   return g
 }
 
-export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms}){
+export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number)=>string){
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&new Set(meta.cells)
   const nx=(x1-x)/horizon.step,nz=(z1-z)/horizon.step
@@ -418,7 +418,11 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms}){
     }
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'>,level:TerrainLevel,mobile=false,material=surface(shared,tile)){
+  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'>,level:TerrainLevel,mobile=false,retained?:TerrainMesh['material']){
+    const opening=cut?.(tile.x,tile.z,SIZE)
+    const material=retained??surface(shared,tile,null,null,opening)
+    // Coarser triangles can cross the track beyond the retaining wall.
+    if(opening)level=0
     // Only the two dense grids benefit from finer culling. Each patch has
     // independent buffers so its first upload waits until it enters the view.
     const step=[1,2,4][level],parts=mobile?[3,2,1][level]:1

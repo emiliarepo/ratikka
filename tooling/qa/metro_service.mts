@@ -5,6 +5,7 @@ import {readMetro,type MetroData} from '../web/metro/data.js'
 import {metroService,week,type MetroFrame,type MetroRoute,type MetroRun} from '../web/metro/service.js'
 import {MetroJourney,type DirectionId} from '../web/metro/journey.js'
 import {createStations} from '../web/metro/stations/index.js'
+import {createKalasatama} from '../web/metro/kalasatama/index.js'
 import {stationFrame} from '../web/metro/stations/frame.js'
 import {M300_LENGTH} from '../web/metro/m300/index.js'
 
@@ -13,15 +14,18 @@ const rates=[15,60]
 const speeds=[1,4]
 
 function stationObstacles({stations}:MetroData){
+  const decks=stations.some(s=>s.platforms)?createKalasatama('high'):undefined
   const context={fillText(){},fillRect(){},beginPath(){},arc(){},fill(){},ellipse(){},drawImage(){},putImageData(){},
     createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)})}
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   try{
     const halls=createStations(stations,'high')
+    if(decks)halls.obstacles.push(...decks.obstacles)
     halls.dispose()
     for(const s of stations)assert.ok(halls.obstacles.some(o=>o.stationId===s.id),s.fi)
     return halls.obstacles
   }finally{
+    decks?.dispose()
     Reflect.deleteProperty(globalThis,'document')
   }
 }
@@ -65,7 +69,7 @@ function timetable(j:MetroJourney,direction:DirectionId,data:MetroData){
     const trip=trips[n],following=runs[(n+1)%runs.length],offset=n===runs.length-1?week:0
     assert.equal(run.id,trip.date+'/'+trip.id)
     assert.equal(run.calls.length,stops.length)
-    const centre=Math.floor(stops.length/2)
+    const centre=stops.findIndex(s=>s.station==='1000103')
     const day=(Date.parse(trip.date)-Date.parse(data.week))/1000
     for(let i=centre-1;i<=centre+1;i++)assert.equal(run.calls[i].depart,trip.departures[i]+day)
     if(following.start+offset>run.end){
@@ -221,11 +225,15 @@ function drive(j:MetroJourney,direction:DirectionId,run:MetroRun,index:number,dt
   assert.equal(j.mode,'drive')
   const last=j.route.stops.length-1
   function step(input:Parameters<MetroJourney['advance']>[1]){
-    const before=j.train!.s
+    const before=j.train!.s,initial=j.train!.speed
     j.advance(dt,input)
     const f=j.train!
     assert.ok(f.s>=before&&f.speed>=0&&f.speed<=j.route.limit(f.s)+.01)
-    assert.ok(f.s-before<=dt*j.route.limit(before)+.01,'train jumped forward')
+    // At 4x a single frame can cross the end of a speed restriction.
+    // Enforce both the posted speed and the distance reachable under power.
+    const limit=Math.max(j.route.limit(before),j.route.limit(f.s))
+    const reach=dt*Math.min(limit,initial+.5*dt*1.12)
+    assert.ok(f.s-before<=reach+.01,'train jumped forward at '+before+' m')
     if(f.speed>0){
       assert.equal(f.doors,0)
       assert.equal(j.toggleDoors(),false)
@@ -322,7 +330,7 @@ function controls(j:MetroJourney){
 
 function audit(file:string){
   const data=readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString()))
-  assert.ok([3,5].includes(data.stations.length))
+  assert.ok([3,5,6,7].includes(data.stations.length))
   const service=metroService(data),obstacles=stationObstacles(data)
   const j=new MetroJourney(service,obstacles)
   controls(j)
@@ -333,7 +341,8 @@ function audit(file:string){
   const stats={minDelayedSpacing:Infinity}
   for(const direction of directions){
     const route=service.routes[direction],{runs,busy}=sampleRuns(route)
-    const release=route.runs.find(r=>route.at(r.calls[0].depart).some(t=>t.run.id!==r.id&&t.speed>0))
+    const release=route.runs.find(r=>route.at(r.calls[0].arrive+300).some(t=>t.run.order<r.order&&t.speed>0))??
+      route.runs.find(r=>route.at(r.calls[0].depart).some(t=>t.run.id!==r.id&&t.speed>0))
       ??route.runs.find(r=>route.at(r.calls[0].depart).length>1)
     assert.ok(release)
     for(const hz of rates)for(let index=1;index<route.stops.length-1;index++){

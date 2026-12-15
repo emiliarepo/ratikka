@@ -134,6 +134,23 @@ class Announcements(unittest.TestCase):
                 "H0020": ["H0020", "H0021"],
                 "H0251": ["H0022", "H0023", "H0251", "H0252", "H0307", "H0308"],
             }
+            with gzip.open(metro) as f:
+                network = json.load(f)
+            stations = {station["id"] for station in network["stations"]}
+            for station, key, other, fi, sv in (
+                ("1000106", "H0024", "H0025", "Sörnäinen", "Sörnäs"),
+                ("1000107", "H0026", "H0027", "Kalasatama", "Fiskehamnen"),
+            ):
+                if station in stations:
+                    calls = [stop["code"] for direction in network["directions"]
+                             for stop in direction["stops"] if stop["station"] == station]
+                    self.assertCountEqual(calls, [key, other])
+                    platforms[key] = [key, other]
+                    self.assertEqual(by_code[key], (fi, sv))
+                    self.assertEqual(by_code[other], (fi, sv))
+                else:
+                    self.assertNotIn(key, by_code)
+                    self.assertNotIn(other, by_code)
             by_id = {c["id"]: c["codes"] for c in clips}
             for key, codes in platforms.items():
                 self.assertEqual(by_id[key], codes)

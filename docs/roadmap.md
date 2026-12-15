@@ -6,11 +6,11 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 **First priority is tile import.** Every ordinary tile should get the same [geometry checks](#automated-city-checks), including places people walk to away from tram lines. Repair clear cases automatically. Keep uncertain geometry intact and return the source, location, level and reason for review. Test negative coordinates, missing neighbours, contradictory elevations, malformed footprints and pedestrian passages. Make quick local rebuilds produce the same result as a fresh city. Keep ignored paths limited to generated files, caches, private inputs and protected data. Verify the ignore rules in a clean checkout.
 
-**Live.** [RATIKKA 1.4.0](https://ratikka.emiliarepo.dev/) adds line 15, the short Artic X34, speech, new street scenes, smoother walking, a revised traffic controller and the [expanded city](#expansion-after-the-current-tram-network). Its [web edition](web-edition.md) preserves every centimetre in the compiler's terrain grid. Repeat the geometry, journey and package checks when replacing a city.
+**Live.** [RATIKKA 1.5.0](https://ratikka.emiliarepo.dev/) adds the [M300 and five metro stations](metro.md) from Ruoholahti to Hakaniemi. Tram lines 5, 5T, 7 and 8 have graduated from Beta. Keep line 9 in Beta while the [road queues](line-9-review.md) remain reproducible.
 
 **In parallel.** Address the [terminus queues](issues.md#map-and-movement), pedestrian controls, memory pressure on Safari and [graphics in motion](#graphics-and-trees). Verify the shared network at 15 and 60 Hz. Keep release checks for each Beta line independent. Preserve a clear entry point to the game on GitHub, with the postcard, Play link, suggested rides, current coverage, About text and project topics.
 
-**Metro in development.** Drive or ride the M300 on a local five-station section between Ruoholahti and Hakaniemi. Check all ten street transfers, both driving directions, the mobile controls, audio, platform performances and how signs show real destinations beyond the playable section. Check early arrivals and delayed trains when the driver steps off. Continue tram improvements in parallel. Commuter trains remain outside scope.
+**Eastern metro.** The seven-station candidate adds [Sörnäinen](metro-east.md) and [Kalasatama](metro-daylight.md). Check right-hand boarding on both side platforms, all 17 street transfers and both tunnel mouths before release. Next, fit the open-air track and island at Kulosaari. Continue tram improvements in parallel. Commuter trains remain outside scope.
 
 ### Automated city checks
 
@@ -89,7 +89,7 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 
 ## Journey menus and remaining checks
 
-The [public game](https://ratikka.emiliarepo.dev/) is [RATIKKA 1.4.0](../CHANGELOG.md). Keep the existing journey picker and original opening view.
+The [public game](https://ratikka.emiliarepo.dev/) is [RATIKKA 1.5.0](../CHANGELOG.md). Keep the existing journey picker and original opening view.
 
 **Live, 15 December.** Version 1.2.0 includes [Pause, three live title cameras and five loading prints](menu.md). Chromium and WebKit passed the desktop, portrait and landscape flows. The theme follows the device by default, with separate Light and Dark choices. Check the real phone and controller hardware and longer journeys. Keep the following cases as regressions.
 
@@ -217,5 +217,5 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 **On the public site.** The expanded tile importer now covers Helsinki and Espoo. The [source inventory](extent.md) records the elevation and building data. The [release checks](traffic-controller.md#expanded-city-checks) cover 32 directions, all 68 calls and both end changes on line 15. Preserve the checks for each new city build.
 
 - **Tram 15, Itäkeskus – Keilaniemi.** Ride the [X54 through both end changes](jokeri-service.md). Revisit the [station approaches](jokeri-walk.md), the bridge paths and [nearby buildings](jokeri-neighbours.md). Check both the tram window and street. Six narrow platforms have no full shelter. Verify where pedestrians can reach the shared paths and short stairs.
-- **First metro section.** The [five-station build](metro.md) runs from Ruoholahti to Hakaniemi. Check all platform transfers, cab handoffs, through rides and last-stop instructions on each extension. The [platform performances](events.md#metro-platforms) vary by visit.
+- **First metro section.** The [first five stations](metro.md) opened between Ruoholahti and Hakaniemi in 1.5.0. Check all platform transfers, cab handoffs, through rides and last-stop instructions on each extension. The [platform performances](events.md#metro-platforms) vary by visit.
 - **Later metro expansion.** Add stations, liveries and the remaining branches after that section works. Reuse the checks for tunnel portals, elevated approaches, station circulation, train clearances, signalling and service patterns.

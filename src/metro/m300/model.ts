@@ -450,3 +450,69 @@ export function buildGangway(materials: Materials, near: boolean) {
   finish();
   return group;
 }
+
+// The seated camera rides in the leading car. Only its fixed batches need these variants.
+export function saloonLighting(body: T.Group, materials: Materials) {
+  const lining = materials.glow.clone();
+  const panes = materials.glass.clone();
+  const tunnel = new T.Vector2();
+  lining.onBeforeCompile = (shader, renderer) => {
+    materials.glow.onBeforeCompile(shader, renderer);
+    shader.uniforms.tunnel = { value: tunnel };
+    shader.vertexShader = 'uniform vec2 tunnel;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+      #include <begin_vertex>
+      // Bore fixtures alternate sides every 18 m. Fade well before the next bay.
+      float s = tunnel.x - position.z;
+      float lamp = floor(s / 18. + .5);
+      float side = 1. - 2. * mod(lamp, 2.);
+      float spill = 1. - smoothstep(0., 6., abs(s - lamp * 18.));
+      spill *= smoothstep(-1.6, 1.6, side * position.x);
+      if (position.y > 1.3 && position.y < 3.15 && position.z > -8.1 && position.z < 10.6)
+        vColor.rgb += tunnel.y * spill * (vColor.rgb + .13) * vec3(.38, .24, .12);
+      `,
+    );
+  };
+  panes.onBeforeCompile = (shader) => {
+    shader.uniforms.tunnel = { value: tunnel };
+    shader.vertexShader = 'varying vec2 reflection;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+      #include <begin_vertex>
+      // Inverse rigid transform of the eye into car space.
+      vec3 eye = -modelViewMatrix[3].xyz * mat3(modelViewMatrix);
+      // Project the mirrored ceiling strips (|x| = 1.01, y = 3.19) onto the pane.
+      float gap = abs(position.x - eye.x);
+      vec2 height = (3.19 - eye.y) * gap / (gap + vec2(.521, 2.541));
+      reflection = abs(position.x) > 1.52 && position.z > -8.1 ? position.y - eye.y - height : vec2(1.);
+      `,
+    );
+    shader.fragmentShader = 'uniform vec2 tunnel; varying vec2 reflection;\n' + shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      vec2 strip = 1. - smoothstep(vec2(.025, .004), vec2(.085, .018), abs(reflection));
+      outgoingLight += tunnel.y * dot(strip, vec2(.14, .10)) * vec3(.9, .97, 1.);
+      #include <opaque_fragment>
+      `,
+    );
+  };
+  const fixed = body.children.filter((child): child is T.Mesh => child instanceof T.Mesh);
+  return {
+    update(s: number, darkness: number) {
+      const changed = Boolean(tunnel.y) !== Boolean(darkness);
+      tunnel.set(s, darkness);
+      if (!changed) return;
+      for (const mesh of fixed) {
+        if (mesh.material === materials.glow || mesh.material === lining)
+          mesh.material = darkness ? lining : materials.glow;
+        if (mesh.material === materials.glass || mesh.material === panes)
+          mesh.material = darkness ? panes : materials.glass;
+      }
+    },
+    dispose() {
+      lining.dispose();
+      panes.dispose();
+    },
+  };
+}

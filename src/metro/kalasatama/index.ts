@@ -1,0 +1,146 @@
+import {CanvasTexture,Group,RepeatWrapping,SRGBColorSpace,Vector3} from 'three'
+import {Batch,type Point,type Obstacle} from '../stations/frame.js'
+
+const ink=0x202c34,steel=0x71838a,oak=0xc58a50
+const rows=['Kalasatama   Fiskehamnen','2   Itäkeskus   Östra centrum','1   Keskusta   Centrum',
+  'A    Ulos   Ut     •     REDI','A    ↓    Ulos   Ut']
+
+function texture(width:number,height:number,draw:(c:CanvasRenderingContext2D)=>void){
+  if(typeof document==='undefined')return
+  const canvas=document.createElement('canvas')
+  canvas.width=width
+  canvas.height=height
+  draw(canvas.getContext('2d')!)
+  const map=new CanvasTexture(canvas)
+  map.colorSpace=SRGBColorSpace
+  map.anisotropy=4
+  map.wrapS=RepeatWrapping
+  return map
+}
+
+function paving(c:CanvasRenderingContext2D){
+  // Four metres along the platform, inner edge at the bottom of the texture.
+  c.fillStyle='#827f79'
+  c.fillRect(0,0,800,1000)
+  for(let i=0;i<8;i++)for(let j=0;j<10;j++){
+    const v=176+(i*17+j*11)%9
+    c.fillStyle=`rgb(${v},${v-2},${v-7})`
+    c.fillRect(i*100+1,j*100+1,98,98)
+  }
+  c.fillStyle='#f9cd35'
+  c.fillRect(0,894,800,25)
+  c.fillStyle='#eeeada'
+  for(let i=0;i<8;i++)c.fillRect(100*i,950,99,50)
+  for(let j=0;j<4;j++){
+    c.fillStyle='#817967'
+    c.fillRect(0,798+j*18,800,11)
+    c.fillStyle='#e6e1d3'
+    c.fillRect(0,798+j*18,800,8)
+  }
+  const shade=c.createLinearGradient(0,0,0,1000)
+  shade.addColorStop(0,'#1c202868')
+  shade.addColorStop(.6,'#1c202800')
+  shade.addColorStop(1,'#1c202820')
+  c.fillStyle=shade
+  c.fillRect(0,0,800,1000)
+}
+
+export function createKalasatama(quality:'light'|'high'){
+  const group=new Group(),obstacles:Obstacle[]=[]
+  group.name='Kalasatama'
+  group.position.set(1742,0,-1942)
+  group.rotation.y=-Math.atan2(.222,.975)
+  group.updateMatrixWorld()
+  const world=(x:number,z:number)=>group.localToWorld(new Vector3(x,13.3,z))
+  const floor=texture(800,1000,paving)
+  const atlas=texture(1024,128*rows.length,c=>{
+    c.font='bold 80px Arial'
+    c.textAlign='center'
+    c.textBaseline='middle'
+    rows.forEach((text,i)=>{
+      c.fillStyle=i===0?'#ec412a':i<3?'#143454':'#222930'
+      c.fillRect(0,i*128,1024,128)
+      c.fillStyle=i<3?'white':'#ffdf67'
+      c.fillText(text,512,i*128+66,950)
+    })
+  })
+  const local=(p:Point)=>p
+  const solid=new Batch(local),letters=new Batch(local,atlas),deck=new Batch(local,floor)
+  const box=solid.box.bind(solid)
+  function label(x:number,z:number,dx:number,dz:number,y:number,width:number,h:number,row:number){
+    const p=(u:number,v:number):Point=>[x+dx*u*width,y+h*v,z+dz*u*width]
+    letters.quad(p(-.5,0),p(.5,0),p(.5,1),p(-.5,1),0xffffff,[1.45,1.45,1.45,1.45],
+      1,.98/rows.length,1-(row+.99)/rows.length)
+  }
+  function block(u:number,v:number,radius:number){
+    const {x,z}=world(u,v)
+    obstacles.push({stationId:'1000107',x,z,radius})
+  }
+  for(const side of [1,-1]){
+    const edge=side>0?-10.42:-17.63,back=side>0?-5.47:-22.55
+    const v=(inset:number)=>edge+inset*side
+    deck.quad([-77,13.3,edge],[51,13.3,edge],[51,13.3,back],[-77,13.3,back],0xffffff,undefined,32)
+    // The south screen ends at u=20. The north side meets the mall at v=-22.14.
+    const rear=side>0?4.79:4.43
+    if(side>0){
+      for(let i=0;i<=15;i++)box(20+2*i,13.3,v(rear),.07,1.18,.07,steel)
+      for(const h of [13.52,14.01,14.48])box(35,h,v(rear),30,.055,.07,steel)
+    }else{
+      for(let x=20;x<51;x+=2)box(x,13.3,v(rear),.105,4.57,.14,steel)
+      box(35.5,16.98,v(4.37),31,.16,.17,ink)
+      box(35.5,16.93,v(4.35),31,.05,.11,0xffefcf)
+    }
+    // Centres behind the wall bound the back of the aisle with fewer circles.
+    for(let x=20;x<=50;x+=1.5)block(x,v(rear+1.12),1.25)
+    if(side<0)for(let i=0;i<=24;i++)block(-77+i*97/24,v(4.54),.31)
+    box(50,14.48,v((rear+.34)/2),.07,.055,rear-.34,steel)
+    for(const d of [.34,2.56,rear])box(50,13.3,v(d),.07,1.18,.07,steel)
+    for(let i=0;i<6;i++)block(50,v(.34+i*.8),.28)
+    for(const x of [-66,-45,-6,13,26,43]){
+      const z=v(4.07)
+      box(x,14.75,z,6.65,.85,.1,ink)
+      label(x,z-side*.055,-side,0,14.8,6.53,.75,0)
+      for(const d of [-2.9,2.9])box(x+d,13.3,z,.075,1.45,.075,steel)
+      for(let i=-6;i<=6;i++)block(x+i*.5,z,.29)
+      for(const d of [-1.52,0,1.52]){
+        box(x+d,13.3,v(3.83),.09,.4,.46,steel)
+        if(quality==='high')box(x+d,13.78,v(3.84),.055,.15,.37,ink)
+      }
+      for(let i=0;i<4;i++)box(x,13.7,v(3.59+i*.13),3.72,.07,.117,oak)
+      for(let i=0;i<3;i++)box(x,13.83+i*.123,v(4),3.72,.106,.06,oak)
+      for(let i=-3;i<=3;i++)block(x+i*.5,v(3.78),.39)
+    }
+    // A lands beside the pavilion, between the two seating bays.
+    const exit=side>0?-24.574:-24.45
+    box(exit,13.3,v(4.38),3.46,2.85,.92,ink)
+    for(const dir of [-1,1]){
+      box(exit+dir*1.65,13.3,v(3.84),.14,2.24,.19,steel)
+      box(exit+dir*1.65,15.55,v(3.82),.14,.55,.23,ink)
+    }
+    box(exit,15.48,v(3.76),3.26,.05,.31,0xffefcf)
+    box(exit,15.39,v(3.87),3.02,.08,.14,steel)
+    for(const d of [-.74,.74]){
+      box(exit+d,13.32,v(3.89),1.43,2.13,.08,0x405962)
+      box(exit+d,14.2,v(3.83),1.4,.065,.045,steel)
+      box(exit+d,14.82,v(3.84),1.31,.04,.03,0xb7d2d3)
+      box(exit+d*.24,14.11,v(3.8),.044,.47,.055,0xc0caca)
+      box(exit+d,13.42,v(3.84),1.26,.24,.03,steel)
+    }
+    label(exit,v(3.9),-side,0,15.55,3.32,.52,3)
+    for(let i=-3;i<=3;i++)block(exit+i*.5,v(4),.27)
+    for(const x of [-55,exit,4,29]){
+      for(const d of [1.01,3.75])box(x,16.56,v(d),.04,1.33,.04,steel)
+      box(x,15.96,v(2.38),.15,.62,3.38,ink)
+      box(x,15.93,v(2.38),.13,.03,3.24,0xfff1cc)
+      for(const dir of [-1,1])label(x+dir*.08,v(2.38),0,-dir,16,3.28,.54,x===exit?4:side>0?1:2)
+    }
+  }
+  const release=[solid,letters,deck].map(batch=>batch.finish(group))
+  const centre:Point=world(-13,-14).toArray()
+  return {group,centre,obstacles,dispose(){
+    group.removeFromParent()
+    for(const free of release)free()
+    floor?.dispose()
+    atlas?.dispose()
+  }}
+}

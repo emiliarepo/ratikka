@@ -1,4 +1,5 @@
 import {alignment} from './bore/alignment.js'
+import {platformFor} from './stations/frame.js'
 import type {MetroData,MetroDirection,MetroTrip} from './data.js'
 import {M300_LENGTH} from './m300/index.js'
 
@@ -70,7 +71,9 @@ export function doorsAt(seconds:number,elapsed=dwell-seconds){
 }
 
 function line(data:MetroData,d:MetroDirection){
-  const {stops,id}=d,stations=id===0?data.stations:[...data.stations].reverse()
+  const {stops,id}=d
+  const stations=data.stations.map(s=>platformFor(s,id))
+  if(id===1)stations.reverse()
   const track=alignment(d,stations)
   const length=track.end,last=stops.length-1
   function pose(s:number){
@@ -85,6 +88,16 @@ function line(data:MetroData,d:MetroDirection){
       value=n
     }
     return value/3.6
+  }
+  // Brake to the exact start of each lower limit. Sampling ahead in
+  // whole metres can put the first frame across a portal over its limit.
+  function speedCeiling(s:number){
+    let speed=limit(s)
+    for(const [at,n] of d.limits){
+      if(at<=s||n/3.6>=speed)continue
+      speed=Math.min(speed,Math.sqrt((n/3.6)**2+2*(at-s)))
+    }
+    return speed
   }
   const entryLength=stops[0].s-M300_LENGTH/2
   const approach=tail(entryLength,limit(0))
@@ -206,7 +219,7 @@ function line(data:MetroData,d:MetroDirection){
     }
     return rows
   }
-  return {id,stops,stations,length,pose,limit,runs,next,sample,at,restartExtra}
+  return {id,stops,stations,length,pose,limit,speedCeiling,runs,next,sample,at,restartExtra}
 }
 export type MetroRoute=ReturnType<typeof line>
 export function metroService(data:MetroData){

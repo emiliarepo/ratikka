@@ -42,43 +42,54 @@ export const ramp = (x: number) => {
 };
 
 export function cast(station: Station, obstacles: readonly Obstacle[], high: boolean, seed: number) {
-  const frame = stationFrame(station);
-  const { world, length, half } = frame;
-  const point = (x: number, inset: number, side: number) => world([x, 0, side * (half(x) - inset)]);
-  const blocked = obstacles.filter((o) => o.stationId === station.id);
-  for (const {
-    landing: [x, , z],
-  } of station.entrances)
-    blocked.push({ stationId: station.id, x, z, radius: 2 });
   for (const c of station.id) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   }
   return ([0, 1] as const).map((direction) => {
-    const side = direction === 0 ? 1 : -1;
+    const deck = station.platforms?.[direction];
+    const frame = stationFrame(deck ? { ...station, platform: deck } : station);
+    const { world, length, half } = frame;
+    const side = (direction === 0 ? 1 : -1) * (deck ? -1 : 1);
+    const at = (x: number, inset: number) => world([x, 0, side * (half(x) - inset)]);
+    const blocked = obstacles.filter((o) => o.stationId === station.id);
+    for (const entrance of station.entrances) {
+      const [x, , z] = entrance.landings?.[direction] ?? entrance.landing;
+      blocked.push({ stationId: station.id, x, z, radius: 2 });
+    }
     const people: Person[] = [];
+    const occupied: [number, number][] = [];
     function add(x: number, inset: number, role: Role, phase: number, include = true) {
       const run =
         role.kind === 'walk' ? role.run : role.kind === 'scene' && role.guest && role.act === 'reunion' ? 3 : 0;
       const end = x + run;
       if (x < 2 || end > length - 2) return;
       for (let u = x; u <= end + 0.001; u += 0.5) {
-        const [a, , b] = point(u, inset, side);
+        const [a, , b] = at(u, inset);
         if (blocked.some((o) => Math.hypot(a - o.x, b - o.z) < o.radius + 0.83)) return;
+      }
+      if (deck && role.kind !== 'walk') {
+        if (occupied.some(([a, b]) => x < b + 0.9 && end > a - 0.9)) return;
+        occupied.push([x, end]);
       }
       const scale = 0.91 + random() * 0.17,
         style = Math.floor(random() * 65536);
       if (include) people.push({ x, inset, role, phase, scale, style });
     }
+    // On side platforms keep walkers between the boarding strip and the seated bays.
+    const sceneInset = deck ? 3.48 : 5.52;
     const scene = random();
     if (scene < 0.76) {
       const act = encounters[Math.floor(random() * encounters.length)],
         phase = random() * 90;
-      add(length / 2 - 0.65, 5.52, { kind: 'scene', act, guest: false }, phase);
+      add(length / 2 - 0.65, sceneInset, { kind: 'scene', act, guest: false }, phase);
       if (act !== 'watch' && act !== 'stretch') {
-        add(length / 2 + 0.65, 5.52, { kind: 'scene', act, guest: true }, phase);
-        if (people.length !== 2) people.length = 0;
+        add(length / 2 + 0.65, sceneInset, { kind: 'scene', act, guest: true }, phase);
+        if (people.length !== 2) {
+          people.length = 0;
+          occupied.length = 0;
+        }
       }
     }
     for (const door of M300_DOORS) {
@@ -86,7 +97,7 @@ export function cast(station: Station, obstacles: readonly Obstacle[], high: boo
         n = 1 + Math.floor(random() * 3),
         sign = random() < 0.5 ? 1 : -1;
       for (let j = 0; j < n; j++) {
-        const inset = 2.42 + random() * 0.28;
+        const inset = deck ? 3.4 + random() * 0.16 : 2.42 + random() * 0.28;
         const turn = j === 0 && n > 1 ? 0.83 * sign : j === 1 ? -0.76 * sign : random() - 0.5;
         const x = length / 2 + door + sign * (1.12 + j * 1.04);
         if (skip < 0.72) add(x, inset, { kind: 'wait', turn }, random() * 90, high || j < 2);
@@ -95,10 +106,10 @@ export function cast(station: Station, obstacles: readonly Obstacle[], high: boo
     const count = 4;
     for (let i = 0; i < count; i++) {
       const span = (length - 10) / count;
-      add(5 + span * i, 4, { kind: 'walk', run: Math.floor(span - 2) }, random() * 90, high || i !== 3);
+      add(5 + span * i, deck ? 2.45 : 4, { kind: 'walk', run: Math.floor(span - 2) }, random() * 90, high || i !== 3);
     }
-    const [a, , b] = point(0, 0, side),
-      [c, , d] = point(length, 0, side);
+    const [a, , b] = at(0, 0),
+      [c, , d] = at(length, 0);
     return {
       station: station.id,
       centre: frame.centre,
@@ -107,7 +118,7 @@ export function cast(station: Station, obstacles: readonly Obstacle[], high: boo
       direction,
       side,
       heading: Math.atan2(c - a, d - b),
-      at: (x: number, inset: number) => point(x, inset, side),
+      at,
     };
   });
 }

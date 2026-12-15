@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,BufferGeometry,Group,Mesh,MeshLambertMaterial,Raycaster,Vector3,type Object3D} from 'three'
 import {createMetrosilta} from '../web/metrosilta/index.js'
 import {readMetro} from '../web/metrosilta/data.js'
+import {terrainKit} from '../web/view/terrain.js'
 import {xyz} from '../web/view/mesh.js'
 import {record} from '../web/core/rc.js'
 
@@ -98,6 +99,51 @@ test('soffits, bearing caps and piers clear the mapped streets',{skip:!city?.pas
       ray.ray.origin.set(x+(u-x)*i/40,y,z+(v-z)*i/40)
       const hit=ray.intersectObject(root)[0]
       assert.ok(hit&&hit.distance>min,JSON.stringify([ray.ray.origin,hit?.distance]))
+    }
+  }
+})
+
+test('daylight opens only the western pair and seals each throat against the bore',{skip:!city?.pasila},()=>{
+  assert.ok(city)
+  const [west,east]=readMetro(city.metrosilta)
+  const p=west.rows[0],q=east.rows.at(-1)!
+  for(const daylight of [false,true]){
+    const root=new Group()
+    const bridge=createMetrosilta(root,city.metrosilta,daylight)
+    assert.ok(bridge)
+    assert.equal(!!bridge.terrainCut,daylight)
+    const terrain=terrainKit({bounds:[768,-2304,1344,-2112]},{step:8,h:'',ground:''},{u:{}},bridge.terrainCut)
+    for(const i of [4,5,6]){
+      const tile={x:i*192,z:-2304,key:i+'_-12',h:new Int16Array(193**2),ground:new Uint8Array(193**2),dim:193,factor:1}
+      const field=terrain.create(tile,2)
+      assert.ok(field instanceof Mesh)
+      const grid=daylight&&i>=5?193:49
+      assert.equal(field.geometry.getAttribute('position').count,grid*grid+4*grid)
+      field.userData.dispose()
+    }
+    const ray=new Raycaster(new Vector3(),new Vector3(p.tx,0,p.tz),0,8.5)
+    for(const sign of [-1,1]){
+      const c=sign*p.half,floor=sign<0?0:p.south-p.y
+      for(const x of [-1.6,0,1.6])for(const h of [.3,2.52,3.7]){
+        ray.ray.origin.fromArray(xyz(p,c+x,floor+h,-6.25))
+        ray.ray.direction.set(p.tx,0,p.tz)
+        const hit=ray.intersectObject(root)[0]
+        if(daylight)assert.equal(hit,undefined)
+        else assert.ok(hit&&Math.abs(hit.distance-5.1)<.01)
+      }
+      if(daylight)for(const u of [-5.95,-4,-1.09,0,1.5]){
+        ray.ray.origin.fromArray(xyz(p,c,floor+2,u))
+        for(const [dx,dy,dz,d] of [[0,1,0,2.48],[0,-1,0,2.37],[-p.tz,0,p.tx,1.94],[p.tz,0,-p.tx,1.94]]){
+          ray.ray.direction.set(dx,dy,dz)
+          const hit=ray.intersectObject(root)[0]
+          // Outside the bore the graded ballast and sleepers cover the floor.
+          if(dy<0&&u>=0)assert.ok(hit&&hit.distance>2&&hit.distance<=2.38)
+          else assert.ok(hit&&Math.abs(hit.distance-d)<.005,JSON.stringify({sign,u,d,actual:hit?.distance}))
+        }
+      }
+      ray.ray.origin.fromArray(xyz(q,sign*q.half,2,-2))
+      ray.ray.direction.set(q.tx,0,q.tz)
+      assert.ok(ray.intersectObject(root)[0])
     }
   }
 })

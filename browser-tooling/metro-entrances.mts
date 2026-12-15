@@ -19,13 +19,17 @@ export function setup(stage:Stage,stations:Station[],quality:'light'|'high'){
     if(distance()>.001||Math.abs(p.y-y)>.001||p.bearing!==bearing||game.clock!==time)
       throw Error(entrance+' displaced spawn '+JSON.stringify(p))
     const surfaces=new Set<string>()
+    function checkPaving(){
+      const hit=city.ground.surface(p.x,p.z)
+      if(hit.blocked||!['granite','setts','pavement','asphalt pavement'].includes(hit.kind))
+        throw Error(entrance+' unsafe approach '+JSON.stringify(hit))
+      surfaces.add(hit.kind)
+    }
+    checkPaving()
     function walk(){
       for(let j=0;j<hz*6;j++){
         game.advance(1/hz,{forward:1})
-        const hit=city.ground.surface(p.x,p.z)
-        if(hit.blocked||!['granite','setts','pavement','asphalt pavement'].includes(hit.kind))
-          throw Error(entrance+' unsafe approach '+JSON.stringify(hit))
-        surfaces.add(hit.kind)
+        checkPaving()
       }
     }
     if(view==='exit'){

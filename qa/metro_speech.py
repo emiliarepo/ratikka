@@ -1,4 +1,7 @@
 """Replay scheduled M300 departures through the installed client and its Web Audio mix."""
+import argparse
+from pathlib import Path
+
 from browser import ROOT, chromium, serve
 from fleet_menu import ready
 
@@ -8,6 +11,8 @@ STOPS = [
     ('H0342', 'Rautatientori / Järnvägstorget'),
     ('H0020', 'Helsingin yliopisto / H:fors universitet'),
     ('H0251', 'Hakaniemi / Hagnäs'),
+    ('H0024', 'Sörnäinen / Sörnäs'),
+    ('H0026', 'Kalasatama / Fiskehamnen'),
 ]
 
 # Keep the real destination clock running behind a silent gain. Probe the last
@@ -74,6 +79,12 @@ def exercise(browser, url, hz):
     page.goto(url+'/?qa', wait_until='domcontentloaded')
     ready(page)
     page.wait_for_function('!!ratikka.subway')
+    names = page.evaluate("ratikka.subway.data.stations.map(s=>s.fi+' / '+s.sv)")
+    stops = {3: STOPS[1:4], 5: STOPS[:5], 7: STOPS}[len(names)]
+    assert names == [line for _, line in stops], names
+    inventory = page.request.get(url+'/audio/speech/index.json').json()['stops']
+    for clip, line in stops:
+        assert [row['id'] for row in inventory if row['fi']+' / '+row['sv'] == line] == [clip], line
     page.evaluate(SETUP, hz)
     tag = page.locator('#speech-caption')
 
@@ -91,7 +102,7 @@ def exercise(browser, url, hz):
             click('metro-go')
         assert response.value.finished() is None and response.value.ok
         assert page.evaluate('ratikka.metro.journey.mode') == mode
-        assert page.inner_text('#metro-station') == STOPS[origin][1].split(' / ')[0]
+        assert page.inner_text('#metro-station') == stops[origin][1].split(' / ')[0]
         assert tag.is_hidden()
         page.evaluate('step(1)')
 
@@ -103,7 +114,7 @@ def exercise(browser, url, hz):
         assert not errors, errors
 
     def call(index):
-        clip, line = STOPS[index]
+        clip, line = stops[index]
         page.evaluate('step(10)')
         assert not clips and tag.is_hidden(), clips
         page.evaluate('step(3)')
@@ -118,7 +129,8 @@ def exercise(browser, url, hz):
         page.evaluate('lines.length=0')
 
     defects = []
-    for index in (1, 2, 3, 4, 0):
+    control = stops[1][0]+'.mp3'
+    for index in [*range(1, len(stops)), 0]:
         begin(index)
         call(index)
         if index == 1:
@@ -145,7 +157,7 @@ def exercise(browser, url, hz):
         page.evaluate('step(13)')
         if key == 'captions':
             page.wait_for_function('peak()>.01', timeout=2000)
-            assert clips == ['H0016.mp3']
+            assert clips == [control]
         else:
             if key == 'muted':
                 page.evaluate("ratikka.setting('muted',false); step(5)")
@@ -167,22 +179,22 @@ def exercise(browser, url, hz):
     page.evaluate('step(6)')
     page.keyboard.up('w')
     tag.wait_for(timeout=4000)
-    assert tag.inner_text() == STOPS[1][1]
+    assert tag.inner_text() == stops[1][1]
     page.wait_for_function('peak()>.01', timeout=2000)
     home()
-    assert clips == ['H0016.mp3']
+    assert clips == [control]
     clips.clear()
     page.evaluate('lines.length=0')
 
     # Hold a real response across exit, then release it in a different train.
     pending = []
-    page.route('**/speech/stops/H0016.mp3', lambda route: pending.append(route))
+    page.route('**/speech/stops/'+control, lambda route: pending.append(route))
     begin(1)
     page.evaluate('step(13)')
     page.wait_for_timeout(100)
     assert len(pending) == 1
     home()
-    begin(3)
+    begin(len(stops)-1)
     pending[0].continue_()
     page.wait_for_timeout(400)
     assert tag.is_hidden() and not page.evaluate('lines') and page.evaluate('peak()<.0001')
@@ -193,6 +205,9 @@ def exercise(browser, url, hz):
 
 
 if __name__ == '__main__':
-    with serve(ROOT/'web') as url, chromium() as browser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--web', type=Path, default=ROOT/'web')
+    args = parser.parse_args()
+    with serve(args.web.resolve()) as url, chromium() as browser:
         failures = [item for hz in (15, 60) for item in exercise(browser, url, hz)]
         assert not failures, failures

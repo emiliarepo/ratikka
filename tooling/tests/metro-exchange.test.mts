@@ -112,3 +112,44 @@ for(const folder of ['metro-five','metro']){
     model.dispose()
   })
 }
+
+const daylight='.local/metro-daylight/metro.rc'
+test('Kalasatama exchanges cross all four right sills in both directions',{skip:!existsSync(daylight)},()=>{
+  const service=metroService(readMetro(JSON.parse(gunzipSync(readFileSync(daylight)).toString())))
+  const model=createM300()
+  for(const route of service.routes)for(const hz of [15,60]){
+    const index=route.stations.findIndex(s=>s.id==='1000107')
+    const run=route.runs[0],start=run.calls[index].arrive
+    const cast=createExchange(service,'high',12),mesh=cast.group.children[2]
+    assert.ok(mesh instanceof InstancedMesh)
+    const eye=route.pose(route.stops[index].s)
+    const crossed=new Set<number>(),a=mesh.instanceMatrix.array
+    for(let k=0;k<=12*hz;k++){
+      const frame=route.sample(run,start+k/hz,0)
+      model.update(route,frame.s,frame.doors,'right')
+      cast.update(start+k/hz,eye,[{model,direction:route.id,frame}])
+      assert.equal(mesh.count,12)
+      for(const d of [1,4,7,10]){
+        const sill=model.door(d,'right')
+        const distances:number[]=[]
+        for(let i=12;i<mesh.count*16;i+=16){
+          const dx=a[i]-sill.x,dz=a[i+2]-sill.z
+          const along=dx*sill.tx+dz*sill.tz,out=dz*sill.tx-dx*sill.tz
+          if(Math.abs(along)>2||out< -4)continue
+          assert.ok(Math.abs(out)<=1.8)
+          if(Math.abs(out)<.15){
+            assert.ok(Math.abs(along)<.001&&frame.doors>.9)
+            crossed.add(d)
+          }
+          distances.push(out)
+        }
+        assert.equal(distances.length,2)
+        if(k===0||k===12*hz)assert.equal(distances.filter(v=>v<0).length,1)
+        if(k===5*hz)assert.ok(distances.every(v=>v>0))
+      }
+    }
+    assert.equal(crossed.size,4)
+    cast.dispose()
+  }
+  model.dispose()
+})

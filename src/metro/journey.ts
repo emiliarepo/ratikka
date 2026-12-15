@@ -39,7 +39,8 @@ export class MetroJourney {
 
   constructor(readonly service:MetroService,readonly obstacles:readonly Obstacle[]){
     this.station=service.stations[0]
-    this.islands=new Map(service.stations.map(s=>[s.id,{...stationFrame(s),obstacles:obstacles.filter(o=>o.stationId===s.id)}]))
+    const decks=new Set(service.routes.flatMap(r=>r.stations))
+    this.islands=new Map([...decks].map(s=>[s,{...stationFrame(s),obstacles:obstacles.filter(o=>o.stationId===s.id)}]))
   }
   get route(){return this.service.routes[this.direction]}
   get walking(){return this.mode==='walk'}
@@ -47,7 +48,7 @@ export class MetroJourney {
   seconds(f:MetroFrame,i:number){
     return f.run.calls[i].depart+f.offset+shift(f.run,f.offset,i,this.changes)-this.clock
   }
-  index(direction=this.direction){return this.service.routes[direction].stations.indexOf(this.station)}
+  index(direction=this.direction){return this.service.routes[direction].stations.findIndex(s=>s.id===this.station.id)}
   private faceTrack(index:number){
     const p=this.route.pose(this.route.stops[index].s)
     this.person.bearing=Math.atan2(p.x-this.person.x,this.person.z-p.z)
@@ -99,8 +100,9 @@ export class MetroJourney {
 
   private atDoor(index:number,offset:number){
     const p=this.route.pose(this.route.stops[index].s+offset)
-    const gap=2.86
-    return {x:p.x+p.tz*gap,y:this.station.platform[0][1],z:p.z-p.tx*gap,bearing:Math.atan2(-p.tz,p.tx),pitch:-.07}
+    const side=this.route.stops[index].side==='left'?1:-1
+    const gap=side*2.86
+    return {x:p.x+p.tz*gap,y:this.station.platform[0][1],z:p.z-p.tx*gap,bearing:Math.atan2(-side*p.tz,-side*p.tx),pitch:-.07}
   }
   private place(index:number){
     const slots=M300_DOORS.map(d=>this.atDoor(index,d)).filter(p=>this.usable(p.x,p.z))
@@ -115,13 +117,15 @@ export class MetroJourney {
     if(!this.next())this.direction=other(this.direction)
     const slot=this.next()
     if(!slot)return false
+    this.station=this.route.stations[this.index()]
     this.clock=Math.max(this.clock,slot.depart-8)
     this.place(this.index())
     this.arrived=false
     return true
   }
   nearerTrack():DirectionId{
-    const island=this.islands.get(this.station.id)!
+    if(this.station.platforms)return this.direction
+    const island=this.islands.get(this.station)!
     const [, ,z]=island.local([this.person.x,this.person.y,this.person.z])
     return z>0?0:1
   }
@@ -134,7 +138,7 @@ export class MetroJourney {
     if(!f)return
     for(const d of M300_DOORS){
       const p=route.pose(f.s+d),dx=this.person.x-p.x,dz=this.person.z-p.z
-      const across=p.tz*dx-p.tx*dz
+      const across=(p.tz*dx-p.tx*dz)*(route.stops[i].side==='left'?1:-1)
       if(across>=1.68&&across<=4.2&&Math.abs(p.tx*dx+p.tz*dz)<2.05)return {dir,f}
     }
   }
@@ -159,7 +163,7 @@ export class MetroJourney {
     const f=this.train
     if(!f||f.stop===undefined||f.speed!==0||f.doors<.94)return false
     this.station=this.route.stations[f.stop]
-    const destination=this.islands.get(this.station.id)!.centre
+    const destination=this.islands.get(this.station)!.centre
     this.person={...this.person,x:destination[0],y:destination[1],z:destination[2]}
     this.place(f.stop)
     if(this.mode==='drive')this.dispatch.protect(this.route,f,this.clock,'alight')
@@ -181,9 +185,10 @@ export class MetroJourney {
     return [...rows.filter(row=>row.run.id!==f.run.id),f]
   }
   private usable(x:number,z:number){
-    const island=this.islands.get(this.station.id)!
+    const island=this.islands.get(this.station)!
     const [u,,v]=island.local([x,this.person.y,z])
     if(u<.55||u>island.length-.55||Math.abs(v)>island.half(u)-.45)return false
+    if(this.station.platforms&&island.half(u)+(this.direction===0?v:-v)>3.95)return false
     const [px,,pz]=island.world([u,0,v])
     if(Math.hypot(px-x,pz-z)>.025)return false
     return !island.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.radius+.25)**2)
@@ -206,8 +211,8 @@ export class MetroJourney {
     }
     const target=this.route.stops[f.next].s,remaining=target-f.s
     const acceleration=input.emergency?-1.5:input.brake?-1.25*input.brake:input.power?1.12*input.power:-.045
-    let ceiling=Math.sqrt(2*1.12*remaining)
-    for(let i=0;i<180;i+=4)ceiling=Math.min(ceiling,Math.sqrt(this.route.limit(f.s+i)**2+2*i))
+    const at=f.s+dt*(f.speed+dt*1.12/2)
+    const ceiling=Math.min(Math.sqrt(2*1.12*remaining),this.route.speedCeiling(at),this.route.limit(f.s))
     const speed=Math.max(0,Math.min(ceiling,f.speed+dt*acceleration))
     const distance=dt*(speed+f.speed)/2
     if(remaining<=distance+.005){

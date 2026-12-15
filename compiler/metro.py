@@ -22,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / '.local/sources'
 OUTPUT = ROOT / '.local/metro/metro.rc'
 EXTENDED_OUTPUT = ROOT / '.local/metro-five/metro.rc'
+DAYLIGHT_OUTPUT = ROOT / '.local/metro-daylight/metro.rc'
+EAST_OUTPUT = ROOT / '.local/metro-east/metro.rc'
 M300_DOORS = [-39.31, -32.31, -25.31, -18.055, -11.055, -4.055,
               4.055, 11.055, 18.055, 25.31, 32.31, 39.31]
 TRAIN = dict(type='M300', length=88.22, width=3.2, height=3.7, floor=1.1,
@@ -75,7 +77,8 @@ def read_osm(path, spec):
             require(platforms[start:start+len(expected)] == expected, rid)
         rail = []
         for w in track['ways']:
-            require(tags[w]['railway'] == 'subway' and tags[w]['tunnel'] == 'yes', w)
+            tunnel = w not in track.get('surface', [])
+            require(tags[w]['railway'] == 'subway' and (tags[w].get('tunnel') == 'yes') == tunnel, w)
             require(not rail or rail[-1] == refs[w][0], w)
             rail.extend(refs[w][1:] if rail else refs[w])
         for station in ordered:
@@ -167,7 +170,8 @@ def timetable(feed, spec, tags, section):
 
 
 def direction_path(index, spec, ways, tags, calls, trips, section):
-    track = spec['tracks'][index]['ways']
+    source = spec['tracks'][index]
+    track = [w for w in source['ways'] if w not in source.get('surface', [])]
     coordinates = [ways[track[0]].coords[0]]
     limits = []
     for w in track:
@@ -193,6 +197,9 @@ def direction_path(index, spec, ways, tags, calls, trips, section):
     sample = np.arange(start, end)
     line = np.array([raw.interpolate(d).coords[0] for d in sample])
     weights = np.ones(len(line))
+    # Follow the tighter mapped bend between Hakaniemi and Sörnäinen.
+    if len(ordered) == 6:
+        weights[abs(sample-distances[0 if index else -1]) < 700] = 2
     for d, station in zip(distances[section], stations):
         delta = sample-d
         mask = abs(delta) < 48
@@ -275,9 +282,10 @@ def islands(stations, edges, tags, xy, ways):
 def validate(data):
     require(data['version'] == 1 and data['train'] == TRAIN, 'format')
     stations = {st['id']: st for st in data['stations']}
-    require(len(stations) == len(data['stations']) in (3, 5)
+    require(len(stations) == len(data['stations']) in (3, 5, 6, 7)
             and [d['id'] for d in data['directions']] == [0, 1], 'coverage')
-    extended = len(stations) == 5
+    daylight = len(stations) == 7
+    extended = len(stations) >= 5
     rails = []
     for direction in data['directions']:
         index = direction['id']
@@ -291,7 +299,21 @@ def validate(data):
         require(rail.is_simple and s[0] == 0 and np.all((ds > 1.8) & (ds < 2.2))
                 and np.allclose(ds, np.linalg.norm(delta, axis=1), atol=.0001), 'distance')
         curvature = np.linalg.norm(np.diff(delta/ds[:, None], axis=0), axis=1)/ds[1:]
-        require(curvature.max() < 1/190 and np.max(abs(np.diff(y)/ds)) < .032, 'curve or grade')
+        grade = abs(np.diff(y)/ds)
+        if daylight:
+            mouth = direction['bore'][1-index]
+            sections = [[0., mouth], [mouth, s[-1]]]
+            boundary = (mouth, 70 if index else 80)
+            require(direction['bore'] == sections[index] and direction['surface'] == sections[1-index]
+                    and mouth in s and boundary in map(tuple, direction['limits'])
+                    and 960 < np.ptp(direction['surface']) < 975,
+                    'daylight boundary')
+            # Only the existing north cut, w18380572, exceeds 3.2%.
+            if index:
+                cut = (s[1:] <= mouth) & (s[:-1] >= mouth-196.14)
+                require(grade[cut].max() < .0382, 'north cut')
+                grade = grade[~cut]
+        require(curvature.max() < 1/190 and grade.max() < .032, 'curve or grade')
         limits = direction['limits']
         allowed = (60, 70, 80) if extended else (60, 70)
         require(limits[0][0] == 0 and all(0 <= a < s[-1] and b in allowed for a, b in limits)
@@ -299,22 +321,32 @@ def validate(data):
         stops = direction['stops']
         offsets = [stop['s'] for stop in stops]
         order = list(reversed(stations)) if index else list(stations)
+        central = [c['s'] for c in stops if c['station'] in ('1000102', '1000103', '1000104')]
         require([c['station'] for c in stops] == order
-                and all(450 <= distance <= 630 for distance in np.diff(offsets[1:-1] if extended else offsets))
+                and all(450 <= distance <= 630 for distance in np.diff(central))
                 and all(450 <= distance <= 1200 for distance in np.diff(offsets))
                 and min(offsets[0], s[-1]-offsets[-1]) >= (TAIL if extended else TAIL-1), 'continuation')
         for stop in stops:
             station = stations[stop['station']]
-            deck = np.array(station['platform'])
+            right = daylight and station['id'] == '1000107'
+            deck = np.array(station['platforms'][index] if right else station['platform'])
             island = Polygon(deck[:, [0, 2]])
             # Hakaniemi's two mapped platform lines are only about 10 m apart.
             minimum_width = 9.5 if station['id'] == '1000105' else 10
-            require(island.is_valid and island.minimum_clearance > minimum_width and stop['side'] == 'left'
+            if right:
+                minimum_width = 4.8
+                require(station['platform'] == station['platforms'][0] and len(station['platforms']) == 2,
+                        'side platforms')
+            require(island.is_valid and island.minimum_clearance > minimum_width
+                    and stop['side'] == ('right' if right else 'left')
                     and island.distance(rail) > 1.66 and np.ptp(deck[:, 1]) == 0, station['fi'])
             require(len(station['entrances']) >= 1, station['fi'])
             for entry in station['entrances']:
-                a, h, b = entry['landing']
-                require(h == deck[0, 1] and island.buffer(-3).contains(Point(a, b))
+                if right:
+                    require(len(entry['landings']) == 2 and entry['landing'] == entry['landings'][0],
+                            'side transfers')
+                a, h, b = entry['landings'][index] if right else entry['landing']
+                require(h == deck[0, 1] and island.buffer(-2 if right else -3).contains(Point(a, b))
                         and 0 < entry['y'] < 25, entry['id'])
             half_width = TRAIN['doorWidth']/2
             for offset in M300_DOORS:
@@ -322,11 +354,11 @@ def validate(data):
                 for jamb in (at-half_width, at+half_width):
                     before, after = [np.array(rail.interpolate(jamb+k).coords[0]) for k in (-1, 1)]
                     dx, dz = (after-before)/2
-                    left = np.array([dz, -dx])
+                    toward = np.array([dz, -dx])*(-1 if right else 1)
                     centre = (before+after)/2
                     require(abs(np.interp(jamb, s, y)+TRAIN['floor']-deck[0, 1]) < .001
-                            and .07 < island.distance(Point(centre+left*TRAIN['width']/2)) < .09
-                            and island.contains(Point(centre+left*4)), stop['code'])
+                            and .07 < island.distance(Point(centre+toward*TRAIN['width']/2)) < .09
+                            and island.contains(Point(centre+toward*4)), stop['code'])
         days = {date.fromisoformat(data['week'])+timedelta(days=i) for i in range(7)}
         trips = direction['trips']
         require({(date.fromisoformat(t['date']), t['line']) for t in trips}
@@ -342,7 +374,13 @@ def validate(data):
             if previous:
                 require(all(b-a >= 120 for a, b in zip(previous, absolute)), trip['id'])
             previous = absolute
-    require(rails[0].distance(rails[1]) > 10, 'opposing trains')
+    if daylight:
+        from shapely.ops import substring
+        bores = [substring(rail, *d['bore']) for rail, d in zip(rails, data['directions'])]
+        require(bores[0].distance(bores[1]) > 10, 'opposing bores')
+        for i, deck in enumerate(data['stations'][-1]['platforms']):
+            require(Polygon(np.array(deck)[:, [0, 2]]).distance(rails[1-i]) > 5, 'opposite deck')
+    require(rails[0].distance(rails[1]) > (3.45 if daylight else 10), 'opposing trains')
 
 
 def selection(extended):
@@ -358,8 +396,19 @@ def selection(extended):
     return spec
 
 
-def compile_metro(*, extended=False):
+def compile_metro(*, extended=False, east=False, daylight=False):
+    east = east or daylight
+    extended = extended or east
     spec = selection(extended)
+    if east:
+        spec['stations'].append(json.loads((ROOT/'sources/metro/east.json').read_text()))
+    if daylight:
+        from . import metro_daylight
+        extra = json.loads((ROOT/'sources/metro/daylight.json').read_text())
+        spec['stations'].append(extra['station'])
+        for i, track in enumerate(spec['tracks']):
+            outside = track['surface'] = extra['ways'][i]
+            track['ways'] = outside+track['ways'] if i else track['ways']+outside
     section = slice(None) if extended else slice(1, -1)
     pbf = CACHE/'osm/Helsinki.osm.pbf'
     gtfs = CACHE/'hsl/hsl.zip'
@@ -369,8 +418,17 @@ def compile_metro(*, extended=False):
     tags, xy, ways = read_osm(pbf, spec)
     with ZipFile(gtfs) as feed:
         calls, trips = timetable(feed, spec, tags, section)
+    if daylight:
+        terminal = spec['stations'].pop()
+        outer_calls = [calls[0].pop(), calls[1].pop(0)]
+        require(all(tags[w]['maxspeed'] == '80' for t in spec['tracks'] for w in t['surface']),
+                'daylight speed')
     directions, edges = zip(*(direction_path(i, spec, ways, tags, calls[i], trips[i], section) for i in range(2)))
     stations = islands(spec['stations'][section], edges, tags, xy, ways)
+    if daylight:
+        for i, direction in enumerate(directions):
+            metro_daylight.connect(direction, spec['tracks'][i], ways, outer_calls[i], ROOT/'web/city/paths.rc')
+        stations.append(metro_daylight.station(terminal, tags, xy, ways, surface, EDGE, round(12.2+TRAIN['floor'], 2)))
     data = dict(version=1, week=spec['week'], train=TRAIN, stations=stations, directions=directions)
     validate(data)
     return gzip.compress(json.dumps(data, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode(),
@@ -380,9 +438,12 @@ def compile_metro(*, extended=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--extended', action='store_true', help='include Ruoholahti and Hakaniemi')
+    parser.add_argument('--east', action='store_true', help='include Ruoholahti through Sörnäinen')
+    parser.add_argument('--daylight', action='store_true', help='include Ruoholahti through Kalasatama')
     args = parser.parse_args()
-    output = EXTENDED_OUTPUT if args.extended else OUTPUT
-    payload = compile_metro(extended=args.extended)
+    output = (DAYLIGHT_OUTPUT if args.daylight else EAST_OUTPUT if args.east
+              else EXTENDED_OUTPUT if args.extended else OUTPUT)
+    payload = compile_metro(extended=args.extended, east=args.east, daylight=args.daylight)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(payload)
     print(output, len(payload), hashlib.sha256(payload).hexdigest())

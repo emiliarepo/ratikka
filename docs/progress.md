@@ -328,6 +328,13 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 - [The five-station client](metro.md) joins Ruoholahti to Hakaniemi, with M1 and M2 services, an M300 cab and saloon, ten street transfers, live boards, passenger movement, platform performances and bilingual calls. The station levels and train details include estimates.
 - [Both timetable builds](metro-service.md) passed 320 sampled drives and 256 passenger rides after the dispatcher correction. Independent delayed handoffs retained at least 91.30 m between sampled train centres. The first implementation let a delayed train fall back onto the next service.
-- Checked all ten entrance round trips on Chromium and phone-sized WebKit. All 160 camera pairs matched at 15 and 60 Hz. The public 1.4.0 edition still has trams only.
+- Checked all ten entrance round trips on Chromium and phone-sized WebKit. All 160 camera pairs matched at 15 and 60 Hz. The initial public 1.4.0 edition had trams only.
 - Tested the five real station calls with speech, captions, manual doors and a live mute change at 15 and 60 Hz. Muting now stops an active announcement and its caption. Unmuting skips calls that have already passed. The [sound comparison](metro-sound.md) follows Kamppi to Rautatientori as the playable section grows.
 - Checked the [shop sign fix](street-atlas.md) with 97 successive shops, 81 visible together, a graphics restart and a return to the same street. Tested the [Nihti](solid.md) and [Tripla](tripla-depth.md) surface repairs and the [entrance check](stock-entries.md) against the expanded city. These changes are on main.
+
+- #250 reached main and the public edition as [1.5.0](../CHANGELOG.md). Both public addresses matched the packaged five-station build. Starting a metro journey preserves the previous street save. Returning to the title and choosing Continue restores that journey.
+
+### East to Kalasatama • 15 December 2026
+
+- The local seven-station build adds [Sörnäinen](metro-east.md), [Kalasatama](metro-daylight.md) and [two detailed Hämeentie façades](hameentie.md). The M300 leaves the tunnel, crosses the viaduct and opens its right-hand doors at REDI. The station has a separate platform for the return train. The scenery beyond the platforms uses the same streamed tiles as the street. Active street traffic stays with the suspended street journey.
+- All 3,838 dated trips loaded. The local service audit passed 264 passenger journeys and 296 driving cases. [Client tests](metro-client-replay.md) covered 17 entrances, transfers, the return camera and seven announcement pairs. The [view checks](metro.md#reproduce-the-checks) compared 232 stop and travel views plus 730 moving views through the tunnel mouths. These are local results. No physical phone timing was taken.

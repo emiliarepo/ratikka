@@ -3,7 +3,7 @@ import type {Kit} from './detail.js'
 const graphite=0x29383e,steel=0x5c6e74,aluminium=0xadb9b9,white=0xe0ded2
 const gold=0xc89943,concrete=0xafa79a,brick=0x713b33
 
-export function stationDetail({wall,part,flush}:Kit){
+export function stationDetail({wall,part,flush}:Kit,daylight=false){
   // West pavilion under the elevated station. Door centres taken from
   // w95841047 and w159206278 at the clipped public path endpoints.
   const west=wall(-21,0,0,-1)
@@ -54,25 +54,27 @@ export function stationDetail({wall,part,flush}:Kit){
     const sign=side<0? -21:21
     outer.label(sign,2.82,13.48,16.3,.48,'metro')
     outer.label(sign+9,13.95,14.1,15.46,.38,'station')
-    for(const x of [-68,-46,-22,4]){
-      const u=-(x+28.5)*side
-      inner.label(u,10.4,14.82,15.67,.78,'station')
-      inner.panel(u,10.45,14.72,14.81,.8,.25,white)
-      inner.panel(u,4.6,13.62,13.76,1.15,.59,0xb28456)
-      for(const d of [-1.85,0,1.85])inner.panel(u+d,.1,13.25,13.62,1.07,.42,steel)
-      for(const d of [-1.41,1.41])part(x,17.41,z-side*2.15+d,.055,.94,.055,graphite)
-      for(const dir of [-1,1]){
-        const board=wall(x,z-side*2.15,0,dir)
-        board.label(0,3.36,16.25,16.93,.11,side<0?'west':'east')
+    if(!daylight){
+      for(const x of [-68,-46,-22,4]){
+        const u=-(x+28.5)*side
+        inner.label(u,10.4,14.82,15.67,.78,'station')
+        inner.panel(u,10.45,14.72,14.81,.8,.25,white)
+        inner.panel(u,4.6,13.62,13.76,1.15,.59,0xb28456)
+        for(const d of [-1.85,0,1.85])inner.panel(u+d,.1,13.25,13.62,1.07,.42,steel)
+        for(const d of [-1.41,1.41])part(x,17.41,z-side*2.15+d,.055,.94,.055,graphite)
+        for(const dir of [-1,1]){
+          const board=wall(x,z-side*2.15,0,dir)
+          board.label(0,3.36,16.25,16.93,.11,side<0?'west':'east')
+        }
       }
+      // Platform safety band and ribbed tactile strip.
+      const edge=side<0?-17.95:-10.07
+      for(const [offset,w,color] of [[.12,.24,white],[.5,.13,0xecc13c],[.87,.39,0xa49e8c]]){
+        part(-13,13.265,edge+side*offset,128,.026,w,color)
+      }
+      for(let j=0;j<4;j++)part(-13,13.286,edge+side*(.72+j*.098),128,.024,.038,white)
+      for(let x=-76;x<51;x+=3.8)part(x,13.258,edge+side*2.3,.026,.014,4.5,steel)
     }
-    // Platform safety band and ribbed tactile strip.
-    const edge=side<0?-17.95:-10.07
-    for(const [offset,w,color] of [[.12,.24,white],[.5,.13,0xecc13c],[.87,.39,0xa49e8c]]){
-      part(-13,13.265,edge+side*offset,128,.026,w,color)
-    }
-    for(let j=0;j<4;j++)part(-13,13.286,edge+side*(.72+j*.098),128,.024,.038,white)
-    for(let x=-76;x<51;x+=3.8)part(x,13.258,edge+side*2.3,.026,.014,4.5,steel)
     inner.lamp(0,96.7,17.51,17.58,2.25,.13,0xfff0d7)
     for(const u of [-43.7,43.7]){
       outer.panel(u,9.42,11.92,13.35,.45,.69,brick)
@@ -91,7 +93,7 @@ export function stationDetail({wall,part,flush}:Kit){
     end.label(0,.97,16.7,17.67,.16,'metro')
     const inside=wall(-75.63,z,0,-1)
     inside.panel(0,4.55,13.26,17.78,.09,.16,brick)
-    inside.label(0,3.28,14.61,15.14,.28,'exit')
+    if(!daylight)inside.label(0,3.28,14.61,15.14,.28,'exit')
   }
   for(const x of [-77.18,-75.12,-73.06]){
     for(const h of [17.71,18.48])part(x,h,-13.6,.14,.12,19.54,white)

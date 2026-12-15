@@ -2,7 +2,7 @@ import {finite,list,numbers,record} from '../core/rc.js'
 import {M300_DOORS,M300_DOOR_WIDTH,M300_FLOOR,M300_LENGTH,M300_WIDTH} from './m300/index.js'
 import type {Station} from './stations/index.js'
 import type {Direction} from './bore/alignment.js'
-import type {Point} from './stations/frame.js'
+import type {Entrance,Point} from './stations/frame.js'
 
 export interface MetroTrip {
   id:string
@@ -18,7 +18,7 @@ export interface MetroStop {
   code:string
   stopId:string
   s:number
-  side:'left'
+  side:'left'|'right'
 }
 export interface MetroDirection extends Direction {
   limits:[number,number][]
@@ -33,18 +33,30 @@ export interface MetroData {
 
 const text=(v:unknown):v is string=>typeof v==='string'&&v.trim().length>0
 const point=(v:unknown):v is Point=>numbers(v)&&v.length===3
+const platform=(v:unknown):v is Point[]=>list(v)&&v.length===4&&v.every(point)
+const pair=(v:unknown):v is [number,number]=>numbers(v)&&v.length===2&&v[0]>=0&&v[1]>v[0]
 const timestamp=(v:string)=>Date.parse(v+'T00:00:00Z')
 function valid(test:unknown,what:string):asserts test{
   if(!test)throw new Error('Invalid metro '+what)
 }
 function station(v:unknown):Station{
-  valid(record(v)&&text(v.id)&&text(v.fi)&&text(v.sv)&&list(v.platform)&&
-    v.platform.length===4&&v.platform.every(point)&&list(v.entrances)&&v.entrances.length,'station')
-  const entrances=v.entrances.map(e=>{
+  valid(record(v)&&text(v.id)&&text(v.fi)&&text(v.sv)&&platform(v.platform)&&
+    list(v.entrances)&&v.entrances.length,'station')
+  let platforms:Station['platforms']
+  if(v.platforms!==undefined){
+    valid(list(v.platforms)&&v.platforms.length===2&&v.platforms.every(platform),'side platforms')
+    platforms=[v.platforms[0],v.platforms[1]]
+  }
+  const entrances=v.entrances.map((e):Entrance=>{
     valid(record(e)&&text(e.id)&&text(e.label)&&finite(e.x)&&finite(e.y)&&finite(e.z)&&point(e.landing),'entrance')
-    return {id:e.id,label:e.label,x:e.x,y:e.y,z:e.z,landing:e.landing}
+    const door:Entrance={id:e.id,label:e.label,x:e.x,y:e.y,z:e.z,landing:e.landing}
+    if(platforms){
+      valid(list(e.landings)&&e.landings.length===2&&e.landings.every(point),'platform landings')
+      door.landings=[e.landings[0],e.landings[1]]
+    }else valid(e.landings===undefined,'island landing')
+    return door
   })
-  return {id:v.id,fi:v.fi,sv:v.sv,platform:v.platform,entrances}
+  return {id:v.id,fi:v.fi,sv:v.sv,platform:v.platform,platforms,entrances}
 }
 
 function direction(v:unknown,id:number,stations:Station[],epoch:number):MetroDirection{
@@ -58,13 +70,25 @@ function direction(v:unknown,id:number,stations:Station[],epoch:number):MetroDir
   })
   valid(points[0][0]===0,'track start')
   const end=previous
+  const intervals:Pick<Direction,'bore'|'surface'>={}
+  if(v.bore!==undefined||v.surface!==undefined){
+    const {bore,surface}=v
+    valid(pair(bore)&&pair(surface)&&(id===0
+      ?bore[0]===0&&bore[1]===surface[0]&&surface[1]===end
+      :surface[0]===0&&surface[1]===bore[0]&&bore[1]===end),'portal intervals')
+    intervals.bore=bore
+    intervals.surface=surface
+  }
   previous=0
   const stops=v.stops.map((s,i):MetroStop=>{
     const station=stations[id===0?i:stations.length-1-i]
-    valid(record(s)&&s.station===station.id&&text(s.code)&&text(s.stopId)&&s.side==='left'&&
+    const side=station.platforms?'right':'left'
+    valid(record(s)&&s.station===station.id&&text(s.code)&&text(s.stopId)&&s.side===side&&
       finite(s.s)&&s.s>previous+M300_LENGTH&&s.s<end-M300_LENGTH,'platform order')
+    const outside=intervals.surface&&s.s>=intervals.surface[0]&&s.s<=intervals.surface[1]
+    valid(!!outside===!!station.platforms,'platform location')
     previous=s.s
-    return {station:station.id,code:s.code,stopId:s.stopId,side:s.side,s:s.s}
+    return {station:station.id,code:s.code,stopId:s.stopId,side,s:s.s}
   })
   previous=-1
   const limits=v.limits.map((pair):[number,number]=>{
@@ -90,7 +114,7 @@ function direction(v:unknown,id:number,stations:Station[],epoch:number):MetroDir
     }
     return {id:t.id,date:t.date,fi:t.fi,sv:t.sv,line:t.line,arrivals:t.arrivals,departures:t.departures}
   })
-  return {id,points,limits,trips,stops}
+  return {id,points,limits,trips,stops,...intervals}
 }
 
 export function readMetro(v:unknown):MetroData{

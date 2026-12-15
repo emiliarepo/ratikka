@@ -31,6 +31,12 @@ test('surface pins use the exact packed street approaches and bearings',{skip:!e
   const {entrances}=metroLayer(data,points,()=>true)
   assert.equal(entrances.length,points.length)
   assert.equal(new Set(entrances.map(e=>e.name)).size,points.length)
+  if(data.stations.length===7){
+    const doors=entrances.filter(e=>e.station==='1000107').sort((a,b)=>a.z-b.z)
+    assert.equal(doors.length,2)
+    assert.match(doors[0].street,/Hermannin rantatie .*pohjoinen.*Hermanstads strandväg .*norr/)
+    assert.match(doors[1].street,/Hermannin rantatie .*etelä.*Hermanstads strandväg .*söder/)
+  }
   for(const [i,{x,z,bearing,station,entrance,label}] of points.entries()){
     const row=entrances[i]
     assert.deepEqual([row.x,row.z,row.bearing,row.station,row.entrance,row.label],[x,z,bearing,station,entrance,label])

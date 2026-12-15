@@ -14,6 +14,8 @@ import {lettering,dot} from './lettering.js'
 type Approach=Readonly<ReturnType<typeof accessPoints>[number]>
 // Nearby landmarks in the surface atlas, keyed by entrance node, not exit letter.
 const streets:Record<string,string>={
+  n1110673069:'Hermannin rantatie (pohjoinen) / Hermanstads strandväg (norr)',
+  n1721173720:'Hermannin rantatie (etelä) / Hermanstads strandväg (söder)',
   n2399857026:'Itämerenkatu / Itämerenkuja',n4734044267:'Itämerenkuja',
   n14258325022:'Fredrikinkatu',n256267084:'Narinkkatori',
   n189437356:'Asema-aukio',n1369465775:'Kaivopiha',

@@ -91,7 +91,7 @@ export class Player{
   private subway?:MetroClient
   private connecting?:Promise<void>
   get metro(){return this.subway?.world}
-  get hasMetro(){return !!this.stage.meta.extras?.includes('metro.rc')}
+  get hasMetro(){return !!this.stage.metro}
   private connectMetro(){
     return this.connecting??=import('./metro/client.js').then(m=>m.connectMetro(this)).then(client=>{
       this.subway=client
@@ -163,7 +163,15 @@ export class Player{
     })
     window.addEventListener('pagehide',e=>{
       this.save()
-      if(!e.persisted){this.subway?.dispose();this.score.dispose();stage.hetki.dispose();stage.marine.dispose();stage.city.jokeri.dispose();stage.sound.dispose()?.catch(()=>{})}
+      if(e.persisted)return
+      this.subway?.dispose()
+      this.score.dispose()
+      stage.hetki.dispose()
+      stage.marine.dispose()
+      stage.city.jokeri.dispose()
+      stage.city.hameentie.dispose()
+      stage.city.kalasatama?.dispose()
+      stage.sound.dispose()?.catch(()=>{})
     })
     const canvas=get('world',HTMLCanvasElement)
     this.interrupted=false

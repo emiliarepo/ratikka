@@ -5,6 +5,7 @@ import {packSurface} from './packed.js'
 import {createPasilansilta} from '../pasilansilta/index.js'
 import {createRata} from '../rata/index.js'
 import {createRedi,replacedWays} from '../landmarks/redi/index.js'
+import {createKalasatama} from '../metro/kalasatama/index.js'
 import {createTripla} from '../landmarks/tripla/index.js'
 import {addKanava} from '../kanava/index.js'
 import {addVallila} from '../vallila/index.js'
@@ -25,6 +26,7 @@ import {cityReplacements} from '../landmarks/replacements.js'
 import {createJokeriSites} from '../landmarks/jokeri/index.js'
 import {createAalto} from '../landmarks/aalto/index.js'
 import {createJokeriNeighbours} from '../landmarks/jokeri-neighbours/index.js'
+import {createHameentie} from '../landmarks/hameentie/index.js'
 import {buildingKit,makeHorizon} from './buildings.js'
 import {otherBridges} from '../decks/index.js'
 import {createBridges,section} from '../bridges/index.js'
@@ -111,10 +113,12 @@ export class CityView {
   jokeri:ReturnType<typeof createJokeriSites>
   aalto:ReturnType<typeof createAalto>
   neighbours:ReturnType<typeof createJokeriNeighbours>
+  hameentie=createHameentie()
   replacements:ReturnType<typeof cityReplacements>
   pasila?:ReturnType<typeof createPasilansilta>
   rata?:ReturnType<typeof createRata>
   redi?:ReturnType<typeof createRedi>
+  kalasatama?:ReturnType<typeof createKalasatama>
   tripla?:ReturnType<typeof createTripla>
   metrosilta?:ReturnType<typeof createMetrosilta>
   junatie?:ReturnType<typeof createJunatie>
@@ -141,7 +145,7 @@ export class CityView {
   loadQueue:Selection[]=[]
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
-  constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,weather:Sky,quality:Quality=1,mobile=false){
+  constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,weather:Sky,quality:Quality=1,mobile=false,daylight=false){
     this.scene=scene
     this.meta=meta
     if(paths.piers){
@@ -152,7 +156,6 @@ export class CityView {
     this.paths=paths
     this.ground=new Ground(meta,paths,section)
     this.ground.piers=this.piers
-    this.terrain=terrainKit(meta,horizon,weather)
     const expanded=!!paths.routes?.['15-0']&&!!paths.routes['15-1']
     this.replacements=cityReplacements(expanded)
     this.buildings=buildingKit(weather,this.replacements)
@@ -174,7 +177,6 @@ export class CityView {
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
     this.layers={terrain,buildings,landmarks,trees,bridges,objects}
-    this.layers.terrain.add(this.terrain.distant)
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
@@ -182,6 +184,7 @@ export class CityView {
     this.jokeri=createJokeriSites(expanded)
     this.aalto=createAalto(expanded)
     this.neighbours=createJokeriNeighbours(expanded,mobile?0:quality)
+    this.layers.landmarks.add(this.hameentie.group)
     if(expanded)this.layers.landmarks.add(this.jokeri.group,this.aalto.group,this.neighbours.group)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     if(paths.pasila){
@@ -190,7 +193,11 @@ export class CityView {
       this.ground.pasila=this.pasila
       this.rata=createRata(paths,true)
       this.ground.rata=this.rata??undefined
-      this.redi=this.ground.redi=createRedi()
+      this.redi=this.ground.redi=createRedi(daylight)
+      if(daylight){
+        this.kalasatama=createKalasatama(quality?'high':'light')
+        this.layers.landmarks.add(this.kalasatama.group)
+      }
       this.tripla=this.ground.tripla=createTripla(paths.pasila.rows)
       this.layers.bridges.add(this.pasila.group)
       if(this.rata)this.layers.bridges.add(this.rata.group)
@@ -199,12 +206,14 @@ export class CityView {
       addPassageLights(this.crossings.root,paths)
       addKanava(this.crossings.root,paths)
       addKansi(this.crossings.root,paths)
-      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta)
+      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta,daylight)
       if(this.ground.junatie){
         this.junatie=createJunatie(this.ground.junatie)
         this.crossings.root.add(this.junatie.group)
       }
     }
+    this.terrain=terrainKit(meta,horizon,weather,this.metrosilta?.terrainCut)
+    this.layers.terrain.add(this.terrain.distant)
     if(this.piers)this.layers.bridges.add(this.piers.group)
     if(mobile){
       for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,
@@ -409,6 +418,7 @@ export class CityView {
     this.jokeri.update(ctx)
     this.aalto.update(ctx)
     this.neighbours.update(ctx,p)
+    this.hameentie.update(ctx,p)
     this.piers?.update(ctx)
     const fromSquare=Math.hypot(p.x+100,p.z+116)
     for(const [index,model] of this.square.entries()){

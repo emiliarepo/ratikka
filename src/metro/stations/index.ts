@@ -5,6 +5,7 @@ import {finishes,signs} from './finishes.js'
 export type {Station,Obstacle} from './frame.js'
 
 const halls:Record<string,{vault:number;tile:number;lining:number;seat:number;ceiling:number}>={
+  '1000106':{vault:0x57534f,tile:0xe9e6db,lining:0xffbd19,seat:0xb46138,ceiling:0x37383c},
   '1000101':{vault:0xbdb9af,tile:0xf2e5d3,lining:0xe6e5df,seat:0x37678c,ceiling:0xbeb9ad},
   '1000105':{vault:0x96939a,tile:0xd9d8d2,lining:0x8881a9,seat:0xd09451,ceiling:0xd5cdbf},
   '1000102':{vault:0xe6d9cd,tile:0xe9e1d6,lining:0xae8057,seat:0xd9a373,ceiling:0xbcb7ae},
@@ -22,14 +23,15 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
   const hall=halls[station.id]
   const grid=station.id==='1000103',blue=station.id==='1000104'
   const harbour=station.id==='1000101',narrow=station.id==='1000105'
+  const kurvi=station.id==='1000106'
   const high=quality==='high'
-  const {map:atlas,rows}=signs(station,line)
+  const {map:atlas,rows,left,right,eastbound,westbound,diagram,poster,combined}=signs(station,line)
   const solid=new Batch(world),rock=new Batch(world,maps.stone),tiles=new Batch(world,maps.floor)
   const letters=new Batch(world,atlas),dots=new Batch(world,maps.tactile)
   const box=solid.box.bind(solid)
   const period=length/Math.round(length/4)
   const landings=station.entrances.map(e=>local(e.landing))
-  const shared=landings.length===2&&Math.hypot(landings[0][0]-landings[1][0],landings[0][2]-landings[1][2])<2
+  const shared=landings.length>1&&landings.every(([x,,z])=>Math.hypot(landings[0][0]-x,landings[0][2]-z)<2)
   function sign(a:Point,b:Point,h:number,row:number){
     letters.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,undefined,1,.97/rows,(row+.015)/rows)
   }
@@ -80,7 +82,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
       const color=narrow?0x605775:harbour?0x46647d:blue?0x394252:0x72685b
       solid.quad(p(x+.06,.52,-4.65),p(end-.06,.52,-4.65),p(end-.06,1.94,-4.65),p(x+.06,1.94,-4.65),color,[.49,.49,.95,.95])
       if(i%5===0||i%5===2){
-        const row=i%5===0?5:6
+        const row=i%5===0?diagram:poster
         letters.quad(p(m+s*(period/2-.13),.55,-4.61),p(m-s*(period/2-.13),.55,-4.61),
           p(m-s*(period/2-.13),1.9,-4.61),p(m+s*(period/2-.13),1.9,-4.61),0xffffff,[.46,.46,.88,.88],1,.98/rows,(row+.01)/rows)
       }
@@ -105,7 +107,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
         const z=s*(half(m)-(narrow?2.45:3.5))
         box(m,2.75,z,.15,.57,3.15,black)
         for(const k of sides){
-          sign([m-k*.08,2.79,z-1.51*k],[m-k*.08,2.79,z+1.51*k],.48,s>0?3:4)
+          sign([m-k*.08,2.79,z-1.51*k],[m-k*.08,2.79,z+1.51*k],.48,s>0?eastbound:westbound)
           box(m,3.32,z+k*1.25,.04,narrow?2.54:.55,.04,steel)
         }
       }
@@ -116,11 +118,11 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
         for(const k of sides){
           const exit=landings.findIndex(([u])=>k*(u-m)>0)
           if(exit<0)continue
-          sign([m-k*.08,2.8,z-1.51*k],[m-k*.08,2.8,z+1.51*k],.47,shared?7:exit+1)
+          sign([m-k*.08,2.8,z-1.51*k],[m-k*.08,2.8,z+1.51*k],.47,shared?combined:exit+1)
         }
       }
       if(narrow)continue
-      const span=grid?12:high?4:2
+      const span=grid?12:kurvi?5:high?4:2
       for(let j=0;j<span;j++){
         const a=x+j*period/span,b=a+period/span-(grid?.058:.022)
         solid.quad(p(a,3.82,1.24),p(b,3.82,1.24),p(b,3.82,7.23),p(a,3.82,7.23),hall.ceiling,[1.1,1.1,.65,.65])
@@ -188,6 +190,22 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
   for(let i=0;!narrow&&i<bays;i++){
     const a=length*i/bays,b=length*(i+1)/bays,m=(a+b)/2
     const u=half(a)-7,v=half(b)-7
+    if(kurvi){
+      // Black exposed grid over the central passage, with short inset fluorescent trays.
+      solid.quad([a,4.15,-u],[b,4.15,-v],[b,4.15,v],[a,4.15,u],hall.ceiling)
+      box(m,3.54,0,.14,.56,u+v,black)
+      for(let j=-6;j<=6;j++){
+        const z=2*j
+        box(m,3.72,z,b-a,.43,.13,black)
+        if(j%2===0)continue
+        for(const k of sides){
+          const x=m+k*1.5
+          box(x,3.61,z,2.4,.15,.4,steel)
+          lamp([x-1.16,3.6,z-.16],[x+1.16,3.6,z-.16],[x+1.16,3.6,z+.16],[x-1.16,3.6,z+.16])
+        }
+      }
+      continue
+    }
     if(harbour){
       const vault=(x:number,t:number):Point=>[x,4.15+1.25*Math.sin(t*Math.PI)*(1+.12*Math.cos(x*1.3)),(half(x)-7)*(2*t-1)]
       for(let j=0;j<12;j++){
@@ -241,7 +259,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
       for(const k of sides){
         const z=-s*.34+k*.07
         sign([x-k*1.59,2.19,z],[x+k*1.59,2.19,z],.49,0)
-        sign([x-k*1.59,1.1,z],[x+k*1.59,1.1,z],1.04,5)
+        sign([x-k*1.59,1.1,z],[x+k*1.59,1.1,z],1.04,diagram)
       }
     }
   }
@@ -281,7 +299,39 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
       for(const k of sides)bench(x,k*1.53,k)
     }
   }
-  if(!harbour&&!narrow)for(const s of sides){
+  if(kurvi)for(const s of sides){
+    // From the tracks, turn across the apron towards the single off-centre landing.
+    const turn=s*(half(length)-4.5)
+    sign([length-.24,2.4,turn-2.2],[length-.24,2.4,turn+2.2],.69,s>0?left:right)
+    // Leave cross-passages between the enamel-clad cores and a clear apron at Kurvi.
+    for(let i=0;i<6;i++){
+      const x=10+i*17,z=s*(half(x)-8.45)
+      box(x,0,z,9,4.15,1.08,black)
+      for(let j=-6;j<=6;j++)block(x+j*.7,z,.72)
+      for(const k of sides){
+        for(let col=0;col<6;col++)for(let row=0;row<3;row++){
+          const a=x-4.48+col*1.5,y=.18+row*.79,d=z+k*.56
+          solid.quad([a,y,d],[a+1.46,y,d],[a+1.46,y+.765,d],[a,y+.765,d],
+            hall.lining,[.8,.73,1.28,1.14])
+          if(high)box(a+.73,y+.73,d+k*.006,1.41,.016,.01,0xffdf74)
+        }
+        box(x,2.58,z+k*.56,9,.54,.07,red)
+        const d=z+k*.604
+        sign([x-1.82*k,2.59,d],[x+1.82*k,2.59,d],.52,0)
+        box(x,2.49,z+k*.62,9,.08,.23,white)
+        box(x+k*4.48,.18,z,.09,2.31,1.11,hall.lining)
+      }
+      bench(x,z+s*1.14,s)
+      const d=z-s*.61
+      box(x,1,d,3.14,1.38,.08,steel)
+      sign([x+s*1.51,1.07,d-s*.05],[x-s*1.51,1.07,d-s*.05],1.22,diagram)
+    }
+    for(const inset of [3.7,6.6,10.3,13.2,16.1,19]){
+      const [a,b]=strip(0,length,s,inset,.004),[d,c]=strip(0,length,s,inset+.32,.004)
+      solid.quad(a,b,c,d,0x64666a)
+    }
+  }
+  if(!harbour&&!narrow&&!kurvi)for(const s of sides){
     for(let x=14;x<length-9;x+=12){
       const z=s*(half(x)-8.45)
       if(landings.some(([u,,v])=>Math.abs(u-x)<13&&Math.abs(v-z)<6))continue
@@ -340,7 +390,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     }
   }
 
-  // The two street doors can share a single escalator bank.
+  // Several street doors can share a single escalator bank.
   for(const [index,[u,,v]] of landings.entries()){
     if(index&&shared)continue
     const s=u<length/2?-1:1
@@ -389,7 +439,9 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     }
     stairBox(front,2.74,z,.22,.85,4.8,black)
     const face=front-s*.12
-    if(shared){
+    if(shared&&landings.length>2){
+      sign([face,2.8,z-s*2.3],[face,2.8,z+s*2.3],.72,combined)
+    }else if(shared){
       for(const k of sides)sign([face,2.91,z+s*k*1.16-s*1.12],[face,2.91,z+s*k*1.16+s*1.12],.49,k<0?1:2)
     }else sign([face,2.8,z-s*2.3*scale],[face,2.8,z+s*2.3*scale],.72,index+1)
     lamp([front,2.73,z-1.9*scale],[front+s*.25,2.73,z-1.9*scale],[front+s*.25,2.73,z+1.9*scale],[front,2.73,z+1.9*scale])
@@ -401,7 +453,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
 
 export function createStations(stations:readonly Station[],quality:Quality){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
-  const rooms=stations.map(station=>build(station,stations,quality,maps,obstacles))
+  const rooms=stations.filter(s=>!s.platforms).map(station=>build(station,stations,quality,maps,obstacles))
   for(const room of rooms)group.add(room.group)
   return {group,obstacles,
     update({x,y,z}:{x:number;y:number;z:number}){

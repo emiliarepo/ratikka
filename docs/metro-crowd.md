@@ -8,6 +8,8 @@ Pass the shared Web Audio context and master bus as `audio: {context, bus}`. Omi
 
 Each side has up to twelve groups beside door positions, four walkers and one encounter. Light drops the third member of each group and one walker. Each side uses three instanced meshes. The hall visibility limits match the station renderer.
 
+At Kalasatama each direction has its own deck and A landing. Walkers follow a line 2.45 m from the track edge. Waiting groups and encounters share the rear strip between benches. Pass both decks' obstacles to the crowd. At Sörnäinen the cast uses the existing island layout. A body within 40 cm of the walking camera disappears until the player steps clear. This leaves sound and movement on the same clock.
+
 A seeded draw can leave a side quiet. Otherwise the encounter repeats on a 90-second cycle with a fixed offset. Friends meet, give directions, take a selfie, check a map, drink coffee or wave goodbye. Individuals check a watch or stretch. Guitar and accordion players perform original synthesized phrases. The nearest audible performer feeds the master bus within 19 metres.
 
 ## Repeat the checks

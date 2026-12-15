@@ -1,9 +1,8 @@
-import {file} from '../core/files.js'
 import {clock} from '../core/route.js'
 import {button,icon,requireNode as get,write} from '../ui/art.js'
 import {tell} from '../ui/title.js'
 import {fnTime} from '../ui/pages.js'
-import {readMetro,type MetroData} from './data.js'
+import type {MetroData} from './data.js'
 import {createEntrances,accessPoints} from './entrances/index.js'
 import {underground,type Underground} from './world.js'
 import {metroService} from './service.js'
@@ -23,8 +22,9 @@ const select=(id:string,label:string,rows:readonly string[],index:number)=>
 const safe=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const dirs=[0,1] as const
 
-export async function connectMetro(app:Player){
-  return new MetroClient(app,readMetro(await file('metro.rc')))
+export function connectMetro(app:Player){
+  if(!app.stage.metro)throw Error('Missing metro pack')
+  return new MetroClient(app,app.stage.metro)
 }
 
 export class MetroClient {
@@ -153,7 +153,7 @@ export class MetroClient {
       const c=get('speech-caption')
       c.textContent=line??''
       c.hidden=!line||!a.settings.captions
-    },Math.floor(Math.random()*0x1000000))
+    },Math.floor(Math.random()*0x1000000),stage)
     this.world.journey.start(start)
     this.world.reset()
     this.resume()
@@ -312,7 +312,9 @@ export class MetroClient {
     void this.app.start({mode:'walk',key:e.key,point:e,time})
   }
   private help(){
-    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. At an open door or exit, press E. T waits for the next train on your side of the island.</p><h3>On the train</h3><p>Press C to change views. Press Q at an open door to take the controls. Space opens or closes the doors. Hold W for power, S for brake, F for an emergency stop. Automatic braking protects the end of each run.</p><h3>At the last stop</h3><p>Walk to an exit or cross the island and wait for a train back. The two outer stations end this section of the network.</p></div>')
+    const transfer=this.service.stations.some(s=>s.platforms)
+      ?' At Kalasatama, press T or choose Change platforms to reach the return train.':''
+    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. At an open door or exit, press E. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C to change views. Press Q at an open door to take the controls. Space opens or closes the doors. Hold W for power, S for brake, F for an emergency stop. Automatic braking protects the end of each run.</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
   }
   private diagram(){
     const j=this.world!.journey
@@ -346,10 +348,14 @@ export class MetroClient {
       else if(j.exitDistance()<=3){
         const near=j.nearestExit()
         const entries=j.station.entrances.filter(e=>near&&Math.hypot(e.landing[0]-near.landing[0],e.landing[2]-near.landing[2])<.1)
-        buttons=entries.map(e=>'<button data-do="metro-exit" data-exit="'+e.id+'">Exit '+safe(e.label)+(e===near&&!touch?'<kbd>E</kbd>':'')+'</button>').join('')
+        buttons=entries.map(e=>{
+          const label=entries.some(q=>q!==e&&q.label===e.label)
+            ?e.label+(e.z===Math.min(...entries.map(q=>q.z))?' north':' south'):e.label
+          return '<button data-do="metro-exit" data-exit="'+e.id+'">Exit '+safe(label)+(e===near&&!touch?'<kbd>E</kbd>':'')+'</button>'
+        }).join('')
       }
       if(next){
-        buttons+=btn('wait','Wait for train','T')
+        buttons+=btn('wait',station.platforms&&!j.next(dir)?'Change platforms':'Wait for train','T')
         hint=next.trip.line+' · '+next.trip.fi+' · '+clock(next.depart)
       }
     }else{

@@ -3,20 +3,25 @@ import base64
 import gzip
 import json
 import subprocess
+import sys
 from browser import ROOT, OUT, chromium, hardware, serve
 
 target = ROOT / ".local/bore-qa"
 subprocess.run(["node_modules/.bin/tsc", "--ignoreConfig", "--strict", "--target", "es2023",
                 "--module", "nodenext", "--rootDir", ".", "--outDir", str(target),
                 "browser-tooling/metro-bore.mts"], check=True)
-pack = json.loads(gzip.decompress((ROOT / ".local/metro/metro.rc").read_bytes()))
-output = OUT / "metro-bore"
+name = sys.argv[1] if len(sys.argv)>1 else "metro"
+pack = json.loads(gzip.decompress((ROOT / ".local" / name / "metro.rc").read_bytes()))
+outdoors = "surface" in pack["directions"][0]
+output = OUT / "metro-bore" / name
 output.mkdir(parents=True, exist_ok=True)
 with serve(ROOT / "web") as url, chromium() as browser:
     for quality in ("high", "light"):
         page = browser.new_page(viewport={"width": 960, "height": 540})
         page.route("**/bore-qa/**", lambda route: route.fulfill(
             path=target / route.request.url.split("/bore-qa/")[1], content_type="text/javascript"))
+        page.route("**/bore-qa/src/city/**", lambda route: route.continue_(
+            url=route.request.url.replace("/bore-qa/src/city/", "/city/")))
         page.route("**/fixture", lambda route: route.fulfill(content_type="text/html", body="""
             <style>body{margin:0}</style>
             <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>"""))
@@ -24,10 +29,13 @@ with serve(ROOT / "web") as url, chromium() as browser:
         print(hardware(page)["renderer"])
         render = page.evaluate_handle("""async args =>
             (await import('/bore-qa/browser-tooling/metro-bore.mjs')).setup(...args)""",
-                                      [pack["directions"], pack["stations"], quality])
+                                      [pack["directions"], pack["stations"], quality, outdoors])
         for direction in pack["directions"]:
             for index, stop in enumerate(direction["stops"]):
-                for view in ("cab", "curve", "approach", "platform", "seat", "exit"):
+                if outdoors and not direction["surface"][0] <= stop["s"] <= direction["surface"][1]:
+                    continue
+                views = ("cab", "seat") if outdoors else ("cab", "curve", "approach", "platform", "seat", "exit")
+                for view in views:
                     label = f"{quality}_{direction['id']}_{stop['station']}_{view}"
                     frames = []
                     for hz in (15, 60):

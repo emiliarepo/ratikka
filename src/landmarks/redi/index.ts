@@ -153,7 +153,7 @@ function contains(p:Plan[],x:number,z:number){
   return inside
 }
 
-export function createRedi(){
+export function createRedi(daylight=false){
   const group=new T.Group(),night={value:0},mat=material(night),solids:[Plan[],number,number][]=[]
   group.name='REDI'
   group.position.set(1742,0,-1942)
@@ -176,7 +176,7 @@ export function createRedi(){
     xyz=[];rgb=[];bay=[];indices=[]
   }
   // Clockwise on the plan with south down. Top and bottom have independent normals.
-  function prism(p:Plan[],lo:number,hi:number,color:number,kind=0,roof=color,grade?:(u:number)=>number){
+  function prism(p:Plan[],lo:number,hi:number,color:number,kind=0,roof=color,grade?:(u:number)=>number,openTop=false){
     tint.set(color)
     if(lo<5&&hi>4)solids.push([p,lo,hi])
     for(let i=0;i<p.length;i++){
@@ -188,7 +188,7 @@ export function createRedi(){
       indices.push(k,k+1,k+2,k,k+2,k+3)
     }
     const faces=T.ShapeUtils.triangulateShape(p.map(([x,z])=>new T.Vector2(x,z)),[])
-    for(const y of [lo,hi]){
+    for(const y of openTop?[lo]:[lo,hi]){
       tint.set(y===hi?roof:color)
       const k=xyz.length/3
       for(const [x,z] of p){
@@ -341,7 +341,11 @@ export function createRedi(){
       box(x-.8,z-.7,3.15,4.4,10.55,11.42,stone)
     }
   }
-  for(const z of [-22.55,-10.07])box(-77,z,128,4.6,11.91,13.25,stone)
+  // The playable platforms supply their own uninterrupted wearing surface.
+  if(daylight){
+    for(const [z,width] of [[-22.55,4.92],[-10.42,4.95]])
+      prism(rect(-77,z,128,width),11.91,13.3,stone,0,stone,undefined,true)
+  }else for(const z of [-22.55,-10.07])box(-77,z,128,4.6,11.91,13.25,stone)
   // Skylights above the two platforms flank a solid acoustic ceiling.
   box(-77,-18.27,97,8.52,17.87,18.42,0x8c9393)
   for(const z of [-22.95,-9.75])box(-77,z,97,4.68,17.89,18.02,0x9ab3bb,light)
@@ -351,7 +355,7 @@ export function createRedi(){
 
   arcade(kit,facet)
   batch('REDI – taitetut kirjaimet',560)
-  stationDetail(kit)
+  stationDetail(kit,daylight)
   const detail=kit.finish()
 
   const near:{mesh:T.Mesh,sphere:T.Sphere,range:number,counts?:number[]}[]=[]
