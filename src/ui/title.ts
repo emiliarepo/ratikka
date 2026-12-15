@@ -7,21 +7,34 @@ import type {IconName} from './art.js'
 const prints:readonly (readonly [string,string,string])[]=[
   ['ilta','Ilta','Kruunuvuorensilta'],
   ['ilma','Ilma','Korkeasaari'],
-  ['tori','Tori','Rautatientori']
+  ['tori','Tori','Rautatientori'],
+  ['satama','Satama','Eteläsatama'],
+  ['torni','Torni','Kallio']
 ]
-let which=0,timeout=0
-export function loading(label:string,first=false){
-  clearTimeout(timeout)
-  if(!first){
-    which=(which+1)%prints.length
-    const [image,title,place]=prints[which]
-    const prev=requireNode('print',HTMLImageElement),img=prev.cloneNode(false)
-    if(!(img instanceof HTMLImageElement))throw new Error('Invalid loading print')
-    img.src='./prints/'+image+'.svg'
+let which=0,timeout=0,rotation=0,sequence=0
+function nextPrint(){
+  const request=++sequence
+  const index=(which+1)%prints.length
+  const [image,title,place]=prints[index]
+  const prev=requireNode('print',HTMLImageElement),img=new Image()
+  img.id='print'
+  img.alt=''
+  img.onload=()=>{
+    if(request!==sequence||!prev.isConnected||requireNode('load').hidden)return
+    which=index
     prev.replaceWith(img)
     write('print-name',title)
     write('print-place',place)
   }
+  img.src='./prints/'+image+'.svg'
+}
+export function loading(label:string,first=false){
+  clearTimeout(timeout)
+  clearInterval(rotation)
+  if(!first)nextPrint()
+  rotation=setInterval(()=>{
+    if(!document.hidden&&!document.documentElement.classList.contains('reduce')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)nextPrint()
+  },5500)
   write('state',label)
   progress(0)
   requireNode('load').hidden=false
@@ -34,11 +47,15 @@ export function progress(n:number){
   requireNode('progress').style.setProperty('--done',pos+'%')
 }
 export function reveal(){
+  clearInterval(rotation)
   progress(1)
   requireNode('load').classList.add('out')
   timeout=setTimeout(()=>{requireNode('load').hidden=true},460)
 }
 export function failure(e:unknown){
+  clearInterval(rotation)
+  sequence++
+  clearTimeout(timeout)
   console.error(e)
   requireNode('load').hidden=false
   requireNode('load').classList.remove('out')
@@ -116,7 +133,8 @@ export class Title{
   }
   tick(){
     const {game,titleTime}=this.app.stage
+    const elapsed=titleTime%28
     write('menu-clock',clock(game.clock).replace(':','.'))
-    requireNode('wash').style.opacity=this.app.settings.reduced||this.app.motionPaused?'0':String(Math.max(0,1-Math.min(titleTime,28-titleTime)*1.62))
+    requireNode('wash').style.opacity=this.app.settings.reduced||this.app.motionPaused?'0':String(Math.max(0,1-Math.min(elapsed,28-elapsed)*1.62))
   }
 }
