@@ -55,8 +55,11 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
   function within(p:Box,{axis,h,w}:Sweep,margin:number){
     const x=p.x-axis.x,z=p.z-axis.z
     const cos=Math.abs(p.tx*axis.tx+p.tz*axis.tz),sin=Math.abs(p.tx*axis.tz-p.tz*axis.tx)
-    return Math.abs(x*axis.tz-z*axis.tx)<=w+sin*p.h+cos*p.w+margin&&
-      Math.abs(x*axis.tx+z*axis.tz)<=h+cos*p.h+sin*p.w+margin
+    // A contact can use the margin on both box axes at once. Allow
+    // the diagonal on the span axes before checking individual boxes.
+    const pad=margin*Math.SQRT2
+    return Math.abs(x*axis.tz-z*axis.tx)<=w+sin*p.h+cos*p.w+pad&&
+      Math.abs(x*axis.tx+z*axis.tz)<=h+cos*p.h+sin*p.w+pad
   }
   function boxes(train:Train,i:number){
     const block=sweep(train,i)

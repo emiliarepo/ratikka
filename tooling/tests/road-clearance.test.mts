@@ -264,7 +264,7 @@ function junction(approaches:Approach[],seconds:number){
         const [h,w]={car:[2.4,.97],bus:[6,1.28],cycle:[1,.38]}[kind]
         return {x,y,z,tx:-Math.sin(yaw),tz:-Math.cos(yaw),h,w}
       })
-      for(const [j,p] of bodies.entries())for(const q of bodies.slice(0,j))assert.ok(!overlaps(p,q),'junction contact')
+      for(const [j,p] of bodies.entries())for(const q of bodies.slice(0,j))assert.ok(!overlaps(p,q,.2),'junction contact')
       previous=rows
     }
     assert.equal(passed.size,starts.length,JSON.stringify(sim.inspect(focus,150)))
@@ -412,4 +412,144 @@ test('a bus turning into a long opposing lane waits at the entrance until the tr
     s+=Math.min(.6,sim.room(t))
   }
   assert.ok(entered&&s>330)
+})
+
+for(const berth of [true,false])test('an opposed turn stays clear '+(berth?'at':'before')+' the Kaivopuisto berth',()=>{
+  // The inside bend on 3-1 at s=8317.27, reduced to five-metre samples.
+  const points:Point[]=[
+    [449.78,0,1169.48],[454.42,0,1167.61],[459.06,0,1165.74],[463.69,0,1163.87],
+    [468.34,0,1162.04],[473,0,1160.22],[477.65,0,1158.36],[482.28,0,1156.48],
+    [486.91,0,1154.59],[491.53,0,1152.69],[496.16,0,1150.8],[500.79,0,1148.9],
+    [505.35,0,1146.87],[509.79,0,1144.57],[513.89,0,1141.72],[517.35,0,1138.13],
+    [519.94,0,1133.86],[521.77,0,1129.21],[523.2,0,1124.42],[524.6,0,1119.62],
+    [526,0,1114.82],[527.4,0,1110.02],[528.79,0,1105.22],[530.19,0,1100.42]
+  ]
+  const samples:Point[]=Array.from({length:116},(_,i)=>{
+    const j=Math.min(22,Math.floor(i/5)),u=i/5-j,a=points[j],b=points[j+1]
+    return [a[0]+u*(b[0]-a[0]),0,a[2]+u*(b[2]-a[2])]
+  })
+  const bend=new Route(key,{length:115,first:35,last:102,stops:[],speed:samples.map(()=>20),points:samples})
+  const p:Point[]=[[522,0,1116],[520,0,1123],[515.51,0,1137.75],[514.48,0,1141.29],
+    [514.39,0,1142.01],[514.38,0,1142.77],[514.24,0,1143.36],[513.8,0,1143.6],
+    [511.51,0,1143.59],[507.9,0,1144.31],[501.85,0,1146.73],[430,0,1176]]
+  const road:Edge={p,v:6,w:14474163,next:[[0,[p.at(-1)!,[545,0,1190],p[0]]]]}
+  // The driver starts on the neighbouring alignment, so the first
+  // rail crossing alone cannot detect the turn into the departing tram.
+  const adjacent=straight(i=>[520-(i-200)*.3,0,1123+(i-200)*.95])
+  const sim=createTraffic({version:1,modes:{car:[road]}},ground,{[key]:bend,adjacent},[{id:115,kind:'car',edge:0,s:0,speed:5}])
+  const t={key,s:berth?47.27:17,speed:0,doors:berth?1:0}
+  const focus=bend.pose(t.s)
+  for(let i=0;i<460;i++){
+    const row=sim.update({dt:.1,focus,trams:[t]})[0]
+    assert.ok(row)
+    assert.ok(!overlaps({...row,tx:-Math.sin(row.yaw),tz:-Math.cos(row.yaw),h:2.4,w:.97},{...bend.pose(t.s),h:17,w:1.35}))
+    if(i===80){assert.ok(sim.room(t)>0);t.doors=0}
+    if(i===150)assert.ok(sim.room(t)>0)
+    if(i>150){
+      t.speed=Math.min(5,t.speed+.12,sim.room(t)*10)
+      t.s+=t.speed*.1
+    }
+    if(i===459)assert.ok(t.s>108&&row.x<500)
+  }
+})
+
+test('a stopped exit leaves the side street open in every queue order',()=>{
+  const edge=(a:Point,b:Point):Edge=>({w:1,v:5,p:[a,b],next:[[0,[b,[140,0,140],a]]]})
+  const modes={car:[edge([-36,0,0],[150,0,0])],cycle:[edge([0,0,-13],[0,0,150])]}
+  const starts:Start[]=[
+    {kind:'car',id:1,edge:0,s:40.2,speed:0},
+    {kind:'car',id:2,edge:0,s:25,speed:5},
+    {kind:'cycle',id:3,edge:0,s:0,speed:2}
+  ]
+  const obstruction={x:9,y:0,z:0,tx:0,tz:1,speed:0}
+  const focus={x:0,z:0}
+  for(const order of permutations(starts)){
+    const sim=createTraffic({version:1,modes},ground,{},order)
+    let crossed=false
+    for(let i=0;i<180;i++){
+      const rows=sim.update({dt:.1,focus,trams:i<100?[obstruction]:[]})
+      const car=rows.find(p=>p.id===2),rider=rows.find(p=>p.id===3)
+      assert.ok(car&&rider&&rows.length===3)
+      if(i<100){
+        assert.ok(car.x< -2.78,'queue occupies cycle crossing')
+        if(rider.z>5)crossed=true
+      }
+      if(i===179)assert.ok(car.x>12)
+    }
+    assert.ok(crossed)
+  }
+})
+
+test('the sweep bound includes the clearance margin at a rotated tail corner',()=>{
+  const arc={pose(s:number){
+    const a=s/18
+    return {x:18*Math.sin(a),z:18*(1-Math.cos(a)),tx:Math.cos(a),tz:Math.sin(a),y:0}
+  }}
+  // The cycle misses each axis by 12.9 cm. The group uses a different
+  // tangent and the projected gap on that axis exceeds 13 cm.
+  const p={x:-18.379,z:1.859,y:0,tx:1,tz:0,h:1,w:.38}
+  const tram={key,s:0,speed:0}
+  const clearance=createClearance({[key]:arc},[34],()=>[],overlaps,()=>p)
+  clearance.refresh([{p,prev:p}])
+  const test=clearance.protect(tram)({...p,x:-40})
+  assert.ok(test&&overlaps(p,{...arc.pose(0),h:17.25,w:1.35},.13))
+  assert.ok(test(p,.13))
+  assert.equal(clearance.room(tram),0)
+})
+
+// A short bend swings the tail towards a lane 2.9 m from the track.
+function opposingLane(x:number){
+  const bend=straight(i=>[i,0,Math.max(0,i-205)*.04])
+  const p:Point[]=[[x,0,-2.9],[-80,0,-2.9]]
+  const road:Edge={w:1,v:5,p,next:[[0,[p[1],[125,0,-150],p[0]]]]}
+  const sim=createTraffic({version:1,modes:{car:[road]}},ground,{[key]:bend,shared:bend},
+    [{id:1,kind:'car',edge:0,s:0,speed:0}])
+  return {sim,bend}
+}
+
+for(const doors of [0,1])test('an opposing car clears a tram stopped behind it with doors '+(doors?'open':'closed'),()=>{
+  // After Karhupuisto the tram arrives moving. At Viiskulma the car
+  // already occupies the departure sweep when the doors open.
+  const {sim,bend}=opposingLane(doors?186.831:194)
+  const t=doors?{key,s:195.5,speed:0,doors}:{key,s:30,speed:5,doors}
+  for(let i=0;i<480;i++){
+    const row=sim.update({dt:.1,focus,trams:[t]})[0]
+    assert.ok(row)
+    assert.ok(!overlaps({...row,tx:-Math.sin(row.yaw),tz:-Math.cos(row.yaw),h:2.4,w:.97},{...bend.pose(t.s),h:17,w:1.35}))
+    if(t.doors&&i<60)continue
+    t.doors=0
+    t.speed=Math.min(5,t.speed+.12,sim.room(t)*10)
+    t.s+=t.speed*.1
+    if(i===479)assert.ok(t.s>230&&row.x<165)
+  }
+})
+
+test('a trailing service cannot reserve a turn through the nearer tram at Viiskulma',()=>{
+  for(const name of [key,'shared'])for(const reverse of [true,false]){
+    const {sim,bend}=opposingLane(194)
+    const front={key:name,s:170,speed:0},rear={key,s:30,speed:5}
+    const trams=reverse?[rear,front]:[front,rear]
+    let passed=false
+    for(let i=0;i<100;i++){
+      const row=sim.update({dt:.1,focus,trams})[0]
+      assert.ok(row)
+      for(const t of trams)assert.ok(!overlaps({...row,tx:-Math.sin(row.yaw),tz:-Math.cos(row.yaw),h:2.4,w:.97},
+        {...bend.pose(t.s),h:17,w:1.35}))
+      if(row.x<164)passed=true
+      rear.s+=.5
+    }
+    assert.ok(passed)
+  }
+})
+
+for(const tight of [true,false])test('a close follower leaves the '+(tight?'tight':'ordinary')+' Eira turn clear',()=>{
+  // At Eira the turning car and its follower are clear of each other,
+  // but their 45 cm approach margins still touch at the rear bumper.
+  const lead=tight?[-264.615,0,1317.079]:[-264.54,0,1317.16]
+  const rear:Point=tight?[.34645,0,-.26366]:[.49,0,-.27]
+  junction([
+    {kind:'car',speed:0,path:[lead,[-264.8,0,1316.89],[-265.38,0,1316.6],[-266.07,0,1316.43],
+      [-266.85,0,1316.37],[-267.67,0,1316.39],[-270.13,0,1316.6],[-355,0,1324]].map(([x,y,z])=>[x+260,y,z-1316]),cleared:p=>p.x< -24},
+    {kind:'car',speed:0,path:[rear,[-3.41,0,.06],[-10.13,0,.6],[-95,0,8]],cleared:p=>p.x< -24}
+  ],12)
 })
