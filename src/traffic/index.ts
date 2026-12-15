@@ -572,6 +572,10 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
       if((!t.speed&&timed(t))||Math.abs(t.y-actor.p.y)>=2.6||
           x*x+z*z>=(22+Math.abs(t.speed||0)*Math.max(3.2,time+.6))**2||
           (x*t.tx+z*t.tz)*((t.speed??0)<0?-1:1)<=-20)continue
+      // A cab held by this queue can creep without having room to move.
+      // Let the known queue drain under its exact articulated sweep;
+      // the general proximity rule would reserve the same exit again.
+      if(timed(t)&&t.claim&&draining?.get(t)?.has(actor.p)&&clearance.room(t,t.claim)<=.1)continue
       reserve(a,0,t,'rail')
     }
     if(a.limit<=a.exit)a.limit=0
