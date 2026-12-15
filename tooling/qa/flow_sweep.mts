@@ -27,7 +27,7 @@ type ViewActor=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 const xyz=(value:unknown):value is XYZ=>list(value)&&value.length===3&&value.every(finite)
 const edge=(value:unknown):value is Edge=>record(value)&&list(value.p)&&value.p.every(xyz)&&finite(value.v)&&finite(value.w)&&
   list(value.next)&&value.next.every(next=>list(next)&&next.length===2&&Number.isInteger(next[0])&&list(next[1])&&next[1].every(xyz))
-function trafficData(value:unknown):RoadData{
+export function trafficData(value:unknown):RoadData{
   assert.ok(record(value)&&finite(value.version)&&record(value.modes),'Invalid road traffic')
   const modes:RoadData['modes']={}
   for(const kind of ['car','bus','cycle'] as const){

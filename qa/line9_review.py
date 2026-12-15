@@ -12,48 +12,12 @@ from linjat3 import SETUP
 sys.path.insert(0, str(ROOT / 'tests'))
 import service_acceptance as service
 
-# The firstWait snapshots from flow_sweep. Each car starts at rest on a
-# directed edge. Split the turn at its last segment to start a car on it.
-QUEUES = """
-import {readRC} from './qa/ajot.mjs'
-import {routesFrom} from './web/core/route.js'
-import {createTraffic} from './web/traffic/index.js'
-const routes=routesFrom(readRC('web/city','paths'))
-const roads=readRC('web/city','traffic'), edges=roads.modes.car
-const turn=edges[1225].next.find(([k])=>k===1224)[1]
-const edge=edges.push({w:655029414,p:turn.slice(0,-1),v:4.2,next:[[1224,turn.slice(-2)]]})-1
-const sites=[
-  ['9-1',8915.5,.1,[[12000238,1222,3.632556698],[12000286,edge,1.093902179]]],
-  ['9-1',3144,.1,[[12000865,7649,56.452420041]]],
-  ['9-0',2663.5,.03,[[12000217,677,20.396071743]]],
-]
-for(const [key,s,step,cars] of sites)for(const delta of [0,-step,step]){
-  const tram={key,s,uid:'9',speed:0},focus=routes[key].pose(s)
-  const starts=cars.map(([id,edge,d],j)=>({
-    id,kind:'car',edge,s:d+(j===cars.length-1?delta:0),speed:0
-  }))
-  const t=createTraffic(roads,{surface:()=>null},routes,starts)
-  t.advance(0,[tram],focus)
-  const begin=t.inspect(focus,40)
-  for(let tick=1;tick<=450;tick++){
-    t.room.claim(tram,1)
-    t.advance(.1,[tram],focus)
-    if(tick===450||t.room(tram)>.1){
-      console.log(JSON.stringify({key,s,delta,tick,begin,actors:t.inspect(focus,40),
-        room:t.room(tram),block:t.blocker(tram)}))
-      break
-    }
-  }
-}
-"""
-
-
 def queues():
     for name, prefix in [('paths', 'baa222724f6d'), ('traffic', '80863c6c2dde')]:
         packed = ROOT / 'web/city' / (name + '.rc')
         if not hashlib.sha256(packed.read_bytes()).hexdigest().startswith(prefix):
             raise ValueError(f'Check lane and rail indices against the new {name} file first')
-    subprocess.run(['node', '--input-type=module'], input=QUEUES, cwd=ROOT, text=True, check=True)
+    subprocess.run(['node', 'qa/line9_queues.mjs'], cwd=ROOT, check=True)
 
 
 # Metres along the packed path, including the approach lead.
