@@ -9,12 +9,16 @@ tram session for the street simulation.
 
 | Station | Exit | Street x, y, z in metres | Outward bearing |
 | --- | --- | --- | --- |
+| Ruoholahti | A | −1769, 3.73, 746 | −1.17 |
+| Ruoholahti | B | −1769.45, 3.771, 753 | −2.89 |
 | Kamppi | A | −891, 16.36, 139 | 1.08 |
 | Kamppi | D | −657, 10.1, 32 | 0.97 |
 | Rautatientori | A | −317, 4.14, −93 | −0.064 |
 | Rautatientori | I | −303.4, 4.234, 42 | 1.53 |
 | Helsingin yliopisto | A | 87.5, 6.34, −160 | 0.05 |
 | Helsingin yliopisto | B | 72.6, 6, −253 | −1.54 |
+| Hakaniemi | A | 194, 5.62, −1272 | −0.94 |
+| Hakaniemi | D | 238, 2.82, −1059 | 3.08 |
 
 The packed nodes identify the entrances. Runtime walls block the exact
 Kamppi A and Rautatientori I coordinates. The offsets place the player on
@@ -23,11 +27,19 @@ landing height. Recheck the offsets and wall distances after a city rebuild.
 
 Add the group returned by `createEntrances(stations,quality)` to the street
 scene once. Call `update(eye,night)` each frame and `dispose()` on teardown.
-Five wall signs carry a projecting M, both station names and the exit letter.
+The five-station pack adds two signs on the Itämerenkuja façade near
+Itämerenkatu. A leads toward the street corner. B starts 4.45 m
+west of the mapped node to clear the grass and stay within the 4.5 m
+street prompt radius. At Hakaniemi A the walk follows Toinen linja uphill.
+At D a two-sided sign spans the footpath between the raised Siltasaarenkatu
+tram platforms. The exit faces south along that path.
+
+Eight wall signs carry a projecting M, both station names and the exit letter.
 University A retains the [Vuorikatu signs and stairs](yliopisto.md).
-The signs mark transfers at existing façades. Several façades have no
+Several façades have no
 modelled doors. On oblique approaches to Kamppi A and University B the M
-is easier to see than the name.
+is easier to see than the name. The same applies on Toinen linja. Summer foliage
+can hide the A letter at Ruoholahti while leaving the M visible.
 
 ## Repeat the street checks
 
@@ -36,17 +48,18 @@ With the matching city and metro.rc installed under web/city, run
 ```sh
 npm run build
 node --test tests/metro-entrances.test.mjs
+METRO_FILE=/path/to/central/metro.rc node --test tests/metro-entrances.test.mjs
 .venv/bin/python qa/metro_entrances.py
 ```
 
 The harness mounts the signs in the real street scene for an isolated
 integration check. Inspect .local/captures/metro-entrances for the exit view,
-the return approach and an additional frontal view eight metres from the
-transfer. The frontal camera is for sign inspection only. The walks start
-at the checked exit facing the street, run for six seconds, turn around and
+the return approach and a frontal view eight metres from each sign
+(or the transfer at Vuorikatu). The frontal camera is for sign inspection only.
+The walks start at the checked exit facing the street, run for six seconds, turn around and
 walk back for six seconds. The client uses its own fixed simulation clock.
 
-On the December local city, all six round trips passed at 15 Hz at noon and
+On the December Espoo city, all ten round trips passed at 15 Hz at noon and
 60 Hz at 22:30 in both Light and High. The checks used summer clouds,
 960 × 540 and a 66° field of view. Each walk covered 10.49 m outward and
 finished within 0.04 m of the start. No spawn moved to a different position.

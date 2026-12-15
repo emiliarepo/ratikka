@@ -6,12 +6,17 @@ interface Approach {
   dz:number
   dy:number
   bearing:number
-  wall?:{normal:number;distance:number;bottom:number;along:number}
+  wall?:{normal:number;distance:number;bottom:number;along:number;posts?:boolean}
 }
 
 // Street offsets from the packed entrance node. Wall normals use the same
 // clockwise-from-north convention as the player, even on parallel walks.
 const approaches:Record<string,Approach>={
+  n2399857026:{dx:0,dz:0,dy:0,bearing:-1.17,wall:{normal:-1.639,distance:4.73,bottom:3.65,along:0}},
+  // The Ruoholahti B node lies in the grass strip beside Itämerenkuja.
+  n4734044267:{dx:-4.45,dz:0,dy:-.079,bearing:-2.89,wall:{normal:-1.639,distance:5.65,bottom:3.61,along:0}},
+  n189412266:{dx:0,dz:0,dy:0,bearing:-.94,wall:{normal:-2.485,distance:1.79,bottom:2.16,along:0}},
+  n189415882:{dx:0,dz:0,dy:0,bearing:3.08,wall:{normal:3.08,distance:1.5,bottom:2.65,along:0,posts:true}},
   n14258325022:{dx:-1,dz:-1,dy:-.02,bearing:1.08,wall:{normal:-.312,distance:2.23,bottom:3.69,along:0}},
   n256267084:{dx:1,dz:0,dy:-.06,bearing:.97,wall:{normal:.976,distance:1.86,bottom:2.85,along:-2.45}},
   n189437356:{dx:0,dz:0,dy:0,bearing:-.064,wall:{normal:-.064,distance:1.41,bottom:2.64,along:0}},
@@ -74,6 +79,12 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     group.add(site)
     const map=artwork(stations.find(s=>s.id===station)!,label,quality)
     const frame=new Batch(p=>p),faces=new Batch(p=>p,map)
+    if(wall.posts){
+      // Hakaniemi D spans the footpath between two raised tram platforms.
+      for(const side of [-1,1])frame.box(side*1.88,.29-bottom,0,.12,bottom-.29,.12,0x29353e)
+      faces.quad([-1.2,0,.08],[2,0,.08],[2,.8,.08],[-1.2,.8,.08],0xffffff,undefined,1,.2)
+      logo(-2,.08,-1.2,.08)
+    }
     frame.box(0,-.035,-.065,4.07,.87,.27,0x29353e)
     frame.box(1.6,-.035,-.51,.87,.87,.81,0xa61d0b)
     faces.quad([1.2,0,-.21],[-2,0,-.21],[-2,.8,-.21],[1.2,.8,-.21],0xffffff,undefined,1,.2)

@@ -1,4 +1,4 @@
-"""Walk the six metro approaches in the street client and capture the signs."""
+"""Walk all packed metro approaches in the street client and capture the signs."""
 import gzip
 import json
 import subprocess
@@ -29,9 +29,24 @@ with serve(ROOT / "web") as url, chromium() as browser:
         render = page.evaluate_handle("""async args=>{
             ratikka.frame=()=>{}
             await ratikka.stage.prepare({mode:'walk',key:'12-0',point:args[0][0].entrances[0],time:43200})
-            return (await import('/qa/metro-entrances.mjs')).setup(ratikka.stage,...args)
+            const stage=ratikka.stage
+            const draw=(await import('/qa/metro-entrances.mjs')).setup(stage,...args)
+            return async (i,hz,view)=>{
+                if(view!=='front')return draw(i,hz,view)
+                // The old frontal camera indexed six normals in central pack order.
+                const p=await draw(i,hz,'exit')
+                const sign=stage.scene.getObjectByName(p.entrance)
+                if(!sign && p.entrance!=='n4435014124')throw Error('Missing sign '+p.entrance)
+                const normal=sign ? -sign.rotation.y : .05
+                const {x,z}=sign?.position??p
+                stage.game.start({mode:'walk',key:'12-0',time:43200,point:{
+                    x:x+Math.sin(normal)*8,z:z-Math.cos(normal)*8,bearing:normal+Math.PI,pitch:.2}})
+                stage.lens.reset()
+                stage.frame(0,{})
+                return p.entrance
+            }
         }""", [stations, quality])
-        for i in range(6):
+        for i in range(sum(len(s["entrances"]) for s in stations)):
             for view, hz in (("exit", 15), ("walk", 15), ("front", 15), ("walk", 60)):
                 result = render.evaluate("(draw,args)=>draw(...args)", [i, hz, view])
                 print(quality, i, hz, view, result, flush=True)
