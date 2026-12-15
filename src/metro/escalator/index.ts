@@ -123,7 +123,8 @@ export function createEscalator({ run, rise, width, quality, lanes = 2 }: Option
     laneCentres.push(-lanePitch * 1.5, -lanePitch * .5, lanePitch * .5, lanePitch * 1.5)
     laneDirs.push(-1, -1, 1, 1)
   } else if (laneCount === 3) {
-    laneCentres.push(-lanePitch, 0, lanePitch)
+    // Three parallel escalators (two up, one down) keeping walkable lanes aligned at ±0.9 m.
+    laneCentres.push(-lanePitch * .5, lanePitch * .5, lanePitch * 1.5)
     laneDirs.push(-1, 1, 1)
   } else {
     laneCentres.push(-lanePitch * .5, lanePitch * .5)
