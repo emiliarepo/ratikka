@@ -33,6 +33,8 @@ def test_off_route_pair_keeps_source_geometry():
 @pytest.mark.parametrize('which,tags', [
     ('a', {'bridge':'yes'}), ('b', {'level':'1'}), ('a', {'tunnel':'yes'}),
     ('b', {'name':'Other'}), ('b', {'embedded_rails':'yes'}),
+    ('s1', {'bridge':'yes'}), ('s1', {'tunnel':'yes'}),
+    ('s1', {'layer':'1'}), ('s1', {'level':'-1'}),
     ('s1', {'materiaali':'Asfalttibetoni'}), ('s1', {'alueen_kayttotarkoitus':'Katu'}),
 ])
 def test_ambiguous_or_surveyed(which, tags):
