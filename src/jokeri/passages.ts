@@ -1,6 +1,6 @@
 import {MeshBasicMaterial,type Object3D} from 'three'
-import {record} from '../core/rc.js'
-import {crossingRows,rows,rim} from '../decks/packed.js'
+import {list,numbers,record} from '../core/rc.js'
+import {crossingRows,rows,rim,vertex} from '../decks/packed.js'
 import {Batch,lerp3,paint,type Point,type Vertex} from '../view/mesh.js'
 
 function below(p:Vertex,h:number):Point{
@@ -17,7 +17,18 @@ export function addPassageLights(root:Object3D,paths:unknown){
       throw new Error('Bad passage lining')
     }
     const [left,right]=d.lining
+    const openings=d.openings??[]
+    if(!rows(openings,numbers))throw Error('Bad passage openings')
     const shell=new Batch(),lamps=new Batch()
+    const lights=d.stairLights??[]
+    if(!list(lights))throw Error('Bad stair lights')
+    for(const light of lights){
+      if(!list(light)||typeof light[0]!=='string'||!vertex(light[1])||!vertex(light[2]))
+        throw Error('Bad stair light')
+      const [,a,b]=light
+      shell.beam(a,b,.09,.08,0x353c3c)
+      lamps.beam(below(lerp3(a,b,.3),.08),below(lerp3(a,b,.7),.08),.18,.08,0xffefd2)
+    }
     for(let i=1;i<left.length;i++){
       const end=Math.min(i-1,left.length-1-i)
       const a=left[i-1],b=left[i],c=right[i],e=right[i-1]
@@ -32,7 +43,9 @@ export function addPassageLights(root:Object3D,paths:unknown){
           lamps.beam(below(lerp3(start,finish,.12),.5),
             below(lerp3(start,finish,.88),.5),.21,.06,0xffefd2)
         }
-        shell.beam(below(p,5.88),below(q,5.88),.12,.18,0x28655f)
+        const side=p===a?0:1
+        if(!openings.some(([face,index])=>face===side&&index===i-1))
+          shell.beam(below(p,5.88),below(q,5.88),.12,.18,0x28655f)
       }
     }
     shell.add(root,paint(),'Tunnel lining')

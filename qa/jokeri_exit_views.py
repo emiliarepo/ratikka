@@ -3,11 +3,12 @@ import argparse
 import base64
 import json
 import hashlib
+import math
 from pathlib import Path
 
 from browser import ROOT, chromium, serve
 
-REPLAY = """async ({key,points,hz})=>{
+REPLAY = """async ({key,points,hz,stairs})=>{
   const a=window.ratikka,s=a.stage,g=a.game,ground=s.city.ground
   a.loading=true
   Object.assign(a.settings,{quality:0,season:'summer',weather:'clear',resolution:1,
@@ -30,6 +31,10 @@ REPLAY = """async ({key,points,hz})=>{
     shots.push({view,data,eye:s.camera.position.toArray(),aim:s.forward.toArray(),fov:s.camera.fov})
   }
   save('exit',points[0],points.at(-1))
+  if(stairs){
+    save('stairs',points.at(-4),points.at(-2))
+    save('down',points.at(-2),points.at(-3))
+  }
   let blocked=false
   for(const [u,,v] of points.slice(1)){
     const gap=()=>Math.hypot(u-p.x,v-p.z)
@@ -50,6 +55,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('walks', type=Path)
     parser.add_argument('out', type=Path)
+    parser.add_argument('--all', action='store_true', help='Replay every supplied case')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     data = json.loads(args.walks.read_text())
@@ -59,8 +65,10 @@ def main():
              ('E0765', 0, 'w98280230', 'w708499768'), ('E0770', 0, 'w693001079', None),
              ('E0771', 1, 'w693001079', None), ('E0774', 0, 'w718856423', None),
              ('E0775', 0, 'w718856418', None)]
-    selected = [next(r for r in data['rows'] if (r['code'], r['end'], r['way'], r['via']) == case)
-                for case in cases]
+    selected = data['rows']
+    if not args.all:
+        selected = [next(r for r in selected if (r['code'], r['end'], r['way'], r['via']) == case)
+                    for case in cases]
     with chromium() as client, serve(ROOT/'web') as url:
         page = client.new_page(viewport=dict(width=800, height=450))
         errors = []
@@ -69,18 +77,24 @@ def main():
         page.wait_for_function('window.__ratikkaSmoke', timeout=120000)
         if not page.evaluate('window.__ratikkaSmoke').startswith('PASS'):
             raise RuntimeError('Client smoke failed')
-        for row in selected:
+        for index, row in enumerate(selected):
             code = row['code']
+            label = f"{index}-{code}-{row['end']}-{row['way']}" if args.all else code
             reference = None
             for hz in (15, 60):
-                result = page.evaluate(REPLAY, dict(key=row['key'], points=row['points'], hz=hz))
+                result = page.evaluate(REPLAY, dict(key=row['key'], points=row['points'], hz=hz,
+                                                    stairs=row.get('stairs', False)))
+                if 'forward' in row:
+                    expected, = [t['end'] for t in row['forward'] if t['hz'] == hz]
+                    if result['blocked'] or math.dist(result['actual'], [expected[k] for k in 'xyz']) > .2:
+                        raise RuntimeError((label, hz, result['actual'], expected))
                 for shot in result['shots']:
-                    name = f"{code}-{hz}-{shot['view']}.jpg"
+                    name = f"{label}-{hz}-{shot['view']}.jpg"
                     (args.out/name).write_bytes(base64.b64decode(shot.pop('data')))
                 if errors or reference is not None and reference != result['shots']:
                     raise RuntimeError((code, errors, 'camera mismatch'))
                 reference = result['shots']
-                print(json.dumps(dict(code=code, way=row['way'], hz=hz, **result)), flush=True)
+                print(json.dumps(dict(code=code, end=row['end'], way=row['way'], hz=hz, **result)), flush=True)
 
 
 if __name__ == '__main__':

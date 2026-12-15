@@ -48,3 +48,36 @@ Of 1,160 exit trials, 63 now stop and no successful trace crosses a panel. The s
 All four Huopalahti ramp ends reached a mouth by following the inside of the lining. H0744 reached w732517215 and H0745 reached w873441252 and w941763251 around the ends. Reverse runs returned to the platforms. Both platforms reached the interior vertices of the mapped w140593846 crossing. These are geometric probes. They include setts and tracks and do not establish a continuous designated walkway or safe track crossing.
 
 The pack has no side opening at the mapped stairs. The centreline of w1006092771 intersects the inner face near local (−2983.47, −5387.03). The w25423951 and w1069833801 approaches cross the inner face before steps w84722929 and w84722930, which also intersect the outer panels. A mapped stair line alone does not supply the missing concourse, clear width, landing heights or roof opening. Direct stair access remains unresolved. Recheck these approaches after fitting the station structure and lower footways together.
+
+## Two rail stairways on the local station replay
+
+The previous results describe the initial pack. On a private copy of that pack, apply the following update **before** the corridor and walk commands above. It rewrites only the crossing inventory in paths.rc and tile -16_-29. Keep both files together. The normal bake needs a call to `compiler.jokeri_station.fit_tile(paths, tile_file)` before writing paths.rc if the line 15 tile was built. This private change leaves the host untouched.
+
+```sh
+.venv/bin/python -m compiler.jokeri_station web/city
+```
+
+After regenerating the walk report, run the focused CPU and headless WebGL checks.
+
+```sh
+.venv/bin/python -m unittest tests.test_jokeri_walk tests.test_jokeri_station
+node --test tests/tunnel-walk.test.mjs
+.venv/bin/python qa/jokeri_tunnels.py .local/links.json
+.venv/bin/python qa/jokeri_station.py .local/links.json >.local/station.json
+.venv/bin/python qa/jokeri_exit_views.py --all .local/station.json .local/station-views
+```
+
+[VR](https://www.vr.fi/rautatieasemat-ja-reitit/huopalahti) identifies the Eliel Saarisen tie entrance. [HSL’s 2020 diagram](https://www.hsl.fi/sites/default/files/uploads/huopalahti_700x1000_022020.pdf) predates the tram. The local geometry uses the saved OSM extract above and [Helsinki street and terrain data](helsinki-sources.md).
+
+| Tram landing | Lower approach | Uphill OSM steps | YLRE footprint | Upper footway | Fitted floor to landing, N2000 m |
+| --- | --- | --- | --- | --- | --- |
+| H0744 end 1 | w25423951 | w84722929 | s86664 | w852607650 | 16.96 to 22.54 |
+| H0745 end 0 | w264787015 and w1069833801 | w84722930 | s86663 | w852607649 | 17.02 to 22.48 |
+
+The municipal rectangles cover only the lower portions. Their short edges give a width of about 2.90 m. The 1 m terrain raster samples the upper surface even near the bottom of the flights. The model uses the packed passage floor below and the survey at the uphill endpoint. Each flight has 34 estimated equal steps. The retaining walls, handrails and overhead mounting of lamp n13704007180 are design estimates. A freestanding pole at that node pierced the second flight in the first render.
+
+Both lower approaches crossed solid panels before the update. Each opening now passes through both faces and has closed sides. The runs emerge beyond the slab edge. The roof mesh, rail geometry and contact inventory stay unchanged. Of the 255 changed metre-grid vertices, the nearest to the mapped lower road and light rail was 5.61 m away. The nearest to a mapped mainline centreline was 3.33 m away. These distances describe the modified vertices, not a survey of train envelopes. The two shorter flights w1006092771 and w890933910 remain under the fitted cap. Their mapped tops do not meet the compiled street heights. Keep the lining there until the cap boundary, adjoining outdoor levels and wall returns can be fitted together. The existing mouth routes remain available.
+
+Both stair walks reached setts around 22.51 m at 15 and 60 Hz. Both reverse CPU runs returned to platforms. The walks include track material. On H0745 the trial turns inside the last part of the crossing because the mapped end is beyond the fitted lining. The H0745 starting camera can also see inside a tram. These probes establish movement from selected door landings to daylight. They do not establish safe lane selection, a full train transfer, lift access or a walk along the upper railway. The two unrelated straight wall probes still stop. All 490 Huopalahti and 496 Patterimäki panel midpoints blocked. The full exit report retained 63 blocked and 93 candidate rows out of 1,160. Both line 12 corridor checks passed. The line 15 report was byte-identical to the initial report, including the Keilaniemi and Itäkeskus terminal terrain findings. Offscreen cab samples covered both directions of both lines at both rates.
+
+At Linnoitustie the ends of w1198251664 and w1198251666 share coordinates with both crossings. They follow the E0764 and E0765 platform polygons and have layer −1. They do not establish a separate pavement beyond the stops. The four walks via w708499767 or w708499768 reached w98280230 in WebGL at both rates and returned in the CPU check. The south crossing has a marked crossing node n25220152. The separated routes give no pedestrian side, and the rendered asphalt lacks a clear dividing mark. Keep the lane check open. No new paving was added.
