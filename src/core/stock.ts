@@ -4,13 +4,15 @@ import type {Turns} from './duties.js'
 import * as standard from '../interior/index.js'
 import * as layout from '../interior/layout.js'
 import * as valmet from '../valmet/interior.js'
+import * as cityArtic from '../x34/interior.js'
 import * as restaurant from '../sparakoff/interior.js'
 
 export {shortPlatforms}
-export type Stock = 'x54'|'valmet'|'sparakoff'
+export type Stock = 'x54'|'x34'|'valmet'|'sparakoff'
+export const x34Number=(n:number)=>Number.isInteger(n)&&n>=403&&n<=472
 export const valmetNumber=(n:number)=>Number.isInteger(n)&&n>=71&&n<=112
 const artic={...standard,...layout}
-export const interior=(stock?:Stock)=>stock==='sparakoff'?restaurant:stock==='valmet'?valmet:artic
+export const interior=(stock?:Stock)=>stock==='sparakoff'?restaurant:stock==='valmet'?valmet:stock==='x34'?cityArtic:artic
 
 // A through car must fit every boarding island on its duty, including
 // the shared western berths and the non-revenue curve at Kuusitie.

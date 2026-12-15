@@ -541,3 +541,11 @@ __pycache__/
 
 /qa/overlaps.mjs
 /tests/overlaps.test.mjs
+/web/x34/body.js
+/web/x34/camera.js
+/web/x34/ends.js
+/web/x34/index.js
+/web/x34/interior.js
+/web/x34/saloon.js
+/web/x34/spec.js
+/tests/x34.test.mjs
