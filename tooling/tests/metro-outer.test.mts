@@ -7,7 +7,8 @@ import {signs} from '../web/metro/stations/finishes.js'
 
 import {Raycaster,Vector3,Mesh} from 'three'
 import {createStations} from '../web/metro/stations/index.js'
-import {stationFrame} from '../web/metro/stations/frame.js'
+import {platformFor,stationFrame} from '../web/metro/stations/frame.js'
+import {createKalasatama} from '../web/metro/kalasatama/index.js'
 import {alignment} from '../web/metro/bore/alignment.js'
 import {createM300,M300_DOORS,M300_DOOR_WIDTH} from '../web/metro/m300/index.js'
 
@@ -38,6 +39,7 @@ test('each hall displays the loaded line in order and both endpoints',packed,t=>
 
 test('both M300 door edges and centre open onto clear platform with reachable landings',packed,t=>{
   const context={fillText(){},fillRect(){},beginPath(){},arc(){},fill(){},ellipse(){},drawImage(){},putImageData(){},
+    createLinearGradient:()=>({addColorStop(){}}),
     createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)})}
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
@@ -45,6 +47,8 @@ test('both M300 door edges and centre open onto clear platform with reachable la
   const train=createM300()
   for(const quality of ['light','high'] as const){
     const halls=createStations(stations,quality)
+    const decks=stations.some(s=>s.platforms)?createKalasatama(quality):undefined
+    decks?.group.updateMatrixWorld()
     halls.group.updateMatrixWorld()
     let meshes=0,released=0
     halls.group.traverse(o=>{
@@ -60,10 +64,10 @@ test('both M300 door edges and centre open onto clear platform with reachable la
         return {...p,tx:(b.x-a.x)/len,tz:(b.z-a.z)/len}
       }}
       for(const stop of direction.stops){
-        const station=stations.find(s=>s.id===stop.station)!
-        const room=halls.group.getObjectByName(station.fi)!
+        const station=platformFor(stations.find(s=>s.id===stop.station)!,direction.id)
+        const room=station.platforms?decks!.group:halls.group.getObjectByName(station.fi)!
         const frame=stationFrame(station)
-        const obstacles=halls.obstacles.filter(o=>o.stationId===station.id)
+        const obstacles=(station.platforms?decks!:halls).obstacles.filter(o=>o.stationId===station.id)
         function walkable(x:number,z:number){
           for(const o of obstacles)assert.ok(Math.hypot(x-o.x,z-o.z)>o.radius+.4,station.fi)
         }
@@ -83,7 +87,7 @@ test('both M300 door edges and centre open onto clear platform with reachable la
           assert.ok(room.visible)
           for(const dx of [-M300_DOOR_WIDTH/2,0,M300_DOOR_WIDTH/2]){
             const a=new Vector3(x+dx*tx,y+.1,z+dx*tz)
-            const inward=new Vector3(tz,0,-tx)
+            const inward=new Vector3(tz,0,-tx).multiplyScalar(stop.side==='left'?1:-1)
             const p=a.clone().addScaledVector(inward,1.8)
             const [u,,v]=frame.local([p.x,p.y,p.z])
             assert.ok(u>1&&u<frame.length-1&&frame.half(u)-Math.abs(v)>1.4)
@@ -96,6 +100,7 @@ test('both M300 door edges and centre open onto clear platform with reachable la
         }
       }
     }
+    decks?.dispose()
     halls.dispose()
     assert.equal(released,meshes)
     assert.equal(halls.group.children.length,0)

@@ -5,6 +5,7 @@ import {packSurface} from './packed.js'
 import {createPasilansilta} from '../pasilansilta/index.js'
 import {createRata} from '../rata/index.js'
 import {createRedi,replacedWays} from '../landmarks/redi/index.js'
+import {createKalasatama} from '../metro/kalasatama/index.js'
 import {createTripla} from '../landmarks/tripla/index.js'
 import {addKanava} from '../kanava/index.js'
 import {addVallila} from '../vallila/index.js'
@@ -115,6 +116,7 @@ export class CityView {
   pasila?:ReturnType<typeof createPasilansilta>
   rata?:ReturnType<typeof createRata>
   redi?:ReturnType<typeof createRedi>
+  kalasatama?:ReturnType<typeof createKalasatama>
   tripla?:ReturnType<typeof createTripla>
   metrosilta?:ReturnType<typeof createMetrosilta>
   junatie?:ReturnType<typeof createJunatie>
@@ -188,7 +190,11 @@ export class CityView {
       this.ground.pasila=this.pasila
       this.rata=createRata(paths,true)
       this.ground.rata=this.rata??undefined
-      this.redi=this.ground.redi=createRedi()
+      this.redi=this.ground.redi=createRedi(daylight)
+      if(daylight){
+        this.kalasatama=createKalasatama(quality?'high':'light')
+        this.layers.landmarks.add(this.kalasatama.group)
+      }
       this.tripla=this.ground.tripla=createTripla(paths.pasila.rows)
       this.layers.bridges.add(this.pasila.group)
       if(this.rata)this.layers.bridges.add(this.rata.group)

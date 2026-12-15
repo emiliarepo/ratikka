@@ -11,6 +11,7 @@ import {createMetroSound,type MetroSoundFrame} from './sound/index.js'
 import {MetroJourney,type DirectionId} from './journey.js'
 import type {MetroService,MetroFrame} from './service.js'
 import type {MetroData} from './data.js'
+import type {Stage} from '../view/stage.js'
 
 type View=MetroSoundFrame['view']
 interface Car {
@@ -54,14 +55,16 @@ function audioMix(context:AudioContext,caption:(line:string|null)=>void){
 }
 
 export function underground(data:MetroData,service:MetroService,settings:MetroSettings,context:AudioContext|undefined,
-                            caption:(line:string|null)=>void,seed:number){
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.045,540)
-  scene.background=new T.Color(0x030407)
+                            caption:(line:string|null)=>void,seed:number,stage:Stage){
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.045,8000)
+  const dark=new T.Color(0x030407)
+  scene.background=dark
   const fill=new T.HemisphereLight(0xfffaff,0x9398a1,1.75)
   const key=new T.DirectionalLight(0xfff3dd,2.08)
   key.position.set(6,7,-4)
   const quality=settings.quality>0?'high':'light'
   const stations=createStations(data.stations,quality)
+  if(stage.city.kalasatama)stations.obstacles.push(...stage.city.kalasatama.obstacles)
   const tunnels=createBores(data.directions,data.stations,quality)
   const crowd=createCrowd(data.stations,stations.obstacles,quality,seed)
   const journey=new MetroJourney(service,stations.obstacles)
@@ -112,15 +115,16 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         const route=journey.route,f=journey.train
         // At a platform, look along the train from a point on the island.
         // Fall back to the cab in narrow tunnel bores.
-        const s=route.stops.find(stop=>Math.abs(stop.s-f.s)<46)?.s
-        if(s===undefined){
+        const stop=route.stops.find(stop=>Math.abs(stop.s-f.s)<46)
+        if(!stop){
           cab(own.model,retreat)
           return 'cab'
         }
         else{
-          const p=route.pose(s+43)
-          eye.set(p.x+5.25*p.tz,p.y+2.81,p.z-5.25*p.tx)
-          camera.rotation.set(pitch-.07,Math.atan2(p.tx+.38*p.tz,p.tz-.38*p.tx)-yaw,0,'YXZ')
+          const p=route.pose(stop.s+43),side=stop.side==='left'?1:-1
+          const offset=side===1?5.25:-4.68
+          eye.set(p.x+offset*p.tz,p.y+2.81,p.z-offset*p.tx)
+          camera.rotation.set(pitch-.07,Math.atan2(p.tx+side*.38*p.tz,p.tz-side*.38*p.tx)-yaw,0,'YXZ')
         }
       }
     }
@@ -157,7 +161,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         }
         visible.add(id)
         car.frame=row
-        car.model.update(route,row.s,row.doors,'left')
+        car.model.update(route,row.s,row.doors,route.stops[row.stop??row.next]?.side??'left')
         if(player)own=car
         if(span<distance){nearest=car;distance=span}
       }
@@ -199,6 +203,28 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       const delta=Math.min(...j.route.stops.map(stop=>Math.abs(stop.s-eyeS)))
       light=clamp((80-delta)/31,0,1)
     }
+    // Warm the same city tiles used by trams while the train is still
+    // in the bore. Use the actual eye when it passes the portal.
+    const surface=data.directions[j.direction].surface
+    let daylight=-Infinity
+    if(surface){
+      const portal=surface[j.direction]
+      const sign=j.direction===0?1:-1
+      const along=sign*((j.train?.s??j.route.stops[j.index()].s)-portal)
+      if(Math.abs(along)<120){
+        const p=j.route.pose(portal)
+        daylight=sign*((eye.x-p.x)*p.tx+(eye.z-p.z)*p.tz)
+      }else daylight=along
+    }
+    const outside=daylight>=-150
+    display.info.reset()
+    if(daylight>=-350){
+      const night=stage.surface(camera,j.clock,paused?0:dt,outside)
+      const sun=clamp((daylight+26)/32,0,1)
+      light=light*(1-sun)+sun*(1-night*.72)
+    }
+    for(const car of near)car.model.saloonLight(
+      car===own&&quality==='high'&&view==='saloon'?1-light:0)
     fill.intensity=.68+light*1.07
     key.intensity=.42+light*1.66
     tunnels.update(eye);stations.update(eye)
@@ -230,8 +256,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }else mix.sound.silence()
     }
     previousSpeed=(own??nearest)?.frame.speed??0
-    display.info.reset()
-    display.render(scene,camera)
+    // Keep street depth and draw the metro with its own station lighting.
+    // Both passes share the eye, near/far planes and logarithmic depth.
+    scene.background=outside?null:dark
+    const clear=display.autoClear
+    display.autoClear=!outside
+    try{display.render(scene,camera)}
+    finally{display.autoClear=clear}
   }
   function silence(){
     crowd.silence()

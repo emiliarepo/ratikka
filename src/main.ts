@@ -91,7 +91,7 @@ export class Player{
   private subway?:MetroClient
   private connecting?:Promise<void>
   get metro(){return this.subway?.world}
-  get hasMetro(){return !!this.stage.meta.extras?.includes('metro.rc')}
+  get hasMetro(){return !!this.stage.metro}
   private connectMetro(){
     return this.connecting??=import('./metro/client.js').then(m=>m.connectMetro(this)).then(client=>{
       this.subway=client

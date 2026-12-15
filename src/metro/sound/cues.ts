@@ -24,6 +24,8 @@ const stations = new Map([
   ['1000103', 'Rautatientori'],
   ['1000104', 'Helsingin yliopisto'],
   ['1000105', 'Hakaniemi'],
+  ['1000106', 'Sörnäinen'],
+  ['1000107', 'Kalasatama'],
 ]);
 
 export function stationCodes(index: unknown) {

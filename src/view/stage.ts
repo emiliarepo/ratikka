@@ -25,6 +25,7 @@ import {Neighbours} from './street.js'
 import {decorate} from './decoration.js'
 import {createTrack} from './track.js'
 import {readSceneData} from './scene-data.js'
+import {readMetro} from '../metro/data.js'
 
 export interface StageSettings {
   quality:0|1|2
@@ -78,7 +79,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(meta.extras?.includes('piers.rc'))paths.piers=await file('piers.rc')
   const signals=createSignals(meta.extras?.includes('signals.rc')?await file('signals.rc'):null)
   scene.add(signals.group)
-  const boats=meta.extras?.includes('marine.rc')?await file('marine.rc'):undefined
+  const [boats,metro]=await Promise.all([
+    meta.extras?.includes('marine.rc')?file('marine.rc'):undefined,
+    meta.extras?.includes('metro.rc')?file('metro.rc').then(readMetro).catch(error=>{
+      console.warn('Metro unavailable',error)
+      return undefined
+    }):undefined
+  ])
   paths.bridges=fitBridges(paths.bridges,paths.routes)
   const rails=routesFrom(paths),routes=dutyRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns)
   table.sharing=createSharing(paths.sharing)
@@ -86,7 +93,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await nextPaint()
   const sky=createSky(scene,display)
   const pointer=matchMedia('(pointer:coarse)')
-  const city=new CityView(scene,meta,paths,horizon,sky,settings.quality,pointer.matches&&settings.quality===0)
+  const city=new CityView(scene,meta,paths,horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
+    !!metro?.directions[0].surface)
   city.flora.canopyLight.value=sky.u.canopyLight.value
   progress(.45)
   await nextPaint()
@@ -180,6 +188,30 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     frame(0,{})
     await nextPaint()
   }
+  // Stream the existing street scene while approaching the portal. The
+  // metro owns the clock and eye. Leave the suspended street trip alone.
+  function surface(eye:T.PerspectiveCamera,clock:number,dt:number,draw:boolean){
+    const outdoor:SceneFrame={time:clock,clock,hour:mod(clock/3600,24),walker:null,season:settings.season,
+      contactHeight:track.clearances.height,weather:settings.weather,wind:settings.weather==='rain'?.86:.47,night:0}
+    eye.getWorldDirection(forward)
+    outdoor.night=sky.update(outdoor,eye,forward,lighting(eye.position,dt,false))
+    city.update(eye,forward,outdoor)
+    details.update(outdoor)
+    track.update(eye,outdoor)
+    if(draw){
+      marine.update(outdoor,eye.position)
+      weatherFX(outdoor,{view:'exterior'})
+      sky.reflect(eye,false,false)
+      lastMirror=false
+      // Old street actors have no place at the new eye or service time.
+      const traffic=[fleet.group,life.group,signals.group]
+      const flags=traffic.map(o=>o.visible)
+      for(const o of traffic)o.visible=false
+      try{display.render(scene,eye)}
+      finally{traffic.forEach((o,i)=>o.visible=flags[i])}
+    }
+    return outdoor.night
+  }
   function frame(dt:number,inputs:Partial<JourneyInput>){
     if(adaptive){
       const ratio=cadence.sample(dt)
@@ -264,7 +296,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await prepare({mode:'menu'},v=>progress(.65+v*.27))
   progress(.97)
   await nextPaint()
-  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,fleet,life,marine,hetki,signals,track,layers,forward,
+  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,frame,resize,prepare,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 
