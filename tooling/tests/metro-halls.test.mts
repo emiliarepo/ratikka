@@ -152,21 +152,22 @@ test('ticket hall 3D mesh has continuous floor, ceiling headroom, and unobstruct
   for(const free of release)free()
 })
 
-test('station profiles cover every underground hall and encode Sörnäinen deep-rock architecture',()=>{
-  for(const id of ['1000101','1000102','1000103','1000104','1000105','1000106','1000118','1000119']){
+test('station profiles cover all ten stations and encode authentic concourse and Sörnäinen styles',()=>{
+  for(const id of ['1000101','1000102','1000103','1000104','1000105','1000106','1000107','1000108','1000118','1000119']){
     const profile=getStationProfile(id)
     assert.ok(profile,`missing profile for station ${id}`)
     assert.ok(profile.concourse.ceiling>3.54&&profile.concourse.ceiling<4)
   }
-  assert.equal(Object.keys(stationProfiles).length,8)
+  assert.equal(Object.keys(stationProfiles).length,10)
   const kurvi=getStationProfile('1000106')!
   assert.equal(kurvi.vaultStyle,'twin-bore-rock')
   assert.equal(kurvi.ceilingStyle,'kurvi-ribbed')
   assert.equal(kurvi.pierStyle,'kurvi-enamel')
-  assert.ok(kurvi.rockRibs&&kurvi.rockRibs.spacing===4&&kurvi.rockRibs.depth>0)
-  assert.ok(kurvi.signageBand.accentStripe!==undefined)
+  assert.equal(kurvi.concourse.style,'slatted-taupe')
   assert.equal(kurvi.concourse.zone,'AB')
   assert.equal(kurvi.concourse.exitAlcoves,true)
+  assert.equal(getStationProfile('1000105')!.concourse.style,'birch-retail')
+  assert.equal(getStationProfile('1000103')!.concourse.hasCompass,true)
 
   // Sörnäinen platform frame keeps the shared A–E landing inside the island deck.
   const frame=stationFrame(sornainen)

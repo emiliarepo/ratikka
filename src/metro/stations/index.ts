@@ -171,7 +171,29 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
         }
       }
       if(narrow||island)continue
-      const span=grid?12:kurvi?5:high?4:2
+      if(kurvi){
+        // Sörnäinen: dark exposed steel open-grid ceiling directly over each platform aisle,
+        // with recessed rectangular fluorescent light panels (matching real Sörnäinen platform).
+        const zInner=half(m)-6.65,zOuter=half(m)-1.15
+        const zMid=(zInner+zOuter)/2,zSpan=zOuter-zInner
+        solid.quad(p(x,3.96,1.15),p(end,3.96,1.15),p(end,3.96,6.65),p(x,3.96,6.65),0x1d2024,[.7,.7,.7,.7])
+        // Longitudinal & transverse dark steel grid beams.
+        for(const inset of [1.25,2.6,3.95,5.3,6.6]){
+          box(m,3.72,s*(half(m)-inset),period+.02,.18,.08,black)
+        }
+        for(let j=0;j<2;j++){
+          const gx=x+j*period/2
+          box(gx,3.72,s*zMid,.08,.18,zSpan,black)
+        }
+        // Recessed rectangular white LED troffers over the aisle and platform edge.
+        for(const inset of [1.9,4.6]){
+          const lx=m,lz=s*(half(m)-inset)
+          box(lx,3.73,lz,1.7,.07,.44,0xd0d4d8)
+          lamp([lx-.78,3.72,lz-.17],[lx+.78,3.72,lz-.17],[lx+.78,3.72,lz+.17],[lx-.78,3.72,lz+.17])
+        }
+        continue
+      }
+      const span=grid?12:high?4:2
       for(let j=0;j<span;j++){
         const a=x+j*period/span,b=a+period/span-(grid?.058:.022)
         solid.quad(p(a,3.82,1.24),p(b,3.82,1.24),p(b,3.82,7.23),p(a,3.82,7.23),hall.ceiling,[1.1,1.1,.65,.65])
@@ -363,48 +385,83 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       for(const k of sides)bench(x,k*1.53,k)
     }
   }
-  if(kurvi)for(const s of sides){
-    // From the tracks, turn across the apron towards the single off-centre landing.
-    const turn=s*(half(length)-4.5)
-    sign([length-.24,2.4,turn-2.2],[length-.24,2.4,turn+2.2],.69,s>0?left:right)
-    // Leave cross-passages between the enamel-clad cores and a clear apron at Kurvi.
-    for(let i=0;i<6;i++){
-      const x=10+i*17,z=s*(half(x)-8.45)
-      box(x,0,z,9,4.15,1.08,black)
-      for(let j=-6;j<=6;j++)block(x+j*.7,z,.72)
-      // Brushed stainless plinth & framed enamel cassette panels with recessed shadow joints.
-      box(x,0,z,9.06,.18,1.14,steel)
-      for(const k of sides){
-        for(let col=0;col<6;col++)for(let row=0;row<3;row++){
-          const a=x-4.48+col*1.5,y=.18+row*.79,d=z+k*.56
-          solid.quad([a,y,d],[a+1.46,y,d],[a+1.46,y+.765,d],[a,y+.765,d],
-            hall.lining,[.8,.73,1.28,1.14])
-          if(high)box(a+.73,y+.73,d+k*.006,1.41,.016,.01,0xffdf74)
+  if(kurvi){
+    // Sörnäinen: NO open middle hall — continuous solid central dividing wall core between the two
+    // tracks, pierced only by three cross-passageways and the east escalator landing apron.
+    const coreSpans:[number,number][]=[[4,24],[30,56],[62,88],[94,Math.min(106,length-14)]]
+    for(const [x0,x1] of coreSpans){
+      if(x1-x0<4)continue
+      const cx=(x0+x1)/2,cw=x1-x0
+      const faceHalf=Math.max(1.2,half(cx)-6.6)
+      // Solid central rock/concrete dividing mass closing off the middle between both platforms.
+      box(cx,0,0,cw,4.15,faceHalf*2,0x23262a)
+      // Register collision along the solid core perimeter while leaving cross-passages open.
+      for(let bx=x0+.6;bx<=x1-.6;bx+=1.6){
+        for(const s of sides)block(bx,s*(faceHalf-.35),.72)
+      }
+      for(const s of sides){
+        const faceZ=s*faceHalf
+        // Dark granite plinth at the base of the central dividing wall.
+        box(cx,0,faceZ+s*.03,cw+.04,.22,.08,0x3d4045)
+        // Signature glossy bright yellow enamel square cassette panels (y = 0.22..2.22).
+        const cols=Math.max(4,Math.round(cw/1.15))
+        const colW=cw/cols
+        for(let col=0;col<cols;col++){
+          for(let row=0;row<3;row++){
+            const a=x0+col*colW+.02,b=a+colW-.04
+            const y=.22+row*.66,d=faceZ+s*.055
+            solid.quad([a,y,d],[b,y,d],[b,y+.635,d],[a,y+.635,d],hall.lining,[.92,.92,1.16,1.16])
+          }
         }
-        box(x,2.58,z+k*.56,9,.54,.07,red)
-        const d=z+k*.604
-        sign([x-1.82*k,2.58,d],[x+1.82*k,2.58,d],.54,0)
-        box(x,2.49,z+k*.62,9,.08,.23,white)
-        box(x+k*4.48,.18,z,.09,2.31,1.11,hall.lining)
-        // Corner vertical steel & amber trim framing each cross-passage.
-        box(x+k*4.54,0,z,.08,4.15,1.16,black)
-        box(x+k*4.58,.24,z,.04,2.24,1.19,0xffcf48)
+        // Continuous white info stripe (Ulos A–E) + bright orange-red Sörnäinen · Sörnäs band.
+        box(cx,2.22,faceZ+s*.065,cw+.04,.25,.08,0xe6e4de)
+        box(cx,2.47,faceZ+s*.07,cw+.04,.40,.08,red)
+        // Bilingual station name along the orange-red band.
+        const nameSpan=Math.min(4.2,cw*.4)
+        const dSign=faceZ+s*.115
+        sign([cx-s*nameSpan/2,2.49,dSign],[cx+s*nameSpan/2,2.49,dSign],.36,0)
+        // Dark charcoal vertically ribbed upper wall rising to the open-grid ceiling.
+        box(cx,2.87,faceZ+s*.05,cw+.04,1.28,.08,0x25282c)
+        if(high){
+          for(let rx=x0+.2;rx<x1-.1;rx+=.35){
+            box(rx,2.87,faceZ+s*.095,.04,1.25,.025,0x191b1e)
+          }
+        }
+        // Warm wooden slatted benches, red vending machine, and backlit station map frames.
+        const benchZ=faceZ+s*.68
+        if(cw>=14){
+          bench(cx-cw*.26,benchZ,s)
+          bench(cx+cw*.24,benchZ,s)
+          // Iconic red vending/snack kiosk recessed beside the yellow wall.
+          const vx=cx-cw*.02,vz=faceZ+s*.42
+          box(vx,0,vz,1.12,1.98,.72,0x45494e)
+          box(vx,.08,vz+s*.35,.96,1.82,.04,0xb82222)
+          box(vx,.82,vz+s*.38,.72,.82,.03,0xd8e2ea)
+          block(vx,vz,.62)
+          // Backlit HSL station map frame on the yellow wall.
+          const mx=cx+cw*.02+3.2
+          if(mx<x1-2.5){
+            box(mx,.98,faceZ+s*.09,2.2,1.16,.07,steel)
+            sign([mx+s*1.04,1.04,faceZ+s*.13],[mx-s*1.04,1.04,faceZ+s*.13],1.04,diagram)
+          }
+        }else{
+          bench(cx,benchZ,s)
+        }
       }
-      // Overhead cross-passage transom beam with recessed downlight between adjacent cores.
-      if(i<5){
-        const gapX=x+8.5,gapZ=s*(half(gapX)-8.45)
-        box(gapX,3.44,gapZ,8.0,.71,1.12,black)
-        box(gapX,3.38,gapZ,7.9,.07,1.16,steel)
-        lamp([gapX-3.4,3.37,gapZ-.18],[gapX+3.4,3.37,gapZ-.18],[gapX+3.4,3.37,gapZ+.18],[gapX-3.4,3.37,gapZ+.18])
-      }
-      bench(x,z+s*1.14,s)
-      const d=z-s*.61
-      box(x,1,d,3.14,1.38,.08,steel)
-      sign([x+s*1.51,1.07,d-s*.05],[x-s*1.51,1.07,d-s*.05],1.22,diagram)
     }
-    for(const inset of [3.7,6.6,10.3,13.2,16.1,19]){
-      const [a,b]=strip(0,length,s,inset,.004),[d,c]=strip(0,length,s,inset+.32,.004)
-      solid.quad(a,b,c,d,0x64666a)
+    for(const s of sides){
+      // From the tracks, turn across the apron towards the single off-centre landing.
+      const turn=s*(half(length)-4.5)
+      sign([length-.24,2.4,turn-2.2],[length-.24,2.4,turn+2.2],.69,s>0?left:right)
+      // Speckled granite platform floor with dark-grey longitudinal & transverse accent bands.
+      for(const inset of [3.4,6.15]){
+        const [a,b]=strip(0,length,s,inset,.004),[d,c]=strip(0,length,s,inset+.34,.004)
+        solid.quad(a,b,c,d,0x55585c)
+      }
+      for(let tx=6;tx<length-4;tx+=8){
+        const [a,b]=strip(tx,tx+.42,s,1.1,.004),[d,c]=strip(tx,tx+.42,s,6.2,.004)
+        solid.quad(a,b,c,d,0x55585c)
+      }
     }
   }
   if(!island&&!harbour&&!narrow&&!kurvi)for(const s of sides){
