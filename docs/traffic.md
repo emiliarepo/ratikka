@@ -413,24 +413,62 @@ The `b7c4150` evening 60 Hz sweep of all 30 first legs passed with
 passed 29 of 30. The parallel-lane correction above passed the failed
 Metsolantie case on its own. Testing then switched to the 1.3.0 city.
 
+### Local 1.3.0 replay
+
+The integrated test applied the change from `575ddc2` to `042cff0`
+and built against the city-120 data. SHA-256 values for the compressed
+inputs follow. Only the timetable matches the web-110 inputs above.
+
+| Input | SHA-256 |
+| --- | --- |
+| `paths.rc` | `42937d35bf14d2f1847c13ad4b4b8b354d1406a45b4e4f4d580895e6b5ff4d33` |
+| `traffic.rc` | `3359dd5e71ac82e33e307c728fad210216d1066f48333d7c1b3ce3402fe03627` |
+| `timetable.rc` | `3f9d999e5bf9946e18e4f47e95d9d5e2f2281847fa3b592a9cc6b0dbe447d190` |
+
+Both 17:32 Kuusitie bookings took the 17:33 departure on 14 December.
+Each opened all 25 stops in order through Olympiaterminaali. Neither
+run reported contacts, excess displacement or losses within 85 m.
+The 15 Hz run recorded no recovery on any duty. The 60 Hz run disabled
+recovery for all duties.
+
+| Rate | Frames | Observations | Distinct road users | Longest hold | Road-only wait over trip | Arrival clock (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 15 Hz | 36,096 | 420,246 | 376 | 13.73 s | 13.07 s | 65,575.33 |
+| 60 Hz | 144,380 | 1,689,730 | 378 | 13.77 s | 10.83 s | 65,575.32 |
+
+The 07:30 first leg on 1-1 at 15 Hz reached Metsolantie with
+28,950 observations, no recovery and a 0.53 s peak hold.
+The scripted cab replay on 13-0 at 17:32 and 15 Hz reached Polariksenkatu
+with all three door visits, 16,013 observations and no road hold or
+recovery. These are local results. The 30-direction sweeps above used
+earlier controllers and data. A full multi-period, two-rate replay of
+every line on this build remains outstanding.
+
 ### CPU cost on the Nihti departure
 
-Three pairs ran `node qa/road-ride.mjs web/city 13-0 15` on a shared
-Apple M1 Max with Node 20.18.0. Each pair ran the baseline first, then
+Two batches of three pairs ran `node qa/road-ride.mjs web/city 13-0 15`
+on a shared Apple M1 Max with Node 20.18.0. Each pair ran the baseline first, then
 the new controller, in separate processes with the same replay script.
 The baseline used the `326df46` controller with the recovery hook from
-`75c1e12`. The new controller was `b7c4150`. Each replay covered 2,801
-frames over 186.67 simulated seconds from 17:32, with no holds or
-recoveries. The baseline saw 20,639 road-user observations and the new
+`75c1e12`. The first batch tested `b7c4150` and the second tested
+`575ddc2`. Both used the same web-110 data for comparison with the
+original controller. Each replay covered 2,801 frames over 186.67
+simulated seconds from 17:32, with no holds or recoveries.
+The baseline saw 20,639 road-user observations and the new
 controller saw 20,197. Positions and exits changed with the grants.
 
 | Replay loop | Pair 1 | Pair 2 | Pair 3 | Median CPU seconds |
 | --- | ---: | ---: | ---: | ---: |
-| Baseline | 5.805 | 5.936 | 6.151 | 5.936 |
-| New controller | 6.140 | 7.155 | 6.819 | 6.819 |
+| First baseline | 5.805 | 5.936 | 6.151 | 5.936 |
+| `b7c4150` | 6.140 | 7.155 | 6.819 | 6.819 |
+| Second baseline | 7.290 | 7.324 | 6.146 | 7.290 |
+| `575ddc2` | 7.275 | 8.054 | 6.868 | 7.275 |
 
-The 14.9% median increase adds about 4.7 ms of CPU time per simulated
-second on this approach. This measures process user and system time
-for the whole replay loop, including validation and tile reads. It
-does not isolate steering cost or predict browser frame times. Dense
+The first batch showed a 14.9% increase in median CPU. In the
+second batch the two medians differed by only 0.2%, but the new
+controller used about 10% and 12% more CPU in the last two pairs.
+Variation between baseline runs is large enough to rule out a firm
+speed comparison. This measures process user and system time for
+the whole replay loop, including validation and tile reads. It does
+not isolate steering cost or predict browser frame times. Dense
 intersections and longer runs still need matched measurements.
