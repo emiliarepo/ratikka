@@ -8,7 +8,7 @@
   <a href="https://ratikka.emiliarepo.dev/data">Credits and open data</a>
 </p>
 
-# Helsinki by tram
+# Helsinki and Espoo by tram
 
 Drive across the water to Laajasalo, watch Helsinki go by from a window seat, or step off at the next stop and explore on foot. You can change trams, take over the cab or keep walking. Your journey stays on your device.
 
@@ -18,6 +18,7 @@ Drive across the water to Laajasalo, watch Helsinki go by from a window seat, or
 
 | Line | Where to look |
 | --- | --- |
+| **15 · Keilaniemi** | Start at Itäkeskus on the turquoise X54. Ride through the rock at Patterimäki, then step out at Aalto-yliopisto and walk the red-brick campus. |
 | **12 · Laajasalo** | Take the cab at sunset. Follow the rails past Korkeasaari and across Kruunuvuorensilta, then look for the glazed balconies on Koirasaarentie as you approach Yliskylä. |
 | **9 · Ilmala** | Look right at Simonkatu around noon. Someone in the crowd is having trouble holding on to a silver balloon. |
 | **4 · Munkkiniemi** | Hop off at Vyökatu around noon and look for the smallest lighthouse on the route. |
@@ -76,6 +77,8 @@ npm start
 Setup creates a project environment, installs the dependencies, fetches open data, rebuilds Helsinki and checks tile joins. It reuses the data cache if interrupted. Add `--colours` to sample the optional municipal palette or `--mac` to build the local macOS app.
 
 After setup, `.venv/bin/python scripts/build.py` recompiles from the cache. Use `npm run build` for TypeScript edits alone. See [rebuilding the city](docs/rebuilding.md) for individual steps, timetable selection, source fingerprints and offline requirements.
+
+For line 15, follow the [expanded city instructions](docs/extent.md#compile-the-expanded-city). The default local build covers the central tram network. [Bilingual stop calls and street dialogue](docs/speech-playback.md) use optional, locally generated voice files.
 
 ## Verify
 
