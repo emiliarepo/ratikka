@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Cab} from '../web/core/drive.js'
-import {drive,type RoadRoom} from '../web/core/separation.js'
+import {drive,Separation,type RoadRoom} from '../web/core/separation.js'
 import {Route,type Point,type Routes} from '../web/core/route.js'
 import {Session,type JourneyGround} from '../web/core/session.js'
 import {Timetable} from '../web/core/service.js'
@@ -987,6 +987,44 @@ test('a rejoining driver waits for a blocked turn before occupying a through tra
   assert.equal(driver.id,1)
   assert.ok(driver.x> -1&&driver.x<0,'resume at the original road position')
 })
+
+for(const hz of [15,60])for(const jump of [false,true]){
+  test((jump?'returning':'new')+' drivers need room for their rear beyond the first track at '+hz+' Hz',()=>{
+    const through=straight(i=>[0,0,i-200])
+    const table=new Timetable({through},{week,routes:{through:[
+      {date:week,trip_id:'shared',arrivals:[100,139],departures:[100,139]}
+    ]}})
+    // The normal seed places a car on the through track. A distant road
+    // keeps the production-sized pool without adding traffic to the crossing.
+    const p:Point[]=[[-181,0,0],[150,0,0]]
+    const far:Point[]=[[-500,0,1200],[550000,0,1200]]
+    const car:Edge[]=[
+      {w:1,p,v:5,next:[[0,[p[1],[-120,0,-110],p[0]]]]},
+      {w:2,p:far,v:5,next:[[1,[far[1],[0,0,1800],far[0]]]]}
+    ]
+    for(const offset of [9.3,9.6,32])for(const small of jump?[false]:[false,true]){
+      const dwell=straight(i=>[offset,0,i-200])
+      const sim=createTraffic({version:1,modes:{car:small?car.slice(0,1):car}},ground,{dwell,through})
+      const sep=new Separation(table,95),room:RoadRoom=sim.room
+      let stalls=0,train=sep.at(95)[0]
+      room.onStall=()=>stalls++
+      const parked={key:'dwell',s:200,speed:0,parked:true,doors:1}
+      const focus={x:0,z:-160}
+      if(jump)sim.advance(0,[parked,train],{x:0,z:-500})
+      sim.advance(0,[parked,train],focus)
+      if(offset===32)assert.equal(sim.inspect({x:0,z:0},2).length,1,'an open exit permits entry')
+      for(let i=1;i<=85*hz&&train.s<250;i++){
+        train=sep.at(95+i/hz,null,null,room)[0]
+        sim.advance(1/hz,[parked,train],{x:0,z:train.s-200})
+      }
+      assert.equal(stalls,0,'no gridlock at '+offset+' m')
+      assert.ok(train.s>=250,'the through train crosses even while the second line stays occupied')
+      for(let i=0;i<8*hz;i++)sim.advance(1/hz,[train],focus)
+      const carAfter=sim.inspect({x:0,z:0},130).find(a=>a.way===1)
+      assert.ok(carAfter&&carAfter.x>offset,'the same road crossing opens after the parked tram leaves')
+    }
+  })
+}
 
 test('two nearby rail crossings cannot queue over each other’s exits',()=>{
   const tracks={a:straight(i=>[0,0,i-200]),b:straight(i=>[i-200,0,-8])}

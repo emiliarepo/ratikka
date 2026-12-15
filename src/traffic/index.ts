@@ -343,6 +343,11 @@ function railIndex(routes:Routes){
     if(tracks)for(const q of tracks)if(overlaps(p,q))return p.track=true
     return p.track=false
   }
+  // A parallel lane can stay on shared track for a whole block. Only
+  // transverse traffic has to get its tail across the rail on entry.
+  function crosses(p:RoadSample){
+    return candidates(p)?.some(q=>Math.abs(p.tx*q.tx+p.tz*q.tz)<.98&&overlaps(p,q.body,.13))??false
+  }
   // A following service cannot claim a turn through a stopped tram.
   // Routes can share the same rails under different line numbers.
   function follows(t:TimedTram,dir:number,until:number,other:Tram){
@@ -400,7 +405,7 @@ function railIndex(routes:Routes){
       if(!a.rails.some(r=>r.train!==t&&follows(t,dir,conflict.s,r.train)))return t
     }
   }
-  return {occupied,opposed}
+  return {occupied,crosses,opposed}
 }
 interface Request {
   actor:Actor
@@ -428,13 +433,15 @@ function brakingRange(speed:number){return 3+speed*.65+speed*speed/7}
 
 // A stopped queue can occupy its lane. It cannot reserve beyond the
 // last reachable point, or enter a crossing without a clear far side.
-function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly Reservation[],rail:ReturnType<typeof railIndex>,clearance:Clearance){
+function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly Reservation[],rail:ReturnType<typeof railIndex>,clearance:Clearance,placing=false){
   const onRail=rail.occupied
   // Reuse positions only while the driver is motionless. The neighbours,
   // rail sweeps, reachable distances and grants are new on every tick.
   if(actor.speed===0&&actor.forecast?.[0]!==actor.p)actor.forecast=[actor.p]
   const forecast=actor.speed===0?actor.forecast:undefined
-  const a:Request={actor,near,onRail,rails:[],path:[actor.p],horizon:0,limit:Infinity,exit:0}
+  // A road user joining the simulation on a crossing has no previous
+  // grant. Check the same exit as when approaching the first rail.
+  const a:Request={actor,near,onRail,rails:[],path:[actor.p],horizon:0,limit:Infinity,exit:placing?1:0}
   const horizon=brakingRange(actor.speed)
   actor.crossing??=onRail(actor.p)
   for(let i=0;i<locks.length;i++){
@@ -855,11 +862,14 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   // Leave cars in the pool with their route, lane, seed and ID intact.
   function nearby(actors:Actor[],focus:Planar|null|undefined,trains:readonly Tram[],moving=false){
     centre=focus
-    if(!focus||actors.length<320)return actors
+    // Small fleets skip distance culling, but still need admission when
+    // first placed or waiting for their crossing to clear.
+    const local=actors.length>=320?focus:undefined
+    if(!local&&active?.length===actors.length)return actors
     if(moving)phase=(phase+1)%10
     const here=[],waiting=[]
     for(const a of actors){
-      const d=(focus.x-a.p.x)**2+(focus.z-a.p.z)**2
+      const d=local?(local.x-a.p.x)**2+(local.z-a.p.z)**2:0
       if(d>(a.sleeping?335:390)**2){
         if(moving&&a.sleeping&&d<1050**2&&a.id%10===phase)coast(a)
         a.sleeping=true
@@ -895,7 +905,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       // shared street must be able to leave the conflict on arrival.
       if(rail.occupied(a.p)&&trains.length){
         locks??=reservations(trains,clearance)
-        if(request(a,near,trains,locks,rail,clearance).limit<=2)continue
+        if(request(a,near,trains,locks,rail,clearance,rail.crosses(a.p)).limit<=2)continue
       }
       a.sleeping=false
       here.push(a)

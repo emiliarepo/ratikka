@@ -104,8 +104,11 @@ See [street traffic](traffic.md) for the crossing fixtures.
 A distant driver coasts between fixed steps of the local traffic model.
 Before entering the active fleet on a track, that driver makes a movement
 request against the nearby queue and trams. The same check applies when
-placing the initial city fleet. If a stopped tram blocks an opposing turn,
-the driver keeps their place in the incoming queue until the turn opens.
+placing the initial city fleet. A driver crossing the rails needs a clear
+exit for the rear of the vehicle. A parallel lane can share the track for
+an entire block, so a driver there only needs room to start moving. If a
+stopped tram blocks a turn, the driver keeps their place in the incoming
+queue until the turn opens.
 
 ## Reading a replay
 
@@ -291,6 +294,13 @@ outbound case ends before this point. It cannot certify the full trip.
 At `2d81fdf` the rejoin check requires room to start moving. That
 check alone cannot establish that the driver can clear the first track
 when a second parked tram blocks the route farther ahead.
+
+The follow-up uses the crossing exit check at initial placement and
+when a distant car returns. In the 9.3 m test, a car used to stop
+across the first track for over 80 seconds behind a parked tram. The
+through tram now passes before the parked tram leaves. The car then
+crosses too. The test covers gaps of 9.3, 9.6 and 32 m at both rates,
+including the small fleet that skips distance culling.
 
 ### CPU cost of the crossing changes
 
