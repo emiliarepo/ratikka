@@ -107,11 +107,11 @@ def check(page, url, folder):
     }""")
     assert markers['gold'] and markers['ink'], markers
     close()
-    page.keyboard.press('KeyP')
+    assert page.evaluate("ratikka.pages.type==='pause'")
     page.locator('#page [data-do=seats]').click()
     shot('seats')
     close()
-    page.keyboard.press('KeyP')
+    assert page.evaluate("ratikka.pages.type==='pause'")
     assert settings().input_value() == 'system'
     box.select_option('light')
     theme('light')

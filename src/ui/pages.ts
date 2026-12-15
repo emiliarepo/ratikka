@@ -53,8 +53,8 @@ const travel=(type:Page|''):type is JourneyPage=>type==='drive'||type==='ride'||
 const tabName=(name:string):name is Tab=>name==='world'||name==='display'||name==='control'||name==='sound'
 
 
-const months:readonly Option[]=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
-const skies:readonly Option[]=[['clear','Clear'],['clouds','Partly cloudy'],['overcast','Overcast'],['mist','Sea mist'],['rain','Rain'],['snow','Snowfall']]
+const months:readonly (readonly [Season,string])[]=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
+const skies:readonly (readonly [Weather,string])[]=[['clear','Clear'],['clouds','Partly cloudy'],['overcast','Overcast'],['mist','Sea mist'],['rain','Rain'],['snow','Snowfall']]
 const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
 const modes={drive:'Drive',ride:'Ride along',walk:'Explore on foot',map:'City map'}
 const begin={drive:'Start driving',ride:'Take a seat',walk:'Start walking',map:'Walk here'}
@@ -93,6 +93,7 @@ export class Pages{
   private preview:FinderDirection|{overview:true}|null=null
   private previous:JourneyMode|undefined
   private picked=false
+  private draft:Pick<Settings,'season'|'weather'>|null=null
 
   constructor(readonly app:PagesPlayer){
     this.stage=app.stage
@@ -116,6 +117,7 @@ export class Pages{
   }
   show(type:Page){
     const from=this.type
+    this.draft=null
     if(this.g.mode==='menu')this.finder.previous=null
     this.preview=null
     this.type=type
@@ -136,13 +138,39 @@ export class Pages{
         f.index=0
         f.key=this.initialKey
       }
+      if(type==='ride'&&from==='pause'){
+        const g=this.g,p=g.pose
+        f.key=g.key
+        f.real=false
+        f.time=Math.floor(g.clock/60)*60
+        const platform=g.walking?g.nearby():null
+        if(platform){f.key=platform.key;f.index=platform.index}
+        let distance=Infinity
+        if(!platform)for(const [key,route] of Object.entries(this.stage.routes)){
+          if(!g.walking&&key!==g.key)continue
+          for(let index=0;index<route.serviceCount-1;index++){
+            const stop=route.stops[index]
+            checkStop(stop)
+            const d=g.walking?Math.hypot(p.x-stop.x,p.z-stop.z):Math.abs(g.train.s-stop.s)
+            if(d<distance){distance=d;f.index=index;f.key=key}
+          }
+        }
+        if(!g.walking&&Math.abs(g.train.s-g.route.last)<distance){
+          const dirs=this.finder.directions,dir=dirs.find(d=>d.key===g.key)
+          const opposite=dir&&reverse(dirs,dir)
+          if(opposite){f.key=opposite.key;f.index=0}
+        }
+        f.time=serviceTime(this.stage.routes[f.key].line??'',f.time)
+        this.draft={season:this.s.season,weather:this.s.weather}
+      }
       this.previous=type
       this.journey()
     }else{
       this.page.innerHTML=type==='pause'?this.pause():type==='settings'?this.preferences():
-        type==='seats'?this.seating():type==='about'?credits():type==='changes'?historyPage():help()
+        type==='seats'?this.seating():type==='about'?credits():type==='changes'?historyPage():help(!!this.s.padSwap)
     }
-    this.focus()
+    if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
+    else this.focus()
     if(type==='seats'){
       const scroll=this.page.querySelector('.scroll')
       const seat=scroll?.querySelector('.seat[aria-pressed=true]')
@@ -224,7 +252,7 @@ export class Pages{
       this.page.innerHTML=top(modes[mode],live?'On the move':'')+
         `<div id="route-bar"></div><div class="scroll"><div class="plan">${stock}${from}${details}
         ${live?`<div class="you">${icon('pin')}<span id="here">You are here</span>${button('locate','Locate me','map')}</div>`:
-          choices+toggle('real','Use Helsinki time',f.real)+env(this.s)+vehicle+ride+geography}</div></div>
+          choices+toggle('real','Use Helsinki time',f.real)+env(this.draft??this.s)+vehicle+ride+geography}</div></div>
         <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',begin[mode])}</footer>`
       const scroll=this.page.querySelector('.scroll')
       if(scroll)scroll.scrollTop=old||0
@@ -272,6 +300,10 @@ export class Pages{
       const save=this.g.save()
       if(save){def.parked=save.parked;def.displaced=save.displaced}
     }
+    if(this.draft){
+      this.app.setting('weather',this.draft.weather)
+      this.app.setting('season',this.draft.season)
+    }
     this.app.start(def)
   }
   swap(){
@@ -289,14 +321,16 @@ export class Pages{
   }
   pause(){
     const g=this.g
-    return top('Paused',clock(g.clock)+' · '+(g.walking?'Helsinki':g.route.destination))+
+    const row=(action:string,label:string,glyph:IconName,key='')=>
+      `<button type="button" data-do="${action}">${icon(glyph)}<span>${label}</span>${key&&!this.s.touch?'<kbd>'+key+'</kbd>':''}</button>`
+    return top('Paused',clock(g.clock)+' · '+(g.walking?'Helsinki':g.route.line+'  '+g.route.destination))+
     `<div class="scroll"><nav class="options">
-      ${button('back','Resume','play','text')}${button('map','City map','map','text')}
-      ${button('bird','Bird mode · G','bird','text')}
-      ${g.walking?'':button('seats','Choose a seat','ride','text')}
-      ${g.mode==='ride'?button('take','Take the controls','cabin','text'):''}
-      ${button('settings','Settings','settings','text')}${button('help','Controls','key','text')}
-      ${button('home','Save and return to menu','alight','text')}</nav></div>`
+      ${row('back','Resume','play','Esc / P')}${row('ride','Plan a ride','drive')}
+      ${row('map','City map','map','M')}${row('settings','Settings','settings')}
+      ${g.walking?'':row('seats','Choose a seat','ride','K')}
+      ${g.mode==='ride'?row('take','Take the controls','cabin','Q'):''}
+      ${row('bird','Bird mode','bird','G')}${row('help','Controls','key')}
+      ${row('home','Save and return to menu','alight')}</nav></div>`
   }
   seating(){
     const g=this.g,seats=this.stage.fleet.player?.seats??[]
@@ -378,6 +412,16 @@ export class Pages{
     if(this.live)return
     const k=n.dataset.setting,f=this.form
     if(k){
+      if(this.draft&&k==='season'){
+        const season=months.find(([value])=>value===n.value)
+        if(season)this.draft.season=season[0]
+        return
+      }
+      if(this.draft&&k==='weather'){
+        const weather=skies.find(([value])=>value===n.value)
+        if(weather)this.draft.weather=weather[0]
+        return
+      }
       if(k==='real'&&n instanceof HTMLInputElement){f.real=n.checked;this.journey('keep');return}
       this.app.setting(k,n instanceof HTMLInputElement&&n.type==='checkbox'?n.checked:k==='quality'?Number(n.value):n.value)
       return
@@ -426,15 +470,15 @@ export class Pages{
   }
 }
 
-function help(){
+function help(swap:boolean){
   const list:readonly (readonly [string,readonly (readonly [string,string])[]])[]=[
-    ['Gamepad',[['D-pad','Navigate menus · left/right to adjust'],['A / B','Select or go back in menus'],['Menu / View','Pause or map'],['Sticks','Move and look · click to run or centre'],['RT / LT','Power and brake · rise and descend in flight'],['B','Emergency brake'],['A','Interact · cruise in flight'],['X','Doors, seats, wait or orbit'],['Y','Change camera or leave flight'],['LB / RB','Reverse and bell · take over and ride speed'],['D-pad','Up/down zoom · left instruments · right flight']]],
+    ['Gamepad',[['D-pad','Navigate menus · left/right to adjust'],['A / B','Select or go back in menus'],['Menu / View','Pause or map'],['Sticks','Move and look · click to run or centre'],['RT / LT','Power and brake · rise and descend in flight'],['B','Emergency brake'],[swap?'X':'A','Interact in play'],[swap?'A':'X','Doors, seats or wait'],[swap?'X / A':'A / X','Cruise or orbit in flight'],['Y','Change camera or leave flight'],['LB / RB','Reverse and bell · take over and ride speed'],['D-pad','Up/down zoom · left instruments · right flight']]],
     ['Tram',[['W / ↑','Power'],['S / ↓','Brake'],['F','Emergency brake'],['Space','Open or close doors'],['R','Change direction when stopped'],['B','Bell']]],
     ['Bird mode',[['G','Fly or return · journey stays paused'],['WASD','Fly · Shift fast · Alt slow'],['R / F','Rise or descend'],['Space','Cruise or hover'],['O','Orbit the tram or ground in view'],['V','Centre view']]],
     ['Journey',[['W A S D','Walk'],['Shift','Run'],['T','Wait for the next tram'],['E','Board, sit, stand, drive or step out'],['K','Choose a seat'],['Q','Take the controls'],['X','Change ride speed']]],
     ['View',[['Drag','Look around'],['Scroll','Zoom'],['C','Change view'],['1 – 6','Driver, seat, aisle, chase, trackside, front'],['V','Reset the camera'],['M','City map'],['H','Hide instruments'],['Esc / P','Pause or go back']]]
   ]
-  return top('Controls')+`<div class="scroll guide"><p>On foot, click the scene for mouse look and press P to pause. Esc also pauses when the browser releases the mouse. You can also drag to look or turn with the left and right arrows. Press 1 for first person or 2 to follow. On a touchscreen use the left pad to walk, or hold the driving controls for power and braking.</p>
+  return top('Controls')+`<div class="scroll guide" tabindex="0"><h3>Touch</h3><p>Drag to look around. Pinch to zoom. Tap Pause to plan a ride, open the map or change settings. Use the left pad to walk, or hold the driving controls for power and braking.</p><h3>Mouse and keyboard</h3><p>On foot, click the scene for mouse look and press P to pause. Esc also pauses when the browser releases the mouse. You can also drag to look or turn with the left and right arrows. Press 1 for first person or 2 to follow.</p>
     ${list.map(([name,items])=>'<h3>'+name+'</h3>'+items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('')).join('')}
     <h3>At the stop</h3><p>Bring the tram to rest within 6.5 m of the platform marker. Open the doors to let people board. Close them fully before applying power.</p>
     <p>On foot, stand on the platform and walk through an open door. Walk down the aisle and look down at a free seat to sit. Stand again to reach the active cab. If you leave your tram parked, you can board it again.</p></div>`
@@ -451,7 +495,7 @@ function historyPage(){
 }
 
 function credits(){
-  return top('RATIKKA','Helsinki tram simulator')+`<div class="scroll guide">
+  return top('RATIKKA','Helsinki tram simulator')+`<div class="scroll guide" tabindex="0">
     <p>A journey through Helsinki on foot and by tram. Drive from Railway Square to Yliskylä or travel north from Nihti through Kalasatama to Pasila. The map also shows lines outside the playable city.</p>
     <p><a class="data-link" target="_blank" rel="noopener noreferrer" href="https://github.com/emiliarepo/ratikka">RATIKKA on GitHub ↗</a></p>
     <p><a class="data-link" target="_blank" rel="noopener" href="./data.html">Map sources, licences and data download ↗</a></p>

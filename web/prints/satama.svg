@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<title>Satama · Eteläsatama</title>
+<defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#428997"/><stop offset=".52" stop-color="#fec892"/><stop offset="1" stop-color="#b66b59"/></linearGradient>
+  <linearGradient id="bay" x2=".15" y2="1"><stop stop-color="#80b5ae"/><stop offset="1" stop-color="#123946"/></linearGradient>
+  <pattern id="windows" width="28" height="32" patternUnits="userSpaceOnUse"><path fill="#435960" d="M3 5h12v19H3z"/><path fill="#ffe2a5" d="M5 7h8v6H5z"/></pattern>
+  <pattern id="foam" width="191" height="47" patternUnits="userSpaceOnUse"><path d="M0 6h52l-23 3H0M68 28h102l-60 3H63M128 13h63v2h-84M22 43h65l-12 2H7" fill="#e5e9c5" opacity=".34"/></pattern>
+  <g id="house"><path fill="#385262" d="M-5 0l17-28h124l17 28z"/><path d="M0 0h148v117H0z"/><path fill="url(#windows)" d="M6 4h136v101H6z"/><path stroke="#fff1cd" stroke-width="5" d="M0 0h148M0 39h148"/></g>
+  <g id="dome"><path fill="#244e53" d="M-52 0q1-38 30-45l13-10v-14H9v14l13 10Q51-38 52 0"/><path fill="#4a8374" d="M-47-5q3-29 28-37L-7-51Q-23-33-20-5"/><path stroke="#ffd372" stroke-width="4" d="M0-66v-35m-10 10h20"/></g>
+  <path id="gull" fill="#223f4c" d="M-38-9Q-19-14 0 4Q13-13 34-12Q13-7 0 12Q-15-5-38-9"/>
+  <g id="mast" stroke="#264651"><path stroke-width="4" d="M0 0v-267m-52 66h105"/><path fill="none" stroke-width="2" d="M-118 0L0-250 80 0M-52-201L0-247l53 46"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h1600v900H0z"/>
+<circle cx="975" cy="324" r="151" fill="#fff1b7"/>
+<path fill="#ffebba" opacity=".6" d="M0 177h221l43 12h160l85 12H0M1160 259h190l85-16h165v33h-520M512 322h131l73 6H417"/>
+<g fill="#647b7a"><path d="M0 420l55-12 10-40 5 41 231 9 44-27 79 5 27 16 364 12 261-29 104 4 114-36 110 17 74 28 122-17v180H0z"/></g>
+<!-- Helsinki Cathedral and the Senate Square roofline -->
+<g transform="translate(786 314)">
+ <path fill="#fff2cd" d="M-58 0H58v94h-116zM-142 81h284v97h-284z"/>
+ <use href="#dome" transform="scale(1.23)"/>
+ <path fill="#a5b7a9" d="M4 0h54v88H4zM-139 86h279v90h-279z"/>
+ <path fill="#45636b" d="M-40 52V19q7-15 14 0v33M-9 52V19q8-15 16 0v33M24 52V19q7-15 14 0v33"/>
+ <g fill="#fff2cd"><path d="M-137 75v-37h45v37M92 75v-37h45v37"/><path d="M-155 79h310v10h-310zM-90 95L0 55l90 40v9H-90z"/></g>
+ <use href="#dome" transform="translate(-114 39) scale(.5)"/><use href="#dome" transform="translate(114 39) scale(.5)"/>
+ <path fill="#d2a377" d="M-66 91L0 63l66 28z"/>
+ <path stroke="#fff9d8" stroke-width="13" d="M-70 102v64m28 0v-64m28 0v64m28 0v-64m28 0v64m28 0v-64"/>
+</g>
+<use href="#house" x="-4" y="431" fill="#df9976"/><use href="#house" x="146" y="451" fill="#f3d09e"/>
+<use href="#house" x="296" y="433" fill="#f1b36c"/><use href="#house" x="446" y="455" fill="#e4a181"/>
+<use href="#house" x="596" y="461" fill="#f4c082"/><use href="#house" x="746" y="469" fill="#fce2ad"/>
+<use href="#house" x="896" y="449" fill="#e1ae88"/><use href="#house" x="1046" y="426" fill="#f6cf90"/>
+<use href="#house" x="1196" y="445" fill="#cd8568"/><use href="#house" x="1346" y="431" fill="#fac87b"/><use href="#house" x="1496" y="413" fill="#e7a07d"/>
+<path fill="#28444c" d="M0 535h1600v44H0z"/>
+<path fill="url(#bay)" d="M0 558h1600v342H0z"/>
+<path fill="#ffd188" opacity=".65" d="M858 558h248l-69 11 45 4-115 8 81 6-84 6 120 18-158 6 74 9-145 9 84 7-44 12 122 8-59 8 100 8-157 8-26 8 84 7-162 9 83-16-103-3 116-21-84-5 96-20-71-9 74-11-89-6 147-10-109-17 73-3-105-11 138-11z"/>
+<path fill="url(#foam)" d="M0 559h1600v341H0z"/>
+<g transform="translate(1265 599)"><use href="#mast"/><use href="#mast" transform="translate(138 0) scale(.79)"/><path fill="#fcdeb0" d="M-94-35l84-181v181zM12-213l87 160H12zM150-160l80 111h-80z"/><path fill="#193848" d="M-183-34l451 9-52 41h-352z"/><path stroke="#e8a567" stroke-width="6" d="M-171-20l411 7"/></g>
+<!-- A Suomenlinna ferry crossing the sun track -->
+<g transform="translate(765 647)">
+ <path fill="#284654" d="M-202-17l373-5-33 42h-283z"/>
+ <path fill="#fff2d6" d="M-182-59h322v44h-322zM-119-96H98v37h-217zM-95-128h66v32h-66z"/>
+ <path stroke="#285361" stroke-width="20" stroke-dasharray="14 5" d="M-168-41h303M-109-79H88M-90-111h60"/>
+ <path fill="#e57e46" d="M12-122h33v26H12z"/><path stroke="#264651" stroke-width="5" d="M-57-126v-47m-14 12h28"/>
+ <path fill="#9ad0c5" d="M-221 12l106 10h270l175 20-444-7z"/>
+</g>
+<use href="#gull" x="608" y="234"/><use href="#gull" transform="translate(535 176) scale(.6)"/><use href="#gull" transform="translate(1078 151) scale(.5)"/>
+<path fill="#102f39" d="M0 692l550 177 1050-96v127H0z"/>
+<path stroke="#152f36" stroke-width="19" fill="none" d="M0 615Q247 891 488 746"/>
+<path fill="#112d38" d="M441 743h87v136h-87zM420 716q65-21 128 0v31H420z"/>
+</svg>

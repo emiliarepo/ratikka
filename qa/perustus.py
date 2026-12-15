@@ -103,10 +103,20 @@ class PackedCity:
         return heights,materials
 
 
-def bottom(b,origin):
+def bottom(b,origin,*,rendered=False):
     """Lowest horizontal foot of each near-vertical panel, including extensions."""
     t = np.frombuffer(b64decode(b['tri']),'<i4' if b.get('wide') else '<i2')
     t = t.reshape(-1,3,3).astype(np.int64)
+    if rendered and b.get('cuts'):
+        keep = np.ones(len(t),dtype=bool)
+        replacements = []
+        for index,*corners in b['cuts']:
+            if (type(index) is not int or not 0<=index<len(t) or not keep[index]
+                    or len(corners)%9 or not np.isfinite(corners).all()):
+                raise ValueError(f"Invalid visual cut in {b['id']}")
+            keep[index] = False
+            replacements.append(np.asarray(corners,dtype=float).reshape(-1,3,3))
+        t = np.concatenate([t[keep],*replacements])
     low = t[:,:,1].min(axis=1)
     n = np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0])
     ids = np.flatnonzero((((t[:,:,1]==low[:,None]).sum(axis=1)==2)

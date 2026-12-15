@@ -30,6 +30,7 @@ const head=`
   varying vec3 worldPos;
   uniform sampler2D rcLand, grains, rcTint;
   uniform vec3 rcOrigin;
+  uniform bool rcHigh;
   uniform float t, night, rain, snow, autumn;
   uniform vec3 skyMid,sunDir,sunlight;
   float grain(vec2 p){return texture2D(grains,p/256.).x;}
@@ -43,6 +44,24 @@ const head=`
     vec2 seam=1.-smoothstep(vec2(width*.42),max(vec2(width),dims*dd),edge);
     return max(seam.x,seam.y)*(1.-smoothstep(.055,.4,max(dd.x,dd.y)));
   }
+  // Filter each joint across its projected pixel width. The stone colour
+  // also needs filtering when several rows fit in one pixel.
+  vec3 paving(vec2 cell,vec2 size,vec2 pixel,float width,float grainValue,float variation,
+              out float stoneTone,out float recess){
+    vec2 face=fract(cell)-.5;
+    vec2 edge=(.5-abs(face))*size+width*.28*(grainValue-.5);
+    vec2 aa=max(pixel,.001);
+    vec2 joint=clamp((width*.62-edge)/aa+.5,vec2(0.),min(width*1.24/aa,1.));
+    vec2 rim=(1.-smoothstep(vec2(0.),width+aa,edge))*min(width/aa,1.);
+    float resolved=1.-smoothstep(.20,.93,max(pixel.x/size.x,pixel.y/size.y));
+    vec2 tone=texelFetch(grains,ivec2(mod(floor(cell),256.)),0).gb-.5;
+    stoneTone=.5+resolved*tone.x;
+    recess=resolved*max(joint.x,joint.y);
+    float bevel=dot(sign(face)*rim,sunDir.xz);
+    vec3 stone=vec3(1.+variation*tone.x)+tone.y*vec3(.115,.029,-.074);
+    stone*=1.-.68*max(joint.x,joint.y)+.22*bevel;
+    return mix(vec3(1.-width*.82*(1./size.x+1./size.y)),stone,resolved);
+  }
 `
 const fragment=`
   vec2 groundUV=(worldPos.xz-rcOrigin.xy)*rcOrigin.z;
@@ -55,15 +74,22 @@ const fragment=`
   #endif
   vec2 p=worldPos.xz;
   float reach=distance(cameraPosition,worldPos);
-  vec2 dx=vec2(1./dim.x,0.),dz=vec2(0.,1./dim.y);
+  vec2 q=mat2(.998,.055,-.055,.998)*p;
+  vec2 pixel=fwidth(q);
   vec3 base=swatch(id);
   float nearBlend=1.-smoothstep(27.,155.,reach);
   float speck=grain(p*6.2), patina=grain(p*.293), scatter=grain(p*.049);
-  float g=grain(p*83.);
+  vec3 fines=texture2D(grains,p*(83./256.)).rgb;
+  float g=fines.r;
   float wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39);
   float stain=clamp(scatter*.5+patina*.5,.0,1.);
   vec3 albedo=base;
+  float stoneTone=.5,recess=0.;
   float moisture=.0;
+  if(rcHigh){
+    wear=1.+.38*(g-.5)+.095*(speck-.5);
+    albedo*=1.+.11*(scatter-.5);
+  }
   if(id<3.5 || id==14.){
     float m=grain(p*.71+speck*.22);
     // Unclassified verges should read as one surface from the tram.
@@ -76,6 +102,11 @@ const fragment=`
       albedo=mix(base*vec3(.77,.84,.71),base*vec3(1.33,1.15,.88),stain);
       albedo*=mix(.80,1.17,m)*mix(1.,mix(.72,1.26,turf),nearBlend);
     }
+    if(rcHigh){
+      float dry=smoothstep(.35,.76,m*.48+patina*.32+speck*.20);
+      albedo*=mix(vec3(.75,.91,1.02),vec3(1.075,1.01,.85),dry);
+      albedo*=1.+nearBlend*(.20*(turf-.5)+.32*(fines.g-.5));
+    }
     albedo=mix(albedo,albedo*vec3(1.55,.88,.68),autumn);
     albedo=mix(albedo,vec3(.865,.89,.93)*(.87+patina*.23),snow);
   }else if(id==4.){
@@ -86,38 +117,48 @@ const fragment=`
   }else{
     albedo*=mix(.83,1.16,stain)*wear;
     float a=1.;
-    if(id==6.||id==10.||id==12.||id==16.||id==19.){
-      // Large Finnish concrete and granite paving slabs with a chamfered joint.
-      vec2 size=id==10.?vec2(.72,.36):id==6.?vec2(.42,.42):vec2(.45,.3);
-      vec2 q=mat2(.998,.055,-.055,.998)*p;
+    bool slab=id==6.||id==10.||id==12.||id==16.||id==19.;
+    bool sett=id==11.||id==22.||id==13.||id==20.||id==17.;
+    if(slab||sett){
+      vec2 size=slab?(id==10.?vec2(.72,.36):id==6.?vec2(.42,.42):vec2(.45,.3))
+                    :(id==13.?vec2(.206,.115):vec2(.163,.129));
       vec2 cell=q/size;
       cell.x+=.5*mod(floor(cell.y),2.);
-      float edge=stoneJoint(q,size,.012);
-      a=(.861+.267*rcHash(cell))*(1.-edge*.6);
-      moisture=.22;
-    }else if(id==11.||id==22.||id==13.||id==20.||id==17.){
-      vec2 q=mat2(.998,.055,-.055,.998)*p;
-      vec2 size=id==13.?vec2(.206,.115):vec2(.163,.129);
-      vec2 cell=q/size;
-      cell.x+=.5*mod(floor(cell.y),2.);
-      a=(.68+.54*rcHash(cell))*(1.-.53*stoneJoint(q,size,.008));
-      moisture=.27;
+      if(rcHigh){
+        vec3 stone=paving(cell,size,pixel,slab?.012:.008,g,slab?.20:.36,stoneTone,recess);
+        albedo*=mix(vec3(1.),stone,nearBlend);
+      }else{
+        stoneTone=rcHash(cell);
+        recess=stoneJoint(q,size,slab?.012:.008);
+        a=slab?(.861+.267*stoneTone)*(1.-recess*.6):(.68+.54*stoneTone)*(1.-.53*recess);
+      }
+      moisture=slab?.22:.27;
     }else if(id==7.||id==8.||id==23.||id==24.){
-      float filling=grain(p*.5+grain(p*1.63)*.2);
-      float aa=max(fwidth(filling),.001);
-      float stainline=(1.-smoothstep(.003,.022+aa,abs(filling-.32)))/(1.+aa*27.);
-      // Rolled asphalt has aggregate and repaired edges rather than paver
-      // joints. Preserve the compiled colour and foot/cycle distinction.
-      float grit=mix(.85+.36*g,1.,smoothstep(.015,.056,max(fwidth(p.x),fwidth(p.y))));
-      float clumps=(.87+.28*speck)*(.9+.21*patina);
-      a=(.85+.22*filling)*mix(1.,grit*clumps,nearBlend)*(1.-.17*stainline);
+      if(rcHigh){
+        float aggregate=smoothstep(.56,.86,fines.b)-smoothstep(.57,.84,fines.g);
+        float repair=smoothstep(.43,.50,patina*.65+scatter*.29+speck*.06);
+        a=(.92+.135*repair)*(1.+.34*aggregate);
+        albedo*=vec3(1.04,1.015,.97);
+      }else{
+        float filling=grain(p*.5+grain(p*1.63)*.2);
+        float aa=max(fwidth(filling),.001);
+        float stainline=(1.-smoothstep(.003,.022+aa,abs(filling-.32)))/(1.+aa*27.);
+        // Rolled asphalt has aggregate and repaired edges rather than paver
+        // joints. Preserve the compiled colour and foot/cycle distinction.
+        float grit=mix(.85+.36*g,1.,smoothstep(.015,.056,max(fwidth(p.x),fwidth(p.y))));
+        float clumps=(.87+.28*speck)*(.9+.21*patina);
+        a=(.85+.22*filling)*mix(1.,grit*clumps,nearBlend)*(1.-.17*stainline);
+      }
       albedo*=id==23.?vec3(1.09,1.05,1.):vec3(.99,1.,1.02);
       moisture=.67;
     }else if(id==25.){
       // A cast track bed gets broad aggregate mottling and a small paste sheen.
       float particles=mix(.935,1.055,speck);
       a=particles*mix(.89,1.07,patina);
+      if(rcHigh)a*=1.+.21*(fines.b-.5);
       moisture=.42;
+    }else if(rcHigh && id==9.){
+      a=.92+.35*smoothstep(.49,.76,fines.g)+.24*(speck-.5);
     }
     albedo*=mix(1.,a,nearBlend);
     if(id==5.||id==9.||id==15.)albedo*=mix(.83,1.14,patina);
@@ -126,7 +167,7 @@ const fragment=`
     albedo=mix(albedo,vec3(.796,.839,.914),snow*cover*snowCover);
   }
   // Diffuse, warm/dark flecks and lower contrast at long range.
-  albedo*=mix(.77,1.17,grain(p*.135+patina*.3));
+  if(!rcHigh)albedo*=mix(.77,1.17,grain(p*.135+patina*.3));
   vec3 reflected=reflect(normalize(worldPos-cameraPosition),vec3(0,1,0));
   float reflectivity=rain*(.16+moisture)*smoothstep(.28,.65,patina+speck*.24);
   albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);
@@ -138,7 +179,7 @@ const fragment=`
     albedo*=(1.-rcAO)*mix(1.,rcBevel,nearBlend);
   #endif
   diffuseColor.rgb=albedo;
-`.replace('smoothstep(.025,.003,abs(filling-.32))','(1.-smoothstep(.003,.025,abs(filling-.32)))')
+`
 
 const farFragment=`
   vec2 uv=(worldPos.xz-rcOrigin.xy);
@@ -249,7 +290,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms}){
     const c=new T.Color(v)
     ints.set([Math.round(c.r*255),Math.round(c.g*255),Math.round(c.b*255),255],i*4)
   })
-  const shared={...weather.u,rcTint:{value:arrayTexture(ints,32,1,T.RGBAFormat)},autumn:{value:0}}
+  const shared={...weather.u,rcTint:{value:arrayTexture(ints,32,1,T.RGBAFormat)},autumn:{value:0},rcHigh:{value:false}}
   // Don't bind the optional reflection as a material input for ordinary terrain.
   const maskW=(x1-x)/SIZE,maskH=(z1-z)/SIZE
   const maskData=new Uint8Array(maskW*maskH)

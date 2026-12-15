@@ -34,11 +34,13 @@ function highlight(element:Element|null){
 
 function navigate(app:PadPlayer,action:PadNavigation){
   const page=app.pages.type
+  const directory=document.querySelector('dialog.line-book[open]')
   if(action==='back'){
-    if(page)app.back()
+    if(directory instanceof HTMLDialogElement)directory.close()
+    else if(page)app.back()
     return
   }
-  const root=document.getElementById(page?'screen':'menu')
+  const root=directory??document.getElementById(page?'screen':'menu')
   if(!root)return
   const items=Array.from(root.querySelectorAll('button,input,select,a[href],[tabindex="0"]'))
     .filter(el=>el instanceof HTMLElement&&el.getClientRects().length&&!el.matches(':disabled,[aria-disabled=true]'))
@@ -48,6 +50,17 @@ function navigate(app:PadPlayer,action:PadNavigation){
     if(current instanceof HTMLButtonElement||current instanceof HTMLAnchorElement||
       (current instanceof HTMLInputElement&&current.type==='checkbox'))current.click()
     return
+  }
+  if((page==='changes'||page==='help'||page==='about')&&(action==='up'||action==='down')){
+    const scroll=root.querySelector('.scroll')
+    if(scroll instanceof HTMLElement){
+      const down=action==='down'
+      if(down?scroll.scrollTop+scroll.clientHeight<scroll.scrollHeight-1:scroll.scrollTop>0){
+        scroll.focus({preventScroll:true})
+        scroll.scrollTop+=(down?1:-1)*scroll.clientHeight*.72
+        return
+      }
+    }
   }
   const delta=action==='up'||action==='left'?-1:1
   if(action==='left'||action==='right'){
