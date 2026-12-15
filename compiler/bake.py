@@ -305,6 +305,8 @@ def build(limit=None):
         before=station_file.stat().st_size
         fit_tile(paths,station_file)
         total+=station_file.stat().st_size-before
+    from .road_joins import repair as road_joins
+    road_joins(paths,meta['cells'],OUT,city.ways,city.streets,city.land.sea)
     pack(OUT/'paths.rc',paths)
     info('Suspension sites',len(paths['contact']))
     horizon(spaces,blocks,crowns)
