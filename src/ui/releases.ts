@@ -11,26 +11,21 @@ export const releases:readonly [Release,...Release[]]=[
     notes:[
       'Explore station-specific metro ticket halls, redesigned street entrances and wider escalator banks. At Sörnäinen, the two platforms have their own yellow-lined tunnels.',
       'Find more neighbourhood scenes around Helsinki and Espoo, with new spoken lines. The original score and recorded stop calls are bundled.',
-      'Trams can now clear specific traffic jams in Eira, the city centre and on Line 8. Cyclists can clear the Leppävaara bottleneck. Line 9 remains in Beta.',
-      'Tutustu metroasemien omiin lippuhalleihin, uudistettuihin katutason sisäänkäynteihin ja leveämpiin liukuporrasryhmiin. Sörnäisissä laiturit ovat omissa keltavuoratuissa tunneleissaan.',
-      'Helsingissä ja Espoossa on lisää paikallisia kohtaamisia ja uusia äänirepliikkejä. Pelissä ovat mukana alkuperäinen musiikki ja äänitetyt pysäkkikuulutukset.',
-      'Korjattu ratikoiden ruuhkatilanteita Eirassa, keskustassa ja linjalla 8 sekä pyöräruuhka Leppävaarassa. Linja 9 on edelleen betavaiheessa.'
+      'Trams can now clear specific traffic jams in Eira, the city centre and on Line 8. Cyclists can clear the Leppävaara bottleneck. Line 9 remains in Beta.'
     ]
   },
   {
     version:'1.8.4',
     date:'2026-12-15',
     notes:[
-      'In Drive mode, you can now open the tram doors when stopped within 10 metres of the platform marker, up from 6.5 metres. The doors still open on the platform side.',
-      'Ajotilassa raitiovaunun ovet voi nyt avata, kun vaunu on pysähtynyt enintään 10 metrin päähän pysäkkimerkistä. Aiempi raja oli 6,5 metriä. Ovet avautuvat edelleen laiturin puolelle.'
+      'In Drive mode, you can now open the tram doors when stopped within 10 metres of the platform marker, up from 6.5 metres. The doors still open on the platform side.'
     ]
   },
   {
     version:'1.8.3',
     date:'2026-12-15',
     notes:[
-      'New journeys use the current Helsinki time by default. Scheduled rides show the next departure when service is quiet. Continue keeps the saved time.',
-      'Uudet matkat alkavat oletuksena Helsingin ajassa. Jos vuoroja ei kulje juuri nyt, näet seuraavan aikataulun mukaisen lähdön. Jatkaminen säilyttää tallennetun ajan.'
+      'New journeys use the current Helsinki time by default. Scheduled rides show the next departure when service is quiet. Continue keeps the saved time.'
     ]
   },
   {
