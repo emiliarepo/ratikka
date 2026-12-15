@@ -13,6 +13,41 @@ const plain={
 const ring=[[-2,384],[-1,384],[-1,385]]
 const building={id:'b1',rings:[[ring]],tri:zeros(18)}
 
+test('packed centimetres restore the entire grid including a negative height, edge and signed wrap',()=>{
+  const {h:old,...tile}=plain
+  const stride=Math.ceil(193**2/8),buf=Buffer.alloc(16*stride)
+  // At (0,0) delta=-1. At (1,0) delta=+3. At (0,1) delta=-2.
+  // The final two deltas +1 and +32767 cross the signed boundary.
+  buf[0]=1
+  buf[stride]=buf[2*stride]=2
+  buf[24]=buf[stride+24]=2
+  buf[stride*2-2]=128
+  for(let i=1;i<16;i++)buf[(i+1)*stride-1]=1
+  const decoded=hydrate({...tile,hPlanes:buf.toString('base64')})
+  const expected=new Int16Array(193**2)
+  expected.fill(2,0,193)
+  expected[0]=-1
+  for(let i=193;i<expected.length;i+=193)expected[i]=-3
+  expected[expected.length-2]=1
+  expected[expected.length-1]=-32768
+  assert.deepEqual(decoded.h,expected)
+  assert.equal('hPlanes' in decoded,false)
+  assert.equal(hydrate({...tile,h:old}).h[0],0)
+})
+
+test('an RC tile needs exactly one complete, unambiguous height representation',()=>{
+  const {h:old,...tile}=plain
+  const count=16*Math.ceil(193**2/8)
+  const planes=zeros(count)
+  for(const t of [{...plain,hPlanes:planes},{...tile,hPlanes:0},{...tile,hPlanes:null},
+    {...tile,hPlanes:zeros(count-1)},{...tile,hPlanes:zeros(count+1)},{...tile,h:old,hPlanes:''}]){
+    assert.throws(()=>hydrate(t))
+  }
+  const bad=Buffer.alloc(count)
+  bad[count-1]=2
+  assert.throws(()=>hydrate({...tile,hPlanes:bad.toString('base64')}))
+})
+
 test('tile hydration retains identity, renderer fields and optional legacy data',()=>{
   const data={...plain,buildings:[{...building}],roads:[[3,[]]]}
   const tile=hydrate(data)

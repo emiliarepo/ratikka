@@ -1,4 +1,5 @@
 import {tunnelBarriers} from '../jokeri/barriers.js'
+import {readElevations} from './elevations.js'
 import {readFlights,tread,type Flight} from '../steps/surface.js'
 import {ilmalaSurface} from '../landmarks/civic/ilmalantori.js'
 import {eduskuntaSurface} from '../landmarks/eduskunta/ground.js'
@@ -136,11 +137,12 @@ export function hydrate(tile:unknown):Tile {
   if(!record(tile)||tile.version!==1)throw Error('Expected RC format version 1')
   const {i,k,factor,walls,props,plants,buildings,edges}=tile
   if(!finite(i)||!finite(k)||!Number.isSafeInteger(i)||!Number.isSafeInteger(k)||
-     (factor!==1&&factor!==3)||typeof tile.h!=='string'||typeof tile.ground!=='string'||
+     (factor!==1&&factor!==3)||typeof tile.ground!=='string'||
      typeof tile.blocked!=='string'||(edges!==undefined&&(typeof edges!=='string'||!edges.length)))throw Error('Bad RC tile header')
   const dim=SIZE*factor+2
-  const h=bytes(tile.h,Int16Array),ground=bytes(tile.ground),blocked=bytes(tile.blocked)
-  if(h.length!==193**2||ground.length!==dim**2||blocked.length!==Math.ceil(193**2/8))throw Error('Bad RC tile grid')
+  const h=readElevations(tile.h,tile.hPlanes),ground=bytes(tile.ground),blocked=bytes(tile.blocked)
+  if(ground.length!==dim**2||blocked.length!==Math.ceil(193**2/8))throw Error('Bad RC tile grid')
+  delete tile.hPlanes
   if((walls!==undefined&&(!list(walls)||!walls.every(wall)))||
      !list(props)||!props.every(prop)||!list(plants)||!plants.every(plant)||
      !list(buildings)||!buildings.every((b):b is Building=>decodeBuilding(b,(i+.5)*SIZE,(k+.5)*SIZE)))throw Error('Bad RC tile features')
