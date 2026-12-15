@@ -1,13 +1,41 @@
 import {mapColours} from './palette.js'
 import type {Pose} from '../core/route.js'
 import type {ActiveRun} from '../core/service.js'
-import type {Hit,StopNode} from './lettering.js'
+import type {MetroData} from '../metro/data.js'
+import type {accessPoints} from '../metro/entrances/index.js'
+import type {Hit,StopNode,MetroHit} from './lettering.js'
 import {checkRoutes,networkFrom,context as canvasContext,type XY,type Projection,type Span,type Location,type MapStop,type MapData,type MapRoute} from './data.js'
 import {clamp} from '../core/route.js'
 import {atlas,coverage} from './atlas.js'
 import {gestures,controls} from './input.js'
 import {linePath,stroke,networkLayer,clean} from './network.js'
 import {lettering,dot} from './lettering.js'
+
+type Approach=Readonly<ReturnType<typeof accessPoints>[number]>
+// Nearby landmarks in the surface atlas, keyed by entrance node, not exit letter.
+const streets:Record<string,string>={
+  n2399857026:'Itämerenkatu / Itämerenkuja',n4734044267:'Itämerenkuja',
+  n14258325022:'Fredrikinkatu',n256267084:'Narinkkatori',
+  n189437356:'Asema-aukio',n1369465775:'Kaivopiha',
+  n4435014124:'Vuorikatu',n2246154380:'Vilhonkatu',
+  n189412266:'Toinen linja',n189415882:'Siltasaarenkatu (Hakaniementori)'
+}
+
+export function metroLayer(data:MetroData,points:readonly Approach[],contains:(x:number,z:number)=>boolean){
+  const stations=new Map(data.stations.map(s=>[s.id,s]))
+  const entrances=points.flatMap(({station,entrance,label,x,z,bearing})=>{
+    const stop=stations.get(station)
+    if(!stop||!stop.entrances.some(e=>e.id===entrance)||!contains(x,z))return []
+    const {fi,sv}=stop,street=streets[entrance]??''
+    const name='M '+fi+' '+label+(street?' · '+street:'')
+    return [{station,entrance,label,x,z,bearing,fi,sv,street,name}]
+  })
+  // The fitted bore also includes track beyond the passenger terminals.
+  const {points:track,stops}=data.directions[0]
+  const path=track.filter(([s])=>s>=stops[0].s&&s<=stops[stops.length-1].s).map(([,x,,z]):XY=>[x,z])
+  return {entrances,path}
+}
+export type MetroEntrance=Readonly<ReturnType<typeof metroLayer>['entrances'][number]>
 
 export interface MapSelection extends Location {key?:string; index?:number}
 export interface StopSelection extends Location {key:string; index:number}
@@ -95,6 +123,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   let key=Object.keys(routes)[0],layer=routes[key].line,shown=false,disposed=false,fitted=true,moving=false,dirty=true,frame=0
   let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,player:MapState["player"]=null
   let traffic:readonly ActiveRun[]=[],selection:MapSelection|null=null,nodes:StopNode[]=[],hits:Hit[]=[]
+  let metro:ReturnType<typeof metroLayer>|undefined,metroHits:MetroHit[]=[]
   const view={x:0,z:0,w:0,h:0,k:.1,dpr:1,screen}
   const area=coverage(meta.cells)
   // Ground resolves compiled decks before looking for a terrain tile. A bridge
@@ -170,6 +199,10 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       }).sort((a,b)=>a.d-b.d)[0]
       if(car?.d<13){onTram?.(car.t);return}
     }
+    const entrance=metroHits.find(({r})=>u>=r[0]&&u<=r[2]&&v>=r[1]&&v<=r[3])?.point
+    if(entrance){
+      selection=entrance;onPick?.(entrance);invalidate(false);return
+    }
     const nearest=nodes.map(n=>({n,d:Math.hypot(u-n.u,v-n.v)})).sort((a,b)=>a.d-b.d)[0]
     const hit=hits.find(({r})=>u>=r[0]&&u<=r[2]&&v>=r[1]&&v<=r[3])
     const n=nearest?.d<12?nearest.n:hit?.n||(nearest?.d<19?nearest.n:null)
@@ -227,6 +260,13 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     c.save();c.clip(service)
     decks(c,view,route.bridgeRanges)
     const others=layer==='all'?lines.overview(c,view,line):[]
+    if(metro&&k>=.2){
+      c.save()
+      linePath(c,metro.path.map(([x,z])=>screen(x,z)))
+      stroke(c,paper,5)
+      c.setLineDash([7,4]);stroke(c,'#ed481e',3)
+      c.restore()
+    }
     const width=clamp(w*.005,4,7)
     for(const points of paths){
       labels.reserve(points)
@@ -242,9 +282,11 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     })
     nodes=playable||interactive?visible:[]
     if(player)labels.protect(...screen(player.x,player.z),18)
-    if(selection?.x!=null)labels.protect(...screen(selection.x,selection.z),12)
+    const chosen=metro?.entrances.find(e=>e.x===selection?.x&&e.z===selection.z)
+    if(selection&&!chosen)labels.protect(...screen(selection.x,selection.z),12)
 
     labels.stops(visible,line,playable)
+    metroHits=metro?labels.metro(metro.entrances,chosen):[]
     hits=playable||interactive?labels.hits:[]
     const covered=([u,v]:XY)=>area.contains(view.x+(u-w/2)/k,view.z+(v-h/2)/k)
     badge=null
@@ -283,8 +325,12 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     const selected=selection?.index==null?selection:routes[selection.key||key]?.stops[selection.index]??selection
     if(selected&&area.contains(selected.x,selected.z)){
       const [x,y]=screen(selected.x,selected.z)
-      dot(g,x,y,13,'#ffcd4c55',marker,1.2);dot(g,x,y,8,gold,rim,2)
-      dot(g,x,y,3,marker)
+      if(metroHits.some(hit=>hit.point.x===selected.x&&hit.point.z===selected.z)){
+        dot(g,x,y,4,gold,marker,1.5)
+      }else{
+        dot(g,x,y,13,'#ffcd4c55',marker,1.2);dot(g,x,y,8,gold,rim,2)
+        dot(g,x,y,3,marker)
+      }
     }
     const pos=player&&screen(player.x,player.z)
     trains=[]
@@ -347,8 +393,13 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       layer=row.dir.line
       if(routes[direction])key=direction
     }
-    if(row)focus(row.x,row.z,row.entry?460:650)
+    if(row)focus(row.x,row.z,row.entry?460:'entrance' in row?360:650)
     invalidate()
   }
-  return {show,hide,update,focus,fit,resize,destroy,line,mark}
+  function setMetro(data:MetroData,points:readonly Approach[]){
+    metro=metroLayer(data,points,area.contains)
+    invalidate()
+  }
+  function entrances():readonly MetroEntrance[]{return metro?.entrances??[]}
+  return {show,hide,update,focus,fit,resize,destroy,line,mark,setMetro,entrances}
 }
