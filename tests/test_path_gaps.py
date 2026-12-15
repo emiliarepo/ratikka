@@ -115,3 +115,28 @@ class Gaps(unittest.TestCase):
         cover.p['priority'] = 12
         self.assertIsNone(repair(city,'x',ROAD,BOUNDS))
         self.assertIsNone(repair(fixture(),'x',ROAD,(0,0,1,3)))
+
+    def test_wider_and_mixed_walk_cycle_gaps(self):
+        from compiler.layout import ASPHALT_WALK, ASPHALT_CYCLE
+        # 1.0 m (3-texel) gap between PAVE and ASPHALT_WALK closes cleanly.
+        grid = np.full((24, 36), PAVE, np.uint8)
+        grid[7:16, 15:18] = GRASS
+        grid[:, 18:] = ASPHALT_WALK
+        found = list(sections(grid, 0, 0))
+        self.assertEqual(found, [('x', PAVE, (5.0, 7/3, 6.0, 16/3))])
+        banks = [Feature('0', sh.box(-3, -1, 0, 4), dict(material=PAVE, priority=14)),
+                 Feature('1', sh.box(1, -1, 4, 4), dict(material=ASPHALT_WALK, priority=14))]
+        city = fixture(PAVE)
+        city.surfaces = Layer(banks)
+        city.streets = Layer(banks)
+        patch = repair(city, 'x', PAVE, (0, 0, 1, 3))
+        self.assertIsNotNone(patch)
+        self.assertEqual(patch.get('material'), PAVE)
+        # Mixed CYCLE <-> ASPHALT_CYCLE up to 1.67 m also closes.
+        cbanks = [Feature('c0', sh.box(-3, -1, 0, 4), dict(material=CYCLE, priority=14)),
+                  Feature('c1', sh.box(4/3, -1, 4, 4), dict(material=ASPHALT_CYCLE, priority=14))]
+        city.surfaces = Layer(cbanks)
+        city.streets = Layer(cbanks)
+        cpatch = repair(city, 'x', CYCLE, (0, 0, 4/3, 3))
+        self.assertIsNotNone(cpatch)
+        self.assertEqual(cpatch.get('material'), CYCLE)
