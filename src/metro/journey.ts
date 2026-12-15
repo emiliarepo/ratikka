@@ -1,3 +1,4 @@
+import type {PassageWalk} from './passage/walk.js'
 import {clamp} from '../core/route.js'
 import {stepWalker} from '../core/stride.js'
 import type {JourneyInput} from '../core/session.js'
@@ -24,6 +25,7 @@ function distance(a:{x:number;z:number},b:{x:number;z:number}){
 const other=(d:DirectionId):DirectionId=>d===0?1:0
 
 export class MetroJourney {
+  access?:PassageWalk
   mode:MetroRole='walk'
   direction:DirectionId=0
   clock=0
@@ -61,6 +63,7 @@ export class MetroJourney {
     if(options.mode!=='walk'&&options.index===this.route.stops.length-1)throw Error('Choose an earlier metro stop')
     this.clock=options.time
     this.station=station
+    this.access=undefined
     this.mode=options.mode
     this.velocity={x:0,z:0}
     this.arrived=false
@@ -243,6 +246,10 @@ export class MetroJourney {
     for(let k=0;k<steps;k++){
       this.clock+=tick
       const f=this.train
+      if(this.access){
+        this.access.step(this.person,input,tick)
+        continue
+      }
       if(!f){
         stepWalker(this.person,this.velocity,input,tick,this)
         continue

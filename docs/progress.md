@@ -370,3 +370,11 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - The [shared face rule](panel-ownership.md) now covers station rooms, landmark kits and tram boxes. The street mesh replay covered all 3,632 tiles. The station name occupies the painted band directly. Thin edges can still shimmer in motion.
 - The candidate puts M1 and M2 in the regular line selector. [Map checks](metro-map.md) cover the first and last platforms, walking starts on the bridge, and sea pins. The cab shows speed and limit on the instruments. The line diagram shows the route, your position and the stop times. The desktop, phone, short and landscape layouts have separate replays.
 - The public site still serves 1.6.0 with seven stations. The replacement audio and the new UI require the next site build. The two remixed trailers remain local.
+
+### Walkable station approaches and stable map labels, 15 December
+
+- #261 put M1 and M2 in the regular map and the journey selector on main. The labels show the built section. The yellow Beta pills belong in the picker. The shoreline and Kruunuvuorensilta passed the land, deck and open-water checks in both themes.
+- A zoom sweep on line 10 reproduced label motion of up to 534 screen pixels. [The replay](../qa/map_badges.py) measured zero geographic drift over 27 zoom frames for each direction of all 18 selectable lines after anchoring the numbers to the route geometry.
+- The [walks](metro-passage.md) connect 21 doors to ten stations through 23 fitted approaches. Both walking rates passed through the front door and back. The initial preview exposed a black panel at the Rautatientori landing. The updated view clips the station at the doorway. All 23 approaches were inspected at ten distances. Shared halls remain approximate.
+- A separate traffic trial reached all 216 calls but failed two of eight road checks. Its controller stays out of the web edition. Line 9 remains in Beta.
+- #262 combined the two earlier trailers. The shorter replacement requires the current station walk, platform geometry and cab. Keep the two original films and all new media local. Publish only the game on the existing Site.

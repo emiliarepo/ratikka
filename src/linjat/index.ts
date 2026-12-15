@@ -142,7 +142,7 @@ export function lineBar<T extends Direction>(root:HTMLElement,directions:readonl
   if(current&&isBeta(current))addBeta(small)
   sign.append(small,strong)
   if(current)field.append(disc(current.line))
-  field.setAttribute('aria-label',current?'Choose a line. Line '+current.line+' from '+current.stops[0].name+' to '+current.destination:'Choose a line. Whole network')
+  field.setAttribute('aria-label',current?'Choose a line. Line '+current.line+(isBeta(current)?', Beta':'')+' from '+current.stops[0].name+' to '+current.destination:'Choose a line. Whole network')
   field.append(sign)
   field.insertAdjacentHTML('beforeend',icon('down'))
   face.append(field)

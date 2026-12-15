@@ -56,7 +56,7 @@ test('variant selection keeps the requested hour and respects the service days',
 
 import {isBeta} from '../web/linjat/model.js'
 test('Beta belongs to a playable expansion and its weekend pattern only',()=>{
-  for(const line of ['1','1T','4','6','9','10']){
+  for(const line of ['1','1T','4','6','9','10','M1','M2']){
     assert.ok(isBeta({line,ride:true}))
     assert.equal(isBeta({line,ride:false}),false)
   }

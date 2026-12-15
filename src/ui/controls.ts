@@ -214,7 +214,7 @@ export class Controls{
   draw(){
     const a=this.app,g=a.stage.game
     const mode=a.metro?.journey.mode??g.mode
-    const key=[a.settings.touch,!!a.metro,mode,g.standing,!!a.stage.lens.bird,a.playing,!!a.stage.lens.free,a.hidden].join()
+    const key=[a.settings.touch,!!a.metro&&mode!=='walk',mode,g.standing,!!a.stage.lens.bird,a.playing,!!a.stage.lens.free,a.hidden].join()
     if(key===this.last)return
     this.last=key
     const t=this.touch

@@ -188,6 +188,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     frame(0,{})
     await nextPaint()
   }
+  // The door's neighbourhood has already streamed in during the walk.
+  function emerge(options:StartOptions){
+    signals.reset()
+    calls.reset()
+    sound.resetSpeech()
+    game.start(options)
+    lens.free=null
+    lens.reset()
+    fleet.setRoute(game.key,game.number,game.stock)
+    lastMirror=false
+  }
   // Stream the existing street scene while approaching the portal. The
   // metro owns the clock and eye. Leave the suspended street trip alone.
   function surface(eye:T.PerspectiveCamera,clock:number,dt:number,draw:boolean){
@@ -297,7 +308,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.97)
   await nextPaint()
   return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,surface,fleet,life,marine,hetki,signals,track,layers,forward,
-    lens,sound,frame,resize,prepare,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+    lens,sound,frame,resize,prepare,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 
 export type Stage=Awaited<ReturnType<typeof makeStage>>

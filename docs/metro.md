@@ -1,8 +1,10 @@
 # Helsinki by metro
 
-Choose **Metro** on the title screen. Pick a station, direction, day and time. **Ride** takes a window seat, **Drive** puts you at the M300 controls and **Explore** starts on the platform. You can also find a red M on the city map and walk to an entrance. Search by station name in Finnish or Swedish, entrance letter or street.
+Open **Ride along** or **Drive** and choose **M1** or **M2** on the city map. Both lines are in Beta. Pick a station, direction, day and time. **Explore on foot** also lets you start on a platform or by a red M on the street. Search by station name in Finnish or Swedish, entrance letter or street.
 
-The eight stations are Ruoholahti, Kamppi, Rautatientori, Helsingin yliopisto, Hakaniemi, Sörnäinen, Kalasatama and Kulosaari. M1 and M2 use the same tracks here. Trains show their actual onward destinations. The player leaves the train at the last station of the installed section.
+Walk into the marked entrance. Follow the bends and keep right on the escalators. Let go of the controls to ride a moving step. **E** or **Skip walk** takes the short way.
+
+The ten stations are Koivusaari, Lauttasaari, Ruoholahti, Kamppi, Rautatientori, Helsingin yliopisto, Hakaniemi, Sörnäinen, Kalasatama and Kulosaari. M1 and M2 use the same tracks here. Trains show their actual onward destinations. The player leaves the train at the last station of the installed section.
 
 ## A first trip
 
@@ -12,25 +14,27 @@ The eight stations are Ruoholahti, Kamppi, Rautatientori, Helsingin yliopisto, H
 4. To drive, press **Q** at a station with the doors open. Close them with **Space** and watch the departure countdown. Hold **W** for power or **S** to brake. **F** gives an emergency stop. Automatic braking protects the platform stop. Use **Space** again to open the doors.
 5. After Sörnäinen, watch the train climb out of the tunnel. Kalasatama has a [platform on each side](kalasatama.md). The doors open on the right. Stay aboard to cross the water to [Kulosaari](kulosaari-station.md), where the doors open on the left.
 6. If you get off at Kalasatama, **T** waits for the next train on your side. Choose **Other platform** or press **R** to transfer by the concourse. Then press **T** for the train back. On the shorter seven-station build the eastbound track ends here and **T** takes you to the return service.
-7. To return to street level, walk to a marked exit and press **E** at its landing. Kalasatama has two street doors marked A. The map distinguishes the north and south doors. At Sörnäinen the connected entrances A–E share a landing. At stations with an island platform, walk across the island to change trains.
+7. To return to street level, walk through the opening at a marked exit. Use **Street exits** to choose a different door at a shared landing or **E** to skip the walk. Kalasatama has two street doors marked A. The map distinguishes the north and south doors. At Sörnäinen the connected entrances A–E share a landing. At stations with an island platform, walk across the island to change trains.
 
 The station names and announcements are bilingual. Sound settings control announcements, voices and captions. The station buskers and passing groups vary between visits.
 
 ## What the simulation covers
 
-- The [central alignment](metro-sources.md), [first extension](metro-extension.md), [Sörnäinen](metro-east.md), [daylight section](metro-daylight.md) and [water crossing](metro-kulosaari.md) use the same local coordinates and service week as the trams. The [dispatcher](metro-service.md) holds following trains at stations behind a delayed driver. Some outer calls move by seconds so the train can brake and stop within the mapped limits.
-- The [train](metro-m300.md), [islands](metro-stations.md), [outer halls](metro-outer.md) and [tunnels](metro-bore.md) use estimated details and original geometry. The [entrances](metro-entrances.md) link the two levels explicitly. Escalators are static and corridors are abbreviated.
+- The [central alignment](metro-sources.md), [first extension](metro-extension.md), [Sörnäinen](metro-east.md), [daylight section](metro-daylight.md), [water crossing](metro-kulosaari.md) and [western extension](metro-west.md) use the same local coordinates and service week as the trams. The [dispatcher](metro-service.md) holds following trains at stations behind a delayed driver. Some outer calls move by seconds so the train can brake and stop within the mapped limits.
+- The [train](metro-m300.md), [islands](metro-stations.md), [outer halls](metro-outer.md) and [tunnels](metro-bore.md) use estimated details and original geometry. The [entrances](metro-entrances.md) connect to [fitted passages](metro-passage.md) with moving steps. Intermediate bends and halls are approximate.
 - [Departure boards](metro-displays.md) use the journey clock. [Platform groups](metro-crowd.md) and [passengers](metro-passengers.md) are visual actors. Boarding is available at an open door even when nearby passengers are moving.
 - The game keeps the previous street or tram save during an underground ride. A metro session cannot yet resume after reloading the page. A city without the optional metro pack keeps its original menu.
 
 ## Reproduce the checks
 
-Use the [build instructions](metro-sources.md) for a city with the eight-station pack. Install the optional speech files using the [speech guide](announcements.md). Then run the following in a prepared checkout.
+Use the [build instructions](metro-sources.md) for a city with the ten-station pack. Install the optional speech files using the [speech guide](announcements.md). Then run the following in a prepared checkout.
 
 ```sh
 npm run build
 METRO_FILE=web/city/metro.rc node --test tests/metro-*.test.mjs
 node qa/metro_service.mjs web/city/metro.rc
+.venv/bin/python qa/metro_walk.py --hz 15
+.venv/bin/python qa/metro_walk.py --hz 60
 .venv/bin/python qa/metro_client.py --links desktop phone short landscape
 .venv/bin/python qa/metro_client.py --webkit --links phone
 .venv/bin/python qa/metro_views.py

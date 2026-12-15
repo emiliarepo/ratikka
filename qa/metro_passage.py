@@ -1,0 +1,136 @@
+"""Check the fitted passage meshes and compare headless rides at two simulation rates."""
+from base64 import b64decode
+import gzip
+import json
+from browser import ROOT, OUT, chromium, serve, hardware
+
+SETUP = """async stations => {
+  const T = await import('three')
+  const {passage,createPassage} = await import('/metro/passage/index.js')
+  const {accessPoints} = await import('/metro/entrances/index.js')
+  const renderer = new T.WebGLRenderer({antialias:true})
+  renderer.setSize(960,600)
+  const camera = new T.PerspectiveCamera(68,1.6,.035,240)
+  const scene = new T.Scene()
+  scene.background = new T.Color(0x697882)
+  const sun = new T.DirectionalLight(0xfff3dd,2.08)
+  sun.position.set(6,7,-4)
+  scene.add(sun,new T.HemisphereLight(0xfffaff,0x9398a1,1.75))
+  const paths = stations.flatMap(station => accessPoints([station]).flatMap(point =>
+    (station.platforms ? [0,1] : [0]).map(deck => ({
+      name:point.entrance+'-'+deck, layout:passage(station,point,deck)
+    }))))
+  window.check = ({index,quality}) => {
+    const {layout,name} = paths[index]
+    const kit = createPassage(layout,quality)
+    scene.add(kit.group)
+    scene.updateMatrixWorld()
+    const ray = new T.Raycaster()
+    ray.ray.direction.set(0,-1,0)
+    let clearance = Infinity
+    const points = layout.flights.flatMap(f => [f.s,f.s+f.run].flatMap(s =>
+      [-.82,-.01,.01,.82].map(d=>s+d)))
+    for (let s=.05;s<layout.length;s+=.47) points.push(s)
+    for (const s of points) {
+      for (const offset of [-1.34,-.9,.9,1.34]) {
+        const p = layout.sample(s,offset)
+        ray.ray.origin.set(p.x,p.y+4,p.z)
+        const hits = ray.intersectObject(kit.group).map(hit=>hit.point.y-p.y)
+        if (!hits.some(h=>Math.abs(h)<.16)) throw Error([name,s,offset,'floor',hits])
+        const roof = hits.filter(h=>h>.16)
+        if (!roof.length || Math.min(...roof)<2.33) throw Error([name,s,offset,'roof',hits])
+        clearance = Math.min(clearance,...roof)
+      }
+    }
+    // Check motion in world coordinates after reversing descending banks.
+    const steps = []
+    kit.group.traverse(mesh=>{if(mesh.isInstancedMesh) steps.push(mesh)})
+    if (steps.length!==layout.flights.length) throw Error(name+' missing bank')
+    for (const mesh of steps) {
+      const matrix = new T.Matrix4()
+      function centre(index,time) {
+        kit.update(time)
+        mesh.getMatrixAt(index,matrix)
+        return new T.Vector3(.5,0,0).applyMatrix4(matrix).applyMatrix4(mesh.matrixWorld)
+      }
+      for (const i of [1,3]) {
+        const index = Math.floor(mesh.count*i/4)
+        const a = centre(index,.1), b = centre(index,.15)
+        const f = layout.flights[steps.indexOf(mesh)]
+        const p = layout.sample(f.s+f.run/2)
+        const offset = (a.x-p.x)*Math.cos(p.bearing)+(a.z-p.z)*Math.sin(p.bearing)
+        const travel = (b.x-a.x)*Math.sin(p.bearing)-(b.z-a.z)*Math.cos(p.bearing)
+        if (Math.abs(Math.abs(offset)-.9)>.001 || Math.abs(travel-Math.sign(offset)*.05*p.carry)>.0001)
+          throw Error([name,offset,travel,p.carry])
+      }
+    }
+    kit.dispose()
+    return {name,clearance}
+  }
+  window.ride = ({name,quality,sign,hz}) => {
+    const {layout} = paths.find(p=>p.name===name)
+    const kit = createPassage(layout,quality)
+    scene.add(kit.group)
+    const shots = []
+    function view(s) {
+      const p = layout.sample(s,sign*.9)
+      camera.position.set(p.x,p.y+1.66,p.z)
+      camera.lookAt(p.x+sign*Math.sin(p.bearing),p.y+1.66+sign*p.slope-.28,
+        p.z-sign*Math.cos(p.bearing))
+      renderer.render(scene,camera)
+      shots.push(renderer.domElement.toDataURL().split(',')[1])
+    }
+    view(sign>0 ? .2 : layout.length-.2)
+    for (const f of sign>0 ? layout.flights : layout.flights.toReversed()) {
+      const start = f.s+(sign>0 ? 0 : f.run)
+      view(start-sign*2.35)
+      const ticks = Math.ceil(f.run/f.speed*15)
+      const marks = [0,Math.round(ticks*.24),Math.round(ticks*.55),ticks-8]
+      for (let i=0;i<=ticks*hz/15;i++) {
+        const time = i/hz
+        kit.update(time)
+        if (marks.includes(i*15/hz)) view(start+sign*time*f.speed)
+      }
+      view(start+sign*(f.run+1))
+    }
+    kit.dispose()
+    return shots
+  }
+  return paths.length
+}"""
+
+
+def capture():
+    out = OUT/'metro-passage'
+    out.mkdir(parents=True, exist_ok=True)
+    with gzip.open(ROOT/'web/city/metro.rc') as source:
+        stations = json.load(source)['stations']
+    with serve(ROOT/'web') as url, chromium() as client:
+        page = client.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+        page.route(url+'/', lambda route: route.fulfill(content_type='text/html', body=
+                   '<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>'))
+        page.goto(url+'/')
+        print(hardware(page), flush=True)
+        assert page.evaluate(SETUP, stations) == 23
+        for quality in ['light', 'high']:
+            for name in ['n4107592801-0', 'n1721173720-1', 'n12045265830-0', 'n733672112-0']:
+                for sign in [1, -1]:
+                    for hz in [15, 60]:
+                        shots = page.evaluate('args=>ride(args)', dict(name=name, quality=quality, sign=sign, hz=hz))
+                        for i, data in enumerate(shots):
+                            path = out/f'{name}-{quality}-{sign}-{i}.png'
+                            if hz == 15:
+                                path.write_bytes(b64decode(data))
+                            else:
+                                assert path.read_bytes() == b64decode(data), path
+                    print(name, quality, sign, len(shots), flush=True)
+            for index in range(23):
+                print(quality, page.evaluate('args=>check(args)', dict(index=index, quality=quality)), flush=True)
+        assert not errors, errors
+
+
+if __name__ == '__main__':
+    capture()

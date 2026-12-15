@@ -31,14 +31,26 @@ def run(browser, url, theme, touch):
         page.goto(url+'/?qa', wait_until='domcontentloaded')
         page.wait_for_selector('#load', state='hidden')
         page.wait_for_function('!!ratikka.subway')
+        page.evaluate("""()=>{
+          const ctx=CanvasRenderingContext2D.prototype, draw=ctx.fillText
+          window.betaOnMap=[]
+          ctx.fillText=function(text,...args){
+            if (this.canvas.closest('#atlas') && /\\bBeta\\b/i.test(text)) window.betaOnMap.push(text)
+            return draw.call(this,text,...args)
+          }
+        }""")
         click('[data-do=walk]:visible')
         for line in ['M1','M2','12']:
             click('#route-dir')
+            beta = int(line in ('M1','M2'))
+            assert page.locator(f'.line-list [data-line="{line}"] .line-beta').count()==beta
             click(f'.line-list [data-line="{line}"]')
             for n in range(2):
                 key=page.evaluate('ratikka.pages.form.key')
                 assert key.startswith(line+'-')
+                assert page.locator('#route-dir .line-beta').count()==beta
                 shot(key)
+                assert not page.evaluate('window.betaOnMap'), 'Beta belongs in the line picker only'
                 if line=='12':
                     aim(dict(x=2880,z=-580),2200,False)
                     shot(key+'-sea')

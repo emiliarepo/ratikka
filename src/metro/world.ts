@@ -73,10 +73,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const mix=context?audioMix(context,caption):undefined
   const displays=createDisplays(journey.service,quality)
   scene.add(fill,key,stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
+  let walking:MetroJourney['access']
   const cars=new Map<string,Car>()
   let selected:View='saloon',yaw=0,pitch=0,zoom=1
   let previousSpeed=0
   const screenSize=new T.Vector2()
+  const landingPlane=new T.Plane()
+  const landingClip=[landingPlane]
   function look(dx:number,dy:number){
     const p=journey.person
     if(journey.walking){
@@ -176,7 +179,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   function render(display:T.WebGLRenderer,dt:number,paused:boolean){
     const j=journey
-    const {own,nearest}=updateCars()
+    const access=j.access
+    if(access!==walking){
+      walking=access
+      if(access)silence()
+    }
+    const platform=!access||access.s>=access.route.length-9
+    const {own,nearest}=platform?updateCars():{own:undefined,nearest:undefined}
     const aspect=display.getSize(screenSize).x/screenSize.y
     // The instrument panels span 1.18 m, about one metre ahead of the eye.
     // Retreat above the seat before widening the view on narrow screens.
@@ -190,6 +199,18 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const fov=clamp(Math.max(minFov,settings.fov+(aspect<.82?10:0))/zoom,32,105)
     if(camera.aspect!==aspect||camera.fov!==fov){
       camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
+    }
+    if(access&&!platform){
+      const street=access.s<8
+      if(street){
+        // Return views begin beyond the façade at the end of the hall.
+        const near=camera.near
+        camera.near=Math.max(near,access.s+.08)
+        camera.updateProjectionMatrix()
+        try{stage.surface(camera,j.clock,paused?0:dt,true)}
+        finally{camera.near=near;camera.updateProjectionMatrix()}
+      }
+      return
     }
     let light=1
     if(own){
@@ -245,7 +266,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(!call)return []
       return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]
     })
-    const audible=!paused&&!settings.muted&&!!settings.volume
+    const audible=!access&&!paused&&!settings.muted&&!!settings.volume
     crowd.update({clock:j.clock,eye,inside:!!own&&view!=='exterior',stops,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
     if(mix){
@@ -273,8 +294,18 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     // Keep an earlier surface time or weather from tinting the next ride.
     display.toneMappingExposure=1
     display.autoClear=!outside
+    // The decorative stair bank occupies part of the walkable passage.
+    // Draw only the platform side of the doorway behind the passage layer.
+    const clip=display.clippingPlanes
+    if(access){
+      const end=access.route.sample(access.route.length)
+      const normal=landingPlane.normal.set(Math.sin(end.bearing),0,-Math.cos(end.bearing))
+      landingPlane.constant=-(normal.x*end.x+normal.z*end.z)+.01
+      display.clippingPlanes=landingClip
+    }
     try{display.render(scene,camera)}
     finally{
+      display.clippingPlanes=clip
       display.toneMappingExposure=exposure
       display.autoClear=clear
     }

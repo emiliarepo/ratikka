@@ -29,7 +29,7 @@ Drive across the water to Laajasalo, take a window seat on the way to Espoo, or 
 
 The tram network covers **lines 1–13 and 15**, with **1T and 5T** taking over from 1 and 5 at weekends. On lines 11 and 13, try the same stretch in the classic Valmet and the Artic. Lines 1, 1T, 4, 6, 9 and 10 carry a Beta label while their routes and street details get another pass.
 
-The [metro](docs/metro.md) covers **eight stations** from Ruoholahti to Kulosaari. M1 and M2 share this stretch. Trains display their full destinations, so check the last playable station in the journey picker.
+Choose **M1** or **M2** on the regular map. The [metro](docs/metro.md) is in **Beta** and covers ten stations from Koivusaari to Kulosaari. Walk through a red M entrance and keep right to ride the escalator, or use **E** to skip the walk. Trains display their full destinations, so check the last playable station in the journey picker.
 
 ## From the cab to the street
 
@@ -84,7 +84,7 @@ After setup, `.venv/bin/python scripts/build.py` recompiles from the cache. Use 
 
 For line 15, follow the [expanded city instructions](docs/extent.md#compile-the-expanded-city). The default local build covers the central tram network. [Bilingual stop calls and street dialogue](docs/speech-playback.md) use optional, locally generated voice files.
 
-Add `--metro` to build the [eight metro stations](docs/metro-sources.md) or `--metro central` for the three inner stations. These are optional local builds. For an existing expanded city, keep the same line selection when adding the metro.
+Add `--metro` to build the [ten metro stations](docs/metro-sources.md) or `--metro central` for the three inner stations. These are optional local builds. For an existing expanded city, keep the same line selection when adding the metro.
 
 ## Verify
 

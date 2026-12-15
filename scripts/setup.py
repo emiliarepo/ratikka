@@ -7,6 +7,11 @@ import subprocess
 import sys
 import venv
 
+if __package__:
+    from .build import metro_option
+else:
+    from build import metro_option
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -32,8 +37,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--colours', action='store_true', help='Sample optional municipal wall and roof colours')
     parser.add_argument('--week', help='Service Monday in the downloaded HSL feed')
-    parser.add_argument('--metro', nargs='?', const='extended', choices=['central', 'extended'],
-                        help='Include Ruoholahti to Hakaniemi, or central for Kamppi to Helsingin yliopisto')
+    metro_option(parser)
     parser.add_argument('--mac', action='store_true', help='Also build the local macOS app')
     args = parser.parse_args()
     command = [install(), '-B', 'scripts/build.py', '--fetch']

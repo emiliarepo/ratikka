@@ -4,11 +4,13 @@
 
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
 
-- **On main, 15 December.** The ten-station pack spans Koivusaari to Kulosaari. Check the three western approaches again after the station walk is integrated. Leave Herttoniemi out until the mapped floors and rail elevations agree.
+- **On main, 15 December.** The ten-station pack spans Koivusaari to Kulosaari. The western approaches are included in the end-to-end entrance walk. Leave Herttoniemi out until the mapped floors and rail elevations agree.
 - **Cab and map, 15 December.** Centre the M300 instruments and keep the speed and limit on the desk. Keep time controls available. Verify the route list, map position and readable station name from desktop through 320 px in both themes.
 - **Map correction, 15 December.** Draw the shoreline as a coastal map. Hide the rectangular terrain grid. Verify that Kruunuvuorensilta and other usable decks stay continuous, tappable and walkable over open water. Test land, deck and deep-water pins in both themes, and both line 12 directions.
 
-**Current priorities.** Prioritise street-to-platform access and traffic. The owner has reopened graphics and performance work alongside these. Keep further station expansion queued.
+- **Release scope, 15 December.** Show the usual yellow Beta pill in the line list and selector for M1 and M2 in both directions. Keep the route labels on the map itself to line numbers. A number must stay on the same geographic point when zooming or panning. Verify line 10 and other lines in both directions. Use simple walkable links for every door, retain optional quick access and defer ticket halls and further traffic changes. Finish the running line 9 matrix and report failures. Combine the two films into one local export under two minutes. Show the real escalator descent and the corrected station geometry. Check for an unobstructed view at the bottom of every bank. Keep all video off Sites and out of Git. Release the checked game on the existing site.
+
+**Current priorities.** Release the checked game with the short entrance walks. Defer detailed ticket halls, further traffic changes and station expansion. Keep the two original films and export a single combined cut.
 
 - Walk between streets and platforms. Test all entrances, moving escalator carry, smooth camera height, turning back, boarding and leaving via another exit at 15 and 60 Hz. Keep accessible shortcuts optional.
 - Select the metro in the normal map and journey planner. List M1 and M2 on their shared playable stretch only. Clip both directions at their first and last stops on every map. Remove the separate main menu button. Show the most useful action in play, keep alternative exits reachable and check short and landscape phones as well as desktop.
@@ -213,9 +215,9 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 
 ### Expanded city and metro films
 
-- **Expanded city.** [West to Espoo](../cinema/espoo/README.md) runs 84 seconds. The 1080p and 720p files were delivered privately. Rebuild the directed gameplay takes and soundtrack from the release before changing the edit. The Finnish and Swedish call uses an AI-generated voice.
-- **Metro.** [Into daylight](../cinema/metro/README.md) runs 96 seconds. The film follows an eastbound M300 from Rautatientori to Kalasatama. The 1080p and 720p files were delivered privately. The opening discloses the AI-generated station call.
-- Review a contact sheet first, then the whole cut with sound. Check legible captions, flicker, audio levels, voice disclosure, credits and the play URL on a phone. Keep the original trailer available. Keep masters, raw captures and exports outside Git.
+- **Expanded city.** [West to Espoo](../cinema/espoo/README.md) runs 84 seconds. The 1080p and 720p files were delivered privately. Rebuild the directed gameplay takes and soundtrack from the release before changing the edit. The latest local mix uses the replacement bilingual call.
+- **Metro.** [Into daylight](../cinema/metro/README.md) runs 96 seconds. The film follows an eastbound M300 from Rautatientori to Kalasatama. The 1080p and 720p files were delivered privately. The combined cut uses fresh metro footage.
+- Review a contact sheet first, then the whole cut with sound. Check legible captions, flicker, audio levels, credits and the play URL on a phone. Keep the original trailer available. Keep masters, raw captures and exports outside Git.
 
 ## Later projects
 
