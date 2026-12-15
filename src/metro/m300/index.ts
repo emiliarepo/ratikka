@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { buildDesk, type DeskState } from './desk.js';
 import { buildCar, buildGangway, finishes } from './model.js';
 
 export const M300_LENGTH = 88.22,
@@ -88,7 +89,14 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
     const i = Math.floor(index / 3);
     return point(i, (lateral(side) * M300_WIDTH) / 2, M300_FLOOR, cars[i].doors[index % 3]);
   }
+  let instruments: ReturnType<typeof buildDesk> | undefined;
+  function desk(state: DeskState) {
+    if (!near) return;
+    instruments ??= buildDesk(cars[3].body, materials);
+    instruments.update(state);
+  }
   function dispose() {
+    instruments?.dispose();
     const geometries = new Set<T.BufferGeometry>();
     group.traverse((object) => {
       if (object instanceof T.Mesh) geometries.add(object.geometry);
@@ -104,6 +112,7 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
     update,
     setDestination,
     door,
+    desk,
     dispose,
     cab: () => point(3, 0, 2.52, -9.36),
     seat: (side: M300Side = 'right') => point(3, lateral(side) * 1.17, 2.31, 5.55),

@@ -191,12 +191,12 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
   strip(
     white,
     [
-      [-d * 1.24, 2.84, d * 10.85],
-      [-d * 0.04, 2.84, d * 10.85],
+      [-d * 1.24, 3.24, d * 10.789],
+      [-d * 0.04, 3.24, d * 10.789],
     ],
     [
-      [-d * 1.24, 3.195, d * 10.801],
-      [-d * 0.04, 3.195, d * 10.801],
+      [-d * 1.24, 3.438, d * 10.717],
+      [-d * 0.04, 3.438, d * 10.717],
     ],
     'print',
     [0, 0.219, 1, 1],
@@ -215,7 +215,7 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
     [0, 0, 1, 0.218],
   );
   if (!near) return;
-  box(rubber, -d * 0.64, 3.016, d * 10.776, 1.23, 0.38, 0.07, 'paint', -d * 0.137);
+
   box(0x525965, 0, 1.085, d * 9.39, 3, 0.03, 2.55, 'glow');
   box(0xb3babf, 0, 2.23, d * 8.15, 3.05, 2.26, 0.09, 'glow');
   box(0x59626a, 0, 2.17, d * 8.09, 0.92, 2.13, 0.052, 'glow');
@@ -229,22 +229,9 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
   for (const side of sides) {
     box(rubber, side * 1.546, 2.36, d * 9.845, 0.086, 1.25, 0.056);
     box(orange, side * 1.55, 2.37, d * 9.99, 0.1, 0.436, 0.228);
-    box(0x161b22, side * 0.37, 2.075, d * 10.39, 0.59, 0.32, 0.09, 'glow', -d * 0.33);
-    box(0x25445c, side * 0.37, 2.09, d * 10.34, 0.52, 0.245, 0.012, 'glow', -d * 0.33);
-    for (let j = 0; j < 3; j++) {
-      box(0x8db6cd, side * 0.39, 2.186 - j * 0.009, d * 10.313, 0.359, 0.005, 0.006, 'glow');
-    }
+    box(0x161b22, side * 0.32, 2.118, d * 10.43, 0.602, 0.27, 0.09, 'glow', d * 0.33);
+    box(0x091820, side * 0.32, 2.118, d * 10.381, 0.555, 0.225, 0.012, 'glow', d * 0.33);
     for (let i = 0; i < 6; i++) {
-      box(
-        i % 3 === 0 ? 0x70e2ae : 0xc2d6d8,
-        side * (0.21 + 0.047 * i),
-        2.1,
-        d * 10.32,
-        0.031,
-        0.023 + i * 0.014,
-        0.015,
-        'glow',
-      );
       box(
         [0xff7734, 0x939fa1, white, 0x48cb99][i % 4],
         side * (0.74 + 0.08 * i),
@@ -256,8 +243,10 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
         'glow',
       );
     }
-    rod(rubber, [side * 0.58, 2, d * 9.96], [side * 0.58, 2.185, d * 9.91], 0.026, 'glow');
-    box(0x1b2024, side * 0.58, 2.19, d * 9.91, 0.132, 0.066, 0.079, 'glow');
+    if (side !== d) continue;
+    box(rubber, side * 0.567, 2.03, d * 10.176, 0.092, 0.034, 0.279, 'glow');
+    for (let j = -3; j <= 3; j++)
+      box(j ? steel : white, side * 0.626, 2.022, d * (10.176 + j * 0.039), 0.02, 0.004, 0.006, 'glow');
   }
   rod(rubber, [-1.11, 1.81, d * 10.958], [0.22, 1.86, d * 10.952], 0.018);
   rod(rubber, [0.22, 1.86, d * 10.952], [1.03, 1.75, d * 10.961], 0.012);

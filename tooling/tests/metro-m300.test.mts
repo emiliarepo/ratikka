@@ -99,6 +99,7 @@ test('disposal removes the train and releases shared resources once', () => {
   const train = createM300(),
     scene = new T.Scene();
   scene.add(train.group);
+  train.desk(driving);
   const resources = new Set<T.BufferGeometry | T.Material | T.Texture>();
   train.group.traverse((obj) => {
     if (!(obj instanceof T.Mesh)) return;
@@ -112,4 +113,51 @@ test('disposal removes the train and releases shared resources once', () => {
   train.dispose();
   assert.equal(released, resources.size);
   assert.equal(scene.children.length, 0);
+});
+
+const driving = {
+  speed: 15,
+  limit: 20,
+  distance: 210,
+  doors: 0,
+  power: 1,
+  brake: 0,
+  clock: 86400,
+  stop: 'Kamppi',
+  ready: true,
+};
+
+test('desk moves the controller independently of digit updates and reuses the atlas', () => {
+  const train = createM300();
+  train.desk(driving);
+  const controller = train.group.getObjectByName('M300 controller');
+  const panel = train.group.getObjectByName('M300 instruments');
+  assert.ok(controller && controller.rotation.x < 0);
+  assert.ok(panel instanceof T.Mesh && panel.material instanceof T.MeshBasicMaterial);
+  const atlas = panel.material.map;
+  assert.ok(atlas);
+  const version = atlas.version;
+  const uv = panel.geometry.getAttribute('uv');
+  const initial = uv.version;
+  train.desk({ ...driving, power: 0, brake: 1, clock: 1, speed: 15.01 });
+  assert.ok(controller.rotation.x > 0);
+  assert.equal(uv.version, initial);
+  for (const change of [{ speed: 1 }, { distance: 1 }, { limit: 1 }, { doors: 0.1 }, { ready: false }, { clock: 60 }]) {
+    const before = uv.array.slice();
+    train.desk({ ...driving, ...change });
+    assert.notDeepEqual(uv.array, before);
+    train.desk(driving);
+  }
+  assert.equal(atlas.version, version);
+  train.desk({ ...driving, stop: 'Pasila' });
+  assert.equal(atlas.version, version + 1);
+  train.dispose();
+});
+
+test('far traffic never constructs the desk', () => {
+  const train = createM300({ detail: 'far' });
+  train.desk(driving);
+  assert.equal(train.group.getObjectByName('M300 instruments'), undefined);
+  assert.equal(train.group.getObjectByName('M300 controller'), undefined);
+  train.dispose();
 });
