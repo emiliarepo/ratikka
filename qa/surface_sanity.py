@@ -7,7 +7,7 @@ import numpy as np
 from shapely import Point, Polygon, STRtree
 
 from compiler.geo import T
-from compiler.layout import PAVE, STONE, SETT, ROAD, CYCLE, DECKING, CONCRETE, CROSSING
+from compiler.layout import PAVE, STONE, SETT, ROAD, CYCLE, TRAM, DECKING, CONCRETE, CROSSING
 
 WALKABLE = (PAVE, STONE, SETT, ROAD, CYCLE)
 # Authored decks and crossings carry their own geometry and may be steep.
@@ -17,6 +17,10 @@ PROPS = ('light', 'bin', 'seat', 'rack', 'parked_car')
 WATER_Y = .3
 GROUND_TOLERANCE = .6
 WORST = 5
+MIN_HEIGHT = 1.
+FLOAT_LIMIT = .8
+SEAM_LIMIT = .05
+PAVED = (ROAD, TRAM, CYCLE)
 
 
 def raw_tile(path, key):
@@ -101,5 +105,73 @@ def props(path, keys):
                 count=len(findings), worst=findings[:WORST])
 
 
+def building_findings(tile):
+    """Flag buildings with degenerate heights, floating bases or wet footprints."""
+    h, i, k = heights(tile), tile['i'], tile['k']
+    result = []
+    for b in tile['buildings']:
+        reasons = []
+        if b['top'] <= b['base']+MIN_HEIGHT:
+            reasons.append('degenerate')
+        ring = [terrain_at(h, i, k, x, z) for shell, *_ in b['rings'] for x, z in shell]
+        top = max(ring, default=None)
+        if top is not None and not b.get('landmark'):
+            if b['base'] > top+FLOAT_LIMIT:
+                reasons.append('floating')
+            if top < WATER_Y-.05:
+                reasons.append('underwater')
+        if reasons:
+            offset = round(b['base']-top, 2) if top is not None else 0.
+            result.append(dict(id=b.get('id'), offset=offset, reasons=reasons))
+    return result
+
+
+def plant_findings(tile):
+    """Flag plants in water, on carriageway or tram cells, or inside a building."""
+    h, i, k, factor = heights(tile), tile['i'], tile['k'], tile['factor']
+    dim = T*factor+2
+    ground = np.frombuffer(b64decode(tile['ground']), np.uint8).reshape(dim, dim)[1:-1, 1:-1]
+    blocked = np.unpackbits(np.frombuffer(b64decode(tile['blocked']), np.uint8),
+                            bitorder='little')[:(T+1)**2].reshape(T+1, T+1) if 'blocked' in tile else None
+    result = []
+    for x, _, z, *_ in tile['plants']:
+        u, v = x-i*T, z-k*T
+        reasons = []
+        if terrain_at(h, i, k, x, z) < WATER_Y-.05:
+            reasons.append('water')
+        c, r = (int(np.clip(a*factor, 0, T*factor-1)) for a in (u, v))
+        if ground[r, c] in PAVED:
+            reasons.append('paved')
+        if blocked is not None and blocked[int(np.clip(round(v), 0, T)), int(np.clip(round(u), 0, T))]:
+            reasons.append('building')
+        if reasons:
+            result.append(dict(x=x, z=z, reasons=reasons))
+    return result
+
+
+def seam_findings(city, keys, limit=SEAM_LIMIT):
+    """Compare boundary heights of neighbouring tiles; city maps keys to raw tiles or is a path."""
+    tiles = {key: raw_tile(city, key) for key in keys} if not isinstance(city, dict) else city
+    grid = {(t['i'], t['k']): heights(t) for t in tiles.values()}
+    result = []
+    for (i, k), h in grid.items():
+        for di, dk, mine, theirs in ((1, 0, h[:, T], lambda n: n[:, 0]), (0, 1, h[T], lambda n: n[0])):
+            if (i+di, k+dk) in grid:
+                gap = np.abs(mine-theirs(grid[i+di, k+dk]))
+                if gap.max() > limit:
+                    result.append(dict(a=(i, k), b=(i+di, k+dk), gap=round(float(gap.max()), 3)))
+    return result
+
+
+def summary(rows, _=None):
+    rows = sorted(rows, key=lambda r: -abs(r.get('offset', r.get('gap', 0))))
+    return dict(count=len(rows), worst=rows[:WORST])
+
+
 def audit(path, keys):
-    return dict(steepSurfaces=surfaces(path, keys), propGrounding=props(path, keys))
+    tiles = {key: raw_tile(path, key) for key in keys}
+    built = [dict(r, tile=k) for k, t in tiles.items() for r in building_findings(t)]
+    plants = [dict(r, tile=k) for k, t in tiles.items() for r in plant_findings(t)]
+    return dict(steepSurfaces=surfaces(path, keys), propGrounding=props(path, keys),
+                buildings=summary(built, tiles), plants=summary(plants, tiles),
+                seams=summary(seam_findings(tiles, keys), tiles))

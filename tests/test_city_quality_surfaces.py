@@ -5,17 +5,19 @@ import numpy as np
 from compiler.geo import T
 from compiler.landcover import HSY_CLASS
 from compiler.layout import PAVE, ROAD, GRASS, TRAM, DECKING
-from qa.surface_sanity import steep_surfaces, prop_findings, STEEP
+from qa.surface_sanity import (steep_surfaces, prop_findings, building_findings, plant_findings,
+                               seam_findings, STEEP)
 
 
 def b64(a):
     return b64encode(np.ascontiguousarray(a)).decode()
 
 
-def tile(h, material=GRASS, props=(), buildings=()):
+def tile(h, material=GRASS, props=(), buildings=(), plants=(), blocked=None, i=0, k=0):
     ground = np.full((T+2, T+2), material, np.uint8)
-    return dict(i=0, k=0, factor=1, h=b64(np.rint(h*100).astype('<i2')), ground=b64(ground),
-                props=list(props), buildings=list(buildings))
+    return dict(i=i, k=k, factor=1, h=b64(np.rint(h*100).astype('<i2')), ground=b64(ground),
+                props=list(props), buildings=list(buildings), plants=list(plants),
+                blocked=b64(np.packbits(np.zeros((T+1)**2, np.uint8) if blocked is None else blocked, bitorder='little')))
 
 
 def flat(y=2.):
@@ -69,3 +71,42 @@ def test_hsy_cover_never_outranks_surveyed_or_tram_surfaces():
     raster = paint(ordered, (4, 4), from_origin(0, 4, 1, 1))
     assert raster[1, 1] == PAVE and raster[2, 2] == PAVE and (raster[:, 0] == TRAM).all()
     assert raster[0, 3] == GRASS
+
+
+def house(base, top, at=(10, 10), **extra):
+    x, z = at
+    return dict(id='b', base=base, top=top, rings=[[[[x, z], [x+8, z], [x+8, z+8], [x, z+8]]]], **extra)
+
+
+def test_buildings_flag_degenerate_floating_and_underwater():
+    ok = building_findings(tile(flat(), buildings=[house(2., 12.)]))
+    assert ok == []
+    cases = [(house(2., 2.5), 'degenerate'), (house(5., 15.), 'floating')]
+    for b, reason in cases:
+        assert building_findings(tile(flat(), buildings=[b]))[0]['reasons'] == [reason]
+    assert 'underwater' in building_findings(tile(flat(0.), buildings=[house(0., 9.)]))[0]['reasons']
+    assert building_findings(tile(flat(), buildings=[house(5., 15., landmark='x')])) == []
+
+
+def test_plants_flag_water_paved_and_blocked():
+    blocked = np.zeros((T+1, T+1), np.uint8)
+    blocked[20, 20] = 1
+    plants = [[5, 2., 5, 6, 0, 1], [20, 2., 20, 6, 0, 2]]
+    rows = plant_findings(tile(flat(), plants=plants, blocked=blocked.ravel()))
+    assert [r['reasons'] for r in rows] == [['building']]
+    assert plant_findings(tile(flat(), ROAD, plants=plants[:1]))[0]['reasons'] == ['paved']
+    assert plant_findings(tile(flat(), TRAM, plants=plants[:1]))
+    assert plant_findings(tile(flat(0.), plants=plants[:1]))[0]['reasons'] == ['water']
+    assert plant_findings(tile(flat(), plants=plants[:1])) == []
+
+
+def test_seams_agree_or_report_the_gap():
+    left, right = tile(flat(), i=0), tile(flat(), i=1)
+    assert seam_findings(dict(a=left, b=right), ['a', 'b']) == []
+    step = flat()
+    step[5, 0] += .5
+    rows = seam_findings(dict(a=left, b=tile(step, i=1)), ['a', 'b'])
+    assert rows == [dict(a=(0, 0), b=(1, 0), gap=.5)]
+    step[0, 5] += .5
+    below = seam_findings(dict(a=left, b=tile(step, k=1)), ['a', 'b'])
+    assert below[0]['gap'] == .5 and below[0]['b'] == (0, 1)
