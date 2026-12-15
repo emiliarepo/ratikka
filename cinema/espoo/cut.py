@@ -24,7 +24,7 @@ def font(size,weight=750,face='Manrope'):
     return f
 
 
-def titles(name):
+def titles(name, *, combined=False):
     if name not in {*STOPS,*CONTROLS,'east','sky'}:
         return
     layer = Image.new('RGBA',SIZE)
@@ -57,7 +57,7 @@ def titles(name):
     if name=='east':
         route('15',116,793)
         label(251,791,'Itäkeskus',56)
-        label(108,909,'West to Espoo',110,800)
+        label(108,909,'RATIKKA   /   Helsinki by rail' if combined else 'West to Espoo',105 if combined else 110,800)
     else:
         line,text = STOPS[name]
         route(line,116,912)
