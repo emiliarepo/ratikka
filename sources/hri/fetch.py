@@ -17,13 +17,13 @@ HSY_LANDCOVER_LAYERS = (
     'asuminen_ja_maankaytto:maanpeite_puusto_15_20m_2024',
     'asuminen_ja_maankaytto:maanpeite_puusto_10_15m_2024',
     'asuminen_ja_maankaytto:maanpeite_puusto_2_10m_2024',
-    'asuminen_ja_maankaytto:maanpeite_matala_kasvillisuus_2024',
     'asuminen_ja_maankaytto:maanpeite_muu_avoin_matala_kasvillisuus_2024',
-    'asuminen_ja_maankaytto:maanpeite_pelto_2024',
-    'asuminen_ja_maankaytto:maanpeite_avokallio_2024',
+    'asuminen_ja_maankaytto:maanpeite_pellot_2024',
+    'asuminen_ja_maankaytto:maanpeite_avokalliot_2024',
     'asuminen_ja_maankaytto:maanpeite_paljas_maa_2024',
+    'asuminen_ja_maankaytto:maanpeite_paallystamaton_tie_2024',
     'asuminen_ja_maankaytto:maanpeite_paallystetty_tie_2024',
-    'asuminen_ja_maankaytto:maanpeite_muu_paallystetty_pinta_2024',
+    'asuminen_ja_maankaytto:maanpeite_muu_vetta_lapaisematon_pinta_2024',
 )
 
 METADATA = {

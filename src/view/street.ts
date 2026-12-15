@@ -52,6 +52,27 @@ function bin(p:LinePose,m:Batch){
   m.post(xyz(p,0,.79),.196,.131,trim)
   m.post(xyz(p,0,.922),.233,.077,0x314b48,.02)
 }
+function bollard(p:LinePose,m:Batch){
+  m.post(xyz(p,0,-.08),.072,.96,dark,.068,8)
+  m.post(xyz(p,0,.68),.074,.11,0xe9e6dc,.074,8)
+  m.post(xyz(p,0,.88),.075,.04,steel,.05,8)
+}
+const parkedColors=[0x3c4b5c,0x7d848a,0xc9c6be,0x2b333a,0x8c3c36,0x3e5c52,0x5a5652]
+function parkedCar(p:LinePose,m:Batch,id:string|number){
+  let h=0
+  const key=String(id)
+  for(let i=0;i<key.length;i++)h=(Math.imul(h,31)+key.charCodeAt(i))>>>0
+  const body=parkedColors[h%parkedColors.length]
+  // Lower chassis + upper cabin + wheels + head/tail accents
+  m.axis(p,0,.46,0,4.22,.56,1.72,body)
+  m.axis(p,-.22,.96,0,2.18,.48,1.46,body)
+  m.axis(p,-.22,.97,0,2.06,.34,1.48,0x3b4d5c)
+  for(const sx of [-1.28,1.28])for(const sz of [-.78,.78]){
+    m.axis(p,sx,.26,sz,.52,.44,.22,trim)
+  }
+  m.axis(p,2.12,.52,0,.04,.16,1.4,0xe8e2cc)
+  m.axis(p,-2.12,.52,0,.04,.16,1.4,0xb83228)
+}
 function signal(p:LinePose,m:Batch,l:Batch){
   m.post(xyz(p,0,-.124),.067,3.051,steel)
   m.axis(p,0,2.77,0,.321,.91,.263,0x162529)
@@ -122,9 +143,11 @@ export function streetScene(tile:Tile,level:number){
       if(type==='seat')seat(p,props)
       if(type==='rack'){
         rack(p,props)
-        if(tile.key==='9_-10')parkedBike(p,props,id)
+        parkedBike(p,props,id)
       }
       if(type==='bin')bin(p,props)
+      if(type==='bollard')bollard(p,props)
+      if(type==='parked_car')parkedCar(p,props,id)
     }
   }
   leonkatu(tile,level,root,props,paint)

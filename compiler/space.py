@@ -290,6 +290,73 @@ class Space:
         from .suojatie import resolve
         self.crosswalks = resolve(self.city,self.props)
         self.furniture = Layer(tracked)
+        self.fill_offroute_streetlife(road, walk)
+
+    def fill_offroute_streetlife(self, road, walk):
+        """Add deterministic streetlamps, bollards, and curbside parked cars on quiet residential streets."""
+        existing_lights = Layer(f for f in self.furniture if f.get('kind') == 'light')
+        added_lights = []
+        for f in road:
+            hw = f.get('highway')
+            if hw not in ('residential', 'tertiary', 'unclassified', 'living_street'):
+                continue
+            if f.g.length < 28:
+                continue
+            w_half = width(f, hw) * 0.5
+            lamp_offset = w_half + 0.85
+            car_offset = max(1.8, w_half - 1.05)
+            for s in np.arange(12.0, f.g.length - 10.0, 28.0):
+                a, b = points_at(f.g, [s - 1.0, s + 1.0])
+                dx, dz = b - a
+                norm = math.hypot(dx, dz)
+                if norm < 1e-6:
+                    continue
+                tx, tz = dx / norm, dz / norm
+                nx, nz = -tz, tx
+                cx, cz = points_at(f.g, [s])[0]
+                side = 1 if (digest(f'{f.id}:{int(s)}') % 2 == 0) else -1
+                lx, lz = cx + side * nx * lamp_offset, cz + side * nz * lamp_offset
+                if not (X0 + 2 <= lx < X1 - 2 and Z0 + 2 <= lz < Z1 - 2):
+                    continue
+                pt = Point(lx, lz)
+                if (self.forbid[round(lz) - Z0, round(lx) - X0]
+                        or self.city.buildings.touches(pt, 0.7)
+                        or self.city.tracks.touches(pt, 3.0)
+                        or self.city.platforms.touches(pt, 1.4)
+                        or self.greens.touches(pt, 1.1)
+                        or existing_lights.touches(pt, 24.0)):
+                    continue
+                if any(math.hypot(lx - ax, lz - az) < 24.0 for ax, az in added_lights):
+                    continue
+                ly = self.city.land.at(lx, lz)
+                if ly < 0.3:
+                    continue
+                yaw = math.atan2(dz, dx) + (math.pi if side > 0 else 0.0)
+                lid = f'offroute-light:{f.id}:{int(s)}'
+                self.props[tile_key(lx, lz)].append(['light', round(lx, 2), round(float(ly), 2),
+                                                     round(lz, 2), round(yaw, 3), 1.0, lid])
+                self.city.counts['light'] += 1
+                added_lights.append((lx, lz))
+
+                # Place an occasional curbside parked car along wider residential streets clear of tracks & crossings.
+                if hw == 'residential' and w_half >= 3.2 and (digest(f'car:{f.id}:{int(s)}') % 3 == 0):
+                    px, pz = cx - side * nx * car_offset, cz - side * nz * car_offset
+                    if not (X0 + 4 <= px < X1 - 4 and Z0 + 4 <= pz < Z1 - 4):
+                        continue
+                    cpt = Point(px, pz)
+                    if (self.city.buildings.touches(cpt, 1.4)
+                            or self.city.tracks.touches(cpt, 4.2)
+                            or self.city.crossings.touches(cpt, 6.0)
+                            or walk.touches(cpt, 1.2)):
+                        continue
+                    py = self.city.land.at(px, pz)
+                    if py < 0.3 or self.city.land.water[round(pz) - Z0, round(px) - X0]:
+                        continue
+                    cyaw = math.atan2(dz, dx) + (0.0 if side > 0 else math.pi)
+                    cid = f'offroute-car:{f.id}:{int(s)}'
+                    self.props[tile_key(px, pz)].append(['parked_car', round(px, 2), round(float(py), 2),
+                                                         round(pz, 2), round(cyaw, 3), 1.0, cid])
+                    self.city.counts['parked_car'] += 1
 
     def traffic(self):
         """Keep sufficiently long, obstacle-free sections for local movement."""
