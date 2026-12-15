@@ -20,6 +20,9 @@ export function browserExpression(output: string, name: string): string {
   return expression + '\n'
 }
 
+const names = ['cinema/captions.js', 'cinema/camera.js', 'native/metal/motion.js', 'native/metal/freeze.js', 'native/matka/pack.js', 'native/matka/prepare.js', 'qa/traverse.js']
+const destinationFor = (name: string) => name === 'qa/traverse.js' ? 'qa/traverse.mjs' : name
+
 function emit() {
   const root = fileURLToPath(new URL('../', import.meta.url))
   const stage = mkdtempSync(join(tmpdir(), 'ratikka-expression-'))
@@ -27,9 +30,9 @@ function emit() {
     execFileSync(process.execPath, ['node_modules/typescript/bin/tsc',
       '-p', 'tsconfig.browser-tools.json', '--outDir', stage],
       {cwd: root, stdio: 'inherit'})
-    for (const name of ['cinema/captions.js', 'cinema/camera.js', 'native/metal/motion.js', 'native/metal/freeze.js', 'native/matka/pack.js', 'native/matka/prepare.js', 'qa/traverse.js']) {
+    for (const name of names) {
       const output = readFileSync(join(stage, name), 'utf8')
-      const destination = name === 'qa/traverse.js' ? 'qa/traverse.mjs' : name
+      const destination = destinationFor(name)
       writeFileSync(join(root, destination), browserExpression(output, destination))
     }
   } finally {
@@ -37,4 +40,7 @@ function emit() {
   }
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) emit()
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  if (process.argv[2] === '--list-outputs') console.log(JSON.stringify(names.map(destinationFor)))
+  else emit()
+}
