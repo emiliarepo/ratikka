@@ -574,6 +574,9 @@ __pycache__/
 /web/metro/stations/finishes.js
 /web/metro/stations/frame.js
 /web/metro/stations/index.js
+/tests/metro-service.test.mjs
+/web/metro/data.js
+/web/metro/service.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py
