@@ -586,6 +586,9 @@ __pycache__/
 /web/metro/entrances/index.js
 /tests/metro-journey.test.mjs
 /web/metro/journey.js
+/tests/metro-sound.test.mjs
+/web/metro/sound/cues.js
+/web/metro/sound/index.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py
