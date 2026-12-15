@@ -102,14 +102,14 @@ class Space:
         self.traffic()
 
     def make_beds(self):
+        from .railcross import surveyed_bed
+        radius=1.47
         beds = []
         for f in self.city.tracks:
             if f.get('bridge') or f.get('tunnel') or f.get('operating'):
                 continue
-            g = f.g.simplify(.035).buffer(1.47,quad_segs=3)
-            # YLRE grass pavers have surveyed edges at each paved crossing.
-            if self.city.grass_beds.touches(g):
-                g = g.difference(self.city.grass_beds.union(g))
+            g = f.g.simplify(.035).buffer(radius,quad_segs=3)
+            g = surveyed_bed(self.city,f,g,radius)
             outline=getattr(self.city,'pasila_outline',None)
             if outline is not None and g.intersects(outline):
                 g=g.difference(outline)
