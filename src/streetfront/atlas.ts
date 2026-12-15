@@ -1,16 +1,23 @@
 import * as T from 'three'
 
 export type AtlasUV=[number,number,number,number]
-type Label={uv:AtlasUV;aspect:number}
+type Label={uv:AtlasUV;aspect:number;page:number}
 type Paint=string|CanvasGradient|CanvasPattern
 
-// One shared, mipmapped sheet. All drawing coordinates are in local pixels.
-export function makeAtlas(){
+function sheet(width:number,height:number){
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=2048
+  canvas.width=width
+  canvas.height=height
   const context=canvas.getContext('2d')
   if(!context)throw new Error('Missing streetfront Canvas2D')
-  const c=context
+  const texture=new T.CanvasTexture(canvas)
+  texture.colorSpace=T.SRGBColorSpace
+  texture.anisotropy=4
+  return {c:context,texture}
+}
+
+export function makeAtlas(){
+  const {c,texture}=sheet(2048,1024)
   const rect=(x:number,y:number,w:number,h:number,paint:Paint)=>{
     c.fillStyle=paint
     c.fillRect(x,y,w,h)
@@ -21,7 +28,7 @@ export function makeAtlas(){
     c.arc(x,y,r,0,Math.PI*2)
     c.fill()
   }
-  const uv=(x:number,y:number,w:number,h:number):AtlasUV=>[x/2048,1-(y+h)/2048,(x+w)/2048,1-y/2048]
+  const uv=(x:number,y:number,w:number,h:number):AtlasUV=>[x/2048,1-(y+h)/1024,(x+w)/2048,1-y/1024]
   const panes=[]
   for(let i=0;i<16;i++){
     const x=i%4*512,y=Math.floor(i/4)*256
@@ -166,29 +173,43 @@ export function makeAtlas(){
     c.restore()
     panes.push(uv(x+5,y+3,502,250))
   }
-  const texture=new T.CanvasTexture(canvas)
-  texture.colorSpace=T.SRGBColorSpace
-  texture.anisotropy=4
+  return {texture,panes,measure:c}
+}
+
+// One tile owns each sheet. Store V in rows until the final height is known.
+export function tileLabels(measure:CanvasRenderingContext2D){
+  const capacity=32
   const labels=new Map<string,Label>()
+  const rows:{name:string;bg:number;font:string}[]=[]
   function label(name:string,bg:number,serif=false){
     const key=[name,bg,serif].join('|')
     const existing=labels.get(key)
     if(existing)return existing
-    const slot=labels.size
-    if(slot>=64)throw Error('Streetfront atlas full')
-    const x=slot%4*512,y=1024+Math.floor(slot/4)*64
-    const light=bg===0xf6f3df
-    rect(x,y,512,64,'#'+bg.toString(16).padStart(6,'0'))
-    c.fillStyle=light?'#141c20':'#fff4d7'
-    c.textAlign='center'
-    c.textBaseline='middle'
-    c.font=serif?'bold 44px Georgia, serif':'bold 43px Arial, sans-serif'
-    const width=Math.min(480,c.measureText(name).width)
-    c.fillText(name,x+256,y+34,480)
-    const result={uv:uv(x+248-width/2,y+4,width+16,56),aspect:(width+16)/56}
+    const page=Math.floor(rows.length/capacity),row=rows.length%capacity
+    const font=serif?'bold 44px Georgia, serif':'bold 43px Arial, sans-serif'
+    measure.font=font
+    const width=Math.min(480,measure.measureText(name).width)
+    const uv:AtlasUV=[(248-width/2)/512,row+4/64,(264+width/2)/512,row+60/64]
+    const result={page,uv,aspect:(width+16)/56}
     labels.set(key,result)
-    texture.needsUpdate=true
+    rows.push({name,bg,font})
     return result
   }
-  return {texture,label,panes}
+  function draw(page:number){
+    const names=rows.slice(page*capacity,(page+1)*capacity)
+    const {c,texture}=sheet(512,names.length*64)
+    texture.repeat.y=1/names.length
+    c.textAlign='center'
+    c.textBaseline='middle'
+    for(const [i,{name,bg,font}] of names.entries()){
+      const y=(names.length-i-1)*64
+      c.fillStyle='#'+bg.toString(16).padStart(6,'0')
+      c.fillRect(0,y,512,64)
+      c.fillStyle=bg===0xf6f3df?'#141c20':'#fff4d7'
+      c.font=font
+      c.fillText(name,256,y+34,480)
+    }
+    return texture
+  }
+  return {label,draw}
 }

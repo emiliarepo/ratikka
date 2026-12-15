@@ -1,12 +1,14 @@
 import * as T from 'three'
-import {makeAtlas,type AtlasUV} from './atlas.js'
+import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
 import {displayPanels,streetRows,type StreetRow} from './model.js'
 import {finite,record} from '../core/rc.js'
 import type {Tile} from '../core/spatial.js'
 
 type Point=[number,number,number]
 type Batch=ReturnType<typeof batch>
-type Atlas=ReturnType<typeof makeAtlas>
+type Atlas=Pick<ReturnType<typeof makeAtlas>,'panes'> & {
+  label(name:string,bg:number,serif?:boolean):{uv:AtlasUV;aspect:number;ink:Batch}
+}
 
 const ivory=0xf6f3df, bronze=0xbd9254, iron=0x203138, stone=0x73695d
 const colors=[0x23504b,0x293f56,0x71372e,0x453531,0x723745]
@@ -55,9 +57,8 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch)
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
   const pt=(x:number,y:number,d:number):Point=>[x0+dx*x-dz*d,y,z0+dz*x+dx*d]
   // Local +X reads left to right, +D points out into the street.
-  function panel(x:number,y:number,d:number,w:number,h:number,paint:number,texture?:AtlasUV){
+  function panel(x:number,y:number,d:number,w:number,h:number,paint:number,texture?:AtlasUV,dest=texture?print:solid){
     const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2
-    const dest=texture?print:solid
     dest.quad(pt(l,b,d),pt(r,b,d),pt(r,t,d),pt(l,t,d),paint,texture)
   }
   function box(x:number,y:number,d:number,w:number,h:number,depth:number,paint:number){
@@ -71,7 +72,7 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch)
   }
   function text(name:string,x:number,y:number,d:number,w:number,h:number,bg:number,serif?:boolean){
     const s=atlas.label(name,bg,serif)
-    panel(x,y,d,Math.min(w,h*s.aspect),h,0xffffff,s.uv)
+    panel(x,y,d,Math.min(w,h*s.aspect),h,0xffffff,s.uv,s.ink)
   }
   for(const shop of row.shops){
     const {x,y,width:w,kind,name}=shop
@@ -125,7 +126,7 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch)
       for(const side of [-1,1]){
         const v=u+side*.041,a=.61+side*.26,b=.61-side*.26
         const rise=Math.min(.14,.28/s.aspect)
-        print.quad(pt(v,h-rise,a),pt(v,h-rise,b),pt(v,h+rise,b),pt(v,h+rise,a),0xffffff,s.uv)
+        s.ink.quad(pt(v,h-rise,a),pt(v,h-rise,b),pt(v,h+rise,b),pt(v,h+rise,a),0xffffff,s.uv)
       }
     }
   }
@@ -162,24 +163,36 @@ export function createFronts(data:unknown={}){
   const records=record(data)?data:{}
   const atlas=makeAtlas()
   const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  const print=new T.MeshLambertMaterial({vertexColors:true,map:atlas.texture,emissiveMap:atlas.texture,
-    emissive:0xffe6c1,emissiveIntensity:.31})
-  // The upper atlas half holds windows. In the lower half only pale lettering
-  // emits, so enamel around names stays continuous with the painted fascia.
-  print.customProgramCacheKey=()=> 'streetfront-glass-1'
-  print.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
-      vec3 ink=texture2D(emissiveMap,vEmissiveMapUv).rgb;
-      if(vEmissiveMapUv.y>.5){
-        vec3 ray=normalize(vViewPosition);
-        float edge=pow(1.-abs(dot(ray,normal)),3.);
-        vec3 sky=vec3(.11,.18,.23)*(.4+edge);
-        diffuseColor.rgb=mix(diffuseColor.rgb,sky,.15+.58*edge);
-        totalEmissiveRadiance*=ink*(1.-edge*.8);
-      }else{
-        totalEmissiveRadiance*=ink*smoothstep(.35,.76,ink.g);
-      }
-    `)
+  const signs=new Map<T.MeshLambertMaterial,T.CanvasTexture>()
+  let intensity=.31
+  function material(map:T.CanvasTexture,glass:boolean){
+    const print=new T.MeshLambertMaterial({vertexColors:true,map,emissiveMap:map,
+      emissive:0xffe6c1,emissiveIntensity:intensity})
+    print.customProgramCacheKey=()=>glass?'streetfront-glass-2':'streetfront-sign'
+    print.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        vec3 ink=texture2D(emissiveMap,vEmissiveMapUv).rgb;
+        ${glass?`
+          vec3 ray=normalize(vViewPosition);
+          float edge=pow(1.-abs(dot(ray,normal)),3.);
+          vec3 sky=vec3(.11,.18,.23)*(.4+edge);
+          diffuseColor.rgb=mix(diffuseColor.rgb,sky,.15+.58*edge);
+          totalEmissiveRadiance*=ink*(1.-edge*.8);
+        `:`
+          totalEmissiveRadiance*=ink*smoothstep(.35,.76,ink.g);
+        `}
+      `)
+    }
+    return print
+  }
+  const print=material(atlas.texture,true)
+  function release(sign:T.MeshLambertMaterial){
+    const map=signs.get(sign)
+    if(!map)return
+    signs.delete(sign)
+    map.dispose()
+    map.image.width=0
+    sign.dispose()
   }
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
@@ -187,7 +200,13 @@ export function createFronts(data:unknown={}){
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
     const a=batch(),b=batch()
-    for(const wall of walls)furnish(wall,level===0,atlas,a,b)
+    const labels=tileLabels(atlas.measure),pages:Batch[]=[]
+    const tileAtlas:Atlas={panes:atlas.panes,label(name,bg,serif){
+      const {page,uv,aspect}=labels.label(name,bg,serif)
+      const ink=pages[page]??=batch()
+      return {uv,aspect,ink}
+    }}
+    for(const wall of walls)furnish(wall,level===0,tileAtlas,a,b)
     for(const building of windows){
       for(const [i,[x,z,yaw,w,y,,free]] of building.panels.entries()){
         const code=(building.seed+i)%7
@@ -202,10 +221,30 @@ export function createFronts(data:unknown={}){
     const group=new T.Group()
     group.name='Katutasot '+tile.key
     const meshes=[a.mesh(solid),b.mesh(print)].filter(m=>m!==null)
+    const materials=pages.map((page,i)=>{
+      const map=labels.draw(i),sign=material(map,false)
+      signs.set(sign,map)
+      const mesh=page.mesh(sign)
+      if(mesh)meshes.push(mesh)
+      return sign
+    })
     group.add(...meshes)
-    group.userData.dispose=()=>meshes.forEach(m=>m.geometry.dispose())
+    group.userData.dispose=()=>{
+      for(const mesh of meshes)mesh.geometry.dispose()
+      for(const sign of materials)release(sign)
+    }
     return group
   }
-  return {makeTile,update({night=0}:{night?:number}){print.emissiveIntensity=.31+.55*night},
-    dispose(){solid.dispose();print.dispose();atlas.texture.dispose()}}
+  return {makeTile,
+    update({night=0}:{night?:number}){
+      print.emissiveIntensity=intensity=.31+.55*night
+      for(const sign of signs.keys())sign.emissiveIntensity=intensity
+    },
+    dispose(){
+      for(const sign of signs.keys())release(sign)
+      solid.dispose()
+      print.dispose()
+      atlas.texture.dispose()
+      atlas.texture.image.width=0
+    }}
 }

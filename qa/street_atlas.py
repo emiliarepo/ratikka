@@ -18,7 +18,8 @@ def capture():
         page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' else None)
         page.goto(url+'/?qa')
         page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")', timeout=80000)
-        print(page.evaluate(source.removeprefix('"use strict";\n').rstrip(';\n')), flush=True)
+        probe = source.removeprefix('"use strict";\n').rstrip(';\n')
+        print(page.evaluate(probe, False), flush=True)
         for quality in (0, 2):
             for direction in (0, 1):
                 key = f'12-{direction}'
@@ -27,10 +28,17 @@ def capture():
                     data = page.evaluate(TAKE, [shot, 'clear', 'summer', 'cab', quality, hz])
                     (out/f'{key}-{quality}-{hz}.png').write_bytes(b64decode(data.pop('pixels')))
                     print(quality, hz, data, flush=True)
-        for name in ('south', 'park', 'juno', 'sorna', 'tripla', 'redi', 'haakon', 'bay', 'pasila', 'south')*2:
-            data = page.evaluate(TAKE, [SHOTS[name], 'clear', 'summer', None, 2, 60])
+        points = {'mikonkatu': (-42, 5, -218), 'north': (238, 8, -644), 'market': (194, 9, -898),
+                  'island': (4870, 9, -309), 'east': (5080, 10, -430), 'end': (5880, 12, -1120)}
+        for name in (*points, 'juno', 'sorna', 'tripla', 'redi', 'haakon', 'bay', 'pasila', 'mikonkatu')*2:
+            fixed = None
+            if name in points:
+                x, y, z = points[name]
+                fixed = dict(eye=dict(x=x, y=y, z=z), aim=dict(x=x+15, y=y, z=z))
+            shot = ['12-0', 80, 0, 0, 0, 0, 0, 60, 13] if fixed else SHOTS[name]
+            data = page.evaluate(TAKE, [shot, 'clear', 'summer', None, 2, 60, fixed])
             (out/f'{name}.png').write_bytes(b64decode(data.pop('pixels')))
-            print(name, data, flush=True)
+            print(name, data, page.evaluate(probe, True), flush=True)
         assert not errors, errors
         page.close()
 
