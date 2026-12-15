@@ -561,4 +561,14 @@ __pycache__/
 /web/landmarks/jokeri-neighbours/sites.js
 /tests/start-slots.test.mjs
 /web/core/start_slots.js
+/tests/metro-m300.test.mjs
+/web/metro/m300/index.js
+/web/metro/m300/model.js
+/tests/metro-bore.test.mjs
+/tests/metro-stations.test.mjs
+/web/metro/bore/alignment.js
+/web/metro/bore/index.js
+/web/metro/stations/finishes.js
+/web/metro/stations/frame.js
+/web/metro/stations/index.js
 # END generated JavaScript
