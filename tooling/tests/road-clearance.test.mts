@@ -965,3 +965,25 @@ test('a slow tram keeps an oncoming driver out of its full departure sweep',()=>
     assert.ok(!protect({...incoming,tx:dir})?.(lane,.15),'a driver moving away can proceed')
   }
 })
+
+test('a rejoining driver waits for a blocked turn before occupying a through track',()=>{
+  const dwell=straight(i=>[2.9,0,i-200]),through=straight(i=>[i-200,0,0])
+  const p:Point[]=[[-1,0,0],[2.9,0,0],[2.9,0,-110]]
+  const car:Edge[]=[
+    {w:1,p,v:5,next:[[0,[p[2],[-120,0,-110],p[0]]]]},
+    {w:2,p:[[-500,0,1200],[5500,0,1200]],v:5,next:[[1,[[5500,0,1200],[0,0,1800],[-500,0,1200]]]]}
+  ]
+  // Use a full pool so the distant road runs on the staggered clock.
+  const starts:Start[]=Array.from({length:320},(_,i)=>({id:i+1,kind:'car',edge:i?1:0,s:i*12,speed:2}))
+  const sim=createTraffic({version:1,modes:{car}},ground,{dwell,through},starts)
+  const approaching={key:'through',s:120,speed:7}
+  const trams=[{key:'dwell',s:145,speed:0,doors:1},approaching]
+  sim.advance(0,trams,{x:-500,z:0})
+  const focus={x:-300,z:0}
+  sim.advance(.1,trams,focus)
+  assert.equal(sim.room(approaching),Infinity,'do not place the queue across another service')
+  sim.advance(.1,[],focus)
+  const [driver]=sim.inspect({x:0,z:0},120)
+  assert.equal(driver.id,1)
+  assert.ok(driver.x> -1&&driver.x<0,'resume at the original road position')
+})
