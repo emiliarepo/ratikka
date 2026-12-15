@@ -349,3 +349,29 @@ test('origin recovery respects both the boarding minimum and the timetable',()=>
     }
   }
 })
+
+for(const hz of [15,60]){
+  test('fleet selection preserves every stalled movement and alarm at '+hz+' Hz',()=>{
+    const table=fixture(),id=table.runs[key][0][0].uid
+    const replay=(assigned:boolean)=>{
+      const q=new Separation(table,95),alarms:number[]=[],trace:number[]=[]
+      let frame=0
+      if(assigned)q.stockFor=e=>e.uid===id?'valmet':'x54'
+      const road:RoadRoom=e=>e.uid===id&&frame<75*hz?Math.max(0,175-e.s):Infinity
+      road.onStall=e=>{
+        assert.equal(e.uid,id)
+        assert.equal(e.stock,assigned?'valmet':undefined)
+        alarms.push(frame)
+      }
+      for(;frame<100*hz;frame++){
+        const car=q.at(95+frame/hz,null,null,road).find(e=>e.uid===id)
+        assert.ok(car)
+        trace.push(car.s,car.speed,car.doors)
+      }
+      assert.equal(alarms.length,1)
+      assert.ok(trace.at(-3)!>175)
+      return {alarms,trace,queue:q.save()}
+    }
+    assert.deepEqual(replay(true),replay(false))
+  })
+}

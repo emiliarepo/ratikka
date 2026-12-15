@@ -1043,3 +1043,28 @@ test('two nearby rail crossings cannot queue over each other’s exits',()=>{
     }
   }
 })
+
+test('coincident clearance samples keep separate bodies, routes, directions and braking ranges',()=>{
+  const tracks={...routes,bridge:straight(i=>[i,8,0])}
+  const create=()=>createClearance(tracks,[34],()=>[],overlaps,()=>{throw Error('Unexpected turn')})
+  const sim=create(),p={x:148,y:0,z:0,tx:1,tz:0,h:1,w:.38}
+  const blocker={p,prev:p}
+  sim.refresh([blocker])
+  const gaps=new Set<number>()
+  for(const stock of ['x54','x34','valmet','sparakoff'] as const){
+    for(const flip of [true,false])for(const dir of [1,-1])for(const speed of [0,10]){
+      for(const path of [key,'bridge'])for(const s of [75,100]){
+        const t={key:path,s,stock,flip,speed}
+        const fresh=create()
+        fresh.refresh([blocker])
+        const gap=fresh.room(t,dir)
+        gaps.add(gap)
+        assert.equal(sim.room(t,dir),gap)
+        assert.equal(sim.blocker(t,dir),fresh.blocker(t,dir))
+      }
+    }
+  }
+  assert.ok(gaps.size>=4)
+  sim.refresh([])
+  assert.equal(sim.room({key,s:100,stock:'x54'}),Infinity)
+})

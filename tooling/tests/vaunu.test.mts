@@ -57,6 +57,43 @@ if(record(paths)&&record(paths.routes)&&paths.routes['13-1']){
     assert.equal(h.seat,g.seat)
     return h
   }
+  if(supportsX54('4-0',routes)){
+    test('road traffic replaces the selected duty exactly once and keeps parked bodies',()=>{
+      const g=game()
+      type Fleet=Parameters<NonNullable<Session['roads']>['advance']>[1]
+      let fleet:Fleet=[]
+      const seen=new Set<string>()
+      g.roads={room:()=>Infinity,advance(_dt,trams){fleet=trams}}
+      for(const stock of ['x54','valmet','x34','sparakoff'] as const){
+        g.start({mode:'ride',key:'4-0',stock,index:1,time:36200})
+        const id=g.controlled
+        assert.ok(id)
+        g.advance(1/60)
+        assert.deepEqual(fleet.filter(t=>t.uid===id).map(t=>t.stock),[stock])
+        for(const t of g.traffic){
+          if(t.uid===id)continue
+          const physical:Fleet[number]|undefined=fleet.find(car=>car.uid===t.uid)
+          assert.ok(physical)
+          assert.equal(physical.stock,t.stock??'x54')
+          seen.add(t.stock??'default')
+        }
+        const saved=save(g)
+        g.start(saved)
+        assert.deepEqual(fleet.filter(t=>t.uid===id).map(t=>t.stock),[stock])
+      }
+      assert.ok(seen.has('default'))
+      g.start({mode:'drive',key:'13-0',stock:'valmet',index:1,time:51420})
+      assert.ok(g.train instanceof Cab)
+      g.train.toggleDoors()
+      for(let i=0;i<30;i++)g.advance(1/15)
+      assert.ok(g.alight())
+      g.start(save(g))
+      assert.deepEqual(fleet.filter(t=>t.uid==='own').map(t=>[t.stock,t.parked]),[['valmet',true]])
+      assert.ok(g.board())
+      g.advance(1/60)
+      assert.deepEqual(fleet.filter(t=>t.uid==='own').map(t=>[t.stock,t.parked]),[['valmet',undefined]])
+    })
+  }
   const services=routes['11-0']?[...keys,'11-0','11-1']:keys
   for(const key of ['4-0','4-1','5-0','5-1']){
     if(!supportsX54(key,routes))continue

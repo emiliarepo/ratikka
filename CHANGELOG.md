@@ -1,5 +1,9 @@
 # RATIKKA changelog
 
+## 1.8.1 · 2026-12-15
+
+- Trams and road traffic share tight turns and crossings more smoothly. Line 9 remains in Beta while some road queues can still get stuck.
+
 ## 1.8.0 · 2026-12-15
 
 - Pick M1 or M2 alongside the trams on the map. The Metro Beta now runs between Koivusaari and Kulosaari, with ten stations including Lauttasaari.

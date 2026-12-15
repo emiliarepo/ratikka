@@ -407,10 +407,14 @@ export class Session{
   }
   private advanceRoads(dt:number){
     if(!this.roads)return
-    const trams:(Car & {flip?:boolean;doors?:number})[]=this.traffic.filter(t=>t.uid!==this.controlled&&t.uid!==this.displaced)
+    const trams:(Car & {flip?:boolean;doors?:number})[]=[]
+    for(const t of this.traffic){
+      if(t.uid===this.controlled||t.uid===this.displaced)continue
+      trams.push(t.stock?t:{key:t.key,uid:t.uid,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,stock:'x54'})
+    }
     if(!this.walking){
       const {s,speed,flip}=this.train
-      trams.push({key:this.key,uid:this.controlled??'own',s,speed,flip,doors:this.train.doors})
+      trams.push({key:this.key,uid:this.controlled??'own',s,speed,flip,doors:this.train.doors,stock:this.stock})
     }
     this.roads.advance(dt,trams,this.pose)
   }
@@ -455,26 +459,31 @@ export class Session{
     return Object.assign(state,{flip:run.flip??false,
       traction:clamp(state.acceleration/1.1,0,1),brake:clamp(-state.acceleration/1.1,0,1)})
   }
-  refresh(){
-    const own=this.mode==='drive'?{key:this.key,s:this.train.s,speed:this.train.speed}:
-      this.parked?{key:this.parked.key,s:this.parked.cab.s}:null
-    const traffic=this.separation.at(this.clock,own,this.displaced,this.roads?.room)
+  private scheduledVehicle(t:TrafficEntry):{stock:Stock,number:number}|undefined{
     // Keep the selected car's paint and number while its driver or rider
     // walks on the platform. Other duties keep their own model and identity.
     const assignment=this.assignment
+    const line=this.routes[t.key].line
+    if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&valmetLine(line)&&!t.flip)
+      return {stock:this.stock,number:this.number}
+    if(t.run.restaurant&&shortPlatforms(line)&&!t.flip)return {stock:'sparakoff',number:175}
+    if(shortPlatforms(line)){
+      const serial=numberFor(t)-638
+      if(mod(serial,5)===0&&supportsX54(t.key,this.routes))
+        return {stock:'x54',number:638+mod(Math.floor(serial/5),10)}
+      if(mod(serial,3)!==0)return {stock:'x34',number:403+mod(serial,70)}
+      return {stock:'valmet',number:71+mod(Math.floor(serial/3),42)}
+    }
+  }
+  private stockFor=(t:TrafficEntry)=>this.scheduledVehicle(t)?.stock??'x54'
+  refresh(){
+    this.separation.stockFor=this.stockFor
+    const own=this.mode==='drive'?{key:this.key,s:this.train.s,speed:this.train.speed}:
+      this.parked?{key:this.parked.key,s:this.parked.cab.s}:null
+    const traffic=this.separation.at(this.clock,own,this.displaced,this.roads?.room)
     this.traffic=traffic.map(t=>{
-      const line=this.routes[t.key].line
-      if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&valmetLine(line)&&!t.flip)
-        return {...t,stock:this.stock,number:this.number}
-      if(t.run.restaurant&&shortPlatforms(line)&&!t.flip)return {...t,stock:'sparakoff',number:175}
-      if(shortPlatforms(line)){
-        const serial=numberFor(t)-638
-        if(mod(serial,5)===0&&supportsX54(t.key,this.routes))
-          return {...t,stock:'x54',number:638+mod(Math.floor(serial/5),10)}
-        if(mod(serial,3)!==0)return {...t,stock:'x34',number:403+mod(serial,70)}
-        return {...t,stock:'valmet',number:71+mod(Math.floor(serial/3),42)}
-      }
-      return t
+      const vehicle=this.scheduledVehicle(t)
+      return vehicle?{...t,stock:vehicle.stock,number:vehicle.number}:t
     })
     if(this.parked){
       const p=this.parked
@@ -656,7 +665,7 @@ export class Session{
         this.clock+=step
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
-          drive(this.train,step,input,this.traffic,this.separation.project,this.roads?.room)
+          drive(this.train,step,input,this.traffic,this.separation.project,this.roads?.room,this.stock)
         }else{
           this.stride(step,input)
           this.parked?.cab.step(step)
