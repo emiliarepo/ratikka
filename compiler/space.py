@@ -77,6 +77,10 @@ class Space:
         self.cars = defaultdict(list)
         self.trackbeds = self.make_beds()
         self.ground = paint(street_entries(city), GRID, VERTICES)
+        canopy_entries = [(f.g, int(round(f.get('canopy_m'))))
+                          for f in sorted(city.surfaces, key=lambda f: f.get('priority'))
+                          if f.get('source') == 'hsy' and (f.get('canopy_m') or 0) > 0]
+        self.canopy = burned(canopy_entries, GRID, VERTICES) if canopy_entries else None
         from .secondary import sauna_base
         columns=[q for key in ('vallila_blocks','kansi_blocks','pasila_blocks','rata_blocks','niemi_blocks','junatie_blocks','metrosilta_blocks')
                  for q in getattr(city,key,())]
@@ -228,7 +232,12 @@ class Space:
                 plant = kind
                 if kind=='wood':
                     plant = 'pine' if land[idx[j]]==ROCK else str(species[j])
-                    scale = (12.8 if plant!='spruce' else 15.8)*size[j]
+                    canopy_m = int(self.canopy[zz[idx[j]], xx[idx[j]]]) if self.canopy is not None else 0
+                    if canopy_m > 0:
+                        base_h = canopy_m * (.94 if plant == 'birch' else 1.0)
+                    else:
+                        base_h = 12.8 if plant!='spruce' else 15.8
+                    scale = base_h * size[j]
                 else:
                     scale = {'grass':.41,'flower':.58,'bush':1.26}[kind]*size[j]
                 tile_plants.append([round(x,2),round(float(h[j]),2),round(z,2),round(scale,2),plant,int(seed[j])])

@@ -19,6 +19,7 @@ HSY_LANDCOVER_LAYERS = (
     'asuminen_ja_maankaytto:maanpeite_puusto_2_10m_2024',
     'asuminen_ja_maankaytto:maanpeite_matala_kasvillisuus_2024',
     'asuminen_ja_maankaytto:maanpeite_muu_avoin_matala_kasvillisuus_2024',
+    'asuminen_ja_maankaytto:maanpeite_pelto_2024',
     'asuminen_ja_maankaytto:maanpeite_avokallio_2024',
     'asuminen_ja_maankaytto:maanpeite_paljas_maa_2024',
     'asuminen_ja_maankaytto:maanpeite_paallystetty_tie_2024',
@@ -153,3 +154,32 @@ def fetch_hsy_layer(layer, bounds, out_dir=ROOT / 'landcover', max_features=5000
     normalized['metadata']['downloaded'] = datetime.now(timezone.utc).isoformat()
     normalized['metadata']['raw_sha256'] = sha256(raw).hexdigest()
     return write_normalized(Path(out_dir) / f'{short_layer}.geojson', normalized)
+
+
+def fetch_hri_bundle(bounds, out_dir=ROOT / 'landcover', layers=HSY_LANDCOVER_LAYERS, max_features=5000):
+    """Fetch all HSY 2024 land-cover layers for an EPSG:3879 bbox and write manifest.json."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    records = [fetch_hsy_layer(layer, bounds, out_dir=out_dir, max_features=max_features) for layer in layers]
+    manifest = dict(
+        metadata=dict(METADATA['hsy_landcover']),
+        bounds=list(bounds),
+        generated=datetime.now(timezone.utc).isoformat(),
+        files=records,
+    )
+    raw = json.dumps(manifest, ensure_ascii=False, indent=2).encode()
+    (out_dir / 'manifest.json').write_bytes(raw)
+    return manifest
+
+
+if __name__ == '__main__':
+    import argparse
+
+    parser = argparse.ArgumentParser(description='Fetch HSY 2024 land-cover layers via HRI WFS (EPSG:3879).')
+    parser.add_argument('--bbox', nargs=4, type=float, metavar=('MIN_E', 'MIN_N', 'MAX_E', 'MAX_N'),
+                        default=(25488000.0, 6669000.0, 25506000.0, 6681000.0))
+    parser.add_argument('--out', type=Path, default=ROOT / 'landcover')
+    parser.add_argument('--max-features', type=int, default=5000)
+    args = parser.parse_args()
+    bundle = fetch_hri_bundle(tuple(args.bbox), out_dir=args.out, max_features=args.max_features)
+    print(f"Fetched {len(bundle['files'])} HSY land-cover layers into {args.out}")
