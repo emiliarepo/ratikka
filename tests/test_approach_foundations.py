@@ -68,6 +68,18 @@ def test_approach_does_not_override_other_uses_on_the_downhill_wall():
             assert segment.distance(nearby.g)>.65
 
 
+def test_closed_parking_way_can_surround_a_whole_edge_or_the_building():
+    # osm() retains closed ways as line strings. Even the nearest ring
+    # segment can be metres away from the foundation inside its area.
+    for outline,expected in [(sh.box(2,10,16,15),0),(sh.box(0,0,20,20),0),
+                             (sh.box(2,13,16,15),6)]:
+        city,f,b,o = approach([(9,1),(9,4)])
+        ring = sh.LineString(outline.exterior)
+        way = Feature('w1',sh.transform(ring,lambda p:p+[X0,Z0]),{'amenity':'parking'})
+        city.ways = Layer([*city.ways,way])
+        assert fit(city,f,b,o)==expected
+
+
 def test_recessed_door_in_registry_only_keeps_the_whole_approach_clear():
     city,f,b,o = approach([(9,0),(9,6.3)])
     f.g = f.g.difference(sh.box(X0+8,Z0+3,X0+10,Z0+6.3))

@@ -162,6 +162,29 @@ def protected(city, shape, footprint=None, *, separate_doors=False, approaches=N
     return False
 
 
+def protected_edges(city, lines, clearance=.65):
+    """Keep approaches out of parking interiors and clear of independent edges."""
+    x0,z0,x1,z1 = sh.total_bounds(lines)
+    window = sh.box(x0-clearance,z0-clearance,x1+clearance,z1+clearance)
+    blocked = np.zeros(len(lines),dtype=bool)
+    for layer in (city.nodes,city.ways):
+        # A closed parking way can contain the entire slab. Query
+        # bounding boxes before evaluating its area, not just its rim.
+        for i in layer.index.query(window):
+            feature = layer.features[i]
+            parking = feature.get('parking') or feature.get('amenity') in (
+                'parking','parking_entrance','parking_space')
+            if not parking and feature.get('barrier')!='retaining_wall':
+                continue
+            geometry = feature.g
+            if parking and feature.get('area')!='no' and geometry.is_ring:
+                area = sh.Polygon(geometry)
+                if area.is_valid:
+                    geometry = area
+            blocked |= sh.dwithin(lines,geometry,clearance)
+    return blocked
+
+
 def panels(edges, base, depth):
     # The upper two vertices coincide with the surveyed wall. Eight cm
     # below the lowest rendered crossing leaves a buried construction joint.
@@ -376,12 +399,7 @@ def fit(city, f, b, origin):
         take &= sh.distance(lines,sh.union_all(list(approaches.values()))) > 1.9
         # A door path only explains its own recess. The downhill side
         # may bound a parking level or follow an independent bank.
-        access = [f.g for layer in (city.nodes,city.ways)
-                  for f in layer.near(footprint,.65)
-                  if f.get('barrier')=='retaining_wall' or f.get('parking')
-                  or f.get('amenity') in ('parking','parking_entrance','parking_space')]
-        if access:
-            take &= sh.distance(lines,sh.union_all(access)) > .65
+        take &= ~protected_edges(city,lines)
     if not take.any():
         return 0
     faces = panels(edges[take],base,depth[take])
