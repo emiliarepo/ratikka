@@ -305,6 +305,11 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
                   return Math.hypot(j.person.x-x,j.person.y-y,j.person.z-z)<.1
                 }""")
             snap(f'link-{i}-platform')
+            if p['station']=='1000106':
+                exits = page.locator('#metro-actions [data-exit]')
+                assert exits.count() == 5
+                assert page.locator('#metro-actions [data-do=wait]').is_visible()
+                assert all(exits.nth(n).bounding_box()['height'] >= 40 for n in range(5))
             if i == 0:
                 check_street_save()
             else:

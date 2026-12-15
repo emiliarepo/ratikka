@@ -338,3 +338,9 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 - The local seven-station build adds [Sörnäinen](metro-east.md), [Kalasatama](metro-daylight.md) and [two detailed Hämeentie façades](hameentie.md). The M300 leaves the tunnel, crosses the viaduct and opens its right-hand doors at REDI. The station has a separate platform for the return train. The scenery beyond the platforms uses the same streamed tiles as the street. Active street traffic stays with the suspended street journey.
 - All 3,838 dated trips loaded. The local service audit passed 264 passenger journeys and 296 driving cases. [Client tests](metro-client-replay.md) covered 17 entrances, transfers, the return camera and seven announcement pairs. The [view checks](metro.md#reproduce-the-checks) compared 232 stop and travel views plus 730 moving views through the tunnel mouths. These are local results. No physical phone timing was taken.
+
+### Entrance and wall checks • 15 December 2026
+
+- #251 reached main. The [foundation replay](approach-foundations.md) added 179 panels on 111 buildings in 89 cells. The nearest parking area or retaining wall remained 97 cm away. Testing the whole interior of a closed parking way left the packed replay unchanged. A full rebuild is separate from the public 1.6.0 package.
+- The [crossing audit](crossing-paths.md) checked 17,432 connected approaches. Municipal cover supported a non-paved surface at 240 of 241 gap midpoints. The 227 leads are for investigation. The importer leaves the surveyed cover in place.
+- #252 reached main. The release rehearsal caught clipped controls on all five Sörnäinen links on a 390 px screen. Grouping the exits separately from the train action kept the full 17-link replay within bounds at 320 × 568.

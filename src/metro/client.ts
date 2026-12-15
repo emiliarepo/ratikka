@@ -173,7 +173,7 @@ export class MetroClient {
     this.hud.innerHTML='<div class="metro-here"><strong id="metro-chip">M</strong><span><small id="metro-route"></small><b id="metro-station"></b></span></div>'+
       '<div class="metro-tools"><time id="metro-clock"></time>'+button('camera','Change view (C)','lens')+
       button('map','Line diagram (M)','map')+button('pause','Pause (Esc)','pause')+'</div>'+
-      '<div class="metro-actions" id="metro-actions"></div><div id="metro-hint"></div>'
+      '<div class="metro-prompts"><div id="metro-hint"></div><div class="metro-actions" id="metro-actions"></div></div>'
     this.buttons=''
     a.hud.refresh()
     get('hud').hidden=true
@@ -348,11 +348,12 @@ export class MetroClient {
       else if(j.exitDistance()<=3){
         const near=j.nearestExit()
         const entries=j.station.entrances.filter(e=>near&&Math.hypot(e.landing[0]-near.landing[0],e.landing[2]-near.landing[2])<.1)
-        buttons=entries.map(e=>{
+        const exits=entries.map(e=>{
           const label=entries.some(q=>q!==e&&q.label===e.label)
             ?e.label+(e.z===Math.min(...entries.map(q=>q.z))?' north':' south'):e.label
           return '<button data-do="metro-exit" data-exit="'+e.id+'">Exit '+safe(label)+(e===near&&!touch?'<kbd>E</kbd>':'')+'</button>'
         }).join('')
+        buttons='<div class="metro-exits" role="group" aria-label="Street exits">'+exits+'</div>'
       }
       if(next){
         buttons+=btn('wait',station.platforms&&!j.next(dir)?'Change platforms':'Wait for train','T')

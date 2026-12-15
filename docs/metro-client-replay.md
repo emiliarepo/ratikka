@@ -10,8 +10,8 @@ for hz in 15 60
 do
   nice -n 10 .venv/bin/python qa/metro_client.py --hz "$hz" --out ".local/captures/metro-$hz" desktop phone short
 done
-nice -n 10 .venv/bin/python qa/metro_client.py --links desktop
-nice -n 10 .venv/bin/python qa/metro_client.py --webkit --hz 60 phone
+nice -n 10 .venv/bin/python qa/metro_client.py --links desktop phone short landscape
+nice -n 10 .venv/bin/python qa/metro_client.py --webkit --links --hz 60 phone
 nice -n 10 .venv/bin/python qa/metro_speech.py
 ```
 
@@ -40,3 +40,8 @@ On `2671f5d`, the 390 × 844 phone view faced a bench and station sign after
 stepping off. After T it looked through the exterior windows while the Board
 train button was active. Compare `17-east-deck.png` and `18-west-deck.png`
 at the default zoom. On `656dca2` the platform view faces the open doorway.
+
+
+## Five exits on a phone
+
+Test the complete list of entrances on narrow screens. The shorter trip through REDI misses the shared landing at Sörnäinen. On a 390 px WebKit viewport the walk from Kurvi placed Exit A 35 px off the left edge and the wait button 35 px off the right edge. The exit buttons now form one group. When the group and the train action cannot fit side by side, the action wraps below it and the departure time moves up with the controls. At 320 × 568 all five exits fit on one row with 44 px tap targets.
