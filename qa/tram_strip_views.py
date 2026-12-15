@@ -18,11 +18,12 @@ SHOTS = {
     'brook-east': ('13-1', 2120, 'cab'),
 }
 
+GARDEN = TAKE.replace('p.y+1.65', "p.y+(name==='bird'?95:1.65)").replace(
+    'q.y+.75-p.y', "q.y+.75-p.y-(name==='bird'?95:0)")
+
 
 def capture():
     assert (ROOT/'.local/tram-strip/3_-19.rc').exists(), 'Run python -m qa.tram_strip first'
-    take = TAKE.replace('p.y+1.65', "p.y+(name==='bird'?95:1.65)").replace(
-        'q.y+.75-p.y', "q.y+.75-p.y-(name==='bird'?95:0)")
     with serve(ROOT/'web') as url, chromium() as client:
         for phase in ('before','after'):
             out = OUT/'tram-strip'/phase
@@ -48,7 +49,7 @@ def capture():
             assert page.evaluate('window.__ratikkaSmoke').startswith('PASS')
             for name,shot in SHOTS.items():
                 for hz in (15,60):
-                    data = page.evaluate(take,[name,*shot,hz])
+                    data = page.evaluate(GARDEN,[name,*shot,hz])
                     (out/f'{name}-{hz}.png').write_bytes(base64.b64decode(data.pop('pixels')))
                     print(phase,name,data,flush=True)
             page.close()
