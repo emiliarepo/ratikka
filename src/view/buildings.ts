@@ -635,4 +635,4 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
 
 type HorizonInput=Parameters<typeof distantCity>
 export const makeHorizon=(data:HorizonInput[0],weather:HorizonInput[1],flora:HorizonInput[2],
-  stream=false,builtSites:ReadonlySet<string>=unrestricted):ReturnType<typeof distantCity>=>distantCity(data,weather,flora,swatch,metal,stream,builtSites,layout)
+  stream=false,builtSites:ReadonlySet<string>=unrestricted,compact=stream):ReturnType<typeof distantCity>=>distantCity(data,weather,flora,swatch,metal,stream,builtSites,layout,compact)

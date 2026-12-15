@@ -14,7 +14,8 @@ const fixture={
 }
 
 test('only the paired Opastinsilta walks replace generic railings',()=>{
-  const {root}=otherBridges({crossings:[fixture,{...fixture,way:'other'}]})
+  const {root,update}=otherBridges({crossings:[fixture,{...fixture,way:'other'}]})
+  update({x:0,z:0})
   assert.ok(root.getObjectByName('railings other'))
   assert.ok(!root.getObjectByName('railings '+way))
   const glass=root.getObjectByName('Opastinsilta glass')
@@ -35,7 +36,8 @@ test('packed trusses clear the tower, walkway centres and tram envelope',{skip:!
   assert.ok(record(data)&&list(data.crossings))
   const deck=data.crossings.find(d=>record(d)&&d.way===way)
   assert.ok(deck)
-  const {root}=otherBridges({crossings:[deck]})
+  const {root,update}=otherBridges({crossings:[deck]})
+  update({x:-700,z:-3133})
   for(const name of ['steel','glass']){
     const mesh=root.getObjectByName('Opastinsilta '+name)
     assert.ok(mesh instanceof Mesh)
