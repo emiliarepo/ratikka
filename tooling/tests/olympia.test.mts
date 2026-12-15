@@ -102,6 +102,7 @@ test('Olympia upper court stops walkers at the vestibule, canopy columns and pla
     assert.ok(!p.blocked)
     assert.ok(!g.move(p,x-p.x,z-p.z),'walked through '+[u,v])
     assert.ok(g.surface(x,z).blocked)
+    if(v>3)assert.equal(g.southBlocks?.(x,z,2,true),false,'upper fixtures must not close the quay below')
   }
 })
 
@@ -109,6 +110,7 @@ test('2/3 clearance on both sides, canopy headroom and mapped approaches',{skip:
   const data:unknown=JSON.parse(readFileSync(source,'utf8'))
   assert.ok(record(data) && record(data.routes) && record(data.walks))
   const g=ground(data.crossings)
+  const fitted=createSouth(new Group(),g,1,false)
   const model=createOlympia()
   model.group.updateMatrixWorld()
   const ray=new Raycaster(new Vector3(),new Vector3(0,1,0))
@@ -164,6 +166,7 @@ test('2/3 clearance on both sides, canopy headroom and mapped approaches',{skip:
   assert.ok(checks>8000&&walk>1900&&Number.isFinite(lowest))
   console.log({checks,walk,lowest,minDistance})
   model.dispose()
+  fitted.dispose()
 })
 
 function geometry(input:unknown){

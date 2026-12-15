@@ -1,13 +1,14 @@
 # Olympiaterminaali at the 2/3 handoff
 
-14 December 2026. Local landmark and WebGL fixture only. The owner wants the new lines to open onto recognisable Helsinki buildings. For this handoff check the low golden terminal, curved covered approach, bilingual lettering and sloping roofs from H0434 and H0435, on approach in both directions and from the doors, by day and night. Preserve street access and headroom. The fixture passes the numerical checks below. Southern city integration and an in-game ride are still pending.
+The low golden terminal, curved covered approach and bilingual lettering face H0434 and H0435. The forecourt is elevated. A pedestrian on the lower quay can pass beneath the canopy.
 
 ## Integration
 
-- Build [the TypeScript entry point](../src/landmarks/olympia/index.ts) with the normal client. Import `createOlympia` and `replacedIds` from `../landmarks/olympia/index.js` in the built client. Spread `replacedIds` into the shared landmark replacements set for the tile and horizon passes. Register **only b740267**. Keep the compiler's wall rings. Leave Satamatalo b740364 and the separate boarding corridors b831814 and b830995 alone. No bridge or road suppression.
-- Construct once in CityView with `this.olympia = this.ground.olympia = createOlympia(quality, this.ground)`. Attach `this.olympia.group` to the landmarks layer. Call `this.olympia.update(ctx, camera, this.quality)` each frame. It handles its own range, packed mobile attributes, night mix and apron. Call `this.olympia.dispose()` at teardown. Use the same feature gate for rendering and replacement if supporting previous narrow city builds.
-- In Ground, declare `olympia?: Barrier` and include `this.olympia?.blocks(x,z,deck.y)` and `this.olympia?.blocks(x,z,p.y)` alongside REDI on the two surface paths. Column and planter tests include the walker radius. Nothing closes the lower service passage beneath the upper forecourt. The measured vestibule is closed, including the last part of OSM way 327321397.
-- The apron samples Ground once when loaded within 36 m. Its triangle diagonal matches the 1 m terrain. It paints joints, pink granite inlay, entrance mat, drain and light on the existing surface without a new walking level. Omit the Ground argument for geometry-only tests. Keep the terrain at full resolution near the doors. The shader and signage need the game's normal Three.js WebGL 2 and a canvas for the single typeset atlas. No image downloads or point lights.
+[The southern landmark group](../src/landmarks/south.ts) registers the terminal and replaces only b740267 in the renderer. The compiler retains wall rings, Satamatalo b740364 and the separate boarding corridors b831814 and b830995. When the drawing leaves the active view, the obstacle checks continue to work.
+
+The upper court on deck w327321393 used to bypass southern landmarks. A walker could enter the vestibule and walk through a column or planter. Ground now checks the terminal at the selected level on both ordinary and elevated surfaces. The West Terminal already provides height limits and uses the same check. Eira Hospital's ground-only footprint stays out of the deck check. The terminal checks include the walker radius.
+
+The apron samples Ground once when loaded within 36 m. Its triangle diagonal matches the 1 m terrain. It paints joints, pink granite inlay, entrance mat, drain and light on the existing surface without a new walking level. Omit the Ground argument for geometry-only tests. Keep the terrain at full resolution near the doors. The shader and signage need the game's normal Three.js WebGL 2 and a canvas for the single typeset atlas. No image downloads or point lights.
 
 ## Measurements and evidence
 
@@ -30,7 +31,8 @@ Use the usual prepared web client, Python environment, etelä and rail caches, a
 npm run build
 npm run typecheck
 .venv/bin/python -B qa/harbour_fixtures.py
-node --test tests/olympia.test.mjs tests/mesh.test.mjs tests/redi.test.mjs
+node --test tests/{olympia,vanhahalli,mesh,redi,lansi,eira}.test.mjs
+.venv/bin/python -B qa/harbour_court.py
 ```
 
 [The generator](../qa/harbour_fixtures.py) reads the current `web/city/paths.rc` and the [southern OSM cache](etela.md) at `.local/sources/etela/osm/features.jsonl`. Regenerate after each city build. Both harbour fixtures stay under ignored `.local/captures/`. The Olympia test skips without `olympia/sample.json`. It loads tiles 3_4 and 3_5 directly and samples the upper court through Ground. The terrain beneath the court belongs to the lower quay.
@@ -46,6 +48,10 @@ Renderer counters below are the difference with the landmark hidden in the same 
 | Beyond 345 m | 1 / 471 | 1 / 471 |
 
 The isolated model has 2,399 main triangles, 3,034 trim triangles, 30 lettering triangles, 1,152 optional apron triangles and an alternative 471-triangle skyline. Trim drops at 78 m on phone and 184 m otherwise. The 1024 × 256 RGBA canvas uses about 1.33 MiB with mipmaps. Vertex and index arrays including both distances, signs and paving total 504,255 bytes high and 373,779 bytes packed. No runtime photographic textures.
+
+## Walking the forecourt
+
+The recovered fixtures tested 45,762 rail positions and 2,074 outdoor points. Minimum walking headroom was 2.877 m. The [in-game check](../qa/harbour_court.py) faces the entrance at local (40, 2.4), the column at (−36, 6.96) and the planter at (52, 4.19). It starts a metre in front of each, tries to walk through it and checks a clear half-metre sidestep. All 12 views and movement checks passed on Light and High at 15 and 60 Hz. In the planter view the low rectangular hedge looks repetitive, and the camera can see a flat edge behind the paving.
 
 ## Remaining checks
 
