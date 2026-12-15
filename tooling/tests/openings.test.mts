@@ -44,10 +44,10 @@ const block={id:'stepped',base:0,top:12,floors:3,kind:'office',seed:25,mesh:true
 function shell(parts:Triangle[],depth=0){
   return parts.flatMap(tri=>tri.flatMap(([x,y])=>[x*100,y*100,depth]))
 }
-function build(parts:number[],x=-96){
+function build(parts:number[],x=-96,kind=block.kind){
   const kit=buildingKit({})
   const tri=new Int16Array(parts)
-  const mesh=kit.build({x,z:-96,buildings:[{...block,tri}]},new Set())
+  const mesh=kit.build({x,z:-96,buildings:[{...block,kind,tri}]},new Set())
   assert.ok(mesh)
   const data=openingData(mesh.geometry)
   assert.ok(data)
@@ -60,6 +60,31 @@ function build(parts:number[],x=-96){
   kit.plaster.dispose()
   return {cells,f,h}
 }
+
+test('a lower eave keeps a complete upper pane without glazing a courtyard gap or moving the threshold',()=>{
+  const datum=shell(rect(0,0,15,12),100)
+  const wall=[...rect(0,0,11,8),...rect(0,8,2.75,11),...rect(5.5,8,11,11)]
+  const actual=build([...shell(wall),...datum]).cells(0)
+  const normal=build([...shell(rect(0,0,11,12)),...datum]).cells(0)
+  assert.deepEqual(actual.slice(0,8),normal.slice(0,8))
+  assert.ok(actual[8]>0&&actual[10]/255<.75)
+  assert.equal(actual[20],0)
+  assert.deepEqual(actual.slice(24,28),normal.slice(24,28))
+  const shifted=shell(wall).concat(datum).map((v,i)=>i%3===0?v-19200:v)
+  assert.deepEqual(build(shifted,96).cells(0),actual)
+})
+
+test('a rake clips a balcony recess before it clips the glass',()=>{
+  const datum=shell(rect(0,0,15,12),100)
+  const facade=(height:number)=>build([...shell([
+    [[0,0],[11,0],[11,12]],[[0,0],[11,12],[0,height]]]),...datum],-96,'apartment').cells(0)
+  const plain=facade(12),rake=facade(10.9)
+  // Seed 25 puts the first balcony in column two.
+  assert.ok(plain[32])
+  assert.deepEqual(rake.slice(32,35),plain.slice(32,35))
+  assert.notEqual(rake[35],plain[35])
+  assert.deepEqual(rake.slice(28,32),plain.slice(28,32))
+})
 
 test('a party-wall cut blanks one opening without renumbering later bays',()=>{
   const wall=rect(0,0,11,12)
