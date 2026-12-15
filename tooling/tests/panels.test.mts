@@ -48,10 +48,10 @@ test('overlapping, touching and reversed panels keep the painted union and an op
   }
 })
 
-test('retain distinct planes, sloped quads and special materials',()=>{
+test('retain distinct planes, twisted quads and special materials',()=>{
   const b=new Batch()
   for(const z of [1,1+2**-23])b.quad([0,0,z],[1,0,z],[1,1,z],[0,1,z],0)
-  for(let i=0;i<2;i++)b.quad([0,0,1],[1,0,1],[1,1,2],[0,1,2],0)
+  for(let i=0;i<2;i++)b.quad([0,0,1],[1,0,1],[1,1,2],[0,1,1],0)
   assert.equal(b.mesh(paint(),'untouched')?.geometry.index?.count,24)
   const custom=paint()
   custom.onBeforeCompile=()=>{}
@@ -66,10 +66,10 @@ test('retain distinct planes, sloped quads and special materials',()=>{
 })
 
 test('independently moving parts retain their own faces, livery and transparent finishes keep their layers',()=>{
-  for(const kind of ['livery','pitch','glass']){
+  for(const kind of ['livery','glass']){
     const root=new T.Group(),b=batch(root,{paint:paint({transparent:kind==='glass'})})
     b.livery(kind==='livery')
-    for(let i=0;i<2;i++)b.box(i,0,1,0,2,2,2,'paint',kind==='pitch'?.5:0)
+    for(let i=0;i<2;i++)b.box(i,0,1,0,2,2,2,'paint',.5)
     b.finish()
     assert.equal(geometry(root.children[0]).index?.count,72)
   }
@@ -162,5 +162,40 @@ test('crossbeams, pillars and plinths share one skin even on a rotated and taper
       assert.deepEqual(hits,[colour],axis+' / '+x+' / '+y)
     }
     dispose()
+  }
+})
+
+test('reversed diagonal walls share only their exact intersection',()=>{
+  const walls=new Batch()
+  walls.quad([0,0,1],[4,0,3],[4,3,3],[0,3,1],0xff0000)
+  walls.quad([3,2,2.5],[3,1,2.5],[1,1,1.5],[1,2,1.5],0x00ff00)
+  const dz=2**-22
+  walls.quad([0,0,1+dz],[4,0,3+dz],[4,3,3+dz],[0,3,1+dz],0x0000ff)
+  const g=geometry(walls.mesh(paint(),'walls')!)
+  for(const [x,y,ink] of [[.33,1.1,0xff0000],[2.13,1.35,0x00ff00],[1.27,2.16,0xff0000]]){
+    assert.deepEqual(owners(g,x,y,1+x/2),[[ink,undefined]])
+    assert.deepEqual(owners(g,x,y,1+x/2+dz),[[0x0000ff,undefined]])
+  }
+})
+
+test('pitched paint keeps the original shade and surface on the exposed span',()=>{
+  const root=new T.Group(),b=batch(root,{paint:paint()})
+  b.surface(5)
+  b.box(0xffffff,0,.5,0,4,1,1,'paint',.37)
+  b.surface(2)
+  b.box(0xff0000,1,.5,0,4,1,1,'paint',.37)
+  b.finish()
+  const g=geometry(root.children[0]),{position:p,normal,color,surfaceId}=g.attributes
+  const ray=new T.Raycaster()
+  for(const [x,id] of [[-1.6,5],[.23,2]]){
+    ray.set(new T.Vector3(x,3,.1),new T.Vector3(0,-1,0))
+    const hits=ray.intersectObject(root)
+    assert.deepEqual(hits.map(hit=>surfaceId.getX(hit.face!.a)),[id,id])
+    assert.ok(normal.getY(hits[0].face!.a)>.9)
+    assert.ok(normal.getY(hits[1].face!.a)<-.9)
+  }
+  for(let i=0;i<p.count;i++){
+    if(surfaceId.getX(i)!==5)continue
+    assert.ok(Math.abs(color.getX(i)-Math.min(1,.46+Math.max(0,p.getY(i)-.12)*.97))<1e-6)
   }
 })
