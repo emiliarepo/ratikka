@@ -38,9 +38,11 @@ with serve(ROOT / "web") as url, chromium() as browser:
                 const sign=stage.scene.getObjectByName(p.entrance)
                 if(!sign && p.entrance!=='n4435014124')throw Error('Missing sign '+p.entrance)
                 const normal=sign ? -sign.rotation.y : .05
+                // Stay in front of the Kurvi B tree canopy.
+                const range=p.entrance==='n12045265841'?5:8
                 const {x,z}=sign?.position??p
                 stage.game.start({mode:'walk',key:'12-0',time:43200,point:{
-                    x:x+Math.sin(normal)*8,z:z-Math.cos(normal)*8,bearing:normal+Math.PI,pitch:.2}})
+                    x:x+Math.sin(normal)*range,z:z-Math.cos(normal)*range,bearing:normal+Math.PI,pitch:.2}})
                 stage.lens.reset()
                 stage.frame(0,{})
                 return p.entrance

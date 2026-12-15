@@ -58,16 +58,22 @@ export function finishes(){
 
 export function signs(station:Station,line:readonly Station[]){
   const east=line[line.length-1],west=line[0]
+  const exits=station.entrances.map(e=>e.label).join(' · ')+'    Ulos'
+  const turns=station.id==='1000106'?[['←   '+exits,'Utgång'],['→   '+exits,'Utgång']]:[]
+  const left=1+station.entrances.length,right=left+1
+  const eastbound=left+turns.length
+  const westbound=eastbound+1,diagram=eastbound+2,poster=eastbound+3,combined=eastbound+4
   const rows=[
     [station.fi,station.sv],
     ...station.entrances.map(e=>['↑   '+e.label+'    Ulos','Utgång']),
+    ...turns,
     ['Itään  ·  '+east.fi,east.sv],['Länteen  ·  '+west.fi,west.sv],['',''],['',''],
-    ['↑   '+station.entrances.map(e=>e.label).join(' · ')+'    Ulos','Utgång']
+    ['↑   '+exits,'Utgång']
   ]
   const map=paint(1024,rows.length*160,c=>{
     rows.forEach(([fi,sv],i)=>{
       const y=(rows.length-i-1)*160
-      if(i===5){
+      if(i===diagram){
         c.fillStyle='#eee9dc'
         c.fillRect(0,y,1024,160)
         c.fillStyle='#242627'
@@ -90,7 +96,7 @@ export function signs(station:Station,line:readonly Station[]){
         c.textAlign='start'
         return
       }
-      if(i===6){
+      if(i===poster){
         c.fillStyle='#adc9ca'
         c.fillRect(0,y,1024,160)
         c.fillStyle='#fff0c2'
@@ -108,7 +114,7 @@ export function signs(station:Station,line:readonly Station[]){
         for(let j=0;j<36;j++)c.fillRect((j*193)%1024,y+119+(j*13)%37,47,2)
         return
       }
-      c.fillStyle=i===0?'#d43821':i<3||i===7?'#124b41':'#18232b'
+      c.fillStyle=i===0?'#d43821':i<eastbound||i===combined?'#124b41':'#18232b'
       c.fillRect(0,y,1024,160)
       c.textBaseline='middle'
       c.fillStyle='#f8f7ed'
@@ -119,5 +125,5 @@ export function signs(station:Station,line:readonly Station[]){
       c.fillText(sv,610,y+85,386)
     })
   })
-  return {map,rows:rows.length}
+  return {map,rows:rows.length,left,right,eastbound,westbound,diagram,poster,combined}
 }

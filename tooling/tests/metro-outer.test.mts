@@ -25,6 +25,10 @@ test('each hall displays the loaded line in order and both endpoints',packed,t=>
     for(const station of line){
       labels.length=0
       signs(station,line).map.dispose()
+      for(const e of station.entrances)assert.ok(labels.includes('↑   '+e.label+'    Ulos'))
+      if(station.id==='1000106'){
+        for(const arrow of ['↑','←','→'])assert.ok(labels.includes(arrow+'   A · B · C · D · E    Ulos'))
+      }
       assert.deepEqual(labels.slice(labels.indexOf('Metro')+1,-2),line.map(s=>s.fi))
       assert.ok(labels.includes('Itään  ·  '+line.at(-1)!.fi))
       assert.ok(labels.includes('Länteen  ·  '+line[0].fi))
@@ -64,6 +68,14 @@ test('both M300 door edges and centre open onto clear platform with reachable la
           for(const o of obstacles)assert.ok(Math.hypot(x-o.x,z-o.z)>o.radius+.4,station.fi)
         }
         for(const {landing:[x,,z]} of station.entrances)walkable(x,z)
+        if(station.id==='1000106'){
+          const [u,,v]=frame.local(station.entrances[0].landing)
+          for(let offset=-frame.half(u)+1;offset<frame.half(u)-1;offset+=.25){
+            const [x,,z]=frame.world([u,0,offset])
+            walkable(x,z)
+          }
+          assert.ok(Math.abs(v)<frame.half(u))
+        }
         train.update(route,stop.s,1,stop.side)
         for(const i of M300_DOORS.keys()){
           const {x,y,z,tx,tz}=train.door(i,stop.side)

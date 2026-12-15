@@ -14,3 +14,26 @@ All geometry and textures are procedural. The photographs informed the design on
 After npm ci, put the five-station pack at `web/city/metro.rc`. Run `node --test tests/metro-outer.test.mjs` to check both M300 door jambs and the centre at three heights, the walking area, landing obstacles, diagrams and geometry disposal. Set METRO_FILE to repeat with a separate three-stop pack.
 
 Run `.venv/bin/python qa/metro_outer.py` for the five-stop fixture. The shared station harness tests the longitudinal train and walkway envelopes and vertical landing clearances. The bore harness renders the actual M300 on the fitted track. Both directions and both quality settings use identical end poses at 15 and 60 steps per second. Inspect the 960 × 540 captures in `.local/captures/metro-outer/`. The station train view is an unobstructed sightline and the bore seat view is from inside the carriage. The comparison covers matched frames and does not measure throughput.
+
+## Sörnäinen at Kurvi
+
+The six-stop pack adds a 120 m island, widening from 40.03 to 40.64 m at
+platform elevation −6 m. All five [street exits](metro-entrances.md) share
+one landing 116 m along the island, 6.12 m left of centre looking eastbound.
+Signs at the end of each boarding aisle point across the open apron to the
+same escalator bank. The station atlas reserves a row for each packed exit
+before laying out the direction signs, diagram and poster.
+
+The [operator's photograph](https://kaupunkiliikenne.fi/content/uploads/2021/10/Sornainen_metroasema-1013x675.jpg)
+and [station guide](https://kaupunkiliikenne.fi/liikennointi/metrolla/metroasemat/#sornainen)
+show the characteristic yellow walls, exposed dark ceiling grid and striped
+floor. The [city's refurbishment plan](https://paatokset.hel.fi/fi/asia/hel-2026-005767?paatos=eaa6c2e5-e99e-4a10-b256-7d2d147116e6)
+describes the existing platform and planned renovation. The model interprets
+the photographed station. The spacing of the yellow panels, seating,
+cross-passages and light trays is estimated. No photograph is bundled.
+
+Repeat the checks above with the six-stop pack. The door test also samples
+the walk across the landing every 25 cm. The browser fixture checks clear
+sightlines along both tracks up to 4.14 m above the platform, pedestrian
+lanes to 2.1 m and vertical clearance over each landing. The Sörnäinen
+captures matched at both rates for each quality and direction.

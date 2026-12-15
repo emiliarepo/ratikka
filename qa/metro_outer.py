@@ -1,4 +1,4 @@
-"""Headless five-station clearance and passenger views with the shared browser fixtures."""
+"""Headless outer station clearance and passenger views with the shared browser fixtures."""
 import base64
 import gzip
 import json
@@ -11,7 +11,7 @@ subprocess.run(["node_modules/.bin/tsc", "--ignoreConfig", "--strict", "--target
                 "browser-tooling/metro-stations.mts", "browser-tooling/metro-bore.mts"], check=True)
 pack = json.loads(gzip.decompress((ROOT / "web/city/metro.rc").read_bytes()))
 stations = pack["stations"]
-assert len(stations) == 5
+assert len(stations) in (3, 5, 6)
 output = OUT / "metro-outer"
 output.mkdir(parents=True, exist_ok=True)
 with serve(ROOT / "web") as url, chromium() as browser:
@@ -31,8 +31,9 @@ with serve(ROOT / "web") as url, chromium() as browser:
                 (await import('/outer-qa/browser-tooling/metro-'+fixture+'.mjs')).setup(...args)""",
                                           [fixture, args])
             for direction in pack["directions"]:
-                for index in (0, 4):
-                    stop = direction["stops"][index]
+                for index, stop in enumerate(direction["stops"]):
+                    if len(stations) > 3 and stop["station"] in ("1000102", "1000103", "1000104"):
+                        continue
                     station = next(i for i, s in enumerate(stations) if s["id"] == stop["station"])
                     side = 1 - 2 * direction["id"]
                     views = ("platform", "exit", "train") if fixture == "stations" else ("seat", "approach", "platform")
