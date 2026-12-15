@@ -1,6 +1,6 @@
 import type {Ground,Platform} from '../core/spatial.js'
 type Point=Pick<Anchor,'x'|'y'|'z'>
-export type Speaker=Point & {role:string}
+export type Speaker=Point & {role:string;visible:boolean}
 type SurfaceGround=Pick<Ground,'surface'>
 interface Scene {
   code:string;along:number;from:number;to:number;spacing:number;season?:string
@@ -135,14 +135,15 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs
         const actor=moment!==undefined?kamppiActor(anchor,moment,time):
           anchor.role==='ferry'?procession(anchor,ground,ctx.time):anchor
         if(!actor)continue
-        if(overlaps(actor,game?.walker??ctx.walker,site.show?1.03:clearance(actor.role,true))||
-          ctx.people?.some(p=>overlaps(actor,p,site.show?.88:clearance(actor.role,false))))continue
-        group.visible=true
-        draw(actor,time,ctx.time-(game?.lastBellTime??NaN),ctx.season)
+        const hidden=overlaps(actor,game?.walker??ctx.walker,site.show?1.03:clearance(actor.role,true))||
+          ctx.people?.some(p=>overlaps(actor,p,site.show?.88:clearance(actor.role,false)))
         if(actor.i===0&&Object.hasOwn(neighbourhood,actor.role)){
           const d=(actor.x-eye.x)**2+(actor.y+1.5-eye.y)**2+(actor.z-eye.z)**2
-          if(d<nearest){nearest=d;speaker=actor}
+          if(d<nearest){nearest=d;speaker={...actor,visible:!hidden}}
         }
+        if(hidden)continue
+        group.visible=true
+        draw(actor,time,ctx.time-(game?.lastBellTime??NaN),ctx.season)
       }
     }
     pool.flush()

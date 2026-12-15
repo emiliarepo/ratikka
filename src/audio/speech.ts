@@ -132,13 +132,13 @@ export function createSpeech(context: AudioContext, bus: AudioNode, onCaption: (
   function reset() { silence(); visiting = undefined; }
   return {
     sayStop(code: string) { play(code, true); },
-    visit(role: string, distance: number, inside: boolean, pan: number) {
+    visit(role: string, distance: number, inside: boolean, pan: number, visible = true) {
       if (disposed) return;
       if (role !== visiting) cancelVisit();
       if (!Number.isFinite(distance) || distance < 0 || distance >= 18 || !Number.isFinite(pan)) return cancelVisit();
       listener = {distance, inside, pan};
       if (visiting) spatial?.update(listener);
-      else if (role && distance <= 12 && !current?.stop && context.state === 'running') {
+      else if (role && visible && distance <= 12 && !current?.stop && context.state === 'running') {
         visiting = role;
         play(role, false);
       }

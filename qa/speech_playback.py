@@ -93,6 +93,19 @@ def exercise(browser, url, folder, keys, phone=False):
     page.locator('#voice-credit').wait_for()
     page.screenshot(path=out/'notice.jpg')
     page.evaluate("document.querySelector('#load').hidden=true")
+    page.get_by_role('button',name='Settings',exact=True).click()
+    page.locator('[data-tab="sound"]').click()
+    for field in ('calls','voices','captions'):
+        setting=page.locator('[data-setting="'+field+'"]')
+        assert setting.is_checked(),field
+        setting.locator('..').click()
+        assert not page.evaluate('key=>ratikka.settings[key]',field)
+        setting.locator('..').click()
+        assert page.evaluate('key=>ratikka.settings[key]',field)
+    page.locator('[data-setting="speech"]').scroll_into_view_if_needed()
+    page.screenshot(path=out/'controls.jpg')
+    page.keyboard.press('Escape')
+    page.locator('#screen').wait_for(state='hidden')
     page.evaluate(COLLECT)
     for name in keys:
         for hz in (15,60):

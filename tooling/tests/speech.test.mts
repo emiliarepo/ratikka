@@ -41,6 +41,21 @@ function setup(t: TestContext, cue = 0) {
   return {speech, calls, captions, played, gain, pan, frequency, bus, context}
 }
 
+test('a pedestrian crossing a performance cannot start or repeat a line', async t => {
+  const {speech,played} = setup(t)
+  speech.visit('nesting', 4, false, 0, false)
+  await flush()
+  assert.equal(played.length, 0)
+  speech.visit('nesting', 4, false, 0)
+  await flush()
+  assert.equal(played.length, 1)
+  played[0].onended?.()
+  speech.visit('nesting', 4, false, 0, false)
+  speech.visit('nesting', 4, false, 0)
+  await flush()
+  assert.equal(played.length, 1)
+})
+
 test('visits follow the listener, play once and rearm beyond earshot', async t => {
   const {speech, calls, captions, played, gain, pan, frequency} = setup(t)
   const visit = (distance: number) => speech.visit('nesting', distance, false, -1)

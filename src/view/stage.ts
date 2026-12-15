@@ -230,7 +230,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         const inside=game.view==='cab'||game.view==='saloon'||game.view==='aisle'
         const side=camera.matrixWorld.elements
         const pan=(dx*side[0]+dz*side[2])/Math.max(distance,.1)
-        speech.visit(speaker.role,distance,inside,pan)
+        speech.visit(speaker.role,distance,inside,pan,speaker.visible)
       }else speech.cancelVisit()
     }
     marine.update(ctx,camera.position)

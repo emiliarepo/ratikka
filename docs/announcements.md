@@ -1,10 +1,10 @@
 # Next stop announcements
 
-Local build for the 15 December 2026 request. Announce each upcoming stop in Finnish and then Swedish on every playable tram line, including both directions of 15. One fictional announcer uses the stock Supertonic 3 F2 preset in both languages. These are isolated place names, without a chime, a sentence introducing the stop or a recording of an operator. The game controls playback. This branch contains no game changes or public release.
+Local build for the 15 December 2026 request. Announce each upcoming stop in Finnish and then Swedish on every playable tram line, including both directions of 15. One fictional announcer uses the stock Supertonic 3 F2 preset in both languages. These are isolated place names, without a chime, a sentence introducing the stop or a recording of an operator. The game controls playback.
 
 **Display this before playback**
 
-> Announcements are AI-generated. Kuulutukset on tuotettu tekoälyllä. Utropen är AI-genererade.
+> Announcements and street voices are AI-generated. Kuulutukset ja kohtaamisten puhe on tuotettu tekoälyllä. Utropen och rösterna är AI-genererade.
 
 ## Names and sources
 
