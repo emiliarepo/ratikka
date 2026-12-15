@@ -1,13 +1,81 @@
-"""Recover planted OSM multipolygons omitted by the node/way export."""
+"""Recover planted OSM multipolygons and HSY land cover for unclassified ground."""
 import hashlib
+from pathlib import Path
 
 import numpy as np
 import osmium
 from pyproj import Transformer
 import shapely as sh
+from shapely.geometry import shape
 
 from .geo import BOUND, CACHE, GEODATA, Feature, Layer, area_only, read, xz
-from .layout import FLOWERS, GRASS, SHRUB, WOOD, main_surface
+from .layout import FLOWERS, GRASS, PAVE, ROCK, SHRUB, SOIL, WOOD, main_surface
+
+# HSY land-cover layers carry negative priorities strictly below surveyed surfaces
+# (>= 1) and OSM multipolygon relations (-1..0), so surveyed streets, courtyards,
+# parks and tram reservations always win.
+HSY_CLASS = {
+    'maanpeite_puusto_yli20m_2024': (WOOD, -2.0),
+    'maanpeite_puusto_15_20m_2024': (WOOD, -2.1),
+    'maanpeite_puusto_10_15m_2024': (WOOD, -2.2),
+    'maanpeite_puusto_2_10m_2024': (SHRUB, -2.3),
+    'maanpeite_avokallio_2024': (ROCK, -2.4),
+    'maanpeite_paljas_maa_2024': (SOIL, -2.5),
+    'maanpeite_matala_kasvillisuus_2024': (GRASS, -2.6),
+    'maanpeite_muu_avoin_matala_kasvillisuus_2024': (GRASS, -2.7),
+    'maanpeite_paallystetty_tie_2024': (PAVE, -2.8),
+    'maanpeite_muu_paallystetty_pinta_2024': (PAVE, -2.9),
+}
+
+
+def hsy_cover(layer, props=None):
+    """Map an HSY land-cover layer name or property to (material, priority)."""
+    name = (layer or '').split(':')[-1]
+    if name in HSY_CLASS:
+        return HSY_CLASS[name]
+    props = props or {}
+    prop_layer = str(props.get('layer') or '').split(':')[-1]
+    if prop_layer in HSY_CLASS:
+        return HSY_CLASS[prop_layer]
+    return None
+
+
+def hsy_features(root=None):
+    """Yield clipped local-coordinate HSY land-cover features from normalized GeoJSON."""
+    folder = Path(root) if root is not None else GEODATA / 'hri/landcover'
+    if not folder.exists():
+        return
+    manifest_path = folder / 'manifest.json'
+    hashes = {}
+    if manifest_path.exists():
+        manifest = read(manifest_path)
+        for entry in manifest.get('files', ()):
+            hashes[entry['path']] = entry['sha256']
+    for path in sorted(folder.glob('*.geojson')):
+        if path.name in hashes:
+            with path.open('rb') as stream:
+                if hashlib.file_digest(stream, 'sha256').hexdigest() != hashes[path.name]:
+                    raise ValueError(f'HSY land-cover source changed: {path}')
+        payload = read(path)
+        default_layer = payload.get('metadata', {}).get('layer', path.stem)
+        for idx, item in enumerate(payload.get('features', ())):
+            props = item.get('properties') or {}
+            classified = hsy_cover(default_layer, props)
+            if classified is None or not item.get('geometry'):
+                continue
+            material, priority = classified
+            raw_geom = sh.force_2d(shape(item['geometry']))
+            if not raw_geom.is_valid:
+                raw_geom = sh.make_valid(raw_geom)
+            geom = sh.transform(raw_geom, xz)
+            if not geom.intersects(BOUND):
+                continue
+            clipped = area_only(geom).intersection(BOUND)
+            if clipped.area < 1:
+                continue
+            fid = item.get('id') or f'{path.stem}/{idx}'
+            yield Feature(f'hsy:{fid}', clipped,
+                          dict(material=material, priority=priority, source='hsy'))
 
 
 def cover(tags):
@@ -72,22 +140,44 @@ def protected(city):
             yield Feature(f.id,area_only(sh.Polygon(f.g)),{})
 
 
+def _cut_feature(f, reserves, layers, sea, extra_cuts=None):
+    cuts = [p.g for p in reserves.near(f.g)]
+    for layer, margin in layers:
+        cuts.extend(p.g.buffer(margin) if margin else p.g for p in layer.near(f.g, margin))
+    cuts.extend(p.g.intersection(f.g.envelope) for p in sea.near(f.g))
+    if extra_cuts is not None:
+        cuts.extend(p.g for p in extra_cuts.near(f.g))
+    g = area_only(f.g.difference(sh.union_all(cuts))) if cuts else f.g
+    if g.area >= 1:
+        return Feature(f.id, g, f.p)
+    return None
+
+
 def recover(city):
     reserves = Layer(protected(city))
     layers = ((city.tracks,3.25),(city.platforms,1.),(city.bridges,0),
               (city.crossings,0),(city.buildings,1.3),(city.grass_beds,0),(city.trees,1.))
     for f in sorted(relations(),key=lambda f:f.id):
-        cuts = [p.g for p in reserves.near(f.g)]
-        for layer,margin in layers:
-            cuts.extend(p.g.buffer(margin) if margin else p.g for p in layer.near(f.g,margin))
-        cuts.extend(p.g.intersection(f.g.envelope) for p in city.land.sea.near(f.g))
-        g = area_only(f.g.difference(sh.union_all(cuts))) if cuts else f.g
-        if g.area >= 1:
-            yield Feature(f.id,g,f.p)
+        kept = _cut_feature(f, reserves, layers, city.land.sea)
+        if kept is not None:
+            yield kept
+
+
+def recover_hsy(city, root=None):
+    reserves = Layer(protected(city))
+    surveyed = Layer([f for f in city.surfaces if f.get('priority', 0) > 0])
+    layers = ((city.tracks,3.25),(city.platforms,1.),(city.bridges,0),
+              (city.crossings,0),(city.buildings,1.3),(city.grass_beds,0),(city.trees,1.))
+    for f in sorted(hsy_features(root), key=lambda f: f.id):
+        kept = _cut_feature(f, reserves, layers, city.land.sea, extra_cuts=surveyed)
+        if kept is not None:
+            yield kept
 
 
 def complete(city):
-    additions = list(recover(city))
-    city.surfaces = Layer([*city.surfaces,*additions])
-    city.counts['landcover_relations'] = len(additions)
+    rel_additions = list(recover(city))
+    hsy_additions = list(recover_hsy(city))
+    city.surfaces = Layer([*city.surfaces, *rel_additions, *hsy_additions])
+    city.counts['landcover_relations'] = len(rel_additions)
+    city.counts['landcover_hsy'] = len(hsy_additions)
     city.counts['surfaces'] = len(city.surfaces)

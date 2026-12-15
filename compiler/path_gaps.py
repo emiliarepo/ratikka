@@ -66,12 +66,32 @@ def protected(f):
             or f.get('natural')=='water' or f.get('waterway'))
 
 
-def repair(city, axis, m, bounds):
-    """Only close a single missing texel between mapped edges."""
+def tpr_support(city, gap, m):
+    """Return matching step-free TPR accessibility route IDs with supported level evidence."""
+    if MODES.get(m) not in ('walk', 'cycle'):
+        return []
+    routes = getattr(city, 'accessibility_routes', None)
+    if routes is None:
+        return []
+    matched = []
+    for route in routes.near(gap, 1.5):
+        if (route.get('step_free') is True and route.get('level_supported') is True
+                and not route.get('steps') and not route.get('barrier')
+                and route.g.intersects(gap.buffer(1.0))):
+            matched.append(route.id)
+    return sorted(matched)
+
+
+def classify_gap(city, axis, m, bounds):
+    """Evaluate a candidate gap and return (status, reason, feature_or_none).
+
+    Ambiguous or unsupported off-route cases are flagged as 'unknown' rather than
+    inventing geometry.
+    """
     x,z,u,v = bounds
     length,width = (u-x,v-z) if axis=='x' else (v-z,u-x)
     if length > 1/F+1e-6 or width > 7:
-        return
+        return 'unknown', 'span_out_of_bounds', None
     gap = sh.box(*bounds)
     nearby = city.surfaces.near(gap,.5)
     # Require both surveyed edges along the whole span, not just at its midpoint.
@@ -85,32 +105,47 @@ def repair(city, axis, m, bounds):
                    (f.id in city.streets.by_id or f.get('source') in city.ways.by_id)
                    and sh.contains_xy(f.g,*side.T).all()]
         if len(choices)!=1:
-            return
+            return 'unknown', 'missing_or_ambiguous_bank', None
         bank = choices[0]
         if protected(city.ways.by_id.get(bank.get('source'),bank)):
-            return
+            return 'rejected', 'protected_bank', None
         banks.append(bank)
-    if banks[0].id==banks[1].id or not any(f.id in city.streets.by_id for f in banks):
-        return
+    if banks[0].id==banks[1].id:
+        return 'rejected', 'same_bank', None
+    has_street = any(f.id in city.streets.by_id for f in banks)
+    tpr_ids = tpr_support(city, gap, m) if not has_street else []
+    if not has_street and not tpr_ids:
+        return 'unknown', 'no_municipal_or_tpr_support', None
     for f in nearby:
         if f.get('priority')>0 and f.get('material')!=m and f.g.intersects(gap):
-            return
+            return 'rejected', 'higher_priority_surface', None
     for layer,margin in ((city.tracks,4),(city.platforms,1),(city.crossings,1),
                          (city.bridges,2),(city.buildings,1),(city.trees,1),
                          (city.grass_beds,1),(city.land.sea,1)):
         if layer.near(gap,margin):
-            return
+            return 'rejected', 'hazard_nearby', None
     if any(protected(f) for layer in (city.nodes,city.ways) for f in layer.near(gap,3)):
-        return
+        return 'rejected', 'protected_feature_nearby', None
     if any(f.get('alatyyppi') in ('Portaat','Tukimuuri') or f.get('paatyyppi')=='Silta'
            for f in city.streets.near(gap,1)):
-        return
+        return 'rejected', 'street_structure_nearby', None
     heights = city.land.height(xy)
-    if not level_ok(xy,heights) or city.land.in_water(xy).any():
-        return
+    if not level_ok(xy,heights):
+        return 'unknown', 'unsupported_level', None
+    if city.land.in_water(xy).any():
+        return 'rejected', 'in_water', None
     ids = sorted(f.id for f in banks)
     key = ':'.join([*ids,axis,*(str(round(t*F)) for t in bounds)])
-    return Feature('path-gap:'+key,gap,dict(material=m,priority=.5,sources=ids))
+    props = dict(material=m,priority=.5,sources=ids)
+    if tpr_ids:
+        props['tpr_routes'] = tpr_ids
+    return 'repaired', 'ok', Feature('path-gap:'+key,gap,props)
+
+
+def repair(city, axis, m, bounds):
+    """Only close a single missing texel between mapped edges."""
+    _, _, patch = classify_gap(city, axis, m, bounds)
+    return patch
 
 
 def additions(city):
