@@ -639,6 +639,7 @@ __pycache__/
 /tests/traffic-rejoin.test.mjs
 /tests/line9-rider-stock.test.mjs
 /tests/tove-spillback.test.mjs
+/tests/pohjolanaukio-exit.test.mjs
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py
