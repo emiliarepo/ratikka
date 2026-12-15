@@ -37,11 +37,14 @@ function trafficData(value:unknown):RoadData{
 }
 
 const {values,positionals:[dir='web/city',...lines]}=parseArgs({
-  allowPositionals:true,options:{at:{type:'string',multiple:true},list:{type:'boolean'},transfer:{type:'boolean'},after:{type:'string',default:'40000'}}
+  allowPositionals:true,options:{
+    at:{type:'string',multiple:true},list:{type:'boolean'},transfer:{type:'boolean'},
+    connector:{type:'boolean'},origin:{type:'boolean'},after:{type:'string',default:'40000'}
+  }
 })
 const after=Number(values.after)
 assert.ok(Number.isFinite(after)&&after>=0,'--after needs service-day seconds')
-assert.ok([values.list,values.transfer,values.at].filter(Boolean).length<=1,'choose one mode')
+assert.ok([values.list,values.transfer,values.connector,values.origin,values.at].filter(Boolean).length<=1,'choose one mode')
 const targets=new Map<string,number[]>()
 for(const point of values.at??[]){
   const [key,distance,...extra]=point.split('=')
@@ -142,6 +145,62 @@ function transfer(run:DutyRun,hz:number){
   throw Error('No transfer at '+code+' in ten minutes')
 }
 
+function origin(run:DutyRun,hz:number){
+  const key=run.key,offset=run.day*86400,game=session(key)
+  assert.ok(run.vehicle)
+  const code=routes[key].stops[0].code
+  const prior=Array.from(table.byId.values()).filter(r=>r.day===run.day&&r.start<=run.arrive[0]&&
+    routes[r.key].stops[0].code===code).sort((a,b)=>b.start-a.start)[0]
+  game.start({mode:'walk',key,index:0,time:offset+run.start-8})
+  const entry=game.traffic.find(e=>e.uid===run.vehicle)
+  const report={key,hz,trip:run.uid,vehicle:run.vehicle,incoming:run.previousId,code,
+    published:run.trip.departures[0],arrive:run.arrive[0],start:run.start,
+    prior:prior&&{trip:prior.uid,arrive:prior.arrive[0],depart:prior.start},
+    snapshot:entry&&{key:entry.key,s:entry.s,speed:entry.speed,doors:entry.doors}}
+  if(game.boardable()?.uid!==run.vehicle){
+    process.exitCode=1
+    let frames=0
+    while(frames<60*hz&&game.boardable()?.uid!==run.vehicle){
+      game.advance(1/hz)
+      frames++
+    }
+    const firstBoardable=game.boardable()?.uid===run.vehicle?game.clock-offset:null
+    return {...report,error:'origin vehicle',firstBoardable}
+  }
+  assert.ok(game.board()&&game.alight()&&game.board()&&game.controlled===run.vehicle,'origin reboarding')
+  return report
+}
+
+function connector(run:DutyRun,hz:number){
+  const key=run.key,route=routes[key],offset=run.day*86400
+  const last=route.serviceCount-1,game=session(key)
+  assert.ok(run.vehicle&&run.next&&route.stops.length===last+2)
+  game.start({mode:'ride',key,rideId:run.uid,time:offset+run.arrive[last]-8,offset})
+  game.advance(0)
+  let visited=false,frames=0,local=-Infinity,held=0,longest=0
+  while(game.key===key||game.train.doors<=.9){
+    const p=game.pose
+    if(game.train.stop===last&&game.train.doors>.9)visited=true
+    game.advance(1/hz)
+    frames++
+    const q=game.pose
+    assert.ok(Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)<25/hz,'connector jump')
+    assert.equal(game.controlled,run.vehicle,'vehicle changed')
+    assert.equal(game.traffic.filter(e=>e.uid===run.vehicle).length,1,'vehicle count')
+    const chart=game.separation.held.get(game.controlled)?.local??game.clock-offset
+    held=chart>local+1e-8?0:held+1/hz
+    local=chart
+    longest=Math.max(longest,held)
+    assert.ok(longest<45&&game.clock-offset<run.arrive[last+1]+300,'connector hold or delay')
+  }
+  assert.ok(visited,'missed last passenger call')
+  assert.equal(game.key,run.next.key,'connector handoff')
+  assert.equal(game.train.stop,0)
+  assert.equal(game.route.stops[0].code,route.stops[last+1].code)
+  assert.ok(game.alight()&&game.boardable()?.uid===run.vehicle&&game.board(),'connector reboarding')
+  return {key,hz,trip:run.uid,turn:game.key,frames,longest,delay:game.clock-offset-run.arrive[last+1]}
+}
+
 function replay(run:DutyRun,hz:number){
   const key=run.key,route=routes[key],offset=run.day*86400
   const game=session(key)
@@ -194,6 +253,8 @@ function replay(run:DutyRun,hz:number){
   }
 }
 
+if(values.connector)assert.ok(Object.values(routes).some(route=>route.serviceCount<route.stops.length&&
+  (!lines.length||lines.includes(route.line??''))),'no connectors on selected lines')
 for(const key of targets.keys())assert.ok(routes[key]&&(!lines.length||lines.includes(routes[key].line??'')),'unknown or excluded '+key)
 for(const line of lines.length?lines:[...new Set(Object.values(routes).map(r=>r.line))]){
   for(const direction of [0,1]){
@@ -202,6 +263,7 @@ for(const line of lines.length?lines:[...new Set(Object.values(routes).map(r=>r.
     assert.ok(week?.flat().length,'missing service '+key)
     assert.ok(line)
     const map:unknown=atlas.routes[key],route=routes[key]
+    if(values.connector&&route.serviceCount===route.stops.length)continue
     assert.ok(record(map)&&list(map.stops),key+' map')
     assert.equal(map.line,line)
     assert.equal(map.headsign,route.destination,key+' destination')
@@ -227,7 +289,9 @@ for(const line of lines.length?lines:[...new Set(Object.values(routes).map(r=>r.
       for(const hz of [15,60]){
         try{
           const distances=targets.get(key)
-          if(distances){
+          if(values.origin)console.log(JSON.stringify(origin(run,hz)))
+          else if(values.connector)console.log(JSON.stringify(connector(run,hz)))
+          else if(distances){
             for(const s of distances)console.log(JSON.stringify(approach(run,hz,s)))
           }else console.log(JSON.stringify(values.transfer?transfer(run,hz):replay(run,hz)))
         }catch(error){

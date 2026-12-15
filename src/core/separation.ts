@@ -28,6 +28,7 @@ export interface SavedCar {
 export interface TrafficTable extends Pick<Timetable,'charts'|'routes'|'byId'|'at'> {
   sharing?: RailSharing
   turns?: Turns
+  sharedTurns?: ReadonlyMap<string,ReadonlySet<string>>
   current?(run: DutyRun,local: number): DutyRun
 }
 export interface DriveInput {power?: number,brake?: number,emergency?: boolean}
@@ -87,7 +88,7 @@ function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number){
   return nearest
 }
 
-export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'sharing'>>,a: Car,b: Car,direction=1){
+export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'sharedTurns'|'sharing'>>,a: Car,b: Car,direction=1){
   if(a.key===b.key)return distance(a,b)
   let room=table.sharing?sharedDistance(table.sharing,a,b,direction):Infinity
   const diamonds=table.sharing?.diamonds?.get(a.key)?.get(b.key)
@@ -103,7 +104,7 @@ export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'
   // until its rear has cleared the switch, also when backing into a berth.
   const [incoming,outgoing]=direction>0?[a,b]:[b,a]
   const turn=table.turns?.[incoming.key]
-  if(turn?.to===outgoing.key&&table.routes){
+  if(turn&&table.routes&&(turn.to===outgoing.key||table.sharedTurns?.get(incoming.key)?.has(outgoing.key))){
     const exit=outgoing.s-table.routes[outgoing.key].first
     const approach=table.routes[incoming.key].last-incoming.s
     const shared=table.routes[incoming.key].turnbackLength??0
@@ -227,7 +228,7 @@ function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,li
     if(turnbackOccupied(table,other,e))return true
     const s=other.key===e.key?other.s:table.sharing?.map(other.key,e.key,other.s)
     if(s!=null)return Math.abs(e.s-s)<spacing
-    if(table.turns?.[other.key]?.to===e.key){
+    if(table.turns?.[other.key]?.to===e.key||table.sharedTurns?.get(other.key)?.has(e.key)){
       const incoming=table.routes[other.key]
       return incoming.last-other.s+e.s-table.routes[e.key].first<spacing
     }
@@ -274,7 +275,7 @@ export class Separation{
       // Keep the entire mapped span, the earliest possible competing
       // approach (including the tie tolerance), and the rear clearance.
       let min=Infinity,max=-Infinity
-      if(this.table.turns?.[key]?.to===other){
+      if(this.table.turns?.[key]?.to===other||this.table.sharedTurns?.get(key)?.has(other)){
         min=-Infinity
         const shared=this.table.routes[key].turnbackLength??0
         max=this.table.routes[other].first+Math.max(turnClearance,shared+spacing)

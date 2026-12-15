@@ -1,6 +1,8 @@
 // Service trips and physical cars have separate identities. GTFS supplies no
 // blocks for this feed. All links below are local simulation decisions.
+import {shortPlatforms} from './compact.js'
 import {assignRestaurants} from './restaurant.js'
+import {protectStarts} from './start_slots.js'
 import {Route,angle,mix,smooth} from './route.js'
 import {Timetable} from './service.js'
 
@@ -187,11 +189,11 @@ function arrival(run: Run){
   return run.arrive[run.arrive.length-1]
 }
 
-function pair(arrivals: DutyRun[],departures: DutyRun[],reverse: boolean){
+function pair(arrivals: DutyRun[],departures: DutyRun[],reverse: boolean,minimum=-65){
   let j=0
   for(const [i,run] of arrivals.entries()){
     const end=arrival(run)
-    while(departures[j]&&(departures[j].start<end-65||departures[j].start<=run.start))j++
+    while(departures[j]&&(departures[j].start<end+minimum||departures[j].start<=run.start))j++
     run.priorDeparture=departures[j-1]?.uid
     const next=departures[j]
     if(!next||next.start>end+1800||(arrivals[i+1]&&arrival(arrivals[i+1])<next.start-65))continue
@@ -199,6 +201,57 @@ function pair(arrivals: DutyRun[],departures: DutyRun[],reverse: boolean){
     run.reverses=reverse
     next.previousId=run.uid
     j++
+  }
+}
+
+// Same code alone is insufficient. Require a common approach and verify the
+// full vehicle plus stopping tolerance on the two outbound alignments.
+function commonLoop({routes,turns}:DutyTable,a:string,b:string){
+  const first=routes[turns[a].to],second=routes[turns[b].to]
+  const lead=routes[a].stops.at(-2)?.code
+  if(!lead||routes[b].stops.at(-2)?.code!==lead||
+      first.stops[0].code!==second.stops[0].code||!first.stops[0].code||
+      first.stops[0].side!==second.stops[0].side||
+      shortPlatforms(first.line)!==shortPlatforms(second.line)||
+      !!first.longTram!==!!second.longTram)return false
+  for(let d=-23;d<=23;d++){
+    const p=first.pose(first.first+d),q=second.pose(second.first+d)
+    if(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>.02)return false
+  }
+  return true
+}
+
+function pairLoops(table:DutyTable,day:number){
+  const {runs,routes,turns}=table
+  const inbound=new Set<string>()
+  const groups:string[][]=[]
+  for(const [from,turn] of Object.entries(turns)){
+    const {to,reverse}=turn
+    if(!runs[from]||!runs[to])continue
+    if(inbound.has(to))throw Error('Ambiguous turn into '+to)
+    inbound.add(to)
+    if(reverse||turn.connector||routes[from].line!==routes[to].line||
+        !runs[from][day].length||!runs[to][day].length){
+      pair(runs[from][day],runs[to][day],reverse)
+      continue
+    }
+    const group=groups.find(ks=>ks.every(k=>commonLoop(table,k,from)))
+    if(group)group.push(from)
+    else groups.push([from])
+  }
+  for(const keys of groups){
+    if(keys.length===1){
+      pair(runs[keys[0]][day],runs[turns[keys[0]].to][day],false)
+      continue
+    }
+    for(const key of keys){
+      const pool=table.sharedTurns.get(key)??new Set<string>()
+      for(const other of keys)pool.add(turns[other].to)
+      table.sharedTurns.set(key,pool)
+    }
+    const arrivals=keys.flatMap(k=>runs[k][day]).sort((a,b)=>arrival(a)-arrival(b)||a.uid.localeCompare(b.uid))
+    const departures=keys.flatMap(k=>runs[turns[k].to][day]).sort((a,b)=>a.start-b.start||a.uid.localeCompare(b.uid))
+    pair(arrivals,departures,false,0)
   }
 }
 
@@ -224,7 +277,6 @@ function orderInterlinedApproaches(table: Timetable,runs: DutyRun[]){
     cars.push({run,departure:run.next.start})
     branches.set(code,cars)
   }
-  const ordered=new Set<string>()
   for(const [code,cars] of branches){
     const lines=new Set(cars.map(({run})=>run.key))
     if(lines.size!==2)continue
@@ -233,7 +285,6 @@ function orderInterlinedApproaches(table: Timetable,runs: DutyRun[]){
     while(common<Math.min(a.length,b.length)&&a.at(-common-1)?.code&&
           a.at(-common-1)?.code===b.at(-common-1)?.code)common++
     if(common<2||common+1>=Math.min(a.length,b.length))continue
-    ordered.add(code)
     cars.sort((a,b)=>a.departure-b.departure)
     for(let i=1;i<cars.length;i++){
       const prior=cars[i-1].run,run=cars[i].run
@@ -243,14 +294,13 @@ function orderInterlinedApproaches(table: Timetable,runs: DutyRun[]){
       if(run.arrive[j+1]<first)run.depart[j]=Math.max(run.depart[j],first)
     }
   }
-  return ordered
 }
 
 // Reserve a shared berth once per visit. A paired arrival and departure
 // occupy one slot. Stage long layovers on the approach only where other
 // services need the platform, including the Nihti loop.
 function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>,visits: Map<string,number>){
-  const ordered=orderInterlinedApproaches(table,runs)
+  orderInterlinedApproaches(table,runs)
   const events: {run:DutyRun,i:number,at:number,ready:number,code:string,next?:DutyRun}[]=[]
   const clear=new Map<string,number>(),queue=new Map<string,number[]>(),approach=new Map<string,number>()
   // Only release a visit once its incoming departure is final, including
@@ -280,9 +330,11 @@ function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>,v
     if(!event)break
     const {run,i,at,code,next}=event
     // Keep the reservation order even with a depot start in the queue.
-    // Once the berth is free, board there instead of stretching the ride.
-    let arrival=Math.max(next&&ordered.has(code)?event.ready:at,clear.get(code)??0)
-    if(i===run.arrive.length-1&&shared.has(code))arrival=table.charts[run.key].layover(run,arrival,queue)
+    // Board at the berth as soon as both the car and the platform are ready.
+    const paired=next&&table.routes[next.key].stops[0].code===code
+    let arrival=Math.max(paired?event.ready:at,clear.get(code)??0)
+    if(i===run.arrive.length-1&&shared.has(code)&&(!paired||arrival>event.ready+.001))
+      arrival=table.charts[run.key].layover(run,arrival,queue)
     // Both charts must see the same instant after converting the weekly
     // clock back to service-day seconds, even for fractional arrivals.
     // A staged approach already has an exact endpoint from its last leg.
@@ -307,6 +359,7 @@ function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>,v
 
 export class DutyTable extends Timetable{
   turns: Turns
+  readonly sharedTurns=new Map<string,Set<string>>()
   sharing?: RailSharing
   declare runs: Record<string,DutyRun[][]>
   declare byId: Map<string,DutyRun>
@@ -332,13 +385,7 @@ export class DutyTable extends Timetable{
         lines.set(code,route.line)
       }
       const runs=Object.values(this.runs).flatMap(week=>week[day]).sort((a,b)=>a.start-b.start||a.uid.localeCompare(b.uid))
-      const inbound=new Set<string>()
-      for(const [from,{to,reverse}] of Object.entries(turns)){
-        if(!this.runs[from]||!this.runs[to])continue
-        if(inbound.has(to))throw Error('Ambiguous turn into '+to)
-        inbound.add(to)
-        pair(this.runs[from][day],this.runs[to][day],reverse)
-      }
+      pairLoops(this,day)
       let number=638
       for(const first of runs){
         if(first.previousId)continue
@@ -369,6 +416,7 @@ export class DutyTable extends Timetable{
         }else run.depart[last]=arrival+38
       }
       if(shared.size)reservePlatforms(this,runs,shared,visits)
+      protectStarts(this,runs)
       assignRestaurants(runs,routes)
     }
   }
