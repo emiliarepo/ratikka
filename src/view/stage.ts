@@ -117,7 +117,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,life.group)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
+  // Sub-pixel street detail does not read in the 544x312 planar sea reflection.
+  const mirrorHide=[city.layers.objects,life.group,signals.group,track.wireLayer,track.railLayer]
   const forward=new T.Vector3(),gl=display.getContext()
+  const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
+  const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
+  let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false
   let tick=0,lastMirror=false,titleTime=0,time=0
   let ctx:SceneFrame
   const cadence=createCadence()
@@ -282,8 +287,27 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const p=camera.position
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
     const mirror=settings.reflections&&wet
-    sky.reflect(camera,mirror,mirror&&(!lastMirror||tick%(settings.quality===2?2:3)===0||game.paused&&!lens.bird))
+    const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
+      Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
+    const mirrorStride=mirrorMoved?(settings.quality===2?2:3):12
+    const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||tick%mirrorStride===0)
+    sky.reflect(camera,mirror,drawMirror,mirrorHide)
+    if(drawMirror){
+      lastMirrorPos.copy(p)
+      lastMirrorQuat.copy(camera.quaternion)
+      lastMirrorHour=ctx.hour
+    }
     lastMirror=mirror
+    const shadowStatic=settings.shadows&&game.paused&&lastShadowPaused&&lastShadowChanged===city.changed&&
+      lastShadowPos.distanceToSquared(sky.sun.position)<1e-4&&
+      lastShadowTarget.distanceToSquared(sky.sun.target.position)<1e-4
+    display.shadowMap.autoUpdate=!shadowStatic
+    if(!shadowStatic){
+      lastShadowPos.copy(sky.sun.position)
+      lastShadowTarget.copy(sky.sun.target.position)
+      lastShadowChanged=city.changed
+      lastShadowPaused=game.paused
+    }
     optics.render(ctx,settings.optics===false?0:settings.quality)
     tick++
     if(!menu&&!lens.bird){
