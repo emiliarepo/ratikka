@@ -59,6 +59,43 @@ def run(browser, url, touch):
         print('map pixels',sizes,flush=True)
         assert all(sizes['shown']) and sizes['shown']==sizes['reopened']
         assert not any(sizes['hidden'])
+        # Check the rendered winding rule independently of the lookup used by taps.
+        page.evaluate("""async()=>{
+          const {coverage}=await import('/kartta/atlas.js')
+          const {SIZE,cellKey}=await import('/core/spatial.js')
+          const c=document.createElement('canvas').getContext('2d')
+          const screen=(x,z)=>[x*.07+95,z*.07+113]
+          for(const keys of [pages.stage.meta.cells,
+            ['-1_-1','0_-1','1_-1','-1_0','1_0','-1_1','0_1','1_1','2_2','4_4']]){
+            const area=coverage(keys),path=area.path({screen}),cells=new Set(keys)
+            const [l,t,r,b]=area.bounds
+            for(let x=l-SIZE/2;x<=r+SIZE/2;x+=SIZE)for(let z=t-SIZE/2;z<=b+SIZE/2;z+=SIZE){
+              const expected=cells.has(cellKey(x,z))
+              if(c.isPointInPath(path,...screen(x,z),'evenodd')!==expected||area.contains(x,z)!==expected)
+                throw Error('Map mismatch at '+cellKey(x,z))
+            }
+          }
+        }""")
+        # Tap just inside a missing tile adjacent to installed ground. A raw pin
+        # there must not trigger a landing probe or a stale navigation action.
+        gap = page.evaluate("""async()=>{
+          const {SIZE}=await import('/core/spatial.js')
+          const cells=pages.g.ground.keys
+          for(const key of cells){
+            const [x,z]=key.split('_').map(Number)
+            if(!cells.has((x+1)+'_'+z)&&cells.has((x+2)+'_'+z)){
+              pages.map.focus((x+1.5)*SIZE,(z+.5)*SIZE,100)
+              return true
+            }
+          }
+          return false
+        }""")
+        if gap:
+            page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            box = page.locator('#atlas canvas').last.bounding_box()
+            (page.touchscreen.tap if touch else page.mouse.click)(
+                box['x']+box['width']/2,box['y']+box['height']/2)
+            assert page.evaluate('pages.finder.selected===null')
         click('#find-dir')
         click('.line-network')
         assert page.get_attribute('#find-dir','value') == ''
@@ -81,11 +118,14 @@ def run(browser, url, touch):
         if touch:
             click('#map-sheet')
             assert page.get_attribute('#map-sheet','aria-expanded') == 'false'
-        for key in ('12-0','12-1'):
+        keys = ['12-0','12-1']
+        if page.evaluate('!!pages.stage.routes["15-0"]'):
+            keys += ['15-0','15-1']
+        for key in keys:
             uid = page.evaluate("""key=>{
               const car=pages.finder.cars.find(c=>c.dir.key===key&&Math.hypot(
                 c.x-pages.g.pose.x,c.z-pages.g.pose.z)>100)
-              pages.map.line('12',key)
+              pages.map.line(car.dir.line,key)
               pages.map.focus(car.x,car.z,260)
               return car.entry.uid
             }""", key)

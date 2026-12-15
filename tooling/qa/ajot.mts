@@ -80,7 +80,7 @@ export function checkService(paths:unknown,source:unknown,feed:unknown,lines=['1
   for(const line of lines)for(const d of [0,1]){
     const key=line+'-'+d,route=routes[key]
     assert.equal(route?.line,line,key)
-    assert.equal(fleetFor(line),'city')
+    assert.equal(fleetFor(line),line==='15'?'jokeri':'city')
     assert.ok(route.destination)
     const expected:unknown=feed.routes[key]
     assert.ok(Array.isArray(expected)&&expected.length)

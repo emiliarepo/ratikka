@@ -31,9 +31,11 @@ def dem():
     """Sample both surveys at common 1 m lattice vertices. Blend fine detail on
     old streets and prefer the newer model on rapidly developing Laajasalo."""
     mml = np.full(GRID,np.nan,dtype='float32')
-    from .geo import FULL
-    for tile in ('ABCDEFGH' if FULL else 'ABCDEF'):
-        with rasterio.open(CACHE/f'nls/2m/L4133{tile}.tif') as src:
+    from .geo import FULL,JOKERI
+    sheets = (read(GEODATA/'manifest.json')['dem'] if JOKERI else
+              [f'nls/2m/L4133{t}.tif' for t in ('ABCDEFGH' if FULL else 'ABCDEF')])
+    for sheet in sheets:
+        with rasterio.open(CACHE/sheet) as src:
             reproject(rasterio.band(src,1),mml,dst_transform=PROJECTED,dst_crs=3879,
                       resampling=Resampling.bilinear,init_dest_nodata=False,num_threads=2)
     if not np.all(np.isfinite(mml)):
@@ -42,7 +44,8 @@ def dem():
         city = np.zeros(GRID,dtype=np.float32)
         reproject(rasterio.band(src,1),city,dst_transform=PROJECTED,dst_crs=3879,
                   resampling=Resampling.bilinear,num_threads=2)
-        city[city<-100] = mml[city<-100]
+        missing = (city<-100) | ~np.isfinite(city)
+        city[missing] = mml[missing]
     from .ajotie import hallituskatu
     hallituskatu(city, mml)
     w = (.22+.63*smooth((np.arange(X0,X1+1)-3100)/650)).astype('float32')
@@ -105,6 +108,15 @@ class Land:
             if any(r.key=='5-0' for r in self.routes):
                 from . import central
                 central.register(self.bridges,self.routes)
+        from .geo import JOKERI
+        if JOKERI:
+            from . import jokeri,jokeri_grade,jokeri_platforms,jokeri_speeds
+            self.jokeri = jokeri_platforms.fit(jokeri.load())
+            self.jokeri_inventory = jokeri_grade.fit(self.jokeri)
+            for route in self.jokeri.routes.values():
+                route.finish()
+            jokeri_speeds.apply(self.jokeri)
+            self.routes = (*self.routes,*self.jokeri.routes.values())
         self.adjust()
 
     def height(self,xy):
