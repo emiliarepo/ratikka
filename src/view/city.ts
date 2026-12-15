@@ -23,6 +23,7 @@ import {TileReader} from '../core/files.js'
 import {terrainKit} from './terrain.js'
 import {cityReplacements} from '../landmarks/replacements.js'
 import {createJokeriSites} from '../landmarks/jokeri/index.js'
+import {createAalto} from '../landmarks/aalto/index.js'
 import {buildingKit,makeHorizon} from './buildings.js'
 import {otherBridges} from '../decks/index.js'
 import {createBridges,section} from '../bridges/index.js'
@@ -107,6 +108,7 @@ export class CityView {
   layers:Record<Layer,T.Group>
   south:ReturnType<typeof createSouth>
   jokeri:ReturnType<typeof createJokeriSites>
+  aalto:ReturnType<typeof createAalto>
   replacements:ReturnType<typeof cityReplacements>
   pasila?:ReturnType<typeof createPasilansilta>
   rata?:ReturnType<typeof createRata>
@@ -176,7 +178,8 @@ export class CityView {
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
     this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli)
     this.jokeri=createJokeriSites(expanded)
-    if(expanded)this.layers.landmarks.add(this.jokeri.group)
+    this.aalto=createAalto(expanded)
+    if(expanded)this.layers.landmarks.add(this.jokeri.group,this.aalto.group)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     if(paths.pasila){
       this.pasila=createPasilansilta(paths,weather)
@@ -401,6 +404,7 @@ export class CityView {
     this.skyline.update(ctx)
     this.south.update(ctx,camera)
     this.jokeri.update(ctx)
+    this.aalto.update(ctx)
     this.piers?.update(ctx)
     const fromSquare=Math.hypot(p.x+100,p.z+116)
     for(const [index,model] of this.square.entries()){

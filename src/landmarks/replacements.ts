@@ -15,10 +15,11 @@ import {replacedIds as redi} from './redi/index.js'
 import {replacedIds as tripla} from './tripla/index.js'
 import {southIds as south} from './south.js'
 import {replacedIds as jokeri} from './jokeri/index.js'
+import {replacedIds as aalto} from './aalto/index.js'
 
 export const replacementGroups={south,redi,tripla,station,theatre,yard,metro,skyline,tori,ateneum,ympyra,halli}
 export const replacements=new Set(Object.values(replacementGroups).flat())
-const expanded=new Set([...replacements,...jokeri])
+const expanded=new Set([...replacements,...jokeri,...aalto])
 export const cityReplacements=(withJokeri:boolean)=>withJokeri?expanded:replacements
 
 export function genericParts<B extends {id: string},T>(tile: T & {buildings: B[]},excluded=replacements){

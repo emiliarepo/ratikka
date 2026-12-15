@@ -3,11 +3,16 @@ import test from 'node:test'
 import {Mesh,MeshLambertMaterial} from 'three'
 import {createAalto,doors,replacedIds} from '../web/landmarks/aalto/index.js'
 import {sites} from '../web/landmarks/aalto/sites.js'
+import {cityReplacements} from '../web/landmarks/replacements.js'
 
 test('campus stays out of the smaller city and preserves A Bloc ownership',()=>{
   const kit=createAalto(false)
   assert.equal(kit.group.children.length,0)
   assert.equal(new Set(replacedIds).size,7)
+  for(const id of replacedIds){
+    assert.equal(cityReplacements(false).has(id),false)
+    assert.equal(cityReplacements(true).has(id),true)
+  }
   assert.ok(!replacedIds.some(id=>String(id)==='bhsy101792024N'))
   kit.dispose()
 })

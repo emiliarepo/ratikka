@@ -552,6 +552,9 @@ __pycache__/
 /web/landmarks/jokeri/index.js
 /web/landmarks/jokeri/sites.js
 /tests/jokeri-sites.test.mjs
+/web/landmarks/aalto/index.js
+/web/landmarks/aalto/sites.js
+/tests/aalto.test.mjs
 /web/x34/body.js
 /web/x34/camera.js
 /web/x34/ends.js
