@@ -50,3 +50,15 @@ The new climb uses 24 m grade transitions at both ends and peaks below 3.182%. T
 The diagnostic samples every 0.5 m. Maximum plan offsets from packed scenery were 31.3 mm E and 19.2 mm W, with vertical error under 1.6 mm at equal distance. Nine samples across the body width found railheads at least 0.416 m E and 0.388 m W above outdoor terrain. In the last 600 m of bore excluding the portal transition, terrain exceeded the 3.7 m train roof by at least 2.116 m E and 6.501 m W. The portal soffit at 4.48 m and REDI ceiling at 17.55 m or above leave nominal clearances of 0.78 and 1.65 m.
 
 Sweeping 22.11 by 3.2 m car rectangles on the client’s ±7.85 m bogie chord yielded at least 0.256 m between opposing bodies, 0.032 m to the E deck and 0.045 m to the W deck. These are sampled plan clearances. Scenery meshes, camera visibility, doors in motion and street transfers still need runtime checks.
+
+## Local west portal check
+
+The last argument of `new CityView(scene, meta, paths, horizon, weather, quality, mobile, true)` opens both Sörnäinen mouths for the daylight pack. Use the default for street play and older packs. The host supplies the bore and its rails up to the shared sample. The viaduct takes over at that sample. The Kulosaaren cap stays closed.
+
+The west approach's first section locates both openings. The concrete returns run 6 m into the bank, with 1.94 m clear on either side of each axis and 4.48 m overhead. The terrain material clips fragments inside the lining, leaving the surface above the roof and the packed walking data intact. Tiles `5_-12` and `6_-12` retain the 1 m terrain grid while loaded in this mode. The 2 and 4 m grids otherwise interpolate the south bank across the eastbound track beyond the portal. This adds terrain triangles at a distance. Building and vegetation detail follow normal selection.
+
+Run `npm run build && node --test tests/metrosilta.test.mjs tests/ilma.test.mjs` with the northern city installed. Check that the packed bridge tests ran. The ray checks cover the closed fallback, both open passages, the floor, returns, soffit and the far portal.
+
+For the local headless check, the street stage used the daylight flag and the existing bore section builder for the last 130 m inward on each track. Both M300s followed the seven-stop pack. Inspect cab, right-hand seat and roof views at −14, −5, −3, 0, 5 and 14 m relative to each mouth in travel order. At 12 m/s the 36 views matched between 15 and 60 Hz. The forward views showed continuous tracks without a cap or ground intrusion. The right window faces the nearby wall through the narrow section. This fixture used street lighting. Repeat with the integrated host lighting.
+
+Street controls used clear summer at 13:00, both directions of line 12 at 300 m, walking near (1142, −2121), and an overview from (1167, 15, −2141) towards (1146, 8, −2144) at both rates.

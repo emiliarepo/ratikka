@@ -141,7 +141,7 @@ export class CityView {
   loadQueue:Selection[]=[]
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
-  constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,weather:Sky,quality:Quality=1,mobile=false){
+  constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,weather:Sky,quality:Quality=1,mobile=false,daylight=false){
     this.scene=scene
     this.meta=meta
     if(paths.piers){
@@ -152,7 +152,6 @@ export class CityView {
     this.paths=paths
     this.ground=new Ground(meta,paths,section)
     this.ground.piers=this.piers
-    this.terrain=terrainKit(meta,horizon,weather)
     const expanded=!!paths.routes?.['15-0']&&!!paths.routes['15-1']
     this.replacements=cityReplacements(expanded)
     this.buildings=buildingKit(weather,this.replacements)
@@ -174,7 +173,6 @@ export class CityView {
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
     this.layers={terrain,buildings,landmarks,trees,bridges,objects}
-    this.layers.terrain.add(this.terrain.distant)
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
@@ -199,12 +197,14 @@ export class CityView {
       addPassageLights(this.crossings.root,paths)
       addKanava(this.crossings.root,paths)
       addKansi(this.crossings.root,paths)
-      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta)
+      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta,daylight)
       if(this.ground.junatie){
         this.junatie=createJunatie(this.ground.junatie)
         this.crossings.root.add(this.junatie.group)
       }
     }
+    this.terrain=terrainKit(meta,horizon,weather,this.metrosilta?.terrainCut)
+    this.layers.terrain.add(this.terrain.distant)
     if(this.piers)this.layers.bridges.add(this.piers.group)
     if(mobile){
       for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,

@@ -5,6 +5,7 @@ import {readMetro,type Section,type Pier,type Approach} from './data.js'
 
 const limestone=0xbcb8af, concrete=0xa7a49b, bevel=0x8c8a83, shade=0x686b67
 const iron=0x414c50, zinc=0x90a1a1, rust=0x825640, crown=0xbec1bc
+const throatDepth=6, throatHalf=2.16, throatHeight=4.66
 const stone=0x605e5a, dark=0x373f42
 
 // Coordinates are offsets on the compiled normal, heights above the north rail.
@@ -158,7 +159,7 @@ function joint(m:Batch,fine:Batch,p:Section,west:boolean){
 
 // Recess the black end plane into the bank. A stepped headwall, inset
 // lining and returns conceal the DEM transition behind the mouth.
-function portal(m:Batch,p:Section,west:boolean){
+function portal(m:Batch,p:Section,west:boolean,open:boolean){
   const dir=west?1:-1
   const roof=west?13.27:9.11
   const top=roof-p.y
@@ -182,20 +183,29 @@ function portal(m:Batch,p:Section,west:boolean){
   for(let i=0;i<count;i++){
     const c=west?(i===0?-p.half:p.half):0
     const floor=i===0?0:p.south-p.y
-    const width=west?2.16:4.13
-    const h=floor+(west?4.66:4.44)
+    const width=west?throatHalf:4.13
+    const h=floor+(west?throatHeight:4.44)
     const y=(h+floor-.46)/2
-    m.axis(p,c,y,-dir*1.09,width*2+.06,h-floor+.46,.12,0x070b0e)
+    if(!open)m.axis(p,c,y,-dir*1.09,width*2+.06,h-floor+.46,.12,0x070b0e)
     m.axis(p,c,(top+h)/2,dir*.15,width*2,top-h,2.99,concrete)
     m.axis(p,c,h+.29,dir*1.76,width*2+.85,.57,.32,limestone)
-    m.axis(p,c,h-.09,dir*.35,width*2,.18,2.81,dark)
+    // Extend the returns into the bank. Close the annulus against the
+    // wider, arched bore so daylight cannot leak around the reveal.
+    const back=-throatDepth
+    if(open){
+      m.axis(p,c,h+.44,back+.1,6.4,1.06,.2,dark)
+      for(const sign of [-1,1])m.axis(p,c+sign*(width+.5),y,back+.1,1.06,h-floor+.46,.2,iron)
+      m.axis(p,c,floor-.51,(back+1.68)/2,width*2,.28,1.68-back,stone)
+    }
+    m.axis(p,c,h-.09,open?(1.755+back)/2:dir*.35,width*2,.18,open?1.755-back:2.81,dark)
     for(const sign of [-1,1]){
       const x=c+sign*width
-      m.axis(p,x-sign*.11,y,dir*.37,.22,h-floor+.46,2.85,iron)
+      m.axis(p,x-sign*.11,y,open?(1.795+back)/2:dir*.37,.22,h-floor+.46,open?1.795-back:2.85,iron)
       m.axis(p,x+sign*.17,y,dir*1.72,.34,h-floor+.46,.38,bevel)
       m.axis(p,x-sign*.11,floor+1.23,dir*1.83,.16,.51,.06,0xdda441)
       m.beam(xyz(p,x-sign*.1,h-.62,dir*1.71),xyz(p,x-sign*.67,h-.09,dir*1.71),.22,.19,shade)
     }
+    if(open)continue
     for(const sign of [-1,1]){
       const offset=c+sign*p.half*(west?0:1)
       if(west&&sign>0)continue
@@ -203,9 +213,9 @@ function portal(m:Batch,p:Section,west:boolean){
       for(const rail of [-.76,.76])m.axis(p,offset+rail,floor-.07,-dir*.56,.09,.14,1.14,dark)
     }
   }
-  if(west)m.axis(p,0,(top-.56)*.5,dir*.15,(p.half-2.16)*2,top+.56,3,concrete)
+  if(west)m.axis(p,0,(top-.56)*.5,dir*.15,(p.half-throatHalf)*2,top+.56,3,concrete)
   for(const sign of [-1,1]){
-    const inner=west?p.half+2.16:4.13
+    const inner=west?p.half+throatHalf:4.13
     m.axis(p,sign*(inner+outside)/2,(top-.56)*.5,dir*.15,outside-inner,top+.56,3,concrete)
     m.axis(p,sign*(outside-.2),top*.48,dir*3,.4,top*1.04,4.2,bevel)
   }
@@ -213,7 +223,7 @@ function portal(m:Batch,p:Section,west:boolean){
   m.axis(p,0,top-.21,dir*1.67,outside*2,.18,.1,shade)
 }
 
-function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<typeof paint>){
+function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<typeof paint>,daylight:boolean){
   const structure=new Batch(),detail=new Batch()
   let at=0
   for(let i=0;i<rows.length-1;i++){
@@ -236,7 +246,7 @@ function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<t
     for(const x of [-4,-2,0,2,4])detail.axis(abutment,x,-4.21,4.15,.048,5.51,.055,shade)
     structure.axis(abutment,0,-5.65,4.15,width,1.23,.19,bevel)
   }else structure.axis(abutment,0,-3.49,0,width,6.39,1.4,bevel)
-  portal(structure,west?rows[0]:rows[rows.length-1],west)
+  portal(structure,west?rows[0]:rows[rows.length-1],west,west&&daylight)
   const name=west?'Sörnäisten metrosilta':'Kulosaaren metrosilta'
   const main=structure.add(root,mat,name,true),fine=detail.add(root,mat,name+' – kaiteet')
   if(!main||!fine)throw Error('Missing approach mesh')
@@ -254,11 +264,27 @@ function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<t
   }
 }
 
-export function createMetrosilta(root:Object3D,data:unknown){
+export function createMetrosilta(root:Object3D,data:unknown,daylight=false){
   if(data===undefined||data===null)return
   const approaches=readMetro(data)
   const mat=paint()
   mat.shadowSide=BackSide
-  const spans=approaches.map(model=>build(root,model,mat))
-  return {update({x,z}:{x:number,z:number}){for(const update of spans)update(x,z)}}
+  const spans=approaches.map(model=>build(root,model,mat,daylight))
+  const mouth=approaches[0].rows[0]
+  return {terrainCut:daylight?portalCut(mouth):undefined,update({x,z}:{x:number,z:number}){for(const update of spans)update(x,z)}}
+}
+
+// The ramp crosses both openings between grid vertices. Keep each
+// cut inside the concrete lining, including the rail bed and soffit.
+function portalCut(p:Section){
+  return (x:number,z:number,size:number)=>{
+    if(x>p.x+10||x+size<p.x-10||z>p.z+10||z+size<p.z-10)return ''
+    return `
+      vec2 bank=worldPos.xz-vec2(${p.x},${p.z});
+      vec2 axis=vec2(${p.tx},${p.tz});
+      float u=dot(bank,axis), v=dot(bank,vec2(-axis.y,axis.x));
+      float h=worldPos.y-(v<0.?float(${p.y}):float(${p.south}));
+      if(u> -${throatDepth}. && u<1.75 && abs(abs(v)-float(${p.half}))<${throatHalf}-.11 && h>-.42 && h<${throatHeight}-.09)discard;
+    `
+  }
 }
