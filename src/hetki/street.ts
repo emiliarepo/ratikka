@@ -249,14 +249,14 @@ export const street=[
   solo('H0105',-30,'cygnet','spring'),solo('H0269',-17,'relay'),
   solo('H0421',-20,'semaphore'),solo('H0125',-13,'kiln'),
   solo('H0279',-15,'nesting','spring'),solo('H0297',-10,'bargain'),
-  solo('H0414',-18,'beacon'),solo('H0833',-32,'otter'),
+  solo('H0414',-12,'beacon'),solo('H0833',-32,'otter'),
   solo('H0323',-16,'orrery'),solo('H0245',-11,'midway','summer'),
   solo('H0627',-26,'forecast'),solo('H0141',-22,'gallop'),
   act('H0868',-26,'lens',2),act('H0870',24,'move'),act('H0874',-26,'wind',2),
   act('H0876',-31,'cake'),act('H0884',27,'fox'),act('H0886',-30,'willow',2,'spring'),
   act('H0857',-31,'accordion'),act('H0610',-26,'key'),act('H0881',-17,'pup'),
   act('H0128',-8,'kite'),act('H0301',-21,'map',2),act('H0638',28,'scarf',3),
-  act('H0291',18,'slate'),act('H0239',-32,'duck'),act('H0333',-12,'books'),
+  act('H0291',12,'slate'),act('H0239',-32,'duck'),act('H0333',-12,'books'),
   act('H0327',-12,'cup',2)
 ]
 

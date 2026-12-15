@@ -123,10 +123,18 @@ def exercise(browser, url, folder, keys, phone=False):
     page.evaluate(START,[keys[0],60])
     page.wait_for_timeout(800)
     assert count==len(clips) and page.locator('#speech-caption').is_hidden()
-    page.evaluate('Object.assign(ratikka.settings,{muted:false,captions:false})')
-    page.evaluate(START,[keys[0],60])
-    page.wait_for_timeout(800)
-    assert count+1==len(clips) and page.locator('#speech-caption').is_hidden()
+    page.evaluate("""()=>{
+        ratikka.loading=true
+        Object.assign(ratikka.settings,{muted:false,captions:false})
+    }""")
+    with page.expect_request('**/speech/stops/*.mp3',timeout=6000) as playing:
+        final=page.evaluate(START,[keys[0],60])
+    assert playing.value.url.endswith('/'+final['clip']+'.mp3')
+    page.wait_for_function("""line=>{
+        const tag=document.querySelector('#speech-caption')
+        return tag.textContent===line && tag.hidden
+    }""",arg=final['caption'],timeout=6000)
+    assert count+1==len(clips),(count,clips[count:])
     reading=page.evaluate('meter()')
     print(reading,flush=True)
     assert .001<reading['rms']<reading['peak']<1 and reading['total']>48000
@@ -145,7 +153,7 @@ def main():
     keys=['12-0','12-1']
     if '15-0' in json.loads(gzip.decompress((args.web/'city/paths.rc').read_bytes()))['routes']:
         keys += ['15-0','15-1']
-    keys += ['nesting','otter','midway']
+    keys += ['nesting','otter','midway','beacon']
     with serve(args.web.resolve()) as url:
         if args.webkit:
             with sync_playwright() as pw:

@@ -45,3 +45,19 @@ All 178 clips decoded and covered 363 distinct platform codes across both inputs
 Listening included Rautatientori, Hakaniemi, Nihti, Korkeasaari, Yliskylän keskusta, Itäkeskus, Keilaniemi, both Linnanmäki qualifiers, Lahdenpohja and Tilkka. The first Aalto-yliopisto take swallowed the start of yliopisto. A space in the Finnish prompt made the vowel clearer. Swedish delivery can sound Swedish from Sweden, especially on Finnish place names. This is a sample review in isolation. Native-speaker review and listening against tram noise remain open.
 
 For the optional player build, follow the [reviewed speech installation](voices.md#install-the-reviewed-speech-locally). The public index keeps only the ID, platform codes, original Finnish and Swedish names and duration for each stop.
+
+## Playing announcements in the game
+
+The first audible line after leaving a platform is the next public stop in Finnish and Swedish. The trigger normally lies 16 m past the departure marker, or a quarter of a short interval. It requires forward motion and at least 12 m remaining to the stop. It skips terminal connectors. Changing the journey resets the call history. A PA call interrupts nearby conversation.
+
+Sound settings control speech level, next stops, nearby voices and captions. The start screen and About identify the synthesized voices. Captions reproduce the bilingual stop names and the English meaning of local dialogue. Speech is optional on local builds that lack the recordings.
+
+After installing the [reviewed recordings](voices.md#install-the-reviewed-speech-locally), run the browser checks from the repository root.
+
+```sh
+.venv/bin/python -B qa/speech_playback.py
+.venv/bin/python -B qa/speech_playback.py --phone
+.venv/bin/python -B qa/speech_playback.py --webkit
+```
+
+The expanded build exercised line 12 cab and line 15 saloon views in both directions. Each run checked 15 and 60 Hz simulation steps, four English, Finnish or Swedish performances, captions, mute and pause. Chromium desktop, Chromium phone emulation and desktop WebKit all produced audible output without digital clipping in the sampled intervals. This checks mixed samples and cue selection. Human judgments of pronunciation and intelligibility against street noise remain open.
