@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.8.4',
+    date:'2026-12-15',
+    notes:[
+      'In Drive mode, you can now open the tram doors when stopped within 10 metres of the platform marker, up from 6.5 metres. The doors still open on the platform side.',
+      'Ajotilassa raitiovaunun ovet voi nyt avata, kun vaunu on pysähtynyt enintään 10 metrin päähän pysäkkimerkistä. Aiempi raja oli 6,5 metriä. Ovet avautuvat edelleen laiturin puolelle.'
+    ]
+  },
+  {
     version:'1.8.3',
     date:'2026-12-15',
     notes:[

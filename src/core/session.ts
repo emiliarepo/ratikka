@@ -309,7 +309,11 @@ export class Session{
     if(!p)throw Error('Missing walker')
     return {...p,tx:Math.sin(p.bearing),tz:-Math.cos(p.bearing)}
   }
-  get stop(){return this.walking?-1:this.route.atStop(this.train.s,6.5)}
+  get stop(){
+    if(this.walking)return -1
+    if(this.mode==='drive'&&this.train instanceof Cab)return this.train.dockingStop()
+    return this.route.atStop(this.train.s,6.5)
+  }
   get next(){
     const t=this.train
     const here=this.stop

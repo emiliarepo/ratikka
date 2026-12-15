@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route,type Point} from '../web/core/route.js'
+import {Cab} from '../web/core/drive.js'
 import {Timetable} from '../web/core/service.js'
 import {createSharing} from '../web/sharing/index.js'
 import {Session,isSessionSave,type JourneyGround} from '../web/core/session.js'
@@ -119,4 +120,19 @@ test('a mid-route ride starts at the same held position that seeds road traffic'
     restored.start(saved)
     assert.equal(restored.train.s,session.train.s)
   }
+})
+
+test('Drive shows and restores a platform within the wider docking window',()=>{
+  const g=game()
+  g.start({mode:'drive',key,index:1,s:383,time:180})
+  assert.equal(g.stop,1)
+  assert.ok(g.train instanceof Cab)
+  assert.equal(g.train.toggleDoors(),'opening')
+  for(let i=0;i<120;i++)g.advance(1/60)
+  assert.equal(g.interaction(),'exit')
+  const resumed=game()
+  resumed.start(snapshot(g))
+  assert.equal(resumed.stop,1)
+  assert.equal(resumed.interaction(),'exit')
+  assert.equal(resumed.train.s,383)
 })
