@@ -18,9 +18,9 @@ Drive across the water to Laajasalo, watch Helsinki go by from a window seat, or
 
 | Line | Where to look |
 | --- | --- |
-| **12 · Yliskylä** | Take the cab at sunset. Follow the rails past Korkeasaari and across Kruunuvuorensilta, then look for the glazed balconies on Koirasaarentie. |
+| **12 · Laajasalo** | Take the cab at sunset. Follow the rails past Korkeasaari and across Kruunuvuorensilta, then look for the glazed balconies on Koirasaarentie as you approach Yliskylä. |
 | **9 · Ilmala** | Look right at Simonkatu around noon. Someone in the crowd is having trouble holding on to a silver balloon. |
-| **4 · Katajanokka** | Hop off at Vyökatu and look for the smallest lighthouse on the route. |
+| **4 · Munkkiniemi** | Hop off at Vyökatu around noon and look for the smallest lighthouse on the route. |
 | **13 · Länsi-Pasila** | Take a window seat through the allotment gardens at Vallilanlaakso. Get out at Pasila and walk across the glass footbridge by Tripla. |
 
 **For a winter evening**, choose winter and a time after 16:00. Start at the Stockmann Christmas window on Aleksanterinkatu and follow the [Lux Helsinki light installations](docs/events.md#original-winter-installations) to the waterfront.
@@ -37,8 +37,8 @@ Press **M** to find a stop or a moving tram. Search in Finnish or Swedish. Use *
 | Activity | Controls |
 | --- | --- |
 | Drive | Hold W for power, S to brake, F for emergency braking. Release to coast. Space operates the doors at a platform. B rings the bell. You can also use [the physical desk](docs/desk.md). At the final stop, start a return trip in the same car. R switches ends when stopped with the doors shut. |
-| Ride | Step aboard through open doors. Walk the aisle with WASD. Look at a free seat and press E to sit or stand. E also boards and steps out at the doors. T skips to the next service. Q takes the cab, X changes ride speed, K opens a seat plan. |
-| Walk | WASD moves, Shift runs. Click to capture the mouse and press Escape to release it, or drag to look. Use the wheel to zoom, C for first or third person. |
+| Ride | Step aboard through open doors. Walk the aisle with WASD. Look at a free seat and press E to sit or stand. E also boards and steps out at the doors. Q takes the cab, X changes ride speed, K opens a seat plan. |
+| Walk | WASD moves, Shift runs. Press T near a stop to wait for the next service. Click to capture the mouse and press Escape to release it, or drag to look. Use the wheel to zoom, C for first or third person. |
 | [Bird mode](docs/lento.md) | Press G to freeze a journey and fly. WASD moves, R and F change altitude. O orbits and Space starts or stops cruising. Press G again to return. |
 | Cameras | 1–6 choose driver, passenger, aisle, chase, trackside or forward view. V resets the camera. |
 | Journey | M finds stops, live trams and your previous location. Search by Finnish or Swedish name, line, destination or code. H hides controls. P pauses and resumes. Esc also pauses once the browser releases the pointer. Continue recovers the last local session. |
