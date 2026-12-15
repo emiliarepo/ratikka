@@ -401,6 +401,7 @@ export class CityView {
     if(this.ring.group.visible)this.ring.update(ctx)
     this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600
     this.halli.update(ctx)
+    this.terrain.shared.rcHigh.value=this.quality===2&&!this.mobile
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900
