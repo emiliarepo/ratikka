@@ -298,3 +298,4 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - #233 corrects the [Vallilanlaakso tram reservation](laakso.md) and bounds stray fallback paving on grass track, including Korkeasaari. The rail alignment is unchanged. The expanded city is rebuilding locally.
 - #226 is open. The [traffic tests](traffic.md) found road conflicts and separate terminal scheduling problems. Keep the two diagnoses separate. The [next two films](roadmap.md#next-two-trailers) are queued for published gameplay.
 - The public game remains 1.3.1.
+- Local flora work reduces the abrupt change in birch crown width on line 13 and stabilizes distant trees during pans. See the [rolling daylight comparison](flora.md#rolling-daylight-comparison-december-2026) for the matched line 12 and 13 cameras, refresh measurements and remaining branch and shadow changes. No public update.

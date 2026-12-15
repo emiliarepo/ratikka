@@ -34,18 +34,14 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
           vMapUv = (vMapUv + vec2(mod(cell,4.), 1.-floor(cell*.25)))*.25;
           vColor.r = color.r * (instanceColor.r - 2.*cell);
         `}
-        ${level===2?`
-          vec3 right = normalize(vec3(viewMatrix[0].x,0.,viewMatrix[2].x));
-          transformed.xz = right.xz * (transformed.x + transformed.z);
-        `:''}
-        ${level===1?`
+        ${level?`
+          // Mirror the same atlas projection at both distances.
+          transformed.x = position.x * (fract(phase) < .5 ? -1. : 1.) + (transformed.x-position.x);
           // A tree's bearing depends on eye position only. Panning inside
           // the tram must not spin the crown or move its foot.
           vec2 eye = cameraPosition.xz - origin.xz;
           vec2 front = eye * inversesqrt(max(.0001,dot(eye,eye)));
           transformed.xz = vec2(front.y,-front.x)*transformed.x + front*transformed.z;
-        `:''}
-        ${level?`
           // Project all slices onto one rounded envelope.
           vec3 offset = mat3(modelViewMatrix) * (mat3(instanceMatrix) * transformed);
           float height = length(instanceMatrix[1].xyz);

@@ -76,7 +76,7 @@ function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry, materials and depth at every LOD',()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'864d5f1684c43d489272a04cd4d06a3ce2de4c2715a17f9f3d67dcf660067e47')
+  assert.equal(snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'0239567a6fbba4226a947897f96e7c1666c23707965c4fe3b951ee0cb36fd878')
 })
 
 function isPlants(value:unknown):value is Plant[]{
@@ -90,7 +90,7 @@ test('packed Helsinki flora fixture through all LODs',{skip:!process.env.FLORA_T
   const tile:unknown=JSON.parse(gunzipSync(readFileSync(process.env.FLORA_TILE)).toString())
   assert.ok(tile&&typeof tile==='object'&&'i' in tile&&'k' in tile&&'plants' in tile&&isPlants(tile.plants))
   assert.deepEqual([tile.i,tile.k,tile.plants.length],[9,-10,536])
-  assert.equal(snapshot(tile.plants),'211de4145d3afbeb92383b8cc7a83e9e333b8988c1dc07a6b2e83eee3339d439')
+  assert.equal(snapshot(tile.plants),'aa4320629528412289950e4f7b000338edf24bd4647b6ffdae2c4d13b0108eb4')
 })
 
 
