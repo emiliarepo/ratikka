@@ -17,6 +17,8 @@ def skewed_pair(city, strip):
     """Require a long, narrow reservation with two independently mapped tram ways."""
     g = strip.g
     if (strip.get('material') != ROAD or strip.get('alatyyppi') != 'Ajorata, muu'
+            or strip.get('bridge','no') != 'no' or strip.get('tunnel','no') != 'no'
+            or str(strip.get('layer','0')) != '0' or str(strip.get('level','0')) != '0'
             or strip.get('alueen_kayttotarkoitus') != 'Joukkoliikennekatu'
             or strip.get('materiaali') != 'Ei tiedossa' or not strip.get('alueen_nimi')
             or g.geom_type != 'Polygon' or not g.is_valid or g.interiors
