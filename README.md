@@ -1,31 +1,38 @@
-# RATIKKA
+<p align="center">
+  <a href="https://ratikka.emiliarepo.dev/"><img src="web/identity/ratikka-helsinki.png" alt="Play RATIKKA, a Helsinki tram simulator. A green-and-white line 12 tram curves past the harbour." width="960"></a>
+</p>
 
-Drive Helsinki tram lines **1–13**, take a seat as a passenger, or explore the city on foot. Lines **1, 4–10, 1T and 5T** are in beta. The line selector switches between the weekend and weekday service days. Choose a direction with the swap button. Lines 11 and 13 offer both the classic Valmet and the Artic.
+<p align="center">
+  <strong><a href="https://ratikka.emiliarepo.dev/">Play RATIKKA in your browser</a></strong> ·
+  <a href="CHANGELOG.md">What’s new</a> ·
+  <a href="https://ratikka.emiliarepo.dev/data">Credits and open data</a>
+</p>
 
-## Play
+# Helsinki by tram
 
-[Play in the browser](https://ratikka.emialis.chatgpt.site/) · [Changelog](CHANGELOG.md) · [Data, credits and licences](https://ratikka.emialis.chatgpt.site/data) · [Verification](docs/web-edition.md)
+Drive across the water to Laajasalo, watch Helsinki go by from a window seat, or step off at the next stop and explore on foot. You can change trams, take over the cab or keep walking. Your journey stays on your device.
 
-## Play a prepared checkout
+**RATIKKA** is a free 3D tram simulator built from Helsinki’s street surveys, building models and public transport timetables. It runs in a WebGL 2 browser with keyboard, touch or a [gamepad](docs/gamepad.md).
 
-Run `npm start` from the repository root and open [RATIKKA on this computer](http://127.0.0.1:8123). The local server binds to loopback. On macOS, `native/macos/build.sh` packages the same version for offline use. Launch with `open build/RATIKKA.app`. The development build is ad hoc signed for local testing.
+## Pick a first ride
 
-The new checkout needs `web/city` and `web/vendor` first. These generated resources stay out of version control.
+| Line | Where to look |
+| --- | --- |
+| **12 · Yliskylä** | Take the cab at sunset. Follow the rails past Korkeasaari and across Kruunuvuorensilta, then look for the glazed balconies on Koirasaarentie. |
+| **9 · Ilmala** | Look right at Simonkatu around noon. Someone in the crowd is having trouble holding on to a silver balloon. |
+| **4 · Katajanokka** | Hop off at Vyökatu and look for the smallest lighthouse on the route. |
+| **13 · Länsi-Pasila** | Take a window seat through the allotment gardens at Vallilanlaakso. Get out at Pasila and walk across the glass footbridge by Tripla. |
 
-## Build from open data
+**For a winter evening**, choose winter and a time after 16:00. Start at the Stockmann Christmas window on Aleksanterinkatu and follow the [Lux Helsinki light installations](docs/events.md#original-winter-installations) to the waterfront.
 
-Use Python 3.11+, Node 20+ with npm and a WebGL 2 browser. Install FFmpeg with libmp3lame and ffprobe for the original music. The game also runs with just tram and city sounds. Allow several GB of temporary space and an internet connection for the first build.
+The public game covers **lines 1–13**, with **1T and 5T** taking over from 1 and 5 at weekends. The journey picker selects the right service day. On lines 11 and 13, try the same stretch in the classic Valmet and the Artic. Lines 1, 4–10, 1T and 5T carry a Beta label while their routes and street details get another pass.
 
-```sh
-python3 scripts/setup.py
-npm start
-```
+## From the cab to the street
 
-Setup creates a project environment, installs the dependencies, fetches open data, rebuilds Helsinki and checks tile joins. It reuses the data cache if interrupted. Add `--colours` to sample the optional municipal palette or `--mac` to build the local macOS app.
+Press **M** to find a stop or a moving tram. Search in Finnish or Swedish. Use **E** by an open door to get on or off, or look at a free seat to sit down. Press **G** to pause the action and fly above the city.
 
-After setup, `.venv/bin/python scripts/build.py` recompiles from the cache. Use `npm run build` for TypeScript edits alone. See [rebuilding the city](docs/rebuilding.md) for individual steps, timetable selection, source fingerprints and offline requirements.
-
-## Controls
+<details>
+<summary><strong>Driving, walking, camera controls and sound</strong></summary>
 
 | Activity | Controls |
 | --- | --- |
@@ -41,9 +48,38 @@ Use the keyboard, touch controls or a [standard gamepad](docs/gamepad.md). Tap t
 
 Touch devices have a steering pad on foot, cab controls and tap targets for transfers. The game has no telemetry or hosted saves.
 
+</details>
+
+## How Helsinki takes shape
+
+The [city compiler](docs/city.md) brings tram tracks, street surfaces, terrain and building surveys into one coordinate system. The game streams small pieces of the city as you travel. At street level, hand-built landmarks and [short neighbourhood scenes](docs/events.md) sit alongside automatically generated blocks. The [original score](docs/score.md) changes with the journey.
+
+Read about [how we made the 58-second film *Yli veden*](cinema/README.md), explore the [network](docs/central.md), or see [how the public edition is verified](docs/web-edition.md).
+
+## Run locally
+
+### With a prepared city
+
+Run `npm start` from the repository root and open [RATIKKA on this computer](http://127.0.0.1:8123). The local server binds to loopback. On macOS, `native/macos/build.sh` packages the same version for offline use. Launch with `open build/RATIKKA.app`. The development build is ad hoc signed for local testing.
+
+The local game needs `web/city` and `web/vendor`. A fresh clone contains the code that builds them.
+
+### From a fresh checkout
+
+Use Python 3.11+, Node 20+ with npm and a WebGL 2 browser. Install FFmpeg with libmp3lame and ffprobe for the original music. The game also runs with just tram and city sounds. Allow several GB of temporary space and an internet connection for the first build.
+
+```sh
+python3 scripts/setup.py
+npm start
+```
+
+Setup creates a project environment, installs the dependencies, fetches open data, rebuilds Helsinki and checks tile joins. It reuses the data cache if interrupted. Add `--colours` to sample the optional municipal palette or `--mac` to build the local macOS app.
+
+After setup, `.venv/bin/python scripts/build.py` recompiles from the cache. Use `npm run build` for TypeScript edits alone. See [rebuilding the city](docs/rebuilding.md) for individual steps, timetable selection, source fingerprints and offline requirements.
+
 ## Verify
 
-Start with the [route and integration checks](docs/northbound.md) for the northern extension. Run them with the same set of lines used for the city build.
+See the [contributor guide](AGENTS.md) for quick checks. Run the [network checks](docs/central.md#checks) and the [route tests](docs/northbound.md) with the same set of lines used for the city build.
 
 ```sh
 npm run typecheck
