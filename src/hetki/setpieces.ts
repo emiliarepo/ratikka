@@ -21,6 +21,12 @@ export type SetPieceId=
   |'carpet-wash'
   |'sofa-measure'
   |'march-sun'
+  |'outdoor-concert'
+  |'market-stalls'
+  |'helsinki-cup'
+  |'brass-parade'
+  |'harbour-crane'
+  |'ice-rink'
 
 export interface SetPieceSite {
   readonly id:SetPieceId
@@ -259,6 +265,84 @@ export const setPieceSites:readonly SetPieceSite[]=[
       {phase:'bask',duration:5},
       {phase:'blink',duration:3}
     ])
+  },
+  {
+    id:'outdoor-concert',
+    name:'Kaisaniemi Park outdoor concert stage',
+    location:'Kaisaniemi / Helsingin yliopisto',
+    x:92,y:3.4,z:-465,yaw:0.25,radius:140,
+    gate:{seasons:['summer','autumn'],fromHour:14,toHour:23},
+    timeline:createTimeline([
+      {phase:'soundcheck',duration:4},
+      {phase:'verse',duration:6},
+      {phase:'encore',duration:5},
+      {phase:'bow',duration:3}
+    ])
+  },
+  {
+    id:'market-stalls',
+    name:'Hakaniemi open-air market tents',
+    location:'Hakaniementori',
+    x:535,y:3.8,z:-985,yaw:-0.18,radius:120,
+    gate:{seasons:['spring','summer','autumn'],fromHour:7,toHour:16},
+    timeline:createTimeline([
+      {phase:'browse',duration:5},
+      {phase:'wave',duration:3.5},
+      {phase:'weigh',duration:4},
+      {phase:'handover',duration:3.5}
+    ])
+  },
+  {
+    id:'helsinki-cup',
+    name:'Helsinki Cup youth football warm-up',
+    location:'Töölön pallokenttä / Eläintarha',
+    x:-520,y:12.4,z:-1710,yaw:0.42,radius:120,
+    gate:{seasons:['summer'],fromHour:8,toHour:20},
+    timeline:createTimeline([
+      {phase:'pass',duration:4.5},
+      {phase:'huddle',duration:3.5},
+      {phase:'count',duration:4},
+      {phase:'cheer',duration:3}
+    ])
+  },
+  {
+    id:'brass-parade',
+    name:'Esplanadi marching brass band',
+    location:'Esplanadi / Aleksanterinkatu',
+    x:65,y:3.6,z:168,yaw:1.57,radius:110,
+    gate:{seasons:['spring','summer','autumn'],fromHour:11,toHour:19},
+    timeline:createTimeline([
+      {phase:'march-in',duration:5},
+      {phase:'fanfare',duration:4},
+      {phase:'sway',duration:4},
+      {phase:'march-out',duration:5}
+    ])
+  },
+  {
+    id:'harbour-crane',
+    name:'Jätkäsaari slewing tower crane',
+    location:'Jätkäsaari / Länsiterminaali',
+    x:-1260,y:2.8,z:1120,yaw:-0.6,radius:180,
+    gate:{fromHour:7,toHour:20},
+    timeline:createTimeline([
+      {phase:'hoist',duration:5},
+      {phase:'slew-left',duration:6},
+      {phase:'lower',duration:4},
+      {phase:'slew-right',duration:6}
+    ])
+  },
+  {
+    id:'ice-rink',
+    name:'Rautatientori Jääpuisto winter skating rink',
+    location:'Rautatientori',
+    x:-72,y:4.4,z:-122,yaw:0.04,radius:120,
+    gate:{seasons:['winter'],fromHour:10,toHour:22},
+    timeline:createTimeline([
+      {phase:'glide',duration:6},
+      {phase:'spin',duration:4},
+      {phase:'figure-eight',duration:6},
+      {phase:'coast',duration:4}
+    ])
   }
 ] as const
 
@@ -270,18 +354,18 @@ const kayakColors=[0xe84235,0xf7c52b,0x1eb3a8,0xf27824]
 
 export function createSetPieces(part:Part){
   // Shared articulated figure parts for multi-beat choreography
-  const torso=part(48,({loft})=>{
+  const torso=part(80,({loft})=>{
     loft(white,[[0,.19,.15],[.25,.17,.14],[.48,.21,.15],[.58,.12,.1]])
   })
-  const leg=part(96,({rod,ball})=>{
+  const leg=part(160,({rod,ball})=>{
     rod(0x2d3a52,new V(0,0,0),new V(0,-.76,0),.08,.068)
     ball(ink,0,-.77,-.03,.085,.05,.13)
   })
-  const arm=part(96,({rod,ball})=>{
+  const arm=part(160,({rod,ball})=>{
     rod(white,new V(0,0,0),new V(0,-.52,0),.062,.05)
     ball(skinTone,0,-.54,0,.048,.055,.048)
   })
-  const headMesh=part(48,({ball})=>{
+  const headMesh=part(80,({ball})=>{
     ball(white,0,.11,0,.105,.13,.108)
   })
   const phone=part(4,({box})=>{
@@ -443,6 +527,60 @@ export function createSetPieces(part:Part){
     box(0xc9581b,0,.78,.36,2.35,.58,.24)
     for(const sx of sides)box(0xc9581b,sx*1.08,.62,0,.22,.46,.92)
   })
+  // Wave 3 large-event props: concert stage, market tents, soccer ball, brass horns, tower crane, ice rink
+  const stageFrame=part(1,({box,rod})=>{
+    // Elevated deck + back wall + steel truss towers + roof canopy
+    box(0x23272e,0,.55,0,9.2,1.1,5.2)
+    box(0x171a20,0,3.1,-2.45,9.0,4.2,.18)
+    for(const sx of [-4.4,4.4])for(const sz of [-2.4,2.4])
+      rod(0x9ba3ad,new V(sx,1.1,sz),new V(sx,5.4,sz),.12)
+    box(0x2b313b,0,5.55,0,9.6,.35,5.6)
+    // Speaker stacks flanking the stage
+    for(const sx of [-4.9,4.9])box(0x1b1e24,sx,2.2,1.6,1.1,2.6,1.1)
+  })
+  const stageLamp=part(6,({ball})=>ball(white,0,0,0,.24,.24,.24),'lamp')
+  const marketTent=part(3,({box,rod})=>{
+    for(const sx of [-1.45,1.45])for(const sz of [-1.2,1.2])
+      rod(0x8a9299,new V(sx,0,sz),new V(sx,2.25,sz),.035)
+    // Classic Helsinki orange-and-white market awning + wooden counter + strawberry crates
+    box(0xeb641e,0,2.52,0,3.2,.42,2.7)
+    box(0xf7f4ec,0,2.34,1.34,3.2,.18,.08)
+    box(0x9e7144,0,.44,.88,2.85,.88,.72)
+    for(const cx of [-.85,0,.85]){
+      box(0xc49562,cx,.96,.88,.64,.16,.44)
+      box(0xd92b3a,cx,1.06,.88,.54,.08,.36)
+    }
+  })
+  const soccerBall=part(1,({ball})=>ball(0xf7f7f2,0,.14,0,.14,.14,.14))
+  const brassHorn=part(5,({rod,ball})=>{
+    rod(0xf2c230,new V(0,0,0),new V(0,.04,-.42),.028,.075)
+    ball(0xffda59,0,.04,-.45,.11,.11,.04)
+  })
+  const craneMast=part(1,({box,rod})=>{
+    box(0x7a7e82,0,.6,0,2.6,1.2,2.6)
+    for(const sx of [-.65,.65])for(const sz of [-.65,.65])
+      rod(0xebad14,new V(sx,1.2,sz),new V(sx,14.2,sz),.08)
+    for(let h=2.4;h<14;h+=2.4)box(0xebad14,0,h,0,1.4,.12,1.4)
+  })
+  const craneJib=part(1,({box})=>{
+    box(0xebad14,0,.45,3.5,1.1,.9,17.5)
+    box(0x525961,0,.35,-4.6,1.6,1.1,2.2)
+    box(0x283645,0.85,-.25,1.1,.95,1.15,1.3)
+  })
+  const craneLoad=part(1,({box,rod})=>{
+    rod(0x2a3038,new V(0,0,0),new V(0,-3.2,0),.03)
+    box(0xc95224,0,-3.35,0,4.6,.34,.42)
+  })
+  const craneBeacon=part(1,({ball})=>ball(0xff2e24,0,0,0,.16,.16,.16),'lamp')
+  const rinkBoards=part(1,({box,rod})=>{
+    // White ice sheet + perimeter dasher boards + 4 warm corner light poles
+    box(0xdcebf5,0,.04,0,11.6,.08,7.6)
+    for(const sz of [-3.9,3.9])box(0xf4f6f8,0,.55,sz,12.0,1.02,.18)
+    for(const sx of [-5.9,5.9])box(0xf4f6f8,sx,.55,0,.18,1.02,7.8)
+    for(const sx of [-5.8,5.8])for(const sz of [-3.8,3.8])
+      rod(0x3a434d,new V(sx,0,sz),new V(sx,4.4,sz),.06)
+  })
+  const rinkLamp=part(4,({ball})=>ball(0xffe7a3,0,0,0,.22,.14,.22),'lamp')
   const tapeMeasure=part(1,({box})=>box(0xf5cb24,0,0,0,1.4,.04,.04))
   // Vappu student cap, picnic basket, helium balloons
   const vappuCap=part(10,({ball,box})=>{
@@ -830,6 +968,132 @@ export function createSetPieces(part:Part){
               headYaw:Math.sin(clock*.7+i)*.08
             })
             if(tilt<-.1)headMesh(fig,skinTone,0,1.32,-.04,tilt,0,0)
+          }
+          break
+        }
+        case 'outdoor-concert':{
+          stageFrame(base,white,0,0,0)
+          const lampColors=[0xff4f8b,0x4fd2ff,0xffd84f,0x8b6bff,0x4fff9f,0xff7a3d]
+          const pulse=beat.phase==='encore'?8:beat.phase==='verse'?4.5:1.8
+          for(let i=0;i<6;i++){
+            const glow=Math.sin(clock*pulse+i*1.1)>-.2
+            if(glow)stageLamp(base,lampColors[i],-3.5+i*1.4,5.2,2.1)
+          }
+          // 3 band members performing on the elevated stage deck
+          for(let i=0;i<3;i++){
+            const jump=beat.phase==='encore'?Math.abs(Math.sin(clock*6+i))*.22:0
+            drawFigure(base,{
+              x:(i-1)*2.1,y:1.1+jump,z:.2,yaw:0,coat:ink,
+              rightArmX:beat.phase==='bow'?.3:1.2+Math.sin(clock*7+i)*.35,
+              leftArmX:beat.phase==='bow'?.3:.9+Math.cos(clock*6+i)*.25
+            })
+          }
+          // 10 swaying concertgoers facing the stage
+          for(let i=0;i<10;i++){
+            const row=Math.floor(i/5),col=i%5
+            const bounce=beat.phase==='encore'?Math.abs(Math.sin(clock*5.5+i))*.14:0
+            const handsUp=beat.phase==='encore'?1.85+Math.sin(clock*6+i)*.2:beat.phase==='verse'?1.1:.3
+            drawFigure(base,{
+              x:(col-2)*1.35+(row?.5:0),y:bounce,z:4.8+row*1.55,yaw:Math.PI,
+              coat:coatColors[i%coatColors.length],rightArmX:handsUp,leftArmX:handsUp*.85
+            })
+          }
+          break
+        }
+        case 'market-stalls':{
+          for(let i=0;i<3;i++){
+            const tx=(i-1)*3.65
+            marketTent(base,white,tx,0,0)
+            const wave=beat.phase==='wave'?1.65+Math.sin(clock*7+i)*.25:beat.phase==='weigh'?.9:.45
+            drawFigure(base,{x:tx,y:0,z:-.2,yaw:0,coat:0xeb641e,rightArmX:wave,leftArmX:.45})
+          }
+          for(let i=0;i<4;i++){
+            const sx=(i-1.5)*2.5+Math.sin(clock*.7+i)*.55
+            const sz=2.15+(beat.phase==='handover'?-.35:0)
+            drawFigure(base,{
+              x:sx,y:0,z:sz,yaw:Math.PI,coat:coatColors[i%coatColors.length],
+              gait:beat.phase==='browse'?clock*3.5+i:0,
+              rightArmX:beat.phase==='handover'?1.05:.2
+            })
+          }
+          break
+        }
+        case 'helsinki-cup':{
+          const jerseyColors=[0x1f6fd4,0xd93838]
+          const huddle=beat.phase==='huddle'||beat.phase==='count'
+          const ballX=beat.phase==='pass'?Math.sin(clock*3.6)*2.4:0
+          const ballZ=beat.phase==='pass'?Math.cos(clock*3.6)*1.2:.8
+          soccerBall(base,white,ballX,Math.abs(Math.sin(clock*5))*.18,ballZ)
+          // Coach counting players on fingers
+          drawFigure(base,{
+            x:0,y:0,z:-2.4,yaw:0,coat:ink,
+            headYaw:beat.phase==='count'?Math.sin(clock*3.5)*.75:0,
+            rightArmX:beat.phase==='count'?1.25:beat.phase==='cheer'?1.7:.35
+          })
+          for(let i=0;i<6;i++){
+            const ang=i*Math.PI/3
+            const rad=huddle?1.65:3.2
+            const px=Math.cos(ang)*rad,pz=Math.sin(ang)*rad*.7
+            drawFigure(base,{
+              x:px,y:0,z:pz,yaw:Math.atan2(-px,-2.4-pz),
+              coat:jerseyColors[i%2],
+              gait:beat.phase==='pass'?clock*6+i:0,
+              rightArmX:beat.phase==='cheer'?1.85:.25,leftArmX:beat.phase==='cheer'?1.7:.2
+            })
+          }
+          break
+        }
+        case 'brass-parade':{
+          const z=beat.phase==='march-in'?lerp(6.5,0,beat.eased):
+            beat.phase==='fanfare'||beat.phase==='sway'?0:
+            lerp(0,-6.5,beat.eased)
+          const marching=beat.phase==='march-in'||beat.phase==='march-out'
+          for(let i=0;i<5;i++){
+            const col=i===0?0:(i%2?-.85:.85)
+            const row=i===0?0:Math.ceil(i/2)*1.2
+            const sway=beat.phase==='sway'?Math.sin(clock*4+i)*.18:0
+            const fig=drawFigure(base,{
+              x:col,y:0,z:z+row,yaw:sway,coat:0x1b355e,
+              gait:marching?clock*5.4+i*.3:0,
+              rightArmX:1.15,leftArmX:1.1
+            })
+            brassHorn(fig,gold,0,1.22,-.18,beat.phase==='fanfare'?-.22:0,0,0)
+          }
+          break
+        }
+        case 'harbour-crane':{
+          craneMast(base,white,0,0,0)
+          const slew=beat.phase==='hoist'?-.45:
+            beat.phase==='slew-left'?lerp(-.45,.85,beat.eased):
+            beat.phase==='lower'?.85:
+            lerp(.85,-.45,beat.eased)
+          const trolleyZ=beat.phase==='hoist'||beat.phase==='lower'?8.5:9.8
+          const dropY=beat.phase==='hoist'?lerp(-3.5,0,beat.eased):
+            beat.phase==='lower'?lerp(0,-3.5,beat.eased):0
+          const jibBase=transform(base,0,14.2,0,0,slew,0)
+          craneJib(jibBase,white,0,0,0)
+          craneLoad(jibBase,white,0,dropY,trolleyZ,0,Math.sin(clock*1.5)*.08,0)
+          if(Math.sin(clock*4)>0)craneBeacon(jibBase,0xff2e24,0,1.25,12.1)
+          for(const sx of [-2.4,2.4]){
+            const wFig=drawFigure(base,{x:sx,y:0,z:2.4,yaw:Math.atan2(-sx,-2.4),coat:0xe88b1a,rightArmX:.8})
+            hardhat(wFig,white,0,1.28,0)
+          }
+          break
+        }
+        case 'ice-rink':{
+          rinkBoards(base,white,0,0,0)
+          for(const sx of [-5.8,5.8])for(const sz of [-3.8,3.8])rinkLamp(base,0xffe7a3,sx,4.45,sz)
+          for(let i=0;i<6;i++){
+            const theta=clock*(beat.phase==='spin'?1.8:.9)+i*Math.PI/3
+            const sx=Math.sin(theta)*4.2
+            const sz=beat.phase==='figure-eight'?Math.sin(theta*2)*2.4:Math.cos(theta)*2.5
+            const dx=Math.cos(theta)*4.2
+            const dz=beat.phase==='figure-eight'?Math.cos(theta*2)*4.8:-Math.sin(theta)*2.5
+            const yaw=beat.phase==='spin'?clock*5+i:Math.atan2(dx,dz)
+            drawFigure(base,{
+              x:sx,y:.08,z:sz,yaw,coat:coatColors[i%coatColors.length],
+              gait:clock*3.2+i,rightArmX:.55,leftArmX:.55
+            })
           }
           break
         }
