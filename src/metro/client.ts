@@ -314,8 +314,13 @@ export class MetroClient {
     void this.app.start({mode:'walk',key:e.key,point:e,time})
   }
   private help(){
-    const transfer=this.service.stations.some(s=>s.platforms)
-      ?' At Kalasatama, choose Other platform or press R to cross by the concourse. Then press T to wait for a train.':''
+    const stations=this.service.stations
+    let transfer=''
+    if(stations.at(-1)?.platforms){
+      transfer=' At Kalasatama, choose Change platforms or press T for the return train.'
+    }else if(stations.some(s=>s.platforms)){
+      transfer=' At Kalasatama, choose Other platform or press R to cross by the concourse. Then press T to wait for a train.'
+    }
     this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. At an open door or exit, press E. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C to change views. Press Q at an open door to take the controls. Space opens or closes the doors. Hold W for power, S for brake, F for an emergency stop. Automatic braking protects the end of each run.</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
   }
   private diagram(){
