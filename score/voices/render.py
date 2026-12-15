@@ -1,6 +1,7 @@
 """Offline voice audition. No automatic downloads or publication."""
 import argparse
 import csv
+from functools import lru_cache
 import hashlib
 import json
 import re
@@ -10,9 +11,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1] / ".local/voices"
-S3 = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/"
 PIPER = "https://huggingface.co/rhasspy/piper-voices/resolve/58a8b9408e89ae616f72cdef2df05ebce43aa58d/"
-NOTICE = "Encounter voices are AI-generated. Kohtaamisten puhe on tuotettu tekoälyllä. Rösterna är AI-genererade."
+NOTICE = "RATIKKA · Helsinki"
 
 
 def digest(path):
@@ -21,8 +21,6 @@ def digest(path):
 
 
 def source(name):
-    if name.startswith("s3/"):
-        return S3 + name[3:]
     key, ext = name.split(".", 1)
     locale, voice, quality = key.split("-")
     file = ext if ext == "MODEL_CARD" else name
@@ -54,8 +52,9 @@ def lines():
             raise ValueError(key)
         seen.add(key)
         row["role"], row["lang"] = key.split("-")
-        row["speed"], row["cue"], row["seed"] = float(row["speed"]), float(row["cue"]), int(row["seed"])
-        if not (re.fullmatch("[FM][1-5]", row["voice"]) and 0.8 <= row["speed"] <= 1.2
+        row["speed"], row["cue"], row["pitch"] = float(row["speed"]), float(row["cue"]), float(row["pitch"])
+        if not (re.fullmatch(row["lang"] + "_[A-Z]{2}-[a-z]+-medium", row["voice"])
+                and .9 <= row["pitch"] <= 1.1 and 0.8 <= row["speed"] <= 1.2
                 and 0 <= row["cue"] <= 1 and row["dialogue"].strip() and row["subtitle"].strip()):
             raise ValueError(key)
     return rows
@@ -69,11 +68,6 @@ def save(folder, key, samples, rate):
     if not np.isfinite(peak) or peak < 0.0001:
         raise ValueError(key)
     if folder == ROOT / "clips":
-        # Keep leading fricatives and word endings even on faster future takes.
-        active = np.flatnonzero(np.abs(samples) > peak * 0.003)
-        start = max(0, min(int(rate * 0.24), active[0] - int(rate * 0.06)))
-        end = max(len(samples) - int(rate * 0.25), active[-1] + int(rate * 0.1))
-        samples = samples[start:end]
         if not 1 <= len(samples) / rate <= 3:
             raise ValueError(f"{key} outside 1–3 s, adjust text or speed")
         gain = min(0.8 / peak, 0.08 / np.sqrt(np.mean(samples ** 2)))
@@ -89,46 +83,56 @@ def save(folder, key, samples, rate):
     return dict(duration=round(len(samples) / rate, 3), rate=rate, wav=digest(wav), mp3=digest(mp3))
 
 
-def piper(name, text):
-    import numpy as np
+@lru_cache(maxsize=6)
+def load_voice(name):
     import onnxruntime as ort
     from piper_tts.config import PiperConfig
     from piper_tts.voice import PiperVoice
+    ort.set_seed(1303)
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
     options.inter_op_num_threads = 1
     config = PiperConfig.from_dict(json.loads((ROOT / f"{name}.onnx.json").read_text()))
     session = ort.InferenceSession(str(ROOT / f"{name}.onnx"), options, providers=["CPUExecutionProvider"])
-    voice = PiperVoice(session, config)
-    return np.concatenate([chunk.audio_float_array for chunk in voice.synthesize(text)]), config.sample_rate
+    return PiperVoice(session, config)
+
+
+def piper(name, text, speed=1., pitch=1., *, announcement=False):
+    import numpy as np
+    from piper_tts.config import SynthesisConfig
+    voice = load_voice(name)
+    rate = voice.config.sample_rate
+    settings = SynthesisConfig(length_scale=pitch / speed, noise_scale=.45,
+                               noise_w_scale=.12 if announcement else .3)
+    parts = []
+    for chunk in voice.synthesize(text, settings):
+        if parts:
+            parts.append(np.zeros(round(.09 * rate)))
+        parts.append(chunk.audio_float_array)
+    samples = np.concatenate(parts)
+    if pitch != 1:
+        samples = np.interp(np.arange(0, len(samples), pitch), np.arange(len(samples)), samples)
+    peak = np.max(np.abs(samples))
+    if not np.isfinite(peak) or peak < .001:
+        raise ValueError(f"No speech for {text}")
+    # Low-level room noise in the source can outlast the name by half a second.
+    # Retain soft fricatives on both sides of the voiced region.
+    active = np.flatnonzero(abs(samples) > peak * .028)
+    samples = samples[max(0, active[0] - round(rate*.095)):active[-1] + round(rate*.115)]
+    return samples, rate
 
 
 def render():
     import numpy as np
-    from supertonic import TTS
-    tts = TTS(model_dir=ROOT / "s3", auto_download=False, intra_op_num_threads=2, inter_op_num_threads=1)
     rows = lines()
-    audition = ROOT / "comparison"
     clips = ROOT / "clips"
     for row in rows:
-        np.random.seed(row["seed"])
-        audio, _ = tts.synthesize(row["dialogue"], tts.get_voice_style(row["voice"]),
-                                  total_steps=10, speed=row["speed"], lang=row["lang"], silence_duration=0.15)
-        row.update(save(clips, row["id"], audio, tts.sample_rate))
-        row["licence"] = "Supertonic 3 OpenRAIL-M §6 + Attachment A (disclosure required)"
+        samples, rate = piper(row["voice"], row["dialogue"], row["speed"], row["pitch"])
+        if len(samples) < rate:
+            samples = np.pad(samples, (0, rate - len(samples)))
+        row.update(save(clips, row["id"], samples, rate))
         print(row["id"], row["duration"], flush=True)
-    names = "Helsinki. Käpylä, Katajanokka ja Hakaniemi."
-    for preset in ["F2", "M3"]:
-        np.random.seed(123)
-        audio, _ = tts.synthesize(names, tts.get_voice_style(preset), total_steps=10, lang="fi")
-        save(audition, preset, audio, tts.sample_rate)
-    del tts
-    otter = next(row["dialogue"] for row in rows if row["id"] == "otter-en")
-    for name in ["fi_FI-harri-medium", "en_US-kristin-medium", "en_US-ljspeech-medium"]:
-        save(audition, name, *piper(name, names if name.startswith("fi") else otter))
-    sequence = [audition / f"{key}.wav" for key in ["fi_FI-harri-medium", "F2", "M3",
-                "en_US-kristin-medium", "en_US-ljspeech-medium"]]
-    sequence.extend(clips / f"{row['id']}.wav" for row in rows)
+    sequence = [clips / f"{row['id']}.wav" for row in rows]
     import soundfile as sf
     montage = []
     for path in sequence:

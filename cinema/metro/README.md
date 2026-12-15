@@ -4,7 +4,7 @@ A 96-second RATIKKA 1.6 gameplay film. From a line 12 tram at Rautatientori, fol
 
 These are directed takes with cuts in space and time. The surface camera tracks a prescribed tram position. Underground, the client samples a Monday service, including its doors, passengers and desk readouts. The platform camera uses a scripted path. The boarding shot calls the game's wait and board actions and checks reach. The window and cab use the in-game cameras and glass. Key prompts, route labels and captions use the game's fonts in post.
 
-**The Finnish and Swedish announcement uses an AI-generated voice.** Retain the opening disclosure. Speech generated locally with Supertone Supertonic 3. See [announcements](../../docs/announcements.md). The Kalasatama / Fiskehamnen clip is H0026, shared with H0027, cued at 62.65 s. The mix starts on bar two of the game's *Holvikäytävä*. The offline game sound graph follows the recorded train speeds and doors with simplified distance, station reverb and centred panning. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). [Game and data credits](https://ratikka.emiliarepo.dev/data).
+See [announcements](../../docs/announcements.md). The Kalasatama / Fiskehamnen clip is H0026, shared with H0027, cued at 62.65 s. The mix starts on bar two of the game's *Holvikäytävä*. The offline game sound graph follows the recorded train speeds and doors with simplified distance, station reverb and centred panning. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). [Game and data credits](https://ratikka.emiliarepo.dev/data).
 
 ## Make a local copy
 

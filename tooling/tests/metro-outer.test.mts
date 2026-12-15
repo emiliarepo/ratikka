@@ -31,7 +31,7 @@ test('each hall displays the loaded line in order and both endpoints',packed,t=>
       if(station.id==='1000106'){
         for(const arrow of ['↑','←','→'])assert.ok(labels.includes(arrow+'   A · B · C · D · E    Ulos'))
       }
-      assert.deepEqual(labels.slice(labels.indexOf('Metro')+1,-2),line.map(s=>s.fi))
+      assert.deepEqual(labels.slice(-2-line.length,-2),line.map(s=>s.fi))
       assert.ok(labels.includes('Itään  ·  '+line.at(-1)!.fi))
       assert.ok(labels.includes('Länteen  ·  '+line[0].fi))
     }

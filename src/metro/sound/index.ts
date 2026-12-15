@@ -1,5 +1,5 @@
 import { createSpeech } from '../../audio/speech.js';
-import { metroCues, stationCodes, type MetroSoundFrame } from './cues.js';
+import { metroCues, type MetroSoundFrame } from './cues.js';
 export type { MetroSoundFrame } from './cues.js';
 
 const unit = (x: number) => Math.max(0, Math.min(1, x));
@@ -37,15 +37,6 @@ export function createMetroSound(
     balance();
     caption(line);
   });
-  let codes = new Map<string, string>();
-  const request = new AbortController();
-  void fetch(new URL('../../audio/speech/index.json', import.meta.url), { signal: request.signal })
-    .then((r) => (r.ok ? r.json() : undefined))
-    .then((index) => {
-      codes = stationCodes(index);
-    })
-    .catch(() => {});
-
   let seed = 300;
   function noise() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -160,10 +151,7 @@ export function createMetroSound(
       return;
     }
     if (!cue && quiet) return;
-    if (cue?.call) {
-      const code = codes.get(cue.call);
-      if (code) voice.sayStop(code);
-    }
+    if (cue?.call) voice.sayStop(cue.call);
     quiet = false;
     balance();
     const near = inside ? 1 : 1 / Math.hypot(1, f.distance / 8);
@@ -235,7 +223,6 @@ export function createMetroSound(
     disposed = true;
     reset();
     voice.dispose();
-    request.abort();
     for (const src of sources) src.stop();
     sources.clear();
     mix.disconnect();

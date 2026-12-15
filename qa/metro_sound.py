@@ -25,8 +25,10 @@ with serve(ROOT / "web") as url, chromium() as browser:
         window.qa=await import('/browser-tooling/metro-sound.mjs')
         document.querySelector('button').onclick=()=>window.result=qa.speechCheck(window.nextStop)
     }""")
-    for station in pack["stations"]:
-        page.evaluate("id=>window.nextStop=id", station["id"])
+    stations = {s["id"]: s for s in pack["stations"]}
+    for stop in (s for d in pack["directions"] for s in d["stops"]):
+        station = stations[stop["station"]]
+        page.evaluate("code=>window.nextStop=code", stop["code"])
         page.locator("button").click()
         captions = page.evaluate("result")
         print(captions)

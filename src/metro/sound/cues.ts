@@ -1,4 +1,3 @@
-import { list, record } from '../../core/rc.js';
 import { doorSeconds, dwell } from '../service.js';
 
 export interface MetroSoundFrame {
@@ -14,29 +13,9 @@ export interface MetroSoundFrame {
   curvature?: number;
   manualDoors?: boolean;
   muted?: boolean;
+  /** Boarding code from the fitted stop in this direction. */
   next?: string;
   calls: boolean;
-}
-
-const stations = new Map([
-  ['1000101', 'Ruoholahti'],
-  ['1000102', 'Kamppi'],
-  ['1000103', 'Rautatientori'],
-  ['1000104', 'Helsingin yliopisto'],
-  ['1000105', 'Hakaniemi'],
-  ['1000106', 'Sörnäinen'],
-  ['1000107', 'Kalasatama'],
-  ['1000108', 'Kulosaari'],
-]);
-
-export function stationCodes(index: unknown) {
-  const codes = new Map<string, string>();
-  if (!record(index) || !list(index.stops)) return codes;
-  for (const [id, name] of stations) {
-    const row = index.stops.find((stop) => record(stop) && stop.fi === name);
-    if (record(row) && list(row.codes) && typeof row.codes[0] === 'string') codes.set(id, row.codes[0]);
-  }
-  return codes;
 }
 
 export function metroCues() {

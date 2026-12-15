@@ -29,7 +29,7 @@ Drive across the water to Laajasalo, take a window seat on the way to Espoo, or 
 
 The tram network covers **lines 1–13 and 15**, with **1T and 5T** taking over from 1 and 5 at weekends. On lines 11 and 13, try the same stretch in the classic Valmet and the Artic. Lines 1, 1T, 4, 6, 9 and 10 carry a Beta label while their routes and street details get another pass.
 
-The [metro](docs/metro.md) covers **eight stations** from Ruoholahti to Kulosaari. M1 and M2 share this stretch. Trains display their full destinations, so check the last playable station in the journey picker. The next-stop announcements and street dialogue use AI-generated voices.
+The [metro](docs/metro.md) covers **eight stations** from Ruoholahti to Kulosaari. M1 and M2 share this stretch. Trains display their full destinations, so check the last playable station in the journey picker.
 
 ## From the cab to the street
 

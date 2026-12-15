@@ -21,8 +21,8 @@ const path=process.env.METRO_FILE??'web/city/metro.rc'
 test('each packed exit has a distinct nearby street transfer',{skip:!existsSync(path)},()=>{
   const {stations}=readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()))
   const points=accessPoints(stations)
-  assert.equal(points.length,new Map([[3,6],[5,10],[6,15],[7,17],[8,18]]).get(stations.length))
-  if(stations.length===8){
+  assert.equal(points.length,new Map([[3,6],[5,10],[6,15],[7,17],[8,18],[9,20],[10,21]]).get(stations.length))
+  if(stations.length>=8){
     const door=points.find(p=>p.station==='1000108')
     assert.ok(door)
     assert.deepEqual([door.entrance,door.label,door.x,door.z],['n733672112','A',3375,-2098])

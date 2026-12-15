@@ -4,13 +4,16 @@
 
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
 
+- **On main, 15 December.** The ten-station pack spans Koivusaari to Kulosaari. Check the three western approaches again after the station walk is integrated. Leave Herttoniemi out until the mapped floors and rail elevations agree.
+- **Map correction, 15 December.** Draw the shoreline as a coastal map. Hide the rectangular terrain grid. Verify that Kruunuvuorensilta and other usable decks stay continuous, tappable and walkable over open water. Test land, deck and deep-water pins in both themes, and both line 12 directions.
+
 **Current priorities.** Prioritise street-to-platform access and traffic. The owner has reopened graphics and performance work alongside these. Keep further station expansion queued.
 
 - Walk between streets and platforms. Test all entrances, moving escalator carry, smooth camera height, turning back, boarding and leaving via another exit at 15 and 60 Hz. Keep accessible shortcuts optional.
 - Select the metro in the normal map and journey planner. List M1 and M2 on their shared playable stretch only. Clip both directions at their first and last stops on every map. Remove the separate main menu button. Show the most useful action in play, keep alternative exits reachable and check short and landscape phones as well as desktop.
 - Resolve traffic deadlocks through shared movement rules. Verify completed trips, vehicle clearance and road progress independently. Replay line 9 and protect line 12 at both rates.
 - Apply shared rules by default. Overlapping beams and piers at Rautatientori exposed a gap between the station and city builders. Fit the bilingual names flush with the red stripe. Check both wall edges and text legibility from moving, oblique viewpoints. Check every station, city tiles, landmarks and vehicles. Test new geometry without site-specific switches and look for other partial applications.
-- Replace speech in the game and both local trailers with voices whose terms permit ordinary credits. Check both languages, playback controls and the final mixes. Preserve the earlier notices on builds that use the original recordings.
+- **On main, 15 December.** Replacement voices in the game and both local trailers use ordinary credits. The two changelogs no longer mention the former notice. Check both languages, playback controls and the final mixes. Preserve the earlier notices on builds that use the original recordings.
 
 **City import.** Every ordinary tile should get the same [geometry checks](#automated-city-checks), including places people walk to away from tram lines. Repair clear cases automatically. Keep uncertain geometry intact and return the source, location, level and reason for review. Test negative coordinates, missing neighbours, contradictory elevations, malformed footprints and pedestrian passages. Make quick local rebuilds produce the same result as a fresh city. Keep ignored paths limited to generated files, caches, private inputs and protected data. Verify the ignore rules in a clean checkout.
 

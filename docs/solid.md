@@ -72,10 +72,13 @@ On 14 December the Valmet controller housing and desk both ended at 1.630 m in s
 
 The shared [panel pass](../src/view/panels.ts) runs once when a static mesh is built. It groups known rectangular faces by axis and exact float32 plane, sweeps projected bounds and subtracts later opaque panels from earlier ones. Cuts keep the original plane, winding, vertex shading and paint code. A full cover drops the losing indices. Touching edges, distinct packed depths, openings and uncovered parts stay in place.
 
-Enabled for high-detail Valmet and Artic/X54 section paint boxes, Kallio stonework and plain high-detail civic shells. Default batches, moving parts, merged low-detail tram materials, glazing, decals, angled panels, arbitrary triangles and separate draws remain outside the pass. Extending it requires checking for additional vertex attributes, animation and geometry budgets. In particular, applying it to every city batch exceeded two mobile civic triangle limits. Those limits and the low-detail meshes are unchanged.
+The shared city, station and tram builders now apply this to eligible opaque surfaces by default in both detail tiers. The [orientation checks](panel-ownership.md) cover diagonal and pitched pieces. Station geometry is checked in its own local frame before projection. Glazing, lettering, unrelated animated parts, arbitrary triangles and separate draws retain their own materials. Removing hidden rear faces on corbels and using thin vertical railing infill on the distant water towers preserved the two mobile civic budgets.
+
+On 15 December, the Rautatientori replay compared two depth tests over the same cameras at 15 and 60 Hz. The moving views across both detail settings accumulated 20,008 depth-sensitive pixels before and 250 after. These are counts across sampled frames, not a citywide flicker rate. The station name occupies an exact section of the 51 cm ribbon. Its lettering and both painted sides share one plane and both edges. Some distant and cross-material conflicts remain.
 
 Run after `npm run build` with the expanded city.
 
+    .venv/bin/python qa/station_depth.py --out .local/station-check
     node --test tests/panels.test.mjs tests/mesh.test.mjs tests/tram.test.mjs tests/valmet.test.mjs tests/civic.test.mjs
     .venv/bin/python qa/depth_ties.py valmet valmet-left valmet-lever x54 artic sparakoff kallio clock cathedral
 
