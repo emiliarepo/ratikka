@@ -120,3 +120,23 @@ test('mislabelled calls, repeated distances and broken timetable data fail befor
     a.stations=b.stations
   }
 })
+
+test('a Sunday trip beyond midnight remains available in the next weekly cycle',packed,()=>{
+  for(const gap of [0,5400]){
+    const data=source(),trips=data.directions[0].trips,last=trips.at(-1)!
+    const shift=86400+trips[0].departures[0]-gap-last.departures[0]
+    last.arrivals=last.departures=last.departures.map(n=>n+shift)
+    if(!gap){
+      assert.throws(()=>metroService(data),/separation/)
+      continue
+    }
+    const route=metroService(data).routes[0],run=route.runs.at(-1)!
+    for(const offset of [-week,0,week]){
+      const time=run.calls[0].depart-4+offset
+      assert.ok(route.at(time).some(t=>t.run===run))
+      const next=route.next(0,time)
+      assert.equal(next.offset,offset)
+      assert.equal(next.run,run)
+    }
+  }
+})

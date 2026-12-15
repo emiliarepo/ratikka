@@ -156,3 +156,63 @@ test('finishing a late shift keeps other moving trains in place through handover
     assert.ok(j.train!.speed>0)
   }
 })
+
+test('releasing the same cab repeatedly keeps the next train outside the occupied platform',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const)for(const hz of [15,60]){
+    const j=new MetroJourney(service,[]),r=service.routes[direction],index=1
+    const run=r.runs.find((run,k)=>r.runs[k+1]?.calls[index].depart-run.calls[index].depart===120)
+    assert.ok(run)
+    j.start({direction,index,time:run.calls[index].arrive,mode:'drive'})
+    j.advance(8,{})
+    const clear=()=>{
+      const rows=j.frames(direction).sort((a,b)=>a.s-b.s)
+      for(let i=1;i<rows.length;i++)
+        assert.ok(rows[i].s-rows[i-1].s>=M300_LENGTH,'train on the occupied platform')
+    }
+    for(let k=0;k<52;k++){
+      assert.ok(j.alight())
+      clear()
+      assert.ok(j.board())
+      assert.equal(j.train!.run,run)
+      assert.ok(j.takeOver())
+      for(let n=0;n<6*hz;n++){j.advance(1/hz,{});clear()}
+    }
+    assert.ok(j.alight())
+    const following=r.runs[r.runs.indexOf(run)+1]
+    let served=false
+    for(let n=0;n<240*hz;n++){
+      j.advance(1/hz,{})
+      clear()
+      if(j.frames(direction).some(f=>f.run===following&&f.stop===index&&f.doors===1)){served=true;break}
+    }
+    assert.ok(served,'queued service never reached the released platform')
+  }
+})
+
+test('a late driver restarting cannot move any other train faster than its speed limit',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const){
+    const j=new MetroJourney(service,[]),r=service.routes[direction]
+    for(let index=0;index<r.stops.length-1;index++){
+      j.start({direction,index,mode:'drive',time:43200})
+      j.advance(300,{})
+      assert.ok(j.toggleDoors())
+      let prev=j.frames(direction)
+      for(let n=0;n<120*60;n++){
+        j.advance(1/60,{power:1})
+        const frames=j.frames(direction)
+        for(const f of frames){
+          if(f===j.train)continue
+          const p=prev.find(p=>p.run===f.run)
+          if(!p)continue
+          const v=(f.s-p.s)*60
+          assert.ok(v>=-1e-6&&v<=r.limit(p.s)+.03,'background train velocity '+v)
+          assert.ok(Math.abs(v-f.speed)<.03,'reported '+f.speed+' but moved at '+v)
+        }
+        prev=frames
+        if(j.train!.stop===index+1)break
+      }
+    }
+  }
+})
