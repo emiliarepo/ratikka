@@ -68,7 +68,7 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
   pass.matrixWorldAutoUpdate=false
   const sun=new T.DirectionalLight(),fill=new T.HemisphereLight()
   const direction=new T.Vector3(),aim=new T.Vector3(),local=new T.Vector3()
-  const lastRotation=new T.Quaternion(),inverse=new T.Quaternion(),lastSide=new T.Vector3()
+  const lastRotation=new T.Quaternion(),inverse=new T.Quaternion(),lastSide=new T.Vector3(),streetEye=new T.Vector3()
   const paneRotation=new T.Quaternion(),paneEye=new T.Vector3(),forward=new T.Vector3()
   let lastWeather:Weather|undefined,lastHour=NaN,lastQuality:number|undefined
   let tick=0,changed=-1
@@ -209,9 +209,12 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
       const strength=1-T.MathUtils.smoothstep(p.y-floor,13,35)
       street.uniforms.rlLive.value=strength
       const eye=street.eye
-      if(strength>0&&(cut||tick-street.last>=(high?2:3)||
+      const streetMoved=streetEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(lastRotation))<.99998
+      const streetStride=streetMoved?(high?2:3):(high?8:10)
+      if(strength>0&&(cut||tick-street.last>=streetStride||
           Math.hypot(p.x-eye.position.x,p.z-eye.position.z)>1.2||
           Math.abs(camera.quaternion.dot(lastRotation))<.998)){
+        streetEye.copy(p)
         lastRotation.copy(camera.quaternion)
         eye.copy(camera,false)
         eye.position.y=2*floor-p.y
@@ -240,7 +243,10 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
     // Reflect the observer at the nearest section instead of fixing an
     // environment camera to the middle of the tram. The image stays attached
     // to the street as the observer walks alongside a stopped vehicle.
-    if(cut||tick-pane.last>=(high?2:4)||paneEye.distanceToSquared(p)>.37||
+    const paneMoved=paneEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(paneRotation))<.99998||
+      direction.dot(lastSide)<.9999
+    const paneStride=paneMoved?(high?2:4):(high?8:10)
+    if(cut||tick-pane.last>=paneStride||paneEye.distanceToSquared(p)>.37||
        Math.abs(camera.quaternion.dot(paneRotation))<.998||
        direction.dot(lastSide)<.995){
       lastSide.copy(direction)

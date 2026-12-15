@@ -370,7 +370,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
   let last=''
   const mirrorCamera=new T.PerspectiveCamera()
   const mTarget=v3(0,0,0)
-  function reflect(camera:T.PerspectiveCamera,enable:boolean,draw:boolean){
+  function reflect(camera:T.PerspectiveCamera,enable:boolean,draw:boolean,hide?:readonly T.Object3D[]){
     u.showMirror.value=enable&&water.visible&&camera.position.y>=.3?1:0
     if(!u.showMirror.value||!draw)return
     mirrorCamera.copy(camera,false)
@@ -397,12 +397,15 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
     renderer.shadowMap.autoUpdate=false
     renderer.shadowMap.needsUpdate=false
     water.visible=false
+    const hidden=hide?.map(o=>o.visible)
+    if(hide)for(const o of hide)o.visible=false
     try{
       renderer.setRenderTarget(mirror)
       renderer.render(scene,mirrorCamera)
     }finally{
       renderer.setRenderTarget(rt)
       water.visible=true
+      if(hide&&hidden)hide.forEach((o,i)=>o.visible=hidden[i])
       renderer.shadowMap.autoUpdate=auto
       renderer.shadowMap.needsUpdate=shadowUpdate
     }
