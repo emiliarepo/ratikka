@@ -791,8 +791,10 @@ function admit(requests:Request[]){
     const {ring,distance}=gate
     let queue=queues.get(ring)
     if(!queue)queues.set(ring,queue={used:0,clear:lookahead,entries:[],exits:[],arc:0})
-    // Retain a moving driver's slot across changes of priority.
-    if(distance<=0||previous===ring&&actor.speed>0&&a.limit>2){
+    // Retain an admitted driver's slot while its body still occupies the
+    // crossing. A temporary stop must not hand its downstream exit to
+    // another approach and cause both approaches to queue across the rails.
+    if(distance<=0||previous===ring&&(actor.crossing||actor.speed>0&&a.limit>2)){
       actor.admission=ring
       count(queue,actor)
       if(a.exit)queue.exits.push(a)
