@@ -52,6 +52,7 @@ interface RouteState {
 interface Actor extends RouteState {
   id:number;wait:number;factor:number;p:RoadSample;prev:RoadSample;speed:number;
   reason?:Constraint;grant?:number
+  admission?:Ring
   exits?:WeakMap<RoadSample,Bounds>
   braking?:boolean;steering?:boolean;crossing?:boolean;sleeping?:boolean;lease:number;blockedBy?:Actor|Tram;gate?:string;departing?:boolean;forecast?:RoadSample[]
 }
@@ -409,6 +410,7 @@ interface Request {
   rails:{test:Contact;train:Tram}[]
   exit:number
   tracks?:Uint8Array
+  tail?:Box[]
   onRail:(p:RoadSample)=>boolean
   limit:number
   reason?:Constraint
@@ -422,6 +424,8 @@ function reserve(a:Request,d:number,blocker:Actor|Tram,reason:Constraint){
   a.blocker=blocker
 }
 
+function brakingRange(speed:number){return 3+speed*.65+speed*speed/7}
+
 // A stopped queue can occupy its lane. It cannot reserve beyond the
 // last reachable point, or enter a crossing without a clear far side.
 function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly Reservation[],rail:ReturnType<typeof railIndex>,clearance:Clearance){
@@ -431,7 +435,7 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
   if(actor.speed===0&&actor.forecast?.[0]!==actor.p)actor.forecast=[actor.p]
   const forecast=actor.speed===0?actor.forecast:undefined
   const a:Request={actor,near,onRail,rails:[],path:[actor.p],horizon:0,limit:Infinity,exit:0}
-  const horizon=3+actor.speed*.65+actor.speed*actor.speed/7
+  const horizon=brakingRange(actor.speed)
   actor.crossing??=onRail(actor.p)
   for(let i=0;i<locks.length;i++){
     const test=locks[i](actor.p,actor.crossing&&actor.lease>0)
@@ -597,20 +601,24 @@ function admit(requests:Request[]){
   const queues=new Map<Ring,Queue>()
   for(const a of requests){
     const actor=a.actor
+    const previous=actor.admission
+    actor.admission=undefined
     let d=-actor.s
     for(const segment of actor.path){
       const ring=(segment.dest??segment).ring
       if(ring){
         let queue=queues.get(ring)
         if(!queue)queues.set(ring,queue={used:0,entries:[]})
-        if(d<=0){
+        // The gate is upstream of the widest circulating turn. Count
+        // anyone past it, even if their centre has not reached the loop.
+        // On approach keep a moving driver's slot across priority changes.
+        const distance=d-actor.h-sizes.bus[0]-.45
+        if(distance<=0||previous===ring&&actor.speed>0&&a.limit>2){
+          actor.admission=ring
           queue.head??=actor
           queue.used+=2*actor.h+2.45
-        }else{
-          // Stop outside the sweep of a circulating bus, even when
-          // the final approach runs parallel to the circulating lane.
-          const distance=d-actor.h-sizes.bus[0]-.45
-          if(distance<=Math.max(a.exit,3))queue.entries.push({a,distance})
+        }else if(distance<=Math.max(a.exit,brakingRange(actor.speed))){
+          queue.entries.push({a,distance})
         }
         break
       }
@@ -625,6 +633,7 @@ function admit(requests:Request[]){
         const stop=Math.max(0,Math.floor(distance))
         reserve(a,stop<=a.exit?0:stop,queue.head,'capacity')
       }else if(a.limit>2&&a.limit>distance){
+        a.actor.admission=ring
         queue.used+=cost
         queue.head??=a.actor
       }
@@ -660,7 +669,21 @@ function arbitrate(requests:Request[],work:Work){
   requests.sort(movementOrder)
   admit(requests)
   const grants=new Map<Actor,Request>()
-  for(const a of requests){
+  // A grant can block a driver several places ahead in its own queue.
+  // Visit each dependency first, starting with the highest priority
+  // request. Mark on the way in to bound the walk even on a closed loop.
+  const ordered=new Set<Request>()
+  const queue:Request[]=[]
+  for(const start of requests){
+    let a:Request|undefined=start
+    while(a&&!ordered.has(a)){
+      ordered.add(a)
+      queue.push(a)
+      a=a.blocker&&'id' in a.blocker?approaches.get(a.blocker):undefined
+    }
+    while(queue.length)grantMove(queue.pop()!)
+  }
+  function grantMove(a:Request){
     for(const b of a.near){
       const grant=grants.get(b)
       if(!grant)continue
@@ -668,13 +691,25 @@ function arbitrate(requests:Request[],work:Work){
       for(let d=1;d<=a.horizon&&d<a.limit;d++){
         let last=0
         for(let j=1;j<end;j++)if(overlaps(a.path[d],grant.path[j],.45))last=j
+        if(!last&&grant.tail?.some(p=>overlaps(p,a.path[d],.45)))last=end-1
         if(!last)continue
         reserve(a,d<=a.exit?0:d,b,'grant')
         b.lease=Math.max(b.lease,last)
         break
       }
     }
-    if(a.limit>2)grants.set(a.actor,a)
+    if(a.limit>2){
+      grants.set(a.actor,a)
+      // A bend can sweep the rear across another approach after the
+      // centre reaches the end of the grant. Keep only the part behind
+      // that distance. The queue ahead must remain free to move.
+      for(let j=a.limit;j<a.limit+a.actor.h&&j<=a.horizon;j++){
+        const p=a.path[j],h=(p.h-(j-a.limit))/2
+        const shift=p.h-h
+        a.tail??=[]
+        a.tail.push({...p,h,x:p.x-p.tx*shift,z:p.z-p.tz*shift})
+      }
+    }
   }
 }
 
@@ -827,6 +862,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       a.sleeping=false
       a.prev=a.p
       a.lease=0
+      a.admission=undefined
       a.steering=false
       a.gate=undefined
       a.departing=false

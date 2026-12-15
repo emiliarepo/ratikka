@@ -58,13 +58,25 @@ the controller accounts for the length of each circulating vehicle, its
 2 m stopping buffer and the 45 cm approach margin. It keeps 36 m available
 for the next crossing where space permits. The entrance stop leaves
 space for the entrant's nose and 6 m for half the length of a bus.
-An empty loop can always admit one driver. This check can hold an entrant
-upstream. It cannot stop a driver already on the loop.
+An empty loop can always admit one driver. Drivers request space at
+braking distance or before they commit to a track crossing. A moving
+driver keeps their slot while the approach remains open. Otherwise two
+drivers can repeatedly take priority from each other as they accelerate
+and brake. Once the driver's nose passes the entrance stop, they count
+as an occupant until they leave the loop.
 
-A grant covers only the reachable part of the current request. A driver
-already taking a turn retains priority while the rear clears. Among other
-drivers, the longer wait wins, followed by track occupancy, speed and
-stable ID. A final check of the actual steering and body position can stop
+A driver already taking a turn has priority while the rear clears.
+Among other drivers, the longer wait wins, followed by track occupancy,
+speed and stable ID. For each request in that order, the planner follows
+the queue of blockers and grants space from the front back. Each driver
+gets one visit per tick. This lets a rider cross in front of a bus when
+the rider blocks a second bus that the first must pass.
+
+The grant protects the path up to the driver's stop. A bend can swing
+the rear into another approach as the queue starts moving. For the next
+half vehicle length, the planner also protects the part of the body
+behind the stop. This leaves the road ahead free for the queue to drain.
+A final check of the actual steering and body position can stop
 a granted movement. No waiting time can cancel the physical constraint.
 
 A tram with demand retains its approach while an existing queue drains.
@@ -125,6 +137,22 @@ permutations, two tracks and a loop with a waiting tram. The opposing
 U-turns also start on both sides of a sample boundary. Before the
 passing-gap check, changing one start by centimetres could turn a
 successful traversal into a permanent queue.
+
+Repeat the line 5 walk, board and door exchanges with the original
+stall checks at 15 and 60 Hz.
+
+```sh
+for hz in 15 60; do
+  nice -n 10 node qa/flow_sweep.mjs --hz="$hz" --case=5-0,0,11:13,0,4,board --case=5-1,0,11:16,0,3,board
+done
+```
+
+On the outbound trip a car entered the space needed by a turning bus's
+rear while the bus followed a queue. In the other direction, a short
+loop had room for one more car. Two approaches repeatedly exchanged
+that slot before either reached the loop. The focused tests vary
+vehicle size, speed, approach distance and arrival order. Check that
+both approaches clear and only one entrant uses the last available slot.
 
 ## Local evidence
 
