@@ -60,8 +60,8 @@ test('gate evaluation handles seasons, overnight hours, weather and wind',()=>{
   assert.equal(isGateOpen({weather:['rain'],minWind:.7},{hour:12,season:'summer',weather:'clear',wind:.3}),false)
 })
 
-test('all 9 multi-beat set-pieces progress across beats and match at 15 Hz vs 60 Hz',()=>{
-  assert.equal(setPieceSites.length,9)
+test('all 17 multi-beat set-pieces progress across beats and match at 15 Hz vs 60 Hz',()=>{
+  assert.equal(setPieceSites.length,17)
   const h=makeFixture()
   try {
     for(const site of setPieceSites){

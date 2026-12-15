@@ -13,6 +13,14 @@ export type SetPieceId=
   |'tuska-sunscreen'
   |'harbour-umbrella'
   |'vappu-picnic'
+  |'katajanokka-ferry'
+  |'icebreaker-quay'
+  |'pannier-cyclist'
+  |'training-sprint'
+  |'student-overalls'
+  |'carpet-wash'
+  |'sofa-measure'
+  |'march-sun'
 
 export interface SetPieceSite {
   readonly id:SetPieceId
@@ -147,6 +155,110 @@ export const setPieceSites:readonly SetPieceSite[]=[
       {phase:'toast',duration:3},
       {phase:'stroll',duration:4}
     ])
+  },
+  {
+    id:'katajanokka-ferry',
+    name:'Baltic ferry looming at Katajanokka',
+    location:'Katajanokka',
+    x:1140,y:0,z:310,yaw:1.45,radius:180,water:true,
+    gate:{fromHour:6,toHour:23},
+    timeline:createTimeline([
+      {phase:'approach',duration:8},
+      {phase:'loom',duration:7},
+      {phase:'glide',duration:8},
+      {phase:'clear',duration:5}
+    ])
+  },
+  {
+    id:'icebreaker-quay',
+    name:'Harbour icebreaker channel',
+    location:'Kauppatori / Katajanokka',
+    x:780,y:0,z:420,yaw:-0.55,radius:160,water:true,
+    gate:{seasons:['winter'],fromHour:7,toHour:21},
+    timeline:createTimeline([
+      {phase:'break',duration:6},
+      {phase:'push',duration:5},
+      {phase:'steady',duration:5},
+      {phase:'reset',duration:4}
+    ])
+  },
+  {
+    id:'pannier-cyclist',
+    name:'Yellow-pannier commuter racing the tram',
+    location:'Mannerheimintie',
+    x:-440,y:10.4,z:-360,yaw:-0.28,radius:96,
+    gate:{seasons:['spring','summer','autumn'],fromHour:7,toHour:21},
+    timeline:createTimeline([
+      {phase:'sprint',duration:4},
+      {phase:'brake',duration:2.5},
+      {phase:'wait',duration:3},
+      {phase:'launch',duration:3.5}
+    ])
+  },
+  {
+    id:'training-sprint',
+    name:'Missed-tram deliberate training run',
+    location:'Rautatientori',
+    x:-232,y:5.2,z:-98,yaw:1.52,radius:96,
+    gate:{fromHour:7,toHour:22},
+    timeline:createTimeline([
+      {phase:'dash',duration:3},
+      {phase:'miss',duration:2.5},
+      {phase:'watch',duration:2.5},
+      {phase:'jog',duration:5}
+    ])
+  },
+  {
+    id:'student-overalls',
+    name:'Student overalls moving block',
+    location:'Kauppatori / Esplanadi',
+    x:290,y:2.4,z:195,yaw:-1.42,radius:96,
+    gate:{seasons:['spring','autumn'],fromHour:10,toHour:22},
+    timeline:createTimeline([
+      {phase:'march',duration:5},
+      {phase:'cheer',duration:3},
+      {phase:'turn',duration:3},
+      {phase:'stroll',duration:4}
+    ])
+  },
+  {
+    id:'carpet-wash',
+    name:'Waterfront rag-rug carpet wash',
+    location:'Siltavuorenranta',
+    x:580,y:1.6,z:-640,yaw:0.22,radius:96,
+    gate:{seasons:['summer'],fromHour:8,toHour:20},
+    timeline:createTimeline([
+      {phase:'scrub',duration:4},
+      {phase:'wring',duration:3},
+      {phase:'hang',duration:4},
+      {phase:'breeze',duration:4}
+    ])
+  },
+  {
+    id:'sofa-measure',
+    name:'Student doorway sofa measure',
+    location:'Kallio / Karhupuisto',
+    x:420,y:14.2,z:-1360,yaw:-0.75,radius:96,
+    gate:{fromHour:8,toHour:21},
+    timeline:createTimeline([
+      {phase:'measure',duration:4},
+      {phase:'compare',duration:3.5},
+      {phase:'tilt',duration:3.5},
+      {phase:'shrug',duration:3}
+    ])
+  },
+  {
+    id:'march-sun',
+    name:'First sunny March day face-turn',
+    location:'Esplanadi',
+    x:145,y:3.2,z:225,yaw:0.08,radius:96,
+    gate:{seasons:['spring'],fromHour:10,toHour:16},
+    timeline:createTimeline([
+      {phase:'arrive',duration:3},
+      {phase:'tilt-up',duration:4},
+      {phase:'bask',duration:5},
+      {phase:'blink',duration:3}
+    ])
   }
 ] as const
 
@@ -158,18 +270,18 @@ const kayakColors=[0xe84235,0xf7c52b,0x1eb3a8,0xf27824]
 
 export function createSetPieces(part:Part){
   // Shared articulated figure parts for multi-beat choreography
-  const torso=part(24,({loft})=>{
+  const torso=part(48,({loft})=>{
     loft(white,[[0,.19,.15],[.25,.17,.14],[.48,.21,.15],[.58,.12,.1]])
   })
-  const leg=part(48,({rod,ball})=>{
+  const leg=part(96,({rod,ball})=>{
     rod(0x2d3a52,new V(0,0,0),new V(0,-.76,0),.08,.068)
     ball(ink,0,-.77,-.03,.085,.05,.13)
   })
-  const arm=part(48,({rod,ball})=>{
+  const arm=part(96,({rod,ball})=>{
     rod(white,new V(0,0,0),new V(0,-.52,0),.062,.05)
     ball(skinTone,0,-.54,0,.048,.055,.048)
   })
-  const headMesh=part(24,({ball})=>{
+  const headMesh=part(48,({ball})=>{
     ball(white,0,.11,0,.105,.13,.108)
   })
   const phone=part(4,({box})=>{
@@ -289,8 +401,51 @@ export function createSetPieces(part:Part){
     loft(0x255b8a,[[.72,.08,.08],[.88,.46,.46],[1.05,.62,.62]])
   })
 
+  // Wave 2 props: Baltic ferry, icebreaker, bicycle with yellow panniers, rag rugs & rack, orange sofa
+  const ferryHull=part(1,({box})=>{
+    box(0x1f4b82,0,2.2,0,10.5,4.4,34)
+    box(0xf4f6f8,0,8.2,0,10.2,7.8,31)
+    box(0x255a9c,0,6.1,0,10.35,.55,31.2)
+    box(0xd93b2b,0,13.6,-5,3.2,3.4,5.4)
+    box(0x1e2c3d,0,12.2,9.5,9.6,1.6,4.2)
+  })
+  const ferryWindow=part(10,({box})=>box(0xffe9a8,0,0,0,10.45,.42,2.2),'lamp')
+  const radarMast=part(1,({box,rod})=>{
+    rod(0xe5e9ed,new V(0,0,0),new V(0,2.6,0),.12)
+    box(0xf4f6f8,0,2.6,0,2.4,.18,.22)
+  })
+  const icebreakerHull=part(1,({box,rod})=>{
+    box(0x23282e,0,1.4,0,6.4,2.8,19.5)
+    box(0xe8b41c,0,4.2,-1.5,5.4,3.0,9.5)
+    box(0xf2f4f7,0,6.4,-2.2,4.4,1.6,5.2)
+    rod(0x23282e,new V(0,7.2,-2.2),new V(0,9.4,-2.2),.14)
+  })
+  const iceChunk=part(8,({box})=>box(0xe6f0f5,0,0,0,1.25,.18,1.15))
+  const bicycle=part(1,({box,rod,ball})=>{
+    for(const sz of [-.55,.55])ball(ink,0,.34,sz,.06,.34,.34)
+    rod(0x2e6496,new V(0,.34,-.55),new V(0,.78,.05),.025)
+    rod(0x2e6496,new V(0,.34,.55),new V(0,.78,.05),.025)
+    rod(0x2e6496,new V(0,.78,.05),new V(0,.92,-.38),.025)
+    for(const sx of sides)box(0xf5c418,sx*.22,.52,.48,.16,.34,.36)
+  })
+  const dryingRack=part(2,({rod})=>{
+    for(const sx of [-1.25,1.25])rod(0x8c6642,new V(sx,0,0),new V(sx,1.65,0),.045)
+    rod(0x8c6642,new V(-1.35,1.62,0),new V(1.35,1.62,0),.04)
+  })
+  const ragRug=part(4,({box})=>{
+    box(white,0,-.48,0,.64,.96,.04)
+    box(0xd9483b,0,-.22,0,.65,.14,.05)
+    box(0x2d6ea3,0,-.52,0,.65,.14,.05)
+    box(0xf0c239,0,-.78,0,.65,.14,.05)
+  })
+  const orangeSofa=part(1,({box})=>{
+    box(0xd96624,0,.38,0,2.35,.42,.92)
+    box(0xc9581b,0,.78,.36,2.35,.58,.24)
+    for(const sx of sides)box(0xc9581b,sx*1.08,.62,0,.22,.46,.92)
+  })
+  const tapeMeasure=part(1,({box})=>box(0xf5cb24,0,0,0,1.4,.04,.04))
   // Vappu student cap, picnic basket, helium balloons
-  const vappuCap=part(3,({ball,box})=>{
+  const vappuCap=part(10,({ball,box})=>{
     ball(0xffffff,0,.19,0,.125,.065,.125)
     box(ink,0,.155,-.1,.17,.022,.09)
   })
@@ -558,6 +713,123 @@ export function createSetPieces(part:Part){
                 balloon(fig,colors[b],-.22+(b-1)*.16,1.12,-.18,sway,0,sway)
               }
             }
+          }
+          break
+        }
+        case 'katajanokka-ferry':{
+          const travel=beat.phase==='approach'?lerp(-18,-4,beat.eased):
+            beat.phase==='loom'?lerp(-4,4,beat.eased):
+            beat.phase==='glide'?lerp(4,18,beat.eased):
+            lerp(18,28,beat.eased)
+          const roll=Math.sin(clock*.6)*.015
+          const fBase=transform(base,0,.15,travel,roll,0,0)
+          ferryHull(fBase,white,0,0,0)
+          for(let i=0;i<5;i++){
+            ferryWindow(fBase,0xffe9a8,0,7.4,-11+i*5.5)
+            ferryWindow(fBase,0xffe9a8,0,9.8,-11+i*5.5)
+          }
+          radarMast(fBase,white,0,13.0,8.5,0,clock*1.4,0)
+          break
+        }
+        case 'icebreaker-quay':{
+          const surge=beat.phase==='break'?lerp(-10,-3,beat.eased):
+            beat.phase==='push'?lerp(-3,4,beat.eased):
+            beat.phase==='steady'?lerp(4,10,beat.eased):
+            lerp(10,-10,beat.eased)
+          const pitch=beat.phase==='break'||beat.phase==='push'?Math.sin(clock*3.2)*.03:0
+          const ibBase=transform(base,0,.05,surge,pitch,0,0)
+          icebreakerHull(ibBase,white,0,0,0)
+          for(let i=0;i<8;i++){
+            const side=i%2?1:-1
+            const spread=3.6+(i>>1)*1.1+Math.sin(clock*2+i)*.35
+            iceChunk(base,0xe6f0f5,side*spread,.05,surge+6-i*2.4,0,i*.7,0)
+          }
+          break
+        }
+        case 'pannier-cyclist':{
+          const z=beat.phase==='sprint'?lerp(7,1.2,beat.eased):
+            beat.phase==='brake'?lerp(1.2,-.2,beat.eased):
+            beat.phase==='wait'?-.2:
+            lerp(-.2,-8,beat.eased)
+          const pedalling=beat.phase==='sprint'||beat.phase==='launch'
+          const bBase=transform(base,0,0,z,0,0,pedalling?Math.sin(clock*7)*.05:0)
+          bicycle(bBase,white,0,0,0)
+          drawFigure(bBase,{
+            x:0,y:.22,z:.1,yaw:0,coat:0x2b5876,
+            gait:pedalling?clock*9:0,rightArmX:.85,leftArmX:.85
+          })
+          break
+        }
+        case 'training-sprint':{
+          const z=beat.phase==='dash'?lerp(5.5,.2,beat.eased):
+            beat.phase==='miss'||beat.phase==='watch'?.2:
+            lerp(.2,-5.5,beat.eased)
+          const yaw=beat.phase==='jog'?Math.PI*.15:0
+          const gait=beat.phase==='dash'?clock*11:beat.phase==='jog'?clock*6.5:0
+          drawFigure(base,{
+            x:0,y:0,z,yaw,coat:0x8f3d48,gait,
+            rightArmX:beat.phase==='watch'?1.15:beat.phase==='miss'?.5:0,
+            headYaw:beat.phase==='miss'?Math.sin(clock*3)*.65:0
+          })
+          break
+        }
+        case 'student-overalls':{
+          const overallColors=[0xd93b3b,0x2e8b57,0xf2c929,0x2a6fb8,0x8b4da8,0xe87424]
+          const z=beat.phase==='march'?lerp(4.5,0,beat.eased):
+            beat.phase==='cheer'||beat.phase==='turn'?0:
+            lerp(0,-4.5,beat.eased)
+          const wave=beat.phase==='cheer'?1.75+.2*Math.sin(clock*6.5):0
+          for(let i=0;i<6;i++){
+            const col=i%3,row=Math.floor(i/3)
+            const fig=drawFigure(base,{
+              x:(col-1)*.78,y:0,z:z+row*.85,yaw:beat.phase==='turn'?Math.sin(beat.eased*Math.PI)*.45:0,
+              coat:overallColors[i],
+              gait:beat.phase==='march'||beat.phase==='stroll'?clock*5.2+i*.4:0,
+              rightArmX:wave,leftArmX:wave*.7
+            })
+            vappuCap(fig,white,0,1.36,0)
+          }
+          break
+        }
+        case 'carpet-wash':{
+          const rugTints=[0xf0e4ce,0xe4eef5,0xf7e3d4,0xe8f2e4]
+          dryingRack(base,white,-1.6,0,-1.1)
+          dryingRack(base,white,1.6,0,-1.1)
+          for(let i=0;i<4;i++){
+            const rx=i<2?-2.1+i*.95:1.1+(i-2)*.95
+            const sway=Math.sin(clock*2.2+i*1.1)*(beat.phase==='breeze'?.22:.1)
+            ragRug(base,rugTints[i],rx,1.58,-1.1,sway,0,0)
+          }
+          const scrub=beat.phase==='scrub'?Math.sin(clock*8)*.35:0
+          const lift=beat.phase==='hang'?1.35:beat.phase==='wring'?.95:.65
+          drawFigure(base,{x:-.65,y:0,z:.75,yaw:Math.PI,coat:0x3a6e5c,rightArmX:lift+scrub,leftArmX:lift-scrub})
+          drawFigure(base,{x:.65,y:0,z:.75,yaw:Math.PI,coat:0xd6963a,rightArmX:lift-scrub,leftArmX:lift+scrub})
+          break
+        }
+        case 'sofa-measure':{
+          const tiltZ=beat.phase==='tilt'?Math.sin(beat.eased*Math.PI)*.34:0
+          orangeSofa(base,white,0,tiltZ*.45,-1.1,0,0,tiltZ)
+          const shrug=beat.phase==='shrug'?1.05:beat.phase==='measure'?.9:.35
+          const lookBack=beat.phase==='compare'||beat.phase==='tilt'?Math.PI:0
+          drawFigure(base,{x:-.85,y:0,z:.65,yaw:lookBack,coat:0x2c4e6e,rightArmX:shrug,leftArmX:shrug*.6})
+          drawFigure(base,{x:.85,y:0,z:.65,yaw:lookBack,coat:0x493d6e,rightArmX:shrug*.6,leftArmX:shrug})
+          if(beat.phase==='measure'||beat.phase==='compare'){
+            tapeMeasure(base,0xf5cb24,0,1.05,.65)
+          }
+          break
+        }
+        case 'march-sun':{
+          const tilt=beat.phase==='arrive'?0:
+            beat.phase==='tilt-up'?lerp(0,-.42,beat.eased):
+            beat.phase==='bask'?-.42:
+            lerp(-.42,0,beat.eased)
+          for(let i=0;i<4;i++){
+            const fig=drawFigure(base,{
+              x:(i-1.5)*.92,y:0,z:0,yaw:0,coat:coatColors[i%coatColors.length],
+              gait:beat.phase==='arrive'?clock*4:0,
+              headYaw:Math.sin(clock*.7+i)*.08
+            })
+            if(tilt<-.1)headMesh(fig,skinTone,0,1.32,-.04,tilt,0,0)
           }
           break
         }
