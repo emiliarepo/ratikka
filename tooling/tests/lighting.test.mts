@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {FogExp2,Scene,Vector3} from 'three'
+import {FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
 import {createLighting,type Lighting} from '../web/view/lighting.js'
 import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRenderer} from '../web/view/weather.js'
 
@@ -152,4 +152,49 @@ test('clear High daylight separates sun and shade without bleaching open foliage
   sample(day,post)
   sample(day)
   assert.deepEqual(materials(),original)
+})
+
+test('daylight contact shadows and sea tint reset on a weather or quality switch',()=>{
+  const state=()=>{
+    const tint:unknown=sky.water.material.uniforms.clearSea.value
+    assert.ok(typeof tint==='number')
+    return [sun.shadow.bias,sun.shadow.normalBias,sun.shadow.radius,tint]
+  }
+  sample(day)
+  const base=state()
+  sample(day,post)
+  assert.ok(sun.shadow.radius<base[2]&&sun.shadow.normalBias<base[1])
+  assert.ok(sun.shadow.bias>base[0]&&sun.shadow.bias<0)
+  assert.ok(state()[3]>0)
+  sample({...day,weather:'rain'},post)
+  assert.equal(state()[3],0)
+  assert.equal(sun.shadow.bias,base[0])
+  sample(day)
+  assert.deepEqual(state(),base)
+})
+
+test('the mirror covers rolled windows, preserves skipped frames and stays opaque',()=>{
+  const eye=new PerspectiveCamera(66,1.6,.065,8000)
+  eye.position.set(2900,22,-600)
+  eye.rotation.set(-.4,.28,.14,'YXZ')
+  eye.updateMatrixWorld()
+  const original=eye.projectionMatrix.clone()
+  sky.reflect(eye,true,true)
+  const saved=u.mirrorClip.value.clone()
+  for(const x of [-1,1]){
+    const ray=new Vector3(x,-.75,.5).unproject(eye).sub(eye.position)
+    const point=eye.position.clone().addScaledVector(ray,(.2-eye.position.y)/ray.y)
+    const reflected=point.applyMatrix4(saved)
+    assert.ok(Math.abs(reflected.x+x)<1e-8)
+    assert.ok(Math.abs(reflected.y+.75)<1e-8)
+  }
+  assert.deepEqual(eye.projectionMatrix,original)
+  eye.position.x+=1
+  sky.reflect(eye,true,false)
+  assert.deepEqual(u.mirrorClip.value,saved)
+  assert.equal(u.showMirror.value,1)
+  eye.position.y=.2
+  sky.reflect(eye,true,true)
+  assert.equal(u.showMirror.value,0)
+  assert.ok(sky.water.material.depthWrite&&sky.water.material.depthTest&&!sky.water.material.transparent)
 })
