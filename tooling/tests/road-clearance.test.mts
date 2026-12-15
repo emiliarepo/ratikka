@@ -259,6 +259,7 @@ function permutations<T>(items:readonly T[]):T[][]{
 }
 
 interface Approach {
+  s?:number
   kind:Start['kind']
   path:Point[]
   speed:number
@@ -267,16 +268,16 @@ interface Approach {
 
 // Replay the same approaches in every input order. Compare all interpolated
 // frames, including stopped actors, rather than only the departure order.
-function junction(approaches:Approach[],seconds:number){
+function junction(approaches:Approach[],seconds:number,tracks:Routes={}){
   const modes:Record<Start['kind'],Edge[]>={car:[],cycle:[],bus:[]}
-  const starts=approaches.map(({kind,path,speed},i)=>{
+  const starts=approaches.map(({kind,path,speed,s=0},i)=>{
     const edge=modes[kind].length
     modes[kind].push({w:i+1,v:5,p:path,next:[[edge,[path.at(-1)!,[170,0,170],path[0]]]]})
-    return {kind,edge,s:0,id:i+1,speed}
+    return {kind,edge,s,id:i+1,speed}
   })
   let reference:number[][]|undefined
   for(const order of permutations(starts)){
-    const sim=createTraffic({version:1,modes},ground,{},order)
+    const sim=createTraffic({version:1,modes},ground,tracks,order)
     const trace:number[][]=[]
     const passed=new Set<number>()
     const focus={x:0,z:0}
@@ -712,6 +713,32 @@ for(const [angle,offset] of [[0,0],[.73,.14],[-1.95,-.12]]){
     ],angle,offset*100,offset*50),18)
   })
 
+  test('two cars and a turning cyclist share a narrow junction, rotation '+angle,()=>{
+    junction(transformed([
+      {kind:'car',speed:4.2,cleared:p=>p.x>16,path:[[7.92+offset,0,-12.41],[2.21,0,-4.9],[1.22,0,-3.53],
+        [.45,0,-2.29],[-.04,0,-1.28],[-.28,0,-.53],[-.38,0,.18],[-.31,0,.85],[-.04,0,1.45],[.46,0,1.98],[100,0,78]]},
+      {kind:'car',speed:5,cleared:p=>p.x< -16,path:[[12.08,0,7.07],[2.32,0,-.44],[.83,0,-1.59],
+        [-4.13,0,-5.47],[-105,0,-80]]},
+      {kind:'cycle',speed:3,cleared:p=>p.z< -16,path:[[-6.95,0,-2.68],[-1.59,0,1.51],[-.97,0,1.85],
+        [-.31,0,1.99],[.38,0,1.95],[1.07,0,1.76],[1.75,0,1.44],[2.39,0,1.02],[2.97,0,.51],[3.46,0,-.05],
+        [9.41,0,-7.88],[70,0,-86]]}
+    ],angle,offset*100,offset*50),18)
+  })
+
+  test('a bus and car can both clear the next track after opposing turns, rotation '+angle,()=>{
+    const dx=offset*100,dz=offset*50
+    const line=(x:number)=>straight(i=>[
+      dx+x*Math.cos(angle)-(i-200)*Math.sin(angle+.24),0,
+      dz+x*Math.sin(angle)+(i-200)*Math.cos(angle+.24)])
+    junction(transformed([
+      {kind:'bus',speed:4,s:14,cleared:p=>p.z< -24,path:[[-2,0,-20],[-2,0,-5],[-2.9,0,-1.3],
+        [-3.5,0,.6],[-3.1,0,2.5],[-1.8,0,4],[6.8,0,12.3],[8.7,0,12.6],[10.3,0,11.5],
+        [11.1,0,9.6],[12.8,0,3.9],[13.4,0,-.1],[13,0,-100]]},
+      {kind:'car',speed:4,s:17+offset,cleared:p=>p.x< -10,path:[[28.6,0,28.9],[1.1,0,2.7],
+        [-.6,0,1.8],[-2.5,0,2.5],[-4,0,3.8],[-60,0,80]]}
+    ],angle,dx,dz),22,{near:line(3),far:line(16)})
+  })
+
   test('opposing turns leave a single lane in sequence, rotation '+angle,()=>{
     const fromNorth:Point[]=[[10.49,0,-20.28],[8.75,0,-21.17],[6.83,0,-20.86],[5.74,0,-19.22],
       [2.23,0,-12.03],[.13,0,-8.63],[.13,0,-6.7],[1.35,0,-5.13],[3.03,0,-4.05],[95,0,46]]
@@ -750,3 +777,34 @@ for(const [angle,offset] of [[0,0],[.73,.14],[-1.95,-.12]]){
     }
   })
 }
+
+test('a circular queue leaves space to clear the next track after the tram passes',()=>{
+  const edge=(w:number,p:Point[],next:Edge['next']):Edge=>({w,p,next,v:5})
+  const entry:Point=[2,0,-8],merge:Point=[-1,0,-8],split:Point=[8,0,3]
+  const car=[
+    edge(1,[[70,0,-33],[10,0,-9],entry],[[1,[entry,merge]]]),
+    edge(2,[merge,[-5,0,-6],[-8,0,-2],[-8,0,2],[-6,0,6],[-2,0,9],[2,0,9],[6,0,7],split],
+      [[2,[split,[8,0,1]]],[3,[split,[10,0,0]]]]),
+    edge(3,[[8,0,1],[8,0,-2],[6,0,-5],[2,0,-7]],[[1,[[2,0,-7],merge]]]),
+    edge(4,[[10,0,0],[150,0,-37]],[[0,[[150,0,-37],[170,0,-100],[70,0,-33]]]])
+  ]
+  const cross=straight(i=>[i-200,0,0])
+  const focus={x:0,z:0}
+  const starts:Start[]=Array.from({length:6},(_,i)=>({id:i+1,s:62-i*9,edge:0,kind:'car',speed:4}))
+  for(const order of [starts,starts.slice().reverse()]){
+    const sim=createTraffic({version:1,modes:{car}},ground,{cross},order)
+    const passed=new Set<number>()
+    for(let i=0;i<1200;i++){
+      const rows=sim.update({dt:.1,focus,trams:i<100?[{key:'cross',s:200,speed:0,doors:1}]:[]})
+      const boxes=rows.map(p=>({...p,h:2.4,w:.97,tx:-Math.sin(p.yaw),tz:-Math.cos(p.yaw)}))
+      for(const [j,p] of boxes.entries()){
+        for(const q of boxes.slice(0,j))assert.ok(!overlaps(p,q,.2),'road contact')
+        if(i<100)assert.ok(!overlaps(p,{...cross.pose(200),h:17,w:1.35},.13),'tram contact')
+        if(p.x>18&&p.tx>0)passed.add(p.id)
+      }
+      if(passed.size===starts.length)break
+      assert.equal(rows.length,starts.length)
+    }
+    assert.equal(passed.size,starts.length,JSON.stringify(sim.inspect(focus,200)))
+  }
+})

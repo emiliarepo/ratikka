@@ -4,7 +4,7 @@ type XYZ=readonly [number,number,number]
 interface Planar {x:number;z:number}
 interface Axis extends Planar {y:number;tx:number;tz:number}
 interface Box extends Axis {h:number;w:number}
-interface RoadSample extends Box {v:number}
+interface RoadSample extends Box {v:number;track?:boolean}
 interface Tram extends Axis {uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
 // A Session sends route chainage; camera/title callers can use a placed body.
 type TimedTram=Pick<Tram,'uid'|'claim'|'speed'|'flip'|'doors'|'parked'> & {key:string;s:number}
@@ -19,7 +19,7 @@ type RoadUser=VisibleRoadUser & (
 )
 interface TrafficFrame {dt:number;focus:Planar;trams?:readonly TramInput[];limit?:number}
 interface Work {ticks:number;requests:number;pairs:number;conflicts:number;cached:number;cells:number;peakCells:number}
-type Constraint='body'|'rail'|'opposing'|'exit'|'grant'
+type Constraint='capacity'|'body'|'rail'|'opposing'|'exit'|'grant'
 interface Inspection extends Planar {
   id:number;kind:Kind;way:number;wait:number;tx:number;tz:number;speed:number
   reason?:Constraint;committed:boolean;grant:number;blockedBy?:number|string
@@ -43,7 +43,8 @@ interface Ground {
   surface(x:number,z:number,y:number):{y:number;blocked?:boolean;kind?:string}|null|undefined
 }
 interface Profile {p:readonly XYZ[];d:number[];length:number;v:number}
-interface Road extends Profile {w:number;exits:Turn[];capacity:number;dest?:undefined}
+interface Ring {length:number}
+interface Road extends Profile {ring?:Ring;w:number;exits:Turn[];capacity:number;dest?:undefined}
 interface Turn extends Profile {dest:Road;weight:number}
 interface RouteState {
   kind:Kind;h:number;w:number;s:number;path:(Road|Turn)[];recent:Road[];remaining:number;seed:number
@@ -69,6 +70,8 @@ import {bodySections} from '../core/duties.js'
 import {lengths} from '../interior/layout.js'
 // Persistent directed traffic. No Three.js, DOM, tile ownership or wall clock.
 const step=.1, cell=40
+// Keep 3 m for the heading beyond the last sample of the 40 m route.
+const lookahead=36
 const bin=(x:number,z:number)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t
 const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(x,hi))
@@ -84,6 +87,32 @@ function profile(p:readonly XYZ[],v:number):Profile{
   }
   return {p,d,length,v}
 }
+// A short circulation lane can fill from both ends of a tram crossing.
+// Find the shortest directed return from each split within the combined
+// inspection distance of two approaches.
+function circulation(start:Road){
+  if(start.ring||start.exits.length<2||start.length>=2*lookahead)return
+  interface Link {road:Road;length:number;prev?:Link}
+  const pending:Link[]=[{road:start,length:start.length}]
+  const seen=new Set<Road>()
+  let length=2*lookahead,last:Link|undefined
+  while(pending.length){
+    let best=0
+    for(let i=1;i<pending.length;i++)if(pending[i].length<pending[best].length)best=i
+    const [link]=pending.splice(best,1)
+    if(seen.has(link.road)||link.length>=length)continue
+    seen.add(link.road)
+    for(const turn of link.road.exits){
+      const road=turn.dest,d=link.length+turn.length
+      if(road===start&&d<length){last=link;length=d}
+      else if(!road.ring&&!seen.has(road)&&d+road.length<length)
+        pending.push({road,length:d+road.length,prev:link})
+    }
+  }
+  const ring={length}
+  for(let link=last;link;link=link.prev)link.road.ring=ring
+}
+
 function network(edges:readonly Edge[]){
   const roads:Road[]=edges.map(e=>({...profile(e.p,e.v),w:e.w,exits:[],capacity:0}))
   edges.forEach(({next},i)=>{
@@ -95,6 +124,7 @@ function network(edges:readonly Edge[]){
       return {...profile(p,Math.min(road.v,roads[j].v,straight?12:4.2)),dest:roads[j],weight:straight?3:1}
     })
   })
+  for(const road of roads)circulation(road)
   // Small recurrent street systems funnel most long journeys through
   // the same junctions. Scale initial demand to the available choices.
   for(const start of roads){
@@ -285,10 +315,32 @@ function railIndex(routes:Routes){
       }
     }
   }
-  function occupied(p:Box){
-    const lines=grid.get(key(p.x,p.z))
-    if(lines)for(const {tracks} of lines)for(const q of tracks)if(overlaps(p,q))return true
-    return false
+  // Stop-line forecasts revisit the same short stretches of street.
+  // Subdivide the 12 m cells lazily. Include the furthest bus corner
+  // and the half diagonal of the subcell before testing exact poses.
+  const cells=new Map<number,Track[]>()
+  const radius=Math.hypot(sizes.bus[0],sizes.bus[1])+Math.hypot(2,2)
+  function candidates(p:Box){
+    const i=Math.floor(p.x/4),j=Math.floor(p.z/4),id=i+65536*j
+    let nearby=cells.get(id)
+    if(!nearby){
+      const lines=grid.get(key(p.x,p.z))
+      if(!lines)return
+      nearby=[]
+      for(const {tracks} of lines)for(const q of tracks){
+        const x=i*4+2-q.x,z=j*4+2-q.z
+        if(Math.abs(x*q.tx+z*q.tz)<=q.h+radius&&Math.abs(x*q.tz-z*q.tx)<=q.w+radius)nearby.push(q)
+      }
+      cells.set(id,nearby)
+    }
+    return nearby
+  }
+  function occupied(p:RoadSample){
+    // A road sample keeps its pose. A stopped pair can reuse it.
+    if(p.track!==undefined)return p.track
+    const tracks=candidates(p)
+    if(tracks)for(const q of tracks)if(overlaps(p,q))return p.track=true
+    return p.track=false
   }
   // A following service cannot claim a turn through a stopped tram.
   // Routes can share the same rails under different line numbers.
@@ -356,6 +408,8 @@ interface Request {
   horizon:number
   rails:{test:Contact;train:Tram}[]
   exit:number
+  tracks?:Uint8Array
+  onRail:(p:RoadSample)=>boolean
   limit:number
   reason?:Constraint
   blocker?:Actor|Tram
@@ -376,7 +430,7 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
   // rail sweeps, reachable distances and grants are new on every tick.
   if(actor.speed===0&&actor.forecast?.[0]!==actor.p)actor.forecast=[actor.p]
   const forecast=actor.speed===0?actor.forecast:undefined
-  const a:Request={actor,near,rails:[],path:[actor.p],horizon:0,limit:Infinity,exit:0}
+  const a:Request={actor,near,onRail,rails:[],path:[actor.p],horizon:0,limit:Infinity,exit:0}
   const horizon=3+actor.speed*.65+actor.speed*actor.speed/7
   actor.crossing??=onRail(actor.p)
   for(let i=0;i<locks.length;i++){
@@ -424,10 +478,8 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
   return a
 }
 
-// A movement needs a way out as well as a clear first metre. Look through
-// bends even if today's tangents are parallel, and past any temporary stop.
-// The furthest sample includes 3 m for the heading inside the 40 m route.
-const lookahead=36
+// Look through bends even when today's tangents are parallel, and past
+// temporary stops.
 function corridor(a:Request){
   const path=a.path
   const forecast=a.actor.forecast
@@ -435,26 +487,48 @@ function corridor(a:Request){
     const d=path.length
     path.push(forecast?(forecast[d]??=sample(a.actor,d)):sample(a.actor,d))
   }
-  return path
 }
 
-// In (distance along A, distance along B), a free cell has an exit if
-// either driver can advance one metre to another free cell with an exit.
-// Scan backwards with a rolling row. The axes give the furthest each can
-// go *alone* without closing the other driver's only way out. Neither
-// driver's body, brake limit nor rail restriction is ever shortened here.
+// Even at walking speed the controller stops two metres short of a
+// contact. A projected step needs the same space. At a stop line the
+// step also needs a clear path through the crossing.
+function stopLines(a:Request){
+  if(a.tracks)return a.tracks
+  const lines=a.tracks=new Uint8Array(lookahead+1)
+  let entry=Infinity,end=0
+  for(let d=lookahead;d>=0;d--){
+    lines[d]=Math.min(lookahead,d+2)
+    if(a.onRail(a.path[d])){
+      if(entry-d>3)end=Math.min(lookahead,d+3)
+      entry=d
+    }else if(entry-d<=2)lines[d]=Math.min(d+27,end)
+  }
+  return lines
+}
+
+// In (distance along A, distance along B), a clear cell has an exit if
+// either driver can reach another cell with an exit. Scan backwards with
+// a rolling row. Track the next contact in each direction so the driver
+// can check a whole crossing in one lookup. The axes give the furthest
+// each can go alone without closing the other driver's only way out.
 interface Bounds {stopA:number;stopB:number}
 const unbounded:Bounds={stopA:Infinity,stopB:Infinity}
-function exits(left:RoadSample[],right:RoadSample[],work:Work):Bounds{
+function exits(a:Request,b:Request,work:Work):Bounds{
+  const left=a.path,right=b.path
   if(!left.some(p=>overlaps(p,right[0],.45))&&!right.some(q=>overlaps(q,left[0],.45)))return unbounded
   work.conflicts++
   const n=lookahead,m=lookahead
   work.cells+=(n+1)*(m+1)
   const open=new Uint8Array(m+1)
+  const gateA=stopLines(a),gateB=stopLines(b)
+  const nextA=new Uint8Array(m+1).fill(n+1)
   let stopA=Infinity,stopB=Infinity
   for(let i=n;i>=0;i--){
+    let nextB=m+1
     for(let j=m;j>=0;j--){
-      const free=(i===n||j===m||open[j]||open[j+1])&&!overlaps(left[i],right[j],.45)
+      const hit=overlaps(left[i],right[j],.45)
+      if(hit){nextA[j]=i;nextB=j}
+      const free=!hit&&(i===n||j===m||open[j]&&nextA[j]>gateA[i]||open[j+1]&&nextB>gateB[j])
       open[j]=free?1:0
       if(!free){
         if(!j&&i)stopA=i
@@ -471,17 +545,61 @@ function planPair(a:Request,b:Request,work:Work){
   work.pairs++
   // Positions and paths are immutable until the next movement. Cache only
   // geometry. A stopped pair must still respond to a changing third party.
-  const left=corridor(a),right=corridor(b)
+  corridor(a)
+  corridor(b)
   const cache=!a.actor.speed&&!b.actor.speed?(a.actor.exits??=new WeakMap<RoadSample,Bounds>()):undefined
   let bounds=cache?.get(b.actor.p)
   if(bounds)work.cached++
   else{
-    bounds=exits(left,right,work)
+    bounds=exits(a,b,work)
     cache?.set(b.actor.p,bounds)
   }
   const {stopA,stopB}=bounds
   if(stopA<Infinity)reserve(a,stopA<=a.exit?0:stopA,b.actor,'exit')
   if(stopB<Infinity)reserve(b,stopB<=b.exit?0:stopB,a.actor,'exit')
+}
+
+// Preserve a full inspection range of free lane for a circulating queue
+// to clear its next crossing. Count the body and its stopping buffer.
+// Only entrants compete for the remaining length. Occupants can drain.
+function admit(requests:Request[]){
+  interface Queue {used:number;head?:Actor;entries:{a:Request;distance:number}[]}
+  const queues=new Map<Ring,Queue>()
+  for(const a of requests){
+    const actor=a.actor
+    let d=-actor.s
+    for(const segment of actor.path){
+      const ring=(segment.dest??segment).ring
+      if(ring){
+        let queue=queues.get(ring)
+        if(!queue)queues.set(ring,queue={used:0,entries:[]})
+        if(d<=0){
+          queue.head??=actor
+          queue.used+=2*actor.h+2.45
+        }else{
+          // Stop outside the sweep of a circulating bus, even when
+          // the final approach runs parallel to the circulating lane.
+          const distance=d-actor.h-sizes.bus[0]-.45
+          if(distance<=Math.max(a.exit,3))queue.entries.push({a,distance})
+        }
+        break
+      }
+      d+=segment.length
+      if(d>lookahead)break
+    }
+  }
+  for(const [ring,queue] of queues){
+    for(const {a,distance} of queue.entries){
+      const cost=2*a.actor.h+2.45
+      if(queue.head&&queue.used+cost+lookahead>ring.length){
+        const stop=Math.max(0,Math.floor(distance))
+        reserve(a,stop<=a.exit?0:stop,queue.head,'capacity')
+      }else if(a.limit>2&&a.limit>distance){
+        queue.used+=cost
+        queue.head??=a.actor
+      }
+    }
+  }
 }
 
 function arbitrate(requests:Request[],work:Work){
@@ -511,6 +629,7 @@ function arbitrate(requests:Request[],work:Work){
   }
   requests.sort(({actor:a},{actor:b})=>Number(b.lease>0)-Number(a.lease>0)||
     b.wait-a.wait||Number(b.crossing)-Number(a.crossing)||b.speed-a.speed||a.id-b.id)
+  admit(requests)
   const grants=new Map<Actor,Request>()
   for(const a of requests){
     for(const b of a.near){
