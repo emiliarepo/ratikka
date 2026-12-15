@@ -535,6 +535,7 @@ __pycache__/
 /tests/hetki-season.test.mjs
 /tests/reiheri.test.mjs
 /qa/corridor_review.mjs
+/qa/jokeri_boarding.mjs
 
 /qa/anchors.mjs
 /tests/anchors.test.mjs
