@@ -175,6 +175,14 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
         click('transfer','#underground')
         deck(0)
         snap('17-east-deck')
+        click('pause','#underground')
+        click('metro-help')
+        help_text = page.inner_text('.metro-help')
+        assert ('Other platform' in help_text) == island, help_text
+        assert ('Change platforms' in help_text) != island, help_text
+        snap('17a-redi-help',check=False)
+        click('back')
+        click('back')
         if island:
             assert 'Wait for train' in page.inner_text('#underground [data-do=wait]')
             if touch:
