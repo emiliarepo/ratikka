@@ -75,3 +75,50 @@ for (const quality of ['light', 'high'] as const) {
     assert.equal(scene.children.length, 0);
   });
 }
+
+test('Walking through a commuter hides only that body and preserves the cast on return', () => {
+  const crowd = createCrowd([station], obstacles, 'high', 15);
+  const platform = cast(station, obstacles, true, 15)[0];
+  const person = platform.people.find((p) => p.role.kind === 'wait')!;
+  const [x, y, z] = platform.at(person.x, person.inset);
+  const shadows = crowd.group.children[0].children[2];
+  assert.ok(shadows instanceof T.InstancedMesh);
+  const away = { ...frame, eye: { x, y: y + 1.66, z: z + 2 } };
+  crowd.update(away);
+  assert.equal(shadows.count, platform.people.length);
+  crowd.update({ ...frame, eye: { x, y: y + 1.66, z } });
+  assert.equal(shadows.count, platform.people.length - 1);
+  crowd.update(away);
+  assert.equal(shadows.count, platform.people.length);
+  crowd.dispose();
+});
+
+test('Side platforms use their own track edge and landing through walks and seeded returns', () => {
+  const east: Station['platform'] = [[0, 13, 10], [125, 13, 10], [125, 13, 5], [0, 13, 5]];
+  const west: Station['platform'] = [[0, 13, -5], [125, 13, -5], [125, 13, -10], [0, 13, -10]];
+  const split: Station = {
+    ...station,
+    platform: east,
+    platforms: [east, west],
+    entrances: [{ ...station.entrances[0], landing: [45, 13, 7.5], landings: [[45, 13, 7.5], [80, 13, -7.5]] }],
+  };
+  for (const high of [false, true]) {
+    const again = cast(split, [], high, 12);
+    for (const { direction, side, heading, at, people } of cast(split, [], high, 12)) {
+      assert.deepEqual(people, again[direction].people);
+      assert.ok(people.some((p) => p.role.kind === 'walk'));
+      assert.ok(people.some((p) => p.role.kind === 'wait'));
+      const sign = direction === 0 ? 1 : -1;
+      for (const p of people) {
+        for (let t = 0; t < 90; t += 0.25) {
+          const m = pose(p, t, side, 1);
+          const [x, y, z] = at(m.x, p.inset);
+          assert.equal(y, 13);
+          assert.ok(sign * z > 7.3 && sign * z < 9.5);
+          assert.ok(Math.hypot(x - (direction === 0 ? 45 : 80), z - sign * 7.5) > 2.5);
+          if (p.role.kind === 'wait') assert.ok(sign * Math.cos(heading + m.turn) < -0.9);
+        }
+      }
+    }
+  }
+});

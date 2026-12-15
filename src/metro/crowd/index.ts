@@ -39,7 +39,7 @@ export function createCrowd(
       for (const p of people) {
         const m = pose(p, clock, side, attention);
         const position = at(m.x, p.inset);
-        batch.draw(p, m, clock, heading + m.turn, position);
+        batch.draw(p, m, clock, heading + m.turn, position, eye);
         const role = p.role;
         if (role.kind !== 'scene' || role.guest || !m.gesture || !audio) continue;
         const { act } = role;

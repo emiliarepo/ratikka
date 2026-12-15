@@ -1,7 +1,7 @@
 import {seed as hash} from '../../life/kit.js'
 import {ramp,type Person} from '../crowd/cast.js'
 import {rigs} from '../crowd/rig.js'
-import {M300_DOORS,M300_WIDTH,type createM300,type M300Pose} from '../m300/index.js'
+import {M300_DOORS,M300_WIDTH,type createM300,type M300Pose,type M300Side} from '../m300/index.js'
 import {doorSeconds,type MetroFrame,type MetroService} from '../service.js'
 
 interface Car {
@@ -20,13 +20,14 @@ function rider(key:number,lane:number):Rider{
 }
 
 // One centre doorway per car. The paths diverge only beyond the jambs.
-// Positive distance is onto the island, positive offset is towards the cab.
+// Positive distance is onto the platform, positive offset is towards the cab.
 const doors=[1,4,7,10]
+const stride=1.41
 export function crossing(u:number,lane:number,boarding:boolean,scale:number){
   // Ease the first and last steps without slowing down on the sill.
   const end=Math.min(u,1-u)
   const eased=end<.12?end*end/.24:end-.06
-  const distance=2.82*((u<.5?eased:.88-eased)/.88-.5)
+  const distance=2*stride*((u<.5?eased:.88-eased)/.88-.5)
   const bend=ramp((distance-.38)/1.07)
   const offset=lane*1.03*bend
   const walking=ramp(u*8)*ramp((1-u)*8)
@@ -36,6 +37,7 @@ export function crossing(u:number,lane:number,boarding:boolean,scale:number){
 }
 
 interface Bay {
+  side:M300Side
   sill:M300Pose
   waiting:Rider[]
 }
@@ -92,13 +94,16 @@ function advance(call:Call,seat:Seat,clock:number,dt:number,doors:number){
 }
 
 export function createExchange(service:MetroService,quality:'light'|'high',seed:number){
-  const platforms=service.routes.map(route=>route.stops.map(({s},i)=>{
+  const platforms=service.routes.map(route=>route.stops.map(({s,side},i)=>{
+    const station=route.stations[i]
+    const platform=station.platforms?.[route.id]??station.platform
+    const lateral=side==='right'?-M300_WIDTH/2:M300_WIDTH/2
     const centre=route.pose(s)
     const bays=doors.map(door=>{
       const p=route.pose(s+M300_DOORS[door])
-      const sill={...p,x:p.x+p.tz*M300_WIDTH/2,z:p.z-p.tx*M300_WIDTH/2,y:route.stations[i].platform[0][1]}
+      const sill={...p,x:p.x+p.tz*lateral,z:p.z-p.tx*lateral,y:platform[0][1]}
       const key=seed+route.id*128+i*16+door
-      return {sill,waiting:[rider(key,hash(key+351)%2?1:-1)]}
+      return {side,sill,waiting:[rider(key,hash(key+351)%2?1:-1)]}
     })
     return {centre,bays}
   }))
@@ -114,9 +119,12 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
     const dt=Math.max(0,clock-previous)
     previous=clock
     batch.begin()
-    function draw(p:Rider,sill:M300Pose,u:number,boarding:boolean){
+    function draw(p:Rider,sill:M300Pose,side:M300Side,u:number,boarding:boolean,doors=1){
       const m=crossing(u,p.lane,boarding,p.scale)
-      const {distance,offset}=m
+      const sign=side==='right'?-1:1
+      // Return to the same aisle position and heading as the doors close.
+      const pivot=side==='right'?ramp(1-doors/.9)*ramp(-m.distance/stride):0
+      const distance=sign*(m.distance-pivot*(M300_WIDTH-2*stride)),offset=m.offset
       const {x,y,z,tx,tz}=sill
       const position=[x+tz*distance+tx*offset,y,z-tx*distance+tz*offset]
       // Turn back towards the door after arriving, lifting alternate feet in place.
@@ -126,10 +134,10 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
         m.walking=.43*Math.sin(Math.PI*turn)
         m.step=turn*4*Math.PI
       }
-      batch.draw(p,m,clock,Math.atan2(tz,-tx)+m.turn,position)
+      batch.draw(p,m,clock,Math.atan2(sign*tz,-sign*tx)+sign*m.turn+pivot*Math.PI,position,eye)
     }
     const active=new Set<string>()
-    const boarding=new Map<Rider,number>()
+    const boarding=new Map<Rider,{u:number;sill:M300Pose;doors:number}>()
     for(const {model,direction,frame:f} of cars){
       const key=direction+'/'+f.run.id+'/'+f.offset
       active.add(key)
@@ -146,18 +154,24 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
         const call=seat.call
         if(call){
           advance(call,seat,clock,dt,f.doors)
-          if(call.incoming)boarding.set(call.incoming,Math.max(0,(call.time-boardAt)/duration))
+          if(call.incoming&&call.time>boardAt&&seat.aboard!==call.incoming){
+            boarding.set(call.incoming,{u:1-(call.time-boardAt)/duration,sill:model.door(doors[j],call.bay.side),doors:f.doors})
+          }
         }
         if(seat.aboard){
           const u=call?.outgoing===seat.aboard?call.time/duration:0
-          draw(seat.aboard,model.door(doors[j],'left'),u,false)
+          const side=bay?.side??'left'
+          draw(seat.aboard,model.door(doors[j],side),side,u,false,f.doors)
         }
       }
     }
     for(const key of trains.keys())if(!active.has(key))trains.delete(key)
     for(const route of platforms)for(const {centre,bays} of route){
       if(Math.abs(eye.y-centre.y)>14||Math.hypot(eye.x-centre.x,eye.z-centre.z)>245)continue
-      for(const {waiting,sill} of bays)for(const p of waiting)draw(p,sill,1-(boarding.get(p)??0),true)
+      for(const {waiting,sill,side} of bays)for(const p of waiting){
+        const move=boarding.get(p)
+        draw(p,move?.sill??sill,side,move?.u??1,true,move?.doors)
+      }
     }
     batch.finish()
   }
