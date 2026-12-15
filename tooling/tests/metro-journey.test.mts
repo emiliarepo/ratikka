@@ -6,10 +6,30 @@ import {readMetro} from '../web/metro/data.js'
 import {metroService,week} from '../web/metro/service.js'
 import {MetroJourney} from '../web/metro/journey.js'
 import {stationFrame} from '../web/metro/stations/frame.js'
-import {M300_LENGTH} from '../web/metro/m300/index.js'
+import {M300_DOORS,M300_LENGTH} from '../web/metro/m300/index.js'
 const file=process.env.METRO_FILE??'.local/metro/metro.rc'
 const source=()=>metroService(readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString())))
 const packed={skip:!existsSync(file)}
+
+test('waiting and stepping off face an open door on either side of the train',packed,()=>{
+  const service=source()
+  const j=new MetroJourney(service,[])
+  for(const direction of [0,1] as const)for(let index=0;index<service.stations.length-1;index++){
+    j.start({direction,index,mode:'walk',time:43200})
+    assert.ok(j.wait(direction))
+    for(const action of ['wait','alight']){
+      const {x,z,bearing}=j.person
+      const p=j.route.stops[index]
+      const points=M300_DOORS.map(d=>j.route.pose(p.s+d))
+      const distance=(q:typeof points[number])=>Math.hypot(q.x-x,q.z-z)
+      const door=points.sort((a,b)=>distance(a)-distance(b))[0]
+      const ahead=Math.sin(bearing)*(door.x-x)-Math.cos(bearing)*(door.z-z)
+      assert.ok(ahead/distance(door)>.99,action+' at '+j.station.fi+' facing away')
+      assert.ok(j.board())
+      assert.ok(j.alight())
+    }
+  }
+})
 
 test('step off, reboard the same M300, and finish on foot at either edge of the section',packed,()=>{
   const service=source()

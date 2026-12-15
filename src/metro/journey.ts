@@ -102,7 +102,7 @@ export class MetroJourney {
     const p=this.route.pose(this.route.stops[index].s+offset)
     const side=this.route.stops[index].side==='left'?1:-1
     const gap=side*2.86
-    return {x:p.x+p.tz*gap,y:this.station.platform[0][1],z:p.z-p.tx*gap,bearing:Math.atan2(-side*p.tz,side*p.tx),pitch:-.07}
+    return {x:p.x+p.tz*gap,y:this.station.platform[0][1],z:p.z-p.tx*gap,bearing:Math.atan2(-side*p.tz,-side*p.tx),pitch:-.07}
   }
   private place(index:number){
     const slots=M300_DOORS.map(d=>this.atDoor(index,d)).filter(p=>this.usable(p.x,p.z))

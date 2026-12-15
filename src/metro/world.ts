@@ -259,10 +259,15 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     // Keep street depth and draw the metro with its own station lighting.
     // Both passes share the eye, near/far planes and logarithmic depth.
     scene.background=outside?null:dark
-    const clear=display.autoClear
+    const clear=display.autoClear,exposure=display.toneMappingExposure
+    // Keep an earlier surface time or weather from tinting the next ride.
+    display.toneMappingExposure=1
     display.autoClear=!outside
     try{display.render(scene,camera)}
-    finally{display.autoClear=clear}
+    finally{
+      display.toneMappingExposure=exposure
+      display.autoClear=clear
+    }
   }
   function silence(){
     crowd.silence()
