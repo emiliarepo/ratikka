@@ -2,6 +2,10 @@
 
 ## Map and movement
 
+- **Länsi-Pasila.** At 18:16 on a weekday, line 11 toward Maistraatintori can wait 165 m short behind line 13, even with road traffic off. Compare arrival, usable doors, departure and the queue on both approaches against the shared berth schedule.
+- **Traffic and handoffs.** A parked cab must allow traffic past open doors when there is physical room. Repeat Saturday 5T at 07:30, line 8 at H0327 on both calendars, and Saturday 9 toward Länsiterminaali 2 at 11:17. Check the first boardable instant and maximum time held as well as arrival.
+- **Surface ownership.** Check the line 13 bend at Vallilanlaakso and the eastern rail bed on Korkeasaari after recompilation. Keep intentional tunnels and survey kerbs. Ground items on slopes must touch the actual terrain triangles. Continue reviewing uphill windows and entrances separately.
+
 - [Central network](central.md) covers 1–13 and weekend 1T and 5T. Eight of the numbered lines and both weekend variants are in Beta. The atlas can include H and N services for reference. Review tight bends on 9 through Pasila, berth handoffs in the West Harbour and the wider centre-door step around the Käpylä curve.
 - Service times use one GTFS week. Segment timing, acceleration, gradients and speed limits include approximations. Reversing uses the same physical track and a restricted speed. Turnback for a new trip selects the opposite running path.
 - [The grade audit](landings.md) tracks remaining outliers. Check the changing Nihti shoreline, recent fill, crossing materials, and multi-level approaches such as Fabianinkatu and Pengerkatu in the field.
@@ -30,7 +34,7 @@ Test the entire load-bearing wall along each terrain triangle boundary, includin
 
 **Diagonal slices on template houses.** Check for [malformed shells](leikkaus.md) separately from window grids, cladding or [roof finishes](roof.md) changing across a triangle edge. Test the same plain wall triangulated both ways. Its courses, window positions and finish should agree along the shared diagonal. Compare projected coverage against the intended footprint, preserving courtyards, sloping roofs and setbacks. Check near and distant representations. Record the actual failing building IDs when reproduced.
 
-**Lines 2 and 3.** Reported in passenger mode, pending reproduction. Start line 2 at Messukeskus toward Olympiaterminaali. Check for distorted terrain at spawn and along the departure. Inspect **Tripla’s eastern side** for a visible gap beneath the building. The previous west frontage repair covered a different location. Other buildings reportedly float along both lines 2 and 3.
+**Lines 2 and 3.** Two [stair flights at Messukeskus](steps.md) are walkable. Tripla’s [Ratapihantie frontage](anchors.md#eastern-tower) now has a continuous screen, round openings and a clear passage. Check the bank by the southern landing, the corner opening and the remaining floating buildings on both lines.
 
 For the next full review, log each affected tile, building ID and camera position. Compare matching cab, passenger and street views in both directions. Check for unsupported walls, abrupt slopes and cracks at tile joins. Verify that repairs keep the pavements walkable and preserve intentional openings under bridges, overhangs and raised entrances.
 
@@ -38,7 +42,7 @@ For the next full review, log each affected tile, building ID and camera positio
 
 - **Flat tree silhouettes.** The 1.1.0 release uses crossed planes. Main refreshes nearby crowns and draws more distant trees in depth layers. Some transitions remain visible from a moving vehicle on line 13. Check [the matched foliage views](flora.md) on real phones and during season changes. The first [GPU measurements](daylight.md) cover fixed cameras on a Mac.
 
-- Flicker remains visible on the older Valmet dashboard and around the city despite logarithmic depth. The [shared depth diagnostic](solid.md#visible-depth-ties) confirms one overlapping surface. Motion stability and repairs remain open.
+- The [shared depth diagnostic](solid.md#visible-depth-ties) found competing opaque panels on the Valmet. The [model repairs](model-surfaces.md) improved the gangway and three landmarks. Dashboard shimmer remains visible. Verify motion and draw order separately.
 
 - Helsinki Central has a walkable yard. Commuter trains remain parked. The [rail corridor](rata.md) continues to Pasila, with some approximate viaducts and service tracks. Glass is an approximation, interior doors remain closed and station crowds circulate independently of the train schedule. Generic buildings can still be repetitive. Busy street joins, angular shoreline edges and tree transitions remain visible. Light and precipitation are artistic interpretations.
 - The high lighting pass approximates one mirrored plane for wet streets and one for the nearest tram. Pavement on steep slopes and the far car on a bend can reflect the wrong section of sky. Some decks and raised platforms still lack wet reflections.

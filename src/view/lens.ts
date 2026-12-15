@@ -121,13 +121,12 @@ export class Lens{
     if(!p)throw Error('Missing walker')
     const eye=this.eye
     if(this.smoothY===null||this.cut)this.smoothY=p.y
-    this.smoothY=damp(this.smoothY,p.y,25,dt)
-    const bob=opts.reduced?0:Math.sin(g.meters*5.2)*Math.min(.011,g.pace*.006)
-    const height=this.smoothY+1.657+bob
+    this.smoothY=damp(this.smoothY,p.y,15,dt)
+    const height=this.smoothY+1.657
     eye.position.set(p.x,height,p.z)
     eye.rotation.set(p.pitch,-p.bearing,0,'YXZ')
     if(third){
-      const stop=clamp(3.12+this.wheel*1.8,1.2,5.2)
+      const stop=clamp(3.8+this.wheel*2.6,1.2,5.2)
       const dir=eye.getWorldDirection(desired)
       let clear=0
       for(let d=.16;d<=stop+.16;d+=.16){

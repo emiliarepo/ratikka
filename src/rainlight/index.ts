@@ -7,6 +7,7 @@ type Model={group:T.Object3D}
 type MaterialField=T.Object3D & {material:T.Material}
 type TileRow={tile:Point; field:MaterialField; house?:T.Object3D|null; trees:readonly T.Object3D[]; props?:T.Object3D|null}
 type City={
+  crossings?:{deckMaterial:T.Material}
   active:ReadonlyMap<string,TileRow>; changed:number
   layers:Record<'terrain'|'buildings'|'trees'|'objects'|'landmarks'|'bridges',T.Object3D>
   terminus?:Model|null; square:readonly Model[]; university:Model; ring:Model; halli?:Model|null; zoo?:Model|null
@@ -144,6 +145,8 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
   }
 
   // The bridge decks use the same planar reflection and uniforms as paving.
+  // The secondary slabs may all be outside the initial loading radius.
+  if(city.crossings)terrain(city.crossings.deckMaterial)
   city.layers.bridges.traverse(o=>{
     const deck=material(o)
     if(deck?.userData.deckFinish)terrain(deck)

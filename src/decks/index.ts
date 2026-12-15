@@ -1,8 +1,9 @@
 import {opastinsilta} from './opastinsilta.js'
 import {railings} from './railings.js'
 import {deckFinish,studyWeather,type DeckUniforms} from '../bridges/finish.js'
-import {BackSide,Float32BufferAttribute,type MeshLambertMaterial} from 'three'
+import {BackSide,BufferAttribute,Mesh,type MeshLambertMaterial} from 'three'
 import {Batch,group,paint,xyz,type Point,type Vertex} from '../view/mesh.js'
+import {packSurface} from '../view/packed.js'
 import {clamp} from '../core/route.js'
 import {bridgeLevel} from '../core/spatial.js'
 import {finite,list,numbers,record} from '../core/rc.js'
@@ -30,7 +31,7 @@ const surfaceColors:Record<number,number>={
   12:0xc0b7ad,13:0x888684,19:0xa7a39a,23:0x92918e,24:0x808183
 }
 const concrete=0xa29d94, fascia=0x9f9e96
-function build(d:Deck,mat:MeshLambertMaterial,fittings:MeshLambertMaterial){
+function slabMesh(d:Deck,mat:MeshLambertMaterial){
   const slab=new Batch(),coords:number[]=[]
   const [x,z,u,v,L]=d.axis
   const depth=d.depth??clamp(.05*L,.53,1.35)
@@ -90,33 +91,55 @@ function build(d:Deck,mat:MeshLambertMaterial,fittings:MeshLambertMaterial){
   if(main){
     const attrs=new Float32Array(slab.p.length)
     attrs.set(coords)
-    main.geometry.setAttribute('lane',new Float32BufferAttribute(attrs,3))
+    main.geometry.setAttribute('lane',new BufferAttribute(attrs,3))
   }
-  const well=d.flanks?.[0]
-  const fine=d.way==='w358243282'&&well?opastinsilta(d,well):railings([d.rim,...d.flanks||[]],fittings,d.way)
-  return {x:x+u*L*.5,z:z+v*L*.5,main,fine,L}
+  return main
 }
-export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null){
-  const root=group('Muut sillat'),mat=deckFinish(paint(),'SECONDARY',weather?.u??studyWeather()),fittings=paint({vertexColors:false}),models:ReturnType<typeof build>[]=[]
+function details(d:Deck,fittings:MeshLambertMaterial){
+  const well=d.flanks?.[0]
+  return d.way==='w358243282'&&well?opastinsilta(d,well):railings([d.rim,...d.flanks||[]],fittings,d.way)
+}
+export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compact=false){
+  const root=group('Muut sillat'),mat=deckFinish(paint(),'SECONDARY',weather?.u??studyWeather()),fittings=paint({vertexColors:false})
   // The slab has a reverse-wound soffit. Cast from that skin so the sun
   // cannot write the receiving carriageway into its own shadow footprint.
   mat.shadowSide=BackSide
-  for(const deck of crossingRows(paths)){
-    if(!crossing(deck))throw new Error('Bad RC crossing deck')
-    const model=build(deck,mat,fittings)
-    if(model.main)root.add(model.main)
-    if(model.fine)root.add(model.fine)
-    models.push(model)
+  // Undefined means unbuilt. A crossing can legitimately have no railing.
+  type Part=NonNullable<ReturnType<typeof slabMesh>|ReturnType<typeof details>>
+  function resident<T extends Part>(make:()=>T|null,range:number){
+    let mesh:T|null|undefined
+    return (distance:number)=>{
+      if(distance>range+280){
+        if(mesh){
+          mesh.removeFromParent()
+          mesh.userData.dispose()
+        }
+        mesh=undefined
+      }else if(mesh===undefined&&distance<range+92){
+        mesh=make()
+        if(mesh){
+          if(compact)mesh.traverse(o=>{if(o instanceof Mesh)packSurface(o.geometry)})
+          root.add(mesh)
+        }
+      }
+      if(mesh)mesh.visible=distance<range
+      return mesh
+    }
   }
+  const models=crossingRows(paths).map(deck=>{
+    if(!crossing(deck))throw new Error('Bad RC crossing deck')
+    const [x,z,u,v,L]=deck.axis
+    return {x:x+u*L*.5,z:z+v*L*.5,L,
+      slab:resident(()=>slabMesh(deck,mat),2200),
+      fine:resident(()=>details(deck,fittings),501)}
+  })
   function update(p:{x:number,z:number}){
     for(const item of models){
       const dist=Math.hypot(p.x-item.x,p.z-item.z)-item.L*.53
-      if(item.main){
-        item.main.visible=dist<2200
-        item.main.castShadow=dist<175
-      }
-      if(item.fine)item.fine.visible=dist<501
+      const slab=item.slab(dist)
+      if(slab)slab.castShadow=dist<175
+      item.fine(dist)
     }
   }
-  return {root,update}
+  return {root,update,deckMaterial:mat}
 }

@@ -159,7 +159,7 @@ function indexPacked(g:T.BufferGeometry){
 
 export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora,
   swatch:(b:BuildingFinish)=>number,metal:(b:BuildingFinish)=>number,stream=false,
-  builtSites:ReadonlySet<string>=emptyReplacements,layout?:Layout){
+  builtSites:ReadonlySet<string>=emptyReplacements,layout?:Layout,compact=stream){
   const root=new T.Group(),trees=new T.Group(),byKey=new Map<string,Cell>()
   const color=new T.Color()
   const proxies=new Set<{row:Cell,model:Proxy,mesh:Mesh}>()
@@ -245,8 +245,8 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
       // Six low bits store the column stride, at most 60 storeys.
       g.setAttribute('openingField',new T.Uint16BufferAttribute(field,4))
       g.computeVertexNormals();g.computeBoundingSphere()
-      if(stream){packSurface(g);indexPacked(g)}
-      const pixels=stream?palette(atlas):atlas
+      if(compact){packSurface(g);indexPacked(g)}
+      const pixels=compact?palette(atlas):atlas
       const map=openingMap(g,pixels),material=simplified(weather,map,pixels!==atlas)
       g.addEventListener('dispose',()=>{map.dispose();material.dispose()})
       const mesh=new T.Mesh(g,material)
@@ -265,9 +265,7 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
     if(mobile)for(const mesh of row.canopy.children)mesh.renderOrder=2
     trees.add(row.canopy)
   }
-  // The full city has more than two thousand cells. Keep the compact input
-  // on phones and only expand tiles around the current horizon. Desktop can
-  // discard the original description after its one-time build.
+  // Residency is independent of vertex packing and atlas precision.
   for(const [key,items] of Object.entries(data.skyline)){
     const row=record(key)
     if(stream)row.items=items

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {MeshLambertMaterial,Vector3,Matrix4,Color} from 'three'
+import {Mesh,InstancedMesh,MeshLambertMaterial,Vector3,Matrix4,Color} from 'three'
+import {otherBridges} from '../web/decks/index.js'
 import {railings} from '../web/decks/railings.js'
 import type {Vertex} from '../web/view/mesh.js'
 
@@ -41,4 +42,40 @@ test('instanced railings keep posts plumb, follow the deck slope and release the
   assert.equal(disposed,2)
   material.dispose()
   assert.equal(disposed,3)
+})
+
+test('secondary bridges retire railings separately and rebuild the same deck after a return',()=>{
+  const deck={way:'fixture',axis:[0,0,1,0,10,5,5,0],outline:[[0,0],[10,0],[10,4]],
+    faces:[[7,0,[0,5,0,10,5,0,10,5,4]]],rim:[[0,5,0,1],[10,5,0,1]]}
+  const {root,update}=otherBridges({crossings:[deck]})
+  const move=(z:number)=>update({x:5,z})
+  assert.equal(root.children.length,0)
+  move(0)
+  const slab=root.getObjectByName('deck fixture'),rail=root.getObjectByName('railings fixture')
+  assert.ok(slab instanceof Mesh&&rail instanceof InstancedMesh)
+  const positions=slab.geometry.getAttribute('position').array.slice()
+  const matrices=rail.instanceMatrix.array.slice()
+  let released=0
+  for(const geo of [slab.geometry,rail.geometry])geo.addEventListener('dispose',()=>released++)
+  rail.addEventListener('dispose',()=>released++)
+  move(530)
+  assert.equal(rail.visible,false)
+  assert.equal(slab.visible,true)
+  assert.equal(slab.castShadow,false)
+  assert.equal(released,0)
+  move(850)
+  assert.equal(rail.parent,null)
+  assert.equal(slab.parent,root)
+  assert.equal(released,2)
+  move(2600)
+  assert.equal(root.children.length,0)
+  assert.equal(released,3)
+  move(0)
+  const next=root.getObjectByName(slab.name),fine=root.getObjectByName(rail.name)
+  assert.ok(next instanceof Mesh&&fine instanceof InstancedMesh)
+  assert.notEqual(next.geometry,slab.geometry)
+  assert.notEqual(fine.instanceMatrix,rail.instanceMatrix)
+  assert.deepEqual(next.geometry.getAttribute('position').array,positions)
+  assert.deepEqual(fine.instanceMatrix.array,matrices)
+  assert.equal(next.castShadow,true)
 })
