@@ -102,8 +102,9 @@ const fragment=`
   #ifdef RC_EDGES
     float rcAO,rcBevel;
     rcResolve(groundUV,id,rcAO,rcBevel);
+    float edgeSecond=id, edgeBlend=0.;
   #else
-    // Reconstruct smooth diagonal/linear edges on coarse (factor=1) off-route tiles
+    // Reconstruct smooth diagonal/organic edges on coarse (factor=1) off-route tiles
     // instead of 1-metre nearest-neighbour staircases.
     vec2 cellP=groundUV+.5;
     ivec2 i0=clamp(ivec2(floor(cellP)),ivec2(0),ivec2(dim)-2);
@@ -112,16 +113,37 @@ const fragment=`
     float id10=floor(texelFetch(rcLand,i0+ivec2(1,0),0).r*255.+.5);
     float id01=floor(texelFetch(rcLand,i0+ivec2(0,1),0).r*255.+.5);
     float id11=floor(texelFetch(rcLand,i0+ivec2(1,1),0).r*255.+.5);
+    float edgeSecond=id, edgeBlend=0.;
     if(id00!=id10||id00!=id01||id00!=id11){
-      float w00=(1.-f.x)*(1.-f.y), w10=f.x*(1.-f.y), w01=(1.-f.x)*f.y, w11=f.x*f.y;
+      // Organic domain warp on natural boundaries (grass/woods/rock/gravel); keep
+      // paved/road-to-road edges crisp and straight.
+      bool nat00=id00<5.5||id00==9.||id00==14.||id00==15.;
+      bool nat10=id10<5.5||id10==9.||id10==14.||id10==15.;
+      bool nat01=id01<5.5||id01==9.||id01==14.||id01==15.;
+      bool nat11=id11<5.5||id11==9.||id11==14.||id11==15.;
+      vec2 fw=f;
+      if(nat00||nat10||nat01||nat11){
+        vec2 warp=(texture2D(grains,worldPos.xz*(.42/256.)).gb-.5)*.34+
+                  (texture2D(grains,worldPos.xz*(1.7/256.)).rg-.5)*.12;
+        fw=clamp(f+warp,0.,1.);
+      }
+      float w00=(1.-fw.x)*(1.-fw.y), w10=fw.x*(1.-fw.y), w01=(1.-fw.x)*fw.y, w11=fw.x*fw.y;
       float s00=w00+(id10==id00?w10:0.)+(id01==id00?w01:0.)+(id11==id00?w11:0.);
       float s10=w10+(id00==id10?w00:0.)+(id01==id10?w01:0.)+(id11==id10?w11:0.);
       float s01=w01+(id00==id01?w00:0.)+(id10==id01?w10:0.)+(id11==id01?w11:0.);
       float s11=w11+(id00==id11?w00:0.)+(id10==id11?w10:0.)+(id01==id11?w01:0.);
-      float best=s00; id=id00;
-      if(s10>best){best=s10;id=id10;}
-      if(s01>best){best=s01;id=id01;}
-      if(s11>best){id=id11;}
+      float best=s00, runner=0.; id=id00; edgeSecond=id00;
+      if(s10>best){if(id10!=id){runner=best;edgeSecond=id;}best=s10;id=id10;}
+      else if(id10!=id&&s10>runner){runner=s10;edgeSecond=id10;}
+      if(s01>best){if(id01!=id){runner=best;edgeSecond=id;}best=s01;id=id01;}
+      else if(id01!=id&&s01>runner){runner=s01;edgeSecond=id01;}
+      if(s11>best){if(id11!=id){runner=best;edgeSecond=id;}best=s11;id=id11;}
+      else if(id11!=id&&s11>runner){runner=s11;edgeSecond=id11;}
+      // Feather the narrow transition band so coarse boundaries read smoothly.
+      if(edgeSecond!=id){
+        float feather=(nat00||nat10||nat01||nat11)?.18:.07;
+        edgeBlend=(1.-smoothstep(0.,feather,best-runner))*.5;
+      }
     }
   #endif
   // Steep cliff faces (>33 deg) never carry flat paving slabs; expose granite bedrock.
@@ -133,7 +155,7 @@ const fragment=`
   float reach=distance(cameraPosition,worldPos);
   vec2 q=mat2(.998,.055,-.055,.998)*p;
   vec2 pixel=fwidth(q);
-  vec3 base=swatch(id);
+  vec3 base=edgeBlend>0.?mix(swatch(id),swatch(edgeSecond),edgeBlend):swatch(id);
   float nearBlend=1.-smoothstep(27.,155.,reach);
   bool vegetation=id<3.5 || id==14.;
   vec3 mineral=texture2D(grains,p*(.293/256.)).rgb;

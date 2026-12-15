@@ -211,6 +211,44 @@ def bridge_poly(br):
     return Polygon(np.vstack((l,r[::-1]))).buffer(0)
 
 
+_RED_BRIDGE_APRON = {
+    'slab': ((4.2, 8.2), (8.2, None)),
+    'finken': ((-7.35, -4.35), (None, -7.35)),
+    'cable': ((5.3, 8.3), (8.3, None)),
+}
+
+
+def bridge_aprons(bridge):
+    """Build throat aprons at both bridge ends, preserving red Baana cycleways."""
+    kind = bridge['kind']
+    if kind not in ('finken', 'slab', 'granite', 'cable'):
+        return []
+    out = []
+    left, right = -bridge['left'], bridge['right']
+    red = _RED_BRIDGE_APRON.get(kind)
+    for index in (0, -1):
+        x, _, z, u, v = bridge['points'][index]
+        def corner(r, q):
+            d = q if index else -q
+            return (x + u * d - v * r, z + v * d + u * r)
+        if kind in ('finken', 'slab', 'granite'):
+            apron = Polygon([corner(left, -3), corner(right, -3), corner(right, 11), corner(left, 11)])
+            out.append(Feature(f"{bridge['way']}-apron-{index}", apron,
+                               dict(material=STONE if kind == 'finken' else ROAD, priority=4)))
+        if red:
+            (c0, c1), (w0, w1) = red
+            w_lo = left if w0 is None else w0
+            w_hi = right if w1 is None else w1
+            cycle_poly = Polygon([corner(c0, -3), corner(c1, -3), corner(c1, 12), corner(c0, 12)])
+            out.append(Feature(f"{bridge['way']}-cycle-apron-{index}", cycle_poly,
+                               dict(material=CYCLE, priority=13.5, path=True)))
+            if w_hi > w_lo + .2:
+                walk_poly = Polygon([corner(w_lo, -3), corner(w_hi, -3), corner(w_hi, 11), corner(w_lo, 11)])
+                out.append(Feature(f"{bridge['way']}-walk-apron-{index}", walk_poly,
+                                   dict(material=PAVE, priority=4.5, path=True)))
+    return out
+
+
 class City:
     def __init__(self):
         self.issues = []
@@ -262,17 +300,7 @@ class City:
         # Fit an apron across any resulting sliver gaps at the throat. Keep
         # survey pavement edges, kerbs, the shoreline and declared greens.
         for b in self.land.bridges:
-            if b['kind'] not in ('finken','slab','granite'):
-                continue
-            for index in (0,-1):
-                x,_,z,u,v=b['points'][index]
-                def corner(r,q):
-                    d=q if index else -q
-                    return (x+u*d-v*r,z+v*d+u*r)
-                left,right=-b['left'],b['right']
-                apron=Polygon([corner(left,-3),corner(right,-3),corner(right,11),corner(left,11)])
-                out.append(Feature(f"{b['way']}-apron-{index}",apron,
-                                   dict(material=STONE if b['kind']=='finken' else ROAD,priority=4)))
+            out.extend(bridge_aprons(b))
         for f in self.streets:
             mat = municipal(f)
             if mat is None:
