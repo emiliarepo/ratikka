@@ -1,7 +1,7 @@
 import type {Group,Material,ColorRepresentation} from 'three'
 import type {Point} from '../core/route.js'
-import {BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, CanvasTexture,
-  RepeatWrapping, SRGBColorSpace} from 'three'
+import {BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, DataTexture,
+  RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace} from 'three'
 
 type Part='plain'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'
 type Buffers={pos:number[];rgb:number[];idx:number[];tex:number[];lit:number[]}
@@ -11,56 +11,96 @@ export type BridgeBatch=ReturnType<typeof batch>
 
 export {frame} from './frame.js'
 
-// Repeatable metre-scale surface grain. Tileable mortar with an alternating
-// stretcher bond, and a separate alpha-tested, bevel-shaded steel fin screen.
+const clampByte=(v:number)=>v<0?0:v>255?255:Math.round(v)
+
+function sampleStops(stops:readonly (readonly [number,number,number,number])[],t:number){
+  if(t<=stops[0][0])return stops[0]
+  for(let i=1;i<stops.length;i++){
+    const a=stops[i-1], b=stops[i]
+    if(t<=b[0]){
+      const f=(t-a[0])/(b[0]-a[0])
+      return [t, a[1]+(b[1]-a[1])*f, a[2]+(b[2]-a[2])*f, a[3]+(b[3]-a[3])*f] as const
+    }
+  }
+  return stops[stops.length-1]
+}
+
+// Repeatable metre-scale surface grain built directly into RGBA DataTextures
+// (avoiding 2D canvas getImageData and WebKit canvas backing-store limits).
 export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=512
-  const ctx=canvas.getContext('2d')
-  if(!ctx)throw new Error('Bridge texture requires a 2D context')
+  const size=512
+  const data=new Uint8Array(size*size*4)
   let seed=34140075
   function random(){ seed=(Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296 }
-  const grey=(v:number)=>'rgb('+v+','+v+','+v+')'
   if(kind==='glow'){
     // Channel 1 stores distance from the nearest illuminated handrail.
-    const g=ctx.createLinearGradient(0,0,512,0)
-    for(const [d,v] of [[0,46],[.045,68],[.105,255],[.24,182],[.54,76],[1,0]])
-      g.addColorStop(d,grey(v))
-    ctx.fillStyle=g;ctx.fillRect(0,0,512,512)
-  } else if(kind==='wash'){
-    const g=ctx.createLinearGradient(0,512,0,0)
-    for(const [h,v] of [[0,52],[.16,132],[.27,255],[.52,237],[.8,160],[1,84]])
-      g.addColorStop(h,grey(v))
-    ctx.fillStyle=g;ctx.fillRect(0,0,512,512)
-  } else if(kind==='fins'){
-    for(let i=0;i<8;i++){
-      const x=i*64, g=ctx.createLinearGradient(x,0,x+19,0)
-      g.addColorStop(0,'#939799');g.addColorStop(.55,'#acb0b3')
-      g.addColorStop(.62,'white');g.addColorStop(1,'#eee')
-      ctx.fillStyle=g;ctx.fillRect(x,0,19,512)
-    }
-  } else {
-    ctx.fillStyle=kind==='grain'?'#f7f7f7':'#6e6c6a'
-    ctx.fillRect(0,0,512,512)
-    if(kind!=='grain'){
-      const h=kind==='pave'?32:64, w=h*2
-      for(let y=0;y<512;y+=h) for(let x=-(y/h%2)*w/2;x<512;x+=w){
-        const inset=kind==='pave'?1:2
-        ctx.fillStyle='#fff';ctx.fillRect(x,y,w-inset,h-inset)
-        ctx.fillStyle=grey(Math.floor(208+random()*43));ctx.fillRect(x+1,y+1,w-inset-1,h-inset-1)
+    const stops=[[0,46,46,46],[.045,68,68,68],[.105,255,255,255],[.24,182,182,182],[.54,76,76,76],[1,0,0,0]] as const
+    for(let x=0;x<size;x++){
+      const [,r,g,b]=sampleStops(stops,x/(size-1))
+      const cr=clampByte(r), cg=clampByte(g), cb=clampByte(b)
+      for(let y=0;y<size;y++){
+        const i=(y*size+x)*4
+        data[i]=cr; data[i+1]=cg; data[i+2]=cb; data[i+3]=255
       }
     }
-    const pixels=ctx.getImageData(0,0,512,512), data=pixels.data
+  } else if(kind==='wash'){
+    const stops=[[0,52,52,52],[.16,132,132,132],[.27,255,255,255],[.52,237,237,237],[.8,160,160,160],[1,84,84,84]] as const
+    for(let y=0;y<size;y++){
+      const [,r,g,b]=sampleStops(stops,(size-1-y)/(size-1))
+      const cr=clampByte(r), cg=clampByte(g), cb=clampByte(b)
+      for(let x=0;x<size;x++){
+        const i=(y*size+x)*4
+        data[i]=cr; data[i+1]=cg; data[i+2]=cb; data[i+3]=255
+      }
+    }
+  } else if(kind==='fins'){
+    const stops=[[0,0x93,0x97,0x99],[.55,0xac,0xb0,0xb3],[.62,255,255,255],[1,0xee,0xee,0xee]] as const
+    for(let band=0;band<8;band++){
+      const x0=band*64
+      for(let dx=0;dx<19;dx++){
+        const [,r,g,b]=sampleStops(stops,dx/19)
+        const cr=clampByte(r), cg=clampByte(g), cb=clampByte(b), x=x0+dx
+        for(let y=0;y<size;y++){
+          const i=(y*size+x)*4
+          data[i]=cr; data[i+1]=cg; data[i+2]=cb; data[i+3]=255
+        }
+      }
+    }
+  } else {
+    const fillRect=(rx:number,ry:number,rw:number,rh:number,r:number,g:number,b:number)=>{
+      const x0=Math.max(0,Math.floor(rx)), y0=Math.max(0,Math.floor(ry))
+      const x1=Math.min(size,Math.floor(rx+rw)), y1=Math.min(size,Math.floor(ry+rh))
+      for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++){
+        const i=(y*size+x)*4
+        data[i]=r; data[i+1]=g; data[i+2]=b; data[i+3]=255
+      }
+    }
+    if(kind==='grain')fillRect(0,0,size,size,0xf7,0xf7,0xf7)
+    else{
+      fillRect(0,0,size,size,0x6e,0x6c,0x6a)
+      const h=kind==='pave'?32:64, w=h*2, inset=kind==='pave'?1:2
+      for(let y=0;y<size;y+=h) for(let x=-(y/h%2)*w/2;x<size;x+=w){
+        fillRect(x,y,w-inset,h-inset,255,255,255)
+        const v=Math.floor(208+random()*43)
+        fillRect(x+1,y+1,w-inset-1,h-inset-1,v,v,v)
+      }
+    }
     for(let i=0;i<data.length;i+=4){
       const noise=(random()-.5)*36-(random()<.035?40:0)
-      for(let k=0;k<3;k++)data[i+k]+=noise
+      data[i]=clampByte(data[i]+noise)
+      data[i+1]=clampByte(data[i+1]+noise)
+      data[i+2]=clampByte(data[i+2]+noise)
     }
-    ctx.putImageData(pixels,0,0)
   }
-  const map=new CanvasTexture(canvas)
+  const map=new DataTexture(data,size,size,RGBAFormat)
+  map.flipY=true
+  map.generateMipmaps=true
+  map.minFilter=LinearMipmapLinearFilter
+  map.magFilter=LinearFilter
   if(kind==='glow')map.channel=1
   else map.wrapS=map.wrapT=RepeatWrapping
   map.anisotropy=4;map.colorSpace=SRGBColorSpace
+  map.needsUpdate=true
   return map
 }
 
