@@ -16,7 +16,7 @@ rectangles must retain the Kaari source area and fit available terrain.
 Keep the following paths under `.local/sources`.
 
 - The [base hashes](../sources/extent/base.sha256) cover the ten intersecting NLS rasters, Helsinki OSM extract, Kaari features, terrain and building meshes, and five HSY files. The assembler verifies these bytes directly. Acquisition timestamps and optional bridge reports can vary.
-- `region/normalized` supplies the HSY building sample. See
+- `region/normalized` supplies the HSY building sample. With the regional line list, `scripts/build.py --fetch` prepares it via `python sources/region/normalize.py --buildings`. This fetches only the five HSY windows and leaves any broader regional inventory in place. See
   [regional source URLs and hashes](../sources/region/snapshot.tsv).
 - `extent/raw` holds the new [MML 2 m sheets](https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L41/).
   The [sheet hashes](../sources/extent/sheets.sha256) pin the six downloads.
