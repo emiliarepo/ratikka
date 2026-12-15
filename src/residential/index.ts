@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {layout,slice,inside,type Residence} from './layout.js'
+import {layout,slice,inside,fitsWallSpan,type Residence,type ResidenceKind} from './layout.js'
+import {resolveFacadeSpec,type FacadeSpec} from './districts.js'
 import {finite} from '../core/rc.js'
 import type {Building,Tile} from '../core/spatial.js'
 
@@ -7,9 +8,13 @@ type Area='meri'|'sompa'|'nihti'|'kruunu'
 interface House extends Residence,Building {floors:number;year:number}
 type Instance=[matrix:T.Matrix4,tint:number|T.Color]
 
+const SUPPORTED_KINDS:ReadonlySet<string>=new Set<ResidenceKind>([
+  'waterfront','apartment','modern','office','classic','jugend','functional','timber','campus','civic',
+])
+
 function house(value:Building):value is House {
   const {kind,seed,base,top,mesh,floors,year,rings}=value
-  return (kind==='waterfront'||kind==='apartment'||kind==='modern')
+  return typeof kind==='string'&&SUPPORTED_KINDS.has(kind)
     &&finite(seed)&&finite(base)&&finite(top)&&finite(floors)&&finite(year)
     &&(mesh===undefined||typeof mesh==='boolean')&&rings.length>0
 }
@@ -196,6 +201,87 @@ function clearance(tile:Tile,b:House,x:number,z:number,dx:number,dz:number,w:num
   return grade
 }
 
+function decorateDistrict(b:House,tile:Tile,near:boolean,solids:Instance[],spec:FacadeSpec){
+  if(b.landmark||b.top-b.base<6)return
+  const {planes,edges,levels,step}=layout(b,spec.profile.bayWidth)
+  const cx=tile.x+96,cz=tile.z+96
+  const {profile}=spec
+
+  for(const p of planes.values()){
+    // Roof silhouette: district-specific parapet / cornice coping along eaves.
+    for(const face of p.faces)for(let i=0;i<3;i++){
+      const a=face[i],c=face[(i+1)%3]
+      if(!edges.has(a.id+'|'+c.id))continue
+      const w=Math.hypot(c.x-a.x,c.z-a.z)
+      if(w<1.6||Math.abs(c.y-a.y)>.45*w)continue
+      const box=frame(solids,cx+(a.x+c.x)/2,cz+(a.z+c.z)/2,(c.x-a.x)/w,(c.z-a.z)/w)
+      box(0,(a.y+c.y)/2+profile.roof.copingHeight*.38,0,w+.03,profile.roof.copingHeight,profile.roof.copingDepth,spec.roofColor,c.y-a.y)
+    }
+
+    const width=p.hi-p.lo
+    if(width<3.2)continue
+    const mid=(p.lo+p.hi)/2
+    const half=Math.max(1.2,width/2-.18)
+
+    // Ground-floor plinth along street-facing walls, offset outward to avoid z-fighting.
+    if(profile.plinth.enabled){
+      const span=fitsWallSpan(b,p,cx,cz,mid,half,b.base+.08,b.base+profile.plinth.height+.08)
+      if(span){
+        const box=frame(solids,span.x,span.z,span.dx,span.dz)
+        box(0,b.base+profile.plinth.height/2,profile.plinth.depth/2+.02,span.w,profile.plinth.height,profile.plinth.depth,spec.plinthColor)
+      }
+    }
+
+    // First-floor stringcourse / belt course for historic stone, Jugend, and courtyard blocks.
+    if(spec.stringCourse&&levels>=2){
+      const yBelt=b.base+step
+      const span=fitsWallSpan(b,p,cx,cz,mid,half,yBelt-.15,yBelt+.25)
+      if(span){
+        const box=frame(solids,span.x,span.z,span.dx,span.dz)
+        box(0,yBelt,.065,span.w,.18,.09,spec.slabColor)
+      }
+    }
+
+    // Horizontal ribbon spandrel bands for Pasila office slabs and Otaniemi campus blocks.
+    if(spec.ribbonBands&&levels>=2){
+      for(let j=1;j<levels;j++){
+        const yBand=b.base+step*j
+        const span=fitsWallSpan(b,p,cx,cz,mid,half,yBand-.22,yBand+.22)
+        if(!span)continue
+        const box=frame(solids,span.x,span.z,span.dx,span.dz)
+        box(0,yBand,.055,span.w,.34,.07,spec.trimColor)
+      }
+    }
+
+    // Near-field vertical bay relief: pilasters in Central/Kallio, mullion fins in Pasila/Otaniemi.
+    if(near&&levels>=2&&p.count>=3&&p.pitch>=2.2&&p.pitch<=4.5){
+      const yLo=b.base+step+.12
+      const yHi=b.base+step*levels-.18
+      if(spec.cornerPilasters){
+        for(const side of [-1,1]){
+          const u=mid+side*(half-.15)
+          const span=fitsWallSpan(b,p,cx,cz,u,.16,yLo,yHi)
+          if(!span)continue
+          const h=Math.min(yHi,span.top-.12)-yLo
+          if(h<1.8)continue
+          const box=frame(solids,span.x,span.z,span.dx,span.dz)
+          box(0,yLo+h/2,.055,.24,h,.08,spec.slabColor)
+        }
+      }else if(spec.ribbonBands){
+        for(let i=1;i<p.count;i+=2){
+          const u=p.lo+i*p.pitch
+          const span=fitsWallSpan(b,p,cx,cz,u,.12,yLo,yHi)
+          if(!span)continue
+          const h=Math.min(yHi,span.top-.12)-yLo
+          if(h<1.8)continue
+          const box=frame(solids,span.x,span.z,span.dx,span.dz)
+          box(0,yLo+h/2,.06,.11,h,.09,spec.trimColor)
+        }
+      }
+    }
+  }
+}
+
 export function createResidential(){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const finish=new T.MeshLambertMaterial(),night={value:0},glass=glazing(night)
@@ -207,7 +293,15 @@ export function createResidential(){
     for(const b of tile.buildings){
       if(!house(b))continue
       const area=district(b)
-      if(area)decorate(b,tile,level===0,solids,panes,area)
+      if(area){
+        decorate(b,tile,level===0,solids,panes,area)
+      }else{
+        const [x,z]=b.rings[0][0][0]
+        const spec=resolveFacadeSpec({
+          x,z,kind:b.kind,year:b.year,floors:b.floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa,
+        })
+        decorateDistrict(b,tile,level===0,solids,spec)
+      }
     }
     if(!solids.length)return null
     const group=new T.Group()
