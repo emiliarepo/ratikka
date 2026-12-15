@@ -163,7 +163,7 @@ export class Lens{
       }else cameraInCar(cam,fleet.player,mode,this,rev!==!!train.flip,g.seat,touch,lift)
       this.frame(vertical,0,-lift*.402)
     }else if(mode==='front'){
-      const a=route.pose(train.s+dir*(g.stock==='sparakoff'?5.393:g.stock==='valmet'?13.44:16.79))
+      const a=route.pose(train.s+dir*(g.stock==='x34'?13.8:g.stock==='sparakoff'?5.393:g.stock==='valmet'?13.44:16.79))
       cam.position.set(a.x,a.y+2.01,a.z)
       cam.rotation.set(this.pitch-.119+Math.atan(a.grade)*dir,-a.bearing+this.yaw+(rev?Math.PI:0),0,'YXZ')
       this.frame(fov+1,0,0,.4)

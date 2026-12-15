@@ -1,5 +1,6 @@
 import type {Stock} from './stock.js'
 import {valmetSpec} from '../valmet/spec.js'
+import {x34Spec} from '../x34/spec.js'
 import {clamp,approach,type Route,type Stop} from './route.js'
 
 export const STEP=1/120
@@ -67,7 +68,8 @@ export class Cab implements CabState {
   // This is an empty-car bound. Low-speed adhesion and jerk stay shared.
   readonly #specificPower:number
   constructor(route:Route,station:number,initial:Partial<CabState>={},stock:Stock='x54'){
-    this.#specificPower=stock==='valmet'?valmetSpec.powerKW*1000/valmetSpec.massKg:10.6
+    const equipment=stock==='valmet'?valmetSpec:stock==='x34'?x34Spec:null
+    this.#specificPower=equipment?equipment.powerKW*1000/equipment.massKg:10.6
     this.route=route
     this.s=station
     this.approach=route.first

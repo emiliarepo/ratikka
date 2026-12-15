@@ -1,4 +1,4 @@
-export type TramVoice = 'x54' | 'valmet' | 'sparakoff';
+export type TramVoice = 'x34' | 'x54' | 'valmet' | 'sparakoff';
 
 export interface SoundFrame {
   stock?: TramVoice;
@@ -144,7 +144,8 @@ export function createSoundscape() {
       bridge = false, weather = 'clear', hour = 12, wind = 0, volume = 1,
       muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
       const valmet = requested === 'valmet', pub = requested === 'sparakoff';
-      const next = valmet || pub ? requested : 'x54';
+      const short = requested === 'x34';
+      const next = short || valmet || pub ? requested : 'x54';
       if (next !== stock) {
         stock = next;
         // A different door position is not a door event. Let audible tails decay.
@@ -174,7 +175,16 @@ export function createSoundscape() {
       const flutter = Math.sin(time * 4.3) * Math.sin(time * 2.8);
       // Reuse the four phase-continuous partials, even during vehicle changes.
       // All frequencies and levels follow the audio clock between frames.
-      if (valmet) {
+      if (short) {
+        fan(183, inside ? .093 : .039);
+        floor(78 + v * 4.1, roll * (bridge ? .57 : .39));
+        rail(345 + 39 * v, roll * (.087 + .014 * flutter + .034 * bend));
+        const mesh = 68 + 32 * v, shift = ramp(v, 4, 10);
+        motor(42 + 13 * v, .016 * power + .003 * roll);
+        gear(mesh, (.005 * roll + .009 * power) * (1 + .06 * flutter));
+        low(2 * mesh, .012 * power * (1 - shift));
+        high(912 + 18 * v + (brake > .03 ? 66 : 0), .007 * power * shift);
+      } else if (valmet) {
         fan(236, inside ? .13 : .055);
         floor(88 + v * 3.4, roll * (bridge ? .68 : .49));
         rail(395 + v * 32, roll * (.115 + .02 * flutter + .04 * bend));
@@ -267,7 +277,7 @@ export function createSoundscape() {
       if (joint <= 0) {
         hit(car, 129, .064 * roll, .24, 0, 0, 78);
         hit(car, 1370, .23 * roll, .115, 0, 1.3);
-        joint += axle++ % 2 ? 31 + random() * 48 : 1.85;
+        joint += axle++ % 2 ? 31 + random() * 48 : short ? 1.7 : 1.85;
       }
       if (view === 'walk' && walking > .1) {
         stride += walking * step;

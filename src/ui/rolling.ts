@@ -1,17 +1,17 @@
 import type {Routes} from '../core/route.js'
 import type {Turns} from '../core/duties.js'
-import {shortPlatforms,supportsValmet,valmetNumber,type Stock as Model} from '../core/stock.js'
+import {supportsX54,supportsValmet,valmetNumber,x34Number,type Stock as Model} from '../core/stock.js'
 type Stock=Exclude<Model,'sparakoff'>
 import {icon} from './art.js'
 
-const labels:Record<Stock,string>={x54:'Artic X54',valmet:'Valmet MLNRV II'}
-const choices:readonly Stock[]=['x54','valmet']
+export const labels:Record<Model,string>={x54:'Artic X54',x34:'Artic X34',valmet:'Valmet MLNRV II',sparakoff:'SpåraKOFF'}
+const choices:readonly Stock[]=['x54','x34','valmet']
 
 // Keep fleet identities separate when the route changes or the player tries
 // the other tram. The vector preview works before its 3D model loads.
 export class RollingStock {
   preference:Stock='x54'
-  private readonly numbers:Record<Stock,number>={x54:638,valmet:109}
+  private readonly numbers:Record<Stock,number>={x54:638,x34:441,valmet:109}
 
   constructor(private readonly routes:Routes,private readonly turns:Turns){}
 
@@ -20,18 +20,19 @@ export class RollingStock {
   }
 
   current(key:string):Stock{
-    if(shortPlatforms(this.routes[key]?.line))return 'valmet'
-    return this.allows(key)?this.preference:'x54'
+    if(!this.allows(key))return 'x54'
+    if(this.preference==='x54'&&!supportsX54(key,this.routes))return 'valmet'
+    return this.preference
   }
 
   select(key:string,stock:string){
-    if(shortPlatforms(this.routes[key]?.line))return
-    if(stock==='x54'||(stock==='valmet'&&this.allows(key)))this.preference=stock
+    if(stock==='x54'&&supportsX54(key,this.routes)||((stock==='valmet'||stock==='x34')&&this.allows(key)))
+      this.preference=stock
   }
 
   number(key:string,value:number){
     const model=this.current(key)
-    if(model==='valmet'?valmetNumber(value):Number.isInteger(value)&&value>=638&&value<=647){
+    if(model==='valmet'?valmetNumber(value):model==='x34'?x34Number(value):Number.isInteger(value)&&value>=638&&value<=647){
       this.numbers[model]=value
     }
   }
@@ -42,9 +43,10 @@ export class RollingStock {
   }
 
   list(key:string):[number,string][]{
-    const old=this.current(key)==='valmet'
-    return Array.from({length:old?42:10},(_,i)=>{
-      const number=(old?71:638)+i
+    const model=this.current(key)
+    const [first,length]=model==='x34'?[403,70]:model==='valmet'?[71,42]:[638,10]
+    return Array.from({length},(_,i)=>{
+      const number=first+i
       return [number,String(number)]
     })
   }
@@ -52,9 +54,8 @@ export class RollingStock {
   picker(key:string){
     if(!this.allows(key))return ''
     const stock=this.current(key)
-    if(shortPlatforms(this.routes[key]?.line))
-      return '<div class="stock fixed-car">'+portrait(stock)+'<div><small>Rolling stock</small>'+labels[stock]+'</div></div>'
-    return '<div class="fleet-choice" role="group" aria-label="Tram model">'+choices.map(kind=>
+    const available=choices.filter(kind=>kind!=='x54'||supportsX54(key,this.routes))
+    return '<div class="fleet-choice" role="group" aria-label="Tram model">'+available.map(kind=>
       `<button type="button" class="car-choice" data-do="vehicle" data-stock="${kind}" aria-pressed="${stock===kind}">
         ${portrait(kind)}<span>${labels[kind]}</span>${stock===kind?icon('check'):''}</button>`).join('')+'</div>'
   }
@@ -73,7 +74,15 @@ function portrait(stock:Stock){
       </g>`
   }
   const old=stock==='valmet'
-  const body=old?
+  const body=stock==='x34'?
+    `<path d="M12 19Q14 12 23 12H113Q117 12 119 17V27H12Z" fill="#133b34"/>
+      <path d="M19 11H110L114 13H16Z" fill="#7a8786"/>
+      ${section(20,28,3,true)}${section(51,30,3,true)}${section(84,29,3,true)}
+      <path d="M13 18L17 14H20V22H12ZM113 14H116L119 18V22H113Z" fill="#17303a"/>
+      <path d="M12 22H20V26H12ZM113 22H119V26H113Z" fill="#f3d09a"/>
+      <path d="M12 26H119" stroke="#138361" stroke-width="2"/>
+      ${wheels([23,29,51,57,76,82,102,108])}`:
+    old?
     `<path d="M19 11h29v2h-29zm62 0h32v3H81z" fill="#506265"/>
       <path d="M10 15l4-3h104l4 4v11H10z" fill="#1e3439"/>
       ${section(14,32,3,true)}${section(49,33,3,true)}${section(85,31,3,true)}
@@ -89,7 +98,7 @@ function portrait(stock:Stock){
       <path d="M3 25h126" stroke="#159768" stroke-width="2"/>
       <path d="M3 22h3m120 0h3" stroke="#fffcbd" stroke-width="1.5"/>
       ${wheels([17,23,39,45,87,93,109,115])}`
-  const p=old?52:88
+  const p=old?52:stock==='x34'?36:88
   return `<svg class="tram-profile" viewBox="0 0 132 32" aria-hidden="true">
     <path d="M${p} 12l-9-5 12-4h9m-29 9h29" fill="none" stroke="#314649" stroke-width="1.2" stroke-linejoin="round"/>
     <path d="M7 30.5h118" stroke="#859a8d" stroke-width=".75"/>

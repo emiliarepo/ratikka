@@ -21,6 +21,7 @@ export interface RouteData {
   speed: number[]
   stops: Stop[]
   line?: string
+  longTram?: boolean
   destination?: string
   destinationSV?: string
   serviceCount?: number
@@ -199,6 +200,7 @@ function checkRoute(key: string, r: unknown): asserts r is RouteData {
   }
   if (r.serviceCount !== undefined && r.serviceCount !== r.stops.length && r.serviceCount !== r.stops.length-1)
     throw Error(label+'a valid serviceCount')
+  if (r.longTram!==undefined&&typeof r.longTram!=='boolean')throw Error(label+'longTram eligibility')
   if (![r.line,r.destination,r.destinationSV].every(textField))
     throw Error(label+'text line and destination')
 }

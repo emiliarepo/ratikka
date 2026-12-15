@@ -7,7 +7,8 @@ import {Route} from '../web/core/route.js'
 import {FixedClock} from '../web/core/drive.js'
 import type {Stock} from '../web/core/stock.js'
 import {Lens} from '../web/view/lens.js'
-import {aisleCamera,cameraInCar,makeCar,loadValmet} from '../web/view/fleet.js'
+import {Fleet,aisleCamera,cameraInCar,makeCar,loadValmet} from '../web/view/fleet.js'
+import {x34Spec,sectionPoint} from '../web/x34/spec.js'
 import {interiorPose} from '../web/valmet/interior.js'
 
 const ctx:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>ctx)})
@@ -19,13 +20,14 @@ const close=(a:number,b:number,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,`${a} vs $
 const direction=(c:PerspectiveCamera)=>c.getWorldDirection(new Vector3())
 
 function setup(t:TestContext,stock:Exclude<Stock,'sparakoff'>){
-  const route=new Route('test',{line:stock==='valmet'?'13':'12',length:100,first:0,last:100,
+  const route=new Route('test',{line:stock==='x34'?'4':stock==='valmet'?'13':'12',length:100,first:0,last:100,
     stops:[{s:0,side:1},{s:100,side:1}],speed:[10,10],points:[[0,0,0],[0,0,-100]]})
-  const car=makeCar(route,'high',stock==='valmet'?109:648,stock)
+  const number=stock==='x34'?441:stock==='valmet'?109:648
+  const car=makeCar(route,'high',number,stock)
   t.after(()=>car.dispose())
   const g=new Session({test:route},new DutyTable({},{week:'2026-12-14',routes:{}},{}))
   g.key='test'
-  g.mode='ride';g.view='saloon';g.stock=stock;g.number=stock==='valmet'?109:648
+  g.mode='ride';g.view='saloon';g.stock=stock;g.number=number
   g.train.s=0;g.seat=stock==='valmet'?6:0
   for(const [i,s] of car.sections.entries())s.group.position.set(0,0,g.interior.centres[i])
   car.group.updateMatrixWorld()
@@ -218,3 +220,40 @@ for(const [stock,number] of [['x54',654],['valmet',108]] as const){
     }
   })
 }
+
+test('X34 fleet, collector, driver and rider cameras share the three section transforms',t=>{
+  const {g,car,cam,step}=setup(t,'x34')
+  const fleet=new Fleet(g.routes)
+  t.after(()=>fleet.carriages.dispose())
+  const low=makeCar(g.route,'low',441,'x34')
+  t.after(()=>low.dispose())
+  for(const tram of [car,low]){
+    assert.deepEqual(tram.sections.map(s=>s.length),x34Spec.lengths)
+    assert.equal(tram.fleetNumber,441)
+    const contact=new Vector3()
+    const parts=tram.pose(50,{s:50,speed:0,doors:1,doorSide:1,traction:0,brake:0},
+      {clock:36000,night:0,weather:'rain',time:1,contactHeight:p=>{contact.copy(p);return 5.2}})
+    close(contact.distanceTo(new Vector3().copy(sectionPoint(parts[0],0,x34Spec.collector.z))),0)
+  }
+  assert.equal(low.seats.length,0)
+  assert.equal(car.seats.length,74)
+  for(const i of g.interior.seats.keys()){
+    g.seat=i
+    step(0,true)
+    const expected=cam.clone()
+    cameraInCar(expected,car,'saloon',{yaw:0,pitch:0},false,i)
+    close(cam.position.distanceTo(expected.position),0)
+    close(direction(cam).distanceTo(direction(expected)),0)
+  }
+  fleet.addPassengers(car)
+  const [driver,...seated]=fleet.passengers
+  assert.ok(seated.length>0)
+  const head=new Vector3(driver.x,driver.y+1.18,driver.z)
+  for(const reverse of [false,true]){
+    cameraInCar(cam,car,'cab',{yaw:0,pitch:0},reverse)
+    close(cam.position.distanceTo(head),0)
+  }
+  fleet.passengers.length=0
+  fleet.addPassengers(car,null,false)
+  assert.deepEqual(fleet.passengers,seated)
+})
