@@ -19,9 +19,13 @@ def check(ref):
             continue
         attributes, name = row.split("\t", 1)
         mode, kind, digest, size = attributes.split()
-        if (kind != "blob" or mode == "120000" or digest in original or int(size) > 2_000_000 or
-                name.lower().endswith(suffixes) or any(name == p or name.startswith(p+"/") for p in blocked)
-                or any(part.startswith(".env") for part in Path(name).parts)):
+        is_audio = (name.startswith("web/audio/") and
+                    name.lower().endswith((".mp3", ".ogg", ".opus", ".json")) and
+                    int(size) <= 5_000_000)
+        if (kind != "blob" or mode == "120000" or digest in original or
+                (not is_audio and (int(size) > 2_000_000 or name.lower().endswith(suffixes))) or
+                any(name == p or name.startswith(p+"/") for p in blocked) or
+                any(part.startswith(".env") for part in Path(name).parts)):
             raise SystemExit(f"Review blocked file in {ref}: {name}")
         files += 1
     print(f"{ref}: verified {files} files against path rules and {len(original)} local reference blobs")

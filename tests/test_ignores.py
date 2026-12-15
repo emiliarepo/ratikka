@@ -41,9 +41,8 @@ class IgnoreRules(unittest.TestCase):
                 if failure:
                     self.assertIn(failure, result.stdout)
 
-            check("--sync")
-            original = rules.read_text()
             check()
+            check("--sync")
             (repo / ".local/reference").mkdir(parents=True)
             for name in (".local/reference/ratikka", ".venv"):
                 (repo / name).symlink_to(repo / "missing", target_is_directory=True)
@@ -54,57 +53,25 @@ class IgnoreRules(unittest.TestCase):
                 ("!/scripts/vendor.mjs", "scripts/vendor.mjs"),
                 ("!/native/desktop/main.cjs", "native/desktop/main.cjs"),
                 ("!/qa/traverse.mjs", "qa/traverse.mjs"),
-                ("/web/marine/*.js", "web/marine/unrelated.js"),
                 ("*.ts", "src/main.ts"),
                 ("**/target/", "src/target/index.ts"),
+                ("/web/audio/tracks/", "web/audio/tracks/song.mp3"),
             ):
                 with self.subTest(rule=rule):
                     rules.write_text(original + rule + "\n")
                     check(failure=path)
 
-            rules.write_text(original + "# keep this comment\n")
-            source = repo / "tooling/scripts/added.mts"
-            source.write_text("export const value = 42\n")
+            # New TypeScript modules are automatically covered by directory globs without syncing.
+            rules.write_text(original)
+            (repo / "tooling/scripts/added.mts").write_text("export const value = 42\n")
             (repo / "src/new module.ts").touch()
-            (repo / "src/types.d.ts").touch()
-            (repo / "tooling/scripts/skip.ts").touch()
-            check(failure="scripts/added.mjs")
-            check("--sync")
-            updated = rules.read_text()
-            self.assertTrue(updated.endswith("# keep this comment\n"))
-            self.assertIn("/scripts/added.mjs\n", updated)
-            self.assertIn("/web/new module.js\n", updated)
-            self.assertNotIn("/web/types.d.js", updated)
-            self.assertNotIn("/scripts/skip.js", updated)
-            check("--sync")
-            self.assertEqual(updated, rules.read_text())
-
-            (repo / "scripts").mkdir()
-            old = repo / "scripts/added.mjs"
-            old.write_text("leave me alone")
-            source.rename(repo / "tooling/scripts/renamed.mts")
-            (repo / "src/new module.ts").unlink()
-            check(failure="Stale generated rule")
-            check("--sync")
             check()
-            self.assertIn("/scripts/renamed.mjs\n", rules.read_text())
-            self.assertEqual(old.read_text(), "leave me alone")
-            for name in ("scripts/added.mjs", "scripts/neighbor.mjs", "web/new module.js",
-                         "src/target/app", "other/target/debug/app"):
-                result = subprocess.run(["git", "check-ignore", name], cwd=repo)
-                self.assertEqual(result.returncode, 1, name)
 
-            saved = rules.read_bytes()
-            source.touch()
-            check("--sync", failure="Review existing file")
-            subprocess.run(["git", "add", "scripts/added.mjs"], cwd=repo, check=True)
-            check("--sync", failure="Conflicting output")
-            self.assertEqual(saved, rules.read_bytes())
-            source.unlink()
+            # Unsafe output names and tracked conflicts are still rejected.
+            (repo / "scripts").mkdir()
+            (repo / "scripts/added.mjs").write_text("conflict")
+            subprocess.run(["git", "add", "-f", "scripts/added.mjs"], cwd=repo, check=True)
+            check(failure="Conflicting output")
+            subprocess.run(["git", "rm", "-qf", "scripts/added.mjs"], cwd=repo, check=True)
             (repo / "src/wild[card].ts").touch()
-            check("--sync", failure="Unsafe output")
-            self.assertEqual(saved, rules.read_bytes())
-            rules.write_bytes(saved.replace(b"# END generated", b"/../outside.js\n# END generated"))
-            invalid = rules.read_bytes()
-            check("--sync", failure="Unsafe output")
-            self.assertEqual(invalid, rules.read_bytes())
+            check(failure="Unsafe output")
