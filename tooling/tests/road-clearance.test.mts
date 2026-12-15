@@ -690,3 +690,63 @@ test('a turn into an opposing lane waits before crossing the adjacent track',()=
   assert.ok(t.s>210)
   assert.ok(sim.inspect(focus,150)[0].x<140)
 })
+
+function transformed(approaches:Approach[],angle:number,dx:number,dz:number){
+  const c=Math.cos(angle),s=Math.sin(angle)
+  return approaches.map(({path,cleared,...rest})=>({
+    ...rest,
+    path:path.map(([x,y,z]):Point=>[dx+x*c-z*s,y,dz+x*s+z*c]),
+    cleared:({x,z}:{x:number,z:number})=>cleared({x:(x-dx)*c+(z-dz)*s,z:(z-dz)*c-(x-dx)*s})
+  }))
+}
+
+for(const [angle,offset] of [[0,0],[.73,.14],[-1.95,-.12]]){
+  test('a queue drains around a bend back across its approach, rotation '+angle,()=>{
+    const loop:Point[]=[[-15.82,0,-8.26],[-17.62,0,-8.98],[-19.19,0,-7.84],[-20.04,0,-6.04],
+      [-20.20,0,-4.06],[-20.04,0,-2.06],[-19.8,0,-.08],[-18.69,0,1.55],[-16.87,0,1.95],
+      [-15.5,0,.83],[-12.53,0,-1.85],[60,0,-68]]
+    const cleared=(p:{x:number})=>p.x>3
+    junction(transformed([
+      {kind:'car',speed:4.7,path:loop,cleared},
+      {kind:'car',speed:4,path:[[-6.17+offset,0,-2.2],...loop],cleared}
+    ],angle,offset*100,offset*50),18)
+  })
+
+  test('opposing turns leave a single lane in sequence, rotation '+angle,()=>{
+    const fromNorth:Point[]=[[10.49,0,-20.28],[8.75,0,-21.17],[6.83,0,-20.86],[5.74,0,-19.22],
+      [2.23,0,-12.03],[.13,0,-8.63],[.13,0,-6.7],[1.35,0,-5.13],[3.03,0,-4.05],[95,0,46]]
+    const fromSouth:Point[]=[[-10.51+offset,0,5.78],[-7.08,0,3.73],[-3.85,0,1.36],[-1.25,0,-1.66],
+      [.13,0,-6.7],[.13,0,-8.63],[2.23,0,-12.03],[5.74,0,-19.22],[10,0,-21],[10,0,-105]]
+    const turns=transformed([
+      {kind:'car',speed:0,path:fromNorth,cleared:p=>p.x>18},
+      {kind:'car',speed:5,path:fromSouth,cleared:p=>p.z< -30}
+    ],angle,offset*100,offset*50)
+    junction(turns,20)
+    const car=turns.map(({path:p},i):Edge=>({w:i+1,v:5,p,next:[[i,[p.at(-1)!,[170,0,170],p[0]]]]}))
+    const starts:Start[]=turns.map(({speed},edge)=>({kind:'car',edge,id:edge+1,s:0,speed}))
+    const tx=-Math.sin(angle),tz=Math.cos(angle)
+    const train={x:offset*100+5*tz-36*tx,y:0,z:offset*50-5*tx-36*tz,tx,tz,speed:0}
+    for(const order of permutations(starts)){
+      const sim=createTraffic({version:1,modes:{car}},ground,{},order)
+      const focus={x:0,z:0}
+      for(let i=0;i<260;i++){
+        const rows=sim.update({dt:.1,focus,trams:i<60?[train]:[]})
+        assert.equal(rows.length,2)
+        const boxes=rows.map(p=>({...p,h:2.4,w:.97,tx:-Math.sin(p.yaw),tz:-Math.cos(p.yaw)}))
+        assert.ok(!overlaps(boxes[0],boxes[1],.2))
+        if(i<60){
+          const south=rows.find(p=>p.id===2)!
+          assert.ok((south.x-train.x)*tx+(south.z-train.z)*tz>32,'entered while the opposing exit was blocked')
+          for(const box of boxes)assert.ok(!overlaps(box,{...train,h:18,w:1.75}))
+        }
+        if(i===259)for(const p of rows)assert.ok(turns[p.id-1].cleared(p),JSON.stringify(sim.inspect(focus,150)))
+      }
+      const work=sim.profile()
+      assert.equal(work.requests,520)
+      assert.ok(work.pairs<=work.ticks&&work.conflicts>0&&work.cells<=37**2*work.conflicts)
+      assert.ok(work.peakCells<=37**2)
+      sim.begin()
+      assert.equal(sim.profile().ticks,0)
+    }
+  })
+}
