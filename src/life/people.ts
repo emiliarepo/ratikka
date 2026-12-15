@@ -126,7 +126,7 @@ export function pedestrians(part:Part) {
     for(const s of sides) box(ink,s*.044,.273,0,.016,.009,.093)
   })
 
-  return ({id,x,y,z,yaw,speed,pose,hand:rail=0,grip=0,sill,aboard}:StreetPerson,time:number,season:string,distance:number,eye?:Position|null)=>{
+  return ({id,x,y,z,yaw,speed,pose,hand:rail=0,grip=0,sill,aboard,footing}:StreetPerson,time:number,season:string,distance:number,eye?:Position|null)=>{
     const a=seed(id+117), b=seed(id+533), phase=a%71
     const cycling=pose==='cycle', sitting=pose==='sit', walking=pose==='walk'
     const dress=costumesEnabled()&&!cycling&&eye!==null&&
@@ -137,16 +137,26 @@ export function pedestrians(part:Part) {
     const seatedSuit=dress&&sitting
     const fit=seatedSuit?.81:1
     const base=transform(null,x,y,z,0,yaw,0,h*fit,h,h)
-    const gait=distance*(cycling?-2.1:4.48)+phase
-    const stride=walking?Math.min(1,speed):0
+    const gait=footing?.phase??(distance*(cycling?-2.1:4.48)+phase)
+    const run=footing?.run??0
+    const stride=footing?.effort??(walking?Math.min(1,speed):0)
     const bias=a%2?1:-1
     const sway=Math.sin(time*(1.14+.09*(a%6))+phase), swing=Math.sin(gait)*stride
     const rest=!cycling&&!sitting&&!walking
     const shift=rest?bias*(.022+.006*sway):.012*stride*Math.cos(gait)
-    const hipY=cycling?.959:sitting?.45/h+.108:.961-.061*swing*swing
+    // Keep both ankles within reach when one shoe is on the lower tread.
+    const shoeTarget=(side:number)=>{
+      const lift=stride*Math.max(0,-side*Math.cos(gait))
+      const z=Math.asin(.965*side*swing)/(4.48-1.17*run)*(1+.32*lift)
+      const y=.09+lift*(.116+.115*run)+(footing?.rise(h*side*.092,h*z)??0)/h
+      return {y,z,reach:y+Math.sqrt(.88**2-z*z)}
+    }
+    const feet=footing?[shoeTarget(-1),shoeTarget(1)]:null
+    const hipY=cycling?.959:sitting?.45/h+.108:
+      Math.min(.961-.061*swing*swing,feet?Math.min(feet[0].reach,feet[1].reach):1)
     const hipZ=cycling?.17:0
     const pelvis=transform(base,shift,hipY,hipZ)
-    const torso=transform(pelvis,0,0,0,cycling?-.42:sitting?-.13:-.04-.04*stride+.017*sway,.105*swing+(rest?.11*bias:0),.014*sway-shift,width,1,1)
+    const torso=transform(pelvis,0,0,0,cycling?-.42:sitting?-.13:-.04-.04*stride-.12*run+.017*sway,.105*swing+(rest?.11*bias:0),.014*sway-shift,width,1,1)
     const texting=!dress&&!grip&&!walking&&!cycling&&b%3===1
     const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+phase))
     const head=transform(torso,0,.522,-.036,cycling?.32:texting?-.39:.054*Math.cos(time+phase),
@@ -182,11 +192,12 @@ export function pedestrians(part:Part) {
       const step=s*swing
       const lift=stride*Math.max(0,-s*Math.cos(gait))
       // Flatten the planted arc and round off the change of direction at toe-off.
-      const travel=Math.asin(.965*step)/4.48
+      const targetFoot=feet?.[s<0?0:1]
+      const travel=targetFoot?.z??(Math.asin(.965*step)/4.48*(1+.32*lift))
       const footZ=cycling?.11+s*.165*Math.cos(gait):sitting?-.51:
-        rest?s*bias*(.039+.012*(b%5)):travel*(1+.32*lift)
+        rest?s*bias*(.039+.012*(b%5)):travel
       const footX=s*(rest?.095+.006*(b%6):.092)
-      const footY=.09+(cycling?.314-s*.165*Math.sin(gait):lift*.116)+(sill?footRise(sill,h,footX,footZ):0)
+      const footY=targetFoot?.y??.09+(cycling?.314-s*.165*Math.sin(gait):lift*.116)+(sill?footRise(sill,h,footX,footZ):0)
       const dy=hipY-footY, dz=hipZ-footZ
       const bend=Math.acos(Math.min(1,Math.hypot(dy,dz)/.88))
       const angle=Math.atan2(dz,dy)
@@ -202,8 +213,8 @@ export function pedestrians(part:Part) {
       const check=texting&&s===1
       const folded=rest&&!texting&&s===bias&&b%4<2
       const hold=s===rail?grip:0
-      const relaxed=cycling?.36:check?.3:sitting?.37:folded?-.24:-.16+.38*step+.048*sway+.058*s*bias
-      const bendArm=cycling?1.69:check?1.82+.07*sway:sitting?.87:folded?.94+.054*sway:.27+.13*stride+.045*sway+.056*s*bias
+      const relaxed=cycling?.36:check?.3:sitting?.37:folded?-.24:-.16+(.38+.22*run)*step+.048*sway+.058*s*bias
+      const bendArm=cycling?1.69:check?1.82+.07*sway:sitting?.87:folded?.94+.054*sway:.27+.13*stride+.65*run+.045*sway+.056*s*bias
       // Reach the grab pole with the existing shoulder, elbow and hand.
       // Anchor a planted arm in body space so the hand stays put during sway.
       const target=hold?reach(h):null

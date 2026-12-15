@@ -140,3 +140,62 @@ Continue and restarts. The separate line 12 tests covered transfers and
 The jobs did not measure GPU time or a physical phone. Secondary bridge
 mesh buffers alone grew from 40.3 to 63.5 MiB at title. They remain resident
 and account for most of the difference in title geometry between packs.
+
+## Desktop journeys before line 15
+
+A desktop Safari player reported a memory reload near Maistraatintori on
+line 11 in 1.3.1. The local renderer now expands rails, masts, wires,
+platform bases, commuter railway detail, skyline buildings and tree crowns
+around the viewer on desktop too. Desktop keeps the original uncompressed
+façade attributes and full sign resolution. Secondary bridge slabs and
+fittings stream independently on all devices. Their previous visibility
+limits remain 2,200 m and 501 m from the effective span edge. Each loads
+92 m earlier and retires 280 m beyond its limit, as for overhead batches.
+The renderer keeps the shared wet deck material even with no slabs in range.
+
+Run the following on the corresponding installed city. The recovery probe
+requires line 15 and compatible turnbacks. It counts meshes submitted for
+drawing, watches the backing buffers of disposed geometry with weak
+references, and checks the same cab after leaving and returning to it and
+after a WebGL interruption.
+
+```sh
+.venv/bin/python qa/memory.py --desktop --engine webkit --key 11-0 --end 0
+.venv/bin/python qa/residency.py
+node --test tests/{railings,opastinsilta,contact-network,mesh,rata,scene-data}.test.mjs
+```
+
+Local desktop WebKit at 1,100 × 700, line 11-0 at 54 m, used these unique
+scene mesh backing stores in MiB. Both 32-direction builds used the duty
+module from `43c7b19` because `79d54c8` rejects the Keilaniemi turnback.
+
+| Directions | Revision | Rails | Overhead | Secondary bridge group | All meshes |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 30 | 79d54c8 | 284.6 | 53.5 | 51.4 | 663.2 |
+| 30 | Local | 4.2 | 1.4 | 18.2 | 156.6 |
+| 32 | 79d54c8 | 401.2 | 80.6 | 78.7 | 878.5 |
+| 32 | Local | 4.2 | 1.4 | 20.3 | 158.2 |
+
+The canvas estimate stayed at 100.2 MiB for all four boarding samples.
+In a separate 32-direction touch WebKit sample at Pasila (11-1, stop index
+2), meshes held 135.5 MiB and scene canvases 47.2 MiB.
+Desktop landmarks still held 64.7 MiB. The bridge group includes bespoke structures
+that remain resident. These totals exclude the compact skyline input,
+browser and GPU caches, decoded audio and other non-mesh allocations.
+
+In Chromium with the 32-direction city, switching from Kaisaniemenpuisto
+to Keilaniemi released all 1,911 observed buffers from retired geometries
+after forced collection. At 513 m on 12-0, 11 rail meshes, 24 overhead
+meshes and 14 generic crossing meshes drew on the first visit, on return
+and after context recovery. At 15 and 60 Hz the cab showed continuous
+rails and overhead lines at both line 12 test stops, Pasila and Keilaniemi.
+The Keilaniemi street still has sparse frontage and broad bare verges.
+These are fixed samples, not a check of every approach.
+
+On the 30-direction city a separate Chromium passenger replay opened the
+map seven times, revisited 11-1 and both line 12 directions, and advanced
+12-0 from 513 m to 5,011 m at 8×. No tile or GL failure occurred. The three
+11-1 visits at 937 m held 203.0, 204.4 and 210.6 MiB of meshes. Scene
+canvases rose from 105.7 to 113.7 MiB there. This short run cannot establish
+a steady state or rule out further growth. A long physical Safari journey
+through Maistraatintori remains open.

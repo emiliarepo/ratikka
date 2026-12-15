@@ -103,7 +103,9 @@ function nearestLine(route:Route){
     return route.nearest(p.x,p.z,(at-6)*route.step,(at+6)*route.step)
   }
 }
-export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mobile=false,streamPlatforms=false}={}){
+type TrackOptions={mobile?:boolean;stream?:boolean;streamPlatforms?:boolean}
+export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,options:TrackOptions={}){
+  const {mobile=false,stream=mobile,streamPlatforms=false}=options
   const finish=railFinish()
   const railLayer=group('rails'),wireLayer=group('overhead'),stops=group('platforms')
   const blocks:(Resident & XZ)[]=[],furniture:Station[]=[]
@@ -162,7 +164,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     for(let start=0;start<n;start+=185){
       const end=Math.min(n,start+185),lines=new Batch()
       const mid=route.pose((start+end)*.5*route.step)
-      if(mobile)sections.push({route,start,end,mid,breaks,mesh:null,built:false})
+      if(stream)sections.push({route,start,end,mid,breaks,mesh:null,built:false})
       else block(rails(route,start,end,breaks),railLayer,mid,473)
       const step=5
       if(!paths.contactNetwork)for(let j=start;j<end;j+=step){
@@ -216,7 +218,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
   const defer:ContactDefer<Group>=(mid,range,build)=>{
     scenery.push({mid,range,build,items:null})
   }
-  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,mobile?defer:null)
+  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,stream?defer:null)
   function updateScenery(x:number,z:number){
     for(const row of scenery){
       const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
@@ -270,7 +272,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
   function update(camera:Camera,ctx:Frame){
     const {x,z}=camera.position
     finish.update(ctx)
-    if(mobile)updateRails(x,z)
+    if(stream)updateRails(x,z)
     if(scenery.length)updateScenery(x,z)
     for(const b of blocks)b.mesh.visible=(b.x-x)**2+(b.z-z)**2<b.range*b.range
     routeLamps.emissiveIntensity=ctx.night*2.5
