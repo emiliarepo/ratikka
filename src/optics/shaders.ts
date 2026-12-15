@@ -182,7 +182,7 @@ export const composite = common + `
 uniform sampler2D lighting,bloom;
 uniform vec3 sunlight,airTint,sunEye;
 uniform vec4 frustum,vertical;
-uniform float high,lowSun,air,adaptation;
+uniform float high,lowSun,air,adaptation,scattering;
 
 // Integrate an exponentially thinning layer between eye and surface. The two
 // quadrature points keep a clear view over the fog from high bridge decks.
@@ -204,19 +204,22 @@ vec3 atmosphere(vec3 c,float z){
 }
 void main(){
   float z = distanceAt(vUv);
-  vec2 size = vec2(textureSize(lighting,0));
-  vec2 p = vUv*size-.5;
-  vec4 sum = vec4(0.);
-  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
-    vec2 q = floor(p+.5)+vec2(x,y);
-    vec4 s = texture2D(lighting,(q+.5)/size);
-    float dz = (s.z-z)/(.012+.036*z);
-    vec2 d = abs(q-p);
-    vec2 k = mix(.75-d*d,.5*(1.5-d)*(1.5-d),step(.5,d));
-    float w = k.x*k.y/(1.+dz*dz);
-    sum += vec4(s.xyw,1.)*w;
+  vec3 fx = vec3(0.);
+  if(z<=2600. || scattering>.001){
+    vec2 size = vec2(textureSize(lighting,0));
+    vec2 p = vUv*size-.5;
+    vec4 sum = vec4(0.);
+    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+      vec2 q = floor(p+.5)+vec2(x,y);
+      vec4 s = texture2D(lighting,(q+.5)/size);
+      float dz = (s.z-z)/(.012+.036*z);
+      vec2 d = abs(q-p);
+      vec2 k = mix(.75-d*d,.5*(1.5-d)*(1.5-d),step(.5,d));
+      float w = k.x*k.y/(1.+dz*dz);
+      sum += vec4(s.xyw,1.)*w;
+    }
+    fx = sum.xyz/max(sum.w,.09);
   }
-  vec3 fx = sum.xyz/max(sum.w,.09);
   vec3 c = texture2D(image,vUv).rgb+texture2D(spill,vUv).rgb;
   c *= 1.-fx.x*(1.-.35*night)*vec3(1.,.96,.89);
   if(high>0.){
