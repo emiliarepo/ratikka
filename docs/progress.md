@@ -390,3 +390,9 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 - The owner chose to ship the tested traffic controller unchanged. The eight line 9 runs reached 216 of 216 stops, up from 154. Six passed the full road checks. A car and cyclist blocked each other on both Monday outbound runs, so line 9 stays in Beta.
 - The five compiled controller modules matched the trial byte for byte. Road lanes, timetable and paths matched. Only the traffic pack's city metadata differed. Both release history tests passed.
+
+### Planting variety (local, unmerged)
+
+- Nine tree kinds replace four. `tree_kind` maps Acer, Quercus, Sorbus, Salix, Prunus and Malus to maple, oak, rowan, willow and cherry. Birch, linden, pine and spruce keep their fallbacks. Horizon crowns map the new kinds onto the four existing classes, so packed crown payloads keep their format. `understory` is unchanged and stays on the clearance-checked planting grid.
+- The client seeds crown width, depth, height and hue per tree, so tiles with only the old four species already vary. Spring blossom, crimson maple, golden birch, frosted conifers and dormant undergrowth recolour instances in place. Draw calls stay one per species at LOD 0.
+- Verify: `npm run build && npm run typecheck`, `node --test tests/flora-variety.test.mjs tests/terrain-safety.test.mjs tests/flora.test.mjs`, `pytest -q tests/test_flora_species.py`. The pinned flora snapshot hash changed with the new atlas and colours. Camera checks on line 12 (cab, foot, flight, 15 and 60 Hz) are still to do. Habitat mixes for undergrowth come from the seed, not compiled land use.
