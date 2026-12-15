@@ -1,0 +1,121 @@
+import {CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
+import type {Station} from './frame.js'
+
+function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
+  const canvas=document.createElement('canvas')
+  canvas.width=w
+  canvas.height=h
+  draw(canvas.getContext('2d')!)
+  const map=new CanvasTexture(canvas)
+  map.wrapS=map.wrapT=RepeatWrapping
+  map.anisotropy=4
+  map.colorSpace=SRGBColorSpace
+  return map
+}
+
+export function finishes(){
+  let seed=43
+  const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const stone=paint(512,512,c=>{
+    const pixels=c.createImageData(512,512)
+    const luminance=new Float32Array(512*512).fill(192)
+    for(let size=64;size>=1;size/=2){
+      for(let x=0;x<512;x+=size)for(let y=0;y<512;y+=size){
+        const shade=(noise()-.5)*(size===1?68:20)
+        for(let i=y;i<y+size;i++)for(let j=x;j<x+size;j++)luminance[i*512+j]+=shade
+      }
+    }
+    for(let i=0;i<luminance.length;i++){
+      const p=i*4
+      pixels.data[p]=pixels.data[p+1]=pixels.data[p+2]=luminance[i]
+      pixels.data[p+3]=255
+    }
+    c.putImageData(pixels,0,0)
+  })
+  const floor=paint(512,512,c=>{
+    c.fillStyle='#989898'
+    c.fillRect(0,0,512,512)
+    for(let x=0;x<512;x+=64)for(let y=0;y<512;y+=64){
+      const v=Math.floor(235+noise()*20)
+      c.fillStyle='rgb('+v+','+v+','+v+')'
+      c.fillRect(x,y,63,63)
+    }
+    c.globalAlpha=.11
+    c.drawImage(stone.image,0,0)
+  })
+  const tactile=paint(128,64,c=>{
+    c.fillStyle='#ebba60'
+    c.fillRect(0,0,128,64)
+    for(let x=8;x<128;x+=16)for(let y=8;y<64;y+=16){
+      c.fillStyle='#987042'
+      c.fillRect(x-4,y-3,9,8)
+      c.fillStyle='#ffe397'
+      c.fillRect(x-4,y-4,8,7)
+    }
+  })
+  return {stone,floor,tactile}
+}
+
+export function signs(station:Station){
+  const rows=[
+    [station.fi,station.sv],
+    ...station.entrances.map(e=>['↑   '+e.label+'    Ulos','Utgång']),
+    ['Itään','Österut'],['Länteen','Västerut'],['',''],['','']
+  ]
+  const map=paint(1024,rows.length*160,c=>{
+    rows.forEach(([fi,sv],i)=>{
+      const y=(rows.length-i-1)*160
+      if(i===5){
+        c.fillStyle='#eee9dc'
+        c.fillRect(0,y,1024,160)
+        c.fillStyle='#242627'
+        c.font='bold 24px Arial'
+        c.fillText('Metro',30,y+34)
+        c.fillStyle='#df4220'
+        c.fillRect(50,y+86,924,8)
+        for(let j=0;j<3;j++){
+          c.fillStyle='#343233'
+          c.beginPath()
+          c.arc(165+j*345,y+90,6,0,Math.PI*2)
+          c.fill()
+          c.fillStyle='#faf9ed'
+          c.fillRect(162+j*345,y+87,6,6)
+        }
+        c.fillStyle='#383736'
+        c.font='bold 32px Arial'
+        c.fillText('Kamppi',99,y+62)
+        c.fillText('Rautatientori',413,y+132)
+        c.fillText('Helsingin yliopisto',703,y+62)
+        return
+      }
+      if(i===6){
+        c.fillStyle='#adc9ca'
+        c.fillRect(0,y,1024,160)
+        c.fillStyle='#fff0c2'
+        c.beginPath()
+        c.ellipse(745,y+60,85,39,0,0,Math.PI*2)
+        c.fill()
+        for(let j=0;j<25;j++){
+          c.fillStyle=['#a7644d','#d29362','#75665e','#5b7682'][j%4]
+          const h=30+21*Math.sin(j*27)
+          c.fillRect(j*45,y+117-h,48,h)
+        }
+        c.fillStyle='#284556'
+        c.fillRect(0,y+115,1024,45)
+        c.fillStyle='#f9deac'
+        for(let j=0;j<36;j++)c.fillRect((j*193)%1024,y+119+(j*13)%37,47,2)
+        return
+      }
+      c.fillStyle=i===0?'#d43821':i<3?'#124b41':'#18232b'
+      c.fillRect(0,y,1024,160)
+      c.textBaseline='middle'
+      c.fillStyle='#f8f7ed'
+      c.font='bold 78px Arial'
+      c.fillText(fi,32,y+85,550)
+      c.font='55px Arial'
+      c.fillStyle='#f3e7d2'
+      c.fillText(sv,610,y+85,386)
+    })
+  })
+  return {map,rows:rows.length}
+}
