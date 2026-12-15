@@ -18,9 +18,11 @@ export interface MetroSoundFrame {
 }
 
 const stations = new Map([
+  ['1000101', 'Ruoholahti'],
   ['1000102', 'Kamppi'],
   ['1000103', 'Rautatientori'],
   ['1000104', 'Helsingin yliopisto'],
+  ['1000105', 'Hakaniemi'],
 ]);
 
 export function stationCodes(index: unknown) {

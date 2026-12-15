@@ -23,6 +23,8 @@ const base: MetroSoundFrame = {
 test('match the Finnish station name even when the code comes from a tram', () => {
   const stops = [
     { fi: 'Aalto-yliopisto (M)', sv: 'Aalto-univ. (M)', codes: ['E0772'] },
+    { fi: 'Ruoholahti', sv: 'Gräsviken', codes: ['H0014','H0015'] },
+    { fi: 'Hakaniemi', sv: 'Hagnäs', codes: ['H0251','H0022','H0023'] },
     { fi: 'Kamppi', sv: 'Kampen', codes: ['H0017'] },
     { fi: 'Rautatientori', sv: 'Järnvägstorget', codes: ['H0342'] },
     { fi: 'Helsingin yliopisto', sv: 'H:fors universitet', codes: ['H0021'] },
@@ -30,9 +32,11 @@ test('match the Finnish station name even when the code comes from a tram', () =
   assert.deepEqual(
     [...stationCodes({ stops })],
     [
+      ['1000101', 'H0014'],
       ['1000102', 'H0017'],
       ['1000103', 'H0342'],
       ['1000104', 'H0021'],
+      ['1000105', 'H0251'],
     ],
   );
   assert.equal(stationCodes({ stops: stops.slice(0, 1) }).size, 0);
@@ -88,18 +92,9 @@ test(
           if (event?.start) events.push('start');
           if (event?.call) events.push(event.call);
         }
-        assert.deepEqual(events, [
-          'warn',
-          'close',
-          'start',
-          '1000103',
-          'warn',
-          'close',
-          'start',
-          route.stops[2].station,
-          'warn',
-          'close',
-        ]);
+        const expected = ['warn', 'close'];
+        for (const stop of route.stops.slice(1)) expected.push('start', stop.station, 'warn', 'close');
+        assert.deepEqual(events, expected);
       }
   },
 );

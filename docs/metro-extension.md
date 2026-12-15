@@ -19,7 +19,15 @@ The version 1 contract, HSL stop IDs, direction numbering and M300 dimensions re
 
 All 3,838 active M1 and M2 trips for 14–20 December 2026 serve the five consecutive stops, 1,919 each way. The compiler checks for calls beyond both ends, regular pickup and drop-off and consecutive control IDs. No trips skipped or truncated within the section. The tests compare each trip, destination and central timestamp with the three-stop build. The minimum same-direction headway is two minutes.
 
-GTFS minute rounding matters. The university to Hakaniemi leg gets 60 seconds on 661 eastbound and 1,213 westbound trips. Kamppi to Ruoholahti gets 60 seconds on 503 westbound trips. All remaining outer legs get 120 seconds. The payload retains the feed values. At commit `98362b9`, `readMetro` loads both packs and `metroService` builds the central runs. Both extended directions throw “Insufficient running time for metro segment” because 48 seconds after dwell cannot cover those distances at the mapped limits. Runtime timing needs separate treatment.
+The packed timetable preserves the original one-minute and two-minute intervals. Short intervals leave 48 seconds for movement after a 12-second stop. That is insufficient for some outer legs. The simulator fits a speed-limited run with 1.2 m/s² acceleration and braking, rounding the minimum running time up to a whole second. It works outwards from the middle station, preserving all three central times. Departure boards, the journey planner and actual train use the same fitted times.
+
+| Simulated departure | Trips | Change from HSL |
+| --- | ---: | ---: |
+| Hakaniemi eastbound | 661 | 16 s later |
+| Hakaniemi westbound | 1,213 | 15 s earlier |
+| Ruoholahti westbound | 503 | 36 s later |
+
+These are game timings. They leave every same-direction headway at least two minutes apart. The three-station edition needs no changes. The [service checks](../tooling/tests/metro-service.test.mts) compare all departures with the packed feed. Set `METRO_FILE=.local/metro-five/metro.rc` or `METRO_FILE=.local/metro/metro.rc` when running the tests to select the edition.
 
 ## Track checks
 

@@ -39,8 +39,8 @@ test('one suspended board per track, shared faces, cached repaints and complete 
   const displays=createDisplays(data,'light')
   scene.add(displays.group)
   const boards=displays.group.children
-  assert.equal(boards.length,6)
-  assert.equal(new Set(boards.map(b=>b.name)).size,6)
+  assert.equal(boards.length,data.stations.length*2)
+  assert.equal(new Set(boards.map(b=>b.name)).size,data.stations.length*2)
   let disposed=0
   for(const route of data.routes)for(const [i,station] of route.stations.entries()){
     const frame=stationFrame(station),pose=route.pose(route.stops[i].s)
@@ -76,7 +76,7 @@ test('one suspended board per track, shared faces, cached repaints and complete 
     }
   }
   displays.dispose()
-  assert.equal(disposed,30)
+  assert.equal(disposed,data.stations.length*10)
   assert.equal(scene.children.length,0)
   assert.equal(boards.length,0)
 })

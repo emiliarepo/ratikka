@@ -597,6 +597,7 @@ __pycache__/
 /tests/metro-passengers.test.mjs
 /web/metro/m300/desk.js
 /web/metro/passengers/index.js
+/tests/metro-outer.test.mjs
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py
@@ -613,6 +614,7 @@ __pycache__/
 /web/audio/speech/stops/E0772.mp3
 /web/audio/speech/stops/E0774.mp3
 /web/audio/speech/stops/E0776.mp3
+/web/audio/speech/stops/H0014.mp3
 /web/audio/speech/stops/H0016.mp3
 /web/audio/speech/stops/H0020.mp3
 /web/audio/speech/stops/H0101.mp3

@@ -74,21 +74,39 @@ function line(data:MetroData,d:MetroDirection){
   }
   const approach=tail(stops[0].s-M300_LENGTH/2,limit(0))
   const exit=tail(length-stops[last].s-M300_LENGTH/2,limit(length))
+  const spans=stops.slice(1).map((stop,i)=>{
+    const start=stops[i].s,metres=stop.s-start
+    let bound=limit(start)
+    for(const [s,n] of d.limits)if(s>start&&s<stop.s)bound=Math.min(bound,n/3.6)
+    const top=Math.min(bound,Math.sqrt(acceleration*metres))
+    return {metres,bound,minimum:Math.ceil(metres/top+top/acceleration)}
+  })
   const legs=new Map<string,ReturnType<typeof flight>>()
   const epoch=Date.parse(data.week)
+  const preceding=stops.map(()=>-Infinity)
   const runs:MetroRun[]=d.trips.map(trip=>{
     const day=(Date.parse(trip.date)-epoch)/1000
-    const calls=trip.departures.map(t=>({arrive:t+day-dwell,depart:t+day}))
+    // The feed rounds times to minutes. Work out from the middle station
+    // so a short outer interval does not move the central connections.
+    const departures=trip.departures.map(t=>t+day)
+    const middle=Math.floor(last/2)
+    for(let i=middle;i<last;i++)
+      departures[i+1]=Math.max(departures[i+1],departures[i]+spans[i].minimum+dwell)
+    for(let i=middle-1;i>=0;i--)
+      departures[i]=Math.min(departures[i],departures[i+1]-spans[i].minimum-dwell)
+    const calls=departures.map((depart,i)=>{
+      if(depart-preceding[i]<90)throw Error('Insufficient separation after fitting metro service')
+      preceding[i]=depart
+      return {arrive:depart-dwell,depart}
+    })
     return {trip,id:trip.date+'/'+trip.id,calls,start:calls[0].arrive-approach.seconds,
       end:calls[last].depart+exit.seconds,
       legs:calls.slice(1).map((call,i)=>{
         const seconds=call.arrive-calls[i].depart,key=i+'/'+seconds
         const current=legs.get(key)
         if(current)return current
-        const a=stops[i].s,b=stops[i+1].s
-        let bound=limit(a)
-        for(const [s,n] of d.limits)if(s>a&&s<b)bound=Math.min(bound,n/3.6)
-        const leg=flight(b-a,seconds,bound)
+        const {metres,bound}=spans[i]
+        const leg=flight(metres,seconds,bound)
         legs.set(key,leg)
         return leg
       })}

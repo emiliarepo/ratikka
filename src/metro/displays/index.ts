@@ -45,7 +45,11 @@ function board(route:MetroRoute,index:number,quality:'light'|'high'){
   const station=route.stations[index],{length,world,half}=stationFrame(station)
   // Even ceiling bays carry the static exit and direction signs.
   const bays=Math.round(length/4),bay=2*Math.round((bays/2-1.5)/2)+1
-  const x=(bay+.5)*length/bays,z=(route.id===0?1:-1)*(half(x)-3.5)
+  const x=(bay+.5)*length/bays
+  // Keep the outer end over the walking strip. On narrow islands the
+  // two boards share the same bay and must fit on their own half.
+  const width=Math.min(3.38,half(x)-1.95)
+  const z=(route.id===0?1:-1)*(half(x)-1.81-width/2)
   const group=new Group(),canvas=document.createElement('canvas')
   group.name=station.fi+'/'+route.id
   canvas.width=quality==='high'?1024:512
@@ -55,10 +59,10 @@ function board(route:MetroRoute,index:number,quality:'light'|'high'){
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   const shell=new Batch(world),faces=new Batch(world,map)
-  shell.box(x,2.4,z,.19,.91,3.38,0x293037)
+  shell.box(x,2.4,z,.19,.91,width,0x293037)
   for(const k of [-1,1]){
-    shell.box(x,3.31,z+k*1.22,.05,.53,.05,0x767a80)
-    const u=x-k*.1,a=z-k*1.62,b=z+k*1.62
+    shell.box(x,3.31,z+k*(width/2-.47),.05,.53,.05,0x767a80)
+    const u=x-k*.1,a=z-k*(width/2-.07),b=z+k*(width/2-.07)
     faces.quad([u,2.45,a],[u,2.45,b],[u,3.26,b],[u,3.26,a],0xffffff)
   }
   const release=[shell.finish(group),faces.finish(group)]

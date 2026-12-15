@@ -24,16 +24,17 @@ test('step off, reboard the same M300, and finish on foot at either edge of the 
     assert.equal(j.board(),true)
     assert.equal(j.train!.run.id,trip)
     const calls=new Set<number>()
-    for(let i=0;i<240*hz&&!j.walking;i++){
+    const duration=j.train!.run.calls.at(-1)!.depart-j.train!.run.calls[0].depart+10
+    for(let i=0;i<duration*hz&&!j.walking;i++){
       j.advance(1/hz,{})
       const f=j.train
       if(!f)break
       if(f.speed>0)assert.equal(j.alight(),false)
       if(f.doors===1)calls.add(f.stop!)
     }
-    assert.deepEqual([...calls],[0,1,2])
+    assert.deepEqual([...calls],[...j.route.stops.keys()])
     assert.equal(j.mode,'walk')
-    assert.equal(j.station.id,service.routes[direction].stations[2].id)
+    assert.equal(j.station.id,service.routes[direction].stations.at(-1)!.id)
     assert.ok(j.arrived)
     assert.equal(j.board(),false)
     j.wait()
@@ -77,7 +78,7 @@ test('manual M300 obeys doors and safe stops, including delayed departures and a
         assert.ok(Math.abs(f.s-j.train!.s)>=M300_LENGTH)
     }
     assert.equal(j.train!.s,origin)
-    for(const stop of [1,2]){
+    for(let stop=1;stop<j.route.stops.length;stop++){
       assert.ok(j.toggleDoors())
       let max=0
       for(let n=0;n<120*hz;n++){
@@ -99,6 +100,6 @@ test('manual M300 obeys doors and safe stops, including delayed departures and a
       assert.equal(j.train!.doors,1)
     }
     assert.equal(j.alight(),true)
-    assert.equal(j.station.id,j.route.stations[2].id)
+    assert.equal(j.station.id,j.route.stations.at(-1)!.id)
   }
 })

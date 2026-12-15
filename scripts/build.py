@@ -64,9 +64,10 @@ def local_decal():
         path.write_text('null\n')
 
 
-def install_metro(meta):
-    python('-m', 'compiler.metro')
-    packed = ROOT / '.local/metro/metro.rc'
+def install_metro(meta, section='central'):
+    extended = section == 'extended'
+    python('-m', 'compiler.metro', *(['--extended'] if extended else []))
+    packed = ROOT / '.local' / ('metro-five' if extended else 'metro') / 'metro.rc'
     with gzip.open(packed) as stream:
         week = json.load(stream)['week']
     if week != meta['service']['week']:
@@ -86,7 +87,7 @@ def extras(metro=False):
     if (CACHE/'signals/lights.json').is_file():
         meta['extras'].append('signals.rc')
     if metro:
-        install_metro(meta)
+        install_metro(meta, metro)
     # Commit the manifest before hashing it for traffic and vessel provenance.
     source.write_text(json.dumps(meta, separators=(',', ':'), ensure_ascii=False))
     if 'signals.rc' in meta['extras']:
@@ -107,7 +108,8 @@ def main():
     parser.add_argument('--simple', action='store_true', help=argparse.SUPPRESS)  # legacy no-op
     parser.add_argument('--colours', action='store_true', help='Fetch and sample the optional citywide photographic palette')
     parser.add_argument('--extras-only', action='store_true', help='Refresh map and decorations for an existing city')
-    parser.add_argument('--metro', action='store_true', help='Install the central M1 and M2 section for the pinned service week')
+    parser.add_argument('--metro', nargs='?', const='extended', choices=['central', 'extended'],
+                        help='Include Ruoholahti to Hakaniemi, or central for Kamppi to Helsingin yliopisto')
     parser.add_argument('--mac', action='store_true', help='Also build the local macOS app')
     args = parser.parse_args()
     if args.extras_only and (args.fetch or args.colours):

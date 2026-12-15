@@ -1,12 +1,14 @@
 # Central Helsinki metro input
 
-Run `.venv/bin/python -m compiler.metro` from the repository root with the pinned sources and prepared city tiles below. The command writes only `.local/metro/metro.rc`. Copy that file unchanged for the client. Run `.venv/bin/python -m pytest -q tests/test_metro.py` after compilation. The tests skip without the local artifact and rebuild it once for a byte comparison.
+Run `.venv/bin/python -m compiler.metro` from the repository root with the pinned sources and prepared city tiles below. The command writes only `.local/metro/metro.rc`. Run `.venv/bin/python -m pytest -q tests/test_metro.py` after compilation. The tests skip without the local artifact and rebuild it once for a byte comparison.
+
+To install the [five-station section](metro-extension.md) on an existing expanded city, use `.venv/bin/python scripts/build.py --extras-only --metro` with the same line selection used to build the city. Choose `--metro central` to install the three-station comparison. This updates the manifest, linked layers and build receipt together. A build without `--metro` keeps the city tram-only.
 
 ## Scope and service
 
 Both M1 and M2 call at Kamppi, Rautatientori and Helsingin yliopisto. The modeled ride covers that section of a through trip. Each direction includes about 350 m of track before the first and after the last call. Keep the actual destination on the train. Neither end is a turnback or a tunnel mouth.
 
-The [source selection](../sources/metro/central.json) includes Ruoholahti and Hakaniemi as controls. The compiler checks both neighbouring calls on every trip, the order of the five station platforms on both route relations, and the stop nodes on each track. Extending service needs more track beyond those controls, verified access and new vertical profiles. No commuter rail is included.
+The [source selection](../sources/metro/central.json) includes Ruoholahti and Hakaniemi as control stations for the short comparison. The compiler checks both neighbouring calls on every trip, the order of the five station platforms on both route relations and the stop nodes on each track. The extended section includes both control stations. No commuter rail is included.
 
 | Station and HSL parent | East stop ID, code, OSM platform way | West stop ID, code, OSM platform way |
 | --- | --- | --- |

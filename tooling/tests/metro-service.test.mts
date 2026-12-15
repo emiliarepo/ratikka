@@ -56,6 +56,24 @@ test('the installed timetable is directional, cyclic and stops on every platform
   assert.equal(count,3838)
 })
 
+test('only physically short outer intervals move in the installed week',packed,()=>{
+  const data=source(),service=metroService(data)
+  const changes=new Map<string,number>()
+  for(const route of service.routes)for(const run of route.runs){
+    const day=(Date.parse(run.trip.date)-Date.parse(data.week))/1000
+    for(const [i,{depart}] of run.calls.entries()){
+      const shift=depart-run.trip.departures[i]-day
+      if(!shift)continue
+      const key=[route.id,route.stations[i].fi,shift].join('/')
+      changes.set(key,(changes.get(key)??0)+1)
+    }
+  }
+  if(data.stations.length===3)assert.equal(changes.size,0)
+  else assert.deepEqual(Object.fromEntries(changes),{
+    '0/Hakaniemi/16':661,'1/Hakaniemi/-15':1213,'1/Ruoholahti/36':503
+  })
+})
+
 test('ride frames stay on the rail through each tunnel with doors locked in motion',packed,()=>{
   const {routes}=metroService(source())
   for(const route of routes)for(const hz of [15,60]){
@@ -82,7 +100,7 @@ test('ride frames stay on the rail through each tunnel with doors locked in moti
         previous=frame.s
         lastSpeed=frame.speed
       }
-      assert.equal(visited.size,3)
+      assert.equal(visited.size,route.stops.length)
     }
   }
 })
