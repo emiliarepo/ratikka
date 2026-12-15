@@ -24,10 +24,7 @@ export const add=(a:Vertex,b:Vertex):Point=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]]
 export const lerp3=(a:Vertex,b:Vertex,u:number):Point=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u]
 export const xyz=(p:LinePose,r=0,h=0,along=0):Point=>[p.x-p.tz*r+p.tx*along,p.y+h,p.z+p.tx*r+p.tz*along]
 export class Batch {
-  private panels?:number[]
-  constructor(mode?:'static'){
-    if(mode==='static')this.panels=[]
-  }
+  private panels:number[]=[]
   p:number[]=[]
   c:number[]=[]
   i:number[]=[]
@@ -39,7 +36,7 @@ export class Batch {
   quad(a:Vertex,b:Vertex,c:Vertex,d:Vertex,ink:Ink){
     const j=this.p.length/3
     this.vertex(a,ink);this.vertex(b,ink);this.vertex(c,ink);this.vertex(d,ink)
-    this.panels?.push(this.i.length)
+    this.panels.push(this.i.length)
     this.i.push(j,j+1,j+2,j,j+2,j+3)
   }
   stripe(a:LinePose,b:LinePose,l:number,r:number,top:number,color:Ink,bottom=top){
@@ -90,7 +87,7 @@ export class Batch {
   }
   mesh<M extends T.Material | T.Material[]>(mat:M,name:string,shadow=false){
     if(!this.i.length)return null
-    let g=this.panels&&!Array.isArray(mat)?panelGeometry(this,this.panels,mat):undefined
+    let g=!Array.isArray(mat)?panelGeometry(this,this.panels,mat):undefined
     if(!g){
       g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(this.p,3))

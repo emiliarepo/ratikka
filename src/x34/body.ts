@@ -14,7 +14,7 @@ function door(parent: T.Group, materials: Materials, low: boolean, d: Door, move
   for (const dir of d.single ? [d.section === 0 ? 1 : -1] : [-1, 1]) {
     const leaf = new T.Group();
     leaf.name = 'Door';
-    const b = batch(leaf, materials, true);
+    const b = batch(leaf, materials);
     const z = d.z + (d.single ? 0 : (dir * width) / 2);
     const frame = (color: number, x: number, y: number, length: number, height: number, depth: number) => {
       for (const s of [-1, 1]) {

@@ -114,13 +114,13 @@ export function signs(station:Station,line:readonly Station[]){
         for(let j=0;j<36;j++)c.fillRect((j*193)%1024,y+119+(j*13)%37,47,2)
         return
       }
-      c.fillStyle=i===0?'#d43821':i<eastbound||i===combined?'#124b41':'#18232b'
+      c.fillStyle=i===0?'#c93320':i<eastbound||i===combined?'#124b41':'#18232b'
       c.fillRect(0,y,1024,160)
       c.textBaseline='middle'
       c.fillStyle='#f8f7ed'
-      c.font='bold 78px Arial'
+      c.font=i===0?'bold 88px Arial':'bold 78px Arial'
       c.fillText(fi,32,y+85,550)
-      c.font='55px Arial'
+      c.font=i===0?'62px Arial':'55px Arial'
       c.fillStyle='#f3e7d2'
       c.fillText(sv,610,y+85,386)
     })

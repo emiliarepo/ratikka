@@ -20,8 +20,14 @@ function front(shell:Fabric,lit:Fabric,detail:boolean){
       const y=b+(t-b)*i/rows
       shell.rect(l,r,y-.04,y+.04,z+.127,stone)
     }
-    shell.block(l-.23,r+.23,z,z+.26,b-.19,b-.057,stone)
-    shell.block(l-.15,r+.15,z,z+.21,t+.08,t+.24,frame)
+    // The backs of these mouldings meet the wall. Keep only the exposed sides.
+    function lip(left:number,right:number,outer:number,low:number,high:number,color:number){
+      shell.rect(left,right,low,high,outer,color)
+      for(const x of [left,right])shell.quad([x,low,z],[x,low,outer],[x,high,outer],[x,high,z],color)
+      for(const y of [low,high])shell.quad([left,y,z],[right,y,z],[right,y,outer],[left,y,outer],color)
+    }
+    lip(l-.23,r+.23,z+.26,b-.19,b-.057,stone)
+    lip(l-.15,r+.15,z+.21,t+.08,t+.24,frame)
   }
   for(const s of [-1,1]){
     const x=s*7.82

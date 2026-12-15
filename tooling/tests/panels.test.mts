@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {Batch as Room} from '../web/metro/stations/frame.js'
 import {Batch,paint} from '../web/view/mesh.js'
 import {batch} from '../web/tram/geometry.js'
 import {createValmet} from '../web/valmet/index.js'
@@ -27,7 +28,7 @@ function owners(g:T.BufferGeometry,x:number,y:number,z:number){
 }
 
 test('overlapping, touching and reversed panels keep the painted union and an open courtyard',()=>{
-  const b=new Batch('static')
+  const b=new Batch()
   const rects=[
     [0,0,8,2,0xff0000],[0,2,2,8,0xff0000],[6,2,8,8,0xff0000],[2,6,6,8,0xff0000],
     [1,1,7,2,0x0000ff],[3,0,6,2,0xffff00],[4,0,5,1,0x00ffff],[4,0,5,1,0x00ff00],
@@ -47,26 +48,26 @@ test('overlapping, touching and reversed panels keep the painted union and an op
   }
 })
 
-test('retain distinct planes, sloped quads, dynamic batches and special materials',()=>{
-  const b=new Batch('static')
+test('retain distinct planes, sloped quads and special materials',()=>{
+  const b=new Batch()
   for(const z of [1,1+2**-23])b.quad([0,0,z],[1,0,z],[1,1,z],[0,1,z],0)
   for(let i=0;i<2;i++)b.quad([0,0,1],[1,0,1],[1,1,2],[0,1,2],0)
   assert.equal(b.mesh(paint(),'untouched')?.geometry.index?.count,24)
   const custom=paint()
   custom.onBeforeCompile=()=>{}
-  for(const mode of [undefined,'static'] as const){
-    const m=new Batch(mode)
+  {
+    const m=new Batch()
     for(let i=0;i<2;i++)m.quad([0,0,1],[1,0,1],[1,1,1],[0,1,1],i)
     for(const material of [custom,paint({transparent:true}),paint({map:new T.Texture()}),
       paint({polygonOffset:true}),paint({depthWrite:false}),paint({side:T.FrontSide})])
       assert.equal(m.mesh(material,'untouched')?.geometry.index?.count,12)
-    assert.equal(m.mesh(paint(),'plain')?.geometry.index?.count,mode?6:12)
+    assert.equal(m.mesh(paint(),'plain')?.geometry.index?.count,6)
   }
 })
 
-test('dynamic boxes, livery, pitched solids and transparent finishes keep their layers',()=>{
-  for(const kind of ['dynamic','livery','pitch','glass']){
-    const root=new T.Group(),b=batch(root,{paint:paint({transparent:kind==='glass'})},kind!=='dynamic')
+test('independently moving parts retain their own faces, livery and transparent finishes keep their layers',()=>{
+  for(const kind of ['livery','pitch','glass']){
+    const root=new T.Group(),b=batch(root,{paint:paint({transparent:kind==='glass'})})
     b.livery(kind==='livery')
     for(let i=0;i<2;i++)b.box(i,0,1,0,2,2,2,'paint',kind==='pitch'?.5:0)
     b.finish()
@@ -75,7 +76,7 @@ test('dynamic boxes, livery, pitched solids and transparent finishes keep their 
 })
 
 test('box cutouts retain winding, interpolated shading and byte surface IDs on every axis',()=>{
-  const root=new T.Group(),b=batch(root,{paint:paint()},true)
+  const root=new T.Group(),b=batch(root,{paint:paint()})
   b.surface(3)
   b.box(0xffffff,0,.5,0,2,1,2)
   b.surface(4)
@@ -123,4 +124,43 @@ test('Kallio stonework retains its indexed coverage across independent builds',(
     assert.ok(a.index?.array.every(i=>i<a.attributes.position.count))
     assert.ok(a.attributes.normal.array.every(Number.isFinite))
   }finally{first.dispose();second.dispose()}
+})
+
+test('opposing parts resolve their internal paint independently before moving',()=>{
+  const root=new T.Group()
+  for(let j=0;j<2;j++){
+    const leaf=new T.Group(),b=batch(leaf,{paint:paint()})
+    for(const ink of [0xe76b14,0x775533])b.box(ink,0,1,0,2,2,2)
+    b.finish()
+    leaf.position.x=j*2
+    root.add(leaf)
+  }
+  for(const leaf of root.children)assert.equal(geometry(leaf.children[0]).index?.count,36)
+})
+
+test('crossbeams, pillars and plinths share one skin even on a rotated and tapered island',()=>{
+  for(const axis of [0,1,2]){
+    const turn=(x:number,y:number,z:number):[number,number,number]=>
+      axis===0?[x,y,z]:axis===1?[z,x,y]:[y,z,x]
+    const b=new Room(([x,y,z])=>[113+.8*x-.6*z+.02*x*z,y-22,-254+.6*x+.8*z])
+    const panel=(start:number,end:number,base:number,top:number,ink:number)=>
+      b.quad(turn(start,base,0),turn(end,base,0),turn(end,top,0),turn(start,top,0),ink)
+    panel(-3,1,3.48,4.14,0x716b65)
+    panel(.5,2,0,4.16,0xaaa090)
+    panel(.5,1.5,0,.24,0x535559)
+    const group=new T.Group(),dispose=b.finish(group)
+    const g=geometry(group.children[0]),tri=new T.Triangle()
+    for(const [x,y,colour] of [[.62,3.73,0xaaa090],[-2,3.79,0x716b65],[.74,.11,0x535559],[1.7,.1,0xaaa090]]){
+      const [u,v,w]=turn(x,y,0),point=new T.Vector3(113+.8*u-.6*w+.02*u*w,v-22,-254+.6*u+.8*w)
+      const hits:number[]=[]
+      for(let j=0;j<g.index!.count;j+=3){
+        const id=(k:number)=>g.index!.getX(j+k)
+        tri.setFromAttributeAndIndices(g.attributes.position,id(0),id(1),id(2))
+        if(tri.closestPointToPoint(point,new T.Vector3()).distanceTo(point)<.0001)
+          hits.push(new T.Color().fromBufferAttribute(g.attributes.color,id(0)).getHex())
+      }
+      assert.deepEqual(hits,[colour],axis+' / '+x+' / '+y)
+    }
+    dispose()
+  }
 })

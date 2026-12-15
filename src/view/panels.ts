@@ -5,6 +5,7 @@ interface Channels {
   c:number[]
   i:number[]
   surface?:number[]
+  project?:(p:[number,number,number])=>[number,number,number]
 }
 interface Rect { l:number; r:number; b:number; t:number }
 interface Face extends Rect {
@@ -16,12 +17,12 @@ interface Face extends Rect {
 // Only the static tram paint shader has a known extra channel. City batches
 // with custom shaders may attach UVs or other attributes after mesh creation.
 function panelMaterial(m:T.Material,tram=false){
-  return (m instanceof T.MeshLambertMaterial || m instanceof T.MeshPhongMaterial)
+  return (m instanceof T.MeshLambertMaterial || m instanceof T.MeshPhongMaterial || m instanceof T.MeshBasicMaterial)
     && m.vertexColors && m.side===T.DoubleSide && m.opacity===1 && !m.transparent
     && m.depthWrite && m.depthTest && m.depthFunc===T.LessEqualDepth
     && !m.polygonOffset && !m.alphaTest && !m.alphaHash && !m.wireframe
-    && !m.map && !m.alphaMap && !m.emissiveMap && !m.normalMap && !m.bumpMap
-    && !m.displacementMap && !m.aoMap && !m.lightMap && !m.specularMap
+    && !m.map && !m.alphaMap && (m instanceof T.MeshBasicMaterial || (!m.emissiveMap && !m.normalMap && !m.bumpMap && !m.displacementMap))
+    && !m.aoMap && !m.lightMap && !m.specularMap
     && (tram || m.onBeforeCompile===T.Material.prototype.onBeforeCompile)
 }
 
@@ -38,7 +39,7 @@ function subtract(a:Rect,cut:Rect,out:Rect[]){
 // Both own their four vertices. Never infer quads from adjacent mesh triangles.
 export function panelGeometry(source:Channels,offsets:number[],material:T.Material){
   if(!offsets.length||!panelMaterial(material,!!source.surface))return
-  const {p,c,i,surface}=source
+  const {p,c,i,surface,project}=source
   const planes=[new Map<number,Face[]>(),new Map<number,Face[]>(),new Map<number,Face[]>()]
   for(const offset of offsets){
     // A, B, C, D in perimeter order. BoxGeometry uses the B-D diagonal.
@@ -53,8 +54,9 @@ export function panelGeometry(source:Channels,offsets:number[],material:T.Materi
       if(!(bx===cx&&by===ay&&dx===ax&&dy===cy || bx===ax&&by===cy&&dx===cx&&dy===ay))continue
       let list=planes[axis].get(plane)
       if(!list)planes[axis].set(plane,list=[])
-      list.push({offset,axis,l:Math.min(ax,cx),r:Math.max(ax,cx),b:Math.min(ay,cy),t:Math.max(ay,cy),
-        reverse:(bx-ax)*(dy-ay)<(by-ay)*(dx-ax)})
+      const face:Face={offset,axis,l:Math.min(ax,cx),r:Math.max(ax,cx),b:Math.min(ay,cy),t:Math.max(ay,cy),
+        reverse:(bx-ax)*(dy-ay)<(by-ay)*(dx-ax)}
+      list.push(face)
       break
     }
   }
@@ -87,6 +89,21 @@ export function panelGeometry(source:Channels,offsets:number[],material:T.Materi
       parts=next
       if(!parts.length)break
     }
+    // Coalesce spans split by successive cuts before allocating new vertices.
+    for(let i=0;i<parts.length;i++){
+      let a=parts[i]
+      for(let j=i+1;j<parts.length;j++){
+        const b=parts[j]
+        if(a.l===b.l&&a.r===b.r&&(a.t===b.b||b.t===a.b)){
+          a={l:a.l,r:a.r,b:Math.min(a.b,b.b),t:Math.max(a.t,b.t)}
+        }else if(a.b===b.b&&a.t===b.t&&(a.r===b.l||b.r===a.l)){
+          a={b:a.b,t:a.t,l:Math.min(a.l,b.l),r:Math.max(a.r,b.r)}
+        }else continue
+        parts[i]=a
+        parts.splice(j,1)
+        j=i
+      }
+    }
     extra+=Math.max(0,parts.length-1)
     delta+=parts.length-1
     return {face,parts}
@@ -98,7 +115,13 @@ export function panelGeometry(source:Channels,offsets:number[],material:T.Materi
   const positions=new Float32Array(count*3),colors=new Float32Array(count*3)
   const ids=surface?new Uint8Array(count):undefined
   const indices=count>65535?new Uint32Array(i.length+6*delta):new Uint16Array(i.length+6*delta)
-  positions.set(p);colors.set(c)
+  function put(n:number,a:number,b:number,c:number){
+    if(project)positions.set(project([a,b,c]),3*n)
+    else {positions[n*3]=a;positions[n*3+1]=b;positions[n*3+2]=c}
+  }
+  if(project)for(let j=0;j<p.length;j+=3)put(j/3,p[j],p[j+1],p[j+2])
+  else positions.set(p)
+  colors.set(c)
   if(surface)ids?.set(surface)
   let cursor=0,out=0,tail=p.length/3
   for(const {face,parts} of changes){
@@ -106,15 +129,23 @@ export function panelGeometry(source:Channels,offsets:number[],material:T.Materi
     while(cursor<offset)indices[out++]=i[cursor++]
     cursor+=6
     const a=i[offset]*3,opposite=i[offset+(surface?4:2)]*3
-    const y0=Math.fround(p[a+1]),y1=Math.fround(p[opposite+1])
     const x=(axis+1)%3,y=(axis+2)%3
+    const b=3*i[offset+1],d=3*i[offset+(surface?2:5)]
+    const x0=Math.fround(p[a+x]),y0=Math.fround(p[a+y])
+    const w=Math.fround(p[opposite+x])-x0,h=Math.fround(p[opposite+y])-y0
+    const alongX=Math.fround(p[b+x])!==x0
     function point(n:number,u:number,v:number){
-      positions[n*3+axis]=p[a+axis]
-      positions[n*3+x]=u
-      positions[n*3+y]=v
-      // Box paint has linear vertex occlusion along Y. City quads are solid ink.
-      const f=y1===y0?0:(positions[n*3+1]-y0)/(y1-y0)
-      for(let k=0;k<3;k++)colors[n*3+k]=c[a+k]+f*(c[opposite+k]-c[a+k])
+      const plane=p[a+axis]
+      if(axis===0)put(n,plane,u,v)
+      else if(axis===1)put(n,v,plane,u)
+      else put(n,u,v,plane)
+      // Preserve the original four corner shades in the face's own frame.
+      const fx=(u-x0)/w,fy=(v-y0)/h
+      const t=alongX?fx:fy,s=alongX?fy:fx
+      for(let k=0;k<3;k++){
+        const lo=c[a+k]+t*(c[b+k]-c[a+k]),hi=c[d+k]+t*(c[opposite+k]-c[d+k])
+        colors[n*3+k]=lo+s*(hi-lo)
+      }
       if(ids&&surface)ids[n]=surface[a/3]
     }
     for(let j=0;j<parts.length;j++){

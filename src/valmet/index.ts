@@ -178,7 +178,7 @@ export function createValmet({
     section.group.position.z = z + length / 2;
     group.add(section.group);
     z += length;
-    const b = batch(section.group, materials, !low);
+    const b = batch(section.group, materials);
     const leaves: Move[] = [];
     const [a, c] = sides(b, section, i, materials, low, leaves);
     if (!low) moves.push(combineLeaves(section, materials, leaves));

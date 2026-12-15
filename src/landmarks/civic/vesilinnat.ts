@@ -230,7 +230,9 @@ function railwayEdge(m:Fabric,detail:boolean){
   }
   for(let i=0;i<=n;i++){
     const x=left+w*i/n
-    m.beam(p(x,.15),p(x,1.24),.079,.079,steel)
+    // Interior uprights have the same silhouette as the infill at phone detail.
+    if(detail||i===0||i===n)m.beam(p(x,.15),p(x,1.24),.079,.079,steel)
+    else m.quad(p(x-.0395,.15),p(x+.0395,.15),p(x+.0395,1.24),p(x-.0395,1.24),steel)
     if(i===n)continue
     const u=left+w*(i+1)/n
     m.quad(p(x,-2),p(u,-2),p(u,.15),p(x,.15),grit)
