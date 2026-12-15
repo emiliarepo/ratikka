@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.9.0',
+    date:'2026-12-15',
+    notes:[
+      'Explore station-specific metro ticket halls, redesigned street entrances and wider escalator banks. At Sörnäinen, the two platforms have their own yellow-lined tunnels.',
+      'Find more neighbourhood scenes around Helsinki and Espoo, with new spoken lines. The original score and recorded stop calls are bundled.',
+      'Trams can now clear specific traffic jams in Eira, the city centre and on Line 8. Cyclists can clear the Leppävaara bottleneck. Line 9 remains in Beta.',
+      'Tutustu metroasemien omiin lippuhalleihin, uudistettuihin katutason sisäänkäynteihin ja leveämpiin liukuporrasryhmiin. Sörnäisissä laiturit ovat omissa keltavuoratuissa tunneleissaan.',
+      'Helsingissä ja Espoossa on lisää paikallisia kohtaamisia ja uusia äänirepliikkejä. Pelissä ovat mukana alkuperäinen musiikki ja äänitetyt pysäkkikuulutukset.',
+      'Korjattu ratikoiden ruuhkatilanteita Eirassa, keskustassa ja linjalla 8 sekä pyöräruuhka Leppävaarassa. Linja 9 on edelleen betavaiheessa.'
+    ]
+  },
+  {
     version:'1.8.4',
     date:'2026-12-15',
     notes:[

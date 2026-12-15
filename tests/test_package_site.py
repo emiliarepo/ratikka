@@ -59,7 +59,12 @@ class PublicSitePackage(unittest.TestCase):
                 output[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
             ledger = dict(composition=hashlib.sha256(b'source'*3).hexdigest(),output=output)
             index.write_text(json.dumps(ledger))
-            with patch.object(package_site,'ROOT',root), patch.object(package_site,'git',return_value=b'source'):
+            def git(*args):
+                if args[:3] == ('ls-tree','-r','--name-only'):
+                    return b''
+                return b'source'
+
+            with patch.object(package_site,'ROOT',root), patch.object(package_site,'git',side_effect=git):
                 self.assertEqual(set(dict(package_site.soundtrack('HEAD'))),
                                  {'audio/tracks/'+name for name in output})
                 (tracks/'lamps.mp3').write_bytes(b'ID3wrong')
@@ -69,6 +74,27 @@ class PublicSitePackage(unittest.TestCase):
                 index.write_text(json.dumps(ledger))
                 with self.assertRaisesRegex(ValueError,'inventory'):
                     list(package_site.soundtrack('HEAD'))
+
+    def test_tracked_soundtrack_comes_from_the_selected_revision(self):
+        names = {f'web/audio/tracks/{key}.mp3' for key in
+                 ('menu','bay','city','night','dawn','arcade','lamps','ferry')}
+
+        def git(*args):
+            if args[:3] == ('ls-tree','-r','--name-only'):
+                return '\n'.join(sorted(names)).encode()
+            if args[0] == 'show':
+                revision, track = args[1].split(':', 1)
+                self.assertEqual(revision, 'release')
+                self.assertIn(track, names)
+                return b'ID3' + track.encode()
+            return b'score source'
+
+        with patch.object(package_site,'git',side_effect=git):
+            self.assertEqual(set(dict(package_site.soundtrack('release'))),
+                             {name.removeprefix('web/') for name in names})
+            names.add('web/audio/tracks/unknown.mp3')
+            with self.assertRaisesRegex(ValueError, 'inventory'):
+                list(package_site.soundtrack('release'))
 
     def test_operator_mark_is_removed_from_old_and_emitted_stage_code(self):
         for call in (
