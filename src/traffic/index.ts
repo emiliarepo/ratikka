@@ -467,6 +467,11 @@ function reserve(a:Request,d:number,blocker:Actor|Tram,reason:Constraint){
   a.blocker=blocker
 }
 
+function brakingTravel(speed:number){
+  const steps=Math.floor(speed/brakePerTick)
+  return step*(steps*speed-brakePerTick*steps*(steps+1)/2)
+}
+
 function brakingRange(speed:number){return 3+speed*.65+speed*speed/7}
 
 // A turn can cross several sets of tracks before it reaches a waiting
@@ -1110,6 +1115,34 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   function conflict(a:Actor,b:Actor,rejoining=false){
     if(overlaps(a.p,b.p,.45)||trapsPair(a,b,sample,overlaps))return true
     const dot=a.p.tx*b.p.tx+a.p.tz*b.p.tz
+    // A moving car approaching the same merge may not have a lease yet.
+    // Test whether its braking approach would strand both cars at a
+    // prospective wake. Leave the active car moving and retry the wake
+    // later; keep the usual body and rail clearance margins unchanged.
+    if(rejoining&&b.lease<=0&&b.speed>.9&&dot>=-.4&&dot<.8&&
+      Math.abs(a.p.y-b.p.y)<1.6&&(a.p.x-b.p.x)**2+(a.p.z-b.p.z)**2<12**2){
+      const outgoing=(driver:Actor)=>driver.path[0].dest??driver.path[1]?.dest
+      const receiver=outgoing(a)
+      if(receiver&&receiver===outgoing(b)){
+        const finish=Math.min(3,brakingTravel(b.speed)+step*b.speed)
+        const a1=sample(a,1),a2=sample(a,2)
+        for(let d=Math.min(.25,finish);;d=Math.min(d+.25,finish)){
+          const future=sample(b,d)
+          if((overlaps(a1,future,.32)||overlaps(a2,future,.32))&&
+            (overlaps(sample(b,d+1),a.p,.32)||overlaps(sample(b,d+2),a.p,.32)))return true
+          if(d===finish)break
+        }
+      }
+    }
+
+    // A dormant driver does not own road space. Keep the remaining
+    // swept exit of an active crossing clear when that driver rejoins,
+    // including turning lanes whose current headings are not opposing.
+    if(rejoining&&b.lease>0&&dot<.8){
+      for(let d=.25;d<=Math.min(lookahead,Math.ceil(b.lease));d+=.25){
+        if(overlaps(a.p,sample(b,d),.45))return true
+      }
+    }
     // A short car turn can cut across a cycleway even when the current
     // headings are not opposing. Only inspect nearby mixed approaches;
     // a same-direction follower can still queue behind a rider.
@@ -1137,9 +1170,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     // admit it if braking would carry its body past the last stop that
     // preserves a route through the crossing. Existing cars keep their
     // position; the incoming actor can wait outside the visible ring.
-    const brakeSteps=Math.floor(a.speed/brakePerTick)
-    const stopping=step*(brakeSteps*a.speed-brakePerTick*brakeSteps*(brakeSteps+1)/2)
-    return passage.stopA<=2+stopping
+    return passage.stopA<=2+brakingTravel(a.speed)
   }
   // Feed the perimeter without running distant steering, collisions or
   // crossing forecasts. Stagger one second of route travel over ten ticks.
