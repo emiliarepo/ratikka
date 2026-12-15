@@ -109,21 +109,35 @@ export function crest(h:Int16Array,x:number,z:number,u:number,v:number){
 
 // The shader projects onto a rounded tangent. Invert that projection on
 // the actual vertical survey plane, whose signed distance is in centimetres.
-export function uphillSill(h:Int16Array,p:Wall,center:number,radius:number,
-  floor:number,step:number,sill:number,head:number,trim:boolean){
+function wallCrests(h:Int16Array,p:Wall,center:number,radius:number,threshold:number){
   const det=p.dx*p.nz-p.dz*p.nx
-  if(!(Math.abs(det)>.99&&radius>0&&radius<4&&step>0))return sill
+  if(!(Math.abs(det)>.99&&radius>0&&radius<4))return
   const d=p.distance*.01
   const x=96+(center*p.nz-d*p.dz)/det,z=96+(d*p.dx-center*p.nx)/det
   const a=radius*p.nz/det,b=-radius*p.nx/det
   const high=crest(h,x-a,z-b,x+a,z+b)
-  const glass=floor+step*sill
-  if(!(high>glass+.05))return sill
+  if(!(high>threshold))return
   // Confirm contact outside the wall too. A retaining edge, missing
   // neighbour or a wholly buried floor gives no useful sill estimate.
   const dx=.2*p.nx,dz=.2*p.nz
   const outer=crest(h,x-a+dx,z-b+dz,x+a+dx,z+b+dz)
-  if(!(outer>glass&&Math.abs(high-outer)<.25))return sill
+  if(Math.abs(high-outer)<.25)return {high,outer}
+}
+
+// A new ground pane needs positive evidence of the same exposed storey
+// on both sides of the trace, including the sill cap and jambs.
+export function exposedBase(h:Int16Array,p:Wall,center:number,radius:number,floor:number,bottom:number){
+  const peaks=wallCrests(h,p,center,radius,floor-.5)
+  return !!peaks&&peaks.outer>floor-.5&&Math.max(peaks.high,peaks.outer)+.05<bottom
+}
+
+export function uphillSill(h:Int16Array,p:Wall,center:number,radius:number,
+  floor:number,step:number,sill:number,head:number,trim:boolean){
+  if(!(step>0))return sill
+  const glass=floor+step*sill
+  const peaks=wallCrests(h,p,center,radius,glass+.05)
+  if(!peaks||!(peaks.outer>glass))return sill
+  const {high,outer}=peaks
   const raised=Math.ceil(((Math.max(high,outer)+.05-floor)/step+(trim?.085:.03))*255)/255
   return (head-raised)*step>=.6?raised:sill
 }

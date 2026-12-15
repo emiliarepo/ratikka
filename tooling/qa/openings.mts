@@ -32,23 +32,32 @@ if(process.argv[2]==='cost'){
 
 const kit=buildingKit({},replacements)
 kit.fronts=JSON.parse(readFileSync(new URL('../web/city/fronts.json',import.meta.url),'utf8'))
-const keys=process.argv.slice(2)
+const detail=process.argv[2]==='detail'
+const keys=process.argv.slice(detail?3:2)
 for(const key of keys.length?keys:['-1_-1','0_-1','0_-2','1_-3','2_-5','8_-6','21_0','22_0','29_-4']){
   const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL('../web/city/tiles/'+key+'.rc',import.meta.url))).toString()))
-  const mesh=kit.build(tile,new Set())
-  if(!mesh)continue
-  const {fieldInfo:f,houseInfo:h,position}=mesh.geometry.attributes,data=openingData(mesh.geometry)
-  assert.ok(data)
-  const planes=new Map<number,{tri:number[][][];w:number;l:number;cells:number[]}>()
-  for(let i=0;i<position.count;i+=3){
-    const offset=Math.floor(Math.abs(h.getW(i))/4)
-    if(!offset||h.getZ(i)<0)continue
-    const w=f.getW(i),l=f.getZ(i)
-    const p=planes.get(offset)??{tri:[],w,l,cells:Array.from(data.subarray(offset*4,(offset+w*l)*4))}
-    p.tri.push([0,1,2].map(j=>[f.getX(i+j),f.getY(i+j)]))
-    planes.set(offset,p)
+  const records=[]
+  let bytes=0,vertices=0
+  for(const block of detail?tile.buildings:[undefined]){
+    const mesh=kit.build(block?{...tile,buildings:[block]}:tile,new Set())
+    if(!mesh)continue
+    const {fieldInfo:f,houseInfo:h,position}=mesh.geometry.attributes,data=openingData(mesh.geometry)
+    assert.ok(data)
+    const planes=new Map<number,{tri:number[][][];style:number;seed:number;flags:number;narrow:boolean;w:number;l:number;cells:number[]}>()
+    for(let i=0;i<position.count;i+=3){
+      const offset=Math.floor(Math.abs(h.getW(i))/4)
+      if(!offset||h.getZ(i)<0)continue
+      const w=f.getW(i),l=f.getZ(i)
+      const p=planes.get(offset)??{tri:[],w,l,style:h.getX(i),seed:h.getY(i),
+        flags:h.getZ(i),narrow:h.getW(i)<0,cells:Array.from(data.subarray(offset*4,(offset+w*l)*4))}
+      p.tri.push([0,1,2].map(j=>[f.getX(i+j),f.getY(i+j)]))
+      planes.set(offset,p)
+    }
+    for(const [offset,p] of planes)records.push({...p,id:block?.id,offset})
+    bytes+=data.byteLength
+    vertices+=position.count
+    mesh.geometry.dispose()
   }
-  console.log(JSON.stringify({key,planes:[...planes.values()],bytes:data.byteLength,vertices:position.count}))
-  mesh.geometry.dispose()
+  if(records.length||detail)console.log(JSON.stringify({key,planes:records,bytes,vertices}))
 }
 kit.plaster.dispose()
