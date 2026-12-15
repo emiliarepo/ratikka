@@ -15,14 +15,14 @@ def seat_anchors(i, k, terrain, plants, props):
     if not points:
         return
     x, z = (np.asarray(points) - np.array([i, k])*T).T
-    # Positions can round to the last vertex on an east or south border.
-    u, v = np.minimum([x, z], T-1).astype(int)
+    inside = (x >= 0) & (x <= T) & (z >= 0) & (z <= T)
+    u, v = np.clip([x, z], 0, T-1).astype(int)
     a, b, c, d = np.rint(np.array([terrain[v,u], terrain[v,u+1],
                                   terrain[v+1,u], terrain[v+1,u+1]])*100)
     # Ground placements originally sampled these four vertices bilinearly.
     # An anchor outside their range may belong to a separate deck.
     old = np.array([p[1] for p in plants] + [p[2] for p in furniture])*100
-    ground = (old >= np.minimum.reduce([a,b,c,d])-1) & (old <= np.maximum.reduce([a,b,c,d])+1)
+    ground = inside & (old >= np.minimum.reduce([a,b,c,d])-1) & (old <= np.maximum.reduce([a,b,c,d])+1)
     cm = triangle_height(a, b, c, d, x-u, z-v)
     for n in np.flatnonzero(ground):
         y = round(float(cm[n]))/100

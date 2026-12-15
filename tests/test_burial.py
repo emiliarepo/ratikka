@@ -22,6 +22,17 @@ def test_ground_anchors_use_triangle_at_final_position_and_leave_decks_alone():
     assert [p[2] for p in props] == [1., 9., 12., 8.]
 
 
+def test_neighbour_owned_coordinates_are_not_extrapolated_across_a_seam():
+    terrain = np.full((T+1, T+1), 2.)
+    terrain[:, 0] = 0.
+    terrain[:, -1] = 0.
+    plants = [[-.25, .5, 2., .3, 'grass', 1], [T+.25, .5, 3., .3, 'grass', 1]]
+    props = [['rack', T, .5, 3., 0., 1., 'n1']]
+    seat_anchors(0, 0, terrain, plants, props)
+    assert [p[1] for p in plants] == [.5, .5]
+    assert props[0][2] == 0.
+
+
 def test_city_without_routes_keeps_shell_and_door_evidence_on_replay(tmp_path):
     h = np.full((T+1, T+1), 400, dtype='<i2')
     h[4, 4] = 500

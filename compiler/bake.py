@@ -222,6 +222,9 @@ def build(limit=None):
         from . import luode
         luode.prepare(city)
         nelonen.approaches(city)
+    from . import surface_cover
+    repaired=surface_cover.repair(city)
+    info('Terrain vertices cleared beneath crossings',sum(map(len,repaired.values())))
     report=safety(city)
     info('Grade and platform checks',report)
     service=hsl(city)
