@@ -48,10 +48,10 @@ def lines():
     seen = set()
     for row in rows:
         key = row["id"]
-        if not re.fullmatch("[a-z]+-(fi|en|sv)", key) or key in seen:
+        if not re.fullmatch(r"[a-z]+(?:-[a-z]+)*-(fi|en|sv)", key) or key in seen:
             raise ValueError(key)
         seen.add(key)
-        row["role"], row["lang"] = key.split("-")
+        row["role"], row["lang"] = key.rsplit("-", 1)
         row["speed"], row["cue"], row["pitch"] = float(row["speed"]), float(row["cue"]), float(row["pitch"])
         if not (re.fullmatch(row["lang"] + "_[A-Z]{2}-[a-z]+-medium", row["voice"])
                 and .9 <= row["pitch"] <= 1.1 and 0.8 <= row["speed"] <= 1.2

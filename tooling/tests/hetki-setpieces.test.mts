@@ -151,7 +151,7 @@ test('set-pieces respect season/weather/hour gating, clearance, culling and disp
 
 test('voiced set-pieces match score/voices/lines.tsv and emit a nearby speaker within 18 m',()=>{
   const tsv=readFileSync(new URL('../score/voices/lines.tsv',import.meta.url),'utf8')
-  const roles=new Set(tsv.trim().split('\n').slice(1).map(line=>line.split('\t')[0]))
+  const roles=new Set(tsv.trim().split('\n').slice(1).map(line=>line.split('\t')[0].replace(/-(fi|en|sv)$/,'')))
   const voiced=setPieceSites.filter(s=>s.voice)
   assert.equal(voiced.length,10,'Expected 10 voiced set-pieces')
   const h=makeFixture()

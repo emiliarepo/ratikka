@@ -36,7 +36,7 @@ def candidate(root):
         index[group] = [{key: clip[key] for key in fields} for clip in clips]
         for clip in clips:
             ident = clip['id']
-            if not re.fullmatch(r'[A-Z][0-9]{4}' if group == 'stops' else r'[a-z]+-(fi|en|sv)', ident):
+            if not re.fullmatch(r'[A-Z][0-9]{4}' if group == 'stops' else r'[a-z]+(?:-[a-z]+)*-(fi|en|sv)', ident):
                 raise ValueError(f'Unsafe speech ID {ident}')
             path = f'clips/{ident}.mp3'
             name = f'{group}/{ident}.mp3'
