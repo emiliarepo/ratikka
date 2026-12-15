@@ -1,6 +1,7 @@
 import {runSpeed,walkSpeed,type WalkInput} from '../../core/stride.js'
 import {clamp} from '../../core/route.js'
 import type {MetroWalker} from '../journey.js'
+import {resolveHallCollision} from './hall.js'
 import type {passage} from './layout.js'
 
 export type Layout=ReturnType<typeof passage>
@@ -51,16 +52,20 @@ export class PassageWalk {
     }
     const fromStart=this.inbound?s:this.route.length-s
     const half=Math.min(b.half,.08+(this.route.length-fromStart)*.65,this.startOffset+.08+fromStart*.65)
-    this.offset=clamp(offset,-half,half)
-    const q=this.route.sample(s,this.offset)
+    const resolved=resolveHallCollision(this.route.hall,s,clamp(offset,-half,half))
+    const nextS=clamp(resolved.s,0,this.route.length)
+    const nextFromStart=this.inbound?nextS:this.route.length-nextS
+    const nextHalf=Math.min(this.route.sample(nextS).half,.08+(this.route.length-nextFromStart)*.65,this.startOffset+.08+nextFromStart*.65)
+    this.offset=clamp(resolved.offset,-nextHalf,nextHalf)
+    const q=this.route.sample(nextS,this.offset)
     p.bearing+=q.bearing-a.bearing
     const tilt=.62*Math.atan(q.slope)*Math.cos(angle)
     const adjust=(tilt-this.tilt)*-Math.expm1(-4*dt)
     p.pitch=clamp(p.pitch+adjust,-1.34,1.34)
     this.tilt+=adjust
-    this.s=s
+    this.s=nextS
     p.x=q.x;p.y=q.y;p.z=q.z
-    if(s===0&&distance<0)this.reached='street'
-    if(s===this.route.length&&distance>0)this.reached='platform'
+    if(nextS===0&&distance<0)this.reached='street'
+    if(nextS===this.route.length&&distance>0)this.reached='platform'
   }
 }
