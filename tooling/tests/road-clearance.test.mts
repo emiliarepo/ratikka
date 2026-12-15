@@ -924,3 +924,31 @@ test('the tram can clear an occupied turn before the next bend reaches the oppos
   assert.equal(room(114),0,'the rear would still obstruct the turn at the stop')
   assert.equal(room(124),0,'the tram has not yet entered the crossing')
 })
+
+test('a stopped turn leaves the exit clear for a crossing held by a passing tram',()=>{
+  const paths:Point[][]=[
+    [[-12,0,-5],[-11,0,-3.3],[6,0,4.8],[100,0,44]],
+    [[-8,0,14.4],[1.5,0,9.4],[4.6,0,6.4],[7,0,2],[9.6,0,-8],[10,0,-110]],
+    [[8.5,0,2.5],[-9,0,-5.7],[-11,0,-6],[-13,0,-5],[-16,0,-2],[-21,0,1.3],[-110,0,30]]
+  ]
+  const car=paths.map((p,i):Edge=>({p,w:i,v:5,next:[[i,[p.at(-1)!,[170,0,170],p[0]]]]}))
+  const track=(x:number)=>new Route('track'+x,{length:140,first:0,last:140,
+    points:[[x+42,0,-56],[x,0,0],[x-42,0,56]],speed:[45,45,45],stops:[]})
+  const tracks={a:track(-6.5),b:track(-2)}
+  const tram={x:-4,y:0,z:-15,tx:0,tz:1,speed:0}
+  for(const s of [0,1,2]){
+    const cars:Start[]=car.map((_,edge)=>({id:edge+1,kind:'car',edge,s:edge===1?s:0,speed:edge===1?5:0}))
+    const sim=createTraffic({version:1,modes:{car}},ground,tracks,cars)
+    for(let i=0;i<200;i++){
+      const rows=sim.update({dt:.1,focus:{x:0,z:0},trams:i<40?[tram]:[]})
+      const boxes=rows.map(p=>({...p,h:2.4,w:.97,tx:-Math.sin(p.yaw),tz:-Math.cos(p.yaw)}))
+      assert.equal(boxes.length,3)
+      for(const [j,p] of boxes.entries()){
+        for(const q of boxes.slice(0,j))assert.ok(!overlaps(p,q,.2))
+        if(i<40)assert.ok(!overlaps(p,{...tram,h:18,w:1.75}))
+      }
+    }
+    const [east,north,west]=sim.inspect({x:0,z:0},150).sort((a,b)=>a.id-b.id)
+    assert.ok(east.x>20&&north.z< -15&&west.x< -20,JSON.stringify([east,north,west]))
+  }
+})
