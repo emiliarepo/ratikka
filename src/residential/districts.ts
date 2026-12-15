@@ -63,6 +63,7 @@ export interface DistrictInput {
   readonly x:number
   readonly z:number
   readonly kind?:string
+  readonly facade?:string|null
   readonly year?:number|null
   readonly floors?:number|null
   readonly height?:number
@@ -279,33 +280,66 @@ export function resolveFacadeSpec(input:DistrictInput & {readonly seed:number}):
   const h=hashSeed(input.seed)
   const pick=<T,>(items:readonly T[],salt:number)=>items[hashSeed(h+salt)%items.length]
   const kind=input.kind??''
+  const facade=(input.facade??'').toLowerCase()
   const year=input.year??0
   const floors=input.floors??0
 
   const ribbonBands=
-    profile.windowStyle==='ribbon-slab'
+    facade==='glass'||facade==='metal'
+    ||(facade==='concrete'&&year>=1960&&floors>=4)
+    ||profile.windowStyle==='ribbon-slab'
     ||(profile.windowStyle==='campus-brick'&&floors>=3)
     ||(kind==='office'&&year>=1960)
   const stringCourse=
-    profile.plinth.beltCourse
-    &&(profile.windowStyle==='arched-paired'
-      ||profile.windowStyle==='perimeter-grid'
-      ||profile.windowStyle==='courtyard-timber'
-      ||kind==='classic'||kind==='jugend')
+    facade==='wood'
+    ||(facade==='plaster'&&year>0&&year<1950)
+    ||(profile.plinth.beltCourse
+      &&(profile.windowStyle==='arched-paired'
+        ||profile.windowStyle==='perimeter-grid'
+        ||profile.windowStyle==='courtyard-timber'
+        ||kind==='classic'||kind==='jugend'))
   const cornerPilasters=
-    (profile.windowStyle==='arched-paired'||profile.windowStyle==='perimeter-grid')
+    ((facade==='plaster'&&year>0&&year<1945)
+      ||profile.windowStyle==='arched-paired'
+      ||profile.windowStyle==='perimeter-grid')
     &&floors>=3
+
+  // Honour Helsinki Building Register facade materials (c_julkisivu) when present.
+  let wallColor=pick(profile.palette.wall,1)
+  let trimColor=pick(profile.palette.trim,2)
+  let plinthColor=profile.palette.plinth
+  let windowStyle=profile.windowStyle
+  if(facade==='brick'){
+    wallColor=pick([0x9e5440,0x8d4a3a,0xb26a4c,0x945242],11)
+    trimColor=pick([0xd9d2c5,0x6e665c,0xc4baaa],12)
+    plinthColor=0x6e6a64
+    if(year>=1950&&year<1985)windowStyle='campus-brick'
+  }else if(facade==='wood'){
+    wallColor=pick([0xc89a5b,0xb8684b,0xd4be92,0x8d9b84,0xc9b89e],13)
+    trimColor=0xf2eee4
+    plinthColor=0x7a7670
+    windowStyle='courtyard-timber'
+  }else if(facade==='glass'||facade==='metal'){
+    wallColor=pick([0x5a6874,0x6c7985,0x4d5964,0x7d8892],14)
+    trimColor=pick([0x353c44,0x49525c],15)
+    plinthColor=0x464d55
+    windowStyle='ribbon-slab'
+  }else if(facade==='concrete'&&year>=1960&&year<1995){
+    wallColor=pick([0xc6c3bc,0xb9b6ae,0xd1cec6],16)
+    trimColor=pick([0x6b6d70,0x7d7f82],17)
+    plinthColor=0x78797a
+  }
 
   return {
     district,
     profile,
-    wallColor:pick(profile.palette.wall,1),
-    trimColor:pick(profile.palette.trim,2),
+    wallColor,
+    trimColor,
     railColor:pick(profile.palette.rail,3),
     slabColor:pick(profile.palette.slab,4),
     roofColor:pick(profile.palette.roof,5),
-    plinthColor:profile.palette.plinth,
-    windowStyle:profile.windowStyle,
+    plinthColor,
+    windowStyle,
     ribbonBands,
     stringCourse,
     cornerPilasters,

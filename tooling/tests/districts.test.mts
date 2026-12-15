@@ -108,3 +108,17 @@ test('createResidential decorates ordinary district buildings without mutating f
   group.userData.dispose?.()
   kit.dispose()
 })
+
+test('resolveFacadeSpec honours Helsinki Building Register facade materials (brick, wood, glass, plaster)',()=>{
+  const brick=resolveFacadeSpec({x:400,z:-1300,facade:'brick',year:1965,floors:5,seed:7})
+  assert.equal(brick.windowStyle,'campus-brick')
+  const wood=resolveFacadeSpec({x:400,z:-1300,facade:'wood',year:1925,floors:2,seed:7})
+  assert.equal(wood.windowStyle,'courtyard-timber')
+  assert.equal(wood.stringCourse,true)
+  const glass=resolveFacadeSpec({x:400,z:-1300,facade:'glass',year:2018,floors:6,seed:7})
+  assert.equal(glass.windowStyle,'ribbon-slab')
+  assert.equal(glass.ribbonBands,true)
+  const plaster=resolveFacadeSpec({x:400,z:-1300,facade:'plaster',year:1928,floors:5,seed:7})
+  assert.equal(plaster.cornerPilasters,true)
+  assert.equal(plaster.stringCourse,true)
+})
