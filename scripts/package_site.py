@@ -124,7 +124,8 @@ def assemble(destination, project, revision):
         for f in git('ls-tree','-r','--name-only',commit,'web/').decode().splitlines():
             if f.endswith('/test.js'):
                 continue
-            if (Path(f).suffix not in {'.js','.css','.html','.txt','.ttf','.svg'}
+            if ((Path(f).suffix not in {'.js','.css','.html','.txt','.ttf','.svg'}
+                and f != 'web/identity/ratikka-helsinki.png')
                 or f.startswith(('web/city/','web/vendor/'))):
                 raise ValueError('Review new source type '+f)
             data = git('show',commit+':'+f)

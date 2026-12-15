@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.3.1',
+    date:'2026-12-15',
+    notes:[
+      'The game uses less memory when you start a journey. Closing the map also frees up space for the city.',
+      'Share the game link to send a postcard of line 12 on the Helsinki waterfront.'
+    ]
+  },
+  {
     version:'1.3.0',
     date:'2026-12-15',
     notes:[
