@@ -1,10 +1,12 @@
 import {BackSide,type Object3D} from 'three'
 import {Batch,paint,xyz,lerp3} from '../view/mesh.js'
+import {rail} from './rail.js'
+import {eastLine,type EastDirection} from './east.js'
 import {mix} from '../core/route.js'
 import {readMetro,type Section,type Pier,type Approach} from './data.js'
 
 const limestone=0xbcb8af, concrete=0xa7a49b, bevel=0x8c8a83, shade=0x686b67
-const iron=0x414c50, zinc=0x90a1a1, rust=0x825640, crown=0xbec1bc
+const iron=0x414c50, zinc=0x90a1a1
 const throatDepth=6, throatHalf=2.16, throatHeight=4.66
 const stone=0x605e5a, dark=0x373f42
 
@@ -63,38 +65,6 @@ function pier(m:Batch,p:Section,{offset,radius,foot}:Pier){
     m.beam(xyz(p,offset,-3.18),xyz(p,sign*2.95,-2.47),1.69,.55,bevel)
   }
 }
-
-function rail(m:Batch,fine:Batch,a:Section,b:Section,sign:number,bridge:boolean,at:number){
-  const x=a.half*sign,z=b.half*sign,h=sign<0?0:a.south-a.y,k=sign<0?0:b.south-b.y
-  function strip(l:number,y:number,r:number,t:number,c:number){
-    face(m,a,b,[x+l,h+y],[x+r,h+t],[z+l,k+y],[z+r,k+t],c)
-  }
-  strip(-1.42,-.14,1.42,-.14,stone)
-  for(const side of [-1,1]){
-    strip(side*1.42,-.14,side*(bridge?1.57:1.75),bridge?-.29:-.51,0x4f4c48)
-    const rail=side*.76
-    strip(rail-.045,0,rail+.045,0,crown)
-    strip(rail-.045,-.14,rail-.045,0,rust)
-    strip(rail+.045,0,rail+.045,-.14,rust)
-  }
-  // Protected conductor on the outer side, clear of the two running rails.
-  strip(sign*1.24,.15,sign*1.42,.15,0xc0b89f)
-  strip(sign*1.42,.15,sign*1.42,.022,iron)
-  const length=Math.hypot(b.x-a.x,b.z-a.z)
-  const point=(u:number,v:number)=>lerp3(xyz(a,x+v,h-.118),xyz(b,z+v,k-.118),u)
-  for(let s=Math.ceil((at-.32)/.64)*.64+.32-at;s<length;s+=.64){
-    const u=(s-.115)/length,v=(s+.115)/length
-    const tint=Math.floor((at+s)/.64)%5===0?0x827d72:0x928e84
-    fine.quad(point(u,-1.22),point(u,1.22),point(v,1.22),point(v,-1.22),tint)
-  }
-  if(!bridge){
-    // Retaining faces keep both track elevations legible in the split cut.
-    strip(sign*1.79,-.56,sign*1.79,.16,bevel)
-    strip(sign*1.79,.16,sign*1.99,.16,limestone)
-    strip(sign*1.99,.16,sign*1.99,-1.16,concrete)
-  }
-}
-
 
 // A real vertical face hides the metre-grid transition between rail beds.
 // Carry the coping back into the bank and break up the pour at each joint.
@@ -223,7 +193,7 @@ function portal(m:Batch,p:Section,west:boolean,open:boolean){
   m.axis(p,0,top-.21,dir*1.67,outside*2,.18,.1,shade)
 }
 
-function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<typeof paint>,daylight:boolean){
+function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<typeof paint>,daylight:boolean,east:boolean){
   const structure=new Batch(),detail=new Batch()
   let at=0
   for(let i=0;i<rows.length-1;i++){
@@ -233,8 +203,13 @@ function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<t
       edgeProtection(detail,a,b)
     }
     if(west)retaining(structure,detail,a,b,!bridge,i)
-    for(const sign of [-1,1])rail(structure,detail,a,b,sign,bridge,at)
-    at+=Math.hypot(b.x-a.x,b.z-a.z)
+    const length=Math.hypot(b.x-a.x,b.z-a.z)
+    for(const sign of [-1,1]){
+      const track=(p:Section)=>({x:p.x-p.tz*p.half*sign,z:p.z+p.tx*p.half*sign,
+        tx:p.tx,tz:p.tz,y:sign<0?p.y:p.south})
+      rail(structure,detail,track(a),track(b),sign,bridge?'bridge':'cut',at,length)
+    }
+    at+=length
   }
   for(const support of piers)pier(structure,rows[support.station],support)
   joint(structure,detail,west?rows[rows.length-1]:rows[0],west)
@@ -246,7 +221,7 @@ function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<t
     for(const x of [-4,-2,0,2,4])detail.axis(abutment,x,-4.21,4.15,.048,5.51,.055,shade)
     structure.axis(abutment,0,-5.65,4.15,width,1.23,.19,bevel)
   }else structure.axis(abutment,0,-3.49,0,width,6.39,1.4,bevel)
-  portal(structure,west?rows[0]:rows[rows.length-1],west,west&&daylight)
+  if(west||!east)portal(structure,west?rows[0]:rows[rows.length-1],west,west&&daylight)
   const name=west?'Sörnäisten metrosilta':'Kulosaaren metrosilta'
   const main=structure.add(root,mat,name,true),fine=detail.add(root,mat,name+' – kaiteet')
   if(!main||!fine)throw Error('Missing approach mesh')
@@ -264,21 +239,23 @@ function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<t
   }
 }
 
-export function createMetrosilta(root:Object3D,data:unknown,daylight=false){
+export function createMetrosilta(root:Object3D,data:unknown,daylight=false,directions?:readonly EastDirection[]){
   if(data===undefined||data===null)return
   const approaches=readMetro(data)
   const mat=paint()
   mat.shadowSide=BackSide
-  const spans=approaches.map(model=>build(root,model,mat,daylight))
+  const east=daylight&&directions?eastLine(approaches[1].rows.at(-1)!,directions):undefined
+  const spans=approaches.map(model=>build(root,model,mat,daylight,!!east))
+  if(east)spans.push(east.build(root,mat))
   const mouth=approaches[0].rows[0]
-  return {terrainCut:daylight?portalCut(mouth):undefined,update({x,z}:{x:number,z:number}){for(const update of spans)update(x,z)}}
+  return {terrainCut:daylight?portalCut(mouth,east?.cut):undefined,update({x,z}:{x:number,z:number}){for(const update of spans)update(x,z)}}
 }
 
 // The ramp crosses both openings between grid vertices. Keep each
 // cut inside the concrete lining, including the rail bed and soffit.
-function portalCut(p:Section){
+function portalCut(p:Section,east?:(x:number,z:number,size:number)=>string){
   return (x:number,z:number,size:number)=>{
-    if(x>p.x+10||x+size<p.x-10||z>p.z+10||z+size<p.z-10)return ''
+    if(x>p.x+10||x+size<p.x-10||z>p.z+10||z+size<p.z-10)return east?.(x,z,size)??''
     return `
       vec2 bank=worldPos.xz-vec2(${p.x},${p.z});
       vec2 axis=vec2(${p.tx},${p.tz});
