@@ -388,7 +388,7 @@ export class Ground{
   declare redi?:Barrier
   readonly junatie?:Junatie
   declare halli?:FlatBarrier
-  declare southBlocks?: (x:number,z:number,y:number)=>boolean
+  declare southBlocks?: (x:number,z:number,y:number,deck:boolean)=>boolean
   readonly tunnel:ReturnType<typeof tunnelBarriers>
   constructor(meta:unknown,paths:unknown,section?:Section){
     if(!groundMeta(meta))throw Error('Bad RC ground metadata')
@@ -403,7 +403,7 @@ export class Ground{
     const deck=(this.junatie&&junatieSurface(this.junatie,x,z,y))||this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||
       this.pasila?.surface(x,z,y)||this.rata?.surface(x,z,y)||this.levels.secondary(x,z,y)
     if(deck){
-      const seen=this.tripla?.blocks(x,z,deck.y)||this.redi?.blocks(x,z,deck.y)
+      const seen=this.tripla?.blocks(x,z,deck.y)||this.redi?.blocks(x,z,deck.y)||this.southBlocks?.(x,z,deck.y,true)
       return {...deck,tile:key,blocked:!!(deck.blocked||seen||this.tunnel(x,z,deck.y))}
     }
     const tile=this.tiles.get(key)
@@ -411,7 +411,7 @@ export class Ground{
     const p=localSurface(tile,x,z)
     if(tile.flights)p.y=tread(tile.flights,x,z)??p.y
     if(tile.walls)p.blocked=occupied(tile,x,z)
-    if(this.tunnel(x,z,p.y)||this.southBlocks?.(x,z,p.y)||this.halli?.blocks(x,z)||this.terminus?.blocks(x,z)||
+    if(this.tunnel(x,z,p.y)||this.southBlocks?.(x,z,p.y,false)||this.halli?.blocks(x,z)||this.terminus?.blocks(x,z)||
       this.redi?.blocks(x,z,p.y)||this.tripla?.blocks(x,z,p.y))p.blocked=true
     if(this.meta.sea===undefined||!this.meta.materials)throw Error('Missing RC ground materials')
     const wet=p.y<this.meta.sea+.048||p.id===255

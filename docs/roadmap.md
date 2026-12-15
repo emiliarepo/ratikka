@@ -6,11 +6,11 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 **First priority is tile import.** Every ordinary tile should get the same [geometry checks](#automated-city-checks), including places people walk to away from tram lines. Repair clear cases automatically. Keep uncertain geometry intact and return the source, location, level and reason for review. Test negative coordinates, missing neighbours, contradictory elevations, malformed footprints and pedestrian passages. Make quick local rebuilds produce the same result as a fresh city. Keep ignored paths limited to generated files, caches, private inputs and protected data. Verify the ignore rules in a clean checkout.
 
-**Next release.** Verify the final [expanded city](#expansion-after-the-current-tram-network) against the working 32-direction build. Confirm corrected stair landings and garage footprints, the complete ride with other traffic, phone memory, the Artic fleet, voice playback and map searches. Publish to the existing [RATIKKA site](https://ratikka.emiliarepo.dev/) once the city and package checks pass.
+**Live.** [RATIKKA 1.4.0](https://ratikka.emiliarepo.dev/) adds line 15, the short Artic X34, speech, new street scenes, smoother walking, a revised traffic controller and the [expanded city](#expansion-after-the-current-tram-network). Its [web edition](web-edition.md) preserves every centimetre in the compiler's terrain grid. Repeat the geometry, journey and package checks when replacing a city.
 
 **In parallel.** Address the [terminus queues](issues.md#map-and-movement), pedestrian controls, memory pressure on Safari and [graphics in motion](#graphics-and-trees). Verify the shared network at 15 and 60 Hz. Keep release checks for each Beta line independent. Preserve a clear entry point to the game on GitHub, with the postcard, Play link, suggested rides, current coverage, About text and project topics.
 
-**Metro in development.** A local M300 runs from Kamppi to Helsingin yliopisto. Test the five-station extension from Ruoholahti to Hakaniemi, all ten street transfers, both driving directions and how the platform signs handle real through destinations. Continue tram improvements in parallel. Commuter trains remain outside scope.
+**Metro in development.** Drive or ride the M300 on a local five-station section between Ruoholahti and Hakaniemi. Check all ten street transfers, both driving directions, the mobile controls, audio, platform performances and how signs show real destinations beyond the playable section. Check early arrivals and delayed trains when the driver steps off. Continue tram improvements in parallel. Commuter trains remain outside scope.
 
 ### Automated city checks
 
@@ -83,13 +83,13 @@ Use Koirasaaret and the line 13 street work as references. Automate coverage of 
 | 11 | Koirasaaret – Maistraatintori | Playable. Detailed Koirasaaret terminal, Haakoninlahdenpuisto and Hopealaakso. Check floating buildings at the Kruunuvuorensilta landing shared with 12 and on the northern corridor shared with 13. Remaining construction parcels are lighter. |
 | 12 | Rautatientori – Yliskylän keskusta | Playable. Detailed central landmarks and bay crossings. **Priority scenery gap** east of Kruunuvuori. Keep the [church](laajasalo.md), [mall](saari.md) and [balconies](reiheri.md) in both directions of the Yliskylä review. |
 | 13 | Nihti – Maistraatintori | Playable. Detailed Sompasaari, REDI, Junatie, Verkkosaari, Vallilanlaakso, Pasila and Tripla. Follow up on Bryga, portal seams, planting and blank walls. |
-| 15 | Itäkeskus – Keilaniemi | On main with the expanded city. Check Huopalahti, [the northern and western landmarks](jokeri-sites.md), [Aalto](aalto.md), both termini and paths to the street. |
+| 15 | Itäkeskus – Keilaniemi | Playable. Check Huopalahti, [the northern and western landmarks](jokeri-sites.md), [Aalto](aalto.md), both termini and paths to the street. |
 
 West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) and [Kamppi shopping centre](kamppi.md) are integrated. The [five civic landmarks](civic.md) cover Oodi, Musiikkitalo, the Opera, Kallio Library and Paavalinkirkko on the Vallila approach. The [landmark backlog by line](landmarks.md) includes Kiasma, the National Museum, Messukeskus and the Arabia factory. Check actual tram views before assigning further work.
 
 ## Journey menus and remaining checks
 
-The [public game](https://ratikka.emiliarepo.dev/) is [RATIKKA 1.3.1](../CHANGELOG.md). Keep the existing journey picker and original opening view.
+The [public game](https://ratikka.emiliarepo.dev/) is [RATIKKA 1.4.0](../CHANGELOG.md). Keep the existing journey picker and original opening view.
 
 **Live, 15 December.** Version 1.2.0 includes [Pause, three live title cameras and five loading prints](menu.md). Chromium and WebKit passed the desktop, portrait and landscape flows. The theme follows the device by default, with separate Light and Dark choices. Check the real phone and controller hardware and longer journeys. Keep the following cases as regressions.
 
@@ -111,7 +111,7 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 1. The [central network](central.md) is live with 13 numbered lines and both weekend variants. Keep weekday and weekend choices under test. H and N services stay off the playable list.
 2. Ship the TypeScript and scenery work above in reviewable increments. Preserve the existing checks at elevated roads and the curved Käpylä platform.
 3. Exercise the single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Track each 30-second road stall on the [new controller](traffic-controller.md). Keep the tram behind the obstruction throughout a stall.
-4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, the 39 central encounters and the hidden costume mode. Keep the [trailer](#launch-trailer) reproducible from the game.
+4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, the original 39 central encounters and the hidden costume mode. Keep the [trailer](#launch-trailer) reproducible from the game.
 5. Check the [three Kamppi scenes](events.md#kamppi-at-simonkatu) and the [winter walk](events.md#original-winter-installations) in the released game. Add new neighbourhoods in batches. Preserve the rare [SpåraKOFF](sparakoff.md) vehicle on ordinary forward duties. Keep [later projects](#later-projects) visible alongside the release queue.
 6. Measure [graphics improvements](#graphics-and-trees) alongside each city repair. Check browser and phone performance before publishing.
 
@@ -199,9 +199,9 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 
 [Yli veden](../cinema/README.md) is the 58-second launch film. Its first four seconds show the game’s Artic X54 in a Blender Cycles depot with ray-traced light and reflections. The rest uses the High WebGL renderer at 24 frames per second with choreographed camera and vehicle movement. The edit includes the playable network, the three trams, boarding and exploration, and credits with the public game address. The score and sound effects are original. Keep rendered media out of the game download and source repository.
 
-### Next two trailers
+### Expanded city and metro films
 
-- **Expanded city.** Queue a longer cut once the new playable lines and vehicles are on the public site. Aim for 75–90 seconds. Follow a ride from a pavement encounter, through boarding and a cab change, to the Aalto campus on line 15. Use the original score and leave room for a Finnish and Swedish announcement. Show the real controls and use only features available in the linked build.
+- **Expanded city.** [West to Espoo](../cinema/espoo/README.md) runs 84 seconds. The 1080p and 720p files were delivered privately. Rebuild the directed gameplay takes and soundtrack from the release before changing the edit. The Finnish and Swedish call uses an AI-generated voice.
 - **Metro.** Make a separate film after the metro is playable. Follow a passenger from a tram to the platform. Show a station performance, a train emerging from a tunnel and the view back at street level. Let the ride establish the geography before cutting between stations.
 - Review a contact sheet first, then the whole cut with sound. Check legible captions, flicker, audio levels, voice disclosure, credits and the play URL on a phone. Keep the original trailer available. Keep masters, raw captures and exports outside Git.
 
@@ -214,8 +214,8 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 
 ## Expansion after the current tram network
 
-**On main, pending release checks.** The expanded tile importer now covers Helsinki and Espoo. The [source inventory](extent.md) records the elevation and building data. The corrected local network passed all 32 directions, including all 68 calls and both end changes on line 15. Preserve the gates for each new city build.
+**On the public site.** The expanded tile importer now covers Helsinki and Espoo. The [source inventory](extent.md) records the elevation and building data. The [release checks](traffic-controller.md#expanded-city-checks) cover 32 directions, all 68 calls and both end changes on line 15. Preserve the checks for each new city build.
 
 - **Tram 15, Itäkeskus – Keilaniemi.** Ride the [X54 through both end changes](jokeri-service.md). Revisit the [station approaches](jokeri-walk.md), the bridge paths and [nearby buildings](jokeri-neighbours.md). Check both the tram window and street. Six narrow platforms have no full shelter. Verify where pedestrians can reach the shared paths and short stairs.
-- **First metro section.** Local work covers Kamppi–Rautatientori–Helsingin yliopisto. Test both directions, the orange M300, tunnel lighting, bilingual wayfinding, boarding, platform performances and six transfers to and from the surface. Keep the scope of the playable section clear even when through trains display their actual destinations. See the [encounter plan](events.md#metro-platforms).
+- **First metro section.** Local work covers Ruoholahti, Kamppi, Rautatientori, Helsingin yliopisto and Hakaniemi. Check through trips, all street links and player views. Keep the end of the playable section clear even when trains display their actual destinations. See the [encounter plan](events.md#metro-platforms).
 - **Later metro expansion.** Add stations, liveries and the remaining branches after that section works. Reuse the checks for tunnel portals, elevated approaches, station circulation, train clearances, signalling and service patterns.

@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {BufferAttribute,BufferGeometry,InterleavedBufferAttribute,Mesh,Raycaster,Vector3} from 'three'
-import {elevation} from '../web/core/spatial.js'
+import {BufferAttribute,BufferGeometry,InterleavedBufferAttribute,Group,Mesh,Raycaster,Vector3} from 'three'
+import {createSouth} from '../web/landmarks/south.js'
+import {routesFrom} from '../web/core/route.js'
+import {gunzipSync} from 'node:zlib'
+import {Ground,hydrate} from '../web/core/spatial.js'
 import {createOlympia,replacedIds} from '../web/landmarks/olympia/index.js'
 import {columns,world,local,outline,tubs} from '../web/landmarks/olympia/site.js'
 
@@ -75,12 +78,39 @@ test('Independent near detail, finite packed meshes and stable disposal',()=>{
 })
 
 const source=new URL('../.local/captures/olympia/sample.json',import.meta.url)
+function ground(crossings:unknown){
+  const city=new URL('../web/city/',import.meta.url)
+  const meta:unknown=JSON.parse(readFileSync(new URL('city.json',city),'utf8'))
+  const g=new Ground(meta,{bridges:[],platforms:[],crossings})
+  for(const key of ['3_4','3_5']){
+    const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL('tiles/'+key+'.rc',city))).toString()))
+    g.tiles.set(key,tile)
+  }
+  return g
+}
+
+test('Olympia upper court stops walkers at the vestibule, canopy columns and planters',{skip:!existsSync(source)},t=>{
+  const data:unknown=JSON.parse(readFileSync(source,'utf8'))
+  assert.ok(record(data))
+  const g=ground(data.crossings)
+  const south=createSouth(new Group(),g,1,false)
+  t.after(()=>south.dispose())
+  for(const [u,v] of [[40,2.4],[-36,6.96],[52,4.19]]){
+    const [x,z]=world(u,v)
+    const p=g.surface(...world(u,v+1))
+    assert.equal(p.kind,'bridge')
+    assert.ok(!p.blocked)
+    assert.ok(!g.move(p,x-p.x,z-p.z),'walked through '+[u,v])
+    assert.ok(g.surface(x,z).blocked)
+    if(v>3)assert.equal(g.southBlocks?.(x,z,2,true),false,'upper fixtures must not close the quay below')
+  }
+})
+
 test('2/3 clearance on both sides, canopy headroom and mapped approaches',{skip:!existsSync(source)},()=>{
   const data:unknown=JSON.parse(readFileSync(source,'utf8'))
-  assert.ok(record(data) && record(data.paths) && record(data.walks))
-  const {h,x,z,n}=data
-  assert.ok(numbers(h) && typeof x==='number' && typeof z==='number' && typeof n==='number')
-  const ground=(a:number,b:number)=>elevation(h,a-x,b-z,n+1)
+  assert.ok(record(data) && record(data.routes) && record(data.walks))
+  const g=ground(data.crossings)
+  const fitted=createSouth(new Group(),g,1,false)
   const model=createOlympia()
   model.group.updateMatrixWorld()
   const ray=new Raycaster(new Vector3(),new Vector3(0,1,0))
@@ -89,18 +119,23 @@ test('2/3 clearance on both sides, canopy headroom and mapped approaches',{skip:
     return ray.intersectObject(model.group)[0]?.distance??Infinity
   }
   let checks=0,walk=0,lowest=Infinity,minDistance=Infinity
-  for(const route of Object.values(data.paths)){
-    assert.ok(record(route) && Array.isArray(route.samples))
-    const samples:unknown[]=route.samples
-    for(const entry of samples){
-      assert.ok(numbers(entry) && entry.length>=5)
-      const [x,y,z,tx,tz]=entry
-      for(const d of [-1.86,0,1.86]){
-      const a=x-tz*d,b=z+tx*d
-      assert.ok(!model.blocks(a,b,y)&&above(a,b,y)>6.5)
-      minDistance=Math.min(minDistance,Math.hypot(a-697,b-1025))
-      checks++
+  const routes=routesFrom({version:1,routes:data.routes})
+  for(const [key,code] of Object.entries({'2-0':'H0435','2-1':'H0434','3-0':'H0434','3-1':'H0435'})){
+    const route=routes[key],stop=route.stops.find(s=>s.code===code)
+    assert.ok(stop,key)
+    const start=Math.max(0,stop.s-250),end=Math.min(route.length,stop.s+250)
+    for(const fps of [15,60]){
+      const before=checks
+      for(let s=start;s<end;s+=6/fps){
+        const {x,y,z,tx,tz}=route.pose(s)
+        for(const d of [-1.86,0,1.86]){
+          const a=x-tz*d,b=z+tx*d
+          assert.ok(!model.blocks(a,b,y)&&above(a,b,y)>6.5,key+' at '+s)
+          minDistance=Math.min(minDistance,Math.hypot(a-697,b-1025))
+          checks++
+        }
       }
+      assert.ok(checks-before>2000*fps/15,key)
     }
   }
   for(const [key,path] of Object.entries(data.walks)){
@@ -112,7 +147,9 @@ test('2/3 clearance on both sides, canopy headroom and mapped approaches',{skip:
         const [u,v]=local(p,q)
         // The OSM door spur ends inside the measured vestibule.
         if(key==='w327321397'&&v<3.36)break
-        const y=ground(p,q)
+        const surface=g.surface(p,q)
+        assert.ok(!surface.blocked,key+" "+[u,v])
+        const y=surface.y
         assert.ok(!model.blocks(p,q,y),key+' '+[u,v])
         const headroom=above(p,q,y)
         assert.ok(headroom>2.65,key+' '+[u,v,headroom])
@@ -122,13 +159,14 @@ test('2/3 clearance on both sides, canopy headroom and mapped approaches',{skip:
     }
   }
   for(const [u,v] of columns){
-    const h=ground(...world(u,v))
-    assert.ok(h>8 && h<9.2)
+    const h=g.surface(...world(u,v)).y
+    assert.ok(h>8 && h<9.2,JSON.stringify({u,v,h}))
     assert.ok(above(...world(u,v),h)<4)
   }
   assert.ok(checks>8000&&walk>1900&&Number.isFinite(lowest))
   console.log({checks,walk,lowest,minDistance})
   model.dispose()
+  fitted.dispose()
 })
 
 function geometry(input:unknown){

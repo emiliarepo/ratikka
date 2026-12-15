@@ -112,7 +112,7 @@ function ground(){
   const meta:unknown=JSON.parse(readFileSync(new URL('../web/city/city.json',import.meta.url),'utf8'))
   const g=new Ground(meta,{bridges:[],platforms:[],crossings:[site.deck]})
   for(const key of ['1_1','1_2','2_1','2_2']){
-    const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL(key+'.rc',base))).toString()))
+    const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL('../web/city/tiles/'+key+'.rc',import.meta.url))).toString()))
     assert.ok(tile.walls)
     assert.equal(tile.walls.filter(([id])=>id==='b741324').length,1)
     g.tiles.set(key,tile)

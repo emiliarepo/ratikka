@@ -605,6 +605,8 @@ __pycache__/
 /qa/packed_elevations.mjs
 /tests/metro-exchange.test.mjs
 /web/metro/exchange/index.js
+/cinema/espoo/live.js
+/cinema/espoo/sound.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

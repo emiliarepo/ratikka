@@ -296,7 +296,7 @@ export class CityView {
   }
   make(tile:Tile,level:Quality){
     const row=this.active.get(tile.key)
-    const retained=this.mobile?row?.field.material:undefined
+    const retained=row?.field.material
     const field=this.terrain.create(tile,level,this.mobile,retained)
     const house=row?row.house:this.buildings.build(tile,this.suppressed)
     if(house){
