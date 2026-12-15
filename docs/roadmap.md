@@ -31,7 +31,8 @@ Use repeatable checks for coverage across every playable tile. Spend manual revi
 
 ### Priority defects and acceptance tests
 
-- **Trams still get stuck.** Rebuild [traffic priority and queue handling](traffic.md#traffic-rewrite-backlog). Measure whether each service actually progresses without needing the 30-second recovery.
+- **Avoid gridlock across the network.** Use the [traffic replay](traffic.md#traffic-rewrite-backlog) on different service days and times. Give vehicles room to leave a crossing before they enter. Keep a tram's claim during a genuine restart, release it when parked and retain physical clearance in both states. Diagnose chains of waiting cars, cycles and passengers missing their booked tram. Exercise the same cases without emergency recovery. Use timestamps and IDs only to reproduce failures. Require the same behaviour on other schedules.
+- **Shared termini.** Investigate the line 11 queue 165 m before Maistraatintori at 18:16 with road traffic off and on. Use the platform for boarding when it is free. Check the preceding and following services, the shared Arabianranta and Kampintori approaches, and the 5T Saturday depot start. Time spent at an open berth is distinct from a queue blocking the line.
 - **Flicker across the game.** Tackle shared causes in the renderer, materials and mesh generators. Keep the [Valmet desk and city views](solid.md#visible-depth-ties) as regression cases across graphics settings.
 - **Floating buildings and diagonal cuts.** Check [foundations and template buildings](issues.md#terrain-and-building-support) across the entire network, including lines 11 and 13. Detailed scenery still needs the same checks.
 - **Broken street geometry.** Turn the [continuity plan](junctions.md#network-continuity-backlog) into automated tests of the finished city, including roads, footpaths, cycleways, kerbs, crossings and bridge ends.
@@ -197,6 +198,11 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 
 [Yli veden](../cinema/README.md) is the 58-second launch film. Its first four seconds show the game’s Artic X54 in a Blender Cycles depot with ray-traced light and reflections. The rest uses the High WebGL renderer at 24 frames per second with choreographed camera and vehicle movement. The edit includes the playable network, the three trams, boarding and exploration, and credits with the public game address. The score and sound effects are original. Keep rendered media out of the game download and source repository.
 
+### Next two trailers
+
+- **Expanded city.** Queue a longer cut once the new playable lines and vehicles are on the public site. Aim for 75–90 seconds. Follow a ride from a pavement encounter, through boarding and a cab change, to the Aalto campus on line 15. Use the original score and leave room for a Finnish and Swedish announcement. Show the real controls and use only features available in the linked build.
+- **Metro.** Make a separate film after the metro is playable. Follow a passenger from a tram to the platform. Show a station performance, a train emerging from a tunnel and the view back at street level. Let the ride establish the geography before cutting between stations.
+- Review a contact sheet first, then the whole cut with sound. Check legible captions, flicker, audio levels, voice disclosure, credits and the play URL on a phone. Keep the original trailer available. Keep masters, raw captures and exports outside Git.
 
 ## Later projects
 
