@@ -134,6 +134,10 @@ def cuts(deck, ways, streets, height, protected):
         fan = sh.Polygon([(x-1,z),(x,z-1),(x+1,z-1),(x+1,z),(x,z+1),(x-1,z+1)])
         if not surveyed.covers(fan) or not poly.covers(fan) or protected(fan):
             continue
+        if any(f.get('paatyyppi') != 'Silta' and
+               (not f.g.is_valid or not f.g.touches(fan))
+               for f in streets.near(fan)):
+            continue
         if inferred and not streets.by_id[sources[x,z]].g.covers(fan):
             continue
         if coverage is None:

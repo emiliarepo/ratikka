@@ -149,3 +149,15 @@ class Cover(unittest.TestCase):
         self.assertEqual(result['areaM2'],32)
         self.assertEqual(result['missingM2'],16)
         self.assertEqual(result['above10cmM2'],16)
+
+
+@patch.multiple('compiler.geo', X0=-6, Z0=-6)
+def test_ground_path_beneath_surveyed_span_is_not_excavated():
+    for path in (sh.box(-.5, -.5, .5, .5), sh.box(.75, -.25, 2., .25)):
+        city = fixture()
+        competing = Feature('lower', path, dict(paatyyppi='Kevyen liikenteen väylä',
+                                                 alatyyppi='Jalkakäytävä'))
+        city.streets = Layer([*city.streets, competing])
+        before = city.land.h.copy()
+        assert repair(city) == {}
+        np.testing.assert_array_equal(city.land.h, before)
