@@ -1,6 +1,7 @@
 // Service trips and physical cars have separate identities. GTFS supplies no
 // blocks for this feed. All links below are local simulation decisions.
 import {assignRestaurants} from './restaurant.js'
+import {protectStarts} from './start_slots.js'
 import {Route,angle,mix,smooth} from './route.js'
 import {Timetable} from './service.js'
 
@@ -353,6 +354,7 @@ export class DutyTable extends Timetable{
         }else run.depart[last]=arrival+38
       }
       if(shared.size)reservePlatforms(this,runs,shared,visits)
+      protectStarts(this,runs)
       assignRestaurants(runs,routes)
     }
   }

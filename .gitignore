@@ -542,4 +542,6 @@ __pycache__/
 /tests/sisus.test.mjs
 /tests/ajot.test.mjs
 /tests/scene-data.test.mjs
+/tests/start-slots.test.mjs
+/web/core/start_slots.js
 # END generated JavaScript
