@@ -162,3 +162,37 @@ also overlapped the H0658 path. The other H0658 turn to 7648 overlapped
 the X34 itself by 0.24 m. Check the actual route before granting a turn.
 These planar samples omit other moving vehicles and cannot prove that a
 new controller releases the queue safely.
+
+## 1.8.1: crossing re-entry and mid-route starts
+
+These use the 1.8.1 traffic payload (SHA-256 prefix `fac36ca1c6cf`).
+The paths and timetable still match the prefixes above.
+
+- **Kampintori, Monday 11:07 outbound.** The tram served every stop, but
+  a car rejoined active traffic near an already moving bicycle. Their
+  forward paths became mutually blocked. Collisions were not needed to
+  create the loop. Check the road wait graph as well as the tram's arrival.
+  Deferring only the immediately trapped pair left a separate seven-user
+  queue. The re-entry check also keeps the short reachable exit clear
+  and accounts for the returning vehicle's stopping distance. It never
+  advances the tram or changes the live rider's position.
+- **Helsinginkatu–Karhupuisto, Saturday 11:49 inbound.** Starting between
+  stops could seed road traffic against the timetable pose while separation
+  had already reconstructed a hold 18 m behind it. The first step snapped
+  the tram back into a car. Use the held pose before seeding roads. Verify
+  both the mid-route start and ordinary boarding as distinct entrances.
+
+```sh
+npm run build
+node --test tests/traffic-rejoin.test.mjs tests/player-jitter.test.mjs tests/session-save.test.mjs
+for hz in 15 60; do
+  node qa/flow_sweep.mjs --case=9-0,0,11:07,0,26,board --hz="$hz"
+  node qa/flow_sweep.mjs --case=9-1,5,11:49:42,11,12,mid --hz="$hz"
+  node qa/flow_sweep.mjs --case=9-1,5,11:49:42,11,12,board --hz="$hz"
+done
+```
+
+The seeded control tests include abrupt braking, reversing, door commands
+and changing frame intervals around scheduled trams and a synthetic
+road crossing. These are bounded regressions, not permission to remove
+the line's Beta label or a guarantee against every traffic queue.

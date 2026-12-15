@@ -635,6 +635,14 @@ __pycache__/
 /tests/ring-exit.test.mjs
 /tests/turning-room.test.mjs
 /web/traffic/turning.js
+/tests/player-jitter.test.mjs
+/tests/traffic-rejoin.test.mjs
+/tests/line9-rider-stock.test.mjs
+/tests/tove-spillback.test.mjs
+/tests/pohjolanaukio-exit.test.mjs
+/tests/ritarihuone-exit.test.mjs
+/tests/terminal-road-loop.test.mjs
+/tests/keilaniemi-bus-turn.test.mjs
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

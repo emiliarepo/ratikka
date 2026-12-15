@@ -27,7 +27,7 @@ export function trainBody(route:Route,s:number,stock:Stock,flip?:boolean):TrainB
 interface Point { x:number, y:number, z:number }
 interface Axis extends Point { tx:number, tz:number }
 interface Box extends Axis { h:number, w:number }
-interface Actor { p:Box, prev:Box, crossing?:boolean, lease?:number }
+interface Actor { p:Box, prev:Box, crossing?:boolean, lease?:number, blockedBy?:unknown }
 interface Train { stock?:Stock, claim?:number, key:string, s:number, speed?:number, flip?:boolean, parked?:boolean }
 interface Path { pose(s:number):Axis }
 type Contact = (a:Box,b:Box,margin?:number)=>boolean
@@ -160,6 +160,7 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
           if(actor){
             // Stop short even when the previous tick was already moving.
             limit=dir*i*pitch-3
+            const firstBlocker=actor
             // A road user on the rails can be waiting for an oncoming
             // vehicle to turn across the track. Leave room for that turn
             // even when the oncoming lane itself clears the tram's flank.
@@ -167,11 +168,11 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
             for(const a of candidates){
               if(dir*(a.p.tx*centre.tx+a.p.tz*centre.tz)>-.35)continue
               const direct=body.some(b=>contact(a.p,b,.13)||contact(a.prev,b,.13))
-              // Crossing marks proximity to any track. Only a live exit
-              // reservation commits a turn outside this tram's sweep.
-              // Otherwise a waiting driver can displace the real blocker
-              // and receive a grant straight into the stationary nose.
-              if(!direct&&(!a.crossing||(a.lease??0)<=0))continue
+              // Crossing marks proximity to any track. An off-sweep
+              // turn needs a live exit or must directly block the road
+              // user already in the tram's sweep. Otherwise it must not
+              // displace the real blocker.
+              if(!direct&&(!a.crossing||((a.lease??0)<=0&&firstBlocker.blockedBy!==a)))continue
               if(direct&&dir*i*pitch-10<limit){
                 limit=dir*i*pitch-10
                 actor=a

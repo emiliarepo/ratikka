@@ -1,5 +1,11 @@
 # RATIKKA changelog
 
+## 1.8.2 · 2026-12-15
+
+- Tram-window reflections change more smoothly as the camera moves.
+- Trams and road traffic leave more room to clear turns and crossings. Starting a ride between stops also avoids a backward jump.
+- Line 9 stays in Beta while longer road queues are still being checked.
+
 ## 1.8.1 · 2026-12-15
 
 - Trams and road traffic share tight turns and crossings more smoothly. Line 9 remains in Beta while some road queues can still get stuck.

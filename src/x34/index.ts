@@ -60,7 +60,7 @@ export function createX34({
     group = new T.Group(),
     moves: Move[] = [];
   group.name = 'Artic X34 ' + number;
-  const { materials, map, setService, daylight } = finishes(line, destination, number, low, { mark: 0xffffff });
+  const { materials, map, setService, daylight } = finishes(line, destination, number, low, { mark: 0xffffff }, true);
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Missing X34 marking canvas');
   ctx.save();
