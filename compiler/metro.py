@@ -1,4 +1,5 @@
 """Compile the central Helsinki metro independently of the surface bake."""
+import argparse
 from base64 import b64decode
 from collections import defaultdict
 import csv
@@ -20,6 +21,7 @@ from shapely import LineString, Point, Polygon
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / '.local/sources'
 OUTPUT = ROOT / '.local/metro/metro.rc'
+EXTENDED_OUTPUT = ROOT / '.local/metro-five/metro.rc'
 M300_DOORS = [-39.31, -32.31, -25.31, -18.055, -11.055, -4.055,
               4.055, 11.055, 18.055, 25.31, 32.31, 39.31]
 TRAIN = dict(type='M300', length=88.22, width=3.2, height=3.7, floor=1.1,
@@ -95,7 +97,7 @@ def seconds(time):
     return 3600*h + 60*m + s
 
 
-def timetable(feed, spec, tags):
+def timetable(feed, spec, tags, section):
     monday = date.fromisoformat(spec['week'])
     days = [(monday+timedelta(days=i)).isoformat() for i in range(7)]
     weekdays = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
@@ -134,6 +136,7 @@ def timetable(feed, spec, tags):
         header = next(file).decode('utf-8-sig').split(',')
         require(header[:5] == ['trip_id', 'arrival_time', 'departure_time', 'stop_id', 'stop_sequence'],
                 'stop_times columns')
+        require(header[6:8] == ['pickup_type', 'drop_off_type'], 'stop_times access')
         for line in file:
             tid = selected.get(line.partition(b',')[0])
             if tid is not None:
@@ -144,23 +147,26 @@ def timetable(feed, spec, tags):
         route = sorted(times[tid], key=lambda row: int(row[4]))
         ids = [row[3] for row in route]
         expected = [c['stopId'] for c in calls[direction]]
+        require(expected[0] in ids, tid)
         start = ids.index(expected[0])
         require(ids[start:start+len(expected)] == expected, tid)
         controls = route[start:start+len(expected)]
+        require(start > 0 and start+len(expected) < len(route)
+                and all(r[6:8] == ['0', '0'] for r in controls), f'non-through trip {tid}')
         require(all(60 <= seconds(b[1])-seconds(a[2]) <= 120
                     for a, b in zip(controls, controls[1:])), tid)
-        section = controls[1:-1]
+        selected_calls = controls[section]
         fi = trip['trip_headsign']
         for day in sorted(service[trip['service_id']]):
             runs[direction].append(dict(date=day, id=tid, line=lines[trip['route_id']], fi=fi,
-                                        sv=sv['trip_headsign', fi], arrivals=[seconds(r[1]) for r in section],
-                                        departures=[seconds(r[2]) for r in section]))
+                                        sv=sv['trip_headsign', fi], arrivals=[seconds(r[1]) for r in selected_calls],
+                                        departures=[seconds(r[2]) for r in selected_calls]))
     for run in runs:
         run.sort(key=lambda t: (t['date'], t['departures'][0], t['id']))
     return calls, runs
 
 
-def direction_path(index, spec, ways, tags, calls, trips):
+def direction_path(index, spec, ways, tags, calls, trips, section):
     track = spec['tracks'][index]['ways']
     coordinates = [ways[track[0]].coords[0]]
     limits = []
@@ -175,10 +181,19 @@ def direction_path(index, spec, ways, tags, calls, trips):
     require(all(raw.distance(p) < 12 for p in centres), 'platform alignment')
 
     # Round sparse OSM bends, keeping a straight berth across each island.
-    sample = np.arange(distances[1]-TAIL-100, distances[-2]+TAIL+101)
+    stations = ordered[section]
+    first, last = distances[section][0], distances[section][-1]
+    # Keep the original two-metre sampling phase across the central corridor.
+    start, end = distances[1]-TAIL-100, last+TAIL+101
+    if first < distances[1]:
+        start -= 2*np.ceil((distances[1]-first+2)/2)
+        # Allow for rounding down to an even sample and shortening on curves.
+        end += 3
+    require(0 <= start < end <= raw.length, 'tunnel coverage')
+    sample = np.arange(start, end)
     line = np.array([raw.interpolate(d).coords[0] for d in sample])
     weights = np.ones(len(line))
-    for d, station in zip(distances[1:-1], ordered[1:-1]):
+    for d, station in zip(distances[section], stations):
         delta = sample-d
         mask = abs(delta) < 48
         fit = np.polyfit(delta[mask], line[mask], 1)
@@ -192,9 +207,8 @@ def direction_path(index, spec, ways, tags, calls, trips):
     require(max(raw.distance(Point(p)) for p in rail.coords) < 3, 'track displacement')
     speeds = {round(rail.project(p), 3): speed for p, speed in limits}
     limits = sorted(speeds.items())
-    stations = ordered[1:-1]
     stops = [dict(call, s=round(rail.project(p), 3))
-             for call, p in zip(calls[1:-1], centres[1:-1])]
+             for call, p in zip(calls[section], centres[section])]
     xz = np.asarray(rail.coords)
     s = np.r_[0., np.linalg.norm(np.diff(xz, axis=0), axis=1).cumsum()]
     height = np.full(len(s), float(stations[0]['level']))
@@ -205,7 +219,8 @@ def direction_path(index, spec, ways, tags, calls, trips):
         left = np.array([b[1]-a[1], a[0]-b[0]]) / np.linalg.norm(b-a)
         edges[station['id']] = np.array([a, b])+left*EDGE
         mapped = ways[station['platforms'][index]]
-        require(all(mapped.distance(Point(p)) < 3.5 for p in edges[station['id']]), station['fi'])
+        tolerance = station.get('edgeTolerance', 3.5)
+        require(all(mapped.distance(Point(p)) < tolerance for p in edges[station['id']]), station['fi'])
         if i:
             start = stops[i-1]['s']+stations[i-1]['length']/2
             t = np.clip((s-start)/(stop['s']-half-start), 0, 1)
@@ -235,9 +250,9 @@ def surface(node, point, tags):
                 y=int(h[b[j], a[j]])/100)
 
 
-def islands(spec, edges, tags, xy, ways):
+def islands(stations, edges, tags, xy, ways):
     result = []
-    for station in spec['stations'][1:-1]:
+    for station in stations:
         sid = station['id']
         y = station['level']
         corners = np.vstack([edge[sid] for edge in edges])
@@ -260,7 +275,9 @@ def islands(spec, edges, tags, xy, ways):
 def validate(data):
     require(data['version'] == 1 and data['train'] == TRAIN, 'format')
     stations = {st['id']: st for st in data['stations']}
-    require(len(stations) == len(data['stations']) == 3 and [d['id'] for d in data['directions']] == [0, 1], 'coverage')
+    require(len(stations) == len(data['stations']) in (3, 5)
+            and [d['id'] for d in data['directions']] == [0, 1], 'coverage')
+    extended = len(stations) == 5
     rails = []
     for direction in data['directions']:
         index = direction['id']
@@ -276,19 +293,23 @@ def validate(data):
         curvature = np.linalg.norm(np.diff(delta/ds[:, None], axis=0), axis=1)/ds[1:]
         require(curvature.max() < 1/190 and np.max(abs(np.diff(y)/ds)) < .032, 'curve or grade')
         limits = direction['limits']
-        require(limits[0][0] == 0 and all(0 <= a < s[-1] and b in (60, 70) for a, b in limits)
+        allowed = (60, 70, 80) if extended else (60, 70)
+        require(limits[0][0] == 0 and all(0 <= a < s[-1] and b in allowed for a, b in limits)
                 and all(np.diff([a for a, _ in limits]) > 0), 'limits')
         stops = direction['stops']
         offsets = [stop['s'] for stop in stops]
         order = list(reversed(stations)) if index else list(stations)
         require([c['station'] for c in stops] == order
-                and all(450 <= distance <= 630 for distance in np.diff(offsets))
-                and min(offsets[0], s[-1]-offsets[-1]) > 340, 'continuation')
+                and all(450 <= distance <= 630 for distance in np.diff(offsets[1:-1] if extended else offsets))
+                and all(450 <= distance <= 1200 for distance in np.diff(offsets))
+                and min(offsets[0], s[-1]-offsets[-1]) >= (TAIL if extended else TAIL-1), 'continuation')
         for stop in stops:
             station = stations[stop['station']]
             deck = np.array(station['platform'])
             island = Polygon(deck[:, [0, 2]])
-            require(island.is_valid and island.minimum_clearance > 10 and stop['side'] == 'left'
+            # Hakaniemi's two mapped platform lines are only about 10 m apart.
+            minimum_width = 9.5 if station['id'] == '1000105' else 10
+            require(island.is_valid and island.minimum_clearance > minimum_width and stop['side'] == 'left'
                     and island.distance(rail) > 1.66 and np.ptp(deck[:, 1]) == 0, station['fi'])
             require(len(station['entrances']) >= 1, station['fi'])
             for entry in station['entrances']:
@@ -316,14 +337,30 @@ def validate(data):
             times = trip['departures']
             require(len(times) == len(stops) and times == trip['arrivals'] and times[0] > 0
                     and all(b-a in (60, 120) for a, b in zip(times, times[1:])), trip['id'])
-            if previous and previous['date'] == trip['date']:
-                require(all(b-a >= 120 for a, b in zip(previous['departures'], times)), trip['id'])
-            previous = trip
+            midnight = date.fromisoformat(trip['date']).toordinal()*86400
+            absolute = [midnight+t for t in times]
+            if previous:
+                require(all(b-a >= 120 for a, b in zip(previous, absolute)), trip['id'])
+            previous = absolute
     require(rails[0].distance(rails[1]) > 10, 'opposing trains')
 
 
-def compile_metro():
+def selection(extended):
     spec = json.loads((ROOT/'sources/metro/central.json').read_text())
+    if extended:
+        spec['tracks'][0]['ways'].insert(0, 384381070)
+        spec['tracks'][1]['ways'].append(373890219)
+        # Ruoholahti has closed platform outlines inset from the mapped tracks.
+        spec['stations'][0].update(level=-22, length=124, edgeTolerance=5.5,
+                                   access=[(2399857026, 35744435), (4734044267, 35744435)])
+        spec['stations'][-1].update(level=-21, length=135,
+                                    access=[(189412266, 18377770), (189415882, 18377407)])
+    return spec
+
+
+def compile_metro(*, extended=False):
+    spec = selection(extended)
+    section = slice(None) if extended else slice(1, -1)
     pbf = CACHE/'osm/Helsinki.osm.pbf'
     gtfs = CACHE/'hsl/hsl.zip'
     for path, key in ((pbf, 'pbf'), (gtfs, 'gtfs')):
@@ -331,9 +368,9 @@ def compile_metro():
             require(hashlib.file_digest(file, 'sha256').hexdigest() == spec[key], path)
     tags, xy, ways = read_osm(pbf, spec)
     with ZipFile(gtfs) as feed:
-        calls, trips = timetable(feed, spec, tags)
-    directions, edges = zip(*(direction_path(i, spec, ways, tags, calls[i], trips[i]) for i in range(2)))
-    stations = islands(spec, edges, tags, xy, ways)
+        calls, trips = timetable(feed, spec, tags, section)
+    directions, edges = zip(*(direction_path(i, spec, ways, tags, calls[i], trips[i], section) for i in range(2)))
+    stations = islands(spec['stations'][section], edges, tags, xy, ways)
     data = dict(version=1, week=spec['week'], train=TRAIN, stations=stations, directions=directions)
     validate(data)
     return gzip.compress(json.dumps(data, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode(),
@@ -341,7 +378,11 @@ def compile_metro():
 
 
 if __name__ == '__main__':
-    payload = compile_metro()
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_bytes(payload)
-    print(OUTPUT, len(payload), hashlib.sha256(payload).hexdigest())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--extended', action='store_true', help='include Ruoholahti and Hakaniemi')
+    args = parser.parse_args()
+    output = EXTENDED_OUTPUT if args.extended else OUTPUT
+    payload = compile_metro(extended=args.extended)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(payload)
+    print(output, len(payload), hashlib.sha256(payload).hexdigest())
