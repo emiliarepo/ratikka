@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {InstancedMesh} from 'three'
 import type {Ground} from '../web/core/spatial.js'
 import {createHetki,type HetkiFrame} from '../web/hetki/index.js'
@@ -146,4 +147,24 @@ test('set-pieces respect season/weather/hour gating, clearance, culling and disp
   blocked.update(activeCtx(queue,5),qEye,{})
   assert.equal(blocked.group.visible,false)
   blocked.dispose()
+})
+
+test('voiced set-pieces match score/voices/lines.tsv and emit a nearby speaker within 18 m',()=>{
+  const tsv=readFileSync(new URL('../score/voices/lines.tsv',import.meta.url),'utf8')
+  const roles=new Set(tsv.trim().split('\n').slice(1).map(line=>line.split('\t')[0]))
+  const voiced=setPieceSites.filter(s=>s.voice)
+  assert.equal(voiced.length,10,'Expected 10 voiced set-pieces')
+  const h=makeFixture()
+  for(const site of voiced){
+    assert.ok(roles.has(site.voice!),`Missing voice role ${site.voice} in score/voices/lines.tsv`)
+    const nearEye={x:site.x+6,y:site.y+1.6,z:site.z+4}
+    const speaker=h.update(activeCtx(site,5),nearEye,{})
+    assert.ok(speaker,`Expected speaker for ${site.id}`)
+    assert.equal(speaker.role,site.voice)
+    assert.equal(speaker.visible,true)
+    const farEye={x:site.x+25,y:site.y+1.6,z:site.z}
+    const silent=h.update(activeCtx(site,5),farEye,{})
+    assert.equal(silent,undefined,`Speaker for ${site.id} must stay silent beyond 18 m`)
+  }
+  h.dispose()
 })

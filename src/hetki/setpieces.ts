@@ -38,6 +38,7 @@ export interface SetPieceSite {
   readonly yaw:number
   readonly radius:number
   readonly water?:boolean
+  readonly voice?:string
   readonly gate:SetPieceGate
   readonly timeline:Timeline
 }
@@ -49,7 +50,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'wrong-queue',
     name:'The wrong queue',
     location:'Kamppi / Simonkatu',
-    x:-698,y:12.2,z:-26,yaw:1.42,radius:96,
+    x:-698,y:12.2,z:-26,yaw:1.42,radius:96,voice:'wrong-queue-fi',
     gate:{fromHour:8,toHour:22},
     timeline:createTimeline([
       {phase:'kneel',duration:4},
@@ -62,7 +63,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'wedding-queue',
     name:'Senate Square wedding photo queue',
     location:'Senaatintori',
-    x:245,y:4.2,z:-165,yaw:0.15,radius:96,
+    x:245,y:4.2,z:-165,yaw:0.15,radius:96,voice:'wedding-queue-en',
     gate:{seasons:['spring','summer','autumn'],fromHour:9,toHour:20},
     timeline:createTimeline([
       {phase:'pose',duration:4},
@@ -88,7 +89,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'sauna-raft',
     name:'Bay sauna raft',
     location:'Kruunuvuorenselkä',
-    x:1280,y:0,z:-890,yaw:-0.65,radius:120,water:true,
+    x:1280,y:0,z:-890,yaw:-0.65,radius:120,water:true,voice:'sauna-raft-fi',
     gate:{seasons:['spring','summer','autumn'],fromHour:8,toHour:22},
     timeline:createTimeline([
       {phase:'cruise',duration:6},
@@ -127,7 +128,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'tuska-sunscreen',
     name:'Tuska sunscreen duo',
     location:'Suvilahti / Sörnäinen',
-    x:1715,y:3.1,z:-1580,yaw:-1.18,radius:96,
+    x:1715,y:3.1,z:-1580,yaw:-1.18,radius:96,voice:'tuska-sunscreen-en',
     gate:{seasons:['summer'],fromHour:10,toHour:21},
     timeline:createTimeline([
       {phase:'apply-left',duration:4},
@@ -140,7 +141,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'harbour-umbrella',
     name:'Harbour wind umbrella struggle',
     location:'Kauppatori',
-    x:362,y:1.85,z:256,yaw:-1.46,radius:96,
+    x:362,y:1.85,z:256,yaw:-1.46,radius:96,voice:'harbour-umbrella-sv',
     gate:{weather:['rain'],minWind:.7,fromHour:6,toHour:23},
     timeline:createTimeline([
       {phase:'stride',duration:3},
@@ -153,7 +154,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'vappu-picnic',
     name:'Vappu Kaivopuisto picnic exodus',
     location:'Kaivopuisto',
-    x:395,y:2.8,z:1180,yaw:0.45,radius:96,
+    x:395,y:2.8,z:1180,yaw:0.45,radius:96,voice:'vappu-picnic-fi',
     gate:{seasons:['spring'],fromHour:9,toHour:22},
     timeline:createTimeline([
       {phase:'gather',duration:4},
@@ -205,7 +206,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'training-sprint',
     name:'Missed-tram deliberate training run',
     location:'Rautatientori',
-    x:-232,y:5.2,z:-98,yaw:1.52,radius:96,
+    x:-232,y:5.2,z:-98,yaw:1.52,radius:96,voice:'training-sprint-fi',
     gate:{fromHour:7,toHour:22},
     timeline:createTimeline([
       {phase:'dash',duration:3},
@@ -244,7 +245,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'sofa-measure',
     name:'Student doorway sofa measure',
     location:'Kallio / Karhupuisto',
-    x:420,y:14.2,z:-1360,yaw:-0.75,radius:96,
+    x:420,y:14.2,z:-1360,yaw:-0.75,radius:96,voice:'sofa-measure-en',
     gate:{fromHour:8,toHour:21},
     timeline:createTimeline([
       {phase:'measure',duration:4},
@@ -270,7 +271,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'outdoor-concert',
     name:'Kaisaniemi Park outdoor concert stage',
     location:'Kaisaniemi / Helsingin yliopisto',
-    x:92,y:3.4,z:-465,yaw:0.25,radius:140,
+    x:92,y:3.4,z:-465,yaw:0.25,radius:140,voice:'outdoor-concert-sv',
     gate:{seasons:['summer','autumn'],fromHour:14,toHour:23},
     timeline:createTimeline([
       {phase:'soundcheck',duration:4},
@@ -283,7 +284,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'market-stalls',
     name:'Hakaniemi open-air market tents',
     location:'Hakaniementori',
-    x:535,y:3.8,z:-985,yaw:-0.18,radius:120,
+    x:535,y:3.8,z:-985,yaw:-0.18,radius:120,voice:'market-stalls-fi',
     gate:{seasons:['spring','summer','autumn'],fromHour:7,toHour:16},
     timeline:createTimeline([
       {phase:'browse',duration:5},
@@ -624,7 +625,8 @@ export function createSetPieces(part:Part){
     ground:Pick<Ground,'surface'>,
     ctx:GateContext,
     clock:number,
-    blocked:ClearanceCheck
+    blocked:ClearanceCheck,
+    onSpeak?:(speaker:{x:number;y:number;z:number;role:string;visible:boolean})=>void
   ):boolean{
     let anyVisible=false
     for(const site of setPieceSites){
@@ -643,6 +645,7 @@ export function createSetPieces(part:Part){
       const beat=site.timeline.sample(clock)
       const base=transform(null,site.x,groundY,site.z,0,site.yaw)
       anyVisible=true
+      if(site.voice)onSpeak?.({x:site.x,y:groundY,z:site.z,role:site.voice,visible:true})
 
       switch(site.id){
         case 'wrong-queue':{
