@@ -73,27 +73,21 @@ Layered meshes, nearby rail, stops, buildings, other paths
 and park boundaries can veto the change. A park enclosing an entire canal
 and bridge is allowed only with the same independent bridge evidence.
 
-A reduced replay on packed heights lowered five nodes under Santasilta
-(w1095162581, YLRE s162902 and s162993, tile -9_4). Repeating it changed
-nothing. North lane peak fell from 337 to 242 mm and south from 181 to 58 mm.
-The production WebGL views still show isolated setts and grass through the
-cycle lane and strips at the edges. The adjacent lower footway w139420071
-and the surveyed limits constrain further cuts.
+An independent municipal footway, road or other mapped surface across the
+interior of the six affected triangles vetoes a cut, even where an OSM
+centreline misses it. A common boundary alone has no interior area.
 
-Seven more nodes changed on Väylänsuu (w4263832, s60642, tile 29_-12).
-Its peak remains 216 mm near the edge. The eastern view shows a narrower
-band of setts over the road. Grass remains visible. The western camera
-shows a broad pale patch on Johan Sederholmin tie, left intact near the
-crossing cycleway. No other deck changed on replay.
+On the packed 2,171-cell replay this left three changes on the south side of
+Santasilta (w1095162581, tile -9_4, x −1576 through −1574, z 912).
+The next pass proposed no changes. Sampling centres of 10 cm squares, the
+area with terrain over 10 cm above the deck fell from 5.36 to 3.32 m².
+The two former cuts near z 886 conflict with municipal footway s162853.
+Leave that northern edge and the lower footway w139420071 intact.
 
-For each model, sampling the centres of 10 cm squares in the local grid
-and counting terrain more than 10 cm above a top face gave approximately
-5.36 → 0.63 m² at Santasilta and 35.44 → 30.14 m² at Väylänsuu.
-These figures measure geometry. Camera visibility varies.
-The replay used packed platform axes, rail sources, OSM and municipal street
-geometry, a wet-height proxy and no full building index. The nearest packed
-wall in each affected cell was over 19 m from every modified fan. Confirm
-on the next full bake.
+At Väylänsuu (w4263832, tile 29_-12), the municipal veto preserved all
+seven contested nodes and the 35.44 m² overlap. Check the grade separation
+on site before altering these approaches. Earlier trial images with twelve
+cuts include the rejected changes. Repeat these views on the rebuilt city.
 
 Matched local production captures used clear summer at 13:00, quality 2,
 960 × 640, 54° vertical field of view, 2/15 s at 15 and 60 Hz. In routebook

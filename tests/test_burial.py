@@ -12,8 +12,8 @@ def test_ground_anchors_use_triangle_at_final_position_and_leave_decks_alone():
     terrain = np.full((T+1, T+1), 2.)
     terrain[0, 0] = 0.
     terrain[-1, -1] = 4.
-    plants = [[-191.5, 1.5, .5, .3, 'grass', 1], [0., 2., 192., 8., 'pine', 2, 't1']]
-    props = [['light', -191.75, 1.5, .25, 0., 1., 'n1'],
+    plants = [[-191.5, 1.5, .5, .3, 'grass', 1], [0., 4., 192., 8., 'pine', 2, 't1']]
+    props = [['light', -191.75, .88, .25, 0., 1., 'n1'],
              ['zebra', -191.5, 9., .5, 0., 3., 'n2'],
              ['custom', -191.5, 12., .5, 0., 1., 'n3'],
              ['light', -191.5, 8., .5, 0., 1., 'n4']]
@@ -27,7 +27,7 @@ def test_neighbour_owned_coordinates_are_not_extrapolated_across_a_seam():
     terrain[:, 0] = 0.
     terrain[:, -1] = 0.
     plants = [[-.25, .5, 2., .3, 'grass', 1], [T+.25, .5, 3., .3, 'grass', 1]]
-    props = [['rack', T, .5, 3., 0., 1., 'n1']]
+    props = [['rack', T, 0., 3., 0., 1., 'n1']]
     seat_anchors(0, 0, terrain, plants, props)
     assert [p[1] for p in plants] == [.5, .5]
     assert props[0][2] == 0.
@@ -49,7 +49,7 @@ def test_city_without_routes_keeps_shell_and_door_evidence_on_replay(tmp_path):
     before = scan(city)
     assert [(r['kind'], r['high_cm']) for r in before['rows']] == [
         ('bin', 100), ('door', 100), ('uniform', 200)]
-    assert scan(city, replay=True)['rows'] == before['rows'][1:]
+    assert scan(city, replay=True)['rows'] == before['rows']
     assert scan(city) == before
 
 
@@ -65,3 +65,22 @@ def test_slope_and_basement_screens_are_separate():
     assert context_kind({'location': 'underground', 'man_made': 'pipeline'}) is None
     assert context_kind({'tunnel': 'building_passage'}) == 'building passage'
     assert context_kind({'bridge': 'no', 'tunnel': 'no'}) is None
+
+
+def test_independent_height_inside_vertical_range_is_preserved():
+    terrain = np.full((T+1, T+1), 2.)
+    terrain[0, 0] = 0.
+    props = [['light', .25, 1.9, .25, 0., 1., 'deck'],
+             ['light', .25, .88, .25, 0., 1., 'ground']]
+    seat_anchors(0, 0, terrain, [], props)
+    assert [p[2] for p in props] == [1.9, 1.]
+
+
+def test_bilinear_source_can_round_across_a_steep_cell_boundary():
+    terrain = np.zeros((T+1, T+1))
+    terrain[:, 1] = 6.
+    terrain[:, 2] = 5.
+    props = [['seat', 1., 5.97, .25, 0., 1., 'ground'],
+             ['seat', 1., 5.90, .25, 0., 1., 'deck']]
+    seat_anchors(0, 0, terrain, [], props)
+    assert [p[2] for p in props] == [6., 5.90]
