@@ -113,9 +113,9 @@ test('a lazy reservation still checks the last half metre in both directions',()
 test('only a committed turn into the occupied approach needs extra room',()=>{
   const tram={key,s:60},rider={x:104,y:0,z:0,tx:0,tz:1,h:1,w:.38}
   const lane={x:105,y:0,z:-2.8,tx:-1,tz:0,h:2.4,w:.97}
-  type Actor={p:typeof rider;prev:typeof rider;crossing:boolean;turn?:boolean}
+  type Actor={p:typeof rider;prev:typeof rider;crossing:boolean;lease?:number;turn?:boolean}
   const cyclist={p:rider,prev:rider,crossing:true}
-  const car={p:lane,prev:lane,crossing:true,turn:true}
+  const car={p:lane,prev:lane,crossing:true,lease:12,turn:true}
   const clearance=createClearance<Actor,Route>(routes,[34],()=>[],overlaps,({p,turn},d)=>
     turn&&d>5?{...p,x:100,z:p.z+d-5,tx:0,tz:1}:{...p,x:p.x-d})
   const room=(...actors:Actor[])=>{
@@ -126,6 +126,12 @@ test('only a committed turn into the occupied approach needs extra room',()=>{
   assert.ok(ordinary>0&&Number.isFinite(ordinary))
   assert.equal(room(car),Infinity)
   assert.equal(room(cyclist,{...car,crossing:false}),ordinary)
+  assert.equal(room(cyclist,{...car,lease:0}),ordinary)
+  assert.equal(clearance.blocker(tram),cyclist)
+  const onTrack={...lane,z:0}
+  const stopped={...car,p:onTrack,prev:onTrack,lease:0}
+  assert.ok(room(stopped)<ordinary)
+  assert.equal(clearance.blocker(tram),stopped)
   assert.equal(room(cyclist,{...car,turn:false}),ordinary)
   const bridge={...lane,y:5}
   assert.equal(room(cyclist,{...car,p:bridge,prev:bridge}),ordinary)

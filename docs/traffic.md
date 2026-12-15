@@ -485,3 +485,24 @@ The regression covers both a newly parked tram and a car that was already
 yielding when the driver stepped off. The perpendicular tram must have
 positive clearance after the car moves and no outstanding dependency on
 the parked cab.
+
+### Arabianranta departure on line 6
+
+On the local 1.3.0 data above, the 17:32 booking on 6-1 stalled at
+229.72 m at 60 Hz with recovery disabled. Car 12001639 on way 5065861
+was waiting outside the tram sweep with no remaining exit reservation.
+Its position on another track let its projected turn replace the actual
+blocker. The controller then sent it forward to clear the tram, but its
+turn ran into the stationary nose. Neither could proceed.
+
+An indirect turn now needs a live crossing reservation. A direct
+obstruction still constrains the tram even after its reservation expires.
+The regression in `tooling/tests/road-clearance.test.mts` checks both
+cases and preserves the extra space for a committed turn.
+
+Run `node qa/road-ride.mjs web/city 6-1 60 --time=17:32 --first-leg`
+at 60 and 15 Hz, with and without `--no-recovery`. All four local runs
+reached Arabiankatu without contacts or recovery. The earlier wait at
+211.50 m for traffic yielding to 6-0 remains. The longest hold was
+40.37 s at 60 Hz and 40.27 s at 15 Hz. Road-only waiting totalled
+0.80 s in each replay.

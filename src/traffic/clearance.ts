@@ -2,7 +2,7 @@
 interface Point { x:number, y:number, z:number }
 interface Axis extends Point { tx:number, tz:number }
 interface Box extends Axis { h:number, w:number }
-interface Actor { p:Box, prev:Box, crossing?:boolean }
+interface Actor { p:Box, prev:Box, crossing?:boolean, lease?:number }
 interface Train { claim?:number, key:string, s:number, speed?:number, flip?:boolean }
 interface Path { pose(s:number):Axis }
 type Contact = (a:Box,b:Box,margin?:number)=>boolean
@@ -129,7 +129,11 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
             for(const a of candidates){
               if(dir*(a.p.tx*centre.tx+a.p.tz*centre.tz)>-.35)continue
               const direct=body.some(b=>contact(a.p,b,.13)||contact(a.prev,b,.13))
-              if(!direct&&!a.crossing)continue
+              // Crossing marks proximity to any track. Only a live exit
+              // reservation commits a turn outside this tram's sweep.
+              // Otherwise a waiting driver can displace the real blocker
+              // and receive a grant straight into the stationary nose.
+              if(!direct&&(!a.crossing||(a.lease??0)<=0))continue
               if(direct&&dir*i*pitch-10<limit){
                 limit=dir*i*pitch-10
                 actor=a
