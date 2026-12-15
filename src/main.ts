@@ -391,9 +391,6 @@ export class Player{
   }
   action(a='',b?:HTMLButtonElement):void|Promise<void>|Bird{
     if(this.loading)return
-    if(a==='metro'&&this.hasMetro&&!this.subway){
-      return this.connectMetro().then(()=>{if(!this.playing)this.subway?.plan()})
-    }
     if(this.subway?.action(a,b))return
     const {game:g,stage:s}=this
     if(s.lens.bird)return s.lens.bird.action(a)

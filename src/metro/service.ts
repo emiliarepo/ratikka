@@ -149,7 +149,7 @@ function line(data:MetroData,d:MetroDirection){
     if(runs[0].calls[i].depart+week-preceding[i]<90)throw Error('Insufficient separation at the metro week boundary')
   }
 
-  function next(index:number,clock:number,changes?:Adjustments){
+  function next(index:number,clock:number,changes?:Adjustments,service?:MetroRun['trip']['line']){
     // A Sunday service may still be calling after Monday midnight.
     const final=runs[runs.length-1]
     let cycle=Math.ceil((clock-final.calls[index].depart)/week)*week
@@ -162,7 +162,12 @@ function line(data:MetroData,d:MetroDirection){
       if(run.calls[index].depart+shift(run,cycle,index,changes)<time)low=i+1
       else high=i
     }
-    const offset=cycle+(low===runs.length?week:0),run=runs[low]??runs[0]
+    if(service){
+      const end=low+runs.length
+      while(low<end&&runs[low%runs.length].trip.line!==service)low++
+      if(low===end)throw Error('Missing metro service '+service)
+    }
+    const offset=cycle+(low>=runs.length?week:0),run=runs[low%runs.length]
     return {run,id:run.id,trip:run.trip,depart:run.calls[index].depart+offset+shift(run,offset,index,changes),offset}
   }
 

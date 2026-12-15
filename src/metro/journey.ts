@@ -12,6 +12,7 @@ export interface MetroStart {
   mode:MetroRole
   index:number
   direction:DirectionId
+  line?:MetroFrame['run']['trip']['line']
   time:number
   entrance?:string
 }
@@ -72,7 +73,7 @@ export class MetroJourney {
     this.person={x,y,z,bearing:0,pitch:-.07}
     this.faceTrack(options.index)
     if(this.walking)return
-    const {run,offset,depart}=this.route.next(options.index,this.clock)
+    const {run,offset,depart}=this.route.next(options.index,this.clock,undefined,options.line)
     this.clock=depart-8
     this.train=this.route.sample(run,this.clock,offset)
     this.opening=true

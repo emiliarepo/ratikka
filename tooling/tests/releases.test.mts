@@ -15,6 +15,7 @@ test('the title and the published changelog agree with the package version',()=>
   const script=fileURLToPath(new URL('../scripts/changelog.mjs',import.meta.url))
   const text=execFileSync(process.execPath,[script],{encoding:'utf8'})
   assert.equal(read('../CHANGELOG.md'),text,'Run npm run changelog after editing the release notes')
+  assert.doesNotMatch(text,/AI[- ]generated/i)
 })
 
 test('the release history contains dated, unique game versions in newest-first order',()=>{

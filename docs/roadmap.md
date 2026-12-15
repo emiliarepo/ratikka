@@ -5,6 +5,7 @@
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
 
 - **On main, 15 December.** The ten-station pack spans Koivusaari to Kulosaari. Check the three western approaches again after the station walk is integrated. Leave Herttoniemi out until the mapped floors and rail elevations agree.
+- **Cab and map, 15 December.** Centre the M300 instruments and keep the speed and limit on the desk. Keep time controls available. Verify the route list, map position and readable station name from desktop through 320 px in both themes.
 - **Map correction, 15 December.** Draw the shoreline as a coastal map. Hide the rectangular terrain grid. Verify that Kruunuvuorensilta and other usable decks stay continuous, tappable and walkable over open water. Test land, deck and deep-water pins in both themes, and both line 12 directions.
 
 **Current priorities.** Prioritise street-to-platform access and traffic. The owner has reopened graphics and performance work alongside these. Keep further station expansion queued.

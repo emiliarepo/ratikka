@@ -63,7 +63,7 @@ export function networkFrom(data:unknown):Network{
   return {routes}
 }
 
-export function checkStop(s:Stop):asserts s is Stop & MapStop{
+export function checkStop(s:Stop|MapStop):asserts s is MapStop{
   if(!label(s.code)||!label(s.name)||!finite(s.x)||!finite(s.z)||!optional(s.name_sv)||!optional(s.platform))
     throw Error('Invalid compiled map stop')
 }

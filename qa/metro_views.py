@@ -9,6 +9,7 @@ from PIL import Image, ImageChops, ImageStat
 
 from browser import ROOT, OUT, chromium, serve
 from fleet_menu import ready
+from metro_planner import launch_metro, select_metro
 
 
 def sample(client, host, quality, output, script, portals=False, eastern=False):
@@ -21,15 +22,13 @@ def sample(client, host, quality, output, script, portals=False, eastern=False):
     page.goto(host+'/?qa', wait_until='domcontentloaded')
     ready(page)
     page.wait_for_function('!!ratikka.subway')
-    page.locator('#menu [data-do=metro]').first.click()
-    page.locator('[data-do=metro-mode][data-mode=ride]').first.click()
-    page.select_option('#metro-from','0')
+    select_metro(page, 'ride', 0)
     page.evaluate('''q=>{
       if(ratikka.stage.city.quality!==q)throw Error('Mismatched surface quality')
       let x=224
       Math.random=()=>((x=(Math.imul(x,1664525)+1013904223)>>>0)/4294967296)
     }''', quality)
-    page.locator('[data-do=metro-go]').click()
+    launch_metro(page)
     page.wait_for_function("ratikka.playing&&ratikka.metro?.journey.mode==='ride'")
     fixture=page.evaluate_handle("async ()=>(await import('/metro-views.mjs')).setup()")
     if portals or eastern:

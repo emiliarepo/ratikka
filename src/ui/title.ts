@@ -94,7 +94,6 @@ export class Title{
     requireNode('menu').hidden=false
     const local=this.app.saved
     const actions:(readonly [IconName,string])[]=local?[['continue','Continue'],...choices]:[...choices]
-    if(this.app.hasMetro)actions.push(['metro','Metro'])
     requireNode('journeys').innerHTML=actions.map(([key,name])=>{
       const sub=key==='continue'&&local?'<small>'+this.app.describe(local)+'</small>':''
       return `<button type="button" class="depart ${sub?'resume':''}" data-do="${key}">

@@ -1,7 +1,7 @@
 import {mapColours} from './palette.js'
 import type {Pose} from '../core/route.js'
 import type {ActiveRun} from '../core/service.js'
-import type {MetroData} from '../metro/data.js'
+import type {MetroData,MetroDirection} from '../metro/data.js'
 import type {accessPoints} from '../metro/entrances/index.js'
 import type {Hit,StopNode,MetroHit} from './lettering.js'
 import {checkRoutes,networkFrom,context as canvasContext,type XY,type Projection,type Span,type Location,type MapStop,type MapData,type MapRoute} from './data.js'
@@ -32,6 +32,20 @@ const streets:Record<string,string>={
   n189412266:'Toinen linja',n189415882:'Siltasaarenkatu (Hakaniementori)'
 }
 
+// Passenger service starts and ends between alignment samples. Keep the
+// approach and run-out tracks out of every presentation of the network.
+export function passengerPath({points,stops}:MetroDirection){
+  const first=stops[0].s,last=stops[stops.length-1].s
+  let j=1
+  const locations=stops.map(({s}):XY=>{
+    while(j<points.length-1&&points[j][0]<s)j++
+    const [a,x,,z]=points[j-1],[b,u,,v]=points[j],t=(s-a)/(b-a)
+    return [x+(u-x)*t,z+(v-z)*t]
+  })
+  const path=[locations[0],...points.filter(([s])=>s>first&&s<last).map(([,x,,z]):XY=>[x,z]),locations[locations.length-1]]
+  return {path,locations}
+}
+
 export function metroLayer(data:MetroData,points:readonly Approach[],contains:(x:number,z:number)=>boolean){
   const stations=new Map(data.stations.map(s=>[s.id,s]))
   const entrances=points.flatMap(({station,entrance,label,x,z,bearing})=>{
@@ -41,17 +55,28 @@ export function metroLayer(data:MetroData,points:readonly Approach[],contains:(x
     const name='M '+fi+' '+label+(street?' · '+street:'')
     return [{station,entrance,label,x,z,bearing,fi,sv,street,name}]
   })
-  // The fitted bore also includes track beyond the passenger terminals.
-  const {points:track,stops}=data.directions[0]
-  const path=track.filter(([s])=>s>=stops[0].s&&s<=stops[stops.length-1].s).map(([,x,,z]):XY=>[x,z])
-  return {entrances,path}
+  const tracks=data.directions.map(d=>{
+    const {path,locations}=passengerPath(d)
+    const stops=d.stops.map(({code,station},i):MapStop&{covered:boolean;station:string}=>{
+      const {fi:name,sv:name_sv}=stations.get(station)!,[x,z]=locations[i]
+      return {code,name,name_sv,x,z,covered:contains(x,z),station}
+    })
+    return {path,stops,id:d.id}
+  })
+  const services=tracks.flatMap((track,i)=>[...new Set(data.directions[i].trips.map(t=>t.line))].sort().map(line=>({
+    ...track,line,key:line+'-'+track.id,destination:track.stops[track.stops.length-1].name
+  })))
+  return {entrances,path:tracks[0].path,services}
 }
+export type MetroLine=ReturnType<typeof metroLayer>['services'][number]
 export type MetroEntrance=Readonly<ReturnType<typeof metroLayer>['entrances'][number]>
 
 export interface MapSelection extends Location {key?:string; index?:number}
 export interface StopSelection extends Location {key:string; index:number}
 export interface MapOptions extends MapData {
   onPick?:(point:Location)=>void
+  onOutside?:()=>void
+  onDeck?:(x:number,z:number)=>boolean
   onStop?:(point:StopSelection)=>void
   onTram?:(entry:ActiveRun)=>void
 }
@@ -96,8 +121,27 @@ function train(c:CanvasRenderingContext2D,x:number,y:number,p:Pose,k:number){
   c.restore()
 }
 
+function compass(c:CanvasRenderingContext2D){
+  const {ink,paper,needle}=mapColours()
+  c.save();c.translate(32,40)
+  c.fillStyle=paper;c.strokeStyle=ink;c.lineWidth=.85
+  c.beginPath();c.arc(0,0,14,0,Math.PI*2);c.fill();c.stroke()
+  c.textAlign='center';c.font='700 12px Finlandica,sans-serif'
+  c.lineWidth=3;c.strokeStyle=paper;c.strokeText('N',0,-20);c.fillStyle=ink;c.fillText('N',0,-20)
+  for(let i=0;i<4;i++){
+    const length=i%2?17:19
+    linePath(c,[[0,-length],[3.6,-3.6],[0,0],[-3.6,-3.6]])
+    c.closePath();c.fillStyle=i?ink:needle;c.fill()
+    linePath(c,[[0,-length],[0,0],[-3.6,-3.6]])
+    c.closePath();c.fillStyle=paper;c.fill()
+    stroke(c,i?ink:needle,.8)
+    c.rotate(Math.PI/2)
+  }
+  c.restore()
+}
+
 function decks(c:CanvasRenderingContext2D,{screen,k}:Projection,spans:Span[]){
-  if(k<.32)return
+  if(k<.035)return
   for(const {points,left,right,kind} of spans){
     if(kind==='passage')continue
     const edge=(d:number)=>points.map(([x,,z,tx,tz])=>screen(x-tz*d,z+tx*d))
@@ -107,7 +151,7 @@ function decks(c:CanvasRenderingContext2D,{screen,k}:Projection,spans:Span[]){
   }
 }
 
-export function createMap(container:HTMLElement,{meta,routes:compiled,network:raw,onPick,onStop,onTram}:MapOptions){
+export function createMap(container:HTMLElement,{meta,routes:compiled,network:raw,onPick,onStop,onTram,onOutside,onDeck}:MapOptions){
   const network=networkFrom(raw)
   checkRoutes(compiled)
   const routes:Record<string,MapRoute>=compiled
@@ -119,7 +163,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     root.append(el);return el
   }
   const base=makeCanvas(),live=makeCanvas(),c=canvasContext(base),g=canvasContext(live)
-  live.tabIndex=0;live.setAttribute('aria-label','Raitiolinjojen kartta')
+  live.tabIndex=0;live.setAttribute('aria-label','Route map')
   const credit=document.createElement('a')
   credit.href='./data.html'
   credit.target='_blank'
@@ -135,10 +179,11 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,player:MapState["player"]=null
   let traffic:readonly ActiveRun[]=[],selection:MapSelection|null=null,nodes:StopNode[]=[],hits:Hit[]=[]
   let metro:ReturnType<typeof metroLayer>|undefined,metroHits:MetroHit[]=[]
+  const service=(id?:string|null)=>metro?.services.find(m=>m.key===id)
+  const lineOf=(id:string)=>service(id)?.line??routes[id].line
   const view={x:0,z:0,w:0,h:0,k:.1,dpr:1,screen}
   const area=coverage(meta.cells)
-  // Ground resolves compiled decks before looking for a terrain tile. A bridge
-  // carries trams across open water but does not enable a tile landing there.
+  const coveredAt=(x:number,z:number)=>area.contains(x,z)||!!onDeck?.(x,z)
   const bridges=new Map(Object.values(routes).flatMap(r=>r.bridgeRanges.map(b=>[b.points,b] as const)))
   const land=atlas(meta,()=>invalidate())
   const input=gestures(live,view,interact,tap,fit)
@@ -167,7 +212,8 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     const {w,h}=view
     if(!w||!h)return
     const [west,north,east,south]=area.bounds
-    const points=layer==='all'?[[west,north],[east,south]]:
+    const selected=service(direction??key)
+    const points=layer==='all'?[[west,north],[east,south]]:selected?[...selected.path]:
       !direction||direction===key?routes[key].stops.map(s=>[s.x,s.z]):
       network.routes[direction].shape.filter(([x,z])=>area.contains(x,z))
     if(!points.length)points.push([west,north],[east,south])
@@ -222,7 +268,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       selection=stop;onStop?.({...stop})
     }else{
       const x=view.x+(u-view.w/2)/view.k,z=view.z+(v-view.h/2)/view.k
-      if(!area.contains(x,z))return
+      if(!coveredAt(x,z)){onOutside?.();return}
       selection={x,z};onPick?.({...selection})
     }
     invalidate(false)
@@ -231,17 +277,15 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     const {paper,route:colour}=mapColours()
     const {w,h,k}=view
     land.paint(c,view,moving)
-    const outline=area.path(view),outside=new Path2D(outline)
-    outside.rect(0,0,w,h)
-    const {veil,boundary}=mapColours()
-    c.fillStyle=veil;c.fill(outside,'evenodd')
-    c.strokeStyle=boundary;c.lineWidth=k<.03?1:1.5;c.stroke(outline)
-    const labels=lettering(c,view,[[0,0,110,40],[0,h-59,222,h],[w-62,h-151,w,h]])
-    const route=routes[key],playable=!direction||direction===key,line=playable?route.line:layer
-    const ref=(direction&&network.routes[direction])||lines.get(line)[0]
+    const labels=lettering(c,view,[[0,0,63,70],[0,h-59,222,h],[w-62,h-151,w,h]])
+    const active=service(direction??key)
+    const route=routes[key],playable=!!active||!direction||direction===key,line=active?.line??(playable?route.line:layer)
     const stopKey=playable?key:direction??key
     let paths:XY[][],stops:MapStop[]
-    if(playable){
+    if(active){
+      paths=[active.path.map(([x,z])=>screen(x,z))]
+      stops=active.stops
+    }else if(playable){
       const step=Math.max(1,Math.floor(4/k/route.step)),points:XY[]=[]
       for(let i=Math.ceil(route.first/route.step);i<=route.last/route.step;i+=step){
         const [x,,z]=route.points[i];points.push(screen(x,z))
@@ -250,44 +294,35 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       points.push(screen(last.x,last.z))
       paths=[points];stops=route.stops
     }else{
+      const ref=(direction&&network.routes[direction])||lines.get(line)[0]
       paths=[ref.shape.map(p=>screen(...p))]
       stops=ref.stops.map(([code,name,x,z])=>({code,name,x,z}))
     }
-    // Add clockwise deck polygons to the cell contours using nonzero winding.
-    // Keep at least the route stroke visible when a span is subpixel at fit.
-    const service=new Path2D(outline)
-    for(const {points,left,right,kind} of bridges.values()){
-      if(kind==='passage')continue
-      const edge=(i:number,d:number)=>{
-        const [x,,z,tx,tz]=points[i]
-        return screen(x-tz*d,z+tx*d)
-      }
-      const a=-Math.max(left,6/k),b=Math.max(right,6/k)
-      service.moveTo(...edge(0,a))
-      for(let i=1;i<points.length;i++)service.lineTo(...edge(i,a))
-      for(let i=points.length-1;i>=0;i--)service.lineTo(...edge(i,b))
-      service.closePath()
-    }
-    c.save();c.clip(service)
-    decks(c,view,route.bridgeRanges)
+    // Only uncompiled lines need clipping. Never cut the surveyed span or
+    // either playable rail network at a missing terrain cell.
+    decks(c,view,[...bridges.values()])
+    if(layer==='all'||!playable){c.save();c.clip(area.path(view))}
     const others=layer==='all'?lines.overview(c,view,line):[]
-    if(metro&&k>=.2){
+    if(layer==='all'||!playable)c.restore()
+    if(metro&&!active&&(layer==='all'||k>=.2)){
       c.save()
       linePath(c,metro.path.map(([x,z])=>screen(x,z)))
       stroke(c,paper,5)
-      c.setLineDash([7,4]);stroke(c,'#ed481e',3)
+      if(layer!=='all')c.setLineDash([7,4])
+      stroke(c,colour('M'),3)
       c.restore()
     }
     const width=clamp(w*.005,4,7)
+    if(!playable){c.save();c.clip(area.path(view))}
     for(const points of paths){
       labels.reserve(points)
       linePath(c,points);stroke(c,paper,width+4);stroke(c,colour(line),width)
     }
-    c.restore()
+    if(!playable)c.restore()
     const visible:StopNode[]=[]
     stops.forEach(({x,z,name},index)=>{
       const [u,v]=screen(x,z),end=!index||index===stops.length-1
-      if(!area.contains(x,z)||u< -8||u>w+8||v< -8||v>h+8)return
+      if(!coveredAt(x,z)||u< -8||u>w+8||v< -8||v>h+8)return
       const priority=end?5:name.startsWith('Hakaniemi')||name==='Korkeasaari'?3:1
       visible.push({key:stopKey,x,z,u,v,index,end,name:clean(name),priority})
     })
@@ -297,9 +332,9 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     if(selection&&!chosen)labels.protect(...screen(selection.x,selection.z),12)
 
     labels.stops(visible,line,playable)
-    metroHits=metro?labels.metro(metro.entrances,chosen):[]
+    metroHits=metro&&!active?labels.metro(metro.entrances,chosen):[]
     hits=playable||interactive?labels.hits:[]
-    const covered=([u,v]:XY)=>area.contains(view.x+(u-w/2)/k,view.z+(v-h/2)/k)
+    const covered=([u,v]:XY)=>coveredAt(view.x+(u-w/2)/k,view.z+(v-h/2)/k)
     badge=null
     if(w>410||!playable){
       const points=paths[0],mid=Math.floor(points.length/2)
@@ -314,14 +349,10 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       }
     }
     for(const route of others)labels.reserve(route.points)
-    labels.bridges(route.bridgeRanges)
+    if(!active&&route)labels.bridges(route.bridgeRanges)
     labels.geography(land)
     scale(c,view)
-    c.save();c.fillStyle=paper;c.fillRect(13,13,88,21)
-    c.fillStyle=veil;c.fillRect(18,17,13,13)
-    c.strokeStyle=boundary;c.lineWidth=1.5;c.strokeRect(18,17,13,13)
-    c.fillStyle=mapColours().ink;c.font='600 12px Finlandica,sans-serif'
-    c.textAlign='left';c.textBaseline='middle';c.fillText('Map only',38,24);c.restore()
+    compass(c)
   }
   function draw(){
     frame=0
@@ -333,8 +364,8 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     }
     if(dirty){paint();dirty=false}
     g.clearRect(0,0,w,h)
-    const selected=selection?.index==null?selection:routes[selection.key||key]?.stops[selection.index]??selection
-    if(selected&&area.contains(selected.x,selected.z)){
+    const selected=selection?.index==null?selection:(service(selection.key||key)??routes[selection.key||key])?.stops[selection.index]??selection
+    if(selected&&coveredAt(selected.x,selected.z)){
       const [x,y]=screen(selected.x,selected.z)
       if(metroHits.some(hit=>hit.point.x===selected.x&&hit.point.z===selected.z)){
         dot(g,x,y,4,gold,marker,1.5)
@@ -349,7 +380,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       for(const t of traffic){
         if(!routes[t.key]||(direction?direction!==t.key:layer!=='all'&&routes[t.key].line!==layer))continue
         const p=routes[t.key].pose(t.s),[x,y]=screen(p.x,p.z)
-        if(!area.contains(p.x,p.z)&&!routes[t.key].bridgeAt(t.s))continue
+        if(!coveredAt(p.x,p.z)&&!routes[t.key].bridgeAt(t.s))continue
         if(pos&&Math.hypot(pos[0]-x,pos[1]-y)<20)continue
         if(!interactive&&badge&&Math.hypot(x-badge[0],y-badge[1])<24)continue
         if(!interactive&&k<.4&&nodes.some(n=>Math.hypot(n.u-x,n.v-y)<12))continue
@@ -366,9 +397,9 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   }
   function show({key:id=key,point,frame:mode='line',selection:sel=null}:MapShow={}){
     if(disposed)return
-    if(id!==key){direction=null;layer=routes[id].line}
+    if(id!==key){direction=null;layer=lineOf(id)}
     shown=true;root.style.display='block';key=id;selection=sel
-    if(mode!=='keep'){direction=null;layer=routes[key].line;pendingFocus=null}
+    if(mode!=='keep'){direction=null;layer=lineOf(key);pendingFocus=null}
     resize()
     if(mode==='local'&&point)focus(point.x,point.z)
     else if(mode!=='keep')fit()
@@ -387,14 +418,14 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   function update(state:MapState){
     interactive=!!state.live
     const changed=!interactive&&state.key!=null&&key!==state.key
-    if(changed&&state.key!=null){key=state.key;layer=routes[key].line;direction=null}
+    if(changed&&state.key!=null&&layer!=='all'){key=state.key;layer=lineOf(key);direction=null}
     player=state.player??null;traffic=state.traffic??[]
     invalidate(changed)
   }
   function destroy(){hide();disposed=true;observer.disconnect();scheme.disconnect();land.close();root.remove()}
   function line(id:string,dir?:string){
     direction=dir
-    if(dir&&routes[dir])key=dir
+    if(dir&&(routes[dir]||service(dir)))key=dir
     layer=id;fit()
   }
   function mark(row:MapMark|null){
@@ -402,14 +433,15 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     if(row?.dir){
       direction=row.dir.key
       layer=row.dir.line
-      if(routes[direction])key=direction
+      if(routes[direction]||service(direction))key=direction
     }
     if(row)focus(row.x,row.z,row.entry?460:'entrance' in row?360:650)
     invalidate()
   }
   function setMetro(data:MetroData,points:readonly Approach[]){
-    metro=metroLayer(data,points,area.contains)
+    metro=metroLayer(data,points,coveredAt)
     invalidate()
+    return metro.services
   }
   function entrances():readonly MetroEntrance[]{return metro?.entrances??[]}
   return {show,hide,update,focus,fit,resize,destroy,line,mark,setMetro,entrances}

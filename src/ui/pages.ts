@@ -3,10 +3,13 @@ import {RollingStock,labels} from './rolling.js'
 import {lineBar} from '../linjat/index.js'
 import {reverse} from '../linjat/model.js'
 import {Finder} from '../finder/index.js'
+import {metroDirection} from '../finder/model.js'
+import type {MetroLine} from '../kartta/index.js'
 import {tracks} from '../audio/score.js'
 import {el,button,icon,write,fields,requireNode,type IconName} from './art.js'
-import {clock,clamp,mod} from '../core/route.js'
+import {clock,clamp,mod,type Pose} from '../core/route.js'
 import {helsinkiTime} from '../core/session.js'
+import {Ground} from '../core/spatial.js'
 import {createMap} from '../kartta/index.js'
 import {tell} from './title.js'
 import {releases} from './releases.js'
@@ -88,6 +91,7 @@ export class Pages{
   readonly screen:HTMLElement
   type:Page|'metro'|''=''
   private readonly initialKey:string
+  private transit?:MetroClient
   private readonly form:Form
   private readonly stock:RollingStock
   private tab:Tab='world'
@@ -111,12 +115,32 @@ export class Pages{
     this.finder=new Finder(this)
     const pick=(p:Location|StopSelection)=>this.live?this.finder.tap(p):this.pick(p)
     this.map=createMap(requireNode('atlas'),{meta,routes,network,onPick:pick,onStop:pick,
+      onDeck:(x,z)=>this.g.ground instanceof Ground&&this.g.ground.surface(x,z).kind!=='water',
+      onOutside:()=>tell('Map only · Choose a spot on land or on a bridge.'),
       onTram:e=>this.finder.tap({entry:e})})
     this.page.oninput=e=>{if(e.target instanceof HTMLInputElement)this.input(e.target)}
     this.page.onchange=e=>{
       const n=e.target
       if(n instanceof HTMLSelectElement||(n instanceof HTMLInputElement&&n.type!=='range'))this.change(n)
     }
+  }
+  installMetro(client:MetroClient,lines:MetroLine[]){
+    this.transit=client
+    for(const line of lines){
+      const direction=metroDirection(line)
+      this.finder.directions.push(direction)
+      this.finder.stops.push(...direction.stops)
+    }
+    if(travel(this.type)&&!this.live)this.journey('keep')
+  }
+  private line(key:string){return this.finder.directions.find(d=>d.key===key)}
+  planMetro(line:MetroLine,index:number,time:number,mode:JourneyMode='ride'){
+    const last=line.stops.length-1
+    const key=mode!=='walk'&&index===last?this.finder.directions.find(d=>d.metro&&d.line===line.line&&d.key!==line.key)!.key:line.key
+    Object.assign(this.form,{key,mode,index:key===line.key?index:0,time,real:false,point:null})
+    this.previous=mode
+    this.type=''
+    this.show(mode)
   }
   show(type:Page){
     const from=this.type
@@ -188,21 +212,30 @@ export class Pages{
     this.screen.hidden=true
     this.map.hide()
   }
-  metro(html:string){
+  metro(html:string,diagram?:{key:string;player:Pick<Pose,'x'|'z'|'tx'|'tz'>}){
     this.hide()
     this.type='metro'
-    this.screen.className=''
+    this.screen.className=diagram?'mapped':''
+    requireNode('atlas').hidden=!diagram
     this.screen.dataset.page='metro'
     this.page.className=''
     this.page.innerHTML=html
     this.page.scrollTop=0
     this.screen.hidden=false
+    if(diagram){
+      this.map.show({key:diagram.key})
+      this.map.update(diagram)
+    }
     this.focus()
   }
   get time(){return this.form.real?helsinkiTime():this.form.time}
   get live(){return this.type==='map'}
   get hasPoint(){return this.form.point&&(!this.live||this.picked)}
   pick(p:Location|StopSelection){
+    if(this.type==='metro'){
+      this.transit?.locate(p)
+      return
+    }
     const f=this.form
     if(this.preview)return
     if(!('key' in p)&&!['walk','map'].includes(this.type)){
@@ -211,8 +244,9 @@ export class Pages{
       return
     }
     if('key' in p){
-      if(!this.stage.routes[p.key])return
-      if(this.type!=='map'&&this.type!=='walk'&&p.index>=this.stage.routes[p.key].serviceCount-1){
+      const count=this.line(p.key)?.metro?.stops.length??this.stage.routes[p.key]?.serviceCount
+      if(!count)return
+      if(this.type!=='map'&&this.type!=='walk'&&p.index>=count-1){
         const dirs=this.finder.directions,dir=dirs.find(d=>d.key===p.key)
         const opposite=dir&&reverse(dirs,dir)
         if(!opposite){tell('Choose an earlier stop.');this.journey('keep');return}
@@ -229,36 +263,43 @@ export class Pages{
   selection(){
     const {key,index,point}=this.form
     if(point)return point
-    const stop=this.stage.routes[key].stops[index]
+    const stop=(this.line(key)?.metro??this.stage.routes[key]).stops[index]
     checkStop(stop)
     return {key,index,x:stop.x,z:stop.z}
   }
   journey(frame:MapShow['frame']=this.live?'local':'line'){
     const f=this.form,mode=this.type,live=this.live,free=mode==='walk'||live
     if(!travel(mode))return
-    const route=this.stage.routes[f.key],last=free?route.stops.length-1:route.serviceCount-2
+    const metro=this.line(f.key)?.metro
+    const route=metro??this.stage.routes[f.key],count=metro?.stops.length??this.stage.routes[f.key].serviceCount
+    const last=free?route.stops.length-1:count-2
     f.index=clamp(f.index,0,last)
     const stop=route.stops[f.index],place=f.point
+    checkStop(stop)
     const options=route.stops.slice(0,last+1).map<Option>((s,i)=>{checkStop(s);return [i,s.name]})
     const entrances=mode==='walk'?this.map.entrances():[]
     const entrance=place&&entrances.find(e=>e.x===place.x&&e.z===place.z)
     for(const e of entrances)options.push([e.entrance,e.name])
     if(place&&!entrance)options.unshift([-1,live&&!this.picked?'Current location':'Map pin'])
     const from=select('station',verbs[mode],options,entrance?.entrance??(place?-1:f.index))
-    const departure=mode==='ride'?this.stage.table.next(f.key,f.index,this.time,1)[0]:null
+    const departure=mode==='ride'&&!metro?this.stage.table.next(f.key,f.index,this.time,1)[0]:null
+    const slot=metro&&!free?this.transit?.service.routes[metro.id].next(f.index,this.time,undefined,metro.line):null
     const choices=split(fnTime('time',this.time,f.real,mode==='ride'?'Depart after':'Start time'),
       select('day','Service day',days.map((s,i)=>[i,s]),mod(Math.floor(this.time/86400),7),f.real?'disabled':''))
-    const models=free?'':this.stock.picker(f.key)
-    const fleet=mode==='drive'?select('number','Fleet number',this.stock.list(f.key),this.stock.options(f.key).number):''
-    const vehicle=models?'':fleet?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>Artic X54</div></div>`,fleet):''
+    const models=free||metro?'':this.stock.picker(f.key)
+    const fleet=mode==='drive'&&!metro?select('number','Fleet number',this.stock.list(f.key),this.stock.options(f.key).number):''
+    const vehicle=slot?`<div class="stock">${icon('metro')}<div><small>Rolling stock</small>M300</div></div>`:
+      models?'':fleet?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>Artic X54</div></div>`,fleet):''
     const stock=models?`<div class="select-stock">${models}${fleet}</div>`:''
-    const dayLabel=departure&&Math.floor(departure.departure/86400)!==Math.floor(this.time/86400)
-      ?days[mod(Math.floor(departure.departure/86400),7)]+' ':''
-    const ride=departure?`<div class="departure">${icon('clock')}<span>Next tram <b>${dayLabel}${clock(departure.departure)}</b></span>
-      <span>Arrival <b>${clock(departure.run.arrive[route.serviceCount-1]+departure.offset)}</b></span></div>`:''
-    const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop or a point on land to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
+    const start=slot?.depart??departure?.departure
+    const end=slot?slot.run.calls[count-1].arrive+slot.offset:departure?departure.run.arrive[count-1]+departure.offset:0
+    const dayLabel=start!==undefined&&Math.floor(start/86400)!==Math.floor(this.time/86400)
+      ?days[mod(Math.floor(start/86400),7)]+' ':''
+    const ride=start===undefined?'':`<div class="departure">${icon('clock')}<span>Next ${metro?metro.line:'tram'} <b>${dayLabel}${clock(start)}</b></span>
+      <span>Arrival <b>${clock(end)}</b></span></div>`
+    const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop, street or bridge to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
       `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
-    const geography=free?`<p class="explain">Choose a tram stop or tap anywhere on land in the detailed area shown on the map.</p>`:''
+    const geography=free?`<p class="explain">${metro&&!place?'Start on the platform or choose a street entrance.':'Choose a stop or tap a street, path or bridge on the map.'}</p>`:''
     const current=this.preview&&'overview' in this.preview?null:this.preview??this.finder.directions.find(d=>d.key===f.key)??null
     if(this.preview){
       this.page.innerHTML=top(modes[mode],'')+'<div id="route-bar"></div><div class="scroll"><p class="explain">Map only · Choose a playable line to start a journey.</p></div><footer>'+pill('return-line','Return to line '+route.line,'back')+'</footer>'
@@ -312,7 +353,9 @@ export class Pages{
     const f=this.form
     const def:StartOptions={mode:this.type==='map'?'walk':this.type,key:f.key,index:f.index,point:f.point,
       time:this.live?this.g.clock:this.time}
-    if(this.type==='drive'||this.type==='ride')Object.assign(def,this.stock.options(f.key))
+    const metro=this.line(f.key)?.metro
+    if(metro)def.key=this.initialKey
+    else if(this.type==='drive'||this.type==='ride')Object.assign(def,this.stock.options(f.key))
     if(this.live&&this.g.parked){
       const save=this.g.save()
       if(save){def.parked=save.parked;def.displaced=save.displaced}
@@ -321,6 +364,11 @@ export class Pages{
       this.app.setting('weather',this.draft.weather)
       this.app.setting('season',this.draft.season)
     }
+    if(metro&&!f.point){
+      this.transit?.begin({mode:def.mode,direction:metro.id,index:f.index,time:this.time,line:metro.line})
+      return
+    }
+    if(this.app.metro)this.transit?.end()
     this.app.start(def)
   }
   swap(){
@@ -328,11 +376,12 @@ export class Pages{
     const dir=dirs.find(d=>d.key===f.key)
     const newKey=dir&&reverse(dirs,dir)?.key
     if(!newKey)return
-    const src=this.stage.routes[f.key],dst=this.stage.routes[newKey]
+    const src=dir?.metro??this.stage.routes[f.key],dst=this.line(newKey)?.metro??this.stage.routes[newKey]
     const name=src.stops[f.index].name
     const idx=dst.stops.findIndex(s=>s.name===name)
     f.key=newKey
-    f.index=idx>=0&&idx<dst.serviceCount-1?idx:0
+    const count=this.line(newKey)?.metro?.stops.length??this.stage.routes[newKey].serviceCount
+    f.index=idx>=0&&idx<count-1?idx:0
     this.journey()
     requireNode('route-dir').focus({preventScroll:true})
   }
@@ -343,7 +392,6 @@ export class Pages{
     return top('Paused',clock(g.clock)+' · '+(g.walking?'Helsinki':g.route.line+'  '+g.route.destination))+
     `<div class="scroll"><nav class="options">
       ${row('back','Resume','play','Esc / P')}${row('ride','Plan a ride','drive')}
-      ${this.app.hasMetro?row('metro','Metro','metro'):''}
       ${row('map','City map','map','M')}${row('settings','Settings','settings')}
       ${g.walking?'':row('seats','Choose a seat','ride','K')}
       ${g.mode==='ride'?row('take','Take the controls','cabin','Q'):''}

@@ -69,7 +69,7 @@ function directory<T extends Direction>(directions:readonly T[],current:T|null,c
     const names=document.createElement('span'),small=document.createElement('small')
     const days=runningDays(d.line)
     names.textContent=platform?d.destination:d.stops[0].name+' – '+d.destination
-    small.textContent=platform?'From '+d.stops[0].name:days
+    small.textContent=platform?'From '+d.stops[0].name:d.line.startsWith('M')?'Metro · M300':days
     if(isBeta(d))addBeta(names)
     if(small.textContent)names.append(small)
     row.append(disc(d.line),names)

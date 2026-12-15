@@ -15,20 +15,20 @@ nice -n 10 .venv/bin/python qa/metro_client.py --webkit --links --hz 60 phone
 nice -n 10 .venv/bin/python qa/metro_speech.py
 ```
 
-The client accepts three, five, six, seven and eight stations. Omit `--hz` for normal frame
+The client accepts three, five, six, seven, eight, nine and ten stations. Omit `--hz` for normal frame
 timing. With a fixed rate each metro frame advances by one requested step.
 The Sörnäinen departure runs to the first open doors at Kalasatama with
 intermediate draws skipped. The screenshots before and after the trip use
 the game renderer. Check that the train opens on the left at Sörnäinen and
-on the right at both Kalasatama platforms. Step off. On the eight-stop route,
+on the right at both Kalasatama platforms. Step off. On routes continuing past Kalasatama,
 press R to change platforms before pressing T to wait. Board the return train
 and step off again. The seven-stop route uses T for the return. The replay inspects the door mesh weights on all
 four cars and checks the walking position on each deck.
 
 `--links` positions the walker at each packed landing. It uses the exit
 button, checks the street coordinates, then enters on foot with E or touch.
-The eight-stop run covers 18 links including Sörnäinen A through E, both
-REDI A exits and Kulosaari A. The first transfer also checks that the saved street journey
+The ten-stop run covers 21 links including Sörnäinen A through E, both
+REDI A exits, Kulosaari A and the three western approaches. The first transfer also checks that the saved street journey
 resumes at the same place and time after a metro ride.
 
 The speech replay checks each station against the installed index, the MP3

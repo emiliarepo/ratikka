@@ -81,6 +81,32 @@ async function prepare({layers,sea:rings,names,bounds,relief,platforms}:AtlasDat
   return {groups,water,names,streets,bounds,relief:{image,bounds:relief.bounds},platforms}
 }
 
+// Small wavelets on the sea chart stay anchored to the ground during a pan.
+// Batch the two inks on the retained atlas, including its overscan margin.
+function wavelets(c:CanvasRenderingContext2D,x:number,z:number,k:number,w:number,h:number){
+  const {wave,foam}=mapColours()
+  const spacing=2**Math.round(Math.log2(79/k)),u=spacing/80
+  const glints=new Path2D(),troughs=new Path2D()
+  for(let i=Math.floor((x-w/2/k)/spacing)-1;i<=(x+w/2/k)/spacing+1;i++){
+    for(let j=Math.floor((z-h/2/k)/spacing)-1;j<=(z+h/2/k)/spacing+1;j++){
+      let seed=Math.imul(i,374761393)^Math.imul(j,668265263)^0x5ca1
+      seed=Math.imul(seed^(seed>>>13),1274126177)
+      seed^=seed>>>16
+      const a=i*spacing+(seed&255)*spacing/255,b=j*spacing+((seed>>>8)&255)*spacing/255
+      const length=(8+((seed>>>16)&7))*u
+      for(let f=0;f<1+((seed>>>19)&1);f++){
+        const sx=a+f*length*.4,sz=b+f*3.1*u,l=length*(1-f*.41)
+        const path=f?glints:troughs
+        path.moveTo(sx,sz)
+        path.quadraticCurveTo(sx+l*.25,sz+1.6*u,sx+l*.5,sz)
+        path.quadraticCurveTo(sx+l*.75,sz+1.6*u,sx+l,sz)
+      }
+    }
+  }
+  c.lineWidth=1/k;c.strokeStyle=wave;c.stroke(troughs)
+  c.strokeStyle=foam;c.stroke(glints)
+}
+
 function draw(c:CanvasRenderingContext2D,{groups,water,bounds,relief,platforms}:Prepared,x:number,z:number,k:number,w:number,h:number){
   c.save()
   c.translate(w/2-x*k,h/2-z*k)
@@ -122,6 +148,9 @@ function draw(c:CanvasRenderingContext2D,{groups,water,bounds,relief,platforms}:
   ink(water,colours.quay,2/k)
   ink(water,sea)
   c.save();c.clip(water,'evenodd')
+  wavelets(c,x,z,k,w,h)
+  ink(water,colours.foam,Math.min(70,23/k))
+  ink(water,sea,Math.min(66,21/k))
   ink(water,colours.shallow,Math.min(28,9/k))
   ink(water,colours.rim,Math.min(10,3/k))
   c.restore()

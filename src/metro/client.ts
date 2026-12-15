@@ -1,27 +1,18 @@
 import {clock} from '../core/route.js'
 import {button,icon,requireNode as get,write} from '../ui/art.js'
 import {tell} from '../ui/title.js'
-import {fnTime} from '../ui/pages.js'
 import type {MetroData} from './data.js'
 import {createEntrances,accessPoints} from './entrances/index.js'
 import {underground,type Underground} from './world.js'
 import {metroService} from './service.js'
 import type {Player} from '../main.js'
-import type {MetroStart,DirectionId,MetroRole} from './journey.js'
+import type {MetroStart} from './journey.js'
 
 type Point=ReturnType<typeof accessPoints>[number]
-const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
-const names={drive:'Drive',ride:'Ride',walk:'Explore'}
 const action=(a:string,label:string,key='')=>'<button data-do="'+a+'">'+label+(key?'<kbd>'+key+'</kbd>':'')+'</button>'
 const top=(title:string)=>'<header><div class="over">Helsinki Metro · M300</div>'+button('back','Back','close')+
   '<h2 tabindex="-1" id="heading">'+title+'</h2></header>'
-const select=(id:string,label:string,rows:readonly string[],index:number)=>
-  '<label class="choose"><span>'+label+'</span><div class="drop"><select id="'+id+'" aria-label="'+label+'">'+
-  rows.map((name,i)=>'<option value="'+i+'"'+(i===index?' selected':'')+'>'+safe(name)+'</option>').join('')+
-  '</select>'+icon('down')+'</div></label>'
 const safe=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const dirs=[0,1] as const
-
 export function connectMetro(app:Player){
   if(!app.stage.metro)throw Error('Missing metro pack')
   return new MetroClient(app,app.stage.metro)
@@ -33,13 +24,6 @@ export class MetroClient {
   readonly service
   world?:Underground
   private pickup?:Point
-  private day=0
-  private hour='12:00'
-  private origin=0
-  private direction:DirectionId=0
-  private choice:MetroRole='ride'
-  private planning=false
-  private previousMenu=false
   private refresh=0
   private buttons=''
   private readonly sign=get('enter-metro')
@@ -47,7 +31,7 @@ export class MetroClient {
   constructor(private readonly app:Player,readonly data:MetroData){
     this.service=metroService(data)
     this.points=accessPoints(data.stations)
-    app.pages.map.setMetro(data,this.points)
+    app.pages.installMetro(this,app.pages.map.setMetro(data,this.points))
     this.entrances=createEntrances(data.stations,app.settings.quality?'high':'light')
     app.stage.scene.add(this.entrances.group)
   }
@@ -65,7 +49,7 @@ export class MetroClient {
     sign.hidden=!entry||app.hidden
     this.pickup=entry
   }
-  private page(html:string){
+  private page(html:string,diagram?:Parameters<Player['pages']['metro']>[1]){
     const a=this.app
     a.input.clear()
     a.playing=false
@@ -73,74 +57,11 @@ export class MetroClient {
     a.hud.refresh()
     this.hud.hidden=this.sign.hidden=true
     this.world?.silence()
-    a.pages.metro(html)
+    a.pages.metro(html,diagram)
   }
-  plan(){
-    const a=this.app
-    this.previousMenu=a.game.mode==='menu'
-    if(!this.world&&a.game.mode!=='menu'){
-      a.save()
-      this.day=Math.floor(a.game.clock/86400)%7
-      this.hour=clock(a.game.clock)
-      const p=a.game.pose
-      const distances=this.points.map(e=>({e,d:Math.hypot(e.x-p.x,e.z-p.z)})).sort((u,v)=>u.d-v.d)
-      this.origin=this.data.stations.findIndex(s=>s.id===distances[0].e.station)
-    }
-    this.planning=true
-    get('menu').inert=true
-    this.planner()
-  }
-  private planner(focus?:string){
-    const stations=this.data.stations
-    const last=stations.length-1
-    if(this.origin===last)this.direction=1
-    if(this.origin===0)this.direction=0
-    const dir=this.direction,i=dir?last-this.origin:this.origin
-    const time=this.time(),route=this.service.routes[dir]
-    const slot=route.next(i,time)
-    const trip=slot.trip
-    const chooser=select('metro-from','Board at',stations.map(s=>s.fi),this.origin)
-    const day=select('metro-day','Day',days,this.day)
-    const hour=fnTime('metro-time',time,false)
-    const line=stations.map((s,k)=>'<button data-do="metro-stop" data-index="'+k+'" aria-pressed="'+(k===this.origin)+'"><i></i>'+
-      '<span>'+safe(s.fi)+'<small>'+safe(s.sv)+'</small></span></button>').join('')
-    const edge=route.stations[last]
-    const controls=dirs.map(d=>'<button data-do="metro-dir" data-index="'+d+'" aria-pressed="'+(d===dir)+'" '+
-      ((d===0?this.origin===last:this.origin===0)?'disabled':'')+'>'+safe(stations[d?0:last].fi)+'</button>').join('')
-    const roles=(['ride','drive','walk'] as const).map(mode=>'<button data-do="metro-mode" data-mode="'+mode+
-      '" aria-pressed="'+(this.choice===mode)+'">'+icon(mode)+names[mode]+'</button>').join('')
-    const next=days[Math.floor(slot.depart/86400)%7]
-    const train='<div class="metro-train"><strong>'+trip.line+'</strong><span>'+safe(trip.fi)+'<small>'+safe(trip.sv)+'</small></span><b>'+
-      (next===days[this.day]?'':next.slice(0,3)+' ')+clock(slot.depart)+'</b></div>'
-    const detail=this.choice==='walk'?'Start on the platform. Follow the signs to street level, or wait for the next train.':
-      'This section ends at '+safe(edge.fi)+'. The train shows its full destination.'
-    const name=this.choice==='walk'?'Explore the station':this.choice==='drive'?'Take the controls':'Board the train'
-    this.page(top('Metro')+'<div class="scroll metro-plan"><div class="metro-strip">'+roles+'</div><div class="metro-line">'+line+'</div>'+
-      chooser+'<div class="split">'+day+hour+'</div><div class="metro-towards">Travel towards</div><div class="metro-strip">'+controls+'</div>'+
-      train+'<p class="explain">'+detail+'</p></div><footer><button class="confirm" data-do="metro-go">'+name+icon('arrow')+'</button></footer>')
-    const input=get('metro-time',HTMLInputElement)
-    input.onchange=()=>{
-      if(!input.checkValidity()){
-        input.value=this.hour
-        tell('Use 24-hour time, such as 17:30.')
-        return
-      }
-      this.hour=input.value;this.planner('metro-time')
-    }
-    const start=get('metro-from',HTMLSelectElement)
-    start.onchange=()=>{this.origin=start.selectedIndex;this.planner('metro-from')}
-    const weekday=get('metro-day',HTMLSelectElement)
-    weekday.onchange=()=>{this.day=weekday.selectedIndex;this.planner('metro-day')}
-    if(focus)get(focus).focus({preventScroll:true})
-  }
-  private time(){
-    const [h,m]=this.hour.split(':').map(Number)
-    return this.day*86400+h*3600+m*60
-  }
-  private begin(start:MetroStart){
+  begin(start:MetroStart){
     const a=this.app
     if(!this.world)a.save()
-    this.planning=false
     this.rate=1
     const stage=a.stage
     a.input.clear()
@@ -170,10 +91,10 @@ export class MetroClient {
     a.stage.sound.menu()?.catch(()=>{})
     this.refresh=0
     this.sign.hidden=true
-    this.hud.innerHTML='<div class="metro-here"><strong id="metro-chip">M</strong><span><small id="metro-route"></small><b id="metro-station"></b></span></div>'+
-      '<div class="metro-tools"><time id="metro-clock"></time>'+button('camera','Change view (C)','lens')+
+    this.hud.innerHTML='<div class="metro-here"><strong class="line-no" id="metro-chip">M</strong><span class="next-stop"><small id="metro-route"></small><b id="metro-station" lang="fi"></b></span></div>'+
+      '<div class="metro-tools"><time id="metro-clock"></time><button id="metro-rate" data-do="rate"></button>'+button('camera','Change view (C)','lens')+
       button('map','Line diagram (M)','map')+button('pause','Pause (Esc)','pause')+'</div>'+
-      '<div class="metro-prompts"><div id="metro-hint"></div><div class="metro-actions" id="metro-actions"></div></div>'
+      '<div class="metro-prompts"><div id="metro-hint"></div><nav id="metro-actions" aria-label="Journey controls"></nav></div>'
     this.buttons=''
     a.hud.refresh()
     get('hud').hidden=true
@@ -183,34 +104,23 @@ export class MetroClient {
   pause(){
     const j=this.world?.journey
     if(!j)return
-    this.planning=false
-    const row=(id:string,label:string)=>action(id,label)
-    const buttons=row('back','Resume')+row('metro','Plan a metro trip')+row('settings','Settings')+
-      row('metro-help','Metro controls')+row('home','Return to main menu')
-    this.page(top('Paused')+'<div class="scroll"><nav class="options metro-options">'+buttons+'</nav></div>')
-    this.app.pages.page.querySelector('button[data-do="back"]:not(.tool)')?.setAttribute('autofocus','')
+    const row=(id:string,label:string,glyph:Parameters<typeof icon>[0])=>button(id,label,glyph,'text')
+    const buttons=row('back','Resume','play')+row('ride','Plan a ride','drive')+
+      row('map','Line diagram','map')+row('settings','Settings','settings')+
+      row('metro-help','Controls','key')+row('home','Return to main menu','alight')
+    this.page(top('Paused')+'<div class="scroll"><nav class="options">'+buttons+'</nav></div>')
+    this.app.pages.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
   }
   back(){
+    if(!this.world)return false
     const a=this.app
-    if(this.world){
-      if(this.planning||a.pages.type==='settings'||a.pages.page.querySelector('.metro-help'))this.pause()
-      else this.resume()
-      return true
-    }
-    if(!this.planning)return false
-    this.planning=false
-    a.pages.hide()
-    get('menu').inert=false
-    if(this.previousMenu){
-      a.game.paused=a.motionPaused
-      get('menu').querySelector<HTMLButtonElement>('[data-do="metro"]')?.focus()
-    }else a.open('pause')
+    if(a.pages.type!=='metro'||a.pages.page.querySelector('.metro-help'))this.pause()
+    else this.resume()
     return true
   }
-  private end(){
+  end(){
     this.world?.dispose()
     this.world=undefined
-    this.planning=false
     this.buttons=''
     this.hud.hidden=true
     this.hud.replaceChildren()
@@ -231,27 +141,6 @@ export class MetroClient {
   }
   action(name:string,b?:HTMLButtonElement){
     const a=this.app
-    if(name==='metro'){
-      this.plan()
-      return true
-    }
-    if(this.planning){
-      if(name==='metro-dir'){
-        this.direction=b?.dataset.index==='1'?1:0
-        this.planner()
-      }else if(name==='metro-stop'){
-        this.origin=Number(b?.dataset.index)
-        this.planner()
-      }else if(name==='metro-mode'){
-        const mode=b?.dataset.mode
-        if(mode==='drive'||mode==='walk'||mode==='ride')this.choice=mode
-        this.planner()
-      }else if(name==='metro-go'){
-        const d=this.direction
-        this.begin({time:this.time(),mode:this.choice,direction:d,index:d?this.data.stations.length-this.origin-1:this.origin})
-      }else if(name==='back'||name==='escape')this.back()
-      return true
-    }
     if(!this.world){
       if(name!=='transfer'&&name!=='enter-metro')return false
       const e=this.pickup
@@ -270,6 +159,19 @@ export class MetroClient {
       if(name==='home'){
         this.end()
         void a.start({mode:'menu'})
+      }else if(name==='metro-exit'&&a.pages.page.querySelector('.metro-exits')){
+        this.resume()
+        this.exit(b?.dataset.exit)
+      }else if(a.pages.type==='drive'||a.pages.type==='ride'||a.pages.type==='walk')return false
+      else if(name==='ride'){
+        const active=j.train?.run.trip.line
+        const line=a.pages.finder.directions.find(d=>d.metro?.id===j.direction&&(!active||active===d.line))?.metro
+        if(line)a.pages.planMetro(line,j.index(),j.clock)
+      }else if(name==='map')this.diagram()
+      else if(name==='metro-stop'&&b){
+        const index=Number(b.dataset.index)
+        const stop=j.route.stops[index]
+        if(stop)this.locate({...j.route.pose(stop.s),index},true)
       }else if(name==='settings')a.pages.show('settings')
       else if(name==='metro-help')this.help()
       else if(a.pages.type==='settings')return false
@@ -290,7 +192,8 @@ export class MetroClient {
       else if(j.walking&&j.exitDistance()<=3)this.exit(j.nearestExit()?.id)
       else if(!j.walking&&j.alight())this.role()
       else tell(j.walking?'Move closer to an open door or exit.':'Wait for the doors to open.')
-    }else if(name==='metro-exit')this.exit(b?.dataset.exit)
+    }else if(name==='exits')this.exits()
+    else if(name==='metro-exit')this.exit(b?.dataset.exit)
     else if(name==='doors'){
       if(!j.toggleDoors())tell('Stop at a platform to operate the doors.')
     }else if(name==='take'){
@@ -299,11 +202,26 @@ export class MetroClient {
     }else if(name==='hud'){
       a.hidden=!a.hidden;a.input.draw()
     }else if(name==='map')this.diagram()
-    else if(name==='rate')this.rate=this.rate===1?2:this.rate===2?4:1
+    else if(name==='rate'&&!j.walking)this.rate=this.rate===1?2:this.rate===2?4:1
     this.update()
     return true
   }
   private rate=1
+  private exits(){
+    const j=this.world!.journey,e=j.nearestExit()
+    if(!j.walking||!e||j.exitDistance()>3)return
+    const choices=this.points.filter(p=>p.station===j.station.id&&j.station.entrances.some(entry=>
+      p.entrance===entry.id&&Math.hypot(entry.landing[0]-e.landing[0],entry.landing[2]-e.landing[2])<.1))
+    const links=this.app.pages.map.entrances()
+    const buttons=choices.map(p=>{
+      const twin=choices.find(q=>q!==p&&q.label===p.label)
+      const side=twin?(p.z<twin.z?' north':' south'):''
+      const street=links.find(m=>m.entrance===p.entrance)?.street??''
+      return '<button data-do="metro-exit" data-exit="'+p.entrance+'">'+icon('walk')+
+        '<span>Exit '+safe(p.label)+side+'<small>'+safe(street)+'</small></span></button>'
+    }).join('')
+    this.page(top('Street exits')+'<div class="scroll"><nav class="options metro-exits">'+buttons+'</nav></div>')
+  }
   private exit(id?:string){
     const j=this.world!.journey
     const e=this.points.find(e=>e.entrance===id&&e.station===j.station.id)
@@ -323,11 +241,44 @@ export class MetroClient {
     }
     this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. At an open door or exit, press E. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C to change views. Press Q at an open door to take the controls. Space opens or closes the doors. Hold W for power, S for brake, F for an emergency stop. Automatic braking protects the end of each run.</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
   }
+  locate(p:{x:number;z:number;index?:number},focus=false){
+    const j=this.world?.journey
+    if(!j)return
+    const {pages}=this.app
+    const index=p.index??j.route.stops.reduce((best,s,i)=>{
+      const distance=(s:number)=>{
+        const q=j.route.pose(s)
+        return Math.hypot(p.x-q.x,p.z-q.z)
+      }
+      return distance(s.s)<distance(j.route.stops[best].s)?i:best
+    },0)
+    const stop=j.route.stops[index]
+    const row=pages.page.querySelector<HTMLElement>('.metro-schedule [data-index="'+index+'"]')
+    if(!row||!stop)return
+    pages.page.querySelector('.metro-schedule [aria-pressed=true]')?.setAttribute('aria-pressed','false')
+    row.setAttribute('aria-pressed','true')
+    row.scrollIntoView({block:'nearest'})
+    const {x,z}=j.route.pose(stop.s)
+    pages.map.show({frame:'keep',selection:{x,z,index}})
+    if(focus)pages.map.focus(x,z,850)
+  }
   private diagram(){
-    const j=this.world!.journey
-    const stops=j.route.stations.map((s,i)=>'<p class="'+(s===j.station?'metro-current':'')+'"><strong>'+safe(s.fi)+'</strong><br>'+safe(s.sv)+
-      (j.train?' · '+clock(j.clock+j.seconds(j.train,i)):'')+'</p>').join('')
-    this.page(top('Metro line')+'<div class="scroll metro-schedule">'+stops+'</div><footer>'+action('back','Resume')+'</footer>')
+    const j=this.world!.journey,f=j.train
+    const line=f?.run.trip.line??j.next()?.trip.line??'M1'
+    const key=line+'-'+j.direction
+    const {x,z,bearing}=j.person
+    const player=f?j.route.pose(f.s):{x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)}
+    const current=f?.stop??f?.next??j.index()
+    const stops=j.route.stations.map((station,i)=>{
+      const time=f?'<time>'+clock(j.clock+j.seconds(f,i))+'</time>':''
+      const state=i===current?' aria-current="step"':''
+      return '<button data-do="metro-stop" data-index="'+i+'" aria-pressed="false"'+state+'><span><strong lang="fi">'+safe(station.fi)+
+        '</strong><small lang="sv">'+safe(station.sv)+'</small></span>'+time+'</button>'
+    }).join('')
+    const to=j.route.stations.at(-1)!
+    this.page(top(line+' → '+safe(to.fi))+'<div class="scroll metro-schedule">'+stops+
+      '</div><footer><button class="confirm" data-do="back">Resume'+icon('play')+'</button></footer>',{key,player})
+    this.app.pages.page.querySelector('[aria-current=step]')?.scrollIntoView({block:'nearest'})
   }
   private update(){
     if(!this.world||!this.app.playing)return
@@ -342,29 +293,32 @@ export class MetroClient {
     const speed=f?Math.round(f.speed*3.6):0
     const to=f?.run.trip.fi
     this.hud.hidden=a.hidden
+    this.hud.dataset.mode=j.mode
+    this.hud.classList.toggle('touch',touch)
+    this.hud.classList.toggle('contrast',a.settings.contrast)
+    this.hud.querySelector<HTMLButtonElement>('[data-do=camera]')!.hidden=j.walking
     a.input.draw()
     document.body.dataset.mode=j.mode
     write('metro-chip',line)
     write('metro-station',station.fi)
     write('metro-route',!f?station.sv:here===undefined?'Next · '+distance+' m':(to??'')+' · '+clock(j.clock+j.seconds(f,stop)))
     write('metro-clock',clock(j.clock))
+    const rate=get('metro-rate')
+    rate.hidden=j.walking
+    if(!j.walking){
+      write('metro-rate',this.rate+'×')
+      rate.title='Playback speed · '+this.rate+'× (X)'
+      rate.setAttribute('aria-label',rate.title)
+      rate.classList.toggle('fast',this.rate>1)
+    }
     let hint='',buttons=''
     if(!f){
       const dir=j.nearerTrack(),next=j.next(dir)??j.next(dir?0:1)
       if(j.canBoard())buttons=btn('transfer','Board train','E')
-      else if(j.exitDistance()<=3){
-        const near=j.nearestExit()
-        const entries=j.station.entrances.filter(e=>near&&Math.hypot(e.landing[0]-near.landing[0],e.landing[2]-near.landing[2])<.1)
-        const exits=entries.map(e=>{
-          const label=entries.some(q=>q!==e&&q.label===e.label)
-            ?e.label+(e.z===Math.min(...entries.map(q=>q.z))?' north':' south'):e.label
-          return '<button data-do="metro-exit" data-exit="'+e.id+'">Exit '+safe(label)+(e===near&&!touch?'<kbd>E</kbd>':'')+'</button>'
-        }).join('')
-        buttons='<div class="metro-exits" role="group" aria-label="Street exits">'+exits+'</div>'
-      }
+      else if(j.exitDistance()<=3)buttons=btn('exits','Street exits','')
       if(next){
-        buttons+=btn('wait',station.platforms&&!j.next(dir)?'Change platforms':'Wait for train','T')
-        if(station.platforms&&j.next(dir)&&j.next(dir?0:1))buttons+=btn('reverse','Other platform','R')
+        if(!j.canBoard())buttons+=btn('wait',station.platforms&&!j.next(dir)?'Change platforms':'Wait for train','T')
+        if(station.platforms&&j.next(dir)&&j.next(dir?0:1)&&j.exitDistance()>3)buttons+=btn('reverse','Other platform','R')
         hint=next.trip.line+' · '+next.trip.fi+' · '+clock(next.depart)
       }
     }else{
@@ -372,14 +326,13 @@ export class MetroClient {
         const limit=Math.round(j.route.limit(f.s)*3.6)
         const wait=Math.ceil(j.seconds(f,stop))
         const guidance=here===undefined?'Limit '+limit+' km/h':f.doors>0?'Doors open':here===j.route.stops.length-1?'End of section':wait>0?'Depart in '+wait+' s':'Ready'
-        hint=speed+' km/h · '+guidance
+        hint=this.world.view==='cab'?(here===undefined?'':guidance):speed+' km/h · '+guidance
         if(here!==undefined)buttons+=btn('doors',f.doors>.5?'Close doors':'Open doors','Space')
       }else{
         if(available&&stop<j.route.stops.length-1)buttons+=btn('take','Drive','Q')
         hint=to??''
       }
       if(available)buttons+=btn('transfer','Step off','E')
-      buttons+=btn('rate',this.rate+'×','X')
     }
     write('metro-hint',hint)
     if(this.buttons!==buttons){

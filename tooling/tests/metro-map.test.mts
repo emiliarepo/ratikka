@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {metroLayer} from '../web/kartta/index.js'
+import {metroLayer,passengerPath} from '../web/kartta/index.js'
 import {readMetro,type MetroData} from '../web/metro/data.js'
 import {accessPoints} from '../web/metro/entrances/index.js'
 
@@ -24,11 +24,27 @@ test('entrance identity survives repeated letters, omitted tiles and future stat
   assert.ok(!('key' in entrances[1]))
 })
 
+test('the route stops exactly at the boarding positions between track samples',()=>{
+  const points:[number,number,number,number][]=[[0,-40,1,0],[40,0,1,0],[60,0,1,20],[80,20,1,20]]
+  const stops=[25,49,61.25].map(s=>({s,station:'stop',side:'left' as const,code:'xx',stopId:'x'}))
+  assert.deepEqual(passengerPath({points,stops,trips:[],id:0,limits:[]}),{
+    path:[[-15,0],[0,0],[0,20],[1.25,20]],locations:[[-15,0],[0,9],[1.25,20]]
+  })
+})
+
 const path=process.env.METRO_FILE??'web/city/metro.rc'
 test('surface pins use the exact packed street approaches and bearings',{skip:!existsSync(path)},()=>{
   const data=readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()))
   const points=accessPoints(data.stations)
-  const {entrances}=metroLayer(data,points,()=>true)
+  const {entrances,services}=metroLayer(data,points,()=>true)
+  assert.deepEqual(services.map(s=>s.key).sort(),['M1-0','M1-1','M2-0','M2-1'])
+  for(const {path,stops} of services){
+    assert.equal(stops.length,data.stations.length)
+    for(const i of [0,-1]){
+      const {x,z}=stops.at(i)!
+      assert.deepEqual(path.at(i),[x,z])
+    }
+  }
   assert.equal(entrances.length,points.length)
   assert.equal(new Set(entrances.map(e=>e.name)).size,points.length)
   assert.ok(entrances.every(e=>e.street.length>0),'identify the surroundings of every packed exit')
