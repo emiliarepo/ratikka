@@ -40,19 +40,19 @@ const platform=paint()
 
 function platformMesh(d:TrackPlatform){
   const m=new Batch(),n=d.points.length-1,L=d.end-d.start
-  const ramp=platformRamp(L)
+  const ramp=platformRamp(L,d.flatLength)
   for(let i=0;i<n;++i){
     const a=d.points[i],b=d.points[i+1],lo=i*L/n,hi=(i+1)*L/n
     // Split a slab at the ramp crest so interpolation cannot lower the sill.
     const knee=i<n/2?ramp:L-ramp
-    if(L<34&&lo<knee&&knee<hi){
+    if((L<34||d.flatLength!==undefined)&&lo<knee&&knee<hi){
       const mid=pathPoint(a,b,(knee-lo)/(hi-lo))
       slab(a,mid,lo,knee,i,true)
       slab(mid,b,knee,hi,i,false)
     }else slab(a,b,lo,hi,i,true)
   }
   function slab(a:Sample,b:Sample,lo:number,hi:number,i:number,joint:boolean){
-    const ya=platformHeight(lo,L),yb=platformHeight(hi,L)
+    const ya=platformHeight(lo,L,d.flatLength),yb=platformHeight(hi,L,d.flatLength)
     const p=(pt:Sample,r:number,dy:number)=>offset(pt,(1.35+r)*d.side,dy)
     const band=(l:number,r:number,y0:number,y1:number,c:Ink)=>m.quad(p(a,l,ya+y0),p(a,r,ya+y1),p(b,r,yb+y1),p(b,l,yb+y0),c)
     const side=(r:number,c:Ink)=>m.quad(p(a,r,ya),p(b,r,yb),p(b,r,-.22),p(a,r,-.22),c)
