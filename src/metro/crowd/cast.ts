@@ -1,0 +1,152 @@
+import { M300_DOORS } from '../m300/index.js';
+import type { Station, Obstacle } from '../stations/index.js';
+import { stationFrame } from '../stations/frame.js';
+
+export interface CrowdFrame {
+  clock: number;
+  eye: { x: number; y: number; z: number };
+  inside: boolean;
+  stops: readonly { station: string; direction: 0 | 1; seconds: number; doors: number }[];
+  audio?: { context: AudioContext; bus: AudioNode };
+}
+
+const durations = {
+  reunion: 4,
+  directions: 6,
+  selfie: 5,
+  map: 12,
+  coffee: 3,
+  farewell: 4,
+  watch: 3,
+  stretch: 5,
+  guitar: 20,
+  accordion: 20,
+};
+type Act = keyof typeof durations;
+const encounters = Object.keys(durations) as Act[];
+type Role =
+  | { kind: 'wait'; turn: number }
+  | { kind: 'walk'; run: number }
+  | { kind: 'scene'; act: Act; guest: boolean };
+export interface Person {
+  x: number;
+  inset: number;
+  role: Role;
+  style: number;
+  phase: number;
+  scale: number;
+}
+export const ramp = (x: number) => {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
+};
+
+export function cast(station: Station, obstacles: readonly Obstacle[], high: boolean, seed: number) {
+  const frame = stationFrame(station);
+  const { world, length, half } = frame;
+  const point = (x: number, inset: number, side: number) => world([x, 0, side * (half(x) - inset)]);
+  const blocked = obstacles.filter((o) => o.stationId === station.id);
+  for (const {
+    landing: [x, , z],
+  } of station.entrances)
+    blocked.push({ stationId: station.id, x, z, radius: 2 });
+  for (const c of station.id) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  return ([0, 1] as const).map((direction) => {
+    const side = direction === 0 ? 1 : -1;
+    const people: Person[] = [];
+    function add(x: number, inset: number, role: Role, phase: number, include = true) {
+      const run =
+        role.kind === 'walk' ? role.run : role.kind === 'scene' && role.guest && role.act === 'reunion' ? 3 : 0;
+      const end = x + run;
+      if (x < 2 || end > length - 2) return;
+      for (let u = x; u <= end + 0.001; u += 0.5) {
+        const [a, , b] = point(u, inset, side);
+        if (blocked.some((o) => Math.hypot(a - o.x, b - o.z) < o.radius + 0.83)) return;
+      }
+      const scale = 0.91 + random() * 0.17,
+        style = Math.floor(random() * 65536);
+      if (include) people.push({ x, inset, role, phase, scale, style });
+    }
+    const scene = random();
+    if (scene < 0.76) {
+      const act = encounters[Math.floor(random() * encounters.length)],
+        phase = random() * 90;
+      add(length / 2 - 0.65, 5.52, { kind: 'scene', act, guest: false }, phase);
+      if (act !== 'watch' && act !== 'stretch') {
+        add(length / 2 + 0.65, 5.52, { kind: 'scene', act, guest: true }, phase);
+        if (people.length !== 2) people.length = 0;
+      }
+    }
+    for (const door of M300_DOORS) {
+      const skip = random(),
+        n = 1 + Math.floor(random() * 3),
+        sign = random() < 0.5 ? 1 : -1;
+      for (let j = 0; j < n; j++) {
+        const inset = 2.42 + random() * 0.28;
+        const turn = j === 0 && n > 1 ? 0.83 * sign : j === 1 ? -0.76 * sign : random() - 0.5;
+        const x = length / 2 + door + sign * (1.12 + j * 1.04);
+        if (skip < 0.72) add(x, inset, { kind: 'wait', turn }, random() * 90, high || j < 2);
+      }
+    }
+    const count = 4;
+    for (let i = 0; i < count; i++) {
+      const span = (length - 10) / count;
+      add(5 + span * i, 4, { kind: 'walk', run: Math.floor(span - 2) }, random() * 90, high || i !== 3);
+    }
+    const [a, , b] = point(0, 0, side),
+      [c, , d] = point(length, 0, side);
+    return {
+      station: station.id,
+      centre: frame.centre,
+      length,
+      people,
+      direction,
+      side,
+      heading: Math.atan2(c - a, d - b),
+      at: (x: number, inset: number) => point(x, inset, side),
+    };
+  });
+}
+
+export function pose(p: Person, clock: number, side: number, attention: number) {
+  const { role, phase } = p;
+  const t = clock + phase;
+  let x = p.x,
+    turn = 0,
+    step = 0,
+    walking = 0,
+    gesture = 0;
+  if (role.kind === 'wait') {
+    turn = -side * (Math.PI / 2 - side * role.turn * (1 - attention) + attention * 0.28 * side);
+  } else if (role.kind === 'walk') {
+    const travel = role.run / (1.13 + (phase % 0.31)),
+      leg = travel + 5;
+    const u = t % (2 * leg),
+      back = u >= leg,
+      v = u % leg;
+    const distance = role.run * Math.min(1, v / travel);
+    x += back ? role.run - distance : distance;
+    turn = Math.PI * (back ? 1 - ramp((v - travel - 2) / 1.3) : ramp((v - travel - 2) / 1.3));
+    walking = ramp(v * 3) * ramp((travel - v) * 3);
+    step = (distance * 4.85) / p.scale;
+  } else {
+    const u = t % 90;
+    gesture = ramp((u - 5) / 0.85) * ramp((5 + durations[role.act] - u) / 0.85);
+    turn = role.guest ? Math.PI : 0;
+    if (role.act === 'reunion' && role.guest) {
+      const distance = 3 * (1 - ramp((u - 2) / 4) + ramp((u - 26) / 4));
+      x += distance;
+      walking = Math.sin((Math.PI * distance) / 3);
+      turn = Math.PI * (1 - ramp(u - 25) + ramp((u - 32) / 2));
+      step = ((u < 25 ? -distance : distance) * 4.85) / p.scale;
+    }
+    if (!role.guest && (role.act === 'accordion' || role.act === 'guitar')) turn = -side * 0.98;
+    if (role.act === 'selfie') turn -= side * (role.guest ? -1 : 1) * gesture * 1.48;
+    if (role.act === 'watch' || role.act === 'stretch') turn = -side * 1.2;
+  }
+  return { x, turn, step, walking, gesture };
+}
