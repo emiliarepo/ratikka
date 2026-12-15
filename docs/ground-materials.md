@@ -42,4 +42,4 @@ A separate run measured the warmed renderer with the new daylight and trees in b
 | Sea | 5.77 → 5.72 | 8.15 → 9.32 |
 | Tripla | 7.69 → 7.49 | 11.63 → 11.75 |
 
-All five comparisons retained the same draw and triangle counts. The 95th percentile frame interval was 16.8 ms or lower. Every GPU p95 rose, most in the forest. The build machine was also compiling tiles. These samples describe static cameras on this machine. They do not establish the cost during a loading spike or on a phone. Use the existing Light preset or Standard to keep this treatment off.
+All five comparisons retained the same draw and triangle counts. The 95th percentile frame interval was 16.8 ms or lower. Every GPU p95 rose, most in the forest. The build machine was also compiling tiles. These samples describe static cameras on this machine. They do not establish the cost during a loading spike or on a phone. Use the existing Light preset or Balanced to keep this treatment off.
