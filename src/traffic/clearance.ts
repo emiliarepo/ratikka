@@ -3,7 +3,7 @@ interface Point { x:number, y:number, z:number }
 interface Axis extends Point { tx:number, tz:number }
 interface Box extends Axis { h:number, w:number }
 interface Actor { p:Box, prev:Box, crossing?:boolean, lease?:number }
-interface Train { claim?:number, key:string, s:number, speed?:number, flip?:boolean }
+interface Train { claim?:number, key:string, s:number, speed?:number, flip?:boolean, parked?:boolean }
 interface Path { pose(s:number):Axis }
 type Contact = (a:Box,b:Box,margin?:number)=>boolean
 type Sections<R extends Path> = (route:R,s:number,lengths:readonly number[],flip?:boolean)=>Array<Point & { yaw:number }>
@@ -171,6 +171,11 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
   function protect(t:Train){
     const v=t.speed??0,dir=t.claim??(v<0?-1:1)
     const start=Math.round(t.s/pitch)
+    if(t.parked&&!v){
+      const body=boxes(t,start)
+      const contactAtRest=(p:Box)=>body.some(b=>contact(p,b,.13))
+      return ()=>contactAtRest
+    }
     const horizon=Math.abs(v)*4.8+ahead
     // Speed alone loses the crossing as soon as the tram stops for
     // a road user. Hold the full approach for an actual request to

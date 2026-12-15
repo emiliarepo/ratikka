@@ -584,6 +584,28 @@ for(const tight of [true,false])test('a close follower leaves the '+(tight?'tigh
   ],12)
 })
 
+for(const hz of [15,60])for(const kind of ['parallel','crossing'])
+  test('a parked tram reserves its body only for a '+kind+' road at '+hz+' Hz',()=>{
+    const parallel=kind==='parallel'
+    for(const clear of [false,true]){
+      const z=clear?2.46:2.41,x=clear?123:118
+      const p:Point[]=parallel?[[230,0,2.72],[226,0,z],[115,0,z]]:[[x,0,-36],[x,0,44]]
+      const road:Edge={p,v:5,w:1,next:[[0,[p[p.length-1],[100,0,70],[230,0,70],p[0]]]]}
+      const sim=createTraffic({version:1,modes:{car:[road]}},ground,routes,
+        [{id:1318,kind:'car',edge:0,s:0,speed:2.66}])
+      const parked={key,s:parallel?200:100,uid:'own',parked:true,doors:1,speed:0}
+      let passed=false
+      for(let i=0;i<16*hz;i++){
+        const [row]=sim.update({dt:1/hz,focus,limit:Infinity,trams:[parked]})
+        assert.ok(row)
+        const box={...row,tx:-Math.sin(row.yaw),tz:-Math.cos(row.yaw),h:2.4,w:.97}
+        assert.ok(!overlaps(box,{...route.pose(parked.s),h:17,w:1.35},.13),'physical clearance')
+        if(parallel?row.x<180:row.z>5){passed=true;break}
+      }
+      assert.equal(passed,clear)
+    }
+  })
+
 test('the parallel lane at Metsolantie drains while the inbound tram serves its stop',()=>{
   // The lane narrows to 21 cm of lateral clearance. It never turns into
   // the approaching track, even though it brushes the 25 cm turn margin.

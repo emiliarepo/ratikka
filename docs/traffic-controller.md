@@ -191,3 +191,13 @@ decisions produced 6,439 observations per baseline run and 6,447
 per planner run. The planner visited at most 6,845 cells in one tick
 here. The peak on Saturday 9 was much higher. This short comparison
 does not estimate the cost of the busiest intersections.
+
+### Parked vehicles
+
+An unattended cab has no departure request or startup sweep. The parked
+vehicle reserves its articulated body at rest with the same 13 cm
+clearance during planning and motion. At both 15 and 60 Hz a car with
+a 14 cm parallel gap can now pass, and a crossing just beyond the nose
+also clears. Narrower controls still stop. A single road user delayed by
+a static object can have no dependency cycle at all. The cycle monitor
+alone cannot verify this behaviour.
