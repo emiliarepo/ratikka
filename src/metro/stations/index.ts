@@ -1,10 +1,13 @@
 import {Group} from 'three'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
+import {islandCeiling,type Island} from './islands.js'
 import {finishes,signs} from './finishes.js'
 
 export type {Station,Obstacle} from './frame.js'
 
-const halls:Record<string,{vault:number;tile:number;lining:number;seat:number;ceiling:number}>={
+const halls:Record<string,{vault:number;tile:number;lining:number;seat:number;ceiling:number;island?:Island}>={
+  '1000118':{vault:0xe4eaff,tile:0xf6f5f2,lining:0xbfc4ce,seat:0x424148,ceiling:0x272832,island:'ice'},
+  '1000119':{vault:0xb6d5e4,tile:0xf4f6f7,lining:0xa6bac4,seat:0x384651,ceiling:0x222530,island:'sea'},
   '1000106':{vault:0x57534f,tile:0xe9e6db,lining:0xffbd19,seat:0xb46138,ceiling:0x37383c},
   '1000101':{vault:0xbdb9af,tile:0xf2e5d3,lining:0xe6e5df,seat:0x37678c,ceiling:0xbeb9ad},
   '1000105':{vault:0x96939a,tile:0xd9d8d2,lining:0x8881a9,seat:0xd09451,ceiling:0xd5cdbf},
@@ -19,8 +22,9 @@ const steel=0x9ca3a6,black=0x282d33,red=0xc93320,white=0xfff7e6
 function build(station:Station,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[]){
   const group=new Group()
   group.name=station.fi
-  const {world,half,length,local,centre}=stationFrame(station)
-  const hall=halls[station.id]
+  const frame=stationFrame(station)
+  const {world,half,length,local,centre}=frame
+  const hall=halls[station.id],island=hall.island
   const grid=station.id==='1000103',blue=station.id==='1000104'
   const harbour=station.id==='1000101',narrow=station.id==='1000105'
   const kurvi=station.id==='1000106'
@@ -46,13 +50,14 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     solid.quad(a,b,c,d,white,[1.9,1.9,1.9,1.9])
   }
 
+  if(island)islandCeiling(island,frame,solid,rock,high)
   for(const s of sides){
     const edge=(x:number,y:number,inset:number):Point=>[x,y,s*(half(x)-inset)]
     // A single barrel spans the narrow island. Its spring line meets both bore portals.
     const arc=(x:number,t:number):Point=>narrow
       ?[x,4.18+1.66*Math.sin(t/2),s*(half(x)+4.7)*Math.cos(t/2)]
       :edge(x,4.18+3.1*Math.sin(t),1.25-5.95*Math.cos(t))
-    const segments=high?24:14
+    const segments=island?0:high?24:14
     for(let i=0;i<segments;i++){
       const t=i*Math.PI/segments,next=(i+1)*Math.PI/segments
       const light=(v:number)=>.37+.88*Math.sin(v)**2+.29*Math.cos(v)
@@ -74,12 +79,12 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     wall(-4.63,-.52,.11,0xc59339)
     wall(0,-1.5,1.5,0x777579)
     wall(-.003,-.2,.19,0xb7b4ab)
-    if(!narrow)wall(7.18,3.61,.62,black)
-    rock.quad(edge(0,3.03,-4.68),edge(length,3.03,-4.68),edge(length,4.18,-4.68),edge(0,4.18,-4.68),hall.vault,[.66,.66,.68,.68],length/5,.22,-.22)
+    if(!narrow&&!island)wall(7.18,3.61,.62,black)
+    if(!island)rock.quad(edge(0,3.03,-4.68),edge(length,3.03,-4.68),edge(length,4.18,-4.68),edge(0,4.18,-4.68),hall.vault,[.66,.66,.68,.68],length/5,.22,-.22)
     for(let i=0;i<Math.round(length/period);i++){
       const x=i*period,end=x+period,m=x+period/2
       const p=(u:number,y:number,z:number)=>edge(u,y,z)
-      const color=narrow?0x605775:harbour?0x46647d:blue?0x394252:0x72685b
+      const color=island?0x353b41:narrow?0x605775:harbour?0x46647d:blue?0x394252:0x72685b
       solid.quad(p(x+.06,.52,-4.65),p(end-.06,.52,-4.65),p(end-.06,1.94,-4.65),p(x+.06,1.94,-4.65),color,[.49,.49,.95,.95])
       if(i%5===0||i%5===2){
         const row=i%5===0?diagram:poster
@@ -97,7 +102,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
           lamp([x+.06,3.49,dz-.32],[end-.06,3.49,dz-.32],[end-.06,3.49,dz+.32],[x+.06,3.49,dz+.32])
         }
       }
-      for(const inset of narrow?[]:[1.5,5.75]){
+      for(const inset of narrow||island?[]:[1.5,5.75]){
         const z=s*(half(m)-inset)
         box(m,3.65,z,period+.01,.16,.48,steel)
         lamp(p(x+.09,3.636,inset-.19),p(end-.09,3.636,inset-.19),p(end-.09,3.636,inset+.19),p(x+.09,3.636,inset+.19))
@@ -117,11 +122,11 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
         for(const d of sides)box(m,3.3,z+d*1.25,.04,narrow?2.54:.55,.04,steel)
         for(const k of sides){
           const exit=landings.findIndex(([u])=>k*(u-m)>0)
-          if(exit<0)continue
+          if(exit<0&&!island)continue
           sign([m-k*.08,2.8,z-1.51*k],[m-k*.08,2.8,z+1.51*k],.47,shared?combined:exit+1)
         }
       }
-      if(narrow)continue
+      if(narrow||island)continue
       const span=grid?12:kurvi?5:high?4:2
       for(let j=0;j<span;j++){
         const a=x+j*period/span,b=a+period/span-(grid?.058:.022)
@@ -141,6 +146,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
 
     // Distance from the platform edge, then the light received from each fluorescent row.
     const bands=[[0,.52],[.42,.72],[.67,.81],[.98,.93],[1.32,1],[1.53,1.32],[1.78,1],[2.5,.83],[4,.59],[5.75,1.02],[7.2,.63],[8.45,.4],[9.6,.59]]
+    if(island)bands.splice(8,5,[3.64,.86],[4,.97],[5.75,.91],[7.2,.69])
     if(narrow)bands.splice(9)
     const count=Math.round(length/period)*2
     for(let i=0;i<count;i++){
@@ -151,7 +157,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
         const [p,q]=strip(x,end,s,u,0)
         const [d,c]:Point[]=j===bands.length-1?[[x,0,0],[end,0,0]]:strip(x,end,s,v,0)
         const batch=j===2?dots:tiles
-        const tint=j===1?0x53545b:j===2?0xffffff:hall.tile
+        const tint=j===1?0x53545b:j===2?0xffffff:island&&(j===8||j===3&&i%2===0)?0x767980:hall.tile
         batch.quad(p,q,c,d,tint,[l*a,r*a,r*b,l*b],(end-x)/(j===2?.62:3.2),(v-u)/(j===2?.31:3.2),u/3.2)
       }
     }
@@ -187,7 +193,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
       solid.quad(rib(0,i),rib(length,i),rib(length,i+.76),rib(0,i+.76),hall.ceiling)
     }
   }
-  for(let i=0;!narrow&&i<bays;i++){
+  for(let i=0;!narrow&&!island&&i<bays;i++){
     const a=length*i/bays,b=length*(i+1)/bays,m=(a+b)/2
     const u=half(a)-7,v=half(b)-7
     if(kurvi){
@@ -246,6 +252,23 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     }
   }
 
+  if(island){
+    for(const x of [16,32,64,80]){
+      for(let j=-2;j<=2;j++)block(x+j*.76,0,.92)
+      box(x,0,0,3.62,2.7,1.34,0x41454b)
+      box(x,2.7,0,3.72,.1,1.42,steel)
+      for(const s of sides){
+        bench(x,s*1.05,s)
+        box(x,1,s*.68,3.5,1.6,.04,hall.lining)
+        sign([x-s*1.68,1.07,s*.71],[x+s*1.68,1.07,s*.71],.92,diagram)
+        sign([x-s*1.68,2.03,s*.71],[x+s*1.68,2.03,s*.71],.52,0)
+        box(x,2.59,s*.74,3.55,.055,.15,white)
+        for(let j=0;j<(high?28:14);j++){
+          box(x+s*1.82,.15+j*(high?.09:.18),0,.05,.058,1.28,steel)
+        }
+      }
+    }
+  }
   if(narrow){
     for(let x=16;x<length-9;x+=12){
       if(landings.some(([u])=>Math.abs(u-x)<12))continue
@@ -331,7 +354,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
       solid.quad(a,b,c,d,0x64666a)
     }
   }
-  if(!harbour&&!narrow&&!kurvi)for(const s of sides){
+  if(!island&&!harbour&&!narrow&&!kurvi)for(const s of sides){
     for(let x=14;x<length-9;x+=12){
       const z=s*(half(x)-8.45)
       if(landings.some(([u,,v])=>Math.abs(u-x)<13&&Math.abs(v-z)<6))continue
@@ -437,6 +460,15 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
         stairBox(front,3.55+j*.2,z,.17,.19,4.76,j%4===0?0x173b6d:hall.lining)
       }
     }
+    if(island){
+      stairBox(front,3.59,z,.19,1.79,4.77,hall.lining)
+      for(let j=-12;j<=12;j++)stairBox(front,3.59,z+j*.19,.22,1.79,.042,steel)
+      stairBox(front,5.38,z,.28,.08,4.85,white)
+      stairBox(front,5.46,z,.18,.34,4.77,black)
+      for(let j=0;j<7;j++){
+        stairBox(front+s*(run-.09),1.04+j*.24,z,.045,.045,3.84,0x535b62)
+      }
+    }
     stairBox(front,2.74,z,.22,.85,4.8,black)
     const face=front-s*.12
     if(shared&&landings.length>2){
@@ -453,7 +485,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
 
 export function createStations(stations:readonly Station[],quality:Quality){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
-  const rooms=stations.filter(s=>!s.platforms&&s.id!=='1000108').map(station=>build(station,stations,quality,maps,obstacles))
+  const rooms=stations.filter(s=>!s.platforms&&halls[s.id]).map(station=>build(station,stations,quality,maps,obstacles))
   for(const room of rooms)group.add(room.group)
   return {group,obstacles,
     update({x,y,z}:{x:number;y:number;z:number}){

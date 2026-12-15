@@ -1,17 +1,21 @@
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
-import {Batch,type Station} from '../stations/frame.js'
+import {Batch,type Point,type Station} from '../stations/frame.js'
 
+type Front='sotkatie'|'gylden'|'lauttis'
 interface Approach {
   dx:number
   dz:number
   dy:number
   bearing:number
-  wall?:{normal:number;distance:number;bottom:number;along:number;posts?:{offset:number;base:number}}
+  wall?:{normal:number;distance:number;bottom:number;along:number;front?:Front;posts?:{offset:number;base:number}}
 }
 
 // Street offsets from the packed entrance node. Wall normals use the same
 // clockwise-from-north convention as the player, even on parallel walks.
 const approaches:Record<string,Approach>={
+  n4107592801:{dx:-1,dz:1,dy:0,bearing:2.27,wall:{normal:-2.8207,distance:2.19,bottom:2.62,along:-.66,front:'sotkatie'}},
+  n4169114696:{dx:0,dz:0,dy:0,bearing:.36,wall:{normal:1.7714,distance:1.33,bottom:2.6,along:-2.35,front:'gylden'}},
+  n4709018766:{dx:-.25,dz:0,dy:-.05,bearing:-1.55,wall:{normal:-1.7445,distance:1.1,bottom:2.88,along:0,front:'lauttis'}},
   // Kulosaari A opens onto the narrow granite path across the railway.
   n733672112:{dx:0,dz:0,dy:0,bearing:3.1,wall:{normal:2.96,distance:.6,bottom:2.63,along:1.55,posts:{offset:1.97,base:-.35}}},
   // REDI owns both bilingual signs. Walk away from the adjacent A door.
@@ -75,6 +79,84 @@ function artwork(station:Station,label:string,quality:'light'|'high'){
   return map
 }
 
+// The origin is at street height below the sign. Negative z faces the street.
+// Keep the lower frames within the existing wall collision radius.
+function storefront(batch:Batch,front:Front){
+  const box=batch.box.bind(batch)
+  const island=front==='sotkatie',mall=front==='lauttis'
+  const steel=0x343e46,trim=mall?0x171f27:0xaebbc2
+  const top=island?6.75:mall?5.8:5.25
+  const head=mall?2.8:2.5
+  const bay=island?.83:mall?1.26:1.04
+  const count=island?2:mall?4:3
+  const width=bay*count*2
+  function pane(x:number,z:number,w:number,tint:number){
+    const l=x-w/2,r=x+w/2,h=top
+    batch.quad([l,-.46,z],[r,-.46,z],[r,h,z],[l,h,z],tint,[.19,.25,1.15,.88])
+    const horizon=(u:number)=>1.78+.045*u
+    batch.quad([l,horizon(l),z-.005],[r,horizon(r),z-.005],[r,h,z-.005],[l,h,z-.005],0x87a5b3,[.22,.31,.89,.76])
+    batch.quad([l,.35,z-.008],[l+w*.12,.35,z-.008],[r,h-.4,z-.008],[r-w*.12,h-.4,z-.008],
+      0x879daa,[.12,.1,.76,.83])
+    box(l,-.46,z-.035,.065,h+.46,.075,steel)
+    box(x,.22,z-.025,w,.12,.04,trim)
+    box(x,head,z-.025,w,.105,.05,steel)
+    box(x,head+1,z-.025,w,.07,.05,steel)
+  }
+  for(let i=-count;i<count;i++){
+    const door=i===-1||i===0
+    const x=(i+.5)*bay
+    pane(x,0,bay,door?0x9ca6a2:i%2?0x61929c:0x52727d)
+    if(door){
+      box(x,-.38,-.055,bay,.58,.08,trim)
+      box(x,head-.17,-.045,bay*.8,.045,.02,0xffedbd)
+      box(x,1.03,-.084,bay,.045,.06,0xe4dbba)
+      box(x*.22,.8,-.102,.045,.7,.07,0xd3dadb)
+      for(let j=-2;j<=2;j++)box(x+j*bay/5,1.47,-.016,.054,.054,.018,0xf6f1dc)
+    }
+  }
+  box(width/2,-.46,-.035,.065,top+.46,.075,steel)
+  box(0,top-.14,-.02,width,.2,.17,steel)
+  if(!island){
+    const x=mall?-2.5*bay:2.35
+    box(x,.84,-.06,.87,1.21,.1,steel)
+    box(x,.9,-.12,.78,1.09,.025,0xe6e5d9)
+    box(x,1.85,-.14,.78,.14,.02,0x24649b)
+    box(x,1.59,-.14,.68,.038,.02,0xe6552b)
+    for(let i=0;i<6;i++)box(x+(i-2.5)*.11,1.57,-.155,.044,.08,.015,0xffffff)
+    for(let i=0;i<5;i++)box(x,1+i*.1,-.14,.62,.034,.02,0x8698a6)
+  }
+  if(island){
+    // The recess turns out 2.9 m towards the path, then follows the shore.
+    for(let i=0;i<4;i++)pane(-2.44-i*1.35,-2.95,1.35,0x569199)
+    box(-1.69,-.45,-1.47,.12,top+.45,3.02,0x355561)
+    for(let i=0;i<4;i++)box(-1.6,-.45,-i*.975,.08,top+.45,.08,steel)
+    box(-4.46,top-.14,-2.96,5.48,.2,.18,steel)
+    const rise=(x:number)=>top+.36-.045*(x+2.7)**2
+    for(let i=0;i<16;i++){
+      const l=-7.25+i*.58,r=l+.58,a=rise(l),b=rise(r)
+      batch.quad([l,a,.12],[r,b,.12],[r,b,-4.18],[l,a,-4.18],0x465964)
+      batch.quad([l,a,-4.18],[r,b,-4.18],[r,b+.16,-4.18],[l,a+.16,-4.18],0xb8c3c6)
+      box(l,a-.12,-2,.07,.13,4.27,0x929fa4)
+    }
+  }else if(mall){
+    box(0,3.79,-.08,width,1.98,.17,0x202c37)
+    for(let i=-3;i<=3;i++)box(i*bay,3.79,-.18,.03,1.98,.035,0x46515c)
+    box(0,3.95,-.84,6.06,.15,1.88,steel)
+    box(0,3.88,-1.73,6,.12,.13,0xe33820)
+    box(0,3.86,-1.58,5.92,.1,.08,0xffefcf)
+  }else{
+    for(const side of [-1,1]){
+      box(side*1.35,-.4,-.08,.24,top+.4,.19,0xc3c7c9)
+      box(side*1.35,-.4,-.09,.25,.93,.2,steel)
+      box(side*3,-.4,-.04,.28,top+.4,.2,steel)
+    }
+    box(-5.32,-.4,.01,4.4,top+.4,.13,0x36434f)
+    for(let i=1;i<5;i++)box(-3.12-i*.88,-.4,-.067,.03,top+.4,.03,0x19262f)
+    box(0,3.56,-.52,4.6,.08,1.24,0x94b9c9)
+    for(const x of [-2,2])box(x,3.54,-.54,.065,.13,1.25,steel)
+  }
+}
+
 export function createEntrances(stations:readonly Station[],quality:'light'|'high'){
   const group=new Group()
   const signs=accessPoints(stations).flatMap(({station,entrance,label,x,y,z})=>{
@@ -88,7 +170,9 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     site.rotation.y=-normal
     group.add(site)
     const map=artwork(stations.find(s=>s.id===station)!,label,quality)
-    const frame=new Batch(p=>p),faces=new Batch(p=>p,map)
+    const scale=wall.front==='sotkatie'?.8:1
+    const fit=([x,y,z]:Point):Point=>[x*scale,y*scale,z]
+    const frame=new Batch(fit),faces=new Batch(fit,map)
     if(wall.posts){
       // Freestanding signs face both directions on the transfer islands.
       const {offset,base}=wall.posts
@@ -105,8 +189,21 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     logo(2,-.92,1.2,-.92)
     logo(2.04,-.11,2.04,-.91)
     logo(1.16,-.91,1.16,-.11)
+    if(wall.front==='sotkatie'){
+      // A walker returning along the shore cannot see into the recess.
+      frame.box(-5.6,-.035,-3.35,.87,.87,.82,0xa61d0b)
+      logo(-5.2,-3.77,-6,-3.77)
+      logo(-5.16,-2.96,-5.16,-3.76)
+      logo(-6.04,-3.76,-6.04,-2.96)
+    }
     const body=frame.finish(site),panels=faces.finish(site)
-    return [{site,dispose(){body();panels();map.dispose()}}]
+    let disposeFront:(()=>void)|undefined
+    if(wall.front){
+      const glass=new Batch(([x,y,z])=>[x,y-bottom,z])
+      storefront(glass,wall.front)
+      disposeFront=glass.finish(site)
+    }
+    return [{site,dispose(){body();panels();disposeFront?.();map.dispose()}}]
   })
   return {group,update(eye:{x:number;y:number;z:number},night:number){
     for(const {site} of signs){

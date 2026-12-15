@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { metroCues, stationCodes, type MetroSoundFrame } from '../web/metro/sound/cues.js';
+import { metroCues, type MetroSoundFrame } from '../web/metro/sound/cues.js';
 import { readMetro } from '../web/metro/data.js';
 import { metroService, week } from '../web/metro/service.js';
 
@@ -20,26 +20,12 @@ const base: MetroSoundFrame = {
   next: '1000103',
 };
 
-test('match the Finnish station name even when the code comes from a tram', () => {
-  const stops = [
-    { fi: 'Aalto-yliopisto (M)', sv: 'Aalto-univ. (M)', codes: ['E0772'] },
-    { fi: 'Ruoholahti', sv: 'Gräsviken', codes: ['H0014','H0015'] },
-    { fi: 'Hakaniemi', sv: 'Hagnäs', codes: ['H0251','H0022','H0023'] },
-    { fi: 'Kamppi', sv: 'Kampen', codes: ['H0017'] },
-    { fi: 'Rautatientori', sv: 'Järnvägstorget', codes: ['H0342'] },
-    { fi: 'Helsingin yliopisto', sv: 'H:fors universitet', codes: ['H0021'] },
-  ];
-  assert.deepEqual(
-    [...stationCodes({ stops })],
-    [
-      ['1000101', 'H0014'],
-      ['1000102', 'H0017'],
-      ['1000103', 'H0342'],
-      ['1000104', 'H0021'],
-      ['1000105', 'H0251'],
-    ],
-  );
-  assert.equal(stationCodes({ stops: stops.slice(0, 1) }).size, 0);
+test('the sound cue keeps the actual direction-specific platform code', () => {
+  for (const code of ['H0010', 'H0011', 'H0018', 'H0019', 'H9976']) {
+    const cues = metroCues();
+    cues.update({ ...base, next: code });
+    assert.equal(cues.update({ ...base, next: code, clock: 4 })?.call, code);
+  }
 });
 
 test('no replay after a pause, muted leg, platform visit or brief encounter', () => {

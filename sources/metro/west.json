@@ -1,0 +1,6 @@
+[
+  {"id":"1000119","fi":"Koivusaari","sv":"Björkholmen","platforms":[559493965,489577759],
+   "level":-30,"length":96,"access":[[4107592801,489577771]]},
+  {"id":"1000118","fi":"Lauttasaari","sv":"Drumsö","platforms":[559529290,489587019],
+   "level":-25,"length":96,"access":[[4169114696,489587024],[4709018766,489587018]]}
+]

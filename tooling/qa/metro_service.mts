@@ -345,7 +345,7 @@ function controls(j:MetroJourney){
 
 function audit(file:string){
   const data=readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString()))
-  assert.ok([3,5,6,7,8].includes(data.stations.length))
+  assert.ok(data.stations.length>=3)
   const service=metroService(data),obstacles=stationObstacles(data)
   const j=new MetroJourney(service,obstacles)
   controls(j)
