@@ -4,8 +4,10 @@ interface EdgeTile {factor:number; ground:Grid; edges?:Grid}
 
 export function decodeBase64(value:string) {
   const codec: {fromBase64?:(s:string)=>Uint8Array<ArrayBuffer>} & Uint8ArrayConstructor = Uint8Array
-  return codec.fromBase64 ?
-    codec.fromBase64(value) : Uint8Array.from(atob(value), c => c.charCodeAt(0))
+  if(codec.fromBase64)return codec.fromBase64(value)
+  const binary=atob(value),result=new Uint8Array(binary.length)
+  for(let i=0;i<binary.length;i++)result[i]=binary.charCodeAt(i)
+  return result
 }
 
 function bytes(value:Grid) {

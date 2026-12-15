@@ -4,7 +4,7 @@ from browser import ROOT, OUT, serve, sync_playwright
 
 def run(browser, url, touch):
     page = browser.new_page(viewport=dict(width=390 if touch else 1280, height=844),
-                            is_mobile=touch, has_touch=touch)
+                            is_mobile=touch, has_touch=touch, device_scale_factor=3 if touch else 1)
     page.set_default_timeout(6000)
     errors, fallback = [], []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -13,6 +13,11 @@ def run(browser, url, touch):
     page.route(url+'/', lambda r: r.fulfill(content_type='text/html', body=html))
     page.goto(url+'/')
     page.evaluate("""async () => {
+      const context=CanvasRenderingContext2D.prototype,draw=context.drawImage
+      context.drawImage=function(image,...args){
+        if(this.canvas.closest('#atlas')&&image instanceof HTMLCanvasElement)window.atlasBuffer=image
+        return draw.call(this,image,...args)
+      }
       const [{file},{routesFrom},{dutyRoutes,DutyTable},{Session},{Ground},{fitBridges,section},{Pages}] =
         await Promise.all(['core/files','core/route','core/duties','core/session','core/spatial',
           'bridges/index','ui/pages'].map(p=>import('/'+p+'.js')))
@@ -40,6 +45,20 @@ def run(browser, url, touch):
           return g.getImageData(0,0,c.width,c.height).data.some((v,i,a)=>
             i%4===0&&v===179&&a[i+1]===217&&a[i+2]===220)
         }""")
+        sizes = page.evaluate("""async()=>{
+          const layers=[...document.querySelectorAll('#atlas canvas'),window.atlasBuffer]
+          const pixels=()=>layers.map(c=>c.width*c.height)
+          const shown=pixels()
+          pages.map.hide()
+          await new Promise(requestAnimationFrame)
+          const hidden=pixels()
+          pages.map.show({frame:'keep'})
+          await new Promise(requestAnimationFrame)
+          return {shown,hidden,reopened:pixels()}
+        }""")
+        print('map pixels',sizes,flush=True)
+        assert all(sizes['shown']) and sizes['shown']==sizes['reopened']
+        assert not any(sizes['hidden'])
         click('#find-dir')
         click('.line-network')
         assert page.get_attribute('#find-dir','value') == ''

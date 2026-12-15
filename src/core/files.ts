@@ -3,11 +3,21 @@ export const asset=(name:string)=>new URL('../city/'+name,import.meta.url)
 export async function fetchCity(url:URL):Promise<unknown>{
   const response=await fetch(url)
   if(!response.ok)throw Error('Missing '+new URL(url).pathname+' ('+response.status+')')
-  if(url.pathname.endsWith('.json'))return response.json()
-  // Allow hosting environments that decode based on content sniffing.
-  const data=await response.arrayBuffer()
-  if(new Uint8Array(data)[0]!==31)return JSON.parse(new TextDecoder().decode(data))
-  return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+  const body=response.body
+  if(url.pathname.endsWith('.json')||!body)return response.json()
+  // Hosts can decompress RC files. Inspect the first byte, then replay
+  // that chunk without buffering a second copy of the whole city file.
+  const reader=body.getReader()
+  let first
+  try{
+    do{first=await reader.read()}while(!first.done&&!first.value.length)
+  }finally{reader.releaseLock()}
+  if(first.done)throw Error('Empty city file '+url.pathname)
+  const chunk=first.value
+  const stream=body.pipeThrough(new TransformStream<Uint8Array<ArrayBuffer>,Uint8Array<ArrayBuffer>>({
+    start(controller){controller.enqueue(chunk)}
+  }))
+  return new Response(chunk[0]===31?stream.pipeThrough(new DecompressionStream('gzip')):stream).json()
 }
 
 export const file=(name:string)=>fetchCity(asset(name))
