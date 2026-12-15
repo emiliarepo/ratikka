@@ -165,4 +165,54 @@ if (existsSync(new URL('paths.rc', dir)) && existsSync(new URL('timetable.rc', d
     }
     assert.equal(sawDepotLeg, true, 'Terminating 3-0 duty must transition from 3H to H')
   })
+
+  test('every playable line (1..13, 1T, 5T) verifies depot display and turnaround identity', () => {
+    const keys = Object.keys(routes).sort()
+    assert.ok(keys.length >= 30, `Expected 30 compiled route directions, got ${keys.length}`)
+    let checkedTerminations = 0
+    let checkedTurnarounds = 0
+
+    for (const key of keys) {
+      const route = routes[key]
+      const expectedApproach = depotApproachLine(route.line)
+      const expectedDepot = depotFor(key)
+
+      // 1. Check a terminating duty on any day of the week
+      const ending = table.runs[key].flat().find(r => !r.next)
+      if (ending) {
+        checkedTerminations++
+        const midIdx = Math.max(0, Math.floor(route.serviceCount / 2))
+        const midDisplay = displayService(route, ending, {s: route.stops[midIdx].s, stop: midIdx, until: 20, active: true})
+        assert.equal(midDisplay.line, expectedApproach, `${key} passenger leg should display ${expectedApproach}`)
+        assert.equal(midDisplay.phase, 'depot-approach')
+
+        const finalDisplay = displayService(route, ending, {
+          s: route.last,
+          stop: route.stops.length - 1,
+          until: 5,
+          active: true
+        })
+        assert.equal(finalDisplay.line, 'H', `${key} final depot leg should display H`)
+        assert.equal(finalDisplay.destination, expectedDepot.name)
+        assert.equal(finalDisplay.phase, 'depot-leg')
+      }
+
+      // 2. Check a linked turnaround from the pavement (preserving vehicle uid & fleet number)
+      const linked = table.runs[key].flat().find(r => !!r.next)
+      if (linked && linked.next) {
+        checkedTurnarounds++
+        const dayOffset = linked.day * 86400
+        const handoff = dayOffset + linked.next.arrive[0]
+        const before = table.at(handoff - 1).find(a => a.uid === linked.vehicle)
+        const after = table.at(handoff + 1).find(a => a.uid === linked.vehicle)
+        assert(before && after, `${key} -> ${linked.next.key} must stay visible across handoff`)
+        assert.equal(before.key, key)
+        assert.equal(after.key, linked.next.key)
+        assert.equal(before.number, after.number)
+      }
+    }
+
+    assert.ok(checkedTerminations >= 25, `Expected terminating duties across >=25 directions, got ${checkedTerminations}`)
+    assert.equal(checkedTurnarounds, keys.length, 'Every direction should have verified linked turnarounds')
+  })
 }
