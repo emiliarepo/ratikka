@@ -653,6 +653,8 @@ __pycache__/
 /web/metro/passage/hall.js
 /web/metro/stations/profiles.js
 /tests/overnight-queue.test.mjs
+/tests/receiving.test.mjs
+/web/traffic/receiving.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

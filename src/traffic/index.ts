@@ -69,6 +69,7 @@ function add<T>(grid:Grid<T>,key:number,value:T){
   else grid.set(key,[value])
 }
 import {trapsPair} from './turning.js'
+import {receivingPrefix} from './receiving.js'
 import {createClearance} from './clearance.js'
 import {bodySections} from '../core/duties.js'
 import {lengths} from '../interior/layout.js'
@@ -456,12 +457,16 @@ interface Request {
   tail?:Box[]
   onRail:(p:RoadSample)=>boolean
   limit:number
+  independentLimit:number
+  pairExit?:Actor
   reason?:Constraint
   blocker?:Actor|Tram
 }
 
-function reserve(a:Request,d:number,blocker:Actor|Tram,reason:Constraint){
+function reserve(a:Request,d:number,blocker:Actor|Tram,reason:Constraint,pairExit?:Actor){
+  if(a.actor.kind==='cycle'&&!pairExit)a.independentLimit=Math.min(a.independentLimit,d)
   if(d>a.limit)return
+  if(a.actor.kind==='cycle')a.pairExit=pairExit
   a.limit=d
   a.reason=reason
   a.blocker=blocker
@@ -517,7 +522,7 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
   const forecast=actor.speed===0?actor.forecast:undefined
   // A road user joining the simulation on a crossing has no previous
   // grant. Check the same exit as when approaching the first rail.
-  const a:Request={actor,near,onRail,rails:[],path:[actor.p],horizon:0,limit:Infinity,exit:placing?1:0}
+  const a:Request={actor,near,onRail,rails:[],path:[actor.p],horizon:0,limit:Infinity,independentLimit:Infinity,exit:placing?1:0}
   const horizon=brakingRange(actor.speed)
   for(let i=0;i<locks.length;i++){
     const test=locks[i](actor.p,actor.crossing&&actor.lease>0)
@@ -731,8 +736,8 @@ function planPair(a:Request,b:Request,work:Work){
     if(a.actor.crossing&&gapA<a.limit&&a.limit>2&&stopA>2)stopB=1
     if(b.actor.crossing&&gapB<b.limit&&b.limit>2&&stopB>2)stopA=1
   }
-  if(stopA<Infinity)reserve(a,stopA<=a.exit?0:stopA,b.actor,'exit')
-  if(stopB<Infinity)reserve(b,stopB<=b.exit?0:stopB,a.actor,'exit')
+  if(stopA<Infinity)reserve(a,stopA<=a.exit?0:stopA,b.actor,'exit',b.actor)
+  if(stopB<Infinity)reserve(b,stopB<=b.exit?0:stopB,a.actor,'exit',a.actor)
 }
 
 // Keep the gate upstream of the widest circulating turn. A driver
@@ -833,7 +838,8 @@ function placements(here:Actor[]){
 
 // Reserve a crossing's entire exit, including a bend beyond the normal
 // pair forecast. Only entrants compete for the remaining length.
-function admit(requests:Request[]){
+function admit(requests:Request[],approaches:Map<Actor,Request>){
+  const denied:{ring:Ring;entrant:Request;occupant:Actor}[]=[]
   interface Queue extends Occupancy {entries:{a:Request;distance:number}[];exits:Request[];arc:number}
   const queues=new Map<Ring,Queue>()
   for(const a of requests){
@@ -863,11 +869,45 @@ function admit(requests:Request[]){
       if(queue.head&&!fits(ring,queue,a.actor)&&(occupied>ring.length||!refuge(a,queue.exits,ring))){
         const stop=Math.max(0,Math.floor(distance))
         reserve(a,stop<=a.exit?0:stop,queue.head,'capacity')
+        if(a.actor.kind==='cycle'&&queue.head.kind==='cycle'&&queue.head!==a.actor&&
+            !(a.actor.speed||a.actor.crossing)&&!a.onRail(a.actor.p)&&a.limit<=2&&a.reason==='capacity')
+          denied.push({ring,entrant:a,occupant:queue.head})
       }else if(a.limit>2&&a.limit>distance){
         a.actor.admission=ring
         count(queue,a.actor)
       }
     }
+  }
+  // Pair forecasts assumed both cyclists could move. Once admission
+  // has denied one, give its occupant only the checked receiving
+  // prefix needed to clear the ring, without revising entry priority.
+  for(const {ring,entrant,occupant} of denied){
+    const occupantRequest=approaches.get(occupant)
+    if(!occupantRequest||occupantRequest.limit>2||occupantRequest.exit||occupant.crossing||occupantRequest.onRail(occupant.p)||
+        (occupant.path[0].dest??occupant.path[0]).ring!==ring||occupantRequest.pairExit!==entrant.actor||
+        occupantRequest.near.length!==1||occupantRequest.near[0]!==entrant.actor)continue
+    let end=-occupant.s
+    for(const segment of occupant.path){
+      if((segment.dest??segment).ring!==ring)break
+      end+=segment.length
+    }
+    const limit=receivingPrefix({
+      entrant:entrant.actor.id,occupant:occupant.id,
+      deniedBy:entrant.blocker&&'id' in entrant.blocker?entrant.blocker.id:undefined,
+      exitForecastFrom:occupantRequest.pairExit?.id,neighbors:occupantRequest.near.map(a=>a.id),
+      distanceToTailClear:end+occupant.h+.45,horizon:Math.min(lookahead,occupantRequest.horizon),
+      independentLimit:occupantRequest.independentLimit,
+      sameLevel:Math.abs(entrant.actor.p.y-occupant.p.y)<1.6,
+      clearAt(d){
+        const p=sample(occupant,d)
+        return !occupantRequest.onRail(p)&&!overlaps(p,entrant.actor.p,.45)&&
+          !occupantRequest.rails.some(({test})=>test(p,.15))
+      }
+    })
+    if(limit===undefined)continue
+    occupantRequest.limit=limit
+    occupantRequest.blocker=undefined
+    occupantRequest.reason=undefined
   }
 }
 
@@ -957,7 +997,7 @@ function arbitrate(requests:Request[],work:Work){
     }
   }
   requests.sort(movementOrder)
-  admit(requests)
+  admit(requests,approaches)
   const grants=new Map<Actor,Request>()
   // A grant can block a driver several places ahead in its own queue.
   // Visit each dependency first, starting with the highest priority
