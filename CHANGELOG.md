@@ -1,5 +1,10 @@
 # RATIKKA changelog
 
+## 1.8.3 · 2026-12-15
+
+- New journeys use the current Helsinki time by default. Scheduled rides show the next departure when service is quiet. Continue keeps the saved time.
+- Uudet matkat alkavat oletuksena Helsingin ajassa. Jos vuoroja ei kulje juuri nyt, näet seuraavan aikataulun mukaisen lähdön. Jatkaminen säilyttää tallennetun ajan.
+
 ## 1.8.2 · 2026-12-15
 
 - Tram-window reflections change more smoothly as the camera moves.

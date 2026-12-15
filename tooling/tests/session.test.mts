@@ -13,6 +13,15 @@ test('Helsinki service weekday and DST do not depend on host time zone',()=>{
   assert.equal(helsinkiTime(new Date('2026-07-12T21:15:36Z')),936)
   assert.equal(helsinkiTime(new Date('2026-12-13T21:15:36Z')),6*86400+23*3600+936)
 })
+test('Helsinki switches service day at local midnight and respects both DST changes',()=>{
+  const seconds=(iso:string)=>helsinkiTime(new Date(iso))
+  assert.equal(seconds('2026-12-13T21:59:59Z'),7*86400-1)
+  assert.equal(seconds('2026-12-13T22:00:00Z'),0)
+  assert.equal(seconds('2026-03-29T00:59:59Z'),6*86400+2*3600+3599)
+  assert.equal(seconds('2026-03-29T01:00:00Z'),6*86400+4*3600)
+  assert.equal(seconds('2026-10-25T00:59:59Z'),6*86400+3*3600+3599)
+  assert.equal(seconds('2026-10-25T01:00:00Z'),6*86400+3*3600)
+})
 const folder=new URL('../web/city/',import.meta.url)
 if(existsSync(new URL('paths.rc',folder))){
   const rc=(name: string)=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',folder))).toString())
