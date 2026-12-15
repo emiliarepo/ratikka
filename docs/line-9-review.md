@@ -12,7 +12,7 @@ in both directions. The review changes no label or published file.
 Use the expanded 3,632-cell city for 14–20 December 2026. SHA-256 prefixes
 are `baa222724f6d` for paths, `221cf918a4d1` for timetable, `80863c6c2dde`
 for traffic, `4a20749acba2` for service and `c4fbdb17cef8` for network.
-The earlier audit at `ab420e1:docs/eligibility.md` used different paths
+An earlier local rehearsal used different paths
 and traffic. Its Monday 11:14 freezes after H0277 at 15 Hz and H0825 at
 60 Hz and Saturday 11:17 freezes after H0344 are the regression cases.
 

@@ -1,14 +1,14 @@
 # Line 8 on the combined 1.4 city
 
-**Recommend retiring Beta for line 8** on this city and controller.
+**Line 8 passes the service and street checks** on this city and controller.
 The observed tail overlap came from adding a second camera car. The
 live encounters and the passenger runs cleared the sampled concerns.
-This review changes no label or runtime behavior.
+The updated selector and map both drop the Beta badge. Routes and times are unchanged.
 
 Local review at `0a701ae`, week of 14 December 2026. SHA-256 prefixes
 for paths, timetable and traffic are `baa222724f6d`, `221cf918a4d1` and
 `80863c6c2dde`. Only the timetable hash matches its counterpart
-in the earlier review at `ab420e19` (see that revision’s eligibility report).
+in an earlier local rehearsal.
 The old [central sample](service-acceptance.md) predates the new berth bookings.
 
 ## Two views of one departure rail

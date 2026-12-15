@@ -316,3 +316,8 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - #242 and #243 shipped as [RATIKKA 1.4.0](https://ratikka.emiliarepo.dev/), Site revision 22. The first upload exceeded 256 MiB. The [lossless web grid](city.md) saved 97,298,272 bytes across 3,632 tiles. The game decoded all 135,288,368 height samples identically. The data download matched all 3,645 city files and the package contained 4,210 files. Desktop and portrait journeys passed. Both public addresses served the release, the preview artwork, the traffic controller, the Aalto landmark and its bilingual announcement after cache renewal.
 - [West to Espoo](../cinema/espoo/README.md) follows line 15 over 84 seconds. Both local film sizes passed frame and sound checks. The films remain outside Git and the Site.
 - The five-station metro is still local. Stepping off a manual train used to make it or a neighbouring train jump backwards. The new handoff kept positions continuous in 320 driving cases across both the three- and five-station builds. All 256 sampled passenger journeys passed.
+
+### Acceptance after 1.4.0 • 15 December 2026
+
+- #244 records the [West to Espoo cut](../cinema/espoo/README.md). #245 reduces redundant terrain uploads and fits [additional windows](whole-openings.md) on sloping walls. #246 restores the [Olympia](olympia.md) forecourt barriers without closing the path below the elevated deck.
+- The [5, 5T and 7 checks](full-replays.md) and [line 8 review](line-8-review.md) covered 24 rides, 498 calls and 24 transfers. The selector and map remove Beta from those four services in the next build. [Line 9](line-9-review.md) still stopped on four of eight full rides. Its label stays.
