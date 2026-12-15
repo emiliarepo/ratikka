@@ -645,6 +645,9 @@ __pycache__/
 /tests/keilaniemi-bus-turn.test.mjs
 /tests/districts.test.mjs
 /web/residential/districts.js
+/tests/hetki-setpieces.test.mjs
+/web/hetki/choreography.js
+/web/hetki/setpieces.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

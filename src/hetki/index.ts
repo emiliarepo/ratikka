@@ -11,7 +11,7 @@ interface Inputs {
   visitSeed?:number
   paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround
 }
-export interface HetkiFrame {time:number;clock?:number;hour:number;season:string;walker?:Point|null;people?:readonly Point[]}
+export interface HetkiFrame {time:number;clock?:number;hour:number;season:string;weather?:string;wind?:number;walker?:Point|null;people?:readonly Point[]}
 export interface HetkiGame {key?:string;walker?:Point|null;lastBellTime?:number}
 import {northern,southern,clearance} from './sattuma.js'
 import {procession} from './etela.js'
@@ -19,6 +19,7 @@ import {kamppiActor,kamppiVisit,visitChoice,simonkatu} from './kamppi.js'
 import {street,onStage,isStreetRole} from './street.js'
 import {neighbourhood} from './neighbourhood.js'
 import {winterLights} from './winter.js'
+import {createSetPieces} from './setpieces.js'
 import {Group} from 'three'
 import {offset,pathPoint,SIZE,cellKey} from '../core/spatial.js'
 import {batches} from '../life/kit.js'
@@ -75,7 +76,7 @@ function sessionSeed(){
 export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs){
   const group=new Group(),pool=batches(group),draw=figures(pool.part)
   group.name='Hetki'
-  const visit=kamppiVisit(),winter=winterLights(pool.part)
+  const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part)
   const cells=new Map<string,Site[]>(),empty:Site[]=[]
   let sites=empty
   for(const scene of scenes){
@@ -110,6 +111,8 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs
       if(!overlaps(a,game?.walker??ctx.walker,.82)&&!ctx.people?.some(p=>overlaps(a,p,.64)))
         draw(a,clock,NaN,ctx.season)
     })
+    if(setPieces(eye,ground,ctx,clock,(p,r)=>
+      !!overlaps(p,game?.walker??ctx.walker,r)||!!ctx.people?.some(o=>overlaps(p,o,r))))group.visible=true
     const nearby=cells.get(cellKey(eye.x,eye.z))??empty
     if(nearby!==sites){
       for(const old of sites)if(!nearby.includes(old)){
