@@ -191,11 +191,11 @@ function preferred(a:Nearby|SessionTraffic,b:Nearby|SessionTraffic,key:string){
   if(a.key!==b.key)return a.key===key||b.key!==key&&a.key<b.key
   return 'uid' in a?'uid' in b&&a.uid<b.uid:'index' in b&&a.index<b.index
 }
-export function helsinkiTime(date=new Date()){
-  const format=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Helsinki',weekday:'short',
+const helsinkiClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Helsinki',weekday:'short',
     hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'})
+export function helsinkiTime(date=new Date()){
   const values:Record<string,string>={}
-  for(const {type,value} of format.formatToParts(date))values[type]=value
+  for(const {type,value} of helsinkiClock.formatToParts(date))values[type]=value
   const day=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(values.weekday)
   return day*DAY+Number(values.hour)*3600+Number(values.minute)*60+Number(values.second)
 }

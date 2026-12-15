@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.8.3',
+    date:'2026-12-15',
+    notes:[
+      'New journeys use the current Helsinki time by default. Scheduled rides show the next departure when service is quiet. Continue keeps the saved time.',
+      'Uudet matkat alkavat oletuksena Helsingin ajassa. Jos vuoroja ei kulje juuri nyt, näet seuraavan aikataulun mukaisen lähdön. Jatkaminen säilyttää tallennetun ajan.'
+    ]
+  },
+  {
     version:'1.8.2',
     date:'2026-12-15',
     notes:[

@@ -1,4 +1,3 @@
-import {serviceTime} from '../linjat/model.js'
 import {RollingStock,labels} from './rolling.js'
 import {lineBar} from '../linjat/index.js'
 import {reverse} from '../linjat/model.js'
@@ -26,7 +25,7 @@ import type {CityMap,MapShow,StopSelection} from '../kartta/index.js'
 
 type Page='drive'|'ride'|'walk'|'map'|'pause'|'settings'|'seats'|'about'|'changes'|'help'
 type JourneyPage=JourneyMode|'map'
-type Form={mode:JourneyMode;key:string;index:number;point:Location|null;time:number;real:boolean}
+type Form={mode:JourneyMode;key:string;index:number;point:Location|null;time?:number;real:boolean}
 type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
@@ -93,6 +92,7 @@ export class Pages{
   private readonly initialKey:string
   private transit?:MetroClient
   private readonly form:Form
+  private titleClock:Pick<Form,'real'|'time'>={real:true}
   private readonly stock:RollingStock
   private tab:Tab='world'
   readonly finder:Finder
@@ -109,7 +109,7 @@ export class Pages{
     this.page=requireNode('page')
     this.screen=requireNode('screen')
     this.initialKey=Object.hasOwn(this.stage.routes,this.g.key)?this.g.key:Object.keys(this.stage.routes)[0]
-    this.form={mode:'drive',key:this.initialKey,index:0,point:null,time:17*3600+32*60,real:false}
+    this.form={mode:'drive',key:this.initialKey,index:0,point:null,real:true}
     this.stock=new RollingStock(this.stage.routes,this.stage.table.turns)
     const {meta,routes,network}=this.stage
     this.finder=new Finder(this)
@@ -159,6 +159,10 @@ export class Pages{
       this.finder.open(top('City map','On the move'))
     }else if(travel(type)){
       const f=this.form
+      if(this.g.mode==='menu'&&!this.app.metro){
+        f.real=this.titleClock.real
+        f.time=this.titleClock.time
+      }
       f.mode=type
       f.point=null
       if(from==='map'||type!==this.previous){
@@ -169,7 +173,7 @@ export class Pages{
         const g=this.g,p=g.pose
         f.key=g.key
         f.real=false
-        f.time=Math.floor(g.clock/60)*60
+        f.time=g.clock
         const platform=g.walking?g.nearby():null
         if(platform){f.key=platform.key;f.index=platform.index}
         let distance=Infinity
@@ -187,7 +191,6 @@ export class Pages{
           const opposite=dir&&reverse(dirs,dir)
           if(opposite){f.key=opposite.key;f.index=0}
         }
-        f.time=serviceTime(this.stage.routes[f.key].line??'',f.time)
         this.draft={season:this.s.season,weather:this.s.weather}
       }
       this.previous=type
@@ -228,7 +231,7 @@ export class Pages{
     }
     this.focus()
   }
-  get time(){return this.form.real?helsinkiTime():this.form.time}
+  get time(){return this.form.real?helsinkiTime():this.form.time??helsinkiTime()}
   get live(){return this.type==='map'}
   get hasPoint(){return this.form.point&&(!this.live||this.picked)}
   pick(p:Location|StopSelection){
@@ -282,21 +285,16 @@ export class Pages{
     for(const e of entrances)options.push([e.entrance,e.name])
     if(place&&!entrance)options.unshift([-1,live&&!this.picked?'Current location':'Map pin'])
     const from=select('station',verbs[mode],options,entrance?.entrance??(place?-1:f.index))
-    const departure=mode==='ride'&&!metro?this.stage.table.next(f.key,f.index,this.time,1)[0]:null
-    const slot=metro&&!free?this.transit?.service.routes[metro.id].next(f.index,this.time,undefined,metro.line):null
-    const choices=split(fnTime('time',this.time,f.real,mode==='ride'?'Depart after':'Start time'),
-      select('day','Service day',days.map((s,i)=>[i,s]),mod(Math.floor(this.time/86400),7),f.real?'disabled':''))
+    const time=this.time
+    const choices=split(fnTime('time',time,f.real,mode==='ride'?'Depart after':'Start time'),
+      select('day','Service day',days.map((s,i)=>[i,s]),mod(Math.floor(time/86400),7),f.real?'disabled':''))
     const models=free||metro?'':this.stock.picker(f.key)
     const fleet=mode==='drive'&&!metro?select('number','Fleet number',this.stock.list(f.key),this.stock.options(f.key).number):''
-    const vehicle=slot?`<div class="stock">${icon('metro')}<div><small>Rolling stock</small>M300</div></div>`:
+    const vehicle=metro&&!free?`<div class="stock">${icon('metro')}<div><small>Rolling stock</small>M300</div></div>`:
       models?'':fleet?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>Artic X54</div></div>`,fleet):''
     const stock=models?`<div class="select-stock">${models}${fleet}</div>`:''
-    const start=slot?.depart??departure?.departure
-    const end=slot?slot.run.calls[count-1].arrive+slot.offset:departure?departure.run.arrive[count-1]+departure.offset:0
-    const dayLabel=start!==undefined&&Math.floor(start/86400)!==Math.floor(this.time/86400)
-      ?days[mod(Math.floor(start/86400),7)]+' ':''
-    const ride=start===undefined?'':`<div class="departure">${icon('clock')}<span>Next ${metro?metro.line:'tram'} <b>${dayLabel}${clock(start)}</b></span>
-      <span>Arrival <b>${clock(end)}</b></span></div>`
+    const scheduled=mode==='ride'||metro&&mode==='drive'
+      ?'<div id="scheduled-departure">'+(this.scheduledHTML=this.scheduled(time))+'</div>':''
     const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop, street or bridge to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
       `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
     const geography=free?`<p class="explain">${metro&&!place?'Start on the platform or choose a street entrance.':'Choose a stop or tap a street, path or bridge on the map.'}</p>`:''
@@ -310,7 +308,8 @@ export class Pages{
       this.page.innerHTML=top(modes[mode],live?'On the move':'')+
         `<div id="route-bar"></div><div class="scroll"><div class="plan">${stock}${from}${details}
         ${live?`<div class="you">${icon('pin')}<span id="here">You are here</span>${button('locate','Locate me','map')}</div>`:
-          choices+toggle('real','Use Helsinki time',f.real)+env(this.draft??this.s)+vehicle+ride+geography}</div></div>
+          choices+toggle('real','Use current Helsinki time',f.real)+env(this.draft??this.s)+vehicle+
+          scheduled+geography}</div></div>
         <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',begin[mode])}</footer>`
       const scroll=this.page.querySelector('.scroll')
       if(scroll)scroll.scrollTop=old||0
@@ -322,12 +321,32 @@ export class Pages{
       this.preview=d?.ride?null:d??{overview:true}
       if(d?.ride&&d.key!==f.key){
         Object.assign(f,{key:d.key,index:0,point:null})
-        if(!free&&!f.real)f.time=serviceTime(d.line,f.time)
       }
       this.journey()
       requireNode('route-dir').focus({preventScroll:true})
     })
     this.update()
+  }
+  private departure(time:number){
+    const {key,index}=this.form,metro=this.line(key)?.metro
+    if(metro&&(this.type==='ride'||this.type==='drive')){
+      const slot=this.transit?.service.routes[metro.id].next(index,time,undefined,metro.line)
+      return slot&&{kind:metro.line,start:slot.depart,end:slot.run.calls.at(-1)!.arrive+slot.offset}
+    }
+    if(this.type!=='ride')return
+    const slot=this.stage.table.next(key,index,time,1)[0]
+    return slot&&{kind:'tram',start:slot.departure,end:slot.run.arrive.at(-1)!+slot.offset}
+  }
+  private scheduledHTML=''
+  private scheduled(time:number){
+    const dep=this.departure(time)
+    if(!dep)return this.type==='ride'?'<p class="hint">No departure on this line. Choose another line or walk the city.</p>':''
+    const day=Math.floor(dep.start/86400)
+    const dayLabel=day!==Math.floor(time/86400)?days[mod(day,7)]+' ':''
+    const later=dep.start-time>=30*60
+    return `<div class="departure">${icon('clock')}<span>Scheduled ${dep.kind} <b>${dayLabel}${clock(dep.start)}</b></span>
+      <span>Arrival <b>${clock(dep.end)}</b></span></div>
+      <p class="hint">${later?'No departure in the next 30 minutes. ':''}The journey starts just before this scheduled departure.</p>`
   }
   scoreButtons(){
     const active=this.app.score.request?.id||this.app.score.current
@@ -347,13 +366,28 @@ export class Pages{
     const t=live?game.clock:this.time
     this.map.update({key:this.form.key,player:live?game.pose:null,traffic:live?this.finder.cars.map(c=>c.entry):this.stage.table.at(t),live,clock:t})
     if(live)write('here',clock(t)+' · Locate me')
+    else if(this.form.real){
+      const time=el('time'),day=el('day'),schedule=el('scheduled-departure')
+      const minute=clock(t),weekday=String(mod(Math.floor(t/86400),7))
+      if(time instanceof HTMLInputElement&&day instanceof HTMLSelectElement&&(time.value!==minute||day.value!==weekday)){
+        time.value=minute
+        day.value=weekday
+      }
+      if(schedule){
+        const html=this.scheduled(t)
+        if(this.scheduledHTML!==html){schedule.innerHTML=html;this.scheduledHTML=html}
+      }
+    }
   }
   launch(){
     if(this.preview||!travel(this.type))return
     const f=this.form
-    const def:StartOptions={mode:this.type==='map'?'walk':this.type,key:f.key,index:f.index,point:f.point,
-      time:this.live?this.g.clock:this.time}
+    const time=this.live?this.g.clock:this.time
+    const def:StartOptions={mode:this.type==='map'?'walk':this.type,key:f.key,index:f.index,point:f.point,time}
     const metro=this.line(f.key)?.metro
+    if((def.mode==='ride'||metro&&def.mode==='drive')&&!this.departure(time)){
+      tell('No scheduled departure. Choose another line or walk the city.');return
+    }
     if(metro)def.key=this.initialKey
     else if(this.type==='drive'||this.type==='ride')Object.assign(def,this.stock.options(f.key))
     if(this.live&&this.g.parked){
@@ -365,7 +399,7 @@ export class Pages{
       this.app.setting('season',this.draft.season)
     }
     if(metro&&!f.point){
-      this.transit?.begin({mode:def.mode,direction:metro.id,index:f.index,time:this.time,line:metro.line})
+      this.transit?.begin({mode:def.mode,direction:metro.id,index:f.index,time,line:metro.line})
       return
     }
     if(this.app.metro)this.transit?.end()
@@ -479,6 +513,9 @@ export class Pages{
     write('out-'+k,n.value+n.dataset.unit)
     this.app.setting(k,Number(n.value)/(k==='fov'?1:100))
   }
+  private rememberTitleClock(){
+    if(this.g.mode==='menu'&&!this.app.metro)this.titleClock={real:this.form.real,time:this.form.time}
+  }
   change(n:HTMLInputElement|HTMLSelectElement){
     if(this.live)return
     const k=n.dataset.setting,f=this.form
@@ -493,7 +530,10 @@ export class Pages{
         if(weather)this.draft.weather=weather[0]
         return
       }
-      if(k==='real'&&n instanceof HTMLInputElement){f.real=n.checked;this.journey('keep');return}
+      if(k==='real'&&n instanceof HTMLInputElement){
+        if(!n.checked)f.time??=helsinkiTime()
+        f.real=n.checked;this.rememberTitleClock();this.journey('keep');return
+      }
       this.app.setting(k,n instanceof HTMLInputElement&&n.type==='checkbox'?n.checked:k==='quality'?Number(n.value):n.value)
       return
     }
@@ -517,8 +557,11 @@ export class Pages{
       }
       f.index=Number(n.value);f.point=null;this.picked=true
     }
-    if(n.id==='time'&&n.value)f.time=Math.floor(f.time/86400)*86400+sec(n.value)
-    if(n.id==='day')f.time=mod(f.time,86400)+Number(n.value)*86400
+    if(!f.real){
+      if(n.id==='time'&&n.value)f.time=Math.floor(this.time/86400)*86400+sec(n.value)
+      if(n.id==='day')f.time=mod(this.time,86400)+Number(n.value)*86400
+      if(n.id==='time'||n.id==='day')this.rememberTitleClock()
+    }
     this.journey('keep')
     el(n.id)?.focus({preventScroll:true})
   }
