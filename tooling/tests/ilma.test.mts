@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BufferGeometry,Float32BufferAttribute,InterleavedBufferAttribute,Mesh,Object3D,Vector3} from 'three'
+import {BufferGeometry,Float32BufferAttribute,InterleavedBufferAttribute,Mesh,Object3D,Raycaster,Vector3} from 'three'
 import {packSurface} from '../web/view/packed.js'
 import {canSharpen,createCadence} from '../web/view/cadence.js'
 import {terrainKit} from '../web/view/terrain.js'
@@ -131,4 +131,24 @@ test('far land keeps its visibility boundary and rebuilds after a distant jump',
   assert.equal(restored.material,first.material)
   for(const name of ['position','normal'])assert.deepEqual(restored.geometry.attributes[name].array,first.geometry.attributes[name].array)
   assert.deepEqual(restored.geometry.index.array,first.geometry.index.array)
+})
+
+test('coarse terrain supports overhanging walls at every edge and keeps offshore gaps submerged',()=>{
+  const h=new Int16Array(49*25).fill(320)
+  for(let col=18;col<=30;col++)h[col]=-160
+  const kit=terrainKit({bounds:[-192,-192,192,0]},
+    {step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},{u:{}})
+  kit.cull(0,0,100)
+  const [mesh]=kit.distant.children
+  assert.ok(mesh instanceof Mesh)
+  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0))
+  function height(x:number,z:number){
+    ray.ray.origin.set(x,10,z)
+    return ray.intersectObject(mesh)[0]?.point.y
+  }
+  for(const x of [-208,-100,208])for(const z of [-208,-100,16]){
+    assert.ok(Math.abs(height(x,z)-3.2)<.001,`missing support at ${x},${z}`)
+  }
+  assert.ok(height(0,-208)<0)
+  assert.ok(height(0,-168)>3)
 })
