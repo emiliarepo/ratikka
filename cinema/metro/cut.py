@@ -33,6 +33,8 @@ def titles(name, *, combined=False):
         draw.text((x,y),text,font=font(size,weight,face),fill=fill,anchor=anchor)
     if name in CONTROLS:
         key,words = CONTROLS[name]
+        if combined and name=='stairs':
+            key,words = 'W','Walk in'
         y = 772 if name=='stairs' else 0
         length = round(font(48).getlength(words))
         draw.rounded_rectangle((108,y+95,252+length,y+191),radius=17,fill=INK)
@@ -86,7 +88,7 @@ def picture(frame,layer,sh,i):
     t = i/FPS
     name = sh['name']
     duration = sh['seconds']
-    start = 2 if name=='stairs' else .12
+    start = 2 if name=='stairs' and not sh.get('walk') else .12
     end = duration-.18
     if name=='call':
         start,end=.22,3.55
