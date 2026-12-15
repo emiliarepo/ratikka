@@ -15,7 +15,7 @@ rectangles must retain the Kaari source area and fit available terrain.
 
 Keep the following paths under `.local/sources`.
 
-- `ground.json`, `osm/Helsinki.osm.pbf`, `nls` and `kaari` supply the pinned base.
+- The [base hashes](../sources/extent/base.sha256) cover the ten intersecting NLS rasters, Helsinki OSM extract, Kaari features, terrain and building meshes, and five HSY files. The assembler verifies these bytes directly. Acquisition timestamps and optional bridge reports can vary.
 - `region/normalized` supplies the HSY building sample. See
   [regional source URLs and hashes](../sources/region/snapshot.tsv).
 - `extent/raw` holds the new [MML 2 m sheets](https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L41/).
@@ -39,7 +39,13 @@ municipal carriageways, OSM roads, buildings and water features. An empty road
 count may indicate open water or a source gap.
 
 Kaari IDs and mesh offsets stay intact. The extension adds 492 HSY footprints
-and 16,390 OSM ways and relations with no assigned elevation or mesh.
+and 16,388 OSM ways and relations with no assigned elevation or mesh.
+The source importer keeps layer, location and parking tags. It omits below-ground
+footprints when location is explicitly underground or underground parking is
+paired with a negative layer. An explicit surface location or positive count of
+above-ground storeys takes precedence. This excluded w688214510 and w1323916721
+and preserved the surface levels of w168200784. Exactly two records disappeared
+from the 40,726 original buildings. The other geometries were unchanged.
 Municipal tree and street inventories end at Kaari. OSM features beyond it
 depend on mapped tags. The importer preserves the Kaari water polygons and
 clips OSM coastline faces and inland water to the extension. Shoreline surveys

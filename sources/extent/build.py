@@ -18,6 +18,7 @@ from shapely.geometry import shape, mapping
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from sources.osm import extract
+from sources.acquire import LAND
 
 CACHE = ROOT/'.local/sources'
 BASE = CACHE/'kaari'
@@ -26,12 +27,9 @@ HEL = OUT/'helsinki'
 NORMAL = HEL/'normalized'
 T = 192
 E, N = 25497000, 6673000
-PINS = {
-    'ground.json': '3b2b2add2b02d410574a923dd03e1c8bd3b8eb217cbdda6ca3f22297aa75ad03',
-    'kaari/helsinki/manifest.json': 'c4a2c85d8f8f463d4489d309029fa7ae4a6d0f2e42d5f2c92077bce53d06fef0',
-    'kaari/osm/manifest.json': '04840b1a2fcb5fb51fc8e0ac83cf72695e5f8d46d0766dce0bf611d97d9e57b4',
-    'region/normalized/index.json': 'ff647e3696965eef3f4bc05d95f3f4fa2ccf41d07f03ad0a29a02af8d7433b0a',
-}
+BASE_HASHES = Path(__file__).with_name('base.sha256')
+PINS = {name:sha for sha,name in (r.split() for r in BASE_HASHES.read_text().splitlines())}
+KAARI_BOUNDS = (25492200,6670400,25504200,6678800)
 MML = 'https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L41/'
 
 
@@ -53,14 +51,20 @@ def check(path, expected):
     return path
 
 
+def verify_base(root, pins):
+    for name,sha in pins.items():
+        check(root/name,sha)
+
+
 def write(path, data):
     tmp = path.with_suffix('.tmp')
     tmp.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
     tmp.replace(path)
 
 
-def sheets(ground, area, offline):
-    records = {name: info for name, info in ground.items() if name.startswith('nls/')}
+def sheets(area, offline):
+    records = {name:dict(url=LAND[name],sha256=sha)
+               for name,sha in PINS.items() if name.startswith('nls/')}
     for line in Path(__file__).with_name('sheets.sha256').read_text().splitlines():
         sha, filename = line.split()
         records['extent/raw/'+filename] = dict(url=MML+filename, sha256=sha)
@@ -77,7 +81,9 @@ def sheets(ground, area, offline):
                 raise ValueError(name)
             tmp.write_bytes(data)
             check(tmp, meta['sha256']).replace(path)
-        with rasterio.open(check(path, meta['sha256'])) as src:
+        if name.startswith('extent/'):
+            check(path, meta['sha256'])
+        with rasterio.open(path) as src:
             if area.intersects(sh.box(*transform_bounds(src.crs, 3879, *src.bounds))):
                 selected[name] = meta
     return selected
@@ -123,12 +129,27 @@ LINE_FEATURES = {'place','covered','segregated','building','sidewalk:left','side
                  'sidewalk:both','cycleway:left','cycleway:right','cycleway:both'}
 
 
-def osm(area, prior):
+def osm_properties(tags):
+    floors = tags.get('building:levels','')
+    return dict(building=tags['building'], floors=int(floors) if floors.isdecimal() else None,
+                **{k:tags[k] for k in ('layer','location','parking') if k in tags})
+
+
+def below_street(props):
+    if props.get('location') in ('surface','overground') or (props.get('floors') or 0)>0:
+        return False
+    layer = str(props.get('layer',''))
+    below = layer.startswith('-') and layer[1:].isdecimal() and int(layer)<0
+    return props.get('location')=='underground' or (props.get('parking')=='underground' and below)
+
+
+def osm(area):
     folder = OUT/'osm'
     folder.mkdir(exist_ok=True)
-    pbf = check(CACHE/'osm/Helsinki.osm.pbf', prior['source']['sha256'])
+    source = 'osm/Helsinki.osm.pbf'
+    pbf = CACHE/source
     shutil.copyfile(pbf,folder/pbf.name)
-    rows = check(BASE/'osm/features.jsonl',prior['sha256'])
+    rows = BASE/'osm/features.jsonl'
     seen = set()
     footprints, coasts, lakes = [], [], []
     factory = osmium.geom.WKBFactory()
@@ -156,9 +177,7 @@ def osm(area, prior):
                     continue
                 if building and building != 'no':
                     uid = ('w' if obj.from_way() else 'r')+str(obj.orig_id())
-                    floors = obj.tags.get('building:levels','')
-                    footprints.append((uid,g,dict(building=building,
-                        floors=int(floors) if floors.isdecimal() else None)))
+                    footprints.append((uid,g,osm_properties(obj.tags)))
                 elif obj.tags.get('natural') == 'water':
                     lakes.append(g)
                 continue
@@ -191,7 +210,7 @@ def osm(area, prior):
                 continue
             tags = {k:v for k,v in obj.tags if k in extract.KEEP or k in LINE_FEATURES}
             output.write((json.dumps([uid,tags,points],ensure_ascii=False,separators=(',',':'))+'\n').encode())
-    write(folder/'manifest.json',dict(bbox=area.bounds, source=prior['source'],
+    write(folder/'manifest.json',dict(bbox=area.bounds, source=dict(url=LAND[source],sha256=PINS[source]),
                                      sha256=digest(folder/'features.jsonl')))
     return footprints,coasts,lakes
 
@@ -226,12 +245,12 @@ def water(area, city, coast, lakes, collection):
     return collection
 
 
-def regional(index):
+def regional():
     rows = {}
-    for entry in index:
-        if not entry['path'].endswith('_pks_rakennukset_paivittyva.geojson'):
+    for name in PINS:
+        if not name.endswith('_pks_rakennukset_paivittyva.geojson'):
             continue
-        path = check(ROOT/entry['path'],entry['sha256'])
+        path = CACHE/name
         for feature in json.loads(path.read_bytes())['features']:
             p = feature['properties']
             uid = 'hsy'+p['source_id']
@@ -246,7 +265,7 @@ def buildings(collection, city, groups):
     for group in groups:
         index = sh.STRtree(existing)
         for uid,g,props in group:
-            if city.covers(g) or not g.area:
+            if city.covers(g) or not g.area or below_street(props):
                 continue
             hits = index.geometries[index.query(g)]
             if len(hits) and np.any(sh.area(sh.intersection(hits,g)) > .1*np.minimum(sh.area(hits),g.area)):
@@ -270,14 +289,14 @@ def coverage(tiles, city, layers):
     return rows
 
 
-def vectors(area, city, tiles, index, prior):
+def vectors(area, city, tiles):
     NORMAL.mkdir(parents=True,exist_ok=True)
     old = BASE/'helsinki/normalized'
     for name in ('streets.geojson','trees.geojson','buildings_lod2.npz'):
         shutil.copyfile(old/name,NORMAL/name)
-    footprints,coast,lakes = osm(area,prior)
+    footprints,coast,lakes = osm(area)
     data = buildings(json.loads((old/'buildings.geojson').read_bytes()),city,
-                     [regional(index),footprints])
+                     [regional(),footprints])
     write(NORMAL/'buildings.geojson',data)
     layers = dict(buildings=[shape(f['geometry']) for f in data['features']])
     del data
@@ -300,23 +319,20 @@ def vectors(area, city, tiles, index, prior):
 
 def build(tiles, offline):
     area = sh.box(*bounds(tiles)).buffer(T,join_style='mitre')
-    ground,base,prior,index = [json.loads(check(CACHE/name,sha).read_bytes())
-                               for name,sha in PINS.items()]
-    city = sh.box(*base['bbox'])
+    city = sh.box(*KAARI_BOUNDS)
     if not area.covers(city):
         raise ValueError('Expansion must include the Kaari source extent')
-    for name,sha in base['outputs'].items():
-        check(BASE/'helsinki'/name,sha)
+    verify_base(CACHE,PINS)
     OUT.mkdir(exist_ok=True)
-    dem = sheets(ground,area,offline)
+    dem = sheets(area,offline)
     (OUT/'manifest.json').unlink(missing_ok=True)
     counts = terrain(area,[CACHE/k for k in dem],BASE/'helsinki/raw/terrain.tif',HEL/'raw')
     print('Terrain pixels by source resolution',counts,flush=True)
-    vectors(area,city,tiles,index,prior)
+    vectors(area,city,tiles)
     outputs = {str(path.relative_to(OUT)):digest(path) for path in [
         *sorted(NORMAL.iterdir()),HEL/'raw/terrain.tif',HEL/'raw/coverage.tif',
         OUT/'osm/manifest.json',OUT/'osm/features.jsonl',OUT/'coverage.json']}
-    write(HEL/'manifest.json',dict(bbox=area.bounds,baseline=PINS['kaari/helsinki/manifest.json'],
+    write(HEL/'manifest.json',dict(bbox=area.bounds,baseline=digest(BASE_HASHES),
         outputs={k.removeprefix('helsinki/'):v for k,v in outputs.items() if k.startswith('helsinki/')}))
     outputs['helsinki/manifest.json'] = digest(HEL/'manifest.json')
     write(OUT/'manifest.json',dict(tiles=tiles,compile_en=bounds(tiles),bbox=area.bounds,

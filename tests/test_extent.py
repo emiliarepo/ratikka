@@ -87,3 +87,37 @@ def test_real_assembly():
         with rasterio.open(OUT/'helsinki/raw/coverage.tif') as mask:
             for direction in ('15-0','15-1'):
                 assert {int(v[0]) for v in mask.sample(shapes[direction]['points'])} == {1,2}
+
+
+def test_preserve_surface_buildings_and_exclude_garages_below_the_street():
+    from sources.extent.build import below_street, osm_properties
+    for use in ('garage', 'yes'):
+        tags = dict(building=use, parking='underground', layer='-1')
+        p = osm_properties(tags)
+        assert p['parking'] == tags['parking'] and p['layer'] == '-1'
+        assert below_street(p)
+        assert not below_street(osm_properties(dict(tags, location='surface')))
+        assert not below_street(osm_properties({**tags,'building:levels':'3'}))
+    assert below_street(osm_properties(dict(building='yes', location='underground')))
+    for tags in [dict(layer='-1'),dict(parking='underground'),
+                 {'building:levels:underground':'2','building:levels':'3'}]:
+        assert not below_street(osm_properties(dict(tags,building='yes')))
+    data = buildings({'features':[]},sh.box(0,0,1,1),
+                     [[('w1',sh.box(2,2,4,4),p),('w2',sh.box(5,5,7,7),dict(floors=2))]])
+    assert [f['id'] for f in data['features']] == ['w2']
+
+
+def test_verify_required_bytes_independently_of_ground_inventory(tmp_path):
+    from sources.extent.build import verify_base
+    sheet = tmp_path/'sheet.tif'
+    sheet.write_bytes(b'checked terrain')
+    pins = {sheet.name:digest(sheet)}
+    for acquisition in ({}, {'bridges/123.pdf':{'cached':'different time'}}):
+        (tmp_path/'ground.json').write_text(json.dumps(acquisition))
+        verify_base(tmp_path,pins)
+    sheet.write_bytes(b'changed terrain')
+    with pytest.raises(ValueError,match='Unexpected SHA-256'):
+        verify_base(tmp_path,pins)
+    sheet.unlink()
+    with pytest.raises(FileNotFoundError):
+        verify_base(tmp_path,pins)
