@@ -212,10 +212,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const audible=!paused&&!settings.muted&&!!settings.volume
     crowd.update({clock:j.clock,eye,inside:!!own&&view!=='exterior',stops,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
-    if(mix&&audible){
+    if(mix){
       mix.level(settings)
       const car=own??nearest
-      if(car){
+      if(car&&!paused){
         const {direction,frame:f}=car
         const r=j.service.routes[direction]
         const a=r.pose(f.s-5),b=r.pose(f.s+5),p=r.pose(f.s)
@@ -223,7 +223,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         const u=clamp(dx*p.tx+dz*p.tz,-44,44)
         const dist=Math.hypot(dx-u*p.tx,dz-u*p.tz)
         const pan=clamp(((dx-u*p.tx)*Math.cos(camera.rotation.y)-(dz-u*p.tz)*Math.sin(camera.rotation.y))/Math.max(dist,1),-1,1)
-        mix.sound.update({clock:j.clock,dt,view,speed:f.speed,doors:f.doors,
+        mix.sound.update({clock:j.clock,dt,view,speed:f.speed,doors:f.doors,muted:!audible,
           acceleration:dt>0?clamp((f.speed-previousSpeed)/dt,-1.6,1.6):0,curvature:Math.hypot(a.tx-b.tx,a.tz-b.tz)/10,
           station:light,distance:own?0:Math.max(0,dist-1.6),pan:own?0:pan,manualDoors:j.mode==='drive',
           calls:!!own&&settings.calls&&settings.speech>0,next:own&&f.stop===undefined?r.stops[f.next]?.station:undefined})

@@ -13,6 +13,7 @@ export interface MetroSoundFrame {
   pan: number;
   curvature?: number;
   manualDoors?: boolean;
+  muted?: boolean;
   next?: string;
   calls: boolean;
 }
@@ -82,7 +83,7 @@ export function metroCues() {
       axle = (axle + 1) % 6;
     }
     return {
-      call: call && f.calls && f.view !== 'platform' ? next : undefined,
+      call: call && !f.muted && f.calls && f.view !== 'platform' ? next : undefined,
       open,
       warn,
       close: delta < 0 && doors === 0,

@@ -1,4 +1,4 @@
-"""Render the first scheduled leg in Chromium with the host at unity gain."""
+"""Render Kamppi to Rautatientori in Chromium with the host at unity gain."""
 import base64
 import gzip
 import json

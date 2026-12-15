@@ -49,7 +49,7 @@ test('no replay after a pause, muted leg, platform visit or brief encounter', ()
   assert.equal(cues.update({ ...base, clock: 4 })?.call, base.next);
   assert.equal(cues.update({ ...base, clock: 4 }), undefined);
   assert.equal(cues.update({ ...base, clock: 9 })?.call, undefined);
-  for (const settings of [{ calls: false }, { view: 'platform' }] as const) {
+  for (const settings of [{ calls: false }, { view: 'platform' }, { muted: true }] as const) {
     cues.reset();
     cues.update({ ...base, ...settings });
     assert.equal(cues.update({ ...base, ...settings, clock: 5 })?.call, undefined);

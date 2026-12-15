@@ -53,9 +53,12 @@ export async function speechCheck(next: string) {
 export async function render(pack: unknown, mode: 'metro' | 'tram' | 'platform' | 'cab', hz: number) {
   const route = metroService(readMetro(pack)).routes[0],
     run = route.runs[0];
+  // Compare the same departure and arrival even when the line grows at either end.
+  const from = route.stops.findIndex((s) => s.station === '1000102');
+  if (from < 0 || route.stops[from + 1]?.station !== '1000103') throw Error('Missing Kamppi to Rautatientori leg');
   const rate = 48000,
-    start = run.calls[0].depart - 4,
-    duration = run.calls[1].depart - start + 4;
+    start = run.calls[from].depart - 4,
+    duration = run.calls[from + 1].depart - start + 4;
   const c = new OfflineAudioContext(2, rate * duration, rate);
   const effects = c.createGain();
   effects.connect(c.destination);
@@ -87,10 +90,10 @@ export async function render(pack: unknown, mode: 'metro' | 'tram' | 'platform' 
     const a = route.pose(p.s - 5),
       b = route.pose(p.s + 5);
     const curvature = Math.hypot(a.tx - b.tx, a.tz - b.tz) / 10;
-    const offset = p.s - route.stops[1].s;
+    const offset = p.s - route.stops[from + 1].s;
     const distance = Math.max(0, Math.abs(offset) - 44);
     const station =
-      1 - Math.min(1, Math.max(0, (Math.min(Math.abs(offset), p.s - route.stops[0].s) - 48) / 75));
+      1 - Math.min(1, Math.max(0, (Math.min(Math.abs(offset), p.s - route.stops[from].s) - 48) / 75));
     const view = mode === 'platform' || mode === 'cab' ? mode : 'saloon';
     effects.gain.value = t >= duration - 4 && t < duration - 3 ? 0 : 1;
     if (t >= duration - 1) metro?.dispose();

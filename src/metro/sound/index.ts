@@ -154,6 +154,11 @@ export function createMetroSound(
       inside = cab || view === 'saloon';
     if (!f.calls || view === 'platform' || !f.next) voice.silence();
     const cue = cues.update(f);
+    // Keep consuming departure cues so unmuting never plays a missed call.
+    if (f.muted) {
+      if (!quiet) silence();
+      return;
+    }
     if (!cue && quiet) return;
     if (cue?.call) {
       const code = codes.get(cue.call);
