@@ -48,3 +48,31 @@ The corresponding combined landscape test recorded 21 callbacks per direction, 6
 ## Visual review and remaining checks
 
 The landscape stop name and small desk markings are slightly clearer at 1.05. Cloud structure, fine overhead wires, tree crowns and nearby paving remain visible. Distant lettering remains soft and thin wires still show stair steps. The original portrait crop clips both side screens. The combined Puhelin moving frame fits all three, with visible leaning walls at the sides. No obvious new terrain cracks in these views. Test on hardware with sustained turns, bridge crosswinds, repeated ground transitions and cold starts in both directions. Check LCD readability, wire shimmer, memory plateau, battery, heat, input response and repeated resize cost before accepting the boost for release. No phone result or release approval is implied.
+
+## Desktop ground in motion • 15 December 2026
+
+On the way to Kalasatama a single dense 192 m tile could submit all 75,264 triangles even when only one corner entered the view. The streaming scene now uses four 96 m patches for each 1 m desktop grid, including the tiles forced to that resolution at the metro portal. Each pass uses Three's own camera and patch bounds. There is no visibility history or change to the tile selection, heights, shading or fog. The 2 m and 4 m desktop grids stay whole. Coarse Light on touchscreens keeps its existing subdivision.
+
+Four patches repeat 391 vertices along shared edges and skirts per dense tile. The same 75,264 triangles remain available. A nine-patch desktop trial saved more triangles but added about 16 terrain calls per High tram frame and 18 near the metro platform. Four patches added about seven in each case.
+
+### Local comparison
+
+Mean terrain submissions per outdoor view, including the coarse background. Each row covers 16 paired views in headless Chromium at 960 × 540 with the seven-station city.
+
+| Moving view | Preset | Whole triangles | Patched triangles | Reduction | Calls before → after |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Line 12 | Light | 362,496 | 306,048 | 15.6% | 22.8 → 26.5 |
+| Line 12 | High | 817,644 | 756,492 | 7.5% | 62.9 → 69.4 |
+| Kalasatama viaduct | Light | 421,152 | 364,704 | 13.4% | 22.0 → 28.0 |
+| Kalasatama viaduct | High | 905,664 | 802,176 | 11.4% | 61.3 → 70.0 |
+| Kalasatama platform approach and departure | Light | 440,448 | 360,480 | 18.2% | 23.1 → 28.3 |
+| Kalasatama platform approach and departure | High | 848,928 | 768,960 | 9.4% | 60.4 → 67.0 |
+
+Of 96 before/after image pairs, 86 matched exactly. The largest difference was one 8-bit channel step. No new gaps or lighting changes were visible. These are geometry counts from short moving samples. Frame pacing, GPU time and physical phones remain unmeasured.
+
+### Repeat the check
+
+- Run `npm run build` and `node --test tests/ilma.test.mjs tests/metrosilta.test.mjs` with the expanded city. The checks compare every oriented face and normal, test visibility on reversal and exercise the real portal cut.
+- Use the Python Playwright harness with both directions and simulation steps of 1/15 and 1/60 s. For line 12 start at noon coasting at 8 m/s, 500 m along 12-0 or 500 m before the last stop on 12-1. Advance four successive 1/15 s intervals. Use the cab for the first two samples and the window seat for the next two. The route distances agreed across rates. Separate tram runs had up to 3.8 mm of vertical camera variation.
+- Use the metro views fixture's eastbound approach to the last stop and westbound exit from the first. Sample at 5 s before arrival and 4 s after departure. Repeat 16 s earlier eastbound and 16 s later westbound. From each start use four successive samples spaced 1/15 s apart, again cab then saloon. Metro camera matrices matched across rates.
+- For each pose, render twice without advancing. Swap only the split fields for whole meshes made with `city.terrain.create(tile, level, undefined, field.material)` and restore them for the second draw. Count calls and indexed triangles under the terrain layer in `renderBufferDirect`. Compare the final canvas RGB values at the same camera pose. Dispose temporary geometry with the shared material retained.

@@ -418,14 +418,16 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     }
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'>,level:TerrainLevel,mobile=false,retained?:TerrainMesh['material']){
+  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'>,level:TerrainLevel,mobile?:boolean,retained?:TerrainMesh['material']){
     const opening=cut?.(tile.x,tile.z,SIZE)
     const material=retained??surface(shared,tile,null,null,opening)
     // Coarser triangles can cross the track beyond the retaining wall.
     if(opening)level=0
-    // Only the two dense grids benefit from finer culling. Each patch has
-    // independent buffers so its first upload waits until it enters the view.
-    const step=[1,2,4][level],parts=mobile?[3,2,1][level]:1
+    // Stream the 1 m grid in 96 m patches on desktop. Mobile also
+    // splits the 2 m grid to defer uploads. Omit the device flag for a
+    // whole tile in shader warmup and offline geometry checks.
+    const step=[1,2,4][level]
+    const parts=mobile===undefined?1:(mobile?[3,2,1]:[2,1,1])[level]
     const span=SIZE/step/parts
     const i=tile.x/SIZE,k=tile.z/SIZE
     // Keep interior shorelines at the surveyed edge. Outside the survey
