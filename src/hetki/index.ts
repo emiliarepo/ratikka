@@ -112,7 +112,11 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs
         draw(a,clock,NaN,ctx.season)
     })
     if(setPieces(eye,ground,ctx,clock,(p,r)=>
-      !!overlaps(p,game?.walker??ctx.walker,r)||!!ctx.people?.some(o=>overlaps(p,o,r))))group.visible=true
+      !!overlaps(p,game?.walker??ctx.walker,r)||!!ctx.people?.some(o=>overlaps(p,o,r)),
+      s=>{
+        const d=(s.x-eye.x)**2+(s.y+1.5-eye.y)**2+(s.z-eye.z)**2
+        if(d<nearest){nearest=d;speaker=s}
+      }))group.visible=true
     const nearby=cells.get(cellKey(eye.x,eye.z))??empty
     if(nearby!==sites){
       for(const old of sites)if(!nearby.includes(old)){
