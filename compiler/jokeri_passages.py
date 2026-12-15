@@ -147,6 +147,39 @@ def overhead(city, pair, area):
         yield model
 
 
+def landings(city, model, area):
+    """Tie an isolated upper road end to its mapped continuation on dry ground."""
+    level = model.get('axis')[5]
+    for key in model.get('members'):
+        member = city.ways.by_id[key]
+        kind = member.get('highway')
+        if not kind or member.g.is_ring:
+            continue
+        for end in (member.g.coords[0], member.g.coords[-1]):
+            point = sh.Point(end)
+            links = [f for f in city.ways.near(point) if f.id != key and f.get('highway')
+                     and end in (f.g.coords[0], f.g.coords[-1])]
+            if len(links) != 1:
+                continue
+            link, = links
+            if (link.get('highway') != kind or link.get('area') == 'yes'
+                    or link.get('bridge') or link.get('tunnel') or link.g.length < 40):
+                continue
+            line = link.g if link.g.coords[0] == end else sh.reverse(link.g)
+            approach = substring(line, 0, 40)
+            radius = walkway_width(link)/2+1
+            if approach.distance(area) < radius+5:
+                continue
+            # A large residual can indicate another level below a viaduct.
+            xy = sh.get_coordinates(approach.segmentize(1))
+            if np.max(abs(city.land.height(xy)-level)) > 2:
+                continue
+            patch = Patch(city.land, approach.buffer(radius+4).bounds)
+            s = sh.line_locate_point(approach, sh.points(patch.pts)).reshape(patch.h.shape)
+            weight = ease((40-s)/38)*ease((radius+4-patch.distance(approach))/4)
+            patch.blend(level, weight)
+
+
 def prepare(city):
     if not hasattr(city.land, 'jokeri'):
         return
@@ -159,7 +192,10 @@ def prepare(city):
         if pair[0][1]['kind'] == 'tunnel':
             models.append(tunnel(city, pair, sides, area))
         else:
-            models.extend(overhead(city, pair, area))
+            spans = list(overhead(city, pair, area))
+            for model in spans:
+                landings(city, model, area)
+            models.extend(spans)
         beds.append(floor(city.land, pair, area))
     city.surfaces = Layer([*city.surfaces, *beds])
     city.crossings = Layer([*city.crossings, *models])
