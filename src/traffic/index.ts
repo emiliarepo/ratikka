@@ -537,6 +537,19 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
     // approaches still need the complete exit to keep it clear.
     if(!a.exit&&d>=a.limit&&d>=16)break
   }
+  // The long body of a bus can swing into a nearby vehicle between
+  // integer samples at a junction. See that contact while there is
+  // still braking room instead of discovering it at the last tick.
+  if(actor.kind==='bus'&&near.length){
+    const ahead=sample(actor,10)
+    if(actor.p.tx*ahead.tx+actor.p.tz*ahead.tz<.97||actor.path[0].length-actor.s<12){
+      const finish=Math.min(16,Math.ceil(horizon))
+      for(let d=.25;d<=finish&&d<a.limit;d+=.25){
+        const p=sample(actor,d)
+        for(const b of near)if(overlaps(p,b.p,.32))reserve(a,Math.floor(d),b,'body')
+      }
+    }
+  }
   if(a.exit&&clear<3&&(a.limit>a.exit||actor.admission))longCrossing(a,grid,rail,clear)
   if(a.exit||actor.crossing){
     const t=rail.opposed(a,trams,clearance,draining)
