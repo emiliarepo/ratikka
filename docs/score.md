@@ -1,6 +1,6 @@
 # Music for RATIKKA
 
-Local masters, 15 December 2026. The requested second collection adds 7 min 58.14 s, bringing the local score to 15 min 40.26 s. Publication is pending. The owner asked for a menu theme and calm background music that leaves space for the journey. Each piece ends on its own. Leave silence between pieces and check announcement intelligibility in the game.
+The second collection shipped in 1.3.0. It added 7 min 58.14 s, bringing the eight-piece score to 15 min 40.26 s. The owner asked for a menu theme and calm background music that leaves space for the journey. Each piece ends on its own. Leave silence between pieces and check announcement intelligibility in the game.
 
 | Local MP3 | Title | Decoded duration | Integrated loudness | True peak | Loudness range |
 | --- | --- | ---: | ---: | ---: | ---: |

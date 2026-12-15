@@ -40,19 +40,19 @@ const platform=paint()
 
 function platformMesh(d:TrackPlatform){
   const m=new Batch(),n=d.points.length-1,L=d.end-d.start
-  const ramp=platformRamp(L)
+  const ramp=platformRamp(L,d.flatLength)
   for(let i=0;i<n;++i){
     const a=d.points[i],b=d.points[i+1],lo=i*L/n,hi=(i+1)*L/n
     // Split a slab at the ramp crest so interpolation cannot lower the sill.
     const knee=i<n/2?ramp:L-ramp
-    if(L<34&&lo<knee&&knee<hi){
+    if((L<34||d.flatLength!==undefined)&&lo<knee&&knee<hi){
       const mid=pathPoint(a,b,(knee-lo)/(hi-lo))
       slab(a,mid,lo,knee,i,true)
       slab(mid,b,knee,hi,i,false)
     }else slab(a,b,lo,hi,i,true)
   }
   function slab(a:Sample,b:Sample,lo:number,hi:number,i:number,joint:boolean){
-    const ya=platformHeight(lo,L),yb=platformHeight(hi,L)
+    const ya=platformHeight(lo,L,d.flatLength),yb=platformHeight(hi,L,d.flatLength)
     const p=(pt:Sample,r:number,dy:number)=>offset(pt,(1.35+r)*d.side,dy)
     const band=(l:number,r:number,y0:number,y1:number,c:Ink)=>m.quad(p(a,l,ya+y0),p(a,r,ya+y1),p(b,r,yb+y1),p(b,l,yb+y0),c)
     const side=(r:number,c:Ink)=>m.quad(p(a,r,ya),p(b,r,yb),p(b,r,-.22),p(a,r,-.22),c)
@@ -103,7 +103,9 @@ function nearestLine(route:Route){
     return route.nearest(p.x,p.z,(at-6)*route.step,(at+6)*route.step)
   }
 }
-export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mobile=false,streamPlatforms=false}={}){
+type TrackOptions={mobile?:boolean;stream?:boolean;streamPlatforms?:boolean}
+export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,options:TrackOptions={}){
+  const {mobile=false,stream=mobile,streamPlatforms=false}=options
   const finish=railFinish()
   const railLayer=group('rails'),wireLayer=group('overhead'),stops=group('platforms')
   const blocks:(Resident & XZ)[]=[],furniture:Station[]=[]
@@ -162,7 +164,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     for(let start=0;start<n;start+=185){
       const end=Math.min(n,start+185),lines=new Batch()
       const mid=route.pose((start+end)*.5*route.step)
-      if(mobile)sections.push({route,start,end,mid,breaks,mesh:null,built:false})
+      if(stream)sections.push({route,start,end,mid,breaks,mesh:null,built:false})
       else block(rails(route,start,end,breaks),railLayer,mid,473)
       const step=5
       if(!paths.contactNetwork)for(let j=start;j<end;j+=step){
@@ -216,7 +218,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
   const defer:ContactDefer<Group>=(mid,range,build)=>{
     scenery.push({mid,range,build,items:null})
   }
-  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,mobile?defer:null)
+  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,stream?defer:null)
   function updateScenery(x:number,z:number){
     for(const row of scenery){
       const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
@@ -270,7 +272,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
   function update(camera:Camera,ctx:Frame){
     const {x,z}=camera.position
     finish.update(ctx)
-    if(mobile)updateRails(x,z)
+    if(stream)updateRails(x,z)
     if(scenery.length)updateScenery(x,z)
     for(const b of blocks)b.mesh.visible=(b.x-x)**2+(b.z-z)**2<b.range*b.range
     routeLamps.emissiveIntensity=ctx.night*2.5

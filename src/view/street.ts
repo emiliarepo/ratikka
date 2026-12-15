@@ -20,7 +20,7 @@ import {sideRails} from '../pointwork/index.js'
 import {localSurface} from '../core/spatial.js'
 import {createTraffic} from '../traffic/index.js'
 import {createWalkers} from '../walkers/index.js'
-import {createLife} from '../life/index.js'
+import {Avatar,createLife} from '../life/index.js'
 import {createVaihto} from '../vaihto/index.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=paint()
@@ -148,11 +148,13 @@ export class Neighbours{
   cars:(StreetVehicle&{d:number})[]=[]
   declare roadUsers?:RoadUser[]
   detail=1
+  private avatar:Avatar
   private previous=NaN
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(city:{ground:Ground},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]}){
+    this.avatar=new Avatar(city.ground)
     this.routes=routes
     this.traffic=traffic&&createTraffic(traffic,city.ground,routes)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
@@ -190,9 +192,11 @@ export class Neighbours{
     this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:actors,walking:game.mode==='walk',
       walker:game.walker,limit:[26,42,56][this.detail]})
     this.people.push(...cycles.slice(0,5+this.detail*3))
-    if(game.walker&&game.mode==='walk'&&game.view==='follow'&&game.showAvatar!==false){
+    if(game.walker&&game.mode==='walk'){
       const p=game.walker
-      this.people.push({id:98231,x:p.x,y:p.y,z:p.z,yaw:-p.bearing,pose:game.pace>.08?'walk':'stand',speed:game.pace,d:0})
+      const pose=this.avatar.sample(p,elapsed)
+      if(game.view==='follow'&&game.showAvatar!==false)
+        this.people.push({id:98231,x:p.x,y:p.y,z:p.z,...pose,pose:'walk',speed:game.pace,d:0})
     }
     this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})

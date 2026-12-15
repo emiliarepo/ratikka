@@ -1,5 +1,5 @@
 import {serviceTime} from '../linjat/model.js'
-import {RollingStock} from './rolling.js'
+import {RollingStock,labels} from './rolling.js'
 import {lineBar} from '../linjat/index.js'
 import {reverse} from '../linjat/model.js'
 import {Finder} from '../finder/index.js'
@@ -355,7 +355,7 @@ export class Pages{
       return '<div class="row">'+buttons+'</div>'
     }).join('')
     const start=groups.map(part=>'<div class="coach">'+compartment(part)+'</div>').join('')
-    const model=g.stock==='sparakoff'?'SpåraKOFF':g.stock==='valmet'?'Valmet MLNRV II':'Artic X54'
+    const model=labels[g.stock]
     return top('Choose a seat',model+' · '+g.number)+'<p class="seat-hint">Front ↑ · Scroll for all '+seats.length+' seats</p>'+`<div class="scroll cabin-plan">
       <div class="seatplan">${button('cab','Driver’s view','cabin','text')}${start}</div></div>
       <footer>${pill('stand','Stand in the aisle','walk')}</footer>`

@@ -1,3 +1,6 @@
+import {createX34} from '../x34/index.js'
+import {interiorCamera as shortCamera} from '../x34/camera.js'
+import {aisle as shortAisle} from '../x34/interior.js'
 import {sectionAt} from '../interior/index.js'
 import {centres,occupied} from '../interior/layout.js'
 import * as T from 'three'
@@ -39,6 +42,7 @@ export {loadOperatorMark}
 const q=new T.Quaternion(),tmp=new T.Vector3()
 const otherRotation=new T.Quaternion()
 export function aisleCamera(eye:T.Camera,tram:Car,p:Rider){
+  if(tram.stock==='x34')return shortCamera(eye,tram,p)
   if(tram.stock==='sparakoff')return restaurantCamera(eye,tram,p)
   if(tram.stock==='valmet')return interiorCamera(eye,tram,p)
   const {i,f}=sectionAt(p.z)
@@ -58,7 +62,11 @@ export function aisleCamera(eye:T.Camera,tram:Car,p:Rider){
 export function makeCar(route:Route,detail:Service['detail']='high',number=638,stock:Stock='x54'){
   const destination=route.destination
   if(stock==='valmet'&&(!kit||!valmetLine(route.line)))throw Error('Valmet needs a prepared loop service')
-  const tram=stock==='sparakoff'?restaurantCar({detail,destination}):stock==='valmet'&&kit?kit.createValmet({line:route.line,destination,number,detail}):createTram({line:route.line,destination,fleetNumber:number,detail})
+  const service={line:route.line,destination,number,detail}
+  const tram=stock==='x34'?createX34(service):
+    stock==='sparakoff'?restaurantCar({detail,destination}):
+    stock==='valmet'&&kit?kit.createValmet(service):
+    createTram({line:route.line,destination,fleetNumber:number,detail})
   const lengths=tram.sections.map(s=>s.length)
   function pose(s:number,state:Train|SessionTraffic,ctx:Frame){
     const sections='place' in tram?tram.place(route,s):bodySections(route,s,lengths,state.flip)
@@ -81,6 +89,11 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
   return {...tram,stock,pose,get route(){return route},setRoute(next:Route){route=next}}
 }
 export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false,lift=0){
+  if(tram.stock==='x34'&&'cabView' in tram){
+    if(view==='cab')return tram.cabView(eye,look)
+    if(view==='aisle')return shortCamera(eye,tram,shortAisle(0,Math.PI),-1,look)
+    if(view==='saloon')return shortCamera(eye,tram,null,seatIndex,look)
+  }
   if(tram.livery==='sparakoff'){
     if(view==='cab')return tram.cabView(eye,look)
     if(view==='aisle')return restaurantCamera(eye,tram,aisle(0,Math.PI),-1,look)
@@ -139,10 +152,17 @@ export class Fleet{
     this.current=makeCar(this.routes[key],'high',number,stock)
     this.group.add(this.player.group)
   }
-  addPassengers(tram:Car,selected?:number|null){
+  addPassengers(tram:Car,selected?:number|null,showDriver=true){
     if(tram.stock==='sparakoff')return
     const people=this.passengers
     const n=tram.seats.length,seed=tram.fleetNumber*101
+    if(showDriver&&tram.stock==='x34'&&n){
+      const body=tram.sections[0].group
+      tmp.copy(tram.driverEye.position)
+      tmp.y-=1.18
+      body.localToWorld(tmp)
+      people.push({id:seed+314,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y,speed:0,pose:'sit'})
+    }
     for(let i=0;i<n;++i){
       const seat=tram.seats[i],body=tram.sections[seat.section].group
       if(i===selected||!occupied(tram.fleetNumber,i))continue
@@ -159,7 +179,7 @@ export class Fleet{
     this.passengers.length=0
     if(inCar){
       if(!posed)this.player.pose(game.train.s,game.train,ctx)
-      this.addPassengers(this.player,game.view==='saloon'?game.seat:null)
+      this.addPassengers(this.player,game.view==='saloon'?game.seat:null,game.view!=='cab')
     }
     const here=camera.position
     const using=new Set<Car>()
@@ -173,8 +193,8 @@ export class Fleet{
       const dist=(pos.x-here.x)**2+(pos.z-here.z)**2
       if(dist>753*753)continue
       // Only the specific duty we just left owns the player's car.
-      // Other Valmets on the same platform need independent articulated bodies.
-      if((entry.stock==='valmet'||entry.stock==='sparakoff')&&game.ownsParkedCar(entry)){
+      // Other cars on the same platform need independent articulated bodies.
+      if((entry.stock==='x34'||entry.stock==='valmet'||entry.stock==='sparakoff')&&game.ownsParkedCar(entry)){
         const train=this.player
         train.setRoute(route)
         train.group.visible=true
