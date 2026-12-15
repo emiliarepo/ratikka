@@ -42,6 +42,26 @@ class BerthAudit(unittest.TestCase):
                 self.assertEqual(sample['geometric_berth']['packed_lane'],2)
                 self.assertIn('unknown',sample['legality'])
 
+    def test_refuses_berth_on_connected_but_unsampled_continuation(self):
+        edges=self.data['modes']['car']
+        edges[1]['next']=[(2,[[3.8,0,0],[40,0,0]])]
+        edges[2]['p']=[[40,0,0],[54,0,0]]
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'traffic.rc'
+            with gzip.open(path,'wt') as f:
+                json.dump(self.data,f)
+            proc=subprocess.run([sys.executable,str(Path(__file__).with_name('audit_berths.py')),
+                str(path),'car:0>1>2','car:3>4'],check=True,capture_output=True,text=True)
+            out=json.loads(proc.stdout)
+        for step in STEPS:
+            with self.subTest(step=step):
+                result=out['pairs']['car:0>1>2'][str(step)]
+                self.assertIsNone(result['geometric_berth'])
+                self.assertIn('beyond the sampled movement extent',result['berth_status'])
+                self.assertLess(result['sampled_center_m']['movement'][1],42)
+                self.assertGreater(result['sampled_center_m']['opposing'][1],0)
+                self.assertIn('unknown',result['live_occupancy'])
+
     def test_parallel_control(self):
         left,_=packed(self.data,'car:0>1>2')
         right,_=packed(self.data,'car:5>6')
