@@ -848,3 +848,62 @@ test('a circular queue leaves space to clear the next track after the tram passe
     assert.equal(passed.size,starts.length,JSON.stringify(sim.inspect(focus,200)))
   }
 })
+
+test('a queue on the far side leaves room for the rear to swing through a shared turn',()=>{
+  const turn:Point[]=[[15,0,-4.8],[11.79,0,-3.34],[10.81,0,-2.92],[10.13,0,-2.66],[8.66,0,-2.23],
+    [6.02,0,-1.61],[5.19,0,-1.46],[3.42,0,-1.25],[2.56,0,-1.12],[1.75,0,-.94],[1.06,0,-.68],
+    [.5,0,-.3],[.13,0,.22],[-.02,0,.93],[-.08,0,2.57],[-.14,0,3.43],[-.3,0,7.72],[-.43,0,14],[-.4,0,120]]
+  const merge:Point[]=[[-1,0,-22],[-.99,0,-14.19],[-.98,0,-11.58],[-.98,0,-10.47],[-1.03,0,-8.76],
+    [-1.19,0,-5.94],[-1.28,0,-4.21],[-1.26,0,-3.51],[-1.12,0,-2.86],[-.92,0,-2.24],[-.42,0,-1.04],
+    [-.21,0,-.42],[-.06,0,.23],[-.02,0,.93],[-.08,0,2.57],[-.14,0,3.43],[0,0,4.04],[.46,0,4.36],
+    [1.17,0,4.45],[2.05,0,4.38],[3.95,0,4.11],[4.82,0,4.05],[120,0,4.1]]
+  const kinds:Start['kind'][]=['bus','car','cycle']
+  for(const first of kinds)for(const second of kinds){
+    const starts=first==='bus'&&second==='car'?[5.7,6,6.3,6.5,6.7,7.2,7.7,8]:[6]
+    for(const s of starts)junction([
+      {kind:first,s:5.5,speed:s>6.5?1.5:0,path:turn,cleared:p=>p.z>13},
+      {kind:second,s,speed:5,path:merge,cleared:p=>p.x>10},
+      {kind:'car',speed:0,path:[[-.3,0,3],[-.4,0,140]],cleared:p=>p.z>20}
+    ],14,{cross:railSpur(8)})
+  }
+})
+
+test('two entrances cannot keep taking the same circulation space from each other',()=>{
+  const car:Edge[]=[]
+  for(const side of [1,-1]){
+    const p=(x:number,z:number):Point=>[x*side,0,z*side]
+    const j=car.length
+    car.push(
+      {w:j,v:5,p:[p(-90,-6),p(-8,-6)],next:[[j+1,[p(-8,-6),p(-5,-6)]]]},
+      {w:j+1,v:5,p:[p(-5,-6),p(5,-6)],next:[[j+2,[p(5,-6),p(8,-6)]],[(j+4)%6,[p(5,-6),p(5,6)]]]},
+      {w:j+2,v:5,p:[p(8,-6),p(150,-6)],next:[[j,[p(150,-6),p(150,-110),p(-90,-6)]]]}
+    )
+  }
+  for(const speed of [0,2,5])for(const offset of [-.3,0,.3]){
+    const starts:Start[]=[{id:1,kind:'car',edge:0,s:70,speed},{id:2,kind:'car',edge:3,s:70+offset,speed}]
+    const sim=createTraffic({version:1,modes:{car}},ground,{},starts)
+    const passed=new Set<number>()
+    for(let i=0;i<200;i++){
+      sim.advance(.1,[])
+      const cars=sim.inspect({x:0,z:0},150)
+      assert.equal(cars.length,2)
+      assert.ok(cars.filter(p=>Math.abs(p.x)<5).length<=1,'overbooked the loop')
+      for(const p of cars)if(p.x*p.tx>15)passed.add(p.id)
+      if(passed.size===2)break
+    }
+    assert.equal(passed.size,2,JSON.stringify({speed,offset}))
+  }
+})
+
+test('a bus leaves the crossing free for the rider holding up the opposing bus',()=>{
+  for(const s of [0,.5,1])junction([
+    {kind:'bus',speed:0,cleared:p=>p.x>21,path:[[-5.35,0,-5.89],[-4.5,0,-5.31],[.52,0,-1.97],
+      [5.3,0,1.22],[10.17,0,4.46],[19.48,0,10.67],[100,0,64]]},
+    {kind:'bus',s,speed:5,cleared:p=>p.x< -21,path:[[20.5,0,7.69],[11.86,0,1.92],[6.99,0,-1.32],
+      [2.21,0,-4.51],[-2.81,0,-7.85],[-3.43,0,-8.31],[-3.97,0,-8.81],[-4.45,0,-9.35],
+      [-5.27,0,-10.49],[-6.83,0,-13.24],[-7.4,0,-14.13],[-7.82,0,-14.71],[-8.29,0,-15.25],
+      [-8.83,0,-15.77],[-9.43,0,-16.25],[-100,0,-81]]},
+    {kind:'cycle',speed:0,cleared:p=>p.z< -15,path:[[2.73,0,-.06],[2.95,0,-.03],[3.7,0,-.06],
+      [4.43,0,-.2],[5.13,0,-.46],[5.78,0,-.83],[6.35,0,-1.3],[6.82,0,-1.88],[70,0,-95]]}
+  ],18)
+})
