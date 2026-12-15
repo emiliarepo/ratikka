@@ -224,6 +224,42 @@ def _kultavene(city, f, packed, origin):
     return panels(expected,641,np.full(len(expected),gap.max()))
 
 
+def isolated_hillside(city, f, tri, slab):
+    """Only trust a deep uphill cut on a detached, single residential shell."""
+    if f.get('tyyppi')!='Asuinrakennus' or not hasattr(city,'buildings'):
+        return False
+    # Require reciprocal survey agreement. A measured outline following
+    # only part of the registry can be one wing above a shared basement.
+    if not slab.boundary.buffer(.35).covers(f.g.boundary):
+        return False
+    site = slab.union(f.g)
+    if (any(other.id!=f.id for other in city.buildings.near(site,.35))
+            or city.ways.touches(site,1.9) or city.nodes.touches(site,1.9)):
+        return False
+    # Every directed edge needs one opposite mate. Traverse those mates
+    # to exclude open shells and disconnected or nested building parts.
+    mates = {}
+    for i,face in enumerate(tri.tolist()):
+        a,b,c = map(tuple,face)
+        for edge in ((a,b),(b,c),(c,a)):
+            if edge in mates or edge[0]==edge[1]:
+                return False
+            mates[edge] = i
+    neighbours = [[] for _ in tri]
+    for (a,b),i in mates.items():
+        if (b,a) not in mates:
+            return False
+        neighbours[i].append(mates[b,a])
+    seen = set()
+    todo = [0]
+    while todo:
+        i = todo.pop()
+        if i not in seen:
+            seen.add(i)
+            todo.extend(neighbours[i])
+    return len(seen)==len(tri)
+
+
 def fit(city, f, b, origin):
     """Only add vertical faces. Keep the existing floor for walking queries."""
     if (not b['mesh'] or b.get('landmark') or f.id in SPECIAL or b['ratu'] in FITTED
@@ -257,7 +293,10 @@ def fit(city, f, b, origin):
         return 0
     base = tri[:,:,1].min()
     gap = base-grade
-    if (grade.min()<35 or gap.max()>165 or gap.min() < -360
+    hillside = gap.min() < -360
+    if (grade.min()<35 or gap.max()>165
+            or (hillside and (evidence is not None or grade.max()>=tri[:,:,1].max()
+                              or not 2<=gap.max()<=105))
             or -40 < gap.max() < 2):
         return 0
     approaches = {} if gap.max()>=2 else None
@@ -268,7 +307,7 @@ def fit(city, f, b, origin):
     matched = sh.covers(f.g.boundary.buffer(.35),lines)
     if evidence is not None:
         matched &= evidence
-    partial = bool(approaches) or evidence is not None or not matched.all()
+    partial = hillside or bool(approaches) or evidence is not None or not matched.all()
     footprint = f.g
     if partial:
         # A registry recess or annex can disagree with one side of the
@@ -277,6 +316,8 @@ def fit(city, f, b, origin):
         if gap.max()<2 or not matched.any():
             return 0
         footprint, = sh.get_parts(sh.polygonize(lines))
+        if hillside and (not matched.all() or not isolated_hillside(city,f,tri,footprint)):
+            return 0
         if protected(city,footprint,footprint,separate_doors=True,
                      approaches=approaches or None,registry=f.g):
             return 0
@@ -307,6 +348,16 @@ def fit(city, f, b, origin):
     depth = np.zeros(len(edges))
     np.maximum.at(depth,owner,gap)
     take = (depth>=2) & matched
+    if hillside:
+        # A panel can change the client's wall coverage for a synthetic
+        # doorway. Never extend a wall running into the bank.
+        low = np.full(len(edges),np.inf)
+        np.minimum.at(low,owner,gap)
+        take &= low>=0
+        inside_grade = elevation(city.land.h,points-normal[owner])
+        if (inside_grade is None or not np.isfinite(inside_grade).all()
+                or np.any(abs(inside_grade-grade)>65) or np.any(outside-grade>65)):
+            return 0
     if partial:
         # Require the solid side of each retained wall to agree too.
         # The registry boundary could otherwise belong to an adjacent wing.
