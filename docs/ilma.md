@@ -68,7 +68,7 @@ Mean terrain submissions per outdoor view, including the coarse background. Each
 | Kalasatama platform approach and departure | Light | 440,448 | 360,480 | 18.2% | 23.1 → 28.3 |
 | Kalasatama platform approach and departure | High | 848,928 | 768,960 | 9.4% | 60.4 → 67.0 |
 
-Of 96 before/after image pairs, 86 matched exactly. The largest difference was one 8-bit channel step. No new gaps or lighting changes were visible. These are geometry counts from short moving samples. Frame pacing, GPU time and physical phones remain unmeasured.
+Of 96 before/after image pairs, 86 matched exactly. The largest difference was one 8-bit channel step. No new gaps or lighting changes were visible. The [paired desktop runs](terrain-cost.md) measured CPU and GPU time alongside frame intervals. The timing ranges overlapped. Sustained performance and physical phones remain unmeasured.
 
 ### Repeat the check
 
