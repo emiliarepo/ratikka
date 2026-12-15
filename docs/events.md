@@ -124,7 +124,7 @@ Run `python qa/hetki_season.py window ribbons tide bloom sails loom orbit` after
 
 ## Local neighbourhood cast
 
-These 16 scenes join the Christmas window and the Lux walk in the local batch of 18. They run from 07:00 to 22:00 in all seasons except the spring willow branches. The physical stop, route key and half-hour of arrival choose between the cast and a quiet platform. The choice holds within 96 metres until a route change or a clock jump. Pause holds the pose. Loading a trip reconstructs the motion from the game clock. A fresh load after a half-hour boundary can select a different cast because the arrival latch belongs to the view.
+These 16 scenes join the Christmas window and the Lux walk in the local batch of 18. They run from 07:00 to 22:00 in all seasons except the spring willow branches. The physical stop, route key, arrival half-hour and visit seed choose between the cast and a quiet platform. The choice starts within 96 metres and holds out to 104 metres until a route change or a clock jump. Pause holds the pose. Loading a trip reconstructs the motion from the game clock. A fresh load after a half-hour boundary can select a different cast because the arrival latch belongs to the view.
 
 | Stop | Gallery name | Look for |
 | --- | --- | --- |
@@ -190,6 +190,42 @@ done
 ```
 
 The phase is the number of seconds into an active half hour. Compare 2.25 and 22 to see the moving parts. A passing tram can hide the return cab view at Kumpula or Aalto. In that case check the other phase and the passenger window. Small details such as the cat's eyes and the cow's daisy are easiest to see from the near side. The line 15 cab starts 31 metres before the scene so the windscreen pillar clears the far platform.
+
+## Pocket theatres
+
+Local build. Sixteen more stops bring the expanded city to 64 encounters and the smaller city to 47. The eight on line 15 need the expanded city. Each performer has one role. The table gives the first active QA arrival from noon on the listed service, 2.25 seconds into that half hour. Choose summer except for the spring swan.
+
+| Stop | Service | Role | QA arrival | What to watch for |
+| --- | --- | --- | --- | --- |
+| Hakaniemi H0866 | 12-0 | punnet | 13:00 | In summer a market seller tosses the prize strawberry above the punnet. |
+| Gunillankallio H0882 | 12-0 | granite | 12:00 | A red-capped rock troll peeks over the granite. |
+| Sompasaari H0865 | 13-0 | tug | 12:00 | A tiny harbour tug pitches in a box of waves. |
+| Ooppera H0107 | 2-0 | encore | 12:00 | A dancer spins between velvet curtains on a portable opera stage. |
+| Hesperian puisto H0105 | 2-0 | cygnet | 12:00 | In spring a little swan turns on a pocket Töölönlahti. |
+| Mäkelänrinne H0269 | 7-0 | relay | 12:30 | A yellow swim cap and goggles bob up as a swimmer rolls into the next stroke. |
+| Merisotilaantori H0421 | 4-0 | semaphore | 12:30 | A sailor tests a blue and white signal flag in the wind. |
+| Tiilimäki H0125 | 4-0 | kiln | 13:00 | Three more bricks teeter on a half-built arch at Brick Hill. |
+| Kauppamyllyntie H0715 | 15-0 | mill | 12:00 | A gust sets a model mill spinning. |
+| Karhukallio H0717 | 15-0 | honey | 12:00 | A bear cub checks both ways before ducking into the honey. |
+| Veräjämäki H0725 | 15-0 | gate | 12:00 | A yellow garden gate swings open on Gate Hill. |
+| Oulunkylän asema H0727 | 15-0 | vinyl | 12:00 | A musician tries to slip a spinning record into a red sleeve. |
+| Huopalahden asema H0745 | 15-0 | felt | 12:00 | A feathered green felt hat refuses to stay in the box. |
+| Takomotie H0751 | 15-0 | forge | 12:00 | A model forge hammers a glowing billet. |
+| Linnoitustie E0765 | 15-0 | keep | 12:00 | A portcullis rises between two towers on Fortification Road. |
+| Lahdenpohja E0769 | 15-0 | floatplane | 12:30 | In summer a floatplane takes off from the little bay. |
+
+A live session draws one seed. Each street gets its own sequence of visits, including quiet ones. Crossing the half hour or closing time while watching keeps the original decision. Starting a new service or jumping the clock resets it. The gallery uses `?qa` (seed zero) to preserve the published half-hour replays. The typed test uses seed 42 to compare repeated visits at both frame rates.
+
+```sh
+python qa/hetki_season.py punnet granite tug encore cygnet relay semaphore kiln mill honey gate vinyl felt forge keep floatplane
+for hz in 15 60; do
+  for side in 1 -1; do
+    python qa/hetki_season.py --view cab --hz "$hz" --side "$side" punnet granite
+  done
+done
+```
+
+The line 12 cab shows the strawberry and the troll’s red cap more clearly than the troll’s face. Return cab replays use noon for both roles. From the platform the windmill can appear edge-on, the troll sometimes shows only its cap, and the sleeve hides most of the record at the bottom of its travel. Try the other side or a later phase.
 
 ## Metro platforms
 

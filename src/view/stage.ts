@@ -14,6 +14,7 @@ import {routesFrom,mod} from '../core/route.js'
 import {DutyTable,dutyRoutes} from '../core/duties.js'
 import {fitBridges} from '../bridges/index.js'
 import {createSoundscape} from '../audio/index.js'
+import {stopCalls} from '../audio/speech.js'
 import {createSky,type SkyTime} from './weather.js'
 import {createLighting} from './lighting.js'
 import {CityView} from './city.js'
@@ -35,6 +36,10 @@ export interface StageSettings {
   muted:boolean
   volume:number
   effects?:number
+  calls:boolean
+  voices:boolean
+  captions:boolean
+  speech:number
   reduced:boolean
   touch:boolean
   season:SkyTime['season']
@@ -56,7 +61,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   display.toneMapping=T.NeutralToneMapping
   display.shadowMap.enabled=true
   display.shadowMap.type=T.PCFShadowMap
-  const sound=createSoundscape()
+  const caption=document.getElementById('speech-caption')
+  const calls=stopCalls()
+  const sound=createSoundscape(line=>{
+    if(!caption)return
+    caption.textContent=line??''
+    caption.hidden=line===null||!settings.captions
+  })
   progress(.08)
   await nextPaint()
   const [cityRaw,pathsRaw,horizonRaw,timetable,network,trafficRaw,walkersRaw,fronts]=await Promise.all([
@@ -144,6 +155,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const warm=createWarmup(display,scene,camera,city,settings,rainlight)
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false){
     signals.reset()
+    calls.reset()
+    sound.resetSpeech()
     const gameMode=options.mode
     let pos
     if(gameMode==='menu')pos=title()
@@ -201,7 +214,25 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.update(game,ctx,camera,true)
     life.update(game,ctx,camera,forward)
     signals.update(ctx,camera.position,game,life.roadUsers)
-    hetki.update({...ctx,people:life.people},camera.position,game)
+    const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
+    const silent=menu||game.paused||settings.muted||lens.free||lens.bird
+    const speech=sound.speaking(silent?0:settings.volume*settings.speech)
+    if(speech){
+      if(game.walking)calls.reset()
+      else if(settings.calls&&game.train.doors<.01){
+        const code=calls.next(game.key,game.route.stops,game.route.serviceCount,game.next,
+          game.train.s,game.train.speed,game.train.direction??1)
+        if(code)speech.sayStop(code)
+      }
+      if(speaker&&settings.voices){
+        const dx=speaker.x-camera.position.x,dz=speaker.z-camera.position.z
+        const distance=Math.hypot(dx,speaker.y+1.5-camera.position.y,dz)
+        const inside=game.view==='cab'||game.view==='saloon'||game.view==='aisle'
+        const side=camera.matrixWorld.elements
+        const pan=(dx*side[0]+dz*side[2])/Math.max(distance,.1)
+        speech.visit(speaker.role,distance,inside,pan,speaker.visible)
+      }else speech.cancelVisit()
+    }
     marine.update(ctx,camera.position)
     weatherFX(ctx,game)
     rainlight.update(ctx,settings.quality,settings.reflections)

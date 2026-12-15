@@ -116,7 +116,8 @@ def assemble(revision):
         if path.endswith('/test.js'):
             continue
         check(info.startswith('100644 blob ') and not path.startswith(('web/vendor/', 'web/city/'))
-              and Path(path).suffix in {'.js', '.html', '.css', '.txt', '.ttf', '.svg'}, path)
+              and (Path(path).suffix in {'.js', '.html', '.css', '.txt', '.ttf', '.svg'}
+                   or path == 'web/identity/ratikka-helsinki.png'), path)
         data = git('cat-file', 'blob', info.split()[2])
         if path == 'web/view/stage.js':
             data = SITE['public_stage'](data)
@@ -128,6 +129,8 @@ def assemble(revision):
             data = SITE['public_stage'](data)
         put(name, data)
     for name,data in SITE['soundtrack'](commit):
+        put(name,data)
+    for name,data in SITE['speech'](commit):
         put(name,data)
     for name in SITE['VENDOR']:
         local('vendor/' + name)
