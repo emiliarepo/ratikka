@@ -77,7 +77,10 @@ def soundtrack(revision):
         for name in ('studio.py','journeys.py','render.py'))).hexdigest()
     if ledger['composition'] != source:
         raise ValueError('Re-render the score from the matching revision.')
-    for piece in ('menu','bay','city','night'):
+    pieces=('menu','bay','city','night','dawn','arcade','lamps','ferry')
+    if set(ledger['output']) != {piece+'.mp3' for piece in pieces}:
+        raise ValueError('Incomplete or unexpected soundtrack inventory.')
+    for piece in pieces:
         name=piece+'.mp3'
         file=ROOT/'web/audio/tracks'/name
         data=file.read_bytes()

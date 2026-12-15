@@ -2,13 +2,19 @@
 // passenger seat cannot skip a phrase. Fetch on demand and allow the previous cue to fade.
 export const tracks={
   menu:['Kesä jää ikkunaan','2:03'],
+  dawn:['Aamun puolella','1:58'],
   bay:['Selkävesi','1:52'],
   city:['Kivijalkojen välissä','1:46'],
-  night:['Yövuoro','2:00']
+  night:['Yövuoro','2:00'],
+  arcade:['Holvikäytävä','1:49'],
+  lamps:['Viimeiset valot','2:00'],
+  ferry:['Lautan vana','2:10']
 }
 
 export type TrackId = keyof typeof tracks
-type Journey = Exclude<TrackId,'menu'>
+const titles=['menu','dawn'] as const
+type Title=typeof titles[number]
+type Journey = Exclude<TrackId,Title>
 export type JourneyPolicy = 'off' | 'sparse' | 'often'
 type Policy = JourneyPolicy | 'menu'
 export interface ScoreSettings {
@@ -60,12 +66,16 @@ function isTrack(id: unknown): id is TrackId {
   return typeof id==='string' && Object.hasOwn(tracks,id)
 }
 
-const journeys: Journey[]=['bay','city','night']
-export function choosePiece({night=0,watery=0}: ScoreScene,previous: TrackId | '',random=Math.random): Journey{
-  const best=night>.46?'night':watery>.28?'bay':'city'
-  const other=journeys.filter(k=>k!==previous&&k!==best)
-  if(previous!==best&&random()<.79)return best
-  return other[Math.floor(random()*other.length)]
+function eligible<T extends TrackId>(pool:readonly T[],previous:TrackId|'',failed:ReadonlySet<TrackId>){
+  const available=pool.filter(id=>!failed.has(id))
+  return available.length>1?available.filter(id=>id!==previous):available
+}
+
+export function choosePiece({night=0,watery=0}: ScoreScene,previous: TrackId | '',random=Math.random,
+                            failed:ReadonlySet<TrackId>=new Set()): Journey|undefined{
+  const pool:Journey[]=night>.46?['night','lamps']:watery>.28?['bay','ferry']:['city','arcade']
+  const choices=eligible(pool,previous,failed)
+  return choices.length<2?choices[0]:choices[random()<=.5?0:1]
 }
 
 export function silence(menu: boolean,policy: Policy,first: boolean,random=Math.random){
@@ -88,6 +98,7 @@ export class Score<Buffer=AudioBuffer,Node=AudioNode> {
   duck?: boolean
   current: TrackId | ''=''
   previous: TrackId | ''=''
+  previousTitle: Title | ''=''
   failed=new Set<TrackId>()
   menu=true
   next=0
@@ -117,7 +128,7 @@ export class Score<Buffer=AudioBuffer,Node=AudioNode> {
     this.menu=menu
     this.cancel(menu?1.5:3.75)
     this.duckUntil=0
-    this.next=(this.ctx?.currentTime||0)+silence(menu,this.settings.journeys,true,this.random)
+    this.next=Infinity
     this.configure()
   }
   configure(){
@@ -205,7 +216,8 @@ export class Score<Buffer=AudioBuffer,Node=AudioNode> {
       source.start()
       this.cue=cue
       this.current=id
-      if(!this.menu)this.previous=id
+      if(id==='menu'||id==='dawn')this.previousTitle=id
+      else this.previous=id
     }catch(error){
       if(this.request!==controller)return
       this.failed.add(id)
@@ -220,9 +232,9 @@ export class Score<Buffer=AudioBuffer,Node=AudioNode> {
     if(!c||c.state!=='running'||this.closed)return
     this.gain()
     if(this.request||this.cue||!this.level||c.currentTime<this.next)return
-    let id: TrackId | undefined=this.menu?'menu':choosePiece(context,this.previous,this.random)
-    if(this.failed.has(id))id=this.menu?undefined:journeys.find(x=>!this.failed.has(x)&&x!==this.previous)
-    if(!id){this.next=Infinity;return}
+    const id=this.menu?eligible(titles,this.previousTitle,this.failed)[0]
+      :choosePiece(context,this.previous,this.random,this.failed)
+    if(!id){this.next=c.currentTime+30;return}
     return this.load(id)
   }
   dispose(){

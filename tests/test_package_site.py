@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,6 +12,31 @@ STAGE_IMPORT = b"import {Fleet, loadOperatorMark, loadValmet} from './fleet.js';
 
 
 class PublicSitePackage(unittest.TestCase):
+    def test_soundtrack_requires_complete_verified_inventory(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            tracks = root/'web/audio/tracks'
+            tracks.mkdir(parents=True)
+            index = root/'.local/score/take.json'
+            index.parent.mkdir(parents=True)
+            output = {}
+            for key in ('menu','bay','city','night','dawn','arcade','lamps','ferry'):
+                path = tracks/(key+'.mp3')
+                path.write_bytes(b'ID3'+key.encode())
+                output[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+            ledger = dict(composition=hashlib.sha256(b'source'*3).hexdigest(),output=output)
+            index.write_text(json.dumps(ledger))
+            with patch.object(package_site,'ROOT',root), patch.object(package_site,'git',return_value=b'source'):
+                self.assertEqual(set(dict(package_site.soundtrack('HEAD'))),
+                                 {'audio/tracks/'+name for name in output})
+                (tracks/'lamps.mp3').write_bytes(b'ID3wrong')
+                with self.assertRaisesRegex(ValueError,'Unverified'):
+                    list(package_site.soundtrack('HEAD'))
+                del output['lamps.mp3']
+                index.write_text(json.dumps(ledger))
+                with self.assertRaisesRegex(ValueError,'inventory'):
+                    list(package_site.soundtrack('HEAD'))
+
     def test_operator_mark_is_removed_from_old_and_emitted_stage_code(self):
         for call in (
             b'loadOperatorMark().catch(()=>false)',
