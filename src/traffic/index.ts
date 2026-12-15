@@ -301,11 +301,11 @@ function railIndex(routes:Routes){
     if(!lines)return
     for(const t of trams){
       if(!timed(t)||t.parked)continue
-      // An ordinary crossing already checks its exit. A turn from an
-      // adjacent track needs protection through the door interlock too.
-      const turning=!t.speed&&!exit&&actor.tx*far.tx+actor.tz*far.tz<.84&&t.tx*far.tx+t.tz*far.tz<-.85
+      // Check the opposing turn before granting entry. Waiting until the
+      // driver is on the adjacent track can strand it across that track.
+      const turning=!t.speed&&actor.tx*far.tx+actor.tz*far.tz<.84&&t.tx*far.tx+t.tz*far.tz<-.85
       const departing=t.doors||a.actor.departing&&gate===t.key
-      if(!t.speed&&(exit||!departing&&!turning))continue
+      if(!t.speed&&!turning&&(exit||!departing))continue
       const range=!t.speed&&!turning?26:Math.abs(t.speed??0)>1?260:70
       if((t.x-actor.x)**2+(t.z-actor.z)**2>(range+35)**2)continue
       const line=lines.find(row=>row.key===t.key)

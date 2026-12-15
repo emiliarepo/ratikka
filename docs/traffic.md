@@ -506,3 +506,29 @@ reached Arabiankatu without contacts or recovery. The earlier wait at
 211.50 m for traffic yielding to 6-0 remains. The longest hold was
 40.37 s at 60 Hz and 40.27 s at 15 Hz. Road-only waiting totalled
 0.80 s in each replay.
+
+### Saturday line 9 at West Terminal
+
+On the original public city, Saturday trip `1009_20261211_La_2_1117`
+stopped at 9,886.50 m between H0344 and H0239. At 15 Hz car 12000209
+on way 943313199 entered a crossing with a 25 m exit reservation.
+Only after it travelled another four metres did the controller check
+its turn against 5T-0, boarding at H0238 for the 12:03 departure.
+The car stopped across the sweep of 9-1. When 5T-0 left, the car moved
+about a metre before the stationary 9-1 blocked it in turn.
+
+The controller now checks the opposing turn while the driver can still
+wait outside the crossing. The adjacent-track test in
+`tooling/tests/road-clearance.test.mts` checks that the first track stays
+clear and the driver completes the turn after the opposing tram passes.
+
+On a local replay of that trip at 15 and 60 Hz, all 27 calls and the
+handoff to 7-0 passed. Against `1f9081c`, the first 26 call times matched
+within a millisecond and H0239 came 159.00 and 159.02 seconds earlier.
+The longest holds fell from 153.53 and 153.67 seconds to 30.07 and
+30.02 seconds. Peak delays were 142.93 and 142.77 seconds.
+
+The H0344 to H0239 leg passed 6,152 and 24,614 road-user observations
+without contacts, jumps, nearby losses or recovery. Both full rides
+still used the existing recovery before H0344 near 2,770, 2,796, 3,138,
+3,164 and 8,915.5 metres. These earlier queues remain unresolved.
