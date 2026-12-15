@@ -1,4 +1,4 @@
-"""Exercise the AI-generated Finnish and Swedish PA and street voices in the real client."""
+"""Exercise the bilingual Finnish and Swedish PA and street voices in the real client."""
 import argparse
 import gzip
 import json
@@ -90,11 +90,13 @@ def exercise(browser, url, folder, keys, phone=False):
       const load=document.querySelector('#load')
       load.hidden=false;load.classList.remove('out')
     }""")
-    page.locator('#voice-credit').wait_for()
-    page.screenshot(path=out/'notice.jpg')
+    assert not page.locator('#voice-credit').count()
+    assert 'AI-generated' not in page.locator('#load').inner_text()
+    page.screenshot(path=out/'loading.jpg')
     page.evaluate("document.querySelector('#load').hidden=true")
     page.get_by_role('button',name='Settings',exact=True).click()
     page.locator('[data-tab="sound"]').click()
+    assert 'AI-generated' not in page.locator('body').inner_text()
     for field in ('calls','voices','captions'):
         setting=page.locator('[data-setting="'+field+'"]')
         assert setting.is_checked(),field
@@ -162,7 +164,7 @@ def main():
     parser.add_argument('--phone',action='store_true')
     args=parser.parse_args()
     rows=json.loads((args.web/'audio/speech/index.json').read_bytes())
-    print('AI-generated announcements and encounter voices.',len(rows['stops']),len(rows['voices']),flush=True)
+    print('Station announcements and encounter voices.',len(rows['stops']),len(rows['voices']),flush=True)
     keys=['12-0','12-1']
     if '15-0' in json.loads(gzip.decompress((args.web/'city/paths.rc').read_bytes()))['routes']:
         keys += ['15-0','15-1']

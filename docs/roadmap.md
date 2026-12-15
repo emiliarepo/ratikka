@@ -4,6 +4,10 @@
 
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Site releases are listed separately in [progress](progress.md).
 
+- **15 December, in progress.** Replace the announcement and encounter voices in the game and both longer trailers. Remove the former separate notice throughout the player interface and from past entries in both changelogs. Check every platform code, the street cast, both trailer mixes and the complete release history. Preserve the technical provenance of earlier recordings.
+- **15 December, in progress.** Bring Lauttasaari and Koivusaari into the shared playable M1 and M2 section. Verify both directions, all three new street entrances and all four platform codes. Keep map endpoints at the first and last playable station. Herttoniemi still requires a clear alignment.
+
+
 **First priority is tile import.** Every ordinary tile should get the same [geometry checks](#automated-city-checks), including places people walk to away from tram lines. Repair clear cases automatically. Keep uncertain geometry intact and return the source, location, level and reason for review. Test negative coordinates, missing neighbours, contradictory elevations, malformed footprints and pedestrian passages. Make quick local rebuilds produce the same result as a fresh city. Keep ignored paths limited to generated files, caches, private inputs and protected data. Verify the ignore rules in a clean checkout.
 
 **Live.** [RATIKKA 1.6.0](https://ratikka.emiliarepo.dev/) has [seven metro stations](metro.md) from Ruoholahti to Kalasatama. The 17 street transfers include five entrances at Sörnäinen. Tram lines 5, 5T, 7 and 8 have graduated from Beta. Keep line 9 in Beta while the [road queues](line-9-review.md) remain reproducible.

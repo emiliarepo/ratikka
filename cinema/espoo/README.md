@@ -1,6 +1,6 @@
 # West to Espoo
 
-An 84-second gameplay film for [RATIKKA](https://ratikka.emiliarepo.dev/). The only speech is an **AI-generated Finnish and Swedish stop announcement**. The first shot discloses this before the voice plays. Retain the notice if recutting.
+An 84-second gameplay film for [RATIKKA](https://ratikka.emiliarepo.dev/). The bilingual Aalto-yliopisto call comes from the game’s current speech pack.
 
 ## Reproduce the cut
 
@@ -33,4 +33,4 @@ All output stays under ignored `build/espoo/`. The master is `RATIKKA-West-to-Es
 
 [Sound](../../browser-tooling/cinema/espoo/sound.ts) replays the per-frame inputs recorded at the game sound engine into its production Web Audio graph using an offline clock. Bells are cued at 15 and 73 seconds. [Mix](mix.py) resolves bar 16 of the original waltz *Aamun puolella* into its last two bars. The music drops under the Aalto call at 54.48 s. The mix targets −16 LUFS and −1.8 dBTP before AAC encoding.
 
-Speech generated locally with Supertone Supertonic 3. See [voice credits](../../docs/voices.md), [data credits](https://ratikka.emiliarepo.dev/data) and [sources](../../docs/sources.md). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+See [voice credits](../../docs/voices.md), [data credits](https://ratikka.emiliarepo.dev/data) and [sources](../../docs/sources.md). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).

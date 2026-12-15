@@ -1,6 +1,6 @@
 # Speech playback
 
-Install the [reviewed local speech package](voices.md#install-the-reviewed-speech-locally) to hear voices. The player notice reads “Announcements and street voices are AI-generated. Kuulutukset ja kohtaamisten puhe on tuotettu tekoälyllä. Utropen och rösterna är AI-genererade.”
+Install the [reviewed local speech package](voices.md#install-the-reviewed-speech-locally) to hear voices.
 
 Create one `createSpeech(context, bus, onCaption)` per soundscape using the gesture-created audio context and the master bus. Feed requests only while audio is enabled and running. The callback receives the Finnish and Swedish stop names together or the encounter’s English subtitle when the source starts, then `null` on end or interruption.
 

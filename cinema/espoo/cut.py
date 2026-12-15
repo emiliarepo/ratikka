@@ -55,10 +55,9 @@ def titles(name):
         alpha = int(224*np.clip((y-520)/510,0,1)**1.25)
         draw.line((0,y,1920,y),fill=(0,22,32,alpha))
     if name=='east':
-        route('15',116,741)
-        label(251,739,'Itäkeskus',56)
-        label(108,857,'West to Espoo',110,800)
-        label(116,970,'The stop announcement uses an AI-generated voice.',49,600,PAPER,'lm','Finlandica')
+        route('15',116,793)
+        label(251,791,'Itäkeskus',56)
+        label(108,909,'West to Espoo',110,800)
     else:
         line,text = STOPS[name]
         route(line,116,912)

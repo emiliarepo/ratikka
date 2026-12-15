@@ -14,7 +14,7 @@ The eight stations are Ruoholahti, Kamppi, Rautatientori, Helsingin yliopisto, H
 6. If you get off at Kalasatama, **T** waits for the next train on your side. Choose **Other platform** or press **R** to transfer by the concourse. Then press **T** for the train back. On the shorter seven-station build the eastbound track ends here and **T** takes you to the return service.
 7. To return to street level, walk to a marked exit and press **E** at its landing. Kalasatama has two street doors marked A. The map distinguishes the north and south doors. At Sörnäinen the connected entrances A–E share a landing. At stations with an island platform, walk across the island to change trains.
 
-The station names and announcements are bilingual. The voices are AI-generated. Sound settings control announcements, voices and captions. The station buskers and passing groups vary between visits.
+The station names and announcements are bilingual. Sound settings control announcements, voices and captions. The station buskers and passing groups vary between visits.
 
 ## What the simulation covers
 
