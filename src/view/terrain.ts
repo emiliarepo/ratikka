@@ -91,7 +91,33 @@ const fragment=`
   #ifdef RC_EDGES
     float rcAO,rcBevel;
     rcResolve(groundUV,id,rcAO,rcBevel);
+  #else
+    // Reconstruct smooth diagonal/linear edges on coarse (factor=1) off-route tiles
+    // instead of 1-metre nearest-neighbour staircases.
+    vec2 cellP=groundUV+.5;
+    ivec2 i0=clamp(ivec2(floor(cellP)),ivec2(0),ivec2(dim)-2);
+    vec2 f=fract(cellP);
+    float id00=floor(texelFetch(rcLand,i0,0).r*255.+.5);
+    float id10=floor(texelFetch(rcLand,i0+ivec2(1,0),0).r*255.+.5);
+    float id01=floor(texelFetch(rcLand,i0+ivec2(0,1),0).r*255.+.5);
+    float id11=floor(texelFetch(rcLand,i0+ivec2(1,1),0).r*255.+.5);
+    if(id00!=id10||id00!=id01||id00!=id11){
+      float w00=(1.-f.x)*(1.-f.y), w10=f.x*(1.-f.y), w01=(1.-f.x)*f.y, w11=f.x*f.y;
+      float s00=w00+(id10==id00?w10:0.)+(id01==id00?w01:0.)+(id11==id00?w11:0.);
+      float s10=w10+(id00==id10?w00:0.)+(id01==id10?w01:0.)+(id11==id10?w11:0.);
+      float s01=w01+(id00==id01?w00:0.)+(id10==id01?w10:0.)+(id11==id01?w11:0.);
+      float s11=w11+(id00==id11?w00:0.)+(id10==id11?w10:0.)+(id01==id11?w01:0.);
+      float best=s00; id=id00;
+      if(s10>best){best=s10;id=id10;}
+      if(s01>best){best=s01;id=id01;}
+      if(s11>best){id=id11;}
+    }
   #endif
+  // Steep cliff faces (>33 deg) never carry flat paving slabs; expose granite bedrock.
+  if(id==6.){
+    vec3 gn=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
+    if(abs(gn.y)<.84)id=4.;
+  }
   vec2 p=worldPos.xz;
   float reach=distance(cameraPosition,worldPos);
   vec2 q=mat2(.998,.055,-.055,.998)*p;
