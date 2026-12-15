@@ -398,7 +398,7 @@ export class Session{
     const trams:(Car & {flip?:boolean;doors?:number})[]=this.traffic.filter(t=>t.uid!==this.controlled&&t.uid!==this.displaced)
     if(!this.walking){
       const {s,speed,flip}=this.train
-      trams.push({key:this.key,s,speed,flip,doors:this.train.doors})
+      trams.push({key:this.key,uid:this.controlled??undefined,s,speed,flip,doors:this.train.doors})
     }
     this.roads.advance(dt,trams,this.pose)
   }

@@ -189,6 +189,13 @@ Players still report stalled journeys. Rebuild how vehicles claim crossings, mer
 - Require every scheduled stop in order, actual progress between stops, no contacts, teleports or disappearing nearby vehicles and zero emergency passes on normal fixtures. Separate scheduled dwell, intentional braking and tram spacing from road stalls. Set a maximum permitted wait for each scenario and fail the replay on timeout.
 - Retain [road-only recovery](separation.md#road-queue-recovery) for unavoidable blocks. Test it separately with a deliberately blocked lane. Verify it preserves tram spacing, doors and braking. Count every activation even if the journey completes.
 
+The owner wants tram priority to work across the network. A stopped
+tram with a real request to move must keep its place while the existing
+queue leaves. New arrivals must wait until the tram passes, and the
+queue must then resume. Exercise this with both travel directions,
+different crossing distances and the queue head needing to cross
+the same sweep. Keep route IDs and coordinates out of the rule.
+
 ## Release city replays
 
 Build with `npm run build`. Run each command separately on the same local city.
@@ -302,6 +309,38 @@ skips the individual checks. An opposing turn can use space beyond a
 tram's actual stop limit while the tram protects its present body and
 its remaining approach.
 
+### Priority when a tram has stopped for traffic
+
+Speed alone cannot distinguish a tram waiting to move from one parked
+at a stop. The timetable and the cab now request the crossing explicitly
+when the road is the tighter constraint and no more than two metres of
+room remain. The duty must be active and due to move with its doors
+shut. The cab needs traction input, closed doors, a released interlock
+and no brake or emergency input. This also works in reverse.
+
+A request holds the articulated approach for the current 100 ms road
+decision. The request must be renewed while the tram is still. Once
+it starts, the same duty and direction retain the claim until the tail
+passes the old nose by one metre. This prevents a second approach
+taking the crossing during acceleration. A stop without a fresh request,
+opening doors, reversing or changing lines releases the claim.
+
+The controller follows the current blocking actor and its road queue
+towards the head. Those drivers can use the space beyond the tram's
+actual stop limit to clear their exit. The tram body and every section
+of the sweep up to that limit stay protected. New arrivals wait outside
+the full approach. A side or rear margin already touching a neighbour
+does not establish a second leader. The tighter checks for physical
+occupancy apply at every step.
+
+On the 1.3.0 city at `042cff0`, seven different cars in succession
+stopped the 17:33 line 3 at 6697 m after Fredrikinkatu. The 45 s
+limit failed. A first trial that simply protected the whole approach
+created a new cycle. A second tram reserved the exit needed by three
+cars ahead of it. The small regression tests now exercise both failures
+in every ordering. The new arrivals test runs in both gears at 15 and
+60 Hz, with recovery disabled. The queue test also uses a 33 cm side gap.
+
 When the road queue ends at another tram in motion or serving open doors,
 the following tram waits for that service. The road-only recovery clock
 starts afresh once that dependency clears. A stationary obstruction with
@@ -361,10 +400,37 @@ displacements, nearby losses or recovery activations. The longest
 hold was 13.73 s at Alppila. The trip included 3.20 s of road-only
 waiting and 13.07 s behind another service through a road queue.
 
-The same departure at 60 Hz with recovery disabled for every duty
+At `b7c4150` the same departure at 60 Hz with recovery disabled for every duty
 also reached all 25 stops. It logged 145,911 frames, 374 distinct
 actors and 1,662,249 observations without contacts, excessive
 displacements or nearby losses. The longest hold was 13.77 s, with
 1.97 s of road-only waiting on the trip. The terminal doors opened
 9.1 simulated seconds earlier than at 15 Hz. The step rates need
 not produce identical queues.
+
+The `b7c4150` evening 60 Hz sweep of all 30 first legs passed with
+1,709,543 observations and no recovery. The morning 15 Hz sweep
+passed 29 of 30. The parallel-lane correction above passed the failed
+Metsolantie case on its own. Testing then switched to the 1.3.0 city.
+
+### CPU cost on the Nihti departure
+
+Three pairs ran `node qa/road-ride.mjs web/city 13-0 15` on a shared
+Apple M1 Max with Node 20.18.0. Each pair ran the baseline first, then
+the new controller, in separate processes with the same replay script.
+The baseline used the `326df46` controller with the recovery hook from
+`75c1e12`. The new controller was `b7c4150`. Each replay covered 2,801
+frames over 186.67 simulated seconds from 17:32, with no holds or
+recoveries. The baseline saw 20,639 road-user observations and the new
+controller saw 20,197. Positions and exits changed with the grants.
+
+| Replay loop | Pair 1 | Pair 2 | Pair 3 | Median CPU seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 5.805 | 5.936 | 6.151 | 5.936 |
+| New controller | 6.140 | 7.155 | 6.819 | 6.819 |
+
+The 14.9% median increase adds about 4.7 ms of CPU time per simulated
+second on this approach. This measures process user and system time
+for the whole replay loop, including validation and tile reads. It
+does not isolate steering cost or predict browser frame times. Dense
+intersections and longer runs still need matched measurements.

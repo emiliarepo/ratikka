@@ -11,6 +11,7 @@ export interface Car {
 }
 export interface RoadRoom {
   (t:Car & {flip?:boolean},dir?:number):number
+  claim?(t:Car,dir:number):void
   yielding?(t:Car & {flip?:boolean},dir?:number):boolean
   recovery?:false|((car:Car)=>void)
 }
@@ -166,10 +167,11 @@ export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: read
   const rail=clearance(car,traffic,project,dir)
   const road=roadRoom?.(car,dir)??Infinity
   let creep=false
+  const move=(input.power??0)>0&&!input.brake&&!input.emergency&&!cab.open&&!cab.doors&&!cab.interlock
+  if(move&&road<=2&&rail>road)roadRoom?.claim?.(car,dir)
   if(road<=2&&!roadRoom?.yielding?.(car,dir)){
     let hold=cabHolds.get(cab)
     if(!hold)cabHolds.set(cab,hold=new RoadHold())
-    const move=(input.power??0)>0&&!input.brake&&!input.emergency&&!cab.open&&!cab.doors&&!cab.interlock
     creep=hold.allow(car,dir,dt,rail,road,move,roadRoom?.recovery)
   }else cabHolds.delete(cab)
   const room=creep?rail:Math.min(rail,road)
@@ -377,14 +379,18 @@ export class Separation{
         }else rail=clearance(e,held?traffic:leaders,this.project)
         const road=roadRoom?.(e)??Infinity
         let available=Math.min(rail,road)
-        if(road<=2&&e.active&&e.doors===0&&!roadRoom?.yielding?.(e)){
-          let hold=this.roadHolds.get(e.uid)
-          if(!hold)this.roadHolds.set(e.uid,hold=new RoadHold())
+        if(road<=2&&e.active&&e.doors===0&&rail>road){
           const local=e.local??(time-dt-e.offset)
           const moving=e.stop<0&&!e.run.layover||this.table.charts[e.key].sample(e.run,local+dt).s>e.s+1e-10
-          if(hold.allow(e,1,dt,rail,road,moving,roadRoom?.recovery)){
-            // Invert the normal braking envelope for a walking-speed release.
-            available=Math.min(rail,creepSpeed**2/2+e.speed*dt)
+          if(moving)roadRoom?.claim?.(e,1)
+          if(roadRoom?.yielding?.(e))this.roadHolds.delete(e.uid)
+          else{
+            let hold=this.roadHolds.get(e.uid)
+            if(!hold)this.roadHolds.set(e.uid,hold=new RoadHold())
+            if(hold.allow(e,1,dt,rail,road,moving,roadRoom?.recovery)){
+              // Invert the normal braking envelope for a walking-speed release.
+              available=Math.min(rail,creepSpeed**2/2+e.speed*dt)
+            }
           }
         }else this.roadHolds.delete(e.uid)
         if(!held&&available>e.speed*dt+(e.speed+1.2*dt)**2/2)continue

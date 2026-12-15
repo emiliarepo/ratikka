@@ -3,7 +3,7 @@ interface Point { x:number, y:number, z:number }
 interface Axis extends Point { tx:number, tz:number }
 interface Box extends Axis { h:number, w:number }
 interface Actor { p:Box, prev:Box, crossing?:boolean }
-interface Train { key:string, s:number, speed?:number, flip?:boolean }
+interface Train { claim?:number, key:string, s:number, speed?:number, flip?:boolean }
 interface Path { pose(s:number):Axis }
 type Contact = (a:Box,b:Box,margin?:number)=>boolean
 type Sections<R extends Path> = (route:R,s:number,lengths:readonly number[],flip?:boolean)=>Array<Point & { yaw:number }>
@@ -165,12 +165,13 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
   }
 
   function protect(t:Train){
-    const v=t.speed??0,dir=v<0?-1:1
+    const v=t.speed??0,dir=t.claim??(v<0?-1:1)
     const start=Math.round(t.s/pitch)
     const horizon=Math.abs(v)*4.8+ahead
-    // A parked tram should not close a distant crossing. Still let a
-    // vehicle committed to a shared bend leave the longer reservation.
-    const priority=Math.min(horizon,6+Math.abs(v)*12)
+    // Speed alone loses the crossing as soon as the tram stops for
+    // a road user. Hold the full approach for an actual request to
+    // move. A parked tram still leaves distant crossings available.
+    const priority=t.claim?horizon:Math.min(horizon,6+Math.abs(v)*12)
     const count=Math.floor(priority/pitch)+1
     // A whole timetable's sweeps exceed the shared cache. Build only
     // samples reached by nearby road users, once per tram and road tick.
@@ -203,7 +204,7 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
       // The tram cannot claim through a road user it must follow. Let a
       // committed turn use the gap beyond that stop, preserving the
       // full articulated sweep up to the tram's actual travel limit.
-      const permitted=committed||!v?Math.min(count,Math.ceil(room(t,dir)/pitch)+1):count
+      const permitted=committed||(!v&&!t.claim)?Math.min(count,Math.ceil(room(t,dir)/pitch)+1):count
       // A stopped tram does not drift sideways. Parallel traffic can
       // drain past the platform with physical clearance over the whole
       // starting sweep. Keep the extra allowance on crossing movements.

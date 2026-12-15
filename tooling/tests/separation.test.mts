@@ -187,6 +187,51 @@ test('waiting advances a queue, a clock seek to another week resets it',()=>{
   assert.equal(q.held.size,0)
 })
 
+test('road priority requires a real request to move with clear track',()=>{
+  const table=fixture(),cab=new Cab(table.routes[key],25)
+  const road:RoadRoom=()=>0
+  road.recovery=false
+  const claims:{uid?:string;dir:number}[]=[]
+  road.claim=(car,dir)=>claims.push({uid:car.uid,dir})
+  drive(cab,.01,{},[],undefined,road)
+  drive(cab,.01,{power:1,brake:1},[],undefined,road)
+  drive(cab,.01,{power:1,emergency:true},[],undefined,road)
+  drive(cab,.01,{power:1},[{key,s:25+spacing}],undefined,road)
+  assert.equal(claims.length,0)
+  drive(cab,.01,{power:1},[],undefined,road)
+  assert.deepEqual(claims,[{uid:undefined,dir:1}])
+  claims.length=0
+  assert.equal(cab.toggleDoors(),'opening')
+  for(let i=0;i<240;i++)drive(cab,1/60,{power:1},[],undefined,road)
+  assert.equal(claims.length,0)
+  assert.equal(cab.toggleDoors(),'closing')
+  for(let i=0;i<300&&(cab.doors||cab.interlock);i++){
+    drive(cab,1/60,{power:1},[],undefined,road)
+    assert.equal(claims.length,0)
+  }
+  drive(cab,1/60,{power:1},[],undefined,road)
+  assert.equal(claims.length,1)
+})
+
+test('a scheduled road claim follows the waiting duty and clears at the next berth',()=>{
+  const table=fixture(),q=new Separation(table,95),uid=table.runs[key][0][0].uid
+  let held=false,reached=false,requests=0
+  const road:RoadRoom=car=>car.uid===uid&&!held?Math.max(0,175-car.s):Infinity
+  road.recovery=false
+  road.claim=(car,dir)=>{
+    assert.equal(car.uid,uid)
+    assert.equal(dir,1)
+    assert.ok(!held&&car.s>=173)
+    requests++
+    if(car.speed===0)held=true
+  }
+  for(let i=0;i<70*15;i++){
+    const t=q.at(95+i/15,null,null,road).find(e=>e.uid===uid)
+    if(t&&t.stop===1&&t.doors>.9)reached=true
+  }
+  assert.ok(requests>1&&held&&reached)
+})
+
 for(const hz of [15,60]){
   test('a persistent road obstruction releases only the delayed car at '+hz+' Hz',()=>{
     const table=fixture(),q=new Separation(table,95),id=table.runs[key][0][0].uid

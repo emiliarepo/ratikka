@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Cab} from '../web/core/drive.js'
+import {drive,type RoadRoom} from '../web/core/separation.js'
 import {Route,type Point,type Routes} from '../web/core/route.js'
 import {Session,type JourneyGround} from '../web/core/session.js'
 import {Timetable} from '../web/core/service.js'
@@ -568,5 +570,76 @@ test('the parallel lane at Metsolantie drains while the inbound tram serves its 
       {...route.pose(t.s),h:17,w:1.35},.13))
     assert.ok(sim.room(t)>25)
     if(i===109)assert.ok(row.x<180)
+  }
+})
+
+for(const hz of [15,60])test('a stopped cab keeps priority over new approaches in both gears at '+hz+' Hz',()=>{
+  for(const direction of [1,-1] as const)for(const distance of [30,35]){
+    const x=direction===1?100:300
+    const lane=(d:number,slope:number,edge:number):Edge=>{
+      const at=(z:number):Point=>[x+direction*(d-z*slope),0,z]
+      const p=[at(-80),at(80)]
+      return {p,v:5,w:edge+1,next:[[edge,[p[1],[200,0,165],[200,0,-100],p[0]]]]}
+    }
+    const car=[lane(20,0,0),lane(distance,.6,1)]
+    const starts:Start[]=[{id:1,kind:'car',edge:0,s:80,speed:0}]
+    for(const d of [6,13])starts.push({id:starts.length+1,kind:'car',edge:1,s:80*Math.hypot(1,.6)-d,speed:3})
+    for(const order of permutations(starts)){
+      const sim=createTraffic({version:1,modes:{car}},ground,routes,order)
+      const road:RoadRoom=sim.room
+      road.recovery=false
+      const cab=new Cab(route,x,{direction})
+      const train=()=>({key,s:cab.s,speed:cab.speed})
+      sim.advance(0,[train()],{x,z:0})
+      assert.equal(sim.room(train(),direction),0)
+      // Reverse is limited to 3.34 m/s. Allow 22 s for the same
+      // 55 m and a further ten for both following cars to leave.
+      const through=direction===1?14:22
+      let passed=false,cleared=false
+      for(let i=0;i<(through+10)*hz;i++){
+        drive(cab,1/hz,{power:1},[],undefined,road)
+        const rows=sim.update({dt:1/hz,focus:{x,z:0},trams:[train()]})
+        assert.equal(rows.length,3)
+        const body={...route.pose(cab.s),h:17,w:1.35}
+        passed||=(cab.s-x)*direction>distance+20
+        for(const row of rows){
+          const box={...row,tx:-Math.sin(row.yaw),tz:-Math.cos(row.yaw),h:2.4,w:.97}
+          assert.ok(!overlaps(body,box,.13))
+          if(row.id!==1&&!passed)assert.ok(row.z<0,'new arrival displaced the waiting tram')
+        }
+        if(i===through*hz)assert.ok(passed,'the occupant must leave and the tram must pass')
+        if(rows.every(q=>q.z>4)){cleared=true;break}
+      }
+      assert.ok(cleared,'the queue must resume once the tram has gone')
+    }
+  }
+})
+
+test('tram priority leaves the exit of a three-car queue clear in all six orders',()=>{
+  // The driver crossing at x=120 needs the eastbound lane. Its head
+  // needs to cross back through the same tram's approaching sweep.
+  for(const z of [6,5.5]){
+    const paths:Point[][]=[[[120,0,1.8],[120,0,120]],[[120,0,z],[260,0,z]],[[125,0,z],[125,0,-120]]]
+    const car=paths.map((p,i):Edge=>({w:i+1,v:5,p,next:[[i,[p[1],[260,0,180],[240,0,-130],p[0]]]]}))
+    const starts:Start[]=paths.map((_,edge)=>({kind:'car',edge,id:edge+1,s:0,speed:0}))
+    for(const order of permutations(starts)){
+      const sim=createTraffic({version:1,modes:{car}},ground,routes,order)
+      const road:RoadRoom=sim.room
+      road.recovery=false
+      const cab=new Cab(route,100)
+      const train=()=>({key,s:cab.s,speed:cab.speed})
+      sim.advance(0,[train()],focus)
+      for(let i=0;i<18*30;i++){
+        drive(cab,1/30,{power:1},[],undefined,road)
+        const rows=sim.update({dt:1/30,focus,trams:[train()]})
+        assert.equal(rows.length,3)
+        const boxes=rows.map(row=>({...row,tx:-Math.sin(row.yaw),tz:-Math.cos(row.yaw),h:2.4,w:.97}))
+        for(const [j,box] of boxes.entries()){
+          assert.ok(!overlaps(box,{...route.pose(cab.s),h:17,w:1.35},.13))
+          for(const other of boxes.slice(0,j))assert.ok(!overlaps(box,other,.2))
+        }
+      }
+      assert.ok(cab.s>150,JSON.stringify(sim.inspect(focus,180)))
+    }
   }
 })

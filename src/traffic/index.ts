@@ -5,10 +5,11 @@ interface Planar {x:number;z:number}
 interface Axis extends Planar {y:number;tx:number;tz:number}
 interface Box extends Axis {h:number;w:number}
 interface RoadSample extends Box {v:number}
-interface Tram extends Axis {speed?:number;doors?:number;key?:string;s?:number;flip?:boolean}
+interface Tram extends Axis {uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean}
 // A Session sends route chainage; camera/title callers can use a placed body.
-type TimedTram=Pick<Tram,'speed'|'flip'|'doors'> & {key:string;s:number}
+type TimedTram=Pick<Tram,'uid'|'claim'|'speed'|'flip'|'doors'> & {key:string;s:number}
 type TramInput=Tram|TimedTram
+type Claimant=Pick<TimedTram,'uid'|'key'|'s'>
 interface VisibleRoadUser extends Planar {
   id:number;y:number;yaw:number;speed:number;braking?:boolean;d:number
 }
@@ -21,7 +22,10 @@ interface RoadTraffic {
   blocker(train:TimedTram,dir?:number):number|undefined
   inspect(focus:Planar,radius:number):{id:number;kind:Kind;way:number;x:number;z:number;wait:number;blockedBy?:number|string}[]
   begin():void
-  room:((train:TimedTram,dir?:number)=>number)&{yielding:(train:TimedTram,dir?:number)=>boolean}
+  room:((train:TimedTram,dir?:number)=>number)&{
+    yielding(train:TimedTram,dir?:number):boolean
+    claim(train:Claimant,dir:number):void
+  }
   advance(dt:number,trams:readonly TramInput[],focus?:Planar|null):void
   update(frame:TrafficFrame):RoadUser[]
 }
@@ -416,9 +420,10 @@ function arbitrate(requests:Request[]){
   const approaches=new Map(requests.map(a=>[a.actor,a]))
   for(const a of requests){
     for(const b of a.near){
-      // The rear bumper may still be within the approach margin of a
-      // close follower. Only a future footprint can identify a leader.
-      if(!a.path.some((p,d)=>d>0&&overlaps(p,b.p,.45)))continue
+      // Claim a future entry into the approach margin. Already touching
+      // margins along a side or rear cannot make both drivers leaders.
+      // Physical occupancy remains binding throughout the manoeuvre.
+      if(!a.path.some((p,d)=>d>0&&overlaps(p,b.p,.45)&&!overlaps(a.path[d-1],b.p,.45)))continue
       const other=approaches.get(b)!
       for(let d=1;d<a.path.length&&d<a.limit;d++){
         if(!other.path.some(p=>overlaps(p,a.path[d],.45)))continue
@@ -488,8 +493,22 @@ function steer(a:Actor,p:RoadSample,near:Actor[],ds:number){
 
 function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance){
   const grid:Grid<Actor>=new Map()
+  // A tram cannot take the exit of the vehicle it is waiting for.
+  // Propagate that right through the queue towards its head. Other
+  // approaches still wait outside the articulated sweep.
+  const draining=new Set<Box>()
+  for(const t of trams)if(timed(t)&&t.claim){
+    let a=clearance.blocker(t,t.claim)
+    while(a&&!draining.has(a.p)){
+      draining.add(a.p)
+      a=a.blockedBy&&'id' in a.blockedBy?a.blockedBy:undefined
+    }
+  }
   const locks=trams.map((t):Reservation=>{
-    if(timed(t))return clearance.protect(t)
+    if(timed(t)){
+      const protect=clearance.protect(t)
+      return t.claim?(p,leaving)=>protect(p,leaving||draining.has(p)):protect
+    }
     const box=tramBox(t,2.4)
     return p=>{
       if(!overlaps(p,box,.1)&&Math.abs(box.x-p.x)<box.h+32&&Math.abs(box.z-p.z)<box.h+32)
@@ -600,16 +619,42 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     }
     return here.sort((a,b)=>a.id-b.id)
   }
+  // Separation supplies demand only while the driver or timetable
+  // requests motion with the doors shut and clear track ahead.
+  // Keep the restart protected until the tail has travelled past
+  // the original nose by a metre. Stop, reversal, doors and handoff
+  // end the claim unless separation requests it again.
+  const length=lengths.reduce((sum,n)=>sum+n,0)+1
+  interface Claim {key:string;dir:number;start:number}
+  const claims=new Map<string,Claim>()
+  let departing=new Map<string,Claim>()
+  function claim(t:Claimant,dir:number){
+    claims.set(t.uid??t.key,{key:t.key,dir,start:t.s})
+  }
+  function priority(t:TimedTram,moving:Map<string,Claim>){
+    if(t.doors)return
+    const id=t.uid??t.key
+    const requested=claims.get(id)
+    const hold=requested??departing.get(id)
+    if(!hold||hold.key!==t.key)return
+    const travelled=(t.s-hold.start)*hold.dir
+    if(!requested&&((t.speed??0)*hold.dir<=0||travelled<0||travelled>=length))return
+    moving.set(id,hold)
+    return hold.dir
+  }
   function advance(dt:number,trams:readonly TramInput[],focus?:Planar|null){
     if(!Number.isFinite(dt)||dt<0)throw RangeError('Expected finite nonnegative traffic dt')
     elapsed+=dt
     const jumped=focus&&centre&&(centre.x-focus.x)**2+(centre.z-focus.z)**2>85**2
-    if(actors&&elapsed+1e-9<step&&!jumped)return
+    if(actors&&elapsed+1e-9<step&&!jumped){claims.clear();return}
+    const moving:typeof departing=new Map()
     const trains=trams.map(t=>{
       if(!timed(t))return t
       const {x,y,z,tx,tz}=routes[t.key].pose(t.s)
-      return {x,y,z,tx,tz,key:t.key,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors}
+      return {x,y,z,tx,tz,key:t.key,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,claim:priority(t,moving)}
     })
+    claims.clear()
+    departing=moving
     if(!actors){
       actors=starts?replay(data,starts):spawn(data,routes,trains,clearance)
     }
@@ -640,8 +685,8 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   return {
     // A title-screen flyover runs its own clock and has no passenger
     // service. The new journey must start with its actual berths reserved.
-    begin(){actors=active=centre=undefined;elapsed=phase=0;clearance.refresh([])},
-    room:Object.assign(clearance.room,{yielding}),advance,
+    begin(){claims.clear();departing.clear();actors=active=centre=undefined;elapsed=phase=0;clearance.refresh([])},
+    room:Object.assign(clearance.room,{yielding,claim}),advance,
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
     inspect(focus,radius){
       return (active??[]).filter(({p})=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
