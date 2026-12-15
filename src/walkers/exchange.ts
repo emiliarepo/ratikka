@@ -1,3 +1,5 @@
+import {x34Sections,floorHeight as shortFloor} from '../x34/spec.js'
+import * as short from '../x34/interior.js'
 import {standX,shoulder,ramp,type Sill} from './pose.js'
 import {angle,clamp,mix,smooth,type Routes,type Section} from '../core/route.js'
 import {centres,doors,lengths,type Door} from '../interior/layout.js'
@@ -10,6 +12,7 @@ export interface Layout {
   centres:readonly number[]
   doors:readonly Door[]
 }
+export const x34:Layout=short
 export const x54:Layout={lengths,centres,doors}
 export const valmet:Layout={
   lengths:valmetSpec.lengths,centres:offsets,
@@ -55,10 +58,15 @@ function local(part:Section,p:Point):Foot {
   const c=Math.cos(part.yaw),s=Math.sin(part.yaw),x=p.x-part.x,z=p.z-part.z
   return {x:c*x-s*z,z:(s*x+c*z-.36*Math.sin(part.pitch))/Math.cos(part.pitch)}
 }
+function deckHeight(layout:Layout,d:Door,p:Foot){
+  if(layout===x34)return shortFloor(d.section,p.x,p.z)
+  return layout===valmet?floorHeight(d.section,p.x,p.z):.36
+}
 function opening(layout:Layout,d:Door){
   return d.z-layout.centres[d.section]
 }
 function berth(layout:Layout,d:Door){
+  if(layout===x34)return {x:short.aisle(d.z,0,0,.32).x,z:opening(layout,d),hand:0}
   if(layout===valmet)return {x:.17,z:opening(layout,d),hand:0}
   // Face the window with one shoulder in line with a stanchion. On end
   // sections favour the articulation over the adjacent bank of seats.
@@ -111,17 +119,20 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       bay.loaded=true
       const route=routes[p.track],stop=route.stops.find(s=>s.code===p.code)
       if(!stop)continue
-      const queueLayout=p.end-p.start<34||preferred===valmet&&p.side===1&&route.line!=='12'?valmet:x54
-      const parts=queueLayout===valmet?valmetSections(route,stop.s):route.sections(stop.s,queueLayout.lengths)
+      const singleEnded=p.side===1&&route.line!=='12'
+      const queueLayout=singleEnded&&preferred===x34?x34:
+        p.end-p.start<34||singleEnded&&preferred===valmet?valmet:x54
+      const parts=queueLayout===x34?x34Sections(route,stop.s):queueLayout===valmet?valmetSections(route,stop.s):route.sections(stop.s,queueLayout.lengths)
       for(const [j,d] of queueLayout.doors.filter(d=>d.side===p.side).entries()){
         const id=510000+i*100+j+bay.visit%20*5
         if(random(id+983)>density&&!(density>.5&&(j===1||j===3)))continue
         const part=parts[d.section]
         const z=opening(queueLayout,d),side=d.side
-        if(queueLayout===valmet){
+        if(queueLayout===valmet||queueLayout===x34){
           // Keep the end queues off the tapered ends of short platforms.
-          const dir=j<2?1:-1
-          const idle=platformPoint(part,{x:2.11,z:z+dir*.78},bay)
+          // Double-door alighters need the negative-Z side of the opening.
+          const offset=queueLayout===x34?(j===4?-1.06:1.06):(j<2?.78:-.78)
+          const idle=platformPoint(part,{x:2.11,z:z+offset},bay)
           if(idle)queue.push({...person(id,part.yaw+1.12),home:idle,idle,aside:idle,progress:0,claimed:false})
           continue
         }
@@ -159,7 +170,7 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       if(distance<=move)m.leg+=m.back?-1:1
       if(!m.back&&(m.exit?pos.x*d.side>=1.26:pos.x*d.side<=1.26))m.committed=true
     }
-    const height=layout===valmet?floorHeight(d.section,pos.x,pos.z):.36
+    const height=deckHeight(layout,d,pos)
     const p=world(part,pos,height),out=pos.x*d.side,deck=out>1.17?platformPoint(part,pos,bay):undefined
     let sill:Sill|undefined
     if(out>.74&&out<1.86){
@@ -204,7 +215,7 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
     if(!car||car.layout!==layout){
       const lanes=entries.map((door,i):Lane=>{
         const id=600000+serial++,part=parts[door.section]
-        const rider=layout!==valmet&&door.width>1&&door.section!==Math.floor(layout.lengths.length/2)?{...person(id,part.yaw-side*Math.PI/2),door,grip:1,hand:berth(layout,door).hand}:undefined
+        const rider=layout!==valmet&&door.width>1&&door.section!==Math.floor(layout.lengths.length/2)?{...person(id,part.yaw-side*Math.PI/2),door,grip:layout===x34?0:1,hand:berth(layout,door).hand}:undefined
         return {rider,delay:0}
       })
       car={lanes,last:frame,layout}
@@ -258,8 +269,8 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
         rider.speed=0
         rider.hand=spot.hand
         turn(rider,yaw,dt)
-        rider.grip=layout===valmet?0:clamp(rider.grip+(Math.abs(angle(rider.yaw,yaw))<.32?3:-4)*dt,0,1)
-        const height=layout===valmet?floorHeight(d.section,spot.x,spot.z):.36
+        rider.grip=layout===valmet||layout===x34?0:clamp(rider.grip+(Math.abs(angle(rider.yaw,yaw))<.32?3:-4)*dt,0,1)
+        const height=deckHeight(layout,d,spot)
         submit(rider.id,world(part,spot,height),rider.yaw,0,true,spot.hand,rider.grip)
       }
     }

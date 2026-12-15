@@ -278,6 +278,8 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - Investigate the line 13 bend near Vallilan siirtolapuutarha against the measured track and road. Compare both directions before changing either.
 - The owner flagged broken pavement and possible buried surfaces on Korkeasaari. Inspect the island from above, compare the city layer to a complete tram view and check similar surface conflicts across the grid. Preserve intentional underpasses.
 
+- Local [water and sunlight comparison](baltic.md) against 86a855b. Reusing the mirror depth reduced the difference from a fresh reflection by 35–66% across three frozen camera moves. Both line 12 directions matched at 15 and 60 simulation steps per second. The two opaque depth masks match the baseline and median draw counts stayed level in four paired Metal views. This is branch work only.
+
 ### Local Vallilanraitio import • 15 December
 
 - Reproduced the reported line 13 curve mismatch in 1.3.0 and repaired the inferred ground finish. [Measurements and replay](laakso.md#vallilanraitio-curve--local-15-december-2026) cover both directions of 11 and 13, with paired line 13 WebGL views. Full city regeneration and public release remain pending.

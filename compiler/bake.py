@@ -235,6 +235,9 @@ def build(limit=None):
                              routes={r.key:r.export()for r in city.routes},
                              bridges=city.land.bridges,platforms=stations,supports=poles,turns=north.turns(terminal_paths(rails)),kaisa=kaisa.structures(),
                              crossings=[f.p for f in city.crossings])
+    if FULL:
+        from .vehicle_fit import long_routes
+        long_routes(paths)
     if SOUTH:
         paths['crossings'].append(quay_steps)
         paths['vanhahalli']=vanhahalli.street(city.land.at)
