@@ -26,9 +26,12 @@ def sections(grid, x, z):
             while end <= c+6 and bare[r,end]:
                 end += 1
             m = int(a[r,c])
-            if end > c+6 or a[r,end] != m:
+            mode = MODES[m]
+            if end > c+6 or MODES.get(int(a[r,end])) != mode:
                 continue
-            if (a[r,c-F+1:c] != m).any() or (a[r,end+1:end+F] != m).any():
+            same_left = all(MODES.get(int(v)) == mode for v in a[r,c-F+1:c])
+            same_right = all(MODES.get(int(v)) == mode for v in a[r,end+1:end+F])
+            if not (same_left and same_right):
                 continue
             spans.setdefault((c+1,end,m), []).append(r)
         for (start,end,m), lines in spans.items():
@@ -90,7 +93,9 @@ def classify_gap(city, axis, m, bounds):
     """
     x,z,u,v = bounds
     length,width = (u-x,v-z) if axis=='x' else (v-z,u-x)
-    if length > 1/F+1e-6 or width > 7:
+    mode = MODES[m]
+    max_len = (5/F if mode in ('walk', 'cycle') else 1/F) + 1e-6
+    if length > max_len or width > 7:
         return 'unknown', 'span_out_of_bounds', None
     gap = sh.box(*bounds)
     nearby = city.surfaces.near(gap,.5)
@@ -101,7 +106,7 @@ def classify_gap(city, axis, m, bounds):
     ends = [xy[coord<lo],xy[coord>hi]]
     banks = []
     for side in ends:
-        choices = [f for f in nearby if f.get('material')==m and
+        choices = [f for f in nearby if (MODES.get(f.get('material'))==mode if mode in ('walk','cycle') else f.get('material')==m) and
                    (f.id in city.streets.by_id or f.get('source') in city.ways.by_id)
                    and sh.contains_xy(f.g,*side.T).all()]
         if len(choices)!=1:
@@ -117,7 +122,7 @@ def classify_gap(city, axis, m, bounds):
     if not has_street and not tpr_ids:
         return 'unknown', 'no_municipal_or_tpr_support', None
     for f in nearby:
-        if f.get('priority')>0 and f.get('material')!=m and f.g.intersects(gap):
+        if f.get('priority')>0 and (MODES.get(f.get('material'))!=mode if mode in ('walk','cycle') else f.get('material')!=m) and f.g.intersects(gap):
             return 'rejected', 'higher_priority_surface', None
     for layer,margin in ((city.tracks,4),(city.platforms,1),(city.crossings,1),
                          (city.bridges,2),(city.buildings,1),(city.trees,1),
