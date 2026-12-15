@@ -612,6 +612,8 @@ __pycache__/
 /qa/entries.mjs
 /tests/kalasatama.test.mjs
 /web/metro/kalasatama/index.js
+/tests/hameentie.test.mjs
+/web/landmarks/hameentie/index.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py
