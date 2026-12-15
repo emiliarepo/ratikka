@@ -23,9 +23,28 @@ HSY_CLASS = {
     'maanpeite_paljas_maa_2024': (SOIL, -2.5),
     'maanpeite_matala_kasvillisuus_2024': (GRASS, -2.6),
     'maanpeite_muu_avoin_matala_kasvillisuus_2024': (GRASS, -2.7),
+    'maanpeite_pelto_2024': (GRASS, -2.75),
     'maanpeite_paallystetty_tie_2024': (PAVE, -2.8),
     'maanpeite_muu_paallystetty_pinta_2024': (PAVE, -2.9),
 }
+
+# Representative canopy heights (metres) for HSY 2024 tree-height classes.
+HSY_CANOPY_HEIGHT = {
+    'maanpeite_puusto_yli20m_2024': 22.0,
+    'maanpeite_puusto_15_20m_2024': 17.5,
+    'maanpeite_puusto_10_15m_2024': 12.5,
+    'maanpeite_puusto_2_10m_2024': 6.0,
+}
+
+
+def hsy_canopy_height(layer, props=None):
+    """Return representative canopy height in metres for an HSY tree-cover layer, or 0."""
+    name = (layer or '').split(':')[-1]
+    if name in HSY_CANOPY_HEIGHT:
+        return HSY_CANOPY_HEIGHT[name]
+    props = props or {}
+    prop_layer = str(props.get('layer') or '').split(':')[-1]
+    return HSY_CANOPY_HEIGHT.get(prop_layer, 0.0)
 
 
 def hsy_cover(layer, props=None):
@@ -74,8 +93,11 @@ def hsy_features(root=None):
             if clipped.area < 1:
                 continue
             fid = item.get('id') or f'{path.stem}/{idx}'
-            yield Feature(f'hsy:{fid}', clipped,
-                          dict(material=material, priority=priority, source='hsy'))
+            canopy_m = hsy_canopy_height(default_layer, props)
+            feature_props = dict(material=material, priority=priority, source='hsy')
+            if canopy_m > 0:
+                feature_props['canopy_m'] = canopy_m
+            yield Feature(f'hsy:{fid}', clipped, feature_props)
 
 
 def cover(tags):
