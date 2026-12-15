@@ -1,6 +1,8 @@
 import type {Building} from '../core/spatial.js'
 
-export type ResidenceKind='apartment'|'waterfront'|'modern'
+export type ResidenceKind=
+  |'apartment'|'waterfront'|'modern'|'office'
+  |'classic'|'jugend'|'functional'|'timber'|'campus'|'civic'
 export interface Residence {
   tri:Building['tri'];rings:Building['rings'];kind:ResidenceKind;seed:number;base:number;top:number
   mesh?:boolean;floors?:number|null
@@ -23,7 +25,7 @@ function hash(v:number){
   return (v^v>>>16)>>>0
 }
 
-export function layout(b:Residence){
+export function layout(b:Residence,bayOverride?:number){
   const a=b.tri,planes=new Map<number,Plane>(),edges=new Set<string>()
   let lantern:Lantern|null=null
   for(let q=0;q<a.length;q+=9){
@@ -70,7 +72,11 @@ export function layout(b:Residence){
   const estimate=(b.top-b.base)*(b.mesh?.865:1)
   const floors=clamp(Number(b.floors)||Math.round(estimate/3.18),1,55)
   const h=clamp(estimate/floors,3.18*.9,3.18*1.14)
-  const bay=({apartment:3.35,waterfront:3.15,modern:3.42}[b.kind])*(.964+hash(b.seed+4)%12*.007)
+  const defaultBay:Record<ResidenceKind,number>={
+    apartment:3.35,waterfront:3.15,modern:3.42,office:3.45,
+    classic:2.97,jugend:2.79,functional:3.1,timber:2.55,campus:3.55,civic:3.54,
+  }
+  const bay=(bayOverride??defaultBay[b.kind])*(.964+hash(b.seed+4)%12*.007)
   let height=estimate,longest=0
   for(const p of planes.values()){
     const width=p.hi-p.lo
@@ -119,4 +125,42 @@ export function inside(b:Pick<Residence,'rings'>,x:number,z:number){
     }
     return hit
   })
+}
+
+export interface WallSpan {
+  readonly x:number
+  readonly z:number
+  readonly dx:number
+  readonly dz:number
+  readonly w:number
+  readonly top:number
+}
+
+// Verify a horizontal wall span [u-halfWidth, u+halfWidth] is backed by
+// continuous wall triangulation across [yBottom, yTop], with no corner/setback clip.
+export function fitsWallSpan(
+  b:Pick<Residence,'rings'>,
+  p:Plane,
+  cx:number,
+  cz:number,
+  u:number,
+  halfWidth:number,
+  yBottom:number,
+  yTop:number,
+):WallSpan|null{
+  if(halfWidth<=.05||yTop<=yBottom)return null
+  const a=slice(p,u-halfWidth,yBottom)
+  const c=slice(p,u+halfWidth,yBottom)
+  const m=slice(p,u,yBottom)
+  if(!a||!c||!m)return null
+  if(Math.hypot(m.x-(a.x+c.x)/2,m.z-(a.z+c.z)/2)>.045)return null
+  const top=Math.min(a.top,c.top,m.top)
+  if(top<yTop)return null
+  const w=Math.hypot(c.x-a.x,c.z-a.z)
+  if(w<halfWidth*1.9)return null
+  const x=cx+m.x,z=cz+m.z
+  let dx=(c.x-a.x)/w,dz=(c.z-a.z)/w
+  if(inside(b,x-dz*.28,z+dx*.28)){dx=-dx;dz=-dz}
+  if(!inside(b,x+dz*.28,z-dx*.28))return null
+  return {x,z,dx,dz,w,top}
 }

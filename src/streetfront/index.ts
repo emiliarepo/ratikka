@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
 import {displayPanels,streetRows,type StreetRow} from './model.js'
+import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../core/rc.js'
 import type {Tile} from '../core/spatial.js'
 
@@ -55,6 +56,8 @@ function display(kind:string,i:number,seed:number){
 function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch){
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
+  const districtProfile=DISTRICT_PROFILES[classifyDistrict({x:(x0+x1)/2,z:(z0+z1)/2})]
+  const plinthColor=districtProfile.palette.plinth
   const pt=(x:number,y:number,d:number):Point=>[x0+dx*x-dz*d,y,z0+dz*x+dx*d]
   // Local +X reads left to right, +D points out into the street.
   function panel(x:number,y:number,d:number,w:number,h:number,paint:number,texture?:AtlasUV,dest=texture?print:solid){
@@ -84,7 +87,7 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch)
     const count=Math.max(1,Math.round(w/2.5)),bay=w/count
     const left=x-w/2
     box(x,y+1.49,.085,w,3.54,.095,frame)
-    box(x,y+.12,.14,w,.42,.12,stone)
+    box(x,y+.12,.14,w,.42,.12,plinthColor)
     for(let i=0;i<count;i++){
       const u=left+bay*(i+.5)
       const pane=display(kind,i,seed)
