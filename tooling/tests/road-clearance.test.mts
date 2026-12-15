@@ -907,3 +907,20 @@ test('a bus leaves the crossing free for the rider holding up the opposing bus',
       [4.43,0,-.2],[5.13,0,-.46],[5.78,0,-.83],[6.35,0,-1.3],[6.82,0,-1.88],[70,0,-95]]}
   ],18)
 })
+
+test('the tram can clear an occupied turn before the next bend reaches the opposing lane',()=>{
+  const bend=straight(i=>[i,0,Math.max(0,i-142)*.12])
+  const p={x:132,y:0,z:-3,tx:-1,tz:0,h:2.4,w:.97}
+  const tram={key,s:100,speed:0}
+  const room=(x:number)=>{
+    const sim=createClearance({[key]:bend},[34],()=>[],overlaps,({p},d)=>
+      p.x-d>x?{...p,x:p.x-d}:{...p,x,z:p.z+d-(p.x-x),tx:0,tz:1})
+    sim.refresh([{p,prev:p}])
+    return sim.room(tram)
+  }
+  // The straight tram body reaches the opposing car at the bend at
+  // 142 m. The existing 10 m stop must still protect the car.
+  for(const x of [106,108,110])assert.equal(room(x),32)
+  assert.equal(room(114),0,'the rear would still obstruct the turn at the stop')
+  assert.equal(room(124),0,'the tram has not yet entered the crossing')
+})
