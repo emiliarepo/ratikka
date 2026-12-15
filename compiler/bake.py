@@ -21,6 +21,7 @@ from .layout import City,MATERIALS
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
 from .space import Space
+from .anchors import seat_anchors
 from .walls import building_walls
 from .pointwork import local_lines, protect_railheads
 from .terrain import SEA_LEVEL, smooth
@@ -138,6 +139,7 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     karhupuisto.attach(raw,space.city)
     niemi.detail(space.city,raw)
     meilahti.detail(space.city, raw)
+    seat_anchors(i,k,terrain,plants,raw["props"])
     raw.update(compile_edges(space,i,k,factor,surface))
     # Compact centimetres relative to the cell origin. A sparse distant stand
     # retains the actual tree position, ground level, height and species.
@@ -224,6 +226,9 @@ def build(limit=None):
         from . import luode
         luode.prepare(city)
         nelonen.approaches(city)
+    from . import surface_cover
+    repaired=surface_cover.repair(city)
+    info('Terrain vertices cleared beneath crossings',sum(map(len,repaired.values())))
     report=safety(city)
     info('Grade and platform checks',report)
     service=hsl(city)
