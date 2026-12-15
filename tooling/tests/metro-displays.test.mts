@@ -25,8 +25,12 @@ test('each platform keeps the delayed departure through its exact instant, inclu
         const time=run.calls[i].depart+lag
         const after=next.calls[i].depart+lag+(j===route.runs.length-1?week:0)
         const rows=departures(route,i,time,changes)
-        assert.deepEqual(rows[0],{line:run.trip.line,fi:run.trip.fi,sv:run.trip.sv,minutes:0,depart:time})
+        assert.deepEqual(rows[0],{line:run.trip.line,fi:run.trip.fi,sv:run.trip.sv,minutes:0,depart:time,last:run.trip.date!==next.trip.date})
         assert.equal(rows[1].depart,after)
+        const active=route.sample(run,time-7,0,changes)
+        assert.equal(active.stop,i)
+        assert.equal(active.doors,1)
+        assert.equal(departures(route,i,time-7,changes)[0].minutes,0)
         assert.equal(departures(route,i,time+.01,changes)[0].depart,after)
         assert.equal(departures(route,i,time-60,changes)[0].minutes,1)
         assert.equal(departures(route,i,time-60.01,changes)[0].minutes,2)
@@ -47,7 +51,10 @@ test('one suspended board per track, shared faces, cached repaints and complete 
   assert.equal(new Set(boards.map(b=>b.name)).size,data.stations.length*2)
   let disposed=0
   for(const route of data.routes)for(const [i,station] of route.stations.entries()){
-    const frame=stationFrame(station),pose=route.pose(route.stops[i].s)
+    const deck=station.platforms?.[route.id],stop=route.stops[i]
+    const frame=stationFrame(deck?{...station,platform:deck}:station),pose=route.pose(stop.s)
+    const toward=(frame.centre[0]-pose.x)*pose.tz-(frame.centre[2]-pose.z)*pose.tx
+    assert.equal(toward>0?'left':'right',stop.side)
     const board=boards.find(b=>b.name===station.fi+'/'+route.id)!
     const [cx,cy,cz]=frame.centre,eye={x:cx,y:cy+1.6,z:cz}
     const time=route.runs[0].calls[i].depart
@@ -59,9 +66,9 @@ test('one suspended board per track, shared faces, cached repaints and complete 
       const pos=mesh.geometry.getAttribute('position')
       for(let j=0;j<pos.count;j++){
         const [x,y,z]=frame.local([pos.getX(j),pos.getY(j),pos.getZ(j)])
-        assert.ok(y>=2.399&&y<=3.841)
-        assert.ok(Math.abs(z)<frame.half(x)-1.7)
-        assert.ok(Math.sign(z)===Math.sign(frame.local([pose.x,pose.y,pose.z])[2]))
+        assert.ok(y>=2.399&&y<=(deck?4.591:3.841))
+        assert.ok(Math.abs(z)<frame.half(x)-(deck?.74:1.7))
+        if(!deck)assert.ok(Math.sign(z)===Math.sign(frame.local([pose.x,pose.y,pose.z])[2]))
       }
       mesh.geometry.addEventListener('dispose',()=>disposed++)
       mesh.material.addEventListener('dispose',()=>disposed++)
