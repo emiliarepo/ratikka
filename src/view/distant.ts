@@ -27,7 +27,7 @@ export interface HorizonData {
   skyline:Readonly<Record<string,readonly SkylineEntry[]>>
   crowns?:Readonly<Record<string,string>>
 }
-type Crown=[x:number,y:number,z:number,height:number,species:'birch'|'pine'|'linden'|'spruce',seed:number]
+type Crown=[x:number,y:number,z:number,height:number,species:string,seed:number]
 type Flora={makeTile(items:Crown[],lod:number):T.Group}
 type Active={has(key:string):boolean}
 type ModelScene={active:Active; zoo?:{group:{visible:boolean}}; piers?:unknown}

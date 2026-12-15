@@ -51,14 +51,28 @@ def near_water(sea, points):
     return near
 
 
+TREE_KINDS = ('pine','spruce','birch','linden','maple','oak','rowan','willow','cherry')
+TREE_GENERA = (
+    (('betula','populus','alnus'),'birch'),
+    (('acer',),'maple'),
+    (('quercus',),'oak'),
+    (('sorbus',),'rowan'),
+    (('salix',),'willow'),
+    (('prunus','malus'),'cherry'),
+)
+
+
 def tree_kind(f):
     species = str(f.get('suku') or f.get('genus') or '').lower()
     if 'pinus' in species:
         return 'pine'
     if species.startswith(('picea','abies','larix')) or f.get('leaf_type')=='needleleaved':
         return 'spruce'
-    if species.startswith(('betula','populus','alnus')):
-        return 'birch'
+    # Further Puurekisteri genera keep distinct crowns. Birch and linden
+    # remain the fallbacks for the older classes.
+    for genera,kind in TREE_GENERA:
+        if species.startswith(genera):
+            return kind
     return 'linden'
 
 

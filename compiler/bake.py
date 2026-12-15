@@ -144,7 +144,7 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     # Compact centimetres relative to the cell origin. A sparse distant stand
     # retains the actual tree position, ground level, height and species.
     trees = [(round((a-i*T)*100),round(y*100),round((b-k*T)*100),
-              round(h*100),('birch','pine','linden','spruce').index(species))
+              round(h*100),DISTANT_KINDS.index(DISTANT_CLASS.get(species,species)))
              for a,y,b,h,species,seed,*_ in plants if h>4 and (seed%3 or _)]
     if trees:
         crowns[cell] = encode(np.array(trees,dtype='<i2'))
@@ -152,6 +152,11 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     pack(OUT/'tiles'/f'{cell}.rc',raw)
     return dict(key=cell,buildings=len(built),plants=len(plants),
                 bytes=(OUT/'tiles'/f'{cell}.rc').stat().st_size,factor=factor)
+
+
+# The horizon cards know four crown classes. Newer species use the nearest one.
+DISTANT_KINDS=('birch','pine','linden','spruce')
+DISTANT_CLASS={'maple':'linden','oak':'linden','cherry':'linden','rowan':'birch','willow':'birch'}
 
 
 def build(limit=None):
