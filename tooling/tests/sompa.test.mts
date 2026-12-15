@@ -2,6 +2,8 @@ import {test} from 'node:test'
 import {existsSync, readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
+import {Raycaster,Vector3,type Intersection} from 'three'
+import {linePose,xyz} from '../web/view/mesh.js'
 import {Ground, hydrate, localSurface, cellKey} from '../web/core/spatial.js'
 import {list,record,finite} from '../web/core/rc.js'
 import {section} from '../web/bridges/index.js'
@@ -106,4 +108,28 @@ test('Nihti plazas and Aallonhalkoja promenade leave mapped walks open',{skip},(
       }
     }
   }
+})
+
+test('Nihti site hut and bin ends have one skin down to the buried skirt',{skip},()=>{
+  const ground=district(),kit=createSompa()
+  const tile=ground.tiles.get('7_-5')
+  assert.ok(tile)
+  for(const level of [0,1]){
+    const mesh=kit.makeTile(tile,level)
+    assert.ok(mesh)
+    for(const [x,y] of [[1456,3.54],[1463,3.55]]){
+      const p=linePose(x,y,-915,-.02)
+      for(const sign of [-1,1]){
+        const direction=new Vector3(-sign*p.tx,0,-sign*p.tz)
+        for(const height of [-.12,1.13]){
+          const origin=new Vector3(...xyz(p,.37,height,sign*3.01))
+          const hits:Intersection[]=new Raycaster(origin,direction,0,.011).intersectObject(mesh)
+          assert.equal(hits.length,1,[level,x,sign,height].join(','))
+          assert.ok(Math.abs(hits[0].distance-.01)<.0001)
+        }
+      }
+    }
+    mesh.userData.dispose()
+  }
+  kit.dispose()
 })

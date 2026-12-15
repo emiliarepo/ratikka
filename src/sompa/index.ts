@@ -113,11 +113,21 @@ function site(batch:Batch,[kind,id,x,y,z,yaw,w,d]:ShopSite,near:boolean){
     return
   }
   const hut=kind==='hut',h=hut?2.86:1.55
-  box(0,h/2-.13,0,w,h+.26,d,hut?0xc99c62:0x9b5032)
+  // Zinc end caps own the full ends above the skirt and the outer
+  // 15 cm of the top. Keep the buried return at the original width.
+  const body=hut?0xc99c62:0x9b5032,end=w/2,side=d/2,trimWidth=.15
+  const top=end-trimWidth
+  batch.quad(pt(-top,h,-side),pt(-top,h,side),pt(top,h,side),pt(top,h,-side),body)
+  batch.quad(pt(end,-.26,-side),pt(end,-.26,side),pt(-end,-.26,side),pt(-end,-.26,-side),body)
+  for(const s of [-1,1]){
+    const x=s*end,z=s*side
+    batch.quad(pt(-x,-.26,z),pt(x,-.26,z),pt(x,h,z),pt(-x,h,z),body)
+    batch.quad(pt(x,-.26,z),pt(x,-.26,-z),pt(x,0,-z),pt(x,0,z),body)
+  }
   box(0,h,0,w+.09,.15,d+.12,iron)
   box(0,.23,0,w+.04,.19,d+.04,iron)
   for(const s of [-1,1]){
-    box(s*(w/2-.075),h/2,0,.15,h,d+.09,zinc)
+    box(s*(end-trimWidth/2),h/2,0,trimWidth,h,d+.09,zinc)
     if(hut){
       box(s*1.41,1.7,-d/2,1.9,1.14,.11,chalk)
       box(s*1.41,1.7,-d/2-.07,1.73,.98,.05,0x384e57)

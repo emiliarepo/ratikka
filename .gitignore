@@ -609,6 +609,7 @@ __pycache__/
 /cinema/espoo/sound.js
 /web/metro/dispatch.js
 /qa/line9_queues.mjs
+/qa/entries.mjs
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

@@ -50,6 +50,8 @@ function tower(g: Atelier,[l,r,n,s,y,h,rows,nx,nz]: Tower,id: number){
   }
 }
 
+const fasciaDepth=.4
+
 function shops(g: Atelier,w: number,y: number,h: number,count: number){
   const {block,panel,bar,ring}=g,step=w/count
   for(let i=0;i<count;i++){
@@ -74,7 +76,7 @@ function shops(g: Atelier,w: number,y: number,h: number,count: number){
       ring(x,b+.69,0,.147,.14,.14,ink,8)
     }
   }
-  block(0,w,h-.3,h,.4,-.01,ink)
+  block(0,w,h-.3,h,fasciaDepth,-.01,ink)
 }
 
 function entrance(g: Atelier,x: number,y: number,w: number,label: string){
@@ -170,7 +172,15 @@ function podium(g: Atelier,l: number,r: number,n: number,s: number,b: number,h: 
     wall(x,z,a)
     shops(g,d,level,h,Math.round(d/2.5))
     const count=Math.ceil(d/8)
-    for(let i=0;i<=count;i++)block((i/count-.5)*(d-.55),.46,level-.32,h,.45,0,chalk)
+    for(let i=0;i<=count;i++){
+      const x=(i/count-.5)*(d-.55),l=x-.23,r=x+.23,y=level-.32,z=.45
+      g.panel(x,.46,y,h,z,chalk)
+      g.face(chalk,[l,y,0,.56],[l,y,z],[l,h,z],[l,h,0,.56])
+      g.face(chalk,[r,y,z],[r,y,0,.56],[r,h,0,.56],[r,h,z])
+      // The continuous fascia owns the cap behind the projecting chalk lip.
+      g.face(chalk,[l,h,z],[r,h,z],[r,h,fasciaDepth],[l,h,fasciaDepth])
+      g.face(chalk,[l,y,0,.58],[r,y,0,.58],[r,y,z,.82],[l,y,z,.82])
+    }
   }
 }
 

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {crest,wallCoverage,type Triangle} from '../web/solid/openings.js'
-import {buildingKit,makeHorizon} from '../web/view/buildings.js'
+import {buildingKit,inspectEntries,makeHorizon} from '../web/view/buildings.js'
 import {openingData} from '../web/solid/openings.js'
 import {Color,Group,Mesh} from 'three'
 import {readFileSync,readdirSync} from 'node:fs'
@@ -279,11 +279,49 @@ test('a raised wall base admits plain street panes only on corroborated terrain,
   kit.plaster.dispose()
 })
 
+test('a shallow landing lifts only an existing threshold backed by a measured floor',()=>{
+  const kit=buildingKit({})
+  const flat=new Int16Array(193**2).fill(16)
+  const slab=[0,0,-200,1100,0,-200,1100,0,0,0,0,-200,1100,0,0,0,0,0]
+  function atlas(grid?:Int16Array,floor=slab,extra:Record<string,unknown>={},depth=0){
+    const tri=new Int16Array([...shell(rect(0,0,11,12),depth),...floor.map((n,i)=>i%3===2?n+depth:n)])
+    const tile={x:-384,z:-192,buildings:[{...block,tri,...extra}],h:grid}
+    const mesh=kit.build(tile,new Set())
+    assert.ok(mesh)
+    const data=openingData(mesh.geometry)
+    assert.ok(data)
+    if(grid)inspectEntries(tile,kit.fronts,(_,e)=>{
+      assert.equal(e.before,3*4/255)
+      assert.equal(e.after,data[29]*4/255)
+    })
+    mesh.geometry.dispose()
+    return data
+  }
+  const old=atlas(),expected=old.slice()
+  assert.equal(old[29],3)
+  expected[29]=Math.ceil(.18*255/4)
+  assert.deepEqual(atlas(flat),expected)
+  const ramp=flat.slice()
+  ramp[97*193+103]=26
+  for(const grid of [ramp,flat.subarray(1),flat.slice().fill(9),flat.slice().fill(23)]){
+    assert.equal(atlas(grid)[29],3)
+  }
+  assert.equal(atlas(flat,slab,{},9600)[29],3)
+  assert.equal(atlas(flat,[])[29],3)
+  assert.equal(atlas(flat,[...slab,0,300,0,100,300,0,100,300,100])[29],3)
+  assert.equal(atlas(flat,slab,{mesh:false})[29],3)
+  assert.equal(atlas(flat,slab,{landmark:'custom'})[29],3)
+  assert.equal(atlas(flat,slab,{ratu:285,year:1900})[29],3)
+  kit.fronts={stepped:[{wall:[-288,-96,-277,-96],shops:[],doors:[{x:1}]}]}
+  assert.equal(atlas(flat)[29],3)
+  kit.plaster.dispose()
+})
+
 const pack=process.env.UPHILL_CITY
 if(pack)test('compare stock opening atlases across the packed city',()=>{
   const kit=buildingKit({})
   kit.fronts=JSON.parse(readFileSync(pack+'/fronts.json','utf8'))
-  let tiles=0,buildings=0,openings=0,affected=0,raised=0,upper=0,shops=0
+  let tiles=0,buildings=0,openings=0,affected=0,raised=0,upper=0,shops=0,entries=0
   for(const key of readdirSync(pack+'/tiles').filter(k=>k.endsWith('.rc'))){
     const tile=hydrate(JSON.parse(gunzipSync(readFileSync(pack+'/tiles/'+key)).toString()))
     tiles++
@@ -306,6 +344,12 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
           const start=Math.floor(Math.abs(q.getW(j))/4)*4
           if(!start||i<start||i>=start+4*f.getZ(j)*f.getW(j))continue
           const row=((i-start)/4)%f.getZ(j)
+          if(a[i+1]===3){
+            assert.equal(row,0)
+            assert.equal(a[i],c[i])
+            assert.equal(a[i+2],c[i+2])
+            entries++
+          }
           if(row)upper++
           else if(a[i+1]===26||a[i+1]===41)shops++
           if(process.env.UPHILL_DETAIL)console.log(key,b.id,row,i/4,a[i+1],c[i+1])
@@ -319,5 +363,5 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
     }
   }
   kit.plaster.dispose()
-  console.log({tiles,buildings,openings,affected,raised,upper,shops})
+  console.log({tiles,buildings,openings,affected,raised,upper,shops,entries})
 })

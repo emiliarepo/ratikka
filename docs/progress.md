@@ -321,6 +321,8 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 - #244 records the [West to Espoo cut](../cinema/espoo/README.md). #245 reduces redundant terrain uploads and fits [additional windows](whole-openings.md) on sloping walls. #246 restores the [Olympia](olympia.md) forecourt barriers without closing the path below the elevated deck.
 - The [5, 5T and 7 checks](full-replays.md) and [line 8 review](line-8-review.md) covered 24 rides, 498 calls and 24 transfers. The selector and map remove Beta from those four services in the next build. [Line 9](line-9-review.md) still stopped on four of eight full rides. Its label stays.
+- #248 landed on main. A local F replay of [stock entrance thresholds](stock-entries.md) screened 53,100 synthetic entrances across 3,632 tiles. The detailed atlas lifted 104 shallow sills on 70 measured buildings, including 76 bays over 192 m from every tram route. All 19 opening and roof tests passed. Compared 34 paired Light and High views, including line 12 both ways at 15 and 60 Hz. Deep burial at Korkeasaari and Laajasalo remains for review. No bake or publication.
+- #248 also removes duplicate surfaces at [Nihti](solid.md) and [Tripla](tripla-depth.md). #249 fixes a [shop label crash](street-atlas.md) during long journeys. The headless test covers 97 consecutive shops, including graphics restoration and an unload check.
 
 ### First metro journeys • 15 December 2026
 
