@@ -93,14 +93,16 @@ function profile(p:readonly XYZ[],v:number):Profile{
   return {p,d,length,v}
 }
 // A short circulation lane can fill from both ends of a tram crossing.
-// Find the shortest directed return from each split within the combined
-// inspection distance of two approaches.
+// Most searches stay within two approaches. A compact mapped loop split
+// into several directed edges can be slightly longer: look one more
+// approach ahead only when those edges all belong to the same road way.
 function circulation(start:Road){
-  if(start.ring||start.exits.length<2||start.length>=2*lookahead)return
-  interface Link {road:Road;length:number;prev?:Link}
-  const pending:Link[]=[{road:start,length:start.length}]
+  const short=2*lookahead,extended=3*lookahead
+  if(start.ring||start.exits.length<2||start.length>=extended)return
+  interface Link {road:Road;length:number;prev?:Link;sameWay:boolean}
+  const pending:Link[]=[{road:start,length:start.length,sameWay:true}]
   const seen=new Set<Road>()
-  let length=2*lookahead,last:Link|undefined
+  let length=extended,last:Link|undefined
   while(pending.length){
     let best=0
     for(let i=1;i<pending.length;i++)if(pending[i].length<pending[best].length)best=i
@@ -109,9 +111,12 @@ function circulation(start:Road){
     seen.add(link.road)
     for(const turn of link.road.exits){
       const road=turn.dest,d=link.length+turn.length
-      if(road===start&&d<length){last=link;length=d}
-      else if(!road.ring&&!seen.has(road)&&d+road.length<length)
-        pending.push({road,length:d+road.length,prev:link})
+      if(road===start&&d<length&&(d<short||link.sameWay)){
+        last=link;length=d
+      }else if(!road.ring&&!seen.has(road)&&d+road.length<length){
+        const sameWay=link.sameWay&&road.w===start.w
+        if(d+road.length<short||sameWay)pending.push({road,length:d+road.length,prev:link,sameWay})
+      }
     }
   }
   const ring={length}
@@ -732,7 +737,11 @@ function occupiedArc(ring:Ring,request:Request){
 }
 interface Occupancy {used:number;clear:number;head?:Actor}
 function fits(ring:Ring,queue:Occupancy,actor:Actor){
-  return !queue.head||queue.used+footprint(actor)+queue.clear<=ring.length
+  // Keep a receiving slot in the longer same-way loops. Counting only
+  // stopped bodies and the local forecast can fill the returning approach
+  // before the head has enough space to move around the next bend.
+  const receiving=ring.length>2*lookahead?footprint(actor):0
+  return !queue.head||queue.used+footprint(actor)+queue.clear+receiving<=ring.length
 }
 function count(queue:Occupancy,a:Actor){
   queue.head??=a
