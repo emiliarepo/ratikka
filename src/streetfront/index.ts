@@ -90,7 +90,8 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch)
       const pane=display(kind,i,seed)
       const [s,t,r,v]=atlas.panes[pane]
       const crop=(seed+i*3)%5*.009
-      panel(u,y+1.52,.10,bay-.12,2.38,0xffffff,[s+crop,t,r,v-crop])
+      // The window sheet is twice as wide as it is high. Crop equal pixel distances.
+      panel(u,y+1.52,.10,bay-.12,2.38,0xffffff,[s+crop,t,r,v-2*crop])
       if(near){
         box(u,y+2.28,.157,bay,.057,.06,frame)
         box(u,y+.32,.185,bay,.085,.10,bronze)
