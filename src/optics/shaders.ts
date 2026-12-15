@@ -199,7 +199,7 @@ vec3 atmosphere(vec3 c,float z){
   float opticalDepth = (reach-5.)*air*layer;
   float amount = (1.-exp(-opticalDepth))*(1.-smoothstep(1200.,2600.,z));
   float forward = max(0.,dot(v/reach,sunEye));
-  vec3 haze = mix(airTint,sunlight,lowSun*.58*pow(forward,6.));
+  vec3 haze = mix(airTint,sunlight,lowSun*(.58*pow(forward,6.)+.28*pow(forward,20.)));
   return mix(c,haze,amount);
 }
 void main(){

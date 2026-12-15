@@ -171,7 +171,8 @@ const head=vary+openingShader+`
     float headRoom=floorNo-wp.y;
     // Grounding and the separate, often rusticated granite plinth.
     float footing=smoothstep(.0,.54,wp.y);
-    wall*=mix(.48,1.,smoothstep(-.05,.34,wp.y));
+    wall*=mix(high>0.?.42:.48,1.,smoothstep(-.05,high>0.?.42:.34,wp.y));
+    if(high>0.)wall*=1.-.10*smoothstep(.22,.0,headRoom);
     wall*=wallGrain.x+wallGrain.y*noise(vSurface.xz*.19+vSurface.y*.11);
     // Continuous folded sheet on the Brynhildankuja garage. Window bays
     // otherwise restart on each small facet of the surveyed cylinder.
@@ -299,6 +300,18 @@ const head=vary+openingShader+`
     float tint=hash(cell+seed+53.);
     vec2 inside=inset-ang*.094;
     vec3 interior=mix(vec3(.035,.045,.054),vec3(.166,.128,.09),tint*.84);
+    if(high>0.&&close>.01){
+      // Single-ray box-room parallax behind glass for authentic architectural depth.
+      float roomD=.42+.34*room;
+      vec2 back=inset-ang*(.11+roomD*.38);
+      float ceiling=smoothstep(lintel-.06,lintel+.02,back.y);
+      float floorBand=1.-smoothstep(sill-.02,sill+.08,back.y);
+      float shelf=smoothstep(.25,.75,sin(back.x*22.+seed*3.1))*smoothstep(.3,.7,back.y);
+      vec3 backWall=mix(interior*.78,interior*1.28,shelf*.45);
+      backWall=mix(backWall,vec3(.58,.54,.47),ceiling*.55);
+      backWall=mix(backWall,vec3(.11,.09,.08),floorBand*.55);
+      interior=mix(interior,backWall,close*.85);
+    }
     float curtain=(1.-smoothstep(.07,.14,abs(abs(inside.x-.5)-halfW+.03)))*step(.32,room);
     interior=mix(interior,vec3(.41,.37,.31),curtain*.74);
     float blind=step(.72,room)*smoothstep(.3+glassID*.44,.33+glassID*.44,y);
@@ -307,6 +320,7 @@ const head=vary+openingShader+`
     float skyFade=smoothstep(skyRise-.019,skyRise+.019,refl.y);
     vec3 reflected=mix(vec3(.045,.078,.092),mix(skyMid,skyTop,.27),skyFade);
     reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),56.)*sunBright*.92;
+    if(high>0.)reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),150.)*sunBright*.95;
     float fres=.25+.63*pow(1.-max(.0,dot(n,v)),3.);
     vec3 glass=interior*.40+vec3(.007,.027,.039);
     if(shop)glass=mix(glass,vec3(.051,.077,.081),.58);
@@ -342,6 +356,10 @@ const head=vary+openingShader+`
     vec3 result=mix(wall,setIn,inner);
     result=mix(result,glass,aperture);
     glow=(reflected*fres*(.67+.26*fullRow)+warmth*lit)*aperture;
+    if(high>0.&&rain>.01){
+      float dampFres=.03+.18*pow(1.-max(0.,dot(n,v)),4.);
+      glow+=mix(skyMid,skyTop,.3)*dampFres*rain*(1.-aperture)*(1.-snow)*.42;
+    }
     // A passing tram sees fascia, painted metal mullions and recessed shop glass.
     if(shop){
       float sign=line(abs(y-.919),.044,dd.y)*line(x,.487,dd.x);
@@ -394,13 +412,22 @@ const finish=`
     }
     float cover=smoothstep(.47,.78,vRealNormal.y)*snow;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.744,.81,.865),cover*.91);
+    if(high>0.&&cover<.85){
+      vec3 rn=normalize(vRealNormal);
+      vec3 rv=normalize(cameraPosition-vSurface);
+      vec3 rh=normalize(rv+sunDir);
+      float rfres=.06+.94*pow(1.-max(dot(rn,rv),0.),4.5);
+      float rspec=pow(max(dot(rn,rh),0.),42.)*sunBright*max(dot(rn,sunDir),0.);
+      float metalMask=(1.-cover*.92)*(1.-.35*rib*fade);
+      glowWindow+=(sunlight*rspec*.55+mix(skyMid,skyTop,.35)*rfres*(.22+.18*(1.-night)))*metalMask;
+    }
   }
   totalEmissiveRadiance+=glowWindow;
 `
 
 function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'helsinki-facade-4'
+  mat.customProgramCacheKey=()=> 'helsinki-facade-5'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
     shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
