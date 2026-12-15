@@ -1,3 +1,4 @@
+import type {MetroEntrance} from './index.js'
 import {mapColours} from './palette.js'
 import type {Bounds,Projection,Span,XY,Location} from './data.js'
 import type {atlas as atlasLayer} from './atlas.js'
@@ -6,6 +7,7 @@ import {colour,stroke} from './network.js'
 export interface StopNode extends Location {
   key:string; index:number; u:number; v:number; end:boolean; name:string; priority:number
 }
+export interface MetroHit {r:Bounds;point:MetroEntrance}
 export interface Hit {r:Bounds; n:StopNode}
 export function dot(c:CanvasRenderingContext2D,x:number,y:number,r:number,fill:string,border?:string,w=1){
   c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill()
@@ -114,6 +116,55 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
       }
     }
   }
+  function metro(points:readonly MetroEntrance[],chosen?:MetroEntrance){
+    const targets:MetroHit[]=[]
+    if(k<.2)return targets
+    const orange='#e43e13'
+    const pins=points.map(point=>({point,at:screen(point.x,point.z)}))
+      .filter(({at:[x,y]})=>x>=6&&x<w-6&&y>=6&&y<h-6)
+      .sort((a,b)=>Number(b.point===chosen)-Number(a.point===chosen))
+    for(const {at:[x,y]} of pins)boxes.push(box(x,y,10,10))
+    c.save()
+    c.textAlign='center';c.textBaseline='middle'
+    const font='700 13px Manrope,sans-serif'
+    for(const {point,at:[u,v]} of pins){
+      const size=36
+      // Keep the doorway at its true coordinate. Offset the sign to leave
+      // room for the player arrow and adjacent tram stops.
+      for(const [dx,dy] of [[0,-24],[0,24],[-32,0],[32,0],[-26,-26],[26,-26],[-26,26],[26,26],[0,-39],[0,39],[-43,0],[43,0]]){
+        const x=u+dx,y=v+dy,r=box(x,y,size,22)
+        if(!clear(r)||!free(r))continue
+        c.beginPath();c.moveTo(u,v);c.lineTo(x,y)
+        stroke(c,paper,4);stroke(c,orange,2)
+        dot(c,u,v,3,orange,paper,1.5)
+        rect(c,x-20,y-13,40,26,6,paper)
+        rect(c,x-18,y-11,36,22,4,'#143952')
+        rect(c,x-18,y-11,21,22,4,orange)
+        c.fillStyle='#fff'
+        c.font='900 16px Manrope,sans-serif';c.fillText('M',x-7.5,y+.5)
+        c.font=font;c.fillText(point.label,x+10.5,y+.5,13)
+        boxes.push(r);targets.push({r:box(x,y,size+4,28),point})
+        targets.push({r:box(u,v,16,16),point})
+        if(k>=.36||point===chosen){
+          const street=k>=.65&&c.measureText(point.street).width+36<w/2?point.street:''
+          const a=Math.max(c.measureText(point.fi).width,c.measureText(street).width)+6,b=street?32:17
+          for(const side of [1,-1]){
+            const cx=x+side*(24+a/2),label=box(cx,y,a,b)
+            if(!clear(label)||!free(label))continue
+            text(point.fi,cx,street?y-7:y,ink)
+            if(street){
+              c.font='500 12px Finlandica,sans-serif'
+              text(street,cx,y+8,colours.streetLabel,colours.streetHalo)
+            }
+            boxes.push(label);targets.push({r:label,point});break
+          }
+        }
+        break
+      }
+    }
+    c.restore()
+    return targets
+  }
   function bridges(spans:Span[]){
     if(k<.15)return
     c.save()
@@ -172,5 +223,5 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     }
     c.restore()
   }
-  return {reserve,bridges,stops,badge,geography,hits,protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
+  return {reserve,metro,bridges,stops,badge,geography,hits,protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
 }

@@ -1,0 +1,163 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {
+  createM300,
+  M300_DOORS,
+  M300_LENGTH,
+  M300_WIDTH,
+  M300_FLOOR,
+  M300_DOOR_WIDTH,
+} from '../web/metro/m300/index.js';
+
+const straight = { pose: (s: number) => ({ x: s, y: 0, z: 0, tx: 1, tz: 0 }) };
+function close(a: number, b: number) {
+  assert.ok(Math.abs(a - b) < 0.00001, `${a} vs ${b}`);
+}
+for (const detail of ['near', 'far'] as const) {
+  test(`M300 ${detail} envelope and boarding positions`, () => {
+    const train = createM300({ detail });
+    train.update(straight, 10);
+    const bounds = new T.Box3().setFromObject(train.group, true);
+    close(bounds.min.x, 10 - M300_LENGTH / 2);
+    close(bounds.max.x, 10 + M300_LENGTH / 2);
+    close(bounds.min.y, 0);
+    close(bounds.max.y, 3.7);
+    close(bounds.min.z, -M300_WIDTH / 2);
+    close(bounds.max.z, M300_WIDTH / 2);
+    assert.equal(M300_DOORS.length, 12);
+    for (const [i, s] of M300_DOORS.entries()) {
+      const p = train.door(i, 'right');
+      close(p.x, 10 + s);
+      close(p.y, M300_FLOOR);
+      close(p.z, 1.6);
+      close(train.door(i, 'left').z, -1.6);
+      close(s, -M300_DOORS[11 - i]);
+    }
+    assert.throws(() => train.door(-1, 'right'), RangeError);
+    train.dispose();
+  });
+  test(`M300 ${detail} opens all twelve apertures on only the selected side`, () => {
+    const train = createM300({ detail });
+    for (const [side, amount] of [
+      ['left', 1],
+      ['right', 0.5],
+      ['right', 1],
+      ['left', 0],
+    ] as const) {
+      train.update(straight, 0, amount, side);
+      train.group.updateMatrixWorld();
+      for (const [i, s] of M300_DOORS.entries())
+        for (const direction of [-1, 1]) {
+          const selected = direction === (side === 'right' ? 1 : -1);
+          for (const offset of [-0.49, -0.1, 0.1, 0.49]) {
+            const ray = new T.Raycaster(
+              new T.Vector3(s + offset * M300_DOOR_WIDTH, 1.54, direction * 2),
+              new T.Vector3(0, 0, -direction),
+              0,
+              0.68,
+            );
+            const clear = !ray.intersectObject(train.group).length;
+            assert.equal(
+              clear,
+              selected && Math.abs(offset) < amount / 2,
+              `door ${i} at ${offset}, side ${direction}, ${amount}`,
+            );
+          }
+        }
+    }
+    train.dispose();
+  });
+}
+test('cab, seats and doors follow separate rigid car chords on a rising curve', () => {
+  const train = createM300();
+  const curve = {
+    pose: (s: number) => ({
+      x: 200 * Math.sin(s / 200),
+      y: s * 0.03,
+      z: 200 * (1 - Math.cos(s / 200)),
+      tx: Math.cos(s / 200),
+      tz: Math.sin(s / 200),
+    }),
+  };
+  train.update(curve, 0);
+  const cab = train.cab(),
+    rear = train.door(0, 'right'),
+    front = train.door(11, 'right');
+  close(cab.tx, Math.cos(33.11 / 200));
+  close(cab.tz, Math.sin(33.11 / 200));
+  close(rear.tz, -front.tz);
+  assert.ok(cab.y > 3.7 && cab.y < 3.9);
+  assert.ok(train.seat().y > 3 && train.seat().y < 3.3);
+  const a = train.seat('left'),
+    b = train.seat('right');
+  close(Math.hypot(a.x - b.x, a.z - b.z), 2.34);
+  close(Math.hypot(front.x - cab.x, front.y - cab.y, front.z - cab.z), Math.hypot(1.6, 1.42, 3.16));
+  train.dispose();
+});
+test('disposal removes the train and releases shared resources once', () => {
+  const train = createM300(),
+    scene = new T.Scene();
+  scene.add(train.group);
+  train.desk(driving);
+  const resources = new Set<T.BufferGeometry | T.Material | T.Texture>();
+  train.group.traverse((obj) => {
+    if (!(obj instanceof T.Mesh)) return;
+    resources.add(obj.geometry);
+    resources.add(obj.material);
+    if (obj.material instanceof T.MeshBasicMaterial && obj.material.map) resources.add(obj.material.map);
+  });
+  assert.ok([...resources].some((r) => r instanceof T.Texture));
+  let released = 0;
+  for (const r of resources) r.addEventListener('dispose', () => released++);
+  train.dispose();
+  assert.equal(released, resources.size);
+  assert.equal(scene.children.length, 0);
+});
+
+const driving = {
+  speed: 15,
+  limit: 20,
+  distance: 210,
+  doors: 0,
+  power: 1,
+  brake: 0,
+  clock: 86400,
+  stop: 'Kamppi',
+  ready: true,
+};
+
+test('desk moves the controller independently of digit updates and reuses the atlas', () => {
+  const train = createM300();
+  train.desk(driving);
+  const controller = train.group.getObjectByName('M300 controller');
+  const panel = train.group.getObjectByName('M300 instruments');
+  assert.ok(controller && controller.rotation.x < 0);
+  assert.ok(panel instanceof T.Mesh && panel.material instanceof T.MeshBasicMaterial);
+  const atlas = panel.material.map;
+  assert.ok(atlas);
+  const version = atlas.version;
+  const uv = panel.geometry.getAttribute('uv');
+  const initial = uv.version;
+  train.desk({ ...driving, power: 0, brake: 1, clock: 1, speed: 15.01 });
+  assert.ok(controller.rotation.x > 0);
+  assert.equal(uv.version, initial);
+  for (const change of [{ speed: 1 }, { distance: 1 }, { limit: 1 }, { doors: 0.1 }, { ready: false }, { clock: 60 }]) {
+    const before = uv.array.slice();
+    train.desk({ ...driving, ...change });
+    assert.notDeepEqual(uv.array, before);
+    train.desk(driving);
+  }
+  assert.equal(atlas.version, version);
+  train.desk({ ...driving, stop: 'Pasila' });
+  assert.equal(atlas.version, version + 1);
+  train.dispose();
+});
+
+test('far traffic never constructs the desk', () => {
+  const train = createM300({ detail: 'far' });
+  train.desk(driving);
+  assert.equal(train.group.getObjectByName('M300 instruments'), undefined);
+  assert.equal(train.group.getObjectByName('M300 controller'), undefined);
+  train.dispose();
+});

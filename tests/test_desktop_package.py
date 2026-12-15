@@ -40,8 +40,8 @@ class DesktopAssets(unittest.TestCase):
                 for name in ('main.cjs', 'shell.cjs'):
                     (here / name).write_bytes(b'const fixture=true;')
                 local = root / 'web'
-                meta = {'version': 1, 'partial': False, 'extras': [], 'cells': ['0_0']}
-                for name in (*SITE['BUNDLES'], 'tiles/0_0.rc'):
+                meta = {'version': 1, 'partial': False, 'extras': ['metro.rc'], 'cells': ['0_0']}
+                for name in (*SITE['BUNDLES'], 'tiles/0_0.rc', 'metro.rc'):
                     target = local / 'city' / name
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(json.dumps(meta).encode() if name == 'city.json'
@@ -59,7 +59,7 @@ class DesktopAssets(unittest.TestCase):
                 }
                 generated_modules = [('main.js', b'export {};'), ('quays/test.js', b'compiled QA')]
                 if generated:
-                    generated_modules.append(('view/stage.js', STAGE))
+                    generated_modules.extend([('view/stage.js', STAGE), ('metro/client.js', b'export {};')])
                 else:
                     tracked['web/view/stage.js'] = STAGE
 
@@ -84,6 +84,9 @@ class DesktopAssets(unittest.TestCase):
                     app = DESKTOP('fixture')
                 manifest = json.loads(app['assets.json'])['files']
                 self.assertFalse(any(name.endswith('/test.js') for name in manifest))
+                self.assertEqual('city/metro.rc' in manifest, generated)
+                metadata = json.loads(app['web/city/city.json'])
+                self.assertEqual('metro.rc' in metadata['extras'], generated)
                 self.assertNotIn('city/vehicle-mark.json', manifest)
                 self.assertIn('main.js', manifest)
                 self.assertEqual(app['web/identity/ratikka-helsinki.png'], b'preview')

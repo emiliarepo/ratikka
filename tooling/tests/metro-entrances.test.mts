@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
+import {test} from 'node:test'
+import {gunzipSync} from 'node:zlib'
+import {readMetro} from '../web/metro/data.js'
+import {accessPoints} from '../web/metro/entrances/index.js'
+import type {Station} from '../web/metro/stations/index.js'
+
+test('Kamppi A returns on the pavement, facing along the street',()=>{
+  const station:Station={id:'1000102',fi:'Kamppi',sv:'Kampen',platform:[],entrances:[
+    {id:'n14258325022',label:'A',x:-890,y:16.38,z:140,landing:[-826,-15,114]}
+  ]}
+  const [p]=accessPoints([station])
+  assert.equal(p.x,-891)
+  assert.equal(p.z,139)
+  assert.ok(Math.abs(p.y-16.36)<.001)
+  assert.ok(Math.sin(p.bearing)>.8&&Math.cos(p.bearing)>.4)
+})
+
+const path=process.env.METRO_FILE??'web/city/metro.rc'
+test('each packed exit has a distinct nearby street transfer',{skip:!existsSync(path)},()=>{
+  const {stations}=readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()))
+  const points=accessPoints(stations)
+  assert.ok(stations.length===3||stations.length===5)
+  assert.equal(points.length,stations.length*2)
+  assert.equal(new Set(points.map(p=>p.entrance)).size,points.length)
+  for(const station of stations)for(const e of station.entrances){
+    const p=points.find(p=>p.station===station.id&&p.entrance===e.id)
+    assert.ok(p)
+    assert.equal(p.label,e.label)
+    if(e.id==='n4734044267'){
+      assert.equal(p.x,-1769.45)
+      assert.equal(p.z,753)
+      assert.ok(Math.abs(p.y-3.771)<.001)
+    }else{
+      assert.ok(Math.hypot(p.x-e.x,p.z-e.z)<2)
+      assert.ok(Math.abs(p.y-e.y)<.1)
+    }
+    assert.ok(Number.isFinite(p.bearing))
+    assert.ok(p.key==='12-0'||p.key==='12-1')
+  }
+})

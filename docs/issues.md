@@ -16,6 +16,12 @@
 - The [route table](roadmap.md#regular-routes-and-scenery) separates playable, locally built and lighter areas. Check narrow kerbs, shared platforms and through movements on 2 and 3. Verify weekend berth conflicts and the outer door gap on the tight Käpylä loop before extending service.
 - Bird mode suspends the journey. Low flights can clip small building details. Boarding thresholds and seat changes snap to position. Test the gamepad controls on physical hardware.
 
+## Metro section
+
+- [Ruoholahti to Hakaniemi](metro.md) uses ten entrance transfers. Stairways and corridors do not form a continuous walk to street level. Some entrances share a platform landing.
+- The game shows the service destination even where the installed section ends first. The planner identifies the last playable station. The metro does not yet save a ride for later.
+- Most dimensions outside the tracks and the M300 envelope are estimates. Check signs and seats again on small screens. WebKit emulation covers layout and controls. A long journey on physical Safari remains unverified.
+
 ## Terrain and building support
 
 **Eastern line 12.** The terrain and buildings around the Yliskylä end have been reported as rough. Specific defects still need locating. Inspect both directions through the residential streets and terminus, using the [network review](roadmap.md#scenery-review-across-all-lines). Check pavement and cycleway ends against the [continuity plan](junctions.md#network-continuity-backlog).

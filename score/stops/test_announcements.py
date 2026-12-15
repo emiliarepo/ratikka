@@ -1,4 +1,4 @@
-"""Check source readings alone or the complete rendered package against both networks."""
+"""Check source readings alone or the complete rendered package against packed networks."""
 import gzip
 import json
 from pathlib import Path
@@ -17,13 +17,32 @@ class Announcements(unittest.TestCase):
         names = {("Aalto-yliopisto (M)", "Aalto-univ. (M)"): {"E0772"},
                  ("Linnanmäki (pohj.)", "Borgbacken (norra)"): {"H1", "H2"},
                  ("Vermo", "Vermo"): {"E2"}}
-        rows = list(a.prompts(names))
+        rows = list(a.prompts(names, {}))
         self.assertEqual(rows[0]["prompts"], ["Aalto yliopisto.", "Aaltouniversitetet."])
         self.assertEqual(rows[1]["prompts"], ["Linnanmäki, pohjoinen.", "Borgbacken, norra."])
         self.assertEqual(rows[1]["codes"], ["H1", "H2"])
         self.assertEqual(rows[2]["prompts"], ["Vermo.", "Vermo."])
         with self.assertRaises(ValueError):
-            list(a.prompts({("Unreviewed 3", "Stop"): {"H1"}}))
+            list(a.prompts({("Unreviewed 3", "Stop"): {"H1"}}, {}))
+
+    def test_metro_readings(self):
+        central = ("Rautatientori", "Järnvägstorget")
+        university = ("Helsingin yliopisto", "H:fors universitet")
+        pairs = {central: {"H0342", "H0018", "H0019"}, university: {"H0020", "H0021"}}
+        rows = list(a.prompts(pairs, {central: "H0342"}))
+        self.assertEqual(rows[0]["prompts"], ["Helsingin yliopisto.", "Helsingfors universitet."])
+        self.assertEqual(rows[1]["id"], "H0342")
+        self.assertEqual(rows[1]["codes"], ["H0018", "H0019", "H0342"])
+
+    def test_metro_terminals(self):
+        west = ("Ruoholahti", "Gräsviken")
+        east = ("Hakaniemi", "Hagnäs")
+        pairs = {west: {"H0014", "H0015"}, east: {"H0022", "H0023", "H0251"}}
+        rows = {r["id"]: r for r in a.prompts(pairs, {east: "H0251"})}
+        self.assertEqual(rows["H0014"]["prompts"], ["Ruoholahti.", "Gräs-viken."])
+        self.assertEqual(rows["H0014"]["sv"], "Gräsviken")
+        self.assertEqual(rows["H0251"]["prompts"], ["Hakaniemi.", "Hagnäs."])
+        self.assertEqual(rows["H0251"]["codes"], ["H0022", "H0023", "H0251"])
 
     def test_gtfs_cross_check(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -41,7 +60,7 @@ class Announcements(unittest.TestCase):
                 with gzip.open(path, "wt") as f:
                     json.dump({"routes": {"12-0": {"stops": stops}}}, f)
             pack()
-            self.assertEqual(a.coverage([path], feed),
+            self.assertEqual(a.coverage([path], feed)[0],
                              {("Kalevankatu", "Kalevagatan"): {"H1"}, ("Nihti", "Knekten"): {"H2"}})
             stops[1]["name_sv"] = "Other"
             pack()
@@ -50,22 +69,25 @@ class Announcements(unittest.TestCase):
 
     def test_delivery(self):
         if not inputs:
-            self.skipTest("pass hsl.zip and the released and extended paths.rc files")
+            self.skipTest("pass hsl.zip, paths.rc and optionally metro.rc")
         import numpy as np
         import soundfile as sf
-        feed, released, extended = inputs
+        feed, *paths = inputs
+        metro = paths.pop() if paths[-1].name == "metro.rc" else None
         data = json.loads((a.OUT / "manifest.json").read_text())
         self.assertEqual(data["version"], 1)
         self.assertEqual(data["notice"], a.NOTICE)
         self.assertEqual(data["voice"], a.VOICE)
         self.assertEqual(data["model"], a.S3)
         self.assertEqual(data["gtfs"], a.digest(feed))
-        self.assertEqual(data["paths"], [a.digest(released), a.digest(extended)])
+        self.assertEqual(data["paths"], [a.digest(path) for path in paths])
+        if metro:
+            self.assertEqual(data["metro"], a.digest(metro))
         self.assertEqual(data["sources"], a.digest(a.SOURCES))
         self.assertEqual(data["script"], a.digest(Path(a.__file__)))
         self.assertEqual(data["readings"], a.digest(a.READINGS))
         clips = data["clips"]
-        expected = list(a.prompts(a.coverage([released, extended], feed)))
+        expected = list(a.prompts(*a.coverage(paths, feed, metro)))
         self.assertEqual(len(clips), len(expected))
         by_code = {}
         durations, peaks, levels, pauses = [], [], [], []
@@ -104,11 +126,22 @@ class Announcements(unittest.TestCase):
                 pauses.append((start + np.flatnonzero(abs(x[start:]) > .01)[0]
                                - np.flatnonzero(abs(x[:end]) > .01)[-1]) / rate)
                 self.assertTrue(.19 < pauses[-1] < .75, pauses[-1])
-        for path, count in [(released, 30), (extended, 32)]:
+        if metro:
+            platforms = {
+                "H0014": ["H0014", "H0015"],
+                "H0016": ["H0016", "H0017"],
+                "H0342": ["H0018", "H0019", "H0342"],
+                "H0020": ["H0020", "H0021"],
+                "H0251": ["H0022", "H0023", "H0251", "H0252", "H0307", "H0308"],
+            }
+            by_id = {c["id"]: c["codes"] for c in clips}
+            for key, codes in platforms.items():
+                self.assertEqual(by_id[key], codes)
+        for path in paths:
             with gzip.open(path) as f:
                 routes = json.load(f)["routes"]
-            self.assertEqual(len(routes), count)
-            if path == extended:
+            self.assertEqual(len(routes), 32 if path == paths[-1] else 30)
+            if path == paths[-1]:
                 self.assertTrue({"15-0", "15-1"} <= routes.keys())
             for route in routes.values():
                 self.assertTrue(route["stops"])
@@ -120,7 +153,7 @@ class Announcements(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 4:
+    if len(sys.argv) >= 3 and sys.argv[1].endswith(".zip"):
         inputs = list(map(Path, sys.argv[1:]))
         del sys.argv[1:]
     unittest.main()

@@ -1,0 +1,252 @@
+import * as T from 'three'
+import {clamp} from '../core/route.js'
+import {createBores} from './bore/index.js'
+import {createCrowd} from './crowd/index.js'
+import {createDisplays} from './displays/index.js'
+import {createStations} from './stations/index.js'
+import {createM300,type M300Pose} from './m300/index.js'
+import {createExchange} from './exchange/index.js'
+import {createCarriage} from './passengers/index.js'
+import {createMetroSound,type MetroSoundFrame} from './sound/index.js'
+import {MetroJourney,type DirectionId} from './journey.js'
+import type {MetroService,MetroFrame} from './service.js'
+import type {MetroData} from './data.js'
+
+type View=MetroSoundFrame['view']
+interface Car {
+  model:ReturnType<typeof createM300>
+  direction:DirectionId
+  frame:MetroFrame
+  near:boolean
+  riders?:ReturnType<typeof createCarriage>
+}
+
+export interface MetroSettings {
+  fov:number
+  quality:number
+  muted:boolean
+  effects:number
+  volume:number
+  voices:boolean
+  calls:boolean
+  speech:number
+  captions:boolean
+}
+
+function audioMix(context:AudioContext,caption:(line:string|null)=>void){
+  const limiter=context.createDynamicsCompressor()
+  const bus=context.createGain(),speech=context.createGain()
+  bus.connect(limiter);speech.connect(limiter)
+  limiter.connect(context.destination)
+  const sound=createMetroSound(context,bus,speech,caption)
+  let a=-1,b=-1
+  return {context,bus,sound,
+    level(settings:MetroSettings){
+      const gain=settings.muted?0:settings.volume,world=gain*settings.effects,voice=gain*settings.speech
+      if(a!==world)bus.gain.setTargetAtTime(a=world,context.currentTime,.015)
+      if(b!==voice)speech.gain.setTargetAtTime(b=voice,context.currentTime,.015)
+    },
+    dispose(){
+      sound.dispose()
+      bus.disconnect();speech.disconnect();limiter.disconnect()
+    }
+  }
+}
+
+export function underground(data:MetroData,service:MetroService,settings:MetroSettings,context:AudioContext|undefined,
+                            caption:(line:string|null)=>void,seed:number){
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.045,540)
+  scene.background=new T.Color(0x030407)
+  const fill=new T.HemisphereLight(0xfffaff,0x9398a1,1.75)
+  const key=new T.DirectionalLight(0xfff3dd,2.08)
+  key.position.set(6,7,-4)
+  const quality=settings.quality>0?'high':'light'
+  const stations=createStations(data.stations,quality)
+  const tunnels=createBores(data.directions,data.stations,quality)
+  const crowd=createCrowd(data.stations,stations.obstacles,quality,seed)
+  const journey=new MetroJourney(service,stations.obstacles)
+  const exchange=createExchange(service,quality,seed)
+  const mix=context?audioMix(context,caption):undefined
+  const displays=createDisplays(journey.service,quality)
+  scene.add(fill,key,stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
+  const cars=new Map<string,Car>()
+  let selected:View='saloon',yaw=0,pitch=0,zoom=1
+  let previousSpeed=0
+  const screenSize=new T.Vector2()
+  function look(dx:number,dy:number){
+    const p=journey.person
+    if(journey.walking){
+      p.bearing+=dx;p.pitch=clamp(p.pitch-dy,-1.34,1.34)
+    }else{
+      yaw+=dx;pitch=clamp(pitch-dy,-1.24,1.24)
+    }
+  }
+  function choose(view:View){
+    selected=view
+    yaw=0;pitch=0;zoom=1
+  }
+  function reset(){
+    choose(journey.mode==='drive'?'cab':'saloon')
+    previousSpeed=journey.train?.speed??0
+    mix?.sound.reset()
+  }
+  function cabin(p:M300Pose,startYaw:number,startPitch:number){
+    camera.position.set(p.x,p.y,p.z)
+    camera.rotation.set(startPitch+pitch,Math.atan2(-p.tx,-p.tz)+startYaw-yaw,0,'YXZ')
+  }
+  function cab(model:Car['model'],retreat:number){
+    const p=model.cab()
+    cabin({...p,x:p.x-retreat*p.tx,z:p.z-retreat*p.tz},0,-.12)
+  }
+  function compose(retreat:number,own?:Car):View{
+    const eye=camera.position
+    if(journey.walking){
+      const p=journey.person
+      eye.set(p.x,p.y+1.66,p.z)
+      camera.rotation.set(p.pitch,-p.bearing,0,'YXZ')
+      return 'platform'
+    }else if(own&&journey.train){
+      if(selected==='cab')cab(own.model,retreat)
+      else if(selected==='saloon')cabin(own.model.seat('left'),.47,-.09)
+      else{
+        const route=journey.route,f=journey.train
+        // At a platform, look along the train from a point on the island.
+        // Fall back to the cab in narrow tunnel bores.
+        const s=route.stops.find(stop=>Math.abs(stop.s-f.s)<46)?.s
+        if(s===undefined){
+          cab(own.model,retreat)
+          return 'cab'
+        }
+        else{
+          const p=route.pose(s+43)
+          eye.set(p.x+5.25*p.tz,p.y+2.81,p.z-5.25*p.tx)
+          camera.rotation.set(pitch-.07,Math.atan2(p.tx+.38*p.tz,p.tz-.38*p.tx)-yaw,0,'YXZ')
+        }
+      }
+    }
+    return selected
+  }
+  function updateCars(){
+    const visible=new Set<string>()
+    const {service,train}=journey
+    const viewpoint=train?journey.route.pose(train.s):journey.person
+    let nearest:Car|undefined,own:Car|undefined,distance=Infinity
+    for(const direction of [0,1] as const){
+      const route=service.routes[direction]
+      for(const row of journey.frames(direction)){
+        const p=route.pose(row.s)
+        const span=Math.hypot(viewpoint.x-p.x,viewpoint.z-p.z)
+        const player=!!train&&journey.direction===direction&&row.run===train.run
+        if(!player&&span>310)continue
+        const {id,trip}=row.run
+        const prior=cars.get(id)
+        const near=player||span<(prior?.near?96:86)
+        if(prior&&prior.near!==near){
+          prior.riders?.dispose()
+          prior.model.dispose()
+          cars.delete(id)
+        }
+        let car=cars.get(id)
+        if(!car){
+          const model=createM300({detail:near?'near':'far',line:trip.line,fi:trip.fi,sv:trip.sv})
+          scene.add(model.group)
+          const riders=near?createCarriage(quality,seed+row.run.calls[0].depart+direction):undefined
+          if(riders)scene.add(riders.group)
+          car={model,direction,frame:row,near,riders}
+          cars.set(id,car)
+        }
+        visible.add(id)
+        car.frame=row
+        car.model.update(route,row.s,row.doors,'left')
+        if(player)own=car
+        if(span<distance){nearest=car;distance=span}
+      }
+    }
+    for(const [id,car] of cars)if(!visible.has(id)){
+      car.riders?.dispose()
+      car.model.dispose()
+      cars.delete(id)
+    }
+    return {own,nearest}
+  }
+  function render(display:T.WebGLRenderer,dt:number,paused:boolean){
+    const j=journey
+    const {own,nearest}=updateCars()
+    const aspect=display.getSize(screenSize).x/screenSize.y
+    // The instrument panels span 1.18 m, about one metre ahead of the eye.
+    // Retreat above the seat before widening the view on narrow screens.
+    const retreat=clamp(.73/aspect-1,0,.4)
+    const view=compose(retreat,own)
+    const eye=camera.position
+    const near=[...cars.values()].filter(car=>car.near)
+    for(const car of near)car.riders?.update(car.model,j.clock,car.frame.doors,car===own&&view==='saloon')
+    exchange.update(j.clock,eye,near)
+    const minFov=view==='cab'?2*Math.atan(.65/((1+retreat)*aspect))*180/Math.PI:0
+    const fov=clamp(Math.max(minFov,settings.fov+(aspect<.82?10:0))/zoom,32,105)
+    if(camera.aspect!==aspect||camera.fov!==fov){
+      camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
+    }
+    let light=1
+    if(own){
+      const f=own.frame,index=f.stop??f.next
+      const eyeS=f.s+(view==='cab'?42:26)
+      const stop=j.route.stops[index]
+      const acceleration=dt?(f.speed-previousSpeed)/dt:0
+      const auto={power:clamp(acceleration/1.2,0,1),brake:clamp(-acceleration/1.2,0,1)}
+      if(stop)own.model.desk({speed:f.speed,limit:j.route.limit(f.s),distance:Math.max(0,stop.s-f.s),
+        clock:j.clock,stop:j.route.stations[index].fi,doors:f.doors,...(j.mode==='drive'?j.handle:auto),
+        ready:!f.doors&&(f.stop===undefined||index<j.route.stops.length-1&&j.seconds(f,index)<=0)})
+      const delta=Math.min(...j.route.stops.map(stop=>Math.abs(stop.s-eyeS)))
+      light=clamp((80-delta)/31,0,1)
+    }
+    fill.intensity=.68+light*1.07
+    key.intensity=.42+light*1.66
+    tunnels.update(eye);stations.update(eye)
+    displays.update(eye,j.clock,j.changes)
+    const stops=[...cars.values()].flatMap(({frame,direction})=>{
+      const r=j.service.routes[direction]
+      const i=frame.stop??frame.next,call=frame.run.calls[i]
+      if(!call)return []
+      return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]
+    })
+    const audible=!paused&&!settings.muted&&!!settings.volume
+    crowd.update({clock:j.clock,eye,inside:!!own&&view!=='exterior',stops,
+      audio:audible&&settings.effects&&settings.voices?mix:undefined})
+    if(mix){
+      mix.level(settings)
+      const car=own??nearest
+      if(car&&!paused){
+        const {direction,frame:f}=car
+        const r=j.service.routes[direction]
+        const a=r.pose(f.s-5),b=r.pose(f.s+5),p=r.pose(f.s)
+        const dx=p.x-eye.x,dz=p.z-eye.z
+        const u=clamp(dx*p.tx+dz*p.tz,-44,44)
+        const dist=Math.hypot(dx-u*p.tx,dz-u*p.tz)
+        const pan=clamp(((dx-u*p.tx)*Math.cos(camera.rotation.y)-(dz-u*p.tz)*Math.sin(camera.rotation.y))/Math.max(dist,1),-1,1)
+        mix.sound.update({clock:j.clock,dt,view,speed:f.speed,doors:f.doors,muted:!audible,
+          acceleration:dt>0?clamp((f.speed-previousSpeed)/dt,-1.6,1.6):0,curvature:Math.hypot(a.tx-b.tx,a.tz-b.tz)/10,
+          station:light,distance:own?0:Math.max(0,dist-1.6),pan:own?0:pan,manualDoors:j.mode==='drive',
+          calls:!!own&&settings.calls&&settings.speech>0,next:own&&f.stop===undefined?r.stops[f.next]?.station:undefined})
+      }else mix.sound.silence()
+    }
+    previousSpeed=(own??nearest)?.frame.speed??0
+    display.info.reset()
+    display.render(scene,camera)
+  }
+  function silence(){
+    crowd.silence()
+    mix?.sound.silence()
+    caption(null)
+  }
+  function dispose(){
+    silence()
+    stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();mix?.dispose()
+    for(const car of cars.values()){car.riders?.dispose();car.model.dispose()}
+    cars.clear();scene.clear()
+  }
+  return {journey,scene,camera,render,look,reset,choose,silence,dispose,
+    get view():View{return journey.walking?'platform':selected},
+    zoom(delta:number){zoom=clamp(zoom*Math.exp(-delta*.001),.75,2)}
+  }
+}
+export type Underground=ReturnType<typeof underground>

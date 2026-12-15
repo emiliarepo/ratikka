@@ -1,0 +1,258 @@
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {test} from 'node:test'
+import {readMetro} from '../web/metro/data.js'
+import {metroService,week} from '../web/metro/service.js'
+import {MetroJourney} from '../web/metro/journey.js'
+import {stationFrame} from '../web/metro/stations/frame.js'
+import {M300_LENGTH} from '../web/metro/m300/index.js'
+const file=process.env.METRO_FILE??'.local/metro/metro.rc'
+const source=()=>metroService(readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString())))
+const packed={skip:!existsSync(file)}
+
+test('step off, reboard the same M300, and finish on foot at either edge of the section',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const)for(const hz of [15,60]){
+    const j=new MetroJourney(service,[])
+    j.start({direction,index:0,mode:'ride',time:43200})
+    const trip=j.train!.run.id
+    assert.equal(j.train!.doors,1)
+    assert.equal(j.alight(),true)
+    assert.equal(j.mode,'walk')
+    assert.ok(j.canBoard())
+    assert.equal(j.board(),true)
+    assert.equal(j.train!.run.id,trip)
+    const calls=new Set<number>()
+    const duration=j.train!.run.calls.at(-1)!.depart-j.train!.run.calls[0].depart+10
+    for(let i=0;i<duration*hz&&!j.walking;i++){
+      j.advance(1/hz,{})
+      const f=j.train
+      if(!f)break
+      if(f.speed>0)assert.equal(j.alight(),false)
+      if(f.doors===1)calls.add(f.stop!)
+    }
+    assert.deepEqual([...calls],[...j.route.stops.keys()])
+    assert.equal(j.mode,'walk')
+    assert.equal(j.station.id,service.routes[direction].stations.at(-1)!.id)
+    assert.ok(j.arrived)
+    assert.equal(j.board(),false)
+    j.wait()
+    assert.equal(j.direction,1-direction)
+    assert.ok(j.canBoard())
+    assert.equal(j.board(),true)
+    assert.notEqual(j.train!.run.id,trip)
+  }
+})
+
+test('all station landing points and door positions meet the walkable platform at both frame rates',packed,()=>{
+  const service=source()
+  for(const [index,station] of service.stations.entries())for(const entrance of station.entrances){
+    for(const hz of [15,60]){
+      const j=new MetroJourney(service,[])
+      j.start({mode:'walk',direction:0,index,time:week-1,entrance:entrance.id})
+      assert.equal(j.nearestExit()!.id,entrance.id)
+      assert.equal(j.station.id,station.id)
+      j.wait()
+      assert.equal(j.train,undefined)
+      assert.ok(j.clock>=week)
+      assert.ok(j.canBoard())
+      for(let i=0;i<5*hz;i++)j.advance(1/hz,{forward:1,run:true})
+      const platform=stationFrame(station)
+      const [x,,z]=platform.local([j.person.x,j.person.y,j.person.z])
+      assert.ok(x>=.4&&x<=platform.length-.4)
+      assert.ok(Math.abs(z)<platform.half(x)-.29)
+    }
+  }
+})
+
+test('manual M300 obeys doors and safe stops, including delayed departures and a following train',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const)for(const hz of [15,60]){
+    const j=new MetroJourney(service,[])
+    j.start({mode:'drive',index:0,time:43000,direction})
+    const origin=j.train!.s
+    for(let n=0;n<200*hz;n++){
+      j.advance(1/hz,{power:1})
+      if(n%hz===0)for(const f of j.frames(direction))if(f.run.id!==j.train!.run.id)
+        assert.ok(Math.abs(f.s-j.train!.s)>=M300_LENGTH)
+    }
+    assert.equal(j.train!.s,origin)
+    for(let stop=1;stop<j.route.stops.length;stop++){
+      assert.ok(j.toggleDoors())
+      let max=0
+      for(let n=0;n<120*hz;n++){
+        j.advance(1/hz,{power:1})
+        const f=j.train!
+        if(f.stop===stop)break
+        if(f.speed>0){
+          assert.equal(j.toggleDoors(),false)
+          assert.equal(f.doors,0)
+          max=Math.max(max,f.speed)
+        }
+        assert.ok(f.speed<=j.route.limit(f.s)+.01)
+      }
+      assert.equal(j.train!.s,j.route.stops[stop].s)
+      assert.ok(max>13)
+      assert.equal(j.train!.speed,0)
+      assert.ok(j.toggleDoors())
+      for(let n=0;n<3*hz;n++)j.advance(1/hz,{})
+      assert.equal(j.train!.doors,1)
+    }
+    assert.equal(j.alight(),true)
+    assert.equal(j.station.id,j.route.stations.at(-1)!.id)
+  }
+})
+
+test('a driver arriving early can alight and ride the very same train without rolling back',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const)for(const hz of [15,60]){
+    const j=new MetroJourney(service,[]),run=service.routes[direction].runs[0]
+    j.start({direction,index:0,time:run.calls[0].arrive,mode:'drive'})
+    assert.ok(j.toggleDoors())
+    for(let n=0;n<150*hz&&j.train!.stop!==1;n++)j.advance(1/hz,{power:1})
+    assert.equal(j.train!.stop,1)
+    assert.ok(j.toggleDoors())
+    j.advance(2,{})
+    const s=j.train!.s
+    assert.ok(j.alight())
+    const same=j.frames(direction).filter(f=>f.run===run)
+    assert.equal(same.length,1)
+    assert.equal(same[0].s,s)
+    assert.equal(same[0].doors,1)
+    assert.ok(j.board())
+    assert.equal(j.train!.run,run)
+    j.advance(2,{})
+    assert.equal(j.train!.s,s)
+    assert.equal(j.train!.doors,1)
+    const until=j.seconds(j.train!,1)
+    j.advance(until+1,{})
+    assert.ok(j.train!.s>s)
+    assert.equal(j.train!.doors,0)
+  }
+})
+
+test('finishing a late shift keeps other moving trains in place through handover',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const){
+    const j=new MetroJourney(service,[]),route=service.routes[direction]
+    const run=route.runs.find(r=>route.at(r.calls[0].depart).some(t=>t.run!==r&&t.speed>0))??
+      route.runs.find(r=>route.at(r.calls[0].depart).some(t=>t.run!==r))
+    assert.ok(run)
+    j.start({direction,index:0,time:run.calls[0].arrive,mode:'drive'})
+    j.advance(300,{})
+    const before=j.frames(direction)
+    assert.ok(j.alight())
+    assert.ok(j.canBoard())
+    assert.ok(before.length>1)
+    for(const f of before){
+      const current=j.frames(direction).find(t=>f.run===t.run)
+      assert.equal(current?.s,f.s)
+    }
+    assert.ok(j.board())
+    j.advance(2,{})
+    assert.equal(j.train!.doors,1)
+    j.advance(5,{})
+    assert.ok(j.train!.speed>0)
+  }
+})
+
+test('releasing the same cab repeatedly keeps the next train outside the occupied platform',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const)for(const hz of [15,60]){
+    const j=new MetroJourney(service,[]),r=service.routes[direction],index=1
+    const run=r.runs.find((run,k)=>r.runs[k+1]?.calls[index].depart-run.calls[index].depart===120)
+    assert.ok(run)
+    j.start({direction,index,time:run.calls[index].arrive,mode:'drive'})
+    j.advance(8,{})
+    const clear=()=>{
+      const rows=j.frames(direction).sort((a,b)=>a.s-b.s)
+      for(let i=1;i<rows.length;i++)
+        assert.ok(rows[i].s-rows[i-1].s>=M300_LENGTH,'train on the occupied platform')
+    }
+    for(let k=0;k<52;k++){
+      assert.ok(j.alight())
+      clear()
+      assert.ok(j.board())
+      assert.equal(j.train!.run,run)
+      assert.ok(j.takeOver())
+      for(let n=0;n<6*hz;n++){j.advance(1/hz,{});clear()}
+    }
+    assert.ok(j.alight())
+    const following=r.runs[r.runs.indexOf(run)+1]
+    let served=false
+    for(let n=0;n<240*hz;n++){
+      j.advance(1/hz,{})
+      clear()
+      if(j.frames(direction).some(f=>f.run===following&&f.stop===index&&f.doors===1)){served=true;break}
+    }
+    assert.ok(served,'queued service never reached the released platform')
+  }
+})
+
+test('a late driver restarting cannot move any other train faster than its speed limit',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const){
+    const j=new MetroJourney(service,[]),r=service.routes[direction]
+    for(let index=0;index<r.stops.length-1;index++){
+      j.start({direction,index,mode:'drive',time:43200})
+      j.advance(300,{})
+      assert.ok(j.toggleDoors())
+      let prev=j.frames(direction)
+      for(let n=0;n<120*60;n++){
+        j.advance(1/60,{power:1})
+        const frames=j.frames(direction)
+        for(const f of frames){
+          if(f===j.train)continue
+          const p=prev.find(p=>p.run===f.run)
+          if(!p)continue
+          const v=(f.s-p.s)*60
+          assert.ok(v>=-1e-6&&v<=r.limit(p.s)+.03,'background train velocity '+v)
+          assert.ok(Math.abs(v-f.speed)<.03,'reported '+f.speed+' but moved at '+v)
+        }
+        prev=frames
+        if(j.train!.stop===index+1)break
+      }
+    }
+  }
+})
+
+test('a late driver holds following services at stations without delaying the trains ahead',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const){
+    const j=new MetroJourney(service,[]),r=service.routes[direction],index=1
+    const run=r.runs.find((run,k)=>k>0&&r.runs[k+1]?.calls[index].depart-run.calls[index].depart===120)
+    assert.ok(run)
+    j.start({direction,index,time:run.calls[index].arrive,mode:'drive'})
+    const following=r.runs[run.order+1]
+    let waiting=false
+    for(let i=0;i<600;i++){
+      j.advance(1,{})
+      const rows=j.frames(direction)
+      for(const leading of r.at(j.clock)){
+        if(leading.run.order>=run.order)continue
+        const frame=rows.find(f=>f.run===leading.run)
+        assert.equal(frame?.s,leading.s)
+        assert.equal(frame?.speed,leading.speed)
+      }
+      const next=rows.find(f=>f.run===following)
+      if(!next)continue
+      assert.ok(next.s<=r.stops[0].s+.001)
+      if(next.stop===0&&next.doors>.95)waiting=true
+    }
+    assert.ok(waiting,'the next service never opened its doors at the preceding platform')
+    assert.ok(j.alight())
+    const departure=r.next(0,j.clock,j.changes)
+    assert.equal(departure.run,following)
+    assert.ok(departure.depart>=j.clock+6-1e-6)
+    let arrived=false
+    for(let n=0;n<12*60;n++){
+      j.advance(1,{})
+      const rows=j.frames(direction).sort((a,b)=>a.s-b.s)
+      for(let k=1;k<rows.length;k++)
+        assert.ok(rows[k].s-rows[k-1].s>=M300_LENGTH,'waiting train entered an occupied block')
+      if(rows.some(f=>f.run===following&&f.stop===index&&f.doors===1))arrived=true
+    }
+    assert.ok(arrived)
+  }
+})

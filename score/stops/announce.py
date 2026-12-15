@@ -21,7 +21,7 @@ RATE = 44100
 VOICE = "F2"
 
 
-def coverage(paths, feed):
+def coverage(paths, feed, metro=None):
     with zipfile.ZipFile(feed) as archive:
         def rows(name):
             return csv.DictReader(io.TextIOWrapper(archive.open(name + ".txt"), encoding="utf-8-sig"))
@@ -34,21 +34,30 @@ def coverage(paths, feed):
                 elif r["field_name"] == "stop_desc":
                     sv.setdefault(r["field_value"], r["translation"])
     pairs = {}
+    def add(ident, code, fi, name_sv):
+        if stops[ident] != (code, fi) or not name_sv or sv.get(fi) != name_sv:
+            raise ValueError((ident, code, fi, name_sv))
+        pairs.setdefault((fi, name_sv), set()).add(code)
+
     for path in paths:
         with gzip.open(path) as f:
             routes = json.load(f)["routes"]
         for route in routes.values():
             for stop in route["stops"]:
-                code, fi = stops[stop["id"]]
-                if (code, fi, sv.get(fi)) != (stop["code"], stop["name"], stop["name_sv"]):
-                    raise ValueError((stop, code, fi, sv.get(fi)))
-                pairs.setdefault((fi, stop["name_sv"]), set()).add(code)
-        print(len(routes), len(pairs), flush=True)
-    print("Missing Swedish:", [fi for fi, _ in pairs if fi not in sv])
-    return pairs
+                add(stop["id"], stop["code"], stop["name"], stop["name_sv"])
+    tram_ids = {pair: min(codes) for pair, codes in pairs.items()}
+    if metro:
+        with gzip.open(metro) as f:
+            network = json.load(f)
+        stations = {s["id"]: s for s in network["stations"]}
+        for direction in network["directions"]:
+            for stop in direction["stops"]:
+                station = stations[stop["station"]]
+                add(stop["stopId"], stop["code"], station["fi"], station["sv"])
+    return pairs, tram_ids
 
 
-def prompts(pairs):
+def prompts(pairs, tram_ids):
     overrides = json.loads(READINGS.read_text())
     def spoken(name):
         text = overrides.get(name, name.removesuffix(" (M)").replace("/", ", ").replace(" (", ", ").replace(")", ""))
@@ -56,7 +65,8 @@ def prompts(pairs):
             raise ValueError(name)
         return text + "."
     for (fi, sv), codes in sorted(pairs.items()):
-        yield dict(id=min(codes), codes=sorted(codes), fi=fi, sv=sv, prompts=[spoken(fi), spoken(sv)])
+        key = tram_ids.get((fi, sv), min(codes))
+        yield dict(id=key, codes=sorted(codes), fi=fi, sv=sv, prompts=[spoken(fi), spoken(sv)])
 
 
 def take(tts, style, text, lang, seed):
@@ -94,17 +104,39 @@ def build(items):
         print(key, row["prompts"], row["duration"], flush=True)
 
 
+def missing(clips):
+    previous = json.loads((OUT / "manifest.json").read_text())
+    locked = json.loads((HERE.parent / "speech.json").read_text())["output"]
+    takes = {r["id"]: r for r in previous["clips"]}
+    for row in clips:
+        key = row["id"]
+        old = takes.get(key)
+        if old is None:
+            yield row
+            continue
+        path = f"clips/{key}.mp3"
+        if (any(old[k] != row[k] for k in ("fi", "sv", "prompts"))
+                or old["path"] != path or old["sha256"] != locked[f"stops/{key}.mp3"]
+                or digest(OUT / path) != old["sha256"]):
+            raise ValueError(f"Cannot reuse {key}")
+        row.update(old, codes=row["codes"])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("feed", type=Path)
     parser.add_argument("paths", type=Path, nargs="+")
+    parser.add_argument("--metro", type=Path)
+    parser.add_argument("--reuse", action="store_true")
     args = parser.parse_args()
-    clips = list(prompts(coverage(args.paths, args.feed)))
+    clips = list(prompts(*coverage(args.paths, args.feed, args.metro)))
     if len({r["id"] for r in clips}) != len(clips):
         raise ValueError("ambiguous platform code")
-    build(clips)
+    build(list(missing(clips)) if args.reuse else clips)
     manifest = dict(version=1, notice=NOTICE, clips=clips, model=S3, voice=VOICE,
                     credit="© HSL 2026-12-12 GTFS CC BY 4.0, adapted for speech. Supertone Supertonic 3 OpenRAIL-M.",
                     gtfs=digest(args.feed), paths=[digest(p) for p in args.paths],
                     sources=digest(SOURCES), readings=digest(READINGS), script=digest(Path(__file__)))
+    if args.metro:
+        manifest["metro"] = digest(args.metro)
     (OUT / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")

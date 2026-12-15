@@ -22,7 +22,7 @@ SHA = {
     'win32-x64': '911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82',
 }
 SITE = runpy.run_path(str(ROOT / 'scripts/package_site.py'))
-EXTRAS = {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc', 'signals.rc'}
+EXTRAS = {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc', 'signals.rc', 'metro.rc'}
 
 
 def check(condition, name):
@@ -139,9 +139,10 @@ def assemble(revision):
     extras = meta.get('extras', [])
     check(meta['version'] == 1 and not meta['partial'] and meta['cells']
           and isinstance(extras, list) and set(extras) <= EXTRAS, 'city.json')
+    extras = meta['extras'] = SITE['city_extras'](extras, 'metro/client.js' in assets)
     meta.pop('models', None)
     meta['attribution'] = ('© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · '
-                           '© HSL 2026-12-12 · City of Helsinki · National Land Survey of Finland · '
+                           '© HSL 2026-12-12 · City of Helsinki · HSY and contributing municipalities · National Land Survey of Finland · '
                            'CC BY 4.0 · ../data.html')
     put('city/city.json', json.dumps(meta, ensure_ascii=False, separators=(',', ':')).encode())
     for name in (*SITE['BUNDLES'], *extras):

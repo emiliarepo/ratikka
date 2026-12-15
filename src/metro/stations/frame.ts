@@ -1,0 +1,74 @@
+import {Color,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
+
+export type Point=[number,number,number]
+export interface Station {
+  id:string
+  fi:string
+  sv:string
+  platform:Point[]
+  entrances:{id:string;x:number;y:number;z:number;label:string;landing:Point}[]
+}
+export interface Obstacle {stationId:string;x:number;z:number;radius:number}
+
+const distance=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
+const mix=(a:Point,b:Point,t:number):Point=>[a[0]+(b[0]-a[0])*t,a[1],a[2]+(b[2]-a[2])*t]
+
+// x follows the island. z is a distance from its changing centre, positive on the southern track.
+export function stationFrame(station:Station){
+  const [a,b,c,d]=station.platform
+  const start=mix(d,a,.5),end=mix(c,b,.5),length=distance(start,end)
+  const half=(x:number)=>distance(mix(d,c,x/length),mix(a,b,x/length))/2
+  function world([x,y,z]:Point):Point{
+    const p=mix(mix(d,c,x/length),mix(a,b,x/length),.5+z/(2*half(x)))
+    return [p[0],p[1]+y,p[2]]
+  }
+  function local(p:Point):Point{
+    let low=0,high=length
+    for(let i=0;i<20;i++){
+      const x=(low+high)/2,u=mix(d,c,x/length),v=mix(a,b,x/length)
+      if((p[0]-u[0])*(v[2]-u[2])>(p[2]-u[2])*(v[0]-u[0]))low=x
+      else high=x
+    }
+    const x=(low+high)/2
+    return [x,p[1]-a[1],distance(p,mix(d,c,x/length))-half(x)]
+  }
+  return {length,half,world,local,centre:world([length/2,0,0])}
+}
+
+export class Batch {
+  private positions:number[]=[]
+  private colors:number[]=[]
+  private uv:number[]=[]
+  private indices:number[]=[]
+  constructor(private world:(p:Point)=>Point,private map?:Texture){}
+  quad(a:Point,b:Point,c:Point,d:Point,color:number,light=[1,1,1,1],u=1,v=1,offset=0){
+    const i=this.positions.length/3,base=new Color(color)
+    for(const [j,p] of [a,b,c,d].entries()){
+      this.positions.push(...this.world(p))
+      this.colors.push(base.r*light[j],base.g*light[j],base.b*light[j])
+    }
+    this.uv.push(0,offset,u,offset,u,v+offset,0,v+offset)
+    this.indices.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  box(x:number,y:number,z:number,w:number,h:number,depth:number,color:number){
+    const l=x-w/2,r=x+w/2,f=z-depth/2,b=z+depth/2,t=y+h
+    const a:Point=[l,y,f],c:Point=[r,y,f],d:Point=[r,y,b],e:Point=[l,y,b]
+    const A:Point=[l,t,f],C:Point=[r,t,f],D:Point=[r,t,b],E:Point=[l,t,b]
+    this.quad(a,c,C,A,color,[.58,.58,.87,.87])
+    this.quad(e,d,D,E,color,[.58,.58,.87,.87])
+    this.quad(a,e,E,A,color,[.4,.4,.66,.66])
+    this.quad(c,d,D,C,color,[.4,.4,.66,.66])
+    this.quad(A,C,D,E,color)
+    this.quad(a,c,d,e,color,[.36,.36,.36,.36])
+  }
+  finish(group:Group){
+    const geometry=new BufferGeometry()
+    geometry.setAttribute('position',new Float32BufferAttribute(this.positions,3))
+    geometry.setAttribute('color',new Float32BufferAttribute(this.colors,3))
+    if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
+    geometry.setIndex(this.indices)
+    const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false})
+    group.add(new Mesh(geometry,material))
+    return ()=>{geometry.dispose();material.dispose()}
+  }
+}
