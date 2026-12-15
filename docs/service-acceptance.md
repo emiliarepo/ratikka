@@ -1,8 +1,9 @@
 # Service acceptance
 
-The central audit supports retiring Beta for 5, 5T and 7 on the sampled
-duties. Keep 8 and 9 under review. The earlier reference checks below
-used a different city. No labels changed.
+The [expanded-city journeys](full-replays.md) and [line 8 review](line-8-review.md)
+support removing Beta from 5, 5T, 7 and 8. [Line 9](line-9-review.md)
+still stalls on four sampled rides. The measurements below describe
+the earlier central city and its controller.
 
 ## Reproduce
 

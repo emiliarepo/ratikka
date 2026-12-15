@@ -44,8 +44,8 @@ export function lineRows<T extends Direction>(directions:readonly T[],current:T|
   return [...grouped.values()]
 }
 
-// The first integrated city has a lighter scenery pass on these corridors.
-const betaLines=new Set(['1','1T','4','5','5T','6','7','8','9','10'])
+// Keep each variant listed until its own service and street checks pass.
+const betaLines=new Set(['1','1T','4','6','9','10'])
 export function isBeta(d:Pick<Direction,'line'|'ride'>){
   return d.ride&&betaLines.has(d.line)
 }
