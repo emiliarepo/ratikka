@@ -5,6 +5,8 @@ import {reversedCall,label,LoopWatch,matrix,parseCase,shard,trace} from '../qa/f
 test('replay labels preserve service day, after-midnight seconds and live boarding',()=>{
   const id='9-1,5,25:07:03,6,9,mid'
   assert.equal(label(parseCase(id)),id)
+  const live='5-0,0,11:13:00,0,4,board'
+  assert.equal(label(parseCase(live)),live)
   assert.equal(label(parseCase('5T-0,5,07:30,0,1')),'5T-0,5,07:30:00,0,1')
   for(const bad of ['9,7,10:00,0,1','9,0,10:61,0,1','9,0,10:00,2,2','9,0,10:00,2,3,x'])
     assert.throws(()=>parseCase(bad))

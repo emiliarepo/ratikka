@@ -60,22 +60,23 @@ function load(dir:string){
   return {routes,table,ground,traffic,sizes}
 }
 type World=ReturnType<typeof load>
-interface Scenario {key:string;day:number;seconds:number;index:number;last:number;mid:boolean}
+interface Scenario {key:string;day:number;seconds:number;index:number;last:number;mid:boolean;board?:boolean}
 export function reversedCall(run:{reverses?:boolean;next?:{uid:string}}|undefined,active:string|undefined,
   final:boolean,stop:number|undefined){
   return final&&stop===0&&run?.reverses===true&&active!==undefined&&run.next?.uid===active
 }
 
 export function parseCase(value:string):Scenario{
-  const match=/^([\w-]+),([0-6]),([012]\d):([0-5]\d)(?::([0-5]\d))?,(\d+),(\d+)(,mid)?$/.exec(value)
-  assert.ok(match,'Expected route,day,HH:MM[:SS],first,last[,mid]')
-  const [,key,d,h,m,s='0',i,l,mid]=match
+  const match=/^([\w-]+),([0-6]),([012]\d):([0-5]\d)(?::([0-5]\d))?,(\d+),(\d+)(,mid|,board)?$/.exec(value)
+  assert.ok(match,'Expected route,day,HH:MM[:SS],first,last[,mid|board]')
+  const [,key,d,h,m,s='0',i,l,mode]=match
   assert.ok(+i<+l&&Number.isSafeInteger(+l))
-  return {key,day:+d,seconds:Number(h)*3600+Number(m)*60+Number(s),index:+i,last:+l,mid:!!mid}
+  return {key,day:+d,seconds:Number(h)*3600+Number(m)*60+Number(s),index:+i,last:+l,mid:mode===',mid',
+    ...(mode===',board'?{board:true}:{})}
 }
-export function label({key,day,seconds,index,last,mid}:Scenario){
+export function label({key,day,seconds,index,last,mid,board}:Scenario){
   const time=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(v=>String(v).padStart(2,'0')).join(':')
-  return [key,day,time,index,last].join(',')+(mid?',mid':'')
+  return [key,day,time,index,last].join(',')+(mid?',mid':board?',board':'')
 }
 
 type Link=number|string
@@ -154,7 +155,11 @@ function runCase(world:World,c:Scenario,hz:number,suppress:boolean,starts:boolea
   room.onStall=suppress?undefined:car=>{roadStall??=evidence(car)}
   const time=day*86400+seconds
   const {run,offset}=table.ride(key,index,time)
-  game.start({mode:'ride',key,index,time,...(mid?{rideId:run.uid,offset,
+  if(c.board){
+    game.start({mode:'walk',key,index,time:offset+run.depart[index]-8})
+    assert.equal(game.boardable()?.uid,run.vehicle,'origin vehicle')
+    assert.ok(game.board(),'origin boarding')
+  }else game.start({mode:'ride',key,index,time,...(mid?{rideId:run.uid,offset,
     time:offset+(run.depart[index]+run.arrive[index+1])/2}:{})})
   const uid=game.controlled,started=game.clock
   assert.ok(uid)
@@ -219,6 +224,13 @@ function runCase(world:World,c:Scenario,hz:number,suppress:boolean,starts:boolea
       if(t.doors>.9&&t.stop!==undefined&&(game.route.stops[t.stop]?.code===stop.code||reversed)){
         assert.ok(game.key===key?t.stop===next:next===route.serviceCount-1&&t.stop===0,'skipped stop')
         assert.ok(Math.abs(t.speed)<.1&&Math.hypot(focus.x-route.pose(stop.s).x,focus.z-route.pose(stop.s).z)<6.5,'wrong berth')
+        if(c.board){
+          assert.ok(game.alight(),'alight '+next)
+          if(next!==route.serviceCount-1||route.serviceCount===route.stops.length){
+            assert.equal(game.boardable()?.uid,uid,'lost vehicle at '+next)
+            assert.ok(game.board(),'reboard '+next)
+          }
+        }
         next++
       }
       frames++

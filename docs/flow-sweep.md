@@ -1,5 +1,12 @@
 # Traffic sweep
 
+Append `,board` to a case to arrive on foot eight seconds before
+departure, board the selected duty and test every following door exchange.
+This keeps the initial traffic scene consistent with the service acceptance
+suite. For example, `node qa/flow_sweep.mjs --case=5-0,0,11:13,0,4,board --hz=15`
+starts at 11:12:52. The ordinary ride selector puts the passenger aboard at
+11:12:49. The three seconds change the starting road traffic.
+
 Build with `npm run build` and supply the public city in `web/city`. Run from
 the repository root. Tests need no city.
 
