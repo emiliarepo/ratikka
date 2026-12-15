@@ -1,3 +1,5 @@
+import {createSpeech} from './speech.js';
+
 export type TramVoice = 'x34' | 'x54' | 'valmet' | 'sparakoff';
 
 export interface SoundFrame {
@@ -37,7 +39,7 @@ const ramp = (x: number, a: number, b: number) => {
   return u * u * (3 - 2 * u);
 };
 
-export function createSoundscape() {
+export function createSoundscape(onCaption: (line: string | null) => void = () => {}) {
   let ctx: AudioContext | undefined, mix: ReturnType<typeof build> | undefined;
   let closed = false, paused = false, silent = false;
   let stock: TramVoice = 'x54', pauseId = 0;
@@ -60,6 +62,10 @@ export function createSoundscape() {
     guard.attack.value = .002;
     guard.release.value = .16;
     master.connect(guard).connect(c.destination);
+    const voice = c.createGain();
+    voice.gain.value = 0;
+    voice.connect(guard);
+    const speech = createSpeech(c, voice, onCaption);
 
     function bus(pan = 0, target = master) {
       const input = c.createGain(), filter = c.createBiquadFilter(), p = c.createStereoPanner();
@@ -317,7 +323,17 @@ export function createSoundscape() {
         hit(car, hz, level, tail);
       }
     }
-    return { frame, bell, quiet(tau = .058) { glide(master.gain, 0, tau); } };
+    return {
+      frame, bell, speech,
+      speaking(volume: number) {
+        glide(voice.gain, unit(volume), .025);
+        return speech;
+      },
+      quiet(tau = .058) {
+        speech.silence();
+        glide(master.gain, 0, tau);
+      }
+    };
   }
 
   let state: SoundFrame = {};
@@ -327,6 +343,14 @@ export function createSoundscape() {
   }
   return {
     context,
+    speaking(volume: number) {
+      if (!mix || paused || ctx?.state !== 'running' || !(volume > 0)) {
+        mix?.speech.silence();
+        return;
+      }
+      return mix.speaking(volume);
+    },
+    resetSpeech() { mix?.speech.reset(); },
     menu() {
       paused = false;
       previous = undefined;
@@ -366,6 +390,7 @@ export function createSoundscape() {
     },
     dispose() {
       closed = true;
+      mix?.speech.dispose();
       mix = undefined;
       const old = ctx;
       ctx = undefined;

@@ -64,9 +64,9 @@ test('Winter walk has spectators at all five sculptures, a daytime window and ev
 
 
 test('Each neighbourhood gets active and quiet arrivals across route keys',()=>{
-  assert.equal(new Set(street.map(s=>s.code)).size,33)
-  assert.equal(new Set(street.map(s=>s.cast[0][0])).size,33)
-  assert.equal(jokeriStreet.length,9)
+  assert.equal(new Set(street.map(s=>s.code)).size,49)
+  assert.equal(new Set(street.map(s=>s.cast[0][0])).size,49)
+  assert.equal(jokeriStreet.length,17)
   for(const {code} of street)for(const key of ['12-0','8-1','6-0','walk','15-1','15-0']){
     const visits=Array.from({length:30},(_,i)=>onStage(code,key,7+i/2))
     assert.deepEqual(visits,Array.from({length:30},(_,i)=>onStage(code,key,7+i/2)))
@@ -175,4 +175,30 @@ test('Missing line 15 leaves no actors or props and central scenes still dispose
   h.dispose()
   assert.equal(disposed,meshes.length)
   assert.equal(h.group.children.length,0)
+})
+
+test('Seeded return visits vary independently of frame count and hold through closing time',{skip:!city},t=>{
+  const {paths,ground,routes}=fixture()
+  const d=paths.platforms.find(k=>k.code==='H0882')
+  assert.ok(d&&d.s!==undefined)
+  const p=routes[d.track].pose(d.s-26),platforms=[d]
+  function replay(hz:number){
+    const h=createHetki({paths:{platforms},ground,routes,visitSeed:42})
+    t.after(()=>h.dispose())
+    const frame={season:'summer',hour:21.999,time:0}
+    return Array.from({length:16},()=>{
+      h.update(frame,p)
+      const seen=h.group.visible
+      for(let i=0;i<2*hz;i++){
+        h.update({...frame,hour:21.999+i/hz/360,time:i/hz},i%2?p:{...p,x:p.x+99})
+        assert.equal(h.group.visible,seen)
+      }
+      h.update(frame,{...p,x:p.x+800})
+      assert.equal(h.group.visible,false)
+      return seen
+    })
+  }
+  const visits=replay(15)
+  assert.deepEqual(visits,replay(60))
+  assert.ok(visits.includes(true)&&visits.includes(false))
 })
