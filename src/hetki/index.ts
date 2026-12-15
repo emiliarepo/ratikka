@@ -1,5 +1,6 @@
 import type {Ground,Platform} from '../core/spatial.js'
 type Point=Pick<Anchor,'x'|'y'|'z'>
+export type Speaker=Point & {role:string}
 type SurfaceGround=Pick<Ground,'surface'>
 interface Scene {
   code:string;along:number;from:number;to:number;spacing:number;season?:string
@@ -16,6 +17,7 @@ import {northern,southern,clearance} from './sattuma.js'
 import {procession} from './etela.js'
 import {kamppiActor,kamppiVisit,visitChoice,simonkatu} from './kamppi.js'
 import {street,onStage,isStreetRole} from './street.js'
+import {neighbourhood} from './neighbourhood.js'
 import {winterLights} from './winter.js'
 import {Group} from 'three'
 import {offset,pathPoint,SIZE,cellKey} from '../core/spatial.js'
@@ -99,8 +101,9 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs
     }
   }
   group.visible=false
-  function update(ctx:HetkiFrame,eye:Point,game?:HetkiGame){
+  function update(ctx:HetkiFrame,eye:Point,game?:HetkiGame):Speaker|undefined{
     pool.reset()
+    let speaker:Speaker|undefined,nearest=18*18
     group.visible=false
     const clock=ctx.clock??ctx.time
     if(ctx.season==='winter')group.visible=winter(eye,ground,ctx.hour,clock,a=>{
@@ -136,9 +139,14 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs
           ctx.people?.some(p=>overlaps(actor,p,site.show?.88:clearance(actor.role,false))))continue
         group.visible=true
         draw(actor,time,ctx.time-(game?.lastBellTime??NaN),ctx.season)
+        if(actor.i===0&&Object.hasOwn(neighbourhood,actor.role)){
+          const d=(actor.x-eye.x)**2+(actor.y+1.5-eye.y)**2+(actor.z-eye.z)**2
+          if(d<nearest){nearest=d;speaker=actor}
+        }
       }
     }
     pool.flush()
+    return speaker
   }
   return {group,update,dispose:pool.dispose}
 }

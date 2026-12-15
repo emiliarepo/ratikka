@@ -5,6 +5,25 @@ interface Listener { distance: number; inside: boolean; pan: number }
 
 const root = new URL('./speech/', import.meta.url);
 
+// Only call a passenger stop after leaving the previous berth. At the end
+// of the route a physical loop or crossover can follow the last public call.
+export function stopCalls() {
+  let route = '', called = -1;
+  return {
+    next(key: string, stops: readonly {code?: string; s: number}[], count: number,
+      index: number, position: number, speed: number, direction: number) {
+      if (key !== route) { route = key; called = -1; }
+      if (direction < 0 || speed < .25 || index <= 0 || index >= count || index <= called) return;
+      const target = stops[index], prior = stops[index - 1];
+      if (!target?.code || !prior || target.s - position < 12 ||
+        position - prior.s < Math.min(16, (target.s - prior.s) * .25)) return;
+      called = index;
+      return target.code;
+    },
+    reset() { route = ''; called = -1; }
+  };
+}
+
 async function readIndex(): Promise<Index | undefined> {
   const response = await fetch(new URL('index.json', root), {signal: AbortSignal.timeout(4000)});
   if (!response.ok) return;

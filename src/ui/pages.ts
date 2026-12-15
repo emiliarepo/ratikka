@@ -30,7 +30,7 @@ type Settings=ScoreSettings & {
   season:Season;weather:Weather;quality:number;resolution:number;shadows:boolean;reflections:boolean
   optics:boolean;fps:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
   hints:boolean;gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
-  muted:boolean;effects:number
+  muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number
 }
 interface PagesStage extends FinderStage {
   meta:FinderStage['meta'] & MapMeta
@@ -387,6 +387,11 @@ export class Pages{
         toggle('contrast','High contrast instruments',s.contrast),
       sound:toggle('muted','Mute audio',s.muted)+slider('volume','Master volume',0,100,1,Math.round(s.volume*100))+
         slider('effects','Tram and city',0,100,1,Math.round(s.effects*100))+
+        slider('speech','Speech',0,100,1,Math.round(s.speech*100))+
+        toggle('calls','Next stop in Finnish and Swedish',s.calls)+
+        toggle('voices','Street conversations',s.voices)+
+        toggle('captions','Show speech captions',s.captions)+
+        '<p class="explain">Stop announcements and street voices are AI-generated.</p>'+
         slider('music','Music',0,100,1,Math.round(s.music*100))+
         select('score-period','Music on journeys',[['sparse','Now and then'],['often','Often'],['off','Off']],s.journeys,'data-setting="journeys"')+
         (live?'<p class="explain">Listen to the score from the title screen.</p>':
@@ -506,6 +511,7 @@ function credits(){
     <p>© HSL 2026-12-12, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Timetables are simulated from the week beginning 14 December 2026. Routes, dwell times and running times have been adjusted.</p>
     <p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Map data and adaptations available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database Licence 1.0</a>.</p>
     <h3>Typography and software</h3>
+    <p>AI-generated speech made locally with Supertone Supertonic 3. Stop names adapted from © HSL 2026-12-12, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. The street dialogue is fictional.</p>
     <p>Finlandica and Manrope, SIL Open Font License 1.1. Three.js © Three.js authors, MIT licence.</p>
     <p>This independent simulation is unaffiliated with the transit operator. For real journeys use current HSL travel information.</p>
     </div>`

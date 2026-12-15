@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test, type TestContext} from 'node:test'
 import {setImmediate as flush, setTimeout as wait} from 'node:timers/promises'
-import {createSpeech} from '../web/audio/speech.js'
+import {createSpeech,stopCalls} from '../web/audio/speech.js'
 
 function setup(t: TestContext, cue = 0) {
   const calls: string[] = [], captions: (string | null)[] = []
@@ -149,4 +149,26 @@ test('missing rows, failed decodes, late loads and suspended audio stay silent',
   await flush()
   assert.equal(calls.length, 3)
   assert.equal(captions.length, 0)
+})
+
+test('the next passenger stop is called once a moving tram has cleared the platform',()=>{
+  const stops=[{code:'a',s:0},{code:'b',s:280},{code:'c',s:480},{code:'loop',s:850}]
+  for(const hz of [15,60]){
+    const calls=stopCalls()
+    const play:string[]=[]
+    for(let i=0;i<75*hz;i++){
+      const s=i*10/hz,index=stops.findIndex(p=>p.s>s+3)
+      const code=calls.next('east',stops,3,index,s,10,1)
+      if(code)play.push(code)
+    }
+    assert.deepEqual(play,['b','c'])
+    assert.equal(calls.next('return',stops,3,1,1,1,1),undefined)
+    assert.equal(calls.next('return',stops,3,1,20,0,1),undefined)
+    assert.equal(calls.next('return',stops,3,1,20,2,-1),undefined)
+    assert.equal(calls.next('return',stops,3,1,276,4,1),undefined)
+    assert.equal(calls.next('return',stops,3,1,27,6,1),'b')
+    assert.equal(calls.next('return',stops,3,1,22,6,1),undefined)
+    calls.reset()
+    assert.equal(calls.next('return',stops,3,1,22,6,1),'b')
+  }
 })
