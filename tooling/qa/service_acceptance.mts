@@ -15,6 +15,7 @@ import {createSharing} from '../web/sharing/index.js'
 import {createTraffic} from '../web/traffic/index.js'
 import {finite,list,record} from '../web/core/rc.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
+import {reversedCall} from './flow_sweep.mjs'
 
 type RoadData=Parameters<typeof createTraffic>[0]
 type Edge=NonNullable<RoadData['modes']['car']>[number]
@@ -223,8 +224,13 @@ function replay(run:DutyRun,hz:number){
       longest=Math.max(longest,held)
       assert.ok(held<180&&game.clock-offset<run.arrive[last]+900,'stalled or overdue')
       const stop=route.stops[i]
-      if(t.doors>.9&&t.stop!==undefined&&game.route.stops[t.stop]?.code===stop.code){
+      const reversed=reversedCall(run,game.ride?.run.uid,i===last,t.stop)
+      if(t.doors>.9&&t.stop!==undefined&&(game.route.stops[t.stop]?.code===stop.code||reversed)){
         const time=game.clock-offset
+        if(reversed){
+          const end=route.pose(stop.s)
+          assert.ok(Math.hypot(p.x-end.x,p.z-end.z)<6.5&&Math.abs(t.speed)<.1,'wrong turnback berth')
+        }
         if(i===last&&route.serviceCount===route.stops.length)assert.equal(game.key,run.next?.key,'terminal handoff')
         else assert.equal(t.stop,i,'stop order')
         assert.ok(game.alight(),'alight '+stop.code)
