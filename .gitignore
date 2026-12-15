@@ -544,3 +544,6 @@ __pycache__/
 
 /qa/overlaps.mjs
 /tests/overlaps.test.mjs
+/web/landmarks/jokeri/index.js
+/web/landmarks/jokeri/sites.js
+/tests/jokeri-sites.test.mjs

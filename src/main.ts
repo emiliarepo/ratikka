@@ -146,7 +146,7 @@ class Player{
     })
     window.addEventListener('pagehide',e=>{
       this.save()
-      if(!e.persisted){this.score.dispose();stage.hetki.dispose();stage.marine.dispose();stage.sound.dispose()?.catch(()=>{})}
+      if(!e.persisted){this.score.dispose();stage.hetki.dispose();stage.marine.dispose();stage.city.jokeri.dispose();stage.sound.dispose()?.catch(()=>{})}
     })
     const canvas=get('world',HTMLCanvasElement)
     this.interrupted=false
