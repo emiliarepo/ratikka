@@ -148,3 +148,45 @@ These 16 scenes join the Christmas window and the Lux walk in the local batch of
 Run `node --test --test-concurrency=1 tests/hetki*.test.mjs` after `npm run build`. The city tests need the local compiled network. They sample the moving geometry against the physical boarding strip and check repeated game-clock poses at 15 and 60 Hz.
 
 Run `python qa/hetki_season.py` for the pavement gallery. Use `--view saloon window lens move cake fox scarf books cup` for the passenger views or `--view cab --side -1 lens wind willow` for the return cab. The script selects a non-quiet arrival, saves the actual game frame under `.local/captures/season`, and compares it with a second render with Hetki hidden. Passing vehicles, seat backs and cab pillars can obscure individual performances. The difference covers every nearby encounter, so inspect the image when two are in range.
+
+## Local collection for Helsinki and Espoo
+
+These 17 additions bring the local total to 48 with line 15 loaded. The smaller city keeps its 31 earlier encounters and adds the eight below. All use the same 07:00–22:00 visit rules as the neighbourhood cast. The three seasonal scenes follow the season selected for the ride.
+
+| Line and stop | Gallery name | Look for |
+| --- | --- | --- |
+| 1 · Kimmontie H0279 | nesting | In spring a tiny tenant peeks out of a red wooden house on its way to Käpylä. |
+| 1T · Huutokonttori H0297 | bargain | The hands on a secondhand alarm clock race around the dial. |
+| 4 · Vyökatu H0414 | beacon | A miniature striped lighthouse sweeps the Katajanokka platform. |
+| 5 · Saukonkatu H0833 | otter | A toy otter surfaces with a fish at the street named after it. |
+| 6 · Kumpulan kampus H0323 | orrery | A student brings the Earth and Moon along for a spin around the Sun. |
+| 8 · Linnanmäki (etelä) H0245 | midway | A fairground visitor takes a working Ferris wheel home in summer. |
+| 9 · Uutiskatu H0627 | forecast | Near the studios, the sun keeps contradicting a rainy forecast. |
+| 10 · Ruskeasuo H0141 | gallop | A hobby horse keeps trotting after its rider stops. |
+
+| Line 15 stop | Gallery name | Look for |
+| --- | --- | --- |
+| Otaranta E0774 | regatta | Two model yachts tack in opposite directions. |
+| Aalto-yliopisto E0772 | studio | A design student's orange chair already has a tenant. The black cat looks both ways. |
+| Laajalahti E0766 | reeds | A model heron darts down between the reeds. |
+| Leppävaaran asema E0760 | cello | Outside Sello, a miniature cello plays itself. |
+| Talin siirt.puutarha H0752 | harvest | Two allotment gardeners take turns showing off their carrots. |
+| Kutomotie H0748 | yarn | A knitting needle dances over a striped scarf on Weaving Road. |
+| Pirkkola H0738 | podium | In winter all three athletes claim first place, one medal at a time. |
+| Maunula H0734 | dragon | A little dragon unfolds from a library book outside Maunula-talo. |
+| Viikin tiedepuisto H0720 | heifer | A toy cow chews a daisy on the agricultural campus. |
+
+### Replay the collection
+
+Use a client built for the loaded city. The gallery skips unloaded platforms when run without names. For the expanded city, repeat these views with the four landmark replacements enabled.
+
+```sh
+central="nesting bargain beacon otter orrery midway forecast gallop"
+north="regatta studio reeds cello harvest yarn podium dragon heifer"
+for view in cab saloon walk; do
+  python qa/hetki_season.py --view "$view" --quality 0 --hz 15 $central $north
+  python qa/hetki_season.py --view "$view" --quality 2 --hz 60 --side -1 --phase 22 $central $north
+done
+```
+
+The phase is the number of seconds into an active half hour. Compare 2.25 and 22 to see the moving parts. A passing tram can hide the return cab view at Kumpula or Aalto. In that case check the other phase and the passenger window. Small details such as the cat's eyes and the cow's daisy are easiest to see from the near side. The line 15 cab starts 31 metres before the scene so the windscreen pillar clears the far platform.
