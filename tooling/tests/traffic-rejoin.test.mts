@@ -152,3 +152,70 @@ test('unrelated parallel and grade-separated cars can still wake beside a leased
     assert.deepEqual(sim.inspect(focus,60).map(a=>a.id),[activeId,wakingId],control)
   }
 })
+
+// Two actual receiving-lane approaches from the fixed-focus 16:40 replay.
+// Remove unrelated network edges but retain the node geometry, moving car
+// speed and waking car pose. The remote filler keeps activation culling on.
+{
+  const first:XYZ[]=[[-366.2,10.06,819.77],[-362.16,10.06,816.95],[-360.55,10.06,815.77]]
+  const second:XYZ[]=[[-316.67,12.21,875.57],[-320.11,11.95,870.66],[-328.53,11.33,858.46],[-334.38,10.97,849.81],[-338.84,10.73,843.66],[-346.57,10.41,832.96],[-353.37,10.21,823.57],[-358.26,10.08,816.67]]
+  const receiving:XYZ[]=[[-362.19,10,811.12],[-367.26,9.89,803.92],[-382.58,9.6,781.68],[-394.37,9.47,764.56],[-405.88,9.51,747.85],[-427.08,9.79,717.06]]
+  const turn:XYZ[]=[first.at(-1)!,[-360.13,10.05,815.25],[-360.05,10.05,814.64],[-360.25,10.04,813.96],[-360.64,10.03,813.23],receiving[0]]
+  const remote:XYZ[]=[[5000,10,6000],[56000,10,6000]]
+  const checkpoint={x:-359,z:817}, aID=12000135,bID=12000455
+  function at(path:readonly XYZ[],s:number){
+   for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],d=Math.hypot(b[0]-a[0],b[2]-a[2])
+    if(s<=d)return [a[0]+(b[0]-a[0])*s/d,a[2]+(b[2]-a[2])*s/d]
+    s-=d
+   }
+   throw Error('bad test chainage')
+  }
+  function fixture(mode:'trap'|'parallel'|'early'|'overpass'='trap',offset=0){
+   const parallel=second.map(([x,y,z]):XYZ=>[x-5,y,z])
+   const approach=mode==='parallel'?parallel:first
+   const active=mode==='overpass'?second.map(([x,y,z]):XYZ=>[x,y+4,z]):second
+   const bS=mode==='early'?66.5761530349:69.22685173220502+offset
+   const aS=mode==='parallel'?69.22685173220502:5.913827933864252
+   const starts:RoadStart[]=[
+    {id:aID,kind:'car',edge:0,s:aS,speed:4.818618232},
+    {id:bID,kind:'car',edge:1,s:bS,speed:3.132202635},
+    ...Array.from({length:318},(_,id):RoadStart=>({id,kind:'car',edge:3,s:10+9*id,speed:0}))
+   ]
+   const edges:Edge[]=[
+    {w:1552577714,p:approach,v:8.33,next:[[2,mode==='parallel'?[approach.at(-1)!,receiving[0]]:turn]]},
+    {w:30001902,p:active,v:8.33,next:[[2,[active.at(-1)!,receiving[0]]]]},
+    {w:195828013,p:receiving,v:8.33,next:[[2,[receiving.at(-1)!,[-500,10,610],[-570,10,910],receiving[0]]]]},
+    {w:3,p:remote,v:8.33,next:[[3,[remote.at(-1)!,[6000,10,6100],remote[0]]]]}
+   ]
+   const sim=createTraffic({version:1,modes:{car:edges}},{surface:(_x,_z,y)=>({y})},{},starts)
+   const [ax,az]=at(approach,aS),[bx,bz]=at(active,bS),d=Math.hypot(bx-ax,bz-az)
+   sim.advance(0,[],{x:bx+389*(bx-ax)/d,z:bz+389*(bz-az)/d})
+   const activeRows=sim.inspect(checkpoint,60)
+   assert.deepEqual(activeRows.map(a=>a.id),[bID])
+   assert.equal(activeRows[0].committed,false,'active approach has no crossing lease')
+   sim.advance(0,[],checkpoint)
+   return sim
+  }
+  for(const hz of [15,60])test(`an unleased approach clears the shared receiving lane before a trapping wake (${hz} Hz)`,()=>{
+   for(const offset of [-.2,0,.2]){
+    const sim=fixture('trap',offset)
+    assert.deepEqual(sim.inspect(checkpoint,60).map(a=>a.id),[bID])
+    const departed=new Set<number>()
+    for(let i=0;i<15*hz;i++){
+     const rows=sim.update({dt:1/hz,focus:checkpoint,limit:8})
+     if(rows.length===2){
+      const boxes=rows.map(({x,y,z,yaw})=>({x,y,z,tx:-Math.sin(yaw),tz:-Math.cos(yaw),h:2.4,w:.97}))
+      assert.equal(overlaps(boxes[0],boxes[1]),false,'no rendered physical contact')
+     }
+     for(const row of sim.inspect(checkpoint,160))if(row.way===195828013&&row.z<795&&row.speed>2)departed.add(row.id)
+    }
+    assert.deepEqual([...departed].sort((a,b)=>a-b),[aID,bID])
+   }
+  })
+  for(const caseName of ['parallel','early','overpass'] as const)test(`admit a nontrapping ${caseName} approach without unnecessary yield`,()=>{
+   const sim=fixture(caseName)
+   assert.deepEqual(sim.inspect(checkpoint,60).map(a=>a.id),[aID,bID])
+  })
+
+}
