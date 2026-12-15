@@ -1,5 +1,10 @@
 # RATIKKA changelog
 
+## 1.3.1 · 2026-12-15
+
+- The game uses less memory when you start a journey. Closing the map also frees up space for the city.
+- Share the game link to send a postcard of line 12 on the Helsinki waterfront.
+
 ## 1.3.0 · 2026-12-15
 
 - Ride smoother curves on 5T, 7, 8 and 9, including the turns at Kampintori.
