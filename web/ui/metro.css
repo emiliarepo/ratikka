@@ -1,0 +1,87 @@
+#journeys:has([data-do=metro]) .depart{--h:clamp(43px,7.05vh,74px)}
+#journeys [data-do=metro] .line-icon{display:inline-flex;align-items:center;justify-content:center;width:1.04em;height:1.04em;margin-inline:.12em;border-radius:.15em;background:#d4371c;color:white}
+#journeys [data-do=metro] .icon{width:.9em;height:.9em}
+#journeys [data-do=metro] .line-icon .icon{fill:currentColor;stroke-width:.4}
+#screen[data-page=metro]{--wide:clamp(394px,36vw,534px)}
+#screen[data-page=metro] h2{font-size:clamp(28px,4.2vh,46px)}
+.metro-strip{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--raised);margin:.35rem 0 1.15rem}
+.metro-strip button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;flex:1;background:transparent;color:var(--grey);border:0;border-radius:9px;font:700 14px var(--ui)}
+.metro-strip button[aria-pressed=true]{color:var(--ink);background:var(--surface);box-shadow:0 2px 6px #102e3219}
+.metro-strip button:hover:not(:disabled){color:var(--action)}
+.metro-strip button:disabled{opacity:.52}
+.metro-strip svg{width:19px;height:19px}
+.metro-towards{font-size:13px;font-weight:700;color:var(--grey);margin-top:5px}
+.metro-line{display:flex;flex-direction:column;align-items:flex-start;margin:0 0 1rem}
+.metro-line button{position:relative;text-align:left;display:flex;align-items:center;padding:6px 6px 6px 0;background:none;color:var(--ink);gap:14px;font:650 18px/1.1 var(--title)}
+.metro-line button small,.metro-train small{display:block;color:var(--grey);font:500 13px/1.25 var(--ui);margin-top:2px}
+.metro-line button:before{content:'';position:absolute;top:0;bottom:0;left:8px;width:4px;background:#ed5d39}
+.metro-line button:first-child:before{top:50%}
+.metro-line button:last-child:before{bottom:50%}
+.metro-line button i{width:16px;height:16px;border:3px solid #d03e20;background:white;border-radius:50%;margin:2px;z-index:1}
+.metro-line button[aria-pressed=true] i{border:3px solid white;box-shadow:0 0 0 2px #d03e20;background:#d03e20}
+.metro-line button:hover span{color:var(--action)}
+.metro-train,.metro-tools,.metro-here,.metro-actions,.metro-options button,.metro-actions button,#enter-metro{display:flex;align-items:center}
+.metro-train{gap:12px;padding:14px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--ink);font:650 20px/1.12 var(--title)}
+.metro-train strong,.metro-here strong{display:grid;place-items:center;min-width:42px;height:42px;padding:3px 6px;background:#c83919;border-radius:6px;color:white;font:700 22px/1 var(--title)}
+.metro-train b{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.metro-options button{padding:16px 10px}
+.metro-help p,.metro-schedule p{line-height:1.5;color:var(--grey)}
+.metro-schedule p{padding:12px 0 12px 18px;border-left:4px solid #ec603d;margin:0}
+.metro-schedule .metro-current{color:var(--ink);background:var(--raised)}
+.metro-schedule strong{font:650 22px var(--title);color:var(--ink)}
+#underground,#enter-metro{position:fixed;z-index:6;color:var(--ivory)}
+#underground{inset:0;pointer-events:none;--panel:#0b262bec;--south:var(--safe-b);--north:var(--safe-t);--west:var(--safe-l);--east:var(--safe-r)}
+#underground button,#enter-metro{pointer-events:auto}
+.metro-here,.metro-tools,.metro-actions,#metro-hint{position:absolute;border-radius:12px}
+.metro-here,.metro-tools,#metro-hint{background:var(--panel);box-shadow:0 3px 18px #030e1528}
+.metro-here{top:var(--north);left:var(--west);gap:12px;padding:10px 16px 10px 10px;background:var(--ivory);color:#08282b}
+.metro-here small,.metro-here b{display:block}
+.metro-here small{font:700 12px/1.35 var(--ui);letter-spacing:.065em;color:#405f62}
+.metro-here b{font:650 clamp(20px,2.1vw,27px)/1.07 var(--title)}
+.metro-tools{top:var(--north);right:var(--east);gap:3px;padding:3px 6px}
+.metro-tools .tool{width:42px;height:42px;color:var(--ivory)}
+.metro-tools time{font:650 21px var(--title);font-variant-numeric:tabular-nums;padding:0 9px}
+.metro-actions,#metro-hint,#enter-metro{left:50%;transform:translateX(-50%);white-space:nowrap}
+.metro-actions{bottom:var(--south);gap:7px;justify-content:center}
+.metro-actions button,#enter-metro{border:1px solid #ffffff53;border-radius:10px;gap:11px;min-height:44px;padding:9px 15px;font:650 18px var(--title);background:#102e32ee;box-shadow:0 2px 8px #0001}
+.metro-actions button:first-child:not([data-do=rate]),#enter-metro{background:#ffcf53;color:#09262a}
+#enter-metro{bottom:calc(var(--safe-b) + 82px)}
+.metro-actions kbd{font:700 13px var(--ui);color:inherit;background:transparent;border:1px solid currentColor;border-radius:4px;padding:2px 6px}
+#metro-hint{bottom:calc(var(--south) + 54px);font:600 16px var(--title);padding:7px 12px}
+#metro-hint:empty{display:none}
+@media(max-width:620px){
+  #screen[data-page=metro]{--wide:100vw}
+  #underground{--south:max(env(safe-area-inset-bottom),12px);--north:max(env(safe-area-inset-top),12px);--west:max(env(safe-area-inset-left),10px);--east:max(env(safe-area-inset-right),10px)}
+  .metro-here{gap:7px;padding:6px 10px 6px 6px;max-width:calc(100vw - 167px)}
+  .metro-here strong{min-width:33px;height:35px;font-size:18px}
+  .metro-here small{font-size:10px;letter-spacing:0}
+  .metro-here b{font-size:18px;overflow-wrap:anywhere}
+  .metro-tools{gap:0;min-height:47px;padding:2px}
+  .metro-tools .tool{width:32px;height:40px}
+  .metro-tools time{font-size:16px;padding:0 6px}
+  .metro-actions{gap:5px}
+  .metro-actions button,#enter-metro{font-size:16px;padding:7px 10px;gap:6px}
+  .metro-actions kbd{font-size:11px;padding:1px 3px}
+  body[data-mode=walk] #touch:not([hidden])~#underground .metro-actions{left:auto}
+  #underground:has(~#touch:not([hidden]) #joystick),#underground:has(~#touch:not([hidden]) #pedals){--south:calc(max(env(safe-area-inset-bottom),10px) + 112px)}
+  #underground:has(~#touch:not([hidden]) #pedals){--south:calc(max(env(safe-area-inset-bottom),10px) + 78px)}
+}
+@media(max-width:375px){
+  .metro-here{max-width:calc(100vw - 163px)}
+  .metro-here b{font-size:16px}
+  .metro-here strong{min-width:27px;font-size:16px;padding:2px}
+  .metro-strip button{font-size:13px}
+  .metro-actions button{font-size:14px;padding:7px 8px}
+  .metro-actions kbd{display:none}
+}
+@media(orientation:landscape) and (max-height:600px){
+  #journeys:has([data-do=metro]) .depart{--h:9vh}
+  #journeys:has(.resume):has([data-do=metro]){top:30%}
+  #underground{--north:max(env(safe-area-inset-top),10px);--south:max(env(safe-area-inset-bottom),10px)}
+  .metro-here{padding:6px 11px 6px 6px;gap:8px}
+  .metro-here b{font-size:19px}
+  .metro-here strong{min-width:34px;height:35px;font-size:18px}
+  .metro-here small{font-size:10px}
+  .metro-actions button{font-size:16px;min-height:40px;padding:7px 10px}
+  #metro-hint{bottom:calc(var(--south) + 47px);font-size:14px}
+}

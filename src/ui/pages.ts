@@ -40,6 +40,7 @@ interface PagesStage extends FinderStage {
   lens:Pick<Lens,'choose'>
 }
 interface PagesPlayer {
+  hasMetro?:boolean
   stage:PagesStage
   settings:Settings
   playing:boolean
@@ -49,7 +50,7 @@ interface PagesPlayer {
   adjustClock(time:number):void
   play():void
 }
-const travel=(type:Page|''):type is JourneyPage=>type==='drive'||type==='ride'||type==='walk'||type==='map'
+const travel=(type:Page|'metro'|''):type is JourneyPage=>type==='drive'||type==='ride'||type==='walk'||type==='map'
 const tabName=(name:string):name is Tab=>name==='world'||name==='display'||name==='control'||name==='sound'
 
 
@@ -74,7 +75,7 @@ const slider=(name:string,label:string,min:number,max:number,step:number,value:n
 const pill=(action:string,label:string,glyph:IconName='arrow')=>`<button class="confirm" data-do="${action}">${label}${icon(glyph)}</button>`
 const sec=(t:string)=>t.split(':').reduce((n,x)=>60*n+Number(x),0)*60
 const env=(s:Pick<Settings,'season'|'weather'>)=>split(select('season','Season',months,s.season,'data-setting="season"'),select('weather','Weather',skies,s.weather,'data-setting="weather"'))
-const fnTime=(id:string,value:number,isReal:boolean,label='Time')=>`<label class="choose"><span>${label}</span>
+export const fnTime=(id:string,value:number,isReal:boolean,label='Time')=>`<label class="choose"><span>${label}</span>
   <div class="drop"><input id="${id}" aria-label="${label}" type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" autocomplete="off" placeholder="hh:mm" required value="${clock(value)}" ${isReal?'disabled':''}></div></label>`
 
 export class Pages{
@@ -83,7 +84,7 @@ export class Pages{
   private readonly s:Settings
   readonly page:HTMLElement
   readonly screen:HTMLElement
-  type:Page|''=''
+  type:Page|'metro'|''=''
   private readonly initialKey:string
   private readonly form:Form
   private readonly stock:RollingStock
@@ -185,6 +186,17 @@ export class Pages{
     this.screen.hidden=true
     this.map.hide()
   }
+  metro(html:string){
+    this.hide()
+    this.type='metro'
+    this.screen.className=''
+    this.screen.dataset.page='metro'
+    this.page.className=''
+    this.page.innerHTML=html
+    this.page.scrollTop=0
+    this.screen.hidden=false
+    this.focus()
+  }
   get time(){return this.form.real?helsinkiTime():this.form.time}
   get live(){return this.type==='map'}
   get hasPoint(){return this.form.point&&(!this.live||this.picked)}
@@ -207,7 +219,7 @@ export class Pages{
       }else{f.key=p.key;f.index=p.index}
       f.point=null
     }else{
-      f.point={x:p.x,z:p.z}
+      f.point=this.map.entrances().find(e=>e.x===p.x&&e.z===p.z)??{x:p.x,z:p.z}
     }
     this.picked=true
     this.journey('keep')
@@ -226,8 +238,11 @@ export class Pages{
     f.index=clamp(f.index,0,last)
     const stop=route.stops[f.index],place=f.point
     const options=route.stops.slice(0,last+1).map<Option>((s,i)=>{checkStop(s);return [i,s.name]})
-    if(place)options.unshift([-1,live&&!this.picked?'Current location':'Map pin'])
-    const from=select('station',verbs[mode],options,place?-1:f.index)
+    const entrances=mode==='walk'?this.map.entrances():[]
+    const entrance=place&&entrances.find(e=>e.x===place.x&&e.z===place.z)
+    for(const e of entrances)options.push([e.entrance,e.name])
+    if(place&&!entrance)options.unshift([-1,live&&!this.picked?'Current location':'Map pin'])
+    const from=select('station',verbs[mode],options,entrance?.entrance??(place?-1:f.index))
     const departure=mode==='ride'?this.stage.table.next(f.key,f.index,this.time,1)[0]:null
     const choices=split(fnTime('time',this.time,f.real,mode==='ride'?'Depart after':'Start time'),
       select('day','Service day',days.map((s,i)=>[i,s]),mod(Math.floor(this.time/86400),7),f.real?'disabled':''))
@@ -326,6 +341,7 @@ export class Pages{
     return top('Paused',clock(g.clock)+' · '+(g.walking?'Helsinki':g.route.line+'  '+g.route.destination))+
     `<div class="scroll"><nav class="options">
       ${row('back','Resume','play','Esc / P')}${row('ride','Plan a ride','drive')}
+      ${this.app.hasMetro?row('metro','Metro','metro'):''}
       ${row('map','City map','map','M')}${row('settings','Settings','settings')}
       ${g.walking?'':row('seats','Choose a seat','ride','K')}
       ${g.mode==='ride'?row('take','Take the controls','cabin','Q'):''}
@@ -402,7 +418,7 @@ export class Pages{
       <footer>${pill('back','Done','check')}</footer>`
   }
   input(n:HTMLInputElement){
-    if(n.id==='time'||n.id==='set-time'){
+    if(n.id==='time'||n.id==='set-time'||n.id==='metro-time'){
       const v=n.value
       if(/^\d{3,4}$/.test(v)&&n.selectionStart===v.length)n.value=v.slice(0,2)+':'+v.slice(2)
       return
@@ -442,6 +458,13 @@ export class Pages{
     }
     if(n.id==='number'){this.stock.number(f.key,Number(n.value));return}
     if(n.id==='station'&&Number(n.value)!==-1){
+      const entrance=this.map.entrances().find(e=>e.entrance===n.value)
+      if(entrance){
+        this.pick(entrance)
+        this.map.focus(entrance.x,entrance.z,360)
+        el(n.id)?.focus({preventScroll:true})
+        return
+      }
       f.index=Number(n.value);f.point=null;this.picked=true
     }
     if(n.id==='time'&&n.value)f.time=Math.floor(f.time/86400)*86400+sec(n.value)

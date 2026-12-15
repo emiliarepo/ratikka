@@ -10,6 +10,7 @@ export interface PadPreferences {
   padSwap?:boolean
 }
 export interface PadPlayer {
+  metro?:{journey:{mode:'drive'|'ride'|'walk'},look(dx:number,dy:number):void,zoom(delta:number):void}
   playing:boolean
   loading:boolean
   game:Session
@@ -113,7 +114,7 @@ export class GamepadInput extends Controller{
     let pads
     try{pads=navigator.getGamepads?.()}catch{return this.reset()}
     if(!pads)return this.reset()
-    const mode=!app.playing||game.mode==='menu'?'ui':lens.bird?'bird':game.mode
+    const mode=!app.playing?'ui':app.metro?.journey.mode??(game.mode==='menu'?'ui':lens.bird?'bird':game.mode)
     const action=this.sample(pads,mode,now,!!settings.padSwap)
     if(mode==='ui'){
       if(action&&navigation(action)){
@@ -130,12 +131,16 @@ export class GamepadInput extends Controller{
     axes.turn*=speed
     // Walking yaw belongs to the fixed-step simulation. Pitch and the
     // stationary camera consume angles, not rates.
-    const yaw=mode==='bird'||game.walking||game.standing?0:axes.turn
-    if(yaw||axes.pitch)lens.look(game,yaw*dt,axes.pitch*speed*dt*(settings.padInvert?-1:1))
-    if(axes.zoom)lens.zoom(axes.zoom*dt)
+    const yaw=mode==='bird'||mode==='walk'||(!app.metro&&game.standing)?0:axes.turn
+    if(yaw||axes.pitch){
+      const pitch=axes.pitch*speed*dt*(settings.padInvert?-1:1)
+      if(app.metro)app.metro.look(yaw*dt,pitch)
+      else lens.look(game,yaw*dt,pitch)
+    }
+    if(axes.zoom)(app.metro??lens).zoom(axes.zoom*dt)
     if(action&&!navigation(action)){
       app.action(action)
-      if(!app.playing||(lens.bird?'bird':game.mode)!==mode)this.reset()
+      if(!app.playing||(app.metro?.journey.mode??(lens.bird?'bird':game.mode))!==mode)this.reset()
     }
   }
 }

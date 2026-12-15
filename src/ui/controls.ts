@@ -57,7 +57,7 @@ export class Controls{
     this.desk=createDesk(app.stage,a=>app.action(a))
     this.canvas.addEventListener('pointerleave',this.desk.leave)
     this.mouse=new MouseLook(this.canvas,
-      ()=>app.playing&&!app.stage.lens.bird&&!app.stage.lens.free&&(app.game.walking||app.game.inside),
+      ()=>app.playing&&!app.stage.lens.bird&&!app.stage.lens.free&&(!!app.metro||app.game.walking||app.game.inside),
       (dx,dy)=>this.look(dx,dy,.0024),()=>{
         this.releasedAt=performance.now()
         app.open('pause')
@@ -71,20 +71,21 @@ export class Controls{
     this.canvas.onpointerdown=e=>{
       if(!app.playing)return
       this.canvas.focus({preventScroll:true})
-      if(!app.stage.lens.bird&&!this.pointers.size&&this.desk.down(e))return
+      if(!app.metro&&!app.stage.lens.bird&&!this.pointers.size&&this.desk.down(e))return
       if(this.mouse.locked)return
       this.mouse.down(e)
       this.pointers.set(e.pointerId,[e.clientX,e.clientY])
       this.canvas.setPointerCapture(e.pointerId)
     }
-    this.canvas.onpointermove=e=>{if(app.playing&&!this.mouse.locked&&(app.stage.lens.bird||!this.desk.move(e)))this.drag(e)}
+    this.canvas.onpointermove=e=>{if(app.playing&&!this.mouse.locked&&(app.metro||app.stage.lens.bird||!this.desk.move(e)))this.drag(e)}
     this.canvas.addEventListener('wheel',e=>{
       if(!app.playing)return
-      app.stage.lens.zoom(e.deltaY*(e.deltaMode===1?20:1))
+      const target=app.metro??app.stage.lens
+      target.zoom(e.deltaY*(e.deltaMode===1?20:1))
       e.preventDefault()
     },{passive:false})
     this.canvas.oncontextmenu=e=>e.preventDefault()
-    this.canvas.ondblclick=e=>{if(app.playing&&!this.mouse.locked&&(app.stage.lens.bird||!this.desk.double(e)))app.action('reset')}
+    this.canvas.ondblclick=e=>{if(app.playing&&!this.mouse.locked&&(app.metro||app.stage.lens.bird||!this.desk.double(e)))app.action('reset')}
     this.touch.onpointerdown=e=>this.press(e)
     this.touch.onpointermove=e=>this.stick(e)
     for(const ev of endEvents)this.touch.addEventListener(ev,e=>this.release(e))
@@ -161,13 +162,14 @@ export class Controls{
   look(dx:number,dy:number,scale:number){
     const {sensitivity,invert}=this.app.settings
     const k=scale*sensitivity
-    this.app.stage.lens.look(this.app.game,dx*k,dy*k*(invert?-1:1))
+    if(this.app.metro)this.app.metro.look(dx*k,dy*k*(invert?-1:1))
+    else this.app.stage.lens.look(this.app.game,dx*k,dy*k*(invert?-1:1))
   }
   drag(e:PointerEvent){
     this.mouse.move(e)
     const old=this.pointers.get(e.pointerId)
     if(!old||!this.app.playing)return
-    const lens=this.app.stage.lens
+    const lens=this.app.metro??this.app.stage.lens
     const x=e.clientX,y=e.clientY
     if(this.pointers.size===2){
       const p=[...this.pointers.entries()].find(([k])=>k!==e.pointerId)?.[1]
@@ -211,7 +213,8 @@ export class Controls{
   }
   draw(){
     const a=this.app,g=a.stage.game
-    const key=[a.settings.touch,g.mode,g.standing,!!a.stage.lens.bird,a.playing,!!a.stage.lens.free,a.hidden].join()
+    const mode=a.metro?.journey.mode??g.mode
+    const key=[a.settings.touch,!!a.metro,mode,g.standing,!!a.stage.lens.bird,a.playing,!!a.stage.lens.free,a.hidden].join()
     if(key===this.last)return
     this.last=key
     const t=this.touch
@@ -221,13 +224,13 @@ export class Controls{
       return
     }
     if(a.stage.lens.bird)t.innerHTML=birdPad
-    else if(g.walking||g.standing){
+    else if(mode==='walk'||(!a.metro&&g.standing)){
       t.innerHTML=`<div id="joystick" data-hold="pad" aria-label="Walk"><i id="lever"></i></div>`
-    }else if(g.mode==='drive'){
+    }else if(mode==='drive'){
       t.innerHTML=`<div id="pedals">
         <button data-hold="power">${icon('next')}<span>Power</span></button>
         <button data-hold="brake">${icon('next')}<span>Brake</span></button></div>
-        <div class="fixed">${button('bell','Bell','bell')}${button('reverse','Reverse','swap')}</div>`
+        ${a.metro?'':'<div class="fixed">'+button('bell','Bell','bell')+button('reverse','Reverse','swap')+'</div>'}`
     }else t.innerHTML=''
   }
   sample(dt:number):ControlAxes{
@@ -243,10 +246,12 @@ export class Controls{
     x.power=Math.max(press,opt(k.KeyW,k.ArrowUp))
     x.brake=Math.max(brake,opt(k.KeyS,k.ArrowDown))
     x.emergency=!!k.KeyF||pad.emergency
-    if(!a.stage.lens.bird)this.desk.sample(x)
+    if(!a.metro&&!a.stage.lens.bird)this.desk.sample(x)
+    const walking=a.metro?a.metro.journey.mode==='walk':g.walking
+    const onFoot=walking||(!a.metro&&g.standing)
     // Blend the outer ring into running without a speed jump at the threshold.
     const radius=Math.hypot(this.mx,this.my)
-    const blend=g.walking&&!a.stage.lens.bird&&!a.stage.lens.free&&!k.ShiftLeft&&!k.ShiftRight&&!pad.run
+    const blend=walking&&!a.stage.lens.bird&&!a.stage.lens.free&&!k.ShiftLeft&&!k.ShiftRight&&!pad.run
     const t=clamp((radius-.8)/.2,0,1)
     const scale=blend&&t>0?(walkSpeed+(runSpeed-walkSpeed)*t*t*(3-2*t))/runSpeed:1
     x.forward=clamp(x.power-x.brake+this.my*scale,-1,1)
@@ -254,7 +259,7 @@ export class Controls{
     x.run=k.ShiftLeft||k.ShiftRight||radius>(blend?.8:.89)
     x.slow=k.AltLeft||k.AltRight
     x.lift=Number(!!k.KeyR)-Number(!!k.KeyF)
-    if(a.stage.lens.bird||g.walking||g.standing){
+    if(a.stage.lens.bird||onFoot){
       x.forward=clamp(x.forward+pad.forward,-1,1)
       x.right=clamp(x.right+pad.right,-1,1)
       x.run=x.run||pad.run
@@ -266,11 +271,14 @@ export class Controls{
       x.turn=pad.turn+arrows*1.72*a.settings.sensitivity
       return x
     }
-    const horizontal=arrows+(!g.walking&&!g.standing&&!a.stage.lens.free?x.right:0)
+    const horizontal=arrows+(!onFoot&&!a.stage.lens.free?x.right:0)
     const turn=horizontal*1.72*a.settings.sensitivity
-    x.turn=(g.walking||g.standing)&&!a.stage.lens.free?turn:0
-    if(turn&&!x.turn)a.stage.lens.look(g,turn*dt,0)
-    if((g.walking||g.standing)&&!a.stage.lens.free)x.turn+=pad.turn
+    x.turn=onFoot&&!a.stage.lens.free?turn:0
+    if(turn&&!x.turn){
+      if(a.metro)a.metro.look(turn*dt,0)
+      else a.stage.lens.look(g,turn*dt,0)
+    }
+    if(onFoot&&!a.stage.lens.free)x.turn+=pad.turn
     return x
   }
 }
