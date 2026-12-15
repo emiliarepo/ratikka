@@ -147,11 +147,13 @@ def assemble(destination, project, revision):
         raise ValueError('Staging paths must be local folders.')
     with tempfile.TemporaryDirectory(dir=destination) as tmp:
         base=Path(tmp)
-        def put(name,data):
+        def verify(name,data):
             if (len(data)>20_000_000 or hashlib.sha256(data).digest() in excluded
                     or any(p.startswith('.') for p in Path(name).parts)
                     or name.startswith('/') or b'/Users/' in data[:5120]):
                 raise ValueError('Unexpected asset '+name)
+        def put(name,data):
+            verify(name,data)
             file = base / name
             file.parent.mkdir(parents=True,exist_ok=True)
             file.write_bytes(data)
@@ -185,7 +187,15 @@ def assemble(destination, project, revision):
         if meta['partial']:
             raise ValueError('Prepare a complete city before packaging.')
         meta.pop('models', None)
-        meta['attribution']='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · © HSL 2026-12-12 · City of Helsinki · National Land Survey of Finland · CC BY 4.0 · ../data.html'
+        # Older revisions only understand the compiler's ordinary Int16 grid.
+        compact_heights = (base/'core/elevations.js').is_file()
+        if compact_heights:
+            if __package__:
+                from .compact_tiles import compact
+            else:
+                from compact_tiles import compact
+            meta['tileHeights'] = 'hPlanes'
+        meta['attribution']='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · © HSL 2026-12-12 · City of Helsinki · HSY and contributing municipalities · National Land Survey of Finland · CC BY 4.0 · ../data.html'
         if set(meta.get('extras',[])) - {'signals.rc','metro.rc'} != {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}:
             raise ValueError('Run scripts/build.py --extras-only to regenerate city extensions.')
         for name in (*BUNDLES, *meta['extras']):
@@ -195,7 +205,11 @@ def assemble(destination, project, revision):
             if not re.fullmatch(r'-?\d+_-?\d+',key):
                 raise ValueError('Invalid tile key')
             name = 'tiles/'+key+'.rc'
-            put('city/'+name,(city/name).read_bytes())
+            data=(city/name).read_bytes()
+            if compact_heights:
+                verify('city/'+name,data)
+                data=compact(data)
+            put('city/'+name,data)
         files = [p for p in base.rglob('*') if p.is_file()]
         size = sum(p.stat().st_size for p in files)
         if folder.is_dir():
