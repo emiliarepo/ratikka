@@ -71,7 +71,7 @@ export function passage(station:Station, point:Door, deck:0|1) {
     return {s,run,rise,base,speed:escalatorSpeed(run,Math.abs(rise))}
   })
   const breaks = [0,a,u,v,w,length]
-  const hall = planTicketHall(station,door.label,breaks,flights)
+  const hall = planTicketHall(station,door.label,breaks,flights,{firstRadius:r,lastRadius:t})
 
   function sample(s:number, offset=0) {
     s = Math.max(0,Math.min(length,s))

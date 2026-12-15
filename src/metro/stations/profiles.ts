@@ -3,6 +3,7 @@ import type {Island} from './islands.js'
 export type VaultStyle='island'|'narrow-barrel'|'twin-bore-rock'|'twin-bore-smooth'
 export type CeilingStyle='island'|'narrow-batten'|'kurvi-ribbed'|'harbour-vault'|'grid'|'flat-baffle'
 export type PierStyle='island-kiosk'|'narrow-bench'|'harbour-drum'|'kurvi-enamel'|'wall-arch'|'grid-pier'|'blue-pier'
+export type ConcourseStyle='slatted-taupe'|'birch-retail'|'kompassi'|'modern-glass'
 export type FareZone='A'|'AB'
 
 export interface RockRibSpec {
@@ -14,6 +15,7 @@ export interface RockRibSpec {
 
 export interface ConcourseSpec {
   zone:FareZone
+  style:ConcourseStyle
   halfWidth:number
   ceiling:number
   hasLift:boolean
@@ -21,6 +23,8 @@ export interface ConcourseSpec {
   wallTint:number
   ceilingTint:number
   exitAlcoves:boolean
+  hasShops:boolean
+  hasCompass:boolean
 }
 
 export interface StationProfile {
@@ -43,97 +47,120 @@ export interface StationProfile {
 
 const defaultConcourse:ConcourseSpec={
   zone:'A',
-  halfWidth:4.3,
-  ceiling:3.82,
+  style:'modern-glass',
+  halfWidth:4.4,
+  ceiling:3.72,
   hasLift:true,
-  floorTint:0xcac6bc,
-  wallTint:0xebe5d9,
-  ceilingTint:0x4b535b,
+  floorTint:0xdedbd3,
+  wallTint:0xd8d5ce,
+  ceilingTint:0xe2e0da,
   exitAlcoves:false,
+  hasShops:true,
+  hasCompass:false,
 }
 
 export const stationProfiles:Readonly<Record<string,StationProfile>>={
-  // Koivusaari
+  // Koivusaari (2017 Länsimetro — underwater sea motif, white whale-baleen fins & black cylinder lights)
   '1000119':{
     id:'1000119',
-    vault:0xb6d5e4,tile:0xf4f6f7,lining:0xa6bac4,seat:0x384651,ceiling:0x222530,
-    accent:0x367787,trackPanel:0x353b41,
+    vault:0xb6d5e4,tile:0xf4f6f7,lining:0xa6bac4,seat:0x384651,ceiling:0x1b1e26,
+    accent:0x367787,trackPanel:0x2b3036,
     vaultStyle:'island',ceilingStyle:'island',pierStyle:'island-kiosk',island:'sea',
     signageBand:{color:0xc93320},
-    concourse:{...defaultConcourse,halfWidth:4.5,ceiling:3.86,floorTint:0xd8dfe2,wallTint:0xe8eff2,ceilingTint:0x2d3a44},
+    concourse:{...defaultConcourse,style:'modern-glass',halfWidth:4.5,ceiling:3.76,floorTint:0xdce1e4,wallTint:0xd4dce0,ceilingTint:0xe4eaed,hasShops:false},
   },
-  // Lauttasaari
+  // Lauttasaari (2017 Länsimetro — frozen water/ice, 700 hanging pendant lamps & ice-blue upper wall)
   '1000118':{
     id:'1000118',
-    vault:0xe4eaff,tile:0xf6f5f2,lining:0xbfc4ce,seat:0x424148,ceiling:0x272832,
-    accent:0x678fac,trackPanel:0x353b41,
+    vault:0xe4eaff,tile:0xf6f5f2,lining:0xbfc4ce,seat:0x424148,ceiling:0x1d1f28,
+    accent:0x678fac,trackPanel:0x2b3036,
     vaultStyle:'island',ceilingStyle:'island',pierStyle:'island-kiosk',island:'ice',
     signageBand:{color:0xc93320},
-    concourse:{...defaultConcourse,halfWidth:4.6,ceiling:3.86,floorTint:0xdfe2e6,wallTint:0xf0f2f6,ceilingTint:0x333845},
+    concourse:{...defaultConcourse,style:'modern-glass',halfWidth:4.6,ceiling:3.76,floorTint:0xe0e3e7,wallTint:0xd6dce2,ceilingTint:0xe9ecf0,hasShops:true},
   },
-  // Ruoholahti
+  // Ruoholahti (1993 — dark slate-blue blasted rock cavern, circular ceramic-mosaic rotunda, slatted canopy)
   '1000101':{
     id:'1000101',
-    vault:0xbdb9af,tile:0xf2e5d3,lining:0xe6e5df,seat:0x37678c,ceiling:0xbeb9ad,
+    vault:0x3b4859,tile:0xeeeae2,lining:0xe4e3dd,seat:0x37678c,ceiling:0xc9c6be,
     accent:0x3172a1,trackPanel:0x46647d,
     vaultStyle:'twin-bore-smooth',ceilingStyle:'harbour-vault',pierStyle:'harbour-drum',
     signageBand:{color:0xc93320},
-    concourse:{...defaultConcourse,halfWidth:4.5,ceiling:3.84,floorTint:0xd8d1c4,wallTint:0xeee9df,ceilingTint:0x59626c},
+    concourse:{...defaultConcourse,style:'modern-glass',halfWidth:4.5,ceiling:3.74,floorTint:0xdedad0,wallTint:0xd5d2cb,ceilingTint:0xe5e3dc,hasShops:true},
   },
-  // Kamppi
+  // Kamppi (1983 — pale shotcrete rock cavern, twin overhead ducts, light acoustic ceiling & slatted wood/glass cores)
   '1000102':{
     id:'1000102',
-    vault:0xe6d9cd,tile:0xe9e1d6,lining:0xae8057,seat:0xd9a373,ceiling:0xbcb7ae,
-    accent:0xa45b36,trackPanel:0x72685b,
+    vault:0xc8c2b9,tile:0xebe7df,lining:0xb48a62,seat:0xd9a373,ceiling:0xcfcac2,
+    accent:0xa45b36,trackPanel:0x6e685f,
     vaultStyle:'twin-bore-smooth',ceilingStyle:'flat-baffle',pierStyle:'wall-arch',
     signageBand:{color:0xc93320},
-    concourse:{...defaultConcourse,halfWidth:4.8,ceiling:3.86,floorTint:0xd4cbbd,wallTint:0xefe7dc,ceilingTint:0x4f4a46},
+    concourse:{...defaultConcourse,style:'birch-retail',halfWidth:4.8,ceiling:3.76,floorTint:0xe1ddd4,wallTint:0xcfc8be,ceilingTint:0xd6c6ae,hasShops:true},
   },
-  // Rautatientori
+  // Rautatientori (1982 — pale shotcrete cavern, louvered ceiling, rounded beige-tiled cores, Kompassitaso hall)
   '1000103':{
     id:'1000103',
-    vault:0xc2b7ad,tile:0xddd8cd,lining:0xaaa090,seat:0xc64b34,ceiling:0x908a82,
-    accent:0xb24733,trackPanel:0x72685b,
+    vault:0xbab3a8,tile:0xeae6dd,lining:0xb3aa99,seat:0xc64b34,ceiling:0xc8c4bc,
+    accent:0xc83e26,trackPanel:0x6b655d,
     vaultStyle:'twin-bore-smooth',ceilingStyle:'grid',pierStyle:'grid-pier',
     signageBand:{color:0xc93320},
-    concourse:{...defaultConcourse,halfWidth:5.0,ceiling:3.88,floorTint:0xd0cac0,wallTint:0xebe5da,ceilingTint:0x4a4743},
+    concourse:{...defaultConcourse,style:'kompassi',halfWidth:5.1,ceiling:3.78,floorTint:0xe0dcd2,wallTint:0xd4cfc5,ceilingTint:0xe6e3dc,hasShops:true,hasCompass:true},
   },
-  // Helsingin yliopisto
+  // Helsingin yliopisto (1995 — twin-tube divided platform, deep midnight-blue rock vault, white square tiles)
   '1000104':{
     id:'1000104',
-    vault:0x435f83,tile:0xe2e1dc,lining:0x556774,seat:0x426582,ceiling:0xb5b6b5,
-    accent:0x345484,trackPanel:0x394252,
+    vault:0x1e385c,tile:0xf0efea,lining:0x8a9198,seat:0x426582,ceiling:0xc4c7ca,
+    accent:0x2a4a78,trackPanel:0xe4e5e7,
     vaultStyle:'twin-bore-smooth',ceilingStyle:'flat-baffle',pierStyle:'blue-pier',
     signageBand:{color:0xc93320},
-    concourse:{...defaultConcourse,halfWidth:4.6,ceiling:3.84,floorTint:0xd2d4d5,wallTint:0xe8ecf0,ceilingTint:0x38495c},
+    concourse:{...defaultConcourse,style:'modern-glass',halfWidth:4.6,ceiling:3.74,floorTint:0xe3e4e2,wallTint:0xc8cdd2,ceilingTint:0xe4e7ea,hasShops:true},
   },
-  // Hakaniemi
+  // Hakaniemi (1982 — single-vault light-grey corrugated barrel arch, birch-wood & glazed-retail ticket hall)
   '1000105':{
     id:'1000105',
-    vault:0x96939a,tile:0xd9d8d2,lining:0x8881a9,seat:0xd09451,ceiling:0xd5cdbf,
-    accent:0x8173a3,trackPanel:0x605775,
+    vault:0x8e8d92,tile:0xdfded8,lining:0x8881a9,seat:0xd09451,ceiling:0xdad5c9,
+    accent:0xc93320,trackPanel:0x5e5b64,
     vaultStyle:'narrow-barrel',ceilingStyle:'narrow-batten',pierStyle:'narrow-bench',
     signageBand:{color:0xc93320},
-    concourse:{...defaultConcourse,halfWidth:4.5,ceiling:3.84,floorTint:0xd0cec8,wallTint:0xeae7ee,ceilingTint:0x494554},
+    concourse:{...defaultConcourse,style:'birch-retail',halfWidth:4.7,ceiling:3.68,floorTint:0xe2dfd8,wallTint:0xcac6be,ceilingTint:0xcbb595,hasShops:true},
   },
-  // Sörnäinen (Kurvi) — 1984 deep-rock twin-bore cavern, warm yellow-amber enamel & black steel grid
+  // Sörnäinen / Kurvi (1984 — twin-tube divided platform, glossy yellow enamel central wall, dark steel grid, raw shotcrete outer rock)
   '1000106':{
     id:'1000106',
-    vault:0x4b4743,tile:0xe9e6db,lining:0xf6b41a,seat:0xb46138,ceiling:0x2c2f34,
-    accent:0xe79c18,trackPanel:0x5d564e,
+    vault:0x686158,tile:0xc8c8c4,lining:0xf2b705,seat:0xd4ad6a,ceiling:0x272a2f,
+    accent:0xe59d14,trackPanel:0x5b554e,
     vaultStyle:'twin-bore-rock',ceilingStyle:'kurvi-ribbed',pierStyle:'kurvi-enamel',
-    rockRibs:{spacing:4,depth:.22,color:0x393632,uplight:0xffe2a8},
-    signageBand:{color:0xc93320,accentStripe:0xf6b41a},
+    signageBand:{color:0xc93320},
     concourse:{
       zone:'AB',
-      halfWidth:5.4,
-      ceiling:3.88,
+      style:'slatted-taupe',
+      halfWidth:5.0,
+      ceiling:3.68,
       hasLift:true,
-      floorTint:0xd8d3c5,
-      wallTint:0xf2ead9,
-      ceilingTint:0x2d3238,
+      floorTint:0xe0ddd4,
+      wallTint:0x77726b,
+      ceilingTint:0xd4d1c9,
       exitAlcoves:true,
+      hasShops:true,
+      hasCompass:false,
     },
+  },
+  // Kalasatama (2007 — elevated REDI side-platform concourse)
+  '1000107':{
+    id:'1000107',
+    vault:0xc8cfd6,tile:0xdcdcd8,lining:0xb5bcc2,seat:0xd4ad6a,ceiling:0xd8dde2,
+    accent:0xc93320,trackPanel:0x58626b,
+    vaultStyle:'twin-bore-smooth',ceilingStyle:'flat-baffle',pierStyle:'wall-arch',
+    signageBand:{color:0xc93320},
+    concourse:{...defaultConcourse,style:'modern-glass',halfWidth:4.5,ceiling:3.72,floorTint:0xdddedb,wallTint:0xc8cfd4,ceilingTint:0xe4e8ec,hasShops:true},
+  },
+  // Kulosaari (1982 — surface island station underpass & glazed ticket hall)
+  '1000108':{
+    id:'1000108',
+    vault:0xc4cbd0,tile:0xd8d8d4,lining:0xb8bebf,seat:0xd4ad6a,ceiling:0xd6dbdf,
+    accent:0xc93320,trackPanel:0x565e66,
+    vaultStyle:'twin-bore-smooth',ceilingStyle:'flat-baffle',pierStyle:'wall-arch',
+    signageBand:{color:0xc93320},
+    concourse:{...defaultConcourse,style:'modern-glass',halfWidth:4.3,ceiling:3.68,floorTint:0xdcdbd6,wallTint:0xcbc8c2,ceilingTint:0xe2e4e6,hasShops:false},
   },
 }
 
@@ -144,5 +171,5 @@ export function getStationProfile(stationId:string):StationProfile|undefined{
 export function concourseFor(stationId:string):{accent:number;concourse:ConcourseSpec}{
   const profile=stationProfiles[stationId]
   if(profile)return {accent:profile.accent,concourse:profile.concourse}
-  return {accent:0x277f78,concourse:defaultConcourse}
+  return {accent:0xc93320,concourse:defaultConcourse}
 }
