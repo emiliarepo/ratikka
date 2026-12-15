@@ -2,7 +2,7 @@
 
 Run `.venv/bin/python -m compiler.metro` from the repository root with the pinned sources and prepared city tiles below. The command writes only `.local/metro/metro.rc`. Run `.venv/bin/python -m pytest -q tests/test_metro.py` after compilation. The tests skip without the local artifact and rebuild it once for a byte comparison.
 
-To install the [five-station section](metro-extension.md) on an existing expanded city, use `.venv/bin/python scripts/build.py --extras-only --metro` with the same line selection used to build the city. Choose `--metro central` to install the three-station comparison. This updates the manifest, linked layers and build receipt together. A build without `--metro` keeps the city tram-only.
+To install the [seven-station section](metro-daylight.md) on an existing expanded city, use `.venv/bin/python scripts/build.py --extras-only --metro` with the same line selection used to build the city. For a shorter comparison, choose `--metro central` for three stations, `--metro extended` for [five](metro-extension.md) or `--metro east` for [six](metro-east.md). This updates the manifest, linked layers and build receipt together. A build without `--metro` keeps the city tram-only.
 
 ## Scope and service
 

@@ -1,5 +1,13 @@
 # RATIKKA changelog
 
+## 1.6.0 · 2026-12-15
+
+- Ride two more stops east. The M300 leaves the tunnel after Sörnäinen and climbs into daylight on the way to Kalasatama.
+- Step off on the right at Kalasatama. Choose Change platforms or press T for the train back. The two street exits lead to opposite sides of the station.
+- Find the five red M entrances around Kurvi. Watch for the Arena theatre in Hakaniemi and the Kansa tower on Hämeentie.
+- Hear Sörnäinen and Kalasatama announced in Finnish and Swedish. The voices are AI-generated.
+- On High, passing tunnel lights play across the seats and windows. Stepping off at a train door now leaves you facing the train.
+
 ## 1.5.0 · 2026-12-15
 
 - Take the Helsinki Metro from Ruoholahti to Hakaniemi. Pick a window seat on an orange M300 or take the controls and drive through five stations.
