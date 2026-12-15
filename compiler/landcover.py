@@ -65,7 +65,12 @@ def hsy_cover(layer, props=None):
 
 def hsy_features(root=None):
     """Yield clipped local-coordinate HSY land-cover features from normalized GeoJSON."""
-    folder = Path(root) if root is not None else GEODATA / 'hri/landcover'
+    if root is not None:
+        folder = Path(root)
+    else:
+        folder = GEODATA / 'hri/landcover'
+        if not folder.exists():
+            folder = CACHE / 'hri/landcover'
     if not folder.exists():
         return
     manifest_path = folder / 'manifest.json'
