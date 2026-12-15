@@ -541,3 +541,4 @@ __pycache__/
 
 /qa/overlaps.mjs
 /tests/overlaps.test.mjs
+/web/hetki/neighbourhood.js

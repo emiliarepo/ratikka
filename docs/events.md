@@ -190,3 +190,7 @@ done
 ```
 
 The phase is the number of seconds into an active half hour. Compare 2.25 and 22 to see the moving parts. A passing tram can hide the return cab view at Kumpula or Aalto. In that case check the other phase and the passenger window. Small details such as the cat's eyes and the cow's daisy are easiest to see from the near side. The line 15 cab starts 31 metres before the scene so the windscreen pillar clears the far platform.
+
+## Metro platforms
+
+Planned for the central metro section after line 15. A musician switches between two original tunes as trains arrive. A group carrying a tall houseplant tries to work out whether it fits on the escalator. Someone practises a dance routine in the reflection of a dark window. Use the same quiet visits and seasonal scheduling as the street scenes. Keep platform edges, stairs, doors and transfers clear. Fade music with distance and respect the player's audio settings.

@@ -10,7 +10,7 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 Then finish the foundation and flicker repairs, the full [line 15](#expansion-after-the-current-tram-network) inspection, street and stair checks, a group of landmarks along the extension, timetable and Beta checks, a neighbourhood batch of 15–20 [encounters](events.md) and the shorter Artic X34. Work on the menus alongside these.
 
-**Before metro.** Keep these projects ahead of a playable metro section. That also includes citywide scenery and lighting improvements, AI turnarounds and layovers, non-playable depot movements, the menu redesign, music variety and ambient sound. Metro remains an option when those are ready. Commuter trains remain parked and outside the current work plan.
+**After line 15.** Once line 15 is complete and live, reserve one worker for the first central metro section. Keep the other workers on tram quality, traffic, graphics, turnarounds, layovers, depot movements and sound. Commuter trains remain parked and outside the current work plan.
 
 ### Automated city checks
 
@@ -144,7 +144,7 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 | 1 | Stay aboard | [Verified walking through the doors, the saloon and cab takeover](interior.md). Keep the seat plan optional. Smooth the transitions into and out of a seat. |
 | 1 | Persistent traffic | [Verified line 12 terminal continuity](duties.md), [moving traffic and real boarding groups](neighbours.md). Address the 45 final duties and long road queues. |
 | 1 | Jump to a stop or a tram | [Verified the finder](finder.md) on desktop, portrait and landscape. Extend ride coverage with each new operating corridor. |
-| 1 | Original soundtrack | [Four original pieces](score.md) verified in desktop, touch and WebKit playback tests. Leave room for urban ambience, pause cleanly and give the player independent volume controls. |
+| 1 | Original soundtrack | [Eight pieces](score.md) verified in desktop Chromium, emulated touch and WebKit. Check physical phone playback, allow pauses for street sounds and keep music and effects independently adjustable. |
 | 1 | Opposing trams | Keep every distinct car visible through curves, including Finkensilta. Model queues behind a parked or slow tram in simulation. |
 | 1 | Strict TypeScript | [Converted on main](types.md). Check a clean install, production and tooling builds, strict types and behaviour. Keep new generated scripts out of Git without hiding unrelated source files. |
 | 2 | Bird mode | [Verified flight, orbit and return](lento.md) on desktop and emulated touch. Refine low-altitude collision around ornaments and the orbit response above roofs. |
@@ -205,4 +205,5 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 **In progress.** Line 15 is the first test of the expanded tile importer. Verify the current 30 directions on their service days. Compare shared pavement, rail, frontages, stop levels and path joins before exposing the new service. Check a complete ride, change of ends, transfers and phone loading. A partial metro release can follow once its route, tunnels and stations support continuous journeys.
 
 - **Tram 15, Itäkeskus – Keilaniemi.** Extend the [regional samples](region.md) to continuous coverage across Helsinki and Espoo. Include the tunnel, bridges, Leppävaara, Maari and Otaniemi. Check light rail platforms, the turquoise [Artic X54](vehicle.md), timetable, transfers and the actual playable extent on the map.
-- **Playable metro lines.** Cover both branches and their shared section. Plan dedicated trains, physics, signalling and service patterns. Model tunnels, elevated approaches, underground stations and walkable transfers between street, tram and platform. Check boarding, clearances and movement between levels in both directions.
+- **First metro section.** Start with one train type and a few stations near central Helsinki. Cover both directions, tunnel clearances, stopping positions, doors, the timetable and a full journey including a street-to-platform transfer. Check cab, window and walking views on both sides of each transfer. Leave space for [buskers and platform surprises](events.md#metro-platforms).
+- **Later metro expansion.** Add stations, liveries and the remaining branches after that section works. Reuse the checks for tunnel portals, elevated approaches, station circulation, train clearances, signalling and service patterns.

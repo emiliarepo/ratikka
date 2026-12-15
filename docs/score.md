@@ -44,4 +44,4 @@ Use FFmpeg and ffprobe on PATH. The installer renders missing or changed masters
 
 For the first collection, Chromium on the host GPU, emulated portrait touch and Playwright WebKit all decoded four stereo tracks, suspended and resumed the shared context, and responded to the controls. Peak sampled game mix levels in a short rainy cab and bell test were 0.152, 0.162 and 0.137. These samples are instrumentation, not a listening evaluation or an upper bound on the master signal. The test silences its own destination and leaves the system volume alone.
 
-The second collection passed local desktop Chromium playback with all eight tracks, mute, pause, return to title and bell ducking. The sampled rainy cab mix peaked at 0.1375. Touch and WebKit checks for the expanded player remain open.
+The second collection passed local desktop Chromium, emulated touch and WebKit playback with all eight tracks, mute, pause, return to title and bell ducking. The sampled rainy cab mix peaked at 0.1375 on desktop. A physical phone remains untested.
