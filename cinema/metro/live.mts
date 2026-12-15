@@ -35,11 +35,13 @@ export async function setup(){
   const audio:MetroSoundFrame[]=[]
   let shot:Take, startTime=0, speed=0
   async function start(t:Take){
-    shot=t
+    const central=subway.data.stations.findIndex(s=>s.fi==='Rautatientori')
+    if(central<0)throw Error('Missing Central Station')
+    shot={...t,index:t.index+central-2}
     audio.length=0
-    const {index,offset,name}=t
+    const {index,offset,name}=shot
     settings.fov=t.fov
-    j.start({direction:0,index:2,time:12*3600,mode:'ride'})
+    j.start({direction:0,index:central,time:12*3600,mode:'ride',line:'M1'})
     const f=j.train!
     const call=f.run.calls[index]
     startTime=(offset<0?call.arrive:call.depart)+f.offset+offset
@@ -49,7 +51,7 @@ export async function setup(){
     }
     if(t.view==='platform'){
       // Seed 42's reunion starts after two seconds of the 90 s scene cycle.
-      if(name==='friends')startTime=(Math.floor(startTime/90)-1)*90-29.62878+2
+      if(name==='friends')startTime=(Math.floor(startTime/90)-1)*90-29.62878+(t.seconds<4?3.9:2)
       j.start({mode:'walk',direction:0,index,time:startTime})
       if(name==='board'){
         j.wait(0)
@@ -62,7 +64,7 @@ export async function setup(){
     world.reset()
     speed=j.train?.speed??0
     render(0)
-    if(index>=5){
+    if(index>=central+3){
       const {x,z}=camera.position
       await city.prepare({x,z,tx:stage.forward.x,tz:stage.forward.z},undefined,true)
     }
