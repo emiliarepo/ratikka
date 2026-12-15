@@ -288,5 +288,5 @@ export function coverage(keys:readonly string[]){
     }
     return shape
   }
-  return {bounds,path,contains:(x:number,z:number)=>cells.has(cellKey(x,z))}
+  return {bounds,rings,path,contains:(x:number,z:number)=>cells.has(cellKey(x,z))}
 }
