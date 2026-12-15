@@ -119,6 +119,12 @@ test('daylight opens only the western pair and seals each throat against the bor
       assert.ok(field instanceof Mesh)
       const grid=daylight&&i>=5?193:49
       assert.equal(field.geometry.getAttribute('position').count,grid*grid+4*grid)
+      const streamed=terrain.create(tile,2,false,field.material)
+      assert.equal(streamed.children.length,daylight&&i>=5?4:0)
+      let indices=0
+      streamed.traverse(obj=>{if(obj instanceof Mesh)indices+=obj.geometry.index.count})
+      assert.equal(indices,field.geometry.index!.count)
+      streamed.userData.dispose(true)
       field.userData.dispose()
     }
     const ray=new Raycaster(new Vector3(),new Vector3(p.tx,0,p.tz),0,8.5)
