@@ -637,6 +637,8 @@ __pycache__/
 /web/traffic/turning.js
 /tests/player-jitter.test.mjs
 /tests/traffic-rejoin.test.mjs
+/tests/line9-rider-stock.test.mjs
+/tests/tove-spillback.test.mjs
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

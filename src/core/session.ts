@@ -463,6 +463,10 @@ export class Session{
       traction:clamp(state.acceleration/1.1,0,1),brake:clamp(-state.acceleration/1.1,0,1)})
   }
   private scheduledVehicle(t:TrafficEntry):{stock:Stock,number:number}|undefined{
+    // The rider's actual stock can differ from the chart's default fleet.
+    // Road reservations and timetable separation must use the same body.
+    if(this.mode==='ride'&&t.uid===this.controlled)
+      return {stock:this.stock,number:this.number}
     // Keep the selected car's paint and number while its driver or rider
     // walks on the platform. Other duties keep their own model and identity.
     const assignment=this.assignment
