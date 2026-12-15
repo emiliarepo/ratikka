@@ -6,6 +6,7 @@ import * as T from 'three';
 import { createX34, x34Sections } from '../web/x34/index.js';
 import { interiorCamera } from '../web/x34/camera.js';
 import { Route, routesFrom } from '../web/core/route.js';
+import { valmetLine } from '../web/core/stock.js';
 import { Levels, levelPaths } from '../web/core/spatial.js';
 import { articulation, sectionPoint, x34Spec as spec, boardingPoints } from '../web/x34/spec.js';
 import * as walk from '../web/x34/interior.js';
@@ -78,7 +79,10 @@ test('X34 landing and boarding on packed city platforms', { skip: !routes }, () 
     landings = 0,
     misses = 0;
   for (const route of Object.values(routes)) {
-    if (route.line === '12') continue;
+    if (!valmetLine(route.line)) {
+      assert.ok(route.line === '12' || route.line === '15', route.key);
+      continue;
+    }
     for (const [stop, { s, side: doorSide }] of route.stops.entries()) {
       assert.equal(doorSide, 1);
       const t = { s, doorSide, stop, doors: 1, speed: 0 };

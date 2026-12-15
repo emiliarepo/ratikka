@@ -1,5 +1,7 @@
 # Mixed fleet journey checks
 
+The scheduled trip determines the next line. At Maistraatintori and Arabianranta the scheduled trip can use a different line from a manual cab. The check verifies the new trip, vehicle identity, shared platform and registered route pairing together.
+
 Run from the repository root with Node 20 and the compiled city available locally. Keep a second copy of the original 1.3.0 city for the legacy check. The two directories must contain different platform data.
 
 ```sh

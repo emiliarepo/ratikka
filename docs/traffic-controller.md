@@ -321,3 +321,27 @@ baseline saw 7,436 road observations per run and the revised planner
 saw 7,437. The median fell by 5.5% on this leg. The ranges overlap and
 the host was busy. The result gives no estimate of the cost at a crowded
 junction or of rendering performance.
+
+## Expanded city checks
+
+The 1.4 rehearsal paired `dbc89de` with the rebuilt 3,632-tile city and its [bridge correction](road-joins.md). The passenger rides used all road actors, the normal 30-second alarm and the physical clearance limit. Each journey served all 34 calls, including a change to the paired platform at the far end. The longest wait was 1.14 seconds or less. In the previous controller the return trip could creep through a stationary bus beyond Viikin tiedepuisto.
+
+| Line 15 from | Hz | Frames | Road observations | Stall alarms |
+| --- | ---: | ---: | ---: | ---: |
+| Itäkeskus | 15 | 54,191 | 317,760 | 0 |
+| Itäkeskus | 60 | 216,761 | 1,274,763 | 0 |
+| Keilaniemi | 15 | 53,294 | 307,115 | 0 |
+| Keilaniemi | 60 | 213,172 | 1,205,704 | 0 |
+
+Two first-leg checks covered every direction, including weekend services, with 441,225 road observations at 15 Hz and 1,765,495 at 60 Hz. The longest hold was 13.77 seconds while waiting for a tram. The line 5 walk-up check served all 17 outbound calls at both rates without a lost road actor or a road wait. The Saturday 11:17 line 9 return served all 27 calls at 15 Hz, with a six-second peak hold. Retest individual lines across service days before changing their labels. These samples do not establish that every queue clears.
+
+```sh
+for hz in 15 60; do
+  node qa/road-ride.mjs web/city 15-0 "$hz" --time=10:50 --full
+  node qa/road-ride.mjs web/city 15-1 "$hz" --time=11:05 --full
+  node qa/flow_sweep.mjs --case=5-0,0,11:13,0,16,board --hz="$hz"
+done
+node qa/flow_sweep.mjs --case=9-1,5,11:17,0,26,board --hz=15
+node qa/road-ride.mjs web/city all 15 --first-leg --time=07:30
+node qa/road-ride.mjs web/city all 60 --first-leg --time=17:32
+```

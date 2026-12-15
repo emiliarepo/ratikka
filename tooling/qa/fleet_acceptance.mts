@@ -66,7 +66,12 @@ export function replay(dir:string,legacy=false){
     const number=g.number
     for(let i=0;i<hz*60&&g.ride?.uid!==next.uid;i++)g.advance(1/hz)
     assert.equal(g.ride?.uid,next.uid,'handoff '+run.uid)
-    assert.equal(g.key,table.turns[run.key].to)
+    assert.equal(g.key,next.key)
+    const manual=table.turns[run.key].to
+    if(next.key!==manual){
+      assert.ok(table.sharedTurns?.get(run.key)?.has(next.key),'unregistered shared terminal '+next.key)
+      assert.equal(routes[next.key].stops[0].code,routes[manual].stops[0].code)
+    }
     assert.equal(g.controlled,run.vehicle)
     assert.equal(g.number,number)
     assert.equal(g.stock,stock)
