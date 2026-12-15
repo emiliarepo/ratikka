@@ -417,7 +417,70 @@ function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
   return mat
 }
 
-function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array){
+// An underside above the datum can be a through passage or a split floor.
+// Require a horizontal floor just inside the existing door as well.
+function supportedFloor(b:Building,x:number,z:number){
+  if(b.renderTri)return false
+  const a=b.tri,base=Math.round(b.base*100)
+  let supported=false
+  for(let i=0;i<a.length;i+=9){
+    const u=a[i+3]-a[i],v=a[i+5]-a[i+2],w=a[i+6]-a[i],t=a[i+8]-a[i+2]
+    const area=u*t-v*w
+    if(area<=0)continue
+    if(a[i+1]!==base||a[i+4]!==base||a[i+7]!==base)return false
+    const dx=x*100-a[i],dz=z*100-a[i+2]
+    const r=dx*t-dz*w,s=u*dz-v*dx
+    if(r>=0&&s>=0&&r+s<=area)supported=true
+  }
+  return supported
+}
+
+interface Entry {
+  x:number;z:number;nx:number;nz:number
+  floor:number;before:number;after:number;low:number;high:number
+}
+
+// Bound every triangle under the door and the first half metre outside.
+// Using all enclosing grid vertices overestimates relief on a diagonal,
+// which is preferable to treating a bank or a ramp as a level landing.
+function threshold(building:Building,h:Int16Array,p:Plane,center:number,radius:number,floor:number,step:number,
+                   head:number,cx:number,cz:number,inspect?:(entry:Entry)=>void){
+  const det=p.dx*p.nz-p.dz*p.nx
+  if(!(Math.abs(det)>.99&&radius>0&&radius<4&&h.length===193**2))return 3
+  const d=p.distance*.01
+  const x=(center*p.nz-d*p.dz)/det,z=(d*p.dx-center*p.nx)/det
+  const a=Math.abs(radius*p.nz/det),b=Math.abs(radius*p.nx/det)
+  const left=Math.floor(96+x-a+Math.min(0,.5*p.nx)),right=Math.ceil(96+x+a+Math.max(0,.5*p.nx))
+  const start=Math.floor(96+z-b+Math.min(0,.5*p.nz)),end=Math.ceil(96+z+b+Math.max(0,.5*p.nz))
+  let low=NaN,high=NaN
+  if(left>=0&&right<=192&&start>=0&&end<=192){
+    low=Infinity;high=-Infinity
+    for(let k=start;k<=end;k++)for(let i=left;i<=right;i++){
+      const cm=h[k*193+i]
+      low=Math.min(low,cm);high=Math.max(high,cm)
+    }
+  }
+  // Keep the original sill byte (3) unless the whole width is
+  // slightly buried. Round up to leave the glass clear of the landing.
+  let byte=3
+  if(low>=Math.round(floor*100)+10&&high<=Math.round(floor*100)+22&&high-low<=8&&
+     supportedFloor(building,x-.1*p.nx,z-.1*p.nz)){
+    const raised=Math.ceil(((high+2)*.01-floor)*255/step)
+    if((head-raised/255)*step>=2.05)byte=raised
+  }
+  inspect?.({x:cx+x,z:cz+z,nx:p.nx,nz:p.nz,floor,before:floor+3*step/255,
+    after:floor+byte*step/255,low:low*.01,high:high*.01})
+  return byte
+}
+
+export function inspectEntries(tile:BuildingTile,fronts:unknown,visit:(id:string,entry:Entry)=>void){
+  for(const b of tile.buildings.filter(building)){
+    const rows=frontRows(record(fronts)?fronts[b.id]:undefined)
+    layout(b,tile.x+96,tile.z+96,[0,0,0,0],rows,tile.h,e=>visit(b.id,e))
+  }
+}
+
+function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void){
   const a=b.tri
   const fitted=sashFlag(b)===2
   const grade=!b.landmark&&!b.sompa&&!rows?.length&&!fitted?h:undefined
@@ -568,8 +631,11 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       }else if(fitted){
         width=plainWidth;sill=plainSill;head=plainHead;rhythm=0
       }
-      if(grade&&!entry&&p.finish===0&&Math.abs(p.ny)<1e-6){
-        sill=uphillSill(grade,p,center,width*pitch,y,step,sill,head,trim)
+      if(grade&&p.finish===0&&Math.abs(p.ny)<1e-6){
+        if(entry&&b.mesh){
+          const clearance=Math.round(head*255)/255-(historic||typ===3?.175:0)
+          sill=threshold(b,grade,p,center,jamb,y,step,clearance,cx,cz,inspect)/255
+        }else if(!entry)sill=uphillSill(grade,p,center,width*pitch,y,step,sill,head,trim)
       }
       // The recess extends above and below the glass. Byte 85 keeps a
       // plain pane in this bay without changing the balcony phase next door.
