@@ -27,6 +27,30 @@ def smooth(t):
     return x*x*(3-2*x)
 
 
+def apply_lidar_1m(base, path=None, max_delta=6.0):
+    """Sharpen the 1 m terrain lattice with Helsinki's 1 m LiDAR DEM when installed locally."""
+    import hashlib
+    target = Path(path) if path is not None else CACHE / 'hri/dem_1m.tif'
+    if not target.is_file():
+        return base
+    manifest_path = target.with_suffix('.manifest.json')
+    if manifest_path.is_file():
+        manifest = read(manifest_path)
+        expected = manifest.get('sha256')
+        if expected:
+            with target.open('rb') as stream:
+                if hashlib.file_digest(stream, 'sha256').hexdigest() != expected:
+                    raise ValueError(f'1 m LiDAR DEM changed: {target}')
+    lidar = np.full(base.shape, np.nan, dtype=np.float32)
+    with rasterio.open(target) as src:
+        reproject(rasterio.band(src, 1), lidar, dst_transform=PROJECTED, dst_crs=3879,
+                  resampling=Resampling.bilinear, init_dest_nodata=False, num_threads=2)
+    valid = np.isfinite(lidar) & (lidar > SEA_LEVEL) & (np.abs(lidar - base) <= max_delta)
+    out = base.copy()
+    out[valid] = lidar[valid]
+    return out
+
+
 def dem():
     """Sample both surveys at common 1 m lattice vertices. Blend fine detail on
     old streets and prefer the newer model on rapidly developing Laajasalo."""
@@ -50,7 +74,7 @@ def dem():
     hallituskatu(city, mml)
     w = (.22+.63*smooth((np.arange(X0,X1+1)-3100)/650)).astype('float32')
     city += (mml-city)*w[None,:]
-    return city
+    return apply_lidar_1m(city)
 
 
 def project_rail(rail, xz):
