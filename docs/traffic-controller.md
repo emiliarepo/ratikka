@@ -86,8 +86,8 @@ A final check of the actual steering and body position can stop
 a granted movement. No waiting time can cancel the physical constraint.
 
 Even a slowly approaching tram reserves its full sweep against oncoming
-traffic. Otherwise a bus can enter the swing of the departing tram's
-tail before the tram has built up speed. A tram with demand retains
+traffic in a parallel lane. Otherwise a bus can enter the swing of the
+departing tram's tail before the tram has built up speed. A tram with demand retains
 its approach while an existing queue drains.
 The driver directly blocking it and those further ahead in the queue
 can use the exit beyond the tram's stop limit. The current articulated body
@@ -97,6 +97,12 @@ If the tram already occupies a turn, stopping there can trap the queue
 it needs to pass. When the full tram can clear the turn and still stop
 10 m before contact with the opposing car, it can finish crossing.
 See [street traffic](traffic.md) for the crossing fixtures.
+
+A distant driver coasts between fixed steps of the local traffic model.
+Before entering the active fleet on a track, that driver makes a movement
+request against the nearby queue and trams. The same check applies when
+placing the initial city fleet. If a stopped tram blocks an opposing turn,
+the driver keeps their place in the incoming queue until the turn opens.
 
 ## Reading a replay
 

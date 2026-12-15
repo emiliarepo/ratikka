@@ -736,6 +736,20 @@ function steer(a:Actor,p:RoadSample,near:Actor[],ds:number){
   return true
 }
 
+function reservations(trams:readonly Tram[],clearance:Clearance,draining?:Set<Box>){
+  return trams.map((t):Reservation=>{
+    if(timed(t)){
+      const protect=clearance.protect(t)
+      return t.claim&&draining?(p,leaving)=>protect(p,leaving||draining.has(p)):protect
+    }
+    const box=tramBox(t,2.4)
+    return p=>{
+      if(!overlaps(p,box,.1)&&Math.abs(box.x-p.x)<box.h+32&&Math.abs(box.z-p.z)<box.h+32)
+        return (q,margin)=>overlaps(q,box,margin)
+    }
+  })
+}
+
 function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance,work:Work){
   const grid:Grid<Actor>=new Map()
   // A tram cannot take the exit of the vehicle it is waiting for.
@@ -749,17 +763,7 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
       a=a.blockedBy&&'id' in a.blockedBy?a.blockedBy:undefined
     }
   }
-  const locks=trams.map((t):Reservation=>{
-    if(timed(t)){
-      const protect=clearance.protect(t)
-      return t.claim?(p,leaving)=>protect(p,leaving||draining.has(p)):protect
-    }
-    const box=tramBox(t,2.4)
-    return p=>{
-      if(!overlaps(p,box,.1)&&Math.abs(box.x-p.x)<box.h+32&&Math.abs(box.z-p.z)<box.h+32)
-        return (q,margin)=>overlaps(q,box,margin)
-    }
-  })
+  const locks=reservations(trams,clearance,draining)
   for(const a of actors)insert(grid,a)
   const requests=actors.map(a=>request(a,neighbours(grid,a),trams,locks,rail,clearance))
   work.requests+=requests.length
@@ -851,6 +855,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
         a.sleeping=true
         continue
       }
+      if(!active&&!starts&&rail.occupied(a.p))a.sleeping=true
       if(a.sleeping)waiting.push(a)
       else here.push(a)
     }
@@ -859,10 +864,11 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     // the current tram envelope occupies the waiting driver's slot.
     const grid:Grid<Actor>=new Map()
     for(const a of here)insert(grid,a)
+    let locks:Reservation[]|undefined
     for(const a of waiting){
-      if(neighbours(grid,a).some(b=>overlaps(a.p,b.p,.45))||
+      const near=neighbours(grid,a)
+      if(near.some(b=>overlaps(a.p,b.p,.45))||
         trains.some(t=>intersectsTrain(a.p,t,clearance)))continue
-      a.sleeping=false
       a.prev=a.p
       a.lease=0
       a.admission=undefined
@@ -875,6 +881,13 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       a.exits=undefined
       a.reason=undefined
       a.grant=undefined
+      // Coasting is not a crossing grant. A driver placed on a
+      // shared street must be able to leave the conflict on arrival.
+      if(rail.occupied(a.p)&&trains.length){
+        locks??=reservations(trains,clearance)
+        if(request(a,near,trains,locks,rail,clearance).limit<=2)continue
+      }
+      a.sleeping=false
       here.push(a)
       insert(grid,a)
     }

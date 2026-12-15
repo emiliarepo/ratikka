@@ -224,7 +224,7 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
       // Two approaching vehicles close the gap even at a slow tram
       // restart. Reserve the same sweep that commits an oncoming driver
       // above, including the tail as it swings around the next bend.
-      const opposing=v*(actor.tx*origin.tx+actor.tz*origin.tz)<0
+      const opposing=Math.sign(v)*(actor.tx*origin.tx+actor.tz*origin.tz)<-.98
       const permitted=committed||(!v&&!t.claim)?Math.min(count,Math.ceil(room(t,dir)/pitch)+1):opposing?size:count
       // A stopped tram does not drift sideways. Parallel traffic can
       // drain past the platform with physical clearance over the whole
