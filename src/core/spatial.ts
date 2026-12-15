@@ -1,3 +1,4 @@
+import {tunnelBarriers} from '../jokeri/barriers.js'
 import {readFlights,tread,type Flight} from '../steps/surface.js'
 import {ilmalaSurface} from '../landmarks/civic/ilmalantori.js'
 import {eduskuntaSurface} from '../landmarks/eduskunta/ground.js'
@@ -386,11 +387,13 @@ export class Ground{
   readonly junatie?:Junatie
   declare halli?:FlatBarrier
   declare southBlocks?: (x:number,z:number,y:number)=>boolean
+  readonly tunnel:ReturnType<typeof tunnelBarriers>
   constructor(meta:unknown,paths:unknown,section?:Section){
     if(!groundMeta(meta))throw Error('Bad RC ground metadata')
     this.meta=meta
     this.levels=new Levels(paths,section)
     this.junatie=readJunatie(paths)
+    this.tunnel=tunnelBarriers(paths)
     this.keys=new Set(meta.cells)
   }
   surface(x:number,z:number,y=NaN):Surface {
@@ -399,14 +402,14 @@ export class Ground{
       this.pasila?.surface(x,z,y)||this.rata?.surface(x,z,y)||this.levels.secondary(x,z,y)
     if(deck){
       const seen=this.tripla?.blocks(x,z,deck.y)||this.redi?.blocks(x,z,deck.y)
-      return {...deck,tile:key,blocked:!!(deck.blocked||seen)}
+      return {...deck,tile:key,blocked:!!(deck.blocked||seen||this.tunnel(x,z,deck.y))}
     }
     const tile=this.tiles.get(key)
     if(!tile)return {x,z,y:-2,id:255,blocked:true,missing:this.keys.has(key),tile:key,kind:'water'}
     const p=localSurface(tile,x,z)
     if(tile.flights)p.y=tread(tile.flights,x,z)??p.y
     if(tile.walls)p.blocked=occupied(tile,x,z)
-    if(this.southBlocks?.(x,z,p.y)||this.halli?.blocks(x,z)||this.terminus?.blocks(x,z)||
+    if(this.tunnel(x,z,p.y)||this.southBlocks?.(x,z,p.y)||this.halli?.blocks(x,z)||this.terminus?.blocks(x,z)||
       this.redi?.blocks(x,z,p.y)||this.tripla?.blocks(x,z,p.y))p.blocked=true
     if(this.meta.sea===undefined||!this.meta.materials)throw Error('Missing RC ground materials')
     const wet=p.y<this.meta.sea+.048||p.id===255
@@ -428,7 +431,7 @@ export class Ground{
         if(!q)return false
         if(q.x!==target.x||q.z!==target.z)target=this.surface(q.x,q.z,y)
       }
-      if(target.blocked||Math.abs(target.y-y)>.41)return false
+      if(target.blocked||Math.abs(target.y-y)>.41||this.tunnel(x,z,y,target.x-x,target.z-z,target.y-y))return false
       x=target.x;y=target.y;z=target.z
     }
     p.x=x;p.z=z;p.y=y
