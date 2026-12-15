@@ -33,7 +33,9 @@ type Building={group:Group,dispose():void}
 // Ground queries remain available independently of visual detail. Retire
 // nearby street models beyond their visible radius with a margin for turns.
 export function createSouth(root:Group,ground:Ground,quality:number,mobile:boolean,street?:unknown){
-  ground.southBlocks=(x,z,y)=>terminalBlocks(x,z,y)||hospitalBlocks(x,z)||portBlocks(x,z,y)
+  // Only the terminals have level-aware geometry. A separate deck must
+  // remain walkable above a ground-only hospital footprint.
+  ground.southBlocks=(x,z,y,deck)=>terminalBlocks(x,z,y)||portBlocks(x,z,y)||(!deck&&hospitalBlocks(x,z))
   function site<T extends Building>(x:number,z:number,radius:number,build:()=>T,
       update:(b:T,ctx:Light,camera:Position)=>void){
     let model:T|undefined
