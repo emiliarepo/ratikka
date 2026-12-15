@@ -1,6 +1,6 @@
 import {Group} from 'three'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
-import {islandCeiling,type Island} from './islands.js'
+import {islandCeiling,islandRoof,type Island} from './islands.js'
 import {finishes,signs} from './finishes.js'
 
 export type {Station,Obstacle} from './frame.js'
@@ -30,7 +30,10 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
   const kurvi=station.id==='1000106'
   const high=quality==='high'
   const {map:atlas,rows,left,right,eastbound,westbound,diagram,poster,combined}=signs(station,line)
-  const solid=new Batch(world),rock=new Batch(world,maps.stone),tiles=new Batch(world,maps.floor)
+  const roof=island?{height:islandRoof,half:(x:number)=>half(x)+4.7}
+    :narrow||harbour?undefined:{height:4.15,half:(x:number)=>half(x)-7}
+  const solid=new Batch(world,undefined,{floor:0,roof})
+  const rock=new Batch(world,maps.stone),tiles=new Batch(world,maps.floor)
   const letters=new Batch(world,atlas),dots=new Batch(world,maps.tactile)
   const box=solid.box.bind(solid)
   const period=length/Math.round(length/4)
@@ -54,15 +57,27 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
   for(const s of sides){
     const edge=(x:number,y:number,inset:number):Point=>[x,y,s*(half(x)-inset)]
     // A single barrel spans the narrow island. Its spring line meets both bore portals.
+    const radius=harbour?5.85:5.95
     const arc=(x:number,t:number):Point=>narrow
       ?[x,4.18+1.66*Math.sin(t/2),s*(half(x)+4.7)*Math.cos(t/2)]
-      :edge(x,4.18+3.1*Math.sin(t),1.25-5.95*Math.cos(t))
-    const segments=island?0:high?24:14
+      :edge(x,4.18+3.1*Math.sin(t),radius*(1-Math.cos(t))-4.7)
+    const segments=island?0:narrow?(high?100:64):high?24:14
     for(let i=0;i<segments;i++){
       const t=i*Math.PI/segments,next=(i+1)*Math.PI/segments
       const light=(v:number)=>.37+.88*Math.sin(v)**2+.29*Math.cos(v)
       const l=light(t),r=light(next)
-      rock.quad(arc(0,t),arc(length,t),arc(length,next),arc(0,next),hall.vault,[l,l,r,r],length/5,.22,i*.22)
+      if(narrow){
+        // Share one chord between each acoustic batten and its exposed backing.
+        function joint(x:number):Point{
+          const a=arc(x,t),b=arc(x,next)
+          return [x,a[1]+.76*(b[1]-a[1]),a[2]+.76*(b[2]-a[2])]
+        }
+        solid.quad(arc(0,t),arc(length,t),joint(length),joint(0),hall.ceiling)
+        const pitch=.22*(high?24:14)/segments
+        rock.quad(joint(0),joint(length),arc(length,next),arc(0,next),hall.vault,[l,l,r,r],length/5,pitch*.24,(i+.76)*pitch)
+      }else{
+        rock.quad(arc(0,t),arc(length,t),arc(length,next),arc(0,next),hall.vault,[l,l,r,r],length/5,.22,i*.22)
+      }
       for(const x of [0,length]){
         const a=arc(x,t),b=arc(x,next)
         solid.quad(a,b,[x,4.18,b[2]],[x,4.18,a[2]],0x484848,[.45,.45,.9,.9])
@@ -71,7 +86,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     function wall(inset:number,y:number,h:number,color:number,light=1){
       solid.quad(edge(0,y,inset),edge(length,y,inset),edge(length,y+h,inset),edge(0,y+h,inset),color,[light*.62,light*.62,light,light])
     }
-    wall(-4.7,-1.7,5.9,0x646264)
+    wall(-4.7,-1.7,island?5.9:4.73,0x646264)
     wall(-4.67,2.1,.95,0xe3ded3)
     wall(-4.64,2.01,.1,black)
     wall(-4.64,.35,.08,steel)
@@ -79,7 +94,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     wall(0,-1.5,1.5,0x777579)
     wall(-.003,-.2,.19,0xb7b4ab)
     if(!narrow&&!island)wall(7.18,3.61,.62,black)
-    if(!island)rock.quad(edge(0,3.03,-4.68),edge(length,3.03,-4.68),edge(length,4.18,-4.68),edge(0,4.18,-4.68),hall.vault,[.66,.66,.68,.68],length/5,.22,-.22)
+    if(!island)rock.quad(edge(0,3.03,-4.7),edge(length,3.03,-4.7),arc(length,0),arc(0,0),hall.vault,[.66,.66,.68,.68],length/5,.22,-.22)
     for(let i=0;i<Math.round(length/period);i++){
       const x=i*period,end=x+period,m=x+period/2
       const p=(u:number,y:number,z:number)=>edge(u,y,z)
@@ -178,7 +193,15 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
   for(const x of [0,length]){
     const z=half(x)
     solid.quad([x,0,-z],[x,0,z],[x,3.06,z],[x,3.06,-z],hall.lining,[.23,.23,.55,.55])
-    solid.quad([x,3.06,-z],[x,3.06,z],[x,4.22,z],[x,4.22,-z],black)
+    // Stop at the spring line. The harbour vault starts lower than the two side arches.
+    function lintel(a:number,b:number,y:number){
+      solid.quad([x,3.06,a],[x,3.06,b],[x,y,b],[x,y,a],black)
+    }
+    if(harbour){
+      lintel(-z,7-z,4.18)
+      lintel(7-z,z-7,4.15)
+      lintel(z-7,z,4.18)
+    }else lintel(-z,z,4.18)
     box(x,2.48,0,.1,.38,z*2,red)
     const inner=x===0?.12:length-.12
     box(inner,0,0,.12,.32,z*2,black)
@@ -194,17 +217,6 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     }
   }
   const bays=Math.round(length/6)
-  if(narrow){
-    // Longitudinal acoustic battens follow the curved soffit.
-    const count=high?100:64
-    for(let i=-count;i<count;i++){
-      const rib=(x:number,j:number):Point=>{
-        const t=j*Math.PI/(2*count)
-        return [x,4.17+1.66*Math.cos(t),(half(x)+4.69)*Math.sin(t)]
-      }
-      solid.quad(rib(0,i),rib(length,i),rib(length,i+.76),rib(0,i+.76),hall.ceiling)
-    }
-  }
   for(let i=0;!narrow&&!island&&i<bays;i++){
     const a=length*i/bays,b=length*(i+1)/bays,m=(a+b)/2
     const u=half(a)-7,v=half(b)-7
@@ -238,7 +250,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
       continue
     }
     solid.quad([a,4.15,-u],[b,4.15,-v],[b,4.15,v],[a,4.15,u],hall.ceiling,[.56,.75,.75,.56])
-    box(m,3.86,0,.22,.29,u+v,grid?black:steel)
+    box(m,3.86,0,.22,.29,2*Math.min(half(m-.11)-7,half(m+.11)-7),grid?black:steel)
     for(let z=0;z<Math.min(u,v)-.6;z+=3.8){
       lamp([a+.2,4.13,z-.14],[b-.2,4.13,z-.14],[b-.2,4.13,z+.14],[a+.2,4.13,z+.14])
       if(z!==0)lamp([a+.2,4.13,-z-.14],[b-.2,4.13,-z-.14],[b-.2,4.13,-z+.14],[a+.2,4.13,-z+.14])
