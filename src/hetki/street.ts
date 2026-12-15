@@ -1,3 +1,4 @@
+import {pocket} from './pocket.js'
 import {neighbourhood} from './neighbourhood.js'
 import {mod,smooth} from '../core/route.js'
 import {transform,V,sides,type Part,type ShapeKit} from '../life/kit.js'
@@ -36,6 +37,7 @@ function daisy({ball,box}:ShapeKit){
 }
 const props={
   ...neighbourhood,
+  ...pocket,
   lens:{
     height:1.38,grip:.14,roll:.04,
     build({box,rod}){
@@ -226,10 +228,14 @@ function act(code:string,along:number,role:Role,count=1,season?:Appearance['seas
   return {code,along,from:7,to:22,season,spacing:1.32,
     cast:Array.from({length:count},(_,i)=>[role,role==='kite'?-.19:.07+.14*i,count===1?-.22:i?-.27:.34])}
 }
-function solo(code:string,along:number,role:keyof typeof neighbourhood,season?:Appearance['season']):Appearance{
+function solo(code:string,along:number,role:keyof typeof neighbourhood|keyof typeof pocket,season?:Appearance['season']):Appearance{
   return {code,along,from:7,to:22,season,spacing:1.32,cast:[[role,-.18,-.08]]}
 }
 export const jokeriStreet=[
+  solo('H0715',-21,'mill'),solo('H0717',-21,'honey'),
+  solo('H0725',-19,'gate'),solo('H0727',-21,'vinyl'),
+  solo('H0745',-15,'felt'),solo('H0751',-21,'forge'),
+  solo('E0765',-21,'keep'),solo('E0769',-18,'floatplane','summer'),
   act('E0774',-22,'regatta',2),solo('E0772',-23,'studio'),
   solo('E0766',-18,'reeds'),solo('E0760',-13,'cello'),
   act('H0752',-23,'harvest',2),solo('H0748',-19,'yarn'),
@@ -238,6 +244,10 @@ export const jokeriStreet=[
 ]
 export const street=[
   ...jokeriStreet,
+  solo('H0866',-20,'punnet','summer'),solo('H0882',-26,'granite'),
+  solo('H0865',-32,'tug'),solo('H0107',-29,'encore'),
+  solo('H0105',-30,'cygnet','spring'),solo('H0269',-17,'relay'),
+  solo('H0421',-20,'semaphore'),solo('H0125',-13,'kiln'),
   solo('H0279',-15,'nesting','spring'),solo('H0297',-10,'bargain'),
   solo('H0414',-18,'beacon'),solo('H0833',-32,'otter'),
   solo('H0323',-16,'orrery'),solo('H0245',-11,'midway','summer'),
