@@ -82,3 +82,25 @@ Run after `npm run build` with the expanded city.
 The 880 × 510 Metal check above went from 147 to 3 affected pixels at Valmet left, 147 to 7 at the lever and 18 to 4 at Kallio. Straight Valmet stayed at 7, X54 and Artic at 29 each, SpåraKOFF at 0, the station clock at 289 and the Cathedral at 77. The housing now owns the desk overlap at 1.630 m. The lever scale, perimeter trim and exposed desktop remain visible. The Kallio view retains the granite blocks and recessed openings. Isolated ties remain and the station and Cathedral views still need separate work.
 
 The X54 high-detail model went from 97,632 to 98,912 triangles at the same 86 draws. Valmet went from 51,250 to 52,060 and Kallio from 48,410 to 49,238. In local Node 20 construction samples with a stub canvas (five warmups then 30 builds, disposal outside the sample), median times in ms were about 16 before and 16–18 after for Valmet, 29 and 27–30 for X54, 15 and 17–20 for Kallio. These noisy CPU samples cannot establish a frame-time change. Mobile GPU cost is unmeasured.
+
+### Nihti site huts and bins · local check, 15 December
+
+For the owner’s line 12 flicker report, the High cab at 2,200 m on 12-0 showed two clusters on the worksite across the bend. Rays hit the same end twice on the huts at (1456, −915) and (1515, −916). The painted body and the zinc end cap shared a plane. After float32 packing their edges can differ enough to split the visible end between two colours. The [site mesh](../src/sompa/index.ts) gives the exposed ends and their top strips to the zinc caps for all five huts and four bins. The painted sides, bottom and buried returns retain their dimensions. No change to tile data, depth state or triangle count.
+
+Build with the 3,632-tile city installed. Run `node --test tests/sompa.test.mjs` and `nice -n 10 .venv/bin/python qa/nihti_depth.py`. For the baseline run the same [probe](../qa/nihti_depth.py) against 3c8ee08. It saves normal frames and magenta masks under `.local/captures/nihti-depth`. The ray test covers both end directions, two detail levels and the skirt. The first exposed ray returned two hits before and one after.
+
+Whole-frame pixels sensitive to equal depth at 880 × 510, High optics, clear summer noon, headless Chromium 160 on M1 Max Metal. Both 15 and 60 Hz runs gave the same counts after 2/15 s of simulation at a standstill. Cameras are in the probe.
+
+| View | Before | After |
+|---|---:|---:|
+| 12-0 cab, 2,200 m | 65 | 29 |
+| 12-1 cab, 5,220 m | 77 | 52 |
+| 13-0 cab, 37 m | 37 | 33 |
+| Hut from west | 374 | 4 |
+| Bin from east | 351 | 0 |
+| Yard north of the tracks | 108 | 0 |
+| Line 13 Juno exterior control | 12 | 12 |
+
+The probe alternates normal, strict and restored opaque depth comparisons with the same resident meshes, shadows and animation state. It counts RGB differences of at least four levels and excludes pixels that change on restoration (0–2 per frame). This isolates sensitivity to which fragment wins equal depth. It misses overlaps that round to distinct depths. Inside the hut end, nine positions 1 mm apart produced 5,583 changes above 32 levels across eight successive comparisons before and zero after at both rates. The sampled rectangle excludes silhouette edges. These steps do not measure frame delivery or streaming transitions.
+
+The older city-only probe on the baseline found 2 pixels at the station clock, 14 at the Cathedral, 40 in its skyline view, 21 at REDI and zero at Kallio and both Koirasaarentie views. That harness omits the tram and High optics. A separate High sweep found a remaining exact overlap on Tripla stone near (−726.44, 37, −3168.68) in the line 13 routebook station view. The Mikonkatu skyline and cab residuals still need attribution. A long sequence of teleports hit the existing streetfront atlas limit. The focused run stays in one district.

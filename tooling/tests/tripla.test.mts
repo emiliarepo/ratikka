@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {BufferAttribute,BufferGeometry,Material,Mesh,MeshLambertMaterial} from 'three'
+import {BufferAttribute,BufferGeometry,Material,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
 import {createTripla,replacedIds} from '../web/landmarks/tripla/index.js'
 
 test('Pasila has five finite batches and no daytime state left over after dusk',()=>{
@@ -81,3 +81,24 @@ function object(input:unknown):input is Record<string,unknown>{
 function projectedPoint(input:unknown):input is [distance:number,x:number,z:number,y:number,...unknown[]]{
   return Array.isArray(input) && input.length>=4 && input.slice(0,4).every((n:unknown)=>typeof n==='number' && Number.isFinite(n))
 }
+
+test('Tripla podium piers and adjacent fascia have one exposed top each',()=>{
+  const {group,dispose}=createTripla()
+  const stone=group.getObjectByName('Tripla · stone')
+  assert.ok(stone instanceof Mesh)
+  // Raycast the packed mesh in its local frame, before the station transform.
+  for(const [centre,width,z,h] of [[-20.3,17.6,-41,37],[68.6,17.4,-41,37],
+    [-198.4,19.2,-47,37.9]]){
+    const bays=Math.ceil(width/8)
+    for(let i=0;i<=bays;i++){
+      const x=centre+(i/bays-.5)*(width-.55)
+      for(const offset of [-.25,-.21,.037,.21,.25])for(const depth of [.179,.427]){
+        const ray=new Raycaster(new Vector3(x+offset,h+.05,z+depth),new Vector3(0,-1,0),0,.1)
+        const hits: import('three').Intersection[]=ray.intersectObject(stone)
+        assert.equal(hits.length,depth>.4&&Math.abs(offset)>.23?0:1,`pier at ${x}, ${z}, offset ${offset}`)
+        if(hits.length)assert.ok(Math.abs(hits[0].point.y-h)<.00001)
+      }
+    }
+  }
+  dispose()
+})
