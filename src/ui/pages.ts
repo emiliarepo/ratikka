@@ -17,6 +17,7 @@ import type {Season,Weather} from '../view/weather.js'
 import type {Score,ScoreSettings} from '../audio/score.js'
 import type {FinderStage,FinderDirection} from '../finder/model.js'
 import type {Appearance} from './appearance.js'
+import type {MetroClient} from '../metro/client.js'
 import {checkStop,type MapMeta,type Location} from '../kartta/data.js'
 import type {CityMap,MapShow,StopSelection} from '../kartta/index.js'
 
@@ -41,6 +42,7 @@ interface PagesStage extends FinderStage {
 }
 interface PagesPlayer {
   hasMetro?:boolean
+  readonly metro?:MetroClient['world']
   stage:PagesStage
   settings:Settings
   playing:boolean
@@ -377,11 +379,12 @@ export class Pages{
       <footer>${pill('stand','Stand in the aisle','walk')}</footer>`
   }
   preferences(){
-    const s=this.s,time=this.g.clock,live=this.g.mode!=='menu'
+    const s=this.s,time=this.g.clock,live=!!this.app.metro||this.g.mode!=='menu'
     const tabs={world:'City',display:'Graphics',control:'Controls',sound:'Sound'}
     const tab=Object.entries(tabs).map(([id,title])=>`<button data-tab="${id}" aria-pressed="${this.tab===id}">${title}</button>`).join('')
     const body={
-      world:env(s)+(live?fnTime('set-time',time,false,'Local time')+
+      world:env(s)+(this.app.metro?'<p class="explain">Choose a day and time when you plan a metro trip. Your street journey keeps its own time.</p>':
+        live?fnTime('set-time',time,false,'Local time')+
         (this.g.mode==='ride'?'<p class="explain">Changing time moves you to the next service at the closest stop.</p>':'')+
         button('now','Match Helsinki time','clock','text quiet'):
         '<p class="explain">Pick the starting time and day when you plan a journey. The title scene always shows a summer evening.</p>'),

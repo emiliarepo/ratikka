@@ -80,6 +80,36 @@ def exercise(browser, url, profile, folder, links=False, keep=False):
         ready(page)
         page.wait_for_function('!ratikka.metro && ratikka.game.mode==="menu"')
 
+    def check_street_save():
+        saved = page.evaluate('ratikka.saved')
+        assert saved['mode'] == 'walk'
+        click('wait','#underground')
+        page.wait_for_function('ratikka.metro.journey.canBoard()')
+        click('transfer','#underground')
+        page.wait_for_function('ratikka.metro.journey.mode==="ride"')
+        click('pause','#underground')
+        click('settings')
+        page.locator('[data-tab=world]').click()
+        assert not page.locator('#set-time,[data-do=now]').count(), 'Metro exposes the saved street clock'
+        click('back')
+        click('home')
+        ready(page)
+        assert page.evaluate('ratikka.saved') == saved
+        click('continue','#menu')
+        page.wait_for_function('ratikka.playing&&ratikka.game.walking&&!ratikka.loading')
+        page.wait_for_selector('#load',state='hidden')
+        clock, x, z = page.evaluate('[ratikka.game.clock, ratikka.game.walker.x, ratikka.game.walker.z]')
+        assert 0 <= clock - saved['time'] < 3, (clock, saved['time'])
+        assert abs(x-saved['point']['x']) < .1 and abs(z-saved['point']['z']) < .1
+        click('pause','#hud')
+        click('settings')
+        page.locator('[data-tab=world]').click()
+        assert page.is_visible('#set-time')
+        click('back')
+        click('home')
+        ready(page)
+        print('restored street save',profile,flush=True)
+
     snap('00-title',False)
     assert 'metro' in page.locator('#menu-title').inner_text().lower()
     changes = page.locator('#changes').bounding_box()
@@ -185,7 +215,10 @@ def exercise(browser, url, profile, folder, links=False, keep=False):
             assert page.evaluate(j+'.nearestExit().id')==p['entrance'],p
             assert page.evaluate(j+'.station.fi')==stations[index]
             snap(f'link-{i}-platform')
-            home()
+            if i == 0:
+                check_street_save()
+            else:
+                home()
             print('returned',profile,p['entrance'],stations[index],p['label'],flush=True)
     assert not errors,errors[:4]
     print('journey',profile,stations,'layout',rects,flush=True)
