@@ -12,6 +12,7 @@ export function setup(){
   const app:Player|undefined=window.ratikka
   if(!app?.metro)throw Error("Start a metro journey first")
   const scene=app.metro
+  const {city,forward}=app.stage
   const {journey:j,camera}=scene
   const display=app.stage.display
   app.playing=false
@@ -36,7 +37,7 @@ export function setup(){
     }
     return {samples,trip:f.run.id,names:j.route.stations.map(s=>s.fi)}
   }
-  function frame(hz:number,sample:Sample){
+  async function frame(hz:number,sample:Sample){
     const {index,phase,view,time}=sample
     const dt=1/hz
     if(view==='platform'){
@@ -53,6 +54,13 @@ export function setup(){
     }
     scene.choose(view)
     scene.render(display,dt,true)
+    if(city.kalasatama&&camera.position.x>950){
+      // These views skip whole minutes between frames. Finish streaming
+      // street geometry before comparing two otherwise identical poses.
+      const {x,z}=camera.position
+      await city.prepare({x,z,tx:forward.x,tz:forward.z},undefined,true)
+      scene.render(display,dt,true)
+    }
     const {calls,triangles}=display.info.render
     const image=display.domElement.toDataURL('image/png').split(',')[1]
     return {matrix:camera.matrixWorld.toArray(),time:j.clock,s:j.train?.s??null,calls,triangles,image}
