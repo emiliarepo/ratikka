@@ -4,7 +4,7 @@ import type {ActiveRun} from '../core/service.js'
 import type {Hit,StopNode} from './lettering.js'
 import {checkRoutes,networkFrom,context as canvasContext,type XY,type Projection,type Span,type Location,type MapStop,type MapData,type MapRoute} from './data.js'
 import {clamp} from '../core/route.js'
-import {atlas} from './atlas.js'
+import {atlas,coverage} from './atlas.js'
 import {gestures,controls} from './input.js'
 import {linePath,stroke,networkLayer,clean} from './network.js'
 import {lettering,dot} from './lettering.js'
@@ -96,6 +96,10 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,player:MapState["player"]=null
   let traffic:readonly ActiveRun[]=[],selection:MapSelection|null=null,nodes:StopNode[]=[],hits:Hit[]=[]
   const view={x:0,z:0,w:0,h:0,k:.1,dpr:1,screen}
+  const area=coverage(meta.cells)
+  // Ground resolves compiled decks before looking for a terrain tile. A bridge
+  // carries trams across open water but does not enable a tile landing there.
+  const bridges=new Map(Object.values(routes).flatMap(r=>r.bridgeRanges.map(b=>[b.points,b] as const)))
   const land=atlas(meta,()=>invalidate())
   const input=gestures(live,view,interact,tap,fit)
   controls(root,input.step,fit)
@@ -114,15 +118,19 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   }
   function interact(active=false){
     fitted=false;moving=active
-    view.x=clamp(view.x,-12400,11200);view.z=clamp(view.z,-10200,4500)
+    const [l,t,r,b]=area.bounds
+    view.x=clamp(view.x,l,r);view.z=clamp(view.z,t,b)
     invalidate()
   }
   function fit(){
     input.stop();moving=false;fitted=true;pendingFocus=null
     const {w,h}=view
     if(!w||!h)return
-    const points=(!direction||direction===key)&&layer===routes[key].line?routes[key].stops.map(s=>[s.x,s.z]):
-      (direction?[network.routes[direction]]:Object.values(network.routes)).flatMap(r=>r.shape)
+    const [west,north,east,south]=area.bounds
+    const points=layer==='all'?[[west,north],[east,south]]:
+      !direction||direction===key?routes[key].stops.map(s=>[s.x,s.z]):
+      network.routes[direction].shape.filter(([x,z])=>area.contains(x,z))
+    if(!points.length)points.push([west,north],[east,south])
     const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
     const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...zs),b=Math.max(...zs)
     const margin=clamp(w*.104,32,146),extra=Math.max(0,76-margin)
@@ -170,7 +178,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       selection=stop;onStop?.({...stop})
     }else{
       const x=view.x+(u-view.w/2)/view.k,z=view.z+(v-view.h/2)/view.k
-      if(!interactive&&!land.contains(x,z))return
+      if(!area.contains(x,z))return
       selection={x,z};onPick?.({...selection})
     }
     invalidate(false)
@@ -179,7 +187,12 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     const {paper,route:colour}=mapColours()
     const {w,h,k}=view
     land.paint(c,view,moving)
-    const labels=lettering(c,view,[[0,h-59,154,h],[w-62,h-151,w,h]])
+    const outline=area.path(view),outside=new Path2D(outline)
+    outside.rect(0,0,w,h)
+    const {veil,boundary}=mapColours()
+    c.fillStyle=veil;c.fill(outside,'evenodd')
+    c.strokeStyle=boundary;c.lineWidth=k<.03?1:1.5;c.stroke(outline)
+    const labels=lettering(c,view,[[0,0,110,40],[0,h-59,222,h],[w-62,h-151,w,h]])
     const route=routes[key],playable=!direction||direction===key,line=playable?route.line:layer
     const ref=(direction&&network.routes[direction])||lines.get(line)[0]
     const stopKey=playable?key:direction??key
@@ -196,6 +209,22 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       paths=[ref.shape.map(p=>screen(...p))]
       stops=ref.stops.map(([code,name,x,z])=>({code,name,x,z}))
     }
+    // Add clockwise deck polygons to the cell contours using nonzero winding.
+    // Keep at least the route stroke visible when a span is subpixel at fit.
+    const service=new Path2D(outline)
+    for(const {points,left,right,kind} of bridges.values()){
+      if(kind==='passage')continue
+      const edge=(i:number,d:number)=>{
+        const [x,,z,tx,tz]=points[i]
+        return screen(x-tz*d,z+tx*d)
+      }
+      const a=-Math.max(left,6/k),b=Math.max(right,6/k)
+      service.moveTo(...edge(0,a))
+      for(let i=1;i<points.length;i++)service.lineTo(...edge(i,a))
+      for(let i=points.length-1;i>=0;i--)service.lineTo(...edge(i,b))
+      service.closePath()
+    }
+    c.save();c.clip(service)
     decks(c,view,route.bridgeRanges)
     const others=layer==='all'?lines.overview(c,view,line):[]
     const width=clamp(w*.005,4,7)
@@ -203,10 +232,11 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       labels.reserve(points)
       linePath(c,points);stroke(c,paper,width+4);stroke(c,colour(line),width)
     }
+    c.restore()
     const visible:StopNode[]=[]
     stops.forEach(({x,z,name},index)=>{
       const [u,v]=screen(x,z),end=!index||index===stops.length-1
-      if(u< -8||u>w+8||v< -8||v>h+8)return
+      if(!area.contains(x,z)||u< -8||u>w+8||v< -8||v>h+8)return
       const priority=end?5:name.startsWith('Hakaniemi')||name==='Korkeasaari'?3:1
       visible.push({key:stopKey,x,z,u,v,index,end,name:clean(name),priority})
     })
@@ -216,23 +246,29 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
 
     labels.stops(visible,line,playable)
     hits=playable||interactive?labels.hits:[]
+    const covered=([u,v]:XY)=>area.contains(view.x+(u-w/2)/k,view.z+(v-h/2)/k)
     badge=null
     if(w>410||!playable){
       const points=paths[0],mid=Math.floor(points.length/2)
       for(let i=0;i<points.length;i+=Math.max(1,Math.floor(points.length/40))){
         const p=points[(mid+i)%points.length]
-        if(labels.badge(line,...p)){badge=p;break}
+        if(covered(p)&&labels.badge(line,...p)){badge=p;break}
       }
     }
     for(const route of others){
       for(let i=15;i<route.points.length;i+=26){
-        if(labels.badge(route.line,...route.points[i]))break
+        if(covered(route.points[i])&&labels.badge(route.line,...route.points[i]))break
       }
     }
     for(const route of others)labels.reserve(route.points)
     labels.bridges(route.bridgeRanges)
     labels.geography(land)
     scale(c,view)
+    c.save();c.fillStyle=paper;c.fillRect(13,13,88,21)
+    c.fillStyle=veil;c.fillRect(18,17,13,13)
+    c.strokeStyle=boundary;c.lineWidth=1.5;c.strokeRect(18,17,13,13)
+    c.fillStyle=mapColours().ink;c.font='600 12px Finlandica,sans-serif'
+    c.textAlign='left';c.textBaseline='middle';c.fillText('Map only',38,24);c.restore()
   }
   function draw(){
     frame=0
@@ -245,7 +281,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     if(dirty){paint();dirty=false}
     g.clearRect(0,0,w,h)
     const selected=selection?.index==null?selection:routes[selection.key||key]?.stops[selection.index]??selection
-    if(selected&&Number.isFinite(selected.x)){
+    if(selected&&area.contains(selected.x,selected.z)){
       const [x,y]=screen(selected.x,selected.z)
       dot(g,x,y,13,'#ffcd4c55',marker,1.2);dot(g,x,y,8,gold,rim,2)
       dot(g,x,y,3,marker)
@@ -256,6 +292,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       for(const t of traffic){
         if(!routes[t.key]||(direction?direction!==t.key:layer!=='all'&&routes[t.key].line!==layer))continue
         const p=routes[t.key].pose(t.s),[x,y]=screen(p.x,p.z)
+        if(!area.contains(p.x,p.z)&&!routes[t.key].bridgeAt(t.s))continue
         if(pos&&Math.hypot(pos[0]-x,pos[1]-y)<20)continue
         if(!interactive&&badge&&Math.hypot(x-badge[0],y-badge[1])<24)continue
         if(!interactive&&k<.4&&nodes.some(n=>Math.hypot(n.u-x,n.v-y)<12))continue
