@@ -12,6 +12,8 @@ interface Approach {
 // Street offsets from the packed entrance node. Wall normals use the same
 // clockwise-from-north convention as the player, even on parallel walks.
 const approaches:Record<string,Approach>={
+  // Kulosaari A opens onto the narrow granite path across the railway.
+  n733672112:{dx:0,dz:0,dy:0,bearing:3.1,wall:{normal:2.96,distance:.6,bottom:2.63,along:1.55,posts:{offset:1.97,base:-.35}}},
   // REDI owns both bilingual signs. Walk away from the adjacent A door.
   n1110673069:{dx:0,dz:0,dy:0,bearing:.32},
   n1721173720:{dx:0,dz:0,dy:0,bearing:3.14},
