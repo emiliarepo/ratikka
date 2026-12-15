@@ -6,7 +6,7 @@ import {InstancedMesh,Matrix4,Vector3} from 'three'
 import {Ground,cellKey,hydrate} from '../web/core/spatial.js'
 import {assertPaths,routesFrom} from '../web/core/route.js'
 import {createHetki} from '../web/hetki/index.js'
-import {street,onStage} from '../web/hetki/street.js'
+import {street,jokeriStreet,onStage} from '../web/hetki/street.js'
 import {luxSites} from '../web/hetki/lux.js'
 import {jouluikkuna} from '../web/landmarks/stocka/index.js'
 
@@ -64,10 +64,12 @@ test('Winter walk has spectators at all five sculptures, a daytime window and ev
 
 
 test('Each neighbourhood gets active and quiet arrivals across route keys',()=>{
-  assert.equal(new Set(street.map(s=>s.code)).size,16)
-  assert.equal(new Set(street.map(s=>s.cast[0][0])).size,16)
-  for(const {code} of street)for(const key of ['12-0','8-1','6-0','walk']){
+  assert.equal(new Set(street.map(s=>s.code)).size,33)
+  assert.equal(new Set(street.map(s=>s.cast[0][0])).size,33)
+  assert.equal(jokeriStreet.length,9)
+  for(const {code} of street)for(const key of ['12-0','8-1','6-0','walk','15-1','15-0']){
     const visits=Array.from({length:30},(_,i)=>onStage(code,key,7+i/2))
+    assert.deepEqual(visits,Array.from({length:30},(_,i)=>onStage(code,key,7+i/2)))
     assert.ok(visits.includes(true)&&visits.includes(false),code)
   }
 })
@@ -77,7 +79,9 @@ test('Street casts replay by clock at both rates and keep the boarding strip cle
   const h=createHetki({paths,routes,ground})
   t.after(()=>h.dispose())
   const matrix=new Matrix4(),v=new Vector3()
-  for(const {code,along,season='summer',cast} of street){
+  for(const scene of street){
+    if(jokeriStreet.includes(scene)&&!routes['15-1'])continue
+    const {code,along,season='summer',cast}=scene
     const d=paths.platforms.find(k=>k.code===code)
     assert.ok(d&&d.s!==undefined,code)
     const p=routes[d.track].pose(d.s+along),key=d.track
@@ -89,6 +93,10 @@ test('Street casts replay by clock at both rates and keep the boarding strip cle
     const start=pose(h)
     assert.ok(start.length>=cast.length*11*16,code)
     assert.ok(start.every(Number.isFinite))
+    const parts=h.group.children.length
+    assert.ok(h.group.children.filter(m=>m.visible).length<=13,code)
+    h.update({...frame,people:[{x:start[12],y:start[13],z:start[14]}]},p,{key})
+    assert.ok(pose(h).length<start.length,code+' yields to a pedestrian')
     h.update({...frame,walker:{x:start[12],y:start[13],z:start[14]}},p,{key})
     assert.ok(pose(h).length<start.length,code+' yields to a walker')
     h.update({...frame,time:40},p,{key})
@@ -120,9 +128,51 @@ test('Street casts replay by clock at both rates and keep the boarding strip cle
     assert.deepEqual(pose(h),[])
     h.update(frame,p,{key})
     assert.deepEqual(pose(h),start)
-    if(season==='spring'){
-      h.update({...frame,season:'winter'},p,{key})
+    assert.equal(h.group.children.length,parts,code+' reuses props')
+    h.update({...frame,hour:22},p,{key})
+    assert.deepEqual(pose(h),[],code+' after hours')
+    h.update(frame,{...p,x:p.x+110},{key})
+    assert.deepEqual(pose(h),[],code+' outside the visit')
+    let boundary=7.5
+    while(boundary<22&&onStage(code,key,boundary)===onStage(code,key,boundary-.01))boundary+=.5
+    assert.ok(boundary<22,code)
+    h.update({...frame,hour:boundary-.01},p,{key})
+    const held=pose(h)
+    h.update({...frame,hour:boundary+.01},p,{key})
+    assert.deepEqual(pose(h),held,code+' keeps its choice across the half hour')
+    h.update(frame,{...p,y:p.y+50},{key})
+    h.update({...frame,hour:boundary+.01},p,{key})
+    assert.notEqual(pose(h).length>0,held.length>0,code+' chooses again after leaving')
+    h.update(frame,p,{key})
+    if(scene.season){
+      h.update({...frame,season:'autumn'},p,{key})
       assert.deepEqual(pose(h),[])
     }
   }
+})
+
+test('Missing line 15 leaves no actors or props and central scenes still dispose',{skip:!city},()=>{
+  const {paths,ground,routes}=fixture()
+  const central=Object.fromEntries(Object.entries(routes).filter(([key])=>!key.startsWith('15-')))
+  const h=createHetki({paths,routes:central,ground})
+  const initial=h.group.children.length
+  for(const {code,along,season='summer'} of jokeriStreet){
+    const d=paths.platforms.find(k=>k.code===code)
+    if(!d||d.s===undefined)continue
+    const p=routes[d.track].pose(d.s+along)
+    for(let hour=7;hour<22;hour++)h.update({hour,time:0,season},p,{key:d.track})
+    assert.deepEqual(pose(h),[])
+    assert.equal(h.group.children.length,initial)
+  }
+  const d=paths.platforms.find(k=>k.code==='H0279')
+  assert.ok(d&&d.s!==undefined)
+  const p=routes[d.track].pose(d.s-15)
+  h.update({season:'spring',hour:12,time:0},p,{key:d.track})
+  assert.ok(pose(h).length>0)
+  const meshes=h.group.children.filter(m=>m instanceof InstancedMesh)
+  let disposed=0
+  for(const m of meshes)m.geometry.addEventListener('dispose',()=>disposed++)
+  h.dispose()
+  assert.equal(disposed,meshes.length)
+  assert.equal(h.group.children.length,0)
 })
