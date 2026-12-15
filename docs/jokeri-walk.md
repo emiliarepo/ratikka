@@ -29,3 +29,22 @@ The initial 32-direction pack matches the paths hash in [the station review](jok
 - E0770 and E0771 reach w693001079 at opposite ramp ends. E0774 and E0775 reach w718856423 and w718856418. These ways explicitly designate foot access with segregation set to no. The selected walks used platform and asphalt cycleway throughout. Grass alongside the platform lies outside those walks. No widening or additional pavement is supported by this evidence.
 
 Across 68 calls and 136 ramp ends, the initial audit tested 1,160 routes at both rates. Of those, 36 failed to reach the target at one or both rates, 27 crossed walls, 403 need lane checks and 601 need surface checks. The remaining 93 candidates cover 49 ramp ends. These counts describe the bounded search. The other 87 ends have no confirmed result from this test.
+
+## Local wall collision replay, 15 December 2026
+
+The renderer draws each packed crossing wall as a vertical panel. Ground used to check tile footprints and deck rims only. The new walking index reads the same panels on crossings with a lining. It leaves omitted spans open and checks the selected walking height against the panel base and sloping top. No tram geometry, stair elevations or city files changed.
+
+After generating links.json above, run these checks on the initial pack.
+
+```sh
+node --test tests/tunnel-walk.test.mjs tests/walls.test.mjs
+.venv/bin/python qa/jokeri_tunnels.py .local/links.json
+```
+
+All 496 Patterimäki and 480 Huopalahti panel midpoints blocked. At 15 and 60 Hz the four mouth probes passed, both sides of each bore stopped a lower crossing and the corresponding upper walks remained on the deck. A separate synthetic two-metre stair gap admits a running player in either direction. The central controls include Aleksanterinkatu 36b and Ympyrätalo.
+
+Of 1,160 exit trials, 63 now stop and no successful trace crosses a panel. The same 93 candidates remain. The seven matched WebGL replays above now stop at H0745 and H0744 only. Both fixed landing views show continuous striped panels. The H0745 target camera is still obscured by a grey structure. It is a fixed comparison view beyond the wall, not where the player ended.
+
+All four Huopalahti ramp ends reached a mouth by following the inside of the lining. H0744 reached w732517215 and H0745 reached w873441252 and w941763251 around the ends. Reverse runs returned to the platforms. Both platforms reached the interior vertices of the mapped w140593846 crossing. These are geometric probes. They include setts and tracks and do not establish a continuous designated walkway or safe track crossing.
+
+The pack has no side opening at the mapped stairs. The centreline of w1006092771 intersects the inner face near local (−2983.47, −5387.03). The w25423951 and w1069833801 approaches cross the inner face before steps w84722929 and w84722930, which also intersect the outer panels. A mapped stair line alone does not supply the missing concourse, clear width, landing heights or roof opening. Direct stair access remains unresolved. Recheck these approaches after fitting the station structure and lower footways together.
