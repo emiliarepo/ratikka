@@ -90,8 +90,8 @@ a granted movement. No waiting time can cancel the physical constraint.
 
 Even a slowly approaching tram reserves its full sweep against oncoming
 traffic in a parallel lane. Otherwise a bus can enter the swing of the
-departing tram's tail before the tram has built up speed. A tram with demand retains
-its approach while an existing queue drains.
+departing tram's tail before the tram has built up speed. A tram with
+demand retains its approach while an existing queue drains.
 The driver directly blocking it and those further ahead in the queue
 can use the exit beyond the tram's stop limit. The current articulated body
 remains protected. A parked tram releases its departure claim. A tram
@@ -250,3 +250,64 @@ a 14 cm parallel gap can now pass, and a crossing just beyond the nose
 also clears. Narrower controls still stop. A single road user delayed by
 a static object can have no dependency cycle at all. The cycle monitor
 alone cannot verify this behaviour.
+
+### Walk-up boarding and crossing exits
+
+These local runs used the road planner at `2d81fdf` on top of `0dfd606`.
+The SHA-256 prefixes of the prepared city's `traffic.rc`, `network.rc`
+and `timetable.rc` were `84d6a62082b8`, `c4fbdb17cef8` and `221cf918a4d1`.
+Run the cases below as in the line 5 commands above.
+Walking to board changes the departure phase enough to change which
+vehicles meet on the approach.
+
+| Case | Hz | Stops served | Frames | Road observations | Peak hold |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `5-0,0,11:13,0,16,board` | 15 | 17 | 23,868 | 349,587 | 0 s |
+| `5-0,0,11:13,0,4,board` | 60 | 5 | 23,629 | 306,205 | 0 s |
+| `5-1,0,11:16,0,17,board` | 15 | 18 | 25,346 | 353,619 | 0 s |
+| `5-1,0,11:16,0,17,board` | 60 | 18 | 101,381 | 1,397,930 | 0 s |
+
+All four runs passed the road loop audit. On the outbound replay an
+earlier revision let a queue waiting at the next track block the exit
+from the first one. A different tram on line 4 then waited for 30 s
+even though the passenger had no road wait. On the return trip a
+crossing exit extended past the planner's first 16 m of samples.
+Stopping the search there while a tram passed let a third driver queue
+across the far side.
+
+The first legs of `12-0,0,09:13,0,1` and `12-1,3,14:41,0,1` passed
+with zero holds at both rates. The Friday `1-1,4,07:07,0,1` control
+had a peak hold of 0.4 s at each rate. The six-stop walk-up case
+`7-1,0,11:13,0,5,board` had no road wait and rail waits of 2.40 s
+and 2.38 s at 15 and 60 Hz. Both directions passed
+`node qa/service_acceptance.mjs web/city 5T --transfer`. At H0409
+the transfer from 5T to 4 took 174.53 s and 174.50 s respectively.
+
+A full outbound 60 Hz run on the earlier `4389009` failed the
+visibility check near the bridge approach at (637, 211). The sampled
+street surface fell more than a metre below the road lane. The shorter
+outbound case ends before this point. It cannot certify the full trip.
+
+At `2d81fdf` the rejoin check requires room to start moving. That
+check alone cannot establish that the driver can clear the first track
+when a second parked tram blocks the route farther ahead.
+
+### CPU cost of the crossing changes
+
+Five pairs of fresh Node 20.18.0 processes repeated the Nihti first leg
+with `nice -n 10 node qa/flow_sweep.mjs --case=13-0,0,17:32,0,1 --hz=15`.
+The host and city were identical. Only the two traffic modules changed.
+The baseline ran first in odd pairs and second in even pairs. Values
+are process CPU seconds for the replay loop, including validation and
+tile reads on a shared Apple M1 Max.
+
+| Planner | Pair 1 | Pair 2 | Pair 3 | Pair 4 | Pair 5 | Median |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `0dfd606` | 5.444 | 6.267 | 6.660 | 6.184 | 6.588 | 6.267 |
+| `2d81fdf` | 5.343 | 5.614 | 6.521 | 5.922 | 6.043 | 5.922 |
+
+All ten runs passed in 1,455 frames each without a duty hold. The
+baseline saw 7,436 road observations per run and the revised planner
+saw 7,437. The median fell by 5.5% on this leg. The ranges overlap and
+the host was busy. The result gives no estimate of the cost at a crowded
+junction or of rendering performance.
