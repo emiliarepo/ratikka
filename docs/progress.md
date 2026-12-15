@@ -160,7 +160,7 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 
 On 14 December 2026 the owner designated the current public game **1.0.0**. It covers lines 1–13 and weekend services 1T and 5T. The corresponding ChatGPT Sites deployment is revision 17. Site revision numbers are tracked separately from game versions.
 
-The [changelog](../CHANGELOG.md) starts with this edition. The [pause-menu ride planner](roadmap.md#future-menu-improvements) remains on the backlog.
+The [changelog](../CHANGELOG.md) starts with this edition. The [pause-menu ride planner](roadmap.md#journey-menus-and-remaining-checks) remains on the backlog.
 
 ## 14 December · Priorities after 1.0.0
 
@@ -251,3 +251,10 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - #220 added [High paving and ground shading](ground-materials.md). #221 added [Pause trip planning, five loading prints and three live title cameras](menu.md). The theme follows the device by default and remains independent of the simulated light.
 - The release uses the verified 66e780b central city. Its 2,171 tiles include the first two Messukeskus staircase flights, the island foundations and the revised building surfaces. The complete [network report](network-gate.md) matches 1.1.0 at all 1,462,848 samples, including the same 21 turn failures on 5T, 7, 8 and 9. They remain in Beta. The later ramp, grade and stock foundation changes are in a separate build.
 - The release combines the [21 additional encounters](events.md), Ratapihantie frontage and Opastinsilta with the Arabia sites, Laajasalo Church, the updated model surfaces, whole windows, brighter clear skies and revised foliage. The title history test passed in six viewports. No line 15, new rolling stock or experimental road controller is included.
+
+### RATIKKA 1.2.0
+
+- Merged #222 and published [RATIKKA 1.2.0](https://ratikka.emialis.chatgpt.site) as Site revision 19. The [release notes](../CHANGELOG.md) match the title screen. All 2,528 public files matched the tested package. The desktop and portrait runs downloaded and verified the city and finished the trip, boarding, driving, walking, map and Continue checks. No physical phone was used.
+- The release city uses the 2,171 cells described above. All 30 directions produced the same network report as 1.1.0, including 21 outstanding curves. The broader rebuild, X34, X54 eligibility on 4 and 5, new controller and line 15 remain outside this public edition.
+- Refreshed the [Ratapihantie](anchors.md) moving cameras after the shared capture routine changed. The capture now supplies the seat, pace, duration and simulation rate as data. Both line 2 directions travel 4 m over 0.4 seconds at both rates. Four paired cameras agreed to within 0.14 mean colour levels per channel on the 1.2.0 city. From close range the façade perforations remain pronounced and the window pillar partly hides the street.
+- Replayed 26 cab and street cameras at Sompasaari on both desktop and narrow settings. The narrow run now passes the actual Light quality setting. Rechecked the line 12 High paving views with the same shared routine.

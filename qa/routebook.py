@@ -44,13 +44,16 @@ SHOTS = {
     'koirasaaret': ('11-1', 9320, 50, 25, 16, 0, 2, 47, 18.1),
 }
 
-TAKE = """async ([shot,weather,season,view,quality=2,hz=60,fixed])=>{
+TAKE = """async ([shot,weather,season,view,quality=2,hz=60,fixed,playback={}])=>{
   const [key,distance,lateralAhead,side,height,focus,rise,fov,hour]=shot
   const a=window.ratikka,s=a.stage,g=a.game,r=s.routes[key]
   a.loading=true
-  Object.assign(a.settings,{quality,season,weather,resolution:1,shadows:true,optics:true,reflections:true})
+  const {seat,point,speed=0,seconds=2/15,shadows=true,reflections=true}=playback
+  Object.assign(a.settings,{quality,season,weather,resolution:1,shadows,optics:true,reflections})
   s.resize()
-  await s.prepare({mode:'drive',key,time:hour*3600,s:distance,view:view||'exterior'})
+  await s.prepare({mode:point?'walk':'drive',key,time:hour*3600,s:distance,view:view||'exterior',
+    ...(point?{point}:{}),...(seat==null?{}:{seat})})
+  if(view==='saloon'&&seat!=null)g.seat=seat
   if(!view){
     if(fixed?.eye){
       const dx=fixed.aim.x-fixed.eye.x,dz=fixed.aim.z-fixed.eye.z,d=Math.hypot(dx,dz)
@@ -60,10 +63,15 @@ TAKE = """async ([shot,weather,season,view,quality=2,hz=60,fixed])=>{
     s.lens.fly({...p,y:p.y+height,pitch:Math.atan2(q.y+rise-p.y-height,Math.hypot(p.x-q.x,p.z-q.z)),
       yaw:Math.atan2(p.x-q.x,p.z-q.z),fov})
   }
-  for(let i=0;i<2*hz/15;i++)s.frame(1/hz,{})
+  const frames=Math.round(seconds*hz)
+  if(!Number.isFinite(frames)||frames<1||hz<=0)throw Error('Invalid capture interval')
+  for(let i=1;i<=frames;i++){
+    if(speed)g.train.s=distance+speed*i/hz
+    s.frame(1/hz,{})
+  }
   if(s.gl.getError()||s.city.failed.size||g.key!==key)throw Error('Failed scene on '+key)
   const {x,y,z}=s.camera.position
-  return {x,y,z,key,distance,number:g.number,
+  return {x,y,z,key,distance,number:g.number,calls:s.display.info.render.calls,
      pixels:document.querySelector('#world').toDataURL('image/png').split(',')[1]}
 }"""
 
