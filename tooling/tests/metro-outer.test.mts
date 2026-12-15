@@ -5,6 +5,12 @@ import {test} from 'node:test'
 import {readMetro} from '../web/metro/data.js'
 import {signs} from '../web/metro/stations/finishes.js'
 
+import {Raycaster,Vector3,Mesh} from 'three'
+import {createStations} from '../web/metro/stations/index.js'
+import {stationFrame} from '../web/metro/stations/frame.js'
+import {alignment} from '../web/metro/bore/alignment.js'
+import {createM300,M300_DOORS,M300_DOOR_WIDTH} from '../web/metro/m300/index.js'
+
 const path=process.env.METRO_FILE??'web/city/metro.rc'
 const packed={skip:!existsSync(path)}
 const pack=()=>readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()))
@@ -19,9 +25,68 @@ test('each hall displays the loaded line in order and both endpoints',packed,t=>
     for(const station of line){
       labels.length=0
       signs(station,line).map.dispose()
-      assert.deepEqual(labels.slice(labels.indexOf('Metro')+1),line.map(s=>s.fi))
+      assert.deepEqual(labels.slice(labels.indexOf('Metro')+1,-2),line.map(s=>s.fi))
       assert.ok(labels.includes('Itään  ·  '+line.at(-1)!.fi))
       assert.ok(labels.includes('Länteen  ·  '+line[0].fi))
     }
   }
+})
+
+test('both M300 door edges and centre open onto clear platform with reachable landings',packed,t=>{
+  const context={fillText(){},fillRect(){},beginPath(){},arc(){},fill(){},ellipse(){},drawImage(){},putImageData(){},
+    createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)})}
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
+  const {stations,directions}=pack()
+  const train=createM300()
+  for(const quality of ['light','high'] as const){
+    const halls=createStations(stations,quality)
+    halls.group.updateMatrixWorld()
+    let meshes=0,released=0
+    halls.group.traverse(o=>{
+      if(o instanceof Mesh){
+        meshes++
+        o.geometry.addEventListener('dispose',()=>released++)
+      }
+    })
+    for(const direction of directions){
+      const track=alignment(direction,stations)
+      const route={pose(s:number){
+        const p=track.pose(s),a=track.pose(s-1),b=track.pose(s+1),len=Math.hypot(b.x-a.x,b.z-a.z)
+        return {...p,tx:(b.x-a.x)/len,tz:(b.z-a.z)/len}
+      }}
+      for(const stop of direction.stops){
+        const station=stations.find(s=>s.id===stop.station)!
+        const room=halls.group.getObjectByName(station.fi)!
+        const frame=stationFrame(station)
+        const obstacles=halls.obstacles.filter(o=>o.stationId===station.id)
+        function walkable(x:number,z:number){
+          for(const o of obstacles)assert.ok(Math.hypot(x-o.x,z-o.z)>o.radius+.4,station.fi)
+        }
+        for(const {landing:[x,,z]} of station.entrances)walkable(x,z)
+        train.update(route,stop.s,1,stop.side)
+        for(const i of M300_DOORS.keys()){
+          const {x,y,z,tx,tz}=train.door(i,stop.side)
+          halls.update({x,y,z})
+          assert.ok(room.visible)
+          for(const dx of [-M300_DOOR_WIDTH/2,0,M300_DOOR_WIDTH/2]){
+            const a=new Vector3(x+dx*tx,y+.1,z+dx*tz)
+            const inward=new Vector3(tz,0,-tx)
+            const p=a.clone().addScaledVector(inward,1.8)
+            const [u,,v]=frame.local([p.x,p.y,p.z])
+            assert.ok(u>1&&u<frame.length-1&&frame.half(u)-Math.abs(v)>1.4)
+            walkable(p.x,p.z)
+            for(const h of [.1,1.1,2.1]){
+              a.y=station.platform[0][1]+h
+              assert.equal(new Raycaster(a,inward,0,2.4).intersectObject(room).length,0,station.fi+' door '+i)
+            }
+          }
+        }
+      }
+    }
+    halls.dispose()
+    assert.equal(released,meshes)
+    assert.equal(halls.group.children.length,0)
+  }
+  train.dispose()
 })

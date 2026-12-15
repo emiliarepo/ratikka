@@ -5,6 +5,8 @@ import {finishes,signs} from './finishes.js'
 export type {Station,Obstacle} from './frame.js'
 
 const halls:Record<string,{vault:number;tile:number;lining:number;seat:number;ceiling:number}>={
+  '1000101':{vault:0xbdb9af,tile:0xf2e5d3,lining:0xe6e5df,seat:0x37678c,ceiling:0xbeb9ad},
+  '1000105':{vault:0x96939a,tile:0xd9d8d2,lining:0x8881a9,seat:0xd09451,ceiling:0xd5cdbf},
   '1000102':{vault:0xe6d9cd,tile:0xe9e1d6,lining:0xae8057,seat:0xd9a373,ceiling:0xbcb7ae},
   '1000103':{vault:0xc2b7ad,tile:0xddd8cd,lining:0xaaa090,seat:0xc64b34,ceiling:0x908a82},
   '1000104':{vault:0x435f83,tile:0xe2e1dc,lining:0x556774,seat:0x426582,ceiling:0xb5b6b5}
@@ -19,6 +21,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
   const {world,half,length,local,centre}=stationFrame(station)
   const hall=halls[station.id]
   const grid=station.id==='1000103',blue=station.id==='1000104'
+  const harbour=station.id==='1000101',narrow=station.id==='1000105'
   const high=quality==='high'
   const {map:atlas,rows}=signs(station,line)
   const solid=new Batch(world),rock=new Batch(world,maps.stone),tiles=new Batch(world,maps.floor)
@@ -26,6 +29,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
   const box=solid.box.bind(solid)
   const period=length/Math.round(length/4)
   const landings=station.entrances.map(e=>local(e.landing))
+  const shared=landings.length===2&&Math.hypot(landings[0][0]-landings[1][0],landings[0][2]-landings[1][2])<2
   function sign(a:Point,b:Point,h:number,row:number){
     letters.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,undefined,1,.97/rows,(row+.015)/rows)
   }
@@ -42,7 +46,10 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
 
   for(const s of sides){
     const edge=(x:number,y:number,inset:number):Point=>[x,y,s*(half(x)-inset)]
-    const arc=(x:number,t:number):Point=>edge(x,4.18+3.1*Math.sin(t),1.25-5.95*Math.cos(t))
+    // A single barrel spans the narrow island. Its spring line meets both bore portals.
+    const arc=(x:number,t:number):Point=>narrow
+      ?[x,4.18+1.66*Math.sin(t/2),s*(half(x)+4.7)*Math.cos(t/2)]
+      :edge(x,4.18+3.1*Math.sin(t),1.25-5.95*Math.cos(t))
     const segments=high?24:14
     for(let i=0;i<segments;i++){
       const t=i*Math.PI/segments,next=(i+1)*Math.PI/segments
@@ -65,12 +72,12 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     wall(-4.63,-.52,.11,0xc59339)
     wall(0,-1.5,1.5,0x777579)
     wall(-.003,-.2,.19,0xb7b4ab)
-    wall(7.18,3.61,.62,black)
+    if(!narrow)wall(7.18,3.61,.62,black)
     rock.quad(edge(0,3.03,-4.68),edge(length,3.03,-4.68),edge(length,4.18,-4.68),edge(0,4.18,-4.68),hall.vault,[.66,.66,.68,.68],length/5,.22,-.22)
     for(let i=0;i<Math.round(length/period);i++){
       const x=i*period,end=x+period,m=x+period/2
       const p=(u:number,y:number,z:number)=>edge(u,y,z)
-      const color=blue?0x394252:0x72685b
+      const color=narrow?0x605775:harbour?0x46647d:blue?0x394252:0x72685b
       solid.quad(p(x+.06,.52,-4.65),p(end-.06,.52,-4.65),p(end-.06,1.94,-4.65),p(x+.06,1.94,-4.65),color,[.49,.49,.95,.95])
       if(i%5===0||i%5===2){
         const row=i%5===0?5:6
@@ -78,30 +85,41 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
           p(m-s*(period/2-.13),1.9,-4.61),p(m+s*(period/2-.13),1.9,-4.61),0xffffff,[.46,.46,.88,.88],1,.98/rows,(row+.01)/rows)
       }
       if(i%2===0)sign(p(m+s*1.86,2.39,-4.59),p(m-s*1.86,2.39,-4.59),.58,0)
-      for(const inset of [1.5,5.75]){
+      if(narrow){
+        const z=s*(half(m)-1.04)
+        box(m,3.54,z,period-.015,.57,1.98,hall.lining)
+        box(m,3.5,z,period,.05,2.04,steel)
+        for(const k of sides){
+          box(m,4.1,z+k*.84,.046,1.7,.046,black)
+          const dz=z+k*.48
+          lamp([x+.06,3.49,dz-.32],[end-.06,3.49,dz-.32],[end-.06,3.49,dz+.32],[x+.06,3.49,dz+.32])
+        }
+      }
+      for(const inset of narrow?[]:[1.5,5.75]){
         const z=s*(half(m)-inset)
         box(m,3.65,z,period+.01,.16,.48,steel)
         lamp(p(x+.09,3.636,inset-.19),p(end-.09,3.636,inset-.19),p(end-.09,3.636,inset+.19),p(x+.09,3.636,inset+.19))
         box(m,3.8,z,.055,inset<2?3.49:2.51,.055,black)
       }
       if(i%4===2&&m>15&&m<length-15){
-        const z=s*(half(m)-3.5)
+        const z=s*(half(m)-(narrow?2.45:3.5))
         box(m,2.75,z,.15,.57,3.15,black)
         for(const k of sides){
           sign([m-k*.08,2.79,z-1.51*k],[m-k*.08,2.79,z+1.51*k],.48,s>0?3:4)
-          box(m,3.32,z+k*1.25,.04,.55,.04,steel)
+          box(m,3.32,z+k*1.25,.04,narrow?2.54:.55,.04,steel)
         }
       }
       if(i%4===0&&m>18&&m<length-18){
-        const z=s*(half(m)-3.5)
+        const z=s*(half(m)-(narrow?2.45:3.5))
         box(m,2.77,z,.14,.53,3.15,black)
-        for(const d of sides)box(m,3.3,z+d*1.25,.04,.55,.04,steel)
+        for(const d of sides)box(m,3.3,z+d*1.25,.04,narrow?2.54:.55,.04,steel)
         for(const k of sides){
           const exit=landings.findIndex(([u])=>k*(u-m)>0)
           if(exit<0)continue
-          sign([m-k*.08,2.8,z-1.51*k],[m-k*.08,2.8,z+1.51*k],.47,exit+1)
+          sign([m-k*.08,2.8,z-1.51*k],[m-k*.08,2.8,z+1.51*k],.47,shared?7:exit+1)
         }
       }
+      if(narrow)continue
       const span=grid?12:high?4:2
       for(let j=0;j<span;j++){
         const a=x+j*period/span,b=a+period/span-(grid?.058:.022)
@@ -121,6 +139,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
 
     // Distance from the platform edge, then the light received from each fluorescent row.
     const bands=[[0,.52],[.42,.72],[.67,.81],[.98,.93],[1.32,1],[1.53,1.32],[1.78,1],[2.5,.83],[4,.59],[5.75,1.02],[7.2,.63],[8.45,.4],[9.6,.59]]
+    if(narrow)bands.splice(9)
     const count=Math.round(length/period)*2
     for(let i=0;i<count;i++){
       const x=length*i/count,end=length*(i+1)/count
@@ -155,9 +174,33 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     }
   }
   const bays=Math.round(length/6)
-  for(let i=0;i<bays;i++){
+  if(narrow){
+    // Longitudinal acoustic battens follow the curved soffit.
+    const count=high?100:64
+    for(let i=-count;i<count;i++){
+      const rib=(x:number,j:number):Point=>{
+        const t=j*Math.PI/(2*count)
+        return [x,4.17+1.66*Math.cos(t),(half(x)+4.69)*Math.sin(t)]
+      }
+      solid.quad(rib(0,i),rib(length,i),rib(length,i+.76),rib(0,i+.76),hall.ceiling)
+    }
+  }
+  for(let i=0;!narrow&&i<bays;i++){
     const a=length*i/bays,b=length*(i+1)/bays,m=(a+b)/2
     const u=half(a)-7,v=half(b)-7
+    if(harbour){
+      const vault=(x:number,t:number):Point=>[x,4.15+1.25*Math.sin(t*Math.PI)*(1+.12*Math.cos(x*1.3)),(half(x)-7)*(2*t-1)]
+      for(let j=0;j<12;j++){
+        const l=j/12,r=(j+1)/12
+        const glow=.87+.24*Math.cos(3*j+i)
+        rock.quad(vault(a,l),vault(b,l),vault(b,r),vault(a,r),hall.vault,[glow,1.2,1.2,glow],1,.24,.24*j)
+        for(const x of [0,length])if(a===x||b===x){
+          const p=vault(x,l),q=vault(x,r)
+          solid.quad(p,q,[x,4.15,q[2]],[x,4.15,p[2]],hall.lining)
+        }
+      }
+      continue
+    }
     solid.quad([a,4.15,-u],[b,4.15,-v],[b,4.15,v],[a,4.15,u],hall.ceiling,[.56,.75,.75,.56])
     box(m,3.86,0,.22,.29,u+v,grid?black:steel)
     for(let z=0;z<Math.min(u,v)-.6;z+=3.8){
@@ -185,7 +228,60 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     }
   }
 
-  for(const s of sides){
+  if(narrow){
+    for(let x=16;x<length-9;x+=12){
+      if(landings.some(([u])=>Math.abs(u-x)<12))continue
+      const s=x%24===4?1:-1
+      bench(x,0,s)
+      for(const k of sides){
+        box(x+k*1.63,0,-s*.34,.09,2.74,.09,steel)
+        block(x+k*1.63,-s*.34,.29)
+      }
+      box(x,1.04,-s*.34,3.25,1.69,.13,steel)
+      for(const k of sides){
+        const z=-s*.34+k*.07
+        sign([x-k*1.59,2.19,z],[x+k*1.59,2.19,z],.49,0)
+        sign([x-k*1.59,1.1,z],[x+k*1.59,1.1,z],1.04,5)
+      }
+    }
+  }
+  if(harbour){
+    // Banded ceramic piers with splayed capitals and pendant downlights.
+    const navy=0x173b6d
+    function drum(x:number,z:number,y:number,h:number,r:number,top:number,color:number){
+      const n=high?32:16
+      const rim=(i:number,height:number,radius:number):Point=>[x+radius*Math.cos(i*2*Math.PI/n),height,z+radius*Math.sin(i*2*Math.PI/n)]
+      for(let i=0;i<n;i++){
+        const a=rim(i,y+h,top),b=rim(i+1,y+h,top)
+        const light=.78+.21*Math.cos(4*i*Math.PI/n)
+        solid.quad(rim(i,y,r),rim(i+1,y,r),b,a,color,[light*.8,light*.8,light,light])
+        if(top===r)solid.quad(a,b,[x,y+h,z],[x,y+h,z],color)
+      }
+    }
+    for(let x=12;x<length-8;x+=12){
+      for(const z of [-3,3]){
+        box(x,3.18,z,.04,2.38,.04,black)
+        drum(x,z,2.91,.32,.16,.16,black)
+        lamp([x-.12,2.9,z-.12],[x+.12,2.9,z-.12],[x+.12,2.9,z+.12],[x-.12,2.9,z+.12])
+      }
+      if(landings.some(([u])=>Math.abs(x-u)<13))continue
+      if(x===72){
+        block(x,0,1.52)
+        for(const [y,h,r] of [[0,.4,1.48],[.4,.42,1.02],[.82,1.32,.26]]){
+          drum(x,0,y,h,r,r,hall.lining)
+          drum(x,0,y+.07,.11,r+.01,r+.01,navy)
+        }
+        continue
+      }
+      block(x,0,1.04)
+      for(let j=0;j<12;j++)drum(x,0,j*.21,.206,.98,.98,j%5===0?navy:hall.lining)
+      drum(x,0,2.52,.32,1,1,red)
+      drum(x,0,2.84,.85,1,1.59,hall.vault)
+      drum(x,0,3.69,1.91,1.59,4.28,hall.vault)
+      for(const k of sides)bench(x,k*1.53,k)
+    }
+  }
+  if(!harbour&&!narrow)for(const s of sides){
     for(let x=14;x<length-9;x+=12){
       const z=s*(half(x)-8.45)
       if(landings.some(([u,,v])=>Math.abs(u-x)<13&&Math.abs(v-z)<6))continue
@@ -246,44 +342,57 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
 
   // The two street doors can share a single escalator bank.
   for(const [index,[u,,v]] of landings.entries()){
-    if(index&&Math.hypot(u-landings[0][0],v-landings[0][2])<2)continue
-    const both=landings.length>1&&Math.hypot(u-landings[1][0],v-landings[1][2])<2&&index===0
+    if(index&&shared)continue
     const s=u<length/2?-1:1
     const front=u+(blue?1.35:2)*s,run=Math.min(6,s<0?front:length-front)-.12
-    const z=Math.max(5.75-half(u),Math.min(half(u)-5.75,v))
+    const z=narrow?0:Math.max(5.75-half(u),Math.min(half(u)-5.75,v))
+    // Centre a compact pair of escalators between two continuous boarding aisles.
+    const scale=narrow?.64:1
+    function stairBox(x:number,y:number,d:number,w:number,h:number,depth:number,color:number){
+      box(x,y,z+(d-z)*scale,w,h,depth*scale,color)
+    }
     const x=front+s*run/2
     const steps=Math.ceil(run/.72)
-    for(let i=0;i<steps;i++)for(let j=-3;j<=3;j++)block(front+s*run*(i+.5)/steps,z+j*.69,.58)
-    box(front+s*run,0,z,.14,3.8,4.68,black)
+    for(let i=0;i<steps;i++)for(let j=-3;j<=3;j++)block(front+s*run*(i+.5)/steps,z+j*.69*scale,.58)
+    stairBox(front+s*run,0,z,.14,3.8,4.68,black)
     for(const k of sides){
-      box(x,.001,z+k*2.15,run,3.8,.46,hall.lining)
-      box(x,0,z+k*2.15,run+.02,.25,.5,steel)
-      box(x,2.55,z+k*2.15,run+.02,.32,.5,red)
-      box(x,0,z+k*.9,run,.055,1.65,black)
+      stairBox(x,.001,z+k*2.15,run,3.8,.46,hall.lining)
+      stairBox(x,0,z+k*2.15,run+.02,.25,.5,steel)
+      stairBox(x,2.55,z+k*2.15,run+.02,.32,.5,red)
+      stairBox(x,0,z+k*.9,run,.055,1.65,black)
       const n=Math.floor(run/.3)
       for(let j=0;j<n;j++){
         const d=(j+.5)*run/n
-        box(front+s*d,0,z+k*.9,run/n,.16*(j+1),1.53,steel)
-        box(front+s*d,.16*(j+1),z+k*.9,.048,.014,1.54,0xcac39c)
+        stairBox(front+s*d,0,z+k*.9,run/n,.16*(j+1),1.53,steel)
+        stairBox(front+s*d,.16*(j+1),z+k*.9,.048,.014,1.54,0xcac39c)
       }
     }
-    for(const dz of [-1.78,0,1.78]){
+    for(const dz of [-1.78*scale,0,1.78*scale]){
       const end=front+s*run,rise=.16*Math.floor(run/.3)
       for(const k of sides){
-        const a=z+dz+k*.095
+        const a=z+dz+k*.095*scale
         solid.quad([front,0,a],[end,0,a],[end,rise+.9,a],[front,.9,a],steel,[.49,.42,.94,1])
         solid.quad([front,.83,a],[end,rise+.83,a],[end,rise+.94,a],[front,.94,a],black)
       }
-      solid.quad([front,.94,z+dz-.1],[end,rise+.94,z+dz-.1],[end,rise+.94,z+dz+.1],[front,.94,z+dz+.1],black)
-      box(front,0,z+dz,.1,.94,.2,steel)
+      solid.quad([front,.94,z+dz-.1*scale],[end,rise+.94,z+dz-.1*scale],[end,rise+.94,z+dz+.1*scale],[front,.94,z+dz+.1*scale],black)
+      box(front,0,z+dz,.1,.94,.2*scale,steel)
     }
-    box(x,3.06,z,run,1.09,4.77,black)
-    box(front,2.74,z,.22,.85,4.8,black)
+    stairBox(x,3.06,z,run,narrow?2.84:harbour?2.53:1.09,4.77,black)
+    if(narrow){
+      stairBox(front,3.55,z,.15,2.33,4.76,hall.lining)
+      for(let j=-9;j<=9;j++)stairBox(front,3.55,z+j*.24,.18,2.33,.034,steel)
+    }
+    if(harbour){
+      for(let j=0;j<10;j++){
+        stairBox(front,3.55+j*.2,z,.17,.19,4.76,j%4===0?0x173b6d:hall.lining)
+      }
+    }
+    stairBox(front,2.74,z,.22,.85,4.8,black)
     const face=front-s*.12
-    if(both){
+    if(shared){
       for(const k of sides)sign([face,2.91,z+s*k*1.16-s*1.12],[face,2.91,z+s*k*1.16+s*1.12],.49,k<0?1:2)
-    }else sign([face,2.8,z-s*2.3],[face,2.8,z+s*2.3],.72,index+1)
-    lamp([front,2.73,z-1.9],[front+s*.25,2.73,z-1.9],[front+s*.25,2.73,z+1.9],[front,2.73,z+1.9])
+    }else sign([face,2.8,z-s*2.3*scale],[face,2.8,z+s*2.3*scale],.72,index+1)
+    lamp([front,2.73,z-1.9*scale],[front+s*.25,2.73,z-1.9*scale],[front+s*.25,2.73,z+1.9*scale],[front,2.73,z+1.9*scale])
   }
 
   const dispose=[solid,rock,tiles,letters,dots].map(b=>b.finish(group))

@@ -61,7 +61,8 @@ export function signs(station:Station,line:readonly Station[]){
   const rows=[
     [station.fi,station.sv],
     ...station.entrances.map(e=>['↑   '+e.label+'    Ulos','Utgång']),
-    ['Itään  ·  '+east.fi,east.sv],['Länteen  ·  '+west.fi,west.sv],['',''],['','']
+    ['Itään  ·  '+east.fi,east.sv],['Länteen  ·  '+west.fi,west.sv],['',''],['',''],
+    ['↑   '+station.entrances.map(e=>e.label).join(' · ')+'    Ulos','Utgång']
   ]
   const map=paint(1024,rows.length*160,c=>{
     rows.forEach(([fi,sv],i)=>{
@@ -107,7 +108,7 @@ export function signs(station:Station,line:readonly Station[]){
         for(let j=0;j<36;j++)c.fillRect((j*193)%1024,y+119+(j*13)%37,47,2)
         return
       }
-      c.fillStyle=i===0?'#d43821':i<3?'#124b41':'#18232b'
+      c.fillStyle=i===0?'#d43821':i<3||i===7?'#124b41':'#18232b'
       c.fillRect(0,y,1024,160)
       c.textBaseline='middle'
       c.fillStyle='#f8f7ed'
