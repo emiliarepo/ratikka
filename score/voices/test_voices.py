@@ -24,7 +24,8 @@ class VoiceTests(unittest.TestCase):
             names.add(name)
             self.assertTrue(render.source(name).startswith("https://huggingface.co/"))
         for row in render.lines():
-            self.assertIn(f"s3/voice_styles/{row['voice']}.json", names)
+            for suffix in ("onnx", "onnx.json", "MODEL_CARD"):
+                self.assertIn(f"{row['voice']}.{suffix}", names)
         self.assertTrue(render.source("fi_FI-harri-medium.MODEL_CARD").endswith("/fi/fi_FI/harri/medium/MODEL_CARD"))
 
     @unittest.skipUnless((render.ROOT / "inventory.json").exists(), "render the local audition first")
@@ -48,8 +49,7 @@ class VoiceTests(unittest.TestCase):
                 self.assertTrue(1 <= len(data) / rate <= 3)
                 self.assertTrue(0.03 < np.std(data) < 0.1)
                 self.assertLess(np.max(np.abs(data)), 1)
-        for name in ["F2", "M3", "fi_FI-harri-medium", "en_US-kristin-medium", "en_US-ljspeech-medium"]:
-            self.assertGreater(sf.info(render.ROOT / "comparison" / f"{name}.wav").duration, 0.5)
+        self.assertGreater(sf.info(render.ROOT / "audition.wav").duration, 17)
 
 
 if __name__ == "__main__":

@@ -21,7 +21,7 @@ export const releases:readonly [Release,...Release[]]=[
       'Ride two more stops east. The M300 leaves the tunnel after Sörnäinen and climbs into daylight on the way to Kalasatama.',
       'Step off on the right at Kalasatama. Choose Change platforms or press T for the train back. The two street exits lead to opposite sides of the station.',
       'Find the five red M entrances around Kurvi. Watch for the Arena theatre in Hakaniemi and the Kansa tower on Hämeentie.',
-      'Hear Sörnäinen and Kalasatama announced in Finnish and Swedish. The voices are AI-generated.',
+      'Hear Sörnäinen and Kalasatama announced in Finnish and Swedish.',
       'On High, passing tunnel lights play across the seats and windows. Stepping off at a train door now leaves you facing the train.'
     ]
   },
@@ -31,7 +31,7 @@ export const releases:readonly [Release,...Release[]]=[
     notes:[
       'Take the Helsinki Metro from Ruoholahti to Hakaniemi. Pick a window seat on an orange M300 or take the controls and drive through five stations.',
       'Choose an M on the city map. Ten entrances connect the street to the platforms. Check a departure board, listen for a busker or watch passengers step out before you board.',
-      'Hear the next station in Finnish and Swedish. The announcements use AI-generated voices. Adjust speech and captions in Sound settings.',
+      'Hear the next station in Finnish and Swedish. Adjust speech and captions in Sound settings.',
       'Lines 5, 5T, 7 and 8 have graduated from Beta. Line 9 still has traffic delays on some trips.',
       'Look for more hillside windows, steadier façades in Nihti and Pasila, and solid walls at Olympia Terminal. The game now releases street signs as you travel to keep long journeys running.'
     ]
@@ -42,7 +42,7 @@ export const releases:readonly [Release,...Release[]]=[
     notes:[
       'Take line 15 from Itäkeskus to Keilaniemi. Ride through the rock at Patterimäki, change ends at the coast or get off and explore the Aalto campus.',
       'Drive the shorter green and yellow Artic X34 on city streets. Look for the longer X54 on lines 4 and 5 as well as 12 and 15.',
-      'Hear the next stop in Finnish and Swedish. Nearby performers speak Finnish, English or Swedish with English captions. The voices are AI-generated. Change speech and captions in Sound settings.',
+      'Hear the next stop in Finnish and Swedish. Nearby performers speak Finnish, English or Swedish with English captions. Change speech and captions in Sound settings.',
       'Visit the same stop twice and you may catch a different performance. Explore 25 more street scenes across Helsinki and Espoo.',
       'Turn and stop more smoothly on foot. The city map now shows where you can walk, including the edges of the new districts.',
       'Line 11 and 13 trams take turns at Maistraatintori. Look for the new destination before staying aboard.',

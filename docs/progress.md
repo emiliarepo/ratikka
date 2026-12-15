@@ -358,3 +358,8 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - The local eight-station candidate adds the [eastern crossing](metro-kulosaari.md), a [lined underpass](kulosaari-rail.md) and a [covered island platform](kulosaari-station.md). The [survey east of Kulosaari](metro-herttoniemi.md) found three building floors across the tracks. The eastern terminus stays at Kulosaari until the approaches can be verified.
 - The [service replay](metro-service.md) passed 308 passenger trips and 340 driving cases. The three original downtown departure times stayed fixed on all 3,838 trips. At Kalasatama, T waits on the current side and R transfers to the other platform.
 - The [map replay](metro-map.md) and street transfers passed all 18 entrances. The 268 view pairs, 730 western portal pairs and 830 underpass pairs matched at 15 and 60 Hz. The new AI-generated Kulosaari / Brändö call leaves all 200 earlier recordings intact.
+
+### Replacement voices and trailer mixes, local
+
+- Changed 17 encounter lines and all 184 existing announcements to Piper. The western extension adds two bilingual calls. The decoder and packaging checks accepted 383 platform codes and 203 recordings. The older speech pack remains separate. See [voice sources](voices.md) and the [announcement checks](announcements.md).
+- Removed the former introductory notice and the three corresponding sentences in past player changelogs. Rebuilt [West to Espoo](../cinema/espoo/README.md) and [Into daylight](../cinema/metro/README.md) with the replacement calls. Both local resolutions of each cut passed the full decode, frame and audio checks. Native-speaker review remains open. No film files are in the repository.

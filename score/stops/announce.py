@@ -11,14 +11,14 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "voices"))
-from render import ROOT, S3, digest
+from render import ROOT, PIPER, digest, piper, verify
 
 OUT = ROOT.parent / "stops"
-NOTICE = "Announcements are AI-generated. Kuulutukset on tuotettu tekoälyllä. Utropen är AI-genererade."
+NOTICE = "RATIKKA · Helsinki · © HSL 2026-12-12 CC BY 4.0"
 READINGS = HERE / "readings.json"
 SOURCES = HERE.parent / "voices/sources.sha256"
-RATE = 44100
-VOICE = "F2"
+RATE = 22050
+VOICE = {"fi": "fi_FI-harri-medium", "sv": "sv_SE-nst-medium"}
 
 
 def coverage(paths, feed, metro=None):
@@ -69,33 +69,25 @@ def prompts(pairs, tram_ids):
         yield dict(id=key, codes=sorted(codes), fi=fi, sv=sv, prompts=[spoken(fi), spoken(sv)])
 
 
-def take(tts, style, text, lang, seed):
+def take(text, lang):
     import numpy as np
-    np.random.seed(seed)
-    audio, _ = tts.synthesize(text, style, total_steps=10, speed=1.0, lang=lang)
-    x = audio.flatten()
-    active = np.flatnonzero(abs(x) > abs(x).max() * .004)
-    x = x[max(0, active[0] - 2646):active[-1] + 4410]
-    return x * min(.76 / abs(x).max(), .085 / np.sqrt(np.mean(x ** 2)))
+    audio, rate = piper(VOICE[lang], text, speed=1.03, announcement=True)
+    if rate != RATE:
+        raise ValueError(f"Unexpected {lang} sample rate {rate}")
+    return audio * min(.76 / abs(audio).max(), .085 / np.sqrt(np.mean(audio ** 2)))
 
 
 def build(items):
     import numpy as np
-    from supertonic import TTS
-    for line in SOURCES.read_text().splitlines():
-        sha, name = line.split()
-        if name.startswith("s3/") and digest(ROOT / name) != sha:
-            raise ValueError(name)
+    verify()
     (OUT / "clips").mkdir(parents=True, exist_ok=True)
-    tts = TTS(model_dir=ROOT / "s3", auto_download=False, intra_op_num_threads=2, inter_op_num_threads=1)
-    style = tts.get_voice_style(VOICE)
     for row in items:
         key = row["id"]
-        row.update(seed=int(key[1:]), path=f"clips/{key}.mp3")
+        row.update(path=f"clips/{key}.mp3")
         path = OUT / row["path"]
-        fi, sv = [take(tts, style, prompt, lang, row["seed"])
+        fi, sv = [take(prompt, lang)
                   for prompt, lang in zip(row["prompts"], ("fi", "sv"))]
-        audio = np.concatenate([fi, np.zeros(8820), sv])
+        audio = np.concatenate([fi, np.zeros(round(RATE * .2)), sv])
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "f32le", "-ar", str(RATE),
                         "-ac", "1", "-i", "-", "-threads", "1", "-ar", "24000", "-c:a", "libmp3lame",
                         "-b:a", "56k", "-metadata", f"comment={NOTICE}", path],
@@ -106,6 +98,8 @@ def build(items):
 
 def missing(clips):
     previous = json.loads((OUT / "manifest.json").read_text())
+    if previous.get("model") != PIPER or previous.get("voice") != VOICE or previous.get("sources") != digest(SOURCES):
+        raise ValueError("Rebuild all calls after changing the voice inventory")
     locked = json.loads((HERE.parent / "speech.json").read_text())["output"]
     takes = {r["id"]: r for r in previous["clips"]}
     for row in clips:
@@ -133,8 +127,8 @@ if __name__ == "__main__":
     if len({r["id"] for r in clips}) != len(clips):
         raise ValueError("ambiguous platform code")
     build(list(missing(clips)) if args.reuse else clips)
-    manifest = dict(version=1, notice=NOTICE, clips=clips, model=S3, voice=VOICE,
-                    credit="© HSL 2026-12-12 GTFS CC BY 4.0, adapted for speech. Supertone Supertonic 3 OpenRAIL-M.",
+    manifest = dict(version=1, notice=NOTICE, clips=clips, model=PIPER, voice=VOICE,
+                    credit="© HSL 2026-12-12 GTFS CC BY 4.0, adapted for speech. Piper Harri and NST.",
                     gtfs=digest(args.feed), paths=[digest(p) for p in args.paths],
                     sources=digest(SOURCES), readings=digest(READINGS), script=digest(Path(__file__)))
     if args.metro:
