@@ -1,4 +1,4 @@
-"""Replay a touch passenger journey while accounting for retained graphics resources."""
+"""Replay a desktop or touch passenger journey while accounting for retained graphics resources."""
 import argparse
 import json
 from pathlib import Path
@@ -49,10 +49,13 @@ COLLECT = """()=>{
 }"""
 
 
-def exercise(browser, url, out, engine, landscape, route, start, end, rate, reload_title=False):
+def exercise(browser, url, out, engine, landscape, route, start, end, rate, reload_title=False, desktop=False):
     out.mkdir(parents=True,exist_ok=True)
     viewport={'width':956,'height':440} if landscape else {'width':440,'height':956}
-    page=browser.new_page(viewport=viewport,device_scale_factor=3,is_mobile=True,has_touch=True)
+    if desktop:
+        page=browser.new_page(viewport={'width':1100,'height':700})
+    else:
+        page=browser.new_page(viewport=viewport,device_scale_factor=3,is_mobile=True,has_touch=True)
     page.set_default_timeout(70000)
     errors=[]
     page.on('crash',lambda _: errors.append('Page crashed'))
@@ -90,7 +93,11 @@ def exercise(browser, url, out, engine, landscape, route, start, end, rate, relo
         if shot:
             page.screenshot(path=out/(label+'.jpg'),quality=85,scale='css')
     def tap(selector):
-        page.locator(selector+':visible').first.tap()
+        button=page.locator(selector+':visible').first
+        if desktop:
+            button.click()
+        else:
+            button.tap()
     try:
         page.goto(url+'/?qa',wait_until='domcontentloaded')
         page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
@@ -159,6 +166,7 @@ def main():
     parser.add_argument('--engine',choices=['chromium','webkit'],default='webkit')
     parser.add_argument('--reload-title',action='store_true',
         help='Reload before boarding and collect Chromium garbage before heap samples')
+    parser.add_argument('--desktop',action='store_true')
     parser.add_argument('--landscape',action='store_true')
     parser.add_argument('--key',default='13-0')
     parser.add_argument('--start',type=int,default=0)
@@ -168,7 +176,7 @@ def main():
     with serve(args.web.resolve()) as url, sync_playwright() as pw:
         browser=getattr(pw,args.engine).launch(**(dict(channel='chromium',args=['--enable-gpu','--use-angle=metal']) if args.engine=='chromium' else {}))
         try:
-            exercise(browser,url,args.out,args.engine,args.landscape,args.key,args.start,args.end,args.rate,args.reload_title)
+            exercise(browser,url,args.out,args.engine,args.landscape,args.key,args.start,args.end,args.rate,args.reload_title,args.desktop)
         finally:
             browser.close()
 

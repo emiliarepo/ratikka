@@ -50,7 +50,14 @@ export function opastinsilta({axis,outline}:DeckAxis,well:Vertex[]){
     for(const h of [.09,1.15])steel.beam(point(s,lo,h),point(s,hi,h),.1,.1,frame)
     glass.quad(point(s,lo,.1),point(s,hi,.1),point(s,hi,1.14),point(s,lo,1.14),0x92b7c1)
   }
-  steel.add(root,paint(),'Opastinsilta steel',true)
-  glass.add(root,paint({transparent:true,opacity:.32,depthWrite:false}),'Opastinsilta glass')
+  const frameMaterial=paint(),glassMaterial=paint({transparent:true,opacity:.32,depthWrite:false})
+  steel.add(root,frameMaterial,'Opastinsilta steel',true)
+  glass.add(root,glassMaterial,'Opastinsilta glass')
+  const release=root.userData.dispose
+  root.userData.dispose=()=>{
+    release()
+    frameMaterial.dispose()
+    glassMaterial.dispose()
+  }
   return root
 }
