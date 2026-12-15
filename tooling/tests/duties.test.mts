@@ -114,7 +114,7 @@ if(existsSync(new URL('paths.rc',dir))){
       assert.equal(g.clock,54262)
       assert.equal(g.number,shortPlatforms(routes[key].line)?109:701)
       assert.equal(g.train.doors,door)
-      assert.equal(g.train.flip,key==='12-0')
+      assert.equal(g.train.flip,routes[key].turn.reverse)
       g.advance(.2)
       const after=pose()
       before.forEach((v,i)=>assert.ok(gap(v,after[i])<.00005,String(gap(v,after[i]))))

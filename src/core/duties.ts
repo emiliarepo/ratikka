@@ -60,14 +60,21 @@ export const line12Turns: Turns={
   '12-1':{to:'12-0',reverse:false}
 }
 
-// Construct driving paths separately from the immutable rails and islands.
-// The incoming path borrows the outgoing path for a complete half-car on
-// either side of the stop, so every seat stays put when the run changes.
-function approach(incoming: Route,outgoing: Route,turn: Turn){
+// Keilaniemi's switch starts 165 m before arrival and rejoins 142 m
+// beyond departure. Never look beyond the neighbouring passenger call.
+const switchRange=200
+function departureJoin(route: Route,x: number,z: number){
+  return route.nearest(x,z,route.first,Math.min(route.first+switchRange,route.stops[1].s))
+}
+
+// Borrow the outgoing path for a half-car either side of the stop, so
+// every seat stays put at handoff without changing the compiled alignment.
+function approach(incoming: Route,outgoing: Route,turn: Turn,pairedStubs: boolean){
   const {reverse,via:crossover}=turn
   const sign=reverse?-1:1
   const exit=outgoing.first
-  const start=incoming.last-90
+  let start=incoming.last-90
+  let turnbackLength=0
   type Position = {x:number,y:number,z:number}
   const knots: (Position & {s:number})[]=[]
   function append(p: Position){
@@ -78,21 +85,25 @@ function approach(incoming: Route,outgoing: Route,turn: Turn){
   if(reverse){
     if(!crossover?.length)throw Error('Missing crossover for '+incoming.key)
     const [x,,z]=crossover[0]
-    const entry=incoming.nearest(x,z,start,incoming.last)
+    const previous=incoming.stops[incoming.stops.length-2].s
+    const entry=incoming.nearest(x,z,Math.max(previous,incoming.last-switchRange),incoming.last)
+    if(entry.s<=previous)throw Error('Crossover before final leg on '+incoming.key)
+    start=Math.max(previous,Math.min(start,entry.s-1))
     for(let d=start;d<entry.s-.25;d++)append(incoming.pose(d))
     for(const [x,y,z] of crossover)append({x,y,z})
     const [ex,,ez]=crossover[crossover.length-1]
-    const link=outgoing.nearest(ex,ez,0,exit+90)
-    if(entry.distance>.02||link.distance>.02)throw Error('Detached crossover to '+outgoing.key)
-    append(outgoing.pose(exit+22))
+    const link=departureJoin(outgoing,ex,ez)
+    if(entry.distance>.02||link.distance>.02||link.s>=outgoing.stops[1].s)throw Error('Detached crossover to '+outgoing.key)
+    turnbackLength=link.s-exit
   }else{
     for(let d=start;d<incoming.last-28;d++)append(incoming.pose(d))
     append(outgoing.pose(exit-24))
   }
   const end=knots[knots.length-1].s
-  const last=end+(reverse?22:24)
+  const last=end+(reverse?turnbackLength:24)
   function point(s: number){
     if(s<start)return incoming.pose(s)
+    // From the switch onward follow the curved departure rail directly.
     if(s>=end)return outgoing.pose(exit+sign*(s-last))
     const i=knots.findIndex(p=>p.s>s)
     const a=knots[i-1],b=knots[i],f=(s-a.s)/(b.s-a.s)
@@ -109,7 +120,10 @@ function approach(incoming: Route,outgoing: Route,turn: Turn){
     speed.push(reverse?Math.min(limit,18):limit)
   }
   const stops=incoming.stops.slice()
-  stops[stops.length-1]={...outgoing.stops[0],s:last,side:sign===outgoing.stops[0].side?1:-1}
+  // A double-ended line has separate published arrival and departure IDs
+  // even when one physical berth serves both. Keep the legacy loop aliases.
+  const call=pairedStubs?stops[stops.length-1]:outgoing.stops[0]
+  stops[stops.length-1]={...call,s:last,side:sign===outgoing.stops[0].side?1:-1}
   const route=new Route(incoming.key,{...incoming,points,length:n*step,last,stops,speed})
   route.bridgeRanges=incoming.bridgeRanges
   const pose=route.pose.bind(route)
@@ -128,7 +142,7 @@ function approach(incoming: Route,outgoing: Route,turn: Turn){
       bearing,tx:Math.sin(bearing),tz:-Math.cos(bearing),grade:mix(q.grade,p.grade,f),
       curvature:mix(q.curvature,p.curvature,f)}
   }
-  return Object.assign(route,{turn})
+  return Object.assign(route,{turn,turnbackLength})
 }
 
 // Solve the chords from the same physical end on both services. Simply
@@ -148,10 +162,11 @@ export function dutyRoutes(routes: Routes,turns: unknown): DutyRoutes {
     if(!turn.reverse)continue
     if(!turn.via?.length)throw Error('Missing crossover for '+key+'. Recompile paths.rc.')
     const raw=routes[turn.to],[x,,z]=turn.via[turn.via.length-1]
-    const join=raw.nearest(x,z,0,raw.first+90)
+    const join=departureJoin(raw,x,z)
     // Allow half a car, stopping tolerance and a metre past the switch.
     const first=Math.min(raw.first,join.s-17-6.5-1)
-    if(first<24)throw Error('No safe turnback berth at '+turn.to)
+    // H0711 has 20 m behind the origin, leaving 3 m past the X54 tail.
+    if(first<20)throw Error('No safe turnback berth at '+turn.to)
     const stops=raw.stops.slice()
     stops[0]={...stops[0],s:first}
     berths[turn.to]=Object.assign(new Route(turn.to,raw),raw,{stops,first})
@@ -161,7 +176,8 @@ export function dutyRoutes(routes: Routes,turns: unknown): DutyRoutes {
     const {to,reverse}=turns[key]
     if(!reverse&&incoming.stops[incoming.stops.length-1].code!==berths[to].stops[0].code)
       throw Error('Missing physical loop from '+key+' to '+to)
-    result[key]=approach(incoming,berths[to],turns[key])
+    const pairedStubs=reverse&&turns[to].reverse&&turns[to].to===key
+    result[key]=approach(incoming,berths[to],turns[key],pairedStubs)
   }
   return result
 }

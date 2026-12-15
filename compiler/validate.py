@@ -36,7 +36,7 @@ def check():
         assert np.min(lengths)>.97 and np.max(lengths)<1.01
         tangent=delta[:,[0,2]]/lengths[:,None]
         assert np.min((tangent[:-1]*tangent[1:]).sum(axis=1))>.96
-        assert np.max(abs(delta[:,1])/lengths)<.051
+        assert np.max(abs(delta[:,1])/lengths)<.051, key
         assert len(route['speed'])==len(points)
         assert route['first']>=17 and route['last']<route['length']-17
         stations = route['stops']

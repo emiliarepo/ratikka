@@ -146,6 +146,9 @@ def platform_geometry(land,ways,tracks):
             if FULL:
                 from .central import platform
                 measured=platform(rail.key,code) or measured
+                if rail.key.startswith('15-'):
+                    from .jokeri_platforms import settings
+                    measured=settings(rail,stop) or measured
             specific = measured or SETTING['platforms'].get(code,{})
             side = stop['side']
             s = stop['s']

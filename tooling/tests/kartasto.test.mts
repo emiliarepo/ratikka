@@ -2,12 +2,24 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {assertAtlas} from '../web/kartta/atlas.js'
+import {assertAtlas,coverage} from '../web/kartta/atlas.js'
 import {networkFrom,checkRoutes} from '../web/kartta/data.js'
 import {catalogue,rideOptions,search,vehicles} from '../web/finder/model.js'
 import {routesFrom} from '../web/core/route.js'
 import {DutyTable,dutyRoutes} from '../web/core/duties.js'
 import {Session} from '../web/core/session.js'
+
+test('installed cells use half-open gameplay bounds at gaps and negative coordinates',()=>{
+  const area=coverage(['-1_-1','0_-1','1_0','1_0'])
+  assert.deepEqual(area.bounds,[-192,-192,384,192])
+  assert.ok(area.contains(-192,-192))
+  assert.ok(area.contains(0,-.01))
+  assert.ok(!area.contains(0,0))
+  assert.ok(area.contains(192,0))
+  assert.ok(!area.contains(384,0))
+  assert.ok(!area.contains(192,192))
+  assert.throws(()=>coverage(['1_2_3']),/Invalid map cell/)
+})
 
 const shape=[[0,0],[20,5]]
 const route={line:'12',headsign:'Nihti',stops:[['H0870','Nihti',20,5]],shape}

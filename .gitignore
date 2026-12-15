@@ -542,6 +542,23 @@ __pycache__/
 /tests/sisus.test.mjs
 /tests/ajot.test.mjs
 /tests/scene-data.test.mjs
+/qa/corridor_review.mjs
+/qa/jokeri_boarding.mjs
+/qa/jokeri_service.mjs
+/qa/jokeri_walk.mjs
+/tests/aalto.test.mjs
+/tests/jokeri-duties.test.mjs
+/tests/jokeri-neighbours.test.mjs
+/tests/jokeri-sites.test.mjs
+/tests/tunnel-walk.test.mjs
+/web/jokeri/barriers.js
+/web/jokeri/passages.js
+/web/landmarks/aalto/index.js
+/web/landmarks/aalto/sites.js
+/web/landmarks/jokeri/index.js
+/web/landmarks/jokeri/sites.js
+/web/landmarks/jokeri-neighbours/index.js
+/web/landmarks/jokeri-neighbours/sites.js
 /tests/start-slots.test.mjs
 /web/core/start_slots.js
 # END generated JavaScript
