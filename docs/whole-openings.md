@@ -49,3 +49,23 @@ For one wall group, add `--tiles=21_0` to both audits. Each output contains `atl
 Headless Chromium WebGL 2 captured summer daylight at 13:00, 800 × 500, Light and High at 15 and 60 simulation steps per second. The cab and seat 1 use line `12-0` at 245 m and `12-1` at 1,400 m. Four wall views, a distant view and a threshold control complete 40 pairs. The office and setback targets are 1.74 and 2.00 km from the nearest packed route. At `26_-16` building `b740059` gained 28 panes on plane 1. At `23_-15` building `b740114` gained 24 there. The second view still shows water at the frontage and a tree crown across the roof. The camera comparison does not measure GPU cost or validate the adjoining ground.
 
 All camera positions matched. Count a pixel when any RGB channel changes by more than 10. The office changed 14,409 pixels on High and 14,471 on Light at both rates. The short upper windows now have masonry around them. The rake changed 9,405 and 9,447 pixels respectively. The threshold control stayed below tolerance except for 542 pixels left of the door on grass and paving at High 60 Hz. The line 12 cab pairs varied by 64 to 371 pixels and passenger pairs by zero to 38. Moving scenery, shadows and streaming can also affect these counts. The distant High pair had different draw counts between builds, so use the atlas comparison for the exact opening counts.
+
+## Street-level follow-up
+
+The owner asked for reliable ground windows on ordinary streets, including off-route buildings. Repeat the commands above against `9335688` with the same 3,632 cells. Also run `UPHILL_CITY=web/city node --test tests/openings.test.mjs`. These results are local.
+
+The reference rectangle misses several parts of the normal fit. A generated door needs a threshold at the floor. A shop needs almost the full pitch and 97% of the storey for its fascia. A plain window needs space below the sill for the cap and shadow. Even a complete reference can sit above a wall cut, behind a bank or on a low screen.
+
+After normal fit fails, preserve the central entrance slot even if blank. Try the short upper sash on other ground bays without a shop sign or shop lighting. Require uninterrupted wall across both jambs from below the sill to the top of the storey. A glass-only fit admitted a low brick screen on plane 1 of `b740842` in `-13_3`. The full course requirement keeps it blank.
+
+Use the [uphill traces](uphill-openings.md) across the entire surround. Reject either peak at or below 50 cm beneath the floor. Require the peaks to agree within 25 cm and leave over 5 cm below the trim. The 50 cm limit rejects apparent drops toward another level. These are conservative visual tolerances. Absent or partial terrain, leaning faces, roof setbacks, fitted buildings, mapped fronts and custom shells receive no new ground panes. Neither the collision mesh nor the skyline changes. A distant transition can still hide a pane. A terrain peak cannot identify a road deck or prove the real use of an interior.
+
+### Packed ground rows
+
+Of 46,525 blank whole ground references, 18,981 occupy the generated entrance column. Another 8,902 lack continuous wall for the smaller surround through the full course. Of the rest, 16,719 pass that geometric check but remain blank under the terrain and building exclusions. The GEOS counters group those exclusions together.
+
+The 1,923 additions all fill whole references. Of these, 1,557 are on rows using the generated shop design and 366 on other rows. Across 850 building IDs and 508 tiles, 106 additions fall in 72 tiles entirely over 1 km from the 32 packed routes. No route information enters the renderer. The near audit counted 2,443,419 active panes, 60,364 blank whole references across all rows, 176 masked slots, zero cut panes and zero clipped balcony recesses. All previously active dimensions and rhythm bytes matched. The separate uphill replay over 37,697 stock shells raised 75,687 existing sills including 6,279 upper panes.
+
+### Matched daylight views
+
+The additional [cameras](../qa/whole_views.py) use the same summer 13:00 lighting and pixel tolerance as above. At both 15 and 60 Hz the classic wall (`-1_0`, `b743991`, plane 173) gained arched panes with visible sills. Light changed 14,941 pixels and High 14,889. The functional wall (`-1_-13`, `b752792`, plane 1) gained rectangular windows beside the existing door, changing 16,572 and 16,446 pixels. The screen and threshold changed zero pixels in all four pairs each. Both directions of line 12 changed 1–12 pixels in cab and 2–6 in seat 1. An exploratory courtyard view faced an intervening wall and showed no improvement.

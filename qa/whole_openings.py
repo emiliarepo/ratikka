@@ -53,7 +53,25 @@ def inspect(tile, previous, report):
     clipped = crosses & (rhythm != 85)
     if previous:
         added = active & (kept == 0)
-        assert not np.any(added & ((j == 0) | (rhythm != 85)))
+        assert not np.any(added & (rhythm != 85))
+        ground = added & (j == 0)
+        count['addedGround'] += int(ground.sum())
+        # Separate reserved thresholds and wall cuts from candidates that
+        # require terrain or building metadata beyond this wall atlas.
+        for k in np.flatnonzero(ground | (whole & ~active & (j == 0))):
+            p = tile['planes'][plane[k]]
+            if i[k] == int(.51 * p['w']):
+                assert not ground[k]
+                count['blankEntry'] += 1
+                continue
+            trim = 3 <= p['style'] <= 6
+            radius = .225 + (.075 if trim else .04)
+            bottom = .195 if trim else .25
+            fits = sh.covers(wall[k], sh.box(i[k]+.5-radius, bottom, i[k]+.5+radius, 1))
+            if ground[k]:
+                assert fits and (width[k], sill[k], head[k]) == (57, 71, 163)
+            else:
+                count['blankGroundOther' if fits else 'blankGroundCut'] += 1
         changed = (kept > 0) & (rhythm != old_rhythm)
         assert not np.any(changed & ((balcony == 0) | (rhythm != 85)))
         # Float32 wall coordinates and GEOS snapping can hide a marginal cut.

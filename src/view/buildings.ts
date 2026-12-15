@@ -1,4 +1,4 @@
-import {uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from '../solid/openings.js'
+import {exposedBase,uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from '../solid/openings.js'
 import {frontRows,occupiedBays,type BayPlane,type FrontRow} from '../solid/fronts.js'
 import {alignSashes,sashFlag} from '../kivitalo/survey.js'
 import * as T from 'three'
@@ -238,6 +238,7 @@ const head=vary+openingShader+`
       if(bay.x==0.)return wall;
       // A raised sill or a wall cut can leave room only for the glass.
       plainPane=bay.w>.25&&bay.w<.4;
+      if(plainPane)shop=false;
       if(bay.y>sill+.005||plainPane)balcony=false;
       halfW=bay.x;sill=bay.y;lintel=bay.z;rhythm=bay.w;
     }
@@ -554,8 +555,12 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       if(!fits(left,right,bottom,lintel)){
         // Keep the grid and try a single smaller sash under a rake or beside a cut.
         const radius=(.225+(trim?.075:.04))*pitch
-        if(ground||fitted||b.landmark||b.sompa||
-           !fits(center-radius,center+radius,y+(.28-(trim?.085:.03))*step,y+(.64+(trim?.1:.045))*step)){
+        // A low screen can fit the glass without enclosing a storey.
+        const low=y+(.28-(trim?.085:.03))*step
+        if(entry||fitted||b.landmark||b.sompa||
+           !fits(center-radius,center+radius,low,y+(ground?1:.64+(trim?.1:.045))*step)||
+           ground&&(!grade||p.finish!==0||Math.abs(p.ny)>=1e-6||
+                    !exposedBase(grade,p,center,radius,y,low))){
           atlas.push(0,0,0,0)
           continue
         }

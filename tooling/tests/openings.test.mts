@@ -250,6 +250,35 @@ test('only exposed generated sills change, with stable entry, fitted frames and 
   kit.plaster.dispose()
 })
 
+test('a raised wall base admits plain street panes only on corroborated terrain, never a partial door',()=>{
+  const kit=buildingKit({})
+  function row(height:number,h?:Int16Array,top=12){
+    const tri=new Int16Array(shell(rect(0,height,11,top)))
+    const mesh=kit.build({x:-96,z:-96,buildings:[{...block,tri}],h},new Set())
+    assert.ok(mesh)
+    const data=openingData(mesh.geometry)
+    assert.ok(data)
+    const bays=[4,16,28,40].map(start=>Array.from(data.slice(start,start+4)))
+    mesh.geometry.dispose()
+    return bays
+  }
+  const flat=new Int16Array(193**2)
+  const blank=[0,0,0,0],pane=[57,71,163,85]
+  const empty=[blank,blank,blank,blank]
+  assert.deepEqual(row(.8,flat),[pane,pane,blank,pane])
+  assert.deepEqual(row(0,flat),row(0))
+  assert.ok(row(0,flat)[2][0])
+  assert.deepEqual(row(.8),empty)
+  assert.deepEqual(row(1.05,flat),empty)
+  assert.deepEqual(row(.8,flat,3.2),empty)
+  assert.deepEqual(row(.8,flat.slice().fill(100)),empty)
+  assert.deepEqual(row(.8,flat.slice().fill(-200)),empty)
+  assert.deepEqual(row(.8,flat.slice().fill(150,97*193,98*193)),empty)
+  kit.fronts={stepped:[{wall:[0,0,11,0],shops:[{x:1.375,width:1.7}],doors:[{x:9.625}]}]}
+  assert.deepEqual(row(.8,flat),empty)
+  kit.plaster.dispose()
+})
+
 const pack=process.env.UPHILL_CITY
 if(pack)test('compare stock opening atlases across the packed city',()=>{
   const kit=buildingKit({})
