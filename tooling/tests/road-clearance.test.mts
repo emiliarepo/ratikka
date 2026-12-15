@@ -670,3 +670,25 @@ test('tram priority leaves the exit of a three-car queue clear in all six orders
     }
   }
 })
+
+test('a turn into an opposing lane waits before crossing the adjacent track',()=>{
+  const adjacent=straight(i=>[i,0,-8])
+  const p:Point[]=[[150,0,-18],[150,0,-4],[149,0,-2],[147,0,0],[40,0,0]]
+  const road:Edge={p,v:5,w:1,next:[[0,[p[4],[40,0,-30],p[0]]]]}
+  const sim=createTraffic({version:1,modes:{car:[road]}},ground,{[key]:route,adjacent},
+    [{id:1,kind:'car',edge:0,s:0,speed:0}])
+  const t={key,s:100,speed:0,doors:1}
+  for(let i=0;i<100;i++){
+    sim.advance(.1,[t])
+    assert.equal(sim.room({key:'adjacent',s:120,speed:0}),Infinity)
+  }
+  assert.equal(sim.inspect(focus,100)[0].blockedBy,key)
+  t.doors=0
+  t.speed=6
+  for(let i=0;i<200;i++){
+    sim.advance(.1,[t])
+    t.s+=Math.min(.6,sim.room(t))
+  }
+  assert.ok(t.s>210)
+  assert.ok(sim.inspect(focus,150)[0].x<140)
+})
