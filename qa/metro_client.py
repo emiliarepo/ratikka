@@ -40,11 +40,12 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
     ready(page)
     page.wait_for_function('!!ratikka.subway')
     stations = page.evaluate('ratikka.subway.data.stations.map(s=>s.fi)')
-    line = ['Ruoholahti','Kamppi','Rautatientori','Helsingin yliopisto','Hakaniemi','Sörnäinen','Kalasatama']
-    assert stations in (line[1:4], line[:5], line), stations
+    line = ['Ruoholahti','Kamppi','Rautatientori','Helsingin yliopisto','Hakaniemi','Sörnäinen','Kalasatama','Kulosaari']
+    assert stations in (line[1:4], line[:5], line[:6], line[:7], line), stations
     links_expected = page.evaluate('ratikka.subway.points')
-    assert len({p['entrance'] for p in links_expected}) == len(links_expected) == {3:6,5:10,7:17}[len(stations)]
-    eastern = stations == line
+    assert len({p['entrance'] for p in links_expected}) == len(links_expected) == {3:6,5:10,6:15,7:17,8:18}[len(stations)]
+    eastern = 'Kalasatama' in stations
+    island = 'Kulosaari' in stations
     if eastern:
         redi = [p for p in links_expected if p['station']=='1000107']
         assert sorted(p['label'] for p in links_expected if p['station']=='1000106') == list('ABCDE')
@@ -145,7 +146,7 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
 
     def deck(direction):
         assert page.evaluate("""d=>{
-          const j=ratikka.metro.journey,s=ratikka.subway.data.stations.at(-1)
+          const j=ratikka.metro.journey,s=ratikka.subway.data.stations.find(s=>s.id==='1000107')
           return j.walking&&j.station.id===s.id&&j.direction===d&&j.station.platform===s.platforms[d]
             &&j.usable(j.person.x,j.person.z)
         }""",direction), direction
@@ -174,7 +175,25 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
         click('transfer','#underground')
         deck(0)
         snap('17-east-deck')
-        assert 'Change platforms' in page.inner_text('#underground [data-do=wait]')
+        click('pause','#underground')
+        click('metro-help')
+        help_text = page.inner_text('.metro-help')
+        assert ('Other platform' in help_text) == island, help_text
+        assert ('Change platforms' in help_text) != island, help_text
+        snap('17a-redi-help',check=False)
+        click('back')
+        click('back')
+        if island:
+            assert 'Wait for train' in page.inner_text('#underground [data-do=wait]')
+            if touch:
+                click('reverse','#underground')
+            else:
+                page.keyboard.press('r')
+            deck(1)
+            assert page.evaluate('ratikka.metro.journey.exitDistance()') < .1
+            snap('17b-redi-concourse')
+        else:
+            assert 'Change platforms' in page.inner_text('#underground [data-do=wait]')
         page.keyboard.press('t')
         page.wait_for_function('ratikka.metro.journey.canBoard()')
         deck(1)
@@ -299,11 +318,12 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
             assert page.evaluate(j+'.nearestExit().id')==p['entrance'],p
             assert page.evaluate(j+'.station.fi')==stations[index]
             if p['station']=='1000107':
-                deck(1)
-                assert page.evaluate("""()=>{
-                  const j=ratikka.metro.journey,[x,y,z]=j.nearestExit().landings[1]
+                side = 0 if island else 1
+                deck(side)
+                assert page.evaluate("""side=>{
+                  const j=ratikka.metro.journey,[x,y,z]=j.nearestExit().landings[side]
                   return Math.hypot(j.person.x-x,j.person.y-y,j.person.z-z)<.1
-                }""")
+                }""",side)
             snap(f'link-{i}-platform')
             if p['station']=='1000106':
                 exits = page.locator('#metro-actions [data-exit]')

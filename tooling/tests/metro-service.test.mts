@@ -77,7 +77,8 @@ test('only physically short outer intervals move in the installed week',packed,(
   else assert.deepEqual(Object.fromEntries(changes),{
     '0/Hakaniemi/16':661,'1/Hakaniemi/-15':1213,'1/Ruoholahti/36':503,
     ...(data.stations.length>=6?{'0/Sörnäinen/16':1258,'1/Sörnäinen/-16':503}:{}),
-    ...(data.stations.length>=7?{'0/Kalasatama/28':470,'1/Kalasatama/-29':203}:{})
+    ...(data.stations.length>=7?{'0/Kalasatama/28':470,'1/Kalasatama/-29':203}:{}),
+    ...(data.stations.length===8?{'0/Kulosaari/20':470}:{})
   })
 })
 
@@ -92,20 +93,32 @@ test('the terminal deck, exit landings and door side agree with the operating tr
         assert.deepEqual(deck.entrances[j].landing,entry.landings?.[route.id]??entry.landing)
     }
   }
-  if(!data.stations.at(-1)?.platforms)return
+  const deck=data.stations.findIndex(s=>s.platforms)
+  if(deck<0)return
+  const reverse=data.stations.length-1-deck
   const east=data.directions[0],west=data.directions[1]
   assert.equal(east.surface![0],east.bore![1])
   assert.equal(west.surface![1],west.bore![0])
-  assert.notDeepEqual(service.routes[0].stations.at(-1)!.platform,service.routes[1].stations[0].platform)
+  assert.notDeepEqual(service.routes[0].stations[deck].platform,service.routes[1].stations[reverse].platform)
   const broken=source()
-  broken.directions[1].stops[0].side='left'
+  broken.directions[1].stops[reverse].side='left'
   assert.throws(()=>readMetro(broken),/platform order/)
   const gap=source()
   gap.directions[0].bore=[0,east.bore![1]-1]
   assert.throws(()=>readMetro(gap),/portal intervals/)
   const missing=source()
-  delete missing.stations.at(-1)!.entrances[0].landings
+  delete missing.stations[deck].entrances[0].landings
   assert.throws(()=>readMetro(missing),/platform landings/)
+  if(east.underpass){
+    assert.equal(east.underpass[0],east.surface![1])
+    assert.equal(west.underpass![1],west.surface![0])
+    const partial=source()
+    delete partial.directions[1].bridge
+    assert.throws(()=>readMetro(partial),/eastern intervals/)
+    const split=source()
+    split.directions[0].underpass=[east.underpass[0]+1,east.underpass[1]]
+    assert.throws(()=>readMetro(split),/eastern intervals/)
+  }
 })
 
 test('ride frames stay on the rail through each tunnel with doors locked in motion',packed,()=>{

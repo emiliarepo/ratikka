@@ -94,7 +94,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const sky=createSky(scene,display)
   const pointer=matchMedia('(pointer:coarse)')
   const city=new CityView(scene,meta,paths,horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
-    !!metro?.directions[0].surface)
+    metro)
   city.flora.canopyLight.value=sky.u.canopyLight.value
   progress(.45)
   await nextPaint()

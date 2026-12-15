@@ -4,7 +4,7 @@ import {createBores} from '../src/metro/bore/index.js'
 import {alignment,type Direction} from '../src/metro/bore/alignment.js'
 import {createM300} from '../src/metro/m300/index.js'
 
-async function daylight(scene:T.Scene,renderer:T.WebGLRenderer,quality:'light'|'high'){
+async function daylight(scene:T.Scene,renderer:T.WebGLRenderer,quality:'light'|'high',directions:Direction[],stations:Station[]){
   const {file}=await import('../src/core/files.js')
   const {readSceneData}=await import('../src/view/scene-data.js')
   const {CityView}=await import('../src/view/city.js')
@@ -15,7 +15,7 @@ async function daylight(scene:T.Scene,renderer:T.WebGLRenderer,quality:'light'|'
   const {meta,paths,horizon}=readSceneData(metaRaw,pathsRaw,horizonRaw,traffic,walkers)
   paths.bridges=fitBridges(paths.bridges,paths.routes)
   const sky=createSky(scene,renderer)
-  const city=new CityView(scene,meta,paths,horizon,sky,quality==='high'?2:0,false,true)
+  const city=new CityView(scene,meta,paths,horizon,sky,quality==='high'?2:0,false,{directions,stations})
   const mouth={x:1146.8805,z:-2144.463,tx:.985335,tz:.170633}
   await city.prepare(mouth,undefined,true)
   const ctx={season:'summer',weather:'clear',time:43200,clock:43200,hour:12,night:0} as const
@@ -33,7 +33,7 @@ export async function setup(directions:Direction[],stations:Station[],quality:'l
   renderer.setSize(960,540)
   renderer.setClearColor(0x030407)
   document.body.replaceChildren(renderer.domElement)
-  const city=outdoors?await daylight(scene,renderer,quality):undefined
+  const city=outdoors?await daylight(scene,renderer,quality,directions,stations):undefined
   const interiors=city?undefined:createStations(stations,quality)
   const bores=createBores(directions,stations,quality)
   const hemi=new T.HemisphereLight(0xfffaff,0x9398a1),sun=new T.DirectionalLight(0xfff3dd)

@@ -6,6 +6,9 @@ import {createPasilansilta} from '../pasilansilta/index.js'
 import {createRata} from '../rata/index.js'
 import {createRedi,replacedWays} from '../landmarks/redi/index.js'
 import {createKalasatama} from '../metro/kalasatama/index.js'
+import {createKulosaari} from '../metro/kulosaari/index.js'
+import type {Station} from '../metro/stations/index.js'
+import type {Direction} from '../metro/bore/alignment.js'
 import {createTripla} from '../landmarks/tripla/index.js'
 import {addKanava} from '../kanava/index.js'
 import {addVallila} from '../vallila/index.js'
@@ -119,6 +122,7 @@ export class CityView {
   rata?:ReturnType<typeof createRata>
   redi?:ReturnType<typeof createRedi>
   kalasatama?:ReturnType<typeof createKalasatama>
+  kulosaari?:ReturnType<typeof createKulosaari>
   tripla?:ReturnType<typeof createTripla>
   metrosilta?:ReturnType<typeof createMetrosilta>
   junatie?:ReturnType<typeof createJunatie>
@@ -145,7 +149,9 @@ export class CityView {
   loadQueue:Selection[]=[]
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
-  constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,weather:Sky,quality:Quality=1,mobile=false,daylight=false){
+  constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,weather:Sky,quality:Quality=1,mobile=false,
+    metro?:{directions:readonly Direction[];stations:readonly Station[]}){
+    const daylight=!!metro?.directions[0].surface
     this.scene=scene
     this.meta=meta
     if(paths.piers){
@@ -197,6 +203,11 @@ export class CityView {
       if(daylight){
         this.kalasatama=createKalasatama(quality?'high':'light')
         this.layers.landmarks.add(this.kalasatama.group)
+        const island=metro?.stations.find(s=>s.id==='1000108')
+        if(island){
+          this.kulosaari=createKulosaari(island,quality?'high':'light')
+          this.layers.landmarks.add(this.kulosaari.group)
+        }
       }
       this.tripla=this.ground.tripla=createTripla(paths.pasila.rows)
       this.layers.bridges.add(this.pasila.group)
@@ -206,7 +217,7 @@ export class CityView {
       addPassageLights(this.crossings.root,paths)
       addKanava(this.crossings.root,paths)
       addKansi(this.crossings.root,paths)
-      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta,daylight)
+      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta,daylight,metro?.directions)
       if(this.ground.junatie){
         this.junatie=createJunatie(this.ground.junatie)
         this.crossings.root.add(this.junatie.group)

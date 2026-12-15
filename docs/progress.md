@@ -348,5 +348,13 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 ### Into daylight • 15 December 2026
 
+- #254 brought the film sources and verification scripts to main. Both video exports remain local.
+
 - [Into daylight](../cinema/metro/README.md) follows the M300 from Rautatientori to Kalasatama, including an 11-second cab view out of the tunnel. Both private exports have 2,880 frames at 30 fps. The audio mixes Holvikäytävä, the game's train sounds and the AI-generated Kalasatama / Fiskehamnen announcement.
 - Both files passed a full decode, frame and audio checks. The measured level was −16 LUFS and the peak was −1.7 dBFS. The station call matched the installed recording with a correlation of 0.973. A native-speaker review and playback on a physical phone remain open. The repository contains the capture and editing tools only.
+
+### Across the water to Kulosaari • 15 December 2026
+
+- The local eight-station candidate adds the [eastern crossing](metro-kulosaari.md), a [lined underpass](kulosaari-rail.md) and a [covered island platform](kulosaari-station.md). The [survey east of Kulosaari](metro-herttoniemi.md) found three building floors across the tracks. The eastern terminus stays at Kulosaari until the approaches can be verified.
+- The [service replay](metro-service.md) passed 308 passenger trips and 340 driving cases. The three original downtown departure times stayed fixed on all 3,838 trips. At Kalasatama, T waits on the current side and R transfers to the other platform.
+- The [map replay](metro-map.md) and street transfers passed all 18 entrances. The 268 view pairs, 730 western portal pairs and 830 underpass pairs matched at 15 and 60 Hz. The new AI-generated Kulosaari / Brändö call leaves all 200 earlier recordings intact.

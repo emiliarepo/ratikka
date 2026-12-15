@@ -26,6 +26,7 @@ const stations = new Map([
   ['1000105', 'Hakaniemi'],
   ['1000106', 'Sörnäinen'],
   ['1000107', 'Kalasatama'],
+  ['1000108', 'Kulosaari'],
 ]);
 
 export function stationCodes(index: unknown) {

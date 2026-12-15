@@ -1,5 +1,11 @@
 # RATIKKA changelog
 
+## 1.7.0 · 2026-12-15
+
+- Cross the water to Kulosaari / Brändö on the orange M300. Watch the light change as the train goes under the road and pulls up beside the covered island platform.
+- At Kalasatama, press T to wait for the next train on your side. Choose Other platform or press R to cross by the concourse and head back.
+- Find all 18 metro entrances on the map. Street names help you tell the two Kalasatama A doors apart and find your way around Kurvi.
+
 ## 1.6.0 · 2026-12-15
 
 - Ride two more stops east. The M300 leaves the tunnel after Sörnäinen and climbs into daylight on the way to Kalasatama.

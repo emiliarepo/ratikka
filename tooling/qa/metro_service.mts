@@ -6,6 +6,7 @@ import {metroService,week,type MetroFrame,type MetroRoute,type MetroRun} from '.
 import {MetroJourney,type DirectionId} from '../web/metro/journey.js'
 import {createStations} from '../web/metro/stations/index.js'
 import {createKalasatama} from '../web/metro/kalasatama/index.js'
+import {createKulosaari} from '../web/metro/kulosaari/index.js'
 import {stationFrame} from '../web/metro/stations/frame.js'
 import {M300_LENGTH} from '../web/metro/m300/index.js'
 
@@ -16,10 +17,17 @@ const speeds=[1,4]
 function stationObstacles({stations}:MetroData){
   const decks=stations.some(s=>s.platforms)?createKalasatama('high'):undefined
   const context={fillText(){},fillRect(){},beginPath(){},arc(){},fill(){},ellipse(){},drawImage(){},putImageData(){},
+    createLinearGradient:()=>({addColorStop(){}}),
     createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)})}
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   try{
     const halls=createStations(stations,'high')
+    const east=stations.find(s=>s.id==='1000108')
+    if(east){
+      const island=createKulosaari(east,'high')
+      halls.obstacles.push(...island.obstacles)
+      island.dispose()
+    }
     if(decks)halls.obstacles.push(...decks.obstacles)
     halls.dispose()
     for(const s of stations)assert.ok(halls.obstacles.some(o=>o.stationId===s.id),s.fi)
@@ -194,7 +202,14 @@ function crossIsland(j:MetroJourney,dt:number){
 
 function transfer(j:MetroJourney,dt:number){
   const opposite=j.direction===0?1:0
-  crossIsland(j,dt)
+  if(j.station.platforms){
+    const time=j.clock,id=j.nearestExit()!.id
+    assert.ok(j.changePlatform())
+    assert.equal(j.clock,time)
+    assert.equal(j.nearestExit()!.id,id)
+    assert.ok(j.exitDistance()<.1)
+    assert.equal(j.nearerTrack(),opposite)
+  }else crossIsland(j,dt)
   const index=j.index(opposite)
   const slot=j.service.routes[opposite].next(index,j.clock+2)
   assert.ok(j.wait())
@@ -330,7 +345,7 @@ function controls(j:MetroJourney){
 
 function audit(file:string){
   const data=readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString()))
-  assert.ok([3,5,6,7].includes(data.stations.length))
+  assert.ok([3,5,6,7,8].includes(data.stations.length))
   const service=metroService(data),obstacles=stationObstacles(data)
   const j=new MetroJourney(service,obstacles)
   controls(j)

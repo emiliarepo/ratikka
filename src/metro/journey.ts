@@ -92,6 +92,19 @@ export class MetroJourney {
     const e=this.nearestExit()
     return e?Math.hypot(this.person.x-e.landing[0],this.person.z-e.landing[2]):Infinity
   }
+  changePlatform(){
+    if(!this.walking||!this.station.platforms)return false
+    const entrance=this.nearestExit()!
+    this.direction=other(this.direction)
+    const index=this.index()
+    this.station=this.route.stations[index]
+    this.lastEntrance=entrance.id
+    const [x,y,z]=this.station.entrances.find(e=>e.id===entrance.id)!.landing
+    this.person={x,y,z,bearing:0,pitch:-.07}
+    this.velocity={x:0,z:0}
+    this.faceTrack(index)
+    return true
+  }
   next(direction:DirectionId=this.direction){
     const i=this.index(direction),route=this.service.routes[direction]
     if(i===route.stops.length-1)return

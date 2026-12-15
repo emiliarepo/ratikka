@@ -54,9 +54,9 @@ export function setup(){
     }
     scene.choose(view)
     scene.render(display,dt,true)
-    const surface=metro?.directions[j.direction].surface
+    const line=metro?.directions[j.direction],surface=line?.surface
     const s=j.train?.s??j.route.stops[j.index()].s
-    if(surface&&s>=surface[0]-200&&s<=surface[1]+200){
+    if(surface&&(j.direction===0?s>=surface[0]-200:s<=surface[1]+200)){
       // These views skip whole minutes between frames. Finish streaming
       // street geometry before comparing two otherwise identical poses.
       const {x,z}=camera.position
@@ -67,10 +67,11 @@ export function setup(){
     const image=display.domElement.toDataURL('image/png').split(',')[1]
     return {matrix:camera.matrixWorld.toArray(),time:j.clock,s:j.train?.s??null,calls,triangles,image}
   }
-  function cross(direction:0|1,hz:number,view:'cab'|'saloon',hour:number){
+  function cross(direction:0|1,hz:number,view:'cab'|'saloon',hour:number,east=false){
     const d=metro?.directions[direction]
     if(!d?.surface)throw Error('Missing daylight interval')
-    const at=d.surface[direction]
+    if(east&&!d.underpass)throw Error('Missing eastern underpass')
+    const at=east?(d.underpass![0]+d.underpass![1])/2:d.surface[direction]
     const index=d.stops.findIndex((s,i)=>s.s<at&&d.stops[i+1]?.s>at)
     if(index<0)throw Error('Missing station approach')
     j.start({direction,index,time:hour*3600,mode:'ride'})
@@ -97,7 +98,7 @@ export function setup(){
       const {x,z}=camera.position
       const distance=sign*((x-portal.x)*portal.tx+(z-portal.z)*portal.tz)
       const {calls,triangles}=display.info.render
-      const capture=Math.abs(distance)<=38||Math.abs(distance+150)<4
+      const capture=Math.abs(distance)<=(east?66:38)||Math.abs(distance+150)<4
       const image=capture?display.domElement.toDataURL('image/png').split(',')[1]:null
       await new Promise<void>(resolve=>setTimeout(resolve,0))
       return {image,matrix:camera.matrixWorld.toArray(),time:j.clock,distance,
