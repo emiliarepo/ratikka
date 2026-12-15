@@ -52,13 +52,18 @@ export function stationFrame(station:Station){
   return {length,half,world,local,centre:world([length/2,0,0])}
 }
 
+interface Enclosure {
+  floor:number
+  roof?:{height:number;half:(x:number)=>number}
+}
+
 export class Batch {
   private positions:number[]=[]
   private panels:number[]=[]
   private colors:number[]=[]
   private uv:number[]=[]
   private indices:number[]=[]
-  constructor(private world:(p:Point)=>Point,private map?:Texture){}
+  constructor(private world:(p:Point)=>Point,private map?:Texture,private enclosure?:Enclosure){}
   quad(a:Point,b:Point,c:Point,d:Point,color:number,light=[1,1,1,1],u=1,v=1,offset=0){
     const i=this.positions.length/3,base=new Color(color)
     if(!this.map)this.panels.push(this.indices.length)
@@ -77,8 +82,12 @@ export class Batch {
     this.quad(e,d,D,E,color,[.58,.58,.87,.87])
     this.quad(a,e,E,A,color,[.4,.4,.66,.66])
     this.quad(c,d,D,C,color,[.4,.4,.66,.66])
-    this.quad(A,C,D,E,color)
-    this.quad(a,c,d,e,color,[.36,.36,.36,.36])
+    // Continuous finishes own the contact plane, even in a different material batch.
+    const roof=this.enclosure?.roof
+    if(!roof||Math.fround(t)!==Math.fround(roof.height)||Math.max(-f,b)>Math.min(roof.half(l),roof.half(r))){
+      this.quad(A,C,D,E,color)
+    }
+    if(y!==this.enclosure?.floor)this.quad(a,c,d,e,color,[.36,.36,.36,.36])
   }
   finish(group:Group){
     const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false})

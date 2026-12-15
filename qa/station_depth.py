@@ -25,6 +25,23 @@ PROBE = """async ([stations,quality])=>{
   document.body.replaceChildren(renderer.domElement)
   const camera=new T.PerspectiveCamera(60,16/9,.065,8000)
   const halls=createStations(stations,quality)
+  // The tiled floor and the island roof each cover the entire hall.
+  // A second horizontal face there can flicker even between camera samples.
+  for(const room of halls.group.children){
+    const station=stations.find(s=>s.fi===room.name)
+    const floor=station.platform[0][1]
+    const levels=[Math.fround(floor)]
+    if(['1000118','1000119'].includes(station.id))levels.push(Math.fround(floor+5.8))
+    for(const {geometry,material} of room.children){
+      if(material.map)continue
+      const {position}=geometry.attributes,indices=geometry.index.array
+      for(let j=0;j<indices.length;j+=3){
+        const y=position.getY(indices[j])
+        if(levels.includes(y)&&position.getY(indices[j+1])===y&&position.getY(indices[j+2])===y)
+          throw Error(room.name+' duplicate horizontal surface at '+y)
+      }
+    }
+  }
   const scene=new T.Scene()
   scene.add(halls.group)
   for(const s of stations){
@@ -55,7 +72,8 @@ PROBE = """async ([stations,quality])=>{
       const foot=x+side*(frame/hz-1)*1.5
       const y=view==='soffit'?3.55:1.6
       camera.position.set(...world([foot,1.63,side*(half(foot)-dz)]))
-      if(view==='name')camera.lookAt(...world([foot+side*7,2.68,side*(half(foot)+4.64)]))
+      if(view==='oblique')camera.lookAt(...world([foot+side*9,3.8,0]))
+      else if(view==='name')camera.lookAt(...world([foot+side*7,2.68,side*(half(foot)+4.64)]))
       else camera.lookAt(...world([foot+side*(view==='soffit'?5:15),y,side*(half(foot)-dz-(view==='soffit'?2:0))]))
     }
     halls.update(camera.position)
@@ -64,7 +82,8 @@ PROBE = """async ([stations,quality])=>{
 }"""
 
 
-def measure(out, only, moving):
+def measure(out, only, moving, oblique, limit):
+    failures = []
     out.mkdir(exist_ok=True, parents=True)
     data = json.loads(gzip.decompress((ROOT/'web/city/metro.rc').read_bytes()))
     with serve(ROOT/'web') as url, chromium() as client:
@@ -81,6 +100,8 @@ def measure(out, only, moving):
                 counts = []
                 for side in (-1, 1):
                     poses = [('aisle', 15), ('soffit', 15), ('name', 15)]
+                    if oblique:
+                        poses.append(('oblique', 15))
                     if moving:
                         poses.extend(('aisle', f) for f in range(15))
                     for view, frame in poses:
@@ -94,6 +115,8 @@ def measure(out, only, moving):
                                 original = normal
                                 mask = np.max(np.abs(normal - strict), axis=2) >= 4
                                 counts.append(int(mask.sum()))
+                                if limit is not None and counts[-1] > limit:
+                                    failures.append((tag, counts[-1]))
                                 (out/f'{tag}.png').write_bytes(b64decode(images[0]))
                                 overlay = normal.copy()
                                 overlay[mask] = (255, 0, 170)
@@ -102,6 +125,8 @@ def measure(out, only, moving):
                                 assert np.array_equal(original, normal), tag
                 print(name, quality, counts, sum(counts), flush=True)
             page.close()
+    if failures:
+        raise AssertionError(f'Depth changes above {limit} pixels per view: {failures}')
 
 
 if __name__ == '__main__':
@@ -109,5 +134,7 @@ if __name__ == '__main__':
     parser.add_argument('--out', default=OUT/'station-depth', type=type(ROOT))
     parser.add_argument('station', nargs='*')
     parser.add_argument('--moving', action='store_true', help='also sample one second of platform walking')
+    parser.add_argument('--oblique', action='store_true', help='also look across the aisle at the central beams')
+    parser.add_argument('--limit', type=int, help='fail on any view with more depth-sensitive pixels')
     args = parser.parse_args()
-    measure(args.out, args.station, args.moving)
+    measure(args.out, args.station, args.moving, args.oblique, args.limit)

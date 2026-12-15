@@ -1,9 +1,10 @@
 import type {Batch,Point,stationFrame} from './frame.js'
 
 export type Island='ice'|'sea'
+export const islandRoof=5.8
 
 export function islandCeiling(theme:Island,{half,length}:ReturnType<typeof stationFrame>,solid:Batch,rock:Batch,high:boolean){
-  const ice=theme==='ice',black=0x20232b,roof=5.8
+  const ice=theme==='ice',black=0x20232b,roof=islandRoof
   const box=solid.box.bind(solid)
   const sides=[-1,1]
   function pendant(x:number,z:number,y:number,r:number){

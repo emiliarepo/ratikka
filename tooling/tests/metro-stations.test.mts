@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {stationFrame,type Station,type Point} from '../web/metro/stations/frame.js'
+import {Group,Raycaster,Texture,Vector3} from 'three'
+import {Batch,stationFrame,type Station,type Point} from '../web/metro/stations/frame.js'
 
 const station:Station={
   id:'1000104',fi:'Helsingin yliopisto',sv:'H:fors universitet',entrances:[],
@@ -18,4 +19,24 @@ test('the taper preserves both boarding edges and the shared landing',()=>{
   const landing:Point=[113.841,-22,-254.267]
   close(world(local(landing)),landing)
   close(world([length/2,1.6,half(length/2)]),[173.03015,-20.4,-303.02105])
+})
+
+test('a tapered hall keeps one finish at each contact and closes exposed boxes',()=>{
+  const group=new Group(),world=(p:Point):Point=>p
+  const solid=new Batch(world,undefined,{floor:0,roof:{height:4,half:x=>4-x}})
+  const stone=new Batch(world,new Texture())
+  stone.quad([0,4,-4],[3,4,-1],[3,4,1],[0,4,4],0xffffff)
+  stone.quad([0,0,-4],[3,0,-4],[3,0,4],[0,0,4],0xffffff)
+  solid.box(1,0,0,1,4,2,0x777777)
+  solid.box(2,1,2.4,1,3,1,0x777777)
+  solid.box(2,1,0,.5,2,.5,0x777777)
+  solid.finish(group)
+  stone.finish(group)
+  function levels(x:number,z:number){
+    const ray=new Raycaster(new Vector3(x,5,z),new Vector3(0,-1,0))
+    return ray.intersectObject(group).map(hit=>hit.point.y)
+  }
+  assert.deepEqual(levels(.9,.4),[4,0])
+  assert.deepEqual(levels(2.4,2.3),[4,1,0])
+  assert.deepEqual(levels(2.1,0),[4,3,1,0])
 })
