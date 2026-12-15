@@ -43,3 +43,5 @@ Use only the files listed in `.local/stops/manifest.json`. Each object in `clips
 All 178 clips decoded and covered 363 distinct platform codes across both inputs. The MP3s total 3,278,176 bytes. Measured duration was 1.616–3.570 seconds, maximum decoded peak 0.773 of full scale and RMS per language 0.058–0.082 including the edges. The gap between samples above 0.01 amplitude across the join measured 0.361–0.749 seconds, including the model's own pauses.
 
 Listening included Rautatientori, Hakaniemi, Nihti, Korkeasaari, Yliskylän keskusta, Itäkeskus, Keilaniemi, both Linnanmäki qualifiers, Lahdenpohja and Tilkka. The first Aalto-yliopisto take swallowed the start of yliopisto. A space in the Finnish prompt made the vowel clearer. Swedish delivery can sound Swedish from Sweden, especially on Finnish place names. This is a sample review in isolation. Native-speaker review and listening against tram noise remain open.
+
+For the optional player build, follow the [reviewed speech installation](voices.md#install-the-reviewed-speech-locally). The public index keeps only the ID, platform codes, original Finnish and Swedish names and duration for each stop.

@@ -279,3 +279,7 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - The owner flagged broken pavement and possible buried surfaces on Korkeasaari. Inspect the island from above, compare the city layer to a complete tram view and check similar surface conflicts across the grid. Preserve intentional underpasses.
 
 - Local [water and sunlight comparison](baltic.md) against 86a855b. Reusing the mirror depth reduced the difference from a fresh reflection by 35–66% across three frozen camera moves. Both line 12 directions matched at 15 and 60 simulation steps per second. The two opaque depth masks match the baseline and median draw counts stayed level in four paired Metal views. This is branch work only.
+
+### 15 December 2026 · Local speech packaging
+
+- Installed 178 stop announcements and 17 encounter lines from private copies. Added [revision checks and a local install procedure](voices.md#install-the-reviewed-speech-locally). Clean builds can omit speech. No publication or new synthesis in this step.

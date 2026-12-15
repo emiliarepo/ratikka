@@ -90,6 +90,40 @@ def soundtrack(revision):
         yield 'audio/tracks/'+name,data
 
 
+def speech(revision):
+    lock = 'score/speech.json'
+    folder = ROOT/'web/audio/speech'
+    if not folder.exists() and not folder.is_symlink():
+        return
+    if lock.encode() not in git('ls-tree', '--name-only', revision, lock).splitlines():
+        return
+    reviewed = json.loads(git('show', revision+':'+lock))
+    for name, expected in reviewed['sources'].items():
+        if not re.fullmatch(r'(stops|voices)/[a-z]+\.(py|json|tsv|sha256)', name):
+            raise ValueError('Unsafe speech source '+name)
+        if hashlib.sha256(git('show', revision+':score/'+name)).hexdigest() != expected:
+            raise ValueError('Stale speech source '+name)
+    outputs = reviewed['output']
+    if 'index.json' not in outputs:
+        raise ValueError('Missing speech index digest.')
+    for name in outputs:
+        if name != 'index.json' and not re.fullmatch(
+                r'(stops/[A-Z][0-9]{4}|voices/[a-z]+-(fi|en|sv))\.mp3', name):
+            raise ValueError('Unsafe speech asset '+name)
+        file = folder/name
+        if file.resolve() != file or not file.is_file():
+            raise ValueError('Missing or unsafe speech asset '+name)
+        data = file.read_bytes()
+        if hashlib.sha256(data).hexdigest() != outputs[name]:
+            raise ValueError('Unverified speech asset '+name)
+        if name == 'index.json':
+            index = json.loads(data)
+            listed = {f"{group}/{row['id']}.mp3" for group in ('stops', 'voices') for row in index[group]}
+            if listed != set(outputs) - {'index.json'}:
+                raise ValueError('Speech inventory does not match the reviewed index.')
+        yield 'audio/speech/'+name, data
+
+
 def assemble(destination, project, revision):
     if not re.fullmatch(r'appgprj_[A-Za-z0-9_-]+',project):
         raise ValueError('Pass the registered project ID for the private build.')
@@ -126,7 +160,7 @@ def assemble(destination, project, revision):
                 continue
             if ((Path(f).suffix not in {'.js','.css','.html','.txt','.ttf','.svg'}
                 and f != 'web/identity/ratikka-helsinki.png')
-                or f.startswith(('web/city/','web/vendor/'))):
+                or f.startswith(('web/city/','web/vendor/','web/audio/speech/'))):
                 raise ValueError('Review new source type '+f)
             data = git('show',commit+':'+f)
             if f=='web/view/stage.js':
@@ -141,6 +175,8 @@ def assemble(destination, project, revision):
                 data=public_stage(data)
             put(name,data)
         for name,data in soundtrack(commit):
+            put(name,data)
+        for name,data in speech(commit):
             put(name,data)
         for name in VENDOR:
             put('vendor/'+name,(ROOT/'web/vendor'/name).read_bytes())

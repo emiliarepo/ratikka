@@ -1,4 +1,5 @@
 """Run from the repository root. Check Git visibility without scanning private inputs."""
+import json
 import subprocess
 from pathlib import Path
 
@@ -38,6 +39,10 @@ def main():
         "src/target/index.ts", "src/new.ts", "tooling/scripts/new.mts",
         "browser-tooling/qa/new.ts", "tests/new.test.mjs", "web/new.js",
     )}
+    speech = Path("web/audio/speech")
+    for name in json.loads(Path("score/speech.json").read_bytes())["output"]:
+        protected.add(speech/name)
+        visible.add((speech/name).with_name("new.js"))
     for output in outputs:
         visible.add(output.with_name("unrelated" + output.suffix))
     protected = {git_path(p) for p in protected}
