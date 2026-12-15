@@ -37,7 +37,7 @@ export function trafficData(value:unknown):RoadData{
   return {version:value.version,modes}
 }
 
-function load(dir:string){
+export function load(dir:string){
   const paths=readRC(dir,'paths'),roads=trafficData(readRC(dir,'traffic'))
   assert.ok(record(paths),'Invalid paths')
   const raw=routesFrom(paths)

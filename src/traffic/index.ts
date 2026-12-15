@@ -5,7 +5,7 @@ type XYZ=readonly [number,number,number]
 interface Planar {x:number;z:number}
 interface Axis extends Planar {y:number;tx:number;tz:number}
 interface Box extends Axis {h:number;w:number}
-interface RoadSample extends Box {v:number;track?:boolean}
+interface RoadSample extends Box {v:number;track?:boolean;transverse?:boolean}
 interface Tram extends Axis {stock?:Stock;uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
 // A Session sends route chainage; camera/title callers can use a placed body.
 type TimedTram=Pick<Tram,'stock'|'uid'|'claim'|'speed'|'flip'|'doors'|'parked'> & {key:string;s:number}
@@ -23,7 +23,7 @@ interface Work {ticks:number;requests:number;pairs:number;conflicts:number;cache
 type Constraint='capacity'|'body'|'rail'|'opposing'|'exit'|'grant'
 interface Inspection extends Planar {
   id:number;kind:Kind;way:number;wait:number;tx:number;tz:number;speed:number
-  reason?:Constraint;committed:boolean;grant:number;blockedBy?:number|string
+  reason?:Constraint;committed:boolean;grant:number;blockedBy?:number|string;blockerTramUid?:string
 }
 interface RoadTraffic {
   profile():Work
@@ -352,7 +352,22 @@ function railIndex(routes:Routes){
   // A parallel lane can stay on shared track for a whole block. Only
   // transverse traffic has to get its tail across the rail on entry.
   function crosses(p:RoadSample){
-    return candidates(p)?.some(q=>Math.abs(p.tx*q.tx+p.tz*q.tz)<.98&&overlaps(p,q.body,.13))??false
+    return p.transverse??=(candidates(p)?.some(q=>Math.abs(p.tx*q.tx+p.tz*q.tz)<.98&&overlaps(p,q.body,.13))??false)
+  }
+  // A parallel lane beside a rail junction does not inherit permission
+  // to obstruct a second alignment. Ignore parallel tracks and other decks.
+  function junction(p:RoadSample){
+    const lines=grid.get(key(p.x,p.z))
+    if(!lines)return false
+    let along=false,across=false
+    for(const {tracks} of lines)for(const q of tracks){
+      if(Math.abs(q.y-p.y)>1.6||(q.x-p.x)**2+(q.z-p.z)**2>24**2)continue
+      const dot=Math.abs(q.tx*p.tx+q.tz*p.tz)
+      if(dot>.98)along=true
+      if(dot<.85)across=true
+      if(along&&across)return true
+    }
+    return false
   }
   // A following service cannot claim a turn through a stopped tram.
   // Routes can share the same rails under different line numbers.
@@ -419,7 +434,7 @@ function railIndex(routes:Routes){
       if(!a.rails.some(r=>r.train!==t&&follows(t,dir,conflict.s,r.train)))return t
     }
   }
-  return {occupied,crosses,opposed}
+  return {occupied,crosses,junction,opposed}
 }
 interface Request {
   actor:Actor
@@ -477,7 +492,13 @@ function longCrossing(a:Request,grid:Grid<Actor>,rail:ReturnType<typeof railInde
 // A stopped queue can occupy its lane. It cannot reserve beyond the
 // last reachable point, or enter a crossing without a clear far side.
 function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly Reservation[],rail:ReturnType<typeof railIndex>,clearance:Clearance,grid:Grid<Actor>,draining?:Draining,placing=false){
-  const onRail=rail.occupied
+  // Travelling alongside rail is not permission to enter the next
+  // crossing. Keep broad occupancy for physical checks and request a
+  // fresh exit when the road turns across the tracks.
+  actor.crossing??=rail.occupied(actor.p)
+  const parallel=actor.crossing&&actor.lease<=0&&!rail.crosses(actor.p)&&rail.junction(actor.p)
+  const onRail=parallel?rail.crosses:rail.occupied
+  const crossing=actor.crossing&&!parallel
   // Reuse positions only while the driver is motionless. The neighbours,
   // rail sweeps, reachable distances and grants are new on every tick.
   if(actor.speed===0&&actor.forecast?.[0]!==actor.p)actor.forecast=[actor.p]
@@ -486,19 +507,18 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
   // grant. Check the same exit as when approaching the first rail.
   const a:Request={actor,near,onRail,rails:[],path:[actor.p],horizon:0,limit:Infinity,exit:placing?1:0}
   const horizon=brakingRange(actor.speed)
-  actor.crossing??=onRail(actor.p)
   for(let i=0;i<locks.length;i++){
     const test=locks[i](actor.p,actor.crossing&&actor.lease>0)
     if(test)a.rails.push({test,train:trams[i]})
   }
   const opposed=near.some(b=>actor.p.tx*b.p.tx+actor.p.tz*b.p.tz<-.4)
   let end=Math.max(opposed?29:near.length?16:0,Math.ceil(horizon))
-  if(!actor.crossing&&onRail(sample(actor,step*Math.min(actor.p.v*actor.factor,actor.speed+(actor.kind==='cycle'?.11:.19)))))a.exit=1
+  if(!crossing&&onRail(sample(actor,step*Math.min(actor.p.v*actor.factor,actor.speed+(actor.kind==='cycle'?.11:.19)))))a.exit=1
   let clear=0
   for(let d=1;d<=end;d++){
     const p=forecast?(forecast[d]??=sample(actor,d)):sample(actor,d)
     a.path.push(p)
-    if(!actor.crossing&&d<=2&&onRail(p))a.exit=d
+    if(!crossing&&d<=2&&onRail(p))a.exit=d
     if(a.exit&&clear<3){
       clear=onRail(p)?0:clear+1
       a.exit=d
@@ -1246,7 +1266,8 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
         .map(({id,kind,path,p,wait,blockedBy,reason,speed,lease,grant})=>({
           id,kind,way:(path[0].dest??path[0]).w,x:p.x,z:p.z,tx:p.tx,tz:p.tz,
           speed,wait,reason,committed:lease>0,grant:grant??0,
-          blockedBy:blockedBy&&('id' in blockedBy?blockedBy.id:blockedBy.key??'tram')}))
+          blockedBy:blockedBy&&('id' in blockedBy?blockedBy.id:blockedBy.key??'tram'),
+          blockerTramUid:blockedBy&&!('id' in blockedBy)?blockedBy.uid:undefined}))
     },
     update({dt,focus,trams=[],limit=32}:TrafficFrame){
       if(!actors||dt)advance(dt,trams,focus)

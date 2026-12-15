@@ -6,7 +6,10 @@ import {Route,type Point,type Routes} from '../web/core/route.js'
 import {Session,type JourneyGround} from '../web/core/session.js'
 import {Timetable} from '../web/core/service.js'
 import {createTraffic,overlaps} from '../web/traffic/index.js'
-import {createClearance} from '../web/traffic/clearance.js'
+import {existsSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {load} from '../qa/flow_sweep.mjs'
+import {createClearance,trainBody} from '../web/traffic/clearance.js'
 
 const key='11-0',week='2026-12-07'
 const straight=(point:(i:number)=>Point)=>new Route(key,{length:400,first:40,last:365,
@@ -1067,4 +1070,47 @@ test('coincident clearance samples keep separate bodies, routes, directions and 
   assert.ok(gaps.size>=4)
   sim.refresh([])
   assert.equal(sim.room({key,s:100,stock:'x54'}),Infinity)
+})
+
+const packedCity=fileURLToPath(new URL('../web/city/',import.meta.url))
+for(const jitter of [false,true])test('Fredrikinkatu clears a shared-lane turn with '+(jitter?'jittered inputs':'continuous power'),t=>{
+  if(!['city.json','paths.rc','timetable.rc','traffic.rc'].every(f=>existsSync(packedCity+f))){
+    t.skip('Requires the packed city');return
+  }
+  const {routes,table,ground,traffic,sizes}=load(packedCity),key='3-1',route=routes[key],index=17
+  if(route?.stops[index]?.name!=='Fredrikinkatu'||Math.abs(route.stops[index].s-6673.072)>.01){
+    t.skip('Requires the Fredrikinkatu 1.8.1 route fixture');return
+  }
+  const session=new Session(routes,table,ground),start=63120
+  session.roads=traffic
+  session.start({mode:'drive',key,index,time:start})
+  const cab=session.train
+  assert.ok(cab instanceof Cab)
+  const target=cab.s+850
+  let seed=5162,observations=0
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+  while(session.clock-start<120&&cab.s<target){
+    const time=session.clock-start,dt=[1/15,1/8,1/10,1/12][Math.floor(rand()*4)]
+    let power=1,brake=0,emergency=false
+    if(time<18&&jitter){
+      if(rand()<.035)cab.reverse()
+      if(rand()<.025)cab.toggleDoors()
+      power=rand()<.82?.3+.7*rand():0
+      brake=rand()<.25?rand():0
+      emergency=rand()<.03
+    }
+    if(time>=18&&cab.direction<0&&!cab.reverse()){power=0;brake=1}
+    if(time>=18&&cab.open&&Math.abs(cab.speed)<=.09)cab.toggleDoors()
+    session.advance(dt,{power,brake,emergency})
+    const {parts,spec}=trainBody(route,cab.s,session.stock,cab.flip)
+    const bodies=parts.map((p,j)=>({...p,h:spec.lengths[j]/2,w:spec.width/2,
+      tx:-Math.sin(p.yaw),tz:-Math.cos(p.yaw)}))
+    for(const a of traffic.update({dt:0,focus:session.pose,limit:Infinity})){
+      const [h,w]=sizes[a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}
+      assert.ok(!bodies.some(b=>overlaps(p,b)),'tram contact at '+session.clock+' with '+a.id)
+      observations++
+    }
+  }
+  assert.ok(observations>100,'the crossing was populated')
+  assert.ok(cab.s>=target,'tram should clear the junction and reach the next stops: '+cab.s)
 })
