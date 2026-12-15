@@ -78,18 +78,20 @@ export function signs(station:Station,line:readonly Station[]){
         c.fillRect(0,y,1024,160)
         c.fillStyle='#242627'
         c.font='bold 24px Arial'
-        c.fillText('Metro',30,y+34)
+        const westExtension=line.length>8
+        if(!westExtension)c.fillText('Metro',30,y+34)
         c.fillStyle='#df4220'
         c.fillRect(50,y+86,924,8)
         c.textAlign='center'
-        c.font='bold 32px Arial'
+        c.font=westExtension?'bold 27px Arial':'bold 32px Arial'
         line.forEach((stop,j)=>{
           const x=(j+.5)*1024/line.length,here=stop.id===station.id
           c.fillStyle=here?'#ba2713':'#343233'
           c.beginPath()
           c.arc(x,y+90,here?13:9,0,Math.PI*2)
           c.fill()
-          c.fillText(stop.fi,x,y+(j%2?132:55),Math.min(346,2*Math.min(x,1024-x)-12))
+          const width=westExtension?2048/line.length-10:346
+          c.fillText(stop.fi,x,y+(j%2?132:55),Math.min(width,2*Math.min(x,1024-x)-12))
           c.fillStyle='#faf9ed'
           c.fillRect(x-4,y+86,8,8)
         })
