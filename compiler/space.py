@@ -289,7 +289,7 @@ class Space:
             if (x-a[0])*(-dz)+(z-a[1])*dx>0:
                 yaw += math.pi
             y=self.city.land.at(x,z)
-            if y<.26:
+            if y<.35:
                 continue
             if kind=='seat':
                 blade = LineString([[x-.94*math.cos(yaw),z-.94*math.sin(yaw)],
@@ -343,7 +343,7 @@ class Space:
                 if any(math.hypot(lx - ax, lz - az) < 24.0 for ax, az in added_lights):
                     continue
                 ly = self.city.land.at(lx, lz)
-                if ly < 0.3:
+                if ly < 0.35:
                     continue
                 yaw = math.atan2(dz, dx) + (math.pi if side > 0 else 0.0)
                 lid = f'offroute-light:{f.id}:{int(s)}'
