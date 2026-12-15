@@ -46,7 +46,7 @@ at each of the eight bookings, boards the actual car, compares its
 position with the rider at each step, and follows the other car through
 its handoff until its doors open.
 
-## Local results on 1.3.1
+## Depot protection on the 1.3.1 city
 
 All 684 first departures passed at each cadence. The Saturday 07:30
 5T replay with road traffic reached the next stop at both rates without
@@ -55,6 +55,16 @@ seconds. Sampling directed rail gaps every half second across those legs
 gave at least 54.57 m ahead and 426.01 m behind. These are timetable
 measurements. Live traffic can still delay a car.
 
-The weekly check covered 16,987 trips, 16,303 handoffs and 590 platform
+Before pooling compatible terminal loops, the weekly check covered
+16,987 trips, 16,303 handoffs and 590 platform
 visits. The same eight boarding and rail-gap regressions passed on the
 separate line 15 city using its extended switch geometry.
+
+With the [shared loop pairings](ajot.md#busy-termini) 673 central duties
+start from the depot and 16,314 trips continue an earlier service. The
+eight original regressions still exercise the same berth conflicts.
+Reserve the 25-second dwell when setting departure times. Rejecting a
+pair just because its printed turnaround is shorter can waste an entire
+service interval. In the Saturday replay the 05:51 line 8 and 06:12
+line 11 retain their 06:08 and 06:37 returns. Some tight turns leave
+up to 25 seconds later to keep the doors open long enough.

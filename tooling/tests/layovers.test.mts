@@ -17,6 +17,17 @@ if(record(paths)&&record(paths.routes)&&paths.routes['11-0']&&paths.routes['13-1
   const table=new DutyTable(routes,readRC(dir,'timetable'),paths.turns)
 
   if(table.week==='2026-12-14'){
+    test('the first compatible departures stay reachable after a short early turn',()=>{
+      for(const [key,depart,turn] of [['8-0',351,368],['11-0',372,397]] as const){
+        const run=table.runs[key][5].find(r=>r.trip.departures[0]===depart*60)
+        assert.ok(run?.next)
+        assert.equal(run.next.key,key[0]==='8'?'8-1':'11-1')
+        assert.equal(run.next.start,turn*60)
+        assert.ok(run.next.start-run.next.arrive[0]>=25)
+        assert.equal(run.next.arrive[0],run.arrive.at(-1))
+      }
+    })
+
     test('a rider arriving at Maistraatintori can step off during the interline layover',()=>{
       const arrival=table.runs['11-0'][0].find(r=>r.trip.departures[0]===17*3600+46*60)
       const leader=table.runs['13-0'][0].find(r=>r.trip.departures[0]===17*3600+47*60)

@@ -251,7 +251,7 @@ function pairLoops(table:DutyTable,day:number){
     }
     const arrivals=keys.flatMap(k=>runs[k][day]).sort((a,b)=>arrival(a)-arrival(b)||a.uid.localeCompare(b.uid))
     const departures=keys.flatMap(k=>runs[turns[k].to][day]).sort((a,b)=>a.start-b.start||a.uid.localeCompare(b.uid))
-    pair(arrivals,departures,false,25)
+    pair(arrivals,departures,false,0)
   }
 }
 
