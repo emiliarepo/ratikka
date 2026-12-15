@@ -250,8 +250,8 @@ export class Player{
     this.last=0
     this.stale=true
   }
-  play(){
-    this.input.clear()
+  play(keepWalking=false){
+    if(!keepWalking)this.input.clear()
     this.input.mouse.hint(7500)
     hideMenu()
     this.pages.hide()

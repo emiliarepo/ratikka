@@ -2,6 +2,8 @@
 
 ## Map and movement
 
+- **Line 9 stays in Beta.** A separate trial controller completed all 216 calls in eight journeys. Six passed the full checks. On Monday at 11:07 on 9-0 a car and cyclist blocked each other at both 15 and 60 Hz. The trial remains outside the release. The [existing line 9 review](line-9-review.md) describes the shipped controller.
+
 - **Länsi-Pasila.** Before the new timetable, line 11 waited 165 m short of Maistraatintori behind 13 at 18:16 even with road traffic off. The revised 17:46 weekday vehicle opens its doors there just after 18:14 and continues as 13 at 18:18. This is a simulated pairing. Repeat with live traffic after changes to the street network.
 - **Traffic and handoffs.** [The revised controller](traffic-controller.md#expanded-city-checks) cleared the sampled Viikki bus conflict and both departure checks across 32 directions. The original controller could move a tram through a stopped bus after 30 seconds. The new one reports a stall and keeps the physical limit. The [line 9 replays](line-9-review.md) reproduced three separate road queues on Monday and Saturday. Continue testing busy periods and West Terminal handoffs. The Saturday 11:13 outbound 9 held for over three minutes between H0822 and H0824 at Kampintori, 2,663.5 m from the start. Recheck both rates before changing its label.
 - **Surface ownership.** The rebuilt Vallilanlaakso bend and Korkeasaari track bed passed the matched [release views](../qa/release_views.py). The corrected [bridge approach](road-joins.md) keeps the car visible throughout the line 5 replay. Retain surveyed kerbs, intentional tunnels and independent paths. Continue reviewing uphill windows and buried entrances separately.
@@ -18,7 +20,7 @@
 
 ## Metro section
 
-- [Ruoholahti to Kulosaari](metro.md) uses 18 entrance transfers. Stairways and corridors do not form a continuous walk to street level. Some entrances share a platform landing.
+- [Koivusaari to Kulosaari](metro.md) is in Beta. The [walks](metro-passage.md) connect all 21 street entrances to the platforms. Corridors fit the doors and landings. Shared ticket halls and intermediate junctions are approximate. At a shared landing, use Street exits to choose a different street door.
 - The game shows the service destination even where the installed section ends first. The planner identifies the last playable station. The metro does not yet save a ride for later.
 - Most dimensions outside the tracks and the M300 envelope are estimates. Check signs and seats again on small screens. WebKit emulation covers layout and controls. A long journey on physical Safari remains unverified.
 

@@ -1,0 +1,212 @@
+import {
+  BufferGeometry, Color, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
+  Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshPhongMaterial, RepeatWrapping,
+} from 'three'
+import { Batch, type Point } from '../stations/frame.js'
+
+interface Options {
+  run: number
+  rise: number
+  width: number
+  quality: 'light' | 'high'
+}
+
+const landing = (run: number) => Math.min(.55, run * .07)
+const transition = (run: number) => Math.min(1.05, run * .09)
+const slope = (run: number, rise: number) => rise / (run - 2 * landing(run) - transition(run))
+
+/** Continuous foot level. Both comb plates are inside the run. */
+export function escalatorHeight(x: number, run: number, rise: number) {
+  const d = Math.max(0, Math.min(x, run - x) - landing(run))
+  const t = transition(run)
+  const y = slope(run, rise) * (d < t ? d * d / (2 * t) : d - t / 2)
+  return x <= run / 2 ? y : rise - y
+}
+
+/** Horizontal metres per second. Reverse the sign in the negative-z lane. */
+export function escalatorSpeed(run: number, rise: number) {
+  return .65 / Math.hypot(1, slope(run, rise))
+}
+
+function ribbedAluminium(high: boolean) {
+  const n = 64, pixels = new Uint8Array(n * n * 4)
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const rib = [65, 99, 242, 210, 192, 184, 142, 78][x % 8]
+      const c = rib + ((x * 19 + y * 31 + x * y) % 13)
+      pixels.set([c, c, c, 255], (y * n + x) * 4)
+    }
+  }
+  const map = new DataTexture(pixels, n, n)
+  map.wrapS = map.wrapT = RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = LinearMipmapLinearFilter
+  map.anisotropy = high ? 8 : 2
+  map.needsUpdate = true
+  return map
+}
+
+function conveyor(run: number, rise: number, span: number, width: number, high: boolean) {
+  const comb = landing(run) * .63
+  const length = run - 2 * comb
+  const intervals = Math.ceil(length / Math.min(.395, .217 / slope(run, rise), comb))
+  const pitch = length / intervals
+  const count = intervals + 1
+  const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = []
+  // Unit depth along X. Each nose carries the vertical face down to the previous tread.
+  function strip(a: number, h: number, b: number, k: number, tint: number, shade: number) {
+    const start = positions.length / 3, color = new Color(tint)
+    for (const [x, y, light] of [[a, h, shade], [b, k, 1]]) {
+      for (const z of [-span / 2, span / 2]) {
+        positions.push(x, y, z)
+        colors.push(color.r * light, color.g * light, color.b * light)
+        uv.push(z / .078, x + y * 3)
+      }
+    }
+    indices.push(start, start + 1, start + 2, start + 2, start + 1, start + 3)
+  }
+  strip(0, -pitch * slope(run, rise) - .005, 0, -.006, 0x69757c, .35)
+  strip(0, -.006, .012, 0, 0xffc767, .64)
+  strip(.012, 0, .057, 0, 0xffca70, 1)
+  strip(.057, 0, .987, 0, 0x849199, 1.23)
+  strip(.987, 0, 1, 0, 0x252c30, 1)
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  const map = ribbedAluminium(high)
+  const material = new MeshPhongMaterial({ map, vertexColors: true, specular: 0x393e42, shininess: 28 })
+  const steps = new InstancedMesh(geometry, material, count * 2)
+  steps.instanceMatrix.setUsage(DynamicDrawUsage)
+  const transform = new Matrix4().makeScale(pitch, 1, 1), speed = escalatorSpeed(run, rise)
+  function update(seconds: number) {
+    for (let lane = 0; lane < 2; lane++) {
+      const sign = 2 * lane - 1
+      const distance = sign * seconds * speed
+      const offset = distance - Math.floor(distance / pitch) * pitch
+      for (let i = 0; i < count; i++) {
+        const x = comb + (i - 1) * pitch + offset
+        const y = escalatorHeight(x + pitch / 2, run, rise)
+        transform.setPosition(x, y, sign * width / 4)
+        steps.setMatrixAt(lane * count + i, transform)
+      }
+    }
+    steps.instanceMatrix.needsUpdate = true
+  }
+  update(0)
+  steps.computeBoundingSphere()
+  if (steps.boundingSphere) steps.boundingSphere.radius += pitch * 2
+  return { steps, update, dispose() {
+    steps.dispose()
+    geometry.dispose()
+    material.dispose()
+    map.dispose()
+  } }
+}
+
+export function createEscalator({ run, rise, width, quality }: Options) {
+  const group = new Group(), high = quality === 'high'
+  const frame = new Batch(p => p), panes: number[] = []
+  const height = (x: number) => escalatorHeight(x, run, rise)
+  const span = width / 2 - .32, comb = landing(run) * .63
+  const belt = conveyor(run, rise, span, width, high)
+  group.add(belt.steps)
+  const segments = Math.ceil(run / 1.35)
+  const nose = .218
+  const stations = new Set([0, nose, run - nose, run])
+  for (let i = 1; i < segments; i++) stations.add(run * i / segments)
+  for (let i = 0; i <= 8; i++) {
+    const x = landing(run) + transition(run) * i / 8
+    stations.add(x)
+    stations.add(run - x)
+  }
+  const samples = [...stations].sort((a, b) => a - b)
+  for (const direction of [-1, 1]) {
+    const centre = direction * width / 4
+    for (const end of [0, run]) {
+      const sign = end ? -1 : 1, y = height(end)
+      frame.box(end + sign * comb / 2, y - .085, centre, comb, .088, span, 0x8b9599)
+      frame.box(end + sign * (comb - .02), y + .003, centre, .04, .002, span, 0xdfad56)
+      for (let j = 1; j < 11; j++) {
+        frame.box(end + sign * (comb - .05) * j / 11, y + .003, centre, .005, .001, span, 0x505c63)
+      }
+    }
+    for (const side of [-1, 1]) {
+      const edge = centre + side * span / 2
+      const point = (x: number, h: number, w: number): Point => [x, height(x) + h, edge + side * w]
+      for (let i = 1; i < samples.length; i++) {
+        const a = samples[i - 1], b = samples[i]
+        function band(h: number, w: number, k: number, v: number, color: number, shade = 1) {
+          frame.quad(point(a,h,w), point(b,h,w), point(b,k,v), point(a,k,v), color, [shade,shade,1,1])
+        }
+        band(-.28, 0, .145, 0, 0x637079, .16)
+        band(.145, 0, .16, .01, 0xffe6b2)
+        band(.16, .01, .225, .055, 0xa2adb2, .38)
+        band(.225, .055, .225, .16, 0xbec9cb)
+        if (side === direction) band(.225, .16, -.28, .16, 0x505962)
+        if (a < nose || b > run - nose) continue
+        const A = point(a,.225,.084), B = point(b,.225,.084)
+        const C = point(b,.91,.084), D = point(a,.91,.084)
+        panes.push(...A,...B,...C,...C,...D,...A)
+        band(.89, .061, .922, .061, 0xffefd0, .83)
+        band(.89, .061, .89, .112, 0xe9ffff)
+        band(.89, .112, .922, .112, 0xbacacc)
+        band(.922, .035, .96, .035, 0x23282d, .42)
+        band(.96, .035, .975, .049, 0x51575b)
+        band(.975, .049, .975, .123, 0x292f33)
+        band(.975, .123, .96, .137, 0x444c50)
+        band(.96, .137, .922, .137, 0x191f24)
+        band(.922, .137, .922, .035, 0x171d20)
+      }
+      for (let j = 0; j <= segments; j++) {
+        const x = Math.max(nose, Math.min(run - nose, run * j / segments))
+        frame.box(x, height(x) + .22, edge + side * .084, .016, .69, .022, 0x89a6a7)
+        if (high) frame.box(x, height(x) + .20, edge + side * .084, .095, .09, .038, 0x818e94)
+      }
+      for (const end of [0, run]) {
+        const sign = end ? -1 : 1, y = height(end), z = edge + side * .086
+        frame.box(end + sign * .07, y - .10, z, .14, .32, .14, 0x627179)
+        frame.box(end + sign * .044, y + .22, z, .082, .31, .082, 0x839399)
+        // The rubber belt curls back into the newel above the lane indicator.
+        const arc = (angle: number, radius: number, w: number): Point => [
+          end + sign * (nose - radius * Math.sin(angle)), y + .759 + radius * Math.cos(angle), z + w,
+        ]
+        const slices = high ? 12 : 7
+        for (let j = 0; j < slices; j++) {
+          const a = j * Math.PI / (2 * slices), b = (j + 1) * Math.PI / (2 * slices)
+          frame.quad(arc(a,.216,-.051),arc(b,.216,-.051),arc(b,.216,.051),arc(a,.216,.051),0x2d3338)
+          for (const w of [-.051,.051]) {
+            frame.quad(arc(a,.163,w),arc(b,.163,w),arc(b,.216,w),arc(a,.216,w),0x191f24)
+            frame.quad(arc(a,0,w*.7),arc(b,0,w*.7),arc(b,.163,w*.7),arc(a,.163,w*.7),0x84959b)
+          }
+        }
+        frame.box(end + sign * .0285, y + .719, z, .053, .04, .102, 0x24292d)
+        frame.box(end + sign * .137, y + .72, z, .163, .039, .071, 0x84959b)
+        frame.box(end + sign * .042, y + .53, z, .08, .19, .145, 0x101a1f)
+        const led = (h: number, w: number): Point => [end + sign * .001, y + .625 + h, z + w]
+        if (sign === direction) {
+          for (const s of [-1, 1]) frame.quad(led(.065,0),led(.012,s*.052),led(-.014,s*.052),led(.036,0),0x51ffad)
+          frame.quad(led(-.058,-.011),led(-.058,.011),led(.044,.011),led(.044,-.011),0x51ffad)
+        } else frame.quad(led(-.015,-.05),led(-.015,.05),led(.015,.05),led(.015,-.05),0xff5843)
+      }
+    }
+  }
+  const releaseFrame = frame.finish(group)
+  const glass = new BufferGeometry()
+  glass.setAttribute('position', new Float32BufferAttribute(panes, 3))
+  glass.computeVertexNormals()
+  const material = new MeshPhongMaterial({
+    color: 0x75afb6, transparent: true, opacity: .31, side: DoubleSide,
+    depthWrite: false, shininess: 54, specular: 0xbadade, forceSinglePass: true,
+  })
+  group.add(new Mesh(glass, material))
+  return { group, update: belt.update, dispose() {
+    group.removeFromParent()
+    releaseFrame()
+    glass.dispose()
+    material.dispose()
+    belt.dispose()
+  } }
+}

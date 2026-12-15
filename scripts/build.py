@@ -69,6 +69,11 @@ METRO_SECTIONS = {'central': 'metro', 'extended': 'metro-five', 'east': 'metro-e
                   'lauttasaari': 'metro-lauttasaari', 'koivusaari': 'metro-koivusaari'}
 
 
+def metro_option(parser):
+    parser.add_argument('--metro', nargs='?', const='koivusaari', choices=METRO_SECTIONS,
+                        help='Include Koivusaari to Kulosaari, or select an earlier section')
+
+
 def install_metro(meta, section='central'):
     folder = METRO_SECTIONS[section]
     flags = [] if section == 'central' else ['--' + section]
@@ -116,8 +121,7 @@ def main():
     parser.add_argument('--simple', action='store_true', help=argparse.SUPPRESS)  # legacy no-op
     parser.add_argument('--colours', action='store_true', help='Fetch and sample the optional citywide photographic palette')
     parser.add_argument('--extras-only', action='store_true', help='Refresh map and decorations for an existing city')
-    parser.add_argument('--metro', nargs='?', const='koivusaari', choices=METRO_SECTIONS,
-                        help='Include Koivusaari to Kulosaari, or select an earlier section')
+    metro_option(parser)
     parser.add_argument('--mac', action='store_true', help='Also build the local macOS app')
     args = parser.parse_args()
     if args.extras_only and (args.fetch or args.colours):

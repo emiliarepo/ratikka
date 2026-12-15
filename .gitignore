@@ -619,7 +619,13 @@ __pycache__/
 /web/metro/kulosaari/index.js
 /web/metrosilta/east.js
 /web/metrosilta/rail.js
+/web/metro/escalator/index.js
 /web/metro/stations/islands.js
+/tests/metro-passage.test.mjs
+/web/metro/passage/index.js
+/web/metro/passage/layout.js
+/web/metro/passage/walk.js
+/web/metro/passage/view.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

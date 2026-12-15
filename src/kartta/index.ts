@@ -8,7 +8,7 @@ import {checkRoutes,networkFrom,context as canvasContext,type XY,type Projection
 import {clamp} from '../core/route.js'
 import {atlas,coverage} from './atlas.js'
 import {gestures,controls} from './input.js'
-import {linePath,stroke,networkLayer,clean} from './network.js'
+import {linePath,stroke,networkLayer,clean,badgeIndex} from './network.js'
 import {lettering,dot} from './lettering.js'
 
 type Approach=Readonly<ReturnType<typeof accessPoints>[number]>
@@ -173,7 +173,6 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   credit.setAttribute('aria-label','OpenStreetMap, HSL and municipal sources, licences and data downloads')
   root.append(credit)
   container.append(root)
-  const lines=networkLayer(network)
   let interactive=false,trains:Train[]=[],direction:string|null|undefined=null
   let key=Object.keys(routes)[0],layer=routes[key].line,shown=false,disposed=false,fitted=true,moving=false,dirty=true,frame=0
   let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,player:MapState["player"]=null
@@ -184,6 +183,17 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   const view={x:0,z:0,w:0,h:0,k:.1,dpr:1,screen}
   const area=coverage(meta.cells)
   const coveredAt=(x:number,z:number)=>area.contains(x,z)||!!onDeck?.(x,z)
+  const lines=networkLayer(network,coveredAt)
+  const anchors=new WeakMap<object,XY|null>()
+  function anchor(source:object,count:number,at:(i:number)=>XY,stops:MapStop[]){
+    let point=anchors.get(source)
+    if(point===undefined){
+      const index=badgeIndex(count,at,stops,coveredAt)
+      point=index<0?null:at(index)
+      anchors.set(source,point)
+    }
+    return point?screen(...point):null
+  }
   const bridges=new Map(Object.values(routes).flatMap(r=>r.bridgeRanges.map(b=>[b.points,b] as const)))
   const land=atlas(meta,()=>invalidate())
   const input=gestures(live,view,interact,tap,fit)
@@ -281,10 +291,11 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     const active=service(direction??key)
     const route=routes[key],playable=!!active||!direction||direction===key,line=active?.line??(playable?route.line:layer)
     const stopKey=playable?key:direction??key
-    let paths:XY[][],stops:MapStop[]
+    let paths:XY[][],stops:MapStop[],number:XY|null
     if(active){
       paths=[active.path.map(([x,z])=>screen(x,z))]
       stops=active.stops
+      number=anchor(active,active.path.length,i=>active.path[i],stops)
     }else if(playable){
       const step=Math.max(1,Math.floor(4/k/route.step)),points:XY[]=[]
       for(let i=Math.ceil(route.first/route.step);i<=route.last/route.step;i+=step){
@@ -293,10 +304,16 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       const last=route.pose(route.last)
       points.push(screen(last.x,last.z))
       paths=[points];stops=route.stops
+      const first=Math.ceil(route.first/route.step)
+      number=anchor(route,Math.floor(route.last/route.step)-first+1,i=>{
+        const [x,,z]=route.points[first+i]
+        return [x,z]
+      },stops)
     }else{
       const ref=(direction&&network.routes[direction])||lines.get(line)[0]
       paths=[ref.shape.map(p=>screen(...p))]
       stops=ref.stops.map(([code,name,x,z])=>({code,name,x,z}))
+      number=anchor(ref,ref.shape.length,i=>ref.shape[i],stops)
     }
     // Only uncompiled lines need clipping. Never cut the surveyed span or
     // either playable rail network at a missing terrain cell.
@@ -331,23 +348,10 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     const chosen=metro?.entrances.find(e=>e.x===selection?.x&&e.z===selection.z)
     if(selection&&!chosen)labels.protect(...screen(selection.x,selection.z),12)
 
-    labels.stops(visible,line,playable)
+    badge=labels.stops(visible,line,playable,w>410||!playable?number:null)
     metroHits=metro&&!active?labels.metro(metro.entrances,chosen):[]
     hits=playable||interactive?labels.hits:[]
-    const covered=([u,v]:XY)=>coveredAt(view.x+(u-w/2)/k,view.z+(v-h/2)/k)
-    badge=null
-    if(w>410||!playable){
-      const points=paths[0],mid=Math.floor(points.length/2)
-      for(let i=0;i<points.length;i+=Math.max(1,Math.floor(points.length/40))){
-        const p=points[(mid+i)%points.length]
-        if(covered(p)&&labels.badge(line,...p)){badge=p;break}
-      }
-    }
-    for(const route of others){
-      for(let i=15;i<route.points.length;i+=26){
-        if(covered(route.points[i])&&labels.badge(route.line,...route.points[i]))break
-      }
-    }
+    for(const route of others)if(route.badge)labels.badge(route.line,...route.badge)
     for(const route of others)labels.reserve(route.points)
     if(!active&&route)labels.bridges(route.bridgeRanges)
     labels.geography(land)

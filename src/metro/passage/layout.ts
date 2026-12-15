@@ -1,0 +1,111 @@
+import { escalatorHeight, escalatorSpeed } from '../escalator/index.js'
+import { platformFor, stationFrame, type Station } from '../stations/frame.js'
+
+interface Door { entrance:string; x:number; y:number; z:number; bearing:number }
+
+// Straight leads, signed turn radii (right positive), then belt runs on the three straights.
+type Plan = [street:number, deck:number, first:number, last:number, entryRun:number, middleRun:number, finalRun:number]
+const plans: Record<string, Plan> = {
+  n4107592801: [2.5,49,4,-4,0,11,45],
+  n4169114696: [2.5,2.5,-6,6,0,55,0],
+  n4709018766: [2.5,2.5,6,6,0,56,0],
+  n2399857026: [2.5,2.5,-15,15,0,59,0],
+  n4734044267: [2.5,2.5,12,12,0,58,0],
+  n14258325022: [2.5,2.5,-5,5,0,59,0],
+  n256267084: [2.5,2.5,15,-15,0,49,0],
+  n189437356: [2.5,15,5,-5,0,41,11],
+  n1369465775: [2.5,2.5,8,8,0,51,0],
+  n4435014124: [2.5,49,5,5,0,13,44],
+  n2246154380: [2.5,49,5,-5,0,13,44],
+  n189412266: [2.5,2.5,8,8,0,49,0],
+  n189415882: [2.5,2.5,-15,15,0,46,0],
+  n12045265830: [2.5,53,5,-5,0,0,49],
+  n12045265841: [2.5,53,-15,-15,0,0,49],
+  n269301672: [2.5,53,-6,-6,0,0,49],
+  n249348929: [2.5,53,-10,-10,0,0,49],
+  n249348934: [2.5,53,10,-10,0,0,49],
+  'n1110673069:0': [25,2.5,6,6,21,0,0],
+  'n1110673069:1': [15,2.5,5,5,11,10,0],
+  'n1721173720:0': [15,5,-5,-5,11,9,0],
+  'n1721173720:1': [2.5,15,-3.3,3.3,0,12,11],
+  n733672112: [2.5,2.5,6,-6,0,10,0],
+}
+
+function turn(from:number, to:number, radius:number) {
+  const full = 2 * Math.PI * Math.sign(radius)
+  return ((to - from) % full + full) % full
+}
+
+export function passage(station:Station, point:Door, deck:0|1) {
+  const platform = platformFor(station,deck)
+  const door = platform.entrances.find(e => e.id === point.entrance)!
+  const [x,y,z] = door.landing
+  const [cx,,cz] = stationFrame(platform).centre
+  const start = point.bearing + Math.PI, end = Math.atan2(cx-x,z-cz)
+  const [a,b,r,t,entry,middle,final] = plans[station.platforms ? door.id+':'+deck : door.id]
+
+  // Join the two turning circles by their common forward tangent.
+  const ax = point.x + a*Math.sin(start) + r*Math.cos(start)
+  const az = point.z - a*Math.cos(start) + r*Math.sin(start)
+  const bx = x - b*Math.sin(end) + t*Math.cos(end)
+  const bz = z + b*Math.cos(end) + t*Math.sin(end)
+  const dx = bx-ax, dz = bz-az
+  const straight = Math.sqrt(dx*dx + dz*dz - (t-r)**2)
+  const tangent = Math.atan2(dx,-dz) - Math.atan2(t-r,straight)
+  const h = start + turn(start,tangent,r)
+  const k = h + turn(h,end,t)
+  const u = a + (h-start)*r, v = u + straight, w = v + (k-h)*t
+  const length = w+b
+  const runs = [
+    {s:2.5, run:entry},
+    {s:u+(straight-middle)/2, run:middle},
+    {s:length-2.5-final, run:final},
+  ].filter(f => f.run > 0)
+  const total = runs.reduce((n,f) => n + f.run,0)
+  let level = point.y
+  const flights = runs.map(({s,run}) => {
+    const rise = (y-point.y)*run/total
+    const base = level
+    level += rise
+    return {s,run,rise,base,speed:escalatorSpeed(run,Math.abs(rise))}
+  })
+
+  function sample(s:number, offset=0) {
+    s = Math.max(0,Math.min(length,s))
+    let bearing:number, px:number, pz:number
+    if (s < a) {
+      bearing = start
+      px = point.x + s*Math.sin(start)
+      pz = point.z - s*Math.cos(start)
+    } else if (s < v) {
+      bearing = start + (Math.min(s,u)-a)/r
+      px = ax - r*Math.cos(bearing) + Math.max(0,s-u)*Math.sin(h)
+      pz = az - r*Math.sin(bearing) - Math.max(0,s-u)*Math.cos(h)
+    } else if (s < w) {
+      bearing = h + (s-v)/t
+      px = bx - t*Math.cos(bearing)
+      pz = bz - t*Math.sin(bearing)
+    } else {
+      bearing = k
+      px = x + (s-length)*Math.sin(k)
+      pz = z - (s-length)*Math.cos(k)
+    }
+    let height = point.y, slope = 0, carry = 0, half = 1.54
+    for (const f of flights) {
+      const d = s-f.s
+      half = Math.min(half,1.38 + Math.max(-d,d-f.run,0)*.16)
+      if (d < 0) break
+      if (d > f.run) {
+        height = f.base + f.rise
+        continue
+      }
+      height = f.base + escalatorHeight(d,f.run,f.rise)
+      slope = (escalatorHeight(d+.001,f.run,f.rise)-escalatorHeight(d-.001,f.run,f.rise))/.002
+      carry = f.speed
+      break
+    }
+    return {x:px+offset*Math.cos(bearing), y:s===length ? y : height,
+      z:pz+offset*Math.sin(bearing), bearing, half, carry, slope}
+  }
+  return {length,sample,flights,breaks:[0,a,u,v,w,length],station,label:door.label}
+}

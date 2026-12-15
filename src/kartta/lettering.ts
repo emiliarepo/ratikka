@@ -68,7 +68,7 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     c.textAlign='center';c.textBaseline='middle';c.fillText(line,x,y+.5)
     return true
   }
-  function stops(nodes:StopNode[],line:string,playable:boolean){
+  function stops(nodes:StopNode[],line:string,playable:boolean,number:XY|null){
     const small=w<540,routeInk=colours.route(line)
     const ordered=nodes.slice().sort((a,b)=>b.priority-a.priority)
     const printedNodes:StopNode[]=[]
@@ -81,6 +81,9 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
       dot(c,n.u,n.v,size,paper,routeInk,n.end?3:2.3)
       if(n.end)dot(c,n.u,n.v,2,routeInk)
     }
+    // Keep platform dots and selection pins above the number in priority.
+    // Stop names can choose another side. A blocked number waits for space.
+    const shown=number&&badge(line,...number)?number:null
     for(const n of printedNodes){
       const {u,v,name,end}=n
       if(small&&!end&&k<.03&&playable)continue
@@ -115,6 +118,7 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
         if(placed)break
       }
     }
+    return shown
   }
   function metro(points:readonly MetroEntrance[],chosen?:MetroEntrance){
     const targets:MetroHit[]=[]

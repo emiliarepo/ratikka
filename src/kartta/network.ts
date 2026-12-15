@@ -1,5 +1,5 @@
 import {mapColours} from './palette.js'
-import type {Network,Projection,XY} from './data.js'
+import type {Location,Network,Projection,XY} from './data.js'
 import {colour} from './palette.js'
 
 const offsets={a:0,b:0,dx:0,dz:0,shared:false}
@@ -73,24 +73,45 @@ function bundle(main:Network["routes"][string][],active:string){
   return paths.filter(p=>p.line!==active)
 }
 
-export function networkLayer(network:Network){
+// Pick one point on the source alignment, independent of screen size and
+// zoom-dependent stroke sampling. Prefer clear spans near the middle.
+export function badgeIndex(count:number,at:(i:number)=>XY,stops:readonly Location[],covered:(x:number,z:number)=>boolean){
+  let best=-1,score=-1
+  const stride=Math.max(1,Math.floor(count/256))
+  for(let i=0;i<count;i+=stride){
+    const [x,z]=at(i)
+    let room=500**2
+    for(const stop of stops)room=Math.min(room,(x-stop.x)**2+(z-stop.z)**2)
+    const value=room/(1+Math.abs(2*i/(count-1||1)-1))
+    if(value>score&&covered(x,z)){best=i;score=value}
+  }
+  return best
+}
+
+export function networkLayer(network:Network,covered:(x:number,z:number)=>boolean){
   const routes=Object.values(network.routes)
   const lines=[...new Set(routes.map(r=>r.line))].sort((a,b)=>a.localeCompare(b,'fi',{numeric:true}))
   const get=(line:string)=>routes.filter(r=>r.line===line)
-  let bundles:ReturnType<typeof bundle>=[],anchor:string|undefined
+  const prepare=(active:string)=>bundle(lines.filter(s=>s===active||/^\d+$/.test(s)).map(line=>get(line)[0]),active)
+    .map(({nodes,line})=>{
+      const stops=get(line)[0].stops.map(([,,x,z])=>({x,z}))
+      const index=badgeIndex(nodes.length,i=>[nodes[i].a,nodes[i].b],stops,covered)
+      return {line,nodes,index}
+    })
+  let bundles:ReturnType<typeof prepare>=[],anchor:string|undefined
   function overview(c:CanvasRenderingContext2D,{k,screen,w}:Projection,active:string){
     if(anchor!==active){
       anchor=active
-      bundles=bundle(lines.filter(s=>s===active||/^\d+$/.test(s)).map(line=>get(line)[0]),active)
+      bundles=prepare(active)
     }
     const width=Math.min(4.5,Math.max(2.15,k*9)),hero=Math.min(7,Math.max(4,w*.005))
-    const projected=bundles.map(({line,nodes})=>{
+    const projected=bundles.map(({line,nodes,index})=>{
       const points=nodes.map((n):XY=>{
         const [u,v]=screen(n.a,n.b)
         const gap=width+1.2+(n.shared?(hero-width)/2+1:0)
         return [u+n.dx*gap,v+n.dz*gap]
       })
-      return {line,points}
+      return {line,points,badge:points[index]}
     })
     const colours=mapColours()
     for(const {points} of projected){linePath(c,points);stroke(c,colours.paper,width+2.2)}

@@ -1,3 +1,6 @@
+import {passageView} from './passage/view.js'
+import {passage} from './passage/layout.js'
+import {PassageWalk} from './passage/walk.js'
 import {clock} from '../core/route.js'
 import {button,icon,requireNode as get,write} from '../ui/art.js'
 import {tell} from '../ui/title.js'
@@ -24,6 +27,10 @@ export class MetroClient {
   readonly service
   world?:Underground
   private pickup?:Point
+  private readonly hall=passageView()
+  private path?:{point:Point;deck:0|1;route:ReturnType<typeof passage>}
+  private preparing?:PassageWalk
+  private ready?:PassageWalk
   private refresh=0
   private buttons=''
   private readonly sign=get('enter-metro')
@@ -44,10 +51,23 @@ export class MetroClient {
       this.points.find(q=>Math.abs(p.y-q.y)<2.1&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
     if(entry&&entry!==this.pickup){
       const station=this.data.stations.find(s=>s.id===entry.station)!
-      sign.textContent='Enter '+station.fi+' · '+entry.label+(app.settings.touch?'':'  (E)')
+      sign.textContent=station.fi+' '+entry.label+' · Walk in or '+(app.settings.touch?'tap to skip':'press E to skip')
     }
     sign.hidden=!entry||app.hidden
     this.pickup=entry
+    if(!entry||!p){this.hall.clear();return}
+    const i=this.data.stations.findIndex(s=>s.id===entry.station)
+    const direction=i===this.data.stations.length-1?1:0
+    if(Math.cos(p.bearing-entry.bearing)<0&&g.view==='walk')
+      this.hall.draw(stage.display,stage.camera,this.layout(entry,direction),!!app.settings.quality,g.clock,true,'street')
+    if(g.pace<.1)return
+    const dx=p.x-entry.x,dz=p.z-entry.z
+    const forward=-(g.velocity.x*Math.sin(entry.bearing)-g.velocity.z*Math.cos(entry.bearing))
+    const outward=dx*Math.sin(entry.bearing)-dz*Math.cos(entry.bearing)
+    const lateral=dx*Math.cos(entry.bearing)+dz*Math.sin(entry.bearing)
+    if(forward>.6*g.pace&&outward<=.11&&outward>-.5&&Math.abs(lateral)<.95&&Math.cos(p.bearing-entry.bearing)<-.4){
+      this.begin({mode:'walk',time:g.clock,direction,index:direction?0:i,entrance:entry.entrance},p)
+    }
   }
   private page(html:string,diagram?:Parameters<Player['pages']['metro']>[1]){
     const a=this.app
@@ -59,12 +79,12 @@ export class MetroClient {
     this.world?.silence()
     a.pages.metro(html,diagram)
   }
-  begin(start:MetroStart){
+  begin(start:MetroStart,walker?:{x:number;y:number;z:number;bearing:number;pitch:number}){
     const a=this.app
     if(!this.world)a.save()
     this.rate=1
     const stage=a.stage
-    a.input.clear()
+    if(!walker)a.input.clear()
     stage.sound.resetSpeech()
     stage.sound.menu()?.catch(()=>{})
     const ctx=stage.sound.context()??undefined
@@ -75,15 +95,77 @@ export class MetroClient {
       c.textContent=line??''
       c.hidden=!line||!a.settings.captions
     },Math.floor(Math.random()*0x1000000),stage)
-    this.world.journey.start(start)
+    const j=this.world.journey
+    j.start(start)
+    if(walker&&this.pickup){
+      Object.assign(j.person,walker)
+      this.passageAt(this.pickup,true)
+    }
     this.world.reset()
-    this.resume()
+    this.resume(!!walker)
   }
-  private resume(){
+  private layout(point:Point,deck:0|1){
+    if(this.path?.point===point&&this.path.deck===deck)return this.path.route
+    const station=this.data.stations.find(s=>s.id===point.station)!
+    const route=passage(station,point,deck)
+    this.path={point,deck,route}
+    return route
+  }
+  private passageAt(point:Point,inbound:boolean){
+    const j=this.world!.journey
+    const path=this.layout(point,j.direction)
+    j.access=new PassageWalk(path,point.entrance,inbound,j.person)
+    this.preparing=this.ready=inbound?j.access:undefined
+    this.refresh=0
+  }
+  private stepAccess(x:number,z:number){
+    const j=this.world!.journey,p=j.person,walk=j.access
+    if(!walk){
+      const gate=j.nearestExit()
+      if(!gate||j.exitDistance()>1.1)return
+      const [ex,,ez]=gate.landing
+      if(Math.hypot(p.x-x,p.z-z)<.00001)return
+      const point=this.points.find(e=>e.entrance===gate.id)!
+      const layout=this.layout(point,j.direction)
+      const facing=layout.sample(layout.length).bearing+Math.PI
+      const outward=(p.x-ex)*Math.sin(facing)-(p.z-ez)*Math.cos(facing)
+      const cross=(p.x-ex)*Math.cos(facing)+(p.z-ez)*Math.sin(facing)
+      const along=(p.x-x)*Math.sin(facing)-(p.z-z)*Math.cos(facing)
+      if(Math.cos(p.bearing-facing)>.55&&along>0&&outward>=-.12&&outward<.5&&Math.abs(cross)<.95)
+        this.passageAt(point,false)
+      return
+    }
+    if(walk.reached==='platform'){
+      j.access=undefined
+      this.preparing=this.ready=undefined
+      this.refresh=0
+      return
+    }
+    const a=this.app,e=this.points.find(e=>e.entrance===walk.entrance)!
+    if((walk.s<28||walk.reached==='street')&&this.preparing!==walk){
+      this.preparing=walk
+      void a.stage.city.prepare(e).then(()=>{
+        if(j.access===walk)this.ready=walk
+      },()=>{
+        if(j.access!==walk)return
+        this.preparing=undefined
+        tell('Waiting for the street to load.')
+      })
+    }
+    if(walk.reached==='street'&&this.ready===walk){
+      const time=j.clock
+      this.end(true)
+      a.stage.emerge({mode:'walk',key:e.key,time,point:{...e,bearing:p.bearing,pitch:p.pitch}})
+      a.play(true)
+      a.save()
+    }
+  }
+  private resume(keepWalking=false){
     const a=this.app
     get('menu').hidden=true
     get('wash').style.opacity='0'
-    a.pages.hide();a.input.clear()
+    a.pages.hide()
+    if(!keepWalking)a.input.clear()
     a.game.paused=true
     a.hidden=false
     a.playing=true
@@ -118,9 +200,11 @@ export class MetroClient {
     else this.resume()
     return true
   }
-  end(){
+  end(keepWalking=false){
+    this.preparing=this.ready=undefined
     this.world?.dispose()
     this.world=undefined
+    this.hall.clear()
     this.buttons=''
     this.hud.hidden=true
     this.hud.replaceChildren()
@@ -128,8 +212,7 @@ export class MetroClient {
     a.playing=false
     a.hidden=false
     a.pages.hide()
-    a.input.clear()
-    a.input.draw()
+    if(!keepWalking){a.input.clear();a.input.draw()}
     get('menu').inert=false
   }
   private role(){
@@ -175,6 +258,18 @@ export class MetroClient {
       }else if(name==='settings')a.pages.show('settings')
       else if(name==='metro-help')this.help()
       else if(a.pages.type==='settings')return false
+      return true
+    }
+    if(j.access&&['transfer','board','wait','doors','reverse','exits','take'].includes(name)){
+      if(name==='transfer'){
+        const walk=j.access
+        if(walk.inbound){
+          const q=walk.route.sample(walk.route.length)
+          Object.assign(j.person,{x:q.x,y:q.y,z:q.z,bearing:q.bearing,pitch:-.07})
+          j.access=undefined
+        }else walk.reached='street'
+        this.refresh=0
+      }
       return true
     }
     if(name==='camera'||name.startsWith('cam')){
@@ -239,7 +334,7 @@ export class MetroClient {
     }else if(stations.some(s=>s.platforms)){
       transfer=' At Kalasatama, choose Other platform or press R to cross by the concourse. Then press T to wait for a train.'
     }
-    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. At an open door or exit, press E. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C to change views. Press Q at an open door to take the controls. Space opens or closes the doors. Hold W for power, S for brake, F for an emergency stop. Automatic braking protects the end of each run.</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
+    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. Walk towards a metro entrance or exit to use the escalators. Keep right to ride. Use E for a quick transfer or to board at an open door. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C to change views. Press Q at an open door to take the controls. Space opens or closes the doors. Hold W for power, S for brake, F for an emergency stop. Automatic braking protects the end of each run.</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
   }
   locate(p:{x:number;z:number;index?:number},focus=false){
     const j=this.world?.journey
@@ -312,7 +407,12 @@ export class MetroClient {
       rate.classList.toggle('fast',this.rate>1)
     }
     let hint='',buttons=''
-    if(!f){
+    if(j.access){
+      const walk=j.access
+      const end=walk.inbound?'Platform':'Exit '+walk.route.label
+      write('metro-route',end+' · '+Math.ceil(walk.remaining)+' m')
+      buttons=btn('transfer','Skip walk','E')
+    }else if(!f){
       const dir=j.nearerTrack(),next=j.next(dir)??j.next(dir?0:1)
       if(j.canBoard())buttons=btn('transfer','Board train','E')
       else if(j.exitDistance()<=3)buttons=btn('exits','Street exits','')
@@ -345,15 +445,30 @@ export class MetroClient {
     if(!w)return
     const a=this.app
     if(a.playing){
+      const {x,z}=w.journey.person
       const mode=w.journey.mode
       w.journey.advance(dt*(mode==='walk'?1:this.rate),a.input.sample(dt))
+      if(mode==='walk'&&w.journey.walking)this.stepAccess(x,z)
+      if(!this.world)return
       if(w.journey.mode!==mode)this.role()
       if(now>=this.refresh){this.update();this.refresh=now+100}
     }
-    if(a.playing||a.stale)w.render(a.stage.display,dt,!a.playing)
+    if(a.playing||a.stale){
+      const j=w.journey,display=a.stage.display
+      w.render(display,dt,!a.playing)
+      if(j.access){
+        const walk=j.access
+        this.hall.draw(display,w.camera,walk.route,!!a.settings.quality,j.clock,walk.s<8||walk.route.length-walk.s<=9)
+      }else if(j.walking&&j.exitDistance()<4.5){
+        const door=j.nearestExit()!
+        const point=this.points.find(e=>e.entrance===door.id)!
+        this.hall.draw(display,w.camera,this.layout(point,j.direction),!!a.settings.quality,j.clock,true,'platform')
+      }else this.hall.clear()
+    }
   }
   dispose(){
     this.world?.dispose()
+    this.hall.dispose()
     this.entrances.dispose()
   }
 }
