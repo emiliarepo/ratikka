@@ -69,6 +69,20 @@ def compiled_modules(commit):
 def soundtrack(revision):
     if not git('ls-tree','--name-only',revision,'web/audio/score.js','src/audio/score.ts'):
         return
+    pieces=('menu','bay','city','night','dawn','arcade','lamps','ferry')
+    prefix='web/audio/tracks/'
+    tracked=set(git('ls-tree','-r','--name-only',revision,prefix).decode().splitlines())
+    if tracked:
+        expected={prefix+piece+'.mp3' for piece in pieces}
+        if tracked != expected:
+            raise ValueError('Incomplete or unexpected tracked soundtrack inventory.')
+        for piece in pieces:
+            name=piece+'.mp3'
+            data=git('show',revision+':'+prefix+name)
+            if not data.startswith(b'ID3'):
+                raise ValueError('Invalid tracked score asset '+name)
+            yield 'audio/tracks/'+name,data
+        return
     take=ROOT/'.local/score/take.json'
     if not take.is_file():
         raise ValueError('Run score/install.py to prepare the original soundtrack.')
@@ -77,7 +91,6 @@ def soundtrack(revision):
         for name in ('studio.py','journeys.py','render.py'))).hexdigest()
     if ledger['composition'] != source:
         raise ValueError('Re-render the score from the matching revision.')
-    pieces=('menu','bay','city','night','dawn','arcade','lamps','ferry')
     if set(ledger['output']) != {piece+'.mp3' for piece in pieces}:
         raise ValueError('Incomplete or unexpected soundtrack inventory.')
     for piece in pieces:
@@ -108,7 +121,7 @@ def speech(revision):
         raise ValueError('Missing speech index digest.')
     for name in outputs:
         if name != 'index.json' and not re.fullmatch(
-                r'(stops/[A-Z][0-9]{4}|voices/[a-z]+-(fi|en|sv))\.mp3', name):
+                r'(stops/[A-Z][0-9]{4}|voices/[a-z]+(?:-[a-z]+)*-(fi|en|sv))\.mp3', name):
             raise ValueError('Unsafe speech asset '+name)
         file = folder/name
         if file.resolve() != file or not file.is_file():
@@ -164,11 +177,11 @@ def assemble(destination, project, revision):
             file.parent.mkdir(parents=True,exist_ok=True)
             file.write_bytes(data)
         for f in git('ls-tree','-r','--name-only',commit,'web/').decode().splitlines():
-            if f.endswith('/test.js'):
+            if f.endswith('/test.js') or f.startswith(('web/audio/speech/', 'web/audio/tracks/')):
                 continue
             if ((Path(f).suffix not in {'.js','.css','.html','.txt','.ttf','.svg'}
                 and f != 'web/identity/ratikka-helsinki.png')
-                or f.startswith(('web/city/','web/vendor/','web/audio/speech/'))):
+                or f.startswith(('web/city/','web/vendor/'))):
                 raise ValueError('Review new source type '+f)
             data = git('show',commit+':'+f)
             if f=='web/view/stage.js':
@@ -195,7 +208,12 @@ def assemble(destination, project, revision):
         meta.pop('models', None)
         # Older revisions only understand the compiler's ordinary Int16 grid.
         compact_heights = (base/'core/elevations.js').is_file()
-        if compact_heights:
+        source_heights = meta.get('tileHeights')
+        if source_heights not in (None, 'hPlanes'):
+            raise ValueError('Unrecognized source tile height format.')
+        if source_heights == 'hPlanes' and not compact_heights:
+            raise ValueError('The selected client cannot read compact city tiles.')
+        if compact_heights and source_heights is None:
             if __package__:
                 from .compact_tiles import compact
             else:
@@ -213,7 +231,7 @@ def assemble(destination, project, revision):
                 raise ValueError('Invalid tile key')
             name = 'tiles/'+key+'.rc'
             data=(city/name).read_bytes()
-            if compact_heights:
+            if compact_heights and source_heights is None:
                 verify('city/'+name,data)
                 data=compact(data)
             put('city/'+name,data)
