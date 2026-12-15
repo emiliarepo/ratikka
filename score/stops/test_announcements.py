@@ -1,0 +1,126 @@
+"""Check source readings alone or the complete rendered package against both networks."""
+import gzip
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+import zipfile
+
+import announce as a
+
+inputs = []
+
+
+class Announcements(unittest.TestCase):
+    def test_readings(self):
+        names = {("Aalto-yliopisto (M)", "Aalto-univ. (M)"): {"E0772"},
+                 ("Linnanmäki (pohj.)", "Borgbacken (norra)"): {"H1", "H2"},
+                 ("Vermo", "Vermo"): {"E2"}}
+        rows = list(a.prompts(names))
+        self.assertEqual(rows[0]["prompts"], ["Aalto yliopisto.", "Aaltouniversitetet."])
+        self.assertEqual(rows[1]["prompts"], ["Linnanmäki, pohjoinen.", "Borgbacken, norra."])
+        self.assertEqual(rows[1]["codes"], ["H1", "H2"])
+        self.assertEqual(rows[2]["prompts"], ["Vermo.", "Vermo."])
+        with self.assertRaises(ValueError):
+            list(a.prompts({("Unreviewed 3", "Stop"): {"H1"}}))
+
+    def test_gtfs_cross_check(self):
+        with tempfile.TemporaryDirectory() as folder:
+            feed = Path(folder) / "feed.zip"
+            path = Path(folder) / "paths.rc"
+            with zipfile.ZipFile(feed, "w") as archive:
+                archive.writestr("stops.txt", "stop_id,stop_code,stop_name\n1,H1,Kalevankatu\n2,H2,Nihti\n")
+                archive.writestr("translations.txt", "table_name,field_name,language,translation,field_value\n"
+                                 "stops,stop_desc,sv,Kalevagatan,Kalevankatu\n"
+                                 "stops,stop_desc,sv,Other,Nihti\n"
+                                 "stops,stop_name,sv,Knekten,Nihti\n")
+            stops = [dict(id="1", code="H1", name="Kalevankatu", name_sv="Kalevagatan"),
+                     dict(id="2", code="H2", name="Nihti", name_sv="Knekten")]
+            def pack():
+                with gzip.open(path, "wt") as f:
+                    json.dump({"routes": {"12-0": {"stops": stops}}}, f)
+            pack()
+            self.assertEqual(a.coverage([path], feed),
+                             {("Kalevankatu", "Kalevagatan"): {"H1"}, ("Nihti", "Knekten"): {"H2"}})
+            stops[1]["name_sv"] = "Other"
+            pack()
+            with self.assertRaises(ValueError):
+                a.coverage([path], feed)
+
+    def test_delivery(self):
+        if not inputs:
+            self.skipTest("pass hsl.zip and the released and extended paths.rc files")
+        import numpy as np
+        import soundfile as sf
+        feed, released, extended = inputs
+        data = json.loads((a.OUT / "manifest.json").read_text())
+        self.assertEqual(data["version"], 1)
+        self.assertEqual(data["notice"], a.NOTICE)
+        self.assertEqual(data["voice"], a.VOICE)
+        self.assertEqual(data["model"], a.S3)
+        self.assertEqual(data["gtfs"], a.digest(feed))
+        self.assertEqual(data["paths"], [a.digest(released), a.digest(extended)])
+        self.assertEqual(data["sources"], a.digest(a.SOURCES))
+        self.assertEqual(data["script"], a.digest(Path(a.__file__)))
+        self.assertEqual(data["readings"], a.digest(a.READINGS))
+        clips = data["clips"]
+        expected = list(a.prompts(a.coverage([released, extended], feed)))
+        self.assertEqual(len(clips), len(expected))
+        by_code = {}
+        durations, peaks, levels, pauses = [], [], [], []
+        for clip, source in zip(clips, expected):
+            key = source["id"]
+            with self.subTest(key=key):
+                self.assertEqual({k: clip[k] for k in source}, source)
+                self.assertEqual(clip["seed"], int(key[1:]))
+                self.assertEqual(clip["path"], f"clips/{key}.mp3")
+                path = a.OUT / clip["path"]
+                self.assertEqual(a.digest(path), clip["sha256"])
+                for code in clip["codes"]:
+                    self.assertNotIn(code, by_code)
+                    by_code[code] = (clip["fi"], clip["sv"])
+                x, rate = sf.read(path, dtype="float32")
+                self.assertEqual(sf.info(path).format, "MP3")
+                self.assertEqual((rate, x.ndim), (24000, 1))
+                self.assertTrue(np.isfinite(x).all())
+                duration = len(x) / rate
+                durations.append(duration)
+                self.assertAlmostEqual(duration, clip["duration"], delta=.002)
+                self.assertTrue(1.2 < duration < 6, duration)
+                peaks.append(float(abs(x).max()))
+                self.assertLess(peaks[-1], .985)
+                end = round(clip["fiEnd"] * rate)
+                start = end + round(.2 * rate)
+                self.assertLess(abs(x[end+240:start-240]).max(), .001)
+                for part in (x[:end], x[start:]):
+                    levels.append(float(np.sqrt(np.mean(part ** 2))))
+                    self.assertTrue(.025 < levels[-1] < .11, levels[-1])
+                    active = np.flatnonzero(abs(part) > .01)
+                    self.assertGreater((active[-1] - active[0]) / rate, .25)
+                    self.assertLess(np.diff(active).max() / rate, .55)
+                    self.assertLess(active[0] / rate, .35)
+                    self.assertLess((len(part)-active[-1]) / rate, .4)
+                pauses.append((start + np.flatnonzero(abs(x[start:]) > .01)[0]
+                               - np.flatnonzero(abs(x[:end]) > .01)[-1]) / rate)
+                self.assertTrue(.19 < pauses[-1] < .75, pauses[-1])
+        for path, count in [(released, 30), (extended, 32)]:
+            with gzip.open(path) as f:
+                routes = json.load(f)["routes"]
+            self.assertEqual(len(routes), count)
+            if path == extended:
+                self.assertTrue({"15-0", "15-1"} <= routes.keys())
+            for route in routes.values():
+                self.assertTrue(route["stops"])
+                for stop in route["stops"]:
+                    self.assertEqual(by_code[stop["code"]], (stop["name"], stop["name_sv"]))
+        print(len(by_code), "platforms,", len(clips), "clips")
+        for label, series in [("duration", durations), ("peak", peaks), ("RMS", levels), ("pause", pauses)]:
+            print(label, round(min(series), 4), round(max(series), 4))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 4:
+        inputs = list(map(Path, sys.argv[1:]))
+        del sys.argv[1:]
+    unittest.main()
