@@ -23,6 +23,7 @@ CACHE = ROOT / '.local/sources'
 OUTPUT = ROOT / '.local/metro/metro.rc'
 EXTENDED_OUTPUT = ROOT / '.local/metro-five/metro.rc'
 DAYLIGHT_OUTPUT = ROOT / '.local/metro-daylight/metro.rc'
+KULOSAARI_OUTPUT = ROOT / '.local/metro-kulosaari/metro.rc'
 EAST_OUTPUT = ROOT / '.local/metro-east/metro.rc'
 M300_DOORS = [-39.31, -32.31, -25.31, -18.055, -11.055, -4.055,
               4.055, 11.055, 18.055, 25.31, 32.31, 39.31]
@@ -156,7 +157,7 @@ def timetable(feed, spec, tags, section):
         controls = route[start:start+len(expected)]
         require(start > 0 and start+len(expected) < len(route)
                 and all(r[6:8] == ['0', '0'] for r in controls), f'non-through trip {tid}')
-        require(all(60 <= seconds(b[1])-seconds(a[2]) <= 120
+        require(all(60 <= seconds(b[1])-seconds(a[2]) <= (180 if a[3] == '1420602' else 120)
                     for a, b in zip(controls, controls[1:])), tid)
         selected_calls = controls[section]
         fi = trip['trip_headsign']
@@ -282,9 +283,10 @@ def islands(stations, edges, tags, xy, ways):
 def validate(data):
     require(data['version'] == 1 and data['train'] == TRAIN, 'format')
     stations = {st['id']: st for st in data['stations']}
-    require(len(stations) == len(data['stations']) in (3, 5, 6, 7)
+    require(len(stations) == len(data['stations']) in (3, 5, 6, 7, 8)
             and [d['id'] for d in data['directions']] == [0, 1], 'coverage')
-    daylight = len(stations) == 7
+    daylight = len(stations) >= 7
+    kulosaari = len(stations) == 8
     extended = len(stations) >= 5
     rails = []
     for direction in data['directions']:
@@ -303,10 +305,14 @@ def validate(data):
         if daylight:
             mouth = direction['bore'][1-index]
             sections = [[0., mouth], [mouth, s[-1]]]
+            if kulosaari:
+                from .metro_kulosaari import check_sections
+                check_sections(direction, s)
+                sections[1-index][1-index] = direction['underpass'][index]
             boundary = (mouth, 70 if index else 80)
             require(direction['bore'] == sections[index] and direction['surface'] == sections[1-index]
                     and mouth in s and boundary in map(tuple, direction['limits'])
-                    and 960 < np.ptp(direction['surface']) < 975,
+                    and (kulosaari or 960 < np.ptp(direction['surface']) < 975),
                     'daylight boundary')
             # Only the existing north cut, w18380572, exceeds 3.2%.
             if index:
@@ -322,9 +328,11 @@ def validate(data):
         offsets = [stop['s'] for stop in stops]
         order = list(reversed(stations)) if index else list(stations)
         central = [c['s'] for c in stops if c['station'] in ('1000102', '1000103', '1000104')]
+        legs = np.diff(offsets)[::1-2*index]
         require([c['station'] for c in stops] == order
                 and all(450 <= distance <= 630 for distance in np.diff(central))
-                and all(450 <= distance <= 1200 for distance in np.diff(offsets))
+                and all(450 <= distance <= 1200 for distance in legs[:6])
+                and (not kulosaari or 1790 < legs[-1] < 1820)
                 and min(offsets[0], s[-1]-offsets[-1]) >= (TAIL if extended else TAIL-1), 'continuation')
         for stop in stops:
             station = stations[stop['station']]
@@ -333,6 +341,8 @@ def validate(data):
             island = Polygon(deck[:, [0, 2]])
             # Hakaniemi's two mapped platform lines are only about 10 m apart.
             minimum_width = 9.5 if station['id'] == '1000105' else 10
+            if kulosaari and station['id'] == '1000108':
+                minimum_width = 6.6
             if right:
                 minimum_width = 4.8
                 require(station['platform'] == station['platforms'][0] and len(station['platforms']) == 2,
@@ -365,10 +375,13 @@ def validate(data):
                 == {(day, line) for day in days for line in ('M1', 'M2')}, 'service week')
         require(len(trips) == len({(t['date'], t['id']) for t in trips}), 'duplicate trip')
         previous = None
+        intervals = [(60, 120)]*(len(stops)-1)
+        if kulosaari:
+            intervals[0 if index else -1] = (120, 180) if index else (120,)
         for trip in trips:
             times = trip['departures']
             require(len(times) == len(stops) and times == trip['arrivals'] and times[0] > 0
-                    and all(b-a in (60, 120) for a, b in zip(times, times[1:])), trip['id'])
+                    and all(b-a in allowed for a, b, allowed in zip(times, times[1:], intervals)), trip['id'])
             midnight = date.fromisoformat(trip['date']).toordinal()*86400
             absolute = [midnight+t for t in times]
             if previous:
@@ -378,7 +391,7 @@ def validate(data):
         from shapely.ops import substring
         bores = [substring(rail, *d['bore']) for rail, d in zip(rails, data['directions'])]
         require(bores[0].distance(bores[1]) > 10, 'opposing bores')
-        for i, deck in enumerate(data['stations'][-1]['platforms']):
+        for i, deck in enumerate(stations['1000107']['platforms']):
             require(Polygon(np.array(deck)[:, [0, 2]]).distance(rails[1-i]) > 5, 'opposite deck')
     require(rails[0].distance(rails[1]) > (3.45 if daylight else 10), 'opposing trains')
 
@@ -396,7 +409,8 @@ def selection(extended):
     return spec
 
 
-def compile_metro(*, extended=False, east=False, daylight=False):
+def compile_metro(*, extended=False, east=False, daylight=False, kulosaari=False):
+    daylight = daylight or kulosaari
     east = east or daylight
     extended = extended or east
     spec = selection(extended)
@@ -409,6 +423,15 @@ def compile_metro(*, extended=False, east=False, daylight=False):
         for i, track in enumerate(spec['tracks']):
             outside = track['surface'] = extra['ways'][i]
             track['ways'] = outside+track['ways'] if i else track['ways']+outside
+    if kulosaari:
+        from . import metro_kulosaari
+        island = json.loads((ROOT/'sources/metro/kulosaari.json').read_text())
+        spec['stations'].append(island['station'])
+        for i, track in enumerate(spec['tracks']):
+            added = island['ways'][i]
+            track['ways'] = added+track['ways'] if i else track['ways']+added
+            tunnel = added[-2 if i else 1]
+            track['surface'] = track['surface']+[w for w in added if w != tunnel]
     section = slice(None) if extended else slice(1, -1)
     pbf = CACHE/'osm/Helsinki.osm.pbf'
     gtfs = CACHE/'hsl/hsl.zip'
@@ -418,6 +441,16 @@ def compile_metro(*, extended=False, east=False, daylight=False):
     tags, xy, ways = read_osm(pbf, spec)
     with ZipFile(gtfs) as feed:
         calls, trips = timetable(feed, spec, tags, section)
+    if kulosaari:
+        spec['stations'].pop()
+        island_calls = [calls[0].pop(), calls[1].pop(0)]
+        for i, track in enumerate(spec['tracks']):
+            added = island['ways'][i]
+            bridge = added[1 if i else -2]
+            require(all(tags[w]['maxspeed'] == '80' for w in added)
+                    and tags[bridge]['bridge'] == 'yes', 'Kulosaari track')
+            track['ways'] = [w for w in track['ways'] if w not in added]
+            track['surface'] = extra['ways'][i]
     if daylight:
         terminal = spec['stations'].pop()
         outer_calls = [calls[0].pop(), calls[1].pop(0)]
@@ -429,6 +462,10 @@ def compile_metro(*, extended=False, east=False, daylight=False):
         for i, direction in enumerate(directions):
             metro_daylight.connect(direction, spec['tracks'][i], ways, outer_calls[i], ROOT/'web/city/paths.rc')
         stations.append(metro_daylight.station(terminal, tags, xy, ways, surface, EDGE, round(12.2+TRAIN['floor'], 2)))
+    if kulosaari:
+        for i, direction in enumerate(directions):
+            metro_kulosaari.connect(direction, island, ways, island_calls[i], ROOT/'web/city/paths.rc', TRAIN['floor'])
+        stations.append(metro_kulosaari.island(island['station'], ways, tags, xy, surface, EDGE))
     data = dict(version=1, week=spec['week'], train=TRAIN, stations=stations, directions=directions)
     validate(data)
     return gzip.compress(json.dumps(data, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode(),
@@ -440,10 +477,11 @@ if __name__ == '__main__':
     parser.add_argument('--extended', action='store_true', help='include Ruoholahti and Hakaniemi')
     parser.add_argument('--east', action='store_true', help='include Ruoholahti through Sörnäinen')
     parser.add_argument('--daylight', action='store_true', help='include Ruoholahti through Kalasatama')
+    parser.add_argument('--kulosaari', action='store_true', help='include Ruoholahti through Kulosaari')
     args = parser.parse_args()
-    output = (DAYLIGHT_OUTPUT if args.daylight else EAST_OUTPUT if args.east
+    output = (KULOSAARI_OUTPUT if args.kulosaari else DAYLIGHT_OUTPUT if args.daylight else EAST_OUTPUT if args.east
               else EXTENDED_OUTPUT if args.extended else OUTPUT)
-    payload = compile_metro(extended=args.extended, east=args.east, daylight=args.daylight)
+    payload = compile_metro(extended=args.extended, east=args.east, daylight=args.daylight, kulosaari=args.kulosaari)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(payload)
     print(output, len(payload), hashlib.sha256(payload).hexdigest())
