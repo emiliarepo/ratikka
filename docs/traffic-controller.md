@@ -74,6 +74,12 @@ The driver checks the next track stop line too. When it would block
 a neighbouring crossing, the driver waits before that crossing so its
 queue can drain first.
 
+A bus can cross the front of a queue and turn back across its tail.
+The rear car may reach the turn while the front car is still braking.
+If the front car is braking for that bus, the rear car checks where
+it would stop behind the front car and leaves the turn open. Braking
+for a different vehicle does not give the bus this priority.
+
 A driver already taking a turn has priority while the rear clears.
 Among other drivers, the longer wait wins, followed by track occupancy,
 speed and stable ID. For each request in that order, the planner follows
@@ -109,6 +115,23 @@ exit for the rear of the vehicle. A parallel lane can share the track for
 an entire block, so a driver there only needs room to start moving. If a
 stopped tram blocks a turn, the driver keeps their place in the incoming
 queue until the turn opens.
+
+## Tram clearance on curves
+
+The road controller follows the assigned tram's section poses. It samples
+every half metre along the rail and extends each sampled section by
+25 cm at both ends. A parked tram or a driver clearing the approach uses the exact
+current body with 13 cm clearance. The X54 keeps its 1.35 m half-width
+including side allowance. An unknown fleet keeps both the long articulated
+body and the straight envelope. The journey checks test each frame against
+the assigned sections independently of the sweep cache.
+
+After building, run `node --test tests/curve-clearance.test.mjs`. The
+fixtures sample the bends near H0822 and H0658. On the prepared city the
+through lane at H0658 cleared the X34 by 0.69 m, while the tighter turn
+overlapped the cab by 0.24 m. At H0822 a car cleared the Valmet by 2.87 m
+but overlapped the old straight envelope by 0.53 m. These are separating
+axis measurements from the two stationary replays.
 
 ## Reading a replay
 
@@ -177,6 +200,20 @@ loop had room for one more car. Two approaches repeatedly exchanged
 that slot before either reached the loop. The focused tests vary
 vehicle size, speed, approach distance and arrival order. Check that
 both approaches clear and only one entrant uses the last available slot.
+
+### Opposing traffic at rejoin
+
+On Monday 9-1 at 60 Hz, a bus rejoined beside an approaching car on
+way 122869890. Both had room to start. Neither could pass the other
+once the bus turned. The two drivers stopped each other by 41,822 s.
+
+Check the same pair with the [portable bend test](../tooling/tests/turning-room.test.mts).
+It moves the car 10 cm each way and checks immediate entry when the car
+starts 15 m farther back. For the city replay, run
+`node qa/flow_sweep.mjs --case=9-1,0,11:14,0,21,board --hz=60`.
+In the local trace the pair planner rejected the placement at 41,813.98 s.
+The bus rejoined at the same position at 41,815.98 s, after the car
+passed. Check later queues separately.
 
 ## Local evidence
 
@@ -344,4 +381,20 @@ done
 node qa/flow_sweep.mjs --case=9-1,5,11:17,0,26,board --hz=15
 node qa/road-ride.mjs web/city all 15 --first-leg --time=07:30
 node qa/road-ride.mjs web/city all 60 --first-leg --time=17:32
+```
+
+## Braking queue replay
+
+The Saturday 11:13 outbound ride on line 9 served all 27 stops even
+when a bus and two cars remained stuck after the tram passed them.
+The local replay now completes without a stalled road loop at 15 and
+60 Hz. Both first legs on line 12 had zero road and rail waits at both
+rates. The portable test in `queue-exit.test.mts` repeats the turn
+with and without a through car that briefly slows the bus.
+
+```sh
+for hz in 15 60; do
+  node qa/flow_sweep.mjs --case=9-0,5,11:13,0,26,board --hz="$hz"
+  node qa/flow_sweep.mjs --case=12-0,0,09:13,0,1 --case=12-1,3,14:41,0,1 --hz="$hz"
+done
 ```

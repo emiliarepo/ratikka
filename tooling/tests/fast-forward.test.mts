@@ -80,19 +80,31 @@ test('indexed departures and shared track match full scans through clock and ser
     }
   })
 
-type Approach={key:string;min:number;max:number}
+type Approach={group:unknown[];min:number;max:number}
 function isApproach(value:unknown):value is Approach{
-  return !!value&&typeof value==='object'&&'key' in value&&typeof value.key==='string'&&
+  return !!value&&typeof value==='object'&&'group' in value&&Array.isArray(value.group)&&
     'min' in value&&typeof value.min==='number'&&'max' in value&&typeof value.max==='number'
 }
-function cachedApproaches(separation:Separation,key:string,s:number):Approach[]{
-  // Inspect the internal pruning cache only in this regression, not the public API.
+// Production caches the stable bucket for each route. Relate a span to
+// its route by identity even when all of the buckets are currently empty.
+function cachedApproaches(separation:Separation,key:string,s:number){
   const approach:unknown=Reflect.get(separation,'approaches')
-  assert.equal(typeof approach,'function')
   if(typeof approach!=='function')throw Error('Missing approach cache')
-  const rows:unknown=Reflect.apply(approach,separation,[key,s])
-  assert.ok(Array.isArray(rows)&&rows.every(isApproach))
-  return rows
+  const spans:unknown=Reflect.apply(approach,separation,[key,s])
+  assert.ok(Array.isArray(spans)&&spans.every(isApproach))
+  const keys=new Map<unknown[],string>()
+  const buckets:unknown=Reflect.get(separation,'groups')
+  assert.ok(buckets instanceof Map)
+  for(const [route,group] of buckets as Map<unknown,unknown>){
+    assert.ok(typeof route==='string'&&Array.isArray(group))
+    keys.set(group,route)
+  }
+  assert.equal(keys.size,buckets.size)
+  return spans.map(({group,min,max})=>{
+    const route=keys.get(group)
+    assert.ok(route,'the leader bucket must belong to a route')
+    return {key:route,min,max}
+  })
 }
 
 // Compare the cached bounds with a direct calculation on either side of
@@ -113,7 +125,7 @@ test('approach pruning keeps leaders at merges, diamonds and linked departures',
         for(const other of Object.keys(routes)){
           const links=sharing.ranges(key,other)
           const diamonds=sharing.diamonds?.get(key)?.get(other)??[]
-          const turn=table.turns?.[key]?.to===other
+          const turn=table.turns?.[key]?.to===other||table.sharedTurns?.get(key)?.has(other)
           if(!links.length&&!diamonds.length&&!turn&&other!==key)continue
           const span=spans.get(other)
           for(const s of [low,low+.02,low+75,low+149.999999]){

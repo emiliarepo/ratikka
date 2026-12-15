@@ -626,6 +626,15 @@ __pycache__/
 /web/metro/passage/layout.js
 /web/metro/passage/walk.js
 /web/metro/passage/view.js
+/tests/crossing-exit.test.mjs
+/tests/curve-clearance.test.mjs
+/tests/idle-approach.test.mjs
+/tests/linked-circuits.test.mjs
+/tests/queue-exit.test.mjs
+/tests/returning-crossing.test.mjs
+/tests/ring-exit.test.mjs
+/tests/turning-room.test.mjs
+/web/traffic/turning.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

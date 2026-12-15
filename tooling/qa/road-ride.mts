@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {readRC} from './ajot.mjs'
-import {routesFrom,type Section} from '../web/core/route.js'
-import {DutyTable,dutyRoutes,bodySections} from '../web/core/duties.js'
+import {routesFrom} from '../web/core/route.js'
+import {DutyTable,dutyRoutes} from '../web/core/duties.js'
 import {reversedCall} from './flow_sweep.mjs'
 import {Cab} from '../web/core/drive.js'
 import {spacing,type RoadRoom} from '../web/core/separation.js'
@@ -12,9 +12,7 @@ import {Session} from '../web/core/session.js'
 import {Ground,cellKey,hydrate} from '../web/core/spatial.js'
 import {fitBridges,section} from '../web/bridges/index.js'
 import {createSharing} from '../web/sharing/index.js'
-import {lengths} from '../web/interior/layout.js'
-import {x34Sections,x34Spec} from '../web/x34/spec.js'
-import {valmetSections,valmetSpec} from '../web/valmet/spec.js'
+import {trainBody} from '../web/traffic/clearance.js'
 import {createTraffic,overlaps} from '../web/traffic/index.js'
 import {finite,list,record} from '../web/core/rc.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
@@ -118,7 +116,7 @@ function ride(key:string,hz:number,period:number){
     const waiting=drive?Math.abs(t.s-prior)<1e-6&&!t.doors&&!t.interlock&&!t.open:chart<=local+1e-8
     if(frames&&waiting){
       held+=1/hz
-      const train={key:game.key,s:t.s,speed:t.speed,flip:t.flip}
+      const train={key:game.key,s:t.s,speed:t.speed,flip:t.flip,stock:game.stock}
       const road=room(train)
       if(road<.1&&traffic.room.yielding(train)){
         yieldWait+=1/hz
@@ -146,14 +144,11 @@ function ride(key:string,hz:number,period:number){
     assert.ok(held<budget&&game.clock<deadline,here+' duty stalled at '+chart.toFixed(2))
     local=chart
     prior=t.s
-    // Check both the road planner's reserved envelope and each shorter car's
-    // actual cab and tail swing on lines with short platforms.
-    const bodies:RoadBox[]=[{...focus,h:17,w:1.35}]
-    const add=(parts:readonly Section[],sizes:readonly number[],w:number)=>parts.forEach((b,j)=>bodies.push({...b,
-      tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),h:sizes[j]/2,w}))
-    add(bodySections(game.route,t.s,lengths,t.flip),lengths,1.35)
-    if(game.stock==='x34')add(x34Sections(game.route,t.s),x34Spec.lengths,x34Spec.width/2)
-    if(game.stock==='valmet')add(valmetSections(game.route,t.s),valmetSpec.lengths,valmetSpec.width/2)
+    // Test the exact articulated body at this frame, independently of
+    // the controller's sampled and padded sweep and its coarse rejection.
+    const {parts,spec}=trainBody(game.route,t.s,game.stock,t.flip)
+    const bodies:RoadBox[]=parts.map((b,j)=>({...b,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),
+      h:spec.lengths[j]/2,w:spec.width/2}))
     const current=new Map<number,ViewActor & RoadBox>()
     for(const a of traffic.update({dt:0,focus,limit:Infinity})){
       const [h,w]=sizes[a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}

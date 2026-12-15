@@ -1,15 +1,39 @@
+import {Route,type Section} from '../core/route.js'
+import {bodySections} from '../core/duties.js'
+import type {Stock} from '../core/stock.js'
+import {lengths as x54} from '../interior/layout.js'
+import {x34Sections,x34Spec} from '../x34/spec.js'
+import {valmetSections,valmetSpec} from '../valmet/spec.js'
+import {sparakoffSections,sparakoffSpec} from '../sparakoff/spec.js'
+
+interface TrainBody {
+  parts:readonly Section[]
+  spec:{lengths:readonly number[];width:number}
+}
+const x54Spec={lengths:x54,width:2.7}
+
+// Same truck chords and pins as the visible fleet. Only the double-ended
+// X54 changes physical ends. Retain its existing 14 cm side allowance.
+export function trainBody(route:Route,s:number,stock:Stock,flip?:boolean):TrainBody{
+  switch(stock){
+    case 'x34':return {parts:x34Sections(route,s),spec:x34Spec}
+    case 'valmet':return {parts:valmetSections(route,s),spec:valmetSpec}
+    case 'sparakoff':return {parts:sparakoffSections(route,s),spec:sparakoffSpec}
+    case 'x54':return {parts:bodySections(route,s,x54,flip),spec:x54Spec}
+  }
+}
+
 // Occupancy is independent of render distance, the camera and tile visibility.
 interface Point { x:number, y:number, z:number }
 interface Axis extends Point { tx:number, tz:number }
 interface Box extends Axis { h:number, w:number }
 interface Actor { p:Box, prev:Box, crossing?:boolean, lease?:number }
-interface Train { claim?:number, key:string, s:number, speed?:number, flip?:boolean, parked?:boolean }
+interface Train { stock?:Stock, claim?:number, key:string, s:number, speed?:number, flip?:boolean, parked?:boolean }
 interface Path { pose(s:number):Axis }
 type Contact = (a:Box,b:Box,margin?:number)=>boolean
 type Sections<R extends Path> = (route:R,s:number,lengths:readonly number[],flip?:boolean)=>Array<Point & { yaw:number }>
 
-// Half-metre samples with longitudinal overlap. Retain the straight centre
-// envelope too, including the outside swing on a tight bend.
+// Half-metre samples with longitudinal overlap.
 const pitch=.5
 // The road planner keeps 40 m ready, including heading samples up to
 // 3 m ahead. Reserve the next 35 m of a closing vehicle plus a bus length
@@ -18,27 +42,35 @@ const ahead=50
 export function createClearance<A extends Actor,R extends Path>(routes:Record<string,R>,lengths:readonly number[],
   sections:Sections<R>,contact:Contact,sample:(actor:A,d:number)=>Box){
   const half=lengths.reduce((sum,n)=>sum+n,0)/2
+  function bodyAt(route:R,t:Train,s:number,pad:number){
+    const model=t.stock&&route instanceof Route?trainBody(route,s,t.stock,t.flip):undefined
+    const parts=model?.parts??sections(route,s,lengths,t.flip)
+    const sizes=model?.spec.lengths??lengths
+    const w=model?model.spec.width/2:1.35
+    const body=parts.map((b,j)=>({
+      x:b.x,y:b.y,z:b.z,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),w,h:sizes[j]/2+pad
+    }))
+    // Without a fleet assignment keep both the long articulated tram
+    // and the straight envelope used by pose-only callers.
+    if(!model)body.push({...route.pose(s),w,h:half+pad})
+    return body
+  }
   // Cache 5 m spans of the alignment. Project every section corner onto
-  // a common pair of axes, including the straight centre envelope. A
-  // negative span test skips ten poses without approximating the curve.
+  // a common pair of axes. A negative span test skips ten poses without
+  // approximating the curve.
   const span=10
   interface Sweep {first:number;rows:Box[][];axis:Axis;h:number;w:number}
   const cache=new Map<string,Sweep>()
   function sweep(train:Train,i:number){
     const first=Math.floor(i/span)*span
-    const id=train.key+'/'+Number(!!train.flip)+'/'+first
+    const id=train.key+'/'+train.stock+'/'+Number(!!train.flip)+'/'+first
     const saved=cache.get(id)
     if(saved)return saved
     const route=routes[train.key],axis=route.pose((first+span/2)*pitch)
     const rows:Box[][]=[]
     let h=0,w=0
     for(let k=first;k<first+span;k++){
-      const s=k*pitch
-      const body=sections(route,s,lengths,train.flip).map((b,j)=>({
-        x:b.x,y:b.y,z:b.z,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),
-        w:1.35,h:lengths[j]/2+pitch/2
-      }))
-      body.push({...route.pose(s),w:1.35,h:half+pitch/2})
+      const body=bodyAt(route,train,k*pitch,pitch/2)
       for(const b of body){
         const x=b.x-axis.x,z=b.z-axis.z
         const cos=Math.abs(b.tx*axis.tx+b.tz*axis.tz),sin=Math.abs(b.tx*axis.tz-b.tz*axis.tx)
@@ -71,7 +103,12 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
   let fleet:readonly A[]=[]
   const paths=new Map<A,Box[]>()
   interface Constraint {limit:number;actor?:A}
-  const limits=new Map<string,Constraint>()
+  // Several models or directions can share a half-metre sample. Keep
+  // those rare collisions separate without formatting a key per tram.
+  interface Cached extends Constraint {
+    key:string;stock?:Stock;flip:boolean;dir:number;range:number;next?:Cached
+  }
+  const limits=new Map<number,Cached>()
   let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity
   function refresh(actors:readonly A[]){
     fleet=actors
@@ -92,9 +129,10 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
     const speed=Math.abs(t.speed??0)
     const range=Math.ceil((speed*speed/1.8+2*speed+ahead)/10)*10
     const start=Math.round(t.s/pitch)
-    const id=[t.key,!!t.flip,start,dir,range].join('/')
-    const saved=limits.get(id)
-    if(saved)return saved
+    const saved=limits.get(start)
+    for(let c=saved;c;c=c.next){
+      if(c.key===t.key&&c.stock===t.stock&&c.flip===!!t.flip&&c.dir===dir&&c.range===range)return c
+    }
     let limit=Infinity,actor:A|undefined
     const origin=route.pose(t.s)
     const reach=range+31
@@ -125,7 +163,7 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
             // A road user on the rails can be waiting for an oncoming
             // vehicle to turn across the track. Leave room for that turn
             // even when the oncoming lane itself clears the tram's flank.
-            const centre=body[body.length-1]
+            const centre=route.pose(i*pitch)
             for(const a of candidates){
               if(dir*(a.p.tx*centre.tx+a.p.tz*centre.tz)>-.35)continue
               const direct=body.some(b=>contact(a.p,b,.13)||contact(a.prev,b,.13))
@@ -168,21 +206,37 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
         if(Number.isFinite(limit))break
       }
     }
-    const result={limit,actor}
-    limits.set(id,result)
+    const result={limit,actor,key:t.key,stock:t.stock,flip:!!t.flip,dir,range,next:saved}
+    limits.set(start,result)
     return result
   }
   function room(t:Train,dir=1){
     return Math.max(0,constraint(t,dir).limit-dir*t.s)
   }
 
+  // The final steering check can allow a driver to leave a safety margin
+  // but must never grant a move into the actual body. Reuse the exact
+  // section poses across drivers, even between half-metre sweep samples.
+  const current=new WeakMap<Train,{key:string;s:number;stock?:Stock;flip?:boolean;body:Box[]}>()
+  function present(t:Train){
+    const {key,s,stock,flip}=t
+    const saved=current.get(t)
+    if(saved&&saved.key===key&&saved.s===s&&saved.stock===stock&&saved.flip===flip)return saved.body
+    const body=bodyAt(routes[key],t,s,0)
+    current.set(t,{key,s,stock,flip,body})
+    return body
+  }
+  function contactAtRest(t:Train,p:Box){
+    return present(t).some(b=>contact(p,b,0))
+  }
+
   function protect(t:Train){
     const v=t.speed??0,dir=t.claim??(v<0?-1:1)
     const start=Math.round(t.s/pitch)
     if(t.parked&&!v){
-      const body=boxes(t,start)
-      const contactAtRest=(p:Box)=>body.some(b=>contact(p,b,.13))
-      return ()=>contactAtRest
+      const body=t.stock?present(t):boxes(t,start)
+      const parked=(p:Box)=>body.some(b=>contact(p,b,.13))
+      return ()=>parked
     }
     const horizon=Math.abs(v)*4.8+ahead
     // Speed alone loses the crossing as soon as the tram stops for
@@ -215,8 +269,8 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
       // A vehicle already committed ahead must be able to leave. It still
       // respects the present body. The tram in turn follows it via room().
       if(occupied(actor,.13,size)){
-        const present=boxes(t,start)
-        return (p:Box)=>present.some(b=>contact(p,b,.13))
+        const body=t.stock?present(t):boxes(t,start)
+        return (p:Box)=>body.some(b=>contact(p,b,.13))
       }
       // The tram cannot claim through a road user it must follow. Let a
       // committed turn use the gap beyond that stop, preserving the
@@ -236,8 +290,14 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
     }
   }
   function occupied(t:Train,p:Box){
-    return !!routes[t.key]?.pose&&Number.isFinite(t.s)&&
-      boxes(t,Math.round(t.s/pitch)).some(b=>contact(p,b,.35))
+    if(!routes[t.key]?.pose||!Number.isFinite(t.s))return false
+    // Seed and rejoin against one second of motion along the track.
+    const v=t.speed??0,start=Math.round(t.s/pitch)
+    const steps=t.stock?Math.ceil(Math.abs(v)/pitch):0
+    for(let i=0;i<=steps;i++){
+      if(boxes(t,start+Math.sign(v)*i).some(b=>contact(p,b,.35)))return true
+    }
+    return false
   }
-  return {room,refresh,protect,occupied,blocker:(t:Train,dir=1)=>constraint(t,dir).actor}
+  return {room,refresh,protect,occupied,contactAtRest,blocker:(t:Train,dir=1)=>constraint(t,dir).actor}
 }

@@ -2,7 +2,7 @@
 
 ## Map and movement
 
-- **Line 9 stays in Beta.** A separate trial controller completed all 216 calls in eight journeys. Six passed the full checks. On Monday at 11:07 on 9-0 a car and cyclist blocked each other at both 15 and 60 Hz. The trial remains outside the release. The [existing line 9 review](line-9-review.md) describes the shipped controller.
+- **Line 9 stays in Beta.** The 1.8.1 traffic controller completed all 216 calls in eight journeys. Six passed the full checks. On Monday at 11:07 on 9-0 a car and cyclist blocked each other at both 15 and 60 Hz. The [earlier line 9 review](line-9-review.md) describes the previous controller.
 
 - **Länsi-Pasila.** Before the new timetable, line 11 waited 165 m short of Maistraatintori behind 13 at 18:16 even with road traffic off. The revised 17:46 weekday vehicle opens its doors there just after 18:14 and continues as 13 at 18:18. This is a simulated pairing. Repeat with live traffic after changes to the street network.
 - **Traffic and handoffs.** [The revised controller](traffic-controller.md#expanded-city-checks) cleared the sampled Viikki bus conflict and both departure checks across 32 directions. The original controller could move a tram through a stopped bus after 30 seconds. The new one reports a stall and keeps the physical limit. The [line 9 replays](line-9-review.md) reproduced three separate road queues on Monday and Saturday. Continue testing busy periods and West Terminal handoffs. The Saturday 11:13 outbound 9 held for over three minutes between H0822 and H0824 at Kampintori, 2,663.5 m from the start. Recheck both rates before changing its label.

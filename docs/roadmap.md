@@ -10,6 +10,8 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 - **Release scope, 15 December.** Show the usual yellow Beta pill in the line list and selector for M1 and M2 in both directions. Keep the route labels on the map itself to line numbers. A number must stay on the same geographic point when zooming or panning. Verify line 10 and other lines in both directions. Use simple walkable links for every door, retain optional quick access and defer ticket halls and further traffic changes. Finish the running line 9 matrix and report failures. Combine the two films into one local export under two minutes. Show the real escalator descent and the corrected station geometry. Check for an unobstructed view at the bottom of every bank. Keep all video off Sites and out of Git. Release the checked game on the existing site.
 
+**Patch decision, 15 December.** Ship the tested controller in 1.8.1 for the improvement in completed journeys. Keep line 9 in Beta.
+
 **Current priorities.** Keep detailed ticket halls, further traffic changes and station expansion deferred. The two original films and the 117-second [combined cut](../cinema/journey/README.md) remain local.
 
 - Walk between streets and platforms. Test all entrances, moving escalator carry, smooth camera height, turning back, boarding and leaving via another exit at 15 and 60 Hz. Keep accessible shortcuts optional.
@@ -20,7 +22,7 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 **City import.** Every ordinary tile should get the same [geometry checks](#automated-city-checks), including places people walk to away from tram lines. Repair clear cases automatically. Keep uncertain geometry intact and return the source, location, level and reason for review. Test negative coordinates, missing neighbours, contradictory elevations, malformed footprints and pedestrian passages. Make quick local rebuilds produce the same result as a fresh city. Keep ignored paths limited to generated files, caches, private inputs and protected data. Verify the ignore rules in a clean checkout.
 
-**Live.** [RATIKKA 1.8.0](https://ratikka.emiliarepo.dev/) offers M1 and M2 in the regular map selector. Both share the [ten-station Metro Beta](metro.md) from Koivusaari to Kulosaari. The 21 street entrances include five at Sörnäinen. Tram lines 5, 5T, 7 and 8 have graduated from Beta. Keep line 9 in Beta while the [road queues](line-9-review.md) remain reproducible.
+**Live.** [RATIKKA 1.8.1](https://ratikka.emiliarepo.dev/) offers M1 and M2 in the regular map selector. Both share the [ten-station Metro Beta](metro.md) from Koivusaari to Kulosaari. The 21 street entrances include five at Sörnäinen. Tram lines 5, 5T, 7 and 8 have graduated from Beta. Keep line 9 in Beta while the [road queues](line-9-review.md) remain reproducible.
 
 **In parallel.** Address the [terminus queues](issues.md#map-and-movement), pedestrian controls, memory pressure on Safari and [graphics in motion](#graphics-and-trees). Verify the shared network at 15 and 60 Hz. Keep release checks for each Beta line independent. Preserve a clear entry point to the game on GitHub, with the postcard, Play link, suggested rides, current coverage, About text and project topics.
 

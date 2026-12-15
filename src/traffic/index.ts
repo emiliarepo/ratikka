@@ -1,3 +1,4 @@
+import type {Stock} from '../core/stock.js'
 import type {Routes} from '../core/route.js'
 
 type XYZ=readonly [number,number,number]
@@ -5,9 +6,9 @@ interface Planar {x:number;z:number}
 interface Axis extends Planar {y:number;tx:number;tz:number}
 interface Box extends Axis {h:number;w:number}
 interface RoadSample extends Box {v:number;track?:boolean}
-interface Tram extends Axis {uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
+interface Tram extends Axis {stock?:Stock;uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
 // A Session sends route chainage; camera/title callers can use a placed body.
-type TimedTram=Pick<Tram,'uid'|'claim'|'speed'|'flip'|'doors'|'parked'> & {key:string;s:number}
+type TimedTram=Pick<Tram,'stock'|'uid'|'claim'|'speed'|'flip'|'doors'|'parked'> & {key:string;s:number}
 type TramInput=Tram|TimedTram
 type Claimant=Pick<TimedTram,'uid'|'key'|'s'>
 interface VisibleRoadUser extends Planar {
@@ -57,6 +58,7 @@ interface Actor extends RouteState {
   braking?:boolean;steering?:boolean;crossing?:boolean;sleeping?:boolean;lease:number;blockedBy?:Actor|Tram;gate?:string;departing?:boolean;forecast?:RoadSample[]
 }
 type Grid<T>=Map<number,T[]>
+type Draining=Map<Tram,Set<Box>>
 type Contact=(p:Box,margin:number)=>boolean
 type Reservation=(p:Box,committed?:boolean)=>Contact|undefined
 type Clearance=ReturnType<typeof createClearance<Actor,Routes[string]>>
@@ -66,6 +68,7 @@ function add<T>(grid:Grid<T>,key:number,value:T){
   if(row)row.push(value)
   else grid.set(key,[value])
 }
+import {trapsPair} from './turning.js'
 import {createClearance} from './clearance.js'
 import {bodySections} from '../core/duties.js'
 import {lengths} from '../interior/layout.js'
@@ -140,8 +143,8 @@ function random(a:{seed:number}){
   a.seed=(Math.imul(a.seed,1664525)+1013904223)>>>0
   return a.seed/4294967296
 }
-function plan(a:RouteState){
-  while(a.remaining<40){
+function plan(a:RouteState,distance=40){
+  while(a.remaining<distance){
     const road=a.path[a.path.length-1]
     if(road.dest)throw Error('Traffic route must end on a road')
     let choice:Turn|undefined,score=-1
@@ -197,12 +200,13 @@ function insert(grid:Grid<Actor>,a:Actor){
   const key=bin(a.p.x,a.p.z)
   add(grid,key,a)
 }
-function neighbours(grid:Grid<Actor>,a:Actor){
+function neighbours(grid:Grid<Actor>,a:Actor,radius=lookahead){
   const near=[],key=bin(a.p.x,a.p.z)
-  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+  const reach=Math.ceil(radius/cell)
+  for(let i=-reach;i<=reach;i++)for(let j=-reach;j<=reach;j++){
     const list=grid.get(key+i+65536*j)
     if(list)for(const b of list)if(b!==a&&
-      (a.p.x-b.p.x)**2+(a.p.z-b.p.z)**2<36**2)near.push(b)
+      (a.p.x-b.p.x)**2+(a.p.z-b.p.z)**2<radius**2)near.push(b)
   }
   return near
 }
@@ -210,6 +214,7 @@ function intersectsTrain(p:Box,t:Tram,clearance:Clearance){
   // The longest car is 34 m. Avoid materialising articulated sections
   // and swept boxes across town when seeding or rejoining a road.
   if((p.x-t.x)**2+(p.z-t.z)**2>(54+Math.abs(t.speed||0))**2)return false
+  if(timed(t)&&t.stock)return clearance.occupied(t,p)
   return overlaps(p,tramBox(t,1))||(timed(t)&&clearance.occupied(t,p))
 }
 // A replay describes positions along directed edges. Route planning,
@@ -235,7 +240,7 @@ function replay(data:TrafficData,starts:readonly RoadStart[]):Actor[]{
   return actors.sort((a,b)=>a.id-b.id)
 }
 
-function spawn(data:TrafficData,routes:Routes,trams:readonly Tram[],clearance:Clearance){
+function spawn(data:TrafficData,routes:Routes,trams:readonly Tram[],clearance:Clearance,conflict:(a:Actor,b:Actor)=>boolean){
   const actors:Actor[]=[],grid:Grid<Actor>=new Map(),rng={seed:121212}
   const rail=Object.values(routes||{}).flatMap(r=>(r.points||[]).filter((_,i)=>i%20===0))
   // Index the same 20 m samples once. The spacing and random stream must
@@ -270,7 +275,7 @@ function spawn(data:TrafficData,routes:Routes,trams:readonly Tram[],clearance:Cl
         plan(seed)
         const p=sample(seed,0)
         const a:Actor=Object.assign(seed,{p,prev:p,speed:0,lease:0})
-        if(neighbours(grid,a).some(b=>overlaps(a.p,b.p,.45))||
+        if(neighbours(grid,a).some(b=>conflict(a,b))||
           trams.some(t=>intersectsTrain(a.p,t,clearance)))continue
         a.speed=a.p.v*a.factor*.7
         actors.push(a)
@@ -360,7 +365,7 @@ function railIndex(routes:Routes){
   }
   // Keep the entrance free if a road turns into an opposing lane.
   // Search by chainage so a bend cannot conceal the approaching tram.
-  function opposed(a:Request,trams:readonly Tram[],clearance:Clearance){
+  function opposed(a:Request,trams:readonly Tram[],clearance:Clearance,draining?:Draining){
     const {path,exit,actor:{p:actor,gate}}=a
     const far=path[16]??sample(a.actor,16)
     const end=exit||Math.min(3,path.length-1)
@@ -401,7 +406,15 @@ function railIndex(routes:Routes){
       if(!conflict||entered)continue
       // Do not renew a departure claim through a vehicle already
       // blocking this tram. Its physical body still has priority.
-      if(!t.speed&&clearance.blocker(t)===a.actor&&clearance.room(t)<=.1)continue
+      if(!t.speed&&(draining?.get(t)?.has(actor)||clearance.blocker(t)===a.actor&&clearance.room(t)<=.1))continue
+      // Another stopped service can be waiting for this queue to drain.
+      // An idle approach cannot reserve its future turn ahead of that
+      // exit. The current body and startup sweep are checked separately.
+      if(!t.speed&&!t.claim&&!t.doors&&draining){
+        let clears=false
+        for(const queue of draining.values())if(queue.has(actor)){clears=true;break}
+        if(clears)continue
+      }
       if(!a.rails.some(r=>r.train!==t&&follows(t,dir,conflict.s,r.train)))return t
     }
   }
@@ -414,6 +427,8 @@ interface Request {
   horizon:number
   rails:{test:Contact;train:Tram}[]
   exit:number
+  span?:number
+  turn?:Approach
   tracks?:Uint8Array
   tail?:Box[]
   onRail:(p:RoadSample)=>boolean
@@ -431,9 +446,36 @@ function reserve(a:Request,d:number,blocker:Actor|Tram,reason:Constraint){
 
 function brakingRange(speed:number){return 3+speed*.65+speed*speed/7}
 
+// A turn can cross several sets of tracks before it reaches a waiting
+// place. The normal pair planner sees just one approach. Look up the
+// rest of a long crossing in the spatial grid before allowing entry.
+// A parallel shared street can continue beyond this junction.
+function longCrossing(a:Request,grid:Grid<Actor>,rail:ReturnType<typeof railIndex>,clear:number){
+  const actor=a.actor,range=lookahead*2
+  if(!a.path.some(p=>rail.crosses(p)))return
+  const queue=neighbours(grid,actor,range+actor.h+sizes.bus[0]+1)
+  if(!queue.length)return
+  plan(actor,range+4)
+  for(let d=1;d<=range;d++){
+    a.span=d
+    const p=a.path[d]??(actor.forecast?(actor.forecast[d]??=sample(actor,d)):sample(actor,d))
+    if(d>a.exit){
+      clear=rail.occupied(p)?0:clear+1
+      if(clear>=3)break
+    }
+    if(a.limit>0){
+      const b=queue.find(b=>b.speed<.9&&overlaps(p,b.p,.45))
+      if(b){
+        reserve(a,0,b,'exit')
+        if(!actor.admission)return
+      }
+    }
+  }
+}
+
 // A stopped queue can occupy its lane. It cannot reserve beyond the
 // last reachable point, or enter a crossing without a clear far side.
-function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly Reservation[],rail:ReturnType<typeof railIndex>,clearance:Clearance,placing=false){
+function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly Reservation[],rail:ReturnType<typeof railIndex>,clearance:Clearance,grid:Grid<Actor>,draining?:Draining,placing=false){
   const onRail=rail.occupied
   // Reuse positions only while the driver is motionless. The neighbours,
   // rail sweeps, reachable distances and grants are new on every tick.
@@ -469,8 +511,9 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
     // approaches still need the complete exit to keep it clear.
     if(!a.exit&&d>=a.limit&&d>=16)break
   }
+  if(a.exit&&clear<3&&(a.limit>a.exit||actor.admission))longCrossing(a,grid,rail,clear)
   if(a.exit||actor.crossing){
-    const t=rail.opposed(a,trams,clearance)
+    const t=rail.opposed(a,trams,clearance,draining)
     actor.gate=t?.key
     actor.departing=!!t&&!t.speed
     if(t)reserve(a,0,t,'opposing')
@@ -502,19 +545,52 @@ function corridor(a:Request){
   }
 }
 
+type Approach=Pick<Request,'path'|'tracks'|'onRail'>
+
+// A route folding back towards its own approach can reach the queue
+// behind it just beyond the grid edge. Include the next crossing in
+// the reachability test without lengthening any movement grant.
+function inQueue(a:Request,b:RoadSample){
+  return a.path.some(p=>p.tx*b.tx+p.tz*b.tz>=.7&&overlaps(p,b,.45))
+}
+
+function turnPath(a:Request,b:Request):Approach{
+  const p=a.path[0],q=a.path[lookahead]
+  if((p.x-q.x)**2+(p.z-q.z)**2>(lookahead/2)**2)return a
+  if(!inQueue(a,b.actor.p)&&!inQueue(b,p))return a
+  if(a.turn)return a.turn
+  // Finish only the crossing that reaches the boundary.
+  let clear=0
+  while(clear<3&&!a.onRail(a.path[lookahead-clear]))clear++
+  const path=a.path.slice(),forecast=a.actor.forecast
+  const end=lookahead+27
+  if(clear<3)plan(a.actor,end+4)
+  for(let d=path.length;clear<3&&d<=end;d++){
+    const sampleAt=forecast?(forecast[d]??=sample(a.actor,d)):sample(a.actor,d)
+    path.push(sampleAt)
+    clear=a.onRail(sampleAt)?0:clear+1
+  }
+  return a.turn={path,onRail:a.onRail}
+}
+
 // Even at walking speed the controller stops two metres short of a
 // contact. A projected step needs the same space. At a stop line the
 // step also needs a clear path through the crossing.
-function stopLines(a:Request){
+function stopLines(a:Approach){
   if(a.tracks)return a.tracks
-  const lines=a.tracks=new Uint8Array(lookahead+1)
+  const last=a.path.length-1
+  const lines=a.tracks=new Uint8Array(last+1)
   let entry=Infinity,end=0
-  for(let d=lookahead;d>=0;d--){
-    lines[d]=Math.min(lookahead,d+2)
+  for(let d=last;d>=0;d--){
+    lines[d]=Math.min(last,d+2)
     if(a.onRail(a.path[d])){
-      if(entry-d>3)end=Math.min(lookahead,d+3)
+      if(entry-d>3)end=Math.min(last,d+3)
       entry=d
-    }else if(entry-d<=2)lines[d]=Math.min(d+27,end)
+    }else if(entry-d<=2){
+      // A returning path must clear the far side before it meets the
+      // queue again, even if the crossing spans more than one request.
+      lines[d]=last>lookahead?end:Math.min(d+27,end)
+    }
   }
   return lines
 }
@@ -524,9 +600,9 @@ function stopLines(a:Request){
 // a rolling row. Track the next contact in each direction so the driver
 // can check a whole crossing in one lookup. The axes give the furthest
 // each can go alone without closing the other driver's only way out.
-interface Bounds {stopA:number;stopB:number;gapA:number;gapB:number}
-const unbounded:Bounds={stopA:Infinity,stopB:Infinity,gapA:0,gapB:0}
-function exits(a:Request,b:Request,work:Work):Bounds{
+interface Bounds {trapped:boolean;stopA:number;stopB:number;gapA:number;gapB:number}
+const unbounded:Bounds={trapped:false,stopA:Infinity,stopB:Infinity,gapA:0,gapB:0}
+function exits(a:Approach,b:Approach,work:Work):Bounds{
   const left=a.path,right=b.path
   if(!left.some(p=>overlaps(p,right[0],.45))&&!right.some(q=>overlaps(q,left[0],.45)))return unbounded
   work.conflicts++
@@ -534,10 +610,17 @@ function exits(a:Request,b:Request,work:Work):Bounds{
   work.cells+=(n+1)*(m+1)
   const open=new Uint8Array(m+1)
   const gateA=stopLines(a),gateB=stopLines(b)
+  // Only a crossing gate can need clearance beyond the grid. Seed
+  // its next contact from the tail without adding any reachable cells.
+  function tail(path:RoadSample[],p:RoadSample){
+    for(let d=lookahead+1;d<path.length;d++)if(overlaps(path[d],p,.45))return d
+    return path.length
+  }
   const nextA=new Uint8Array(m+1).fill(n+1)
+  if(left.length>n+1)for(let j=0;j<=m;j++)nextA[j]=tail(left,right[j])
   let stopA=Infinity,stopB=Infinity,gapA=Infinity,gapB=Infinity
   for(let i=n;i>=0;i--){
-    let nextB=m+1
+    let nextB=tail(right,left[i])
     for(let j=m;j>=0;j--){
       const hit=overlaps(left[i],right[j],.45)
       if(hit){nextA[j]=i;nextB=j}
@@ -555,7 +638,7 @@ function exits(a:Request,b:Request,work:Work):Bounds{
   for(let j=m;j>=0;j--)if(nextA[j]>n)gapB=j
   // No forward solution at this resolution (for example two parallel
   // bodies already inside the planning margin). Keep all physical stops.
-  return {stopA:open[0]?stopA:Infinity,stopB:open[0]?stopB:Infinity,gapA,gapB}
+  return {trapped:!open[0],stopA:open[0]?stopA:Infinity,stopB:open[0]?stopB:Infinity,gapA,gapB}
 }
 
 function movementOrder({actor:a}:Request,{actor:b}:Request){
@@ -581,7 +664,7 @@ function planPair(a:Request,b:Request,work:Work){
   let bounds=cache?.get(b.actor.p)
   if(bounds)work.cached++
   else{
-    bounds=exits(a,b,work)
+    bounds=exits(turnPath(a,b),turnPath(b,a),work)
     cache?.set(b.actor.p,bounds)
   }
   let {stopA,stopB}=bounds
@@ -602,86 +685,217 @@ function planPair(a:Request,b:Request,work:Work){
   if(stopB<Infinity)reserve(b,stopB<=b.exit?0:stopB,a.actor,'exit')
 }
 
-// Preserve a full inspection range of free lane for a circulating queue
-// to clear its next crossing. Count the body and its stopping buffer.
-// Only entrants compete for the remaining length. Occupants can drain.
+// Keep the gate upstream of the widest circulating turn. A driver
+// between this gate and the loop already uses space on the loop.
+function approach(actor:Actor){
+  let d=-actor.s
+  for(const segment of actor.path){
+    const ring=(segment.dest??segment).ring
+    if(ring)return {ring,distance:d-actor.h-sizes.bus[0]-.45}
+    d+=segment.length
+    if(d>lookahead)break
+  }
+}
+function footprint(a:Actor){return 2*a.h+2.45}
+function occupiedArc(ring:Ring,request:Request){
+  if(!request.span)return 0
+  const {actor}=request
+  let length=-actor.s
+  for(const segment of actor.path){
+    if((segment.dest??segment).ring!==ring)break
+    length+=segment.length
+    if(length>=request.span)return request.span
+  }
+  // The tail still occupies the circle after the centre turns off.
+  return Math.min(request.span,length+actor.h+.45)
+}
+interface Occupancy {used:number;clear:number;head?:Actor}
+function fits(ring:Ring,queue:Occupancy,actor:Actor){
+  return !queue.head||queue.used+footprint(actor)+queue.clear<=ring.length
+}
+function count(queue:Occupancy,a:Actor){
+  queue.head??=a
+  queue.used+=footprint(a)
+}
+
+// Two small loops can share a crossing. Waiting at the next entrance
+// must not strand a driver across the previous exit. Keep the physical
+// queue limits and look for a usable stop beyond the last rail.
+function refuge(a:Request,exits:Request[],ring:Ring){
+  if(!a.actor.crossing||a.limit<=3)return false
+  corridor(a)
+  let clear=0
+  for(let d=1;d<a.limit&&d<a.path.length;d++){
+    clear=a.onRail(a.path[d])?0:clear+1
+    if(clear<3)continue
+    // A car waiting in the next loop must not close the only exit of
+    // one of its occupants. Include the unseen tail of a long crossing.
+    const stop=a.path[d-1]
+    let blocked=false
+    for(const lead of exits){
+      for(let j=1;j<=(lead.span??lead.exit);j++){
+        const q=lead.path[j]??lead.actor.forecast?.[j]??sample(lead.actor,j)
+        if(overlaps(q,stop,.45)){blocked=true;break}
+      }
+      if(blocked)break
+    }
+    if(blocked)continue
+    // An oversubscribed loop has no spare stop line. A gap before
+    // another crossing on the same circle only defers the queue.
+    let end=-a.actor.s,entered=false
+    for(const segment of a.actor.path){
+      if((segment.dest??segment).ring===ring)entered=true
+      else if(entered)break
+      end+=segment.length
+    }
+    for(let i=d+1;i<=end&&i<a.path.length;i++)if(a.onRail(a.path[i]))return false
+    return true
+  }
+  return false
+}
+
+// A driver waking up inside a short loop cannot queue at its entry
+// gate. Reserve its space before inserting it in the active fleet.
+function placements(here:Actor[]){
+  const queues=new Map<Ring,Occupancy>()
+  function queue(ring:Ring){
+    let q=queues.get(ring)
+    if(!q)queues.set(ring,q={used:0,clear:lookahead})
+    return q
+  }
+  for(const a of here){
+    const gate=approach(a)
+    if(gate&&(gate.distance<=0||gate.ring===a.admission))count(queue(gate.ring),a)
+  }
+  return (a:Actor)=>{
+    const gate=approach(a)
+    if(!gate||gate.distance>0)return true
+    const q=queue(gate.ring)
+    if(!fits(gate.ring,q,a))return false
+    count(q,a)
+    return true
+  }
+}
+
+// Reserve a crossing's entire exit, including a bend beyond the normal
+// pair forecast. Only entrants compete for the remaining length.
 function admit(requests:Request[]){
-  interface Queue {used:number;head?:Actor;entries:{a:Request;distance:number}[]}
+  interface Queue extends Occupancy {entries:{a:Request;distance:number}[];exits:Request[];arc:number}
   const queues=new Map<Ring,Queue>()
   for(const a of requests){
-    const actor=a.actor
-    const previous=actor.admission
+    const actor=a.actor,previous=actor.admission
     actor.admission=undefined
-    let d=-actor.s
-    for(const segment of actor.path){
-      const ring=(segment.dest??segment).ring
-      if(ring){
-        let queue=queues.get(ring)
-        if(!queue)queues.set(ring,queue={used:0,entries:[]})
-        // The gate is upstream of the widest circulating turn. Count
-        // anyone past it, even if their centre has not reached the loop.
-        // On approach keep a moving driver's slot across priority changes.
-        const distance=d-actor.h-sizes.bus[0]-.45
-        if(distance<=0||previous===ring&&actor.speed>0&&a.limit>2){
-          actor.admission=ring
-          queue.head??=actor
-          queue.used+=2*actor.h+2.45
-        }else if(distance<=Math.max(a.exit,brakingRange(actor.speed))){
-          queue.entries.push({a,distance})
-        }
-        break
-      }
-      d+=segment.length
-      if(d>lookahead)break
+    const gate=approach(actor)
+    if(!gate)continue
+    const {ring,distance}=gate
+    let queue=queues.get(ring)
+    if(!queue)queues.set(ring,queue={used:0,clear:lookahead,entries:[],exits:[],arc:0})
+    // Retain a moving driver's slot across changes of priority.
+    if(distance<=0||previous===ring&&actor.speed>0&&a.limit>2){
+      actor.admission=ring
+      count(queue,actor)
+      if(a.exit)queue.exits.push(a)
+      queue.arc=Math.max(queue.arc,occupiedArc(ring,a))
+      queue.clear=Math.max(queue.clear,queue.arc)
+    }else if(distance<=Math.max(a.exit,brakingRange(actor.speed))){
+      queue.entries.push({a,distance})
     }
   }
   for(const [ring,queue] of queues){
     for(const {a,distance} of queue.entries){
-      const cost=2*a.actor.h+2.45
-      if(queue.head&&queue.used+cost+lookahead>ring.length){
+      const occupied=queue.arc+queue.used+footprint(a.actor)
+      if(queue.head&&!fits(ring,queue,a.actor)&&(occupied>ring.length||!refuge(a,queue.exits,ring))){
         const stop=Math.max(0,Math.floor(distance))
         reserve(a,stop<=a.exit?0:stop,queue.head,'capacity')
       }else if(a.limit>2&&a.limit>distance){
         a.actor.admission=ring
-        queue.used+=cost
-        queue.head??=a.actor
+        count(queue,a.actor)
       }
     }
   }
 }
 
+// Follow stationary bodies back from each stop line. A nearer temporary
+// obstruction can mask the tail of this queue in the grant order.
+function queueExits(requests:Request[],approaches:Map<Actor,Request>){
+  const heads=new Map<Actor,Request>()
+  for(const a of requests)if(a.exit&&!a.actor.speed)heads.set(a.actor,a)
+  for(const [leader,head] of heads){
+    for(const b of approaches.get(leader)!.near){
+      if(b.speed||heads.has(b))continue
+      const {path}=approaches.get(b)!
+      if(overlaps(path[1],leader.p,.45)||overlaps(path[2],leader.p,.45))heads.set(b,head)
+    }
+  }
+  for(const a of requests){
+    if(a.limit<=2||!a.actor.crossing)continue
+    for(const tail of a.near){
+      const head=heads.get(tail)
+      if(!head||head.actor===tail||heads.get(a.actor)===head)continue
+      const contact=a.path.findIndex(p=>overlaps(p,tail.p,.45))
+      if(contact<=2)continue
+      const blocks=(p:Box)=>head.path.some((q,i)=>i<=head.exit&&overlaps(p,q,.45))
+      if(!blocks(a.path[contact-2])||blocks(a.actor.p))continue
+      const gate=a.path.findIndex(blocks)
+      reserve(a,gate,head.actor,'exit')
+    }
+  }
+}
+
+// The stop line can be a metre ahead. If moving up to it clears a
+// neighbour's whole exit, request only that first metre. A request
+// without an exit cannot enter the track, even between samples.
+function approachStop(a:Request,approaches:Map<Actor,Request>){
+  if(!a.exit||a.limit||a.reason!=='body'||a.onRail(a.path[1]))return
+  for(const b of a.near)if(overlaps(a.path[1],b.p,.45)||overlaps(a.path[2],b.p,.45))return
+  for(const {test} of a.rails)if(test(a.path[1],.15)||test(a.path[2],.15))return
+  for(const b of a.near){
+    const other=approaches.get(b)!
+    if(b.speed||!other.exit||other.blocker!==a.actor)continue
+    if(other.path.some((p,i)=>i<=other.exit&&overlaps(p,a.path[1],.45)))continue
+    a.exit=0
+    a.limit=3
+    return
+  }
+}
+
 function arbitrate(requests:Request[],work:Work){
   const approaches=new Map(requests.map(a=>[a.actor,a]))
+  for(const a of requests)approachStop(a,approaches)
   const before=work.cells
   for(const a of requests)for(const b of a.near){
     if(a.actor.id<b.id)planPair(a,approaches.get(b)!,work)
   }
   work.peakCells=Math.max(work.peakCells,work.cells-before)
+  queueExits(requests,approaches)
   // Leave the side street open if the end of our stopped queue would
   // put us across it. Never shorten a grant across the rails here.
   for(const a of requests){
     const leader=a.blocker
     if(a.limit<=2||a.exit||a.actor.crossing)continue
-    const stopped=leader&&'id' in leader&&!leader.speed?leader:undefined
-    const stop=stopped&&a.path[a.limit-2]
-    const following=stop&&stop.tx*stopped.p.tx+stop.tz*stopped.p.tz>=.7
+    // A leader braking for a turn can still be rolling when its
+    // follower reaches the far side of that same turn.
+    const queued=leader&&'id' in leader&&(!leader.speed||leader.braking)?leader:undefined
+    const stop=queued&&a.path[a.limit-2]
+    const following=stop&&stop.tx*queued.p.tx+stop.tz*queued.p.tz>=.7
     let gate:number|undefined
     for(const b of a.near){
       if(b===leader)continue
+      const behind=queued&&(!queued.speed||queued.blockedBy===b)
       const {path:side,exit}=approaches.get(b)!
-      if(!exit&&!following)continue
+      if(!exit&&!(behind&&following))continue
       // An approaching track is another possible stop. Never queue
       // there across the exit of a driver already at a stop line.
       if(exit)gate??=a.path.findIndex(a.onRail)
       const line=gate&&gate>2?a.path[gate-2]:undefined
       const blocksExit=exit&&line&&side.some((p,i)=>i<=exit&&overlaps(p,line,.45))
-      const blocksSide=stop&&side.some((p,i)=>
+      const blocksSide=behind&&stop&&side.some((p,i)=>
         (i<=exit||following&&Math.abs(p.tx*stop.tx+p.tz*stop.tz)<.5)&&overlaps(p,stop,.45))
       if(!blocksExit&&!blocksSide)continue
       if(side.some(p=>overlaps(p,a.actor.p,.45)))continue
       for(let d=1;d<a.limit&&d<a.path.length;d++){
         if(!side.some(p=>overlaps(p,a.path[d],.45)))continue
-        reserve(a,d,stopped??b,'exit')
+        reserve(a,d,behind?queued:b,'exit')
         break
       }
     }
@@ -753,11 +967,12 @@ function steer(a:Actor,p:RoadSample,near:Actor[],ds:number){
   return true
 }
 
-function reservations(trams:readonly Tram[],clearance:Clearance,draining?:Set<Box>){
+function reservations(trams:readonly Tram[],clearance:Clearance,draining?:Draining){
   return trams.map((t):Reservation=>{
     if(timed(t)){
       const protect=clearance.protect(t)
-      return t.claim&&draining?(p,leaving)=>protect(p,leaving||draining.has(p)):protect
+      const queue=draining?.get(t)
+      return queue?(p,leaving)=>protect(p,leaving||queue.has(p)):protect
     }
     const box=tramBox(t,2.4)
     return p=>{
@@ -772,17 +987,20 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
   // A tram cannot take the exit of the vehicle it is waiting for.
   // Propagate that right through the queue towards its head. Other
   // approaches still wait outside the articulated sweep.
-  const draining=new Set<Box>()
+  const draining:Draining=new Map()
   for(const t of trams)if(timed(t)&&t.claim){
     let a=clearance.blocker(t,t.claim)
-    while(a&&!draining.has(a.p)){
-      draining.add(a.p)
+    if(!a)continue
+    const queue=new Set<Box>()
+    draining.set(t,queue)
+    while(a&&!queue.has(a.p)){
+      queue.add(a.p)
       a=a.blockedBy&&'id' in a.blockedBy?a.blockedBy:undefined
     }
   }
   const locks=reservations(trams,clearance,draining)
   for(const a of actors)insert(grid,a)
-  const requests=actors.map(a=>request(a,neighbours(grid,a),trams,locks,rail,clearance))
+  const requests=actors.map(a=>request(a,neighbours(grid,a),trams,locks,rail,clearance,grid,draining))
   work.requests+=requests.length
   work.ticks++
   arbitrate(requests,work)
@@ -805,7 +1023,8 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
         a.grant=0
         speed=0
       }
-      for(const {test,train} of rails)if(test(p,.1)&&!test(a.p,.1)){
+      for(const {test,train} of rails)if(test(p,.1)&&
+        (!test(a.p,.1)||timed(train)&&train.stock&&clearance.contactAtRest(train,p))){
         a.blockedBy=train
         a.reason='rail'
         a.grant=0
@@ -841,6 +1060,18 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   const rail=railIndex(routes)
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
+  function conflict(a:Actor,b:Actor){
+    if(overlaps(a.p,b.p,.45)||trapsPair(a,b,sample,overlaps))return true
+    if(a.p.tx*b.p.tx+a.p.tz*b.p.tz>=-.4)return false
+    // A bend can leave room to start but no way to pass. Check the
+    // same forward paths before placing either driver beside the other.
+    function projection(actor:Actor){
+      const path=[actor.p]
+      for(let d=1;d<=lookahead;d++)path.push(sample(actor,d))
+      return {path,onRail:rail.occupied}
+    }
+    return exits(projection(a),projection(b),work).trapped
+  }
   // Feed the perimeter without running distant steering, collisions or
   // crossing forecasts. Stagger one second of route travel over ten ticks.
   function coast(a:Actor){
@@ -875,7 +1106,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
         a.sleeping=true
         continue
       }
-      if(!active&&!starts&&rail.occupied(a.p))a.sleeping=true
+      if(!active&&!starts&&(rail.occupied(a.p)||(approach(a)?.distance??Infinity)<=0))a.sleeping=true
       if(a.sleeping)waiting.push(a)
       else here.push(a)
     }
@@ -884,10 +1115,11 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     // the current tram envelope occupies the waiting driver's slot.
     const grid:Grid<Actor>=new Map()
     for(const a of here)insert(grid,a)
+    const admitPlacement=placements(here)
     let locks:Reservation[]|undefined
     for(const a of waiting){
       const near=neighbours(grid,a)
-      if(near.some(b=>overlaps(a.p,b.p,.45))||
+      if(near.some(b=>conflict(a,b))||
         trains.some(t=>intersectsTrain(a.p,t,clearance)))continue
       a.prev=a.p
       a.lease=0
@@ -905,8 +1137,9 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       // shared street must be able to leave the conflict on arrival.
       if(rail.occupied(a.p)&&trains.length){
         locks??=reservations(trains,clearance)
-        if(request(a,near,trains,locks,rail,clearance,rail.crosses(a.p)).limit<=2)continue
+        if(request(a,near,trains,locks,rail,clearance,grid,undefined,rail.crosses(a.p)).limit<=2)continue
       }
+      if(!admitPlacement(a))continue
       a.sleeping=false
       here.push(a)
       insert(grid,a)
@@ -945,12 +1178,12 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     const trains=trams.map(t=>{
       if(!timed(t))return t
       const {x,y,z,tx,tz}=routes[t.key].pose(t.s)
-      return {x,y,z,tx,tz,uid:t.uid,key:t.key,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,parked:t.parked,claim:priority(t,moving)}
+      return {x,y,z,tx,tz,uid:t.uid,key:t.key,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,parked:t.parked,stock:t.stock,claim:priority(t,moving)}
     })
     claims.clear()
     departing=moving
     if(!actors){
-      actors=starts?replay(data,starts):spawn(data,routes,trains,clearance)
+      actors=starts?replay(data,starts):spawn(data,routes,trains,clearance,conflict)
     }
     if(!active||jumped){
       active=nearby(actors,focus,trains)

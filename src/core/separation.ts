@@ -1,3 +1,4 @@
+import type {Stock} from './stock.js'
 import type {ActiveRun,Timetable} from './service.js'
 import type {DutyRun,Turns} from './duties.js'
 import type {RailSharing} from '../sharing/index.js'
@@ -8,6 +9,7 @@ export interface Car {
   uid?: string
   speed?: number
   parked?: boolean
+  stock?:Stock
 }
 export interface RoadRoom {
   (t:Car & {flip?:boolean},dir?:number):number
@@ -154,9 +156,9 @@ function observeWait<K extends object|string>(
 
 // Feed the cab's own jerk-limited brake. The final bound also protects a
 // reversing driver and covers an already unsafe initial speed or steep grade.
-export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: readonly Car[],project: Projection=distance,roadRoom?:RoadRoom){
+export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: readonly Car[],project: Projection=distance,roadRoom?:RoadRoom,stock?:Stock){
   const dir=cab.direction,v=Math.abs(cab.speed)
-  const car={key:cab.route.key,s:cab.s,speed:cab.speed,flip:cab.flip,uid:'own'}
+  const car={key:cab.route.key,s:cab.s,speed:cab.speed,flip:cab.flip,uid:'own',stock}
   const rail=clearance(car,traffic,project,dir)
   const road=roadRoom?.(car,dir)??Infinity
   const move=(input.power??0)>0&&!input.brake&&!input.emergency&&!cab.open&&!cab.doors&&!cab.interlock
@@ -233,9 +235,10 @@ function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,li
   return false
 }
 
-interface Approach {key:string,min:number,max:number}
+interface Approach {group:Car[],min:number,max:number}
 
 export class Separation{
+  stockFor?:(entry:TrafficEntry)=>Stock
   table: TrafficTable
   time: number
   project: Projection
@@ -246,6 +249,14 @@ export class Separation{
   previous: TrafficEntry[]=[]
 
   private readonly networkProjection: Projection
+  // Keep the buckets themselves stable so cached approaches can point
+  // straight at them. Their contents belong to one update only.
+  private readonly groups=new Map<string,Car[]>()
+  private group(key:string){
+    let cars=this.groups.get(key)
+    if(!cars)this.groups.set(key,cars=[])
+    return cars
+  }
   private readonly connections=new Map<string,Map<number,Approach[]>>()
 
   // Only for ordinary forward scheduled traffic. Group leaders by the
@@ -262,7 +273,7 @@ export class Separation{
     const result:Approach[]=[]
     for(const other of Object.keys(this.table.routes)){
       if(other===key){
-        result.push({key:other,min:lo,max:hi})
+        result.push({group:this.group(other),min:lo,max:hi})
         continue
       }
       // Reject leaders which cannot reach this block on their own route.
@@ -285,7 +296,7 @@ export class Separation{
         min=Math.min(min,join-(at-lo)-1e-5)
         max=Math.max(max,join+diamondClearance)
       }
-      if(min!==Infinity)result.push({key:other,min,max})
+      if(min!==Infinity)result.push({group:this.group(other),min,max})
     }
     route.set(block,result)
     return result
@@ -360,34 +371,33 @@ export class Separation{
       // need to check for delays introduced by the driver or the queue.
       const leaders: Car[]=this.table.sharing?traffic:[...this.held.values()]
       if(!this.table.sharing&&own)leaders.push(own)
-      const byRoute=new Map<string,Car[]>()
       const indexed=!!this.table.sharing&&this.project===this.networkProjection&&traffic.length>12
-      if(indexed)for(const car of traffic){
-        const list=byRoute.get(car.key)
-        if(list)list.push(car)
-        else byRoute.set(car.key,[car])
+      if(indexed){
+        for(const group of this.groups.values())group.length=0
+        for(const car of traffic)this.group(car.key).push(car)
       }
       for(const e of this.previous){
         if(e.uid===displaced)continue
         const held=this.held.get(e.uid)
         let rail=Infinity
         if(indexed&&e.speed*dt+(e.speed+1.2*dt)**2/2<brakingRange){
-          for(const {key,min,max} of this.approaches(e.key,e.s)){
-            const group=byRoute.get(key)
-            if(group)for(const other of group){
+          for(const {group,min,max} of this.approaches(e.key,e.s)){
+            for(const other of group){
               if(other===e||other.s<min||other.s>max)continue
               const d=this.project(e,other,1)
               if(d>=0)rail=Math.min(rail,Math.max(0,d-spacing))
             }
           }
         }else rail=clearance(e,held?traffic:leaders,this.project)
-        const road=roadRoom?.(e)??Infinity
+        const train=roadRoom&&this.stockFor?
+          {key:e.key,uid:e.uid,s:e.s,speed:e.speed,flip:e.flip,stock:this.stockFor(e)}:e
+        const road=roadRoom?.(train)??Infinity
         const available=Math.min(rail,road)
         if(roadRoom&&road<=2&&e.active&&e.doors===0&&rail>road&&rail>.05){
           const local=e.local??(time-dt-e.offset)
           const moving=e.stop<0&&!e.run.layover||this.table.charts[e.key].sample(e.run,local+dt).s>e.s+1e-10
-          if(moving)roadRoom.claim?.(e,1)
-          if(roadRoom.onStall)observeWait(this.roadWaits,e.uid,e,1,dt,roadRoom,moving&&road<=.1)
+          if(moving)roadRoom.claim?.(train,1)
+          if(roadRoom.onStall)observeWait(this.roadWaits,e.uid,train,1,dt,roadRoom,moving&&road<=.1)
         }else this.roadWaits.delete(e.uid)
         if(!held&&available>e.speed*dt+(e.speed+1.2*dt)**2/2)continue
         if(held&&available<1e-5&&!e.speed&&e.stop<0&&!e.run.layover){
