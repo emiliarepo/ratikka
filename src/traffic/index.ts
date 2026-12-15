@@ -654,11 +654,12 @@ function arbitrate(requests:Request[],work:Work){
     const leader=a.blocker
     if(!leader||!('id' in leader)||leader.speed||a.limit<=2||a.exit||a.actor.crossing)continue
     const stop=a.path[a.limit-2]
-    if(stop.tx*leader.p.tx+stop.tz*leader.p.tz<.7)continue
+    const following=stop.tx*leader.p.tx+stop.tz*leader.p.tz>=.7
     for(const b of a.near){
       if(b===leader)continue
-      const side=approaches.get(b)!.path
-      if(!side.some(p=>Math.abs(p.tx*stop.tx+p.tz*stop.tz)<.5&&overlaps(p,stop,.45)))continue
+      const {path:side,exit}=approaches.get(b)!
+      if(!side.some((p,i)=>(i<=exit||following&&Math.abs(p.tx*stop.tx+p.tz*stop.tz)<.5)&&overlaps(p,stop,.45)))continue
+      if(side.some(p=>overlaps(p,a.actor.p,.45)))continue
       for(let d=1;d<a.limit;d++){
         if(!side.some(p=>overlaps(p,a.path[d],.45)))continue
         reserve(a,d,leader,'exit')

@@ -65,6 +65,11 @@ drivers can repeatedly take priority from each other as they accelerate
 and brake. Once the driver's nose passes the entrance stop, they count
 as an occupant until they leave the loop.
 
+A driver braking behind a stopped vehicle checks where the queue
+would end. If it would cover a crossing exit, the driver stops before
+that path. This keeps the far side available even when a passing tram
+temporarily prevents the crossing movement.
+
 A driver already taking a turn has priority while the rear clears.
 Among other drivers, the longer wait wins, followed by track occupancy,
 speed and stable ID. For each request in that order, the planner follows
