@@ -364,7 +364,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
   }
   water.name='Itämeri'
   water.rotation.x=-pi/2
-  water.position.set(3000,.2,-800)
+  water.position.y=.2
   water.renderOrder=5000
   scene.add(sky,water,sun,sun.target,fill)
   let last=''
@@ -410,6 +410,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
 
   function update({time,hour,season,weather,wind=.57}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting){
+    // Keep the sea under every city extent without changing the world grid.
+    water.position.x=Math.round(camera.position.x/200)*200
+    water.position.z=Math.round(camera.position.z/200)*200
     u.t.value=mod(time,18000)
     u.cover.value=lighting?.cover??0
     u.adaptation.value=lighting?.adaptation??0

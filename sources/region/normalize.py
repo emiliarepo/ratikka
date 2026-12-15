@@ -1,4 +1,5 @@
 """Preserve nonplanar objects as explicit XYZ rings, other layers as XY GeoJSON."""
+import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -98,6 +99,14 @@ def normalize(entry):
 
 
 if __name__ == '__main__':
-    OUT.mkdir(exist_ok=True)
-    results = [normalize(fetch(q)) for q in queries()]
-    (OUT / 'index.json').write_text(json.dumps(results, indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--buildings', action='store_true', help='Only assemble the five HSY building windows')
+    args = parser.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    if args.buildings:
+        for query in queries():
+            if query[3]=='asuminen_ja_maankaytto:pks_rakennukset_paivittyva':
+                print(normalize(fetch(query))['path'])
+    else:
+        results = [normalize(fetch(q)) for q in queries()]
+        (OUT / 'index.json').write_text(json.dumps(results, indent=2))

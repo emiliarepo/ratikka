@@ -113,7 +113,7 @@ const upperBound=(arr: ArrayLike<number>,t: number)=>{
   return lo
 }
 
-class RunSection {
+export class RunSection {
   start: number
   length: number
   ds: number

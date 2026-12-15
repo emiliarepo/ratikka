@@ -16,7 +16,7 @@ import shapely as sh
 from shapely import LineString, Point, box
 
 from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
-                  cells,xz,BOUND,SOUTH,FULL)
+                  cells,xz,BOUND,SOUTH,FULL,JOKERI)
 from .layout import City,MATERIALS
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
@@ -37,7 +37,7 @@ def hsl(city):
     gtfs = read(CACHE/'hsl/schedule.json')
     tracks = {}
     for key,route in network['routes'].items():
-        if str(route['line']) == '15':
+        if str(route['line']) == '15' and not JOKERI:
             continue
         points = LineString(xz(route['points'])).simplify(2.)
         stops = [[s['code'],s['name'],*xz([s['x'],s['y']]).round(2),s.get('name_sv')] for s in route['stops']]
@@ -81,7 +81,7 @@ def safety(city):
         # The compact inner-city platforms serve only the single-ended
         # MLNRV II. Check each outer doorway separately, including a 15 cm
         # margin. The Artic requires the long island wherever it can stop.
-        if platform.get('track').split('-')[0] not in ('11','12','13'):
+        if platform.get('track').split('-')[0] not in ('11','12','13','15'):
             if not (rear>=12.71 and front>=12.56 and platform.get('side')==1):
                 problems.append(f'Valmet door outside usable edge at {platform.id}: {rear:.2f}, {front:.2f}')
         elif min(rear,front)<17.5-1e-6:
@@ -207,6 +207,10 @@ def build(limit=None):
         nelonen.prepare(city)
         arabia.prepare(city)
         etelataso.prepare(city)
+    if JOKERI:
+        from . import jokeri_bridges, jokeri_passages
+        jokeri_bridges.prepare(city)
+        jokeri_passages.prepare(city)
     from . import bridge_paths
     bridge_paths.prepare(city)
     profiles(city.land)
@@ -240,6 +244,8 @@ def build(limit=None):
                              routes={r.key:r.export()for r in city.routes},
                              bridges=city.land.bridges,platforms=stations,supports=poles,turns=north.turns(terminal_paths(rails)),kaisa=kaisa.structures(),
                              crossings=[f.p for f in city.crossings])
+    if JOKERI:
+        paths['turns'].update(city.land.jokeri.turns())
     if FULL:
         from .vehicle_fit import long_routes
         long_routes(paths)
@@ -255,6 +261,9 @@ def build(limit=None):
     complete(city)
     from .path_gaps import complete as complete_paths
     complete_paths(city)
+    if JOKERI:
+        from .outer_streets import enrich
+        enrich(city)
     spaces=Space(city)
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)
@@ -290,6 +299,12 @@ def build(limit=None):
             info(len(meta['cells']),'cells',round(total/1e6,2),'MB')
     from .contact import Clearance, compile_contact
     paths['contact']=compile_contact(paths, Clearance(paths, meta['cells'], city.ways, city.streets))
+    if JOKERI and '-16_-29' in meta['cells']:
+        from .jokeri_station import fit_tile
+        station_file=OUT/'tiles/-16_-29.rc'
+        before=station_file.stat().st_size
+        fit_tile(paths,station_file)
+        total+=station_file.stat().st_size-before
     pack(OUT/'paths.rc',paths)
     info('Suspension sites',len(paths['contact']))
     horizon(spaces,blocks,crowns)

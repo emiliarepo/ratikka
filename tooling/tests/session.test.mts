@@ -70,6 +70,7 @@ if(existsSync(new URL('paths.rc',folder))){
       for(const dt of [1/15,1/60]){
         const session=game(),seen=new Set()
         session.start({mode:'ride',key,index:0,time:45000})
+        const onward=session.ride?.run.next?.key
         session.rate=4
         let n=0
         while(!session.finished&&n++<100000){
@@ -82,8 +83,11 @@ if(existsSync(new URL('paths.rc',folder))){
           }
           session.advance(dt)
           if(session.key!==key){
-            assert.equal(session.key,data.turns[key].to)
-            assert.equal(session.route.stops[0].code,route.stops.at(-1)?.code)
+            assert.equal(session.key,onward)
+            assert.ok(session.key===data.turns[key].to||table.sharedTurns.get(key)?.has(session.key))
+            if(route.turn.reverse&&routes[session.key].turn.reverse)
+              assert.equal(route.stops.at(-1)?.code,data.routes[key].stops.at(-1).code)
+            else assert.equal(session.route.stops[0].code,route.stops.at(-1)?.code)
             assert.equal(session.train.s,session.route.first)
             // Door motors start at the incoming arrival, after the handoff.
             for(let wait=0;wait<4&&session.train.doors<=.93;wait+=dt){

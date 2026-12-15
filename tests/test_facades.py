@@ -142,8 +142,8 @@ def test_render_registry_matches_independent_runtime_replacements():
     import json
     from compiler.facades import RENDER_EXCLUDED
     ids=subprocess.check_output(['node','--input-type=module','-e',"""
-      import {replacements} from './web/landmarks/replacements.js'
-      console.log(JSON.stringify([...replacements]))
+      import {cityReplacements} from './web/landmarks/replacements.js'
+      console.log(JSON.stringify([...cityReplacements(true)]))
     """],cwd=Path(__file__).resolve().parents[1])
     assert RENDER_EXCLUDED==set(json.loads(ids))|{'b881279','b881280','b831889'}
 

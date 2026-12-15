@@ -4,7 +4,7 @@ import {SIZE,bytes,type Tile} from '../core/spatial.js'
 
 type HeightField=Pick<Tile,'x'|'z'|'h'>
 type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']}
-type Bounds={bounds:readonly [number,number,number,number]}
+type Bounds={cells?:readonly string[]; bounds:readonly [number,number,number,number]}
 type Horizon={step:number; h:string; ground:string}
 type Uniforms=Record<string,T.IUniform<unknown>>
 type TerrainLevel=0|1|2
@@ -35,6 +35,11 @@ const head=`
   uniform vec3 skyMid,sunDir,sunlight;
   float grain(vec2 p){return texture2D(grains,p/256.).x;}
   vec3 swatch(float id){return texture2D(rcTint,vec2((id+.5)/32.,.5)).rgb;}
+  vec3 perimeter(){
+    float variation=grain(worldPos.xz*.012)*.35+.82;
+    vec3 base=mix(vec3(.167,.208,.126)*variation,vec3(.77,.8,.82),snow*.64);
+    return base*(.78+grain(worldPos.xz*.08)*.36);
+  }
   float rcHash(vec2 uv){return texture2D(grains,(floor(uv)+.5)/256.,-4.).y;}
   float stoneJoint(vec2 p,vec2 dims,float width){
     vec2 g=p/dims;
@@ -44,28 +49,43 @@ const head=`
     vec2 seam=1.-smoothstep(vec2(width*.42),max(vec2(width),dims*dd),edge);
     return max(seam.x,seam.y)*(1.-smoothstep(.055,.4,max(dd.x,dd.y)));
   }
+  float rcSunRim=0.;
   // Filter each joint across its projected pixel width. The stone colour
   // also needs filtering when several rows fit in one pixel.
-  vec3 paving(vec2 cell,vec2 size,vec2 pixel,float width,float grainValue,float variation,
+  vec3 paving(vec2 cell,vec2 size,vec2 pixel,float width,float grainValue,float variation,float nearFade,
               out float stoneTone,out float recess){
+    vec2 footprint=pixel/size;
+    float span=max(footprint.x,footprint.y);
+    vec3 meanStone=vec3(1.-width*.82*(1./size.x+1./size.y));
+    if(span>=1. || nearFade==0.){
+      stoneTone=.5;
+      recess=0.;
+      return meanStone;
+    }
     vec2 face=fract(cell)-.5;
-    vec2 edge=(.5-abs(face))*size+width*.28*(grainValue-.5);
+    vec2 margin=(.5-abs(face))*size;
+    vec2 edge=margin+width*.28*(grainValue-.5);
     vec2 aa=max(pixel,.001);
     vec2 joint=clamp((width*.62-edge)/aa+.5,vec2(0.),min(width*1.24/aa,1.));
     vec2 rim=(1.-smoothstep(vec2(0.),width+aa,edge))*min(width/aa,1.);
-    float resolved=1.-smoothstep(.20,.93,max(pixel.x/size.x,pixel.y/size.y));
+    float resolved=1.-smoothstep(.14,1.,span);
+    // A pixel straddling a joint should not flip between two full stone colours.
+    vec2 coverage=min(margin*2./aa,1.);
+    float toneWeight=coverage.x*coverage.y;
     vec2 tone=texelFetch(grains,ivec2(mod(floor(cell),256.)),0).gb-.5;
-    stoneTone=.5+resolved*tone.x;
+    stoneTone=.5+resolved*toneWeight*tone.x;
     recess=resolved*max(joint.x,joint.y);
-    float bevel=dot(sign(face)*rim,sunDir.xz);
+    rcSunRim=.32*nearFade*resolved*dot(sign(face)*rim,sunDir.xz);
     vec3 stone=vec3(1.+variation*tone.x)+tone.y*vec3(.115,.029,-.074);
-    stone*=1.-.68*max(joint.x,joint.y)+.22*bevel;
-    return mix(vec3(1.-width*.82*(1./size.x+1./size.y)),stone,resolved);
+    stone=mix(vec3(1.),stone,toneWeight);
+    return mix(meanStone,stone*(1.-.68*max(joint.x,joint.y)),resolved);
   }
 `
+const transition=4
 const fragment=`
-  vec2 groundUV=(worldPos.xz-rcOrigin.xy)*rcOrigin.z;
+  vec2 rawUV=(worldPos.xz-rcOrigin.xy)*rcOrigin.z;
   vec2 dim=vec2(textureSize(rcLand,0));
+  vec2 groundUV=clamp(rawUV,vec2(0.),dim-2.);
   vec2 st=(groundUV+1.)/dim;
   float id=floor(texture2D(rcLand,st).r*255.+.5);
   #ifdef RC_EDGES
@@ -78,8 +98,16 @@ const fragment=`
   vec2 pixel=fwidth(q);
   vec3 base=swatch(id);
   float nearBlend=1.-smoothstep(27.,155.,reach);
-  float speck=grain(p*6.2), patina=grain(p*.293), scatter=grain(p*.049);
-  vec3 fines=texture2D(grains,p*(83./256.)).rgb;
+  bool vegetation=id<3.5 || id==14.;
+  vec3 mineral=texture2D(grains,p*(.293/256.)).rgb;
+  float speck=grain(p*6.2), patina=mineral.r, scatter=grain(p*.049);
+  // Bend the repeating aggregate with metre-scale noise. Keep derivatives
+  // continuous across material boundaries, including grass alongside roads.
+  vec2 fineUV=p*(83./256.);
+  if(rcHigh)fineUV+=(mineral.gb-.5)*(12./256.);
+  vec2 dx=dFdx(fineUV),dy=dFdy(fineUV);
+  float scale=rcHigh && vegetation ? 26./83. : 1.;
+  vec3 fines=textureGrad(grains,fineUV*scale,dx*scale,dy*scale).rgb;
   float g=fines.r;
   float wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39);
   float stain=clamp(scatter*.5+patina*.5,.0,1.);
@@ -90,11 +118,11 @@ const fragment=`
     wear=1.+.38*(g-.5)+.095*(speck-.5);
     albedo*=1.+.11*(scatter-.5);
   }
-  if(id<3.5 || id==14.){
-    float m=grain(p*.71+speck*.22);
+  if(vegetation){
+    float m=rcHigh ? mineral.g : grain(p*.71+speck*.22);
     // Unclassified verges should read as one surface from the tram.
     // Avoid metre-wide patches of bare soil and sub-pixel grain at a distance.
-    float turf=grain(p*26.);
+    float turf=rcHigh ? fines.r : grain(p*26.);
     if(id==0.){
       albedo=base*mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain);
       albedo*=1.+(.16*(m-.5)+.28*(turf-.5))*nearBlend;
@@ -105,7 +133,7 @@ const fragment=`
     if(rcHigh){
       float dry=smoothstep(.35,.76,m*.48+patina*.32+speck*.20);
       albedo*=mix(vec3(.75,.91,1.02),vec3(1.075,1.01,.85),dry);
-      albedo*=1.+nearBlend*(.20*(turf-.5)+.32*(fines.g-.5));
+      albedo*=1.+nearBlend*(.11*(turf-.5)+.24*(fines.g-.5));
     }
     albedo=mix(albedo,albedo*vec3(1.55,.88,.68),autumn);
     albedo=mix(albedo,vec3(.865,.89,.93)*(.87+patina*.23),snow);
@@ -125,7 +153,7 @@ const fragment=`
       vec2 cell=q/size;
       cell.x+=.5*mod(floor(cell.y),2.);
       if(rcHigh){
-        vec3 stone=paving(cell,size,pixel,slab?.012:.008,g,slab?.20:.36,stoneTone,recess);
+        vec3 stone=paving(cell,size,pixel,slab?.012:.008,g,slab?.20:.36,nearBlend,stoneTone,recess);
         albedo*=mix(vec3(1.),stone,nearBlend);
       }else{
         stoneTone=rcHash(cell);
@@ -178,16 +206,25 @@ const fragment=`
   #ifdef RC_EDGES
     albedo*=(1.-rcAO)*mix(1.,rcBevel,nearBlend);
   #endif
+  if(any(notEqual(rawUV,groundUV))){
+    float reachOutside=length(rawUV-groundUV)/rcOrigin.z;
+    albedo=mix(albedo,perimeter(),smoothstep(0.,${transition}.,reachOutside));
+  }
   diffuseColor.rgb=albedo;
 `
 
+const fadeDistance=96
+const perimeterReach=SIZE*1.5
 const farFragment=`
   vec2 uv=(worldPos.xz-rcOrigin.xy);
-  if(texture2D(excluded,uv/extent).r>.5)discard;
+  vec2 beyond=abs(uv-clamp(uv,vec2(0.),extent));
+  float outside=length(beyond);
+  // Two exterior axes meet beyond both detail strips. Keep the corner.
+  if(outside<${transition}.&&min(beyond.x,beyond.y)==0.&&texture2D(excluded,uv/extent).r>.5)discard;
   float id=floor(texture2D(rcLand,(uv/8.+.5)/vec2(textureSize(rcLand,0))).r*255.+.5);
   vec3 base=id==255.?vec3(.09,.127,.10):swatch(id);
   base=mix(base,vec3(.77,.8,.82),snow*.64);
-  diffuseColor.rgb=base*(.78+grain(worldPos.xz*.08)*.36);
+  diffuseColor.rgb=outside>0.?perimeter():base*(.78+grain(worldPos.xz*.08)*.36);
 `
 
 function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,extent:T.Vector2|null=null){
@@ -197,14 +234,20 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
   const origin=new T.Vector3(tile.x,tile.z,tile.factor)
   const pixels=tile.edgePixels
   const edgeMap=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
-  mat.customProgramCacheKey=()=>far?'horizon-2':edgeMap?'city-ground-edges-1':'city-ground-3'
+  mat.customProgramCacheKey=()=>far?'horizon-3':edgeMap?'city-ground-edges-1':'city-ground-3'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared,{rcLand:{value:map},rcOrigin:{value:origin}})
     if(edgeMap)shader.uniforms.rcEdges={value:edgeMap}
     if(far)Object.assign(shader.uniforms,{excluded:{value:mask},extent:{value:extent}})
     shader.vertexShader=vertexHead+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldPos=position;')
-    shader.fragmentShader=head+(far?'uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
+    shader.fragmentShader=head+(far?'uniform vec3 horizon; uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
       shader.fragmentShader.replace('#include <color_fragment>',far?farFragment:fragment)
+    if(!far)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',
+      '#include <lights_fragment_end>\nreflectedLight.directDiffuse*=1.+rcSunRim;')
+    if(far)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      outgoingLight=mix(outgoingLight,horizon,smoothstep(0.,${fadeDistance}.,outside));
+      #include <opaque_fragment>
+    `)
   }
   // The compiler maps live in custom uniforms, outside the standard
   // material texture slots. Also release them on a WebGL context reset.
@@ -213,7 +256,8 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
   return mat
 }
 
-function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0,row=0){
+function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0,row=0,
+  boundary?:readonly (number|null)[],coarseStep=8){
   const width=nx+1,height=nz+1
   const count=width*height
   const end=SIZE/step,limitX=far?nx:end,limitZ=far?nz:end
@@ -257,11 +301,22 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
     for(let e=0;e<4;e++){
       if(!edges[e])continue
       const start=count+skirt++*width
+      const reach=boundary?.[e]
       let prev=0
       for(let i=0;i<=nx;i++){
         const j=[i,nx+i*width,count-i-1,(nx-i)*width][e]
         const a=start+i
         pos[3*a]=pos[3*j];pos[3*a+1]=pos[3*j+1]-5;pos[3*a+2]=pos[3*j+2]
+        // Join the 1/2/4 m edge to the actual coarse profile. A downward
+        // skirt alone leaves a slit when that profile is above the detail.
+        if(reach!=null){
+          pos[3*a]+=[0,reach,0,-reach][e]
+          pos[3*a+2]+=[-reach,0,reach,0][e]
+          const span=coarseStep/step,offset=i%span
+          const delta=[1,width,-1,-width][e]
+          const first=j-offset*delta
+          pos[3*a+1]=offset?T.MathUtils.lerp(pos[3*first+1],pos[3*(first+span*delta)+1],offset/span):pos[3*j+1]
+        }
         norm[3*a+1]=1
         if(!cached&&i){
           faces[p++]=prev;faces[p++]=j;faces[p++]=a;faces[p++]=a;faces[p++]=a-1;faces[p++]=prev
@@ -278,12 +333,13 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
   // We already visited every height. Avoid two more vertex scans per patch.
   const skirtDepth=extra?5:0
   const centre=new T.Vector3(tile.x+(col+nx*.5)*step,(hi+lo)*.005-skirtDepth*.5,tile.z+(row+nz*.5)*step)
-  g.boundingSphere=new T.Sphere(centre,Math.hypot(nx*step,nz*step,(hi-lo)*.01+skirtDepth)*.5+.001)
+  g.boundingSphere=new T.Sphere(centre,Math.hypot(nx*step,nz*step,(hi-lo)*.01+skirtDepth)*.5+.001+(boundary?.includes(transition)?transition:0))
   return g
 }
 
 export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms}){
   const [x,z,x1,z1]=meta.bounds
+  const cells=meta.cells&&new Set(meta.cells)
   const nx=(x1-x)/horizon.step,nz=(z1-z)/horizon.step
   const ints=new Uint8Array(32*4)
   palette.forEach((v,i)=>{
@@ -314,6 +370,32 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms}){
     const origin:[number,number]=[sample.x+dx*step*.5,sample.z+dz*step*.5]
     patches.push({sample,origin,dx,dz,mesh:null})
   }
+  // The coarse grid spans omitted and inactive detail cells too. Only its
+  // outside perimeter needs a fade, including corners crossed by whole roofs.
+  function patchGeometry(sample:HeightField,dx:number,dz:number){
+    const left=Number(sample.x===x),right=Number(sample.x+dx*step===x1)
+    const top=Number(sample.z===z),bottom=Number(sample.z+dz*step===z1)
+    if(!(left||right||top||bottom))return geometry(sample,step,dx,dz,true)
+    const w=dx+left+right,h=dz+top+bottom
+    const heights=new Int16Array((w+1)*(h+1))
+    for(let j=0;j<=h;j++){
+      const row=Math.min(dz,Math.max(0,j-top))*(dx+1)
+      for(let i=0;i<=w;i++)heights[j*(w+1)+i]=sample.h[row+Math.min(dx,Math.max(0,i-left))]
+    }
+    const grid={x:sample.x-left*step,z:sample.z-top*step,h:heights}
+    const g=geometry(grid,step,w,h,true)
+    const p=g.attributes.position
+    for(let j=0;j<=h;j++){
+      if(left)p.setX(j*(w+1),x-perimeterReach)
+      if(right)p.setX(j*(w+1)+w,x1+perimeterReach)
+    }
+    for(let i=0;i<=w;i++){
+      if(top)p.setZ(i,z-perimeterReach)
+      if(bottom)p.setZ(h*(w+1)+i,z1+perimeterReach)
+    }
+    g.computeBoundingSphere()
+    return g
+  }
   // Keep the 16-bit heights for recovery and return trips. Expand only
   // nearby patches, with a margin on either side of the original cutoff.
   function cull(x:number,z:number,radius:number){
@@ -327,7 +409,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms}){
         patch.mesh=null
       }
       if(!patch.mesh&&d2<(limit+48)**2){
-        const mesh=patch.mesh=new T.Mesh(geometry(sample,step,dx,dz,true),distantMat)
+        const mesh=patch.mesh=new T.Mesh(patchGeometry(sample,dx,dz),distantMat)
         mesh.renderOrder=10
         mesh.userData.origin=origin
         distant.add(mesh)
@@ -341,8 +423,17 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms}){
     // independent buffers so its first upload waits until it enters the view.
     const step=[1,2,4][level],parts=mobile?[3,2,1][level]:1
     const span=SIZE/step/parts
+    const i=tile.x/SIZE,k=tile.z/SIZE
+    // Keep interior shorelines at the surveyed edge. Outside the survey
+    // spread the height difference over a short strip rather than a cliff.
+    function reach(outer:boolean,a:number,b:number){
+      if(outer)return transition
+      return cells&&!cells.has(a+'_'+b)?0:null
+    }
+    const boundary=[reach(tile.z===z,i,k-1),reach(tile.x+SIZE===x1,i+1,k),
+      reach(tile.z+SIZE===z1,i,k+1),reach(tile.x===x,i-1,k)]
     function patch(col:number,row:number){
-      const mesh=new T.Mesh(geometry(tile,step,span,span,false,col,row),material)
+      const mesh=new T.Mesh(geometry(tile,step,span,span,false,col,row,boundary,horizon.step),material)
       mesh.receiveShadow=true
       return mesh
     }

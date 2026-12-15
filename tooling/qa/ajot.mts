@@ -80,7 +80,7 @@ export function checkService(paths:unknown,source:unknown,feed:unknown,lines=['1
   for(const line of lines)for(const d of [0,1]){
     const key=line+'-'+d,route=routes[key]
     assert.equal(route?.line,line,key)
-    assert.equal(fleetFor(line),'city')
+    assert.equal(fleetFor(line),line==='15'?'jokeri':'city')
     assert.ok(route.destination)
     const expected:unknown=feed.routes[key]
     assert.ok(Array.isArray(expected)&&expected.length)
@@ -105,7 +105,14 @@ export function checkService(paths:unknown,source:unknown,feed:unknown,lines=['1
       }
       if(!run.next)continue
       links++
-      assert.equal(run.next.key,out.key)
+      if(run.next.key!==out.key){
+        const next=routes[run.next.key]
+        assert.ok(!turn.reverse&&!turn.connector&&table.sharedTurns.get(key)?.has(next.key))
+        assert.equal(next.stops[0].code,last(route.stops).code)
+        assert.equal(next.stops[0].side,last(route.stops).side)
+        for(let d=-23;d<=23;d++)
+          assert.ok(gap(route.pose(route.last+d),next.pose(next.first+d))<=.02,key+' shared berth')
+      }
       assert.equal(run.next.vehicle,run.vehicle)
       assert.equal(run.next.arrive[0],last(run.arrive))
       assert.equal(last(run.depart),run.next.start)
@@ -132,7 +139,7 @@ export function checkService(paths:unknown,source:unknown,feed:unknown,lines=['1
         assert.equal(g.controlled,id)
         assert.equal(g.seat,seat)
       }
-      assert.equal(g.key,out.key)
+      assert.equal(g.key,run.next?.key)
       assert.equal(g.train.doors,1)
       assert.ok(g.takeOver())
       assert.ok(!g.traffic.some(e=>e.uid===id))

@@ -545,6 +545,25 @@ __pycache__/
 /tests/speech.test.mjs
 /web/audio/speech.js
 /web/hetki/pocket.js
+/qa/corridor_review.mjs
+/qa/jokeri_boarding.mjs
+/qa/jokeri_service.mjs
+/qa/jokeri_walk.mjs
+/tests/aalto.test.mjs
+/tests/jokeri-duties.test.mjs
+/tests/jokeri-neighbours.test.mjs
+/tests/jokeri-sites.test.mjs
+/tests/start-slots.test.mjs
+/tests/tunnel-walk.test.mjs
+/web/core/start_slots.js
+/web/jokeri/barriers.js
+/web/jokeri/passages.js
+/web/landmarks/aalto/index.js
+/web/landmarks/aalto/sites.js
+/web/landmarks/jokeri/index.js
+/web/landmarks/jokeri/sites.js
+/web/landmarks/jokeri-neighbours/index.js
+/web/landmarks/jokeri-neighbours/sites.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

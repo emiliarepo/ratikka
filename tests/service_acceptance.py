@@ -1,5 +1,7 @@
 """Run with PYTHONPATH=qa after building the web client and installing the city."""
+import argparse
 import base64
+import gzip
 import json
 import subprocess
 
@@ -32,6 +34,51 @@ WALKS = {
 }
 
 
+# Indices refer to the metre grid in paths.rc, including the approach leads.
+CAB = {
+    '7-0': [2169, 4391, 8558, 11394], '7-1': [110, 2730, 6884, 9097],
+    '8-0': [83, 3624, 3907, 5460], '8-1': [100, 1388, 1673, 5285, 5967],
+    '9-0': [1088, 2718, 7676, 9771], '9-1': [229, 2331, 7273, 8902],
+    '13-0': [3219], '13-1': [2758],
+}
+WINDOW = {'7-0': 9041, '7-1': 2238, '8-0': 4223, '8-1': 1068, '9-0': 9368, '9-1': 635}
+PLATFORMS = {
+    '5-0': [0, 9, 16], '5-1': [0, 9, 17], '5T-0': [0, 6, 17], '5T-1': [0, 11, 17],
+    '7-0': [23, 29], '7-1': [0, 9, 15], '8-0': [0, 10, 14], '8-1': [0, 4, 14],
+    '9-0': [2, 21, 26], '9-1': [0, 5, 10],
+}
+
+
+def central_views(page):
+    with gzip.open(ROOT / 'web/city/paths.rc') as stream:
+        routes = json.load(stream)['routes']
+    for key, indices in CAB.items():
+        points = routes[key]['points']
+        for i in indices:
+            x, _, z = points[i-36]
+            u, y, v = points[i]
+            SHOTS[f'{key}-{i}'] = [x, z, u, y+1, v, 65, key, -1]
+    for key, i in WINDOW.items():
+        points = routes[key]['points']
+        x, y, z = points[i]
+        u, _, v = points[i+1]
+        sign = 1 if key.endswith('-0') else -1
+        SHOTS[f'{key}-seat'] = [x, z, x+sign*25*(z-v), y+1, z+sign*25*(u-x), 65, key, 6 if sign == 1 else 8]
+    starts = page.evaluate("""async platforms => {
+        const {stopPoint} = await import('/core/session.js')
+        const routes = window.ratikka.stage.game.routes
+        return Object.entries(platforms).flatMap(([key, indices]) => indices.map(index => {
+            const route = routes[key], {code, side} = route.stops[index]
+            return {key, code, side, ...stopPoint(route, index)}
+        }))
+    }""", PLATFORMS)
+    for p in starts:
+        name = f"walk-{p['key']}-{p['code']}"
+        x, y, z, tx, tz, side = (p[k] for k in ('x', 'y', 'z', 'tx', 'tz', 'side'))
+        WALKS[name] = [x, z, x-12*tx, z-12*tz]
+        SHOTS[name] = [x, z, x-10*tx-9*tz*side, y+1.4, z-10*tz+9*tx*side, 65]
+
+
 def directory(page, field):
     page.locator(field).click()
     rows = page.locator('.line-book[open] .line-list button')
@@ -42,6 +89,9 @@ def directory(page, field):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--central', action='store_true', help='include corrected curves and platform walks')
+    args = parser.parse_args()
     report = subprocess.check_output(['node', 'qa/service_acceptance.mjs', 'web/city', '--list'], cwd=ROOT, text=True)
     records = [json.loads(row) for row in report.splitlines()]
     assert records
@@ -67,6 +117,8 @@ def main():
         page.reload()
         page.wait_for_function('window.__ratikkaSmoke', timeout=80000)
         page.evaluate(SETUP, dict(low=False, skip=False))
+        if args.central:
+            central_views(page)
         for name, camera in SHOTS.items():
             shot = page.evaluate('q=>window.shoot(q)', camera)
             (output / (name + '.png')).write_bytes(base64.b64decode(shot.pop('pixels')))

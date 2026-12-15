@@ -1,3 +1,4 @@
+import {elevation} from '../core/spatial.js'
 import {DataTexture,type BufferGeometry} from 'three'
 
 const maps=new WeakMap<BufferGeometry,Uint8Array>()
@@ -84,3 +85,45 @@ export const openingShader=`
     return texelFetch(openings,ivec2(index%256,index/256),0);
   }
 `
+
+interface Wall {
+  dx:number;dz:number;nx:number;nz:number;distance:number
+}
+
+// Tile-local metres. A linear trace reaches its maximum at an endpoint,
+// grid edge or the NE–SW triangle diagonal. Never clamp onto a neighbour.
+export function crest(h:Int16Array,x:number,z:number,u:number,v:number){
+  if(h.length!==193*193||!(Math.min(x,z,u,v)>=0&&Math.max(x,z,u,v)<=192))return NaN
+  let high=Math.max(elevation(h,x,z),elevation(h,u,v))
+  function cross(a:number,b:number){
+    for(let i=Math.floor(Math.min(a,b))+1;i<Math.max(a,b);i++){
+      const t=(i-a)/(b-a)
+      high=Math.max(high,elevation(h,x+t*(u-x),z+t*(v-z)))
+    }
+  }
+  cross(x,u)
+  cross(z,v)
+  cross(x+z,u+v)
+  return high
+}
+
+// The shader projects onto a rounded tangent. Invert that projection on
+// the actual vertical survey plane, whose signed distance is in centimetres.
+export function uphillSill(h:Int16Array,p:Wall,center:number,radius:number,
+  floor:number,step:number,sill:number,head:number,trim:boolean){
+  const det=p.dx*p.nz-p.dz*p.nx
+  if(!(Math.abs(det)>.99&&radius>0&&radius<4&&step>0))return sill
+  const d=p.distance*.01
+  const x=96+(center*p.nz-d*p.dz)/det,z=96+(d*p.dx-center*p.nx)/det
+  const a=radius*p.nz/det,b=-radius*p.nx/det
+  const high=crest(h,x-a,z-b,x+a,z+b)
+  const glass=floor+step*sill
+  if(!(high>glass+.05))return sill
+  // Confirm contact outside the wall too. A retaining edge, missing
+  // neighbour or a wholly buried floor gives no useful sill estimate.
+  const dx=.2*p.nx,dz=.2*p.nz
+  const outer=crest(h,x-a+dx,z-b+dz,x+a+dx,z+b+dz)
+  if(!(outer>glass&&Math.abs(high-outer)<.25))return sill
+  const raised=Math.ceil(((Math.max(high,outer)+.05-floor)/step+(trim?.085:.03))*255)/255
+  return (head-raised)*step>=.6?raised:sill
+}

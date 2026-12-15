@@ -16,18 +16,26 @@ CACHE = ROOT / '.local/sources'
 # a partially downloaded northern cache cannot silently change the world.
 CENTRAL = ('12','13','11','2','3','5','7','9','1','1T','5T','4','10','6','8')
 LINES = tuple(os.environ.get('RATIKKA_LINES', ','.join(CENTRAL)).split(','))
-FULL = LINES == CENTRAL
+JOKERI = LINES == (*CENTRAL,'15')
+FULL = LINES == CENTRAL or JOKERI
 if not FULL and LINES not in (('12',), ('12','13'), ('12','13','11'), ('12','13','11','2','3')):
-    raise ValueError('Use the central service set or the ordered prefix through 12, 13, 11 or 3')
+    raise ValueError('Use the central service set, optionally followed by 15, or the ordered prefix through 12, 13, 11 or 3')
 NORTH = '13' in LINES
 SOUTH = '2' in LINES
-GEODATA = Path(os.environ.get('RATIKKA_GEODATA', CACHE/'kaari' if FULL else CACHE/'etela' if SOUTH else CACHE/'north' if NORTH else CACHE))
+GEODATA = Path(os.environ.get('RATIKKA_GEODATA', CACHE/'extent' if JOKERI else CACHE/'kaari' if FULL else CACHE/'etela' if SOUTH else CACHE/'north' if NORTH else CACHE))
 HEL = GEODATA / 'helsinki/normalized'
 OUT = ROOT / 'web/city'
 T = 192
-# This extent fits entirely inside the city's terrain coverage. Tile names specify
-# the multiple of T at the northwest corner. Positions are in metres from ORIGIN.
-X0, Z0, X1, Z1 = (-24*T,-29*T,37*T,13*T) if FULL else (-15*T,-21*T,37*T,13*T) if SOUTH else (-10*T, -21*T, 37*T, 5*T) if NORTH else (-5*T, -14*T, 37*T, 5*T)
+# Tile names are the multiple of T at each northwest corner, in metres from ORIGIN.
+if JOKERI:
+    extent = json.loads((GEODATA/'manifest.json').read_text())
+    bounds = extent['tiles']
+    if (len(bounds)!=4 or not all(type(v) is int for v in bounds) or
+            bounds[0]>-42 or bounds[1]>-39 or bounds[2]<39 or bounds[3]<13):
+        raise ValueError('Extent requires a complete grid through Keilaniemi and Itäkeskus')
+    X0, Z0, X1, Z1 = (i*T for i in bounds)
+else:
+    X0, Z0, X1, Z1 = (-24*T,-29*T,37*T,13*T) if FULL else (-15*T,-21*T,37*T,13*T) if SOUTH else (-10*T, -21*T, 37*T, 5*T) if NORTH else (-5*T, -14*T, 37*T, 5*T)
 ORIGIN = np.array([25497000.,6673000.])
 BOUND = box(X0, Z0, X1, Z1)
 GRID = (Z1-Z0+1, X1-X0+1)

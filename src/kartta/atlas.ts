@@ -1,6 +1,7 @@
+import {SIZE,cellKey} from '../core/spatial.js'
 import {mapColours} from './palette.js'
 import {record,list,finite} from '../core/rc.js'
-import {bounds,path,samples,context,type Bounds,type XY,type MapMeta,type Viewport} from './data.js'
+import {bounds,path,samples,context,type Bounds,type XY,type MapMeta,type Projection,type Viewport} from './data.js'
 import {asset,file} from '../core/files.js'
 
 type Street=[string,number,number,number,number]
@@ -40,7 +41,6 @@ export function assertAtlas(raw:unknown):asserts raw is AtlasData{
   }
 }
 
-const inside=(b:Bounds,x:number,z:number)=>x>=b[0]&&z>=b[1]&&x<=b[2]&&z<=b[3]
 
 function add(path:Path2D,points:XY[]){
   path.moveTo(...points[0])
@@ -209,6 +209,55 @@ export function atlas(meta:MapMeta,refresh:()=>void){
     cache=null
   }
   return {paint,release,get names(){return data?.names||[]},get streets(){return data?.streets||[]},
-    contains:(x:number,z:number)=>inside(meta.bounds,x,z),
     close(){closed=true;release();data=backup=null}}
+}
+
+// Emit each exposed side once. The same directed edges form closed contours
+// around missing cells, detached islands and diagonally touching corners.
+export function coverage(keys:readonly string[]){
+  const cells=new Set(keys)
+  const edges=new Map<string,string[]>()
+  function edge(x:number,z:number,u:number,v:number){
+    const from=x+'_'+z,to=u+'_'+v
+    const next=edges.get(from)??[]
+    next.push(to)
+    edges.set(from,next)
+  }
+  const bounds:Bounds=[Infinity,Infinity,-Infinity,-Infinity]
+  for(const key of cells){
+    const [x,z]=key.split('_').map(Number)
+    if(!Number.isSafeInteger(x)||!Number.isSafeInteger(z)||key!==x+'_'+z)throw Error('Invalid map cell '+key)
+    bounds[0]=Math.min(bounds[0],x*SIZE);bounds[1]=Math.min(bounds[1],z*SIZE)
+    bounds[2]=Math.max(bounds[2],(x+1)*SIZE);bounds[3]=Math.max(bounds[3],(z+1)*SIZE)
+    if(!cells.has(x+'_'+(z-1)))edge(x,z,x+1,z)
+    if(!cells.has((x+1)+'_'+z))edge(x+1,z,x+1,z+1)
+    if(!cells.has(x+'_'+(z+1)))edge(x+1,z+1,x,z+1)
+    if(!cells.has((x-1)+'_'+z))edge(x,z+1,x,z)
+  }
+  if(!cells.size)throw Error('Missing map cells')
+  const rings:XY[][]=[]
+  for(const [start,out] of edges){
+    while(out.length){
+      const ring:XY[]=[]
+      let vertex=start
+      do{
+        const [x,z]=vertex.split('_').map(Number)
+        ring.push([x*SIZE,z*SIZE])
+        const next=edges.get(vertex)?.pop()
+        if(!next)throw Error('Open map boundary')
+        vertex=next
+      }while(vertex!==start)
+      rings.push(ring)
+    }
+  }
+  function path({screen}:Projection){
+    const shape=new Path2D()
+    for(const ring of rings){
+      shape.moveTo(...screen(...ring[0]))
+      for(let i=1;i<ring.length;i++)shape.lineTo(...screen(...ring[i]))
+      shape.closePath()
+    }
+    return shape
+  }
+  return {bounds,path,contains:(x:number,z:number)=>cells.has(cellKey(x,z))}
 }

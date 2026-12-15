@@ -4,7 +4,7 @@ import * as cityArtic from '../x34/interior.js'
 import * as pub from '../sparakoff/interior.js'
 import * as valmet from '../valmet/interior.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
-import {Separation,drive,spacing} from './separation.js'
+import {Separation,drive,spacing,turnbackOccupied} from './separation.js'
 import {stepWalker} from './stride.js'
 import {Cab,FixedClock,STEP} from './drive.js'
 import {clamp,mod} from './route.js'
@@ -369,10 +369,13 @@ export class Session{
         // A fresh start takes ownership of an occupied berth, including
         // a stopped departure chart at the very same terminal platform.
         const next=this.table.turns?.[key]?.to
+        const cab={key,s:this.train.s}
         const adjacent=this.table.at(this.clock).find(entry=>{
+          if(turnbackOccupied(this.table,entry,cab)||turnbackOccupied(this.table,cab,entry))return true
           const at=entry.key===key?entry.s:this.table.sharing?.map(entry.key,key,entry.s)
           if(at!=null&&Math.abs(at-this.train.s)<spacing)return true
-          return entry.key===next&&entry.stop===0&&route.last-this.train.s<6.5
+          return entry.stop===0&&route.last-this.train.s<6.5&&
+            (entry.key===next||!!this.table.sharedTurns?.get(key)?.has(entry.key))
         })
         this.displaced=adjacent?.uid??null
       }
