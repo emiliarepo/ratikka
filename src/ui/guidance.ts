@@ -1,4 +1,5 @@
 import type {Session,SessionTraffic} from '../core/session.js'
+import {displayService} from '../core/depot.js'
 import {interior} from '../core/stock.js'
 import {clock,kmh,clamp} from '../core/route.js'
 
@@ -27,6 +28,7 @@ export function journey(g:Session){
   const board=walk?g.boardable():null
   const next=here?at:g.next
   const route=near?g.routes[near.key]:g.route
+  const shown=!walk&&ride?displayService(g.route,g.ride?.run,t):displayService(route)
   const stop=near?.stop??(!walk?route.stops[next]:undefined)
   const distance=near?.distance??(stop?Math.abs(stop.s-t.s):0)
   const prev=route.stops[next-(t.direction??1)]
@@ -35,6 +37,7 @@ export function journey(g:Session){
   let status=''
   if(stop){
     if(walk)status=distance<6?(stop.code?stop.code+' · ':'')+(route.destination??'Platform'):'Platform · '+metres(distance)
+    else if(shown.phase==='depot-leg')status='Depot run · '+shown.destination
     else if(here)status=ride&&t.doors>.78&&until>0?'Departs in '+Math.ceil(until)+' s':
       g.atEnd?'Terminus':t.doors>.78&&drive?(t.doorSide>0?'Doors right':'Doors left'):stop.code?'At stop · '+stop.code:'At stop'
     else status='Next · '+metres(distance)
@@ -55,12 +58,13 @@ export function journey(g:Session){
     else if(!rest&&speed>1&&distance<speed*speed/2.34+speed*1.35+6)warning='Brake for stop'
     else if(rest&&(t.direction??1)<0)status=g.stock!=='x54'?'Reverse shunt':'Rear cab · reverse'
   }else if(board){
-    detail=board.parked?'Your tram · '+(g.parked?.number??g.number):g.routes[board.key].line+' · '+g.routes[board.key].destination
+    const boardShown=board.parked?null:displayService(g.routes[board.key],board.run,board)
+    detail=board.parked?'Your tram · '+(g.parked?.number??g.number):boardShown!.line+' · '+boardShown!.destination
   }else if(near&&nearby&&near.stop.code){
     const arr=g.table.nextAt(near.stop.code,g.clock,1,near.key)[0]
     if(arr)detail=arr.line+' '+arr.destination+' · '+clock(arr.departure)
   }
-  return {drive,walk,ride,here,near,nearby,board,boarding,line:route.line??route.key.split('-')[0],name:stop?.name??stop?.code,status,progress,
+  return {drive,walk,ride,here,near,nearby,board,boarding,line:shown.line,name:stop?.name??stop?.code,status,progress,
     action,doors,closing,locking,warning,detail,limit,over,speed:Math.round(speedKmh),
     terminal:!walk&&g.atEnd&&!locking&&!t.open,
     transfer:typeof action==='number'?'Sit · '+(action+1):action==='stand'?'Stand up':action==='take'?'Drive':'Step out'}

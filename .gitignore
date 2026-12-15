@@ -655,6 +655,8 @@ __pycache__/
 /tests/overnight-queue.test.mjs
 /tests/receiving.test.mjs
 /web/traffic/receiving.js
+/tests/depot-runs.test.mjs
+/web/core/depot.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

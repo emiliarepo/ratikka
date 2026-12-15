@@ -1,3 +1,5 @@
+import {isNonRevenueLine} from '../core/depot.js'
+
 // Keys identify services, not array positions or assumptions about a terminus.
 export interface Direction {
   key: string
@@ -9,7 +11,7 @@ export interface Direction {
 }
 
 export function playableLines(directions:readonly Direction[]):string[]{
-  return [...new Set(directions.filter(d=>d.ride).map(d=>d.line))]
+  return [...new Set(directions.filter(d=>d.ride&&!isNonRevenueLine(d.line)).map(d=>d.line))]
 }
 
 export function reverse<T extends Direction>(directions:readonly T[],current:T):T|undefined {
