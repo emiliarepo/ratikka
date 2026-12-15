@@ -1,7 +1,7 @@
 # Metro street transfers
 
 Use `accessPoints(stations)` for the street prompt, map and return to walking.
-Match on the station and entrance IDs. Letters repeat across stations.
+Match on the station and entrance IDs. Letters can repeat within a station.
 Prepare the street tiles first, then pass the chosen point and its route key
 to `game.start({mode:'walk',key:point.key,point,time})`. The bearing faces the
 walking route in radians clockwise from north. The key supplies an existing
@@ -24,6 +24,8 @@ tram session for the street simulation.
 | Sörnäinen | C | 875, 19.67, −1998 | −2.00 |
 | Sörnäinen | D | 858, 19.74, −1969 | 2.97 |
 | Sörnäinen | E | 902, 19.42, −1970 | 1.14 |
+| Kalasatama | A north | 1727, 3.66, −1963 | 0.32 |
+| Kalasatama | A south | 1725, 3.72, −1957 | 3.14 |
 
 The packed nodes identify the entrances. Runtime walls block the exact
 Kamppi A and Rautatientori I coordinates. The offsets place the player on
@@ -54,14 +56,21 @@ walk clips a kerb after 40 cm. The B inspection camera stands five metres
 away to avoid a tree. On the return to C the projecting M is more visible
 than the lettering.
 
+At Kalasatama, both doors carry A. Use `n1110673069` for the north door and
+`n1721173720` for the south door. Each walk starts on Hermannin rantatie
+(Hermanstads strandväg) and heads away from the other door. [REDI](redi.md)
+supplies the collision wall, the shared M and both Kalasatama / Fiskehamnen
+signs. Check that the wall blocks movement four metres behind each start.
+On the return walk the signs appear at an angle on the building side.
+
 ## Repeat the street checks
 
 With the matching city and metro.rc installed under web/city, run
 
 ```sh
 npm run build
-node --test tests/metro-entrances.test.mjs
-METRO_FILE=/path/to/central/metro.rc node --test tests/metro-entrances.test.mjs
+node --test tests/metro-entrances.test.mjs tests/metro-map.test.mjs
+METRO_FILE=/path/to/central/metro.rc node --test tests/metro-entrances.test.mjs tests/metro-map.test.mjs
 .venv/bin/python qa/metro_entrances.py
 ```
 

@@ -12,6 +12,9 @@ interface Approach {
 // Street offsets from the packed entrance node. Wall normals use the same
 // clockwise-from-north convention as the player, even on parallel walks.
 const approaches:Record<string,Approach>={
+  // REDI owns both bilingual signs. Walk away from the adjacent A door.
+  n1110673069:{dx:0,dz:0,dy:0,bearing:.32},
+  n1721173720:{dx:0,dz:0,dy:0,bearing:3.14},
   n12045265830:{dx:0,dz:0,dy:0,bearing:-1.55,wall:{normal:-1.66,distance:1.28,bottom:2.55,along:0}},
   n12045265841:{dx:0,dz:0,dy:0,bearing:2.18,wall:{normal:1.48,distance:.85,bottom:2.55,along:0}},
   n269301672:{dx:0,dz:0,dy:0,bearing:-2,wall:{normal:3.05,distance:1,bottom:2.6,along:0}},
