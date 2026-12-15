@@ -29,3 +29,16 @@ in dBFS. The 48 kHz offline test gives the line 12 X54 mix and the M300 the same
 curvature, doors and acceleration on the first Kamppi to Rautatientori leg. It runs each
 at unity volume without speech. The final four seconds test host mute, restored volume,
 silence and disposal. The tram keeps running as a reference.
+
+## Replay installed M300 calls
+
+After the build above, run `.venv/bin/python qa/metro_speech.py` with the five-station
+city, local music and speech packs, and Playwright Chromium installed. The replay starts
+trips from the menu at 15 Hz on desktop and 60 Hz at 390 × 844. It checks each next-stop
+label, bilingual caption and MP3 request, then samples the metro limiter with effects off.
+It also checks pause, live mute, speech controls, manual door warning scheduling, cab
+playback and a delayed request across journeys.
+
+The replay advances the client clock, skips GPU draws and silences the browser output.
+It measures signal presence, not pronunciation or speaker loudness. Live preference
+changes use the game's settings handler while the train is moving.
