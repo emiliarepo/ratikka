@@ -10,8 +10,8 @@ import shapely as sh
 from shapely import Point, LineString, box
 
 from .geo import BOUND, GRID, T, X0, X1, Z0, Z1, Layer, Feature, digest, parts, points_at
-from .layout import (GRASS,WOOD,SHRUB,ROCK,GRAVEL,PAVE,ROAD,ROADSETTS,STONE,SETT,TRAM,
-                     CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD,STOP,SOIL,FLOWERS,QUAY,CONCRETE,CURB,ROAD_WIDTH,PATH_WIDTH,
+from .layout import (GROUND,GRASS,WOOD,SHRUB,ROCK,GRAVEL,PAVE,ROAD,ROADSETTS,STONE,SETT,TRAM,
+                     CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD,STOP,SOIL,FLOWERS,QUAY,CONCRETE,CROSSING,CURB,ROAD_WIDTH,PATH_WIDTH,
                      DECKING,main_surface,width)
 from .terrain import VERTICES, stencil
 
@@ -80,6 +80,35 @@ def tree_height(f):
     size = f.get('kokoluokka') or '27'
     diameter = int(size.split(' ')[0]) if size[:1].isdigit() else 22
     return round(min(21.,4.7+diameter*.23) * (.87 + digest(f.id)%29*.01),1)
+
+
+_SLIVER_BARE = (GROUND, GRASS)
+_SLIVER_HARD = (ROAD, ROADSETTS, CAST_ROAD, PAVE, STONE, SETT, CURB,
+                CYCLE, ASPHALT_WALK, ASPHALT_CYCLE, TRAM, CONCRETE, CROSSING)
+
+
+def heal_slivers(ground):
+    """Eliminate 1-texel bare/grass seam slivers trapped between paved surfaces."""
+    if ground.shape[0] < 3 or ground.shape[1] < 3:
+        return ground
+    out = ground.copy()
+    c = ground[1:-1, 1:-1]
+    n, s, w, e = ground[:-2, 1:-1], ground[2:, 1:-1], ground[1:-1, :-2], ground[1:-1, 2:]
+    bare = np.isin(c, _SLIVER_BARE)
+    hn = np.isin(n, _SLIVER_HARD)
+    hs = np.isin(s, _SLIVER_HARD)
+    hw = np.isin(w, _SLIVER_HARD)
+    he = np.isin(e, _SLIVER_HARD)
+    trapped = bare & ((hn & hs) | (hw & he) | ((hn.astype(np.uint8) + hs + hw + he) >= 3))
+    if not trapped.any():
+        return out
+    rows, cols = np.nonzero(trapped)
+    for r, col in zip(rows.tolist(), cols.tolist()):
+        vals = [int(v) for v, ok in ((n[r, col], hn[r, col]), (s[r, col], hs[r, col]),
+                                     (w[r, col], hw[r, col]), (e[r, col], he[r, col])) if ok]
+        # Majority paved neighbour; deterministic tie-break by first seen.
+        out[r + 1, col + 1] = max(vals, key=vals.count)
+    return out
 
 
 class Space:
@@ -161,6 +190,7 @@ class Space:
         ground=paint(features,(n,n),transform)
         beds = burned([(f.g,f.get('material')) for f in self.trackbeds.near(area)],(n,n),transform)
         ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD])),TRAM,ground)
+        ground = heal_slivers(ground)
         return ground.astype(np.uint8)
 
     def generate_trees(self):

@@ -110,3 +110,28 @@ def test_seams_agree_or_report_the_gap():
     step[0, 5] += .5
     below = seam_findings(dict(a=left, b=tile(step, k=1)), ['a', 'b'])
     assert below[0]['gap'] == .5 and below[0]['b'] == (0, 1)
+
+
+def test_heal_slivers_and_qa_detection():
+    from base64 import b64encode
+    import numpy as np
+    from compiler.layout import GRASS, PAVE, ROAD
+    from compiler.space import heal_slivers
+    from qa.surface_sanity import sliver_findings
+
+    dim = 192 + 2
+    grid = np.full((dim, dim), PAVE, np.uint8)
+    grid[:, 60:] = ROAD
+    # 1-texel trapped green sliver along seam between PAVE and ROAD
+    grid[20:40, 59] = GRASS
+    # Real 3-texel wide park verge must NOT be touched
+    grid[100:120, 100:103] = GRASS
+
+    tile_before = dict(factor=1, ground=b64encode(grid.tobytes()).decode())
+    assert sliver_findings(tile_before) == 20
+
+    healed = heal_slivers(grid)
+    assert not (healed[20:40, 59] == GRASS).any()
+    assert (healed[100:120, 100:103] == GRASS).all()
+    tile_after = dict(factor=1, ground=b64encode(healed.tobytes()).decode())
+    assert sliver_findings(tile_after) == 0
