@@ -29,13 +29,13 @@ Use the usual prepared web client, Python environment, etelä and rail caches, a
 ```sh
 npm run build
 npm run typecheck
-.venv/bin/python -B tests/olympia_fixture.py
+.venv/bin/python -B qa/harbour_fixtures.py
 node --test tests/olympia.test.mjs tests/mesh.test.mjs tests/redi.test.mjs
 ```
 
-[Fixture](../tests/olympia_fixture.py) writes only under ignored `.local/captures/olympia`. Use `--sample` to skip Chromium or `--reuse` to rerender the last sample. The cache-dependent Node test skips without sample.json. The 240 m square uses the municipal 1 m raster, OSM road and path masks, adjacent office LoD2, game sky, actual stop fixtures and corrected platform dimensions. [Camera list](../tests/olympia_render.mjs) uses clear autumn at 15 and 23 hours on quality 2 at 1440 × 900 with shadows and quality 0 at 844 × 390 without shadows. Walk eye is 1.66 m above ground and tram eye 1.95 m above the graded rail. Capture names combine quality, camera and hour, e.g. `2-curve-15.png`, `2-walk-23.png`, `0-shelter-15.png`, `0-north-23.png`. The 13 cameras include the door, both approaches, platform sightline, roof, distant silhouette and quay. The cab and window views aim toward the landmark from the route. Vehicle shells, traffic, full street decoration, other port structures and ships are outside the fixture.
+[The generator](../qa/harbour_fixtures.py) reads the current `web/city/paths.rc` and the [southern OSM cache](etela.md) at `.local/sources/etela/osm/features.jsonl`. Regenerate after each city build. Both harbour fixtures stay under ignored `.local/captures/`. The Olympia test skips without `olympia/sample.json`. It loads tiles 3_4 and 3_5 directly and samples the upper court through Ground. The terrain beneath the court belongs to the lower quay.
 
-[Tests](../tests/olympia.test.mjs) passed 9,156 rail probes across 2-0, 2-1, 3-0 and 3-1 at 0.4 m spacing and offsets 0 and ±1.86 m. They check collision and 6.5 m vertical clearance. The nearest tested rail envelope to the lobby reference (697,1025) is 129.77 m away. The landmark genuinely sits across the parking area. All 2,074 outdoor samples at intervals up to 0.1 m passed on ways 28588837, 86573683, 327321397 and 1408527173 with at least 2.88 m headroom. The curved supports needed adjustment after the initial path check. Ground probes at the column centres are above 8 m. The door spur stops at the actual vestibule.
+[The test](../tooling/tests/olympia.test.mts) checks both directions of lines 2 and 3 within 250 m of H0434 or H0435, clipped to each route. At 6 m/s and 15 and 60 Hz it checks 6.5 m vertical clearance at the centre and ±1.86 m. The nearest tested rail envelope to the lobby reference (697,1025) is 129.77 m away. The landmark genuinely sits across the parking area. All 2,074 outdoor samples at intervals up to 0.1 m passed on ways 28588837, 86573683, 327321397 and 1408527173 with at least 2.88 m headroom. The curved supports needed adjustment after the initial path check. Ground probes at the column centres are above 8 m. The door spur stops at the actual vestibule.
 
 Renderer counters below are the difference with the landmark hidden in the same frame. High includes the main shadow submission. Measurements use Chromium 160 with ANGLE Metal on M1 Max. These are geometry costs, not GPU timings or physical phone results.
 
