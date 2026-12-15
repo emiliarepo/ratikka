@@ -25,8 +25,8 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
 function pageAction(a:string):a is Page {
   return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
-const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','hints','fps','gamepad','padInvert','padSwap'] as const
-const sizes=['resolution','fov','volume','effects','music','sensitivity','padSpeed'] as const
+const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','hints','fps','gamepad','padInvert','padSwap','calls','voices','captions'] as const
+const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
   if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
   if(typeof value==='boolean')for(const key of flags)if(name===key){out[key]=value;return true}
@@ -44,6 +44,7 @@ const message=(error:unknown)=>error instanceof Error?error.message:String(error
 
 const coarse=matchMedia('(pointer:coarse)').matches
 const defaults:Settings={
+  calls:true,voices:true,captions:true,speech:.88,
   quality:coarse?0:1,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
   touch:coarse,hints:true,fps:false,season:'summer',weather:'clouds',appearance:'system'

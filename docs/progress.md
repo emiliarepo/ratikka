@@ -280,6 +280,10 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 - Local [water and sunlight comparison](baltic.md) against 86a855b. Reusing the mirror depth reduced the difference from a fresh reflection by 35–66% across three frozen camera moves. Both line 12 directions matched at 15 and 60 simulation steps per second. The two opaque depth masks match the baseline and median draw counts stayed level in four paired Metal views. This is branch work only.
 
+### 15 December 2026 · Local speech packaging
+
+- Installed 178 stop announcements and 17 encounter lines from private copies. Added [revision checks and a local install procedure](voices.md#install-the-reviewed-speech-locally). Clean builds can omit speech. No publication or new synthesis in this step.
+
 ### Public version and work on main • 15 December
 
 - [1.3.1](../CHANGELOG.md) shipped as Site revision 21. The custom domain and ChatGPT address both returned the expected page metadata and the same 1,200 × 630 postcard. Messaging clients may cache older results.

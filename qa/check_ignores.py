@@ -127,6 +127,12 @@ def main():
         "src/target/index.ts", "src/new.ts", "tooling/scripts/new.mts",
         "browser-tooling/qa/new.ts", "tests/new.test.mjs", "web/new.js",
     )}
+    if Path("score/speech.json") in tracked:
+        speech = Path("web/audio/speech")
+        for name in json.loads(Path("score/speech.json").read_bytes())["output"]:
+            protected.add(speech/name)
+            visible.add((speech/name).with_name("new.js"))
+            visible.add((speech/name).with_name("unreviewed.mp3"))
     for output in outputs:
         visible.add(output.with_name("unrelated" + output.suffix))
     visible -= outputs

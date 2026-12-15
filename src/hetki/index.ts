@@ -1,12 +1,14 @@
 import type {Ground,Platform} from '../core/spatial.js'
 type Point=Pick<Anchor,'x'|'y'|'z'>
+export type Speaker=Point & {role:string;visible:boolean}
 type SurfaceGround=Pick<Ground,'surface'>
 interface Scene {
   code:string;along:number;from:number;to:number;spacing:number;season?:string
   cast:readonly (readonly [role:string,inset:number,turn:number])[]
 }
-type Site=Omit<Scene,'cast'> & {cast:Anchor[];show?:(near:boolean,key:string,hour:number)=>boolean|undefined}
+type Site=Omit<Scene,'cast'> & {cast:Anchor[];watching?:boolean;show?:(near:boolean,key:string,hour:number)=>boolean|undefined}
 interface Inputs {
+  visitSeed?:number
   paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround
 }
 export interface HetkiFrame {time:number;clock?:number;hour:number;season:string;walker?:Point|null;people?:readonly Point[]}
@@ -15,9 +17,10 @@ import {northern,southern,clearance} from './sattuma.js'
 import {procession} from './etela.js'
 import {kamppiActor,kamppiVisit,visitChoice,simonkatu} from './kamppi.js'
 import {street,onStage,isStreetRole} from './street.js'
+import {neighbourhood} from './neighbourhood.js'
 import {winterLights} from './winter.js'
 import {Group} from 'three'
-import {offset,pathPoint} from '../core/spatial.js'
+import {offset,pathPoint,SIZE,cellKey} from '../core/spatial.js'
 import {batches} from '../life/kit.js'
 import {figures,type Anchor} from './figures.js'
 
@@ -62,49 +65,89 @@ function overlaps(a:Point,b:Point|null|undefined,r:number){
   return b&&Math.abs(a.y-b.y)<2&&(a.x-b.x)**2+(a.z-b.z)**2<r*r
 }
 
-export function createHetki({paths,routes,ground}:Inputs){
+// The gallery and offline fixtures replay the published half-hour timetable.
+// A live stage draws entropy once, then each platform advances independently.
+function sessionSeed(){
+  return typeof location==='undefined'||new URLSearchParams(location.search).has('qa')
+    ?0:crypto.getRandomValues(new Uint32Array(1))[0]||1
+}
+
+export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs){
   const group=new Group(),pool=batches(group),draw=figures(pool.part)
   group.name='Hetki'
   const visit=kamppiVisit(),winter=winterLights(pool.part)
-  const sites:Site[]=[]
+  const cells=new Map<string,Site[]>(),empty:Site[]=[]
+  let sites=empty
   for(const scene of scenes){
     const d=paths.platforms.find(p=>p.code===scene.code)
     if(!d||!routes[d.track])continue
     const cast=place(d,scene,ground)
     if(!cast)continue
     const site:Site={...scene,cast}
-    if(isStreetRole(cast[0].role))
-      site.show=visitChoice((key,hour)=>onStage(scene.code,key,hour))
-    sites.push(site)
+    if(isStreetRole(cast[0].role)){
+      let arrivals=0
+      site.show=visitChoice((key,hour)=>{
+        if(hour<scene.from||hour>=scene.to)return false
+        const service=visitSeed?key+'/'+visitSeed+'/'+arrivals++:key
+        return onStage(scene.code,service,hour)
+      })
+    }
+    // One cell of padding covers the whole viewing radius, including corners.
+    for(const dx of [-SIZE,0,SIZE])for(const dz of [-SIZE,0,SIZE]){
+      const key=cellKey(cast[0].x+dx,cast[0].z+dz)
+      const list=cells.get(key)
+      if(list)list.push(site)
+      else cells.set(key,[site])
+    }
   }
   group.visible=false
-  function update(ctx:HetkiFrame,eye:Point,game?:HetkiGame){
+  function update(ctx:HetkiFrame,eye:Point,game?:HetkiGame):Speaker|undefined{
     pool.reset()
+    let speaker:Speaker|undefined,nearest=18*18
     group.visible=false
     const clock=ctx.clock??ctx.time
     if(ctx.season==='winter')group.visible=winter(eye,ground,ctx.hour,clock,a=>{
       if(!overlaps(a,game?.walker??ctx.walker,.82)&&!ctx.people?.some(p=>overlaps(a,p,.64)))
         draw(a,clock,NaN,ctx.season)
     })
+    const nearby=cells.get(cellKey(eye.x,eye.z))??empty
+    if(nearby!==sites){
+      for(const old of sites)if(!nearby.includes(old)){
+        old.watching=false
+        old.show?.(false,'',0)
+        if(old.cast[0].role==='kamppi')visit(false,'',0)
+      }
+      sites=nearby
+    }
     for(const site of sites){
       const center=site.cast[0]
-      const near=Math.abs(center.y-eye.y)<=22&&(eye.x-center.x)**2+(eye.z-center.z)**2<=96**2
+      // A few steps back at the approach boundary must not reroll the act.
+      const radius=site.watching?104:96
+      const near=Math.abs(center.y-eye.y)<=22&&(eye.x-center.x)**2+(eye.z-center.z)**2<=radius**2
+      site.watching=!!site.show&&near
       const moment=center.role==='kamppi'?visit(near,game?.key??'',ctx.hour):undefined
       if(site.show&&!site.show(near,game?.key??'',ctx.hour))continue
       if(!near)continue
-      if(ctx.hour<site.from||ctx.hour>=site.to||site.season&&site.season!==ctx.season)continue
+      if(!site.show&&(ctx.hour<site.from||ctx.hour>=site.to))continue
+      if(site.season&&site.season!==ctx.season)continue
       const time=moment||site.show?clock:ctx.time
       for(const anchor of site.cast){
         const actor=moment!==undefined?kamppiActor(anchor,moment,time):
           anchor.role==='ferry'?procession(anchor,ground,ctx.time):anchor
         if(!actor)continue
-        if(overlaps(actor,game?.walker??ctx.walker,site.show?1.03:clearance(actor.role,true))||
-          ctx.people?.some(p=>overlaps(actor,p,site.show?.88:clearance(actor.role,false))))continue
+        const hidden=overlaps(actor,game?.walker??ctx.walker,site.show?1.03:clearance(actor.role,true))||
+          ctx.people?.some(p=>overlaps(actor,p,site.show?.88:clearance(actor.role,false)))
+        if(actor.i===0&&Object.hasOwn(neighbourhood,actor.role)){
+          const d=(actor.x-eye.x)**2+(actor.y+1.5-eye.y)**2+(actor.z-eye.z)**2
+          if(d<nearest){nearest=d;speaker={...actor,visible:!hidden}}
+        }
+        if(hidden)continue
         group.visible=true
         draw(actor,time,ctx.time-(game?.lastBellTime??NaN),ctx.season)
       }
     }
     pool.flush()
+    return speaker
   }
   return {group,update,dispose:pool.dispose}
 }

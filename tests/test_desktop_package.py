@@ -34,7 +34,7 @@ class DesktopAssets(unittest.TestCase):
     def test_desktop_uses_the_same_generated_filters_as_sites(self):
         for generated in (False, True):
             with self.subTest(generated=generated), TemporaryDirectory() as work:
-                root = Path(work)
+                root = Path(work).resolve()
                 here = root / 'native' / 'desktop'
                 here.mkdir(parents=True)
                 for name in ('main.cjs', 'shell.cjs'):
@@ -72,7 +72,10 @@ class DesktopAssets(unittest.TestCase):
                         return tracked[args[2]]
                     raise AssertionError(args)
 
-                helpers = dict(SITE, git=git, compiled_modules=lambda _: iter(generated_modules), soundtrack=lambda _: ())
+                tracked['web/identity/ratikka-helsinki.png'] = b'preview'
+                speech = [('audio/speech/index.json', b'{}'), ('audio/speech/stops/H0001.mp3', b'call')]
+                helpers = dict(SITE, git=git, compiled_modules=lambda _: iter(generated_modules), soundtrack=lambda _: (),
+                               speech=lambda _: speech)
                 def launchers(commit):
                     self.assertEqual(commit, 'fixture')
                     return {name:(here/name).read_bytes() for name in ('main.cjs','shell.cjs')}
@@ -83,6 +86,10 @@ class DesktopAssets(unittest.TestCase):
                 self.assertFalse(any(name.endswith('/test.js') for name in manifest))
                 self.assertNotIn('city/vehicle-mark.json', manifest)
                 self.assertIn('main.js', manifest)
+                self.assertEqual(app['web/identity/ratikka-helsinki.png'], b'preview')
+                for name, data in speech:
+                    self.assertIn(name, manifest)
+                    self.assertEqual(app['web/'+name], data)
                 self.assertEqual(app['web/view/stage.js'], SITE['public_stage'](STAGE))
                 self.assertNotIn(b'loadOperatorMark', app['web/view/stage.js'])
 
