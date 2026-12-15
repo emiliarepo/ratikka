@@ -199,3 +199,32 @@ test('pitched paint keeps the original shade and surface on the exposed span',()
     assert.ok(Math.abs(color.getX(i)-Math.min(1,.46+Math.max(0,p.getY(i)-.12)*.97))<1e-6)
   }
 })
+
+test('coincident pitched boxes include both rotated end caps',()=>{
+  const root=new T.Group(),b=batch(root,{paint:paint()})
+  for(const id of [3,4] as const){
+    b.surface(id)
+    b.box(0xffffff,0,1,0,3,2,1,'paint',.45)
+  }
+  b.finish()
+  const g=geometry(root.children[0])
+  assert.equal(g.index?.count,36)
+  assert.ok(g.index?.array.every(i=>g.attributes.surfaceId.getX(i)===4))
+})
+
+test('reversed beams touch on a rotated cap and keep both outer ends',()=>{
+  const b=new Batch()
+  b.beam([0,0,0],[4,0,3],2,2,0xff0000)
+  b.beam([8,0,6],[4,0,3],2,2,0x0000ff)
+  const g=geometry(b.mesh(paint(),'beams')!)
+  assert.equal(g.index?.count,66)
+  assert.deepEqual(owners(g,4,.23,3),[[0x0000ff,undefined]])
+  assert.deepEqual(owners(g,0,.23,0),[[0xff0000,undefined]])
+})
+
+test('planes through the same origin keep distinct inclinations',()=>{
+  const walls=new Batch()
+  for(const z of [1,1+2**-23])walls.quad([0,0,0],[1,0,z],[1,1,z],[0,1,0],0xffffff)
+  const g=geometry(walls.mesh(paint(),'inclinations')!)
+  for(const z of [1,1+2**-23])assert.equal(owners(g,.75,.32,.75*z).length,1)
+})

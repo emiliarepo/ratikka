@@ -77,7 +77,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
       .scale(vertex.set(w, h, d))
       .setPosition(x, y, z);
     const end = solid(cube, color, type);
-    if (!pitch && type === 'paint' && surface.at(-1) !== 1) {
+    if (type === 'paint' && surface.at(-1) !== 1) {
       for (let j = end - 36; j < end; j += 6) panels.push(j);
     }
   }
