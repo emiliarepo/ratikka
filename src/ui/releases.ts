@@ -6,6 +6,15 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.8.2',
+    date:'2026-12-15',
+    notes:[
+      'Tram-window reflections change more smoothly as the camera moves.',
+      'Trams and road traffic leave more room to clear turns and crossings. Starting a ride between stops also avoids a backward jump.',
+      'Line 9 stays in Beta while longer road queues are still being checked.'
+    ]
+  },
+  {
     version:'1.8.1',
     date:'2026-12-15',
     notes:[

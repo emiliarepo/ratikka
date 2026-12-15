@@ -26,6 +26,7 @@ export async function loadOperatorMark(url = new URL('../city/vehicle-mark.json'
 // The same generated atlas supplies destination blinds, fleet markings, and cab instruments.
 export function finishes(
   line: string, destination: string, fleetNumber: number, low: boolean, palette: Pick<Palette, 'mark'>,
+  stableGlazing = false,
 ) {
   const canvas = document.createElement('canvas');
   canvas.width = low ? 512 : 1024;
@@ -95,6 +96,20 @@ export function finishes(
         `
       vec3 eye = normalize(vViewPosition);
       vec3 ray = inverseTransformDirection(reflect(-eye,normal), viewMatrix);
+      ${stableGlazing ? `
+      // The X34's long panes made a view-dependent Phong contribution
+      // switch visibly on a small camera move. Keep the wash in reflection
+      // space and leave transmission stable as the camera moves.
+      float edge = 1. - clamp(abs(dot(normal, eye)), 0., 1.);
+      float grazing = edge*edge*edge;
+      float horizon = smoothstep(-.17, .27, ray.y);
+      vec3 reflected = mix(vec3(.026,.046,.069), vec3(.23,.36,.49), horizon);
+      outgoingLight = vec3(.042,.061,.084) + daylight*reflected*(.16+.42*grazing);
+      diffuseColor.a = opacity;
+      if (!gl_FrontFacing) {
+        outgoingLight = vec3(.064,.103,.119);
+        diffuseColor.a = .105;
+      }` : `
       float rim = pow(1.0-abs(dot(normal,eye)),3.);
       float az = atan(ray.x,ray.z);
       float roof = .075 + .09*fract(sin(floor(az*12.))*715.);
@@ -105,10 +120,11 @@ export function finishes(
       if (!gl_FrontFacing) {
         outgoingLight = vec3(.064,.103,.119);
         diffuseColor.a = .105;
-      }
+      }`}
       #include <opaque_fragment>`,
       );
   };
+  if (stableGlazing) glass.customProgramCacheKey = () => 'x34-stable-glazing';
   // Keep the furnished saloon readable after dusk without adding per-car lights.
   paint.onBeforeCompile = (shader) => {
     shader.uniforms.daylight = daylight;
