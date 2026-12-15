@@ -365,3 +365,43 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
   kit.plaster.dispose()
   console.log({tiles,buildings,openings,affected,raised,upper,shops,entries})
 })
+
+test('a foundation can bring an existing door into the vertical threshold survey',()=>{
+  // Yliskyläntie 2, b750450. The upper corner is slightly off the vertical
+  // plane through the base edge. The panel has an exactly vertical normal.
+  const wall=[
+    2009,1915,236,1929,656,-122,2052,656,429,
+    2009,1915,236,1929,1915,-122,1929,656,-122,
+  ]
+  const panel=[
+    2052,656,429,1929,656,-122,1929,603,-122,
+    2052,656,429,1929,603,-122,2052,603,429,
+  ]
+  const kit=buildingKit({})
+  function front(parts:number[]){
+    const building={...block,id:'b750450',kind:'apartment',base:6.56,top:22,floors:4,
+      seed:643483046,tri:new Int16Array(parts)}
+    const tile={x:5760,z:-1344,h:new Int16Array(193**2).fill(656),buildings:[building]}
+    let reports=0
+    inspectEntries(tile,undefined,()=>reports++)
+    const mesh=kit.build(tile,new Set())
+    assert.ok(mesh)
+    const {position,fieldInfo,houseInfo}=mesh.geometry.attributes
+    const atlas=openingData(mesh.geometry)
+    assert.ok(atlas)
+    const start=Math.floor(Math.abs(houseInfo.getW(0))/4)*4
+    const levels=fieldInfo.getZ(0),bays=fieldInfo.getW(0)
+    assert.equal(bays,2)
+    const cells=atlas.slice(start,start+4*levels*bays)
+    assert.ok(cells[4*levels]>0)
+    assert.equal(cells[4*levels+1],3)
+    const survey={cells,positions:position.array.slice(0,wall.length),fields:fieldInfo.array.slice(0,24)}
+    mesh.geometry.dispose()
+    return {reports,survey}
+  }
+  const before=front(wall),after=front([...wall,...panel])
+  assert.equal(before.reports,0)
+  assert.equal(after.reports,1)
+  assert.deepEqual(after.survey,before.survey)
+  kit.plaster.dispose()
+})
