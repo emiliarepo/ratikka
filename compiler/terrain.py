@@ -27,8 +27,12 @@ def smooth(t):
     return x*x*(3-2*x)
 
 
-def apply_lidar_1m(base, path=None, max_delta=6.0):
-    """Sharpen the 1 m terrain lattice with Helsinki's 1 m LiDAR DEM when installed locally."""
+def apply_lidar_1m(base, path=None, max_delta=1.5, detail_cap=0.75):
+    """Inject 1 m LiDAR high-pass terrain detail onto the surveyed base DEM.
+
+    Preserves the surveyed mean elevation under building footprints and
+    post-2021 earthworks while restoring crisp 1 m cliff and outcrop detail.
+    """
     import hashlib
     target = Path(path) if path is not None else CACHE / 'hri/dem_1m.tif'
     if not target.is_file():
@@ -46,8 +50,12 @@ def apply_lidar_1m(base, path=None, max_delta=6.0):
         reproject(rasterio.band(src, 1), lidar, dst_transform=PROJECTED, dst_crs=3879,
                   resampling=Resampling.bilinear, init_dest_nodata=False, num_threads=2)
     valid = np.isfinite(lidar) & (lidar > SEA_LEVEL) & (np.abs(lidar - base) <= max_delta)
+    if not np.any(valid):
+        return base
+    res = np.where(valid, lidar - base, 0.0).astype(np.float32)
+    detail = np.clip(res - gaussian_filter(res, sigma=1.5), -detail_cap, detail_cap)
     out = base.copy()
-    out[valid] = lidar[valid]
+    out[valid] = np.maximum(SEA_LEVEL + 0.02, base[valid] + detail[valid])
     return out
 
 
@@ -70,11 +78,12 @@ def dem():
                   resampling=Resampling.bilinear,num_threads=2)
         missing = (city<-100) | ~np.isfinite(city)
         city[missing] = mml[missing]
+    city = apply_lidar_1m(city)
     from .ajotie import hallituskatu
     hallituskatu(city, mml)
     w = (.22+.63*smooth((np.arange(X0,X1+1)-3100)/650)).astype('float32')
     city += (mml-city)*w[None,:]
-    return apply_lidar_1m(city)
+    return city
 
 
 def project_rail(rail, xz):
