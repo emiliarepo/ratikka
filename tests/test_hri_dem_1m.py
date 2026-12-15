@@ -65,10 +65,10 @@ def test_apply_lidar_1m_sharpens_cliffs_guards_outliers_and_checks_hash(tmp_path
     missing = terrain.apply_lidar_1m(base, path=tmp_path / 'none.tif')
     assert np.array_equal(missing, base)
 
-    # 1 m LiDAR with a crisp 3.5 m rock outcrop step, a > 6 m outlier spike, and a NaN hole
+    # 1 m LiDAR with a crisp +1.2 m rock outcrop step, a > 1.5 m construction pit, and a NaN hole
     lidar = np.full((16, 16), 10.0, dtype=np.float32)
-    lidar[4:10, 6:12] = 13.5   # sharp cliff step (+3.5 m, within 6 m guard)
-    lidar[2, 2] = 25.0         # +15 m spike (must be rejected)
+    lidar[4:10, 6:12] = 11.2   # sharp cliff step (+1.2 m, within 1.5 m guard)
+    lidar[2, 2] = 6.0          # -4 m 2021 excavation pit (must be rejected)
     lidar[12, 12] = np.nan     # nodata hole (must keep base)
     lidar[:, 0] = 0.05         # below SEA_LEVEL (must keep base)
 
@@ -78,10 +78,13 @@ def test_apply_lidar_1m_sharpens_cliffs_guards_outliers_and_checks_hash(tmp_path
     tif.with_suffix('.manifest.json').write_text(json.dumps(manifest))
 
     out = terrain.apply_lidar_1m(base, path=tif)
-    assert out[6, 8] == pytest.approx(13.5)
+    # High-pass detail sharpens the outcrop crest above base while keeping flat ground unchanged
+    assert out[4, 6] > 10.2
     assert out[2, 2] == pytest.approx(10.0)
     assert out[12, 12] == pytest.approx(10.0)
     assert out[5, 0] == pytest.approx(0.0)
+    # Zero-mean high-pass keeps overall mean elevation within 10 cm of base
+    assert abs(float(out[1:15, 1:15].mean()) - 10.0) < 0.10
 
     # Tampered manifest raises
     tif.with_suffix('.manifest.json').write_text(json.dumps({'sha256': '0' * 64}))
