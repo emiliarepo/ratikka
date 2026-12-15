@@ -24,7 +24,7 @@ NORTH = '13' in LINES
 SOUTH = '2' in LINES
 GEODATA = Path(os.environ.get('RATIKKA_GEODATA', CACHE/'extent' if JOKERI else CACHE/'kaari' if FULL else CACHE/'etela' if SOUTH else CACHE/'north' if NORTH else CACHE))
 HEL = GEODATA / 'helsinki/normalized'
-OUT = ROOT / 'web/city'
+OUT = Path(os.environ.get('RATIKKA_OUT', ROOT / 'web/city'))
 T = 192
 # Tile names are the multiple of T at each northwest corner, in metres from ORIGIN.
 if JOKERI:
