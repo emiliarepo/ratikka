@@ -10,6 +10,18 @@ from sources.jokeri.platforms import boundaries
 from .geo import CACHE, T, along, points_at, read, xz
 from .rail import Alignment
 
+
+def crossing_heights(xy, stations, tracks):
+    """Follow both running surfaces through a switch, including vertical curves."""
+    heights = []
+    for route in tracks:
+        line = LineString(route.xy)
+        distance = np.r_[0., np.linalg.norm(np.diff(route.xy, axis=0), axis=1).cumsum()]
+        chain = [line.project(Point(p)) for p in xy]
+        heights.append(np.interp(chain, distance, route.h))
+    weight = stations / stations[-1]
+    return heights[0] + (heights[1] - heights[0])*weight
+
 OSM = '46686832838e0abf876d372330a4d1f7749d6ccb5930363a22b33e2009f67b09'
 HSL = 'e725e9436bfc63df5a8569547e3b11f1f9e74d56e30d052440d10a847cf14ac7'
 # Track before the first call, after the last call, and facing crossover.
@@ -39,7 +51,6 @@ class Profile:
             a, b = self.routes[key], self.routes[dest]
             stations = np.linspace(0, link.length, int(np.ceil(link.length * 2)) + 1)
             xy = points_at(link, stations)
-            ends = []
             for route, index in ((a, 0), (b, -1)):
                 path = LineString(route.xy)
                 p = Point(xy[index])
@@ -47,9 +58,7 @@ class Profile:
                     raise ValueError(f'Detached crossover at {route.key}')
                 s = path.project(p)
                 xy[index] = path.interpolate(s).coords[0]
-                step = np.linalg.norm(np.diff(route.xy, axis=0), axis=1)
-                ends.append(np.interp(s, np.r_[0, step.cumsum()], route.h))
-            y = np.interp(stations, [0, link.length], ends)
+            y = crossing_heights(xy, stations, (a, b))
             result[key] = dict(to=dest, reverse=True, way=f'w{WAYS[key][2]}',
                                via=np.column_stack((xy[:, 0], y, xy[:, 1])).tolist())
         return result

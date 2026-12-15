@@ -69,8 +69,7 @@ def safety(city):
     stats = city.land.verify()
     problems=[]
     for route,data in stats.items():
-        grade_limit = 5.2 if route.startswith('15-') else 5.02
-        if data['gaps'] or data['seaAtGrade'] or data['gradePercent']>grade_limit:
+        if data['gaps'] or data['seaAtGrade'] or data['gradePercent']>5.02:
             problems.append(f'Ground or grade issue {route}: {data}')
     for platform in city.platforms:
         if city.buildings.touches(platform.g):

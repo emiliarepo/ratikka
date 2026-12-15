@@ -17,7 +17,7 @@ The extent manifest records the 1 m EPSG:3879 mosaic (`helsinki/raw/terrain.tif`
 
 Tagged rail endpoints define bridge and tunnel limits. Other crossing widths use buffered centrelines (9 m radius on trunk roads and links, 6 m elsewhere), so skew and overlapping carriageways affect the range. These are terrain exclusion estimates. Check actual abutments and clearance separately. Water culverts, deep subway tunnels below the line and untagged structures are outside this inventory.
 
-Both tracks contribute median-filtered ground samples to one longitudinal profile. Interpolation across excluded ranges keeps the rails off tunnel roofs and away from the floor below decks. A slope envelope limits the target to 5.2% and 1.2% near both platform faces before smoothing. The two missing faces use 44 m around the stop. Heights inside structures are estimates. Mätäjoki terrain already follows the deck, so terrain difference cannot establish water clearance there.
+Both tracks contribute median-filtered ground samples to one longitudinal profile. Interpolation across excluded ranges keeps the rails off tunnel roofs and away from the floor below decks. A slope envelope limits the target to 5.0% and 1.2% near both platform faces before smoothing. The two missing faces use 44 m around the stop. Heights inside structures are estimates. Mätäjoki terrain already follows the deck, so terrain difference cannot establish water clearance there.
 
 ## Local measurements
 
@@ -25,7 +25,13 @@ Open-track residuals exclude all inventory ranges plus 16 m on each side. They c
 
 | Direction | Samples | Median | P95 | Largest residual and station | Peak grade | Peak platform grade |
 | --- | ---: | ---: | ---: | --- | ---: | ---: |
-| 15-1 | 21,578 | 0.040 m | 0.644 m | 2.446 m at 11,017 m near Vihdintie | 5.200% | 1.352% |
-| 15-0 | 21,588 | 0.041 m | 0.579 m | 2.071 m at 19,795 m near Laajalahti | 5.200% | 1.354% |
+| 15-1 | 21,578 | 0.041 m | 0.662 m | 2.447 m at 11,016.63 m | 5.00% | 1.34% |
+| 15-0 | 21,588 | 0.041 m | 0.593 m | 2.073 m at 19,795.46 m | 5.00% | 1.35% |
 
-Maximum height difference to the nearest opposite sample was 0.044 m. Peak grade change was 0.00335 per metre. Inspect terrain joins at the two worst stations, both termini and the Patterimäki portals. The mosaic changes level before the mapped eastern portal. Tunnel roof geometry, road headroom, drainage and platform-to-ground transitions still need scene checks.
+Maximum height difference to the nearest opposite sample was 0.044 m. Peak grade change was 0.00325 per metre. Inspect terrain joins at the two worst stations, both termini and the Patterimäki portals. The mosaic changes level before the mapped eastern portal. Tunnel roof geometry, road headroom, drainage and platform-to-ground transitions still need scene checks.
+
+## Crossover checks on the first city
+
+The first build met the stop tests but failed the standard track test at 326 steep samples. Fitting the central network's 5% target also on line 15 removed the exceptional grade allowance in the compiler. Compare the packed result with the unchanged 5.1% check in `node qa/network.mjs web/city`.
+
+At each end the scheduled tram crosses to the other track before reversing. The old straight interpolation between the ends of the switch cut through a shallow crest. At Keilaniemi and Itäkeskus the packed ground rose 3.73 and 14.30 mm above rail height. Project each switch sample to both measured tracks and blend the two local heights by distance along the switch. On a replay of the same city, `node qa/corridor_review.mjs web/city 15-0 15-1` then found at least 24.7 mm of clearance in both directions. This replay isolated the switch change and retained the first city's surrounding terrain.

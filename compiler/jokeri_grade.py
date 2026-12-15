@@ -114,7 +114,7 @@ def fit(profile, cache=CACHE):
         raise ValueError('Ambiguous line 15 track pairing')
     axis = a.station
     targets = []
-    limit = np.full(len(axis), .052)
+    limit = np.full(len(axis), .050)
     for route, s in ((a, axis), (b, reverse)):
         valid = np.ones(len(s), dtype=bool)
         for row in inventory[route.key]:

@@ -8,6 +8,16 @@ from compiler.jokeri_grade import _bounded, _merge, fit, terrain
 from qa.jokeri_grade import audit
 
 
+def test_switch_follows_vertical_curve_between_opposing_tracks():
+    from types import SimpleNamespace
+    from compiler.jokeri import crossing_heights
+    incoming = SimpleNamespace(xy=np.array([[0, 0], [10, 0], [20, 0]]), h=[8., 8.04, 8.])
+    outgoing = SimpleNamespace(xy=np.array([[20, 4], [10, 4], [0, 4]]), h=[8., 8.02, 8.])
+    line = np.array([[0, 0], [10, 2], [20, 4]])
+    heights = crossing_heights(line, np.array([0., 10., 20.]), (incoming, outgoing))
+    np.testing.assert_allclose(heights, [8., 8.03, 8.])
+
+
 def test_variable_grade_bound():
     limits = np.array([.05, .01, .01, .05])
     target = np.array([0., .04, .045, .05, .08])
@@ -37,7 +47,7 @@ def test_both_running_surfaces(fitted):
     profile, inventory, ground = fitted
     compact(inventory)
     for metrics in audit(*fitted).values():
-        assert metrics['max_grade'] < .053
+        assert metrics['max_grade'] < .0502
         assert metrics['max_platform_grade'] < .015
         assert metrics['max_grade_change_per_m'] < .004
         assert metrics['max_nearest_track_difference_m'] < .05
