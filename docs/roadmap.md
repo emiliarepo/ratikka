@@ -86,9 +86,9 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 
 ## Journey menus and remaining checks
 
-The current game is [RATIKKA 1.0.0](progress.md#ratikka-100). Keep the main screen artwork and the existing Ride along flow.
+The public game is [RATIKKA 1.2.0](progress.md#ratikka-120). Keep the existing journey picker and original opening view.
 
-**On main, 15 December.** [Pause, three live title cameras and five loading prints](menu.md) are ready for 1.2.0. Chromium and WebKit passed the desktop, portrait and landscape flows. The theme follows the device by default, with separate Light and Dark choices. Check the real phone and controller hardware and longer journeys. Keep the following cases as regressions.
+**Live, 15 December.** Version 1.2.0 includes [Pause, three live title cameras and five loading prints](menu.md). Chromium and WebKit passed the desktop, portrait and landscape flows. The theme follows the device by default, with separate Light and Dark choices. Check the real phone and controller hardware and longer journeys. Keep the following cases as regressions.
 
 - **Rotating Helsinki scenes.** Give the loading screen and main menu several backgrounds each. Cycle on separate timers, faster during loading and slower on the title screen. Try a deliberately slow load and leave the title running through two rotations. Avoid immediate repeats, preserve readable progress and controls, respect reduced motion and leave a quick load quick. Pick the intervals after watching both screens.
 - **Keep the menu visible behind dialogs.** Opening Credits, Controls, Settings or What’s new should leave the title, buttons and selected journey visible in place behind the dialog where space permits. Limit interaction to the foreground. Test touch, keyboard and gamepad. Closing should restore focus without restarting the background or changing the journey.

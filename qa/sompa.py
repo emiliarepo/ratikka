@@ -39,10 +39,7 @@ def main():
     parser.add_argument('--phone',action='store_true')
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True,parents=True)
-    take = TAKE.replace('1/60','1/30').replace('pixels:', 'calls:s.display.info.render.calls,pixels:')
-    if args.phone:
-        take=take.replace('quality:2','quality:0').replace('shadows:true','shadows:false').replace('reflections:true','reflections:false')
-    walk = take.replace("mode:'drive'", "mode:'walk',point:{x:side,z:height,bearing:focus,pitch:.035}")
+    quality = 0 if args.phone else 2
     with serve(args.web.resolve()) as url, chromium() as client:
         page=client.new_page(viewport=dict(width=844,height=390) if args.phone else dict(width=960,height=600))
         errors=[]
@@ -51,15 +48,17 @@ def main():
         page.wait_for_function('window.__ratikkaSmoke',timeout=80000)
         assert page.evaluate('window.__ratikkaSmoke').startswith('PASS'), errors
         print(hardware(page))
-        def capture(script,name,shot,view):
-            result=page.evaluate(script,[shot,'clouds','summer',view])
+        def capture(name,shot,view,point=None):
+            playback=dict(point=point,shadows=not args.phone,reflections=not args.phone,seconds=8/30)
+            result=page.evaluate(TAKE,[shot,'clouds','summer',view,quality,30,None,playback])
             (args.out/(name+'.png')).write_bytes(base64.b64decode(result.pop('pixels')))
             print(name,result,flush=True)
         for key,stations in CAB.items():
             for s in stations:
-                capture(take,f'{key}-{s:04}',[key,s,0,0,0,0,0,0,13.5],'cab')
+                capture(f'{key}-{s:04}',[key,s,0,0,0,0,0,0,13.5],'cab')
         for name,(x,z,u,v) in WALK.items():
-            capture(walk,name,['13-0',0,0,x,z,math.atan2(u-x,z-v),0,0,13.5],'walk')
+            point=dict(x=x,z=z,bearing=math.atan2(u-x,z-v),pitch=.035)
+            capture(name,['13-0',0,0,0,0,0,0,0,13.5],'walk',point)
             if name=='portti':
                 moves=page.evaluate(CHECK)
                 print('passage',moves)
