@@ -24,7 +24,7 @@ def font(size,weight=750,face='Manrope'):
     return f
 
 
-def titles(name):
+def titles(name, *, combined=False):
     if name not in {*STOPS,*CONTROLS,'square','city','call','headlights'}:
         return
     layer = Image.new('RGBA',SIZE)
@@ -46,6 +46,10 @@ def titles(name):
         label(960,330,'RATIKKA',184,800,anchor='mm')
         label(960,516,'Play in your browser',56,650,PAPER,'mm')
         label(960,623,'ratikka.emiliarepo.dev',94,800,PAPER,'mm')
+        if combined:
+            label(960,854,'Music   Aamun puolella    /    Holvikäytävä',46,550,PAPER,'mm','Finlandica')
+            label(960,927,'Map data © OpenStreetMap contributors',42,550,PAPER,'mm','Finlandica')
+            return layer
         label(960,893,'Music   Holvikäytävä     •     Map data © OpenStreetMap contributors',
               46,550,PAPER,'mm','Finlandica')
         return layer
@@ -59,8 +63,8 @@ def titles(name):
     if name=='square':
         draw.rounded_rectangle((114,699,212,779),radius=12,fill='#ed3812')
         label(163,737,'M',60,800,PAPER,'mm')
-        label(242,736,'RATIKKA   /   Helsinki Metro',52)
-        label(107,876,'Into daylight',123,800)
+        label(242,736,'M1   /   Metro' if combined else 'RATIKKA   /   Helsinki Metro',52)
+        label(107,876,'Rautatientori' if combined else 'Into daylight',123,800)
     elif name=='headlights':
         label(114,911,'M300',79,800)
         draw.line((114,834,221,834),fill=ORANGE,width=9)
