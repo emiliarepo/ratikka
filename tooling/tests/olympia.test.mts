@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {BufferAttribute,BufferGeometry,InterleavedBufferAttribute,Mesh,Raycaster,Vector3} from 'three'
+import {BufferAttribute,BufferGeometry,InterleavedBufferAttribute,Group,Mesh,Raycaster,Vector3} from 'three'
+import {createSouth} from '../web/landmarks/south.js'
 import {routesFrom} from '../web/core/route.js'
 import {gunzipSync} from 'node:zlib'
 import {Ground,hydrate} from '../web/core/spatial.js'
@@ -77,16 +78,37 @@ test('Independent near detail, finite packed meshes and stable disposal',()=>{
 })
 
 const source=new URL('../.local/captures/olympia/sample.json',import.meta.url)
-test('2/3 clearance on both sides, canopy headroom and mapped approaches',{skip:!existsSync(source)},()=>{
-  const data:unknown=JSON.parse(readFileSync(source,'utf8'))
-  assert.ok(record(data) && record(data.routes) && record(data.walks))
+function ground(crossings:unknown){
   const city=new URL('../web/city/',import.meta.url)
   const meta:unknown=JSON.parse(readFileSync(new URL('city.json',city),'utf8'))
-  const g=new Ground(meta,{bridges:[],platforms:[],crossings:data.crossings})
+  const g=new Ground(meta,{bridges:[],platforms:[],crossings})
   for(const key of ['3_4','3_5']){
     const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL('tiles/'+key+'.rc',city))).toString()))
     g.tiles.set(key,tile)
   }
+  return g
+}
+
+test('Olympia upper court stops walkers at the vestibule, canopy columns and planters',{skip:!existsSync(source)},t=>{
+  const data:unknown=JSON.parse(readFileSync(source,'utf8'))
+  assert.ok(record(data))
+  const g=ground(data.crossings)
+  const south=createSouth(new Group(),g,1,false)
+  t.after(()=>south.dispose())
+  for(const [u,v] of [[40,2.4],[-36,6.96],[52,4.19]]){
+    const [x,z]=world(u,v)
+    const p=g.surface(...world(u,v+1))
+    assert.equal(p.kind,'bridge')
+    assert.ok(!p.blocked)
+    assert.ok(!g.move(p,x-p.x,z-p.z),'walked through '+[u,v])
+    assert.ok(g.surface(x,z).blocked)
+  }
+})
+
+test('2/3 clearance on both sides, canopy headroom and mapped approaches',{skip:!existsSync(source)},()=>{
+  const data:unknown=JSON.parse(readFileSync(source,'utf8'))
+  assert.ok(record(data) && record(data.routes) && record(data.walks))
+  const g=ground(data.crossings)
   const model=createOlympia()
   model.group.updateMatrixWorld()
   const ray=new Raycaster(new Vector3(),new Vector3(0,1,0))
