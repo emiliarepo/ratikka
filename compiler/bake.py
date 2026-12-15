@@ -301,10 +301,10 @@ def build(limit=None):
     paths['contact']=compile_contact(paths, Clearance(paths, meta['cells'], city.ways, city.streets))
     if JOKERI and '-16_-29' in meta['cells']:
         from .jokeri_station import fit_tile
-        tile=OUT/'tiles/-16_-29.rc'
-        before=tile.stat().st_size
-        fit_tile(paths,tile)
-        total+=tile.stat().st_size-before
+        station_file=OUT/'tiles/-16_-29.rc'
+        before=station_file.stat().st_size
+        fit_tile(paths,station_file)
+        total+=station_file.stat().st_size-before
     pack(OUT/'paths.rc',paths)
     info('Suspension sites',len(paths['contact']))
     horizon(spaces,blocks,crowns)

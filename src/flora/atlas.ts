@@ -154,13 +154,18 @@ export function paint(models:readonly TreeModel[],season:Season,texture?:CanvasT
         c.clip()
         const X=(x:number)=>256+x*500/width,Y=(y:number)=>498-y*484
         if(layer===0||layer===3)for(const [a,b,w] of limbs)
-          line(c,X(a.x),Y(a.y),X(b.x),Y(b.y),Math.max(1,w*850/width),i===8?'#aba596':'#584133')
-        for(const {p,w,h,angle,shade} of ordered) {
+          line(c,X(a.x),Y(a.y),X(b.x),Y(b.y),Math.max(1,w*850/width),i===8?'#f4f3e7':'#584133')
+        for(const {p,w,h,yaw,angle,shade} of ordered) {
           const slice=p.z < -.11*width ? 1 : p.z > .11*width ? 2 : 0
           if(layer!==3&&layer!==slice)continue
           c.save()
-          c.translate(X(p.x),Y(p.y))
-          c.scale(1/width,1)
+          // Match the folded broadleaf skirt and foreshorten edge-on sprays.
+          // Keep some width for the raised centre of each fold.
+          const broad=i===8||i===9
+          const inset=broad?w*.16*Math.sin(yaw):0
+          const drop=i===8?.10:i===9?.05:0
+          c.translate(X(p.x-inset),Y(p.y-h*drop))
+          c.scale((broad?.38+.62*Math.abs(Math.cos(yaw)):1)/width,1)
           c.rotate(-angle)
           c.globalAlpha=Math.min(1,.55+shade*.5)
           c.drawImage(canvas,i%4*512,Math.floor((i-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)

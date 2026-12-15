@@ -559,6 +559,8 @@ __pycache__/
 /web/landmarks/jokeri/sites.js
 /web/landmarks/jokeri-neighbours/index.js
 /web/landmarks/jokeri-neighbours/sites.js
+/tests/start-slots.test.mjs
+/web/core/start_slots.js
 /qa/flow_sweep.mjs
 /tests/flow-sweep.test.mjs
 # END generated JavaScript

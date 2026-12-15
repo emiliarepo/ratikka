@@ -374,7 +374,8 @@ export class Session{
           if(turnbackOccupied(this.table,entry,cab)||turnbackOccupied(this.table,cab,entry))return true
           const at=entry.key===key?entry.s:this.table.sharing?.map(entry.key,key,entry.s)
           if(at!=null&&Math.abs(at-this.train.s)<spacing)return true
-          return entry.key===next&&entry.stop===0&&route.last-this.train.s<6.5
+          return entry.stop===0&&route.last-this.train.s<6.5&&
+            (entry.key===next||!!this.table.sharedTurns?.get(key)?.has(entry.key))
         })
         this.displaced=adjacent?.uid??null
       }

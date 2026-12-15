@@ -4,13 +4,16 @@ import base64
 import json
 from browser import ROOT, OUT, serve, chromium, hardware
 from routebook import TAKE
+from daylight import VIEWS as DAYLIGHT, fixed_camera
 
 VIEWS = {
+    'forest': DAYLIGHT['forest'],
     'square': ('12-0', 245, 29, 6, 1.65, 17, .3, 60, 13),
     'road': ('12-1', 1400, 35, 7, 1.65, 20, .5, 58, 13),
     'garden': ('12-1', 1400, 35, -48, 7, 16, 3, 62, 13),
     'concrete': ('12-0', 5318, 25, 4.35, 1.75, 11, .45, 58, 13),
     'tori': ('12-0', 40, 0, 0, 0, 0, 0, 58, 13),
+    'dusk': ('12-0', 245, 29, 6, 1.65, 17, .3, 60, 22.5),
 }
 
 PASS = """([key,station,hz])=>{
@@ -59,7 +62,7 @@ def main(label, quick):
             print(hardware(page), flush=True)
             for name, shot in VIEWS.items():
                 fixed = {'garden': dict(side=-48),
-                         'tori': dict(eye=dict(x=-86,y=4.4,z=-148), aim=dict(x=-68,y=2.2,z=-128))}.get(name)
+                         'tori': dict(eye=dict(x=-86,y=4.4,z=-148), aim=dict(x=-68,y=2.2,z=-128))}.get(name, fixed_camera(name))
                 for weather, season in [('clear','summer'), ('rain','summer'), ('snow','winter')]:
                     for hz in ([15,60] if not quick and name in ('road','square') and season=='summer' else [60]):
                         key = f'{quality}-{name}-{weather}-{hz}'
