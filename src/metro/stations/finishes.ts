@@ -81,7 +81,8 @@ export function signs(station:Station,line:readonly Station[]){
         const westExtension=line.length>8
         if(!westExtension)c.fillText('Metro',30,y+34)
         c.fillStyle='#df4220'
-        c.fillRect(50,y+86,924,8)
+        const margin=512/line.length
+        c.fillRect(margin,y+86,1024-2*margin,8)
         c.textAlign='center'
         c.font=westExtension?'bold 27px Arial':'bold 32px Arial'
         line.forEach((stop,j)=>{

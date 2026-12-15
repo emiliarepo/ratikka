@@ -1,6 +1,6 @@
 # Lauttasaari and Koivusaari through Kulosaari
 
-These two private builds prepend stations to the [eight-stop pack](metro-kulosaari.md). Both keep the [version 1 contract](metro-sources.md#file-contract-and-provenance), including the Kulosaari section fields. Read stations west to east and calls in travel order. Read all chainages from the selected direction. The eastbound origin changes. The host selector and client remain unchanged.
+These two private builds prepend stations to the [eight-stop pack](metro-kulosaari.md). Both keep the [version 1 contract](metro-sources.md#file-contract-and-provenance), including the Kulosaari section fields. Read stations west to east and calls in travel order. Read all chainages from the selected direction. The eastbound origin changes. The default `--metro` build spans Koivusaari to Kulosaari. Select `--metro lauttasaari` for the nine-station variant.
 
 ## Reproduce
 
@@ -36,7 +36,7 @@ The [selection](../sources/metro/west.json) uses the same M1 and M2 relations as
 | Lauttasaari B | n4709018766 w489587018 | −3648, 4.74, 1113 | −3708.56, −25, 1150.70 |
 | Koivusaari A | n4107592801 w489577771 | −5041, 0.34, 734 | −5074.21, −30, 706.64 |
 
-Use discrete transfers. Each mapped doorway has a dry, open anchor within 3 m on a listed city tile. The four-neighbour dry components contain 35,488, 27,947 and 20,675 open grid vertices respectively. The tiles have no explicit walking paths. These checks establish local movement on the packed mask only. Koivusaari A lies 20.88 m from mapped water. Its +0.34 m height is the compiler's dry minimum, 14 cm above the sea plane. The source does not establish a surveyed threshold or continuous accessible passage.
+Each mapped doorway has a dry, open anchor within 3 m on a listed city tile. The four-neighbour dry components contain 35,488, 27,947 and 20,675 open grid vertices respectively. The tiles have no explicit walking paths. These checks establish local movement on the packed mask only. Koivusaari A lies 20.88 m from mapped water. Its +0.34 m height is the compiler's dry minimum, 14 cm above the sea plane. The source does not establish a surveyed threshold or continuous accessible passage.
 
 ## Bores and boarding
 
@@ -57,7 +57,9 @@ Each direction keeps 1,919 trips and all eight prior stamps for 14 to 20 Decembe
 | Koivusaari to Lauttasaari | 1539.235 | 1919 | 0 | 100 s |
 | Lauttasaari to Koivusaari | 1523.034 | 1919 | 0 | 100 s |
 
-Fitting outward from index 4 in either pack retains a minimum 120 s headway. Short crossing intervals need at least 36 s earlier departure eastbound or 37 s later arrival westbound. Keep the original feed times in the pack. Verify the fitted ride, transfers and camera clearance in the client before enabling either version.
+Fitting outward from index 4 in either pack retains a minimum 120 s headway. Short crossing intervals need at least 36 s earlier departure eastbound or 37 s later arrival westbound. The compiler preserves the original times in the pack. The client fits the service outward from Rautatientori, keeping the three central stops unchanged. At Koivusaari the adjustment propagates to 661 eastbound departures (16 seconds early) and 1,213 westbound arrivals (17 seconds late).
+
+The `node qa/metro_service.mjs .local/metro-{koivusaari,lauttasaari}/metro.rc` simulation passed all 396 passenger and 428 driving cases on the longer route, and all 352 passenger and 384 driving cases on the shorter. The delayed-train check measured at least 91.24 m between 88.22 m trains. Both station signs and map services derive their displayed endpoints from the installed section. The sound player uses the platform code of the next scheduled call directly.
 
 ## Input hashes
 

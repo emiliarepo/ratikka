@@ -262,7 +262,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         mix.sound.update({clock:j.clock,dt,view,speed:f.speed,doors:f.doors,muted:!audible,
           acceleration:dt>0?clamp((f.speed-previousSpeed)/dt,-1.6,1.6):0,curvature:Math.hypot(a.tx-b.tx,a.tz-b.tz)/10,
           station:light,distance:own?0:Math.max(0,dist-1.6),pan:own?0:pan,manualDoors:j.mode==='drive',
-          calls:!!own&&settings.calls&&settings.speech>0,next:own&&f.stop===undefined?r.stops[f.next]?.station:undefined})
+          calls:!!own&&settings.calls&&settings.speech>0,next:own&&f.stop===undefined?r.stops[f.next]?.code:undefined})
       }else mix.sound.silence()
     }
     previousSpeed=(own??nearest)?.frame.speed??0

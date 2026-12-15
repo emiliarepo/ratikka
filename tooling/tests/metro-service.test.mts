@@ -78,7 +78,9 @@ test('only physically short outer intervals move in the installed week',packed,(
     '0/Hakaniemi/16':661,'1/Hakaniemi/-15':1213,'1/Ruoholahti/36':503,
     ...(data.stations.length>=6?{'0/Sörnäinen/16':1258,'1/Sörnäinen/-16':503}:{}),
     ...(data.stations.length>=7?{'0/Kalasatama/28':470,'1/Kalasatama/-29':203}:{}),
-    ...(data.stations.length===8?{'0/Kulosaari/20':470}:{})
+    ...(data.stations.length>=8?{'0/Kulosaari/20':470}:{}),
+    ...(data.stations.length>=9?{'0/Lauttasaari/-36':661,'1/Lauttasaari/13':503,'1/Lauttasaari/37':1213}:{}),
+    ...(data.stations.length>=10?{'0/Koivusaari/-16':661,'1/Koivusaari/17':1213}:{})
   })
 })
 
@@ -136,7 +138,10 @@ test('ride frames stay on the rail through each tunnel with doors locked in moti
         assert.ok(frame.s>=previous&&frame.s<=route.length)
         if(n){
           assert.ok(Math.abs(frame.speed-lastSpeed)*hz<1.21)
-          assert.ok(frame.s-previous<20/hz)
+          // Use the velocities of this frame and the previous one. The
+          // western crossing can legitimately run above 20 m/s.
+          const ds=frame.s-previous
+          assert.ok(Math.abs(ds-(frame.speed+lastSpeed)*.5/hz)<.31/(hz*hz)+1e-7)
         }
         assert.ok(frame.speed<=route.limit(frame.s)+1e-6)
         if(frame.doors>0){
