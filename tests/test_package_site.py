@@ -1,9 +1,13 @@
 import hashlib
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from urllib.parse import urlsplit
+
+from PIL import Image
 
 from scripts import package_site
 
@@ -12,6 +16,35 @@ STAGE_IMPORT = b"import {Fleet, loadOperatorMark, loadValmet} from './fleet.js';
 
 
 class PublicSitePackage(unittest.TestCase):
+    def test_share_preview_is_available_without_scripts(self):
+        fields = {}
+
+        class Preview(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                row = dict(attrs)
+                if tag == 'meta':
+                    fields[row.get('property', row.get('name'))] = row.get('content')
+                if tag == 'link' and row.get('rel') == 'canonical':
+                    fields['canonical'] = row.get('href')
+
+        web = package_site.ROOT / 'web'
+        Preview().feed((web / 'index.html').read_text().split('</head>')[0])
+        self.assertEqual(fields['og:url'], fields['canonical'])
+        self.assertEqual(fields['og:url'], 'https://ratikka.emiliarepo.dev/')
+        self.assertEqual(fields['twitter:card'], 'summary_large_image')
+        for field in ('title', 'image', 'image:alt', 'description'):
+            self.assertTrue(fields['og:' + field])
+            self.assertEqual(fields['og:' + field], fields['twitter:' + field])
+        self.assertEqual(fields['og:description'], fields['description'])
+        self.assertTrue(fields['og:image'].startswith(fields['canonical']))
+        art = web / urlsplit(fields['og:image']).path.lstrip('/')
+        self.assertLess(art.stat().st_size, 1_000_000)
+        with Image.open(art) as image:
+            self.assertEqual(image.size, (1200, 630))
+            self.assertEqual(image.size, tuple(int(fields['og:image:' + s]) for s in ('width', 'height')))
+            self.assertEqual(Image.MIME[image.format], fields['og:image:type'])
+            image.verify()
+
     def test_soundtrack_requires_complete_verified_inventory(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
@@ -76,7 +109,8 @@ class PublicSitePackage(unittest.TestCase):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(b'vendor')
                 stage = STAGE_IMPORT + b'await Promise.all([loadOperatorMark().catch(() => false)]);'
-                tracked = {'web/index.html': b'<!doctype html>', 'web/old-qa/test.js': b'test'}
+                tracked = {'web/index.html': b'<!doctype html>', 'web/old-qa/test.js': b'test',
+                           'web/identity/ratikka-helsinki.png': b'illustration'}
                 modules = [('view/scene.js', b'export {};'), ('quays/test.js', b'test')]
                 if generated:
                     modules.append(('view/stage.js', stage))
@@ -103,6 +137,7 @@ class PublicSitePackage(unittest.TestCase):
                 self.assertFalse(list(dist.rglob('test.js')))
                 self.assertTrue((dist / 'view' / 'scene.js').is_file())
                 self.assertEqual((dist / 'view' / 'stage.js').read_bytes(), package_site.public_stage(stage))
+                self.assertEqual((dist / 'identity' / 'ratikka-helsinki.png').read_bytes(), b'illustration')
 
 
 if __name__ == '__main__':

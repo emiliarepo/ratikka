@@ -95,7 +95,7 @@ function loopPoint(value:unknown):boolean {
   return list(value)&&finite(value[0])&&finite(value[1])&&finite(value[2])&&
     (value[3]===undefined||finite(value[3]))&&[value[4],value[5]].every(x=>x===undefined||typeof x==='boolean'||finite(x))
 }
-function walkers(value:unknown):value is PedestrianNetwork {
+export function walkerNetwork(value:unknown):value is PedestrianNetwork {
   return record(value)&&value.version===1&&list(value.loops)&&value.loops.every(loop=>
     record(loop)&&(loop.hot===undefined||typeof loop.hot==='boolean')&&list(loop.points)&&loop.points.every(loopPoint))
 }
@@ -110,6 +110,6 @@ export function readSceneData(meta:unknown,paths:unknown,horizon:unknown,traffic
   if(paths.sharing!=null)checkSharing(paths.sharing)
   if(!horizonData(horizon))throw Error('Invalid horizon.rc scene data')
   if(!roads(traffic))throw Error('Invalid traffic.rc road network')
-  if(!walkers(pedestrians))throw Error('Invalid walkers.rc pedestrian network')
+  if(!walkerNetwork(pedestrians))throw Error('Invalid walkers.rc pedestrian network')
   return {meta,paths,horizon,traffic,walkers:pedestrians}
 }

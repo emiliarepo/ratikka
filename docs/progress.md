@@ -259,11 +259,21 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - Refreshed the [Ratapihantie](anchors.md) moving cameras after the shared capture routine changed. The capture now supplies the seat, pace, duration and simulation rate as data. Both line 2 directions travel 4 m over 0.4 seconds at both rates. Four paired cameras agreed to within 0.14 mean colour levels per channel on the 1.2.0 city. From close range the façade perforations remain pronounced and the window pillar partly hides the street.
 - Replayed 26 cab and street cameras at Sompasaari on both desktop and narrow settings. The narrow run now passes the actual Light quality setting. Rechecked the line 12 High paving views with the same shared routine.
 
-### 1.3.0 release candidate • 15 December
+### 1.3.0 public edition • 15 December
 
-- [The public game](https://ratikka.emiliarepo.dev) now has a custom domain on the same ChatGPT Site. Version 1.2.0 shipped in revision 19. The camera checks in #223 and the four new [original pieces](score.md) in #224 are on main.
-- The next central build contains 2,171 cells, 4,032 shared borders and 16,987 runs. The unchanged network check passed 1,462,848 samples across all 30 directions. The 21 previous curve failures are clear, including the two [Kampintori joins](track-joints.md). The report still has 189 warnings to review.
+- [The public game](https://ratikka.emiliarepo.dev) now has a custom domain on the same ChatGPT Site. Revision 19 shipped 1.2.0. Revision 20 shipped 1.3.0 from #225, including the camera checks in #223 and four new [original pieces](score.md) in #224.
+- The published central build contains 2,171 cells, 4,032 shared borders and 16,987 runs. The unchanged network check passed 1,462,848 samples across all 30 directions. The 21 previous curve failures are clear, including the two [Kampintori joins](track-joints.md). The report still has 189 warnings to review.
 - The [citywide comparison](city-quality.md) against the 1.2.0 city moved 282 buildings into ground-contact tolerance. It reported no new foundation candidates, new path candidates or lost ground samples. There are still 2,133 building candidates, 447 path candidates and 688 unresolved path measurements. The [landing review](landings.md) accepted ten approaches and left 28 unjudged.
 - Six new [stair flights](steps.md) are ready. The smaller city shows eight of the 17 new [encounters](events.md). The other nine need line 15. The candidate passed the six release-history viewports and all 27 appearance checks.
 - The separate line 15 build has 3,632 cells and 18,827 runs. All 340 door landings passed the first packed check. The initial build still missed the network grade limit and rail clearance on both switches. Hold publication until the corrected city passes.
 - The owner asked to start the [metro](roadmap.md#expansion-after-the-current-tram-network) with one dedicated worker as soon as line 15 is complete. Begin with one train type, central stations and room for platform encounters. Add stations and liveries later. Commuter rail stays out of scope.
+
+### Phone memory changes on main in #227 • 15 December
+
+- Compared the 30- and 32-direction cities on the extended client. Streamed RC files, compacted the pedestrian index and released hidden map canvases. [Measurements and reproduction](memory.md#local-phone-tests-with-line-15--15-december-2026) include reload, boarding, station restarts and line 12 transfers. Physical iPhone behaviour remains open. This work has not shipped.
+
+### Link previews and island inspection • 15 December
+
+- The owner requested an illustrated preview in messaging apps. The 1.3.1 candidate adds the original line 12 postcard. Check the [public metadata and artwork](web-edition.md#shared-links) after deployment.
+- Investigate the line 13 bend near Vallilan siirtolapuutarha against the measured track and road. Compare both directions before changing either.
+- The owner flagged broken pavement and possible buried surfaces on Korkeasaari. Inspect the island from above, compare the city layer to a complete tram view and check similar surface conflicts across the grid. Preserve intentional underpasses.
