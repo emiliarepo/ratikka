@@ -6,6 +6,24 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.3.1',
+    date:'2026-12-15',
+    notes:[
+      'The game uses less memory when you start a journey. Closing the map also frees up space for the city.',
+      'Share the game link to send a postcard of line 12 on the Helsinki waterfront.'
+    ]
+  },
+  {
+    version:'1.3.0',
+    date:'2026-12-15',
+    notes:[
+      'Ride smoother curves on 5T, 7, 8 and 9, including the turns at Kampintori.',
+      'Listen for four new pieces. Two opening themes take turns, and new music joins daytime and evening journeys.',
+      'Look for eight new neighbourhood surprises. Watch for a lighthouse at Vyökatu, an otter at Saukonkatu and a pocket solar system at Kumpulan kampus.',
+      'Explore six more stairways on foot. Hundreds of buildings now meet the ground more closely, including on side streets away from the tram.'
+    ]
+  },
+  {
     version:'1.2.0',
     date:'2026-12-15',
     notes:[

@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import {readRC} from '../qa/ajot.mjs'
+import {walkerNetwork} from '../web/view/scene-data.js'
 import {Ground} from '../web/core/spatial.js'
 import {createWalkers} from '../web/walkers/index.js'
 
@@ -29,4 +31,33 @@ test('walker identity, yielding, density and clock resets match the original sim
     assert.ok(count>400)
     assert.equal(hash.digest('hex'),'c3665cb3223844b1ec91bf651664b67b6bc18c7735bb02a323626f3f9d753c8b')
   } finally {walkers.dispose()}
+})
+
+const city=process.env.RATIKKA_WALKER_CITY
+if(city)test('packed walker memory and pose digest',()=>{
+  function memory(){
+    assert.ok(global.gc,'run with --expose-gc')
+    global.gc();global.gc()
+    return process.memoryUsage()
+  }
+  function build(dir:string){
+    const bundle=readRC(dir,'walkers')
+    assert.ok(walkerNetwork(bundle))
+    const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+    ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'walk',tile:'fixture'})
+    const focus=bundle.loops.filter((_,i)=>i%23===0).map(({points:[[x,z]]})=>({x,y:0,z}))
+    return {walkers:createWalkers(bundle,ground,{},{platforms:[]}),focus}
+  }
+  const before=memory(),{walkers,focus}=build(city),after=memory()
+  const hash=createHash('sha256')
+  let count=0
+  for(const point of focus)for(const hz of [15,60])for(let i=0;i<4;i++){
+    const people=walkers.update({clock:30000+i/hz,focus:point})
+    count+=people.length
+    hash.update(JSON.stringify(people))
+  }
+  assert.ok(count>0)
+  console.log({city,count,digest:hash.digest('hex'),heap:after.heapUsed-before.heapUsed,
+    buffers:after.arrayBuffers-before.arrayBuffers})
+  walkers.dispose()
 })

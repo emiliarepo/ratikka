@@ -1,3 +1,4 @@
+import {neighbourhood} from './neighbourhood.js'
 import {mod,smooth} from '../core/route.js'
 import {transform,V,sides,type Part,type ShapeKit} from '../life/kit.js'
 import type {Matrix4} from 'three'
@@ -6,13 +7,14 @@ import {pickMoment} from './kamppi.js'
 const ink=0x202838,cream=0xffefcf,red=0xef4944,blue=0x207aa2,gold=0xffbd36,green=0x14856e
 const colors=[red,gold,green,blue,cream]
 type Build=(kit:ShapeKit)=>void
-interface ObjectInHand {
+export interface ObjectInHand {
   build:Build
   detail?:Build
   grip?:number
   height?:number
   roll?:number
   lift?:number
+  delay?:number
   animate?:(t:number)=>[x:number,y:number,z:number,rx:number,ry:number,rz:number]
 }
 
@@ -33,6 +35,7 @@ function daisy({ball,box}:ShapeKit){
   ball(gold,0,0,-.02,.056,.056,.043)
 }
 const props={
+  ...neighbourhood,
   lens:{
     height:1.38,grip:.14,roll:.04,
     build({box,rod}){
@@ -218,12 +221,27 @@ const props={
 } satisfies Record<string,ObjectInHand>
 
 type Role=keyof typeof props
-interface Appearance {code:string;along:number;from:number;to:number;season?:'spring';spacing:number;cast:[Role,number,number][]}
-function act(code:string,along:number,role:Role,count=1,season?:'spring'):Appearance{
+interface Appearance {code:string;along:number;from:number;to:number;season?:'spring'|'summer'|'winter';spacing:number;cast:[Role,number,number][]}
+function act(code:string,along:number,role:Role,count=1,season?:Appearance['season']):Appearance{
   return {code,along,from:7,to:22,season,spacing:1.32,
     cast:Array.from({length:count},(_,i)=>[role,role==='kite'?-.19:.07+.14*i,count===1?-.22:i?-.27:.34])}
 }
+function solo(code:string,along:number,role:keyof typeof neighbourhood,season?:Appearance['season']):Appearance{
+  return {code,along,from:7,to:22,season,spacing:1.32,cast:[[role,-.18,-.08]]}
+}
+export const jokeriStreet=[
+  act('E0774',-22,'regatta',2),solo('E0772',-23,'studio'),
+  solo('E0766',-18,'reeds'),solo('E0760',-13,'cello'),
+  act('H0752',-23,'harvest',2),solo('H0748',-19,'yarn'),
+  act('H0738',-21,'podium',3,'winter'),solo('H0734',-22,'dragon'),
+  solo('H0720',-22,'heifer'),
+]
 export const street=[
+  ...jokeriStreet,
+  solo('H0279',-15,'nesting','spring'),solo('H0297',-10,'bargain'),
+  solo('H0414',-18,'beacon'),solo('H0833',-32,'otter'),
+  solo('H0323',-16,'orrery'),solo('H0245',-11,'midway','summer'),
+  solo('H0627',-26,'forecast'),solo('H0141',-22,'gallop'),
   act('H0868',-26,'lens',2),act('H0870',24,'move'),act('H0874',-26,'wind',2),
   act('H0876',-31,'cake'),act('H0884',27,'fox'),act('H0886',-30,'willow',2,'spring'),
   act('H0857',-31,'accordion'),act('H0610',-26,'key'),act('H0881',-17,'pup'),
@@ -249,7 +267,7 @@ export function streetProps(part:Part){
       mesh={main:part(3,spec.build),detail:spec.detail?part(3,spec.detail):undefined}
       built.set(role,mesh)
     }
-    const t=clock-(role==='scarf'&&i===2?1.82:i*.28)
+    const t=clock-(role==='scarf'&&i===2?1.82:i*(spec.delay??.28))
     const wave=Math.sin(t*1.57),lift=spec.lift??.054
     const y=(spec.height??1.13)+lift*wave,roll=(spec.roll??.105)*Math.sin(t*2.15)
     const width=role==='accordion'?1+.32*Math.sin(4*t):1

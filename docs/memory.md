@@ -63,3 +63,80 @@ Both engines passed. Retained scene buffers exclude queued source data,
 packed elevations, the JS heap, transient decoding and render targets.
 The test cannot establish peak process memory or why a physical phone
 reloaded on launch. A long jump can still rebuild several batches together.
+
+## Local phone tests with line 15 • 15 December 2026
+
+The same client at `1515523` loaded the 2,171-cell release pack and the
+3,632-cell extended pack. The changes below are local. The public edition
+still uses the earlier loader.
+
+The walker index kept each decoded JSON point for the whole session, even
+though the simulation only needs horizontal coordinates, cumulative distance
+and two flags once actors have their seeds. The index now stores doubles and
+flag bytes. The table shows retained Node 20.18 heap plus ArrayBuffers in MiB,
+after two collections, median and range of three fresh processes per side.
+Both builds produced the same SHA-256 digest of visible people for each city
+on flat test ground, sampling every 23rd loop at 15 and 60 Hz.
+
+| Directions | Previous index | Compact index | People sampled |
+| --- | ---: | ---: | ---: |
+| 30 | 24.87 (24.87–24.92) | 12.29 (12.24–12.29) | 62,961 |
+| 32 | 39.36 (39.36–39.37) | 19.47 (19.30–19.53) | 97,499 |
+
+At title and again after reload, Chromium on a 440 × 956 touch viewport at
+3× scale with reduced motion and Light reported these post-collection ranges
+in MiB. Keep the two counters separate. The compact arrays increase backing
+storage. Neither counter measures peak process memory.
+
+| Directions | Previous JS heap | New JS heap | Previous backing storage | New backing storage |
+| --- | ---: | ---: | ---: | ---: |
+| 30 | 174.3–174.6 | 161.3–161.7 | 158.7–160.6 | 162.8–164.6 |
+| 32 | 223.4–223.5 | 202.9–203.3 | 187.4 | 193.8–195.7 |
+
+The loader now checks the first nonempty chunk and streams gzip or plain
+JSON. Across non-tile RC files at title, explicit response ArrayBuffer reads
+fell from 19,814,164 and 27,661,108 bytes respectively to zero in both runs.
+These are cumulative bytes. The browser still constructs JSON values, and
+tile workers still receive transferable buffers. On engines without native
+base64 decoding, a preallocated byte array replaces the string iterator.
+For the 32-direction height grid, three Node processes per side produced the
+same 4,858,610 bytes. The immediate heap increase around fallback decoding
+was 154.1–154.3 MiB before and 4.6–4.9 MiB after. Collection timing affects
+that measurement. Modern browsers can skip this fallback entirely.
+
+Hiding the map drops both display canvases and the cached raster while
+keeping the prepared vector paths. The 390 × 844 touch check measured
+2,267,004 pixels before hiding, zero while hidden and the original dimensions
+on reopening. At four bytes per pixel that represents an estimated 8.65 MiB.
+The browser decides when to reclaim the storage. The next open redraws the
+raster. The Chromium desktop and touch captures matched the earlier PNGs.
+
+### Reproduce
+
+Build the client with `npm ci`. Repeat with each city under `web/city` and
+the corresponding audio installed. Use fresh processes for the walker test.
+For the earlier index, keep the same probe and build with the earlier
+`src/walkers/index.ts`. The memory probe collects garbage only in Chromium
+when the reload option is set.
+
+```sh
+RATIKKA_WALKER_CITY=web/city node --expose-gc tests/walkers.test.mjs
+node --test tests/{rc,walkers,scene-data,kartasto,tiles}.test.mjs
+python3 qa/kartasto.py
+node qa/service_acceptance.mjs web/city 12 --transfer
+node qa/service_acceptance.mjs web/city 12 --at 12-0=2000 --at 12-1=2000
+for engine in chromium webkit; do
+  key=12-0
+  if [ "$engine" = webkit ]; then key=12-1; fi
+  python3 qa/memory.py --engine "$engine" --reload-title --key "$key" --end 0 --out ".local/title-$engine"
+  python3 qa/kiikari.py --engine "$engine" --out ".local/journey-$engine"
+done
+```
+
+The reload runs boarded 12-0 in Chromium and 12-1 in WebKit. Both cities
+passed each engine's 22-checkpoint line 13 and station replay, including
+Continue and restarts. The separate line 12 tests covered transfers and
+1,940–2,060 m in both directions on weekdays and weekends at both rates.
+The jobs did not measure GPU time or a physical phone. Secondary bridge
+mesh buffers alone grew from 40.3 to 63.5 MiB at title. They remain resident
+and account for most of the difference in title geometry between packs.

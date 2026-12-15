@@ -156,6 +156,8 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
     (value.stock==='sparakoff'&&(value.number!==175||!shortPlatforms(routes[value.key].line)))||
     (shortPlatforms(routes[value.key].line)&&(value.stock===undefined||value.stock==='x54'&&!supportsX54(value.key,routes))&&
       (value.mode!=='walk'||value.parked!=null||value.assignment!=null))||
+    (value.stock==='x54'&&shortPlatforms(routes[value.key].line)&&
+      (!Number.isInteger(value.number)||value.number<638||value.number>647))||
     (value.stock==='x34'&&(!x34Number(value.number)||!valmetLine(routes[value.key].line)))||
     (value.stock==='valmet'&&(!valmetNumber(value.number)||!valmetLine(routes[value.key].line)))||
     (value.assignment!==undefined&&(value.mode!=='walk'||!value.stock||value.stock==='x54'&&!shortPlatforms(routes[value.key].line)||value.parked!==null||
@@ -419,7 +421,7 @@ export class Session{
     this.displaced=null
     if(this.stock!=='x54'&&(entry.run.flip||!supportsValmet(entry.key,this.routes,this.table.turns)))this.stock='x54'
     this.assignment=undefined
-    if(this.stock==='x54')this.number=shortPlatforms(this.route.line)?638+mod(numberFor(entry)-638,10):numberFor(entry)
+    if(this.stock==='x54'&&!shortPlatforms(this.route.line))this.number=numberFor(entry)
     if(this.stock==='sparakoff')this.number=175
     this.seat=this.interior.freeSeat(this.number,this.seat)
     this.rider=this.interior.aisle(this.interior.seats[this.seat].z,entry.run.flip?Math.PI:0)
