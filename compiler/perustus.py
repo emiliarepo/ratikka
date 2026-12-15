@@ -374,6 +374,14 @@ def fit(city, f, b, origin):
     if approaches:
         # Keep the entire edge clear, including both faces at a corner.
         take &= sh.distance(lines,sh.union_all(list(approaches.values()))) > 1.9
+        # A door path only explains its own recess. The downhill side
+        # may bound a parking level or follow an independent bank.
+        access = [f.g for layer in (city.nodes,city.ways)
+                  for f in layer.near(footprint,.65)
+                  if f.get('barrier')=='retaining_wall' or f.get('parking')
+                  or f.get('amenity') in ('parking','parking_entrance','parking_space')]
+        if access:
+            take &= sh.distance(lines,sh.union_all(access)) > .65
     if not take.any():
         return 0
     faces = panels(edges[take],base,depth[take])

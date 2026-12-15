@@ -48,6 +48,26 @@ def test_corner_and_measured_extent_stay_clear():
     assert fit(city,f,b,o)==0
 
 
+def test_approach_does_not_override_other_uses_on_the_downhill_wall():
+    for tags,geometry in [
+            ({'barrier':'retaining_wall'},sh.LineString([(6,12.17),(12,12.17)])),
+            ({'amenity':'parking'},sh.box(6,11.8,12,16)),
+            ({'amenity':'parking_entrance'},sh.Point(9,12)),
+            ({'parking':'underground'},sh.box(6,11.9,12,16))]:
+        city,f,b,o = approach([(9,1),(9,4)])
+        nearby = Feature('protected',sh.transform(geometry,lambda p:p+[X0,Z0]),tags)
+        if geometry.geom_type=='Point':
+            city.nodes = Layer([nearby])
+        else:
+            city.ways = Layer([*city.ways,nearby])
+        old = decode(b)
+        added = fit(city,f,b,o)
+        assert added==4 and np.array_equal(old,decode(b)[:-added])
+        for panel in decode(b)[-added:]:
+            segment = sh.LineString(panel[:,[0,2]]*.01+o[[0,2]])
+            assert segment.distance(nearby.g)>.65
+
+
 def test_recessed_door_in_registry_only_keeps_the_whole_approach_clear():
     city,f,b,o = approach([(9,0),(9,6.3)])
     f.g = f.g.difference(sh.box(X0+8,Z0+3,X0+10,Z0+6.3))
