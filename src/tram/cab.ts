@@ -190,7 +190,12 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   box(dark, 0, 2.49, tip + 1.69, 2.3, 0.28, 0.08);
   for (const x of [-1.12, -0.36, 0.36, 1.12]) box(dark, x, 1.85, tip + 1.69, 0.062, 1.06, 0.08);
   box(0x244052, 0, 1.86, tip + 1.69, 2.22, 1, 0.012, 'glass');
-  const { grid, surface } = b;
+  instrumentDesk(b, tip);
+}
+
+// The two Helsinki Artic bodies share the control moulding and LCD layout.
+export function instrumentDesk(b: Batch, tip: number) {
+  const { grid, surface, box, rod } = b;
   // End the pedestal 10 mm below the shelf top. Both used to end at
   // y=1.1985, leaving overlapping faces between the first row of keys.
   surface(3);
