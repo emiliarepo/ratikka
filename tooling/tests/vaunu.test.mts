@@ -58,6 +58,30 @@ if(record(paths)&&record(paths.routes)&&paths.routes['13-1']){
     return h
   }
   const services=routes['11-0']?[...keys,'11-0','11-1']:keys
+  for(const key of ['4-0','4-1','5-0','5-1']){
+    if(!supportsX54(key,routes))continue
+    test(key+' • compact-line X54 keeps its selected fleet number on boarding and resume',()=>{
+      const options={key,stock:'x54' as const,number:641,mode:'ride' as const,index:1,time:36200}
+      const g=game()
+      g.start(options)
+      assert.equal(g.number,641)
+      assert.equal(restore(g).number,641)
+      assert.ok(!isSessionSave({...save(g),number:441},routes))
+    })
+  }
+  if(supportsX54('5-0',routes)){
+    test('a live map transfer to an X54 retains the number printed on the car',()=>{
+      const g=game()
+      g.start({mode:'ride',stock:'x34',key:'5-0',index:0,time:36172})
+      const entry=g.traffic.find(t=>!t.parked&&t.stock==='x54'&&t.number!==638&&t.key==='4-0')
+      assert.ok(entry&&!entry.parked)
+      const options=rideOptions(g,{entry})
+      assert.ok(options)
+      g.start(options)
+      assert.equal(g.number,entry.number)
+      assert.equal(restore(g).number,entry.number)
+    })
+  }
   for(const key of services){
     const route=routes[key], opts={key,stock:'valmet' as const,number:77,index:1,time:51420}
     test(key+' • all five thresholds at every actual platform, including connector and departure berths',()=>{

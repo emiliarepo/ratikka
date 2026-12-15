@@ -245,7 +245,7 @@ function platform(value:unknown):value is Platform {
   return record(value)&&typeof value.track==='string'&&value.track.length>0&&
     (value.code===undefined||typeof value.code==='string')&&finite(value.side)&&(value.s===undefined||finite(value.s))&&
     width(value.width)&&finite(value.start)&&finite(value.end)&&samples(value.points)&&
-    (value.flatLength===undefined||width(value.flatLength)&&value.flatLength+1.2<=value.end-value.start+1e-6)
+    (value.flatLength===undefined||width(value.flatLength)&&value.flatLength>0&&value.flatLength+1.2<=value.end-value.start+1e-6)
 }
 function rim(value:unknown):value is number[][] {
   return list(value)&&value.every(p=>numbers(p)&&p.length===4)
