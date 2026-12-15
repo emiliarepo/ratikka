@@ -2,7 +2,7 @@
 
 ## Map and movement
 
-- **Line 9 stays in Beta.** The 1.8.1 traffic controller completed all 216 calls in eight journeys. Six passed the full checks. On Monday at 11:07 on 9-0 a car and cyclist blocked each other at both 15 and 60 Hz. The [earlier line 9 review](line-9-review.md) describes the previous controller.
+- **Line 9 stays in Beta.** The 1.8.1 traffic controller (#267) completed all 216 calls in eight journeys, and 1.8.2–1.8.4 (#268, #269, #274) plus traffic PRs #270–#273 (crossing-queue draining, rail-crossing wake protection, offline road berth audit, Leppävaara cycle-ring exit) and HRI road/cyclist demand calibration (#275) are now on `main`. Re-run the full line 9 acceptance matrix on the combined controller before removing its Beta label. The [earlier line 9 review](line-9-review.md) describes the previous controller.
 
 - **Länsi-Pasila.** Before the new timetable, line 11 waited 165 m short of Maistraatintori behind 13 at 18:16 even with road traffic off. The revised 17:46 weekday vehicle opens its doors there just after 18:14 and continues as 13 at 18:18. This is a simulated pairing. Repeat with live traffic after changes to the street network.
 - **Traffic and handoffs.** [The revised controller](traffic-controller.md#expanded-city-checks) cleared the sampled Viikki bus conflict and both departure checks across 32 directions. The original controller could move a tram through a stopped bus after 30 seconds. The new one reports a stall and keeps the physical limit. The [line 9 replays](line-9-review.md) reproduced three separate road queues on Monday and Saturday. Continue testing busy periods and West Terminal handoffs. The Saturday 11:13 outbound 9 held for over three minutes between H0822 and H0824 at Kampintori, 2,663.5 m from the start. Recheck both rates before changing its label.
@@ -20,7 +20,8 @@
 
 ## Metro section
 
-- [Koivusaari to Kulosaari](metro.md) is in Beta. The [walks](metro-passage.md) connect all 21 street entrances to the platforms. Corridors fit the doors and landings. Shared ticket halls and intermediate junctions are approximate. At a shared landing, use Street exits to choose a different street door.
+- [Koivusaari to Kulosaari](metro.md) is in Beta and currently parked for later expansion. The [walks](metro-passage.md) connect all 21 street entrances to the platforms with station-specific *lippuhalli* ticket halls (#276, #277), street-level entrance canopies/pavilions/arcades (#278), 3-lane deep escalator banks with yellow *vinohissi* shafts (#279), and Sörnäinen's enclosed yellow-enamel twin-tube platform (#277). At a shared landing, use Street exits to choose a different street door.
+- Further station expansion (west toward Tapiola and east to Itäkeskus) and older metro stock (M100/M200) remain deferred.
 - The game shows the service destination even where the installed section ends first. The planner identifies the last playable station. The metro does not yet save a ride for later.
 - Most dimensions outside the tracks and the M300 envelope are estimates. Check signs and seats again on small screens. WebKit emulation covers layout and controls. A long journey on physical Safari remains unverified.
 
@@ -52,7 +53,7 @@ For the next full review, log each affected tile, building ID and camera positio
 
 - The [shared depth diagnostic](solid.md#visible-depth-ties) found competing opaque panels on the Valmet. The [model repairs](model-surfaces.md) improved the gangway and three landmarks. Dashboard shimmer remains visible. Verify motion and draw order separately.
 
-- Helsinki Central has a walkable yard. Commuter trains remain parked. The [rail corridor](rata.md) continues to Pasila, with some approximate viaducts and service tracks. Glass is an approximation, interior doors remain closed and station crowds circulate independently of the train schedule. Generic buildings can still be repetitive. Busy street joins, angular shoreline edges and tree transitions remain visible. Light and precipitation are artistic interpretations.
+- Helsinki Central has a walkable yard. Commuter trains remain parked. The [rail corridor](rata.md) continues to Pasila, with some approximate viaducts and service tracks. Glass is an approximation, interior doors remain closed and station crowds circulate independently of the train schedule. Ordinary blocks now use seven Helsinki/Espoo architectural district profiles and façade relief (`src/residential/districts.ts`), HSY 2024 land cover and canopy-height scaling (`compiler/landcover.py`, #280), and 17+ multi-beat set-piece encounters (`src/hetki/setpieces.ts`, #281); a full city repack is still needed to bake the compiler-side HSY terrain and foundation updates into `web/city`. Busy street joins, angular shoreline edges and tree transitions remain visible. Light and precipitation are artistic interpretations.
 - The high lighting pass approximates one mirrored plane for wet streets and one for the nearest tram. Pavement on steep slopes and the far car on a bend can reflect the wrong section of sky. Some decks and raised platforms still lack wet reflections.
 - Four seasonal appearances are available independently of time. Adhesion, road treatment, snow depth, weather sounds and other physical responses remain incomplete.
 - Cold shader and geometry work may stall a frame. Measure continuous turns and crossovers as well as standing views. A hidden WebKit run and emulated mobile view cannot establish Mac fullscreen performance, device heat, iOS memory use or gamepad feel.

@@ -30,9 +30,10 @@ def layer(t):
         return 'water'
     if t.get('building') and t.get('building') != 'no':
         return 'buildings'
-    if (t.get('natural') in ('wood', 'grassland', 'scrub') or
-            t.get('leisure') in ('park', 'garden', 'golf_course') or
-            t.get('landuse') in ('forest', 'grass', 'cemetery', 'recreation_ground')):
+    if (t.get('natural') in ('wood', 'grassland', 'scrub', 'heath', 'wetland') or
+            t.get('leisure') in ('park', 'garden', 'golf_course', 'pitch', 'nature_reserve') or
+            t.get('landuse') in ('forest', 'grass', 'meadow', 'farmland', 'allotments',
+                                 'orchard', 'cemetery', 'recreation_ground', 'village_green')):
         return 'green'
     if t.get('tunnel') != 'yes':
         road = t.get('highway', '').split('_')[0]
@@ -44,6 +45,34 @@ def layer(t):
             return 'lane'
         if t.get('railway') == 'rail':
             return 'rail'
+
+
+def in_playable_detail(x, z):
+    """Return True when (x, z) lies inside the active city bounds or central detail box."""
+    return (X0 - 400 <= x <= X1 + 400 and Z0 - 400 <= z <= Z1 + 400) or (
+        -2550 <= x <= 7650 and -3150 <= z <= 2250
+    )
+
+
+def hsy_atlas_green(root=None):
+    """Project normalized HSY 2024 vegetation/field polygons into compact atlas rings."""
+    from .landcover import hsy_features
+    from .layout import GRASS, SHRUB, WOOD
+
+    rings = []
+    for feat in hsy_features(root=root):
+        if feat.get('material') not in (WOOD, SHRUB, GRASS):
+            continue
+        geom = feat.g.intersection(FRAME)
+        if geom.is_empty or geom.area < 400:
+            continue
+        for poly in parts(geom):
+            if poly.geom_type != 'Polygon' or poly.area < 400:
+                continue
+            path = coords(poly.exterior.simplify(4))
+            if len(path) >= 4:
+                rings.append([feat.id, path, None])
+    return rings
 
 
 def project(lon, lat):
@@ -91,7 +120,7 @@ def atlas():
         if len(loc) < 2:
             continue
         x, z = project(*loc[0])
-        near = -2550 <= x <= 7650 and -3150 <= z <= 2250
+        near = in_playable_detail(x, z)
         if kind in ('buildings', 'lane') and not near:
             continue
         if kind not in ('coast', 'water', 'green') and not (-13500 < x < 12700 and -11900 < z < 5900):
@@ -113,6 +142,9 @@ def atlas():
         if kind in ('main', 'street', 'lane') and obj.tags.get('bridge') in ('yes', 'viaduct'):
             layers['bridge'].append([obj.id, path, None])
         layers[kind].append([obj.id, path, name])
+
+    # Enrich off-route map greenery with normalized HSY 2024 land cover when cached locally.
+    layers['green'].extend(hsy_atlas_green())
 
     # The sea face contains the open water south of Helsinki. Its interior
     # rings include the islands. Drawing this face even-odd preserves them.
