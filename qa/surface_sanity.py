@@ -7,9 +7,14 @@ import numpy as np
 from shapely import Point, Polygon, STRtree
 
 from compiler.geo import T
-from compiler.layout import PAVE, STONE, SETT, ROAD, CYCLE, TRAM, DECKING, CONCRETE, CROSSING
+from compiler.layout import (GROUND, GRASS, PAVE, STONE, SETT, CURB, ROAD, ROADSETTS,
+                             CAST_ROAD, CYCLE, ASPHALT_WALK, ASPHALT_CYCLE, TRAM,
+                             DECKING, CONCRETE, CROSSING)
 
 WALKABLE = (PAVE, STONE, SETT, ROAD, CYCLE)
+SLIVER_BARE = (GROUND, GRASS)
+SLIVER_HARD = (ROAD, ROADSETTS, CAST_ROAD, PAVE, STONE, SETT, CURB,
+               CYCLE, ASPHALT_WALK, ASPHALT_CYCLE, TRAM, CONCRETE, CROSSING)
 # Authored decks and crossings carry their own geometry and may be steep.
 EXEMPT = (DECKING, CONCRETE, CROSSING)
 STEEP = .45
@@ -163,8 +168,23 @@ def seam_findings(city, keys, limit=SEAM_LIMIT):
     return result
 
 
+def sliver_findings(tile):
+    """Count 1-texel bare/grass seam slivers trapped between paved surfaces."""
+    factor = tile['factor']
+    dim = T*factor+2
+    ground = np.frombuffer(b64decode(tile['ground']), np.uint8).reshape(dim, dim)
+    c = ground[1:-1, 1:-1]
+    bare = np.isin(c, SLIVER_BARE)
+    hn = np.isin(ground[:-2, 1:-1], SLIVER_HARD)
+    hs = np.isin(ground[2:, 1:-1], SLIVER_HARD)
+    hw = np.isin(ground[1:-1, :-2], SLIVER_HARD)
+    he = np.isin(ground[1:-1, 2:], SLIVER_HARD)
+    trapped = bare & ((hn & hs) | (hw & he) | ((hn.astype(np.uint8) + hs + hw + he) >= 3))
+    return int(trapped.sum())
+
+
 def summary(rows, _=None):
-    rows = sorted(rows, key=lambda r: -abs(r.get('offset', r.get('gap', 0))))
+    rows = sorted(rows, key=lambda r: -abs(r.get('offset', r.get('gap', r.get('count', 0)))))
     return dict(count=len(rows), worst=rows[:WORST])
 
 
@@ -172,6 +192,10 @@ def audit(path, keys):
     tiles = {key: raw_tile(path, key) for key in keys}
     built = [dict(r, tile=k) for k, t in tiles.items() for r in building_findings(t)]
     plants = [dict(r, tile=k) for k, t in tiles.items() for r in plant_findings(t)]
+    slivers = [dict(tile=k, count=n) for k, t in tiles.items() if (n := sliver_findings(t))]
+    sliver_total = sum(r['count'] for r in slivers)
+    slivers.sort(key=lambda r: -r['count'])
     return dict(steepSurfaces=surfaces(path, keys), propGrounding=props(path, keys),
                 buildings=summary(built, tiles), plants=summary(plants, tiles),
-                seams=summary(seam_findings(tiles, keys), tiles))
+                seams=summary(seam_findings(tiles, keys), tiles),
+                slivers=dict(count=sliver_total, tiles=len(slivers), worst=slivers[:WORST]))
