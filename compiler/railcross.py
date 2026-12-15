@@ -58,6 +58,8 @@ def paver_remnant(city,bed,tracks,ways,roads):
 
 def resolve(city):
     """YLRE records both beds and independent crossings as Ajorata, muu."""
+    from .tram_strip import resolve_reservations
+    resolve_reservations(city)
     green=[]
     paths=[]
     for f in city.streets.near(city.mainline):

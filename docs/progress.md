@@ -277,3 +277,7 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - The owner requested an illustrated preview in messaging apps. The 1.3.1 candidate adds the original line 12 postcard. Check the [public metadata and artwork](web-edition.md#shared-links) after deployment.
 - Investigate the line 13 bend near Vallilan siirtolapuutarha against the measured track and road. Compare both directions before changing either.
 - The owner flagged broken pavement and possible buried surfaces on Korkeasaari. Inspect the island from above, compare the city layer to a complete tram view and check similar surface conflicts across the grid. Preserve intentional underpasses.
+
+### Local Vallilanraitio import • 15 December
+
+- Reproduced the reported line 13 curve mismatch in 1.3.0 and repaired the inferred ground finish. [Measurements and replay](laakso.md#vallilanraitio-curve--local-15-december-2026) cover both directions of 11 and 13, with paired line 13 WebGL views. Full city regeneration and public release remain pending.
