@@ -1,5 +1,12 @@
 # RATIKKA changelog
 
+## 1.3.0 · 2026-12-15
+
+- Ride smoother curves on 5T, 7, 8 and 9, including the turns at Kampintori.
+- Listen for four new pieces. Two opening themes take turns, and new music joins daytime and evening journeys.
+- Look for eight new neighbourhood surprises. Watch for a lighthouse at Vyökatu, an otter at Saukonkatu and a pocket solar system at Kumpulan kampus.
+- Explore six more stairways on foot. Hundreds of buildings now meet the ground more closely, including on side streets away from the tram.
+
 ## 1.2.0 · 2026-12-15
 
 - Plan a new ride from Pause. Cancel to stay on your current tram. In Settings, choose Light, Dark or System to follow your device.

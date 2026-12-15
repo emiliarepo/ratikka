@@ -160,7 +160,7 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 
 On 14 December 2026 the owner designated the current public game **1.0.0**. It covers lines 1–13 and weekend services 1T and 5T. The corresponding ChatGPT Sites deployment is revision 17. Site revision numbers are tracked separately from game versions.
 
-The [changelog](../CHANGELOG.md) starts with this edition. The [pause-menu ride planner](roadmap.md#future-menu-improvements) remains on the backlog.
+The [changelog](../CHANGELOG.md) starts with this edition. The [pause-menu ride planner](roadmap.md#journey-menus-and-remaining-checks) remains on the backlog.
 
 ## 14 December · Priorities after 1.0.0
 
@@ -251,3 +251,19 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - #220 added [High paving and ground shading](ground-materials.md). #221 added [Pause trip planning, five loading prints and three live title cameras](menu.md). The theme follows the device by default and remains independent of the simulated light.
 - The release uses the verified 66e780b central city. Its 2,171 tiles include the first two Messukeskus staircase flights, the island foundations and the revised building surfaces. The complete [network report](network-gate.md) matches 1.1.0 at all 1,462,848 samples, including the same 21 turn failures on 5T, 7, 8 and 9. They remain in Beta. The later ramp, grade and stock foundation changes are in a separate build.
 - The release combines the [21 additional encounters](events.md), Ratapihantie frontage and Opastinsilta with the Arabia sites, Laajasalo Church, the updated model surfaces, whole windows, brighter clear skies and revised foliage. The title history test passed in six viewports. No line 15, new rolling stock or experimental road controller is included.
+
+### RATIKKA 1.2.0
+
+- Merged #222 and published [RATIKKA 1.2.0](https://ratikka.emialis.chatgpt.site) as Site revision 19. The [release notes](../CHANGELOG.md) match the title screen. All 2,528 public files matched the tested package. The desktop and portrait runs downloaded and verified the city and finished the trip, boarding, driving, walking, map and Continue checks. No physical phone was used.
+- The release city uses the 2,171 cells described above. All 30 directions produced the same network report as 1.1.0, including 21 outstanding curves. The broader rebuild, X34, X54 eligibility on 4 and 5, new controller and line 15 remain outside this public edition.
+- Refreshed the [Ratapihantie](anchors.md) moving cameras after the shared capture routine changed. The capture now supplies the seat, pace, duration and simulation rate as data. Both line 2 directions travel 4 m over 0.4 seconds at both rates. Four paired cameras agreed to within 0.14 mean colour levels per channel on the 1.2.0 city. From close range the façade perforations remain pronounced and the window pillar partly hides the street.
+- Replayed 26 cab and street cameras at Sompasaari on both desktop and narrow settings. The narrow run now passes the actual Light quality setting. Rechecked the line 12 High paving views with the same shared routine.
+
+### 1.3.0 release candidate • 15 December
+
+- [The public game](https://ratikka.emiliarepo.dev) now has a custom domain on the same ChatGPT Site. Version 1.2.0 shipped in revision 19. The camera checks in #223 and the four new [original pieces](score.md) in #224 are on main.
+- The next central build contains 2,171 cells, 4,032 shared borders and 16,987 runs. The unchanged network check passed 1,462,848 samples across all 30 directions. The 21 previous curve failures are clear, including the two [Kampintori joins](track-joints.md). The report still has 189 warnings to review.
+- The [citywide comparison](city-quality.md) against the 1.2.0 city moved 282 buildings into ground-contact tolerance. It reported no new foundation candidates, new path candidates or lost ground samples. There are still 2,133 building candidates, 447 path candidates and 688 unresolved path measurements. The [landing review](landings.md) accepted ten approaches and left 28 unjudged.
+- Six new [stair flights](steps.md) are ready. The smaller city shows eight of the 17 new [encounters](events.md). The other nine need line 15. The candidate passed the six release-history viewports and all 27 appearance checks.
+- The separate line 15 build has 3,632 cells and 18,827 runs. All 340 door landings passed the first packed check. The initial build still missed the network grade limit and rail clearance on both switches. Hold publication until the corrected city passes.
+- The owner asked to start the [metro](roadmap.md#expansion-after-the-current-tram-network) with one dedicated worker as soon as line 15 is complete. Begin with one train type, central stations and room for platform encounters. Add stations and liveries later. Commuter rail stays out of scope.

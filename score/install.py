@@ -1,4 +1,4 @@
-"""Install only the four original, verified masters. Rebuild stale sources."""
+"""Install only the original, verified masters. Rebuild stale sources."""
 import hashlib
 import json
 from pathlib import Path
