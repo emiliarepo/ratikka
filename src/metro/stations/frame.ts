@@ -1,12 +1,28 @@
 import {Color,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
 
 export type Point=[number,number,number]
+export interface Entrance {
+  id:string
+  x:number
+  y:number
+  z:number
+  label:string
+  landing:Point
+  landings?:[Point,Point]
+}
 export interface Station {
   id:string
   fi:string
   sv:string
   platform:Point[]
-  entrances:{id:string;x:number;y:number;z:number;label:string;landing:Point}[]
+  platforms?:[Point[],Point[]]
+  entrances:Entrance[]
+}
+
+export function platformFor(station:Station,direction:0|1):Station{
+  if(!station.platforms)return station
+  const entrances=station.entrances.map(e=>({...e,landing:e.landings![direction]}))
+  return {...station,platform:station.platforms[direction],entrances}
 }
 export interface Obstacle {stationId:string;x:number;z:number;radius:number}
 

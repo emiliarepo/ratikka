@@ -1,4 +1,5 @@
 import {alignment} from './bore/alignment.js'
+import {platformFor} from './stations/frame.js'
 import type {MetroData,MetroDirection,MetroTrip} from './data.js'
 import {M300_LENGTH} from './m300/index.js'
 
@@ -70,7 +71,9 @@ export function doorsAt(seconds:number,elapsed=dwell-seconds){
 }
 
 function line(data:MetroData,d:MetroDirection){
-  const {stops,id}=d,stations=id===0?data.stations:[...data.stations].reverse()
+  const {stops,id}=d
+  const stations=data.stations.map(s=>platformFor(s,id))
+  if(id===1)stations.reverse()
   const track=alignment(d,stations)
   const length=track.end,last=stops.length-1
   function pose(s:number){
