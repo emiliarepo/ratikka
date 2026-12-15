@@ -32,26 +32,46 @@ SETUP = """async()=>{
   const {Timetable}=await import('./core/service.js')
   const {createTrack}=await import('./view/track.js')
   const {loadOperatorMark}=await import('./tram/finishes.js')
-  const {createX34}=await import('./x34/index.js')
-  const {interiorCamera}=await import('./x34/camera.js')
-  const {aisle}=await import('./x34/interior.js')
+  const {Fleet,cameraInCar,aisleCamera}=await import('./view/fleet.js')
+  const {Lens}=await import('./view/lens.js')
+  const {createLife}=await import('./life/index.js')
+  const {createWalkers}=await import('./walkers/index.js')
+  const interior=await import('./x34/interior.js')
+  const {aisle}=interior
+  const {Passenger}=await import('./view/passenger.js')
   const table=new Timetable(routes,await file('timetable.rc'))
   await loadOperatorMark()
   const track=createTrack(routes,paths,table)
   scene.add(track.railLayer,track.wireLayer,track.stops)
   const detail=decorate(city,await file('fronts.json'))
-  const cars={high:createX34(),low:createX34({detail:'low'})}
+  const fleet=new Fleet(routes),life=createLife()
+  fleet.setRoute('4-0',441,'x34')
+  const entry={key:'4-0',s:1550,stock:'x34',number:441,uid:'traffic',speed:8,doorSide:1,doors:0}
+  const game={mode:'walk',traffic:[entry],ownsParkedCar:()=>false}
+  const traffic=distance=>{
+    const p=routes[entry.key].pose(entry.s)
+    eye.position.set(p.x+distance,p.y+2,p.z)
+    fleet.update(game,{time:0,clock:50400,weather:'clear',night:0},eye)
+    const car=fleet.visible[0].train
+    if(car.stock!=='x34'||car.sections.length!==3||car.fleetNumber!==441)throw Error('Traffic identity')
+    return car
+  }
+  const low=traffic(150),near=traffic(15)
+  if(low.seats.length||near.seats.length!==74||!fleet.passengers.length)throw Error('Traffic tier')
+  const cars={high:fleet.player,low}
+  scene.add(life.group)
   for(const car of Object.values(cars))scene.add(car.group)
   window.frame=async([key,at,view,hour,tier,hz])=>{
     const route=routes[key],car=cars[tier],stop=route.stops.find(p=>p.name===at)
+    car.setRoute(route)
     const s=stop?stop.s:at,speed=stop?0:8
     for(const c of Object.values(cars))c.group.visible=c===car
     const state={line:route.line,destination:route.destination,speed,doorSide:1,traction:stop?0:.85,
       doors:stop?1:0,limit:route.pose(s).limit,clock:hour*3600,weather:'clear',
       nextStop:route.stops[route.next(s,1)].name,distance:route.stops[route.next(s,1)].s-s}
+    const pose=(at,time,night=0)=>car.pose(at,state,{...state,time,night,contactHeight:track.clearances.height})
     for(let i=0;i<=hz;i++){
-      car.place(route,s-speed*(1-i/hz))
-      car.update({...state,time:i/hz})
+      pose(s-speed*(1-i/hz),i/hz)
     }
     const front=car.sections[0].group
     const point=(x,y,z)=>front.localToWorld(new T.Vector3(x,y,z))
@@ -63,10 +83,15 @@ SETUP = """async()=>{
       far:[8.5,3.8,-28,0,1.8,5,28],
       entry:[3.15,1.88,2.1,0,1.5,2,68]}
     let fov=69
-    if(view==='cab')car.cabView(eye)
-    else if(view==='controls')car.cabView(eye,{yaw:.45,pitch:-.49})
-    else if(view==='seat')interiorCamera(eye,car,null,3,{yaw:-.42})
-    else if(view==='saloon')interiorCamera(eye,car,aisle(6.9))
+    if(view==='cab'){
+      const lens=new Lens(eye,city.ground)
+      lens.train({view,route,elapsed:0,stock:'x34',train:{...state,s,direction:1}},fleet,1/hz,{fov:66,touch:false,reduced:false})
+      fov=eye.fov
+      if(fov!==66||!(eye.position.distanceTo(point(0,1.92,-3.335))<.001))throw Error('cab')
+    }
+    else if(view==='controls')cameraInCar(eye,car,'cab',{yaw:.45,pitch:-.49})
+    else if(view==='seat')cameraInCar(eye,car,'saloon',{yaw:-.42,pitch:0},false,3)
+    else if(view==='saloon')aisleCamera(eye,car,aisle(6.9))
     else{
       const [x,y,z,u,v,w,lens]=cameras[view]
       eye.position.copy(point(x,y,z))
@@ -74,14 +99,53 @@ SETUP = """async()=>{
       fov=lens
     }
     const target=eye.getWorldDirection(new T.Vector3()).add(eye.position)
+    const walkers=createWalkers({version:1,loops:[]},city.ground,routes,paths)
+    const trams=[{...state,stock:'x34',key,s,player:true,open:true}]
+    const focus=route.pose(s)
+    let boarded=0,left=0
+    function cast(time){
+      fleet.passengers.length=0
+      fleet.addPassengers(car,view==='seat'?3:null,!['cab','controls'].includes(view))
+      const people=tier==='high'?walkers.update({clock:28800+time,focus,trams}):[]
+      boarded=people.filter(p=>p.id<600000&&p.aboard).length
+      left=people.filter(p=>p.id>=600000&&!p.aboard).length
+      life.update({time,eye:eye.position,people:[...fleet.passengers,...people]})
+    }
     window.hook=ctx=>{
       detail.update(ctx)
       track.update(eye,ctx)
-      car.update({...state,night:ctx.night})
+      pose(s,1,ctx.night)
+      if(stop)for(let i=0;i<=6*hz;i++)cast(i/hz)
+      else cast(0)
     }
     await capture([eye.position.toArray(),target.toArray(),fov,hour,'summer','clear'])
     if(display.getContext().getError())throw Error('WebGL error')
-    const result={s,night:r.ctx.night,bend:route.pose(s).curvature}
+    const result={s,boarded,left,seated:fleet.passengers.length,night:r.ctx.night,bend:route.pose(s).curvature}
+    if(tier==='high'&&stop){
+      if(!boarded||!left)throw Error('Missing exchange '+JSON.stringify(result))
+      const train={...state,s,stop:route.stops.indexOf(stop)}
+      const door=interior.portals(route,train)[1]
+      const walker=interior.landing(route,train,city.ground,door.z)
+      const rider=walker&&interior.board(route,train,walker)
+      if(!rider||Math.abs(rider.z-door.z)>.1)throw Error('Wrong entrance')
+      result.step=door.y+door.sill-walker.y
+      for(const rate of [15,60]){
+        const camera=eye.clone(),passenger=new Passenger()
+        const game={route,train,interior,stock:'x34',walking:true,walker,rider}
+        camera.position.set(walker.x,walker.y+1.62,walker.z)
+        passenger.update(camera,game,car,0,false,66)
+        game.walking=false
+        game.standing=true
+        for(let i=0;i<rate*2;i++){
+          const last=camera.position.clone()
+          passenger.update(camera,game,car,1/rate,false,66)
+          if(!(last.distanceTo(camera.position)<5.4/rate))throw Error('Boarding jump '+last.distanceTo(camera.position))
+        }
+        const target=camera.clone()
+        aisleCamera(target,car,rider)
+        if(!(camera.position.distanceTo(target.position)<.001))throw Error('Aisle')
+      }
+    }
     const gl=display.getContext()
     const sample=()=>{
       display.render(scene,eye)
@@ -128,8 +192,8 @@ SETUP = """async()=>{
       const last=[]
       for(const rate of [15,60]){
         for(let j=1;j<=rate;j++){
-          car.place(route,s+speed*j/rate)
-          car.update({...state,night:r.ctx.night,time:1+j/rate})
+          pose(s+speed*j/rate,1+j/rate,r.ctx.night)
+          cast(j/rate)
           display.render(scene,eye)
         }
         last.push(sample())
