@@ -47,6 +47,23 @@ The [manual corrections](../compiler/overrides/12.json) use a named source, dist
 
 For the road solve, secondary decks, material codes 23–25, pier extension, rail contacts and measured exceptions see [streets and landings](landings.md).
 
+### Web tile heights
+
+The compiler emits the signed `h` grid. For the web edition, `city.json` advertises `"tileHeights":"hPlanes"`. Each downloaded tile has exactly one of `h` and `hPlanes`. The two representations give identical heights, including the shared border vertices. Other tile fields retain their original values. To read a tile downloaded from the web edition with NumPy, run this from the repository root.
+
+```python
+import gzip, json
+from scripts.compact_tiles import unpack_heights
+
+with gzip.open('tiles/0_0.rc') as f:
+    heights = unpack_heights(json.load(f)['hPlanes'])
+print(heights.shape, heights[0, 0] / 100)
+```
+
+In row-major order, subtract the left neighbour and then the preceding row. Missing neighbours are zero. Use signed 16-bit arithmetic with wraparound. Map each signed difference `d` to `2*d` for nonnegative values or `-2*d-1` for negative values. Store bits 0 through 15 in separate 4,657-byte planes, least significant plane first. Within each byte the earliest sample is bit 0. Seven unused bits at the end of each plane must be zero. Concatenate the planes and Base64 encode once. The decoder recovers the differences and sums first down columns and then across rows.
+
+The [client implementation](../src/core/elevations.ts) restores a single Int16Array. The [packaging check](../tooling/qa/packed_elevations.mts) compares every decoded height and every other JSON property to the local city.
+
 ## Recheck and extend
 
 Run the [Godot 4.8 viewer](godot.md) to test a second importer and use the [aerial comparison tool](aerial.md) for selected cells. Source-independent unit tests run even without a city. The end-to-end validation runs whenever city.json exists. The dry-ground rail separation is deliberately near 35 mm. Corridor or survey changes require new inspection, including both directions, all landing ramps, both sides of each terminal and all major switches.

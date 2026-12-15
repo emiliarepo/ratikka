@@ -18,8 +18,11 @@ Build the current checkout as described in the README. Keep the staging reposito
 
 ```sh
 .venv/bin/python scripts/package_site.py "$PROJECT_ID"
+node qa/packed_elevations.mjs web/city/tiles .local/sites/helsinki/dist/city/tiles
 .venv/bin/python qa/web_edition.py .local/sites/helsinki/dist
 ```
+
+The expanded city exceeded the 256 MiB Site archive limit with the compiler's ordinary centimetre grids. The web packager encodes the same terrain with [lossless bit planes](city.md#web-tile-heights) when the selected client includes the decoder. Check all tile keys, decoded heights and unmodified fields before publication. For tiles with stair landings the check also compares the final ground after the usual landing correction.
 
 The assembler reads game code from Git, the installed Three.js modules with their licence, the open runtime data and the two used municipal landmark models. Local vehicle contours, raw feeds, film or illustration studies, orthophotography, source wrappers, QA code, unused services and the earlier simulator are excluded. Compare against the local exclusion hashes when present. The private source and release archives stay away from GitHub.
 
