@@ -302,7 +302,7 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - [Walking controls](walking.md) and [renderer memory](memory.md) merged in #231. The measured savings concern mesh buffers in desktop WebKit. A long journey on a physical phone remains unverified.
 - #232 seats ordinary objects on the rendered [terrain triangles](burial.md) and checks [pedestrian surface ownership](surface-cover.md) before lowering a bridge edge. Three vertices at Santasilta passed the stricter replay. All proposals at Väylänsuu were withheld.
 - #233 corrects the [Vallilanlaakso tram reservation](laakso.md) and bounds stray fallback paving on grass track, including Korkeasaari. The rail alignment is unchanged. The expanded city is rebuilding locally.
-- Early work on #226 exposed two issues. The [traffic tests](traffic.md) found road conflicts and separate terminal scheduling problems. Keep the two diagnoses separate. The [next two films](roadmap.md#next-two-trailers) are queued for published gameplay.
+- Early work on #226 exposed two issues. The [traffic tests](traffic.md) found road conflicts and separate terminal scheduling problems. Keep the two diagnoses separate. The [film plan](roadmap.md#expanded-city-and-metro-films) keeps the tram journey and the later metro film separate.
 - Local flora work reduces the abrupt change in birch crown width on line 13 and stabilizes distant trees during pans. See the [rolling daylight comparison](flora.md#rolling-daylight-comparison-december-2026) for the matched line 12 and 13 cameras, refresh measurements and remaining branch and shadow changes. No public update.
 
 ### Expanded tram network • 15 December 2026
