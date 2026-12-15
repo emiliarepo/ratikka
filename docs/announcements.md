@@ -1,6 +1,6 @@
 # Next stop announcements
 
-Local build for the 15 December 2026 request. Announce each upcoming stop in Finnish and then Swedish on every playable tram line, including both directions of 15. One fictional announcer uses the stock Supertonic 3 F2 preset in both languages. These are isolated place names, without a chime, a sentence introducing the stop or a recording of an operator. The game controls playback.
+Local build for the 15 December 2026 request. Announce each upcoming stop in Finnish and then Swedish on every playable tram line, including both directions of 15, and on the five-station metro corridor. One fictional announcer uses the stock Supertonic 3 F2 preset in both languages. These are isolated place names, without a chime, a sentence introducing the stop or a recording of an operator. The game controls playback.
 
 **Display this before playback**
 
@@ -40,7 +40,19 @@ Use only the files listed in `.local/stops/manifest.json`. Each object in `clips
 
 ## Local check, 15 December 2026
 
-The combined inventory covers 369 platform codes with 180 clips. Kamppi (Kampen) uses H0016 and H0017. Rautatientori (Järnvägstorget) adds H0018 and H0019 to the existing H0342 recording. Helsingin yliopisto uses H0020 and H0021. Its Swedish label stays “H:fors universitet” and the voice says “Helsingfors universitet”. All three calls were auditioned in isolation. All 178 tram recordings retained their original hashes.
+The combined inventory covers 373 platform codes with 181 bilingual clips. Both platforms at each metro station use the same recording.
+
+| Platforms | Finnish | Swedish label | Clip |
+| --- | --- | --- | --- |
+| H0014, H0015 | Ruoholahti | Gräsviken | H0014 |
+| H0016, H0017 | Kamppi | Kampen | H0016 |
+| H0018, H0019 | Rautatientori | Järnvägstorget | H0342 |
+| H0020, H0021 | Helsingin yliopisto | H:fors universitet | H0020 |
+| H0022, H0023 | Hakaniemi | Hagnäs | H0251 |
+
+The voice says “Helsingfors universitet”. The first Gräsviken take obscured the r. After auditioning four variants, we used “Gräs-viken” in the Swedish prompt to make it clearer. The new Ruoholahti call lasts 2.231 seconds. Two builds from the previous three-station inventory produced identical manifests and MP3 hashes. The Hakaniemi call reuses the tram recording. Both terminal calls were auditioned in isolation. All 180 previous announcements and 17 encounter MP3s matched their original bytes and reviewed hashes.
+
+To verify the installed package after committing the updated [receipts](../score/speech.json), run `python3 score/speech.py` and `python3 -c 'from scripts.package_site import speech; assert len(list(speech("HEAD"))) == 199'`. This checks 198 recordings and the index against the selected commit.
 
 In the earlier tram-only check, all 178 clips decoded and covered 363 distinct platform codes across both inputs. The MP3s total 3,278,176 bytes. Measured duration was 1.616–3.570 seconds, maximum decoded peak 0.773 of full scale and RMS per language 0.058–0.082 including the edges. The gap between samples above 0.01 amplitude across the join measured 0.361–0.749 seconds, including the model's own pauses.
 

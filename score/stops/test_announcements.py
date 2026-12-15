@@ -34,6 +34,16 @@ class Announcements(unittest.TestCase):
         self.assertEqual(rows[1]["id"], "H0342")
         self.assertEqual(rows[1]["codes"], ["H0018", "H0019", "H0342"])
 
+    def test_metro_terminals(self):
+        west = ("Ruoholahti", "Gräsviken")
+        east = ("Hakaniemi", "Hagnäs")
+        pairs = {west: {"H0014", "H0015"}, east: {"H0022", "H0023", "H0251"}}
+        rows = {r["id"]: r for r in a.prompts(pairs, {east: "H0251"})}
+        self.assertEqual(rows["H0014"]["prompts"], ["Ruoholahti.", "Gräs-viken."])
+        self.assertEqual(rows["H0014"]["sv"], "Gräsviken")
+        self.assertEqual(rows["H0251"]["prompts"], ["Hakaniemi.", "Hagnäs."])
+        self.assertEqual(rows["H0251"]["codes"], ["H0022", "H0023", "H0251"])
+
     def test_gtfs_cross_check(self):
         with tempfile.TemporaryDirectory() as folder:
             feed = Path(folder) / "feed.zip"
@@ -117,9 +127,16 @@ class Announcements(unittest.TestCase):
                                - np.flatnonzero(abs(x[:end]) > .01)[-1]) / rate)
                 self.assertTrue(.19 < pauses[-1] < .75, pauses[-1])
         if metro:
-            for key, codes in [("H0016", ["H0016", "H0017"]), ("H0342", ["H0018", "H0019", "H0342"]),
-                               ("H0020", ["H0020", "H0021"])]:
-                self.assertEqual(next(c["codes"] for c in clips if c["id"] == key), codes)
+            platforms = {
+                "H0014": ["H0014", "H0015"],
+                "H0016": ["H0016", "H0017"],
+                "H0342": ["H0018", "H0019", "H0342"],
+                "H0020": ["H0020", "H0021"],
+                "H0251": ["H0022", "H0023", "H0251", "H0252", "H0307", "H0308"],
+            }
+            by_id = {c["id"]: c["codes"] for c in clips}
+            for key, codes in platforms.items():
+                self.assertEqual(by_id[key], codes)
         for path in paths:
             with gzip.open(path) as f:
                 routes = json.load(f)["routes"]
