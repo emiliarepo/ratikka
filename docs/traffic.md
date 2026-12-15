@@ -257,6 +257,14 @@ its heading 16 m ahead with the tram's direction and keeps the longer
 70 m check through a standstill. A driver already blocking departure
 can still clear the physical body.
 
+At Metsolantie a car passing a platform brushed the 25 cm turn
+margin while remaining clear of the 13 cm physical sweep. Waiting
+for the inbound tram to pass then held line 1 for 74.93 s. When the
+lane is parallel both now and 16 m ahead and the tram is stopped,
+a new claim uses the physical margin. Existing claims and turns keep
+the wider margin. The 07:30 first leg at 15 Hz then had a longest
+hold of 0.53 s across 28,889 observations.
+
 At Viiskulma, a service about 250 m behind the passenger tram could
 reserve a turn through it. The blocked cars then queued across the
 passenger tram's own path. The controller checks for a nearer stopped tram on
@@ -352,3 +360,11 @@ and 407,501 road-user observations. There were no contacts, excessive
 displacements, nearby losses or recovery activations. The longest
 hold was 13.73 s at Alppila. The trip included 3.20 s of road-only
 waiting and 13.07 s behind another service through a road queue.
+
+The same departure at 60 Hz with recovery disabled for every duty
+also reached all 25 stops. It logged 145,911 frames, 374 distinct
+actors and 1,662,249 observations without contacts, excessive
+displacements or nearby losses. The longest hold was 13.77 s, with
+1.97 s of road-only waiting on the trip. The terminal doors opened
+9.1 simulated seconds earlier than at 15 Hz. The step rates need
+not produce identical queues.

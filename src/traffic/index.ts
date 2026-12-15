@@ -310,6 +310,11 @@ function railIndex(routes:Routes){
       // Protect the departing sweep while its doors are still open.
       // Otherwise let a turn already inside the near sweep drain.
       if(!exit&&!turning&&gate!==t.key&&!t.doors&&a.rails.some(r=>r.train===t))continue
+      // A parallel car already beside a platform can pass with the
+      // physical clearance used by protect(). The wider turn margin
+      // still applies to an existing claim or a change of heading.
+      const parallel=!t.speed&&!exit&&gate!==t.key&&
+        actor.tx*t.tx+actor.tz*t.tz<-.98&&far.tx*t.tx+far.tz*t.tz<-.98
       const dir=(t.speed??0)<0?-1:1
       let entered=false,conflict:Track|undefined
       for(const q of line.tracks){
@@ -319,7 +324,7 @@ function railIndex(routes:Routes){
         if(conflict)continue
         for(let d=1;d<=end;d+=2){
           const p=path[d]
-          if(dir*(q.tx*p.tx+q.tz*p.tz)<-.6&&overlaps(p,body,.25)){conflict=q;break}
+          if(dir*(q.tx*p.tx+q.tz*p.tz)<-.6&&overlaps(p,body,parallel?.13:.25)){conflict=q;break}
         }
       }
       if(!conflict||entered)continue

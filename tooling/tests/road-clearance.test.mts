@@ -513,7 +513,7 @@ for(const doors of [0,1])test('an opposing car clears a tram stopped behind it w
   const {sim,bend}=opposingLane(doors?186.831:194)
   const t=doors?{key,s:195.5,speed:0,doors}:{key,s:30,speed:5,doors}
   for(let i=0;i<480;i++){
-    const row=sim.update({dt:.1,focus,trams:[t]})[0]
+    const row=sim.update({dt:.1,focus:{x:150,z:0},trams:[t]})[0]
     assert.ok(row)
     assert.ok(!overlaps({...row,tx:-Math.sin(row.yaw),tz:-Math.cos(row.yaw),h:2.4,w:.97},{...bend.pose(t.s),h:17,w:1.35}))
     if(t.doors&&i<60)continue
@@ -552,4 +552,21 @@ for(const tight of [true,false])test('a close follower leaves the '+(tight?'tigh
       [-266.85,0,1316.37],[-267.67,0,1316.39],[-270.13,0,1316.6],[-355,0,1324]].map(([x,y,z])=>[x+260,y,z-1316]),cleared:p=>p.x< -24},
     {kind:'car',speed:0,path:[rear,[-3.41,0,.06],[-10.13,0,.6],[-95,0,8]],cleared:p=>p.x< -24}
   ],12)
+})
+
+test('the parallel lane at Metsolantie drains while the inbound tram serves its stop',()=>{
+  // The lane narrows to 21 cm of lateral clearance. It never turns into
+  // the approaching track, even though it brushes the 25 cm turn margin.
+  const p:Point[]=[[230,0,2.72],[226,0,2.53],[115,0,2.53]]
+  const road:Edge={p,v:5,w:73225130,next:[[0,[p[2],[100,0,70],[230,0,70],p[0]]]]}
+  const sim=createTraffic({version:1,modes:{car:[road]}},ground,routes,[{id:1318,kind:'car',edge:0,s:0,speed:2.66}])
+  const t={key,s:200,speed:0,doors:1}
+  for(let i=0;i<110;i++){
+    const [row]=sim.update({dt:.1,focus,trams:[t]})
+    assert.ok(row)
+    assert.ok(!overlaps({...row,tx:-Math.sin(row.yaw),tz:-Math.cos(row.yaw),h:2.4,w:.97},
+      {...route.pose(t.s),h:17,w:1.35},.13))
+    assert.ok(sim.room(t)>25)
+    if(i===109)assert.ok(row.x<180)
+  }
 })
