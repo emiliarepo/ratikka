@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / '.local/sources'
 OUTPUT = ROOT / '.local/metro/metro.rc'
 EXTENDED_OUTPUT = ROOT / '.local/metro-five/metro.rc'
+EAST_OUTPUT = ROOT / '.local/metro-east/metro.rc'
 M300_DOORS = [-39.31, -32.31, -25.31, -18.055, -11.055, -4.055,
               4.055, 11.055, 18.055, 25.31, 32.31, 39.31]
 TRAIN = dict(type='M300', length=88.22, width=3.2, height=3.7, floor=1.1,
@@ -193,6 +194,9 @@ def direction_path(index, spec, ways, tags, calls, trips, section):
     sample = np.arange(start, end)
     line = np.array([raw.interpolate(d).coords[0] for d in sample])
     weights = np.ones(len(line))
+    # Follow the tighter mapped bend between Hakaniemi and Sörnäinen.
+    if len(ordered) == 6:
+        weights[abs(sample-distances[0 if index else -1]) < 700] = 2
     for d, station in zip(distances[section], stations):
         delta = sample-d
         mask = abs(delta) < 48
@@ -275,9 +279,9 @@ def islands(stations, edges, tags, xy, ways):
 def validate(data):
     require(data['version'] == 1 and data['train'] == TRAIN, 'format')
     stations = {st['id']: st for st in data['stations']}
-    require(len(stations) == len(data['stations']) in (3, 5)
+    require(len(stations) == len(data['stations']) in (3, 5, 6)
             and [d['id'] for d in data['directions']] == [0, 1], 'coverage')
-    extended = len(stations) == 5
+    extended = len(stations) >= 5
     rails = []
     for direction in data['directions']:
         index = direction['id']
@@ -299,8 +303,9 @@ def validate(data):
         stops = direction['stops']
         offsets = [stop['s'] for stop in stops]
         order = list(reversed(stations)) if index else list(stations)
+        central = [c['s'] for c in stops if c['station'] in ('1000102', '1000103', '1000104')]
         require([c['station'] for c in stops] == order
-                and all(450 <= distance <= 630 for distance in np.diff(offsets[1:-1] if extended else offsets))
+                and all(450 <= distance <= 630 for distance in np.diff(central))
                 and all(450 <= distance <= 1200 for distance in np.diff(offsets))
                 and min(offsets[0], s[-1]-offsets[-1]) >= (TAIL if extended else TAIL-1), 'continuation')
         for stop in stops:
@@ -358,8 +363,11 @@ def selection(extended):
     return spec
 
 
-def compile_metro(*, extended=False):
+def compile_metro(*, extended=False, east=False):
+    extended = extended or east
     spec = selection(extended)
+    if east:
+        spec['stations'].append(json.loads((ROOT/'sources/metro/east.json').read_text()))
     section = slice(None) if extended else slice(1, -1)
     pbf = CACHE/'osm/Helsinki.osm.pbf'
     gtfs = CACHE/'hsl/hsl.zip'
@@ -380,9 +388,10 @@ def compile_metro(*, extended=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--extended', action='store_true', help='include Ruoholahti and Hakaniemi')
+    parser.add_argument('--east', action='store_true', help='include Ruoholahti through Sörnäinen')
     args = parser.parse_args()
-    output = EXTENDED_OUTPUT if args.extended else OUTPUT
-    payload = compile_metro(extended=args.extended)
+    output = EAST_OUTPUT if args.east else EXTENDED_OUTPUT if args.extended else OUTPUT
+    payload = compile_metro(extended=args.extended, east=args.east)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(payload)
     print(output, len(payload), hashlib.sha256(payload).hexdigest())
