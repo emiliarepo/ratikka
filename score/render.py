@@ -1,7 +1,7 @@
 """Original RATIKKA score. Run from the project root with python score/render.py."""
 import argparse
 from studio import Take, master
-from journeys import bay, city, night
+from journeys import bay, city, night, dawn, arcade, lamps, ferry
 
 
 def menu():
@@ -79,6 +79,10 @@ def menu():
 
 
 PIECES = {
+    'dawn': ('Aamun puolella', dawn),
+    'arcade': ('Holvikäytävä', arcade),
+    'lamps': ('Viimeiset valot', lamps),
+    'ferry': ('Lautan vana', ferry),
     'menu': ('Kesä jää ikkunaan', menu),
     'bay': ('Selkävesi', bay),
     'city': ('Kivijalkojen välissä', city),
