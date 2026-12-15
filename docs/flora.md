@@ -60,3 +60,20 @@ Peak values over both step rates, before → after. Vertices count active plant 
 On Low the 5318 m sweep ends with a vertical seam through a tree across the road in the baseline. The new view shows separate limbs and an open crown. For trees over 3 m tall within 22 m, peak simplified counts fell from 3 and 2 to zero on both Low and touch. High already had full trees there. The bridge at 3834 m had no nearby trees and unchanged peak Low/touch calls (236/234). At 3525 m on 13, two layered crowns still entered that radius briefly between selections. Switching can still be visible, especially against bright sky. Close sprays can show angular folds. The smaller 256 px projections soften fine winter branches.
 
 For the 536 plants in 9_-10.rc, 100 warm Node makeTile calls with disposal between builds gave median near/middle/far times of 0.195/0.195/0.120 ms before and 0.154/0.136/0.123 ms after. These exclude painting and GPU uploads and are sensitive to background load. Near geometry fell from 357840 to 287736 vertices with 199958 triangles unchanged. Intermediate geometry rose from 8 to 12 vertices per plant. Far stayed at 4. GPU frame cost needs a separate isolated timing run.
+
+## Rolling daylight comparison, December 2026
+
+Use the same prepared city, tracks and revised QA script on dcc15e4 and the candidate. Run `.venv/bin/python qa/foliage.py before --rolling` and repeat with label `final`. Each run uses one headless Chromium at 800 × 500, clear skies at 13:00, summer and winter, Light and High, 15 and 60 Hz simulation. Follow 12-1 from 1400 m, 12-0 from 5318 m and 13-0 from 3525 m. The 25 lateral views are 3 m apart with 0.2 s simulated per view. The camera looks 12 m ahead and 42 m left with a 64° vertical field. Compare the saved eye positions and exclude sample zero for warm measurements.
+
+The near broadleaf mesh folds its leaf sprays back toward the branch. Painting every spray at full width made the simpler trees look swollen. Birch and linden projections now account for the fold, droop and spray direction. Birch bark is lighter. The middle and far trees share an eye-relative bearing and a position-based mirror choice, so panning no longer turns the distant quad and adjacent crowns have more varied outlines. The atlas size, geometry, instance data, seasonal redraw and lighting uniforms are unchanged.
+
+On 13-0 Light at 15 Hz in summer, inspect samples 15 and 16. For each row from y=120 through 209, measure the span from first through last green-dominant pixel (G > R and G > B) between x=450 and 699. This isolates the upper birch against sky. Average widths were 105.4 and 86.8 px before, 87.6 and 86.7 px after. This is a local visual check across moving cameras. Branch shape, light and shadow still change on promotion. Up to two simplified trees over 3 m tall still come within 22 m on Light. The 34 m selection cadence is unchanged.
+
+All 600 eye positions matched. Values below are before → after. Each tier has 2,160 timed simulation steps per version. Refresh counts are samples containing city plant builds, including streamed tiles. Refresh CPU sums synchronous grow calls per such sample. Uploads count new active-tile plant matrices and colours passed to WebGL bufferData during the sweep. They exclude horizon plants and instances built before the sweep.
+
+| Tier | Peak vertices | Peak upload bytes per sample | Refresh samples | Refresh p95 ms | Frame submission p95 / p99 ms | Consecutive step absolute difference p95 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Light | 148312 → 148312 | 289256 → 289256 | 12 → 12 | 1.5 → 1.4 | 3.0 / 3.7 → 2.8 / 3.4 | 0.9 → 1.0 |
+| High | 988936 → 984688 | 293132 → 293132 | 13 → 14 | 2.0 → 2.0 | 5.4 / 6.6 → 5.3 / 6.8 | 1.6 → 1.4 |
+
+Peak scene calls stayed at 377 and 767. Total measured uploads stayed at 1,919,000 bytes on Light and rose from 2,966,204 to 3,037,112 on High with one extra refresh sample. Streaming changes residency. These short wall-clock measurements include browser and driver stalls in frame submission, exclude screenshot readback and do not establish GPU cost, presented frame rate or phone performance.

@@ -1,4 +1,4 @@
-import {wallCoverage,openingMap,openingShader,type Triangle} from '../solid/openings.js'
+import {uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from '../solid/openings.js'
 import {frontRows,occupiedBays,type BayPlane,type FrontRow} from '../solid/fronts.js'
 import {alignSashes,sashFlag} from '../kivitalo/survey.js'
 import * as T from 'three'
@@ -20,6 +20,7 @@ interface Building extends BuildingFinish {
   sompa?:{fronts?:unknown}|null
 }
 interface BuildingTile {
+  h?:Int16Array
   x:number
   z:number
   key?:string
@@ -234,6 +235,8 @@ const head=vary+openingShader+`
     if(vOffset>0){
       vec4 bay=openingAt(vOffset+int(cell.x)*int(floorNo)+int(cell.y));
       if(bay.x==0.)return wall;
+      // A raised window no longer has a floor-level balcony recess.
+      if(bay.y>sill+.005)balcony=false;
       halfW=bay.x;sill=bay.y;lintel=bay.z;rhythm=bay.w;
     }
     bool arched=(civic||historic)&&(ground||jugend&&headRoom<1.01);
@@ -411,9 +414,10 @@ function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
   return mat
 }
 
-function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[]){
+function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array){
   const a=b.tri
   const fitted=sashFlag(b)===2
+  const grade=!b.landmark&&!b.sompa&&!rows?.length&&!fitted?h:undefined
   const base=b.base
   const id=kind.indexOf(b.kind)
   const typ=id===-1?8:id
@@ -547,15 +551,20 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       const lintel=y+Math.max(shop?.97:0,Math.max(head,plainHead)+(trim?.1:.045))*step
       if(!fits(left,right,bottom,lintel))atlas.push(0,0,0,0)
       else if(fitted)atlas.push(Math.round(plainWidth*255),Math.round(plainSill*255),Math.round(plainHead*255),0)
-      else atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
+      else {
+        if(grade&&!entry&&p.finish===0&&Math.abs(p.ny)<1e-6){
+          sill=uphillSill(grade,p,center,width*pitch,y,step,sill,head,trim)
+        }
+        atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
+      }
     }
   }
   return {faces,levels,storey,typ}
 }
 
-function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined){
+function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array){
   const sash=sashFlag(b)
-  const {faces,levels,storey,typ}=layout(b,cx,cz,atlas,rows)
+  const {faces,levels,storey,typ}=layout(b,cx,cz,atlas,rows,h)
   const a=b.renderTri??b.tri,base=b.base
   const facade=swatch(b),cap=metal(b)
   const random=b.seed%251
@@ -613,7 +622,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     const atlas=[0,0,0,0]
     let i=0
     const fronts=record(kit.fronts)?kit.fronts:undefined
-    for(const b of blocks)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(fronts?.[b.id]??b.sompa?.fronts))
+    for(const b of blocks)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(fronts?.[b.id]??b.sompa?.fronts),tile.h)
     const g=new T.BufferGeometry()
     for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]] as const)
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))

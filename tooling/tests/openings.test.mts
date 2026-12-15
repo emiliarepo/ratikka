@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {wallCoverage,type Triangle} from '../web/solid/openings.js'
+import {crest,wallCoverage,type Triangle} from '../web/solid/openings.js'
 import {buildingKit,makeHorizon} from '../web/view/buildings.js'
 import {openingData} from '../web/solid/openings.js'
 import {Color,Group,Mesh} from 'three'
-import {renderTriangles} from '../web/core/spatial.js'
+import {readFileSync,readdirSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {hydrate,renderTriangles} from '../web/core/spatial.js'
 
 function rect(x:number,y:number,u:number,v:number):Triangle[]{
   return [[[x,y],[u,y],[u,v]],[[x,y],[u,v],[x,v]]]
@@ -165,4 +167,92 @@ test('fitted shop and entrance masks keep their ordinals on a split wall',()=>{
   assert.equal(kit.build(tile,new Set([block.id])),null)
   mesh.geometry.dispose()
   kit.plaster.dispose()
+})
+
+test('a diagonal crest between jambs counts, missing terrain never clamps or wraps',()=>{
+  const h=new Int16Array(193**2)
+  h[1]=h[193]=120
+  assert.equal(crest(h,0,0,1,1),1.2)
+  assert.equal(crest(h,1,1,0,0),1.2)
+  assert.equal(crest(h,192,192,191,192),0)
+  assert.ok(Number.isNaN(crest(h,-.01,0,1,1)))
+  assert.ok(Number.isNaN(crest(h,192,0,192.01,1)))
+  assert.ok(Number.isNaN(crest(h.subarray(1),0,0,1,1)))
+})
+
+test('only exposed generated sills change, with stable entry, fitted frames and split ownership',()=>{
+  const kit=buildingKit({})
+  const tri=new Int16Array(shell(rect(0,0,11,12)))
+  const h=new Int16Array(193**2).fill(110)
+  function atlas(grid?:Int16Array,extra:Record<string,unknown>={},depth=0){
+    const buildings=[{...block,tri:depth?new Int16Array(shell(rect(0,0,11,12),depth)):tri,...extra}]
+    const mesh=kit.build({x:-384,z:-192,buildings,h:grid},new Set())
+    assert.ok(mesh)
+    const data=openingData(mesh.geometry)
+    assert.ok(data)
+    mesh.geometry.dispose()
+    return data
+  }
+  const old=atlas(),next=atlas(h)
+  assert.ok(next[5]>old[5])
+  assert.equal(next[5],Math.ceil((1.15/4+.03)*255))
+  assert.equal(next[29],old[29]) // centre entrance
+  for(let i=0;i<old.length;i++)if(i%12!==5)assert.equal(next[i],old[i])
+  assert.deepEqual(atlas(h),next)
+  assert.deepEqual(atlas(h,{},9600),atlas(undefined,{},9600))
+  assert.deepEqual(atlas(h,{landmark:'custom'}),old)
+  const fitted={ratu:285,year:1900}
+  assert.deepEqual(atlas(h,fitted),atlas(undefined,fitted))
+  assert.deepEqual(atlas(new Int16Array(193**2).fill(325)),old)
+  const drop=h.slice()
+  drop.fill(0,97*193,98*193)
+  assert.deepEqual(atlas(drop),next) // exterior crest still corroborates the sill
+  drop.fill(-100,97*193,98*193)
+  assert.deepEqual(atlas(drop),old)
+  kit.fronts={stepped:[{wall:[-288,-96,-277,-96],shops:[],doors:[{x:1}]}]}
+  assert.deepEqual(atlas(h),old)
+  kit.plaster.dispose()
+})
+
+const pack=process.env.UPHILL_CITY
+if(pack)test('compare stock opening atlases across the packed city',()=>{
+  const kit=buildingKit({})
+  kit.fronts=JSON.parse(readFileSync(pack+'/fronts.json','utf8'))
+  let tiles=0,buildings=0,openings=0,affected=0,raised=0,upper=0,shops=0
+  for(const key of readdirSync(pack+'/tiles').filter(k=>k.endsWith('.rc'))){
+    const tile=hydrate(JSON.parse(gunzipSync(readFileSync(pack+'/tiles/'+key)).toString()))
+    tiles++
+    for(const b of tile.buildings){
+      const make=(h?:Int16Array)=>kit.build({x:tile.x,z:tile.z,buildings:[b],h},new Set())
+      const original=make(),current=make(tile.h)
+      if(!original||!current)continue
+      buildings++
+      const a=openingData(original.geometry),c=openingData(current.geometry)
+      assert.ok(a&&c)
+      const {houseInfo:q,fieldInfo:f}=original.geometry.attributes
+      let count=0
+      for(let i=4;i<a.length;i+=4){
+        if(!a[i])continue
+        openings++
+        if(a[i+1]===c[i+1])continue
+        assert.ok(c[i+1]>a[i+1]&&c[i+1]<c[i+2])
+        count++
+        for(let j=0;j<q.count;j+=3){
+          const start=Math.floor(Math.abs(q.getW(j))/4)*4
+          if(!start||i<start||i>=start+4*f.getZ(j)*f.getW(j))continue
+          const row=((i-start)/4)%f.getZ(j)
+          if(row)upper++
+          else if(a[i+1]===26||a[i+1]===41)shops++
+          if(process.env.UPHILL_DETAIL)console.log(key,b.id,row,i/4,a[i+1],c[i+1])
+          break
+        }
+      }
+      if(count)affected++
+      raised+=count
+      original.geometry.dispose()
+      current.geometry.dispose()
+    }
+  }
+  kit.plaster.dispose()
+  console.log({tiles,buildings,openings,affected,raised,upper,shops})
 })
