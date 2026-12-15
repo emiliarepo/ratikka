@@ -8,6 +8,7 @@
 - Visit the same stop twice and you may catch a different performance. Explore 25 more street scenes across Helsinki and Espoo.
 - Turn and stop more smoothly on foot. The city map now shows where you can walk, including the edges of the new districts.
 - Line 11 and 13 trams take turns at Maistraatintori. Look for the new destination before staying aboard.
+- Cars check for room beyond the tracks before entering a crossing. A tram waiting behind a vehicle no longer creeps through it after 30 seconds.
 - Look for clearer reflections, softer tree transitions and more windows above the hillside. The game also releases distant rail and bridge models as you travel.
 
 ## 1.3.1 · 2026-12-15

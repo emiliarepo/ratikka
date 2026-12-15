@@ -10,7 +10,7 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 **In parallel.** Address the [terminus queues](issues.md#map-and-movement), pedestrian controls, memory pressure on Safari and [graphics in motion](#graphics-and-trees). Verify the shared network at 15 and 60 Hz. Keep release checks for each Beta line independent. Preserve a clear entry point to the game on GitHub, with the postcard, Play link, suggested rides, current coverage, About text and project topics.
 
-**Metro in development.** Work started after the first corrected line 15 build passed the route and boarding checks. Connect one M300 to the first three stations and verify the actual ride and surface transfers before adding more. Continue tram improvements in parallel. Commuter trains remain outside scope.
+**Metro in development.** A local M300 runs from Kamppi to Helsingin yliopisto. Test the five-station extension from Ruoholahti to Hakaniemi, all ten street transfers, both driving directions and how the platform signs handle real through destinations. Continue tram improvements in parallel. Commuter trains remain outside scope.
 
 ### Automated city checks
 
@@ -110,7 +110,7 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 
 1. The [central network](central.md) is live with 13 numbered lines and both weekend variants. Keep weekday and weekend choices under test. H and N services stay off the playable list.
 2. Ship the TypeScript and scenery work above in reviewable increments. Preserve the existing checks at elevated roads and the curved Käpylä platform.
-3. Exercise the new single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Keep the 30-second road fallback while replacing the traffic algorithm. Count each activation separately.
+3. Exercise the single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Track each 30-second road stall on the [new controller](traffic-controller.md). Keep the tram behind the obstruction throughout a stall.
 4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, the 39 central encounters and the hidden costume mode. Keep the [trailer](#launch-trailer) reproducible from the game.
 5. Check the [three Kamppi scenes](events.md#kamppi-at-simonkatu) and the [winter walk](events.md#original-winter-installations) in the released game. Add new neighbourhoods in batches. Preserve the rare [SpåraKOFF](sparakoff.md) vehicle on ordinary forward duties. Keep [later projects](#later-projects) visible alongside the release queue.
 6. Measure [graphics improvements](#graphics-and-trees) alongside each city repair. Check browser and phone performance before publishing.
