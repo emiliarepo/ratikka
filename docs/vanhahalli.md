@@ -70,16 +70,14 @@ Missing street data gives a stand-alone building and enclosure. Ship matching RC
 
 ## Checks and captures
 
-The fixture requires the eleven city cells, the southern compiler modules and their 23.json overrides, the southern source cache, existing rail inputs and the project's QA browser environment. It copies four 192 m cells under `.local/captures/vanhahalli/`, intercepts those requests and stages real CityView, track, sky, decorations, X54 cab and passenger cameras. A local 35 mm rail recess tapers out between 3 and 8 m from the matched rails. No full city rebake occurs.
+[The generator](../qa/harbour_fixtures.py) extracts the stair deck, street fixtures and both line 2 routes from `web/city/paths.rc` into ignored `.local/captures/vanhahalli/site.json`. The client tests read the four packed city tiles directly. Regenerate after each city build. The same command uses the [southern OSM cache](etela.md) for [Olympia](olympia.md).
 
 ```sh
 npm run build
 npm run typecheck
 .venv/bin/python -B -m pytest -q tests/test_vanhahalli.py
-.venv/bin/python -B tests/vanhahalli_fixture.py build
-node --test tests/vanhahalli.test.mjs
-.venv/bin/python -B tests/vanhahalli_fixture.py high
-.venv/bin/python -B tests/vanhahalli_fixture.py phone
+.venv/bin/python -B qa/harbour_fixtures.py
+node --test tests/vanhahalli.test.mjs tests/olympia.test.mjs
 ```
 
 Three compiler and seven client tests passed, including finite indexed triangles, resource disposal, malformed inputs, collision, a complete walking loop at 2.5 m/s, both tram paths at 6 m/s sampled at 15 and 60 Hz with ±1.6 m lateral probes over 120 m, and 436 two-way stair traversals with a blocked water exit. Four client tests skip without the local fixture. The minimum cycleway centreline clearance to an added base is 1.16 m on w825116607. The minimum footway clearance is 1.60 m on w1267665922. The other checked footways are w28634238, w1267665920, w1267665921 and w1267665923.

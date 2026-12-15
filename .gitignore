@@ -568,6 +568,8 @@ __pycache__/
 /tests/flow-sweep.test.mjs
 /web/core/elevations.js
 /qa/packed_elevations.mjs
+/cinema/espoo/live.js
+/cinema/espoo/sound.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py
