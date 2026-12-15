@@ -378,3 +378,8 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - The [walks](metro-passage.md) connect 21 doors to ten stations through 23 fitted approaches. Both walking rates passed through the front door and back. The initial preview exposed a black panel at the Rautatientori landing. The updated view clips the station at the doorway. All 23 approaches were inspected at ten distances. Shared halls remain approximate.
 - A separate traffic trial reached all 216 calls but failed two of eight road checks. Its controller stays out of the web edition. Line 9 remains in Beta.
 - #262 combined the two earlier trailers. The shorter replacement requires the current station walk, platform geometry and cab. Keep the two original films and all new media local. Publish only the game on the existing Site.
+
+### RATIKKA 1.8.0 release candidate, 15 December
+
+- #263 merged the entrance walks, the landing correction, the picker pills and the stable map labels. The last walk replay of the assembled game passed all 21 doors at both rates, including the new obstruction test. All 98 focused checks passed without skips.
+- The release history panel passed in six desktop and phone layouts. The Sites package contains the game only. Keep the 117-second trailer and both earlier exports on local storage.

@@ -1,5 +1,13 @@
 # RATIKKA changelog
 
+## 1.8.0 · 2026-12-15
+
+- Pick M1 or M2 alongside the trams on the map. The Metro Beta now runs between Koivusaari and Kulosaari, with ten stations including Lauttasaari.
+- Walk through any of the 21 street entrances and keep right to ride the escalator. Follow the signs back to the street or press E to skip the walk.
+- Look for the new coastline and bridge markings. Line numbers stay in place as you zoom, and the map shows just the stretch you can ride.
+- Read speed and limits on the M300 desk with fewer controls covering the view. Platform signs fit their stripes, and station beams and columns flicker less.
+- Listen for new Finnish and Swedish stop announcements and voices around the city.
+
 ## 1.7.0 · 2026-12-15
 
 - Cross the water to Kulosaari / Brändö on the orange M300. Watch the light change as the train goes under the road and pulls up beside the covered island platform.
