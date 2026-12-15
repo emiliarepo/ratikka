@@ -2,8 +2,8 @@
 
 ## Map and movement
 
-- **Länsi-Pasila.** At 18:16 on a weekday, line 11 toward Maistraatintori can wait 165 m short behind line 13, even with road traffic off. Compare arrival, usable doors, departure and the queue on both approaches against the shared berth schedule.
-- **Traffic and handoffs.** A parked cab must allow traffic past open doors when there is physical room. Repeat Saturday 5T at 07:30, line 8 at H0327 on both calendars, and Saturday 9 toward Länsiterminaali 2 at 11:17. Check the first boardable instant and maximum time held as well as arrival.
+- **Länsi-Pasila.** Before the new timetable, line 11 waited 165 m short of Maistraatintori behind 13 at 18:16 even with road traffic off. The revised 17:46 weekday vehicle opens its doors there just after 18:14 and continues as 13 at 18:18. This is a simulated pairing. Repeat with live traffic after changes to the street network.
+- **Traffic and handoffs.** The new controller in [#226](https://github.com/emiliarepo/ratikka/pull/226) passed all 841 initial weekly vehicle placements and two 32-direction departure checks. Longer rides with actual on-foot boarding exposed blocked queues on 5 and 5T after Tove Janssonin puisto and on 5 after H0291. Keep the labels. Recheck the depot booking on Saturday at 07:30, both Arabianranta timetables, Saturday 9 at 11:17, clearances alongside a parked cab and the surrounding streets.
 - **Surface ownership.** Check the line 13 bend at Vallilanlaakso and the eastern rail bed on Korkeasaari after recompilation. Keep intentional tunnels and survey kerbs. Ground items on slopes must touch the actual terrain triangles. Continue reviewing uphill windows and entrances separately.
 
 - [Central network](central.md) covers 1–13 and weekend 1T and 5T. Eight of the numbered lines and both weekend variants are in Beta. The atlas can include H and N services for reference. Review tight bends on 9 through Pasila, berth handoffs in the West Harbour and the wider centre-door step around the Käpylä curve.

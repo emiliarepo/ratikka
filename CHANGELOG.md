@@ -1,5 +1,15 @@
 # RATIKKA changelog
 
+## 1.4.0 · 2026-12-15
+
+- Take line 15 from Itäkeskus to Keilaniemi. Ride through the rock at Patterimäki, change ends at the coast or get off and explore the Aalto campus.
+- Drive the shorter green and yellow Artic X34 on city streets. Look for the longer X54 on lines 4 and 5 as well as 12 and 15.
+- Hear the next stop in Finnish and Swedish. Nearby performers speak Finnish, English or Swedish with English captions. The voices are AI-generated. Change speech and captions in Sound settings.
+- Visit the same stop twice and you may catch a different performance. Explore 25 more street scenes across Helsinki and Espoo.
+- Turn and stop more smoothly on foot. The city map now shows where you can walk, including the edges of the new districts.
+- Line 11 and 13 trams take turns at Maistraatintori. Look for the new destination before staying aboard.
+- Look for clearer reflections, softer tree transitions and more windows above the hillside. The game also releases distant rail and bridge models as you travel.
+
 ## 1.3.1 · 2026-12-15
 
 - The game uses less memory when you start a journey. Closing the map also frees up space for the city.
