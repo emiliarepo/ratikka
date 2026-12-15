@@ -221,7 +221,7 @@ export class Session{
   rate:number
   clock:number
   separation:Separation
-  roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean})[],focus?:{x:number,z:number}):void}
+  roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number}):void}
   elapsed:number
   fixed:FixedClock
   key:string
@@ -407,10 +407,10 @@ export class Session{
   }
   private advanceRoads(dt:number){
     if(!this.roads)return
-    const trams:(Car & {flip?:boolean})[]=this.traffic.filter(t=>t.uid!==this.controlled&&t.uid!==this.displaced)
+    const trams:(Car & {flip?:boolean;doors?:number})[]=this.traffic.filter(t=>t.uid!==this.controlled&&t.uid!==this.displaced)
     if(!this.walking){
       const {s,speed,flip}=this.train
-      trams.push({key:this.key,s,speed,flip})
+      trams.push({key:this.key,uid:this.controlled??'own',s,speed,flip,doors:this.train.doors})
     }
     this.roads.advance(dt,trams,this.pose)
   }
@@ -564,9 +564,11 @@ export class Session{
     const first=this.table.nextAt(p.stop.code,when,1,this.key)[0]
     if(!first)return false
     const trip=this.table.ride(first.key,first.index,when)
-    // Jump to a held departure, preserving the player's place on the island.
-    this.clock=Math.max(this.clock,trip.time)
+    const time=Math.max(this.clock,trip.time)
+    if(time>this.clock)this.roads?.begin?.()
+    this.clock=time
     this.refresh()
+    this.advanceRoads(0)
     return true
   }
   board(entry=this.boardable()){
