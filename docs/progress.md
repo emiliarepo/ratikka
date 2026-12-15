@@ -344,3 +344,9 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - #251 reached main. The [foundation replay](approach-foundations.md) added 179 panels on 111 buildings in 89 cells. The nearest parking area or retaining wall remained 97 cm away. Testing the whole interior of a closed parking way left the packed replay unchanged. A full rebuild is separate from the public 1.6.0 package.
 - The [crossing audit](crossing-paths.md) checked 17,432 connected approaches. Municipal cover supported a non-paved surface at 240 of 241 gap midpoints. The 227 leads are for investigation. The importer leaves the surveyed cover in place.
 - #252 reached main. The release rehearsal caught clipped controls on all five Sörnäinen links on a 390 px screen. Grouping the exits separately from the train action kept the full 17-link replay within bounds at 320 × 568.
+- #253 reached main and the [public edition](https://ratikka.emiliarepo.dev/) as 1.6.0. All 17 street links passed on desktop, short and tall phones, landscape and the packaged WebKit phone test. All 38 file comparisons across the two public addresses matched the release package.
+
+### Into daylight • 15 December 2026
+
+- [Into daylight](../cinema/metro/README.md) follows the M300 from Rautatientori to Kalasatama, including an 11-second cab view out of the tunnel. Both private exports have 2,880 frames at 30 fps. The audio mixes Holvikäytävä, the game's train sounds and the AI-generated Kalasatama / Fiskehamnen announcement.
+- Both files passed a full decode, frame and audio checks. The measured level was −16 LUFS and the peak was −1.7 dBFS. The station call matched the installed recording with a correlation of 0.973. A native-speaker review and playback on a physical phone remain open. The repository contains the capture and editing tools only.
