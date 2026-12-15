@@ -52,6 +52,8 @@ on the return duty. A separate run tests each selected connection.
 ```sh
 node qa/service_acceptance.mjs web/city 5 --transfer
 node qa/service_acceptance.mjs web/city 5
+node qa/road-ride.mjs web/city 5T-0 15 --first-leg --time=07:30
+node qa/road-ride.mjs web/city 5T-0 60 --first-leg --time=07:30
 node qa/flow_sweep.mjs --case=5T-0,5,07:30,0,1,board --hz=15
 node qa/flow_sweep.mjs --case=5T-0,5,07:30,0,1,board --hz=60
 PYTHONPATH=qa .venv/bin/python tests/service_acceptance.py --central
