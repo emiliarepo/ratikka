@@ -10,7 +10,7 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 **In parallel.** Address the [terminus queues](issues.md#map-and-movement), pedestrian controls, memory pressure on Safari and [graphics in motion](#graphics-and-trees). Verify the shared network at 15 and 60 Hz. Keep release checks for each Beta line independent. Preserve a clear entry point to the game on GitHub, with the postcard, Play link, suggested rides, current coverage, About text and project topics.
 
-**Eastern metro.** The next section crosses the water to Kulosaari. Check the eastern portal, the island station, both rail approaches and the return journey from each deck at Kalasatama. Verify the clearance of the buildings and tunnel at Herttoniemi before extending further. Continue tram improvements in parallel. Commuter trains remain outside scope.
+**Metro in testing.** The [eight-stop route](metro-kulosaari.md) crosses the water to Kulosaari. An extension to [Herttoniemi](metro-herttoniemi.md) needs evidence for the rail profile and the openings below three buildings. Check the westward alignment and the street approaches to Lauttasaari in parallel. Commuter trains remain outside scope.
 
 ### Automated city checks
 

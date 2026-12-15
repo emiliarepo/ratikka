@@ -79,8 +79,16 @@ def run(browser, url, width, height, touch, standalone):
         page.select_option('#find-kind','metro')
         assert page.locator('.find-row').count() == len(points)
         for i, point in enumerate(points):
+            page.select_option('#find-kind','metro')
             page.fill('#find-place', point['sv']+' '+point['label'])
-            click('.find-row')
+            # Both street doors at Kalasatama are labelled A. Identify the
+            # correct row by the street caption a walker would see.
+            matches = [p for p in points if (p['sv'],p['label'])==(point['sv'],point['label'])]
+            assert page.locator('.find-row').count()==len(matches), (point,page.locator('.find-row').all_inner_texts())
+            row = page.locator('.find-row').filter(has_text=point['street'])
+            assert point['street'] and row.count()==1, (point, page.locator('.find-row').all_inner_texts())
+            assert row.get_attribute('data-id')==point['entrance']
+            (row.tap if touch else row.click)()
             page.wait_for_selector('#find-detail button:enabled')
             assert page.evaluate('ratikka.pages.finder.selected.entrance') == point['entrance']
             shot(f'finder-{i}')

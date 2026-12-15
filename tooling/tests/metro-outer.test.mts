@@ -9,6 +9,7 @@ import {Raycaster,Vector3,Mesh} from 'three'
 import {createStations} from '../web/metro/stations/index.js'
 import {platformFor,stationFrame} from '../web/metro/stations/frame.js'
 import {createKalasatama} from '../web/metro/kalasatama/index.js'
+import {createKulosaari} from '../web/metro/kulosaari/index.js'
 import {alignment} from '../web/metro/bore/alignment.js'
 import {createM300,M300_DOORS,M300_DOOR_WIDTH} from '../web/metro/m300/index.js'
 
@@ -48,6 +49,9 @@ test('both M300 door edges and centre open onto clear platform with reachable la
   for(const quality of ['light','high'] as const){
     const halls=createStations(stations,quality)
     const decks=stations.some(s=>s.platforms)?createKalasatama(quality):undefined
+    const east=stations.find(s=>s.id==='1000108')
+    const island=east?createKulosaari(east,quality):undefined
+    island?.group.updateMatrixWorld()
     decks?.group.updateMatrixWorld()
     halls.group.updateMatrixWorld()
     let meshes=0,released=0
@@ -65,9 +69,10 @@ test('both M300 door edges and centre open onto clear platform with reachable la
       }}
       for(const stop of direction.stops){
         const station=platformFor(stations.find(s=>s.id===stop.station)!,direction.id)
-        const room=station.platforms?decks!.group:halls.group.getObjectByName(station.fi)!
+        const exterior=station.platforms?decks:station.id===east?.id?island:undefined
+        const room=exterior?.group??halls.group.getObjectByName(station.fi)!
         const frame=stationFrame(station)
-        const obstacles=(station.platforms?decks!:halls).obstacles.filter(o=>o.stationId===station.id)
+        const obstacles=(exterior??halls).obstacles.filter(o=>o.stationId===station.id)
         function walkable(x:number,z:number){
           for(const o of obstacles)assert.ok(Math.hypot(x-o.x,z-o.z)>o.radius+.4,station.fi)
         }
@@ -101,6 +106,7 @@ test('both M300 door edges and centre open onto clear platform with reachable la
       }
     }
     decks?.dispose()
+    island?.dispose()
     halls.dispose()
     assert.equal(released,meshes)
     assert.equal(halls.group.children.length,0)

@@ -47,7 +47,8 @@ def test_setup_uses_local_interpreter_and_forwards_options(monkeypatch, tmp_path
 
 @pytest.mark.parametrize('section,folder,flags', [
     ('central', 'metro', ()), ('extended', 'metro-five', ('--extended',)),
-    ('east', 'metro-east', ('--east',)), ('daylight', 'metro-daylight', ('--daylight',))
+    ('east', 'metro-east', ('--east',)), ('daylight', 'metro-daylight', ('--daylight',)),
+    ('kulosaari', 'metro-kulosaari', ('--kulosaari',))
 ])
 def test_metro_extra_uses_the_installed_service_week(monkeypatch, tmp_path, section, folder, flags):
     city = tmp_path / 'city'

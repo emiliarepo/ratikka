@@ -1,6 +1,6 @@
 # Kalasatama to Kulosaari
 
-This optional eight-stop compiler pack continues across the existing water span. The host still needs the east portal, terrain cut, tracks, supports and station described below. Keep the [seven-stop version](metro-daylight.md) active until those changes pass the client checks.
+This optional eight-stop pack continues across the existing water span. The [track and cutting](kulosaari-rail.md) meet the [covered island](kulosaari-station.md) at the same coordinates used by the M300 and its passengers. The real railway continues east. The playable section ends here.
 
 ## Reproduce the pack
 

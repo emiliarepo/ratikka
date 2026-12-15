@@ -70,14 +70,21 @@ function direction(v:unknown,id:number,stations:Station[],epoch:number):MetroDir
   })
   valid(points[0][0]===0,'track start')
   const end=previous
-  const intervals:Pick<Direction,'bore'|'surface'>={}
-  if(v.bore!==undefined||v.surface!==undefined){
-    const {bore,surface}=v
+  const intervals:Pick<Direction,'bore'|'surface'|'underpass'|'bridge'>={}
+  const {bore,surface,underpass,bridge}=v
+  if(bore!==undefined||surface!==undefined||underpass!==undefined||bridge!==undefined){
     valid(pair(bore)&&pair(surface)&&(id===0
-      ?bore[0]===0&&bore[1]===surface[0]&&surface[1]===end
-      :surface[0]===0&&surface[1]===bore[0]&&bore[1]===end),'portal intervals')
+      ?bore[0]===0&&bore[1]===surface[0]
+      :surface[1]===bore[0]&&bore[1]===end),'portal intervals')
     intervals.bore=bore
     intervals.surface=surface
+    if(underpass!==undefined||bridge!==undefined){
+      valid(pair(underpass)&&pair(bridge)&&(id===0
+        ?surface[1]===underpass[0]&&underpass[1]<bridge[0]&&bridge[1]<end
+        :bridge[0]>0&&bridge[1]<underpass[0]&&underpass[1]===surface[0]),'eastern intervals')
+      intervals.underpass=underpass
+      intervals.bridge=bridge
+    }else valid(id===0?surface[1]===end:surface[0]===0,'portal intervals')
   }
   previous=0
   const stops=v.stops.map((s,i):MetroStop=>{
@@ -85,8 +92,13 @@ function direction(v:unknown,id:number,stations:Station[],epoch:number):MetroDir
     const side=station.platforms?'right':'left'
     valid(record(s)&&s.station===station.id&&text(s.code)&&text(s.stopId)&&s.side===side&&
       finite(s.s)&&s.s>previous+M300_LENGTH&&s.s<end-M300_LENGTH,'platform order')
-    const outside=intervals.surface&&s.s>=intervals.surface[0]&&s.s<=intervals.surface[1]
-    valid(!!outside===!!station.platforms,'platform location')
+    const viaduct=intervals.surface&&s.s>=intervals.surface[0]&&s.s<=intervals.surface[1]
+    valid(!!viaduct===!!station.platforms,'platform location')
+    if(intervals.underpass&&intervals.bridge){
+      const island=id===0?s.s>intervals.underpass[1]&&s.s<intervals.bridge[0]
+        :s.s>intervals.bridge[1]&&s.s<intervals.underpass[0]
+      valid(island===(station.id==='1000108'),'island location')
+    }
     previous=s.s
     return {station:station.id,code:s.code,stopId:s.stopId,side,s:s.s}
   })
@@ -126,5 +138,8 @@ export function readMetro(v:unknown):MetroData{
     train.doors.every((d,i)=>d===M300_DOORS[i]),'train geometry')
   const epoch=timestamp(v.week),stations=v.stations.map(station)
   valid(Number.isFinite(epoch)&&new Set(stations.map(s=>s.id)).size===stations.length,'station inventory')
-  return {week:v.week,stations,directions:v.directions.map((d,i)=>direction(d,i,stations,epoch))}
+  const directions=v.directions.map((d,i)=>direction(d,i,stations,epoch))
+  const island=stations.some(s=>s.id==='1000108')
+  valid(directions.every(d=>!!d.underpass===island),'island tracks')
+  return {week:v.week,stations,directions}
 }

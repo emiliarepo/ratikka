@@ -11,7 +11,7 @@ from browser import ROOT, OUT, chromium, serve
 from fleet_menu import ready
 
 
-def sample(client, host, quality, output, script, portals=False):
+def sample(client, host, quality, output, script, portals=False, eastern=False):
     page = client.new_page(viewport=dict(width=960, height=540))
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -32,10 +32,10 @@ def sample(client, host, quality, output, script, portals=False):
     page.locator('[data-do=metro-go]').click()
     page.wait_for_function("ratikka.playing&&ratikka.metro?.journey.mode==='ride'")
     fixture=page.evaluate_handle("async ()=>(await import('/metro-views.mjs')).setup()")
-    if portals:
+    if portals or eastern:
         for direction in (0,1):
             for view,hour in [('cab',12),('saloon',21)]:
-                portal(fixture,direction,view,hour,quality,output)
+                portal(fixture,direction,view,hour,quality,output,eastern)
         page.close()
         assert not errors,errors
         return
@@ -75,13 +75,13 @@ def sample(client, host, quality, output, script, portals=False):
     assert maximum < 1, maximum
 
 
-def portal(fixture,direction,view,hour,quality,output):
+def portal(fixture,direction,view,hour,quality,output,east=False):
     name = f'{quality}-{direction}-{view}-{hour}'
     reference = []
     for hz in (15,60):
         frames = []
         index = 0
-        ride = fixture.evaluate_handle('(f,args)=>f.cross(...args)',[direction,hz,view,hour])
+        ride = fixture.evaluate_handle('(f,args)=>f.cross(...args)',[direction,hz,view,hour,east])
         while True:
             row = ride.evaluate('next=>next()')
             distance = row['distance']
@@ -121,9 +121,10 @@ def portal(fixture,direction,view,hour,quality,output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--portals',action='store_true',help='Ride through the daylight transition in motion')
+    parser.add_argument('--underpass',action='store_true',help='Ride through the eastern road underpass in motion')
     args = parser.parse_args()
     folder = ROOT/'.local/metro-views'
-    output = OUT/('metro-portals' if args.portals else 'metro-views')
+    output = OUT/('metro-underpass' if args.underpass else 'metro-portals' if args.portals else 'metro-views')
     output.mkdir(parents=True, exist_ok=True)
     subprocess.run(['node_modules/.bin/tsc','--ignoreConfig','--strict','--target','es2023',
                     '--module','nodenext','--rootDir','.','--outDir',str(folder),
@@ -131,7 +132,7 @@ def main():
     script = folder/'browser-tooling/metro-views.mjs'
     with serve(ROOT/'web') as host, chromium() as client:
         for quality in [2,0]:
-            sample(client,host,quality,output,script,args.portals)
+            sample(client,host,quality,output,script,args.portals,args.underpass)
 
 
 if __name__ == '__main__':

@@ -5,6 +5,8 @@ export interface Direction {
   id:0|1
   bore?:readonly [number,number]
   surface?:readonly [number,number]
+  underpass?:readonly [number,number]
+  bridge?:readonly [number,number]
   points:[number,number,number,number][]
   stops:{station:string;s:number}[]
 }

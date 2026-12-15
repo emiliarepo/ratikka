@@ -65,6 +65,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const quality=settings.quality>0?'high':'light'
   const stations=createStations(data.stations,quality)
   if(stage.city.kalasatama)stations.obstacles.push(...stage.city.kalasatama.obstacles)
+  if(stage.city.kulosaari)stations.obstacles.push(...stage.city.kulosaari.obstacles)
   const tunnels=createBores(data.directions,data.stations,quality)
   const crowd=createCrowd(data.stations,stations.obstacles,quality,seed)
   const journey=new MetroJourney(service,stations.obstacles)
@@ -205,8 +206,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     // Warm the same city tiles used by trams while the train is still
     // in the bore. Use the actual eye when it passes the portal.
-    const surface=data.directions[j.direction].surface
+    const {surface,underpass}=data.directions[j.direction]
     let daylight=-Infinity
+    let cover=0
     if(surface){
       const portal=surface[j.direction]
       const sign=j.direction===0?1:-1
@@ -215,13 +217,21 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         const p=j.route.pose(portal)
         daylight=sign*((eye.x-p.x)*p.tx+(eye.z-p.z)*p.tz)
       }else daylight=along
+      if(underpass&&j.train){
+        const middle=(underpass[0]+underpass[1])/2
+        if(Math.abs(j.train.s-middle)<120){
+          const p=j.route.pose(middle)
+          const eyeS=middle+(eye.x-p.x)*p.tx+(eye.z-p.z)*p.tz
+          cover=clamp((Math.min(eyeS-underpass[0],underpass[1]-eyeS)+5)/12,0,1)
+        }
+      }
     }
     const outside=daylight>=-150
     display.info.reset()
     if(daylight>=-350){
       const night=stage.surface(camera,j.clock,paused?0:dt,outside)
       const sun=clamp((daylight+26)/32,0,1)
-      light=light*(1-sun)+sun*(1-night*.72)
+      light=light*(1-sun)+sun*((1-night*.72)*(1-cover)+.16*cover)
     }
     for(const car of near)car.model.saloonLight(
       car===own&&quality==='high'&&view==='saloon'?1-light:0)

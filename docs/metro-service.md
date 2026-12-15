@@ -1,17 +1,29 @@
 # Metro service acceptance audit
 
-Build the [two local packs](metro-extension.md) and check their SHA-256 hashes against the linked inventory. Run from the repository root with Node 20 or later.
+Build the [local sections](metro-kulosaari.md#reproduce-the-pack) and check their SHA-256 hashes against the linked inventory. Run from the repository root with Node 20 or later.
 
 ```sh
 npm ci
-node qa/metro_service.mjs .local/metro-five/metro.rc .local/metro/metro.rc
+node qa/metro_service.mjs .local/{metro-kulosaari,metro-daylight,metro-east,metro-five,metro}/metro.rc
 ```
 
 After a source change, run `npm run build` before repeating the Node command. The [audit](../tooling/qa/metro_service.mts) accepts one or more pack paths. Missing files and failed checks return a nonzero exit status. Each completed pack prints one JSON record. `rides` and `drives` count successful cases. Each failed driving scenario reports a count and the first trip, starting stop, rate and error.
 
 ## Coverage
 
-- For each of 3,838 dated trips, compare the three central departures against the feed. Use the fitted calls at the two outer stations. Check the current and following departure at every stop in the previous, current and next week. Wait through each gap between active runs, including the last service of the week.
+The eight-station replay covers 3,838 dated runs, 308 passenger journeys
+and 340 manual driving cases. In the delayed runs the smallest sampled
+centre distance was 91.40 m. The carriages together measure 88.22 m.
+
+The train planner works outwards from Rautatientori in either direction.
+Using the midpoint of the installed route moved some central calls when
+Kulosaari opened. All three central departure times now match the source
+on all five route lengths. The 470 eastbound trains that need an extra
+28 seconds to reach Kalasatama recover eight of those seconds by Kulosaari.
+No westbound departure from Kulosaari moves. These are fitted simulation
+times. The input file retains the published minute values.
+
+- For each of 3,838 dated trips, compare the three central departures against the feed. Use fitted calls on the outer legs. Check the current and following departure at every stop in the previous, current and next week. Wait through each gap between active runs, including the last service of the week.
 - Start on foot at every boardable call, wait, board, alight and reboard the same train. Build the high-detail halls with the game station builder. Only the canvas paint operations use stand-ins. Cross each intermediate island on foot at 15 and 60 Hz, wait on the other side and board the return service.
 - Sample the first trip of each distinct running-time pattern, the trip before the shortest headway and the final trip in each direction. Ride from each possible origin to the end and make the return connection. Drive each sampled leg at full power and step off after the doors open. At intermediate stops, reboard and check departure under automatic control.
 - Run passenger and driving cases at 15 and 60 Hz with both normal and 4× time steps. Take over a passenger train, hold for five minutes at the origin, brake to rest, restart and serve each remaining stop. Separate cases use the emergency brake and hold for two minutes in a tunnel, hold four minutes at an intermediate platform, or give up the controls after five minutes alongside another active train.

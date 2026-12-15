@@ -26,6 +26,7 @@ tram session for the street simulation.
 | Sörnäinen | E | 902, 19.42, −1970 | 1.14 |
 | Kalasatama | A north | 1727, 3.66, −1963 | 0.32 |
 | Kalasatama | A south | 1725, 3.72, −1957 | 3.14 |
+| Kulosaari | A | 3375, 10.52, −2098 | 3.10 |
 
 The packed nodes identify the entrances. Runtime walls block the exact
 Kamppi A and Rautatientori I coordinates. The offsets place the player on

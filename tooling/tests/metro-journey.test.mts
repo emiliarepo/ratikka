@@ -86,7 +86,7 @@ test('all station landing points and door positions meet the walkable platform a
   }
 })
 
-test('right-hand platform arrivals return via the correct opposite deck',packed,()=>{
+test('right-hand platforms offer a concourse crossing without advancing the clock',packed,()=>{
   const service=source()
   for(const direction of [0,1] as const)for(const hz of [15,60]){
     const j=new MetroJourney(service,[])
@@ -96,6 +96,16 @@ test('right-hand platform arrivals return via the correct opposite deck',packed,
       const arrival=j.person
       assert.equal(j.nearerTrack(),direction)
       assert.ok(j.exitDistance()<.02)
+      const when=j.clock,entrance=j.nearestExit()!.id
+      assert.ok(j.changePlatform())
+      assert.equal(j.nearerTrack(),1-direction)
+      assert.equal(j.clock,when)
+      assert.equal(j.nearestExit()!.id,entrance)
+      assert.ok(j.exitDistance()<.02)
+      assert.ok(Math.hypot(j.person.x-arrival.x,j.person.z-arrival.z)>5)
+      assert.ok(j.changePlatform())
+      assert.equal(j.clock,when)
+      assert.equal(j.nearerTrack(),direction)
       const island=stationFrame(s)
       const [u]=island.local([arrival.x,arrival.y,arrival.z])
       for(const v of [-1,1]){
@@ -106,10 +116,12 @@ test('right-hand platform arrivals return via the correct opposite deck',packed,
       const i=j.index(),p=j.route.pose(j.route.stops[i].s)
       const right=(j.person.z-p.z)*p.tx-(j.person.x-p.x)*p.tz
       assert.ok(Math.abs(right-2.86)<.1,right+' m')
-      assert.equal(j.direction,1)
-      assert.equal(j.nearerTrack(),1)
-      assert.equal(j.station.platform,s.platforms[1])
+      const onward=index===j.route.stops.length-1?1-direction:direction
+      assert.equal(j.direction,onward)
+      assert.equal(j.nearerTrack(),onward)
+      assert.equal(j.station.platform,s.platforms[onward])
       assert.ok(j.board())
+      assert.equal(j.changePlatform(),false)
       const train=j.train!.run
       j.advance(1/hz,{})
       assert.ok(j.alight()&&j.board())
@@ -132,6 +144,12 @@ test('manual M300 obeys doors and safe stops, including delayed departures and a
     assert.equal(j.train!.s,origin)
     for(let stop=1;stop<j.route.stops.length;stop++){
       assert.ok(j.toggleDoors())
+      const before=j.train!.s,wait=j.seconds(j.train!,stop-1)
+      for(let n=0;n<Math.floor(wait*hz)-1;n++){
+        j.advance(1/hz,{power:1})
+        assert.equal(j.train!.s,before)
+        assert.equal(j.train!.speed,0)
+      }
       let max=0
       for(let n=0;n<120*hz;n++){
         j.advance(1/hz,{power:1})

@@ -140,6 +140,7 @@ class Announcements(unittest.TestCase):
             for station, key, other, fi, sv in (
                 ("1000106", "H0024", "H0025", "Sörnäinen", "Sörnäs"),
                 ("1000107", "H0026", "H0027", "Kalasatama", "Fiskehamnen"),
+                ("1000108", "H0028", "H0029", "Kulosaari", "Brändö"),
             ):
                 if station in stations:
                     calls = [stop["code"] for direction in network["directions"]

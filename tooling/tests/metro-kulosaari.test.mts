@@ -3,7 +3,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {Mesh,Raycaster,Vector3} from 'three'
-import type {MetroData} from '../web/metro/data.js'
+import {readMetro} from '../web/metro/data.js'
 import {createKulosaari} from '../web/metro/kulosaari/index.js'
 import {stationFrame} from '../web/metro/stations/frame.js'
 import {accessPoints} from '../web/metro/entrances/index.js'
@@ -11,9 +11,14 @@ import {createM300,M300_DOORS,M300_DOOR_WIDTH} from '../web/metro/m300/index.js'
 import {metroService} from '../web/metro/service.js'
 
 const path=process.env.METRO_FILE??'.local/metro-kulosaari/metro.rc'
-test('Kulosaari has a clear transfer and level boarding across every M300 threshold',{skip:!existsSync(path)},()=>{
-  const data:MetroData=JSON.parse(gunzipSync(readFileSync(path)).toString())
-  const station=data.stations.find(s=>s.id==='1000108')!
+test('only the island extension creates a Kulosaari transfer and level M300 thresholds',{skip:!existsSync(path)},()=>{
+  const data=readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()))
+  const station=data.stations.find(s=>s.id==='1000108')
+  if(!station){
+    assert.ok(data.directions.every(d=>!d.underpass&&!d.bridge))
+    assert.ok(accessPoints(data.stations).every(p=>p.entrance!=='n733672112'))
+    return
+  }
   const routes=metroService(data).routes
   const [a]=accessPoints([station])
   assert.deepEqual([a.entrance,a.x,a.y,a.z],['n733672112',3375,10.52,-2098])
@@ -32,7 +37,7 @@ test('Kulosaari has a clear transfer and level boarding across every M300 thresh
     }
     let count=0
     for(const route of routes){
-      const stop=route.stops.find(s=>s.station===station.id)!
+      const stop=route.stops.find(s=>s.station==='1000108')!
       assert.equal(stop.side,'left')
       train.update(route,stop.s,1,stop.side)
       for(const i of M300_DOORS.keys()){

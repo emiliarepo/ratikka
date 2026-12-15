@@ -13,6 +13,7 @@ STOPS = [
     ('H0251', 'Hakaniemi / Hagnäs'),
     ('H0024', 'Sörnäinen / Sörnäs'),
     ('H0026', 'Kalasatama / Fiskehamnen'),
+    ('H0028', 'Kulosaari / Brändö'),
 ]
 
 # Keep the real destination clock running behind a silent gain. Probe the last
@@ -80,7 +81,7 @@ def exercise(browser, url, hz):
     ready(page)
     page.wait_for_function('!!ratikka.subway')
     names = page.evaluate("ratikka.subway.data.stations.map(s=>s.fi+' / '+s.sv)")
-    stops = {3: STOPS[1:4], 5: STOPS[:5], 7: STOPS}[len(names)]
+    stops = STOPS[1:4] if len(names) == 3 else STOPS[:len(names)]
     assert names == [line for _, line in stops], names
     inventory = page.request.get(url+'/audio/speech/index.json').json()['stops']
     for clip, line in stops:

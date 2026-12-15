@@ -48,3 +48,10 @@ The local three-station build passed all six entrances on both viewports
 with temporary walk planner integration and standalone registration.
 It also released the hidden map canvases after launch. This run did not
 exercise the additional Ruoholahti or Hakaniemi approaches.
+
+The eight-station comparison used the integrated client. Both viewports
+passed all 18 entrances. Searching for “Fiskehamnen A” returns two doors.
+The test selects each by its visible street caption, then checks the
+street coordinates and the direction the walker faces. The five Sörnäinen
+results name nearby streets around Kurvi. “Brändö A” opens the approach
+at Ukko-Pekan porras.

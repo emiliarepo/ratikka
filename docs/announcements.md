@@ -40,7 +40,7 @@ Use only the files listed in `.local/stops/manifest.json`. Each object in `clips
 
 ## Local check, 15 December 2026
 
-The combined inventory covers 377 platform codes with 183 bilingual clips. Both platforms at each metro station use the same recording.
+The combined inventory covers 379 platform codes with 184 bilingual clips. Both platforms at each metro station use the same recording.
 
 | Platforms | Finnish | Swedish label | Clip |
 | --- | --- | --- | --- |
@@ -51,8 +51,9 @@ The combined inventory covers 377 platform codes with 183 bilingual clips. Both 
 | H0022, H0023 | Hakaniemi | Hagnäs | H0251 |
 | H0024, H0025 | Sörnäinen | Sörnäs | H0024 |
 | H0026, H0027 | Kalasatama | Fiskehamnen | H0026 |
+| H0028, H0029 | Kulosaari | Brändö | H0028 |
 
-The [eastern inventory checks](../score/stops/metro-inventories.md) cover the two new calls. All 198 earlier speech files retained their original bytes.
+The [eastern inventory checks](../score/stops/metro-inventories.md) cover the last three additions. Adding Kulosaari preserved all 200 earlier speech files byte for byte.
 
 The voice says “Helsingfors universitet”. The first Gräsviken take obscured the r. After auditioning four variants, we used “Gräs-viken” in the Swedish prompt to make it clearer. The new Ruoholahti call lasts 2.231 seconds. Two builds from the previous three-station inventory produced identical manifests and MP3 hashes. The Hakaniemi call reuses the tram recording. Both terminal calls were auditioned in isolation. All 180 previous announcements and 17 encounter MP3s matched their original bytes and reviewed hashes.
 

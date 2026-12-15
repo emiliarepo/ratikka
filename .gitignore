@@ -614,6 +614,11 @@ __pycache__/
 /web/metro/kalasatama/index.js
 /tests/hameentie.test.mjs
 /web/landmarks/hameentie/index.js
+/tests/kulosaari-rail.test.mjs
+/tests/metro-kulosaari.test.mjs
+/web/metro/kulosaari/index.js
+/web/metrosilta/east.js
+/web/metrosilta/rail.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py
@@ -635,6 +640,7 @@ __pycache__/
 /web/audio/speech/stops/H0020.mp3
 /web/audio/speech/stops/H0024.mp3
 /web/audio/speech/stops/H0026.mp3
+/web/audio/speech/stops/H0028.mp3
 /web/audio/speech/stops/H0101.mp3
 /web/audio/speech/stops/H0103.mp3
 /web/audio/speech/stops/H0105.mp3

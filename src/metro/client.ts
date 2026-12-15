@@ -283,6 +283,8 @@ export class MetroClient {
       else w.choose(w.view)
     }else if(name==='wait'){
       if(j.wait())this.role()
+    }else if(name==='reverse'){
+      if(j.changePlatform())this.role()
     }else if(name==='transfer'||name==='board'){
       if(j.walking&&j.canBoard()){j.board();this.role()}
       else if(j.walking&&j.exitDistance()<=3)this.exit(j.nearestExit()?.id)
@@ -313,7 +315,7 @@ export class MetroClient {
   }
   private help(){
     const transfer=this.service.stations.some(s=>s.platforms)
-      ?' At Kalasatama, press T or choose Change platforms to reach the return train.':''
+      ?' At Kalasatama, choose Other platform or press R to cross by the concourse. Then press T to wait for a train.':''
     this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. At an open door or exit, press E. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C to change views. Press Q at an open door to take the controls. Space opens or closes the doors. Hold W for power, S for brake, F for an emergency stop. Automatic braking protects the end of each run.</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
   }
   private diagram(){
@@ -357,6 +359,7 @@ export class MetroClient {
       }
       if(next){
         buttons+=btn('wait',station.platforms&&!j.next(dir)?'Change platforms':'Wait for train','T')
+        if(station.platforms&&j.next(dir)&&j.next(dir?0:1))buttons+=btn('reverse','Other platform','R')
         hint=next.trip.line+' · '+next.trip.fi+' · '+clock(next.depart)
       }
     }else{

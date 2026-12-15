@@ -114,16 +114,18 @@ function line(data:MetroData,d:MetroDirection){
   })
   const legs=new Map<string,ReturnType<typeof flight>>()
   const epoch=Date.parse(data.week)
+  // Keep Rautatientori fixed when stations are added to either end.
+  const centre=stations.findIndex(s=>s.id==='1000103')
+  const anchor=centre<0?Math.floor(last/2):centre
   const preceding=stops.map(()=>-Infinity)
   const runs:MetroRun[]=d.trips.map((trip,order)=>{
     const day=(Date.parse(trip.date)-epoch)/1000
-    // The feed rounds times to minutes. Work out from the middle station
+    // The feed rounds times to minutes. Work out from Rautatientori
     // so a short outer interval does not move the central connections.
     const departures=trip.departures.map(t=>t+day)
-    const middle=Math.floor(last/2)
-    for(let i=middle;i<last;i++)
+    for(let i=anchor;i<last;i++)
       departures[i+1]=Math.max(departures[i+1],departures[i]+spans[i].minimum+dwell)
-    for(let i=middle-1;i>=0;i--)
+    for(let i=anchor-1;i>=0;i--)
       departures[i]=Math.min(departures[i],departures[i+1]-spans[i].minimum-dwell)
     const calls=departures.map((depart,i)=>{
       if(depart-preceding[i]<90)throw Error('Insufficient separation after fitting metro service')

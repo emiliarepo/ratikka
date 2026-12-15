@@ -453,7 +453,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
 
 export function createStations(stations:readonly Station[],quality:Quality){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
-  const rooms=stations.filter(s=>!s.platforms).map(station=>build(station,stations,quality,maps,obstacles))
+  const rooms=stations.filter(s=>!s.platforms&&s.id!=='1000108').map(station=>build(station,stations,quality,maps,obstacles))
   for(const room of rooms)group.add(room.group)
   return {group,obstacles,
     update({x,y,z}:{x:number;y:number;z:number}){
