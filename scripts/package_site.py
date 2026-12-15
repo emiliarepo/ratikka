@@ -124,6 +124,12 @@ def speech(revision):
         yield 'audio/speech/'+name, data
 
 
+def city_extras(extras, metro):
+    # A previous release can be built from a newer local city. Filter
+    # both the manifest and the copied files using the compiled client.
+    return [name for name in extras if metro or name != 'metro.rc']
+
+
 def assemble(destination, project, revision):
     if not re.fullmatch(r'appgprj_[A-Za-z0-9_-]+',project):
         raise ValueError('Pass the registered project ID for the private build.')
@@ -198,6 +204,7 @@ def assemble(destination, project, revision):
         meta['attribution']='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · © HSL 2026-12-12 · City of Helsinki · HSY and contributing municipalities · National Land Survey of Finland · CC BY 4.0 · ../data.html'
         if set(meta.get('extras',[])) - {'signals.rc','metro.rc'} != {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}:
             raise ValueError('Run scripts/build.py --extras-only to regenerate city extensions.')
+        meta['extras'] = city_extras(meta['extras'], (base / 'metro/client.js').is_file())
         for name in (*BUNDLES, *meta['extras']):
             data=json.dumps(meta,separators=(',',':'),ensure_ascii=False).encode() if name=='city.json' else (city/name).read_bytes()
             put('city/'+name,data)
