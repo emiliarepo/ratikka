@@ -243,6 +243,12 @@ def recover_hsy(city, root=None):
     for f in features:
         kept = _cut_feature(f, reserves, layers, city.land.sea, extra_cuts=surveyed, prebuffered=True)
         if kept is not None:
+            if kept.get('material') == PAVE and hasattr(city.land, 'at'):
+                cx, cz = kept.g.representative_point().coords[0]
+                h0 = city.land.at(cx, cz)
+                slope = max(abs(city.land.at(cx + 2.0, cz) - h0), abs(city.land.at(cx, cz + 2.0) - h0)) / 2.0
+                if slope > 0.42:
+                    kept = Feature(kept.id, kept.g, {**kept.p, 'material': ROCK})
             yield kept
 
 
