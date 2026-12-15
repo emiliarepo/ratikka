@@ -71,6 +71,13 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
         if(j%4===0) oval(u-10,v+15,l*.47,l*.92,angle-.7,tint(k*.95))
       }
     }
+    if(season==='spring'&&id===1) {
+      // Pale petals in loose clusters. Blossoming species tint them pink.
+      for(let i=0;i<46;i++) {
+        const a=i*2.4,d=140*Math.sqrt(r()),x=256+Math.sin(a)*d,y=256+Math.cos(a)*d*.9
+        for(let j=0;j<5;j++) oval(x+Math.sin(j*1.3)*11,y+Math.cos(j*1.3)*9,9+r()*5,6+r()*4,j,'#fff4f2')
+      }
+    }
     return
   }
   // Needle fans.
@@ -88,6 +95,13 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
         const px=a+(u-a)*f,py=b+(v-b)*f,l=13+r()*13
         line(c,px,py,px+Math.sin(angle)*l,py-Math.cos(angle)*l,2+r()*3,tint(light*(.76+r()*.46)))
       }
+    }
+  }
+  if(season==='winter') {
+    // Frost lies on the upper side of each fan.
+    for(let i=0;i<60;i++) {
+      const x=256+(r()-.5)*400,y=90+r()*250
+      line(c,x,y,x+(r()-.5)*54,y-6-r()*9,3+r()*3,'rgba(240,247,250,.8)')
     }
   }
 }
