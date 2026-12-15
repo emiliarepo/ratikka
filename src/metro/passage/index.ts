@@ -46,7 +46,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   const banks = flights.map(f => {
     const {s,run,rise} = f
     const wide = wideFlight(f)
-    const bank = createEscalator({run,rise:Math.abs(rise),width:wide ? 7.2 : 3.6,lanes:wide ? 4 : 2,quality})
+    const bank = createEscalator({run,rise:Math.abs(rise),width:wide ? 5.4 : 3.6,lanes:wide ? 3 : 2,quality})
     const foot = sample(rise > 0 ? s : s+run)
     bank.group.position.set(foot.x,foot.y,foot.z)
     bank.group.rotation.y = Math.sign(rise)*Math.PI/2 - foot.bearing
@@ -129,15 +129,16 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
           }
         }
       }
-      // Flanking turquoise-tinted glass inclined lift (vinohissi) enclosures along deep shafts.
+      // Flanking yellow inclined lift (vinohissi) shafts and tracks on both sides of the 3-escalator bank.
       for (const side of sides) {
-        const glassD = side * 3.45
+        const railD = side * 3.35
         for (let i = 0; i < count; i++) {
           const a = start + span * i / count, b = start + span * (i + 1) / count
-          plain.quad([a,.35,glassD],[a,2.65,glassD],[b,2.65,glassD],[b,.35,glassD],0x6bb8c2,[.65,.85,.85,.65])
+          plain.quad([a,.28,railD],[a,2.58,railD],[b,2.58,railD],[b,.28,railD],0xe8b51a,[.72,.92,.92,.72])
+          plain.quad([a,.95,railD-side*.03],[a,2.15,railD-side*.03],[b,2.15,railD-side*.03],[b,.95,railD-side*.03],0x9ab0bc,[.55,.72,.72,.55])
         }
         for (let s = start + 2; s < cuts[j] - 1; s += 3.5) {
-          plain.box(s,.25,glassD,.08,2.55,.08,steel)
+          plain.box(s,.25,railD-side*.04,.1,2.45,.1,0xd49c10)
         }
       }
     }
