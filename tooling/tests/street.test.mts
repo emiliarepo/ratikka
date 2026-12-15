@@ -53,7 +53,15 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
         controlled:null,displaced:null,key:'fixture',stock:'x54',
         train:{s:0,speed:0,doors:0,doorSide:1,traction:0,brake:0}},
       {night:0,season:'summer'},camera,direction)
-    rows.push(crowd.people)
+    rows.push(crowd.people.map(person=>{
+      if(person.id!==98231)return person
+      const {footing,...base}=person
+      assert.ok(footing)
+      assert.equal(footing.phase,0)
+      assert.equal(footing.effort,0)
+      assert.equal(footing.rise(.1,.12),0)
+      return base
+    }))
   }
   assert.ok(rows.every(people=>people.some(a=>a.id===98231)&&people.length>2))
   assert.equal(digest(roots,rows),'bc65296e08a93b037b20bb21dda0508051bbed008dcf53aea77bda7b2b2479a4')

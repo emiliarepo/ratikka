@@ -1,5 +1,7 @@
 # RATIKKA vegetation
 
+The optional `FLORA_TILE` test pins two versions of tile `9_-10`. The expanded city's [triangle contact pass](burial.md) changed only the heights of 124 of 536 plants on this tile. The test pairs each exact input digest with its own rendered buffer and canvas digest. An unreviewed tile fails even if the number of plants stays the same.
+
 Import `createFlora` from `web/flora/index.js` in the browser with Three r187 resolved as `three`. All geometry and canvas artwork are original procedural content. No asset downloads or third-party artwork are used.
 
 ```js

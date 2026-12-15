@@ -6,11 +6,11 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 **First priority is tile import.** Every ordinary tile should get the same [geometry checks](#automated-city-checks), including places people walk to away from tram lines. Repair clear cases automatically. Keep uncertain geometry intact and return the source, location, level and reason for review. Test negative coordinates, missing neighbours, contradictory elevations, malformed footprints and pedestrian passages. Make quick local rebuilds produce the same result as a fresh city. Keep ignored paths limited to generated files, caches, private inputs and protected data. Verify the ignore rules in a clean checkout.
 
-**Next release.** Complete the [line 15 checks](#expansion-after-the-current-tram-network) on the rebuilt network. Cover all 68 calls, both end changes and route searches, then ride through the extension with other traffic running. Compare the old network against the same tests. The [TypeScript migration](types.md) is complete on main.
+**Next release.** Verify the final [expanded city](#expansion-after-the-current-tram-network) against the working 32-direction build. Confirm corrected stair landings and garage footprints, the complete ride with other traffic, phone memory, the Artic fleet, voice playback and map searches. Publish to the existing [RATIKKA site](https://ratikka.emiliarepo.dev/) once the city and package checks pass.
 
 **In parallel.** Address the [terminus queues](issues.md#map-and-movement), pedestrian controls, memory pressure on Safari and [graphics in motion](#graphics-and-trees). Verify the shared network at 15 and 60 Hz. Keep release checks for each Beta line independent. Preserve a clear entry point to the game on GitHub, with the postcard, Play link, suggested rides, current coverage, About text and project topics.
 
-**After the line 15 release checks.** Assign a worker to the first central metro section while the release goes live. Start small and keep expanding and checking the underground experience. Continue timetable, traffic, graphics and importer work alongside it. Commuter trains remain outside scope.
+**Metro in development.** A local M300 runs from Kamppi to Helsingin yliopisto. Test the five-station extension from Ruoholahti to Hakaniemi, all ten street transfers, both driving directions and how the platform signs handle real through destinations. Continue tram improvements in parallel. Commuter trains remain outside scope.
 
 ### Automated city checks
 
@@ -32,7 +32,7 @@ Use repeatable checks for coverage across every playable tile. Spend manual revi
 ### Priority defects and acceptance tests
 
 - **Avoid gridlock across the network.** Use the [traffic replay](traffic.md#traffic-rewrite-backlog) on different service days and times. Give vehicles room to leave a crossing before they enter. Keep a tram's claim during a genuine restart, release it when parked and retain physical clearance in both states. Diagnose chains of waiting cars, cycles and passengers missing their booked tram. Exercise the same cases without emergency recovery. Use timestamps and IDs only to reproduce failures. Require the same behaviour on other schedules.
-- **Shared termini.** Investigate the line 11 queue 165 m before Maistraatintori at 18:16 with road traffic off and on. Use the platform for boarding when it is free. Check the preceding and following services, the shared Arabianranta and Kampintori approaches, and the 5T Saturday depot start. Time spent at an open berth is distinct from a queue blocking the line.
+- **Shared termini.** [The revised timetable](start-slots.md) on main lets vehicles switch between 11 and 13 at Maistraatintori and between 6 and 8 at Arabianranta. Retain the 18:16 weekday and Saturday 07:30 depot checks. Distinguish useful open-door waits from queues. Inspect remaining closed-door holds, especially at H0238 and H0239.
 - **Flicker across the game.** Tackle shared causes in the renderer, materials and mesh generators. Keep the [Valmet desk and city views](solid.md#visible-depth-ties) as regression cases across graphics settings.
 - **Floating buildings and diagonal cuts.** Check [foundations and template buildings](issues.md#terrain-and-building-support) across the entire network, including lines 11 and 13. Detailed scenery still needs the same checks.
 - **Broken street geometry.** Turn the [continuity plan](junctions.md#network-continuity-backlog) into automated tests of the finished city, including roads, footpaths, cycleways, kerbs, crossings and bridge ends.
@@ -43,7 +43,7 @@ For each confirmed defect, retain a small example that fails before repair and p
 
 1. **Eastern line 12.** Start at Yliskylän keskusta. Ride west through Yliskylänkulma, Reiherintie, Gunillankallio and Hopealaakso to Kruunuvuori, then return. Check the changes of level, street edges and ordinary apartment blocks as closely as the major crossings.
 2. **Lines 2 and 3.** Retain the [Messukeskus, eastern Tripla and floating building reports](issues.md#terrain-and-building-support). Revisit the Olympia cycleway and the approaches through Kallio.
-3. **Every remaining corridor.** Use the [route table](#regular-routes-and-scenery) to cover all 30 playable directions, including the weekend branches and a fresh check of 11 and 13. Reuse shared terrain fixes, then review each approach independently.
+3. **Every remaining corridor.** Use the [route table](#regular-routes-and-scenery) to cover all 32 tram directions on the expanded build, including the weekend branches and a fresh check of 11 and 13. Reuse shared terrain fixes, then review each approach independently.
 
 Use Koirasaaret and the line 13 street work as references. Automate coverage of every stop and the stretches between stops. Sample cab, passenger and pavement views in both directions. Inspect flagged locations and high-impact views by hand. Keep before and after evidence. Track untested tiles separately, including side streets and areas beyond the tracks.
 
@@ -64,7 +64,7 @@ Use Koirasaaret and the line 13 street work as references. Automate coverage of 
 
 ## Regular routes and scenery
 
-**Playable** means both directions work in the main game. **Beta** marks a playable first pass. Check both directions after each terrain rebuild. H and N services remain map references. Line 15 is an [expansion in progress](#expansion-after-the-current-tram-network). **Lighter** describes the building work on a new street. It still needs usable terrain, continuous rails, mapped buildings, collision checks and the major landmarks seen from the tram. A shared section inherits the earlier line’s improvements. The survey covers the regular central network. A route on the map alone does not count as a finished journey.
+**Playable** means both directions work in the main game. **Beta** marks a playable first pass. Check both directions after each terrain rebuild. H and N services remain map references. Line 15 requires the [expanded city](#expansion-after-the-current-tram-network). **Lighter** describes the building work on a new street. It still needs usable terrain, continuous rails, mapped buildings, collision checks and the major landmarks seen from the tram. A shared section inherits the earlier line’s improvements. The survey covers the regular central network. A route on the map alone does not count as a finished journey.
 
 | Service | Termini in the working timetable | Play and building coverage |
 | --- | --- | --- |
@@ -83,6 +83,7 @@ Use Koirasaaret and the line 13 street work as references. Automate coverage of 
 | 11 | Koirasaaret – Maistraatintori | Playable. Detailed Koirasaaret terminal, Haakoninlahdenpuisto and Hopealaakso. Check floating buildings at the Kruunuvuorensilta landing shared with 12 and on the northern corridor shared with 13. Remaining construction parcels are lighter. |
 | 12 | Rautatientori – Yliskylän keskusta | Playable. Detailed central landmarks and bay crossings. **Priority scenery gap** east of Kruunuvuori. Keep the [church](laajasalo.md), [mall](saari.md) and [balconies](reiheri.md) in both directions of the Yliskylä review. |
 | 13 | Nihti – Maistraatintori | Playable. Detailed Sompasaari, REDI, Junatie, Verkkosaari, Vallilanlaakso, Pasila and Tripla. Follow up on Bryga, portal seams, planting and blank walls. |
+| 15 | Itäkeskus – Keilaniemi | On main with the expanded city. Check Huopalahti, [the northern and western landmarks](jokeri-sites.md), [Aalto](aalto.md), both termini and paths to the street. |
 
 West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) and [Kamppi shopping centre](kamppi.md) are integrated. The [five civic landmarks](civic.md) cover Oodi, Musiikkitalo, the Opera, Kallio Library and Paavalinkirkko on the Vallila approach. The [landmark backlog by line](landmarks.md) includes Kiasma, the National Museum, Messukeskus and the Arabia factory. Check actual tram views before assigning further work.
 
@@ -109,7 +110,7 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 
 1. The [central network](central.md) is live with 13 numbered lines and both weekend variants. Keep weekday and weekend choices under test. H and N services stay off the playable list.
 2. Ship the TypeScript and scenery work above in reviewable increments. Preserve the existing checks at elevated roads and the curved Käpylä platform.
-3. Exercise the new single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Keep the 30-second road fallback while replacing the traffic algorithm. Count each activation separately.
+3. Exercise the single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Track each 30-second road stall on the [new controller](traffic-controller.md). Keep the tram behind the obstruction throughout a stall.
 4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, the 39 central encounters and the hidden costume mode. Keep the [trailer](#launch-trailer) reproducible from the game.
 5. Check the [three Kamppi scenes](events.md#kamppi-at-simonkatu) and the [winter walk](events.md#original-winter-installations) in the released game. Add new neighbourhoods in batches. Preserve the rare [SpåraKOFF](sparakoff.md) vehicle on ordinary forward duties. Keep [later projects](#later-projects) visible alongside the release queue.
 6. Measure [graphics improvements](#graphics-and-trees) alongside each city repair. Check browser and phone performance before publishing.
@@ -189,9 +190,9 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 - Record longer Metal runs, tune prefetch and mobile budgets and compare equivalent views with the Godot and Rust prototypes. Keep file contracts and deterministic movement fixtures portable.
 - Expand car and pedestrian routing into full persistent journeys and boarding groups. Derive signalling, actual speed zones and intersection behaviour from verified infrastructure.
 - Review historic landmarks from street level and model missing entrances and storefronts.
-- The public city has [ten original scenes](hetki.md), [three in Kamppi](events.md#kamppi-at-simonkatu), [18 seasonal and neighbourhood encounters](events.md#original-winter-installations) and eight newer central scenes. Nine more await the expanded city. Add further batches of 15–20. Include quiet visits and vary repeat encounters, keeping each scene stable while watched. Make seasonal events available for the selected season or at least a month.
-- **Voice many local encounters.** Use Finnish and English and a smaller group in Swedish, with captions. Compare local models, document generation, review local names, confirm rights and disclose synthesis before playback. Do not speak over announcements. Verify distance, cabin attenuation, mute, pause, replay and quiet visits. Keep some scenes silent.
-- **Next-stop announcements.** Play the Finnish and Swedish names in order inside the tram. Use the actual upcoming call and reset cleanly on handoffs, transfers, map jumps and reloads. Check every active code against the timetable. Keep a reproducible procedure for recording corrections and adding routes.
+- The expanded game has [ten original scenes](hetki.md), [three in Kamppi](events.md#kamppi-at-simonkatu), [18 seasonal and neighbourhood encounters](events.md#original-winter-installations) and two later groups of 17 and 16. Keep adding batches of 15–20. Revisit quiet intervals and hold each choice steady while watched. Make seasonal events available throughout the selected season or for at least a month.
+- **Local conversations.** The [first voice pack](voices.md) contains 17 performances in Finnish, English and Swedish with English captions. Expand coverage beyond the first group. Keep the synthetic voice disclosure and compare local accents and volume from the street and behind glass.
+- **Next-stop announcements.** The [bilingual PA](announcements.md) on main covers 363 codes with 178 pairs of Finnish and Swedish names. Recheck pronunciation and every new code when extending a route. Exercise changes of vehicle, saved rides and mute during playback.
 - [Six vessels](marine.md) follow surveyed water and pass beneath the bridges. Next check shoreline activity and the movement of passengers at real landings.
 
 ## Launch trailer
@@ -213,8 +214,8 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 
 ## Expansion after the current tram network
 
-**In progress.** Line 15 is the first test of the expanded tile importer. Both directions reached all 34 stops in the initial local build. The corrected build must pass grade checks and turnback terrain clearance. Check shared pavement, rail, frontages, stop levels and path joins, plus every existing line on its service days. Verify the covered map boundary, automatic end changes, phone loading, terminal searches and transfers. Inspect the Aalto campus at walking height and from both trams. Continue refining sites around Leppävaara, Viikki and Itäkeskus.
+**On main, pending release checks.** The expanded tile importer now covers Helsinki and Espoo. The [source inventory](extent.md) records the elevation and building data. The corrected local network passed all 32 directions, including all 68 calls and both end changes on line 15. Preserve the gates for each new city build.
 
-- **Tram 15, Itäkeskus – Keilaniemi.** Extend the [regional samples](region.md) to continuous coverage across Helsinki and Espoo. Include the tunnel, bridges, Leppävaara, Maari and Otaniemi. Check light rail platforms, the turquoise [Artic X54](vehicle.md), timetable, transfers and the actual playable extent on the map.
-- **First metro section.** Start with one train type and a few stations near central Helsinki. A first candidate is Kamppi–Rautatientori–Helsingin yliopisto. Verify bilingual wayfinding, station lighting, tunnel transitions, platform encounters and transfer paths. Measure memory and frame times during motion and on repeat visits. Cover both directions, tunnel clearances, stopping positions, doors, the timetable and a full journey including a street-to-platform transfer. Check cab, window and walking views on both sides of each transfer. Leave space for [buskers and platform surprises](events.md#metro-platforms).
+- **Tram 15, Itäkeskus – Keilaniemi.** Ride the [X54 through both end changes](jokeri-service.md). Revisit the [station approaches](jokeri-walk.md), the bridge paths and [nearby buildings](jokeri-neighbours.md). Check both the tram window and street. Six narrow platforms have no full shelter. Verify where pedestrians can reach the shared paths and short stairs.
+- **First metro section.** Local work covers Kamppi–Rautatientori–Helsingin yliopisto. Test both directions, the orange M300, tunnel lighting, bilingual wayfinding, boarding, platform performances and six transfers to and from the surface. Keep the scope of the playable section clear even when through trains display their actual destinations. See the [encounter plan](events.md#metro-platforms).
 - **Later metro expansion.** Add stations, liveries and the remaining branches after that section works. Reuse the checks for tunnel portals, elevated approaches, station circulation, train clearances, signalling and service patterns.

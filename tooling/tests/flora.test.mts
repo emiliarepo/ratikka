@@ -90,7 +90,13 @@ test('packed Helsinki flora fixture through all LODs',{skip:!process.env.FLORA_T
   const tile:unknown=JSON.parse(gunzipSync(readFileSync(process.env.FLORA_TILE)).toString())
   assert.ok(tile&&typeof tile==='object'&&'i' in tile&&'k' in tile&&'plants' in tile&&isPlants(tile.plants))
   assert.deepEqual([tile.i,tile.k,tile.plants.length],[9,-10,536])
-  assert.equal(snapshot(tile.plants),'aa4320629528412289950e4f7b000338edf24bd4647b6ffdae2c4d13b0108eb4')
+  const expected=new Map([
+    ['02665bff7d156c04a34cc75dbe93bd94c228690ab6fd7603834e75a340b91a9e','aa4320629528412289950e4f7b000338edf24bd4647b6ffdae2c4d13b0108eb4'],
+    ['1ee31a7899688e2a915587f1a72117a82801423e6ce5693231e40da9e38843d3','9d562922f1f8c8e43ca24392c6fa128e36c9e63e7779027a4f988b7831f6f884'],
+  ])
+  const input=createHash('sha256').update(JSON.stringify(tile.plants)).digest('hex')
+  assert.ok(expected.has(input),'review changed plant inputs for 9_-10')
+  assert.equal(snapshot(tile.plants),expected.get(input))
 })
 
 

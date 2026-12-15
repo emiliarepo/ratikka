@@ -599,6 +599,8 @@ __pycache__/
 /web/metro/passengers/index.js
 /tests/metro-outer.test.mjs
 /qa/metro_service.mjs
+/qa/flow_sweep.mjs
+/tests/flow-sweep.test.mjs
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py
