@@ -1,13 +1,42 @@
+type EspooFrame=Record<string,number|string|boolean>
+type EspooShot=FilmShot & {frames:number; live?:boolean; take?:boolean; cast?:boolean; hold?:boolean}
+type EspooPoint={x:number; y:number; z:number; bearing?:number; pitch?:number}
+type EspooPose={pose(s:number,side:number):EspooPoint}
+type EspooRun={uid:string;start:number;depart:number[]}
+type EspooDoor={point(metres:number):EspooPoint;side:number;yaw:number}
+type EspooPlatform={track:string;code:string;s:number;side:number;width:number}
+type EspooShow={code:string;along:number;cast:[string, number, number][]}
+type EspooRecorder=RecorderApp & {
+  stage:{
+    sound:{update(frame:EspooFrame):void}
+    paths:{platforms:EspooPlatform[]}
+    routes:Record<string,EspooPose>
+    prepare(request:{mode:'ride'|'walk';key:string;time:number;view?:'aisle';index?:number;
+      s?:number;rideId?:string;offset?:number;point?:EspooPoint}):Promise<unknown>
+  }
+  game:{
+    table:{runs:Record<string,EspooRun[][]>}
+    walker?:EspooPoint; mode:string; key:string
+    boardable():{stock:string}|undefined
+    takeOver():boolean
+  }
+}
+
 async () => {
-  const {stage:s,game:g,settings} = ratikka
-  const {street,onStage} = await import('/hetki/street.js')
-  const {portals} = await import('/interior/index.js')
-  let sh, last, sound
+  const {stage:s,game:g,settings} = window.ratikka as EspooRecorder
+  const {director}=window as Window & typeof globalThis & {
+    director:{start(shot:FilmShot):Promise<unknown>;render(progress:number,dt:number):string}
+  }
+  const streetModule:string='/hetki/street.js',interiorModule:string='/interior/index.js'
+  const {street,onStage}:{street:EspooShow[];onStage(code:string,key:string,hour:number):boolean}=await import(streetModule)
+  const {portals}:{portals(route:EspooPose,train:{stock:string}):EspooDoor[]}=await import(interiorModule)
+  let sh:EspooShot, last:number, sound:EspooFrame={}
   s.sound.update = state => {
     sound = Object.fromEntries(Object.entries(state).filter(([,v])=>['number','string','boolean'].includes(typeof v)))
   }
-  window.live = {
-    async start(shot) {
+  Object.assign(window, {live:{
+    audio: [] as EspooFrame[],
+    async start(shot:EspooShot) {
       this.audio = []
       sh = shot
       last = -1
@@ -19,21 +48,27 @@ async () => {
       const {key} = sh
       if (sh.take) {
         const run = g.table.runs[key][0].find(r=>r.start>=sh.hour*3600)
+        if(!run)throw Error('Missing departure')
         await s.prepare({mode:'ride',view:'aisle',key,index:3,s:sh.s,
           rideId:run.uid,offset:0,time:run.depart[3]+14})
         if(!g.takeOver()) throw Error('Cab unavailable')
         return [g.mode,g.train.s,g.train.speed]
       } else if (sh.live) {
         const run = g.table.runs[key][0].find(r=>r.start>=sh.hour*3600)
+        if(!run)throw Error('Missing departure')
         const time = run.start-9
         await s.prepare({mode:'walk',key,index:0,time})
-        const door = portals(g.route,g.boardable())[2]
+        const vehicle=g.boardable()
+        if(!vehicle)throw Error('No vehicle at boarding stop')
+        const door = portals(g.route,vehicle)[2]
         const point = {...door.point(4.6),bearing:door.side*-Math.PI/2-door.yaw,pitch:-.08}
         await s.prepare({mode:'walk',key,time,point})
       } else {
         const act = street.find(a=>a.cast[0][0]===sh.name)
+        if(!act)throw Error('Missing performance')
         const d = s.paths.platforms.find(k=>k.code===act.code)
-        const route = s.routes[d.track], at = d.s+act.along
+        if(!d)throw Error('Missing platform')
+        const route:EspooPose = s.routes[d.track], at = d.s+act.along
         while(!onStage(d.code,key,sh.hour)) {
           sh.hour+=.5
           if(sh.hour>=22) throw Error('Encounter unavailable: '+sh.name)
@@ -47,9 +82,10 @@ async () => {
       for(let j=0;j<8;j++) s.frame(0,{})
       return [g.mode,g.walker,g.boardable()?.stock]
     },
-    frame(i) {
+    frame(i:number) {
       let image
       if (sh.take) {
+        if(!sh.pan||!sh.angle)throw Error('Missing cab angle or pan')
         for(let j=last+1;j<=i;j++) {
           const u=j/sh.frames
           s.lens.pitch=sh.angle[1]+u*sh.pan[1]
@@ -76,5 +112,5 @@ async () => {
       if(s.gl.getError()||s.city.failed.size||s.gl.isContextLost())throw Error(sh.name)
       return image
     }
-  }
+  }})
 }

@@ -4,7 +4,7 @@ An 84-second gameplay film for [RATIKKA](https://ratikka.emiliarepo.dev/). The o
 
 ## Reproduce the cut
 
-Use the expanded 1.4.0 tram build at `c624381` with its matching 32-route `web/city`, local `web/audio/tracks/dawn.mp3` and `web/audio/speech/stops/E0772.mp3`. See [rebuilding](../../docs/rebuilding.md), [score](../../score/) and [speech playback](../../docs/speech-playback.md). The recorder needs Node 20+, Python 3.11+, Playwright Chromium with WebGL 2, Pillow with variable-font support, NumPy, SciPy and FFmpeg with libx264, AAC, loudnorm and ffprobe. Allow about 4 GB of working space beyond the prepared city.
+Use the expanded 1.4.0 tram build from this checkout with its matching 32-route `web/city`, local `web/audio/tracks/dawn.mp3` and `web/audio/speech/stops/E0772.mp3`. See [rebuilding](../../docs/rebuilding.md), [score](../../score/) and [speech playback](../../docs/speech-playback.md). The recorder needs Node 20+, Python 3.11+, Playwright Chromium with WebGL 2, Pillow with variable-font support, NumPy, SciPy and FFmpeg with libx264, AAC, loudnorm and ffprobe. Allow about 4 GB of working space beyond the prepared city.
 
 Run from the root. Each capture opens one headless browser on loopback. Run the stages in order.
 
@@ -29,8 +29,8 @@ All output stays under ignored `build/espoo/`. The master is `RATIKKA-West-to-Es
 - **41.5–67.25 s** · Patterimäki from cab and front cameras, Espoo, Aalto-yliopisto, the student with the occupied chair and the approach to Keilaniemi. The tunnel has an intentional time cut between portals.
 - **67.25–84 s** · The shorter Artic X34 on line 13, then line 12 over Kruunuvuorensilta and the browser address.
 
-[Shot list](shoot.py) and [live actions](live.js) use the High renderer, game actors, reflections and the existing [camera director](../../browser-tooling/cinema/camera.ts). These are separate directed gameplay takes with time and camera cuts. Exterior tracking and some interiors use prescribed train positions. Key prompts and titles use the game's Manrope and Finlandica fonts in post.
+[Shot list](shoot.py) and [live actions](../../browser-tooling/cinema/espoo/live.ts) use the High renderer, game actors, reflections and the existing [camera director](../../browser-tooling/cinema/camera.ts). These are separate directed gameplay takes with time and camera cuts. Exterior tracking and some interiors use prescribed train positions. Key prompts and titles use the game's Manrope and Finlandica fonts in post.
 
-[Sound](sound.js) replays the per-frame inputs recorded at the game sound engine into its production Web Audio graph using an offline clock. Bells are cued at 15 and 73 seconds. [Mix](mix.py) resolves bar 16 of the original waltz *Aamun puolella* into its last two bars. The music drops under the Aalto call at 54.48 s. The mix targets −16 LUFS and −1.8 dBTP before AAC encoding.
+[Sound](../../browser-tooling/cinema/espoo/sound.ts) replays the per-frame inputs recorded at the game sound engine into its production Web Audio graph using an offline clock. Bells are cued at 15 and 73 seconds. [Mix](mix.py) resolves bar 16 of the original waltz *Aamun puolella* into its last two bars. The music drops under the Aalto call at 54.48 s. The mix targets −16 LUFS and −1.8 dBTP before AAC encoding.
 
 Speech generated locally with Supertone Supertonic 3. See [voice credits](../../docs/voices.md), [data credits](https://ratikka.emiliarepo.dev/data) and [sources](../../docs/sources.md). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
