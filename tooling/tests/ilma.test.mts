@@ -152,3 +152,17 @@ test('coarse terrain supports overhanging walls at every edge and keeps offshore
   assert.ok(height(0,-208)<0)
   assert.ok(height(0,-168)>3)
 })
+
+test('a missing neighbour joins the coarse profile without lowering the detail surface',()=>{
+  const h=new Int16Array(49*49).fill(400)
+  const kit=terrainKit({bounds:[-192,-192,192,192],cells:['-1_-1','0_-1','0_0']},
+    {step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},{u:{}})
+  const heights=new Int16Array(193*193).fill(400)
+  heights[192*193+4]=270
+  const tile={key:'-1_-1',x:-192,z:-192,h:heights,ground:new Uint8Array(193*193),dim:193,factor:1}
+  for(const level of [0,1,2] as const){
+    const field=kit.create(tile,level,true)
+    const ray=new Raycaster(new Vector3(-188,3, -1),new Vector3(0,0,1))
+    assert.ok(ray.intersectObject(field).some(hit=>Math.abs(hit.point.z)<.001))
+  }
+})

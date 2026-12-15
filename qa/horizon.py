@@ -1,8 +1,11 @@
 """Replay the expanded city perimeter and tram controls on the installed client."""
 import base64
+import gzip
 import json
 import math
 import sys
+
+from PIL import Image, ImageChops, ImageStat
 
 from browser import ROOT, OUT, chromium, serve
 from jokeri_gallery import OUTER, TAKE
@@ -17,7 +20,39 @@ VIEWS = {
 }
 
 
+def audit():
+    root = ROOT/'web/city'
+    meta = json.loads((root/'city.json').read_text())
+    with gzip.open(root/'horizon.rc') as source:
+        skyline = json.load(source)['skyline']
+    cells = set(meta['cells'])
+    assert not skyline.keys()-cells, 'Skyline owner outside the detailed city'
+    left, top, right, bottom = meta['bounds']
+    overhang = {}
+    for rows in skyline.values():
+        for _, _, _, ring, feature, *_ in rows:
+            xs, zs = ring[::2], ring[1::2]
+            distance = max(left-min(xs), max(xs)-right, top-min(zs), max(zs)-bottom)
+            if distance > 0:
+                overhang[feature] = max(overhang.get(feature, 0), distance)
+    print('Overhanging buildings', len(overhang), 'maximum metres', max(overhang.values(), default=0))
+
+
+def compare(out, baseline, records):
+    eyes = json.loads((baseline/'eyes.json').read_text())
+    for tag, eye in records.items():
+        assert math.dist(eyes[tag], eye) < .05, tag
+    for frame in sorted(out.glob('*.png')):
+        with Image.open(frame) as a, Image.open(baseline/frame.name) as b:
+            change = ImageChops.difference(a.convert('RGB'), b.convert('RGB'))
+            mean = sum(ImageStat.Stat(change).mean)/3
+            print(frame.stem, 'mean RGB change', round(mean, 3))
+            if frame.stem.startswith(('12-', '15-')):
+                assert mean < 1, frame.stem
+
+
 def main():
+    audit()
     out = OUT/'horizon'/sys.argv[1]
     out.mkdir(exist_ok=True, parents=True)
     records = {}
@@ -35,7 +70,19 @@ def main():
             result = page.evaluate(TAKE, [tag, site, key, view, hz])
             (out/f'{tag}.png').write_bytes(base64.b64decode(result.pop('pixels')))
             records[tag] = result['eye']
-            print(tag, records[tag], flush=True)
+            # Test the actual visible coarse patches while detail tiles are absent.
+            coverage = page.evaluate("""()=>{
+              const c=ratikka.stage.city,far=c.terrain.distant.children.filter(m=>m.visible)
+              const boxes=far.map(m=>{
+                if(!m.geometry.boundingBox)m.geometry.computeBoundingBox()
+                return m.geometry.boundingBox
+              })
+              const rows=[...c.horizon.byKey.values()].filter(r=>r.building?.visible)
+              return {count:rows.length,missing:rows.filter(r=>c.active.has(r.key)||!boxes.some(
+                b=>b.min.x<=r.x&&r.x<=b.max.x&&b.min.z<=r.z&&r.z<=b.max.z)).map(r=>r.key)}
+            }""")
+            print(tag, records[tag], coverage, flush=True)
+            assert not coverage['missing'], tag
 
         for name, site in VIEWS.items():
             capture(name, site)
@@ -58,6 +105,8 @@ def main():
                 capture(f'{key}-{hz}', [None, target, target], key, 'cab', hz)
             assert math.dist(records[key+'-15'], records[key+'-60']) < .05
     (out/'eyes.json').write_text(json.dumps(records, indent=2))
+    if len(sys.argv) > 2:
+        compare(out, out.parent/sys.argv[2], records)
 
 
 if __name__ == '__main__':
