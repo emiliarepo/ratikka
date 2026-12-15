@@ -30,15 +30,19 @@
 .metro-schedule .metro-current{color:var(--ink);background:var(--raised)}
 .metro-schedule strong{font:650 22px var(--title);color:var(--ink)}
 #underground,#enter-metro{position:fixed;z-index:6;color:var(--ivory)}
-#underground{inset:0;pointer-events:none;--panel:#0b262bec;--south:var(--safe-b);--north:var(--safe-t);--west:var(--safe-l);--east:var(--safe-r)}
+#underground{inset:0;pointer-events:none;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;
+  align-items:start;padding:var(--north) var(--east) 0 var(--west);
+  --panel:#0b262bec;--south:var(--safe-b);--north:var(--safe-t);--west:var(--safe-l);--east:var(--safe-r)}
 #underground button,#enter-metro{pointer-events:auto}
-.metro-here,.metro-tools,.metro-actions,#metro-hint{position:absolute;border-radius:12px}
+.metro-here,.metro-tools,.metro-actions,#metro-hint{border-radius:12px}
+.metro-actions,#metro-hint{position:absolute}
 .metro-here,.metro-tools,#metro-hint{background:var(--panel);box-shadow:0 3px 18px #030e1528}
-.metro-here{top:var(--north);left:var(--west);gap:12px;padding:10px 16px 10px 10px;background:var(--ivory);color:#08282b}
-.metro-here small,.metro-here b{display:block}
+.metro-here{justify-self:start;max-width:100%;gap:12px;padding:10px 16px 10px 10px;background:var(--ivory);color:#08282b}
+.metro-here span{min-width:0}
+.metro-here small,.metro-here b{display:block;overflow-wrap:anywhere}
 .metro-here small{font:700 12px/1.35 var(--ui);letter-spacing:.065em;color:#405f62}
 .metro-here b{font:650 clamp(20px,2.1vw,27px)/1.07 var(--title)}
-.metro-tools{top:var(--north);right:var(--east);gap:3px;padding:3px 6px}
+.metro-tools{gap:3px;padding:3px 6px}
 .metro-tools .tool{width:42px;height:42px;color:var(--ivory)}
 .metro-tools time{font:650 21px var(--title);font-variant-numeric:tabular-nums;padding:0 9px}
 .metro-actions,#metro-hint,#enter-metro{left:50%;transform:translateX(-50%);white-space:nowrap}
@@ -46,28 +50,30 @@
 .metro-actions button,#enter-metro{border:1px solid #ffffff53;border-radius:10px;gap:11px;min-height:44px;padding:9px 15px;font:650 18px var(--title);background:#102e32ee;box-shadow:0 2px 8px #0001}
 .metro-actions button:first-child:not([data-do=rate]),#enter-metro{background:#ffcf53;color:#09262a}
 #enter-metro{bottom:calc(var(--safe-b) + 82px)}
+#enter-metro:has(~#touch:not([hidden]) #joystick){bottom:calc(var(--safe-b) + 131px)}
 .metro-actions kbd{font:700 13px var(--ui);color:inherit;background:transparent;border:1px solid currentColor;border-radius:4px;padding:2px 6px}
 #metro-hint{bottom:calc(var(--south) + 54px);font:600 16px var(--title);padding:7px 12px}
 #metro-hint:empty{display:none}
 @media(max-width:620px){
   #screen[data-page=metro]{--wide:100vw}
   #underground{--south:max(env(safe-area-inset-bottom),12px);--north:max(env(safe-area-inset-top),12px);--west:max(env(safe-area-inset-left),10px);--east:max(env(safe-area-inset-right),10px)}
-  .metro-here{gap:7px;padding:6px 10px 6px 6px;max-width:calc(100vw - 167px)}
+  .metro-here{gap:7px;padding:6px 10px 6px 6px}
   .metro-here strong{min-width:33px;height:35px;font-size:18px}
   .metro-here small{font-size:10px;letter-spacing:0}
-  .metro-here b{font-size:18px;overflow-wrap:anywhere}
+  .metro-here b{font-size:18px}
   .metro-tools{gap:0;min-height:47px;padding:2px}
   .metro-tools .tool{width:32px;height:40px}
   .metro-tools time{font-size:16px;padding:0 6px}
   .metro-actions{gap:5px}
   .metro-actions button,#enter-metro{font-size:16px;padding:7px 10px;gap:6px}
   .metro-actions kbd{font-size:11px;padding:1px 3px}
-  body[data-mode=walk] #touch:not([hidden])~#underground .metro-actions{left:auto}
   #underground:has(~#touch:not([hidden]) #joystick),#underground:has(~#touch:not([hidden]) #pedals){--south:calc(max(env(safe-area-inset-bottom),10px) + 112px)}
   #underground:has(~#touch:not([hidden]) #pedals){--south:calc(max(env(safe-area-inset-bottom),10px) + 78px)}
 }
 @media(max-width:375px){
-  .metro-here{max-width:calc(100vw - 163px)}
+  .metro-tools{display:grid;grid-template-columns:repeat(3,36px);padding:3px}
+  .metro-tools time{grid-column:1/-1;grid-row:2;text-align:center;padding:0 3px 4px;font-size:15px}
+  .metro-tools .tool{width:36px;height:36px}
   .metro-here b{font-size:16px}
   .metro-here strong{min-width:27px;font-size:16px;padding:2px}
   .metro-strip button{font-size:13px}

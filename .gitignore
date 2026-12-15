@@ -603,6 +603,8 @@ __pycache__/
 /tests/flow-sweep.test.mjs
 /web/core/elevations.js
 /qa/packed_elevations.mjs
+/tests/metro-exchange.test.mjs
+/web/metro/exchange/index.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

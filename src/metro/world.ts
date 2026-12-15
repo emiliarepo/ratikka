@@ -5,6 +5,7 @@ import {createCrowd} from './crowd/index.js'
 import {createDisplays} from './displays/index.js'
 import {createStations} from './stations/index.js'
 import {createM300,type M300Pose} from './m300/index.js'
+import {createExchange} from './exchange/index.js'
 import {createCarriage} from './passengers/index.js'
 import {createMetroSound,type MetroSoundFrame} from './sound/index.js'
 import {MetroJourney,type DirectionId} from './journey.js'
@@ -17,6 +18,7 @@ interface Car {
   direction:DirectionId
   frame:MetroFrame
   near:boolean
+  riders?:ReturnType<typeof createCarriage>
 }
 
 export interface MetroSettings {
@@ -63,10 +65,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const tunnels=createBores(data.directions,data.stations,quality)
   const crowd=createCrowd(data.stations,stations.obstacles,quality,seed)
   const journey=new MetroJourney(service,stations.obstacles)
-  const riders=createCarriage(quality,seed)
+  const exchange=createExchange(service,quality,seed)
   const mix=context?audioMix(context,caption):undefined
   const displays=createDisplays(journey.service,quality)
-  scene.add(fill,key,stations.group,tunnels.group,crowd.group,displays.group,riders.group)
+  scene.add(fill,key,stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
   const cars=new Map<string,Car>()
   let selected:View='saloon',yaw=0,pitch=0,zoom=1
   let previousSpeed=0
@@ -92,7 +94,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     camera.position.set(p.x,p.y,p.z)
     camera.rotation.set(startPitch+pitch,Math.atan2(-p.tx,-p.tz)+startYaw-yaw,0,'YXZ')
   }
-  function compose(own?:Car):View{
+  function cab(model:Car['model'],retreat:number){
+    const p=model.cab()
+    cabin({...p,x:p.x-retreat*p.tx,z:p.z-retreat*p.tz},0,-.12)
+  }
+  function compose(retreat:number,own?:Car):View{
     const eye=camera.position
     if(journey.walking){
       const p=journey.person
@@ -100,7 +106,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       camera.rotation.set(p.pitch,-p.bearing,0,'YXZ')
       return 'platform'
     }else if(own&&journey.train){
-      if(selected==='cab')cabin(own.model.cab(),0,-.12)
+      if(selected==='cab')cab(own.model,retreat)
       else if(selected==='saloon')cabin(own.model.seat('left'),.47,-.09)
       else{
         const route=journey.route,f=journey.train
@@ -108,7 +114,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         // Fall back to the cab in narrow tunnel bores.
         const s=route.stops.find(stop=>Math.abs(stop.s-f.s)<46)?.s
         if(s===undefined){
-          cabin(own.model.cab(),0,-.11)
+          cab(own.model,retreat)
           return 'cab'
         }
         else{
@@ -133,9 +139,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         const player=!!train&&journey.direction===direction&&row.run===train.run
         if(!player&&span>310)continue
         const {id,trip}=row.run
-        const near=player||span<86
         const prior=cars.get(id)
+        const near=player||span<(prior?.near?96:86)
         if(prior&&prior.near!==near){
+          prior.riders?.dispose()
           prior.model.dispose()
           cars.delete(id)
         }
@@ -143,7 +150,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         if(!car){
           const model=createM300({detail:near?'near':'far',line:trip.line,fi:trip.fi,sv:trip.sv})
           scene.add(model.group)
-          car={model,direction,frame:row,near}
+          const riders=near?createCarriage(quality,seed+row.run.calls[0].depart+direction):undefined
+          if(riders)scene.add(riders.group)
+          car={model,direction,frame:row,near,riders}
           cars.set(id,car)
         }
         visible.add(id)
@@ -154,6 +163,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }
     }
     for(const [id,car] of cars)if(!visible.has(id)){
+      car.riders?.dispose()
       car.model.dispose()
       cars.delete(id)
     }
@@ -162,13 +172,17 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function render(display:T.WebGLRenderer,dt:number,paused:boolean){
     const j=journey
     const {own,nearest}=updateCars()
-    const view=compose(own)
-    const riderTrain=own??nearest
-    riders.group.visible=!!riderTrain?.near
-    if(riderTrain?.near)riders.update(riderTrain.model,j.clock,riderTrain.frame.doors,view==='saloon')
-    const eye=camera.position
     const aspect=display.getSize(screenSize).x/screenSize.y
-    const fov=clamp((settings.fov+(aspect<.82?10:0))/zoom,32,89)
+    // The instrument panels span 1.18 m, about one metre ahead of the eye.
+    // Retreat above the seat before widening the view on narrow screens.
+    const retreat=clamp(.73/aspect-1,0,.4)
+    const view=compose(retreat,own)
+    const eye=camera.position
+    const near=[...cars.values()].filter(car=>car.near)
+    for(const car of near)car.riders?.update(car.model,j.clock,car.frame.doors,car===own&&view==='saloon')
+    exchange.update(j.clock,eye,near)
+    const minFov=view==='cab'?2*Math.atan(.65/((1+retreat)*aspect))*180/Math.PI:0
+    const fov=clamp(Math.max(minFov,settings.fov+(aspect<.82?10:0))/zoom,32,105)
     if(camera.aspect!==aspect||camera.fov!==fov){
       camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
     }
@@ -226,8 +240,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   function dispose(){
     silence()
-    stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();riders.dispose();mix?.dispose()
-    for(const car of cars.values())car.model.dispose()
+    stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();mix?.dispose()
+    for(const car of cars.values()){car.riders?.dispose();car.model.dispose()}
     cars.clear();scene.clear()
   }
   return {journey,scene,camera,render,look,reset,choose,silence,dispose,

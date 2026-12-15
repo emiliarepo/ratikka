@@ -317,7 +317,7 @@ export class MetroClient {
   private diagram(){
     const j=this.world!.journey
     const stops=j.route.stations.map((s,i)=>'<p class="'+(s===j.station?'metro-current':'')+'"><strong>'+safe(s.fi)+'</strong><br>'+safe(s.sv)+
-      (j.train?' · '+clock(j.train.run.calls[i].depart+j.train.offset+j.delays[j.direction]):'')+'</p>').join('')
+      (j.train?' · '+clock(j.clock+j.seconds(j.train,j.direction,i)):'')+'</p>').join('')
     this.page(top('Metro line')+'<div class="scroll metro-schedule">'+stops+'</div><footer>'+action('back','Resume')+'</footer>')
   }
   private update(){
@@ -337,7 +337,7 @@ export class MetroClient {
     document.body.dataset.mode=j.mode
     write('metro-chip',line)
     write('metro-station',station.fi)
-    write('metro-route',!f?station.sv:here===undefined?'Next · '+distance+' m':(to??'')+' · '+clock(f.run.calls[stop].depart+f.offset+j.delays[j.direction]))
+    write('metro-route',!f?station.sv:here===undefined?'Next · '+distance+' m':(to??'')+' · '+clock(j.clock+j.seconds(f,j.direction,stop)))
     write('metro-clock',clock(j.clock))
     let hint='',buttons=''
     if(!f){
