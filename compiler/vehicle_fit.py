@@ -167,4 +167,3 @@ def long_routes(paths):
                     routes[key]['longTram'] = True
                 else:
                     routes[key].pop('longTram', None)
-

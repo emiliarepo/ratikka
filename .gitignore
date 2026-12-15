@@ -550,3 +550,6 @@ __pycache__/
 /web/x34/spec.js
 /tests/x34.test.mjs
 /web/hetki/neighbourhood.js
+
+/qa/fleet_acceptance.mjs
+/tests/fleet-acceptance.test.mjs
