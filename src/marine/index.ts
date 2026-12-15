@@ -1,9 +1,10 @@
 export type MarineKind='ferry'|'launch'|'sloop'
+export interface MarineMark {x:number;z:number;kind:string;lit:boolean}
 type Cubic=readonly [number,number,number,number,number,number,number,number]
 interface MarineRoute {id:string;kind:MarineKind;speed:number;segments:readonly Cubic[]}
 interface Pose {x:number;z:number;heading:number;phase:number}
 export interface MarineFrame {time:number;clock?:number;hour:number;weather:string;season:string;night?:number}
-interface MarineData {sea:number;routes:MarineRoute[]}
+interface MarineData {sea:number;routes:MarineRoute[];marks:MarineMark[]}
 function record(value:unknown):value is Record<string,unknown>{
   return !!value&&typeof value==='object'&&!Array.isArray(value)
 }
@@ -26,7 +27,16 @@ function readMarine(data:unknown):MarineData|undefined{
     if(!route(value))throw Error('Invalid marine route')
     routes.push(value)
   }
-  return {sea:data.sea,routes}
+  const marks:MarineMark[]=[]
+  if(Array.isArray(data.marks)){
+    for(const item of data.marks){
+      if(record(item)&&typeof item.x==='number'&&Number.isFinite(item.x)&&
+         typeof item.z==='number'&&Number.isFinite(item.z)&&typeof item.kind==='string'){
+        marks.push({x:item.x,z:item.z,kind:item.kind,lit:!!item.lit})
+      }
+    }
+  }
+  return {sea:data.sea,routes,marks}
 }
 
 import * as T from 'three'
@@ -126,14 +136,65 @@ export function createMarine(data?:unknown) {
     trail.position.y=.045
     return {root,hull,trail,detail,route,locate:navigation(route),pose:{x:0,z:0,heading:0,phase:0}}
   })
+  const markList=packed?.marks??[]
+  const markColor=(kind:string)=>
+    kind==='port'?0xc82828:kind==='starboard'?0x1e8c45:kind.startsWith('cardinal')?0xe5b81e:
+    kind==='danger'?0xd43b2f:kind==='leading'||kind==='beacon'||kind==='cairn'?0xebe8e0:0x3070a8
+  const markMat=new T.MeshStandardMaterial({roughness:.62,metalness:.1})
+  const lanternMat=new T.MeshBasicMaterial({color:0xffffff})
+  let sparMesh:T.InstancedMesh|null=null
+  let lanternMesh:T.InstancedMesh|null=null
+  const litMarks=markList.filter(m=>m.lit)
+  const dummy=new T.Object3D(), tint=new T.Color()
+  if(markList.length){
+    const sparGeo=new T.CylinderGeometry(.14,.22,3.4,7)
+    sparMesh=new T.InstancedMesh(sparGeo,markMat,markList.length)
+    sparMesh.name='merimerkit'
+    markList.forEach((m,i)=>{
+      const tall=m.kind==='beacon'||m.kind==='leading'||m.kind==='cairn'
+      dummy.position.set(m.x,sea+(tall?2.1:1.2),m.z)
+      dummy.scale.set(tall?1.6:1,tall?1.35:1,tall?1.6:1)
+      dummy.rotation.set(0,0,0)
+      dummy.updateMatrix()
+      sparMesh!.setMatrixAt(i,dummy.matrix)
+      sparMesh!.setColorAt(i,tint.setHex(markColor(m.kind)))
+    })
+    sparMesh.instanceMatrix.needsUpdate=true
+    if(sparMesh.instanceColor)sparMesh.instanceColor.needsUpdate=true
+    group.add(sparMesh)
+  }
+  if(litMarks.length){
+    const lampGeo=new T.SphereGeometry(.26,7,6)
+    lanternMesh=new T.InstancedMesh(lampGeo,lanternMat,litMarks.length)
+    lanternMesh.name='loistot'
+    litMarks.forEach((m,i)=>{
+      const tall=m.kind==='beacon'||m.kind==='leading'||m.kind==='cairn'
+      dummy.position.set(m.x,sea+(tall?4.6:3.0),m.z)
+      dummy.scale.setScalar(1)
+      dummy.updateMatrix()
+      lanternMesh!.setMatrixAt(i,dummy.matrix)
+      const col=m.kind==='port'?0xff4433:m.kind==='starboard'?0x33ff77:0xffe490
+      lanternMesh!.setColorAt(i,tint.setHex(col))
+    })
+    lanternMesh.instanceMatrix.needsUpdate=true
+    if(lanternMesh.instanceColor)lanternMesh.instanceColor.needsUpdate=true
+    group.add(lanternMesh)
+  }
   function update(ctx:MarineFrame,eye:{x:number;z:number}) {
-    group.visible=ctx.season!=='winter'
+    const winter=ctx.season==='winter'
+    group.visible=!winter||markList.length>0
     if(!group.visible)return
     const night=ctx.night??0
     const rough=ctx.weather==='rain'||ctx.weather==='snow'
     foam.opacity=(rough?.55:.82)*(1-.9*night)
     light.color.setRGB(.018+night*1.6,.062+night*1.54,.12+night*1.42)
+    if(lanternMesh){
+      const blink=night>.15?(.35+.65*(.5+.5*sin((ctx.clock??ctx.time)*2.4))):0
+      lanternMesh.visible=night>.15
+      lanternMat.color.setScalar(1+blink*1.4)
+    }
     for(const {root,hull,trail,detail,route,locate,pose} of boats) {
+      if(winter){root.visible=false;continue}
       locate(ctx.clock??ctx.time,pose)
       const d2=(pose.x-eye.x)**2+(pose.z-eye.z)**2
       const sail=route.kind==='sloop', ferry=route.kind==='ferry'
@@ -158,6 +219,8 @@ export function createMarine(data?:unknown) {
     paint.dispose()
     light.dispose()
     foam.dispose()
+    markMat.dispose()
+    lanternMat.dispose()
   }
   return {group,update,dispose}
 }
