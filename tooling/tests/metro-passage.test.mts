@@ -54,7 +54,8 @@ test('walk every packed entrance to each deck and back',{skip:!existsSync(file)}
             assert.ok(Math.abs(p.y-previous.y)<.7*step)
             assert.ok((p.y-previous.y)*Math.sign(b.y-a.y)>=-1e-10)
             assert.ok(Math.abs(p.slope-(sample(s+.01).y-sample(s-.01).y)/.02)<.003)
-            assert.ok(p.half>=1.38 && p.half<=1.54)
+            const maxHalf = layout.hall && s > layout.hall.start && s < layout.hall.end ? layout.hall.walkHalf : 1.54
+            assert.ok(p.half>=1.38 && p.half<=maxHalf+1e-9)
             assert.ok(Math.abs((right.x-left.x)*Math.cos(p.bearing)+(right.z-left.z)*Math.sin(p.bearing)-1.8)<1e-9)
             assert.equal(right.carry,left.carry)
             if (s<=2 || s>=length-2) {

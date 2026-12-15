@@ -2,9 +2,11 @@ import { CanvasTexture, Group, SRGBColorSpace } from 'three'
 import { createEscalator } from '../escalator/index.js'
 import { finishes } from '../stations/finishes.js'
 import { Batch, type Point } from '../stations/frame.js'
+import { concourseFor } from '../stations/profiles.js'
+import { buildTicketHall, hallSignageAtlas, type TicketHall } from './hall.js'
 import { passage } from './layout.js'
 
-export { passage }
+export { passage, type TicketHall }
 type Layout = ReturnType<typeof passage>
 
 function wayfinding({station,label}:Layout) {
@@ -37,14 +39,8 @@ function wayfinding({station,label}:Layout) {
   return map
 }
 
-const accents:Record<string,number> = {
-  '1000119':0x367787, '1000118':0x678fac, '1000101':0x3172a1,
-  '1000102':0xa45b36, '1000103':0xb24733, '1000104':0x345484,
-  '1000105':0x8173a3, '1000106':0xe79c18,
-}
-
 export function createPassage(layout:Layout, quality:'light'|'high') {
-  const {sample,length,flights,breaks} = layout
+  const {sample,length,flights,breaks,hall} = layout
   const group = new Group()
   const banks = flights.map(({s,run,rise}) => {
     const bank = createEscalator({run,rise:Math.abs(rise),width:3.6,quality})
@@ -62,16 +58,19 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   const {floor,stone,tactile} = finishes(), signs = wayfinding(layout)
   const plain = new Batch(world), tiles = new Batch(world,floor), lining = new Batch(world,stone)
   const studs = new Batch(world,tactile), letters = new Batch(world,signs)
-  const accent = accents[layout.station.id] ?? 0x277f78
+  const accent = concourseFor(layout.station.id).accent
   const steel = 0x879497, dark = 0x293239
   const high = quality === 'high'
   const sides = [-1,1]
   const joins = flights.flatMap(f => [f.s,f.s+f.run])
-  const cuts = [...breaks,...joins].sort((a,b) => a-b)
+  const hallCuts = hall ? [hall.start,hall.end] : []
+  const cuts = [...breaks,...joins,...hallCuts].sort((a,b) => a-b)
   const bays = Math.round(length/3.6), spacing = length/bays
   const light = (s:number) => .81-.19*Math.cos(s*2*Math.PI/spacing)
   for (let j=1; j<cuts.length; j++) {
     const start = cuts[j-1], span = cuts[j]-start
+    if (span < 1e-6) continue
+    if (hall && start >= hall.start-1e-6 && cuts[j] <= hall.end+1e-6) continue
     const count = Math.ceil(span/(high ? .34 : .48))
     const belt = sample(start+span/2).carry > 0
     for (let i=0; i<count; i++) {
@@ -114,6 +113,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
 
   for (let i=0; i<bays; i++) {
     const s = (i+.5)*spacing
+    if (hall && s > hall.start-.5 && s < hall.end+.5) continue
     plain.box(s,3.37,0,.51,.17,2.18,dark)
     plain.box(s,3.35,0,.42,.022,2.06,steel)
     for (const d of sides) {
@@ -137,9 +137,11 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
     boards.push(s+sign*.82)
   }
   for (let s=10; s<length-6; s+=18) {
+    if (hall && s >= hall.start-.8 && s <= hall.end+.8) continue
     if (!sample(s).carry && boards.every(b => Math.abs(b-s)>8)) boards.push(s)
   }
   for (const s of boards) {
+    if (hall && s >= hall.start-.5 && s <= hall.end+.5) continue
     plain.box(s,2.44,0,.16,.56,2.76,dark)
     for (const sign of sides) {
       plain.box(s,3,sign*.91,.06,.54,.055,steel)
@@ -148,13 +150,22 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
         undefined,1,.49,sign>0 ? .005 : .505)
     }
   }
-  const release = [plain,tiles,lining,studs,letters].map(batch => batch.finish(group))
+  const textures = [floor,stone,tactile,signs]
+  const batches = [plain,tiles,lining,studs,letters]
+  if (hall) {
+    const hallAtlas = hallSignageAtlas(hall)
+    const hallSigns = new Batch(world,hallAtlas)
+    buildTicketHall(hall,{plain,tiles,lining,studs,hallSigns},high)
+    textures.push(hallAtlas)
+    batches.push(hallSigns)
+  }
+  const release = batches.map(batch => batch.finish(group))
   return {group,update(seconds:number) {
     for (const bank of banks) bank.update(seconds)
   },dispose() {
     group.removeFromParent()
     for (const bank of banks) bank.dispose()
     for (const free of release) free()
-    for (const map of [floor,stone,tactile,signs]) map.dispose()
+    for (const map of textures) map.dispose()
   }}
 }

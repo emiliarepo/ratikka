@@ -1,33 +1,25 @@
 import {Group} from 'three'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
-import {islandCeiling,islandRoof,type Island} from './islands.js'
+import {islandCeiling,islandRoof} from './islands.js'
 import {finishes,signs} from './finishes.js'
+import {getStationProfile,type StationProfile} from './profiles.js'
 
 export type {Station,Obstacle} from './frame.js'
+export {getStationProfile,stationProfiles,type StationProfile} from './profiles.js'
 
-const halls:Record<string,{vault:number;tile:number;lining:number;seat:number;ceiling:number;island?:Island}>={
-  '1000118':{vault:0xe4eaff,tile:0xf6f5f2,lining:0xbfc4ce,seat:0x424148,ceiling:0x272832,island:'ice'},
-  '1000119':{vault:0xb6d5e4,tile:0xf4f6f7,lining:0xa6bac4,seat:0x384651,ceiling:0x222530,island:'sea'},
-  '1000106':{vault:0x57534f,tile:0xe9e6db,lining:0xffbd19,seat:0xb46138,ceiling:0x37383c},
-  '1000101':{vault:0xbdb9af,tile:0xf2e5d3,lining:0xe6e5df,seat:0x37678c,ceiling:0xbeb9ad},
-  '1000105':{vault:0x96939a,tile:0xd9d8d2,lining:0x8881a9,seat:0xd09451,ceiling:0xd5cdbf},
-  '1000102':{vault:0xe6d9cd,tile:0xe9e1d6,lining:0xae8057,seat:0xd9a373,ceiling:0xbcb7ae},
-  '1000103':{vault:0xc2b7ad,tile:0xddd8cd,lining:0xaaa090,seat:0xc64b34,ceiling:0x908a82},
-  '1000104':{vault:0x435f83,tile:0xe2e1dc,lining:0x556774,seat:0x426582,ceiling:0xb5b6b5}
-}
 type Quality='light'|'high'
 const sides=[-1,1]
 const steel=0x9ca3a6,black=0x282d33,red=0xc93320,white=0xfff7e6
 
-function build(station:Station,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[]){
+function build(station:Station,profile:StationProfile,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[]){
   const group=new Group()
   group.name=station.fi
   const frame=stationFrame(station)
   const {world,half,length,local,centre}=frame
-  const hall=halls[station.id],island=hall.island
-  const grid=station.id==='1000103',blue=station.id==='1000104'
-  const harbour=station.id==='1000101',narrow=station.id==='1000105'
-  const kurvi=station.id==='1000106'
+  const hall=profile,island=profile.island
+  const grid=profile.ceilingStyle==='grid',blue=profile.pierStyle==='blue-pier'
+  const harbour=profile.ceilingStyle==='harbour-vault',narrow=profile.vaultStyle==='narrow-barrel'
+  const kurvi=profile.pierStyle==='kurvi-enamel'
   const high=quality==='high'
   const {map:atlas,rows,left,right,eastbound,westbound,diagram,poster,combined}=signs(station,line)
   const roof=island?{height:islandRoof,half:(x:number)=>half(x)+4.7}
@@ -95,10 +87,35 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     wall(-.003,-.2,.19,0xb7b4ab)
     if(!narrow&&!island)wall(7.18,3.61,.62,black)
     if(!island)rock.quad(edge(0,3.03,-4.7),edge(length,3.03,-4.7),arc(length,0),arc(0,0),hall.vault,[.66,.66,.68,.68],length/5,.22,-.22)
+    if(profile.rockRibs){
+      // Articulated twin-bore shotcrete rock ribs and warm track-vault uplight cove (Sörnäinen).
+      const {spacing,depth,color:ribColor,uplight}=profile.rockRibs
+      const ribCount=Math.max(2,Math.round(length/spacing))
+      const ribSteps=high?16:10
+      for(let r=1;r<ribCount;r++){
+        const rx=length*r/ribCount
+        for(let i=0;i<ribSteps;i++){
+          const t0=i*Math.PI/ribSteps,t1=(i+1)*Math.PI/ribSteps
+          const a0=arc(rx,t0),a1=arc(rx,t1)
+          const b0:Point=[rx,a0[1]-depth*Math.sin(t0),a0[2]+s*depth*Math.cos(t0)]
+          const b1:Point=[rx,a1[1]-depth*Math.sin(t1),a1[2]+s*depth*Math.cos(t1)]
+          const w=.14
+          solid.quad([b0[0]-w,b0[1],b0[2]],[b0[0]+w,b0[1],b0[2]],[b1[0]+w,b1[1],b1[2]],[b1[0]-w,b1[1],b1[2]],ribColor,[.52,.52,.92,.92])
+          for(const k of sides){
+            solid.quad([a0[0]+k*w,a0[1],a0[2]],[b0[0]+k*w,b0[1],b0[2]],[b1[0]+k*w,b1[1],b1[2]],[a1[0]+k*w,a1[1],a1[2]],ribColor,[.45,.75,.75,.45])
+          }
+        }
+      }
+      // Continuous warm uplight grazing the blasted bedrock above the outer track wall.
+      solid.quad(edge(0,3.06,-4.6),edge(length,3.06,-4.6),edge(length,3.14,-4.6),edge(0,3.14,-4.6),uplight,[1.7,1.7,1.7,1.7])
+    }
+    if(profile.signageBand.accentStripe!==undefined){
+      wall(-4.63,2.14,.26,profile.signageBand.accentStripe,1.08)
+    }
     for(let i=0;i<Math.round(length/period);i++){
       const x=i*period,end=x+period,m=x+period/2
       const p=(u:number,y:number,z:number)=>edge(u,y,z)
-      const color=island?0x353b41:narrow?0x605775:harbour?0x46647d:blue?0x394252:0x72685b
+      const color=profile.trackPanel
       solid.quad(p(x+.06,.52,-4.65),p(end-.06,.52,-4.65),p(end-.06,1.94,-4.65),p(x+.06,1.94,-4.65),color,[.49,.49,.95,.95])
       if(i%5===0||i%5===2){
         const row=i%5===0?diagram:poster
@@ -355,6 +372,8 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
       const x=10+i*17,z=s*(half(x)-8.45)
       box(x,0,z,9,4.15,1.08,black)
       for(let j=-6;j<=6;j++)block(x+j*.7,z,.72)
+      // Brushed stainless plinth & framed enamel cassette panels with recessed shadow joints.
+      box(x,0,z,9.06,.18,1.14,steel)
       for(const k of sides){
         for(let col=0;col<6;col++)for(let row=0;row<3;row++){
           const a=x-4.48+col*1.5,y=.18+row*.79,d=z+k*.56
@@ -367,6 +386,16 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
         sign([x-1.82*k,2.58,d],[x+1.82*k,2.58,d],.54,0)
         box(x,2.49,z+k*.62,9,.08,.23,white)
         box(x+k*4.48,.18,z,.09,2.31,1.11,hall.lining)
+        // Corner vertical steel & amber trim framing each cross-passage.
+        box(x+k*4.54,0,z,.08,4.15,1.16,black)
+        box(x+k*4.58,.24,z,.04,2.24,1.19,0xffcf48)
+      }
+      // Overhead cross-passage transom beam with recessed downlight between adjacent cores.
+      if(i<5){
+        const gapX=x+8.5,gapZ=s*(half(gapX)-8.45)
+        box(gapX,3.44,gapZ,8.0,.71,1.12,black)
+        box(gapX,3.38,gapZ,7.9,.07,1.16,steel)
+        lamp([gapX-3.4,3.37,gapZ-.18],[gapX+3.4,3.37,gapZ-.18],[gapX+3.4,3.37,gapZ+.18],[gapX-3.4,3.37,gapZ+.18])
       }
       bench(x,z+s*1.14,s)
       const d=z-s*.61
@@ -494,6 +523,11 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
       }
     }
     stairBox(front,2.74,z,.22,.85,4.8,black)
+    if(kurvi&&shared&&landings.length>2){
+      // Illuminated yellow-amber surround framing Sörnäinen's shared A–E escalator bank.
+      stairBox(front,3.59,z,.22,.56,4.82,hall.lining)
+      for(const k of sides)stairBox(front,0,z+k*2.38,.24,3.59,.1,hall.lining)
+    }
     const face=front-s*.12
     if(shared&&landings.length>2){
       sign([face,2.8,z-s*2.3],[face,2.8,z+s*2.3],.72,combined)
@@ -509,7 +543,11 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
 
 export function createStations(stations:readonly Station[],quality:Quality){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
-  const rooms=stations.filter(s=>!s.platforms&&halls[s.id]).map(station=>build(station,stations,quality,maps,obstacles))
+  const rooms=stations.flatMap(station=>{
+    if(station.platforms)return []
+    const profile=getStationProfile(station.id)
+    return profile?[build(station,profile,stations,quality,maps,obstacles)]:[]
+  })
   for(const room of rooms)group.add(room.group)
   return {group,obstacles,
     update({x,y,z}:{x:number;y:number;z:number}){

@@ -1,5 +1,6 @@
 import { escalatorHeight, escalatorSpeed } from '../escalator/index.js'
 import { platformFor, stationFrame, type Station } from '../stations/frame.js'
+import { hallWalkHalf, planTicketHall } from './hall.js'
 
 interface Door { entrance:string; x:number; y:number; z:number; bearing:number }
 
@@ -69,6 +70,8 @@ export function passage(station:Station, point:Door, deck:0|1) {
     level += rise
     return {s,run,rise,base,speed:escalatorSpeed(run,Math.abs(rise))}
   })
+  const breaks = [0,a,u,v,w,length]
+  const hall = planTicketHall(station,door.label,breaks,flights)
 
   function sample(s:number, offset=0) {
     s = Math.max(0,Math.min(length,s))
@@ -90,10 +93,11 @@ export function passage(station:Station, point:Door, deck:0|1) {
       px = x + (s-length)*Math.sin(k)
       pz = z - (s-length)*Math.cos(k)
     }
-    let height = point.y, slope = 0, carry = 0, half = 1.54
+    let height = point.y, slope = 0, carry = 0, half = hallWalkHalf(hall,s)
     for (const f of flights) {
       const d = s-f.s
-      half = Math.min(half,1.38 + Math.max(-d,d-f.run,0)*.16)
+      const gap = Math.max(-d,d-f.run,0)
+      if (gap < 1) half = Math.min(half,1.38 + gap*.16)
       if (d < 0) break
       if (d > f.run) {
         height = f.base + f.rise
@@ -107,5 +111,5 @@ export function passage(station:Station, point:Door, deck:0|1) {
     return {x:px+offset*Math.cos(bearing), y:s===length ? y : height,
       z:pz+offset*Math.sin(bearing), bearing, half, carry, slope}
   }
-  return {length,sample,flights,breaks:[0,a,u,v,w,length],station,label:door.label}
+  return {length,sample,flights,breaks,station,label:door.label,hall}
 }
