@@ -44,23 +44,36 @@ const head=`
     vec2 seam=1.-smoothstep(vec2(width*.42),max(vec2(width),dims*dd),edge);
     return max(seam.x,seam.y)*(1.-smoothstep(.055,.4,max(dd.x,dd.y)));
   }
+  float rcSunRim=0.;
   // Filter each joint across its projected pixel width. The stone colour
   // also needs filtering when several rows fit in one pixel.
-  vec3 paving(vec2 cell,vec2 size,vec2 pixel,float width,float grainValue,float variation,
+  vec3 paving(vec2 cell,vec2 size,vec2 pixel,float width,float grainValue,float variation,float nearFade,
               out float stoneTone,out float recess){
+    vec2 footprint=pixel/size;
+    float span=max(footprint.x,footprint.y);
+    vec3 meanStone=vec3(1.-width*.82*(1./size.x+1./size.y));
+    if(span>=1. || nearFade==0.){
+      stoneTone=.5;
+      recess=0.;
+      return meanStone;
+    }
     vec2 face=fract(cell)-.5;
-    vec2 edge=(.5-abs(face))*size+width*.28*(grainValue-.5);
+    vec2 margin=(.5-abs(face))*size;
+    vec2 edge=margin+width*.28*(grainValue-.5);
     vec2 aa=max(pixel,.001);
     vec2 joint=clamp((width*.62-edge)/aa+.5,vec2(0.),min(width*1.24/aa,1.));
     vec2 rim=(1.-smoothstep(vec2(0.),width+aa,edge))*min(width/aa,1.);
-    float resolved=1.-smoothstep(.20,.93,max(pixel.x/size.x,pixel.y/size.y));
+    float resolved=1.-smoothstep(.14,1.,span);
+    // A pixel straddling a joint should not flip between two full stone colours.
+    vec2 coverage=min(margin*2./aa,1.);
+    float toneWeight=coverage.x*coverage.y;
     vec2 tone=texelFetch(grains,ivec2(mod(floor(cell),256.)),0).gb-.5;
-    stoneTone=.5+resolved*tone.x;
+    stoneTone=.5+resolved*toneWeight*tone.x;
     recess=resolved*max(joint.x,joint.y);
-    float bevel=dot(sign(face)*rim,sunDir.xz);
+    rcSunRim=.32*nearFade*resolved*dot(sign(face)*rim,sunDir.xz);
     vec3 stone=vec3(1.+variation*tone.x)+tone.y*vec3(.115,.029,-.074);
-    stone*=1.-.68*max(joint.x,joint.y)+.22*bevel;
-    return mix(vec3(1.-width*.82*(1./size.x+1./size.y)),stone,resolved);
+    stone=mix(vec3(1.),stone,toneWeight);
+    return mix(meanStone,stone*(1.-.68*max(joint.x,joint.y)),resolved);
   }
 `
 const fragment=`
@@ -78,8 +91,16 @@ const fragment=`
   vec2 pixel=fwidth(q);
   vec3 base=swatch(id);
   float nearBlend=1.-smoothstep(27.,155.,reach);
-  float speck=grain(p*6.2), patina=grain(p*.293), scatter=grain(p*.049);
-  vec3 fines=texture2D(grains,p*(83./256.)).rgb;
+  bool vegetation=id<3.5 || id==14.;
+  vec3 mineral=texture2D(grains,p*(.293/256.)).rgb;
+  float speck=grain(p*6.2), patina=mineral.r, scatter=grain(p*.049);
+  // Bend the repeating aggregate with metre-scale noise. Keep derivatives
+  // continuous across material boundaries, including grass alongside roads.
+  vec2 fineUV=p*(83./256.);
+  if(rcHigh)fineUV+=(mineral.gb-.5)*(12./256.);
+  vec2 dx=dFdx(fineUV),dy=dFdy(fineUV);
+  float scale=rcHigh && vegetation ? 26./83. : 1.;
+  vec3 fines=textureGrad(grains,fineUV*scale,dx*scale,dy*scale).rgb;
   float g=fines.r;
   float wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39);
   float stain=clamp(scatter*.5+patina*.5,.0,1.);
@@ -90,11 +111,11 @@ const fragment=`
     wear=1.+.38*(g-.5)+.095*(speck-.5);
     albedo*=1.+.11*(scatter-.5);
   }
-  if(id<3.5 || id==14.){
-    float m=grain(p*.71+speck*.22);
+  if(vegetation){
+    float m=rcHigh ? mineral.g : grain(p*.71+speck*.22);
     // Unclassified verges should read as one surface from the tram.
     // Avoid metre-wide patches of bare soil and sub-pixel grain at a distance.
-    float turf=grain(p*26.);
+    float turf=rcHigh ? fines.r : grain(p*26.);
     if(id==0.){
       albedo=base*mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain);
       albedo*=1.+(.16*(m-.5)+.28*(turf-.5))*nearBlend;
@@ -105,7 +126,7 @@ const fragment=`
     if(rcHigh){
       float dry=smoothstep(.35,.76,m*.48+patina*.32+speck*.20);
       albedo*=mix(vec3(.75,.91,1.02),vec3(1.075,1.01,.85),dry);
-      albedo*=1.+nearBlend*(.20*(turf-.5)+.32*(fines.g-.5));
+      albedo*=1.+nearBlend*(.11*(turf-.5)+.24*(fines.g-.5));
     }
     albedo=mix(albedo,albedo*vec3(1.55,.88,.68),autumn);
     albedo=mix(albedo,vec3(.865,.89,.93)*(.87+patina*.23),snow);
@@ -125,7 +146,7 @@ const fragment=`
       vec2 cell=q/size;
       cell.x+=.5*mod(floor(cell.y),2.);
       if(rcHigh){
-        vec3 stone=paving(cell,size,pixel,slab?.012:.008,g,slab?.20:.36,stoneTone,recess);
+        vec3 stone=paving(cell,size,pixel,slab?.012:.008,g,slab?.20:.36,nearBlend,stoneTone,recess);
         albedo*=mix(vec3(1.),stone,nearBlend);
       }else{
         stoneTone=rcHash(cell);
@@ -205,6 +226,8 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
     shader.vertexShader=vertexHead+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldPos=position;')
     shader.fragmentShader=head+(far?'uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
       shader.fragmentShader.replace('#include <color_fragment>',far?farFragment:fragment)
+    if(!far)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',
+      '#include <lights_fragment_end>\nreflectedLight.directDiffuse*=1.+rcSunRim;')
   }
   // The compiler maps live in custom uniforms, outside the standard
   // material texture slots. Also release them on a WebGL context reset.
