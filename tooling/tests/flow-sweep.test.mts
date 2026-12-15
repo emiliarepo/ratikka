@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {label,LoopWatch,matrix,parseCase,shard,trace} from '../qa/flow_sweep.mjs'
+import {reversedCall,label,LoopWatch,matrix,parseCase,shard,trace} from '../qa/flow_sweep.mjs'
 
 test('replay labels preserve service day, after-midnight seconds and live boarding',()=>{
   const id='9-1,5,25:07:03,6,9,mid'
@@ -67,4 +67,14 @@ test('actual service hours produce both directions, through trips and live board
       assert.ok(day.some(run=>run.depart[c.index]===c.seconds))
     }
   }
+})
+
+test('the last arrival can reopen with its paired reverse departure code only',()=>{
+  const run={reverses:true,next:{uid:'east'}}
+  assert.equal(reversedCall(run,'east',true,0),true)
+  assert.equal(reversedCall(run,'west',true,0),false)
+  assert.equal(reversedCall(run,'east',false,0),false)
+  assert.equal(reversedCall(run,'east',true,1),false)
+  assert.equal(reversedCall({...run,reverses:false},'east',true,0),false)
+  assert.equal(reversedCall({reverses:true},undefined,true,0),false)
 })

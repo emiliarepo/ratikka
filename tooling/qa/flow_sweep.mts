@@ -12,6 +12,7 @@ import {Ground,cellKey,hydrate} from '../web/core/spatial.js'
 import {fitBridges,section} from '../web/bridges/index.js'
 import {createSharing} from '../web/sharing/index.js'
 import {lengths} from '../web/interior/layout.js'
+import {x34Sections,x34Spec} from '../web/x34/spec.js'
 import {valmetSections,valmetSpec} from '../web/valmet/spec.js'
 import {createTraffic,overlaps} from '../web/traffic/index.js'
 import {finite,list,record} from '../web/core/rc.js'
@@ -60,6 +61,11 @@ function load(dir:string){
 }
 type World=ReturnType<typeof load>
 interface Scenario {key:string;day:number;seconds:number;index:number;last:number;mid:boolean}
+export function reversedCall(run:{reverses?:boolean;next?:{uid:string}}|undefined,active:string|undefined,
+  final:boolean,stop:number|undefined){
+  return final&&stop===0&&run?.reverses===true&&active!==undefined&&run.next?.uid===active
+}
+
 export function parseCase(value:string):Scenario{
   const match=/^([\w-]+),([0-6]),([012]\d):([0-5]\d)(?::([0-5]\d))?,(\d+),(\d+)(,mid)?$/.exec(value)
   assert.ok(match,'Expected route,day,HH:MM[:SS],first,last[,mid]')
@@ -194,6 +200,7 @@ function runCase(world:World,c:Scenario,hz:number,suppress:boolean,starts:boolea
       const add=(parts:readonly Section[],sizes:readonly number[],w:number)=>parts.forEach((b,j)=>bodies.push({...b,
         tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),h:sizes[j]/2,w}))
       add(bodySections(game.route,t.s,lengths,t.flip),lengths,1.35)
+      if(game.stock==='x34')add(x34Sections(game.route,t.s),x34Spec.lengths,x34Spec.width/2)
       if(game.stock==='valmet')add(valmetSections(game.route,t.s),valmetSpec.lengths,valmetSpec.width/2)
       const current=new Map<number,ViewActor & RoadBox>()
       for(const a of traffic.update({dt:0,focus,limit:Infinity})){
@@ -208,7 +215,8 @@ function runCase(world:World,c:Scenario,hz:number,suppress:boolean,starts:boolea
       for(const p of previous.values())if(p.d<85**2)assert.ok(current.has(p.id),'lost '+p.id)
       previous=current
       const stop=route.stops[next]
-      if(t.doors>.9&&t.stop!==undefined&&game.route.stops[t.stop]?.code===stop.code){
+      const reversed=reversedCall(run,game.ride?.run.uid,next===route.serviceCount-1,t.stop)
+      if(t.doors>.9&&t.stop!==undefined&&(game.route.stops[t.stop]?.code===stop.code||reversed)){
         assert.ok(game.key===key?t.stop===next:next===route.serviceCount-1&&t.stop===0,'skipped stop')
         assert.ok(Math.abs(t.speed)<.1&&Math.hypot(focus.x-route.pose(stop.s).x,focus.z-route.pose(stop.s).z)<6.5,'wrong berth')
         next++
