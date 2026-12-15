@@ -1,3 +1,4 @@
+import {panelGeometry} from '../../view/panels.js'
 import {Color,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
 
 export type Point=[number,number,number]
@@ -53,14 +54,16 @@ export function stationFrame(station:Station){
 
 export class Batch {
   private positions:number[]=[]
+  private panels:number[]=[]
   private colors:number[]=[]
   private uv:number[]=[]
   private indices:number[]=[]
   constructor(private world:(p:Point)=>Point,private map?:Texture){}
   quad(a:Point,b:Point,c:Point,d:Point,color:number,light=[1,1,1,1],u=1,v=1,offset=0){
     const i=this.positions.length/3,base=new Color(color)
+    if(!this.map)this.panels.push(this.indices.length)
     for(const [j,p] of [a,b,c,d].entries()){
-      this.positions.push(...this.world(p))
+      this.positions.push(...p)
       this.colors.push(base.r*light[j],base.g*light[j],base.b*light[j])
     }
     this.uv.push(0,offset,u,offset,u,v+offset,0,v+offset)
@@ -78,12 +81,18 @@ export class Batch {
     this.quad(a,c,d,e,color,[.36,.36,.36,.36])
   }
   finish(group:Group){
-    const geometry=new BufferGeometry()
-    geometry.setAttribute('position',new Float32BufferAttribute(this.positions,3))
-    geometry.setAttribute('color',new Float32BufferAttribute(this.colors,3))
-    if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
-    geometry.setIndex(this.indices)
     const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false})
+    const p=this.positions
+    // Resolve shared faces before the island's taper or track curvature separates their vertices.
+    const geometry=panelGeometry({p,c:this.colors,i:this.indices,project:this.world},this.panels,material)??new BufferGeometry()
+    if(!geometry.index){
+      const position=new Float32Array(p.length)
+      for(let j=0;j<p.length;j+=3)position.set(this.world([p[j],p[j+1],p[j+2]]),j)
+      geometry.setAttribute('position',new Float32BufferAttribute(position,3))
+      geometry.setAttribute('color',new Float32BufferAttribute(this.colors,3))
+      geometry.setIndex(this.indices)
+    }
+    if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
     group.add(new Mesh(geometry,material))
     return ()=>{geometry.dispose();material.dispose()}
   }

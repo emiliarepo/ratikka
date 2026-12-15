@@ -73,7 +73,6 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
     }
     wall(-4.7,-1.7,5.9,0x646264)
     wall(-4.67,2.1,.95,0xe3ded3)
-    wall(-4.64,2.42,.51,red)
     wall(-4.64,2.01,.1,black)
     wall(-4.64,.35,.08,steel)
     wall(-4.63,-.52,.11,0xc59339)
@@ -91,7 +90,20 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
         letters.quad(p(m+s*(period/2-.13),.55,-4.61),p(m-s*(period/2-.13),.55,-4.61),
           p(m-s*(period/2-.13),1.9,-4.61),p(m+s*(period/2-.13),1.9,-4.61),0xffffff,[.46,.46,.88,.88],1,.98/rows,(row+.01)/rows)
       }
-      if(i%2===0)sign(p(m+s*1.86,2.39,-4.59),p(m-s*1.86,2.39,-4.59),.58,0)
+      // The name replaces a span of stripe at the same depth and height.
+      const ribbon=(x:number,top:boolean)=>p(x,top?2.93:2.42,-4.64)
+      function band(a:number,b:number,name=false){
+        if(name&&s>0)[a,b]=[b,a]
+        const batch=name?letters:solid
+        batch.quad(ribbon(a,false),ribbon(b,false),ribbon(b,true),ribbon(a,true),
+          name?0xffffff:red,[.86,.86,1,1],1,.97/rows,.015/rows)
+      }
+      if(i%2===0){
+        const w=Math.min(1.86,period*.48)
+        band(x,m-w)
+        band(m-w,m+w,true)
+        band(m+w,end)
+      }else band(x,end)
       if(narrow){
         const z=s*(half(m)-1.04)
         box(m,3.54,z,period-.015,.57,1.98,hall.lining)
@@ -122,8 +134,8 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
         for(const d of sides)box(m,3.3,z+d*1.25,.04,narrow?2.54:.55,.04,steel)
         for(const k of sides){
           const exit=landings.findIndex(([u])=>k*(u-m)>0)
-          if(exit<0&&!island)continue
-          sign([m-k*.08,2.8,z-1.51*k],[m-k*.08,2.8,z+1.51*k],.47,shared?combined:exit+1)
+          const row=exit<0?(s>0?eastbound:westbound):shared?combined:exit+1
+          sign([m-k*.08,2.8,z-1.51*k],[m-k*.08,2.8,z+1.51*k],.47,row)
         }
       }
       if(narrow||island)continue
@@ -340,7 +352,7 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
         }
         box(x,2.58,z+k*.56,9,.54,.07,red)
         const d=z+k*.604
-        sign([x-1.82*k,2.59,d],[x+1.82*k,2.59,d],.52,0)
+        sign([x-1.82*k,2.58,d],[x+1.82*k,2.58,d],.54,0)
         box(x,2.49,z+k*.62,9,.08,.23,white)
         box(x+k*4.48,.18,z,.09,2.31,1.11,hall.lining)
       }

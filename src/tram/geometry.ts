@@ -34,7 +34,7 @@ function rgb(hex: number) {
 }
 
 // Accumulate indexed triangles by finish, so a whole saloon costs one opaque draw.
-export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THREE.Material>>, staticBody = false) {
+export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THREE.Material>>) {
   const panels: number[] = [];
   const buffers = new Map<Finish, Buffer>();
   const surface: number[] = [];
@@ -77,7 +77,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
       .scale(vertex.set(w, h, d))
       .setPosition(x, y, z);
     const end = solid(cube, color, type);
-    if (staticBody && !pitch && type === 'paint' && surface.at(-1) !== 1) {
+    if (type === 'paint' && surface.at(-1) !== 1) {
       for (let j = end - 36; j < end; j += 6) panels.push(j);
     }
   }

@@ -76,7 +76,7 @@ export function createX34({
     group.add(part);
     part.name = 'X34 ' + 'ACB'[i];
     part.position.z = centres[i];
-    const b = batch(part, materials, !low);
+    const b = batch(part, materials);
     body(b, i, part, materials, low, moves);
     if (!low) saloon(b, i);
     b.finish();

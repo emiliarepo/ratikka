@@ -7,7 +7,7 @@ const silvers=[0x95928e,0x908b87,0x999591,0xaaa49c,0x96928d,0x8e8885,0xa49e98]
 const pinks=[0x908176,0x93867a,0x877b74,0xa4958a,0x978780,0x847974]
 
 export class Stonework{
-  stone=new Batch('static')
+  stone=new Batch()
   glass=new Batch()
   private seed=2408
   random(){
