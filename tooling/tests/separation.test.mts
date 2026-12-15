@@ -190,7 +190,6 @@ test('waiting advances a queue, a clock seek to another week resets it',()=>{
 test('road priority requires a real request to move with clear track',()=>{
   const table=fixture(),cab=new Cab(table.routes[key],25)
   const road:RoadRoom=()=>0
-  road.recovery=false
   const claims:{uid?:string;dir:number}[]=[]
   road.claim=(car,dir)=>claims.push({uid:car.uid,dir})
   drive(cab,.01,{},[],undefined,road)
@@ -199,7 +198,7 @@ test('road priority requires a real request to move with clear track',()=>{
   drive(cab,.01,{power:1},[{key,s:25+spacing}],undefined,road)
   assert.equal(claims.length,0)
   drive(cab,.01,{power:1},[],undefined,road)
-  assert.deepEqual(claims,[{uid:undefined,dir:1}])
+  assert.deepEqual(claims,[{uid:'own',dir:1}])
   claims.length=0
   assert.equal(cab.toggleDoors(),'opening')
   for(let i=0;i<240;i++)drive(cab,1/60,{power:1},[],undefined,road)
@@ -217,7 +216,6 @@ test('a scheduled road claim follows the waiting duty and clears at the next ber
   const table=fixture(),q=new Separation(table,95),uid=table.runs[key][0][0].uid
   let held=false,reached=false,requests=0
   const road:RoadRoom=car=>car.uid===uid&&!held?Math.max(0,175-car.s):Infinity
-  road.recovery=false
   road.claim=(car,dir)=>{
     assert.equal(car.uid,uid)
     assert.equal(dir,1)
@@ -233,58 +231,62 @@ test('a scheduled road claim follows the waiting duty and clears at the next ber
 })
 
 for(const hz of [15,60]){
-  test('a persistent road obstruction releases only the delayed car at '+hz+' Hz',()=>{
+  test('a scheduled car waits for physical clearance and completes the next stop at '+hz+' Hz',()=>{
     const table=fixture(),q=new Separation(table,95),id=table.runs[key][0][0].uid
-    const road: RoadRoom=e=>e.key!==key||e.s>185?Infinity:Math.max(0,175-e.s)
-    let releases=0
-    road.recovery=car=>{if(car.uid===id)releases++}
-    let heldAt: number|undefined,movedAt: number|undefined,served=false,last: SeenCar|undefined
-    for(let i=0;i<118*hz;i++){
-      const time=95+i/hz
-      const car=q.at(time,null,null,road).find(e=>e.uid===id)
+    let blocked=true,alarms=0,served=false,last:SeenCar|undefined
+    const road:RoadRoom=e=>e.key===key&&blocked?Math.max(0,175-e.s):Infinity
+    road.onStall=car=>{if(car.uid===id)alarms++}
+    for(let i=0;i<195*hz;i++){
+      blocked=i<110*hz
+      const car=q.at(95+i/hz,null,null,road).find(e=>e.uid===id)
       if(!car)continue
       if(last)assert.ok(car.s>=last.s&&car.s-last.s<=13/hz)
-      if(car.s>174.999&&car.speed<.001)heldAt??=time
-      if(car.s>175.001)movedAt??=time
-      if(car.s>175.001&&car.s<185)assert.ok(car.speed<=1.81)
+      if(blocked)assert.ok(car.s<=175.00001,'entered an occupied crossing')
+      if(i===109*hz){
+        assert.ok(Math.abs(car.s-175)<.001)
+        assert.equal(car.speed,0)
+        assert.equal(car.doors,0)
+        assert.equal(alarms,1)
+      }
       if(car.stop===1&&car.doors>.9)served=true
       last=car
     }
-    assert(heldAt!==undefined&&movedAt!==undefined)
-    assert.ok(movedAt-heldAt>29.7&&movedAt-heldAt<31,JSON.stringify({heldAt,movedAt}))
     assert.ok(served)
-    assert.equal(releases,1)
+    assert.equal(alarms,1)
   })
-  test('another tram clearing a road queue suspends recovery at '+hz+' Hz',()=>{
-    const cab=new Cab(fixture().routes[key],25)
-    const road:RoadRoom=()=>0
-    let releases=0,serving=true
-    road.recovery=()=>releases++
-    road.yielding=()=>serving
-    const hold=(seconds:number)=>{
-      for(let i=0;i<seconds*hz;i++)drive(cab,1/hz,{power:1},[],undefined,road)
+  test('a cab stays outside a blocked lane in both directions at '+hz+' Hz',()=>{
+    for(const dir of [1,-1] as const){
+      const cab=new Cab(fixture().routes[key],300)
+      cab.direction=dir
+      const road:RoadRoom=()=>0
+      let alarms=0,serving=true
+      road.onStall=()=>alarms++
+      road.yielding=()=>serving
+      const hold=(seconds:number)=>{
+        for(let i=0;i<seconds*hz;i++)drive(cab,1/hz,{power:1},[],undefined,road)
+        assert.equal(cab.s,300)
+      }
+      hold(50)
+      serving=false
+      hold(28)
+      assert.equal(alarms,0)
+      hold(70)
+      assert.equal(alarms,1)
+      for(let i=0;i<6*hz;i++)drive(cab,1/hz,{power:1},[],undefined,()=>Infinity)
+      assert.ok(dir*(cab.s-300)>1)
     }
-    hold(50)
-    assert.equal(cab.s,25)
-    serving=false
-    hold(28)
-    assert.equal(releases,0)
-    assert.equal(cab.s,25)
-    hold(4)
-    assert.equal(releases,1)
-    assert.ok(cab.s>25)
   })
-  test('diagnostic replay can suppress recovery at '+hz+' Hz',()=>{
-    const cab=new Cab(fixture().routes[key],25)
-    const road:RoadRoom=()=>0
-    road.recovery=false
-    for(let i=0;i<45*hz;i++)drive(cab,1/hz,{power:1},[],undefined,road)
-    assert.equal(cab.s,25)
-    let releases=0
-    road.recovery=()=>releases++
-    for(let i=0;i<32*hz;i++)drive(cab,1/hz,{power:1},[],undefined,road)
-    assert.equal(releases,1)
-    assert.ok(cab.s>25)
+  test('accelerated passenger time keeps the same road bound at '+hz+' Hz',()=>{
+    const table=fixture(),q=new Separation(table,95),id=table.runs[key][0][0].uid
+    const road:RoadRoom=e=>Math.max(0,175-e.s)
+    q.at(95,null,null,road)
+    for(let i=1;i<=38;i++){
+      const time=95+i*2
+      const car=q.at(time,null,null,road).find(e=>e.uid===id)
+      assert.ok(car&&car.s<=175.00001,'stepped through an obstruction when time advanced')
+    }
+    const car=q.at(171+1/hz,null,null,road).find(e=>e.uid===id)
+    assert.ok(car&&Math.abs(car.s-175)<.001)
   })
   test('a road timeout never releases a tram leader or replaces driver input at '+hz+' Hz',()=>{
     const cab=new Cab(fixture().routes[key],25)
@@ -308,6 +310,8 @@ for(const hz of [15,60]){
     hold(29,{power:1})
     assert.equal(cab.s,25)
     hold(12,{power:1},[{key,s:25+spacing+5}])
+    assert.equal(cab.s,25)
+    hold(12,{power:1},[{key,s:25+spacing+5}],()=>Infinity)
     assert.ok(cab.s>28&&cab.s<=30)
   })
 }

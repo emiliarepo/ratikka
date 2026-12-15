@@ -118,7 +118,7 @@ function runCase(world:World,c:Scenario,hz:number,suppress:boolean,starts:boolea
   game.roads=traffic
   const room:RoadRoom=traffic.room
   const loops=new LoopWatch()
-  let emergency:unknown,stalledLoop:unknown
+  let roadStall:unknown,stalledLoop:unknown
   function evidence(car:Car){
     const focus=routes[car.key].pose(car.s)
     const roads=traffic.inspect(focus,Infinity)
@@ -145,7 +145,7 @@ function runCase(world:World,c:Scenario,hz:number,suppress:boolean,starts:boolea
     return {chains,clock:game.clock,car:{key:car.key,uid:car.uid,s:car.s},road:traffic.blocker(car),
       vehicles,roads:roads.filter(a=>a.blockedBy!==undefined||a.id===traffic.blocker(car))}
   }
-  room.recovery=suppress?false:car=>{emergency??=evidence(car)}
+  room.onStall=suppress?undefined:car=>{roadStall??=evidence(car)}
   const time=day*86400+seconds
   const {run,offset}=table.ride(key,index,time)
   game.start({mode:'ride',key,index,time,...(mid?{rideId:run.uid,offset,
@@ -166,7 +166,7 @@ function runCase(world:World,c:Scenario,hz:number,suppress:boolean,starts:boolea
       assert.ok(game.ride&&game.controlled===uid,'changed vehicle')
       assert.ok(!game.separation.staged.has(uid),'controlled vehicle staged')
       assert.equal(game.traffic.filter(e=>e.uid===uid).length,1,'controlled vehicle count')
-      assert.ok(!emergency,'emergency recovery')
+      assert.ok(!roadStall,'road blocked for 30 seconds')
       if(starts)return stats()
       const chart=game.separation.held.get(uid)?.local??game.clock-game.ride.offset
       const train={uid,key:game.key,s:t.s,speed:t.speed,flip:t.flip}
@@ -220,7 +220,7 @@ function runCase(world:World,c:Scenario,hz:number,suppress:boolean,starts:boolea
     assert.ok(!stalledLoop,'stalled road loop')
     assert.ok(observations,'empty street replay')
   }catch(error){
-    return {...stats(),failure:error instanceof Error?error.message:String(error),firstWait,emergency,stalledLoop,
+    return {...stats(),failure:error instanceof Error?error.message:String(error),firstWait,roadStall,stalledLoop,
       staged:[...game.separation.staged.keys()],...evidence({uid,key:game.key,s:game.train.s,speed:game.train.speed})}
   }
   return stats()

@@ -52,9 +52,10 @@ nice -n 15 node qa/flow_sweep.mjs --case=9-1,5,11:17,0,26 --hz=15 --no-recovery
 nice -n 15 node qa/flow_sweep.mjs --case=1-1,4,07:07,0,1 --hz=60
 ```
 
-Recheck 15 Hz failures at 60 Hz. Production road recovery is enabled by
-default and any use fails the case. Disable it to measure the underlying
-freeze. The sweep checks the controlled vehicle's presence, staging, stop
+Recheck 15 Hz failures at 60 Hz. Road clearance always limits motion.
+By default the sweep flags a continuous road-only stall at 30 seconds.
+The historical `--no-recovery` option lets that diagnostic run to the
+longer freeze threshold. The sweep checks the controlled vehicle's presence, staging, stop
 sequence and berth, road actor jumps and disappearance, tram body contact
 and road collisions. It snapshots a frozen duty clock at eight seconds
 and fails at 45 consecutive seconds or five minutes past expected arrival.

@@ -614,9 +614,8 @@ for(const hz of [15,60])test('a stopped cab keeps priority over new approaches i
     for(const order of permutations(starts)){
       const sim=createTraffic({version:1,modes:{car}},ground,routes,order)
       const road:RoadRoom=sim.room
-      road.recovery=false
       const cab=new Cab(route,x,{direction})
-      const train=()=>({key,s:cab.s,speed:cab.speed})
+      const train=()=>({uid:'own',key,s:cab.s,speed:cab.speed})
       sim.advance(0,[train()],{x,z:0})
       assert.equal(sim.room(train(),direction),0)
       // Reverse is limited to 3.34 m/s. Allow 22 s for the same
@@ -652,9 +651,8 @@ test('tram priority leaves the exit of a three-car queue clear in all six orders
     for(const order of permutations(starts)){
       const sim=createTraffic({version:1,modes:{car}},ground,routes,order)
       const road:RoadRoom=sim.room
-      road.recovery=false
       const cab=new Cab(route,100)
-      const train=()=>({key,s:cab.s,speed:cab.speed})
+      const train=()=>({uid:'own',key,s:cab.s,speed:cab.speed})
       sim.advance(0,[train()],focus)
       for(let i=0;i<18*30;i++){
         drive(cab,1/30,{power:1},[],undefined,road)

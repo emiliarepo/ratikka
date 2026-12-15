@@ -13,7 +13,7 @@ export interface RoadRoom {
   (t:Car & {flip?:boolean},dir?:number):number
   claim?(t:Car,dir:number):void
   yielding?(t:Car & {flip?:boolean},dir?:number):boolean
-  recovery?:false|((car:Car)=>void)
+  onStall?(car:Car):void
 }
 export type Projection = (a: Car,b: Car,direction: number)=>number
 export interface TrafficEntry extends ActiveRun {
@@ -126,58 +126,44 @@ function clearance(car: Car,others: readonly Car[],project: Projection,direction
   return Math.max(0,room)
 }
 
-// If a road queue has absolutely no exit, creep through just that queue.
-// Keep rail clearance, door interlocks and the service chart independent.
-// All times use the simulation clock, including accelerated passenger rides.
-const roadTimeout=30
-const creepSpeed=1.8
-class RoadHold {
-  key=''
-  direction=0
-  start=0
-  elapsed=0
-  allow(car:Car,dir:number,dt:number,rail:number,road:number,wantsMotion:boolean,recovery:RoadRoom['recovery']){
-    if(recovery===false||rail<=.05||!wantsMotion||this.direction!==dir||this.key!==car.key||
-        (car.s-this.start)*dir<-.05||(car.s-this.start)*dir>26||road>2){
-      this.direction=dir
-      this.key=car.key
-      this.elapsed=0
-      this.start=car.s
-    }
-    if(recovery===false||!wantsMotion||road>2||rail<=.05)return false
-    if(this.elapsed>=roadTimeout)return true
-    if(road>.1||road>=rail||Math.abs(car.speed??0)>.08||Math.abs(car.s-this.start)>.6){
-      this.elapsed=0
-      this.start=car.s
-      return false
-    }
-    this.elapsed+=dt
-    if(this.elapsed<roadTimeout)return false
-    recovery?.(car)
-    return true
+// A stalled road user is diagnostic evidence. Time never grants right of way.
+interface RoadWait {key:string;dir:number;s:number;elapsed:number}
+const cabWaits=new WeakMap<DrivingCab,RoadWait>()
+function observeWait<K extends object|string>(
+  waits:{get(k:K):RoadWait|undefined;set(k:K,v:RoadWait):void;delete(k:K):boolean},
+  id:K,car:Car,dir:number,dt:number,
+  room:RoadRoom,blocked:boolean,
+){
+  if(!room.onStall||!blocked||Math.abs(car.speed??0)>.08||room.yielding?.(car,dir)){
+    waits.delete(id)
+    return
   }
+  let wait=waits.get(id)
+  if(!wait||wait.key!==car.key||wait.dir!==dir||Math.abs(wait.s-car.s)>.6){
+    wait={key:car.key,dir,s:car.s,elapsed:0}
+    waits.set(id,wait)
+  }
+  const elapsed=wait.elapsed
+  wait.elapsed+=dt
+  if(elapsed<30&&wait.elapsed>=30)room.onStall(car)
 }
-const cabHolds=new WeakMap<DrivingCab,RoadHold>()
 
 // Feed the cab's own jerk-limited brake. The final bound also protects a
 // reversing driver and covers an already unsafe initial speed or steep grade.
 export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: readonly Car[],project: Projection=distance,roadRoom?:RoadRoom){
   const dir=cab.direction,v=Math.abs(cab.speed)
-  const car={key:cab.route.key,s:cab.s,speed:cab.speed,flip:cab.flip}
+  const car={key:cab.route.key,s:cab.s,speed:cab.speed,flip:cab.flip,uid:'own'}
   const rail=clearance(car,traffic,project,dir)
   const road=roadRoom?.(car,dir)??Infinity
-  let creep=false
   const move=(input.power??0)>0&&!input.brake&&!input.emergency&&!cab.open&&!cab.doors&&!cab.interlock
-  if(move&&road<=2&&rail>road)roadRoom?.claim?.(car,dir)
-  if(road<=2&&!roadRoom?.yielding?.(car,dir)){
-    let hold=cabHolds.get(cab)
-    if(!hold)cabHolds.set(cab,hold=new RoadHold())
-    creep=hold.allow(car,dir,dt,rail,road,move,roadRoom?.recovery)
-  }else cabHolds.delete(cab)
-  const room=creep?rail:Math.min(rail,road)
+  const demand=move&&road<=2&&rail>road&&rail>.05
+  if(demand)roadRoom?.claim?.(car,dir)
+  if(roadRoom?.onStall)observeWait(cabWaits,cab,car,dir,dt,roadRoom,demand&&road<=.1)
+  else cabWaits.delete(cab)
+  const room=Math.min(rail,road)
   const limit=cab.s+dir*room
   const stop=v*v/1.8+v*1.6+Math.max(0,cab.acceleration)*2
-  cab.step(dt,room<=stop||creep&&v>=creepSpeed?{...input,brake:1}:input)
+  cab.step(dt,room<=stop?{...input,brake:1}:input)
   if(dir*(cab.s-limit)>0){
     cab.s=limit
     cab.speed=cab.acceleration=cab.traction=0
@@ -239,7 +225,7 @@ export class Separation{
   project: Projection
   held=new Map<string,HeldEntry>()
   staged=new Map<string,HeldEntry>()
-  private roadHolds=new Map<string,RoadHold>()
+  private roadWaits=new Map<string,RoadWait>()
   initial: boolean
   previous: TrafficEntry[]=[]
 
@@ -313,7 +299,7 @@ export class Separation{
     // during the skip so an approaching car cannot leap past a parked cab.
     // A seek to another part of the service week starts a fresh snapshot.
     if(time<this.time||time-this.time>3600){
-      this.roadHolds.clear()
+      this.roadWaits.clear()
       this.held.clear()
       this.staged.clear()
       this.initial=true
@@ -331,14 +317,15 @@ export class Separation{
         while(this.time<end)this.update(Math.min(end,this.time+.5),null,null)
       }
     }
-    while((own||this.held.size||this.table.sharing)&&time-this.time>.5)this.update(this.time+.5,own,displaced)
+    while((roadRoom||own||this.held.size||this.table.sharing)&&time-this.time>.5)
+      this.update(this.time+.5,own,displaced,roadRoom)
     return this.update(time,own,displaced,roadRoom)
   }
   update(time: number,own?: Car|null,displaced?: string|null,roadRoom?:RoadRoom): TrafficEntry[]{
     const dt=time-this.time
     this.time=time
     const all=this.table.at(time)
-    if(!roadRoom)this.roadHolds.clear()
+    if(!roadRoom)this.roadWaits.clear()
     if(!roadRoom&&!own&&!this.held.size&&!this.table.sharing){
       this.previous=displaced?all.filter(e=>e.uid!==displaced):all
       return this.previous
@@ -346,7 +333,7 @@ export class Separation{
     const live=new Map<string,TrafficEntry>()
     for(const e of all)if(e.uid!==displaced)live.set(e.uid,e)
     if(displaced!=null){
-      this.roadHolds.delete(displaced)
+      this.roadWaits.delete(displaced)
       this.held.delete(displaced)
       this.staged.delete(displaced)
     }
@@ -378,21 +365,13 @@ export class Separation{
           }
         }else rail=clearance(e,held?traffic:leaders,this.project)
         const road=roadRoom?.(e)??Infinity
-        let available=Math.min(rail,road)
-        if(road<=2&&e.active&&e.doors===0&&rail>road){
+        const available=Math.min(rail,road)
+        if(roadRoom&&road<=2&&e.active&&e.doors===0&&rail>road&&rail>.05){
           const local=e.local??(time-dt-e.offset)
           const moving=e.stop<0&&!e.run.layover||this.table.charts[e.key].sample(e.run,local+dt).s>e.s+1e-10
-          if(moving)roadRoom?.claim?.(e,1)
-          if(roadRoom?.yielding?.(e))this.roadHolds.delete(e.uid)
-          else{
-            let hold=this.roadHolds.get(e.uid)
-            if(!hold)this.roadHolds.set(e.uid,hold=new RoadHold())
-            if(hold.allow(e,1,dt,rail,road,moving,roadRoom?.recovery)){
-              // Invert the normal braking envelope for a walking-speed release.
-              available=Math.min(rail,creepSpeed**2/2+e.speed*dt)
-            }
-          }
-        }else this.roadHolds.delete(e.uid)
+          if(moving)roadRoom.claim?.(e,1)
+          if(roadRoom.onStall)observeWait(this.roadWaits,e.uid,e,1,dt,roadRoom,moving&&road<=.1)
+        }else this.roadWaits.delete(e.uid)
         if(!held&&available>e.speed*dt+(e.speed+1.2*dt)**2/2)continue
         if(held&&available<1e-5&&!e.speed&&e.stop<0&&!e.run.layover){
           if(e.acceleration)this.held.set(e.uid,{...e,local:held.local,acceleration:0})
@@ -447,7 +426,7 @@ export class Separation{
         live.set(uid,e)
       }
     }
-    for(const id of this.roadHolds.keys())if(!live.has(id))this.roadHolds.delete(id)
+    for(const id of this.roadWaits.keys())if(!live.has(id))this.roadWaits.delete(id)
     this.previous=Array.from(live.values())
     return this.previous.slice()
   }

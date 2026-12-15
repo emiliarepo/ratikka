@@ -74,11 +74,11 @@ function ride(key:string,hz:number,period:number){
   assert.ok(day>=0)
   const time=day*86400+period
   const game=new Session(routes,table,ground)
-  let recoveries=0
+  let roadStalls=0
   const room:RoadRoom=traffic.room
-  room.recovery=suppress?false:car=>{
-    recoveries++
-    console.error('recovery',game.clock,car.uid??'cab',car.key,car.s,traffic.blocker(car),traffic.inspect(routes[car.key].pose(car.s),55))
+  room.onStall=suppress?undefined:car=>{
+    roadStalls++
+    console.error('road stall',game.clock,car.uid??'cab',car.key,car.s,traffic.blocker(car),traffic.inspect(routes[car.key].pose(car.s),55))
   }
   game.roads=traffic
   // From Kuusitie, keep the full approach to Karhupuisto. Starting at the
@@ -183,8 +183,8 @@ function ride(key:string,hz:number,period:number){
   const elapsed=process.cpuUsage(cpu)
   assert.ok(seen.size>0,'empty street replay')
   console.log(JSON.stringify({key,hz,trip,frames,observations,actors:seen.size,longestHold:longest,roadWait,yieldWait,railWait,otherWait,dwell,braking,
-    recoveries,suppress,seconds:game.clock-started,cpuMs:(elapsed.user+elapsed.system)/1000}))
-  assert.equal(recoveries,0,'road recovery used')
+    roadStalls,suppress,seconds:game.clock-started,cpuMs:(elapsed.user+elapsed.system)/1000}))
+  assert.equal(roadStalls,0,'road blocked for 30 seconds')
 }
 
 const keys=direction==='all'?Object.keys(table.runs):direction?[direction]:['13-0','13-1']

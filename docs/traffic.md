@@ -215,9 +215,10 @@ node qa/road-ride.mjs web/city all --full --time=17:32 --time=07:30
 The test selects the first service day of each line and books the next
 departure. The cab test uses power, brake and door controls at the requested
 time. It checks each open-door visit within 6.5 m of the physical berth,
-including a change of route at a shared terminal. A normal run fails on
-any road recovery, including another tram in the session. `--no-recovery`
-disables that release for every tram. The limit is 45 simulated seconds,
+including a change of route at a shared terminal. A normal run flags a
+30-second road-only stall on any duty. The old `--no-recovery` option
+suppresses that diagnostic to measure longer waits. A tram must wait
+for space in either mode. The journey limit is 45 simulated seconds,
 or 15 around Havis Amanda. On the first leg from Arabianranta only,
 a confirmed wait behind another service can add up to 55 seconds. This
 covers the scheduled inbound crawl around the bend. The 17:32 line 6
@@ -532,3 +533,23 @@ The H0344 to H0239 leg passed 6,152 and 24,614 road-user observations
 without contacts, jumps, nearby losses or recovery. Both full rides
 still used the existing recovery before H0344 near 2,770, 2,796, 3,138,
 3,164 and 8,915.5 metres. These earlier queues remain unresolved.
+
+### Clearance remains binding
+
+The 30-second fallback used to let a cab or a scheduled duty enter an
+occupied crossing at walking speed. Its timer also ran on unobserved
+trams. This could free one queue by driving through the car at its
+head. Travel is now bounded by both rail separation and actual road
+clearance, including intermediate steps on accelerated rides. An
+explicit jump to another departure reseeds road actors.
+
+A cab uses one identity while requesting priority, moving and parking.
+The grant expires when it parks. An optional observer flags 30 seconds
+of continuous road-only waiting for diagnosis. It cannot change
+clearance. The player still controls braking and power.
+
+The focused 15 and 60 Hz fixtures keep the obstruction in place after
+the previous timeout. Both gears wait for a real exit. The scheduled
+duty serves the next stop once the obstruction clears. These checks
+establish collision behaviour at a blocked lane. The network sweep
+checks separately whether traffic can actually get out of the way.
