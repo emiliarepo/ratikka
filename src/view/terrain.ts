@@ -31,8 +31,19 @@ const head=`
   uniform sampler2D rcLand, grains, rcTint;
   uniform vec3 rcOrigin;
   uniform bool rcHigh;
-  uniform float t, night, rain, snow, autumn;
-  uniform vec3 skyMid,sunDir,sunlight;
+  uniform float t, night, rain, snow, autumn, sunBright;
+  uniform vec3 skyMid,skyTop,sunDir,sunlight;
+  float rcRough=.88, rcSpec=0.;
+  float rcGGX(vec3 n,vec3 v,vec3 l,float rough){
+    vec3 h=normalize(v+l);
+    float nh=max(dot(n,h),0.),nv=max(dot(n,v),.001),nl=max(dot(n,l),0.);
+    float a=max(rough*rough,.012),a2=a*a;
+    float d=nh*nh*(a2-1.)+1.;
+    float D=a2/(3.14159*d*d);
+    float k=(rough+1.)*(rough+1.)*.125;
+    float G=(nv/(nv*(1.-k)+k))*(nl/(nl*(1.-k)+k));
+    return min(D*G/(4.*nv*nl+.001),6.);
+  }
   float grain(vec2 p){return texture2D(grains,p/256.).x;}
   vec3 swatch(float id){return texture2D(rcTint,vec2((id+.5)/32.,.5)).rgb;}
   vec3 perimeter(){
@@ -229,6 +240,36 @@ const fragment=`
   // Saturated shoreline band and a narrow, wet granite edge.
   float wet=1.-smoothstep(.21,.89,worldPos.y);
   albedo*=1.-wet*.44;
+  if(rcHigh){
+    bool slabM=id==6.||id==10.||id==12.||id==16.||id==19.;
+    bool settM=id==11.||id==22.||id==13.||id==20.||id==17.;
+    bool asphaltM=id==7.||id==8.||id==23.||id==24.;
+    if(vegetation){
+      rcRough=.95;rcSpec=0.;
+    }else if(asphaltM){
+      rcRough=clamp(.54+.20*(.5-fines.b),.34,.78);
+      rcSpec=.34;
+    }else if(settM){
+      rcRough=mix(.40,.90,recess);
+      rcSpec=.46*(1.-recess*.85);
+    }else if(slabM){
+      rcRough=mix(.50,.90,recess);
+      rcSpec=.34*(1.-recess*.8);
+    }else if(id==25.){
+      rcRough=.52;rcSpec=.30;
+    }else if(id==4.){
+      rcRough=.64;rcSpec=.28;
+    }else{
+      rcRough=.86;rcSpec=.06;
+    }
+    if(!vegetation){
+      float puddle=rain*smoothstep(.26,.62,patina+speck*.22)*(1.-snow);
+      float damp=max(puddle,wet*.85);
+      rcRough=mix(rcRough,.09,damp);
+      rcSpec=mix(rcSpec,.92,damp);
+    }
+    rcSpec*=(1.-snow*.85)*(.35+.65*nearBlend);
+  }
   #ifdef RC_EDGES
     albedo*=(1.-rcAO)*mix(1.,rcBevel,nearBlend);
   #endif
@@ -260,7 +301,7 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
   const origin=new T.Vector3(tile.x,tile.z,tile.factor)
   const pixels=tile.edgePixels
   const edgeMap=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
-  mat.customProgramCacheKey=()=>(far?'horizon-3':edgeMap?'city-ground-edges-1':'city-ground-3')+cut
+  mat.customProgramCacheKey=()=>(far?'horizon-3':edgeMap?'city-ground-edges-2':'city-ground-4')+cut
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared,{rcLand:{value:map},rcOrigin:{value:origin}})
     if(edgeMap)shader.uniforms.rcEdges={value:edgeMap}
@@ -268,8 +309,21 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
     shader.vertexShader=vertexHead+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldPos=position;')
     shader.fragmentShader=head+(far?'uniform vec3 horizon; uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
       shader.fragmentShader.replace('#include <color_fragment>',far?farFragment:cut+fragment)
-    if(!far)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',
-      '#include <lights_fragment_end>\nreflectedLight.directDiffuse*=1.+rcSunRim;')
+    if(!far)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      reflectedLight.directDiffuse*=1.+rcSunRim;
+      if(rcHigh && rcSpec>.001){
+        vec3 viewDir=normalize(cameraPosition-worldPos);
+        vec3 surfN=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
+        if(surfN.y<0.)surfN=-surfN;
+        vec2 micro=(texture2D(grains,worldPos.xz*(41./256.)).gb-.5)*(.085*rcRough*nearBlend);
+        surfN=normalize(surfN+vec3(micro.x,0.,micro.y));
+        float litMask=smoothstep(0.,.045,dot(reflectedLight.directDiffuse,vec3(.333)));
+        float fresnel=.04+.96*pow(1.-max(dot(surfN,viewDir),0.),5.);
+        float spec=rcGGX(surfN,viewDir,sunDir,rcRough);
+        vec3 skyRefl=mix(skyMid,skyTop,clamp(viewDir.y*.5+.25,0.,1.));
+        totalEmissiveRadiance+=sunlight*sunBright*litMask*spec*rcSpec*(.16+.34*fresnel);
+        totalEmissiveRadiance+=skyRefl*fresnel*rcSpec*(1.-rcRough*.84)*(.18+.22*(1.-night));
+      }`)
     if(far)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       outgoingLight=mix(outgoingLight,horizon,smoothstep(0.,${fadeDistance}.,outside));
       #include <opaque_fragment>
