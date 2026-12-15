@@ -221,7 +221,11 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
       // The tram cannot claim through a road user it must follow. Let a
       // committed turn use the gap beyond that stop, preserving the
       // full articulated sweep up to the tram's actual travel limit.
-      const permitted=committed||(!v&&!t.claim)?Math.min(count,Math.ceil(room(t,dir)/pitch)+1):count
+      // Two approaching vehicles close the gap even at a slow tram
+      // restart. Reserve the same sweep that commits an oncoming driver
+      // above, including the tail as it swings around the next bend.
+      const opposing=v*(actor.tx*origin.tx+actor.tz*origin.tz)<0
+      const permitted=committed||(!v&&!t.claim)?Math.min(count,Math.ceil(room(t,dir)/pitch)+1):opposing?size:count
       // A stopped tram does not drift sideways. Parallel traffic can
       // drain past the platform with physical clearance over the whole
       // starting sweep. Keep the extra allowance on crossing movements.

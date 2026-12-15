@@ -458,7 +458,9 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
     if(d<horizon||d<=a.exit){
       for(const {test,train} of a.rails)if(test(p,.15))reserve(a,d,train,'rail')
     }
-    if(d>=a.limit&&d>=16)break
+    // A tram can stop this request before the far side. Other
+    // approaches still need the complete exit to keep it clear.
+    if(!a.exit&&d>=a.limit&&d>=16)break
   }
   if(a.exit||actor.crossing){
     const t=rail.opposed(a,trams,clearance)

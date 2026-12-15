@@ -68,7 +68,8 @@ as an occupant until they leave the loop.
 A driver braking behind a stopped vehicle checks where the queue
 would end. If it would cover a crossing exit, the driver stops before
 that path. This keeps the far side available even when a passing tram
-temporarily prevents the crossing movement.
+temporarily prevents the crossing movement. The stop shortens the
+grant while the planner still inspects the full crossing exit.
 
 A driver already taking a turn has priority while the rear clears.
 Among other drivers, the longer wait wins, followed by track occupancy,
@@ -84,7 +85,10 @@ behind the stop. This leaves the road ahead free for the queue to drain.
 A final check of the actual steering and body position can stop
 a granted movement. No waiting time can cancel the physical constraint.
 
-A tram with demand retains its approach while an existing queue drains.
+Even a slowly approaching tram reserves its full sweep against oncoming
+traffic. Otherwise a bus can enter the swing of the departing tram's
+tail before the tram has built up speed. A tram with demand retains
+its approach while an existing queue drains.
 The driver directly blocking it and those further ahead in the queue
 can use the exit beyond the tram's stop limit. The current articulated body
 remains protected. A parked tram releases its departure claim. A tram
