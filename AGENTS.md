@@ -1,15 +1,42 @@
-# RATIKKA contributor guide
+# Working on RATIKKA
 
-Read [the backlog](docs/roadmap.md), [known issues](docs/issues.md) and [recent progress](docs/progress.md) when resuming work. Record new owner requests, later corrections and their acceptance checks as they arrive. Update status when a change reaches the main branch. Distinguish work in progress, local builds and the public edition.
+RATIKKA is a Helsinki transit game. The Python compiler builds the city. The shared Three.js and WebGL 2 client simulates and renders it.
 
-- Keep the optional local reference game in `.local/reference/ratikka`. It includes hand-written production files. Never edit, stage or publish that directory, its archive, its assets, the host configuration or its generated data. The new game must build without it.
-- For substantial independent work the owner prefers about five active local agents including the integration lead. Eight is the hard maximum. Use GPT-6.3 Astra only, usually low or medium reasoning and low for visual reviews. Keep GPU timing runs separate and watch memory pressure when builds overlap.
-- Keep production gameplay in the shared Three.js and WebGL 2 client. Preserve [native comparison fixtures](docs/renderers.md) for a future graphics decision. Godot and Rust are both open for the [next graphics comparison](docs/engines.md#next-graphics-comparison). A production switch has yet to be decided.
-- Review new lines at every stop and difficult mid-block section in both directions. Check the cab, passenger window, walking path, side streets, bridge ends and grade separation. Keep matching cameras. Fix clipping and broken paths first. Share playable increments on the public site while detail work continues, using the normal selector without preview labels.
-- Migrate first-party JavaScript to strict TypeScript in tested increments. Prefer precise types, narrowing and input validation, with no explicit or implicit any. Keep browser JavaScript as build output when converting modules.
-- Use isolated Git worktrees and focused pull requests. Check every outgoing commit with `python3 qa/check_tree.py HEAD`. Validate before merging. The owner approved regular updates to the existing public ChatGPT Site and GitHub repository. Keep other publication destinations separate.
-- Keep source archives, commercial or unresolved assets, tool installations, screenshots, logs and compiled city bundles out of Git. Track acquisition scripts, licences, source metadata, overrides and tests. Preserve stable feature IDs and live source hashes.
-- Use EPSG:3879 easting/northing metres and N2000 heights at ingestion. Convert to local coordinates before float32 packing. The compiler owns alignment, surfaces, clearances and elevations. A renderer may decorate compiled features without moving them.
-- Focus on line 12 first. Validate both directions, including at a lower frame rate. Any visual change needs a real render, a repeatable camera and a human-readable description of what remains wrong. Keep measured numbers separate from goals.
-- The encounter consultation is complete. Select and implement moments without further pitch rounds. The owner is happy to discuss and see them. Keep the optional local notes and private conversation out of releases. Prioritise tram quality and the first inhabited streets. The metro is optional after the launch trailer.
-- Update the relevant source inventory and docs/progress.md as milestones land. Record gaps and download failures explicitly.
+## Start here
+
+- Resume from the [backlog](docs/roadmap.md), [known issues](docs/issues.md) and latest entries in [progress](docs/progress.md). Record owner requests, corrections and how to verify them. Keep changing priorities in the backlog.
+- Check `git status -sb`. Preserve unrelated edits and use isolated worktrees for independent changes. Keep each pull request focused.
+- Group related tasks into substantial assignments. Aim for five active agents including the lead. The current limit is six including the lead. Never exceed the project ceiling of eight. Use GPT-6.3 Astra, normally low effort, medium for harder work and low for visual reviews. Only the traffic controller rewrite warrants high effort. Run GPU timings one at a time and watch memory pressure when builds overlap.
+
+## Build and test
+
+Run commands from the repository root with Node 20+, Python 3.11+ and a WebGL 2 browser. Choose the smallest check that exercises the change, then cover affected integrations.
+
+| Task | Command |
+| --- | --- |
+| Install client dependencies and compile | `npm ci` |
+| Rebuild and check TypeScript | `npm run build && npm run typecheck` |
+| Run a focused client test after compiling | `node --test tests/releases.test.mjs` |
+| Build a first city from open data | `python3 scripts/setup.py` |
+| Recompile a prepared city | `.venv/bin/python scripts/build.py` |
+| Run a focused compiler test | `.venv/bin/python -m pytest -q tests/test_railcross.py` |
+| Check a compiled network and its duties | `node qa/network.mjs web/city` and `node qa/ajot.mjs web/city` |
+| Play a prepared build | `npm start` |
+
+Allow several GB for the first [city build](docs/rebuilding.md). Keep the same line profile for acquisition, compilation and route checks. Use a separate output tree for experiments. A partial build can overwrite a working city. Check test skips when a fixture is missing.
+
+## Edit the source
+
+- Write strict TypeScript in `src/`, `tooling/` and `browser-tooling/`. Narrow input types and avoid explicit or implicit `any`. For example, edit `tooling/tests/releases.test.mts`, then build and run the generated test above. Leave emitted JavaScript in the build output. After `npm ci`, run `npm run ignores:sync` when adding, moving or removing TypeScript sources. Commit the updated `.gitignore`. Check with `python3 qa/check_ignores.py`. Sync stages compiler output in a temporary directory and leaves obsolete files visible for inspection.
+- Keep acquisition scripts, licences, source hashes and overrides in [the source inventory](docs/sources.md). Preserve stable feature IDs. Record unavailable data and failed downloads.
+- Ingest EPSG:3879 easting and northing in metres and N2000 heights. Convert to local coordinates before float32 packing. Fix alignment, surfaces, clearances and elevations in `compiler/`. Renderer details must leave compiled features in place.
+- Prefer deterministic fixes that also cover ordinary off-route tiles. Reproduce a defect, test a comparable case that must stay unchanged, then verify the packed result. Preserve the [native comparison fixtures](docs/renderers.md) for a [future engine comparison](docs/engines.md#next-graphics-comparison).
+- Select [encounters](docs/events.md) directly. Keep the private consultation and local notes out of the game.
+
+## Verify and ship
+
+- Render visual changes in the real client. Start with line 12 in both directions at 15 and 60 Hz simulation steps. Keep repeatable camera settings, report remaining defects and distinguish measurements from targets.
+- On new routes inspect every stop and difficult stretch in both directions. Check cab, passenger, pedestrian and side-street views, bridge ends and grade separation. Fix clipping and broken paths first. Release playable increments through the normal selector without preview labels.
+- Never edit, stage or publish the optional reference game in `.local/reference/ratikka`, its archive, assets, generated data or hosting configuration. RATIKKA must build independently. Keep raw downloads, commercial or unresolved assets, tool installations, screenshots, logs and compiled city bundles out of Git.
+- Run `git diff --check` before committing and `python3 qa/check_tree.py HEAD` on every outgoing commit. Validate before merging. Update [progress](docs/progress.md) when work lands. Distinguish local results, merged changes and the public edition.
+- For a release, update package versions and `src/ui/releases.ts`, regenerate `CHANGELOG.md` with `npm run changelog`, and follow the [web edition checks](docs/web-edition.md). The owner approved regular updates to this GitHub repository and the existing public ChatGPT Site. Other destinations need separate approval.

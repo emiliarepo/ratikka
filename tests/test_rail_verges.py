@@ -1,0 +1,65 @@
+"""A measured grass bed, a neighbouring lawn and a slightly different track survey."""
+from types import SimpleNamespace
+import numpy as np
+import pytest
+import shapely as sh
+
+from compiler.geo import Feature, Layer
+from compiler.layout import ASPHALT_WALK, GRASS, TRAM
+from compiler.space import Space
+
+
+def fixture(shift=1, name='Quay', kind='Niityt', paved=False, order=False, gap=0):
+    axis=sh.LineString([(126,52),(178,52),(192,53+shift),(206,52),(232,52)])
+    rail=Feature('rail',axis,{'railway':'light_rail'})
+    bed=Feature('pavers',sh.box(128,48,230,53),dict(
+        material=GRASS, priority=14, alatyyppi='Ajorata, muu',
+        alueen_nimi='Quay', materiaali='Nurmikivi'))
+    field=Feature('field',sh.box(116,53+gap,240,68),dict(
+        material=GRASS, priority=12, alatyyppi=kind, alueen_nimi=name))
+    cross=Feature('cross',sh.box(182,46,184,68),dict(
+        material=ASPHALT_WALK, priority=15, path=True))
+    surfaces=[bed,field]
+    if paved:
+        surfaces.append(cross)
+    if order:
+        surfaces.reverse()
+    space=Space.__new__(Space)
+    space.city=SimpleNamespace(tracks=Layer([rail]),grass_beds=Layer([bed]),
+                              streets=Layer(surfaces),surfaces=Layer(surfaces))
+    space.trackbeds=space.make_beds()
+    return space
+
+
+@pytest.mark.parametrize('factor',[1,3])
+def test_green_boundaries_stay_green_across_the_tile_edge(factor):
+    first=fixture(paved=True)
+    again=fixture(paved=True,order=True)
+    west, east=(first.textures(i,0,factor) for i in [0,1])
+    assert np.array_equal(west[:,-2:],east[:,:2])
+    for i,packed in enumerate([west,east]):
+        assert np.array_equal(packed,again.textures(i,0,factor))
+        # Inspect the common length of the two surveys, including both
+        # halos, but leave the ordinary track beyond each end intact.
+        first_x=1+128*factor if i==0 else 0
+        last_x=packed.shape[1] if i==0 else 1+(230-192)*factor
+        assert not np.any(packed[53*factor+1:58*factor+1,first_x:last_x] == TRAM)
+    assert west[53*factor+1,183*factor+1] == ASPHALT_WALK
+    assert west[52*factor+1,126*factor+1] == TRAM
+    assert east[52*factor+1,40*factor+1] == TRAM
+
+
+def test_surveyed_kerb_can_separate_the_two_grass_areas():
+    assert not fixture(gap=.22).trackbeds.touches(sh.Point(192,54))
+
+
+def test_fallback_continues_beyond_both_ends_of_the_survey():
+    beds=fixture().trackbeds
+    for x in (126,232):
+        assert beds.touches(sh.Point(x,53.1))
+
+
+@pytest.mark.parametrize('change',[{'name':'Park'}, {'name':None}, {'kind':'Polku'}, {'shift':6}, {'gap':.65}])
+def test_unrelated_fields_or_large_departures_keep_fallback(change):
+    space=fixture(**change)
+    assert space.trackbeds.touches(sh.Point(192,53+change.get('shift',1)))
