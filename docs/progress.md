@@ -290,3 +290,11 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 ### Local Vallilanraitio import • 15 December
 
 - Reproduced the reported line 13 curve mismatch in 1.3.0 and repaired the inferred ground finish. [Measurements and replay](laakso.md#vallilanraitio-curve--local-15-december-2026) cover both directions of 11 and 13, with paired line 13 WebGL views. Full city regeneration and public release remain pending.
+
+### Source changes since 1.3.1 • 15 December
+
+- [Walking controls](walking.md) and [renderer memory](memory.md) merged in #231. The measured savings concern mesh buffers in desktop WebKit. A long journey on a physical phone remains unverified.
+- #232 seats ordinary objects on the rendered [terrain triangles](burial.md) and checks [pedestrian surface ownership](surface-cover.md) before lowering a bridge edge. Three vertices at Santasilta passed the stricter replay. All proposals at Väylänsuu were withheld.
+- #233 corrects the [Vallilanlaakso tram reservation](laakso.md) and bounds stray fallback paving on grass track, including Korkeasaari. The rail alignment is unchanged. The expanded city is rebuilding locally.
+- #226 is open. The [traffic tests](traffic.md) found road conflicts and separate terminal scheduling problems. Keep the two diagnoses separate. The [next two films](roadmap.md#next-two-trailers) are queued for published gameplay.
+- The public game remains 1.3.1.
