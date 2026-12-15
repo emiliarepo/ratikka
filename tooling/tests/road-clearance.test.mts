@@ -934,9 +934,10 @@ test('a stopped turn leaves the exit clear for a crossing held by a passing tram
   const car=paths.map((p,i):Edge=>({p,w:i,v:5,next:[[i,[p.at(-1)!,[170,0,170],p[0]]]]}))
   const track=(x:number)=>new Route('track'+x,{length:140,first:0,last:140,
     points:[[x+42,0,-56],[x,0,0],[x-42,0,56]],speed:[45,45,45],stops:[]})
-  const tracks={a:track(-6.5),b:track(-2)}
   const tram={x:-4,y:0,z:-15,tx:0,tz:1,speed:0}
-  for(const s of [0,1,2]){
+  // On the wider crossing the exit lies beyond the temporary stop.
+  for(const [a,b] of [[-6.5,-2],[-7.5,0]])for(const s of [0,1,2]){
+    const tracks={a:track(a),b:track(b)}
     const cars:Start[]=car.map((_,edge)=>({id:edge+1,kind:'car',edge,s:edge===1?s:0,speed:edge===1?5:0}))
     const sim=createTraffic({version:1,modes:{car}},ground,tracks,cars)
     for(let i=0;i<200;i++){
@@ -950,5 +951,17 @@ test('a stopped turn leaves the exit clear for a crossing held by a passing tram
     }
     const [east,north,west]=sim.inspect({x:0,z:0},150).sort((a,b)=>a.id-b.id)
     assert.ok(east.x>20&&north.z< -15&&west.x< -20,JSON.stringify([east,north,west]))
+  }
+})
+
+test('a slow tram keeps an oncoming driver out of its full departure sweep',()=>{
+  const clearance=createClearance(routes,[34],()=>[],overlaps,()=>{throw Error('Unexpected road sampling')})
+  for(const dir of [1,-1])for(const h of [1,2.4,6]){
+    const protect=clearance.protect({key,s:200,speed:dir})
+    const incoming={x:200+dir*55,y:0,z:5,tx:-dir,tz:0,h,w:1.28}
+    const lane={...incoming,z:0}
+    assert.ok(protect(incoming)?.(lane,.15))
+    assert.ok(!protect(lane)?.(lane,.15),'a driver already inside needs to leave')
+    assert.ok(!protect({...incoming,tx:dir})?.(lane,.15),'a driver moving away can proceed')
   }
 })
