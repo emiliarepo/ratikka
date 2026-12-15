@@ -3,6 +3,8 @@ import bisect,gzip,itertools,json,math,sys
 DIMS={'car':(2.4,.97,1.75),'cycle':(1,.38,.8),'bus':(6,1.28,3)}
 M=.20
 STEPS=(.5,.25,.125)
+LOOK_BEHIND_M=22
+LOOK_PAST_CONNECTOR_M=32
 class Movement:
  def __init__(self,mode,fr,to,ins,connector,outs):
   self.mode=mode;self.fr=fr;self.to=to;self.h,self.w,self.chord=DIMS[mode]
@@ -18,7 +20,7 @@ class Movement:
   t=(s-self.s[j-1])/l if l else 0
   return tuple(x+t*(y-x) for x,y in zip(a,b))
  def poses(self,ds):
-  lo=max(0,self.start-22);hi=min(self.last-.025,self.end+22)
+  lo=max(0,self.start-LOOK_BEHIND_M);hi=min(self.last-.025,self.end+LOOK_PAST_CONNECTOR_M)
   data=[]
   for n in range(math.floor((hi-lo)/ds)+1):
    s=lo+n*ds;x,y,z=self.xyz(s)
@@ -39,7 +41,14 @@ def metrics(m,s):
 def evaluate(a,b,ds):
     A=a.poses(ds); B=b.poses(ds)
     hits=[i for i,pose in enumerate(A) if any(intersect(pose,other) for other in B)]
-    report={'legality':'unknown: packed traffic lanes do not establish legal stopping or right of way'}
+    def covered(m, poses):
+        return [round(poses[0][0]-m.start,3),round(poses[-1][0]-m.start,3)] if poses else None
+
+    report={'legality':'unknown: packed traffic lanes do not establish legal stopping or right of way',
+        'live_occupancy':'unknown: this offline audit has no live actors',
+        'sampled_center_m':{'movement':covered(a,A),'opposing':covered(b,B)}}
+    if not A or not B:
+        return {**report,'status':'insufficient sampled poses'}
     if not hits:
         return {**report,'status':'no sampled intersection'}
     lo,hi=A[hits[0]][0],A[hits[-1]][0]
@@ -57,6 +66,9 @@ def evaluate(a,b,ds):
     for lane,start,end in a.receiving:
         stop=max(downstream,start+a.h+M)
         if stop+a.h+M<=end:
+            if stop>A[-1][0]:
+                report['berth_status']='first geometric fit is beyond the sampled movement extent'
+                break
             report.update(geometric_berth={'packed_lane':lane,**metrics(a,stop)},
                 berth_status='geometric candidate only')
             break
