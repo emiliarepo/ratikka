@@ -250,7 +250,10 @@ export class CityView {
     this.desired=new Map(wanted.map(r=>[r.key,r]))
     for(const [key,row] of this.active)if(!this.desired.has(key))this.evict(key,row)
     for(const [key] of this.loaded)if(!this.desired.has(key))this.loaded.delete(key)
-    this.renderQueue=wanted.filter(r=>this.active.get(r.key)?.level!==r.level)
+    this.renderQueue=wanted.filter(r=>{
+      const row=this.active.get(r.key)
+      return row?.level!==r.level||(r.level===0&&row.tile.plants.length>0)
+    })
     this.loadQueue=wanted.filter(r=>!this.active.has(r.key)&&!this.loaded.has(r.key)&&!this.pending.has(r.key)&&!this.failed.has(r.key))
     this.pump()
     this.horizon.update(x,z,this.active,LODS[this.quality].coarse,this.mobile)
@@ -307,7 +310,9 @@ export class CityView {
   grow(tile:Tile,level:Quality){
     const {x,z}=this.origin
     const sets:[Tile['plants'],Tile['plants'],Tile['plants']]=[[],[],[]]
-    const radius=LODS[this.quality].high
+    // Full crowns now follow the viewer even in long-lived tiles.
+    // Cap the High circle independently of the terrain detail radius.
+    const radius=Math.min(108,LODS[this.quality].high)
     for(const item of tile.plants){
       const small=item[3]<2.2
       if(small&&level===2)continue
@@ -330,7 +335,16 @@ export class CityView {
       if(!tile){
         if(!this.failed.has(key)){i++;continue}
       }else{
-        this.make(tile,level)
+        const active=this.active.get(key)
+        // A 192 m tile can stay at level zero for an entire block. Recheck
+        // trees at each selection without rebuilding terrain or street props.
+        if(level===0&&active?.level===0){
+          const trees=this.grow(tile,level)
+          for(const group of active.trees)remove(group)
+          for(const group of trees)this.layers.trees.add(group)
+          active.trees=trees
+          this.changed++
+        }else this.make(tile,level)
       }
       this.renderQueue.splice(i,1)
       if(performance.now()-start>timeBudget)break
@@ -389,6 +403,7 @@ export class CityView {
     if(this.ring.group.visible)this.ring.update(ctx)
     this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600
     this.halli.update(ctx)
+    this.terrain.shared.rcHigh.value=this.quality===2&&!this.mobile
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900

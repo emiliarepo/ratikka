@@ -21,7 +21,8 @@ export function stationDetail({wall,part,flush}:Kit){
   west.label(13.71,1.05,7.99,9.04,.22,'metro')
   for(const [z,d] of [[-24,-1],[-2,1]]){
     const end=wall(-28.5,z,d,0)
-    end.panel(0,15,0,10.5,.04,2.44,brick)
+    // The permanent core and the west piers already fill the return.
+    end.panel(0,15,0,10.5,.04,.04,brick)
     end.panel(0,5.1,4,10.38,.09,.13,graphite)
     end.pane(0,4.82,4.23,10.22,.14,.04,0x79a0b7)
     for(let i=0;i<5;i++)end.panel(0,5.04,4+i*1.31,4.07+i*1.31,.18,.11,steel)

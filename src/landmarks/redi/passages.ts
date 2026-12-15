@@ -2,6 +2,7 @@ import {BackSide,DoubleSide,MeshStandardMaterial,type Group} from 'three'
 import {Batch,paint,type Point} from '../../view/mesh.js'
 import type {Kit} from './detail.js'
 
+export const southCorner=206-43*38/74
 export type Plan=[u:number,v:number]
 export type Prism=(plan:Plan[],lo:number,hi:number,colour:number,kind?:number,top?:number,grade?:(u:number)=>number)=>void
 const concrete=0xbcb8af,asphalt=0x494c50,chalk=0xe7e6dd,steel=0x42545b,iron=0x2d3940,zinc=0x97a8a9
@@ -14,18 +15,22 @@ export function passages(group:Group){
   function strip(a:number,b:number,z:number,y:number,v:number,h:number,colour:number){
     m.quad([a,y,z],[a,h,v],[b,h,v],[b,y,z],colour)
   }
-  function section(a:number,b:number,l:number,r:number,lo:number,hi:number,c:number,top=c){
-    strip(a,b,l,hi,r,hi,top)
+  function section(a:number,b:number,l:number,r:number,lo:number,hi:number,c:number,closed=true){
+    strip(a,b,l,hi,r,hi,c)
     strip(a,b,r,lo,l,lo,c)
-    for(const z of [l,r])strip(a,b,z,lo,z,hi,c)
+    strip(a,b,l,lo,l,hi,c)
+    if(closed)strip(a,b,r,lo,r,hi,c)
   }
   strip(-38,222,-2,12.8,35,12.8,asphalt)
   strip(-38,222,35,11.42,-2,11.42,0x777b79)
-  for(const z of [-2,35]){
-    strip(-38,222,z,11.42,z,12.58,concrete)
-    strip(-38,222,z,12.58,z,12.8,asphalt)
+  // At z=35 the retail walls close the deck except at the street and ends.
+  for(const [z,a,b] of [[-2,-38,222],[35,-38,20],[35,93,107],[35,southCorner,222]]){
+    strip(a,b,z,11.42,z,12.58,concrete)
+    strip(a,b,z,12.58,z,12.8,asphalt)
+    if(z===35)strip(a,b,z,12.8,z,13.69,concrete)
   }
-  for(const z of [-2,15.8,34.45])section(-38,222,z,z+.55,12.8,13.69,concrete)
+  strip(87,93,35,13.2,35,13.69,concrete)
+  for(const z of [-2,15.8,34.45])section(-38,222,z,z+.55,12.8,13.69,concrete,z!==34.45)
   for(const z of [6.8,10.2,21.3,24.7]){
     for(let x=-37;x<219;x+=12)strip(x,x+5,z,12.825,z+.14,12.825,chalk)
   }

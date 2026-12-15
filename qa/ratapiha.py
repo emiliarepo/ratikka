@@ -52,13 +52,8 @@ def ride(browser, url, out, errors):
     for key,distance in [('2-1',408), ('2-0',5930)]:
         for view in ['cab','saloon']:
             for hz in [15,60]:
-                snippet = 'for(let i=0;i<8;i++)s.frame(1/60,{})'
-                if TAKE.count(snippet) != 1:
-                    raise RuntimeError('Update ride script for the current routebook')
-                motion = f"""if(view==='saloon')g.seat=key==='2-1'?2:0
-                for(let i=0;i<{hz*2//5};i++){{g.train.s=distance+10*(i+1)/{hz};s.frame(1/{hz},{{}})}}"""
-                script = TAKE.replace('mode:', "seat:key==='2-1'?2:0,mode:").replace(snippet, motion)
-                data = page.evaluate(script,[[key,distance,0,0,0,0,0,0,14],'clear','summer',view])
+                motion = dict(seat=2 if key=='2-1' else 0, speed=10, seconds=.4)
+                data = page.evaluate(TAKE,[[key,distance,0,0,0,0,0,0,14],'clear','summer',view,2,hz,None,motion])
                 with Image.open(BytesIO(base64.b64decode(data.pop('pixels')))) as picture:
                     picture.convert('RGB').save(out/f'{key}-{view}-{hz}.jpg',quality=94)
                 print(view,hz,data,flush=True)

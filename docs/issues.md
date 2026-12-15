@@ -36,7 +36,7 @@ For the next full review, log each affected tile, building ID and camera positio
 
 ## Visual and platform work
 
-- **Trees look like flat crosses.** The [foliage renderer](../web/flora/index.js) switches to [two intersecting planes](../web/flora/trees.js) at intermediate detail and a single plane in the distance. Check where these silhouettes become obvious along the track and from above. See [graphics and trees](roadmap.md#graphics-and-trees) for the proposed fix and motion checks.
+- **Flat tree silhouettes.** The 1.1.0 release uses crossed planes. Main refreshes nearby crowns and draws more distant trees in depth layers. Some transitions remain visible from a moving vehicle on line 13. Check [the matched foliage views](flora.md) on real phones and during season changes. The first [GPU measurements](daylight.md) cover fixed cameras on a Mac.
 
 - Flicker remains visible on the older Valmet dashboard and around the city despite logarithmic depth. The [shared depth diagnostic](solid.md#visible-depth-ties) confirms one overlapping surface. Motion stability and repairs remain open.
 

@@ -15,11 +15,12 @@ import {Score,type ScoreSettings} from './audio/score.js'
 import {Cab} from './core/drive.js'
 import {finite,record} from './core/rc.js'
 import type {Inspector} from './ui/inspect.js'
+import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 
 type Page=Parameters<Pages['show']>[0]
 type Start=Parameters<Stage['prepare']>[0]
 type Settings=StageSettings & ControlSettings & ScoreSettings & {
-  effects:number; contrast:boolean; hints:boolean; fps:boolean
+  effects:number; contrast:boolean; hints:boolean; fps:boolean; appearance:Appearance
 }
 function pageAction(a:string):a is Page {
   return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
@@ -27,6 +28,7 @@ function pageAction(a:string):a is Page {
 const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','hints','fps','gamepad','padInvert','padSwap'] as const
 const sizes=['resolution','fov','volume','effects','music','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
+  if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
   if(typeof value==='boolean')for(const key of flags)if(name===key){out[key]=value;return true}
   if(finite(value))for(const key of sizes)if(name===key){out[key]=value;return true}
   if(name==='quality'&&(value===0||value===1||value===2)){out.quality=value;return true}
@@ -44,13 +46,14 @@ const coarse=matchMedia('(pointer:coarse)').matches
 const defaults:Settings={
   quality:coarse?0:1,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  touch:coarse,hints:true,fps:false,season:'summer',weather:'clouds'
+  touch:coarse,hints:true,fps:false,season:'summer',weather:'clouds',appearance:'system'
 }
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
 const settings={...defaults}
 const savedPreferences=getItem('preferences')
 if(record(savedPreferences))for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
+const theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
 const hideMenu=()=>{get('menu').hidden=true;get('wash').style.opacity='0'}
 const fatal=(e:unknown)=>{
   window.__ratikkaSmoke='FAIL '+message(e)
@@ -71,6 +74,8 @@ class Player{
   loading:boolean
   hidden:boolean
   playing:boolean
+  private opener:HTMLElement|null=null
+  private pauseChild=false
   motionPaused:boolean
   last:number
   nextSave:number
@@ -170,7 +175,6 @@ class Player{
       if(this.playing&&!document.hidden)stage.sound.resume()?.catch(()=>{})
       else if(this.game.mode==='menu'&&!document.hidden)stage.sound.menu()?.catch(()=>{})
     })
-    document.documentElement.classList.toggle('reduce',settings.reduced)
   }
   describe(save:SessionSave){
     const r=this.stage.routes[save.key]
@@ -194,6 +198,7 @@ class Player{
   setting(name:string,value:unknown){
     if(!preference(settings,name,value))return
     putItem('preferences',settings)
+    if(name==='appearance')theme.set(settings.appearance)
     if(['volume','muted','journeys','music'].includes(name)){
       if(!settings.muted&&name==='muted')this.unlockAudio()
       this.score.configure()
@@ -207,6 +212,7 @@ class Player{
     this.loading=this.playing=false
     this.input.clear()
     this.pages.hide()
+    get('menu').inert=false
     this.game.paused=this.motionPaused
     this.game.mode='menu'
     this.score.scene(true)
@@ -243,21 +249,32 @@ class Player{
     this.game.paused=true
     if(this.game.mode!=='menu')this.stage.sound.suspend()?.catch(()=>{})
     this.hud.refresh()
-    hideMenu()
+    this.pauseChild=this.pages.type==='pause'
+    const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
+    if(overlay){
+      this.opener=get('menu').querySelector('[data-do="'+type+'"]')
+      get('menu').inert=true
+    }else hideMenu()
     this.pages.screen.className=''
     this.pages.show(type)
   }
   back(){
     const t=this.pages.type
-    if(t==='changes'){
-      const selected=this.title.selected
-      this.menu()
-      this.title.select(selected)
-      get('changes').focus({preventScroll:true})
+    if(this.game.mode==='menu'){
+      if(!get('menu').inert)return this.menu()
+      this.pages.hide()
+      get('menu').inert=false
+      this.game.paused=this.motionPaused
+      this.title.update()
+      this.opener?.focus({preventScroll:true})
+      this.opener=null
       return
     }
-    if(this.game.mode==='menu')return this.menu()
-    if(t==='help'||t==='settings'||t==='about')return this.open('pause')
+    if(this.pauseChild||t==='help'||t==='settings'||t==='about'){
+      this.open('pause')
+      this.pages.page.querySelector<HTMLButtonElement>('.options [data-do="'+t+'"]')?.focus()
+      return
+    }
     this.play()
   }
   async start(options:Start){
@@ -452,7 +469,7 @@ class Player{
       return
     }
     const g=this.game
-    const dt=this.last?Math.min(.33,(now-this.last)/1000):0
+    const dt=this.last?clamp((now-this.last)/1000,0,.33):0
     this.last=now
     this.input.pad.poll(this,now,dt)
     if(!this.loading&&!document.hidden&&(this.playing||g.mode==='menu')){
@@ -484,6 +501,7 @@ class Player{
 }
 
 async function boot(){
+  document.documentElement.classList.toggle('reduce',settings.reduced)
   loading('Preparing Helsinki',true)
   const stage=await makeStage(get('world',HTMLCanvasElement),settings,progress)
   const player=new Player(stage)

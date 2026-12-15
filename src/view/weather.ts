@@ -292,6 +292,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
     sunlight:tint(),skyTop:tint(),skyMid:tint(),horizon:tint(),cloudLight:tint(),cloudShade:tint(),
     t:scalar(),night:scalar(),cloud:scalar(),mist:scalar(),wind:scalar(),rain:scalar(),snow:scalar(),
     sunBright:scalar(),haze:scalar(),showMirror:scalar(),amber:scalar(),
+    wallGrain:{value:new T.Vector2(.96,.086)},
+    canopyLight:{value:v3(1.34,1.36,1.38)},
     high:scalar(),lowSun:scalar(),air:scalar(),airTint:tint(),cover:scalar(),adaptation:scalar()
   }
   const skyUniforms={...u,banks:{value:cloudTexture()}}
@@ -411,6 +413,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
         smooth((.48-h)/.14)*smooth((h+.12)/.12):0
       const strength=u.high.value=lighting?1-sunset:0
       const daylight=clear?strength*smooth((h-.44)/.19):0
+      // Broad daylight only. Retain the low sun profile at either edge.
+      const clearDay=weather==='clear'&&season!=='winter'?strength*smooth((h-.34)/.22):0
+      const noon=smooth((h-.48)/.31)
+      u.wallGrain.value.set(.96-.051*clearDay,.086+.102*clearDay)
+      u.canopyLight.value.set(1.34-.18*clearDay,1.36+.07*clearDay,1.38-.63*clearDay)
       const grazing=u.lowSun.value=strength*bright*(1-high)*(1-mist)
       fill.position.set(0,1,0)
       u.air.value=0
@@ -424,6 +431,23 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
         sun.color.lerp(color(0xffebcd),daylight).lerp(color(0xffb363),grazing*.61)
         sun.intensity*=1+.065*daylight+.24*grazing
         sun.shadow.radius+=.35*daylight+.27*grazing
+
+        if(clearDay>0){
+          // Separate skylight from pavement bounce. Stronger direct light
+          // replaces part of the lost fill on sun-facing surfaces only.
+          fill.intensity*=1-.19*clearDay
+          fill.color.lerp(color(0xbcdcff),clearDay)
+          fill.groundColor.lerp(color(0xcbb39c),clearDay)
+          sun.intensity*=1+.105*clearDay
+          sun.shadow.radius-=.48*clearDay
+          const beam=color(0xffd69f).lerp(color(0xfff4e3),noon)
+          sun.color.lerp(beam,clearDay)
+          u.sunlight.value.lerp(beam,clearDay)
+          // Both the planar mirror and analytic sea read this gradient.
+          u.skyTop.value.lerp(color(0x19588f),clearDay)
+          u.skyMid.value.lerp(color(0x529dd3),clearDay)
+          u.horizon.value.lerp(color(0xffdfc4).lerp(color(0xd0e3ed),noon),clearDay)
+        }
 
         // Rose light in the east, blue ambient in the shadows. Reflections
         // read these same colours from the sky instead of a separate grade.
@@ -456,7 +480,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
       }
       fog.color.copy(u.horizon.value).lerp(u.skyMid.value,.13)
       let density=.00052+.00063*high+.00046*grey+.00548*mist+.00017*night+.00039*amber
-      density*=1-.15*daylight
+      density*=1-.15*daylight-.16*clearDay
       // In HDR a near-ground layer takes over some of the distance fog.
       // Keep the full single layer for direct output and unsupported GPUs.
       if(lighting?.post)density*=1-strength*(.11+.54*mist)

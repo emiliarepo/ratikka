@@ -12,6 +12,7 @@ import { combineLeaves, wall, dark, steel, lining, seal } from './panels.js';
 import { end, blade } from './ends.js';
 import { floor, saloon } from './saloon.js';
 import { cab } from './cab.js';
+import { jointHalf } from './interior.js';
 import { joint, roof, truck } from './running.js';
 export { valmetSpec, valmetSections, floorHeight } from './spec.js';
 
@@ -133,7 +134,7 @@ function sides(
     for (const s of [-1, 1]) b.box(lining, s * 0.949, 1.956, p, 0.281, 2.107, 0.046);
     b.box(lining, 0, 2.952, p, 1.62, 0.123, 0.051);
   }
-  if (!low) floor(b, i, start, end);
+  if (!low) floor(b, i, i === 0 ? start : -section.length / 2 + jointHalf, i === 2 ? end : section.length / 2 - jointHalf);
   return [start, end];
 }
 

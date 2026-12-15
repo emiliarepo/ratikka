@@ -160,7 +160,7 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 
 On 14 December 2026 the owner designated the current public game **1.0.0**. It covers lines 1–13 and weekend services 1T and 5T. The corresponding ChatGPT Sites deployment is revision 17. Site revision numbers are tracked separately from game versions.
 
-The [changelog](../CHANGELOG.md) starts with this edition. The [pause-menu ride planner](roadmap.md#future-menu-improvements) remains on the backlog.
+The [changelog](../CHANGELOG.md) starts with this edition. The [pause-menu ride planner](roadmap.md#journey-menus-and-remaining-checks) remains on the backlog.
 
 ## 14 December · Priorities after 1.0.0
 
@@ -219,4 +219,42 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - #209 replaces the open pier study at Tripla with the [Ratapihantie frontage](anchors.md) and glazed [Opastinsilta walks](ylitys.md). The reference view shows a continuous patterned wall, circular openings and the recessed office bay. At street height, the corner remains more open than in the photograph. The tested Tripla and Ateneum lamp faces now have [one visible surface each](overlaps.md).
 - #210 corrects six [diagonal wall fans](wall-faces.md) and fits [complete openings](openings.md) to visible walls across ordinary blocks. A replay of 2,171 cells admitted 1,524,496 openings with zero clipped panes. The [packed audit](facade-cuts.md) now rejects skyline and nearby geometry with incompatible coordinate widths. Subpixel motion and collapsed fragments remain separate checks.
 - Groups of related work should share one investigation, implementation and set of cameras. For example, take 15–20 related encounters through the same checks as a single batch. Keep a second person available to check the integrated result.
-- The [Kamppi performances and 18 new encounters](events.md), [Laajasalo Church](laajasalo.md) and [Arabia landmarks](arabianranta.md) are in integration. The winter scenes follow the season chosen for the ride. Check them in daylight, in darkness, and after leaving winter. The expanded scene list is separate from the 1.1.0 package.
+- The [Kamppi performances and 18 new encounters](events.md), [Laajasalo Church](laajasalo.md) and [Arabia landmarks](arabianranta.md) landed on main in #211. The winter scenes follow the season chosen for the ride. Check them in daylight, in darkness, and after leaving winter. The expanded scene list is separate from the 1.1.0 package.
+
+- Published **[RATIKKA 1.1.0](https://ratikka.emialis.chatgpt.site)** as Site revision 18. The public city has 2,171 tiles, 30 directions and 16,987 scheduled trips. Its [release notes](../CHANGELOG.md) come from the same data as the title screen. Desktop and portrait packaging checks each started a journey. The network scan reproduced 21 sharp joins already present in 1.0.0.
+- #212 added [two flights of stairs at Messukeskus](steps.md), [island foundations](saari-base.md) and stricter packed bridge and roof checks to main. The release build is in progress. A synthetic stair near protected paving exposed a limit in material sampling. Check all affected terrain triangles before enabling further flights.
+- The owner asked for device-aware dark mode with a manual override. The [appearance check](../qa/appearance.py) follows device changes on a cached map, checks a saved override after reload and changes modes during a line 12 ride.
+- Prioritise traffic deadlocks and clear daytime graphics alongside import quality. Measure the effect on frame time and memory in the existing WebGL client. Keep other engine comparisons for a later session.
+
+### Local service checks for 5 and 5T
+
+- The [journey replay](service-acceptance.md#local-scheduling-follow-up) passed in both directions at 15 and 60 Hz with live road traffic. Delayed trams can recover surplus dwell while the doors are open. The Saturday inbound 5T peak rose to 234.52 seconds at 60 Hz. Road queues remain variable.
+- The [West Harbour planner](viikonloppu.md#local-west-harbour-dispatch) keeps the 07:51 5T ahead of the 07:57 line 9 on the common approach. The 5T now leaves 25 seconds after its published time. The 7 waits at H0821 before merging. The service calendar also keeps the H0420 and H0285 layovers at the berth.
+- Both [Kampintori curves](service-acceptance.md#kampintori-fixture) passed the turn limit on a local fixture. No new city bake, public release or label change. Recheck the fitted grades, shared paths and remaining street views on the integration build.
+
+### Central city preparation • 15 December
+
+- Main now follows the device theme by default. #213 added Light and Dark overrides and checks for map redraw, live markers and recovery controls.
+- #214 made the [5 and 5T timetable changes](service-acceptance.md) and [bounded curve repairs](track-joints.md) on 7, 8 and 9. Repeat the checks against freshly fitted terrain and before removing any Beta label.
+- #215 extended [mapped stair handling](steps.md) to six more flights. Incremental refresh now removes a tile’s last flight when its source disappears. The [partial floor survey](stock-foundations.md) and #216 [irregular floor repairs](slab-rim.md) preserve entrances and visible passages. Their local replay counts overlap.
+- #217 brought [clear daylight](daylight.md) on High and [layered foliage](flora.md) to the browser. The integrated Low and High bay pairs differed by 1.103 and 1.098 mean RGB levels between simulation cadences. GPU measurements used the same five fixed views and one context at a time.
+- The owner put graphics beyond landmarks near the top of the queue, with traffic first. Keep the [current assignments and priorities](roadmap.md#active-requests--15-december-2026) ahead of the metro. Commuter rail stays out of scope. The menu redesign is in progress.
+- The [public edition](https://ratikka.emialis.chatgpt.site) is still 1.1.0. Line 15 is in a separate local import with two full-length HSL service patterns. It has yet to pass stop, bridge and journey checks.
+- Confirmed the owner's [X54 observations on 4 and 5](roadmap.md#release-priorities) in the vehicle register. The cities built so far use the short-platform fleet on both. Testing eligibility requires door, ramp and body checks, including at the shared Kampintori approach.
+- The first [whole-city comparison](city-quality.md) ran on 1.1.0 and the intermediate city rebuilt from 66e780b. It checked 4,032 terrain joins, 21,746 buildings, 396 Tripla samples and the pavement and overlap inventories. It reports hidden edges separately from newly grounded walls.
+
+- On main, #218 [repaired competing model surfaces](model-surfaces.md) to reduce visible depth conflicts at the station portal, theatre stage wall, REDI towers and Valmet gangways. Matched 15 and 60 Hz pans include both line 12 directions. The dashboard and theatre square still show sensitive pixels.
+
+### 1.2.0 release candidate • 15 December
+
+- #219 combined the [city comparisons](city-quality.md). Both regression cases from review now fail on the old check and pass on the revised one. A previously measurable wall cannot lose ground samples silently, and a difference of exactly 1 cm respects packed precision.
+- #220 added [High paving and ground shading](ground-materials.md). #221 added [Pause trip planning, five loading prints and three live title cameras](menu.md). The theme follows the device by default and remains independent of the simulated light.
+- The release uses the verified 66e780b central city. Its 2,171 tiles include the first two Messukeskus staircase flights, the island foundations and the revised building surfaces. The complete [network report](network-gate.md) matches 1.1.0 at all 1,462,848 samples, including the same 21 turn failures on 5T, 7, 8 and 9. They remain in Beta. The later ramp, grade and stock foundation changes are in a separate build.
+- The release combines the [21 additional encounters](events.md), Ratapihantie frontage and Opastinsilta with the Arabia sites, Laajasalo Church, the updated model surfaces, whole windows, brighter clear skies and revised foliage. The title history test passed in six viewports. No line 15, new rolling stock or experimental road controller is included.
+
+### RATIKKA 1.2.0
+
+- Merged #222 and published [RATIKKA 1.2.0](https://ratikka.emialis.chatgpt.site) as Site revision 19. The [release notes](../CHANGELOG.md) match the title screen. All 2,528 public files matched the tested package. The desktop and portrait runs downloaded and verified the city and finished the trip, boarding, driving, walking, map and Continue checks. No physical phone was used.
+- The release city uses the 2,171 cells described above. All 30 directions produced the same network report as 1.1.0, including 21 outstanding curves. The broader rebuild, X34, X54 eligibility on 4 and 5, new controller and line 15 remain outside this public edition.
+- Refreshed the [Ratapihantie](anchors.md) moving cameras after the shared capture routine changed. The capture now supplies the seat, pace, duration and simulation rate as data. Both line 2 directions travel 4 m over 0.4 seconds at both rates. Four paired cameras agreed to within 0.14 mean colour levels per channel on the 1.2.0 city. From close range the façade perforations remain pronounced and the window pillar partly hides the street.
+- Replayed 26 cab and street cameras at Sompasaari on both desktop and narrow settings. The narrow run now passes the actual Light quality setting. Rechecked the line 12 High paving views with the same shared routine.

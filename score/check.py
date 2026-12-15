@@ -24,8 +24,8 @@ def verify(name):
     tail = 20*np.log10(max(1e-8, np.max(np.abs(x[-RATE:]))))
     print(f'{name:6} {seconds:.3f} s  {level:.1f} LUFS  {span:.1f} LU range  '
           f'{peak:.1f} dBTP  stereo r={correlation:.3f}  last second {tail:.1f} dBFS')
-    assert 85 <= seconds <= 145 if name == 'menu' else 75 <= seconds <= 155
-    assert abs(level - (-19 if name == 'menu' else -23)) <= 1
+    assert 85 <= seconds <= 145 if name in ('menu','dawn') else 75 <= seconds <= 155
+    assert abs(level - (-19 if name in ('menu','dawn') else -23)) <= 1
     assert peak < -1 and 0 < correlation < .99 and tail < -60
 
 

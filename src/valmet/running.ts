@@ -1,3 +1,4 @@
+import { jointHalf } from './interior.js';
 import type { CarSection, Materials } from './panels.js';
 import * as T from 'three';
 import { batch, type Batch } from '../tram/geometry.js';
@@ -117,8 +118,8 @@ export function joint(a: CarSection, b: CarSection, materials: Materials, low: b
         if (!point) continue;
         const [x, y] = point,
           r = i % 2 && j < 7 ? 0.044 : 0;
-        v.set(x + Math.sign(x) * r, y + (y > 3 ? r : 0), a.length / 2 - 0.304);
-        w.set(v.x, v.y, -b.length / 2 + 0.304).applyMatrix4(matrix);
+        v.set(x + Math.sign(x) * r, y + (y > 3 ? r : 0), a.length / 2 - jointHalf);
+        w.set(v.x, v.y, -b.length / 2 + jointHalf).applyMatrix4(matrix);
         v.lerp(w, i / n);
         xyz.setXYZ(i * m + j, v.x, v.y, v.z);
       }

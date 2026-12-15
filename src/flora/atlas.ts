@@ -125,7 +125,8 @@ export function paint(models:readonly TreeModel[],season:Season,texture?:CanvasT
     c.save()
     c.translate(i%4*size,Math.floor(i/4)*size)
     c.beginPath()
-    c.rect(14,14,484,484)
+    if(i>=8&&i<15)c.rect(0,0,size,size)
+    else c.rect(14,14,484,484)
     c.clip()
     const r=random(752+i)
     if(i<5) spray(c,i,season,r)
@@ -141,27 +142,41 @@ export function paint(models:readonly TreeModel[],season:Season,texture?:CanvasT
       }
     } else {
       const {limbs,cards,width}=models[i-8]
-      const X=(x:number)=>256+x*500/width,Y=(y:number)=>498-y*484
-      for(const [a,b,w] of limbs)
-        line(c,X(a.x),Y(a.y),X(b.x),Y(b.y),Math.max(1,w*850/width),i===8?'#aba596':'#584133')
-      for(const {p,w,h,angle,shade} of [...cards].sort((a,b)=>a.p.z-b.p.z)) {
+      const ordered=[...cards].sort((a,b)=>a.p.z-b.p.z)
+      // Three disjoint depth slices and their flattened far silhouette.
+      // Centre owns the trunk. Leave a gutter around each 256 px projection.
+      for(let layer=0;layer<4;layer++){
         c.save()
-        c.translate(X(p.x),Y(p.y))
-        c.scale(1/width,1)
-        c.rotate(-angle)
-        c.globalAlpha=Math.min(1,.55+shade*.5)
-        c.drawImage(canvas,i%4*512,Math.floor((i-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
+        c.translate(layer%2*256,Math.floor(layer/2)*256)
+        c.scale(.5,.5)
+        c.beginPath()
+        c.rect(14,14,484,484)
+        c.clip()
+        const X=(x:number)=>256+x*500/width,Y=(y:number)=>498-y*484
+        if(layer===0||layer===3)for(const [a,b,w] of limbs)
+          line(c,X(a.x),Y(a.y),X(b.x),Y(b.y),Math.max(1,w*850/width),i===8?'#aba596':'#584133')
+        for(const {p,w,h,angle,shade} of ordered) {
+          const slice=p.z < -.11*width ? 1 : p.z > .11*width ? 2 : 0
+          if(layer!==3&&layer!==slice)continue
+          c.save()
+          c.translate(X(p.x),Y(p.y))
+          c.scale(1/width,1)
+          c.rotate(-angle)
+          c.globalAlpha=Math.min(1,.55+shade*.5)
+          c.drawImage(canvas,i%4*512,Math.floor((i-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
+          c.restore()
+        }
+        // Preserve the open silhouette while shading the underside of the crown.
+        if(i<13) {
+          const shadow=c.createLinearGradient(0,30,0,410)
+          shadow.addColorStop(0,'rgba(15,44,49,0)')
+          shadow.addColorStop(.54,'rgba(15,44,49,.15)')
+          shadow.addColorStop(1,'rgba(15,44,49,.33)')
+          c.globalCompositeOperation='source-atop'
+          c.fillStyle=shadow
+          c.fillRect(0,0,size,size)
+        }
         c.restore()
-      }
-      // Preserve the open silhouette while shading the underside of the crown.
-      if(i<13) {
-        const shadow=c.createLinearGradient(0,30,0,410)
-        shadow.addColorStop(0,'rgba(15,44,49,0)')
-        shadow.addColorStop(.54,'rgba(15,44,49,.15)')
-        shadow.addColorStop(1,'rgba(15,44,49,.33)')
-        c.globalCompositeOperation='source-atop'
-        c.fillStyle=shadow
-        c.fillRect(0,0,size,size)
       }
     }
     c.restore()

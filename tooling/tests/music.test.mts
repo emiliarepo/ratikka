@@ -133,3 +133,60 @@ test('invalid dataset track IDs cannot interrupt a valid preview',async()=>{
   assert.equal(score.current,'bay')
   score.dispose()
 })
+
+test('each scene has two eligible recordings and unavailable pieces stay out',()=>{
+  for(const [scene,a,b] of [[{night:.7,watery:.9},'night','lamps'],[{watery:.6},'bay','ferry'],[{},'city','arcade']] as const){
+    assert.equal(choosePiece(scene,'',()=>.9),b)
+    assert.equal(choosePiece(scene,b,()=>.9),a)
+    assert.equal(choosePiece(scene,a,()=>0,new Set([b])),a)
+    assert.equal(choosePiece(scene,'',()=>0,new Set([a,b])),undefined)
+  }
+})
+
+test('title and trip histories survive scene changes independently with one request per cue',async()=>{
+  const {score,ctx,advance,starts}=instrument(()=>0)
+  const requested:string[]=[]
+  const read=score.read
+  score.read=(url,init)=>{requested.push(url.pathname);return read(url,init)}
+  for(const id of ['menu','city','dawn','arcade','menu','city']){
+    score.scene(id==='menu'||id==='dawn')
+    if(!score.menu){
+      ctx.currentTime+=47
+      assert.equal(score.update({}),undefined)
+      ctx.currentTime++
+    }
+    const pending=score.update({})
+    await advance()
+    await pending
+    assert.equal(score.current,id)
+    assert.equal(requested.length,starts.length)
+    assert.ok(requested.at(-1)?.endsWith('/'+id+'.mp3'))
+  }
+})
+
+test('mute during decode cancels playback and leaves the unheard title eligible',async()=>{
+  const {score,advance,starts,ctx}=instrument()
+  const pending=score.update({})
+  await new Promise(resolve=>setImmediate(resolve))
+  score.settings.muted=true
+  score.configure()
+  await advance()
+  await pending
+  assert.equal(score.output?.gain.value,0)
+  assert.equal(starts.length,0)
+  ctx.currentTime=400
+  assert.equal(score.update({}),undefined)
+  score.settings.muted=false
+  score.configure()
+  const resumed=score.update({})
+  await advance()
+  await resumed
+  assert.equal(score.current,'menu')
+  score.cue?.source.onended?.(new Event('ended'))
+  assert.equal(score.next,413.5)
+  ctx.currentTime=414
+  const next=score.update({})
+  await advance()
+  await next
+  assert.equal(score.current,'dawn')
+})
