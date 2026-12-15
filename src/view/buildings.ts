@@ -232,11 +232,13 @@ const head=vary+openingShader+`
     bool entry=ground&&abs(cell.x-floor(vField.w*.51))<.1;
     if(entry){sill=.012;halfW=shop?.32:.284;}
     float rhythm=0.;
+    bool plainPane=false;
     if(vOffset>0){
       vec4 bay=openingAt(vOffset+int(cell.x)*int(floorNo)+int(cell.y));
       if(bay.x==0.)return wall;
-      // A raised window no longer has a floor-level balcony recess.
-      if(bay.y>sill+.005)balcony=false;
+      // A raised sill or a wall cut can leave room only for the glass.
+      plainPane=bay.w>.25&&bay.w<.4;
+      if(bay.y>sill+.005||plainPane)balcony=false;
       halfW=bay.x;sill=bay.y;lintel=bay.z;rhythm=bay.w;
     }
     bool arched=(civic||historic)&&(ground||jugend&&headRoom<1.01);
@@ -258,7 +260,7 @@ const head=vary+openingShader+`
       float strip=line(x,halfW+.039,dd.x);
       wall=mix(wall,tile*(.74+.4*y),strip*(1.-fade)*.79);
       wall*=1.-.26*strip*line(abs(y-lintel-.028),.02,dd.y);
-    }else if(!ground&&office){
+    }else if(!ground&&office&&!plainPane){
       float backing=line(x,halfW+.018,dd.x);
       vec3 metal=facade<3.?vec3(.095,.145,.16):vec3(.226,.217,.207);
       wall=mix(wall,metal,backing*(1.-fade)*.79);
@@ -549,14 +551,26 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       const left=center-jamb,right=center+jamb
       const bottom=y+(entry?0:Math.min(sill,plainSill)-(trim?.085:.03))*step
       const lintel=y+Math.max(shop?.97:0,Math.max(head,plainHead)+(trim?.1:.045))*step
-      if(!fits(left,right,bottom,lintel))atlas.push(0,0,0,0)
-      else if(fitted)atlas.push(Math.round(plainWidth*255),Math.round(plainSill*255),Math.round(plainHead*255),0)
-      else {
-        if(grade&&!entry&&p.finish===0&&Math.abs(p.ny)<1e-6){
-          sill=uphillSill(grade,p,center,width*pitch,y,step,sill,head,trim)
+      if(!fits(left,right,bottom,lintel)){
+        // Keep the grid and try a single smaller sash under a rake or beside a cut.
+        const radius=(.225+(trim?.075:.04))*pitch
+        if(ground||fitted||b.landmark||b.sompa||
+           !fits(center-radius,center+radius,y+(.28-(trim?.085:.03))*step,y+(.64+(trim?.1:.045))*step)){
+          atlas.push(0,0,0,0)
+          continue
         }
-        atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
+        width=.225;sill=.28;head=.64;rhythm=85
+      }else if(fitted){
+        width=plainWidth;sill=plainSill;head=plainHead;rhythm=0
       }
+      if(grade&&!entry&&p.finish===0&&Math.abs(p.ny)<1e-6){
+        sill=uphillSill(grade,p,center,width*pitch,y,step,sill,head,trim)
+      }
+      // The recess extends above and below the glass. Byte 85 keeps a
+      // plain pane in this bay without changing the balcony phase next door.
+      if(balcony&&sill<=plainSill+.005&&
+         !fits(center-.425*pitch,center+.425*pitch,y+.046*step,y+.942*step))rhythm=85
+      atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
     }
   }
   return {faces,levels,storey,typ}

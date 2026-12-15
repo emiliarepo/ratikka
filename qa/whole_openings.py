@@ -52,9 +52,16 @@ def inspect(tile, previous, report):
     crosses = active & (balcony > 0) & ~sh.covers(wall, recess)
     clipped = crosses & (rhythm != 85)
     if previous:
+        added = active & (kept == 0)
+        assert not np.any(added & ((j == 0) | (rhythm != 85)))
         changed = (kept > 0) & (rhythm != old_rhythm)
-        assert not np.any(changed & ~(crosses & (rhythm == 85)))
-        count['repairedRecess'] += int(changed.sum())
+        assert not np.any(changed & ((balcony == 0) | (rhythm != 85)))
+        # Float32 wall coordinates and GEOS snapping can hide a marginal cut.
+        marginal = changed & ~crosses
+        if marginal.any():
+            assert not sh.covers(wall[marginal], sh.buffer(recess[marginal], .00005)).any()
+        count['marginalRecess'] += int(marginal.sum())
+        count['repairedRecess'] += int((changed & crosses).sum())
     for label, mask in [('whole', whole), ('partial', partial), ('active', active),
                         ('lost', whole & ~active), ('cut', cut), ('clippedRecess', clipped),
                         ('added', active & (kept == 0))]:
@@ -91,6 +98,8 @@ def main():
                 baseline.close()
     print(dict(total))
     assert total['tiles'] == len(keys) and total['active'] and not total['cut']
+    if args.baseline:
+        assert not total['clippedRecess']
 
 
 if __name__ == '__main__':

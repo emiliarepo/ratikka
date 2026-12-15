@@ -74,6 +74,17 @@ test('a lower eave keeps a complete upper pane without glazing a courtyard gap o
   assert.deepEqual(build(shifted,96).cells(0),actual)
 })
 
+test('a narrow return admits a compact pane only when its whole surround clears an interior slot',()=>{
+  const edge=(gap:number)=>build(shell([
+    ...rect(0,0,11,4),...rect(0,8,11,12),
+    ...rect(.61,4,2.14,5.5),...rect(.61,5.6,2.14,8),
+    ...rect(.61,5.5,.9,5.6),...rect(.9+gap,5.5,2.14,5.6),
+  ])).cells(0)
+  assert.ok(edge(0)[4])
+  assert.equal(edge(.02)[4],0)
+  assert.equal(edge(0)[16],0)
+})
+
 test('a rake clips a balcony recess before it clips the glass',()=>{
   const datum=shell(rect(0,0,15,12),100)
   const facade=(height:number)=>build([...shell([
