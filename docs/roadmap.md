@@ -6,11 +6,11 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 **First priority is tile import.** Every ordinary tile should get the same [geometry checks](#automated-city-checks), including places people walk to away from tram lines. Repair clear cases automatically. Keep uncertain geometry intact and return the source, location, level and reason for review. Test negative coordinates, missing neighbours, contradictory elevations, malformed footprints and pedestrian passages. Make quick local rebuilds produce the same result as a fresh city. Keep ignored paths limited to generated files, caches, private inputs and protected data. Verify the ignore rules in a clean checkout.
 
-**Live.** [RATIKKA 1.5.0](https://ratikka.emiliarepo.dev/) adds the [M300 and five metro stations](metro.md) from Ruoholahti to Hakaniemi. Tram lines 5, 5T, 7 and 8 have graduated from Beta. Keep line 9 in Beta while the [road queues](line-9-review.md) remain reproducible.
+**Live.** [RATIKKA 1.6.0](https://ratikka.emiliarepo.dev/) has [seven metro stations](metro.md) from Ruoholahti to Kalasatama. The 17 street transfers include five entrances at Sörnäinen. Tram lines 5, 5T, 7 and 8 have graduated from Beta. Keep line 9 in Beta while the [road queues](line-9-review.md) remain reproducible.
 
 **In parallel.** Address the [terminus queues](issues.md#map-and-movement), pedestrian controls, memory pressure on Safari and [graphics in motion](#graphics-and-trees). Verify the shared network at 15 and 60 Hz. Keep release checks for each Beta line independent. Preserve a clear entry point to the game on GitHub, with the postcard, Play link, suggested rides, current coverage, About text and project topics.
 
-**Eastern metro.** The seven-station candidate adds [Sörnäinen](metro-east.md) and [Kalasatama](metro-daylight.md). Check right-hand boarding on both side platforms, all 17 street transfers and both tunnel mouths before release. Next, fit the open-air track and island at Kulosaari. Continue tram improvements in parallel. Commuter trains remain outside scope.
+**Eastern metro.** The next section crosses the water to Kulosaari. Check the eastern portal, the island station, both rail approaches and the return journey from each deck at Kalasatama. Verify the clearance of the buildings and tunnel at Herttoniemi before extending further. Continue tram improvements in parallel. Commuter trains remain outside scope.
 
 ### Automated city checks
 
@@ -202,7 +202,7 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 ### Expanded city and metro films
 
 - **Expanded city.** [West to Espoo](../cinema/espoo/README.md) runs 84 seconds. The 1080p and 720p files were delivered privately. Rebuild the directed gameplay takes and soundtrack from the release before changing the edit. The Finnish and Swedish call uses an AI-generated voice.
-- **Metro.** Make a separate film after the metro is playable. Follow a passenger from a tram to the platform. Show a station performance, a train emerging from a tunnel and the view back at street level. Let the ride establish the geography before cutting between stations.
+- **Metro.** [Into daylight](../cinema/metro/README.md) runs 96 seconds. The film follows an eastbound M300 from Rautatientori to Kalasatama. The 1080p and 720p files were delivered privately. The opening discloses the AI-generated station call.
 - Review a contact sheet first, then the whole cut with sound. Check legible captions, flicker, audio levels, voice disclosure, credits and the play URL on a phone. Keep the original trailer available. Keep masters, raw captures and exports outside Git.
 
 ## Later projects
