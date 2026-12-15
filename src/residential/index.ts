@@ -298,7 +298,7 @@ export function createResidential(){
       }else{
         const [x,z]=b.rings[0][0][0]
         const spec=resolveFacadeSpec({
-          x,z,kind:b.kind,year:b.year,floors:b.floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa,
+          x,z,kind:b.kind,facade:typeof b.facade==='string'?b.facade:null,year:b.year,floors:b.floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa,
         })
         decorateDistrict(b,tile,level===0,solids,spec)
       }
