@@ -403,6 +403,9 @@ export class Session{
     // Transfers, map jumps, turnarounds and seat changes keep the fleet.
     if(fromTitle)this.roads?.begin?.()
     this.refresh()
+    // The initial separation pass can reconstruct a delay. Use the same
+    // held pose for the player, road occupancy and the first simulation step.
+    if(mode==='ride')this.train=this.sample()
     this.advanceRoads(0)
   }
   private advanceRoads(dt:number){

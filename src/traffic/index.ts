@@ -74,6 +74,7 @@ import {bodySections} from '../core/duties.js'
 import {lengths} from '../interior/layout.js'
 // Persistent directed traffic. No Three.js, DOM, tile ownership or wall clock.
 const step=.1, cell=40
+const brakePerTick=.55
 // Keep 3 m for the heading beyond the last sample of the 40 m route.
 const lookahead=36
 const bin=(x:number,z:number)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
@@ -1007,7 +1008,7 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
   for(const {actor:a,near,path,rails,limit,blocker,exit,reason,horizon} of requests){
     let target=Math.min(a.p.v*a.factor,Math.sqrt(6*Math.max(0,limit-2-a.speed*.42)))
     for(let d=1;d<=horizon;d++)target=Math.min(target,Math.sqrt((path[d].v*a.factor)**2+5*d))
-    let speed=clamp(target,a.speed-.55,a.speed+(a.kind==='cycle'?.11:.19))
+    let speed=clamp(target,a.speed-brakePerTick,a.speed+(a.kind==='cycle'?.11:.19))
     const ds=speed*step,p=sample(a,ds)
     const steering=steer(a,p,near,ds)
     a.prev=a.p
@@ -1060,9 +1061,14 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   const rail=railIndex(routes)
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
-  function conflict(a:Actor,b:Actor){
+  function conflict(a:Actor,b:Actor,rejoining=false){
     if(overlaps(a.p,b.p,.45)||trapsPair(a,b,sample,overlaps))return true
-    if(a.p.tx*b.p.tx+a.p.tz*b.p.tz>=-.4)return false
+    const dot=a.p.tx*b.p.tx+a.p.tz*b.p.tz
+    // A short car turn can cut across a cycleway even when the current
+    // headings are not opposing. Only inspect nearby mixed approaches;
+    // a same-direction follower can still queue behind a rider.
+    const mixed=rejoining&&((a.kind==='cycle')!==(b.kind==='cycle'))
+    if(dot>=-.4&&(!mixed||(a.p.x-b.p.x)**2+(a.p.z-b.p.z)**2>18**2))return false
     // A bend can leave room to start but no way to pass. Check the
     // same forward paths before placing either driver beside the other.
     function projection(actor:Actor){
@@ -1070,7 +1076,24 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       for(let d=1;d<=lookahead;d++)path.push(sample(actor,d))
       return {path,onRail:rail.occupied}
     }
-    return exits(projection(a),projection(b),work).trapped
+    const left=projection(a),right=projection(b)
+    if(mixed&&dot<.8){
+      // A returning actor must not materialize inside the reachable
+      // crossing of an active rider, or in a spot where its own body
+      // cannot clear that crossing before it needs to brake.
+      const prefix=(path:RoadSample[],p:RoadSample)=>path.slice(0,Math.ceil(p.h+4)).some(q=>overlaps(q,p,.45))
+      if(prefix(right.path,a.p)||prefix(left.path,b.p))return true
+    }
+    const passage=exits(left,right,work)
+    if(passage.trapped)return true
+    if(!mixed)return false
+    // Coasting assigns a nonzero speed before a vehicle rejoins. Do not
+    // admit it if braking would carry its body past the last stop that
+    // preserves a route through the crossing. Existing cars keep their
+    // position; the incoming actor can wait outside the visible ring.
+    const brakeSteps=Math.floor(a.speed/brakePerTick)
+    const stopping=step*(brakeSteps*a.speed-brakePerTick*brakeSteps*(brakeSteps+1)/2)
+    return passage.stopA<=2+stopping
   }
   // Feed the perimeter without running distant steering, collisions or
   // crossing forecasts. Stagger one second of route travel over ten ticks.
@@ -1119,7 +1142,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     let locks:Reservation[]|undefined
     for(const a of waiting){
       const near=neighbours(grid,a)
-      if(near.some(b=>conflict(a,b))||
+      if(near.some(b=>conflict(a,b,true))||
         trains.some(t=>intersectsTrain(a.p,t,clearance)))continue
       a.prev=a.p
       a.lease=0

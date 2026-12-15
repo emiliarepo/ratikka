@@ -635,6 +635,8 @@ __pycache__/
 /tests/ring-exit.test.mjs
 /tests/turning-room.test.mjs
 /web/traffic/turning.js
+/tests/player-jitter.test.mjs
+/tests/traffic-rejoin.test.mjs
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

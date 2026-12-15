@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route,type Point} from '../web/core/route.js'
 import {Timetable} from '../web/core/service.js'
+import {createSharing} from '../web/sharing/index.js'
 import {Session,isSessionSave,type JourneyGround} from '../web/core/session.js'
 
 const key='12-0',week='2026-12-07'
@@ -80,5 +81,42 @@ test('reject malformed journeys and unsafe nested cab or queue data before resto
     const cab={...d.manual,...patch}
     rejects({...d,manual:cab})
     rejects({...w,parked:{...w.parked,cab}})
+  }
+})
+
+test('a mid-route ride starts at the same held position that seeds road traffic',()=>{
+  const delayed=new Timetable(routes,{week,routes:{[key]:[
+    {date:week,trip_id:'leader',arrivals:[90,140,220],departures:[100,200,220]},
+    {date:week,trip_id:'follower',arrivals:[100,175,240],departures:[130,195,240]}
+  ]}})
+  // A protected junction activates the real startup look-back. Here the
+  // follower queues behind the dwelling leader on the same route.
+  const table=Object.assign(delayed,{sharing:createSharing({version:1,spans:[],crossings:[[key,'12-1',525,525]]})})
+  const run=table.runs[key][0][1]
+  for(const hz of [15,60]){
+    const session=new Session(routes,table)
+    let seeding=0
+    session.roads={room:()=>Infinity,advance(dt,cars,focus){
+      const car=cars.find(c=>c.uid===session.controlled)
+      assert.ok(car)
+      if(dt===0){
+        seeding++
+        const held=session.separation.held.get(car.uid!)
+        assert.ok(held)
+        assert.ok(table.charts[key].sample(run,165).s>held.s+1)
+        assert.equal(car.s,held.s)
+        assert.equal(car.speed,held.speed)
+        assert.deepEqual(focus,routes[key].pose(held.s))
+      }
+    }}
+    session.start({mode:'ride',key,rideId:run.uid,offset:0,time:165})
+    assert.equal(seeding,1)
+    const start=session.train.s
+    session.advance(1/hz)
+    assert.ok(session.train.s>=start-1e-8)
+    const saved=snapshot(session)
+    const restored=new Session(routes,table)
+    restored.start(saved)
+    assert.equal(restored.train.s,session.train.s)
   }
 })
