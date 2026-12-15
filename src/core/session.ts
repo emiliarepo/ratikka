@@ -6,6 +6,7 @@ import * as valmet from '../valmet/interior.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
 import {Separation,drive,spacing,turnbackOccupied} from './separation.js'
 import {stepWalker} from './stride.js'
+import {displayService} from './depot.js'
 import {Cab,FixedClock,STEP} from './drive.js'
 import {clamp,mod} from './route.js'
 
@@ -544,7 +545,7 @@ export class Session{
     for(const entry of this.traffic){
       if(!openAtRest(entry))continue
       const route=this.routes[entry.key]
-      if(!entry.parked&&entry.stop>=route.serviceCount-1)continue
+      if(!entry.parked&&(entry.stop>=route.serviceCount-1||displayService(route,entry.run,entry).phase==='depot-leg'))continue
       const pos=route.pose(entry.s)
       const dx=p.x-pos.x,dz=p.z-pos.z
       if(Math.abs(p.y-pos.y)>1.65||Math.hypot(dx,dz)>25)continue
@@ -593,7 +594,7 @@ export class Session{
   }
   board(entry=this.boardable()){
     if(!entry||!this.walker||!this.walking||!openAtRest(entry))return false
-    if(!this.traffic.includes(entry)||(!entry.parked&&entry.stop>=this.routes[entry.key].serviceCount-1))return false
+    if(!this.traffic.includes(entry)||(!entry.parked&&(entry.stop>=this.routes[entry.key].serviceCount-1||displayService(this.routes[entry.key],entry.run,entry).phase==='depot-leg')))return false
     const portal=interior(entry.stock).entrance(this.routes[entry.key],entry,this.walker)
     if(!portal)return false
     const {d,along,out}=portal,look=this.walker

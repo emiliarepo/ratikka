@@ -5,6 +5,7 @@ import type {Direction} from '../linjat/model.js'
 import type {MetroLine} from '../kartta/index.js'
 import {assertDirectory,checkStop,type Location,type MapStop} from '../kartta/data.js'
 import {numberFor,stopPoint} from '../core/session.js'
+import {isNonRevenueLine} from '../core/depot.js'
 import {cellKey,Ground,hydrate} from '../core/spatial.js'
 import {file} from '../core/files.js'
 
@@ -38,7 +39,7 @@ export function catalogue({network,routes,meta}:FinderStage){
   const cells=new Set(meta.cells),directions:FinderDirection[]=[]
   for(const [key,r] of Object.entries(network.routes)){
     const route=routes[key],last=r.stops[r.stops.length-1]
-    const dir:FinderDirection={alias:"",stops:[],key,line:r.line,destination:route?.destination||r.headsign,ride:!!route}
+    const dir:FinderDirection={alias:"",stops:[],key,line:r.line,destination:route?.destination||r.headsign,ride:!!route&&!isNonRevenueLine(r.line)}
     dir.alias=fold([dir.destination,route?.destinationSV,r.headsign_sv,last[1],last[4]].join(' '))
     const stops:MapStop[]=route?route.stops.map(s=>{checkStop(s);return s}):
       r.stops.map(([code,name,x,z,name_sv])=>({code,name,x,z,name_sv}))

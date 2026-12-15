@@ -8,7 +8,8 @@ import {fleetFor} from '../tram/livery.js'
 import {createTram} from '../tram/index.js'
 import {loadOperatorMark} from '../tram/finishes.js'
 import {createLife,type Passenger} from '../life/index.js'
-import {bodySections} from '../core/duties.js'
+import {bodySections,type DutyRun} from '../core/duties.js'
+import {displayService} from '../core/depot.js'
 import {numberFor,type Session,type SessionTraffic,type Train} from '../core/session.js'
 import type {Pose,Route,Routes} from '../core/route.js'
 import type {Rider,Position} from '../interior/index.js'
@@ -68,7 +69,7 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
     stock==='valmet'&&kit?kit.createValmet(service):
     createTram({line:route.line,destination,fleetNumber:number,detail})
   const lengths=tram.sections.map(s=>s.length)
-  function pose(s:number,state:Train|SessionTraffic,ctx:Frame){
+  function pose(s:number,state:Train|SessionTraffic,ctx:Frame,run?:Partial<Pick<DutyRun,'next'|'arrive'|'depart'>>|null){
     const sections='place' in tram?tram.place(route,s):bodySections(route,s,lengths,state.flip)
     if(!('place' in tram))for(let i=0;i<sections.length;i++){
       const p=sections[i],o=tram.sections[i].group
@@ -78,8 +79,10 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
     const direction='direction' in state?state.direction:1
     const next=route.stops[route.next(s,direction)]
     const contact='place' in tram?sectionPoint(sections[0],0,tram.spec.collector.z):sections[Math.floor(sections.length/2)]
+    const activeRun=run!==undefined?run:('run' in state?state.run as Partial<Pick<DutyRun,'next'|'arrive'|'depart'>>:null)
+    const shown=displayService(route,activeRun,state)
     tram.update({...state,night:ctx.night,reverse:(direction===-1)!==!!state.flip,
-      doorSide:state.flip?-state.doorSide:state.doorSide,line:route.line,destination:route.destination,time:ctx.time,
+      doorSide:state.flip?-state.doorSide:state.doorSide,line:shown.line,destination:shown.destination,time:ctx.time,
       weather:ctx.weather,clock:ctx.clock,limit:route.pose(s).limit,
       wireHeight:ctx.contactHeight?.(contact)??5.5,
       nextStop:next.name,distance:Math.abs(next.s-s)})
@@ -178,7 +181,7 @@ export class Fleet{
     this.player.group.visible=inCar
     this.passengers.length=0
     if(inCar){
-      if(!posed)this.player.pose(game.train.s,game.train,ctx)
+      if(!posed)this.player.pose(game.train.s,game.train,ctx,game.mode==='ride'?game.ride?.run:null)
       this.addPassengers(this.player,game.view==='saloon'?game.seat:null,game.view!=='cab')
     }
     const here=camera.position
