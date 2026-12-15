@@ -169,6 +169,27 @@ test('a stopped tram lets a clear parallel lane drain past an adjacent crossing'
   assert.ok(approach(10,4)<0,'approaching tram retains priority')
 })
 
+test('parking with open doors releases the departure lane and the crossing behind it',()=>{
+  const p:Point[]=[[400,0,2.8],[145,0,2.8],[140,0,0],[120,0,4],[0,0,4]]
+  const road:Edge={p,v:5,w:1,next:[[0,[p[4],[0,0,80],[400,0,80],p[0]]]]}
+  const cross=straight(i=>[147,0,i-200])
+  const serving={key,s:100,uid:'own',speed:0,doors:1}
+  const parked={...serving,parked:true}
+  const waiting={key:'cross',s:181.5,uid:'other',speed:0}
+  for(const inherit of [false,true]){
+    const sim=createTraffic({version:1,modes:{car:[road]}},ground,{...routes,cross})
+    sim.advance(30,[inherit?serving:parked])
+    for(let i=0;i<300;i++){
+      sim.room.claim(waiting,1)
+      sim.advance(.1,[parked,waiting])
+    }
+    assert.ok(sim.room(waiting)>0)
+    assert.equal(sim.room.yielding(waiting),false)
+    const car=sim.inspect(focus,300).find(a=>a.id===12000001)
+    assert.ok(car&&car.x<140,'car should clear the parked cab and the crossing')
+  }
+})
+
 test('a parked tram blocking the exit keeps the adjacent track clear',()=>{
   const lead=traffic().update({dt:0,focus})[0]
   const x=lead.x+30,spur=straight(i=>[x,0,i-200]),far=straight(i=>[x+8,0,i-200])

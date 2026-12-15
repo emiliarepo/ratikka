@@ -5,9 +5,9 @@ interface Planar {x:number;z:number}
 interface Axis extends Planar {y:number;tx:number;tz:number}
 interface Box extends Axis {h:number;w:number}
 interface RoadSample extends Box {v:number}
-interface Tram extends Axis {uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean}
+interface Tram extends Axis {uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
 // A Session sends route chainage; camera/title callers can use a placed body.
-type TimedTram=Pick<Tram,'uid'|'claim'|'speed'|'flip'|'doors'> & {key:string;s:number}
+type TimedTram=Pick<Tram,'uid'|'claim'|'speed'|'flip'|'doors'|'parked'> & {key:string;s:number}
 type TramInput=Tram|TimedTram
 type Claimant=Pick<TimedTram,'uid'|'key'|'s'>
 interface VisibleRoadUser extends Planar {
@@ -300,7 +300,7 @@ function railIndex(routes:Routes){
     const lines=grid.get(key(actor.x,actor.z))
     if(!lines)return
     for(const t of trams){
-      if(!timed(t))continue
+      if(!timed(t)||t.parked)continue
       // An ordinary crossing already checks its exit. A turn from an
       // adjacent track needs protection through the door interlock too.
       const turning=!t.speed&&!exit&&actor.tx*far.tx+actor.tz*far.tz<.84&&t.tx*far.tx+t.tz*far.tz<-.85
@@ -632,7 +632,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     claims.set(t.uid??t.key,{key:t.key,dir,start:t.s})
   }
   function priority(t:TimedTram,moving:Map<string,Claim>){
-    if(t.doors)return
+    if(t.parked||t.doors)return
     const id=t.uid??t.key
     const requested=claims.get(id)
     const hold=requested??departing.get(id)
@@ -651,7 +651,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     const trains=trams.map(t=>{
       if(!timed(t))return t
       const {x,y,z,tx,tz}=routes[t.key].pose(t.s)
-      return {x,y,z,tx,tz,key:t.key,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,claim:priority(t,moving)}
+      return {x,y,z,tx,tz,key:t.key,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,parked:t.parked,claim:priority(t,moving)}
     })
     claims.clear()
     departing=moving
@@ -676,7 +676,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   function yielding(t:TimedTram,dir=1){
     let other=clearance.blocker(t,dir)?.blockedBy
     for(let i=0;other&&active&&i<active.length;i++){
-      if(!('id' in other))return timed(other)&&(other.key!==t.key||Math.abs(other.s-t.s)>2)&&
+      if(!('id' in other))return timed(other)&&!other.parked&&(other.key!==t.key||Math.abs(other.s-t.s)>2)&&
         (Math.abs(other.speed??0)>.08||(other.doors??0)>0)
       other=other.blockedBy
     }

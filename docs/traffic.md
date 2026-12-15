@@ -472,3 +472,16 @@ speed comparison. This measures process user and system time for
 the whole replay loop, including validation and tile reads. It does
 not isolate steering cost or predict browser frame times. Dense
 intersections and longer runs still need matched measurements.
+
+### A player leaves the cab
+
+A parked tram remains a physical obstacle. Opening its doors and stepping
+away releases its departure claim. Previously the waiting car in the
+crossing fixture stopped 47 m ahead of the cab indefinitely, including
+when a second tram needed that crossing. A car facing an active scheduled
+tram still yields during the boarding stop.
+
+The regression covers both a newly parked tram and a car that was already
+yielding when the driver stepped off. The perpendicular tram must have
+positive clearance after the car moves and no outstanding dependency on
+the parked cab.
