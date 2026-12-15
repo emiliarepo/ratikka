@@ -85,11 +85,11 @@ def compare(previous, current):
     right = {r['id']:r for r in new['findings']}
     gaps = {k for k in common if after[k]=='candidate' and before[k]!='candidate'}
     gaps.update(k for k in common if after[k]==before[k]=='candidate'
-                and right[k]['gapCm']-left[k]['gapCm']>1)
+                and round(right[k]['gapCm']*100)-round(left[k]['gapCm']*100)>100)
     hidden = {k for k in common if before[k] in ('candidate','within-tolerance')
               and after[k]=='unknown'}
-    hidden.update(k for k in common if after[k]==before[k]=='candidate'
-                  and right[k]['missing']>left[k]['missing'])
+    hidden.update(k for k in common if before[k] in ('within-tolerance','candidate')
+                  and after[k]=='candidate' and right[k]['missing']>left.get(k,{}).get('missing',0))
     old_path, new_path = street_keys(previous),street_keys(current)
     sites = previous['opaque']['sites']
     now = current['opaque']['sites']

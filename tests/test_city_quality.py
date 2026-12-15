@@ -105,6 +105,28 @@ def test_new_candidates_gate_separately_from_proven_errors():
     assert failures(now)==['seams','shells','anchors']
 
 
+def test_missing_samples_still_fail_when_a_gap_becomes_visible():
+    old = snapshot()
+    now = deepcopy(old)
+    now['foundations']['inventory']['b']='candidate'
+    row = dict(id='b', gapCm=25, missing=5)
+    now['foundations']['findings'].append(row)
+    assert failures(now,compare(old,now))==['lostGroundSamples']
+    row['missing']=0
+    assert failures(now,compare(old,now))==[]
+    assert failures(now,compare(old,now),strict=True)==['newOrWorseGaps']
+
+
+def test_exactly_one_centimetre_of_change_is_within_tolerance():
+    old = snapshot()
+    old['foundations']['findings'][0]['gapCm']=63.12
+    now = deepcopy(old)
+    now['foundations']['findings'][0]['gapCm']=64.12
+    assert not compare(old,now)['newOrWorseGaps']
+    now['foundations']['findings'][0]['gapCm']=64.13
+    assert compare(old,now)['newOrWorseGaps']==['a']
+
+
 def test_threshold_and_identity_guards(tmp_path):
     old = snapshot()
     now = deepcopy(old)
