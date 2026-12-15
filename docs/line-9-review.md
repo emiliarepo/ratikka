@@ -1,0 +1,164 @@
+# Line 9 on the expanded city
+
+**Keep Beta.** Four of eight full rides passed. The passenger reached
+154 of 216 calls. Four trips stopped in road queues for at least 180 s.
+
+Local review of 1.4.0 at `2b792ee4750c3149ee2f6373f3590369fb89bdb6`.
+The [release criteria](roadmap.md#release-priorities) apply to the service
+in both directions. The review changes no label or published file.
+
+## Reproduce
+
+Use the expanded 3,632-cell city for 14–20 December 2026. SHA-256 prefixes
+are `baa222724f6d` for paths, `221cf918a4d1` for timetable, `80863c6c2dde`
+for traffic, `4a20749acba2` for service and `c4fbdb17cef8` for network.
+An earlier local rehearsal used different paths
+and traffic. Its Monday 11:14 freezes after H0277 at 15 Hz and H0825 at
+60 Hz and Saturday 11:17 freezes after H0344 are the regression cases.
+
+```sh
+npm ci
+nice -n 12 node qa/service_acceptance.mjs web/city 9 --list
+nice -n 12 node qa/service_acceptance.mjs web/city 9
+nice -n 12 node qa/service_acceptance.mjs web/city 9 --connector
+nice -n 12 node qa/service_acceptance.mjs web/city 9 --origin
+nice -n 12 node qa/service_acceptance.mjs web/city 9 --transfer
+nice -n 12 node qa/network.mjs web/city
+nice -n 12 node qa/service_acceptance.mjs web/city 9 \
+  --at 9-0=1087.96 --at 9-0=7654.88 --at 9-0=7817.88 \
+  --at 9-1=2189 --at 9-1=2330.82 --at 9-1=4200.602 --at 9-1=7270.61 \
+  --at 9-1=7451.5 --at 9-1=8915.5 --at 9-1=9885.5
+nice -n 12 node qa/service_acceptance.mjs web/city 9 --at 9-0=2663.5 --at 9-1=3144
+nice -n 12 node --test --test-concurrency=1 tests/civic.test.mjs tests/approaches.test.mjs
+nice -n 12 .venv/bin/python qa/line9_review.py
+```
+
+## Coverage
+
+The feed and timetable match for 724 trips from West Terminal 2 and
+701 from Ilmala. All four selected starts match published departures.
+The largest adjusted start slips elsewhere in the week are 113.55 s on
+Sunday outbound and 74.84 s inbound. The selector and map both displayed
+“9 Länsiterminaali 2 – Ilmala Beta”. Recheck them together after any
+label change. The samples do not cover every departure or Sunday traffic.
+
+### Full rides
+
+Each replay starts eight seconds before departure, boards the assigned
+tram and checks alighting and reboarding at each passenger call. The
+[service procedure](service-acceptance.md#reproduce) requires a hold
+under 45 s and a delay under 300 s. Successful rows give peak hold
+and delay in seconds. Failures give the last call reached.
+
+| Direction | Day | Start | 15 Hz | 60 Hz |
+| --- | --- | --- | --- | --- |
+| 9-0 | Mon | 11:07 | 27 calls, 6.40 / 24.34 | 27 calls, 6.48 / 24.24 |
+| 9-0 | Sat | 11:13 | 7 calls, H0822 | 7 calls, H0822 |
+| 9-1 | Mon | 11:14 | 24 calls, H0277 | 8 calls, H0658 |
+| 9-1 | Sat | 11:17 | 27 calls, 6.00 / 12.83 | 27 calls, 6.03 / 12.76 |
+
+The two Saturday inbound runs passed H0344 and became 7-0 at H0239.
+Monday inbound never reached the handoff. Both outbound departures
+had a scheduled 7-1 predecessor and passed walk-up boarding at H0238.
+That snapshot does not test the incoming ride on 7. All eight origin
+checks passed. The four separate Ilmalantori approaches retained the
+same vehicle over the empty H0623–H0622 connector into 9-1 and allowed
+reboarding, with peak delay 1.67 s. The full outbound replay ends on
+foot at H0623.
+
+All eight independent transfers passed. Monday outbound changed to
+2-1 at H0664, Saturday outbound to 7-0 at H0824, and both inbound
+samples to 7-1 at H0665. The H0824 change took 226 s in both trials.
+The full Saturday ride stalled before that stop. Starting at the
+platform tests the interchange only.
+
+## Track and street observations
+
+The network scan covered 59,689 outbound and 60,073 inbound samples
+without failures or missing spans. The largest support gaps were 72.3 mm
+near Eevanmäki and 94.3 mm near Kanariankatu. The Pasila crossing left
+at least 1.53 m beyond the 3.6 m clearance requirement in both directions.
+Of 18 warnings, 16 concern coarse terrain at Simonkatu, Sturenkatu,
+Asemapäällikönkatu, Esterinportti, Eevanmäki or Länsilinkki. Three of
+five door probes reached H0257 and H0652. The remaining platforms passed
+all five, including H0232. These are geometric probes, separate from the
+actual alighting and boarding checks.
+
+All 13 civic and approach tests passed without skips. All 48 fresh
+Valmet approaches cleared the selected bends, Pasila crossing and old
+and new freeze sites. Peak section travel per step was 0.747 m at
+15 Hz and 0.187 m at 60 Hz. Peak yaw changes were 0.01944 and 0.00488
+radians. The largest initial queue correction was 25.64 m backwards
+on the Monday approach to 2,330.82 m. These snapshots start with
+different traffic and stock from the full Monday inbound ride.
+
+The headless client saved the first and last rendered frames of a second
+under power after four seconds of acceleration at 13:00 in summer cloud.
+The 15 and 60 Hz runs use fresh manual starts, with line 12 in both
+directions first. Cab samples cover Saukonkatu, Pasila, Ilmalantori and
+the three former inbound freeze locations, plus the two new stops in traffic.
+The manual cab uses the default Valmet on line 9. Monday’s inbound
+scheduled service used an X34. Passenger windows cover both
+directions near Ilmala and the outbound approach to Kamppi. Repeated
+façades and sparse harbour scenery remain visible. These short views
+cannot establish clearance for every vehicle throughout a full duty.
+
+All 54 passenger boarding points had an unblocked pedestrian view.
+The 12 m straight walk worked both ways at 47. At H0822, H0824, H0655,
+H0659, H0658, H0654 and H0231 the straight probe hit a stop pole on a
+1.45–1.70 m platform. The collision was present 1.45 m from the start,
+matching the difference between the boarding and pole offsets. A 55 cm
+sidestep towards the tram, 3 m along the platform and a return to the
+original line cleared all seven both ways. The Kampintori side street
+passed 153 steps each way. These static ground walks omit moving crowds.
+
+## Reproducing the blocked crossings
+
+```sh
+for hz in 15 60; do
+  nice -n 12 node qa/flow_sweep.mjs --case=9-0,5,11:13,0,7,board --hz="$hz"
+  nice -n 12 node qa/flow_sweep.mjs --case=9-1,0,11:14,0,26,board --hz="$hz"
+done
+nice -n 12 .venv/bin/python qa/line9_review.py --queues
+```
+
+All four traffic traces raised the 30-second road alarm. In each case
+the first eight-second freeze and the alarm showed the same queue.
+Distances below follow the packed path from its extended origin.
+
+- **Saturday 9-0, both rates.** At 2,663.5 m the Valmet waited for
+  car 12000217 on way 8014831 at (−882.82, 376.53). The car waited for
+  that tram. A 7-1 at 9,094 m also waited behind cars 12000185 and
+  12000195 in the same queue. Starting the 15 Hz walk 0.1 s earlier
+  or later still reached a 45 s freeze, now behind 12000206 on way
+  217847706 at 2,649.5 or 2,656.5 m respectively. Moving the final
+  point of way 8014831 and the two matching turn starts by ±0.1 m in
+  local z, in memory, gave 2,656.5 m in both trials. Changing the lane
+  length can also shift seeded traffic. These variants establish
+  sensitivity to the queue, not a single misplaced vertex.
+- **Monday 9-1, 15 Hz.** At 8,915.5 m the X34 waited for 12000238 on
+  way 1547283972. Its exit was blocked by 12000286 turning onto way
+  655029414, which in turn waited for 9-1. This repeats the earlier
+  H0277 failure at the same distance.
+- **Monday 9-1, 60 Hz.** At 3,144 m the X34 and 12000865 on way
+  73852092 waited for one another. The ride never reached the old
+  H0825 location. A clear short approach there cannot clear this trip.
+
+The reduced `--queues` diagnostic reports the first available movement
+over 0.1 m or the state after 450 road ticks. It keeps the tram still
+and requests forward movement each tick. The three original snapshots
+all retained zero room. Moving the last car ±10 cm along its turn at
+H0277 or ±3 cm along its lane at H0822 gave the same result. At H0658
+moving the car forward 10 cm retained the block. Moving it back 10 cm
+gave one metre of room on the first tick. That does not prove escape.
+
+For the direct waits, I sampled 4.8 × 1.94 m car footprints every 1 cm
+along the planned road, with the heading taken 1.75 m ahead. The minimum
+separating-axis margins against the stationary stock were +2.87 m for
+the Valmet at H0822 (car edge 677 to 672) and +0.69 m for the X34 at
+H0658 (7649 to 7670, confirmed from the car's live path). The straight
+34.5 m envelope overlapped both paths. The padded five-section model
+also overlapped the H0658 path. The other H0658 turn to 7648 overlapped
+the X34 itself by 0.24 m. Check the actual route before granting a turn.
+These planar samples omit other moving vehicles and cannot prove that a
+new controller releases the queue safely.

@@ -570,6 +570,7 @@ __pycache__/
 /qa/packed_elevations.mjs
 /cinema/espoo/live.js
 /cinema/espoo/sound.js
+/qa/line9_queues.mjs
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py
