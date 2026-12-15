@@ -98,9 +98,14 @@ export function createX34({
     cockpit.scale.x = 0.89;
     a.add(cockpit);
     const b = batch(cockpit, materials);
-    instrumentDesk(b, tip);
+    const lever = new T.Group();
+    lever.name = 'Master controller';
+    cockpit.add(lever);
+    const grip = batch(lever, materials);
+    instrumentDesk(b, tip, grip);
+    grip.finish();
     b.finish();
-    return { screen: dashboard(cockpit, tip, line, destination, number), wipe: wiper(a) };
+    return { lever, screen: dashboard(cockpit, tip, line, destination, number), wipe: wiper(a) };
   }
   const controls = low ? null : cab();
   const inverse = new T.Quaternion(),
@@ -142,6 +147,10 @@ export function createX34({
     daylight.value = 1 - 0.91 * (state.night ?? 0);
     controls?.screen.refresh(state.speed ?? 0, open, reverse, { ...state, line, destination });
     controls?.wipe(state.weather, state.time);
+    if (controls) {
+      const effort = state.brake ? -state.brake : state.traction ?? 0;
+      controls.lever.position.z = -0.084 * T.MathUtils.clamp(effort, -1, 1);
+    }
     wire(state.wireHeight ?? spec.collector.nominalHeight);
     for (const connect of joints) connect();
   }

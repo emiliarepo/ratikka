@@ -2,9 +2,17 @@ import { Quaternion, Vector3, type Camera, type Group } from 'three';
 import type { Rider } from '../interior/index.js';
 import { centres, interiorPose, lengths, jointHalf } from './interior.js';
 
-type Car = {sections:{group:Group}[]};
-const other = new Vector3(), rotation = new Quaternion(), next = new Quaternion();
-export function interiorCamera(eye:Camera, tram:Car, p:Rider|null, index = -1, look:{yaw?:number,pitch?:number} = {}) {
+type Car = { sections: { group: Group }[] };
+const other = new Vector3(),
+  rotation = new Quaternion(),
+  next = new Quaternion();
+export function interiorCamera(
+  eye: Camera,
+  tram: Car,
+  p: Rider | null,
+  index = -1,
+  look: { yaw?: number; pitch?: number } = {},
+) {
   const pose = interiorPose(p, index);
   if (!pose) return false;
   const { i, f, x, y, z, yaw, pitch } = pose;
@@ -22,4 +30,4 @@ export function interiorCamera(eye:Camera, tram:Car, p:Rider|null, index = -1, l
   eye.quaternion.premultiply(rotation);
   return true;
 }
-export const aisleCamera = (eye:Camera, tram:Car, p:Rider) => interiorCamera(eye, tram, p);
+export const aisleCamera = (eye: Camera, tram: Car, p: Rider) => interiorCamera(eye, tram, p);

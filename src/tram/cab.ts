@@ -194,7 +194,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
 }
 
 // The two Helsinki Artic bodies share the control moulding and LCD layout.
-export function instrumentDesk(b: Batch, tip: number) {
+export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
   const { grid, surface, box, rod } = b;
   // End the pedestal 10 mm below the shelf top. Both used to end at
   // y=1.1985, leaving overlapping faces between the first row of keys.
@@ -389,6 +389,15 @@ export function instrumentDesk(b: Batch, tip: number) {
   box(rubber, -0.477, 1.204, tip + 1.176, 0.068, 0.008, 0.26);
   for (let i = -4; i <= 4; i++)
     box(i ? steel : 0xebb144, -0.403, 1.196, tip + 1.175 + i * 0.029, i ? 0.017 : 0.031, 0.007, 0.004);
+  masterController(lever, tip);
+  surface(0);
+  box(dark, 0, 0.923, tip + 1.348, 0.54, 0.161, 0.52);
+  box(0x253342, 0, 1.393, tip + 1.593, 0.52, 0.893, 0.111);
+  box(dark, 0, 1.892, tip + 1.593, 0.366, 0.201, 0.12);
+}
+
+function masterController({ rod, surface, grid }: Batch, tip: number) {
+  surface(3);
   for (let i = 0; i < 4; i++)
     rod(
       0x222931,
@@ -429,9 +438,6 @@ export function instrumentDesk(b: Batch, tip: number) {
   rod(steel, [-0.381, 1.362, tip + 1.086], [-0.376, 1.362, tip + 1.086], 0.046);
   rod(0xcb8125, [-0.362, 1.362, tip + 1.086], [-0.352, 1.362, tip + 1.086], 0.023);
   surface(0);
-  box(dark, 0, 0.923, tip + 1.348, 0.54, 0.161, 0.52);
-  box(0x253342, 0, 1.393, tip + 1.593, 0.52, 0.893, 0.111);
-  box(dark, 0, 1.892, tip + 1.593, 0.366, 0.201, 0.12);
 }
 
 // Both pantographs share one dynamic mesh. Evaluate the bowed glass at

@@ -14,7 +14,7 @@ function door(parent: T.Group, materials: Materials, low: boolean, d: Door, move
   for (const dir of d.single ? [d.section === 0 ? 1 : -1] : [-1, 1]) {
     const leaf = new T.Group();
     leaf.name = 'Door';
-    const b = batch(leaf, materials);
+    const b = batch(leaf, materials, true);
     const z = d.z + (d.single ? 0 : (dir * width) / 2);
     const frame = (color: number, x: number, y: number, length: number, height: number, depth: number) => {
       for (const s of [-1, 1]) {
@@ -23,6 +23,8 @@ function door(parent: T.Group, materials: Materials, low: boolean, d: Door, move
       }
     };
     frame(seal, 1.164, 1.48, width - 0.003, 2.25, 0.025);
+    // The overlap on the trailing leaf closes the seam between the moving frames.
+    if (!d.single && dir > 0) b.box(seal, 1.158, 1.48, d.z, 0.024, 2.243, 0.017);
     frame(yellow, 1.17, 1.48, width - 0.053, 2.2, 0.071);
     frame(seal, 1.16, 1.48, width - 0.195, 2.058, 0.064);
     const u = (width - 0.323) / 2;
@@ -58,7 +60,7 @@ function windowBay(b: Batch, i: number, s: number, a: number, c: number, low: bo
   const z = (a + c) / 2,
     w = c - a;
   const panel = (color: number, y: number, top: number, x = 1.152, depth = 0.096) =>
-    b.box(color, s * x, (y + top) / 2, z, depth, top - y, w);
+    b.box(color, s * x, (y + top) / 2, z, depth, top - y, x < 1.1 ? w - 0.022 : w);
   b.livery(i !== 1);
   panel(green, 0.19, 1.103);
   b.livery(false);
@@ -108,7 +110,7 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
         else b.box(seal, 1.15, 1.442, (edge + left) / 2, 0.1, 2.504, left - edge);
         door(parent, materials, low, d, moves);
         if (low) b.box(0x344751, 0.89, 1.462, d.z, 0.05, 2.214, d.width + 0.29);
-        b.box(seal, 1.144, 2.652, d.z, 0.112, 0.08, d.width);
+        b.box(seal, 1.144, 2.648, d.z, 0.112, 0.088, d.width);
         b.box(steel, 1.079, 0.315, d.z, 0.246, 0.086, d.width);
         b.box(0xffcf49, 1.045, 0.365, d.z, 0.129, 0.009, d.width - 0.012);
         edge = d.z + d.width / 2;

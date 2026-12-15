@@ -151,6 +151,9 @@ test('X34 fleet, seat eyes, cab, rain and reverse lights', () => {
   assert.throws(() => Reflect.apply(createX34, null, [{ detail: 'medium' }]), RangeError);
   const car = createX34(),
     eye = new T.PerspectiveCamera();
+  car.group.updateMatrixWorld();
+  const ray = new T.Raycaster();
+  ray.far = 0.19;
   assert.equal(car.seats.length, spec.seats);
   for (const [j, seat] of car.seats.entries()) {
     close(walk.seats[j].localZ, seat.z);
@@ -158,7 +161,17 @@ test('X34 fleet, seat eyes, cab, rain and reverse lights', () => {
     close(eye.position.y, walk.seats[j].eyeY);
     close(eye.position.x, seat.x);
     assert.ok(Math.abs(eye.position.z - walk.seats[j].z) < 0.06);
+    ray.set(eye.position, eye.getWorldDirection(new T.Vector3()));
+    assert.equal(ray.intersectObject(car.group).length, 0, 'obstructed seat ' + j);
   }
+  const lever = car.group.getObjectByName('Master controller');
+  assert.ok(lever);
+  car.update({ traction: 1 });
+  assert.ok(lever.position.z < 0);
+  car.update({ brake: 1 });
+  assert.ok(lever.position.z > 0);
+  car.update();
+  close(lever.position.z, 0);
   car.cabView(eye);
   const head = car.group.getObjectByName('head'),
     wipe = car.group.getObjectByName('Wiper');
@@ -175,6 +188,32 @@ test('X34 fleet, seat eyes, cab, rain and reverse lights', () => {
   assert.notEqual(parked, pos.getX(14));
   car.update();
   close(parked, pos.getX(14));
+  car.dispose();
+});
+
+test('X34 sightlines through moving leaves and foot contact on rendered ramps', () => {
+  const car = createX34(),
+    eye = new T.PerspectiveCamera(),
+    ray = new T.Raycaster();
+  car.group.updateMatrixWorld();
+  ray.far = 2;
+  for (let z = walk.minZ; z < walk.maxZ; z += 0.05) {
+    interiorCamera(eye, car, walk.aisle(z));
+    ray.set(eye.position, new T.Vector3(0, -1, 0));
+    const hit = ray.intersectObject(car.group)[0];
+    assert.ok(hit, 'missing floor at ' + z);
+    close(hit.distance, 1.59, 0.009);
+  }
+  ray.far = 0.7;
+  for (const doors of [0, 1, 0]) {
+    car.update({ doors });
+    car.group.updateMatrixWorld();
+    for (const d of walk.doors)
+      for (const offset of [-0.16, 0, 0.16]) {
+        ray.set(new T.Vector3(1.54, 1.52, d.z + offset), new T.Vector3(-1, 0, 0));
+        assert.equal(ray.intersectObject(car.group).length === 0, doors === 1, 'door ' + d.z);
+      }
+  }
   car.dispose();
 });
 
