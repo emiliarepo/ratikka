@@ -3,12 +3,16 @@ import type {Point} from '../stations/frame.js'
 
 export interface Direction {
   id:0|1
+  bore?:readonly [number,number]
+  surface?:readonly [number,number]
   points:[number,number,number,number][]
   stops:{station:string;s:number}[]
 }
 
-export function alignment({points,id,stops}:Direction,stations:readonly Station[]){
+export function alignment({points,id,stops,bore}:Direction,stations:readonly Station[],opposite?:Point){
   const end=points.at(-1)![0]
+  const [start,limit]=bore??[0,end]
+  const daylight=(s:number)=>Math.min(start>0?s-start:Infinity,limit<end?limit-s:Infinity)
   function pose(s:number){
     let lo=0,hi=points.length-1
     while(hi-lo>1){
@@ -21,6 +25,11 @@ export function alignment({points,id,stops}:Direction,stations:readonly Station[
   }
   function world([s,h,r]:Point):Point{
     const p=pose(s),a=pose(s-1),b=pose(s+1)
+    // The outdoor rails end square to the common mouth, slightly skew to each track.
+    if(opposite&&daylight(s)===0){
+      const dx=p.x-opposite[0],dz=p.z-opposite[2],k=r/Math.hypot(dx,dz)
+      return [p.x+dx*k,p.y+h,p.z+dz*k]
+    }
     const dx=b.x-a.x,dz=b.z-a.z,k=r/Math.hypot(dx,dz)
     return [p.x-dz*k,p.y+h,p.z+dx*k]
   }
@@ -36,9 +45,9 @@ export function alignment({points,id,stops}:Direction,stations:readonly Station[
     }
     return {s,point:(h:number,r:number):Point=>[x+rx*r,y-1.1+h,z+rz*r]}
   }
-  const halls=stops.map(stop=>{
+  const halls=stops.filter(stop=>stop.s>=start&&stop.s<=limit).map(stop=>{
     const corners=stations.find(station=>station.id===stop.station)!.platform
-    return {entry:portal(corners,2*id,stop.s),exit:portal(corners,2*id+1,stop.s)}
+    return {station:stop.station,entry:portal(corners,2*id,stop.s),exit:portal(corners,2*id+1,stop.s)}
   })
-  return {end,pose,world,halls}
+  return {start,limit,daylight,end,pose,world,halls}
 }

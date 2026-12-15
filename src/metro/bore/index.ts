@@ -42,7 +42,7 @@ function section(track:Track,start:number,end:number,hall:boolean,high:boolean,m
     const lamp=Math.round(s/18)
     const near=lamp%2===0?1:-1
     const glow=portalDistance(18*lamp)<4?0:Math.exp(-((s-lamp*18)**2)/14)
-    const spill=Math.max(0,1-portalDistance(s)/14)
+    const spill=Math.max(0,1-portalDistance(s)/14,1-track.daylight(s)/32)
     return fade(s)*(.105+.62*spill+glow*(.47+.13*near*r))
   }
   function profile(s:number,h:number,r:number):Point{
@@ -77,6 +77,8 @@ function section(track:Track,start:number,end:number,hall:boolean,high:boolean,m
       solid.quad([a,h,r],[b,h,r],[b,v,u],[a,v,u],tint,[la*gain,lb*gain,lb*gain,la*gain])
     }
     const edge=(s:number,side:number)=>{
+      // Lift the bed away from the flat liner floor on the graded approach.
+      if(track.daylight(s)<10)return world([s,-.37+.13*(1-track.daylight(s)/10),side*2.82])
       if(!hall||s===start&&entry||s===end&&exit)return profile(s,-.37,side*2.82)
       return world([s,-.37,side<0?-1.7:3.05])
     }
@@ -117,7 +119,7 @@ function section(track:Track,start:number,end:number,hall:boolean,high:boolean,m
   }
   for(let i=Math.ceil(start/.65);i*.65<end;i++){
     const s=i*.65
-    if(s<.2||s>track.end-.2)continue
+    if(s<track.start+.2||s>track.limit-.2)continue
     const l=light(s,0)
     const tint=new Color(0x756d68).multiplyScalar(l).getHex()
     const shade=(color:number)=>new Color(color).multiplyScalar(fade(s)).getHex()
@@ -132,7 +134,7 @@ function section(track:Track,start:number,end:number,hall:boolean,high:boolean,m
   if(!hall){
     for(let i=Math.ceil(start/bay);i*bay<end;i++){
       const s=i*bay
-      if(Math.min(s,track.end-s)<38||portalDistance(s)<4)continue
+      if(track.daylight(s)<7||Math.min(s,track.end-s)<38||portalDistance(s)<4)continue
       const lit=i%3===0,k=i%2===0?1:-1
       for(let j=1;j<arch.length;j++){
         const [,h,r]=arch[j-1],[,v,u]=arch[j]
@@ -163,8 +165,16 @@ function section(track:Track,start:number,end:number,hall:boolean,high:boolean,m
         box(s-.07*direction,1.68,-2.5,.57,.06,.04,0xe2f8d4)
       }
     }
-    for(const s of [start,end])if(s===0||s===track.end){
-      solid.quad([s,-1,-3],[s,-1,3],[s,6,3],[s,6,-3],0x000000)
+    for(const s of [start,end]){
+      if(track.daylight(s)===0){
+        // Close the step to the city's higher slab and its sloped shoulders.
+        solid.quad([s,-.24,-1.42],[s,-.24,1.42],[s,-.14,1.42],[s,-.14,-1.42],0x605e5a)
+        for(const k of sides){
+          solid.quad([s,-.52,k*1.42],[s,-.52,k*1.75],[s,-.51,k*1.75],[s,-.14,k*1.42],0x4f4c48)
+        }
+      }else if(s===0||s===track.end){
+        solid.quad([s,-1,-3],[s,-1,3],[s,6,3],[s,6,-3],0x000000)
+      }
     }
   }
   const release=[solid.finish(group),rock.finish(group)]
@@ -175,7 +185,10 @@ function section(track:Track,start:number,end:number,hall:boolean,high:boolean,m
 export function createBores(directions:readonly Direction[],stations:readonly Station[],quality:'light'|'high'){
   const group=new Group(),map=aggregate(),chunks:ReturnType<typeof section>[]=[]
   for(const direction of directions){
-    const track=alignment(direction,stations)
+    const other=directions.find(d=>d.id!==direction.id)
+    const mouth=other?.bore?.[1-other.id]
+    const sample=other?.points.find(p=>p[0]===mouth)
+    const track=alignment(direction,stations,sample&&[sample[1],sample[2],sample[3]])
     function span(start:number,end:number,hall:boolean,entry?:Portal,exit?:Portal){
       const n=Math.ceil((end-start)/72)
       for(let i=0;i<n;i++){
@@ -187,11 +200,11 @@ export function createBores(directions:readonly Direction[],stations:readonly St
     }
     let previous:Portal|undefined
     for(const hall of track.halls){
-      span(previous?.s??0,hall.entry.s,false,previous,hall.entry)
+      span(previous?.s??track.start,hall.entry.s,false,previous,hall.entry)
       span(hall.entry.s,hall.exit.s,true,hall.entry,hall.exit)
       previous=hall.exit
     }
-    span(previous?.s??0,track.end,false,previous)
+    span(previous?.s??track.start,track.limit,false,previous)
   }
   return {group,
     update({x,y,z}:{x:number;y:number;z:number}){
