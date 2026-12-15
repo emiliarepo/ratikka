@@ -47,6 +47,7 @@ __pycache__/
 /web/kansi/index.js
 /web/vallila/index.js
 /web/jokeri/passages.js
+/web/jokeri/barriers.js
 /tests/kansi-walks.mjs
 /tests/junatie.test.mjs
 /tests/metrosilta.test.mjs
@@ -536,6 +537,9 @@ __pycache__/
 /tests/reiheri.test.mjs
 /qa/corridor_review.mjs
 /qa/jokeri_boarding.mjs
+/qa/jokeri_service.mjs
+/qa/jokeri_walk.mjs
+/tests/tunnel-walk.test.mjs
 
 /qa/anchors.mjs
 /tests/anchors.test.mjs

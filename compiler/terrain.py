@@ -110,12 +110,12 @@ class Land:
                 central.register(self.bridges,self.routes)
         from .geo import JOKERI
         if JOKERI:
-            from . import jokeri,jokeri_grade,jokeri_platforms
+            from . import jokeri,jokeri_grade,jokeri_platforms,jokeri_speeds
             self.jokeri = jokeri_platforms.fit(jokeri.load())
             self.jokeri_inventory = jokeri_grade.fit(self.jokeri)
             for route in self.jokeri.routes.values():
                 route.finish()
-                north.road_speeds(route, ())
+            jokeri_speeds.apply(self.jokeri)
             self.routes = (*self.routes,*self.jokeri.routes.values())
         self.adjust()
 
