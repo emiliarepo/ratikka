@@ -4,6 +4,7 @@ import {x34Spec} from '../x34/spec.js'
 import {clamp,approach,type Route,type Stop} from './route.js'
 
 export const STEP=1/120
+export const DOOR_DOCKING_METRES=10
 export class FixedClock{
   left=0
   ticks=0
@@ -87,9 +88,18 @@ export class Cab implements CabState {
     this.holding=true
     Object.assign(this,initial)
   }
+  dockingStop(){
+    let nearest=-1,distance=Infinity
+    for(const [i,stop] of this.route.stops.entries()){
+      const gap=Math.abs(stop.s-this.s)
+      // When paired markers overlap, keep the platform side of the nearest one.
+      if(gap<=DOOR_DOCKING_METRES&&gap<distance){nearest=i;distance=gap}
+    }
+    return nearest
+  }
   toggleDoors(){
     if(Math.abs(this.speed)>.09)return 'moving'
-    const stop=this.route.atStop(this.s,6.5)
+    const stop=this.dockingStop()
     if(stop<0&&!this.open)return 'platform'
     this.open=!this.open
     if(this.open){

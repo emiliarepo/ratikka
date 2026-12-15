@@ -12,7 +12,7 @@ import {Pages} from './ui/pages.js'
 import {Controls,type ControlSettings} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
 import {Score,type ScoreSettings} from './audio/score.js'
-import {Cab} from './core/drive.js'
+import {Cab,DOOR_DOCKING_METRES} from './core/drive.js'
 import {finite,record} from './core/rc.js'
 import type {Inspector} from './ui/inspect.js'
 import type {MetroClient} from './metro/client.js'
@@ -443,7 +443,7 @@ export class Player{
     }else if(a==='doors'&&g.mode==='drive'&&g.train instanceof Cab){
       const result=g.train.toggleDoors()
       if(result==='moving')tell('Come to a complete stop first.')
-      if(result==='platform')tell('Stop within 6.5 m of a platform marker.')
+      if(result==='platform')tell('Stop within '+DOOR_DOCKING_METRES+' m of a platform marker.')
     }else if(a==='reverse'&&g.mode==='drive'&&g.train instanceof Cab){
       if(g.atEnd&&!g.train.open&&g.train.doors===0&&g.turnBack()){
         this.input.clear()

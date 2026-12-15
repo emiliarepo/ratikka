@@ -32,6 +32,41 @@ test('fixed steps, release, brake hold and door interlock',()=>{
   }
 })
 
+test('Drive opens at an imperfect stop in either direction, without bypassing movement or platform checks',()=>{
+  for(const delta of [-10,-8,8,10]){
+    const cab=new Cab(synthetic,75+delta)
+    if(delta>0)assert.ok(cab.reverse())
+    assert.equal(cab.toggleDoors(),'opening')
+    assert.equal(cab.stop,1)
+    assert.equal(cab.doorSide,1)
+    assert.equal(cab.toggleDoors(),'closing')
+  }
+  for(const delta of [-10.01,10.01]){
+    const cab=new Cab(synthetic,75+delta)
+    assert.equal(cab.toggleDoors(),'platform')
+    assert.equal(cab.open,false)
+  }
+  for(const speed of [-.1,.1]){
+    const cab=new Cab(synthetic,83)
+    cab.speed=speed
+    assert.equal(cab.toggleDoors(),'moving')
+    assert.equal(cab.open,false)
+  }
+})
+
+test('paired opposite-side berths resolve to the nearest marker, including with reverse selected',()=>{
+  const paired=new Route('12-0',{length:160,first:18,last:142,
+    points:Array.from({length:161},(_,i):Point=>[i,2,12]),speed:new Array(161).fill(40),
+    stops:[{s:18,side:1},{s:75,side:-1},{s:88,side:1},{s:142,side:1}]})
+  for(const [s,stop,side] of [[81,1,-1],[82,2,1]]){
+    const cab=new Cab(paired,s)
+    assert.ok(cab.reverse())
+    assert.equal(cab.toggleDoors(),'opening')
+    assert.equal(cab.stop,stop)
+    assert.equal(cab.doorSide,side)
+  }
+})
+
 test('repeated HSL minute timestamps never skip a stop',()=>{
   const chart=new RunningChart(synthetic)
   const run=chart.bind({arrivals:[21000,21000,21060],departures:[21000,21000,21060]})
