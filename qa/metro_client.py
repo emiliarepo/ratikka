@@ -81,6 +81,9 @@ def exercise(browser, url, profile, folder, links=False, keep=False):
         page.wait_for_function('!ratikka.metro && ratikka.game.mode==="menu"')
 
     snap('00-title',False)
+    assert 'metro' in page.locator('#menu-title').inner_text().lower()
+    changes = page.locator('#changes').bounding_box()
+    assert changes['y'] + changes['height'] <= page.locator('#journeys').bounding_box()['y'] + 1, profile
     click('metro','#menu')
     snap('01-plan',False)
     choose('ride',0)

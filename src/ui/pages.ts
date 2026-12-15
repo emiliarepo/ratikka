@@ -168,7 +168,7 @@ export class Pages{
       this.journey()
     }else{
       this.page.innerHTML=type==='pause'?this.pause():type==='settings'?this.preferences():
-        type==='seats'?this.seating():type==='about'?credits():type==='changes'?historyPage():help(!!this.s.padSwap)
+        type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro):type==='changes'?historyPage():help(!!this.s.padSwap)
     }
     if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
     else this.focus()
@@ -522,9 +522,9 @@ function historyPage(){
     </article>`).join('')}</div>`
 }
 
-function credits(){
-  return top('RATIKKA','Helsinki tram simulator')+`<div class="scroll guide" tabindex="0">
-    <p>A journey through Helsinki on foot and by tram. Drive from Railway Square to Yliskylä or travel north from Nihti through Kalasatama to Pasila. The map also shows lines outside the playable city.</p>
+function credits(metro:boolean){
+  return top('RATIKKA',metro?'Helsinki trams & metro':'Helsinki tram simulator')+`<div class="scroll guide" tabindex="0">
+    <p>Drive a tram to Laajasalo or walk through Helsinki from the harbour to the station. ${metro?'Follow a red M to the platforms and catch an orange M300. ':''}The map also shows lines outside the playable city.</p>
     <p><a class="data-link" target="_blank" rel="noopener noreferrer" href="https://github.com/emiliarepo/ratikka">RATIKKA on GitHub ↗</a></p>
     <p><a class="data-link" target="_blank" rel="noopener" href="./data.html">Map sources, licences and data download ↗</a></p>
     <h3>City and landscape</h3>

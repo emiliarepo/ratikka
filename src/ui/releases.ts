@@ -6,6 +6,17 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.5.0',
+    date:'2026-12-15',
+    notes:[
+      'Take the Helsinki Metro from Ruoholahti to Hakaniemi. Pick a window seat on an orange M300 or take the controls and drive through five stations.',
+      'Choose an M on the city map. Ten entrances connect the street to the platforms. Check a departure board, listen for a busker or watch passengers step out before you board.',
+      'Hear the next station in Finnish and Swedish. The announcements use AI-generated voices. Adjust speech and captions in Sound settings.',
+      'Lines 5, 5T, 7 and 8 have graduated from Beta. Line 9 still has traffic delays on some trips.',
+      'Look for more hillside windows, steadier façades in Nihti and Pasila, and solid walls at Olympia Terminal. The game now releases street signs as you travel to keep long journeys running.'
+    ]
+  },
+  {
     version:'1.4.0',
     date:'2026-12-15',
     notes:[

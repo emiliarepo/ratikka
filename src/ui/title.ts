@@ -84,6 +84,7 @@ export class Title{
   buttons:HTMLButtonElement[]=[]
   selected=0
   constructor(private readonly app:TitlePlayer){
+    if(app.hasMetro)write('menu-title','Helsinki trams & metro')
     write('release-version','v'+releases[0].version)
     requireNode('foot').innerHTML=button('settings','Settings','settings','text tool')+
       button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+
