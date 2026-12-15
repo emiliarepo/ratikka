@@ -127,21 +127,34 @@ const fragment=`
                   (texture2D(grains,worldPos.xz*(1.7/256.)).rg-.5)*.12;
         fw=clamp(f+warp,0.,1.);
       }
-      float w00=(1.-fw.x)*(1.-fw.y), w10=fw.x*(1.-fw.y), w01=(1.-fw.x)*fw.y, w11=fw.x*fw.y;
-      float s00=w00+(id10==id00?w10:0.)+(id01==id00?w01:0.)+(id11==id00?w11:0.);
-      float s10=w10+(id00==id10?w00:0.)+(id01==id10?w01:0.)+(id11==id10?w11:0.);
-      float s01=w01+(id00==id01?w00:0.)+(id10==id01?w10:0.)+(id11==id01?w11:0.);
-      float s11=w11+(id00==id11?w00:0.)+(id10==id11?w10:0.)+(id01==id11?w01:0.);
-      float best=s00, runner=0.; id=id00; edgeSecond=id00;
-      if(s10>best){if(id10!=id){runner=best;edgeSecond=id;}best=s10;id=id10;}
-      else if(id10!=id&&s10>runner){runner=s10;edgeSecond=id10;}
-      if(s01>best){if(id01!=id){runner=best;edgeSecond=id;}best=s01;id=id01;}
-      else if(id01!=id&&s01>runner){runner=s01;edgeSecond=id01;}
-      if(s11>best){if(id11!=id){runner=best;edgeSecond=id;}best=s11;id=id11;}
-      else if(id11!=id&&s11>runner){runner=s11;edgeSecond=id11;}
+      vec2 g1=1.-fw, g2=fw*fw, g3=g2*fw;
+      vec4 wx=vec4(g1.x*g1.x*g1.x,3.*g3.x-6.*g2.x+4.,-3.*g3.x+3.*g2.x+3.*fw.x+1.,g3.x)/6.;
+      vec4 wy=vec4(g1.y*g1.y*g1.y,3.*g3.y-6.*g2.y+4.,-3.*g3.y+3.*g2.y+3.*fw.y+1.,g3.y)/6.;
+      // C2 cubic B-spline over the 4x4 neighbourhood turns discrete 1 m grid steps
+      // on curved off-route roads and paths into smooth continuous curves.
+      vec4 acc=vec4(0.);
+      ivec2 lim=ivec2(dim)-1;
+      for(int dy=-1;dy<=2;dy++){
+        float ky=wy[dy+1];
+        for(int dx=-1;dx<=2;dx++){
+          float k=wx[dx+1]*ky;
+          float m=floor(texelFetch(rcLand,clamp(i0+ivec2(dx,dy),ivec2(0),lim),0).r*255.+.5);
+          if(m==id00)acc.x+=k;
+          else if(m==id10)acc.y+=k;
+          else if(m==id01)acc.z+=k;
+          else if(m==id11)acc.w+=k;
+        }
+      }
+      float best=acc.x, runner=0.; id=id00; edgeSecond=id00;
+      if(acc.y>best){runner=best;edgeSecond=id;best=acc.y;id=id10;}
+      else if(acc.y>runner){runner=acc.y;edgeSecond=id10;}
+      if(acc.z>best){runner=best;edgeSecond=id;best=acc.z;id=id01;}
+      else if(acc.z>runner){runner=acc.z;edgeSecond=id01;}
+      if(acc.w>best){runner=best;edgeSecond=id;best=acc.w;id=id11;}
+      else if(acc.w>runner){runner=acc.w;edgeSecond=id11;}
       // Feather the narrow transition band so coarse boundaries read smoothly.
       if(edgeSecond!=id){
-        float feather=(nat00||nat10||nat01||nat11)?.18:.07;
+        float feather=(nat00||nat10||nat01||nat11)?.18:.06;
         edgeBlend=(1.-smoothstep(0.,feather,best-runner))*.5;
       }
     }
