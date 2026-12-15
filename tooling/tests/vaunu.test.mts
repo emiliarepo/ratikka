@@ -1,4 +1,4 @@
-import {shortPlatforms} from '../web/core/stock.js'
+import {shortPlatforms,supportsX54,x34Number,valmetNumber} from '../web/core/stock.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
@@ -118,10 +118,12 @@ if(record(paths)&&record(paths.routes)&&paths.routes['13-1']){
       const next=g.boardable()
       assert.ok(next&&next.uid!==uid)
       const short=shortPlatforms(routes[next.key].line)
-      assert.equal(next.stock,short?'valmet':undefined)
+      const expected=next.stock??'x54'
+      if(short)assert.ok(expected==='valmet'||expected==='x34'||expected==='x54'&&supportsX54(next.key,routes))
+      else assert.equal(expected,'x54')
       assert.ok(g.board())
-      assert.equal(g.stock,short?'valmet':'x54')
-      assert.equal(g.interior.seats.length,short?49:68)
+      assert.equal(g.stock,expected)
+      assert.equal(g.interior.seats.length,expected==='x34'?74:expected==='valmet'?49:68)
       assert.equal(save(g).assignment,undefined)
     })
     test(key+' • power limit follows rated watts per kg and survives a save',()=>{
@@ -193,7 +195,13 @@ if(record(paths)&&record(paths.routes)&&paths.routes['13-1']){
             if(short&&t.run.restaurant&&!t.flip){
               assert.equal(t.stock,'sparakoff')
               assert.equal(t.number,175)
-            }else assert.equal(t.stock,short?'valmet':undefined)
+            }else if(!short)assert.equal(t.stock,undefined)
+            else if(t.stock==='x34')assert.ok(t.number!==undefined&&x34Number(t.number))
+            else if(t.stock==='valmet')assert.ok(t.number!==undefined&&valmetNumber(t.number))
+            else {
+              assert.equal(t.stock,'x54')
+              assert.ok(supportsX54(t.key,routes))
+            }
           }
           const selected=rideOptions(g,{entry})
           assert.ok(selected)

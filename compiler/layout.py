@@ -196,6 +196,10 @@ def platform_geometry(land,ways,tracks):
             spans.append(Feature(code,g,dict(track=rail.key,name=stop['name'],code=code,side=side,
                         s=round(s,3),width=round(w,3),start=round(a,2),end=round(b,2),points=pts,
                         ids=sources,geometry='registered' if sources else 'estimated')))
+            if FULL:
+                from .vitolaiturit import x54_flat_length
+                if clear := x54_flat_length(code):
+                    spans[-1].p['flatLength'] = clear
     return Layer(spans)
 
 

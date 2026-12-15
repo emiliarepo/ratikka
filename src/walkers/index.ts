@@ -20,7 +20,8 @@ interface Frame {
 type Visible=StreetPerson & {d:number;rank:number}
 import {sparakoffSections} from '../sparakoff/spec.js'
 import {valmetSections} from '../valmet/spec.js'
-import {createExchange,x54,valmet} from './exchange.js'
+import {x34Sections} from '../x34/spec.js'
+import {createExchange,x54,valmet,x34} from './exchange.js'
 import {bodySections} from '../core/duties.js'
 import {angle,clamp,mod} from '../core/route.js'
 
@@ -96,7 +97,7 @@ function indexLoops(loops:readonly LoopSource[]){
 
 export function createWalkers(bundle:{version:number;loops:readonly LoopSource[]},
   ground:Parameters<typeof createExchange>[2],routes:Parameters<typeof createExchange>[0],
-  paths:{platforms:Parameters<typeof createExchange>[1]},layoutFor:(t:Tram)=>Layout=t=>t.stock==='valmet'?valmet:x54){
+  paths:{platforms:Parameters<typeof createExchange>[1]},layoutFor:(t:Tram)=>Layout=t=>t.stock==='x34'?x34:t.stock==='valmet'?valmet:x54){
   if(bundle.version!==1)throw Error('Unsupported walkers bundle')
   const cells=indexLoops(bundle.loops),exchange=createExchange(routes,paths.platforms,ground,rand)
   let previous=NaN,hadWalker=false,frame=0,last=new Map<number,Visible>()
@@ -109,7 +110,9 @@ export function createWalkers(bundle:{version:number;loops:readonly LoopSource[]
     const hour=mod(clock/3600,24)
     const density=hour>1&&hour<5?.07:hour>22||hour<6?.29:hour>7&&hour<9||hour>15&&hour<18?1:.76
     const bodies:Body[]=[],people:Visible[]=[]
-    exchange.begin(focus,density,trams.find(t=>t.player)?.stock==='valmet'?valmet:x54)
+    const player=trams.find(t=>t.player)
+    const queueCar=player??trams.find(t=>t.stock==='x34'&&routes[t.key]&&dist(routes[t.key].pose(t.s),focus)<100**2)
+    exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54)
     for(const car of cars){
       const large=car.kind==='bus'||car.kind==='truck'
       const cycle=car.kind==='cycle'
@@ -125,7 +128,7 @@ export function createWalkers(bundle:{version:number;loops:readonly LoopSource[]
         continue
       }
       const layout=layoutFor(t),{lengths}=layout
-      const parts=layout===valmet?valmetSections(route,t.s):bodySections(route,t.s,lengths,t.flip)
+      const parts=layout===x34?x34Sections(route,t.s):layout===valmet?valmetSections(route,t.s):bodySections(route,t.s,lengths,t.flip)
       const uid=t.uid??t.key
       for(let i=0;i<parts.length;i++)bodies.push(body(parts[i],(t.flip?-1:1)*(t.speed||0),lengths[i]/2+.55,1.66))
       // Fleet only animates leaves on the player and close walk-mode cars.

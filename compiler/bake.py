@@ -241,6 +241,9 @@ def build(limit=None):
                              crossings=[f.p for f in city.crossings])
     if JOKERI:
         paths['turns'].update(city.land.jokeri.turns())
+    if FULL:
+        from .vehicle_fit import long_routes
+        long_routes(paths)
     if SOUTH:
         paths['crossings'].append(quay_steps)
         paths['vanhahalli']=vanhahalli.street(city.land.at)

@@ -80,7 +80,7 @@ RENDER = """async ([stock, fps]) => {
    }
    return Math.round(20*Math.log10(4*Math.hypot(re,im)/rate+1e-10));
  }
- return {peak,edge,rms,tones:[tone(164),tone(302),tone(142)]};
+ return {peak,edge,rms,tones:[tone(164),tone(302),tone(142),tone(172)]};
 }"""
 
 with serve(ROOT) as url, sync_playwright() as pw:
@@ -91,7 +91,7 @@ with serve(ROOT) as url, sync_playwright() as pw:
         page.evaluate(START)
         page.locator('body').click()
         print(engine.name, page.evaluate('ready'), flush=True)
-        for index, stock in enumerate(['x54', 'valmet', 'sparakoff']):
+        for index, stock in enumerate(['x54', 'valmet', 'sparakoff', 'x34']):
             for fps in [15, 60]:
                 result = page.evaluate(RENDER, [stock, fps])
                 print(stock, fps, result, flush=True)

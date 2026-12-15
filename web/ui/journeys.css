@@ -166,7 +166,11 @@ kbd{font:570 14px/1.1 var(--title);text-align:center;display:inline-flex;align-i
 
 /* The player chooses a real vehicle before choosing a service or platform. */
 .select-stock{display:flex;align-items:stretch;gap:12px}
-.fleet-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0;flex:1}
+.fleet-choice{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;min-width:0;flex:1}
+.select-stock:has(.car-choice:nth-child(3)){flex-wrap:wrap}
+.select-stock:has(.car-choice:nth-child(3)) .fleet-choice{flex-basis:100%}
+.select-stock:has(.car-choice:nth-child(3)) .choose{flex:1}
+.car-choice span{text-wrap:balance}
 .car-choice{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;
   gap:4px;padding:8px 4px 7px;min-height:68px;border:1px solid var(--border);border-radius:7px;background:var(--surface);
   color:var(--ink);font:560 15px/1.1 var(--title);letter-spacing:-.018em}
@@ -182,6 +186,7 @@ kbd{font:570 14px/1.1 var(--title);text-align:center;display:inline-flex;align-i
  .car-choice{font-size:14px;min-height:63px}
  .car-choice .tram-profile{height:24px}
  .fleet-choice{gap:5px}
+ .fleet-choice:has(.car-choice:nth-child(3)) .car-choice{font-size:13px}
  .select-stock .choose{min-width:75px}
  #page .select-stock .choose>span{font-size:13px;letter-spacing:0}
 }

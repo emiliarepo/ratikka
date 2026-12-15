@@ -168,8 +168,8 @@ export function localSurface(tile:Pick<Tile,"key"|"h"|"ground"|"blocked"|"dim"|"
 // The spatial index keeps walking O(nearby sections) even on the 1.2 km bridge.
 // Short kerbs are centred on the Valmet openings (outer jambs span
 // 24.97 m). Keep a continuous run down to street level even at H0813.
-export const platformRamp=(length:number)=>clamp((length-24.97)/2,.6,2.3)
-export const platformHeight=(s:number,length:number)=>.27-.285*(1-clamp(Math.min(s,length-s)/platformRamp(length),0,1))
+export const platformRamp=(length:number,flatLength=24.97)=>clamp((length-flatLength)/2,.6,2.3)
+export const platformHeight=(s:number,length:number,flatLength?:number)=>.27-.285*(1-clamp(Math.min(s,length-s)/platformRamp(length,flatLength),0,1))
 
 // One post between the centre and forward vestibules, inside the rear kerb.
 export const stopPostAlong=2.65
@@ -198,6 +198,7 @@ export interface Bridge {
 }
 export interface Platform {
   track:string; code?:string; s?:number; side:number; width:number; start:number; end:number
+  flatLength?:number
   points:Sample[]
 }
 export interface Crossing extends Mesh {
@@ -243,7 +244,8 @@ function bridge(value:unknown):value is Bridge {
 function platform(value:unknown):value is Platform {
   return record(value)&&typeof value.track==='string'&&value.track.length>0&&
     (value.code===undefined||typeof value.code==='string')&&finite(value.side)&&(value.s===undefined||finite(value.s))&&
-    width(value.width)&&finite(value.start)&&finite(value.end)&&samples(value.points)
+    width(value.width)&&finite(value.start)&&finite(value.end)&&samples(value.points)&&
+    (value.flatLength===undefined||width(value.flatLength)&&value.flatLength+1.2<=value.end-value.start+1e-6)
 }
 function rim(value:unknown):value is number[][] {
   return list(value)&&value.every(p=>numbers(p)&&p.length===4)
@@ -345,7 +347,7 @@ export class Levels{
         if(q<1.35 || q>1.35+obj.width)continue
         const blocked=obj.width<2&&obj.s!==undefined&&
           (s+obj.start-obj.s-stopPostAlong)**2+(q-1.35-obj.width+stopPostInset)**2<(radius+.047)**2
-        level={y:platformHeight(s,length),blocked,kind:'platform',id:16}
+        level={y:platformHeight(s,length,obj.flatLength),blocked,kind:'platform',id:16}
       }else{
         if(!this.section)throw Error("Bridge section required")
         level=this.section(obj,s,lateral)
