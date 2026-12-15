@@ -211,15 +211,24 @@ function advance(table: TrafficTable,e: TrafficEntry,local: number,dt: number,ro
   return {...e,...chart.sample(run,lo),local:lo,speed:allowed,acceleration:(allowed-v)/dt}
 }
 
+// A reversing car finishes on the departure track. Sharing data describes
+// the original surveyed paths, before the final crossover was inserted.
+export function turnbackOccupied(table:TrafficTable,incoming:Car,outgoing:Car){
+  const turn=table.turns?.[incoming.key]
+  if(!turn?.reverse||turn.to!==outgoing.key)return false
+  const route=table.routes[incoming.key],shared=route.turnbackLength??0
+  const fromSwitch=route.last-incoming.s,toSwitch=outgoing.s-table.routes[outgoing.key].first
+  return fromSwitch<shared+spacing&&toSwitch<shared+spacing
+}
+
 function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,live: Map<string,TrafficEntry>){
   const same=(other?: Car|null)=>{
     if(!other||other.uid===e.uid)return false
+    if(turnbackOccupied(table,other,e))return true
     const s=other.key===e.key?other.s:table.sharing?.map(other.key,e.key,other.s)
     if(s!=null)return Math.abs(e.s-s)<spacing
     if(table.turns?.[other.key]?.to===e.key){
       const incoming=table.routes[other.key]
-      const shared=incoming.turnbackLength??0
-      if(shared+spacing>turnClearance&&incoming.last-other.s<shared+spacing)return true
       return incoming.last-other.s+e.s-table.routes[e.key].first<spacing
     }
     return false
