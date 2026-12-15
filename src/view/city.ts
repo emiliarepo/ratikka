@@ -146,9 +146,9 @@ export class CityView {
     this.terrain=terrainKit(meta,horizon,weather)
     this.buildings=buildingKit(weather,replacements)
     this.flora=createFlora()
-    this.horizon=makeHorizon(horizon,weather,this.flora,mobile,replacements)
+    this.horizon=makeHorizon(horizon,weather,this.flora,true,replacements,mobile)
     this.bridges=createBridges(paths.bridges,weather)
-    this.crossings=otherBridges(paths,weather)
+    this.crossings=otherBridges(paths,weather,mobile)
     this.skyline=createSkyline()
     this.ring=createYmpyra()
     this.halli=createHalli()
@@ -173,7 +173,7 @@ export class CityView {
       this.pasila=createPasilansilta(paths,weather)
       if(!this.pasila)throw Error('Missing compiled Pasila deck')
       this.ground.pasila=this.pasila
-      this.rata=createRata(paths,mobile)
+      this.rata=createRata(paths,true)
       this.ground.rata=this.rata??undefined
       this.redi=this.ground.redi=createRedi()
       this.tripla=this.ground.tripla=createTripla(paths.pasila.rows)

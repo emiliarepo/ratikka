@@ -280,6 +280,13 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 - Local [water and sunlight comparison](baltic.md) against 86a855b. Reusing the mirror depth reduced the difference from a fresh reflection by 35–66% across three frozen camera moves. Both line 12 directions matched at 15 and 60 simulation steps per second. The two opaque depth masks match the baseline and median draw counts stayed level in four paired Metal views. This is branch work only.
 
+### Public version and work on main • 15 December
+
+- [1.3.1](../CHANGELOG.md) shipped as Site revision 21. The custom domain and ChatGPT address both returned the expected page metadata and the same 1,200 × 630 postcard. Messaging clients may cache older results.
+- [Shoreline reflections and sunlight](baltic.md) merged in #229. The [X34 and mixed fleet](x34.md) merged in #230. The installed city decides whether 4 and 5 can use the X54. The short ramp at Kauppiaankatu remains steep. [Walking controls](walking.md) and [renderer memory](memory.md) merged in #231. A long journey on physical Safari remains unverified.
+- Reconciled the backlog against remote main and its history. The owner asked for more varied return visits, spoken encounters with captions, bilingual stop announcements, a richer Aalto campus and further improvements to ordinary streets. See the [current order](roadmap.md#active-requests--15-december-2026) and [known issues](issues.md). Start the metro after line 15’s release checks. Continue graphics and performance work in parallel.
+- Refreshed the repository introduction and [contributor instructions](../AGENTS.md). Checked suggested stops against the 30-direction city and corrected the default profile in the rebuild guide. The public game, repository and work in progress have distinct coverage.
+
 ### Local Vallilanraitio import • 15 December
 
 - Reproduced the reported line 13 curve mismatch in 1.3.0 and repaired the inferred ground finish. [Measurements and replay](laakso.md#vallilanraitio-curve--local-15-december-2026) cover both directions of 11 and 13, with paired line 13 WebGL views. Full city regeneration and public release remain pending.

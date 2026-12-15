@@ -1,3 +1,4 @@
+import {walkSpeed,runSpeed} from '../core/stride.js'
 import {birdPad} from '../lento/index.js'
 import {GamepadInput,type PadPlayer,type PadPreferences,type InputLens} from '../gamepad/index.js'
 import {MouseLook} from './mouselook.js'
@@ -243,9 +244,14 @@ export class Controls{
     x.brake=Math.max(brake,opt(k.KeyS,k.ArrowDown))
     x.emergency=!!k.KeyF||pad.emergency
     if(!a.stage.lens.bird)this.desk.sample(x)
-    x.forward=clamp(x.power-x.brake+this.my,-1,1)
-    x.right=clamp(Number(!!k.KeyD)-Number(!!k.KeyA)+this.mx,-1,1)
-    x.run=k.ShiftLeft||k.ShiftRight||Math.hypot(this.mx,this.my)>.89
+    // Blend the outer ring into running without a speed jump at the threshold.
+    const radius=Math.hypot(this.mx,this.my)
+    const blend=g.walking&&!a.stage.lens.bird&&!a.stage.lens.free&&!k.ShiftLeft&&!k.ShiftRight&&!pad.run
+    const t=clamp((radius-.8)/.2,0,1)
+    const scale=blend&&t>0?(walkSpeed+(runSpeed-walkSpeed)*t*t*(3-2*t))/runSpeed:1
+    x.forward=clamp(x.power-x.brake+this.my*scale,-1,1)
+    x.right=clamp(Number(!!k.KeyD)-Number(!!k.KeyA)+this.mx*scale,-1,1)
+    x.run=k.ShiftLeft||k.ShiftRight||radius>(blend?.8:.89)
     x.slow=k.AltLeft||k.AltRight
     x.lift=Number(!!k.KeyR)-Number(!!k.KeyF)
     if(a.stage.lens.bird||g.walking||g.standing){

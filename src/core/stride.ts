@@ -1,3 +1,5 @@
+export const walkSpeed=1.76,runSpeed=4.67
+
 export interface Horizontal {
   x: number
   z: number
@@ -21,12 +23,17 @@ export interface WalkGround<P extends Walker> {
 // Integrate keyboard steering and travel on the same simulation clock.
 // Mouse deltas already represent angles and never pass through this filter.
 export function stepWalker<P extends Walker>(p:P,velocity:Horizontal,input:WalkInput,dt:number,ground:WalkGround<P>){
-  p.bearing+=(input.turn||0)*dt
+  const turn=(input.turn||0)*dt
+  const heading=p.bearing+turn*.5
+  p.bearing+=turn
   const u=input.forward||0,v=input.right||0
-  const mag=(input.run?4.67:1.76)/Math.max(1,Math.hypot(u,v))
-  const sin=Math.sin(p.bearing),cos=Math.cos(p.bearing)
+  const mag=(input.run?runSpeed:walkSpeed)/Math.max(1,Math.hypot(u,v))
+  const sin=Math.sin(heading),cos=Math.cos(heading)
   const vx=(sin*u+cos*v)*mag,vz=(-cos*u+sin*v)*mag
-  const r=-Math.expm1(-dt*(u||v?18:26))
+  // Brake more firmly across a reversal than on a normal start.
+  const opposing=vx*velocity.x+vz*velocity.z<0
+  const response=!u&&!v?34:opposing?42:22
+  const r=-Math.expm1(-dt*response)
   velocity.x+=(vx-velocity.x)*r
   velocity.z+=(vz-velocity.z)*r
   if(Math.abs(velocity.x)+Math.abs(velocity.z)<.003){velocity.x=velocity.z=0;return 0}

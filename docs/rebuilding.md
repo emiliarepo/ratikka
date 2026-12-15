@@ -2,7 +2,7 @@
 
 For a first build, run `python3 scripts/setup.py` from the repository root. Start the game with `npm start`. Setup uses a local virtual environment and `npm ci`, which replaces installed packages in this checkout. Only the first build needs the network. A tested clean setup on Apple Silicon used Python 3.12 and Node 20. The standard cache for the week of 14 December 2026 used about 1.4 GB. Allow several GB of working space including dependencies and the output.
 
-The default city contains 12, 13, 11, 2 and 3, in that compiler order. Setup obtains the [southern survey](etela.md) and builds the city and the through circuit together. For a smaller build set `RATIKKA_LINES=12,13,11` before fetching and compiling. Use the same setting for the matching tests. [Platform geometry](kolmonen.md) and [the route guide](kierros.md) explain the two southern lines.
+The default [central network](central.md) covers lines 1–13 and weekend services 1T and 5T. Setup acquires the northern, [southern](etela.md) and [central](kaari.md) surveys. The compiler builds the routes and their through services together. For a smaller build set `RATIKKA_LINES=12,13,11` before fetching and compiling. Use the same setting for the matching tests. [Platform geometry](kolmonen.md) and [the route guide](kierros.md) explain the two southern lines.
 
 ## Individual steps
 
