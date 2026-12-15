@@ -10,7 +10,7 @@ import numpy as np
 import shapely as sh
 from scipy.interpolate import CubicSpline
 
-from .geo import CACHE, HEL, ORIGIN, OUT, T, osm, pack
+from .geo import CACHE, HEL, ORIGIN, OUT, T, osm, pack, xz
 from .terrain import completed_water
 
 # Art-directed periodic tracks, local east/south metres. The horizontal
@@ -71,6 +71,43 @@ def clearance(area, height, paths, sea):
                 raise ValueError(f"{bridge['way']} soffit")
 
 
+def compile_marks(water, root=CACHE/'hri/maritime'):
+    """Convert normalized Väylävirasto maritime marks in local water to compact records."""
+    folder = Path(root)
+    if not folder.exists():
+        return []
+    hashes = {}
+    manifest_path = folder / 'manifest.json'
+    if manifest_path.is_file():
+        for entry in json.loads(manifest_path.read_text()).get('files', ()):
+            hashes[entry['path']] = entry['sha256']
+    marks = []
+    seen = set()
+    for path in sorted(folder.glob('*.geojson')):
+        raw = path.read_bytes()
+        if path.name in hashes and hashlib.sha256(raw).hexdigest() != hashes[path.name]:
+            raise ValueError(f'Maritime source changed: {path}')
+        for feat in json.loads(raw).get('features', ()):
+            coords = (feat.get('geometry') or {}).get('coordinates')
+            if not coords or len(coords) < 2:
+                continue
+            pt = xz(coords[:2])
+            x, z = round(float(pt[0]), 2), round(float(pt[1]), 2)
+            key = (round(x), round(z))
+            if key in seen:
+                continue
+            if not water.contains(sh.Point(x, z)):
+                continue
+            seen.add(key)
+            props = feat.get('properties') or {}
+            marks.append(dict(
+                x=x, z=z,
+                kind=str(props.get('kind') or 'buoy'),
+                lit=bool(props.get('lit', False)),
+            ))
+    return marks
+
+
 def compile_marine(city=OUT):
     digest = hashlib.sha256()
 
@@ -116,7 +153,8 @@ def compile_marine(city=OUT):
         rows,cols = np.where(h > (meta['sea']-1.25)*100)
         if len(rows) and sh.intersects_xy(padded, x+cols, z+rows).any():
             raise ValueError(f'Shallow terrain at {cell}')
-    return dict(version=1, sea=meta['sea'], sha256=digest.hexdigest(), routes=routes)
+    marks = compile_marks(water)
+    return dict(version=1, sea=meta['sea'], sha256=digest.hexdigest(), routes=routes, marks=marks)
 
 
 if __name__ == '__main__':
