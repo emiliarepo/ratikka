@@ -83,7 +83,9 @@ if(existsSync(new URL('paths.rc',folder))){
           session.advance(dt)
           if(session.key!==key){
             assert.equal(session.key,data.turns[key].to)
-            assert.equal(session.route.stops[0].code,route.stops.at(-1)?.code)
+            if(route.turn.reverse&&routes[session.key].turn.reverse)
+              assert.equal(route.stops.at(-1)?.code,data.routes[key].stops.at(-1).code)
+            else assert.equal(session.route.stops[0].code,route.stops.at(-1)?.code)
             assert.equal(session.train.s,session.route.first)
             // Door motors start at the incoming arrival, after the handoff.
             for(let wait=0;wait<4&&session.train.doors<=.93;wait+=dt){

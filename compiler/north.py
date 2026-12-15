@@ -275,6 +275,10 @@ def condition(land):
             sx=np.full(len(x),-1e4)
             sx[near]=station
         closer=d<dist[near]
+        if r.key.startswith('15-'):
+            for section in land.jokeri_inventory[r.key]:
+                if section['kind'] in ('bridge','lower'):
+                    closer &= (station<section['start']) | (station>section['end'])
         # The lower roads and valley must not take their height from a tram
         # crossing on the upper deck. The dedicated structure fits the ends.
         if r.key.split('-')[0] in ('6','8','7','1','1T'):
@@ -346,4 +350,7 @@ def supported(land,r):
     if hasattr(land,'arabia_decks'):
         from .arabia import supported as upper_roads
         ground=upper_roads(land,r,ground)
+    if hasattr(land,'jokeri_decks'):
+        from .jokeri_bridges import supported as light_rail
+        ground,wet=light_rail(land,r,ground,wet)
     return ground,wet

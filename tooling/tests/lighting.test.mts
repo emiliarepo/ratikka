@@ -198,3 +198,14 @@ test('the mirror covers rolled windows, preserves skipped frames and stays opaqu
   assert.equal(u.showMirror.value,0)
   assert.ok(sky.water.material.depthWrite&&sky.water.material.depthTest&&!sky.water.material.transparent)
 })
+
+test('the sea follows distant cameras on its fixed world grid within one weather tick',()=>{
+  for(const p of [new Vector3(-8060,8,2492),new Vector3(21500,4,-15300),driver]){
+    sample(day,post,p)
+    for(const axis of ['x','z'] as const){
+      assert.ok(Math.abs(sky.water.position[axis]-p[axis])<=100)
+      assert.ok(sky.water.position[axis]%200===0)
+    }
+    assert.equal(sky.water.position.y,.2)
+  }
+})

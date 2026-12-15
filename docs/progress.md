@@ -291,6 +291,8 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 - Reproduced the reported line 13 curve mismatch in 1.3.0 and repaired the inferred ground finish. [Measurements and replay](laakso.md#vallilanraitio-curve--local-15-december-2026) cover both directions of 11 and 13, with paired line 13 WebGL views. Full city regeneration and public release remain pending.
 
+- Local [playable map coverage](kartasto.md#playable-coverage) on the 2,171-cell and 3,632-cell cities. Both rendered contours agreed with Ground at 5,046 sample centres each. Checked the line 15 journey selector, live services, bilingual termini and all four endpoint codes. Desktop and touch Chromium passed the gap and hidden-canvas checks. Line 12 rides in both directions agreed at 15 and 60 simulation steps per second over 30 seconds. The phone overview still crowds live markers near termini. Physical phones and WebKit remain unchecked. No public release.
+
 ### Source changes since 1.3.1 • 15 December
 
 - [Walking controls](walking.md) and [renderer memory](memory.md) merged in #231. The measured savings concern mesh buffers in desktop WebKit. A long journey on a physical phone remains unverified.

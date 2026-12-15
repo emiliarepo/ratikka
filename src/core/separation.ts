@@ -106,7 +106,10 @@ export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'
   if(turn?.to===outgoing.key&&table.routes){
     const exit=outgoing.s-table.routes[outgoing.key].first
     const approach=table.routes[incoming.key].last-incoming.s
-    if(exit<=turnClearance)room=Math.min(room,approach+(turn.reverse?Math.max(0,exit-30):exit))
+    const shared=table.routes[incoming.key].turnbackLength??0
+    // Hold outside a long opposing movement until the departing rear clears.
+    if(shared+spacing>turnClearance&&exit<=shared+spacing)room=Math.min(room,Math.max(0,approach-shared))
+    else if(exit<=turnClearance)room=Math.min(room,approach+(turn.reverse?Math.max(0,exit-30):exit))
   }
   return Number.isFinite(room)?direction*room:Infinity
 }
@@ -208,13 +211,25 @@ function advance(table: TrafficTable,e: TrafficEntry,local: number,dt: number,ro
   return {...e,...chart.sample(run,lo),local:lo,speed:allowed,acceleration:(allowed-v)/dt}
 }
 
+// A reversing car finishes on the departure track. Sharing data describes
+// the original surveyed paths, before the final crossover was inserted.
+export function turnbackOccupied(table:TrafficTable,incoming:Car,outgoing:Car){
+  const turn=table.turns?.[incoming.key]
+  if(!turn?.reverse||turn.to!==outgoing.key)return false
+  const route=table.routes[incoming.key],shared=route.turnbackLength??0
+  const fromSwitch=route.last-incoming.s,toSwitch=outgoing.s-table.routes[outgoing.key].first
+  return fromSwitch<shared+spacing&&toSwitch<shared+spacing
+}
+
 function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,live: Map<string,TrafficEntry>){
   const same=(other?: Car|null)=>{
     if(!other||other.uid===e.uid)return false
+    if(turnbackOccupied(table,other,e))return true
     const s=other.key===e.key?other.s:table.sharing?.map(other.key,e.key,other.s)
     if(s!=null)return Math.abs(e.s-s)<spacing
     if(table.turns?.[other.key]?.to===e.key){
-      return table.routes[other.key].last-other.s+e.s-table.routes[e.key].first<spacing
+      const incoming=table.routes[other.key]
+      return incoming.last-other.s+e.s-table.routes[e.key].first<spacing
     }
     return false
   }
@@ -261,7 +276,8 @@ export class Separation{
       let min=Infinity,max=-Infinity
       if(this.table.turns?.[key]?.to===other){
         min=-Infinity
-        max=this.table.routes[other].first+turnClearance
+        const shared=this.table.routes[key].turnbackLength??0
+        max=this.table.routes[other].first+Math.max(turnClearance,shared+spacing)
       }
       for(const knots of sharing.ranges(key,other)){
         const [entry,join]=knots[0],[exit,split]=knots[knots.length-1]
