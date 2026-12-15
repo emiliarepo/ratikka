@@ -654,17 +654,27 @@ function arbitrate(requests:Request[],work:Work){
   // put us across it. Never shorten a grant across the rails here.
   for(const a of requests){
     const leader=a.blocker
-    if(!leader||!('id' in leader)||leader.speed||a.limit<=2||a.exit||a.actor.crossing)continue
-    const stop=a.path[a.limit-2]
-    const following=stop.tx*leader.p.tx+stop.tz*leader.p.tz>=.7
+    if(a.limit<=2||a.exit||a.actor.crossing)continue
+    const stopped=leader&&'id' in leader&&!leader.speed?leader:undefined
+    const stop=stopped&&a.path[a.limit-2]
+    const following=stop&&stop.tx*stopped.p.tx+stop.tz*stopped.p.tz>=.7
+    let gate:number|undefined
     for(const b of a.near){
       if(b===leader)continue
       const {path:side,exit}=approaches.get(b)!
-      if(!side.some((p,i)=>(i<=exit||following&&Math.abs(p.tx*stop.tx+p.tz*stop.tz)<.5)&&overlaps(p,stop,.45)))continue
+      if(!exit&&!following)continue
+      // An approaching track is another possible stop. Never queue
+      // there across the exit of a driver already at a stop line.
+      if(exit)gate??=a.path.findIndex(a.onRail)
+      const line=gate&&gate>2?a.path[gate-2]:undefined
+      const blocksExit=exit&&line&&side.some((p,i)=>i<=exit&&overlaps(p,line,.45))
+      const blocksSide=stop&&side.some((p,i)=>
+        (i<=exit||following&&Math.abs(p.tx*stop.tx+p.tz*stop.tz)<.5)&&overlaps(p,stop,.45))
+      if(!blocksExit&&!blocksSide)continue
       if(side.some(p=>overlaps(p,a.actor.p,.45)))continue
-      for(let d=1;d<a.limit;d++){
+      for(let d=1;d<a.limit&&d<a.path.length;d++){
         if(!side.some(p=>overlaps(p,a.path[d],.45)))continue
-        reserve(a,d,leader,'exit')
+        reserve(a,d,stopped??b,'exit')
         break
       }
     }

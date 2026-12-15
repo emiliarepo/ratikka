@@ -70,6 +70,9 @@ would end. If it would cover a crossing exit, the driver stops before
 that path. This keeps the far side available even when a passing tram
 temporarily prevents the crossing movement. The stop shortens the
 grant while the planner still inspects the full crossing exit.
+The driver checks the next track stop line too. When it would block
+a neighbouring crossing, the driver waits before that crossing so its
+queue can drain first.
 
 A driver already taking a turn has priority while the rear clears.
 Among other drivers, the longer wait wins, followed by track occupancy,
