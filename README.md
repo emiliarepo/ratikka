@@ -8,16 +8,17 @@
   <a href="https://ratikka.emiliarepo.dev/data">Credits and open data</a>
 </p>
 
-# Helsinki and Espoo by tram
+# Helsinki and Espoo by tram and metro
 
-Drive across the water to Laajasalo, watch Helsinki go by from a window seat, or step off at the next stop and explore on foot. You can change trams, take over the cab or keep walking. Your journey stays on your device.
+Drive across the water to Laajasalo, take a window seat on the way to Espoo, or follow a red M underground and catch the next train. Step off at any stop and explore on foot.
 
-**RATIKKA** is a free 3D tram simulator built from Helsinki’s street surveys, building models and public transport timetables. It runs in a WebGL 2 browser with keyboard, touch or a [gamepad](docs/gamepad.md).
+**RATIKKA** is a free 3D tram and metro simulator built from street surveys, building models and public transport timetables. It runs in a WebGL 2 browser with keyboard, touch or a [gamepad](docs/gamepad.md).
 
 ## Pick a first ride
 
 | Line | Where to look |
 | --- | --- |
+| **Metro · Hakaniemi** | Choose **Metro**, start at Ruoholahti and ride the orange M300. Look out for the curved ceiling at Kamppi. Get off at Rautatientori and follow the green signs back to the street. |
 | **15 · Keilaniemi** | Start at Itäkeskus on the turquoise X54. Ride through the rock at Patterimäki, then step out at Aalto-yliopisto and walk the red-brick campus. |
 | **12 · Laajasalo** | Take the cab at sunset. Follow the rails past Korkeasaari and across Kruunuvuorensilta, then look for the glazed balconies on Koirasaarentie as you approach Yliskylä. |
 | **9 · Ilmala** | Look right at Simonkatu around noon. Someone in the crowd is having trouble holding on to a silver balloon. |
@@ -26,7 +27,9 @@ Drive across the water to Laajasalo, watch Helsinki go by from a window seat, or
 
 **For a winter evening**, choose winter and a time after 16:00. Start at the Stockmann Christmas window on Aleksanterinkatu and follow the [Lux Helsinki light installations](docs/events.md#original-winter-installations) to the waterfront.
 
-The public game covers **lines 1–13**, with **1T and 5T** taking over from 1 and 5 at weekends. The journey picker selects the right service day. On lines 11 and 13, try the same stretch in the classic Valmet and the Artic. Lines 1, 4–10, 1T and 5T carry a Beta label while their routes and street details get another pass.
+The tram network covers **lines 1–13 and 15**, with **1T and 5T** taking over from 1 and 5 at weekends. On lines 11 and 13, try the same stretch in the classic Valmet and the Artic. Lines 1, 1T, 4, 6, 9 and 10 carry a Beta label while their routes and street details get another pass.
+
+The [first metro section](docs/metro.md) covers **five stations** from Ruoholahti to Hakaniemi. M1 and M2 share this stretch. Trains display their full destinations, so check the last playable station in the journey picker. The next-stop announcements and street dialogue use AI-generated voices.
 
 ## From the cab to the street
 
@@ -37,12 +40,13 @@ Press **M** to find a stop or a moving tram. Search in Finnish or Swedish. Use *
 
 | Activity | Controls |
 | --- | --- |
+| Metro | On the platform, press T for the next train and E to board. Press C to switch views. Q takes the cab at an open door. Close the doors with Space and hold W when the countdown ends. At a signed exit, E returns you to the street. |
 | Drive | Hold W for power, S to brake, F for emergency braking. Release to coast. Space operates the doors at a platform. B rings the bell. You can also use [the physical desk](docs/desk.md). At the final stop, start a return trip in the same car. R switches ends when stopped with the doors shut. |
 | Ride | Step aboard through open doors. Walk the aisle with WASD. Look at a free seat and press E to sit or stand. E also boards and steps out at the doors. Q takes the cab, X changes ride speed, K opens a seat plan. |
 | Walk | WASD moves, Shift runs. Press T near a stop to wait for the next service. Click to capture the mouse and press Escape to release it, or drag to look. Use the wheel to zoom, C for first or third person. |
 | [Bird mode](docs/lento.md) | Press G to freeze a journey and fly. WASD moves, R and F change altitude. O orbits and Space starts or stops cruising. Press G again to return. |
 | Cameras | 1–6 choose driver, passenger, aisle, chase, trackside or forward view. V resets the camera. |
-| Journey | M finds stops, live trams and your previous location. Search by Finnish or Swedish name, line, destination or code. H hides controls. P pauses and resumes. Esc also pauses once the browser releases the pointer. Continue recovers the last local session. |
+| Journey | M opens the city map or the metro line diagram. Search the city by Finnish or Swedish name, line, destination or code. H hides controls. P pauses and resumes. Esc also pauses once the browser releases the pointer. Continue recovers a surface journey. Metro sessions are temporary. |
 | Inspect | F2 opens a survey camera. WASD moves, R and F change altitude. Shift accelerates, Alt slows down. |
 
 Use the keyboard, touch controls or a [standard gamepad](docs/gamepad.md). Tap the destination or choose **All lines** above the map to see the playable services and the wider network. Open **Settings → Sound** from the title screen to audition the [score](docs/score.md), adjust the mix or turn off music during journeys.
@@ -55,7 +59,7 @@ Touch devices have a steering pad on foot, cab controls and tap targets for tran
 
 The [city compiler](docs/city.md) brings tram tracks, street surfaces, terrain and building surveys into one coordinate system. The game streams small pieces of the city as you travel. At street level, hand-built landmarks and [short neighbourhood scenes](docs/events.md) sit alongside automatically generated blocks. The [original score](docs/score.md) changes with the journey.
 
-Read about [how we made the 58-second film *Yli veden*](cinema/README.md), explore the [network](docs/central.md), or see [how the public edition is verified](docs/web-edition.md).
+See how we filmed [*West to Espoo*](cinema/espoo/README.md) and [*Yli veden*](cinema/README.md), explore the [network](docs/central.md), or read [how the public edition is verified](docs/web-edition.md).
 
 ## Run locally
 
@@ -79,6 +83,8 @@ Setup creates a project environment, installs the dependencies, fetches open dat
 After setup, `.venv/bin/python scripts/build.py` recompiles from the cache. Use `npm run build` for TypeScript edits alone. See [rebuilding the city](docs/rebuilding.md) for individual steps, timetable selection, source fingerprints and offline requirements.
 
 For line 15, follow the [expanded city instructions](docs/extent.md#compile-the-expanded-city). The default local build covers the central tram network. [Bilingual stop calls and street dialogue](docs/speech-playback.md) use optional, locally generated voice files.
+
+Add `--metro` to build the [five metro stations](docs/metro-sources.md) or `--metro central` for the three inner stations. These are optional local builds. For an existing expanded city, keep the same line selection when adding the metro.
 
 ## Verify
 

@@ -17,6 +17,7 @@ import type {Season,Weather} from '../view/weather.js'
 import type {Score,ScoreSettings} from '../audio/score.js'
 import type {FinderStage,FinderDirection} from '../finder/model.js'
 import type {Appearance} from './appearance.js'
+import type {MetroClient} from '../metro/client.js'
 import {checkStop,type MapMeta,type Location} from '../kartta/data.js'
 import type {CityMap,MapShow,StopSelection} from '../kartta/index.js'
 
@@ -40,6 +41,8 @@ interface PagesStage extends FinderStage {
   lens:Pick<Lens,'choose'>
 }
 interface PagesPlayer {
+  hasMetro?:boolean
+  readonly metro?:MetroClient['world']
   stage:PagesStage
   settings:Settings
   playing:boolean
@@ -49,7 +52,7 @@ interface PagesPlayer {
   adjustClock(time:number):void
   play():void
 }
-const travel=(type:Page|''):type is JourneyPage=>type==='drive'||type==='ride'||type==='walk'||type==='map'
+const travel=(type:Page|'metro'|''):type is JourneyPage=>type==='drive'||type==='ride'||type==='walk'||type==='map'
 const tabName=(name:string):name is Tab=>name==='world'||name==='display'||name==='control'||name==='sound'
 
 
@@ -74,7 +77,7 @@ const slider=(name:string,label:string,min:number,max:number,step:number,value:n
 const pill=(action:string,label:string,glyph:IconName='arrow')=>`<button class="confirm" data-do="${action}">${label}${icon(glyph)}</button>`
 const sec=(t:string)=>t.split(':').reduce((n,x)=>60*n+Number(x),0)*60
 const env=(s:Pick<Settings,'season'|'weather'>)=>split(select('season','Season',months,s.season,'data-setting="season"'),select('weather','Weather',skies,s.weather,'data-setting="weather"'))
-const fnTime=(id:string,value:number,isReal:boolean,label='Time')=>`<label class="choose"><span>${label}</span>
+export const fnTime=(id:string,value:number,isReal:boolean,label='Time')=>`<label class="choose"><span>${label}</span>
   <div class="drop"><input id="${id}" aria-label="${label}" type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" autocomplete="off" placeholder="hh:mm" required value="${clock(value)}" ${isReal?'disabled':''}></div></label>`
 
 export class Pages{
@@ -83,7 +86,7 @@ export class Pages{
   private readonly s:Settings
   readonly page:HTMLElement
   readonly screen:HTMLElement
-  type:Page|''=''
+  type:Page|'metro'|''=''
   private readonly initialKey:string
   private readonly form:Form
   private readonly stock:RollingStock
@@ -167,7 +170,7 @@ export class Pages{
       this.journey()
     }else{
       this.page.innerHTML=type==='pause'?this.pause():type==='settings'?this.preferences():
-        type==='seats'?this.seating():type==='about'?credits():type==='changes'?historyPage():help(!!this.s.padSwap)
+        type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro):type==='changes'?historyPage():help(!!this.s.padSwap)
     }
     if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
     else this.focus()
@@ -184,6 +187,17 @@ export class Pages{
     this.type=''
     this.screen.hidden=true
     this.map.hide()
+  }
+  metro(html:string){
+    this.hide()
+    this.type='metro'
+    this.screen.className=''
+    this.screen.dataset.page='metro'
+    this.page.className=''
+    this.page.innerHTML=html
+    this.page.scrollTop=0
+    this.screen.hidden=false
+    this.focus()
   }
   get time(){return this.form.real?helsinkiTime():this.form.time}
   get live(){return this.type==='map'}
@@ -207,7 +221,7 @@ export class Pages{
       }else{f.key=p.key;f.index=p.index}
       f.point=null
     }else{
-      f.point={x:p.x,z:p.z}
+      f.point=this.map.entrances().find(e=>e.x===p.x&&e.z===p.z)??{x:p.x,z:p.z}
     }
     this.picked=true
     this.journey('keep')
@@ -226,8 +240,11 @@ export class Pages{
     f.index=clamp(f.index,0,last)
     const stop=route.stops[f.index],place=f.point
     const options=route.stops.slice(0,last+1).map<Option>((s,i)=>{checkStop(s);return [i,s.name]})
-    if(place)options.unshift([-1,live&&!this.picked?'Current location':'Map pin'])
-    const from=select('station',verbs[mode],options,place?-1:f.index)
+    const entrances=mode==='walk'?this.map.entrances():[]
+    const entrance=place&&entrances.find(e=>e.x===place.x&&e.z===place.z)
+    for(const e of entrances)options.push([e.entrance,e.name])
+    if(place&&!entrance)options.unshift([-1,live&&!this.picked?'Current location':'Map pin'])
+    const from=select('station',verbs[mode],options,entrance?.entrance??(place?-1:f.index))
     const departure=mode==='ride'?this.stage.table.next(f.key,f.index,this.time,1)[0]:null
     const choices=split(fnTime('time',this.time,f.real,mode==='ride'?'Depart after':'Start time'),
       select('day','Service day',days.map((s,i)=>[i,s]),mod(Math.floor(this.time/86400),7),f.real?'disabled':''))
@@ -326,6 +343,7 @@ export class Pages{
     return top('Paused',clock(g.clock)+' · '+(g.walking?'Helsinki':g.route.line+'  '+g.route.destination))+
     `<div class="scroll"><nav class="options">
       ${row('back','Resume','play','Esc / P')}${row('ride','Plan a ride','drive')}
+      ${this.app.hasMetro?row('metro','Metro','metro'):''}
       ${row('map','City map','map','M')}${row('settings','Settings','settings')}
       ${g.walking?'':row('seats','Choose a seat','ride','K')}
       ${g.mode==='ride'?row('take','Take the controls','cabin','Q'):''}
@@ -361,11 +379,12 @@ export class Pages{
       <footer>${pill('stand','Stand in the aisle','walk')}</footer>`
   }
   preferences(){
-    const s=this.s,time=this.g.clock,live=this.g.mode!=='menu'
+    const s=this.s,time=this.g.clock,live=!!this.app.metro||this.g.mode!=='menu'
     const tabs={world:'City',display:'Graphics',control:'Controls',sound:'Sound'}
     const tab=Object.entries(tabs).map(([id,title])=>`<button data-tab="${id}" aria-pressed="${this.tab===id}">${title}</button>`).join('')
     const body={
-      world:env(s)+(live?fnTime('set-time',time,false,'Local time')+
+      world:env(s)+(this.app.metro?'<p class="explain">Choose a day and time when you plan a metro trip. Your street journey keeps its own time.</p>':
+        live?fnTime('set-time',time,false,'Local time')+
         (this.g.mode==='ride'?'<p class="explain">Changing time moves you to the next service at the closest stop.</p>':'')+
         button('now','Match Helsinki time','clock','text quiet'):
         '<p class="explain">Pick the starting time and day when you plan a journey. The title scene always shows a summer evening.</p>'),
@@ -402,7 +421,7 @@ export class Pages{
       <footer>${pill('back','Done','check')}</footer>`
   }
   input(n:HTMLInputElement){
-    if(n.id==='time'||n.id==='set-time'){
+    if(n.id==='time'||n.id==='set-time'||n.id==='metro-time'){
       const v=n.value
       if(/^\d{3,4}$/.test(v)&&n.selectionStart===v.length)n.value=v.slice(0,2)+':'+v.slice(2)
       return
@@ -442,6 +461,13 @@ export class Pages{
     }
     if(n.id==='number'){this.stock.number(f.key,Number(n.value));return}
     if(n.id==='station'&&Number(n.value)!==-1){
+      const entrance=this.map.entrances().find(e=>e.entrance===n.value)
+      if(entrance){
+        this.pick(entrance)
+        this.map.focus(entrance.x,entrance.z,360)
+        el(n.id)?.focus({preventScroll:true})
+        return
+      }
       f.index=Number(n.value);f.point=null;this.picked=true
     }
     if(n.id==='time'&&n.value)f.time=Math.floor(f.time/86400)*86400+sec(n.value)
@@ -499,9 +525,9 @@ function historyPage(){
     </article>`).join('')}</div>`
 }
 
-function credits(){
-  return top('RATIKKA','Helsinki tram simulator')+`<div class="scroll guide" tabindex="0">
-    <p>A journey through Helsinki on foot and by tram. Drive from Railway Square to Yliskylä or travel north from Nihti through Kalasatama to Pasila. The map also shows lines outside the playable city.</p>
+function credits(metro:boolean){
+  return top('RATIKKA',metro?'Helsinki trams & metro':'Helsinki tram simulator')+`<div class="scroll guide" tabindex="0">
+    <p>Drive a tram to Laajasalo or walk through Helsinki from the harbour to the station. ${metro?'Follow a red M to the platforms and catch an orange M300. ':''}The map also shows lines outside the playable city.</p>
     <p><a class="data-link" target="_blank" rel="noopener noreferrer" href="https://github.com/emiliarepo/ratikka">RATIKKA on GitHub ↗</a></p>
     <p><a class="data-link" target="_blank" rel="noopener" href="./data.html">Map sources, licences and data download ↗</a></p>
     <h3>City and landscape</h3>

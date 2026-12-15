@@ -2,25 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>RATIKKA · Helsinki Tram Simulator</title>
+  <title>RATIKKA · Helsinki Tram and Metro Simulator</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#102e32">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Drive a tram, grab a window seat or explore Helsinki on foot. Follow real routes from the city centre to the islands.">
+  <meta name="description" content="Drive a tram across Helsinki’s islands, ride the orange M300 through the city centre or hop off and explore Helsinki and Espoo on foot.">
   <link rel="canonical" href="https://ratikka.emiliarepo.dev/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="RATIKKA">
   <meta property="og:url" content="https://ratikka.emiliarepo.dev/">
-  <meta property="og:title" content="RATIKKA · Helsinki Tram Simulator">
-  <meta property="og:description" content="Drive a tram, grab a window seat or explore Helsinki on foot. Follow real routes from the city centre to the islands.">
+  <meta property="og:title" content="RATIKKA · Helsinki Tram and Metro Simulator">
+  <meta property="og:description" content="Drive a tram across Helsinki’s islands, ride the orange M300 through the city centre or hop off and explore Helsinki and Espoo on foot.">
   <meta property="og:image" content="https://ratikka.emiliarepo.dev/identity/ratikka-helsinki.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="A green and white line 12 tram rounds a bend beside Helsinki’s waterfront, with sailboats and the Cathedral beyond.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="RATIKKA · Helsinki Tram Simulator">
-  <meta name="twitter:description" content="Drive a tram, grab a window seat or explore Helsinki on foot. Follow real routes from the city centre to the islands.">
+  <meta name="twitter:title" content="RATIKKA · Helsinki Tram and Metro Simulator">
+  <meta name="twitter:description" content="Drive a tram across Helsinki’s islands, ride the orange M300 through the city centre or hop off and explore Helsinki and Espoo on foot.">
   <meta name="twitter:image" content="https://ratikka.emiliarepo.dev/identity/ratikka-helsinki.png">
   <meta name="twitter:image:alt" content="A green and white line 12 tram rounds a bend beside Helsinki’s waterfront, with sailboats and the Cathedral beyond.">
   <link rel="icon" href="./identity/tram.svg" type="image/svg+xml">
@@ -29,18 +29,19 @@
   <link rel="stylesheet" href="./ui/style.css">
   <link rel="stylesheet" href="./ui/journeys.css">
   <link rel="stylesheet" href="./ui/hud.css">
+  <link rel="stylesheet" href="./ui/metro.css">
   <link rel="stylesheet" href="./lento/style.css">
   <link rel="stylesheet" href="./finder/style.css">
   <link rel="stylesheet" href="./linjat/style.css">
   <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js"}}</script>
 </head>
 <body>
-  <canvas id="world" aria-label="Helsinki tram simulation" tabindex="-1"></canvas>
+  <canvas id="world" aria-label="Helsinki tram and metro simulation" tabindex="-1"></canvas>
   <div id="wash" aria-hidden="true"></div>
   <main id="menu" hidden>
     <div class="brand">
       <h1><img class="mark" alt="RATIKKA" src="./identity/ratikka.svg"></h1>
-      <p>Helsinki tram simulator</p>
+      <p id="menu-title">Helsinki tram simulator</p>
       <button id="changes" type="button" data-do="changes" aria-haspopup="dialog"><span id="release-version"></span>What’s new</button>
     </div>
     <nav id="journeys" aria-label="Start a journey"></nav>
@@ -51,6 +52,8 @@
     </div>
   </main>
   <section id="hud" hidden aria-label="Trip controls"></section>
+  <section id="underground" aria-label="Metro controls" hidden></section>
+  <button id="enter-metro" data-do="enter-metro" hidden></button>
   <section id="touch" hidden aria-label="Touch controls"></section>
   <section id="inspection" hidden aria-label="City inspection"></section>
   <section id="notice" role="status" hidden></section>

@@ -1,5 +1,6 @@
 // A 24-unit pen grid shared by trackside hints, the menu and touch controls.
 const glyphs={
+  metro:'M3 19V5h4l5 8 5-8h4v14h-4V12l-5 7-5-7v7Z',
   bird:'M2 7q7 1 10 7Q15 6 22 5q-7 4-9 13h-2Q9 11 2 7Z',
   drive:'M5 18V8C5 5.2 6.7 4 9 4h6c2.3 0 4 1.2 4 4v10q0 1-1 1H6q-1 0-1-1ZM5 13h14M8 16h1m6 0h1M9 19l-2.5 3m8.5-3 2.5 3M12 4l4-2H8',
   ride:'M6 4.5a2 2 0 1 1 4 0 2 2 0 1 1-4 0ZM6 9l2 5q.5 1 2 1h6l3 5M3 9l2 7q.5 2 3 2h6m-5 0v3H6m3 0h3m-2-12 3 2h4',

@@ -15,6 +15,7 @@ import {Score,type ScoreSettings} from './audio/score.js'
 import {Cab} from './core/drive.js'
 import {finite,record} from './core/rc.js'
 import type {Inspector} from './ui/inspect.js'
+import type {MetroClient} from './metro/client.js'
 import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 
 type Page=Parameters<Pages['show']>[0]
@@ -61,7 +62,7 @@ const fatal=(e:unknown)=>{
   failure(e)
 }
 
-class Player{
+export class Player{
   stage:Stage
   game:Session
   settings:Settings
@@ -87,6 +88,20 @@ class Player{
   declare recoveryTimer?:ReturnType<typeof setTimeout>
   declare hintUntil?:number
   declare inspector?:Inspector
+  private subway?:MetroClient
+  private connecting?:Promise<void>
+  get metro(){return this.subway?.world}
+  get hasMetro(){return !!this.stage.meta.extras?.includes('metro.rc')}
+  private connectMetro(){
+    return this.connecting??=import('./metro/client.js').then(m=>m.connectMetro(this)).then(client=>{
+      this.subway=client
+      this.stale=true
+    }).catch(error=>{
+      this.connecting=undefined
+      console.warn('Metro unavailable',error)
+      tell('The metro could not load. Check the connection and try again.')
+    })
+  }
 
   constructor(stage:Stage){
     this.stage=stage
@@ -124,6 +139,7 @@ class Player{
     this.title=new Title(this)
     this.pages=new Pages(this)
     this.menu()
+    if(this.hasMetro)void this.connectMetro()
     // Start immediately when local policy allows playback. A browser that
     // suspends the context keeps the preference and unlocks on a gesture.
     if(!settings.muted&&settings.volume&&settings.music)this.unlockAudio()
@@ -147,7 +163,7 @@ class Player{
     })
     window.addEventListener('pagehide',e=>{
       this.save()
-      if(!e.persisted){this.score.dispose();stage.hetki.dispose();stage.marine.dispose();stage.city.jokeri.dispose();stage.sound.dispose()?.catch(()=>{})}
+      if(!e.persisted){this.subway?.dispose();this.score.dispose();stage.hetki.dispose();stage.marine.dispose();stage.city.jokeri.dispose();stage.sound.dispose()?.catch(()=>{})}
     })
     const canvas=get('world',HTMLCanvasElement)
     this.interrupted=false
@@ -156,6 +172,7 @@ class Player{
       e.preventDefault()
       if(this.interrupted)return
       this.interrupted=true
+      this.metro?.silence()
       releaseGraphics(stage.scene)
       this.save()
       this.input.clear()
@@ -189,7 +206,7 @@ class Player{
     return [label,at.name,clock(save.time)].join(' · ')
   }
   save(){
-    if(this.game.mode==='menu'||this.loading)return
+    if(this.metro||this.game.mode==='menu'||this.loading)return
     this.saved=this.game.save()
     if(!putItem('session',this.saved)&&!this.warned){
       this.warned=true
@@ -242,6 +259,7 @@ class Player{
   }
   open(type:Page){
     if(this.loading)return
+    if(this.metro){this.subway?.pause();return}
     if(this.stage.lens.bird)return this.stage.lens.bird.leave(type)
     if(this.stage.lens.free)this.inspect(false)
     if(this.playing)this.save()
@@ -260,6 +278,7 @@ class Player{
     this.pages.show(type)
   }
   back(){
+    if(this.subway?.back())return
     const t=this.pages.type
     if(this.game.mode==='menu'){
       if(!get('menu').inert)return this.menu()
@@ -363,6 +382,10 @@ class Player{
   }
   action(a='',b?:HTMLButtonElement):void|Promise<void>|Bird{
     if(this.loading)return
+    if(a==='metro'&&this.hasMetro&&!this.subway){
+      return this.connectMetro().then(()=>{if(!this.playing)this.subway?.plan()})
+    }
+    if(this.subway?.action(a,b))return
     const {game:g,stage:s}=this
     if(s.lens.bird)return s.lens.bird.action(a)
     if(a==='bird'&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return new Bird(this)
@@ -473,6 +496,15 @@ class Player{
     const dt=this.last?clamp((now-this.last)/1000,0,.33):0
     this.last=now
     this.input.pad.poll(this,now,dt)
+    if(this.metro){
+      if(!document.hidden&&!this.loading){
+        if(this.playing)this.score.update({night:0,watery:0})
+        this.subway?.frame(now,dt)
+        this.stale=false
+      }
+      requestAnimationFrame(t=>this.frame(t))
+      return
+    }
     if(!this.loading&&!document.hidden&&(this.playing||g.mode==='menu')){
       const ctx=this.stage.ctx
       const doors=g.train?.doors??0
@@ -487,8 +519,10 @@ class Player{
         if(g.mode==='drive'&&Math.abs(g.train.speed)>.3)this.hintUntil=0
         if(!this.stage.lens.bird)this.hud.update(dt)
         if(this.stage.lens.free)this.inspector?.update(dt)
+        this.subway?.surface()
         if(now>this.nextSave&&!this.stage.lens.free){this.save();this.nextSave=now+12000}
       }else if(this.pages.type){
+        get('enter-metro').hidden=true
         if(now>this.nextMap){this.pages.update();this.nextMap=now+1000}
         if(this.stale)this.stage.frame(0,{})
       }else{

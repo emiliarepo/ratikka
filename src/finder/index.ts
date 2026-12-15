@@ -3,7 +3,7 @@ import type {ActiveRun} from '../core/service.js'
 import type {CityMap,MapSelection} from '../kartta/index.js'
 import type {FinderDirection,FinderStage,Selection,SearchRow,StopRow,VehicleRow,Pin} from './model.js'
 import {lineBar,connections} from '../linjat/index.js'
-import {catalogue,vehicles,search,landing,rideOptions} from './model.js'
+import {catalogue,vehicles,search,landing,rideOptions,fold} from './model.js'
 import {clock} from '../core/route.js'
 import {icon,requireNode} from '../ui/art.js'
 import {colour} from '../kartta/network.js'
@@ -76,6 +76,11 @@ export class Finder{
       expand(true)
     }
     const input=requireNode('find-place',HTMLInputElement)
+    if(map.entrances().length){
+      input.placeholder='Stop, tram or metro'
+      input.setAttribute('aria-label',input.placeholder)
+      requireNode('find-kind',HTMLSelectElement).add(new Option('Metro','metro'))
+    }
     this.filter=null
     this.bar(this.directions.find(d=>d.key===g.key))
     input.oninput=()=>this.list()
@@ -107,15 +112,37 @@ export class Finder{
   list(){
     this.selected=null
     const kind=requireNode('find-kind',HTMLSelectElement).value
-    const rows=search(kind==='tram'?this.cars:kind==='stop'?this.stops:[...this.cars,...this.stops],
-      requireNode('find-place',HTMLInputElement).value,this.filter?.key,this.g.pose)
+    const query=requireNode('find-place',HTMLInputElement).value
+    const words=fold(query).split(/\s+/).filter(Boolean)
+    const entrances=(kind==='metro'||!kind&&!this.filter)?this.pages.map.entrances().filter(e=>{
+      const alias=fold([e.fi,e.sv,e.street,'metro entrance'].join(' '))
+      return words.every(w=>w==='m'||(w.length===1?fold(e.label)===w:alias.includes(w)))
+    }):[]
+    const rows=kind==='metro'?[]:search(kind==='tram'?this.cars:kind==='stop'?this.stops:[...this.cars,...this.stops],
+      query,this.filter?.key,this.g.pose)
     const list=requireNode('find-list')
     list.replaceChildren()
     list.scrollTop=0
     this.pages.map.mark(null)
     requireNode('stop-lines').replaceChildren()
     requireNode('find-detail').innerHTML='<p>Walking is available on safe ground in the detailed city.</p>'
-    if(!rows.length)list.textContent='No matches. Try another direction or a stop code.'
+    const addEntrances=()=>{
+      if(!entrances.length)return
+      const heading=document.createElement('h3')
+      heading.textContent='Metro entrances'
+      list.append(heading)
+      for(const e of entrances){
+        const b=document.createElement('button')
+        b.className='find-row';b.dataset.id=e.entrance
+        b.innerHTML='<span class="line-no" style="background:#e43e13">M</span>'+
+          '<span><strong>'+esc(e.fi)+' '+esc(e.label)+'</strong><small>'+
+          esc([e.street,e.sv].filter(Boolean).join(' · '))+'</small></span>'+icon('walk')
+        b.onclick=()=>this.pick(e,b)
+        list.append(b)
+      }
+    }
+    if(words.length)addEntrances()
+    if(!rows.length&&!entrances.length)list.textContent='No matches. Try another direction or a stop code.'
     let last:string|undefined
     for(const row of rows){
       const group=row.entry?'Trams in service':'Stops'
@@ -133,6 +160,7 @@ export class Finder{
       b.onclick=()=>this.pick(row,b)
       list.append(b)
     }
+    if(!words.length)addEntrances()
   }
   tap(p:MapSelection|{entry:ActiveRun}){
     if('entry' in p){
@@ -141,14 +169,15 @@ export class Finder{
       return
     }
     const row=this.stops.find(s=>s.dir.key===p.key&&s.index===p.index)
-    this.pick(row??{...p,name:'Map pin'})
+    this.pick(row??this.pages.map.entrances().find(e=>e.x===p.x&&e.z===p.z)??{...p,name:'Map pin'})
   }
   async pick(row:Selection,button?:HTMLButtonElement){
     const {map}=this.pages,g=this.g,detail=requireNode('find-detail')
     this.selected=row
     requireNode('find-place',HTMLInputElement).blur()
     requireNode('find-list').querySelector('[aria-pressed]')?.removeAttribute('aria-pressed')
-    const id=row.entry?.run.uid??row.code
+    const entrance=map.entrances().find(e=>e===row)
+    const id=entrance?.entrance??row.entry?.run.uid??row.code
     if(id)button??=Array.from(requireNode('find-list').querySelectorAll('button')).find(b=>b.dataset.id===id)
     button?.setAttribute('aria-pressed','true')
     button?.scrollIntoView({block:'nearest'})
@@ -172,6 +201,8 @@ export class Finder{
     if(!row.entry){
       try{point=await landing(row,g)}
       catch{status.textContent='City data unavailable. Try again.';go.hidden=true;return}
+      // A checked street approach already has a precise landing and bearing.
+      if(point&&entrance)point=entrance
       if(!point){
         status.textContent='Map only · No safe walking spot here'
         go.hidden=true

@@ -1,0 +1,209 @@
+import {Color,DataTexture,Group,LinearMipmapLinearFilter,RepeatWrapping} from 'three'
+import {Batch,type Point} from '../stations/frame.js'
+import type {Station} from '../stations/index.js'
+import {alignment,type Direction} from './alignment.js'
+
+type Track=ReturnType<typeof alignment>
+type Portal=Track['halls'][number]['entry']
+const sides=[-1,1]
+const bay=6
+
+function aggregate(){
+  const n=256,data=new Uint8Array(n*n*4)
+  let seed=891
+  function noise(){
+    seed=Math.imul(seed,1664525)+1013904223|0
+    return (seed>>>0)/4294967296
+  }
+  const streak=Array.from({length:n},()=>noise())
+  for(let i=0;i<n*n;i++){
+    const x=i%n,y=Math.floor(i/n)
+    const c=128+noise()*85+streak[x]*22+13*Math.cos(x*.17+Math.sin(y*.08))
+    data.set([c,c,c,255],4*i)
+  }
+  const map=new DataTexture(data,n,n)
+  map.wrapS=map.wrapT=RepeatWrapping
+  map.generateMipmaps=true
+  map.minFilter=LinearMipmapLinearFilter
+  map.needsUpdate=true
+  return map
+}
+
+function section(track:Track,start:number,end:number,hall:boolean,high:boolean,map:DataTexture,
+                 entry?:Portal,exit?:Portal){
+  const group=new Group(),{world}=track
+  const solid=new Batch(world),rock=new Batch(p=>p,map)
+  const box=solid.box.bind(solid)
+  const count=Math.ceil((end-start)/2)
+  const portalDistance=(s:number)=>Math.min(...track.halls.flatMap(h=>[Math.abs(h.entry.s-s),Math.abs(h.exit.s-s)]))
+  const fade=(s:number)=>Math.min(1,s/65,(track.end-s)/65)**2
+  function light(s:number,r:number){
+    if(hall)return .75+.13*Math.cos(s*1.6)
+    const lamp=Math.round(s/18)
+    const near=lamp%2===0?1:-1
+    const glow=portalDistance(18*lamp)<4?0:Math.exp(-((s-lamp*18)**2)/14)
+    const spill=Math.max(0,1-portalDistance(s)/14)
+    return fade(s)*(.105+.62*spill+glow*(.47+.13*near*r))
+  }
+  function profile(s:number,h:number,r:number):Point{
+    const portal=s===start?entry:s===end?exit:undefined
+    if(portal)return portal.point(h,r<0?0:4.7)
+    return world([s,h,r])
+  }
+  const arch:Point[]=[]
+  // First component is distance around the lining, followed by height and lateral offset.
+  arch.push([0,-.37,-2.82],[3.57,3.2,-2.82])
+  const steps=high?12:8
+  for(let j=1;j<=steps;j++){
+    const t=j*Math.PI/steps
+    arch.push([3.57+7.6*j/steps,3.2+2.35*Math.sin(t),-2.82*Math.cos(t)])
+  }
+  arch.push([14.74,-.37,2.82])
+  function lining(s:number,j:number):Point{
+    const portal=s===start?entry:s===end?exit:undefined
+    const [,h,r]=arch[j]
+    if(!portal)return world([s,h,r])
+    if(j===0||j===arch.length-1)return profile(s,h,r)
+    if(j===1||j===steps+1)return portal.point(3.2,r<0?0:4.7)
+    return portal.point(5.25,4.7*(j-2)/(steps-2))
+  }
+  if(!hall)for(const portal of [entry,exit]){
+    if(portal)rock.quad(portal.point(5.25,0),portal.point(5.25,4.7),portal.point(5.29,4.7),portal.point(5.29,0),0x474340)
+  }
+  for(let i=0;i<count;i++){
+    const a=start+(end-start)*i/count,b=i+1===count?end:start+(end-start)*(i+1)/count
+    const la=light(a,0),lb=light(b,0)
+    function strip(r:number,h:number,u:number,v:number,tint:number,gain=1){
+      solid.quad([a,h,r],[b,h,r],[b,v,u],[a,v,u],tint,[la*gain,lb*gain,lb*gain,la*gain])
+    }
+    const edge=(s:number,side:number)=>{
+      if(!hall||s===start&&entry||s===end&&exit)return profile(s,-.37,side*2.82)
+      return world([s,-.37,side<0?-1.7:3.05])
+    }
+    rock.quad(edge(a,-1),edge(b,-1),edge(b,1),edge(a,1),0x72695e,[la,lb,lb,la],1,2.7)
+    const p=track.pose(a-2),q=track.pose(b+2),m=track.pose((a+b)/2)
+    const turn=(m.x-p.x)*(q.z-p.z)-(m.z-p.z)*(q.x-p.x)
+    for(const k of sides){
+      const r=k*.762
+      strip(r-.08,-.16,r+.08,-.16,0x4c3a31)
+      strip(r-.025,-.16,r-.025,-.018,0x905e42)
+      strip(r+.025,-.16,r+.025,-.018,0x805239)
+      strip(r-.04,-.023,r+.04,-.023,0x816a54)
+      const wear=r-k*(.04-(k*turn<-.001?.033:.018))
+      strip(r+k*.04,0,wear,0,0x949695,1.3)
+      strip(wear,0,r-k*.04,0,0xe3eef4,2.5)
+      if(high)for(const side of sides)strip(r+side*.04,-.023,r+side*.04,0,0xc0ad98)
+    }
+    strip(1.31,.16,1.49,.16,0xe2bb77)
+    strip(1.31,.16,1.31,.05,0x81725f)
+    strip(1.31,.05,1.49,.05,0x413e39)
+    if(hall)continue
+    for(let j=1;j<arch.length;j++){
+      const [u,,r]=arch[j-1],[v,,t]=arch[j]
+      const gain=(n:number,s:number,x:number)=>light(s,x)*(n===0||n===arch.length-1?.28:.64+.36*Math.abs(x)/2.82)
+      rock.quad(lining(a,j-1),lining(b,j-1),lining(b,j),lining(a,j),0x938e86,
+        [gain(j-1,a,r),gain(j-1,b,r),gain(j,b,t),gain(j,a,t)],.5,(v-u)/4,u/4)
+    }
+    for(const k of sides){
+      if((entry&&a-start<3)||(exit&&end-b<3))continue
+      strip(k*2.8,.29,k*2.32,.29,0x999590)
+      strip(k*2.32,.29,k*2.32,-.37,0x504b48)
+      strip(k*2.32,.295,k*2.39,.295,0xe8c786)
+      for(const h of high?[.74,.86,.98,1.14,2.92,3.02]:[.8,.96,2.92]){
+        strip(k*2.71,h,k*2.71,h+.075,h===1.14?0xcd7c42:0x28272a)
+        strip(k*2.71,h+.075,k*2.82,h+.075,0x807d79)
+      }
+    }
+  }
+  for(let i=Math.ceil(start/.65);i*.65<end;i++){
+    const s=i*.65
+    if(s<.2||s>track.end-.2)continue
+    const l=light(s,0)
+    const tint=new Color(0x756d68).multiplyScalar(l).getHex()
+    const shade=(color:number)=>new Color(color).multiplyScalar(fade(s)).getHex()
+    solid.quad([s-.11,-.165,-1.23],[s+.11,-.165,-1.23],[s+.11,-.165,1.23],[s-.11,-.165,1.23],tint)
+    for(const k of sides){
+      const x=s+k*.11
+      solid.quad([x,-.165,-1.23],[x,-.165,1.23],[x,-.37,1.23],[x,-.37,-1.23],shade(0x19191b))
+      if(high)box(s,-.164,k*.89,.13,.048,.095,shade(0x443930))
+    }
+    if(i%4===0)box(s,-.35,1.4,.15,.4,.15,shade(0x494345))
+  }
+  if(!hall){
+    for(let i=Math.ceil(start/bay);i*bay<end;i++){
+      const s=i*bay
+      if(Math.min(s,track.end-s)<38||portalDistance(s)<4)continue
+      const lit=i%3===0,k=i%2===0?1:-1
+      for(let j=1;j<arch.length;j++){
+        const [,h,r]=arch[j-1],[,v,u]=arch[j]
+        const rib=(x:number,y:number,z:number):Point=>[x,y-.08*Math.max(0,y-3.2),z*.958]
+        solid.quad(rib(s-.09,h,r),rib(s+.09,h,r),rib(s+.09,v,u),rib(s-.09,v,u),lit?0x534e49:0x222326)
+        solid.quad(rib(s-.09,h,r),rib(s-.09,v,u),[s-.09,v,u],[s-.09,h,r],0x18181a)
+      }
+      for(const side of sides){
+        box(s,.63,2.62*side,.12,.65,.1,lit?0x64605c:0x343338)
+        box(s,1.67,2.64*side,.1,.18,.13,lit?0xf9d58b:0x9d804d)
+      }
+      if(lit){
+        box(s,2.4,k*2.61,1.48,.29,.26,0x4b5155)
+        box(s,2.45,k*2.46,1.35,.15,.08,0xfff5dc)
+        solid.quad([s-.66,2.47,k*2.416],[s+.66,2.47,k*2.416],[s+.66,2.58,k*2.416],[s-.66,2.58,k*2.416],0xfff9e3,[3,3,3,3])
+        box(s,2.4,k*2.48,1.35,.05,.1,0xc9bb99)
+      }
+      if(i%6===2){
+        const next=track.halls.find(h=>h.entry.s>s)
+        const previous=track.halls.findLast(h=>h.exit.s<s)
+        const direction=(next?.entry.s??Infinity)-s<s-(previous?.exit.s??-Infinity)?1:-1
+        box(s,1.48,-2.57,.96,.46,.12,0x136448)
+        for(const side of sides){
+          const x=s+.29*direction,y=1.71+side*.17
+          solid.quad([x,1.71,-2.49],[x-.12*direction,1.71,-2.49],
+            [s-.05*direction,y,-2.49],[s+.07*direction,y,-2.49],0xe2f8d4)
+        }
+        box(s-.07*direction,1.68,-2.5,.57,.06,.04,0xe2f8d4)
+      }
+    }
+    for(const s of [start,end])if(s===0||s===track.end){
+      solid.quad([s,-1,-3],[s,-1,3],[s,6,3],[s,6,-3],0x000000)
+    }
+  }
+  const release=[solid.finish(group),rock.finish(group)]
+  const centre=track.pose((start+end)/2)
+  return {group,centre,radius:(end-start)/2,dispose(){for(const free of release)free()}}
+}
+
+export function createBores(directions:readonly Direction[],stations:readonly Station[],quality:'light'|'high'){
+  const group=new Group(),map=aggregate(),chunks:ReturnType<typeof section>[]=[]
+  for(const direction of directions){
+    const track=alignment(direction,stations)
+    function span(start:number,end:number,hall:boolean,entry?:Portal,exit?:Portal){
+      const n=Math.ceil((end-start)/72)
+      for(let i=0;i<n;i++){
+        const a=start+(end-start)*i/n,b=i+1===n?end:start+(end-start)*(i+1)/n
+        const part=section(track,a,b,hall,quality==='high',map,i===0?entry:undefined,i===n-1?exit:undefined)
+        group.add(part.group)
+        chunks.push(part)
+      }
+    }
+    let previous:Portal|undefined
+    for(const hall of track.halls){
+      span(previous?.s??0,hall.entry.s,false,previous,hall.entry)
+      span(hall.entry.s,hall.exit.s,true,hall.entry,hall.exit)
+      previous=hall.exit
+    }
+    span(previous?.s??0,track.end,false,previous)
+  }
+  return {group,
+    update({x,y,z}:{x:number;y:number;z:number}){
+      for(const {group,centre,radius} of chunks){
+        group.visible=Math.abs(y-centre.y)<15&&Math.hypot(x-centre.x,z-centre.z)<190+radius
+      }
+    },
+    dispose(){
+      group.removeFromParent()
+      group.clear()
+      for(const chunk of chunks)chunk.dispose()
+      map.dispose()
+    }
+  }
+}

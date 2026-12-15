@@ -100,7 +100,7 @@ class PublicSitePackage(unittest.TestCase):
                 root, destination = Path(work) / 'repo', Path(work) / 'staging'
                 city = root / 'web' / 'city'
                 city.mkdir(parents=True)
-                extras = ('piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc')
+                extras = ('piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc', 'metro.rc')
                 meta = {'partial': False, 'extras': extras, 'cells': []}
                 for name in (*package_site.BUNDLES, *extras):
                     (city / name).write_bytes(json.dumps(meta).encode() if name == 'city.json' else b'asset')
@@ -113,7 +113,7 @@ class PublicSitePackage(unittest.TestCase):
                            'web/identity/ratikka-helsinki.png': b'illustration'}
                 modules = [('view/scene.js', b'export {};'), ('quays/test.js', b'test')]
                 if generated:
-                    modules.append(('view/stage.js', stage))
+                    modules.extend([('view/stage.js', stage), ('metro/client.js', b'export {};')])
                 else:
                     tracked['web/view/stage.js'] = stage
 
@@ -134,6 +134,9 @@ class PublicSitePackage(unittest.TestCase):
                 ):
                     package_site.assemble(destination, 'appgprj_test', 'fixture')
                 dist = destination / 'dist'
+                self.assertEqual((dist / 'city/metro.rc').is_file(), generated)
+                metadata = json.loads((dist / 'city/city.json').read_bytes())
+                self.assertEqual('metro.rc' in metadata['extras'], generated)
                 self.assertFalse(list(dist.rglob('test.js')))
                 self.assertTrue((dist / 'view' / 'scene.js').is_file())
                 self.assertEqual((dist / 'view' / 'stage.js').read_bytes(), package_site.public_stage(stage))

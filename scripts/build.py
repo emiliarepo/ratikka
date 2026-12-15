@@ -1,5 +1,6 @@
 """Rebuild RATIKKA locally from attributable sources. All outputs stay outside Git."""
 import argparse
+import gzip
 import os
 import json
 from pathlib import Path
@@ -63,7 +64,19 @@ def local_decal():
         path.write_text('null\n')
 
 
-def extras():
+def install_metro(meta, section='central'):
+    extended = section == 'extended'
+    python('-m', 'compiler.metro', *(['--extended'] if extended else []))
+    packed = ROOT / '.local' / ('metro-five' if extended else 'metro') / 'metro.rc'
+    with gzip.open(packed) as stream:
+        week = json.load(stream)['week']
+    if week != meta['service']['week']:
+        raise ValueError('Metro and tram service weeks must match.')
+    shutil.copyfile(packed, CITY / 'metro.rc')
+    meta['extras'].append('metro.rc')
+
+
+def extras(metro=False):
     python('-m', 'compiler.cartography')
     python('-m', 'compiler.piers', '--output', 'web/city/piers.rc')
     python('sources/fronts/extract.py', '--city', 'web/city')
@@ -73,6 +86,8 @@ def extras():
     meta['extras'] = ['piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc']
     if (CACHE/'signals/lights.json').is_file():
         meta['extras'].append('signals.rc')
+    if metro:
+        install_metro(meta, metro)
     # Commit the manifest before hashing it for traffic and vessel provenance.
     source.write_text(json.dumps(meta, separators=(',', ':'), ensure_ascii=False))
     if 'signals.rc' in meta['extras']:
@@ -93,6 +108,8 @@ def main():
     parser.add_argument('--simple', action='store_true', help=argparse.SUPPRESS)  # legacy no-op
     parser.add_argument('--colours', action='store_true', help='Fetch and sample the optional citywide photographic palette')
     parser.add_argument('--extras-only', action='store_true', help='Refresh map and decorations for an existing city')
+    parser.add_argument('--metro', nargs='?', const='extended', choices=['central', 'extended'],
+                        help='Include Ruoholahti to Hakaniemi, or central for Kamppi to Helsingin yliopisto')
     parser.add_argument('--mac', action='store_true', help='Also build the local macOS app')
     args = parser.parse_args()
     if args.extras_only and (args.fetch or args.colours):
@@ -110,7 +127,7 @@ def main():
             for task in ('acquire', 'sample', 'fit'):
                 python('sources/colours/'+task+'.py')
             python('-m', 'compiler.bake')
-    extras()
+    extras(args.metro)
     python('-m', 'compiler.validate')
     python('scripts/receipt.py')
     if shutil.which('ffmpeg') and shutil.which('ffprobe'):
