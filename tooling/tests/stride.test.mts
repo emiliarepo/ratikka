@@ -33,3 +33,19 @@ test('slide parallel to a wall and count distance actually travelled',()=>{
   assert.ok(p.z< -1)
   assert.equal(meters,-p.z)
 })
+
+test('one-tick tap moves immediately, stops precisely and reverses within three ticks',()=>{
+  const p={x:0,z:0,bearing:0},v={x:0,z:0}
+  const tick=(forward:number)=>stepWalker(p,v,{forward},1/120,floor)
+  assert.ok(tick(1)>.002)
+  for(let i=0;i<60;i++)tick(0)
+  assert.ok(-p.z>.009&&-p.z<.011)
+  assert.equal(v.z,0)
+  for(let i=0;i<120;i++)tick(1)
+  const release=p.z
+  for(let i=0;i<60;i++)tick(0)
+  assert.ok(release-p.z<.045)
+  for(let i=0;i<120;i++)tick(1)
+  for(let i=0;i<3;i++)tick(-1)
+  assert.ok(v.z>0)
+})

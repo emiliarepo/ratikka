@@ -60,6 +60,13 @@ def exercise(browser, url):
 
     x, y = center('#joystick')
     touch('Start', (x, y))
+    # Sweep through the old walk/run threshold in one-pixel steps.
+    speeds = []
+    for offset in range(32, 43):
+        touch('Move', (x, y-offset))
+        page.wait_for_function('offset=>Math.abs(input.my-offset/42)<.001', arg=offset)
+        speeds.append(evaluate('axes().forward*(axes().run?4.67:1.76)'))
+    assert all(0 < b-a < .7 for a, b in zip(speeds, speeds[1:])), speeds
     touch('Move', (x, y-50))
     page.wait_for_function('axes().forward===1 && axes().run')
     touch('Cancel')
