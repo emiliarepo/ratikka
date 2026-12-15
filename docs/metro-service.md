@@ -29,4 +29,10 @@ On `78a84e4` the audit exited 1. The five-stop pack supplied 824 obstacles and t
 
 On the first eastbound run, driving one leg and alighting two seconds after opening the doors moved the train back 184.11 m on the five-stop pack. Reboarding failed. After a five-minute hold, alighting also moved another train back 54.91 m on the five-stop pack.
 
+## Return to automatic service
+
+The cab handoff keeps the actual train at the platform until its timetable catches up. If the driver steps off near departure, the train allows six seconds to board before leaving. The departure boards and seat view use the same adjusted departure. Only this train gets the extra boarding time. The direction clock is unchanged when the driver steps off.
+
+Both packs passed the same audit after this change. The 208 extended and 112 central driving cases covered late shifts, early arrivals, taking over again and service handoffs. All 256 passenger rides passed. The minimum sampled spacing during delayed runs was 778.41 m on the extended section and 744.95 m on the central section. Both packs have the same 3,838 dated through trips. The three-station comparison has fewer boardable calls and longer gaps at the ends of the shorter modelled track.
+
 These are CPU checks of the game service, journey, station geometry and walking controls. They do not test rendered alignment, keyboard bindings, announcement timing or GPU performance. Spacing checks sample positions and cannot exclude an overlap between samples. Full journeys use selected departures. The audit does not replay every trip at frame rate.

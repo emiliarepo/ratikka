@@ -103,3 +103,56 @@ test('manual M300 obeys doors and safe stops, including delayed departures and a
     assert.equal(j.station.id,j.route.stations.at(-1)!.id)
   }
 })
+
+test('a driver arriving early can alight and ride the very same train without rolling back',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const)for(const hz of [15,60]){
+    const j=new MetroJourney(service,[]),run=service.routes[direction].runs[0]
+    j.start({direction,index:0,time:run.calls[0].arrive,mode:'drive'})
+    assert.ok(j.toggleDoors())
+    for(let n=0;n<150*hz&&j.train!.stop!==1;n++)j.advance(1/hz,{power:1})
+    assert.equal(j.train!.stop,1)
+    assert.ok(j.toggleDoors())
+    j.advance(2,{})
+    const s=j.train!.s
+    assert.ok(j.alight())
+    const same=j.frames(direction).filter(f=>f.run===run)
+    assert.equal(same.length,1)
+    assert.equal(same[0].s,s)
+    assert.equal(same[0].doors,1)
+    assert.ok(j.board())
+    assert.equal(j.train!.run,run)
+    j.advance(2,{})
+    assert.equal(j.train!.s,s)
+    assert.equal(j.train!.doors,1)
+    const until=j.seconds(j.train!,direction,1)
+    j.advance(until+1,{})
+    assert.ok(j.train!.s>s)
+    assert.equal(j.train!.doors,0)
+  }
+})
+
+test('finishing a late shift keeps other moving trains in place through handover',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const){
+    const j=new MetroJourney(service,[]),route=service.routes[direction]
+    const run=route.runs.find(r=>route.at(r.calls[0].depart).some(t=>t.run!==r&&t.speed>0))??
+      route.runs.find(r=>route.at(r.calls[0].depart).some(t=>t.run!==r))
+    assert.ok(run)
+    j.start({direction,index:0,time:run.calls[0].arrive,mode:'drive'})
+    j.advance(300,{})
+    const before=j.frames(direction)
+    assert.ok(j.alight())
+    assert.ok(j.canBoard())
+    assert.ok(before.length>1)
+    for(const f of before){
+      const current=j.frames(direction).find(t=>f.run===t.run)
+      assert.equal(current?.s,f.s)
+    }
+    assert.ok(j.board())
+    j.advance(2,{})
+    assert.equal(j.train!.doors,1)
+    j.advance(5,{})
+    assert.ok(j.train!.speed>0)
+  }
+})

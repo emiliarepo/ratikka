@@ -51,6 +51,15 @@ export interface MetroFrame {
   next:number
 }
 
+// Alighting transfers the cab to the timetable at this platform. An early
+// train stays here. Only this train gets any extra time needed to board.
+export type MetroHandover={index:number;offset:number;extra:number}
+export type Handovers=ReadonlyMap<MetroRun,MetroHandover>
+export function extraDwell(run:MetroRun,offset:number,index:number,handoffs?:Handovers){
+  const h=handoffs?.get(run)
+  return h&&h.offset===offset&&index>=h.index?h.extra:0
+}
+
 export function doorsAt(seconds:number){
   return Math.max(0,Math.min(1,(seconds-.45)/doorSeconds,(dwell-seconds-.35)/doorSeconds))
 }
@@ -112,20 +121,22 @@ function line(data:MetroData,d:MetroDirection){
       })}
   })
 
-  function next(index:number,clock:number){
+  function next(index:number,clock:number,handoffs?:Handovers){
     const cycle=Math.floor(clock/week)*week,time=clock-cycle
     let low=0,high=runs.length
     while(low<high){
       const i=(low+high)>>1
-      if(runs[i].calls[index].depart<time)low=i+1
+      const run=runs[i]
+      if(run.calls[index].depart+extraDwell(run,cycle,index,handoffs)<time)low=i+1
       else high=i
     }
     const offset=cycle+(low===runs.length?week:0),run=runs[low]??runs[0]
-    return {run,id:run.id,trip:run.trip,depart:run.calls[index].depart+offset,offset}
+    return {run,id:run.id,trip:run.trip,depart:run.calls[index].depart+offset+extraDwell(run,offset,index,handoffs),offset}
   }
 
-  function sample(run:MetroRun,clock:number,offset:number):MetroFrame{
-    const t=clock-offset
+  function sample(run:MetroRun,clock:number,offset:number,handoffs?:Handovers):MetroFrame{
+    const h=handoffs?.get(run)
+    const t=h?.offset===offset?Math.max(clock-offset-h.extra,run.calls[h.index].depart-dwell/2):clock-offset
     let i=0
     while(i<=last&&t>run.calls[i].depart)i++
     if(i>last){
@@ -142,19 +153,20 @@ function line(data:MetroData,d:MetroDirection){
     return {run,offset,s:stops[i-1].s+p.s,speed:p.speed,doors:0,next:i}
   }
 
-  function at(clock:number){
+  function at(clock:number,handoffs?:Handovers){
     const rows:MetroFrame[]=[]
     const cycle=Math.floor(clock/week)*week
     for(const offset of [cycle-week,cycle,cycle+week]){
       const t=clock-offset
-      if(t<runs[0].start||t>runs[runs.length-1].end)continue
+      const end=(run:MetroRun)=>run.end+extraDwell(run,offset,last,handoffs)
+      if(t<runs[0].start||t>end(runs[runs.length-1]))continue
       let low=0,high=runs.length
       while(low<high){
         const i=(low+high)>>1
-        if(runs[i].end<t)low=i+1
+        if(end(runs[i])<t)low=i+1
         else high=i
       }
-      for(let i=low;i<runs.length&&runs[i].start<=t;i++)rows.push(sample(runs[i],clock,offset))
+      for(let i=low;i<runs.length&&runs[i].start<=t;i++)rows.push(sample(runs[i],clock,offset,handoffs))
     }
     return rows
   }

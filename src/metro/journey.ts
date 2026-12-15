@@ -3,7 +3,7 @@ import {stepWalker} from '../core/stride.js'
 import type {JourneyInput} from '../core/session.js'
 import {stationFrame,type Obstacle,type Station} from './stations/frame.js'
 import {M300_DOORS} from './m300/index.js'
-import {doorSeconds,type MetroFrame,type MetroService} from './service.js'
+import {doorSeconds,dwell,extraDwell,type MetroFrame,type MetroHandover,type MetroRun,type MetroService} from './service.js'
 
 export type MetroRole='walk'|'ride'|'drive'
 export type DirectionId=0|1
@@ -34,6 +34,7 @@ export class MetroJourney {
   private islands
   private velocity={x:0,z:0}
   private lag:[number,number]=[0,0]
+  private released=new Map<MetroRun,MetroHandover>()
   private lastEntrance=''
 
   constructor(readonly service:MetroService,readonly obstacles:readonly Obstacle[]){
@@ -43,8 +44,9 @@ export class MetroJourney {
   get route(){return this.service.routes[this.direction]}
   get walking(){return this.mode==='walk'}
   get delays():readonly number[]{return this.lag}
+  get handoffs():ReadonlyMap<MetroRun,MetroHandover>{return this.released}
   seconds(f:MetroFrame,d:DirectionId,i:number){
-    return f.run.calls[i].depart+f.offset+this.lag[d]-this.clock
+    return f.run.calls[i].depart+f.offset+extraDwell(f.run,f.offset,i,this.released)+this.lag[d]-this.clock
   }
   index(direction=this.direction){return this.service.routes[direction].stations.indexOf(this.station)}
   private faceTrack(index:number){
@@ -63,6 +65,7 @@ export class MetroJourney {
     this.arrived=false
     this.handle.power=this.handle.brake=0
     this.lag=[0,0]
+    this.released.clear()
     this.train=undefined
     const entrance=station.entrances.find(e=>e.id===options.entrance)??station.entrances[0]
     this.lastEntrance=entrance.id
@@ -93,7 +96,7 @@ export class MetroJourney {
   next(direction:DirectionId=this.direction){
     const i=this.index(direction),route=this.service.routes[direction]
     if(i===route.stops.length-1)return
-    const slot=route.next(i,this.clock-this.lag[direction]+2)
+    const slot=route.next(i,this.clock-this.lag[direction]+2,this.released)
     return {...slot,depart:slot.depart+this.lag[direction]}
   }
 
@@ -162,7 +165,10 @@ export class MetroJourney {
     const destination=this.islands.get(this.station.id)!.centre
     this.person={...this.person,x:destination[0],y:destination[1],z:destination[2]}
     this.place(f.stop)
-    if(this.mode==='drive')this.lag[this.direction]=Math.max(0,this.clock-f.offset-f.run.calls[f.stop].depart+6)
+    if(this.mode==='drive'){
+      const remaining=f.run.calls[f.stop].depart+f.offset+this.lag[this.direction]-this.clock
+      this.released.set(f.run,{index:f.stop,offset:f.offset,extra:Math.max(0,dwell/2-remaining)})
+    }
     this.mode='walk'
     this.train=undefined
     return true
@@ -175,7 +181,7 @@ export class MetroJourney {
   }
   frames(direction:DirectionId){
     const route=this.service.routes[direction]
-    const rows=route.at(this.clock-this.lag[direction])
+    const rows=route.at(this.clock-this.lag[direction],this.released)
     const f=this.train
     if(!f||this.direction!==direction||this.mode!=='drive')return rows
     return [...rows.filter(row=>row.run.id!==f.run.id),f]
@@ -199,9 +205,9 @@ export class MetroJourney {
     this.handle.power=this.handle.brake?0:input.power??0
     f.doors=clamp(f.doors+(this.opening?1:-1)*dt/doorSeconds,0,1)
     if(f.stop!==undefined){
-      const call=f.run.calls[f.stop],available=call.depart+f.offset+this.lag[this.direction]
+      const call=f.run.calls[f.stop],available=call.depart+f.offset+this.lag[this.direction]+extraDwell(f.run,f.offset,f.stop,this.released)
       if(this.opening||f.doors>0||f.stop===this.route.stops.length-1||!input.power||input.brake||input.emergency||available>this.clock){
-        this.lag[this.direction]=Math.max(this.lag[this.direction],this.clock-f.offset-call.depart)
+        this.lag[this.direction]+=Math.max(0,this.clock-available)
         return
       }
       f.next=f.stop+1
@@ -228,7 +234,7 @@ export class MetroJourney {
       if(start+leg(t-previous).s<f.s)low=t
       else high=t
     }
-    this.lag[this.direction]=Math.max(0,this.clock-high-f.offset)
+    this.lag[this.direction]=Math.max(0,this.clock-high-f.offset-extraDwell(f.run,f.offset,f.next,this.released))
   }
   advance(dt:number,input:JourneyInput){
     if(!(dt>0&&Number.isFinite(dt)))return
@@ -242,11 +248,11 @@ export class MetroJourney {
       }
       if(this.mode==='drive')this.manual(f,tick,input)
       else{
-        this.train=this.route.sample(f.run,this.clock-this.lag[this.direction],f.offset)
+        this.train=this.route.sample(f.run,this.clock-this.lag[this.direction],f.offset,this.released)
         const t=this.train
         if(t.stop!==undefined){
           this.station=this.route.stations[t.stop]
-          if(t.stop===this.route.stops.length-1&&t.run.calls[t.stop].depart+t.offset+this.lag[this.direction]-this.clock<3.7)
+          if(t.stop===this.route.stops.length-1&&this.seconds(t,this.direction,t.stop)<3.7)
             this.arrived=this.alight()
         }
       }

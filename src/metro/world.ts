@@ -188,7 +188,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     fill.intensity=.68+light*1.07
     key.intensity=.42+light*1.66
     tunnels.update(eye);stations.update(eye)
-    displays.update(eye,j.clock,j.delays)
+    displays.update(eye,j.clock,j.delays,j.handoffs)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       const r=j.service.routes[direction]
       const i=frame.stop??frame.next,call=frame.run.calls[i]
