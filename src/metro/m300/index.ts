@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { buildDesk, type DeskState } from './desk.js';
-import { buildCar, buildGangway, finishes } from './model.js';
+import { buildCar, buildGangway, finishes, saloonLighting } from './model.js';
 
 export const M300_LENGTH = 88.22,
   M300_WIDTH = 3.2,
@@ -50,7 +50,9 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
     right = new T.Vector3(),
     up = new T.Vector3(),
     axes = new T.Matrix4();
+  let leadingS = 0;
   function update(route: Route, s: number, doorOpenness = 0, side: M300Side = 'right') {
+    leadingS = s + cars[3].centre;
     const open = T.MathUtils.clamp(doorOpenness, 0, 1);
     for (const car of cars) {
       const a = route.pose(s + car.centre - 7.85),
@@ -95,7 +97,14 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
     instruments ??= buildDesk(cars[3].body, materials);
     instruments.update(state);
   }
+  let lighting: ReturnType<typeof saloonLighting> | undefined;
+  function saloonLight(darkness: number) {
+    if (!near || (!lighting && darkness <= 0)) return;
+    lighting ??= saloonLighting(cars[3].body, materials);
+    lighting.update(leadingS, T.MathUtils.clamp(darkness, 0, 1));
+  }
   function dispose() {
+    lighting?.dispose();
     instruments?.dispose();
     const geometries = new Set<T.BufferGeometry>();
     group.traverse((object) => {
@@ -111,6 +120,7 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
     group,
     update,
     setDestination,
+    saloonLight,
     door,
     desk,
     dispose,
