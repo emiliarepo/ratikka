@@ -987,3 +987,21 @@ test('a rejoining driver waits for a blocked turn before occupying a through tra
   assert.equal(driver.id,1)
   assert.ok(driver.x> -1&&driver.x<0,'resume at the original road position')
 })
+
+test('two nearby rail crossings cannot queue over each other’s exits',()=>{
+  const tracks={a:straight(i=>[0,0,i-200]),b:straight(i=>[i-200,0,-8])}
+  const a={key:'a',s:200,speed:0,parked:true},b={key:'b',s:208,speed:0,parked:true}
+  for(const x of [6,7,8]){
+    const paths:Point[][]=[[[-6,0,0],[150,0,0]],[[x,0,13],[x,0,-150]]]
+    const car=paths.map((p,i):Edge=>({w:i,p,v:5,next:[[i,[p[1],[160,0,150],p[0]]]]}))
+    const starts:Start[]=car.map((_,edge)=>({id:edge+1,kind:'car',edge,s:0,speed:edge?3:0}))
+    const sim=createTraffic({version:1,modes:{car}},ground,tracks,starts)
+    for(let i=0;i<200;i++){
+      sim.advance(.1,i<60?[a,b]:i<130?[b]:[])
+      const [east,north]=sim.inspect({x:0,z:0},120)
+      if(i<60)assert.ok(east.x< -4)
+      if(i===129)assert.ok(east.x>18&&north.z> -4,'the first crossing must drain while the next is closed')
+      if(i===199)assert.ok(north.z< -15)
+    }
+  }
+})
