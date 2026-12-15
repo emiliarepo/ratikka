@@ -12,7 +12,8 @@ type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
 type LoopPoint=readonly [x:number,z:number,seed:number,aux?:number,cross?:number|boolean,lane?:number|boolean]
 interface LoopSource {points:readonly LoopPoint[];hot?:boolean}
 interface LoopActor {id:number;phase:number;speed:number;lag:number;stamp:number}
-interface Loop {points:readonly LoopPoint[];length:number;d:number[];actors:LoopActor[]}
+const crossing=1,offsetLane=2
+interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[]}
 interface Frame {
   clock:number;focus:Point;trams?:readonly Tram[];cars?:readonly Car[]
   walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
@@ -56,25 +57,30 @@ function conflict(p:Point,dx:number,dz:number,bodies:readonly Body[],seconds:num
   return false
 }
 function sample(loop:Loop,s:number,dir=0){
-  const {points,d,length}=loop
+  const {xy,flags,d,length}=loop
   s=mod(s,length)
-  let lo=0,hi=points.length
+  let lo=0,hi=flags.length
   while(lo+1<hi){
     const mid=(lo+hi)>>1
     if(d[mid]<=s)lo=mid
     else hi=mid
   }
-  const a=points[lo],b=points[hi%points.length],t=(s-d[lo])/(d[hi]-d[lo])
-  const r=a[5]?dir*.42*Math.min(1,(s-d[lo])/2,(d[hi]-s)/2)/(d[hi]-d[lo]):0
-  return {x:a[0]+(b[0]-a[0])*t-(b[1]-a[1])*r,z:a[1]+(b[1]-a[1])*t+(b[0]-a[0])*r,cross:a[4]}
+  const a=2*lo,b=2*(hi%flags.length),t=(s-d[lo])/(d[hi]-d[lo])
+  const r=flags[lo]&offsetLane?dir*.42*Math.min(1,(s-d[lo])/2,(d[hi]-s)/2)/(d[hi]-d[lo]):0
+  const dx=xy[b]-xy[a],dz=xy[b+1]-xy[a+1]
+  return {x:xy[a]+dx*t-dz*r,z:xy[a+1]+dz*t+dx*r,cross:flags[lo]&crossing}
 }
 function indexLoops(loops:readonly LoopSource[]){
   const cells=new Map<number,Loop[]>()
   for(const {points,hot} of loops){
-    const d=[0],keys=new Set<number>()
+    // Keep exact coordinates and chainage. Seeds only initialise the actors.
+    const xy=new Float64Array(points.length*2),flags=new Uint8Array(points.length)
+    const d=new Float64Array(points.length+1),keys=new Set<number>()
     for(let i=0;i<points.length;i++){
       const a=points[i],b=points[(i+1)%points.length]
-      d.push(d[i]+Math.hypot(a[0]-b[0],a[1]-b[1]))
+      xy[2*i]=a[0];xy[2*i+1]=a[1]
+      flags[i]=(a[4]?crossing:0)|(a[5]?offsetLane:0)
+      d[i+1]=d[i]+Math.hypot(a[0]-b[0],a[1]-b[1])
       for(let j=0;j<=4;j++)keys.add(bin(a[0]+(b[0]-a[0])*j/4,a[1]+(b[1]-a[1])*j/4))
     }
     const length=d[d.length-1],count=Math.ceil(length/(hot?36:105))
@@ -85,7 +91,7 @@ function indexLoops(loops:readonly LoopSource[]){
       actors.push({id,phase:(i+rand(id)*.6)*length/count,
         speed:(rand(id+1)*.65+1.02)*(rand(id+2)<.5?-1:1),lag:0,stamp:-1})
     }
-    const loop={points,length,d,actors}
+    const loop={xy,flags,length,d,actors}
     for(const key of keys){
       const group=cells.get(key)
       if(group)group.push(loop)

@@ -49,7 +49,7 @@ COLLECT = """()=>{
 }"""
 
 
-def exercise(browser, url, out, engine, landscape, route, start, end, rate):
+def exercise(browser, url, out, engine, landscape, route, start, end, rate, reload_title=False):
     out.mkdir(parents=True,exist_ok=True)
     viewport={'width':956,'height':440} if landscape else {'width':440,'height':956}
     page=browser.new_page(viewport=viewport,device_scale_factor=3,is_mobile=True,has_touch=True)
@@ -63,10 +63,24 @@ def exercise(browser, url, out, engine, landscape, route, start, end, rate):
        addEventListener('webglcontextlost',()=>window.loseCount++,true)
     """)
     dev=page.context.new_cdp_session(page) if engine=='chromium' else None
+    if reload_title:
+        page.add_init_script("""
+          window.bufferedRC=0
+          const read=Response.prototype.arrayBuffer
+          Response.prototype.arrayBuffer=async function(){
+            const data=await read.call(this)
+            if(this.url.endsWith('.rc')&&!this.url.includes('/tiles/'))bufferedRC+=data.byteLength
+            return data
+          }
+        """)
     samples=[]
     def record(label,shot=False,**details):
         data=page.evaluate(COLLECT)
         data.update(event=label,**details)
+        if reload_title:
+            data['bufferedRC']=page.evaluate('bufferedRC')
+            if dev:
+                dev.send('HeapProfiler.collectGarbage')
         if dev:
             memory=dev.send('Runtime.getHeapUsage')
             data.update({k:round(v/1048576,1) for k,v in memory.items()})
@@ -82,6 +96,12 @@ def exercise(browser, url, out, engine, landscape, route, start, end, rate):
         page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
         first=page.evaluate('window.documentKey')
         record('menu')
+        if reload_title:
+            page.reload(wait_until='domcontentloaded')
+            page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
+            assert page.evaluate('window.documentKey')!=first
+            first=page.evaluate('window.documentKey')
+            record('reloaded')
         tap('[data-do="ride"]')
         page.wait_for_selector('#route-dir')
         page.wait_for_timeout(650)
@@ -137,6 +157,8 @@ def main():
     parser.add_argument('--web',type=Path,default=ROOT/'web')
     parser.add_argument('--out',type=Path,default=OUT/'memory')
     parser.add_argument('--engine',choices=['chromium','webkit'],default='webkit')
+    parser.add_argument('--reload-title',action='store_true',
+        help='Reload before boarding and collect Chromium garbage before heap samples')
     parser.add_argument('--landscape',action='store_true')
     parser.add_argument('--key',default='13-0')
     parser.add_argument('--start',type=int,default=0)
@@ -146,7 +168,7 @@ def main():
     with serve(args.web.resolve()) as url, sync_playwright() as pw:
         browser=getattr(pw,args.engine).launch(**(dict(channel='chromium',args=['--enable-gpu','--use-angle=metal']) if args.engine=='chromium' else {}))
         try:
-            exercise(browser,url,args.out,args.engine,args.landscape,args.key,args.start,args.end,args.rate)
+            exercise(browser,url,args.out,args.engine,args.landscape,args.key,args.start,args.end,args.rate,args.reload_title)
         finally:
             browser.close()
 

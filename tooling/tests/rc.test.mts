@@ -1,3 +1,6 @@
+import {gzipSync} from 'node:zlib'
+import {fetchCity} from '../web/core/files.js'
+import {decodeBase64} from '../web/edges/index.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {routesFrom} from '../web/core/route.js'
@@ -81,4 +84,31 @@ test('published times stay separate from the extra physical leg',()=>{
   assert.ok(run.arrive[2]>run.depart[1])
   assert.equal(table.charts[key].sample(run,run.arrive[2]).stop,2)
   assert.deepEqual(table.next(key,1,90),[])
+})
+
+test('RC loading accepts plain or compressed JSON split inside headers and UTF-8',async t=>{
+  const city={label:'Hämeentie · Östra centrum'}
+  const plain=Buffer.from(JSON.stringify(city)),compressed=gzipSync(plain)
+  const url=new URL('https://example.invalid/city/paths.rc')
+  let data=plain
+  t.mock.method(globalThis,'fetch',async()=>new Response(new ReadableStream({
+    start(controller){
+      controller.enqueue(new Uint8Array())
+      for(const byte of data)controller.enqueue(Uint8Array.of(byte))
+      controller.close()
+    }
+  })))
+  assert.deepEqual(await fetchCity(url),city)
+  data=compressed
+  assert.deepEqual(await fetchCity(url),city)
+  data=compressed.subarray(0,-4)
+  await assert.rejects(fetchCity(url))
+  data=Buffer.alloc(0)
+  await assert.rejects(fetchCity(url),/Empty city file/)
+})
+
+test('base64 preserves binary samples and rejects malformed data',()=>{
+  const data=Buffer.from(Array.from({length:65537},(_,i)=>i%256))
+  assert.deepEqual(decodeBase64(data.toString('base64')),new Uint8Array(data))
+  assert.throws(()=>decodeBase64('invalid!'))
 })

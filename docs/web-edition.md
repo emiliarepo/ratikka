@@ -1,5 +1,11 @@
 # Web edition
 
+## Shared links
+
+The canonical address is [ratikka.emiliarepo.dev](https://ratikka.emiliarepo.dev/). The HTML head supplies Open Graph and large-image card fields without running the client. The only PNG in the source allowlist is the [line 12 postcard](../web/identity/ratikka-helsinki.png). It combines the original [Ilma print](../web/prints/ilma.svg), [wordmark](../web/identity/ratikka.svg) and bundled Manrope face. The 1,200 × 630 illustration is separate from the game's startup assets.
+
+After publication fetch the root page and the absolute image it advertises with no cookies. Verify the served bytes against the packaged illustration. Messaging apps may keep an older preview in their cache.
+
 ## Release history
 
 For each public release, prepend a dated entry to [the game history](../src/ui/releases.ts) and update the package version and lockfile. Run `npm run changelog` to refresh [CHANGELOG.md](../CHANGELOG.md). Check `node --test tests/releases.test.mjs`, then run `.venv/bin/python qa/release_history.py` against the playable game. Keep work in progress in the [roadmap](roadmap.md). A Sites revision and a game version use separate numbers.

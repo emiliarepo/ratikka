@@ -133,7 +133,8 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   function resize(){
     if(!shown)return
     const w=root.clientWidth,h=root.clientHeight,dpr=Math.min(devicePixelRatio,2)
-    if(!w||!h||w===view.w&&h===view.h&&dpr===view.dpr)return
+    const changed=w!==view.w||h!==view.h||dpr!==view.dpr
+    if(!w||!h||!changed&&base.width)return
     Object.assign(view,{w,h,dpr})
     for(const canvas of [base,live]){
       canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
@@ -141,7 +142,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       context.scale(dpr,dpr);context.lineJoin=context.lineCap='round'
     }
     if(pendingFocus)focus(...pendingFocus)
-    else if(fitted)fit()
+    else if(changed&&fitted)fit()
     invalidate()
   }
   function focus(x:number,z:number,metres=900){
@@ -280,7 +281,14 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     invalidate()
   }
   function hide(){
+    if(!shown)return
     moving=false;shown=false;input.stop();cancelAnimationFrame(frame);frame=0;root.style.display='none'
+    // Page switches can reopen the same map synchronously.
+    queueMicrotask(()=>{
+      if(shown)return
+      base.width=live.width=0
+      land.release()
+    })
   }
   function update(state:MapState){
     interactive=!!state.live
