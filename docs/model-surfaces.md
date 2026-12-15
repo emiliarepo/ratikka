@@ -41,3 +41,14 @@ The audit sums intersecting triangle pairs with the same facing in separate draw
 | Valmet first section | 68 | 0 | 0.0491 | 0 |
 
 At REDI the road edge meets the shop walls and the tower trim ends under the cap. The largest remaining contacts are at the 11.42 m deck and supports. The station glazing behind the marquee and the theatre statue base were internal contacts. Visible improvements came from the portal return and roof edge in the same draws. The Valmet audit covers the first section with doors closed. The deck tests probe both ends of each bellows. Separate movement tests exercise folding and sliding doors and curved track. Opposite-facing contacts remain at the seals and joints, and the audit still finds overlaps within draws.
+
+## Integrated retest
+
+The two runs above predate the revised daylight and tree rendering. A repeat on the new baseline and the integrated client used the same controls. From the 530c152 checkout, point the script at the built web root from 001a01a for the first run. Give both checkouts the same packed city.
+
+```sh
+PYTHONPATH=qa python -c 'from pathlib import Path; import sys; import landmark_motion as m; m.ROOT=Path(sys.argv.pop(1)).resolve(); m.measure()' "$before" --models --label integrated-before
+python qa/landmark_motion.py --models --label integrated-after
+```
+
+The 60 Hz mean changed from 268.6 to 9.8 at the portal, 237.3 to 40.0 on the theatre wall, 91.0 to 21.7 at REDI and 144.3 to 0.6 in the gangway. Both line 12 control cameras stayed at 6.6 and 4.9 respectively. The dashboard stayed at 10.4.

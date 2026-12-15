@@ -1,6 +1,6 @@
 # Service acceptance
 
-Keep 5 and 5T in Beta on the local reference build. Weekday 5 missed the five-minute arrival budget in three of four rides. Weekend 5T had two track alignment failures and a 407-second departure adjustment elsewhere in the weekly timetable. Neither line has a complete side-street survey. No labels changed.
+The local scheduling follow-up passed all eight rides on the December reference city. Both lines still need a full street survey and a check on the next city build. No labels changed.
 
 ## Reproduce
 
@@ -18,7 +18,7 @@ node qa/service_acceptance.mjs web/city \
 PYTHONPATH=qa python tests/service_acceptance.py
 ```
 
-The full replay and network scan exit nonzero on this city. Run each command separately. The service tool writes JSON lines to stdout and stop progress to stderr. Omit line numbers to include all playable pairs. Use `--after 61200` for the first linked duty at or after 17:00 on the first active weekday and weekend day. The default is 40,000 service-day seconds. If no linked duty remains that late, the tool uses the first linked duty that day. Check the printed trip IDs.
+The original client fails the full replay. The reference city still fails the network scan. Run each command separately. The service tool writes JSON lines to stdout and stop progress to stderr. Omit line numbers to include all playable pairs. Use `--after 61200` for the first linked duty at or after 17:00 on the first active weekday and weekend day. The default is 40,000 service-day seconds. If no linked duty remains that late, the tool uses the first linked duty that day. Check the printed trip IDs.
 
 - `--list` compares the timetable with the bundled service feed, checks atlas destinations and stop names and codes, and checks restricted calendars against the selector. Counts cover seven days starting on the feed's Monday. The worst start slip compares adjusted departure with published departure.
 - A full ride starts on the platform eight seconds before adjusted departure. The passenger boards the assigned vehicle, exits through a working door at each stop and reboards from that landing. The simulation keeps the road fleet, shared tracks and queues live. At an ordinary terminus it checks the next route and vehicle identity. On routes with an extra non-passenger connector, the check ends on foot at the final passenger stop. Test those handoffs separately.
@@ -26,7 +26,59 @@ The full replay and network scan exit nonzero on this city. Run each command sep
 - `--transfer` starts a fresh session at the intermediate stop with the shortest scheduled change to another line. It boards, alights and waits in place for a different vehicle on that line for up to ten minutes. A skipped case provides no evidence. The reported elapsed time begins before the first departure. This does not prove a late through passenger catches the advertised trip.
 - `--at` takes direction and metres along the track. It starts a fresh traffic snapshot about 60 m before the target, applies the queue at zero elapsed time and follows the car to 60 m beyond. It records that initial correction separately from section displacement in metres and yaw change in radians per step. The network scan independently checks decks, approach geometry, terrain, buildings and landings. Inspect its failures, warnings and missing spans for each direction.
 
-## Local reference results
+## Local scheduling follow-up
+
+Client `6ff1923` replayed the same eight trips on the same city files.
+All eight reached the next service after 142 platform visits. Peak delays below are in simulated seconds. The
+longest continuous hold was 30.07 seconds. The road fleet, tram separation,
+door cycles and screening limits remained enabled.
+
+| Direction | 15 Hz | 60 Hz |
+| --- | ---: | ---: |
+| 5-0 | 89.68 | 89.51 |
+| 5-1 | 97.16 | 97.10 |
+| 5T-0 | 70.93 | 70.79 |
+| 5T-1 | 74.67 | 234.52 |
+
+On the original Monday 15 Hz run, the same stopped car blocked 5-0 at
+650 m and again at 676 m. A different car ahead near 4917 m gained only
+about 12 m in two minutes. Waiting trams kept all that delay at later
+stops, even when the timetable allowed 36 seconds for boarding. Late
+cars can now use [spare dwell](separation.md) while doors are fully open.
+The 5-0 tram recovered by H0424 at both rates. Traffic still varies.
+Saturday 5T-1 reached H0823 about 235 seconds late at 60 Hz and finished
+about 160 seconds late. Its original 60 Hz peak was 47.59 seconds.
+
+The [West Harbour order](viikonloppu.md#local-west-harbour-dispatch)
+reduced Saturday's 07:51 adjustment from 407 to 25 seconds. The weekly
+maximum fell from 407 to 85 seconds on 5T-0 and from 407 to 36.5 seconds
+on 1T-0. The path-only service check covered 16,987 trips and 16,303
+handoffs. The 07:51 and 07:57 departures both admitted the expected
+vehicle at both rates with shared rails enabled. The eight transfer
+probes passed, including the 319-second H0409 change.
+
+### Kampintori fixture
+
+The [compiler correction](viikonloppu.md#geometry-and-open-checks) reduced
+the peak turn to 0.094241 radians on 5T-0 and 0.088244 on 5T-1. Run
+`python -m pytest -q tests/test_viikonloppu.py` with the matched sources.
+All eight checks passed, including platform jambs, the OSM crossing scan
+and the joins at the ends of the route.
+
+For a local render without a city build, replace only the 5T horizontal
+points, lengths and stop chainages in a temporary copy of the reference
+paths with the output of `viikonloppu.routes(service, True)`. Keep the old
+heights, speed samples, sharing and tiles. At 3129.091 and 3016.025 m
+the four 120 m approach probes passed. Maximum section yaw per frame
+was 0.01361 radians at 15 Hz and 0.00342 at 60 Hz. Both cab shots
+(`kamp0`, `kamp1`) showed continuous rails through the zebra crossing.
+The `kamp-side` walk covered 153 steps in each direction. The blank walls
+beside the crossing and repetitive windows still stand out. The fixture
+keeps the line 3 cab setup. Repeat on the integrated city after the next
+grade fit and rail export. The complete rides above used the original
+city, including the original Kampintori chords.
+
+## Original local reference results
 
 Client `7abf409`, week of 2026-12-14. SHA-256 prefixes for paths, timetable and traffic were `a9e1a13fe7f9`, `3f9d999e5bf9` and `94714ea37971`. These results describe a local copy of the public city. Rerun on the integration build.
 

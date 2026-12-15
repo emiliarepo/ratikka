@@ -6,9 +6,15 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 **First priority is tile import.** Every ordinary tile should get the same [geometry checks](#automated-city-checks), including places people walk to away from tram lines. Repair clear cases automatically. Keep uncertain geometry intact and return the source, location, level and reason for review. Test negative coordinates, missing neighbours, contradictory elevations, malformed footprints and pedestrian passages. Make quick local rebuilds produce the same result as a fresh city. Keep ignored paths limited to generated files, caches, private inputs and protected data. Verify the ignore rules in a clean checkout.
 
-**In parallel.** Use eastern line 12 and Pasila to test the importer, then apply the same rules across the city. Balance [custom landmarks](landmarks.md) with general improvements to stock buildings, paths and planting. Start [line 15](#expansion-after-the-current-tram-network) from the survey and timetable. Increase [encounter variety](events.md) and improve [moving graphics](#graphics-and-trees). Keep the metro in the expansion queue. The [TypeScript migration](types.md) is complete on main.
+**Current work order.** Improve tile importing throughout the project, including off-route blocks. Run the traffic rewrite and [graphics and performance work](#graphics-and-trees) first. Graphics includes sunlight, surface materials, foliage, stable depth and frame times even when a district has no hand-built landmarks. The [TypeScript migration](types.md) is complete on main.
+
+Then finish the foundation and flicker repairs, the full [line 15](#expansion-after-the-current-tram-network) inspection, street and stair checks, a group of landmarks along the extension, timetable and Beta checks, a neighbourhood batch of 15–20 [encounters](events.md) and the shorter Artic X34. Work on the menus alongside these.
+
+**Before metro.** Keep these projects ahead of a playable metro section. That also includes citywide scenery and lighting improvements, AI turnarounds and layovers, non-playable depot movements, the menu redesign, music variety and ambient sound. Metro remains an option when those are ready. Commuter trains remain parked and outside the current work plan.
 
 ### Automated city checks
+
+The [whole-city comparison](city-quality.md) checks borders, measured supports, public passages, pavement interruptions, mesh ownership and competing model surfaces in one command. Use it on ordinary and off-route tiles and review new unknowns after a refresh.
 
 The December follow-up pairs a review of everyday buildings with targeted work on malls, libraries, churches and other local landmarks. Use the same source and geometry rules across districts. The [city plan in PR 86](https://github.com/emiliarepo/ratikka/pull/86/changes) is a design reference.
 
@@ -43,6 +49,8 @@ Use Koirasaaret and the line 13 street work as references. Automate coverage of 
 **Longer term.** Grow an [independently editable Helsinki](junctions.md#a-city-we-can-keep-editing) block by block. Preserve authored streets and buildings across data refreshes, even if they eventually replace most of the original imports.
 
 ## Release priorities
+
+- **Long vehicles on city routes.** The owner identified line 4 and suggested 5. The [Finnish Tramway Society’s vehicle register](https://www.raitio.org/metro/helsinki/kalusto/kloy-moottorivaunut-630-652/) confirms X54 service on both. Measure every doorway, ramp, platform, bend, turn and through movement before offering the X54 alongside the older cars on these lines. Verify each direction on foot and from the cab. Review 5T independently. Keep the shorter Artic X34 a distinct model.
 
 - **Sunny streets.** Refine direct sun, sky fill, foliage depth and distant shade at midday. Preserve warm sunsets and compare the same moving views for GPU time and memory on Light and High. Keep Godot and Rust comparisons for a later session.
 - **AAA-level graphics.** Aim for film-quality lighting, believable materials, detailed trees and grounded contact shadows in motion. Capture the same cab, street and window views by day, rain, sunset and night. Measure shimmer, frame times and memory against the previous release, including a lower-tier phone. Keep demanding effects optional. Compare renderers on these same shots.
@@ -80,7 +88,7 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 
 The current game is [RATIKKA 1.0.0](progress.md#ratikka-100). Keep the main screen artwork and the existing Ride along flow.
 
-**Backlog only • 14 December.** These three changes can wait until the city work is in good shape.
+**In progress • 15 December.** Test the revised menus with the device theme, keyboard, touch and a controller.
 
 - **Rotating Helsinki scenes.** Give the loading screen and main menu several backgrounds each. Cycle on separate timers, faster during loading and slower on the title screen. Try a deliberately slow load and leave the title running through two rotations. Avoid immediate repeats, preserve readable progress and controls, respect reduced motion and leave a quick load quick. Pick the intervals after watching both screens.
 - **Keep the menu visible behind dialogs.** Opening Credits, Controls, Settings or What’s new should leave the title, buttons and selected journey visible in place behind the dialog where space permits. Limit interaction to the foreground. Test touch, keyboard and gamepad. Closing should restore focus without restarting the background or changing the journey.
@@ -102,7 +110,7 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 3. Exercise the new single-list selector, transfers and saved trips. Investigate sustained iPhone memory, stability and readability on hardware. Keep the 30-second road fallback while replacing the traffic algorithm. Count each activation separately.
 4. Preserve delivered changes to the rail finish, seat cameras, boarding, High lighting, phone memory, all ten existing encounters and the hidden costume mode. Keep the [trailer](#launch-trailer) reproducible from the game.
 5. Check the [three Kamppi scenes](events.md#kamppi-at-simonkatu) and the [winter walk](events.md#original-winter-installations) in the released game. Add new neighbourhoods in batches. Preserve the rare [SpåraKOFF](sparakoff.md) vehicle on ordinary forward duties. Keep [later projects](#later-projects) visible alongside the release queue.
-6. Deliver a [substantial graphics upgrade](#graphics-and-trees) alongside the city repairs. Keep browser and phone play viable.
+6. Measure [graphics improvements](#graphics-and-trees) alongside each city repair. Check browser and phone performance before publishing.
 
 ## Graphics and trees
 
@@ -188,7 +196,8 @@ Check on desktop and a narrow phone. For the same line, stop, direction and serv
 ## Later projects
 
 - **Street detail.** Revisit the reusable [shopfronts](streetfront.md), ordinary façades, planting, winter ground treatment and vehicle contact shadows. Check existing work against the current city before rebuilding anything. Reserve bespoke entrances for visible sites.
-- **Commuter rail and waterfront.** Bring the [parked trains](lahijuna.md) at Helsinki Central into service with working boarding and alighting. Add vessel movements and passenger activity around the quays.
+- **Waterfront.** Add vessel movements and passenger activity around the quays.
+- **Commuter rail, deferred.** Keep the [parked trains](lahijuna.md) at Helsinki Central. Train service and station boarding remain future ideas.
 - **Special services.** Retain rare SpåraKOFF appearances in ordinary service. Keep the optional two-car [summer circuit](pubirata.md) as a later idea with staggered departures and a separate game timetable. Keep H and N services off the playable list.
 
 ## Expansion after the current tram network

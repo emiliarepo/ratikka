@@ -100,5 +100,7 @@ export function triplaAnchors(city=new URL('../web/city/',import.meta.url)){
   }finally{tripla.dispose();bridge.dispose();rail.dispose()}
 }
 
-if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)
-  console.log(JSON.stringify(triplaAnchors()))
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+  const city=process.argv[2]
+  console.log(JSON.stringify(triplaAnchors(city?pathToFileURL(city+'/'):undefined)))
+}
