@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {test} from 'node:test'
+import {Mesh,MeshBasicMaterial,Scene} from 'three'
+import {readMetro} from '../web/metro/data.js'
+import {metroService,week} from '../web/metro/service.js'
+import {stationFrame} from '../web/metro/stations/frame.js'
+import {createDisplays,departures} from '../web/metro/displays/index.js'
+
+const path=process.env.METRO_FILE??'web/city/metro.rc'
+const packed={skip:!existsSync(path)}
+const service=()=>metroService(readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString())))
+
+test('each platform keeps the delayed departure through its exact instant, including overnight',packed,()=>{
+  for(const route of service().routes){
+    for(const [i] of route.stations.entries()){
+      const lag=18.25
+      for(const [j,run] of route.runs.entries()){
+        const next=route.runs[j+1]??route.runs[0]
+        const time=run.calls[i].depart+lag
+        const after=next.calls[i].depart+lag+(j===route.runs.length-1?week:0)
+        const rows=departures(route,i,time,lag)
+        assert.deepEqual(rows[0],{line:run.trip.line,fi:run.trip.fi,sv:run.trip.sv,minutes:0,depart:time})
+        assert.equal(rows[1].depart,after)
+        assert.equal(departures(route,i,time+.01,lag)[0].depart,after)
+        assert.equal(departures(route,i,time-60,lag)[0].minutes,1)
+        assert.equal(departures(route,i,time-60.01,lag)[0].minutes,2)
+      }
+    }
+  }
+})
+
+test('one suspended board per track, shared faces, cached repaints and complete release',packed,t=>{
+  const data=service(),scene=new Scene()
+  const context={scale(){},fillRect(){},fillText(){}}
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
+  const displays=createDisplays(data,'light')
+  scene.add(displays.group)
+  const boards=displays.group.children
+  assert.equal(boards.length,6)
+  assert.equal(new Set(boards.map(b=>b.name)).size,6)
+  let disposed=0
+  for(const route of data.routes)for(const [i,station] of route.stations.entries()){
+    const frame=stationFrame(station),pose=route.pose(route.stops[i].s)
+    const board=boards.find(b=>b.name===station.fi+'/'+route.id)!
+    const [cx,cy,cz]=frame.centre,eye={x:cx,y:cy+1.6,z:cz}
+    const time=route.runs[0].calls[i].depart
+    displays.update(eye,time,[0,0])
+    assert.equal(boards.filter(b=>b.visible).length,2)
+    assert.equal(board.children.length,2)
+    for(const mesh of board.children){
+      assert.ok(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial)
+      const pos=mesh.geometry.getAttribute('position')
+      for(let j=0;j<pos.count;j++){
+        const [x,y,z]=frame.local([pos.getX(j),pos.getY(j),pos.getZ(j)])
+        assert.ok(y>=2.399&&y<=3.841)
+        assert.ok(Math.abs(z)<frame.half(x)-1.7)
+        assert.ok(Math.sign(z)===Math.sign(frame.local([pose.x,pose.y,pose.z])[2]))
+      }
+      mesh.geometry.addEventListener('dispose',()=>disposed++)
+      mesh.material.addEventListener('dispose',()=>disposed++)
+      const map=mesh.material.map
+      if(map){
+        map.addEventListener('dispose',()=>disposed++)
+        const before=map.version
+        displays.update(eye,time-.1,[0,0])
+        assert.equal(map.version,before)
+        displays.update(eye,time+.1,[0,0])
+        assert.equal(map.version,before+1)
+        displays.update({...eye,y:cy+30},time,[0,0])
+        assert.ok(boards.every(b=>!b.visible))
+        assert.equal(map.version,before+1)
+      }
+    }
+  }
+  displays.dispose()
+  assert.equal(disposed,30)
+  assert.equal(scene.children.length,0)
+  assert.equal(boards.length,0)
+})
