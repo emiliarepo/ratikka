@@ -204,7 +204,11 @@ export function atlas(meta:MapMeta,refresh:()=>void){
     c.drawImage(buffer,(w-a)/2+(cache.x-x)*k,(h-b)/2+(cache.z-z)*k,a,b)
     margins(c,{x,z,k,w,h},data.bounds)
   }
-  return {paint,get names(){return data?.names||[]},get streets(){return data?.streets||[]},
+  function release(){
+    buffer.width=0
+    cache=null
+  }
+  return {paint,release,get names(){return data?.names||[]},get streets(){return data?.streets||[]},
     contains:(x:number,z:number)=>inside(meta.bounds,x,z),
-    close(){closed=true;buffer.width=buffer.height=0;data=cache=backup=null}}
+    close(){closed=true;release();data=backup=null}}
 }

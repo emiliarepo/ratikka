@@ -267,3 +267,7 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - Six new [stair flights](steps.md) are ready. The smaller city shows eight of the 17 new [encounters](events.md). The other nine need line 15. The candidate passed the six release-history viewports and all 27 appearance checks.
 - The separate line 15 build has 3,632 cells and 18,827 runs. All 340 door landings passed the first packed check. The initial build still missed the network grade limit and rail clearance on both switches. Hold publication until the corrected city passes.
 - The owner asked to start the [metro](roadmap.md#expansion-after-the-current-tram-network) with one dedicated worker as soon as line 15 is complete. Begin with one train type, central stations and room for platform encounters. Add stations and liveries later. Commuter rail stays out of scope.
+
+### Local phone memory checks • 15 December
+
+- Compared the 30- and 32-direction cities on the extended client. Streamed RC files, compacted the pedestrian index and released hidden map canvases. [Measurements and reproduction](memory.md#local-phone-tests-with-line-15--15-december-2026) include reload, boarding, station restarts and line 12 transfers. Physical iPhone behaviour remains open. This work has not shipped.
