@@ -31,6 +31,15 @@ TRAIN = dict(type='M300', length=88.22, width=3.2, height=3.7, floor=1.1,
              doors=M300_DOORS, doorWidth=1.3)
 EDGE = TRAIN['width']/2 + .08
 TAIL = 350
+WEST = ('lauttasaari', 'koivusaari')
+LEG_SECONDS = {
+    ('1310603', '1310601'): (120,),
+    ('1310602', '1310604'): (120,),
+    ('1310601', '1201601'): (120, 180),
+    ('1201602', '1310602'): (120, 180),
+    ('1100601', '1420601'): (120,),
+    ('1420602', '1100602'): (120, 180),
+}
 
 
 def require(condition, context):
@@ -157,7 +166,7 @@ def timetable(feed, spec, tags, section):
         controls = route[start:start+len(expected)]
         require(start > 0 and start+len(expected) < len(route)
                 and all(r[6:8] == ['0', '0'] for r in controls), f'non-through trip {tid}')
-        require(all(60 <= seconds(b[1])-seconds(a[2]) <= (180 if a[3] == '1420602' else 120)
+        require(all(seconds(b[1])-seconds(a[2]) in LEG_SECONDS.get((a[3], b[3]), (60, 120))
                     for a, b in zip(controls, controls[1:])), tid)
         selected_calls = controls[section]
         fi = trip['trip_headsign']
@@ -182,16 +191,19 @@ def direction_path(index, spec, ways, tags, calls, trips, section):
     ordered = spec['stations'][::-1] if index else spec['stations']
     centres = [ways[s['platforms'][index]].centroid for s in ordered]
     distances = [raw.project(p) for p in centres]
-    require(all(430 < d < 1200 for d in np.diff(distances)), 'adjacent stations')
+    western = [st['id'] for st in spec['stations']].index('1000101')
+    legs = np.diff(distances)[::1-2*index]
+    require(all(430 < d < 1200 for d in legs[western:]), 'adjacent stations')
     require(all(raw.distance(p) < 12 for p in centres), 'platform alignment')
 
     # Round sparse OSM bends, keeping a straight berth across each island.
     stations = ordered[section]
     first, last = distances[section][0], distances[section][-1]
     # Keep the original two-metre sampling phase across the central corridor.
-    start, end = distances[1]-TAIL-100, last+TAIL+101
-    if first < distances[1]:
-        start -= 2*np.ceil((distances[1]-first+2)/2)
+    anchor = distances[1 if index else 1+western]
+    start, end = anchor-TAIL-100, last+TAIL+101
+    if first < anchor:
+        start -= 2*np.ceil((anchor-first+2)/2)
         # Allow for rounding down to an even sample and shortening on curves.
         end += 3
     require(0 <= start < end <= raw.length, 'tunnel coverage')
@@ -199,7 +211,7 @@ def direction_path(index, spec, ways, tags, calls, trips, section):
     line = np.array([raw.interpolate(d).coords[0] for d in sample])
     weights = np.ones(len(line))
     # Follow the tighter mapped bend between Hakaniemi and Sörnäinen.
-    if len(ordered) == 6:
+    if spec['stations'][-1]['id'] == '1000106':
         weights[abs(sample-distances[0 if index else -1]) < 700] = 2
     for d, station in zip(distances[section], stations):
         delta = sample-d
@@ -232,7 +244,16 @@ def direction_path(index, spec, ways, tags, calls, trips, section):
         if i:
             start = stops[i-1]['s']+stations[i-1]['length']/2
             t = np.clip((s-start)/(stop['s']-half-start), 0, 1)
-            height += (station['level']-stations[i-1]['level'])*t*t*(3-2*t)
+            previous = stations[i-1]
+            if {previous['id'], station['id']} == {'1000118', '1000101'}:
+                # Estimated low point under Lauttasaarensalmi, level at both berths.
+                low = -40 + TRAIN['floor']
+                u = np.minimum(2*t, 1)
+                height += (low-previous['level'])*u*u*(3-2*u)
+                t = np.maximum(2*t-1, 0)
+                height += (station['level']-low)*t*t*(3-2*t)
+            else:
+                height += (station['level']-previous['level'])*t*t*(3-2*t)
     points = np.column_stack((s, xz[:, 0], height-TRAIN['floor'], xz[:, 1]))
     return dict(id=index, points=points.round(5).tolist(), stops=stops, limits=limits, trips=trips), edges
 
@@ -283,11 +304,12 @@ def islands(stations, edges, tags, xy, ways):
 def validate(data):
     require(data['version'] == 1 and data['train'] == TRAIN, 'format')
     stations = {st['id']: st for st in data['stations']}
-    require(len(stations) == len(data['stations']) in (3, 5, 6, 7, 8)
+    require(len(stations) == len(data['stations']) in (3, 5, 6, 7, 8, 9, 10)
             and [d['id'] for d in data['directions']] == [0, 1], 'coverage')
     daylight = len(stations) >= 7
-    kulosaari = len(stations) == 8
+    kulosaari = len(stations) >= 8
     extended = len(stations) >= 5
+    western = max(0, len(stations)-8)
     rails = []
     for direction in data['directions']:
         index = direction['id']
@@ -331,7 +353,9 @@ def validate(data):
         legs = np.diff(offsets)[::1-2*index]
         require([c['station'] for c in stops] == order
                 and all(450 <= distance <= 630 for distance in np.diff(central))
-                and all(450 <= distance <= 1200 for distance in legs[:6])
+                and all(450 <= distance <= 1200 for distance in legs[western:western+6])
+                and (western < 1 or 2150 < legs[western-1] < 2200)
+                and (western < 2 or 1500 < legs[0] < 1550)
                 and (not kulosaari or 1790 < legs[-1] < 1820)
                 and min(offsets[0], s[-1]-offsets[-1]) >= (TAIL if extended else TAIL-1), 'continuation')
         for stop in stops:
@@ -375,9 +399,8 @@ def validate(data):
                 == {(day, line) for day in days for line in ('M1', 'M2')}, 'service week')
         require(len(trips) == len({(t['date'], t['id']) for t in trips}), 'duplicate trip')
         previous = None
-        intervals = [(60, 120)]*(len(stops)-1)
-        if kulosaari:
-            intervals[0 if index else -1] = (120, 180) if index else (120,)
+        intervals = [LEG_SECONDS.get((a['stopId'], b['stopId']), (60, 120))
+                     for a, b in zip(stops, stops[1:])]
         for trip in trips:
             times = trip['departures']
             require(len(times) == len(stops) and times == trip['arrivals'] and times[0] > 0
@@ -409,11 +432,15 @@ def selection(extended):
     return spec
 
 
-def compile_metro(*, extended=False, east=False, daylight=False, kulosaari=False):
+def compile_metro(*, extended=False, east=False, daylight=False, kulosaari=False, west=None):
+    kulosaari = kulosaari or west is not None
     daylight = daylight or kulosaari
     east = east or daylight
     extended = extended or east
     spec = selection(extended)
+    if west is not None:
+        count = WEST.index(west)+1
+        spec['stations'][:0] = json.loads((ROOT/'sources/metro/west.json').read_text())[-count:]
     if east:
         spec['stations'].append(json.loads((ROOT/'sources/metro/east.json').read_text()))
     if daylight:
@@ -478,10 +505,13 @@ if __name__ == '__main__':
     parser.add_argument('--east', action='store_true', help='include Ruoholahti through Sörnäinen')
     parser.add_argument('--daylight', action='store_true', help='include Ruoholahti through Kalasatama')
     parser.add_argument('--kulosaari', action='store_true', help='include Ruoholahti through Kulosaari')
+    parser.add_argument('--west', choices=WEST, help='western starting station through Kulosaari')
     args = parser.parse_args()
-    output = (KULOSAARI_OUTPUT if args.kulosaari else DAYLIGHT_OUTPUT if args.daylight else EAST_OUTPUT if args.east
+    output = (ROOT/f'.local/metro-{args.west}/metro.rc' if args.west else
+              KULOSAARI_OUTPUT if args.kulosaari else DAYLIGHT_OUTPUT if args.daylight else EAST_OUTPUT if args.east
               else EXTENDED_OUTPUT if args.extended else OUTPUT)
-    payload = compile_metro(extended=args.extended, east=args.east, daylight=args.daylight, kulosaari=args.kulosaari)
+    payload = compile_metro(extended=args.extended, east=args.east, daylight=args.daylight, kulosaari=args.kulosaari,
+                            west=args.west)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(payload)
     print(output, len(payload), hashlib.sha256(payload).hexdigest())

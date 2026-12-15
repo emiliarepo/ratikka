@@ -98,6 +98,11 @@ def connect(direction, extra, ways, call, path, floor):
             c['s'] = round(c['s']+shift, 3)
         direction['limits'] = [(0., 80)]+[(round(s+shift, 5), v) for s, v in direction['limits'][1:]]
         direction['bore'] = [direction['limits'][1][0], points[-1, 0]]
+    else:
+        # Recomputing chainage from rounded coordinates can move the mouth by micrometres.
+        portal = np.argmin(abs(old[:, 0]-direction['bore'][1]))
+        direction['bore'][1] = points[portal, 0]
+        direction['limits'][-1] = (points[portal, 0], 80)
     direction['stops'].insert(0 if i else len(direction['stops']), dict(call, s=round(stop, 3)))
     direction['surface'] = sorted([direction['bore'][1-i], mouth])
     direction['points'] = points.tolist()
