@@ -1,0 +1,149 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {InstancedMesh} from 'three'
+import type {Ground} from '../web/core/spatial.js'
+import {createHetki,type HetkiFrame} from '../web/hetki/index.js'
+import {createTimeline,interpolateWaypoints,isGateOpen} from '../web/hetki/choreography.js'
+import {setPieceSites,type SetPieceSite} from '../web/hetki/setpieces.js'
+
+function snapshot({group}:ReturnType<typeof createHetki>){
+  return group.children
+    .filter((m):m is InstancedMesh=>m instanceof InstancedMesh&&m.visible)
+    .map(m=>{
+      const values=Array.from(m.instanceMatrix.array.subarray(0,m.count*16))
+      assert.ok(values.every(Number.isFinite),'all matrix entries must be finite')
+      return values
+    })
+}
+
+function makeFixture(blocked=false){
+  const ground:Pick<Ground,'surface'>={
+    surface:(x,z,y=0)=>({x,z,kind:'pavement',source:'plaza',blocked,y,tile:'fixture'})
+  }
+  return createHetki({paths:{platforms:[]},routes:{},ground})
+}
+
+function activeCtx(site:SetPieceSite,clock:number):HetkiFrame{
+  const season=site.gate.seasons?.[0]??'summer'
+  const hour=site.gate.fromHour!==undefined?site.gate.fromHour+1:12
+  const weather=site.gate.weather?.[0]??'clear'
+  const wind=site.gate.minWind!==undefined?site.gate.minWind+.15:.3
+  return {time:clock,clock,hour:hour%24,season,weather,wind}
+}
+
+test('choreography timeline loops deterministically across all beats',()=>{
+  const tl=createTimeline([
+    {phase:'approach',duration:2},
+    {phase:'buildup',duration:3},
+    {phase:'punchline',duration:1},
+    {phase:'reset',duration:2}
+  ])
+  assert.equal(tl.duration,8)
+  assert.equal(tl.sample(0).phase,'approach')
+  assert.equal(tl.sample(1.99).phase,'approach')
+  assert.equal(tl.sample(2.01).phase,'buildup')
+  assert.equal(tl.sample(5.5).phase,'punchline')
+  assert.equal(tl.sample(7.5).phase,'reset')
+  assert.deepEqual(tl.sample(10.5),tl.sample(2.5))
+  const wp=interpolateWaypoints([{x:0,z:0},{x:10,z:0}],.5)
+  assert.equal(wp.x,5)
+  assert.equal(wp.z,0)
+})
+
+test('gate evaluation handles seasons, overnight hours, weather and wind',()=>{
+  assert.equal(isGateOpen({seasons:['winter'],fromHour:16,toHour:8},{hour:20,season:'winter'}),true)
+  assert.equal(isGateOpen({seasons:['winter'],fromHour:16,toHour:8},{hour:3,season:'winter'}),true)
+  assert.equal(isGateOpen({seasons:['winter'],fromHour:16,toHour:8},{hour:12,season:'winter'}),false)
+  assert.equal(isGateOpen({seasons:['winter'],fromHour:16,toHour:8},{hour:20,season:'summer'}),false)
+  assert.equal(isGateOpen({weather:['rain'],minWind:.7},{hour:12,season:'summer',weather:'rain',wind:.2}),true)
+  assert.equal(isGateOpen({weather:['rain'],minWind:.7},{hour:12,season:'summer',weather:'clear',wind:.8}),true)
+  assert.equal(isGateOpen({weather:['rain'],minWind:.7},{hour:12,season:'summer',weather:'clear',wind:.3}),false)
+})
+
+test('all 9 multi-beat set-pieces progress across beats and match at 15 Hz vs 60 Hz',()=>{
+  assert.equal(setPieceSites.length,9)
+  const h=makeFixture()
+  try {
+    for(const site of setPieceSites){
+      const eye={x:site.x+6,y:site.y+2,z:site.z+6}
+      // Sample each beat midpoint and verify poses progress
+      let cursor=0
+      const beatSnapshots:number[][][]=[]
+      for(const beat of site.timeline.beats){
+        const t=cursor+beat.duration*.5
+        cursor+=beat.duration
+        h.update(activeCtx(site,t),eye,{})
+        assert.equal(h.group.visible,true,`${site.id} should be visible during ${beat.phase}`)
+        const snap=snapshot(h)
+        assert.ok(snap.length>0,`${site.id} should emit meshes during ${beat.phase}`)
+        beatSnapshots.push(snap)
+      }
+      // At least two beats must produce distinct geometry/poses
+      const distinct=new Set(beatSnapshots.map(s=>JSON.stringify(s)))
+      assert.ok(distinct.size>=2,`${site.id} must animate across beats`)
+
+      // 15 Hz vs 60 Hz determinism at the same simulation clock
+      const targetTime=site.timeline.duration*.42
+      const run=(hz:number)=>{
+        for(let i=0;i<=hz;i++){
+          const t=targetTime-1+i/hz
+          h.update(activeCtx(site,t),eye,{})
+        }
+        return snapshot(h)
+      }
+      const at15=run(15)
+      const at60=run(60)
+      assert.deepEqual(at15,at60,`${site.id} must match identically at 15 Hz and 60 Hz`)
+
+      // Pause holds pose (same clock, different frame time)
+      h.update({...activeCtx(site,targetTime),time:targetTime+99,clock:targetTime},eye,{})
+      assert.deepEqual(snapshot(h),at60,`${site.id} must hold pose when paused`)
+    }
+  } finally {
+    h.dispose()
+  }
+})
+
+test('set-pieces respect season/weather/hour gating, clearance, culling and disposal',()=>{
+  const h=makeFixture()
+  const lucia=setPieceSites.find(s=>s.id==='lucia-procession')!
+  const umbrella=setPieceSites.find(s=>s.id==='harbour-umbrella')!
+  const queue=setPieceSites.find(s=>s.id==='wrong-queue')!
+
+  // Lucia: winter dark only (Stockmann window is nearby all day in winter, so compare emitted instances)
+  const luciaEye={x:lucia.x+5,y:lucia.y+2,z:lucia.z+5}
+  h.update({time:4,clock:4,hour:20,season:'winter'},luciaEye,{})
+  assert.equal(h.group.visible,true)
+  const darkCount=snapshot(h).reduce((n,m)=>n+m.length,0)
+  h.update({time:4,clock:4,hour:12,season:'winter'},luciaEye,{})
+  const dayCount=snapshot(h).reduce((n,m)=>n+m.length,0)
+  assert.ok(darkCount>dayCount,'Lucia procession should add instances in winter darkness')
+  h.update({time:4,clock:4,hour:20,season:'summer'},luciaEye,{})
+  assert.equal(h.group.visible,false)
+
+  // Harbour umbrella: rain or high wind
+  const umbEye={x:umbrella.x+5,y:umbrella.y+2,z:umbrella.z+5}
+  h.update({time:6,clock:6,hour:14,season:'autumn',weather:'rain',wind:.85},umbEye,{})
+  assert.equal(h.group.visible,true)
+  h.update({time:6,clock:6,hour:14,season:'autumn',weather:'clear',wind:.2},umbEye,{})
+  assert.equal(h.group.visible,false)
+
+  // Walker clearance & distance culling
+  const qEye={x:queue.x+5,y:queue.y+2,z:queue.z+5}
+  h.update(activeCtx(queue,5),qEye,{})
+  assert.equal(h.group.visible,true)
+  h.update(activeCtx(queue,5),qEye,{walker:{x:queue.x,y:queue.y,z:queue.z}})
+  assert.equal(h.group.visible,false)
+  h.update(activeCtx(queue,5),{x:queue.x+200,y:queue.y+2,z:queue.z},{})
+  assert.equal(h.group.visible,false)
+
+  // Clean disposal
+  h.dispose()
+  assert.equal(h.group.children.length,0)
+
+  // Blocked ground surface prevents land set-piece from spawning
+  const blocked=makeFixture(true)
+  blocked.update(activeCtx(queue,5),qEye,{})
+  assert.equal(blocked.group.visible,false)
+  blocked.dispose()
+})

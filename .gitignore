@@ -643,6 +643,9 @@ __pycache__/
 /tests/ritarihuone-exit.test.mjs
 /tests/terminal-road-loop.test.mjs
 /tests/keilaniemi-bus-turn.test.mjs
+/tests/hetki-setpieces.test.mjs
+/web/hetki/choreography.js
+/web/hetki/setpieces.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py
