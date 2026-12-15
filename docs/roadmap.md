@@ -52,7 +52,7 @@ Use Koirasaaret and the line 13 street work as references. Automate coverage of 
 
 - **Long vehicles on city routes.** The owner identified line 4 and suggested 5. The [Finnish Tramway Society’s vehicle register](https://www.raitio.org/metro/helsinki/kalusto/kloy-moottorivaunut-630-652/) confirms X54 service on both. Measure every doorway, ramp, platform, bend, turn and through movement before offering the X54 alongside the older cars on these lines. Verify each direction on foot and from the cab. Review 5T independently. Keep the shorter Artic X34 a distinct model.
 
-- **Sunny streets.** Refine direct sun, sky fill, foliage depth and distant shade at midday. Preserve warm sunsets and compare the same moving views for GPU time and memory on Light and High. Keep Godot and Rust comparisons for a later session.
+- **Sunny streets.** [Daylight](daylight.md), [layered trees](flora.md) and [High street materials](ground-materials.md) are on main. Improve distant shade, tree transitions and ground contact at midday. Preserve warm sunsets and compare the same moving views for GPU time and memory on Light and High. Keep Godot and Rust comparisons for a later session.
 - **AAA-level graphics.** Aim for film-quality lighting, believable materials, detailed trees and grounded contact shadows in motion. Capture the same cab, street and window views by day, rain, sunset and night. Measure shimmer, frame times and memory against the previous release, including a lower-tier phone. Keep demanding effects optional. Compare renderers on these same shots.
 - **Artic X34.** Build Helsinki’s shorter low-floor city tram with its own chassis, cab, passenger layout, door positions, seat views and sound. Verify boarding at every assigned stop, wheel tracking and clearance through city curves. Keep the existing X54 available for light rail.
 - **More music variety.** Compose original tracks with different tempos, arrangements and moods for the menu, city, waterfront, rain and late shifts. Vary selection across consecutive journeys, avoid immediate repeats and leave quiet intervals for street sounds and announcements. Check pause, volume controls, touch unlock and streaming memory.
@@ -84,11 +84,11 @@ Use Koirasaaret and the line 13 street work as references. Automate coverage of 
 
 West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) and [Kamppi shopping centre](kamppi.md) are integrated. The [five civic landmarks](civic.md) cover Oodi, Musiikkitalo, the Opera, Kallio Library and Paavalinkirkko on the Vallila approach. The [landmark backlog by line](landmarks.md) includes Kiasma, the National Museum, Messukeskus and the Arabia factory. Check actual tram views before assigning further work.
 
-## Future menu improvements
+## Journey menus and remaining checks
 
 The current game is [RATIKKA 1.0.0](progress.md#ratikka-100). Keep the main screen artwork and the existing Ride along flow.
 
-**In progress • 15 December.** Test the revised menus with the device theme, keyboard, touch and a controller.
+**On main, 15 December.** [Pause, three live title cameras and five loading prints](menu.md) are ready for 1.2.0. Chromium and WebKit passed the desktop, portrait and landscape flows. The theme follows the device by default, with separate Light and Dark choices. Check the real phone and controller hardware and longer journeys. Keep the following cases as regressions.
 
 - **Rotating Helsinki scenes.** Give the loading screen and main menu several backgrounds each. Cycle on separate timers, faster during loading and slower on the title screen. Try a deliberately slow load and leave the title running through two rotations. Avoid immediate repeats, preserve readable progress and controls, respect reduced motion and leave a quick load quick. Pick the intervals after watching both screens.
 - **Keep the menu visible behind dialogs.** Opening Credits, Controls, Settings or What’s new should leave the title, buttons and selected journey visible in place behind the dialog where space permits. Limit interaction to the foreground. Test touch, keyboard and gamepad. Closing should restore focus without restarting the background or changing the journey.

@@ -1,6 +1,6 @@
 # Title and Pause
 
-Local implementation for the 15 December menu request, including the follow-up for more prints and views. The public edition is tracked separately in [progress](progress.md).
+The 15 December update adds more prints and live views. The public edition is tracked separately in [progress](progress.md).
 
 The owner clarified that the title should stay in 3D throughout. Each live camera runs for 28 seconds, starting with the original bridge shot, then tracking from behind and looking down across the water. All three share the same tram, stage and streamed bridge span. The existing fade masks each cut. Only loading uses the five [travel prints](prints.md). It changes prints every 5.5 seconds and never waits on the next image. Reduced motion stops automatic changes.
 

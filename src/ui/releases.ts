@@ -6,6 +6,17 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.2.0',
+    date:'2026-12-15',
+    notes:[
+      'Plan a new ride from Pause. Cancel to stay on your current tram. In Settings, choose Light, Dark or System to follow your device.',
+      'Look for 21 new encounters. Choose winter for the Stockmann Christmas window and follow the lights of Lux Helsinki after 16:00. Try Simonkatu at different times of day.',
+      'Walk the steps by Messukeskus, cross the glass walkways at Tripla and look for the Arabia factory chimney or the copper roof of Laajasalo Church.',
+      'More windows follow the shape of the building. Stone paving, daylight and trees have more depth on High. The Valmet gangway and several landmarks flicker less.',
+      'Watch three live views of Kruunuvuorensilta from the title screen and look for two new Helsinki prints while a journey loads.'
+    ]
+  },
+  {
     version:'1.1.0',
     date:'2026-12-15',
     notes:[

@@ -244,3 +244,10 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - The first [whole-city comparison](city-quality.md) ran on 1.1.0 and the intermediate city rebuilt from 66e780b. It checked 4,032 terrain joins, 21,746 buildings, 396 Tripla samples and the pavement and overlap inventories. It reports hidden edges separately from newly grounded walls.
 
 - On main, #218 [repaired competing model surfaces](model-surfaces.md) to reduce visible depth conflicts at the station portal, theatre stage wall, REDI towers and Valmet gangways. Matched 15 and 60 Hz pans include both line 12 directions. The dashboard and theatre square still show sensitive pixels.
+
+### 1.2.0 release candidate • 15 December
+
+- #219 combined the [city comparisons](city-quality.md). Both regression cases from review now fail on the old check and pass on the revised one. A previously measurable wall cannot lose ground samples silently, and a difference of exactly 1 cm respects packed precision.
+- #220 added [High paving and ground shading](ground-materials.md). #221 added [Pause trip planning, five loading prints and three live title cameras](menu.md). The theme follows the device by default and remains independent of the simulated light.
+- The release uses the verified 66e780b central city. Its 2,171 tiles include the first two Messukeskus staircase flights, the island foundations and the revised building surfaces. The complete [network report](network-gate.md) matches 1.1.0 at all 1,462,848 samples, including the same 21 turn failures on 5T, 7, 8 and 9. They remain in Beta. The later ramp, grade and stock foundation changes are in a separate build.
+- The release combines the [21 additional encounters](events.md), Ratapihantie frontage and Opastinsilta with the Arabia sites, Laajasalo Church, the updated model surfaces, whole windows, brighter clear skies and revised foliage. The title history test passed in six viewports. No line 15, new rolling stock or experimental road controller is included.
