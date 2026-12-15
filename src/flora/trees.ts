@@ -8,17 +8,34 @@ const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
 const radial=(a:number,d:number,y:number)=>V(Math.sin(a)*d,y,Math.cos(a)*d)
 const up=V(0,1,0)
 
-export function model(id:number):TreeModel {
-  const r=random(3209+id), limbs:Limb[]=[],cards:Card[]=[]
-  const width=[.66,.84,.64,.5,1.64,1.6,1.6][id]
+export const species=['birch','linden','pine','spruce','bush','grass','flower',
+  'maple','oak','rowan','willow','cherry'] as const
+// Atlas cell and card layout shared by each plant. New broadleaf species reuse
+// the birch or linden spray and differ in silhouette and seasonal tint.
+export const crown:readonly number[]=[0,1,2,3,4,5,6,1,1,0,0,1]
+interface Profile {width:number;base:number;trunk:number;droop:number;reach:number}
+const plain:Profile={width:1,base:0,trunk:1,droop:0,reach:1}
+// Width, crown start (fraction of height), trunk girth, branch droop and leaf size.
+const profiles:Record<number,Profile>={
+  7:{width:1.04,base:.22,trunk:1.15,droop:0,reach:1.12},
+  8:{width:1.3,base:.17,trunk:1.7,droop:.01,reach:1.05},
+  9:{width:.8,base:.3,trunk:.8,droop:.02,reach:.85},
+  10:{width:1.18,base:.1,trunk:1.1,droop:-.05,reach:.9},
+  11:{width:.9,base:.26,trunk:.9,droop:0,reach:.95}
+}
+
+export function model(species:number):TreeModel {
+  const id=crown[species],profile=profiles[species]??plain
+  const r=random(3209+species), limbs:Limb[]=[],cards:Card[]=[]
+  const width=[.66,.84,.64,.5,1.64,1.6,1.6][id]*profile.width
   const card=(p:Vector3,w:number,h:number,yaw:number,angle:number,tilt:number,shade:number)=>cards.push({p,w,h,yaw,angle,tilt,shade})
   if(id>=5) {
     for(let i=0;i<4;i++) card(V(0,.5,0),width,1,i*.785,0,.15,.95)
     return {limbs,cards,width}
   }
   const birch=id===0,pine=id===2,spruce=id===3,bush=id===4
-  const base=[.28,.25,.49,.09,.04][id]
-  const radius=[.009,.014,.011,.011,.018][id]
+  const base=profile.base||[.28,.25,.49,.09,.04][id]
+  const radius=[.009,.014,.011,.011,.018][id]*profile.trunk
   const broad=birch || id===1
   const spine=(t:number)=>V(Math.sin(t*8)*.009*t+(broad?.024*Math.sin(t*11)*t:0),t,
     .016*t*t+(broad?.012*Math.sin(13*t):0))
@@ -35,7 +52,7 @@ export function model(id:number):TreeModel {
     const y=base+t*(top-base)
     const shape=broad?Math.sin(.61+t*2.42)**.53:spruce?(1-t)**.87:Math.sin(.55+t*2.5)**(pine?.55:.68)
     const d=width*.315*shape*(.75+r()*.36)
-    const dy=(spruce?-.035:pine?.065:bush?.23:.15)*(1-t*.83)*(.68+r()*.65)
+    const dy=(spruce?-.035:pine?.065:bush?.23:.15+profile.droop*5)*(1-t*.83)*(.68+r()*.65)
     const root=spine(broad?y-.044*(1-t):y)
     const joint=root.clone().add(radial(a-.12,d*.48,dy*.48))
     const tip=root.clone().add(radial(a+.16,d,dy))
@@ -44,8 +61,8 @@ export function model(id:number):TreeModel {
     const scale=(.87+r()*.27)*(1-(broad?.39:.53)*t)
     for(let j=0;j<(spruce?3:broad?4:5);j++) {
       const yaw=broad?a+(j-2)*1.13+r()*.38:a+j*2.4+r()*.7
-      const w=[.236,.29,.238,.152,.56][id]*scale
-      const h=[.267,.278,.154,.194,.44][id]*scale
+      const w=[.236,.29,.238,.152,.56][id]*scale*profile.reach
+      const h=[.267,.278,.154,.194,.44][id]*scale*profile.reach
       const p=tip.clone().lerp(joint,j===0?.95:.06).add(radial(yaw,w*(broad?.14:.18),(r()-.47)*h*.51))
       if(!spruce && !j) p.copy(joint)
       p.y=Math.max(0,Math.min(1,p.y))
@@ -60,7 +77,8 @@ export function model(id:number):TreeModel {
 
 // Unit-height meshes, shared across every tile. Crown normals span the leaf
 // cards so diffuse illumination follows the canopy instead of each flat face.
-export function geometry(m:TreeModel,id:number) {
+export function geometry(m:TreeModel,species:number) {
+  const id=crown[species]
   const position:number[]=[],normal:number[]=[],uv:number[]=[],color:number[]=[],index:number[]=[]
   function vertex(p:Vector3,n:Vector3,cell:number,u:number,v:number,s:number) {
     position.push(...p)

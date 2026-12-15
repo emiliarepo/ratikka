@@ -8,9 +8,11 @@ import {
   MeshLambertMaterial, RGBADepthPacking, ShaderChunk, Vector3
 } from 'three'
 import { paint, random, type Season } from './atlas.js'
-import { model, geometry, distant } from './trees.js'
+import { seasonal, growth } from './seasons.js'
+import { crown, species, model, geometry, distant } from './trees.js'
 
-const species=['birch','linden','pine','spruce','bush','grass','flower']
+const far=species.length-1
+const woody=(id:number)=>id<4||id>=7
 
 function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uniforms,depth=false) {
   const params={map,side:DoubleSide,alphaTest:[.38,.29,.2][level]}
@@ -100,49 +102,67 @@ export function createFlora() {
   const materials=[0,1,2].map(level=>material(map,level,uniforms))
   const depth=material(map,0,uniforms,true)
   const shapes=[...models.map(geometry),distant(true),distant(false)]
-  const tiles=new Map<Group,()=>void>()
+  const tiles=new Map<Group,{dispose:()=>void,recolour:()=>void}>()
+
+  const matrix=new Matrix4(),tint=new Color(),scale=new Vector3()
+  // Samples are consumed in a fixed order so tint, size and season stay
+  // reproducible at every level of detail.
+  function colour(plant:Plant,id:number,level:number,out:Color) {
+    const r=random(Math.imul(plant[5],2654435761))
+    for(let i=0;i<3;i++) r()
+    const light=.87+r()*.28
+    const [sr,sg,sb]=seasonal(id,season,plant[5])
+    // Red also carries the atlas cell at distance, so keep it below 2.
+    const red=light*(.86+r()*.41)*sr
+    out.setRGB(level?Math.min(1.97,red)+crown[id]*2:red,light*sg,light*(.92+r()*.33)*sb)
+  }
 
   function makeTile(plants:readonly Plant[],level=0) {
     const group=new Group(), buckets=new Map<number,[Plant,number][]>()
     for(const plant of plants) {
-      const id=species.indexOf(plant[4])
+      const id=species.indexOf(plant[4] as typeof species[number])
       if(id<0 || !(plant[3]>0)) continue
-      const key=level?6+level:id
+      const key=level?far+level:id
       const bucket=buckets.get(key)
       if(bucket) bucket.push([plant,id])
       else buckets.set(key,[[plant,id]])
     }
-    const matrix=new Matrix4(),tint=new Color(),scale=new Vector3()
-    const meshes:InstancedMesh[]=[]
+    const meshes:[InstancedMesh,[Plant,number][]][]=[]
     for(const [key,items] of buckets) {
       const mesh=new InstancedMesh(shapes[key],materials[level],items.length)
-      mesh.castShadow=level===0 && key<5
+      mesh.castShadow=level===0 && (woody(key)||key===4)
       mesh.receiveShadow=level===0
       if(mesh.castShadow) mesh.customDepthMaterial=depth
-      items.forEach(([[x,y,z,h,,seed],id],i)=>{
+      items.forEach(([plant,id],i)=>{
+        const [x,y,z,h,,seed]=plant
         const r=random(Math.imul(seed,2654435761))
-        const w=h*(.84+r()*.33)*(level?models[id].width:1)
+        const g=growth(id,seed)
+        const base=h*(.84+r()*.33)*(level?models[id].width:1)
         // Consume the same samples at every level to preserve tree colour.
-        const d=w*(.86+r()*.28)
+        const w=base*g[0],d=base*(.86+r()*.28)*g[2]
         const angle=r()*Math.PI*2
         const a=level?0:angle
-        matrix.makeRotationY(a).scale(scale.set(w,h,level?w:d)).setPosition(x,y,z)
+        matrix.makeRotationY(a).scale(scale.set(w,h*g[1],level?w:d)).setPosition(x,y,z)
         mesh.setMatrixAt(i,matrix)
-        const light=.87+r()*.28
-        tint.setRGB(light*(.86+r()*.41)+(level?id*2:0),light,light*(.92+r()*.33))
-        mesh.setColorAt(i,tint)
       })
       mesh.computeBoundingSphere()
       if(mesh.boundingSphere)mesh.boundingSphere.radius+=2
       group.add(mesh)
-      meshes.push(mesh)
+      meshes.push([mesh,items])
     }
+    const recolour=()=>{
+      for(const [mesh,items] of meshes) {
+        items.forEach(([plant,id],i)=>{colour(plant,id,level,tint);mesh.setColorAt(i,tint)})
+        if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true
+      }
+    }
+    recolour()
     const disposeTile=()=>{
       if(!tiles.delete(group)) return
-      for(const mesh of meshes) mesh.dispose()
+      for(const [mesh] of meshes) mesh.dispose()
       group.clear()
     }
-    tiles.set(group,disposeTile)
+    tiles.set(group,{dispose:disposeTile,recolour})
     group.userData.dispose=disposeTile
     return group
   }
@@ -154,11 +174,12 @@ export function createFlora() {
       paint(models,next,map)
       uniforms.floraBroadleaf.value=next==='winter'?0:1
       season=next
+      for(const tile of tiles.values()) tile.recolour()
     }
   }
 
   function dispose() {
-    for(const disposeTile of tiles.values()) disposeTile()
+    for(const tile of [...tiles.values()]) tile.dispose()
     for(const resource of [...shapes,...materials,depth,map]) resource.dispose()
   }
   return {makeTile,update,dispose,canopyLight}
