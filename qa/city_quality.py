@@ -12,6 +12,7 @@ from .packed_lanes import City
 from .path_gaps import audit as path_audit
 from .perustus import PackedCity
 from .support_audit import routes, survey
+from .surface_sanity import audit as surface_audit
 
 
 def client_probe(name, *args):
@@ -59,7 +60,7 @@ def inspect(path):
     return dict(version=1, geometrySHA256=identity, tiles=cells,
                 seams=dict(checked=checked, differences=broken),
                 foundations=foundations, pavements=paths, shells=meshes,
-                landmarks=anchors, opaque=opaque)
+                landmarks=anchors, opaque=opaque, sanity=surface_audit(path,cells))
 
 
 def street_keys(report):
