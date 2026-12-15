@@ -45,6 +45,21 @@ Use repeatable checks for coverage across every playable tile. Spend manual revi
 2. Run the [street continuity checks](junctions.md#network-continuity-backlog) and [foundation checks](perustus.md) together. Catch cut-off roads, footpaths and cycleways, unsupported walls and buried entrances. Apply the same rules to generated buildings and custom replacements.
 3. Run changed tiles and neighbours on each edit and the full network before release. Report coverage, skipped cases and new failures by line and tile. Attach stable feature IDs, measured differences and a camera position. Fix recurring causes in the compiler or renderer and retain each confirmed example as a regression test.
 
+### Open data for an ordinary playable city
+
+Use [Helsinki Region Infoshare](https://hri.fi/fi/) to find regional datasets. Check each layer’s publisher, licence, survey date, coverage and vertical datum before a build uses it. Keep accepted manual edits and measured roofs. Treat gaps as unknown rather than inventing continuity.
+
+1. **Traffic that feels local.** Use Helsinki's [road traffic volumes](https://avoindata.suomi.fi/data/dataset/liikennemaarat-helsingissa/resource/d0fc6072-0090-4c45-aa11-07e2385cf6f0) and [cyclist counts](https://avoindata.suomi.fi/data/fi/dataset/helsingin-pyorailijamaarat) to calibrate relative ambient demand on the existing network. Check that a busy corridor and a quiet side street remain recognizably different. Counts are not live traffic, signal timings or turn-by-turn flows. Replay constrained junctions before raising demand.
+2. **Walkable levels and entrances.** Use [Service Map accessibility data](https://kaupunkialustana.hel.fi/ohjeet-2/tpr-rajapinnat/) and the city's [outdoor accessibility routes](https://www.hel.fi/fi/uutiset/ulkoreittien-esteettomyystiedot-entista-paremmin-saatavilla) to identify public routes, entrances and steps. Join them to surveyed heights only where the level is supported. First prove a stop-to-door journey at Messukeskus–East Tripla without false hills or paths crossing a deck. Then check Kruunusillat, keeping rail, walking and cycling, and lower surfaces separate.
+3. **Vegetation and pavement beyond the tracks.** Extend the [sampled](region.md) [HSY land-cover dataset](https://www.hsy.fi/en/environmental-information/open-data/avoin-data---sivut/helsinki-region-land-cover-dataset/) where it improves continuous canopy, low vegetation and paved context, especially beyond the municipal tree inventory. It classifies areas; it does not locate individual trees, tell us where to place props or establish lane edges.
+
+### Art direction for generated streets
+
+- Make ordinary blocks look intentional before adding hero assets. Build on the stock façade rules above: roof silhouettes, window groupings and distinct ground floors should reflect building age, use and frontage. A Pasila office slab and a Vallila apartment block should read differently even at tram speed. Keep the detailed trams and approved landmark work.
+- Make the pavement readable at a glance: continuous kerbs, planted strips and canopy, and props placed on the surfaces they belong to. Prefer coherent shapes and material contrasts to noisy detail or one-off overlays.
+- Give winter light a clear palette: cooler shade, warmer stops and lit windows, calmer colours in the distance. Preserve signal, kerb and rail legibility in every lighting preset. Don't rely on a retro filter to disguise terrain or geometry errors.
+- Judge the baseline on unretouched blocks, starting near Messukeskus. Compare moving cab and on-foot views in daylight and at winter dusk, across a tile boundary and a change of level. A result that only looks good at a showcase landmark does not pass.
+
 ### Priority defects and acceptance tests
 
 - **Avoid gridlock across the network.** Use the [traffic replay](traffic.md#traffic-rewrite-backlog) on different service days and times. Give vehicles room to leave a crossing before they enter. Keep a tram's claim during a genuine restart, release it when parked and retain physical clearance in both states. Diagnose chains of waiting cars, cycles and passengers missing their booked tram. Exercise the same cases without emergency recovery. Use timestamps and IDs only to reproduce failures. Require the same behaviour on other schedules.
