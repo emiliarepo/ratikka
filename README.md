@@ -59,7 +59,7 @@ Touch devices have a steering pad on foot, cab controls and tap targets for tran
 
 The [city compiler](docs/city.md) brings tram tracks, street surfaces, terrain and building surveys into one coordinate system. The game streams small pieces of the city as you travel. At street level, hand-built landmarks and [short neighbourhood scenes](docs/events.md) sit alongside automatically generated blocks. The [original score](docs/score.md) changes with the journey.
 
-See how we filmed [*West to Espoo*](cinema/espoo/README.md) and [*Yli veden*](cinema/README.md), explore the [network](docs/central.md), or read [how the public edition is verified](docs/web-edition.md).
+See how we filmed [*Into daylight*](cinema/metro/README.md), [*West to Espoo*](cinema/espoo/README.md) and [*Yli veden*](cinema/README.md), explore the [network](docs/central.md), or read [how the public edition is verified](docs/web-edition.md).
 
 ## Run locally
 
