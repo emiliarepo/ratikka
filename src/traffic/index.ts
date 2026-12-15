@@ -511,8 +511,8 @@ function stopLines(a:Request){
 // a rolling row. Track the next contact in each direction so the driver
 // can check a whole crossing in one lookup. The axes give the furthest
 // each can go alone without closing the other driver's only way out.
-interface Bounds {stopA:number;stopB:number}
-const unbounded:Bounds={stopA:Infinity,stopB:Infinity}
+interface Bounds {stopA:number;stopB:number;gapA:number;gapB:number}
+const unbounded:Bounds={stopA:Infinity,stopB:Infinity,gapA:0,gapB:0}
 function exits(a:Request,b:Request,work:Work):Bounds{
   const left=a.path,right=b.path
   if(!left.some(p=>overlaps(p,right[0],.45))&&!right.some(q=>overlaps(q,left[0],.45)))return unbounded
@@ -522,7 +522,7 @@ function exits(a:Request,b:Request,work:Work):Bounds{
   const open=new Uint8Array(m+1)
   const gateA=stopLines(a),gateB=stopLines(b)
   const nextA=new Uint8Array(m+1).fill(n+1)
-  let stopA=Infinity,stopB=Infinity
+  let stopA=Infinity,stopB=Infinity,gapA=Infinity,gapB=Infinity
   for(let i=n;i>=0;i--){
     let nextB=m+1
     for(let j=m;j>=0;j--){
@@ -535,10 +535,27 @@ function exits(a:Request,b:Request,work:Work):Bounds{
         if(!i&&j)stopB=j
       }
     }
+    // A row without contact is a place A can stand while B passes
+    // through the whole junction. Columns give the same option to B.
+    if(nextB>m)gapA=i
   }
+  for(let j=m;j>=0;j--)if(nextA[j]>n)gapB=j
   // No forward solution at this resolution (for example two parallel
   // bodies already inside the planning margin). Keep all physical stops.
-  return open[0]?{stopA,stopB}:unbounded
+  return {stopA:open[0]?stopA:Infinity,stopB:open[0]?stopB:Infinity,gapA,gapB}
+}
+
+function movementOrder({actor:a}:Request,{actor:b}:Request){
+  return Number(b.lease>0)-Number(a.lease>0)||b.wait-a.wait||
+    Number(b.crossing)-Number(a.crossing)||b.speed-a.speed||a.id-b.id
+}
+
+// Where both solo prefixes end inside the braking buffer, distinguish
+// an unreachable cell from an occupied one. A clear first metre with an
+// exit is usable if the second metre is also physically clear. Give just
+// one driver that step. Keep every body, tram and crossing constraint.
+function firstStep(a:Request,b:Request,stop:number){
+  return stop===2&&!a.exit&&a.limit>2&&step*a.actor.speed<=1&&!overlaps(a.path[2],b.actor.p,.45)
 }
 
 function planPair(a:Request,b:Request,work:Work){
@@ -554,7 +571,20 @@ function planPair(a:Request,b:Request,work:Work){
     bounds=exits(a,b,work)
     cache?.set(b.actor.p,bounds)
   }
-  const {stopA,stopB}=bounds
+  let {stopA,stopB}=bounds
+  if(stopA<=Math.max(2,a.exit)&&stopB<=Math.max(2,b.exit)){
+    const left=firstStep(a,b,stopA),right=firstStep(b,a,stopB)
+    if(left&&(!right||movementOrder(a,b)<0))stopA=3
+    else if(right)stopB=3
+  }
+  // If each approach blocks the other's path, keep the off-track
+  // driver back while a driver on the rails can reach a passing gap.
+  // Reconsider once that path opens or the driver cannot advance.
+  const {gapA,gapB}=bounds
+  if(gapA>0&&gapB>0&&a.actor.crossing!==b.actor.crossing){
+    if(a.actor.crossing&&gapA<a.limit&&a.limit>2&&stopA>2)stopB=1
+    if(b.actor.crossing&&gapB<b.limit&&b.limit>2&&stopB>2)stopA=1
+  }
   if(stopA<Infinity)reserve(a,stopA<=a.exit?0:stopA,b.actor,'exit')
   if(stopB<Infinity)reserve(b,stopB<=b.exit?0:stopB,a.actor,'exit')
 }
@@ -627,8 +657,7 @@ function arbitrate(requests:Request[],work:Work){
       }
     }
   }
-  requests.sort(({actor:a},{actor:b})=>Number(b.lease>0)-Number(a.lease>0)||
-    b.wait-a.wait||Number(b.crossing)-Number(a.crossing)||b.speed-a.speed||a.id-b.id)
+  requests.sort(movementOrder)
   admit(requests)
   const grants=new Map<Actor,Request>()
   for(const a of requests){

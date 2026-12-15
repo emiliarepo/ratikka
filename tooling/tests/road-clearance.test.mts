@@ -702,6 +702,11 @@ function transformed(approaches:Approach[],angle:number,dx:number,dz:number){
 }
 
 for(const [angle,offset] of [[0,0],[.73,.14],[-1.95,-.12]]){
+  const dx=offset*100,dz=offset*50
+  const line=(x:number,bearing:number)=>straight(i=>[
+    dx+x*Math.cos(angle)-(i-200)*Math.sin(angle+bearing),0,
+    dz+x*Math.sin(angle)+(i-200)*Math.cos(angle+bearing)])
+
   test('a queue drains around a bend back across its approach, rotation '+angle,()=>{
     const loop:Point[]=[[-15.82,0,-8.26],[-17.62,0,-8.98],[-19.19,0,-7.84],[-20.04,0,-6.04],
       [-20.20,0,-4.06],[-20.04,0,-2.06],[-19.8,0,-.08],[-18.69,0,1.55],[-16.87,0,1.95],
@@ -726,17 +731,30 @@ for(const [angle,offset] of [[0,0],[.73,.14],[-1.95,-.12]]){
   })
 
   test('a bus and car can both clear the next track after opposing turns, rotation '+angle,()=>{
-    const dx=offset*100,dz=offset*50
-    const line=(x:number)=>straight(i=>[
-      dx+x*Math.cos(angle)-(i-200)*Math.sin(angle+.24),0,
-      dz+x*Math.sin(angle)+(i-200)*Math.cos(angle+.24)])
     junction(transformed([
       {kind:'bus',speed:4,s:14,cleared:p=>p.z< -24,path:[[-2,0,-20],[-2,0,-5],[-2.9,0,-1.3],
         [-3.5,0,.6],[-3.1,0,2.5],[-1.8,0,4],[6.8,0,12.3],[8.7,0,12.6],[10.3,0,11.5],
         [11.1,0,9.6],[12.8,0,3.9],[13.4,0,-.1],[13,0,-100]]},
       {kind:'car',speed:4,s:17+offset,cleared:p=>p.x< -10,path:[[28.6,0,28.9],[1.1,0,2.7],
         [-.6,0,1.8],[-2.5,0,2.5],[-4,0,3.8],[-60,0,80]]}
-    ],angle,dx,dz),22,{near:line(3),far:line(16)})
+    ],angle,dx,dz),22,{near:line(3,.24),far:line(16,.24)})
+  })
+
+  test('opposing U-turns keep braking space on both sides of the rails, rotation '+angle,()=>{
+    // A few centimetres can put the next sample just before a tight
+    // corner. Check the same approach on both sides of that boundary.
+    for(const s of [32.5,33+offset,33.15,33.5])junction(transformed([
+      {kind:'car',s:4,speed:4,cleared:p=>p.z< -20,path:[[-.85,0,-13.08],[-1.28,0,-11.8],
+        [-2.8,0,-6.48],[-3.07,0,-5.71],[-3.95,0,-3.53],[-4.22,0,-2.52],[-4.22,0,-1.87],
+        [-3.97,0,-1.37],[-3.42,0,-1.04],[-.37,0,-.07],[2.45,0,.8],[3.16,0,1.02],
+        [3.83,0,1.07],[4.39,0,.83],[4.85,0,.34],[5.22,0,-.33],[5.53,0,-1.12],[5.95,0,-2.54],
+        [6.23,0,-3.62],[7.72,0,-8.9],[19.5,0,-47.71],[40,0,-120]]},
+      {kind:'car',s,speed:4,cleared:p=>p.z>20,path:[[-4.81,0,38.38],[2.27,0,8.26],
+        [4,0,3.42],[4.55,0,1.89],[4.8,0,1.07],[4.98,0,.28],[5.04,0,-.45],[4.93,0,-1.08],
+        [4.62,0,-1.58],[4.05,0,-1.9],[3.35,0,-2.11],[.55,0,-2.98],[-2.49,0,-3.94],
+        [-3.11,0,-3.99],[-3.58,0,-3.72],[-3.93,0,-3.2],[-4.25,0,-2.23],[-4.86,0,.81],
+        [-5.3,0,2.39],[-6.44,0,6.6],[-7.49,0,10.83],[-10.59,0,23.53],[-26,0,120]]}
+    ],angle,dx,dz),18,{near:line(-2.2,.267),far:line(1,.267)})
   })
 
   test('opposing turns leave a single lane in sequence, rotation '+angle,()=>{
