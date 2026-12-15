@@ -1,5 +1,6 @@
 """Headless release gate for the production journey planner and saved trams."""
 import argparse
+from datetime import datetime, timezone
 
 from playwright.sync_api import Page, sync_playwright
 
@@ -96,6 +97,7 @@ def check(page: Page, url: str, small: bool, args: argparse.Namespace) -> None:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.set_default_timeout(45000)
+    page.clock.set_fixed_time(datetime(2026, 12, 14, 15, 32, tzinfo=timezone.utc))
     page.goto(url+'/?qa', wait_until='domcontentloaded')
     ready(page)
     find = page.locator
@@ -144,7 +146,7 @@ def check(page: Page, url: str, small: bool, args: argparse.Namespace) -> None:
     select(page, 'x34')
     key = find('#route-dir').evaluate('e=>e.value')
     find('#station').select_option('2')
-    assert 'Next tram' in find('.departure').inner_text() and 'Arrival' in find('.departure').inner_text()
+    assert 'Scheduled tram' in find('.departure').inner_text() and 'Arrival' in find('.departure').inner_text()
     shown = find('.departure b').first.inner_text()
     page.get_by_role('button', name='Take a seat').click()
     playing(page, 'ride', key, 441)

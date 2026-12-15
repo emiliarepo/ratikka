@@ -1,6 +1,7 @@
 """Black-box journeys and optional performance samples on the production web UI."""
 import argparse
 import json
+from datetime import datetime, timezone
 from time import perf_counter
 from browser import ROOT, OUT, chromium, serve, hardware, meter, measure
 
@@ -14,7 +15,10 @@ def exercise(browser, url, profile, seconds=0):
     out = OUT / 'play' / profile
     out.mkdir(parents=True, exist_ok=True)
     page = browser.new_page(viewport={'width': width, 'height': height},
-                            has_touch=touch, is_mobile=touch)
+                            has_touch=touch, is_mobile=touch,
+                            timezone_id="America/Los_Angeles")
+    # Monday 17:32 in Helsinki, regardless of the browser’s local zone.
+    page.clock.set_fixed_time(datetime(2026, 12, 14, 15, 32, tzinfo=timezone.utc))
     page.set_default_timeout(22000)
     report = {'hardware': hardware(page), 'shots': {}, 'errors': []}
     meter(page)
@@ -81,7 +85,9 @@ def exercise(browser, url, profile, seconds=0):
         act('back')
         act('drive')
         shot('plan')
-        assert page.input_value('#time') == '17:32'
+        assert page.locator('[data-setting=real]').is_checked()
+        assert page.locator('#time').is_disabled() and page.input_value('#time') == '17:32'
+        assert page.input_value('#day') == '0'
         act('swap')
         check("a.pages.form.key==='12-1'")
         act('swap')
@@ -153,6 +159,7 @@ def exercise(browser, url, profile, seconds=0):
         home()
         act('ride')
         page.select_option('#station', '6')
+        page.locator('[data-setting=real]').uncheck()
         page.fill('#time','21:00')
         page.locator('#time').blur()
         check('a.pages.form.time===75600')

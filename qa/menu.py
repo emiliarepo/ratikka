@@ -1,4 +1,5 @@
 """Production menu and journey checks, one GPU context at a time."""
+from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright
 from browser import ROOT, OUT, serve
 
@@ -8,6 +9,7 @@ def check(browser, engine, url):
     folder.mkdir(exist_ok=True, parents=True)
     page = browser.new_page(viewport=dict(width=1280, height=800), has_touch=True)
     page.set_default_timeout(60000)
+    page.clock.set_fixed_time(datetime(2026, 12, 14, 15, 32, tzinfo=timezone.utc))
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: print(m.text[:180], flush=True) if m.type == 'error' else None)
@@ -46,6 +48,8 @@ def check(browser, engine, url):
             assert opener.evaluate('el=>el===document.activeElement')
     find('#journeys [data-do=ride]').tap()
     assert find('#route-dir').evaluate('el=>el.value')=='12-0'
+    assert find('[data-setting=real]').is_checked()
+    assert find('#day').input_value() == '0'
     find('#station').select_option('2')
     departure=find('.departure').inner_text()
     find('[data-do=launch]').tap()
@@ -64,6 +68,7 @@ def check(browser, engine, url):
         find('.options [data-do=ride]').tap()
         assert find('#station').input_value()=='2'
         assert find('#time').input_value()==page.evaluate('new Date(ratikka.game.clock*1000).toISOString().slice(11,16)')
+        assert not find('[data-setting=real]').is_checked()
         find('#time').fill('17:32')
         key('Tab')
         assert find('.departure').inner_text()==departure
