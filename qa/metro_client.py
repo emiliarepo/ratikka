@@ -25,7 +25,7 @@ CONTROL = """() => {
 }"""
 
 
-def exercise(browser, url, profile, folder, links=False, keep=False):
+def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
     width, height = PROFILES[profile]
     touch = profile != 'desktop'
     out = folder/profile
@@ -40,10 +40,21 @@ def exercise(browser, url, profile, folder, links=False, keep=False):
     ready(page)
     page.wait_for_function('!!ratikka.subway')
     stations = page.evaluate('ratikka.subway.data.stations.map(s=>s.fi)')
-    assert stations in (['Kamppi','Rautatientori','Helsingin yliopisto'],
-                        ['Ruoholahti','Kamppi','Rautatientori','Helsingin yliopisto','Hakaniemi']), stations
+    line = ['Ruoholahti','Kamppi','Rautatientori','Helsingin yliopisto','Hakaniemi','Sörnäinen','Kalasatama']
+    assert stations in (line[1:4], line[:5], line), stations
     links_expected = page.evaluate('ratikka.subway.points')
-    assert len(links_expected) == 2*len(stations)
+    assert len({p['entrance'] for p in links_expected}) == len(links_expected) == {3:6,5:10,7:17}[len(stations)]
+    eastern = stations == line
+    if eastern:
+        redi = [p for p in links_expected if p['station']=='1000107']
+        assert sorted(p['label'] for p in links_expected if p['station']=='1000106') == list('ABCDE')
+        assert sorted((p['entrance'],p['label'],p['x'],p['z']) for p in redi) == [
+            ('n1110673069','A',1727,-1963), ('n1721173720','A',1725,-1957)], redi
+    if hz:
+        page.evaluate("""hz=>{
+          const client=ratikka.subway,frame=client.frame.bind(client)
+          client.frame=now=>frame(now,1/hz)
+        }""",hz)
     assert page.evaluate('ratikka.settings.touch') == touch
     rects = []
 
@@ -65,10 +76,12 @@ def exercise(browser, url, profile, folder, links=False, keep=False):
         else:
             item.click()
 
-    def choose(mode, index):
+    def choose(mode, index, direction=None):
         click('metro-mode', match=f'[data-mode="{mode}"]')
         page.select_option('#metro-from',str(index))
         assert page.input_value('#metro-from') == str(index)
+        if direction is not None:
+            click('metro-dir',match=f'[data-index="{direction}"]')
         assert page.locator('.metro-train').inner_text().startswith(('M1','M2'))
         click('metro-go')
         page.wait_for_function('m=>ratikka.playing&&ratikka.metro?.journey.mode===m',arg=mode)
@@ -109,6 +122,70 @@ def exercise(browser, url, profile, folder, links=False, keep=False):
         click('home')
         ready(page)
         print('restored street save',profile,flush=True)
+
+    def doors(direction, side):
+        # Select the actual four-car model closest to the scheduled train centre.
+        result = page.evaluate("""([direction,side])=>{
+          const {scene,journey:j}=ratikka.metro,f=j.train
+          if(j.direction!==direction||f.doors<=.94||j.route.stops[f.stop].side!==side)return false
+          const p=j.route.pose(f.s)
+          const distance=m=>{
+            const cars=m.children.slice(0,4)
+            return Math.hypot(...['x','z'].map(k=>cars.reduce((s,c)=>s+c.position[k],0)/4-p[k]))
+          }
+          const train=scene.getObjectsByProperty('name','M300').sort((a,b)=>distance(a)-distance(b))[0]
+          if(distance(train)>1)return false
+          return train.children.slice(0,4).map(car=>{
+            const leaves=[]
+            car.traverse(m=>{if(m.morphTargetInfluences?.length===2)leaves.push(m.morphTargetInfluences)})
+            return leaves.length>0&&leaves.every(w=>w[+(side==='right')]>.94&&w[+(side==='left')]===0)
+          })
+        }""",[direction,side])
+        assert result == [True]*4, (direction,side,result)
+
+    def deck(direction):
+        assert page.evaluate("""d=>{
+          const j=ratikka.metro.journey,s=ratikka.subway.data.stations.at(-1)
+          return j.walking&&j.station.id===s.id&&j.direction===d&&j.station.platform===s.platforms[d]
+            &&j.usable(j.person.x,j.person.z)
+        }""",direction), direction
+
+    def east_return():
+        click('metro','#menu')
+        choose('ride',5,0)
+        snap('15-sornainen')
+        doors(0,'left')
+        # Run the intermediate frames without drawing, then render the stop normally.
+        page.evaluate("""hz=>{
+          const c=ratikka.subway,w=ratikka.metro,render=w.render
+          w.render=()=>{}
+          try{
+            for(let i=0;i<180*hz;i++){
+              c.frame(performance.now(),1/hz)
+              const f=w.journey.train
+              if(f?.stop===6&&f.doors>.96)return
+            }
+            throw Error('No open eastbound train at Kalasatama')
+          }finally{w.render=render}
+        }""",hz or 60)
+        page.wait_for_selector('#underground [data-do=transfer]')
+        snap('16-redi-arrival')
+        doors(0,'right')
+        click('transfer','#underground')
+        deck(0)
+        snap('17-east-deck')
+        assert 'Change platforms' in page.inner_text('#underground [data-do=wait]')
+        page.keyboard.press('t')
+        page.wait_for_function('ratikka.metro.journey.canBoard()')
+        deck(1)
+        snap('18-west-deck')
+        click('transfer','#underground')
+        snap('19-return')
+        doors(1,'right')
+        click('transfer','#underground')
+        deck(1)
+        home()
+        print('Kalasatama return',profile,hz,flush=True)
 
     snap('00-title',False)
     assert 'metro' in page.locator('#menu-title').inner_text().lower()
@@ -187,6 +264,8 @@ def exercise(browser, url, profile, folder, links=False, keep=False):
     snap('13-step-off')
     home()
     snap('14-home',False)
+    if eastern:
+        east_return()
     if links:
         for i,p in enumerate(links_expected):
             index=page.evaluate('id=>ratikka.subway.data.stations.findIndex(s=>s.id===id)',p['station'])
@@ -198,6 +277,11 @@ def exercise(browser, url, profile, folder, links=False, keep=False):
              const [x,y,z]=j.station.entrances.find(e=>e.id===id).landing
              Object.assign(j.person,{x,y,z})
             }""",p['entrance'])
+            if p['station']=='1000107':
+                for entry in redi:
+                    button = page.locator(f'#metro-actions [data-exit="{entry["entrance"]}"]')
+                    label = 'Exit A north' if entry['z']==-1963 else 'Exit A south'
+                    assert button.inner_text().startswith(label), entry
             click('metro-exit','#underground',f'[data-exit="{p["entrance"]}"]')
             page.wait_for_function('!ratikka.metro&&ratikka.playing&&ratikka.game.walking&&!ratikka.loading')
             page.wait_for_selector('#load',state='hidden')
@@ -214,6 +298,12 @@ def exercise(browser, url, profile, folder, links=False, keep=False):
             page.wait_for_function('ratikka.playing&&ratikka.metro?.journey.walking')
             assert page.evaluate(j+'.nearestExit().id')==p['entrance'],p
             assert page.evaluate(j+'.station.fi')==stations[index]
+            if p['station']=='1000107':
+                deck(1)
+                assert page.evaluate("""()=>{
+                  const j=ratikka.metro.journey,[x,y,z]=j.nearestExit().landings[1]
+                  return Math.hypot(j.person.x-x,j.person.y-y,j.person.z-z)<.1
+                }""")
             snap(f'link-{i}-platform')
             if i == 0:
                 check_street_save()
@@ -233,6 +323,7 @@ if __name__=='__main__':
     parser.add_argument('--web',type=Path,default=ROOT/'web')
     parser.add_argument('--out',type=Path,default=OUT/'metro-client')
     parser.add_argument('--webkit',action='store_true')
+    parser.add_argument('--hz',type=int,choices=(15,60))
     parser.add_argument('--links',action='store_true')
     parser.add_argument('profiles',nargs='*')
     args=parser.parse_args()
@@ -240,7 +331,7 @@ if __name__=='__main__':
         client=runner.webkit.launch(headless=True) if args.webkit else runner
         problems=[]
         for profile in args.profiles or PROFILES:
-            problems.extend(exercise(client,host,profile,args.out,args.links,True))
+            problems.extend(exercise(client,host,profile,args.out,args.links,True,args.hz))
         if args.webkit:
             client.close()
         assert not problems, problems

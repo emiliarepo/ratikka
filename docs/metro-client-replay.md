@@ -1,0 +1,42 @@
+# Replay metro passenger journeys
+
+Start with a prepared web tree. Its city manifest must list `metro.rc` in
+`extras`. Install the matching Finnish and Swedish stop recordings under
+`web/audio/speech`. Run each browser separately from the repository root.
+
+```sh
+npm ci
+for hz in 15 60
+do
+  nice -n 10 .venv/bin/python qa/metro_client.py --hz "$hz" --out ".local/captures/metro-$hz" desktop phone short
+done
+nice -n 10 .venv/bin/python qa/metro_client.py --links desktop
+nice -n 10 .venv/bin/python qa/metro_client.py --webkit --hz 60 phone
+nice -n 10 .venv/bin/python qa/metro_speech.py
+```
+
+The client accepts three, five and seven stations. Omit `--hz` for normal frame
+timing. With a fixed rate each metro frame advances by one requested step.
+The Sörnäinen departure runs to the first open doors at Kalasatama with
+intermediate draws skipped. The screenshots before and after the trip use
+the game renderer. Check that the train opens on the left at Sörnäinen and
+on the right at both Kalasatama platforms. Step off, press T, board the train
+back and step off again. The replay inspects the door mesh weights on all
+four cars and checks the walking position on each deck.
+
+`--links` positions the walker at each packed landing. It uses the exit
+button, checks the street coordinates, then enters on foot with E or touch.
+The seven-stop run covers 17 links including Sörnäinen A through E and both
+REDI A exits. The first transfer also checks that the saved street journey
+resumes at the same place and time after a metro ride.
+
+The speech replay checks each station against the installed index, the MP3
+request, the bilingual caption and the Web Audio signal at 15 and 60 Hz.
+It also checks muting, pause, driving and a response held across exit.
+
+## Camera regression
+
+On `2671f5d`, the 390 × 844 phone view faced a bench and station sign after
+stepping off. After T it looked through the exterior windows while the Board
+train button was active. Compare `17-east-deck.png` and `18-west-deck.png`
+at the default zoom. On `656dca2` the platform view faces the open doorway.
