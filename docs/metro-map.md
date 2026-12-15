@@ -1,4 +1,10 @@
-# Metro entrances on the surface map
+# Metro routes and street entrances
+
+Choose M1 or M2 in the regular **Drive** and **Ride along** line list. The map shows the shared route as far as the installed platforms in both directions. The in-game line diagram shows the current position. Select a row to focus on its platform or tap the map to find a stop. The destination signs on the trains retain HSL's full service names.
+
+The shoreline follows the atlas coast. The city still limits walking starts to available surfaces. [The coastal replay](../qa/coast_map.py) starts walks on Kruunuvuorensilta in the planner and the live map with a separate open-water control. Of the 597 centreline samples in the installed crossing, 297 have no terrain tile. The deck check covers the bridge independently of the tile grid.
+
+## Street pins
 
 Call `pages.map.setMetro(data, accessPoints(data.stations))` once after
 `readMetro` succeeds. The map has no metro download of its own. Without

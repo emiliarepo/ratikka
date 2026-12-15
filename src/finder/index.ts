@@ -1,6 +1,6 @@
 import type {Session,StartOptions} from '../core/session.js'
 import type {ActiveRun} from '../core/service.js'
-import type {CityMap,MapSelection} from '../kartta/index.js'
+import type {CityMap,MapSelection,MetroLine} from '../kartta/index.js'
 import type {FinderDirection,FinderStage,Selection,SearchRow,StopRow,VehicleRow,Pin} from './model.js'
 import {lineBar,connections} from '../linjat/index.js'
 import {catalogue,vehicles,search,landing,rideOptions,fold} from './model.js'
@@ -16,6 +16,7 @@ export interface FinderPages {
   map:CityMap
   live:boolean
   update:()=>void
+  planMetro:(line:MetroLine,index:number,clock:number)=>void
   app:{playing:boolean;start:(options:StartOptions)=>Promise<unknown>}
 }
 
@@ -183,7 +184,7 @@ export class Finder{
     button?.scrollIntoView({block:'nearest'})
     if(row.dir)this.bar(row.dir)
     map.mark(row)
-    const label=row.entry?'Board tram '+row.number:'Walk here'
+    const label=row.entry?'Board tram '+row.number:row.dir?.metro?'Plan a ride':'Walk here'
     detail.innerHTML='<strong>'+esc(title(row))+'</strong><p></p><button class="confirm" disabled>'+label+icon('arrow')+'</button>'
     const status=detail.querySelector('p'),go=detail.querySelector('button')
     if(!status||!go)throw Error("Missing map detail controls")
@@ -196,6 +197,13 @@ export class Finder{
       requireNode('find-dir').focus({preventScroll:true})
     }):null
     requireNode('stop-lines').replaceChildren(...(shared?[shared]:[]))
+    if(!row.entry&&row.dir?.metro){
+      const line=row.dir.metro
+      status.textContent=subtitle(row)
+      go.disabled=false
+      go.onclick=()=>this.pages.planMetro(line,row.index,g.clock)
+      return
+    }
     status.textContent='Checking the ground…'
     let point:Awaited<ReturnType<typeof landing>>=null
     if(!row.entry){

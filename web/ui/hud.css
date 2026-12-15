@@ -1,5 +1,5 @@
 /* Journey signs share one edge, type scale and set of controls across all views. */
-#hud,#touch,#bird{
+#hud,#underground,#touch,#bird{
   --night:#0c3034f5;--sign:#fbf9effa;--rim:#ffffff21;--glow:#ffd365;
   --soft:0 2px 6px #03191821,0 6px 21px #03191816;
   --roof:max(env(safe-area-inset-top),clamp(14px,2.8vh,29px));
@@ -9,32 +9,32 @@
   --tool:44px;--radius:10px;
   pointer-events:none;color:var(--ivory);font-variant-numeric:tabular-nums
 }
-#hud.contrast{--night:#051f23;--rim:#ffffff69;--sign:white;--glow:#ffdf71}
-#hud button,#touch button,#joystick{pointer-events:auto}
-#hud button:focus-visible,#touch button:focus-visible{outline:3px solid var(--glow);outline-offset:1px}
+:is(#hud,#underground).contrast{--night:#051f23;--rim:#ffffff69;--sign:white;--glow:#ffdf71}
+:is(#hud,#underground) button,#touch button,#joystick{pointer-events:auto}
+:is(#hud,#underground) button:focus-visible,#touch button:focus-visible{outline:3px solid var(--glow);outline-offset:1px}
 #journey-sign{position:absolute;top:var(--roof);left:var(--west);max-width:calc(100% - var(--west) - var(--east) - 245px)}
-#hud-station{color:var(--ink);background:var(--sign);border-radius:var(--radius);box-shadow:var(--soft);width:max-content;max-width:100%;
+:is(#hud-station,.metro-here){color:#122f32;background:var(--sign);border-radius:var(--radius);box-shadow:var(--soft);width:max-content;max-width:100%;
   overflow:hidden}
-#stop-line{position:relative;display:flex;align-items:center;gap:12px;padding:8px 17px 9px 9px}
-#hud-station .line-no{display:grid;place-items:center;flex:none;width:44px;height:44px;font:700 26px/1 var(--title);
+:is(#stop-line,.metro-here){position:relative;display:flex;align-items:center;gap:12px;padding:8px 17px 9px 9px}
+:is(#hud-station,.metro-here) .line-no{display:grid;place-items:center;flex:none;width:44px;height:44px;font:700 26px/1 var(--title);
   border-radius:7px;letter-spacing:-.04em;color:white;background:#007255}
 .next-stop{display:grid;align-content:center;min-width:0;gap:2px}
-#stop-tag,#stop-title{font-family:var(--title);line-height:1.04}
-#stop-title{font-weight:630;font-size:23px;letter-spacing:-.022em;overflow-wrap:anywhere}
-#stop-tag{font-size:12px;color:#425f5f;letter-spacing:.063em;font-weight:600;text-transform:uppercase;
+:is(#stop-tag,#metro-route),:is(#stop-title,#metro-station){font-family:var(--title);line-height:1.04}
+:is(#stop-title,#metro-station){font-weight:630;font-size:23px;letter-spacing:-.022em;overflow-wrap:anywhere}
+:is(#stop-tag,#metro-route){font-size:12px;color:#425f5f;letter-spacing:.063em;font-weight:600;text-transform:uppercase;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #to-next{position:absolute;bottom:0;left:0;right:0;height:3px;background:#1a61552a}
 #to-next i{display:block;width:100%;height:100%;background:#00966b;transform-origin:0 50%;transition:transform .12s linear}
 #hud[data-mode=walk] #to-next,#hud.stopped #to-next{display:none}
-#hud.alert #hud-station{background:#ffdf88;color:#122f32}
-#hud.alert #stop-tag{color:#7d2c10;font-weight:700}
+#hud.alert :is(#hud-station,.metro-here){background:#ffdf88;color:#122f32}
+#hud.alert :is(#stop-tag,#metro-route){color:#7d2c10;font-weight:700}
 #hud.alert #to-next i{background:#a23820}
-#hud-tools,#gauge,#context,#performance{background:var(--night);border-radius:var(--radius);box-shadow:inset 0 0 0 1px var(--rim),var(--soft)}
-#hud-tools{position:absolute;right:var(--east);top:var(--roof);display:flex;align-items:center;padding:4px;
+:is(#hud-tools,.metro-tools),#gauge,#context,.metro-prompts,#performance{background:var(--night);border-radius:var(--radius);box-shadow:inset 0 0 0 1px var(--rim),var(--soft)}
+:is(#hud-tools,.metro-tools){position:absolute;right:var(--east);top:var(--roof);display:flex;align-items:center;padding:4px;
   color:var(--ivory);gap:1px}
-#hud-tools .tool{width:var(--tool);height:var(--tool);border-radius:7px;font-size:17px}
-#hud-tools .tool:last-child svg{width:17px;height:17px}
-#clock{font:600 19px/1 var(--title);margin-left:11px;padding-right:14px;border-right:1px solid #ffffff3d;letter-spacing:.015em}
+:is(#hud-tools,.metro-tools) .tool{width:var(--tool);height:var(--tool);border-radius:7px;font-size:17px}
+:is(#hud-tools,.metro-tools) .tool:last-child svg{width:17px;height:17px}
+:is(#clock,#metro-clock){font:600 19px/1 var(--title);margin-left:11px;padding-right:14px;border-right:1px solid #ffffff3d;letter-spacing:.015em}
 #performance{position:absolute;top:calc(var(--roof) + var(--tool) + 14px);right:var(--east);
   padding:6px 10px;font:500 13px/1.2 var(--title);max-width:40vw;text-align:right}
 #cab-limit,#limit{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;
@@ -52,26 +52,26 @@
 #power{background:#52dcb1;transform-origin:left}
 #context{position:fixed;bottom:var(--floor);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - var(--west) - var(--east));
   display:flex;align-items:center;justify-content:center;gap:3px;padding:4px;text-align:center}
-#tip{padding:5px 13px;font:510 16px/1.25 var(--title);text-wrap:balance}
+:is(#tip,#metro-hint){padding:5px 13px;font:510 16px/1.25 var(--title);text-wrap:balance}
 #tip:not([hidden])+#hot:not([hidden]){border-left:1px solid var(--rim);padding-left:4px}
 #hot{display:flex;align-items:center;justify-content:center;gap:2px}
-#hot button{white-space:nowrap;min-height:38px;letter-spacing:-.005em;border-radius:7px;font:600 16px/1 var(--title);padding:6px 11px;gap:8px}
-#hot button:disabled{opacity:.82}
-#hot button:is(#hot-board,#hot-doors,#hot-wait,#hot-return){color:var(--glow)}
-#hot kbd{font:600 13px/1 var(--title);color:var(--ivory);min-width:23px;height:23px;box-shadow:none;
+:is(#hot,#metro-actions) button{white-space:nowrap;min-height:38px;letter-spacing:-.005em;border-radius:7px;font:600 16px/1 var(--title);padding:6px 11px;gap:8px}
+:is(#hot,#metro-actions) button:disabled{opacity:.82}
+:is(#hot,#metro-actions) button:is(#hot-board,#hot-doors,#hot-wait,#hot-return){color:var(--glow)}
+:is(#hot,#metro-actions) kbd{font:600 13px/1 var(--title);color:var(--ivory);min-width:23px;height:23px;box-shadow:none;
   background:#ffffff0b;border:1px solid #d5ebdf66;border-radius:5px;padding:0 6px}
-#hot .icon,#hud.touch #hot kbd{display:none}
+#hot .icon,#hud.touch :is(#hot,#metro-actions) kbd{display:none}
 #hud.touch #hot .icon{display:block}
-#hud #hot button#hot-board .icon{display:none}
+#hud :is(#hot,#metro-actions) button#hot-board .icon{display:none}
 #to-door{width:20px;height:20px;display:grid;place-items:center}
 #to-door i{width:14px;height:16px;background:var(--glow);clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%)}
 #hud[data-mode=drive] #context{position:absolute;top:calc(100% + 7px);bottom:auto;left:0;transform:none;
   max-width:min(410px,calc(100vw - var(--west) - var(--east)))}
-#hud.touch #hot button{min-height:44px}
+#hud.touch :is(#hot,#metro-actions) button{min-height:44px}
 #hud.touch.standing #context,#hud.touch[data-mode=walk] #context{left:auto;right:var(--east);transform:none;
   flex-direction:column;max-width:calc(100vw - var(--east) - var(--west) - 132px);align-items:stretch}
 #hud.touch #tip:not([hidden])+#hot:not([hidden]){border:0;padding:0}
-#hud.touch #tip{font-size:14px;padding:5px 9px}
+#hud.touch :is(#tip,#metro-hint){font-size:14px;padding:5px 9px}
 #aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;
   background:#fffeedda;border-radius:50%;box-shadow:0 0 0 1px #0e292da0}
 #aim.ready{background:var(--glow);width:8px;height:8px}
@@ -93,51 +93,51 @@
 #pedals .pressed .icon{color:white}
 #hud.touch:not([hidden]) #gauge{bottom:calc(var(--floor) + 61px)}
 @media(hover:hover){
-  #hot button:not(:disabled):hover,#hud-tools button:hover{background:#ffffff20}
+  :is(#hot,#metro-actions) button:not(:disabled):hover,:is(#hud-tools,.metro-tools) button:hover{background:#ffffff20}
 }
 @media(max-width:850px),(max-height:590px){
-  #hud,#touch,#bird{--edge:14px;--radius:9px;--roof:max(env(safe-area-inset-top),12px);--floor:max(env(safe-area-inset-bottom),14px)}
-  #hud-station .line-no{width:38px;height:38px;font-size:22px;border-radius:6px}
-  #stop-title{font-size:19px}
-  #stop-tag{font-size:11px}
-  #stop-line{gap:9px;padding:7px 11px 8px 7px}
-  #hud-tools .tool{font-size:16px}
-  #clock{font-size:17px;padding-right:11px;margin-left:8px}
+  #hud,#underground,#touch,#bird{--edge:14px;--radius:9px;--roof:max(env(safe-area-inset-top),12px);--floor:max(env(safe-area-inset-bottom),14px)}
+  :is(#hud-station,.metro-here) .line-no{width:38px;height:38px;font-size:22px;border-radius:6px}
+  :is(#stop-title,#metro-station){font-size:19px}
+  :is(#stop-tag,#metro-route){font-size:11px}
+  :is(#stop-line,.metro-here){gap:9px;padding:7px 11px 8px 7px}
+  :is(#hud-tools,.metro-tools) .tool{font-size:16px}
+  :is(#clock,#metro-clock){font-size:17px;padding-right:11px;margin-left:8px}
   #context{padding:3px}
-  #hot button{padding:6px 9px;font-size:15px}
+  :is(#hot,#metro-actions) button{padding:6px 9px;font-size:15px}
   #joystick{height:100px;width:100px}
   #performance{font-size:11px;padding:5px 7px}
 }
 @media(max-width:595px){
-  #hud,#touch,#bird{--edge:10px;--radius:8px}
-  #clock{display:none}
-  #hud-tools{gap:0;padding:2px}
+  #hud,#underground,#touch,#bird{--edge:10px;--radius:8px}
+  :is(#clock,#metro-clock){display:none}
+  :is(#hud-tools,.metro-tools){gap:0;padding:2px}
   #journey-sign{max-width:calc(100% - var(--west) - var(--east) - 143px)}
-  #hud-station .line-no{width:33px;height:36px;font-size:20px}
-  #stop-title{font-size:17px;line-height:1.03;hyphens:auto;word-break:normal;text-wrap:balance}
-  #stop-tag{font-size:10px;letter-spacing:.03em}
-  #stop-line{gap:7px;padding:6px 8px 6px 6px}
+  :is(#hud-station,.metro-here) .line-no{width:33px;height:36px;font-size:20px}
+  :is(#stop-title,#metro-station){font-size:17px;line-height:1.03;hyphens:auto;word-break:normal;text-wrap:balance}
+  :is(#stop-tag,#metro-route){font-size:10px;letter-spacing:.03em}
+  :is(#stop-line,.metro-here){gap:7px;padding:6px 8px 6px 6px}
   #cab-limit{width:29px;height:29px;border-width:2.5px;font-size:15px}
-  #hud.touch #hot button{font-size:15px;padding:5px 9px;gap:6px}
+  #hud.touch :is(#hot,#metro-actions) button{font-size:15px;padding:5px 9px;gap:6px}
   #hud.touch.standing #context,#hud.touch[data-mode=walk] #context{max-width:calc(100vw - var(--west) - var(--east) - 107px)}
   #hud.standing #hot,#hud[data-mode=walk] #context,#hud[data-mode=ride] #hot{flex-wrap:wrap}
-  #hud.standing #hot button{flex-grow:1}
+  #hud.standing :is(#hot,#metro-actions) button{flex-grow:1}
   #hud[data-mode=drive] #context{max-width:calc(100vw - var(--west) - var(--east))}
   #hud.touch #gauge{padding:5px 7px;gap:3px}
   #speed{font-size:28px}
   #unit{font-size:12px}
-  #hot button .icon{width:17px}
+  :is(#hot,#metro-actions) button .icon{width:17px}
   #pedals button{min-width:62px;height:59px}
 }
 @media(min-width:400px) and (max-width:595px){
-  #clock{display:block;font-size:15px;margin-left:8px;padding-right:10px}
+  :is(#clock,#metro-clock){display:block;font-size:15px;margin-left:8px;padding-right:10px}
   #journey-sign{max-width:calc(100% - var(--west) - var(--east) - 203px)}
 }
 @media(max-width:355px){
-  #hud-station .line-no{width:28px;height:34px;font-size:18px}
-  #stop-title{font-size:15px;word-break:break-word;hyphens:auto}
-  #stop-line{gap:5px;padding-inline:5px}
-  #stop-tag{font-size:9.5px}
+  :is(#hud-station,.metro-here) .line-no{width:28px;height:34px;font-size:18px}
+  :is(#stop-title,#metro-station){font-size:15px;word-break:break-word;hyphens:auto}
+  :is(#stop-line,.metro-here){gap:5px;padding-inline:5px}
+  :is(#stop-tag,#metro-route){font-size:9.5px}
   #cab-limit{border-width:2px;width:25px;height:25px;font-size:13px}
 }
 @media(orientation:portrait){
@@ -149,8 +149,8 @@
 }
 @media(max-height:400px){
   #pedals button{min-width:56px;height:51px;font-size:14px}
-  #hud.touch #context #hot button{font-size:14px;padding:5px 8px}
-  #hud #tip{font-size:13px}
+  #hud.touch #context :is(#hot,#metro-actions) button{font-size:14px;padding:5px 8px}
+  #hud :is(#tip,#metro-hint){font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){#to-next i{transition:none}}
 
@@ -174,7 +174,7 @@
 #inspection button:hover{color:var(--amber)}
 
 [data-theme=dark] #hud{--sign:#10272bf7;--night:#0b2327f7;--rim:#d8fff033}
-[data-theme=dark] #hud.contrast{--sign:#031517;--night:#031517;--rim:#ffffff80}
-[data-theme=dark] #hud:not(.alert) #stop-tag{color:var(--grey)}
+[data-theme=dark] :is(#hud,#underground).contrast{--sign:#031517;--night:#031517;--rim:#ffffff80}
+[data-theme=dark] #hud:not(.alert) :is(#stop-tag,#metro-route){color:var(--grey)}
 [data-theme=dark] #hud:not(.alert) #to-next{background:var(--faint)}
 [data-theme=dark] #hud:not(.alert) #to-next i{background:var(--jade)}

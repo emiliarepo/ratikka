@@ -28,6 +28,8 @@ train.dispose();
 - Call `desk(state)` on the driven train. Speed and limit are in m/s, distance in metres and clock in seconds from the start of the week. Doors, power and brake range from 0 to 1. The left display converts to km/h. The right shows the stop, remaining metres and local 24-hour time. Open doors override the departure interlock. With doors shut, `ready` selects VALMIS or SEIS.
 - The near model creates its instrument atlas and controller on the first desk call. Station changes repaint the atlas. Digits and interlock changes update texture coordinates. Far trains ignore the call.
 
+The left display centres the speed and the limit in separate fields. The full station name, distance, clock and door or running status share the right display. A change in the number of digits shifts the visible quads. Unused digit slots collapse to zero width. The cab has no second speed strip. The toolbar shows the playback rate. Cycle it with X or by tapping the rate.
+
 ## Dimensions and references
 
 [Kaupunkiliikenne’s fleet data and photograph](https://kaupunkiliikenne.fi/liikennointi/metrolla/metrokalusto/) give the 88.22 m length, 3.2 m width, 3.7 m height and 228 seats. The photograph guided the orange shell, raked windscreen, black lamp apron and two-line display. [Raitio’s M300 technical table](https://www.raitio.org/vanhasivusto/metro/kalusto/m300/m300.htm) gives 22 m driving cars, 22.11 m intermediate cars, 15.7 m bogie centres, 2 m axle spacing and 850 mm new wheels.

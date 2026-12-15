@@ -5,6 +5,7 @@ from pathlib import Path
 
 from browser import chromium, serve
 from fleet_menu import ready
+from metro_planner import launch_metro, select_metro
 
 REPLAY = """async ([key,hz])=>{
   const a=window.ratikka,s=a.stage,{display,gl}=s,dt=1/hz
@@ -119,10 +120,8 @@ def measure(browser, path):
             for key, hz in [('12-0', 60), ('12-1', 60), ('portal', 15)]:
                 if key == 'portal':
                     page.evaluate('ratikka.loading=false')
-                    page.locator('#menu [data-do=metro]').first.click()
-                    page.locator('[data-do=metro-mode][data-mode=ride]').first.click()
-                    page.select_option('#metro-from','0')
-                    page.locator('[data-do=metro-go]').click()
+                    select_metro(page, 'ride', 0)
+                    launch_metro(page)
                     page.wait_for_function("ratikka.playing&&ratikka.metro?.journey.mode==='ride'")
                 result = page.evaluate(REPLAY, [key, hz])
                 if errors:

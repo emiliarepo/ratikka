@@ -7,6 +7,7 @@ import {dutyRoutes,DutyTable} from '../web/core/duties.js'
 import {Session} from '../web/core/session.js'
 import {Ground,hydrate,cellKey,type Tile} from '../web/core/spatial.js'
 import {fitBridges,section} from '../web/bridges/index.js'
+import {checkRoutes,type MapRoute} from '../web/kartta/data.js'
 import {catalogue,vehicles,landing,rideOptions,search,type VehicleRow} from '../web/finder/model.js'
 
 test('search uses the full stop code, Swedish aliases, route variants and direction',()=>{
@@ -39,6 +40,28 @@ if(existsSync(new URL('paths.rc',folder))){
     const pose={x:94,z:-220}
     assert.ok(search(stops,'H0303','',pose)[0].dir.ride)
     assert.equal(search(stops,'3 H0303','',pose)[0].dir.line,'3')
+  })
+  test('water gaps in the tile grid allow landings on surveyed bridge footways only',async()=>{
+    const g=new Session(routes,table,ground)
+    checkRoutes(routes)
+    const route:MapRoute=routes['12-0']
+    const b=route.bridgeRanges.find(b=>'name' in b&&b.name==='Kruunuvuorensilta')
+    assert.ok(b)
+    let checked=0
+    const noTile=()=>{throw Error('No terrain file for this span')}
+    for(const [x,,z,tx,tz] of b.points){
+      const on=(d:number)=>({x:x-tz*d,z:z+tx*d})
+      const footway=on(9.4),water=on(35)
+      if(ground.keys.has(cellKey(footway.x,footway.z))||ground.keys.has(cellKey(water.x,water.z)))continue
+      const surface=ground.surface(footway.x,footway.z)
+      if(surface.blocked||surface.kind!=='walk')continue
+      const spot=await landing(footway,g,noTile)
+      assert.ok(spot,'a dry paved bridge is a valid pin even without a terrain tile')
+      assert.equal(ground.surface(spot.x,spot.z).kind,'walk')
+      assert.equal(await landing(water,g,noTile),null)
+      checked++
+    }
+    assert.ok(checked>180,checked+' bridge samples')
   })
   test('all stop landings respect compiled dry ground and coverage',async t=>{
     const g=new Session(routes,table,ground)

@@ -37,8 +37,8 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1])
   const material = new T.MeshBasicMaterial({ map, toneMapped: false });
   const ctx = canvas?.getContext('2d');
   const white = '#edfaff',
-    cyan = '#79dcff',
-    bg = '#091820';
+    cyan = '#a1d5e0',
+    bg = '#08181e';
   function rect(x: number, y: number, w: number, h: number, color: string) {
     if (!ctx) return;
     ctx.fillStyle = color;
@@ -54,27 +54,29 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1])
   }
   rect(0, 0, 1024, 512, bg);
 
-  rect(330, 15, 4, 176, '#446075');
-  label('km/h', 165, 173, 38, 190, cyan);
+  rect(283, 16, 3, 174, '#365058');
+  label('km/h', 141, 171, 37, 159, cyan);
   if (ctx) {
     ctx.beginPath();
-    ctx.arc(423, 103, 74, 0, 2 * Math.PI);
-    ctx.lineWidth = 12;
-    ctx.strokeStyle = '#ff493f';
+    ctx.arc(398, 103, 78, 0, 2 * Math.PI);
+    ctx.lineWidth = 13;
+    ctx.strokeStyle = '#ff5340';
     ctx.stroke();
     ctx.fillStyle = white;
     ctx.fill();
   }
-  label('m', 764, 145, 44, 48, cyan);
-  label(':', 918, 146, 52, 16);
+  rect(533, 75, 469, 3, '#365058');
+  rect(802, 92, 3, 97, '#365058');
+  label('m', 764, 146, 41, 46, cyan);
+  label(':', 913, 121, 55, 17);
   for (let i = 0; i < 10; i++) {
     label(String(i), 32 + i * 64, 267, 100, 60);
   }
   rect(672, 328, 352, 72, white);
   for (let i = 0; i < 10; i++) label(String(i), 688 + i * 32, 361, 48, 30, bg);
-  for (const [i, name] of ['OVET AUKI', 'SEIS', 'VALMIS'].entries()) {
-    rect(i * 330, 408, 324, 88, ['#ffb341', '#ff655c', '#60e6ae'][i]);
-    label(name, i * 330 + 162, 454, 53, 300, bg);
+  for (const [i, name] of ['OVET AUKI', 'SEIS', 'VALMIS', 'AJOSSA'].entries()) {
+    rect(i * 256, 408, 252, 88, ['#ffbd5b', '#ff7164', '#78e5b4', '#91ced6'][i]);
+    label(name, i * 256 + 126, 456, 43, 216, bg);
   }
 
   // Atlas pixels map to a pair of inclined screens. Only the UVs change in motion.
@@ -99,7 +101,15 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1])
       uv.push(0, 0);
     }
     indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
-    return (tx: number, ty: number) => {
+    let offset: number | null = 0;
+    return (tx: number, ty: number, shift: number | null = 0) => {
+      // Only a digit-count change moves a field's bounds. The texture and
+      // vertex allocation stay fixed while the driver accelerates.
+      if (offset !== shift) {
+        offset = shift;
+        for (let j = n; j < n + 4; j++) position.setX(j, shift === null ? positions[n * 3] : positions[j * 3] + shift * 0.00106);
+        position.needsUpdate = true;
+      }
       const i = n * 2;
       uv[i] = uv[i + 6] = tx / 1024;
       uv[i + 2] = uv[i + 4] = (tx + tw) / 1024;
@@ -109,26 +119,28 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1])
   }
   quad(0, 0, 512, 206)(0, 0);
   quad(512, 0, 512, 206)(512, 0);
-  function digits(x: number, y: number, count: number, w: number, h: number, dark = false) {
+  function digits(x: number, y: number, count: number, w: number, h: number, dark = false, centered = false) {
     const slots = Array.from({ length: count }, (_, i) => quad(x + i * w, y, w, h, dark ? 30 : 62, dark ? 68 : 104));
     return (value: number, pad = false) => {
       let n = Math.round(T.MathUtils.clamp(value, 0, 10 ** count - 1));
+      const shift = centered ? -((count - String(n).length) * w) / 2 : 0;
       for (let i = count - 1; i >= 0; i--) {
         const digit = n || pad || i === count - 1 ? n % 10 : 10;
-        slots[i](dark ? 673 + 32 * digit : 1 + 64 * digit, dark ? 330 : 214);
+        slots[i](dark ? 673 + 32 * digit : 1 + 64 * digit, dark ? 330 : 214, digit === 10 ? null : shift);
         n = Math.floor(n / 10);
       }
     };
   }
-  const speed = digits(42, 8, 3, 78, 138),
-    limit = digits(366, 62, 3, 38, 82, true);
-  const distance = digits(520, 83, 4, 54, 112),
-    hours = digits(825, 98, 2, 43, 87),
-    minutes = digits(925, 98, 2, 43, 87);
-  const status = quad(800, 10, 212, 58, 324, 88);
+  const speed = digits(18, 8, 3, 82, 136, false, true),
+    limit = digits(333.5, 58, 3, 43, 90, true, true);
+  const distance = digits(528, 91, 4, 51, 101),
+    hours = digits(831, 83, 2, 36, 67),
+    minutes = digits(923, 83, 2, 36, 67);
+  const status = quad(826, 151, 174, 45, 252, 88);
   const geometry = new T.BufferGeometry();
   geometry.setIndex(indices);
-  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  const position = new T.Float32BufferAttribute(positions, 3);
+  geometry.setAttribute('position', position);
   const coords = new T.Float32BufferAttribute(uv, 2);
   geometry.setAttribute('uv', coords);
   const panel = new T.Mesh(geometry, material);
@@ -144,15 +156,15 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1])
     lever.rotation.x = 0.49 * (s.brake - s.power);
     if (stop !== s.stop) {
       stop = s.stop;
-      rect(512, 0, 285, 80, bg);
-      label(stop, 654, 42, 52, 272, cyan);
+      rect(512, 0, 512, 74, bg);
+      label(stop, 768, 40, 50, 466, cyan);
       map.needsUpdate = true;
     }
     const v = Math.round(Math.abs(s.speed) * 3.6),
       cap = Math.round(s.limit * 3.6),
       metres = Math.round(s.distance);
     const minute = Math.floor(s.clock / 60) % 1440,
-      mode = s.doors > 0 ? 0 : s.ready ? 2 : 1;
+      mode = s.doors > 0 ? 0 : !s.ready ? 1 : v > 0 ? 3 : 2;
     if (v === lastSpeed && cap === lastLimit && metres === lastDistance && minute === lastMinute && mode === lastMode)
       return;
     lastSpeed = v;
@@ -165,7 +177,7 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1])
     distance(metres);
     hours(Math.floor(minute / 60), true);
     minutes(minute % 60, true);
-    status(mode * 330, 408);
+    status(mode * 256, 408);
     coords.set(uv);
     coords.needsUpdate = true;
   }

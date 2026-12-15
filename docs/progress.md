@@ -359,7 +359,14 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - The [service replay](metro-service.md) passed 308 passenger trips and 340 driving cases. The three original downtown departure times stayed fixed on all 3,838 trips. At Kalasatama, T waits on the current side and R transfers to the other platform.
 - The [map replay](metro-map.md) and street transfers passed all 18 entrances. The 268 view pairs, 730 western portal pairs and 830 underpass pairs matched at 15 and 60 Hz. The new AI-generated Kulosaari / Brändö call leaves all 200 earlier recordings intact.
 
-### Replacement voices and trailer mixes, local
+### Replacement voices and trailer mixes, on main
 
 - Changed 17 encounter lines and all 184 existing announcements to Piper. The western extension adds two bilingual calls. The decoder and packaging checks accepted 383 platform codes and 203 recordings. The older speech pack remains separate. See [voice sources](voices.md) and the [announcement checks](announcements.md).
 - Removed the former introductory notice and the three corresponding sentences in past player changelogs. Rebuilt [West to Espoo](../cinema/espoo/README.md) and [Into daylight](../cinema/metro/README.md) with the replacement calls. Both local resolutions of each cut passed the full decode, frame and audio checks. Native-speaker review remains open. No film files are in the repository.
+
+### Metro on the normal map, 15 December
+
+- Integrated Koivusaari and Lauttasaari on main. The ten-station fixture passed 396 passenger trips and 428 driving cases. [West extension](metro-west.md) describes the fitted track and the estimated depths.
+- The [shared face rule](panel-ownership.md) now covers station rooms, landmark kits and tram boxes. The street mesh replay covered all 3,632 tiles. The station name occupies the painted band directly. Thin edges can still shimmer in motion.
+- The candidate puts M1 and M2 in the regular line selector. [Map checks](metro-map.md) cover the first and last platforms, walking starts on the bridge, and sea pins. The cab shows speed and limit on the instruments. The line diagram shows the route, your position and the stop times. The desktop, phone, short and landscape layouts have separate replays.
+- The public site still serves 1.6.0 with seven stations. The replacement audio and the new UI require the next site build. The two remixed trailers remain local.

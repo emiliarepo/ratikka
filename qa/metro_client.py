@@ -5,6 +5,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from browser import ROOT, OUT, chromium, serve
 from fleet_menu import ready
+from metro_planner import launch_metro, select_metro
 
 PROFILES = {'desktop':(1280,800),'phone':(390,844),'short':(320,568),'landscape':(844,390)}
 CONTROL = """() => {
@@ -41,9 +42,10 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
     page.wait_for_function('!!ratikka.subway')
     stations = page.evaluate('ratikka.subway.data.stations.map(s=>s.fi)')
     line = ['Ruoholahti','Kamppi','Rautatientori','Helsingin yliopisto','Hakaniemi','Sörnäinen','Kalasatama','Kulosaari']
-    assert stations in (line[1:4], line[:5], line[:6], line[:7], line), stations
+    assert stations in (line[1:4], line[:5], line[:6], line[:7], line,
+                        ['Lauttasaari']+line, ['Koivusaari','Lauttasaari']+line), stations
     links_expected = page.evaluate('ratikka.subway.points')
-    assert len({p['entrance'] for p in links_expected}) == len(links_expected) == {3:6,5:10,6:15,7:17,8:18}[len(stations)]
+    assert len({p['entrance'] for p in links_expected}) == len(links_expected) == {3:6,5:10,6:15,7:17,8:18,9:20,10:21}[len(stations)]
     eastern = 'Kalasatama' in stations
     island = 'Kulosaari' in stations
     if eastern:
@@ -77,15 +79,11 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
         else:
             item.click()
 
-    def choose(mode, index, direction=None):
-        click('metro-mode', match=f'[data-mode="{mode}"]')
-        page.select_option('#metro-from',str(index))
-        assert page.input_value('#metro-from') == str(index)
-        if direction is not None:
-            click('metro-dir',match=f'[data-index="{direction}"]')
-        assert page.locator('.metro-train').inner_text().startswith(('M1','M2'))
-        click('metro-go')
-        page.wait_for_function('m=>ratikka.playing&&ratikka.metro?.journey.mode===m',arg=mode)
+    def choose(mode, index, direction=None, line='M1', first=False):
+        select_metro(page, mode, index, direction, line, touch=touch)
+        if first:
+            snap('01-plan',False)
+        launch_metro(page, mode, line, touch)
         assert page.evaluate('ratikka.metro.journey.station.fi') == stations[index]
 
     def home():
@@ -152,8 +150,7 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
         }""",direction), direction
 
     def east_return():
-        click('metro','#menu')
-        choose('ride',5,0)
+        choose('ride',stations.index('Sörnäinen'),0,'M2')
         snap('15-sornainen')
         doors(0,'left')
         # Run the intermediate frames without drawing, then render the stop normally.
@@ -164,7 +161,7 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
             for(let i=0;i<180*hz;i++){
               c.frame(performance.now(),1/hz)
               const f=w.journey.train
-              if(f?.stop===6&&f.doors>.96)return
+              if(f?.stop===w.journey.route.stops.findIndex(s=>s.station==='1000107')&&f.doors>.96)return
             }
             throw Error('No open eastbound train at Kalasatama')
           }finally{w.render=render}
@@ -184,7 +181,7 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
         click('back')
         click('back')
         if island:
-            assert 'Wait for train' in page.inner_text('#underground [data-do=wait]')
+            assert page.locator('#metro-actions button').count() <= 2
             if touch:
                 click('reverse','#underground')
             else:
@@ -207,12 +204,10 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
         print('Kalasatama return',profile,hz,flush=True)
 
     snap('00-title',False)
-    assert 'metro' in page.locator('#menu-title').inner_text().lower()
+    assert page.locator('#menu [data-do=metro]').count() == 0
     changes = page.locator('#changes').bounding_box()
     assert changes['y'] + changes['height'] <= page.locator('#journeys').bounding_box()['y'] + 1, profile
-    click('metro','#menu')
-    snap('01-plan',False)
-    choose('ride',0)
+    choose('ride',0,first=True)
     snap('02-ride')
     click('camera','#underground')
     snap('03-exterior')
@@ -257,10 +252,18 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
     else:
         page.keyboard.up('w')
     assert page.evaluate('ratikka.metro.journey.train.s')>before+5
+    assert page.locator('#underground .metro-prompts').is_hidden(), 'Redundant cab readout'
+    assert page.locator('.metro-tools [data-do=rate]').inner_text()=='4×'
+    assert page.locator('#metro-station').evaluate("n=>getComputedStyle(n).color")== 'rgb(18, 47, 50)'
     snap('07-moving')
     click('map','#underground')
-    assert page.locator('.metro-schedule p').count()==len(stations)
+    assert page.locator('.metro-schedule button').count()==len(stations)
+    assert page.locator('#atlas canvas').last.is_visible()
+    assert page.locator('.metro-schedule button[aria-current]').inner_text().startswith(stations[1])
+    page.wait_for_timeout(400)
     snap('08-stops',False)
+    click('metro-stop','#screen','[data-index="1"]')
+    assert page.locator('.metro-schedule button[aria-pressed=true]').count()==1
     click('back')
     click('pause','#underground')
     now=page.evaluate('ratikka.metro.journey.clock')
@@ -268,7 +271,11 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
     snap('09-settings',False)
     page.keyboard.press('Escape')
     assert page.evaluate('ratikka.metro.journey.clock')==now
-    click('metro')
+    click('ride')
+    assert page.locator('#route-dir').evaluate('b=>b.value').startswith('M1')
+    click('back')
+    click('home')
+    ready(page)
     choose('walk',len(stations)-1)
     snap('10-walk')
     click('wait','#underground')
@@ -288,7 +295,6 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
     if links:
         for i,p in enumerate(links_expected):
             index=page.evaluate('id=>ratikka.subway.data.stations.findIndex(s=>s.id===id)',p['station'])
-            click('metro','#menu')
             choose('walk',index)
             j='ratikka.metro.journey'
             page.evaluate("""id=>{
@@ -296,12 +302,13 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
              const [x,y,z]=j.station.entrances.find(e=>e.id===id).landing
              Object.assign(j.person,{x,y,z})
             }""",p['entrance'])
+            click('exits','#underground')
             if p['station']=='1000107':
                 for entry in redi:
-                    button = page.locator(f'#metro-actions [data-exit="{entry["entrance"]}"]')
+                    button = page.locator(f'.metro-exits [data-exit="{entry["entrance"]}"]')
                     label = 'Exit A north' if entry['z']==-1963 else 'Exit A south'
                     assert button.inner_text().startswith(label), entry
-            click('metro-exit','#underground',f'[data-exit="{p["entrance"]}"]')
+            click('metro-exit','#screen',f'[data-exit="{p["entrance"]}"]')
             page.wait_for_function('!ratikka.metro&&ratikka.playing&&ratikka.game.walking&&!ratikka.loading')
             page.wait_for_selector('#load',state='hidden')
             page.wait_for_selector('#enter-metro:visible')
@@ -326,10 +333,13 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
                 }""",side)
             snap(f'link-{i}-platform')
             if p['station']=='1000106':
-                exits = page.locator('#metro-actions [data-exit]')
-                assert exits.count() == 5
+                assert page.locator('#metro-actions button').count() <= 2
                 assert page.locator('#metro-actions [data-do=wait]').is_visible()
+                click('exits','#underground')
+                exits = page.locator('.metro-exits [data-exit]')
+                assert exits.count() == 5
                 assert all(exits.nth(n).bounding_box()['height'] >= 40 for n in range(5))
+                click('back')
             if i == 0:
                 check_street_save()
             else:

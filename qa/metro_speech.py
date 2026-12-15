@@ -4,8 +4,11 @@ from pathlib import Path
 
 from browser import ROOT, chromium, serve
 from fleet_menu import ready
+from metro_planner import launch_metro, select_metro
 
 STOPS = [
+    ('H0010', 'Koivusaari / Björkholmen'),
+    ('H0012', 'Lauttasaari / Drumsö'),
     ('H0014', 'Ruoholahti / Gräsviken'),
     ('H0016', 'Kamppi / Kampen'),
     ('H0342', 'Rautatientori / Järnvägstorget'),
@@ -81,7 +84,7 @@ def exercise(browser, url, hz):
     ready(page)
     page.wait_for_function('!!ratikka.subway')
     names = page.evaluate("ratikka.subway.data.stations.map(s=>s.fi+' / '+s.sv)")
-    stops = STOPS[1:4] if len(names) == 3 else STOPS[:len(names)]
+    stops = [item for item in STOPS if item[1] in names]
     assert names == [line for _, line in stops], names
     inventory = page.request.get(url+'/audio/speech/index.json').json()['stops']
     for clip, line in stops:
@@ -94,14 +97,9 @@ def exercise(browser, url, hz):
         button.tap() if phone else button.click()
 
     def begin(index, mode='ride'):
-        click('metro', '#menu')
-        page.locator(f'[data-do=metro-mode][data-mode={mode}]').click()
-        origin = index-1 if index else 1
-        page.select_option('#metro-from', str(origin))
-        page.locator(f'[data-do=metro-dir][data-index="{int(index == 0)}"]').click()
-        with page.expect_response('**/audio/speech/index.json') as response:
-            click('metro-go')
-        assert response.value.finished() is None and response.value.ok
+        origin = index - 1 if index else 1
+        select_metro(page, mode, origin, int(index == 0), touch=phone)
+        launch_metro(page, mode, touch=phone)
         assert page.evaluate('ratikka.metro.journey.mode') == mode
         assert page.inner_text('#metro-station') == stops[origin][1].split(' / ')[0]
         assert tag.is_hidden()

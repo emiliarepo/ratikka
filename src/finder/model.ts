@@ -2,13 +2,14 @@ import type {Routes} from '../core/route.js'
 import type {Session,SessionTraffic,StartOptions} from '../core/session.js'
 import type {Tile} from '../core/spatial.js'
 import type {Direction} from '../linjat/model.js'
+import type {MetroLine} from '../kartta/index.js'
 import {assertDirectory,checkStop,type Location,type MapStop} from '../kartta/data.js'
 import {numberFor,stopPoint} from '../core/session.js'
 import {cellKey,Ground,hydrate} from '../core/spatial.js'
 import {file} from '../core/files.js'
 
 export interface FinderStage {network:unknown; routes:Routes; meta:{cells:readonly string[]}}
-export interface FinderDirection extends Direction {alias:string;stops:StopRow[]}
+export interface FinderDirection extends Direction {alias:string;stops:StopRow[];metro?:MetroLine}
 export interface StopRow extends MapStop {
   dir:FinderDirection; index:number; alias:string; covered:boolean
   entry?:never; number?:never; key?:never; bearing?:never
@@ -23,6 +24,13 @@ export type SearchRow=StopRow|VehicleRow
 export type Selection=SearchRow|(Pin & {name:string})
 
 export const fold=(s:unknown)=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim()
+
+export function metroDirection(metro:MetroLine){
+  const {key,line,destination,stops}=metro
+  const dir:FinderDirection={key,line,destination,ride:true,metro,alias:fold('Metro M300 '+destination),stops:[]}
+  dir.stops=stops.map((s,index)=>({...s,dir,index,alias:fold(s.name+' '+s.name_sv)}))
+  return dir
+}
 
 // One row per boarding direction. Only compiled routes provide running positions.
 export function catalogue({network,routes,meta}:FinderStage){
@@ -88,11 +96,14 @@ export async function landing(row:StopRow|Pin,g:Pick<Session,"routes"|"ground">,
   const p=row.dir&&g.routes[row.dir.key]?stopPoint(g.routes[row.dir.key],row.index):row
   const key=cellKey(p.x,p.z),ground=g.ground
   if(!(ground instanceof Ground))throw Error("Missing city ground")
-  if(!ground.keys.has(key))return null
-  const tile=ground.tiles.get(key)??await read(key)
-  const probe=new Ground(ground.meta,{bridges:[],platforms:[]},ground.levels.section)
-  probe.levels=ground.levels
-  probe.tiles.set(key,tile)
+  // The deck index also spans water cells where there is no terrain file.
+  let probe=ground
+  if(ground.keys.has(key)){
+    const tile=ground.tiles.get(key)??await read(key)
+    probe=new Ground(ground.meta,{bridges:[],platforms:[]},ground.levels.section)
+    probe.levels=ground.levels
+    probe.tiles.set(key,tile)
+  }
   const origin=probe.surface(p.x,p.z)
   if(origin.kind==='water')return null
   // Prefer a nearby footway over the road or track centre in HSL stop coordinates.

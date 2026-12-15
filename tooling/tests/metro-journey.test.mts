@@ -330,3 +330,17 @@ test('a late driver holds following services at stations without delaying the tr
     assert.ok(arrived)
   }
 })
+
+test('the chosen M1 or M2 serves every departure platform even across the week boundary',packed,()=>{
+  const service=source()
+  for(const mode of ['drive','ride'] as const)for(const direction of [0,1] as const){
+    const j=new MetroJourney(service,[])
+    for(const line of ['M1','M2'] as const)for(const time of [43200,week-1])
+      for(let index=0;index<service.stations.length-1;index++){
+        j.start({mode,direction,index,time,line})
+        assert.equal(j.train?.run.trip.line,line)
+        assert.equal(j.train?.stop,index)
+        assert.ok(j.clock+8>=time&&j.clock<time+86400)
+      }
+  }
+})
