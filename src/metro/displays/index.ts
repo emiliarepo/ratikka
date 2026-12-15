@@ -1,13 +1,13 @@
 import {CanvasTexture,Group,SRGBColorSpace} from 'three'
-import {dwell,type Handovers,type MetroRoute,type MetroService} from '../service.js'
+import {dwell,type Adjustments,type MetroRoute,type MetroService} from '../service.js'
 import {Batch,stationFrame} from '../stations/frame.js'
 
-export function departures(route:MetroRoute,index:number,clock:number,lag:number,handoffs?:Handovers){
-  const first=route.next(index,clock-lag,handoffs)
-  const second=route.next(index,first.depart+.001,handoffs)
+export function departures(route:MetroRoute,index:number,clock:number,changes?:Adjustments){
+  const first=route.next(index,clock,changes)
+  const second=route.next(index,first.depart+.001,changes)
   return [first,second].map(({trip,depart})=>({
-    line:trip.line,fi:trip.fi,sv:trip.sv,depart:depart+lag,
-    minutes:depart-(clock-lag)<=dwell?0:Math.ceil((depart-(clock-lag))/60)
+    line:trip.line,fi:trip.fi,sv:trip.sv,depart,
+    minutes:depart-clock<=dwell?0:Math.ceil((depart-clock)/60)
   }))
 }
 
@@ -69,15 +69,15 @@ function board(route:MetroRoute,index:number,quality:'light'|'high'){
   const [a,b,d]=world([x,2.85,z])
   let lastTime=NaN,lastText=''
   group.visible=false
-  return {group,update(eye:{x:number;y:number;z:number},clock:number,lag:readonly number[],handoffs?:Handovers){
+  return {group,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
     group.visible=Math.abs(eye.y-b)<14&&Math.hypot(eye.x-a,eye.z-d)<100
     if(!group.visible)return
-    const delay=lag[route.id]??0
-    // Published departures are whole seconds, inclusive at the departure instant.
-    const time=Math.ceil(clock-delay)
+    // Unmodified services only change on whole seconds. A handoff can
+    // change the next departure by a fraction of a second.
+    const time=changes?.size?NaN:Math.ceil(clock)
     if(time===lastTime)return
     lastTime=time
-    const rows=departures(route,index,clock,delay,handoffs)
+    const rows=departures(route,index,clock,changes)
     const key=rows.map(r=>[r.line,r.fi,r.sv,r.minutes].join('/')).join('|')
     if(key===lastText)return
     lastText=key
@@ -94,8 +94,8 @@ export function createDisplays(service:MetroService,quality:'light'|'high'){
   const group=new Group()
   const boards=service.routes.flatMap(route=>route.stations.map((_,i)=>board(route,i,quality)))
   group.add(...boards.map(b=>b.group))
-  return {group,update(eye:{x:number;y:number;z:number},clock:number,lag:readonly number[],handoffs?:Handovers){
-    for(const b of boards)b.update(eye,clock,lag,handoffs)
+  return {group,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
+    for(const b of boards)b.update(eye,clock,changes)
   },dispose(){
     for(const b of boards)b.dispose()
     group.removeFromParent()

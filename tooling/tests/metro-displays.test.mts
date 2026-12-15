@@ -18,14 +18,18 @@ test('each platform keeps the delayed departure through its exact instant, inclu
       const lag=18.25
       for(const [j,run] of route.runs.entries()){
         const next=route.runs[j+1]??route.runs[0]
+        const changes=new Map([
+          [run,{offset:0,shifts:run.calls.map(()=>lag).concat(lag)}],
+          [next,{offset:j===route.runs.length-1?week:0,shifts:next.calls.map(()=>lag).concat(lag)}],
+        ])
         const time=run.calls[i].depart+lag
         const after=next.calls[i].depart+lag+(j===route.runs.length-1?week:0)
-        const rows=departures(route,i,time,lag)
+        const rows=departures(route,i,time,changes)
         assert.deepEqual(rows[0],{line:run.trip.line,fi:run.trip.fi,sv:run.trip.sv,minutes:0,depart:time})
         assert.equal(rows[1].depart,after)
-        assert.equal(departures(route,i,time+.01,lag)[0].depart,after)
-        assert.equal(departures(route,i,time-60,lag)[0].minutes,1)
-        assert.equal(departures(route,i,time-60.01,lag)[0].minutes,2)
+        assert.equal(departures(route,i,time+.01,changes)[0].depart,after)
+        assert.equal(departures(route,i,time-60,changes)[0].minutes,1)
+        assert.equal(departures(route,i,time-60.01,changes)[0].minutes,2)
       }
     }
   }
@@ -47,7 +51,7 @@ test('one suspended board per track, shared faces, cached repaints and complete 
     const board=boards.find(b=>b.name===station.fi+'/'+route.id)!
     const [cx,cy,cz]=frame.centre,eye={x:cx,y:cy+1.6,z:cz}
     const time=route.runs[0].calls[i].depart
-    displays.update(eye,time,[0,0])
+    displays.update(eye,time)
     assert.equal(boards.filter(b=>b.visible).length,2)
     assert.equal(board.children.length,2)
     for(const mesh of board.children){
@@ -65,11 +69,11 @@ test('one suspended board per track, shared faces, cached repaints and complete 
       if(map){
         map.addEventListener('dispose',()=>disposed++)
         const before=map.version
-        displays.update(eye,time-.1,[0,0])
+        displays.update(eye,time-.1)
         assert.equal(map.version,before)
-        displays.update(eye,time+.1,[0,0])
+        displays.update(eye,time+.1)
         assert.equal(map.version,before+1)
-        displays.update({...eye,y:cy+30},time,[0,0])
+        displays.update({...eye,y:cy+30},time)
         assert.ok(boards.every(b=>!b.visible))
         assert.equal(map.version,before+1)
       }

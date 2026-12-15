@@ -34,6 +34,7 @@ function tail(length:number,limit:number){
 }
 
 export interface MetroRun {
+  order:number
   id:string
   trip:MetroTrip
   calls:{arrive:number;depart:number}[]
@@ -51,17 +52,21 @@ export interface MetroFrame {
   next:number
 }
 
-// Alighting transfers the cab to the timetable at this platform. An early
-// train stays here. Only this train gets any extra time needed to board.
-export type MetroHandover={index:number;offset:number;extra:number}
-export type Handovers=ReadonlyMap<MetroRun,MetroHandover>
-export function extraDwell(run:MetroRun,offset:number,index:number,handoffs?:Handovers){
-  const h=handoffs?.get(run)
-  return h&&h.offset===offset&&index>=h.index?h.extra:0
+// The first slot is the route entrance. Remaining slots are departures.
+// A hold extends a platform visit, leaving all completed movements alone.
+export interface Adjustment {
+  offset:number
+  shifts:number[]
+  arrived?:number
+}
+export type Adjustments=ReadonlyMap<MetroRun,Adjustment>
+export function shift(run:MetroRun,offset:number,index:number,changes?:Adjustments){
+  const row=changes?.get(run)
+  return row?.offset===offset?row.shifts[index+1]:0
 }
 
-export function doorsAt(seconds:number){
-  return Math.max(0,Math.min(1,(seconds-.45)/doorSeconds,(dwell-seconds-.35)/doorSeconds))
+export function doorsAt(seconds:number,elapsed=dwell-seconds){
+  return Math.max(0,Math.min(1,(seconds-.45)/doorSeconds,(elapsed-.35)/doorSeconds))
 }
 
 function line(data:MetroData,d:MetroDirection){
@@ -81,7 +86,11 @@ function line(data:MetroData,d:MetroDirection){
     }
     return value/3.6
   }
-  const approach=tail(stops[0].s-M300_LENGTH/2,limit(0))
+  const entryLength=stops[0].s-M300_LENGTH/2
+  const approach=tail(entryLength,limit(0))
+  const restartSeconds=Math.ceil(approach.seconds+Math.min(limit(0),14)/(2*acceleration))
+  const restart=flight(entryLength,restartSeconds,Math.min(limit(0),14))
+  const restartExtra=restartSeconds-approach.seconds
   const exit=tail(length-stops[last].s-M300_LENGTH/2,limit(length))
   const spans=stops.slice(1).map((stop,i)=>{
     const start=stops[i].s,metres=stop.s-start
@@ -93,7 +102,7 @@ function line(data:MetroData,d:MetroDirection){
   const legs=new Map<string,ReturnType<typeof flight>>()
   const epoch=Date.parse(data.week)
   const preceding=stops.map(()=>-Infinity)
-  const runs:MetroRun[]=d.trips.map(trip=>{
+  const runs:MetroRun[]=d.trips.map((trip,order)=>{
     const day=(Date.parse(trip.date)-epoch)/1000
     // The feed rounds times to minutes. Work out from the middle station
     // so a short outer interval does not move the central connections.
@@ -108,7 +117,7 @@ function line(data:MetroData,d:MetroDirection){
       preceding[i]=depart
       return {arrive:depart-dwell,depart}
     })
-    return {trip,id:trip.date+'/'+trip.id,calls,start:calls[0].arrive-approach.seconds,
+    return {order,trip,id:trip.date+'/'+trip.id,calls,start:calls[0].arrive-approach.seconds,
       end:calls[last].depart+exit.seconds,
       legs:calls.slice(1).map((call,i)=>{
         const seconds=call.arrive-calls[i].depart,key=i+'/'+seconds
@@ -121,44 +130,62 @@ function line(data:MetroData,d:MetroDirection){
       })}
   })
 
-  function next(index:number,clock:number,handoffs?:Handovers){
-    const cycle=Math.floor(clock/week)*week,time=clock-cycle
+  for(let i=0;i<stops.length;i++){
+    if(runs[0].calls[i].depart+week-preceding[i]<90)throw Error('Insufficient separation at the metro week boundary')
+  }
+
+  function next(index:number,clock:number,changes?:Adjustments){
+    // A Sunday service may still be calling after Monday midnight.
+    const final=runs[runs.length-1]
+    let cycle=Math.ceil((clock-final.calls[index].depart)/week)*week
+    if(final.calls[index].depart+cycle-week+shift(final,cycle-week,index,changes)>=clock)cycle-=week
+    const time=clock-cycle
     let low=0,high=runs.length
     while(low<high){
       const i=(low+high)>>1
       const run=runs[i]
-      if(run.calls[index].depart+extraDwell(run,cycle,index,handoffs)<time)low=i+1
+      if(run.calls[index].depart+shift(run,cycle,index,changes)<time)low=i+1
       else high=i
     }
     const offset=cycle+(low===runs.length?week:0),run=runs[low]??runs[0]
-    return {run,id:run.id,trip:run.trip,depart:run.calls[index].depart+offset+extraDwell(run,offset,index,handoffs),offset}
+    return {run,id:run.id,trip:run.trip,depart:run.calls[index].depart+offset+shift(run,offset,index,changes),offset}
   }
 
-  function sample(run:MetroRun,clock:number,offset:number,handoffs?:Handovers):MetroFrame{
-    const h=handoffs?.get(run)
-    const t=h?.offset===offset?Math.max(clock-offset-h.extra,run.calls[h.index].depart-dwell/2):clock-offset
-    let i=0
-    while(i<=last&&t>run.calls[i].depart)i++
+  function sample(run:MetroRun,clock:number,offset:number,changes?:Adjustments):MetroFrame{
+    const t=clock-offset
+    const row=changes?.get(run)
+    const timing=row?.offset===offset?row:undefined
+    let i=timing?.arrived??0
+    while(i<=last&&t>run.calls[i].depart+(timing?.shifts[i+1]??0))i++
     if(i>last){
-      const p=exit.at(t-run.calls[last].depart)
+      const p=exit.at(t-run.calls[last].depart-(timing?.shifts[i]??0))
       return {run,offset,s:stops[last].s+p.s,speed:p.speed,doors:0,next:stops.length}
     }
+    const here=t-(timing?.shifts[i]??0)
     const {arrive,depart}=run.calls[i]
-    if(t>=arrive)return {run,offset,s:stops[i].s,speed:0,doors:doorsAt(depart-t),stop:i,next:i}
+    if(here>=arrive||i===timing?.arrived){
+      const left=depart+(timing?.shifts[i+1]??0)-t
+      const elapsed=i===timing?.arrived?dwell/2:here-arrive
+      return {run,offset,s:stops[i].s,speed:0,doors:doorsAt(left,elapsed),stop:i,next:i}
+    }
     if(!i){
-      const p=approach.at(arrive-t)
+      if(timing?.shifts[0]){
+        const p=restart(here-run.start+restartExtra)
+        return {run,offset,s:M300_LENGTH/2+p.s,speed:p.speed,doors:0,next:0}
+      }
+      const p=approach.at(arrive-here)
       return {run,offset,s:stops[0].s-p.s,speed:p.speed,doors:0,next:0}
     }
-    const p=run.legs[i-1](t-run.calls[i-1].depart)
+    const p=run.legs[i-1](here-run.calls[i-1].depart)
     return {run,offset,s:stops[i-1].s+p.s,speed:p.speed,doors:0,next:i}
   }
 
-  function at(clock:number,handoffs?:Handovers){
+  function at(clock:number,changes?:Adjustments){
     const rows:MetroFrame[]=[]
     const cycle=Math.floor(clock/week)*week
     for(const offset of [cycle-week,cycle,cycle+week]){
       const t=clock-offset
-      const end=(run:MetroRun)=>run.end+extraDwell(run,offset,last,handoffs)
+      const end=(run:MetroRun)=>run.end+shift(run,offset,last,changes)
       if(t<runs[0].start||t>end(runs[runs.length-1]))continue
       let low=0,high=runs.length
       while(low<high){
@@ -166,11 +193,20 @@ function line(data:MetroData,d:MetroDirection){
         if(end(runs[i])<t)low=i+1
         else high=i
       }
-      for(let i=low;i<runs.length&&runs[i].start<=t;i++)rows.push(sample(runs[i],clock,offset,handoffs))
+      for(let i=low;i<runs.length&&runs[i].start<=t;i++){
+        const run=runs[i]
+        if(t<run.start+shift(run,offset,-1,changes)-restartExtra){
+          // Only the first waiting service can be inside the mouth.
+          if(rows.length&&rows[rows.length-1].s<1.5*M300_LENGTH+3)break
+          rows.push(sample(run,clock,offset,changes))
+          break
+        }
+        rows.push(sample(run,clock,offset,changes))
+      }
     }
     return rows
   }
-  return {id,stops,stations,length,pose,limit,runs,next,sample,at}
+  return {id,stops,stations,length,pose,limit,runs,next,sample,at,restartExtra}
 }
 export type MetroRoute=ReturnType<typeof line>
 export function metroService(data:MetroData){

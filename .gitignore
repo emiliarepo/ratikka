@@ -607,6 +607,7 @@ __pycache__/
 /web/metro/exchange/index.js
 /cinema/espoo/live.js
 /cinema/espoo/sound.js
+/web/metro/dispatch.js
 # END generated JavaScript
 
 # Reviewed speech installed by score/speech.py

@@ -195,19 +195,19 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       const auto={power:clamp(acceleration/1.2,0,1),brake:clamp(-acceleration/1.2,0,1)}
       if(stop)own.model.desk({speed:f.speed,limit:j.route.limit(f.s),distance:Math.max(0,stop.s-f.s),
         clock:j.clock,stop:j.route.stations[index].fi,doors:f.doors,...(j.mode==='drive'?j.handle:auto),
-        ready:!f.doors&&(f.stop===undefined||index<j.route.stops.length-1&&j.seconds(f,j.direction,index)<=0)})
+        ready:!f.doors&&(f.stop===undefined||index<j.route.stops.length-1&&j.seconds(f,index)<=0)})
       const delta=Math.min(...j.route.stops.map(stop=>Math.abs(stop.s-eyeS)))
       light=clamp((80-delta)/31,0,1)
     }
     fill.intensity=.68+light*1.07
     key.intensity=.42+light*1.66
     tunnels.update(eye);stations.update(eye)
-    displays.update(eye,j.clock,j.delays,j.handoffs)
+    displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       const r=j.service.routes[direction]
       const i=frame.stop??frame.next,call=frame.run.calls[i]
       if(!call)return []
-      return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,direction,i)}]
+      return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]
     })
     const audible=!paused&&!settings.muted&&!!settings.volume
     crowd.update({clock:j.clock,eye,inside:!!own&&view!=='exterior',stops,

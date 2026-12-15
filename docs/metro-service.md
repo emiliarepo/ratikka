@@ -31,8 +31,21 @@ On the first eastbound run, driving one leg and alighting two seconds after open
 
 ## Return to automatic service
 
-The cab handoff keeps the actual train at the platform until its timetable catches up. If the driver steps off near departure, the train allows six seconds to board before leaving. The departure boards and seat view use the same adjusted departure. Only this train gets the extra boarding time. The direction clock is unchanged when the driver steps off.
+An early driver can get off and reboard the same train at its actual position. A handoff near departure allows at least six seconds to board. A manual arrival starts a full platform dwell, even when the train arrives late with the power handle engaged.
 
-Both packs passed the same audit after this change. The 208 extended and 112 central driving cases covered late shifts, early arrivals, taking over again and service handoffs. All 256 passenger rides passed. The minimum sampled spacing during delayed runs was 778.41 m on the extended section and 744.95 m on the central section. Both packs have the same 3,838 dated through trips. The three-station comparison has fewer boardable calls and longer gaps at the ends of the shorter modelled track.
+The first version passed the ordinary journey checks. Repeated handoffs then revealed a collision. After 17 cycles of alighting, boarding, taking over and waiting six seconds, two 88.22 m trains were just 21.60 m apart. A separate five-minute halt made a background train travel at 102.87 m/s while indicating 16.72 m/s.
+
+The dispatcher now records an absolute departure delay per train and stop. A blocked train waits at the preceding platform. The next one can wait a station farther back, or at the tunnel entrance. A train held at the entrance accelerates from rest. Services ahead of the driver continue on their own schedules. No published call in the pack changes. The station boards, passenger view and driver all read the same adjusted times.
+
+Repeat the journey tests for both packs. They exercise 52 successive cab handoffs per direction and simulation rate, then require the queued train to serve the released platform. A ten-minute hold also checks that the train ahead keeps its original position and speed and that the delayed train can reach the next stop. The Sunday timetable test checks late service past midnight and rejects overlapping departures across the week boundary.
+
+```sh
+for pack in .local/metro-five/metro.rc .local/metro/metro.rc
+do
+  METRO_FILE="$pack" node --test tests/metro-{journey,service,displays}.test.mjs
+done
+```
+
+All 208 extended and 112 central driving cases and 256 passenger rides passed the audit. The minimum sampled centre spacing during delayed runs was 91.28 m on the five-station section and 91.30 m on the three-station section. Both packs have the same 3,838 dated through trips. The three-station comparison has fewer boardable calls and longer gaps at the ends of the shorter modelled track.
 
 These are CPU checks of the game service, journey, station geometry and walking controls. They do not test rendered alignment, keyboard bindings, announcement timing or GPU performance. Spacing checks sample positions and cannot exclude an overlap between samples. Full journeys use selected departures. The audit does not replay every trip at frame rate.

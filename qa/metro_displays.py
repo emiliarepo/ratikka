@@ -36,7 +36,7 @@ setup = """async ([data,quality])=>{
      }else camera.position.set(...f.world([x+(view==='front'?-1:1)*(7-t*2),1.62,z]))
      camera.lookAt(target)
      rooms.update(camera.position)
-     boards.update(camera.position,next.depart-8+t,[0,0])
+     boards.update(camera.position,next.depart-8+t)
    }
    if(boards.group.children.filter(b=>b.visible).length!==2)throw Error('platform pair')
    renderer.render(scene,camera)

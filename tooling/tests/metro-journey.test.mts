@@ -125,7 +125,7 @@ test('a driver arriving early can alight and ride the very same train without ro
     j.advance(2,{})
     assert.equal(j.train!.s,s)
     assert.equal(j.train!.doors,1)
-    const until=j.seconds(j.train!,direction,1)
+    const until=j.seconds(j.train!,1)
     j.advance(until+1,{})
     assert.ok(j.train!.s>s)
     assert.equal(j.train!.doors,0)
@@ -214,5 +214,45 @@ test('a late driver restarting cannot move any other train faster than its speed
         if(j.train!.stop===index+1)break
       }
     }
+  }
+})
+
+test('a late driver holds following services at stations without delaying the trains ahead',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const){
+    const j=new MetroJourney(service,[]),r=service.routes[direction],index=1
+    const run=r.runs.find((run,k)=>k>0&&r.runs[k+1]?.calls[index].depart-run.calls[index].depart===120)
+    assert.ok(run)
+    j.start({direction,index,time:run.calls[index].arrive,mode:'drive'})
+    const following=r.runs[run.order+1]
+    let waiting=false
+    for(let i=0;i<600;i++){
+      j.advance(1,{})
+      const rows=j.frames(direction)
+      for(const leading of r.at(j.clock)){
+        if(leading.run.order>=run.order)continue
+        const frame=rows.find(f=>f.run===leading.run)
+        assert.equal(frame?.s,leading.s)
+        assert.equal(frame?.speed,leading.speed)
+      }
+      const next=rows.find(f=>f.run===following)
+      if(!next)continue
+      assert.ok(next.s<=r.stops[0].s+.001)
+      if(next.stop===0&&next.doors>.95)waiting=true
+    }
+    assert.ok(waiting,'the next service never opened its doors at the preceding platform')
+    assert.ok(j.alight())
+    const departure=r.next(0,j.clock,j.changes)
+    assert.equal(departure.run,following)
+    assert.ok(departure.depart>=j.clock+6-1e-6)
+    let arrived=false
+    for(let n=0;n<12*60;n++){
+      j.advance(1,{})
+      const rows=j.frames(direction).sort((a,b)=>a.s-b.s)
+      for(let k=1;k<rows.length;k++)
+        assert.ok(rows[k].s-rows[k-1].s>=M300_LENGTH,'waiting train entered an occupied block')
+      if(rows.some(f=>f.run===following&&f.stop===index&&f.doors===1))arrived=true
+    }
+    assert.ok(arrived)
   }
 })
