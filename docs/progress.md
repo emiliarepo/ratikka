@@ -369,7 +369,7 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - Integrated Koivusaari and Lauttasaari on main. The ten-station fixture passed 396 passenger trips and 428 driving cases. [West extension](metro-west.md) describes the fitted track and the estimated depths.
 - The [shared face rule](panel-ownership.md) now covers station rooms, landmark kits and tram boxes. The street mesh replay covered all 3,632 tiles. The station name occupies the painted band directly. Thin edges can still shimmer in motion.
 - The candidate puts M1 and M2 in the regular line selector. [Map checks](metro-map.md) cover the first and last platforms, walking starts on the bridge, and sea pins. The cab shows speed and limit on the instruments. The line diagram shows the route, your position and the stop times. The desktop, phone, short and landscape layouts have separate replays.
-- The public site still serves 1.6.0 with seven stations. The replacement audio and the new UI require the next site build. The two remixed trailers remain local.
+- At this stage the site served 1.6.0 with seven stations. The replacement audio and UI were awaiting publication. The two remixed trailers remain local.
 
 ### Walkable station approaches and stable map labels, 15 December
 
@@ -379,7 +379,9 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - A separate traffic trial reached all 216 calls but failed two of eight road checks. Its controller stays out of the web edition. Line 9 remains in Beta.
 - #262 combined the two earlier trailers. The shorter replacement requires the current station walk, platform geometry and cab. Keep the two original films and all new media local. Publish only the game on the existing Site.
 
-### RATIKKA 1.8.0 release candidate, 15 December
+### RATIKKA 1.8.0, 15 December
 
 - #263 merged the entrance walks, the landing correction, the picker pills and the stable map labels. The last walk replay of the assembled game passed all 21 doors at both rates, including the new obstruction test. All 98 focused checks passed without skips.
 - The release history panel passed in six desktop and phone layouts. The Sites package contains the game only. Keep the 117-second trailer and both earlier exports on local storage.
+- #264 and #265 reached main. The 117-second [combined film](../cinema/journey/README.md) uses fresh station footage. Both local exports passed full decoding at 3,510 frames each. Only source and instructions entered Git.
+- Published the game as Sites revision 25. The desktop replay matched all 3,646 downloadable files, and the WebKit phone replay checked all 21 exits at 60 Hz. Both public addresses served the checked metro pack, landing renderer, speech and release history.
