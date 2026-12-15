@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<title>Torni · Kallion kirkko</title>
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#203460"/><stop offset=".44" stop-color="#bd7589"/><stop offset=".7" stop-color="#ffbf86"/></linearGradient>
+ <linearGradient id="road" x2="0" y2="1"><stop stop-color="#d89693"/><stop offset="1" stop-color="#302d4a"/></linearGradient>
+ <linearGradient id="light" x2=".2" y2="1"><stop stop-color="#ffdaa1"/><stop offset="1" stop-color="#fc9577" stop-opacity="0"/></linearGradient>
+ <pattern id="brick" width="32" height="16" patternUnits="userSpaceOnUse"><path d="M0 0h32M0 8h32M2 0v8m16 0v8" fill="none" stroke="#48374e" opacity=".3"/></pattern>
+ <pattern id="lit" width="69" height="106" patternUnits="userSpaceOnUse"><path fill="#352f4b" d="M11 13h35v70H11z"/><path fill="#ffbc73" d="M15 17h27v19H15zM15 40h12v38H15zM31 40h11v38H31z"/><path stroke="#e6a184" stroke-width="4" d="M5 86h46"/></pattern>
+ <pattern id="dark" width="63" height="94" patternUnits="userSpaceOnUse"><path fill="#272945" d="M11 13h35v64H11z"/><path fill="#945875" d="M14 16h28v18H14zM14 37h12v36H14z"/></pattern>
+ <g id="block">
+  <path fill="#794865" d="M0 0h320v520H0z"/><path fill="url(#lit)" d="M0 0h320v428H0z"/>
+  <path fill="#483751" d="M0 0v520h-225V0z"/><path fill="url(#dark)" d="M-225 0H0v438h-225z"/>
+  <path fill="#2a2742" d="M-237 0l44-83H278l55 83M-233 430h562v90h-562z"/>
+  <path stroke="#da847b" stroke-width="9" d="M-236 0h568M-231 430h555"/>
+  <path fill="#f3a761" d="M12 451h92v59H12zM123 451h91v59h-91zM230 451h84v59h-84z"/>
+ </g>
+ <g id="lamp">
+  <path d="M0 0v-310l40-46h92M0-285l85-71" fill="none" stroke="#18283e" stroke-width="7"/>
+  <path fill="#19273c" d="M99-359h61l16 11H85z"/><path stroke="#ffe8a0" stroke-width="6" d="M95-345h69"/>
+  <circle cx="130" cy="-344" r="44" fill="#ffb663" opacity=".13"/>
+ </g>
+ <g id="fir" fill="#1e293e"><path d="M0 0v-145h8V0zM4-204l-33 86 13-7-28 62 22-8-43 50 68-11 60 9-30-45 19 6-30-57 14 4z"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h1600v900H0z"/>
+<circle cx="984" cy="228" r="98" fill="#ffd5ad"/>
+<path fill="#ffb497" opacity=".68" d="M754 280h129l52-10h254l50 18H619M310 154h193l40-9 95 14 8 6H310"/>
+<!-- The granite tower at the crest of the long street axis -->
+<g transform="translate(806 91)">
+ <path fill="#523b56" d="M-70 345l21-54V85l12-15 9-37 16-6L0 0l12 27 16 6 9 37 12 15v206l21 54z"/>
+ <path fill="#ac6470" d="M-47 83h70v238h-70zM-35 74l11-40h40l7 40z"/>
+ <path fill="#e69978" d="M-49 80h73v6h-73zM-49 149h73v7h-73zM-49 250h73v8h-73z"/>
+ <path stroke="#322e47" stroke-width="9" d="M-36 104v32m13-32v32m13-32v32m13-32v32m13-32v32"/>
+ <path stroke="#fbb876" stroke-width="4" d="M-36 110v26m13-26v26m13-26v26m13-26v26m13-26v26"/>
+ <path fill="#77516b" d="M-163 443V335l49-43 34 27 67-55 82 48 45-30 52 59v102z"/>
+ <path fill="#cc7c71" d="M-85 323l72-59 70 59v117H-85z"/>
+ <path fill="url(#brick)" d="M-48 83h96v211h-96zM-162 337h327v97h-327z"/>
+ <path stroke="#413552" stroke-width="12" d="M-46 335v63m22-74v74m22-74v74m22-63v63"/>
+ <path stroke="#2b304b" stroke-width="4" d="M0 0v-27m-8 9H8"/>
+</g>
+<path fill="#523e5d" d="M0 500l579-32 84 19 33 25h234l187-72 483 44v140H0z"/>
+<use href="#block" transform="translate(556 393) scale(.43 .39)"/><use href="#block" transform="translate(1051 374) scale(-.49 .43)"/>
+<use href="#block" transform="translate(333 288) scale(.69 .66)"/><use href="#block" transform="translate(1252 282) scale(-.7 .69)"/>
+<use href="#block" transform="translate(77 157) scale(1.13 1.03)"/><use href="#block" transform="translate(1551 100) scale(-1.22 1.17)"/>
+<path fill="url(#road)" d="M0 701l711-123h161l728 143v179H0z"/>
+<path fill="#f3b4a1" d="M0 694l722-121-38 16L0 749M1600 698L884 574l41 16 675 181"/>
+<path fill="#362f4b" d="M143 900l609-324h6L179 900M537 900l248-324h5L568 900M964 900L821 576h6l165 324M1443 900L851 576h6l621 324"/>
+<path fill="url(#light)" d="M771 635h138l153 265H692zM263 688h121L0 855v-77zM1281 673h84l235 86v121z"/>
+<g fill="none" stroke="#30283c" stroke-width="3"><path d="M0 57Q799 441 1600 54M0 270Q874 583 1600 237M232 0l526 536M1482 0L850 532M0 410Q750 578 1600 388"/></g>
+<use href="#lamp" transform="translate(494 630) scale(.69)"/><use href="#lamp" transform="translate(1068 619) scale(-.59 .59)"/>
+<use href="#lamp" transform="translate(211 707) scale(1.33)"/><use href="#lamp" transform="translate(1370 705) scale(-1.31 1.31)"/>
+<g transform="translate(846 621)">
+ <path stroke="#252944" stroke-width="5" fill="none" d="M-49-151l37-21-26-26h42"/>
+ <path fill="#1b3447" d="M-125-90l49-62H46q22 0 22 21V8H-72l-53-28z"/>
+ <path fill="#198577" d="M-75-146H42q19 0 19 17V-5H-75z"/>
+ <path fill="#192e40" d="M-67-122q0-12 15-12H38q14 0 14 12l-6 69H-60z"/>
+ <path fill="#af7482" d="M-60-104H38l-69 42h-25z"/>
+ <path fill="#f1c179" d="M-125-88l45-47v68l-45 13z"/>
+ <path stroke="#233246" stroke-width="5" d="M-117-100v46m13-58v55m13-68v60"/>
+ <path fill="#f8dfa2" d="M-75-50Q-9-28 61-50v28H-75z"/>
+ <path stroke="#ffb260" stroke-width="5" d="M-75-54Q-9-33 61-54"/>
+ <path stroke="#fff4ba" stroke-width="10" d="M-65-31h20m73 0h20"/>
+ <text x="-8" y="-112" font-family="monospace" font-size="21" fill="#ffd575" text-anchor="middle">3</text>
+</g>
+<use href="#fir" transform="translate(130 746) scale(2.2)"/><use href="#fir" transform="translate(1498 735) scale(1.9)"/>
+<path fill="#17283c" d="M0 735l592 165H0zM1600 748l-433 152h433z"/>
+</svg>

@@ -24,7 +24,7 @@ def check(page, url, folder):
         assert title.inner_text() == 'What’s new'
         assert page.locator('.releases article h3').first.inner_text() == 'Version ' + version
         assert page.locator('.releases article h3').last.inner_text() == 'Version 1.0.0'
-        assert not menu.is_visible()
+        assert menu.is_visible() and menu.evaluate('el => el.inert')
         assert page.locator('.releases').evaluate('el => el.scrollWidth <= el.clientWidth')
 
     page.locator('[data-do=ride]').first.focus()
