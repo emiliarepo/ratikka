@@ -46,9 +46,8 @@ def titles(name):
         label(960,330,'RATIKKA',184,800,anchor='mm')
         label(960,516,'Play in your browser',56,650,PAPER,'mm')
         label(960,623,'ratikka.emiliarepo.dev',94,800,PAPER,'mm')
-        for y,line in enumerate(['Music   Holvikäytävä     •     Map data © OpenStreetMap contributors',
-                                 'Speech generated locally with Supertone Supertonic 3.']):
-            label(960,870+y*68,line,46,550,PAPER,'mm','Finlandica')
+        label(960,893,'Music   Holvikäytävä     •     Map data © OpenStreetMap contributors',
+              46,550,PAPER,'mm','Finlandica')
         return layer
     if name=='call':
         draw.rounded_rectangle((552,859,1368,971),radius=19,fill=INK)
@@ -58,11 +57,10 @@ def titles(name):
         alpha = int(246*np.clip((y-350)/560,0,1)**1.25)
         draw.line((0,y,1920,y),fill=(0,17,29,alpha))
     if name=='square':
-        draw.rounded_rectangle((114,647,212,727),radius=12,fill='#ed3812')
-        label(163,685,'M',60,800,PAPER,'mm')
-        label(242,684,'RATIKKA   /   Helsinki Metro',52)
-        label(107,824,'Into daylight',123,800)
-        label(116,960,'The station announcement uses an AI-generated voice.',51,550,PAPER,'lm','Finlandica')
+        draw.rounded_rectangle((114,699,212,779),radius=12,fill='#ed3812')
+        label(163,737,'M',60,800,PAPER,'mm')
+        label(242,736,'RATIKKA   /   Helsinki Metro',52)
+        label(107,876,'Into daylight',123,800)
     elif name=='headlights':
         label(114,911,'M300',79,800)
         draw.line((114,834,221,834),fill=ORANGE,width=9)

@@ -78,7 +78,7 @@ class Announcements(unittest.TestCase):
         self.assertEqual(data["version"], 1)
         self.assertEqual(data["notice"], a.NOTICE)
         self.assertEqual(data["voice"], a.VOICE)
-        self.assertEqual(data["model"], a.S3)
+        self.assertEqual(data["model"], a.PIPER)
         self.assertEqual(data["gtfs"], a.digest(feed))
         self.assertEqual(data["paths"], [a.digest(path) for path in paths])
         if metro:
@@ -95,7 +95,6 @@ class Announcements(unittest.TestCase):
             key = source["id"]
             with self.subTest(key=key):
                 self.assertEqual({k: clip[k] for k in source}, source)
-                self.assertEqual(clip["seed"], int(key[1:]))
                 self.assertEqual(clip["path"], f"clips/{key}.mp3")
                 path = a.OUT / clip["path"]
                 self.assertEqual(a.digest(path), clip["sha256"])
@@ -138,6 +137,8 @@ class Announcements(unittest.TestCase):
                 network = json.load(f)
             stations = {station["id"] for station in network["stations"]}
             for station, key, other, fi, sv in (
+                ("1000119", "H0010", "H0011", "Koivusaari", "Björkholmen"),
+                ("1000118", "H0012", "H0013", "Lauttasaari", "Drumsö"),
                 ("1000106", "H0024", "H0025", "Sörnäinen", "Sörnäs"),
                 ("1000107", "H0026", "H0027", "Kalasatama", "Fiskehamnen"),
                 ("1000108", "H0028", "H0029", "Kulosaari", "Brändö"),
