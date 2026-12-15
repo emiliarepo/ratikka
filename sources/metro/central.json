@@ -1,0 +1,19 @@
+{
+  "pbf": "46686832838e0abf876d372330a4d1f7749d6ccb5930363a22b33e2009f67b09",
+  "gtfs": "e725e9436bfc63df5a8569547e3b11f1f9e74d56e30d052440d10a847cf14ac7",
+  "week": "2026-12-14",
+  "tracks": [
+    {"relations":[2390282,2390349], "ways":[320761265,1302542786,35744552]},
+    {"relations":[2390310,2390370], "ways":[122595259,1302542787]}
+  ],
+  "stations": [
+    {"id":"1000101","fi":"Ruoholahti","sv":"Gräsviken","platforms":[559501548,132880861]},
+    {"id":"1000102","fi":"Kamppi","sv":"Kampen","platforms":[300319780,28931419],
+     "level":-15,"length":120,"access":[[14258325022,28931420],[256267084,28931418]]},
+    {"id":"1000103","fi":"Rautatientori","sv":"Järnvägstorget","platforms":[300319781,18378772],
+     "level":-22,"length":124,"access":[[189437356,1113147176],[1369465775,1113147178]]},
+    {"id":"1000104","fi":"Helsingin yliopisto","sv":"H:fors universitet","platforms":[560328564,35744431],
+     "level":-22,"length":148,"access":[[4435014124,35744433],[2246154380,35744433]]},
+    {"id":"1000105","fi":"Hakaniemi","sv":"Hagnäs","platforms":[18377424,560325308]}
+  ]
+}

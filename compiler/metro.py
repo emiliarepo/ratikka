@@ -1,0 +1,347 @@
+"""Compile the central Helsinki metro independently of the surface bake."""
+from base64 import b64decode
+from collections import defaultdict
+import csv
+from datetime import date, timedelta
+import gzip
+import hashlib
+from io import TextIOWrapper
+import json
+from pathlib import Path
+from zipfile import ZipFile
+
+import numpy as np
+import osmium as osm
+from pyproj import Transformer
+from scipy import sparse
+from scipy.sparse.linalg import spsolve
+from shapely import LineString, Point, Polygon
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE = ROOT / '.local/sources'
+OUTPUT = ROOT / '.local/metro/metro.rc'
+M300_DOORS = [-39.31, -32.31, -25.31, -18.055, -11.055, -4.055,
+              4.055, 11.055, 18.055, 25.31, 32.31, 39.31]
+TRAIN = dict(type='M300', length=88.22, width=3.2, height=3.7, floor=1.1,
+             doors=M300_DOORS, doorWidth=1.3)
+EDGE = TRAIN['width']/2 + .08
+TAIL = 350
+
+
+def require(condition, context):
+    if not condition:
+        raise ValueError(f'Check metro {context}')
+
+
+def read_osm(path, spec):
+    tracks = spec['tracks']
+    stations = spec['stations']
+    ids = {w for track in tracks for w in track['ways']}
+    ids.update(w for station in stations for w in station['platforms'])
+    access = [pair for station in stations for pair in station.get('access', [])]
+    ids.update(w for _, w in access)
+    relations = {r for track in tracks for r in track['relations']}
+    members = {}
+    refs = {}
+    tags = {}
+    for item in osm.FileProcessor(path, osm.osm.WAY | osm.osm.RELATION).with_filter(
+            osm.filter.IdFilter(ids | relations)):
+        if isinstance(item, osm.osm.Relation):
+            members[item.id] = [(m.type, m.ref, m.role) for m in item.members]
+        else:
+            refs[item.id] = [n.ref for n in item.nodes]
+        tags[item.id] = dict(item.tags)
+
+    nodes = {n for way in refs.values() for n in way} | {n for n, _ in access}
+    project = Transformer.from_crs(4326, 3879, always_xy=True)
+    xy = {}
+    for node in osm.FileProcessor(path, osm.osm.NODE).with_filter(osm.filter.IdFilter(nodes)):
+        e, n = project.transform(node.location.lon, node.location.lat)
+        xy[node.id] = (e-25497000, 6673000-n)
+        tags[node.id] = dict(node.tags)
+    ways = {w: LineString([xy[n] for n in ids]) for w, ids in refs.items()}
+    for direction, track in enumerate(tracks):
+        ordered = stations[::-1] if direction else stations
+        for line, rid in enumerate(track['relations'], 1):
+            require(tags[rid]['ref'] == f'M{line}' and tags[rid]['route'] == 'subway', rid)
+            route = [w for kind, w, role in members[rid] if kind == 'w' and not role]
+            start = route.index(track['ways'][0])
+            require(route[start:start+len(track['ways'])] == track['ways'], rid)
+            platforms = [w for kind, w, role in members[rid] if role == 'platform']
+            expected = [s['platforms'][direction] for s in ordered]
+            start = platforms.index(expected[0])
+            require(platforms[start:start+len(expected)] == expected, rid)
+        rail = []
+        for w in track['ways']:
+            require(tags[w]['railway'] == 'subway' and tags[w]['tunnel'] == 'yes', w)
+            require(not rail or rail[-1] == refs[w][0], w)
+            rail.extend(refs[w][1:] if rail else refs[w])
+        for station in ordered:
+            w = station['platforms'][direction]
+            require(tags[w]['name'] == station['fi'] and tags[w]['name:sv'] == station['sv'], w)
+            stops = [n for n in rail if tags[n].get('ref') == tags[w]['ref']]
+            require(len(stops) == 1 and all(('n', stops[0], 'stop') in members[r]
+                                          for r in track['relations']), w)
+    return tags, xy, ways
+
+
+def rows(feed, table):
+    with feed.open(table+'.txt') as file:
+        yield from csv.DictReader(TextIOWrapper(file, encoding='utf-8-sig'))
+
+
+def seconds(time):
+    h, m, s = map(int, time.split(':'))
+    return 3600*h + 60*m + s
+
+
+def timetable(feed, spec, tags):
+    monday = date.fromisoformat(spec['week'])
+    days = [(monday+timedelta(days=i)).isoformat() for i in range(7)]
+    weekdays = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
+    require(monday.weekday() == 0, 'start of week')
+    service = defaultdict(set)
+    for row in rows(feed, 'calendar'):
+        for weekday, day in zip(weekdays, days):
+            key = day.replace('-', '')
+            if row['start_date'] <= key <= row['end_date'] and row[weekday] == '1':
+                service[row['service_id']].add(day)
+    for row in rows(feed, 'calendar_dates'):
+        day = date.fromisoformat(row['date']).isoformat()
+        if day in days:
+            dates = service[row['service_id']]
+            (dates.add if row['exception_type'] == '1' else dates.discard)(day)
+    sv = {(r['field_name'], r['field_value']): r['translation'] for r in rows(feed, 'translations')
+          if r['language'] == 'sv' and r['field_name'] in ('stop_name', 'trip_headsign')}
+    stops = {r['stop_code']: r for r in rows(feed, 'stops') if r['vehicle_type'] == '1'}
+    calls = [[], []]
+    for station in spec['stations']:
+        for direction, w in enumerate(station['platforms']):
+            code = tags[w]['ref']
+            row = stops[code]
+            require(row['parent_station'] == station['id'] and row['stop_name'] == station['fi']
+                    and sv['stop_name', station['fi']] == station['sv'], code)
+            calls[direction].append(dict(station=station['id'], stopId=row['stop_id'], code=code, side='left'))
+    calls[1].reverse()
+    lines = {r['route_id']: r['route_short_name'] for r in rows(feed, 'routes')
+             if r['route_id'] in ('31M1', '31M2') and r['route_type'] == '1'}
+    trips = {r['trip_id']: r for r in rows(feed, 'trips')
+             if r['route_id'] in lines and service[r['service_id']]}
+    # The pinned feed has unquoted IDs, including spaces. Avoid decoding every bus row.
+    selected = {tid.encode(): tid for tid in trips}
+    times = defaultdict(list)
+    with feed.open('stop_times.txt') as file:
+        header = next(file).decode('utf-8-sig').split(',')
+        require(header[:5] == ['trip_id', 'arrival_time', 'departure_time', 'stop_id', 'stop_sequence'],
+                'stop_times columns')
+        for line in file:
+            tid = selected.get(line.partition(b',')[0])
+            if tid is not None:
+                times[tid].append(next(csv.reader([line.decode()])))
+    runs = [[], []]
+    for tid, trip in trips.items():
+        direction = int(trip['direction_id'])
+        route = sorted(times[tid], key=lambda row: int(row[4]))
+        ids = [row[3] for row in route]
+        expected = [c['stopId'] for c in calls[direction]]
+        start = ids.index(expected[0])
+        require(ids[start:start+len(expected)] == expected, tid)
+        controls = route[start:start+len(expected)]
+        require(all(60 <= seconds(b[1])-seconds(a[2]) <= 120
+                    for a, b in zip(controls, controls[1:])), tid)
+        section = controls[1:-1]
+        fi = trip['trip_headsign']
+        for day in sorted(service[trip['service_id']]):
+            runs[direction].append(dict(date=day, id=tid, line=lines[trip['route_id']], fi=fi,
+                                        sv=sv['trip_headsign', fi], arrivals=[seconds(r[1]) for r in section],
+                                        departures=[seconds(r[2]) for r in section]))
+    for run in runs:
+        run.sort(key=lambda t: (t['date'], t['departures'][0], t['id']))
+    return calls, runs
+
+
+def direction_path(index, spec, ways, tags, calls, trips):
+    track = spec['tracks'][index]['ways']
+    coordinates = [ways[track[0]].coords[0]]
+    limits = []
+    for w in track:
+        limits.append((Point(ways[w].coords[0]), int(tags[w]['maxspeed'])))
+        coordinates.extend(list(ways[w].coords)[1:])
+    raw = LineString(coordinates)
+    ordered = spec['stations'][::-1] if index else spec['stations']
+    centres = [ways[s['platforms'][index]].centroid for s in ordered]
+    distances = [raw.project(p) for p in centres]
+    require(all(430 < d < 1200 for d in np.diff(distances)), 'adjacent stations')
+    require(all(raw.distance(p) < 12 for p in centres), 'platform alignment')
+
+    # Round sparse OSM bends, keeping a straight berth across each island.
+    sample = np.arange(distances[1]-TAIL-100, distances[-2]+TAIL+101)
+    line = np.array([raw.interpolate(d).coords[0] for d in sample])
+    weights = np.ones(len(line))
+    for d, station in zip(distances[1:-1], ordered[1:-1]):
+        delta = sample-d
+        mask = abs(delta) < 48
+        fit = np.polyfit(delta[mask], line[mask], 1)
+        berth = abs(delta) < station['length']/2+3
+        line[berth] = fit[0]*delta[berth, None]+fit[1]
+        weights[berth] = 1e9
+    n = len(line)
+    bends = sparse.diags([1, -2, 1], [0, 1, 2], shape=(n-2, n), dtype=float)
+    path = spsolve((sparse.diags(weights) + 35**4 * (bends.T @ bends)).tocsc(), weights[:, None]*line)
+    rail = LineString(path[100:-100:2])
+    require(max(raw.distance(Point(p)) for p in rail.coords) < 3, 'track displacement')
+    speeds = {round(rail.project(p), 3): speed for p, speed in limits}
+    limits = sorted(speeds.items())
+    stations = ordered[1:-1]
+    stops = [dict(call, s=round(rail.project(p), 3))
+             for call, p in zip(calls[1:-1], centres[1:-1])]
+    xz = np.asarray(rail.coords)
+    s = np.r_[0., np.linalg.norm(np.diff(xz, axis=0), axis=1).cumsum()]
+    height = np.full(len(s), float(stations[0]['level']))
+    edges = {}
+    for i, (stop, station) in enumerate(zip(stops, stations)):
+        half = station['length']/2
+        a, b = [np.array(rail.interpolate(stop['s']+offset).coords[0]) for offset in (-half, half)]
+        left = np.array([b[1]-a[1], a[0]-b[0]]) / np.linalg.norm(b-a)
+        edges[station['id']] = np.array([a, b])+left*EDGE
+        mapped = ways[station['platforms'][index]]
+        require(all(mapped.distance(Point(p)) < 3.5 for p in edges[station['id']]), station['fi'])
+        if i:
+            start = stops[i-1]['s']+stations[i-1]['length']/2
+            t = np.clip((s-start)/(stop['s']-half-start), 0, 1)
+            height += (station['level']-stations[i-1]['level'])*t*t*(3-2*t)
+    points = np.column_stack((s, xz[:, 0], height-TRAIN['floor'], xz[:, 1]))
+    return dict(id=index, points=points.round(5).tolist(), stops=stops, limits=limits, trips=trips), edges
+
+
+def surface(node, point, tags):
+    x, z = point
+    i, k = int(x//192), int(z//192)
+    with gzip.open(ROOT/f'web/city/tiles/{i}_{k}.rc') as file:
+        tile = json.load(file)
+    require((tile['i'], tile['k']) == (i, k) and tags['railway'] == 'subway_entrance', node)
+    h = np.frombuffer(b64decode(tile['h']), dtype='<i2').reshape(193, 193)
+    blocked = np.unpackbits(np.frombuffer(b64decode(tile['blocked']), dtype='u1'), bitorder='little')
+    open_space = ~blocked[:193**2].reshape(193, 193).astype(bool)
+    clear = open_space.copy()
+    for axis in (0, 1):
+        for offset in (-1, 1):
+            clear &= np.roll(open_space, offset, axis)
+    b, a = np.where(clear)
+    distance = np.hypot(a+192*i-x, b+192*k-z)
+    j = distance.argmin()
+    require(distance[j] < 3, node)
+    return dict(id=f'n{node}', label=tags['ref'], x=int(a[j]+192*i), z=int(b[j]+192*k),
+                y=int(h[b[j], a[j]])/100)
+
+
+def islands(spec, edges, tags, xy, ways):
+    result = []
+    for station in spec['stations'][1:-1]:
+        sid = station['id']
+        y = station['level']
+        corners = np.vstack([edge[sid] for edge in edges])
+        polygon = Polygon(corners)
+        interior = polygon.buffer(-4)
+        entrances = []
+        for node, flight in station['access']:
+            entry = surface(node, xy[node], tags[node])
+            require(tags[flight].get('conveying'), flight)
+            foot = min(map(Point, ways[flight].coords), key=polygon.centroid.distance)
+            if not interior.contains(foot):
+                foot = interior.exterior.interpolate(interior.exterior.project(foot))
+            entry['landing'] = [round(foot.x, 3), y, round(foot.y, 3)]
+            entrances.append(entry)
+        result.append(dict(id=sid, fi=station['fi'], sv=station['sv'], entrances=entrances,
+                           platform=[[round(x, 4), y, round(z, 4)] for x, z in corners]))
+    return result
+
+
+def validate(data):
+    require(data['version'] == 1 and data['train'] == TRAIN, 'format')
+    stations = {st['id']: st for st in data['stations']}
+    require(len(stations) == len(data['stations']) == 3 and [d['id'] for d in data['directions']] == [0, 1], 'coverage')
+    rails = []
+    for direction in data['directions']:
+        index = direction['id']
+        points = np.asarray(direction['points'])
+        require(np.isfinite(points).all(), 'non-finite sample')
+        s, _, y, _ = points.T
+        rail = LineString(points[:, [1, 3]])
+        rails.append(rail)
+        ds = np.diff(s)
+        delta = np.diff(points[:, [1, 3]], axis=0)
+        require(rail.is_simple and s[0] == 0 and np.all((ds > 1.8) & (ds < 2.2))
+                and np.allclose(ds, np.linalg.norm(delta, axis=1), atol=.0001), 'distance')
+        curvature = np.linalg.norm(np.diff(delta/ds[:, None], axis=0), axis=1)/ds[1:]
+        require(curvature.max() < 1/190 and np.max(abs(np.diff(y)/ds)) < .032, 'curve or grade')
+        limits = direction['limits']
+        require(limits[0][0] == 0 and all(0 <= a < s[-1] and b in (60, 70) for a, b in limits)
+                and all(np.diff([a for a, _ in limits]) > 0), 'limits')
+        stops = direction['stops']
+        offsets = [stop['s'] for stop in stops]
+        order = list(reversed(stations)) if index else list(stations)
+        require([c['station'] for c in stops] == order
+                and all(450 <= distance <= 630 for distance in np.diff(offsets))
+                and min(offsets[0], s[-1]-offsets[-1]) > 340, 'continuation')
+        for stop in stops:
+            station = stations[stop['station']]
+            deck = np.array(station['platform'])
+            island = Polygon(deck[:, [0, 2]])
+            require(island.is_valid and island.minimum_clearance > 10 and stop['side'] == 'left'
+                    and island.distance(rail) > 1.66 and np.ptp(deck[:, 1]) == 0, station['fi'])
+            require(len(station['entrances']) >= 1, station['fi'])
+            for entry in station['entrances']:
+                a, h, b = entry['landing']
+                require(h == deck[0, 1] and island.buffer(-3).contains(Point(a, b))
+                        and 0 < entry['y'] < 25, entry['id'])
+            half_width = TRAIN['doorWidth']/2
+            for offset in M300_DOORS:
+                at = stop['s']+offset
+                for jamb in (at-half_width, at+half_width):
+                    before, after = [np.array(rail.interpolate(jamb+k).coords[0]) for k in (-1, 1)]
+                    dx, dz = (after-before)/2
+                    left = np.array([dz, -dx])
+                    centre = (before+after)/2
+                    require(abs(np.interp(jamb, s, y)+TRAIN['floor']-deck[0, 1]) < .001
+                            and .07 < island.distance(Point(centre+left*TRAIN['width']/2)) < .09
+                            and island.contains(Point(centre+left*4)), stop['code'])
+        days = {date.fromisoformat(data['week'])+timedelta(days=i) for i in range(7)}
+        trips = direction['trips']
+        require({(date.fromisoformat(t['date']), t['line']) for t in trips}
+                == {(day, line) for day in days for line in ('M1', 'M2')}, 'service week')
+        require(len(trips) == len({(t['date'], t['id']) for t in trips}), 'duplicate trip')
+        previous = None
+        for trip in trips:
+            times = trip['departures']
+            require(len(times) == len(stops) and times == trip['arrivals'] and times[0] > 0
+                    and all(b-a in (60, 120) for a, b in zip(times, times[1:])), trip['id'])
+            if previous and previous['date'] == trip['date']:
+                require(all(b-a >= 120 for a, b in zip(previous['departures'], times)), trip['id'])
+            previous = trip
+    require(rails[0].distance(rails[1]) > 10, 'opposing trains')
+
+
+def compile_metro():
+    spec = json.loads((ROOT/'sources/metro/central.json').read_text())
+    pbf = CACHE/'osm/Helsinki.osm.pbf'
+    gtfs = CACHE/'hsl/hsl.zip'
+    for path, key in ((pbf, 'pbf'), (gtfs, 'gtfs')):
+        with path.open('rb') as file:
+            require(hashlib.file_digest(file, 'sha256').hexdigest() == spec[key], path)
+    tags, xy, ways = read_osm(pbf, spec)
+    with ZipFile(gtfs) as feed:
+        calls, trips = timetable(feed, spec, tags)
+    directions, edges = zip(*(direction_path(i, spec, ways, tags, calls[i], trips[i]) for i in range(2)))
+    stations = islands(spec, edges, tags, xy, ways)
+    data = dict(version=1, week=spec['week'], train=TRAIN, stations=stations, directions=directions)
+    validate(data)
+    return gzip.compress(json.dumps(data, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode(),
+                         compresslevel=9, mtime=0)
+
+
+if __name__ == '__main__':
+    payload = compile_metro()
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT.write_bytes(payload)
+    print(OUTPUT, len(payload), hashlib.sha256(payload).hexdigest())
