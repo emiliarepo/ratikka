@@ -1,11 +1,12 @@
-// Ride the planner's 17:32 booking with the real duty and road clocks.
-// node qa/road-ride.mjs [city directory] [13-0|13-1|3-1|2-1] [10|15|60] [--full]
+// node qa/road-ride.mjs web/city [direction|all] [10|15|60] [--full|--first-leg] [--time=17:32] [--no-recovery] [--drive]
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {readRC} from './ajot.mjs'
 import {routesFrom,type Section} from '../web/core/route.js'
 import {DutyTable,dutyRoutes,bodySections} from '../web/core/duties.js'
+import {Cab} from '../web/core/drive.js'
+import {spacing,type RoadRoom} from '../web/core/separation.js'
 import {Session} from '../web/core/session.js'
 import {Ground,cellKey,hydrate} from '../web/core/spatial.js'
 import {fitBridges,section} from '../web/bridges/index.js'
@@ -38,7 +39,18 @@ function trafficData(value:unknown):RoadData{
 }
 
 const full=process.argv.includes('--full')
-const [dir='web/city',direction,rate]=process.argv.slice(2).filter(arg=>arg!=='--full')
+const firstLeg=process.argv.includes('--first-leg')
+assert.ok(!(full&&firstLeg))
+const drive=process.argv.includes('--drive')
+const suppress=process.argv.includes('--no-recovery')
+const args=process.argv.slice(2)
+const times=args.filter(arg=>arg.startsWith('--time=')).map(arg=>{
+  assert.match(arg,/^--time=([01]\d|2[0-3]):[0-5]\d$/)
+  const [h,m]=arg.slice(7).split(':').map(Number)
+  return 3600*h+60*m
+})
+const [dir='web/city',direction,rate]=args.filter(arg=>!arg.startsWith('--'))
+assert.ok(args.every(a=>!a.startsWith('--')||['--full','--first-leg','--drive','--no-recovery'].includes(a)||a.startsWith('--time=')))
 const paths=readRC(dir,'paths'),roads=trafficData(readRC(dir,'traffic'))
 assert.ok(record(paths),'Invalid paths')
 const raw=routesFrom(paths)
@@ -54,16 +66,25 @@ const surface=(x:number,z:number,y:number)=>{
   if(ground.keys.has(key)&&!ground.tiles.has(key))ground.tiles.set(key,hydrate(readRC(dir,'tiles/'+key)))
   return ground.surface(x,z,y)
 }
+const traffic=createTraffic(roads,{surface},routes)
 const sizes={bus:[6,1.28],car:[2.4,.97],cycle:[1,.38]}
-function ride(key:string,hz:number){
-  assert.ok(['13-0','13-1','3-1','2-1'].includes(key)&&[10,15,60].includes(hz))
+function ride(key:string,hz:number,period:number){
+  assert.ok(Object.hasOwn(table.runs,key)&&[10,15,60].includes(hz))
+  const day=table.runs[key].findIndex(runs=>runs.length>0)
+  assert.ok(day>=0)
+  const time=day*86400+period
   const game=new Session(routes,table,ground)
-  const traffic=createTraffic(roads,{surface},routes)
+  let recoveries=0
+  const room:RoadRoom=traffic.room
+  room.recovery=suppress?false:car=>{
+    recoveries++
+    console.error('recovery',game.clock,car.uid??'cab',car.key,car.s,traffic.blocker(car),traffic.inspect(routes[car.key].pose(car.s),55))
+  }
   game.roads=traffic
   // From Kuusitie, keep the full approach to Karhupuisto. Starting at the
   // park itself would seed a fresh fleet without the preceding queues.
   const route=routes[key]
-  const index=!full&&key==='13-1'?route.stops.findIndex(s=>s.code==='H0860'):0
+  const index=!full&&!firstLeg&&key==='13-1'?route.stops.findIndex(s=>s.code==='H0860'):0
   const destination=key==='2-1'?'H0432':key==='3-1'?'H0254':null
   const position=(code:string)=>{
     const stop=route.stops.find(s=>s.code===code)
@@ -72,25 +93,57 @@ function ride(key:string,hz:number){
   }
   const from=key==='2-1'?position('H0430'):Infinity
   const to=key==='2-1'?position('H0432'):Infinity
-  const last=full?route.serviceCount-1:destination?route.stops.findIndex(s=>s.code===destination):index+2
+  const last=firstLeg?1:full?route.serviceCount-1:destination?route.stops.findIndex(s=>s.code===destination):Math.min(index+2,route.serviceCount-1)
   assert.ok(index>=0&&last>index&&last<route.serviceCount)
-  game.start({mode:'ride',key,index,time:17*3600+32*60})
-  assert.ok(game.ride&&game.controlled)
-  const uid=game.controlled,run=game.ride.run,seen=new Set<number>()
-  const deadline=run.arrive[last]+game.ride.offset+300
+  game.start({mode:drive?'drive':'ride',key,index,time})
+  const uid=game.controlled,run=game.ride?.run,seen=new Set<number>()
+  const started=game.clock,cpu=process.cpuUsage()
+  const deadline=game.ride?game.ride.run.arrive[last]+game.ride.offset+300:started+300+(route.stops[last].s-route.stops[index].s)/3
+  const trip=run?.uid??'cab'
+  console.log({key,hz,time,trip,uid,started,last,suppress})
   let previous=new Map<number,ViewActor & RoadBox>(),local=game.clock,held=0,longest=0,frames=0,next=index,observations=0
+  let prior=game.train.s,roadWait=0,otherWait=0,dwell=0,braking=0
+  let railWait=0,yieldWait=0,yielding=0
   while(next<=last){
     const focus=game.pose,t=game.train
     const here=key+' '+hz+' Hz at '+t.s.toFixed(2)+' m, clock '+game.clock.toFixed(2)
-    assert.equal(game.controlled,uid,here)
-    assert.equal(game.traffic.filter(e=>e.uid===uid).length,1,here)
-    assert.ok(game.ride)
-    const chart=game.separation.held.get(uid)?.local??game.clock-game.ride.offset
-    held=!frames||chart>local+1e-8?0:held+1/hz
+    if(!drive){
+      assert.ok(game.ride&&uid)
+      assert.equal(game.controlled,uid,here)
+      assert.equal(game.traffic.filter(e=>e.uid===uid).length,1,here)
+    }
+    const chart=game.ride&&uid?(game.separation.held.get(uid)?.local??game.clock-game.ride.offset):game.clock
+    const waiting=drive?Math.abs(t.s-prior)<1e-6&&!t.doors&&!t.interlock&&!t.open:chart<=local+1e-8
+    if(frames&&waiting){
+      held+=1/hz
+      const train={key:game.key,s:t.s,speed:t.speed,flip:t.flip}
+      const road=room(train)
+      if(road<.1&&traffic.room.yielding(train)){
+        yieldWait+=1/hz
+        yielding+=1/hz
+      }else if(road<.1)roadWait+=1/hz
+      else if(game.traffic.some(e=>{
+        if(e.uid===uid)return false
+        const d=game.separation.project(train,e,1)
+        return d>=0&&d<=spacing+.1
+      }))railWait+=1/hz
+      else otherWait+=1/hz
+      if(held>=8&&held-1/hz<8)console.error('wait',here,uid,
+        {chart,road,next,actor:traffic.blocker(train),yielding},traffic.inspect(focus,55),
+        game.traffic.filter(e=>e.uid!==uid&&Math.abs(game.separation.project({key:game.key,s:t.s},e,1))<40)
+          .map(e=>[e.uid,e.key,e.s,e.speed]))
+    }else held=yielding=0
+    if(t.doors)dwell+=1/hz
+    if(t.brake>0&&t.speed>.1)braking+=1/hz
     longest=Math.max(longest,held)
     const havis=game.route.key===key&&t.s>from&&t.s<to
-    assert.ok(held<(havis?15:45)&&game.clock<deadline,here+' duty stalled at '+chart.toFixed(2))
+    // A scheduled inbound tram takes over a minute through the bend at
+    // Arabianranta. Charge only a confirmed dependency to this allowance.
+    const arabia=(key==='6-1'||key==='8-1')&&next===1
+    const budget=havis?15:45+(arabia?Math.min(55,yielding):0)
+    assert.ok(held<budget&&game.clock<deadline,here+' duty stalled at '+chart.toFixed(2))
     local=chart
+    prior=t.s
     // Check both the road planner's reserved envelope and the Valmet's
     // actual cab and tail swing on lines with short platforms.
     const bodies:RoadBox[]=[{...focus,h:17,w:1.35}]
@@ -111,17 +164,36 @@ function ride(key:string,hz:number){
     }
     for(const p of previous.values())if(p.d<85**2)assert.ok(current.has(p.id),here+' lost '+p.id)
     previous=current
-    if(t.doors>.9&&t.stop!==undefined&&game.route.stops[t.stop]?.code===route.stops[next].code){
-      console.log(here,route.stops[next].name)
+    const stop=route.stops[next]
+    if(t.doors>.9&&t.stop!==undefined&&game.route.stops[t.stop]?.code===stop.code){
+      assert.ok(game.key===key?t.stop===next:next===route.serviceCount-1&&t.stop===0,here+' skipped stop')
+      assert.ok(Math.abs(t.speed)<.1&&Math.hypot(focus.x-route.pose(stop.s).x,focus.z-route.pose(stop.s).z)<6.5,here+' wrong berth')
+      console.log(here,stop.name)
       next++
     }
     frames++
-    if(next<=last)game.advance(1/hz)
+    if(next>last)break
+    if(t instanceof Cab){
+      const gap=route.stops[next].s-t.s
+      if((t.open&&t.doors===1)||(!t.open&&Math.abs(gap)<5&&t.speed<.05))t.toggleDoors()
+      const target=Math.min(9,Math.sqrt(Math.max(0,1.35*(gap-1))))
+      game.advance(1/hz,t.speed>target+.1||gap<2?{brake:1}:{power:t.speed<target-.2?1:0})
+    }else game.advance(1/hz)
   }
+  const elapsed=process.cpuUsage(cpu)
   assert.ok(seen.size>0,'empty street replay')
-  console.log({key,hz,trip:run.uid,frames,observations,actors:seen.size,longestHold:longest.toFixed(2)})
+  console.log(JSON.stringify({key,hz,trip,frames,observations,actors:seen.size,longestHold:longest,roadWait,yieldWait,railWait,otherWait,dwell,braking,
+    recoveries,suppress,seconds:game.clock-started,cpuMs:(elapsed.user+elapsed.system)/1000}))
+  assert.equal(recoveries,0,'road recovery used')
 }
 
-for(const key of direction?[direction]:['13-0','13-1']){
-  for(const hz of rate?[Number(rate)]:[15,60])ride(key,hz)
+const keys=direction==='all'?Object.keys(table.runs):direction?[direction]:['13-0','13-1']
+for(const key of keys)for(const period of times.length?times:[17*3600+32*60]){
+  for(const hz of rate?[Number(rate)]:[15,60]){
+    try{ride(key,hz,period)}
+    catch(error){
+      console.error({key,hz,period},error)
+      process.exitCode=1
+    }
+  }
 }

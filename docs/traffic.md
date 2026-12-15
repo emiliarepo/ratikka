@@ -34,7 +34,7 @@ life.update({time: game.clock, season, night, people: [...people, ...riders], ca
 ```
 
 - dt is elapsed simulation seconds. Use zero for pause. Clock is accepted for API compatibility. Simulation advances solely by dt, without wall-clock reseeding or midnight jumps. Construct a fresh instance on city replacement.
-- `focus` is {x,y,z}. The session supplies {key,s,flip,speed} for the controlled tram and other services, including off-camera trams. The first call seeds the fleet around the actual starting positions. The view limit defaults to 32.
+- `focus` is {x,y,z}. The session supplies {key,s,flip,speed,doors} for the controlled tram and other services, including off-camera trams. The first call seeds the fleet around the actual starting positions. The view limit defaults to 32.
 - Output is the nearest visible actors within 215 horizontal metres, sorted by squared distance d then stable numeric id. Every actor has kind (car, bus or cycle), x, y, z, yaw in radians, speed in m/s and a braking flag after motion starts. Motor vehicles have type matching kind. Riders have pose 'cycle'. The local forward vector is (-sin(yaw), -cos(yaw)) in x,z.
 - The 10 Hz fixed-step simulation interpolates poses one tick behind. Neither culling nor tile eviction resets actors. The live surface supplies final y. Unknown, blocked or mismatched surfaces suppress a pose. Offline samples supply heights away from loaded tiles. There are no runtime network requests or renderer dependencies.
 
@@ -188,3 +188,167 @@ Players still report stalled journeys. Rebuild how vehicles claim crossings, mer
 - Extend [journey replays](../qa/road-ride.mjs) to all 30 playable directions with appropriate service days, multiple start times and 15 and 60 Hz steps. Keep the 17:32 Nihti, Karhupuisto, Hakaniemi and Havis Amanda approaches from the original departures. Exercise both driving and scheduled rides. Log the duty, time, position, blocked actor IDs and who is waiting for whom.
 - Require every scheduled stop in order, actual progress between stops, no contacts, teleports or disappearing nearby vehicles and zero emergency passes on normal fixtures. Separate scheduled dwell, intentional braking and tram spacing from road stalls. Set a maximum permitted wait for each scenario and fail the replay on timeout.
 - Retain [road-only recovery](separation.md#road-queue-recovery) for unavoidable blocks. Test it separately with a deliberately blocked lane. Verify it preserves tram spacing, doors and braking. Count every activation even if the journey completes.
+
+## Release city replays
+
+Build with `npm run build`. Run each command separately on the same local city.
+Omit the rate to step at both 15 and 60 Hz. Omit `--full` for the shorter
+approaches described above or the first two legs of other routes.
+Use `--first-leg` for the first two berths on every direction, including
+the ones with longer default approaches.
+
+```sh
+node qa/road-ride.mjs web/city 3-1 15 --full --no-recovery
+node qa/road-ride.mjs web/city 13-0 15 --drive
+node qa/road-ride.mjs web/city all 15 --first-leg --time=07:30
+node qa/road-ride.mjs web/city all 60 --first-leg --time=17:32
+node qa/road-ride.mjs web/city all --full --time=17:32 --time=07:30
+```
+
+The test selects the first service day of each line and books the next
+departure. The cab test uses power, brake and door controls at the requested
+time. It checks each open-door visit within 6.5 m of the physical berth,
+including a change of route at a shared terminal. A normal run fails on
+any road recovery, including another tram in the session. `--no-recovery`
+disables that release for every tram. The limit is 45 simulated seconds,
+or 15 around Havis Amanda. On the first leg from Arabianranta only,
+a confirmed wait behind another service can add up to 55 seconds. This
+covers the scheduled inbound crawl around the bend. The 17:32 line 6
+replay at 15 Hz measured 83.2 seconds for the longest single hold.
+The extended allowance cannot cover a road-only stall.
+
+Each summary separates waits behind another service through a road queue
+(`yieldWait`), other road limits below 10 cm (`roadWait`), tram spacing
+(`railWait`) and unclassified holds. Door activity and braking in motion
+are separate counters. At eight seconds the log includes the limiting road
+actor, nearby actors, source ways, who they are following and nearby trams.
+CPU time covers the replay loop including validation and tile reads.
+
+On the local 30-direction city at `326df46`, the 17:32 booking at Kuusitie
+gave the 17:33 departure. At 15 Hz the car on way 38026874 and the car on
+128932289 stopped together just beyond Karhupuisto. Both continued to request
+power. Without recovery the duty clock stayed at 64117.31 s at 3963.50 m.
+With recovery the tram touched road actor 12000621 at 3974.75 m. The
+Messukeskus booking reached Olympia, but a separate line 4 duty needed
+recovery at 1136.50 m. The full Nihti ride finished without a release.
+
+## Local reservation controller
+
+Every 100 ms the controller reads a common snapshot. It samples road
+footprints a metre apart through bends, up to 16 m in ordinary traffic
+and 29 m for opposing approaches, or farther when braking requires it.
+Before entering a rail crossing it checks through the exit, including
+three clear metres, up to 27 m. A longer shared lane needs a separate
+check for oncoming trams. The rail index keeps route
+distances so that check can follow the track around a bend. It also checks
+the actual movement available to a vehicle already in the crossing.
+
+At Koirasaaret and Korppaanmäki the next conflict can lie well beyond
+the first turn. A bus or convoy can enter a narrow lane against an inbound
+tram while the tram is still more than 200 m away. The opposing lane
+check looks along the next 260 m of track for a moving tram, or 70 m at
+up to 1 m/s. These are local settings based on those approaches. A tram
+serving a stop protects a shorter 26 m departure, enough for the nose,
+half a bus and the three-metre gap. A driver held at that entrance
+continues to wait between door closure and movement. A parked tram
+without such a claim leaves distant crossings available. When a road
+turns from one alignment into an opposing lane, the controller compares
+its heading 16 m ahead with the tram's direction and keeps the longer
+70 m check through a standstill. A driver already blocking departure
+can still clear the physical body.
+
+At Viiskulma, a service about 250 m behind the passenger tram could
+reserve a turn through it. The blocked cars then queued across the
+passenger tram's own path. The controller checks for a nearer stopped tram on
+the same alignment before granting that longer claim. It compares
+route distances on the same line and nearby track positions, headings
+and heights for lines that share rails. Both trams retain their physical
+clearance checks.
+
+A vehicle holds its current footprint even when it cannot move. A stopped
+queue cannot reserve a merge through its leader. When two approaches
+compete for the same exit the controller protects the leader's turning arc,
+including when a third car is blocking it. Only a future position counts
+when identifying a leader. Two cars at Eira had room to move but the
+45 cm margins around their bumpers still touched. Counting that as a
+future conflict left each car waiting for the other. At a tighter gap,
+aiming ahead around the bend swung the rear bumper into the follower.
+At up to 2 m/s a car can steer towards the lane tangent and then return
+to its ordinary heading. The correction uses a minimum turning radius
+of four metres. The centre follows the original lane and both the road
+and rail clearance checks still apply.
+
+Off the rails, a driver joining a stopped queue leaves the side street
+open if the projected stopping position would block cross traffic. Moving grants last for the
+distance through the conflict. The controller orders requests by an existing
+grant, waiting time, position in the crossing, speed and stable ID. A final
+footprint check can still veto movement. The controller keeps the existing
+outer simulation rings, persistent routes and fixed steps.
+
+The tram checks both ends of a road user's interpolation. It keeps the
+straight envelope and each articulated section at half-metre intervals.
+Five-metre groups cache a bound enclosing all corners of every section.
+The bound allows the diagonal of the clearance margin because a corner
+can use that margin on both axes at once. Only a negative bound test
+skips the individual checks. An opposing turn can use space beyond a
+tram's actual stop limit while the tram protects its present body and
+its remaining approach.
+
+When the road queue ends at another tram in motion or serving open doors,
+the following tram waits for that service. The road-only recovery clock
+starts afresh once that dependency clears. A stationary obstruction with
+no such dependency retains the original emergency passage. Its activation
+is a replay failure even on a different duty from the passenger's.
+
+Run the small cases separately from a city sweep.
+
+```sh
+node --test --test-concurrency=1 tests/road-clearance.test.mjs tests/traffic-parity.test.mjs
+node --test --test-name-pattern='road|diagnostic|cab braking' tests/separation.test.mjs
+```
+
+The optional fourth argument to `createTraffic` starts a fixture from
+directed edge indices, distances, speeds and stable IDs. The production
+planner still chooses legal turns. The tests compare interpolated traces
+in every input ordering and check a 20 cm margin for four approaches,
+four occupied exits, the Fredrikinkatu merge, both Eira gaps and a
+turning bus crossing a cycleway. Other cases cover the rear of a bus
+at a double track, an approaching tram around a
+bend, a rider crossing in front of a stopped queue, a waiting rider in
+a convoy and a queue waiting at open doors. The Kaivopuisto fixture
+holds the tram still for a further seven seconds after closing the doors
+and checks that both the opposing car and the tram can then leave.
+It also starts 30 m short of the berth with the doors closed.
+Two other cases distinguish a stop behind a car from a departure and
+check both tram orders on a shared approach.
+These are bounded checks. They do not prove liveness for every road graph.
+
+### Local verification on the release data
+
+The replay uses the 30-direction city copied from the owner's web-110
+worktree. SHA-256 values for the three compressed inputs follow.
+
+| Input | SHA-256 |
+| --- | --- |
+| `paths.rc` | `abad76d18680ba5011929cc699208ecf2e3d2191c122d21db385a9c6af0a2f92` |
+| `traffic.rc` | `3cd3b80929421292eab9168c9baa0bd850974906fc9b03977554e87c303408b8` |
+| `timetable.rc` | `3f9d999e5bf9946e18e4f47e95d9d5e2f2281847fa3b592a9cc6b0dbe447d190` |
+
+On the first local controller commit (`c26e7d1`), the 17:32 Kuusitie
+booking selected the 17:33 departure. It reached
+Olympiaterminaali at 15 Hz. The longest hold was 5.93 s. All 25 berths
+opened in order. Across 36,721 frames and 418,659 road-user observations
+the replay reported no contacts, excessive displacements, nearby losses
+or emergency releases on any duty. The first legs in all 30 directions
+passed at 07:30 and 15 Hz and at 17:32 and 60 Hz. Together those 60 runs
+covered 2,119,473 road-user observations with no emergency releases.
+The longest single hold was 88.97 s at Arabianranta on line 6. The
+first-leg sweep does not cover the middle or the end of those routes.
+These results describe a local branch. The public edition is unchanged.
+
+After the Eira and departure changes, the same full Kuusitie ride at
+15 Hz reached all 25 stops in 36,615 frames with 370 distinct actors
+and 407,501 road-user observations. There were no contacts, excessive
+displacements, nearby losses or recovery activations. The longest
+hold was 13.73 s at Alppila. The trip included 3.20 s of road-only
+waiting and 13.07 s behind another service through a road queue.

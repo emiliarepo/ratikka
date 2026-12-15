@@ -191,6 +191,8 @@ for(const hz of [15,60]){
   test('a persistent road obstruction releases only the delayed car at '+hz+' Hz',()=>{
     const table=fixture(),q=new Separation(table,95),id=table.runs[key][0][0].uid
     const road: RoadRoom=e=>e.key!==key||e.s>185?Infinity:Math.max(0,175-e.s)
+    let releases=0
+    road.recovery=car=>{if(car.uid===id)releases++}
     let heldAt: number|undefined,movedAt: number|undefined,served=false,last: SeenCar|undefined
     for(let i=0;i<118*hz;i++){
       const time=95+i/hz
@@ -206,6 +208,38 @@ for(const hz of [15,60]){
     assert(heldAt!==undefined&&movedAt!==undefined)
     assert.ok(movedAt-heldAt>29.7&&movedAt-heldAt<31,JSON.stringify({heldAt,movedAt}))
     assert.ok(served)
+    assert.equal(releases,1)
+  })
+  test('another tram clearing a road queue suspends recovery at '+hz+' Hz',()=>{
+    const cab=new Cab(fixture().routes[key],25)
+    const road:RoadRoom=()=>0
+    let releases=0,serving=true
+    road.recovery=()=>releases++
+    road.yielding=()=>serving
+    const hold=(seconds:number)=>{
+      for(let i=0;i<seconds*hz;i++)drive(cab,1/hz,{power:1},[],undefined,road)
+    }
+    hold(50)
+    assert.equal(cab.s,25)
+    serving=false
+    hold(28)
+    assert.equal(releases,0)
+    assert.equal(cab.s,25)
+    hold(4)
+    assert.equal(releases,1)
+    assert.ok(cab.s>25)
+  })
+  test('diagnostic replay can suppress recovery at '+hz+' Hz',()=>{
+    const cab=new Cab(fixture().routes[key],25)
+    const road:RoadRoom=()=>0
+    road.recovery=false
+    for(let i=0;i<45*hz;i++)drive(cab,1/hz,{power:1},[],undefined,road)
+    assert.equal(cab.s,25)
+    let releases=0
+    road.recovery=()=>releases++
+    for(let i=0;i<32*hz;i++)drive(cab,1/hz,{power:1},[],undefined,road)
+    assert.equal(releases,1)
+    assert.ok(cab.s>25)
   })
   test('a road timeout never releases a tram leader or replaces driver input at '+hz+' Hz',()=>{
     const cab=new Cab(fixture().routes[key],25)
@@ -215,6 +249,14 @@ for(const hz of [15,60]){
     hold(35,{})
     hold(29,{power:1})
     assert.equal(cab.s,25)
+    assert.equal(cab.toggleDoors(),'opening')
+    hold(35,{power:1})
+    assert.equal(cab.doors,1)
+    assert.equal(cab.s,25)
+    assert.equal(cab.toggleDoors(),'closing')
+    hold(31,{power:1})
+    assert.equal(cab.doors,0)
+    assert.equal(cab.s,25,'closing and interlock count towards the timeout')
     hold(2,{emergency:true,power:1})
     hold(31,{power:1},[{key,s:25+spacing}])
     assert.equal(cab.s,25)
