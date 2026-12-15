@@ -161,6 +161,7 @@ def survey(city, target=False):
                         obstacles[ident] = sh.Polygon(rings[0], rings[1:])
     walls = sh.STRtree([g for ident, g in obstacles.items() if ident not in platforms])
     lanes = {code: walk_lane(p, obstacles[code], walls) for code, p in platforms.items()}
+    overlaps = {code: len(walls.query(obstacles[code], predicate='intersects')) for code in platforms}
     long_stops = {t['code'] for k in keys[:4] for t in routes[k]['stops']}
     tree = sh.STRtree(list(obstacles.values()))
     ids = list(obstacles)
@@ -181,7 +182,8 @@ def survey(city, target=False):
                 code = t['code']
                 p = platforms[code]
                 clear = 30.4 if target and code in long_stops else p.get('flatLength', 24.97)
-                calls.append(dict(boarding(route, t, p, lengths, clear), walk=lanes[code]))
+                calls.append(dict(boarding(route, t, p, lengths, clear),
+                                  walk=lanes[code], wallHits=overlaps[code]))
             result[stock] = dict(calls=calls, sweep=sweep(route, lengths, tree, ids))
     return report
 

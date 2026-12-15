@@ -34,6 +34,7 @@ def test_candidate():
         assert report[key]['handoffM'] < .025
         for stock in ('X54', 'Valmet'):
             for call in report[key][stock]['calls']:
+                assert call['wallHits'] == 0, (key, call)
                 assert call['walk'] and call['landings'] == 5, (key, stock, call)
                 assert call['flatM'] > 0 and call['gapM'] < .41, (key, stock, call)
                 if call['rampM'] < 2.3:
