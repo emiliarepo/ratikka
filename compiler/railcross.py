@@ -56,8 +56,38 @@ def paver_remnant(city,bed,tracks,ways,roads):
     return Feature(bed.id+'-pavers',sh.union_all(pieces),dict(bed.p,priority=14.5))
 
 
+def surveyed_bed(city, track, footprint, radius):
+    """Keep fallback ballast off surveyed grass paving and its continuous verge."""
+    from shapely.ops import substring
+    clipped=[]
+    for bed in city.grass_beds.near(footprint):
+        clipped.append(bed.g)
+        name=bed.get('alueen_nimi')
+        if not name or bed.get('materiaali')!='Nurmikivi' or not at_grade(track):
+            continue
+        if track.g.intersection(bed.g).length < 2*radius:
+            continue
+        # A registered kerb can separate the two surveys by one ground texel.
+        joint=1/3
+        for field in city.streets.near(bed.g,joint):
+            if (field.get('alueen_nimi')!=name or field.get('material')!=GRASS
+                    or field.get('alatyyppi') not in ('Niityt','Nurmikko','Katuvihreä')
+                    or not field.g.intersects(footprint) or not at_grade(field)):
+                continue
+            rim=sh.line_merge(bed.g.boundary.intersection(field.g.buffer(joint)))
+            for edge in sh.get_parts(rim):
+                if edge.length>=4*radius:
+                    # Discard both end caps of the kerb tolerance. Wrapping a
+                    # corner would otherwise extend the bed past its survey.
+                    shared=substring(edge,joint,edge.length-joint).simplify(.001)
+                    clipped.append(field.g.intersection(shared.buffer(2*radius,cap_style='flat')))
+    return footprint.difference(sh.union_all(clipped)) if clipped else footprint
+
+
 def resolve(city):
     """YLRE records both beds and independent crossings as Ajorata, muu."""
+    from .tram_strip import resolve_reservations
+    resolve_reservations(city)
     green=[]
     paths=[]
     for f in city.streets.near(city.mainline):
