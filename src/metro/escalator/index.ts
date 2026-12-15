@@ -9,6 +9,7 @@ interface Options {
   rise: number
   width: number
   quality: 'light' | 'high'
+  lanes?: number
 }
 
 const landing = (run: number) => Math.min(.55, run * .07)
@@ -46,7 +47,7 @@ function ribbedAluminium(high: boolean) {
   return map
 }
 
-function conveyor(run: number, rise: number, span: number, width: number, high: boolean) {
+function conveyor(run: number, rise: number, span: number, laneCentres: readonly number[], laneDirs: readonly number[], high: boolean) {
   const comb = landing(run) * .63
   const length = run - 2 * comb
   const intervals = Math.ceil(length / Math.min(.395, .217 / slope(run, rise), comb))
@@ -78,18 +79,20 @@ function conveyor(run: number, rise: number, span: number, width: number, high: 
   geometry.computeVertexNormals()
   const map = ribbedAluminium(high)
   const material = new MeshPhongMaterial({ map, vertexColors: true, specular: 0x393e42, shininess: 28 })
-  const steps = new InstancedMesh(geometry, material, count * 2)
+  const laneCount = laneCentres.length
+  const steps = new InstancedMesh(geometry, material, count * laneCount)
   steps.instanceMatrix.setUsage(DynamicDrawUsage)
   const transform = new Matrix4().makeScale(pitch, 1, 1), speed = escalatorSpeed(run, rise)
   function update(seconds: number) {
-    for (let lane = 0; lane < 2; lane++) {
-      const sign = 2 * lane - 1
+    for (let lane = 0; lane < laneCount; lane++) {
+      const sign = laneDirs[lane]
+      const centre = laneCentres[lane]
       const distance = sign * seconds * speed
       const offset = distance - Math.floor(distance / pitch) * pitch
       for (let i = 0; i < count; i++) {
         const x = comb + (i - 1) * pitch + offset
         const y = escalatorHeight(x + pitch / 2, run, rise)
-        transform.setPosition(x, y, sign * width / 4)
+        transform.setPosition(x, y, centre)
         steps.setMatrixAt(lane * count + i, transform)
       }
     }
@@ -106,12 +109,27 @@ function conveyor(run: number, rise: number, span: number, width: number, high: 
   } }
 }
 
-export function createEscalator({ run, rise, width, quality }: Options) {
+export function createEscalator({ run, rise, width, quality, lanes = 2 }: Options) {
   const group = new Group(), high = quality === 'high'
   const frame = new Batch(p => p), panes: number[] = []
   const height = (x: number) => escalatorHeight(x, run, rise)
-  const span = width / 2 - .32, comb = landing(run) * .63
-  const belt = conveyor(run, rise, span, width, high)
+  const laneCount = Math.max(2, Math.min(4, Math.round(lanes)))
+  const lanePitch = width / laneCount
+  const span = lanePitch - .32, comb = landing(run) * .63
+  const laneCentres: number[] = []
+  const laneDirs: number[] = []
+  if (laneCount === 4) {
+    // Inner pair at ±0.9 m preserves walkable lane centres; outer pair flanks at ±2.7 m.
+    laneCentres.push(-lanePitch * 1.5, -lanePitch * .5, lanePitch * .5, lanePitch * 1.5)
+    laneDirs.push(-1, -1, 1, 1)
+  } else if (laneCount === 3) {
+    laneCentres.push(-lanePitch, 0, lanePitch)
+    laneDirs.push(-1, 1, 1)
+  } else {
+    laneCentres.push(-lanePitch * .5, lanePitch * .5)
+    laneDirs.push(-1, 1)
+  }
+  const belt = conveyor(run, rise, span, laneCentres, laneDirs, high)
   group.add(belt.steps)
   const segments = Math.ceil(run / 1.35)
   const nose = .218
@@ -123,8 +141,9 @@ export function createEscalator({ run, rise, width, quality }: Options) {
     stations.add(run - x)
   }
   const samples = [...stations].sort((a, b) => a - b)
-  for (const direction of [-1, 1]) {
-    const centre = direction * width / 4
+  for (let idx = 0; idx < laneCount; idx++) {
+    const centre = laneCentres[idx]
+    const direction = idx === 0 ? -1 : idx === laneCount - 1 ? 1 : 0
     for (const end of [0, run]) {
       const sign = end ? -1 : 1, y = height(end)
       frame.box(end + sign * comb / 2, y - .085, centre, comb, .088, span, 0x8b9599)
@@ -145,7 +164,7 @@ export function createEscalator({ run, rise, width, quality }: Options) {
         band(.145, 0, .16, .01, 0xffe6b2)
         band(.16, .01, .225, .055, 0xa2adb2, .38)
         band(.225, .055, .225, .16, 0xbec9cb)
-        if (side === direction) band(.225, .16, -.28, .16, 0x505962)
+        if (direction !== 0 && side === direction) band(.225, .16, -.28, .16, 0x505962)
         if (a < nose || b > run - nose) continue
         const A = point(a,.225,.084), B = point(b,.225,.084)
         const C = point(b,.91,.084), D = point(a,.91,.084)

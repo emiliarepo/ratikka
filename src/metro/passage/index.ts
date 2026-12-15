@@ -42,8 +42,11 @@ function wayfinding({station,label}:Layout) {
 export function createPassage(layout:Layout, quality:'light'|'high') {
   const {sample,length,flights,breaks,hall} = layout
   const group = new Group()
-  const banks = flights.map(({s,run,rise}) => {
-    const bank = createEscalator({run,rise:Math.abs(rise),width:3.6,quality})
+  const wideFlight = (f:{run:number;rise:number}) => Math.abs(f.rise) >= 6 && f.run >= 15
+  const banks = flights.map(f => {
+    const {s,run,rise} = f
+    const wide = wideFlight(f)
+    const bank = createEscalator({run,rise:Math.abs(rise),width:wide ? 7.2 : 3.6,lanes:wide ? 4 : 2,quality})
     const foot = sample(rise > 0 ? s : s+run)
     bank.group.position.set(foot.x,foot.y,foot.z)
     bank.group.rotation.y = Math.sign(rise)*Math.PI/2 - foot.bearing
@@ -72,7 +75,12 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
     if (span < 1e-6) continue
     if (hall && start >= hall.start-1e-6 && cuts[j] <= hall.end+1e-6) continue
     const count = Math.ceil(span/(high ? .34 : .48))
-    const belt = sample(start+span/2).carry > 0
+    const midS = start+span/2
+    const belt = sample(midS).carry > 0
+    const wideShaft = belt && flights.some(f => wideFlight(f) && midS >= f.s && midS <= f.s+f.run)
+    const wallHalf = wideShaft ? 3.6 : 1.8
+    const ceilHalf = wideShaft ? 2.65 : 1.21
+    const ceilY = wideShaft ? 3.88 : 3.54
     for (let i=0; i<count; i++) {
       const a = start+span*i/count, b = start+span*(i+1)/count
       const l = light(a), r = light(b)
@@ -84,18 +92,18 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
         tiles.quad([a,0,-1.8],[a,0,1.8],[b,0,1.8],[b,0,-1.8],0xcac7be,
           [l,l,r,r],1,(b-a)/3.6,a/3.6)
       } else {
-        strip(plain,-1.8,-.29,1.8,-.29,dark)
+        strip(plain,-wallHalf,-.29,wallHalf,-.29,dark)
       }
-      strip(plain,-1.21,3.54,1.21,3.54,0x596066)
+      strip(plain,-ceilHalf,ceilY,ceilHalf,ceilY,0x596066)
       for (const side of sides) {
-        const d = 1.8*side
+        const d = wallHalf*side
         strip(plain,d,-.29,d,.24,steel,.14,.67)
         strip(lining,d,.24,d,1.4,0xe7dfd0,.68,1.31)
         strip(plain,d,1.4,d,1.8,accent,.88,1.23)
         strip(lining,d,1.8,d,2.95,0xfffcf6,1.25,1.7)
-        strip(plain,d,2.95,1.21*side,3.54,0xd2d8d9,.74,.36)
-        strip(plain,1.23*side,3.44,1.23*side,3.53,dark)
-        strip(plain,1.23*side,3.44,1.13*side,3.44,0xffecc9,1.54,1.54)
+        strip(plain,d,2.95,ceilHalf*side,ceilY,0xd2d8d9,.74,.36)
+        strip(plain,(ceilHalf+.02)*side,ceilY-.1,(ceilHalf+.02)*side,ceilY-.01,dark)
+        strip(plain,(ceilHalf+.02)*side,ceilY-.1,(ceilHalf-.08)*side,ceilY-.1,0xffecc9,1.54,1.54)
         if (!belt) {
           strip(plain,d,.89,d-side*.08,.92,dark,.42,.8)
           strip(plain,d-side*.08,.92,d-side*.08,.97,steel,.6,1.2)
@@ -105,7 +113,31 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
         }
         if (high) {
           strip(plain,d-side*.006,1.48,d-side*.006,1.51,0xfff0d7)
-          strip(plain,side*.52,3.49,side*.52,3.54,dark)
+          strip(plain,side*(wideShaft ? 1.15 : .52),ceilY-.05,side*(wideShaft ? 1.15 : .52),ceilY,dark)
+        }
+      }
+    }
+    if (wideShaft) {
+      // Close the wider escalator shaft bulkheads cleanly where it meets the 3.6 m landings.
+      for (const [edge,sign] of [[start,1],[cuts[j],-1]] as const) {
+        for (const side of sides) {
+          const lo = side > 0 ? 1.8 : -3.6, hi = side > 0 ? 3.6 : -1.8
+          if (sign > 0) {
+            plain.quad([edge,-.29,lo],[edge,-.29,hi],[edge,ceilY,hi],[edge,ceilY,lo],0xd8d3c9)
+          } else {
+            plain.quad([edge,-.29,hi],[edge,-.29,lo],[edge,ceilY,lo],[edge,ceilY,hi],0xd8d3c9)
+          }
+        }
+      }
+      // Flanking turquoise-tinted glass inclined lift (vinohissi) enclosures along deep shafts.
+      for (const side of sides) {
+        const glassD = side * 3.45
+        for (let i = 0; i < count; i++) {
+          const a = start + span * i / count, b = start + span * (i + 1) / count
+          plain.quad([a,.35,glassD],[a,2.65,glassD],[b,2.65,glassD],[b,.35,glassD],0x6bb8c2,[.65,.85,.85,.65])
+        }
+        for (let s = start + 2; s < cuts[j] - 1; s += 3.5) {
+          plain.box(s,.25,glassD,.08,2.55,.08,steel)
         }
       }
     }
