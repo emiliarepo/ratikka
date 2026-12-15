@@ -34,7 +34,7 @@ node qa/metro_service.mjs web/city/metro.rc
 .venv/bin/python qa/metro_views.py
 ```
 
-The client check exercises the planner, cab controls, boarding, alighting, settings, street transfers and return to the menu. It checks control overlap and projected instrument bounds. The four viewport sizes are emulations. They do not measure memory pressure on a physical phone.
+The client check exercises the planner, cab controls, boarding, alighting, settings, street transfers and return to the menu. After entering from the street, it checks that City settings leave the saved clock alone and that Continue restores the same place and time. It also checks control overlap and projected instrument bounds. The four viewport sizes are emulations. They do not measure memory pressure on a physical phone.
 
 The view check starts the actual game, fixes the random seed and follows the same through trip in both directions. Each stop has a cab, window, exterior and walking view. The camera also samples each departure, tunnel midpoint and approach. The five-station run produced 160 matching camera pairs over Light and High. All 320 frames matched pixel for pixel at 15 and 60 simulation steps per second on the test machine. This comparison checks the rendered scene alone. The interactive test covers the controls and overlays.
 
