@@ -465,11 +465,11 @@ function build(station:Station,line:readonly Station[],quality:Quality,maps:Retu
       }
     }
     for(const dz of [-1.78*scale,0,1.78*scale]){
-      const end=front+s*run,rise=.16*Math.floor(run/.3)
+      const end=front+s*run,rise=.16*Math.floor(run/.3),seam=.83
       for(const k of sides){
         const a=z+dz+k*.095*scale
-        solid.quad([front,0,a],[end,0,a],[end,rise+.9,a],[front,.9,a],steel,[.49,.42,.94,1])
-        solid.quad([front,.83,a],[end,rise+.83,a],[end,rise+.94,a],[front,.94,a],black)
+        solid.quad([front,0,a],[end,0,a],[end,rise+seam,a],[front,seam,a],steel,[.49,.42,.94,1])
+        solid.quad([front,seam,a],[end,rise+seam,a],[end,rise+.94,a],[front,.94,a],black)
       }
       solid.quad([front,.94,z+dz-.1*scale],[end,rise+.94,z+dz-.1*scale],[end,rise+.94,z+dz+.1*scale],[front,.94,z+dz+.1*scale],black)
       box(front,0,z+dz,.1,.94,.2*scale,steel)

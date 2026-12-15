@@ -82,7 +82,8 @@ PROBE = """async ([stations,quality])=>{
 }"""
 
 
-def measure(out, only, moving, oblique):
+def measure(out, only, moving, oblique, limit):
+    failures = []
     out.mkdir(exist_ok=True, parents=True)
     data = json.loads(gzip.decompress((ROOT/'web/city/metro.rc').read_bytes()))
     with serve(ROOT/'web') as url, chromium() as client:
@@ -114,6 +115,8 @@ def measure(out, only, moving, oblique):
                                 original = normal
                                 mask = np.max(np.abs(normal - strict), axis=2) >= 4
                                 counts.append(int(mask.sum()))
+                                if limit is not None and counts[-1] > limit:
+                                    failures.append((tag, counts[-1]))
                                 (out/f'{tag}.png').write_bytes(b64decode(images[0]))
                                 overlay = normal.copy()
                                 overlay[mask] = (255, 0, 170)
@@ -122,6 +125,8 @@ def measure(out, only, moving, oblique):
                                 assert np.array_equal(original, normal), tag
                 print(name, quality, counts, sum(counts), flush=True)
             page.close()
+    if failures:
+        raise AssertionError(f'Depth changes above {limit} pixels per view: {failures}')
 
 
 if __name__ == '__main__':
@@ -130,5 +135,6 @@ if __name__ == '__main__':
     parser.add_argument('station', nargs='*')
     parser.add_argument('--moving', action='store_true', help='also sample one second of platform walking')
     parser.add_argument('--oblique', action='store_true', help='also look across the aisle at the central beams')
+    parser.add_argument('--limit', type=int, help='fail on any view with more depth-sensitive pixels')
     args = parser.parse_args()
-    measure(args.out, args.station, args.moving, args.oblique)
+    measure(args.out, args.station, args.moving, args.oblique, args.limit)

@@ -30,7 +30,7 @@ The Rautatientori walk adds 15 positions per side to the six standard views. Lig
 
 The floor and ceiling own the horizontal contact faces of boxes inside the hall, including the western islands' textured roofs. A cap that extends beyond the tapered ceiling stays closed. The end walls meet the vault at its spring line. Ruoholahti has separate central and side spans. Hakaniemi's battens and the stone between them share each chord of the vault. The name ribbon retains its original lettering and painted spans.
 
-The largest remaining clusters follow the escalator rails. At Hakaniemi the steel sides and black handrails share a 7 cm strip along the slope. Before the hall changes, centre rays through 66 of 78 affected pixels in one light aisle view hit both colours at the same distance. The same join appears in the Kamppi, Helsingin yliopisto and Rautatientori views. Recheck these after the bank changes.
+The largest remaining clusters in the first pass followed the escalator rails. At Hakaniemi the steel sides and black handrails shared a 7 cm strip along the slope. Before the hall changes, centre rays through 66 of 78 affected pixels in one light aisle view hit both colours at the same distance. The same join appears in the Kamppi, Helsingin yliopisto and Rautatientori views. The final pass cuts the steel at the lower edge of the black rail in every bank.
 
 ## Geometry cost
 
@@ -41,3 +41,16 @@ Six alternating browser builds of all eight rooms after two warmups per version 
 ## Line 12 controls
 
 The five-second `DRIVE` replay in [streaming.py](../qa/streaming.py) ran with both walk and drive for 12-0 and 12-1 at both rates and both quality extremes. All 16 runs passed the movement, tile selection and WebGL checks. Each walk covered 8.73 m. Cab travel was 35.35 m on 12-0 and 52.13 m on 12-1. The distances matched across rates and quality settings.
+
+## Shared handrail edge
+
+Both colours now meet at a single 0.83 m seam along the slope. Repeating the six static poses at both quality levels across ten stations produced 63 depth-sensitive pixels in 120 views. The two previous passes measured 941 and 403 with those cameras. No final pose exceeded three pixels. The two Hakaniemi aisle and soffit pairs that had shown the repeating stripe now contain isolated edges.
+
+The moving Rautatientori and Hakaniemi checks included 152 views with both oblique controls. The largest change was nine pixels at Rautatientori. These counts measure sensitivity to equal depth at one resolution. A player may still notice shimmer from very thin lines, lighting or a different device.
+
+Keep new stations in the same sweep. For the 960 × 540 Metal reference, flag a new 4 × 4 patch or an equivalent number of scattered pixels in a single view. Save all normal frames and magenta overlays before failing so that the affected joints can be found.
+
+```sh
+.venv/bin/python qa/station_depth.py --limit 15 --oblique --out .local/all-rooms
+.venv/bin/python qa/station_depth.py --limit 15 --moving --oblique Rautatientori Hakaniemi --out .local/walk
+```
