@@ -13,14 +13,14 @@ type Quality='light'|'high'
 const sides=[-1,1]
 const steel=0x9ca3a6,black=0x282d33,red=0xc93320,white=0xfff7e6
 
-function build(station:Station,quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[]){
+function build(station:Station,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[]){
   const group=new Group()
   group.name=station.fi
   const {world,half,length,local,centre}=stationFrame(station)
   const hall=halls[station.id]
   const grid=station.id==='1000103',blue=station.id==='1000104'
   const high=quality==='high'
-  const {map:atlas,rows}=signs(station)
+  const {map:atlas,rows}=signs(station,line)
   const solid=new Batch(world),rock=new Batch(world,maps.stone),tiles=new Batch(world,maps.floor)
   const letters=new Batch(world,atlas),dots=new Batch(world,maps.tactile)
   const box=solid.box.bind(solid)
@@ -292,7 +292,7 @@ function build(station:Station,quality:Quality,maps:ReturnType<typeof finishes>,
 
 export function createStations(stations:readonly Station[],quality:Quality){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
-  const rooms=stations.map(station=>build(station,quality,maps,obstacles))
+  const rooms=stations.map(station=>build(station,stations,quality,maps,obstacles))
   for(const room of rooms)group.add(room.group)
   return {group,obstacles,
     update({x,y,z}:{x:number;y:number;z:number}){

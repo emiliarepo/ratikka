@@ -56,11 +56,12 @@ export function finishes(){
   return {stone,floor,tactile}
 }
 
-export function signs(station:Station){
+export function signs(station:Station,line:readonly Station[]){
+  const east=line[line.length-1],west=line[0]
   const rows=[
     [station.fi,station.sv],
     ...station.entrances.map(e=>['↑   '+e.label+'    Ulos','Utgång']),
-    ['Itään','Österut'],['Länteen','Västerut'],['',''],['','']
+    ['Itään  ·  '+east.fi,east.sv],['Länteen  ·  '+west.fi,west.sv],['',''],['','']
   ]
   const map=paint(1024,rows.length*160,c=>{
     rows.forEach(([fi,sv],i)=>{
@@ -73,19 +74,19 @@ export function signs(station:Station){
         c.fillText('Metro',30,y+34)
         c.fillStyle='#df4220'
         c.fillRect(50,y+86,924,8)
-        for(let j=0;j<3;j++){
-          c.fillStyle='#343233'
-          c.beginPath()
-          c.arc(165+j*345,y+90,6,0,Math.PI*2)
-          c.fill()
-          c.fillStyle='#faf9ed'
-          c.fillRect(162+j*345,y+87,6,6)
-        }
-        c.fillStyle='#383736'
+        c.textAlign='center'
         c.font='bold 32px Arial'
-        c.fillText('Kamppi',99,y+62)
-        c.fillText('Rautatientori',413,y+132)
-        c.fillText('Helsingin yliopisto',703,y+62)
+        line.forEach((stop,j)=>{
+          const x=(j+.5)*1024/line.length,here=stop.id===station.id
+          c.fillStyle=here?'#ba2713':'#343233'
+          c.beginPath()
+          c.arc(x,y+90,here?13:9,0,Math.PI*2)
+          c.fill()
+          c.fillText(stop.fi,x,y+(j%2?132:55),Math.min(346,2*Math.min(x,1024-x)-12))
+          c.fillStyle='#faf9ed'
+          c.fillRect(x-4,y+86,8,8)
+        })
+        c.textAlign='start'
         return
       }
       if(i===6){
