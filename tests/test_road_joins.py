@@ -28,12 +28,12 @@ def fixture(tmp_path):
     blocked = np.zeros_like(h, dtype='u1')
     ways, streets = [outline, bridge, bank], [street]
 
-    def run():
+    def run(*, walls=(), walks=(), audit=False):
         def encode(a):
             return base64.b64encode(a.tobytes()).decode()
         pack(tmp_path/'tiles/-1_0.rc', dict(i=-1, k=0, factor=1, h=encode(h), ground=encode(ground),
-             blocked=encode(np.packbits(blocked, bitorder='little')), walls=[], paths=[]))
-        repair(paths, ['-1_0'], tmp_path, Layer(ways), Layer(streets), Layer([sea]))
+             blocked=encode(np.packbits(blocked, bitorder='little')), walls=walls, paths=walks))
+        repair(paths, ['-1_0'], tmp_path, Layer(ways), Layer(streets), Layer([sea]), audit=audit)
         return paths['crossings']
 
     return run, ways, streets, h, ground, blocked
@@ -49,6 +49,7 @@ def test_mesh_joins_only_dry_road(tmp_path):
     assert area.contains(sh.Point(-1.8, 5.2))
     assert area.intersection(sh.Polygon(deck['outline'])).area == 0
     assert sh.box(-2, 5, -1.65, 6).covers(area)
+    assert run(audit=True) == [deck, join]
     assert run() == [deck, join]
 
 
@@ -71,4 +72,23 @@ def test_protected_approaches(tmp_path, reason):
         streets[0].g = sh.Polygon([(-3, 4), (0, 6), (0, 4), (-3, 6)])
     if reason == 'dry':
         h[5, -2] = 300
+    assert len(run()) == 1
+
+
+def test_other_levels_and_barriers_remain_clear(tmp_path):
+    run, ways, *_ = fixture(tmp_path)
+    deck, _ = run()
+    assert run(walks=[['walk', [[-1.8, 0, 3], [-1.8, 0, 7]]]]) == [deck]
+    assert run(walls=[['wall', [[[-2, 5], [-1, 5], [-1, 6]]]]]) == [deck]
+    deck['rim'] = [[-1.65, 3, 5, 1], [-1.65, 3, 6, 0]]
+    assert run() == [deck]
+    deck['rim'] = []
+    ways.append(Feature('w4', sh.LineString([(-2, 3), (-2, 7)]),
+                        dict(highway='service', layer='-1', tunnel='yes')))
+    assert run() == [deck]
+
+
+def test_requires_connected_approach(tmp_path):
+    run, ways, *_ = fixture(tmp_path)
+    ways[-1].g = sh.LineString([(-7, 5), (-.1, 5)])
     assert len(run()) == 1
