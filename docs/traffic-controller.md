@@ -84,6 +84,9 @@ The driver directly blocking it and those further ahead in the queue
 can use the exit beyond the tram's stop limit. The current articulated body
 remains protected. A parked tram releases its departure claim. A tram
 serving passengers still protects an opposing turn during the door cycle.
+If the tram already occupies a turn, stopping there can trap the queue
+it needs to pass. When the full tram can clear the turn and still stop
+10 m before contact with the opposing car, it can finish crossing.
 See [street traffic](traffic.md) for the crossing fixtures.
 
 ## Reading a replay

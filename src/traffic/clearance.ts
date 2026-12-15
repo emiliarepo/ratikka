@@ -143,6 +143,14 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
                 path=Array.from({length:18},(_,k)=>sample(a,2*k+1))
                 paths.set(a,path)
               }
+              // A tram already across a turn cannot give it back by
+              // stopping there. Keep the full stop before the opposing
+              // body if it leaves the whole turn clear again.
+              if(direct&&d+j>10){
+                const present=boxes(t,start),stop=boxes(t,i-dir*10/pitch)
+                if(path.some(q=>present.some(b=>contact(q,b,.17)))&&
+                  !path.some(q=>stop.some(b=>contact(q,b,.17))))continue
+              }
               for(let k=Math.max(0,d+j-38);k<d+j;k+=pitch){
                 const approach=boxes(t,start+dir*k/pitch)
                 if(path.some(q=>approach.some(b=>contact(q,b,.17)))){
