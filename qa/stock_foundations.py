@@ -49,9 +49,10 @@ def candidates(city, buildings, counts):
         yield key,f,b,o
 
 
-def replay(select=candidates, verify=None):
+def replay(select=candidates, verify=None, *, approach_only=False):
     packed = PackedCity(OUT)
-    buildings = registry('buildings').by_id
+    registry_layer = registry('buildings')
+    buildings = registry_layer.by_id
     ways,nodes = osm()
     bridges = Layer(f for f in ways if f.get('bridge') not in (None,'no'))
     sea = completed_water(ways)[0]
@@ -67,12 +68,17 @@ def replay(select=candidates, verify=None):
         return np.array([sea.touches(sh.MultiPoint(xy),1)])
 
     land = SimpleNamespace(h=h,height=height,in_water=water)
-    city = SimpleNamespace(land=land,ways=ways,nodes=nodes,bridges=bridges,
+    city = SimpleNamespace(buildings=registry_layer,land=land,ways=ways,nodes=nodes,bridges=bridges,
                            crossings=Layer([]),tracks=tracks,counts=Counter())
     counts = Counter()
     changes = {}
     for key,f,b,o in select(packed,buildings,counts):
-        if protected(city,f.g,f.g,separate_doors=True):
+        blocked = protected(city,f.g,f.g,separate_doors=True)
+        if approach_only:
+            if not blocked or protected(city,f.g,f.g,separate_doors=True,approaches={}):
+                counts['no exterior approach exemption'] += 1
+                continue
+        elif blocked:
             counts['protected registry'] += 1
             continue
         # The local replay loads a one-tile halo only.
