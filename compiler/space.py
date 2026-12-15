@@ -36,6 +36,21 @@ def paint(layers, shape, transform):
     return burned([(f.g,f.get('material')) for f in layers],shape,transform)
 
 
+def near_water(sea, points):
+    """Keep the few long shorelines on the prepared side of the distance test."""
+    candidates = np.zeros(len(points), dtype=bool)
+    for water in sea:
+        sh.prepare(water.g)
+        candidates |= sh.dwithin(water.g, points, 2.)
+    # Keep the original point-first predicate for rounding at the clearance limit.
+    near = np.zeros(len(points), dtype=bool)
+    indices = np.flatnonzero(candidates)
+    if len(indices):
+        hits = sea.index.query(points[indices], predicate='dwithin', distance=1.15)
+        near[indices[hits[0]]] = True
+    return near
+
+
 def tree_kind(f):
     species = str(f.get('suku') or f.get('genus') or '').lower()
     if 'pinus' in species:
@@ -200,9 +215,9 @@ class Space:
             # than mapped grates. Cull using exact vector geometry at the end.
             h = self.city.land.height(chosen)
             check = sh.points(chosen)
-            ok = h > .50
+            ok = (h > .50) & ~near_water(self.city.land.sea, check)
             for layer,margin in ((self.city.tracks,3.25),(self.city.buildings,1.3),
-                                 (self.city.platforms,1.),(self.city.land.sea,1.15)):
+                                 (self.city.platforms,1.)):
                 near = layer.index.query(check,predicate='dwithin',distance=margin)
                 ok[near[0]]=False
             size = rng.uniform(.72,1.28,len(h))
