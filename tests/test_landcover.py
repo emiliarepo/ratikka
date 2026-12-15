@@ -33,6 +33,7 @@ def test_holes_reserves_and_priorities(monkeypatch,factor):
     ring = box(0,0,40,40).difference(box(1,1,5,5))
     patch = Feature('r17',ring,dict(material=WOOD,priority=0))
     monkeypatch.setattr(landcover,'relations',lambda: [patch])
+    monkeypatch.setattr(landcover,'hsy_features',lambda *a,**k: ())
     def layer(g,**tags):
         return Layer([Feature('test',g,tags)])
     empty = Layer([])

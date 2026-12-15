@@ -171,36 +171,77 @@ def protected(city):
             yield Feature(f.id,area_only(sh.Polygon(f.g)),{})
 
 
-def _cut_feature(f, reserves, layers, sea, extra_cuts=None):
-    cuts = [p.g for p in reserves.near(f.g)]
+def _cut_feature(f, reserves, layers, sea, extra_cuts=None, prebuffered=False):
+    geom = f.g
+    sh.prepare(geom)
+    cuts = []
+    for p in reserves.near(geom):
+        if geom.intersects(p.g):
+            if p.g.covers(geom):
+                return None
+            cuts.append(p.g)
     for layer, margin in layers:
-        cuts.extend(p.g.buffer(margin) if margin else p.g for p in layer.near(f.g, margin))
-    cuts.extend(p.g.intersection(f.g.envelope) for p in sea.near(f.g))
+        if prebuffered or not margin:
+            for p in layer.near(geom):
+                if geom.intersects(p.g):
+                    if p.g.covers(geom):
+                        return None
+                    cuts.append(p.g)
+        else:
+            cuts.extend(p.g.buffer(margin) for p in layer.near(geom, margin))
+    for p in sea.near(geom):
+        if geom.intersects(p.g):
+            if p.g.covers(geom):
+                return None
+            cuts.append(p.g.intersection(geom.envelope))
     if extra_cuts is not None:
-        cuts.extend(p.g for p in extra_cuts.near(f.g))
-    g = area_only(f.g.difference(sh.union_all(cuts))) if cuts else f.g
+        for p in extra_cuts.near(geom):
+            if geom.intersects(p.g):
+                if p.g.covers(geom):
+                    return None
+                cuts.append(p.g)
+    if not cuts:
+        g = geom
+    elif len(cuts) == 1:
+        g = area_only(geom.difference(cuts[0]))
+    else:
+        g = area_only(geom.difference(sh.union_all(cuts)))
     if g.area >= 1:
         return Feature(f.id, g, f.p)
     return None
 
 
+def _prebuffer_layers(layers):
+    out = []
+    for layer, margin in layers:
+        if margin:
+            buffered = Layer([Feature(p.id, p.g.buffer(margin, quad_segs=4), {}) for p in layer])
+            out.append((buffered, 0))
+        else:
+            out.append((layer, 0))
+    return tuple(out)
+
+
 def recover(city):
     reserves = Layer(protected(city))
-    layers = ((city.tracks,3.25),(city.platforms,1.),(city.bridges,0),
-              (city.crossings,0),(city.buildings,1.3),(city.grass_beds,0),(city.trees,1.))
+    layers = _prebuffer_layers(((city.tracks,3.25),(city.platforms,1.),(city.bridges,0),
+                                (city.crossings,0),(city.buildings,1.3),(city.grass_beds,0),(city.trees,1.)))
     for f in sorted(relations(),key=lambda f:f.id):
-        kept = _cut_feature(f, reserves, layers, city.land.sea)
+        kept = _cut_feature(f, reserves, layers, city.land.sea, prebuffered=True)
         if kept is not None:
             yield kept
 
 
 def recover_hsy(city, root=None):
+    features = sorted(hsy_features(root), key=lambda f: f.id)
+    if not features:
+        return
     reserves = Layer(protected(city))
     surveyed = Layer([f for f in city.surfaces if f.get('priority', 0) > 0])
-    layers = ((city.tracks,3.25),(city.platforms,1.),(city.bridges,0),
-              (city.crossings,0),(city.buildings,1.3),(city.grass_beds,0),(city.trees,1.))
-    for f in sorted(hsy_features(root), key=lambda f: f.id):
-        kept = _cut_feature(f, reserves, layers, city.land.sea, extra_cuts=surveyed)
+    layers = _prebuffer_layers(((city.tracks,3.25),(city.platforms,1.),(city.bridges,0),
+                                (city.crossings,0),(city.buildings,1.3),(city.grass_beds,0),(city.trees,1.)))
+    for f in features:
+        kept = _cut_feature(f, reserves, layers, city.land.sea, extra_cuts=surveyed, prebuffered=True)
         if kept is not None:
             yield kept
 
