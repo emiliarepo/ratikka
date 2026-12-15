@@ -32,6 +32,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--colours', action='store_true', help='Sample optional municipal wall and roof colours')
     parser.add_argument('--week', help='Service Monday in the downloaded HSL feed')
+    parser.add_argument('--metro', action='store_true', help='Include the central M1 and M2 section')
     parser.add_argument('--mac', action='store_true', help='Also build the local macOS app')
     args = parser.parse_args()
     command = [install(), '-B', 'scripts/build.py', '--fetch']
@@ -39,6 +40,8 @@ def main():
         command.append('--colours')
     if args.week:
         command.extend(['--week', args.week])
+    if args.metro:
+        command.append('--metro')
     if args.mac:
         command.append('--mac')
     subprocess.run(command, cwd=ROOT, check=True)

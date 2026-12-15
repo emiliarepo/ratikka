@@ -45,11 +45,33 @@ def test_setup_uses_local_interpreter_and_forwards_options(monkeypatch, tmp_path
                       dict(cwd=setup.ROOT, check=True))]
 
 
+def test_metro_extra_uses_the_installed_service_week(monkeypatch, tmp_path):
+    city = tmp_path / 'city'
+    city.mkdir()
+    cache = tmp_path / '.local'
+    (cache / 'metro').mkdir(parents=True)
+    monkeypatch.setattr(build, 'CITY', city)
+    monkeypatch.setattr(build, 'ROOT', tmp_path)
+    calls = []
+    monkeypatch.setattr(build, 'python', lambda *args: calls.append(args))
+    blob = gzip.compress(json.dumps(dict(week='2026-12-14')).encode())
+    (cache / 'metro' / 'metro.rc').write_bytes(blob)
+    meta = dict(service=dict(week='2026-12-21'), extras=[])
+    with pytest.raises(ValueError, match='service week'):
+        build.install_metro(meta)
+    assert not list(city.iterdir()) and not meta['extras']
+    meta['service']['week']='2026-12-14'
+    build.install_metro(meta)
+    assert calls == [('-m', 'compiler.metro')]*2
+    assert (city / 'metro.rc').read_bytes() == blob
+    assert meta['extras'] == ['metro.rc']
+
+
 def test_cached_build_skips_acquisition(monkeypatch):
     calls=[]
     monkeypatch.setattr(build.sys, 'argv', ['build.py'])
     monkeypatch.setattr(build, 'run', lambda *command: calls.append(command))
-    monkeypatch.setattr(build, 'extras', lambda: calls.append(('extras',)))
+    monkeypatch.setattr(build, 'extras', lambda metro: calls.append(('extras',)) if not metro else pytest.fail('unexpected metro'))
     monkeypatch.setattr(build.shutil, 'which', lambda _: None)
     build.main()
     assert ('npm','run','build') in calls
