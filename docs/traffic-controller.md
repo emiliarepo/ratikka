@@ -1,0 +1,193 @@
+# Road movement planning
+
+The controller plans ten times per simulated second. A driver
+can inspect a bend beyond the distance they can reserve. This distinction
+matters when a lane doubles back over itself or two turns use the same
+piece of road in opposite directions.
+
+## How a movement gets space
+
+Each driver samples their route before anyone moves. The request records
+where they would first meet another body, a protected tram approach or a
+stopped queue. The crossing test follows the whole road footprint until
+it has three clear samples beyond the track. A bus must have room for
+its rear. On a continuous shared street the controller checks a bounded
+section of the lane and repeats the check as traffic advances.
+
+The controller visits each neighbouring pair once, with the lower ID first.
+It looks 36 m along each route even if a tram temporarily blocks one
+of them. If neither path meets the other's current footprint, the two
+drivers can use ordinary priority. Otherwise the controller tests
+combinations of distances along the two paths. For example, cell
+`(4, 2)` places the drivers four and two metres along their respective
+routes. Overlapping bodies with a 45 cm approach margin exclude a cell.
+
+Starting at the far edges of the grid, a clear cell can reach an exit
+if either driver can advance one metre to another cell with an exit.
+The driver also needs the same 2 m stopping buffer as in the actual
+speed calculation. A manoeuvre that requires rolling forward into this
+buffer can look possible on paper and still leave both drivers braking.
+There is one more condition in the two metres before a track. A single
+step into a crossing needs a clear path to its far side while the other
+driver stays put. The scan records the next collision in each row and
+column to check this without rescanning the path. This catches a stopped
+car blocking the bus's turn while the bus approaches the car's exit.
+
+An entirely clear row also identifies a place where one driver can
+stand while the other takes the whole turn. A clear column does the
+same for the other driver. When each car blocks the other's path,
+a driver outside the crossing waits while one on the rails can move
+towards such a gap.
+
+A reachable first metre can be enough to open the other turn. If both
+drivers would brake to a stop because their second cell has no exit,
+one may take the first step in priority order. The second cell must
+also be physically clear for that driver. A body within the 2 m buffer
+or a blocked crossing still prevents entry. The controller checks again
+before each tick of motion.
+
+The planner stores one row of this grid. Two stopped drivers reuse
+the geometric result until one moves. The controller checks the tram
+and every other driver again on each tick.
+
+A closed queue needs a separate capacity check. At network creation the
+controller searches from each split for a short directed return. It groups
+the shortest available loop under 72 m, twice the local planning distance.
+A road belongs to at most one such loop. Before admitting more drivers,
+the controller accounts for the length of each circulating vehicle, its
+2 m stopping buffer and the 45 cm approach margin. It keeps 36 m available
+for the next crossing where space permits. The entrance stop leaves
+space for the entrant's nose and 6 m for half the length of a bus.
+An empty loop can always admit one driver. This check can hold an entrant
+upstream. It cannot stop a driver already on the loop.
+
+A grant covers only the reachable part of the current request. A driver
+already taking a turn retains priority while the rear clears. Among other
+drivers, the longer wait wins, followed by track occupancy, speed and
+stable ID. A final check of the actual steering and body position can stop
+a granted movement. No waiting time can cancel the physical constraint.
+
+A tram with demand retains its approach while an existing queue drains.
+The driver directly blocking it and those further ahead in the queue
+can use the exit beyond the tram's stop limit. The current articulated body
+remains protected. A parked tram releases its departure claim. A tram
+serving passengers still protects an opposing turn during the door cycle.
+See [street traffic](traffic.md) for the crossing fixtures.
+
+## Reading a replay
+
+`traffic.inspect(focus, radius)` reports the latest fixed-step position,
+heading, speed, wait, current road and blocker. A blocker can limit speed
+well before the driver stops. The reason distinguishes a body, a rail
+sweep, an opposing tram, an exit constraint, loop capacity and another
+driver's grant.
+
+`committed` records a live movement reservation. `grant` gives the planned
+clear distance in metres before movement, including the stopping buffer
+deduction.
+
+`traffic.profile()` returns counts since `begin()`. Each nearby pair
+needs at most 37 by 37 distance combinations. The counters distinguish
+all pairs, cached pairs and pairs that required a grid. `cells` counts
+grid cells visited and `peakCells` is the maximum across one tick.
+Dense local queues still cost more than sparse traffic. The bound is
+per pair, with the number of neighbours set by the active street grid.
+
+## Replaying the failures
+
+Build the client and tooling, then run the focused road tests.
+
+```sh
+npm run build
+node --test --test-concurrency=1 tests/road-clearance.test.mjs tests/traffic-parity.test.mjs
+```
+
+With the prepared city, these two bookings reproduced both failures
+before the rewrite. The commands below use the original host. Omit
+`--no-recovery` on a host with a permanent hard limit.
+
+```sh
+node qa/flow_sweep.mjs --hz=15 --no-recovery --case=1-1,4,07:07,0,1 --case=9-1,5,11:17,0,26
+```
+
+On the Friday departure, two consecutive cars on a folded lane each
+needed the other to leave first. On Saturday the tram stopped at 2,770 m
+behind another mutual refusal. Test both a moving leader and a temporary
+obstruction. An early grant can close the opposing driver's exit even
+when neither body touches at the time of the decision.
+
+Inspect the road loop audit as well as the tram's arrival. During
+development a complete Saturday ride passed the original blockage but
+left a circular queue at a later crossing. A subsequent run found a bus
+and car waiting across two adjacent stop lines. The tests include
+translated and rotated junctions, changes in approach distance, input
+permutations, two tracks and a loop with a waiting tram. The opposing
+U-turns also start on both sides of a sample boundary. Before the
+passing-gap check, changing one start by centimetres could turn a
+successful traversal into a permanent queue.
+
+## Local evidence
+
+The controller at `4f0e159` ran on the city identified by the
+[1.3.0 checksums](traffic.md#local-130-replay) with recovery disabled.
+At 15 Hz the Saturday booking visited all 27 calls in 39,982 frames, with 446,726
+road observations. The longest duty hold was 6.67 s. The controlled tram
+had no road wait and the road audit detected no 45 s loop. At 60 Hz
+the same booking reached all 27 calls in 159,917 frames with 1,786,248
+observations, a 6.77 s peak hold, no road wait and no stalled loop.
+
+A diagnostic copy of the replay recorded work on a shared M1 Max under
+Node 20.18.0. CPU time includes the host, validation and logging. This
+does not measure browser or GPU frame times.
+
+| Full Saturday 9-1 | 15 Hz | 60 Hz |
+| --- | ---: | ---: |
+| Fixed road ticks | 26,654 | 26,652 |
+| Movement requests | 696,078 | 695,675 |
+| Nearby pairs | 738,306 | 738,780 |
+| Cached pairs | 200,180 | 200,163 |
+| Grids | 323,508 | 321,170 |
+| Grid cells | 442,882,452 | 439,681,730 |
+| Peak cells per tick | 188,922 | 191,660 |
+| Process CPU seconds | 220.17 | 291.78 |
+
+On the same controller, six first-leg bookings also passed at 15 and
+60 Hz without recovery. Use the case values below with `--case=`.
+The two extra bookings on line 12 exercise shifts outside the original
+failure set. Times in this table are seconds.
+
+| Case | Peak hold, 15 Hz | Peak hold, 60 Hz | Road wait, 15 Hz | Road wait, 60 Hz |
+| --- | ---: | ---: | ---: | ---: |
+| `1-1,4,07:07,0,1` | 0.53 | 0.40 | 0.47 | 0.40 |
+| `1-1,0,07:30,0,1` | 0.53 | 0.40 | 0.47 | 0.40 |
+| `6-1,0,17:32,0,1` | 40.27 | 40.37 | 0.80 | 0.80 |
+| `3-1,0,17:32,0,1` | 0 | 0 | 0 | 0 |
+| `12-0,0,09:13,0,1` | 0 | 0 | 0 | 0 |
+| `12-1,3,14:41,0,1` | 0 | 0 | 0 | 0 |
+
+The long Arabianranta hold remains. These replays cannot establish
+network-wide liveness. The planner observes a finite distance, and its
+pairwise exit checks cannot prove a solution for a larger group. A road
+system with several overlapping loops can also exceed the capacity
+model, which groups disjoint short loops within each mode.
+
+### Paired CPU measurement
+
+Three pairs of fresh Node processes ran the Nihti first leg
+`--case=13-0,0,17:32,0,1 --hz=15 --no-recovery`. Each process used the
+same host and city. The baseline used the traffic code immediately
+after the opposing-turn precheck, before the movement planner. The
+middle pair reversed the order. The table gives process CPU seconds
+for each replay loop, including validation and tile reads.
+
+| Controller | Pair 1 | Pair 2 | Pair 3 | Median |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 4.317 | 4.395 | 4.301 | 4.317 |
+| Movement planner | 4.731 | 4.873 | 4.546 | 4.731 |
+
+The median rose by 9.6% on this leg. Both versions passed all three
+runs with 1,455 frames each and no duty hold. Different movement
+decisions produced 6,439 observations per baseline run and 6,447
+per planner run. The planner visited at most 6,845 cells in one tick
+here. The peak on Saturday 9 was much higher. This short comparison
+does not estimate the cost of the busiest intersections.
