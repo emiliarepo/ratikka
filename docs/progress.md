@@ -321,3 +321,9 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 - #244 records the [West to Espoo cut](../cinema/espoo/README.md). #245 reduces redundant terrain uploads and fits [additional windows](whole-openings.md) on sloping walls. #246 restores the [Olympia](olympia.md) forecourt barriers without closing the path below the elevated deck.
 - The [5, 5T and 7 checks](full-replays.md) and [line 8 review](line-8-review.md) covered 24 rides, 498 calls and 24 transfers. The selector and map remove Beta from those four services in the next build. [Line 9](line-9-review.md) still stopped on four of eight full rides. Its label stays.
+
+### First metro journeys • 15 December 2026
+
+- [The five-station client](metro.md) joins Ruoholahti to Hakaniemi, with M1 and M2 services, an M300 cab and saloon, ten street transfers, live boards, passenger movement, platform performances and bilingual calls. The station levels and train details include estimates.
+- [Both timetable builds](metro-service.md) passed 320 sampled drives and 256 passenger rides after the dispatcher correction. Independent delayed handoffs retained at least 91.30 m between sampled train centres. The first implementation let a delayed train fall back onto the next service.
+- Checked all ten entrance round trips on Chromium and phone-sized WebKit. All 160 camera pairs matched at 15 and 60 Hz. The public 1.4.0 edition still has trams only.
