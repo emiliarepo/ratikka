@@ -8,7 +8,8 @@ import pytest
 from scripts import build, receipt, setup
 
 
-@pytest.mark.parametrize('lines', [None,'12','12,13','12,13,11'])
+@pytest.mark.parametrize('lines', [None,'12','12,13','12,13,11',
+                                   '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15'])
 def test_sources_precede_mesh_selection(lines, monkeypatch):
     commands = []
     monkeypatch.setattr(build, 'python', lambda *args: commands.append(args))
@@ -22,6 +23,11 @@ def test_sources_precede_mesh_selection(lines, monkeypatch):
     assert commands.index(('sources/rails/match.py',)) < mesh
     assert ('sources/hsl/convert.py','--week','2026-12-14') in commands
     extended = ('sources/north/build.py','all')
+    regional = ('sources/region/normalize.py','--buildings')
+    if lines and '15' in lines.split(','):
+        assert commands.index(regional)<commands.index(('sources/extent/build.py',))<mesh
+    else:
+        assert regional not in commands
     if lines == '12':
         assert extended not in commands
     else:
