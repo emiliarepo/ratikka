@@ -385,3 +385,8 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - The release history panel passed in six desktop and phone layouts. The Sites package contains the game only. Keep the 117-second trailer and both earlier exports on local storage.
 - #264 and #265 reached main. The 117-second [combined film](../cinema/journey/README.md) uses fresh station footage. Both local exports passed full decoding at 3,510 frames each. Only source and instructions entered Git.
 - Published the game as Sites revision 25. The desktop replay matched all 3,646 downloadable files, and the WebKit phone replay checked all 21 exits at 60 Hz. Both public addresses served the checked metro pack, landing renderer, speech and release history.
+
+### RATIKKA 1.8.1, 15 December
+
+- The owner chose to ship the tested traffic controller unchanged. The eight line 9 runs reached 216 of 216 stops, up from 154. Six passed the full road checks. A car and cyclist blocked each other on both Monday outbound runs, so line 9 stays in Beta.
+- The five compiled controller modules matched the trial byte for byte. Road lanes, timetable and paths matched. Only the traffic pack's city metadata differed. Both release history tests passed.
