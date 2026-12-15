@@ -110,7 +110,38 @@ def adjacent_paving(way, shape, footprint):
     return not inside.is_empty and paving.disjoint(inside)
 
 
-def protected(city, shape, footprint=None, *, separate_doors=False):
+def exterior_approach(way, shape):
+    """Allow only an at-grade footway ending at an exterior wall."""
+    if (way.get('highway')!='footway' or way.get('area')=='yes'
+            or way.get('covered') not in (None,'no') or way.get('layer') not in (None,'0')
+            or way.get('level') not in (None,'0') or way.g.geom_type!='LineString'
+            or way.g.is_closed):
+        return False
+    # A short overlap accounts for survey rounding at a mapped door.
+    # Require the other end outside and veto paths running through a floor.
+    ends = sh.get_point(way.g,[0,-1])
+    distances = sh.distance(ends,shape)
+    return (distances.min()<=.65 and distances.max()>.65
+            and way.g.intersection(shape).length<=.35)
+
+
+def recessed_approach(path, slab, registry):
+    """The measured wall can span a recess in the registered outline."""
+    overlap = path.intersection(slab)
+    crossing = path.intersection(slab.boundary)
+    if (crossing.geom_type!='Point' or crossing.is_empty or overlap.geom_type!='LineString'
+            or overlap.length>3 or not sh.contains(slab,sh.get_point(path,[0,-1])).any()):
+        return False
+    # Require both ends of the spanning wall to agree with the registry.
+    # An offset footprint or a path continuing beyond the wall is ambiguous.
+    ring = sh.get_coordinates(slab.exterior)
+    sides = sh.linestrings(np.stack((ring[:-1],ring[1:]),axis=1))
+    touched = sides[sh.distance(sides,crossing)<1e-6]
+    return (len(touched)==1 and registry.distance(crossing)>.35
+            and (sh.distance(sh.get_point(touched[0],[0,-1]),registry.boundary)<=.35).all())
+
+
+def protected(city, shape, footprint=None, *, separate_doors=False, approaches=None, registry=None):
     if city.bridges.touches(shape,2) or city.crossings.touches(shape,2):
         return True
     if any(n.get('barrier')=='gate' or (n.get('entrance') and not separate_doors)
@@ -122,7 +153,12 @@ def protected(city, shape, footprint=None, *, separate_doors=False):
                 or way.get('indoor') or way.get('entrance')):
             return True
         if way.get('highway') and not adjacent_paving(way, shape, footprint):
-            return True
+            if (registry is not None and approaches and way.id in approaches
+                    and recessed_approach(way.g,shape,registry)):
+                continue
+            if approaches is None or not exterior_approach(way,shape):
+                return True
+            approaches[way.id] = way.g
     return False
 
 
@@ -224,13 +260,15 @@ def fit(city, f, b, origin):
     if (grade.min()<35 or gap.max()>165 or gap.min() < -360
             or -40 < gap.max() < 2):
         return 0
-    if city.land.in_water(points).any() or protected(city,f.g,f.g,separate_doors=gap.max()>=2):
+    approaches = {} if gap.max()>=2 else None
+    if city.land.in_water(points).any() or protected(
+            city,f.g,f.g,separate_doors=approaches is not None,approaches=approaches):
         return 0
     lines = sh.linestrings(world)
     matched = sh.covers(f.g.boundary.buffer(.35),lines)
     if evidence is not None:
         matched &= evidence
-    partial = evidence is not None or not matched.all()
+    partial = bool(approaches) or evidence is not None or not matched.all()
     footprint = f.g
     if partial:
         # A registry recess or annex can disagree with one side of the
@@ -239,7 +277,8 @@ def fit(city, f, b, origin):
         if gap.max()<2 or not matched.any():
             return 0
         footprint, = sh.get_parts(sh.polygonize(lines))
-        if protected(city,footprint,footprint,separate_doors=True):
+        if protected(city,footprint,footprint,separate_doors=True,
+                     approaches=approaches or None,registry=f.g):
             return 0
         for layer in ('tracks','platforms'):
             if hasattr(city,layer) and getattr(city,layer).touches(footprint,1.9):
@@ -281,6 +320,9 @@ def fit(city, f, b, origin):
     doors = [node.g for node in city.nodes.near(footprint,1.) if node.get('entrance')]
     if doors:
         take &= sh.distance(lines,sh.union_all(doors)) > .65
+    if approaches:
+        # Keep the entire edge clear, including both faces at a corner.
+        take &= sh.distance(lines,sh.union_all(list(approaches.values()))) > 1.9
     if not take.any():
         return 0
     faces = panels(edges[take],base,depth[take])
