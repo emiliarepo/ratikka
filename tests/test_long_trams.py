@@ -8,7 +8,8 @@ import shapely as sh
 
 from compiler.geo import CACHE, OUT, xz
 from compiler.vitolaiturit import x54_flat_length
-from qa.long_trams import VALMET, X54, boarding, survey
+from compiler.vehicle_fit import VALMET, X54, boarding, long_routes
+from qa.long_trams import survey
 
 
 def test_straight_jamb_margins():
@@ -22,15 +23,35 @@ def test_straight_jamb_margins():
     assert boarding(route, dict(stop, s=52), p, X54)['landings'] == 4
 
 
+def test_both_directions_need_actual_usable_edges():
+    stops = [dict(s=s, side=1, code=code) for s, code in ((30, 'A'), (80, 'B'))]
+    platforms = [dict(code=t['code'], start=t['s']-16, end=t['s']+16, flatLength=30.4,
+                      width=2.5, side=1, points=[[t['s']+d, 0, 0, 1, 0] for d in (-16, 16)]) for t in stops]
+    routes = {key: dict(length=110, first=30, last=80, points=[[0, 0, 0], [110, 0, 0]],
+                        stops=[t.copy() for t in stops]) for key in ('4-0', '4-1', '5T-0', '5T-1')}
+    turns = {k: dict(to=k[:-1]+str(1-int(k[-1])), reverse=False) for k in routes}
+    paths = dict(routes=routes, turns=turns, platforms=platforms)
+    long_routes(paths)
+    assert {key for key, route in routes.items() if route.get('longTram')} == {'4-0', '4-1'}
+    routes['4-1']['stops'][0]['s'] += 2
+    long_routes(paths)
+    assert not any(route.get('longTram') for route in routes.values())
+    routes['4-1']['stops'][0]['s'] -= 2
+    del platforms[1]['flatLength']
+    long_routes(paths)
+    assert not any(route.get('longTram') for route in routes.values())
+
+
 def test_candidate():
     if not (OUT/'paths.rc').exists():
         pytest.skip('Needs packed central city')
     with gzip.open(OUT/'paths.rc') as stream:
         paths = json.load(stream)
-    if '4-0' not in paths['routes']:
-        pytest.skip('Needs lines 4 and 5')
-    report = survey(OUT, target=True)
+    if '4-0' not in paths['routes'] or not any('flatLength' in p for p in paths['platforms']):
+        pytest.skip('Needs lines 4 and 5 with measured ramp lengths')
+    report = survey(OUT)
     for key in ('4-0', '4-1', '5-0', '5-1'):
+        assert paths['routes'][key]['longTram'] is True
         assert report[key]['handoffM'] < .025
         for stock in ('X54', 'Valmet'):
             for call in report[key][stock]['calls']:
