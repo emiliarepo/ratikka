@@ -9,7 +9,7 @@ import shapely as sh
 from shapely.geometry import shape
 
 from .geo import BOUND, CACHE, GEODATA, Feature, Layer, area_only, read, xz
-from .layout import FLOWERS, GRASS, PAVE, ROCK, SHRUB, SOIL, WOOD, main_surface
+from .layout import FLOWERS, GRASS, GRAVEL, PAVE, ROCK, SHRUB, SOIL, WOOD, main_surface
 
 # HSY land-cover layers carry negative priorities strictly below surveyed surfaces
 # (>= 1) and OSM multipolygon relations (-1..0), so surveyed streets, courtyards,
@@ -19,12 +19,16 @@ HSY_CLASS = {
     'maanpeite_puusto_15_20m_2024': (WOOD, -2.1),
     'maanpeite_puusto_10_15m_2024': (WOOD, -2.2),
     'maanpeite_puusto_2_10m_2024': (SHRUB, -2.3),
+    'maanpeite_avokalliot_2024': (ROCK, -2.4),
     'maanpeite_avokallio_2024': (ROCK, -2.4),
     'maanpeite_paljas_maa_2024': (SOIL, -2.5),
     'maanpeite_matala_kasvillisuus_2024': (GRASS, -2.6),
     'maanpeite_muu_avoin_matala_kasvillisuus_2024': (GRASS, -2.7),
+    'maanpeite_pellot_2024': (GRASS, -2.75),
     'maanpeite_pelto_2024': (GRASS, -2.75),
+    'maanpeite_paallystamaton_tie_2024': (GRAVEL, -2.78),
     'maanpeite_paallystetty_tie_2024': (PAVE, -2.8),
+    'maanpeite_muu_vetta_lapaisematon_pinta_2024': (PAVE, -2.9),
     'maanpeite_muu_paallystetty_pinta_2024': (PAVE, -2.9),
 }
 
