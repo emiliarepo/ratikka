@@ -299,6 +299,12 @@ def build(limit=None):
             info(len(meta['cells']),'cells',round(total/1e6,2),'MB')
     from .contact import Clearance, compile_contact
     paths['contact']=compile_contact(paths, Clearance(paths, meta['cells'], city.ways, city.streets))
+    if JOKERI and '-16_-29' in meta['cells']:
+        from .jokeri_station import fit_tile
+        tile=OUT/'tiles/-16_-29.rc'
+        before=tile.stat().st_size
+        fit_tile(paths,tile)
+        total+=tile.stat().st_size-before
     pack(OUT/'paths.rc',paths)
     info('Suspension sites',len(paths['contact']))
     horizon(spaces,blocks,crowns)
