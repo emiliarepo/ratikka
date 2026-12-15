@@ -1108,6 +1108,14 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   function conflict(a:Actor,b:Actor,rejoining=false){
     if(overlaps(a.p,b.p,.45)||trapsPair(a,b,sample,overlaps))return true
     const dot=a.p.tx*b.p.tx+a.p.tz*b.p.tz
+    // A dormant driver does not own road space. Keep the remaining
+    // swept exit of an active crossing clear when that driver rejoins,
+    // including turning lanes whose current headings are not opposing.
+    if(rejoining&&b.lease>0&&dot<.8){
+      for(let d=.25;d<=Math.min(lookahead,Math.ceil(b.lease));d+=.25){
+        if(overlaps(a.p,sample(b,d),.45))return true
+      }
+    }
     // A short car turn can cut across a cycleway even when the current
     // headings are not opposing. Only inspect nearby mixed approaches;
     // a same-direction follower can still queue behind a rider.
