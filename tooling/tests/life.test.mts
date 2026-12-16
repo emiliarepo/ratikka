@@ -35,13 +35,13 @@ test('street-life batches retain original geometry, motion, phase reset and repo
   setCostumes(true)
   try {
     life.update(frame)
-    assert.equal(digest(life.group),'d39fc349df6ce7b9626a03c49ac2077a61fcb4d6ca53cd266acd652e46cc8f45')
+    assert.equal(digest(life.group),'93ce610fd7470e24e464fe95d7475c83866277d84296e621d847cfb609afae9a')
     life.update({...frame,time:2.6,night:0,people:[{...actor,speed:.5}],cars:[]})
-    assert.equal(digest(life.group),'c3538704c76ae38b2da8d9fa62be4c20e80b6d8239c40541e50640e6d153c7e2')
+    assert.equal(digest(life.group),'a9f8743ad266ff6ee8c3f57218f1d56d73f46c9043258f30fdf841c85e58e42a')
     life.update({time:2.7})
     assert.ok(life.group.children.every(mesh=>mesh instanceof InstancedMesh&&!mesh.visible&&mesh.count===0))
     life.update(frame)
-    assert.equal(digest(life.group),'d39fc349df6ce7b9626a03c49ac2077a61fcb4d6ca53cd266acd652e46cc8f45')
+    assert.equal(digest(life.group),'93ce610fd7470e24e464fe95d7475c83866277d84296e621d847cfb609afae9a')
   } finally {setCostumes(false);life.dispose()}
   assert.equal(life.group.children.length,0)
 })

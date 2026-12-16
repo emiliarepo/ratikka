@@ -6,6 +6,7 @@ import type {Session,JourneyView,TrainView} from '../core/session.js'
 import type {Ground} from '../core/spatial.js'
 import type {Position} from '../interior/index.js'
 import {Passenger} from './passenger.js'
+import {HeadBob} from './bob.js'
 import type {FlightInput} from '../lento/flight.js'
 import type {Bird} from '../lento/index.js'
 
@@ -23,6 +24,7 @@ export const names:Record<JourneyView|'free',string>={cab:'Driver',saloon:'Windo
 
 export class Lens{
   private passenger=new Passenger()
+  private bob=new HeadBob()
   eye:T.PerspectiveCamera
   ground:Pick<Ground,'surface'>
   yaw=0; pitch=0; wheel=0
@@ -49,6 +51,7 @@ export class Lens{
     this.yaw=this.pitch=this.wheel=0
     this.smoothY=null
     this.cut=true
+    this.bob.reset()
   }
   look(game:Session,dx:number,dy:number){
     if(this.bird)return this.bird.look(dx,dy)
@@ -123,6 +126,7 @@ export class Lens{
     if(this.smoothY===null||this.cut)this.smoothY=p.y
     this.smoothY=damp(this.smoothY,p.y,15,dt)
     const height=this.smoothY+1.657
+    const gait=this.bob.sample(dt,g.velocity.x,g.velocity.z,p.bearing,opts.reduced,this.cut)
     eye.position.set(p.x,height,p.z)
     eye.rotation.set(p.pitch,-p.bearing,0,'YXZ')
     if(third){
@@ -142,8 +146,13 @@ export class Lens{
       eye.position.y+=clear*.207
       eye.rotation.x-=.113
       g.showAvatar=clear>.88
+    }else{
+      eye.position.x+=gait.side*Math.cos(p.bearing)
+      eye.position.y+=gait.y
+      eye.position.z+=gait.side*Math.sin(p.bearing)
+      eye.rotation.set(p.pitch+gait.pitch,-p.bearing,gait.roll,'YXZ')
     }
-    this.frame(opts.fov+(third?0:this.wheel*19),0,0,third?.35:.14)
+    this.frame(opts.fov+(third?gait.fov*.65:this.wheel*19+gait.fov),0,0,third?.35:.14)
   }
   train(g:Session,fleet:CameraFleet,dt:number,opts:LensSettings){
     const cam=this.eye,train=g.train,route=g.route,mode=g.view
@@ -159,6 +168,12 @@ export class Lens{
       let vertical=fov+(mode==='cab'?0:5)+(portrait?12:0)+lift*46
       if(g.standing||mode==='saloon'&&fleet.player.seats?.[g.seat]){
         vertical=this.passenger.update(cam,g,fleet.player,dt,opts.reduced,vertical,this.yaw,this.pitch,!!touch)
+        if(g.standing&&g.rider&&!opts.reduced){
+          const gait=this.bob.sample(dt,g.velocity.x,g.velocity.z,g.rider.bearing,opts.reduced,this.cut,.55)
+          cam.position.addScaledVector(desired.set(gait.side,gait.y,0).applyQuaternion(cam.quaternion),1)
+          cam.rotateZ(gait.roll)
+          cam.rotateX(gait.pitch)
+        }
       }else cameraInCar(cam,fleet.player,mode,this,rev!==!!train.flip,g.seat,touch,lift)
       this.frame(vertical,0,-lift*.402)
     }else if(mode==='front'){

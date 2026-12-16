@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {clamp} from '../core/route.js'
+import {HeadBob} from '../view/bob.js'
 import {createBores} from './bore/index.js'
 import {createCrowd} from './crowd/index.js'
 import {createDisplays} from './displays/index.js'
@@ -32,6 +33,7 @@ export interface MetroSettings {
   calls:boolean
   speech:number
   captions:boolean
+  reduced?:boolean
 }
 
 function audioMix(context:AudioContext,caption:(line:string|null)=>void){
@@ -77,6 +79,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const cars=new Map<string,Car>()
   let selected:View='saloon',yaw=0,pitch=0,zoom=1
   let previousSpeed=0
+  const bob=new HeadBob()
+  let wasWalking=false,lastWalkX=0,lastWalkZ=0,walkFov=0
   const screenSize=new T.Vector2()
   const landingPlane=new T.Plane()
   const landingClip=[landingPlane]
@@ -95,6 +99,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function reset(){
     choose(journey.mode==='drive'?'cab':'saloon')
     previousSpeed=journey.train?.speed??0
+    wasWalking=false;walkFov=0;bob.reset()
     mix?.sound.reset()
   }
   function cabin(p:M300Pose,startYaw:number,startPitch:number){
@@ -105,14 +110,26 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const p=model.cab()
     cabin({...p,x:p.x-retreat*p.tx,z:p.z-retreat*p.tz},0,-.12)
   }
-  function compose(retreat:number,own?:Car):View{
+  function compose(retreat:number,own:Car|undefined,dt:number,paused:boolean):View{
     const eye=camera.position
     if(journey.walking){
       const p=journey.person
-      eye.set(p.x,p.y+1.66,p.z)
-      camera.rotation.set(p.pitch,-p.bearing,0,'YXZ')
+      const step=paused?0:dt
+      let vx=0,vz=0
+      const cut=!wasWalking||!(step>0&&step<=.4)||Math.hypot(p.x-lastWalkX,p.z-lastWalkZ)>10*step+.05
+      if(!cut){
+        vx=(p.x-lastWalkX)/step
+        vz=(p.z-lastWalkZ)/step
+      }
+      wasWalking=true;lastWalkX=p.x;lastWalkZ=p.z
+      const gait=bob.sample(step,vx,vz,p.bearing,!!settings.reduced,cut)
+      walkFov=gait.fov
+      eye.set(p.x+gait.side*Math.cos(p.bearing),p.y+1.66+gait.y,p.z+gait.side*Math.sin(p.bearing))
+      camera.rotation.set(p.pitch+gait.pitch,-p.bearing,gait.roll,'YXZ')
       return 'platform'
-    }else if(own&&journey.train){
+    }
+    wasWalking=false;walkFov=0
+    if(own&&journey.train){
       if(selected==='cab')cab(own.model,retreat)
       else if(selected==='saloon')cabin(own.model.seat('left'),.47,-.09)
       else{
@@ -190,13 +207,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     // The instrument panels span 1.18 m, about one metre ahead of the eye.
     // Retreat above the seat before widening the view on narrow screens.
     const retreat=clamp(.73/aspect-1,0,.4)
-    const view=compose(retreat,own)
+    const view=compose(retreat,own,dt,paused)
     const eye=camera.position
     const near=[...cars.values()].filter(car=>car.near)
     for(const car of near)car.riders?.update(car.model,j.clock,car.frame.doors,car===own&&view==='saloon')
     exchange.update(j.clock,eye,near)
     const minFov=view==='cab'?2*Math.atan(.65/((1+retreat)*aspect))*180/Math.PI:0
-    const fov=clamp(Math.max(minFov,settings.fov+(aspect<.82?10:0))/zoom,32,105)
+    const fov=clamp(Math.max(minFov,settings.fov+(aspect<.82?10:0)+walkFov)/zoom,32,105)
     if(camera.aspect!==aspect||camera.fov!==fov){
       camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
     }
