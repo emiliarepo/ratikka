@@ -133,7 +133,7 @@ final class Launcher: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         // Only explicit clicks from the bundled credits can leave this app.
         if action.navigationType == .linkActivated, let link = url {
             if link.scheme == "ratikka" && link.host == "app" && link.path == "/data.html" {
-                NSWorkspace.shared.open(URL(string: "https://ratikka-helsinki.emialis.chatgpt.site/data.html")!)
+                NSWorkspace.shared.open(URL(string: "https://ratikka.emiliarepo.dev/data.html")!)
                 return decisionHandler(.cancel)
             }
             if link.absoluteString == "https://github.com/emiliarepo/ratikka" {

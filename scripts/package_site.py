@@ -182,32 +182,15 @@ def city_extras(extras, metro):
     return [name for name in extras if metro or name != 'metro.rc']
 
 
-def assemble(destination, project, revision, target='sites', include_city=True):
-    if target not in ('sites', 'cloudflare'):
-        raise ValueError('Unknown packaging target: ' + target)
-    if destination == ROOT or (destination/'.openai').is_symlink():
+def assemble(destination, revision, include_city=True):
+    if destination == ROOT:
         raise ValueError('Use a dedicated staging directory.')
-    if target == 'sites':
-        if not project or not re.fullmatch(r'appgprj_[A-Za-z0-9_-]+', project):
-            raise ValueError('Pass the registered project ID for the private build.')
-        if (destination/'dist').exists() and not (destination/'.openai/hosting.json').is_file():
-            raise ValueError('Refusing to overwrite an unrelated directory.')
-        if (destination / '.openai/hosting.json').exists():
-            current = json.loads((destination / '.openai/hosting.json').read_text())
-            if current.get('project_id') != project:
-                raise ValueError('Refusing to replace a different site.')
-        cfg = destination / '.openai'
-        cfg.mkdir(parents=True, exist_ok=True)
-        package = {'project_id': project, 'static': {'directory': 'dist'}}
-        (cfg / 'hosting.json').write_text(json.dumps(package, indent=2) + '\n')
-    else:
-        destination.mkdir(parents=True, exist_ok=True)
-        cfg = destination / '.openai'
+    destination.mkdir(parents=True, exist_ok=True)
     reference = ROOT / '.local/reference/ratikka'
     excluded = {hashlib.sha256(p.read_bytes()).digest() for p in reference.rglob('*') if p.is_file()}
     commit = git('rev-parse','--verify',revision+'^{commit}').decode().strip()
     folder = destination / 'dist'
-    if folder.is_symlink() or cfg.is_symlink():
+    if folder.is_symlink():
         raise ValueError('Staging paths must be local folders.')
     with tempfile.TemporaryDirectory(dir=destination) as tmp:
         base=Path(tmp)
@@ -281,8 +264,7 @@ def assemble(destination, project, revision, target='sites', include_city=True):
                     verify('city/'+name,data)
                     data=compact(data)
                 put('city/'+name,data)
-        if target == 'cloudflare':
-            put('_headers', CLOUDFLARE_HEADERS.encode())
+        put('_headers', CLOUDFLARE_HEADERS.encode())
         files = [p for p in base.rglob('*') if p.is_file()]
         size = sum(p.stat().st_size for p in files)
         if folder.is_dir():
@@ -295,11 +277,9 @@ def assemble(destination, project, revision, target='sites', include_city=True):
 
 if __name__ == '__main__':
     args=argparse.ArgumentParser(description=__doc__)
-    args.add_argument('project',nargs='?',default=None,help='Site ID for ChatGPT Sites (omitted with --target cloudflare)')
-    args.add_argument('--target',choices=('sites','cloudflare'),default='sites')
     args.add_argument('--no-city',action='store_true',help='Omit web/city (when /city/* is served directly from Cloudflare R2)')
     args.add_argument('--revision',default='HEAD')
     args.add_argument('--out',type=Path,default=None)
     opts=args.parse_args()
-    out=opts.out or (ROOT/'.local/cloudflare' if opts.target=='cloudflare' else ROOT/'.local/sites/helsinki')
-    assemble(out.resolve(),opts.project,opts.revision,target=opts.target,include_city=not opts.no_city)
+    out=opts.out or ROOT/'.local/cloudflare'
+    assemble(out.resolve(),opts.revision,include_city=not opts.no_city)
