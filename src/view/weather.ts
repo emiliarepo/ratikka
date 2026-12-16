@@ -136,7 +136,12 @@ const skyVertex=`
     gl_Position=clip.xyww;
   }
 `
+// Wind controls speed, not the position reached over the whole scene.
+export function cloudTravel(previous:number,seconds:number,wind:number){
+  return previous+(seconds>0&&Number.isFinite(seconds)&&wind>0&&Number.isFinite(wind)?seconds*wind:0)
+}
 const skyFragment=declaration+`
+  uniform float cloudPhase;
   varying vec3 ray;
   uniform highp sampler3D banks;
   void main(){
@@ -157,7 +162,7 @@ const skyFragment=declaration+`
       // Six samples through a bank, bottom to top. Perspective is softened
       // near the sea line to integrate distant banks into the air colour.
       vec2 slope=d.xz/(h+.125);
-      vec2 drift=vec2(.00091,.00036)*t*wind;
+      vec2 drift=vec2(.00091,.00036)*cloudPhase;
       vec2 base=slope*.266+drift+vec2(.33,.72);
       float erosion=.065*(noise(base*116.)-.5)+.034*(noise(base*284.)-.5);
       float cover=.565+.037*amber+erosion-.46*(cloud-.59)+.14*(noise(base*6.)-.5);
@@ -334,7 +339,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
     grains:{value:noiseTexture()},reflection:{value:mirror.texture},
     mirrorClip:{value:new T.Matrix4()},sunDir:{value:v3(0,1,0)},
     sunlight:tint(),skyTop:tint(),skyMid:tint(),horizon:tint(),cloudLight:tint(),cloudShade:tint(),
-    t:scalar(),night:scalar(),cloud:scalar(),mist:scalar(),wind:scalar(),rain:scalar(),snow:scalar(),
+    t:scalar(),cloudPhase:scalar(),night:scalar(),cloud:scalar(),mist:scalar(),wind:scalar(),rain:scalar(),snow:scalar(),
     sunBright:scalar(),haze:scalar(),showMirror:scalar(),amber:scalar(),
     wallGrain:{value:new T.Vector2(.96,.086)},
     canopyLight:{value:v3(1.34,1.36,1.38)},
@@ -419,11 +424,14 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
   }
 
   function update({time,hour,season,weather,wind=.57}:SkyTime,camera:Pick<T.Camera,'position'>,
-                  forward:T.Vector3,lighting?:Lighting){
+                  forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/200)*200
     water.position.z=Math.round(camera.position.z/200)*200
     u.t.value=mod(time,18000)
+    // Keep cloud travel on its own shared clock: neither scene time jumps
+    // nor switching between the street and Metro reset the phase.
+    u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
     u.cover.value=lighting?.cover??0
     u.adaptation.value=lighting?.adaptation??0
     const key=[Math.floor(hour*3600),season,weather,lighting?(lighting.post?2:1):0].join(' ')
