@@ -237,7 +237,12 @@ export class CityView {
     this.terrain=terrainKit(meta,horizon,weather,this.metrosilta?.terrainCut)
     this.layers.terrain.add(this.terrain.distant)
     if(this.piers)this.layers.bridges.add(this.piers.group)
-    for(const g of [this.bridges.group,this.pasila?.group,this.rata?.group,this.piers?.group,this.terrain.distant]){
+    for(const g of [
+      this.bridges.group,this.crossings.root,this.pasila?.group,this.rata?.group,this.piers?.group,
+      this.terrain.distant,this.skyline.group,this.ring.group,this.halli.group,this.university.group,
+      ...this.square.map(s=>s.group),this.hameentie.group,this.jokeri.group,this.aalto.group,
+      this.neighbours.group,this.kalasatama?.group,this.kulosaari?.group,this.redi?.group,this.tripla?.group,
+    ]){
       freezeStatic(g)
     }
     if(mobile){
@@ -413,6 +418,7 @@ export class CityView {
     }
     this.zoo=createZoo({ground})
     this.layers.landmarks.add(this.zoo.group)
+    freezeStatic(this.zoo.group)
   }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false){
     this.select(p.x,p.z,p.tx,p.tz)
