@@ -245,13 +245,17 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
     direction.set(1,0,0).applyQuaternion(section.quaternion)
     local.copy(p).sub(section.position)
     const side=local.dot(direction)
-    if(side<0)direction.negate()
+    // Hysteresis near the tram centerline prevents the mirror normal from
+    // flipping 180 degrees back and forth as the car curves in chase views.
+    if(Math.abs(side)<.35&&lastSide.lengthSq()>.5){
+      if(direction.dot(lastSide)<0)direction.negate()
+    }else if(side<0)direction.negate()
     // Reflect the observer at the nearest section instead of fixing an
     // environment camera to the middle of the tram. The image stays attached
     // to the street as the observer walks alongside a stopped vehicle.
     const paneMoved=paneEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(paneRotation))<.99998||
       direction.dot(lastSide)<.9999
-    const paneStride=paneMoved?(high?4:5):10
+    const paneStride=paneMoved?(high?2:3):10
     const paneOverdue=cut||tick-pane.last>=paneStride+2
     if(paneOverdue||(!defer&&(tick-pane.last>=paneStride||paneEye.distanceToSquared(p)>3.2||
        Math.abs(camera.quaternion.dot(paneRotation))<.995||

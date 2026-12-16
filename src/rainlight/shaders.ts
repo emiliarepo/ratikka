@@ -99,12 +99,11 @@ export function glazing(shader:Shader){
 
       vec3 face=inverseTransformDirection(normal,viewMatrix);
       float side=smoothstep(.72,.994,abs(dot(rlMirror,face)));
-      // Allow the back of an articulated section to look in a slightly
-      // different direction. Keep the near reflection pinned to the pane.
-      vec2 warp=vec2(0.,.0009*sin(pane.y*9.+pane.x*.8));
-      vec3 streets=mix(sky,rlSample(sky,pane+ray*6.,warp,.36),side);
+      // Sample the prefiltered mip level without world-space wobble so low-res
+      // planar street reflections stay steady on moving tram windows.
+      vec3 streets=mix(sky,rlSample(sky,pane+ray*6.,vec2(0.),1.35),side);
       streets*=mix(.35,1.,smoothstep(-.29,.04,ray.y));
-      outgoingLight=outgoingLight*.24+streets*vec3(.78,.89,1.)*(.51+.45*rim);
+      outgoingLight=min(outgoingLight,vec3(1.1))*.16+streets*vec3(.78,.89,1.)*(.51+.45*rim);
       diffuseColor.a=min(.89,.65+rim*.27);
       if (!gl_FrontFacing)`)
 }
