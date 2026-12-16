@@ -111,10 +111,19 @@ def props(path, keys):
 
 
 def building_findings(tile):
-    """Flag buildings with degenerate heights, floating bases or wet footprints."""
+    """Flag buildings with degenerate heights, floating bases or wet footprints.
+
+    Rooftop/podium upper sections whose footprint overlaps a lower building in the
+    same tile reaching `b['base'] - FLOAT_LIMIT` are treated as podium-supported.
+    """
     h, i, k = heights(tile), tile['i'], tile['k']
+    buildings = tile['buildings']
+    polys = []
+    for b in buildings:
+        rings = b.get('rings') or ()
+        polys.append([Polygon(shell, holes) for shell, *holes in rings])
     result = []
-    for b in tile['buildings']:
+    for idx, b in enumerate(buildings):
         reasons = []
         if b['top'] <= b['base']+MIN_HEIGHT:
             reasons.append('degenerate')
@@ -122,7 +131,16 @@ def building_findings(tile):
         top = max(ring, default=None)
         if top is not None and not b.get('landmark'):
             if b['base'] > top+FLOAT_LIMIT:
-                reasons.append('floating')
+                # Check if another building's roof supports this upper section (e.g. Tripla/REDI towers).
+                supported_by_podium = False
+                for j, other in enumerate(buildings):
+                    if j == idx or other['top'] < b['base'] - FLOAT_LIMIT:
+                        continue
+                    if any(p.intersects(q) for p in polys[idx] for q in polys[j]):
+                        supported_by_podium = True
+                        break
+                if not supported_by_podium:
+                    reasons.append('floating')
             if top < WATER_Y-.05:
                 reasons.append('underwater')
         if reasons:

@@ -17,7 +17,7 @@ from shapely import LineString, Point, box
 
 from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
                   cells,xz,BOUND,SOUTH,FULL,JOKERI)
-from .layout import City,MATERIALS
+from .layout import City,MATERIALS,ROAD,TRAM,CYCLE
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
 from .space import Space
@@ -110,6 +110,23 @@ def horizon(space,buildings,crowns):
     thumb.save(OUT/'map.webp',quality=84)
 
 
+PAVED_PLANT_EXCLUDED = (ROAD, TRAM, CYCLE)
+
+
+def filter_paved_plants(plants, surface, i, k, factor):
+    """Drop plants whose final packed ground cell is carriageway, tramway or cycleway."""
+    inner = surface[1:-1, 1:-1]
+    span = T * factor
+    kept = []
+    for plant in plants:
+        x, _, z = plant[0], plant[1], plant[2]
+        c = int(np.clip((x - i * T) * factor, 0, span - 1))
+        r = int(np.clip((z - k * T) * factor, 0, span - 1))
+        if int(inner[r, c]) not in PAVED_PLANT_EXCLUDED:
+            kept.append(plant)
+    return kept
+
+
 def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     x,z=i*T-X0,k*T-Z0
     area=np.s_[z:z+T+1,x:x+T+1]
@@ -122,6 +139,7 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
         plants=kallio.clear_steps(plants)
     plants.extend(getattr(space.city,"verkko_plants",{}).get((i,k),()))
     surface=space.textures(i,k,factor)
+    plants=filter_paved_plants(plants,surface,i,k,factor)
     obstacles=np.packbits(space.blocks[area],axis=None,bitorder='little')
     raw=dict(version=VERSION,i=i,k=k,factor=factor,h=centimetres(terrain),ground=encode(surface),
              blocked=encode(obstacles),walls=blocks.walls[i,k],buildings=built,plants=plants,props=space.props[i,k],
