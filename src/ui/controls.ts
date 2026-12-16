@@ -272,7 +272,7 @@ export class Controls{
       return x
     }
     const horizontal=arrows+(!onFoot&&!a.stage.lens.free?x.right:0)
-    const turn=horizontal*1.72*a.settings.sensitivity
+    const turn=horizontal*(onFoot?2:1.72)*a.settings.sensitivity
     x.turn=onFoot&&!a.stage.lens.free?turn:0
     if(turn&&!x.turn){
       if(a.metro)a.metro.look(turn*dt,0)

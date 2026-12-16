@@ -417,3 +417,9 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 - Packaged main commit `3c8d5538fa954abfa575533dd441fa3002b4c313`. The packed elevation check matched all 2,171 tiles and 80,867,579 height samples. Local and live `qa/web_edition.py` checks passed, matching all 2,185 static payload entries and completing the interactive journey.
 - Revision 34 had already shipped 1.11.1. Published 1.11.2 to the same canonical `ratikka` Site as revision 35. No-cookie requests to the public root and Open Graph image returned 200. The served 651,008-byte PNG matched `web/identity/ratikka-helsinki.png` byte for byte.
+
+### RATIKKA 1.12.2, 16 December
+
+- Upgraded on-foot walking and running physics (`src/core/stride.ts`, `src/ui/controls.ts`): raised brisk walking (`1.76 → 2.2 m/s`), jogging (`4.67 → 5.6 m/s`), and keyboard turning (`1.72 → 2.0 rad/s`) with smoother start, braking and reversal response (`18 / 26 / 38`).
+- Added stride-synced first-person head bobbing (`src/view/bob.ts`) wired into street walking (`Lens.walk`), tram aisle walking (`Lens.train`), and metro platform/passage walking (`src/metro/world.ts`), with vertical bounce, lateral weight shift, subtle heel-strike pitch nod, gentle strafe horizon roll, idle breathing and sprint FOV kick, completely disabled under Reduced Motion.
+- Polished walking and running character animations (`src/life/people.ts`, `src/life/index.ts`) with hip bounce, torso counter-rotation, run forward lean, expressive arm/elbow swing and ankle articulation, and raised the avatar teleport reset threshold so full sprint speed no longer resets gait phase. Verified with 60 Node tests (including new `tests/walk-bob.test.mjs`) and a Metal WebGL 2 live walk check at 15 and 60 Hz with zero console errors.
