@@ -1,0 +1,7 @@
+name = "ratikka"
+pages_build_output_dir = ".local/cloudflare/dist"
+compatibility_date = "2026-01-01"
+
+[[r2_buckets]]
+binding = "CITY_BUCKET"
+bucket_name = "ratikka-city"

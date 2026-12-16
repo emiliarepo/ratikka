@@ -35,38 +35,25 @@ The test opens the data page, downloads the TAR, checks the licence text, verifi
 
 ## Cloudflare Pages & GitHub Actions CI/CD
 
-The repository ships two GitHub Actions workflows:
+The repository ships two GitHub Actions workflows and a Cloudflare Pages Function (`functions/city/[[path]].js` + `wrangler.toml`):
 
-- **CI (`.github/workflows/ci.yml`)** — runs on every pull request and push to `main`: builds and typechecks TypeScript, validates `.gitignore` and `qa/check_tree.py HEAD`, and runs the city-independent Node and Python unit tests.
-- **Deploy to Cloudflare Pages (`.github/workflows/deploy-cloudflare.yml`)** — runs on every push to `main` (and via manual `workflow_dispatch`): pulls the compiled `city/` bundle from Cloudflare R2, stages the static edition with `scripts/package_site.py --target cloudflare` (including Cloudflare `_headers` caching rules), deploys to Cloudflare Pages via Wrangler, and verifies `/`, `/data.html`, `/city/city.json`, and the Open Graph PNG byte-for-byte.
+- **CI (`.github/workflows/ci.yml`)** — runs on every pull request and push to `main`: builds and typechecks TypeScript, validates `.gitignore` and `qa/check_tree.py HEAD`, and auto-runs all city-independent Node unit tests (110+ test files) plus Python QA/compiler `pytest` suites.
+- **Deploy to Cloudflare Pages (`.github/workflows/deploy-cloudflare.yml`)** — runs on every push to `main` (and via manual `workflow_dispatch`): packages only the ~35 MB client + audio bundle (`scripts/package_site.py --target cloudflare --no-city`), deploys to Cloudflare Pages with the R2 `/city/*` Pages Function (`CITY_BUCKET → ratikka-city`), and verifies `/`, `/data.html`, `/city/city.json`, a live `.rc` tile from R2, and the Open Graph PNG byte-for-byte.
 
-### One-time setup
+### Updating the Helsinki city bundle in R2
 
-1. **Cloudflare Pages project:** Create a Pages project (default name `ratikka`, Direct Upload) and attach your custom domain `ratikka.emiliarepo.dev`.
-2. **Cloudflare R2 bucket:** Create an R2 bucket (e.g. `ratikka-city`) and an R2 API token with Object Read & Write permissions.
-3. **GitHub repository secrets** (`Settings → Secrets and variables → Actions → Secrets`):
-   - `CLOUDFLARE_API_TOKEN` (Cloudflare Pages: Edit permission)
-   - `CLOUDFLARE_ACCOUNT_ID`
-   - `R2_ACCESS_KEY_ID`
-   - `R2_SECRET_ACCESS_KEY`
-   - `R2_ENDPOINT` (`https://<account-id>.r2.cloudflarestorage.com`)
-4. **GitHub repository variables** (`Settings → Secrets and variables → Actions → Variables`):
-   - `R2_CITY_BUCKET` (e.g. `ratikka-city`)
-   - `CLOUDFLARE_PAGES_PROJECT` (optional, defaults to `ratikka`)
-   - `CLOUDFLARE_LIVE_URL` (optional, defaults to `https://ratikka.emiliarepo.dev`)
-5. **Upload the compiled city once** (and whenever you re-bake `web/city/` locally):
+Because `/city/*` is served directly from Cloudflare R2 with edge caching, pushing code to `main` deploys in ~15 seconds without re-uploading 2,185 city tiles. Whenever you re-bake `web/city/` locally, sync it to R2 with the zero-dependency Python uploader:
 
 ```sh
-chmod +x scripts/sync_city_r2.sh
 R2_BUCKET=ratikka-city \
 R2_ENDPOINT="https://<account-id>.r2.cloudflarestorage.com" \
 AWS_ACCESS_KEY_ID="..." \
 AWS_SECRET_ACCESS_KEY="..." \
-./scripts/sync_city_r2.sh
+.venv/bin/python scripts/sync_city_r2.py
 ```
 
 To stage a local Cloudflare build without uploading, run:
 
 ```sh
-.venv/bin/python scripts/package_site.py --target cloudflare --out .local/cloudflare
+.venv/bin/python scripts/package_site.py --target cloudflare --no-city --out .local/cloudflare
 ```
