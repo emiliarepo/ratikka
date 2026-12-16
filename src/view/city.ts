@@ -68,7 +68,6 @@ type Active={
   field:ReturnType<TerrainKit['create']>
   house:ReturnType<ReturnType<typeof buildingKit>['build']>
   trees:ReturnType<ReturnType<typeof createFlora>['makeTile']>[]
-  treeSig:string
   props:T.Object3D|null|undefined
 }
 const keys=['terrain','buildings','landmarks','trees','bridges','objects'] as const
@@ -302,7 +301,7 @@ export class CityView {
     for(const [key] of this.loaded)if(!this.desired.has(key))this.loaded.delete(key)
     this.renderQueue=wanted.filter(r=>{
       const row=this.active.get(r.key)
-      return row?.level!==r.level||(r.level===0&&row.tile.plants.length>0)
+      return row?.level!==r.level
     })
     this.loadQueue=wanted.filter(r=>!this.active.has(r.key)&&!this.loaded.has(r.key)&&!this.pending.has(r.key)&&!this.failed.has(r.key))
     this.pump()
@@ -343,8 +342,7 @@ export class CityView {
       house.castShadow=level===0
       house.receiveShadow=level<2
     }
-    const grown=this.grow(tile,level)
-    const trees=grown.groups??[],treeSig=grown.sig
+    const trees=row?.level===level?row.trees:this.grow(tile,level)
     const props=this.customTile?.(tile,level)
     if(props){
       this.layers.objects.add(props)
@@ -353,15 +351,14 @@ export class CityView {
     if(row){
       row.field.removeFromParent()
       row.field.userData.dispose(!!retained)
-      for(const obj of [row.props,...row.trees])remove(obj)
+      for(const obj of [row.props,...(trees===row.trees?[]:row.trees)])remove(obj)
     }
     this.layers.terrain.add(field)
     freezeStatic(field)
     for(const obj of trees){
-      this.layers.trees.add(obj)
-      freezeStatic(obj)
+      if(!obj.parent){this.layers.trees.add(obj);freezeStatic(obj)}
     }
-    this.active.set(tile.key,{tile,level,field,trees,treeSig,house,props})
+    this.active.set(tile.key,{tile,level,field,trees,house,props})
     this.ground.tiles.set(tile.key,tile)
     if(!row)this.terrain.mark(tile,true)
     this.loaded.delete(tile.key)
@@ -369,29 +366,19 @@ export class CityView {
     this.horizon.hide(tile.key)
     this.budget.tiles++
   }
-  grow(tile:Tile,level:Quality,previous?:string){
-    const {x,z}=this.origin
-    const sets:[Tile['plants'],Tile['plants'],Tile['plants']]=[[],[],[]]
-    // Full crowns now follow the viewer even in long-lived tiles.
-    // Cap the High circle independently of the terrain detail radius.
-    const radius=Math.min(108,this.lod().high)
-    let h=2166136261
-    for(let i=0;i<tile.plants.length;i++){
-      const item=tile.plants[i]
-      const small=item[3]<2.2
-      if(small&&level===2)continue
-      const d2=(x-item[0])**2+(z-item[2])**2
-      if(small&&d2>135*135)continue
-      const n=level>0?level:d2<radius*radius?0:1
-      sets[n].push(item)
-      h=Math.imul(h^((i<<2)|n),16777619)
+  grow(tile:Tile,level:Quality){
+    // Use the same billboard at every resident LOD and in the horizon.
+    // In near tiles, fade from it to detailed crowns continuously per tree.
+    const tall=tile.plants.filter(item=>item[3]>=2.2)
+    const blended=level===0&&this.lod().high>34
+    const groups=tall.length?[this.flora.makeTile(tall,2,blended)]:[]
+    if(blended&&tall.length)groups.push(this.flora.makeTile(tall,0,true))
+    if(level<2){
+      const small=tile.plants.filter(item=>item[3]<2.2)
+      if(small.length)groups.push(this.flora.makeTile(small,2,'small'))
     }
-    const sig=`${level}:${sets[0].length}:${sets[1].length}:${sets[2].length}:${h>>>0}`
-    if(previous!==undefined&&sig===previous)return {groups:null,sig}
-    const groups=sets.flatMap((list,level)=>list.length?[this.flora.makeTile(list,level)]:[])
-    // Alpha-tested foliage benefits from opaque depth, including the cab.
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
-    return {groups,sig}
+    return groups
   }
   process(timeBudget=this.mobile?.9:1.5){
     const start=performance.now()
@@ -403,22 +390,7 @@ export class CityView {
       if(!tile){
         if(!this.failed.has(key)){i++;continue}
       }else{
-        const active=this.active.get(key)
-        // A 192 m tile can stay at level zero for an entire block. Recheck
-        // trees at each selection without rebuilding terrain or street props.
-        if(level===0&&active?.level===0){
-          const {groups:trees,sig}=this.grow(tile,level,active.treeSig)
-          if(trees){
-            for(const group of active.trees)remove(group)
-            for(const group of trees){
-              this.layers.trees.add(group)
-              freezeStatic(group)
-            }
-            active.trees=trees
-            active.treeSig=sig
-            this.changed++
-          }
-        }else this.make(tile,level)
+        this.make(tile,level)
       }
       this.renderQueue.splice(i,1)
       if(performance.now()-start>timeBudget)break
@@ -468,6 +440,7 @@ export class CityView {
       this.force=false
     }
     if(!skipProcess)this.process()
+    this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
     this.flora.update(ctx)
     this.bridges.update(ctx)
     this.crossings.update(p)

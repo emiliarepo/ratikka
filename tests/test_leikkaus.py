@@ -42,3 +42,12 @@ def test_offline_fallback_and_stale_identity(tmp_path, monkeypatch):
 
 def test_reject_oversized_refinement():
     assert not leikkaus.compatible(box(0, 0, 20, 20), prism(box(0, 0, 22, 20), 0, 12))
+
+def test_large_fold_cannot_hide_behind_mostly_covered_footprint():
+    g = box(0, 0, 20, 20)
+    wall = np.array([[[0, 0, 0], [20, 0, 0], [0, 12, 12]]], float)
+    fixture = np.concatenate((prism(box(0, 0, 17.6, 20), 0, 12), wall))
+    footprint_coverage = leikkaus.coverage(g, fixture)
+    assert .85 < footprint_coverage < .90
+    assert leikkaus.collapsed(g, fixture)
+    assert not leikkaus.collapsed(g, fixture[:-1])
