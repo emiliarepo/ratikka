@@ -54,11 +54,15 @@ float rcRoadSign(float id) { return (id == 7. || id == 22.) ? -1. : 1.; }
 float rcMaterial(ivec2 p) { return floor(texelFetch(rcLand,p,0).r*255.+.5); }
 
 // Follow two crossings clockwise. Their chord partitions the square.
-bool rcFirst(vec4 t, vec2 f) {
+float rcChordDist(vec4 t, vec2 f) {
   vec2 p = t.x>0. ? vec2(t.x,0.) : t.y>0. ? vec2(1.,t.y) : vec2(t.z,1.);
   vec2 q = t.w>0. ? vec2(0.,t.w) : t.z>0. ? vec2(t.z,1.) : vec2(1.,t.y);
   vec2 v = q-p;
-  return dot(f-p,vec2(-v.y,v.x))>=0.;
+  float len = max(length(v), .0001);
+  return dot(f-p,vec2(-v.y,v.x))/len;
+}
+bool rcFirst(vec4 t, vec2 f) {
+  return rcChordDist(t, f) >= 0.;
 }
 
 // Clip each neighbouring region to its own edge of a narrow mapped strip.
@@ -88,7 +92,7 @@ float rcLink(float u, float code, float left, float right) {
   return code>=134. ? 13.:12.;
 }
 
-void rcResolve(vec2 groundUV, inout float id, out float occlusion, out float curb) {
+void rcResolve(vec2 groundUV, inout float id, out float occlusion, out float curb, out float secondId, out float blend) {
   vec2 grid = groundUV+.5;
   ivec2 ij = ivec2(floor(grid));
   vec2 f = fract(grid);
@@ -99,6 +103,8 @@ void rcResolve(vec2 groundUV, inout float id, out float occlusion, out float cur
   vec4 weights = vec4(1.-f.x,f.x,f.x,1.-f.x)*vec4(1.-f.y,1.-f.y,f.y,f.y);
   occlusion = dot(weights,vec4(a.b,b.b,c.b,d.b))*(255./64.);
   curb = 1.;
+  secondId = id;
+  blend = 0.;
   vec4 code = floor(vec4(a.r,b.g,d.r,a.g)*255.+.5);
   vec4 t = clamp((code-.5)/33.,0.,1.);
   vec4 mask = step(vec4(.001),t);
@@ -116,7 +122,15 @@ void rcResolve(vec2 groundUV, inout float id, out float occlusion, out float cur
   if(count<4. && !(hasCurb && hasBed) && (hasCurb || hasBed || (count==3. && stripCorner))) {
     id = rcStrip(ids,code,t,f);
   } else if(count == 2. && !hasCurb && !hasBed) {
-    id = rcFirst(t,f) ? ids.x : t.x>0. ? ids.y : t.y>0. ? ids.z : ids.w;
+    float other = t.x>0. ? ids.y : t.y>0. ? ids.z : ids.w;
+    float cd = rcChordDist(t,f);
+    bool firstSide = cd >= 0.;
+    id = firstSide ? ids.x : other;
+    secondId = firstSide ? other : ids.x;
+    if(secondId != id) {
+      float aa = max(fwidth(cd), .004);
+      blend = (1. - smoothstep(0., aa, abs(cd))) * .5;
+    }
   } else if(count > 0.) {
     // Fan from the centre for saddles and multi-way junctions. Adjacent
     // squares always use the exact same crossing on their shared side.
