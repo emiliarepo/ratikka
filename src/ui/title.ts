@@ -2,6 +2,7 @@ import {icon,button,requireNode,write} from './art.js'
 import {clock} from '../core/route.js'
 import {releases} from './releases.js'
 import type {SessionSave} from '../core/session.js'
+import type {MetroSave} from '../metro/journey.js'
 import type {IconName} from './art.js'
 
 const prints:readonly (readonly [string,string,string])[]=[
@@ -73,8 +74,8 @@ export function tell(message:string,ms=2400){
 const choices:readonly (readonly [IconName,string])[]=[['drive','Drive'],['ride','Ride along'],['walk','Explore on foot']]
 interface TitlePlayer {
   hasMetro?:boolean
-  saved:SessionSave|null
-  describe(save:SessionSave):string
+  saved:SessionSave|MetroSave|null
+  describe(save:SessionSave|MetroSave):string
   settings:{muted:boolean,reduced:boolean}
   stage:{game:{clock:number,paused:boolean},titleTime:number}
   motionPaused:boolean
