@@ -435,3 +435,8 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 - Completed a cross-device performance pass (`src/view/city.ts`, `src/view/terrain.ts`, `src/view/street.ts`, `src/life/people.ts`, `src/optics/index.ts`, `src/view/stage.ts`, `src/view/fleet.ts`): paced horizon streaming & pre-warmed nearby cells during load, eliminated per-frame `Matrix4` allocations in `people.ts`, paced Light/Mobile pedestrian+car simulation & GPU uploads to 30 Hz, switched mobile terrain to single-patch tiles, added distance culling for heavy landmarks, trimmed High optics scale (`2.5`) & taps (`6/9`), and relaxed shadow/reflection strides (`768×768` Mobile Light shadows).
 - Measured in Metal WebGL 2 (line 12 Hakaniemi, 0 console/shader errors): Desktop High `6.53 → 3.72 ms` (`-43.0%`, P95 `8.3 → 5.3 ms`), Mobile Balanced `3.19 → 2.24 ms` (`-29.8%`, P95 `6.0 → 4.7 ms`), Mobile Light `2.77 → 2.08 ms` (`-24.9%`), Desktop Light `2.99 → 2.77 ms` (draw calls `361 → 318`). Prepared release `1.12.4` in `package.json`, `src/ui/releases.ts`, and `CHANGELOG.md`.
+
+### RATIKKA 1.12.5 visual fixes, 17 December
+
+- In a matched 1.12 km Line 6 ride, the stable foliage blend eliminated all 104 tree group replacements observed while near tiles stayed at the same detail level. Replayed in Metal WebGL; no iPhone hardware measurement.
+- Replaced the folded [Hämeentie 52 survey shell](kurvi-shell.md) in both near and skyline rendering. Compared the same Line 6 camera against the old shell and verified that the live R2 tile matches the guarded input. Added a compiler regression for the severe fold that escaped the previous footprint threshold, and included it in CI. No city repack is required for this repair.

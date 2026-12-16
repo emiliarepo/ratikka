@@ -91,4 +91,5 @@ jobs:
             tests/test_city_quality_surfaces.py \
             tests/test_abutment_audit.py \
             tests/test_compiler_autofixes.py \
+            tests/test_leikkaus.py \
             tests/test_railcross.py
