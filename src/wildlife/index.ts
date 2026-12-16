@@ -111,14 +111,19 @@ function hash01(n: number): number {
 
 // Pure safety check: ensures (x, z) is dry, unblocked, not on any active vehicle/rail/deck path,
 // not on a steep cliff, and keeps a clear margin from roads/tracks/walls.
-export function isSafeWildlifeSpot(ground: Pick<Ground, 'surface'>, x: number, z: number): {ok: boolean; y: number; kind: string} {
+export function isSafeWildlifeSpot(
+  ground: Pick<Ground, 'surface'>,
+  x: number,
+  z: number,
+  margin = 2.2,
+): {ok: boolean; y: number; kind: string} {
   const s = ground.surface(x, z)
   if (!s || s.blocked || s.missing || s.object) return {ok: false, y: 0, kind: 'blocked'}
   const kind = s.kind ?? 'water'
   if (FORBIDDEN.has(kind)) return {ok: false, y: s.y, kind}
 
-  // Keep a 2.2m buffer away from active roads, tram tracks, walls, and steep cliffs.
-  const r = 2.2
+  // Keep a clear buffer away from active roads, tram tracks, walls, and steep cliffs.
+  const r = margin
   const offsets: readonly (readonly [number, number])[] = [[r, 0], [-r, 0], [0, r], [0, -r]]
   for (const [dx, dz] of offsets) {
     const n = ground.surface(x + dx, z + dz)
@@ -165,18 +170,51 @@ export function sampleTileHabitats(
   const x0 = tx * TILE_SIZE
   const z0 = tz * TILE_SIZE
 
-  // Probe a deterministic 6x6 jittered grid across the 192m tile (36 fast lookups, cached once per tile).
-  const cells = 6
+  // Probe a deterministic 7x7 jittered grid across the 192m tile (49 fast lookups, cached once per tile).
+  const cells = 7
   const step = TILE_SIZE / cells
-  let deerSpawned = false
-  let foxSpawned = false
+  const tileCap = 18
+  let deerGroups = 0
+  let foxCount = 0
 
-  for (let gx = 0; gx < cells && out.length < 10; gx++) {
-    for (let gz = 0; gz < cells && out.length < 10; gz++) {
+  const addFlock = (
+    species: Species,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    s0: number,
+    extra: number,
+    spacing: number,
+    margin: number,
+  ) => {
+    out.push({x, y, z, species, yaw, scale: 0.93 + hash01(s0 + 6) * 0.14, seed: s0})
+    for (let k = 0; k < extra && out.length < tileCap; k++) {
+      const ang = yaw + (k + 1) * 1.95 + hash01(s0 + 20 + k) * 0.6
+      const dist = spacing * (0.65 + hash01(s0 + 40 + k) * 0.7)
+      const cx = x + Math.cos(ang) * dist
+      const cz = z + Math.sin(ang) * dist
+      const mate = isSafeWildlifeSpot(ground, cx, cz, margin)
+      if (mate.ok) {
+        out.push({
+          x: cx,
+          y: mate.y,
+          z: cz,
+          species,
+          yaw: yaw + (hash01(s0 + 60 + k) - 0.5) * 2.2,
+          scale: 0.92 + hash01(s0 + 80 + k) * 0.14,
+          seed: s0 + 17 * (k + 1),
+        })
+      }
+    }
+  }
+
+  for (let gx = 0; gx < cells && out.length < tileCap; gx++) {
+    for (let gz = 0; gz < cells && out.length < tileCap; gz++) {
       const s0 = seed(baseSeed + gx * 31 + gz * 97)
-      const x = x0 + (gx + 0.18 + hash01(s0 + 1) * 0.64) * step
-      const z = z0 + (gz + 0.18 + hash01(s0 + 2) * 0.64) * step
-      const spot = isSafeWildlifeSpot(ground, x, z)
+      const x = x0 + (gx + 0.15 + hash01(s0 + 1) * 0.7) * step
+      const z = z0 + (gz + 0.15 + hash01(s0 + 2) * 0.7) * step
+      const spot = isSafeWildlifeSpot(ground, x, z, 1.4)
       if (!spot.ok) continue
 
       const roll = hash01(s0 + 3)
@@ -184,68 +222,66 @@ export function sampleTileHabitats(
       const water = nearWater(ground, x, z)
 
       if (FOREST_KINDS.has(spot.kind)) {
+        const wideOk = isSafeWildlifeSpot(ground, x, z, 2.2).ok
         const depth = countForestNeighbors(ground, x, z)
-        if (depth >= 4 && !deerSpawned && roll < 0.34) {
-          deerSpawned = true
-          // Deep forest: White-tailed Deer pair (buck + doe) or Roe Deer!
-          if (hash01(s0 + 5) < 0.62) {
+        if (wideOk && depth >= 4 && deerGroups < 2 && roll < 0.36) {
+          deerGroups++
+          // Deep forest: White-tailed Deer family (buck + 1-2 does) or Roe Deer pair!
+          if (hash01(s0 + 5) < 0.65) {
             out.push({x, y: spot.y, z, species: 'whitetail_buck', yaw, scale: 0.96 + hash01(s0 + 6) * 0.08, seed: s0})
-            const dx = Math.cos(yaw + 1.4) * 2.6, dz = Math.sin(yaw + 1.4) * 2.6
-            const mate = isSafeWildlifeSpot(ground, x + dx, z + dz)
-            if (mate.ok) {
-              out.push({x: x + dx, y: mate.y, z: z + dz, species: 'whitetail_doe', yaw: yaw + 0.35, scale: 0.96 + hash01(s0 + 7) * 0.08, seed: s0 + 11})
+            for (let k = 0; k < 2 && out.length < tileCap; k++) {
+              const ang = yaw + 1.3 + k * 1.4
+              const dx = Math.cos(ang) * (2.6 + k * 0.9), dz = Math.sin(ang) * (2.6 + k * 0.9)
+              const mate = isSafeWildlifeSpot(ground, x + dx, z + dz, 2.2)
+              if (mate.ok) {
+                out.push({x: x + dx, y: mate.y, z: z + dz, species: 'whitetail_doe', yaw: yaw + 0.35 - k * 0.4, scale: 0.95 + hash01(s0 + 7 + k) * 0.09, seed: s0 + 11 * (k + 1)})
+              }
             }
           } else {
-            out.push({x, y: spot.y, z, species: 'roe_deer', yaw, scale: 0.95 + hash01(s0 + 6) * 0.1, seed: s0})
+            addFlock('roe_deer', x, spot.y, z, yaw, s0, 1, 2.5, 2.2)
           }
-        } else if (!foxSpawned && roll < 0.56) {
-          foxSpawned = true
+        } else if (wideOk && foxCount < 2 && roll < 0.56) {
+          foxCount++
           out.push({x, y: spot.y, z, species: 'fox', yaw, scale: 0.95 + hash01(s0 + 6) * 0.1, seed: s0})
-        } else if (roll < 0.85) {
+        } else if (roll < 0.88) {
           out.push({x, y: spot.y, z, species: 'squirrel', yaw, scale: 0.94 + hash01(s0 + 6) * 0.12, seed: s0})
         }
         continue
       }
 
       if (water && (SHORE_KINDS.has(spot.kind) || PARK_KINDS.has(spot.kind) || SQUARE_KINDS.has(spot.kind))) {
-        if (roll < 0.45) {
-          out.push({x, y: spot.y, z, species: 'seagull', yaw, scale: 0.95 + hash01(s0 + 6) * 0.1, seed: s0})
-        } else if (roll < 0.72) {
-          out.push({x, y: spot.y, z, species: 'duck', yaw, scale: 0.95 + hash01(s0 + 6) * 0.1, seed: s0})
-        } else if (!winter && roll < 0.9) {
-          // Small barnacle goose gaggle on waterfront lawns!
-          out.push({x, y: spot.y, z, species: 'goose', yaw, scale: 0.95 + hash01(s0 + 6) * 0.1, seed: s0})
-          const dx = Math.cos(yaw + 1.2) * 1.4, dz = Math.sin(yaw + 1.2) * 1.4
-          const g2 = isSafeWildlifeSpot(ground, x + dx, z + dz)
-          if (g2.ok) out.push({x: x + dx, y: g2.y, z: z + dz, species: 'goose', yaw: yaw - 0.5, scale: 0.93 + hash01(s0 + 7) * 0.1, seed: s0 + 13})
+        if (roll < 0.48) {
+          addFlock('seagull', x, spot.y, z, yaw, s0, 1 + (s0 & 1), 1.7, 1.4)
+        } else if (roll < 0.74) {
+          addFlock('duck', x, spot.y, z, yaw, s0, 1 + (s0 & 1), 1.3, 1.4)
+        } else if (!winter && roll < 0.95) {
+          // Lively Helsinki waterfront barnacle goose gaggle (3-4 geese)!
+          addFlock('goose', x, spot.y, z, yaw, s0, 2 + (s0 & 1), 1.5, 1.4)
         }
         continue
       }
 
       if (PARK_KINDS.has(spot.kind)) {
-        if (roll < 0.25) {
+        if (!winter && roll < 0.28) {
+          addFlock('goose', x, spot.y, z, yaw, s0, 2 + (s0 & 1), 1.6, 1.4)
+        } else if (roll < 0.48) {
           out.push({x, y: spot.y, z, species: 'hare', yaw, scale: 0.94 + hash01(s0 + 6) * 0.12, seed: s0})
-        } else if (roll < 0.44) {
+        } else if (roll < 0.66) {
           out.push({x, y: spot.y, z, species: 'squirrel', yaw, scale: 0.95 + hash01(s0 + 6) * 0.1, seed: s0})
-        } else if (!winter && roll < 0.62) {
-          out.push({x, y: spot.y, z, species: 'goose', yaw, scale: 0.95 + hash01(s0 + 6) * 0.1, seed: s0})
-        } else if (roll < 0.78) {
-          out.push({x, y: spot.y, z, species: 'crow', yaw, scale: 0.95 + hash01(s0 + 6) * 0.1, seed: s0})
-        } else if (roll < 0.9) {
-          out.push({x, y: spot.y, z, species: 'pigeon', yaw, scale: 0.95 + hash01(s0 + 6) * 0.1, seed: s0})
+        } else if (roll < 0.82) {
+          addFlock('crow', x, spot.y, z, yaw, s0, 1, 1.4, 1.4)
+        } else if (roll < 0.95) {
+          addFlock('pigeon', x, spot.y, z, yaw, s0, 2 + (s0 & 1), 1.1, 1.4)
         }
         continue
       }
 
       if (SQUARE_KINDS.has(spot.kind)) {
-        if (roll < 0.28) {
-          // Small pigeon cluster on city plazas/squares
-          out.push({x, y: spot.y, z, species: 'pigeon', yaw, scale: 0.94 + hash01(s0 + 6) * 0.12, seed: s0})
-          const dx = Math.cos(yaw + 1.5) * 0.85, dz = Math.sin(yaw + 1.5) * 0.85
-          const p2 = isSafeWildlifeSpot(ground, x + dx, z + dz)
-          if (p2.ok) out.push({x: x + dx, y: p2.y, z: z + dz, species: 'pigeon', yaw: yaw + 1.1, scale: 0.92 + hash01(s0 + 7) * 0.12, seed: s0 + 17})
-        } else if (roll < 0.42) {
-          out.push({x, y: spot.y, z, species: 'crow', yaw, scale: 0.95 + hash01(s0 + 6) * 0.1, seed: s0})
+        if (roll < 0.42) {
+          // Classic Helsinki city-square pigeon flock (3-5 pigeons)!
+          addFlock('pigeon', x, spot.y, z, yaw, s0, 2 + (s0 % 3), 1.0, 1.35)
+        } else if (roll < 0.62) {
+          addFlock('crow', x, spot.y, z, yaw, s0, s0 & 1, 1.5, 1.35)
         }
       }
     }
@@ -734,9 +770,9 @@ export function createWildlife(ground: Ground) {
     group: renderer.group,
     update(frame: WildlifeFrame) {
       const dt = Math.min(0.1, Math.max(0, frame.dt))
-      const maxDist = frame.detail === 0 ? 68 : frame.detail === 1 ? 98 : 132
+      const maxDist = frame.detail === 0 ? 72 : frame.detail === 1 ? 102 : 136
       const maxDist2 = maxDist * maxDist
-      const cap = frame.detail === 0 ? 18 : frame.mobile && frame.detail === 1 ? 26 : frame.detail === 1 ? 34 : 52
+      const cap = frame.detail === 0 ? 26 : frame.mobile && frame.detail === 1 ? 42 : frame.detail === 1 ? 52 : 84
 
       const cx = Math.floor(frame.focus.x / TILE_SIZE)
       const cz = Math.floor(frame.focus.z / TILE_SIZE)
