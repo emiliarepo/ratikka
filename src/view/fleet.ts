@@ -31,7 +31,7 @@ interface Frame {
   contactHeight?(p:Position):number
 }
 type Car=ReturnType<typeof makeCar>
-type Pooled=Car & {uid?:string,usedAt:number}
+type Pooled=Car & {uid?:string,usedAt:number,posed?:boolean}
 type Visible={entry:SessionTraffic,train:Car,pos:Pose,dist:number}
 
 let kit:typeof import('../valmet/index.js')|undefined
@@ -135,6 +135,8 @@ export class Fleet{
   private using=new Set<Car>()
   private shadows=new WeakMap<Car,{casters:T.Mesh[];active:boolean}>()
   private current?:Car
+  private tick=0
+  private hadPassengers=false
   get player(){
     if(!this.current)throw Error('Missing player tram')
     return this.current
@@ -178,7 +180,7 @@ export class Fleet{
     }
   }
 
-  update(game:Session,ctx:Frame,camera:T.Camera,posed=false){
+  update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false){
     const inCar=game.mode==='drive'||game.mode==='ride'||game.mode==='menu'
     this.player.group.visible=inCar
     this.passengers.length=0
@@ -190,14 +192,21 @@ export class Fleet{
     const using=this.using
     using.clear()
     this.visible.length=0
+    const maxDist=quality===0?480:quality===1?620:753
+    const maxDist2=maxDist*maxDist
+    const farPose2=quality===0?110*110:190*190
+    const phase=this.tick++
     // Traffic owns physical separation. Comparing the centres in a straight
     // tangent frame loses an entire adjacent tram around tight bends.
-    for(const entry of game.traffic){
+    for(let ti=0;ti<game.traffic.length;ti++){
+      const entry=game.traffic[ti]
       if(entry.uid===game.controlled||entry.uid===game.displaced)continue
       const route=this.routes[entry.key]
       const pos=route.pose(entry.s)
-      const dist=(pos.x-here.x)**2+(pos.z-here.z)**2
-      if(dist>753*753)continue
+      const dx=pos.x-here.x,dz=pos.z-here.z
+      const dist=dx*dx+dz*dz
+      if(dist>maxDist2)continue
+      if(forward&&!mirror&&dist>48*48&&dx*forward.x+dz*forward.z< -55)continue
       // Only the specific duty we just left owns the player's car.
       // Other cars on the same platform need independent articulated bodies.
       if((entry.stock==='x34'||entry.stock==='valmet'||entry.stock==='sparakoff')&&game.ownsParkedCar(entry)){
@@ -215,11 +224,14 @@ export class Fleet{
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
       let train=cars.find(c=>c.uid===entry.uid&&!using.has(c))||cars.find(c=>!using.has(c))
+      let fresh=false
       if(!train){
-        train=Object.assign(makeCar(route,detail,numberFor(entry),stock),{usedAt:ctx.time})
+        train=Object.assign(makeCar(route,detail,numberFor(entry),stock),{usedAt:ctx.time,posed:false})
         cars.push(train)
         this.group.add(train.group)
+        fresh=true
       }
+      const reassigned=train.uid!==entry.uid||!train.group.visible
       train.setRoute(route)
       train.usedAt=ctx.time
       train.uid=entry.uid
@@ -232,16 +244,22 @@ export class Fleet{
         shadow={casters,active:true}
         this.shadows.set(train,shadow)
       }
-      const wantShadow=dist<145*145
+      const wantShadow=dist<(quality===0?95*95:145*145)
       if(shadow.active!==wantShadow){
         shadow.active=wantShadow
         for(const mesh of shadow.casters)mesh.castShadow=wantShadow
       }
-      train.pose(entry.s,entry,ctx)
+      if(fresh||reassigned||!train.posed||dist<farPose2||((phase+ti)&1)===0){
+        train.pose(entry.s,entry,ctx)
+        train.posed=true
+      }
       if(detail==='high')this.addPassengers(train)
       this.visible.push({entry,train,pos,dist})
     }
-    this.carriages.update({...ctx,eye:here,people:this.passengers,cars:[]})
+    if(this.passengers.length||this.hadPassengers){
+      this.carriages.update({...ctx,eye:here,people:this.passengers,cars:[]})
+      this.hadPassengers=this.passengers.length>0
+    }
     for(const [key,cars] of this.pool){
       for(let j=cars.length-1;j>=0;j--){
         const car=cars[j]

@@ -355,7 +355,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
     sunClip:{value:sun.shadow.matrix},seaShadow,sunVisibility:scalar(),clearSea:scalar()}
   // Bound triangle size at grazing angles. Clipping two 20 km triangles
   // through the eye loses enough depth precision to drown low skerries.
-  const water=new T.Mesh(new T.PlaneGeometry(20000,20000,100,100),new T.ShaderMaterial({uniforms:seaUniforms,vertexShader:seaVertex,fragmentShader:seaFragment}))
+  const water=new T.Mesh(new T.PlaneGeometry(20000,20000,56,56),new T.ShaderMaterial({uniforms:seaUniforms,vertexShader:seaVertex,fragmentShader:seaFragment}))
   // Three creates the comparison texture during the first shadow pass.
   water.onBeforeRender=()=>{
     const depth=sun.shadow.map?.depthTexture

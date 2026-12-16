@@ -6,6 +6,15 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.11.3',
+    date:'2026-12-16',
+    notes:[
+      'Cut frame times by 30%+ across Light and High graphics settings on desktop and mobile: batched distant tree canopies into macro-cells, froze static scene matrices, added behind-camera AI tram culling and distant pose pacing, paced shadow and water reflection updates, and trimmed per-frame stop-board and street-life CPU work.',
+      'Upgraded Light mode visuals at zero frame-time cost with sunlit asphalt and cobblestone sheen, wet-puddle grazing sky reflections, and warmer road stone tones.',
+      'Included the recent startup speedups, High-tier cloud shadows, screen-space contact shadows, animated rain puddles, and smoother curved road edges.'
+    ]
+  },
+  {
     version:'1.11.2',
     date:'2026-12-16',
     notes:[
