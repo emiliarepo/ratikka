@@ -329,7 +329,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
     const coarse=pointer.matches
-    const mirrorStride=mirrorMoved?(coarse?(settings.quality===2?4:6):(settings.quality===2?3:settings.quality===1?4:5)):(coarse?16:14)
+    const mirrorStride=mirrorMoved?(coarse?(settings.quality===2?5:7):(settings.quality===2?4:settings.quality===1?5:6)):(coarse?18:16)
     const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
     sky.reflect(camera,mirror,drawMirror,mirrorHide)
     if(drawMirror){
@@ -345,7 +345,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastShadowTarget.distanceToSquared(sky.sun.target.position)<1e-4
     // Pace shadow-map redraws during smooth motion and never stack a shadow
     // redraw onto a heavy traffic-tick or tile-build frame.
-    const shadowStride=shadowSamePos?(coarse?5:4):(coarse?(settings.quality===0?4:3):(settings.quality===0?3:2))
+    const shadowStride=shadowSamePos?(coarse?6:5):(coarse?(settings.quality===0?5:4):(settings.quality===0?4:3))
     const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
     const shadowSkip=shadowStatic||shadowDefer||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
       lastShadowPos.distanceToSquared(sky.sun.position)<25&&tick%shadowStride!==0)

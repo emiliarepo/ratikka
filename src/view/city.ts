@@ -81,9 +81,9 @@ export function layer(scene:T.Object3D,name:string){
 }
 
 const LODS=[
-  {radius:322,coarse:1450,high:46,mid:170},
-  {radius:485,coarse:2100,high:91,mid:232},
-  {radius:636,coarse:3160,high:134,mid:318}
+  {radius:255,coarse:800,high:30,mid:120},
+  {radius:420,coarse:1600,high:72,mid:195},
+  {radius:540,coarse:2200,high:106,mid:255}
 ]
 const MOBILE_LODS=[
   {radius:300,coarse:1050,high:44,mid:160},
