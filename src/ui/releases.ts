@@ -6,6 +6,13 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.10.1',
+    date:'2026-12-16',
+    notes:[
+      'Broke mutual courtesy-yield deadlocks in road traffic so opposing cyclists and mixed junctions clear without stalling.'
+    ]
+  },
+  {
     version:'1.10.0',
     date:'2026-12-16',
     notes:[
