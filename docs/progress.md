@@ -403,7 +403,17 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - Shipped manual M300 metro driving without intermediate auto-stops, tram-matching controls/minimal HUD, photo-accurate M300 cab desk (#312), Metro session save/resume (#313), three new soundtrack moods (`rain`, `frost`, `harbour`, #314), and HRI road/cyclist traffic volumes (#315).
 - Completed High-tier graphics and performance passes (#305–#311 and 1.10.0 optics/shadow pass): sea mirror culling, flora metadata packing (32× smaller V8 heap), sky/far early-outs in `optics` `smooth`/`composite`, PBR streets/puddles, 3D parallax interiors, standing-seam metal roofs, softer shadows, and Baltic aerial depth. Prepared release `1.10.0` in `package.json`, `src/ui/releases.ts`, and `CHANGELOG.md`.
 
+### RATIKKA 1.11.0 public edition, 16 December
+
+- Packaged main commit `d6b5b3748ad5819f9cc112dd8dccb0638e522a44`. The packed elevation check matched all 2,171 tiles and 80,867,579 height samples. The local and live `qa/web_edition.py` checks passed, matching 2,185 static payload entries.
+- Published the game to the canonical `ratikka` Site as revision 33. No-cookie requests to the public root and its Open Graph image returned 200. The served 651,008-byte PNG matched `web/identity/ratikka-helsinki.png` byte for byte.
+
 ### RATIKKA 1.11.1 public edition, 16 December
 
 - Packaged main commit `483dda1cb9e51749d36d084548d075dd282db130`. The packed elevation check matched all 2,171 tiles and 80,867,579 height samples. Local and live `qa/web_edition.py` checks passed. The downloadable city archive matched all 2,185 staged city files byte for byte.
 - Published the game to the canonical `ratikka` Site as revision 34. No-cookie requests to the public root and Open Graph image returned 200. The served 651,008-byte PNG matched `web/identity/ratikka-helsinki.png` byte for byte.
+
+### RATIKKA 1.11.2 public edition, 16 December
+
+- Packaged main commit `3c8d5538fa954abfa575533dd441fa3002b4c313`. The packed elevation check matched all 2,171 tiles and 80,867,579 height samples. Local and live `qa/web_edition.py` checks passed, matching all 2,185 static payload entries and completing the interactive journey.
+- Revision 34 had already shipped 1.11.1. Published 1.11.2 to the same canonical `ratikka` Site as revision 35. No-cookie requests to the public root and Open Graph image returned 200. The served 651,008-byte PNG matched `web/identity/ratikka-helsinki.png` byte for byte.
