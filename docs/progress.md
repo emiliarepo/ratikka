@@ -440,3 +440,5 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 - In a matched 1.12 km Line 6 ride, the stable foliage blend eliminated all 104 tree group replacements observed while near tiles stayed at the same detail level. Replayed in Metal WebGL; no iPhone hardware measurement.
 - Replaced the folded [Hämeentie 52 survey shell](kurvi-shell.md) in both near and skyline rendering. Compared the same Line 6 camera against the old shell and verified that the live R2 tile matches the guarded input. Added a compiler regression for the severe fold that escaped the previous footprint threshold, and included it in CI. No city repack is required for this repair.
+- Included the moving-tram glazing, wet-reflection and interior texture stability changes from #356. The existing moving X34 glass replay peaked at 10.58/255 after integration.
+- Gave clouds a continuous phase based on accumulated wind, independent of the wrapping sea timer. The gust replay advances at 15, 30 and 60 Hz without reversing.
