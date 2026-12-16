@@ -334,7 +334,7 @@ export class MetroClient {
     }else if(stations.some(s=>s.platforms)){
       transfer=' At Kalasatama, choose Other platform or press R to cross by the concourse. Then press T to wait for a train.'
     }
-    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. Walk towards a metro entrance or exit to use the escalators. Keep right to ride. Use E for a quick transfer or to board at an open door. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C to change views. Press Q at an open door to take the controls. Space opens or closes the doors. Hold W for power, S for brake, F for an emergency stop. Automatic braking protects the end of each run.</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
+    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. Walk towards a metro entrance or exit to use the escalators. Keep right to ride. Use E for a quick transfer or to board at an open door. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C or 1–3 to change views, H to toggle the HUD, M for the line diagram. Press Q at an open door to take the controls. Space opens or closes the doors. Hold W / Up for power, S / Down to brake into platforms manually, F for emergency brake. Automatic protection stops the train only at the end of the playable section.</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
   }
   locate(p:{x:number;z:number;index?:number},focus=false){
     const j=this.world?.journey
@@ -399,8 +399,8 @@ export class MetroClient {
     write('metro-route',!f?station.sv:here===undefined?'Next · '+distance+' m':(to??'')+' · '+clock(j.clock+j.seconds(f,stop)))
     write('metro-clock',clock(j.clock))
     const rate=get('metro-rate')
-    rate.hidden=j.walking
-    if(!j.walking){
+    rate.hidden=j.mode!=='ride'
+    if(j.mode==='ride'){
       write('metro-rate',this.rate+'×')
       rate.title='Playback speed · '+this.rate+'× (X)'
       rate.setAttribute('aria-label',rate.title)
@@ -425,12 +425,13 @@ export class MetroClient {
       if(j.mode==='drive'){
         const limit=Math.round(j.route.limit(f.s)*3.6)
         const wait=Math.ceil(j.seconds(f,stop))
-        const guidance=here===undefined?'Limit '+limit+' km/h':f.doors>0?'Doors open':here===j.route.stops.length-1?'End of section':wait>0?'Depart in '+wait+' s':'Ready'
-        hint=this.world.view==='cab'?(here===undefined?'':guidance):speed+' km/h · '+guidance
+        const guidance=here===undefined?'':f.doors>0?'':here===j.route.stops.length-1?'End of section':wait>0?`Depart in ${wait} s`:''
+        // Minimal HUD matching the trams: cab instruments carry speed/status; show compact readout only outside cab.
+        hint=this.world.view==='cab'?(a.settings.hints?guidance:''):`${speed} / ${limit} km/h`+(guidance?' · '+guidance:'')
         if(here!==undefined)buttons+=btn('doors',f.doors>.5?'Close doors':'Open doors','Space')
       }else{
         if(available&&stop<j.route.stops.length-1)buttons+=btn('take','Drive','Q')
-        hint=to??''
+        hint=''
       }
       if(available)buttons+=btn('transfer','Step off','E')
     }
