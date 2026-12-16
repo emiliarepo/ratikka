@@ -1,5 +1,12 @@
 # RATIKKA changelog
 
+## 1.11.0 · 2026-12-16
+
+- Drive mode now tracks your shift silently and shows a concise smoothness and stops-served summary when you reach the terminus.
+- Seasonal rail adhesion changes braking and traction in rain, wet autumn leaves and winter snow, with wheel-slip feedback and dynamic seasonal wind for trees, waves and precipitation.
+- Trams cast warm headlight pools ahead and ruby brake-light pools behind on night and wet streets, while distant glass facades shimmer less in motion.
+- Fixed a two-tram opposing crossing deadlock verified by the formal traffic protocol checker.
+
 ## 1.10.1 · 2026-12-16
 
 - Broke mutual courtesy-yield deadlocks in road traffic so opposing cyclists and mixed junctions clear without stalling.

@@ -53,10 +53,15 @@ export function journey(g:Session){
   let warning='',detail=''
   if(drive){
     if('emergency' in t&&t.emergency)warning='Emergency brake'
+    else if('slip' in t&&t.slip>.35)warning='Wheel slip'
     else if(over)warning='Slow to '+limit+' km/h'
     else if(!rest&&at>=0&&speed<2.1)warning='Stop here'
     else if(!rest&&speed>1&&distance<speed*speed/2.34+speed*1.35+6)warning='Brake for stop'
     else if(rest&&(t.direction??1)<0)status=g.stock!=='x54'?'Reverse shunt':'Rear cab · reverse'
+    if(g.atEnd){
+      const shift=g.shiftSummary()
+      if(shift&&shift.stopsServed>0)detail=shift.summaryLine
+    }
   }else if(board){
     const boardShown=board.parked?null:displayService(g.routes[board.key],board.run,board)
     detail=board.parked?'Your tram · '+(g.parked?.number??g.number):boardShown!.line+' · '+boardShown!.destination
