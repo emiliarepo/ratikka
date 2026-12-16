@@ -18,6 +18,59 @@ export interface MetroStart {
   entrance?:string
 }
 export type MetroWalker={x:number;y:number;z:number;bearing:number;pitch:number}
+export interface MetroTrainSave {
+  runId:string
+  offset:number
+  s:number
+  speed:number
+  doors:number
+  stop?:number
+  next:number
+  opening:boolean
+}
+export interface MetroSave {
+  v:1
+  kind:'metro'
+  mode:MetroRole
+  direction:DirectionId
+  station:string
+  stationName:string
+  time:number
+  person:MetroWalker
+  train?:MetroTrainSave
+}
+
+const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)
+const plain=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype
+
+export function isMetroSaveLike(value:unknown):value is MetroSave{
+  if(!plain(value))return false
+  if(value.v!==1||value.kind!=='metro')return false
+  if(value.mode!=='walk'&&value.mode!=='ride'&&value.mode!=='drive')return false
+  if(value.direction!==0&&value.direction!==1)return false
+  if(typeof value.station!=='string'||!value.station||typeof value.stationName!=='string')return false
+  if(!finite(value.time)||value.time<0||value.time>1e7)return false
+  const p=value.person
+  if(!plain(p)||!finite(p.x)||!finite(p.y)||!finite(p.z)||!finite(p.bearing)||!finite(p.pitch))return false
+  if(value.mode==='walk')return value.train===undefined
+  const t=value.train
+  if(!plain(t)||typeof t.runId!=='string'||!t.runId)return false
+  if(!finite(t.offset)||!finite(t.s)||!finite(t.speed)||t.speed<0||!finite(t.doors)||t.doors<0||t.doors>1)return false
+  if(typeof t.next!=='number'||!Number.isInteger(t.next)||t.next<0||typeof t.opening!=='boolean')return false
+  if(t.stop!==undefined&&(typeof t.stop!=='number'||!Number.isInteger(t.stop)||t.stop<0))return false
+  return true
+}
+
+export function isMetroSave(value:unknown,service:MetroService):value is MetroSave{
+  if(!isMetroSaveLike(value))return false
+  const route=service.routes[value.direction]
+  if(!route.stations.some(s=>s.id===value.station))return false
+  if(!value.train)return true
+  const t=value.train
+  if(t.next>=route.stops.length)return false
+  if(t.stop!==undefined&&t.stop>=route.stops.length)return false
+  return route.runs.some(r=>r.id===t.runId)
+}
 
 function distance(a:{x:number;z:number},b:{x:number;z:number}){
   return Math.hypot(a.x-b.x,a.z-b.z)
@@ -80,6 +133,54 @@ export class MetroJourney {
     this.clock=depart-8
     this.train=this.route.sample(run,this.clock,offset)
     this.opening=true
+  }
+  save():MetroSave|null{
+    if(this.access)return null
+    const base:MetroSave={
+      v:1,kind:'metro',mode:this.mode,direction:this.direction,
+      station:this.station.id,stationName:this.station.fi,time:this.clock,
+      person:{...this.person},
+    }
+    if(this.mode==='walk'||!this.train)return base
+    const f=this.train
+    return {
+      ...base,
+      train:{
+        runId:f.run.id,offset:f.offset,s:f.s,speed:f.speed,doors:f.doors,
+        ...(f.stop!==undefined?{stop:f.stop}:{}),
+        next:f.next,opening:this.opening,
+      },
+    }
+  }
+  restore(save:MetroSave):boolean{
+    if(!isMetroSave(save,this.service))return false
+    this.direction=save.direction
+    const station=this.route.stations.find(s=>s.id===save.station)
+    if(!station)return false
+    this.clock=save.time
+    this.station=station
+    this.access=undefined
+    this.mode=save.mode
+    this.velocity={x:0,z:0}
+    this.arrived=false
+    this.handle.power=this.handle.brake=0
+    this.changes.clear()
+    this.person={...save.person}
+    this.lastEntrance=station.entrances[0]?.id??''
+    if(save.mode==='walk'||!save.train){
+      this.train=undefined
+      this.opening=false
+      return true
+    }
+    const run=this.route.runs.find(r=>r.id===save.train!.runId)
+    if(!run)return false
+    const t=save.train
+    this.train={
+      run,offset:t.offset,s:t.s,speed:t.speed,doors:t.doors,
+      stop:t.stop,next:t.next,
+    }
+    this.opening=t.opening
+    return true
   }
   nearestExit(){
     let result:Station['entrances'][number]|undefined,near=Infinity
