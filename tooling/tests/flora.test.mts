@@ -65,6 +65,27 @@ function snapshot(plants:readonly Plant[]){
     assert.equal(brushes.size,4)
     for(const season of ['winter','spring','autumn','summer'] as const)flora.update({season,time:31.3,wind:.59})
     const after=flora.makeTile(plants,0)
+    const tree:Plant=[10,1,10,9,'birch',3]
+    const paired=[flora.makeTile([tree],0,true),flora.makeTile([tree],2,true)]
+    const brushesForFade=paired.map(g=>{
+      const mesh=g.children[0]
+      assert.ok(mesh instanceof InstancedMesh)
+      return [mesh.material,mesh.customDepthMaterial]
+    })
+    flora.eye(10,30,40)
+    for(const [kind,brushes] of brushesForFade.entries())for(const brush of brushes){
+      if(!brush)continue
+      const shader={...frame,uniforms:{},vertexShader:frame.vertexShader+'\n#include <project_vertex>',
+        fragmentShader:frame.fragmentShader+'\n#include <alphatest_fragment>'}
+      Reflect.apply(brush.onBeforeCompile,brush,[shader])
+      assert.match(shader.vertexShader,/distance\(origin\.xz, floraEye\.xz\)/)
+      assert.match(shader.fragmentShader,kind===0?/threshold < floraFade/:/threshold >= floraFade/)
+      const eyes=shader.uniforms as {floraEye?:{value:{toArray():number[]}}}
+      assert.deepEqual(eyes.floraEye?.value.toArray(),[10,40,30])
+      flora.eye(10,29,40)
+      assert.deepEqual(eyes.floraEye?.value.toArray(),[10,40,29])
+      flora.eye(10,30,40)
+    }
     flora.dispose()
     assert.equal(after.children.length,0)
     return sha.digest('hex')

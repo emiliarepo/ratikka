@@ -2,7 +2,7 @@ import type {CanvasTexture,IUniform} from 'three'
 
 export type Plant=readonly [x:number,y:number,z:number,height:number,species:string,seed:number,id?:string]
 export interface FloraFrame {time?:number;season?:Season;wind?:number}
-type Uniforms={canopyLight:IUniform<Vector3>} & Record<'floraTime'|'floraWind'|'floraBroadleaf',IUniform<number>>
+type Uniforms={canopyLight:IUniform<Vector3>; floraEye:IUniform<Vector3>} & Record<'floraTime'|'floraWind'|'floraBroadleaf',IUniform<number>>
 import {
   Color, DoubleSide, Group, InstancedMesh, Matrix4, MeshDepthMaterial,
   MeshLambertMaterial, RGBADepthPacking, ShaderChunk, Vector3
@@ -14,17 +14,19 @@ import { crown, species, model, geometry, distant } from './trees.js'
 const far=species.length-1
 const woody=(id:number)=>id<4||id>=7
 
-function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uniforms,depth=false) {
+function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uniforms,depth=false,transition:0|1|2=0) {
   const params={map,side:DoubleSide,alphaTest:[.38,.29,.2][level]}
   const mat=depth?new MeshDepthMaterial({...params,depthPacking:RGBADepthPacking}):
     new MeshLambertMaterial({...params,vertexColors:true})
-  mat.customProgramCacheKey=()=> 'flora-'+level
+  mat.customProgramCacheKey=()=> 'flora-'+level+(transition?'-'+transition:'')
   mat.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,uniforms)
-    shader.vertexShader='uniform float floraTime, floraWind;\n'+shader.vertexShader
+    const {floraEye,...paintUniforms}=uniforms
+    Object.assign(shader.uniforms,paintUniforms)
+    if(transition)shader.uniforms.floraEye=floraEye
+    shader.vertexShader='uniform float floraTime, floraWind;\n'+(transition?'uniform vec3 floraEye; varying float floraFade;\n':'')+shader.vertexShader
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        vec3 origin = instanceMatrix[3].xyz;
+        vec3 origin = instanceMatrix[3].xyz;${transition?`\n        floraFade = smoothstep(max(0., floraEye.y - 20.), floraEye.y, distance(origin.xz, floraEye.xz));`:''}
         float phase = dot(origin.xz, vec2(.43,.29));
         // Seeded rotation and a small lean vary the silhouette while keeping the foot fixed.
         transformed.z += .035*sin(phase)*position.y*position.y;
@@ -50,6 +52,11 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
           vNormal = vec3(offset.xy/height - .44*viewMatrix[1].xy, .32);
         `:''}
       `)
+    if(transition) shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      // Reject fully covered instances before rasterisation.
+      if (${transition===1?'floraFade >= 1.':'floraFade <= 0.'}) gl_Position = vec4(2.,2.,2.,1.);
+    `)
     // Limit mip bleed from neighbouring cells on grazing cards in both passes.
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       vec2 dx = clamp(dFdx(vMapUv), vec2(-.025), vec2(.025));
@@ -59,6 +66,16 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
       // Mip filtering mixes the cutout with transparent black.
       ${depth?'':'diffuseColor.rgb /= max(.35, texel.a);'}
     `)
+    if(transition) {
+      // Static screen-door coverage keeps the cutouts opaque/depth-tested
+      // and gives the near crown and its proxy complementary coverage.
+      shader.fragmentShader='varying float floraFade;\n'+shader.fragmentShader
+        .replace('#include <alphatest_fragment>',`
+          #include <alphatest_fragment>
+          float threshold = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056,.00583715))));
+          if (${transition===1?'threshold < floraFade':'threshold >= floraFade'}) discard;
+        `)
+    }
     if(depth) return
     shader.fragmentShader='uniform vec3 canopyLight; uniform float floraBroadleaf;\n'+shader.fragmentShader
       .replace('#include <lights_lambert_pars_fragment>',
@@ -98,9 +115,12 @@ export function createFlora() {
   const models=species.map((_,i)=>model(i))
   const map=paint(models,season)
   const canopyLight={value:new Vector3(1.34,1.36,1.38)}
-  const uniforms:Uniforms={canopyLight,floraTime:{value:0},floraWind:{value:1},floraBroadleaf:{value:1}}
+  const uniforms:Uniforms={canopyLight,floraEye:{value:new Vector3(0,0,0)},floraTime:{value:0},floraWind:{value:1},floraBroadleaf:{value:1}}
   const materials=[0,1,2].map(level=>material(map,level,uniforms))
   const depth=material(map,0,uniforms,true)
+  const near=material(map,0,uniforms,false,1)
+  const nearDepth=material(map,0,uniforms,true,1)
+  const proxy=material(map,2,uniforms,false,2)
   const shapes=[...models.map(geometry),distant(true),distant(false)]
   const tiles=new Map<Group,{dispose:()=>void,recolour:()=>void}>()
 
@@ -117,7 +137,7 @@ export function createFlora() {
     out.setRGB(level?Math.min(1.97,red)+crown[id]*2:red,light*sg,light*(.92+r()*.33)*sb)
   }
 
-  function makeTile(plants:readonly Plant[],level=0) {
+  function makeTile(plants:readonly Plant[],level=0,blend=false) {
     const group=new Group(), buckets=new Map<number,[Plant,number][]>()
     for(const plant of plants) {
       const id=species.indexOf(plant[4] as typeof species[number])
@@ -132,11 +152,11 @@ export function createFlora() {
     const meshes:[InstancedMesh,Uint8Array,Int32Array][]=[]
     for(const [key,items] of buckets) {
       const count=items.length
-      const mesh=new InstancedMesh(shapes[key],materials[level],count)
+      const mesh=new InstancedMesh(shapes[key],blend?(level===0?near:proxy):materials[level],count)
       const ids=new Uint8Array(count),seeds=new Int32Array(count)
       mesh.castShadow=level===0 && (woody(key)||key===4)
       mesh.receiveShadow=level===0
-      if(mesh.castShadow) mesh.customDepthMaterial=depth
+      if(mesh.castShadow) mesh.customDepthMaterial=blend?nearDepth:depth
       for(let i=0;i<count;i++){
         const [plant,id]=items[i]
         const [x,y,z,h,,seed]=plant
@@ -187,7 +207,7 @@ export function createFlora() {
 
   function dispose() {
     for(const tile of [...tiles.values()]) tile.dispose()
-    for(const resource of [...shapes,...materials,depth,map]) resource.dispose()
+    for(const resource of [...shapes,...materials,depth,near,nearDepth,proxy,map]) resource.dispose()
   }
-  return {makeTile,update,dispose,canopyLight}
+  return {makeTile,update,dispose,canopyLight,eye:(x:number,z:number,radius:number)=>uniforms.floraEye.value.set(x,radius,z)}
 }
