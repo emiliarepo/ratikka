@@ -1,5 +1,10 @@
 # RATIKKA changelog
 
+## 1.11.5 · 2026-12-16
+
+- Upgraded graphics across Light, Balanced and High at zero extra draw-call cost: buildings now show roof cornice AO, 3D interior room parallax, glazing sun-glints, rain-dampened facade sheen, metallic roof twilight reflections and warm street-level bounce light at all times of day.
+- Added Baltic turquoise subsurface wave scatter, subtle wind-driven whitecap flecks on choppy water, richer sunlit cloud silver-lining, moving cloud-shadow dappling across all quality tiers, richer park turf variation and crystalline winter snow sparkle.
+
 ## 1.11.4 · 2026-12-16
 
 - Eliminated major frame drops and stutters on phones at Light and Balanced settings: de-stacked tile builds, shadow redraws, water reflections, and AI tram spawns from heavy traffic-tick frames, pre-warmed and livery-pooled low-detail AI trams, and time-budgeted distant skyline streaming.
