@@ -122,7 +122,7 @@ const fragment=`
     float id10=floor(texelFetch(rcLand,i0+ivec2(1,0),0).r*255.+.5);
     float id01=floor(texelFetch(rcLand,i0+ivec2(0,1),0).r*255.+.5);
     float id11=floor(texelFetch(rcLand,i0+ivec2(1,1),0).r*255.+.5);
-    float edgeSecond=id, edgeBlend=0.;
+    float edgeSecond=id, edgeBlend=0., coarseAO=0., coarseBevel=1.;
     if(id00!=id10||id00!=id01||id00!=id11){
       // Organic domain warp on natural boundaries (grass/woods/rock/gravel); keep
       // paved/road-to-road edges crisp and straight.
@@ -177,13 +177,21 @@ const fragment=`
       if(edgeSecond!=id){
         float feather=allNatural?.18:.06;
         edgeBlend=(1.-smoothstep(0.,feather,best-runner))*.5;
+        // Synthesize subtle kerb gutter AO and raised sidewalk lip on off-route streets.
+        bool idRoad=id==7.||id==8.||id==24.;
+        bool idWalk=id==6.||id==10.||id==11.||id==12.||id==13.||id==19.||id==23.;
+        bool secRoad=edgeSecond==7.||edgeSecond==8.||edgeSecond==24.;
+        bool secWalk=edgeSecond==6.||edgeSecond==10.||edgeSecond==11.||edgeSecond==12.||edgeSecond==13.||edgeSecond==19.||edgeSecond==23.;
+        if(idRoad&&secWalk)coarseAO=edgeBlend*.28;
+        else if(idWalk&&secRoad)coarseBevel=1.+edgeBlend*.08;
       }
     }
   #endif
-  // Steep cliff faces (>33 deg) never carry flat paving slabs; expose granite bedrock.
-  if(id==6.){
+  // Steep cliff faces never carry flat paving slabs or stretched turf; expose Helsinki granite.
+  if(id==6.||id==10.||id==19.||id==23.||id==0.||id==1.||id==3.){
     vec3 gn=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
-    if(abs(gn.y)<.84)id=4.;
+    float ny=abs(gn.y);
+    if((id==6.&&ny<.84)||((id==10.||id==19.||id==23.)&&ny<.76)||((id==0.||id==1.||id==3.)&&ny<.72))id=4.;
   }
   vec2 p=worldPos.xz;
   float reach=distance(cameraPosition,worldPos);
@@ -336,6 +344,8 @@ const fragment=`
   }
   #ifdef RC_EDGES
     albedo*=(1.-rcAO)*mix(1.,rcBevel,nearBlend);
+  #else
+    albedo*=(1.-coarseAO)*mix(1.,coarseBevel,nearBlend);
   #endif
   if(any(notEqual(rawUV,groundUV))){
     float reachOutside=length(rawUV-groundUV)/rcOrigin.z;
@@ -354,8 +364,10 @@ const farFragment=`
   if(outside<${transition}.&&min(beyond.x,beyond.y)==0.&&texture2D(excluded,uv/extent).r>.5)discard;
   float id=floor(texture2D(rcLand,(uv/8.+.5)/vec2(textureSize(rcLand,0))).r*255.+.5);
   vec3 base=id==255.?vec3(.09,.127,.10):swatch(id);
+  if(id<3.5||id==14.)base=mix(base,base*vec3(1.42,.90,.70),autumn);
   base=mix(base,vec3(.77,.8,.82),snow*.64);
-  diffuseColor.rgb=outside>0.?perimeter():base*(.78+grain(worldPos.xz*.08)*.36);
+  float macro=.88+grain(worldPos.xz*.018)*.24;
+  diffuseColor.rgb=outside>0.?perimeter():base*macro*(.78+grain(worldPos.xz*.08)*.36);
 `
 
 function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,extent:T.Vector2|null=null,cut=''){

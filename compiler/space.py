@@ -114,6 +114,28 @@ def heal_slivers(ground, passes=2):
     return out
 
 
+_ORPHAN_SPECK = (CURB, CYCLE)
+
+
+def heal_orphan_specks(ground):
+    """Dissolve isolated 1-texel CURB/CYCLE specks with no matching 4-neighbour."""
+    if ground.shape[0] < 3 or ground.shape[1] < 3:
+        return ground
+    c = ground[1:-1, 1:-1]
+    n, s, w, e = ground[:-2, 1:-1], ground[2:, 1:-1], ground[1:-1, :-2], ground[1:-1, 2:]
+    cand = np.isin(c, _ORPHAN_SPECK)
+    isolated = cand & (n != c) & (s != c) & (w != c) & (e != c)
+    if not isolated.any():
+        return ground
+    out = ground.copy()
+    rows, cols = np.nonzero(isolated)
+    for r, col in zip(rows.tolist(), cols.tolist()):
+        vals = [int(v) for v in (n[r, col], s[r, col], w[r, col], e[r, col]) if int(v) != 255]
+        if vals:
+            out[r + 1, col + 1] = max(vals, key=vals.count)
+    return out
+
+
 class Space:
     def __init__(self,city):
         self.city = city
@@ -194,6 +216,7 @@ class Space:
         beds = burned([(f.g,f.get('material')) for f in self.trackbeds.near(area)],(n,n),transform)
         ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD])),TRAM,ground)
         ground = heal_slivers(ground)
+        ground = heal_orphan_specks(ground)
         return ground.astype(np.uint8)
 
     def generate_trees(self):
