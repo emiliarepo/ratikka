@@ -8,7 +8,10 @@ export const tracks={
   night:['Yövuoro','2:00'],
   arcade:['Holvikäytävä','1:49'],
   lamps:['Viimeiset valot','2:00'],
-  ferry:['Lautan vana','2:10']
+  ferry:['Lautan vana','2:10'],
+  rain:['Sateen jälki','2:04'],
+  frost:['Pakkasaamu','2:02'],
+  harbour:['Iltasatama','1:59']
 }
 
 export type TrackId = keyof typeof tracks
@@ -26,6 +29,8 @@ export interface ScoreSettings {
 export interface ScoreScene {
   night?: number
   watery?: number
+  weather?: string
+  season?: string
 }
 type ReadTrack = (url: URL, init: {signal: AbortSignal}) => Promise<Pick<Response,'ok'|'status'|'arrayBuffer'>>
 interface ScoreOptions {
@@ -71,9 +76,15 @@ function eligible<T extends TrackId>(pool:readonly T[],previous:TrackId|'',faile
   return available.length>1?available.filter(id=>id!==previous):available
 }
 
-export function choosePiece({night=0,watery=0}: ScoreScene,previous: TrackId | '',random=Math.random,
+export function choosePiece({night=0,watery=0,weather,season}: ScoreScene,previous: TrackId | '',random=Math.random,
                             failed:ReadonlySet<TrackId>=new Set()): Journey|undefined{
-  const pool:Journey[]=night>.46?['night','lamps']:watery>.28?['bay','ferry']:['city','arcade']
+  const pool:Journey[]=
+    weather==='rain'||weather==='mist'?['rain',night>.46?'lamps':'arcade']:
+    season==='winter'||weather==='snow'?['frost',night>.46?'night':'city']:
+    night>.46?['night','lamps']:
+    (night>.12&&watery>.28)||season==='autumn'?['harbour',watery>.28?'ferry':'arcade']:
+    watery>.28?['bay','ferry']:
+    ['city','arcade']
   const choices=eligible(pool,previous,failed)
   return choices.length<2?choices[0]:choices[random()<=.5?0:1]
 }

@@ -533,7 +533,7 @@ export class Player{
       const ctx=this.stage.ctx
       const doors=g.train?.doors??0
       if(this.playing&&doors>0&&doors<1)this.score.soften(1.25)
-      this.score.update({night:ctx?.night??0,watery:ctx?.watery??0})
+      this.score.update({night:ctx?.night??0,watery:ctx?.watery??0,weather:ctx?.weather,season:ctx?.season})
     }
     if(!this.loading){
       if(this.playing){
