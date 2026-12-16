@@ -18,6 +18,7 @@ interface Inputs {
   image:T.IUniform<T.Texture>
   depthMap:T.IUniform<T.DepthTexture|null>
   spill:T.IUniform<T.Texture|null>
+  hasSpill:T.IUniform<number>
   pixel:T.IUniform<T.Vector2>
   clipRange:T.IUniform<T.Vector2>
   frustum:T.IUniform<T.Vector4>
@@ -149,6 +150,7 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
       }
     }
     shared.spill.value=count?map.texture:empty
+    shared.hasSpill.value=count?1:0
     if(!count)return
     map.setSize(w,h)
     centres.needsUpdate=colours.needsUpdate=true
