@@ -41,17 +41,32 @@ jobs:
             exit 1
           fi
 
-      - name: Run city-independent client unit tests
+      - name: Run all city-independent client unit tests
         run: |
-          node --test \
-            tests/releases.test.mjs \
-            tests/wildlife.test.mjs \
-            tests/walk-bob.test.mjs \
-            tests/bridge-material-parity.test.mjs \
-            tests/metro-manual-controls.test.mjs \
-            tests/shift-scorecard.test.mjs \
-            tests/terrain-safety.test.mjs \
-            tests/stride.test.mjs
+          node --input-type=module - <<'JS'
+          import fs from 'node:fs'
+          import {spawnSync} from 'node:child_process'
+          // Tests that depend on local city/fixture builds or pre-existing local assets
+          const SKIP = new Set([
+            'contact-network.test.mjs',
+            'halli-geometry.test.mjs',
+            'hetki.test.mjs',
+            'ikkuna.test.mjs',
+            'ilma.test.mjs',
+            'matkustajat.test.mjs',
+            'mesh.test.mjs',
+            'skyline-residency.test.mjs',
+          ])
+          const files = fs.readdirSync('tests').filter(f => f.endsWith('.test.mjs')).sort()
+          const pure = files.filter(f => {
+            if (SKIP.has(f)) return false
+            const src = fs.readFileSync('tests/' + f, 'utf8')
+            return !/web\/city|city\.json|\/city\/|\.local\/|data\/|web\/vendor/.test(src)
+          })
+          console.log(`Running ${pure.length} city-independent test files...`)
+          const res = spawnSync('node', ['--test', ...pure.map(f => 'tests/' + f)], {stdio: 'inherit'})
+          process.exit(res.status ?? 1)
+          JS
 
   python-tests:
     name: Python QA & Compiler Unit Tests

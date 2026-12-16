@@ -182,7 +182,7 @@ def city_extras(extras, metro):
     return [name for name in extras if metro or name != 'metro.rc']
 
 
-def assemble(destination, project, revision, target='sites'):
+def assemble(destination, project, revision, target='sites', include_city=True):
     if target not in ('sites', 'cloudflare'):
         raise ValueError('Unknown packaging target: ' + target)
     if destination == ROOT or (destination/'.openai').is_symlink():
@@ -246,40 +246,41 @@ def assemble(destination, project, revision, target='sites'):
             put(name,data)
         for name in VENDOR:
             put('vendor/'+name,(ROOT/'web/vendor'/name).read_bytes())
-        city=ROOT/'web/city'
-        meta=json.loads((city/'city.json').read_bytes())
-        if meta['partial']:
-            raise ValueError('Prepare a complete city before packaging.')
-        meta.pop('models', None)
-        # Older revisions only understand the compiler's ordinary Int16 grid.
-        compact_heights = (base/'core/elevations.js').is_file()
-        source_heights = meta.get('tileHeights')
-        if source_heights not in (None, 'hPlanes'):
-            raise ValueError('Unrecognized source tile height format.')
-        if source_heights == 'hPlanes' and not compact_heights:
-            raise ValueError('The selected client cannot read compact city tiles.')
-        if compact_heights and source_heights is None:
-            if __package__:
-                from .compact_tiles import compact
-            else:
-                from compact_tiles import compact
-            meta['tileHeights'] = 'hPlanes'
-        meta['attribution']='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · © HSL 2026-12-12 · City of Helsinki · HSY and contributing municipalities · National Land Survey of Finland · CC BY 4.0 · ../data.html'
-        if set(meta.get('extras',[])) - {'signals.rc','metro.rc'} != {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}:
-            raise ValueError('Run scripts/build.py --extras-only to regenerate city extensions.')
-        meta['extras'] = city_extras(meta['extras'], (base / 'metro/client.js').is_file())
-        for name in (*BUNDLES, *meta['extras']):
-            data=json.dumps(meta,separators=(',',':'),ensure_ascii=False).encode() if name=='city.json' else (city/name).read_bytes()
-            put('city/'+name,data)
-        for key in meta['cells']:
-            if not re.fullmatch(r'-?\d+_-?\d+',key):
-                raise ValueError('Invalid tile key')
-            name = 'tiles/'+key+'.rc'
-            data=(city/name).read_bytes()
+        if include_city:
+            city=ROOT/'web/city'
+            meta=json.loads((city/'city.json').read_bytes())
+            if meta['partial']:
+                raise ValueError('Prepare a complete city before packaging.')
+            meta.pop('models', None)
+            # Older revisions only understand the compiler's ordinary Int16 grid.
+            compact_heights = (base/'core/elevations.js').is_file()
+            source_heights = meta.get('tileHeights')
+            if source_heights not in (None, 'hPlanes'):
+                raise ValueError('Unrecognized source tile height format.')
+            if source_heights == 'hPlanes' and not compact_heights:
+                raise ValueError('The selected client cannot read compact city tiles.')
             if compact_heights and source_heights is None:
-                verify('city/'+name,data)
-                data=compact(data)
-            put('city/'+name,data)
+                if __package__:
+                    from .compact_tiles import compact
+                else:
+                    from compact_tiles import compact
+                meta['tileHeights'] = 'hPlanes'
+            meta['attribution']='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · © HSL 2026-12-12 · City of Helsinki · HSY and contributing municipalities · National Land Survey of Finland · CC BY 4.0 · ../data.html'
+            if set(meta.get('extras',[])) - {'signals.rc','metro.rc'} != {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}:
+                raise ValueError('Run scripts/build.py --extras-only to regenerate city extensions.')
+            meta['extras'] = city_extras(meta['extras'], (base / 'metro/client.js').is_file())
+            for name in (*BUNDLES, *meta['extras']):
+                data=json.dumps(meta,separators=(',',':'),ensure_ascii=False).encode() if name=='city.json' else (city/name).read_bytes()
+                put('city/'+name,data)
+            for key in meta['cells']:
+                if not re.fullmatch(r'-?\d+_-?\d+',key):
+                    raise ValueError('Invalid tile key')
+                name = 'tiles/'+key+'.rc'
+                data=(city/name).read_bytes()
+                if compact_heights and source_heights is None:
+                    verify('city/'+name,data)
+                    data=compact(data)
+                put('city/'+name,data)
         if target == 'cloudflare':
             put('_headers', CLOUDFLARE_HEADERS.encode())
         files = [p for p in base.rglob('*') if p.is_file()]
@@ -296,8 +297,9 @@ if __name__ == '__main__':
     args=argparse.ArgumentParser(description=__doc__)
     args.add_argument('project',nargs='?',default=None,help='Site ID for ChatGPT Sites (omitted with --target cloudflare)')
     args.add_argument('--target',choices=('sites','cloudflare'),default='sites')
+    args.add_argument('--no-city',action='store_true',help='Omit web/city (when /city/* is served directly from Cloudflare R2)')
     args.add_argument('--revision',default='HEAD')
     args.add_argument('--out',type=Path,default=None)
     opts=args.parse_args()
     out=opts.out or (ROOT/'.local/cloudflare' if opts.target=='cloudflare' else ROOT/'.local/sites/helsinki')
-    assemble(out.resolve(),opts.project,opts.revision,target=opts.target)
+    assemble(out.resolve(),opts.project,opts.revision,target=opts.target,include_city=not opts.no_city)
