@@ -1,5 +1,6 @@
 import {pocket} from './pocket.js'
 import {neighbourhood} from './neighbourhood.js'
+import {seasonalProps} from './seasons.js'
 import {mod,smooth} from '../core/route.js'
 import {transform,V,sides,type Part,type ShapeKit} from '../life/kit.js'
 import type {Matrix4} from 'three'
@@ -38,6 +39,7 @@ function daisy({ball,box}:ShapeKit){
 const props={
   ...neighbourhood,
   ...pocket,
+  ...seasonalProps,
   lens:{
     height:1.38,grip:.14,roll:.04,
     build({box,rod}){
@@ -223,7 +225,7 @@ const props={
 } satisfies Record<string,ObjectInHand>
 
 type Role=keyof typeof props
-interface Appearance {code:string;along:number;from:number;to:number;season?:'spring'|'summer'|'winter';spacing:number;cast:[Role,number,number][]}
+interface Appearance {code:string;along:number;from:number;to:number;season?:'spring'|'summer'|'autumn'|'winter';seasons?:readonly ('spring'|'summer'|'autumn'|'winter')[];weather?:readonly string[];spacing:number;cast:[Role,number,number][]}
 function act(code:string,along:number,role:Role,count=1,season?:Appearance['season']):Appearance{
   return {code,along,from:7,to:22,season,spacing:1.32,
     cast:Array.from({length:count},(_,i)=>[role,role==='kite'?-.19:.07+.14*i,count===1?-.22:i?-.27:.34])}
