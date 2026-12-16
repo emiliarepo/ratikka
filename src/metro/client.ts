@@ -9,7 +9,7 @@ import {createEntrances,accessPoints} from './entrances/index.js'
 import {underground,type Underground} from './world.js'
 import {metroService} from './service.js'
 import type {Player} from '../main.js'
-import type {MetroStart} from './journey.js'
+import type {MetroSave,MetroStart} from './journey.js'
 
 type Point=ReturnType<typeof accessPoints>[number]
 const action=(a:string,label:string,key='')=>'<button data-do="'+a+'">'+label+(key?'<kbd>'+key+'</kbd>':'')+'</button>'
@@ -78,6 +78,30 @@ export class MetroClient {
     this.hud.hidden=this.sign.hidden=true
     this.world?.silence()
     a.pages.metro(html,diagram)
+  }
+  save():MetroSave|null{
+    return this.world?.journey.save()??null
+  }
+  restore(save:MetroSave){
+    const a=this.app
+    this.rate=1
+    const stage=a.stage
+    a.input.clear()
+    stage.sound.resetSpeech()
+    stage.sound.menu()?.catch(()=>{})
+    const ctx=stage.sound.context()??undefined
+    if(ctx)a.score.attach(ctx)
+    a.score.scene(false)
+    this.world??=underground(this.data,this.service,a.settings,ctx,line=>{
+      const c=get('speech-caption')
+      c.textContent=line??''
+      c.hidden=!line||!a.settings.captions
+    },Math.floor(Math.random()*0x1000000),stage)
+    const j=this.world.journey
+    if(!j.restore(save))return false
+    this.world.reset()
+    this.resume(false)
+    return true
   }
   begin(start:MetroStart,walker?:{x:number;y:number;z:number;bearing:number;pitch:number}){
     const a=this.app
@@ -186,6 +210,7 @@ export class MetroClient {
   pause(){
     const j=this.world?.journey
     if(!j)return
+    this.app.save()
     const row=(id:string,label:string,glyph:Parameters<typeof icon>[0])=>button(id,label,glyph,'text')
     const buttons=row('back','Resume','play')+row('ride','Plan a ride','drive')+
       row('map','Line diagram','map')+row('settings','Settings','settings')+
@@ -219,6 +244,7 @@ export class MetroClient {
     const j=this.world!.journey
     this.world!.reset()
     this.app.input.clear()
+    this.app.save()
     this.update()
     if(j.arrived)tell(j.station.fi+' · End of the playable section')
   }
