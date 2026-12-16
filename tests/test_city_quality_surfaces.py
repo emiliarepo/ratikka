@@ -135,3 +135,35 @@ def test_heal_slivers_and_qa_detection():
     assert (healed[100:120, 100:103] == GRASS).all()
     tile_after = dict(factor=1, ground=b64encode(healed.tobytes()).decode())
     assert sliver_findings(tile_after) == 0
+
+
+def test_filter_paved_plants_drops_road_tram_cycle_and_keeps_pave_and_grass():
+    from compiler.bake import filter_paved_plants
+    from compiler.layout import CYCLE, GRASS, PAVE, ROAD, TRAM
+
+    factor = 1
+    surface = np.full((T + 2, T + 2), GRASS, dtype=np.uint8)
+    surface[1 + 10, 1 + 10] = ROAD
+    surface[1 + 10, 1 + 20] = TRAM
+    surface[1 + 10, 1 + 30] = CYCLE
+    surface[1 + 10, 1 + 40] = PAVE
+    plants = [
+        [10.2, 2.0, 10.2, 1.0, 'flower', 1],   # on ROAD -> drop
+        [20.2, 2.0, 10.2, 5.0, 'birch', 2],    # on TRAM -> drop
+        [30.2, 2.0, 10.2, 1.5, 'bush', 3],     # on CYCLE -> drop
+        [40.2, 2.0, 10.2, 8.0, 'linden', 4],   # on PAVE grating -> keep
+        [50.2, 2.0, 10.2, 1.0, 'grass', 5],    # on GRASS -> keep
+    ]
+    kept = filter_paved_plants(plants, surface, 0, 0, factor)
+    assert [p[4] for p in kept] == ['linden', 'grass']
+
+
+def test_building_findings_exempts_podium_supported_upper_section():
+    h = np.full((T + 1, T + 1), 500, dtype=np.int16)  # 5.0 m terrain
+    podium = dict(id='podium', base=5.0, top=20.0, rings=[[[[10, 10], [30, 10], [30, 30], [10, 30], [10, 10]]]])
+    tower = dict(id='tower', base=19.8, top=65.0, rings=[[[[15, 15], [25, 15], [25, 25], [15, 25], [15, 15]]]])
+    floater = dict(id='floater', base=12.0, top=22.0, rings=[[[[50, 50], [60, 50], [60, 60], [50, 60], [50, 50]]]])
+    tile = dict(i=0, k=0, h=b64encode(h.tobytes()).decode(), buildings=[podium, tower, floater])
+    found = building_findings(tile)
+    assert [r['id'] for r in found] == ['floater']
+    assert found[0]['reasons'] == ['floating']
