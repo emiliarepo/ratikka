@@ -65,7 +65,9 @@ jobs:
           cache: pip
 
       - name: Install Python test dependencies
-        run: pip install --quiet pytest numpy scipy shapely pillow affine
+        run: |
+          grep -v '^playwright' requirements.txt > /tmp/ci-requirements.txt
+          pip install --quiet -r /tmp/ci-requirements.txt
 
       - name: Run focused Python QA & compiler unit tests
         run: |
