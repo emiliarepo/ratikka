@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.11.5',
+    date:'2026-12-16',
+    notes:[
+      'Upgraded graphics across Light, Balanced and High at zero extra draw-call cost: buildings now show roof cornice AO, 3D interior room parallax, glazing sun-glints, rain-dampened facade sheen, metallic roof twilight reflections and warm street-level bounce light at all times of day.',
+      'Added Baltic turquoise subsurface wave scatter, subtle wind-driven whitecap flecks on choppy water, richer sunlit cloud silver-lining, moving cloud-shadow dappling across all quality tiers, richer park turf variation and crystalline winter snow sparkle.'
+    ]
+  },
+  {
     version:'1.11.4',
     date:'2026-12-16',
     notes:[
