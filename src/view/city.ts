@@ -68,6 +68,7 @@ type Active={
   field:ReturnType<TerrainKit['create']>
   house:ReturnType<ReturnType<typeof buildingKit>['build']>
   trees:ReturnType<ReturnType<typeof createFlora>['makeTile']>[]
+  treeSig:string
   props:T.Object3D|null|undefined
 }
 const keys=['terrain','buildings','landmarks','trees','bridges','objects'] as const
@@ -323,7 +324,8 @@ export class CityView {
       if(!row)this.layers.buildings.add(house)
       house.castShadow=house.receiveShadow=level<2
     }
-    const trees=this.grow(tile,level)
+    const grown=this.grow(tile,level)
+    const trees=grown.groups??[],treeSig=grown.sig
     const props=this.customTile?.(tile,level)
     if(props)this.layers.objects.add(props)
     if(row){
@@ -333,7 +335,7 @@ export class CityView {
     }
     this.layers.terrain.add(field)
     for(const obj of trees)this.layers.trees.add(obj)
-    this.active.set(tile.key,{tile,level,field,trees,house,props})
+    this.active.set(tile.key,{tile,level,field,trees,treeSig,house,props})
     this.ground.tiles.set(tile.key,tile)
     if(!row)this.terrain.mark(tile,true)
     this.loaded.delete(tile.key)
@@ -341,24 +343,29 @@ export class CityView {
     this.horizon.hide(tile.key)
     this.budget.tiles++
   }
-  grow(tile:Tile,level:Quality){
+  grow(tile:Tile,level:Quality,previous?:string){
     const {x,z}=this.origin
     const sets:[Tile['plants'],Tile['plants'],Tile['plants']]=[[],[],[]]
     // Full crowns now follow the viewer even in long-lived tiles.
     // Cap the High circle independently of the terrain detail radius.
     const radius=Math.min(108,LODS[this.quality].high)
-    for(const item of tile.plants){
+    let h=2166136261
+    for(let i=0;i<tile.plants.length;i++){
+      const item=tile.plants[i]
       const small=item[3]<2.2
       if(small&&level===2)continue
       const d2=(x-item[0])**2+(z-item[2])**2
       if(small&&d2>135*135)continue
       const n=level>0?level:d2<radius*radius?0:1
       sets[n].push(item)
+      h=Math.imul(h^((i<<2)|n),16777619)
     }
+    const sig=`${level}:${sets[0].length}:${sets[1].length}:${sets[2].length}:${h>>>0}`
+    if(previous!==undefined&&sig===previous)return {groups:null,sig}
     const groups=sets.flatMap((list,level)=>list.length?[this.flora.makeTile(list,level)]:[])
     // Alpha-tested foliage benefits from opaque depth, including the cab.
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
-    return groups
+    return {groups,sig}
   }
   process(timeBudget=2.7){
     const start=performance.now()
@@ -373,11 +380,14 @@ export class CityView {
         // A 192 m tile can stay at level zero for an entire block. Recheck
         // trees at each selection without rebuilding terrain or street props.
         if(level===0&&active?.level===0){
-          const trees=this.grow(tile,level)
-          for(const group of active.trees)remove(group)
-          for(const group of trees)this.layers.trees.add(group)
-          active.trees=trees
-          this.changed++
+          const {groups:trees,sig}=this.grow(tile,level,active.treeSig)
+          if(trees){
+            for(const group of active.trees)remove(group)
+            for(const group of trees)this.layers.trees.add(group)
+            active.trees=trees
+            active.treeSig=sig
+            this.changed++
+          }
         }else this.make(tile,level)
       }
       this.renderQueue.splice(i,1)

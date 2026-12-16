@@ -117,8 +117,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,life.group)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
-  // Sub-pixel street detail does not read in the 544x312 planar sea reflection.
-  const mirrorHide=[city.layers.objects,life.group,signals.group,track.wireLayer,track.railLayer]
+  // Sub-pixel street detail and distant 600-3160 m horizon canopies do not read
+  // in the 544x312 planar sea reflection; active near/mid trees remain reflected.
+  const mirrorHide=[city.layers.objects,city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer]
   const forward=new T.Vector3(),gl=display.getContext()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
