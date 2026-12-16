@@ -132,6 +132,8 @@ export class Fleet{
   group:T.Group
   pool=new Map<string,Pooled[]>()
   visible:Visible[]=[]
+  private using=new Set<Car>()
+  private shadows=new WeakMap<Car,{casters:T.Mesh[];active:boolean}>()
   private current?:Car
   get player(){
     if(!this.current)throw Error('Missing player tram')
@@ -185,8 +187,9 @@ export class Fleet{
       this.addPassengers(this.player,game.view==='saloon'?game.seat:null,game.view!=='cab')
     }
     const here=camera.position
-    const using=new Set<Car>()
-    this.visible=[]
+    const using=this.using
+    using.clear()
+    this.visible.length=0
     // Traffic owns physical separation. Comparing the centres in a straight
     // tangent frame loses an entire adjacent tram around tight bends.
     for(const entry of game.traffic){
@@ -222,6 +225,18 @@ export class Fleet{
       train.uid=entry.uid
       using.add(train)
       train.group.visible=true
+      let shadow=this.shadows.get(train)
+      if(!shadow){
+        const casters:T.Mesh[]=[]
+        train.group.traverse(o=>{if(o instanceof T.Mesh&&o.castShadow)casters.push(o)})
+        shadow={casters,active:true}
+        this.shadows.set(train,shadow)
+      }
+      const wantShadow=dist<145*145
+      if(shadow.active!==wantShadow){
+        shadow.active=wantShadow
+        for(const mesh of shadow.casters)mesh.castShadow=wantShadow
+      }
       train.pose(entry.s,entry,ctx)
       if(detail==='high')this.addPassengers(train)
       this.visible.push({entry,train,pos,dist})
