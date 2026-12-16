@@ -19,7 +19,7 @@ export function decodeEdges(tile:EdgeTile) {
   const size = tile.factor * 192 + 2
   const src = bytes(tile.edges), ground = bytes(tile.ground)
   const n = size * size
-  if (tile.factor !== 3 || ground?.length !== n) throw Error('Bad RC edge grid')
+  if ((tile.factor !== 1 && tile.factor !== 3) || ground?.length !== n) throw Error('Bad RC edge grid')
   const data = new Uint8Array(n*4)
   let pos = 0
   for (let i = 0; i < n; ++i) {

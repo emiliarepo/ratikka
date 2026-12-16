@@ -138,8 +138,8 @@ def _runs(values):
 
 
 def compile_edges(space,i,k,factor,surface):
-    """Return optional JSON fields for a near tile, using its unchanged centre IDs."""
-    if factor!=3:
+    """Return optional JSON fields for a tile, using its unchanged centre IDs."""
+    if factor not in (1, 3):
         return {}
     if surface.shape!=(T*factor+2,)*2:
         raise ValueError('Expected guarded RC ground raster')
