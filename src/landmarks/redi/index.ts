@@ -338,7 +338,7 @@ export function createRedi(daylight=false){
   for(const x of [-23,14]){
     for(const z of [1,16,31]){
       box(x,z,1.55,3,-1,10.55,stone)
-      box(x-.8,z-.7,3.15,4.4,10.55,11.42,stone)
+      box(x-.8,z-.7,3.15,4.4,10.55,11.415,stone)
     }
   }
   // The playable platforms supply their own uninterrupted wearing surface.

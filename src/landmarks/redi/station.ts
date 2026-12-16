@@ -9,7 +9,7 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false){
   const west=wall(-21,0,0,-1)
   for(const [a,b] of [[2,8.02],[13.1,14.36],[19.44,24]]){
     const u=(a+b)/2,w=b-a
-    west.panel(u,w,0,10.5,0,2.4,brick)
+    west.panel(u,w,-.01,10.495,0,2.4,brick)
     if(w>2){
       west.panel(u,w-.72,4.07,9.98,.035,.15,graphite)
       west.pane(u,w-.89,4.22,9.83,.08,.04,0x70929a)
@@ -22,7 +22,7 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false){
   for(const [z,d] of [[-24,-1],[-2,1]]){
     const end=wall(-28.5,z,d,0)
     // The permanent core and the west piers already fill the return.
-    end.panel(0,15,0,10.5,.04,.04,brick)
+    end.panel(0,15,-.01,10.495,.04,.04,brick)
     end.panel(0,5.1,4,10.38,.09,.13,graphite)
     end.pane(0,4.82,4.23,10.22,.14,.04,0x79a0b7)
     for(let i=0;i<5;i++)end.panel(0,5.04,4+i*1.31,4.07+i*1.31,.18,.11,steel)
@@ -138,7 +138,7 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false){
     for(let y=4.18;y<10.2;y+=.77)pier.panel(0,4.54,y,y+.027,.075,.05,0x72583c)
     pier.label(0,3.6,6.19,6.74,.19,'exit')
   }
-  for(const [a,b,h] of [[-22.58,-3.18,10.5],[-2,35,11.42]]){
+  for(const [a,b,h] of [[-22.58,-3.18,10.495],[-2,35,11.415]]){
     const count=Math.floor((b-a)/1.45)
     for(let j=0;j<count;j++){
       const pitch=(b-a)/count,z=a+pitch*(j+.5)
@@ -155,7 +155,7 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false){
     }
   }
   for(const z of [-20,-14,-8,2,8,14,20,26,32]){
-    const y=z<0?10.5:11.42
+    const y=z<0?10.495:11.415
     for(const x of [-16,-10,-4,2,8,14]){
       part(x,y-.044,z,4.99,.088,.45,graphite)
       wall(x,z,1,0).lamp(0,4.65,y-.12,y-.088,.13,.26,0xffeac7)
@@ -163,7 +163,7 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false){
   }
   // Crash parapet, drainage shadow, expansion joints and acoustic screen.
   const fascia=wall(-9,35,1,0)
-  for(const [y,h,out,color] of [[10.49,.18,.04,steel],[10.67,.75,.19,concrete],[11.41,.2,.27,white],[12.52,.17,.31,steel],[13.61,.14,.18,white],[15.18,.09,.05,graphite]]){
+  for(const [y,h,out,color] of [[10.49,.18,.04,steel],[10.67,.745,.19,concrete],[11.41,.2,.27,white],[12.52,.17,.31,steel],[13.61,.14,.18,white],[15.18,.09,.05,graphite]]){
     fascia.panel(0,58,y,y+h,out,.38,color)
   }
   fascia.pane(0,58,13.73,15.18,.03,.05,0x6a8b90)
