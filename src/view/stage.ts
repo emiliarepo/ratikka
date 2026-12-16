@@ -79,22 +79,43 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     caption.hidden=line===null||!settings.captions
   })
   progress(.08)
-  await nextPaint()
-  const [cityRaw,pathsRaw,horizonRaw,timetable,network,trafficRaw,walkersRaw,fronts]=await Promise.all([
-    file('city.json'),file('paths.rc'),file('horizon.rc'),file('timetable.rc'),file('network.rc'),
-    file('traffic.rc'),file('walkers.rc'),file('fronts.json').catch(()=>({tiles:{}})),loadOperatorMark().catch(()=>false)
+  // Start all startup downloads immediately (before waiting on paint) and
+  // advance the loading bar smoothly as each bundle finishes, instead of
+  // stalling at 8% across ~20 MB of downloads and a second extras waterfall.
+  const totalWeight=24
+  let loadedWeight=0
+  const trackLoad=<T>(p:Promise<T>,weight:number)=>p.then(v=>{
+    loadedWeight+=weight
+    progress(.08+.16*Math.min(1,loadedWeight/totalWeight))
+    return v
+  })
+  const cityP=trackLoad(file('city.json'),.5)
+  const extrasP=cityP.then(cityRaw=>{
+    const extras=cityRaw&&typeof cityRaw==='object'&&'extras' in cityRaw&&Array.isArray(cityRaw.extras)?cityRaw.extras:[]
+    const has=(name:string)=>extras.includes(name)
+    return Promise.all([
+      has('piers.rc')?trackLoad(file('piers.rc'),.5):undefined,
+      has('signals.rc')?trackLoad(file('signals.rc'),.5):null,
+      has('marine.rc')?trackLoad(file('marine.rc'),.5):undefined,
+      has('metro.rc')?trackLoad(file('metro.rc').then(readMetro).catch(error=>{
+        console.warn('Metro unavailable',error)
+        return undefined
+      }),.5):undefined
+    ])
+  })
+  const [cityRaw,pathsRaw,horizonRaw,timetable,network,trafficRaw,walkersRaw,fronts,,[piersRaw,signalsRaw,boats,metro]]=await Promise.all([
+    cityP,
+    trackLoad(file('paths.rc'),4),
+    trackLoad(file('horizon.rc'),11),
+    trackLoad(file('timetable.rc'),1),
+    trackLoad(file('network.rc'),.5),
+    trackLoad(file('traffic.rc'),2),
+    trackLoad(file('walkers.rc'),3),
+    trackLoad(file('fronts.json').catch(()=>({tiles:{}})),.5),
+    loadOperatorMark().catch(()=>false),
+    extrasP
   ])
   const {meta,paths,horizon,traffic,walkers}=readSceneData(cityRaw,pathsRaw,horizonRaw,trafficRaw,walkersRaw)
-  const has=(name:string)=>!!meta.extras?.includes(name)
-  const [piersRaw,signalsRaw,boats,metro]=await Promise.all([
-    has('piers.rc')?file('piers.rc'):undefined,
-    has('signals.rc')?file('signals.rc'):null,
-    has('marine.rc')?file('marine.rc'):undefined,
-    has('metro.rc')?file('metro.rc').then(readMetro).catch(error=>{
-      console.warn('Metro unavailable',error)
-      return undefined
-    }):undefined
-  ])
   if(piersRaw)paths.piers=piersRaw
   const signals=createSignals(signalsRaw)
   scene.add(signals.group)
