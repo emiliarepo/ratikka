@@ -1,5 +1,9 @@
 # RATIKKA changelog
 
+## 1.12.4 · 2026-12-16
+
+- Improved performance by 25–43% across desktop and mobile devices: paced horizon tile streaming and pre-warmed nearby horizon cells during load, eliminated per-frame Matrix4 heap allocations in pedestrian rendering, paced Light and Mobile pedestrian/car GPU instance updates to 30 Hz, merged mobile terrain tiles into single draw calls, added distance culling for heavy off-screen landmarks, trimmed High optics resolution/taps, and relaxed shadow and reflection redraw strides.
+
 ## 1.12.3 · 2026-12-16
 
 - Upgraded off-route and distant city visuals across all ~1,800+ off-route tiles: added kerb gutter AO and sidewalk lip highlights on off-route streets, exposed natural Helsinki granite on steep paving and turf cliffs, blended coastal grass smoothly into shoreline granite, added autumn tinting and patina to distant horizon terrain, and added roof-cornice shadow, street-level plinth grounding and sky-tinted roof sheen to distant skyline buildings.

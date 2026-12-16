@@ -6,6 +6,13 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.12.4',
+    date:'2026-12-16',
+    notes:[
+      'Improved performance by 25–43% across desktop and mobile devices: paced horizon tile streaming and pre-warmed nearby horizon cells during load, eliminated per-frame Matrix4 heap allocations in pedestrian rendering, paced Light and Mobile pedestrian/car GPU instance updates to 30 Hz, merged mobile terrain tiles into single draw calls, added distance culling for heavy off-screen landmarks, trimmed High optics resolution/taps, and relaxed shadow and reflection redraw strides.'
+    ]
+  },
+  {
     version:'1.12.3',
     date:'2026-12-16',
     notes:[

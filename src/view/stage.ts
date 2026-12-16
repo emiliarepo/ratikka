@@ -161,13 +161,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     display.setSize(innerWidth,innerHeight,false)
     optics.resize()
     display.shadowMap.enabled=settings.shadows
-    const shadowRes=detail===0||(coarse&&detail===1)?1024:2048
+    const shadowRes=coarse&&detail===0?768:detail===0||(coarse&&detail===1)?1024:2048
     if(sky.sun.shadow.mapSize.x!==shadowRes){
       sky.sun.shadow.mapSize.set(shadowRes,shadowRes)
       sky.sun.shadow.map?.dispose()
       sky.sun.shadow.map=null
     }
     life.detail=city.quality=detail
+    life.mobile=coarse
     const actorShadows=detail>0&&!(coarse&&detail===1)
     life.life.setShadows(actorShadows)
     fleet.carriages.setShadows(actorShadows)
@@ -329,7 +330,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
     const coarse=pointer.matches
-    const mirrorStride=mirrorMoved?(coarse?(settings.quality===2?5:7):(settings.quality===2?4:settings.quality===1?5:6)):(coarse?18:16)
+    const mirrorStride=mirrorMoved?(coarse?(settings.quality===2?7:9):(settings.quality===2?6:7)):(coarse?20:18)
     const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
     sky.reflect(camera,mirror,drawMirror,mirrorHide)
     if(drawMirror){
@@ -345,7 +346,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastShadowTarget.distanceToSquared(sky.sun.target.position)<1e-4
     // Pace shadow-map redraws during smooth motion and never stack a shadow
     // redraw onto a heavy traffic-tick or tile-build frame.
-    const shadowStride=shadowSamePos?(coarse?6:5):(coarse?(settings.quality===0?5:4):(settings.quality===0?4:3))
+    const shadowStride=shadowSamePos?(coarse?8:6):(coarse?(settings.quality===0?6:5):(settings.quality===0?5:4))
     const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
     const shadowSkip=shadowStatic||shadowDefer||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
       lastShadowPos.distanceToSquared(sky.sun.position)<25&&tick%shadowStride!==0)

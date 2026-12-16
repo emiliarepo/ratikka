@@ -81,14 +81,14 @@ export function layer(scene:T.Object3D,name:string){
 }
 
 const LODS=[
-  {radius:255,coarse:800,high:30,mid:120},
-  {radius:420,coarse:1600,high:72,mid:195},
-  {radius:540,coarse:2200,high:106,mid:255}
+  {radius:235,coarse:720,high:28,mid:115},
+  {radius:380,coarse:1350,high:64,mid:175},
+  {radius:490,coarse:1850,high:92,mid:225}
 ]
 const MOBILE_LODS=[
-  {radius:300,coarse:1050,high:44,mid:160},
-  {radius:365,coarse:1350,high:64,mid:185},
-  {radius:520,coarse:2200,high:100,mid:250}
+  {radius:235,coarse:720,high:28,mid:115},
+  {radius:310,coarse:1050,high:52,mid:155},
+  {radius:440,coarse:1700,high:85,mid:215}
 ]
 function remove(obj:T.Object3D|null|undefined){
   if(!obj)return
@@ -393,7 +393,7 @@ export class CityView {
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
     return {groups,sig}
   }
-  process(timeBudget=this.mobile?1.4:2.7){
+  process(timeBudget=this.mobile?.9:1.5){
     const start=performance.now()
     const previous=this.changed
     this.busy=false
@@ -427,8 +427,8 @@ export class CityView {
       this.busy=true
       this.horizon.flush(this.mobile)
       this.budget.peak=Math.max(this.budget.peak,performance.now()-start)
-    }else if((!this.mobile||this.stepCount%3===0)&&performance.now()-start<timeBudget){
-      if(this.horizon.pump(Math.max(.5,timeBudget-(performance.now()-start)),this.mobile?1:2))this.busy=true
+    }else if(this.stepCount%(this.mobile?8:4)===0&&performance.now()-start<timeBudget){
+      if(this.horizon.pump(Math.min(this.mobile?.4:.65,Math.max(.25,timeBudget-(performance.now()-start))),1))this.busy=true
     }
     this.ensureZoo()
   }
@@ -456,6 +456,9 @@ export class CityView {
       if(complete===important.length)break
       await pause()
     }
+    // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.
+    this.horizon.pump(18,this.mobile?12:24)
+    this.horizon.flush(this.mobile)
     if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
   }
   update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false){
@@ -473,6 +476,12 @@ export class CityView {
     this.skyline.update(ctx)
     this.south.update(ctx,camera)
     this.jokeri.update(ctx)
+    const lmRange=this.mobile||this.quality===0?820:1250
+    const lmRange2=lmRange*lmRange
+    this.terminus.group.visible=(p.x+40)**2+(p.z+100)**2<lmRange2
+    this.ring.group.visible=(p.x-510)**2+(p.z+1100)**2<lmRange2
+    this.halli.group.visible=(p.x-500)**2+(p.z+960)**2<lmRange2
+    for(const sq of this.square)sq.group.visible=(p.x-80)**2+(p.z-120)**2<lmRange2
     this.aalto.update(ctx)
     this.neighbours.update(ctx,p)
     this.hameentie.update(ctx,p)

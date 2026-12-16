@@ -607,7 +607,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     // splits the 2 m grid to defer uploads. Omit the device flag for a
     // whole tile in shader warmup and offline geometry checks.
     const step=[1,2,4][level]
-    const parts=mobile===undefined?1:(mobile?[3,2,1]:[1,1,1])[level]
+    const parts=1
     const span=SIZE/step/parts
     const i=tile.x/SIZE,k=tile.z/SIZE
     // Keep interior shorelines at the surveyed edge. Outside the survey
