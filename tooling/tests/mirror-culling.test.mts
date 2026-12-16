@@ -58,3 +58,10 @@ test('optics smooth and composite skip distant/sky 3x3 taps when shafts are inac
   assert.match(composite,/z<=112\.\s*\|\|\s*scattering>\.001/)
   assert.match(composite,/aerial/)
 })
+
+test('buildings glazing shader applies screen-space specular anti-aliasing',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const src=readFileSync(new URL('../src/view/buildings.ts',import.meta.url),'utf8')
+  assert.match(src,/float specAA=1\.-smoothstep/)
+  assert.match(src,/float specExp=mix\(18\.,56\.,specAA\)/)
+})
