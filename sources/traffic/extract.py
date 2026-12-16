@@ -9,8 +9,14 @@ import sys
 import osmium
 from pyproj import Transformer
 
+from sources.hri.volumes import calibrate_edge_demand
+
 PBF = Path('.local/sources/osm/Helsinki.osm.pbf')
 OUT = Path('.local/traffic')
+HRI_VOLUMES = Path('.local/sources/hri/volumes')
+# Bounded ambient demand range keeps busy arterials lively and side streets calm
+# without exceeding junction capacity or causing gridlock.
+DEMAND_MIN, DEMAND_MAX = 0.55, 1.35
 ROADS = set('primary secondary tertiary primary_link secondary_link tertiary_link unclassified residential living_street'.split())
 ALLOW = {'yes', 'permissive', 'designated', 'official'}
 MODES = {'car': ['motorcar', 'motor_vehicle', 'vehicle', 'access'],
@@ -121,7 +127,31 @@ def read(meta):
     return ways,restrictions,gates
 
 
-def graph(mode, ways, restrictions, gates):
+def load_hri_stations(origin, directory=HRI_VOLUMES):
+    """Load optional normalized HRI motor/cyclist count stations in city-local coordinates."""
+    if not directory.is_dir():
+        return []
+    east, north = origin
+    stations = []
+    for path in sorted(directory.glob('*.json')):
+        try:
+            payload = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        rows = payload.get('stations') if isinstance(payload, dict) else None
+        if not isinstance(rows, list):
+            continue
+        src_origin = payload.get('origin')
+        dx = float(src_origin[0]) - east if isinstance(src_origin, list) and len(src_origin) == 2 else 0.0
+        dz = north - float(src_origin[1]) if isinstance(src_origin, list) and len(src_origin) == 2 else 0.0
+        for row in rows:
+            if not isinstance(row, dict) or 'x' not in row or 'z' not in row or 'daily' not in row:
+                continue
+            stations.append({**row, 'x': round(float(row['x']) + dx, 3), 'z': round(float(row['z']) + dz, 3)})
+    return stations
+
+
+def graph(mode, ways, restrictions, gates, stations=()):
     rules = defaultdict(list)
     for rid,t,members in restrictions:
         keys = MODES[mode]
@@ -187,6 +217,10 @@ def graph(mode, ways, restrictions, gates):
                 if not any(k in ('','none') or k.endswith(turn) for k in e['turn']):
                     continue
             e['next'].append(i)
+    highway_by_way = {w: t.get('highway', 'unclassified') for w, (t, _) in ways.items()}
+    multipliers = calibrate_edge_demand(edges, mode, stations=stations, highway_by_way=highway_by_way)
+    for e, raw in zip(edges, multipliers):
+        e['d'] = round(min(DEMAND_MAX, max(DEMAND_MIN, raw)), 3)
     print(mode,len(edges),'directed sections,',len([r for r in rules.values() if r]),'restricted approaches')
     return edges
 
@@ -196,6 +230,7 @@ if __name__ == '__main__':
     city = Path(sys.argv[1] if len(sys.argv)>1 else 'web')/'city'
     meta = json.loads((city/'city.json').read_text())
     source = read(meta)
+    stations = load_hri_stations(meta['origin'])
     result = dict(osm=sha256(PBF.read_bytes()).hexdigest(),origin=meta['origin'],
-                  modes={m:graph(m,*source) for m in MODES})
+                  modes={m:graph(m,*source,stations=stations) for m in MODES})
     (OUT/'graph.json').write_text(json.dumps(result,separators=(',',':')))
