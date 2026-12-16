@@ -405,5 +405,5 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 ### RATIKKA 1.11.1 public edition, 16 December
 
-- Packaged main commit `483dda1cb9e51749d36d084548d075dd282db130`. The packed elevation check matched all 2,171 tiles and 80,867,579 height samples. Local and live `qa/web_edition.py` checks passed with 2,185 static payload entries.
+- Packaged main commit `483dda1cb9e51749d36d084548d075dd282db130`. The packed elevation check matched all 2,171 tiles and 80,867,579 height samples. Local and live `qa/web_edition.py` checks passed. The downloadable city archive matched all 2,185 staged city files byte for byte.
 - Published the game to the canonical `ratikka` Site as revision 34. No-cookie requests to the public root and Open Graph image returned 200. The served 651,008-byte PNG matched `web/identity/ratikka-helsinki.png` byte for byte.
