@@ -21,6 +21,7 @@ import {localSurface} from '../core/spatial.js'
 import {createTraffic} from '../traffic/index.js'
 import {createWalkers} from '../walkers/index.js'
 import {Avatar,createLife} from '../life/index.js'
+import {createWildlife,type WildlifeThreat} from '../wildlife/index.js'
 import {createVaihto} from '../vaihto/index.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=paint()
@@ -165,6 +166,7 @@ export class Neighbours{
   readonly walkers:ReturnType<typeof createWalkers>
   readonly vaihto:ReturnType<typeof createVaihto>
   readonly life:ReturnType<typeof createLife>
+  readonly wildlife:ReturnType<typeof createWildlife>
   readonly group:T.Group
   readonly motorway:ReturnType<typeof createItavayla>
   people:(StreetPerson&{d:number})[]=[]
@@ -176,6 +178,7 @@ export class Neighbours{
   private previous=NaN
   private stepTick=0
   private lastClock=NaN
+  private threats:WildlifeThreat[]=[]
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(city:{ground:Ground},routes:Routes,paths:Parameters<typeof createWalkers>[3],
@@ -186,7 +189,9 @@ export class Neighbours{
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
     this.vaihto=createVaihto(paths,city.ground)
     this.life=createLife()
+    this.wildlife=createWildlife(city.ground)
     this.group=this.life.group
+    this.group.add(this.wildlife.group)
     this.motorway=createItavayla(city.ground.junatie)
     if(this.motorway)this.group.add(this.motorway.group)
   }
@@ -242,5 +247,23 @@ export class Neighbours{
     this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
     this.life.update({eye:focus,time:clock,night:ctx.night,season:ctx.season,people:this.people,cars:this.cars})
+    this.threats.length=0
+    for(let i=0;i<corridors.length;i++){
+      const c=corridors[i]
+      this.threats.push({x:c.x,z:c.z,speed:c.speed,radius:5.5})
+    }
+    if(game.walker&&game.mode==='walk'){
+      this.threats.push({x:game.walker.x,z:game.walker.z,speed:game.pace,radius:1.4})
+    }
+    this.wildlife.update({
+      dt:elapsed>0&&elapsed<=1?elapsed:0,
+      clock,
+      focus,
+      forward:fwd,
+      season:ctx.season??'summer',
+      detail:this.detail,
+      mobile:this.mobile,
+      threats:this.threats,
+    })
   }
 }

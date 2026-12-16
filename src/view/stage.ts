@@ -171,6 +171,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     life.mobile=coarse
     const actorShadows=detail>0&&!(coarse&&detail===1)
     life.life.setShadows(actorShadows)
+    life.wildlife.setShadows(actorShadows)
     fleet.carriages.setShadows(actorShadows)
     city.force=true
     camera.aspect=innerWidth/innerHeight
