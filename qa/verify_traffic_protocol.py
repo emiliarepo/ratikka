@@ -180,22 +180,80 @@ def check_three_way_exit_yield(break_cycle: bool = False) -> list[dict]:
     return deadlocks
 
 
+def check_mixed_wait_cycles(follow_all_edges: bool, max_n: int = 4) -> list[dict]:
+    """Exhaustively check all N-actor directed wait-for cycles (N = 2..max_n)
+    whose edges are drawn from {'body', 'capacity', 'exit'}, where at least one
+    member is held solely by a courtesy `'exit'` reservation (physically clear).
+
+    Verifies that `breakExitCycles`:
+    - with `follow_all_edges=False` (pure `'exit'` traversal only) misses mixed
+      `'body'/'capacity' + 'exit'` cycles, leaving them deadlocked;
+    - with `follow_all_edges=True` (all actor-to-actor wait edges) breaks 100%
+      of such cycles by releasing the unique highest-priority `'exit'` member.
+    """
+    from itertools import product
+
+    deadlocks: list[dict] = []
+    reasons = ('body', 'capacity', 'exit')
+    for n in range(2, max_n + 1):
+        for assignment in product(reasons, repeat=n):
+            if 'exit' not in assignment:
+                continue  # Pure physical/capacity cycle has no courtesy edge to release.
+            # Simulate `breakExitCycles` on the directed cycle 0 -> 1 -> ... -> n-1 -> 0.
+            state = [0] * n
+            released: list[int] = []
+            for start in range(n):
+                if state[start] == 2:
+                    continue
+                chain: list[int] = []
+                cur: int | None = start
+                while cur is not None:
+                    if not follow_all_edges and assignment[cur] != 'exit':
+                        break
+                    if state[cur] == 2:
+                        break
+                    if state[cur] == 1:
+                        cycle = chain[chain.index(cur):]
+                        eligible = [r for r in cycle if assignment[r] == 'exit']
+                        if eligible:
+                            released.append(min(eligible))  # highest priority (lowest rank)
+                        break
+                    state[cur] = 1
+                    chain.append(cur)
+                    cur = (cur + 1) % n
+                for r in chain:
+                    state[r] = 2
+            if not released:
+                deadlocks.append({
+                    'model': 'mixed_wait_cycle',
+                    'n': n,
+                    'followAllEdges': follow_all_edges,
+                    'reasons': list(assignment),
+                })
+    return deadlocks
+
+
 def main() -> int:
     ring_current = check_ring_protocol(ring_step_current, 'ring_current')
     ring_fixed = check_ring_protocol(ring_step_fixed, 'ring_fixed')
     yield_current = check_three_way_exit_yield(break_cycle=False)
     yield_fixed = check_three_way_exit_yield(break_cycle=True)
+    mixed_pure_only = check_mixed_wait_cycles(follow_all_edges=False, max_n=4)
+    mixed_all_edges = check_mixed_wait_cycles(follow_all_edges=True, max_n=4)
 
     report = {
         'ring_current_deadlocks': len(ring_current),
         'ring_fixed_deadlocks': len(ring_fixed),
         'three_way_exit_current_deadlocks': len(yield_current),
         'three_way_exit_fixed_deadlocks': len(yield_fixed),
-        'counterexamples': ring_current + yield_current,
+        'mixed_cycle_pure_only_deadlocks': len(mixed_pure_only),
+        'mixed_cycle_all_edges_deadlocks': len(mixed_all_edges),
+        'counterexamples_sample': (ring_current[:2] + yield_current + mixed_pure_only[:3]),
     }
     print(json.dumps(report, indent=2))
     assert len(ring_fixed) == 0, 'Fixed ring protocol still has deadlocks!'
     assert len(yield_fixed) == 0, 'Fixed 3-way exit yield still has deadlocks!'
+    assert len(mixed_all_edges) == 0, 'All-edge breakExitCycles still has deadlocks!'
     return 0
 
 

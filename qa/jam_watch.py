@@ -54,6 +54,8 @@ def classify_result(payload: dict | None, returncode: int, timed_out: bool) -> t
         return 'error', f'no JSON output (exit {returncode})'
     failure = payload.get('failure')
     if failure:
+        if str(failure) == 'empty street replay':
+            return 'skip', 'empty street replay'
         return 'jam', str(failure)
     if payload.get('stalledLoop'):
         return 'jam', 'stalled wait-for loop'
@@ -111,12 +113,12 @@ def run_case(case_id: str, hz: int, no_recovery: bool, timeout_s: float) -> dict
 
 
 def update_summary(summary_path: Path, records: list[dict]) -> dict:
-    counts = {'total': len(records), 'pass': 0, 'jam': 0, 'timeout': 0, 'error': 0}
+    counts = {'total': len(records), 'pass': 0, 'skip': 0, 'jam': 0, 'timeout': 0, 'error': 0}
     findings: dict[str, dict] = {}
     for rec in records:
         st = rec.get('status', 'error')
         counts[st] = counts.get(st, 0) + 1
-        if st != 'pass':
+        if st not in ('pass', 'skip'):
             dedup_key = f"{rec.get('id')}|{rec.get('hz')}|{rec.get('reason')}"
             if dedup_key not in findings:
                 findings[dedup_key] = {

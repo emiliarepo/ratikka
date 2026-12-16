@@ -1,4 +1,5 @@
 from qa.verify_traffic_protocol import (
+    check_mixed_wait_cycles,
     check_ring_protocol,
     check_three_way_exit_yield,
     ring_step_current,
@@ -27,3 +28,9 @@ def test_formal_model_finds_current_deadlocks_and_verifies_fixes():
 
     # Deterministic priority cycle breaker eliminates the 3-way deadlock.
     assert check_three_way_exit_yield(break_cycle=True) == []
+
+    # Mixed N-actor ('body'/'capacity' + 'exit') cycles: pure-'exit' traversal misses them,
+    # while all-edge traversal in `breakExitCycles` eliminates 100% of them (N = 2..4).
+    mixed_pure_only = check_mixed_wait_cycles(follow_all_edges=False, max_n=4)
+    assert len(mixed_pure_only) == 86
+    assert check_mixed_wait_cycles(follow_all_edges=True, max_n=4) == []
