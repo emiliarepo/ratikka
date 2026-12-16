@@ -592,6 +592,8 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
         const mesh=patch.mesh=new T.Mesh(patchGeometry(sample,dx,dz),distantMat)
         mesh.renderOrder=10
         mesh.userData.origin=origin
+        mesh.updateMatrixWorld(true)
+        mesh.matrixAutoUpdate=false
         distant.add(mesh)
       }
       if(patch.mesh)patch.mesh.visible=d2<limit**2
