@@ -432,9 +432,9 @@ function railIndex(routes:Routes){
       // blocking this tram. Its physical body still has priority.
       if(!t.speed&&(draining?.get(t)?.has(actor)||clearance.blocker(t)===a.actor&&clearance.room(t)<=.1))continue
       // Another stopped service can be waiting for this queue to drain.
-      // An idle approach cannot reserve its future turn ahead of that
-      // exit. The current body and startup sweep are checked separately.
-      if(!t.speed&&!t.claim&&!t.doors&&draining){
+      // An idle or stalled approach (room <= 0.1) cannot reserve its future
+      // turn ahead of that exit. The current body and startup sweep are checked separately.
+      if(!t.speed&&(!t.claim||clearance.room(t,t.claim)<=.1)&&!t.doors&&draining){
         let clears=false
         for(const queue of draining.values())if(queue.has(actor)){clears=true;break}
         if(clears)continue
