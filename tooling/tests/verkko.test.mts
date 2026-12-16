@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {cellKey,Ground,hydrate,localSurface} from '../web/core/spatial.js'
 import {list,record} from '../web/core/rc.js'
-import {stepWalker} from '../web/core/stride.js'
+import {stepWalker,walkSpeed} from '../web/core/stride.js'
 import {createVerkko} from '../web/verkko/index.js'
 
 const root=new URL('../web/city/',import.meta.url)
@@ -35,7 +35,7 @@ test('line 13 covered routes stay clear in both raw occupancy and swept walking'
     for(const hz of [15,60]){
       const walker={...ground.surface(x,z),bearing:Math.atan2(u-x,z-v)}
       const velocity={x:0,z:0}
-      const ticks=Math.round(Math.hypot(u-x,v-z)*hz/1.76)
+      const ticks=Math.round(Math.hypot(u-x,v-z)*hz/walkSpeed)
       for(let i=0;i<ticks;i++)stepWalker<typeof walker>(walker,velocity,{forward:1},1/hz,ground)
       assert.ok(Math.hypot(walker.x-u,walker.z-v)<.2)
     }

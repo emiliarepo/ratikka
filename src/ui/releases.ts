@@ -6,6 +6,15 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.12.2',
+    date:'2026-12-16',
+    notes:[
+      'Made walking and running feel faster and more natural: raised brisk walking speed (1.76 → 2.2 m/s), jogging speed (4.67 → 5.6 m/s) and keyboard turn speed, with smoother start, braking and reversal momentum.',
+      'Added stride-synced first-person head bobbing, lateral weight shift, subtle heel-strike pitch nod, gentle strafe horizon tilt, idle breathing and a smooth sprint FOV kick across on-foot street walking, tram aisles, and metro platforms/passages (automatically disabled under Reduced Motion).',
+      'Polished walking and running character animations with livelier hip bounce, torso counter-rotation, forward run lean, expressive arm/elbow swing and ankle articulation, and fixed a gait phase reset at full sprint speed.'
+    ]
+  },
+  {
     version:'1.12.1',
     date:'2026-12-16',
     notes:[

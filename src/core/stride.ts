@@ -1,4 +1,4 @@
-export const walkSpeed=1.76,runSpeed=4.67
+export const walkSpeed=2.2,runSpeed=5.6
 
 export interface Horizontal {
   x: number
@@ -32,7 +32,7 @@ export function stepWalker<P extends Walker>(p:P,velocity:Horizontal,input:WalkI
   const vx=(sin*u+cos*v)*mag,vz=(-cos*u+sin*v)*mag
   // Brake more firmly across a reversal than on a normal start.
   const opposing=vx*velocity.x+vz*velocity.z<0
-  const response=!u&&!v?34:opposing?42:22
+  const response=!u&&!v?26:opposing?38:18
   const r=-Math.expm1(-dt*response)
   velocity.x+=(vx-velocity.x)*r
   velocity.z+=(vz-velocity.z)*r
