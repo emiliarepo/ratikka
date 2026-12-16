@@ -4,7 +4,7 @@
 
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Released versions are listed separately in the [changelog](../CHANGELOG.md).
 
-- **Metro controls and HUD.** In Drive, the M300 brakes itself toward every platform and snaps to the stop marker even if the player holds power. Make ordinary platform approaches and stops player-controlled, like the tram. Keep end-of-track protection, speed/spacing safety and door interlocks explicit; any optional stopping assist should be clear and off by default. Scheduled Ride and AI service should remain automatic. Reuse the tram's control bindings, control hints and HUD components where the modes agree. Show only relevant actions for the current role and input device, with shared labels and no stray keyboard reminders on touch. Keep genuinely Metro-specific controls on the M300 desk or in context. Test manual braking, overshoot and recovery, doors, terminus safety and switching between Drive, Ride and Walk on keyboard, gamepad and touch; check desktop, 320 px portrait and short landscape.
+- **Metro controls and HUD (verified on main, #312/#313).** Manual M300 driving without intermediate platform auto-stopping, tram-matching keybinds and minimal HUD, photo-accurate M300 cab desk, and Metro session save/resume are merged on main. Remaining work: test manual braking, overshoot/recovery, doors, terminus safety, and switching between Drive, Ride and Walk on physical gamepad and touch (320 px portrait and short landscape).
 - **Metro acceptance.** Recheck all street-to-platform routes, moving escalator carry, smooth camera height, turning back, boarding and alternate exits at 15 and 60 Hz. Keep accessible shortcuts optional. Verify readable station labels and map controls in both themes from desktop through 320 px.
 - **Map acceptance.** Keep bridge decks continuous, selectable and walkable over open water. Recheck land, deck and deep-water pins in both themes and both Line 12 directions.
 - **Traffic acceptance.** Replay Line 9 and protect Line 12 at both rates. Verify completed trips, vehicle clearance and road progress independently.
@@ -17,6 +17,22 @@ This is the project backlog. Start here after any handoff. **In progress** means
 **In parallel.** Address the [terminus queues](issues.md#map-and-movement), pedestrian controls, memory pressure on Safari and [graphics in motion](#graphics-and-trees). Verify the shared network at 15 and 60 Hz. Keep release checks for each Beta line independent. Preserve a clear entry point to the game on GitHub, with the postcard, Play link, suggested rides, current coverage, About text and project topics.
 
 **Metro expansion.** The [eastern section](metro-kulosaari.md) crosses the water to Kulosaari. An extension to [Herttoniemi](metro-herttoniemi.md) needs evidence for the rail profile and the openings below three buildings. Commuter trains remain outside scope.
+
+### Whole-city QA baseline (16 December 2026 HRI + 1 m LiDAR bake)
+
+Promoted `.local/city-hri` → `web/city` (high-pass 1 m LiDAR DEM, HSY 2024 land cover, 9-species flora, 238 maritime marks, sliver heal, 1.67 m walk/cycle gap closure, bridge cycleway aprons, HRI road/cyclist traffic volumes). Strict audit (`python -m qa.city_quality --strict`) baseline for follow-up fixes:
+
+| Check | Baseline (16 Dec 2026) | Previous (1.9.0) | Actionable targets for future agents |
+| --- | ---: | ---: | --- |
+| Tile heightfield seams (`4,032` joins) | **0** | 0 | Keep at 0. |
+| Prop grounding (`21,497` props) | **0** | — | Keep at 0 (no floating, buried, water, or in-building props). |
+| Landmark anchors (`396` samples) | **0** | 0 | Keep at 0. |
+| Opaque overlapping pairs (`12` landmarks) | **193** (`24.27 m²`) | 193 | All 193 pairs are on `redi`; 11 other landmarks are at 0. |
+| Building foundations (`21,746` buildings) | **2,089** candidate / **808** unknown (`18,781` within 5 cm) | +341 newly supported, 1 new/worse (`b770041`) | Inspect `b770041` and the `31` severe floating/underwater buildings in `sanity.buildings` (worst: `b792319` in `0_-7` at 24.15 m, `b873091` in `-5_-17` at 14.66 m, `b874380` in `25_-15` at 12.84 m). |
+| Walk/cycle path interruptions | **146** candidate / **1,382** unknown | 518 / 2,685 (-71.8% / -48.5%) | Clear remaining `146` candidate gaps (off-route footway/cycleway transitions). |
+| Trapped green seam slivers | **8,669** (`1,043` tiles) | 88,652 (-90.2%) | Worst tiles: `5_-18` (212), `26_-17` (120), `24_0` (92). |
+| Plants on paved cells (`sanity.plants`) | **2,568** | — | Trim inferred understory/plants overlapping `ROAD`/`TRAM`/`CYCLE` cells (e.g. `-10_-10`, `-10_-11`). |
+| Steep paved cells (`slope > 0.45`) | **1,508,347** | — | Audit steep paving vs authored stairs/ramps; add stair/ramp exemption to `qa/surface_sanity.py` so real slope defects stand out. |
 
 ### Automated city checks
 
@@ -39,7 +55,7 @@ Use repeatable checks for coverage across every playable tile. Spend manual revi
 
 Use [Helsinki Region Infoshare](https://hri.fi/fi/) to find regional datasets. Check each layer’s publisher, licence, survey date, coverage and vertical datum before a build uses it. Keep accepted manual edits and measured roofs. Treat gaps as unknown rather than inventing continuity.
 
-1. **Traffic that feels local.** Feed Helsinki's [road traffic volumes](https://avoindata.suomi.fi/data/dataset/liikennemaarat-helsingissa/resource/d0fc6072-0090-4c45-aa11-07e2385cf6f0) and [cyclist counts](https://avoindata.suomi.fi/data/fi/dataset/helsingin-pyorailijamaarat) into the standard traffic compiler. The demand reader and calibration helper are on main, but the live packed network still uses default demand. Check that a busy corridor and a quiet side street remain recognizably different. Counts are not live traffic, signal timings or turn-by-turn flows. Replay constrained junctions before raising demand.
+1. **Traffic that feels local (wired on main, #315).** Helsinki's [road traffic volumes](https://avoindata.suomi.fi/data/dataset/liikennemaarat-helsingissa/resource/d0fc6072-0090-4c45-aa11-07e2385cf6f0) and [cyclist counts](https://avoindata.suomi.fi/data/fi/dataset/helsingin-pyorailijamaarat) are now wired into `sources/traffic/extract.py` and `tooling/sources/traffic/compile.mts` with gridlock-safe `[0.55, 1.35]` demand bounds. Follow up by fetching the optional `.local/sources/hri/volumes/*.json` count-station tables and replaying constrained junctions if widening demand further.
 2. **Walkable levels and entrances.** Use [Service Map accessibility data](https://kaupunkialustana.hel.fi/ohjeet-2/tpr-rajapinnat/) and the city's [outdoor accessibility routes](https://www.hel.fi/fi/uutiset/ulkoreittien-esteettomyystiedot-entista-paremmin-saatavilla) to identify public routes, entrances and steps. Join them to surveyed heights only where the level is supported. First prove a stop-to-door journey at Messukeskus–East Tripla without false hills or paths crossing a deck. Then check Kruunusillat, keeping rail, walking and cycling, and lower surfaces separate.
 3. **Vegetation and pavement beyond the tracks.** Rebuild the city with the [HSY land-cover integration](region.md), then verify continuous canopy, low vegetation and paved context beyond the municipal tree inventory. Land cover does not establish individual tree positions, prop locations or lane edges.
 

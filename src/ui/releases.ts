@@ -6,6 +6,16 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.10.0',
+    date:'2026-12-16',
+    notes:[
+      'Drive the M300 manually without automatic stops at intermediate platforms, using the same driving keys and minimal HUD as the trams, from a redesigned cab desk. You can now save and resume Metro sessions.',
+      'Rebuilt Helsinki with 1-metre terrain detail, HSY 2024 land cover, nine seasonal tree species, maritime marks, red bridge cycleway aprons, smoother curved roads and organic natural edges, plus hundreds of newly grounded buildings and closed path gaps.',
+      'Upgraded High graphics with wet-street and cobble specular highlights, 3D parallax building interiors, standing-seam metal roofs, softer shadows, Baltic aerial depth and faster rendering with lower flora memory.',
+      'Added three new soundtrack pieces for rain, winter frost and evening harbour moods, and calibrated street and cyclist traffic demand from Helsinki volume data.'
+    ]
+  },
+  {
     version:'1.9.0',
     date:'2026-12-15',
     notes:[

@@ -342,7 +342,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
   sun.shadow.mapSize.set(2048,2048)
   sun.shadow.bias=-.00022
   sun.shadow.normalBias=.042
-  sun.shadow.radius=2
+  sun.shadow.radius=2.6
   sun.shadow.camera.updateProjectionMatrix()
   const fill=new T.HemisphereLight(0xd0e5ff,0xd3c0ae,1.86)
   const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051)

@@ -5,7 +5,7 @@
 - **Line 9 stays in Beta.** The 1.8.1 controller reached all 216 calls, but only six of eight trips passed the full road checks. 1.9.0 adds fixes for crossing queues, road wake and the Leppävaara cycle ring. Re-run the full acceptance matrix on the combined controller before removing Beta. The [earlier Line 9 review](line-9-review.md) records the long stalls.
 
 - **Länsi-Pasila.** Recheck the 18:16 weekday Line 11 → 13 handoff at Maistraatintori with live road traffic after street network changes.
-- **Traffic and handoffs.** Recheck the West Terminal handoffs and the outbound Line 9 queue between H0822 and H0824 at Kampintori, including Saturday 11:13, at both simulation rates. Laajalahti remains proof-only and Katajanokka still needs a runtime fix; the [offline berth audit](road-berth-audit.md) does not change traffic behaviour. HRI traffic demand is not yet written by the ordinary city compiler.
+- **Traffic and handoffs.** Recheck the West Terminal handoffs and the outbound Line 9 queue between H0822 and H0824 at Kampintori, including Saturday 11:13, at both simulation rates. Laajalahti remains proof-only and Katajanokka still needs a runtime fix; the [offline berth audit](road-berth-audit.md) does not change traffic behaviour. HRI traffic demand is now written by the standard traffic compiler (#315) within gridlock-safe `[0.55, 1.35]` bounds.
 - **Surface ownership.** Continue reviewing uphill windows and buried entrances. Preserve surveyed kerbs, intentional tunnels and independent paths.
 
 - **Central routes.** Review the tight bends on Line 9 through Pasila, berth handoffs in the West Harbour and the wider centre-door step around the Käpylä curve.
@@ -20,10 +20,10 @@
 
 ## Metro section
 
-- **Drive controls and HUD.** The current controller automatically brakes for ordinary platforms. Track manual stopping and consistent contextual controls in the [Metro controls and HUD backlog](roadmap.md#active-requests--15-december-2026).
+- **Drive controls and HUD.** Manual M300 driving without intermediate platform auto-stopping, tram-matching keybinds/minimal HUD, and Metro session save/resume landed in #312 and #313. Physical gamepad and small-screen touch verification remain open.
 - [Koivusaari to Kulosaari](metro.md) remains in Beta. Recheck [street-to-platform transfers and alternate exits](metro-passage.md) after layout changes.
 - Further station expansion (west toward Tapiola and east to Itäkeskus) and older metro stock (M100/M200) remain deferred.
-- The Metro still cannot save and resume a ride. The planner shows the last playable station when the displayed service destination continues beyond the installed section.
+- The planner shows the last playable station when the displayed service destination continues beyond the installed section.
 - Most dimensions outside the tracks and the M300 envelope are estimates. Check signs and seats again on small screens. WebKit emulation covers layout and controls. A long journey on physical Safari remains unverified.
 
 ## Terrain and building support
