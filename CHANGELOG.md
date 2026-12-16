@@ -4,6 +4,7 @@
 
 - Trees now blend between distant silhouettes and close-up crowns instead of visibly swapping as you approach.
 - Repaired the folded facade at Kurvi using a more detailed city building survey and added a check for similar broken shells.
+- Reduced flicker on moving trams by smoothing window reflections and fading fine interior textures before they shimmer.
 - Added wildlife around city squares, the waterfront and forests, and extended fine pavement edges to more streets away from tram routes.
 
 ## 1.12.4 · 2026-12-16
