@@ -226,18 +226,30 @@ export class MetroJourney {
       f.next=f.stop+1
       f.stop=undefined
     }
-    const target=this.route.stops[f.next].s,remaining=target-f.s
+    const last=this.route.stops.length-1
+    const endS=this.route.stops[last].s
+    const toEnd=Math.max(0,endS-f.s)
     const acceleration=input.emergency?-1.5:input.brake?-1.25*input.brake:input.power?1.12*input.power:-.045
     const at=f.s+dt*(f.speed+dt*1.12/2)
-    const ceiling=Math.min(Math.sqrt(2*1.12*remaining),this.route.speedCeiling(at),this.route.limit(f.s))
+    // Protect only the terminal end of the playable section; intermediate platforms require manual braking.
+    const ceiling=Math.min(Math.sqrt(2*1.12*toEnd),this.route.speedCeiling(at),this.route.limit(f.s))
     const speed=Math.max(0,Math.min(ceiling,f.speed+dt*acceleration))
     const distance=dt*(speed+f.speed)/2
-    if(remaining<=distance+.005){
-      f.speed=0;f.s=target;f.stop=f.next
-      this.station=this.route.stations[f.stop]
-    }else{
-      f.s+=distance
-      f.speed=speed
+    if(toEnd<=distance+.005){
+      f.speed=0;f.s=endS;f.stop=last;f.next=last
+      this.station=this.route.stations[last]
+      return
+    }
+    f.s+=distance
+    f.speed=speed
+    while(f.next<last&&f.s>this.route.stops[f.next].s+12)f.next++
+    if(f.speed===0){
+      const hit=this.route.stops.findIndex(stop=>Math.abs(stop.s-f.s)<=12)
+      if(hit>=0){
+        f.stop=hit
+        f.next=Math.min(last,hit+1)
+        this.station=this.route.stations[hit]
+      }
     }
   }
   advance(dt:number,input:JourneyInput){
