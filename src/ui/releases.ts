@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.11.4',
+    date:'2026-12-16',
+    notes:[
+      'Eliminated major frame drops and stutters on phones at Light and Balanced settings: de-stacked tile builds, shadow redraws, water reflections, and AI tram spawns from heavy traffic-tick frames, pre-warmed and livery-pooled low-detail AI trams, and time-budgeted distant skyline streaming.',
+      'Tuned mobile Balanced mode to render directly to the antialiased canvas with 1024×1024 shadows and tighter mobile tile distances instead of running desktop 4× MSAA HalfFloat post-processing.'
+    ]
+  },
+  {
     version:'1.11.3',
     date:'2026-12-16',
     notes:[

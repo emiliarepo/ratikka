@@ -1,5 +1,10 @@
 # RATIKKA changelog
 
+## 1.11.4 · 2026-12-16
+
+- Eliminated major frame drops and stutters on phones at Light and Balanced settings: de-stacked tile builds, shadow redraws, water reflections, and AI tram spawns from heavy traffic-tick frames, pre-warmed and livery-pooled low-detail AI trams, and time-budgeted distant skyline streaming.
+- Tuned mobile Balanced mode to render directly to the antialiased canvas with 1024×1024 shadows and tighter mobile tile distances instead of running desktop 4× MSAA HalfFloat post-processing.
+
 ## 1.11.3 · 2026-12-16
 
 - Cut frame times by 30%+ across Light and High graphics settings on desktop and mobile: batched distant tree canopies into macro-cells, froze static scene matrices, added behind-camera AI tram culling and distant pose pacing, paced shadow and water reflection updates, and trimmed per-frame stop-board and street-life CPU work.

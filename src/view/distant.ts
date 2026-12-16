@@ -174,7 +174,7 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
   const color=new T.Color()
   const proxies=new Set<{row:Cell,model:Proxy,mesh:Mesh}>()
   let emptySkyline:T.MeshLambertMaterial|null=null
-  let lastMobile=false
+  let lastMobile=false,lastX=0,lastZ=0,lastDist=0,lastActive:Active|null=null,pendingHorizon=false
   function record(key:string):Cell{
     const existing=byKey.get(key)
     if(existing)return existing
@@ -359,6 +359,26 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
   return {root,trees,byKey,
     hide(key:string){const row=byKey.get(key);if(row)show(row,false)},
     flush(mobile=lastMobile){lastMobile=mobile;flushCrowns(mobile)},
+    pump(budgetMs:number,maxCells=2){
+      if(!stream||!pendingHorizon||!lastActive)return false
+      const start=performance.now()
+      const load=(lastDist+64)**2
+      let built=0,more=false
+      for(const r of byKey.values()){
+        if(r.resident)continue
+        const d2=(r.x-lastX)**2+(r.z-lastZ)**2
+        if(d2>=load)continue
+        if(built>=maxCells||(built>0&&performance.now()-start>budgetMs)){more=true;break}
+        if(r.items)buildings(r,r.items)
+        if(r.payload)crowns(r,r.payload)
+        r.resident=true
+        show(r,!lastActive.has(r.key)&&d2<lastDist*lastDist)
+        built++
+      }
+      pendingHorizon=more
+      if(built>0&&!more)flushCrowns(lastMobile)
+      return built>0
+    },
     syncModels(city:ModelScene){
       for(const {row,model,mesh} of proxies){
         if(model==='paanu'){
@@ -368,22 +388,27 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
         }
       }
     },
-    update(x:number,z:number,active:Active,distance:number,mobile=false){
-      lastMobile=mobile
+    update(x:number,z:number,active:Active,distance:number,mobile=false,budgetMs=Infinity){
+      lastMobile=mobile;lastX=x;lastZ=z;lastDist=distance;lastActive=active
+      const start=budgetMs<Infinity?performance.now():0
       const load=(distance+64)**2,release=(distance+SIZE)**2
+      let built=0,more=false
       for(const r of byKey.values()){
         const d2=(r.x-x)**2+(r.z-z)**2
         if(stream){
           if(r.resident&&d2>release)retire(r)
           if(!r.resident){
             if(d2>=load)continue
+            if(budgetMs<Infinity&&built>0&&performance.now()-start>budgetMs){more=true;continue}
             if(r.items)buildings(r,r.items)
             if(r.payload)crowns(r,r.payload)
             r.resident=true
+            built++
           }
         }
         show(r,!active.has(r.key)&&d2<distance*distance)
       }
+      pendingHorizon=more
       flushCrowns(mobile)
     }}
 }
