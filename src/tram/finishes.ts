@@ -112,10 +112,12 @@ export function finishes(
       }` : `
       float rim = pow(1.0-abs(dot(normal,eye)),3.);
       float az = atan(ray.x,ray.z);
-      float roof = .075 + .09*fract(sin(floor(az*12.))*715.);
-      vec3 sky = mix(vec3(.015,.033,.052), vec3(.38,.57,.72),smoothstep(roof-.018,roof+.018,ray.y));
+      // Continuous multi-harmonic skyline profile so reflections glide smoothly
+      // as the tram moves and turns instead of snapping on discrete azimuth steps.
+      float roof = .105 + .032*sin(az*5.) + .022*cos(az*11. + 1.3) + .012*sin(az*19.);
+      vec3 sky = mix(vec3(.015,.033,.052), vec3(.38,.57,.72), smoothstep(roof-.055,roof+.055,ray.y));
       sky *= 1.-.55*smoothstep(.15,.64,ray.y);
-      outgoingLight = outgoingLight*.22 + daylight*sky*(.15+rim*.52);
+      outgoingLight = min(outgoingLight, vec3(1.1))*.16 + daylight*sky*(.15+rim*.52);
       diffuseColor.a = min(.91,opacity+rim*.52);
       if (!gl_FrontFacing) {
         outgoingLight = vec3(.064,.103,.119);
@@ -179,13 +181,13 @@ export function finishes(
         if (vSurface < 3.5) {
           vec2 cloth = vec2(p.x,p.y+p.z)*172.;
           float footprint = length(fwidth(cloth));
-          float clarity = 1.-smoothstep(.18,.58,footprint);
+          float clarity = 1.-smoothstep(.10,.38,footprint);
           vec2 thread = sin(6.28318*cloth);
           float grain = fract(52.982*fract(dot(floor(cloth*3.),vec2(.06711,.005837))))-.5;
           float weave = thread.x*thread.y*.12 + thread.y*.05 + grain*.28;
           weave += .055*sin(cloth.x*1.7 + 1.7*sin(cloth.y*.95));
-          // Moulded plastic grain is three times finer than the fabric.
-          float detail = 1.-smoothstep(.15,.5,3.*footprint);
+          // Moulded plastic grain is three times finer than the fabric; fade before Nyquist.
+          float detail = 1.-smoothstep(.08,.28,3.*footprint);
           outgoingLight *= 1.+(vSurface < 2.5 ? clarity*weave : detail*grain*.22);
           if (vSurface < 2.5) {
             // Double-stitched side panels, measured from the nearest seat centre.
