@@ -90,19 +90,20 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
     const list=pass.children
     list.push(sun,fill,sky.sky)
     const p=eye.position
+    const isStreet=source===street
+    const houseRange=isStreet?145**2:180**2
+    const treeRange=isStreet?50**2:65**2
     for(const {tile,field,house,trees,props} of city.active.values()){
       const d=Math.max(0,Math.abs(tile.x+96-p.x)-96)**2+Math.max(0,Math.abs(tile.z+96-p.z)-96)**2
-      if(source===pane&&d<80**2&&field&&city.layers.terrain.visible)list.push(field)
-      if(d<180**2&&house&&city.layers.buildings.visible)list.push(house)
-      if(d<65**2&&city.layers.trees.visible)list.push(...trees)
-      if(d<46**2&&props&&city.layers.objects.visible)list.push(props)
+      if(!isStreet&&d<80**2&&field&&city.layers.terrain.visible)list.push(field)
+      if(d<houseRange&&house&&city.layers.buildings.visible)list.push(house)
+      if(d<treeRange&&city.layers.trees.visible)list.push(...trees)
+      if(!isStreet&&d<46**2&&props&&city.layers.objects.visible)list.push(props)
     }
     if(city.layers.landmarks.visible)for(const obj of [
       city.terminus?.group,...city.square.map(model=>model.group),city.university.group,city.ring.group,city.halli?.group,city.zoo?.group
     ]){
-      if(!obj)continue
-      if(!obj.visible)continue
-      obj.updateMatrixWorld()
+      if(!obj||!obj.visible)continue
       list.push(obj)
     }
     if(body)list.push(...body)
@@ -176,7 +177,7 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
     }
   }
 
-  function update(ctx:Frame,quality=1,enabled=true){
+  function update(ctx:Frame,quality=1,enabled=true,defer=false){
     tick++
     prepare()
     const p=camera.position
@@ -204,16 +205,18 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
     lastWeather=ctx.weather;lastHour=ctx.hour;lastQuality=quality
     if(!wet)street.last=-100
     street.uniforms.rlLive.value=0
+    let drewStreet=false
     if(wet){
       const floor=city.ground.surface(p.x,p.z).y
       const strength=1-T.MathUtils.smoothstep(p.y-floor,13,35)
       street.uniforms.rlLive.value=strength
       const eye=street.eye
       const streetMoved=streetEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(lastRotation))<.99998
-      const streetStride=streetMoved?(high?2:3):(high?8:10)
-      if(strength>0&&(cut||tick-street.last>=streetStride||
-          Math.hypot(p.x-eye.position.x,p.z-eye.position.z)>1.2||
-          Math.abs(camera.quaternion.dot(lastRotation))<.998)){
+      const streetStride=streetMoved?(high?3:4):10
+      const overdue=cut||tick-street.last>=streetStride+2
+      if(strength>0&&(overdue||(!defer&&(tick-street.last>=streetStride||
+          Math.hypot(p.x-eye.position.x,p.z-eye.position.z)>3.5||
+          Math.abs(camera.quaternion.dot(lastRotation))<.995)))){
         streetEye.copy(p)
         lastRotation.copy(camera.quaternion)
         eye.copy(camera,false)
@@ -228,12 +231,15 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
         const m=eye.projectionMatrix.elements
         m[0]*=.89;m[5]*=.89;m[8]*=-1
         eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
-        draw(street,high?512:352,high?288:198,nearest&&!inside?carData(nearest).body:null)
+        draw(street,high?384:288,high?216:162,nearest&&!inside?carData(nearest).body:null)
+        drewStreet=true
       }
     }
     const exterior=live&&!inside&&selection.candidate
     pane.uniforms.rlLive.value=exterior?1:0
     if(!exterior){pane.last=-100;return}
+    // Never stack both planar reflection passes onto the same frame.
+    if(drewStreet&&!cut)return
     const {section}=exterior
     const eye=pane.eye
     direction.set(1,0,0).applyQuaternion(section.quaternion)
@@ -245,10 +251,11 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
     // to the street as the observer walks alongside a stopped vehicle.
     const paneMoved=paneEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(paneRotation))<.99998||
       direction.dot(lastSide)<.9999
-    const paneStride=paneMoved?(high?2:4):(high?8:10)
-    if(cut||tick-pane.last>=paneStride||paneEye.distanceToSquared(p)>.37||
-       Math.abs(camera.quaternion.dot(paneRotation))<.998||
-       direction.dot(lastSide)<.995){
+    const paneStride=paneMoved?(high?4:5):10
+    const paneOverdue=cut||tick-pane.last>=paneStride+2
+    if(paneOverdue||(!defer&&(tick-pane.last>=paneStride||paneEye.distanceToSquared(p)>3.2||
+       Math.abs(camera.quaternion.dot(paneRotation))<.995||
+       direction.dot(lastSide)<.992))){
       lastSide.copy(direction)
       paneEye.copy(p)
       paneRotation.copy(camera.quaternion)
@@ -263,7 +270,7 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
       const m=eye.projectionMatrix.elements
       m[0]*=.82;m[5]*=.82;m[8]*=-1
       eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
-      draw(pane,high?704:400,high?396:224)
+      draw(pane,high?480:320,high?270:180)
     }
   }
   function dispose(){

@@ -35,7 +35,7 @@ export function paving(shader:Shader){
     .replace('albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);',`
       float rlFootprint=max(fwidth(p.x),fwidth(p.y));
       float rlWet=(id!=20. && moisture>.0 && distance(rlViewer,cameraPosition)<.01)
-        ? rain*(1.-snow)*(1.-smoothstep(54.,125.,reach)) : .0;
+        ? rain*(1.-snow)*(1.-smoothstep(46.,96.,reach)) : .0;
       albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity*(1.-rlWet));`)
     .replace('#include <opaque_fragment>',`
       if(rlWet>.0){
@@ -71,9 +71,7 @@ export function paving(shader:Shader){
         // lobe uses the same guarded mirror and mips as the sharp centre.
         if(rlHigh>.0&&rlLive>.0){
           float spread=.007+.033*grit+.015*grazing;
-          vec2 offset=vec2(.0016*fleck.x,spread);
-          vec3 halo=.5*(rlSample(env,worldPos,warp-offset,2.1+grit)+
-                        rlSample(env,worldPos,warp+offset,2.1+grit));
+          vec3 halo=rlSample(env,worldPos,warp+vec2(.0012*fleck.x,spread),2.4+grit);
           float gloss=rlHigh*(.15+.22*grit+.21*rlNight);
           env=mix(env,halo,gloss);
           env+=max(halo-env,vec3(0.))*rlHigh*rlNight*(.53+.47*film);

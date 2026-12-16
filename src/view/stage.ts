@@ -325,7 +325,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     marine.update(ctx,camera.position)
     weatherFX(ctx,game)
-    rainlight.update(ctx,settings.quality,settings.reflections)
+    rainlight.update(ctx,settings.quality,settings.reflections,heavyAdvance||tileBuilt)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
     const coarse=pointer.matches
@@ -358,7 +358,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       shadowSkipped=0
     }else shadowSkipped++
     tramLamps.length=0
-    const beam=Math.max(ctx.night,ctx.weather==='rain'?.55:0)
+    const beam=ctx.night>.04?Math.max(ctx.night,ctx.weather==='rain'?.55:0):0
     if(beam>.04&&settings.quality>=1){
       if(!game.walking){
         const gp=game.pose

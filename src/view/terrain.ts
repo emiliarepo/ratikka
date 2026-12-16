@@ -370,8 +370,8 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
         if(surfN.y<0.)surfN=-surfN;
         vec2 micro=(texture2D(grains,worldPos.xz*(41./256.)).gb-.5)*(.085*rcRough*nearBlend);
         if(rain>.05&&rcRough<.26&&nearBlend>.05){
-          vec2 rip=rcRipple(worldPos.xz,t)+rcRipple(worldPos.xz*1.37+vec2(11.3,7.1),t*.91+3.7);
-          micro+=rip*(.065*rain*nearBlend*(1.-rcRough*3.2));
+          vec2 rip=rcRipple(worldPos.xz,t);
+          micro+=rip*(.085*rain*nearBlend*(1.-rcRough*3.2));
         }
         surfN=normalize(surfN+vec3(micro.x,0.,micro.y));
         float litMask=smoothstep(0.,.045,dot(reflectedLight.directDiffuse,vec3(.333)));

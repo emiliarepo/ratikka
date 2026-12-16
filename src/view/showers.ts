@@ -6,7 +6,7 @@ import type {Sky,Weather} from './weather.js'
 export function showers(scene:T.Scene,sky?:Sky){
   let state=1292
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
-  const steps=4400, data=new Float32Array(steps*4)
+  const steps=2800, data=new Float32Array(steps*4)
   for(let i=0;i<steps;i++)data.set([rand()*30,rand()*30,rand()*30,rand()],i*4)
   const g=new T.InstancedBufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0],3))
@@ -60,7 +60,7 @@ export function showers(scene:T.Scene,sky?:Sky){
       varying vec2 uv0;
       void main(){
         #include <logdepthbuf_fragment>
-        float v=alpha*(1.-smoothstep(.15,.55,length(uv0)))*mix(.44,.9,flakes);
+        float v=alpha*(1.-smoothstep(.15,.55,length(uv0)))*mix(.50,.92,flakes);
         vec3 tint=mix(vec3(.81,.88,.95),vec3(.46,.61,.8),night);
         if(high>.0&&flakes<.5){
           tint=mix(vec3(.74,.82,.92),vec3(.21,.30,.42),night);

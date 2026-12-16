@@ -1,5 +1,9 @@
 # RATIKKA changelog
 
+## 1.12.1 · 2026-12-16
+
+- Improved rainy-weather performance on High: de-phased and right-sized wet-road and tram-glass planar reflection passes, trimmed wet-paving texture lookups and duplicate puddle ripples, reduced raindrop overdraw, and skipped the daytime rain point-light spill buffer.
+
 ## 1.12.0 · 2026-12-16
 
 - Added 32 new street encounters and seasonal events across all 13 Helsinki tram lines, each with its own animated 3D prop and locally recorded Finnish, Swedish or English voice line with captions.
