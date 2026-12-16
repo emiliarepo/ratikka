@@ -1,4 +1,5 @@
 import type {Session,SessionTraffic} from '../core/session.js'
+import type {ShiftSummary} from '../core/shift.js'
 import {displayService} from '../core/depot.js'
 import {interior} from '../core/stock.js'
 import {clock,kmh,clamp} from '../core/route.js'
@@ -51,6 +52,7 @@ export function journey(g:Session){
   const boarding=board?boardingDirection(g,board):null
   const nearby=!!near&&near.distance<11
   let warning='',detail=''
+  let card:ShiftSummary|null=null
   if(drive){
     if('emergency' in t&&t.emergency)warning='Emergency brake'
     else if('slip' in t&&t.slip>.35)warning='Wheel slip'
@@ -60,7 +62,7 @@ export function journey(g:Session){
     else if(rest&&(t.direction??1)<0)status=g.stock!=='x54'?'Reverse shunt':'Rear cab · reverse'
     if(g.atEnd){
       const shift=g.shiftSummary()
-      if(shift&&shift.stopsServed>0)detail=shift.summaryLine
+      if(shift&&shift.stopsServed>0)card=shift
     }
   }else if(board){
     const boardShown=board.parked?null:displayService(g.routes[board.key],board.run,board)
@@ -69,7 +71,8 @@ export function journey(g:Session){
     const arr=g.table.nextAt(near.stop.code,g.clock,1,near.key)[0]
     if(arr)detail=arr.line+' '+arr.destination+' · '+clock(arr.departure)
   }
-  return {drive,walk,ride,here,near,nearby,board,boarding,line:shown.line,name:stop?.name??stop?.code,status,progress,
+  const onward=card?g.continuation():null
+  return {card,onward,drive,walk,ride,here,near,nearby,board,boarding,line:shown.line,name:stop?.name??stop?.code,status,progress,
     action,doors,closing,locking,warning,detail,limit,over,speed:Math.round(speedKmh),
     terminal:!walk&&g.atEnd&&!locking&&!t.open,
     transfer:typeof action==='number'?'Sit · '+(action+1):action==='stand'?'Stand up':action==='take'?'Drive':'Step out'}
