@@ -179,7 +179,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
           if(j%10===0)lines.beam(u,high(u,j),.016,.016,pole)
         }
       }
-      block(lines.mesh(wireFinish,'contact wire'),wireLayer,mid,472)
+      block(lines.mesh(wireFinish,'contact wire',false),wireLayer,mid,472)
     }
   }
   function updateRails(x:number,z:number){
@@ -210,7 +210,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
     }
     for(let i=1;i<points.length;i++)lines.wire(points[i-1],points[i],.016,wire)
     const [x,,z]=via[0]
-    block(lines.mesh(wireFinish,'turnback contact'),wireLayer,{x,z},472)
+    block(lines.mesh(wireFinish,'turnback contact',false),wireLayer,{x,z},472)
   }
   // These scene meshes share the same residency rules. Fixtures that inspect
   // every platform before visiting it keep their eager concrete bases.

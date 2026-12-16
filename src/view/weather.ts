@@ -369,7 +369,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
   scene.add(sky,water,sun,sun.target,fill)
   let last=''
   const mirrorCamera=new T.PerspectiveCamera()
-  const mTarget=v3(0,0,0)
+  const mTarget=v3(0,0,0),mUp=v3(0,1,0),mPlane=new T.Plane(),mClip=new T.Vector4(),mQ=new T.Vector4()
   function reflect(camera:T.PerspectiveCamera,enable:boolean,draw:boolean,hide?:readonly T.Object3D[]){
     u.showMirror.value=enable&&water.visible&&camera.position.y>=.3?1:0
     if(!u.showMirror.value||!draw)return
@@ -385,12 +385,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
     u.mirrorClip.value.multiplyMatrices(mirrorCamera.projectionMatrix,mirrorCamera.matrixWorldInverse)
     // Oblique clipping at the actual water surface keeps submerged ground
     // and pier footings out of the planar reflection.
-    const plane=new T.Plane(v3(0,1,0),-.194).applyMatrix4(mirrorCamera.matrixWorldInverse)
-    const clip=new T.Vector4(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant)
+    mPlane.set(mUp,-.194).applyMatrix4(mirrorCamera.matrixWorldInverse)
+    mClip.set(mPlane.normal.x,mPlane.normal.y,mPlane.normal.z,mPlane.constant)
     const pr=mirrorCamera.projectionMatrix.elements
-    const q=new T.Vector4((Math.sign(clip.x)+pr[8])/pr[0],(Math.sign(clip.y)+pr[9])/pr[5],-1,(1+pr[10])/pr[14])
-    clip.multiplyScalar(2/clip.dot(q))
-    pr[2]=clip.x;pr[6]=clip.y;pr[10]=clip.z+1;pr[14]=clip.w
+    mQ.set((Math.sign(mClip.x)+pr[8])/pr[0],(Math.sign(mClip.y)+pr[9])/pr[5],-1,(1+pr[10])/pr[14])
+    mClip.multiplyScalar(2/mClip.dot(mQ))
+    pr[2]=mClip.x;pr[6]=mClip.y;pr[10]=mClip.z+1;pr[14]=mClip.w
     const rt=renderer.getRenderTarget()
     const shadowUpdate=renderer.shadowMap.needsUpdate
     const auto=renderer.shadowMap.autoUpdate
