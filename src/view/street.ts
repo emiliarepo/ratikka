@@ -193,13 +193,23 @@ export class Neighbours{
     this.motorway?.update(clock,ctx.night,focus)
     const elapsed=clock-this.previous
     this.previous=clock
-    const trams:WalkingTram[]=game.traffic.filter(t=>t.uid!==game.controlled&&t.uid!==game.displaced)
+    const trams:WalkingTram[]=[]
+    const corridors:({key:string;s:number;flip?:boolean;speed:number;doors?:number} & ReturnType<Routes[string]['pose']>)[]=[]
+    for(let i=0;i<game.traffic.length;i++){
+      const t=game.traffic[i]
+      if(t.uid===game.controlled||t.uid===game.displaced)continue
+      trams.push(t)
+      const pose=this.routes[t.key].pose(t.s)
+      const dx=pose.x-focus.x,dz=pose.z-focus.z
+      if(dx*dx+dz*dz<340*340)corridors.push({...pose,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors})
+    }
     if(game.mode!=='walk'){
       const {s,speed,doors,doorSide,flip,open}=game.train
       const until='until' in game.train?game.train.until:undefined
       trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip,open,until,player:true})
+      const pose=this.routes[game.key].pose(s)
+      corridors.push({...pose,key:game.key,s,flip,speed,doors})
     }
-    const corridors=trams.map(t=>({...this.routes[t.key].pose(t.s),key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors}))
     // Feed the whole approach to crossing pedestrians before applying draw limits.
     const actors=this.traffic?.update({dt:game.mode==='menu'&&elapsed>0&&elapsed<=1?elapsed:0,
       focus,trams:corridors,limit:Infinity})??[]
