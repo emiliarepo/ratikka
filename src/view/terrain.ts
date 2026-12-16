@@ -100,9 +100,8 @@ const fragment=`
   vec2 st=(groundUV+1.)/dim;
   float id=floor(texture2D(rcLand,st).r*255.+.5);
   #ifdef RC_EDGES
-    float rcAO,rcBevel;
-    rcResolve(groundUV,id,rcAO,rcBevel);
-    float edgeSecond=id, edgeBlend=0.;
+    float rcAO,rcBevel,edgeSecond,edgeBlend;
+    rcResolve(groundUV,id,rcAO,rcBevel,edgeSecond,edgeBlend);
   #else
     // Reconstruct smooth diagonal/organic edges on coarse (factor=1) off-route tiles
     // instead of 1-metre nearest-neighbour staircases.
@@ -121,8 +120,9 @@ const fragment=`
       bool nat10=id10<5.5||id10==9.||id10==14.||id10==15.;
       bool nat01=id01<5.5||id01==9.||id01==14.||id01==15.;
       bool nat11=id11<5.5||id11==9.||id11==14.||id11==15.;
+      bool allNatural=nat00&&nat10&&nat01&&nat11;
       vec2 fw=f;
-      if(nat00||nat10||nat01||nat11){
+      if(allNatural){
         vec2 warp=(texture2D(grains,worldPos.xz*(.42/256.)).gb-.5)*.34+
                   (texture2D(grains,worldPos.xz*(1.7/256.)).rg-.5)*.12;
         fw=clamp(f+warp,0.,1.);
@@ -154,7 +154,7 @@ const fragment=`
       else if(acc.w>runner){runner=acc.w;edgeSecond=id11;}
       // Feather the narrow transition band so coarse boundaries read smoothly.
       if(edgeSecond!=id){
-        float feather=(nat00||nat10||nat01||nat11)?.18:.06;
+        float feather=allNatural?.18:.06;
         edgeBlend=(1.-smoothstep(0.,feather,best-runner))*.5;
       }
     }
