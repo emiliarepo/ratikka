@@ -10,6 +10,7 @@ import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {file} from '../core/files.js'
 import {Session,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../core/session.js'
+import {Cab,railAdhesion} from '../core/drive.js'
 import {shortPlatforms} from '../core/stock.js'
 import {routesFrom,mod} from '../core/route.js'
 import {DutyTable,dutyRoutes} from '../core/duties.js'
@@ -55,6 +56,12 @@ type SceneFrame=SkyTime & {
 type StageStart=StartOptions|{mode:'menu'}
 export const nextPaint=()=>new Promise<number>(requestAnimationFrame)
 export const titleStart=4306
+const WEATHER_WIND:Record<SkyTime['weather'],number>={clear:.30,clouds:.48,overcast:.56,mist:.24,rain:.86,snow:.78}
+const SEASON_WIND:Record<SkyTime['season'],number>={spring:1,summer:.88,autumn:1.22,winter:1.12}
+function seasonalWind(season:SkyTime['season'],weather:SkyTime['weather'],t:number){
+  const base=WEATHER_WIND[weather]*SEASON_WIND[season]
+  return Math.max(.15,Math.min(1.35,base+.12*Math.sin(t*.19)*Math.sin(t*.07)))
+}
 
 export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void){
   const scene=new T.Scene()
@@ -253,12 +260,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       game.clock=21.51*3600+titleTime%28
     }else{
-      if(!game.paused&&!lens.free)game.advance(dt,inputs)
+      if(!game.paused&&!lens.free){
+        if(game.train instanceof Cab)game.train.adhesion=railAdhesion(settings.season,settings.weather)
+        game.advance(dt,inputs)
+      }
       if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number||fleet.player.stock!==game.stock)fleet.setRoute(game.key,game.number,game.stock)
     }
     time+=step*game.rate
-    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:game.walker,season:menu?'summer':settings.season,
-      weather:menu?'clouds':settings.weather,wind:settings.weather==='rain'?.86:.47,night:sky.u.night.value}
+    const activeSeason=menu?'summer':settings.season,activeWeather=menu?'clouds':settings.weather
+    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:game.walker,season:activeSeason,
+      weather:activeWeather,wind:seasonalWind(activeSeason,activeWeather,time),night:sky.u.night.value}
     if(lens.bird?.sunset)Object.assign(ctx,{hour:21.51,season:'summer',weather:'clouds'})
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking)fleet.player.pose(game.train.s,game.train,ctx)
