@@ -135,7 +135,11 @@ varying vec2 vUv;
 uniform sampler2D raw;
 void main(){
   vec2 texel = 1./vec2(textureSize(raw,0));
-  vec3 center = texture2D(raw,vUv).xyz;
+  vec4 center = texture2D(raw,vUv);
+  if(center.z>106. && center.y<.0005){
+    gl_FragColor = vec4(0.,0.,center.z,0.);
+    return;
+  }
   vec4 sum = vec4(0.);
   for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
     vec2 d = vec2(x,y);
@@ -200,12 +204,14 @@ vec3 atmosphere(vec3 c,float z){
   float amount = (1.-exp(-opticalDepth))*(1.-smoothstep(1200.,2600.,z));
   float forward = max(0.,dot(v/reach,sunEye));
   vec3 haze = mix(airTint,sunlight,lowSun*(.58*pow(forward,6.)+.28*pow(forward,20.)));
-  return mix(c,haze,amount);
+  // Subtle Baltic aerial perspective lifts distant shadow troughs slightly more than sunlit peaks.
+  float aerial = amount*(1.+.22*shadow*(1.-night));
+  return mix(c,haze,clamp(aerial,0.,.92));
 }
 void main(){
   float z = distanceAt(vUv);
   vec3 fx = vec3(0.);
-  if(z<=2600. || scattering>.001){
+  if(z<=112. || scattering>.001){
     vec2 size = vec2(textureSize(lighting,0));
     vec2 p = vUv*size-.5;
     vec4 sum = vec4(0.);
@@ -228,6 +234,10 @@ void main(){
     c = atmosphere(c,z);
   }
   c += sunlight*fx.y+texture2D(bloom,vUv).rgb*mix(.16,.32+.075*high,night);
+  if(high>0.){
+    vec2 vig = vUv*2.-1.;
+    c *= 1.-.065*dot(vig,vig);
+  }
   gl_FragColor = vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
