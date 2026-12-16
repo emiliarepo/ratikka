@@ -6,6 +6,13 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.11.2',
+    date:'2026-12-16',
+    notes:[
+      'Removed the dashed outline squares around water and missing terrain on the city map. The soft fade at the map edges stays.'
+    ]
+  },
+  {
     version:'1.11.1',
     date:'2026-12-16',
     notes:[
