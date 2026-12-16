@@ -294,7 +294,10 @@ interface PartBatch {
   mesh: THREE.InstancedMesh
   count: number
   cap: number
+  castsShadow: boolean
 }
+
+const SHADOW_SPECIES = new Set<Species>(['goose', 'fox', 'roe_deer', 'whitetail_buck', 'whitetail_doe'])
 
 class WildlifeRenderer {
   readonly group = new THREE.Group()
@@ -327,16 +330,17 @@ class WildlifeRenderer {
 
   private createBatch(sp: Species, part: PartDef, cap: number): PartBatch {
     const key = sp + ':' + part.name
+    const castsShadow = part.name === 'body' && SHADOW_SPECIES.has(sp)
     const mesh = new THREE.InstancedMesh(part.geometry, this.material, cap)
     mesh.count = 0
     mesh.visible = false
     mesh.frustumCulled = false
     mesh.matrixAutoUpdate = false
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-    mesh.castShadow = this.shadows
+    mesh.castShadow = this.shadows && castsShadow
     mesh.receiveShadow = true
     this.group.add(mesh)
-    const batch: PartBatch = {mesh, count: 0, cap}
+    const batch: PartBatch = {mesh, count: 0, cap, castsShadow}
     this.batches.set(key, batch)
     return batch
   }
@@ -350,7 +354,7 @@ class WildlifeRenderer {
       next.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       next.frustumCulled = false
       next.matrixAutoUpdate = false
-      next.castShadow = this.shadows
+      next.castShadow = this.shadows && b.castsShadow
       next.receiveShadow = true
       next.instanceMatrix.array.set(b.mesh.instanceMatrix.array)
       next.count = b.count
@@ -381,7 +385,7 @@ class WildlifeRenderer {
 
   setShadows(on: boolean) {
     this.shadows = on
-    for (const b of this.batches.values()) b.mesh.castShadow = on
+    for (const b of this.batches.values()) b.mesh.castShadow = on && b.castsShadow
   }
 
   dispose() {

@@ -126,6 +126,8 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
   const block:Emit=(mesh,layer,p,range)=>{
     if(!mesh)return
     layer.add(mesh)
+    mesh.updateMatrixWorld(true)
+    mesh.traverse(o=>{o.matrixAutoUpdate=false})
     blocks.push({mesh,x:p.x,z:p.z,range})
   }
   // The RC centreline is authoritative even when a rail mesh isn't
