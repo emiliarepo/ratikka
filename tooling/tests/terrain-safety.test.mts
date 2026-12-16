@@ -32,4 +32,12 @@ test('coarse tiles reconstruct smooth edges from four neighbouring ground cells'
     assert.ok(branch.includes(`texelFetch(rcLand,${texel})`),texel)
   assert.match(branch,/if\(id00!=id10\|\|id00!=id01\|\|id00!=id11\)/)
   assert.doesNotMatch(branch,/floor\(texture2D\(rcLand,st\)/)
+  assert.match(branch,/bool allNatural=nat00&&nat10&&nat01&&nat11;/)
+  assert.match(branch,/if\(allNatural\)/)
+})
+
+test('detailed RC_EDGES chord edges apply screen-space fwidth anti-aliasing',()=>{
+  const edges=readFileSync(join(root,'src/edges/index.ts'),'utf8')
+  assert.match(edges,/float rcChordDist\(vec4 t, vec2 f\)/)
+  assert.match(edges,/float aa = max\(fwidth\(cd\)/)
 })
