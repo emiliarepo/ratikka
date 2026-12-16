@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.12.0',
+    date:'2026-12-16',
+    notes:[
+      'Added 32 new street encounters and seasonal events across all 13 Helsinki tram lines, each with its own animated 3D prop and locally recorded Finnish, Swedish or English voice line with captions.',
+      'Most new encounters appear only in matching seasons, times of day or weather: spring tulips, Vappu caps and picnics; summer berries, parasols, kayaks and sauna whisks; autumn opera nights, chanterelles, film reels and dark-evening reflectors; winter ice-swimming towels, glögi, ski bags, lanterns and snowglobes; and rainy-day harbour umbrellas.'
+    ]
+  },
+  {
     version:'1.11.5',
     date:'2026-12-16',
     notes:[
