@@ -21,7 +21,7 @@ import {createSky,type SkyTime} from './weather.js'
 import {createLighting} from './lighting.js'
 import {CityView} from './city.js'
 import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
-import {Lens} from './lens.js'
+import {Lens,titleRear} from './lens.js'
 import {showers} from './showers.js'
 import {Neighbours} from './street.js'
 import {decorate} from './decoration.js'
@@ -350,8 +350,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // redraw onto a heavy traffic-tick or tile-build frame.
     const shadowStride=shadowSamePos?(coarse?8:6):(coarse?(settings.quality===0?6:5):(settings.quality===0?5:4))
     const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
-    const shadowSkip=shadowStatic||shadowDefer||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
-      lastShadowPos.distanceToSquared(sky.sun.position)<25&&tick%shadowStride!==0)
+    // On the close title rear shot the moving cab receives its own shadow.
+    // Reusing the previous caster pose blacks out the new rear face until
+    // the next map refresh. Keep the other views on their existing budget.
+    const liveRearShadow=settings.shadows&&menu&&step>0&&!settings.reduced&&titleRear(titleTime)
+    const shadowSkip=!liveRearShadow&&(shadowStatic||shadowDefer||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
+      lastShadowPos.distanceToSquared(sky.sun.position)<25&&tick%shadowStride!==0))
     display.shadowMap.autoUpdate=!shadowSkip
     if(!shadowSkip){
       lastShadowPos.copy(sky.sun.position)
