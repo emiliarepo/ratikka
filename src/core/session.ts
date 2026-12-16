@@ -7,6 +7,7 @@ import * as valmet from '../valmet/interior.js'
 import {Separation,drive,spacing,turnbackOccupied} from './separation.js'
 import {stepWalker} from './stride.js'
 import {displayService} from './depot.js'
+import {ShiftTracker,type ShiftSummary} from './shift.js'
 import {Cab,FixedClock,STEP} from './drive.js'
 import {clamp,mod} from './route.js'
 
@@ -232,6 +233,7 @@ export class Session{
   lastEvent:string
   record:null
   finished:boolean
+  private shift:ShiftTracker
   paused:boolean
   meters:number
   halt:number
@@ -272,6 +274,7 @@ export class Session{
     this.lastEvent=''
     this.record=null
     this.finished=false
+    this.shift=new ShiftTracker(this.route??{serviceCount:1})
     this.paused=false
     this.meters=0
     this.halt=0
@@ -442,6 +445,7 @@ export class Session{
     this.rider=this.interior.aisle(this.interior.seats[this.seat].z,entry.run.flip?Math.PI:0)
     this.train=this.sample()
     this.finished=false
+    this.shift.reset(this.route)
     this.velocity=zero()
     this.walker=null
   }
@@ -516,8 +520,12 @@ export class Session{
       doors:t.doors,open:t.open,doorSide:next.stops[0].side,stop:0,interlock:t.interlock,
       approach:Math.min(at,next.first)},this.stock)
     this.finished=false
+    this.shift.reset(next)
     this.refresh()
     return true
+  }
+  shiftSummary():ShiftSummary|null{
+    return this.mode==='drive'?this.shift.summary():null
   }
   takeOver(){
     if(this.mode!=='ride')return false
@@ -678,6 +686,7 @@ export class Session{
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
           drive(this.train,step,input,this.traffic,this.separation.project,this.roads?.room,this.stock)
+          this.shift.sample(step,this.train,this.route)
         }else{
           this.stride(step,input)
           this.parked?.cab.step(step)
