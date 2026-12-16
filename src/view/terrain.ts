@@ -199,13 +199,13 @@ const fragment=`
   if(rcHigh){
     wear=1.+.38*(g-.5)+.095*(speck-.5);
     albedo*=1.+.11*(scatter-.5);
-    // Gentle moving cloud-shadow dappling on partly cloudy daylight frames.
-    float partly=smoothstep(.08,.45,cloud)*(1.-smoothstep(.72,.96,cloud))*sunBright;
-    if(partly>.01){
-      vec2 drift=p*.0016+vec2(t*.0028*max(.35,wind),t*.0011*max(.35,wind));
-      float dapple=smoothstep(.34,.68,texture2D(grains,drift).r);
-      albedo*=1.-partly*.13*dapple;
-    }
+  }
+  // Gentle moving cloud-shadow dappling on partly cloudy daylight frames (all tiers).
+  float partly=smoothstep(.08,.45,cloud)*(1.-smoothstep(.72,.96,cloud))*sunBright;
+  if(partly>.01){
+    vec2 drift=p*.0016+vec2(t*.0028*max(.35,wind),t*.0011*max(.35,wind));
+    float dapple=smoothstep(.34,.68,texture2D(grains,drift).r);
+    albedo*=1.-partly*.13*dapple;
   }
   if(vegetation){
     float m=rcHigh ? mineral.g : grain(p*.71+speck*.22);
@@ -219,9 +219,9 @@ const fragment=`
       albedo=mix(base*vec3(.77,.84,.71),base*vec3(1.33,1.15,.88),stain);
       albedo*=mix(.80,1.17,m)*mix(1.,mix(.72,1.26,turf),nearBlend);
     }
+    float dry=smoothstep(.35,.76,m*.48+patina*.32+speck*.20);
+    albedo*=mix(vec3(.77,.91,1.01),vec3(1.07,1.01,.86),dry);
     if(rcHigh){
-      float dry=smoothstep(.35,.76,m*.48+patina*.32+speck*.20);
-      albedo*=mix(vec3(.75,.91,1.02),vec3(1.075,1.01,.85),dry);
       albedo*=1.+nearBlend*(.11*(turf-.5)+.24*(fines.g-.5));
     }
     albedo=mix(albedo,albedo*vec3(1.55,.88,.68),autumn);
@@ -391,6 +391,10 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
         vec3 skyRefl=mix(skyMid,skyTop,clamp(viewDir.y*.5+.25,0.,1.));
         totalEmissiveRadiance+=sunlight*sunBright*litMask*spec*sheen*(.14+.26*fresnel);
         totalEmissiveRadiance+=skyRefl*fresnel*sheen*(.12+.16*(1.-night));
+      }
+      if(snow>.2&&sunBright>.1&&nearBlend>.05){
+        float glint=smoothstep(.94,.995,rcHash(floor(worldPos.xz*9.)+floor(cameraPosition.xz*1.5)));
+        totalEmissiveRadiance+=sunlight*sunBright*glint*snow*nearBlend*.45;
       }`)
     if(far)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       outgoingLight=mix(outgoingLight,horizon,smoothstep(0.,${fadeDistance}.,outside));
