@@ -65,10 +65,10 @@ vec2 contact(vec2 uv, vec3 p, float seed) {
     // Short-range screen-space contact shadows toward the sun ground tram
     // bogies, tires, kerbs, bollards and pedestrians where the 152 m shadow
     // map texels are too coarse.
-    if(high>.0&&night<.85&&-p.z<52.&&dot(n,sunEye)>.05){
+    if(high>.0&&night<.85&&-p.z<50.&&dot(n,sunEye)>.05){
       float cs=0.;
-      for(int i=0;i<5;i++){
-        float d=.10+(float(i)+seed)*.21;
+      for(int i=0;i<4;i++){
+        float d=.11+(float(i)+seed)*.25;
         vec3 q=p+sunEye*d;
         if(q.z>-.1)break;
         vec2 quv=(q.xy/(-q.z*frustum.xy)-frustum.zw)*.5+.5;
@@ -76,10 +76,10 @@ vec2 contact(vec2 uv, vec3 p, float seed) {
         if(min(edge.x,edge.y)<.005)break;
         float dz=(-q.z)-distanceAt(quv);
         if(dz>.022&&dz<.48){
-          cs=max(cs,(1.-smoothstep(.24,.48,dz))*(1.-float(i)*.14));
+          cs=max(cs,(1.-smoothstep(.24,.48,dz))*(1.-float(i)*.17));
         }
       }
-      occlusion=min(.64,occlusion+cs*.34*(1.-night)*(1.-smoothstep(34.,52.,-p.z)));
+      occlusion=min(.64,occlusion+cs*.34*(1.-night)*(1.-smoothstep(32.,50.,-p.z)));
     }
     // On upward-facing surfaces, look just above the receiver for visible
     // shopfronts. Use depth to bound the light to the first few metres of
@@ -90,8 +90,8 @@ vec2 contact(vec2 uv, vec3 p, float seed) {
       vec2 axis=vertical.xy+vertical.z*p.xy/-p.z;
       axis*=inversesqrt(max(dot(axis,axis),.0001));
       vec2 side=vec2(axis.y,-axis.x);
-      for(int i=0;i<8;i++){
-        float f=(float(i)+seed)/8.;
+      for(int i=0;i<6;i++){
+        float f=(float(i)+seed)/6.;
         float height=.42+1.93*fract(f*3.+seed*.62);
         vec2 shift=side*(f-.5)*3.1+axis*height;
         vec2 q=uv+shift/(2.*frustum.xy*max(-p.z,6.));
@@ -105,7 +105,7 @@ vec2 contact(vec2 uv, vec3 p, float seed) {
         float flux=clamp(dot(c,vec3(.55,.41,.04))-.11,0.,.86);
         bounce+=valid*flux*facing*falloff*falloff;
       }
-      bounce*=upward/8.;
+      bounce*=upward/6.;
     }
   #endif
   return vec2(occlusion,bounce)*(1.-smoothstep(42.,105.,-p.z));

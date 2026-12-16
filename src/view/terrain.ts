@@ -137,23 +137,34 @@ const fragment=`
                   (texture2D(grains,worldPos.xz*(1.7/256.)).rg-.5)*.12;
         fw=clamp(f+warp,0.,1.);
       }
-      vec2 g1=1.-fw, g2=fw*fw, g3=g2*fw;
-      vec4 wx=vec4(g1.x*g1.x*g1.x,3.*g3.x-6.*g2.x+4.,-3.*g3.x+3.*g2.x+3.*fw.x+1.,g3.x)/6.;
-      vec4 wy=vec4(g1.y*g1.y*g1.y,3.*g3.y-6.*g2.y+4.,-3.*g3.y+3.*g2.y+3.*fw.y+1.,g3.y)/6.;
-      // C2 cubic B-spline over the 4x4 neighbourhood turns discrete 1 m grid steps
-      // on curved off-route roads and paths into smooth continuous curves.
       vec4 acc=vec4(0.);
-      ivec2 lim=ivec2(dim)-1;
-      for(int dy=-1;dy<=2;dy++){
-        float ky=wy[dy+1];
-        for(int dx=-1;dx<=2;dx++){
-          float k=wx[dx+1]*ky;
-          float m=floor(texelFetch(rcLand,clamp(i0+ivec2(dx,dy),ivec2(0),lim),0).r*255.+.5);
-          if(m==id00)acc.x+=k;
-          else if(m==id10)acc.y+=k;
-          else if(m==id01)acc.z+=k;
-          else if(m==id11)acc.w+=k;
+      float dist2=dot(cameraPosition.xz-worldPos.xz,cameraPosition.xz-worldPos.xz);
+      if(dist2<22500.){
+        vec2 g1=1.-fw, g2=fw*fw, g3=g2*fw;
+        vec4 wx=vec4(g1.x*g1.x*g1.x,3.*g3.x-6.*g2.x+4.,-3.*g3.x+3.*g2.x+3.*fw.x+1.,g3.x)/6.;
+        vec4 wy=vec4(g1.y*g1.y*g1.y,3.*g3.y-6.*g2.y+4.,-3.*g3.y+3.*g2.y+3.*fw.y+1.,g3.y)/6.;
+        // C2 cubic B-spline over the 4x4 neighbourhood turns discrete 1 m grid steps
+        // on curved off-route roads and paths into smooth continuous curves.
+        ivec2 lim=ivec2(dim)-1;
+        for(int dy=-1;dy<=2;dy++){
+          float ky=wy[dy+1];
+          for(int dx=-1;dx<=2;dx++){
+            float k=wx[dx+1]*ky;
+            float m=floor(texelFetch(rcLand,clamp(i0+ivec2(dx,dy),ivec2(0),lim),0).r*255.+.5);
+            if(m==id00)acc.x+=k;
+            else if(m==id10)acc.y+=k;
+            else if(m==id01)acc.z+=k;
+            else if(m==id11)acc.w+=k;
+          }
         }
+      }else{
+        // Beyond 150 m a 1 m texel is near sub-pixel; 4-corner bilinear weights
+        // save 12 texelFetches per edge pixel with identical distant silhouette.
+        acc.x=(1.-fw.x)*(1.-fw.y);
+        float w10=fw.x*(1.-fw.y), w01=(1.-fw.x)*fw.y, w11=fw.x*fw.y;
+        if(id10==id00)acc.x+=w10; else acc.y+=w10;
+        if(id01==id00)acc.x+=w01; else if(id01==id10)acc.y+=w01; else acc.z+=w01;
+        if(id11==id00)acc.x+=w11; else if(id11==id10)acc.y+=w11; else if(id11==id01)acc.z+=w11; else acc.w+=w11;
       }
       float best=acc.x, runner=0.; id=id00; edgeSecond=id00;
       if(acc.y>best){runner=best;edgeSecond=id;best=acc.y;id=id10;}
@@ -579,7 +590,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     // splits the 2 m grid to defer uploads. Omit the device flag for a
     // whole tile in shader warmup and offline geometry checks.
     const step=[1,2,4][level]
-    const parts=mobile===undefined?1:(mobile?[3,2,1]:[2,1,1])[level]
+    const parts=mobile===undefined?1:(mobile?[3,2,1]:[1,1,1])[level]
     const span=SIZE/step/parts
     const i=tile.x/SIZE,k=tile.z/SIZE
     // Keep interior shorelines at the surveyed edge. Outside the survey

@@ -131,15 +131,17 @@ export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compa
   const models=crossingRows(paths).map(deck=>{
     if(!crossing(deck))throw new Error('Bad RC crossing deck')
     const [x,z,u,v,L]=deck.axis
+    const slabRange=L>75?1850:L>30?1050:620
+    const fineRange=L>75?420:300
     return {x:x+u*L*.5,z:z+v*L*.5,L,
-      slab:resident(()=>slabMesh(deck,mat),2200),
-      fine:resident(()=>details(deck,fittings),501)}
+      slab:resident(()=>slabMesh(deck,mat),slabRange),
+      fine:resident(()=>details(deck,fittings),fineRange)}
   })
   function update(p:{x:number,z:number}){
     for(const item of models){
       const dist=Math.hypot(p.x-item.x,p.z-item.z)-item.L*.53
       const slab=item.slab(dist)
-      if(slab)slab.castShadow=dist<175
+      if(slab)slab.castShadow=dist<145
       item.fine(dist)
     }
   }

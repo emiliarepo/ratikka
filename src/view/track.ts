@@ -165,7 +165,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
       const end=Math.min(n,start+185),lines=new Batch()
       const mid=route.pose((start+end)*.5*route.step)
       if(stream)sections.push({route,start,end,mid,breaks,mesh:null,built:false})
-      else block(rails(route,start,end,breaks),railLayer,mid,473)
+      else block(rails(route,start,end,breaks),railLayer,mid,340)
       const step=5
       if(!paths.contactNetwork)for(let j=start;j<end;j+=step){
         const k=Math.min(end,j+step)
@@ -179,24 +179,24 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
           if(j%10===0)lines.beam(u,high(u,j),.016,.016,pole)
         }
       }
-      block(lines.mesh(wireFinish,'contact wire',false),wireLayer,mid,472)
+      block(lines.mesh(wireFinish,'contact wire',false),wireLayer,mid,340)
     }
   }
   function updateRails(x:number,z:number){
     for(const row of sections){
       const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
-      if(row.built&&distance>760**2){
+      if(row.built&&distance>600**2){
         row.mesh?.removeFromParent()
         row.mesh?.userData.dispose()
         row.mesh=null
         row.built=false
       }
-      if(!row.built&&distance<565**2){
+      if(!row.built&&distance<430**2){
         row.mesh=rails(row.route,row.start,row.end,row.breaks)
         if(row.mesh)railLayer.add(row.mesh)
         row.built=true
       }
-      if(row.mesh)row.mesh.visible=distance<473**2
+      if(row.mesh)row.mesh.visible=distance<340**2
     }
   }
   const via=paths.turns?.['12-0']?.via
@@ -248,8 +248,8 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
     const r=routes[d.track],p=r.pose(d.s)
     const index=r.stops.findIndex(k=>k.code===d.code)
     const stop=r.stops[index]
-    if(streamPlatforms)defer(p,550,emit=>emit(platformMesh(d),stops,p,550))
-    else block(platformMesh(d),stops,p,550)
+    if(streamPlatforms)defer(p,360,emit=>emit(platformMesh(d),stops,p,360))
+    else block(platformMesh(d),stops,p,360)
     const origin=r.pose(d.s+(d.width<2?stopPostAlong:0),d.side*1.35)
     const services=schedule.platforms?.get(d.code)??[]
     const lines=[...new Set(services.map(({key})=>routes[key].line))].sort((a,b)=>Number(a)-Number(b))
@@ -285,14 +285,14 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
     for(const row of furniture){
       const {p,d}=row
       const distance=(p.x-x)**2+(p.z-z)**2
-      if(distance>352**2&&row.fixture){
+      if(distance>300**2&&row.fixture){
         row.fixture.group.removeFromParent()
         row.fixture.dispose()
         row.fixture=null
       }
-      if(!row.fixture&&distance>285**2)continue
+      if(!row.fixture&&distance>235**2)continue
       const fixture=ensureStop(row)
-      fixture.group.visible=distance<253**2
+      fixture.group.visible=distance<195**2
       if(!fixture.group.visible)continue
       const localTime=ctx.clock??ctx.time
       if(row.lastTick===undefined||Math.abs(localTime-row.lastTick)>=1||Math.abs(ctx.night-(row.lastNight??-1))>.01){
