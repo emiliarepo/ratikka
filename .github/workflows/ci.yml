@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  client-and-hygiene:
+    name: Build, Typecheck & Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install client dependencies
+        run: npm ci
+
+      - name: Build & typecheck TypeScript
+        run: npm run build && npm run typecheck && node scripts/vendor.mjs
+
+      - name: Verify repo hygiene, ignore rules & tree allowlist
+        run: |
+          python3 qa/check_ignores.py
+          python3 qa/check_tree.py HEAD
+          git diff --check
+          if grep -rn "getImageData(" src/; then
+            echo "ERROR: getImageData( is forbidden in src/."
+            exit 1
+          fi
+
+      - name: Run city-independent client unit tests
+        run: |
+          node --test \
+            tests/releases.test.mjs \
+            tests/wildlife.test.mjs \
+            tests/walk-bob.test.mjs \
+            tests/bridge-material-parity.test.mjs \
+            tests/metro-manual-controls.test.mjs \
+            tests/shift-scorecard.test.mjs \
+            tests/terrain-safety.test.mjs \
+            tests/stride.test.mjs
+
+  python-tests:
+    name: Python QA & Compiler Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install Python test dependencies
+        run: pip install --quiet pytest numpy scipy shapely pillow affine
+
+      - name: Run focused Python QA & compiler unit tests
+        run: |
+          pytest -q \
+            tests/test_audio_integrity.py \
+            tests/test_city_quality_surfaces.py \
+            tests/test_abutment_audit.py \
+            tests/test_compiler_autofixes.py \
+            tests/test_railcross.py
