@@ -25,6 +25,17 @@ export interface DriveInput {
   emergency?: boolean
 }
 
+/** Rail steel-on-steel adhesion multiplier for Helsinki seasons and weather.
+ *  1.0 in dry summer/spring; lower in rain, autumn wet leaves (lehtikeli), and snow. */
+export function railAdhesion(season?: string, weather?: string): number {
+  if (weather === 'snow') return season === 'winter' ? 0.72 : 0.78
+  if (weather === 'rain') return season === 'autumn' ? 0.74 : 0.84
+  if (weather === 'mist') return season === 'autumn' ? 0.78 : 0.92
+  if (season === 'winter') return 0.88
+  if (season === 'autumn') return 0.94
+  return 1
+}
+
 export interface CabSave {
   approach: number
   flip?: boolean
@@ -62,6 +73,8 @@ export class Cab implements CabState {
   stop: number
   emergency: boolean
   holding: boolean
+  adhesion: number
+  slip: number
   // A fresh cab has no own flip property until a turn or restore supplies it.
   declare flip?: boolean
 
@@ -86,6 +99,8 @@ export class Cab implements CabState {
     this.stop=-1
     this.emergency=false
     this.holding=true
+    this.adhesion=1
+    this.slip=0
     Object.assign(this,initial)
   }
   dockingStop(){
@@ -122,18 +137,23 @@ export class Cab implements CabState {
     const locked=this.open||this.doors>0||this.interlock>0
     const ground=this.route.pose(this.s)
     const dir=this.direction,v=this.speed*dir
+    const grip=clamp(this.adhesion,.55,1)
     this.emergency=emergency
     this.brake=emergency?1:clamp(brake,0,1)
     this.traction=locked||this.brake>0?0:clamp(power,0,1)
     if(this.traction>0)this.holding=false
     if((locked||this.brake>0)&&v<=.035)this.holding=true
     if(this.holding||locked){
-      this.speed=this.acceleration=0
+      this.speed=this.acceleration=this.slip=0
       return
     }
     const rolling=.012+.0004*v+.000115*v*v+Math.min(.10,.92*Math.abs(ground.curvature))
-    const pull=Math.min(1.22,this.#specificPower/Math.max(v,1))*this.traction
-    const brakeForce=this.brake*(emergency?2.45:1.35)
+    const pull=Math.min(1.22,this.#specificPower/Math.max(v,1))*this.traction*grip
+    // Magnetic track brake (emergency) stays decisive even on wet leaves or snow.
+    const brakeForce=this.brake*(emergency?2.45*(.85+.15*grip):1.35*grip)
+    const demand=Math.max(this.traction,this.brake)
+    this.slip=grip<.99&&!emergency&&v>.4&&demand>grip*.85
+      ?clamp((demand-grip*.85)/(1-grip*.85),0,1):0
     const target=pull-brakeForce-rolling-9.80665*ground.grade*dir
     this.acceleration=approach(this.acceleration,target,dt*(emergency?5.8:1.11))
     const next=clamp(v+this.acceleration*dt,0,dir>0?22.22:3.34)
