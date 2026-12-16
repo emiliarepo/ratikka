@@ -4,10 +4,10 @@ import {meta,ground,cityHash,out,paths} from './city.mjs'
 
 type Vec2 = [number,number]
 type Vec3 = [number,number,number]
-export interface GraphEdge {w: number; a: number; b: number; p: Vec2[]; offset: number; v: number; next: number[]}
+export interface GraphEdge {w: number; a: number; b: number; p: Vec2[]; offset: number; v: number; d?: number; next: number[]}
 interface Survey {xyz: Vec3[]; length: number}
 interface Edge extends GraphEdge {line: Vec2[]; road: Survey|null; links: (Survey & {to: number})[]}
-export interface TrafficRecord {w: number; a: number; b: number; v: number; p: Vec3[]; next: [number,Vec3[]][]}
+export interface TrafficRecord {w: number; a: number; b: number; v: number; d?: number; p: Vec3[]; next: [number,Vec3[]][]}
 export type Graph = {origin: Vec2; osm: string; modes: Record<string,GraphEdge[]>}
 
 const graph: Graph=JSON.parse(readFileSync(out+'graph.json','utf8'))
@@ -162,8 +162,10 @@ function compile(kind: string,input: GraphEdge[]){
     const index=new Map(group.map((id,j)=>[id,result.length+j]))
     console.log('  component',group.length,Math.round(length),'m',Math.round(Math.min(...group.map(i=>edges[i].p[0][0]))),'to',Math.round(Math.max(...group.map(i=>edges[i].p[0][0]))))
     for(const i of group){
-      const {w,a,b,v,road,links}=edges[i]
-      result.push({w,a,b,v,p:simplify(road!.xyz),next:links.filter(c=>index.has(c.to)).map(c=>[index.get(c.to)!,simplify(c.xyz)])})
+      const {w,a,b,v,d,road,links}=edges[i]
+      const record: TrafficRecord={w,a,b,v,p:simplify(road!.xyz),next:links.filter(c=>index.has(c.to)).map(c=>[index.get(c.to)!,simplify(c.xyz)])}
+      if(typeof d==='number'&&Number.isFinite(d)&&d!==1)record.d=d
+      result.push(record)
     }
   }
   return result
