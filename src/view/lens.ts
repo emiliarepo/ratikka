@@ -19,6 +19,7 @@ export type CameraGame=Session & {showAvatar?:boolean}
 const mobile=globalThis.matchMedia?.('(pointer:coarse)')
 const target=new T.Vector3(),desired=new T.Vector3()
 const damp=(a:number,b:number,k:number,dt:number)=>mix(a,b,1-Math.exp(-dt*k))
+export const titleRear=(seconds:number)=>seconds>=28&&seconds<56
 export const cameras:TrainView[]=['cab','saloon','aisle','chase','exterior','front']
 export const names:Record<JourneyView|'free',string>={cab:'Driver',saloon:'Window seat',aisle:'Aisle',chase:'Following',exterior:'Trackside',front:'Front window',walk:'On foot',follow:'Over the shoulder',free:'Free camera'}
 
@@ -105,7 +106,7 @@ export class Lens{
     if(motion&&t>=28){
       // Stay within the same streamed span. Look along the deck from
       // behind the car, then out across the water from high overhead.
-      const high=t>=56
+      const high=!titleRear(t)
       const eye=r.pose(s+(high?26:-49),high?60+8*Math.sin(k*.11):-19)
       const aim=r.pose(s+(high?(small?2:-5):7),0)
       this.eye.position.set(eye.x,eye.y+(high?44+k*.43:6.7+Math.sin(k*.12)*2),eye.z)
