@@ -322,7 +322,8 @@ export class CityView {
     const house=row?row.house:this.buildings.build(tile,this.suppressed)
     if(house){
       if(!row)this.layers.buildings.add(house)
-      house.castShadow=house.receiveShadow=level<2
+      house.castShadow=level===0
+      house.receiveShadow=level<2
     }
     const grown=this.grow(tile,level)
     const trees=grown.groups??[],treeSig=grown.sig
