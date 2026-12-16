@@ -85,6 +85,11 @@ const LODS=[
   {radius:485,coarse:2100,high:91,mid:232},
   {radius:636,coarse:3160,high:134,mid:318}
 ]
+const MOBILE_LODS=[
+  {radius:300,coarse:1050,high:44,mid:160},
+  {radius:365,coarse:1350,high:64,mid:185},
+  {radius:520,coarse:2200,high:100,mid:250}
+]
 function remove(obj:T.Object3D|null|undefined){
   if(!obj)return
   obj.removeFromParent()
@@ -146,6 +151,7 @@ export class CityView {
   raw:Map<string,unknown>
   origin:Position
   changed:number
+  busy=false
   generation:number
   budget:{tiles:number; texture:number; peak:number}
   zoom:number
@@ -270,10 +276,11 @@ export class CityView {
     this.layers.trees.traverse(obj=>{if(obj instanceof T.Mesh)obj.renderOrder=enabled?2:0})
   }
 
-  select(x:number,z:number,tx=0,tz=0){
+  private lod(){return (this.mobile?MOBILE_LODS:LODS)[this.quality]}
+  select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
     this.origin={x,z}
     this.generation++
-    const {radius,high,mid}=LODS[this.quality]
+    const {radius,high,mid,coarse}=this.lod()
     const wanted:Selection[]=[]
     const ahead=93
     const ix=Math.floor(x/SIZE),kz=Math.floor(z/SIZE),n=Math.ceil((radius+ahead)/SIZE)+1
@@ -299,8 +306,8 @@ export class CityView {
     })
     this.loadQueue=wanted.filter(r=>!this.active.has(r.key)&&!this.loaded.has(r.key)&&!this.pending.has(r.key)&&!this.failed.has(r.key))
     this.pump()
-    this.horizon.update(x,z,this.active,LODS[this.quality].coarse,this.mobile)
-    this.terrain.cull(x,z,LODS[this.quality].coarse)
+    this.horizon.update(x,z,this.active,coarse,this.mobile,horizonBudget)
+    this.terrain.cull(x,z,coarse)
   }
   pump(){
     while(this.pending.size<8&&this.loadQueue.length){
@@ -367,7 +374,7 @@ export class CityView {
     const sets:[Tile['plants'],Tile['plants'],Tile['plants']]=[[],[],[]]
     // Full crowns now follow the viewer even in long-lived tiles.
     // Cap the High circle independently of the terrain detail radius.
-    const radius=Math.min(108,LODS[this.quality].high)
+    const radius=Math.min(108,this.lod().high)
     let h=2166136261
     for(let i=0;i<tile.plants.length;i++){
       const item=tile.plants[i]
@@ -386,9 +393,10 @@ export class CityView {
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
     return {groups,sig}
   }
-  process(timeBudget=2.7){
+  process(timeBudget=this.mobile?1.4:2.7){
     const start=performance.now()
     const previous=this.changed
+    this.busy=false
     for(let i=0;i<this.renderQueue.length;){
       const {key,level}=this.renderQueue[i]
       const tile=this.loaded.get(key)||this.active.get(key)?.tile
@@ -416,8 +424,11 @@ export class CityView {
       if(performance.now()-start>timeBudget)break
     }
     if(this.changed!==previous){
+      this.busy=true
       this.horizon.flush(this.mobile)
       this.budget.peak=Math.max(this.budget.peak,performance.now()-start)
+    }else if((!this.mobile||this.stepCount%3===0)&&performance.now()-start<timeBudget){
+      if(this.horizon.pump(Math.max(.5,timeBudget-(performance.now()-start)),this.mobile?1:2))this.busy=true
     }
     this.ensureZoo()
   }
@@ -447,13 +458,13 @@ export class CityView {
     }
     if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
   }
-  update(camera:T.Camera,forward:T.Vector3,ctx:Frame){
+  update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false){
     const p=camera.position
     if(this.force||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
-      this.select(p.x,p.z,forward.x,forward.z)
+      this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:(this.mobile?2:5))
       this.force=false
     }
-    this.process()
+    if(!skipProcess)this.process()
     this.flora.update(ctx)
     this.bridges.update(ctx)
     this.crossings.update(p)

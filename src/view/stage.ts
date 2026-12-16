@@ -142,7 +142,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Ruby tail / brake-light pool ~16 m behind tram centre
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
   }
-  let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false
+  let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
   let tick=0,lastMirror=false,titleTime=0,time=0
   let ctx:SceneFrame
   const cadence=createCadence()
@@ -151,7 +151,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const detail=settings.quality
     const px=innerWidth*innerHeight
     const coarse=pointer.matches
-    city.setMobile(coarse&&detail===0)
+    city.setMobile(coarse&&detail<=1)
     adaptive=canSharpen(settings,coarse,devicePixelRatio,px)
     cadence.reset()
     const ceiling=[1.17e6,2.1e6,4.4e6][detail]
@@ -161,15 +161,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     display.setSize(innerWidth,innerHeight,false)
     optics.resize()
     display.shadowMap.enabled=settings.shadows
-    const shadowRes=detail===0?1024:2048
+    const shadowRes=detail===0||(coarse&&detail===1)?1024:2048
     if(sky.sun.shadow.mapSize.x!==shadowRes){
       sky.sun.shadow.mapSize.set(shadowRes,shadowRes)
       sky.sun.shadow.map?.dispose()
       sky.sun.shadow.map=null
     }
     life.detail=city.quality=detail
-    life.life.setShadows(detail>0)
-    fleet.carriages.setShadows(detail>0)
+    const actorShadows=detail>0&&!(coarse&&detail===1)
+    life.life.setShadows(actorShadows)
+    fleet.carriages.setShadows(actorShadows)
     city.force=true
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
@@ -217,6 +218,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lens.free=null
     lens.reset()
     fleet.setRoute(game.key,game.number,game.stock)
+    if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock,3)
     lastMirror=false
     await warm(gameMode==='menu')
     frame(0,{})
@@ -265,6 +267,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     display.info.reset()
     const menu=game.mode==='menu'
     const step=game.paused?0:dt
+    let heavyAdvance=false
     if(menu){
       if(!settings.reduced){
         titleTime=mod(titleTime+step,84)
@@ -274,7 +277,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }else{
       if(!game.paused&&!lens.free){
         if(game.train instanceof Cab)game.train.adhesion=railAdhesion(settings.season,settings.weather)
+        const tAdv=performance.now()
         game.advance(dt,inputs)
+        heavyAdvance=performance.now()-tAdv>2.5
       }
       if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number||fleet.player.stock!==game.stock)fleet.setRoute(game.key,game.number,game.stock)
     }
@@ -292,10 +297,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const p=camera.position
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
     const mirror=settings.reflections&&wet
-    city.update(camera,forward,ctx)
+    city.update(camera,forward,ctx,heavyAdvance)
+    const tileBuilt=city.busy
     details.update(ctx)
     track.update(camera,ctx)
-    fleet.update(game,ctx,camera,true,forward,settings.quality,mirror)
+    fleet.update(game,ctx,camera,true,forward,settings.quality,mirror,heavyAdvance||tileBuilt)
     life.update(game,ctx,camera,forward)
     signals.update(ctx,camera.position,game,life.roadUsers)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
@@ -322,8 +328,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     rainlight.update(ctx,settings.quality,settings.reflections)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
-    const mirrorStride=mirrorMoved?(settings.quality===2?3:settings.quality===1?4:5):14
-    const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||tick%mirrorStride===0)
+    const coarse=pointer.matches
+    const mirrorStride=mirrorMoved?(coarse?(settings.quality===2?4:6):(settings.quality===2?3:settings.quality===1?4:5)):(coarse?16:14)
+    const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
     sky.reflect(camera,mirror,drawMirror,mirrorHide)
     if(drawMirror){
       lastMirrorPos.copy(p)
@@ -336,10 +343,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const shadowStatic=settings.shadows&&game.paused&&lastShadowPaused&&lastShadowChanged===city.changed&&
       lastShadowPos.distanceToSquared(sky.sun.position)<1e-4&&
       lastShadowTarget.distanceToSquared(sky.sun.target.position)<1e-4
-    // Pace shadow-map redraws during smooth motion (30 Hz High, 20 Hz Light) and
-    // slower when stationary; always redraw immediately on scene/tile changes or cuts.
-    const shadowStride=shadowSamePos?4:(settings.quality===0?3:2)
-    const shadowSkip=shadowStatic||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
+    // Pace shadow-map redraws during smooth motion and never stack a shadow
+    // redraw onto a heavy traffic-tick or tile-build frame.
+    const shadowStride=shadowSamePos?(coarse?5:4):(coarse?(settings.quality===0?4:3):(settings.quality===0?3:2))
+    const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
+    const shadowSkip=shadowStatic||shadowDefer||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
       lastShadowPos.distanceToSquared(sky.sun.position)<25&&tick%shadowStride!==0)
     display.shadowMap.autoUpdate=!shadowSkip
     if(!shadowSkip){
@@ -347,7 +355,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastShadowTarget.copy(sky.sun.target.position)
       lastShadowChanged=city.changed
       lastShadowPaused=game.paused
-    }
+      shadowSkipped=0
+    }else shadowSkipped++
     tramLamps.length=0
     const beam=Math.max(ctx.night,ctx.weather==='rain'?.55:0)
     if(beam>.04&&settings.quality>=1){
@@ -363,7 +372,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
-    optics.render(ctx,settings.optics===false?0:settings.quality)
+    optics.render(ctx,settings.optics===false||(coarse&&settings.quality<2)?0:settings.quality)
     tick++
     if(!menu&&!lens.bird){
       let close=null,distance=1e3
