@@ -3,7 +3,8 @@ type Point=Pick<Anchor,'x'|'y'|'z'>
 export type Speaker=Point & {role:string;visible:boolean}
 type SurfaceGround=Pick<Ground,'surface'>
 interface Scene {
-  code:string;along:number;from:number;to:number;spacing:number;season?:string
+  code:string;along:number;from:number;to:number;spacing:number
+  season?:string;seasons?:readonly string[];weather?:readonly string[]
   cast:readonly (readonly [role:string,inset:number,turn:number])[]
 }
 type Site=Omit<Scene,'cast'> & {cast:Anchor[];watching?:boolean;show?:(near:boolean,key:string,hour:number)=>boolean|undefined}
@@ -18,6 +19,7 @@ import {procession} from './etela.js'
 import {kamppiActor,kamppiVisit,visitChoice,simonkatu} from './kamppi.js'
 import {street,onStage,isStreetRole} from './street.js'
 import {neighbourhood} from './neighbourhood.js'
+import {seasonalProps,seasonalStreet} from './seasons.js'
 import {winterLights} from './winter.js'
 import {createSetPieces} from './setpieces.js'
 import {Group} from 'three'
@@ -31,6 +33,7 @@ import {figures,type Anchor} from './figures.js'
 const scenes:readonly Scene[]=[
   simonkatu,
   ...street,
+  ...seasonalStreet,
   ...northern,
   ...southern,
   {code:'H0342',along:21,from:8,to:20,spacing:.89,
@@ -137,6 +140,8 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs
       if(!near)continue
       if(!site.show&&(ctx.hour<site.from||ctx.hour>=site.to))continue
       if(site.season&&site.season!==ctx.season)continue
+      if(site.seasons&&!site.seasons.includes(ctx.season))continue
+      if(site.weather&&(!ctx.weather||!site.weather.includes(ctx.weather)))continue
       const time=moment||site.show?clock:ctx.time
       for(const anchor of site.cast){
         const actor=moment!==undefined?kamppiActor(anchor,moment,time):
@@ -144,7 +149,7 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs
         if(!actor)continue
         const hidden=overlaps(actor,game?.walker??ctx.walker,site.show?1.03:clearance(actor.role,true))||
           ctx.people?.some(p=>overlaps(actor,p,site.show?.88:clearance(actor.role,false)))
-        if(actor.i===0&&Object.hasOwn(neighbourhood,actor.role)){
+        if(actor.i===0&&(Object.hasOwn(neighbourhood,actor.role)||Object.hasOwn(seasonalProps,actor.role))){
           const d=(actor.x-eye.x)**2+(actor.y+1.5-eye.y)**2+(actor.z-eye.z)**2
           if(d<nearest){nearest=d;speaker={...actor,visible:!hidden}}
         }
