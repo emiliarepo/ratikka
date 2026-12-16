@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.12.3',
+    date:'2026-12-16',
+    notes:[
+      'Upgraded off-route and distant city visuals across all ~1,800+ off-route tiles: added kerb gutter AO and sidewalk lip highlights on off-route streets, exposed natural Helsinki granite on steep paving and turf cliffs, blended coastal grass smoothly into shoreline granite, added autumn tinting and patina to distant horizon terrain, and added roof-cornice shadow, street-level plinth grounding and sky-tinted roof sheen to distant skyline buildings.',
+      'Added compiler autofixes and automated QA checks for bridge material/shader parity, zebra kerb-twist prevention, bridge abutment shoreline notches, isolated 1-texel kerb/cycle specks, street-prop cliff/water grounding, speech lockfile integrity, and a 6-case all-tier/all-weather WebGL 2 shader and performance gate.'
+    ]
+  },
+  {
     version:'1.12.2',
     date:'2026-12-16',
     notes:[
