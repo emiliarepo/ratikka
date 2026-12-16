@@ -133,3 +133,16 @@ test('fallback zebra stripes stay on carriageway surfaces and never twist over k
     assert.ok(maxY - minY < 0.141, `zebra quad twisted vertically by ${(maxY - minY).toFixed(3)} m`)
   }
 })
+
+test('off-route terrain and distant skyline shaders retain kerb AO, cliff rock, shoreline, and cornice polish', () => {
+  const terrainSrc = src('view/terrain.ts')
+  assert.match(terrainSrc, /coarseAO\s*=\s*edgeBlend/, 'off-route streets should apply coarse kerb AO')
+  assert.match(terrainSrc, /coarseBevel\s*=\s*1\.\+edgeBlend/, 'off-route sidewalks should apply coarse kerb bevel')
+  assert.match(terrainSrc, /id==10\.\|\|id==19\.\|\|id==23\./, 'steep off-route paving/walk cliffs should expose granite')
+  assert.match(terrainSrc, /#ifndef RC_EDGES[\s\S]*swatch\(4\.\)/, 'off-route shorelines should blend turf toward coastal granite')
+  assert.match(terrainSrc, /farFragment[\s\S]*autumn/, 'distant horizon terrain should tint vegetation in autumn')
+
+  const distantSrc = src('view/distant.ts')
+  assert.match(distantSrc, /float\s+cornice\s*=/, 'distant skyline walls should include roof-cornice AO')
+  assert.match(distantSrc, /float\s+plinth\s*=/, 'distant skyline walls should include ground-level plinth grounding')
+})

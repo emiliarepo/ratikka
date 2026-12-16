@@ -136,6 +136,36 @@ def heal_orphan_specks(ground):
     return out
 
 
+_GROUNDED_PROPS = frozenset({'light', 'bin', 'seat', 'rack', 'parked_car', 'bollard'})
+
+
+def sanitize_props(props_by_tile, height_fn, *, min_y=0.35, max_slope=0.45):
+    """Drop street props on water or steep cliffs and re-snap y to final terrain."""
+    removed = 0
+    for key, items in props_by_tile.items():
+        kept = []
+        for item in items:
+            kind = item[0]
+            if kind not in _GROUNDED_PROPS:
+                kept.append(item)
+                continue
+            x, z = float(item[1]), float(item[3])
+            y = float(height_fn(x, z))
+            if y < min_y:
+                removed += 1
+                continue
+            dx = float(height_fn(x + 1.0, z)) - float(height_fn(x - 1.0, z))
+            dz = float(height_fn(x, z + 1.0)) - float(height_fn(x, z - 1.0))
+            if (dx * dx + dz * dz) ** 0.5 * 0.5 > max_slope:
+                removed += 1
+                continue
+            updated = list(item)
+            updated[2] = round(y, 2)
+            kept.append(updated)
+        props_by_tile[key] = kept
+    return removed
+
+
 class Space:
     def __init__(self,city):
         self.city = city
@@ -427,6 +457,7 @@ class Space:
                     self.props[tile_key(px, pz)].append(['parked_car', round(px, 2), round(float(py), 2),
                                                          round(pz, 2), round(cyaw, 3), 1.0, cid])
                     self.city.counts['parked_car'] += 1
+        self.city.counts['sanitized_props'] += sanitize_props(self.props, self.city.land.at)
 
     def traffic(self):
         """Keep sufficiently long, obstacle-free sections for local movement."""
