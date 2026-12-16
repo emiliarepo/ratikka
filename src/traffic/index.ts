@@ -464,7 +464,7 @@ interface Request {
 }
 
 function reserve(a:Request,d:number,blocker:Actor|Tram,reason:Constraint,pairExit?:Actor){
-  if(a.actor.kind==='cycle'&&!pairExit)a.independentLimit=Math.min(a.independentLimit,d)
+  if(reason!=='exit')a.independentLimit=Math.min(a.independentLimit,d)
   if(d>a.limit)return
   if(a.actor.kind==='cycle')a.pairExit=pairExit
   a.limit=d
@@ -955,6 +955,42 @@ function approachStop(a:Request,approaches:Map<Actor,Request>){
   }
 }
 
+// Break wait-for cycles (pure `'exit'` or mixed `'body'/'capacity' + 'exit'`)
+// by releasing the highest-priority cycle member held solely by a courtesy
+// `'exit'` reservation that has a physically, rail-, and capacity-clear path
+// past its own crossing exit. `grantMove()` still enforces mutual exclusion.
+function breakExitCycles(requests:Request[],approaches:Map<Actor,Request>){
+  const rank=new Map<Request,number>()
+  for(let i=0;i<requests.length;i++)rank.set(requests[i],i)
+  const state=new Map<Request,number>() // 1 = visiting, 2 = done
+  for(const start of requests){
+    if(state.get(start)===2)continue
+    const chain:Request[]=[]
+    let cur:Request|undefined=start
+    while(cur&&cur.limit<=2&&cur.blocker&&'id' in cur.blocker){
+      const st=state.get(cur)
+      if(st===2)break
+      if(st===1){
+        const cycle=chain.slice(chain.indexOf(cur))
+        let winner:Request|undefined
+        for(const r of cycle){
+          if(r.reason==='exit'&&r.independentLimit>Math.max(2,r.exit)&&(!winner||rank.get(r)!<rank.get(winner)!))winner=r
+        }
+        if(winner){
+          winner.limit=winner.independentLimit
+          winner.reason=undefined
+          winner.blocker=undefined
+        }
+        break
+      }
+      state.set(cur,1)
+      chain.push(cur)
+      cur=approaches.get(cur.blocker)
+    }
+    for(const r of chain)state.set(r,2)
+  }
+}
+
 function arbitrate(requests:Request[],work:Work){
   const approaches=new Map(requests.map(a=>[a.actor,a]))
   for(const a of requests)approachStop(a,approaches)
@@ -998,6 +1034,7 @@ function arbitrate(requests:Request[],work:Work){
   }
   requests.sort(movementOrder)
   admit(requests,approaches)
+  breakExitCycles(requests,approaches)
   const grants=new Map<Actor,Request>()
   // A grant can block a driver several places ahead in its own queue.
   // Visit each dependency first, starting with the highest priority
