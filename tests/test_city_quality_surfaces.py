@@ -167,3 +167,17 @@ def test_building_findings_exempts_podium_supported_upper_section():
     found = building_findings(tile)
     assert [r['id'] for r in found] == ['floater']
     assert found[0]['reasons'] == ['floating']
+
+
+def test_heal_slivers_two_pass_clears_stepped_curb_seam():
+    from compiler.layout import CURB, GROUND, PAVE
+    from compiler.space import heal_slivers
+
+    g = np.full((8, 8), PAVE, dtype=np.uint8)
+    g[:, 4] = CURB
+    # 2-texel stepped seam along curb/pave boundary (same pattern as tile 5_-18)
+    g[3, 3] = GROUND
+    g[4, 3] = GROUND
+    g[4, 2] = GROUND
+    healed = heal_slivers(g)
+    assert int((healed[1:-1, 1:-1] == GROUND).sum()) == 0
