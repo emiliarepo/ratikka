@@ -93,7 +93,7 @@ export class Avatar {
   sample(p:Walker&Position,dt:number){
     const dx=p.x-this.x,dz=p.z-this.z
     const distance=Math.hypot(dx,dz)
-    if(this.subject!==p||!(dt>=0&&dt<=.4)||distance>5*dt+.01){
+    if(this.subject!==p||!(dt>=0&&dt<=.4)||distance>Math.max(8,runSpeed*1.6)*dt+.01){
       this.subject=p
       this.yaw=-p.bearing
       this.phase=this.effort=this.run=0
@@ -101,11 +101,11 @@ export class Avatar {
       const speed=distance/dt
       const run=Math.min(1,Math.max(0,(speed-walkSpeed)/(runSpeed-walkSpeed)))
       this.phase+=distance*(4.48-1.82*run)
-      this.effort+=(Math.min(1,speed/1.35)-this.effort)*-Math.expm1(-17*dt)
-      this.run+=(run-this.run)*-Math.expm1(-14*dt)
+      this.effort+=(Math.min(1,speed/1.45)-this.effort)*-Math.expm1(-14*dt)
+      this.run+=(run-this.run)*-Math.expm1(-12*dt)
       if(speed>.025){
         const delta=Math.atan2(-dx,-dz)-this.yaw
-        this.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*-Math.expm1(-16*dt)
+        this.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*-Math.expm1(-12*dt)
       }
     }
     this.x=p.x

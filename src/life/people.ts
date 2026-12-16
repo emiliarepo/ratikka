@@ -143,7 +143,7 @@ export function pedestrians(part:Part) {
     const bias=a%2?1:-1
     const sway=Math.sin(time*(1.14+.09*(a%6))+phase), swing=Math.sin(gait)*stride
     const rest=!cycling&&!sitting&&!walking
-    const shift=rest?bias*(.022+.006*sway):.012*stride*Math.cos(gait)
+    const shift=rest?bias*(.022+.006*sway):.017*stride*Math.cos(gait)
     // Keep both ankles within reach when one shoe is on the lower tread.
     const shoeTarget=(side:number)=>{
       const lift=stride*Math.max(0,-side*Math.cos(gait))
@@ -152,11 +152,12 @@ export function pedestrians(part:Part) {
       return {y,z,reach:y+Math.sqrt(.88**2-z*z)}
     }
     const feet=footing?[shoeTarget(-1),shoeTarget(1)]:null
+    const bounce=.013*stride*(1+.75*run)*Math.cos(2*gait)
     const hipY=cycling?.959:sitting?.45/h+.108:
-      Math.min(.961-.061*swing*swing,feet?Math.min(feet[0].reach,feet[1].reach):1)
+      Math.min(.961-.052*swing*swing+bounce,feet?Math.min(feet[0].reach,feet[1].reach):1)
     const hipZ=cycling?.17:0
     const pelvis=transform(base,shift,hipY,hipZ)
-    const torso=transform(pelvis,0,0,0,cycling?-.42:sitting?-.13:-.04-.04*stride-.12*run+.017*sway,.105*swing+(rest?.11*bias:0),.014*sway-shift,width,1,1)
+    const torso=transform(pelvis,0,0,0,cycling?-.42:sitting?-.13:-.04-.045*stride-.15*run+.017*sway,.135*swing+(rest?.11*bias:0),.014*sway-shift*1.2,width,1,1)
     const texting=!dress&&!grip&&!walking&&!cycling&&b%3===1
     const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+phase))
     const head=transform(torso,0,.522,-.036,cycling?.32:texting?-.39:.054*Math.cos(time+phase),
@@ -207,14 +208,14 @@ export function pedestrians(part:Part) {
       if(bare) shorts(leg,jeans)
       thigh(leg,bare?complexion:jeans,0,0,0,0,0,0,bare?.77:1,1,bare?.81:1)
       shin(leg,bare?complexion:jeans,0,-.44,0,-2*bend,0,0,bare?.74:1,1,bare?.76:1)
-      const boot=transform(base,footX,footY,footZ,-.21*lift,-s*(rest?.14+.064*Number(s===bias):.086))
+      const boot=transform(base,footX,footY,footZ,-.24*lift+.1*step*stride,-s*(rest?.14+.064*Number(s===bias):.086))
       if(full)suits?.foot(boot,full.trim)
       else {shoe(boot,b%3?ink:0xf7f0e2);sole(boot)}
       const check=texting&&s===1
       const folded=rest&&!texting&&s===bias&&b%4<2
       const hold=s===rail?grip:0
-      const relaxed=cycling?.36:check?.3:sitting?.37:folded?-.24:-.16+(.38+.22*run)*step+.048*sway+.058*s*bias
-      const bendArm=cycling?1.69:check?1.82+.07*sway:sitting?.87:folded?.94+.054*sway:.27+.13*stride+.65*run+.045*sway+.056*s*bias
+      const relaxed=cycling?.36:check?.3:sitting?.37:folded?-.24:-.14+(.44+.28*run)*step+.048*sway+.058*s*bias
+      const bendArm=cycling?1.69:check?1.82+.07*sway:sitting?.87:folded?.94+.054*sway:.27+.15*stride+.72*run+.14*stride*Math.max(0,step)+.045*sway+.056*s*bias
       // Reach the grab pole with the existing shoulder, elbow and hand.
       // Anchor a planted arm in body space so the hand stays put during sway.
       const target=hold?reach(h):null
