@@ -311,6 +311,11 @@ const fragment=`
   albedo*=1.-rain*.18;
   // Saturated shoreline band and a narrow, wet granite edge.
   float wet=1.-smoothstep(.21,.89,worldPos.y);
+  #ifndef RC_EDGES
+    if(vegetation&&wet>.01){
+      albedo=mix(albedo,swatch(4.)*(.82+.24*patina),wet*.72);
+    }
+  #endif
   albedo*=1.-wet*.44;
   if(rcHigh){
     bool slabM=id==6.||id==10.||id==12.||id==16.||id==19.;

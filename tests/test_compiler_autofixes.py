@@ -6,7 +6,7 @@ import numpy as np
 
 from compiler.geo import T
 from compiler.layout import CURB, CYCLE, GRASS, PAVE, ROAD
-from compiler.space import heal_orphan_specks, heal_slivers
+from compiler.space import heal_orphan_specks, heal_slivers, sanitize_props
 from qa.surface_sanity import orphan_speck_findings
 
 
@@ -47,3 +47,26 @@ def test_orphan_speck_findings_detects_isolated_curb_on_packed_tile() -> None:
     found = orphan_speck_findings(tile)
     assert len(found) == 1
     assert found[0]['material'] == CURB
+
+
+def test_sanitize_props_drops_water_and_steep_cliff_and_resnaps_y() -> None:
+    def height_fn(x: float, z: float) -> float:
+        if x < 10:
+            return 0.1  # water
+        if x >= 50:
+            return 2.0 + (x - 50) * 0.9  # 0.9 slope cliff
+        return 3.45  # flat dry ground
+
+    props = {
+        (0, 0): [
+            ['light', 5.0, 2.0, 10.0, 0.0, 1.0, 'wet-light'],
+            ['seat', 60.0, 11.0, 10.0, 0.0, 1.0, 'cliff-seat'],
+            ['bin', 25.0, 9.99, 10.0, 0.0, 1.0, 'floating-bin'],
+            ['zebra', 5.0, 0.1, 10.0, 0.0, 4.0, 'keep-zebra'],
+        ]
+    }
+    removed = sanitize_props(props, height_fn)
+    assert removed == 2
+    ids = [p[6] for p in props[(0, 0)]]
+    assert ids == ['floating-bin', 'keep-zebra']
+    assert props[(0, 0)][0][2] == 3.45

@@ -130,8 +130,16 @@ def reconcile(land,deck):
     flat=np.column_stack((xx.ravel(),zz.ravel()))
     p=projected(axis,flat)
     apron=np.minimum(p,1-p)*ll
-    dry=~land.water[flat[:,1]-Z0,flat[:,0]-X0]
-    use=(apron < min(8,ll*.4))&dry
+    gz=flat[:,1]-Z0
+    gx=flat[:,0]-X0
+    dry=~land.water[gz,gx]
+    # Close 1-2 m shoreline water notches immediately outside dry bridge abutments
+    # without filling the navigable channel under the span.
+    h_w,w_w=land.water.shape
+    near_dry=(~land.water[np.clip(gz-1,0,h_w-1),gx]|~land.water[np.clip(gz+1,0,h_w-1),gx]|
+              ~land.water[gz,np.clip(gx-1,0,w_w-1)]|~land.water[gz,np.clip(gx+1,0,w_w-1)])
+    bank=dry|((apron<2.5)&near_dry)
+    use=(apron < min(8,ll*.4))&bank
     arr=flat[use]
     if not len(arr):
         return
