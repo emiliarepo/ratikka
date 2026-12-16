@@ -15,6 +15,7 @@ import {Score,type ScoreSettings} from './audio/score.js'
 import {Cab,DOOR_DOCKING_METRES} from './core/drive.js'
 import {finite,record} from './core/rc.js'
 import type {Inspector} from './ui/inspect.js'
+import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
 import type {MetroClient} from './metro/client.js'
 import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 
@@ -72,7 +73,7 @@ export class Player{
   hud:HUD
   title:Title
   pages:Pages
-  saved:SessionSave|null
+  saved:SessionSave|MetroSave|null
   loading:boolean
   hidden:boolean
   playing:boolean
@@ -127,7 +128,7 @@ export class Player{
     document.addEventListener('keydown',unlock,true)
     document.addEventListener('click',unlock,true)
     const previous=getItem('session')
-    this.saved=isSessionSave(previous,stage.routes)?previous:null
+    this.saved=isSessionSave(previous,stage.routes)?previous:(stage.metro&&isMetroSaveLike(previous)?previous:null)
     this.loading=false
     this.hidden=false
     this.playing=false
@@ -203,7 +204,11 @@ export class Player{
       else if(this.game.mode==='menu'&&!document.hidden)stage.sound.menu()?.catch(()=>{})
     })
   }
-  describe(save:SessionSave){
+  describe(save:SessionSave|MetroSave){
+    const label=({drive:'Driving',ride:'On board',walk:'On foot'})[save.mode]
+    if('kind' in save){
+      return [label,'Metro · '+save.stationName,clock(save.time)].join(' · ')
+    }
     const r=this.stage.routes[save.key]
     const point=save.point
     let at=r.stops[0],distance=Infinity
@@ -211,12 +216,18 @@ export class Player{
       const d=point?Math.hypot((s.x??NaN)-point.x,(s.z??NaN)-point.z):Math.abs(s.s-save.s)
       if(d<distance){at=s;distance=d}
     }
-    const label=({drive:'Driving',ride:'On board',walk:'On foot'})[save.mode]
     return [label,at.name,clock(save.time)].join(' · ')
   }
   save(){
-    if(this.metro||this.game.mode==='menu'||this.loading)return
-    this.saved=this.game.save()
+    if(this.loading)return
+    if(this.metro){
+      const snap=this.subway?.save()??null
+      if(!snap)return
+      this.saved=snap
+    }else{
+      if(this.game.mode==='menu')return
+      this.saved=this.game.save()
+    }
     if(!putItem('session',this.saved)&&!this.warned){
       this.warned=true
       tell('Storage unavailable. This session will stay in memory only.')
@@ -325,7 +336,7 @@ export class Player{
     hideMenu()
     this.hud.refresh()
     this.pages.hide()
-    const prev=this.saved
+    const prev=this.saved&&!('kind' in this.saved)?this.saved:null
     try{
       await nextPaint()
       await this.stage.prepare(options,n=>progress(.1+.78*n))
@@ -399,7 +410,14 @@ export class Player{
     if(a==='back')return this.back()
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
-    if(a==='continue'){if(this.saved)return this.start(this.saved);return}
+    if(a==='continue'){
+      const saved=this.saved
+      if(!saved)return
+      if('kind' in saved){
+        return this.connectMetro().then(()=>{if(!this.subway?.restore(saved))tell('Saved metro trip is no longer available.')})
+      }
+      return this.start(saved)
+    }
     if(a==='home')return this.start({mode:'menu'})
     if(a==='full'){
       const op=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
