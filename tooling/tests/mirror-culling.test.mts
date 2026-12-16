@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,PerspectiveCamera,Scene} from 'three'
 import {createSky,type SkyRenderer} from '../web/view/weather.js'
-import {smooth,composite} from '../web/optics/shaders.js'
+import {field,smooth,extract,composite} from '../web/optics/shaders.js'
 
 test('sky.reflect hides excluded layers during mirror render and restores visibility',()=>{
   const scene=new Scene()
@@ -57,6 +57,9 @@ test('optics smooth and composite skip distant/sky 3x3 taps when shafts are inac
   assert.match(smooth,/center\.z>106\.\s*&&\s*center\.y<\.0005/)
   assert.match(composite,/z<=112\.\s*\|\|\s*scattering>\.001/)
   assert.match(composite,/aerial/)
+  assert.match(field,/vec3 q=p\+sunEye\*d/)
+  assert.match(extract,/hasSpill>\.5/)
+  assert.match(composite,/hasSpill>\.5/)
 })
 
 test('buildings glazing shader applies screen-space specular anti-aliasing',async()=>{
@@ -64,4 +67,6 @@ test('buildings glazing shader applies screen-space specular anti-aliasing',asyn
   const src=readFileSync(new URL('../src/view/buildings.ts',import.meta.url),'utf8')
   assert.match(src,/float specAA=1\.-smoothstep/)
   assert.match(src,/float specExp=mix\(18\.,56\.,specAA\)/)
+  const terrain=readFileSync(new URL('../src/view/terrain.ts',import.meta.url),'utf8')
+  assert.match(terrain,/vec2 rcRipple\(vec2 p,float time\)/)
 })

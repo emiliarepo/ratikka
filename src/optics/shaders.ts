@@ -17,7 +17,7 @@ const common = viewDepth + `
 varying vec2 vUv;
 uniform sampler2D image, spill;
 uniform vec2 pixel;
-uniform float night, exposure;
+uniform float night, exposure, hasSpill;
 `
 
 export const field = common + `
@@ -62,6 +62,25 @@ vec2 contact(vec2 uv, vec3 p, float seed) {
   }
   float occlusion = min(.46,sum*(2.55/float(TAPS)));
   #ifdef WINDOW_LIGHT
+    // Short-range screen-space contact shadows toward the sun ground tram
+    // bogies, tires, kerbs, bollards and pedestrians where the 152 m shadow
+    // map texels are too coarse.
+    if(high>.0&&night<.85&&-p.z<52.&&dot(n,sunEye)>.05){
+      float cs=0.;
+      for(int i=0;i<5;i++){
+        float d=.10+(float(i)+seed)*.21;
+        vec3 q=p+sunEye*d;
+        if(q.z>-.1)break;
+        vec2 quv=(q.xy/(-q.z*frustum.xy)-frustum.zw)*.5+.5;
+        vec2 edge=min(quv,1.-quv);
+        if(min(edge.x,edge.y)<.005)break;
+        float dz=(-q.z)-distanceAt(quv);
+        if(dz>.022&&dz<.48){
+          cs=max(cs,(1.-smoothstep(.24,.48,dz))*(1.-float(i)*.14));
+        }
+      }
+      occlusion=min(.64,occlusion+cs*.34*(1.-night)*(1.-smoothstep(34.,52.,-p.z)));
+    }
     // On upward-facing surfaces, look just above the receiver for visible
     // shopfronts. Use depth to bound the light to the first few metres of
     // pavement. A distant window above a roof cannot light the parapet.
@@ -154,7 +173,7 @@ void main(){
 
 export const extract = common + `
 vec3 high(vec2 uv){
-  vec3 c = min(texture2D(image,uv).rgb+texture2D(spill,uv).rgb,vec3(8.));
+  vec3 c = min(texture2D(image,uv).rgb+(hasSpill>.5?texture2D(spill,uv).rgb:vec3(0.)),vec3(8.));
   float l = dot(c,vec3(.2126,.7152,.0722))*exposure;
   float threshold = mix(1.05,.42,night);
   float knee = clamp(l-threshold+.22,0.,.44);
@@ -226,7 +245,7 @@ void main(){
     }
     fx = sum.xyz/max(sum.w,.09);
   }
-  vec3 c = texture2D(image,vUv).rgb+texture2D(spill,vUv).rgb;
+  vec3 c = texture2D(image,vUv).rgb+(hasSpill>.5?texture2D(spill,vUv).rgb:vec3(0.));
   c *= 1.-fx.x*(1.-.35*night)*vec3(1.,.96,.89);
   if(high>0.){
     vec3 albedo = min(vec3(1.),.37+12.*c);

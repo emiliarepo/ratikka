@@ -24,7 +24,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
   const u = {
     image: {value:hdr.texture}, depthMap: {value:hdr.depthTexture},
     raw: {value:raw.texture}, lighting: {value:lighting.texture}, bloom: {value:glow.texture},
-    source, spill, stride: {value:1},
+    source, spill, hasSpill: {value:0}, stride: {value:1},
     pixel: {value:new T.Vector2()}, clipRange: {value:new T.Vector2()},
     frustum: {value:new T.Vector4()}, sunEye: {value:new T.Vector3()},
     sunClip: {value:new T.Matrix4()}, visibility,
