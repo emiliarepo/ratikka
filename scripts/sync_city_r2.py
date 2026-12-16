@@ -102,7 +102,7 @@ def main() -> None:
     try:
         print("1/3 Packaging compacted city bundle locally...", flush=True)
         subprocess.run(
-            [sys.executable, str(ROOT / "scripts/package_site.py"), "--target", "cloudflare", "--out", str(stage)],
+            [sys.executable, str(ROOT / "scripts/package_site.py"), "--out", str(stage)],
             cwd=ROOT,
             check=True,
         )
