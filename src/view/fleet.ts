@@ -180,7 +180,23 @@ export class Fleet{
     }
   }
 
-  update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false){
+  warm(route:Route,stock:Stock='x54',count=2){
+    if(stock==='valmet'||stock==='sparakoff')return
+    const stocks:Stock[]=fleetFor(route.line)==='city'?['x54','x34']:[stock]
+    for(const s of stocks){
+      const key='low/'+s+'/'+fleetFor(route.line)
+      let cars=this.pool.get(key)
+      if(!cars){cars=[];this.pool.set(key,cars)}
+      while(cars.length<count){
+        const num=s==='x34'?403+cars.length:638+cars.length
+        const car=Object.assign(makeCar(route,'low',num,s),{usedAt:0,posed:false})
+        car.group.visible=false
+        cars.push(car)
+        this.group.add(car.group)
+      }
+    }
+  }
+  update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false,deferSpawn=false){
     const inCar=game.mode==='drive'||game.mode==='ride'||game.mode==='menu'
     this.player.group.visible=inCar
     this.passengers.length=0
@@ -196,6 +212,7 @@ export class Fleet{
     const maxDist2=maxDist*maxDist
     const farPose2=quality===0?110*110:190*190
     const phase=this.tick++
+    let spawned=0
     // Traffic owns physical separation. Comparing the centres in a straight
     // tangent frame loses an entire adjacent tram around tight bends.
     for(let ti=0;ti<game.traffic.length;ti++){
@@ -220,16 +237,18 @@ export class Fleet{
       }
       const detail=dist<100*100&&game.mode==='walk'?'high':'low'
       const stock=entry.stock??'x54'
-      const key=detail+'/'+stock+'/'+fleetFor(route.line)+'/'+numberFor(entry)
+      const key=detail==='high'?detail+'/'+stock+'/'+fleetFor(route.line)+'/'+numberFor(entry):detail+'/'+stock+'/'+fleetFor(route.line)
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
       let train=cars.find(c=>c.uid===entry.uid&&!using.has(c))||cars.find(c=>!using.has(c))
       let fresh=false
       if(!train){
+        if((deferSpawn||spawned>=1)&&dist>110*110)continue
         train=Object.assign(makeCar(route,detail,numberFor(entry),stock),{usedAt:ctx.time,posed:false})
         cars.push(train)
         this.group.add(train.group)
         fresh=true
+        spawned++
       }
       const reassigned=train.uid!==entry.uid||!train.group.visible
       train.setRoute(route)
@@ -265,7 +284,7 @@ export class Fleet{
         const car=cars[j]
         if(using.has(car))continue
         car.group.visible=false
-        if(Math.abs(ctx.time-car.usedAt)>36){car.dispose();cars.splice(j,1)}
+        if(car.usedAt>0&&Math.abs(ctx.time-car.usedAt)>90){car.dispose();cars.splice(j,1)}
       }
       if(!cars.length)this.pool.delete(key)
     }
