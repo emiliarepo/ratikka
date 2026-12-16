@@ -52,6 +52,11 @@ export class HUD{
         <div class="next-stop"><small id="stop-tag"></small><b id="stop-title" lang="fi"></b></div>
         <span id="cab-limit" aria-label="Speed limit in kilometres per hour"></span>
         <div id="to-next"><i id="stop-progress"></i></div></div></div>
+      <section id="scorecard" aria-label="Line end scorecard" hidden>
+        <div class="card-head"><b id="card-grade"></b><div><small>End of line</small><strong id="card-title"></strong></div></div>
+        <dl id="card-stats"></dl>
+        <button type="button" id="card-next" data-do="return"><span id="card-how"></span><b id="card-to"></b></button>
+      </section>
       <div id="context"><div id="tip"></div><nav id="hot" aria-label="Journey controls">${choices.map(control).join('')}</nav></div>
       </div>
       <div id="hud-tools"><time id="clock"></time>${button('camera','Change view (C)','lens')}${button('map','City map (M)','map')}${button('pause','Pause (Esc)','pause')}</div>
@@ -85,6 +90,23 @@ export class HUD{
     const p=(f:number)=>sorted[Math.floor((sorted.length-1)*f)].toFixed(1)
     const fps=Math.round(times.length*1000/times.reduce((t,v)=>t+v,0))
     write('performance',`${fps} fps · p95 ${p(.95)} · p99 ${p(.99)} ms · ${this.app.stage.display.info.render.calls} draws`)
+  }
+
+  private scorecard(j:ReturnType<typeof journey>){
+    const {card,onward:next}=j,node=get('scorecard')
+    present(node,!!card&&j.terminal)
+    if(!card||!j.terminal)return
+    node.dataset.grade=card.grade
+    write('card-grade',card.grade)
+    write('card-title',card.summaryLine)
+    get('card-stats').innerHTML=[['Stops',card.stopsServed+'/'+card.totalStops],['Hard brakes',String(card.hardBrakes)],
+      ['Overspeed',card.overspeedSeconds+' s'],['Wheel slip',card.slipSeconds+' s']].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')
+    const button=get('card-next',HTMLButtonElement)
+    button.hidden=!next
+    if(next){
+      write('card-how',next.how)
+      write('card-to',next.line+' · '+next.destination)
+    }
   }
 
   update(dt:number){
@@ -122,7 +144,7 @@ export class HUD{
       get('brake').style.transform='scaleX('+t.brake+')'
     }
     const show:Record<Choice,boolean>={
-      doors,transfer:action!==null,board:!!j.board,wait:walk&&!j.board&&j.nearby,rate:ride,return:terminal
+      doors,transfer:action!==null,board:!!j.board,wait:walk&&!j.board&&j.nearby,rate:ride,return:terminal&&!j.card
     }
     write('label-doors',j.closing?'Closing…':j.locking?'Locking…':t.open?'Close doors':'Open doors')
     write('label-transfer',j.transfer)
@@ -136,6 +158,7 @@ export class HUD{
     const aimed=typeof action==='number'||action==='take'
     present(get('aim'),g.standing)
     get('aim').classList.toggle('ready',aimed)
+    this.scorecard(j)
     let visible=false
     for(const [key,b] of this.buttons){
       present(b,show[key])

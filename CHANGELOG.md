@@ -1,5 +1,10 @@
 # RATIKKA changelog
 
+## 1.11.1 · 2026-12-16
+
+- The end-of-line scorecard now shows your grade, stops served, hard brakes, overspeed and wheel slip.
+- Its continue button names the next duty at the terminus: round the loop, a new line number, or a change of cab and direction.
+
 ## 1.11.0 · 2026-12-16
 
 - Drive mode now tracks your shift silently and shows a concise smoothness and stops-served summary when you reach the terminus.
