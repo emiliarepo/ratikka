@@ -107,11 +107,11 @@ export function createFlora() {
   const matrix=new Matrix4(),tint=new Color(),scale=new Vector3()
   // Samples are consumed in a fixed order so tint, size and season stay
   // reproducible at every level of detail.
-  function colour(plant:Plant,id:number,level:number,out:Color) {
-    const r=random(Math.imul(plant[5],2654435761))
+  function colour(seed:number,id:number,level:number,out:Color) {
+    const r=random(Math.imul(seed,2654435761))
     for(let i=0;i<3;i++) r()
     const light=.87+r()*.28
-    const [sr,sg,sb]=seasonal(id,season,plant[5])
+    const [sr,sg,sb]=seasonal(id,season,seed)
     // Red also carries the atlas cell at distance, so keep it below 2.
     const red=light*(.86+r()*.41)*sr
     out.setRGB(level?Math.min(1.97,red)+crown[id]*2:red,light*sg,light*(.92+r()*.33)*sb)
@@ -127,14 +127,21 @@ export function createFlora() {
       if(bucket) bucket.push([plant,id])
       else buckets.set(key,[[plant,id]])
     }
-    const meshes:[InstancedMesh,[Plant,number][]][]=[]
+    // Pack per-instance species IDs (1B) and seeds (4B) instead of retaining
+    // full JS Plant tuple arrays for hundreds of thousands of resident crowns.
+    const meshes:[InstancedMesh,Uint8Array,Int32Array][]=[]
     for(const [key,items] of buckets) {
-      const mesh=new InstancedMesh(shapes[key],materials[level],items.length)
+      const count=items.length
+      const mesh=new InstancedMesh(shapes[key],materials[level],count)
+      const ids=new Uint8Array(count),seeds=new Int32Array(count)
       mesh.castShadow=level===0 && (woody(key)||key===4)
       mesh.receiveShadow=level===0
       if(mesh.castShadow) mesh.customDepthMaterial=depth
-      items.forEach(([plant,id],i)=>{
+      for(let i=0;i<count;i++){
+        const [plant,id]=items[i]
         const [x,y,z,h,,seed]=plant
+        ids[i]=id
+        seeds[i]=seed
         const r=random(Math.imul(seed,2654435761))
         const g=growth(id,seed)
         const base=h*(.84+r()*.33)*(level?models[id].width:1)
@@ -144,15 +151,15 @@ export function createFlora() {
         const a=level?0:angle
         matrix.makeRotationY(a).scale(scale.set(w,h*g[1],level?w:d)).setPosition(x,y,z)
         mesh.setMatrixAt(i,matrix)
-      })
+      }
       mesh.computeBoundingSphere()
       if(mesh.boundingSphere)mesh.boundingSphere.radius+=2
       group.add(mesh)
-      meshes.push([mesh,items])
+      meshes.push([mesh,ids,seeds])
     }
     const recolour=()=>{
-      for(const [mesh,items] of meshes) {
-        items.forEach(([plant,id],i)=>{colour(plant,id,level,tint);mesh.setColorAt(i,tint)})
+      for(const [mesh,ids,seeds] of meshes) {
+        for(let i=0;i<ids.length;i++){colour(seeds[i],ids[i],level,tint);mesh.setColorAt(i,tint)}
         if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true
       }
     }

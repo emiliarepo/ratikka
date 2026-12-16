@@ -163,6 +163,7 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
   const root=new T.Group(),trees=new T.Group(),byKey=new Map<string,Cell>()
   const color=new T.Color()
   const proxies=new Set<{row:Cell,model:Proxy,mesh:Mesh}>()
+  let emptySkyline:T.MeshLambertMaterial|null=null
   function record(key:string):Cell{
     const existing=byKey.get(key)
     if(existing)return existing
@@ -247,8 +248,18 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
       g.computeVertexNormals();g.computeBoundingSphere()
       if(compact){packSurface(g);indexPacked(g)}
       const pixels=compact?palette(atlas):atlas
-      const map=openingMap(g,pixels),material=simplified(weather,map,pixels!==atlas)
-      g.addEventListener('dispose',()=>{map.dispose();material.dispose()})
+      let material:T.MeshLambertMaterial
+      if(pixels.length===4&&pixels[0]===0&&pixels[1]===0&&pixels[2]===0&&pixels[3]===0){
+        if(!emptySkyline){
+          const map=openingMap(g,pixels)
+          emptySkyline=simplified(weather,map,false)
+        }
+        material=emptySkyline
+      }else{
+        const map=openingMap(g,pixels)
+        material=simplified(weather,map,pixels!==atlas)
+        g.addEventListener('dispose',()=>{map.dispose();material.dispose()})
+      }
       const mesh=new T.Mesh(g,material)
       if(model)proxies.add({row,model,mesh})
       else row.building=mesh
