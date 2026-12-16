@@ -10,7 +10,7 @@ def check(client, url, touch, expected):
     page.set_default_timeout(45000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.add_init_script("""() => {
+    page.add_init_script("""(() => {
       const proto=CanvasRenderingContext2D.prototype, fill=proto.fill, image=proto.drawImage
       window.mapMasks=0; window.mapAtlasDraws=0
       proto.fill=function(...args){
@@ -21,7 +21,7 @@ def check(client, url, touch, expected):
         if(this.canvas.closest('#atlas'))window.mapAtlasDraws++
         return image.apply(this,args)
       }
-    }""")
+    })()""")
     try:
         page.goto(url+'/?qa', wait_until='domcontentloaded')
         page.wait_for_selector('#load', state='hidden')
