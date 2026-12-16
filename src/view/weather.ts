@@ -162,7 +162,7 @@ const skyFragment=declaration+`
       float erosion=.065*(noise(base*116.)-.5)+.034*(noise(base*284.)-.5);
       float cover=.565+.037*amber+erosion-.46*(cloud-.59)+.14*(noise(base*6.)-.5);
       vec3 light=vec3(sunDir.x,max(.23,sunDir.y),sunDir.z);
-      vec3 rim=sunlight*sunBright*(.075+.27*exp(-distSun*7.));
+      vec3 rim=sunlight*sunBright*(.09+.34*exp(-distSun*6.5));
       // Backlit banks scatter into the view, especially at their thin edges.
       vec3 scatter=vec3(.39,.135,.038)*amber*exp(-distSun*5.);
       vec3 bank=vec3(0.);
@@ -298,6 +298,13 @@ const seaFragment=declaration+seaProjection+`
     deep*=1.-.56*shade;
     deep*=.78+.38*gust+.31*swell.y;
     vec3 col=mix(deep*mix(1.-.33*cloud,.054,night),sky,fresnel);
+    // Translucent Baltic turquoise subsurface scatter through sunlit wave crests
+    // and subtle wind-driven whitecap flecks on choppy water.
+    float crest=max(0.,swell.y*.7+chop.y*.65);
+    float sss=pow(max(0.,dot(sunDir,-v)),3.)*.55+.25;
+    col+=vec3(.02,.19,.18)*sunBright*openSky*crest*sss*(1.-fresnel*.65)*(1.-night);
+    float foam=smoothstep(.42,.82,wind)*smoothstep(.34,.68,chop.y*1.2+gust*.55)*smoothstep(650.,40.,d);
+    col=mix(col,mix(skyMid,vec3(.92,.95,.97),.65)*(1.-.55*night),foam*.28);
     // A wide path of unresolved glints under the sun, crossed by crisp
     // individual facets. Foreshortening narrows the path toward the horizon.
     vec2 crossSun=ref.xz-sunDir.xz+vec2(-v.z,v.x)*(.097*swell.y+.064*chop.y);
