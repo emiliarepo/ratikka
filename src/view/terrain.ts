@@ -265,6 +265,7 @@ const fragment=`
         float grit=mix(.85+.36*g,1.,smoothstep(.015,.056,max(fwidth(p.x),fwidth(p.y))));
         float clumps=(.87+.28*speck)*(.9+.21*patina);
         a=(.85+.22*filling)*mix(1.,grit*clumps,nearBlend)*(1.-.17*stainline);
+        albedo*=vec3(1.03,1.01,.975);
       }
       albedo*=id==23.?vec3(1.09,1.05,1.):vec3(.99,1.,1.02);
       moisture=.67;
@@ -379,6 +380,17 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
         vec3 skyRefl=mix(skyMid,skyTop,clamp(viewDir.y*.5+.25,0.,1.));
         totalEmissiveRadiance+=sunlight*sunBright*litMask*spec*rcSpec*(.16+.34*fresnel);
         totalEmissiveRadiance+=skyRefl*fresnel*rcSpec*(1.-rcRough*.84)*(.18+.22*(1.-night));
+      }else if(moisture>.15||wet>.05){
+        vec3 viewDir=normalize(cameraPosition-worldPos);
+        float damp=max(rain*smoothstep(.28,.64,patina)*(1.-snow),wet*.75);
+        float sheen=mix(moisture*.32,.82,damp)*(1.-snow*.85)*(.35+.65*nearBlend);
+        float fresnel=.04+.96*pow(1.-max(viewDir.y,0.),4.);
+        vec3 halfV=normalize(viewDir+sunDir);
+        float spec=pow(max(halfV.y,0.),mix(18.,72.,damp));
+        float litMask=smoothstep(0.,.045,dot(reflectedLight.directDiffuse,vec3(.333)));
+        vec3 skyRefl=mix(skyMid,skyTop,clamp(viewDir.y*.5+.25,0.,1.));
+        totalEmissiveRadiance+=sunlight*sunBright*litMask*spec*sheen*(.14+.26*fresnel);
+        totalEmissiveRadiance+=skyRefl*fresnel*sheen*(.12+.16*(1.-night));
       }`)
     if(far)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       outgoingLight=mix(outgoingLight,horizon,smoothstep(0.,${fadeDistance}.,outside));

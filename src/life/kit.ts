@@ -8,6 +8,26 @@ const up = new V(0, 1, 0)
 const q = new THREE.Quaternion(), e = new THREE.Euler(), p = new V(), scale = new V()
 const tmp = new THREE.Matrix4()
 export function transform(parent:THREE.Matrix4|null, x=0,y=0,z=0, rx=0,ry=0,rz=0, sx=1,sy=1,sz=1, out=new THREE.Matrix4()) {
+  if(rx===0&&ry===0&&rz===0){
+    const te=out.elements
+    if(parent){
+      const pe=parent.elements
+      const p0=pe[0],p1=pe[1],p2=pe[2],p4=pe[4],p5=pe[5],p6=pe[6],p8=pe[8],p9=pe[9],p10=pe[10]
+      te[0]=p0*sx; te[1]=p1*sx; te[2]=p2*sx; te[3]=0
+      te[4]=p4*sy; te[5]=p5*sy; te[6]=p6*sy; te[7]=0
+      te[8]=p8*sz; te[9]=p9*sz; te[10]=p10*sz; te[11]=0
+      te[12]=p0*x+p4*y+p8*z+pe[12]
+      te[13]=p1*x+p5*y+p9*z+pe[13]
+      te[14]=p2*x+p6*y+p10*z+pe[14]
+      te[15]=1
+    }else{
+      te[0]=sx; te[1]=0; te[2]=0; te[3]=0
+      te[4]=0; te[5]=sy; te[6]=0; te[7]=0
+      te[8]=0; te[9]=0; te[10]=sz; te[11]=0
+      te[12]=x; te[13]=y; te[14]=z; te[15]=1
+    }
+    return out
+  }
   out.compose(p.set(x,y,z),q.setFromEuler(e.set(rx,ry,rz)),scale.set(sx,sy,sz))
   return parent ? out.premultiply(parent) : out
 }
@@ -82,7 +102,8 @@ export function shape(build:Builder) {
 export type Part=ReturnType<typeof batches>['part']
 export type Instance=ReturnType<Part>
 export function batches(group:THREE.Group) {
-  const all:{reset():void;flush():void;dispose():void}[]=[], color=new THREE.Color()
+  const all:{reset():void;flush():void;setShadows(on:boolean):void;dispose():void}[]=[], color=new THREE.Color()
+  let shadows=true
   const materials={
     cloth:new THREE.MeshLambertMaterial({vertexColors:true}),
     paint:new THREE.MeshPhongMaterial({vertexColors:true,shininess:40,specular:0x57595c}),
@@ -99,7 +120,8 @@ export function batches(group:THREE.Group) {
       next.setColorAt(0,color)
       next.instanceColor?.setUsage(THREE.DynamicDrawUsage)
       next.frustumCulled=false
-      next.castShadow=material==='cloth'||material==='paint'
+      next.matrixAutoUpdate=false
+      next.castShadow=shadows&&(material==='cloth'||material==='paint')
       next.receiveShadow=material!=='lamp'
       if(mesh) {
         next.instanceMatrix.array.set(mesh.instanceMatrix.array)
@@ -123,6 +145,7 @@ export function batches(group:THREE.Group) {
           a.needsUpdate=true
         }
       },
+      setShadows(on:boolean){mesh.castShadow=on&&(material==='cloth'||material==='paint')},
       dispose(){mesh.dispose();geo.dispose()}
     })
     return (base:THREE.Matrix4,tint:Color=white,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>{
@@ -132,6 +155,7 @@ export function batches(group:THREE.Group) {
     }
   }
   return {part,reset(){for(const b of all)b.reset()},flush(){for(const b of all)b.flush()},
+    setShadows(on:boolean){shadows=on;for(const b of all)b.setShadows(on)},
     dispose(){for(const b of all)b.dispose();for(const m of Object.values(materials))m.dispose();group.clear()}}
 }
 
