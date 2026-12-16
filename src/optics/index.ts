@@ -42,7 +42,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     vertexShader:`varying vec2 vUv;
     void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position,1.); }`
   })
-  const fields = [pass(field,{TAPS:6,STEPS:9}),pass(field,{TAPS:8,STEPS:12,WINDOW_LIGHT:1})]
+  const fields = [pass(field,{TAPS:5,STEPS:8}),pass(field,{TAPS:6,STEPS:9,WINDOW_LIGHT:1})]
   const denoise = pass(smooth), highlight = pass(extract), filter = pass(blur), finish = pass(composite)
   const triangle = new T.Mesh(geometry,finish)
   triangle.frustumCulled = false
@@ -53,7 +53,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     renderer.getDrawingBufferSize(size)
     const w = Math.max(1,size.x), h = Math.max(1,size.y)
     u.pixel.value.set(1/w,1/h)
-    const scale = tier === 1 ? 3 : 2
+    const scale = tier === 1 ? 3 : 2.5
     hdr.setSize(w,h)
     lighting.setSize(Math.ceil(w/scale),Math.ceil(h/scale))
     raw.setSize(lighting.width,lighting.height)

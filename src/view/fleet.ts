@@ -208,9 +208,9 @@ export class Fleet{
     const using=this.using
     using.clear()
     this.visible.length=0
-    const maxDist=quality===0?300:quality===1?480:580
+    const maxDist=quality===0?260:quality===1?420:520
     const maxDist2=maxDist*maxDist
-    const farPose2=quality===0?80*80:165*165
+    const farPose2=quality===0?75*75:150*150
     const phase=this.tick++
     let spawned=0
     // Traffic owns physical separation. Comparing the centres in a straight
@@ -223,7 +223,7 @@ export class Fleet{
       const dx=pos.x-here.x,dz=pos.z-here.z
       const dist=dx*dx+dz*dz
       if(dist>maxDist2)continue
-      if(forward&&!mirror&&dist>36*36&&dx*forward.x+dz*forward.z< -35)continue
+      if(forward&&!mirror&&dist>30*30&&dx*forward.x+dz*forward.z< -26)continue
       // Only the specific duty we just left owns the player's car.
       // Other cars on the same platform need independent articulated bodies.
       if((entry.stock==='x34'||entry.stock==='valmet'||entry.stock==='sparakoff')&&game.ownsParkedCar(entry)){
