@@ -66,10 +66,23 @@ def compiled_modules(commit):
             yield name,(base/'web'/name).read_bytes()
 
 
+def _score_pieces(revision):
+    """Derive soundtrack piece IDs from score/render.py at `revision`."""
+    try:
+        src = git('show', revision + ':score/render.py').decode()
+    except subprocess.CalledProcessError:
+        return ('menu', 'bay', 'city', 'night', 'dawn', 'arcade', 'lamps', 'ferry', 'rain', 'frost', 'harbour')
+    block = re.search(r'PIECES\s*=\s*\{(.*?)\n\}', src, re.S)
+    if not block:
+        return ('menu', 'bay', 'city', 'night', 'dawn', 'arcade', 'lamps', 'ferry', 'rain', 'frost', 'harbour')
+    found = tuple(re.findall(r"^\s*'([a-z0-9_-]+)'\s*:", block.group(1), re.M))
+    return found or ('menu', 'bay', 'city', 'night', 'dawn', 'arcade', 'lamps', 'ferry', 'rain', 'frost', 'harbour')
+
+
 def soundtrack(revision):
     if not git('ls-tree','--name-only',revision,'web/audio/score.js','src/audio/score.ts'):
         return
-    pieces=('menu','bay','city','night','dawn','arcade','lamps','ferry')
+    pieces=_score_pieces(revision)
     prefix='web/audio/tracks/'
     tracked=set(git('ls-tree','-r','--name-only',revision,prefix).decode().splitlines())
     if tracked:
