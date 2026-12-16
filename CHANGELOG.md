@@ -1,5 +1,9 @@
 # RATIKKA changelog
 
+## 1.11.2 · 2026-12-16
+
+- Removed the dashed outline squares around water and missing terrain on the city map. The soft fade at the map edges stays.
+
 ## 1.11.1 · 2026-12-16
 
 - The end-of-line scorecard now shows your grade, stops served, hard brakes, overspeed and wheel slip.

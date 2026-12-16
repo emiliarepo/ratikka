@@ -315,7 +315,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       stops=ref.stops.map(([code,name,x,z])=>({code,name,x,z}))
       number=anchor(ref,ref.shape.length,i=>ref.shape[i],stops)
     }
-    // Make the compiled walkable boundary visible (subtle outer veil + crisp dashed border)
+    // Make the compiled walkable boundary visible (subtle outer veil, no outline)
     // so players immediately see where walking and map pins work, including holes and shorelines.
     const boundary=area.path(view)
     c.save()
@@ -325,15 +325,6 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     c.fillStyle=ink
     c.globalAlpha=.07
     c.fill(veil,'evenodd')
-    c.globalAlpha=.82
-    c.lineJoin='round'
-    c.strokeStyle=paper
-    c.lineWidth=3.2
-    c.stroke(boundary)
-    c.setLineDash([7,5])
-    c.strokeStyle=ink
-    c.lineWidth=1.5
-    c.stroke(boundary)
     c.restore()
     // Only uncompiled lines need clipping. Never cut the surveyed span or
     // either playable rail network at a missing terrain cell.
