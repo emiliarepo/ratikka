@@ -40,3 +40,16 @@ def test_setpiece_voice_roles_have_clips():
     roles = {clip['role'] for clip in index()['voices']}
     used = set(re.findall(r"voice:'([^']+)'", (ROOT/'src'/'hetki'/'setpieces.ts').read_text()))
     assert used and used <= roles, used-roles
+
+
+def test_speech_lock_matches_index_clips():
+    lock_path = ROOT/'score'/'speech.json'
+    if not lock_path.is_file():
+        return
+    lock = json.loads(lock_path.read_text())
+    output = lock.get('output', {})
+    data = index()
+    expected = {f"stops/{c['id']}.mp3" for c in data['stops']} | {f"voices/{c['id']}.mp3" for c in data['voices']}
+    locked = {k for k in output if k.endswith('.mp3')}
+    missing = expected - locked
+    assert not missing, f"Clips missing from score/speech.json lock: {sorted(missing)[:5]}"
