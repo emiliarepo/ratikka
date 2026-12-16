@@ -2,6 +2,14 @@
 
 ## Active requests • 15 December 2026
 
+### Ordered next-up queue (16 December 2026)
+
+1. **Seasonal physics & living atmosphere (3).** Add seasonal rail adhesion and braking physics (wet autumn leaves / winter frost slightly lengthening braking distance with subtle wheel-slip audio), wind-driven tree/catenary sway, and dynamic snow/wet-sheen transitions paired with the `rain`, `frost` and `harbour` soundtrack moods.
+2. **Whole-city QA defect sweep (2).** Drive down the 16 Dec 2026 HRI + 1 m LiDAR baseline below: trim the `2,568` plants on paved cells (`sanity.plants`), fix the `31` severe floating/underwater buildings (`sanity.buildings`, starting with `b792319`, `b873091`, `b874380`) plus `b770041`, clear the `193` overlapping opaque pairs on `redi`, and reduce the remaining `146` path-gap candidates and `8,669` green seam slivers.
+3. **Thorough formal traffic verification — Round 3 (1).** Extend `qa/verify_traffic_protocol.py` beyond road-only cycles to formally model `tram ↔ car ↔ cycle` interactions (rail locks, crossing leases, `receivingPrefix`, `trapsPair`, and `breakExitCycles`) at 15 and 60 Hz without emergency recovery; pair with an overnight 8-hour `qa/jam_watch.py --hours 8 --rates 15,60 --no-recovery` sweep to eliminate remaining Line 9 / shared-terminus jams and graduate Line 9 out of Beta.
+4. **Automatic loop turnarounds & depot runs (4).** Follow the same AI tram through Kuusitie / Olympia / Jätkäsaari loops and end-of-duty depot legs (`3 → 3H → H`) in Ride mode.
+5. **Helsinki Shift scorecard (6).** Optional, zero-clutter end-of-run summary in Drive mode (punctuality vs. HSL timetable, smooth braking/comfort, door discipline, stops served).
+
 This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Released versions are listed separately in the [changelog](../CHANGELOG.md).
 
 - **Metro controls and HUD (verified on main, #312/#313).** Manual M300 driving without intermediate platform auto-stopping, tram-matching keybinds and minimal HUD, photo-accurate M300 cab desk, and Metro session save/resume are merged on main. Remaining work: test manual braking, overshoot/recovery, doors, terminus safety, and switching between Drive, Ride and Walk on physical gamepad and touch (320 px portrait and short landscape).

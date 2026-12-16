@@ -2,7 +2,7 @@ import * as T from 'three'
 import {viewDepth} from './shaders.js'
 import type {Weather} from '../view/weather.js'
 
-export interface LightTime {night:number,weather:Weather}
+export interface LightTime {night:number,weather:Weather,dynamicLamps?:readonly Lamp[]}
 export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number]
 type Visible=Pick<T.Object3D,'visible'>
 interface LightTile {
@@ -89,7 +89,7 @@ const fragmentShader=viewDepth+`
     gl_FragColor=vec4(illum*emission.rgb,1.);
   }`
 
-const COUNT=62
+const COUNT=80
 export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
                             city:LightCity|undefined,shared:Inputs){
   const map=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
@@ -139,6 +139,12 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
           if((Math.abs(camera.position.x-row.tile.x-96)>180) ||
              (Math.abs(camera.position.z-row.tile.z-96)>180))continue
           for(const [x,y,z,range,watt,r,g,b] of lamps)send(x,y,z,range,watt*ctx.night,r,g,b)
+        }
+      }
+      if(ctx.dynamicLamps){
+        for(let i=0;i<ctx.dynamicLamps.length;i++){
+          const [x,y,z,range,watt,r,g,b]=ctx.dynamicLamps[i]
+          send(x,y,z,range,watt,r,g,b)
         }
       }
     }

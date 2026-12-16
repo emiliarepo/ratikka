@@ -4,6 +4,7 @@ import {createSharing} from '../sharing/index.js'
 import {createMarine} from '../marine/index.js'
 import {createHetki} from '../hetki/index.js'
 import {createOptics} from '../optics/index.js'
+import type {Lamp} from '../optics/lamps.js'
 import {createRainlight} from '../rainlight/index.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
@@ -48,6 +49,7 @@ export interface StageSettings {
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; night:number; watery?:number
+  dynamicLamps?:readonly Lamp[]
   contactHeight(p:{x:number; z:number}):number
 }
 type StageStart=StartOptions|{mode:'menu'}
@@ -123,6 +125,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const forward=new T.Vector3(),gl=display.getContext()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
+  const tramLamps:[number,number,number,number,number,number,number,number][]=[]
+  function pushTramLamps(x:number,y:number,z:number,tx:number,tz:number,beam:number,braking:boolean){
+    // Warm-white headlight pool ~19 m ahead of tram centre (~5 m past nose)
+    tramLamps.push([x+tx*19,y+1.45,z+tz*19,17,beam*6.5,1,.96,.84])
+    // Ruby tail / brake-light pool ~16 m behind tram centre
+    tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
+  }
   let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false
   let tick=0,lastMirror=false,titleTime=0,time=0
   let ctx:SceneFrame
@@ -308,6 +317,21 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastShadowTarget.copy(sky.sun.target.position)
       lastShadowChanged=city.changed
       lastShadowPaused=game.paused
+    }
+    tramLamps.length=0
+    const beam=Math.max(ctx.night,ctx.weather==='rain'?.55:0)
+    if(beam>.04&&settings.quality>=1){
+      if(!game.walking){
+        const gp=game.pose
+        const braking=(game.train.brake??0)>.08||game.train.speed<.15
+        pushTramLamps(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,braking)
+      }
+      for(let i=0;i<fleet.visible.length&&tramLamps.length<14;i++){
+        const v=fleet.visible[i]
+        if(v.dist>6400)continue
+        pushTramLamps(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,v.entry.speed<.2)
+      }
+      if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
     optics.render(ctx,settings.optics===false?0:settings.quality)
     tick++
