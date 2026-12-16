@@ -1,0 +1,132 @@
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      skip_smoke:
+        description: 'Skip live post-deploy smoke verification'
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-cloudflare-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  deploy:
+    name: Package & Deploy (Cloudflare Pages)
+    runs-on: ubuntu-latest
+    env:
+      CF_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'ratikka' }}
+      LIVE_URL: ${{ vars.CLOUDFLARE_LIVE_URL || 'https://ratikka.emiliarepo.dev' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Cloudflare & R2 secrets
+        id: check
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_KEY: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_CITY_BUCKET }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCT" ] || [ -z "$R2_KEY" ] || [ -z "$R2_SECRET" ] || [ -z "$R2_ENDPOINT" ] || [ -z "$R2_BUCKET" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cloudflare Pages/R2 secrets are not configured yet. See docs/web-edition.md for setup."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.configured == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.configured == 'true'
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies & build client
+        if: steps.check.outputs.configured == 'true'
+        run: |
+          npm ci
+          npm run build
+          npm run typecheck
+          node scripts/vendor.mjs
+          python3 qa/check_tree.py HEAD
+
+      - name: Sync compiled Helsinki city bundle from Cloudflare R2
+        if: steps.check.outputs.configured == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_CITY_BUCKET }}
+        run: |
+          mkdir -p web/city
+          aws s3 sync "s3://${R2_BUCKET}/city" web/city \
+            --endpoint-url "$R2_ENDPOINT" \
+            --no-progress
+
+      - name: Package static web edition for Cloudflare Pages
+        if: steps.check.outputs.configured == 'true'
+        run: |
+          python3 scripts/package_site.py --target cloudflare --out .local/cloudflare
+
+      - name: Deploy to Cloudflare Pages
+        id: pages
+        if: steps.check.outputs.configured == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy .local/cloudflare/dist --project-name="${{ env.CF_PAGES_PROJECT }}" --branch=main --commit-dirty=true
+
+      - name: Post-deploy live smoke check
+        if: steps.check.outputs.configured == 'true' && inputs.skip_smoke != true
+        env:
+          DEPLOY_URL: ${{ steps.pages.outputs.deployment-url }}
+        run: |
+          python3 - <<'PY'
+          import os, time, urllib.request
+          from pathlib import Path
+
+          base = (os.environ.get("LIVE_URL") or os.environ.get("DEPLOY_URL") or "").rstrip("/")
+          assert base, "No live URL to verify"
+          expected_og = Path(".local/cloudflare/dist/identity/ratikka-helsinki.png").read_bytes()
+
+          def fetch(path):
+              req = urllib.request.Request(base + path, headers={"User-Agent": "ratikka-ci-smoke/1.0"})
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  return r.status, r.read()
+
+          # Brief retry for edge propagation
+          for attempt in range(4):
+              try:
+                  s_root, b_root = fetch("/")
+                  s_data, _ = fetch("/data.html")
+                  s_city, b_city = fetch("/city/city.json")
+                  s_og, b_og = fetch("/identity/ratikka-helsinki.png")
+                  assert s_root == 200 and b"RATIKKA" in b_root
+                  assert s_data == 200
+                  assert s_city == 200 and b'"cells"' in b_city
+                  assert s_og == 200 and b_og == expected_og, "Open Graph PNG mismatch"
+                  print(f"Live smoke check PASS on {base} (OG PNG {len(b_og):,} bytes exact match)")
+                  break
+              except Exception as err:
+                  if attempt == 3:
+                      raise
+                  print(f"Retry {attempt + 1} after: {err}")
+                  time.sleep(5)
+          PY
