@@ -171,8 +171,11 @@ export class Neighbours{
   cars:(StreetVehicle&{d:number})[]=[]
   declare roadUsers?:RoadUser[]
   detail=1
+  mobile=false
   private avatar:Avatar
   private previous=NaN
+  private stepTick=0
+  private lastClock=NaN
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(city:{ground:Ground},routes:Routes,paths:Parameters<typeof createWalkers>[3],
@@ -191,8 +194,13 @@ export class Neighbours{
     lamp.emissiveIntensity=ctx.night*2.7
     const focus=eye.position,clock=game.clock
     this.motorway?.update(clock,ctx.night,focus)
-    const elapsed=clock-this.previous
-    this.previous=clock
+    // On Light mode or mobile (outside third-person walk), pace pedestrian/car
+    // simulation + 47-buffer GPU instance uploads to 30 Hz.
+    const paceLife=(this.detail===0||(this.mobile&&this.detail<=1))&&!(game.mode==='walk'&&game.view==='follow')
+    const tick=this.stepTick++
+    if(paceLife&&(tick&1)===1&&Number.isFinite(this.lastClock))return
+    const elapsed=clock-(Number.isFinite(this.lastClock)?this.lastClock:this.previous)
+    this.previous=this.lastClock=clock
     const trams:WalkingTram[]=[]
     const corridors:({key:string;s:number;flip?:boolean;speed:number;doors?:number} & ReturnType<Routes[string]['pose']>)[]=[]
     for(let i=0;i<game.traffic.length;i++){
@@ -223,8 +231,8 @@ export class Neighbours{
     }
     this.cars=cars.slice(0,[12,21,30][this.detail])
     this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:actors,walking:game.mode==='walk',
-      walker:game.walker,limit:[26,42,56][this.detail]})
-    this.people.push(...cycles.slice(0,5+this.detail*3))
+      walker:game.walker,limit:[22,38,50][this.detail]})
+    this.people.push(...cycles.slice(0,4+this.detail*3))
     if(game.walker&&game.mode==='walk'){
       const p=game.walker
       const pose=this.avatar.sample(p,elapsed)
