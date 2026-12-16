@@ -82,6 +82,14 @@ test('edge decoder rejects truncated runs and trailing bytes',()=>{
   assert.equal(decode(encoded)?.data.length,n*4)
   assert.throws(()=>decode(encoded.slice(0,-1)),/edge run/)
   assert.throws(()=>decode([...encoded,0]),/edge length/)
+
+  // Off-route factor=1 tiles decode identically (194x194 grid)
+  const n1=194**2, ground1=new Uint8Array(n1), enc1:number[]=[]
+  for(let channel=0;channel<2;channel++)
+    for(let i=0;i<n1;i+=256)enc1.push(0,Math.min(n1-i,256)-1)
+  const dec1=decodeEdges({ground:ground1,factor:1,edges:Uint8Array.from(enc1)})
+  assert.equal(dec1?.width,194)
+  assert.equal(dec1?.data.length,n1*4)
 })
 
 test('stacked triangles select the nearest level and retain feature IDs',()=>{
