@@ -120,6 +120,8 @@ export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compa
         if(mesh){
           if(compact)mesh.traverse(o=>{if(o instanceof Mesh)packSurface(o.geometry)})
           root.add(mesh)
+          mesh.updateMatrixWorld(true)
+          mesh.traverse(o=>{o.matrixAutoUpdate=false})
         }
       }
       if(mesh)mesh.visible=distance<range

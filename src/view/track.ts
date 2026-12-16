@@ -25,7 +25,7 @@ type Schedule=Pick<Timetable,'nextAt'> & Partial<Pick<Timetable,'platforms'>>
 type Emit=ContactEmit<Group>
 type TrackMesh=NonNullable<Parameters<Emit>[0]>
 type Station={
-  p:Pose; d:TrackPlatform; sign:StopOptions; origin:Pose; fixture:ReturnType<typeof createStop>|null
+  p:Pose; d:TrackPlatform; sign:StopOptions; origin:Pose; fixture:ReturnType<typeof createStop>|null; lastTick?:number; lastNight?:number
 }
 type TrackSection={route:Route; start:number; end:number; mid:Pose; breaks:number[]; mesh:TrackMesh|null; built:boolean}
 type Resident={mesh:TrackMesh; range:number}
@@ -235,6 +235,8 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
         row.build((mesh,layer,_mid,range)=>{
           if(!mesh)return
           layer.add(mesh)
+          mesh.updateMatrixWorld(true)
+          mesh.traverse(o=>{o.matrixAutoUpdate=false})
           items.push({mesh,range})
         })
       }
@@ -266,6 +268,8 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
     fixture.group.position.set(origin.x,origin.y+.27,origin.z)
     fixture.group.rotation.y+=-origin.bearing
     stops.add(fixture.group)
+    fixture.group.updateMatrixWorld(true)
+    fixture.group.traverse(o=>{o.matrixAutoUpdate=false})
     fixture.group.visible=false
     return fixture
   }
@@ -291,10 +295,14 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
       fixture.group.visible=distance<253**2
       if(!fixture.group.visible)continue
       const localTime=ctx.clock??ctx.time
-      const departures=schedule.nextAt(d.code,localTime,3,d.track).map(r=>({
-        line:r.line,destination:r.destination,destinationSV:routes[r.key].destinationSV,minutes:r.minutes
-      }))
-      fixture.update({time:localTime,night:ctx.night,departures,clock:clock(localTime)})
+      if(row.lastTick===undefined||Math.abs(localTime-row.lastTick)>=1||Math.abs(ctx.night-(row.lastNight??-1))>.01){
+        row.lastTick=localTime
+        row.lastNight=ctx.night
+        const departures=schedule.nextAt(d.code,localTime,3,d.track).map(r=>({
+          line:r.line,destination:r.destination,destinationSV:routes[r.key].destinationSV,minutes:r.minutes
+        }))
+        fixture.update({time:localTime,night:ctx.night,departures,clock:clock(localTime)})
+      }
     }
   }
   return {railLayer,wireLayer,stops,blocks,furniture,poleMap,update,clearances,ensureStop}

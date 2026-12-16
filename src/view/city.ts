@@ -91,6 +91,11 @@ function remove(obj:T.Object3D|null|undefined){
   const dispose:unknown=obj.userData.dispose
   if(typeof dispose==='function')dispose.call(obj.userData)
 }
+function freezeStatic(obj:T.Object3D|null|undefined){
+  if(!obj)return
+  obj.updateMatrixWorld(true)
+  obj.traverse(o=>{o.matrixAutoUpdate=false})
+}
 const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0))
 
 // Each generation takes a snapshot of the desired tile set. Old worker replies
@@ -227,6 +232,9 @@ export class CityView {
     this.terrain=terrainKit(meta,horizon,weather,this.metrosilta?.terrainCut)
     this.layers.terrain.add(this.terrain.distant)
     if(this.piers)this.layers.bridges.add(this.piers.group)
+    for(const g of [this.bridges.group,this.pasila?.group,this.rata?.group,this.piers?.group,this.terrain.distant]){
+      freezeStatic(g)
+    }
     if(mobile){
       for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,
         this.ring.group,this.halli.group,...this.square.map(s=>s.group)]){
@@ -321,21 +329,31 @@ export class CityView {
     const field=this.terrain.create(tile,level,this.mobile,retained)
     const house=row?row.house:this.buildings.build(tile,this.suppressed)
     if(house){
-      if(!row)this.layers.buildings.add(house)
+      if(!row){
+        this.layers.buildings.add(house)
+        freezeStatic(house)
+      }
       house.castShadow=level===0
       house.receiveShadow=level<2
     }
     const grown=this.grow(tile,level)
     const trees=grown.groups??[],treeSig=grown.sig
     const props=this.customTile?.(tile,level)
-    if(props)this.layers.objects.add(props)
+    if(props){
+      this.layers.objects.add(props)
+      freezeStatic(props)
+    }
     if(row){
       row.field.removeFromParent()
       row.field.userData.dispose(!!retained)
       for(const obj of [row.props,...row.trees])remove(obj)
     }
     this.layers.terrain.add(field)
-    for(const obj of trees)this.layers.trees.add(obj)
+    freezeStatic(field)
+    for(const obj of trees){
+      this.layers.trees.add(obj)
+      freezeStatic(obj)
+    }
     this.active.set(tile.key,{tile,level,field,trees,treeSig,house,props})
     this.ground.tiles.set(tile.key,tile)
     if(!row)this.terrain.mark(tile,true)
@@ -384,7 +402,10 @@ export class CityView {
           const {groups:trees,sig}=this.grow(tile,level,active.treeSig)
           if(trees){
             for(const group of active.trees)remove(group)
-            for(const group of trees)this.layers.trees.add(group)
+            for(const group of trees){
+              this.layers.trees.add(group)
+              freezeStatic(group)
+            }
             active.trees=trees
             active.treeSig=sig
             this.changed++
@@ -394,7 +415,10 @@ export class CityView {
       this.renderQueue.splice(i,1)
       if(performance.now()-start>timeBudget)break
     }
-    if(this.changed!==previous)this.budget.peak=Math.max(this.budget.peak,performance.now()-start)
+    if(this.changed!==previous){
+      this.horizon.flush(this.mobile)
+      this.budget.peak=Math.max(this.budget.peak,performance.now()-start)
+    }
     this.ensureZoo()
   }
   ensureZoo(){

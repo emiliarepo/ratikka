@@ -32,10 +32,19 @@ type Flora={makeTile(items:Crown[],lod:number):T.Group}
 type Active={has(key:string):boolean}
 type ModelScene={active:Active; zoo?:{group:{visible:boolean}}; piers?:unknown}
 interface Cell {
-  key:string;x:number;z:number
+  key:string;i:number;k:number;macroKey:string;x:number;z:number
   enabled?:boolean;resident?:boolean
   items?:readonly SkylineEntry[];payload?:string
-  building?:Mesh|null;canopy?:T.Group|null
+  building?:Mesh|null;crownList?:Crown[]|null
+}
+interface MacroCanopy {
+  cells:Cell[]
+  group:T.Group|null
+  dirty:boolean
+}
+function freezeStatic(obj:T.Object3D){
+  obj.updateMatrixWorld(true)
+  obj.traverse(o=>{o.matrixAutoUpdate=false})
 }
 const emptyReplacements:ReadonlySet<string>=new Set()
 
@@ -161,15 +170,21 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
   swatch:(b:BuildingFinish)=>number,metal:(b:BuildingFinish)=>number,stream=false,
   builtSites:ReadonlySet<string>=emptyReplacements,layout?:Layout,compact=stream){
   const root=new T.Group(),trees=new T.Group(),byKey=new Map<string,Cell>()
+  const macros=new Map<string,MacroCanopy>()
   const color=new T.Color()
   const proxies=new Set<{row:Cell,model:Proxy,mesh:Mesh}>()
   let emptySkyline:T.MeshLambertMaterial|null=null
+  let lastMobile=false
   function record(key:string):Cell{
     const existing=byKey.get(key)
     if(existing)return existing
     const [i,k]=key.split('_').map(Number)
-    const row={key,x:(i+.5)*SIZE,z:(k+.5)*SIZE}
+    const macroKey=`${Math.floor(i/4)}_${Math.floor(k/4)}`
+    const row:Cell={key,i,k,macroKey,x:(i+.5)*SIZE,z:(k+.5)*SIZE}
     byKey.set(key,row)
+    let macro=macros.get(macroKey)
+    if(!macro){macro={cells:[],group:null,dirty:false};macros.set(macroKey,macro)}
+    macro.cells.push(row)
     return row
   }
   function buildings(row:Cell,items:readonly SkylineEntry[]){
@@ -264,17 +279,44 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
       if(model)proxies.add({row,model,mesh})
       else row.building=mesh
       root.add(mesh)
+      freezeStatic(mesh)
     }
   }
   const species:readonly Crown[4][]=['birch','pine','linden','spruce']
-  function crowns(row:Cell,payload:string,mobile:boolean){
+  function markMacro(row:Cell){
+    const m=macros.get(row.macroKey)
+    if(m)m.dirty=true
+  }
+  function crowns(row:Cell,payload:string){
     const a=bytes(payload,Int16Array),p:Crown[]=[]
     for(let i=0;i<a.length;i+=5){
       p.push([row.x-96+a[i]*.01,a[i+1]*.01,row.z-96+a[i+2]*.01,a[i+3]*.01,species[a[i+4]],a[i]*1511+a[i+2]])
     }
-    row.canopy=flora.makeTile(p,2)
-    if(mobile)for(const mesh of row.canopy.children)mesh.renderOrder=2
-    trees.add(row.canopy)
+    row.crownList=p
+    markMacro(row)
+  }
+  function flushCrowns(mobile:boolean){
+    for(const macro of macros.values()){
+      if(!macro.dirty)continue
+      macro.dirty=false
+      if(macro.group){
+        macro.group.removeFromParent()
+        const {dispose}:Record<string,unknown>=macro.group.userData
+        if(typeof dispose==='function')dispose.call(macro.group.userData)
+        macro.group=null
+      }
+      const combined:Crown[]=[]
+      for(const cell of macro.cells){
+        if(!cell.enabled||!cell.crownList?.length)continue
+        for(let i=0;i<cell.crownList.length;i++)combined.push(cell.crownList[i])
+      }
+      if(!combined.length)continue
+      const g=flora.makeTile(combined,2)
+      if(mobile)for(const mesh of g.children)mesh.renderOrder=2
+      trees.add(g)
+      freezeStatic(g)
+      macro.group=g
+    }
   }
   // Residency is independent of vertex packing and atlas precision.
   for(const [key,items] of Object.entries(data.skyline)){
@@ -285,8 +327,12 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
   for(const [key,payload] of Object.entries(data.crowns||{})){
     const row=record(key)
     if(stream)row.payload=payload
-    else crowns(row,payload,false)
+    else{
+      row.enabled=true
+      crowns(row,payload)
+    }
   }
+  if(!stream)flushCrowns(false)
   function retire(row:Cell){
     if(row.building){
       row.building.removeFromParent()
@@ -298,20 +344,21 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
       entry.mesh.geometry.dispose()
       proxies.delete(entry)
     }
-    if(row.canopy){
-      row.canopy.removeFromParent()
-      const {dispose}:Record<string,unknown>=row.canopy.userData
-      if(typeof dispose==='function')dispose.call(row.canopy.userData)
-      row.canopy=null
+    if(row.crownList){
+      row.crownList=null
+      markMacro(row)
     }
     row.resident=false
   }
   function show(row:Cell,enable:boolean){
+    const changed=row.enabled!==enable
     row.enabled=enable
     if(row.building)row.building.visible=enable
-    if(row.canopy)row.canopy.visible=enable
+    if(changed&&row.crownList)markMacro(row)
   }
-  return {root,trees,byKey,hide(key:string){const row=byKey.get(key);if(row)show(row,false)},
+  return {root,trees,byKey,
+    hide(key:string){const row=byKey.get(key);if(row)show(row,false)},
+    flush(mobile=lastMobile){lastMobile=mobile;flushCrowns(mobile)},
     syncModels(city:ModelScene){
       for(const {row,model,mesh} of proxies){
         if(model==='paanu'){
@@ -322,6 +369,7 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
       }
     },
     update(x:number,z:number,active:Active,distance:number,mobile=false){
+      lastMobile=mobile
       const load=(distance+64)**2,release=(distance+SIZE)**2
       for(const r of byKey.values()){
         const d2=(r.x-x)**2+(r.z-z)**2
@@ -330,11 +378,12 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
           if(!r.resident){
             if(d2>=load)continue
             if(r.items)buildings(r,r.items)
-            if(r.payload)crowns(r,r.payload,mobile)
+            if(r.payload)crowns(r,r.payload)
             r.resident=true
           }
         }
         show(r,!active.has(r.key)&&d2<distance*distance)
       }
+      flushCrowns(mobile)
     }}
 }

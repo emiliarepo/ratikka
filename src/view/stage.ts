@@ -155,12 +155,21 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     adaptive=canSharpen(settings,coarse,devicePixelRatio,px)
     cadence.reset()
     const ceiling=[1.17e6,2.1e6,4.4e6][detail]
-    const effective=Math.min(Math.sqrt(ceiling/px),Math.min(devicePixelRatio,[1,1.15,1.7][detail])*settings.resolution)
+    const dprCap=coarse?[1,1.15,1.35][detail]:[1,1.15,1.7][detail]
+    const effective=Math.min(Math.sqrt(ceiling/px),Math.min(devicePixelRatio,dprCap)*settings.resolution)
     display.setPixelRatio(effective)
     display.setSize(innerWidth,innerHeight,false)
     optics.resize()
     display.shadowMap.enabled=settings.shadows
+    const shadowRes=detail===0?1024:2048
+    if(sky.sun.shadow.mapSize.x!==shadowRes){
+      sky.sun.shadow.mapSize.set(shadowRes,shadowRes)
+      sky.sun.shadow.map?.dispose()
+      sky.sun.shadow.map=null
+    }
     life.detail=city.quality=detail
+    life.life.setShadows(detail>0)
+    fleet.carriages.setShadows(detail>0)
     city.force=true
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
@@ -280,10 +289,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     camera.getWorldDirection(forward)
     // The camera can fly across a covered area while the timetable is paused.
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,menu,lens.bird?.sunset))
+    const p=camera.position
+    const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
+    const mirror=settings.reflections&&wet
     city.update(camera,forward,ctx)
     details.update(ctx)
     track.update(camera,ctx)
-    fleet.update(game,ctx,camera,true)
+    fleet.update(game,ctx,camera,true,forward,settings.quality,mirror)
     life.update(game,ctx,camera,forward)
     signals.update(ctx,camera.position,game,life.roadUsers)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
@@ -308,12 +320,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     marine.update(ctx,camera.position)
     weatherFX(ctx,game)
     rainlight.update(ctx,settings.quality,settings.reflections)
-    const p=camera.position
-    const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
-    const mirror=settings.reflections&&wet
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
-    const mirrorStride=mirrorMoved?(settings.quality===2?2:3):12
+    const mirrorStride=mirrorMoved?(settings.quality===2?3:settings.quality===1?4:5):14
     const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||tick%mirrorStride===0)
     sky.reflect(camera,mirror,drawMirror,mirrorHide)
     if(drawMirror){
@@ -322,11 +331,18 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastMirrorHour=ctx.hour
     }
     lastMirror=mirror
+    const shadowSamePos=lastShadowPos.distanceToSquared(sky.sun.position)<.0225&&
+      lastShadowTarget.distanceToSquared(sky.sun.target.position)<.0225
     const shadowStatic=settings.shadows&&game.paused&&lastShadowPaused&&lastShadowChanged===city.changed&&
       lastShadowPos.distanceToSquared(sky.sun.position)<1e-4&&
       lastShadowTarget.distanceToSquared(sky.sun.target.position)<1e-4
-    display.shadowMap.autoUpdate=!shadowStatic
-    if(!shadowStatic){
+    // Pace shadow-map redraws during smooth motion (30 Hz High, 20 Hz Light) and
+    // slower when stationary; always redraw immediately on scene/tile changes or cuts.
+    const shadowStride=shadowSamePos?4:(settings.quality===0?3:2)
+    const shadowSkip=shadowStatic||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
+      lastShadowPos.distanceToSquared(sky.sun.position)<25&&tick%shadowStride!==0)
+    display.shadowMap.autoUpdate=!shadowSkip
+    if(!shadowSkip){
       lastShadowPos.copy(sky.sun.position)
       lastShadowTarget.copy(sky.sun.target.position)
       lastShadowChanged=city.changed
