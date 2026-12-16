@@ -30,7 +30,11 @@ def collapsed(footprint, mesh):
     tall = mesh[np.ptp(y, axis=1) > .55 * height]
     a, b = tall[:, 1] - tall[:, 0], tall[:, 2] - tall[:, 0]
     projected = abs(a[:, 0]*b[:, 2] - a[:, 2]*b[:, 0]) / 2
-    return projected.sum() > 50 and coverage(footprint, mesh) < .85
+    area = projected.sum()
+    # Severe folds can leave almost 90% of the footprint projected: the
+    # bad sloping wall itself covers part of the gap (Hämeentie 52). Keep
+    # the wider threshold for large diagonal projections only.
+    return area > 50 and coverage(footprint, mesh) < (.90 if area > 100 else .85)
 
 
 def local(enh):
