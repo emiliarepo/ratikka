@@ -21,7 +21,7 @@ def index():
 
 def test_all_score_pieces_are_rendered_tracks():
     names = pieces()
-    assert len(names) == 8
+    assert len(names) == 11
     for name in names:
         track = AUDIO/'tracks'/f'{name}.mp3'
         assert track.is_file() and track.stat().st_size > 0, track

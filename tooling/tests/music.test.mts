@@ -28,7 +28,10 @@ function instrument(random=()=>.5){
 }
 
 test('night, city and bay, with no back-to-back repeats',()=>{
-  for(const [scene,track] of [[{night:.7},'night'],[{watery:.6},'bay'],[{},'city']] as const){
+  for(const [scene,track] of [
+    [{night:.7},'night'],[{watery:.6},'bay'],[{},'city'],
+    [{weather:'rain'},'rain'],[{season:'winter'},'frost'],[{night:.3,watery:.6},'harbour']
+  ] as const){
     assert.equal(choosePiece(scene,'',()=>0),track)
     assert.notEqual(choosePiece(scene,track,()=>.8),track)
   }
