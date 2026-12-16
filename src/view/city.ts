@@ -295,7 +295,7 @@ export class CityView {
     this.terrain.cull(x,z,LODS[this.quality].coarse)
   }
   pump(){
-    while(this.pending.size<6&&this.loadQueue.length){
+    while(this.pending.size<8&&this.loadQueue.length){
       const next=this.loadQueue.shift()
       if(!next)break
       const {key}=next
@@ -414,7 +414,7 @@ export class CityView {
     const generation=this.generation
     for(;;){
       if(this.generation!==generation)return
-      this.process(7)
+      this.process(14)
       const complete=important.filter(v=>this.active.has(v.key)||this.failed.has(v.key)).length
       progress(complete/Math.max(1,important.length))
       if(complete===important.length)break

@@ -36,47 +36,60 @@ type Reply = {id:number; tile:Tile} | {id:number; error:string}
 export class TileReader{
   jobs:Map<number,Job>
   next:number
-  worker:Worker|null
+  workers:{worker:Worker;owned:Set<number>}[]
+  cursor:number
   constructor(){
     this.jobs=new Map<number,Job>()
     this.next=0
-    this.worker=null
+    this.workers=[]
+    this.cursor=0
     if(typeof Worker==='undefined')return
     const code='import {hydrate} from '+JSON.stringify(new URL('spatial.js',import.meta.url).href)+';('+readTiles.toString()+')(hydrate)'
     const script=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
-    try{
-      const worker=this.worker=new Worker(script,{type:'module',name:'RC tiles'})
-      worker.onmessage=({data}:MessageEvent<Reply>)=>{
-        const {id}=data
-        const job=this.jobs.get(id)
-        if(!job)return
-        this.jobs.delete(id)
-        if("error" in data)job.reject(Error(data.error))
-        else job.resolve(data.tile)
-      }
-      worker.onerror=event=>{
-        event.preventDefault()
-        worker.terminate()
-        this.worker=null
-        const jobs=[...this.jobs.values()]
-        this.jobs.clear()
-        for(const job of jobs)this.read(job.key).then(job.resolve,job.reject)
-      }
-    }catch{this.worker=null}
+    const cores=typeof navigator!=='undefined'&&navigator.hardwareConcurrency?navigator.hardwareConcurrency:2
+    const poolSize=Math.min(3,Math.max(1,cores>>1))
+    for(let i=0;i<poolSize;i++){
+      try{
+        const worker=new Worker(script,{type:'module',name:'RC tiles '+i})
+        const owned=new Set<number>()
+        const slot={worker,owned}
+        worker.onmessage=({data}:MessageEvent<Reply>)=>{
+          const {id}=data
+          owned.delete(id)
+          const job=this.jobs.get(id)
+          if(!job)return
+          this.jobs.delete(id)
+          if("error" in data)job.reject(Error(data.error))
+          else job.resolve(data.tile)
+        }
+        worker.onerror=event=>{
+          event.preventDefault()
+          worker.terminate()
+          const idx=this.workers.indexOf(slot)
+          if(idx>=0)this.workers.splice(idx,1)
+          const retry=[...owned].map(id=>this.jobs.get(id)).filter((j):j is Job=>!!j)
+          for(const id of owned)this.jobs.delete(id)
+          owned.clear()
+          for(const job of retry)this.read(job.key).then(job.resolve,job.reject)
+        }
+        this.workers.push(slot)
+      }catch{break}
+    }
     setTimeout(()=>URL.revokeObjectURL(script),15000)
   }
   async read(key:string):Promise<Tile>{
     const url=asset('tiles/'+key+'.rc')
-    if(!this.worker)return hydrate(await fetchCity(url))
+    if(!this.workers.length)return hydrate(await fetchCity(url))
     const res=await fetch(url)
     if(!res.ok)throw Error('Missing city tile '+key)
     const buffer=await res.arrayBuffer()
-    const worker=this.worker
-    if(!worker)return hydrate(await fetchCity(url))
+    if(!this.workers.length)return hydrate(await fetchCity(url))
+    const slot=this.workers[this.cursor++%this.workers.length]
     return new Promise<Tile>((resolve,reject)=>{
       const id=this.next++
       this.jobs.set(id,{key,resolve,reject})
-      worker.postMessage({id,buffer} satisfies Request,[buffer])
+      slot.owned.add(id)
+      slot.worker.postMessage({id,buffer} satisfies Request,[buffer])
     })
   }
 }
