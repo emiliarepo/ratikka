@@ -87,27 +87,30 @@ _SLIVER_HARD = (ROAD, ROADSETTS, CAST_ROAD, PAVE, STONE, SETT, CURB,
                 CYCLE, ASPHALT_WALK, ASPHALT_CYCLE, TRAM, CONCRETE, CROSSING)
 
 
-def heal_slivers(ground):
-    """Eliminate 1-texel bare/grass seam slivers trapped between paved surfaces."""
+def heal_slivers(ground, passes=2):
+    """Eliminate 1- and 2-texel bare/grass seam slivers trapped between paved surfaces."""
     if ground.shape[0] < 3 or ground.shape[1] < 3:
         return ground
     out = ground.copy()
-    c = ground[1:-1, 1:-1]
-    n, s, w, e = ground[:-2, 1:-1], ground[2:, 1:-1], ground[1:-1, :-2], ground[1:-1, 2:]
-    bare = np.isin(c, _SLIVER_BARE)
-    hn = np.isin(n, _SLIVER_HARD)
-    hs = np.isin(s, _SLIVER_HARD)
-    hw = np.isin(w, _SLIVER_HARD)
-    he = np.isin(e, _SLIVER_HARD)
-    trapped = bare & ((hn & hs) | (hw & he) | ((hn.astype(np.uint8) + hs + hw + he) >= 3))
-    if not trapped.any():
-        return out
-    rows, cols = np.nonzero(trapped)
-    for r, col in zip(rows.tolist(), cols.tolist()):
-        vals = [int(v) for v, ok in ((n[r, col], hn[r, col]), (s[r, col], hs[r, col]),
-                                     (w[r, col], hw[r, col]), (e[r, col], he[r, col])) if ok]
-        # Majority paved neighbour; deterministic tie-break by first seen.
-        out[r + 1, col + 1] = max(vals, key=vals.count)
+    for _ in range(max(1, passes)):
+        c = out[1:-1, 1:-1]
+        n, s, w, e = out[:-2, 1:-1], out[2:, 1:-1], out[1:-1, :-2], out[1:-1, 2:]
+        bare = np.isin(c, _SLIVER_BARE)
+        hn = np.isin(n, _SLIVER_HARD)
+        hs = np.isin(s, _SLIVER_HARD)
+        hw = np.isin(w, _SLIVER_HARD)
+        he = np.isin(e, _SLIVER_HARD)
+        trapped = bare & ((hn & hs) | (hw & he) | ((hn.astype(np.uint8) + hs + hw + he) >= 3))
+        if not trapped.any():
+            break
+        rows, cols = np.nonzero(trapped)
+        nxt = out.copy()
+        for r, col in zip(rows.tolist(), cols.tolist()):
+            vals = [int(v) for v, ok in ((n[r, col], hn[r, col]), (s[r, col], hs[r, col]),
+                                         (w[r, col], hw[r, col]), (e[r, col], he[r, col])) if ok]
+            # Majority paved neighbour; deterministic tie-break by first seen.
+            nxt[r + 1, col + 1] = max(vals, key=vals.count)
+        out = nxt
     return out
 
 
