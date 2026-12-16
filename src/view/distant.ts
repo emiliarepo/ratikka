@@ -1,3 +1,4 @@
+import {KURVI_SHELL,legacyKurviShell} from '../core/kurvi.js'
 import {openingMap,openingShader} from '../solid/openings.js'
 import * as T from 'three'
 import {setback} from './roof.js'
@@ -203,8 +204,9 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
       const info={id,kind,seed:seed||0,facade,floors,base,top,colour}
       const wall=swatch(info),roof=metal(info)
       if(raw){
-        const tri=wide?bytes(raw,Int32Array):bytes(raw,Int16Array)
-        const patch=cuts===undefined?undefined:renderTriangles(tri,cuts,row.x,row.z)
+        const repair=!wide&&legacyKurviShell(id,raw,row.x,row.z)
+        const tri=repair?bytes(KURVI_SHELL,Int16Array):wide?bytes(raw,Int32Array):bytes(raw,Int16Array)
+        const patch=repair||cuts===undefined?undefined:renderTriangles(tri,cuts,row.x,row.z)
         const src=patch?.renderTri??tri
         // The skyline base includes a 1.8 m foundation skirt. Use the
         // surveyed shell datum for glazing, as on the close mesh.

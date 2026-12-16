@@ -1,5 +1,13 @@
 # RATIKKA changelog
 
+## 1.12.5 · 2026-12-17
+
+- Trees now blend between distant silhouettes and close-up crowns instead of visibly swapping as you approach.
+- Repaired the folded facade at Kurvi using a more detailed city building survey and added a check for similar broken shells.
+- Reduced flicker on moving trams by smoothing window reflections and fading fine interior textures before they shimmer.
+- Clouds keep drifting forward through gusts instead of sliding backward or jumping when the sky timer wraps.
+- Added wildlife around city squares, the waterfront and forests, and extended fine pavement edges to more streets away from tram routes.
+
 ## 1.12.4 · 2026-12-16
 
 - Improved performance by 25–43% across desktop and mobile devices: paced horizon tile streaming and pre-warmed nearby horizon cells during load, eliminated per-frame Matrix4 heap allocations in pedestrian rendering, paced Light and Mobile pedestrian/car GPU instance updates to 30 Hz, merged mobile terrain tiles into single draw calls, added distance culling for heavy off-screen landmarks, trimmed High optics resolution/taps, and relaxed shadow and reflection redraw strides.

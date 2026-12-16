@@ -243,7 +243,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const outdoor:SceneFrame={time:clock,clock,hour:mod(clock/3600,24),walker:null,season:settings.season,
       contactHeight:track.clearances.height,weather:settings.weather,wind:settings.weather==='rain'?.86:.47,night:0}
     eye.getWorldDirection(forward)
-    outdoor.night=sky.update(outdoor,eye,forward,lighting(eye.position,dt,false))
+    outdoor.night=sky.update(outdoor,eye,forward,lighting(eye.position,dt,false),dt)
     city.update(eye,forward,outdoor)
     details.update(outdoor)
     track.update(eye,outdoor)
@@ -285,7 +285,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number||fleet.player.stock!==game.stock)fleet.setRoute(game.key,game.number,game.stock)
     }
-    time+=step*game.rate
+    const elapsed=step*game.rate
+    time+=elapsed
     const activeSeason=menu?'summer':settings.season,activeWeather=menu?'clouds':settings.weather
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:game.walker,season:activeSeason,
       weather:activeWeather,wind:seasonalWind(activeSeason,activeWeather,time),night:sky.u.night.value}
@@ -295,7 +296,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lens.update(game,fleet,dt,settings,inputs,titleTime)
     camera.getWorldDirection(forward)
     // The camera can fly across a covered area while the timetable is paused.
-    ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,menu,lens.bird?.sunset))
+    ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,menu,lens.bird?.sunset),elapsed)
     const p=camera.position
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
     const mirror=settings.reflections&&wet

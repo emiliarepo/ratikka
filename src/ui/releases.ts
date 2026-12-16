@@ -6,6 +6,17 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.12.5',
+    date:'2026-12-17',
+    notes:[
+      'Trees now blend between distant silhouettes and close-up crowns instead of visibly swapping as you approach.',
+      'Repaired the folded facade at Kurvi using a more detailed city building survey and added a check for similar broken shells.',
+      'Reduced flicker on moving trams by smoothing window reflections and fading fine interior textures before they shimmer.',
+      'Clouds keep drifting forward through gusts instead of sliding backward or jumping when the sky timer wraps.',
+      'Added wildlife around city squares, the waterfront and forests, and extended fine pavement edges to more streets away from tram routes.'
+    ]
+  },
+  {
     version:'1.12.4',
     date:'2026-12-16',
     notes:[

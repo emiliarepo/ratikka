@@ -1,3 +1,4 @@
+import {KURVI_SHELL,legacyKurviShell} from './kurvi.js'
 import {tunnelBarriers} from '../jokeri/barriers.js'
 import {readElevations} from './elevations.js'
 import {readFlights,tread,type Flight} from '../steps/surface.js'
@@ -123,10 +124,14 @@ export function renderTriangles(tri:Int16Array|Int32Array,cuts:unknown,cx:number
 function decodeBuilding(b:unknown,cx:number,cz:number):b is Building {
   if(!record(b)||typeof b.id!=='string'||!list(b.rings)||!b.rings.every(polygon)||typeof b.tri!=='string')return false
   if(b.wide!==undefined&&typeof b.wide!=='boolean')return false
-  const tri=b.wide?bytes(b.tri,Int32Array):bytes(b.tri,Int16Array)
+  const repair=!b.wide&&legacyKurviShell(b.id,b.tri,cx,cz)
+  const tri=repair?bytes(KURVI_SHELL,Int16Array):b.wide?bytes(b.tri,Int32Array):bytes(b.tri,Int16Array)
   if(tri.length%9)return false
   if(b.renderTri!==undefined||b.renderSource!==undefined)return false
-  if(b.cuts!==undefined){
+  if(repair){
+    b.top=52.39
+    delete b.cuts
+  }else if(b.cuts!==undefined){
     Object.assign(b,renderTriangles(tri,b.cuts,cx,cz))
     delete b.cuts
   }
