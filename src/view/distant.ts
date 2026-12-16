@@ -93,11 +93,16 @@ function simplified(weather:WeatherUniforms,map:T.DataTexture,paletted:boolean){
           vec2 lightwell=smoothstep(-aa,aa,edge);
           if(bay.x>0.)w=lightwell.x*lightwell.y;
         }
-        vec3 window=mix(vec3(.085,.146,.204),skyMid,.26);
+        vec3 window=mix(vec3(.085,.146,.204),skyMid,.32);
+        // Subtle cornice overhang shadow at roofline and grounded plinth shade at street level.
+        float cornice=smoothstep(float(levels)-.55,float(levels)-.05,st.y);
+        float plinth=1.-smoothstep(.0,.55,st.y);
+        diffuseColor.rgb*=1.-cornice*.13-plinth*.08;
         diffuseColor.rgb=mix(diffuseColor.rgb,window,.69*w);
         float lit=fract(dot(floor(st),vec2(.27123,.318716)));
         totalEmissiveRadiance+=night*smoothstep(.72,.86,lit)*w*vec3(.69,.406,.19);
       }else if(rcNormal.y>.29){
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,skyMid,.14),1.-snow);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.803,.86),snow*.86);
       }
     `)

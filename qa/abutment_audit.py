@@ -17,6 +17,7 @@ import sys
 TILE_SIZE = 192
 MAX_STEP_M = 0.35
 WATER_Y = 0.25
+SOFT_SURFACES = frozenset({0, 1, 2, 3})  # GROUND, GRASS, WOOD, SHRUB
 
 
 def _load_rc(path: Path) -> dict:
@@ -85,6 +86,7 @@ def audit(city_dir: Path | str) -> dict:
     checked = 0
     step_findings: list[dict] = []
     water_findings: list[dict] = []
+    material_findings: list[dict] = []
 
     # 1. Primary tram bridges (`paths["bridges"]`)
     for b in paths.get("bridges", []):
@@ -103,8 +105,11 @@ def audit(city_dir: Path | str) -> dict:
             gy, sid = s
             if gy < WATER_Y or sid == 255:
                 water_findings.append({"bridge": name, "end": end_name, "x": round(px, 1), "z": round(pz, 1), "groundY": round(gy, 2), "surface": sid})
-            elif abs(y - gy) > MAX_STEP_M:
-                step_findings.append({"bridge": name, "end": end_name, "x": round(px, 1), "z": round(pz, 1), "deckY": round(y, 2), "groundY": round(gy, 2), "deltaM": round(y - gy, 3)})
+            else:
+                if abs(y - gy) > MAX_STEP_M:
+                    step_findings.append({"bridge": name, "end": end_name, "x": round(px, 1), "z": round(pz, 1), "deckY": round(y, 2), "groundY": round(gy, 2), "deltaM": round(y - gy, 3)})
+                if sid in SOFT_SURFACES:
+                    material_findings.append({"bridge": name, "end": end_name, "x": round(px, 1), "z": round(pz, 1), "surface": sid})
 
     # 2. Secondary crossings (`paths["crossings"]`)
     for c in paths.get("crossings", []):
@@ -125,16 +130,21 @@ def audit(city_dir: Path | str) -> dict:
             gy, sid = s
             if gy < WATER_Y or sid == 255:
                 water_findings.append({"bridge": name, "end": end_name, "x": round(px, 1), "z": round(pz, 1), "groundY": round(gy, 2), "surface": sid})
-            elif abs(ey - gy) > MAX_STEP_M:
-                step_findings.append({"bridge": name, "end": end_name, "x": round(px, 1), "z": round(pz, 1), "deckY": round(ey, 2), "groundY": round(gy, 2), "deltaM": round(ey - gy, 3)})
+            else:
+                if abs(ey - gy) > MAX_STEP_M:
+                    step_findings.append({"bridge": name, "end": end_name, "x": round(px, 1), "z": round(pz, 1), "deckY": round(ey, 2), "groundY": round(gy, 2), "deltaM": round(ey - gy, 3)})
+                if sid in SOFT_SURFACES:
+                    material_findings.append({"bridge": name, "end": end_name, "x": round(px, 1), "z": round(pz, 1), "surface": sid})
 
     step_findings.sort(key=lambda r: -abs(r["deltaM"]))
     return {
         "checkedEnds": checked,
         "stepCount": len(step_findings),
         "waterCount": len(water_findings),
+        "softLandingCount": len(material_findings),
         "worstSteps": step_findings[:10],
         "waterEnds": water_findings[:10],
+        "softLandings": material_findings[:10],
     }
 
 
