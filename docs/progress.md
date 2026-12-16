@@ -402,3 +402,8 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - Promoted the clean HRI + 1 m LiDAR city bake (`.local/city-hri` → `web/city`) with HSY 2024 land cover, nine seasonal tree species, 238 maritime marks, sliver heal (-90.2% to 8,669), 1.67 m walk/cycle gap closure (-71.8% path candidates to 146), red bridge cycleway aprons, +341 newly grounded buildings, 0 heightfield seams, and 0 prop-grounding defects. Recorded the full QA baseline and remaining defect targets in `docs/roadmap.md`.
 - Shipped manual M300 metro driving without intermediate auto-stops, tram-matching controls/minimal HUD, photo-accurate M300 cab desk (#312), Metro session save/resume (#313), three new soundtrack moods (`rain`, `frost`, `harbour`, #314), and HRI road/cyclist traffic volumes (#315).
 - Completed High-tier graphics and performance passes (#305–#311 and 1.10.0 optics/shadow pass): sea mirror culling, flora metadata packing (32× smaller V8 heap), sky/far early-outs in `optics` `smooth`/`composite`, PBR streets/puddles, 3D parallax interiors, standing-seam metal roofs, softer shadows, and Baltic aerial depth. Prepared release `1.10.0` in `package.json`, `src/ui/releases.ts`, and `CHANGELOG.md`.
+
+### RATIKKA 1.11.1 public edition, 16 December
+
+- Packaged main commit `483dda1cb9e51749d36d084548d075dd282db130`. The packed elevation check matched all 2,171 tiles and 80,867,579 height samples. Local and live `qa/web_edition.py` checks passed with 2,185 static payload entries.
+- Published the game to the canonical `ratikka` Site as revision 34. No-cookie requests to the public root and Open Graph image returned 200. The served 651,008-byte PNG matched `web/identity/ratikka-helsinki.png` byte for byte.
