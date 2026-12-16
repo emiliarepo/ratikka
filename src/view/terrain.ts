@@ -31,7 +31,7 @@ const head=`
   uniform sampler2D rcLand, grains, rcTint;
   uniform vec3 rcOrigin;
   uniform bool rcHigh;
-  uniform float t, night, rain, snow, autumn, sunBright;
+  uniform float t, night, rain, snow, autumn, sunBright, cloud, wind;
   uniform vec3 skyMid,skyTop,sunDir,sunlight;
   float rcRough=.88, rcSpec=0.;
   float rcGGX(vec3 n,vec3 v,vec3 l,float rough){
@@ -189,6 +189,13 @@ const fragment=`
   if(rcHigh){
     wear=1.+.38*(g-.5)+.095*(speck-.5);
     albedo*=1.+.11*(scatter-.5);
+    // Gentle moving cloud-shadow dappling on partly cloudy daylight frames.
+    float partly=smoothstep(.08,.45,cloud)*(1.-smoothstep(.72,.96,cloud))*sunBright;
+    if(partly>.01){
+      vec2 drift=p*.0016+vec2(t*.0028*max(.35,wind),t*.0011*max(.35,wind));
+      float dapple=smoothstep(.34,.68,texture2D(grains,drift).r);
+      albedo*=1.-partly*.13*dapple;
+    }
   }
   if(vegetation){
     float m=rcHigh ? mineral.g : grain(p*.71+speck*.22);

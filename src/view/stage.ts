@@ -85,16 +85,19 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     file('traffic.rc'),file('walkers.rc'),file('fronts.json').catch(()=>({tiles:{}})),loadOperatorMark().catch(()=>false)
   ])
   const {meta,paths,horizon,traffic,walkers}=readSceneData(cityRaw,pathsRaw,horizonRaw,trafficRaw,walkersRaw)
-  if(meta.extras?.includes('piers.rc'))paths.piers=await file('piers.rc')
-  const signals=createSignals(meta.extras?.includes('signals.rc')?await file('signals.rc'):null)
-  scene.add(signals.group)
-  const [boats,metro]=await Promise.all([
-    meta.extras?.includes('marine.rc')?file('marine.rc'):undefined,
-    meta.extras?.includes('metro.rc')?file('metro.rc').then(readMetro).catch(error=>{
+  const has=(name:string)=>!!meta.extras?.includes(name)
+  const [piersRaw,signalsRaw,boats,metro]=await Promise.all([
+    has('piers.rc')?file('piers.rc'):undefined,
+    has('signals.rc')?file('signals.rc'):null,
+    has('marine.rc')?file('marine.rc'):undefined,
+    has('metro.rc')?file('metro.rc').then(readMetro).catch(error=>{
       console.warn('Metro unavailable',error)
       return undefined
     }):undefined
   ])
+  if(piersRaw)paths.piers=piersRaw
+  const signals=createSignals(signalsRaw)
+  scene.add(signals.group)
   paths.bridges=fitBridges(paths.bridges,paths.routes)
   const rails=routesFrom(paths),routes=dutyRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns)
   table.sharing=createSharing(paths.sharing)
