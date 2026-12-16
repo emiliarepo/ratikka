@@ -233,6 +233,74 @@ def check_mixed_wait_cycles(follow_all_edges: bool, max_n: int = 4) -> list[dict
     return deadlocks
 
 
+@dataclass(frozen=True)
+class TramRoadState:
+    """Finite-state abstraction of `tick()` `draining` + `opposed()` (index.ts:433-441).
+
+    Two scheduled trams T1, T2 and a road vehicle B:
+    - T1 is stopped (claim=True) because B is in T1's draining queue.
+    - T2 is stopped (speed=0, doors=False, room<=0.1) with `t2_claim` in {False, True}
+      (e.g. T2 has an active claim while waiting behind T1 or another blocked queue).
+    - B needs to clear T2's opposing lane to leave T1's rails.
+    """
+    t2_claim: bool
+    b_pos: int    # 0 = blocking T1 & facing T2, 1 = cleared
+    t1_pos: int   # 0 = stopped behind B, 1 = cleared
+    t2_pos: int   # 0 = stopped behind T1/crossing, 1 = cleared
+
+
+def check_tram_road_protocol(exempt_claimed_stopped_tram: bool) -> list[dict]:
+    """Exhaustively check `opposed()` tram-road-tram deadlock freedom."""
+    deadlocks: list[dict] = []
+    for t2_claim in (False, True):
+        init = TramRoadState(t2_claim=t2_claim, b_pos=0, t1_pos=0, t2_pos=0)
+        seen = {init}
+        q: deque[tuple[TramRoadState, list[str]]] = deque([(init, [])])
+        while q:
+            s, trace = q.popleft()
+            if s.b_pos == 1 and s.t1_pos == 1 and s.t2_pos == 1:
+                continue
+            # T1 can advance only once B has cleared.
+            t1_can = s.t1_pos == 0 and s.b_pos == 1
+            # T2 is held behind T1 (or a shared crossing) until T1 clears.
+            t2_can = s.t2_pos == 0 and s.t1_pos == 1
+            # B is in draining(T1) while b_pos == 0 and t1_pos == 0.
+            # Does T2's `opposed()` block B?
+            # Current index.ts:437: `if (!t.speed && !t.claim && !t.doors && draining)` ->
+            # when t2_claim=True and B is only in draining(T1) (not draining(T2)), T2 blocks B!
+            if s.b_pos == 0 and s.t2_pos == 0:
+                if exempt_claimed_stopped_tram:
+                    # Fixed: any stopped tram with closed doors and no room (room <= 0.1)
+                    # lets a vehicle draining another blocked tram's queue clear first.
+                    b_blocked_by_t2 = False
+                else:
+                    b_blocked_by_t2 = s.t2_claim
+            else:
+                b_blocked_by_t2 = False
+            b_can = s.b_pos == 0 and not b_blocked_by_t2
+
+            edges: list[tuple[str, TramRoadState]] = []
+            if b_can:
+                edges.append(('b_drains', TramRoadState(s.t2_claim, 1, s.t1_pos, s.t2_pos)))
+            if t1_can:
+                edges.append(('t1_advances', TramRoadState(s.t2_claim, s.b_pos, 1, s.t2_pos)))
+            if t2_can:
+                edges.append(('t2_advances', TramRoadState(s.t2_claim, s.b_pos, s.t1_pos, 1)))
+            if not edges:
+                deadlocks.append({
+                    'model': 'tram_road_opposed',
+                    'exemptClaimedStoppedTram': exempt_claimed_stopped_tram,
+                    'deadlockState': s.__dict__,
+                    'trace': trace,
+                })
+                break
+            for action, target in edges:
+                if target not in seen:
+                    seen.add(target)
+                    q.append((target, trace + [action]))
+    return deadlocks
+
+
 def main() -> int:
     ring_current = check_ring_protocol(ring_step_current, 'ring_current')
     ring_fixed = check_ring_protocol(ring_step_fixed, 'ring_fixed')
@@ -240,6 +308,8 @@ def main() -> int:
     yield_fixed = check_three_way_exit_yield(break_cycle=True)
     mixed_pure_only = check_mixed_wait_cycles(follow_all_edges=False, max_n=4)
     mixed_all_edges = check_mixed_wait_cycles(follow_all_edges=True, max_n=4)
+    tram_current = check_tram_road_protocol(exempt_claimed_stopped_tram=False)
+    tram_fixed = check_tram_road_protocol(exempt_claimed_stopped_tram=True)
 
     report = {
         'ring_current_deadlocks': len(ring_current),
@@ -248,12 +318,15 @@ def main() -> int:
         'three_way_exit_fixed_deadlocks': len(yield_fixed),
         'mixed_cycle_pure_only_deadlocks': len(mixed_pure_only),
         'mixed_cycle_all_edges_deadlocks': len(mixed_all_edges),
-        'counterexamples_sample': (ring_current[:2] + yield_current + mixed_pure_only[:3]),
+        'tram_road_current_deadlocks': len(tram_current),
+        'tram_road_fixed_deadlocks': len(tram_fixed),
+        'counterexamples_sample': (ring_current[:2] + yield_current + mixed_pure_only[:2] + tram_current),
     }
     print(json.dumps(report, indent=2))
     assert len(ring_fixed) == 0, 'Fixed ring protocol still has deadlocks!'
     assert len(yield_fixed) == 0, 'Fixed 3-way exit yield still has deadlocks!'
     assert len(mixed_all_edges) == 0, 'All-edge breakExitCycles still has deadlocks!'
+    assert len(tram_fixed) == 0, 'Fixed tram-road opposed protocol still has deadlocks!'
     return 0
 
 

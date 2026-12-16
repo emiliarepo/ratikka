@@ -2,6 +2,7 @@ from qa.verify_traffic_protocol import (
     check_mixed_wait_cycles,
     check_ring_protocol,
     check_three_way_exit_yield,
+    check_tram_road_protocol,
     ring_step_current,
     ring_step_fixed,
 )
@@ -34,3 +35,11 @@ def test_formal_model_finds_current_deadlocks_and_verifies_fixes():
     mixed_pure_only = check_mixed_wait_cycles(follow_all_edges=False, max_n=4)
     assert len(mixed_pure_only) == 86
     assert check_mixed_wait_cycles(follow_all_edges=True, max_n=4) == []
+
+    # Two-tram + draining-queue opposed deadlock: when T2 is stopped with an active claim
+    # and no room, blocking a vehicle draining T1's queue causes a deadlock; exempting
+    # stalled trams (room <= 0.1) eliminates it.
+    tram_deadlocks = check_tram_road_protocol(exempt_claimed_stopped_tram=False)
+    assert len(tram_deadlocks) == 1
+    assert tram_deadlocks[0]['deadlockState']['t2_claim'] is True
+    assert check_tram_road_protocol(exempt_claimed_stopped_tram=True) == []
