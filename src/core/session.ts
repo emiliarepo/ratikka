@@ -20,6 +20,14 @@ import type {Car,RoadRoom,SavedCar,TrafficEntry,TrafficTable} from './separation
 import type {Sample,Timetable} from './service.js'
 import type {Horizontal,WalkGround,WalkInput} from './stride.js'
 
+export interface Continuation {
+  key:string
+  line:string
+  destination:string
+  lineChange:boolean
+  reverse:boolean
+  how:string
+}
 export type JourneyMode='walk'|'ride'|'drive'
 export type TrainView='cab'|'saloon'|'aisle'|'exterior'|'chase'|'front'
 export type JourneyView=TrainView|'walk'|'follow'
@@ -523,6 +531,15 @@ export class Session{
     this.shift.reset(next)
     this.refresh()
     return true
+  }
+  /** What the next duty at this terminus is: a loop, a line change or a cab swap. */
+  continuation():Continuation|null{
+    const link=this.table.turns?.[this.key],next=link&&this.routes[link.to]
+    if(!link||!next)return null
+    const line=next.line??next.key,lineChange=line!==this.route.line
+    return {key:next.key,line,destination:next.destination??line,lineChange,reverse:link.reverse,
+      how:link.reverse?(lineChange?'Change cab · new line':'Change cab · reverse direction'):
+        lineChange?'Continue round the loop · line changes':'Continue round the loop'}
   }
   shiftSummary():ShiftSummary|null{
     return this.mode==='drive'?this.shift.summary():null
