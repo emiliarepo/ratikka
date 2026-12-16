@@ -52,6 +52,16 @@ const head=`
     return base*(.78+grain(worldPos.xz*.08)*.36);
   }
   float rcHash(vec2 uv){return texture2D(grains,(floor(uv)+.5)/256.,-4.).y;}
+  vec2 rcRipple(vec2 p,float time){
+    vec2 g=p*1.65;
+    vec2 cell=floor(g),f=fract(g)-.5;
+    float h=rcHash(cell),h2=rcHash(cell+vec2(37.,17.));
+    float phase=fract(time*1.35+h);
+    vec2 d=f-vec2(h-.5,h2-.5)*.45;
+    float r=length(d);
+    float ring=sin((r-phase*.48)*44.)*exp(-r*10.)*(1.-phase)*smoothstep(.0,.08,phase);
+    return (r>.001?d/r:vec2(0.))*ring;
+  }
   float stoneJoint(vec2 p,vec2 dims,float width){
     vec2 g=p/dims;
     vec2 dd=fwidth(g);
@@ -358,6 +368,10 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
         vec3 surfN=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
         if(surfN.y<0.)surfN=-surfN;
         vec2 micro=(texture2D(grains,worldPos.xz*(41./256.)).gb-.5)*(.085*rcRough*nearBlend);
+        if(rain>.05&&rcRough<.26&&nearBlend>.05){
+          vec2 rip=rcRipple(worldPos.xz,t)+rcRipple(worldPos.xz*1.37+vec2(11.3,7.1),t*.91+3.7);
+          micro+=rip*(.065*rain*nearBlend*(1.-rcRough*3.2));
+        }
         surfN=normalize(surfN+vec3(micro.x,0.,micro.y));
         float litMask=smoothstep(0.,.045,dot(reflectedLight.directDiffuse,vec3(.333)));
         float fresnel=.04+.96*pow(1.-max(dot(surfN,viewDir),0.),5.);
