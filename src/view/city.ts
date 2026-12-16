@@ -442,15 +442,16 @@ export class CityView {
     this.hameentie.update(ctx,p)
     this.piers?.update(ctx)
     const fromSquare=Math.hypot(p.x+100,p.z+116)
-    for(const [index,model] of this.square.entries()){
-      model.group.visible=fromSquare<(index?820:2400)
+    for(let i=0;i<this.square.length;i++){
+      const model=this.square[i]
+      model.group.visible=fromSquare<(i?820:2400)
       if(model.group.visible)model.update(ctx)
     }
     this.university.update(ctx,p)
     this.ring.group.visible=Math.hypot(p.x-236,p.z+1166)<2200
     if(this.ring.group.visible)this.ring.update(ctx)
     this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600
-    this.halli.update(ctx)
+    if(this.halli.group.visible)this.halli.update(ctx)
     this.terrain.shared.rcHigh.value=this.quality===2&&!this.mobile
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     if(this.zoo){

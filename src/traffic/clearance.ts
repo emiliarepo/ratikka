@@ -109,6 +109,7 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
     key:string;stock?:Stock;flip:boolean;dir:number;range:number;next?:Cached
   }
   const limits=new Map<number,Cached>()
+  const nearBuf:A[]=[],candBuf:A[]=[],hitsBuf:A[]=[]
   let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity
   function refresh(actors:readonly A[]){
     fleet=actors
@@ -137,26 +138,41 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
     const origin=route.pose(t.s)
     const reach=range+31
     if(origin.x+reach>=west&&origin.x-reach<=east&&origin.z+reach>=north&&origin.z-reach<=south){
-      const near=fleet.filter(({p})=>(p.x-origin.x)**2+(p.z-origin.z)**2<(range+31)**2)
+      const reach2=reach*reach
+      nearBuf.length=0
+      for(let fi=0;fi<fleet.length;fi++){
+        const a=fleet[fi]
+        const dx=a.p.x-origin.x,dz=a.p.z-origin.z
+        if(dx*dx+dz*dz<reach2)nearBuf.push(a)
+      }
       // Broad phase in short blocks along the alignment. This also handles
       // switchbacks and vertically separated roads without projecting them
       // onto an unrelated nearest point of the route.
-      for(let d=0;near.length&&d<range;d+=10){
+      for(let d=0;nearBuf.length&&d<range;d+=10){
         const p=route.pose(start*pitch+dir*(d+5))
-        const candidates=near.filter(({p:q})=>(p.x-q.x)**2+(p.z-q.z)**2<32**2)
-        if(!candidates.length)continue
+        candBuf.length=0
+        for(let ni=0;ni<nearBuf.length;ni++){
+          const a=nearBuf[ni]
+          const dx=p.x-a.p.x,dz=p.z-a.p.z
+          if(dx*dx+dz*dz<1024)candBuf.push(a)
+        }
+        if(!candBuf.length)continue
         let block:Sweep|undefined
-        let hits:A[]=[]
+        hitsBuf.length=0
         for(let j=0;j<10;j+=pitch){
           const i=start+dir*(d+j)/pitch
           if(!block||i<block.first||i>=block.first+span){
             const next=sweep(t,i)
             block=next
-            hits=candidates.filter(a=>within(a.p,next,.13)||within(a.prev,next,.13))
+            hitsBuf.length=0
+            for(let ci=0;ci<candBuf.length;ci++){
+              const a=candBuf[ci]
+              if(within(a.p,next,.13)||within(a.prev,next,.13))hitsBuf.push(a)
+            }
           }
-          if(!hits.length)continue
+          if(!hitsBuf.length)continue
           const body=block.rows[i-block.first]
-          actor=hits.find(a=>body.some(b=>contact(a.p,b,.13)||contact(a.prev,b,.13)))
+          actor=hitsBuf.find(a=>body.some(b=>contact(a.p,b,.13)||contact(a.prev,b,.13)))
           if(actor){
             // Stop short even when the previous tick was already moving.
             limit=dir*i*pitch-3
@@ -165,7 +181,7 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
             // vehicle to turn across the track. Leave room for that turn
             // even when the oncoming lane itself clears the tram's flank.
             const centre=route.pose(i*pitch)
-            for(const a of candidates){
+            for(const a of candBuf){
               if(dir*(a.p.tx*centre.tx+a.p.tz*centre.tz)>-.35)continue
               const direct=body.some(b=>contact(a.p,b,.13)||contact(a.prev,b,.13))
               // Crossing marks proximity to any track. An off-sweep
