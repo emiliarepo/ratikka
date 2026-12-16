@@ -57,6 +57,21 @@ def steep_surfaces(tile, limit=STEEP):
     return rows
 
 
+def orphan_speck_findings(tile):
+    """Return isolated 1-texel CURB/CYCLE specks with no matching 4-neighbour."""
+    factor = tile['factor']
+    dim = T*factor+2
+    g = np.frombuffer(b64decode(tile['ground']), np.uint8).reshape(dim, dim)
+    c = g[1:-1, 1:-1]
+    n, s, w, e = g[:-2, 1:-1], g[2:, 1:-1], g[1:-1, :-2], g[1:-1, 2:]
+    isolated = np.isin(c, (CURB, CYCLE)) & (n != c) & (s != c) & (w != c) & (e != c)
+    rows = []
+    for r, col in zip(*np.nonzero(isolated)):
+        rows.append(dict(material=int(c[r, col]),
+                         x=round(tile['i']*T+(col+.5)/factor, 1), z=round(tile['k']*T+(r+.5)/factor, 1)))
+    return rows
+
+
 def surfaces(path, keys):
     count, worst, tiles = 0, [], {}
     for key in keys:
