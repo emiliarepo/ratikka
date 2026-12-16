@@ -220,33 +220,86 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
   box(0xb3babf, 0, 2.23, d * 8.15, 3.05, 2.26, 0.09, 'glow');
   box(0x59626a, 0, 2.17, d * 8.09, 0.92, 2.13, 0.052, 'glow');
   box(0x233541, 0, 2.45, d * 8.059, 0.72, 0.92, 0.014, 'glow');
-  box(0x353a43, 0, 1.89, d * 10.29, 2.76, 0.26, 0.95, 'glow');
-  for (let i = -5; i <= 5; i++) {
-    box(i === 0 ? 0xc52c12 : i % 2 ? 0xa9bebd : 0x122126, i * 0.067, 2.04, d * 9.934, 0.049, 0.048, 0.077, 'glow');
+  // CAF M300 cab interior: white sculpted fiberglass wrap-around cowling,
+  // stainless grab rails, 4-bay instrument hood, black control deck with
+  // OVET / TURVALLISUUS / ASETUKSET / emergency stop & right-hand controller bay.
+  const cowl = 0xe8ecef,
+    deck = 0x171b21,
+    hood = 0x12161c,
+    rail = 0xcfd6dc,
+    trim = 0xe4eaef;
+  box(cowl, 0, 1.88, d * 10.22, 2.24, 0.24, 0.86, 'glow');
+  box(cowl, 0, 1.995, d * 9.84, 1.68, 0.056, 0.09, 'glow');
+  box(cowl, 0, 2.282, d * 10.47, 1.72, 0.028, 0.16, 'glow');
+  box(hood, 0, 2.138, d * 10.425, 1.56, 0.245, 0.09, 'glow', d * 0.32);
+  // Lower angled black control deck
+  box(deck, -d * 0.02, 2.022, d * 10.07, 1.66, 0.03, 0.42, 'glow', d * 0.14);
+  // White silkscreened sub-panel border strips on the lower deck
+  box(trim, d * 0.20, 2.042, d * 10.06, 0.94, 0.004, 0.007, 'glow', d * 0.14);
+  box(trim, d * 0.20, 2.058, d * 9.92, 0.94, 0.004, 0.007, 'glow', d * 0.14);
+  box(trim, d * 0.20, 2.028, d * 10.20, 0.94, 0.004, 0.007, 'glow', d * 0.14);
+  // Left & center upper buttons (VALAISTUS / KUULUTUS / ASETUKSET)
+  const upperBtns: readonly [number, number, number][] = [
+    [0.58, 10.15, 0xf5d636],
+    [0.50, 10.15, 0x262c34],
+    [0.42, 10.15, 0xf5d636],
+    [0.34, 10.15, 0x28b85c],
+    [0.26, 10.15, 0xf5d636],
+    [0.18, 10.15, 0xf5d636],
+    [0.54, 10.10, 0xf5d636],
+    [0.40, 10.10, 0xf5d636],
+    [0.32, 10.10, 0xf5d636],
+    [0.22, 10.10, 0xd93228],
+    [0.08, 10.14, 0x262c34],
+    [0.00, 10.14, 0x262c34],
+    [-0.08, 10.14, 0xf5d636],
+    [-0.16, 10.14, 0x262c34],
+  ];
+  for (const [bx, bz, col] of upperBtns) {
+    const by = 2.037 - (bz - 10.07) * 0.14;
+    rod(col, [d * bx, by, d * bz], [d * bx, by + 0.016, d * bz], 0.015, 'glow', 10);
   }
+  // Front-left OVET (doors) toggles + red close button
+  for (const [bx, col, isToggle] of [
+    [0.56, rail, true],
+    [0.46, 0xd93228, false],
+    [0.36, rail, true],
+  ] as const) {
+    rod(col, [d * bx, 2.050, d * 9.97], [d * bx, isToggle ? 2.082 : 2.066, d * 9.97], isToggle ? 0.008 : 0.017, 'glow', 10);
+  }
+  // Front-center TURVALLISUUS safety row (green, blue, red, red, yellow)
+  for (const [i, col] of [0x26b858, 0x2282e8, 0xd93228, 0xd93228, 0xf5d636].entries()) {
+    const bx = 0.22 - i * 0.088;
+    rod(col, [d * bx, 2.050, d * 9.97], [d * bx, 2.066, d * 9.97], 0.018, 'glow', 12);
+  }
+  // Right-upper yellow collar + red emergency mushroom stop button
+  rod(0xf2ca24, [-d * 0.42, 2.048, d * 10.16], [-d * 0.42, 2.058, d * 10.16], 0.044, 'glow', 16);
+  rod(0xdc261c, [-d * 0.42, 2.058, d * 10.16], [-d * 0.42, 2.084, d * 10.16], 0.026, 'glow', 16);
+  rod(0xd93228, [-d * 0.31, 2.048, d * 10.17], [-d * 0.31, 2.062, d * 10.17], 0.014, 'glow', 10);
+  // Front horizontal stainless driver grab bar
+  rod(rail, [d * 0.56, 1.968, d * 9.79], [-d * 0.28, 1.968, d * 9.79], 0.015, 'glow', 12);
+  for (const bx of [0.52, -0.24]) {
+    rod(rail, [d * bx, 1.968, d * 9.79], [d * bx, 1.985, d * 9.84], 0.011, 'glow', 8);
+  }
+  // Driver seat
   box(0x1d2125, 0, 1.55, d * 9.23, 0.54, 0.15, 0.55, 'glow');
   box(0x252930, 0, 1.91, d * 8.95, 0.55, 0.88, 0.16, 'glow');
   for (const side of sides) {
+    // Cab door pillar & exterior mirror housing
     box(rubber, side * 1.546, 2.36, d * 9.845, 0.086, 1.25, 0.056);
     box(orange, side * 1.55, 2.37, d * 9.99, 0.1, 0.436, 0.228);
-    box(0x161b22, side * 0.32, 2.118, d * 10.43, 0.602, 0.27, 0.09, 'glow', d * 0.33);
-    box(0x091820, side * 0.32, 2.118, d * 10.381, 0.555, 0.225, 0.012, 'glow', d * 0.33);
-    for (let i = 0; i < 6; i++) {
-      box(
-        [0xff7734, 0x939fa1, white, 0x48cb99][i % 4],
-        side * (0.74 + 0.08 * i),
-        2.036,
-        d * 10.04,
-        0.055,
-        0.033,
-        0.059,
-        'glow',
-      );
-    }
-    if (side !== d) continue;
-    box(rubber, side * 0.567, 2.03, d * 10.176, 0.092, 0.034, 0.279, 'glow');
+    // White wrap-around shoulder wings + curved stainless grab rails
+    box(cowl, side * 0.96, 2.06, d * 10.18, 0.28, 0.28, 0.72, 'glow');
+    rod(rail, [side * 0.90, 2.04, d * 9.92], [side * 0.86, 2.23, d * 10.22], 0.015, 'glow', 10);
+    rod(rail, [side * 0.86, 2.23, d * 10.22], [side * 0.82, 2.26, d * 10.36], 0.015, 'glow', 10);
+    // Right-hand master controller slot, wrist rest & cab key (on -d side => +X in leading cab)
+    if (side !== -d) continue;
+    box(0x101318, side * 0.56, 2.032, d * 10.06, 0.086, 0.032, 0.26, 'glow', d * 0.14);
     for (let j = -3; j <= 3; j++)
-      box(j ? steel : white, side * 0.626, 2.022, d * (10.176 + j * 0.039), 0.02, 0.004, 0.006, 'glow');
+      box(j ? steel : trim, side * 0.495, 2.036 + j * 0.005, d * (10.06 + j * 0.034), 0.022, 0.004, 0.006, 'glow');
+    // Sculpted black wrist-rest pad + silver cab master key
+    box(0x22272e, side * 0.70, 2.052, d * 10.02, 0.14, 0.048, 0.24, 'glow', d * 0.14);
+    rod(rail, [side * 0.80, 2.03, d * 9.98], [side * 0.82, 2.065, d * 9.96], 0.008, 'glow', 8);
   }
   rod(rubber, [-1.11, 1.81, d * 10.958], [0.22, 1.86, d * 10.952], 0.018);
   rod(rubber, [0.22, 1.86, d * 10.952], [1.03, 1.75, d * 10.961], 0.012);
