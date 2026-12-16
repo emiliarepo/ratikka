@@ -1,5 +1,9 @@
 # RATIKKA changelog
 
+## 1.10.1 · 2026-12-16
+
+- Broke mutual courtesy-yield deadlocks in road traffic so opposing cyclists and mixed junctions clear without stalling.
+
 ## 1.10.0 · 2026-12-16
 
 - Drive the M300 manually without automatic stops at intermediate platforms, using the same driving keys and minimal HUD as the trams, from a redesigned cab desk. You can now save and resume Metro sessions.
