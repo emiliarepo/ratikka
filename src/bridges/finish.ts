@@ -1,10 +1,15 @@
 import type {Material,Texture} from 'three'
-import {Color,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter} from 'three'
+import {Color,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,Vector3} from 'three'
 
 export type Finish='SECONDARY'|'PITKA'|'PAVERS'|'GRAIN'
 export interface DeckUniforms {
   grains:{value:Texture}
   skyMid:{value:Color}
+  skyTop?:{value:Color}
+  sunDir?:{value:Vector3}
+  sunlight?:{value:Color}
+  sunBright?:{value:number}
+  night?:{value:number}
   rain:{value:number}
   snow:{value:number}
   t:{value:number}
@@ -24,14 +29,25 @@ export function studyWeather(){
   map.magFilter=LinearFilter
   map.minFilter=LinearMipmapLinearFilter
   map.generateMipmaps=map.needsUpdate=true
-  return {grains:{value:map},skyMid:{value:new Color(0x9eabb2)},rain:{value:0},snow:{value:0},t:{value:0}}
+  return {
+    grains:{value:map},
+    skyMid:{value:new Color(0x9eabb2)},
+    skyTop:{value:new Color(0x527ca6)},
+    sunDir:{value:new Vector3(.45,.75,.48)},
+    sunlight:{value:new Color(0xfff4de)},
+    sunBright:{value:.8},
+    night:{value:0},
+    rain:{value:0},
+    snow:{value:0},
+    t:{value:0}
+  }
 }
 
 const head=`
 varying vec3 worldPos,deckLane;
 uniform sampler2D grains;
-uniform float rain,snow,t;
-uniform vec3 skyMid;
+uniform float rain,snow,t,sunBright,night;
+uniform vec3 skyMid,skyTop,sunDir,sunlight;
 float grain(vec2 p){return texture2D(grains,p/256.).x;}
 float rcHash(vec2 q){return textureLod(grains,(mod(floor(q),256.)+.5)/256.,0.).y;}
 float stoneJoint(vec2 p,vec2 size,float width){
@@ -65,9 +81,10 @@ const finish=`
   float stoneTone=.5,recess=0.;
   float moisture=.0;
   if(id>0.){
-    float wear=mix(mix(.86,1.14,g),mix(.91,1.09,speck),.39);
+    // Match terrain.ts aggregate grain and warm asphalt/stone tone across abutments.
+    float wear=mix(mix(.75,1.26,g),mix(.82,1.19,speck),.39);
     float stain=.5*(scatter+patina);
-    albedo*=mix(.91,1.09,stain)*wear;
+    albedo*=mix(.85,1.15,stain)*wear;
     if(id==6.||id==10.||id==12.||id==19.||id==11.||id==13.){
       vec2 q=mat2(.998,.055,-.055,.998)*p;
       bool small=id==11.||id==13.;
@@ -83,12 +100,16 @@ const finish=`
       moisture=small?.27:.22;
     }else{
       float filling=grain(p*.5+grain(p*1.63)*.2);
-      float grit=mix(.94+.12*g,1.,smoothstep(.012,.035,pixel));
-      float clumps=(.95+.10*speck)*(.95+.10*patina);
-      albedo*=mix(1.,(.90+.10*filling)*grit*clumps,nearBlend);
+      float grit=mix(.87+.30*g,1.,smoothstep(.015,.052,pixel));
+      float clumps=(.89+.24*speck)*(.91+.19*patina);
+      albedo*=mix(1.,(.86+.20*filling)*grit*clumps,nearBlend);
+      albedo*=vec3(1.025,1.01,.98);
       moisture=.67;
     }
-    albedo*=mix(.88,1.08,grain(p*.135+patina*.3));
+    albedo*=mix(.80,1.15,grain(p*.135+patina*.3));
+    float cover=smoothstep(.16,.71,stain*.84+speck*.16);
+    float snowCover=(id==7.||id==13.||id==8.||id==24.||id==25.||id==31.)?.12:.66;
+    albedo=mix(albedo,vec3(.796,.839,.914),snow*cover*snowCover);
     float line=.0;
     #ifdef PITKA
       float x=abs(deckLane.x),s=deckLane.y;
@@ -133,23 +154,47 @@ const finish=`
     albedo=mix(albedo,vec3(.76,.74,.66)*(.76+.26*speck),clamp(line,0.,1.));
   }
   vec3 reflected=reflect(normalize(worldPos-cameraPosition),vec3(0,1,0));
-  float reflectivity=rain*moisture*smoothstep(.28,.65,patina+speck*.24);
+  float reflectivity=rain*(.16+moisture)*smoothstep(.28,.65,patina+speck*.24);
   albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);
   albedo*=1.-rain*.18*step(.01,moisture);
   diffuseColor.rgb=albedo;
 `
 
+const deckSheen=`
+  if(moisture>.15){
+    vec3 viewDir=normalize(cameraPosition-worldPos);
+    float damp=rain*smoothstep(.28,.64,patina)*(1.-snow);
+    float sheen=mix(moisture*.32,.82,damp)*(1.-snow*.85)*(.35+.65*nearBlend);
+    float fresnel=.04+.96*pow(1.-max(viewDir.y,0.),4.);
+    vec3 halfV=normalize(viewDir+sunDir);
+    float spec=pow(max(halfV.y,0.),mix(18.,72.,damp));
+    float litMask=smoothstep(0.,.045,dot(reflectedLight.directDiffuse,vec3(.333)));
+    vec3 skyRefl=mix(skyMid,skyTop,clamp(viewDir.y*.5+.25,0.,1.));
+    totalEmissiveRadiance+=sunlight*sunBright*litMask*spec*sheen*(.14+.26*fresnel);
+    totalEmissiveRadiance+=skyRefl*fresnel*sheen*(.12+.16*(1.-night));
+  }
+`
+
+const fallbackDeckUniforms={
+  skyTop:{value:new Color(0x527ca6)},
+  sunDir:{value:new Vector3(.45,.75,.48)},
+  sunlight:{value:new Color(0xfff4de)},
+  sunBright:{value:.8},
+  night:{value:0}
+}
+
 export function deckFinish<M extends Material>(material:M,kind:Finish,uniforms:DeckUniforms){
   material.defines={...material.defines,[kind]:1}
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,uniforms)
+    Object.assign(shader.uniforms,fallbackDeckUniforms,uniforms)
     const lane=kind==='SECONDARY'?'lane':kind==='PITKA'?'vec3(uv.yx*3.,7.)':
       kind==='PAVERS'?'vec3(0.,0.,6.)':'vec3(0.,0.,7.)'
     shader.vertexShader=(kind==='SECONDARY'?'attribute vec3 lane;\n':'')+
       'varying vec3 worldPos,deckLane;\n'+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nworldPos=position;deckLane='+lane+';')
     shader.fragmentShader=head+shader.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\n'+finish)
+      '#include <color_fragment>\n'+finish).replace('#include <lights_fragment_end>',
+      '#include <lights_fragment_end>\n'+deckSheen)
   }
   material.userData.deckFinish=uniforms
   return material

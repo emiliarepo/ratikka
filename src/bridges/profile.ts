@@ -51,7 +51,8 @@ export function profile(b:DeckProfile, s:number) {
     const val=(i:number)=>a[i]+t*(z[i]-a[i])
     const strips=bands.map(([kind,color,map],j)=>{
       const i=1+j*4
-      return {a:val(i),b:val(i+1),low:val(i+2),high:val(i+3),kind,color,map}
+      const harmonized=kind==='cycle'&&((color>>16)&255)-((color>>8)&255)>60?0x995646:color
+      return {a:val(i),b:val(i+1),low:val(i+2),high:val(i+3),kind,color:harmonized,map}
     })
     return {strips,left:-strips[0].a,right:strips[strips.length-1].b}
   }
@@ -75,9 +76,9 @@ export function profile(b:DeckProfile, s:number) {
       x=edge
     }
   }
-  const paving = (to:number,h:number,color=0x9d9a95) => lane(to,'walk',color,h,h,'pave')
+  const paving = (to:number,h:number,color=0xb0aba2) => lane(to,'walk',color,h,h,'pave')
   const road = (to:number) => lane(to,'road',0x68696d)
-  const cycle = (to:number,h:number,fall=0) => lane(to,'cycle',0xad5142,h,h+fall)
+  const cycle = (to:number,h:number,fall=0) => lane(to,'cycle',0x995646,h,h+fall)
   if (b.kind === 'granite') {
     // Separate paved cycle strips continue onto both bridge approaches.
     lane(-9.01,'walk',0x96948f,.128,.145)
@@ -86,9 +87,9 @@ export function profile(b:DeckProfile, s:number) {
     lane(9.01,'cycle',0x848588,.143,.145)
     lane(right,'walk',0x96948f,.145,.128)
   } else if (b.kind === 'slab') {
-    lane(-4.2,'walk',0x858383,-.055,0)
+    lane(-4.2,'walk',0x92918e,-.055,0)
     paving(-3.2,.06); track(3.2); paving(4.2,.06)
-    cycle(8.2,-.04,-.09); lane(right,'walk',0x848286,-.025,.045)
+    cycle(8.2,-.04,-.09); lane(right,'walk',0x92918e,-.025,.045)
   } else if (b.kind === 'finken') {
     paving(-7.35,.055); cycle(-4.35,-.06,.06); paving(-3.45,.065)
     track(3.45,0x888684); paving(4.25,.065); paving(right,.105,0xb6b1a9)
