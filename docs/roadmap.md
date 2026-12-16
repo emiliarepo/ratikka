@@ -70,6 +70,8 @@ Use [Helsinki Region Infoshare](https://hri.fi/fi/) to find regional datasets. C
 
 ### Art direction for generated streets
 
+- **Jagged edges on automatically generated roads.** The current smoothing pass still leaves sawtooth or scalloped asphalt edges against paving and grass in areas without hand-authored corrections. Fix the automatic pipeline rather than patching isolated streets. Preserve manually refined areas and check ordinary straight roads, bends and intersections at street level, including across tile boundaries.
+
 - Make ordinary blocks look intentional before adding hero assets. Build on the stock façade rules above: roof silhouettes, window groupings and distinct ground floors should reflect building age, use and frontage. A Pasila office slab and a Vallila apartment block should read differently even at tram speed. Keep the detailed trams and approved landmark work.
 - Make the pavement readable at a glance: continuous kerbs, planted strips and canopy, and props placed on the surfaces they belong to. Prefer coherent shapes and material contrasts to noisy detail or one-off overlays.
 - Give winter light a clear palette: cooler shade, warmer stops and lit windows, calmer colours in the distance. Preserve signal, kerb and rail legibility in every lighting preset. Don't rely on a retro filter to disguise terrain or geometry errors.
