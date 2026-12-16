@@ -1,5 +1,10 @@
 # RATIKKA changelog
 
+## 1.12.0 · 2026-12-16
+
+- Added 32 new street encounters and seasonal events across all 13 Helsinki tram lines, each with its own animated 3D prop and locally recorded Finnish, Swedish or English voice line with captions.
+- Most new encounters appear only in matching seasons, times of day or weather: spring tulips, Vappu caps and picnics; summer berries, parasols, kayaks and sauna whisks; autumn opera nights, chanterelles, film reels and dark-evening reflectors; winter ice-swimming towels, glögi, ski bags, lanterns and snowglobes; and rainy-day harbour umbrellas.
+
 ## 1.11.5 · 2026-12-16
 
 - Upgraded graphics across Light, Balanced and High at zero extra draw-call cost: buildings now show roof cornice AO, 3D interior room parallax, glazing sun-glints, rain-dampened facade sheen, metallic roof twilight reflections and warm street-level bounce light at all times of day.
