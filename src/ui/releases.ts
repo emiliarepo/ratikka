@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.11.1',
+    date:'2026-12-16',
+    notes:[
+      'The end-of-line scorecard now shows your grade, stops served, hard brakes, overspeed and wheel slip.',
+      'Its continue button names the next duty at the terminus: round the loop, a new line number, or a change of cab and direction.'
+    ]
+  },
+  {
     version:'1.11.0',
     date:'2026-12-16',
     notes:[
