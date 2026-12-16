@@ -20,7 +20,10 @@ Build the current checkout as described in the README. Keep the staging reposito
 .venv/bin/python scripts/package_site.py "$PROJECT_ID"
 node qa/packed_elevations.mjs web/city/tiles .local/sites/helsinki/dist/city/tiles
 .venv/bin/python qa/web_edition.py .local/sites/helsinki/dist
+.venv/bin/python scripts/push_site.py .local/sites/helsinki --message "Publish RATIKKA <version>"
 ```
+
+The ChatGPT Sites remote enforces a 64 MiB per-push limit. `scripts/push_site.py` automatically splits staged additions, updates and deletions in `.local/sites/helsinki` into deterministic commits under 40 MiB and pushes each batch in order.
 
 The expanded city exceeded the 256 MiB Site archive limit with the compiler's ordinary centimetre grids. The web packager encodes the same terrain with [lossless bit planes](city.md#web-tile-heights) when the selected client includes the decoder. Check all tile keys, decoded heights and unmodified fields before publication. For tiles with stair landings the check also compares the final ground after the usual landing correction.
 
