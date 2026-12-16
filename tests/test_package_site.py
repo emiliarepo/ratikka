@@ -15,6 +15,11 @@ from scripts import package_site
 STAGE_IMPORT = b"import {Fleet, loadOperatorMark, loadValmet} from './fleet.js';\n"
 
 
+def _render_source(pieces):
+    entries = '\n'.join(f"    '{piece}': object()," for piece in pieces)
+    return f'PIECES = {{\n{entries}\n}}\n'.encode()
+
+
 class PublicSitePackage(unittest.TestCase):
     def test_share_preview_is_available_without_scripts(self):
         fields = {}
@@ -52,16 +57,20 @@ class PublicSitePackage(unittest.TestCase):
             tracks.mkdir(parents=True)
             index = root/'.local/score/take.json'
             index.parent.mkdir(parents=True)
+            pieces = ('menu','bay','city','night','dawn','arcade','lamps','ferry')
+            render = _render_source(pieces)
             output = {}
-            for key in ('menu','bay','city','night','dawn','arcade','lamps','ferry'):
+            for key in pieces:
                 path = tracks/(key+'.mp3')
                 path.write_bytes(b'ID3'+key.encode())
                 output[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
-            ledger = dict(composition=hashlib.sha256(b'source'*3).hexdigest(),output=output)
+            ledger = dict(composition=hashlib.sha256(b'source'*2 + render).hexdigest(),output=output)
             index.write_text(json.dumps(ledger))
             def git(*args):
                 if args[:3] == ('ls-tree','-r','--name-only'):
                     return b''
+                if args[0] == 'show' and args[1].endswith(':score/render.py'):
+                    return render
                 return b'source'
 
             with patch.object(package_site,'ROOT',root), patch.object(package_site,'git',side_effect=git):
@@ -76,8 +85,9 @@ class PublicSitePackage(unittest.TestCase):
                     list(package_site.soundtrack('HEAD'))
 
     def test_tracked_soundtrack_comes_from_the_selected_revision(self):
-        names = {f'web/audio/tracks/{key}.mp3' for key in
-                 ('menu','bay','city','night','dawn','arcade','lamps','ferry')}
+        pieces = ('menu','bay','city','night','dawn','arcade','lamps','ferry')
+        render = _render_source(pieces)
+        names = {f'web/audio/tracks/{key}.mp3' for key in pieces}
 
         def git(*args):
             if args[:3] == ('ls-tree','-r','--name-only'):
@@ -85,6 +95,8 @@ class PublicSitePackage(unittest.TestCase):
             if args[0] == 'show':
                 revision, track = args[1].split(':', 1)
                 self.assertEqual(revision, 'release')
+                if track == 'score/render.py':
+                    return render
                 self.assertIn(track, names)
                 return b'ID3' + track.encode()
             return b'score source'
@@ -158,7 +170,7 @@ class PublicSitePackage(unittest.TestCase):
                     patch.object(package_site, 'compiled_modules', lambda _: iter(modules)),
                     patch.object(package_site, 'soundtrack', lambda _: ()),
                 ):
-                    package_site.assemble(destination, 'appgprj_test', 'fixture')
+                    package_site.assemble(destination, 'fixture')
                 dist = destination / 'dist'
                 self.assertEqual((dist / 'city/metro.rc').is_file(), generated)
                 metadata = json.loads((dist / 'city/city.json').read_bytes())

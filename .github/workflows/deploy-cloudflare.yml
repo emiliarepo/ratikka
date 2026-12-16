@@ -64,7 +64,7 @@ jobs:
       - name: Package client & audio for Cloudflare Pages (/city/* served from R2)
         if: steps.check.outputs.configured == 'true'
         run: |
-          python3 scripts/package_site.py --target cloudflare --no-city --out .local/cloudflare
+          python3 scripts/package_site.py --no-city --out .local/cloudflare
 
       - name: Deploy to Cloudflare Pages (with R2 /city/* Pages Function)
         id: pages
