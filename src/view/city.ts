@@ -372,7 +372,11 @@ export class CityView {
     const tall=tile.plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&this.lod().high>34
     const groups=tall.length?[this.flora.makeTile(tall,2,blended)]:[]
-    if(blended&&tile.plants.length)groups.push(this.flora.makeTile(tile.plants,0,true))
+    if(blended&&tall.length)groups.push(this.flora.makeTile(tall,0,true))
+    if(level<2){
+      const small=tile.plants.filter(item=>item[3]<2.2)
+      if(small.length)groups.push(this.flora.makeTile(small,2,'small'))
+    }
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
     return groups
   }
@@ -436,7 +440,7 @@ export class CityView {
       this.force=false
     }
     if(!skipProcess)this.process()
-    this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34))
+    this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
     this.flora.update(ctx)
     this.bridges.update(ctx)
     this.crossings.update(p)
