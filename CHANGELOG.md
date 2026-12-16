@@ -5,6 +5,8 @@
 - Made walking and running feel faster and more natural: raised brisk walking speed (1.76 → 2.2 m/s), jogging speed (4.67 → 5.6 m/s) and keyboard turn speed, with smoother start, braking and reversal momentum.
 - Added stride-synced first-person head bobbing, lateral weight shift, subtle heel-strike pitch nod, gentle strafe horizon tilt, idle breathing and a smooth sprint FOV kick across on-foot street walking, tram aisles, and metro platforms/passages (automatically disabled under Reduced Motion).
 - Polished walking and running character animations with livelier hip bounce, torso counter-rotation, forward run lean, expressive arm/elbow swing and ankle articulation, and fixed a gait phase reset at full sprint speed.
+- Smoothed bridge-to-street road and cycleway material transitions (matching terrain asphalt grain, winter snow dusting, rain sheen, sunlit Fresnel and red cycleway colour across Merihaansilta and other bridges) and prevented fallback zebra stripes from twisting over kerbs.
+- Cut frame times by ~20%+ across Light and High (~25% fewer draw calls): single-patch desktop level-0 terrain tiles, 150 m distance gating on coarse B-spline edge reconstruction, length-based culling for secondary bridges, tighter stop/wire/rail/AI-tram visibility ranges, trimmed High-tier optics AO/shaft/contact-shadow taps, and relaxed shadow/reflection update strides.
 
 ## 1.12.1 · 2026-12-16
 

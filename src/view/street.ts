@@ -98,23 +98,23 @@ function light(p:LinePose,m:Batch,l:Batch,classic:boolean){
     l.axis(p,1.035,h+.002,0,.534,.03,.254,0xe6e1d5)
   }
 }
+const stripeGrounds=new Set([7,8,11,13,18,19,22,24,25])
 function stripes(p:LinePose,m:Batch,size:number,tile:Tile){
   const gap=.94,n=Math.round(size/gap)
   // Paint discrete strips in the carriageway, subdivided to lie on the grade.
   const at=(d:number,k:number):Vertex|null=>{
     const a=xyz(p,d,0,k)
     const s=localSurface(tile,a[0],a[2])
-    if(s.id===255||Math.abs(s.y-p.y)>.49)return null
+    if(!stripeGrounds.has(s.id)||Math.abs(s.y-p.y)>.32)return null
     return [a[0],s.y+.025,a[2]]
   }
   for(let i=0;i<n;++i){
     const l=(i-n*.5)*gap+.167,r=l+.46
-    const edge=xyz(p,l)
-    const a=localSurface(tile,edge[0],edge[2])
-    if(![7,8,11,13,18,19,22,24,25].includes(a.id))continue
     for(let k=-1.52;k<1.516;k+=.76){
       const [a,b,c,d]=[at(l,k),at(r,k),at(r,k+.76),at(l,k+.76)]
-      if(a&&b&&c&&d)m.quad(a,b,c,d,0xe2dfd1)
+      if(!a||!b||!c||!d)continue
+      const lo=Math.min(a[1],b[1],c[1],d[1]),hi=Math.max(a[1],b[1],c[1],d[1])
+      if(hi-lo<.14)m.quad(a,b,c,d,0xe2dfd1)
     }
   }
 }

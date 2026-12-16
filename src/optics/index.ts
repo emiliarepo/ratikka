@@ -42,7 +42,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     vertexShader:`varying vec2 vUv;
     void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position,1.); }`
   })
-  const fields = [pass(field,{TAPS:6,STEPS:10}),pass(field,{TAPS:10,STEPS:16,WINDOW_LIGHT:1})]
+  const fields = [pass(field,{TAPS:6,STEPS:9}),pass(field,{TAPS:8,STEPS:12,WINDOW_LIGHT:1})]
   const denoise = pass(smooth), highlight = pass(extract), filter = pass(blur), finish = pass(composite)
   const triangle = new T.Mesh(geometry,finish)
   triangle.frustumCulled = false
