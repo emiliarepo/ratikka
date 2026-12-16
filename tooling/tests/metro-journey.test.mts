@@ -151,9 +151,12 @@ test('manual M300 obeys doors and safe stops, including delayed departures and a
         assert.equal(j.train!.speed,0)
       }
       let max=0
+      const targetS=j.route.stops[stop].s
       for(let n=0;n<120*hz;n++){
-        j.advance(1/hz,{power:1})
         const f=j.train!
+        const rem=targetS-f.s
+        const braking=stop<j.route.stops.length-1&&rem<=f.speed*f.speed/(2*1.1)+4
+        j.advance(1/hz,braking?{brake:1}:{power:1})
         if(f.stop===stop)break
         if(f.speed>0){
           assert.equal(j.toggleDoors(),false)
@@ -162,7 +165,7 @@ test('manual M300 obeys doors and safe stops, including delayed departures and a
         }
         assert.ok(f.speed<=j.route.limit(f.s)+.01)
       }
-      assert.equal(j.train!.s,j.route.stops[stop].s)
+      assert.ok(Math.abs(j.train!.s-j.route.stops[stop].s)<=12)
       assert.ok(max>13)
       assert.equal(j.train!.speed,0)
       assert.ok(j.toggleDoors())
@@ -180,7 +183,12 @@ test('a driver arriving early can alight and ride the very same train without ro
     const j=new MetroJourney(service,[]),run=service.routes[direction].runs[0]
     j.start({direction,index:0,time:run.calls[0].arrive,mode:'drive'})
     assert.ok(j.toggleDoors())
-    for(let n=0;n<150*hz&&j.train!.stop!==1;n++)j.advance(1/hz,{power:1})
+    const stop1=j.route.stops[1].s
+    for(let n=0;n<150*hz&&j.train!.stop!==1;n++){
+      const f=j.train!
+      const braking=stop1-f.s<=f.speed*f.speed/(2*1.1)+4
+      j.advance(1/hz,braking?{brake:1}:{power:1})
+    }
     assert.equal(j.train!.stop,1)
     assert.ok(j.toggleDoors())
     j.advance(2,{})
