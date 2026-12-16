@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   deploy:
-    name: Package & Deploy (Cloudflare Pages)
+    name: Package & Deploy (Cloudflare Pages + R2)
     runs-on: ubuntu-latest
     env:
       CF_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'ratikka' }}
@@ -28,19 +28,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check Cloudflare & R2 secrets
+      - name: Check Cloudflare credentials
         id: check
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          R2_KEY: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ vars.R2_CITY_BUCKET }}
         run: |
-          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCT" ] || [ -z "$R2_KEY" ] || [ -z "$R2_SECRET" ] || [ -z "$R2_ENDPOINT" ] || [ -z "$R2_BUCKET" ]; then
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCT" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Cloudflare Pages/R2 secrets are not configured yet. See docs/web-edition.md for setup."
+            echo "::notice::Cloudflare Pages secrets are not configured yet. See docs/web-edition.md for setup."
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
@@ -65,26 +61,12 @@ jobs:
           node scripts/vendor.mjs
           python3 qa/check_tree.py HEAD
 
-      - name: Sync compiled Helsinki city bundle from Cloudflare R2
-        if: steps.check.outputs.configured == 'true'
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ vars.R2_CITY_BUCKET }}
-        run: |
-          mkdir -p web/city
-          aws s3 sync "s3://${R2_BUCKET}/city" web/city \
-            --endpoint-url "$R2_ENDPOINT" \
-            --no-progress
-
-      - name: Package static web edition for Cloudflare Pages
+      - name: Package client & audio for Cloudflare Pages (/city/* served from R2)
         if: steps.check.outputs.configured == 'true'
         run: |
-          python3 scripts/package_site.py --target cloudflare --out .local/cloudflare
+          python3 scripts/package_site.py --target cloudflare --no-city --out .local/cloudflare
 
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy to Cloudflare Pages (with R2 /city/* Pages Function)
         id: pages
         if: steps.check.outputs.configured == 'true'
         uses: cloudflare/wrangler-action@v3
@@ -93,13 +75,13 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy .local/cloudflare/dist --project-name="${{ env.CF_PAGES_PROJECT }}" --branch=main --commit-dirty=true
 
-      - name: Post-deploy live smoke check
+      - name: Post-deploy live smoke check (Pages + R2 /city/*)
         if: steps.check.outputs.configured == 'true' && inputs.skip_smoke != true
         env:
           DEPLOY_URL: ${{ steps.pages.outputs.deployment-url }}
         run: |
           python3 - <<'PY'
-          import os, time, urllib.request
+          import json, os, time, urllib.request
           from pathlib import Path
 
           base = (os.environ.get("LIVE_URL") or os.environ.get("DEPLOY_URL") or "").rstrip("/")
@@ -111,7 +93,6 @@ jobs:
               with urllib.request.urlopen(req, timeout=20) as r:
                   return r.status, r.read()
 
-          # Brief retry for edge propagation
           for attempt in range(4):
               try:
                   s_root, b_root = fetch("/")
@@ -120,9 +101,18 @@ jobs:
                   s_og, b_og = fetch("/identity/ratikka-helsinki.png")
                   assert s_root == 200 and b"RATIKKA" in b_root
                   assert s_data == 200
-                  assert s_city == 200 and b'"cells"' in b_city
+                  assert s_city == 200
+                  meta = json.loads(b_city)
+                  assert meta.get("cells"), "Empty city.json cells"
+                  first_tile = meta["cells"][0]
+                  s_tile, b_tile = fetch(f"/city/tiles/{first_tile}.rc")
+                  assert s_tile == 200 and len(b_tile) > 64, f"Bad tile {first_tile}"
                   assert s_og == 200 and b_og == expected_og, "Open Graph PNG mismatch"
-                  print(f"Live smoke check PASS on {base} (OG PNG {len(b_og):,} bytes exact match)")
+                  print(
+                      f"Live smoke check PASS on {base} "
+                      f"(R2 city.json {len(meta['cells'])} tiles, tile {first_tile}.rc {len(b_tile):,} bytes, "
+                      f"OG PNG {len(b_og):,} bytes exact match)"
+                  )
                   break
               except Exception as err:
                   if attempt == 3:
