@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,PerspectiveCamera,Scene} from 'three'
 import {createSky,type SkyRenderer} from '../web/view/weather.js'
+import {smooth,composite} from '../web/optics/shaders.js'
 
 test('sky.reflect hides excluded layers during mirror render and restores visibility',()=>{
   const scene=new Scene()
@@ -50,4 +51,10 @@ test('sky.reflect restores visibility even if mirror render throws',()=>{
   camera.position.set(1000,12,0)
   assert.throws(()=>sky.reflect(camera,true,true,[shown]),/boom/)
   assert.equal(shown.visible,true)
+})
+
+test('optics smooth and composite skip distant/sky 3x3 taps when shafts are inactive',()=>{
+  assert.match(smooth,/center\.z>106\.\s*&&\s*center\.y<\.0005/)
+  assert.match(composite,/z<=112\.\s*\|\|\s*scattering>\.001/)
+  assert.match(composite,/aerial/)
 })

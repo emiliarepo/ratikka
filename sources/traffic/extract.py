@@ -9,6 +9,9 @@ import sys
 import osmium
 from pyproj import Transformer
 
+ROOT = str(Path(__file__).resolve().parents[2])
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
 from sources.hri.volumes import calibrate_edge_demand
 
 PBF = Path('.local/sources/osm/Helsinki.osm.pbf')
