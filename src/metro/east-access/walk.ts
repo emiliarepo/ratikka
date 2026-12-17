@@ -61,6 +61,7 @@ export class EastWalk {
   private readonly speed={x:0,z:0}
   private boarded=false
   private lastLift=0
+  private platformArmed=false
   constructor(private path:AccessRoute,readonly inbound:boolean,readonly shape:EastPoseProof,
     readonly lift?:EastLift,leg?:0|1){
     this.leg=leg??(inbound?0:path.lift?1:0)
@@ -166,14 +167,18 @@ export class EastWalk {
       }
     }
     const before=point(p)
+    if(this.inbound||metres(before,this.route.landing)>.275)this.platformArmed=true
     stepWalker(p,this.speed,input,dt,this)
     const now=point(p)
     if(l&&this.boarded&&!this.inCabin(now)&&l.leave()){
       this.boarded=false;this.lastLift=0
     }
     if(metres(before,now)<.001)return
-    if((!l||this.leg===1)&&Math.hypot(p.x-this.route.landing[0],p.z-this.route.landing[2])<.17&&
+    if(this.platformArmed&&(!l||this.leg===1)&&metres(now,this.route.landing)<.17&&
        Math.abs(p.y-this.route.landing[1])<.075){
+      // A person opening an exit beside a landing may initially step toward
+      // its exact centre. Don't instantly send them back to the platform.
+      // Moving away and turning back from inside the access still works.
       const prev=this.route.lift?this.route.legs[1]:this.route.legs[0]
       if(metres(before,prev.at(-1)!)>metres(now,prev.at(-1)!))this.finished=end(true)
     }else if(this.leg===0){

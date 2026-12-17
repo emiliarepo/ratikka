@@ -74,6 +74,7 @@ def exercise(client,base,door,hz,resume):
             ready(p)
             p.reload(wait_until='domcontentloaded')
             ready(p)
+            p.wait_for_function('!!ratikka.subway')
             p.evaluate("""()=>{const s=ratikka.subway,r=s.restore.bind(s);s.restore=v=>{
                 const ok=r(v)
                 if(ok)window.restoredPoint={...ratikka.metro.journey.person}

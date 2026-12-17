@@ -119,3 +119,19 @@ test('Herttoniemi B restores the exact entry-pavement pose only at its physical 
     surface:(x,z)=>({...ground.surface(x,z),blocked:true})
   })},snapshot,p),undefined,'no restore from blocked pavement')
 })
+
+test('an outbound choice cannot instantly finish at the platform it just left',()=>{
+  const r=eastRoutes().find(x=>x.key==='Itis C')!
+  const [a,,b]=r.legs[0].at(-2)!,[x,y,z]=r.landing
+  const dx=x-a,dz=z-b,n=Math.hypot(dx,dz),bearing=Math.atan2(dx,-dz)
+  for(const hz of [15,60]){
+    const p={x:x-.12*dx/n,y,z:z-.12*dz/n,bearing,pitch:-.16}
+    const walk=new EastWalk(r,false,issuedAgainst)
+    for(let i=0;i<Math.ceil(.08*hz);i++)walk.step(p,{forward:1},1/hz)
+    assert.equal(walk.finished,undefined)
+    for(let i=0;i<Math.ceil(.25*hz);i++)walk.step(p,{forward:-1},1/hz)
+    assert.ok(Math.hypot(p.x-x,p.z-z)>.275,'the player can physically walk away from the seam')
+    for(let i=0;i<hz&&!walk.finished;i++)walk.step(p,{forward:1},1/hz)
+    assert.equal(walk.finished,'platform','turning back late should still reach the platform')
+  }
+})
