@@ -139,6 +139,7 @@ export class CityView {
   kalasatama?:ReturnType<typeof createKalasatama>
   kulosaari?:ReturnType<typeof createKulosaari>
   tripla?:ReturnType<typeof createTripla>
+  tapiola?:ReturnType<typeof helmakujaDeck>
   metrosilta?:ReturnType<typeof createMetrosilta>
   junatie?:ReturnType<typeof createJunatie>
   piers?:ReturnType<typeof createPiers>
@@ -214,7 +215,7 @@ export class CityView {
     if(expanded)this.layers.landmarks.add(this.jokeri.group,this.aalto.group,this.neighbours.group)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     if(metro&&'experimental' in metro&&metro.experimental==='tapiola-local-v1'&&metro.stations.some(isTapiolaH)){
-      const deck=helmakujaDeck()
+      const deck=this.tapiola=helmakujaDeck()
       this.ground.tapiola=deck
       this.layers.bridges.add(deck.group)
     }

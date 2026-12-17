@@ -1,16 +1,29 @@
 # Tapiola / Helmakuja passenger route: offline gate checklist
 
-**No entrance, lift, train service or station listing is enabled by this work.** This is the documented route and evidence needed to make it playable, not a wayfinding advisory.
+**No public entrance, lift, train service or station listing is enabled by this work.** The source-constrained H route can be walked in the explicit loopback preview only. This is not a wayfinding advisory.
 
 ## Sequence to build and check
 
 | Stage | What the passenger route does | Offline result / release gate |
 | --- | --- | --- |
-| 1. Helmakuja H deck, level 1 | Follow the source-backed elevated passage to the H threshold above the lower street. | **Proved outside only.** 30 m of both-way fixture walks on CityGML deck; +8.097 m at H, separate from +4.610 m baked ground. The ordinary-street join, guards, exact current sill and active construction alignment are not proved. |
-| 2. H lift, 1 → L | Take the documented direct lift to the eastern ticket hall. The same cabin also serves bus T; going via T and the long eastern bank is a separate option, not required. | **Service relationship verified, layout fitted only.** The current passenger photo guide shows the platform–L short bank, past the long flight to the same lift, and its 1, U, T and L panel. It has no M button. Do not equate U with availability or AINOA’s M-level marketing label with metro platform M. |
-| 3. Eastern ticket hall L | From the lift, pass the separate long escalators and signed glazing in reverse, then follow the short bank to M. | **Partly modeled.** Lift lobby/threshold coordinates and operating availability still require gameplay QA. The east long bank to bus T is physically separate, not an unavoidable transfer. |
+| 1. Helmakuja H deck, level 1 | Follow the source-backed elevated passage to the H threshold above the lower street. | **Proved in the fixture and at the private game start.** 30 m of both-way fixture walks on CityGML deck; +8.097 m at H, separate from +4.610 m baked ground. The ordinary-street join, guards, exact current sill and active construction alignment are not proved. |
+| 2. H lift, 1 → L | Take the documented direct lift to the eastern ticket hall. The same cabin also serves bus T; going via T and the long eastern bank is a separate option, not required. | **Direct 1↔L works in the private preview; layout fitted, not surveyed.** The current passenger photo guide shows the platform–L short bank, past the long flight to the same lift, and its 1, U, T and L panel. It has no M button. Only 1↔L is implemented. Do not equate U with availability or AINOA’s M-level marketing label with metro platform M. |
+| 3. Eastern ticket hall L | From the lift, pass the separate long escalators and signed glazing in reverse, then follow the short bank to M. | **Source-constrained fit walked both ways.** Exact lift sill/shaft geometry and current public availability are not surveyed. The east long bank to bus T is physically separate, not an unavoidable transfer. |
 | 4. Shared L intermediate corridor and two lower banks | On L, choose either short flight onto the same island. If one lower flight closes, the public connecting corridor joins the two intermediate halls **before** descending. | **Native fixture geometry checked.** The 118.57 m traced central gallery connects both L ends; local returns and stair dimensions remain fitted. West witness curves around the long-flight casing. East witness uses the corrected offline short-flight landing; no teleport or platform shortcut. |
-| 5. Metro platform M and boarding | Descend the chosen short bank to the island, then board a correctly stopped train. Repeat trip in reverse and test save/resume at each seam. | **Blocked for service.** Existing rail/berth mapping fails its independent release check. Do not substitute offline showroom M300 positions or the H connection for that proof. |
+| 5. Metro platform M and boarding | Descend the chosen short bank to the island, then board a correctly stopped train. Repeat trip in reverse and test save/resume at each seam. | **Independent production gate.** Walking the island and UI endpoint does not verify surveyed rail/berth mapping for public service. Do not substitute offline showroom M300 positions or the H connection for that proof. |
+
+### Private H game acceptance
+
+- Normal **Explore on foot → M Tapiola H** starts 1.6 m outside the entrance on the verified raised approach. Below-deck city pins still use terrain. Real browser W enters the physical threshold without Skip. H has one public identity in the preview: n6901808975.
+- A fitted closed lift stops passage motion, moves vertically with the player inside on an explicit HUD action, then opens on signed ticket-hall L or level 1. No direct M, T or U button is implemented. The route crosses the short bank on foot. The preview station itself remains disabled unless the separate runtime loader accepts the explicit loopback-only pack.
+- Actual game Playwright passed both directions via the normal entrance, lift buttons and Street exits view, with a slow-step maximum of 0.072 m. End floors were exactly −24 m platform and +8.097 m Helmakuja. There is no ordinary-street shortcut or AINOA bus/mall shell cut. Walk physics checks through the entire model yielded 1,170 floor and 2,328 waist/eye-height ray checks per visual tier, zero faults. Separate node tests verify stopping, explicit lift input and fixed horizontal position during motion at 15/30/60 Hz.
+- Treat ordinary walk/Continue states as platform or supported deck only; the Metro client intentionally does not checkpoint during passages. A complete current surface route from adjacent streets, true T or U access, surveyed berth, and an as-built elevator survey remain independent release work. The entrance art uses photo-led order and finishes but does not claim as-built dimensions.
+
+```sh
+.venv/bin/python qa/metro_tapiola_h_geometry.py <independent-render-profile.json>
+.venv/bin/python qa/metro_tapiola_h_walk.py <private-runtime-pack-with-h.rc>
+node --test tests/metro-tapiola-h-passage.test.mjs tests/metro-tapiola-architecture.test.mjs tests/metro-helma-surface.test.mjs
+```
 
 ### Overlay cross-check
 

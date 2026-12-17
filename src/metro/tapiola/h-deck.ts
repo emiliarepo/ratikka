@@ -31,11 +31,11 @@ export function helmakujaDeck(){
   const mat=new MeshStandardMaterial({color:0xbec5ba,side:DoubleSide,roughness:.88})
   const mesh=new Mesh(geo,mat)
   group.add(mesh)
-  const front=helmakujaFront();group.add(front.group)
+  const front=helmakujaFront(true);group.add(front.group)
   const object={surface(x:number,z:number,y:number):Deck|null{
     if(!Number.isFinite(y)||x< -7850||x>-7827||z< -566||z>edge)return null
     const h=rules.contact([x,y,z])
     return h===undefined?null:{x,y:h,z,id:6,kind:'helmakuja',blocked:false,object,source:'helmakuja-h'}
   }}
-  return {...object,group,dispose(){front.dispose();geo.dispose();mat.dispose();group.removeFromParent()}}
+  return {...object,group,showFront(show:boolean){front.group.visible=show},dispose(){front.dispose();geo.dispose();mat.dispose();group.removeFromParent()}}
 }
