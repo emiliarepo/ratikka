@@ -4,10 +4,12 @@ import json
 import math
 from pathlib import Path
 from browser import ROOT, OUT, chromium, serve
+from metro_tapiola_transfer import CHECK_L_TRANSFER
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--quality',choices=('high','light'),default='high')
 parser.add_argument('--fixture',type=Path,help='explicit render-only JSON from the independent rail study')
+parser.add_argument('--check-L-transfer',action='store_true',help='check both ends of the offline intermediate detour')
 args=parser.parse_args()
 fixture=json.loads(args.fixture.read_text()) if args.fixture else None
 if fixture is not None:
@@ -107,6 +109,7 @@ with serve(ROOT/'web') as url,chromium() as browser:
     bLookout:[W(-7950.72,13.66,-585.28),W(-7955.85,13.45,-583.78)],
     westTerminal:[W(-7944.18,2.66,-592.93),W(-7933.39,2.45,-585.76)]
   }
+"""+(CHECK_L_TRANSFER if args.check_L_transfer else "")+"""
   window.drawTapiola=(k)=>{
     const [a,b]=views[k]
     camera.position.set(...a);camera.lookAt(...b)
@@ -115,6 +118,10 @@ with serve(ROOT/'web') as url,chromium() as browser:
   }
   return {fits,banks:v.plan.banks.map(b=>[b.id,b.high[1]-b.low[1],Math.hypot(b.high[0]-b.low[0],b.high[2]-b.low[2])])}
  }""",dict(quality=args.quality,data=fixture)),flush=True)
+ if args.check_L_transfer:
+  check=page.evaluate('checkTapiolaLTransfer()')
+  print(check,flush=True)
+  assert not check['errors'],check['errors'][:20]
  for name in ['deck','deckReverse','westBank','eastBank','westHall','eastHall','gallery','galleryView','eastHub','bLookout','westTerminal']:
   print(page.evaluate('name=>drawTapiola(name)',name),flush=True)
   page.screenshot(path=results/(name+'.png'))

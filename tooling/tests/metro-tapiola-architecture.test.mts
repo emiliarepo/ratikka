@@ -78,3 +78,17 @@ test('shared floors have no doubled fill and no internal boundary across the lon
     if(u>5&&u<d-6)assert.ok(Math.abs(v)>1.59,'ghost wall crosses the common walk aisle')
   }
 })
+
+test('the east L apron reaches the useful comb width without moving either lower bank',()=>{
+  const plan=tapiolaPlan(levels)
+  const {walkable}=galleryCells(plan.rooms)
+  const east=plan.banks.find(b=>b.id==='eastLower')!,west=plan.banks.find(b=>b.id==='westLower')!
+  assert.deepEqual(east.high,[-7834.194,levels.hall,-603.643])
+  assert.deepEqual(west.high,[-7940.395,levels.hall,-573.052])
+  const [x,y,z]=east.high,len=length([east.low,east.high])
+  const ax=(x-east.low[0])/len,az=(z-east.low[2])/len
+  for(const s of [-1.75,0,1.75])for(const offset of [s-.28,s,s+.28])for(const meters of [.18,.27,1.15]){
+    assert.ok(walkable([x+meters*ax-offset*az,y,z+meters*az+offset*ax]),
+      'apron must meet each lower bank lane without an unsupported narrow side')
+  }
+})
