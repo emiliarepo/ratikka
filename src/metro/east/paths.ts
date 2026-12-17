@@ -72,11 +72,11 @@ export function eastSpine(point:Door, landing:Point) {
     // Hakaniemi: the two separate concourses connect via the long bank
     // and a transverse lower passage to a short final flight on the island.
     case 'n189412266': {
-      const route=path(lead(7.5),[203,-1287],[220,-1287],[212,-1230],[225.7,-1230])
+      const route=path(lead(7.5),[201,-1287],[220,-1287],[212,-1230],[225.7,-1230])
       route.flight(1,2.1,8.2)
       route.flight(3,-18.7,46.5)
       route.flight(5,y,5.6,.38)
-      return route.hall(2,.8,9.3)
+      return route.hall(2,.45,10.96)
     }
     case 'n189415882': {
       const route=path(lead(16),[217.81,-1080.29],[216.76,-1117.76],[231.19,-1118.38])
