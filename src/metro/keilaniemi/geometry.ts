@@ -62,20 +62,29 @@ export function bend(start:XZ,end:XZ,head:number,tail:number,h0:number,h1:number
     const dz=u*u*(a[1]-start[1])+2*u*t*(b[1]-a[1])+t*t*(end[1]-b[1])
     return {px,pz,bearing:Math.atan2(dx,-dz)}
   }
-  const n=144,arc=[0]
-  let prev=at(0)
-  for(let i=1;i<=n;i++){
-    const p=at(i/n)
-    arc.push(arc[arc.length-1]+Math.hypot(p.px-prev.px,p.pz-prev.pz))
-    prev=p
+  function speed(t:number){
+    const u=1-t
+    return 3*Math.hypot(
+      u*u*(a[0]-start[0])+2*u*t*(b[0]-a[0])+t*t*(end[0]-b[0]),
+      u*u*(a[1]-start[1])+2*u*t*(b[1]-a[1])+t*t*(end[1]-b[1]))
   }
+  function distance(a:number,b:number){
+    return (b-a)/6*(speed(a)+4*speed((a+b)*.5)+speed(b))
+  }
+  const n=256,arc=[0]
+  for(let i=1;i<=n;i++)arc.push(arc[i-1]+distance((i-1)/n,i/n))
   const length=arc[n]
   return {length,pose(s){
     if(s<=0)return at(0)
     if(s>=length)return at(1)
     let l=0,r=n
     while(r-l>1){const m=(l+r)>>>1;if(arc[m]<s)l=m;else r=m}
-    return at((l+(s-arc[l])/(arc[r]-arc[l]))/n)
+    const from=l/n,to=r/n,want=s-arc[l]
+    let t=(l+want/(arc[r]-arc[l]))/n
+    // Interpolating parameter time within the interval exaggerates speed
+    // on either side of a bend. Invert the local integrated distance.
+    for(let i=0;i<2;i++)t=Math.max(from,Math.min(to,t-(distance(from,t)-want)/speed(t)))
+    return at(t)
   }}
 }
 
