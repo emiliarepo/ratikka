@@ -7,7 +7,7 @@ import type {JourneyInput} from '../core/session.js'
 import {stationFrame,type Obstacle,type Point,type Station} from './stations/frame.js'
 import {M300_DOORS,M300_DOOR_WIDTH} from './m300/index.js'
 import {Dispatch,isSavedHolds,type SavedHold} from './dispatch.js'
-import {doorSeconds,shift,type MetroFrame,type MetroService} from './service.js'
+import {doorSeconds,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
 
 export type MetroRole='walk'|'ride'|'drive'
 export type DirectionId=0|1
@@ -136,6 +136,27 @@ export function isMetroSave(value:unknown,service:MetroService):value is MetroSa
   return true
 }
 
+// Compare the saved state to the exact clock and dispatch decisions
+// that Ride will sample, without moving the player, reinterpreting a
+// delayed train as Drive, or manufacturing missing historical holds.
+function rideTimetableMatches(route:MetroRoute,run:MetroRun,t:MetroTrainSave,clock:number,holds:Adjustments){
+  const step=1/60,positionSlop=.075
+  const at=route.sample(run,clock,t.offset,holds),next=route.sample(run,clock+step,t.offset,holds)
+  const travel=next.s-t.s,maxTravel=Math.max(at.speed,next.speed)*step+positionSlop
+  return !at.path&&!next.path&&Math.abs(at.s-t.s)<=positionSlop&&
+    Math.abs(at.speed-t.speed)<=.25&&Math.abs(at.doors-t.doors)<=.15&&at.stop===t.stop&&
+    travel>=-positionSlop&&travel<=maxTravel
+}
+
+export function metroResumeIssue(save:MetroSave,service:MetroService):'ride-timetable-mismatch'|undefined{
+  if(save.mode!=='ride'||!save.train||!isMetroSave(save,service))return
+  const route=service.routes[save.direction],t=locateTrain(save.train,save.station,route)!
+  const run=route.runs.find(r=>r.id===t.runId)!
+  const dispatch=new Dispatch()
+  if(dispatch.load(service,save.holds??[])&&!rideTimetableMatches(route,run,t,save.time,dispatch.changes))
+    return 'ride-timetable-mismatch'
+}
+
 function distance(a:{x:number;z:number},b:{x:number;z:number}){
   return Math.hypot(a.x-b.x,a.z-b.z)
 }
@@ -227,13 +248,18 @@ export class MetroJourney {
       },
     }
   }
-  restore(save:MetroSave):boolean{
+  restore(save:MetroSave,verifyRideTimetable=false):boolean{
     if(!isMetroSave(save,this.service))return false
     if(save.eastAccess&&(!this.eastern||save.eastAccess.asset!==this.eastern.pack||
        save.direction!==save.eastAccess.deck||!this.eastern.supports(save.eastAccess.entrance,save.direction)))return false
     const dispatch=new Dispatch()
     if(!dispatch.load(this.service,save.holds??[]))return false
-    const station=this.service.routes[save.direction].stations.find(s=>s.id===save.station)
+    const route=this.service.routes[save.direction],t=save.train&&locateTrain(save.train,save.station,route)
+    const run=t&&route.runs.find(r=>r.id===t.runId)
+    if(save.train&&(!run||!t))return false
+    if(verifyRideTimetable&&save.mode==='ride'&&run&&t&&!rideTimetableMatches(route,run,t,save.time,dispatch.changes))
+      return false
+    const station=route.stations.find(s=>s.id===save.station)
     if(!station)return false
     const person={...save.person}
     let entrance=station.entrances[0]
@@ -264,14 +290,11 @@ export class MetroJourney {
     this.dispatch=dispatch
     this.person=person
     this.lastEntrance=entrance?.id??''
-    if(save.mode==='walk'||!save.train){
+    if(save.mode==='walk'||!t||!run){
       this.train=undefined
       this.opening=false
       return true
     }
-    const run=this.route.runs.find(r=>r.id===save.train!.runId)
-    if(!run)return false
-    const t=locateTrain(save.train,save.station,this.route)!
     this.train={
       run,offset:t.offset,s:t.s,speed:t.speed,doors:t.doors,
       stop:t.stop,next:t.next,
