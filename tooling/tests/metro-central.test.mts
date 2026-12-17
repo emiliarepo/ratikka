@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Texture,Vector3} from 'three'
 import {accessPoints} from '../web/metro/entrances/index.js'
+import {centralPlatform} from '../web/metro/central/platform.js'
 import {compassFrame} from '../web/metro/central/kompassi.js'
 import {centralHall} from '../web/metro/central/hall.js'
 import {passage} from '../web/metro/passage/layout.js'
-import {Batch,type Point,type Station} from '../web/metro/stations/frame.js'
+import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
 
 // The six public entrances and existing berths in docs/metro-sources.md.
 // Keep coverage available to CI without an archived city.
@@ -35,7 +36,7 @@ const university:Station={
 }
 const routes=(s:Station)=>accessPoints([s]).map(p=>passage(s,p,0))
 
-test('Kompassitaso and Opintoputki converge; Kamppi entrances descend at opposite ends',()=>{
+test('Kompassitaso and the University ticket hall converge; Kamppi entrances descend at opposite ends',()=>{
   for(const station of [railway,university,kamppi]){
     const [a,b]=routes(station)
     for(const delta of [-5,0,9,23]){
@@ -62,6 +63,46 @@ test('both Asematunneli approaches reach opposite side flights in the same Kompa
       assert.ok(Math.hypot(p.x-x,p.y-y,p.z-z)<.001)
     }
   }
+})
+
+test('facing the exits from the University metro bank, A continues ahead and B diverges right',()=>{
+  const [a,b]=routes(university)
+  const p=a.sample(a.hall!.start)
+  function local(route:typeof a,distance:number){
+    const q=route.sample(route.hall!.start-distance)
+    return (q.x-p.x)*Math.cos(p.bearing)+(q.z-p.z)*Math.sin(p.bearing)
+  }
+  assert.ok(Math.abs(local(a,9))<.002)
+  assert.ok(local(b,9)<-2.1)
+})
+
+test('the University island has closed core bays but walkable routes to both platform edges',()=>{
+  const frame=stationFrame(university),b=new Batch(frame.world)
+  const landings=university.entrances.map(e=>frame.local(e.landing))
+  const colliders:{x:number;z:number;radius:number}[]=[]
+  const noop=()=>{}
+  centralPlatform({station:university,frame,landings,solid:b,
+    block:(x,z,radius)=>colliders.push({x,z,radius}),bench:noop,sign:noop,diagram:0,high:true})
+  const group=new Group(),dispose=b.finish(group)
+  group.updateMatrixWorld(true)
+  function blocked(x:number,z:number){
+    return colliders.some(o=>Math.hypot(o.x-x,o.z-z)<o.radius+.25)
+  }
+  const swept=(x:number)=>{
+    for(let d=-frame.half(x)+1;d<frame.half(x)-.8;d+=.14)if(blocked(x,d))return false
+    return true
+  }
+  for(const x of [6.1,40.05,74.95,109.85])assert.ok(swept(x),'no crossing at '+x)
+  for(const x of [17,34,52,68,85,96,120,136]){
+    assert.ok(blocked(x,0),'phantom passage behind glazing at '+x)
+    const world=frame.world([x,1.66,frame.half(x)-2])
+    const target=frame.world([x,1.66,0])
+    const ray=new Raycaster(new Vector3(...world),new Vector3(...target).sub(new Vector3(...world)).normalize())
+    assert.ok(ray.intersectObject(group).length,'missing rendered wall at '+x)
+  }
+  for(const x of [17,39,61,97,125])for(const side of [-1,1])
+    assert.ok(!blocked(x,side*(frame.half(x)-2.5)),'obstructed through boarding aisle')
+  dispose()
 })
 
 test('the Vilhonkatu approach descends continuously without carrying a stationary player',()=>{

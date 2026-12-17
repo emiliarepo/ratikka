@@ -1,3 +1,4 @@
+import {universityHall} from './university.js'
 import {pave} from './paving.js'
 import {kompassitaso} from './kompassi.js'
 import {CanvasTexture,SRGBColorSpace} from 'three'
@@ -28,6 +29,16 @@ export function centralAtlas(hall:TicketHall){
       c.fillStyle=i===0?'#be311d':i===2?'#225796':'#fffae9';c.fillRect(0,y,1024,192)
       c.font='bold 110px Arial';c.fillStyle=i===3?'#ae2018':'#ffffff';c.textAlign='center'
       c.fillText(i===0?'Rautatientori   Järnvägstorget':i===2?'KIOSKI':'GRILLI',512,y+136,964)
+      return
+    }
+    if(hall.stationId==='1000104'&&i===0){
+      c.fillStyle='#bd241b';c.fillRect(0,y,1024,106)
+      c.textAlign='left';c.fillStyle='#fff9ed';c.font='bold 64px Arial'
+      c.fillText('Helsingin yliopisto  ·  Helsingfors universitet',17,y+75,990)
+      c.fillStyle='#f9faf7';c.fillRect(0,y+106,1024,86)
+      c.fillStyle='#18598b';c.font='bold 54px Arial'
+      c.fillText('↑  A   Kaisaniemenkatu',17,y+164,474)
+      c.fillText('Vilhonkatu   B  →',535,y+164,474)
       return
     }
     if(!hall.hasCompass&&i===1){
@@ -121,6 +132,7 @@ function ticketMachine(b:Batch,s:number,z:number){
 
 export function centralHall(hall:TicketHall,batches:HallBatches,high:boolean){
   if(hall.hasCompass)return kompassitaso(hall,batches,high)
+  if(hall.stationId==='1000104')return universityHall(hall,batches,high)
   const {plain:b,tiles,lining,hallSigns}=batches
   const {start:a,end:e,halfWidth:w,ceiling:h}=hall
   const uni=hall.stationId==='1000104', glass=west(hall)

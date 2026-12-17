@@ -15,7 +15,9 @@ export function lobbyApproach(layout:Shape,hall:TicketHall,b:Batch,tiles:Batch,s
   const span=e-a
   const wide=span>8&&!ramp&&!belt
   const roof=high?5.39:west?3.46:3.34
-  const width=(s:number)=>1.81+(wide?Math.min(high?5.9:university?2.54:2.08,(s-a)*1.36,(e-s)*1.36):0)
+  const intoHall=university&&!belt&&e===hall.start
+  const width=(s:number)=>1.81+(wide||intoHall?
+    Math.min(high?5.9:university?2.54:2.08,(s-a)*1.36,(e-s)*1.36+(intoHall?1.46:0)):0)
   const n=Math.ceil(span/(wide?.89:.43))
   const box=b.box.bind(b)
   const light=(s:number)=>.76+.18*Math.cos(2.21*s)
@@ -46,9 +48,6 @@ export function lobbyApproach(layout:Shape,hall:TicketHall,b:Batch,tiles:Batch,s
           b.quad([x-.087,h,z-.102],[x+.087,h,z-.102],[x+.087,h,z+.102],[x-.087,h,z+.102],warm)
         }
       }
-    }
-    if(!belt&&wide&&university&&!(i%2)){
-      b.quad([u,.002,-l],[u,.002,l],[u+.21,.002,l],[u+.21,.002,-l],0x819588)
     }
     for(const k of sides){
       const p=(s:number,y:number,d=0):Point=>[s,y,k*(width(s)-d)]
@@ -152,6 +151,6 @@ export function lobbyApproach(layout:Shape,hall:TicketHall,b:Batch,tiles:Batch,s
   for(const s of [a,e]){
     const h=crown(s)
     if(h>3.32)box(s,3.3,0,.08,h-3.3,3.63,black)
-    for(const k of sides)box(s,0,k*1.816,.066,h,.063,steel)
+    for(const k of sides)box(s,0,k*(width(s)+.006),.066,h,.063,steel)
   }
 }

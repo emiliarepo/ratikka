@@ -70,10 +70,12 @@ export function concourseStone(hall:TicketHall,high:boolean){
       c.beginPath();c.moveTo(11.3,0);c.arc(11.3,0,1.13,a,a+Math.PI/4);c.fill()
     }
   }else if(uni){
-    c.fillStyle='#78927e'
-    for(let x=0;x<length;x+=pitch*4)c.fillRect(x,-w,pitch*.68,w*2)
-    c.beginPath();c.moveTo(length,-3.3);c.lineTo(0,2.1)
-    c.strokeStyle='#3c3637';c.lineWidth=.23;c.stroke()
+    c.fillStyle='#a1ae92'
+    for(let x=3.15;x<10.9;x+=1.38)c.fillRect(x,-4.62+(x-3.15)*.024,.253,9.24)
+    c.fillStyle='#c8b49a'
+    c.beginPath();c.ellipse(12.99,.53,2.55,4.17,0,0,Math.PI*2);c.fill()
+    c.beginPath();c.moveTo(length,-2.16);c.lineTo(12.92,-.9)
+    c.strokeStyle='#62584e';c.lineWidth=.145;c.stroke()
   }else{
     c.fillStyle=west?'#625b51':'#7d7a71'
     for(const k of [-1,1]){
@@ -111,6 +113,12 @@ export function concourseStone(hall:TicketHall,high:boolean){
         spill(x,k*d,.22,rail?1.08:.18,lamp,west?.34:.15)
       }
     }
+  }
+  if(uni){
+    spill(13.14,.44,3.26,5.65,'255,226,234',.54)
+    spill(8.97,-5.7,4.78,1.92,'249,210,137',.35)
+    spill(10.47,6.1,3.1,1.2,'211,143,190',.22)
+    spill(6.11,-7.2,3.18,2.83,'249,218,156',.42)
   }
   if(rail){
     spill(22.7,-8.4,6.21,4.19,'255,249,210',.59)

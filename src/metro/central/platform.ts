@@ -37,6 +37,40 @@ export function centralPlatform(ctx:Platform){
   if(!isCentral(station.id))return false
   const rail=station.id==='1000103',uni=station.id==='1000104'
   const box=b.box.bind(b)
+  // The University has an island. What reads as two halls is the thick
+  // enclosed centre with glazed sides, not a second space to walk behind
+  // two freestanding screens. Keep narrow transverse links and leave the
+  // shared bank landing clear. The packed deck and track edges stay fixed.
+  const centres=uni?[[13,38.3],[41.8,73.2],[76.7,108.1],[111.6,length-5.8]] as const:[]
+  for(const [left,right] of centres){
+    const radial=(x:number)=>half(x)-8.39
+    for(const z of [-1,1]){
+      const outer=(x:number,y:number):Point=>[x,y,z*radial(x)]
+      const leftIn:Point=[left,0,0],rightIn:Point=[right,0,0]
+      b.quad(outer(left,0),outer(right,0),outer(right,4.14),outer(left,4.14),0x637177)
+      b.quad(leftIn,outer(left,0),outer(left,4.14),[left,4.14,0],0x8e8f89,[.47,.65,1.08,.88])
+      b.quad(rightIn,outer(right,0),outer(right,4.14),[right,4.14,0],0xa4a09a,[.47,.65,1.08,.88])
+      b.quad([left,4.14,0],[right,4.14,0],outer(right,4.14),outer(left,4.14),0x727470)
+    }
+    // Closed border plus sparse interior fill to handle old walking saves.
+    // 0.8 m circles, with overlapping centers, cannot be threaded through.
+    for(let x=left+.71;x<right;x+=1.13){
+      for(const z of [-1,1])block(x,z*(radial(x)-.54),.7)
+    }
+    for(let x=left+1.6;x<right-.88;x+=2.21){
+      for(let d=-radial(x)+1.82;d<radial(x)-1;d+=2.18)block(x,d,1.52)
+    }
+    for(const x of [left+.62,right-.62]){
+      for(let d=-radial(x)+.59;d<radial(x)-.3;d+=.88)block(x,d,.77)
+    }
+    // Low return across the sides, not another track gap.
+    for(const x of [left-.185,right+.185]){
+      const r=radial(x)
+      box(x,3.55,0,.37,.59,r*2+2.01,0xa6a39b)
+      box(x,3.49,0,.24,.055,r*2+.32,0xcac6b9)
+      box(x,3.468,0,.13,.025,r*2-.38,0xffeee0)
+    }
+  }
   for(const k of sides){
     if(uni){
       trackLines(ctx,k)
@@ -47,12 +81,14 @@ export function centralPlatform(ctx:Platform){
         b.quad(ceiling(x,3.85),ceiling(end,3.85),ceiling(end,5.34),ceiling(x,5.34),0x554f49)
       }
     }
-    const n=uni?5:7
+    const n=uni?centres.length:7
     const pitch=(length-10)/n
-    const w=uni?pitch-3.1:rail?8.4:10.4
     for(let i=0;i<n;i++){
-      const x=5+pitch*(i+.5),z=k*(half(x)-(rail?8.82:8.39))
-      if(landings.some(([u,,v])=>Math.abs(x-u)<w/2+9.1&&Math.abs(z-v)<6))continue
+      const [left,right]=centres[i]??[0,0]
+      const w=uni?right-left-1.6:rail?8.4:10.4
+      const x=uni?(left+right)/2:5+pitch*(i+.5)
+      const z=k*(half(x)-(rail?8.82:8.39))
+      if(!uni&&landings.some(([u,,v])=>Math.abs(x-u)<w/2+9.1&&Math.abs(z-v)<6))continue
       const r=rail?1.46:uni?.63:1.04,edge=w/2-r
       for(let j=0;j<=Math.ceil(2*edge/.64);j++)block(x-edge+2*edge*j/Math.ceil(2*edge/.64),z,r)
       const palette=rail?0xc9bca5:uni?0xc6c6bf:0xb08b69
@@ -165,6 +201,25 @@ export function centralThreshold(station:Station,b:Batch,sign:Platform['sign'],i
     }
     box(x(run/2),3.06,z+k*1.41,run,.05,.139,0xfffae7)
     sign([x(run/2-k*s*1.65),2.61,edge+k*.16],[x(run/2+k*s*1.65),2.61,edge+k*.16],.28,0)
+  }
+  if(uni){
+    // June 2026 lower threshold: ochre landing pad, glazed lifts to the
+    // left when walking out, and steel ceiling over the three-lane bank.
+    b.quad([front-s*2.7,.006,z-3.52],[front-s*2.7,.006,z+5.23],
+      [x(run),.006,z+5.23],[x(run),.006,z-3.52],0x9c6a50)
+    for(let t=-2.56;t<run;t+=1.39)for(const d of [-3.02,2.08,4.62]){
+      const u=x(t),v=z+d
+      b.quad([u-.108,.009,v-.108],[u+.108,.009,v-.108],[u+.108,.009,v+.108],[u-.108,.009,v+.108],0x55616a)
+    }
+    const outer=front+s*Math.min(1.34,run*.63)
+    for(const d of [z+3.32,z+4.46]){
+      box(outer,0,d,.173,2.98,1.15,0x626765)
+      const u=outer-s*.102
+      for(const k of sides)box(u,.113,d+k*.246,.05,2.26,.472,0x677e7d)
+      box(u-s*.038,2.48,d,.09,.19,1.11,red)
+      box(u-s*.043,2.39,d,.09,.09,1.11,0xf3e7d3)
+    }
+    for(const k of [-1,1])box(front+s*.21,3.22,z+k*3.93,.89,.118,.24,0xffeac5)
   }
   const bank=run-lead,steps=Math.max(1,Math.floor(bank/.31))
   const rise=Math.min(2.94,bank*.52)
