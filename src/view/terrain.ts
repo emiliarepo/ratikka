@@ -600,11 +600,11 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     }
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'>,level:TerrainLevel,mobile?:boolean,retained?:TerrainMesh['material']){
+  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'>,level:TerrainLevel,mobile?:boolean,retained?:TerrainMesh['material']){
     const opening=cut?.(tile.x,tile.z,SIZE)
     const material=retained??surface(shared,tile,null,null,opening)
     // Coarser triangles can cross the track beyond the retaining wall.
-    if(opening)level=0
+    if(opening||tile.fineTerrain)level=0
     // Stream the 1 m grid in 96 m patches on desktop. Mobile also
     // splits the 2 m grid to defer uploads. Omit the device flag for a
     // whole tile in shader warmup and offline geometry checks.
