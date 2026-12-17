@@ -1,7 +1,7 @@
 import type { Point } from '../stations/frame.js'
 
 type Anchor=readonly [x:number,z:number]
-export type TapiolaLevel='M'|'L'|'west-half'|'T'|'1'|'2'
+export type TapiolaLevel='M'|'L'|'west-half'|'-1'|'T'|'1'|'2'
 export const tapiolaId='2000103'
 
 // Same projected local metres as the city compiler. Centreline evidence
@@ -25,8 +25,8 @@ type Key=keyof typeof anchor
 export const tapiolaEntrances=[
   {id:'n5002657888',label:'A',level:'T',at:anchor.busA,via:'AINOA · Heikintori',claim:'terminal-track model only'},
   {id:'n4104748835',label:'B',level:'2',at:anchor.sammonB,via:'Sammonsilta',claim:'level 2 footprint only'},
-  {id:'n6295234700',label:'G',level:'T',at:anchor.windG,via:'Itätuulenkuja',claim:'terminal threshold; current surface status unresolved'},
-  {id:'n6901808975',label:'H',level:'1',at:anchor.helmaH,via:'Helmakuja',claim:'elevated opening, unverified height'},
+  {id:'n6295234700',label:'G',level:'-1',at:anchor.windG,via:'Itätuulenkuja',claim:'street level distinct from bus level; lower threshold unresolved'},
+  {id:'n6901808975',label:'H',level:'1',at:anchor.helmaH,via:'Helmakuja',claim:'elevated entrance; public deck datum only'},
 ] as const
 
 export interface TapiolaProfile {
@@ -70,12 +70,11 @@ export function tapiolaPlan(profile:TapiolaProfile){
     {id:'westSwitch',kind:'vestibule',waypoints:poly(['westLongFoot','westMiddle'],w),half:1.88,source:[474426746]},
     {id:'terminalWest',kind:'terminal',waypoints:[pos('busA',t),[-7943.389,t,-589.016],pos('westLobby',t),pos('westLongHead',t)],half:2.34,
       source:[1374438616,474426754,474426757]},
-    // The operator identifies lower G near the east side of the bus level.
-    // The sourced corridor alone doesn't resolve every door, ramp or lift;
-    // don't build a fictional lift or stair through the level-1 H model.
+    // The bus-level gallery is not the lower street-floor G doorway.
+    // Stop this fixture short of the lift lobby until its vertical routes
+    // are supported: no one can accidentally connect G on the bus slab.
     {id:'terminalEast',kind:'terminal',waypoints:[pos('eastLongHead',t),[-7880.498,t,-548.808],[-7881.954,t,-548.333],
-      [-7844.91,t,-548.234],[-7843.604,t,-548.609],[-7843.209,t,-547.026],[-7838.176,t,-548.382],pos('windG',t)],
-      half:1.76,source:[669641879,671511155,671511156]},
+      [-7844.91,t,-548.234],[-7843.604,t,-548.609]],half:1.76,source:[669641879,671511156]},
   ]
   const banks:Bank[]=[
     {id:'westLower',kind:'platform',low:pos('westFoot',m),high:pos('westHead',l),lanes:3,source:474426740},

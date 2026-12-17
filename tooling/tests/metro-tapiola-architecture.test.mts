@@ -13,10 +13,13 @@ function length(points:Point[]){
 test('Tapiola remains an opt-in architecture fixture with published named levels',()=>{
   assert.equal(tapiolaId,'2000103')
   assert.deepEqual(tapiolaEntrances.map(e=>[e.id,e.label,e.level]),[
-    ['n5002657888','A','T'],['n4104748835','B','2'],['n6295234700','G','T'],['n6901808975','H','1']
+    ['n5002657888','A','T'],['n4104748835','B','2'],['n6295234700','G','-1'],['n6901808975','H','1']
   ])
   assert.equal(tapiolaPlan(levels).ledges.length,0,'never infer an elevated floor from a stored node')
-  const profile=tapiolaPlan({...levels,helmakuja:8.28,sammonsilta:12})
+  const lower=tapiolaEntrances.find(e=>e.label==='G')!
+  assert.ok(!tapiolaPlan(levels).rooms.some(r=>r.waypoints.some(p=>p[0]===lower.at[0]&&p[2]===lower.at[1])),
+    'do not join the bus-level hall onto the lower street doorway')
+  const profile=tapiolaPlan({...levels,helmakuja:8.097,sammonsilta:12})
   assert.deepEqual(profile.ledges.map(p=>[p.label,p.level,p.source]),[['B','2',629358010],['H','1',737205992]])
   assert.throws(()=>tapiolaPlan({...levels,helmakuja:7,sammonsilta:7}),/Invalid Tapiola level sequence/)
   assert.throws(()=>tapiolaPlan({...levels,hall:-22}),/flight exceeds fitted envelope/)

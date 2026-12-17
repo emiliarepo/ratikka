@@ -43,7 +43,7 @@ with serve(ROOT/'web') as url,chromium() as browser:
   const z=data?.heightStudy.floor??-24
   const fixture=data?.stationFixture??{id:'2000103',fi:'Tapiola',sv:'Hagalund',platform:[
     [-7929.106,z,-565.858],[-7842.311,z,-589.660],[-7846.701,z,-605.606],[-7933.408,z,-581.489]],entrances:[]}
-  const grade={platform:z,hall:-17.2,westHalf:-9.0,terminal:1,helmakuja:7.8,sammonsilta:12.0};
+  const grade={platform:z,hall:-17.2,westHalf:-9.0,terminal:1,helmakuja:8.097,sammonsilta:12.0};
   const v=createTapiola(fixture,quality,grade)
   const frame=stationFrame(fixture), scene=new T.Scene(),camera=new T.PerspectiveCamera(63,innerWidth/innerHeight,.04,600)
   const hemi=new T.HemisphereLight(0xfffaf0,0x596062,1.93)
