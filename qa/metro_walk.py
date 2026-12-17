@@ -118,6 +118,9 @@ def check(browser, url, args):
         back=page.evaluate("window.stepWalk('return')")
         assert back[1] and back[0]<args.hz*5,(i,station,back)
         page.evaluate("window.stepWalk('threshold')")
+        if page.evaluate("window.requestedDoor==='n1369465775'"):
+            label=page.text_content('#metro-route')
+            assert label.startswith('Via B · '),label
         snap('6-return')
         page.evaluate("window.stepWalk('street')")
         page.keyboard.up('w')
