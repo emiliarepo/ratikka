@@ -143,7 +143,7 @@ export function signs(station:Station,line:readonly Station[]){
       c.fillStyle=i===0?'#c93320':i<eastbound||i===combined?'#124b41':'#18232b'
       c.fillRect(0,y,1024,160)
       c.textBaseline='middle'
-      if(atJunction&&(i===eastbound||i===westbound)){
+      if((atJunction||station.id==='2000102')&&(i===eastbound||i===westbound)){
         serviceBoard(c,y,i-eastbound)
         return
       }

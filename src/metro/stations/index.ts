@@ -1,6 +1,6 @@
 import {createKeilaniemiPlatform} from '../keilaniemi/platform.js'
 import {KEILANIEMI} from '../keilaniemi/geometry.js'
-import {aaltoSeating,aaltoThreshold} from '../aalto/platform.js'
+import {aaltoCrown,aaltoSeating,aaltoThreshold} from '../aalto/platform.js'
 import {AALTO_CAMPUS} from '../aalto/layout.js'
 import {centralPlatform,centralThreshold} from '../central/platform.js'
 import {harbourPlatform} from '../west/harbour.js'
@@ -52,7 +52,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     solid.quad(a,b,c,d,white,[1.9,1.9,1.9,1.9])
   }
 
-  if(island)islandCeiling(island,frame,solid,rock,high)
+  const roofDispose=corten?aaltoCrown(frame,solid,rock,high,group):undefined
+  if(island&&island!=='corten')islandCeiling(island,frame,solid,rock,high)
   for(const s of sides){
     const edge=(x:number,y:number,inset:number):Point=>[x,y,s*(half(x)-inset)]
     // A single barrel spans the narrow island. Its spring line meets both bore portals.
@@ -595,7 +596,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   }
 
   const dispose=[solid,rock,tiles,letters,dots].map(b=>b.finish(group))
-  return {group,centre,dispose(){for(const release of dispose)release();atlas.dispose()}}
+  return {group,centre,dispose(){for(const release of dispose)release();roofDispose?.();atlas.dispose()}}
 }
 
 export function createStations(stations:readonly Station[],quality:Quality){

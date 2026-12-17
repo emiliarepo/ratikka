@@ -1,4 +1,6 @@
+import {AALTO} from '../metro/aalto/layout.js'
 import {KEILANIEMI,keilaReplacementIds} from '../metro/keilaniemi/geometry.js'
+import {aaltoTietotieBuilding} from '../metro/aalto/entrances.js'
 import {createMetrosilta} from '../metrosilta/index.js'
 import {createJunatie} from '../junatie/index.js'
 import {campus} from './central.js'
@@ -178,6 +180,8 @@ export class CityView {
     this.replacements=cityReplacements(expanded)
     if(metro?.stations.some(s=>s.id===KEILANIEMI))
       this.replacements=new Set([...this.replacements,...keilaReplacementIds])
+    if(metro?.stations.some(s=>s.id===AALTO))
+      this.replacements=new Set([...this.replacements,aaltoTietotieBuilding])
     this.buildings=buildingKit(weather,this.replacements)
     this.flora=createFlora()
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)

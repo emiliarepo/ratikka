@@ -9,7 +9,7 @@ type XY=readonly [number,number]
 interface Approach {entrance:string;x:number;y:number;z:number;bearing:number}
 interface Segment {s:number;x:number;z:number;bearing:number;radius:number;length:number}
 export interface AaltoFlight {s:number;run:number;base:number;rise:number;speed:number;lanes:2|3}
-export interface AaltoLevels {door:'A'|'B';halls:[number,number];flights:AaltoFlight[];landings:[number,number];length:number}
+export interface AaltoLevels {machines:readonly {s:number;offset:number}[];door:'A'|'B';halls:[number,number];flights:AaltoFlight[];landings:[number,number];length:number}
 
 // ALA vertical schedule and OSM projected axes, tested against the packed
 // −16.5 m deck. The absolute vertical datum of the ALA sheet is unconfirmed.
@@ -50,7 +50,7 @@ function curves(start:XY,via:XY[],end:XY,radii:number[]){
     const q=spans.findLast(p=>p.s<=at)!,d=at-q.s,h=q.bearing,r=q.radius
     if(!r)return {px:q.x+d*Math.sin(h),pz:q.z-d*Math.cos(h),bearing:h}
     const angle=h+d/r
-    return {px:q.x+r*(Math.cos(h)-Math.cos(angle)),pz:q.z+r*(Math.sin(angle)-Math.sin(h)),bearing:angle}
+    return {px:q.x+r*(Math.cos(h)-Math.cos(angle)),pz:q.z+r*(Math.sin(h)-Math.sin(angle)),bearing:angle}
   }
   return {length,pose,legs,breaks:[...spans.map(p=>p.s),length]}
 }
@@ -67,9 +67,10 @@ export function aaltoApproach(station:Station,p:Approach,door:Entrance){
   hall.ceiling=a?7.46:4.21
   hall.hasShops=false
   hall.fixtures=hall.fixtures.filter(o=>o.kind==='reader'||o.kind==='lift')
-  hall.obstacles=hall.fixtures.filter(o=>o.kind==='reader').map(({s,offset})=>({s,offset,halfS:.24,halfOffset:.24}))
-  if(a)hall.obstacles.push({s:(hallStart+hallEnd)/2,offset:5.1,halfS:4.29,halfOffset:.57})
-  else for(const offset of [3.11,-3.12])hall.obstacles.push({s:hallEnd-3.89,offset,halfS:.48,halfOffset:.4})
+  const obstacles=hall.fixtures.filter(o=>o.kind==='reader').map(({s,offset})=>({s,offset,halfS:.24,halfOffset:.24}))
+  if(a)obstacles.push({s:(hallStart+hallEnd)/2,offset:5.1,halfS:4.29,halfOffset:.57})
+  else obstacles.push({s:hallEnd-3.89,offset:-3.12,halfS:.48,halfOffset:.4})
+  hall.obstacles=obstacles
   let level=p.y
   const flights:AaltoFlight[]=[]
   function flight(leg:number,offset:number,run:number,target:number,lanes:2|3){
@@ -87,7 +88,8 @@ export function aaltoApproach(station:Station,p:Approach,door:Entrance){
     flight(2,1.14,aaltoLevels.bLower,y,2)
   }
   const landing:[number,number]=[flights[1].s+flights[1].run,length]
-  const details:AaltoLevels={door:a?'A':'B',halls:[hallStart,hallEnd],flights,landings:landing,length}
+  const machines=a?[]:[{s:hallEnd-3.89,offset:-3.12},{s:flights[0].s+flights[0].run+3.1,offset:1.98}]
+  const details:AaltoLevels={machines,door:a?'A':'B',halls:[hallStart,hallEnd],flights,landings:landing,length}
   const grade=()=>undefined
   return {length,pose,flights,breaks,hall,grade,details}
 }

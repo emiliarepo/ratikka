@@ -1,4 +1,7 @@
-import type {Batch,Point,stationFrame} from '../stations/frame.js'
+import {Batch,type Point,type stationFrame} from '../stations/frame.js'
+
+import {perforation} from './material.js'
+import type {Group} from 'three'
 
 const wall=0xe0ded8,black=0x262724,orange=0xd04121,skirt=0x9e9c95,steel=0x646864
 type Frame=ReturnType<typeof stationFrame>
@@ -6,18 +9,19 @@ type Sign=(a:Point,b:Point,h:number,row:number)=>void
 
 // Authored ALA platform profile: a shallow folded Cor-Ten ceiling over the
 // boarding aisles, high pale slab walls and a continuous lit band at trackside.
-export function aaltoCrown({half,length}:Frame,solid:Batch,rock:Batch,high:boolean){
+export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high:boolean,group:Group){
+  const skin=perforation(high),copper=new Batch(world,skin)
   const n=Math.ceil(length/4.6),k=length/n,m=6
   const fold=(i:number,j:number):Point=>{
     const x=i*k
     return [x,5.64-(Math.sin(j*Math.PI/m)*(.47+Math.cos(i*.94+j*.76)*.24))-(i%3===1?.26:.03),
       (half(x)+4.67)*(j*2/m-1)]
   }
-  const tint=[0xa15c36,0x925434,0x9b6044,0xa36748,0xb27659,0x805038,0x86543b,0x9d694d]
+  const tint=[0x95614c,0x895740,0x9b664e,0x986952,0xa4765d,0x8b5e49,0x895944,0x996b56]
   for(let i=0;i<n;i++)for(let j=0;j<m;j++){
     const a=fold(i,j),b=fold(i+1,j),c=fold(i+1,j+1),d=fold(i,j+1),p=(i*3+j*5)%tint.length
-    solid.quad(a,b,c,c,tint[p],[.71,.89,1.07,1.07])
-    solid.quad(a,c,d,d,tint[(p+3)%tint.length],[.77,.9,.98,.98])
+    const v=(j+1)*.251
+    copper.quad(a,b,c,d,tint[p],[.84,.9,1.02,.92],1.2,1.08,v)
     segment(a,c,.014,0x4f3024)
     if(high)segment(a,d,.018,0x462e24)
   }
@@ -51,6 +55,8 @@ export function aaltoCrown({half,length}:Frame,solid:Batch,rock:Batch,high:boole
   }
   // Slate backs the folded panels in narrow gaps and at the end cuts.
   rock.quad([0,5.83,-half(0)-4.67],[length,5.83,-half(length)-4.67],[length,5.83,half(length)+4.67],[0,5.83,half(0)+4.67],0x383632)
+  const dispose=copper.finish(group)
+  return ()=>{dispose();skin.dispose()}
   function segment(a:Point,b:Point,w:number,color:number){
     solid.quad([a[0]-w,a[1]-.006,a[2]],[b[0]-w,b[1]-.006,b[2]],[b[0]+w,b[1]-.006,b[2]],[a[0]+w,a[1]-.006,a[2]],color)
   }
