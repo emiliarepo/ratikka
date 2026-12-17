@@ -199,7 +199,7 @@ export class CityView {
     if(atlas){
       this.eastAtlas=metro
       this.east=atlas.scene(quality?'high':'light')
-      this.eastTrack=createEastTracks(metro!.directions,metro!.stations,!!quality)
+      this.eastTrack=createEastTracks(metro!.directions,metro!.stations,!!quality,atlas.westFormation===true)
       this.eastLining=atlas.lining()
       this.ground.eastAccess=this.east.street
       this.replacements=new Set([...this.replacements,...eastShells])
@@ -271,7 +271,9 @@ export class CityView {
         this.crossings.root.add(this.junatie.group)
       }
     }
-    this.terrain=terrainKit(meta,horizon,weather,this.metrosilta?.terrainCut)
+    const approach=this.eastTrack?.westFormation,prior=this.metrosilta?.terrainCut
+    this.terrain=terrainKit(meta,horizon,weather,approach?
+      (x,z,size)=>(prior?.(x,z,size)??'')+approach.cut(x,z,size):prior,approach?.cut())
     this.layers.terrain.add(this.terrain.distant)
     if(this.piers)this.layers.bridges.add(this.piers.group)
     for(const g of [

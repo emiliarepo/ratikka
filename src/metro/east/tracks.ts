@@ -8,7 +8,7 @@ import {createItisWestApproach} from './itis-west-approach.js'
 
 /** Geometry for only the new common passenger track. No terrain cutting,
  * bridge structure or fictional route through the hidden fitted tails. */
-export function createEastTracks(directions:readonly Direction[],stations:readonly Station[],high:boolean){
+export function createEastTracks(directions:readonly Direction[],stations:readonly Station[],high:boolean,formationView=false){
   const group=new Group(),material=paint(),chunks:ReturnType<typeof chunk>[]=[]
   group.name='Eastern Metro running rails'
   function chunk(dir:Direction,start:number,end:number,bridge:boolean){
@@ -44,9 +44,9 @@ export function createEastTracks(directions:readonly Direction[],stations:readon
       }
     }
   }
-  const itis=createItisWestApproach(directions,stations,material)
+  const itis=createItisWestApproach(directions,stations,material,formationView)
   group.add(itis.group)
-  return {group,westSightline:itis.sightline,update({x,y,z}:{x:number;y:number;z:number}){
+  return {group,westSightline:itis.sightline,westFormation:itis.ground,update({x,y,z}:{x:number;y:number;z:number}){
     itis.update({x,y,z})
     for(const {bed,ties,centre,radius} of chunks){
       const d=Math.hypot(x-centre.x,z-centre.z)
