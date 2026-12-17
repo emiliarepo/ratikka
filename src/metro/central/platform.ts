@@ -1,0 +1,210 @@
+import type {Batch,Point,Station,stationFrame} from '../stations/frame.js'
+import {isCentral} from './shaft.js'
+
+interface Platform {
+  station:Station
+  frame:ReturnType<typeof stationFrame>
+  solid:Batch
+  landings:Point[]
+  block:(x:number,z:number,radius:number)=>void
+  bench:(x:number,z:number,side:number)=>void
+  sign:(p:Point,q:Point,h:number,row:number)=>void
+  diagram:number
+  high:boolean
+}
+const dark=0x32383d, steel=0xa9b1b1, red=0xc33121
+const sides=[-1,1]
+
+function trackLines({solid,frame:{length,half},high}:Platform,k:number){
+  // A continuous abstract diagram rather than a repeating advertising panel.
+  const n=Math.ceil(length/(high?.6:1.04))
+  const p=(x:number,y:number,d:number):Point=>[x,y,k*(half(x)+4.54-d)]
+  solid.quad(p(0,.49,0),p(length,.49,0),p(length,1.98,0),p(0,1.98,0),0xe8e8df,[.54,.54,.97,.97])
+  for(const [j,color] of [0x193e6b,0x34678b,0xc35731,0x333e48].entries()){
+    const y=(x:number)=>1.2+.49*Math.sin(.28*x+j*.84)+.14*Math.sin(.66*x-j)
+    const d=.007*(j+1)
+    for(let i=0;i<n;i++){
+      const a=length*i/n,b=length*(i+1)/n
+      solid.quad(p(a,y(a),d),p(b,y(b),d),p(b,y(b)+.055,d),p(a,y(a)+.055,d),color)
+    }
+  }
+}
+
+// Each row follows its boarding edge as the platform tapers. The through
+// openings between bays remain full-height, including the two bank landings.
+export function centralPlatform(ctx:Platform){
+  const {station,frame:{length,half},solid:b,landings,block,bench,sign,diagram,high}=ctx
+  if(!isCentral(station.id))return false
+  const rail=station.id==='1000103',uni=station.id==='1000104'
+  const box=b.box.bind(b)
+  for(const k of sides){
+    if(uni){
+      trackLines(ctx,k)
+      // Darker, recessed mesh between the outer and inner ceiling trays.
+      const ceiling=(x:number,d:number):Point=>[x,3.805,k*(half(x)-d)]
+      for(let x=0;x<length;x+=1.19){
+        const end=Math.min(length,x+1.16)
+        b.quad(ceiling(x,3.85),ceiling(end,3.85),ceiling(end,5.34),ceiling(x,5.34),0x554f49)
+      }
+    }
+    const n=uni?5:7
+    const pitch=(length-10)/n
+    const w=uni?pitch-3.1:rail?8.4:10.4
+    for(let i=0;i<n;i++){
+      const x=5+pitch*(i+.5),z=k*(half(x)-(rail?8.82:8.39))
+      if(landings.some(([u,,v])=>Math.abs(x-u)<w/2+9.1&&Math.abs(z-v)<6))continue
+      const r=rail?1.46:uni?.63:1.04,edge=w/2-r
+      for(let j=0;j<=Math.ceil(2*edge/.64);j++)block(x-edge+2*edge*j/Math.ceil(2*edge/.64),z,r)
+      const palette=rail?0xc9bca5:uni?0xc6c6bf:0xb08b69
+      // Rounded tile returns on the old pier cores; wood batten screens
+      // at Kamppi, square-jointed white enamel at the university.
+      for(const s of sides){
+        const dz=z+s*r
+        b.quad([x-edge,0,dz],[x+edge,0,dz],[x+edge,4.14,dz],[x-edge,4.14,dz],palette,[.54,.59,1.14,1])
+        const slices=high?14:8
+        for(let j=0;j<slices;j++){
+          const a=j*Math.PI/slices,c=(j+1)*Math.PI/slices
+          function point(angle:number,y:number,d=0):Point{
+            return [x+s*(edge+(r+d)*Math.sin(angle)),y,z+(r+d)*Math.cos(angle)]
+          }
+          for(const [low,up,color] of [[0,.23,dark],[.23,2.52,palette],[2.52,2.88,red],[2.88,4.14,palette]]){
+            const l=.83-.28*Math.sin(a),q=.83-.28*Math.sin(c)
+            b.quad(point(a,low),point(c,low),point(c,up),point(a,up),color,[l*.76,q*.76,q,l])
+          }
+          if(high&&rail)for(let y=.4;y<2.5;y+=.2){
+            b.quad(point(a,y,.006),point(c,y,.006),point(c,y+.013,.006),point(a,y+.013,.006),0x998e78)
+          }
+        }
+        box(x,0,dz,2*edge,.23,.058,dark)
+        box(x,2.49,dz,2*edge,.045,.045,steel)
+        if(uni)box(x,2.29,dz+s*.196,edge*2,.24,.048,0xe9e6d9)
+        box(x,2.53,dz,2*edge,.35,.052,red)
+        box(x,2.89,dz,2*edge,.08,.048,steel)
+        sign([x-s*1.52,2.539,dz+s*.032],[x+s*1.52,2.539,dz+s*.032],.332,0)
+        if(rail||uni){
+          const step=rail?.2:.4
+          if(high){
+            for(let u=-edge+.08;u<edge;u+=step)box(x+u,.23,dz+s*.006,.014,2.26,.012,rail?0xa69783:0x9ca6ab)
+            for(let y=.23+step;y<2.49;y+=step)box(x,y,dz+s*.009,2*edge,.014,.01,rail?0xa69783:0x9ca6ab)
+          }
+        }else{
+          const step=high?.137:.233
+          for(let u=-edge+.073;u<edge;u+=step)box(x+u,.23,dz+s*.031,step*.42,2.26,.069,0x6c4830)
+        }
+        if(rail){
+          box(x,.24,dz+s*.04,1.12,2.24,.043,0x765540)
+          for(let q=-4;q<=4;q++)box(x+q*.116,.24,dz+s*.064,.051,2.24,.04,0xa07958)
+        }else if(uni||i%2===1){
+          // Recessed windows with folded metal jambs and differentiated reflections.
+          for(const dx of uni?[-7.16,-3.58,0,3.58,7.16]:[2.12]){
+            box(x+dx,.23,dz+s*.093,3.54,2.23,.077,steel)
+            for(let j=0;j<3;j++){
+              const u=x+dx+(j-1)*1.13,face=dz+s*.142
+              b.quad([u-.535,.37,face],[u+.535,.37,face],[u+.535,2.37,face],[u-.535,2.37,face],
+                uni?0x536879:0x887358,[.17,.29,.86,.54])
+              box(u,2.15,face+s*.01,1.04,.061,.012,0xf6e2bb)
+              box(u,1.12,face+s*.01,1.06,.044,.012,steel)
+              if(uni){
+                // Muted image of the opposite platform lighting and line strip.
+                box(u,2.01,face+s*.01,1.05,.091,.012,0x793f35)
+                box(u,.41,face+s*.01,1.04,.28,.012,0x303943)
+              }
+            }
+          }
+        }
+        if(k===s){
+          const bx=rail||uni?x:x-1.82
+          if(uni){
+            // Yellow shell seats, dark floor inset, wall-side cantilever.
+            const face=dz+s*.59
+            for(const q of [-1,0,1])block(bx+q,face,.64)
+            box(bx,.002,face,3.54,.008,1.12,0x443f3b)
+            box(bx,.32,face,3,.105,.36,dark)
+            for(const q of [-1,1])box(bx+q,.01,face-s*.14,.12,.32,.28,steel)
+            for(let j=-2;j<=2;j++){
+              const u=bx+j*.59
+              box(u,.412,face,.56,.07,.53,0xe3b64c)
+              box(u,.5,face-s*.239,.56,.4,.06,0xe8c05e)
+              box(u,.9,face-s*.239,.56,.03,.08,steel)
+            }
+          }else bench(bx,dz+s*.59,s)
+          if(!rail&&!uni){
+            const panelZ=dz+s*.16
+            box(bx,1.03,dz+s*.107,2.74,1.21,.08,dark)
+            sign([bx-s*1.32,1.08,panelZ],[bx+s*1.32,1.08,panelZ],1.11,diagram)
+          }
+        }
+      }
+    }
+  }
+  return true
+}
+
+// A compact sightline into the bank from the platform scene. Keep the
+// existing landing and its blocking envelope; the continuous ride above
+// that landing (including the full-width steps) lives in the passage scene.
+export function centralThreshold(station:Station,b:Batch,sign:Platform['sign'],index:number,shared:boolean,
+  front:number,s:number,run:number,z:number){
+  const rail=station.id==='1000103',uni=station.id==='1000104'
+  const west=!rail&&!uni&&station.entrances[index].label==='A'
+  const lanes=rail?4:3,pitch=4.18/lanes,lead=rail?1.32:.55
+  const x=(t:number)=>front+s*t
+  const box=b.box.bind(b)
+  const trim=rail?0xa38c71:west?0xcbd1cc:uni?0x9dabaf:0x34383e
+  const lining=rail?0x69513e:west?0x534449:uni?0x516678:0x373c40
+  box(x(run),0,z,.09,4,4.8,0x171b22)
+  box(x(run/2),3.12,z,run,1.03,4.78,0x28272a)
+  for(const k of sides){
+    const edge=z+k*2.26
+    box(x(run/2),0,edge,run,3.11,.26,lining)
+    box(x(run/2),0,edge,run,.18,.28,steel)
+    box(x(run/2),2.6,edge,run,.31,.29,red)
+    box(x(run/2),2.46,edge,run,.14,.29,0xf2eee6)
+    if(!uni)for(let t=.18;t<run;t+=rail?.22:.18){
+      box(x(t),.19,edge+k*.14,rail?.17:.073,2.26,.04,rail?0x926b4f:0x917456)
+    }
+    box(x(run/2),3.06,z+k*1.41,run,.05,.139,0xfffae7)
+    sign([x(run/2-k*s*1.65),2.61,edge+k*.16],[x(run/2+k*s*1.65),2.61,edge+k*.16],.28,0)
+  }
+  const bank=run-lead,steps=Math.max(1,Math.floor(bank/.31))
+  const rise=Math.min(2.94,bank*.52)
+  for(let i=0;i<lanes;i++){
+    const u=z+(i+.5-lanes/2)*pitch
+    for(let j=0;j<steps;j++){
+      const d=lead+j*bank/steps,h=(j+1)*rise/steps
+      box(x(d+bank/(2*steps)),0,u,bank/steps,h,pitch-.1,0x73797b)
+      box(x(d+.013),h,u,.036,.012,pitch-.12,0xbfbdb1)
+    }
+  }
+  for(let i=0;i<=lanes;i++){
+    const u=z+(i-lanes/2)*pitch
+    for(const k of sides){
+      const zz=u+k*.066
+      b.quad([x(lead),0,zz],[x(run),0,zz],[x(run),rise+.91,zz],[x(lead),.91,zz],0x819295,[.36,.34,.8,.97])
+      b.quad([x(lead),.91,zz],[x(run),rise+.91,zz],[x(run),rise+1,zz],[x(lead),1,zz],0x212327)
+    }
+    b.quad([x(lead),1,u-.066],[x(run),rise+1,u-.066],[x(run),rise+1,u+.066],[x(lead),1,u+.066],0x18181d)
+    box(x(lead),0,u,.13,1,.14,steel)
+    box(x(lead-.07),.74,u,.019,.078,.099,i%2?0xa0e37e:0xe65742)
+  }
+  // Folded-open leaves with unobstructed views through the jambs. No
+  // translucent plane or extra pass between the walker and the treads.
+  for(let i=0;i<=lanes;i++){
+    const u=z+(i-lanes/2)*pitch
+    box(front,0,u,.16,2.6,.096,trim)
+    box(x(.057),0,u+.048,.033,2.6,.026,steel)
+    if(rail){
+      box(x(.77),0,u,.062,2.37,.063,trim)
+      for(const h of [.07,.96,2.32])box(x(.37),h,u,.76,.048,.045,trim)
+      for(let j=0;j<7;j++)box(x(.14+j*.086),1.31,u,.04,.055,.014,0xf4f3e7)
+    }
+  }
+  box(front,2.46,z,.18,.87,4.82,dark)
+  const face=x(-.12)
+  if(shared){
+    sign([face,2.93,z-s*2.35],[face,2.93,z+s*2.35],.34,0)
+    for(const k of sides)sign([face,2.49,z+s*k*1.16-s*1.12],[face,2.49,z+s*k*1.16+s*1.12],.41,k<0?1:2)
+  }else sign([face,2.5,z-s*2.3],[face,2.5,z+s*2.3],.73,index+1)
+  for(let j=-13;j<=13;j++)box(x(-.03),3.34,z+j*.176,.12,.76,.067,rail?0x3e3734:trim)
+  for(const k of sides)box(x(.03),2.41,z+k*1.13,.14,.042,1.88,0xfff5e6)
+}
