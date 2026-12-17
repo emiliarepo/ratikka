@@ -113,7 +113,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   const light = (s:number) => .81-.19*Math.cos(s*2*Math.PI/spacing)
   for (let j=1; j<cuts.length; j++) {
     const start = cuts[j-1], span = cuts[j]-start
-    if (span < 1e-6||inHak(start)&&inHak(cuts[j])||inKulo(start)&&inKulo(cuts[j])) continue
+    if (span < 1e-6 || (inHak(start)&&inHak(cuts[j])) || (inKulo(start)&&inKulo(cuts[j]))) continue
     if (hall && start >= hallStart-1e-6 && cuts[j] <= (kurvi?length:hall.end)+1e-6) continue
     const count = Math.ceil(span/(high ? .34 : .48))
     const midS = start+span/2
