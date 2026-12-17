@@ -47,11 +47,15 @@ vice versa. Photos guide the section and finishes; none are bundled.
   the [suspended field](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/24721771497_44a7cd9e79_o.jpg).
   The 700 pendants are static, not a reconstruction of a light show.
 * **[Ruoholahti, 31 August 2026](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/ruoholahti_865x1180_31082026.pdf).**
-  A and B lead into one compact hall (12.5 × 10.92 m) and the same three-lane
-  bank and landing. Both approaches use the same plan coordinates throughout
-  the hall and descent; the upper floor inherits the 41 mm difference between
-  street elevations. Each walk loads its own route, not a choice to switch doors
-  midway. See [city diagram](https://www.hel.fi/static/hkl/metroasema_opaskartat/ruoholahti.pdf),
+  A and B now open into one 14.18 m hall and the same three-lane bank and
+  landing. Walk straight through A from Itämerenkatu; B turns into the hall
+  through a narrower jamb from Itämerenkuja. The packed dry street return B
+  is roughly 4.1 m west of the mapped threshold, so a curved, lightly graded
+  vestibule fits it back to the public hallway. This makes up the 41 mm
+  threshold difference before arriving at the common level. The vestibule
+  ties into the modelled right angle, which has no action prompt or position
+  jump. The common hall is 10.92 m across near the shaft, narrowing to about
+  7.3 m where B joins it. See [city diagram](https://www.hel.fi/static/hkl/metroasema_opaskartat/ruoholahti.pdf),
   [station plan](https://www.jcdecaux.fi/hubfs/Kaupunkidigit%20-%20HELSINKI/metroasemaruoholahti.pdf),
   [street portico](https://commons.wikimedia.org/wiki/File:Ruoholahti_metro_station_entrance_April_2022.jpg),
   [steel posts and ceiling grid](https://commons.wikimedia.org/wiki/File:Ticket_hall_at_Ruoholahti_metro_station_on_an_evening_in_September_2026.jpg),
@@ -63,9 +67,11 @@ vice versa. Photos guide the section and finishes; none are bundled.
   A 4.83 m fitted boarding gallery with a 3.9 m suspended tray on each side
   replaces the open column field. The curved glass ends and benches obstruct
   movement as well as sightlines. Keep the cross aisle open at the stairs.
-  Blue-on-white stepped motifs are original abstractions. The six-door reveal
-  sits inside the slatted portico. From the hall, compare the steel column
-  rhythm, light strips, clock and validator line against the reference above.
+  Blue-on-white stepped motifs are original abstractions. A keeps the
+  six-door reveal inside its slatted portico. B has its own narrower fitted
+  frontage at right angles to A, not a second copy of the large doorway.
+  From the hall, compare the steel column rhythm, light strips, clock and
+  validator line against the reference above.
   The timepiece reads the game clock; the adjacent blue board shows directions,
   not a fabricated live departure feed.
 
@@ -93,7 +99,7 @@ not lift shafts, surveyed walls or elevations.
 | --- | --- | --- | --- |
 | Koivusaari / 10 Aug 2026 | Sotkatie A at ground, elongated hall with WC; long straight bank and adjacent twin inclined lifts reach the east end of the island, opposite the future western branch. [Länsimetro](https://www.lansimetro.fi/asemat/koivusaari/) lists the planned western entrance as not in use. | A and east landing correct. Fitted shaft follows way 489577771; both traced points are within 0.2 m of the centreline. The 54.7 m run extends past the upper mapped point to fit the section angle. The [manufacturer's 76 m figure](https://origin-www.kone.com/en/news-and-insights/stories/taking-helsinki-s-growth-personally.aspx) describes the escalator, not the usable plan centreline. Model drop 30.34 m; [owner reports](https://www.lansimetro.fi/uutiset/kuinka-syvalla-ollaan/) around 35 m below ground. Glass and reddish granite on opposite sides, left lifts, one bank. The model still forces a longer curved approach and an axial room entrance; WC and working lifts absent. | **Beta approximation.** Route & hall still not as-built. |
 | Lauttasaari / 10 Aug 2026 | Gyldénintie A, ground to −1 hall, then west end; Lauttis B, mall concourse above eastern end and one main bank. Separate lifts and WC branches; B includes access back into the mall. The B link is already below the mall in the mapped routes and at grade with its sloping outer plaza. | Both doors and opposite landings tested. A's two downhill banks remain 13 + 38 m on one axis; OSM traces 27.1 + 25.5 m with an approximately 60° heading change and 16 m hallway connection. The real A hall is a wing/turn rather than a straight continuation; our 12.3 × 11.48 m hall simplifies that layout. At B, 13.1 × 11.92 m box suggests the rotunda and receives a single 50 m bank (OSM 55.4 m). Curved glazing survives; mall and WC branches and the adjacent physical door leaf group are only suggested or absent. | **Beta approximation.** Exact circulation needs bent room connections and a walkable mall route. |
-| Ruoholahti / 31 Aug 2026 | A and B at Itämerenkatu 14, one street-level hall and one set of escalators to the western part of the platform; distinct lift bank and WC. A is the Itämerenkatu frontage, B joins at right angles from Itämerenkuja. No public eastern platform-end entry. | Both A/B load the same 12.5 × 10.92 m hall and bank alignment; separate modelled approaches cannot be crossed between while still in the hall. OSM w35744451 and w480385814 identify the junction within about 3.4 m of A and 7.2 m of B, before the central bank. The game facade incorrectly suggests two coplanar leaves rather than the B return. Distinct lift doors visual only. Trackside galleries and the cross aisle reflect the HSL and platform plan. | **Beta approximation.** True A↔B movement and B portal geometry not accepted for an exact match. |
+| Ruoholahti / 31 Aug 2026 | A and B at Itämerenkatu 14, one street-level hall and one set of escalators to the western part of the platform; distinct lift bank and WC. A is the Itämerenkatu frontage, B joins at right angles from Itämerenkuja. No public eastern platform-end entry. | Both doors now share the same room and its physical B doorway rather than two hall copies. The start of the bank follows OSM w35744435 near (-1751.6, 745.5); short comb approach fits the unchanged deck anchor. OSM w35744451 and w480385814 identify the junction about 3.4 m from A / 7.2 m from B. In game the fitted B jamb is about 1.2 m farther along the A corridor, and the shifted dry street anchor requires a mild curve to reach it. HSL establishes the topology, not the wall surfaces or footprint scale. Lift doors are visual; the WC and operator rooms are not playable. | **Topology pass; beta proportions and visual fit.** A ↔ B and each street ↔ deck tested; not a measured reconstruction. |
 
 Keep both photos and the OSM level/way trace when revisiting circulation. Use a
 shared room with real door connectors instead of filling separate copies of the
@@ -106,6 +112,9 @@ not the total number of rendered portals.
 After building, run `node --test tests/metro-west.test.mjs tests/metro-save.test.mjs`.
 This includes mesh rays and collision checks for both detail levels with a
 minimal packed fixture. Set `METRO_FILE` for the packed passage and journey tests.
+For Ruoholahti also run `python qa/metro_harbour.py` with the full city fixture.
+It enters from both streets, crosses the shared hall in both directions and
+checks both approaches to the platform at 15/60 Hz and two graphics tiers.
 Check the station list in that file first: an eight-stop pack beginning at
 Ruoholahti cannot serve Koivusaari or Lauttasaari. The full five-door visual
 pass uses the ten-stop Koivusaari–Kulosaari fixture. A client change alone

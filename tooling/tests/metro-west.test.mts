@@ -3,6 +3,8 @@ import {test} from 'node:test'
 import {CanvasTexture,Group,Mesh,Raycaster,Texture,Vector3} from 'three'
 import {accessPoints} from '../web/metro/entrances/index.js'
 import {passage} from '../web/metro/passage/index.js'
+import {PassageWalk} from '../web/metro/passage/walk.js'
+import {harbourMouth} from '../web/metro/west/junction.js'
 import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
 import {harbourPlatform} from '../web/metro/west/harbour.js'
 import {harbourClock} from '../web/metro/west/clock.js'
@@ -114,15 +116,101 @@ test('Gyldénintie changes banks at -1; Lauttis runs direct to the other end',()
   assert.ok(lights.every(([u,h,v])=>u>5&&u<length-5&&h>4&&Math.abs(v)<6))
 })
 
-test('both Ruoholahti doors converge on the same hall and escalator alignment',()=>{
-  const [a,b]=routes(ruoho)
-  assert.deepEqual(a.hall.exits,['A','B'])
-  for(const entry of [a,b])assert.ok(entry.lifts.every(f=>f.offset>0))
-  for(let offset=-12;offset<46;offset+=.25){
-    const p=a.sample(a.hall.end+offset),q=b.sample(b.hall.end+offset)
-    assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<.001)
-    assert.ok(Math.abs(p.y-q.y)<.042)
+const harbourRoutes=()=>accessPoints([ruoho]).map(p=>passage(ruoho,p,0))
+
+test('Ruoholahti has exact common floor/shaft geometry and physically joined side walls',()=>{
+  const [a,b]=harbourRoutes()
+  for(const route of [a,b]){
+    assert.ok(route.hall&&route.harbour)
+    assert.deepEqual(route.hall.exits,['A','B'])
+    assert.equal(route.hall.fixtures.filter(f=>f.kind==='lift').length,2)
   }
+  assert.ok(a.hall&&b.hall&&a.harbour&&b.harbour)
+  for(let s=0;s<a.length;s+=.07){
+    for(const d of [-1.4,0,1.4])assert.deepEqual(a.sample(s,d),b.sample(s,d))
+  }
+  const h=a.harbour,{gateS,gateZ}=h
+  // The narrow opening is a perpendicular jamb in the SAME world plane,
+  // at the same elevation. Every point across it joins, not just its centre.
+  for(const d of [-1.22,-.47,0,.47,1.22]){
+    const q=h.side(h.sideLength,d),p=a.sample(gateS+d,gateZ)
+    assert.ok(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1e-8)
+    assert.ok(Math.abs(Math.cos(p.bearing-q.bearing))<1e-8)
+  }
+  const p=h.side(0),origin=h.street(h.b)
+  assert.ok(Math.hypot(p.x-origin.x,p.y-origin.y,p.z-origin.z)<1e-8)
+  assert.equal(h.street(h.a).y,a.sample(0).y)
+  assert.equal(h.street(h.b).y,3.771)
+  assert.ok(Math.abs(Math.sin(a.sample(0).bearing-p.bearing))>.96)
+  // The brace is a small-world tool; it may not cross itself or briefly
+  // enter the shared hall before reaching the marked jamb.
+  for(let s=.02;s<h.sideLength-.18;s+=.02){
+    for(const d of [-1.2,0,1.2]){
+      const p=h.side(s,d)
+      const g=h.project(p.x,p.z)
+      assert.ok(g.offset>=gateZ-.04,'B wall clips inside hall prematurely')
+    }
+  }
+})
+
+test('Ruoholahti walks from either real door, across the hall, and to the deck and back at 15/60 Hz',()=>{
+  const [a,b]=harbourRoutes(),hub=a.harbour!
+  for(const hz of [15,60])for(const src of [a,b])for(const target of ['other','platform','reverse-deck'] as const){
+    const fromDeck=target==='reverse-deck'
+    const p={...(fromDeck?src.sample(src.length):src===a?src.sample(0):hub.side(0)),pitch:.01}
+    const walk=new PassageWalk(src,src.entrance,!fromDeck,p)
+    const advance=(stop:()=>boolean)=>{
+      for(let tick=0;!stop()&&!walk.reached&&tick<hz*185;tick++){
+        for(let frame=0;frame<60/hz&&!stop()&&!walk.reached;frame++){
+          const {x,y,z,bearing}=p
+          walk.step(p,{forward:1},1/60)
+          assert.ok(Math.hypot(p.x-x,p.y-y,p.z-z)<.1,'walker jumped across the door')
+          assert.ok(Math.abs(Math.atan2(Math.sin(bearing-p.bearing),Math.cos(bearing-p.bearing)))<.13,
+            'walker yaw snapped across the door')
+        }
+      }
+      assert.ok(stop(),src.label+' '+target+' '+hz+' '+walk.s)
+    }
+    const yaw=src.sample(hub.gateS).bearing
+    if(fromDeck){
+      advance(()=>walk.s<=hub.gateS+.015)
+      if(src===b){
+        p.bearing=yaw+Math.PI/2
+        advance(()=>walk.inSideCorridor)
+      }
+    }else if(src===b){
+      advance(()=>!walk.inSideCorridor)
+      advance(()=>walk.offset<.1)
+      p.bearing=yaw+(target==='other'?Math.PI:0)
+    }else if(target==='other'){
+      advance(()=>walk.s>=hub.gateS-.015)
+      p.bearing=yaw+Math.PI/2
+      advance(()=>walk.inSideCorridor)
+    }
+    advance(()=>!!walk.reached)
+    if(target==='platform'){
+      assert.equal(walk.reached,'platform')
+      const q=src.sample(src.length)
+      assert.ok(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<.1)
+    }else{
+      const to=(src===a)===(target==='other')?b:a
+      assert.equal(walk.reached,'street')
+      assert.equal(walk.exitEntrance,to.entrance)
+      const q=hub.street(to.entrance)
+      assert.ok(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<.1)
+    }
+  }
+})
+
+test('Ruoholahti side-wall lip blocks a near miss, not the signed doorway',()=>{
+  const [a]=harbourRoutes(),h=a.harbour!
+  const s=h.gateS-harbourMouth.half+.022,pose=a.sample(s,1.19)
+  const p={...pose,pitch:0},walk=new PassageWalk(a,a.entrance,true,p)
+  walk.s=s;walk.offset=1.19
+  Object.assign(p,pose,{bearing:pose.bearing+Math.PI/2})
+  for(let i=0;i<240;i++)walk.step(p,{forward:1},1/60)
+  assert.equal(walk.inSideCorridor,false)
+  assert.ok(walk.offset<=h.gateZ-harbourMouth.clearance+.0001)
 })
 
 for(const high of [false,true])test('Ruoholahti has enclosed galleries and a real crossing at the landing, high='+high,()=>{

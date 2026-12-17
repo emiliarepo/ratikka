@@ -33,7 +33,7 @@ const approaches:Record<string,Approach>={
   n249348934:{dx:0,dz:0,dy:0,bearing:1.14,wall:{normal:1.14,distance:0,bottom:2.55,along:.375,front:'kurvi-canopy',posts:{offset:1.25,base:-.12}}},
   n2399857026:{dx:0,dz:0,dy:0,bearing:-1.17,wall:{normal:-1.639,distance:4.73,bottom:3.65,along:0,front:'harbour-portal'}},
   // The Ruoholahti B node lies in the grass strip beside Itämerenkuja.
-  n4734044267:{dx:-4.45,dz:0,dy:-.079,bearing:-2.89,wall:{normal:-1.639,distance:5.65,bottom:3.61,along:0,front:'harbour-portal'}},
+  n4734044267:{dx:-4.45,dz:0,dy:-.079,bearing:-2.89,wall:{normal:-3.21,distance:0,bottom:2.66,along:0,front:'harbour-portal'}},
   n189412266:{dx:0,dz:0,dy:0,bearing:-.94,wall:{normal:-2.485,distance:1.55,bottom:2.16,along:0,front:'hakaniemi-pavilion'}},
   n189415882:{dx:0,dz:0,dy:0,bearing:3.08,wall:{normal:3.08,distance:1.5,bottom:2.65,along:0,front:'hakaniemi-pavilion'}},
   n14258325022:{dx:-1,dz:-1,dy:-.02,bearing:1.08,wall:{normal:-.312,distance:2.23,bottom:3.69,along:0,front:'city-arcade'}},

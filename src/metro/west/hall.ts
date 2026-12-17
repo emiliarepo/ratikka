@@ -2,6 +2,7 @@ import type {Batch,Point} from '../stations/frame.js'
 import type {HallBatches,TicketHall} from '../passage/hall.js'
 import {KOIVUSAARI,LAUTTASAARI,RUOHOLAHTI} from './layout.js'
 import type {WestPanels} from './panels.js'
+import {harbourMouth,harbourWall} from './junction.js'
 import {westRoof} from './ceiling.js'
 
 const sides=[-1,1]
@@ -65,10 +66,15 @@ function floor(hall:TicketHall,{plain,tiles}:HallBatches,high:boolean){
     }
     return l
   }
-  for(let i=0;i<n;i++){
-    const s=a+(b-a)*i/n,t=a+(b-a)*(i+1)/n
+  const stops=Array.from({length:n+1},(_,i)=>a+(b-a)*i/n)
+  if(harbour)stops.push(a+harbourMouth.corner)
+  stops.sort((a,b)=>a-b)
+  for(let i=0;i<stops.length-1;i++){
+    const s=stops[i],t=stops[i+1]
+    if(t-s<1e-8)continue
+    const width=harbour?W+harbourWall(a,(s+t)/2,W):2*W
     for(let j=0;j<m;j++){
-      const u=W*(2*j/m-1),v=W*(2*(j+1)/m-1)
+      const u=-W+width*j/m,v=-W+width*(j+1)/m
       tiles.quad([s,0,u],[s,0,v],[t,0,v],[t,0,u],hall.floorTint,
         [light(s,u),light(s,v),light(t,v),light(t,u)],.5,(t-s)/3.2,(s-a)/3.2)
     }
@@ -87,10 +93,22 @@ function walls(hall:TicketHall,plain:Batch,skin:WestPanels){
   const sea=id===KOIVUSAARI,harbour=id===RUOHOLAHTI,mall=id===LAUTTASAARI&&hall.activeExit==='B'
   const box=plain.box.bind(plain),span=b-a,n=Math.round(span/1.49)
   for(const side of sides){
-    const d=side*W
     const glazed=side===-1&&(harbour||sea||mall)
-    for(let i=0;i<n;i++){
-      const s=a+i*span/n,t=a+(i+1)*span/n
+    const stops=Array.from({length:n+1},(_,i)=>a+i*span/n)
+    const low=a+harbourMouth.centre-harbourMouth.half,high=a+harbourMouth.centre+harbourMouth.half
+    if(harbour&&side>0)stops.push(low,high,a+harbourMouth.corner)
+    stops.sort((a,b)=>a-b)
+    for(let i=0;i<stops.length-1;i++){
+      const s=stops[i],t=stops[i+1],m=(s+t)/2
+      if(t-s<1e-8)continue
+      const d=side>0&&harbour?harbourWall(a,m,W):side*W
+      if(harbour&&side>0&&m>low&&m<high){
+        // Do not span the B vestibule: its floor and jamb are shared by
+        // players coming from either street. Overhead return stays solid.
+        const h=harbourMouth.height
+        plain.quad([s,h,d],[t,h,d],[t,H,d],[s,H,d],0x383c42)
+        continue
+      }
       const pane=glazed&&(harbour||!mall||i>2)
       const h=sea?4.7:harbour?H-.26:H-.1
       if(pane){
@@ -119,11 +137,18 @@ function walls(hall:TicketHall,plain:Batch,skin:WestPanels){
       }
     }
     if(harbour&&side>0){
-      const z=W-.026
-      box((a+b)/2,2.54,z,b-a,.22,.034,0xe5211d)
-      box((a+b)/2,2.34,z,b-a,.2,.034,0xfffcf6)
+      const corner=a+harbourMouth.corner,z=W-.026,span=b-corner
+      const d=harbourMouth.side,h=harbourMouth.height
+      skin.panel('tile',[corner,0,d],[corner,0,W],[corner,H,W],[corner,H,d],0xf3f1eb)
+      for(const s of [low,high]){
+        box(s,0,d,.12,h,.16,0x44484c)
+        box(s+.031,.026,d-.046,.047,h-.14,.035,aluminium)
+      }
+      box((low+high)/2,h,d,high-low+.12,.14,.15,0x3c4047)
+      box((corner+b)/2,2.54,z,span,.22,.034,0xe5211d)
+      box((corner+b)/2,2.34,z,span,.2,.034,0xfffcf6)
       for(let j=0;j<2;j++){
-        const s=a+.19+(span-.38)*j/2,t=s+(span-.38)/2
+        const s=corner+.19+(span-.38)*j/2,t=s+(span-.38)/2
         skin.panel('blade',[t,2.347,z-.022],[s,2.347,z-.022],[s,2.75,z-.022],[t,2.75,z-.022])
       }
     }
@@ -133,7 +158,7 @@ function walls(hall:TicketHall,plain:Batch,skin:WestPanels){
   for(const s of [a,b]){
     const wide=s===b||id===LAUTTASAARI&&!mall
     const l=wide?-3.8:-1.8,r=wide?2.16:1.8
-    for(const [u,v] of [[-W,l],[r,W]]){
+    for(const [u,v] of [[-W,l],[r,harbour&&s===a?harbourMouth.side:W]]){
       const key=s===a&&(harbour||mall||sea)?'glass':sea?'slate':'tile'
       skin.panel(key,[s,0,u],[s,0,v],[s,H,v],[s,H,u],0xffffff,[.42,.66,1,.76])
       if(s===a&&key==='glass'){
@@ -314,7 +339,7 @@ export function buildWesternHall(hall:TicketHall,batches:HallBatches,high:boolea
   sign([exit-.065,2.61,-1.42],[exit-.065,2.61,1.42],.541,1)
   for(const s of sides)box(exit,3.17,s*1,.025,H-3.17,.027,steelFoot)
   const side=harbour||sea?1:-1
-  const info=a+3.46
+  const info=a+(harbour?6.16:3.46)
   box(info,2.01,side*(W-.15),2.48,.479,.125,frame)
   sign([info+side*1.22,2.02,side*(W-.218)],[info-side*1.22,2.02,side*(W-.218)],.454,2)
   const map=sea?b-7.274:b-5.01

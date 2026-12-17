@@ -32,14 +32,14 @@ export function westernEntryStart(id:string,turnEnd:number){
   return id==='n4169114696'?turnEnd+2.5:2.5
 }
 
-export function westernHall(station:Station,activeExit:string,breaks:readonly number[],flights:readonly FlightSpan[]):TicketHall|undefined {
+export function westernHall(station:Station,activeExit:string,breaks:readonly number[],flights:readonly FlightSpan[], sharedStart?:number):TicketHall|undefined {
   const id=station.id
   if(!isWestern(id))return
   const harbour=id===RUOHOLAHTI, sea=id===KOIVUSAARI, mall=id===LAUTTASAARI&&activeExit==='B'
   const {accent,concourse}=concourseFor(id)
   const split=id===LAUTTASAARI&&!mall
   if(flights.length!==(split?2:1))return
-  const start=split?flights[0].s+flights[0].run:harbour||sea?breaks[4]+1:breaks[2]+1.25
+  const start=sharedStart??(split?flights[0].s+flights[0].run:harbour||sea?breaks[4]+1:breaks[2]+1.25)
   const end=flights[flights.length-1].s
   if(end-start<8)return
   const width=sea?6.83:harbour?5.46:mall?5.96:5.74
@@ -54,7 +54,7 @@ export function westernHall(station:Station,activeExit:string,breaks:readonly nu
   for(const side of [-1,1]){
     place('reader',gate,side*2.08,.24,.21)
     if(!sea)place('reader',gate,side*3.35,.24,.21)
-    place('machine',start+3.46+side*.53,(width-.37)*(sea||harbour?1:-1),.51,.37)
+    place('machine',start+(sharedStart===undefined?3.46:6.16)+side*.53,(width-.37)*(sea||harbour?1:-1),.51,.37)
     place('lift',end-.41,(sea?-5.04:3.86)+side*.84,.41,.83)
   }
   // Match the projecting service volume and waist-high side barriers.
@@ -65,7 +65,7 @@ export function westernHall(station:Station,activeExit:string,breaks:readonly nu
   for(const z of [-3.71,2.38])
     obstacles.push({s:(end+gate)/2,offset:z,halfS:(end-gate)/2-.38,halfOffset:.055})
   if(harbour){
-    for(const d of [1.73,5.62,9.52])place('pillar',start+d,4.21,.23,.23)
+    for(const d of sharedStart===undefined?[1.73,5.62,9.52]:[5.62,9.52])place('pillar',start+d,4.21,.23,.23)
     for(const d of [5.25,9.52])obstacles.push({s:start+d,offset:-width+.154,halfS:.21,halfOffset:.17})
   }
   if(mall)place('pillar',end-1.42,2.79,.4,.4)

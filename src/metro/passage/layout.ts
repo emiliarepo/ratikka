@@ -1,3 +1,6 @@
+import {accessPoints} from '../entrances/index.js'
+import {harbourFit} from '../west/junction.js'
+import {RUOHOLAHTI} from '../west/layout.js'
 import { centralApproach } from '../central/layout.js'
 import {KOIVUSAARI, LAUTTASAARI, sotkatieAzimuth, sotkatieLanding, westernPlans, westernHall, westernEntryStart} from '../west/layout.js'
 import { escalatorHeight, escalatorSpeed } from '../escalator/index.js'
@@ -21,7 +24,8 @@ function turn(from:number, to:number, radius:number) {
 export function passage(station:Station, point:Door, deck:0|1) {
   const platform = platformFor(station,deck)
   const door = platform.entrances.find(e => e.id === point.entrance)!
-  const fitted=centralApproach(station,point,door)
+  const harbour=station.id===RUOHOLAHTI?harbourFit(station,door,accessPoints([station])):undefined
+  const fitted=harbour??centralApproach(station,point,door)
   const east=eastSpine(point,door.landing)
   const {length,pose,flights,breaks,hall}=fitted??(east
     ? {...east,pose:east.anchor,hall:furnishTicketHall(station,door.label,east.hallSpan.start,east.hallSpan.end)}
@@ -49,7 +53,7 @@ export function passage(station:Station, point:Door, deck:0|1) {
     return {x:px+offset*Math.cos(bearing), y:s===length ? y : height,
       z:pz+offset*Math.sin(bearing), bearing, half, carry, slope}
   }
-  return {length,sample,flights,breaks,station,entrance:door.id,label:door.label,hall}
+  return {length,sample,flights,breaks,station,entrance:door.id,label:door.label,hall,harbour:harbour?.harbour}
 }
 
 function tangentApproach(station:Station, point:Door, deck:0|1) {

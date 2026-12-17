@@ -1,3 +1,4 @@
+import {harbourBranch} from '../west/branch.js'
 import { lobbyApproach } from '../central/gallery.js'
 import { concourseStone } from '../central/paving.js'
 import { asematunneli } from '../central/arcade.js'
@@ -82,7 +83,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   const accent = concourseFor(layout.station.id).accent
   const steel = 0x879497, dark = 0x293239
   const high = quality === 'high'
-  const skins = west ? westPanels(world,layout.station,layout.label,high) : undefined
+  const skins = west ? westPanels(world,layout.station,layout.harbour?'A':layout.label,high) : undefined
   const east = hall&&isEastHall(hall)?hall:undefined
   const kurvi=east?.stationId==='1000106'?east:undefined
   const wallClock=kurvi?kurviClock(flights.at(-1)!,sample):undefined
@@ -281,6 +282,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   const clock = skins && hall?.stationId===RUOHOLAHTI ? harbourClock(hall,plain,skins,world,group) : wallClock
   const release = batches.map(batch => batch.finish(group))
   if (skins) release.push(skins.finish(group))
+  if (layout.harbour) release.push(harbourBranch(group,layout.harbour,layout.station,floor,high))
   return {group,update(seconds:number) {
     clock?.update(seconds)
     for (const bank of banks) bank.update(seconds)
