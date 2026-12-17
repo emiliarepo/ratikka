@@ -53,9 +53,12 @@ SETUP = """hz=>{
       }
       if(!saw())throw Error('Stopped before '+until+' at '+[k.s,k.remaining,k.offset])
     }finally{world.render=render;c.hall.draw=hall}
+    // Snapshot the real boundary step while the keyboard is still held,
+    // before Playwright has time to send key-up or the next frame can move.
+    const j=a.metro?.journey,p=j?.person??a.game.walker
+    const pad=j?[j.usable(p.x,p.z),j.exitDistance(),j.footing(j.station,j.direction,p.x,p.z),{...p}]:null
     if(a.metro){t+=104;frame(t,0)}
-    const p=a.metro?.journey.person??a.game.walker
-    return {ticks,vertical:p.y-from,lateral:Math.hypot(p.x-x,p.z-z)}
+    return {ticks,vertical:p.y-from,lateral:Math.hypot(p.x-x,p.z-z),pad,person:{...p}}
   }
 }"""
 
@@ -150,20 +153,19 @@ def exercise(browser, url, profile, hz, output):
             snap(page, out, f'{leg}-lift-arrival')
 
         lift(-1, 4)
-        step('platform')
+        pad = step('platform')['pad']
         arrival = page.evaluate(BRIDGES)
         assert not arrival['passage'] and arrival['station'] == STATION, arrival
-        assert page.evaluate("()=>{const j=ratikka.metro.journey,p=j.person;return j.usable(p.x,p.z)&&j.exitDistance()<.2}")
         snap(page, out, '5-platform')
+        assert pad[0] and pad[1]<.2, pad
         page.evaluate("()=>{ratikka.metro.journey.person.bearing+=Math.PI}")
         page.keyboard.down('w')
         page.wait_for_function('!!ratikka.metro?.journey.access')
         page.keyboard.up('w')
         assert page.evaluate(BRIDGES)['exit'] == H
         lift(1, 6)
-        step('exit')
+        person = step('exit')['person']
         returned = page.evaluate(BRIDGES)
-        person = returned['person']
         assert returned['street'] and math.dist([person[k] for k in ('x', 'y', 'z')],
                                                 [door[k] for k in ('x', 'y', 'z')]) < .2, returned
         snap(page, out, '7-helmakuja-return')
