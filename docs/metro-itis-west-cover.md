@@ -119,3 +119,59 @@ Reproduction: generate the optional bytes with
 and run `qa/metro_itis_west_cover.py CITY --require-trench` under the
 separate reviewed local pin. The approximate wall and terrain art are
 not an engineering survey or a public release qualification.
+
+## West mouth render ownership (private only)
+
+The original under-deck tile has two incompatible visible levels: warmed
+fine terrain intersects the rail by about 0.35–0.43 m just east of the
+portal, and the distant fallback independently occludes the same sightline.
+That is separate from the wheel-height trench receipt. Do not lower this
+ground in the city, change rail elevations, or disable sea or fog.
+
+The separately pinned `itis-west-formation-view.rc` selects a small
+terrain-fragment exclusion only where a replacement formation physically
+exists. It leaves the cities' actual height fields and collisions alone.
+
+- The last 24 authored covered-bed panels mask low ground from +4.65 to
+  +8.65. Nothing above that range is removed. The documented +10.7–11 m
+  road/bus deck, upper area and other tiles stay intact.
+- The panel across the skew uses about 0.10 m extension at the western
+  outside wall and 4.10 m at the eastern wall. These are **wall offsets**,
+  not distances measured along track centres: both new vertices pass an
+  assertion that they are still inside the line through the exact two
+  mapped rail-centre portals. Here the ceiling itself is conservative;
+  both terrain sources yield only below +5.78 on the short overlap.
+- Outside the mapped roof, the authoritative fine terrain remains. Only
+  the shallow coarse fallback yields to two short, backed apron panels.
+  The source-supported floor lands between +4.855 and +4.980; measured
+  open lower ground is near +5.0. Short asymmetric concrete/gravel returns
+  connect to both observed shoulders. The exact underside was **not**
+  surveyed; this is a bounded visual fit, not a reconstruction claim.
+
+The optional witness matches the existing railway, city and trench hashes,
+is not deployable, and does not change any pack file other than adding the
+witness to the local test inventory. Reproduce in a separate scratch:
+`python qa/metro_itis_formation_receipt.py CITY OUTPUT`. Reviewed private
+SHA-256: `9acb87c3dbf56583098752a3721cecadd1204de5508bb79bcf93f4138718297c`.
+
+Acceptance (Chrome/WebGL on Mac):
+
+- Exact M2 Ride eastbound cab near s21067.225. Four depth-tested rail
+  markers at s21132/21137/21143/21150: old 0/0/0/0; both warmed High
+  and Light 45/44/49/35 pixels; forced fallback 45/50/55/35 in both tiers.
+  The positive control shows 48/58/60/35 without terrain occlusion, so
+  the remaining partial marker cover is not a missing rail.
+- Exact M1 westbound manual cab s207/216/223/230/236/242/249:
+  previous worst region 7,899 sea-dependent pixels; zero candidates in
+  all fourteen fully streamed views (both tiers). Water remains enabled;
+  the single diagnostic frame without it tests what would be visible
+  through a hole. Retaining real fine ground outside the mapped mouth
+  is necessary to avoid creating a gap into the water layer.
+- Native floor-ray regression over 19,995 mask points (17,286 fine and
+  2,709 fallback-only); every excluded point is backed by the actual
+  rendered formation. Tested road height retention and receipts with
+  widened lip, increased top, wrong pin or unsupported survey claim.
+- Test entry points: `python qa/metro_itis_portal_sightline.py CITY --require-clear`
+  (also `--force-fallback` and `--quality 0`),
+  `python qa/metro_itis_mouth_water.py CITY --sweep --assert-dry`, and
+  `python qa/metro_itis_west_cover.py CITY --require-formation`.

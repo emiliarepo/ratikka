@@ -66,11 +66,15 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('city',type=Path)
     parser.add_argument('--require-trench',action='store_true')
+    parser.add_argument('--require-formation',action='store_true')
     opt=parser.parse_args()
     assert sha256((opt.city/'metro-east-preview.rc').read_bytes()).hexdigest()=='7ce1eb8d8147b5ef4843a95297652e5a001216a3b93fa2cd3b06ec88557c8a54'
     assert sha256((opt.city/'itis-lining-study.rc').read_bytes()).hexdigest()=='99c2d6e22c16f953d8b0b9aecc1a438f714cb241392af8a8f1f8aa191e447f0b'
     receipt=None
-    if opt.require_trench:
+    exact_cover=5 if opt.require_formation else 4
+    if opt.require_formation:
+        assert sha256((opt.city/'itis-west-formation-view.rc').read_bytes()).hexdigest()=='9acb87c3dbf56583098752a3721cecadd1204de5508bb79bcf93f4138718297c'
+    if opt.require_trench or opt.require_formation:
         raw=(opt.city/'itis-west-trench-study.rc').read_bytes()
         assert sha256(raw).hexdigest()=='7b2f1381c8e7b7957345dfdc5d08221a973f9431441465d019e4edd45117ecf1'
         receipt=json.loads(raw)['tiles']
@@ -90,7 +94,7 @@ if __name__=='__main__':
                 if s<=175:
                     assert old['camera']==new['camera'] and old['s']==new['s'],(old,new)
                 if s<230:
-                    assert new['counts']['metro']==4 and not new['counts']['street'],new
+                    assert new['counts']['metro']==exact_cover and not new['counts']['street'],new
                 if s>=249:
                     assert not new['counts']['metro'] and not new['rails']['metro'] and new['rails']['street']>0 and not p.evaluate('ratikka.stage.display.getContext().isContextLost()'),new
                 if receipt and s==249:
@@ -112,7 +116,7 @@ if __name__=='__main__':
             p.close()
         p,errors=boot(c,base,2,'ride')
         native=p.evaluate(INSPECT,[175,False])
-        assert native['counts']['metro']==4 and native['mode']=='ride' and not errors,native
+        assert native['counts']['metro']==exact_cover and native['mode']=='ride' and not errors,native
         print(json.dumps(dict(scheduled=native)),flush=True)
         p.close()
         for option,expected in [('&metro-cab=practice',12),('&metro-preview=tapiola',13)]:
