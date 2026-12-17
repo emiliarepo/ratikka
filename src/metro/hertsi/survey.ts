@@ -46,7 +46,18 @@ export const HERTSI_BANKS:readonly Bank[]=[
 
 export const HERTSI_LIFTS={AB:{x:-3.77,z:-.15,id:'n3215374585'},C:{x:-109.91,z:.26,id:'n3215374584'}} as const
 
-export const HERTSI_PLATFORM_ART={west:-115.2,east:20.2,half:5.82,trackCentreOffset:7.45} as const
+export const HERTSI_PLATFORM_ART={west:-115.2,east:20.2} as const
+// Boarding planes supplied by the offline alignment prototype, approximately
+// 128 m in each direction. These are not a validated track through the city.
+const reviewedEdges:readonly (readonly [Point,Point])[]=[
+  [[4635.2238,HERTSI_LEVELS.platform,-2717.9482],[4727.3584,HERTSI_LEVELS.platform,-2806.8032]],
+  [[4642.5382,HERTSI_LEVELS.platform,-2710.4858],[4735.2222,HERTSI_LEVELS.platform,-2798.7675]],
+]
+const boardEdges=reviewedEdges.map(edge=>edge.map(hertsiLocal))
+export function hertsiArtEdge(x:number,side:number){
+  const [[a,,lo],[b,,hi]]=boardEdges[Number(side>0)]
+  return lo+(hi-lo)*Math.max(0,Math.min(1,(x-a)/(b-a)))
+}
 
 // Upper slab cut intervals are local to the shaped architecture. Keep
 // transport/road collision patches separate: this function edits no tile.
