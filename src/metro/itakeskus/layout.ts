@@ -20,6 +20,10 @@ export const doors={
   D:{id:'n11947656005',zone:'mall',at:[106.487,20.04],outside:[109.48,20.04]},
 } as const satisfies Record<Label,{id:string;zone:Zone;at:XY;outside:XY}>
 
+// Looking down D's bank (toward decreasing local x), positive z is
+// the mall on the viewer's left; the exterior glazing is on the right.
+export const itisMallSides={mallZ:23.55,glassZ:16.42} as const
+
 // Simplified perimeters in a local track tangent (not game city tiles).
 // w15802301: two doors face opposite sides of its transverse vestibule.
 // w52084398: C is its own slender roof. D is the Itis connection, not a
@@ -29,7 +33,8 @@ export const footprints={
     [-29.57,5.319],[-29.62,.424],[4.325,.152],[4.513,19.905],[-29.74,20.172],
     [-29.79,14.943],[-38.956,14.943],[-38.909,19.948],[-67.87,20.17]],
   east:[[105.05,-2.381],[71.18,-2.255],[71.22,5.052],[105.08,4.924],[105.05,-2.381]],
-  mall:[[106.49,16.42],[67.42,16.42],[67.42,23.55],[106.49,23.55],[106.49,16.42]],
+  mall:[[106.49,itisMallSides.glassZ],[67.42,itisMallSides.glassZ],
+    [67.42,itisMallSides.mallZ],[106.49,itisMallSides.mallZ],[106.49,itisMallSides.glassZ]],
 } as const satisfies Record<Zone,readonly XY[]>
 
 export interface Bank {
