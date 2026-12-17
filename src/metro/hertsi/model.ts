@@ -59,7 +59,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   }
   // Wayfinding is drawn for the game, not a raster taken from a station photo.
   const canvas=document.createElement('canvas')
-  canvas.width=1024;canvas.height=512
+  canvas.width=1024;canvas.height=648
   const ctx=canvas.getContext('2d')!
   const messages=[
     ['Herttoniemi   Hertonäs',red,white],['A   Hiihtomäentie / Skidbacksvägen',blue,white],
@@ -67,6 +67,8 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
     ['M   Laiturille / Till plattformen',red,white],
     ['←   Kivenlahti · Tapiola',blue,white],['Itäkeskus · Östra centrum   →',blue,white],
     ['Hissi / Hiss',blue,white],['Kioski / Kiosk',mushroom,white],
+    ['←   B   Bussit     |     A   Hiihtomäentie   →',blue,white],['↑   C   Hertta',blue,white],
+    ['↖   Laiturille / Till plattformen',red,white],
   ] as const
   const css=(c:number)=>'#'+c.toString(16).padStart(6,'0')
   ctx.textBaseline='middle'
@@ -77,7 +79,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   const marker=new CanvasTexture(canvas); marker.colorSpace=SRGBColorSpace
   const lettering=new Batch(hertsiWorld,marker)
   function sign(a:Point,b:Point,h:number,row:number){
-    lettering.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,undefined,1,50/512,1-(row*54+51)/512)
+    lettering.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,undefined,1,50/648,1-(row*54+51)/648)
   }
   function lamp(a:number,b:number,y:number,z:number,w:number){
     horizontal(solid,a,b,y,z-w/2,z+w/2,white,1,[2.55,2.55,2.15,2.15])
@@ -151,9 +153,22 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   function upper(section:'AB'|'C'){
     const {x1,x2,z1,z2,ceiling}=HERTSI_HALLS[section],ab=section==='AB'
     const cuts=HERTSI_BANKS.filter(b=>ab?b.id!=='C':b.id==='C').map(b=>b.cut)
-    for(const [a,b,c,d] of hertsiFloorTiles([x1,x2+(ab?0:6.1),z1,z2],cuts)){
+    const doors=ab?[HERTSI_PORTALS.A,HERTSI_PORTALS.B]:[HERTSI_PORTALS.C1,HERTSI_PORTALS.C2]
+    const ramps=doors.map((p,i)=>{
+      const [x,y]=hertsiLocal(p.position), z=i===0?z2:z1
+      const inner=z-Math.sign(z)*(ab?.82:.35)
+      return {x,y,z,inner,span:[x-1.10,x+1.10,Math.min(inner,z),Math.max(inner,z)] as const}
+    })
+    for(const [a,b,c,d] of hertsiFloorTiles([x1,x2+(ab?0:6.1),z1,z2],[...cuts,...ramps.map(r=>r.span)])){
       horizontal(floor,a,b,hall,c,d,tiles,3.1,[.92,.98,1.03,1.06])
       horizontal(solid,a,b,hall-.23,c,d,concrete)
+    }
+    for(const {x,y,z,inner} of ramps){
+      const near=z+Math.sign(z)*.013, join=inner-Math.sign(z)*.012
+      floor.quad([x-1.10,y,near],[x+1.10,y,near],[x+1.10,hall,join],[x-1.10,hall,join],
+        tiles,[1.09,1.06,.92,.97],.76,.31)
+      solid.quad([x-1.10,y+.002,z],[x+1.10,y+.002,z],
+        [x+1.10,y+(hall-y)*.036+.002,z+(inner-z)*.036],[x-1.10,y+(hall-y)*.036+.002,z+(inner-z)*.036],darkSteel)
     }
     horizontal(solid,x1,x2,ceiling,z1,z2,0x6a6b63)
     for(let x=x1+.19;x<x2;x+=high?.30:.6)solid.box(x,ceiling-.115,(z1+z2)/2,.049,.107,z2-z1,0xa9a9a0)
@@ -170,7 +185,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       if(high&&ab)for(let k=-8;k<8;k+=2)rod([x,cross,k],[x,ceiling-.10,k+1],.028,0xa3a59d,4)
       if(ab){post(x,hall,-4.32,cross);post(x,hall,4.36,cross)}
     }
-    const halfWidth=ab?1.57:1.06
+    const halfWidth=ab?1.23:1.075
     function door(q:number,z:number,row:number){
       const q0=q-halfWidth,q1=q+halfWidth
       horizontal(solid,q-.03,q+.03,hall+.002,z-.58,z+.58,darkSteel)
@@ -180,6 +195,15 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       const [a,b]=z>0?[q1-.06,q0+.06]:[q0+.06,q1-.06]
       sign([a,hall+2.527,z+inward*3],[b,hall+2.527,z+inward*3],.29,row)
       sign([b,hall+2.527,z-inward*3],[a,hall+2.527,z-inward*3],.29,row)
+      // Dark steel portal sits in the glass wall; daylight reads through
+      // the actual open leaves, not a textured solid glass substitute.
+      for(const x of [q0+.051,q1-.051])solid.box(x,hall+.17,z,.036,2.28,.165,darkSteel)
+      solid.box(q,hall+2.38,z,halfWidth*2,.056,.22,pine)
+      solid.box(q,hall+2.775,z,halfWidth*2,.052,.28,0x535e53)
+      for(const x of [q0+.27,q1-.27]){
+        solid.box(x,hall+2.545,z+inward*3.1,.23,.145,.045,0x368457)
+        side(solid,x-.077,x+.077,hall+2.583,hall+2.602,z+inward*3.4,white,[1.15,1.15,1.15,1.15])
+      }
     }
     function facade(z:number,q:number,row:number){
       for(const [a,b] of [[x1,q-halfWidth],[q+halfWidth,x2]]){
@@ -191,11 +215,8 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       side(glass,q-halfWidth,q+halfWidth,hall+2.72,ceiling-.24,z,0xaec1bb)
       door(q,z,row)
     }
-    const doors=ab?[HERTSI_PORTALS.A,HERTSI_PORTALS.B]:[HERTSI_PORTALS.C1,HERTSI_PORTALS.C2]
-    for(const [i,p] of doors.entries()){const [x,,z]=hertsiLocal(p.position);facade(i===0?z2:z1,x,ab?i+1:3)
-      horizontal(solid,x-1.55,x+1.55,hall+.004,z-.82,z+.82,0x706b62)
-    }
-    for(const x of [x1,x2])for(const [a,b] of (!ab&&x===x2?[[z1,-1.68],[2.76,z2]]:[[z1,z2]])){
+    for(const [i,p] of doors.entries()){const [x]=hertsiLocal(p.position);facade(i===0?z2:z1,x,ab?i+1:3)}
+    for(const x of [x1,x2])for(const [a,b] of (!ab&&x===x2?[[z1,-1.82],[2.86,z2]]:[[z1,z2]])){
       end(glass,a,b,hall+.63,ceiling-.25,x,0x9bbaaf,[.73,.79,.92,.99])
       end(solid,a,b,hall,hall+.63,x,pine)
       for(let z=a;z<b;z+=ab?1.79:1.08)solid.box(x,hall,z,.069,ceiling-hall,.062,pine)
@@ -219,6 +240,10 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
         for(const z of [c,d])screen((a+b)/2,hall,z,'x',b-a,1.12)
         screen(bank.lower<bank.upper?a:b,hall,(c+d)/2,'z',d-c,1.12)
       }
+      // Seen walking up from the west bank: the buses are left and
+      // Hiihtomäentie on the right, matching the glazed thresholds.
+      solid.box(-5.71,hall+2.54,.37,.11,.44,3.66,0x30414d)
+      sign([-5.782,hall+2.61,-1.39],[-5.782,hall+2.61,2.13],.29,9)
       for(const [x,z] of [[-11.2,3.9],[8.49,-3.9]]){
         solid.box(x,hall+2.65,z,1.8,.56,.105,darkSteel)
         sign([x-.85,hall+2.735,z+.065],[x+.85,hall+2.735,z+.065],.33,4)
@@ -344,14 +369,37 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       }
     }
     const k=HERTSI_LIFTS.C
-    solid.box(k.x,platform,k.z,1.52,2.52,1.12,brokenWhite)
-    end(solid,k.z-.43,k.z+.43,platform+.04,platform+2.12,k.x+.762,darkSteel)
-    sign([k.x+.775,platform+2.15,k.z+.5],[k.x+.775,platform+2.15,k.z-.5],.26,7)
+    // The survey locates the actual shaft; the near reveal is a separate
+    // lower landing niche. The deep sheet-metal enclosure does not move.
+    const z=.43, face=k.x+.84
+    solid.box(k.x,platform,z,1.52,2.77,1.39,0xc3c1b6)
+    // Keep the readable stainless face and button at the corroborated
+    // shaft, at the end of the C lower landing. Do not depict a second door.
+    for(const d of [-1,1]){
+      const zz=z+d*.617
+      solid.box(face-.16,platform+.046,zz,.42,2.47,.085,steel)
+    }
+    end(solid,z-.62,z+.62,platform+.02,platform+2.56,face,0xc9c9bd)
+    end(solid,z-.488,z+.488,platform+.037,platform+2.158,face+.008,0x646865,[.78,.85,1.16,.98])
+    for(const d of [-1,1]){
+      const t=z+d*.24
+      end(solid,t-.239,t+.239,platform+.09,platform+2.123,face+.014,0xb6b8b8,
+        d>0?[.97,.70,.90,1.20]:[.78,.99,1.19,.98])
+      for(const a of [-.22,-.018,.218])end(solid,t+a,t+a+.004,platform+.12,platform+2.103,face+.016,0xaaaead,[.94,1.04,1.23,1.03])
+    }
+    solid.box(face+.024,platform+.98,z+.571,.024,.193,.085,black)
+    solid.box(face+.041,platform+1.092,z+.571,.015,.045,.044,blue)
+    sign([face+.025,platform+2.213,z+.55],[face+.025,platform+2.213,z-.55],.22,7)
+    solid.box(-102.75,platform+2.26,z,.11,.44,1.17,darkSteel)
+    sign([-102.682,platform+2.35,z+.545],[-102.682,platform+2.35,z-.545],.27,10)
   }
   function bank(bank:typeof HERTSI_BANKS[number]){
     const {upper,lower,lanes}=bank
     const lo=platform+.005,hi=hall,run=upper-lower
     const steps=Math.ceil((hi-lo)/.174)
+    const [a,b,c,d]=bank.cut
+    const cap=upper>lower?b:a, lip=upper+Math.sign(lower-upper)*.016
+    horizontal(floor,Math.min(cap,lip),Math.max(cap,lip),hall,c,d,tiles)
     for(const {z,width,shape} of lanes){
       const z0=z-width/2,z1=z+width/2
       for(let i=0;i<steps;i++){

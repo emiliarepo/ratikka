@@ -51,3 +51,29 @@ test('private boarding surface meets both distinct alignment planes without a sy
     assert.ok(hertsiArtEdge(x,1)+hertsiArtEdge(x,-1)>.9)
   }
 })
+
+import {hertsiRoute,hertsiWalkingPlan,HERTTONIEMI} from '../web/metro/hertsi/access.js'
+test('each physical threshold has a single continuous signed path to the fitted island',()=>{
+  for(const name of ['A','B','C1','C2'] as const){
+    const routes=([0,1] as const).map(d=>hertsiRoute(name,d))
+    const {id,street,outside,outward,landing,legs}=routes[0]
+    assert.equal(routes[0].station,HERTTONIEMI)
+    assert.equal(id,HERTSI_PORTALS[name].id)
+    assert.deepEqual(street,HERTSI_PORTALS[name].position)
+    assert.deepEqual(routes[1].landing,landing)
+    const route=hertsiWalkingPlan(name)
+    assert.equal(route.legs.filter(x=>x.stairs).length,1)
+    assert.ok(legs[0].every(p=>p.every(Number.isFinite)))
+    for(let i=1;i<legs[0].length;i++){
+      const a=legs[0][i-1],b=legs[0][i],run=Math.hypot(a[0]-b[0],a[2]-b[2])
+      assert.ok(run>.06)
+      assert.ok(Math.abs(a[1]-b[1])/run<.59)
+    }
+    const p=hertsiLocal(landing)
+    assert.ok(p[2]>hertsiArtEdge(p[0],-1)+.32&&p[2]<hertsiArtEdge(p[0],1)-.32)
+    assert.ok(Math.abs(Math.atan2(outside[0]-street[0],street[2]-outside[2])-outward)<1e-10)
+    assert.equal(landing[1],6.9)
+  }
+  assert.deepEqual(hertsiRoute('A',0).landing,hertsiRoute('B',0).landing)
+  assert.deepEqual(hertsiRoute('C1',0).landing,hertsiRoute('C2',0).landing)
+})
