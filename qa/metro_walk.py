@@ -27,7 +27,18 @@ def check(browser, url, args):
            while(a.metro&&ticks++<limit){
              const j=a.metro.journey,k=j.access
              if(end==='return'&&k||end!=='return'&&(!k||k.reached))break
-             if(end==='ride'&&k.route.sample(k.s).carry&&k.s>4)break
+             // B at Ruoholahti has a real right-angle junction. Approach
+             // the centreline before turning; never move the walker here.
+             const h=k?.route.harbour
+             if(h&&h.b===window.requestedDoor&&!k.inSideCorridor&&window.turned!==k){
+               const inbound=k.inbound&&k.offset<=.08
+               const outbound=!k.inbound&&k.s<=h.gateS+.04
+               if(inbound||outbound){
+                 j.person.bearing=k.route.sample(h.gateS).bearing+(outbound?Math.PI/2:0)
+                 window.turned=k
+               }
+             }
+             if(end==='ride'&&!k.inSideCorridor&&k.route.sample(k.s).carry&&k.s>4)break
              if(end==='landing'&&k.remaining<=4)break
              if(end==='threshold'&&k.remaining<1.6)break
              step(performance.now()+ticks*1000/hz,1/hz)
@@ -48,6 +59,8 @@ def check(browser, url, args):
         page.evaluate("""async i=>{
            window.arrival=null
            const a=ratikka,e=a.subway.points[i]
+           window.requestedDoor=e.entrance
+           window.turned=null
            await a.start({mode:'walk',key:e.key,time:43200,
               point:{...e,x:e.x+2*Math.sin(e.bearing),z:e.z-2*Math.cos(e.bearing),bearing:e.bearing+Math.PI}})
         }""",i)
