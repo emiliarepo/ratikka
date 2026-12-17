@@ -6,6 +6,7 @@ import {createCrowd} from './crowd/index.js'
 import {createDisplays} from './displays/index.js'
 import {createStations} from './stations/index.js'
 import {createM300,type M300Pose} from './m300/index.js'
+import {M300_PANEL_WIDTH} from './m300/desk.js'
 import {createExchange} from './exchange/index.js'
 import {createCarriage} from './passengers/index.js'
 import {createMetroSound,type MetroSoundFrame} from './sound/index.js'
@@ -204,16 +205,18 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const platform=!access||access.s>=access.route.length-9
     const {own,nearest}=platform?updateCars():{own:undefined,nearest:undefined}
     const aspect=display.getSize(screenSize).x/screenSize.y
-    // The instrument panels span 1.18 m, about one metre ahead of the eye.
-    // Retreat above the seat before widening the view on narrow screens.
-    const retreat=clamp(.73/aspect-1,0,.4)
+    // The four-bay desk sits about one metre ahead of the eye. Fit its
+    // real width plus a small margin for grades, first retreating above
+    // the seat, then widening the lens only on narrower viewports.
+    const halfPanel=M300_PANEL_WIDTH*.53
+    const retreat=clamp(halfPanel/(aspect*Math.tan(38*Math.PI/180))-1,0,.4)
     const view=compose(retreat,own,dt,paused)
     const eye=camera.position
     const near=[...cars.values()].filter(car=>car.near)
     for(const car of near)car.riders?.update(car.model,j.clock,car.frame.doors,car===own&&view==='saloon')
     exchange.update(j.clock,eye,near)
-    const minFov=view==='cab'?2*Math.atan(.65/((1+retreat)*aspect))*180/Math.PI:0
-    const fov=clamp(Math.max(minFov,settings.fov+(aspect<.82?10:0)+walkFov)/zoom,32,105)
+    const minFov=view==='cab'?2*Math.atan(halfPanel/((1+retreat)*aspect))*180/Math.PI:0
+    const fov=clamp(Math.max(minFov,settings.fov+(aspect<.82?10:0)+walkFov)/zoom,32,view==='cab'?114:105)
     if(camera.aspect!==aspect||camera.fov!==fov){
       camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
     }
