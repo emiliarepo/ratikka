@@ -1,6 +1,7 @@
 import {centralPortal} from '../central/entrance.js'
 import {isWestern} from '../west/layout.js'
 import {westernPortal} from '../west/entrances.js'
+import {hakaniemiFront,hakaniemiName} from '../east/hakaniemi-front.js'
 import {eastPortal} from '../east/portals.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
@@ -34,7 +35,7 @@ const approaches:Record<string,Approach>={
   // The Ruoholahti B node lies in the grass strip beside Itämerenkuja.
   n4734044267:{dx:-4.45,dz:0,dy:-.079,bearing:-2.89,wall:{normal:-1.639,distance:5.65,bottom:3.61,along:0,front:'harbour-portal'}},
   n189412266:{dx:0,dz:0,dy:0,bearing:-.94,wall:{normal:-2.485,distance:1.55,bottom:2.16,along:0,front:'hakaniemi-pavilion'}},
-  n189415882:{dx:0,dz:0,dy:0,bearing:3.08,wall:{normal:3.08,distance:1.5,bottom:2.65,along:0,front:'hakaniemi-pavilion',posts:{offset:1.88,base:.29}}},
+  n189415882:{dx:0,dz:0,dy:0,bearing:3.08,wall:{normal:3.08,distance:1.5,bottom:2.65,along:0,front:'hakaniemi-pavilion'}},
   n14258325022:{dx:-1,dz:-1,dy:-.02,bearing:1.08,wall:{normal:-.312,distance:2.23,bottom:3.69,along:0,front:'city-arcade'}},
   n256267084:{dx:1,dz:0,dy:-.06,bearing:.97,wall:{normal:.976,distance:1.86,bottom:2.85,along:-2.45,front:'city-arcade'}},
   n189437356:{dx:0,dz:0,dy:0,bearing:-.064,wall:{normal:-.064,distance:1.41,bottom:2.64,along:0,front:'city-arcade'}},
@@ -77,6 +78,7 @@ function artwork(station:Station,label:string,quality:'light'|'high'){
   c.fillText(station.fi,34,1133,752)
   c.font='82px sans-serif'
   c.fillText(station.sv,34,1237,752)
+  if(station.id==='1000105')hakaniemiName(c,label)
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
@@ -218,6 +220,11 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     const scale=wall.front==='sotkatie'?.8:1
     const fit=([x,y,z]:Point):Point=>[x*scale,y*scale,z]
     const frame=new Batch(fit),faces=new Batch(fit,map)
+    if(wall.front==='hakaniemi-pavilion'){
+      hakaniemiFront(frame,faces,bottom,label==='A')
+      const body=frame.finish(site),panels=faces.finish(site)
+      return [{site,dispose(){body();panels();map.dispose()}}]
+    }
     if(wall.posts){
       // Freestanding signs face both directions on the transfer islands.
       const {offset,base}=wall.posts
@@ -257,8 +264,7 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     let disposeFront:(()=>void)|undefined
     if(wall.front){
       const glass=new Batch(([x,y,z])=>[x,y-bottom,z])
-      if(wall.front==='hakaniemi-pavilion')eastPortal(glass,label==='A'?'north':'south')
-      else if(wall.front==='kurvi-canopy')eastPortal(glass,'kurvi')
+      if(wall.front==='kurvi-canopy')eastPortal(glass,'kurvi')
       else if(station==='1000108')eastPortal(glass,'island')
       else if(!centralPortal(glass,station,label,bottom))storefront(glass,wall.front)
       disposeFront=glass.finish(site)

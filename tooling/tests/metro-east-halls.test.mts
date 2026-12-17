@@ -6,7 +6,7 @@ import {readMetro} from '../web/metro/data.js'
 import {accessPoints} from '../web/metro/entrances/index.js'
 import {passage} from '../web/metro/passage/index.js'
 import {Batch, type Point, type Station} from '../web/metro/stations/frame.js'
-import {buildTicketHall} from '../web/metro/passage/hall.js'
+import {buildTicketHall,resolveHallCollision} from '../web/metro/passage/hall.js'
 import {Group, Raycaster, Texture} from 'three'
 
 const file=process.env.METRO_FILE??'web/city/metro.rc'
@@ -21,6 +21,24 @@ function room(station:Station,door:ReturnType<typeof accessPoints>[number],deck:
   assert.deepEqual([before.length,after.length],stages[station.id])
   assert.equal(flights.length,before.length+after.length,'no belts inside a public hall')
   const h=sample(hall.start)
+  assert.ok(!hall.fixtures.some(f=>f.kind==='machine'),'no unrendered ticket machine collision')
+  for(const f of hall.fixtures){
+    if(f.kind!=='reader'&&f.kind!=='pillar')continue
+    const adjusted=resolveHallCollision(hall,f.s,f.offset)
+    assert.ok(Math.hypot(adjusted.s-f.s,adjusted.offset-f.offset)>.53,'solid '+f.kind+' in '+station.fi)
+  }
+  for(const o of hall.obstacles)assert.ok(Math.abs(o.offset)-o.halfOffset>=1.65)
+  const columns=hall.fixtures.filter(f=>f.kind==='pillar')
+  if(station.id==='1000105'){
+    assert.equal(columns.length,2)
+    assert.ok(columns[0].offset<0&&columns[1].offset>0,'offset columns, not colonnade')
+    assert.ok(hall.end-hall.start>=10)
+  }else if(station.id==='1000107'){
+    assert.equal(columns.length,2)
+    assert.ok(columns.every(p=>p.offset>0),'posts are along the glazing only')
+    assert.ok(hall.fixtures.filter(f=>f.kind==='reader').every(f=>f.s<hall.start+2.2))
+    assert.ok(resolveHallCollision(hall,hall.start+2.01,-2.8).s>hall.start+2.3,'rail is solid')
+  }else assert.equal(columns.length,0)
   if(station.id==='1000106'){
     assert.ok(hall.end-hall.start>15&&hall.end-hall.start<20,'longitudinal bay before the angled gallery')
     assert.ok(Math.abs(h.x-835.335)<3&&Math.abs(h.z+2004.462)<2,'A/B junction on the westbound aisle')

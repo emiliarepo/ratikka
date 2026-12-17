@@ -1,18 +1,18 @@
 import type { Batch } from '../stations/frame.js'
 
-export type EastPortal='south'|'north'|'kurvi'|'island'
+export type EastPortal='kurvi'|'island'
 
 // In the existing entrance frame the street is at negative Z. Nothing solid
 // projects across a walker approaching the lintel from either direction.
 export function eastPortal(b:Batch,kind:EastPortal) {
   const box=b.box.bind(b)
-  const open=kind==='north'||kind==='south', kurvi=kind==='kurvi'
-  const half=open?3.16:kurvi?2.54:2.76
-  const head=kind==='north'?2.08:2.44
-  const top=open?3.89:kurvi?3.68:3.72
-  const depth=kind==='north'?2.04:open?1.8:1.55
-  const frame=open?0x2d3539:0x708086, trim=0xc6cece,stone=0x938e85
-  const warm=kind==='north', rib=warm?0x996c49:0x46525c
+  const kurvi=kind==='kurvi'
+  const half=kurvi?2.54:2.76
+  const head=2.44
+  const top=kurvi?3.68:3.72
+  const depth=1.55
+  const frame=0x708086, trim=0xc6cece,stone=0x938e85
+  const rib=0x46525c
   const glow=[1.55,1.55,1.55,1.55]
   const bays=6, width=half*2/bays
   for(let i=0;i<bays;i++) {
@@ -42,13 +42,13 @@ export function eastPortal(b:Batch,kind:EastPortal) {
     box(s*(half+.07),-.36,-.09,.135,.76,.19,stone)
   }
   // Slim projecting glass & steel frame, not an opaque wall covering the
-  // perpendicular approach along Toinen linja.
+  // pedestrian approach along the front of the building.
   box(0,top-.12,-depth/2,2*half+.32,.16,depth+.12,frame)
   box(0,top-.105,-depth-.067,2*half+.35,.135,.06,trim)
   for(let j=-12;j<=12;j++)box(j*half/12,top-.19,-depth/2,.055,.073,depth,rib)
   for(const z of [-depth+.19,-.38]){
     b.quad([-half+.11,top-.2,z],[half-.11,top-.2,z],[half-.11,top-.2,z+.091],
-      [-half+.11,top-.2,z+.091],warm?0xffe6bc:0xf9fcff,glow)
+      [-half+.11,top-.2,z+.091],0xf9fcff,glow)
   }
   // Timetable cabinet with header, line strip and departures beside the door.
   const x=width*1.52
