@@ -4,7 +4,7 @@ export type VaultStyle='island'|'narrow-barrel'|'twin-bore-rock'|'twin-bore-smoo
 export type CeilingStyle='island'|'narrow-batten'|'kurvi-ribbed'|'harbour-vault'|'grid'|'flat-baffle'
 export type PierStyle='island-kiosk'|'narrow-bench'|'harbour-drum'|'kurvi-enamel'|'wall-arch'|'grid-pier'|'blue-pier'
 export type ConcourseStyle='slatted-taupe'|'birch-retail'|'kompassi'|'modern-glass'
-export type FareZone='A'|'AB'
+export type FareZone='A'|'AB'|'B'
 
 export interface RockRibSpec {
   spacing:number
@@ -66,6 +66,15 @@ export const stationProfiles:Readonly<Record<string,StationProfile>>={
     pierStyle:'blue-pier',signageBand:{color:0xc93320},
     concourse:{...defaultConcourse,zone:'AB',halfWidth:5.45,ceiling:3.26,hasShops:false,
       floorTint:0x858d92,wallTint:0x103f89,ceilingTint:0x879296},
+  },
+  // Aalto-yliopisto (2017 — wide grey island, folded weathering-steel canopy).
+  '2000102':{
+    id:'2000102',
+    vault:0xb77854,tile:0xd9d8d0,lining:0xd4d3cb,seat:0x434744,ceiling:0x835337,
+    accent:0xdc472a,trackPanel:0xcecbc3,
+    vaultStyle:'island',ceilingStyle:'island',pierStyle:'island-kiosk',island:'corten',
+    signageBand:{color:0xc93320},
+    concourse:{...defaultConcourse,zone:'B',halfWidth:4.85,ceiling:4.21,floorTint:0xc4c5c0,wallTint:0xd8d6cf,ceilingTint:0x945334,hasShops:false},
   },
   // Koivusaari (2017 Länsimetro — underwater sea motif, white whale-baleen fins & black cylinder lights)
   '1000119':{

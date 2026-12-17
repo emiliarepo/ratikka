@@ -1,5 +1,7 @@
 import {KEILANIEMI,keilaShells} from '../keilaniemi/geometry.js'
 import {keilaPavilion} from '../keilaniemi/pavilion.js'
+import {AALTO,AALTO_CAMPUS,aaltoBearing} from '../aalto/layout.js'
+import {aaltoPortal} from '../aalto/entrances.js'
 import {centralPortal} from '../central/entrance.js'
 import {isWestern} from '../west/layout.js'
 import {westernPortal} from '../west/entrances.js'
@@ -20,6 +22,8 @@ interface Approach {
 // Street offsets from the packed entrance node. Wall normals use the same
 // clockwise-from-north convention as the player, even on parallel walks.
 const approaches:Record<string,Approach>={
+  n4050038154:{dx:0,dz:0,dy:0,bearing:0,wall:{normal:0,distance:.48,bottom:0,along:0}},
+  n4104851062:{dx:0,dz:0,dy:0,bearing:0,wall:{normal:0,distance:.48,bottom:0,along:0}},
   n4107592801:{dx:-1,dz:1,dy:0,bearing:-2.8207,wall:{normal:-2.8207,distance:2.19,bottom:2.62,along:-.66,front:'sotkatie'}},
   n4169114696:{dx:0,dz:0,dy:0,bearing:.36,wall:{normal:1.7714,distance:1.33,bottom:2.6,along:-2.35,front:'gylden'}},
   n4709018766:{dx:-.25,dz:0,dy:-.05,bearing:-1.55,wall:{normal:-1.7445,distance:1.1,bottom:2.88,along:0,front:'lauttis'}},
@@ -53,7 +57,7 @@ export function accessPoints(stations:readonly Station[]){
     if(shell)return {station:station.id,entrance:id,label,x,y,z,bearing:shell.outward,key:'15-0'}
     if(!approaches[id])throw Error('Missing metro street approach for '+id)
     const {dx,dy,dz,bearing}=approaches[id]
-    const outward=id==='n733672112'?Math.atan2(x-landing[0],landing[2]-z):bearing
+    const outward=station.id===AALTO?aaltoBearing(id,x+dx,z+dz):id==='n733672112'?Math.atan2(x-landing[0],landing[2]-z):bearing
     return {station:station.id,entrance:id,label,x:x+dx,y:y+dy,z:z+dz,key:'12-0',bearing:outward}
   }))
 }
@@ -223,7 +227,7 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     const wall=approaches[entrance].wall
     if(!wall)return []
     const {distance,bottom,along}=wall
-    const normal=entrance==='n733672112'?bearing:wall.normal
+    const normal=station===AALTO||entrance==='n733672112'?bearing:wall.normal
     const site=new Group()
     site.name=entrance
     site.position.set(x-distance*Math.sin(normal)+along*Math.cos(normal),y+bottom,
@@ -232,6 +236,7 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     group.add(site)
     const descriptor=stations.find(s=>s.id===station)!
     const map=artwork(descriptor,label,quality)
+    if(station===AALTO)return [aaltoPortal(site,map,entrance===AALTO_CAMPUS,quality==='high')]
     if(isWestern(station))return [westernPortal(site,map,descriptor,label,bottom,quality==='high')]
     const scale=wall.front==='sotkatie'?.8:1
     const fit=([x,y,z]:Point):Point=>[x*scale,y*scale,z]

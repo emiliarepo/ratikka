@@ -1,5 +1,7 @@
 import {createKeilaniemiPlatform} from '../keilaniemi/platform.js'
 import {KEILANIEMI} from '../keilaniemi/geometry.js'
+import {aaltoSeating,aaltoThreshold} from '../aalto/platform.js'
+import {AALTO_CAMPUS} from '../aalto/layout.js'
 import {centralPlatform,centralThreshold} from '../central/platform.js'
 import {harbourPlatform} from '../west/harbour.js'
 import {hakaniemiSeating,kurviEnds,kurviLanding} from '../east/platforms.js'
@@ -21,7 +23,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   group.name=station.fi
   const frame=stationFrame(station)
   const {world,half,length,local,centre}=frame
-  const hall=profile,island=profile.island
+  const hall=profile,island=profile.island,corten=island==='corten'
   const grid=profile.ceilingStyle==='grid',blue=profile.pierStyle==='blue-pier'
   const harbour=profile.ceilingStyle==='harbour-vault',narrow=profile.vaultStyle==='narrow-barrel'
   const kurvi=profile.pierStyle==='kurvi-enamel'
@@ -83,7 +85,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     function wall(inset:number,y:number,h:number,color:number,light=1){
       solid.quad(edge(0,y,inset),edge(length,y,inset),edge(length,y+h,inset),edge(0,y+h,inset),color,[light*.62,light*.62,light,light])
     }
-    wall(-4.7,-1.7,island?5.9:4.73,0x646264)
+    wall(-4.7,-1.7,island&&!corten?5.9:4.73,0x646264)
     wall(-4.67,2.1,.95,0xe3ded3)
     wall(-4.64,2.01,.1,black)
     wall(-4.64,.35,.08,steel)
@@ -170,7 +172,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
         lamp(p(x+.09,3.636,inset-.19),p(end-.09,3.636,inset-.19),p(end-.09,3.636,inset+.19),p(x+.09,3.636,inset+.19))
         box(m,3.8,z,.055,inset<2?3.49:2.51,.055,black)
       }
-      if(i%4===2&&m>15&&m<length-15){
+      if(!corten&&i%4===2&&m>15&&m<length-15){
         const z=s*(half(m)-(narrow?2.45:3.5))
         box(m,2.75,z,.15,.57,3.15,black)
         for(const k of sides){
@@ -178,7 +180,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
           box(m,3.32,z+k*1.25,.04,narrow?2.54:.55,.04,steel)
         }
       }
-      if(i%4===0&&m>18&&m<length-18){
+      if(!corten&&i%4===0&&m>18&&m<length-18){
         const z=s*(half(m)-(narrow?2.45:3.5))
         box(m,2.77,z,.14,.53,3.15,black)
         for(const d of sides)box(m,3.3,z+d*1.25,.04,narrow?2.54:.55,.04,steel)
@@ -231,17 +233,18 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     // Distance from the platform edge, then the light received from each fluorescent row.
     const bands=[[0,.52],[.42,.72],[.67,.81],[.98,.93],[1.32,1],[1.53,1.32],[1.78,1],[2.5,.83],[4,.59],[5.75,1.02],[7.2,.63],[8.45,.4],[9.6,.59]]
     if(island)bands.splice(8,5,[3.64,.86],[4,.97],[5.75,.91],[7.2,.69])
+    if(corten){bands[0]=[0,.74];bands[1]=[.37,.91];bands[2]=[.53,1.08]}
     if(narrow)bands.splice(9)
     const count=Math.round(length/period)*2
     for(let i=0;i<count;i++){
       const x=length*i/count,end=length*(i+1)/count
-      const l=i%2?1:.73,r=i%2?.73:1
+      const l=corten?.94:i%2?1:.73,r=corten?.96:i%2?.73:1
       for(let j=0;j<bands.length;j++){
         const [u,a]=bands[j],[v,b]=bands[j+1]??[half(x),.72]
         const [p,q]=strip(x,end,s,u,0)
         const [d,c]:Point[]=j===bands.length-1?[[x,0,0],[end,0,0]]:strip(x,end,s,v,0)
         const batch=j===2?dots:tiles
-        const tint=j===1?0x53545b:j===2?0xffffff:island&&(j===8||j===3&&i%2===0)?0x767980:hall.tile
+        const tint=corten?(j===1?0xead68a:j===2?0xeee9cf:hall.tile):j===1?0x53545b:j===2?0xffffff:island&&(j===8||j===3&&i%2===0)?0x767980:hall.tile
         batch.quad(p,q,c,d,tint,[l*a,r*a,r*b,l*b],(end-x)/(j===2?.62:3.2),(v-u)/(j===2?.31:3.2),u/3.2)
       }
     }
@@ -333,7 +336,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     }
   }
 
-  if(island){
+  if(corten)aaltoSeating(frame,solid,landings,block,sign,diagram,westbound,eastbound)
+  else if(island){
     for(const x of [16,32,64,80]){
       for(let j=-2;j<=2;j++)block(x+j*.76,0,.92)
       box(x,0,0,3.62,2.7,1.34,0x41454b)
@@ -524,6 +528,10 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     const x=front+s*run/2
     const steps=Math.ceil(run/.72)
     for(let i=0;i<steps;i++)for(let j=-3;j<=3;j++)block(front+s*run*(i+.5)/steps,z+j*.69*scale,.58)
+    if(corten){
+      aaltoThreshold(solid,sign,index,front,s,run,z,station.entrances[index].id===AALTO_CAMPUS?3:2)
+      continue
+    }
     if(central){
       centralThreshold(station,solid,sign,index,shared,front,s,run,z)
       continue

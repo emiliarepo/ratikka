@@ -1,5 +1,6 @@
 import {keilaniemiFit,type KeilaFit} from '../keilaniemi/plan.js'
 import {KEILANIEMI} from '../keilaniemi/geometry.js'
+import {aaltoApproach,type AaltoLevels} from '../aalto/layout.js'
 import {accessPoints} from '../entrances/index.js'
 import {harbourFit,type HarbourJoint} from '../west/junction.js'
 import {RUOHOLAHTI} from '../west/layout.js'
@@ -34,6 +35,7 @@ export interface PassageLayout {
   hall?:TicketHall
   harbour?:HarbourJoint
   keila?:KeilaFit
+  aalto?:AaltoLevels
 }
 
 export function passage(station:Station, point:Door, deck:0|1):PassageLayout {
@@ -43,7 +45,8 @@ export function passage(station:Station, point:Door, deck:0|1):PassageLayout {
   if(keila)return {length:keila.length,sample:keila.sample,flights:keila.flights,breaks:keila.breaks,
     station,entrance:door.id,label:door.label,hall:keila.hall,harbour:undefined,keila}
   const harbour=station.id===RUOHOLAHTI?harbourFit(station,door,accessPoints([station])):undefined
-  const fitted=harbour??centralApproach(station,point,door)
+  const aalto=aaltoApproach(station,point,door)
+  const fitted=harbour??aalto??centralApproach(station,point,door)
   const east=eastSpine(point,door.landing)
   const {length,pose,flights,breaks,hall}=fitted??(east
     ? {...east,pose:east.anchor,hall:furnishTicketHall(station,door.label,east.hallSpan.start,east.hallSpan.end)}
@@ -71,7 +74,7 @@ export function passage(station:Station, point:Door, deck:0|1):PassageLayout {
     return {x:px+offset*Math.cos(bearing), y:s===length ? y : height,
       z:pz+offset*Math.sin(bearing), bearing, half, carry, slope}
   }
-  return {length,sample,flights,breaks,station,entrance:door.id,label:door.label,hall,harbour:harbour?.harbour,keila:undefined}
+  return {length,sample,flights,breaks,station,entrance:door.id,label:door.label,hall,harbour:harbour?.harbour,keila:undefined,aalto:aalto?.details}
 }
 
 function tangentApproach(station:Station, point:Door, deck:0|1) {

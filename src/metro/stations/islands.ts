@@ -1,10 +1,13 @@
+import {aaltoCrown} from '../aalto/platform.js'
 import {icePendants,seaBaffles} from '../west/platform.js'
 import type {Batch,Point,stationFrame} from './frame.js'
 
-export type Island='ice'|'sea'
+export type Island='ice'|'sea'|'corten'
 export const islandRoof=5.8
 
-export function islandCeiling(theme:Island,{half,length}:ReturnType<typeof stationFrame>,solid:Batch,rock:Batch,high:boolean){
+export function islandCeiling(theme:Island,frame:ReturnType<typeof stationFrame>,solid:Batch,rock:Batch,high:boolean){
+  if(theme==='corten')return aaltoCrown(frame,solid,rock,high)
+  const {half,length}=frame
   const ice=theme==='ice',black=0x20232b,roof=islandRoof
   const box=solid.box.bind(solid)
   const sides=[-1,1]
