@@ -135,13 +135,17 @@ export class Pages{
     if(travel(this.type)&&!this.live)this.journey('keep')
   }
   private line(key:string){return this.finder.directions.find(d=>d.key===key)}
-  planMetro(line:MetroLine,index:number,time:number,mode:JourneyMode='ride'){
+  planMetro(line:MetroLine,index:number,time:number,mode:JourneyMode='ride',fromCheckpoint=false){
     const last=line.stops.length-1
     const key=mode!=='walk'&&index===last?this.finder.directions.find(d=>d.metro&&d.line===line.line&&d.key!==line.key)!.key:line.key
     Object.assign(this.form,{key,mode,index:key===line.key?index:0,time,real:false,point:null})
     this.previous=mode
     this.type=''
     this.show(mode)
+    if(fromCheckpoint&&this.g.mode==='menu'){
+      Object.assign(this.form,{time,real:false})
+      this.journey('keep')
+    }
   }
   show(type:Page){
     const from=this.type
@@ -275,6 +279,7 @@ export class Pages{
     const f=this.form,mode=this.type,live=this.live,free=mode==='walk'||live
     if(!travel(mode))return
     const metro=this.line(f.key)?.metro
+    const practice=mode==='drive'&&!!metro&&this.transit?.separateCabPractice
     const route=metro??this.stage.routes[f.key],count=metro?.stops.length??this.stage.routes[f.key].serviceCount
     const last=free?route.stops.length-1:count-2
     f.index=clamp(f.index,0,last)
@@ -298,6 +303,7 @@ export class Pages{
       ?'<div id="scheduled-departure">'+(this.scheduledHTML=this.scheduled(time))+'</div>':''
     const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop, street or bridge to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
       `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
+    const cabNote=practice?'<p class="explain metro-practice">Drive an M300 between passenger platforms. No depot movements.</p>':''
     const geography=free?`<p class="explain">${metro&&!place?'Start on the platform or choose a street entrance.':'Choose a stop or tap a street, path or bridge on the map.'}</p>`:''
     const current=this.preview&&'overview' in this.preview?null:this.preview??this.finder.directions.find(d=>d.key===f.key)??null
     if(this.preview){
@@ -306,12 +312,12 @@ export class Pages{
       this.map.line(current?.line??'all',current?.key)
     }else{
       const old=frame==='keep'?this.page.querySelector('.scroll')?.scrollTop:0
-      this.page.innerHTML=top(modes[mode],live?'On the move':'')+
+      this.page.innerHTML=top(practice?'Metro Cab Practice':modes[mode],live?'On the move':'')+
         `<div id="route-bar"></div><div class="scroll"><div class="plan">${stock}${from}${details}
         ${live?`<div class="you">${icon('pin')}<span id="here">You are here</span>${button('locate','Locate me','map')}</div>`:
           choices+toggle('real','Use current Helsinki time',f.real)+env(this.draft??this.s)+vehicle+
-          scheduled+geography}</div></div>
-        <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',begin[mode])}</footer>`
+          scheduled+geography+cabNote}</div></div>
+        <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',practice?'Start cab practice':begin[mode])}</footer>`
       const scroll=this.page.querySelector('.scroll')
       if(scroll)scroll.scrollTop=old||0
       this.screen.className='mapped'
@@ -331,7 +337,7 @@ export class Pages{
   private departure(time:number){
     const {key,index}=this.form,metro=this.line(key)?.metro
     if(metro&&(this.type==='ride'||this.type==='drive')){
-      const slot=this.transit?.service.routes[metro.id].next(index,time,undefined,metro.line)
+      const slot=this.transit?.plannerService(this.type).routes[metro.id].next(index,time,undefined,metro.line)
       return slot&&{kind:metro.line,start:slot.depart,end:slot.run.calls.at(-1)!.arrive+slot.offset}
     }
     if(this.type!=='ride')return
@@ -345,10 +351,10 @@ export class Pages{
     const day=Math.floor(dep.start/86400)
     const dayLabel=day!==Math.floor(time/86400)?days[mod(day,7)]+' ':''
     const later=dep.start-time>=30*60
-    const practice=dep.kind!=='tram'&&(this.transit?.service.tapiolaCabPractice||this.transit?.service.eastCabPractice)
+    const oldPractice=dep.kind!=='tram'&&!this.transit?.separateCabPractice?this.transit?.service:undefined
     return `<div class="departure">${icon('clock')}<span>Scheduled ${dep.kind} <b>${dayLabel}${clock(dep.start)}</b></span>
       <span>Arrival <b>${clock(dep.end)}</b></span></div>
-      <p class="hint">${later?'No departure in the next 30 minutes. ':''}The journey starts just before this scheduled departure.${this.transit?.service.eastCabPractice&&dep.kind!=='tram'?' Private cab practice: passenger platforms only. No depot movements.':practice?' Cab practice: no depot movements.':''}</p>`
+      <p class="hint">${later?'No departure in the next 30 minutes. ':''}The journey starts just before this scheduled departure.${oldPractice?.eastCabPractice?' Private cab practice: passenger platforms only. No depot movements.':oldPractice?.tapiolaCabPractice?' Cab practice: no depot movements.':''}</p>`
   }
   scoreButtons(){
     const active=this.app.score.request?.id||this.app.score.current
@@ -387,7 +393,7 @@ export class Pages{
     const time=this.live?this.g.clock:this.time
     const def:StartOptions={mode:this.type==='map'?'walk':this.type,key:f.key,index:f.index,point:f.point,time}
     const metro=this.line(f.key)?.metro
-    if(metro&&def.mode==='drive'&&this.transit?.service.tapiola){
+    if(metro&&def.mode==='drive'&&this.transit?.plannerService(def.mode).tapiola){
       tell('This private Metro preview uses the timetable. Choose Ride along.');return
     }
     if((def.mode==='ride'||metro&&def.mode==='drive')&&!this.departure(time)){
@@ -409,7 +415,7 @@ export class Pages{
       this.app.setting('season',this.draft.season)
     }
     if(metro&&!f.point){
-      this.transit?.begin({mode:def.mode,direction:metro.id,index:f.index,time,line:metro.line})
+      this.transit?.launch({mode:def.mode,direction:metro.id,index:f.index,time,line:metro.line})
       return
     }
     this.app.start(def)

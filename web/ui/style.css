@@ -63,6 +63,12 @@ body[data-mode="menu"] #world{cursor:default}
   min-height:var(--h);font-size:clamp(24px,3.8vh,43px);font-weight:660;letter-spacing:-.043em;white-space:nowrap;line-height:1.12;
   padding-right:1em;transition:color .18s,transform .28s;text-shadow:0 2px 12px #041e248c}
 .depart .line-icon{display:inline-grid;width:1.28em;height:1.38em;place-items:center}
+.depart:is([data-do=continue-cab],[data-do=continue-legacy-cab]){
+  --h:clamp(41px,6.9vh,70px);font-size:clamp(19px,3.1vh,35px);white-space:normal;
+  max-width:min(82vw,475px)
+}
+.depart:is([data-do=continue-cab],[data-do=continue-legacy-cab]) .line-icon{flex-shrink:0}
+
 .depart .line-icon svg{width:1.15em;height:1.15em;stroke-width:1.52}
 .depart span small{display:block;font:500 16px/1.5 var(--title);letter-spacing:.02em;opacity:.85;text-align:left;max-width:min(36vw,360px);overflow:hidden;text-overflow:ellipsis}
 .depart .marker{opacity:0;position:absolute;right:-.38em;transition:.23s;transform:translateX(-1em)}
@@ -104,6 +110,13 @@ body[data-mode="menu"] #world{cursor:default}
 .tramdle-pill.metro{background:#d4581c}
 .tramdle-pill.rail{background:#7d4aa1}
 .tramdle-sep{font-size:10px;opacity:.55}
+@media(max-height:500px) and (orientation:landscape){
+ #journeys:has([data-do=continue-cab],[data-do=continue-legacy-cab]){
+   max-height:calc(68vh - max(36px,var(--safe-b)));overflow:auto;
+   padding-inline:9px 22px;margin-left:-9px;overscroll-behavior:contain
+ }
+ #journeys:has([data-do=continue-cab],[data-do=continue-legacy-cab]) .depart{--h:clamp(32px,9.2vh,45px);flex-shrink:0}
+}
 @media(max-width:940px),(max-height:620px){
  #tramdle{width:max-content;min-height:44px;justify-content:center;padding:0 12px;border-radius:8px;box-shadow:none}
  .tramdle-top{gap:9px}

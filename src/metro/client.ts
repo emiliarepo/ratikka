@@ -1,4 +1,5 @@
 import {eastAccess,eastPortal} from './east-access/contract.js'
+import {legacyEastCabPreview,releasedEast} from './menu-mode.js'
 import {approachCrossed,eastStation,HERTSI,type AccessRoute} from './east-access/geometry.js'
 import {EastWalk,fitsEastLeg,readEastCheckpoint,type EastLift} from './east-access/walk.js'
 import {siiliLiftMotion} from './siilitie/lift.js'
@@ -15,7 +16,7 @@ import {createEntrances,accessPoints} from './entrances/index.js'
 import {underground,type Underground} from './world.js'
 import {metroEastCabPractice,metroService} from './service.js'
 import type {Player} from '../main.js'
-import type {MetroSave,MetroStart} from './journey.js'
+import {metroResumeIssue,type MetroSave,type MetroStart} from './journey.js'
 
 type Point=ReturnType<typeof accessPoints>[number]
 const action=(a:string,label:string,key='')=>'<button data-do="'+a+'">'+label+(key?'<kbd>'+key+'</kbd>':'')+'</button>'
@@ -34,7 +35,18 @@ export function connectMetro(app:Player){
 export class MetroClient {
   readonly entrances
   readonly points:Point[]
-  readonly service
+  private readonly defaultService:ReturnType<typeof metroService>
+  private practiceService?:ReturnType<typeof metroEastCabPractice>
+  readonly separateCabPractice:boolean
+  resumeIssue?:ReturnType<typeof metroResumeIssue>
+  // Each underground world holds its own dispatch and its immutable routing
+  // service. The browser address and a planner repaint cannot change it.
+  get service(){return this.world?.journey.service??this.defaultService}
+  get inPublicCabPractice(){return this.separateCabPractice&&this.world?.journey.service.eastCabPractice===true}
+  plannerService(mode:MetroStart['mode']){
+    return this.separateCabPractice&&mode==='drive'?this.cabService():this.defaultService
+  }
+  private cabService(){return this.practiceService??=metroEastCabPractice(this.data)}
   world?:Underground
   private pickup?:Point
   private readonly hall=passageView()
@@ -52,7 +64,8 @@ export class MetroClient {
   private readonly hud=get('underground')
   constructor(private readonly app:Player,readonly data:MetroData){
     const atlas=eastAccess(data)
-    this.service=atlas?.cabPractice?metroEastCabPractice(data):metroService(data)
+    this.separateCabPractice=releasedEast(data)
+    this.defaultService=!this.separateCabPractice&&legacyEastCabPreview(data)?this.cabService():metroService(data)
     const old=atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations
     this.points=accessPoints(old)
     if(atlas)for(const route of atlas.routes){
@@ -155,7 +168,25 @@ export class MetroClient {
     await this.app.stage.city.prepare({x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)})
     return true
   }
-  restore(save:MetroSave){
+  restartPlan(save:MetroSave){
+    if(!this.separateCabPractice)return
+    const direction=save.direction,route=this.defaultService.routes[direction]
+    const index=route.stations.findIndex(s=>s.id===save.station)
+    if(index<0)return
+    const kind=route.runs.find(r=>r.id===save.train?.runId)?.trip.line
+    const choices=this.app.pages.finder.directions.flatMap(d=>d.metro?.id===direction?[d.metro]:[])
+    const line=choices.find(l=>l.line===kind)??choices[0]
+    if(!line)return
+    const station=route.stations[index]
+    return {line,index,time:save.time,name:station.fi}
+  }
+  restore(save:MetroSave,practice=false){
+    this.resumeIssue=undefined
+    if(practice&&!this.separateCabPractice)return false
+    const service=practice?this.cabService():this.defaultService
+    if(this.world&&(this.separateCabPractice||this.world.journey.service!==service))return false
+    // Check the timetable/dispatch before creating or showing a world.
+    if(this.separateCabPractice&&(this.resumeIssue=metroResumeIssue(save,service)))return false
     const a=this.app
     const east=save.eastAccess?this.eastRestore(save):undefined
     if(save.eastAccess&&!east)return false
@@ -168,13 +199,13 @@ export class MetroClient {
     const ctx=stage.sound.context()??undefined
     if(ctx)a.score.attach(ctx)
     a.score.scene(false)
-    this.world??=underground(this.data,this.service,a.settings,ctx,line=>{
+    this.world??=underground(this.data,service,a.settings,ctx,line=>{
       const c=get('speech-caption')
       c.textContent=line??''
       c.hidden=!line||!a.settings.captions
     },Math.floor(Math.random()*0x1000000),stage)
     const j=this.world.journey
-    if(!j.restore(save)){if(fresh)this.end();return false}
+    if(!j.restore(save,this.separateCabPractice)){if(fresh)this.end();return false}
     if(east){
       const {snap,route}=east
       const shape=this.world.east?.walker(route.station,route,stage.city.ground)
@@ -187,7 +218,20 @@ export class MetroClient {
     this.resume(false)
     return true
   }
-  begin(start:MetroStart,walker?:{x:number;y:number;z:number;bearing:number;pitch:number},east?:AccessRoute){
+  launch(start:MetroStart){
+    this.begin(start,undefined,undefined,this.separateCabPractice&&start.mode==='drive')
+  }
+  begin(start:MetroStart,walker?:{x:number;y:number;z:number;bearing:number;pitch:number},east?:AccessRoute,practice=false){
+    if(practice&&(!this.separateCabPractice||start.mode!=='drive')||
+       this.separateCabPractice&&start.mode==='drive'&&!practice){
+      tell('Choose Drive from the main menu to start Metro Cab Practice.')
+      return
+    }
+    const service=practice?this.cabService():this.defaultService
+    if(this.world&&this.world.journey.service!==service){
+      tell('Return to the main menu before changing Metro journeys.')
+      return
+    }
     const a=this.app
     if(!this.world)a.save()
     this.rate=1
@@ -198,7 +242,7 @@ export class MetroClient {
     const ctx=stage.sound.context()??undefined
     if(ctx)a.score.attach(ctx)
     a.score.scene(false)
-    this.world??=underground(this.data,this.service,a.settings,ctx,line=>{
+    this.world??=underground(this.data,service,a.settings,ctx,line=>{
       const c=get('speech-caption')
       c.textContent=line??''
       c.hidden=!line||!a.settings.captions
@@ -357,10 +401,10 @@ export class MetroClient {
     if(!j)return
     this.app.save()
     const row=(id:string,label:string,glyph:Parameters<typeof icon>[0])=>button(id,label,glyph,'text')
-    const buttons=row('back','Resume','play')+row('ride','Plan a ride','drive')+
+    const buttons=row('back','Resume','play')+(this.inPublicCabPractice?'':row('ride','Plan a ride','drive'))+
       row('map','Line diagram','map')+row('settings','Settings','settings')+
       row('metro-help','Controls','key')+row('home','Return to main menu','alight')
-    this.page(top('Paused')+'<div class="scroll"><nav class="options">'+buttons+'</nav></div>')
+    this.page(top(this.inPublicCabPractice?'Cab Practice paused':'Paused')+'<div class="scroll"><nav class="options">'+buttons+'</nav></div>')
     this.app.pages.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
   }
   back(){
@@ -371,6 +415,7 @@ export class MetroClient {
     return true
   }
   end(keepWalking=false){
+    if(keepWalking&&this.world)this.app.keepRegularCheckpoint(this.inPublicCabPractice)
     this.preparing=this.ready=undefined
     this.eastPrepare=undefined;this.eastApproach=undefined
     this.world?.dispose()
@@ -428,7 +473,7 @@ export class MetroClient {
         this.resume()
         this.exit(b?.dataset.exit)
       }else if(a.pages.type==='drive'||a.pages.type==='ride'||a.pages.type==='walk')return false
-      else if(name==='ride'){
+      else if(name==='ride'&&!this.inPublicCabPractice){
         const active=j.train?.run.trip.line
         const line=a.pages.finder.directions.find(d=>d.metro?.id===j.direction&&(!active||active===d.line))?.metro
         if(line)a.pages.planMetro(line,j.index(),j.clock)
@@ -486,11 +531,11 @@ export class MetroClient {
       if(j.walking)j.person.pitch=-.07
       else w.choose(w.view)
     }else if(name==='wait'){
-      if(j.wait())this.role()
+      if(!this.inPublicCabPractice&&j.wait())this.role()
     }else if(name==='reverse'){
       if(j.changePlatform())this.role()
     }else if(name==='transfer'||name==='board'){
-      if(j.walking&&j.canBoard()){j.board();this.role()}
+      if(!this.inPublicCabPractice&&j.walking&&j.canBoard()){j.board();this.role()}
       else if(j.walking&&j.exitDistance()<=3)this.exit(j.nearestExit()?.id)
       else if(!j.walking&&j.alight())this.role()
       else tell(j.walking?'Move closer to an open door or exit.':'Wait for the doors to open.')
@@ -499,7 +544,8 @@ export class MetroClient {
     else if(name==='doors'){
       if(!j.toggleDoors())tell('Stop at a platform to operate the doors.')
     }else if(name==='take'){
-      if(j.takeOver())this.role()
+      if(this.separateCabPractice)tell('Metro Cab Practice is available from Drive in the main menu.')
+      else if(j.takeOver())this.role()
       else tell(this.service.tapiola?'This private Metro preview uses the timetable. Manual driving is not enabled.':'Take the controls at a stop with the doors open.')
     }else if(name==='hud'){
       a.hidden=!a.hidden;a.input.draw()
@@ -566,10 +612,15 @@ export class MetroClient {
     }else if(stations.some(s=>s.platforms)){
       transfer=' At Kalasatama, choose Other platform or press R to cross by the concourse. Then press T to wait for a train.'
     }
-    const driving=this.service.tapiola?' This private preview uses the timetable. Manual driving is not enabled.':' Press Q at an open door to take the controls. Space opens or closes the doors. Hold W / Up for power, S / Down to brake into platforms manually, F for emergency brake. Automatic protection keeps a gap to the train ahead and stops at the end of the playable section.'+(this.service.eastCabPractice?' Cab practice ends on the passenger platform. To head the other way, step off and plan the other direction. No reversing or depot duty.':'')
+    const driving=this.inPublicCabPractice?
+      'Space operates the doors. Hold W / Up for power, S / Down to brake, or F for emergency brake. Cab Practice ends at the passenger platform. No depot movements.':
+      this.separateCabPractice?'Ride along follows the timetable. To drive, choose Metro Cab Practice from Drive in the main menu.':
+      this.service.tapiola?' This private preview uses the timetable. Manual driving is not enabled.':
+      ' Press Q at an open door to take the controls. Space opens or closes the doors. Hold W / Up for power, S / Down to brake into platforms manually, F for emergency brake. Automatic protection keeps a gap to the train ahead and stops at the end of the playable section.'+(this.service.eastCabPractice?' Cab practice ends on the passenger platform. To head the other way, step off and plan the other direction. No reversing or depot duty.':'')
     const walking=eastern?'Walk through the signed doorway. In Siilitie B, E calls the lift or rides it when you are inside. R can change the boarding side in Itäkeskus’s shared A/B hall.':
       'Keep right to ride. When Change exit appears inside a shared hall, press R or tap it to choose another way out. Use E for a quick transfer.'
-    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. '+walking+' Use E to board at an open door. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C or 1–3 to change views, H to toggle the HUD, M for the line diagram.'+driving+'</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
+    const boarding=this.inPublicCabPractice?' Follow the exit signs, or return to the main menu to plan a scheduled ride.':' Use E to board at an open door. T waits for the next train on your side of the platform.'
+    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. '+walking+boarding+'</p><h3>On the train</h3><p>Press C or 1–3 to change views, H to toggle the HUD, M for the line diagram.'+driving+'</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
   }
   locate(p:{x:number;z:number;index?:number},focus=false){
     const j=this.world?.journey
@@ -660,6 +711,9 @@ export class MetroClient {
         if(walk.liftPrompt)buttons=btn('tapiola-lift',walk.liftPrompt,'E')
         else hint=walk.liftGoing?'Lift moving':walk.inbound?'To ticket hall and platform':'To Helmakuja'
       }else buttons+=btn('transfer','Skip walk','E')
+    }else if(!f&&this.inPublicCabPractice){
+      if(j.exitDistance()<=3)buttons=btn('exits','Street exits','')
+      hint='Cab Practice · Follow the exit signs or return to the main menu'
     }else if(!f){
       const dir=j.nearerTrack(),next=j.next(dir)??(eastStation(station.id)?undefined:j.next(dir?0:1))
       if(j.canBoard())buttons=btn('transfer','Board train','E')
@@ -680,12 +734,14 @@ export class MetroClient {
         hint=this.world.view==='cab'?(a.settings.hints?guidance:''):`${speed} / ${limit} km/h`+(guidance?' · '+guidance:'')
         if(here!==undefined)buttons+=btn('doors',f.doors>.5?'Close doors':'Open doors','Space')
       }else{
-        if(!this.service.tapiola&&available&&stop<j.route.stops.length-1)buttons+=btn('take','Drive','Q')
+        if(!this.separateCabPractice&&!this.service.tapiola&&available&&stop<j.route.stops.length-1)buttons+=btn('take','Drive','Q')
         hint=''
       }
       if(available)buttons+=btn('transfer','Step off','E')
     }
-    write('metro-hint',hint||(((this.service.tapiolaCabPractice||this.service.eastCabPractice)&&j.mode==='drive')?'Cab practice · no depot movements':''))
+    write('metro-hint',this.inPublicCabPractice&&f?
+      'Cab Practice · no depot movements'+(hint?' · '+hint:''):
+      hint||(((this.service.tapiolaCabPractice||this.service.eastCabPractice)&&j.mode==='drive')?'Cab practice · no depot movements':''))
     if(this.buttons!==buttons){
       get('metro-actions').innerHTML=buttons
       this.buttons=buttons

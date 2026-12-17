@@ -1,4 +1,5 @@
-import {eastAccess,eastSessionSlot} from './metro/east-access/contract.js'
+import {cabCheckpoint,eastCabPracticeSlot,eastJourneySlot,journeySlot,legacyCabJourney,legacyEastCabPreview,
+  readCabCheckpoint,releasedEast} from './metro/menu-mode.js'
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/costumes.js'
 import {Bird} from './lento/index.js'
@@ -58,6 +59,8 @@ const settings={...defaults}
 const savedPreferences=getItem('preferences')
 if(record(savedPreferences))for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
 const theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
+const fallbackTramSlot='session-rail-unavailable-tram'
+const unavailableMetro=(s:Stage)=>'metroUnavailable' in s&&s.metroUnavailable===true
 const hideMenu=()=>{get('menu').hidden=true;get('wash').style.opacity='0'}
 const fatal=(e:unknown)=>{
   window.__ratikkaSmoke='FAIL '+message(e)
@@ -75,6 +78,11 @@ export class Player{
   title:Title
   pages:Pages
   saved:SessionSave|MetroSave|null
+  savedCabPractice:MetroSave|null
+  readonly savedLegacyCab:MetroSave|null
+  private cabReadOnly=false
+  private surfaceAfterCab=false
+  private metroRestart?:ReturnType<MetroClient['restartPlan']>
   loading:boolean
   hidden:boolean
   playing:boolean
@@ -128,9 +136,24 @@ export class Player{
     document.addEventListener('pointerdown',unlock,true)
     document.addEventListener('keydown',unlock,true)
     document.addEventListener('click',unlock,true)
-    const slot=eastSessionSlot(stage.metro)
-    const previous=getItem(slot)??(slot==='session'||eastAccess(stage.metro)?.cabPractice?null:getItem('session'))
-    this.saved=isSessionSave(previous,stage.routes)?previous:(stage.metro&&isMetroSaveLike(previous)?previous:null)
+    const product=releasedEast(stage.metro),slot=journeySlot(stage.metro)
+    const regular=(v:unknown)=>isSessionSave(v,stage.routes)?v:stage.metro&&isMetroSaveLike(v)?v:null
+    const ordinary=getItem('session')
+    this.savedLegacyCab=product?legacyCabJourney(ordinary):null
+    this.savedCabPractice=product?readCabCheckpoint(getItem(eastCabPracticeSlot)):null
+    if(product){
+      // A stale or missing new slot does not destroy a working legacy
+      // checkpoint. Manual trains and held duties need explicit migration.
+      const current=getItem(slot)
+      this.saved=(legacyCabJourney(current)?null:regular(current))??
+        (this.savedLegacyCab?null:regular(ordinary))
+    }else if(unavailableMetro(stage)){
+      this.saved=[getItem(fallbackTramSlot),getItem(eastJourneySlot),ordinary].find(
+        (v):v is SessionSave=>isSessionSave(v,stage.routes))??null
+    }else{
+      const previous=getItem(slot)??(slot==='session'||legacyEastCabPreview(stage.metro)?null:ordinary)
+      this.saved=regular(previous)
+    }
     this.loading=false
     this.hidden=false
     this.playing=false
@@ -209,8 +232,8 @@ export class Player{
       else if(this.game.mode==='menu'&&!document.hidden)stage.sound.menu()?.catch(()=>{})
     })
   }
-  describe(save:SessionSave|MetroSave){
-    const label=({drive:'Driving',ride:'On board',walk:'On foot'})[save.mode]
+  describe(save:SessionSave|MetroSave,practice=false){
+    const label=practice?'Metro cab practice':({drive:'Driving',ride:'On board',walk:'On foot'})[save.mode]
     if('kind' in save){
       return [label,'Metro · '+save.stationName,clock(save.time)].join(' · ')
     }
@@ -226,17 +249,68 @@ export class Player{
   save(){
     if(this.loading)return
     if(this.metro){
-      const snap=this.subway?.save()??null
+      const snap=this.subway?.save()
       if(!snap)return
+      if(this.subway?.inPublicCabPractice){
+        if(this.cabReadOnly)return
+        this.savedCabPractice=snap
+        this.checkpointItem(eastCabPracticeSlot,cabCheckpoint(snap))
+        return
+      }
       this.saved=snap
     }else{
-      if(this.game.mode==='menu')return
+      // Walking out of a practice station returns to the ordinary city,
+      // but doesn't overwrite a different tram or scheduled Metro run.
+      if(this.game.mode==='menu'||this.surfaceAfterCab)return
       this.saved=this.game.save()
     }
-    if(!putItem(eastSessionSlot(this.stage.metro),this.saved)&&!this.warned){
+    this.checkpointItem(unavailableMetro(this.stage)?fallbackTramSlot:journeySlot(this.stage.metro),this.saved)
+  }
+  keepRegularCheckpoint(preserve:boolean){this.surfaceAfterCab=preserve}
+  private checkpointItem(slot:string,value:unknown){
+    if(!putItem(slot,value)&&!this.warned){
       this.warned=true
       tell('Storage unavailable. This session will stay in memory only.')
     }
+  }
+  private async continueMetro(saved:MetroSave,practice=false,migrate=false){
+    // Stop title tile eviction while resolving an east access snapshot.
+    if(this.loading||this.metro)return
+    this.loading=true
+    const preview=saved.eastAccess!==undefined
+    if(preview)loading('Preparing your metro journey')
+    const previous=this.cabReadOnly
+    this.cabReadOnly=migrate&&this.savedCabPractice!==null
+    let restored=false
+    try{
+      await this.connectMetro()
+      const metro=this.subway
+      restored=!!metro&&(!preview||await metro.prepareEastRestore(saved))&&metro.restore(saved,practice)
+      if(!restored&&releasedEast(this.stage.metro)){
+        this.metroRestart=metro?.restartPlan(saved)
+        const reason=metro?.resumeIssue==='ride-timetable-mismatch'
+          ?'This save doesn’t contain the delay needed to put the train back on its timetable.'
+          :'This train can’t be put back at its saved position.'
+        if(this.metroRestart){
+          hideMenu()
+          this.pages.metro('<header><h2 tabindex="-1" id="heading">Metro trip couldn’t resume</h2></header>'+
+            '<div class="scroll"><p class="explain">'+reason+' Your original save is unchanged.</p>'+
+            '<nav class="options"><button data-do="plan-metro-restart">Plan a new scheduled ride from <span id="metro-restart-station"></span></button>'+
+            '<button data-do="back">Back to main menu</button></nav></div>')
+          get('metro-restart-station').textContent=this.metroRestart.name
+        }else tell(reason+' Your original save is unchanged.',4800)
+      }else if(!restored)tell('Saved metro trip is no longer available.',4200)
+      else if(this.cabReadOnly)tell('Playing your older Metro save without replacing your Cab Practice checkpoint.',4500)
+    }catch(error){
+      console.warn('Saved metro journey unavailable',error)
+      this.stale=true
+      tell('The saved metro journey could not load. Try Continue again.')
+    }finally{
+      if(!restored)this.cabReadOnly=previous
+      this.loading=false
+      if(preview)reveal()
+    }
+    if(restored&&practice)this.save()
   }
   setting(name:string,value:unknown){
     if(!preference(settings,name,value))return
@@ -252,6 +326,7 @@ export class Player{
     this.title.update()
   }
   menu(){
+    this.metroRestart=undefined
     this.loading=this.playing=false
     this.input.clear()
     this.pages.hide()
@@ -326,7 +401,10 @@ export class Player{
     if(this.loading)return
     const former=this.game.mode
     const home=options.mode==='menu'
+    const fromCab=this.subway?.inPublicCabPractice===true
     this.save()
+    this.surfaceAfterCab=fromCab&&options.mode==='walk'
+    this.cabReadOnly=false
     if(!home){
       this.score.scene(false)
       this.stage.sound.resume()?.catch(()=>{})
@@ -419,31 +497,22 @@ export class Player{
     if(a==='back')return this.back()
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
+    if(a==='plan-metro-restart'&&this.metroRestart){
+      const {line,index,time}=this.metroRestart
+      this.metroRestart=undefined
+      this.open('ride')
+      this.pages.planMetro(line,index,time,'ride',true)
+      return
+    }
+    if(a==='continue-cab'||a==='continue-legacy-cab'){
+      const migrate=a==='continue-legacy-cab',saved=migrate?this.savedLegacyCab:this.savedCabPractice
+      if(saved&&releasedEast(this.stage.metro))return this.continueMetro(saved,true,migrate)
+      return
+    }
     if(a==='continue'){
       const saved=this.saved
       if(!saved)return
-      if('kind' in saved){
-        if(!saved.eastAccess)return this.connectMetro().then(()=>{if(!this.subway?.restore(saved))tell('Saved metro trip is no longer available.')})
-        // Stop the moving title view selecting and evicting tiles while
-        // restoring level-specific access. Leave the old save on failure.
-        this.loading=true
-        loading('Preparing your metro journey')
-        return (async()=>{
-          try{
-            await this.connectMetro()
-            const metro=this.subway
-            if(!metro||!await metro.prepareEastRestore(saved)||!metro.restore(saved))
-              tell('Saved metro trip is no longer available.')
-          }catch(error){
-            console.warn('Saved metro approach unavailable',error)
-            this.stale=true
-            tell('The saved metro approach could not load. Try Continue again.')
-          }finally{
-            this.loading=false
-            reveal()
-          }
-        })()
-      }
+      if('kind' in saved)return this.continueMetro(saved)
       return this.start(saved)
     }
     if(a==='home')return this.start({mode:'menu'})
@@ -598,12 +667,14 @@ async function boot(){
   loading('Preparing Helsinki',true)
   const stage=await makeStage(get('world',HTMLCanvasElement),settings,progress)
   const player=new Player(stage)
-  if(new URLSearchParams(location.search).has('qa'))window.ratikka=player
+  if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))
+    window.ratikka=player
   player.frame(performance.now())
   await nextPaint()
   reveal()
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
+  if(unavailableMetro(stage))tell('Metro could not load. Trams still work, and your existing saves are unchanged.',5400)
 }
 
 boot().catch(fatal)
