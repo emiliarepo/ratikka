@@ -11,7 +11,12 @@ export const tapiolaPreview='tapiola-local-v1'
 export const eastServicePreview='east-trunk-local-v1'
 const reviewedTapiola='ba06425b4070e213e52fc7480f7cab57cc8a4b04ee9acbc956ce9e8554435612'
 const digest=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)
-type Edition='ordinary'|'tapiola'|'east'
+type Edition='ordinary'|'tapiola'|'east'|'release'
+export interface MetroReleaseWorld{
+  manifestSha256:string
+  inventorySha256:string
+  fitSha256:string
+}
 const tapiolaId='2000103'
 const helmakujaAssets={
   citySha:'8e7505b4fc7f6c947dd0cfe675021f831aa3c503f678217f23e0c9689bc880e1',
@@ -46,7 +51,8 @@ export interface MetroData {
     portalSha:string;deckSha:string;hertsiApertureOnly:string;worldQualificationPending:true;notDeployable:true}
   tapiolaPocket?:TapiolaPocket
   tapiolaCabPractice?:true
-  helmakuja?:typeof helmakujaAssets
+  helmakuja?:{citySha:string;tileSha:string}
+  releaseWorld?:MetroReleaseWorld
   week:string
   stations:Station[]
   directions:MetroDirection[]
@@ -180,22 +186,38 @@ export function readMetro(v:unknown):MetroData{return decode(v,'ordinary')}
 
 export function readEastService(v:unknown):MetroData{return decode(v,'east')}
 
+/** Decoding the published shape does not grant an access or driving capability. */
+export function readReleasedEastService(v:unknown,world:MetroReleaseWorld,helmakujaTile:string):MetroData{
+  valid([world.manifestSha256,world.inventorySha256,world.fitSha256,helmakujaTile].every(digest),'world digests')
+  return decode(v,'release',{world,helmakujaTile})
+}
+
 export function readTapiolaPreview(v:unknown,cabPractice=false):MetroData{
   const verified=decode(v,'tapiola')
   return cabPractice?{...verified,tapiolaCabPractice:true}:verified
 }
 
-function decode(v:unknown,edition:Edition):MetroData{
-  const east=edition==='east', experimental=edition!=='ordinary'
+function decode(v:unknown,edition:Edition,approved?:{world:MetroReleaseWorld;helmakujaTile:string}):MetroData{
+  const released=edition==='release',east=edition==='east'||released
+  const privateEdition=edition==='east'||edition==='tapiola'
+  const extended=privateEdition||released
   valid(record(v)&&v.version===(east?2:1)&&text(v.week)&&list(v.directions)&&v.directions.length===2&&
     list(v.stations)&&v.stations.length>=2&&record(v.train),'coverage')
   const p=v.experimental
   // Only the sealed asset loader assigns access authority. This parser
   // refuses the render-only railway study and every old metro archive.
-  valid(experimental ? record(p)&&p.id===(east?eastServicePreview:tapiolaPreview)&&p.surveyed===false&&
+  valid(privateEdition ? record(p)&&p.id===(east?eastServicePreview:tapiolaPreview)&&p.surveyed===false&&
     v.stations.length===(east?16:13)&&record(v.stations[0])&&v.stations[0].id===tapiolaId : p===undefined,'private preview')
+  if(released){
+    const w=v.releaseWorld
+    valid(approved&&Object.keys(v).sort().join()==='directions,releaseWorld,stations,tapiolaPocket,train,version,week'&&
+      v.stations.length===16&&record(v.stations[0])&&v.stations[0].id===tapiolaId&&record(w)&&
+      Object.keys(w).sort().join()==='fitSha256,inventorySha256,manifestSha256'&&
+      w.manifestSha256===approved.world.manifestSha256&&w.inventorySha256===approved.world.inventorySha256&&
+      w.fitSha256===approved.world.fitSha256,'published compact corridor binding')
+  }else valid(v.releaseWorld===undefined,'published pack is not an ordinary metro archive')
   let eastProvenance:MetroData['eastProvenance']
-  if(east){
+  if(edition==='east'){
     valid(record(p)&&p.private===true&&p.baseSha===reviewedTapiola&&digest(p.citySha)&&digest(p.railStudySha)&&
       digest(p.branchReceiptSha)&&digest(p.portalSha)&&digest(p.deckSha)&&digest(p.hertsiApertureOnly)&&
       p.worldQualificationPending===true&&p.notDeployable===true&&p.original1_2mMarginStillHeld===true&&
@@ -209,22 +231,26 @@ function decode(v:unknown,edition:Edition):MetroData{
   valid(train.type==='M300'&&train.length===M300_LENGTH&&train.width===M300_WIDTH&&train.floor===M300_FLOOR&&
     train.doorWidth===M300_DOOR_WIDTH&&numbers(train.doors)&&train.doors.length===M300_DOORS.length&&
     train.doors.every((d,i)=>d===M300_DOORS[i]),'train geometry')
-  const epoch=timestamp(v.week),stations=v.stations.map(s=>station(s,experimental,east))
+  const epoch=timestamp(v.week),stations=v.stations.map(s=>station(s,extended,east))
   valid(Number.isFinite(epoch)&&new Set(stations.map(s=>s.id)).size===stations.length,'station inventory')
-  const directions=v.directions.map((d,i)=>direction(d,i,stations,epoch,experimental,east))
+  const directions=v.directions.map((d,i)=>direction(d,i,stations,epoch,extended,east))
   const island=stations.some(s=>s.id==='1000108')
   valid(directions.every(d=>!!d.underpass===island),'island tracks')
   const e=record(v.experimental)?v.experimental.helmakuja:undefined
-  if(e!==undefined){
+  const hProof=released&&approved?{citySha:approved.world.manifestSha256,tileSha:approved.helmakujaTile}:
+    e!==undefined?helmakujaAssets:undefined
+  if(hProof){
     const [h]=stations[0].entrances
-    valid(experimental&&record(e)&&e.citySha===helmakujaAssets.citySha&&e.tileSha===helmakujaAssets.tileSha&&
+    valid(extended&&(released||record(e)&&e.citySha===helmakujaAssets.citySha&&e.tileSha===helmakujaAssets.tileSha)&&
       stations[0].entrances.length===1&&h.id==='n6901808975'&&h.label==='H'&&
       Math.hypot(h.x+7841.472,h.y-8.09740389133882,h.z+554.564)<.001&&
       Math.hypot(h.landing[0]+7852.096004954455,h.landing[1]+24,h.landing[2]+600.6650356843022)<.001,
-      'private Helmakuja geometry')
-  }else if(experimental)valid(!stations[0].entrances.length,'unverified Tapiola entrances')
+      'Helmakuja geometry')
+  }else if(extended)valid(!stations[0].entrances.length,'unverified Tapiola entrances')
   return {week:v.week,stations,directions,
-    ...(experimental?{experimental:east?eastServicePreview:tapiolaPreview,tapiolaPocket:readPocket(v.tapiolaPocket)}:{}),
+    ...(extended?{tapiolaPocket:readPocket(v.tapiolaPocket)}:{}),
+    ...(privateEdition?{experimental:east?eastServicePreview:tapiolaPreview}:{}),
+    ...(released&&approved?{releaseWorld:approved.world}:{}),
     ...(eastProvenance?{eastProvenance}:{}),
-    ...(e!==undefined?{helmakuja:helmakujaAssets}:{})}
+    ...(hProof?{helmakuja:hProof}:{})}
 }

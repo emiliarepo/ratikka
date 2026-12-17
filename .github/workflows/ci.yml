@@ -89,6 +89,7 @@ jobs:
         run: |
           python3 -m pytest -q \
             tests/test_city_release.py \
+            tests/test_city_release_v2.py \
             tests/test_package_site.py \
             tests/test_audio_integrity.py \
             tests/test_city_quality_surfaces.py \

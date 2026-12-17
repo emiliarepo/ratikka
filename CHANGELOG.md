@@ -5,6 +5,7 @@
 - Ride M1 and M2 between Tapiola and Itäkeskus. The playable corridor now has 16 stations, including Keilaniemi, Aalto-yliopisto, Herttoniemi and Siilitie.
 - Explore rebuilt metro entrances, ticket halls and platforms, from the two distinct Aalto halls to the raised entrances at Itäkeskus. Follow public routes from the street, use working lifts where modeled, and board or step off at the correct platform.
 - Try Metro Cab Practice to drive the M300, brake for stops and operate the doors. Practice stays on the modeled passenger line and is separate from timetable rides; it does not include depot moves.
+- Restored Line 15 light rail service, between Keilaniemi and Itäkeskus.
 - Korkeasaari’s Line 12 stops have glazed tram shelters and smoother ramps at both ends of each platform.
 - The title screen shows steadier loading progress while assets download in parallel. Rear tram shadows flicker less in the opening scene, and the Tramdle link takes up less room on narrow screens.
 

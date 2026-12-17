@@ -31,7 +31,7 @@ function resolveKey(params) {
   const bundle = /^(?:paths|timetable|network|horizon|kartta|piers|traffic|walkers|marine|signals|metro)\.rc$/
   const tile = /^tiles\/-?\d+_-?\d+\.rc$/
   const known = ['city.json', 'fronts.json', 'map.webp'].includes(name)
-  if (!known && !bundle.test(name) && !tile.test(name) && !(revision && name === 'release.json')) return null
+  if (!known && !bundle.test(name) && !tile.test(name) && !(revision && (name === 'release.json' || name === 'metro-world.rc'))) return null
   return 'city/' + key
 }
 

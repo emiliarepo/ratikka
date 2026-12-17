@@ -77,7 +77,7 @@ REPLAY=r"""([hz,dir,stopAtSpeed,delayed])=>{
   throw Error('Did not arrive')
 }"""
 
-def exercise(browser,base,line,direction,hz):
+def exercise(browser,base,line,direction,hz,*,production=False):
     touch=hz==60
     p=browser.new_page(viewport=dict(width=390 if touch else 1320,height=844 if touch else 820),
                        has_touch=touch,is_mobile=touch)
@@ -85,18 +85,23 @@ def exercise(browser,base,line,direction,hz):
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.add_init_script('localStorage.setItem("ratikka.v1.preferences",JSON.stringify({quality:%d,muted:true}));'%(0 if touch else 2))
     p.set_default_timeout(30000)
-    p.goto(base+'/?qa&metro-preview=east&metro-cab=practice',wait_until='domcontentloaded')
+    p.goto(base+('/?qa' if production else '/?qa&metro-preview=east&metro-cab=practice'),wait_until='domcontentloaded')
     ready(p)
-    p.wait_for_function('ratikka.subway?.service.eastCabPractice===true')
+    def wait_menu():
+        p.wait_for_function('!!ratikka.subway')
+        assert p.evaluate('ratikka.subway.service.eastCabPractice') is not production
+    wait_menu()
     assert p.evaluate('ratikka.subway.data.stations.length')==16
     baseline=p.evaluate('k=>Object.fromEntries(k.map(i=>[i,localStorage.getItem(i)]))',[
-        'ratikka.v1.session',RIDE,'ratikka.v1.session-tapiola-preview','ratikka.v1.session-tapiola-cab-practice'])
+        'ratikka.v1.session',RIDE,'ratikka.v1.session-east-trunk','ratikka.v1.session-tapiola-preview','ratikka.v1.session-tapiola-cab-practice'])
     select_metro(p,'drive',15 if direction else 0,direction,line,touch=touch)
-    assert 'Private cab practice: passenger platforms only' in p.inner_text('.plan')
+    assert ('cab practice' if production else 'private cab practice: passenger platforms only') in p.inner_text('.plan').lower()
+    if production:assert 'depot' in p.inner_text('.plan').lower()
     out=OUT/'metro-east-cab';out.mkdir(parents=True,exist_ok=True)
     tag=f'{line}-{direction}-{hz}'
     p.screenshot(path=out/f'{tag}-planner.png')
     launch_metro(p,'drive',line,touch=touch)
+    assert p.evaluate('ratikka.metro.journey.service.eastCabPractice===true')
     freeze_motion(p)
     moving=p.evaluate(REPLAY,[hz,direction,True,touch])
     assert moving['snapshot']['station']==('1000111' if direction else '2000103')
@@ -104,19 +109,20 @@ def exercise(browser,base,line,direction,hz):
     if touch:assert moving['holds']>0,moving
     action(p,'pause')
     saved=p.evaluate('s=>JSON.parse(localStorage.getItem(s))',SLOT)
+    if production and saved:saved=saved.get('session',saved)
     assert saved==moving['snapshot']
     restore_motion(p)
     action(p,'home')
     ready(p)
-    p.wait_for_function('ratikka.subway?.service.eastCabPractice===true')
+    wait_menu()
     freeze_motion(p)
-    compare(p,saved,moving['pose'])
+    compare(p,saved,moving['pose'],production=production)
     action(p,'pause')
     p.reload(wait_until='domcontentloaded')
     ready(p)
-    p.wait_for_function('ratikka.subway?.service.eastCabPractice===true')
+    wait_menu()
     freeze_motion(p)
-    compare(p,saved,moving['pose'])
+    compare(p,saved,moving['pose'],production=production)
     end=p.evaluate(REPLAY,[hz,direction,False,touch])
     assert len(end['stops'])==15,end
     for id in ('1000110','1000109'):
@@ -147,9 +153,12 @@ def exercise(browser,base,line,direction,hz):
     print(json.dumps(dict(line=line,direction=direction,hz=hz,terminal=terminal,foot=foot,report=end)),flush=True)
     p.close()
 
-def compare(page,save,pose):
+def compare(page,save,pose,*,production=False):
     page.evaluate(RESTORE)
-    action(page,'continue')
+    if production:
+        page.locator('#menu button:is([data-do=continue-cab],[data-do=continue-practice])').click()
+    else:
+        action(page,'continue')
     page.wait_for_function('window.eastReceipt&&ratikka.playing&&ratikka.metro?.journey.mode==="drive"')
     got=page.evaluate('window.eastReceipt')
     assert got=={'save':save,'pose':pose},got

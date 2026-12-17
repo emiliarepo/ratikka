@@ -1,7 +1,8 @@
 import {hertsiCheckpointSeam} from '../web/metro/east-access/hertsi-ground.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {eastAccess,eastAsset,eastSessionSlot,activateReviewedEast,reviewedEastPin} from '../web/metro/east-access/contract.js'
+import {eastAccess,eastAsset,eastSessionSlot,activateReleasedEast} from '../web/metro/east-access/contract.js'
+import {releasedMetroFiles,releaseHash} from '../web/metro/east-access/release.js'
 import {approachCrossed} from '../web/metro/east-access/geometry.js'
 import {eastRoutes} from '../web/metro/east-access/routes.js'
 import {EastWalk,readEastCheckpoint} from '../web/metro/east-access/walk.js'
@@ -14,13 +15,15 @@ import type {Point} from '../web/metro/stations/frame.js'
 import type {MetroData} from '../web/metro/data.js'
 const issuedAgainst={floor:([,y]:Point)=>y,obstructed:()=>false}
 const poses=(q:Point)=>({x:q[0],y:q[1],z:q[2],bearing:1.04,pitch:-.11})
-test('unverified pack, loose source and preview URL cannot issue access',async()=>{
+test('unverified pack, loose source and neighboring immutable role cannot issue east access',async()=>{
   const blackhole=()=>{throw Error('download or decoder should not run')}
-  assert.equal(reviewedEastPin(),undefined)
-  for(const [hostname,protocol] of [['127.0.0.1','http:'],['localhost','http:'],['localhost.example','http:'],
-     ['example.com','https:'],['localhost','file:']]){
-    assert.equal(await activateReviewedEast({hostname,protocol,search:'?metro-preview=east'},blackhole,blackhole),undefined)
-  }
+  await assert.rejects(releasedMetroFiles('not a revision','a'.repeat(64),blackhole),/identifiers/)
+  const old=new TextEncoder().encode(JSON.stringify({'metro.rc':'c'.repeat(64)})).buffer
+  assert.equal(await releasedMetroFiles(await releaseHash(old),'a'.repeat(64),async()=>old),undefined)
+  await assert.rejects(releasedMetroFiles('b'.repeat(64),'a'.repeat(64),async()=>old),/immutable city release/)
+  await assert.rejects(activateReleasedEast({
+    appSource:'a'.repeat(64),city:{},cityBytes:old,hashMap:{'metro-world.rc':await releaseHash(old)},checked:async()=>old,
+  }),/approval/)
   for(const value of [undefined,{}, {stations:Array.from({length:16},()=>({})),experimental:'east-trunk-local-v1'}]){
     assert.throws(()=>readEastService(value),/coverage|private preview/)
     assert.equal(eastAccess(value),undefined)

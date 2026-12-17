@@ -12,11 +12,27 @@ export function readItisTrench(v:unknown,serviceSha:string,citySha:string,pins:R
   if(!record(v)||v.schema!=='ratikka:itis-open-trench-study:v1'||v.notDeployable!==true||
      v.pack!==serviceSha||v.city!==citySha||!hash(v.terrainSource)||!hash(v.lidarSource)||!record(v.tiles)||
      Object.keys(v.tiles).sort().join()!==itisTrenchTiles.join())throw Error('Missing private Itäkeskus trench witness')
+  const original=v.tiles
+  return readTrenchRows(itisTrenchTiles.map(cell=>{
+    const row=original[cell]
+    return record(row)?{cell,baseTileSha256:row.sha,rows:row.rows}:null
+  }),pins)
+}
+
+/** The companion binds the compact bytes, not the original uncompressed tiles. */
+export function readReleasedTrench(v:unknown,pins:Readonly<Record<string,string>>):Trench{
+  if(!record(v)||!list(v.tiles))throw Error('Wrong released Itäkeskus trench')
+  return readTrenchRows(v.tiles,pins)
+}
+
+function readTrenchRows(rows:unknown[],pins:Readonly<Record<string,string>>):Trench{
+  if(rows.length!==itisTrenchTiles.length)throw Error('Incomplete Itäkeskus trench')
   const result=new Map<string,Delta[]>()
   let total=0
-  for(const key of itisTrenchTiles){
-    const row=v.tiles[key]
-    if(!record(row)||!hash(row.sha)||row.sha!==pins['tiles/'+key+'.rc']||!list(row.rows)||!row.rows.length||row.rows.length>640)
+  for(const [index,key] of itisTrenchTiles.entries()){
+    const row=rows[index]
+    if(!record(row)||row.cell!==key||!hash(row.baseTileSha256)||
+      row.baseTileSha256!==pins['tiles/'+key+'.rc']||!list(row.rows)||!row.rows.length||row.rows.length>640)
       throw Error('Wrong exact Itäkeskus trench source tile')
     let prior=-1
     const a=key.split('_').map(Number)
@@ -43,6 +59,6 @@ export function correctItisTrench(tile:Tile,receipt:Trench|undefined):Tile{
     h[i]=low
   }
   // Old 2–4 m triangles borrow the raised shoulder across the railway.
-  // Only these three exact private source cells require the 1 m mesh.
+  // Only these three exact source cells require the 1 m mesh.
   return {...tile,h,fineTerrain:true}
 }

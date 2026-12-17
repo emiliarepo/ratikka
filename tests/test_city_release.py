@@ -1,3 +1,4 @@
+import hashlib
 import gzip
 from io import BytesIO
 import json
@@ -115,7 +116,13 @@ class CityRelease(unittest.TestCase):
         for bad in [b'', b'../old', b'abc']:
             with patch.object(package_site, 'git', side_effect=[b'deploy/city.sha256\n', bad]), self.assertRaises(ValueError):
                 package_site.pinned_city('bad')
-        html = package_site.pinned_html(b'<head></head>', 'candidate', rev)
+        source = b'100644 blob ' + b'c'*40 + b'\tsrc/main.ts\0'
+        pins = (b'100644 blob ' + b'a'*40 + b'\tdeploy/city.sha256\0' +
+                b'100644 blob ' + b'b'*40 + b'\tdeploy/metro-release.sha256\0')
+        with patch.object(package_site, 'git', return_value=pins+source) as tree:
+            html = package_site.pinned_html(b'<head></head>', 'candidate', rev)
+            tree.assert_called_once_with('ls-tree', '-r', '-z', '--full-tree', 'candidate')
+        self.assertIn(b'name="ratikka-metro-source" content="' + hashlib.sha256(source).hexdigest().encode(), html)
         self.assertIn(b'name="ratikka-city" content="' + rev.encode(), html)
         self.assertIn(b'name="ratikka-app" content="candidate"', html)
 

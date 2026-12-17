@@ -193,12 +193,24 @@ def pinned_city(commit):
     return digest
 
 
+def metro_source_digest(commit):
+    # Identity of the complete reviewed app prior to its immutable city pin.
+    # The companion may include this digest without a commit/revision cycle.
+    ignored = {b'deploy/city.sha256', b'deploy/metro-release.sha256'}
+    rows = git('ls-tree', '-r', '-z', '--full-tree', commit).split(b'\0')
+    source = b''.join(row + b'\0' for row in rows
+                      if row and row.split(b'\t', 1)[1] not in ignored)
+    return hashlib.sha256(source).hexdigest()
+
+
 def pinned_html(data, commit, city):
-    if data.count(b'<head>') != 1 or b'name="ratikka-city"' in data:
+    if data.count(b'<head>') != 1 or any(b'name="' + k + b'"' in data
+                                               for k in (b'ratikka-app', b'ratikka-city', b'ratikka-metro-source')):
         raise ValueError('Unexpected public HTML head')
     tags = f'<head>\n  <meta name="ratikka-app" content="{commit}">'
     if city:
         tags += f'\n  <meta name="ratikka-city" content="{city}">'
+        tags += f'\n  <meta name="ratikka-metro-source" content="{metro_source_digest(commit)}">'
     return data.replace(b'<head>', tags.encode())
 
 
