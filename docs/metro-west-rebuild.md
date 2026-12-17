@@ -11,13 +11,20 @@ vice versa. Photos guide the section and finishes; none are bundled.
 
 * **[Koivusaari, 10 August 2026](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/koivusaari_865x1180_10.8.2026.pdf).**
   One public A at Sotkatie, one long bank and paired inclined lifts to the
-  east end. The playable room is 10.1 m long and 13.66 m wide, tapering to the
+  east end. The playable room is 10.15 m long and 13.66 m wide, tapering to the
   space between a glazed flank and projecting stone room. Lifts are on the
   left looking down. The packed door and landing are only 42.9 m apart in
-  plan, so fitting the approach into the existing walker still uses a 41.9 m
+  plan, so fitting the approach into the existing walker still uses a 52.6 m
   level connector rather than the publicly mapped path (~23 m up to the
   comb, including the hall). The model's total approach is shorter than its
-  earlier 66.4 m connector and 14.5 m hall, but is still not as-built. [Operator gallery](https://www.lansimetro.fi/asemat/koivusaari/) and
+  earlier 66.4 m connector and 14.5 m hall, but is still not as-built.
+  [HKL’s 2013 Helin & Co section and east entrance plan](https://www.hel.fi/static/public/hela/Liikennelaitos_-liikelaitoksen_johtokunta_%28HKL%29/Suomi/Paatostiedote/2013/HKL_2013-05-02_HKLjk_6_Pt/48CAF973-9800-47AF-BC22-71203F7C0CB3/Liite.pdf#page=3)
+  (pp. 3–4) show an incline of about 30° and a +3.50 hall, not the
+  pack’s +0.34 street datum. Fitting the 30.34 m game drop to that angle
+  takes 52.55 m of tangent plus 2.15 m of transitions and combs. The
+  40.94 m OSM line alone would give a 38° incline. Keep its axis and lower
+  end: the upper OSM point lies **on** the bank, about 13.76 m from the
+  simulated upper comb. This is a fit, not a measured as-built staircase. [Operator gallery](https://www.lansimetro.fi/asemat/koivusaari/) and
   [architect](https://helinco.fi/en/civic-identity/western-metro-koivusaari-station):
   [canopy](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/27812408909_4a73011ba1_o.jpg),
   [white ribs and stone](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/27812409119_42bf51b787_o.jpg),
@@ -84,7 +91,7 @@ not lift shafts, surveyed walls or elevations.
 
 | Station / current HSL sheet | Public branches and levels | In-game checks and deviations | Layout status |
 | --- | --- | --- | --- |
-| Koivusaari / 10 Aug 2026 | Sotkatie A at ground, elongated hall with WC; long straight bank and adjacent twin inclined lifts reach the east end of the island, opposite the future western branch. [Länsimetro](https://www.lansimetro.fi/asemat/koivusaari/) lists the planned western entrance as not in use. | A and east landing correct. Fitted shaft follows mapped way 489577771, just under 41 m in plan, with comb centres within 0.2 m of the trace. The [manufacturer's 76 m figure](https://origin-www.kone.com/en/news-and-insights/stories/taking-helsinki-s-growth-personally.aspx) describes the escalator, not the usable plan centreline. Model drop 30.34 m; [owner reports](https://www.lansimetro.fi/uutiset/kuinka-syvalla-ollaan/) around 35 m below ground. Glass and reddish granite on opposite sides, left lifts, one bank. The model still forces a longer curved approach and an axial room entrance; WC and working lifts absent. | **Beta approximation.** Route & hall still not as-built. |
+| Koivusaari / 10 Aug 2026 | Sotkatie A at ground, elongated hall with WC; long straight bank and adjacent twin inclined lifts reach the east end of the island, opposite the future western branch. [Länsimetro](https://www.lansimetro.fi/asemat/koivusaari/) lists the planned western entrance as not in use. | A and east landing correct. Fitted shaft follows way 489577771; both traced points are within 0.2 m of the centreline. The 54.7 m run extends past the upper mapped point to fit the section angle. The [manufacturer's 76 m figure](https://origin-www.kone.com/en/news-and-insights/stories/taking-helsinki-s-growth-personally.aspx) describes the escalator, not the usable plan centreline. Model drop 30.34 m; [owner reports](https://www.lansimetro.fi/uutiset/kuinka-syvalla-ollaan/) around 35 m below ground. Glass and reddish granite on opposite sides, left lifts, one bank. The model still forces a longer curved approach and an axial room entrance; WC and working lifts absent. | **Beta approximation.** Route & hall still not as-built. |
 | Lauttasaari / 10 Aug 2026 | Gyldénintie A, ground to −1 hall, then west end; Lauttis B, mall concourse above eastern end and one main bank. Separate lifts and WC branches; B includes access back into the mall. The B link is already below the mall in the mapped routes and at grade with its sloping outer plaza. | Both doors and opposite landings tested. A's two downhill banks remain 13 + 38 m on one axis; OSM traces 27.1 + 25.5 m with an approximately 60° heading change and 16 m hallway connection. The real A hall is a wing/turn rather than a straight continuation; our 12.3 × 11.48 m hall simplifies that layout. At B, 13.1 × 11.92 m box suggests the rotunda and receives a single 50 m bank (OSM 55.4 m). Curved glazing survives; mall and WC branches and the adjacent physical door leaf group are only suggested or absent. | **Beta approximation.** Exact circulation needs bent room connections and a walkable mall route. |
 | Ruoholahti / 31 Aug 2026 | A and B at Itämerenkatu 14, one street-level hall and one set of escalators to the western part of the platform; distinct lift bank and WC. A is the Itämerenkatu frontage, B joins at right angles from Itämerenkuja. No public eastern platform-end entry. | Both A/B load the same 12.5 × 10.92 m hall and bank alignment; separate modelled approaches cannot be crossed between while still in the hall. OSM w35744451 and w480385814 identify the junction within about 3.4 m of A and 7.2 m of B, before the central bank. The game facade incorrectly suggests two coplanar leaves rather than the B return. Distinct lift doors visual only. Trackside galleries and the cross aisle reflect the HSL and platform plan. | **Beta approximation.** True A↔B movement and B portal geometry not accepted for an exact match. |
 

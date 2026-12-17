@@ -18,7 +18,7 @@ interface Approach {
 // Street offsets from the packed entrance node. Wall normals use the same
 // clockwise-from-north convention as the player, even on parallel walks.
 const approaches:Record<string,Approach>={
-  n4107592801:{dx:-1,dz:1,dy:0,bearing:2.27,wall:{normal:-2.8207,distance:2.19,bottom:2.62,along:-.66,front:'sotkatie'}},
+  n4107592801:{dx:-1,dz:1,dy:0,bearing:-2.8207,wall:{normal:-2.8207,distance:2.19,bottom:2.62,along:-.66,front:'sotkatie'}},
   n4169114696:{dx:0,dz:0,dy:0,bearing:.36,wall:{normal:1.7714,distance:1.33,bottom:2.6,along:-2.35,front:'gylden'}},
   n4709018766:{dx:-.25,dz:0,dy:-.05,bearing:-1.55,wall:{normal:-1.7445,distance:1.1,bottom:2.88,along:0,front:'lauttis'}},
   // Kulosaari A looks straight from the west threshold to its paired belts.
