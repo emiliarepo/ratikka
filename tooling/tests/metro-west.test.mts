@@ -64,11 +64,22 @@ test('Sotkatie has a single continuous descent, with lifts to the left',()=>{
   assert.ok(hall.obstacles.some(o=>o.offset>0&&o.halfS>3&&o.halfOffset>2))
   assert.equal(flights.length,1)
   const {s,run}=flights[0]
-  assert.ok(hall.start<43,'avoid a long invented upper corridor')
-  assert.ok(run>=40.9&&run<41,'retain the measured horizontal trace, not the assembly length')
+  // HKL's section gives a 30° slope. Treat OSM way 489577771 as an
+  // axis, not the full incline: its literal 40.94 m would give 38°.
+  const gateSlope=sample(s+run/2).slope
+  assert.ok(Math.abs(gateSlope+Math.tan(Math.PI/6))<.001,'retain the designed 30° incline')
+  assert.ok(Math.abs(run-54.7)<.01,'packed vertical drop and two level transitions')
+  assert.ok(hall.start<53,'keep the lead shorter than the previous 66 m connector')
   const near=(p:{x:number;z:number},x:number,z:number)=>Math.hypot(p.x-x,p.z-z)
-  assert.ok(near(sample(s),-5030.415,721.193)<.2,'upper comb drifts from trace')
+  assert.ok(near(sample(s+run-40.94),-5030.415,721.193)<.2,'drift at upper OSM point')
   assert.ok(near(sample(s+run),-5069.298,708.373)<.2,'lower comb drifts from trace')
+  // Historic packs with eight stations do not contain this route.
+  const count=Math.ceil((s+run)*20)
+  for(let i=1;i<=count;i++){
+    const d=i*(s+run)/count
+    assert.ok(Math.abs(sample(d).bearing-sample(d-(s+run)/count).bearing)<.016)
+    assert.ok(Math.abs(sample(d).slope)<.7)
+  }
   // The shortened approach bends around the outside of its hall. An
   // intersection here would paint and collide as one route but visibly put
   // station fixtures through the other. Sample the full traversable width.

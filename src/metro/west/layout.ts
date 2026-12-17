@@ -13,10 +13,13 @@ export function isWestern(id:string){
 // Koivusaari: OSM way 489577771, projected x/z delta from the shared
 // upper comb towards the deck. The modelled slope runs at the traced
 // azimuth; continuing another 5.2 m reaches the safe packed landing.
+// The 2013 HKL east section shows a ~30° incline. A 30.34 m packed
+// drop therefore needs 52.55 m of tangent plus 2.15 m of transitions
+// and flat combs. The traced way alone is too short. See metro-west-rebuild.
 export const sotkatieAzimuth=Math.atan2(-38.883,12.82)
 export const sotkatieLanding=5.2
 export const westernPlans={
-  n4107592801:[1.5,57.2,2.28,-4.65,0,0,40.94],
+  n4107592801:[1.65,71.05,3.8,-5.15,0,0,54.7],
   n4169114696:[2.5,2.5,-6,6,13,38,0],
   n4709018766:[2.5,2.5,6,6,0,50,0],
   n2399857026:[2.5,60,-4,4,0,0,44],
