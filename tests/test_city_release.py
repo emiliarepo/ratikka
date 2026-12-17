@@ -1,0 +1,119 @@
+import gzip
+from io import BytesIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+
+from scripts import city_release as release, package_site, sync_city_r2 as sync
+
+
+def packed(obj):
+    return gzip.compress(json.dumps(obj).encode(), mtime=0)
+
+
+class CityRelease(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.city = Path(tmp.name)
+        self.files = {name: b'asset' for name in set(release.BUNDLES) | release.EXTRAS}
+        self.meta = {
+            'extras': sorted(release.EXTRAS), 'partial': False, 'tileHeights': 'hPlanes', 'tileSize': 192,
+            'cells': sorted(release.WEST), 'counts': {'landcover_hsy': 58370, 'parked_car': 96},
+            'service': {'week': '2026-12-14', 'runs': 18827},
+        }
+        self.files['city.json'] = json.dumps(self.meta).encode()
+        self.files['marine.rc'] = packed({'marks': [0]*182})
+        for cell in self.meta['cells']:
+            i, k = map(int, cell.split('_'))
+            self.files[f'tiles/{cell}.rc'] = packed({'i': i, 'k': k, 'hPlanes': 'encoded'})
+        routes = {key: [] for key in release.DIRECTIONS}
+        routes['12-0'] = [0]*18827
+        self.files['network.rc'] = self.files['timetable.rc'] = packed({'routes': routes, 'week': '2026-12-14'})
+        self.files['paths.rc'] = packed({'routes': routes, 'platforms': [{'code':'H0872'}, {'code':'H0873'}]})
+        self.metro = {
+            'week': '2026-12-14',
+            'stations': [{'id': key, 'entrances': [{'x': -5041, 'z': 734}]} for key in release.STATIONS],
+            'directions': [{'id': i, 'stops': [{'station': key} for key in release.STATIONS[::1-2*i]],
+                            'trips': [0]*1919} for i in [0, 1]]
+        }
+        self.files['metro.rc'] = packed(self.metro)
+
+    def verify(self):
+        for name, data in self.files.items():
+            dest = self.city / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+        marker = release.inventory(self.city)
+        revision = release.sha(marker)
+        release.verify_release(lambda name: marker if name == 'release.json' else self.files[name], revision)
+        return marker, revision
+
+    def test_partial_and_mixed_city_rejected(self):
+        self.verify()
+        with self.assertRaisesRegex(ValueError, 'inventory'):
+            release.verify_release(lambda name: b'{}', '0'*64)
+        with self.assertRaisesRegex(ValueError, 'Digest mismatch'):
+            release.verify_release({'release.json': release.inventory(self.city), 'city.json': b'legacy'}.__getitem__,
+                                   release.sha(release.inventory(self.city)))
+        for key, bad in [
+            ('metro.rc', packed(dict(self.metro, stations=self.metro['stations'][2:]))),
+            ('marine.rc', packed({'marks': []})),
+            ('tiles/-27_3.rc', self.files['tiles/-21_6.rc']),
+            ('city.json', json.dumps(dict(self.meta, cells=['-21_6'])).encode()),
+            ('network.rc', packed({'routes': {}, 'week': '2026-12-14'})),
+            ('network.rc', packed({'routes': {}, 'week': '2026-12-21'})),
+        ]:
+            with self.subTest(key=key), patch.dict(self.files, {key: bad}), self.assertRaises(ValueError):
+                self.verify()
+
+    def test_staged_bytes_and_marker_last(self):
+        marker, revision = self.verify()
+        writes = []
+        with patch.object(sync, 'store', side_effect=lambda key, data, config: writes.append(key)):
+            with self.assertRaises(ValueError):
+                sync.upload_city(self.city, marker, '0'*64, None)
+            self.assertFalse(writes)
+            sync.upload_city(self.city, marker, revision, None)
+            prefix = 'city/r/' + revision + '/'
+            self.assertEqual(writes[-1], prefix+'release.json')
+            self.assertEqual(set(writes[:-1]), {prefix+name for name in self.files})
+            writes.clear()
+            (self.city / 'metro.rc').write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'changed'):
+                sync.upload_city(self.city, marker, revision, None)
+            self.assertNotIn(prefix+'release.json', writes)
+
+    def test_conditional_upload_requires_byte_match(self):
+        config = ('bucket', 'test.invalid', 'test', 'test')
+        for actual in [b'new', b'old']:
+            response = BytesIO(actual)
+            response.status = 200
+            with patch.object(sync.urllib.request, 'urlopen', side_effect=[
+                HTTPError('https://test.invalid', 412, 'existing', None, None), response
+            ]) as send:
+                if actual == b'new':
+                    sync.store('city/r/test/a', b'new', config)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'mismatch'):
+                        sync.store('city/r/test/a', b'new', config)
+                put, get = [call.args[0] for call in send.call_args_list]
+                self.assertEqual(put.get_header('If-none-match'), '*')
+                self.assertIn('if-none-match', put.get_header('Authorization'))
+                self.assertEqual(get.method, 'GET')
+
+    def test_selects_pin_from_exact_commit(self):
+        rev = 'f'*64
+        with patch.object(package_site, 'git', side_effect=[b'', b'deploy/city.sha256\n', rev.encode()]) as git:
+            self.assertIsNone(package_site.pinned_city('legacy'))
+            self.assertEqual(package_site.pinned_city('candidate'), rev)
+            git.assert_called_with('show', 'candidate:deploy/city.sha256')
+        for bad in [b'', b'../old', b'abc']:
+            with patch.object(package_site, 'git', side_effect=[b'deploy/city.sha256\n', bad]), self.assertRaises(ValueError):
+                package_site.pinned_city('bad')
+        html = package_site.pinned_html(b'<head></head>', 'candidate', rev)
+        self.assertIn(b'name="ratikka-city" content="' + rev.encode(), html)
+        self.assertIn(b'name="ratikka-app" content="candidate"', html)

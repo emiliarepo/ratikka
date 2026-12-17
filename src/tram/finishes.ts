@@ -1,3 +1,4 @@
+import {asset} from '../core/city-url.js'
 import * as THREE from 'three';
 import { finite, record as isRecord } from '../core/rc.js';
 import type { Palette } from './livery.js';
@@ -8,7 +9,7 @@ export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: numb
 // Only load a supplied original. Neither the mark nor the identity guide is
 // part of the repository. No replacement glyphs are drawn in an unbranded build.
 let operator: { width: number; height: number; outline: Path2D } | null = null;
-export async function loadOperatorMark(url = new URL('../city/vehicle-mark.json', import.meta.url)) {
+export async function loadOperatorMark(url = asset('vehicle-mark.json')) {
   const request = await fetch(url);
   if (!request.ok) return false;
   const record: unknown = await request.json();

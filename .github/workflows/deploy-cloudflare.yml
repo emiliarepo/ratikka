@@ -65,6 +65,7 @@ jobs:
         if: steps.check.outputs.configured == 'true'
         run: |
           python3 scripts/package_site.py --no-city --out .local/cloudflare
+          python3 scripts/city_release.py "$LIVE_URL"
 
       - name: Deploy to Cloudflare Pages (with R2 /city/* Pages Function)
         id: pages
@@ -77,46 +78,4 @@ jobs:
 
       - name: Post-deploy live smoke check (Pages + R2 /city/*)
         if: steps.check.outputs.configured == 'true' && inputs.skip_smoke != true
-        env:
-          DEPLOY_URL: ${{ steps.pages.outputs.deployment-url }}
-        run: |
-          python3 - <<'PY'
-          import json, os, time, urllib.request
-          from pathlib import Path
-
-          base = (os.environ.get("LIVE_URL") or os.environ.get("DEPLOY_URL") or "").rstrip("/")
-          assert base, "No live URL to verify"
-          expected_og = Path(".local/cloudflare/dist/identity/ratikka-helsinki.png").read_bytes()
-
-          def fetch(path):
-              req = urllib.request.Request(base + path, headers={"User-Agent": "ratikka-ci-smoke/1.0"})
-              with urllib.request.urlopen(req, timeout=20) as r:
-                  return r.status, r.read()
-
-          for attempt in range(4):
-              try:
-                  s_root, b_root = fetch("/")
-                  s_data, _ = fetch("/data.html")
-                  s_city, b_city = fetch("/city/city.json")
-                  s_og, b_og = fetch("/identity/ratikka-helsinki.png")
-                  assert s_root == 200 and b"RATIKKA" in b_root
-                  assert s_data == 200
-                  assert s_city == 200
-                  meta = json.loads(b_city)
-                  assert meta.get("cells"), "Empty city.json cells"
-                  first_tile = meta["cells"][0]
-                  s_tile, b_tile = fetch(f"/city/tiles/{first_tile}.rc")
-                  assert s_tile == 200 and len(b_tile) > 64, f"Bad tile {first_tile}"
-                  assert s_og == 200 and b_og == expected_og, "Open Graph PNG mismatch"
-                  print(
-                      f"Live smoke check PASS on {base} "
-                      f"(R2 city.json {len(meta['cells'])} tiles, tile {first_tile}.rc {len(b_tile):,} bytes, "
-                      f"OG PNG {len(b_og):,} bytes exact match)"
-                  )
-                  break
-              except Exception as err:
-                  if attempt == 3:
-                      raise
-                  print(f"Retry {attempt + 1} after: {err}")
-                  time.sleep(5)
-          PY
+        run: python3 scripts/city_release.py "$LIVE_URL" --live
