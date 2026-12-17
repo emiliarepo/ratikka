@@ -1,4 +1,6 @@
 import {centralPortal} from '../central/entrance.js'
+import {RUOHOLAHTI,LAUTTASAARI} from '../west/layout.js'
+import {westernEntrance} from '../west/entrances.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 
@@ -188,13 +190,6 @@ function storefront(batch:Batch,front:Front){
     box(-1.69,-.45,-1.47,.12,top+.45,3.02,0x355561)
     for(let i=0;i<4;i++)box(-1.6,-.45,-i*.975,.08,top+.45,.08,steel)
     box(-4.46,top-.14,-2.96,5.48,.2,.18,steel)
-    const rise=(x:number)=>top+.36-.045*(x+2.7)**2
-    for(let i=0;i<16;i++){
-      const l=-7.25+i*.58,r=l+.58,a=rise(l),b=rise(r)
-      batch.quad([l,a,.12],[r,b,.12],[r,b,-4.18],[l,a,-4.18],0x465964)
-      batch.quad([l,a,-4.18],[r,b,-4.18],[r,b+.16,-4.18],[l,a+.16,-4.18],0xb8c3c6)
-      box(l,a-.12,-2,.07,.13,4.27,0x929fa4)
-    }
   }else if(mall){
     box(0,3.79,-.08,width,1.98,.17,0x202c37)
     for(let i=-3;i<=3;i++)box(i*bay,3.79,-.18,.03,1.98,.035,0x46515c)
@@ -228,7 +223,8 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     group.add(site)
     const map=artwork(stations.find(s=>s.id===station)!,label,quality)
     const scale=wall.front==='sotkatie'?.8:1
-    const fit=([x,y,z]:Point):Point=>[x*scale,y*scale,z]
+    const fascia=station===RUOHOLAHTI?2.45:station===LAUTTASAARI?.21:0
+    const fit=([x,y,z]:Point):Point=>[x*scale,y*scale,z-fascia]
     const frame=new Batch(fit),faces=new Batch(fit,map)
     if(wall.posts){
       // Freestanding signs face both directions on the transfer islands.
@@ -268,8 +264,9 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     const body=frame.finish(site),panels=faces.finish(site)
     let disposeFront:(()=>void)|undefined
     if(wall.front){
-      const glass=new Batch(([x,y,z])=>[x,y-bottom,z])
-      if(!centralPortal(glass,station,label,bottom))storefront(glass,wall.front)
+      const glass=new Batch(([x,y,z])=>[x,y-bottom,z-(station===RUOHOLAHTI?.65:0)])
+      const front=wall.front
+      westernEntrance(glass,station,label,bottom,()=>centralPortal(glass,station,label,bottom)||storefront(glass,front))
       disposeFront=glass.finish(site)
     }
     return [{site,dispose(){body();panels();disposeFront?.();map.dispose()}}]

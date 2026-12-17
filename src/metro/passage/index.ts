@@ -4,6 +4,9 @@ import { asematunneli } from '../central/arcade.js'
 import { compassFrame } from '../central/kompassi.js'
 import { centralAtlas,centralHall } from '../central/hall.js'
 import { centralShaft,isCentral } from '../central/shaft.js'
+import { isWestern } from '../west/layout.js'
+import { westernShaft } from '../west/shaft.js'
+import { buildWesternHall } from '../west/hall.js'
 import { CanvasTexture, Group, SRGBColorSpace } from 'three'
 import { createEscalator } from '../escalator/index.js'
 import { finishes } from '../stations/finishes.js'
@@ -48,7 +51,8 @@ function wayfinding({station,label}:Layout) {
 export function createPassage(layout:Layout, quality:'light'|'high') {
   const {sample,length,flights,breaks,hall} = layout
   const group = new Group()
-  const wideFlight = (f:{run:number;rise:number}) => Math.abs(f.rise) >= 6 && f.run >= 15
+  const west = !!hall && isWestern(layout.station.id)
+  const wideFlight = (f:{run:number;rise:number}) => west || Math.abs(f.rise) >= 6 && f.run >= 15
   const central = isCentral(layout.station.id)
   const banks = flights.map(f => {
     const {s,run,rise} = f
@@ -98,6 +102,10 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
     }
     if (central && hall && wideShaft) {
       centralShaft(hall,plain,lining,start,cuts[j],high)
+      continue
+    }
+    if (wideShaft && west) {
+      westernShaft(layout.station.id,plain,start,cuts[j],high,sample,hall)
       continue
     }
     const wallHalf = wideShaft ? 3.6 : 1.8
@@ -168,6 +176,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
 
   for (let i=0; i<bays; i++) {
     const s = (i+.5)*spacing
+    if (west && sample(s).carry) continue
     if (central && (sample(s).carry || s < hallStart)) continue
     if (hall && s > hallStart-.5 && s < hall.end+.5) continue
     plain.box(s,3.37,0,.51,.17,2.18,dark)
@@ -225,7 +234,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
       surfaces.lining = new Batch(projection,stone)
       batches.push(surfaces.plain,surfaces.lining)
     }
-    const build = central ? centralHall : buildTicketHall
+    const build = central ? centralHall : west ? buildWesternHall : buildTicketHall
     build(hall,{...surfaces,studs,hallSigns},high)
     textures.push(hallAtlas)
     batches.push(hallSigns)

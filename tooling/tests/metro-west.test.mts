@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {Group,Raycaster,Texture,Vector3} from 'three'
+import {accessPoints} from '../web/metro/entrances/index.js'
+import {passage} from '../web/metro/passage/index.js'
+import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
+import {harbourPlatform} from '../web/metro/west/harbour.js'
+import {iceField} from '../web/metro/west/platform.js'
+
+// The ten-stop and eight-stop packs share Ruoholahti. Keep a small, actual
+// ten-stop geometry fixture so a shorter service cannot silently skip this QA.
+const koivu:Station={
+  id:'1000119',fi:'Koivusaari',sv:'Björkholmen',
+  entrances:[{id:'n4107592801',label:'A',x:-5041,z:734,y:.34,landing:[-5074.212,-30,706.639]}],
+  platform:[[-5165.2984,-30,688.297],[-5074.5716,-30,719.6762],[-5069.0336,-30,703.9838],[-5159.4551,-30,671.7355]]
+}
+const lautta:Station={
+  id:'1000118',fi:'Lauttasaari',sv:'Drumsö',
+  entrances:[
+    {id:'n4169114696',label:'A',x:-3847,z:1227,y:3.53,landing:[-3793.34,-25,1175.133]},
+    {id:'n4709018766',label:'B',x:-3648,z:1113,y:4.74,landing:[-3708.556,-25,1150.696]}
+  ],
+  platform:[[-3793.0859,-25,1187.3685],[-3703.1488,-25,1153.7928],[-3708.6435,-25,1138.9121],[-3798.7514,-25,1172.0267]]
+}
+const ruoho:Station={
+  id:'1000101',fi:'Ruoholahti',sv:'Gräsviken',
+  entrances:[
+    {id:'n2399857026',label:'A',x:-1769,z:746,y:3.73,landing:[-1692.751,-22,741.534]},
+    {id:'n4734044267',label:'B',x:-1765,z:753,y:3.85,landing:[-1692.751,-22,741.534]}
+  ],
+  platform:[[-1741.528,-22,761.0298],[-1617.8555,-22,752.0243],[-1619.9719,-22,724.5491],[-1743.6898,-22,732.9086]]
+}
+
+function routes(station:Station){
+  return accessPoints([station]).map(p=>{
+    const route=passage(station,p,0)
+    const {hall,flights,sample}=route
+    assert.ok(hall)
+    assert.equal(hall.activeExit,p.label)
+    assert.ok(hall.end-hall.start>=10)
+    const level=sample(hall.start).y
+    for(let s=hall.start+.01;s<hall.end;s+=.07){
+      assert.ok(Math.abs(sample(s).y-level)<.0001)
+      assert.equal(sample(s).carry,0)
+    }
+    const lifts=hall.fixtures.filter(f=>f.kind==='lift')
+    assert.equal(lifts.length,2)
+    assert.ok(hall.obstacles.every(o=>Math.abs(o.offset)-o.halfOffset>1.65))
+    return {hall,flights,lifts,sample}
+  })
+}
+
+test('Sotkatie has a single continuous descent, with lifts to the left',()=>{
+  const [{flights,lifts}]=routes(koivu)
+  assert.equal(flights.length,1)
+  assert.ok(flights[0].run>50)
+  assert.ok(lifts.every(f=>f.offset<0))
+})
+
+test('Gyldénintie changes banks at -1; Lauttis runs direct to the other end',()=>{
+  const [a,b]=routes(lautta)
+  assert.equal(a.flights.length,2)
+  assert.ok(a.hall.start===a.flights[0].s+a.flights[0].run)
+  assert.equal(a.hall.end,a.flights[1].s)
+  assert.ok(a.sample(a.hall.start).y<a.sample(0).y-4)
+  assert.equal(b.flights.length,1)
+  assert.equal(b.hall.end,b.flights[0].s)
+  assert.ok(b.hall.fixtures.some(f=>f.kind==='pillar'))
+  const {local,length}=stationFrame(lautta)
+  const [x,y]=lautta.entrances.map(e=>local(e.landing)[0])
+  assert.ok(x<length*.15&&y>length*.85)
+  const lights=iceField(length)
+  assert.equal(lights.length,700)
+  assert.ok(lights.every(([u,h,v])=>u>5&&u<length-5&&h>4&&Math.abs(v)<6))
+})
+
+test('both Ruoholahti doors converge on the same hall and escalator alignment',()=>{
+  const [a,b]=routes(ruoho)
+  assert.deepEqual(a.hall.exits,['A','B'])
+  for(const entry of [a,b])assert.ok(entry.lifts.every(f=>f.offset>0))
+  for(let offset=-12;offset<46;offset+=.25){
+    const p=a.sample(a.hall.end+offset),q=b.sample(b.hall.end+offset)
+    assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<.001)
+    assert.ok(Math.abs(p.y-q.y)<.042)
+  }
+})
+
+for(const high of [false,true])test('Ruoholahti has enclosed galleries and a real crossing at the landing, high='+high,()=>{
+  const f=stationFrame(ruoho),landing=f.local(ruoho.entrances[0].landing)
+  const kit=new Group(),map=new Texture()
+  const solids=new Batch(f.world,undefined,{floor:0}),rock=new Batch(f.world,map)
+  const discs:{x:number;z:number;r:number}[]=[]
+  harbourPlatform(f,landing,solids,rock,(x,z,r)=>discs.push({x,z,r}),()=>{},high)
+  const dispose=[solids.finish(kit),rock.finish(kit)]
+  try{
+    function free(x:number,z:number){
+      return discs.every(o=>Math.hypot(x-o.x,z-o.z)>o.r+.27)
+    }
+    function sight(x:number,s:number){
+      const start=new Vector3(...f.world([x,1.58,s*(f.half(x)-.85)]))
+      const end=new Vector3(...f.world([x,1.58,-s*(f.half(x)-.85)]))
+      return new Raycaster(start,end.sub(start).normalize(),0,2*f.half(x)-1.7)
+        .intersectObject(kit)[0]?.distance??Infinity
+    }
+    for(const s of [-1,1]){
+      for(const x of [20,96]){
+        assert.ok(free(x,s*(f.half(x)-2.2)))
+        assert.equal(free(x,7*s),false)
+        const hit=sight(x,s)
+        assert.ok(hit>3.7&&hit<4.2,'a wall should bound a single gallery at eye level, got '+hit)
+      }
+      assert.equal(sight(58,s),Infinity)
+    }
+    for(let z=-12.5;z<=12.5;z+=.25)assert.ok(free(58,z),'blocked crossing '+z)
+    for(let x=landing[0];x<=58;x+=.25)assert.ok(free(x,landing[2]),'blocked approach '+x)
+  }finally{
+    for(const release of dispose)release()
+    map.dispose()
+  }
+})
