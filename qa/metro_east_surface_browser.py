@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 
 from qa.browser import ROOT, chromium, hardware, serve
+from qa.metro_east_readiness import BASE_SHA
 
 GAME = r"""async ({threshold:[x,y,z],outward:[a,b]})=>{
   const a0=ratikka,c=a0.stage.city,g=c.ground
@@ -51,6 +52,7 @@ def main():
     assert assay['scope']=='old-city-threshold-assay' and not assay['authorizesMovement']
     city=ROOT/'web/city'
     assert hashlib.sha256((city/'city.json').read_bytes()).hexdigest()==assay['manifest']
+    assert hashlib.sha256((city/'metro-tapiola-preview.rc').read_bytes()).hexdigest()==BASE_SHA
     with serve(ROOT/'web') as base, chromium() as client:
         page=client.new_page(viewport=dict(width=960,height=650))
         errors=[]
