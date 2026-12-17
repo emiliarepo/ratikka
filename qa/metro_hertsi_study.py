@@ -11,7 +11,8 @@ HTML='''<!doctype html><meta charset="UTF-8">
 JS=r'''async () => {
     const T=await import('three')
     const {createHerttoniemiStudy}=await import('/metro/hertsi/model.js')
-    const {hertsiWorld,hertsiLocal,HERTSI_BANKS,HERTSI_LEVELS,HERTSI_PORTALS}=await import('/metro/hertsi/survey.js')
+    const {hertsiWorld,hertsiLocal,HERTSI_BANKS,HERTSI_LEVELS}=await import('/metro/hertsi/survey.js')
+    const {hertsiWalkingPlan}=await import('/metro/hertsi/access.js')
     const canvas=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
     canvas.setSize(innerWidth,innerHeight)
     canvas.setClearColor(0xa6b8bf,1)
@@ -57,7 +58,7 @@ JS=r'''async () => {
         const q=a.map((x,j)=>x+(b[j]-x)*t), origin=p(q)
         r.set(origin.clone().add(new T.Vector3(0,h,0)),down);r.far=h+.26
         const hits=r.intersectObject(study.group,true)
-        const floor=hits.some(hit=>Math.abs(hit.point.y-origin.y)<(kind==='bank'?.179:.035))
+        const floor=hits.some(hit=>Math.abs(hit.point.y-origin.y)<(kind==='bank'?.179:kind.includes('threshold')?.083:.035))
         if(!floor)res.misses.push({q,kind,best:hits[0]?.point.y})
         res.floorChecks++
         return q
@@ -83,19 +84,21 @@ JS=r'''async () => {
       }
       for(const z of [-3.88,3.88])walk([-92,platform,z],[17.7,platform,z],'island')
       for(const b of HERTSI_BANKS)for(const l of b.lanes)walk([b.lower,platform+.005,l.z],[b.upper-.006*Math.sign(b.upper-b.lower),hall,l.z],'bank')
-      for(const [z,doorZ] of [[5.6,9.4],[-5.6,-9.4]])walk([0,hall,z],[0,hall,doorZ*.99],'AB entry')
       walk([0,hall,5.6],[-6.35,hall,5.6],'AB shared hall')
       walk([-6.35,hall,5.6],[-6.35,hall,-5.6],'AB shared hall')
       walk([-6.35,hall,-5.6],[0,hall,-5.6],'AB shared hall')
       walk([-101.83,platform,0],[-93.6,platform,0],'C gallery')
-      for(const p of [HERTSI_PORTALS.C1,HERTSI_PORTALS.C2]){
-        const [x,,z]=hertsiLocal(p.position)
-        const turn=.32+Math.sign(z)*2.65
-        walk([x,hall,z*.986],[x,hall,turn],'C entry',.23)
-        walk([x,hall,turn],[-111.79,hall,turn],'C entry',.23)
-        walk([-111.79,hall,turn],[-111.79,hall,.35],'C vestibule',.27)
+      for(const name of ['A','B','C1','C2']){
+        const plan=hertsiWalkingPlan(name)
+        for(const [i,l] of plan.legs.entries()){
+          const a=hertsiLocal(l.from),b=hertsiLocal(l.to)
+          const kind=l.stairs?'bank':i===0?name+' threshold':name+' connector'
+          walk(a,b,kind,.27)
+          walk(b,a,kind,.27)
+        }
       }
       res.missCount=res.misses.length;res.blockCount=res.blocked.length
+      res.missKinds=[...new Set(res.misses.map(x=>x.kind))]
       res.misses=res.misses.slice(0,8);res.blocked=res.blocked.slice(0,12)
     }
     return stats

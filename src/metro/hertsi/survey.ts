@@ -20,7 +20,7 @@ export function hertsiLocal([x,y,z]:Point):Point{return [(x-x0)*c+(z-z0)*s,y,-(x
 // the two mapped door leaves. Passenger lifts are shown but not operable here.
 export const HERTSI_HALLS={
   AB:{x1:-22.88,x2:20.96,z1:-9.40,z2:9.40,ceiling:15.66},
-  C:{x1:-115.9,x2:-108.6,z1:-3.24,z2:3.85,ceiling:14.89},
+  C:{x1:-115.9,x2:-108.6,z1:-3.024,z2:3.633,ceiling:14.89},
 } as const
 
 type LaneShape='stairs'|'escalator'
@@ -40,8 +40,8 @@ export const HERTSI_BANKS:readonly Bank[]=[
     lanes:[{z:-.45,width:1.20,shape:'escalator'},{z:.94,width:1.40,shape:'stairs'}],
     cut:[.18,9.43,-1.31,1.88],source:[1254942158,1254942159]},
   {id:'C',upper:-110.78,lower:-102.24,
-    lanes:[{z:-.69,width:1.55,shape:'stairs'},{z:1.67,width:1.65,shape:'stairs'}],
-    cut:[-111.15,-101.86,-1.68,2.76],source:[1443425612,1443425613]},
+    lanes:[{z:-.93,width:1.51,shape:'stairs'},{z:1.93,width:1.54,shape:'stairs'}],
+    cut:[-111.15,-101.86,-1.82,2.86],source:[1443425612,1443425613]},
 ] as const
 
 export const HERTSI_LIFTS={AB:{x:-3.77,z:-.15,id:'n3215374585'},C:{x:-109.91,z:.26,id:'n3215374584'}} as const
