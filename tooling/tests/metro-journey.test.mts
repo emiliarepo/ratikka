@@ -352,3 +352,35 @@ test('the chosen M1 or M2 serves every departure platform even across the week b
       }
   }
 })
+
+test('handing over at either edge of a platform keeps doors and motion aligned until the next stop',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const)for(const delta of [-12,12]){
+    const j=new MetroJourney(service,[]),r=service.routes[direction]
+    for(let i=0;i<r.stops.length-1;i++){
+      const leg=(run:typeof r.runs[number])=>run.calls[i+1].arrive-run.calls[i].depart
+      const fastest=r.runs.reduce((a,b)=>leg(a)<leg(b)?a:b)
+      j.start({mode:'drive',direction,index:i,time:fastest.calls[i].arrive})
+      // Both endpoints of the manual door window, even on the shortest slot.
+      const parked=j.train!.s+=delta
+      assert.ok(j.alight())
+      assert.ok(j.canBoard())
+      assert.ok(j.wait(direction))
+      assert.ok(j.board())
+      assert.equal(j.train!.run,fastest)
+      assert.equal(j.train!.s,parked)
+      for(let n=0;n<(leg(fastest)+16)*60&&j.train!.stop!==i+1;n++){
+        const {speed,s}=j.train!
+        j.advance(1/60,{})
+        const f=j.train!
+        assert.ok(f.s>=s&&Math.abs(f.s-s-(speed+f.speed)/120)<.0001)
+        assert.ok(f.speed<=r.limit(f.s)+.001&&Math.abs(f.speed-speed)*60<=1.201)
+        if(f.speed>0)assert.equal(f.doors,0)
+      }
+      assert.equal(j.train!.stop,i+1)
+      assert.equal(j.train!.s,r.stops[i+1].s)
+      j.advance(2,{})
+      assert.equal(j.train!.doors,1)
+    }
+  }
+})

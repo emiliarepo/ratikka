@@ -1,5 +1,5 @@
 import {M300_LENGTH} from './m300/index.js'
-import {doorSeconds,dwell,shift,week,type Adjustment,type MetroFrame,type MetroRoute,type MetroRun} from './service.js'
+import {doorSeconds,dwell,handoverLeg,shift,week,type Adjustment,type MetroFrame,type MetroRoute,type MetroRun} from './service.js'
 
 export class Dispatch {
   readonly changes=new Map<MetroRun,Adjustment>()
@@ -28,7 +28,15 @@ export class Dispatch {
     const stop=frame.stop??frame.next
     const until=clock+(event==='alight'?dwell/2:event==='arrive'?dwell:0)
     this.hold(run,offset,stop,until)
-    if(event==='alight')this.entry(run,offset).arrived=stop
+    if(event==='alight'){
+      const row=this.entry(run,offset)
+      row.arrived=stop
+      row.parked=frame.s
+      if(stop+1<stops.length&&frame.s<stops[stop].s){
+        const {extra}=handoverLeg(run,stops,stop,frame.s)
+        this.hold(run,offset,stop+1,offset+run.calls[stop+1].depart+row.shifts[stop+1]+extra)
+      }
+    }
     let first=stops.findIndex(p=>frame.s<p.s+M300_LENGTH+3)
     if(first<0)return
     let index=run.order
