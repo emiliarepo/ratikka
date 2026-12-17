@@ -129,9 +129,12 @@ export function eastSpine(point:Door, landing:Point) {
       return route.hall(1,.65,9.7)
     }
     case 'n733672112': {
-      const route=path(lead(5.2))
-      route.flight(1,y,10.9,11.6)
-      return route.hall(1,.65,10.1)
+      // A looks directly through the lower hall to the pair of belts.
+      // Set the bearing in entrances/index.ts from the packed landing
+      // (OSM has three successive segments on almost exactly this axis).
+      const route=path()
+      route.flight(0,y,11.104,14.54)
+      return route.hall(0,1.15,13.07)
     }
   }
 }

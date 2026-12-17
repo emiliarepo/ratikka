@@ -226,18 +226,21 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   }
 
   const boards:number[] = []
+  const island=east?.stationId==='1000108'
   for (const [i,s] of joins.entries()) {
     if(kurvi&&s>kurvi.end)continue
     const sign = i%2 ? 1 : -1
     const d = s+sign*.53
     studs.quad([d-.15,.008,-1.58],[d-.15,.008,1.58],[d+.15,.008,1.58],[d+.15,.008,-1.58],
       0xffffff,undefined,6,1)
-    boards.push(s+sign*.82)
+    // Kulosaari's glazed street sightline reaches its bank; don't hang
+    // a generic tunnel sign across the bank mouth.
+    if(!island)boards.push(s+sign*.82)
   }
   for (let s=10; s<length-6; s+=18) {
     if (west && hall && s >= hall.start-7 && s <= hall.end+7) continue
     if (hall && s >= hallStart-.8 && s <= (kurvi?length:hall.end)+.8) continue
-    if (!sample(s).carry && boards.every(b => Math.abs(b-s)>8)) boards.push(s)
+    if (!island&&!sample(s).carry && boards.every(b => Math.abs(b-s)>8)) boards.push(s)
   }
   for (const s of boards) {
     if (central && s < hallStart && !(atrium && layout.label==='B' && Math.abs(s-flights[0].s+.82)<.01)) continue

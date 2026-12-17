@@ -8,7 +8,7 @@ export function eastLining(h:TicketHall,at:number){
   const kurvi=h.stationId==='1000106', hak=h.stationId==='1000105'
   const north=hak&&h.activeExit==='A', first=at<h.start
   const redi=h.stationId==='1000107',kulo=h.stationId==='1000108'
-  const glazed=redi||(kurvi&&first&&h.activeExit==='A'&&at<8)
+  const glazed=redi||(kulo&&!first)||(kurvi&&first&&h.activeExit==='A'&&at<8)
   const green=first&&(north||kurvi&&h.activeExit==='A'), wood=north&&!first
   const ceiling=green?0xd4cab8:kurvi?0xc0beba:redi?0xe2ded3:kulo?0x989d9a:0xb5aa98
 
@@ -22,7 +22,13 @@ export function eastLining(h:TicketHall,at:number){
     const mullion=glazed||!wide
     const cap=d-side*.014
     if(glazed){
-      if(redi&&first){
+      if(kulo&&!first){
+        // Bright glazing around the open stair well beyond the fare line.
+        panel(.24,1.06,d,side<0?0x596c73:0x8e825d,.48,.8)
+        panel(1.06,2.95,d,side<0?0x77989e:0xa3a696,.85,1.48)
+        panel(1.07,1.11,cap,0xd3ddd8,.73,1.06)
+        panel(2.62,2.71,cap,0x647679,.66,.97)
+      }else if(redi&&first){
         // The street vestibule is a glazed return into REDI, with dark
         // framing and a lit gallery behind it instead of an opaque tube.
         const cell=Math.floor(x/1.26)

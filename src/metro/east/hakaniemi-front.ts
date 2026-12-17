@@ -5,7 +5,7 @@ type Coord=[number,number]
 
 // Hakaniemi uses a continuous two-colour strip, rather than a cube at
 // head height. Keep the existing M texture in the upper part of the atlas.
-export function hakaniemiName(c:CanvasRenderingContext2D,label:string){
+export function paintStationStrip(c:CanvasRenderingContext2D,label:string,fi:string,sv:string){
   c.fillStyle='#ed351a'
   c.fillRect(0,1024,1024,132)
   c.fillStyle='#f9f8f2'
@@ -13,8 +13,8 @@ export function hakaniemiName(c:CanvasRenderingContext2D,label:string){
   c.font='bold 101px Arial'
   c.fillText('M',19,1125)
   c.font='90px Arial'
-  c.fillText('Hakaniemi',123,1122,436)
-  c.fillText('Hagnäs',617,1122,376)
+  c.fillText(fi,123,1122,436)
+  c.fillText(sv,617,1122,376)
   c.fillStyle='#006da9'
   c.fillRect(733,1156,95,124)
   c.fillRect(912,1156,112,124)

@@ -1,8 +1,8 @@
 import {centralPortal} from '../central/entrance.js'
 import {isWestern} from '../west/layout.js'
 import {westernPortal} from '../west/entrances.js'
-import {hakaniemiFront,hakaniemiName} from '../east/hakaniemi-front.js'
-import {eastPortal} from '../east/portals.js'
+import {hakaniemiFront,paintStationStrip} from '../east/hakaniemi-front.js'
+import {eastPortal,kulosaariFront} from '../east/portals.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 
@@ -21,8 +21,8 @@ const approaches:Record<string,Approach>={
   n4107592801:{dx:-1,dz:1,dy:0,bearing:2.27,wall:{normal:-2.8207,distance:2.19,bottom:2.62,along:-.66,front:'sotkatie'}},
   n4169114696:{dx:0,dz:0,dy:0,bearing:.36,wall:{normal:1.7714,distance:1.33,bottom:2.6,along:-2.35,front:'gylden'}},
   n4709018766:{dx:-.25,dz:0,dy:-.05,bearing:-1.55,wall:{normal:-1.7445,distance:1.1,bottom:2.88,along:0,front:'lauttis'}},
-  // Kulosaari A opens onto the narrow granite path across the railway.
-  n733672112:{dx:0,dz:0,dy:0,bearing:3.1,wall:{normal:2.96,distance:.6,bottom:2.63,along:0,front:'harbour-portal',posts:{offset:1.97,base:-.35}}},
+  // Kulosaari A looks straight from the west threshold to its paired belts.
+  n733672112:{dx:0,dz:0,dy:0,bearing:0,wall:{normal:0,distance:.38,bottom:2.63,along:0,front:'harbour-portal'}},
   // REDI owns both bilingual signs. Walk away from the adjacent A door.
   n1110673069:{dx:0,dz:0,dy:0,bearing:.32},
   n1721173720:{dx:0,dz:0,dy:0,bearing:3.14},
@@ -46,10 +46,11 @@ const approaches:Record<string,Approach>={
 }
 
 export function accessPoints(stations:readonly Station[]){
-  return stations.flatMap(station=>station.entrances.map(({id,label,x,y,z})=>{
+  return stations.flatMap(station=>station.entrances.map(({id,label,x,y,z,landing})=>{
     if(!approaches[id])throw Error('Missing metro street approach for '+id)
     const {dx,dy,dz,bearing}=approaches[id]
-    return {station:station.id,entrance:id,label,x:x+dx,y:y+dy,z:z+dz,key:'12-0',bearing}
+    const outward=id==='n733672112'?Math.atan2(x-landing[0],landing[2]-z):bearing
+    return {station:station.id,entrance:id,label,x:x+dx,y:y+dy,z:z+dz,key:'12-0',bearing:outward}
   }))
 }
 
@@ -78,7 +79,7 @@ function artwork(station:Station,label:string,quality:'light'|'high'){
   c.fillText(station.fi,34,1133,752)
   c.font='82px sans-serif'
   c.fillText(station.sv,34,1237,752)
-  if(station.id==='1000105')hakaniemiName(c,label)
+  if(station.id==='1000105'||station.id==='1000108')paintStationStrip(c,label,station.fi,station.sv)
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
@@ -204,10 +205,11 @@ function storefront(batch:Batch,front:Front){
 
 export function createEntrances(stations:readonly Station[],quality:'light'|'high'){
   const group=new Group()
-  const signs=accessPoints(stations).flatMap(({station,entrance,label,x,y,z})=>{
+  const signs=accessPoints(stations).flatMap(({station,entrance,label,x,y,z,bearing})=>{
     const wall=approaches[entrance].wall
     if(!wall)return []
-    const {normal,distance,bottom,along}=wall
+    const {distance,bottom,along}=wall
+    const normal=entrance==='n733672112'?bearing:wall.normal
     const site=new Group()
     site.name=entrance
     site.position.set(x-distance*Math.sin(normal)+along*Math.cos(normal),y+bottom,
@@ -224,6 +226,17 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
       hakaniemiFront(frame,faces,bottom,label==='A')
       const body=frame.finish(site),panels=faces.finish(site)
       return [{site,map,dispose(){body();panels();map.dispose()}}]
+    }
+    if(station==='1000108'){
+      const aperture=new Batch(([x,y,z])=>[x,y-bottom,z])
+      kulosaariFront(aperture)
+      // Sign above the preview aperture survives the transition from
+      // generic street glass to the real walkable passage.
+      const close=aperture.finish(site), y=3.637-bottom
+      faces.quad([2.037,y,-.235],[-2.037,y,-.235],[-2.037,y+.423,-.235],[2.037,y+.423,-.235],
+        0xffffff,undefined,1,.195,.003)
+      const labelFace=faces.finish(site)
+      return [{site,dispose(){close();labelFace();map.dispose()}}]
     }
     if(wall.posts){
       // Freestanding signs face both directions on the transfer islands.
@@ -264,8 +277,7 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     let disposeFront:(()=>void)|undefined
     if(wall.front){
       const glass=new Batch(([x,y,z])=>[x,y-bottom,z])
-      if(wall.front==='kurvi-canopy')eastPortal(glass,'kurvi')
-      else if(station==='1000108')eastPortal(glass,'island')
+      if(wall.front==='kurvi-canopy')eastPortal(glass)
       else if(!centralPortal(glass,station,label,bottom))storefront(glass,wall.front)
       disposeFront=glass.finish(site)
     }
