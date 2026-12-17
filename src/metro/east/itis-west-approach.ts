@@ -1,0 +1,105 @@
+import {Group,Plane,Vector3,type MeshLambertMaterial,type PerspectiveCamera} from 'three'
+import {Batch} from '../../view/mesh.js'
+import {alignment,type Direction} from '../bore/alignment.js'
+import type {Station,Point} from '../stations/frame.js'
+
+type Side={heel:Point;crown:Point;band:Point}
+const centre=(p:Point,q:Point,b:number):Point=>p.map((x,i)=>x+(q[i]-x)*b) as Point
+
+// The station box ends before Marjaniementie. Values are an authored
+// visual envelope of its documented common deck, not measured soffit or
+// parking dimensions. The two measured mouth edges are skewed; a common
+// planar s setback would cover several metres of real open-air track.
+export const itisWestBounds={
+  west:[174.0,279.35],
+  east:[21254.0,21131.4],
+  waist:3.25,
+  roof:4.25,
+  roofDepth:.32,
+} as const
+
+/** Visual only: no route, switch, structure collider or surface changes. */
+export function createItisWestApproach(dirs:readonly Direction[],stations:readonly Station[],mat:MeshLambertMaterial){
+  const [e,w]=dirs
+  const west=w?.corridorSections?.find(s=>s.way===300905151)
+  const east=e?.corridorSections?.find(s=>s.way===7970703)
+  if(e?.id!==0||w?.id!==1||!west||!east||west.kind!=='covered'||east.kind!=='covered'||
+     Math.abs(west.fromS-170.673259)>.002||Math.abs(west.toS-281.940674)>.002||
+     Math.abs(east.fromS-21129.143852)>.002||Math.abs(east.toS-21254.058363)>.002)
+    throw Error('Western Itäkeskus cover needs the exact reviewed railway')
+  const cover=new Group()
+  cover.name='Itäkeskus western cover · fitted public route'
+  const a=alignment(w,stations),b=alignment(e,stations)
+  const segments=48
+  const {west:[w0,w1],east:[e0,e1],waist,roof,roofDepth}=itisWestBounds
+  const rows=[] as {west:Side;east:Side}[]
+  for(let i=0;i<=segments;i++){
+    const u=i/segments,sa=w0+(w1-w0)*u,sb=e0+(e1-e0)*u
+    const aw=a.pose(sa),be=b.pose(sb)
+    const y=Math.max(aw.y,be.y),base=Math.min(aw.y,be.y)-.35
+    const width=Math.hypot(aw.x-be.x,aw.z-be.z)
+    if(width<16.45||width>24||y+roof+roofDepth>10.2)
+      throw Error('Western Itäkeskus visual envelope escaped the reviewed footprint')
+    function side(p:typeof aw,map:typeof a,s:number):Side{
+      const next=map.pose(s+.25),prev=map.pose(s-.25)
+      const tx=next.x-prev.x,tz=next.z-prev.z,k=waist/Math.hypot(tx,tz)
+      // Both clear walls are outward/right of the respective track;
+      // the diagonal road edge must not reduce either lateral margin.
+      const x=p.x-tz*k,z=p.z+tx*k
+      return {heel:[x,base,z],band:[x,base+1.02,z],crown:[x,y+roof,z]}
+    }
+    rows.push({west:side(aw,a,sa),east:side(be,b,sb)})
+  }
+  const ceiling=new Batch(),walls=new Batch(),bed=new Batch(),details=new Batch()
+  const slab=[0x9b9590,0x928d89],lining=[0x96928c,0x8e8a84],low=0x5d5c57,gravel=0x454541
+  for(let i=1;i<rows.length;i++){
+    const u=rows[i-1],v=rows[i],variety=Math.floor(i/3)%2
+    ceiling.quad(u.west.crown,u.east.crown,v.east.crown,v.west.crown,slab[variety])
+    bed.quad(u.west.heel,v.west.heel,v.east.heel,u.east.heel,gravel)
+    for(const k of ['west','east'] as const){
+      const a=u[k],b=v[k]
+      walls.quad(a.heel,a.band,b.band,b.heel,low)
+      walls.quad(a.band,a.crown,b.crown,b.band,lining[variety])
+      if(i%4===0&&i!==rows.length-1){
+        // Narrow concrete pour joints and understated white service light;
+        // finish choices are approximation, no signal/door functionality.
+        const inward=k==='west'?'east':'west'
+        const wall=centre(b.crown,v[inward].crown,.007)
+        const foot=centre(b.heel,v[inward].heel,.007)
+        details.beam(foot,wall,.036,.035,0x77746f)
+        const p=centre(a.crown,u[inward].crown,.04),q=centre(b.crown,v[inward].crown,.04)
+        p[1]-=.12;q[1]-=.12
+        details.beam(centre(p,q,.32),centre(p,q,.86),.10,.055,0xc0bca7)
+      }
+    }
+  }
+  // Existing concrete road edge spans over the opening, not through it.
+  const tail=rows.at(-1)!
+  const [a0,b0]=[tail.west.crown,tail.east.crown]
+  const top=(p:Point):Point=>[p[0],p[1]+roofDepth,p[2]]
+  ceiling.quad(a0,b0,top(b0),top(a0),0x7d7771)
+  // Eye sees the real city only on the open side of this skew portal.
+  // This plane renders no geometry and does not change train admission.
+  const gate=new Plane().setFromCoplanarPoints(
+    new Vector3(...a0),new Vector3(...b0),new Vector3(...top(a0)))
+  const inner=new Vector3(...rows[0].west.crown)
+  if(gate.distanceToPoint(inner)>0)gate.negate()
+  const gateCentre=new Vector3(...centre(a0,b0,.5)),look=new Vector3()
+  const clip=[gate]
+  const children=[
+    ceiling.add(cover,mat,'Itis west deck underside'),walls.add(cover,mat,'Itis west concrete sides'),
+    bed.add(cover,mat,'Itis west rail formation'),details.add(cover,mat,'Itis west surface joints'),
+  ]
+  return {group:cover,sightline(camera:PerspectiveCamera){
+    const p=camera.position
+    if(!cover.parent||Math.abs(p.y-7.7)>5||Math.hypot(p.x-gateCentre.x,p.z-gateCentre.z)>133||
+       gate.distanceToPoint(p)>5||camera.getWorldDirection(look).dot(gate.normal)<.27)return
+    return clip
+  },update({x,y,z}:{x:number;y:number;z:number}){
+    cover.visible=Math.abs(y-6)<31&&Math.hypot(x-7222,z+4447)<315
+  },dispose(){
+    cover.removeFromParent()
+    for(const child of children)child?.userData.dispose()
+    cover.clear()
+  }}
+}

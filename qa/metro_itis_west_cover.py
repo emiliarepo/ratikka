@@ -1,0 +1,110 @@
+"""Exact native witness for the western Itäkeskus passenger approach, not the sealed east branches."""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+
+from browser import ROOT, OUT, chromium
+from fleet_menu import ready
+from metro_checkpoint import test_site
+from metro_east_live import freeze_motion
+from metro_planner import launch_metro, select_metro
+
+INSPECT=r"""([target,baseline])=>{
+  const {metro:w,stage:a}=ratikka,g=a.city.eastTrack.group.getObjectByName('Itäkeskus western cover · fitted public route')
+  if(!g)throw Error('Missing local renderer-only shell')
+  const j=w.journey,r=j.route
+  if(j.mode==='drive'&&j.train.stop===0&&j.train.doors>.01&&!j.toggleDoors())
+    throw Error('Could not close the cab doors')
+  for(let n=0;n<11000&&j.train.s<target;n++)j.advance(1/60,{power:1})
+  if(Math.abs(j.train.s-target)>.5)throw Error('Did not drive to the receipt: '+[target,j.train.s])
+  const counts={metro:0,street:0},rails={metro:0,street:0}
+  const track=[]
+  for(const item of a.city.eastTrack.group.children)if(item.isMesh&&item.name.startsWith('Metro rails')){
+    track.push([item,item.onBeforeRender]);item.onBeforeRender=(renderer,scene)=>{
+      if(scene===w.scene)rails.metro++
+      if(scene===a.scene)rails.street++
+    }
+  }
+  const parent=g.parent
+  if(baseline)g.removeFromParent()
+  g.traverse(o=>{
+    if(!o.isMesh)return
+    o.onBeforeRender=(renderer,scene)=>{
+      if(scene===w.scene)counts.metro++
+      if(scene===a.scene)counts.street++
+    }
+  })
+  try{w.render(a.display,0,true)}
+  finally{
+    if(baseline)parent.add(g)
+    for(const [item,fn] of track)item.onBeforeRender=fn
+    g.traverse(o=>{if(o.isMesh)o.onBeforeRender=()=>{}})
+  }
+  const gl=a.display.getContext()
+  if(gl.isContextLost()||gl.getError())throw Error('Display failure')
+  return {mode:j.mode,s:j.train.s,at:j.clock,counts,rails,view:w.view,camera:{p:w.camera.position.toArray(),r:w.camera.rotation.toArray()},
+    rail:r.pose(j.train.s)}
+}"""
+
+def boot(browser,base,tier,mode='drive'):
+    p=browser.new_page(viewport=dict(width=1320,height=820))
+    p.add_init_script('localStorage.setItem("ratikka.v1.preferences",JSON.stringify({quality:%d,muted:true}));'%tier)
+    errors=[]
+    p.on('pageerror',lambda e: errors.append(str(e)))
+    p.goto(base+'/?qa&metro-preview=east'+('&metro-cab=practice' if mode=='drive' else ''),wait_until='domcontentloaded')
+    ready(p);p.wait_for_function('ratikka.subway?.service.stations.length===16')
+    assert p.evaluate('ratikka.subway.service.eastCabPractice')==(mode=='drive')
+    assert (p.evaluate('ratikka.subway.service.tapiola?.duties.length')==876)==(mode=='ride')
+    select_metro(p,mode,15,1,'M1')
+    freeze_motion(p)
+    launch_metro(p,mode,'M1')
+    return p,errors
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('city',type=Path)
+    opt=parser.parse_args()
+    assert sha256((opt.city/'metro-east-preview.rc').read_bytes()).hexdigest()=='7ce1eb8d8147b5ef4843a95297652e5a001216a3b93fa2cd3b06ec88557c8a54'
+    assert sha256((opt.city/'itis-lining-study.rc').read_bytes()).hexdigest()=='99c2d6e22c16f953d8b0b9aecc1a438f714cb241392af8a8f1f8aa191e447f0b'
+    out=OUT/'metro-itis-west-cover';out.mkdir(parents=True,exist_ok=True)
+    with test_site(ROOT/'web') as (base,mount),chromium() as c:
+        mount(opt.city)
+        for tier in [2,0]:
+            p,errors=boot(c,base,tier)
+            for s in [127.123,175.0,230.0,249.0,280.0]:
+                if s<=175:
+                    old=p.evaluate(INSPECT,[s,True])
+                    assert old['counts']==dict(metro=0,street=0),old
+                    p.screenshot(path=out/f'{tier}-{int(s)}-before.png')
+                new=p.evaluate(INSPECT,[s,False])
+                if s<=175:
+                    assert old['camera']==new['camera'] and old['s']==new['s'],(old,new)
+                if s<230:
+                    assert new['counts']['metro']==4 and not new['counts']['street'],new
+                if s>=249:
+                    assert not new['counts']['metro'] and not new['rails']['metro'] and new['rails']['street']>0 and not p.evaluate('ratikka.stage.display.getContext().isContextLost()'),new
+                p.screenshot(path=out/f'{tier}-{int(s)}-after.png')
+                print(json.dumps(dict(tier=tier,sample=s,**new)),flush=True)
+            assert not errors,errors[:6]
+            p.close()
+        p,errors=boot(c,base,2,'ride')
+        native=p.evaluate(INSPECT,[175,False])
+        assert native['counts']['metro']==4 and native['mode']=='ride' and not errors,native
+        print(json.dumps(dict(scheduled=native)),flush=True)
+        p.close()
+        for option,expected in [('&metro-cab=practice',12),('&metro-preview=tapiola',13)]:
+            p=c.new_page(viewport=dict(width=1320,height=820))
+            requests=[]
+            p.on('request',lambda r:requests.append(r.url))
+            p.goto(base+'/?qa'+option,wait_until='domcontentloaded')
+            ready(p)
+            p.wait_for_function('!!ratikka.subway')
+            status=p.evaluate("""()=>{
+              const {stage,subway}=ratikka
+              return {size:subway.service.stations.length,east:!!stage.city.eastTrack,cab:subway.service.eastCabPractice}
+            }""")
+            assert status==dict(size=expected,east=False,cab=False),status
+            assert not any('/metro-east-preview.rc' in r or '/itis-lining-study.rc' in r for r in requests)
+            print(json.dumps(dict(refusal=option,**status)),flush=True)
+            p.close()

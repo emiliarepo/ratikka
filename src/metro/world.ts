@@ -225,6 +225,15 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     return {own,nearest}
   }
+  function withEastRail<A>(indoor:boolean,draw:()=>A){
+    const borrowed:{mesh:T.Group;street:T.Object3D}[]=[]
+    if(indoor)for(const obj of [stage.city.eastTrack,stage.city.eastLining]){
+      const mesh=obj?.group,street=mesh?.parent
+      if(mesh&&street){borrowed.push({mesh,street});scene.add(mesh)}
+    }
+    try{return draw()}
+    finally{for(const {mesh,street} of borrowed)street.add(mesh)}
+  }
   function render(display:T.WebGLRenderer,dt:number,paused:boolean){
     const j=journey
     const access=j.access
@@ -317,6 +326,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     if(access?.route.lift&&access.s<1.6)daylight=0
     const outside=daylight>=-150&&(!access?.route.lift||access.s<1.6)
+    const aperture=eastCoveredRail&&!outside&&!connector?stage.city.eastTrack?.westSightline(camera):undefined
+    const drawExterior=outside||!!aperture
     display.info.reset()
     if(daylight>=-350){
       const front=access?.route.lift?stage.city.tapiola:undefined
@@ -325,8 +336,14 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       const exterior=stage.city.east?.group
       const old=exterior?.visible
       if(exterior)exterior.visible=false
-      try{night=stage.surface(camera,j.clock,paused?0:dt,outside)}
-      finally{front?.showFront(true);if(exterior)exterior.visible=!!old}
+      const clip=display.clippingPlanes
+      if(aperture)display.clippingPlanes=aperture
+      try{night=withEastRail(!!aperture,()=>stage.surface(camera,j.clock,paused?0:dt,drawExterior))}
+      finally{
+        display.clippingPlanes=clip
+        front?.showFront(true)
+        if(exterior)exterior.visible=!!old
+      }
       const sun=clamp((daylight+26)/32,0,1)
       light=light*(1-sun)+sun*((1-night*.72)*(1-cover)+.16*cover)
     }
@@ -371,11 +388,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     previousSpeed=(own??nearest)?.frame.speed??0
     // Keep street depth and draw the metro with its own station lighting.
     // Both passes share the eye, near/far planes and logarithmic depth.
-    scene.background=outside?null:dark
+    scene.background=drawExterior?null:dark
     const clear=display.autoClear,exposure=display.toneMappingExposure
     // Keep an earlier surface time or weather from tinting the next ride.
     display.toneMappingExposure=1
-    display.autoClear=!outside
+    display.autoClear=!drawExterior
     // The decorative stair bank occupies part of the walkable passage.
     // Draw only the platform side of the doorway behind the passage layer.
     const clip=display.clippingPlanes
@@ -389,14 +406,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     // Share its exact proven rail and terminal lining ONLY while in the
     // covered eastern pass. Do not expose the surface, redraw a second
     // train, or replace its opacity witness with fog/dark background.
-    const borrowed:{mesh:T.Group;street:T.Object3D}[]=[]
-    if(eastCoveredRail&&!outside)for(const obj of [stage.city.eastTrack,stage.city.eastLining]){
-      const mesh=obj?.group,street=mesh?.parent
-      if(mesh&&street){borrowed.push({mesh,street});scene.add(mesh)}
-    }
-    try{display.render(scene,camera)}
+    try{withEastRail(eastCoveredRail&&!outside,()=>display.render(scene,camera))}
     finally{
-      for(const {mesh,street} of borrowed)street.add(mesh)
       display.clippingPlanes=clip
       display.toneMappingExposure=exposure
       display.autoClear=clear
