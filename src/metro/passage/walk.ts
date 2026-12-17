@@ -1,6 +1,7 @@
 import {runSpeed,walkSpeed,type WalkInput} from '../../core/stride.js'
 import {clamp} from '../../core/route.js'
 import type {MetroWalker} from '../journey.js'
+import {harbourMouth,harbourWall} from '../west/junction.js'
 import {resolveHallCollision} from './hall.js'
 import type {passage} from './layout.js'
 
@@ -27,16 +28,33 @@ export class PassageWalk {
   reached?:'street'|'platform'
   private tilt=0
   private speed=0
+  private sideLeg=false
+  private finalStreet?:string
   private readonly startOffset:number
 
   constructor(readonly route:Layout,readonly entrance:string,readonly inbound:boolean,p:MetroWalker){
     this.s=inbound?0:route.length
-    const a=route.sample(this.s)
+    this.sideLeg=!!(inbound&&route.harbour&&entrance===route.harbour.b)
+    const a=this.sideLeg?route.harbour!.side(0):route.sample(this.s)
     this.offset=clamp((p.x-a.x)*Math.cos(a.bearing)+(p.z-a.z)*Math.sin(a.bearing),-.95,.95)
     this.startOffset=Math.abs(this.offset)
     p.bearing=a.bearing+(inbound?0:Math.PI)
   }
-  get remaining(){return this.inbound?this.route.length-this.s:this.s}
+  get remaining(){
+    const hub=this.route.harbour
+    if(hub&&this.sideLeg)return this.inbound?hub.sideLength-this.s+this.route.length-hub.gateS+hub.gateZ:this.s
+    return this.inbound?this.route.length-this.s:this.s
+  }
+  get exitEntrance(){
+    const hub=this.route.harbour
+    return this.finalStreet??(hub?(this.sideLeg?hub.b:hub.a):this.entrance)
+  }
+  get inSideCorridor(){return this.sideLeg}
+  get exitLabel(){return this.route.harbour?.street(this.exitEntrance).label??this.route.label}
+  skipToStreet(){
+    this.finalStreet=this.sideLeg?this.route.harbour?.b:this.entrance
+    this.reached='street'
+  }
   // These public halls have one identical, level approach frame
   // across every modeled route. Other stations need their own alignment
   // check, even if the labels or eventual landing happen to match.
@@ -72,6 +90,8 @@ export class PassageWalk {
   }
   step(p:MetroWalker,input:WalkInput,dt:number){
     if(this.reached)return
+    if(this.sideLeg){this.stepSide(p,input,dt);return}
+    const hub=this.route.harbour
     const a=this.route.sample(this.s,this.offset)
     p.bearing+=(input.turn??0)*dt
     const angle=p.bearing-a.bearing,forward=input.forward??0,right=input.right??0
@@ -81,7 +101,7 @@ export class PassageWalk {
     const lane=this.offset<0?-1:1
     const push=a.carry*lane
     const distance=(this.speed/Math.hypot(1,a.slope)+push)*dt
-    const s=clamp(this.s+distance,0,this.route.length)
+    let s=clamp(this.s+distance,0,this.route.length)
     const b=this.route.sample(s)
     let offset=this.offset+pace*(forward*Math.sin(angle)+right*Math.cos(angle))*dt
     if(a.carry||b.carry){
@@ -96,13 +116,51 @@ export class PassageWalk {
         offset=preferred*Math.max(preferred*offset,.38*(1-edge/1.8))
       }
     }
-    const fromStart=this.inbound?s:this.route.length-s
-    const half=Math.min(b.half,.08+(this.route.length-fromStart)*.65,this.startOffset+.08+fromStart*.65)
-    const resolved=resolveHallCollision(this.route.hall,s,clamp(offset,-half,half))
+    if(hub&&this.offset<=hub.gateZ&&offset>=hub.gateZ&&offset>this.offset){
+      const frac=(hub.gateZ-this.offset)/(offset-this.offset)
+      const cross=this.s+(s-this.s)*frac
+      // The collision opening is narrower than its visible door jamb by
+      // body radius. A near miss slides along the wall, not into the leg.
+      if(Math.abs(cross-hub.gateS)<=harbourMouth.half-harbourMouth.clearance){
+        this.sideLeg=true
+        this.s=Math.max(0,hub.sideLength-(offset-hub.gateZ))
+        this.offset=cross-hub.gateS
+        this.speed=-(offset-hub.project(p.x,p.z).offset)/dt
+        const q=hub.side(this.s,this.offset)
+        p.x=q.x;p.y=q.y;p.z=q.z
+        return
+      }
+    }
+    const halfAt=(u:number)=>{
+      const fromStart=this.inbound?u:this.route.length-u
+      return Math.min(this.route.sample(u).half,.08+(this.route.length-fromStart)*.65,this.startOffset+.08+fromStart*.65)
+    }
+    const hall=this.route.hall
+    const wall=(u:number)=>{
+      if(!hub||!hall||u<hall.start||u>hall.end)return Infinity
+      if(Math.abs(u-hub.gateS)<=harbourMouth.half-harbourMouth.clearance)return hub.gateZ
+      return harbourWall(hall.start,u,hall.halfWidth)-harbourMouth.clearance
+    }
+    const cap=(u:number,h:number)=>Math.min(h,wall(u))
+    // A perpendicular jamb or corner stops travel *along* the wall rather
+    // than stepping a player one body-width sideways as the room narrows.
+    if(hub){
+      const tray=Math.min(offset,this.offset)
+      if(tray>wall(s)&&tray<=wall(this.s)+1e-8){
+        let near=this.s,far=s
+        for(let i=0;i<14;i++){
+          const mid=(near+far)/2
+          if(tray<=wall(mid))near=mid
+          else far=mid
+        }
+        s=near
+      }
+    }
+    const half=halfAt(s)
+    const resolved=resolveHallCollision(hall,s,clamp(offset,-half,cap(s,half)))
     const nextS=clamp(resolved.s,0,this.route.length)
-    const nextFromStart=this.inbound?nextS:this.route.length-nextS
-    const nextHalf=Math.min(this.route.sample(nextS).half,.08+(this.route.length-nextFromStart)*.65,this.startOffset+.08+nextFromStart*.65)
-    this.offset=clamp(resolved.offset,-nextHalf,nextHalf)
+    const nextHalf=halfAt(nextS)
+    this.offset=clamp(resolved.offset,-nextHalf,cap(nextS,nextHalf))
     const q=this.route.sample(nextS,this.offset)
     p.bearing+=q.bearing-a.bearing
     const tilt=.62*Math.atan(q.slope)*Math.cos(angle)
@@ -111,7 +169,36 @@ export class PassageWalk {
     this.tilt+=adjust
     this.s=nextS
     p.x=q.x;p.y=q.y;p.z=q.z
-    if(nextS===0&&distance<0)this.reached='street'
+    if(nextS===0&&distance<0){this.finalStreet=hub?.a;this.reached='street'}
     if(nextS===this.route.length&&distance>0)this.reached='platform'
+  }
+  private stepSide(p:MetroWalker,input:WalkInput,dt:number){
+    const hub=this.route.harbour!,L=hub.sideLength
+    const prev=hub.side(this.s,this.offset)
+    p.bearing+=(input.turn??0)*dt
+    const angle=p.bearing-prev.bearing,forward=input.forward??0,right=input.right??0
+    const pace=(input.run?runSpeed:walkSpeed)/Math.max(1,Math.hypot(forward,right))
+    const speed=pace*(forward*Math.cos(angle)-right*Math.sin(angle))
+    this.speed+=(speed-this.speed)*-Math.expm1(-24*dt)
+    const s=this.s+this.speed*dt,side=pace*(forward*Math.sin(angle)+right*Math.cos(angle))*dt
+    const half=Math.min(harbourMouth.half-harbourMouth.clearance,.08+1.15*Math.max(0,s))
+    const offset=clamp(this.offset+side,-half,half)
+    if(s>=L){
+      // Change coordinate systems exactly at the physical doorway. Keep
+      // player bearing and pitch; project the remainder into the hall.
+      this.sideLeg=false
+      this.s=hub.gateS+offset
+      this.offset=hub.gateZ-(s-L)
+      this.speed=side/dt
+      const q=this.route.sample(this.s,this.offset)
+      p.x=q.x;p.y=q.y;p.z=q.z
+      return
+    }
+    this.s=Math.max(0,s)
+    this.offset=offset
+    const q=hub.side(this.s,this.offset)
+    p.bearing+=Math.atan2(Math.sin(q.bearing-prev.bearing),Math.cos(q.bearing-prev.bearing))
+    p.x=q.x;p.y=q.y;p.z=q.z
+    if(s<=0&&this.speed<0){this.finalStreet=hub.b;this.reached='street'}
   }
 }

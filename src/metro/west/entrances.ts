@@ -95,6 +95,50 @@ function harbour(kit:Kit,head:number,label:string){
   }
 }
 
+// The Itämerenkuja return is a secondary approach at roughly a right
+// angle to the main frontage. The source confirms the return and letter;
+// the unobtrusive frame is a fitted visual estimate, not the A facade again.
+function harbourSide(kit:Kit){
+  const {batch,skin}=kit,box=batch.box.bind(batch)
+  const width=2.74
+  for(const x of [-width/2,width/2]){
+    box(x,-.45,.002,.171,3.54,.195,0x53595c)
+    box(x,.04,-.601,.181,.113,1.18,0x747470)
+  }
+  vestibule(kit,0,.03,.046,2,1.22,2.38,true)
+  box(0,2.414,-.024,width,.352,.136,0x354047)
+  skin.panel('blade',[1.30,2.437,-.098],[-1.30,2.437,-.098],[-1.30,2.739,-.098],[1.30,2.739,-.098])
+  box(0,2.879,-.147,width,.126,.59,0x48494a)
+  // Fit the displaced dry threshold to the existing building with a
+  // continuous stone return rather than leaving a freestanding kiosk.
+  for(const x of [-width/2,width/2]){
+    box(x,-.38,1.08,.22,3.2,2.14,0xaaa9a1)
+    box(x,.02,1.08,.24,.31,2.14,0x686865)
+  }
+  const corner=-1.38,facade=-5.66,floor=-.37
+  const p=(x:number,y:number,d=0):Point=>[x,y,.42+.14*(corner-x)+d]
+  batch.quad(p(corner,floor),p(facade,floor),p(facade,3.03),p(corner,3.03),0xa4a09a)
+  batch.quad(p(corner,3.01),p(facade,3.01),p(facade,3.20,.12),p(corner,3.20,.12),0x454947)
+  for(let i=0;i<5;i++){
+    const l=corner-(corner-facade)*i/5,r=corner-(corner-facade)*(i+1)/5
+    skin.panel('tile',p(l,.04,-.006),p(r,.04,-.006),p(r,1.02,-.006),p(l,1.02,-.006),
+      0xabaaa4,[.77,.76,.96,.93],[0,.6,.1,.76])
+    skin.panel('glass',p(l,1.06,-.016),p(r,1.06,-.016),p(r,2.59,-.016),p(l,2.59,-.016),
+      0xc3cfce,[.68,.64,.98,.92],[i/5,(i+1)/5,.12,.87])
+    batch.quad(p(l,2.56,-.028),p(r,2.56,-.028),p(r,2.64,-.028),p(l,2.64,-.028),ink)
+    box(l,1.01,.42+.14*(corner-l)-.03,.062,1.64,.079,ink)
+  }
+  box((corner+facade)/2,-.44,-.13,corner-facade,.411,.96,0x7d7a72)
+  skin.panel('tile',[facade,-.028,-.599],[corner,-.028,-.599],p(corner,-.027),p(facade,-.027),
+    0xbfbab0,[.72,.8,.82,.77],[0,1,.04,.3])
+  box(0,-.441,-.46,width+.21,.478,.92,0x777876)
+  for(let i=0;i<5;i++){
+    const z=-.05-.159*i
+    skin.panel('tile',[-1.43,.04,z],[1.43,.04,z],[1.43,.041,z-.158],[-1.43,.041,z-.158],
+      0xbeb9b0,[.72,.8,.82,.77],[0,1,.04,.3])
+  }
+}
+
 // A long shallow wing over the glazed flank of Sotkatie. The outer wall
 // turns continuously round the room rather than meeting a flat shop window.
 function sotkatie(kit:Kit){
@@ -292,7 +336,7 @@ function lauttis(kit:Kit){
 
 export function westernPortal(site:Group,map:CanvasTexture,station:Station,label:string,head:number,high:boolean){
   const id=station.id
-  const world=([x,y,z]:Point):Point=>[x,y-head,z-(id===RUOHOLAHTI?.65:0)]
+  const world=([x,y,z]:Point):Point=>[x,y-head,z-(id===RUOHOLAHTI&&label==='A'?.65:0)]
   const batch=new Batch(world),skin=westPanels(world,station,label,high,true)
   const kit={batch,skin}
   // Keep the small illuminated metro marker separate from the glazed wall
@@ -310,8 +354,8 @@ export function westernPortal(site:Group,map:CanvasTexture,station:Station,label
     markers.quad([x+r,y,a],[x-r,y,a],[x-r,y+2*r,a],[x+r,y+2*r,a],0xffffff,undefined,1,.8,.2)
   }
   if(id===RUOHOLAHTI){
-    harbour(kit,head,label)
-    if(label==='A')cube(2.59,head,-2.81,.37)
+    if(label==='B')harbourSide(kit)
+    else{harbour(kit,head,label);cube(2.59,head,-2.81,.37)}
   }
   if(id===KOIVUSAARI){
     sotkatie(kit)

@@ -30,6 +30,7 @@ export class MetroClient {
   private readonly hall=passageView()
   private path?:{point:Point;deck:0|1;route:ReturnType<typeof passage>}
   private preparing?:PassageWalk
+  private preparingEntrance?:string
   private ready?:PassageWalk
   private refresh=0
   private buttons=''
@@ -140,6 +141,7 @@ export class MetroClient {
     const path=this.layout(point,j.direction)
     j.access=new PassageWalk(path,point.entrance,inbound,j.person)
     this.preparing=this.ready=inbound?j.access:undefined
+    this.preparingEntrance=inbound?point.entrance:undefined
     this.refresh=0
   }
   private stepAccess(x:number,z:number){
@@ -165,18 +167,20 @@ export class MetroClient {
       this.refresh=0
       return
     }
-    const a=this.app,e=this.points.find(e=>e.entrance===walk.entrance)!
-    if((walk.s<28||walk.reached==='street')&&this.preparing!==walk){
+    const a=this.app,e=this.points.find(e=>e.entrance===walk.exitEntrance)!
+    if((walk.s<28||walk.reached==='street')&&(this.preparing!==walk||this.preparingEntrance!==e.entrance)){
       this.preparing=walk
+      this.preparingEntrance=e.entrance
+      this.ready=undefined
       void a.stage.city.prepare(e).then(()=>{
-        if(j.access===walk)this.ready=walk
+        if(j.access===walk&&this.preparingEntrance===e.entrance&&walk.exitEntrance===e.entrance)this.ready=walk
       },()=>{
-        if(j.access!==walk)return
+        if(j.access!==walk||this.preparingEntrance!==e.entrance||walk.exitEntrance!==e.entrance)return
         this.preparing=undefined
         tell('Waiting for the street to load.')
       })
     }
-    if(walk.reached==='street'&&this.ready===walk){
+    if(walk.reached==='street'&&this.ready===walk&&this.preparingEntrance===e.entrance){
       const time=j.clock
       this.end(true)
       a.stage.emerge({mode:'walk',key:e.key,time,point:{...e,bearing:p.bearing,pitch:p.pitch}})
@@ -303,7 +307,7 @@ export class MetroClient {
           const q=walk.route.sample(walk.route.length)
           Object.assign(j.person,{x:q.x,y:q.y,z:q.z,bearing:q.bearing,pitch:-.07})
           j.access=undefined
-        }else walk.reached='street'
+        }else walk.skipToStreet()
         this.refresh=0
       }
       return true
@@ -458,7 +462,7 @@ export class MetroClient {
     let hint='',buttons=''
     if(j.access){
       const walk=j.access
-      const end=walk.inbound?'Platform':'Exit '+walk.route.label
+      const end=walk.inbound?'Platform':'Exit '+walk.exitLabel
       write('metro-route',end+' · '+Math.ceil(walk.remaining)+' m')
       if(walk.atExitChoice)buttons=btn('hall-choices','Change exit','R')
       buttons+=btn('transfer','Skip walk','E')
