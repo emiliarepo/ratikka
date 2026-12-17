@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Group,Raycaster,Texture,Vector3} from 'three'
+import {CanvasTexture,Group,Mesh,Raycaster,Texture,Vector3} from 'three'
 import {accessPoints} from '../web/metro/entrances/index.js'
 import {passage} from '../web/metro/passage/index.js'
 import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
 import {harbourPlatform} from '../web/metro/west/harbour.js'
+import {harbourClock} from '../web/metro/west/clock.js'
+import {WestPanels} from '../web/metro/west/panels.js'
 import {iceField} from '../web/metro/west/platform.js'
 
 // The ten-stop and eight-stop packs share Ruoholahti. Keep a small, actual
@@ -45,13 +47,21 @@ function routes(station:Station){
     }
     const lifts=hall.fixtures.filter(f=>f.kind==='lift')
     assert.equal(lifts.length,2)
+    assert.equal(hall.end,flights.at(-1)?.s)
+    for(const lift of lifts){
+      const o=hall.obstacles.find(q=>q.s===lift.s&&q.offset===lift.offset)
+      assert.ok(o)
+      assert.ok(Math.abs(o.s+o.halfS-hall.end)<1e-6)
+      assert.ok(Math.abs(o.offset)+o.halfOffset<=hall.halfWidth+.1)
+    }
     assert.ok(hall.obstacles.every(o=>Math.abs(o.offset)-o.halfOffset>1.65))
     return {hall,flights,lifts,sample}
   })
 }
 
 test('Sotkatie has a single continuous descent, with lifts to the left',()=>{
-  const [{flights,lifts}]=routes(koivu)
+  const [{flights,lifts,hall}]=routes(koivu)
+  assert.ok(hall.obstacles.some(o=>o.offset>0&&o.halfS>3&&o.halfOffset>2))
   assert.equal(flights.length,1)
   assert.ok(flights[0].run>50)
   assert.ok(lifts.every(f=>f.offset<0))
@@ -117,4 +127,31 @@ for(const high of [false,true])test('Ruoholahti has enclosed galleries and a rea
     for(const release of dispose)release()
     map.dispose()
   }
+})
+
+test('Ruoholahti hall clock tracks the game minute and releases the hands',()=>{
+  const [{hall}]=routes(ruoho)
+  const group=new Group(),map=new CanvasTexture(),skin=new WestPanels(p=>p,map)
+  const clock=harbourClock(hall,new Batch(p=>p),skin,p=>p,group)
+  try{
+    const hands=group.children[0]
+    assert.ok(hands instanceof Mesh)
+    const position=hands.geometry.getAttribute('position')
+    clock.update(43200)
+    const noon=Array.from(position.array)
+    clock.update(43259)
+    assert.deepEqual(Array.from(position.array),noon)
+    clock.update(44100)
+    // Quarter past: the minute hand points to the right, with its tip
+    // level with the pivot. No new geometry should be allocated.
+    assert.equal(hands.geometry.getAttribute('position'),position)
+    assert.ok(position.getZ(6)>position.getZ(4)+.19)
+    assert.ok(Math.abs(position.getY(6)-position.getY(5))<1e-5)
+    clock.update(86400)
+    assert.deepEqual(Array.from(position.array),noon)
+  }finally{
+    clock.dispose()
+    map.dispose()
+  }
+  assert.equal(group.children.length,0)
 })
