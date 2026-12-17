@@ -257,7 +257,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   const textures = [floor,stone,tactile,signs]
   const batches = [plain,tiles,lining,studs,letters]
   if (hall) {
-    const hallAtlas = central ? centralAtlas(hall) : hallSignageAtlas(hall)
+    const hallAtlas = central ? centralAtlas(hall) : hallSignageAtlas(layout.harbour?{...hall,exits:['A']}:hall)
     const projection = atrium ? compassFrame(sample(hall.end),hall.end) : world
     const hallSigns = new Batch(projection,hallAtlas)
     const surfaces = { plain, tiles, lining }

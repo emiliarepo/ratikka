@@ -15,6 +15,7 @@ const regions={
 }
 type Finish=keyof typeof regions
 interface Sheet {height:number; panels:Partial<typeof regions>}
+const exitSheet:Sheet={height:370,panels:{blade:regions.blade,tile:[0,84,512,286]}}
 const hallSheet:Sheet={height:1024,panels:regions}
 // The client constructs every door at start-up. Pack only the finishes each
 // uses, at the same texel density as the interior. Most doors use half a sheet.
@@ -64,6 +65,14 @@ function artwork({id,fi,sv}:StationNames,door:string,high:boolean,sheet:Sheet){
     for(let i=0;i<n;i++)fill(i%2?'#ffffff18':'#1c1e2716',rand()*w,rand()*h,rand()*3+1,1+rand())
   }
   region('blade',(w,h)=>{
+    if(sheet===exitSheet){
+      fill('#f4f6f8',0,0,w,h);fill('#007ac9',0,0,w,9)
+      fill('#ffe256',42,17,116,53)
+      type('B',81,58,43,54,'#192834')
+      type('Ulos  Utgång',180,55,42,630,'#192834')
+      type('↑',883,65,57,95,'#007ac9')
+      return
+    }
     grad(['#cd101d','#ed1e22','#bc0d14'],0,0,w,h*.53)
     grad(['#dddfe3','#f9f8f6','#e1e2df'],0,h*.53,w,h*.47)
     type('M',10,38,43,51)
@@ -254,7 +263,7 @@ export class WestPanels {
   }
 }
 
-export function westPanels(world:(p:Point)=>Point,station:StationNames,label:string,high:boolean,exterior=false){
-  const sheet=exterior?doorSheet(station.id,label):hallSheet
+export function westPanels(world:(p:Point)=>Point,station:StationNames,label:string,high:boolean,exterior:boolean|'exit'=false){
+  const sheet=exterior==='exit'?exitSheet:exterior?doorSheet(station.id,label):hallSheet
   return new WestPanels(world,artwork(station,label,high,sheet),sheet)
 }
