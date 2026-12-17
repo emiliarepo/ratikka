@@ -30,6 +30,19 @@ SETUP = """async payload => {
     scene.add(kit.group)
     scene.updateMatrixWorld()
     const ray = new T.Raycaster()
+    // Vertical floor probes can miss a solid panel across a street
+    // opening. Trace the walkable centre and both sides of the actual
+    // threshold from outside, including the perpendicular harbour leg.
+    const door=layout.harbour?.b===layout.entrance ? layout.harbour.side(0) : layout.sample(0)
+    const sin=Math.sin(door.bearing),cos=Math.cos(door.bearing)
+    ray.ray.direction.set(sin,0,-cos)
+    ray.far=1.1
+    for (const offset of [-.86,0,.86]) for(const y of [.35,1.55,1.95]){
+      ray.ray.origin.set(door.x-.5*sin+offset*cos,door.y+y,door.z+.5*cos+offset*sin)
+      const block=ray.intersectObject(kit.group)[0]
+      if(block)throw Error([name,'closed street opening',offset,y,block.distance])
+    }
+    ray.far=Infinity
     ray.ray.direction.set(0,-1,0)
     let clearance = Infinity
     const points = layout.flights.flatMap(f => [f.s,f.s+f.run].flatMap(s =>
