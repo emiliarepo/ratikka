@@ -208,7 +208,14 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
   const escalators=plan.banks.map(b=>{
     const run=magnitude(b.low,b.high),rise=b.high[1]-b.low[1],w=b.lanes===3?5.25:3.6
     const model=createEscalator({run,rise,width:w,lanes:b.lanes,quality})
-    model.group.position.set(...b.low)
+    // Shared three-lane hardware is centred on its inner aisle,
+    // with an extra positive-side lane. Centre its outer footprint on
+    // this fixture's traced bank axis so the casing doesn't cut a tread.
+    const inset=b.lanes===3?w/(2*b.lanes):0
+    model.group.position.set(
+      b.low[0]+inset*(b.high[2]-b.low[2])/run,b.low[1],
+      b.low[2]-inset*(b.high[0]-b.low[0])/run
+    )
     model.group.rotation.y=Math.PI/2-Math.atan2(b.high[0]-b.low[0],b.low[2]-b.high[2])
     group.add(model.group)
     const n=Math.ceil(run/.5),upper=b.kind==='upper'

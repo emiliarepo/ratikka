@@ -28,6 +28,8 @@ The fixture uses the same 19 XYZ source triangles for graphics and support check
 
 [AINOA's current arrival information](https://www.ainoatapiola.fi/saapuminen) now independently confirms reaching bus bays 10–11 via the Helmakuja entrance lift or separate mall escalators. Its [public floor plan](https://www.ainoatapiola.fi/pohjakartta), read as a public reference only, shows a group of vertical circulation symbols on level 1; neither that map nor the HSL drawing gives dependable interior surveyed door/shaft XYZ for both levels. Two mapped OSM lift nodes (6288262399 and 6288262400) have no level tags. The two sources establish the route and public level names, not which cabin/leaf opens onto which travel path. The current proof deliberately stops outside the station and doesn't implement a decorative or working lift.
 
+See [the staged passenger-route checklist](./metro-tapiola-passenger-route.md) for the separately verified intermediate detour and the remaining lift/boarding gates.
+
 ## Smallest follow-up that could make H playable
 
 1. Confirm the current **public** outside threshold/turn and same-height street/deck connection using a dated plan or photograph. Import only the source XYZ pedestrian faces along that connection, with edge guards and one shared elevation/collision surface. The two levels must coexist. Do not lift the DEM, move the entire mall, infer a walkway in the 33 uncovered probe positions, or make a blind shell cut.

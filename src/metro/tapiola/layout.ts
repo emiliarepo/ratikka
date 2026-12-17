@@ -39,7 +39,7 @@ export interface TapiolaProfile {
 }
 export interface Gallery {
   id:string
-  kind:'west'|'east'|'overlook'|'terminal'|'vestibule'
+  kind:'west'|'east'|'overlook'|'terminal'|'vestibule'|'landing'
   // Throat centres, not the shape of the room itself.
   waypoints:Point[]
   half:number
@@ -63,10 +63,17 @@ export function tapiolaPlan(profile:TapiolaProfile){
     (h!==undefined&&!(h>t))||(b!==undefined&&!(b>(h??t))))throw Error('Invalid Tapiola level sequence')
   const pos=(key:Key,height:number):Point=>[anchor[key][0],height,anchor[key][1]]
   const poly=(keys:Key[],height:number)=>keys.map(k=>pos(k,height))
+  const eastHead=pos('eastHead',l),eastFoot=pos('eastFoot',l)
+  const eastRun=Math.hypot(eastHead[0]-eastFoot[0],eastHead[2]-eastFoot[2])
+  // A local apron connects the useful escalator width to the traced L
+  // corridor. The diagram establishes continuity, not an as-built width.
+  const eastLanding:Point=[eastHead[0]+1.65*(eastHead[0]-eastFoot[0])/eastRun,l,
+    eastHead[2]+1.65*(eastHead[2]-eastFoot[2])/eastRun]
   const rooms:Gallery[]=[
     {id:'westHall',kind:'west',waypoints:poly(['westTurn','westJoin','westHead'],l),half:4.05,source:[474426745]},
     {id:'overlook',kind:'overlook',waypoints:poly(['westTurn','eastTurn'],l),half:2.26,source:[474426741]},
     {id:'eastHall',kind:'east',waypoints:[[-7834.64,l,-603.523],pos('eastTurn',l),pos('eastPass',l),pos('eastLongFoot',l)],half:3.37,source:[474426741,672828082]},
+    {id:'eastLowerApron',kind:'landing',waypoints:[eastHead,eastLanding],half:2.7,source:[474426732]},
     {id:'westSwitch',kind:'vestibule',waypoints:poly(['westLongFoot','westMiddle'],w),half:1.88,source:[474426746]},
     {id:'terminalWest',kind:'terminal',waypoints:[pos('busA',t),[-7943.389,t,-589.016],pos('westLobby',t),pos('westLongHead',t)],half:2.34,
       source:[1374438616,474426754,474426757]},
