@@ -14,6 +14,8 @@ import { isWestern, RUOHOLAHTI } from '../west/layout.js'
 import { westernShaft } from '../west/shaft.js'
 import { buildWesternHall } from '../west/hall.js'
 import { kurviClock, kurviGallery } from '../east/kurvi-bank.js'
+import { hakaniemiBank, isHakaniemiNorth } from '../east/hakaniemi-bank.js'
+import { islandStairwell } from '../east/island.js'
 import { eastLining } from '../east/lining.js'
 import { isEastHall } from '../east/halls.js'
 import { CanvasTexture, Group, SRGBColorSpace } from 'three'
@@ -89,6 +91,8 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   const high = quality === 'high'
   const skins = west ? westPanels(world,layout.station,layout.harbour?'A':layout.label,high) : undefined
   const east = hall&&isEastHall(hall)?hall:undefined
+  const hakBank=isHakaniemiNorth(east)?flights[1]:undefined
+  const island=east?.stationId==='1000108'
   const kurvi=east?.stationId==='1000106'?east:undefined
   const wallClock=kurvi?kurviClock(flights.at(-1)!,sample):undefined
   if(kurvi&&wallClock){
@@ -100,12 +104,16 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   const atrium = central && hall?.hasCompass
   const hallStart = atrium ? flights[1].s-1.6 : hall?.start??0
   const hallCuts = hall ? [hallStart,hall.end] : []
+  const endHak=hakBank?hakBank.s+hakBank.run:0
+  const inHak=(s:number)=>!!hakBank&&s>=hallStart-1e-6&&s<=endHak+1e-6
+  const kuloFoot=island?flights[0].s+flights[0].run:0
+  const inKulo=(s:number)=>island&&s>=hall!.end-1e-6&&s<=kuloFoot+1e-6
   const cuts = [...breaks,...joins,...hallCuts].sort((a,b) => a-b)
   const bays = Math.round(length/3.6), spacing = length/bays
   const light = (s:number) => .81-.19*Math.cos(s*2*Math.PI/spacing)
   for (let j=1; j<cuts.length; j++) {
     const start = cuts[j-1], span = cuts[j]-start
-    if (span < 1e-6) continue
+    if (span < 1e-6||inHak(start)&&inHak(cuts[j])||inKulo(start)&&inKulo(cuts[j])) continue
     if (hall && start >= hallStart-1e-6 && cuts[j] <= (kurvi?length:hall.end)+1e-6) continue
     const count = Math.ceil(span/(high ? .34 : .48))
     const midS = start+span/2
@@ -203,7 +211,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
 
   for (let i=0; i<bays; i++) {
     const s = (i+.5)*spacing
-    if (west) continue
+    if (west||inHak(s)||inKulo(s)) continue
     if (central && (sample(s).carry || s < hallStart)) continue
     if (hall && s > hallStart-.5 && s < (kurvi?length:hall.end)+.5) continue
     if(east) {
@@ -231,9 +239,13 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   }
 
   const boards:number[] = []
-  const island=east?.stationId==='1000108'
   for (const [i,s] of joins.entries()) {
     if(kurvi&&s>kurvi.end)continue
+    if(hakBank&&Math.abs(s-hakBank.s)<1e-6){
+      studs.quad([s-.47,.008,-2.62],[s-.47,.008,2.62],[s-.18,.008,2.62],[s-.18,.008,-2.62],
+        0xffffff,undefined,10,1)
+      continue
+    }
     const sign = i%2 ? 1 : -1
     const d = s+sign*.53
     studs.quad([d-.15,.008,-1.58],[d-.15,.008,1.58],[d+.15,.008,1.58],[d+.15,.008,-1.58],
@@ -243,11 +255,13 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
     if(!island)boards.push(s+sign*.82)
   }
   for (let s=10; s<length-6; s+=18) {
+    if (inHak(s)) continue
     if (west && hall && s >= hall.start-7 && s <= hall.end+7) continue
     if (hall && s >= hallStart-.8 && s <= (kurvi?length:hall.end)+.8) continue
     if (!island&&!sample(s).carry && boards.every(b => Math.abs(b-s)>8)) boards.push(s)
   }
   for (const s of boards) {
+    if (inHak(s)) continue
     if (central && s < hallStart && !(atrium && layout.label==='B' && Math.abs(s-flights[0].s+.82)<.01)) continue
     if (hall && s >= hallStart-.5 && s <= (kurvi?length:hall.end)+.5) continue
     plain.box(s,2.44,0,.16,.56,2.76,dark)
@@ -280,6 +294,8 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
     if (skins) buildWesternHall(hall,hallBatches,high,skins)
     else if (central) centralHall(hall,hallBatches,high)
     else buildTicketHall(hall,hallBatches,high)
+    if(hakBank)hakaniemiBank(hall,hakBank,breaks,plain,tiles,hallSigns,high)
+    if(island)islandStairwell(hall,flights[0],sample,plain,tiles,hallSigns)
     textures.push(hallAtlas)
     batches.push(hallSigns)
   }

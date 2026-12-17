@@ -83,7 +83,8 @@ test('walk every packed entrance to each deck and back',{skip:!existsSync(file)}
             assert.ok(Math.abs(p.slope-(sample(s+.01).y-sample(s-.01).y)/.02)<.003)
             // Keilaniemi widens between the mouth and its three-lane banks.
             const maxHalf = layout.keila ? Math.min(layout.keila.halfAt(s,false),5.45)-.29 :
-              layout.hall && s > layout.hall.start && s < layout.hall.end ? layout.hall.walkHalf : 1.54
+              layout.hall && s > layout.hall.start && s < layout.hall.end ? layout.hall.walkHalf :
+              point.entrance==='n189412266'&&layout.hall&&s>=layout.hall.end&&s<=layout.flights[1].s ? 3.24 : 1.54
             assert.ok(p.half>=1.38 && p.half<=maxHalf+1e-9)
             assert.ok(Math.abs((right.x-left.x)*Math.cos(p.bearing)+(right.z-left.z)*Math.sin(p.bearing)-1.8)<1e-9)
             assert.equal(right.carry,left.carry)
