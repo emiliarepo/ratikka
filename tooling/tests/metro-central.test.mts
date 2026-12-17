@@ -3,6 +3,7 @@ import {checkHallRoutes} from './metro-branch-cases.mjs'
 import {test} from 'node:test'
 import {Group,Raycaster,Texture,Vector3} from 'three'
 import {accessPoints} from '../web/metro/entrances/index.js'
+import {asematunneli} from '../web/metro/central/arcade.js'
 import {centralPlatform} from '../web/metro/central/platform.js'
 import {compassFrame} from '../web/metro/central/kompassi.js'
 import {centralHall} from '../web/metro/central/hall.js'
@@ -48,6 +49,26 @@ test('Kompassitaso and the University ticket hall converge; Kamppi entrances des
       else assert.ok(gap<.001,station.fi+' main bank is split by '+gap+'m')
     }
   }
+})
+
+test('Asema-aukio has an open street view through the actual walk-in leaves',()=>{
+  const [route]=routes(railway)
+  const group=new Group(),identity=(p:Point)=>p
+  const body=new Batch(identity),floor=new Batch(identity)
+  asematunneli(route,body,floor,0,route.flights[0].s,false)
+  const destroy=body.finish(group),untile=floor.finish(group)
+  group.updateMatrixWorld(true)
+  for(const sign of [-1,1]){
+    const ray=new Raycaster(new Vector3(),new Vector3(sign,0,0),0,3.8)
+    for(const d of [-1.34,0,1.34])for(const y of [.35,1.65,2.24]){
+      ray.ray.origin.set(sign>0?-2:1.8,y,d)
+      assert.equal(ray.intersectObject(group).length,0,'opaque portal at '+[d,y])
+    }
+    // A missing model must not satisfy the open-door test.
+    ray.ray.origin.set(sign>0?-2:1.8,2.68,0)
+    assert.ok(ray.intersectObject(group).length,'missing pavilion header')
+  }
+  destroy();untile()
 })
 
 test('both Asematunneli approaches reach opposite side flights in the same Kompassitaso',()=>{
