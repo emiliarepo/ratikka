@@ -12,7 +12,7 @@ by [HSL][hsl].
 The fixed load test uses Metro SHA-256
 `7ce1eb8d8147b5ef4843a95297652e5a001216a3b93fa2cd3b06ec88557c8a54`,
 liner SHA-256 `99c2d6e22c16f953d8b0b9aecc1a438f714cb241392af8a8f1f8aa191e447f0b`,
-and the separately signed Herttoniemi A/B aperture in tile 24_-15. The pack
+and the separately digest-bound Herttoniemi A/B aperture in tile 24_-15. The pack
 marks world qualification pending and deployment refused. In the exact
 loopback game, with Chromium/WebGL desktop and 390px mobile-sized viewports:
 
