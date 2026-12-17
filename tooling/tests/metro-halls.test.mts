@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {checkHallRoutes} from './metro-branch-cases.mjs'
 import {test} from 'node:test'
 import {Group,Raycaster,Texture,Vector3} from 'three'
 import {accessPoints} from '../web/metro/entrances/index.js'
@@ -175,4 +176,8 @@ test('station profiles cover all ten stations and encode authentic concourse and
   const [lx,ly,lz]=frame.local(sornainen.entrances[0].landing)
   assert.equal(ly,0)
   assert.ok(lx>0&&lx<frame.length&&Math.abs(lz)<frame.half(lx),'shared A–E landing lies on platform')
+})
+
+test('all twenty ordered Sörnäinen exit changes preserve travel through the shared room',()=>{
+  checkHallRoutes(accessPoints([sornainen]).map(p=>passage(sornainen,p,0)))
 })

@@ -15,6 +15,7 @@
 .metro-schedule strong,.metro-schedule time{font:650 20px/1.2 var(--title)}
 .metro-schedule time{font-size:17px;font-variant-numeric:tabular-nums}
 .metro-exits small{display:block;color:var(--grey);font:500 14px/1.3 var(--ui)}
+.metro-exits button:first-child small{color:inherit}
 #underground,#enter-metro{position:fixed;z-index:6}
 #underground{inset:0;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;
   padding:var(--roof) var(--east) var(--floor) var(--west);align-items:start}

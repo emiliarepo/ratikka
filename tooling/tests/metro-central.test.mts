@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import {checkHallRoutes} from './metro-branch-cases.mjs'
 import {test} from 'node:test'
 import {Group,Raycaster,Texture,Vector3} from 'three'
 import {accessPoints} from '../web/metro/entrances/index.js'
 import {centralPlatform} from '../web/metro/central/platform.js'
 import {compassFrame} from '../web/metro/central/kompassi.js'
 import {centralHall} from '../web/metro/central/hall.js'
+import {PassageWalk} from '../web/metro/passage/walk.js'
 import {passage} from '../web/metro/passage/layout.js'
 import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
 
@@ -178,3 +180,13 @@ for(const station of [kamppi,railway,university]){
     t.dispose()
   })
 }
+
+test('only the shared University hall supports switching A ↔ B, not Kamppi or Kompassi',()=>{
+  checkHallRoutes(routes(university))
+  for(const station of [kamppi,railway])for(const path of routes(station)){
+    assert.ok(path.hall)
+    const walk=new PassageWalk(path,path.entrance,true,{...path.sample(0),pitch:0})
+    walk.s=(path.hall.start+path.hall.end)/2
+    assert.equal(walk.atExitChoice,false)
+  }
+})

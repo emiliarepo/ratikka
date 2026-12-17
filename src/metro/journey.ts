@@ -1,4 +1,4 @@
-import type {PassageWalk} from './passage/walk.js'
+import type {Layout,PassageWalk} from './passage/walk.js'
 import {clamp} from '../core/route.js'
 import {stepWalker} from '../core/stride.js'
 import type {JourneyInput} from '../core/session.js'
@@ -230,6 +230,13 @@ export class MetroJourney {
       stop:t.stop,next:t.next,
     }
     this.opening=t.opening
+    return true
+  }
+  chooseHallExit(route:Layout,entrance:string){
+    const next=this.access?.branch(route,entrance)
+    if(!next)return false
+    this.access=next
+    this.lastEntrance=entrance
     return true
   }
   nearestExit(){
