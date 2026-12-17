@@ -1,3 +1,5 @@
+import {createKeilaniemiPlatform} from '../keilaniemi/platform.js'
+import {KEILANIEMI} from '../keilaniemi/geometry.js'
 import {centralPlatform,centralThreshold} from '../central/platform.js'
 import {harbourPlatform} from '../west/harbour.js'
 import {hakaniemiSeating,kurviEnds,kurviLanding} from '../east/platforms.js'
@@ -591,6 +593,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
 export function createStations(stations:readonly Station[],quality:Quality){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
   const rooms=stations.flatMap(station=>{
+    if(station.id===KEILANIEMI)return [createKeilaniemiPlatform(station,stations,quality,maps,obstacles)]
     if(station.platforms||station.id==='1000108')return []
     const profile=getStationProfile(station.id)
     return profile?[build(station,profile,stations,quality,maps,obstacles)]:[]

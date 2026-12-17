@@ -1,3 +1,5 @@
+import {KEILANIEMI,keilaShells} from '../keilaniemi/geometry.js'
+import {keilaPavilion} from '../keilaniemi/pavilion.js'
 import {centralPortal} from '../central/entrance.js'
 import {isWestern} from '../west/layout.js'
 import {westernPortal} from '../west/entrances.js'
@@ -47,6 +49,8 @@ const approaches:Record<string,Approach>={
 
 export function accessPoints(stations:readonly Station[]){
   return stations.flatMap(station=>station.entrances.map(({id,label,x,y,z,landing})=>{
+    const shell=station.id===KEILANIEMI?keilaShells[id]:undefined
+    if(shell)return {station:station.id,entrance:id,label,x,y,z,bearing:shell.outward,key:'15-0'}
     if(!approaches[id])throw Error('Missing metro street approach for '+id)
     const {dx,dy,dz,bearing}=approaches[id]
     const outward=id==='n733672112'?Math.atan2(x-landing[0],landing[2]-z):bearing
@@ -206,6 +210,16 @@ function storefront(batch:Batch,front:Front){
 export function createEntrances(stations:readonly Station[],quality:'light'|'high'){
   const group=new Group()
   const signs=accessPoints(stations).flatMap(({station,entrance,label,x,y,z,bearing})=>{
+    const shell=station===KEILANIEMI?keilaShells[entrance]:undefined
+    if(shell){
+      const site=new Group(), descriptor=stations.find(s=>s.id===station)!
+      const map=artwork(descriptor,label,quality)
+      site.name=entrance
+      site.position.set(x,y,z)
+      group.add(site)
+      const release=keilaPavilion(site,shell,map,quality==='high')
+      return [{site,map,dispose(){release();map.dispose()}}]
+    }
     const wall=approaches[entrance].wall
     if(!wall)return []
     const {distance,bottom,along}=wall

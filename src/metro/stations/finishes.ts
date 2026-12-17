@@ -81,7 +81,7 @@ function serviceBoard(c:CanvasRenderingContext2D,y:number,direction:number){
 export function signs(station:Station,line:readonly Station[]){
   const east=line[line.length-1],west=line[0]
   const exits=station.entrances.map(e=>e.label).join(' · ')+'    Ulos'
-  const atJunction=station.id==='1000104'||station.id==='1000106'
+  const atJunction=station.id==='1000104'||station.id==='1000106'||station.id==='2000101'
   const turns=atJunction?[['←   '+exits,'Utgång'],['→   '+exits,'Utgång']]:[]
   const left=1+station.entrances.length,right=left+1
   const eastbound=left+turns.length
