@@ -1,4 +1,9 @@
 [
+  {"id":"2000102","fi":"Aalto-yliopisto","sv":"Aalto-universitetet","feedSv":"Aalto-univ.","platforms":[559493967,489547965],
+   "level":-20,"length":90,"access":[[4050038154,489547971],[4104851062,489547964]]},
+  {"id":"2000101","fi":"Keilaniemi","sv":"Kägeludden","platforms":[559493966,489569091],
+   "level":-20,"length":90,"access":[[4107557023,489569104],[4107580282,489569086],
+   [4107580278,489569104],[4107581091,489569086]]},
   {"id":"1000119","fi":"Koivusaari","sv":"Björkholmen","platforms":[559493965,489577759],
    "level":-30,"length":96,"access":[[4107592801,489577771]]},
   {"id":"1000118","fi":"Lauttasaari","sv":"Drumsö","platforms":[559529290,489587019],

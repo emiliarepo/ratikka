@@ -31,8 +31,18 @@ TRAIN = dict(type='M300', length=88.22, width=3.2, height=3.7, floor=1.1,
              doors=M300_DOORS, doorWidth=1.3)
 EDGE = TRAIN['width']/2 + .08
 TAIL = 350
-WEST = ('lauttasaari', 'koivusaari')
+WEST = ('lauttasaari', 'koivusaari', 'keilaniemi', 'aalto')
+# Generalised from Helsinki geotechnical publication 94, figure 2.4.
+# Fraction along the west-to-east leg, approximate railhead (m, not survey).
+WEST_SAGS = {
+    ('2000102', '2000101'): (.43, -25),
+    ('2000101', '1000119'): (.45, -39),
+}
 LEG_SECONDS = {
+    ('2222603', '2222601'): (120,),
+    ('2222602', '2222604'): (60, 120),
+    ('2222601', '1310603'): (120, 180),
+    ('1310604', '2222602'): (120, 180),
     ('1310603', '1310601'): (120,),
     ('1310602', '1310604'): (120,),
     ('1310601', '1201601'): (120, 180),
@@ -135,7 +145,7 @@ def timetable(feed, spec, tags, section):
             code = tags[w]['ref']
             row = stops[code]
             require(row['parent_station'] == station['id'] and row['stop_name'] == station['fi']
-                    and sv['stop_name', station['fi']] == station['sv'], code)
+                    and sv['stop_name', station['fi']] == station.get('feedSv', station['sv']), code)
             calls[direction].append(dict(station=station['id'], stopId=row['stop_id'], code=code, side='left'))
     calls[1].reverse()
     lines = {r['route_id']: r['route_short_name'] for r in rows(feed, 'routes')
@@ -226,7 +236,7 @@ def direction_path(index, spec, ways, tags, calls, trips, section):
     rail = LineString(path[100:-100:2])
     require(max(raw.distance(Point(p)) for p in rail.coords) < 3, 'track displacement')
     speeds = {round(rail.project(p), 3): speed for p, speed in limits}
-    limits = sorted(speeds.items())
+    limits = sorted((at, speed) for at, speed in speeds.items() if at < rail.length-.001)
     stops = [dict(call, s=round(rail.project(p), 3))
              for call, p in zip(calls[section], centres[section])]
     xz = np.asarray(rail.coords)
@@ -253,7 +263,18 @@ def direction_path(index, spec, ways, tags, calls, trips, section):
                 t = np.maximum(2*t-1, 0)
                 height += (station['level']-low)*t*t*(3-2*t)
             else:
-                height += (station['level']-previous['level'])*t*t*(3-2*t)
+                pair = (previous['id'], station['id'])
+                sag = WEST_SAGS.get(pair[::-1] if index else pair)
+                if sag:
+                    at, low = sag
+                    at = 1-at if index else at
+                    low += TRAIN['floor']
+                    u = np.minimum(t/at, 1)
+                    height += (low-previous['level'])*u*u*(3-2*u)
+                    t = np.maximum((t-at)/(1-at), 0)
+                    height += (station['level']-low)*t*t*(3-2*t)
+                else:
+                    height += (station['level']-previous['level'])*t*t*(3-2*t)
     points = np.column_stack((s, xz[:, 0], height-TRAIN['floor'], xz[:, 1]))
     return dict(id=index, points=points.round(5).tolist(), stops=stops, limits=limits, trips=trips), edges
 
@@ -304,7 +325,7 @@ def islands(stations, edges, tags, xy, ways):
 def validate(data):
     require(data['version'] == 1 and data['train'] == TRAIN, 'format')
     stations = {st['id']: st for st in data['stations']}
-    require(len(stations) == len(data['stations']) in (3, 5, 6, 7, 8, 9, 10)
+    require(len(stations) == len(data['stations']) in (3, 5, 6, 7, 8, 9, 10, 11, 12)
             and [d['id'] for d in data['directions']] == [0, 1], 'coverage')
     daylight = len(stations) >= 7
     kulosaari = len(stations) >= 8
@@ -355,7 +376,9 @@ def validate(data):
                 and all(450 <= distance <= 630 for distance in np.diff(central))
                 and all(450 <= distance <= 1200 for distance in legs[western:western+6])
                 and (western < 1 or 2150 < legs[western-1] < 2200)
-                and (western < 2 or 1500 < legs[0] < 1550)
+                and (western < 2 or 1500 < legs[western-2] < 1550)
+                and (western < 3 or 2260 < legs[western-3] < 2310)
+                and (western < 4 or 1310 < legs[western-4] < 1390)
                 and (not kulosaari or 1790 < legs[-1] < 1820)
                 and min(offsets[0], s[-1]-offsets[-1]) >= (TAIL if extended else TAIL-1), 'continuation')
         for stop in stops:
@@ -441,6 +464,12 @@ def compile_metro(*, extended=False, east=False, daylight=False, kulosaari=False
     if west is not None:
         count = WEST.index(west)+1
         spec['stations'][:0] = json.loads((ROOT/'sources/metro/west.json').read_text())[-count:]
+        if count >= 3:
+            spec['tracks'][0]['ways'][:0] = [207528203, 207528202, 207528204]
+            spec['tracks'][1]['ways'] += [390049723, 390056616, 390056617]
+        if count >= 4:
+            spec['tracks'][0]['ways'].insert(0, 207518504)
+            spec['tracks'][1]['ways'].append(390061009)
     if east:
         spec['stations'].append(json.loads((ROOT/'sources/metro/east.json').read_text()))
     if daylight:
