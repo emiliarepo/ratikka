@@ -328,7 +328,11 @@ export class Player{
       this.stage.sound.start().then(()=>this.score.attach(this.stage.sound.context()))
         .catch(()=>tell('Audio is unavailable in this browser.'))
     }
+    // Capture the active journey above, before disposing the subway. Its
+    // surface session can still describe a much earlier street entrance.
+    // Block further checkpoints until the destination is ready.
     this.loading=true
+    if(this.metro)this.subway?.end()
     this.playing=false
     this.input.clear()
     const label=({drive:'Preparing tram',ride:'Finding departure',walk:'Arriving in Helsinki',menu:'Helsinki'})[options.mode]

@@ -402,7 +402,6 @@ export class Pages{
       this.transit?.begin({mode:def.mode,direction:metro.id,index:f.index,time,line:metro.line})
       return
     }
-    if(this.app.metro)this.transit?.end()
     this.app.start(def)
   }
   swap(){

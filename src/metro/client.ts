@@ -267,7 +267,6 @@ export class MetroClient {
     }
     if(!a.playing){
       if(name==='home'){
-        this.end()
         void a.start({mode:'menu'})
       }else if(name==='hall-exit'&&a.pages.page.querySelector('.hall-exits')){
         const point=this.points.find(e=>e.station===j.station.id&&e.entrance===b?.dataset.exit)
@@ -374,7 +373,6 @@ export class MetroClient {
     if(!j.walking||!e)return
     if(j.exitDistance()>3)return tell('Follow the exit signs to street level.')
     const time=j.clock
-    this.end()
     void this.app.start({mode:'walk',key:e.key,point:e,time})
   }
   private help(){
@@ -385,7 +383,7 @@ export class MetroClient {
     }else if(stations.some(s=>s.platforms)){
       transfer=' At Kalasatama, choose Other platform or press R to cross by the concourse. Then press T to wait for a train.'
     }
-    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. Walk towards a metro entrance or exit to use the escalators. Keep right to ride. Use E for a quick transfer or to board at an open door. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C or 1–3 to change views, H to toggle the HUD, M for the line diagram. Press Q at an open door to take the controls. Space opens or closes the doors. Hold W / Up for power, S / Down to brake into platforms manually, F for emergency brake. Automatic protection keeps a gap to the train ahead and stops at the end of the playable section.</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
+    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. Walk towards a metro entrance or exit to use the escalators. Keep right to ride. When Change exit appears inside a shared hall, press R or tap it to choose another way out. Use E for a quick transfer or to board at an open door. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C or 1–3 to change views, H to toggle the HUD, M for the line diagram. Press Q at an open door to take the controls. Space opens or closes the doors. Hold W / Up for power, S / Down to brake into platforms manually, F for emergency brake. Automatic protection keeps a gap to the train ahead and stops at the end of the playable section.</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
   }
   locate(p:{x:number;z:number;index?:number},focus=false){
     const j=this.world?.journey
