@@ -36,8 +36,12 @@ function body(route:Layout,inbound:boolean){
   return {...p,pitch:0}
 }
 
-function trial(route:Layout,inbound:boolean,hz:number){
+function trial(route:Layout,inbound:boolean,hz:number,seed?:{s:number;lane:number}){
   const p=body(route,inbound),k=new PassageWalk(route,route.entrance,inbound,p)
+  if(seed){
+    k.s=seed.s;k.offset=seed.lane
+    Object.assign(p,route.sample(seed.s,seed.lane))
+  }
   const l=route.keila!.link,dt=1/hz
   const orient=()=>k.inSideCorridor?l.side(k.s).bearing:route.sample(k.s).bearing
   let count=0,worst=0
@@ -106,6 +110,7 @@ for(const hz of [15,60])for(const label of labels){
     }
     walk.move(()=>walk.k.reached==='platform',1)
     assert.equal(walk.p.y,-20)
+    assert(Math.abs(walk.k.offset)<=.080001)
     const reverse=trial(r,false,hz)
     if(reverse.l.b===r.entrance){
       reverse.move(()=>reverse.k.s<reverse.l.gateS, -1)
@@ -115,7 +120,7 @@ for(const hz of [15,60])for(const label of labels){
     assert.equal(reverse.k.exitEntrance,r.entrance)
     assert.equal(reverse.k.exitLabel,label)
     const s=reverse.l.street(r.entrance)
-    assert(Math.hypot(reverse.p.x-s.x,reverse.p.y-s.y,reverse.p.z-s.z)<1.17)
+    assert(Math.hypot(reverse.p.x-s.x,reverse.p.y-s.y,reverse.p.z-s.z)<=.080001)
   })
   test(hz+' Hz '+label+': physically cross shared hall without late shortcut or platform trip',()=>{
     const r=layouts[label],w=trial(r,true,hz)
@@ -132,5 +137,16 @@ for(const hz of [15,60])for(const label of labels){
     assert.equal(w.k.exitEntrance,w.l.a===r.entrance?w.l.b:w.l.a)
     assert(w.summary().count>120)
     assert.equal(w.k.reached,'street')
+    assert(Math.abs(w.k.offset)<=.080001)
+  })
+}
+
+for(const hz of [15,60])for(const label of ['A','B'] as const)for(const lane of [-2.7,-.9,.9]){
+  test(hz+' Hz '+label+': bank lane '+lane+' converges to the exact deck throat',()=>{
+    const r=layouts[label],f=r.flights[1]
+    const w=trial(r,true,hz,{s:f.s+f.run-6.3,lane})
+    w.move(()=>w.k.reached==='platform',1)
+    assert(Math.abs(w.k.offset)<=.080001)
+    assert.equal(w.p.y,-20)
   })
 }
