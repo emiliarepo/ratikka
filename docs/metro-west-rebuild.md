@@ -1,0 +1,74 @@
+# Western metro station geometry
+
+The [HSL station maps](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat) are
+isometric **wayfinding diagrams**, not surveyed architectural drawings. They set
+the public levels, door count, choice of platform end and relative position of
+lifts and escalators. The street-map scale bar is not a scale for the inset.
+Fit the model to the packed entrance nodes, railways and platform corners, not
+vice versa. Photos guide the section and finishes; none are bundled.
+
+## Reference pass and deliberate compression
+
+* **[Koivusaari, 10 August 2026](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/koivusaari_865x1180_10.8.2026.pdf).**
+  One public A at Sotkatie, elongated upper hall, one long bank to the east
+  end. No invented second public door. The playable room is about 18 × 8.2 m,
+  followed by a turn and a 53 m horizontal moving run. Lifts on the left looking
+  down. [Operator gallery](https://www.lansimetro.fi/asemat/koivusaari/) and
+  [architect](https://helinco.fi/en/civic-identity/western-metro-koivusaari-station):
+  [canopy](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/27812408909_4a73011ba1_o.jpg),
+  [white ribs and stone](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/27812409119_42bf51b787_o.jpg),
+  [pale water glass](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/39589119061_13ac114dfe_o.jpg),
+  [lit drums and baleen](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/27812409279_d6a440720d_o.jpg).
+* **[Lauttasaari, 10 August 2026](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/lauttasaari_865x1180_10.8.2026.pdf).**
+  A at Gyldénintie: two successive banks with an intermediate -1 hall at the
+  west end, roughly 12.3 × 9.4 m. The two runs share a tangent after the turn
+  to fit the packed door and landing. B at Lauttis: a wider, approximately
+  13.1 × 10.7 m hall with a single descent to the other end. The rectangular
+  game footprint is a simplification of the mall's glazed rotunda. See the
+  [architect's photos](https://helinco.fi/en/civic-identity/western-metro-lauttasaari-station),
+  [operator](https://www.lansimetro.fi/asemat/lauttasaari/) and
+  [architectural description](https://www.lansimetro.fi/asemat/lauttasaari/veden-ja-jaan-lauttasaari/):
+  glulam canopy and split slate at A, bell-shaped white column at B, and
+  the [suspended field](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/24721771497_44a7cd9e79_o.jpg).
+  The 700 pendants are static, not a reconstruction of a light show.
+* **[Ruoholahti, 31 August 2026](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/ruoholahti_865x1180_31082026.pdf).**
+  A and B lead into one compact hall (12.5 × 10.8 m) and the same three-lane
+  bank and landing. Both approaches use the same plan coordinates throughout
+  the hall and descent; the upper floor inherits the 41 mm difference between
+  street elevations. Each walk loads its own route, not a choice to switch doors
+  midway. See [city diagram](https://www.hel.fi/static/hkl/metroasema_opaskartat/ruoholahti.pdf),
+  [station plan](https://www.jcdecaux.fi/hubfs/Kaupunkidigit%20-%20HELSINKI/metroasemaruoholahti.pdf),
+  [street portico](https://commons.wikimedia.org/wiki/File:Ruoholahti_metro_station_entrance_April_2022.jpg),
+  [steel posts and ceiling grid](https://commons.wikimedia.org/wiki/File:Ticket_hall_at_Ruoholahti_metro_station_on_an_evening_in_September_2026.jpg),
+  [gallery](https://commons.wikimedia.org/wiki/File:Platform_area_at_Ruoholahti_metro_station_completely_empty_on_an_April_evening.jpg),
+  [rounded return](https://commons.wikimedia.org/wiki/File:Platform_area_at_Ruoholahti_metro_station_almost_empty_of_people_on_an_afternoon_in_September_2023.jpg),
+  [approach](https://commons.wikimedia.org/wiki/File:Ruoholahti_metro_station_platform_level_(Helsinki,_Finland)_Feb_11,_2026.jpg)
+  and [HAM](https://www.hamhelsinki.fi/veistos/ruoholahden-tilateos/).
+  Retain the packed 124 m deck, not the [full 135 m civil length](https://paatokset.hel.fi/en/node/16241).
+  A 4.83 m fitted boarding gallery with a 3.9 m suspended tray on each side
+  replaces the open column field. The curved glass ends and benches obstruct
+  movement as well as sightlines. Keep the cross aisle open at the stairs.
+  Blue-on-white stepped motifs are original abstractions.
+
+All dimensions here describe the **game**. The lifts are visual, not operational.
+The [three-escalator/two-lift arrangement](https://www.lansimetro.fi/asemat/tietoa-asemista/asemien-esteettomyys/)
+uses two walkable lanes and an additional animated lane. Surrounding buildings,
+street topography and door trigger positions have not been rebuilt.
+
+## Recheck
+
+After building, run `node --test tests/metro-west.test.mjs tests/metro-save.test.mjs`.
+This includes mesh rays and collision checks for both detail levels with a
+minimal packed fixture. Set `METRO_FILE` for the packed passage and journey tests.
+Check the station list in that file first: an eight-stop pack beginning at
+Ruoholahti cannot serve Koivusaari or Lauttasaari. The full five-door visual
+pass uses the ten-stop Koivusaari–Kulosaari fixture. A client change alone
+does not replace the deployed pack.
+
+For matched captures use a 1280 × 720 game viewport, midday, summer, clouds,
+66° field of view. Walk in from the street; compare from the first metre of
+each hall looking toward the next descent. At Ruoholahti also inspect the side
+gallery from local (79, -11.56) towards the far end, the rounded return from
+(66, 10.5), and the stairs from (69, -4). Check the landing, boarding strips
+and cross aisle from both directions; verify cab, passenger and pedestrian
+views at 15 and 60 Hz. Keep screenshots and source imagery outside Git.
