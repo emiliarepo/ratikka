@@ -1,5 +1,6 @@
 import {centralPlatform,centralThreshold} from '../central/platform.js'
 import {harbourPlatform} from '../west/harbour.js'
+import {hakaniemiSeating,kurviEnds} from '../east/platforms.js'
 import {Group} from 'three'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
 import {islandCeiling,islandRoof} from './islands.js'
@@ -161,7 +162,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
         }
         continue
       }
-      for(const inset of narrow||island?[]:[1.5,5.75]){
+      for(const inset of narrow||island||kurvi?[]:[1.5,5.75]){
         const z=s*(half(m)-inset)
         box(m,3.65,z,period+.01,.16,.48,steel)
         lamp(p(x+.09,3.636,inset-.19),p(end-.09,3.636,inset-.19),p(end-.09,3.636,inset+.19),p(x+.09,3.636,inset+.19))
@@ -202,7 +203,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
         }
         // Recessed rectangular white LED troffers over the aisle and platform edge.
         for(const inset of [1.9,4.6]){
-          const lx=m,lz=s*(half(m)-inset)
+          const lx=m+(inset>3?.91:0),lz=s*(half(m)-inset)
           box(lx,3.73,lz,1.7,.07,.44,0xd0d4d8)
           lamp([lx-.78,3.72,lz-.17],[lx+.78,3.72,lz-.17],[lx+.78,3.72,lz+.17],[lx-.78,3.72,lz+.17])
         }
@@ -350,18 +351,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   if(narrow){
     for(let x=16;x<length-9;x+=12){
       if(landings.some(([u])=>Math.abs(u-x)<12))continue
-      const s=x%24===4?1:-1
-      bench(x,0,s)
-      for(const k of sides){
-        box(x+k*1.63,0,-s*.34,.09,2.74,.09,steel)
-        block(x+k*1.63,-s*.34,.29)
-      }
-      box(x,1.04,-s*.34,3.25,1.69,.13,steel)
-      for(const k of sides){
-        const z=-s*.34+k*.07
-        sign([x-k*1.59,2.19,z],[x+k*1.59,2.19,z],.49,0)
-        sign([x-k*1.59,1.1,z],[x+k*1.59,1.1,z],1.04,diagram)
-      }
+      hakaniemiSeating(solid,x,high,block,sign,diagram)
     }
   }
   if(harbour)harbourPlatform(frame,landings[0],solid,rock,block,sign,high)
@@ -375,6 +365,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       const faceHalf=Math.max(1.2,half(cx)-6.6)
       // Solid central rock/concrete dividing mass closing off the middle between both platforms.
       box(cx,0,0,cw,4.15,faceHalf*2,0x23262a)
+      kurviEnds(solid,x0,x1,faceHalf,hall.lining,block)
       // Register collision along the solid core perimeter while leaving cross-passages open.
       for(let bx=x0+.6;bx<=x1-.6;bx+=1.6){
         for(const s of sides)block(bx,s*(faceHalf-.35),.72)
@@ -588,7 +579,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
 export function createStations(stations:readonly Station[],quality:Quality){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
   const rooms=stations.flatMap(station=>{
-    if(station.platforms)return []
+    if(station.platforms||station.id==='1000108')return []
     const profile=getStationProfile(station.id)
     return profile?[build(station,profile,stations,quality,maps,obstacles)]:[]
   })

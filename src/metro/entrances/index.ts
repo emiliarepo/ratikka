@@ -1,6 +1,7 @@
 import {centralPortal} from '../central/entrance.js'
 import {isWestern} from '../west/layout.js'
 import {westernPortal} from '../west/entrances.js'
+import {eastPortal} from '../east/portals.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 
@@ -20,7 +21,7 @@ const approaches:Record<string,Approach>={
   n4169114696:{dx:0,dz:0,dy:0,bearing:.36,wall:{normal:1.7714,distance:1.33,bottom:2.6,along:-2.35,front:'gylden'}},
   n4709018766:{dx:-.25,dz:0,dy:-.05,bearing:-1.55,wall:{normal:-1.7445,distance:1.1,bottom:2.88,along:0,front:'lauttis'}},
   // Kulosaari A opens onto the narrow granite path across the railway.
-  n733672112:{dx:0,dz:0,dy:0,bearing:3.1,wall:{normal:2.96,distance:.6,bottom:2.63,along:1.55,front:'harbour-portal',posts:{offset:1.97,base:-.35}}},
+  n733672112:{dx:0,dz:0,dy:0,bearing:3.1,wall:{normal:2.96,distance:.6,bottom:2.63,along:0,front:'harbour-portal',posts:{offset:1.97,base:-.35}}},
   // REDI owns both bilingual signs. Walk away from the adjacent A door.
   n1110673069:{dx:0,dz:0,dy:0,bearing:.32},
   n1721173720:{dx:0,dz:0,dy:0,bearing:3.14},
@@ -32,7 +33,7 @@ const approaches:Record<string,Approach>={
   n2399857026:{dx:0,dz:0,dy:0,bearing:-1.17,wall:{normal:-1.639,distance:4.73,bottom:3.65,along:0,front:'harbour-portal'}},
   // The Ruoholahti B node lies in the grass strip beside Itämerenkuja.
   n4734044267:{dx:-4.45,dz:0,dy:-.079,bearing:-2.89,wall:{normal:-1.639,distance:5.65,bottom:3.61,along:0,front:'harbour-portal'}},
-  n189412266:{dx:0,dz:0,dy:0,bearing:-.94,wall:{normal:-2.485,distance:1.79,bottom:2.16,along:0,front:'hakaniemi-pavilion'}},
+  n189412266:{dx:0,dz:0,dy:0,bearing:-.94,wall:{normal:-2.485,distance:1.55,bottom:2.16,along:0,front:'hakaniemi-pavilion'}},
   n189415882:{dx:0,dz:0,dy:0,bearing:3.08,wall:{normal:3.08,distance:1.5,bottom:2.65,along:0,front:'hakaniemi-pavilion',posts:{offset:1.88,base:.29}}},
   n14258325022:{dx:-1,dz:-1,dy:-.02,bearing:1.08,wall:{normal:-.312,distance:2.23,bottom:3.69,along:0,front:'city-arcade'}},
   n256267084:{dx:1,dz:0,dy:-.06,bearing:.97,wall:{normal:.976,distance:1.86,bottom:2.85,along:-2.45,front:'city-arcade'}},
@@ -86,13 +87,13 @@ function artwork(station:Station,label:string,quality:'light'|'high'){
 // Keep the lower frames within the existing wall collision radius.
 function storefront(batch:Batch,front:Front){
   const box=batch.box.bind(batch)
-  if(front==='kurvi-canopy'||front==='hakaniemi-pavilion'||front==='city-arcade'||front==='harbour-portal'){
+  if(front==='city-arcade'||front==='harbour-portal'){
     // Authentic Helsinki street-level metro portals: glazed canopies, granite plinths,
     // double stainless-steel doors, illuminated soffits, and backlit HSL transit maps.
     const steel=0x2c363f,granite=0x7a766e,frameTrim=0xb5bfc4
-    const pavilion=front==='hakaniemi-pavilion',canopy=front==='kurvi-canopy',harbour=front==='harbour-portal'
-    const top=pavilion?3.95:canopy?3.45:3.65
-    const halfW=pavilion?3.1:canopy?2.45:2.7
+    const harbour=front==='harbour-portal'
+    const top=3.65
+    const halfW=2.7
     const doorW=1.08
     // Granite side piers and dark-steel portal mullions framing the double metro doors.
     for(const side of [-1,1]){
@@ -119,21 +120,11 @@ function storefront(batch:Batch,front:Front){
     batch.quad([-doorW,2.48,-.02],[doorW,2.48,-.02],[doorW,top-.18,-.02],[-doorW,top-.18,-.02],
       0x7497a6,[.35,.42,.92,.82])
     // Cantilevered Helsinki metro canopy roof with illuminated underside soffit and orange-red fascia edge.
-    const depth=canopy?1.65:pavilion?1.45:1.15
+    const depth=1.15
     box(0,top-.12,-depth/2,halfW*2+.55,.18,depth,steel)
     box(0,top-.14,-depth-.03,halfW*2+.52,.11,.08,0xe33820)
     batch.quad([-halfW+.2,top-.14,-depth+.15],[halfW-.2,top-.14,-depth+.15],
       [halfW-.2,top-.14,-.12],[-halfW+.2,top-.14,-.12],0xfff3d4,[1.4,1.4,1.4,1.4])
-    // Side glass windbreak walls under cantilevered stairwell canopies (Sörnäinen / Hakaniemi).
-    if(canopy||pavilion){
-      for(const side of [-1,1]){
-        const sx=side*(halfW+.06)
-        batch.quad([sx,.15,-depth+.1],[sx,.15,-.05],[sx,top-.18,-.05],[sx,top-.18,-depth+.1],
-          0x6a8c9b,[.25,.35,.8,.7])
-        box(sx,-.35,-depth+.1,.08,top+.35,.08,steel)
-        box(sx,.95,-depth/2,.05,.05,depth-.12,frameTrim)
-      }
-    }
     // Wall-mounted HSL transit map cabinet beside the entrance.
     const mx=halfW-.52
     box(mx,.9,-.12,.76,1.14,.09,steel)
@@ -266,7 +257,10 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     let disposeFront:(()=>void)|undefined
     if(wall.front){
       const glass=new Batch(([x,y,z])=>[x,y-bottom,z])
-      if(!centralPortal(glass,station,label,bottom))storefront(glass,wall.front)
+      if(wall.front==='hakaniemi-pavilion')eastPortal(glass,label==='A'?'north':'south')
+      else if(wall.front==='kurvi-canopy')eastPortal(glass,'kurvi')
+      else if(station==='1000108')eastPortal(glass,'island')
+      else if(!centralPortal(glass,station,label,bottom))storefront(glass,wall.front)
       disposeFront=glass.finish(site)
     }
     return [{site,map,dispose(){body();panels();disposeFront?.();map.dispose()}}]

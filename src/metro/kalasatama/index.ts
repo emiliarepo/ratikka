@@ -1,3 +1,4 @@
+import {rediLight} from '../east/platforms.js'
 import {CanvasTexture,Group,RepeatWrapping,SRGBColorSpace,Vector3} from 'three'
 import {Batch,type Point,type Obstacle} from '../stations/frame.js'
 
@@ -79,6 +80,7 @@ export function createKalasatama(quality:'light'|'high'){
   for(const side of [1,-1]){
     const edge=side>0?-10.42:-17.63,back=side>0?-5.47:-22.55
     const v=(inset:number)=>edge+inset*side
+    rediLight(solid,v,quality==='high')
     deck.quad([-77,13.3,edge],[51,13.3,edge],[51,13.3,back],[-77,13.3,back],0xffffff,undefined,32)
     // The south screen ends at u=20. The north side meets the mall at v=-22.14.
     const rear=side>0?4.79:4.43

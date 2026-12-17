@@ -2,7 +2,8 @@ import { centralApproach } from '../central/layout.js'
 import {LAUTTASAARI, westernPlans, westernHall, westernEntryStart} from '../west/layout.js'
 import { escalatorHeight, escalatorSpeed } from '../escalator/index.js'
 import { platformFor, stationFrame, type Station } from '../stations/frame.js'
-import { hallWalkHalf, planTicketHall } from './hall.js'
+import { eastSpine } from '../east/paths.js'
+import { hallWalkHalf, planTicketHall, furnishTicketHall } from './hall.js'
 
 interface Door { entrance:string; x:number; y:number; z:number; bearing:number }
 
@@ -10,18 +11,6 @@ interface Door { entrance:string; x:number; y:number; z:number; bearing:number }
 type Plan = [street:number, deck:number, first:number, last:number, entryRun:number, middleRun:number, finalRun:number]
 const plans: Record<string, Plan> = {
   ...westernPlans,
-  n189412266: [2.5,2.5,8,8,0,49,0],
-  n189415882: [2.5,2.5,-15,15,0,46,0],
-  n12045265830: [2.5,53,5,-5,0,0,49],
-  n12045265841: [2.5,53,-15,-15,0,0,49],
-  n269301672: [2.5,53,-6,-6,0,0,49],
-  n249348929: [2.5,53,-10,-10,0,0,49],
-  n249348934: [2.5,53,10,-10,0,0,49],
-  'n1110673069:0': [25,2.5,6,6,21,0,0],
-  'n1110673069:1': [15,2.5,5,5,11,10,0],
-  'n1721173720:0': [15,5,-5,-5,11,9,0],
-  'n1721173720:1': [2.5,15,-3.3,3.3,0,12,11],
-  n733672112: [2.5,2.5,6,-6,0,10,0],
 }
 
 function turn(from:number, to:number, radius:number) {
@@ -33,7 +22,10 @@ export function passage(station:Station, point:Door, deck:0|1) {
   const platform = platformFor(station,deck)
   const door = platform.entrances.find(e => e.id === point.entrance)!
   const fitted=centralApproach(station,point,door)
-  const {length,pose,flights,breaks,hall}=fitted??tangentApproach(station,point,deck)
+  const east=eastSpine(point,door.landing)
+  const {length,pose,flights,breaks,hall}=fitted??(east
+    ? {...east,pose:east.anchor,hall:furnishTicketHall(station,door.label,east.hallSpan.start,east.hallSpan.end)}
+    : tangentApproach(station,point,deck))
   const y=door.landing[1]
   function sample(s:number, offset=0) {
     s=Math.max(0,Math.min(length,s))

@@ -44,8 +44,10 @@ test('Sörnäinen A–E entrances share a level ticket hall upstream of the esca
     assert.ok(hall.ceiling>3.54&&hall.ceiling<4,'hall ceiling opens above corridor and stays below QA ray origin')
     assert.ok(hall.halfWidth>4.5&&hall.walkHalf>4,'concourse widens well past narrow corridor')
     assert.ok(hall.end-hall.start>=6.4,'hall has full concourse length')
-    // Hall sits upstream of the 49 m escalator flight and stays completely level and straight.
-    const flight=layout.flights[0]
+    // Hall sits upstream of the main escalator flight and stays completely level and straight.
+    const street=layout.flights[0]
+    assert.ok(street&&street.s+street.run<hall.start,'street transition must finish above the main bank')
+    const flight=layout.flights.at(-1)
     assert.ok(flight&&hall.end<flight.s,'ticket hall precedes escalator bank')
     const startSample=layout.sample(hall.start)
     const midSample=layout.sample((hall.start+hall.end)/2)
