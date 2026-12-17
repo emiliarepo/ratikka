@@ -21,7 +21,12 @@ export type EastLift=ReturnType<typeof siiliLiftMotion>
 export type EastPoseProof={
   floor(from:Point,x:number,z:number):number|undefined
   obstructed(from:Point,to:Point):boolean
+  checkpointSeam?(at:Point):boolean
   lift?(state:ReturnType<EastLift['state']>):void
+}
+const stableFoot=(shape:EastPoseProof,p:Point)=>{
+  const y=shape.floor(p,p[0],p[2])
+  return y!==undefined&&(Math.abs(y-p[1])<=.020||shape.checkpointSeam?.(p)===true)
 }
 export type EastCheckpoint={
   v:1;asset:string;entrance:string;deck:Deck;inbound:boolean;leg:0|1;liftAt?:Level
@@ -113,7 +118,7 @@ export class EastWalk {
   }
   checkpoint(asset:string,p:MetroWalker):EastCheckpoint|undefined{
     if(this.finished||this.boarded||this.lift&&this.lift.state().phase!=='idle')return
-    if(!fitsEastLeg(this.route,point(p),this.leg)||this.shape.floor(point(p),p.x,p.z)===undefined)return
+    if(!fitsEastLeg(this.route,point(p),this.leg)||!stableFoot(this.shape,point(p)))return
     const liftAt=this.lift?.state().available
     return {v:1,asset,entrance:this.route.id,deck:this.route.deck,inbound:this.inbound,leg:this.leg,...(liftAt?{liftAt}:{})}
   }
@@ -122,8 +127,7 @@ export class EastWalk {
       return
     const l=route.lift?siiliLiftMotion(siiliStudyLevels,saved.liftAt):undefined
     const walk=new EastWalk(route,saved.inbound,shape,l,saved.leg)
-    const floor=shape.floor(point(p),p.x,p.z)
-    if(floor===undefined||Math.abs(floor-p.y)>.020||l&&walk.inCabin(point(p))&&saved.liftAt!==walk.level)
+    if(!stableFoot(shape,point(p))||l&&walk.inCabin(point(p))&&saved.liftAt!==walk.level)
       return
     return walk
   }

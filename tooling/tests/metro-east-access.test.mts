@@ -1,3 +1,4 @@
+import {hertsiCheckpointSeam} from '../web/metro/east-access/hertsi-ground.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {eastAccess,eastAsset,eastSessionSlot,activateReviewedEast,reviewedEastPin} from '../web/metro/east-access/contract.js'
@@ -94,4 +95,27 @@ test('new track and old bridge share one exact scenery seam in either direction'
   assert.deepEqual(eastTrackOwnership({id:1,bridge:[420,444],corridorSections}),{a:10,b:420,joining:420})
   assert.equal(eastTrackOwnership({id:0,bridge:[65,90]}),undefined)
   assert.throws(()=>eastTrackOwnership({id:0,corridorSections}),/preserved Kulosaari bridge/)
+})
+
+test('Herttoniemi B restores the exact entry-pavement pose only at its physical seam',()=>{
+  const r=eastRoutes(true).find(x=>x.key==='Hertsi B'&&x.deck===0)!
+  const p={x:4711.817953242786,y:11.716359064855714,z:-2797.861745316051,bearing:2.3774,pitch:-.048}
+  const ground={surface:(x:number,z:number)=>({x,z,y:p.y,id:6,tile:'24_-15',kind:'pavement' as const,blocked:false})}
+  const floor=()=>11.781999588012695
+  const unsupported={floor,obstructed:()=>false}
+  assert.equal(new EastWalk(r,true,unsupported).checkpoint(asset,p),undefined,'no generic save gap')
+  const seam={...unsupported,checkpointSeam:hertsiCheckpointSeam(r,ground)}
+  const start={...p},walk=new EastWalk(r,true,seam),snapshot=walk.checkpoint(asset,p)
+  assert.ok(snapshot)
+  assert.ok(EastWalk.restore(r,seam,snapshot,p))
+  assert.deepEqual(p,start,'the passage must not move this saved pose up')
+  const higher={...p,y:p.y+.028},lower={...p,y:p.y-4.8}
+  for(const falseFoot of [higher,lower,{...p,x:p.x+.16*Math.sin(r.outward),z:p.z-.16*Math.cos(r.outward)}]){
+    assert.equal(walk.checkpoint(asset,falseFoot),undefined)
+    assert.equal(EastWalk.restore(r,seam,snapshot,falseFoot),undefined)
+  }
+  assert.equal(EastWalk.restore(r,{...seam,floor:()=>undefined},snapshot,p),undefined,'no restore without authentic passage contact')
+  assert.equal(EastWalk.restore(r,{...unsupported,checkpointSeam:hertsiCheckpointSeam(r,{
+    surface:(x,z)=>({...ground.surface(x,z),blocked:true})
+  })},snapshot,p),undefined,'no restore from blocked pavement')
 })
