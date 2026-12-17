@@ -1,5 +1,7 @@
 """Check the fitted passage meshes and compare headless rides at two simulation rates."""
+from argparse import ArgumentParser
 from base64 import b64decode
+from pathlib import Path
 import gzip
 import json
 from browser import ROOT, OUT, chromium, serve, hardware
@@ -114,10 +116,11 @@ SETUP = """async payload => {
 }"""
 
 
-def capture():
+def capture(legacy):
     out = OUT/'metro-passage'
     out.mkdir(parents=True, exist_ok=True)
-    with gzip.open(ROOT/'web/city/metro.rc') as source:
+    city=legacy or ROOT/'web'/'city'
+    with gzip.open(city/'metro.rc') as source:
         payload = json.load(source)
     with serve(ROOT/'web') as url, chromium() as client:
         page = client.new_page()
@@ -128,9 +131,16 @@ def capture():
                    '<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>'))
         page.goto(url+'/')
         print(hardware(page), flush=True)
-        assert page.evaluate(SETUP, payload) == 23
+        # Eight-stop control: 18 public entrances plus two return decks.
+        # Ten-stop baseline adds three western entrances. Do not silently
+        # accept a missing entrance or fall back to testing a shorter city.
+        count=8 if legacy else 10
+        assert len(payload['stations'])==count
+        paths={8:20,10:23}[count]
+        assert page.evaluate(SETUP,payload)==paths
+        west=['n4107592801-0'] if count==10 else []
         for quality in ['light', 'high']:
-            for name in ['n4107592801-0', 'n1721173720-1', 'n12045265830-0', 'n733672112-0']:
+            for name in west+['n2399857026-0','n1721173720-1','n12045265830-0','n733672112-0']:
                 for sign in [1, -1]:
                     for hz in [15, 60]:
                         shots = page.evaluate('args=>ride(args)', dict(name=name, quality=quality, sign=sign, hz=hz))
@@ -141,10 +151,12 @@ def capture():
                             else:
                                 assert path.read_bytes() == b64decode(data), path
                     print(name, quality, sign, len(shots), flush=True)
-            for index in range(23):
+            for index in range(paths):
                 print(quality, page.evaluate('args=>check(args)', dict(index=index, quality=quality)), flush=True)
         assert not errors, errors
 
 
 if __name__ == '__main__':
-    capture()
+    parser=ArgumentParser(description=__doc__)
+    parser.add_argument('--legacy-city',type=Path,help='check an eight-stop archive instead of the ten-stop baseline')
+    capture(parser.parse_args().legacy_city)

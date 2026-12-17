@@ -14,7 +14,7 @@ The ten stations are Koivusaari, Lauttasaari, Ruoholahti, Kamppi, Rautatientori,
 4. To drive, press **Q** at a station with the doors open. Close them with **Space** and watch the departure countdown. Hold **W** for power or **S** to brake. **F** gives an emergency stop. Taking the controls returns to normal speed. Brake for each station yourself; protection keeps a gap to the train ahead and stops at the end of the playable section. Use **Space** again to open the doors.
 5. After Sörnäinen, watch the train climb out of the tunnel. Kalasatama has a [platform on each side](kalasatama.md). The doors open on the right. Stay aboard to cross the water to [Kulosaari](kulosaari-station.md), where the doors open on the left.
 6. If you get off at Kalasatama, **T** waits for the next train on your side. Choose **Other platform** or press **R** to transfer by the concourse. Then press **T** for the train back. On the shorter seven-station build the eastbound track ends here and **T** takes you to the return service.
-7. To return to street level, walk through the opening at a marked exit. Use **Street exits** to choose a different door at a shared landing or **E** to skip the walk. Kalasatama has two street doors marked A. The map distinguishes the north and south doors. At Sörnäinen (A–E) and Helsingin yliopisto (A–B), **Change exit** or **R** also lets you switch routes inside the shared hall. At Helsingin yliopisto, go back to the common landing by the escalators to reach the opposite boarding strip.
+7. To return to street level, walk through the opening at a marked exit. Use **Street exits** to choose a different door at a shared landing or **E** to skip the walk. Kalasatama has two street doors marked A. The map distinguishes the north and south doors. At Ruoholahti the two doors share one hall; turn at the signed side passage for B. At Sörnäinen (A–E) and Helsingin yliopisto (A–B), **Change exit** or **R** also lets you switch routes inside the shared hall. At Helsingin yliopisto, go back to the common landing by the escalators to reach the opposite boarding strip.
 
 The station names and announcements are bilingual. Sound settings control announcements, voices and captions. The station buskers and passing groups vary between visits.
 
@@ -36,6 +36,8 @@ node qa/metro_service.mjs web/city/metro.rc
 .venv/bin/python qa/metro_walk.py --hz 15
 .venv/bin/python qa/metro_walk.py --hz 60
 .venv/bin/python qa/metro_hall_routes.py
+.venv/bin/python qa/metro_harbour.py
+.venv/bin/python qa/metro_passage.py  # optionally --legacy-city PATH_TO_EIGHT_STOP_CITY
 .venv/bin/python qa/metro_checkpoint.py  # optionally --previous-city PATH_TO_PRIOR_CITY
 .venv/bin/python qa/metro_client.py --links desktop phone short landscape
 .venv/bin/python qa/metro_client.py --webkit --links phone
