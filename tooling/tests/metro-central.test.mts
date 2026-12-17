@@ -76,7 +76,7 @@ test('facing the exits from the University metro bank, A continues ahead and B d
   assert.ok(local(b,9)<-2.1)
 })
 
-test('the University island has closed core bays but walkable routes to both platform edges',()=>{
+test('University boarding strips connect at the landing, not through the spine or around the far tip',()=>{
   const frame=stationFrame(university),b=new Batch(frame.world)
   const landings=university.entrances.map(e=>frame.local(e.landing))
   const colliders:{x:number;z:number;radius:number}[]=[]
@@ -92,16 +92,17 @@ test('the University island has closed core bays but walkable routes to both pla
     for(let d=-frame.half(x)+1;d<frame.half(x)-.8;d+=.14)if(blocked(x,d))return false
     return true
   }
-  for(const x of [6.1,40.05,74.95,109.85])assert.ok(swept(x),'no crossing at '+x)
-  for(const x of [17,34,52,68,85,96,120,136]){
+  for(const x of [6.1,10,14])assert.ok(swept(x),'no crossing at '+x)
+  for(let x=16.95;x<=frame.length-.55;x+=.19)assert.ok(blocked(x,0),'unblocked division at '+x)
+  for(const x of [17,34,40.05,52,68,74.95,85,96,109.85,120,136,144,frame.length-.62]){
     assert.ok(blocked(x,0),'phantom passage behind glazing at '+x)
     const world=frame.world([x,1.66,frame.half(x)-2])
     const target=frame.world([x,1.66,0])
     const ray=new Raycaster(new Vector3(...world),new Vector3(...target).sub(new Vector3(...world)).normalize())
     assert.ok(ray.intersectObject(group).length,'missing rendered wall at '+x)
   }
-  for(const x of [17,39,61,97,125])for(const side of [-1,1])
-    assert.ok(!blocked(x,side*(frame.half(x)-2.5)),'obstructed through boarding aisle')
+  for(let x=6.1;x<frame.length-.55;x+=.26)for(const side of [-1,1])
+    assert.ok(!blocked(x,side*(frame.half(x)-2.5)),'obstructed through boarding aisle at '+x)
   dispose()
 })
 
