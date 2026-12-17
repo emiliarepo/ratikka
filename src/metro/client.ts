@@ -673,7 +673,9 @@ export class MetroClient {
       if(j.mode==='drive'){
         const limit=Math.round(j.route.limit(f.s)*3.6)
         const wait=Math.ceil(j.seconds(f,stop))
-        const guidance=here===undefined?'':f.doors>0?'':here===j.route.stops.length-1?this.service.eastCabPractice?'Cab limit · open doors to step off':'End of section':wait>0?`Depart in ${wait} s`:''
+        const last=here===j.route.stops.length-1
+        const destination=station.id==='2000103'&&f.run.trip.tapiolaCall==='drop-off only'?'Service ends here':'End of playable line'
+        const guidance=here===undefined||f.doors>0?'':last?this.service.eastCabPractice?destination+' · Open doors to step off':'End of section':wait>0?`Depart in ${wait} s`:''
         // Minimal HUD matching the trams: cab instruments carry speed/status; show compact readout only outside cab.
         hint=this.world.view==='cab'?(a.settings.hints?guidance:''):`${speed} / ${limit} km/h`+(guidance?' · '+guidance:'')
         if(here!==undefined)buttons+=btn('doors',f.doors>.5?'Close doors':'Open doors','Space')

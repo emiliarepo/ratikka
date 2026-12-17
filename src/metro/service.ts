@@ -272,6 +272,9 @@ function line(data:MetroData,d:MetroDirection,eastCabPractice:boolean){
       }
       for(let i=low;i<runs.length&&runs[i].start<=t;i++){
         const run=runs[i]
+        // A temporary live hold cannot create a row already moving out of
+        // a partly visible entrance. The fitted east lead starts hidden;
+        // keep the queued service off the rendered path until it is due.
         if(eastCabPractice&&id===1&&t<run.start+shift(run,offset,-1,changes))break
         if(t<run.start+shift(run,offset,-1,changes)-restartExtra){
           // Only the first waiting service can be inside the mouth.
