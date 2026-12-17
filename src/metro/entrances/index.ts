@@ -1,6 +1,6 @@
 import {centralPortal} from '../central/entrance.js'
-import {RUOHOLAHTI,LAUTTASAARI} from '../west/layout.js'
-import {westernEntrance} from '../west/entrances.js'
+import {isWestern} from '../west/layout.js'
+import {westernPortal} from '../west/entrances.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 
@@ -221,10 +221,11 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
       z+distance*Math.cos(normal)+along*Math.sin(normal))
     site.rotation.y=-normal
     group.add(site)
-    const map=artwork(stations.find(s=>s.id===station)!,label,quality)
+    const descriptor=stations.find(s=>s.id===station)!
+    const map=artwork(descriptor,label,quality)
+    if(isWestern(station))return [westernPortal(site,map,descriptor,label,bottom,quality==='high')]
     const scale=wall.front==='sotkatie'?.8:1
-    const fascia=station===RUOHOLAHTI?2.45:station===LAUTTASAARI?.21:0
-    const fit=([x,y,z]:Point):Point=>[x*scale,y*scale,z-fascia]
+    const fit=([x,y,z]:Point):Point=>[x*scale,y*scale,z]
     const frame=new Batch(fit),faces=new Batch(fit,map)
     if(wall.posts){
       // Freestanding signs face both directions on the transfer islands.
@@ -264,20 +265,19 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     const body=frame.finish(site),panels=faces.finish(site)
     let disposeFront:(()=>void)|undefined
     if(wall.front){
-      const glass=new Batch(([x,y,z])=>[x,y-bottom,z-(station===RUOHOLAHTI?.65:0)])
-      const front=wall.front
-      westernEntrance(glass,station,label,bottom,()=>centralPortal(glass,station,label,bottom)||storefront(glass,front))
+      const glass=new Batch(([x,y,z])=>[x,y-bottom,z])
+      if(!centralPortal(glass,station,label,bottom))storefront(glass,wall.front)
       disposeFront=glass.finish(site)
     }
-    return [{site,dispose(){body();panels();disposeFront?.();map.dispose()}}]
+    return [{site,map,dispose(){body();panels();disposeFront?.();map.dispose()}}]
   })
   return {group,update(eye:{x:number;y:number;z:number},night:number){
-    for(const {site} of signs){
+    for(const {site,map} of signs){
       const p=site.position
       site.visible=Math.hypot(p.x-eye.x,p.y-eye.y,p.z-eye.z)<180
       if(site.visible)for(const mesh of site.children){
         if(mesh instanceof Mesh && mesh.material instanceof MeshBasicMaterial){
-          mesh.material.color.setScalar(mesh.material.map?1+night*.22:1-night*.72)
+          mesh.material.color.setScalar(mesh.material.map===map?1+night*.22:1-night*.72)
         }
       }
     }
