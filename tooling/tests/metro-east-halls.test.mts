@@ -48,6 +48,14 @@ function room(station:Station,door:ReturnType<typeof accessPoints>[number],deck:
     assert.ok(after[0].s-hall.end<12,'bank directly through the bend, no extra upper passage')
     assert.ok(after[0].run>44&&after[0].run<52,'keep the bank near the mapped run')
   }else if(station.id==='1000107'||station.id==='1000108')assert.equal(h.y,door.y)
+  if(station.id==='1000108'){
+    const entry=sample(0),upper=sample(after[0].s+after[0].run)
+    assert.ok(Math.sin(entry.bearing)>.97&&Math.cos(entry.bearing)>.14,'eastward vestibule aligns with the island')
+    assert.ok(Math.abs(h.bearing-entry.bearing)<1e-8&&Math.abs(upper.bearing-entry.bearing)<1e-8,'bank in sight from the street jamb')
+    assert.equal(hall.start,1.15)
+    assert.ok(Math.abs(after[0].s-14.54)<.01&&Math.abs(after[0].run-11.104)<.01,'mapped lower hall and bank runs')
+    assert.ok(hall.halfWidth>3.5&&hall.halfWidth<3.6,'the hall does not become a generic concourse')
+  }
 
   for(const high of [false,true]) {
     const world=([s,y,d]:Point):Point=>{
@@ -71,6 +79,12 @@ function room(station:Station,door:ReturnType<typeof accessPoints>[number],deck:
         assert.ok(hits.some(y=>Math.abs(y)<.032),station.fi+' floor at '+s)
         assert.ok(hits.some(y=>y>2.33)&&hits.every(y=>y<.08||y>2.33),station.fi+' head clearance at '+s)
       }
+    }
+    if(station.id==='1000108'){
+      const from=sample(0,.35), to=sample(after[0].s+after[0].run*.47,.35)
+      ray.ray.origin.set(from.x,from.y+1.66,from.z)
+      ray.ray.direction.set(to.x-from.x,to.y+.12-from.y-1.66,to.z-from.z).normalize()
+      assert.equal(ray.intersectObject(group).length,0,'paired escalators visible through the room from A')
     }
     for(const free of release)free()
     texture.dispose()

@@ -5,7 +5,7 @@ import type { HallBatches, TicketHall } from '../passage/hall.js'
 // the floor marks the fare line. No arcade, ticket windows or rank of columns.
 export function islandVestibule(h:TicketHall,batches:HallBatches){
   const {plain:b,tiles,hallSigns}=batches
-  const {reader}=shopShell(h,batches,false)
+  const {reader,label}=shopShell(h,batches,false)
   for(const f of h.fixtures)if(f.kind==='reader')reader(f.s,f.offset)
   const {start:a,end:e,halfWidth:w,ceiling:y}=h
   const span=e-a,mid=(a+e)/2, box=b.box.bind(b)
@@ -25,13 +25,20 @@ export function islandVestibule(h:TicketHall,batches:HallBatches){
       floor(x,x+.42,.87*s,.95*s,0xf5ebae)
     }
     floor(line-.98,line-.75,2.1*s,2.46*s,0x245478)
+    // Two approach guardrails flank the fare line. Their offsets are
+    // reserved in eastFixtures; keep the moving-belt approach clear.
+    for(const x of [line-1.6,line+.34])box(x,.015,s*1.98,.058,.97,.058,steel)
+    box(line-.63,.965,s*1.98,2.01,.058,.052,steel)
+    box(line-.63,.476,s*1.98,1.78,.44,.038,s>0?0x677d84:0x446875)
     // The daylight well is represented by a luminous clerestory around
     // the two flights, without enlarging the clearance of the shared shaft.
     const d=s*w,colour=s>0?0xc78c44:0xc2c3bd
     b.quad([a,0,d],[e,0,d],[e,y,d],[a,y,d],colour,[.43,.67,1.41,.84])
-    box(mid,0,d-s*.025,span,.13,.046,ink)
+    box(mid,0,d-s*.025,span,.092,.046,ink)
     for(let i=0;i<4;i++)box(a+span*i/4,0,d-s*.032,.035,y,.036,steel)
     box(mid,y-.37,d-s*.095,span,.35,.17,0xe5e4d9)
+    b.quad([mid-.72,2.38,d-s*.04],[e-.16,2.34,d-s*.04],
+      [e-.16,y-.365,d-s*.04],[mid-.72,y-.365,d-s*.04],0xdde8e0,[.44,.68,1.44,.95])
     const z=s*1.8
     for(const [x,dir] of [[a,1],[e,-1]]){
       b.quad([x,0,z],[x,0,d],[x,y,d],[x,y,z],0x9eabae,[.38,.29,1.4,1.81])
@@ -65,10 +72,12 @@ export function islandVestibule(h:TicketHall,batches:HallBatches){
   b.quad([mid,y-.02,-2],[mid,y-.02,2],[e,y-.02,2],[e,y-.02,-2],0xe0f3f7,lamp)
   for(let i=0;i<=6;i++)box(mid+i*span/12,y-.086,0,.068,.063,4.16,steel)
   for(const s of [-1,1])box(mid+span/4,y-.135,s*1.97,span/2,.132,.095,0xf6f6f2)
-  box(a+.39,2.62,0,.14,.53,3.73,ink)
+  // Narrow hanging sign behind the door transom; the paired escalators
+  // remain visible below it from the pavement.
+  box(a+.39,2.87,0,.11,.455,3.54,ink)
   for(const s of [-1,1]){
-    const x=a+.39-.077*s,d=1.8*s
-    hallSigns.quad([x,2.65,-d],[x,2.65,d],[x,3.12,d],[x,3.12,-d],0xffffff,undefined,1,.196,s>0?.602:.802)
-    box(a+.39,3.15,s*1.48,.055,y-3.15,.055,steel)
+    const x=a+.39-.064*s,d=1.74*s
+    label([x,2.888,-d],[x,2.888,d],.421,s>0?1:0)
+    box(a+.39,3.325,s*1.35,.032,y-3.325,.032,steel)
   }
 }

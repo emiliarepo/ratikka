@@ -4,6 +4,7 @@ import {islandVestibule} from './island.js'
 import {hakaniemiRoom} from './hakaniemi.js'
 import {rediHall} from './redi-hall.js'
 
+const sides=[-1,1]
 const easternStations=new Set(['1000105','1000106','1000107','1000108'])
 export const isEastHall=(hall:TicketHall)=>easternStations.has(hall.stationId)
 
@@ -28,7 +29,8 @@ export function eastFixtures(h:TicketHall){
     obstacles.push({s:line,offset:-2.69,halfS:.08,halfOffset:.62})
     obstacles.push({s:a+2.2,offset:w-.65,halfS:.29,halfOffset:.14})
   }else if(id==='1000108'){
-    fixtures.push({kind:'lift',s:e-.14,offset:2.84,facing:-1})
+    fixtures.push({kind:'lift',s:e-.14,offset:2.68,facing:-1})
+    for(const offset of sides)obstacles.push({s:line-.63,offset:offset*1.98,halfS:1.04,halfOffset:.055})
   }
   return {fixtures,obstacles}
 }
@@ -110,6 +112,22 @@ export function paintEastHall(c:CanvasRenderingContext2D,h:TicketHall) {
       block(0,384,1024,192,'#171a1b')
       text('M    Kalasatama',28,462,68,932,'#ffdea8')
       text('M    Fiskehamnen',28,545,68,932,'#ffdea8')
+    }
+  }
+
+  if(h.stationId==='1000108'){
+    for(const y of [0,192]){
+      block(0,y,1024,106,'#e13822')
+      text(h.nameFi,102,y+81,84,458)
+      text(h.nameSv,576,y+80,74,398,'#ffece0')
+      text('M',17,y+84,80,74)
+      block(0,y+106,1024,86,'#fcfbf2')
+      block(0,y+106,156,86,blue)
+      text(y?'↕':'←',18,y+174,65,123)
+      if(y){
+        block(921,y+106,103,86,blue)
+        text('A',941,y+175,73,71)
+      }else text('Ulos / Utgång',180,y+168,56,710,dark)
     }
   }
 
