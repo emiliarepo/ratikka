@@ -1,12 +1,51 @@
 # Eastern stations: entrance integration and hold points
 
 The independent inspection of Herttoniemi, Siilitie and Itäkeskus is scoped to
-the [private sixteen-station target](metro-east-readiness.md). Keeping a kit
-and its fit checks in this branch does **not** make a station appear in Walk,
-Drive or Ride. This branch has not replaced any World/City terrain, building,
-lift, Metro data or service. The real station diagrams are listed by [HSL][hsl].
+the [private sixteen-station target](metro-east-readiness.md). The source is
+unarmed by default: a separately reviewed, exact local pack and city receipt
+are required to see any new station in Walk or Ride. Nothing here changes the
+ordinary Metro or deployment paths. The actual station diagrams are listed
+by [HSL][hsl].
 
-## The strongest first playable approaches
+## What the private in-game rehearsal verified
+
+The fixed load test uses Metro SHA-256
+`7ce1eb8d8147b5ef4843a95297652e5a001216a3b93fa2cd3b06ec88557c8a54`,
+liner SHA-256 `99c2d6e22c16f953d8b0b9aecc1a438f714cb241392af8a8f1f8aa191e447f0b`,
+and the separately signed Herttoniemi A/B aperture in tile 24_-15. The pack
+marks world qualification pending and deployment refused. In the exact
+loopback game, with Chromium/WebGL desktop and 390px mobile-sized viewports:
+
+- M1 and M2 each called at all 16 stations with open doors in both
+  directions and at 15/60 Hz. Pause → Main menu → Continue and a hard
+  renderer reload restored the same vehicle, schedule, state and rail
+  position without altering ordinary saves.
+- Ten mapped entrances were entered with real movement from Explore.
+  A cold Continue from the stable access pose preserves XYZ, pitch and
+  heading. Herttoniemi B can be on the original lower pavement at the
+  precise doorway; both the actual streamed surface and the authored
+  passage must corroborate it. Wrong-level, blocked or unsupported poses
+  are refused.
+- The Itäkeskus C passage reaches the actual westbound platform. Native
+  walking detours around the stairs to the end of the platform, and the
+  Board action enters the genuine scheduled train through its open first
+  door. This is separate from the independent geometry sweep at every jamb.
+- At Siilitie, a player can walk up A, select B from the island, summon an
+  empty cabin without being moved, board and descend 7.165 m through the
+  perpendicular lift openings, resume the same stable lower-lobby pose
+  after Home and reload, and walk out on the original public approach.
+  A lift in transit cannot produce a new stable save.
+
+Repeat the exact private replay with `qa/metro_east_live.py`,
+`qa/metro_east_admit.py --resume`, `qa/metro_east_enddoor.py`, and
+`qa/metro_east_live_lift.py` against those reviewed bytes on loopback.
+This is not a physical phone/Safari test, a current operations/accessibility
+claim, a public build, or proof of manual driving. Station approaches remain
+fitted where survey geometry is absent. Full shaped visible rail support,
+unsupported secondary entrances/lifts, exact compact artifact qualification
+and public release approval are separate gates.
+
+## What the original city exposed at each approach
 
 | Approach and source-level destination | Old city at that location | Minimal correction or proof required |
 | --- | --- | --- |
@@ -55,8 +94,8 @@ Both graphics tiers passed 3,340 motion states, 216 open door/body rays,
 checks 384 occupied cycles under 15/60 Hz and irregular time steps, and the
 small archived A/B terrain changes agree exactly across surrounding tile
 seams without mutating an existing tile. This identifies a real render and
-contact envelope for future admission. Outdoor masks, player input, simulation saves, and compiled
-rail registry still require separately tested integration.
+contact envelope; the loopback tests above separately verify the actual
+input, save and admission handoffs, not just the fixture.
 
 The subsequent [A–D Itäkeskus raised-surface proof](metro-itakeskus-street.md)
 starts on the genuine Turunlinnantie sidewalk. On exactly the same raw city,
@@ -70,8 +109,8 @@ The first probe samples actual triangle meshes and the raw blocked grid.
 The browser audit loads and asserts each city's Ground tile residency,
 passes movement through the actual Ground collision code, and refuses a
 false match merely because a nearer *other* level is open. It doesn't prove
-stairs, a functional station entrance, or rail service. The full future player
-test must confirm all expected doors from real UI at 15/60 Hz and Light/High;
+stairs, a functional station entrance, or rail service. The separately gated player
+test above checks mapped doors from real UI at 15/60 Hz and Light/High;
 real entrance identity and walk-out level after a save/resume; rejected entry
 from below and from the rail bed; same graph-to-train transition on both
 boarding faces, including Itäkeskus's actual split islands and normal-service
