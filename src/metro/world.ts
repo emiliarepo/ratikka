@@ -160,11 +160,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const direction of [0,1] as const){
       const route=service.routes[direction]
       for(const row of journey.frames(direction)){
-        const p=route.pose(row.s)
+        const track=row.path??route
+        const p=track.pose(row.s)
         const span=Math.hypot(viewpoint.x-p.x,viewpoint.z-p.z)
         const player=!!train&&journey.direction===direction&&row.run===train.run
         if(!player&&span>310)continue
-        const {id,trip}=row.run
+        const {trip}=row.run
+        const id=service.tapiola?.id(row.run)??row.run.id
         const prior=cars.get(id)
         const near=player||span<(prior?.near?96:86)
         if(prior&&prior.near!==near){
@@ -174,16 +176,25 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         }
         let car=cars.get(id)
         if(!car){
-          const model=createM300({detail:near?'near':'far',line:trip.line,fi:trip.fi,sv:trip.sv})
+          const model=createM300({detail:near?'near':'far',line:trip.line,fi:row.path?'Ei liikenteessä':trip.fi,sv:row.path?'Ej i trafik':trip.sv})
           scene.add(model.group)
-          const riders=near?createCarriage(quality,seed+row.run.calls[0].depart+direction):undefined
+          const riders=near&&!row.path?createCarriage(quality,seed+row.run.calls[0].depart+direction):undefined
           if(riders)scene.add(riders.group)
           car={model,direction,frame:row,near,riders}
           cars.set(id,car)
         }
         visible.add(id)
+        if(car.frame.run!==row.run||!!car.frame.path!==!!row.path){
+          if(car.riders&&row.path){car.riders.dispose();car.riders=undefined}
+          if(!car.riders&&near&&!row.path){
+            car.riders=createCarriage(quality,seed+row.run.calls[0].depart+direction)
+            scene.add(car.riders.group)
+          }
+          car.model.setDestination(trip.line,row.path?'Ei liikenteessä':trip.fi,row.path?'Ej i trafik':trip.sv)
+          car.direction=direction
+        }
         car.frame=row
-        car.model.update(route,row.s,row.doors,route.stops[row.stop??row.next]?.side??'left')
+        car.model.update(track,row.s,row.doors,route.stops[row.stop??row.next]?.side??'left')
         if(player)own=car
         if(span<distance){nearest=car;distance=span}
       }
@@ -281,6 +292,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     tunnels.update(eye);stations.update(eye)
     displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
+      if(frame.path)return []
       const r=j.service.routes[direction]
       const i=frame.stop??frame.next,call=frame.run.calls[i]
       if(!call)return []
@@ -295,7 +307,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(car&&!paused){
         const {direction,frame:f}=car
         const r=j.service.routes[direction]
-        const a=r.pose(f.s-5),b=r.pose(f.s+5),p=r.pose(f.s)
+        const path=f.path??r
+        const a=path.pose(f.s-5),b=path.pose(f.s+5),p=path.pose(f.s)
         const dx=p.x-eye.x,dz=p.z-eye.z
         const u=clamp(dx*p.tx+dz*p.tz,-44,44)
         const dist=Math.hypot(dx-u*p.tx,dz-u*p.tz)

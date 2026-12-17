@@ -1,9 +1,13 @@
+import {readPocket,type TapiolaPocket} from './tapiola-service.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 import {M300_DOORS,M300_DOOR_WIDTH,M300_FLOOR,M300_LENGTH,M300_WIDTH} from './m300/index.js'
 import type {Station} from './stations/index.js'
 import type {Direction} from './bore/alignment.js'
 import type {Entrance,Point} from './stations/frame.js'
 
+export type TapiolaCall='through'|'drop-off only'|'pick-up only'
+export const tapiolaPreview='tapiola-local-v1'
+const tapiolaId='2000103'
 export interface MetroTrip {
   id:string
   line:'M1'|'M2'
@@ -12,6 +16,7 @@ export interface MetroTrip {
   sv:string
   departures:number[]
   arrivals:number[]
+  tapiolaCall?:TapiolaCall
 }
 export interface MetroStop {
   station:string
@@ -26,6 +31,8 @@ export interface MetroDirection extends Direction {
   stops:MetroStop[]
 }
 export interface MetroData {
+  experimental?:typeof tapiolaPreview
+  tapiolaPocket?:TapiolaPocket
   week:string
   stations:Station[]
   directions:MetroDirection[]
@@ -39,9 +46,9 @@ const timestamp=(v:string)=>Date.parse(v+'T00:00:00Z')
 function valid(test:unknown,what:string):asserts test{
   if(!test)throw new Error('Invalid metro '+what)
 }
-function station(v:unknown):Station{
+function station(v:unknown,experimental:boolean):Station{
   valid(record(v)&&text(v.id)&&text(v.fi)&&text(v.sv)&&platform(v.platform)&&
-    list(v.entrances)&&v.entrances.length,'station')
+    list(v.entrances)&&(v.entrances.length||(experimental&&v.id===tapiolaId)),'station')
   let platforms:Station['platforms']
   if(v.platforms!==undefined){
     valid(list(v.platforms)&&v.platforms.length===2&&v.platforms.every(platform),'side platforms')
@@ -62,7 +69,7 @@ function station(v:unknown):Station{
   return {id:v.id,fi:v.fi,sv:v.sv,platform:v.platform,platforms,entrances}
 }
 
-function direction(v:unknown,id:number,stations:Station[],epoch:number):MetroDirection{
+function direction(v:unknown,id:number,stations:Station[],epoch:number,experimental:boolean):MetroDirection{
   valid(record(v)&&(id===0||id===1)&&v.id===id&&list(v.points)&&v.points.length>=2&&
     list(v.stops)&&v.stops.length===stations.length&&list(v.limits)&&list(v.trips)&&v.trips.length,'direction')
   let previous=-Infinity
@@ -127,22 +134,32 @@ function direction(v:unknown,id:number,stations:Station[],epoch:number):MetroDir
       last[i]=day+departure
       before=departure
     }
-    return {id:t.id,date:t.date,fi:t.fi,sv:t.sv,line:t.line,arrivals:t.arrivals,departures:t.departures}
+    const access=t.tapiolaCall
+    valid(experimental ? (access==='through'||(t.line==='M2'&&
+      (id===0?access==='pick-up only':access==='drop-off only'))) : access===undefined,'experimental call access')
+    return {id:t.id,date:t.date,fi:t.fi,sv:t.sv,line:t.line,arrivals:t.arrivals,departures:t.departures,
+      ...(access==='through'||access==='drop-off only'||access==='pick-up only'?{tapiolaCall:access}:{})}
   })
   return {id,points,limits,trips,stops,...intervals}
 }
 
-export function readMetro(v:unknown):MetroData{
+export function readMetro(v:unknown):MetroData{return decode(v,false)}
+
+export function readTapiolaPreview(v:unknown):MetroData{return decode(v,true)}
+
+function decode(v:unknown,experimental:boolean):MetroData{
   valid(record(v)&&v.version===1&&text(v.week)&&list(v.directions)&&v.directions.length===2&&
     list(v.stations)&&v.stations.length>=2&&record(v.train),'coverage')
+  valid(experimental ? record(v.experimental)&&v.experimental.id===tapiolaPreview&&v.experimental.surveyed===false&&
+    v.stations.length===13&&record(v.stations[0])&&v.stations[0].id===tapiolaId : v.experimental===undefined,'private preview')
   const train=v.train
   valid(train.type==='M300'&&train.length===M300_LENGTH&&train.width===M300_WIDTH&&train.floor===M300_FLOOR&&
     train.doorWidth===M300_DOOR_WIDTH&&numbers(train.doors)&&train.doors.length===M300_DOORS.length&&
     train.doors.every((d,i)=>d===M300_DOORS[i]),'train geometry')
-  const epoch=timestamp(v.week),stations=v.stations.map(station)
+  const epoch=timestamp(v.week),stations=v.stations.map(s=>station(s,experimental))
   valid(Number.isFinite(epoch)&&new Set(stations.map(s=>s.id)).size===stations.length,'station inventory')
-  const directions=v.directions.map((d,i)=>direction(d,i,stations,epoch))
+  const directions=v.directions.map((d,i)=>direction(d,i,stations,epoch,experimental))
   const island=stations.some(s=>s.id==='1000108')
   valid(directions.every(d=>!!d.underpass===island),'island tracks')
-  return {week:v.week,stations,directions}
+  return {week:v.week,stations,directions,...(experimental?{experimental:tapiolaPreview,tapiolaPocket:readPocket(v.tapiolaPocket)}:{})}
 }

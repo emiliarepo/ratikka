@@ -385,6 +385,9 @@ export class Pages{
     const time=this.live?this.g.clock:this.time
     const def:StartOptions={mode:this.type==='map'?'walk':this.type,key:f.key,index:f.index,point:f.point,time}
     const metro=this.line(f.key)?.metro
+    if(metro&&def.mode==='drive'&&this.transit?.service.tapiola){
+      tell('This private Metro preview uses the timetable. Choose Ride along.');return
+    }
     if((def.mode==='ride'||metro&&def.mode==='drive')&&!this.departure(time)){
       tell('No scheduled departure. Choose another line or walk the city.');return
     }

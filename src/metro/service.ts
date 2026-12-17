@@ -1,3 +1,5 @@
+import {tapiolaService} from './tapiola-service.js'
+import type {M300Pose} from './m300/index.js'
 import {alignment} from './bore/alignment.js'
 import {platformFor} from './stations/frame.js'
 import type {MetroData,MetroDirection,MetroTrip} from './data.js'
@@ -51,6 +53,7 @@ export interface MetroFrame {
   doors:number
   stop?:number
   next:number
+  path?:{pose(s:number):M300Pose}
 }
 
 // The first slot is the route entrance. Remaining slots are departures.
@@ -143,8 +146,9 @@ function line(data:MetroData,d:MetroDirection){
       preceding[i]=depart
       return {arrive:depart-dwell,depart}
     })
-    return {order,trip,id:trip.date+'/'+trip.id,calls,start:calls[0].arrive-approach.seconds,
-      end:calls[last].depart+exit.seconds,
+    return {order,trip,id:trip.date+'/'+trip.id,calls,
+      start:calls[0].arrive-(trip.tapiolaCall==='pick-up only'?0:approach.seconds),
+      end:calls[last].depart+(trip.tapiolaCall==='drop-off only'?0:exit.seconds),
       legs:calls.slice(1).map((call,i)=>{
         const seconds=call.arrive-calls[i].depart,key=i+'/'+seconds
         const current=legs.get(key)
@@ -249,6 +253,7 @@ function line(data:MetroData,d:MetroDirection){
 }
 export type MetroRoute=ReturnType<typeof line>
 export function metroService(data:MetroData){
-  return {stations:data.stations,routes:data.directions.map(d=>line(data,d))}
+  const routes=data.directions.map(d=>line(data,d))
+  return {stations:data.stations,routes,tapiola:data.tapiolaPocket?tapiolaService(data.tapiolaPocket,routes,flight,week):undefined}
 }
 export type MetroService=ReturnType<typeof metroService>

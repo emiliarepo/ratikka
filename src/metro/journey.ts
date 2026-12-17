@@ -91,7 +91,7 @@ function locateTrain(t:MetroTrainSave,station:string,route:MetroService['routes'
 }
 
 export function isMetroSave(value:unknown,service:MetroService):value is MetroSave{
-  if(!isMetroSaveLike(value))return false
+  if(!isMetroSaveLike(value)||service.tapiola&&(value.mode==='drive'||value.holds?.length))return false
   const route=service.routes[value.direction]
   if(!route.stations.some(s=>s.id===value.station))return false
   if(!value.train)return true
@@ -139,6 +139,7 @@ export class MetroJourney {
     this.person.bearing=Math.atan2(p.x-this.person.x,this.person.z-p.z)
   }
   start(options:MetroStart){
+    if(this.service.tapiola&&options.mode==='drive')throw Error('Use Ride along on the Tapiola timetable preview')
     this.direction=options.direction
     const station=this.route.stations[options.index]
     if(!station||!Number.isFinite(options.time))throw Error('Choose a metro station and departure')
@@ -153,8 +154,8 @@ export class MetroJourney {
     this.changes.clear()
     this.train=undefined
     const entrance=station.entrances.find(e=>e.id===options.entrance)??station.entrances[0]
-    this.lastEntrance=entrance.id
-    const [x,y,z]=entrance.landing
+    this.lastEntrance=entrance?.id??''
+    const [x,y,z]=entrance?.landing??this.islands.get(station)!.centre
     this.person={x,y,z,bearing:0,pitch:-.07}
     this.faceTrack(options.index)
     if(this.walking)return
@@ -330,7 +331,7 @@ export class MetroJourney {
     return true
   }
   takeOver(){
-    if(this.mode!=='ride'||!this.train||this.train.stop===undefined||this.train.doors<.95||this.train.stop===this.route.stops.length-1)return false
+    if(this.service.tapiola||this.mode!=='ride'||!this.train||this.train.stop===undefined||this.train.doors<.95||this.train.stop===this.route.stops.length-1)return false
     this.opening=true
     this.mode='drive'
     return true
@@ -365,7 +366,8 @@ export class MetroJourney {
   }
   frames(direction:DirectionId){
     const route=this.service.routes[direction]
-    const rows=route.at(this.clock,this.changes)
+    const returns=this.service.tapiola?.frames(this.clock,direction)??[]
+    const rows=[...route.at(this.clock,this.changes).filter(f=>!returns.some(x=>x.run===f.run&&x.offset===f.offset)),...returns]
     const f=this.train
     if(!f||this.direction!==direction||this.mode!=='drive')return rows
     return [...rows.filter(row=>row.run.id!==f.run.id),f]
