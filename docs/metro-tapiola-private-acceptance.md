@@ -6,7 +6,7 @@ checkout. Keep the approved `qa/metro_corridor.py` list and legacy resources
 unchanged. An explicit loopback-only experiment must not change ordinary boot
 or make the preview part of the production site or R2 manifest.
 
-`qa/metro_tapiola_preview.py` checks the candidate against an independently recorded
+`qa/metro_tapiola_inventory.py` checks the candidate against an independently recorded
 SHA-256, exact station order and HSL directional boarding sides, the modeled H
 entrance, service disposition counts, 12-stop timing/door compatibility and the
 named raw HRI surface. Supply `--packed DIR INVENTORY_SHA256` only if someone
