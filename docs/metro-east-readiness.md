@@ -74,3 +74,14 @@ only test data. It cannot be mounted as a playable city.
 
 [hsl]: https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat
 [track3]: https://kaupunkiliikenne.fi/uutisartikkelit/itakeskuksen-metroasemalla-poikkeuksia-lahtoraiteissa-vaihteiden-uusimisen-vuoksi/
+
+## Earlier checkpoint witness
+
+The standalone `node qa/metro-east-legacy-probe.mjs` uses real archived
+eight- and ten-stop saves and adds a synthetic 1,400 m prefix to the
+westbound route axis, without changing its world geometry. Before the
+compatibility fix, an eight-stop westbound legacy checkpoint was reported
+as restored but displaced by about 1,171 m, and five unmarked ten-stop held
+duties were all refused. Modern checkpoint and hold metadata preserved both.
+Run with `--require-fixed` after applying the compatibility changes; this
+still does not take the place of a moving restore in the actual 16-stop build.
