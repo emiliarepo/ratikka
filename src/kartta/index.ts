@@ -35,6 +35,7 @@ const streets:Record<string,string>={
   n14258325022:'Fredrikinkatu',n256267084:'Narinkkatori',
   n189437356:'Asema-aukio',n1369465775:'Kaivopiha',
   n4435014124:'Vuorikatu',n2246154380:'Vilhonkatu',
+  n6901808975:'Helmakuja · raised deck',
   n189412266:'Toinen linja',n189415882:'Siltasaarenkatu (Hakaniementori)'
 }
 

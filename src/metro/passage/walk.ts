@@ -27,6 +27,7 @@ export class PassageWalk {
   s:number
   offset=0
   reached?:'street'|'platform'
+  private liftTrip?:{from:number;to:number;time:number;offset:number}
   private tilt=0
   private speed=0
   private sideLeg=false
@@ -91,8 +92,51 @@ export class PassageWalk {
     next.speed=this.speed;next.tilt=this.tilt
     return next
   }
+  get liftGoing(){return !!this.liftTrip}
+  get liftPrompt(){
+    const l=this.route.lift
+    if(!l||this.liftTrip||this.reached)return
+    if(Math.abs(this.s-l.top)<.002)return 'Take lift to ticket hall'
+    if(Math.abs(this.s-l.bottom)<.002)return 'Take lift to Helmakuja'
+  }
+  useLift(){
+    const l=this.route.lift
+    if(!l||!this.liftPrompt)return false
+    const down=Math.abs(this.s-l.top)<.002
+    this.liftTrip={from:down?l.top:l.bottom,to:down?l.bottom:l.top,time:0,offset:this.offset}
+    this.s=this.liftTrip.from
+    this.speed=0
+    return true
+  }
+  liftPose(){
+    const l=this.route.lift
+    if(!l)return
+    const phase=this.liftTrip,span=l.duration,dwell=.72
+    if(!phase)return {y:this.route.sample(this.s<=l.top?l.top:l.bottom).y,door:1}
+    const t=phase.time
+    return {y:this.route.sample(this.s).y,door:t<dwell?1-t/dwell:t>span-dwell?(t-span+dwell)/dwell:0}
+  }
   step(p:MetroWalker,input:WalkInput,dt:number){
     if(this.reached)return
+    const lift=this.route.lift,trip=this.liftTrip
+    if(lift&&trip){
+      p.bearing+=(input.turn??0)*dt
+      const old=this.route.sample(trip.from).bearing
+      trip.time=Math.min(lift.duration,trip.time+dt)
+      const t=clamp((trip.time-.72)/(lift.duration-1.44),0,1)
+      // Continuous cabin height; stationary horizontally; keep controls
+      // disabled until the landing doors reopen at the destination.
+      this.s=trip.from+(trip.to-trip.from)*t*t*(3-2*t)
+      p.x=lift.x+Math.cos(old)*trip.offset;p.y=this.route.sample(this.s).y;p.z=lift.z+Math.sin(old)*trip.offset
+      if(trip.time>=lift.duration){
+        this.s=trip.to
+        const now=this.route.sample(this.s)
+        this.offset=trip.offset*Math.cos(old-now.bearing)
+        p.bearing+=Math.atan2(Math.sin(now.bearing-old),Math.cos(now.bearing-old))
+        this.liftTrip=undefined
+      }
+      return
+    }
     if(this.route.keila){this.stepKeila(p,input,dt);return}
     if(this.sideLeg){this.stepSide(p,input,dt);return}
     const hub=this.route.harbour
@@ -106,6 +150,10 @@ export class PassageWalk {
     const push=a.carry*lane
     const distance=(this.speed/Math.hypot(1,a.slope)+push)*dt
     let s=clamp(this.s+distance,0,this.route.length)
+    if(lift){
+      if(this.s<=lift.top&&s>lift.top){s=lift.top;this.speed=0}
+      if(this.s>=lift.bottom&&s<lift.bottom){s=lift.bottom;this.speed=0}
+    }
     const b=this.route.sample(s)
     let offset=this.offset+pace*(forward*Math.sin(angle)+right*Math.cos(angle))*dt
     if(a.carry||b.carry){
@@ -137,7 +185,7 @@ export class PassageWalk {
     }
     const halfAt=(u:number)=>{
       const fromStart=this.inbound?u:this.route.length-u
-      return Math.min(this.route.sample(u).half,.08+(this.route.length-fromStart)*.65,this.startOffset+.08+fromStart*.65)
+      return Math.min(this.route.sample(u).half,(lift?0:.08)+(this.route.length-fromStart)*.65,this.startOffset+.08+fromStart*.65)
     }
     const hall=this.route.hall
     const wall=(u:number)=>{

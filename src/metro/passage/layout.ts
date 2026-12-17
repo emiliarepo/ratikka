@@ -12,6 +12,8 @@ import { hakaniemiApronHalf, isHakaniemiNorth } from '../east/hakaniemi-bank.js'
 import { eastSpine } from '../east/paths.js'
 import { hallWalkHalf, planTicketHall, furnishTicketHall, type TicketHall, type FlightSpan } from './hall.js'
 
+import {isTapiolaH,tapiolaHRoute,tapiolaH} from '../tapiola/h-route.js'
+
 interface Door { entrance:string; x:number; y:number; z:number; bearing:number }
 
 // Straight leads, signed turn radii (right positive), then belt runs on the three straights.
@@ -37,9 +39,11 @@ export interface PassageLayout {
   harbour?:HarbourJoint
   keila?:KeilaFit
   aalto?:AaltoLevels
+  lift?:ReturnType<typeof tapiolaHRoute>['lift']
 }
 
 export function passage(station:Station, point:Door, deck:0|1):PassageLayout {
+  if(point.entrance===tapiolaH&&isTapiolaH(station))return tapiolaHRoute(station)
   const platform = platformFor(station,deck)
   const door = platform.entrances.find(e => e.id === point.entrance)!
   const keila=station.id===KEILANIEMI?keilaniemiFit(station,door,accessPoints([station])):undefined
@@ -80,7 +84,7 @@ export function passage(station:Station, point:Door, deck:0|1):PassageLayout {
     return {x:px+offset*Math.cos(bearing), y:s===length ? y : height,
       z:pz+offset*Math.sin(bearing), bearing, half, carry, slope}
   }
-  return {length,sample,flights,breaks,station,entrance:door.id,label:door.label,hall,harbour:harbour?.harbour,keila:undefined,aalto:aalto?.details}
+  return {length,sample,flights,breaks,station,entrance:door.id,label:door.label,hall,harbour:harbour?.harbour,keila:undefined,aalto:aalto?.details,lift:undefined}
 }
 
 function tangentApproach(station:Station, point:Door, deck:0|1) {

@@ -1,3 +1,5 @@
+import {isTapiolaH} from '../metro/tapiola/h-route.js'
+import {helmakujaDeck} from '../metro/tapiola/h-deck.js'
 import {AALTO} from '../metro/aalto/layout.js'
 import {KEILANIEMI,keilaReplacementIds} from '../metro/keilaniemi/geometry.js'
 import {aaltoTietotieBuilding} from '../metro/aalto/entrances.js'
@@ -211,6 +213,11 @@ export class CityView {
     this.layers.landmarks.add(this.hameentie.group)
     if(expanded)this.layers.landmarks.add(this.jokeri.group,this.aalto.group,this.neighbours.group)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
+    if(metro&&'experimental' in metro&&metro.experimental==='tapiola-local-v1'&&metro.stations.some(isTapiolaH)){
+      const deck=helmakujaDeck()
+      this.ground.tapiola=deck
+      this.layers.bridges.add(deck.group)
+    }
     if(paths.pasila){
       this.pasila=createPasilansilta(paths,weather)
       if(!this.pasila)throw Error('Missing compiled Pasila deck')

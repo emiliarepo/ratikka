@@ -66,7 +66,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const key=new T.DirectionalLight(0xfff3dd,2.08)
   key.position.set(6,7,-4)
   const quality=settings.quality>0?'high':'light'
-  const stations=createStations(data.stations,quality)
+  const stations=createStations(data.stations,quality,'experimental' in data&&data.experimental==='tapiola-local-v1')
   if(stage.city.kalasatama)stations.obstacles.push(...stage.city.kalasatama.obstacles)
   if(stage.city.kulosaari)stations.obstacles.push(...stage.city.kulosaari.obstacles)
   const tunnels=createBores(data.directions,data.stations,quality)
@@ -231,7 +231,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     if(camera.aspect!==aspect||camera.fov!==fov){
       camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
     }
-    if(access&&!platform){
+    if(access&&!platform&&!access.route.lift){
       const street=access.s<8
       if(street){
         // Return views begin beyond the façade at the end of the hall.
@@ -278,7 +278,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         }
       }
     }
-    const outside=daylight>=-150
+    if(access?.route.lift&&access.s<1.6)daylight=0
+    const outside=daylight>=-150&&(!access?.route.lift||access.s<1.6)
     display.info.reset()
     if(daylight>=-350){
       const night=stage.surface(camera,j.clock,paused?0:dt,outside)
@@ -290,6 +291,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     fill.intensity=.68+light*1.07
     key.intensity=.42+light*1.66
     tunnels.update(eye);stations.update(eye)
+    stations.tapiola?.update(j.clock)
+    stations.tapiola?.moveLift?.(access?.liftPose())
     displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(frame.path)return []
@@ -330,7 +333,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     // The decorative stair bank occupies part of the walkable passage.
     // Draw only the platform side of the doorway behind the passage layer.
     const clip=display.clippingPlanes
-    if(access){
+    if(access&&!access.route.lift){
       const end=access.route.sample(access.route.length)
       const normal=landingPlane.normal.set(Math.sin(end.bearing),0,-Math.cos(end.bearing))
       landingPlane.constant=-(normal.x*end.x+normal.z*end.z)+.01

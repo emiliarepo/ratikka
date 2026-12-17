@@ -53,6 +53,8 @@ const approaches:Record<string,Approach>={
 
 export function accessPoints(stations:readonly Station[]){
   return stations.flatMap(station=>station.entrances.map(({id,label,x,y,z,landing})=>{
+    if(station.id==='2000103'&&id==='n6901808975')
+      return {station:station.id,entrance:id,label,x,y,z,bearing:Math.atan2(.806,.22),key:'15-0'}
     const shell=station.id===KEILANIEMI?keilaShells[id]:undefined
     if(shell)return {station:station.id,entrance:id,label,x,y,z,bearing:shell.outward,key:'15-0'}
     if(!approaches[id])throw Error('Missing metro street approach for '+id)
@@ -214,6 +216,8 @@ function storefront(batch:Batch,front:Front){
 export function createEntrances(stations:readonly Station[],quality:'light'|'high'){
   const group=new Group()
   const signs=accessPoints(stations).flatMap(({station,entrance,label,x,y,z,bearing})=>{
+    // The local CityGML deck model already owns H's facade and sign.
+    if(station==='2000103'&&entrance==='n6901808975')return []
     const shell=station===KEILANIEMI?keilaShells[entrance]:undefined
     if(shell){
       const site=new Group(), descriptor=stations.find(s=>s.id===station)!

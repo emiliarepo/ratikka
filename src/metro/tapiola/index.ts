@@ -6,6 +6,8 @@ import {galleryCells} from './cells.js'
 import {mitredSections,tapiolaId,tapiolaPlan,type TapiolaProfile} from './layout.js'
 import {tapiolaPlatform} from './platform.js'
 import {sammonsilta} from './sammonsilta.js'
+import {isTapiolaH,upperHRoute,lowerHRoute} from './h-route.js'
+import {helmakujaFront,helmakujaLift,helmakujaEastThreshold} from './h-architecture.js'
 
 const white=0xe6e1d8, steel=0x9ea5a8, ink=0x2d3237
 const daylight=[1.57,1.57,1.57,1.57]
@@ -54,7 +56,13 @@ function printSigns(){
 // with guessed landings. The camera fixture uses the same scene assembly.
 export function createTapiola(station:Station,quality:'light'|'high',profile:TapiolaProfile){
   if(station.id!==tapiolaId||station.platform[0]?.[1]!==profile.platform)throw Error('Missing matching Tapiola berth')
-  const plan=tapiolaPlan(profile)
+  const plan=tapiolaPlan(profile),activeH=isTapiolaH(station)
+  if(activeH){
+    plan.rooms.push(
+      {id:'helmakujaEntrance',kind:'vestibule',waypoints:[...upperHRoute],half:1.52,source:[737205992,672296134]},
+      {id:'helmakujaLiftL',kind:'landing',waypoints:lowerHRoute.slice(0,7),half:1.48,source:[474426729]},
+    )
+  }
   const {cells,boundary,walkable}=galleryCells(plan.rooms)
   const group=new Group(),maps=finishes(),labels=printSigns()
   const frame=stationFrame(station), plain=new Batch(p=>p),glass=new Batch(p=>p),name=new Batch(p=>p,labels)
@@ -99,6 +107,11 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
   const portals=plan.banks.flatMap(b=>[
     {p:b.low,b:b.high,w:b.lanes===3?2.54:1.75}, {p:b.high,b:b.low,w:b.lanes===3?2.54:1.75},
   ])
+  if(activeH){
+    portals.push({p:upperHRoute[0],b:upperHRoute[1],w:1.04},
+      {p:upperHRoute.at(-1)!,b:upperHRoute.at(-2)!,w:1.0},
+      {p:lowerHRoute[0],b:lowerHRoute[1],w:1.0})
+  }
   for(const {room,a,b} of boundary){
     const length=magnitude(a,b)
     if(length<.01)continue
@@ -240,8 +253,12 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
   const bPath=plan.ledges.find(l=>l.label==='B')?.path
   const westDoor=bPath?sammonsilta(bPath[1],bPath[2]):undefined
   if(westDoor)group.add(westDoor.group)
+  const HFront=activeH?helmakujaFront():undefined,lift=activeH?helmakujaLift():undefined
+  const HGlass=activeH?helmakujaEastThreshold():undefined
+  if(HFront&&lift&&HGlass)group.add(HFront.group,lift.group,HGlass.group)
   // Level 1/2 proof pieces. A model does not make these a gameplay link.
   for(const link of plan.ledges){
+    if(activeH&&link.label==='H')continue
     for(let i=1;i<link.path.length;i++){
       const a=link.path[i-1],b=link.path[i]
       // The visually modelled B room owns its top floor (also y=0). A
@@ -270,7 +287,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     mesh.material.opacity=.19;mesh.material.transparent=true;mesh.material.depthWrite=false
     mesh.renderOrder=3
   }
-  return {group,plan,walkable,obstacles,update(t:number){for(const b of escalators)b.update(t)},
-    dispose(){westDoor?.dispose();for(const b of escalators)b.dispose(); for(const f of release)f(); for(const t of Object.values(maps))t.dispose()
+  return {group,plan,walkable,obstacles,moveLift:lift?.move,update(t:number){for(const b of escalators)b.update(t)},
+    dispose(){HFront?.dispose();HGlass?.dispose();lift?.dispose();westDoor?.dispose();for(const b of escalators)b.dispose(); for(const f of release)f(); for(const t of Object.values(maps))t.dispose()
       labels.dispose();group.clear()}}
 }
