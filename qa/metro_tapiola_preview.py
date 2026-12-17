@@ -8,6 +8,8 @@ import gzip
 from collections import Counter
 from hashlib import sha256
 import json
+from bisect import bisect_left
+import math
 from pathlib import Path
 import re
 import sys
@@ -29,7 +31,7 @@ def digest(text):
 def station_set(data, exits):
     ids = [row[0] for row in CORRIDOR]
     require([s['id'] for s in data['stations']] == ids, 'Wrong Tapiola → Kulosaari station order')
-    require(data.get('experimental', {}).get('id') == 'tapiola-local-v1', 'Missing private fixture marker')
+    require(data.get('experimental', {}).get('id') == 'tapiola-local-v1' and data['experimental'].get('surveyed') is False, 'Missing private fixture marker')
     station = data['stations'][0]
     labels = [(d['id'], d['label']) for d in station['entrances']]
     require(labels == exits and (H_DOOR, 'H') in labels and len(dict(labels)) == len(labels) and
@@ -52,6 +54,31 @@ def station_set(data, exits):
                 'Wrong Tapiola pick-up/drop-off counts')
 
 
+def verify_shared_tracks(base, candidate):
+    old_names = [s['id'] for s in base['stations']]
+    require(candidate['stations'][1:] == base['stations'], 'Changed a shared station, entrance or level')
+    for origin, next_route in zip(base['directions'], candidate['directions'], strict=True):
+        shared = next_route['stops'][1:] if origin['id'] == 0 else next_route['stops'][:-1]
+        require([s['station'] for s in shared] == (old_names if origin['id'] == 0 else old_names[::-1]),
+                'Changed shared route order')
+        offset = shared[0]['s'] - origin['stops'][0]['s']
+        require(all(abs(b['s']-a['s']-offset) <= .003
+                    for a,b in zip(origin['stops'],shared,strict=True)), 'Changed shared route distances')
+        points = next_route['points']
+        keys = [p[0] for p in points]
+        start, end = origin['stops'][0]['s'], origin['stops'][-1]['s']
+        for p in origin['points']:
+            if not start <= p[0] <= end:
+                continue
+            s = p[0] + offset
+            i = bisect_left(keys, s)
+            require(0 < i < len(points), 'Shared rail does not cover the previous corridor')
+            u,v = points[i-1:i+1]
+            t = (s-u[0])/(v[0]-u[0])
+            sample = [a+(b-a)*t for a,b in zip(u[1:],v[1:],strict=True)]
+            require(math.dist(p[1:],sample) <= .003, 'Shared rail moved in world space')
+
+
 def verify_candidate(file, expected, base, exits):
     raw = file.read_bytes()
     require(sha256(raw).hexdigest() == digest(expected), 'Unexpected Tapiola candidate rail bytes')
@@ -68,6 +95,7 @@ def verify_candidate(file, expected, base, exits):
         for d in data['directions']
     ])
     preserve(base, comparable)
+    verify_shared_tracks(base, data)
     return data
 
 
