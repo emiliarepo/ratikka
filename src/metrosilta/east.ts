@@ -3,6 +3,8 @@ import {mix,clamp} from '../core/route.js'
 import {Batch,xyz,type LinePose,type Point} from '../view/mesh.js'
 import type {Section} from './data.js'
 import {rail} from './rail.js'
+import type {CorridorSection} from '../metro/bore/alignment.js'
+import {eastTrackOwnership} from '../metro/east/track-bounds.js'
 
 type Interval=readonly [number,number]
 export type EastDirection={
@@ -10,6 +12,7 @@ export type EastDirection={
   points:readonly [number,number,number,number][]
   underpass?:Interval
   bridge?:Interval
+  corridorSections?:CorridorSection[]
 }
 type Row=LinePose & {u:number}
 const concrete=0xa7a49b,cap=0xc9c6bb,shade=0x656864,iron=0x414c50
@@ -22,8 +25,20 @@ function track(mouth:Section,d:EastDirection){
   const side=1-2*d.id,start=d.underpass[d.id],distance=(s:number)=>(s-start)*side
   const exit=distance(d.underpass[1-d.id])
   const near=distance(d.bridge[d.id]),far=distance(d.bridge[1-d.id])
-  const points=d.points.filter(([s])=>distance(s)>0)
+  let points=d.points.filter(([s])=>distance(s)>0)
   if(d.id)points.reverse()
+  const newTrack=eastTrackOwnership(d)
+  if(newTrack){
+    // The verified new rail renderer owns the end of the common
+    // corridor; do not extend the legacy Kulosaari scenery under it.
+    const border=newTrack.joining
+    if(distance(border)<Math.max(far,cutEnd)-.002)throw Error('Conflicting eastern rail scenery ownership')
+    const beyond=points.findIndex(p=>distance(p[0])>=distance(border))
+    if(beyond<1)throw Error('Missing legacy/new eastern rail handoff')
+    const a=points[beyond-1],b=points[beyond]
+    const u=(border-a[0])/(b[0]-a[0])
+    points=[...points.slice(0,beyond),[border,mix(a[1],b[1],u),mix(a[2],b[2],u),mix(a[3],b[3],u)]]
+  }
   const [x,y,z]=xyz(mouth,side*mouth.half,side>0?mouth.south-mouth.y:0)
   const rows:Row[]=[{x,y,z,tx:mouth.tx,tz:mouth.tz,u:0}]
   for(const [s,x,y,z] of points){

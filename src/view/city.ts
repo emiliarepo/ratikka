@@ -1,6 +1,7 @@
 import {hydrate} from '../core/spatial.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../metro/east-access/contract.js'
 import type {EasternScene} from '../metro/east-access/scene.js'
+import {createEastTracks} from '../metro/east/tracks.js'
 import {eastShells,fitEastTile} from '../metro/east-access/masks.js'
 import {isTapiolaH} from '../metro/tapiola/h-route.js'
 import {helmakujaDeck} from '../metro/tapiola/h-deck.js'
@@ -145,6 +146,7 @@ export class CityView {
   tripla?:ReturnType<typeof createTripla>
   tapiola?:ReturnType<typeof helmakujaDeck>
   readonly east?:EasternScene
+  readonly eastTrack?:ReturnType<typeof createEastTracks>
   private eastAtlas?:object
   metrosilta?:ReturnType<typeof createMetrosilta>
   junatie?:ReturnType<typeof createJunatie>
@@ -195,6 +197,7 @@ export class CityView {
     if(atlas){
       this.eastAtlas=metro
       this.east=atlas.scene(quality?'high':'light')
+      this.eastTrack=createEastTracks(metro!.directions,metro!.stations,!!quality)
       this.ground.eastAccess=this.east.street
       this.replacements=new Set([...this.replacements,...eastShells])
     }
@@ -228,6 +231,7 @@ export class CityView {
     if(expanded)this.layers.landmarks.add(this.jokeri.group,this.aalto.group,this.neighbours.group)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     if(this.east)this.layers.landmarks.add(this.east.group)
+    if(this.eastTrack)this.layers.landmarks.add(this.eastTrack.group)
     if(metro&&'helmakuja' in metro&&metro.helmakuja&&metro.stations.some(isTapiolaH)){
       const deck=this.tapiola=helmakujaDeck()
       this.ground.tapiola=deck
@@ -473,6 +477,7 @@ export class CityView {
     const p=camera.position
     this.east?.visible(p)
     this.east?.animate(ctx.time)
+    this.eastTrack?.update(p)
     if(this.force||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
       this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:(this.mobile?2:5))
       this.force=false

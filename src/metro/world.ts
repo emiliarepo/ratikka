@@ -82,6 +82,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const crowd=createCrowd(data.stations,stations.obstacles,quality,seed)
   const journey=new MetroJourney(service,stations.obstacles,atlas&&{
     pack:atlas.pack,supports:(id,deck)=>atlas.routes.some(r=>r.id===id&&r.deck===deck),
+    platform:(id,dir,foot,to)=>!!east?.platform(id,dir,foot,to),
   })
   const exchange=createExchange(service,quality,seed)
   const mix=context?audioMix(context,caption):undefined
@@ -277,7 +278,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     // Warm the same city tiles used by trams while the train is still
     // in the bore. Use the actual eye when it passes the portal.
-    const {surface,underpass}=data.directions[j.direction]
+    const {surface,underpass,corridorSections}=data.directions[j.direction]
     let daylight=-Infinity
     let cover=0
     if(surface){
@@ -295,6 +296,22 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
           const eyeS=middle+(eye.x-p.x)*p.tx+(eye.z-p.z)*p.tz
           cover=clamp((Math.min(eyeS-underpass[0],underpass[1]-eyeS)+5)/12,0,1)
         }
+      }
+    }
+    if(corridorSections){
+      const s=j.train?.s??j.route.stops[j.index()].s
+      const pose=j.route.pose(s),along=s+clamp((eye.x-pose.x)*pose.tx+(eye.z-pose.z)*pose.tz,-90,90)
+      const span=corridorSections.find(p=>p.fromS<=along&&along<=p.toS)
+      if(span){
+        // Covered profiles keep the stage's geometry and depth, but not a
+        // manufactured skyline under the surveyed/declared roof. Open
+        // tracks and bridge approaches use the existing surface lighting.
+        if(span.kind==='covered'){daylight=-165;cover=1}
+        else {daylight=170;cover=0}
+      }
+      const gate=j.eastWalk?.route.street
+      if(gate&&Math.abs(j.person.y-gate[1])<.24&&Math.hypot(j.person.x-gate[0],j.person.z-gate[2])<4.2){
+        daylight=100;cover=0
       }
     }
     if(access?.route.lift&&access.s<1.6)daylight=0

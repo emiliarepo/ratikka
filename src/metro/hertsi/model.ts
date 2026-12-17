@@ -16,7 +16,7 @@ type Surface='all'|'platform'|'AB'|'C'
 type MaterialBatch=Batch
 
 export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='all',
-    fitted?:typeof hertsiArtEdge){
+    fitted?:typeof hertsiArtEdge,hasCorridorRails=false){
   const high=quality==='high',group=new Group()
   const resources: (()=>void)[]=[]
   group.name='Herttoniemi · architecture study'
@@ -323,13 +323,15 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       const x0=west-21,x1=east+18
       solid.quad([x0,y-.18,edge(x0)],[x1,y-.18,edge(x1)],[x1,y-.18,wall],[x0,y-.18,wall],
         0x423e3d,[.58,.59,.78,.62])
-      for(let x=x0;x<x1;x+=.625)solid.box(x,y-.12,rail(x),.205,.08,2.37,0x7d7771)
-      for(const side of [-.762,.762]){
-        for(const [a,b] of [[x0,-110.5],[-110.5,17.42],[17.42,x1]]){
-          const c=rail(a)+side,d=rail(b)+side
-          solid.quad([a,y-.001,c-.038],[b,y-.001,d-.038],[b,y-.001,d+.038],[a,y-.001,c+.038],
-            steel,[.81,.94,1.11,1.05])
-          solid.quad([a,y-.001,c+.04],[b,y-.001,d+.04],[b,y-.081,d+.044],[a,y-.081,c+.044],darkSteel)
+      if(!hasCorridorRails){
+        for(let x=x0;x<x1;x+=.625)solid.box(x,y-.12,rail(x),.205,.08,2.37,0x7d7771)
+        for(const side of [-.762,.762]){
+          for(const [a,b] of [[x0,-110.5],[-110.5,17.42],[17.42,x1]]){
+            const c=rail(a)+side,d=rail(b)+side
+            solid.quad([a,y-.001,c-.038],[b,y-.001,d-.038],[b,y-.001,d+.038],[a,y-.001,c+.038],
+              steel,[.81,.94,1.11,1.05])
+            solid.quad([a,y-.001,c+.04],[b,y-.001,d+.04],[b,y-.081,d+.044],[a,y-.081,c+.044],darkSteel)
+          }
         }
       }
       for(const finishAt of [west-15,east+14]){

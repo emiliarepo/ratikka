@@ -1,3 +1,4 @@
+import {ITAKESKUS,itisLocal} from '../itakeskus/layout.js';
 import { M300_DOORS } from '../m300/index.js';
 import type { Station, Obstacle } from '../stations/index.js';
 import { stationFrame } from '../stations/frame.js';
@@ -51,11 +52,18 @@ export function cast(station: Station, obstacles: readonly Obstacle[], high: boo
     const deck = station.platforms?.[direction];
     const frame = stationFrame(deck ? { ...station, platform: deck } : station);
     const { world, length, half } = frame;
-    const side = (direction === 0 ? 1 : -1) * (deck ? -1 : 1);
+    // Both verified active Itis strips face the same local platform edge;
+    // the closed third face is not a waiting area. Use the physical
+    // transform, independent of how each compiled deck orders its corners.
+    const side = station.id===ITAKESKUS&&deck?
+      (itisLocal(world([length/2,0,1]))[2]<itisLocal(world([length/2,0,-1]))[2]?1:-1):
+      (direction===0?1:-1)*(deck?-1:1);
     const at = (x: number, inset: number) => world([x, 0, side * (half(x) - inset)]);
     const blocked = obstacles.filter((o) => o.stationId === station.id);
     for (const entrance of station.entrances) {
-      const [x, , z] = entrance.landings?.[direction] ?? entrance.landing;
+      const landing=entrance.landings?entrance.landings[direction]:entrance.landing;
+      if(!landing)continue;
+      const [x,,z]=landing;
       blocked.push({ stationId: station.id, x, z, radius: 2 });
     }
     const people: Person[] = [];

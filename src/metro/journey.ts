@@ -4,7 +4,7 @@ import type {Layout,PassageWalk} from './passage/walk.js'
 import {clamp} from '../core/route.js'
 import {stepWalker} from '../core/stride.js'
 import type {JourneyInput} from '../core/session.js'
-import {stationFrame,type Obstacle,type Station} from './stations/frame.js'
+import {stationFrame,type Obstacle,type Point,type Station} from './stations/frame.js'
 import {M300_DOORS,M300_DOOR_WIDTH} from './m300/index.js'
 import {Dispatch,isSavedHolds,type SavedHold} from './dispatch.js'
 import {doorSeconds,shift,type MetroFrame,type MetroService} from './service.js'
@@ -139,7 +139,8 @@ export class MetroJourney {
   private lastEntrance=''
 
   constructor(readonly service:MetroService,readonly obstacles:readonly Obstacle[],
-    private readonly eastern?:{pack:string;supports:(id:string,deck:DirectionId)=>boolean}){
+    private readonly eastern?:{pack:string;supports:(id:string,deck:DirectionId)=>boolean;
+      platform:(id:string,direction:DirectionId,foot:Point,to?:Point)=>boolean}){
     this.station=service.stations[0]
     const decks=new Set(service.routes.flatMap(r=>r.stations))
     this.islands=new Map([...decks].map(s=>[s,{...stationFrame(s),obstacles:obstacles.filter(o=>o.stationId===s.id)}]))
@@ -405,6 +406,12 @@ export class MetroJourney {
   private footing(station:Station,direction:DirectionId,x:number,z:number){
     const island=this.islands.get(station)!
     const [u,,v]=island.local([x,station.platform[0][1],z])
+    if(this.eastern&&eastStation(station.id)){
+      // The four-corner route envelope cannot stand in for the as-built
+      // taper/edges, stair wells, floor height and both Itis islands.
+      if(!this.eastern.platform(station.id,direction,[x,station.platform[0][1],z]))return 'outside'
+      return island.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.radius+.25)**2)?'blocked':'clear'
+    }
     if(u<.55||u>island.length-.55||Math.abs(v)>island.half(u)-.45)return 'outside'
     if(station.platforms&&island.half(u)+(direction===0?v:-v)>3.95)return 'outside'
     const [px,,pz]=island.world([u,0,v])
@@ -414,6 +421,8 @@ export class MetroJourney {
   move(p:MetroWalker,dx:number,dz:number){
     const x=p.x+dx,z=p.z+dz
     if(!this.usable(x,z))return false
+    if(this.eastern&&eastStation(this.station.id)&&
+       !this.eastern.platform(this.station.id,this.direction,[p.x,p.y,p.z],[x,p.y,z]))return false
     p.x=x;p.z=z
     return true
   }

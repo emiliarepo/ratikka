@@ -30,7 +30,8 @@ and the render-only eastern alignment, are **not** accepted as a Metro pack.
 
 ## Honest activation boundary
 
-Current `reviewedEastPin()` is empty and `readEastService` refuses. The temporary
+Current `reviewedEastPin()` is empty. The private V2 service parser rejects the
+existing drawing witnesses; the ordinary V1 parser cannot read V2. The temporary
 render study deliberately uses a different asset extension and schema. An
 east query on loopback falls back to the ordinary archive; no candidate
 download, texture/model allocation, replacement, raised ground or new save
@@ -139,7 +140,7 @@ the real A/B/C1/C2 rooms in both directions at 15/60 Hz and 1320/390 px.
 The body samples may straddle the two surfaces only inside the
 aperture, at the same measured level. Only verified station fits may
 claim the 18 direction-specific paths. The combined 24_-15 receipt,
-the new sealed service decoder and the exact 16 playable pack remain
+the final sealed service payload and the exact 16 playable pack remain
 activation prerequisites. Optional lifts are not claimed here.
 
 Repeat these checks when those assets qualify:
@@ -156,3 +157,15 @@ across Pause→Home→Continue and a renderer reload. It has not been run
 against 16 service; the older exact 8/12→13 migration remains separate.
 Full actual end-door boarding on exact service cannot be replaced by the
 station ray or seam checks.
+
+The guarded V2 reader checks N2000 station levels, the actual right/left
+Itäkeskus boarding faces, exact one-sided entrances, the common passenger
+stops, contiguous physical corridor classifications, and line-specific
+non-public tunnel leadouts separately. The app must have the verified
+drawing witness and the compiled rails must match it near the real berths.
+New visible rail and sleeper meshes follow the compiled common tapes,
+not those non-public tails. The preserved Kulosaari renderer keeps its
+existing cut and bridge through the physical seam; its new continuation
+does not draw a competing set of rails through the same tiles. A cover
+label governs the camera's lighting, not a fictional new roof. The private
+stage also rejects taking a through-tail pose as the player's train body.

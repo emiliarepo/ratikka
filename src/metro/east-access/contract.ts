@@ -7,6 +7,10 @@ export interface EastPin {
   readonly pack:string
   readonly city:string
   readonly rails:string
+  readonly branchReceipt:string
+  readonly portalsReceipt:string
+  readonly decksReceipt:string
+  readonly apertureProof:string
   readonly tiles:Readonly<Record<string,string>>
 }
 export const eastPreviewId='east-trunk-local-v1'
@@ -71,8 +75,10 @@ export function verifyEastInventory(data:MetroData,routes:readonly AccessRoute[]
       const e=s.entrances.find(e=>e.id===r.id)!
       // Inner, not outer D is the persistent key; the packed position is
       // its actual registered ground-world pickup, the verified outer door.
-      if(e.label!==r.door||!pos([e.x,e.y,e.z],r.street)||
-         !pos(e.landings?.[r.deck]??e.landing,r.landing))
+      const landing=e.landings?e.landings[r.deck]:e.landing
+      if(e.label!==r.door||!pos([e.x,e.y,e.z],r.street)||!landing||!pos(landing,r.landing)||
+         id==='1000111'&&(!e.landings||([0,1] as const).some(dir=>
+           !!e.landings![dir]!==declared.some(p=>p.id===r.id&&p.deck===dir))))
         throw Error('Packed portal or handoff differs: '+r.key)
     }
   }
@@ -102,6 +108,10 @@ export async function activateReviewedEast(
     return bytes
   }))
   const data=await decode(payloads[0])
+  const e=data.eastProvenance
+  if(!e||e.citySha!==pin.city||e.railStudySha!==pin.rails||e.branchReceiptSha!==pin.branchReceipt||
+     e.portalSha!==pin.portalsReceipt||e.deckSha!==pin.decksReceipt||e.hertsiApertureOnly!==pin.apertureProof)
+    throw Error('Compiled service and verified east receipts differ')
   const [{eastRoutes},{easternAccessScene},{readEastDockWitness}]=await Promise.all([
     import('./routes.js'),import('./scene.js'),import('./dock-study.js'),
   ])
@@ -120,7 +130,7 @@ export async function activateReviewedEast(
         throw Error('Rail drift from the reviewed art witness at '+e.stationId)
     }
   }
-  issued.set(data,{pack:pin.pack,routes,scene:quality=>easternAccessScene(quality,fit,true)})
+  issued.set(data,{pack:pin.pack,routes,scene:quality=>easternAccessScene(quality,fit,true,true)})
   payloadsFor.set(data,new Map(assets.slice(1).map(([name],i)=>[name,payloads[i+1]])))
   return data
 }
