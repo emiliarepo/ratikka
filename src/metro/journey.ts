@@ -20,6 +20,7 @@ export interface MetroStart {
 export type MetroWalker={x:number;y:number;z:number;bearing:number;pitch:number}
 export interface MetroTrainSave {
   runId:string
+  origin?:{station:string;s:number}
   offset:number
   s:number
   speed:number
@@ -55,10 +56,35 @@ export function isMetroSaveLike(value:unknown):value is MetroSave{
   if(value.mode==='walk')return value.train===undefined
   const t=value.train
   if(!plain(t)||typeof t.runId!=='string'||!t.runId)return false
+  if(t.origin!==undefined&&(!plain(t.origin)||typeof t.origin.station!=='string'||!finite(t.origin.s)))return false
   if(!finite(t.offset)||!finite(t.s)||!finite(t.speed)||t.speed<0||!finite(t.doors)||t.doors<0||t.doors>1)return false
   if(typeof t.next!=='number'||!Number.isInteger(t.next)||t.next<0||typeof t.opening!=='boolean')return false
   if(t.stop!==undefined&&(typeof t.stop!=='number'||!Number.isInteger(t.stop)||t.stop<0))return false
   return true
+}
+
+// The old Ruoholahti–Kulosaari and new Koivusaari–Kulosaari timetables
+// share trip IDs. Adding stops at the *start* of a route also changes
+// every eastbound track distance. Never shift a ten-stop save twice.
+function locateTrain(t:MetroTrainSave,station:string,route:MetroService['routes'][number]){
+  const {stops}=route
+  let origin=t.origin
+  if(!origin&&stops[0].station==='1000119'&&stops[2]?.station==='1000101'){
+    // Legacy v1 didn't store an origin. Match the occupied platform by ID,
+    // or a moving train against its last call and its next track interval.
+    const i=stops.findIndex(s=>s.station===station)
+    const legacy=t.stop!==undefined?t.stop+2===i:
+      t.next<=i||t.s<stops[t.next-1]?.s-12
+    if(i>=2&&legacy)origin={station:'1000101',s:353.279}
+  }
+  if(!origin)return t
+  const prefix=stops.findIndex(s=>s.station===origin.station)
+  if(prefix<0)return
+  const s=t.s+(stops[prefix].s-origin.s)
+  const next=t.next+prefix,stop=t.stop===undefined?undefined:t.stop+prefix
+  if(next>=stops.length||stop!==undefined&&stops[stop]?.station!==station)return
+  if(s<stops[0].s-12||s>stops.at(-1)!.s+12)return
+  return {...t,s,next,stop}
 }
 
 export function isMetroSave(value:unknown,service:MetroService):value is MetroSave{
@@ -69,7 +95,7 @@ export function isMetroSave(value:unknown,service:MetroService):value is MetroSa
   const t=value.train
   if(t.next>=route.stops.length)return false
   if(t.stop!==undefined&&t.stop>=route.stops.length)return false
-  return route.runs.some(r=>r.id===t.runId)
+  return !!locateTrain(t,value.station,route)&&route.runs.some(r=>r.id===t.runId)
 }
 
 function distance(a:{x:number;z:number},b:{x:number;z:number}){
@@ -146,6 +172,7 @@ export class MetroJourney {
     return {
       ...base,
       train:{
+        origin:{station:this.route.stops[0].station,s:this.route.stops[0].s},
         runId:f.run.id,offset:f.offset,s:f.s,speed:f.speed,doors:f.doors,
         ...(f.stop!==undefined?{stop:f.stop}:{}),
         next:f.next,opening:this.opening,
@@ -191,7 +218,7 @@ export class MetroJourney {
     }
     const run=this.route.runs.find(r=>r.id===save.train!.runId)
     if(!run)return false
-    const t=save.train
+    const t=locateTrain(save.train,save.station,this.route)!
     this.train={
       run,offset:t.offset,s:t.s,speed:t.speed,doors:t.doors,
       stop:t.stop,next:t.next,
