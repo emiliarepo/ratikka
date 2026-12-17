@@ -62,11 +62,14 @@ SERVICE_QA = """async ([hz,door])=>{
   // Only test the actual approach centreline. We do not invent nonpublic
   // doors, lift controls or a shortcut between the street halls.
   const surfaces=[]
+  let height=point.y
   await stage.city.prepare(point)
   const sin=Math.sin(point.bearing),cos=Math.cos(point.bearing)
-  for(let d=0;d<5;d+=.3) {
+  for(let d=0;d<4.4;d+=.3) {
     const p=stage.city.ground.surface(point.x+sin*d,point.z-cos*d)
-    if(!p||p.blocked||Math.abs(p.y-point.y)>.31)throw Error('Blocked actual street '+door+' at '+d)
+    if(!p||p.blocked||p.kind!=='setts'||Math.abs(p.y-height)>.075)
+      throw Error('Discontinuous paved street '+door+' at '+d+' '+JSON.stringify(p))
+    height=p.y
     surfaces.push(p.kind)
   }
   a.subway.end()
