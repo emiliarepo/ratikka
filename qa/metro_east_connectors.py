@@ -64,7 +64,29 @@ TEST=r"""async({quality,hz,key})=>{
       const drift=Math.hypot(...tuple(p).map((v,i)=>v-target[i]))
       if(drift>.19)throw Error('Unexpected deck/street destination '+JSON.stringify({route:route.key,p,target,drift}))
       if(maxY>.2031)throw Error('Step exceeds authored treads')
-      results.push({route:route.key,deck:route.deck,inbound,steps,maxY,drift,original})
+      // Exercise the real frame-driven threshold transition separately from
+      // the long trace replay. Approach geometrically; do not call a private
+      // or synthetic getter to mark the street/platform as reached.
+      const lastLeg=route.legs[inbound?route.legs.length-1:0]
+      const entry=inbound?lastLeg.at(-2):lastLeg[1]
+      const front=inbound?route.landing:route.outside
+      const dx=target[0]-entry[0],dz=target[2]-entry[2],m=Math.hypot(dx,dz)
+      const frac=Math.min(.26/m,.9)
+      const q=target.map((v,i)=>v+(entry[i]-v)*frac)
+      const floor=shape.floor(q,q[0],q[2])
+      if(floor===undefined)throw Error('Missing start foot of actual handoff '+route.key+' '+JSON.stringify(q))
+      const face=Math.atan2(front[0]-q[0],q[2]-front[2])
+      const walker={x:q[0],y:floor,z:q[2],bearing:face,pitch:-.1174}
+      const lift2=route.lift?siiliLiftMotion(siiliStudyLevels,inbound?'hall':'street'):undefined
+      const h=new EastWalk(route,inbound,shape,lift2,inbound&&route.lift?1:0)
+      let handoff=0
+      while(!h.finished&&handoff<hz*2){
+        h.step(walker,{forward:1},1/hz)
+        handoff++
+      }
+      if(h.finished!==(inbound?'platform':'street')||walker.bearing!==face||walker.pitch!==-.1174)
+        throw Error('Disconnected final handoff '+JSON.stringify({route:route.key,hz,inbound,walker,q,value:h.finished}))
+      results.push({route:route.key,deck:route.deck,inbound,steps,maxY,drift,original,handoff})
     }
   }
   scene.dispose()
