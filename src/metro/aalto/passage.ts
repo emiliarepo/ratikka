@@ -95,9 +95,13 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
   }
   function board(s:number,d:number,width:number,y:number,row:number,out=false){
     box(s,y-.04,d,.14,.56,width+.18,black)
-    const x=s+(out?.078:-.078),q=out?1:-1
-    signs.quad([x,y,d+q*width/2],[x,y,d-q*width/2],[x,y+.465,d-q*width/2],[x,y+.465,d+q*width/2],
-      0xffffff,undefined,1,.195,1-(row+1)/5+.002)
+    const face=(out:boolean,row:number)=>{
+      const x=s+(out?.078:-.078),q=out?1:-1
+      signs.quad([x,y,d+q*width/2],[x,y,d-q*width/2],[x,y+.465,d-q*width/2],[x,y+.465,d+q*width/2],
+        0xffffff,undefined,1,.195,1-(row+1)/5+.002)
+    }
+    face(out,row)
+    face(!out,out?0:2)
   }
 
   for(let j=1;j<points.length;j++){
@@ -175,13 +179,16 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
           return shape.y+(shape.hall&&A?-.8*u+.52*Math.sin(1.7*u):.17*Math.sin(2.4*u+s*.06))
         }
         const cusp:Point[]=[[s,roof(skin,d,s),d],[t,roof(end,o,t),o],[t,roof(end,oo,t),oo],[s,roof(skin,dd,s),dd]]
-        const atY=roof(shape,(d+dd+o+oo)/4,u)
+        // Lower each fold from its own four corners, not the midpoint of
+        // the whole sloped room. Otherwise the dark backing shows through
+        // where the hall flares faster than a narrow roof module.
+        const atY=cusp.reduce((v,p)=>v+p[1],0)/4
         b.quad(...(cusp.map(([x,y,d]):Point=>[x,y+.09,d]) as [Point,Point,Point,Point]),shape.tunnel?bone:seam)
         const tint=shape.tunnel?0x9b9b93: (j+i+k)%3===0?0x9a634a:copper
         if(shape.campus)b.quad(cusp[0],cusp[1],cusp[2],cusp[3],0xc6c5cc,[.84,.93,.97,.89])
         else if(shape.tunnel)b.quad(cusp[0],cusp[1],cusp[2],cusp[3],tint,[.7,.76,1.19,1])
         else foldedPanel(metal,cusp as [Point,Point,Point,Point],
-          [s+(t-s)*(.44+.12*Math.sin(k)),atY-(shape.hall&&A?.55:.22),(d+dd+o+oo)/4+.087*Math.cos(k)],
+          [s+(t-s)*(.44+.12*Math.sin(k)),atY-(shape.hall&&A?.33:.17),(d+dd+o+oo)/4+.087*Math.cos(k)],
           tint,.77+.28*Math.sin(u*.845+k)**2)
       }
       if(i%(shape.flight?5:shape.tunnel?4:3)===0&&t-s>.1){
