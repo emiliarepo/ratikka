@@ -73,6 +73,12 @@ test('surface pins use the exact packed street approaches and bearings',{skip:!e
     assert.match(doors[0].street,/Hermannin rantatie .*pohjoinen.*Hermanstads strandväg .*norr/)
     assert.match(doors[1].street,/Hermannin rantatie .*etelä.*Hermanstads strandväg .*söder/)
   }
+  if(data.stations.some(s=>s.id==='2000101')){
+    const rows=entrances.filter(e=>e.station==='2000101')
+    assert.deepEqual(rows.map(e=>[e.label,e.street]),[
+      ['A','Keilaniementori'],['B','Keilaportti'],['F','Keilasatama'],['G','Keilaranta']
+    ])
+  }
   for(const [i,{x,z,bearing,station,entrance,label}] of points.entries()){
     const row=entrances[i]
     assert.deepEqual([row.x,row.z,row.bearing,row.station,row.entrance,row.label],[x,z,bearing,station,entrance,label])
