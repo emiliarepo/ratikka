@@ -46,8 +46,15 @@ function fitDimensions(route:Route,plan:AaltoLevels,x:number){
   const f=plan.flights.find(f=>x>=f.s&&x<=f.s+f.run)
   if(f){
     const B=!A&&f===first
-    return {neg:f.lanes*1.8/2+.24,pos:B?6.58:f.lanes*1.8/2+.24,
+    return {neg:2.06,pos:B?7.34:f.lanes===3?3.68:2.06,
       y:B?3.97:f.lanes===3?4.18:3.68,hall:false,glazed:B, tunnel:false,flight:true}
+  }
+  if(A&&x<first.s-1.6){
+    // Verstas' A Bloc threshold opens into a cross-gallery. Only the
+    // verified metro approach continues through the whole playable model.
+    const soft=Math.max(0,Math.min(1,(x-.7)/3.3,(first.s-1.6-x)/3.8))
+    return {neg:1.82+2.55*soft,pos:1.82+2.97*soft,
+      y:3.64+soft*.45,hall:false,glazed:false,tunnel:false,flight:false,campus:true}
   }
   const lowTunnel=!A&&x>first.s+first.run&&x<last.s
   const pad=x>last.s+last.run&&x<route.length-.01
@@ -56,8 +63,8 @@ function fitDimensions(route:Route,plan:AaltoLevels,x:number){
   for(const f of plan.flights){
     const d=Math.min(Math.abs(x-f.s),Math.abs(x-f.s-f.run))
     if(d>.75||x>f.s&&x<f.s+f.run)continue
-    return {neg:1.82+(f.lanes*1.8/2+.24-1.82)*(1-d/.75),
-      pos:1.82+((!A&&f===first?6.58:f.lanes*1.8/2+.24)-1.82)*(1-d/.75),
+    return {neg:1.82+.24*(1-d/.75),
+      pos:1.82+((!A&&f===first?7.34:f.lanes===3?3.68:2.06)-1.82)*(1-d/.75),
       y:3.97,hall:false,glazed:false,tunnel:false,flight:false}
   }
   return {neg:lowTunnel?2.16:pad?2.03:1.82,pos:lowTunnel?2.16:pad?2.03:1.82,
@@ -75,7 +82,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
   const floorwork=new Batch(world,floor),dots=new Batch(world,tactile),signs=new Batch(world,atlas)
   const box=b.box.bind(b)
   const A=plan.door==='A', [hallA,hallZ]=plan.halls,[upper,lower]=plan.flights
-  const points=[...new Set([...route.breaks,hallA,hallZ,...plan.flights.flatMap(x=>[x.s-.75,x.s,x.s+x.run,x.s+x.run+.75])])]
+  const points=[...new Set([...route.breaks,hallA,hallZ,...(A?[.7,4,upper.s-5.4,upper.s-1.6]:[]),...plan.flights.flatMap(x=>[x.s-.75,x.s,x.s+x.run,x.s+x.run+.75])])]
     .filter(x=>x>=0&&x<=route.length).sort((a,b)=>a-b)
   const shapes=(s:number)=>fitDimensions(route,plan,s)
   const lamp=(s:number,d:number,h:number,l:number,w:number)=>{
@@ -88,7 +95,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
   }
   function board(s:number,d:number,width:number,y:number,row:number,out=false){
     box(s,y-.04,d,.14,.56,width+.18,black)
-    const x=s+(out?.078:-.078),q=out?-1:1
+    const x=s+(out?.078:-.078),q=out?1:-1
     signs.quad([x,y,d+q*width/2],[x,y,d-q*width/2],[x,y+.465,d-q*width/2],[x,y+.465,d+q*width/2],
       0xffffff,undefined,1,.195,1-(row+1)/5+.002)
   }
@@ -103,23 +110,39 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
       const skin=shapes(s+.00001),end=shapes(t-.00001)
       const width=(j:typeof shape,k:number)=>k<0?-j.neg:j.pos
       const color=shape.tunnel?0xa9aba8:0xc2bdb2
-      const brightness=.82+.17*Math.cos(u*1.374)
+      const brightness=.93+.025*Math.cos(u*.68)
       if(!shape.flight){
-        floorwork.quad([s,0,-skin.neg],[t,0,-end.neg],[t,0,end.pos],[s,0,skin.pos],color,
-          [brightness*.91,brightness,brightness,brightness*.91],2,(t-s)/3.3,s/3.3)
+        floorwork.quad([s,0,-skin.neg],[s,0,skin.pos],[t,0,end.pos],[t,0,-end.neg],color,
+          [brightness*.93,brightness,brightness,brightness*.93],(skin.neg+skin.pos)/4.3,(t-s)/4.3,s/4.3)
       }else b.quad([s,-.28,-skin.neg],[t,-.28,-end.neg],[t,-.28,end.pos],[s,-.28,skin.pos],black)
       for(const k of sides){
         const d=width(skin,k),o=width(end,k)
-        const surface=(k>0&&shape.flight&&!A&&mid<upper.s+upper.run)?0x454954:
+        const bHall=!A&&shape.hall
+        const seenThrough=bHall&&k<0&&u>hallA+2.9&&u<hallZ-3.92
+        const surface=seenThrough?0x748f8e:bHall&&k>0?0x939c95:shape.campus?0x9b593f:(k>0&&shape.flight&&!A&&mid<upper.s+upper.run)?0x454954:
           (shape.hall&&A&&k>0)?0x303940:shape.tunnel?0xa9aeac:bone
         const base=(h:number)=>Math.min(h,shape.y-.34)
-        const ceiling=(p:typeof shape)=>p.y-(shape.hall&&A&&k<0?-.63:.13)
+        const ceiling=(p:typeof shape)=>p.y+(shape.hall&&A?(k<0?.36:-.23):.17)
         const daylight=shape.hall&&A&&k<0
         const h=base(daylight?3.83:ceiling(skin)),f=base(daylight?3.83:ceiling(end))
         const wall=daylight||shape.tunnel?stonework:b
         wall.quad([s,-.19,d],[t,-.19,o],[t,f,o],[s,h,d],surface,
           [.45,.6,.98,1.04],(t-s)/1.54,f/2.5,s/2.6)
         b.quad([s,0,d-k*.019],[t,0,o-k*.019],[t,.14,o-k*.019],[s,.14,d-k*.019],slate)
+        if(shape.campus&&u>4&&u<upper.s-6){
+          // A Bloc: hand-laid brick against the glazed shop reveals, not
+          // a uniform white shaft all the way to the first bank.
+          for(let l=0;l<19;l++){
+            const y=.18+.173*l,knot=s+(l%2?.63:.26)*(t-s)
+            b.quad([s,y,d-k*.011],[t,y,o-k*.011],[t,y+.012,o-k*.011],[s,y+.012,d-k*.011],0x947d6f)
+            b.quad([knot-.009,y,d-k*.011],[knot+.011,y,d-k*.011],[knot+.011,y+.173,d-k*.011],[knot-.009,y+.173,d-k*.011],0x947d6f)
+          }
+        }
+        if(seenThrough){
+          b.quad([s,.37,d+.014],[t,.37,o+.014],[t,.43,o+.014],[s,.43,d+.014],0xb4b7aa)
+          b.quad([s,2.44,d+.014],[t,2.44,o+.014],[t,2.49,o+.014],[s,2.49,d+.014],steel)
+          box(s,.41,d,.046,3.47,.059,0x444b48)
+        }
         if(daylight){
           const q=ceiling(skin),r=ceiling(end)
           b.quad([s,h,d],[t,f,o],[t,r,o],[s,q,d],0xafd6e0,[1.12,1.24,1.61,1.48])
@@ -135,7 +158,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
           const yy=wallBand?2.56:2.28
           b.quad([s,yy,d-k*.046],[t,yy,o-k*.046],[t,yy+.063,o-k*.046],[s,yy+.063,d-k*.046],
             warm,[1.45,1.29,1.17,1.36])
-        }else if(!shape.hall){
+        }else if(!shape.hall&&!shape.campus){
           const y=.86
           b.quad([s,y,d-k*.087],[t,y,o-k*.087],[t,y+.043,o-k*.087],[s,y+.043,d-k*.087],steel)
         }
@@ -154,20 +177,40 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
         const cusp:Point[]=[[s,roof(skin,d,s),d],[t,roof(end,o,t),o],[t,roof(end,oo,t),oo],[s,roof(skin,dd,s),dd]]
         const atY=roof(shape,(d+dd+o+oo)/4,u)
         b.quad(...(cusp.map(([x,y,d]):Point=>[x,y+.09,d]) as [Point,Point,Point,Point]),shape.tunnel?bone:seam)
-        const tint=shape.tunnel?0x9b9b93: (j+i+k)%3===0?0xab6546:copper
-        if(shape.tunnel)b.quad(cusp[0],cusp[1],cusp[2],cusp[3],tint,[.7,.76,1.19,1])
+        const tint=shape.tunnel?0x9b9b93: (j+i+k)%3===0?0x9a634a:copper
+        if(shape.campus)b.quad(cusp[0],cusp[1],cusp[2],cusp[3],0xc6c5cc,[.84,.93,.97,.89])
+        else if(shape.tunnel)b.quad(cusp[0],cusp[1],cusp[2],cusp[3],tint,[.7,.76,1.19,1])
         else foldedPanel(metal,cusp as [Point,Point,Point,Point],
           [s+(t-s)*(.44+.12*Math.sin(k)),atY-(shape.hall&&A?.55:.22),(d+dd+o+oo)/4+.087*Math.cos(k)],
           tint,.77+.28*Math.sin(u*.845+k)**2)
       }
       if(i%(shape.flight?5:shape.tunnel?4:3)===0&&t-s>.1){
-        const y=shape.y-(shape.hall&&A?.88:.26)
+        const y=shape.y-(shape.hall&&A?.97:.32)
         lamp(u,shape.hall&&A?(i%2?-1.06:1.56):shape.glazed&&!A?-1.0:.32,y,shape.tunnel?.74:.53,shape.tunnel?.086:.108)
       }
     }
   }
 
   if(A){
+    for(let s=1.6;s<upper.s-2;s+=1.02){
+      const shape=shapes(s)
+      box(s,shape.y-.16,(shape.pos-shape.neg)/2,.094,.17,shape.pos+shape.neg,0xe2dfd8)
+    }
+    const retail=8.24
+    for(const k of [-1,1]){
+      const d=k*(k<0?4.28:4.69)
+      // Visible neighbourhood retail edge with a lit soffit and shutter
+      // return. No public route is advertised unless its game path exists.
+      box(retail,2.77,d-k*.09,5.52,.62,.34,slate)
+      box(retail,2.72,d-k*.25,5.19,.055,.094,0xffebc2)
+      box(retail,.13,d-k*.014,5.18,2.58,.075,k===1?0x5f685d:0x4c5550)
+      for(let i=0;i<6;i++)box(retail+(i-2.5)*.906,0,d-k*.08,.061,2.73,.12,0x414744)
+      if(k===1)for(let i=0;i<3;i++){
+        box(retail,.43+i*.78,d-.082,4.87,.076,.067,0xd1beb1)
+        for(let l=0;l<7;l++)box(retail+(l-3)*.65,.53+i*.78,d-.124,.15,.41,.068,[0xa3a99b,0xcb9b68,0x826957][(i+l)%3])
+      }
+    }
+    board(upper.s-.6,0,4.4,2.85,0)
     // Dark angled service core faces the skylight. HSL readers belong before
     // the lower descending bank, never a generic wall at the door.
     const d=5.1,s=(hallA+hallZ)/2
@@ -201,19 +244,18 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     const n=Math.ceil(upper.run/(high?.94:1.22))
     for(let i=0;i<n;i++){
       const u=a+i*upper.run/n,v=a+(i+1)*upper.run/n
-      for(const d of [3.03,4.77,6.51]){
+      for(const d of [3.69,5.48,7.13]){
         b.quad(inclined(u,d,.12),inclined(v,d,.12),inclined(v,d,2.69),inclined(u,d,2.69),
-          d<3.1?glass:0x465b63,[.37,.52,.9,.72])
+          d<3.7?glass:0x465b63,[.37,.52,.9,.72])
         b.quad(inclined(u,d+.023,.57),inclined(v,d+.023,.57),inclined(v,d+.023,.651),inclined(u,d+.023,.651),steel)
         b.quad(inclined(u,d+.023,2.46),inclined(v,d+.023,2.46),inclined(v,d+.023,2.56),inclined(u,d+.023,2.56),steel)
         box(u,.17,d+.03,.07,2.51,.063,0x32424a)
       }
-      for(const d of [3.22,4.48,4.96,6.35]){
+      for(const d of [3.91,5.27,5.68,6.92]){
         b.quad([u,.015,d],[v,.015,d],[v,.087,d],[u,.087,d],steel)
       }
     }
-    const mid=hallZ-3.89
-    for(const d of [3.11,-3.12]){
+    for(const {s:mid,offset:d} of plan.machines){
       box(mid,0,d,.78,1.86,.68,0x145383)
       box(mid-.407,.91,d,.029,.49,.5,0x79bccc)
       box(mid-.418,.49,d,.026,.29,.49,0xece7df)
@@ -222,7 +264,8 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     board(upper.s+upper.run+5.4,0,3.68,2.79,1)
   }
 
-  board(hallA+.49,0,3.23,2.78,2,true)
+  if(A)board(hallA+.49,0,3.23,2.78,2,true)
+  else board(hallA+.49,0,3.23,2.78,0)
   const ss=lower.s+lower.run
   board(ss+Math.min(2.63,(route.length-ss)/2),0,3.32,2.87,2,true)
   board(route.length-2.27,0,3.45,2.78,1)
