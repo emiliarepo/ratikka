@@ -101,6 +101,28 @@ DOOR_RENDER = """()=>{
 }"""
 
 
+MANUAL_LEG = """target=>{
+  const c=ratikka.subway,w=ratikka.metro,j=w.journey
+  const stop=j.route.stops.find(s=>s.station===target)
+  let origin=j.train.s,moving=false
+  for(let n=0;n<15000;n++){
+    const f=j.train
+    if(f.stop!==undefined&&j.route.stops[f.stop].station===target&&f.speed===0){
+      if(!moving||f.s<origin+100||f.doors!==0)throw Error('Incorrect manual approach')
+      c.refresh=0
+      c.frame(performance.now()+10000,0)
+      return {stop:f.stop,speed:f.speed,metres:f.s-origin}
+    }
+    const dt=1/60,r=stop.s-f.s,v=f.speed,next=Math.min(j.route.limit(f.s),v+1.12*dt)
+    if(v>3)moving=true
+    if(f.doors!==0)throw Error('Doors open underway')
+    const brake=(r<290&&v>11)||r<=(v*v+next*next)/(2*2*1.25)+(v+next)*dt/4+1
+    j.advance(dt,brake?{brake:1}:{power:1})
+  }
+  throw Error('Could not reach manual berth '+[j.route.id,j.train.s,stop.s,j.train.speed])
+}"""
+
+
 def action(page, name, root, touch):
     target = page.locator(f'{root} [data-do={name}]').first
     target.tap() if touch else target.click()
@@ -113,7 +135,7 @@ def checkpoint(page, touch, key):
     assert saved['kind'] == 'metro' and saved['train']['runId'] == before['train'], before
     action(page, 'home', '#screen', touch)
     ready(page)
-    assert page.evaluate("JSON.parse(localStorage.getItem('ratikka.v1.session'))") == saved
+    assert page.evaluate("key=>JSON.parse(localStorage.getItem(key))", key) == saved
     # Observe the restored instant before animation shifts the played world.
     page.evaluate("""()=>{
       const controller=ratikka.subway,restore=controller.restore.bind(controller)
@@ -134,7 +156,7 @@ def checkpoint(page, touch, key):
     assert math.dist(before['xyz'], xyz) < .05, (before, xyz)
 
 
-def run(browser, url, profile, endpoint, out, lines, modes):
+def run(browser, url, profile, endpoint, out, lines, modes, cab):
     touch = profile != 'desktop'
     hz = 60 if touch else 15
     width, height = PROFILES[profile]
@@ -159,6 +181,12 @@ def run(browser, url, profile, endpoint, out, lines, modes):
                       c.frame=(now,dt=1/hz)=>frame(now,dt)
                     }""", hz)
                     select_metro(page, mode, direction, direction, line, touch=touch)
+                    if cab:
+                        assert 'no depot movements' in page.inner_text('.plan')
+                        assert page.evaluate('ratikka.subway.service.tapiolaCabPractice&&!ratikka.subway.service.tapiola')
+                    elif endpoint == '2000103':
+                        assert page.evaluate('!ratikka.subway.service.tapiolaCabPractice&&ratikka.subway.service.tapiola.duties.length===876')
+                    prior = page.evaluate("()=>[localStorage.getItem('ratikka.v1.session'),localStorage.getItem('ratikka.v1.session-tapiola-preview')]")
                     key = f'{profile}-{mode}-{direction}-{line}'
                     page.screenshot(path=out / f'{key}-planner.png')
                     launch_metro(page, mode, line, touch)
@@ -183,7 +211,19 @@ def run(browser, url, profile, endpoint, out, lines, modes):
                             page.keyboard.up('w')
                         moving = page.evaluate(INSPECT)
                         assert moving['doors'] == 0 and moving['s'] > init['s'] + 1, moving
-                        checkpoint(page, touch, 'ratikka.v1.session' + ('-tapiola-preview' if endpoint == '2000103' else ''))
+                        save_key = 'ratikka.v1.session' + ('-tapiola-cab-practice' if cab else
+                                                     '-tapiola-preview' if endpoint == '2000103' else '')
+                        checkpoint(page, touch, save_key)
+                        if cab:
+                            actual = page.evaluate("()=>[localStorage.getItem('ratikka.v1.session'),localStorage.getItem('ratikka.v1.session-tapiola-preview')]")
+                            assert actual == prior, (prior, actual)
+                            arrived = page.evaluate(MANUAL_LEG, ids[1] if direction == 0 else ids[0])
+                            assert arrived['stop'] == (1 if direction == 0 else len(ids)-1) and arrived['speed'] == 0, arrived
+                            action(page, 'doors', '#underground', touch)
+                            page.wait_for_function('ratikka.metro.journey.train.doors>.94')
+                            assert page.evaluate(DOOR_RENDER) == [True]*4
+                            assert page.evaluate(DOOR_PADS, endpoint)['jambs'] == 48
+                            page.screenshot(path=out / f'{profile}-drive-{direction}-{line}-arrival.png')
                     else:
                         other = ids[1] if direction == 0 else ids[0]
                         assert page.evaluate(ARRIVE, [other, hz]) == 'left'
@@ -214,12 +254,16 @@ def main():
     parser.add_argument('--profile', choices=('desktop', 'phone'), action='append')
     parser.add_argument('--line', choices=('M1', 'M2'), action='append')
     parser.add_argument('--mode', choices=('drive', 'ride'), action='append')
+    parser.add_argument('--cab-practice', action='store_true')
     args = parser.parse_args()
+    assert not (args.cab_practice and args.control)
     query = '?qa' if args.control else '?qa&metro-preview=tapiola'
+    if args.cab_practice:
+        query += '&metro-cab=practice'
     with serve(args.web) as host, chromium() as client:
         for profile in args.profile or ['desktop', 'phone']:
             run(client, host + '/' + query, profile, '2000102' if args.control else '2000103',
-                args.out, args.line or ['M1', 'M2'], args.mode or ['drive', 'ride'])
+                args.out, args.line or ['M1', 'M2'], args.mode or (['drive'] if args.cab_practice else ['drive', 'ride'] if args.control else ['ride']), args.cab_practice)
 
 
 if __name__ == '__main__':
