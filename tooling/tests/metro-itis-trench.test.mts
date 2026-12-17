@@ -74,7 +74,7 @@ test('all actual lower car footprints clear the 1 m supported open trench, retai
   for(const dir of [0,1] as const){
     const rail=alignment(data.directions[dir],data.stations)
     const portal=dir===0?21129.143852:281.940674,sign=dir===0?-1:1
-    for(let at=-45;at<=149;at+=.3)for(const car of [-33.11,-11.055,11.055,33.11]){
+    for(let at=-45;at<=149;at+=.10)for(const car of [-33.11,-11.055,11.055,33.11]){
       const q=portal+sign*at+car
       const a=rail.pose(q-7.85),b=rail.pose(q+7.85)
       // Same two bogies and carried frame as the native M300, including grade.
@@ -95,15 +95,15 @@ test('all actual lower car footprints clear the 1 m supported open trench, retai
         min=Math.min(min,p.y-h)
         assert.ok(h<=p.y-.015,JSON.stringify({dir,travel,kind,old,after:h,pos:[p.x,p.y,p.z]}))
       }
-      for(const x of [-1.555,0,1.555])
-        for(let front=-10.64;front<=10.66;front+=2.66)testFoot('skirt',x,.585,front)
+      for(const x of [-1.555,-1.16,-.77,-.39,0,.39,.77,1.16,1.555])
+        for(let front=-10.64;front<=10.66;front+=1.33)testFoot('skirt',x,.585,front)
       for(const end of [-1,1]){
-        for(const x of [-1.235,0,1.235])for(const offset of [-1.62,0,1.62])testFoot('axle',x,.215,end*7.85+offset)
+        for(const x of [-1.235,-.92,-.62,-.31,0,.31,.62,.92,1.235])for(const offset of [-1.62,-.81,0,.81,1.62])testFoot('axle',x,.215,end*7.85+offset)
         for(const x of [-.84,-.74,.74,.84])for(const wheel of [-1,1])
-          for(const [offset,y] of [[-.36,.19],[0,-.015],[.36,.19]])testFoot('wheel',x,y,end*7.85+wheel+offset)
+          for(const [offset,y] of [[-.36,.19],[-.18,.025],[0,-.015],[.18,.025],[.36,.19]])testFoot('wheel',x,y,end*7.85+wheel+offset)
       }
     }
   }
-  assert.ok(oldWheels>500&&oldSkirts>50&&tests>80000)
+  assert.ok(oldWheels>500&&oldSkirts>50&&tests>2e6)
   console.log('Itis actual locomotive local terrain:',JSON.stringify({tests,min,oldWheels,oldSkirts,allCells:[...rows.keys()]}))
 })
