@@ -80,6 +80,10 @@ SETUP = """async payload => {
       // pair on the three- and four-lane banks, and may hit a comb plate.
       const lanes = 1+Math.round(Math.abs(cross(centre(0,0))-cross(centre(mesh.count-1,0)))/1.8)
       if (![2,3,4].includes(lanes) || mesh.count%lanes) throw Error(name+' lane spacing')
+      // Late-2026 ordinary service: one four-lane bank from Kompassitaso
+      // to the platform. Five lanes are the future renewal rendering.
+      if(layout.station.id==='1000103'&&f===layout.flights.at(-1)&&lanes!==4)
+        throw Error(name+' Rautatientori main bank needs four existing escalators')
       const offsets = []
       for (let lane=0;lane<lanes;lane++) {
         const index = Math.floor(mesh.count*(lane+.5)/lanes)
