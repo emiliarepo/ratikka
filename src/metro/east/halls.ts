@@ -1,10 +1,37 @@
 import {kurviRoom} from './kurvi.js'
-import type { HallBatches, TicketHall } from '../passage/hall.js'
+import type { HallBatches, TicketHall, TicketHallFixture, TicketHallObstacle } from '../passage/hall.js'
 import {islandVestibule} from './island.js'
-import type { Point } from '../stations/frame.js'
+import {hakaniemiRoom} from './hakaniemi.js'
+import {rediHall} from './redi-hall.js'
 
 const easternStations=new Set(['1000105','1000106','1000107','1000108'])
 export const isEastHall=(hall:TicketHall)=>easternStations.has(hall.stationId)
+
+// A retail counter against the wall is not a ticket machine in the aisle.
+// Position the solids once, for both rendering and walking collision.
+export function eastFixtures(h:TicketHall){
+  const {start:a,end:e,halfWidth:w,stationId:id}=h
+  const fixtures:TicketHallFixture[]=[], obstacles:TicketHallObstacle[]=[]
+  function post(kind:'pillar'|'reader',s:number,offset:number,r:number){
+    fixtures.push({kind,s,offset,facing:offset<0?1:-1})
+    obstacles.push({s,offset,halfS:r,halfOffset:r})
+  }
+  const line=id==='1000107'?a+2.01:id==='1000106'?e-.7:e-Math.min(2.1,(e-a)*.22)
+  for(const z of id==='1000106'?[-3.35,-2.12,2.12,3.35]:[-2.12,2.12])post('reader',line,z,.24)
+  if(id==='1000105'){
+    post('pillar',a+1.01,-w+.54,.32)
+    post('pillar',(a+e)/2+.29,w-1.69,.32)
+  }else if(id==='1000107'){
+    post('pillar',a+2.69,w-.65,.32)
+    post('pillar',e-1.42,w-.65,.32)
+    // Guard rail at the outer reader and floor-standing information panel.
+    obstacles.push({s:line,offset:-2.69,halfS:.08,halfOffset:.62})
+    obstacles.push({s:a+2.2,offset:w-.65,halfS:.29,halfOffset:.14})
+  }else if(id==='1000108'){
+    fixtures.push({kind:'lift',s:e-.14,offset:2.84,facing:-1})
+  }
+  return {fixtures,obstacles}
+}
 
 // Reuse the five-row atlas. No simulated directions to unconnected exits, and
 // no down arrows or basement floor numbers for the two elevated stations.
@@ -43,6 +70,48 @@ export function paintEastHall(c:CanvasRenderingContext2D,h:TicketHall) {
   text('Hissi',205,709,89,325)
   text('Hiss',524,702,76,237,'#dfecfc')
   text('Lift',791,702,69,199,'#dfecfc')
+
+  if(h.stationId==='1000105'||h.stationId==='1000107'){
+    // Both sides of the through door have bilingual red/white fascias.
+    for(const offset of [0,192]){
+      block(0,offset,1024,98,'#dc2a19')
+      text(h.nameFi,15,offset+77,77,493)
+      text(h.nameSv,531,offset+76,66,465,'#ffe2ce')
+      block(0,offset+98,1024,94,'#fafaf5')
+      block(0,offset+98,157,94,blue)
+      text('↑ M',18,offset+169,66,124)
+      text(offset?'Laituri    Plattform':'Ulos    Utgång',180,offset+165,55,602,dark)
+      if(!offset){
+        block(923,offset+98,101,94,blue)
+        text(h.activeExit,951,offset+172,72,57)
+      }
+    }
+    if(h.stationId==='1000105'){
+      block(0,384,1024,192,'#12386e')
+      text('Kioski',232,534,153,568)
+      // Backlit triangular perforations arranged in alternating bands.
+      block(0,576,1024,192,'#efede7')
+      c.fillStyle='#a7a29c'
+      for(let j=0;j<6;j++)for(let i=0;i<32;i++){
+        c.save()
+        c.translate(i*32+16,592+j*32)
+        c.rotate((i%2===0?1:-1)*.52+((i+j)%3)*Math.PI/2)
+        c.beginPath()
+        c.moveTo(-14,-7)
+        c.lineTo(13,-6)
+        c.lineTo(11,7)
+        c.closePath()
+        c.fill()
+        c.fillRect(-14,-14,22,4)
+        c.restore()
+      }
+    }else{
+      // The room is shared by both decks; avoid made-up departure times.
+      block(0,384,1024,192,'#171a1b')
+      text('M    Kalasatama',28,462,68,932,'#ffdea8')
+      text('M    Fiskehamnen',28,545,68,932,'#ffdea8')
+    }
+  }
 
   if(h.stationId==='1000106'){
     block(0,0,1024,106,'#d72b1e')
@@ -94,140 +163,6 @@ export function paintEastHall(c:CanvasRenderingContext2D,h:TicketHall) {
 export function eastRoom(h:TicketHall,b:HallBatches,high:boolean) {
   if(h.stationId==='1000108')return islandVestibule(h,b)
   if(h.stationId==='1000106')return kurviRoom(h,b,high)
-  const {start:a,end:e,halfWidth:w,ceiling:y}=h
-  const {plain,tiles,hallSigns}=b, box=plain.box.bind(plain)
-  const span=e-a, mid=(a+e)/2, sides=[-1,1]
-  const hak=h.stationId==='1000105'
-  const north=hak&&h.activeExit==='A', redi=h.stationId==='1000107'
-  const steel=0x9ca5a6, ink=0x263137, cream=0xfff9e8
-  const wall=north?0x56372a:hak?0xb7a58d:0x9caead
-  const bays=Math.max(3,Math.round(span/2.95)), step=span/bays
-  const lamp=[1.54,1.54,1.54,1.54]
-  function panel(x:number,x1:number,z:number,z1:number,height:number,tint:number,lit=false) {
-    plain.quad([x,height,z],[x1,height,z],[x1,height,z1],[x,height,z1],tint,lit?lamp:undefined)
-  }
-  // Large terrazzo slabs. Sample the wall wash and each skylight across the
-  // floor instead of changing the whole floor tint at each seam.
-  const n=high?8:4
-  function light(i:number,j:number) {
-    const relief=.82+.17*Math.sin(i*Math.PI/4)**2-.31*Math.abs(2*j/n-1)**3
-    return (north?1.12:1)*relief
-  }
-  for(let i=0;i<bays*4;i++) for(let j=0;j<n;j++){
-    const x=a+i*step/4, u=x+step/4, z=w*(2*j/n-1), v=z+2*w/n
-    tiles.quad([x,0,z],[x,0,v],[u,0,v],[u,0,z],h.floorTint,
-      [light(i,j),light(i,j+1),light(i+1,j+1),light(i+1,j)],(v-z)/4.8,(u-x)/4.8,(x-a)/4.8)
-  }
-  panel(a,e,-.147,.147,.004,0x44484a)
-  for(const s of sides)panel(a,e,s*.148,s*.17,.004,0xbeb9a3)
-
-  panel(a,e,-w,w,y,north?0x825c43:hak?0xceaf8a:0xbfbeba)
-  if (north) {
-    const count=Math.ceil(span/(high?.117:.248))
-    for(let i=0;i<count;i++){
-      const x=a+span*i/count
-      panel(x,x+span/count*.71,-w,w,y-.032,0x472e24)
-    }
-  }
-  for(let i=0;i<bays;i++) {
-    const x=a+step*i
-    if(north) {
-      // Hakaniemi's northern hall has a field of luminous ceiling panels
-      // between warm perimeter battens, with diagonal tracery.
-      for(let j=-2;j<2;j++) {
-        const d=j*1.48
-        panel(x+.023,x+step-.023,d+.022,d+1.455,y-.053,0xfffcf0,true)
-        const z=d+((i+j)%2===0?.12:1.35), z1=2*d+1.47-z
-        plain.quad([x+.12,y-.06,z],[x+.15,y-.06,z],
-          [x+step-.12,y-.06,z1],[x+step-.15,y-.06,z1],0xcbbeaf)
-      }
-    } else if(redi) {
-      // The mall gallery's angular white tubes turn above dark matting.
-      const z=1.93*(i%2===0?1:-1)
-      plain.quad([x,y-.05,z-.072],[x+step,y-.05,-z-.072],
-        [x+step,y-.05,-z+.072],[x,y-.05,z+.072],cream,lamp)
-      if(i===bays-1)panel(x,e-.24,-1.56,1.56,.006,0x3c4042)
-    } else {
-      const centre=x+step*.5
-      box(centre,y-.095,0,hak?.26:.12,.05,w*2,ink)
-      panel(centre-.039,centre+.039,-w+.07,w-.07,y-.098,cream,true)
-    }
-    for(const side of sides) {
-      const z=side*(w-.92)
-      box(x+.46,y-.087,z,.19,.04,.19,ink)
-      panel(x+.397,x+.523,z-.063,z+.063,y-.09,cream,true)
-    }
-  }
-
-  for(const side of sides) {
-    const z=side*w, d=z-side*.02
-    plain.quad([a,0,z],[e,0,z],[e,y,z],[a,y,z],wall,[.39,.39,.99,.99])
-    box(mid,0,d,span,.135,.039,0x535756)
-    box(mid,y-.165,d,span,.15,.04,ink)
-    const pitch=hak?(high?.115:.23):1.17
-    for(let x=a+.08;x<e;x+=pitch) {
-      const width=north?.052:.012
-      plain.quad([x,.14,d],[x+width,.14,d],[x+width,y-.16,d],[x,y-.16,d],
-        north?0x865235:0x72695f)
-    }
-    // Ground-level glazed frontage and service bays. Dark transoms, a
-    // reflected horizon and staggered glimpses of the interior behind it.
-    if(side<0||redi) {
-      const width=(span-.44)/Math.ceil(span/1.26), q=z-side*.057
-      for(let i=0;i<Math.ceil(span/1.26);i++){
-        const l=a+.22+i*width, r=l+width
-        plain.quad([l,.15,q],[r,.15,q],[r,2.95,q],[l,2.95,q],
-          north?0x9e9a80:redi?0x82a1a5:0x839295,[.16,.22,.71,.64])
-        const v=q-side*.01
-        plain.quad([l,1.68,v],[r,1.61,v],[r,2.58,v],[l,2.58,v],0x52636c,[.28,.39,.53,.42])
-        plain.quad([l+.08,1.72,v-side*.007],[r-.25,1.72,v-side*.007],[r-.05,2.53,v-side*.007],[l+.28,2.53,v-side*.007],0x667882)
-        box(l,.12,q-side*.033,.045,2.9,.054,ink)
-        box(l+width/2,1.24,q-side*.025,width,.053,.012,steel)
-        if(high)for(let k=1;k<7;k++)box(l+width*k/7,1.41,q-side*.025,.055,.059,.009,0xe4ebe2)
-        box(l+width/2,2.64,q-side*.026,width,.041,.018,steel)
-      }
-      box(mid,2.95,q,span-.36,.144,.13,ink)
-      if(north){
-        box(mid,2.52,q+.067,span-.36,.19,.075,0xf5f2e7)
-        box(mid,2.71,q+.067,span-.36,.31,.075,0xe33418)
-        hallSigns.quad([mid-1.6,2.52,q+.11],[mid+1.6,2.52,q+.11],
-          [mid+1.6,2.99,q+.11],[mid-1.6,2.99,q+.11],0xffffff,undefined,1,.196,.602)
-      }
-    }
-  }
-  for(const [x,dir] of [[a,1],[e,-1]]) {
-    for(const side of sides) {
-      const l=side*1.8,r=side*w
-      plain.quad([x,0,l],[x,0,r],[x,y,r],[x,y,l],wall,[.63,.37,.73,1.16])
-      box(x,.02,l,.125,3.54,.122,steel)
-      box(x+dir*.035,.014,(l+r)/2,.048,.12,w-1.8,ink)
-      if(redi){
-        box(x+dir*.053,.145,(l+r)/2,.08,2.81,w-1.92,0x30515b)
-        box(x+dir*.115,1.3,(l+r)/2,.04,.055,w-1.92,steel)
-        box(x+dir*.115,.15,(l+r)/2,.04,2.81,.06,steel)
-      }
-      if(north){
-        box(x+dir*.077,2.52,(l+r)/2,.06,.19,w-1.8,0xf5f2e7)
-        box(x+dir*.077,2.71,(l+r)/2,.06,.31,w-1.8,0xe33418)
-      }
-    }
-    // Fill the two triangular chamfers where a corridor meets the wider hall.
-    plain.quad([x,3.54,-1.8],[x,3.54,1.8],[x,y,1.8],[x,y,-1.8],wall)
-    for(const side of sides) plain.quad([x,2.95,side*1.8],[x,3.54,side*1.21],
-      [x,3.54,side*1.8],[x,3.54,side*1.8],ink)
-    box(x,3.47,0,.13,.11,3.65,ink)
-    const sign=x+dir*.48
-    box(sign,2.5,0,.12,.74,3.5,ink)
-    for(const s of sides)box(sign,3.24,s*1.25,.04,y-3.24,.04,steel)
-    function lettering(p:Point,q:Point,row:number) {
-      hallSigns.quad(p,q,[q[0],q[1]+.68,q[2]],[p[0],p[1]+.68,p[2]],0xffffff,undefined,1,.196,1-(row+1)/5+.002)
-    }
-    lettering([sign-.065,2.53,-1.71],[sign-.065,2.53,1.71],1)
-    lettering([sign+.065,2.53,1.71],[sign+.065,2.53,-1.71],0)
-  }
-  // Backlit information panels in the bay *before* the lift.
-  const u=a+span*.235
-  box(u,.97,w-.135,2.66,1.15,.095,steel)
-  hallSigns.quad([u+1.28,1.02,w-.19],[u-1.28,1.02,w-.19],[u-1.28,2.06,w-.19],[u+1.28,2.06,w-.19],
-    0xffffff,undefined,1,.196,.002)
+  if(h.stationId==='1000105')return hakaniemiRoom(h,b,high)
+  if(h.stationId==='1000107')return rediHall(h,b,high)
 }

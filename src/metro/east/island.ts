@@ -1,8 +1,12 @@
+import {shopShell} from './retail.js'
 import type { HallBatches, TicketHall } from '../passage/hall.js'
 
 // The lift and the two escalators are on one short wall; a stripe across
 // the floor marks the fare line. No arcade, ticket windows or rank of columns.
-export function islandVestibule(h:TicketHall,{plain:b,tiles,hallSigns}:HallBatches){
+export function islandVestibule(h:TicketHall,batches:HallBatches){
+  const {plain:b,tiles,hallSigns}=batches
+  const {reader}=shopShell(h,batches,false)
+  for(const f of h.fixtures)if(f.kind==='reader')reader(f.s,f.offset)
   const {start:a,end:e,halfWidth:w,ceiling:y}=h
   const span=e-a,mid=(a+e)/2, box=b.box.bind(b)
   const steel=0x9ca5a6, ink=0x313337, lamp=[1.6,1.6,1.6,1.6]

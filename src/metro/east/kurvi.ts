@@ -1,9 +1,9 @@
 import type { HallBatches, TicketHall } from '../passage/hall.js'
 import type { Point } from '../stations/frame.js'
 
-const steel=0x9ca5a6, ink=0x23272e, guide=0x403b40, brass=0xb6b0a1
+const steel=0x9ca5a6, ink=0x23272e, guide=0x4d4647, brass=0xb6b0a1
 const paper=0xfffaeb, light=[1.54,1.54,1.54,1.54]
-const basalt=0x544943, limestone=0xa79d91, soffit=0xbfb8ab
+const basalt=0x544943, limestone=0xa79d91, soffit=0x9b9387
 
 // Helsinginkatu, looking west past the side stair towards the turn for the
 // platform. The dark outer wall is not the glazed corridor further east.
@@ -17,7 +17,7 @@ export function kurviRoom(h:TicketHall,b:HallBatches,high:boolean) {
     plain.quad([x,t,z],[u,t,z],[u,v,z],[x,v,z],c,sh)
   }
   function sign(x:number,z:number,width:number,row:number) {
-    const bottom=2.64, top=3.31
+    const bottom=2.735, top=3.285
     const l=z-width/2,r=z+width/2
     box(x,bottom-.03,z,.128,top-bottom+.06,width+.06,ink)
     for(const side of [-1,1])box(x,top,z+side*width*.36,.035,y-top,.035,ink)
@@ -34,11 +34,11 @@ export function kurviRoom(h:TicketHall,b:HallBatches,high:boolean) {
   const n=high?16:8
   function wash(i:number,j:number){
     const s=i/(bays*4)
-    return 1.03+.089*Math.sin(i*Math.PI/4)**2-.39*Math.abs(2*j/n-1)**3-.21*s
+    return .94+.145*Math.sin(i*Math.PI/4)**2-.39*Math.abs(2*j/n-1)**3-.21*s
   }
   for(let i=0;i<bays*4;i++)for(let j=0;j<n;j++){
     const x=a+length*i/(bays*4),u=x+length/(bays*4),z=w*(2*j/n-1),v=z+2*w/n
-    tiles.quad([x,0,z],[x,0,v],[u,0,v],[u,0,z],0xdcd4c2,
+    tiles.quad([x,0,z],[x,0,v],[u,0,v],[u,0,z],0xd3c6b1,
       [wash(i,j),wash(i,j+1),wash(i+1,j+1),wash(i+1,j)],(v-z)/4.8,(u-x)/4.8,(x-a)/4.8)
   }
   flat(a,e,-.14,.14,.004,guide)
@@ -54,19 +54,22 @@ export function kurviRoom(h:TicketHall,b:HallBatches,high:boolean) {
   }
   for(let i=0;i<16;i+=2)plain.quad(star,tip(i-1),tip(i),tip(i+1),0x322f36)
 
-  flat(a,e,-w,w,y,0x887e76)
+  flat(a,e,-w,w,y,0x655f57)
   const count=Math.ceil(length/(high?.107:.19))
   for(let i=0;i<count;i++){
     const x=a+i*length/count
-    flat(x,x+length/count*.79,-w,w,y-.018,soffit)
+    const z=(x-a)*bays/length-.41
+    const t=.79+.35*Math.abs(Math.cos(Math.PI*z))**8
+    plain.quad([x,y-.018,-w],[x,y-.018,w],[x+length/count*.81,y-.018,w],
+      [x+length/count*.81,y-.018,-w],soffit,[t*.91,t*.89,t,t])
   }
   for(let i=0;i<bays;i++){
     const x=a+(i+.41)*length/bays
-    flat(x-.062,x+.062,-w,w,y-.034,0x827c73)
-    flat(x-.05,x+.05,-w,w,y-.038,paper,true)
+    flat(x-.081,x+.081,-w,w,y-.034,0xf3ebd8)
+    flat(x-.059,x+.059,-w,w,y-.038,paper,true)
   }
-  sign(a+4.54,-1.21,3.83,2)
-  sign(e-3.54,.03,5.97,1)
+  sign(a+4.54,-1.21,3.57,2)
+  sign(e-3.54,.03,5.49,1)
 
   // A stair well: solid pier, a triangular reveal and a green-lit parapet.
   // This lateral view is scenery. The active A route runs parallel behind
@@ -87,7 +90,7 @@ export function kurviRoom(h:TicketHall,b:HallBatches,high:boolean) {
     [foot,.07,-w-.271],0x293734)
   for(const z of [-w-.64,-w-1.42,-w-2.18,-w-2.92]){
     plain.quad([foot+.03,.07,z+.018],[foot+7.86,3.55,z+.018],
-      [foot+7.86,3.65,z+.018],[foot+.03,.17,z+.018],0x18e398,light)
+      [foot+7.86,3.65,z+.018],[foot+.03,.17,z+.018],0x1ac188,light)
     plain.quad([foot,.92,z+.068],[foot+5.73,3.46,z+.068],
       [foot+5.73,3.53,z+.068],[foot,.99,z+.068],ink)
   }
@@ -100,10 +103,10 @@ export function kurviRoom(h:TicketHall,b:HallBatches,high:boolean) {
       const line=(t:number,c:number,lit=false)=>plain.quad([x,height+t,z-.06],[x+pitch,height+t+.16,z-.06],
         [x+pitch,height+t+.16,z+.06],[x,height+t,z+.06],c,lit?light:undefined)
       plain.quad([x,height,z],[x+pitch,height+.16,z],[x+pitch,height+1.07,z],[x,height+.91,z],
-        0x009879,[1.38,1.38,.29,.29])
+        0x137966,[1.19,1.19,.18,.18])
       line(.91,ink)
       line(.85,steel)
-      line(.21,0x10f6ba,true)
+      line(.21,0x17c998,true)
     }
   }
   for(const z of [-.64,-1.42,-2.18,-2.92]){
@@ -122,11 +125,23 @@ export function kurviRoom(h:TicketHall,b:HallBatches,high:boolean) {
   face(a,e,w-.009,2.51,2.526,0x352f30)
   const edge=w-.056
   for(const x of [a+7.4,a+8.54,a+9.68,a+12.13]){
-    face(x,x+1.12,edge,0,2.41,0x848286,[.76,.41,.52,.24])
-    face(x+.03,x+.24,edge-.005,0,2.4,0x877976,[.53,.61,.29,.26])
-    face(x,x+1.12,edge-.012,1.83,1.89,0xcc4a3c)
-    face(x,x+1.12,edge-.012,1.74,1.83,0x88a1a7)
-    box(x+.87,1.02,edge-.04,.035,.23,.05,steel)
+    // Brushed doors reflect broken red/white ribbons from the two
+    // overhead boxes. Keep these out of the texture atlas and draw calls.
+    face(x,x+1.12,edge,0,2.41,0x605854,[.76,.41,.52,.24])
+    const n=high?8:4
+    for(let i=0;i<n;i++){
+      const l=x+.023+i*1.07/n,r=l+1.07/n,v=edge-.012
+      const t=.29+.72*Math.cos(i*.9+x)**4
+      face(l,r,v,.03,1.11,0x938574,[t,t*.9,.12,.17])
+      face(l,r,v,1.11,1.79,0x4e4541,[t,t*.89,.39,.66])
+      face(l,r,v,1.79,2.38,0x4f4b4d,[t*.71,t*.48,.18,.36])
+      const z=v-.008,m=1.87+.03*Math.sin(l*7),u=1.87+.03*Math.sin(r*7)
+      const glint=(b:number,d:number,c:number)=>plain.quad(
+        [l,m+b,z],[r,u+b,z],[r,u+d,z],[l,m+d,z],c,[t,t*.8,t*.87,t])
+      glint(0,.044,0xe54732)
+      glint(-.061,0,i%5?0xc1c0c6:0x3379a3)
+    }
+    box(x+.87,.91,edge-.058,.028,.33,.041,steel)
   }
   face(a,a+5.96,edge,0,2.76,0x16344d)
   face(a+.22,a+5.89,edge-.006,.57,2.12,0x62584d,[.39,.67,1.18,1.53])
