@@ -2,6 +2,8 @@ import {Group,Mesh,MeshBasicMaterial} from 'three'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point,type Obstacle} from '../stations/frame.js'
 import {siiliMaterialMaps} from './materials.js'
+import {aroundSiiliLift,createSiiliLiftView} from './lift-view.js'
+import {siiliLiftCar} from './lift.js'
 import {aVestibule,bApron,siiliApronY} from './surface.js'
 import {SIILITIE,islandLength,siiliBearing,siiliEdges,siiliMainBank,siiliStudyLevels,siiliThresholds,
   siiliUpper,siiliWorld,type SiiliLevels} from './survey.js'
@@ -208,9 +210,10 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
 
   // Upper ticket hall and central staircase opening, extended beyond the
   // island end between the two continuing tracks. A and B meet only HERE.
-  const {end:hallEnd,negative:hn,positive:hp,shaft,kiosk}=siiliUpper, htop=deck+3.095
+  const {end:hallEnd,negative:hn,positive:hp,kiosk}=siiliUpper, htop=deck+3.095
   const forwardGlass=36.8
-  road(0,siiliMainBank.upper+.026,deck,hn,hp)
+  for(const f of aroundSiiliLift({start:0,end:siiliMainBank.upper+.026,left:hn,right:hp}))
+    road(f.start,f.end,deck,f.left,f.right)
   ceiling(0,forwardGlass,htop,hn,hp,0xe9e0ca)
   for(const z of [hn,hp])longGlazing(.24,forwardGlass,z,deck,htop-deck)
   for(let i=0;i<6;i++){
@@ -232,16 +235,10 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   }
   // The actual lift is next to the opaque service pod on one side,
   // beside the upper hall, and opens away from the escalators below.
-  const shaftNear=shaft.s-shaft.length/2,shaftFar=shaft.s+shaft.length/2
-  const shaftZ=shaft.z+shaft.width/2
-  box(shaft.s,bLow+2.42,shaft.z,shaft.length,deck-bLow+.58,shaft.width-.12,0x687071)
-  box(shaft.s-.45,bLow-.18,shaft.z,shaft.length-.82,2.60,shaft.width-.12,0x687071)
-  const jamb=shaftZ+.04
-  box(shaft.s,deck+.014,jamb,shaft.length+.22,2.54,.07,0xb4b6b1)
-  for(const x of [shaft.s-.37,shaft.s+.37])
-    box(x,deck+.105,jamb+.06,.725,2.21,.059,0x868f91)
-  box(shaft.s,deck+.13,jamb+.098,.012,2.2,.009,black)
-  label([shaftNear-.08,deck+2.17,jamb+.106],[shaftFar+.08,deck+2.17,jamb+.106],.31,2)
+  const lift=createSiiliLiftView(levels)
+  const liftZ=siiliLiftCar.upperThreshold+.137
+  box(siiliLiftCar.x-.074,deck+2.344,liftZ-.017,1.66,.25,.045,0x255c85)
+  label([siiliLiftCar.x-.88,deck+2.369,liftZ+.011],[siiliLiftCar.x+.732,deck+2.369,liftZ+.011],.205,2)
   const signZ=hn+.21
   box(kiosk.s,deck+.03,signZ,.81,1.62,.49,0x2d6d9a)
   box(kiosk.s,deck+.34,signZ+.254,.66,1.18,.023,0xd1d2c2)
@@ -335,11 +332,13 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   // The actual bus approach continues uphill slightly towards Siilitie.
   // Flush edge, no full-tile flattening or false B threshold rise.
   const steps=20,sections=18
-  for(let i=0;i<steps;i++)for(let j=0;j<sections;j++){
-    const a=bApron.start+(bApron.end-bApron.start)*i/steps,b=bApron.start+(bApron.end-bApron.start)*(i+1)/steps
-    const l=bApron.left+(bApron.right-bApron.left)*j/sections,r=bApron.left+(bApron.right-bApron.left)*(j+1)/sections
-    const p=(s:number,z:number):Point=>[s,siiliApronY(s,z,levels),z]
-    tiles.quad(p(a,l),p(b,l),p(b,r),p(a,r),0xe8e5de,undefined,(b-a)/1.8,(r-l)/1.8,l/1.8)
+  for(const f of aroundSiiliLift(bApron)){
+    for(let i=0;i<steps;i++)for(let j=0;j<sections;j++){
+      const a=f.start+(f.end-f.start)*i/steps,b=f.start+(f.end-f.start)*(i+1)/steps
+      const l=f.left+(f.right-f.left)*j/sections,r=f.left+(f.right-f.left)*(j+1)/sections
+      const p=(s:number,z:number):Point=>[s,siiliApronY(s,z,levels),z]
+      tiles.quad(p(a,l),p(b,l),p(b,r),p(a,r),0xe8e5de,undefined,(b-a)/1.8,(r-l)/1.8,l/1.8)
+    }
   }
   const bLeft=b.z-.9,bRight=b.z+.9
   for(const [d,e] of [[-9.16,bLeft],[bRight,8.28]]){
@@ -361,18 +360,13 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   box(bFace+.015,bLow+2.4,b.z,.14,.63,2.19,trim)
   label([bFace+.094,bLow+2.476,b.z+1.09],[bFace+.094,bLow+2.476,b.z-1.09],.39,2)
   for(const z of [bLeft,bRight])box(bFace+.04,bLow,z,.18,2.54,.105,trim)
-  // Dim recess in front of the visible lift doors keeps the approach dry.
-
-  const liftDoor=b.s-.23
-  box(liftDoor,bLow,b.z,.16,2.42,1.76,steel)
-  for(const z of [b.z-.41,b.z+.41]){
-    box(liftDoor+.15,bLow+.17,z,.105,2.068,.815,0x8e9998)
-    box(liftDoor+.218,bLow+.54,z,.022,1.51,.313,0x667678)
-    box(liftDoor+.236,bLow+.55,z,.02,1.485,.285,0x7d8f8e)
-  }
-  box(liftDoor+.25,bLow+.13,b.z,.021,2.24,.014,black)
-  box(liftDoor+.20,bLow+2.45,b.z,.05,.22,.78,trim)
-  box(liftDoor+.241,bLow+2.51,b.z,.045,.095,.35,0x79a89d)
+  // It is a real two-jamb recess beneath the cycling deck, not a free-
+  // standing lift cabinet floating in the slope or in an empty terminal.
+  for(const z of [bLeft,bRight])
+    stoneWall(siiliLiftCar.lowerThreshold,bFace,z,z,bLow-.21,bLow+2.56)
+  box((siiliLiftCar.lowerThreshold+bFace)/2,bLow+2.464,b.z,
+    bFace-siiliLiftCar.lowerThreshold,.095,bRight-bLeft,painted)
+  round(siiliLiftCar.lowerThreshold+.52,bLow+2.461,b.z,.078,white,1.72)
   box(bFace+.132,bLow+1.08,bRight+.162,.03,.24,.14,steel)
   box(bFace+.154,bLow+1.173,bRight+.162,.026,.072,.077,0x73c3ab)
   stoneWall(bFace,bFace,bLeft,bRight,bLow+3.03,bTop)
@@ -393,7 +387,8 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     panes.material.transparent=true;panes.material.opacity=.182;panes.material.depthWrite=false
     panes.material.forceSinglePass=true
   }
-  return {group,obstacles,levels,bank:{lower,upper,run,rise},update(seconds:number){belt.update(seconds)},
-    dispose(){group.removeFromParent();belt.dispose();for(const d of draw)d()
+  group.add(lift.group)
+  return {group,lift,obstacles,levels,bank:{lower,upper,run,rise},update(seconds:number){belt.update(seconds)},
+    dispose(){group.removeFromParent();belt.dispose();lift.dispose();for(const d of draw)d()
       for(const map of [maps.floor,maps.soffit,maps.gabion,maps.atlas,maps.screen,maps.rock])map.dispose();group.clear()}}
 }

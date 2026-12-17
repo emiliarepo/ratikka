@@ -44,6 +44,15 @@ python -m qa.metro_east_surface_browser .local/east-surfaces.json
 python -m unittest qa.metro_east_surface_test
 ```
 
+For Siilitie B specifically, `python -m qa.metro_siilitie_lift_view` checks
+the actual station mesh in both graphics tiers. Every level has an aperture
+only when the matching gate opens; shoulder and head rays must clear in both
+directions, while both doors block throughout travel. The cab's rendered
+floor follows the modeled Y on every sampled frame while the hall slab does
+not seal the empty shaft. This identifies a real render/contact envelope for
+future admission. Outdoor masks, player input, simulation saves, and compiled
+rail registry still require separately tested integration.
+
 The first probe samples actual triangle meshes and the raw blocked grid.
 The browser audit loads and asserts each city's Ground tile residency,
 passes movement through the actual Ground collision code, and refuses a
