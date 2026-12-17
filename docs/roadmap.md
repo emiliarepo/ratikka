@@ -1,18 +1,16 @@
 # RATIKKA development roadmap
 
-## Active requests • 15 December 2026
+## Active requests • 17 December 2026
 
-### Ordered next-up queue (16 December 2026)
+This is the project backlog. Shipped changes belong in the [changelog](../CHANGELOG.md). Keep remaining QA separate from feature implementation.
 
-1. **Seasonal physics & living atmosphere (3 — landed on main).** Added `railAdhesion(season, weather)` in `src/core/drive.ts` (dry summer/spring `1.0`, winter frost `0.88`, rain `0.84`, autumn *lehtikeli* `0.74`, winter snow `0.72`) with `cab.slip` wheel-slip telemetry and decisive magnetic emergency braking, plus dynamic `seasonalWind(season, weather, time)` driving `floraWind`, sea chop, and precipitation slant in `src/view/stage.ts`.
-2. **Whole-city QA defect sweep (2).** Drive down the 16 Dec 2026 HRI + 1 m LiDAR baseline below: trim the `2,568` plants on paved cells (`sanity.plants`), fix the `31` severe floating/underwater buildings (`sanity.buildings`, starting with `b792319`, `b873091`, `b874380`) plus `b770041`, clear the `193` overlapping opaque pairs on `redi`, and reduce the remaining `146` path-gap candidates and `8,669` green seam slivers.
-3. **Thorough formal traffic verification — Round 3 (in progress).** `qa/verify_traffic_protocol.py` now proves 0 deadlocks across ring-capacity pairs, 3-way `'exit'` cycles, exhaustive N-actor (`N = 2..4`) mixed `'body'/'capacity' + 'exit'` cycles, and two-tram `opposed()` draining deadlocks (`src/traffic/index.ts`). Next: run an overnight 8-hour `qa/jam_watch.py --hours 8 --rates 15,60 --no-recovery` sweep and re-run the full Line 9 acceptance matrix to graduate Line 9 out of Beta.
-4. **Automatic loop turnarounds & depot runs (verified on main, `tests/depot-runs.test.mjs` 5/5).** Kuusitie (`3-0 → 3-1`), Olympia (`2-1 → 3-0`, `3-1 → 2-0`), Jätkäsaari (`7-1 → 9-0`, `9-1 → 7-0`), `3 → 3H → H` depot HUD transitions, and all 30 compiled route directions verified on the promoted HRI city.
-5. **Helsinki Shift scorecard (6 — landed on main).** Added `ShiftTracker` (`src/core/shift.ts`) wired into `Session` and `journey()` (`src/ui/guidance.ts`), silently tracking stop discipline, braking smoothness, speed-limit adherence, and low-adhesion wheel slip and surfacing a 1-line summary at the terminus (`<served>/<total> stops · Smoothness <n>% (<grade>)`). **Line-end scorecard (1.11.1).** The terminus now shows a card with grade, stats and a continue button that names the next duty (loop, line change, or cab and direction change) via `Session.continuation()`.
+### Next up
 
-This is the project backlog. Start here after any handoff. **In progress** means a change is being built or tested. **Verified** entries link to checks or describe what a player can actually use on the main branch. Released versions are listed separately in the [changelog](../CHANGELOG.md).
+1. **Metro station rebuild (in progress).** Rebuild the ten already-developed stations from Koivusaari to Kulosaari, not just newly added stations: Koivusaari, Lauttasaari, Ruoholahti, Kamppi, Rautatientori, Helsingin yliopisto, Hakaniemi, Sörnäinen, Kalasatama and Kulosaari. Match real street entrances, ticket halls, shared corridors, stairs, escalators and lifts, and the platform layout, materials, lighting and signage. Prefer official plans and dated photos; note where evidence is incomplete. Keep entrances and platform links usable in both directions. Capture matched in-game before/after views of entrances, halls and platforms. Expanding beyond the developed corridor is separate.
+2. **Whole-city defect sweep.** Re-audit the current served terrain against the [historical baseline](#whole-city-qa-baseline-16-december-2026-hri--1-m-lidar-bake). Fix remaining unsupported shells, actual path interruptions and visible seams without filling real passages or removing intentional slopes.
+3. **Line 9 traffic acceptance.** Use the existing formal checker and jam-watch harness. Run the full Line 9 matrix and an eight-hour sweep at 15 and 60 Hz without recovery. Reproduce remaining jams in the runtime and verify the corrections. A passing model is not a guarantee about the whole game.
 
-- **Metro controls and HUD (verified on main, #312/#313).** Manual M300 driving without intermediate platform auto-stopping, tram-matching keybinds and minimal HUD, photo-accurate M300 cab desk, and Metro session save/resume are merged on main. Remaining work: test manual braking, overshoot/recovery, doors, terminus safety, and switching between Drive, Ride and Walk on physical gamepad and touch (320 px portrait and short landscape).
+- **Metro controls acceptance.** With manual controls and the unified HUD already on main ([#312](https://github.com/emiliarepo/ratikka/pull/312), [#313](https://github.com/emiliarepo/ratikka/pull/313)), check braking, overshoot/recovery, doors, terminus safety and Drive/Ride/Walk switching on a physical controller and touch device.
 - **Metro acceptance.** Recheck all street-to-platform routes, moving escalator carry, smooth camera height, turning back, boarding and alternate exits at 15 and 60 Hz. Keep accessible shortcuts optional. Verify readable station labels and map controls in both themes from desktop through 320 px.
 - **Korkeasaari tram stops.** Recreate the distinctive real-world Line 12 stops at Korkeasaari, including their shelter architecture, lighting, signage and platform details. Use current plans or photos as reference. Check both directions from the cab and on foot, including step-free access, door alignment and how the platforms meet the surrounding paths.
 - **Map acceptance.** Keep bridge decks continuous, selectable and walkable over open water. Recheck land, deck and deep-water pins in both themes and both Line 12 directions.
@@ -21,7 +19,7 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 **City import.** Every ordinary tile should get the same [geometry checks](#automated-city-checks), including places people walk to away from tram lines. Repair clear cases automatically. Keep uncertain geometry intact and return the source, location, level and reason for review. Test negative coordinates, missing neighbours, contradictory elevations, malformed footprints and pedestrian passages. Make quick local rebuilds produce the same result as a fresh city. Keep ignored paths limited to generated files, caches, private inputs and protected data. Verify the ignore rules in a clean checkout.
 
-**Live.** [RATIKKA 1.9.0](../CHANGELOG.md) includes the ten-station [Metro Beta](metro.md), with station-specific halls and 21 street entrances. Tram lines 5, 5T, 7 and 8 have graduated from Beta; keep Line 9 in Beta pending its [acceptance replays](line-9-review.md).
+**Metro release coverage.** The developed [Metro Beta](metro.md) spans ten stations from Koivusaari to Kulosaari. On 17 December the public city bundle instead served eight stations, Ruoholahti to Kulosaari. Verify the served station inventory and planner when promoting the rebuilt pack. Tram lines 5, 5T, 7 and 8 have graduated from Beta; Line 9 remains in Beta pending [acceptance replays](line-9-review.md).
 
 **In parallel.** Address the [terminus queues](issues.md#map-and-movement), pedestrian controls, memory pressure on Safari and [graphics in motion](#graphics-and-trees). Verify the shared network at 15 and 60 Hz. Keep release checks for each Beta line independent. Preserve a clear entry point to the game on GitHub, with the postcard, Play link, suggested rides, current coverage, About text and project topics.
 
@@ -29,18 +27,18 @@ This is the project backlog. Start here after any handoff. **In progress** means
 
 ### Whole-city QA baseline (16 December 2026 HRI + 1 m LiDAR bake)
 
-Promoted `.local/city-hri` → `web/city` (high-pass 1 m LiDAR DEM, HSY 2024 land cover, 9-species flora, 238 maritime marks, sliver heal, 1.67 m walk/cycle gap closure, bridge cycleway aprons, HRI road/cyclist traffic volumes). Strict audit (`python -m qa.city_quality --strict`) baseline for follow-up fixes:
+Historical comparison from the 16 December HRI and 1 m LiDAR bake. These strict audit totals are not the current open defect counts. Re-run the audit on the exact candidate and served city packs before assigning new work.
 
 | Check | Baseline (16 Dec 2026) | Previous (1.9.0) | Actionable targets for future agents |
 | --- | ---: | ---: | --- |
 | Tile heightfield seams (`4,032` joins) | **0** | 0 | Keep at 0. |
 | Prop grounding (`21,497` props) | **0** | — | Keep at 0 (no floating, buried, water, or in-building props). |
 | Landmark anchors (`396` samples) | **0** | 0 | Keep at 0. |
-| Opaque overlapping pairs (`12` landmarks) | **193** (`24.27 m²`) | 193 | All 193 pairs are on `redi`; 11 other landmarks are at 0. |
-| Building foundations (`21,746` buildings) | **2,089** candidate / **808** unknown (`18,781` within 5 cm) | +341 newly supported, 1 new/worse (`b770041`) | Inspect `b770041` and the `31` severe floating/underwater buildings in `sanity.buildings` (worst: `b792319` in `0_-7` at 24.15 m, `b873091` in `-5_-17` at 14.66 m, `b874380` in `25_-15` at 12.84 m). |
+| Opaque overlapping pairs (`12` landmarks) | **193** (`24.27 m²`) | 193 | [#333](https://github.com/emiliarepo/ratikka/pull/333) reduced REDI to 154 pairs / 1.36 m². Inspect positives still visible in motion. |
+| Building foundations (`21,746` buildings) | **2,089** candidate / **808** unknown | +341 newly supported, 1 new/worse (`b770041`) | The severe list fell from 31 to 26 after [podium-support filtering](https://github.com/emiliarepo/ratikka/pull/332). Recheck remaining actual defects, starting with `b792319` and `b770041`. |
 | Walk/cycle path interruptions | **146** candidate / **1,382** unknown | 518 / 2,685 (-71.8% / -48.5%) | Clear remaining `146` candidate gaps (off-route footway/cycleway transitions). |
-| Trapped green seam slivers | **8,669** (`1,043` tiles) | 88,652 (-90.2%) | Worst tiles: `5_-18` (212), `26_-17` (120), `24_0` (92). |
-| Plants on paved cells (`sanity.plants`) | **2,568** | — | Trim inferred understory/plants overlapping `ROAD`/`TRAM`/`CYCLE` cells (e.g. `-10_-10`, `-10_-11`). |
+| Trapped green seam slivers | **8,669** (`1,043` tiles) | 88,652 (-90.2%) | [Two-pass healing](https://github.com/emiliarepo/ratikka/pull/333) cleared the worst recorded tile in a fixture. Recount against the current pack. |
+| Plants on paved cells (`sanity.plants`) | **2,568** | — | The [bake filter](https://github.com/emiliarepo/ratikka/pull/332) is on main. Check the served bake; keep street trees on legitimate grates. |
 | Steep paved cells (`slope > 0.45`) | **1,508,347** | — | Audit steep paving vs authored stairs/ramps; add stair/ramp exemption to `qa/surface_sanity.py` so real slope defects stand out. |
 
 ### Automated city checks
@@ -70,19 +68,19 @@ Use [Helsinki Region Infoshare](https://hri.fi/fi/) to find regional datasets. C
 
 ### Art direction for generated streets
 
-- **Jagged edges on automatically generated roads.** The current smoothing pass still leaves sawtooth or scalloped asphalt edges against paving and grass in areas without hand-authored corrections. Fix the automatic pipeline rather than patching isolated streets. Preserve manually refined areas and check ordinary straight roads, bends and intersections at street level, including across tile boundaries.
+- **Verify road edges in areas without manual fixes.** The [smoothing fix](https://github.com/emiliarepo/ratikka/pull/331) and [off-route vector edges](https://github.com/emiliarepo/ratikka/pull/353) are on main. Check the actual served bake for regressions on straight roads, bends, intersections and tile boundaries from street level. Preserve manually refined areas.
 
 - Make ordinary blocks look intentional before adding hero assets. Build on the stock façade rules above: roof silhouettes, window groupings and distinct ground floors should reflect building age, use and frontage. A Pasila office slab and a Vallila apartment block should read differently even at tram speed. Keep the detailed trams and approved landmark work.
 - Make the pavement readable at a glance: continuous kerbs, planted strips and canopy, and props placed on the surfaces they belong to. Prefer coherent shapes and material contrasts to noisy detail or one-off overlays.
 - **Everyday street detail.** Add a little litter where it would naturally collect: a paper cup near a stop bin, a wrapper in a gutter or wet leaves against a kerb. Keep it sparse and varied by street use and season. Place it on the correct surface without cluttering rails, platforms, accessible paths or the view from the cab. Check ordinary streets on foot as well as from a moving tram.
-- **City wildlife.** Add pigeons and small birds around squares and parks, gulls along the waterfront, and occasional ducks or other animals where the habitat fits. Give them simple behaviour such as foraging, perching or scattering as a tram approaches. Keep animals out of closed spaces and active vehicle paths, and check that busy scenes still run smoothly on phone presets.
+
 - Give winter light a clear palette: cooler shade, warmer stops and lit windows, calmer colours in the distance. Preserve signal, kerb and rail legibility in every lighting preset. Don't rely on a retro filter to disguise terrain or geometry errors.
 - Judge the baseline on unretouched blocks, starting near Messukeskus. Compare moving cab and on-foot views in daylight and at winter dusk, across a tile boundary and a change of level. A result that only looks good at a showcase landmark does not pass.
 
 ### Priority defects and acceptance tests
 
 - **Avoid gridlock across the network.** Use the [traffic replay](traffic.md#traffic-rewrite-backlog) on different service days and times. Give vehicles room to leave a crossing before they enter. Keep a tram's claim during a genuine restart, release it when parked and retain physical clearance in both states. Diagnose chains of waiting cars, cycles and passengers missing their booked tram. Exercise the same cases without emergency recovery. Use timestamps and IDs only to reproduce failures. Require the same behaviour on other schedules.
-- **Formal verification of traffic deadlock-freedom (next).** Model the road/tram reservation protocol (`src/traffic/index.ts`, `clearance.ts`, `receiving.ts`, `turning.ts`) formally to prove (or find counterexamples for) absence of indefinite wait-for cycles (`car ↔ cycle ↔ tram`) under both 15 Hz and 60 Hz steps without emergency recovery. Key properties: (1) acyclic wait-for graph across crossing leases + `receivingPrefix` + `trapsPair`, (2) bounded dwell for any tram with a clear downstream rail, (3) no mutual wake-trap between unleased approaches.
+- **Extend traffic verification when replays expose new cases.** The [formal checker](https://github.com/emiliarepo/ratikka/pull/322) covers selected road/tram wait cycles. Require a reproducible runtime case and regression test before declaring a newly discovered jam fixed.
 - **Overnight jam-detection harness (`qa/jam_watch.py`).** Run `.venv/bin/python qa/jam_watch.py --hours 8 --rates 15,60 --no-recovery` overnight to sweep network scenarios across routes, days, times, and rates, logging every run to `.local/qa/jam-watch.jsonl` and deduplicated jam reproducers to `.local/qa/jam-watch-summary.json`.
 - **Rare winter track obstruction.** Try an optional driving scenario where a car parked too close to the rails blocks the tram’s swept path. Let the driver stop short, report the blockage and resume once it clears, rather than driving through or pushing the car. Test early visibility, braking on low adhesion, queue recovery and a clear-track control so ordinary parked cars don’t trigger the event.
 - **Shared termini.** [The revised timetable](start-slots.md) on main lets vehicles switch between 11 and 13 at Maistraatintori and between 6 and 8 at Arabianranta. Retain the 18:16 weekday and Saturday 07:30 depot checks. Distinguish useful open-door waits from queues. Inspect remaining closed-door holds, especially at H0238 and H0239.
@@ -110,9 +108,9 @@ Use Koirasaaret and the line 13 street work as references. Automate coverage of 
 - **Sunny streets.** [Daylight](daylight.md), [layered trees](flora.md) and [High street materials](ground-materials.md) are on main. Improve distant shade, tree transitions and ground contact at midday. Preserve warm sunsets and compare the same moving views for GPU time and memory on Light and High. Keep Godot and Rust comparisons for a later session.
 - **AAA-level graphics.** Aim for film-quality lighting, believable materials, detailed trees and grounded contact shadows in motion. Capture the same cab, street and window views by day, rain, sunset and night. Measure shimmer, frame times and memory against the previous release, including a lower-tier phone. Keep demanding effects optional. Compare renderers on these same shots.
 - **Artic X34 regression checks.** Retest the alternative front-door landing at Hietalahdentori and [mixed-fleet identity](fleet-acceptance.md) after the next city rebuild.
-- **Score and audio follow-up.** Extend the [shipped score](score.md) with additional weather and late-shift moods without repeating pieces or crowding out announcements. Verify touch unlock, pause, independent levels and streaming memory on phones.
+- **Score playback acceptance.** Rain, frost and evening harbour pieces have shipped. On phones, verify touch unlock, pause, independent levels and streaming memory, without crowding out announcements.
 - **Encounters.** Keep the current rotation stable while watched, and give new date-limited events at least a full month.
-- **Frequent public releases.** Group related sites and encounters into practical batches. Update the title history, package version and changelog for every new public edition and verify the existing canonical Site. Maintain a separate record of work still in review.
+- **Public releases.** Keep the title history, package version and English changelog aligned for versioned releases. [GitHub CI deploys main to Cloudflare Pages; packed city assets are managed separately in R2](web-edition.md).
 - **Retire Beta labels per service.** Check the whole ride both ways at normal and low simulation rates, including applicable weekdays or weekends, boarding, turning, interchange, and side streets. Resolve severe terrain faults and stalls, verify menu and map labels together, and record any remaining minor gaps. A completed building alone does not qualify a service.
 
 ## Regular routes and scenery
@@ -144,7 +142,6 @@ West Terminal 2, Parliament House, Karhupuisto, [Finlandia Hall](finlandia.md) a
 
 Retain the existing journey picker and original opening view. [Title, Pause, theme and release-history checks](menu.md) cover desktop and emulated touch. Verify touch and focus behaviour on physical phones and controller hardware. Keep the in-game “What’s new” and generated changelog in sync and in English.
 
-
 ## Release queue
 
 1. The [central network](central.md) is live with 13 numbered lines and both weekend variants. Keep weekday and weekend choices under test. H and N services stay off the playable list.
@@ -157,12 +154,12 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 ## Graphics and trees
 
 - **Walking and performance.** [Movement and the follow camera](walking.md) and [mesh retirement](memory.md) merged in #231. Check starting, braking, turning, stairs and boarding on keyboard, touch and controller. Revisit Pasila on a long Safari ride. Track actual memory growth separately from the size of retained meshes.
-- **Sky and cloud motion.** Replace the back-and-forth cloud jiggle with a coherent sky: cloud layers should drift continuously with the wind, evolve without obvious loops or resets, and stay stable as the camera moves. Keep day/night and weather transitions coherent with scene lighting. Verify in time-lapse and from a moving cab on High and phone presets.
+- **Evolving sky.** Continuous forward cloud drift shipped in 1.12.5. The remaining work is weather-driven evolution of cloud layers without obvious looping or resets, with coherent lighting transitions. Verify in time-lapse and from a moving cab on High and phone presets.
 - **Underground graphics.** Compare an approaching train, lit platforms and signage from each side. Check dark tunnel approaches and daylight exits on Light and High. Keep distant stations and outdoor scenery out of memory when they cannot be seen.
 
 **Priority 1.** Make the visual improvement apparent from a moving tram. Target stable shadows and fine detail, light and shade under vehicles and bridges, convincing glass and lit interiors, varied ground materials, winter snow cover, wet streets and water reflections. Compare the current game with proposed improvements in [matched moving scenes](engines.md#next-graphics-comparison). Keep expensive effects on High. Measure frame pacing and memory on lower settings too.
 
-- **Test tree transitions.** Follow the same row of trees from a passenger window, walk around one, then fly above it in Bird mode. Check summer and leafless views for visible X shapes, edge-on gaps, sudden jumps in size or colour, drifting shadows and flicker. Repeat on a phone preset with the same tree positions and route.
+- **Tree transition regression checks.** The 1.12.5 crown blend fixes the visible approach swap. Check passenger, walking and Bird views in summer and leafless weather, including phone presets, for shimmer or streaming reveals.
 
 ## Feature checks
 
@@ -172,7 +169,7 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 | 1 | One model of the city | In progress. Resolve disagreements in the compiler. Every tram, walking query, landmark and traffic path must agree with the drawn surface. Keep repeatable tests for failures reported in play. |
 | 1 | Lines 13 and 11 | [Line 13 is playable](northbound.md). Line 11 links [Koirasaaret](niemi.md) and [Haakoninlahdenpuisto](haakon.md) to both [Pasila approaches](esteri.md) and the [elevated footways](kansi-approaches.md). The Koirasaaret loop and both directions are playable. Prioritise the elevated approaches and street level around REDI. |
 | 1 | Everyday streets | Treat whole blocks as the baseline for each new line. Check street gradients, pavement and crossing continuity, rock cuts, house foundations and shopfront depth from the cab, passenger window and pavement. Sweep the entire corridor, including the gaps between stops. |
-| 1 | Exact playable map coverage | The map already uses compiled cells to gate pins and clip reference routes. Make the walkable boundary visible and verify it against player access, particularly holes, shorelines and decks, on desktop and phones. |
+| 1 | Playable boundary presentation | Compiled cells already gate pins and clip reference routes; the old dashed and shaded square masks were deliberately removed. Find a readable way to show exact coverage without bringing the masks back, and check holes, shorelines and decks on desktop and phones. |
 | 1 | Track continuity | [Verified branch contacts and mathematical sweeps](landings.md). Inspect every new point in motion and retain the Kaivokatu close camera. |
 | 1 | Street gradients and bridges | [Resolved four junctions](ajotie.md) in addition to the [Hakaniemi rebuild](landings.md). Recheck Pengerkatu, Siltavuorenranta and Abraham Wetterin tie against source and grade. |
 | 1 | Level crossings | [Paved the rail crossings](railcross.md), corrected over 1,000 [zebras](suojatie.md), and verified the [Koirasaarentie example](leikkaus.md) at 75 points. Audit the remaining ambiguous endpoints. |
@@ -192,7 +189,7 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 | 2 | Planting variety in a rebuilt city | Species, seeded crown variation and seasonal tinting are integrated on main. Bake the new inventory and check street beds, meadows, shores and courtyards in motion. Preserve sightlines, platform clearance and phone frame pacing. |
 | 1 | Light and materials | [Compared](renderers.md) contact shading, sun haze, moving reflections, wet paving, dusk water and crown lighting. Refine steep wet roads, articulated glazing and vehicle grounding. |
 | 2 | Finnish visual identity | Keep the approved pantograph wordmark, menu composition and illustrated loading sequence. Keep app and web icons independent of any one route. Use measured landmarks with restrained, stylised materials. Preserve the uncluttered physical driving desk. |
-| 1 | Graphics comparison | [Reopen both native options](engines.md#next-graphics-comparison) against the current game. Compare motion quality, lighting, materials, stability, frame pacing, memory and the cost of retaining web and mobile play. |
+
 | 2 | Portable clients | Keep deterministic simulation and compiled city data independent of Three.js. Verify both the HTML game and standalone Mac bundle. Maintain the native Godot Metal probe and the browser build on phones. |
 
 ## Already in the first public build
@@ -200,11 +197,11 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 - Drive, ride or walk the line 12 corridor, operate doors, ring the bell, switch cameras, explore the live map, choose time and season and resume a saved session. Line 12 was the first playable corridor.
 - The city X54 has a white cab, round green side transition and yellow roof accent.
 - The University metro entrance and stairs, Hiekkasilta at Nihti, the station square kiosk and shelters and the stylised Ateneum replace earlier gaps. Recheck the surrounding grades and crossings as terrain changes.
-- The [public edition](https://ratikka.emialis.chatgpt.site/) uses the original address. The longer ratikka-helsinki address forwards players and credits links here. Publish game updates only to the canonical site. Retain the earlier build and the ignored source archive for recovery.
+- Production runs at [ratikka.emiliarepo.dev](https://ratikka.emiliarepo.dev/) via GitHub CI and Cloudflare. The original Sites address is historical and is not a publishing target.
 
 ## Owner requests • 13 December 2026
 
-- **Physical season and weather effects.** Build on the four independent seasonal presets. Improve road treatment, snow depth, adhesion, visible breath and ambient sound. Check twilight and underpass legibility in each.
+- **Further physical weather effects.** Seasonal adhesion, wheel slip and gusts are already implemented. Explore road treatment, snow depth, visible breath and ambient sound; keep twilight and underpass views readable.
 - **Older Helsinki rolling stock.** Expand beyond the Artic family. Research the Valmet articulated generations, low-floor rebuilds and historic two-axle cars. Give each its correct profile, paint, doors, cab, wheelbase, motor character, period route board, operating constraints and compatible routes. Keep operator liveries and archive photography documented.
 - **Every seat should work.** Allow the player to sit at either driving desk and choose any passenger seat, including those in the articulated sections. Derive camera anchors from the same seat placements as the mesh. Keep sightlines correct through curves and let players stand up, change seats, board and leave through open doors.
 - **First and third person.** Bring both perspectives to walking and to tram travel where appropriate. Preserve heading and seat selection when switching. Keep the third-person camera clear of walls and overhead wires and show the player's own character on foot.
@@ -217,7 +214,7 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 - Expand car and pedestrian routing into full persistent journeys and boarding groups. Derive signalling, actual speed zones and intersection behaviour from verified infrastructure.
 - Review historic landmarks from street level and model missing entrances and storefronts.
 - The expanded game has [ten original scenes](hetki.md), [three in Kamppi](events.md#kamppi-at-simonkatu), [18 seasonal and neighbourhood encounters](events.md#original-winter-installations) and two later groups of 17 and 16. Keep adding batches of 15–20. Revisit quiet intervals and hold each choice steady while watched. Make seasonal events available throughout the selected season or for at least a month.
-- **Local conversations.** Expand voiced coverage beyond the [current pack](voices.md). Keep captions and the synthetic voice disclosure, and compare volume from the street and behind glass.
+- **Voiced encounter follow-up.** The 1.12.0 batch added 32 voiced encounters. For future curated scenes, retain captions and the synthetic voice disclosure and compare volume from the street and behind glass.
 - **Next-stop announcements.** Restore missing [bilingual PA](announcements.md) coverage: 1.9.0's voice inventory dropped recordings for 88 stop codes served in 1.8.4. Compare the packed index to actual service stop codes and check pronunciation, vehicle changes, saved rides and mute. For trams, use a natural-sounding female PA voice with clear Finnish and Swedish pronunciation and a convincing onboard-speaker sound. Play the call on approach to the upcoming stop rather than immediately after leaving the previous one. Let the full bilingual call finish before arrival on both short and long stop spacings; check for repeats after reversing or resuming a saved ride.
 - [Six vessels](marine.md) follow surveyed water and pass beneath the bridges. Next check shoreline activity and the movement of passengers at real landings.
 
