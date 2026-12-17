@@ -187,3 +187,29 @@ def test_tapiola_on_source_cannot_pack_but_render_berth_is_checked():
         assert c['testedJambs']==72
         assert c['doorGapRangeMetres']==pytest.approx([.08,.08],abs=.001)
     assert all(h['islandEdgeMarginMetres']>5 for h in fixture['hallAnchors'].values())
+
+
+def test_tapiola_foot_and_feed_controls_do_not_register_a_station():
+    from qa.metro_tapiola_endpoints import inspect
+
+    pbf,feed = CACHE/'osm/Helsinki.osm.pbf', CACHE/'hsl/hsl.zip'
+    if not pbf.is_file() or not feed.is_file():
+        pytest.skip('Tapiola independent-control audit requires pinned OSM and HSL')
+    evidence = inspect(pbf,feed)
+    assert 'no playable pack' in evidence['status']
+    assert evidence['reusedFootNodeIds'] == [4683865933,4683865912]
+    assert evidence['bankFeet'] == [[559493968],[559493968,474426739]]
+    assert not evidence['gtfsIncludesPathways']
+    maps = evidence['schematics']
+    assert not maps['metricGeoregistration']
+    assert maps['hslFigurativeProjectionAtNominal90m'][1] < 70
+    assert maps['adTreadOrApronAtNominal90m'][0] < 79.87 < maps['adTreadOrApronAtNominal90m'][1]
+    assert maps['adLowerTreadGlyphWidths'] == [252.,253.]
+    assert maps['osmLowerWayLengthMetres'] == pytest.approx([14.062,16.583],abs=.004)
+    for record in evidence['byDirection']:
+        assert 10.1 < record['footOnlyUncertaintyMetres'] < 10.2
+        assert record['maxCentreOffsetIfFeetAnywhere'] > record['cappedDoorCentreInterval'][1]
+        assert 1.3 < record['adApparentCentreIntervalIfDiagramScaled'][1] < 1.4
+        assert record['gtfsLocationType'] == '0'
+        assert -26 < record['gtfsAlongTrackFromCandidate'] < -24
+        assert record['osmGtfsDistance'] > 12
