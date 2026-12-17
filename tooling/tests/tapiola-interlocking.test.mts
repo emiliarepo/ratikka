@@ -203,3 +203,19 @@ test('exact source: dynamic authorities for all 876 turnbacks in a full pinned s
   assert.deepEqual(replay.frames(),[])
   assert.deepEqual(replay.checkpoint().main,{})
 })
+
+test('Tapiola renderer fixture cannot become a game pack or add a fake entrance',{
+  skip:!existsSync('.local/tapiola-ref/render-only.json')||!existsSync('.local/metro-aalto/metro.rc'),
+},async()=>{
+  const {readMetro}=await import('../web/metro/data.js')
+  const {gunzipSync}=await import('node:zlib')
+  const fixture=JSON.parse(readFileSync('.local/tapiola-ref/render-only.json','utf8'))
+  assert.equal(fixture.schema,'ratikka:tapiola-render-only:v1')
+  assert.equal(fixture.playable,false)
+  assert.equal(fixture.geometryAcceptedForRuntime,false)
+  assert.throws(()=>readMetro(fixture),/Invalid metro coverage/)
+  const baseline=JSON.parse(gunzipSync(readFileSync('.local/metro-aalto/metro.rc')).toString())
+  assert.equal(readMetro(baseline).stations.length,12)
+  baseline.stations.unshift(fixture.stationFixture)
+  assert.throws(()=>readMetro(baseline),/Invalid metro station/)
+})

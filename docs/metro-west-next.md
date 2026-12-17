@@ -76,6 +76,25 @@ Per-trip HSL access, exact pinned service week:
 
 Show HSL destination separately from the simulator's playable endpoint. An M1 westbound train continues towards Kivenlahti in the feed, even when the game ends the ride at Tapiola. Source M2 first/last calls are not through calls; keep the real eastbound exceptions. The feed has no block ID, so do not equate any outbound departure with a specific inbound physical vehicle.
 
+### The optional 13-station pack fails closed
+
+The 90 m built length described by the operator is not in question. The two current OSM side polygons may be incomplete or mapped to only part of the platform. Projected along their respective axes, they cover 79.874 m / 79.889 m. Even if the berth can rotate arbitrarily and bend to the existing minimum game radius, the outline diameters force a residual of at least 4.559 m / 4.571 m somewhere along the pair of ends. Both exceed the normal 3.5 m source limit before measuring transverse error. The best-fit longitudinal translations of the independently fitted straight sides still leave 8.128 m / 5.069 m. Moving the stop by a few centimetres or treating an 80 m outline as a 90 m as-built edge does not solve it. Do not set an exceptional edge tolerance or place a shorter platform here.
+
+The operator's [APRT comparison of Tapiola against the stadium](https://www.lansimetro.fi/wp/wp-content/uploads/2017/03/tapiola_vs_stadion.jpg) confirms massing but is a perspective rendered against an unrelated site, not a local map. The [JCDecaux Tapiola plan](https://www.jcdecaux.fi/hubfs/Kaupunkidigit%20-%20ESPOO/metroasematapiola.pdf) independently shows the two actual platform banks and the long adjacent gallery; it has no scale or coordinate controls. Architect-commissioned [2017 photographs](https://www.kuvio.com/projektit/tapiolan-metroasema) and the HSL map help verify finishes, forms and level topology without establishing projected platform edges. For the next acceptance attempt, obtain a public as-built (or publisher-authorized) plan with horizontal CRS or at least three registered deck-level landmarks, both boarding ends and a vertical datum. Then rerun the ordinary residual and both scene traversals. No external request has been sent.
+
+The release path also needs evidence for the public entrance thresholds and per-trip access representation. The render fixture deliberately lists none: A and B intersect the generated shell, and open grade near G or H does not establish a correctly connected terminal/level-1 threshold. M1 through, M2 terminal/origin and occasional through M2 counts remain separate in the audit. They are **not** flattened into the v1 run format to force game support.
+
+```sh
+# Returns exit 2 with exact residuals on stderr and no bundle on stdout.
+.venv/bin/python -m qa.metro_tapiola_fixture --require-runtime
+
+# Offline architecture review only; never rename/copy this into web/city.
+.venv/bin/python -m qa.metro_tapiola_fixture > .local/tapiola-ref/render-only.json
+node --test tests/tapiola-interlocking.test.mjs
+```
+
+The optional artifact has an explicitly render-only schema and no game version, loaded services, collision/signal controls, map entries or Save/Continue. Both the raw artifact and grafting its entrance-less object into the 12-stop pack are rejected by the normal browser reader. Built consistently against its own hypotheses, the display berth gives both stopped M300s correct floor/gap in 144 jamb samples and puts both known lower stairs onto its own walk surface. This only certifies the isolated render alignment, not an actual playable station.
+
 ### Tapiola vertical hypothesis (not a pack)
 
 [Espoo/HKP's 2018 west-facing section, Appendix 1 page 2](https://espoo.oncloudos.com/kokous/2022722-27-152537.PDF#page=2) draws the metro chamber below labelled +12.8 and +1.0 floors. Calibrate only the visible floor strokes in the published drawing, not the presentation's stated sheet scale. Its +7.8 mid-level control falls inside the independent predicted range; [the adjacent HKP planning sections](https://admin.espoo.fi/sites/default/files/2021-04/Tapiolan%20keskus%20210430%20kaavaselostus%20KSL%2010.4.2019%20Ei%20saavutettava.pdf) also label +7.8 and +1.0 as separate floor levels. Neither drawing extracted here identifies national datum for its metro cut. [Espoo zoning rules for drawing 6315 / plan 920200](https://kartat.espoo.fi/documents/kaavamaaraykset/920200.pdf#page=2) explicitly use N60 and distinguish platform height from approximate **upper rail elevation bounds**; those rules are not the underlying height sheet or a survey.
