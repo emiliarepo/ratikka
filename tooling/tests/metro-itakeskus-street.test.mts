@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {doors,itisWorld,localWalk,platformY,streetY} from '../web/metro/itakeskus/layout.js'
+import {doors,itisMallSides,itisWorld,localWalk,platformY,streetY} from '../web/metro/itakeskus/layout.js'
 import {advanceItisProof,itisProofFoot,itisStreetRoute,itisVestibule,streetTie} from '../web/metro/itakeskus/street-proof.js'
 import type {Point} from '../web/metro/stations/frame.js'
 
@@ -15,6 +15,19 @@ test('source doorway coordinates distinguish street, corner and hall in the D ve
   }
   assert.ok(Math.abs(itisVestibule.outer.p[0]-itisVestibule.join.p[0])<.025)
   assert.ok(Math.abs(itisVestibule.join.p[1]-itisVestibule.hall.p[1])<.062)
+})
+
+test("D turns right from the street, then keeps the mall side on the left looking down",()=>{
+  const {outer,join,hall,mall}=itisVestibule
+  const dx=join.p[0]-outer.p[0],dz=join.p[1]-outer.p[1]
+  assert.equal(mall.id,'w52087497')
+  // Counterclockwise in local x,z means camera-right in this y-up system.
+  const right=(x:number,z:number)=>dx*z-dz*x
+  assert.ok(right(hall.p[0]-join.p[0],hall.p[1]-join.p[1])>25)
+  assert.ok(Math.abs(right(mall.toward[0]-join.p[0],mall.toward[1]-join.p[1]))<2.2)
+  assert.equal(itisMallSides.mallZ,23.55)
+  assert.equal(itisMallSides.glassZ,16.42)
+  assert.ok(itisMallSides.mallZ>hall.p[1]&&hall.p[1]>itisMallSides.glassZ)
 })
 
 test('C follows the actual Tallinnanaukio link before joining its westbound platform walk',()=>{

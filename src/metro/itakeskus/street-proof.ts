@@ -1,4 +1,4 @@
-import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial} from 'three'
+import {BufferGeometry,CanvasTexture,Color,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {doors,itisWorld,streetY} from './layout.js'
 import {derivedStreets,streetFaces,streetVerts} from './street-faces.js'
@@ -14,7 +14,7 @@ export const itisVestibule={
   hall:{id:doors.D.id,p:doors.D.at},
   // There is a lateral public mall connection here in real life.
   // This is its observed corner only, not a second selectable game exit.
-  mallDirection:'local positive z',
+  mall:{id:'w52087497',toward:[112.88,47.41] as Q},
 }
 export const streetTie={at:derivedStreets.A[0],packedY:10.493}
 const colors=[0xa48676,0xa6a597,0x939390,0xb3ada1,0x8c8780]
@@ -82,6 +82,36 @@ export function itisStreetRoute(door:Door) {
   return way
 }
 
+function vestibuleSigns(group:Group,x:number,out:number,back:number){
+  const c=document.createElement('canvas')
+  c.width=640;c.height=192
+  const p=c.getContext('2d')!
+  const labels=[
+    ['M   Itäkeskus  ·  Östra centrum','D'],
+    ['M   Metro / Tunnelbana','→'],
+  ]
+  for(const [i,[title,token]] of labels.entries()){
+    p.fillStyle='#bd241b';p.fillRect(0,i*96,640,72)
+    p.fillStyle='#fff3e1';p.fillRect(0,i*96+72,640,24)
+    p.font='bold 34px system-ui';p.fillText(title,12,i*96+50,520)
+    p.font='bold 45px system-ui';p.textAlign='right';p.fillText(token,619,i*96+53)
+    p.textAlign='left'
+  }
+  const map=new CanvasTexture(c)
+  map.colorSpace=SRGBColorSpace;map.anisotropy=4
+  const b=new Batch(itisWorld,map)
+  function front(z:number,min:number,max:number,y:number,i:number){
+    // A player facing local +z sees decreasing x as screen-right.
+    const bottom=1-(i+1)*.5
+    b.quad([max,y,z],[min,y,z],[min,y+.31,z],[max,y+.31,z],
+      0xffffff,undefined,1,.5,bottom)
+  }
+  front(out-.086,x-1.42,x+1.42,13.50,0)
+  front(back-.085,x-1.45,x+1.45,13.49,1)
+  const dispose=b.finish(group)
+  return ()=>{dispose();map.dispose()}
+}
+
 function vestibuleShell(group:Group) {
   const b=new Batch(itisWorld),g=windowBatch()
   const z=itisVestibule.outer.p[1],x=itisVestibule.outer.p[0]
@@ -100,7 +130,7 @@ function vestibuleShell(group:Group) {
     b.box(seenFromFront+k*1.36,bottom+1.009,z+.038,.244,.041,.065,0x939e96)
   }
   b.box(x,bottom+2.42,z,r-l,.261,.122,0xb32c21)
-  b.box(x,bottom+2.55,z-.085,2.93,.079,.03,0xffeee2)
+  b.box(x,bottom+2.55,z-.056,2.93,.094,.035,0xffeee2)
   b.box((l+r)*.5,top-.16,(z+back)*.5,r-l,.151,back-z,0xafaaa0)
   b.box(r,bottom,(z+back)*.5,.115,top-bottom,back-z,0xb8b8b2)
   b.box(l,bottom,(z+18.45)*.5,.103,top-bottom,18.45-z,0xaaa79c)
@@ -111,14 +141,15 @@ function vestibuleShell(group:Group) {
     g.add([106.49,bottom+.075,t],[l,bottom+.075,t],[l,top-.24,t],[106.49,top-.24,t],0x8dabae)
     for(let w=106.74;w<l;w+=1.17)b.box(w,bottom+.061,t,.044,top-bottom-.23,.077,0x494b47)
   }
-  // Mall wing reads as a distinct inward-facing glazed junction. No
-  // bulk cut, no tram / platform / door registrations are part of this kit.
+  // w52087497 continues ahead into Itis. Retain the glazed reveal instead
+  // of inventing an interior or turning it into a second Metro doorway.
+  // The actual Metro branch leaves to the viewer's right here (decreasing x).
   b.box((l+r)*.5,bottom+.07,back,r-l,.153,.143,0x7d7e76)
   g.add([l,bottom+.208,back],[r,bottom+.208,back],[r,top-.19,back],[l,top-.19,back],0x769199)
   for(const k of [-1,0,1])b.box(x+k*1.09,bottom+.17,back,.058,top-bottom-.27,.101,0x505751)
   b.box(x,bottom+2.45,back,r-l,.183,.123,0xdedacc)
-  const a=b.finish(group),d=g.finish(group)
-  return ()=>{a();d()}
+  const a=b.finish(group),d=g.finish(group),signs=vestibuleSigns(group,x,z,back)
+  return ()=>{a();d();signs()}
 }
 
 export function buildItisStreetProof(group:Group){

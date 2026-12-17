@@ -75,6 +75,11 @@ KIT = r"""async payload=>{
     if(probe([x,y,13.4],[x,y,16.3],street.children).length)
       throw Error('New vestibule itself obstructs D '+[x,y])
   }
+  // A down-bank viewer faces -x: positive z left, negative z right.
+  // Material classification requires actual opaque vs glazed geometry.
+  const side=(z)=>probe([82.95,streetY+1.68,19.34],[82.95,streetY+1.68,z],street.children)[0]
+  if(side(24)?.object.material.transparent || !side(16)?.object.material.transparent)
+    throw Error('D descent no longer shows opaque mall left/glazed right')
   window.stepProof=({door,hz})=>{
     const route=itisStreetRoute(door),speed=2.28
     let pos=[streetTie.at[0],streetTie.packedY,streetTie.at[1]]
@@ -99,36 +104,38 @@ KIT = r"""async payload=>{
     }
     return {door,hz,count,rays,drift:Math.hypot(pos[0]-streetTie.at[0],pos[2]-streetTie.at[1]),min}
   }
-  window.stepCInterior=hz=>{
-    const route=itisStreetRoute('C'),p=route.at(-1),hint=localWalk('C','westbound')
+  const {escalatorHeight}=await import('/metro/escalator/index.js')
+  window.stepInterior=({door,hz})=>{
+    const route=itisStreetRoute(door),p=route.at(-1),hint=localWalk(door,door==='C'?'westbound':'eastbound')
     const interior=[p,...hint.path.slice(2)],speed=2.28
     let feet=p,seen=0,oldRoofIntrusions=0,maxYJump=0,minClearance=Infinity
     for(const run of [interior,interior.toReversed()])for(let i=1;i<run.length;i++){
       const a=run[i-1],b=run[i],d=Math.hypot(a[0]-b[0],a[2]-b[2]),n=Math.ceil(d*hz/speed)
       for(let j=1;j<=n;j++){
         const f=j/n,x=a[0]+(b[0]-a[0])*f,z=a[2]+(b[2]-a[2])*f
-        const base=a[1]+(b[1]-a[1])*f
+        const moving=door==='D'&&Math.abs(a[1]-b[1])>3
+        const base=moving?platformY+escalatorHeight(x-hint.bank.bottom,d,streetY-platformY):a[1]+(b[1]-a[1])*f
         const support=probe([x,base+.24,z],[x,base-.24,z],street.children)
         const y=support[0]?.point.y
         if(y===undefined||Math.abs(y-base)>.185)
-          throw Error('C missing contact at '+[x,base,z,y])
-        if(Math.abs(y-feet[1])>.183)throw Error('C vertical step '+[x,y,z,feet])
+          throw Error(door+' missing contact at '+[x,base,z,y])
+        if(Math.abs(y-feet[1])>.183)throw Error(door+' vertical step '+[x,y,z,feet])
         maxYJump=Math.max(maxYJump,Math.abs(y-feet[1]))
-        const body=probe([x,y+2.28,z],[x,y+.19,z],street.children)
-        if(probe([x,y+2.28,z],[x,y+.19,z],[nativeC]).length)oldRoofIntrusions++
-        if(body.length)throw Error('C headroom intrusion at '+[x,y,z,body[0].point.y])
+        const body=probe([x,y+2.28,z],[x,y+.19,z],door==='D'?[...street.children,cut]:street.children)
+        if(door==='C'&&probe([x,y+2.28,z],[x,y+.19,z],[nativeC]).length)oldRoofIntrusions++
+        if(body.length)throw Error(door+' headroom intrusion at '+[x,y,z,body[0].point.y])
         const tall=probe([x,y+12,z],[x,y+2.28,z],street.children)
         minClearance=Math.min(minClearance,...tall.map(h=>h.point.y-y))
         feet=[x,y,z]
         seen++
       }
       if(i===run.length-1&&run===interior&&Math.abs(feet[1]-platformY)>.012)
-        throw Error('C exits onto the wrong deck '+feet)
+        throw Error(door+' exits onto the wrong deck '+feet)
     }
     const drift=Math.hypot(...feet.map((x,i)=>x-p[i]))
-    if(drift>.015)throw Error('C city handoff did not return '+[feet,p])
-    if(!oldRoofIntrusions)throw Error('Missing stock C lower roof intrusion control')
-    return {hz,seen,oldRoofIntrusions,maxYJump,minClearance,drift}
+    if(drift>.015)throw Error(door+' city handoff did not return '+[feet,p])
+    if(door==='C'&&!oldRoofIntrusions)throw Error('Missing stock C lower roof intrusion control')
+    return {door,hz,seen,oldRoofIntrusions,maxYJump,minClearance,drift}
   }
   for(const z of [.959-.5,.959,.959+.5])for(const h of [.3,1.66,2.23]){
     if(probe([106.33,streetY+h,z],[104.68,streetY+h,z],[...street.children,nativeC]).length)
@@ -142,7 +149,10 @@ KIT = r"""async payload=>{
     'C-boarding': [[65.7,7.97,2.9],[44.84,7.99,2.92]],
     'D-blocked': [[110.65,12.56,10.52],[112.57,12.72,16.6]],
     'D-open': [[110.65,12.56,10.52],[112.57,12.72,16.6]],
+    'D-street-in': [[112.54,12.64,16.84],[112.41,12.64,21.82]],
     'D-turn': [[112.37,12.64,18.39],[106.39,12.48,20.18]],
+    'D-bank-down': [[84.16,12.56,19.35],[68.03,7.99,19.30]],
+    'D-hall-out': [[102.35,12.57,20.03],[112.18,12.63,20.11]],
   }
   window.frame=name=>{
     const [eye,target]=frames[name]
@@ -184,9 +194,11 @@ def check(city, out):
                     report=page.evaluate('args=>stepProof(args)',dict(door=letter,hz=hz))
                     assert report['drift'] < .001, report
                     print(report, flush=True)
-            for hz in (15,60):
-                print('C exterior to westbound landing to exterior:',
-                      page.evaluate('hz=>stepCInterior(hz)', hz), flush=True)
+            for door in ('C','D'):
+                for hz in (15,60):
+                    print('City threshold to platform landing and return:',
+                          page.evaluate('args=>stepInterior(args)', dict(door=door,hz=hz)),
+                          flush=True)
             assert not errors, errors
 
 if __name__ == '__main__':

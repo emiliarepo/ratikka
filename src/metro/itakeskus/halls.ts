@@ -1,7 +1,7 @@
 import {BoxGeometry,BufferGeometry,CanvasTexture,Color,DoubleSide,DynamicDrawUsage,Float32BufferAttribute,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
-import {banks,doors,footprints,itisWorld,platformY,streetY,type Bank,type XY} from './layout.js'
+import {banks,doors,footprints,itisMallSides,itisWorld,platformY,streetY,type Bank,type XY} from './layout.js'
 
 const red=0x9e2521,trim=0x342c28,iron=0x4a4b49,silver=0x8e9694,warm=0xffeed4
 const white=0xe0ded3,rough=0x77736a
@@ -118,17 +118,26 @@ function facade(b:Batch,g:Windows,zone:Zone){
         const s=lo+(hi-lo)*j/n,t=lo+(hi-lo)*(j+1)/n
         // Western hall has alternating enamel service panels among the
         // larger clear panes. Itis-side link retains its blank mall wall.
-        const opaque=zone==='west'&&(i===1||i===2&&j<7||i===7&&j>3)||
-          zone==='mall'&&i===3
-        panel(s,t,y,sill,red)
+        const mallWall=zone==='mall'&&a[1]===itisMallSides.mallZ&&e[1]===itisMallSides.mallZ
+        const opaque=zone==='west'&&(i===1||i===2&&j<7||i===7&&j>3)
+        if(mallWall){
+          panel(s,t,y,y+.12,0x6d6960)
+          panel(s,t,y+.12,y+1.79,white)
+          panel(s,t,y+1.79,y+1.85,0xa9a397)
+          panel(s,t,y+1.85,wallTop-.072,0xe8e5da)
+          panel(s,t,wallTop-.072,wallTop,0xaaa799)
+          stud(s,y,wallTop,.074)
+          continue
+        }
+        panel(s,t,y,sill,zone==='mall'?0x464745:red)
         panel(s,t,transom,transom+.063,trim)
         panel(s,t,sill+.04,sill+.097,trim)
         panel(s,t,wallTop-.087,wallTop,zone==='west'?red:trim)
         if(opaque){
-          panel(s,t,sill,wallTop-.079,zone==='mall'?white:(j%3===0?0xab3429:red))
+          panel(s,t,sill,wallTop-.079,(j%3===0?0xab3429:red))
           panel(s,t,y+1.78,y+1.838,trim,.007)
         }else{
-          g.add(at(s,sill),at(t,sill),at(t,wallTop-.061),at(s,wallTop-.061),i%2===0?0x91aebb:0x98b7bf)
+          g.add(at(s,sill),at(t,sill),at(t,wallTop-.061),at(s,wallTop-.061),zone==='mall'?0x6b899f:i%2===0?0x91aebb:0x98b7bf)
           panel(s,t,y+1.69,y+1.765,trim)
         }
         stud(s,y,wallTop,.1)
@@ -149,8 +158,24 @@ function truss(b:Batch,a:Point,c:Point,r:number,color:number) {
 }
 
 function roof(b:Batch,g:Windows,zone:Zone,high:boolean){
-  const [a,e,l,r]=zone==='west'?[-68,4.47,.31,20.17]:
-    zone==='east'?[71.2,105.06,-2.31,5.03]:[67.42,106.49,16.42,23.55]
+  if(zone==='mall'){
+    const [a,e,l,r]=[67.42,106.49,itisMallSides.glassZ,itisMallSides.mallZ]
+    const strip=y+3.28,c=(l+r)/2
+    b.quad([a,strip,l],[e,strip,l],[e,strip,r],[a,strip,r],0xd0c8b7,[.91,1.02,1.08,.94])
+    if(high)for(let f=l+.14;f<r;f+=.133)
+      b.quad([a,strip-.009,f],[e,strip-.009,f],[e,strip-.009,f+.011],[a,strip-.009,f+.011],0xada99c)
+    for(let x=a+.44;x<e;x+=3.02){
+      b.box(x,strip-.21,c,.079,.185,r-l,0xc0baac)
+      for(const k of [-1,1]){
+        truss(b,[x,strip-.26,c+k*.2],[x,strip-.045,c+k*2.7],.032,0xb6b0a1)
+        const z=c+k*1.7
+        b.box(x-.95,strip-.182,z,.12,.166,.12,white)
+        b.box(x-.95,strip-.207,z,.098,.029,.098,warm)
+      }
+    }
+    return
+  }
+  const [a,e,l,r]=zone==='west'?[-68,4.47,.31,20.17]:[71.2,105.06,-2.31,5.03]
   const z=(l+r)/2,half=(r-l)/2
   const skin=y+4.18,outer=y+3.26,inset=zone==='west'?2.08:1.04
   const core=half-inset,beam=zone==='west'?red:iron
@@ -174,21 +199,16 @@ function roof(b:Batch,g:Windows,zone:Zone,high:boolean){
     }
     for(const d of zone==='west'?[-6.3,-2.1,2.1,6.3]:[-2.2,0,2.2]){
       const zz=z+d
-      if(zone==='mall'){
-        b.box(x,skin-.29,zz,.101,.21,.103,white)
-        b.box(x,skin-.303,zz,.084,.013,.087,warm)
-      }else{
-        // Photographed brick-red suspended baffles with crossed strips
-        // in C were added by the 2026 refurbishment.
-        const reddish=zone==='east'
-        const low=skin-(reddish?.48:.31)
-        b.box(x,low,zz,reddish?.96:1.63,.133,reddish?1.03:.23,reddish?red:iron)
-        const w=reddish?.54:.765
-        b.quad([x-w,low-.015,zz-.025],[x+w,low-.015,zz-.025],[x+w,low-.015,zz+.025],
-          [x-w,low-.015,zz+.025],warm,[1.53,1.51,1.48,1.45])
-        if(reddish)b.quad([x-.236,low-.019,zz-.57],[x-.191,low-.019,zz-.57],
-          [x-.191,low-.019,zz+.57],[x-.236,low-.019,zz+.57],0xfffbdf,[1.38,1.4,1.42,1.41])
-      }
+      // Photographed brick-red suspended baffles with crossed strips
+      // in C were added by the 2026 refurbishment.
+      const reddish=zone==='east'
+      const low=skin-(reddish?.48:.31)
+      b.box(x,low,zz,reddish?.96:1.63,.133,reddish?1.03:.23,reddish?red:iron)
+      const w=reddish?.54:.765
+      b.quad([x-w,low-.015,zz-.025],[x+w,low-.015,zz-.025],[x+w,low-.015,zz+.025],
+        [x-w,low-.015,zz+.025],warm,[1.53,1.51,1.48,1.45])
+      if(reddish)b.quad([x-.236,low-.019,zz-.57],[x-.191,low-.019,zz-.57],
+        [x-.191,low-.019,zz+.57],[x-.236,low-.019,zz+.57],0xfffbdf,[1.38,1.4,1.42,1.41])
     }
   }
   if(high)for(let f=z-core+.12;f<z+core;f+=.105){
@@ -308,7 +328,7 @@ function drawSigns(group:Group){
     'Itäkeskus  ·  Östra centrum',
     'Keskusta / Centrum',
     'Vuosaari / Nordsjö    Mellunmäki / Mellungsbacka',
-    'Itis / Köpcentrum'
+    'Tallinnanaukio / Revalsplan'
   ]
   for(const [i,t] of rows.entries()){
     a.fillStyle='#bd241b';a.fillRect(0,128*i,1024,73)
@@ -331,7 +351,12 @@ function drawSigns(group:Group){
   sign([-33,y+2.6,5.3],[-36.14,y+2.6,5.3],0)
   sign([-36.14,y+2.6,14.971],[-33,y+2.6,14.971],0)
   sign([105.12,y+2.595,2.4],[105.12,y+2.595,-.52],0)
-  sign([106.51,y+2.595,21.64],[106.51,y+2.595,18.42],3)
+  // D at the street remains lettered; the guide repeats the metro name
+  // without D on the inward ticket-hall face. Read each side independently.
+  const unlettered=[106.53,y+2.595,21.64] as Point,unletteredRight=[106.53,y+2.595,18.42] as Point
+  b.box(106.49,y+2.586,20.03,.064,.427,3.24,0x413b32)
+  sign(unlettered,unletteredRight,0)
+  sign([106.45,y+2.595,18.42],[106.45,y+2.595,21.64],3)
   for(const [x,z,r,k] of [[-11.06,4,1,-1],[-11.01,18.65,2,-1],[89.64,1.97,1,1],[84.74,19.34,2,1]]){
     const p:Point=[x,y+2.33,z+k*2.35],q:Point=[x,y+2.33,z-k*2.35]
     sign(p,q,r)
