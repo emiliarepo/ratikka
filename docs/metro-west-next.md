@@ -76,7 +76,29 @@ Per-trip HSL access, exact pinned service week:
 
 Show HSL destination separately from the simulator's playable endpoint. An M1 westbound train continues towards Kivenlahti in the feed, even when the game ends the ride at Tapiola. Source M2 first/last calls are not through calls; keep the real eastbound exceptions. The feed has no block ID, so do not equate any outbound departure with a specific inbound physical vehicle.
 
-Neither M2 route relation has the west beyond-platform main-line ways; M1 tails use ways 207528201 and 559401421. The reversal pocket is separate from the through alignment: westbound junction n3932104725 → spur w390061012 → n3932104734 → continue farther west on w390061013 towards dead end n3932104736 before reversing; the eastbound return goes via n3932104717 onto w207528201. Furthest mapped extent is around local x=−8557 m, outside the rendered city. The compiled HRI terrain raster covers the 350 m ordinary through leads; NLS elevation raster L4131H also covers the longer mapped siding. Reacquire timing and verify rail height separately. Main-line switch centres are roughly 377 m and 380 m from the berth centres; at least another 44.11 m is needed to clear either one with the whole M300, before any safety margin. The current generic 350 m tails and independent directional timetables are not a physical turnback. A later model must reserve the spur and both merges, keep closed doors during the non-passenger move, allow the M1 through trains and simulate held/stalled approaches without overlap, teleporting passengers or deadlock. No real-world signals are asserted.
+### Private turnback feasibility
+
+Neither M2 route relation has the west beyond-platform main-line ways; M1 tails use ways 207528201 and 559401421. The reversal pocket is separate from the through alignment: westbound junction n3932104725 → spur w390061012 → n3932104734 → continue farther west on w390061013 towards dead end n3932104736 before reversing; the eastbound return goes via n3932104717 onto w207528201. The primary turnout distances are 161.82 m west / 190.93 m east from the provisional berth centres; the more distant **central fork** is 377.25 m / 380.04 m from those berths. Choose a provisional reversing marker 65 m beyond the fork. The centre-to-centre moves are 442.25 m / 445.04 m, the M300's rear clears the fork by 20.89 m and its nose is 189.79 m from the mapped dead end. The through tracks remain independent. [The municipality's track/signalling work summary](https://espoo.oncloudos.com/kokous/20251462-5-301996.PDF#page=13) confirms work at this turnaround, but does not publish as-built signal locations or operating rules.
+
+The full four-car articulated footprint, not just track centreline, sets mutual exclusion:
+
+| Replay stage | Candidate QA gate |
+| --- | --- |
+| Westbound berth → spur | Clear and hold the west main; stop at centre s=262 m, beyond the conservative west conflict strip ending at 258.38 m. |
+| West staging → reversing marker | Claim the central pocket and wait for any returning train's centre to pass s=185 m on the east path. |
+| Reversing marker → east staging | Stop, change cab for 35 simulation seconds, keep the same train identity, then move to s=140 m (east conflict strip starts at 151.30 m). |
+| East staging → eastbound berth | Wait for east main to clear. After reaching the berth, allow 12 s for boarding before handoff; the main remains occupied until the current departure is explicitly clear. |
+
+At ≤1 m sampling the candidate holds have 3.307 m minimum swept polygon clearance between an entering train and any returning pose, and 3.788 m between an incoming train beyond the hold and a return after fork release. Moving the west hold to 315 m or allowing east release at 155 m fails the whole-train check. This is a planar game clearance check, not a rail safety design. For timetable capacity the nominal moves take 31 + 25 + 22 + 34 s, plus the 35 s cab change and any hold. The private oracle pairs all 876 terminal arrivals with the 876 origins in chronological order; the pairing is a feasible fleet pattern, not observed train-block data. The 67 real M2 through calls do not use the pocket. The full pinned-week replay gives each through call a conservative ±60 s main occupancy window, keeps the east berth occupied through boarding and to 30 s after departure, and finds no conflicts or late scheduled departures. Separately, force the simulated M1 to stall and hold both branch approaches, exercise pause/Continue during motion, reverse at zero speed, and rehearse every published departure under the same game frame clamp. Duration/hold assumptions are not published speed limits or live signal timing.
+
+```sh
+.venv/bin/python -m qa.metro_tapiola_turnback > .local/tapiola-turnback-plan.json
+npm run build
+node qa/metro-tapiola-turnback.mjs .local/tapiola-turnback-plan.json
+node --test tests/tapiola-interlocking.test.mjs
+```
+
+This prototype is **2D QA only**. It does not expose a thirteenth station, write a city pack or participate in normal game saves. The furthest mapped pocket is around local x=−8557 m, outside the rendered city. The compiled HRI raster covers the ordinary through leads; NLS elevation raster L4131H also covers the longer siding, but both are **surface** measurements. The published depth and early plan differ materially and do not resolve a railhead profile or platform ends. Verify two-direction berth span, absolute rail height, clearances and full walkable station levels before enabling any pocket or access. The ordinary 350 m rails cannot substitute for the reversal.
 
 ## Driving under a slow render loop
 
