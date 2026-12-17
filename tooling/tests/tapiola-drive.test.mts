@@ -134,3 +134,70 @@ test('only the independent private H proof enables its one exact doorway',{skip:
   movedLanding.stations[0].entrances[0].landing[0]+=.05
   assert.throws(()=>readTapiolaPreview(movedLanding),/Invalid metro private Helmakuja geometry/)
 })
+
+test('actual weekly train frames keep four-car bodies separated at Tapiola',{skip:!available},()=>{
+  const service=metroService(data()),ops=service.tapiola!,j=new MetroJourney(service,[])
+  const routes=service.routes
+  type Position={x:number,z:number}
+  type Axis={centre:Position,tx:number,tz:number}
+  type Body={centre:Position,cars:Axis[]}
+  const halves=[-.375,-.125,.125,.375]
+  function body(path:{pose(s:number):Position},s:number):Body{
+    const p=path.pose(s)
+    const cars=halves.map(part=>{
+      const c=s+part*88.22,a=path.pose(c-7.85),b=path.pose(c+7.85)
+      const dx=b.x-a.x,dz=b.z-a.z,n=Math.hypot(dx,dz)
+      assert.ok(n>15.5&&n<15.71)
+      return {centre:{x:(a.x+b.x)/2,z:(a.z+b.z)/2},tx:dx/n,tz:dz/n}
+    })
+    return {centre:p,cars}
+  }
+  function gap(a:Axis,b:Axis){
+    const dx=b.centre.x-a.centre.x,dz=b.centre.z-a.centre.z
+    let best=-Infinity
+    for(const [x,z] of [[a.tx,a.tz],[a.tz,-a.tx],[b.tx,b.tz],[b.tz,-b.tx]]){
+      const ext=(p:Axis)=>Math.abs(x*p.tx+z*p.tz)*11.055+Math.abs(x*p.tz-z*p.tx)*1.6
+      best=Math.max(best,Math.abs(dx*x+dz*z)-ext(a)-ext(b))
+    }
+    return best
+  }
+  const start=[routes[0].stops[0].s,routes[1].stops.at(-1)!.s]
+  const seen=new Set<string>()
+  let all=Infinity,n=0,poses=0
+  function evaluate(t:number){
+    j.clock=t
+    const relevant=[0,1].flatMap(d=>j.frames(d as 0|1).filter(f=>f.path||
+      Math.abs(f.s-start[d])<600).map(f=>({f,d,axis:f.path??routes[d]})))
+    for(const {f} of relevant){
+      const id=ops.id(f.run)+'/'+f.offset
+      assert.ok(!seen.has(id),'duplicated vehicle '+id+' @ '+t)
+      seen.add(id)
+    }
+    seen.clear()
+    const approximations=relevant.map(a=>a.axis.pose(a.f.s))
+    let detailed:(Body|undefined)[]|undefined
+    for(let i=0;i<relevant.length;i++)for(let k=i+1;k<relevant.length;k++){
+      const a=approximations[i],b=approximations[k]
+      if(Math.hypot(a.x-b.x,a.z-b.z)>109)continue
+      const x=relevant[i],y=relevant[k]
+      detailed??=new Array(relevant.length)
+      const aa=detailed[i]??=(body(x.axis,x.f.s)),bb=detailed[k]??=(body(y.axis,y.f.s))
+      for(const A of aa.cars)for(const B of bb.cars){
+        const g=gap(A,B)
+        assert.ok(g>.5,`M300 body gap ${g}m at ${t}: ${x.f.run.id} vs ${y.f.run.id}`)
+        all=Math.min(all,g)
+      }
+      n++
+    }
+    poses+=relevant.length
+  }
+  // Sweep every time both railway geometries can interact, across a full
+  // service week and the rollover. Add both limits of each phase seam.
+  for(const d of ops.duties){
+    for(let t=d.times[0]-45;t<d.end+35;t+=.5)evaluate(t)
+    for(const s of [...d.times,d.end])for(const offset of [-.01,0,.01])evaluate(s+offset)
+  }
+  for(let t=week-120;t<week+120;t+=.25)evaluate(t)
+  assert.ok(n>30000&&poses>250000&&all>.5,JSON.stringify({n,poses,gap:all}))
+  console.log('Tapiola actual-week full-body observations:',JSON.stringify({pairs:n,poses,minGapMetres:all}))
+})
