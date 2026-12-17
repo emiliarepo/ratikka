@@ -11,7 +11,7 @@ export function isWestern(id:string){
 // The two Ruoholahti doors converge on the same last tangent, hall and bank.
 // Koivusaari has one uninterrupted descent, not two flights in series.
 export const westernPlans={
-  n4107592801:[2.5,58,4.4,-4.4,0,0,53],
+  n4107592801:[2.5,71,4.4,-5.7,0,0,53],
   n4169114696:[2.5,2.5,-6,6,13,38,0],
   n4709018766:[2.5,2.5,6,6,0,50,0],
   n2399857026:[2.5,60,-4,4,0,0,44],
@@ -31,26 +31,39 @@ export function westernHall(station:Station,activeExit:string,breaks:readonly nu
   const {accent,concourse}=concourseFor(id)
   const split=id===LAUTTASAARI&&!mall
   if(flights.length!==(split?2:1))return
-  const start=split?flights[0].s+flights[0].run:harbour?breaks[4]+1:breaks[2]+1.25
-  const end=sea?breaks[3]-1.6:flights[flights.length-1].s
+  const start=split?flights[0].s+flights[0].run:harbour||sea?breaks[4]+1:breaks[2]+1.25
+  const end=flights[flights.length-1].s
   if(end-start<8)return
-  const width=sea?4.1:harbour?5.4:mall?5.35:4.7
+  const width=sea?7.68:harbour?5.46:mall?5.96:5.74
   const fixtures:TicketHallFixture[]=[], obstacles:TicketHallObstacle[]=[]
   function place(kind:TicketHallFixture['kind'],s:number,offset:number,halfS:number,halfOffset:number){
     fixtures.push({kind,s,offset,facing:offset<0?1:-1})
     obstacles.push({s,offset,halfS,halfOffset})
   }
+  // The lifts face the arriving passenger beside the bank, rather than
+  // turning them away from it into a side wall of the ticket hall.
+  const gate=end-(harbour?4.08:3.26)
   for(const side of [-1,1]){
-    place('reader',end-2.22,side*2.08,.24,.21)
-    if(!sea)place('reader',end-2.22,side*3.35,.24,.21)
-    place('machine',start+4.4+side*.61,(width-.37)*(sea?1:-1),.51,.37)
-    place('lift',end-5.3+side*.94,(width-.095)*(sea?-1:1),.87,.095)
+    place('reader',gate,side*2.08,.24,.21)
+    if(!sea)place('reader',gate,side*3.35,.24,.21)
+    place('machine',start+3.46+side*.53,(width-.37)*(sea||harbour?1:-1),.51,.37)
+    place('lift',end-.41,(sea?-5.7:3.86)+side*.84,.41,.83)
   }
-  if(harbour)for(const d of [3.6,7.26,10.08])place('pillar',start+d,4.2,.22,.22)
-  if(mall)place('pillar',start+4.66,2.94,.56,.56)
+  // Match the projecting service volume and waist-high side barriers.
+  if(sea){
+    obstacles.push({s:end-3.61,offset:(width+2.67)/2,halfS:3.61,halfOffset:(width-2.67)/2})
+    obstacles.push({s:start+5.33,offset:-width+1.05,halfS:2.4,halfOffset:1.04})
+  }
+  for(const z of [-3.71,2.38])
+    obstacles.push({s:(end+gate)/2,offset:z,halfS:(end-gate)/2-.38,halfOffset:.055})
+  if(harbour){
+    for(const d of [1.73,5.62,9.52])place('pillar',start+d,4.21,.23,.23)
+    for(const d of [5.25,9.52])obstacles.push({s:start+d,offset:-width+.154,halfS:.21,halfOffset:.17})
+  }
+  if(mall)place('pillar',end-1.42,2.79,.4,.4)
   return {...concourse,stationId:id,nameFi:station.fi,nameSv:station.sv,activeExit,
     exits:harbour?['A','B']:[activeExit],accent,start,end,halfWidth:width,walkHalf:width-.36,
-    ceiling:3.96,hasLift:true,hasShops:harbour||mall,
-    floorTint:sea?0xc9a59a:harbour?0xd4cabc:0xd9d8d0,
-    wallTint:sea?0x756365:harbour?0xe1dfd7:0xf6f8fa,fixtures,obstacles}
+    ceiling:sea?5.42:mall?4.15:harbour?3.43:3.78,hasLift:true,hasShops:harbour||mall,
+    floorTint:sea?0x958684:harbour?0xc1bcb3:0xe9e9e4,
+    wallTint:sea?0xc2bdbb:harbour?0xe1dfd7:0xf6f8fa,fixtures,obstacles}
 }

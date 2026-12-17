@@ -11,9 +11,13 @@ vice versa. Photos guide the section and finishes; none are bundled.
 
 * **[Koivusaari, 10 August 2026](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/koivusaari_865x1180_10.8.2026.pdf).**
   One public A at Sotkatie, elongated upper hall, one long bank to the east
-  end. No invented second public door. The playable room is about 18 × 8.2 m,
-  followed by a turn and a 53 m horizontal moving run. Lifts on the left looking
-  down. [Operator gallery](https://www.lansimetro.fi/asemat/koivusaari/) and
+  end. No invented second public door. The playable room is 14.5 m long and up to
+  15.36 m across, narrowing to about 10 m between the glazed flank and projecting
+  stone room beside the 53 m horizontal moving run. Lifts on the left looking
+  down. The packed door and landing are only 42 m apart on plan. Fitting a
+  straight bank with a roughly 30 m drop and keeping both endpoints and their
+  directions requires a longer, curving upper approach (66 m including bends).
+  Do not read this approach as a real tunnel length. [Operator gallery](https://www.lansimetro.fi/asemat/koivusaari/) and
   [architect](https://helinco.fi/en/civic-identity/western-metro-koivusaari-station):
   [canopy](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/27812408909_4a73011ba1_o.jpg),
   [white ribs and stone](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/27812409119_42bf51b787_o.jpg),
@@ -21,18 +25,22 @@ vice versa. Photos guide the section and finishes; none are bundled.
   [lit drums and baleen](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/27812409279_d6a440720d_o.jpg).
 * **[Lauttasaari, 10 August 2026](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/lauttasaari_865x1180_10.8.2026.pdf).**
   A at Gyldénintie: two successive banks with an intermediate -1 hall at the
-  west end, roughly 12.3 × 9.4 m. The two runs share a tangent after the turn
+  west end, roughly 12.3 × 11.48 m. The two runs share a tangent after the turn
   to fit the packed door and landing. B at Lauttis: a wider, approximately
-  13.1 × 10.7 m hall with a single descent to the other end. The rectangular
+  13.1 × 11.92 m hall with a single descent to the other end. The rectangular
   game footprint is a simplification of the mall's glazed rotunda. See the
   [architect's photos](https://helinco.fi/en/civic-identity/western-metro-lauttasaari-station),
   [operator](https://www.lansimetro.fi/asemat/lauttasaari/) and
   [architectural description](https://www.lansimetro.fi/asemat/lauttasaari/veden-ja-jaan-lauttasaari/):
-  glulam canopy and split slate at A, bell-shaped white column at B, and
+  [Gyldénintie](https://commons.wikimedia.org/wiki/File:Entrance_to_Lauttasaari_metro_station_on_Gyldenintie_in_February_2025.jpg)
+  has a dark wing left of its doors, splayed pier shoes below a falling roof
+  and a thin suspended blade. At [Lauttis](https://commons.wikimedia.org/wiki/File:Lauttasaari_metro_station_(Helsinki,_Finland)_shopping_centre_(B)_entrance_Mar_19,_2024.jpg)
+  look for the glazed drum, a lateral parapet and the flared white support.
+  The platform has
   the [suspended field](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/24721771497_44a7cd9e79_o.jpg).
   The 700 pendants are static, not a reconstruction of a light show.
 * **[Ruoholahti, 31 August 2026](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/ruoholahti_865x1180_31082026.pdf).**
-  A and B lead into one compact hall (12.5 × 10.8 m) and the same three-lane
+  A and B lead into one compact hall (12.5 × 10.92 m) and the same three-lane
   bank and landing. Both approaches use the same plan coordinates throughout
   the hall and descent; the upper floor inherits the 41 mm difference between
   street elevations. Each walk loads its own route, not a choice to switch doors
@@ -48,12 +56,20 @@ vice versa. Photos guide the section and finishes; none are bundled.
   A 4.83 m fitted boarding gallery with a 3.9 m suspended tray on each side
   replaces the open column field. The curved glass ends and benches obstruct
   movement as well as sightlines. Keep the cross aisle open at the stairs.
-  Blue-on-white stepped motifs are original abstractions.
+  Blue-on-white stepped motifs are original abstractions. The six-door reveal
+  sits inside the slatted portico. From the hall, compare the steel column
+  rhythm, light strips, clock and validator line against the reference above.
+  The timepiece reads the game clock; the adjacent blue board shows directions,
+  not a fabricated live departure feed.
 
 All dimensions here describe the **game**. The lifts are visual, not operational.
 The [three-escalator/two-lift arrangement](https://www.lansimetro.fi/asemat/tietoa-asemista/asemien-esteettomyys/)
 uses two walkable lanes and an additional animated lane. Surrounding buildings,
-street topography and door trigger positions have not been rebuilt.
+street topography and door trigger positions have not been rebuilt. Ground
+aprons bridge the packed heights visually. Glass through-views and bounced light
+are stylised and baked, not live reflections. Check the glazing in both directions
+when revising the floor plans. The galleries, doors and non-interactive lift
+surrounds are scaled reconstructions, not measurements of as-built dimensions.
 
 ## Recheck
 
