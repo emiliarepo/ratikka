@@ -29,7 +29,7 @@ export function readPocket(value:unknown):TapiolaPocket{
   }
   const west=axis(x.west),east=axis(x.east)
   if(x.schema!==1||x.approval!=='local-simulation-only'||x.surveyed!==false||
-     x.westHold!==262||x.eastHold!==140||x.eastRelease!==185||
+     x.westHold!==263.05||x.eastHold!==140||x.eastRelease!==185||
      west.at(-1)!.some((v,i)=>i>0&&Math.abs(v-east[0][i])>.001))throw Error('Invalid private pocket joins or holds')
   return {west,east,westHold:x.westHold,eastHold:x.eastHold,eastRelease:x.eastRelease}
 }
@@ -44,8 +44,8 @@ function alignment(samples:PocketPoint[]){
     }
     const a=samples[lo],b=samples[hi],t=(s-a[0])/(b[0]-a[0])
     // Continue the sampled tangent over the train's half-length. The
-    // extra shaft around the reversal is one shared straight surveyed-
-    // approximate pocket axis, not a route a passenger can select.
+    // extra shaft around the reversal follows one shared approximate
+    // pocket axis, not a route a passenger can select.
     return {x:a[1]+t*(b[1]-a[1]),y:a[2]+t*(b[2]-a[2]),z:a[3]+t*(b[3]-a[3])}
   }
   return {end,pose(s:number):M300Pose{
