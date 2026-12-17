@@ -34,27 +34,40 @@ export function concourseStone(hall:TicketHall,high:boolean){
   }
   if(rail){
     const spoke=(a:number,r:number)=>[11.3+Math.cos(a)*r,Math.sin(a)*r] as const
-    const radius=3.09
-    c.strokeStyle='#7f7973';c.lineWidth=.024
-    c.beginPath();c.arc(11.3,0,radius,0,Math.PI*2);c.stroke()
-    for(let i=0;i<16;i++){
-      const a=i*Math.PI/8
+    // The short points emerge from a grey stone disc, not a second star
+    // of equal weight. The longer points reach the hairline of the ring.
+    const disc=(r:number,ink:string)=>{
+      c.fillStyle=ink
+      c.beginPath();c.arc(11.3,0,r,0,Math.PI*2);c.fill()
+    }
+    disc(3.13,'#968f89')
+    disc(3.08,'#c7c1bc')
+    disc(3.03,'#bab5ae')
+    disc(2.36,'#999694')
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,b=a+Math.PI/8
       for(const k of [-1,1]){
-        c.fillStyle=k===1?'#555250':'#8c8985'
-        c.beginPath();c.moveTo(...spoke(a,.88))
-        c.lineTo(...spoke(a+k*Math.PI/16,.88))
-        c.lineTo(...spoke(a+k*Math.PI/16,1.93))
-        c.lineTo(...spoke(a,i%2?2.45:3.48));c.fill()
-        c.fillStyle=i%2?'#98928e':'#d4cfc5'
-        c.beginPath();c.moveTo(11.3,0);c.lineTo(...spoke(a,.89))
-        c.lineTo(...spoke(a+k*Math.PI/16,.89));c.fill()
+        c.fillStyle=k===1?'#716d6b':'#9a948d'
+        c.beginPath();c.moveTo(...spoke(b,2.22))
+        c.lineTo(...spoke(b+k*.11,2.31))
+        c.lineTo(...spoke(b,2.81));c.fill()
+        c.fillStyle=k===1?'#686563':'#8c8987'
+        c.beginPath();c.moveTo(...spoke(a,1.08))
+        c.lineTo(...spoke(a+k*Math.PI/8,1.55))
+        c.lineTo(...spoke(a,3.11));c.fill()
       }
-      if(!(i%4)){
-        c.fillStyle='#504f50'
+      if(!(i%2)){
+        c.fillStyle='#625f5c'
         c.beginPath();c.moveTo(...spoke(a,4.27))
-        c.lineTo(...spoke(a+.07,3.98));c.lineTo(...spoke(a,3.68))
-        c.lineTo(...spoke(a-.07,3.98));c.fill()
+        c.lineTo(...spoke(a+.043,3.54));c.lineTo(...spoke(a,3.21))
+        c.lineTo(...spoke(a-.043,3.54));c.fill()
       }
+    }
+    disc(1.13,'#d1cbc3')
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2
+      c.fillStyle='#8c8984'
+      c.beginPath();c.moveTo(11.3,0);c.arc(11.3,0,1.13,a,a+Math.PI/4);c.fill()
     }
   }else if(uni){
     c.fillStyle='#78927e'
@@ -81,7 +94,13 @@ export function concourseStone(hall:TicketHall,high:boolean){
     spill(length*.5,w*k,length*1.05,rail?4:1.75,shade,.53)
     if(rail){
       spill(5.2,k*10.45,7,3.5,shade,.73)
-      spill(8.7,k*10.45,3.5,1.13,'62,214,177',.27)
+      spill(9.03,k*10.45,3.5,1.63,'63,213,167',.33)
+      spill(10.03,k*10.45,1.8,1.83,'255,199,80',.29)
+      for(const d of [1.71,3.88]){
+        spill(3.65,k*d,3.1,.52,'147,202,251',.24)
+        spill(4.44,k*d,1.03,.22,'62,119,166',.37)
+      }
+      spill(4.79,k*1.72,4.22,.47,'249,136,106',.22)
       spill(23.1,k*6,7.3,8.5,lamp,.63)
       spill(23.5,k*6,1.35,6.1,lamp,.36)
       spill(2.4,k*2,4.5,3.1,'126,170,215',.29)
@@ -93,7 +112,19 @@ export function concourseStone(hall:TicketHall,high:boolean){
       }
     }
   }
-  if(!rail){
+  if(rail){
+    spill(22.7,-8.4,6.21,4.19,'255,249,210',.59)
+    spill(19.2,-6.8,3.45,1.83,'255,245,197',.3)
+    for(const z of [3.91,9.18]){
+      spill(25.24,z,2.4,3.15,'173,57,38',.37)
+      spill(25.31,z,.81,3.17,shade,.81)
+    }
+    spill(24.68,-7.41,.84,3.49,shade,.47)
+    for(const z of [-.35,-1.89,-3.43]){
+      spill(25.6,z,2.16,1.28,shade,.67)
+      spill(23.51,z,1.17,.77,shade,.75)
+    }
+  }else{
     spill(1.7,0,1.43,4.1,'240,122,98',.19)
     spill(2,0,.2,3.9,lamp,.28)
   }

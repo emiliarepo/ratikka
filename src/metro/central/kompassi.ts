@@ -16,15 +16,32 @@ export function compassFrame(p:{x:number;y:number;z:number;bearing:number},end:n
 
 function sideFlight(b:Batch,end:number,z:number,active:boolean){
   const n=28
+  for(const k of sides){
+    const d=z+k*1.725
+    b.box(end-9.16,.025,d,.13,.31,.16,0x59645f)
+    b.box(end-9.23,.07,d,.024,.15,.13,0xffcf53)
+  }
+  const glow=(i:number)=>.57+.26*Math.cos((i-12)*.36)
   const p=(i:number,d:number,h:number):Point=>[end-1.6-7.5*i/n,3.4+escalatorHeight(7.5*i/n,7.5,-3.4)+h,z+d]
   for(let j=0;j<n;j++){
     const a=p(j,0,0),c=p(j+1,0,0)
     if(!active){
       b.box((a[0]+c[0])/2,0,z,7.5/n,a[1]+.018,3.58,0x737e80)
-      for(const d of [-1.76,0,1.76]){
-        b.quad(p(j,d,.02),p(j+1,d,.02),p(j+1,d,.94),p(j,d,.94),0x47605c)
-        b.quad(p(j,d,.86),p(j+1,d,.86),p(j+1,d,.94),p(j,d,.94),0x46c9a8)
+    }
+    // Local under-handrail wash. The two panels inside the actual moving
+    // bank stand clear of its lit brushes; the far bank has solid skirts.
+    for(const d of [-1.725,0,1.725]){
+      const l=glow(j),r=glow(j+1)
+      if(!active)b.quad(p(j,d,.02),p(j+1,d,.02),p(j+1,d,.23),p(j,d,.23),0x526467)
+      if(j===0||j===n-1)continue
+      b.quad(p(j,d,.23),p(j+1,d,.23),p(j+1,d,.61),p(j,d,.61),0x41b784,
+        [.14,.18,r,l])
+      b.quad(p(j,d,.61),p(j+1,d,.61),p(j+1,d,.82),p(j,d,.82),0x41b784,
+        [l,r,.22,.21])
+      b.quad(p(j,d,.82),p(j+1,d,.82),p(j+1,d,.87),p(j,d,.87),0xb3bab8,[.4,.4,.83,.83])
+      if(!active){
         b.quad(p(j,d-.08,.94),p(j+1,d-.08,.94),p(j+1,d+.08,.94),p(j,d+.08,.94),dark)
+        b.quad(p(j,d,.87),p(j+1,d,.87),p(j+1,d,.94),p(j,d,.94),dark)
       }
     }
     for(const k of sides){
@@ -117,7 +134,15 @@ export function kompassitaso(hall:TicketHall,{plain:b,tiles,lining,hallSigns}:Ha
       for(let j=0;j<20;j++){
         const s=a+.695+j*1.39
         if(k<0&&Math.abs(s-opening)<6.21)continue
-        if((j<4&&k===1)||(j>7&&j<13&&k===-1&&level===0)||(j>13&&level>0)){
+        if((j<4&&k===1)||(j>13&&level>0)){
+          // A shallow blue-white light box between the darker wood returns.
+          if(j===2||j===15){
+            box(s,level+.08,glass,.96,2.15,.42,0x35312f)
+            const f=glass-k*.23
+            b.quad([s-.43,level+.16,f],[s+.43,level+.16,f],[s+.43,level+2.17,f],[s-.43,level+2.17,f],
+              j===2?0xa9d0dc:0xf9dda4,[.38,.58,1.36,1.22])
+            for(let u=0;u<4;u++)box(s,level+1.93-u*.11,f-k*.018,.58,.033,.026,light)
+          }
           box(s,level,glass,1.39,2.68,.37,0x64584d)
           if(j%4===0)box(s,level,glass-k*.56,.75,2.71,1.65,0xaf9e91)
           continue
@@ -216,39 +241,102 @@ export function kompassitaso(hall:TicketHall,{plain:b,tiles,lining,hallSigns}:Ha
     box(a+1.54,3.42,z,2.47,3.21,.29,0xb7ad9c)
     box(a+1.59,3.43,z,2.49,.18,.31,0x494740)
   }
-  box(a+.22,3.72,-10,.18,2.14,3.32,0x242729)
+  box(a+.22,3.72,-10,.18,2.14,3.32,0x464748)
+  for(const d of [-11.23,-10.07,-8.9]){
+    box(a+.38,3.6,d,.18,2.51,.045,steel)
+    box(a+.51,5.56,d,.12,.19,.94,0x8ca79b)
+    box(a+1.6,5.92,d,.15,.06,.98,0xfff8ec)
+  }
   box(a+1.14,6,-10,.25,.085,2.59,light)
-  for(let k=0;k<6;k++){
-    const d=10.4-1.5*k
-    box(a+.28,.08,d,.34,2.38,1.49,0x68423a)
-    box(a+.89,.06,d,1,.96,1.46,0xa12f27)
-    box(a+.96,1,d,1.12,.071,1.49,steel)
-    box(a+.55,1.42,d,.13,.78,1.42,0x252928)
-    for(let j=0;j<3;j++){
-      box(a+.63,1.46,d+(j-1)*.464,.066,.67,.428,[0xc37447,0xf0cd91,0x88aaaf][(j+k)%3])
-      box(a+.672,1.93,d+(j-1)*.464,.026,.061,.32,warm)
+  // Recessed, lit bays: separate the order counter, open seating room
+  // and kiosk instead of treating the whole lower storey as shelf fronts.
+  function face(u:number,y:number,d:number,width:number,height:number,tint:number,l:number,r:number){
+    const left=d+width/2,right=d-width/2
+    b.quad([a+u,y,left],[a+u,y,right],[a+u,y+height,right],[a+u,y+height,left],
+      tint,[l*.37,r*.46,r,l])
+  }
+  face(.14,.02,6.59,10.36,2.54,0xb7af97,1.23,1.71)
+  face(.14,.02,-1.43,5.66,2.54,0xd4c59e,1.49,2.29)
+  face(.14,.02,-7.77,6.91,2.54,0xfadca4,2.33,1.72)
+  for(const d of [11.77,6.49,1.51,-4.32,-10.95]){
+    box(a+1.78,0,d,3.26,2.6,.18,0xa39c8b)
+    box(a+3.46,.02,d,.16,2.55,.21,steel)
+  }
+  for(const d of [9.18,3.91,-1.47,-7.69]){
+    box(a+1.91,2.52,d,3.1,.048,4.7,0xf0dcbd)
+    for(const u of [.86,2.6]){
+      box(a+u,2.43,d,.36,.065,4.18,light)
+      b.quad([a+u-.18,2.42,d-2.09],[a+u+.18,2.42,d-2.09],
+        [a+u+.18,2.42,d+2.09],[a+u-.18,2.42,d+2.09],light,[1.35,1.35,1.35,1.35])
     }
   }
-  box(a+2.48,2.22,5.91,1.67,.37,11.38,0xc1aa90)
-  box(a+3.35,2.24,5.91,.083,.33,11.4,0xfff0d7)
-  for(const d of [1.73,5.53,9.33])label([a+3.4,2.25,d+1.29],[a+3.4,2.25,d-1.29],.32,3)
-  for(const d of [-.35,-1.89,-3.43]){
-    box(a+2.32,.08,d,.76,.44,1.12,0x484441)
-    box(a+2.04,.5,d,.15,.63,1.14,0x6c4a3e)
-    box(a+3.34,.05,d,.15,.64,.15,dark)
-    box(a+3.34,.69,d,.81,.072,1.2,0xdfd7bf)
-    box(a+4.29,.04,d,.57,.45,.82,0x524e4b)
-    box(a+4.54,.48,d,.084,.51,.84,0x393e3d)
+  for(const d of [9.18,3.91]){
+    box(a+1.52,0,d,2.08,.14,4.17,0x343338)
+    box(a+1.52,.12,d,2.1,.86,4.18,0xa01e17)
+    box(a+1.63,.98,d,2.12,.071,4.48,steel)
+    face(2.58,.12,d,4.16,.8,0xa41f1d,1.31,1.18)
+    box(a+.61,1.54,d,.29,.69,4.51,0x252928)
+    for(let j=0;j<5;j++){
+      const z=d+(j-2)*.878
+      face(.78,1.59,z,.83,.57,[0xb53429,0x533425,0x3c5450,0x914129,0x6a462f][j],1.22,1.51)
+      face(.79,2.065,z,.57,.046,light,1.4,1.4)
+      if(high){
+        for(let l=0;l<3;l++)face(.79,1.86-l*.078,z-.206,.32,.032,light,1.64,1.46)
+        face(.79,1.68,z+.17,.31,.26,0xfbd483,1.79,1.49)
+        face(.81,1.79,z+.17,.33,.053,0x932621,1,1)
+      }
+    }
+    for(const z of [d-1.09,d+1.09]){
+      box(a+2.2,1.06,z,.28,.33,.51,0x403f3c)
+      face(2.36,1.15,z,.43,.21,0x70c9d4,1.42,1.13)
+      box(a+2.26,1.39,z,.14,.037,.53,steel)
+    }
   }
-  for(let i=0;i<4;i++)stock(.04,-5.51-i*1.43,1.87,1.42,5)
+  box(a+2.48,2.22,3.67,1.67,.37,16.12,0xc1aa90)
+  face(3.36,2.23,3.67,16.12,.33,0xfff0d7,1.4,1.46)
+  for(const d of [-2.64,.52,3.68,6.84,10])label([a+3.4,2.24,d+1.48],[a+3.4,2.24,d-1.48],.32,3)
+  // Blue information panel and lightbox above the glazed dining bay.
+  box(a+3.71,2.59,.48,.21,.76,1.84,0x263344)
+  face(3.83,2.62,.48,1.72,.68,0x2353ae,1.93,2.31)
+  for(let i=0;i<6;i++)for(const d of [1.09,.39,-.08])
+    face(3.85,2.7+.094*i,d,d===.39?.71:.21,.035,0xadceff,1.16,1.5)
+  for(const d of [-.35,-1.89,-3.43]){
+    for(const u of [.85,3.99]){
+      box(a+u,0,d,.1,.42,.61,steel)
+      box(a+u,.41,d,.53,.086,.81,0x55413b)
+      box(a+u+(u>1?1:-1)*.25,.49,d,.052,.42,.8,0x704637)
+    }
+    box(a+2.38,0,d,.15,.69,.15,dark)
+    box(a+2.38,.69,d,1.43,.072,1.2,0xdfd7bf)
+    box(a+2.37,1.86,d,.08,.54,.08,steel)
+    box(a+2.37,1.8,d,.37,.11,.43,0xf0d594)
+    face(2.57,1.79,d,.43,.084,0xfff9cd,1.7,1.76)
+    box(a+4.49,.02,d-.76,.075,2.19,.054,steel)
+  }
+  face(.31,.66,-1.36,5.43,.98,0xab9b82,1.1,1.6)
+  face(.36,1.13,-1.36,5.43,.13,0xaa271b,1,.95)
+  // Offset, yellow-lit kiosk with an opening between a return stack
+  // and the narrow row of glass-fronted coolers on the side wall.
+  for(let i=0;i<4;i++)stock(.04,-5.43-i*1.43,.31,1.42,5)
+  for(const d of [-6.01,-9.22])stock(.02,d,2.67,1.19,4)
+  for(const d of [-10.19,-11.23,-12.27]){
+    box(a+1.71,.01,d,2.79,2.58,1.03,0xd6cdbd)
+    face(3.12,.21,d,.92,2.03,0xabced5,1.2,1.52)
+    face(3.16,1.89,d,.85,.29,0xf9eedf,1.2,1.51)
+    for(let i=0;i<5;i++){
+      face(3.14,.36+i*.31,d,.84,.18,i%2?0x5586a5:0x5f837d,1.43,1.72)
+      face(3.15,.32+i*.31,d,.88,.03,light,1.4,1.43)
+    }
+    box(a+3.19,.86,d-.32,.031,.62,.045,steel)
+  }
   box(a+2.1,2.23,-7.76,2.49,.4,6.1,0xeacf55)
+  face(3.39,2.23,-7.76,6.1,.4,0xffcf3c,1.35,1.46)
   box(a+3.4,2.16,-7.31,.13,.45,3.37,0x295a95)
   label([a+3.48,2.19,-5.7],[a+3.48,2.19,-8.92],.42,2)
-  box(a+2.87,.07,-8.5,.87,1.01,2.74,0x264f74)
-  box(a+2.89,1.07,-8.5,.95,.08,2.84,0xe1dfd7)
-  box(a+1.8,.01,-12.47,3.14,2.58,3.34,0xccba9a)
-  box(a+3.41,.4,-12.4,.15,1.94,1.08,0x595c5c)
-  box(a+3.5,.46,-12.4,.05,1.81,.94,0x9ec8d4)
+  box(a+2.07,.05,-7.63,.61,.89,1.29,0x26508d)
+  box(a+2.15,.94,-7.63,.84,.1,1.39,0xe1dfd7)
+  box(a+2.42,1.04,-7.63,.2,.44,.69,dark)
+  face(2.53,1.18,-7.63,.66,.28,0xffe6a3,1.1,1.24)
   for(const k of sides){
     // Readers, raised machine hood and blue screen on the far side of the
     // side-bank return, beyond the player collision tube.
