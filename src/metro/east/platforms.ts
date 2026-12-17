@@ -1,3 +1,4 @@
+import {arrivalBoards} from '../stations/wayfinding.js'
 import type { Batch, Point } from '../stations/frame.js'
 
 type Block=(x:number,z:number,radius:number)=>void
@@ -55,6 +56,39 @@ export function kurviEnds(b:Batch,start:number,end:number,half:number,enamel:num
     b.box(x+s*.045,2.22,0,.08,.25,2*half,0xebe6d9)
     b.box(x+s*.045,2.47,0,.08,.4,2*half,0xc93320)
     for(const k of [-1,1])b.box(x+s*.055,0,k*(half+.048),.124,2.87,.124,0x686661)
+  }
+}
+
+// The bank lands at the east end facing west: the eastbound aisle
+// is on the left. Keep the apron fully open and all fittings on the wall.
+export function kurviLanding(b:Batch,sign:Sign,diagram:number,end:number,half:number,landing:Point){
+  const [x,,z]=landing
+  arrivalBoards(b,sign,diagram,x-5.3,z,-1)
+
+  // Enamel return at the foot of the bank: route strip, recessed utilities
+  // and a framed network panel. Use the existing bilingual sign atlas.
+  const box=b.box.bind(b)
+  for(const side of [-1,1]){
+    const d=side*half*.43
+    sign([end+.102,2.50,d+2.17],[end+.102,2.50,d-2.17],.34,0)
+    box(end+.089,.67,d,.062,1.52,3.98,dark)
+    box(end+.125,.711,d,.018,1.43,3.88,0x356297)
+    sign([end+.15,.89,d+1.80],[end+.15,.89,d-1.80],1.09,diagram)
+    box(end+.13,2.13,d,.104,.052,3.87,pale)
+    const cabinet=side*half*.77
+    box(end+.085,.84,cabinet,.06,1.35,2.13,dark)
+    for(const k of [-1,1]){
+      box(end+.122,.885,cabinet+k*.517,.022,1.265,.998,0x7d8487)
+      box(end+.145,1.39,cabinet+k*.104,.034,.21,.036,0xb7bdbe)
+    }
+    box(end+.14,1.69,cabinet-.65,.01,.31,.257,0xb42b22)
+    box(end+.14,1.54,cabinet+.61,.01,.16,.157,0xebecdf)
+  }
+  // Granite inlays lead across the apron, ending before the existing
+  // platform-edge stripes. No additional colliders or raised geometry.
+  for(const u of [end+2.39,end+5.73,end+8.94]){
+    const v=u+.21
+    b.quad([u,.004,-half],[v,.004,-half],[v,.004,half],[u,.004,half],0x68676a)
   }
 }
 

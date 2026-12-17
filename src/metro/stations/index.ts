@@ -1,6 +1,6 @@
 import {centralPlatform,centralThreshold} from '../central/platform.js'
 import {harbourPlatform} from '../west/harbour.js'
-import {hakaniemiSeating,kurviEnds} from '../east/platforms.js'
+import {hakaniemiSeating,kurviEnds,kurviLanding} from '../east/platforms.js'
 import {Group} from 'three'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
 import {islandCeiling,islandRoof} from './islands.js'
@@ -366,6 +366,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       // Solid central rock/concrete dividing mass closing off the middle between both platforms.
       box(cx,0,0,cw,4.15,faceHalf*2,0x23262a)
       kurviEnds(solid,x0,x1,faceHalf,hall.lining,block)
+      if(shared&&x1===coreSpans.at(-1)![1])kurviLanding(solid,sign,diagram,x1,faceHalf,landings[0])
       // Register collision along the solid core perimeter while leaving cross-passages open.
       for(let bx=x0+.6;bx<=x1-.6;bx+=1.6){
         for(const s of sides)block(bx,s*(faceHalf-.35),.72)
