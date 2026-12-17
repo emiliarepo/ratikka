@@ -23,7 +23,7 @@ export function hertsiWalkingPlan(name:HertsiEntrance){
   const [x,y,z]=hertsiLocal(HERTSI_PORTALS[name].position),ab=name==='A'||name==='B'
   const upper:readonly PlanePoint[]=ab?
     [[x,z],[0,name==='A'?5.6:-5.6],A_B[name==='A'?0:1],[-6.35,-.72]]:
-    [[x,z],[x,z>0?3.11:-2.58],[X_C,z>0?3.11:-2.58],[X_C,name==='C1'?1.93:-.93]]
+    [[x,z],[x,z>0?3.11:-2.45],[X_C,z>0?3.11:-2.45],[X_C,name==='C1'?1.93:-.93]]
   const stair=ab?HERTSI_BANKS[0]:HERTSI_BANKS[2]
   const lane=stair.lanes[name==='C1'?1:0]
   const lo:[number,number]=[stair.lower,lane.z],hi:[number,number]=[stair.upper,lane.z]
