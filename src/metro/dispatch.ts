@@ -49,17 +49,14 @@ export class Dispatch {
         if(first<0||last<=first)return false
         delta=stops[first].s-section.s
       }else if(row.shifts.length!==stops.length+1){
-        // The unmarked release held exactly these ten stations. Only
-        // recognise additions at the west edge of that known section.
+        // The unmarked hold schema came from the released ten-stop
+        // section. Use both old boundary IDs and its known first chainage
+        // even now that either end can contain additional stops.
         if(row.shifts.length!==11)return false
-        if(direction===1){
-          last=stops.findIndex(s=>s.station==='1000119')
-          if(stops[0].station!=='1000108'||last<0)return false
-        }else{
-          first=stops.findIndex(s=>s.station==='1000119')
-          if(stops[last].station!=='1000108'||first<0)return false
-          delta=stops[first].s-353.788
-        }
+        first=stops.findIndex(s=>s.station===(direction===0?'1000119':'1000108'))
+        last=stops.findIndex(s=>s.station===(direction===0?'1000108':'1000119'))
+        if(first<0||last-first!==9)return false
+        delta=stops[first].s-(direction===0?353.788:352.955)
       }
       if(row.shifts.length!==last-first+2)return false
       // An old hold at the boundary now applies at the preceding

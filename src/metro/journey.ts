@@ -80,6 +80,17 @@ function locateTrain(t:MetroTrainSave,station:string,route:MetroService['routes'
       t.next<=i||t.s<stops[t.next-1]?.s-12
     if(i>=ruoholahti&&legacy)origin={station:'1000101',s:353.279}
   }
+  const kulosaari=stops.findIndex(s=>s.station==='1000108')
+  if(!origin&&kulosaari>0&&/^10001(09|10|11)$/.test(stops[0].station)){
+    // All shipped westbound archives before the origin-aware save and
+    // this eastern extension begin at the same Kulosaari chainage.
+    // The branch cannot reinterpret a legacy save as boarding ahead of
+    // Kulosaari; refuse if its old station/index do not agree.
+    const launch=stops.findIndex(s=>s.station===station)
+    if(launch<kulosaari||t.next+kulosaari>=stops.length||
+      t.stop!==undefined&&t.stop+kulosaari!==launch)return
+    origin={station:'1000108',s:352.955}
+  }
   if(!origin)return t
   const prefix=stops.findIndex(s=>s.station===origin.station)
   if(prefix<0)return
