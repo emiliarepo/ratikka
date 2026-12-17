@@ -22,8 +22,13 @@ function room(station:Station,door:ReturnType<typeof accessPoints>[number],deck:
   assert.equal(flights.length,before.length+after.length,'no belts inside a public hall')
   const h=sample(hall.start)
   if(station.id==='1000106'){
-    assert.ok(hall.end-hall.start>30,'preserve the long gallery from Kurvi')
+    assert.ok(hall.end-hall.start>15&&hall.end-hall.start<20,'longitudinal bay before the angled gallery')
+    assert.ok(Math.abs(h.x-835.335)<3&&Math.abs(h.z+2004.462)<2,'A/B junction on the westbound aisle')
+    assert.ok(Math.abs(sample(hall.end).x-814.233)<2,'west end turns south towards the lower bank')
+    assert.ok(Math.sin(h.bearing)<-.999,'A stairs and hall are parallel, not on the SW leg')
     assert.ok(Math.abs(h.y-15.2)<.01)
+    assert.ok(after[0].s-hall.end<12,'bank directly through the bend, no extra upper passage')
+    assert.ok(after[0].run>44&&after[0].run<52,'keep the bank near the mapped run')
   }else if(station.id==='1000107'||station.id==='1000108')assert.equal(h.y,door.y)
 
   for(const high of [false,true]) {

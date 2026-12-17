@@ -9,7 +9,7 @@ export function eastLining(h:TicketHall,at:number){
   const north=hak&&h.activeExit==='A', first=at<h.start
   const redi=h.stationId==='1000107',kulo=h.stationId==='1000108'
   const glazed=redi||(kurvi&&first&&h.activeExit==='A'&&at<8)
-  const green=first&&north, wood=north&&!first
+  const green=first&&(north||kurvi&&h.activeExit==='A'), wood=north&&!first
   const ceiling=green?0xd4cab8:kurvi?0xc0beba:redi?0xe2ded3:kulo?0x989d9a:0xb5aa98
 
   function bay(b:Batch,x:number,u:number,d:number,high:boolean,wide:boolean){

@@ -10,6 +10,7 @@ import { harbourClock } from '../west/clock.js'
 import { isWestern, RUOHOLAHTI } from '../west/layout.js'
 import { westernShaft } from '../west/shaft.js'
 import { buildWesternHall } from '../west/hall.js'
+import { kurviClock, kurviGallery } from '../east/kurvi-bank.js'
 import { eastLining } from '../east/lining.js'
 import { isEastHall } from '../east/halls.js'
 import { CanvasTexture, Group, SRGBColorSpace } from 'three'
@@ -83,6 +84,12 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   const high = quality === 'high'
   const skins = west ? westPanels(world,layout.station,layout.label,high) : undefined
   const east = hall&&isEastHall(hall)?hall:undefined
+  const kurvi=east?.stationId==='1000106'?east:undefined
+  const clock=kurvi?kurviClock(flights.at(-1)!,sample):undefined
+  if(kurvi&&clock){
+    kurviGallery(kurvi,flights.at(-1)!,length,plain,tiles)
+    group.add(clock.hands)
+  }
   const sides = [-1,1]
   const joins = flights.flatMap(f => [f.s,f.s+f.run])
   const atrium = central && hall?.hasCompass
@@ -94,7 +101,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   for (let j=1; j<cuts.length; j++) {
     const start = cuts[j-1], span = cuts[j]-start
     if (span < 1e-6) continue
-    if (hall && start >= hallStart-1e-6 && cuts[j] <= hall.end+1e-6) continue
+    if (hall && start >= hallStart-1e-6 && cuts[j] <= (kurvi?length:hall.end)+1e-6) continue
     const count = Math.ceil(span/(high ? .34 : .48))
     const midS = start+span/2
     const finish = east&&eastLining(east,midS)
@@ -193,7 +200,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
     const s = (i+.5)*spacing
     if (west) continue
     if (central && (sample(s).carry || s < hallStart)) continue
-    if (hall && s > hallStart-.5 && s < hall.end+.5) continue
+    if (hall && s > hallStart-.5 && s < (kurvi?length:hall.end)+.5) continue
     if(east) {
       // The public galleries use thin transverse strips, not the hanging
       // casing and aisle poles of the old tunnel template.
@@ -220,6 +227,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
 
   const boards:number[] = []
   for (const [i,s] of joins.entries()) {
+    if(kurvi&&s>kurvi.end)continue
     const sign = i%2 ? 1 : -1
     const d = s+sign*.53
     studs.quad([d-.15,.008,-1.58],[d-.15,.008,1.58],[d+.15,.008,1.58],[d+.15,.008,-1.58],
@@ -228,12 +236,12 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   }
   for (let s=10; s<length-6; s+=18) {
     if (west && hall && s >= hall.start-7 && s <= hall.end+7) continue
-    if (hall && s >= hallStart-.8 && s <= hall.end+.8) continue
+    if (hall && s >= hallStart-.8 && s <= (kurvi?length:hall.end)+.8) continue
     if (!sample(s).carry && boards.every(b => Math.abs(b-s)>8)) boards.push(s)
   }
   for (const s of boards) {
     if (central && s < hallStart && !(atrium && layout.label==='B' && Math.abs(s-flights[0].s+.82)<.01)) continue
-    if (hall && s >= hallStart-.5 && s <= hall.end+.5) continue
+    if (hall && s >= hallStart-.5 && s <= (kurvi?length:hall.end)+.5) continue
     plain.box(s,2.44,0,.16,.56,2.76,dark)
     for (const sign of sides) {
       plain.box(s,3,sign*.91,.06,.54,.055,steel)
