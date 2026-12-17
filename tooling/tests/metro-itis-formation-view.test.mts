@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Raycaster,Vector3} from 'three'
+import {Mesh,Raycaster,Vector3} from 'three'
 import {readEastService,readMetro,readTapiolaPreview} from '../web/metro/data.js'
 import {readItisFormation} from '../web/metro/east/itis-formation-mask.js'
 import {createItisWestApproach} from '../web/metro/east/itis-west-approach.js'
@@ -39,6 +39,11 @@ test('there is a physical floor under every hidden zone, and current upper roads
   const data=readEastService(JSON.parse(gunzipSync(readFileSync(path)).toString()))
   const mat=paint(),fit=createItisWestApproach(data.directions,data.stations,mat,true)
   const ground=fit.ground!,bed=fit.group.getObjectByName('Itis west rail formation')!
+  const retaining=fit.group.getObjectByName('Itis west measured shoulder returns')
+  assert.ok(retaining instanceof Mesh)
+  const verts=retaining.geometry.getAttribute('position')
+  assert.ok(verts.count>20)
+  for(let i=0;i<verts.count;i++)assert.ok(verts.getY(i)<=6.35001,'Do not reconstruct the unsurveyed upper road as a free panel')
   fit.group.updateMatrixWorld(true)
   const r=new Raycaster(),direction=new Vector3(0,-1,0),eye=new Vector3()
   for(const [x,y,z] of [[7160.840691,5.768539,-4399.462443],[7163.847795,5.6,-4402.38735],

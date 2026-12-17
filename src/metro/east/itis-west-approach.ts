@@ -109,9 +109,10 @@ export function createItisWestApproach(dirs:readonly Direction[],stations:readon
 
     // The surveyed exterior levels differ markedly by side: the north
     // terrace is near +6.0..6.5, the south road edge +10.7..10.9.
-    // These are short fitted retaining returns, not horizontal fake
-    // ground or a larger cut. The lip is wide enough to bridge the
-    // rendered below-road floor onto the measured open shoulders.
+    // Only model the lower retaining junction. The actual upper south
+    // road is not a freestanding panel: leave its city geometry as-is
+    // rather than stretching one tilted skin up to the +10.9 m datum.
+    const returnTop=6.35
     const north=[
       [0,3.25,5.50,10.48,5.97,6.12],[2,3.28,5.55,10.48,5.99,6.14],
       [4,3.30,5.60,10.48,5.95,6.11],[6,3.32,5.62,10.48,6.03,6.19],
@@ -126,7 +127,7 @@ export function createItisWestApproach(dirs:readonly Direction[],stations:readon
       const shape=profile.map(([u,f,m,l,ym,yl])=>{
         const s=anchor+sign*u,p=map.pose(s),n=map.pose(s+.25),q=map.pose(s-.25)
         const dx=n.x-q.x,dz=n.z-q.z,k=Math.hypot(dx,dz)
-        const point=(v:number,y:number):Point=>[p.x-dz*v/k,y,p.z+dx*v/k]
+        const point=(v:number,y:number):Point=>[p.x-dz*v/k,Math.min(y,returnTop),p.z+dx*v/k]
         return [point(f,4.86),point(m,ym),point(l,yl)]
       })
       for(let i=1;i<shape.length;i++){

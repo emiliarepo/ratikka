@@ -145,7 +145,9 @@ exists. It leaves the cities' actual height fields and collisions alone.
   the shallow coarse fallback yields to two short, backed apron panels.
   The source-supported floor lands between +4.855 and +4.980; measured
   open lower ground is near +5.0. Short asymmetric concrete/gravel returns
-  connect to both observed shoulders. The exact underside was **not**
+  close the low junction (maximum +6.35 m). The independently observed
+  +10.7–11 m south road remains untouched: extrapolating a panel up to it
+  appeared freestanding in the native cab. The exact underside was **not**
   surveyed; this is a bounded visual fit, not a reconstruction claim.
 
 The optional witness matches the existing railway, city and trench hashes,
@@ -166,7 +168,10 @@ Acceptance (Chrome/WebGL on Mac):
   all fourteen fully streamed views (both tiers). Water remains enabled;
   the single diagnostic frame without it tests what would be visible
   through a hole. Retaining real fine ground outside the mapped mouth
-  is necessary to avoid creating a gap into the water layer.
+  is necessary to avoid creating a gap into the water layer. Omitting
+  all returns also regressed up to 2,178 visible water pixels. Replacing
+  the intrusive full-height south return with the low cap kept every
+  checked west position dry and restored the open east view.
 - Native floor-ray regression over 19,995 mask points (17,286 fine and
   2,709 fallback-only); every excluded point is backed by the actual
   rendered formation. Tested road height retention and receipts with
