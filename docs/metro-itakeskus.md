@@ -26,6 +26,12 @@ The western hall's two main banks are on both sides of the common cross-concours
 
 Normal service is two tracks, not three. [Operator's July 2026 exception notice](https://kaupunkiliikenne.fi/uutisartikkelit/itakeskuksen-metroasemalla-poikkeuksia-lahtoraiteissa-vaihteiden-uusimisen-vuoksi/) explicitly puts the exceptional centre track 3 on the same island as ordinary westbound service. It does not authorize ordinary service on the middle track. Packed references: H0035 / 1453601 eastbound right doors; H0034 / 1453602 westbound left doors. Shapes are constrained by OSM w52203591 (eastbound), w52203586 (westbound) and w1260578295 (west island's inside half). The midpoint of the OSM centre track and the tagged inside edge are too far apart for a proven train-to-platform door fit. This kit shows two distinct floor outlines and visible track separation; no third-edge boarding, train service, or cutout is activated.
 
+## Rail-side finishes
+
+The photographs show granular dark ballast, a green separator with a low yellow guard, and a continuous underside below the station's platforms. The authored shoulder sits below the native running bed, inside the existing slab footprint, and the short retaining face behind D stays on the known mall side and below the hall floor. These local finishes do not extend any approach, add boarding on track 3, or change floor contacts on either public deck. The separately certified running rails and eastern lead-out lining remain responsible for their own geometry.
+
+On the exact east preview, the old decorative divider intruded slightly into the ordinary eastbound M300 envelope. Its appearance and endpoints are retained but its projection moves 0.38 m away from the reviewed normal-service axis; the older centre track is still not an approved train path. This is a conservative art fit to the existing pack, not a resurvey of the divider. The absence of a western approach shell beyond the station is not repaired by extending the station mesh.
+
 ## Integration and verification
 
 1. Run the independent walk-height geometry check with `.venv/bin/python qa/metro_itakeskus.py` after the normal build. It prepares the actual RATIKKA Three.js modules in an isolated scene, traces both sides at each aperture and samples all six supported public paths, including both branches of the shared A/B hall.

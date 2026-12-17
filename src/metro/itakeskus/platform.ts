@@ -1,6 +1,6 @@
 import {Batch,type Point} from '../stations/frame.js'
 import type {Group} from 'three'
-import {banks,itisWorld,platformY,railY} from './layout.js'
+import {banks,itisMallSides,itisWorld,platformY,railY,streetY} from './layout.js'
 import {paving} from './halls.js'
 
 const brick=0xa66443,concrete=0x9b968b,iron=0x4c4945,chrome=0x9daca9
@@ -43,6 +43,44 @@ function tiledBrick(b:Batch,a:number,e:number,z:number,ceil:number,high:boolean)
   b.box((a+e)/2,y+2.162,z-.108,e-a,.218,.042,0xb22f21)
 }
 
+const shoulderY=railY-.56
+
+/** Station shoulder only: beneath both running beds and the platform edge,
+ * bounded by the existing slab and outward retaining side. Native rail and
+ * approach lining are separate surfaces. No secondary track or threshold. */
+function ballastShoulder(b:Batch,a:number,e:number,l:number,r:number,high:boolean){
+  b.quad([a,shoulderY,l],[e,shoulderY,l],[e,shoulderY,r],[a,shoulderY,r],
+    0x494647,[.75,.8,.93,.8])
+  const nx=Math.ceil((e-a)/(high?.53:.84)),nz=Math.ceil((r-l)/(high?.47:.79))
+  const dx=(e-a)/nx,dz=(r-l)/nz
+  const hash=(i:number,j:number,k:number)=>{
+    const x=Math.sin(i*84.171+j*137.713+k*18.203)*43758.5457
+    return x-Math.floor(x)
+  }
+  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+    const u=a+dx*(i+.22+hash(i,j,0)*.56),v=l+dz*(j+.22+hash(i,j,1)*.56)
+    const w=dx*(.10+hash(i,j,2)*.10),h=dz*(.10+hash(i,j,3)*.10)
+    const tint=.69+hash(i,j,4)*.36
+    const y=shoulderY+.003+hash(i,j,5)*.003
+    b.quad([u-w,y,v],[u,y,v-h],[u+w,y,v+.15*h],[u,y,v+h],
+      i%3===0?0x767370:0x5c595a,[tint,tint*.87,tint,tint*1.08])
+  }
+}
+
+function dWellBacking(b:Batch){
+  // Below the known D gallery's mall-side footprint, not the public glass
+  // span, stair lane or hidden tail. Extends no farther than the D landing.
+  const a=67.42,e=88.14,z=itisMallSides.mallZ+.078,top=streetY-.07,n=12
+  const depth=.156
+  b.box((a+e)/2,shoulderY,z,e-a,top-shoulderY,depth,0x766e65)
+  const span=(e-a)/n
+  for(let i=0;i<n;i++){
+    const x=a+(i+.5)*span
+    b.box(x,shoulderY+.2,z-.072,span-.021,top-shoulderY-.22,.028,i%3===0?0x847b70:0x80776c)
+  }
+  b.box((a+e)/2,railY+1.23,z-.097,e-a,.052,.022,0x666054)
+}
+
 export type ItisBoardNear=(island:'west'|'east',x:number,baseline:number)=>number
 
 // Separate island footprints, never fill in a track as a shortcut. The
@@ -64,6 +102,7 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
     for(let i=0;i<n;i++){
       const lo=a+(e-a)*i/n,hi=a+(e-a)*(i+1)/n
       paving(deck,y,lo,hi,f,g,f===westEdge?0xb2afa3:0xb1ada1,high?.55:.86)
+      deck.box((lo+hi)/2,shoulderY,(f+g)/2,hi-lo,railY-.072-shoulderY,g-f,0x60594f)
       deck.box((lo+hi)/2,railY-.075,(f+g)/2,hi-lo,y-railY+.07,g-f,0x786f62)
       for(const z of [f+.18,...(f===westEdge?[g-.19]:[])]){
         const k=z===f+.18?-1:1
@@ -73,6 +112,10 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
     }
     if(boarding)finish.push(deck.finish(group))
   }
+
+  ballastShoulder(b,-45.88,88.14,-6.67,1.35,high)
+  ballastShoulder(b,-45.88,88.14,6.99,17.33,high)
+  dWellBacking(b)
 
   // Concrete waffle slab is opaque and continuous only off the open
   // approach wells. The painted red hall roof is visible above each well.
@@ -124,12 +167,24 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
     if(z>15 && x>11 && x<62)bench(b,x+1.71,20.13)
   }
 
-  // The documented metal fence stands between adjacent tracks, not
-  // across the exceptional boarding face on the west island.
-  for(let x=-44;x<69;x+=1.17){
-    b.box(x,railY+.15,13.43,.028,1.21,.054,0x35585a)
-    b.box(x+.54,railY+1.327,13.43,1.17,.036,.053,0x35585a)
-    if(high)for(let i=1;i<6;i++)b.box(x+i*.18,railY+.24,13.43,.014,1.08,.021,0x486063)
+  // The photographed separator has a deep green grille, distinct lower
+  // yellow guard and a darker horizontal handrail. Retain its old endpoints,
+  // outside both public platforms and clear of the reviewed eastbound body.
+  const divider={first:-44,last:69,z:13.05}
+  const length=divider.last-divider.first,mid=(divider.first+divider.last)*.5
+  const mesh=0x284747
+  b.box(mid,railY+1.31,divider.z,length,.047,.061,0x345556)
+  b.box(mid,railY+.52,divider.z,length,.027,.039,mesh)
+  b.box(mid,railY+.32,divider.z,length,.024,.038,mesh)
+  b.box(mid,railY+.134,divider.z,length,.084,.057,0x9f8038)
+  b.box(mid,railY+.201,divider.z,length,.022,.061,0xd4ac50)
+  const n=Math.ceil(length/1.17),span=length/n,m=high?8:5
+  for(let i=0;i<=n;i++){
+    const x=divider.first+i*span
+    b.box(x,railY+.195,divider.z,.034,1.148,.06,0x345556)
+    if(i===n)continue
+    for(let j=1;j<m;j++)
+      b.box(x+j*span/m,railY+.231,divider.z,high?.016:.019,1.095,.019,mesh)
   }
   finish.push(b.finish(group))
   return ()=>{for(const drop of finish)drop()}
