@@ -84,3 +84,57 @@ reload at street, concourse and each stable lift landing. Compare eight-,
 ten-, twelve- and exact thirteen-stop controls and old saves; inspect
 walking-height screenshots, floor terrain, glazing and signed sightlines.
 Until then the corridor is not technically or visually eligible to ship.
+
+## Art-to-rail contact, not a gameplay sign-off
+
+Two separately frozen rail-study files can be used by the offline alignment
+test: the original `c65b97d…` and the new approach-only refit `a6a3c12…`.
+Their active M1/M2 berth records agree. Neither file is a playable pack.
+
+The old Siilitie platform sketched near-parallel faces while the actual fit
+needed a slight angle change and lateral alignment; Itäkeskus's faces had
+opposite fixed lateral errors. The world-frame transforms and east/west
+left/right labels were checked using the real open articulated M300, not a
+track polyline or assumed train centre. The floor levels already agree
+within 5 mm. Herttoniemi's stopped contact was already right, but the
+approach footprint ends at all three stations needed a separate moving
+check.
+
+The optional study applies the measured boarding lines only to floor skin,
+fascia and edge marks. It checks where the actual four-car bogie-centred
+envelope passes the near ends, pulls back only the rail-facing edge that
+intrudes and blends it into the same slab. Heights, stairs, landings,
+columns, walls, roof, street portals, raw terrain and train geometry do
+not move. Away from the evidence-backed boarding lines, the end-face shape
+is a fitted game detail, not a survey result.
+
+At each quality and on both M1/M2 directions, native open-door jamb checks
+on the original study measured:
+
+| Station | Stock signed gap | Fitted |
+| --- | ---: | ---: |
+| Herttoniemi | 79.7–80.5 mm | 79.7–80.5 mm |
+| Siilitie | 0.39–1.61 m | 79.7–81.3 mm |
+| Itäkeskus | −0.70 to −0.53 m eastbound; 1.50–1.65 m westbound | 79.7–80.5 mm |
+
+A negative gap means an overlap with the car, not a visual perspective
+difference. Native stationary proof counts 288 jambs **per quality**;
+walking results prove only the explicitly marked station connectors.
+A separate rolling probe samples both actual car sides against built
+station meshes near berths; on the original witness, independent .55m
+steps with .217m phase gave 232,896 side contacts each tier: 12,150
+overlapping probes before and zero after. At Itäkeskus the window ends at
+the limit of the real exported approach, not at invented track beyond it.
+
+```sh
+PYTHONPATH=. python qa/metro_east_dock_art.py PATH_TO_EXACT_STUDY --compare --sweep --step .55 --phase .217
+PYTHONPATH=. python qa/metro_east_connectors.py --rail-study PATH_TO_EXACT_STUDY
+PYTHONPATH=. python qa/metro_hertsi_study.py --rail-study PATH_TO_EXACT_STUDY
+```
+
+Herttoniemi has separate station and exact native Ground evidence, but not
+an in-game access graph on this branch. The full-corridor gate must have
+all 18 verified route variants; don't accept it with the ten access routes
+currently wired. It must include the composed 24_-15 receipt. Full actual
+end-door boarding/Continue on an exact service remains an activation
+condition, not something the rail study can replace.

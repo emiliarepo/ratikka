@@ -43,22 +43,35 @@ function tiledBrick(b:Batch,a:number,e:number,z:number,ceil:number,high:boolean)
   b.box((a+e)/2,y+2.162,z-.108,e-a,.218,.042,0xb22f21)
 }
 
+export type ItisBoardNear=(island:'west'|'east',x:number,baseline:number)=>number
+
 // Separate island footprints, never fill in a track as a shortcut. The
 // third boarding face has art only: no route or authority to board there
 // until the operational geometry supplies its actual tangent.
-export function buildItisPlatforms(group:Group,quality:'light'|'high'){
+export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:ItisBoardNear){
   const high=quality==='high',b=new Batch(itisWorld)
   const y=platformY,ceil=y+3.68
   const westEdge=.56,eastEdge=15.99
-  paving(b,y,-45.88,90.55,westEdge,7.065,0xb2afa3,high?.55:.86)
-  paving(b,y,-46.52,88.14,eastEdge,20.56,0xb1ada1,high?.55:.86)
+  const finish:(()=>void)[]=[]
   for(const [a,e,f,g] of [[-45.88,90.55,westEdge,7.065],[-46.52,88.14,eastEdge,20.56]]){
-    b.box((a+e)/2,railY-.075,(f+g)/2,e-a,y-railY+.07,g-f,0x786f62)
-    for(const z of [f+.18,...(f===westEdge?[g-.19]:[])]){
-      const k=z===f+.18?-1:1
-      b.quad([a,y+.008,z],[e,y+.008,z],[e,y+.008,z+k*.069],[a,y+.008,z+k*.069],
-        0xd9ae50,[.86,.94,1.02,1.03])
+    const deck=boarding?new Batch(([x,y,z])=>{
+      // Transform only this deck's floor paving / fascia and marker paint.
+      // Stair shaft, floor levels, columns, roof and all public paths stand.
+      const rail=boarding(f===westEdge?'west':'east',x,f)
+      return itisWorld([x,y,rail+(z-f)*(g-rail)/(g-f)])
+    }):b
+    const n=boarding?Math.ceil((e-a)/.45):1
+    for(let i=0;i<n;i++){
+      const lo=a+(e-a)*i/n,hi=a+(e-a)*(i+1)/n
+      paving(deck,y,lo,hi,f,g,f===westEdge?0xb2afa3:0xb1ada1,high?.55:.86)
+      deck.box((lo+hi)/2,railY-.075,(f+g)/2,hi-lo,y-railY+.07,g-f,0x786f62)
+      for(const z of [f+.18,...(f===westEdge?[g-.19]:[])]){
+        const k=z===f+.18?-1:1
+        deck.quad([lo,y+.008,z],[hi,y+.008,z],[hi,y+.008,z+k*.069],[lo,y+.008,z+k*.069],
+          0xd9ae50,[.86,.94,1.02,1.03])
+      }
     }
+    if(boarding)finish.push(deck.finish(group))
   }
 
   // Concrete waffle slab is opaque and continuous only off the open
@@ -118,5 +131,6 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high'){
     b.box(x+.54,railY+1.327,13.43,1.17,.036,.053,0x35585a)
     if(high)for(let i=1;i<6;i++)b.box(x+i*.18,railY+.24,13.43,.014,1.08,.021,0x486063)
   }
-  return b.finish(group)
+  finish.push(b.finish(group))
+  return ()=>{for(const drop of finish)drop()}
 }

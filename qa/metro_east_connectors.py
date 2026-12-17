@@ -2,16 +2,18 @@
 from argparse import ArgumentParser
 import json
 
-from qa.browser import OUT, ROOT, chromium, hardware, serve
+from qa.browser import ROOT, chromium, hardware, serve
+from qa.metro_east_dock_art import read_fixture
 
 PAGE='<meta name="viewport" content="width=device-width, initial-scale=1"><script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>'
-TEST=r"""async({quality,hz,key})=>{
+TEST=r"""async({quality,hz,key,trial,study})=>{
   const {eastRoutes}=await import('/metro/east-access/routes.js')
   const {easternAccessScene}=await import('/metro/east-access/scene.js')
   const {EastWalk}=await import('/metro/east-access/walk.js')
   const {siiliLiftMotion}=await import('/metro/siilitie/lift.js')
   const {siiliStudyLevels}=await import('/metro/siilitie/survey.js')
-  const scene=easternAccessScene(quality), routes=eastRoutes(),results=[]
+  const fit=trial?(await import('/metro/east-access/dock-study.js')).eastDockStudy(study,trial):undefined
+  const scene=easternAccessScene(quality,fit), routes=eastRoutes(),results=[]
   const tuple=p=>[p.x,p.y,p.z]
   for(const settings of routes){
     if(key&&settings.key!==key)continue
@@ -97,7 +99,9 @@ def main():
     parser=ArgumentParser(description=__doc__)
     parser.add_argument('--key')
     parser.add_argument('--hz',type=int,choices=(15,60))
+    parser.add_argument('--rail-study',help='also sample the separate offline boarding edge fit')
     args=parser.parse_args()
+    study,trial=read_fixture(args.rail_study) if args.rail_study else (None,None)
     with serve(ROOT/'web') as base, chromium() as client:
         for hz in ([args.hz] if args.hz else [15,60]):
             w,h=(390,844) if hz==60 else (1320,820)
@@ -106,9 +110,9 @@ def main():
             page.route(base+'/',lambda r:r.fulfill(content_type='text/html',body=PAGE))
             page.goto(base+'/')
             print(hardware(page),flush=True)
-            data=page.evaluate(TEST,dict(quality=quality,hz=hz,key=args.key))
+            data=page.evaluate(TEST,dict(quality=quality,hz=hz,key=args.key,trial=trial,study=study))
             assert data
-            print(json.dumps(dict(width=w,quality=quality,hz=hz,scope='authored local connectors only',paths=data)),flush=True)
+            print(json.dumps(dict(width=w,quality=quality,hz=hz,fitted=trial is not None,scope='authored local connectors only',paths=data)),flush=True)
             page.close()
 
 if __name__=='__main__':
