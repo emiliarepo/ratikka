@@ -34,7 +34,8 @@ SETUP = """async stations => {
     for (const s of points) {
       for (const offset of [-1.34,-.9,.9,1.34]) {
         const p = layout.sample(s,offset)
-        ray.ray.origin.set(p.x,p.y+4,p.z)
+        // Ruoholahti has a level soffit above its descending bank (up to 6.2 m).
+        ray.ray.origin.set(p.x,p.y+Math.max(7,(layout.hall?.ceiling??0)+.2),p.z)
         const hits = ray.intersectObject(kit.group).map(hit=>hit.point.y-p.y)
         if (!hits.some(h=>Math.abs(h)<.16)) throw Error([name,s,offset,'floor',hits])
         const roof = hits.filter(h=>h>.16)
@@ -53,16 +54,26 @@ SETUP = """async stations => {
         mesh.getMatrixAt(index,matrix)
         return new T.Vector3(.5,0,0).applyMatrix4(matrix).applyMatrix4(mesh.matrixWorld)
       }
-      for (const i of [1,3]) {
-        const index = Math.floor(mesh.count*i/4)
+      const f = layout.flights[steps.indexOf(mesh)]
+      const p = layout.sample(f.s+f.run/2)
+      const cross = a => (a.x-p.x)*Math.cos(p.bearing)+(a.z-p.z)*Math.sin(p.bearing)
+      // Treads are grouped by lane. Quarter-count probes miss the walking
+      // pair on the three- and four-lane banks, and may hit a comb plate.
+      const lanes = 1+Math.round(Math.abs(cross(centre(0,0))-cross(centre(mesh.count-1,0)))/1.8)
+      if (![2,3,4].includes(lanes) || mesh.count%lanes) throw Error(name+' lane spacing')
+      const offsets = []
+      for (let lane=0;lane<lanes;lane++) {
+        const index = Math.floor(mesh.count*(lane+.5)/lanes)
         const a = centre(index,.1), b = centre(index,.15)
-        const f = layout.flights[steps.indexOf(mesh)]
-        const p = layout.sample(f.s+f.run/2)
-        const offset = (a.x-p.x)*Math.cos(p.bearing)+(a.z-p.z)*Math.sin(p.bearing)
+        const offset = cross(a)
+        offsets.push(offset)
         const travel = (b.x-a.x)*Math.sin(p.bearing)-(b.z-a.z)*Math.cos(p.bearing)
-        if (Math.abs(Math.abs(offset)-.9)>.001 || Math.abs(travel-Math.sign(offset)*.05*p.carry)>.0001)
+        if (Math.abs(Math.abs(offset)-.9)>.001 && Math.abs(Math.abs(offset)-2.7)>.001 ||
+            Math.abs(travel-Math.sign(offset)*.05*p.carry)>.0001)
           throw Error([name,offset,travel,p.carry])
       }
+      for(const lane of [-.9,.9])if(!offsets.some(d=>Math.abs(d-lane)<.001))
+        throw Error(name+' missing walking lane '+lane)
     }
     kit.dispose()
     return {name,clearance}

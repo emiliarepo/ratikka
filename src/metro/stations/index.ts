@@ -1,3 +1,4 @@
+import {centralPlatform,centralThreshold} from '../central/platform.js'
 import {Group} from 'three'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
 import {islandCeiling,islandRoof} from './islands.js'
@@ -464,7 +465,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       }
     }
   }
-  if(!island&&!harbour&&!narrow&&!kurvi)for(const s of sides){
+  const central=centralPlatform({station,frame,solid,landings,block,bench,sign,diagram,high})
+  if(!central&&!island&&!harbour&&!narrow&&!kurvi)for(const s of sides){
     for(let x=14;x<length-9;x+=12){
       const z=s*(half(x)-8.45)
       if(landings.some(([u,,v])=>Math.abs(u-x)<13&&Math.abs(v-z)<6))continue
@@ -537,6 +539,10 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     const x=front+s*run/2
     const steps=Math.ceil(run/.72)
     for(let i=0;i<steps;i++)for(let j=-3;j<=3;j++)block(front+s*run*(i+.5)/steps,z+j*.69*scale,.58)
+    if(central){
+      centralThreshold(station,solid,sign,index,shared,front,s,run,z)
+      continue
+    }
     stairBox(front+s*run,0,z,.14,3.8,4.68,black)
     for(const k of sides){
       stairBox(x,.001,z+k*2.15,run,3.8,.46,hall.lining)

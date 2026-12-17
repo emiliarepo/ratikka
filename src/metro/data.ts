@@ -49,7 +49,10 @@ function station(v:unknown):Station{
   }
   const entrances=v.entrances.map((e):Entrance=>{
     valid(record(e)&&text(e.id)&&text(e.label)&&finite(e.x)&&finite(e.y)&&finite(e.z)&&point(e.landing),'entrance')
-    const door:Entrance={id:e.id,label:e.label,x:e.x,y:e.y,z:e.z,landing:e.landing}
+    // Archive used I for the Kaivopiha approach to B. HSL places I at Forum.
+    // Keep the original route/save key until the next complete city rebuild.
+    const label=v.id==='1000103'&&e.id==='n1369465775'&&e.label==='I'?'B':e.label
+    const door:Entrance={id:e.id,label,x:e.x,y:e.y,z:e.z,landing:e.landing}
     if(platforms){
       valid(list(e.landings)&&e.landings.length===2&&e.landings.every(point),'platform landings')
       door.landings=[e.landings[0],e.landings[1]]
