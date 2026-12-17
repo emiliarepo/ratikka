@@ -242,6 +242,7 @@ export class MetroClient {
   }
   private role(){
     const j=this.world!.journey
+    if(j.mode!=='ride')this.rate=1
     this.world!.reset()
     this.app.input.clear()
     this.app.save()
@@ -323,7 +324,7 @@ export class MetroClient {
     }else if(name==='hud'){
       a.hidden=!a.hidden;a.input.draw()
     }else if(name==='map')this.diagram()
-    else if(name==='rate'&&!j.walking)this.rate=this.rate===1?2:this.rate===2?4:1
+    else if(name==='rate'&&j.mode==='ride')this.rate=this.rate===1?2:this.rate===2?4:1
     this.update()
     return true
   }
@@ -474,7 +475,7 @@ export class MetroClient {
     if(a.playing){
       const {x,z}=w.journey.person
       const mode=w.journey.mode
-      w.journey.advance(dt*(mode==='walk'?1:this.rate),a.input.sample(dt))
+      w.journey.advance(dt*(mode==='ride'?this.rate:1),a.input.sample(dt))
       if(mode==='walk'&&w.journey.walking)this.stepAccess(x,z)
       if(!this.world)return
       if(w.journey.mode!==mode)this.role()
