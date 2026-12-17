@@ -1,4 +1,4 @@
-import {Group} from 'three'
+import {Group,Mesh,MeshBasicMaterial} from 'three'
 import {Batch,stationFrame,type Obstacle,type Point,type Station} from '../stations/frame.js'
 import {finishes,signs} from '../stations/finishes.js'
 import {KEILA_A,KEILA_B,radians} from './geometry.js'
@@ -9,7 +9,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
   group.name='Keilaniemi · laituritaso'
   const high=quality==='high'
   const atlas=signs(station,line)
-  const walls=new Batch(world),floors=new Batch(world,maps.floor),tactile=new Batch(world,maps.tactile),
+  const walls=new Batch(world),liftGlass=new Batch(world),floors=new Batch(world,maps.floor),tactile=new Batch(world,maps.tactile),
     labels=new Batch(world,atlas.map)
   const black=0x1d2126,steel=0x9ca8af,aluminium=0xefefeb,lining=0x2d4556
   const orange=0xc93320
@@ -54,7 +54,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
       panel(a,b,lip,off(0),0,-1.10,0x333e43,[1.15,1.18,.71,.67])
       if(i%5===1){
         const u=(s:number)=>f(s,4.677)
-        sign([x-d*.86,2.19,u(x-d*.86)],[x+d*.86,2.19,u(x+d*.86)],.38,0)
+        sign([x+d*.86,2.19,u(x+d*.86)],[x-d*.86,2.19,u(x-d*.86)],.38,0)
       }
     }
   }
@@ -105,7 +105,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
     const z=d*(half(x)-1.9)
     walls.box(x,2.88,z,.14,.64,3.87,black)
     for(const q of [-1,1])walls.box(x,3.53,z+q*1.47,.051,1.02,.051,steel)
-    for(const q of [-1,1])sign([x+q*.079,2.94,z-q*1.88],[x+q*.079,2.94,z+q*1.88],.49,
+    for(const q of [-1,1])sign([x+q*.079,2.94,z+q*1.88],[x+q*.079,2.94,z-q*1.88],.49,
       d>0?atlas.eastbound:atlas.westbound)
   }
 
@@ -139,16 +139,30 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
     const liftX=frame.local(e.landing)[0]+(north?5.7:-5.7)
     if(liftX>3.1&&liftX<length-3.1){
       const zz=north?-1.98:1.98
-      walls.box(liftX,.01,zz,1.84,3.06,1.83,0x586673)
-      walls.box(liftX,.13,zz+Math.sign(zz)*.94,1.58,2.24,.043,0x889da7)
-      walls.box(liftX,.15,zz+Math.sign(zz)*.967,.023,2.18,.025,0x26373e)
+      walls.box(liftX,.01,zz,1.84,.184,1.83,0x586673)
+      walls.box(liftX,2.51,zz,1.84,.55,1.83,0x707d84)
+      for(const u of [-.895,.895])for(const v of [-.892,.892])
+        walls.box(liftX+u,.17,zz+v,.065,2.44,.065,0x9caab0)
+      for(const d of [-1,1]){
+        const v=zz+d*.888,u=liftX+d*.89
+        liftGlass.quad([liftX-.89,.23,v],[liftX+.89,.23,v],[liftX+.89,2.55,v],[liftX-.89,2.55,v],
+          0x9eafb5,[.92,.98,1.24,1.17])
+        liftGlass.quad([u,.23,zz-.89],[u,.23,zz+.89],[u,2.55,zz+.89],[u,2.55,zz-.89],
+          0x8eabb6,[.9,.95,1.1,1.2])
+        walls.box(liftX,1.02,v,.046,.16,.026,steel)
+      }
+      walls.box(liftX,.14,zz+Math.sign(zz)*.94,.027,2.36,.063,0x465b68)
       for(const q of [-.54,.54])for(const s of [-.53,.53])block(liftX+q,zz+s,.59)
     }
     const free=[portal.finish(group),board.finish(group)]
     group.userData.portals??=[]
     group.userData.portals.push(...free)
   }
-  const releases=[floors,tactile,walls,labels].map(b=>b.finish(group))
+  const releases=[floors,tactile,walls,labels,liftGlass].map(b=>b.finish(group))
+  const glass=group.children.at(-1)
+  if(glass instanceof Mesh&&glass.material instanceof MeshBasicMaterial){
+    glass.material.transparent=true;glass.material.depthWrite=false;glass.material.opacity=.67
+  }
   return {group,centre:frame.centre,dispose(){
     releases.forEach(done=>done())
     for(const free of group.userData.portals as (()=>void)[])free()

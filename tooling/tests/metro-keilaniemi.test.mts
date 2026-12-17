@@ -82,6 +82,8 @@ test('4 Keilaniemi letters retain 2 shared halls, 2 station ends and fixed stree
       let p=sample(0)
       for(let s=.035;s<L;s+=.035){
         const q=sample(s)
+        const segment=Math.hypot(q.x-p.x,q.z-p.z)
+        assert(Math.abs(segment-.035)<.00001,[a,b,s,segment].join(' '))
         assert(Math.abs(difference(q.bearing,p.bearing))<.035/R+2e-6,
           letterError(a,b,s,R,p.bearing,q.bearing))
         p=q

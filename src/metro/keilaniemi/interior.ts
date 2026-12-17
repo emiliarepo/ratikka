@@ -178,8 +178,8 @@ export function drawKeilaPassage(fit:KeilaFit,station:Station,quality:'light'|'h
     function sign(s:number,d:number,width:number,level:number,row:number,reverse=false){
       const w=width/2,sg=reverse?-1:1
       solid.box(s,level-.045,d,.136,.48,width+.11,frame)
-      letter.quad([s-.075*sg,level,d+sg*w],[s-.075*sg,level,d-sg*w],
-        [s-.075*sg,level+.377,d-sg*w],[s-.075*sg,level+.377,d+sg*w],0xffffff,
+      letter.quad([s-.075*sg,level,d-sg*w],[s-.075*sg,level,d+sg*w],
+        [s-.075*sg,level+.377,d+sg*w],[s-.075*sg,level+.377,d-sg*w],0xffffff,
         [1.1,1.1,1.1,1.1],1,.246,.75-.25*row)
     }
     if(!secondary){
@@ -188,9 +188,8 @@ export function drawKeilaPassage(fit:KeilaFit,station:Station,quality:'light'|'h
       for(const k of [-1,1]){
         solid.box(link.gateS+k*link.gateHalf,.006,g,.092,3.15,.187,steel)
       }
-      const q=link.gateS
-      letter.quad([q-link.gateHalf+.05,2.74,g-link.sign*.084],[q+link.gateHalf-.05,2.74,g-link.sign*.084],
-        [q+link.gateHalf-.05,3.12,g-link.sign*.084],[q-link.gateHalf+.05,3.12,g-link.sign*.084],
+      const q=link.gateS, w=link.sign*(link.gateHalf-.05),face=g-link.sign*.084
+      letter.quad([q+w,2.74,face],[q-w,2.74,face],[q-w,3.12,face],[q+w,3.12,face],
         0xffffff,[1.16,1.16,1.16,1.16],1,.246,.25)
       for(const [i,o] of hall.obstacles.entries()){
         if(i<2){

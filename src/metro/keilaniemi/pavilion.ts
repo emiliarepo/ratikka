@@ -113,8 +113,8 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean)
   g.font='bold 76px Arial';g.fillText(shell.label,690,82)
   const name=new CanvasTexture(panel);name.colorSpace=SRGBColorSpace;name.anisotropy=4
   const banner=new Batch(([u,height,v])=>frame(u,height,v),name)
-  banner.quad([-w+.042,h+.014,.16],[w-.042,h+.014,.16],
-    [w-.042,h+.337,.16],[-w+.042,h+.337,.16],0xffffff)
+  banner.quad([w-.042,h+.014,.16],[-w+.042,h+.014,.16],
+    [-w+.042,h+.337,.16],[w-.042,h+.337,.16],0xffffff)
   if(main){
     // Full-height open vestibule enclosure is visible from across the
     // street, not only after the walk camera changes modes at the jamb.
@@ -142,9 +142,9 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean)
     // locally rather than printing any photographer’s actual pixels.
     doorFrame.box(w+1.23,.04,.48,.12,3.54,.12,graphite)
     const u=w+1.23,v=.579
-    faces.quad(frame(u-.42,2.38,v),frame(u+.42,2.38,v),frame(u+.42,3.43,v),frame(u-.42,3.43,v),0xffffff)
+    faces.quad(frame(u+.42,2.38,v),frame(u-.42,2.38,v),frame(u-.42,3.43,v),frame(u+.42,3.43,v),0xffffff)
   }else{
-    faces.quad(frame(-.39,2.69,.184),frame(.39,2.69,.184),frame(.39,3.66,.184),frame(-.39,3.66,.184),0xffffff)
+    faces.quad(frame(.39,2.69,.184),frame(-.39,2.69,.184),frame(-.39,3.66,.184),frame(.39,3.66,.184),0xffffff)
   }
   const paneGeo=new BufferGeometry()
   paneGeo.setAttribute('position',new Float32BufferAttribute(glass,3));paneGeo.computeVertexNormals()
