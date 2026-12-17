@@ -34,6 +34,7 @@ RIDE=r"""([hz,dir,stopAtSpeed])=>{
   w.render(stage.display,1/hz,false)
   const gl=stage.display.getContext()
   if(gl.isContextLost()||gl.getError())throw Error('Live WebGL failed')
+  a.subway?.update()
   return {initial,run,mode:j.mode,last:j.station.id,arrived:j.arrived,stops,
       next:j.train?.next,speed:j.train?.speed}
 }"""
@@ -73,27 +74,41 @@ def compare_resume(page,expected,position):
     return got
 
 
+def freeze_motion(page):
+    page.evaluate('() => {window.normalEastFrame=ratikka.frame.bind(ratikka);ratikka.frame=()=>{}}')
+
+def restore_motion(page):
+    page.evaluate('ratikka.frame=window.normalEastFrame')
+
 def exercise(client,base,line,direction,hz):
     touch=hz==60
     p=client.new_page(viewport=dict(width=390 if touch else 1320,height=844 if touch else 820),
                       has_touch=touch,is_mobile=touch)
-    errors=[]
+    errors=[];notes=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
+    p.on('console',lambda e:notes.append(e.text) if e.type in ['error','warning'] else None)
     p.add_init_script('localStorage.setItem("ratikka.v1.preferences",JSON.stringify({quality:%d,muted:true}));'%(0 if touch else 2))
     p.set_default_timeout(30000)
     boot(p,base)
     legacy=p.evaluate('localStorage.getItem("ratikka.v1.session")')
     select_metro(p,'ride',15 if direction else 0,direction,line,touch=touch)
     launch_metro(p,'ride',line,touch=touch)
-    p.evaluate('ratikka.frame=()=>{}')
+    freeze_motion(p)
     moving=p.evaluate(RIDE,[hz,direction,True])
     assert moving['initial']==(EAST if direction else WEST) and moving['speed']>7,moving
     position=p.evaluate('()=>{const j=ratikka.metro.journey;return j.route.pose(j.train.s)}')
     action(p,'pause')
     saved=checkpoint(p)
     assert saved['train']['runId']==moving['run']
+    restore_motion(p)
     action(p,'home')
-    ready(p)
+    try:
+        ready(p)
+    except Exception:
+        state=p.evaluate('() => ({screen:ratikka.pages.type,mode:ratikka.game.mode,loading:ratikka.loading,current:ratikka.metro?.journey.station.id})')
+        print(json.dumps(dict(line=line,direction=direction,hz=hz,phase='home',errors=errors,notes=notes,
+             loading=p.locator('#load').inner_text(),state=state)),flush=True)
+        raise
     assert checkpoint(p)==saved
     compare_resume(p,saved,position)
     action(p,'pause')
@@ -101,7 +116,7 @@ def exercise(client,base,line,direction,hz):
     position=p.evaluate('()=>{const j=ratikka.metro.journey;return j.route.pose(j.train.s)}')
     p.reload(wait_until='domcontentloaded')
     ready(p)
-    p.evaluate('ratikka.frame=()=>{}')
+    freeze_motion(p)
     compare_resume(p,saved,position)
     end=p.evaluate(RIDE,[hz,direction,False])
     expected=WEST if direction else EAST
@@ -121,14 +136,17 @@ def main():
     parser=ArgumentParser(description=__doc__)
     parser.add_argument('city',type=Path,help='private city with final gated app archive')
     parser.add_argument('metro_sha',help='approved exact playable metro-east-preview.rc SHA')
+    parser.add_argument('--line',choices=['M1','M2'])
+    parser.add_argument('--direction',choices=[0,1],type=int)
+    parser.add_argument('--hz',choices=[15,60],type=int)
     args=parser.parse_args()
     pack=args.city/'metro-east-preview.rc'
     assert sha256(pack.read_bytes()).hexdigest()==args.metro_sha,'wrong playable artifact'
     with test_site(ROOT/'web') as (base,mount),chromium() as c:
         mount(args.city)
-        for hz in [15,60]:
-            for line in ['M1','M2']:
-                for direction in [0,1]:
+        for hz in ([args.hz] if args.hz else [15,60]):
+            for line in ([args.line] if args.line else ['M1','M2']):
+                for direction in ([args.direction] if args.direction is not None else [0,1]):
                     exercise(c,base,line,direction,hz)
 
 if __name__=='__main__':

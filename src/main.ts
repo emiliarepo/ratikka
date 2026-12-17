@@ -177,6 +177,7 @@ export class Player{
       stage.city.kulosaari?.dispose()
       stage.city.east?.dispose()
       stage.city.eastTrack?.dispose()
+      stage.city.eastLining?.dispose()
       stage.sound.dispose()?.catch(()=>{})
     })
     const canvas=get('world',HTMLCanvasElement)
