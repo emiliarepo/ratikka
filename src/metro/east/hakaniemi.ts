@@ -1,3 +1,4 @@
+import { HAK_APRON_HALF } from './hakaniemi-bank.js'
 import type { HallBatches, TicketHall } from '../passage/hall.js'
 import { carbon, light, paper, red, shopShell, sides, steel } from './retail.js'
 
@@ -133,6 +134,18 @@ export function hakaniemiRoom(h:TicketHall,b:HallBatches,high:boolean){
     }
   }
   for(const [x,dir] of [[a,1],[e,-1]]){
+    if(north&&x===e){
+      // A slatted return, not two glazed doors boxing in the main bank.
+      for(const side of sides){
+        const edge=side*w,open=side*HAK_APRON_HALF
+        plain.quad([x,0,open],[x,0,edge],[x,y,edge],[x,y,open],wood,[.46,.46,.88,.88])
+        for(let i=1;i<=13;i++){
+          const z=open+(edge-open)*i/14
+          box(x-.018,.08,z,.035,y-.11,.037,bronze)
+        }
+      }
+      continue
+    }
     lintel(x,wood)
     box(x+dir*.035,3.015,0,.065,y-3.015,3.65,wood)
     for(const s of sides){

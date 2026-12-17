@@ -8,6 +8,7 @@ import { centralApproach } from '../central/layout.js'
 import {KOIVUSAARI, LAUTTASAARI, sotkatieAzimuth, sotkatieLanding, westernPlans, westernHall, westernEntryStart} from '../west/layout.js'
 import { escalatorHeight, escalatorSpeed } from '../escalator/index.js'
 import { platformFor, stationFrame, type Station } from '../stations/frame.js'
+import { hakaniemiApronHalf, isHakaniemiNorth } from '../east/hakaniemi-bank.js'
 import { eastSpine } from '../east/paths.js'
 import { hallWalkHalf, planTicketHall, furnishTicketHall, type TicketHall, type FlightSpan } from './hall.js'
 
@@ -57,6 +58,11 @@ export function passage(station:Station, point:Door, deck:0|1):PassageLayout {
     const {px,pz,bearing}=pose(s)
     const grade=fitted?.grade(s)
     let height = grade?.height??point.y, slope = grade?.slope??0, carry = 0, half = hallWalkHalf(hall,s)
+    if(isHakaniemiNorth(hall)&&s>hall.end-1&&s<=flights[1].s){
+      const blend=Math.max(0,hall.end-s)
+      const open=hakaniemiApronHalf(s,flights[1])-.36
+      half=open+(hall.walkHalf-open)*blend
+    }
     for (const f of flights) {
       const d = s-f.s
       const gap = Math.max(-d,d-f.run,0)

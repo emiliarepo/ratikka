@@ -116,6 +116,9 @@ export function paintEastHall(c:CanvasRenderingContext2D,h:TicketHall) {
   }
 
   if(h.stationId==='1000108'){
+    block(0,384,1024,192,'#164f82')
+    text('M1 · M2',23,468,75,962)
+    text('Laituri   Plattform',23,539,60,961,'#d7eaff')
     for(const y of [0,192]){
       block(0,y,1024,106,'#e13822')
       text(h.nameFi,102,y+81,84,458)
