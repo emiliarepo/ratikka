@@ -236,7 +236,7 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
       faces.quad([2.037,y,-.235],[-2.037,y,-.235],[-2.037,y+.423,-.235],[2.037,y+.423,-.235],
         0xffffff,undefined,1,.195,.003)
       const labelFace=faces.finish(site)
-      return [{site,dispose(){close();labelFace();map.dispose()}}]
+      return [{site,map,dispose(){close();labelFace();map.dispose()}}]
     }
     if(wall.posts){
       // Freestanding signs face both directions on the transfer islands.
