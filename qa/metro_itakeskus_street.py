@@ -9,7 +9,8 @@ from browser import ROOT, OUT, chromium, hardware, serve
 
 KIT = r"""async payload=>{
   const T=await import('three')
-  const {itisWorld}=await import('/metro/itakeskus/layout.js')
+  const {itisWorld,localWalk,platformY,streetY}=await import('/metro/itakeskus/layout.js')
+  const {buildItisPlatforms}=await import('/metro/itakeskus/platform.js')
   const {buildItisHalls}=await import('/metro/itakeskus/halls.js')
   const {buildItisInterchange}=await import('/metro/itakeskus/surface.js')
   const {buildItisStreetProof,itisProofFoot,itisVestibule,itisStreetRoute,advanceItisProof,streetTie}=
@@ -25,6 +26,7 @@ KIT = r"""async payload=>{
   city.add(street,shells)
   const hall=buildItisHalls(street,'high')
   hall.update(.64)
+  buildItisPlatforms(street,'high')
   buildItisStreetProof(street)
   buildItisInterchange(street,true,false)
   const sun=new T.DirectionalLight(0xffefd7,2.4)
@@ -35,13 +37,16 @@ KIT = r"""async payload=>{
   const [cx,cz]=payload.centre
   const actualCut=renderTriangles(input,dStudyCut.rows,cx,cz)
   const m=new T.MeshBasicMaterial({color:0x9d8e86,side:T.DoubleSide})
-  function mesh(raw) {
+  function mesh(raw,[cx,cz]) {
     const points=Array.from(raw,(v,i)=>v*.01+(i%3===0?cx:i%3===2?cz:0))
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(points,3))
     return new T.Mesh(g,m)
   }
-  const old=mesh(input),cut=mesh(actualCut.renderTri)
+  const old=mesh(input,[cx,cz]),cut=mesh(actualCut.renderTri,[cx,cz])
+  const cbytes=Uint8Array.from(atob(payload.c.tri),c=>c.charCodeAt(0))
+  const nativeC=mesh(payload.c.wide?new Int32Array(cbytes.buffer):new Int16Array(cbytes.buffer),payload.c.centre)
+  nativeC.updateMatrixWorld(true)
   shells.add(old,cut)
   const render=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
   render.setSize(1008,630)
@@ -94,9 +99,47 @@ KIT = r"""async payload=>{
     }
     return {door,hz,count,rays,drift:Math.hypot(pos[0]-streetTie.at[0],pos[2]-streetTie.at[1]),min}
   }
+  window.stepCInterior=hz=>{
+    const route=itisStreetRoute('C'),p=route.at(-1),hint=localWalk('C','westbound')
+    const interior=[p,...hint.path.slice(2)],speed=2.28
+    let feet=p,seen=0,oldRoofIntrusions=0,maxYJump=0,minClearance=Infinity
+    for(const run of [interior,interior.toReversed()])for(let i=1;i<run.length;i++){
+      const a=run[i-1],b=run[i],d=Math.hypot(a[0]-b[0],a[2]-b[2]),n=Math.ceil(d*hz/speed)
+      for(let j=1;j<=n;j++){
+        const f=j/n,x=a[0]+(b[0]-a[0])*f,z=a[2]+(b[2]-a[2])*f
+        const base=a[1]+(b[1]-a[1])*f
+        const support=probe([x,base+.24,z],[x,base-.24,z],street.children)
+        const y=support[0]?.point.y
+        if(y===undefined||Math.abs(y-base)>.185)
+          throw Error('C missing contact at '+[x,base,z,y])
+        if(Math.abs(y-feet[1])>.183)throw Error('C vertical step '+[x,y,z,feet])
+        maxYJump=Math.max(maxYJump,Math.abs(y-feet[1]))
+        const body=probe([x,y+2.28,z],[x,y+.19,z],street.children)
+        if(probe([x,y+2.28,z],[x,y+.19,z],[nativeC]).length)oldRoofIntrusions++
+        if(body.length)throw Error('C headroom intrusion at '+[x,y,z,body[0].point.y])
+        const tall=probe([x,y+12,z],[x,y+2.28,z],street.children)
+        minClearance=Math.min(minClearance,...tall.map(h=>h.point.y-y))
+        feet=[x,y,z]
+        seen++
+      }
+      if(i===run.length-1&&run===interior&&Math.abs(feet[1]-platformY)>.012)
+        throw Error('C exits onto the wrong deck '+feet)
+    }
+    const drift=Math.hypot(...feet.map((x,i)=>x-p[i]))
+    if(drift>.015)throw Error('C city handoff did not return '+[feet,p])
+    if(!oldRoofIntrusions)throw Error('Missing stock C lower roof intrusion control')
+    return {hz,seen,oldRoofIntrusions,maxYJump,minClearance,drift}
+  }
+  for(const z of [.959-.5,.959,.959+.5])for(const h of [.3,1.66,2.23]){
+    if(probe([106.33,streetY+h,z],[104.68,streetY+h,z],[...street.children,nativeC]).length)
+      throw Error('C real threshold obstructed '+[z,h])
+  }
   const frames={
     'A-approach': [[-34.83,12.41,-10.51],[-34.42,12.52,5.08]],
     'B-approach': [[-34.53,12.65,22.58],[-34.27,12.62,13.5]],
+    'C-plaza': [[111.94,12.76,1.07],[92.4,12.61,1.27]],
+    'C-bank': [[90.45,12.56,2.28],[75.15,8.52,2.66]],
+    'C-boarding': [[65.7,7.97,2.9],[44.84,7.99,2.92]],
     'D-blocked': [[110.65,12.56,10.52],[112.57,12.72,16.6]],
     'D-open': [[110.65,12.56,10.52],[112.57,12.72,16.6]],
     'D-turn': [[112.37,12.64,18.39],[106.39,12.48,20.18]],
@@ -120,6 +163,10 @@ def check(city, out):
         triangleSha=sha256(b64decode(building['tri'])).hexdigest(),
         wide=building.get('wide', False), tri=building['tri'],
         centre=[(src['i']+.5)*192, (src['k']+.5)*192])
+    c = json.loads(gzip.decompress((city/'tiles/38_-24.rc').read_bytes()))
+    c_building = next(b for b in c['buildings'] if b['id'] == 'bw52084398')
+    packet['c'] = dict(tri=c_building['tri'], wide=c_building.get('wide', False),
+        centre=[(c['i']+.5)*192, (c['k']+.5)*192])
     with serve(ROOT/'web') as base, chromium() as client:
         with client.new_page(viewport=dict(width=1008, height=630)) as page:
             errors = []
@@ -132,11 +179,14 @@ def check(city, out):
             for name in frames:
                 page.evaluate('name=>frame(name)', name)
                 page.screenshot(path=out/(name+'.png'))
-            for letter in ('A','B','D'):
+            for letter in ('A','B','C','D'):
                 for hz in (15,60):
                     report=page.evaluate('args=>stepProof(args)',dict(door=letter,hz=hz))
                     assert report['drift'] < .001, report
                     print(report, flush=True)
+            for hz in (15,60):
+                print('C exterior to westbound landing to exterior:',
+                      page.evaluate('hz=>stepCInterior(hz)', hz), flush=True)
             assert not errors, errors
 
 if __name__ == '__main__':
