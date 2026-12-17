@@ -85,10 +85,10 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   const skins = west ? westPanels(world,layout.station,layout.label,high) : undefined
   const east = hall&&isEastHall(hall)?hall:undefined
   const kurvi=east?.stationId==='1000106'?east:undefined
-  const clock=kurvi?kurviClock(flights.at(-1)!,sample):undefined
-  if(kurvi&&clock){
+  const wallClock=kurvi?kurviClock(flights.at(-1)!,sample):undefined
+  if(kurvi&&wallClock){
     kurviGallery(kurvi,flights.at(-1)!,length,plain,tiles)
-    group.add(clock.hands)
+    group.add(wallClock.hands)
   }
   const sides = [-1,1]
   const joins = flights.flatMap(f => [f.s,f.s+f.run])
@@ -275,7 +275,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
     textures.push(hallAtlas)
     batches.push(hallSigns)
   }
-  const clock = skins && hall?.stationId===RUOHOLAHTI ? harbourClock(hall,plain,skins,world,group) : undefined
+  const clock = skins && hall?.stationId===RUOHOLAHTI ? harbourClock(hall,plain,skins,world,group) : wallClock
   const release = batches.map(batch => batch.finish(group))
   if (skins) release.push(skins.finish(group))
   return {group,update(seconds:number) {
