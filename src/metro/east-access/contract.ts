@@ -21,7 +21,25 @@ export const eastSlot='session-east-trunk-preview'
 // this with the reviewed exact pack, city and required tile bytes together.
 // A URL, candidate metadata, station count, preflight JSON or synthetic
 // source fixture cannot issue an authority.
-export function reviewedEastPin():EastPin|undefined{return undefined}
+export function reviewedEastPin():EastPin|undefined{return {
+  "pack": "7ce1eb8d8147b5ef4843a95297652e5a001216a3b93fa2cd3b06ec88557c8a54",
+  "city": "8e7505b4fc7f6c947dd0cfe675021f831aa3c503f678217f23e0c9689bc880e1",
+  "rails": "a6a3c12913c64d430cd812cd5068cd8c4f3bad6dc449999af16582817384aa0c",
+  "branchReceipt": "ad3d0162e7a9e2ee37640bf64de434eb5100000a6c27d43e9c04bd2336a72c66",
+  "branchLining": "99c2d6e22c16f953d8b0b9aecc1a438f714cb241392af8a8f1f8aa191e447f0b",
+  "portalsReceipt": "e9e6d39e152d5b03b77e4bca2d2a2b57b957584ef5a0504f268b665d7255e443",
+  "decksReceipt": "1a7ac3f4c650ad13f2bffe161ae135e6529d65e018312d31d945cb3580f59f0d",
+  "apertureProof": "b4a49053f83238e47244290ca2886a7354828b536dc0ad86f9b79442a1534b75",
+  "tiles": {
+    "tiles/24_-15.rc": "b4a49053f83238e47244290ca2886a7354828b536dc0ad86f9b79442a1534b75",
+    "tiles/28_-21.rc": "78e4f361eabb3c4ca4b208a28cb53fa9138d24eb5f6208c473f0eb471bd5ecb1",
+    "tiles/28_-22.rc": "c87b6191aad3a18bbc952c320dbd8cc2f89d9d7f23e2ce0362b157c7d09ad75f",
+    "tiles/37_-24.rc": "831ca32faab4befeb04f2e56e054b0bb6b314a6487e937d290d68530a9685666",
+    "tiles/38_-24.rc": "f761210dcf3da8ec9d155771814d70d6674e1c01a709eca3f89849a75b39ac40",
+    "tiles/38_-25.rc": "613b70f8d912d81ef101a9d94171ee36ac9ac12d5cbd7e688acfe0a7afe1025b",
+    "tiles/-41_-3.rc": "f3c9b1a2221af380f8296c9b033ff854e4aa2aa4720176dc9d8ee4780970a429"
+  }
+}}
 export interface EastAccessProof {
   readonly pack:string
   readonly routes:readonly AccessRoute[]
