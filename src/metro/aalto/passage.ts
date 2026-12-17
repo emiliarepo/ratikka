@@ -1,0 +1,253 @@
+import {CanvasTexture,Group,SRGBColorSpace} from 'three'
+import {createEscalator} from '../escalator/index.js'
+import {finishes} from '../stations/finishes.js'
+import {Batch,type Point} from '../stations/frame.js'
+import {bone,bronze,copper,foldedPanel,perforation,seam,sides,slate} from './material.js'
+import type {AaltoLevels} from './layout.js'
+import type {passage} from '../passage/layout.js'
+
+type Route=ReturnType<typeof passage>
+const black=0x1b2025,steel=0xa9ada7,glass=0x6a8c94,warm=0xfff2d6,bright=0xfffcf4
+
+function signAtlas(door:'A'|'B'){
+  const c=document.createElement('canvas');c.width=1024;c.height=640
+  const p=c.getContext('2d')!
+  const rows=[
+    ['Aalto-yliopisto','Aalto-universitetet', '#ce3520'],
+    ['M    Laituri  ·  Plattform','Metro  /  Tunnelbana','#1e394b'],
+    ['Ulos '+door+'   ·   '+(door==='A'?'Otaniementie':'Tietotie'),door==='A'?'Utgång A   ·   Otnäsvägen':'Utgång B   ·   Datavägen','#285569'],
+    ['HSL   Liput  ·  Biljetter','Vyöhyke B  ·  Zon B','#165d99'],
+    ['Hissi   ·   Hiss','Ei käytössä pelissä','#46575c']
+  ] as const
+  rows.forEach(([name,sv,ink],i)=>{
+    const y=i*128
+    p.fillStyle=ink;p.fillRect(0,y,1024,128)
+    p.fillStyle='#f8fbf8';p.textAlign='left';p.font='bold 54px Arial'
+    p.fillText(name,19,y+57,984)
+    p.font='38px Arial';p.fillText(sv,22,y+107,980)
+    if(i===0){p.fillStyle='#f7f1df';p.fillRect(0,y+115,1024,13)}
+  })
+  const tex=new CanvasTexture(c)
+  tex.colorSpace=SRGBColorSpace;tex.anisotropy=4
+  return tex
+}
+
+function fitDimensions(route:Route,plan:AaltoLevels,x:number){
+  const {halls:[a,e],flights:[first,last],door}=plan,A=door==='A'
+  if(x>=a&&x<=e){
+    const t=(x-a)/(e-a),soft=Math.min(1,Math.min(x-a,e-x)/1.31)
+    return {
+      neg:1.82+soft*(A?4.7:3.05),
+      pos:1.82+soft*(A?4.7:3.05),
+      y:A?3.77+soft*(1.9+1.35*Math.sin(t*2.7)):3.83+soft*(.82+.31*Math.cos(t*2.5)),
+      hall:true, glazed:A&&soft>.15, tunnel:false, flight:false,
+    }
+  }
+  const f=plan.flights.find(f=>x>=f.s&&x<=f.s+f.run)
+  if(f){
+    const B=!A&&f===first
+    return {neg:f.lanes*1.8/2+.24,pos:B?6.58:f.lanes*1.8/2+.24,
+      y:B?3.97:f.lanes===3?4.18:3.68,hall:false,glazed:B, tunnel:false,flight:true}
+  }
+  const lowTunnel=!A&&x>first.s+first.run&&x<last.s
+  const pad=x>last.s+last.run&&x<route.length-.01
+  // Small comb-plate apron transitions to the walk ribbon on both sides
+  // of the steps. Do not put a wall or light strip through an active belt.
+  for(const f of plan.flights){
+    const d=Math.min(Math.abs(x-f.s),Math.abs(x-f.s-f.run))
+    if(d>.75||x>f.s&&x<f.s+f.run)continue
+    return {neg:1.82+(f.lanes*1.8/2+.24-1.82)*(1-d/.75),
+      pos:1.82+((!A&&f===first?6.58:f.lanes*1.8/2+.24)-1.82)*(1-d/.75),
+      y:3.97,hall:false,glazed:false,tunnel:false,flight:false}
+  }
+  return {neg:lowTunnel?2.16:pad?2.03:1.82,pos:lowTunnel?2.16:pad?2.03:1.82,
+    y:lowTunnel?3.32:pad?3.93:3.66,hall:false,glazed:false,tunnel:lowTunnel,flight:false}
+}
+
+export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|'high'){
+  const high=quality==='high',group=new Group()
+  const tex=perforation(high),atlas=signAtlas(plan.door),{floor,stone,tactile}=finishes()
+  const world=([s,h,d]:Point):Point=>{
+    const p=route.sample(s,d)
+    return [p.x,p.y+h,p.z]
+  }
+  const b=new Batch(world),metal=new Batch(world,tex),stonework=new Batch(world,stone)
+  const floorwork=new Batch(world,floor),dots=new Batch(world,tactile),signs=new Batch(world,atlas)
+  const box=b.box.bind(b)
+  const A=plan.door==='A', [hallA,hallZ]=plan.halls,[upper,lower]=plan.flights
+  const points=[...new Set([...route.breaks,hallA,hallZ,...plan.flights.flatMap(x=>[x.s-.75,x.s,x.s+x.run,x.s+x.run+.75])])]
+    .filter(x=>x>=0&&x<=route.length).sort((a,b)=>a-b)
+  const shapes=(s:number)=>fitDimensions(route,plan,s)
+  const lamp=(s:number,d:number,h:number,l:number,w:number)=>{
+    b.quad([s-l,h+.006,d-w],[s+l,h+.006,d-w],[s+l,h+.006,d+w],[s-l,h+.006,d+w],black)
+    for(const k of sides){
+      const o=k*l*.69
+      b.quad([s+o-.094,h,d-w*.54],[s+o+.094,h,d-w*.54],[s+o+.094,h,d+w*.54],[s+o-.094,h,d+w*.54],
+        bright,[1.65,1.65,1.65,1.65])
+    }
+  }
+  function board(s:number,d:number,width:number,y:number,row:number,out=false){
+    box(s,y-.04,d,.14,.56,width+.18,black)
+    const x=s+(out?.078:-.078),q=out?-1:1
+    signs.quad([x,y,d+q*width/2],[x,y,d-q*width/2],[x,y+.465,d-q*width/2],[x,y+.465,d+q*width/2],
+      0xffffff,undefined,1,.195,1-(row+1)/5+.002)
+  }
+
+  for(let j=1;j<points.length;j++){
+    const x=points[j-1],z=points[j],mid=(x+z)/2,shape=shapes(mid)
+    const n=Math.max(1,Math.ceil((z-x)/(high?.63:.94)))
+    for(let i=0;i<n;i++){
+      const s=x+(z-x)*i/n,t=x+(z-x)*(i+1)/n,u=(s+t)/2
+      // Use the owning segment to decide surface type, then evaluate its
+      // edges once so thin taper and comb plates never overlap or crack.
+      const skin=shapes(s+.00001),end=shapes(t-.00001)
+      const width=(j:typeof shape,k:number)=>k<0?-j.neg:j.pos
+      const color=shape.tunnel?0xa9aba8:0xc2bdb2
+      const brightness=.82+.17*Math.cos(u*1.374)
+      if(!shape.flight){
+        floorwork.quad([s,0,-skin.neg],[t,0,-end.neg],[t,0,end.pos],[s,0,skin.pos],color,
+          [brightness*.91,brightness,brightness,brightness*.91],2,(t-s)/3.3,s/3.3)
+      }else b.quad([s,-.28,-skin.neg],[t,-.28,-end.neg],[t,-.28,end.pos],[s,-.28,skin.pos],black)
+      for(const k of sides){
+        const d=width(skin,k),o=width(end,k)
+        const surface=(k>0&&shape.flight&&!A&&mid<upper.s+upper.run)?0x454954:
+          (shape.hall&&A&&k>0)?0x303940:shape.tunnel?0xa9aeac:bone
+        const base=(h:number)=>Math.min(h,shape.y-.34)
+        const ceiling=(p:typeof shape)=>p.y-(shape.hall&&A&&k<0?-.63:.13)
+        const daylight=shape.hall&&A&&k<0
+        const h=base(daylight?3.83:ceiling(skin)),f=base(daylight?3.83:ceiling(end))
+        const wall=daylight||shape.tunnel?stonework:b
+        wall.quad([s,-.19,d],[t,-.19,o],[t,f,o],[s,h,d],surface,
+          [.45,.6,.98,1.04],(t-s)/1.54,f/2.5,s/2.6)
+        b.quad([s,0,d-k*.019],[t,0,o-k*.019],[t,.14,o-k*.019],[s,.14,d-k*.019],slate)
+        if(daylight){
+          const q=ceiling(skin),r=ceiling(end)
+          b.quad([s,h,d],[t,f,o],[t,r,o],[s,q,d],0xafd6e0,[1.12,1.24,1.61,1.48])
+          b.quad([s,h,d-.018*k],[t,f,o-.018*k],[t,f+.07,o-.018*k],[s,h+.07,d-.018*k],steel)
+          b.quad([s,h,d],[s+.046,h,d],[s+.046,q,d],[s,q,d],0x526266)
+          for(const j of [.34,.7])b.quad([s,h+(q-h)*j,d+.014],[t,f+(r-f)*j,o+.014],
+            [t,f+(r-f)*j+.039,o+.014],[s,h+(q-h)*j+.039,d+.014],0xb8ced2)
+        }else if(h<ceiling(skin)-.14){
+          b.quad([s,h,d],[t,f,o],[t,ceiling(end),o],[s,ceiling(skin),d],surface,[.92,.98,.89,.75])
+        }
+        if(shape.flight){
+          const wallBand=shape.glazed&&k>0
+          const yy=wallBand?2.56:2.28
+          b.quad([s,yy,d-k*.046],[t,yy,o-k*.046],[t,yy+.063,o-k*.046],[s,yy+.063,d-k*.046],
+            warm,[1.45,1.29,1.17,1.36])
+        }else if(!shape.hall){
+          const y=.86
+          b.quad([s,y,d-k*.087],[t,y,o-k*.087],[t,y+.043,o-k*.087],[s,y+.043,d-k*.087],steel)
+        }
+      }
+      // The A section reads as two high asymmetric roof planes; B street
+      // as a flat/angled copper hood. The unusually long B lower connector
+      // stays matte grey until the final bank, not a second ticket hall.
+      const spans=shape.hall&&A?4:shape.tunnel?2:3
+      for(let k=0;k<spans;k++){
+        const d=-skin.neg+(skin.neg+skin.pos)*k/spans,dd=-skin.neg+(skin.neg+skin.pos)*(k+1)/spans
+        const o=-end.neg+(end.neg+end.pos)*k/spans,oo=-end.neg+(end.neg+end.pos)*(k+1)/spans
+        const roof=(shape:typeof skin,d:number,s:number)=>{
+          const u=d/(d<0?shape.neg:shape.pos)
+          return shape.y+(shape.hall&&A?-.8*u+.52*Math.sin(1.7*u):.17*Math.sin(2.4*u+s*.06))
+        }
+        const cusp:Point[]=[[s,roof(skin,d,s),d],[t,roof(end,o,t),o],[t,roof(end,oo,t),oo],[s,roof(skin,dd,s),dd]]
+        const atY=roof(shape,(d+dd+o+oo)/4,u)
+        b.quad(...(cusp.map(([x,y,d]):Point=>[x,y+.09,d]) as [Point,Point,Point,Point]),shape.tunnel?bone:seam)
+        const tint=shape.tunnel?0x9b9b93: (j+i+k)%3===0?0xab6546:copper
+        if(shape.tunnel)b.quad(cusp[0],cusp[1],cusp[2],cusp[3],tint,[.7,.76,1.19,1])
+        else foldedPanel(metal,cusp as [Point,Point,Point,Point],
+          [s+(t-s)*(.44+.12*Math.sin(k)),atY-(shape.hall&&A?.55:.22),(d+dd+o+oo)/4+.087*Math.cos(k)],
+          tint,.77+.28*Math.sin(u*.845+k)**2)
+      }
+      if(i%(shape.flight?5:shape.tunnel?4:3)===0&&t-s>.1){
+        const y=shape.y-(shape.hall&&A?.88:.26)
+        lamp(u,shape.hall&&A?(i%2?-1.06:1.56):shape.glazed&&!A?-1.0:.32,y,shape.tunnel?.74:.53,shape.tunnel?.086:.108)
+      }
+    }
+  }
+
+  if(A){
+    // Dark angled service core faces the skylight. HSL readers belong before
+    // the lower descending bank, never a generic wall at the door.
+    const d=5.1,s=(hallA+hallZ)/2
+    box(s,0,d,8.48,3.54,.99,slate)
+    for(let j=0;j<7;j++){
+      const x=s+(j-3)*1.22
+      box(x,.19,d-.532,1.18,2.38,.061,j%3===0?0x656e6e:0x343b40)
+      box(x,2.62,d-.531,1.2,.31,.06,0xbd3924)
+      box(x,2.56,d-.532,1.21,.066,.059,0xe5dfcf)
+    }
+    for(const u of [s-1.21,s+.88]){
+      box(u,.025,d-.593,1.13,2.44,.084,jambTint(u))
+      box(u,2.08,d-.64,.113,.14,.023,steel)
+    }
+    box(s+1.41,1.49,d-.64,2.64,.65,.117,black)
+    for(let j=0;j<5;j++)for(let i=0;i<4;i++)box(s+.46+j*.47,1.52+i*.132,d-.707,.31,.041,.013,0xffbb69)
+    for(const o of hallFixtures(route))if(o.kind==='reader'){
+      box(o.s,0,o.offset,.17,1.17,.146,steel)
+      box(o.s-.001,1.14,o.offset,.19,.235,.2,0x23599b)
+      box(o.s-.105,1.22,o.offset,.029,.11,.14,0xa4ddd8)
+    }
+    board(lower.s-.19,0,5.08,2.83,0)
+  }else{
+    // At B the two inclined elevator tracks are *parallel* to the long
+    // triple bank, behind angled steel/glass on the side. Static models
+    // have no controls; they are not advertised as usable ride routes.
+    function inclined(s:number,d:number,h:number):Point{
+      return [s,h,d]
+    }
+    const a=upper.s,e=a+upper.run
+    const n=Math.ceil(upper.run/(high?.94:1.22))
+    for(let i=0;i<n;i++){
+      const u=a+i*upper.run/n,v=a+(i+1)*upper.run/n
+      for(const d of [3.03,4.77,6.51]){
+        b.quad(inclined(u,d,.12),inclined(v,d,.12),inclined(v,d,2.69),inclined(u,d,2.69),
+          d<3.1?glass:0x465b63,[.37,.52,.9,.72])
+        b.quad(inclined(u,d+.023,.57),inclined(v,d+.023,.57),inclined(v,d+.023,.651),inclined(u,d+.023,.651),steel)
+        b.quad(inclined(u,d+.023,2.46),inclined(v,d+.023,2.46),inclined(v,d+.023,2.56),inclined(u,d+.023,2.56),steel)
+        box(u,.17,d+.03,.07,2.51,.063,0x32424a)
+      }
+      for(const d of [3.22,4.48,4.96,6.35]){
+        b.quad([u,.015,d],[v,.015,d],[v,.087,d],[u,.087,d],steel)
+      }
+    }
+    const mid=hallZ-3.89
+    for(const d of [3.11,-3.12]){
+      box(mid,0,d,.78,1.86,.68,0x145383)
+      box(mid-.407,.91,d,.029,.49,.5,0x79bccc)
+      box(mid-.418,.49,d,.026,.29,.49,0xece7df)
+    }
+    board(upper.s+.14,0,5.29,2.85,0)
+    board(upper.s+upper.run+5.4,0,3.68,2.79,1)
+  }
+
+  board(hallA+.49,0,3.23,2.78,2,true)
+  const ss=lower.s+lower.run
+  board(ss+Math.min(2.63,(route.length-ss)/2),0,3.32,2.87,2,true)
+  board(route.length-2.27,0,3.45,2.78,1)
+  for(const f of plan.flights){
+    for(const s of [f.s-.57,f.s+f.run+.56]){
+      dots.quad([s-.23,.009,-1.67],[s+.23,.009,-1.67],[s+.23,.009,1.67],[s-.23,.009,1.67],0xf0e3c9,
+        [1.01,1.01,1.01,1.01],3.7,1)
+    }
+  }
+  const banks=plan.flights.map(({s,run,rise,lanes})=>{
+    const stairs=createEscalator({run,rise:Math.abs(rise),lanes,width:lanes*1.8,quality})
+    const dest=route.sample(s+run)
+    stairs.group.position.set(dest.x,dest.y,dest.z)
+    stairs.group.rotation.y=-Math.PI/2-dest.bearing
+    group.add(stairs.group)
+    return stairs
+  })
+  const frees=[b,metal,floorwork,stonework,dots,signs].map(o=>o.finish(group))
+  return {group,update(t:number){banks.forEach(o=>o.update(t))},dispose(){
+    group.removeFromParent()
+    banks.forEach(o=>o.dispose())
+    frees.forEach(f=>f())
+    for(const copy of [tex,atlas,floor,stone,tactile])copy.dispose()
+  }}
+}
+
+function hallFixtures(route:Route){return route.hall?.fixtures??[]}
+function jambTint(x:number){return Math.sin(x)>.5?0x819194:0x657d84}
