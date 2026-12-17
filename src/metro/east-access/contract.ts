@@ -2,12 +2,14 @@ import type {MetroData} from '../data.js'
 import type {Point} from '../stations/frame.js'
 import type {AccessRoute,Deck} from './geometry.js'
 import type {easternAccessScene} from './scene.js'
+import type {createBranchLining} from '../east/branch-lining.js'
 
 export interface EastPin {
   readonly pack:string
   readonly city:string
   readonly rails:string
   readonly branchReceipt:string
+  readonly branchLining:string
   readonly portalsReceipt:string
   readonly decksReceipt:string
   readonly apertureProof:string
@@ -24,6 +26,7 @@ export interface EastAccessProof {
   readonly pack:string
   readonly routes:readonly AccessRoute[]
   readonly scene:typeof easternAccessScene
+  readonly lining:()=>ReturnType<typeof createBranchLining>
 }
 const issued=new WeakMap<object,EastAccessProof>()
 const payloadsFor=new WeakMap<object,Map<string,ArrayBuffer>>()
@@ -98,8 +101,8 @@ export async function activateReviewedEast(
      pin.tiles['tiles/38_-25.rc']!=='613b70f8d912d81ef101a9d94171ee36ac9ac12d5cbd7e688acfe0a7afe1025b')
     throw Error('Missing reviewed east access tile or wrong D cut source')
   const assets:[string,string][]=[['metro-east-preview.rc',pin.pack],['city.json',pin.city],
-    ['east16.rail-study.gz',pin.rails],...Object.entries(pin.tiles)]
-  if(!assets.every(([path,digest])=>shas(digest)&&/^(metro-east-preview\.rc|city\.json|east16\.rail-study\.gz|tiles\/-?\d+_-?\d+\.rc)$/.test(path)))
+    ['east16.rail-study.gz',pin.rails],['itis-lining-study.rc',pin.branchLining],...Object.entries(pin.tiles)]
+  if(!assets.every(([path,digest])=>shas(digest)&&/^(metro-east-preview\.rc|city\.json|east16\.rail-study\.gz|itis-lining-study\.rc|tiles\/-?\d+_-?\d+\.rc)$/.test(path)))
     throw Error('Invalid reviewed east asset receipt')
   const payloads=await Promise.all(assets.map(async ([name,digest])=>{
     const bytes=await asset(name)
@@ -112,8 +115,8 @@ export async function activateReviewedEast(
   if(!e||e.citySha!==pin.city||e.railStudySha!==pin.rails||e.branchReceiptSha!==pin.branchReceipt||
      e.portalSha!==pin.portalsReceipt||e.deckSha!==pin.decksReceipt||e.hertsiApertureOnly!==pin.apertureProof)
     throw Error('Compiled service and verified east receipts differ')
-  const [{eastRoutes},{easternAccessScene},{readEastDockWitness}]=await Promise.all([
-    import('./routes.js'),import('./scene.js'),import('./dock-study.js'),
+  const [{eastRoutes},{easternAccessScene},{readEastDockWitness},{readBranchLining,createBranchLining}]=await Promise.all([
+    import('./routes.js'),import('./scene.js'),import('./dock-study.js'),import('../east/branch-lining.js'),
   ])
   const {fit,rows}=readEastDockWitness(await decodeEastAsset(payloads[2]),pin.rails)
   const routes=verifyEastInventory(data,eastRoutes(true))
@@ -130,7 +133,9 @@ export async function activateReviewedEast(
         throw Error('Rail drift from the reviewed art witness at '+e.stationId)
     }
   }
-  issued.set(data,{pack:pin.pack,routes,scene:quality=>easternAccessScene(quality,fit,true,true)})
+  const lining=readBranchLining(await decodeEastAsset(payloads[3]),pin.pack,pin.branchReceipt)
+  issued.set(data,{pack:pin.pack,routes,scene:quality=>easternAccessScene(quality,fit,true,true),
+    lining:()=>createBranchLining(lining)})
   payloadsFor.set(data,new Map(assets.slice(1).map(([name],i)=>[name,payloads[i+1]])))
   return data
 }
