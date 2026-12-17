@@ -14,7 +14,7 @@ import numpy as np
 from shapely import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from compiler.metro import CACHE, EDGE, ROOT, TRAIN, read_osm, require, rows
+from compiler.metro import CACHE, EDGE, ROOT, TRAIN, read_osm, require, rows, seconds
 from compiler.metro_survey import terrain
 
 
@@ -37,7 +37,7 @@ def source(pbf):
     return read_osm(pbf, spec)
 
 
-def berth(ways):
+def berth(ways, probe_terrain=True):
     footprint = unary_union([Polygon(ways[w]) for w in TAPIOLA['platforms']])
     middle = footprint.centroid
     track_edges, facts = [], []
@@ -54,12 +54,13 @@ def berth(ways):
         track_edges.extend(edges)
         mapped = Polygon(ways[TAPIOLA['platforms'][direction]])
         end_errors = [mapped.distance(Point(x, z)) for x, z in edges]
-        cover = np.array([[terrain(*p) for p in raw+y*left] for y in (-1.6, 0, 1.6)])
-        facts.append(dict(
-            centre=centre.round(3).tolist(),
-            alignmentError=round(float(np.linalg.norm(raw-straight, axis=1).max()), 3),
-            oldPlatformEndErrors=np.round(end_errors, 3).tolist(),
-            minimumRoofCover=round(float(cover.min())-(DEPTH-TRAIN['floor']+TRAIN['height']), 3)))
+        fact = dict(centre=centre.round(3).tolist(),
+                    alignmentError=round(float(np.linalg.norm(raw-straight, axis=1).max()), 3),
+                    oldPlatformEndErrors=np.round(end_errors, 3).tolist())
+        if probe_terrain:
+            cover = np.array([[terrain(*p) for p in raw+y*left] for y in (-1.6, 0, 1.6)])
+            fact['minimumRoofCover'] = round(float(cover.min())-(DEPTH-TRAIN['floor']+TRAIN['height']), 3)
+        facts.append(fact)
     deck = Polygon(track_edges)
     assert deck.is_valid
     widths = np.linalg.norm(np.array(track_edges[:2])-np.array(track_edges[2:][::-1]), axis=1)
@@ -69,8 +70,8 @@ def berth(ways):
                 exactWidthFromSource=False)
 
 
-def access_profiles(feed, week):
-    dates = {d.replace('-', '') for d in week}
+def access_events(feed, week):
+    dates = {d.replace('-', ''):i for i,d in enumerate(week)}
     weekdays = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
     service = {}
     for row in rows(feed, 'calendar'):
@@ -84,7 +85,6 @@ def access_profiles(feed, week):
             (rule.add if row['exception_type'] == '1' else rule.discard)(row['date'])
     trips = {t['trip_id'].encode(): t for t in rows(feed, 'trips')
              if t['route_id'] in ('31M1', '31M2') and service[t['service_id']]}
-    profiles = Counter()
     seen = set()
     with feed.open('stop_times.txt') as file:
         next(file)
@@ -98,14 +98,25 @@ def access_profiles(feed, week):
                 continue
             assert tid not in seen
             seen.add(tid)
-            travel = ('east', 'west')[int(trip['direction_id'])]
-            flags = tuple(row[6:8])
+            direction = int(trip['direction_id'])
+            promote = tuple(row[6:8])
             profile = {('0', '0'): 'through', ('1', '0'): 'drop-off only',
-                       ('0', '1'): 'pick-up only'}[flags]
-            key = f"{trip['route_id'][2:]} {travel} {profile}"
-            profiles[key] += len(service[trip['service_id']])
+                       ('0', '1'): 'pick-up only'}[promote]
+            for date in service[trip['service_id']]:
+                day = dates[date]*86400
+                yield dict(id=week[dates[date]]+'/'+trip['trip_id'],
+                           line=trip['route_id'][2:], direction=direction, access=profile,
+                           arrive=day+seconds(row[1]), depart=day+seconds(row[2]))
     assert len(seen) == len(trips)
-    return dict(sorted(profiles.items()))
+
+
+def access_profiles(feed,week):
+    result = Counter()
+    for event in access_events(feed,week):
+        travel = ('east','west')[event['direction']]
+        result[f"{event['line']} {travel} {event['access']}"]+=1
+    return dict(sorted(result.items()))
+
 
 
 def main():
