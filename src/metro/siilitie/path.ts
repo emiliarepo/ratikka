@@ -25,7 +25,7 @@ export function siiliAPath(street:Point,deck:Point,levels:SiiliLevels){
   const middle=metres(16,bank.centre)
   const crest=line(upper,middle)
   const exit=bend(middle,metres(end,e),inbound,inbound,6.1,5.0)
-  const path=join([surface(enter,levels.a,levels.a,.72,1.52),
+  const path=join([surface(enter,y,levels.a,.72,1.52),
     surface(flight,levels.a,levels.platform,1.52,1.52,'bank'),
     surface(crest,levels.platform,levels.platform,1.52,1.74),
     surface(exit,levels.platform,levels.platform,1.74,.94)])

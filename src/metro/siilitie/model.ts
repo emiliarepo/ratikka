@@ -4,9 +4,9 @@ import {Batch,type Point,type Obstacle} from '../stations/frame.js'
 import {siiliMaterialMaps} from './materials.js'
 import {aroundSiiliLift,createSiiliLiftView} from './lift-view.js'
 import {siiliLiftCar} from './lift.js'
-import {aVestibule,bApron,siiliApronY} from './surface.js'
+import {aVestibule,aApronLines,bApron,siiliApronY,siiliSillY} from './surface.js'
 import {SIILITIE,islandLength,siiliBearing,siiliEdges,siiliMainBank,siiliStudyLevels,siiliThresholds,
-  siiliUpper,siiliWorld,type SiiliLevels} from './survey.js'
+  siiliUpper,siiliWorld,siiliLocal,type SiiliLevels} from './survey.js'
 
 const iron=0x323d42,painted=0x455158,steel=0x909a9b,trim=0xb1b5b3,black=0x232e30
 const stone=0x8c8981,carbon=0x454947,white=0xffefcf,red=0xe9432c
@@ -59,6 +59,10 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
        [[.31,.32],[.69,.32],[.65,.45],[.36,.45]]]
     const p=([u,v]:number[]):Point=>[a[0]+(b[0]-a[0])*u,a[1]+h*v,a[2]+(b[2]-a[2])*u]
     for(const [u,v,w,z] of shape)hard.quad(p(u),p(v),p(w),p(z),0xfff9ea,[1.44,1.44,1.44,1.44])
+  }
+  function boardEdge(a:Point,b:Point){
+    const under=([x,y,z]:Point):Point=>[x,y-1.16,z]
+    hard.quad(under(a),under(b),b,a,0x7d7b6e,[.65,.65,.95,.94])
   }
   function cylinder(x:number,z:number,y:number,rad:number,height:number,color:number){
     const n=high?12:8
@@ -203,7 +207,7 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
       box(x,deck+2.95,d,.046,top-deck-2.95,.047,iron)
       for(const h of [-1,1]){
         const a=x+h*.075
-        label([a,deck+2.56,d+h*1.097],[a,deck+2.56,d-h*1.097],.344,s>0?3:4)
+        label([a,deck+2.56,d+h*1.097],[a,deck+2.56,d-h*1.097],.344,h<0?(s>0?3:4):(s>0?6:7))
       }
     }
   }
@@ -228,7 +232,7 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   }
   box(.06,deck+2.48,(hn+hp)/2,.16,.56,hp-hn,iron)
   label([-.036,deck+2.56,hn+.13],[-.036,deck+2.56,hp-.13],.38,0)
-  label([.157,deck+2.56,hp-.14],[.157,deck+2.56,hn+.14],.38,3)
+  label([.157,deck+2.56,hp-.14],[.157,deck+2.56,hn+.14],.38,8)
   for(let x=1.2;x<forwardGlass;x+=2.4)for(const z of [-1.36,.45,2.39]){
     round(x,htop-.003,z,.082,trim,1)
     round(x,htop-.006,z,.056,white,1.97)
@@ -239,18 +243,36 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   const liftZ=siiliLiftCar.upperThreshold+.137
   box(siiliLiftCar.x-.074,deck+2.344,liftZ-.017,1.66,.25,.045,0x255c85)
   label([siiliLiftCar.x-.88,deck+2.369,liftZ+.011],[siiliLiftCar.x+.732,deck+2.369,liftZ+.011],.205,2)
-  const signZ=hn+.21
+  const signZ=kiosk.z
   box(kiosk.s,deck+.03,signZ,.81,1.62,.49,0x2d6d9a)
   box(kiosk.s,deck+.34,signZ+.254,.66,1.18,.023,0xd1d2c2)
   box(kiosk.s,deck+1.04,signZ+.273,.43,.35,.025,0x184559)
   label([kiosk.s-.42,deck+1.324,signZ+.27],[kiosk.s+.42,deck+1.324,signZ+.27],.285,5)
-  box(19.2,deck+.003,.69,18.3,.005,.14,0x99978c)
+  box(19.2,deck+.003,.69,18.3,.005,.14,0x747775)
 
   // A is a recessed glazed threshold and ground waiting vestibule, not
   // the ticket hall. The dark lintel, kiosk and rising belts read from the street.
   const {a,b}=siiliThresholds,face=a.glazedPlane,gTop=basis+3.66,lower=siiliMainBank.lower,upper=siiliMainBank.upper
   const centre=siiliMainBank.centre,laneHalf=siiliMainBank.pitch*1.5
-  road(aVestibule.start,aVestibule.end,basis,aVestibule.left,aVestibule.right)
+  road(aVestibule.start,siiliThresholds.a.s,basis,aVestibule.left,aVestibule.right)
+  box((aVestibule.start-1.77+aVestibule.end)/2,basis-.64,(aVestibule.left+aVestibule.right)/2,
+    aVestibule.end-aVestibule.start+1.77,.32,aVestibule.right-aVestibule.left,0x787468)
+  // Low catch slab under the first moving treads. The side wings close
+  // the depth discontinuity without touching the escalator surface.
+  const pan=aVestibule.start-1.77
+  box((pan+aVestibule.start)/2,basis-.39,centre,aVestibule.start-pan,.357,
+    aVestibule.right-aVestibule.left,0x716d61)
+  const p=(s:number,z:number):Point=>[s,siiliSillY(s,z,levels),z]
+  for(let i=1;i<aApronLines.length;i++){
+    const l=aApronLines[i-1],r=aApronLines[i],v=siiliThresholds.a.s,w=aVestibule.end
+    tiles.quad(p(v,l),p(w,l),p(w,r),p(v,r),0xfff7f0,undefined,(w-v)/4,(r-l)/2,l/2)
+    boardEdge(p(w,l),p(w,r))
+  }
+  for(const z of [aVestibule.left,aVestibule.right]){
+    boardEdge(p(pan,z),p(aVestibule.start,z))
+    boardEdge(p(aVestibule.start,z),p(siiliThresholds.a.s,z))
+    boardEdge(p(siiliThresholds.a.s,z),p(aVestibule.end,z))
+  }
   for(const z of [centre-3.22,centre+3.46]){
     longGlazing(lower-.2,47.41,z,basis,gTop-basis)
     stoneWall(33.49,lower-.2,z,z,basis-.19,gTop)
@@ -341,6 +363,19 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     }
   }
   const bLeft=b.z-.9,bRight=b.z+.9
+  box((b.walkFrom+bApron.end)/2,bLow-.73,(bApron.left+bApron.right)/2,
+    bApron.end-b.walkFrom,.42,bApron.right-bApron.left,0x767467)
+  for(const f of aroundSiiliLift({start:bApron.start,end:b.walkFrom,left:b.z-.905,right:b.z+.905}))
+    box((f.start+f.end)/2,bLow-.5,(f.left+f.right)/2,f.end-f.start,.32,f.right-f.left,0x767467)
+  const py=(x:number,z:number):Point=>[x,siiliApronY(x,z,levels),z]
+  for(let i=0;i<20;i++){
+    const s=bApron.start+(bApron.end-bApron.start)*i/20,t=bApron.start+(bApron.end-bApron.start)*(i+1)/20
+    for(const z of [bApron.left,bApron.right])boardEdge(py(s,z),py(t,z))
+  }
+  for(let i=0;i<18;i++){
+    const a=bApron.left+(bApron.right-bApron.left)*i/18,b=bApron.left+(bApron.right-bApron.left)*(i+1)/18
+    boardEdge(py(bApron.end,a),py(bApron.end,b))
+  }
   for(const [d,e] of [[-9.16,bLeft],[bRight,8.28]]){
     stoneWall(bFace,bFace,d,e,bLow-.21,bTop)
     stoneWall(bFace-.49,bFace-.49,d,e,bLow-.21,bTop)
@@ -376,7 +411,19 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     box(x,bLow+.627,z,.77,.052,.072,steel)
   }
 
-  const draw=[hard,tiles,wood,gabion,rock,labels,screen,glass].map(batch=>batch.finish(group))
+  const draw=[hard,tiles,wood,gabion,rock,labels,screen,glass].map(batch=>{
+    const free=batch.finish(group),mesh=group.children.at(-1)
+    if((batch===wood||batch===tiles)&&mesh instanceof Mesh){
+      // A circular aperture cuts the continuous panel grid instead of
+      // letting each annular wedge stretch or rotate its own little tile.
+      const p=mesh.geometry.getAttribute('position'),uv=mesh.geometry.getAttribute('uv')
+      for(let i=0;i<p.count;i++){
+        const [x,,z]=siiliLocal([p.getX(i),p.getY(i),p.getZ(i)])
+        uv.setXY(i,batch===wood?x/6.7:x/4,batch===wood?z/7.6:z/2)
+      }
+    }
+    return free
+  })
   const lattice=group.children.at(-2),panes=group.children.at(-1)
   if(lattice instanceof Mesh&&lattice.material instanceof MeshBasicMaterial){
     lattice.material.alphaTest=.45

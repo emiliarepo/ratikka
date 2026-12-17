@@ -96,6 +96,9 @@ export function siiliMaterialMaps(){
     ['1    Itään  Österut   →','#182a57','#eff2ff'],
     ['2    Keskustaan  Mot centrum   ←','#182a57','#eff2ff'],
     ['Liput  Biljetter','#1d77aa','#fff'],
+    ['←   Itään  Österut    1','#182a57','#eff2ff'],
+    ['Keskustaan  Mot centrum   →    2','#182a57','#eff2ff'],
+    ['←  1 Itään · Österut      2 Keskustaan · Mot centrum  →','#182a57','#eff2ff'],
   ] as const
   const atlas=draw(1024,128*signs.length,c=>{
     for(const [i,[text,bg,fg]] of signs.entries()){

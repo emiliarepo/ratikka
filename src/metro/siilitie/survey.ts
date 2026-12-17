@@ -39,7 +39,7 @@ export const siiliMainBank={
 export const siiliUpper={
   end:30.09,join:0,negative:-2.42,positive:3.26,
   shaft:{s:8.95,z:-1.28,length:1.72,width:1.89},
-  kiosk:{s:11.42,z:-1.3,length:1.45,width:1.94},
+  kiosk:{s:18.55,z:-2.19,length:.82,width:.49},
 } as const
 export function siiliEdges(x:number){
   // OSM outlines taper near the west end of the island. Packed rail sweeps
