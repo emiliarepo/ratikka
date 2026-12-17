@@ -22,7 +22,7 @@ class PreviewTest(unittest.TestCase):
     def setUpClass(cls):
         cls.base = checked('aalto', FIXTURE)
         cls.preview = deepcopy(cls.base)
-        cls.preview['experimental'] = {'id': 'tapiola-local-v1', 'baseSha': sha256(FIXTURE.read_bytes()).hexdigest()}
+        cls.preview['experimental'] = {'id': 'tapiola-local-v1', 'surveyed': False, 'baseSha': sha256(FIXTURE.read_bytes()).hexdigest()}
         cls.preview['stations'].insert(0, {
             'id': CORRIDOR[0][0], 'fi': 'Tapiola', 'platform': cls.base['stations'][0]['platform'],
             'entrances': [{'id': H_DOOR, 'label': 'H', 'x': -7841, 'z': -554}]

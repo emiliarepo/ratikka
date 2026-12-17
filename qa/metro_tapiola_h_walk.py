@@ -100,17 +100,11 @@ def exercise(browser, url, profile, hz, output):
         page.wait_for_selector('#load', state='hidden')
         first = page.evaluate(BRIDGES)
         assert first['street'] and abs(first['person']['y']-door['y']) < .2, first
-        snap(page, out, '1-signed-entry')
-
-        # Approach from a physically supported spot several steps from the
-        # threshold. Follow the signed access, never E/skip at street level.
-        page.keyboard.down('w')
-        page.wait_for_function("e=>Math.hypot(ratikka.game.walker.x-e.x,ratikka.game.walker.z-e.z)>2", arg=door)
-        page.keyboard.up('w')
-        deck = page.evaluate(BRIDGES)
-        assert deck['street'] and abs(deck['person']['y']-door['y']) < .35, deck
-        snap(page, out, '2-deck-approach')
-        page.evaluate("()=>{ratikka.game.walker.bearing+=Math.PI}")
+        # The planner must start naturally on the raised deck apron,
+        # not spawn directly in the door or put us down on the pavement.
+        deck_dist = math.hypot(first['person']['x']-door['x'], first['person']['z']-door['z'])
+        assert 1.2 < deck_dist < 2.2, first
+        snap(page, out, '1-helmakuja-deck-approach')
         page.keyboard.down('w')
         page.wait_for_function('!!ratikka.metro?.journey.access')
         page.keyboard.up('w')
