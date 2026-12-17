@@ -55,7 +55,7 @@ ARRIVE = """([target,hz])=>{
 }"""
 
 DOOR_PADS = """async sid=>{
-  const {data,service}=ratikka.subway
+  const {data,service}=ratikka.subway,j=ratikka.metro.journey
   const {stationFrame,platformFor}=await import('/metro/stations/frame.js')
   const {M300_DOORS,M300_DOOR_WIDTH,M300_FLOOR}=await import('/metro/m300/index.js')
   const station=data.stations.find(s=>s.id===sid)
@@ -68,9 +68,10 @@ DOOR_PADS = """async sid=>{
       // Two jambs of each real doorway, from both running directions.
       for(const jamb of [-M300_DOOR_WIDTH/2,M300_DOOR_WIDTH/2]){
         const p=route.pose(stop.s+door+jamb)
-        const [u,v,w]=deck.local([p.x+2.86*p.tz*side,p.y+M300_FLOOR,p.z-2.86*p.tx*side])
+        const x=p.x+2.86*p.tz*side,z=p.z-2.86*p.tx*side
+        const [u,v,w]=deck.local([x,p.y+M300_FLOOR,z])
         const inset=Math.min(u,deck.length-u,deck.half(u)-Math.abs(w))
-        if(inset<.15||Math.abs(v)>.04)
+        if(inset<.15||Math.abs(v)>.04||j.footing(platformFor(station,route.id),route.id,x,z)!=='clear')
           throw Error('Threshold outside playable platform: '+[route.id,door,jamb,inset,v])
         rows.push({dir:route.id,inset,step:Math.abs(v)})
       }
@@ -78,6 +79,25 @@ DOOR_PADS = """async sid=>{
   }
   if(rows.length!==48)throw Error('Both jambs of every door expected')
   return {jambs:rows.length,minInset:Math.min(...rows.map(p=>p.inset)),maxStep:Math.max(...rows.map(p=>p.step))}
+}"""
+
+
+DOOR_RENDER = """()=>{
+  const {scene,journey:j}=ratikka.metro, train=j.train
+  if(!train||train.doors<.94||train.speed!==0)throw Error('No physical train at open platform')
+  const p=j.route.pose(train.s)
+  const distance=m=>{
+    const cars=m.children.slice(0,4)
+    return Math.hypot(...['x','z'].map(k=>cars.reduce((s,c)=>s+c.position[k],0)/4-p[k]))
+  }
+  const model=scene.getObjectsByProperty('name','M300').sort((a,b)=>distance(a)-distance(b))[0]
+  if(!model||distance(model)>1)throw Error('Wrong visible train')
+  const right=+(j.route.stops[train.stop].side==='right')
+  return model.children.slice(0,4).map(car=>{
+    const leaves=[]
+    car.traverse(o=>{if(o.morphTargetInfluences?.length===2)leaves.push(o.morphTargetInfluences)})
+    return leaves.length>0&&leaves.every(w=>w[right]>.94&&w[1-right]===0)
+  })
 }"""
 
 
@@ -114,12 +134,12 @@ def checkpoint(page, touch, key):
     assert math.dist(before['xyz'], xyz) < .05, (before, xyz)
 
 
-def run(browser, url, profile, endpoint, out, lines):
+def run(browser, url, profile, endpoint, out, lines, modes):
     touch = profile != 'desktop'
     hz = 60 if touch else 15
     width, height = PROFILES[profile]
     out.mkdir(exist_ok=True, parents=True)
-    for mode in ('drive', 'ride'):
+    for mode in modes:
         for direction in (0, 1):
             for line in lines:
                 errors = []
@@ -168,6 +188,7 @@ def run(browser, url, profile, endpoint, out, lines):
                         other = ids[1] if direction == 0 else ids[0]
                         assert page.evaluate(ARRIVE, [other, hz]) == 'left'
                         page.wait_for_function('ratikka.metro?.journey.train?.doors>.94')
+                        assert page.evaluate(DOOR_RENDER) == [True]*4, key
                         assert page.evaluate(DOOR_PADS, endpoint)['jambs'] == 48
                         assert not page.evaluate(CONTROL), key
                         page.screenshot(path=out / f'{key}-arrival.png')
@@ -192,12 +213,13 @@ def main():
     parser.add_argument('--control', action='store_true', help='Use the verified Aalto-ending 12-stop preview')
     parser.add_argument('--profile', choices=('desktop', 'phone'), action='append')
     parser.add_argument('--line', choices=('M1', 'M2'), action='append')
+    parser.add_argument('--mode', choices=('drive', 'ride'), action='append')
     args = parser.parse_args()
     query = '?qa' if args.control else '?qa&metro-preview=tapiola'
     with serve(args.web) as host, chromium() as client:
         for profile in args.profile or ['desktop', 'phone']:
             run(client, host + '/' + query, profile, '2000102' if args.control else '2000103',
-                args.out, args.line or ['M1', 'M2'])
+                args.out, args.line or ['M1', 'M2'], args.mode or ['drive', 'ride'])
 
 
 if __name__ == '__main__':
