@@ -154,13 +154,19 @@ test('ticket hall 3D mesh has continuous floor, ceiling headroom, and unobstruct
   for(const free of release)free()
 })
 
-test('station profiles cover all ten stations and encode authentic concourse and Sörnäinen styles',()=>{
+test('station profiles cover all twelve models with station-specific concourse and Sörnäinen styles',()=>{
   for(const id of ['1000101','1000102','1000103','1000104','1000105','1000106','1000107','1000108','1000118','1000119']){
     const profile=getStationProfile(id)
     assert.ok(profile,`missing profile for station ${id}`)
     assert.ok(profile.concourse.ceiling>3.54&&profile.concourse.ceiling<4)
   }
-  assert.equal(Object.keys(stationProfiles).length,10)
+  assert.equal(Object.keys(stationProfiles).length,12)
+  const keilaniemi=getStationProfile('2000101')!,aalto=getStationProfile('2000102')!
+  assert.equal(keilaniemi.pierStyle,'blue-pier')
+  assert.equal(keilaniemi.concourse.ceiling,3.26)
+  assert.equal(aalto.island,'corten')
+  assert.equal(aalto.concourse.ceiling,4.21)
+  assert.equal(aalto.concourse.zone,'B')
   const kurvi=getStationProfile('1000106')!
   assert.equal(kurvi.vaultStyle,'twin-bore-rock')
   assert.equal(kurvi.ceilingStyle,'kurvi-ribbed')

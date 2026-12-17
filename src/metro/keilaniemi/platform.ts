@@ -6,7 +6,7 @@ import {KEILA_A,KEILA_B,radians} from './geometry.js'
 export function createKeilaniemiPlatform(station:Station,line:readonly Station[],quality:'light'|'high',
     maps:ReturnType<typeof finishes>,obstacles:Obstacle[]){
   const group=new Group(),frame=stationFrame(station),{length,world,half}=frame
-  group.name='Keilaniemi · laituritaso'
+  group.name=station.fi
   const high=quality==='high'
   const atlas=signs(station,line)
   const walls=new Batch(world),liftGlass=new Batch(world),floors=new Batch(world,maps.floor),tactile=new Batch(world,maps.tactile),

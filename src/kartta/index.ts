@@ -16,6 +16,10 @@ type Approach=Readonly<ReturnType<typeof accessPoints>[number]>
 const streets:Record<string,string>={
   n4050038154:'A Bloc · Otaniementie / Otnäsvägen',
   n4104851062:'Tietotie 4 / Datavägen 4',
+  n4107557023:'Keilaniementori',
+  n4107580282:'Keilaportti',
+  n4107580278:'Keilasatama',
+  n4107581091:'Keilaranta',
   n4107592801:'Sotkatie 11',
   n4169114696:'Gyldénintie 2a',
   n4709018766:'Lauttis · Kauppaneuvoksentie / Otavantie',
