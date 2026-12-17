@@ -3,13 +3,11 @@ import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import spsolve
 from shapely import LineString, Point
-from shapely.ops import substring
 
-from compiler.metro import TRAIN,require
+from compiler.metro import require
 from qa.metro_tapiola_turnback import geometry,envelope
 
 MIN_RADIUS=190.
-HALF=TRAIN['length']/2
 MAX_DISPLACEMENT=3.
 MAX_GRADE=.01
 
@@ -73,7 +71,7 @@ def build_return(pbf,data):
     require(np.max(np.abs(a[-1]-b[-1]))<.001 and abs(ha[-1]-hb[-1])<.001,'Tapiola same rail at cab reversal')
     # Recompute after smooth fitting, never inherit straight-line
     # segment safety claims untested.
-    west_hold=262.
+    west_hold=263.05
     east_hold=140.
     east_release=185.
     c0,c1=envelope(go,back,west_hold,east_release)

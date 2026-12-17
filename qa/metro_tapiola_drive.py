@@ -27,6 +27,35 @@ LOW_AT=.645
 APPROACH_BLEND=50.
 OUTSIDE=350.
 BASE_DIGEST='4856a19f7e1bc2ff22d752d7905166ae32dd11a06e9307e260267fdae31df0b9'
+H_PROOF='f7956a2c6b5028197486212ce897066da232767e671feb346dad5022835fa310'
+H_CITY='8e7505b4fc7f6c947dd0cfe675021f831aa3c503f678217f23e0c9689bc880e1'
+H_TILE='f3c9b1a2221af380f8296c9b033ff854e4aa2aa4720176dc9d8ee4780970a429'
+H_SOURCE='b01dea703024edace3aaf9a15bec3a26b98cc5c25be10b1910aa49292f6696b0'
+H_LANDING=[-7852.096004954455,-24,-600.6650356843022]
+
+def with_helmakuja(data,proof,city):
+    # Only the H architecture worker's verified approximation can ship
+    # in the private route; don't promote A/B/G, or infer a flush link
+    # to the lower street from an elevated outdoor deck.
+    raw=proof.read_bytes()
+    require(hashlib.sha256(raw).hexdigest()==H_PROOF and
+            hashlib.sha256((city/'city.json').read_bytes()).hexdigest()==H_CITY and
+            hashlib.sha256((city/'tiles/-41_-3.rc').read_bytes()).hexdigest()==H_TILE,
+            'exact public H surface proof and preview city bytes')
+    p=json.loads(raw)
+    require(p['schema']=='ratikka:helmakuja-walk-proof:v1' and p['source']=='Road_144130729' and
+            p['citySha']==H_CITY and p['sourceSha']==H_SOURCE and not p['ordinaryStreetJoin'] and
+            p['walkedMetres']==30 and len(p['samples'])==301,'bounded H evidence only')
+    entrance=p['samples'][0]
+    x,y,z=entrance[:3]
+    deck=data['stations'][0]
+    cut=Polygon(np.asarray(deck['platform'])[:,[0,2]])
+    require(len(deck['entrances'])==0 and cut.contains(Point(H_LANDING[0],H_LANDING[2]))
+            and cut.exterior.distance(Point(H_LANDING[0],H_LANDING[2]))>1.8
+            and deck['platform'][0][1]==H_LANDING[1],'H lower bank meets the validated deck')
+    deck['entrances']=[dict(id='n6901808975',label='H',x=x,y=y,z=z,landing=H_LANDING)]
+    data['experimental']['helmakuja']=dict(citySha=H_CITY,tileSha=H_TILE)
+
 
 def metric(path):
     return np.r_[0.,np.linalg.norm(np.diff(path,axis=0),axis=1).cumsum()]
@@ -40,7 +69,7 @@ def ease(pos,start,end,b,a):
     return a+m*np.where(c<APPROACH_BLEND,first,
                         np.where(c>length-APPROACH_BLEND,last,c-APPROACH_BLEND/2))
 
-def derive_route(route,i,rail,limits,stage):
+def derive_route(route,i,rail,stage):
     old=np.array(route['points'])
     ao=route['stops'][0 if i==0 else -1]['s']
     # Preserve the shared route (through Aalto and east) exactly. Use a
@@ -150,7 +179,7 @@ def build(base,pbf,feed):
     audit=[]
     rails=list(tap_leg(pbf,full_axes=True))
     for i,route in enumerate(data['directions']):
-        stop,shift,radius,grade=derive_route(route,i,rails[i],None,station['displayTracks'][i])
+        stop,shift,radius,grade=derive_route(route,i,rails[i],station['displayTracks'][i])
         end=route['points'][-1][0]
         if i==0: require(stop>=350 and shift>1600,'Tapiola entry length')
         else: require(end-stop>=350 and shift==0,'Tapiola exit length')
@@ -175,6 +204,8 @@ def main():
     parser.add_argument('--base',type=Path,default=ROOT/'.local/metro-aalto/metro.rc')
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--experimental',choices=[APPROVAL],required=True)
+    parser.add_argument('--helmakuja-proof',type=Path)
+    parser.add_argument('--city',type=Path,default=ROOT/'web/city')
     args=parser.parse_args()
     output=args.output.resolve()
     require(output!=args.base.resolve() and output.name=='metro-tapiola-preview.rc' and
@@ -187,6 +218,8 @@ def main():
         with path.open('rb') as f:
             require(hashlib.file_digest(f,'sha256').hexdigest()==pin[k],'pinned '+k)
     data,audit=build(args.base,pbf,feed)
+    if args.helmakuja_proof:
+        with_helmakuja(data,args.helmakuja_proof,args.city)
     payload=gzip.compress(json.dumps(data,separators=(',',':'),ensure_ascii=False).encode(),mtime=0)
     output.parent.mkdir(exist_ok=True,parents=True)
     partial=output.with_suffix('.next')

@@ -8,6 +8,7 @@ import {MetroJourney} from '../web/metro/journey.js'
 
 const packed='.local/tapiola-drive/metro-tapiola-preview.rc'
 const old='.local/metro-aalto/metro.rc'
+const withH='.local/tapiola-helmakuja/metro-tapiola-preview.rc'
 const available=existsSync(packed)&&existsSync(old)
 const bytes=(name:string)=>JSON.parse(gunzipSync(readFileSync(name)).toString())
 const data=()=>readTapiolaPreview(bytes(packed))
@@ -111,4 +112,25 @@ test('old 12-station Ride and Walk migrate without moving on the shared rail',{s
       }
     }
   }
+})
+
+test('only the independent private H proof enables its one exact doorway',{skip:!existsSync(withH)},()=>{
+  const raw=bytes(withH)
+  assert.throws(()=>readMetro(raw),/Invalid metro private preview/)
+  const preview=readTapiolaPreview(raw)
+  assert.ok(preview.helmakuja)
+  assert.deepEqual(preview.stations[0].entrances.map(e=>e.label),['H'])
+  assert.equal(metroService(preview).tapiola!.duties.length,876)
+  const alteredCity=structuredClone(raw)
+  alteredCity.experimental.helmakuja.citySha='0'.repeat(64)
+  assert.throws(()=>readTapiolaPreview(alteredCity),/Invalid metro private Helmakuja geometry/)
+  const unapproved=structuredClone(raw)
+  delete unapproved.experimental.helmakuja
+  assert.throws(()=>readTapiolaPreview(unapproved),/Invalid metro unverified Tapiola entrances/)
+  const fake=structuredClone(raw)
+  fake.stations[0].entrances[0].y=4.61
+  assert.throws(()=>readTapiolaPreview(fake),/Invalid metro private Helmakuja geometry/)
+  const movedLanding=structuredClone(raw)
+  movedLanding.stations[0].entrances[0].landing[0]+=.05
+  assert.throws(()=>readTapiolaPreview(movedLanding),/Invalid metro private Helmakuja geometry/)
 })

@@ -191,3 +191,14 @@ The preview reader requires a loopback host and `?metro-preview=tapiola`; it rea
 separate Continue storage and cannot replace the production city asset. The unchanged
 browser parser rejects the preview payload under the normal city URL. The experiment is
 not an application release or authorization to widen the supported pack list.
+
+For the **H-only visible authoring build**, regenerate the municipal Helmakuja evidence
+using the station-local `qa.metro_tapiola_helma_fixture` tool against the exact
+reviewed city files, and add `--helmakuja-proof <reviewed-json>` plus
+`--city <same-city-directory>` to the build. Only combine that pack with the
+reversible H geometry/lift/walking implementation, not with a stock app.
+The evidence retests all 301 widths and the occupied building envelope on the 30 m
+level-1 deck; the verified threshold is physically above the underlying grade.
+H access is limited to this route and its platform landing. Neither publicly
+unverified A/B/G entrances nor an inferred street-level shortcut can be enabled.
+The browser refuses H when its served city or matching tile age/hash differs.

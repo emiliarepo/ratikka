@@ -8,6 +8,10 @@ import type {Entrance,Point} from './stations/frame.js'
 export type TapiolaCall='through'|'drop-off only'|'pick-up only'
 export const tapiolaPreview='tapiola-local-v1'
 const tapiolaId='2000103'
+const helmakujaAssets={
+  citySha:'8e7505b4fc7f6c947dd0cfe675021f831aa3c503f678217f23e0c9689bc880e1',
+  tileSha:'f3c9b1a2221af380f8296c9b033ff854e4aa2aa4720176dc9d8ee4780970a429',
+} as const
 export interface MetroTrip {
   id:string
   line:'M1'|'M2'
@@ -33,6 +37,7 @@ export interface MetroDirection extends Direction {
 export interface MetroData {
   experimental?:typeof tapiolaPreview
   tapiolaPocket?:TapiolaPocket
+  helmakuja?:typeof helmakujaAssets
   week:string
   stations:Station[]
   directions:MetroDirection[]
@@ -161,5 +166,16 @@ function decode(v:unknown,experimental:boolean):MetroData{
   const directions=v.directions.map((d,i)=>direction(d,i,stations,epoch,experimental))
   const island=stations.some(s=>s.id==='1000108')
   valid(directions.every(d=>!!d.underpass===island),'island tracks')
-  return {week:v.week,stations,directions,...(experimental?{experimental:tapiolaPreview,tapiolaPocket:readPocket(v.tapiolaPocket)}:{})}
+  const e=record(v.experimental)?v.experimental.helmakuja:undefined
+  if(e!==undefined){
+    const [h]=stations[0].entrances
+    valid(experimental&&record(e)&&e.citySha===helmakujaAssets.citySha&&e.tileSha===helmakujaAssets.tileSha&&
+      stations[0].entrances.length===1&&h.id==='n6901808975'&&h.label==='H'&&
+      Math.hypot(h.x+7841.472,h.y-8.09740389133882,h.z+554.564)<.001&&
+      Math.hypot(h.landing[0]+7852.096004954455,h.landing[1]+24,h.landing[2]+600.6650356843022)<.001,
+      'private Helmakuja geometry')
+  }else if(experimental)valid(!stations[0].entrances.length,'unverified Tapiola entrances')
+  return {week:v.week,stations,directions,
+    ...(experimental?{experimental:tapiolaPreview,tapiolaPocket:readPocket(v.tapiolaPocket)}:{}),
+    ...(e!==undefined?{helmakuja:helmakujaAssets}:{})}
 }

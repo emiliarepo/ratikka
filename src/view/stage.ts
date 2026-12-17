@@ -8,7 +8,7 @@ import type {Lamp} from '../optics/lamps.js'
 import {createRainlight} from '../rainlight/index.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
-import {file} from '../core/files.js'
+import {asset,file} from '../core/files.js'
 import {Session,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../core/session.js'
 import {Cab,railAdhesion} from '../core/drive.js'
 import {shortPlatforms} from '../core/stock.js'
@@ -92,6 +92,22 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const cityP=trackLoad(file('city.json'),.5)
   const localTapiola=(location.hostname==='127.0.0.1'||location.hostname==='localhost')&&
     new URLSearchParams(location.search).get('metro-preview')==='tapiola'
+  async function previewMetro(){
+    const candidate=readTapiolaPreview(await file('metro-tapiola-preview.rc'))
+    if(candidate.helmakuja){
+      const files=[
+        ['city.json',candidate.helmakuja.citySha],
+        ['tiles/-41_-3.rc',candidate.helmakuja.tileSha],
+      ]
+      await Promise.all(files.map(async ([name,expected])=>{
+        const res=await fetch(asset(name))
+        const hash=res.ok&&Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await res.arrayBuffer())))
+          .map(n=>n.toString(16).padStart(2,'0')).join('')
+        if(hash!==expected)throw Error('Private Helmakuja proof mismatches '+name)
+      }))
+    }
+    return candidate
+  }
   const extrasP=cityP.then(cityRaw=>{
     const extras=cityRaw&&typeof cityRaw==='object'&&'extras' in cityRaw&&Array.isArray(cityRaw.extras)?cityRaw.extras:[]
     const has=(name:string)=>extras.includes(name)
@@ -100,7 +116,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       has('signals.rc')?trackLoad(file('signals.rc'),.5):null,
       has('marine.rc')?trackLoad(file('marine.rc'),.5):undefined,
       (has('metro.rc')||localTapiola)?trackLoad(
-        (localTapiola?file('metro-tapiola-preview.rc').then(readTapiolaPreview):file('metro.rc').then(readMetro)).catch(error=>{
+        (localTapiola?previewMetro():file('metro.rc').then(readMetro)).catch(error=>{
         console.warn('Metro unavailable',error)
         return undefined
       }),.5):undefined
