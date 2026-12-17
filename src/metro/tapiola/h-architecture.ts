@@ -111,6 +111,12 @@ export function helmakujaLift(){
   }
   const disposeTop=landing(H_POINT[1],heading,'Helmakuja','1')
   const disposeLow=landing(H_HALL_Y,heading+Math.PI,'Ulos E–I','L')
+  const wayfind=new Group()
+  wayfind.position.set(lower[0],H_HALL_Y,lower[2]);wayfind.rotation.y=heading;fronts.add(wayfind)
+  const directions=parts(wayfind)
+  // Visible when the lower cabin doors open, before the passenger
+  // needs to choose the right turn out of the signed ticket hall.
+  directions.board('Laituri · Plattform','M →',-.12,2.25,-3.05,1.58)
   function move(pose?:{y:number;door:number}){
     car.position.y=pose?.y??H_HALL_Y
     for(const {s,side,mesh} of leaves){
@@ -120,5 +126,5 @@ export function helmakujaLift(){
     }
   }
   move()
-  return {group,move,dispose(){p.dispose();disposeTop();disposeLow();group.clear();group.removeFromParent()}}
+  return {group,move,dispose(){p.dispose();disposeTop();disposeLow();directions.dispose();group.clear();group.removeFromParent()}}
 }
