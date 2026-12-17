@@ -129,7 +129,7 @@ SETUP = """async payload => {
 }"""
 
 
-def capture(legacy):
+def capture(legacy, *, corridor=None):
     out = OUT/'metro-passage'
     out.mkdir(parents=True, exist_ok=True)
     city=legacy or ROOT/'web'/'city'
@@ -148,10 +148,15 @@ def capture(legacy):
         # Ten-stop baseline adds three western entrances. Do not silently
         # accept a missing entrance or fall back to testing a shorter city.
         count=8 if legacy else 10
+        if corridor:
+            assert not legacy
+            count={'keilaniemi':11, 'aalto':12}[corridor]
         assert len(payload['stations'])==count
-        paths={8:20,10:23}[count]
+        paths={8:20,10:23,11:27,12:29}[count]
         assert page.evaluate(SETUP,payload)==paths
-        west=['n4107592801-0'] if count==10 else []
+        west=['n4107592801-0'] if count>=10 else []
+        if count>=11: west+=['n4107557023-0','n4107580282-0','n4107580278-0','n4107581091-0']
+        if count>=12: west+=['n4050038154-0','n4104851062-0']
         for quality in ['light', 'high']:
             for name in west+['n2399857026-0','n1721173720-1','n12045265830-0','n733672112-0']:
                 for sign in [1, -1]:

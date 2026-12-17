@@ -276,13 +276,22 @@ function drive(j:MetroJourney,direction:DirectionId,run:MetroRun,index:number,dt
     let phase:'accelerate'|'brake'|'resume'='accelerate'
     const brake=!early&&target===index+1
     const deadline=j.clock+2*(run.calls[target].depart-run.calls[target-1].depart)+180
+    const narrow=dt>.1&&stationFrame(j.route.stations[target]).length<91
     while(j.train!.stop!==target&&j.clock<deadline){
       const speed=j.train!.speed
       if(brake&&phase==='accelerate'&&speed>=10)phase='brake'
       // Only the terminal has automatic protection. Exercise the same
       // manual braking inputs as the player on intermediate platforms.
       const remaining=j.route.stops[target].s-j.train!.s
-      const braking=target!==last&&remaining<=speed*speed/(2*1.25)+speed*dt/2+1
+      // A 90 m berth allows much less error. In the 4×/15 Hz *stress*
+      // replay, treating a powered .267 s as coasting leaves the doors
+      // beyond Keilaniemi. Account for the next powered step instead.
+      // Keep every original 8/10 case. The live cab is always 1×.
+      const next=Math.min(j.route.limit(j.train!.s),speed+1.12*dt)
+      const now=speed*speed/(2*1.25),later=(speed+next)*dt/2+next*next/(2*1.25)
+      const braking=target!==last&&(narrow
+        ? remaining<290&&speed>11||remaining<=(now+later)/2+1
+        : remaining<=now+speed*dt/2+1)
       const f=step(phase==='brake'?(scenario==='tunnel hold'?{emergency:true,power:1}:{brake:1,power:1})
         :braking?{brake:1}:{power:1})
       if(phase!=='brake')continue
@@ -353,7 +362,7 @@ function controls(j:MetroJourney){
 function audit(file:string){
   const data=readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString()))
   assert.ok(data.stations.length>=3)
-  const service=metroService(data),obstacles=stationObstacles(data)
+  const service=metroService(data),obstacles=railOnly?[]:stationObstacles(data)
   const j=new MetroJourney(service,obstacles)
   controls(j)
   const weekly=directions.map(d=>timetable(j,d,data))
@@ -394,13 +403,16 @@ function audit(file:string){
     }
   }
   assert.ok(Number.isFinite(stats.minDelayedSpacing),'no concurrent delayed trains')
-  console.log(JSON.stringify({file,stations:data.stations.length,obstacles:obstacles.length,weekly,rides,drives,
+  console.log(JSON.stringify({file,mode:railOnly?'rail-only':'station-scene',stations:data.stations.length,obstacles:obstacles.length,weekly,rides,drives,
     ...stats,failures:Object.fromEntries(failures)}))
   if(failures.size)process.exitCode=1
 }
 
-const files=process.argv.slice(2)
-assert.ok(files.length,'node qa/metro_service.mjs <metro.rc> [metro.rc ...]')
+// Rail-only previews deliberately omit the station obstacle meshes. They
+// can exercise trains before artwork is ready, not certify a playable city.
+const railOnly=process.argv[2]==='--rail-only'
+const files=process.argv.slice(railOnly?3:2)
+assert.ok(files.length,'node qa/metro_service.mjs [--rail-only] <metro.rc> [metro.rc ...]')
 for(const file of files){
   try{audit(file)}
   catch(error){console.error(file,error);process.exitCode=1}

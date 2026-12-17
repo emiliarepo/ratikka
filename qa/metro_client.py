@@ -42,10 +42,11 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
     page.wait_for_function('!!ratikka.subway')
     stations = page.evaluate('ratikka.subway.data.stations.map(s=>s.fi)')
     line = ['Ruoholahti','Kamppi','Rautatientori','Helsingin yliopisto','Hakaniemi','Sörnäinen','Kalasatama','Kulosaari']
+    west=['Aalto-yliopisto','Keilaniemi','Koivusaari','Lauttasaari']+line
     assert stations in (line[1:4], line[:5], line[:6], line[:7], line,
-                        ['Lauttasaari']+line, ['Koivusaari','Lauttasaari']+line), stations
+                        west[3:],west[2:],west[1:],west), stations
     links_expected = page.evaluate('ratikka.subway.points')
-    assert len({p['entrance'] for p in links_expected}) == len(links_expected) == {3:6,5:10,6:15,7:17,8:18,9:20,10:21}[len(stations)]
+    assert len({p['entrance'] for p in links_expected}) == len(links_expected) == {3:6,5:10,6:15,7:17,8:18,9:20,10:21,11:25,12:27}[len(stations)]
     eastern = 'Kalasatama' in stations
     island = 'Kulosaari' in stations
     if eastern:
