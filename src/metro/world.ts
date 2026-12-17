@@ -281,6 +281,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const {surface,underpass,corridorSections}=data.directions[j.direction]
     let daylight=-Infinity
     let cover=0
+    let eastCoveredRail=false
     if(surface){
       const portal=surface[j.direction]
       const sign=j.direction===0?1:-1
@@ -306,7 +307,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         // Covered profiles keep the stage's geometry and depth, but not a
         // manufactured skyline under the surveyed/declared roof. Open
         // tracks and bridge approaches use the existing surface lighting.
-        if(span.kind==='covered'){daylight=-165;cover=1}
+        if(span.kind==='covered'){daylight=-165;cover=1;eastCoveredRail=true}
         else {daylight=170;cover=0}
       }
       const gate=j.eastWalk?.route.street
@@ -384,8 +385,18 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       landingPlane.constant=-(normal.x*end.x+normal.z*end.z)+.01
       display.clippingPlanes=landingClip
     }
+    // The undrawn exterior still streams city and rail geometry above.
+    // Share its exact proven rail and terminal lining ONLY while in the
+    // covered eastern pass. Do not expose the surface, redraw a second
+    // train, or replace its opacity witness with fog/dark background.
+    const borrowed:{mesh:T.Group;street:T.Object3D}[]=[]
+    if(eastCoveredRail&&!outside)for(const obj of [stage.city.eastTrack,stage.city.eastLining]){
+      const mesh=obj?.group,street=mesh?.parent
+      if(mesh&&street){borrowed.push({mesh,street});scene.add(mesh)}
+    }
     try{display.render(scene,camera)}
     finally{
+      for(const {mesh,street} of borrowed)street.add(mesh)
       display.clippingPlanes=clip
       display.toneMappingExposure=exposure
       display.autoClear=clear
