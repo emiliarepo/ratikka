@@ -104,16 +104,16 @@ export function islandStairwell(h:TicketHall,flight:FlightSpan,
   sill(start,foot,-1.8,1.8,roof,0xe6f4f3,1.52)
   plain.quad(p(start,y,-1.8),p(start,y,1.8),p(start,roof,1.8),p(start,roof,-1.8),white,[.76,.8,1.1,1.02])
   for(const side of [-1,1]){
-    const edge=side*1.8, beyond=side*2.15
+    const edge=side*1.8, beyond=side*2.15, frame=side*2.137
     strip(start,lip,beyond,beyond,y,roof,side<0?white:sky,[1.02,1.23,1.62,1.22])
     strip(start,foot,edge,beyond,y,y,white)
     strip(start,foot,edge,edge,y,y+.16,0xd7d8d0)
     for(let i=0;i<7;i++){
       const s=start+i*(foot-start)/7
-      strip(s,s+.035,beyond,beyond,y,roof,grey,[.68,.7,.54,.58])
+      strip(s,s+.035,frame,frame,y,roof,grey,[.68,.7,.54,.58])
     }
-    strip(start,foot,beyond,beyond,roof-.67,roof-.59,dark)
-    strip(start,foot,beyond,beyond,roof-.36,roof-.327,white)
+    strip(start,foot,frame-side*.004,frame-side*.004,roof-.67,roof-.59,dark)
+    strip(start,foot,frame-side*.004,frame-side*.004,roof-.36,roof-.327,white)
     // On the approach: opening above the viewer, not a closed low tunnel.
     strip(e,lip,edge,edge,0,y,side<0?white:0xb88245)
   }
