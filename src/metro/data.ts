@@ -151,6 +151,13 @@ function direction(v:unknown,id:number,stations:Station[],epoch:number,experimen
 
 export function readMetro(v:unknown):MetroData{return decode(v,false)}
 
+/** The 16-stop service decoder belongs to the reviewed rail artifact. It is
+ * intentionally unavailable rather than accepting a 13-stop projection or
+ * treating a provisional grade/approach JSON as a playable pack. */
+export function readEastService(_preview:unknown):MetroData{
+  throw Error('A reviewed eastern service decoder is not installed')
+}
+
 export function readTapiolaPreview(v:unknown,cabPractice=false):MetroData{
   const verified=decode(v,true)
   return cabPractice?{...verified,tapiolaCabPractice:true}:verified

@@ -1,3 +1,5 @@
+import {readEastCheckpoint,type EastCheckpoint,type EastWalk} from './east-access/walk.js'
+import {eastStation} from './east-access/geometry.js'
 import type {Layout,PassageWalk} from './passage/walk.js'
 import {clamp} from '../core/route.js'
 import {stepWalker} from '../core/stride.js'
@@ -40,6 +42,7 @@ export interface MetroSave {
   person:MetroWalker
   train?:MetroTrainSave
   holds?:SavedHold[]
+  eastAccess?:EastCheckpoint
 }
 
 const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)
@@ -55,6 +58,7 @@ export function isMetroSaveLike(value:unknown):value is MetroSave{
   const p=value.person
   if(!plain(p)||!finite(p.x)||!finite(p.y)||!finite(p.z)||!finite(p.bearing)||!finite(p.pitch))return false
   if(value.holds!==undefined&&!isSavedHolds(value.holds))return false
+  if(value.eastAccess!==undefined&&(value.mode!=='walk'||!readEastCheckpoint(value.eastAccess)))return false
   if(value.mode==='walk')return value.train===undefined
   const t=value.train
   if(!plain(t)||typeof t.runId!=='string'||!t.runId)return false
@@ -119,6 +123,7 @@ const other=(d:DirectionId):DirectionId=>d===0?1:0
 
 export class MetroJourney {
   access?:PassageWalk
+  eastWalk?:EastWalk
   mode:MetroRole='walk'
   direction:DirectionId=0
   clock=0
@@ -133,7 +138,8 @@ export class MetroJourney {
   private dispatch=new Dispatch()
   private lastEntrance=''
 
-  constructor(readonly service:MetroService,readonly obstacles:readonly Obstacle[]){
+  constructor(readonly service:MetroService,readonly obstacles:readonly Obstacle[],
+    private readonly eastern?:{pack:string;supports:(id:string,deck:DirectionId)=>boolean}){
     this.station=service.stations[0]
     const decks=new Set(service.routes.flatMap(r=>r.stations))
     this.islands=new Map([...decks].map(s=>[s,{...stationFrame(s),obstacles:obstacles.filter(o=>o.stationId===s.id)}]))
@@ -158,6 +164,7 @@ export class MetroJourney {
     this.clock=options.time
     this.station=station
     this.access=undefined
+    this.eastWalk=undefined
     this.mode=options.mode
     this.velocity={x:0,z:0}
     this.arrived=false
@@ -177,11 +184,14 @@ export class MetroJourney {
   }
   save():MetroSave|null{
     if(this.access)return null
+    const eastAccess=this.eastWalk&&this.eastern&&this.eastWalk.checkpoint(this.eastern.pack,this.person)
+    if(this.eastWalk&&!eastAccess)return null
     const base:MetroSave={
       v:1,kind:'metro',mode:this.mode,direction:this.direction,
       station:this.station.id,stationName:this.station.fi,time:this.clock,
       person:{...this.person},
     }
+    if(eastAccess)base.eastAccess=eastAccess
     const holds=this.dispatch.save(this.service,this.clock)
     if(holds.length)base.holds=holds
     if(this.mode==='walk'||!this.train)return base
@@ -198,6 +208,8 @@ export class MetroJourney {
   }
   restore(save:MetroSave):boolean{
     if(!isMetroSave(save,this.service))return false
+    if(save.eastAccess&&(!this.eastern||save.eastAccess.asset!==this.eastern.pack||
+       save.direction!==save.eastAccess.deck||!this.eastern.supports(save.eastAccess.entrance,save.direction)))return false
     const dispatch=new Dispatch()
     if(!dispatch.load(this.service,save.holds??[]))return false
     const station=this.service.routes[save.direction].stations.find(s=>s.id===save.station)
@@ -206,7 +218,7 @@ export class MetroJourney {
     let entrance=station.entrances[0]
     // Never transport a rider, or move a valid walking save. An older walk
     // can now be inside a new wall; only consider exits on this exact deck.
-    if(save.mode==='walk'&&Math.abs(person.y-station.platform[0][1])<.025&&
+    if(save.mode==='walk'&&!save.eastAccess&&Math.abs(person.y-station.platform[0][1])<.025&&
        this.footing(station,save.direction,person.x,person.z)==='blocked'){
       let nearest=Infinity
       for(const entry of station.entrances){
@@ -223,6 +235,7 @@ export class MetroJourney {
     this.clock=save.time
     this.station=station
     this.access=undefined
+    this.eastWalk=undefined
     this.mode=save.mode
     this.velocity={x:0,z:0}
     this.arrived=false
@@ -255,6 +268,7 @@ export class MetroJourney {
   nearestExit(){
     let result:Station['entrances'][number]|undefined,near=Infinity
     for(const entry of this.station.entrances){
+      if(this.eastern&&eastStation(this.station.id)&&!this.eastern.supports(entry.id,this.direction))continue
       const [x,,z]=entry.landing,d=distance(this.person,{x,z})
       if(d<near||(d===near&&entry.id===this.lastEntrance)){
         near=d
@@ -268,7 +282,7 @@ export class MetroJourney {
     return e?Math.hypot(this.person.x-e.landing[0],this.person.z-e.landing[2]):Infinity
   }
   changePlatform(){
-    if(!this.walking||!this.station.platforms)return false
+    if(!this.walking||!this.station.platforms||this.eastern&&eastStation(this.station.id))return false
     const entrance=this.nearestExit()!
     this.direction=other(this.direction)
     const index=this.index()
@@ -300,9 +314,11 @@ export class MetroJourney {
     this.velocity={x:0,z:0}
   }
   wait(direction?:DirectionId){
-    if(!this.walking)return false
+    if(!this.walking||this.eastWalk)return false
+    const stay=!!this.eastern&&eastStation(this.station.id)&&!!this.station.platforms
+    if(stay&&direction!==undefined&&direction!==this.direction)return false
     this.direction=direction??this.nearerTrack()
-    if(!this.next())this.direction=other(this.direction)
+    if(!stay&&!this.next())this.direction=other(this.direction)
     const slot=this.next()
     if(!slot)return false
     this.station=this.route.stations[this.index()]
@@ -318,7 +334,7 @@ export class MetroJourney {
     return z>0?0:1
   }
   private boarding(){
-    if(!this.walking)return
+    if(!this.walking||this.eastWalk)return
     const dir=this.nearerTrack(),i=this.index(dir)
     const route=this.service.routes[dir]
     if(i>=route.stops.length-1)return
@@ -450,6 +466,10 @@ export class MetroJourney {
     for(let k=0;k<steps;k++){
       this.clock+=tick
       const f=this.train
+      if(this.eastWalk){
+        this.eastWalk.step(this.person,input,tick)
+        continue
+      }
       if(this.access){
         this.access.step(this.person,input,tick)
         continue

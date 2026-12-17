@@ -1,3 +1,4 @@
+import {activateReviewedEast,decodeEastAsset,eastAsset} from '../metro/east-access/contract.js'
 import {canSharpen,createCadence} from './cadence.js'
 import {createSignals} from '../opastin/index.js'
 import {createSharing} from '../sharing/index.js'
@@ -27,7 +28,7 @@ import {Neighbours} from './street.js'
 import {decorate} from './decoration.js'
 import {createTrack} from './track.js'
 import {readSceneData} from './scene-data.js'
-import {readMetro,readTapiolaPreview} from '../metro/data.js'
+import {readMetro,readTapiolaPreview,readEastService} from '../metro/data.js'
 
 export interface StageSettings {
   quality:0|1|2
@@ -93,6 +94,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const preview=new URLSearchParams(location.search)
   const localTapiola=(location.hostname==='127.0.0.1'||location.hostname==='localhost')&&
     preview.get('metro-preview')==='tapiola'
+  const localEast=(location.hostname==='127.0.0.1'||location.hostname==='localhost')&&
+    location.protocol==='http:'&&preview.get('metro-preview')==='east'
+  async function eastMetro(){
+    const approved=await activateReviewedEast(location,async name=>{
+      const r=await fetch(asset(name))
+      if(!r.ok)throw Error('Missing reviewed eastern '+name)
+      return r.arrayBuffer()
+    },async bytes=>readEastService(await decodeEastAsset(bytes)))
+    if(!approved)console.warn('Eastern preview unavailable: no reviewed 16-station pack.')
+    return approved
+  }
   async function previewMetro(){
     const candidate=readTapiolaPreview(await file('metro-tapiola-preview.rc'),preview.get('metro-cab')==='practice')
     if(candidate.helmakuja){
@@ -116,8 +128,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       has('piers.rc')?trackLoad(file('piers.rc'),.5):undefined,
       has('signals.rc')?trackLoad(file('signals.rc'),.5):null,
       has('marine.rc')?trackLoad(file('marine.rc'),.5):undefined,
-      (has('metro.rc')||localTapiola)?trackLoad(
-        (localTapiola?previewMetro():file('metro.rc').then(readMetro)).catch(error=>{
+      (has('metro.rc')||localTapiola||localEast)?trackLoad(
+        (localTapiola?previewMetro():localEast?eastMetro().catch(error=>{
+          console.warn('Unreviewed eastern assets refused',error)
+          return undefined
+        }).then(approved=>approved??(has('metro.rc')?file('metro.rc').then(readMetro):undefined)):
+          file('metro.rc').then(readMetro)).catch(error=>{
         console.warn('Metro unavailable',error)
         return undefined
       }),.5):undefined
@@ -135,7 +151,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     loadOperatorMark().catch(()=>false),
     extrasP
   ])
-  const {meta,paths,horizon,traffic,walkers}=readSceneData(cityRaw,pathsRaw,horizonRaw,trafficRaw,walkersRaw)
+  const exactManifest=eastAsset(metro,'city.json')
+  const {meta,paths,horizon,traffic,walkers}=readSceneData(exactManifest?await decodeEastAsset(exactManifest):cityRaw,
+    pathsRaw,horizonRaw,trafficRaw,walkersRaw)
   if(piersRaw)paths.piers=piersRaw
   const signals=createSignals(signalsRaw)
   scene.add(signals.group)

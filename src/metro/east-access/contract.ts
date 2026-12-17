@@ -1,0 +1,108 @@
+import type {MetroData} from '../data.js'
+import type {Point} from '../stations/frame.js'
+import type {AccessRoute,Deck} from './geometry.js'
+import type {easternAccessScene} from './scene.js'
+
+export interface EastPin {
+  readonly pack:string
+  readonly city:string
+  readonly tiles:Readonly<Record<string,string>>
+}
+export const eastPreviewId='east-trunk-local-v1'
+export const eastSlot='session-east-trunk-preview'
+// NO authorized 16-stop artifact yet. A release must intentionally replace
+// this with the reviewed exact pack, city and required tile bytes together.
+// A URL, candidate metadata, station count, preflight JSON or synthetic
+// source fixture cannot issue an authority.
+export function reviewedEastPin():EastPin|undefined{return undefined}
+export interface EastAccessProof {
+  readonly pack:string
+  readonly routes:readonly AccessRoute[]
+  readonly scene:typeof easternAccessScene
+}
+const issued=new WeakMap<object,EastAccessProof>()
+const payloadsFor=new WeakMap<object,Map<string,ArrayBuffer>>()
+const ordinal=[
+  '2000103','2000102','2000101','1000119','1000118','1000101','1000102','1000103',
+  '1000104','1000105','1000106','1000107','1000108','1000109','1000110','1000111',
+]
+const expected=[
+  [['1000109','H0031','1431601','left'],['1000110','H0033','1431603','left'],['1000111','H0035','1453601','right']],
+  [['1000109','H0030','1431602','left'],['1000110','H0032','1431604','left'],['1000111','H0034','1453602','left']],
+] as const
+const pos=(p:Point,q:Point)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.025
+const shas=(x:string)=>/^[a-f0-9]{64}$/.test(x)
+export function eastAccess(data:object|undefined){return data&&issued.get(data)}
+export function eastSessionSlot(data:MetroData|undefined){
+  return eastAccess(data)?eastSlot:data?.tapiolaCabPractice?'session-tapiola-cab-practice':
+    data?.experimental?'session-tapiola-preview':'session'
+}
+export function verifyEastInventory(data:MetroData,routes:readonly AccessRoute[]):readonly AccessRoute[]{
+  if(data.stations.map(s=>s.id).join()!==ordinal.join()||data.directions.length!==2)
+    throw Error('Wrong eastern corridor inventory')
+  if(!data.helmakuja||!data.tapiolaPocket)throw Error('Western preview identity lost')
+  for(const d of [0,1] as const){
+    const t=data.directions[d]
+    if(t.id!==d||t.stops.length!==16||t.stops.some((s,i)=>s.station!==ordinal[d===0?i:15-i])||
+       expected[d].some(([station,code,id,side])=>!t.stops.some(s=>s.station===station&&s.code===code&&s.stopId===id&&s.side===side)))
+      throw Error('Wrong native east boarding side or service tape')
+  }
+  if(routes.length!==10)throw Error('Missing witnessed east routes')
+  for(const id of ['1000110','1000111']){
+    const s=data.stations.find(s=>s.id===id)!
+    const declared=routes.filter(r=>r.station===id)
+    const portals=new Set(declared.map(r=>r.id))
+    if(s.entrances.length!==portals.size||s.entrances.some(e=>!portals.has(e.id)))throw Error('Unproven public portal')
+    for(const r of declared){
+      const e=s.entrances.find(e=>e.id===r.id)!
+      // Inner, not outer D is the persistent key; the packed position is
+      // its actual registered ground-world pickup, the verified outer door.
+      if(e.label!==r.door||!pos([e.x,e.y,e.z],r.street)||
+         !pos(e.landings?.[r.deck]??e.landing,r.landing))
+        throw Error('Packed portal or handoff differs: '+r.key)
+    }
+  }
+  return routes
+}
+
+export async function activateReviewedEast(
+  location:{hostname:string;protocol:string;search:string}, asset:(path:string)=>Promise<ArrayBuffer>,
+  decode:(bytes:ArrayBuffer)=>Promise<MetroData>,
+){
+  if(location.protocol!=='http:'||!['localhost','127.0.0.1'].includes(location.hostname)||
+     new URLSearchParams(location.search).get('metro-preview')!=='east')return
+  const pin=reviewedEastPin()
+  if(!pin)return
+  const exactTiles=['28_-21','28_-22','37_-24','38_-24','38_-25','-41_-3']
+  if(exactTiles.some(k=>!pin.tiles['tiles/'+k+'.rc'])||
+     pin.tiles['tiles/38_-25.rc']!=='613b70f8d912d81ef101a9d94171ee36ac9ac12d5cbd7e688acfe0a7afe1025b')
+    throw Error('Missing reviewed east access tile or wrong D cut source')
+  const assets:[string,string][]=[['metro-east-preview.rc',pin.pack],['city.json',pin.city],...Object.entries(pin.tiles)]
+  if(!assets.every(([path,digest])=>shas(digest)&&/^(metro-east-preview\.rc|city\.json|tiles\/-?\d+_-?\d+\.rc)$/.test(path)))
+    throw Error('Invalid reviewed east asset receipt')
+  const payloads=await Promise.all(assets.map(async ([name,digest])=>{
+    const bytes=await asset(name)
+    const sum=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(x=>x.toString(16).padStart(2,'0')).join('')
+    if(sum!==digest)throw Error('Unreviewed east asset '+name)
+    return bytes
+  }))
+  const data=await decode(payloads[0])
+  const [{eastRoutes},{easternAccessScene}]=await Promise.all([import('./routes.js'),import('./scene.js')])
+  const routes=verifyEastInventory(data,eastRoutes())
+  issued.set(data,{pack:pin.pack,routes,scene:easternAccessScene})
+  payloadsFor.set(data,new Map(assets.slice(1).map(([name],i)=>[name,payloads[i+1]])))
+  return data
+}
+
+export function eastPortal(data:MetroData,id:string,deck?:Deck){
+  return eastAccess(data)?.routes.find(r=>r.id===id&&(deck===undefined||r.deck===deck))
+}
+
+export function eastAsset(data:object|undefined,name:string){
+  return data&&payloadsFor.get(data)?.get(name)
+}
+export async function decodeEastAsset(bytes:ArrayBuffer):Promise<unknown>{
+  const source=new Uint8Array(bytes)
+  if(source[0]===31)return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+  return JSON.parse(new TextDecoder().decode(bytes))
+}

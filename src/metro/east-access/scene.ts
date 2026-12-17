@@ -1,0 +1,62 @@
+import {Group} from 'three'
+import {buildItisHalls} from '../itakeskus/halls.js'
+import {buildItisPlatforms} from '../itakeskus/platform.js'
+import {buildItisInterchange} from '../itakeskus/surface.js'
+import {buildItisStreetProof,itisProofSurface} from '../itakeskus/street-proof.js'
+import {ITAKESKUS} from '../itakeskus/layout.js'
+import {createSiilitieStudy} from '../siilitie/model.js'
+import {siiliPublicFloor} from '../siilitie/surface.js'
+import {siiliStudyLevels,siiliLocal,siiliMainBank,SIILITIE} from '../siilitie/survey.js'
+import {escalatorHeight} from '../escalator/index.js'
+import type {Point} from '../stations/frame.js'
+import {eastMeshProbe} from './mesh-probe.js'
+import type {Deck} from '../../core/spatial.js'
+import type {EastPoseProof} from './walk.js'
+
+export function easternAccessScene(quality:'high'|'light'){
+  const group=new Group(),itis=new Group(),siili=createSiilitieStudy(quality),halls=buildItisHalls(itis,quality)
+  const disposeDeck=buildItisPlatforms(itis,quality)
+  const disposeStreet=buildItisStreetProof(itis)
+  const disposeInterchange=buildItisInterchange(itis,quality==='high',false)
+  group.add(itis,siili.group)
+  group.updateMatrixWorld(true)
+  const i=eastMeshProbe(itis),s=eastMeshProbe(siili.group,siili.lift.group)
+  function siiliFloor(from:Point,x:number,z:number){
+    const l=siiliStudyLevels,b=siiliMainBank,[u,,v]=siiliLocal([x,from[1],z])
+    // Use the same continuous contact curve as the animated middle belt.
+    // The .19m foot radius can straddle two treads separated by ~.21m.
+    // The actual moving mesh must still corroborate the foot path.
+    if(u>=b.upper&&u<=b.lower&&Math.abs(v-b.centre)<=.36){
+      const y=l.a+escalatorHeight(b.lower-u,b.lower-b.upper,l.rise)
+      if(Math.abs(y-from[1])>.203||s.renderedFloor([x,y,z],x,z)===undefined)return
+      return y
+    }
+    return s.contact(from,x,z)
+  }
+  function walker(id:string):EastPoseProof&{debug():string|undefined}|undefined{
+    const engine=id===ITAKESKUS?i:id===SIILITIE?s:undefined
+    if(!engine)return
+    return {floor:id===SIILITIE?siiliFloor:engine.contact,obstructed:engine.body,debug:engine.debug,
+      ...(id===SIILITIE?{lift(state){siili.lift.update(state);siili.lift.group.updateMatrixWorld(true)}}:{})}
+  }
+  const itisFloor=itisProofSurface()
+  const street={surface(x:number,z:number,y:number):Deck|null{
+    const at=itisFloor.surface(x,z,y)
+    if(at)return {...at,source:'east-access',kind:'metro-access',object:street}
+    const h=siiliPublicFloor([x,y,z],siiliStudyLevels)
+    // Only the authored approach, not the upper hall, and only the
+    // player's already-selected level. No automatic pickup from below.
+    if(h===undefined||!Number.isFinite(y)||Math.abs(h-y)>.18)return null
+    if(s.contact([x,h,z],x,z)===undefined)return null
+    return {x,y:h,z,id:6,kind:'metro-access',object:street,source:'east-access',blocked:false}
+  }}
+  return {group,street,walker,obstacles:siili.obstacles,
+    animate(time:number){halls.update(time);siili.update(time);group.updateMatrixWorld(true)},
+    visible(eye:{x:number;y:number;z:number}){
+      itis.visible=Math.hypot(eye.x-7300,eye.z+4488)<325
+      siili.group.visible=Math.hypot(eye.x-5425,eye.z+3917)<240
+    },
+    dispose(){group.removeFromParent();halls.dispose();disposeDeck();disposeStreet();disposeInterchange();siili.dispose();group.clear()},
+  }
+}
+export type EasternScene=ReturnType<typeof easternAccessScene>
