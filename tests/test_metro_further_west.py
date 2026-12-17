@@ -106,3 +106,27 @@ def test_aalto_datum_stays_provisional_under_independent_controls():
     assert 24 < levels['platformDepthDesignMinMedianMax'][1] < 27
     assert levels['platformDepthOldMinMedianMax'][1] > 28
     assert levels['roofClearanceMinAtWorstPlusHalfMetre'] > 20
+
+
+def test_tapiola_turnback_plan_enforces_articulated_clearance():
+    from qa.metro_tapiola_turnback import geometry
+
+    pbf = CACHE/'osm/Helsinki.osm.pbf'
+    if not pbf.is_file():
+        pytest.skip('Tapiola turnback requires the pinned OSM')
+    result = geometry(pbf)
+    assert 'no y values' in result['coordinates']
+    assert result['status'] == 'plan-only-unverified-height-no-public-access'
+    assert result['facts']['westSwitchFromBerth'] == pytest.approx(161.82, abs=.05)
+    assert result['facts']['eastSwitchFromBerth'] == pytest.approx(190.93, abs=.05)
+    assert result['facts']['behindFork'] > 20
+    assert result['facts']['aheadOfBuffer'] > 189
+    assert result['clearance']['entryAgainstEntireEast'] > 3.2
+    assert result['clearance']['reverseAfterEastRelease'] > 3.5
+    # West hold at 315 m has enough chainage to clear the main but
+    # scrapes the opposite direction. East moving past 151.3 m has
+    # reached its main conflict strip without clearing the acute fork.
+    with pytest.raises(ValueError, match='articulated envelopes'):
+        geometry(pbf,west_wait=315.)
+    with pytest.raises(ValueError, match='articulated envelopes'):
+        geometry(pbf,east_release=155.)
