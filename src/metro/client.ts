@@ -542,13 +542,18 @@ export class MetroClient {
   private help(){
     const stations=this.service.stations
     let transfer=''
-    if(stations.at(-1)?.platforms){
+    const eastern=!!eastAccess(this.data)
+    if(eastern){
+      transfer=' At Itäkeskus, A and B share a hall with signs to both platforms. C serves westbound; D serves eastbound.'
+    }else if(stations.at(-1)?.platforms){
       transfer=' At Kalasatama, choose Change platforms or press T for the return train.'
     }else if(stations.some(s=>s.platforms)){
       transfer=' At Kalasatama, choose Other platform or press R to cross by the concourse. Then press T to wait for a train.'
     }
     const driving=this.service.tapiola?' This private preview uses the timetable. Manual driving is not enabled.':' Press Q at an open door to take the controls. Space opens or closes the doors. Hold W / Up for power, S / Down to brake into platforms manually, F for emergency brake. Automatic protection keeps a gap to the train ahead and stops at the end of the playable section.'
-    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. Walk towards a metro entrance or exit to use the escalators. Keep right to ride. When Change exit appears inside a shared hall, press R or tap it to choose another way out. Use E for a quick transfer or to board at an open door. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C or 1–3 to change views, H to toggle the HUD, M for the line diagram.'+driving+'</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
+    const walking=eastern?'Walk through the signed doorway. In Siilitie B, E calls the lift or rides it when you are inside. R can change the boarding side in Itäkeskus’s shared A/B hall.':
+      'Keep right to ride. When Change exit appears inside a shared hall, press R or tap it to choose another way out. Use E for a quick transfer.'
+    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. '+walking+' Use E to board at an open door. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C or 1–3 to change views, H to toggle the HUD, M for the line diagram.'+driving+'</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
   }
   locate(p:{x:number;z:number;index?:number},focus=false){
     const j=this.world?.journey

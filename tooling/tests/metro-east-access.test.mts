@@ -21,7 +21,7 @@ test('unverified pack, loose source and preview URL cannot issue access',async()
     assert.equal(await activateReviewedEast({hostname,protocol,search:'?metro-preview=east'},blackhole,blackhole),undefined)
   }
   for(const value of [undefined,{}, {stations:Array.from({length:16},()=>({})),experimental:'east-trunk-local-v1'}]){
-    assert.throws(()=>readEastService(value),/not installed/)
+    assert.throws(()=>readEastService(value),/coverage|private preview/)
     assert.equal(eastAccess(value),undefined)
     assert.equal(eastAsset(value,'tiles/38_-25.rc'),undefined)
     const untouched={key:'38_-25',buildings:[]} as unknown as Parameters<typeof fitEastTile>[0]
@@ -71,4 +71,27 @@ test('new connector saves require stable footing, the original deck, and authori
   assert.equal(readEastCheckpoint({...checkpoint,asset:'not a receipt'}),undefined)
   assert.equal(EastWalk.restore(r,issuedAgainst,checkpoint,{...p,y:p.y-4.8}),undefined)
   assert.equal(EastWalk.restore(r,{...issuedAgainst,floor:()=>undefined},checkpoint,p),undefined)
+})
+
+test('actual east and west boarding rectangles expose only their side-specific physical doors',async()=>{
+  const {platformFor}=await import('../web/metro/stations/frame.js')
+  const rows=eastRoutes().filter(x=>x.station==='1000111')
+  const landing=(id:string)=>[0,1].map(deck=>rows.find(r=>r.id===id&&r.deck===deck)?.landing??null) as [Point|null,Point|null]
+  const entrances=[...new Set(rows.map(r=>r.id))].map(id=>{
+    const r=rows.find(r=>r.id===id)!
+    return {id,x:r.street[0],y:r.street[1],z:r.street[2],label:r.door,landing:r.landing,landings:landing(id)}
+  })
+  const station={id:'1000111',fi:'Itäkeskus',sv:'Östra centrum',entrances,platform:[] as Point[],
+    platforms:[[],[]] as [Point[],Point[]]}
+  assert.deepEqual(platformFor(station,0).entrances.map(e=>e.label),['A','B','D'])
+  assert.deepEqual(platformFor(station,1).entrances.map(e=>e.label),['A','B','C'])
+})
+
+test('new track and old bridge share one exact scenery seam in either direction',async()=>{
+  const {eastTrackOwnership}=await import('../web/metro/east/track-bounds.js')
+  const corridorSections=[{fromS:10,toS:500,kind:'open' as const}]
+  assert.deepEqual(eastTrackOwnership({id:0,bridge:[65,90],corridorSections}),{a:90,b:500,joining:90})
+  assert.deepEqual(eastTrackOwnership({id:1,bridge:[420,444],corridorSections}),{a:10,b:420,joining:420})
+  assert.equal(eastTrackOwnership({id:0,bridge:[65,90]}),undefined)
+  assert.throws(()=>eastTrackOwnership({id:0,corridorSections}),/preserved Kulosaari bridge/)
 })

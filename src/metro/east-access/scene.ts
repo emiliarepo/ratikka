@@ -4,7 +4,7 @@ import {buildItisHalls} from '../itakeskus/halls.js'
 import {buildItisPlatforms} from '../itakeskus/platform.js'
 import {buildItisInterchange} from '../itakeskus/surface.js'
 import {buildItisStreetProof,itisProofSurface} from '../itakeskus/street-proof.js'
-import {ITAKESKUS} from '../itakeskus/layout.js'
+import {ITAKESKUS,itisLocal} from '../itakeskus/layout.js'
 import {createSiilitieStudy} from '../siilitie/model.js'
 import {siiliPublicFloor} from '../siilitie/surface.js'
 import {siiliStudyLevels,siiliLocal,siiliMainBank,SIILITIE} from '../siilitie/survey.js'
@@ -17,13 +17,13 @@ import {HERTSI,type AccessRoute} from './geometry.js'
 import {hertsiRawFoot} from './hertsi-ground.js'
 import type {EastPoseProof} from './walk.js'
 
-export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<typeof eastDockStudy>,withHertsi=false){
+export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<typeof eastDockStudy>,withHertsi=false,hasCorridorRails=false){
   const group=new Group(),itis=new Group(),siili=createSiilitieStudy(quality,undefined,trial?.siili),halls=buildItisHalls(itis,quality)
   const disposeDeck=buildItisPlatforms(itis,quality,trial?.itis)
   const disposeStreet=buildItisStreetProof(itis)
   const disposeInterchange=buildItisInterchange(itis,quality==='high',false)
   group.add(itis,siili.group)
-  const hertsi=withHertsi?createHerttoniemiStudy(quality,'all',trial?.hertsi):undefined
+  const hertsi=withHertsi?createHerttoniemiStudy(quality,'all',trial?.hertsi,hasCorridorRails):undefined
   if(hertsi)group.add(hertsi.group)
   group.updateMatrixWorld(true)
   const i=eastMeshProbe(itis),s=eastMeshProbe(siili.group,siili.lift.group)
@@ -47,6 +47,18 @@ export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<type
     return {floor:id===SIILITIE?siiliFloor:(from,x,z)=>engine.contact(from,x,z,foot),obstructed:engine.body,debug:engine.debug,
       ...(id===SIILITIE?{lift(state){siili.lift.update(state);siili.lift.group.updateMatrixWorld(true)}}:{})}
   }
+  function platform(id:string,direction:0|1,foot:Point,to?:Point){
+    const engine=id===ITAKESKUS?i:id===SIILITIE?s:id===HERTSI?h:undefined
+    const [x,y,z]=to??foot
+    // These are both narrow strips separated by an active track and
+    // published station walls; no cut across the far platform.
+    if(id===ITAKESKUS){
+      const offset=itisLocal([x,y,z])[2]
+      if(direction===0?offset<14:offset>8.5)return false
+    }
+    const contact=engine?.contact([x,y,z],x,z)
+    return contact!==undefined&&Math.abs(contact-y)<.035&&(!to||!engine!.body(foot,to))
+  }
   const itisFloor=itisProofSurface()
   const street={surface(x:number,z:number,y:number):Deck|null{
     const at=itisFloor.surface(x,z,y)
@@ -58,7 +70,7 @@ export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<type
     if(s.contact([x,h,z],x,z)===undefined)return null
     return {x,y:h,z,id:6,kind:'metro-access',object:street,source:'east-access',blocked:false}
   }}
-  return {group,street,walker,obstacles:siili.obstacles,
+  return {group,street,walker,platform,obstacles:siili.obstacles,
     animate(time:number){halls.update(time);siili.update(time);group.updateMatrixWorld(true)},
     visible(eye:{x:number;y:number;z:number}){
       itis.visible=Math.hypot(eye.x-7300,eye.z+4488)<325

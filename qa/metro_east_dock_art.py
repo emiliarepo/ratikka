@@ -26,6 +26,12 @@ PROBE=r"""async({routes,quality,trace,fitted,study,sweep,step,phase,images})=>{
     if(hash!==study)throw Error('Unexpected raw rail witness')
     const drawing=await decodeEastAsset(bytes)
     fit=readEastDockWitness(drawing,hash).fit
+    const {readEastService,readMetro}=await import('/metro/data.js')
+    for(const decode of [readEastService,readMetro]){
+      let playable=false
+      try {decode(drawing);playable=true}catch{}
+      if(playable)throw Error('Rail-only witness was accepted as passenger service')
+    }
     let refused=false
     try {readEastDockWitness({...drawing,allowGameLoader:true},hash)}catch{refused=true}
     if(!refused)throw Error('A rail witness must never authorize the app loader')
