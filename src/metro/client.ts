@@ -43,6 +43,12 @@ export class MetroClient {
     this.entrances=createEntrances(data.stations,app.settings.quality?'high':'light')
     app.stage.scene.add(this.entrances.group)
   }
+  private mapLink(id:string){
+    return this.app.pages.map.entrances().find(m=>m.entrance===id)
+  }
+  private exitName(id:string,label:string){
+    return (this.mapLink(id)?.towards?'Via ':'Exit ')+label
+  }
   surface(){
     const {app,sign}=this
     const {stage,game:g}=app
@@ -52,7 +58,8 @@ export class MetroClient {
       this.points.find(q=>Math.abs(p.y-q.y)<2.1&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
     if(entry&&entry!==this.pickup){
       const station=this.data.stations.find(s=>s.id===entry.station)!
-      sign.textContent=station.fi+' '+entry.label+' · Walk in or '+(app.settings.touch?'tap to skip':'press E to skip')
+      const arrow=this.mapLink(entry.entrance)?.towards?' ↑ ':' '
+      sign.textContent=station.fi+arrow+entry.label+' · Walk in or '+(app.settings.touch?'tap to skip':'press E to skip')
     }
     sign.hidden=!entry||app.hidden
     this.pickup=entry
@@ -344,12 +351,12 @@ export class MetroClient {
   private rate=1
   private hallChoices(walk:PassageWalk){
     if(!walk.atExitChoice)return
-    const j=this.world!.journey,links=this.app.pages.map.entrances()
+    const j=this.world!.journey
     const buttons=this.points.filter(p=>p.station===j.station.id&&p.entrance!==walk.entrance&&
       walk.branch(this.layout(p,j.direction),p.entrance)).map(p=>{
-        const street=links.find(m=>m.entrance===p.entrance)?.street??''
+        const street=this.mapLink(p.entrance)?.street??''
         return '<button data-do="hall-exit" data-exit="'+safe(p.entrance)+'">'+icon('walk')+
-          '<span>Exit '+safe(p.label)+'<small>'+safe(street)+'</small></span></button>'
+          '<span>'+safe(this.exitName(p.entrance,p.label))+'<small>'+safe(street)+'</small></span></button>'
       }).join('')
     if(!buttons)return
     this.page(top('Change exit')+'<div class="scroll"><p>Current exit: '+safe(walk.route.label)+
@@ -361,13 +368,12 @@ export class MetroClient {
     if(!j.walking||!e||j.exitDistance()>3)return
     const choices=this.points.filter(p=>p.station===j.station.id&&j.station.entrances.some(entry=>
       p.entrance===entry.id&&Math.hypot(entry.landing[0]-e.landing[0],entry.landing[2]-e.landing[2])<.1))
-    const links=this.app.pages.map.entrances()
     const buttons=choices.map(p=>{
       const twin=choices.find(q=>q!==p&&q.label===p.label)
       const side=twin?(p.z<twin.z?' north':' south'):''
-      const street=links.find(m=>m.entrance===p.entrance)?.street??''
+      const street=this.mapLink(p.entrance)?.street??''
       return '<button data-do="metro-exit" data-exit="'+safe(p.entrance)+'">'+icon('walk')+
-        '<span>Exit '+safe(p.label)+side+'<small>'+safe(street)+'</small></span></button>'
+        '<span>'+safe(this.exitName(p.entrance,p.label))+side+'<small>'+safe(street)+'</small></span></button>'
     }).join('')
     this.page(top('Street exits')+'<div class="scroll"><nav class="options metro-exits">'+buttons+'</nav></div>')
   }
@@ -462,7 +468,7 @@ export class MetroClient {
     let hint='',buttons=''
     if(j.access){
       const walk=j.access
-      const end=walk.inbound?'Platform':'Exit '+walk.exitLabel
+      const end=walk.inbound?'Platform':this.exitName(walk.exitEntrance,walk.exitLabel)
       write('metro-route',end+' · '+Math.ceil(walk.remaining)+' m')
       if(walk.atExitChoice)buttons=btn('hall-choices','Change exit','R')
       buttons+=btn('transfer','Skip walk','E')

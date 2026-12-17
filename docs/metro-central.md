@@ -4,6 +4,16 @@ This covers the two existing street anchors at **Kamppi, Rautatientori and Helsi
 
 The [HSL station plans](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat) are angled diagrams. I used the relative sizes of rooms, shafts, intervening galleries and landing orientations, not pixel lengths as metres. For a metric fit, the [packed anchors and OSM provenance](metro-sources.md) constrain each end; turns are filleted at 3.3 m and the drops are distributed over straight spans. Numbers below describe the **game**, not measured building dimensions. The two central walking lanes are active. Extra parallel belts are visible; lower banks in the separate platform scene are compressed into the original 4.8 m blocking envelope.
 
+## Public routes and gaps
+
+Treat each as a partial station. A playable street-to-platform route is not proof of a complete concourse or of access from the other streets on the public plan.
+
+| Station | Playable | Not modeled |
+| --- | --- | --- |
+| Kamppi | A and D connect to opposite ends of the same platform. | B and C, the local and intercity bus galleries and their level changes. The eastern bank and retail setback are approximate. |
+| Rautatientori | The Asema-aukio A pavilion and a southern **approach** to B via Kaivopiha. The map and walk-in hint say ↑ B; choosing Via B at the platform returns to Kaivopiha. | A public entrance at the B threshold on Kaivokatu, the railway building’s own doors, other Forum and Kaivokatu connections, and free circulation across the entire Asematunneli and Kompassitaso. |
+| Helsingin yliopisto | A and B share the final hall; use **Change exit** there. Both boarding strips are accessible from the escalator landing. | C–G, including the Opintoputki connection at D. Changing exit switches the onward approach; it does not open a freely walkable junction. |
+
 ## Rautatientori
 
 [HSL plan, November 2026](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/rautatientori_1730x1180_7.11.2026.pdf) · [city layered diagram](https://www.hel.fi/static/liitteet/hkl/3Dkartat/HKL_Metroasemien_opaskartat_Rautatientori_173x236mm_0517_WEB.pdf).

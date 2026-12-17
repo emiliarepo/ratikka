@@ -339,6 +339,9 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
              Object.assign(j.person,{x,y,z})
             }""",p['entrance'])
             click('exits','#underground')
+            if p['entrance']=='n1369465775':
+                label=page.locator('.metro-exits [data-exit="n1369465775"]').inner_text()
+                assert label.startswith('Via B') and 'Kaivopiha' in label,label
             if p['station']=='1000107':
                 for entry in redi:
                     button = page.locator(f'.metro-exits [data-exit="{entry["entrance"]}"]')
@@ -352,6 +355,8 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
              const w=ratikka.game.walker
              return Math.hypot(w.x-p.x,w.z-p.z)<.1&&Math.abs(w.y-p.y)<.2
             }""",p),p
+            if p['entrance']=='n1369465775':
+                assert page.inner_text('#enter-metro').startswith('Rautatientori ↑ B')
             snap(f'link-{i}-street')
             if i==0:check_street_save()
             if touch:
