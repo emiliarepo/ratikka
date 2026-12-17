@@ -104,8 +104,21 @@ def chain(name,archives):
     raise ValueError('Unapproved corridor: '+name)
 
 
+def verify_transfers(name,routes):
+    # The street loader needs both directions of the tram corridor used as
+    # a transfer key. Keilaniemi uses Line 15, absent from the eight-stop city.
+    lines=['12','15'] if PACKS[name][0]>=11 else ['12']
+    for line in lines:
+        for direction in ('0','1'):
+            key=line+'-'+direction
+            row=routes.get(key,{})
+            require(row.get('line')==line and len(row.get('stops',[]))>=2 and row.get('length',0)>0,
+                    'Missing street transfer: '+key)
+
+
 def verify_surface(name,city,pin):
     checked(name,city/'metro.rc')
+    verify_transfers(name,json.loads(gzip.decompress((city/'paths.rc').read_bytes()))['routes'])
     meta=json.loads((city/'city.json').read_text())
     require(meta['partial'] is False and meta['service']['week']=='2026-12-14','Incomplete or mixed city')
     if meta.get('tileHeights')=='hPlanes':

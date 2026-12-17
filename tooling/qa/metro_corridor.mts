@@ -110,7 +110,8 @@ function approaches(data:MetroData){
       for(const direction of directions){
         const route=passage(station,point,direction)
         const deck=platformFor(station,direction).entrances.find(e=>e.id===door.id)!
-        const start=route.harbour?.b===door.id?route.harbour.side(0):route.sample(0)
+        const link=route.keila?.link??route.harbour
+        const start=link?.b===door.id?link.side(0):route.sample(0)
         const end=route.sample(route.length),[x,y,z]=deck.landing
         assert.ok(Math.hypot(start.x-point.x,start.y-point.y,start.z-point.z)<.01,door.id+' street')
         assert.ok(Math.cos(start.bearing-point.bearing)<-.999,door.id+' wrong approach')

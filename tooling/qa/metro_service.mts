@@ -17,7 +17,7 @@ const speeds=[1,4]
 function stationObstacles({stations}:MetroData){
   const decks=stations.some(s=>s.platforms)?createKalasatama('high'):undefined
   const context={fillText(){},fillRect(){},beginPath(){},arc(){},fill(){},ellipse(){},drawImage(){},putImageData(){},
-    createLinearGradient:()=>({addColorStop(){}}),
+    createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
     createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)})}
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   try{

@@ -32,8 +32,9 @@ SETUP = """async payload => {
     const ray = new T.Raycaster()
     // Vertical floor probes can miss a solid panel across a street
     // opening. Trace the walkable centre and both sides of the actual
-    // threshold from outside, including the perpendicular harbour leg.
-    const door=layout.harbour?.b===layout.entrance ? layout.harbour.side(0) : layout.sample(0)
+    // threshold from outside, including perpendicular branch corridors.
+    const link=layout.keila?.link??layout.harbour
+    const door=link?.b===layout.entrance ? link.side(0) : layout.sample(0)
     const sin=Math.sin(door.bearing),cos=Math.cos(door.bearing)
     ray.ray.direction.set(sin,0,-cos)
     ray.far=1.1

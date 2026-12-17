@@ -27,19 +27,22 @@ def check(browser, url, args):
            while(a.metro&&ticks++<limit){
              const j=a.metro.journey,k=j.access
              if(end==='return'&&k||end!=='return'&&(!k||k.reached))break
-             // B at Ruoholahti has a real right-angle junction. Approach
-             // the centreline before turning; never move the walker here.
+             // Branch doors turn through a real junction. Steer at the
+             // centreline; never overwrite the walker's position here.
              const hall=k?.route.hall
              if(hall&&!k.inSideCorridor&&k.s>hall.start&&k.s<hall.end){
                const leg=k.inbound?'in':'out'
                window.visited[leg]=hall.stationId
              }
-             const h=k?.route.harbour
+             const link=k?.route.keila?.link
+             const h=link??k?.route.harbour
              if(h&&h.b===window.requestedDoor&&!k.inSideCorridor&&window.turned!==k){
-               const inbound=k.inbound&&k.offset<=.08
+               // Approach the centre of the inbound lane (+0.90 m)
+               // from either side. The other belt carries riders up.
+               const inbound=k.inbound&&(link?(k.offset-.9)*link.sign<=0:k.offset<=.08)
                const outbound=!k.inbound&&k.s<=h.gateS+.04
                if(inbound||outbound){
-                 j.person.bearing=k.route.sample(h.gateS).bearing+(outbound?Math.PI/2:0)
+                 j.person.bearing=k.route.sample(h.gateS).bearing+(outbound?(link?.sign??1)*Math.PI/2:0)
                  window.turned=k
                }
              }

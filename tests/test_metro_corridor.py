@@ -65,3 +65,16 @@ def test_stop_on_different_payload_or_unreviewed_pin(tmp_path,monkeypatch):
     (tmp_path/'tile.rc').write_bytes(b'changed')
     with pytest.raises(ValueError,match='digest differs'):
         gate.pinned('koivusaari',tmp_path,pin)
+
+
+def test_new_doors_need_their_actual_surface_service():
+    paths={line+'-'+d: dict(line=line,stops=[0,1],length=10)
+           for line in ['12','15'] for d in ['0','1']}
+    gate.verify_transfers('aalto',paths)
+    paths.pop('15-1')
+    gate.verify_transfers('ruoholahti',paths)
+    with pytest.raises(ValueError,match='15-1'):
+        gate.verify_transfers('keilaniemi',paths)
+    paths['15-0']['line']='12'
+    with pytest.raises(ValueError,match='15-0'):
+        gate.verify_transfers('aalto',paths)

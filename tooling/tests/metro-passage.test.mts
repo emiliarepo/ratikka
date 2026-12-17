@@ -41,12 +41,32 @@ test('walk every packed entrance to each deck and back',{skip:!existsSync(file)}
           const goal = platform.entrances.find(e => e.id===point.entrance)!.landing
           const [cx,,cz] = stationFrame(platform).centre
           const a = sample(0), b = sample(length)
-          const street=layout.harbour&&point.entrance===layout.harbour.b?layout.harbour.side(0):a
-          assert.deepEqual([street.x,street.y,street.z,street.bearing],[point.x,point.y,point.z,point.bearing+Math.PI])
-          if(layout.harbour&&point.entrance===layout.harbour.b){
-            const h=layout.harbour,join=h.side(h.sideLength),same=sample(h.gateS,h.gateZ)
+          const link=layout.keila?.link??layout.harbour
+          const street=link&&point.entrance===link.b?link.side(0):a
+          assert.deepEqual([street.x,street.y,street.z],[point.x,point.y,point.z])
+          // atan2 may return an equivalent bearing a full turn away.
+          const yaw=street.bearing-(point.bearing+Math.PI)
+          assert.ok(Math.abs(Math.atan2(Math.sin(yaw),Math.cos(yaw)))<1e-10)
+          if(link&&point.entrance===link.b){
+            const join=link.side(link.sideLength)
+            const same=sample(link.gateS,'gateD' in link?link.sign*link.gateD:link.gateZ)
             assert.ok(Math.hypot(same.x-join.x,same.y-join.y,same.z-join.z)<1e-8)
-            checkOutline({sample:h.side,length:h.sideLength},1.26)
+            checkOutline({sample:link.side,length:link.sideLength},'gateD' in link?1.7:1.26)
+            if('gateD' in link){
+              assert.equal(link.stairs.length,3)
+              const ticks=Math.ceil(link.sideLength*20),stride=link.sideLength/ticks
+              let last=link.side(0)
+              for(let i=1;i<=ticks;i++){
+                const next:typeof last=link.side(i*stride)
+                const delta=next.bearing-last.bearing
+                assert.ok(Math.abs(Math.hypot(next.x-last.x,next.z-last.z)-stride)<.00001)
+                assert.ok(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))<.016)
+                assert.ok(next.y<=last.y+1e-10&&last.y-next.y<.7*stride)
+                assert.ok(next.half>=1.24&&next.half<=1.7)
+                assert.equal(next.carry,0)
+                last=next
+              }
+            }
           }
           assert.deepEqual([b.x,b.y,b.z],goal)
           assert.ok(Math.sin(b.bearing)*(cx-b.x)-Math.cos(b.bearing)*(cz-b.z)>0)
@@ -56,11 +76,14 @@ test('walk every packed entrance to each deck and back',{skip:!existsSync(file)}
           for (let i=1; i<=count; i++) {
             const s = i*step, p = sample(s), right = sample(s,.9), left = sample(s,-.9)
             assert.ok(Math.abs(Math.hypot(p.x-previous.x,p.z-previous.z)-step)<.00001)
-            assert.ok(Math.abs(p.bearing-previous.bearing)<.016)
+            const heading=p.bearing-previous.bearing
+            assert.ok(Math.abs(Math.atan2(Math.sin(heading),Math.cos(heading)))<.016)
             assert.ok(Math.abs(p.y-previous.y)<.7*step)
             assert.ok((p.y-previous.y)*Math.sign(b.y-a.y)>=-1e-10)
             assert.ok(Math.abs(p.slope-(sample(s+.01).y-sample(s-.01).y)/.02)<.003)
-            const maxHalf = layout.hall && s > layout.hall.start && s < layout.hall.end ? layout.hall.walkHalf : 1.54
+            // Keilaniemi widens between the mouth and its three-lane banks.
+            const maxHalf = layout.keila ? Math.min(layout.keila.halfAt(s,false),5.45)-.29 :
+              layout.hall && s > layout.hall.start && s < layout.hall.end ? layout.hall.walkHalf : 1.54
             assert.ok(p.half>=1.38 && p.half<=maxHalf+1e-9)
             assert.ok(Math.abs((right.x-left.x)*Math.cos(p.bearing)+(right.z-left.z)*Math.sin(p.bearing)-1.8)<1e-9)
             assert.equal(right.carry,left.carry)
@@ -96,7 +119,8 @@ test('both lanes carry a stationary walker and both ends can be reached without 
         if(deck&&!station.platforms)continue
         const route=passage(station,point,deck)
         for(const inbound of [true,false])for(const rate of [15,60]){
-          const h=route.harbour,toB=h&&point.entrance===h.b
+          const h=route.keila?.link??route.harbour,toB=h&&point.entrance===h.b
+          const across=route.keila?.link.sign??1
           const p={...(inbound&&toB?h.side(0):route.sample(inbound?0:route.length)),pitch:0}
           const yaw=route.sample(h?.gateS??0).bearing
           let junction='waiting'
@@ -106,25 +130,27 @@ test('both lanes carry a stationary walker and both ends can be reached without 
           for(let tick=0;!walk.reached&&tick<rate*200;tick++){
             for(let step=0;step<60/rate;step++){
               // At a physical junction, steer yourself into the shared
-              // concourse or the signed B jamb instead of walking blind.
+              // down belt or the signed jamb rather than walking blind.
               if(h&&toB&&junction==='waiting'){
-                if(inbound&&!walk.inSideCorridor&&walk.offset<.1){
+                if(inbound&&!walk.inSideCorridor&&(route.keila?(walk.offset-.9)*across<=0:walk.offset<.1)){
                   p.bearing=yaw;junction='done'
                 }else if(!inbound&&walk.s<=h.gateS+.04){
-                  p.bearing=yaw+Math.PI/2;junction='done'
+                  p.bearing=yaw+across*Math.PI/2;junction='done'
                 }
               }
               const before={...p}
               walk.step(p,{forward:1},1/60)
               assert.ok(Math.hypot(p.x-before.x,p.y-before.y,p.z-before.z)<.09,JSON.stringify({station:station.fi,entrance:point.label,inbound,s:walk.s,offset:walk.offset,side:walk.inSideCorridor,before,p}))
               if(walk.inSideCorridor){
-                assert.ok(Math.abs(walk.offset)<.953)
+                assert.ok(Math.abs(walk.offset)<(route.keila?route.keila.link.side(walk.s).half-.29+.001:.953))
                 continue
               }
               const q=route.sample(walk.s,walk.offset)
-              assert.ok(Math.abs(walk.offset)<=q.half+.001)
+              const aperture=route.keila?.link
+              const limit=aperture&&Math.abs(walk.s-aperture.gateS)<aperture.gateHalf-.29&&walk.offset*aperture.sign>0?aperture.gateD:q.half
+              assert.ok(Math.abs(walk.offset)<=limit+.001)
               if(!q.carry)continue
-              assert.ok(sign*walk.offset>=.26,station.fi+' divider')
+              assert.ok(sign*walk.offset>=.26,JSON.stringify({error:'divider',station:station.fi,door:point.label,inbound,rate,s:walk.s,d:walk.offset}))
               if(rode)continue
               rode=true
               for(let i=0;i<20;i++)walk.step(p,{},1/60)
@@ -135,8 +161,12 @@ test('both lanes carry a stationary walker and both ends can be reached without 
           }
           assert.ok(rode)
           assert.equal(walk.reached,inbound?'platform':'street')
+          if(!inbound){
+            assert.equal(walk.exitEntrance,point.entrance)
+            assert.equal(walk.exitLabel,point.label)
+          }
           const end=!inbound&&toB?h.street(h.b):route.sample(inbound?route.length:0)
-          assert.ok(Math.hypot(p.x-end.x,p.y-end.y,p.z-end.z)<.1)
+          assert.ok(Math.hypot(p.x-end.x,p.y-end.y,p.z-end.z)<.1,JSON.stringify({station:station.fi,entrance:point.label,inbound,actual:p,exit:walk.exitLabel,end}))
           const back=new PassageWalk(route,point.entrance,!inbound,p)
           for(let i=0;i<40;i++)back.step(p,{forward:1},1/60)
           for(let i=0;i<60;i++)back.step(p,{forward:-1},1/60)
