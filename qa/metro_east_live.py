@@ -68,6 +68,7 @@ def checkpoint(page):
 
 
 def compare_resume(page,expected,position):
+    page.wait_for_function('!!ratikka.subway')
     page.evaluate(RESTORE)
     action(page,'continue')
     page.wait_for_function('window.eastReceipt&&ratikka.playing&&ratikka.metro?.journey.mode==="ride"')
