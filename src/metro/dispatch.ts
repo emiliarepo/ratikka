@@ -65,6 +65,18 @@ export class Dispatch {
     for(let k=i+1;k<row.shifts.length&&delay>row.shifts[k];k++)row.shifts[k]=delay
     return true
   }
+  // At full power a driver who misses calls can catch the preceding
+  // service. The timetable is ordered: only its immediate predecessor
+  // can be the leader. A slow or stationary train must stay protected
+  // until its tail leaves the section, including across week boundaries.
+  clearance(route:MetroRoute,frame:MetroFrame,clock:number){
+    const {runs}=route,{run,offset}=frame
+    const ahead=runs[(run.order||runs.length)-1]
+    const epoch=run.order?offset:offset-week
+    if(ahead===run||clock>ahead.end+epoch+shift(ahead,epoch,ahead.calls.length-1,this.changes))return Infinity
+    const leader=route.sample(ahead,clock,epoch,this.changes)
+    return Math.max(0,leader.s-frame.s-M300_LENGTH-3)
+  }
   // Hold a following train at the preceding platform or the route entrance.
   // Once the rear clears a platform, its previous block becomes available.
   // A second waiting train can in turn occupy the next platform upstream.
