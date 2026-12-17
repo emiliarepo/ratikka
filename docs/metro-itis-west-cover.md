@@ -71,10 +71,51 @@ surface hole or motion gating hides the portal.
   visible near the real exit. It was present in the base pack:
   packed mesh can reach +6.27 m on the westbound body margin
   compared with rail +5.334 m and independent raw ground +5.01 m.
-  The shell patch deliberately does not change it. Its independent
-  candidate correction must retain the real bridge road and exact
-  adjacent tile seams before declaring the complete view fixed.
+  The shell patch deliberately does not change it. The separate
+  correction below preserves the real bridge road and adjacent
+  tile seams.
 
 [levels]: https://www.hel.fi/static/public/hela/Kaupunkiymparistolautakunta/Suomi/Paatos/2020/Kymp_2020-06-09_Kylk_19_Pk/38121E4C-45C7-C5A3-B9A4-72A294F00000/Liite.pdf#page=147
 [city-ortho]: https://kartta.hel.fi/ws/geoserver/avoindata/wms
 [laz]: https://ptp.hel.fi/DataHandlers/Lidar_kaikki/Default.ashx?q=677504a&y=2021
+
+## Separately qualified open-trench terrain receipt
+
+The shoulder was not just too close in the screenshot: the existing
+1 m tile produced actual old wheel and side-skirt intersections. The
+private optional terrain asset is
+`itis-west-trench-study.rc`, SHA-256
+`7b2f1381c8e7b7957345dfdc5d08221a973f9431441465d019e4edd45117ecf1`.
+It also requires the exact original compressed tile bytes `36_-23`,
+`37_-23`, `37_-24`, the intact city manifest and the exact reviewed
+16-stop railway. They are separate from base release authorization.
+
+The reproducible generator uses the hash-checked local Helsinki 1 m
+N2000 raster with a narrow tapered mask next to the stock rails. At
+ten overlap vertices only, the raster saw an overlying bridge and
+could not describe both levels; the separately pinned classified
+LiDAR supplies 32–94 reliable lower returns there. That evidence
+changes only a demonstrably wrong *existing lower* terrain vertex,
+never an upper road vertex or the separately drawn upper geometry.
+No road, building, plants, walls, walking access flags, material
+IDs or neighboring cell bytes change. Three exact source fields
+use the original 1 m triangles, not 2/4 m diagonals across the shoulder.
+
+Final verification used actual M300 bogie centres, body poses and sized
+wheel/axle/skirt sampling: 3,508,446 projected stock points at 0.1 m
+train-centre steps in both directions. The original shows 125,640
+wheel and 4,942 skirt contact witnesses; all candidate points remain
+at least 0.08789 m above the exact lower terrain. The source per-vertex
+and fixture tests witness exactly 1,030 lowered values, matching shared
+1 m tile edges and unchanged complete non-height fields (including
+traffic-level structures and source public-road data). Browser High and
+Light snapshots confirm those three exact 1 m meshes, at the same
+actual moving camera as the original. Scheduled Ride still works.
+Both older modes refuse the extra terrain asset and all eastern scenery,
+and the private terrain receipt never modifies its source files.
+
+Reproduction: generate the optional bytes with
+`qa/metro_itis_trench_receipt.py CITY TERRAIN_TIF LIDAR_LAZ OUTPUT`
+and run `qa/metro_itis_west_cover.py CITY --require-trench` under the
+separate reviewed local pin. The approximate wall and terrain art are
+not an engineering survey or a public release qualification.

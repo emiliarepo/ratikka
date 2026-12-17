@@ -64,10 +64,17 @@ def boot(browser,base,tier,mode='drive'):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('city',type=Path)
+    parser.add_argument('--require-trench',action='store_true')
     opt=parser.parse_args()
     assert sha256((opt.city/'metro-east-preview.rc').read_bytes()).hexdigest()=='7ce1eb8d8147b5ef4843a95297652e5a001216a3b93fa2cd3b06ec88557c8a54'
     assert sha256((opt.city/'itis-lining-study.rc').read_bytes()).hexdigest()=='99c2d6e22c16f953d8b0b9aecc1a438f714cb241392af8a8f1f8aa191e447f0b'
-    out=OUT/'metro-itis-west-cover';out.mkdir(parents=True,exist_ok=True)
+    receipt=None
+    if opt.require_trench:
+        raw=(opt.city/'itis-west-trench-study.rc').read_bytes()
+        assert sha256(raw).hexdigest()=='7b2f1381c8e7b7957345dfdc5d08221a973f9431441465d019e4edd45117ecf1'
+        receipt=json.loads(raw)['tiles']
+    out=OUT/('metro-itis-west-with-trench' if receipt else 'metro-itis-west-cover')
+    out.mkdir(parents=True,exist_ok=True)
     with test_site(ROOT/'web') as (base,mount),chromium() as c:
         mount(opt.city)
         for tier in [2,0]:
@@ -84,6 +91,19 @@ if __name__=='__main__':
                     assert new['counts']['metro']==4 and not new['counts']['street'],new
                 if s>=249:
                     assert not new['counts']['metro'] and not new['rails']['metro'] and new['rails']['street']>0 and not p.evaluate('ratikka.stage.display.getContext().isContextLost()'),new
+                if receipt and s==249:
+                    p.wait_for_function("""expected=>{
+                      const a=ratikka,{stage,metro}=a;
+                      const scene=stage.city.ground.tiles;
+                      metro.render(stage.display,0,true);
+                      return Object.entries(expected).every(([key,part])=>{
+                        const tile=scene.get(key);
+                        if(!tile?.fineTerrain||!part.rows.every(([i,,low])=>tile.h[i]===low))return false;
+                        const mesh=stage.city.layers.terrain.getObjectByName('maa '+key);
+                        return mesh?.geometry?.attributes?.position?.count>=193*193;
+                      });
+                    }""",arg=receipt)
+                    new['actualFineTerrain']=sorted(receipt)
                 p.screenshot(path=out/f'{tier}-{int(s)}-after.png')
                 print(json.dumps(dict(tier=tier,sample=s,**new)),flush=True)
             assert not errors,errors[:6]
@@ -105,6 +125,6 @@ if __name__=='__main__':
               return {size:subway.service.stations.length,east:!!stage.city.eastTrack,cab:subway.service.eastCabPractice}
             }""")
             assert status==dict(size=expected,east=False,cab=False),status
-            assert not any('/metro-east-preview.rc' in r or '/itis-lining-study.rc' in r for r in requests)
+            assert not any('/metro-east-preview.rc' in r or '/itis-lining-study.rc' in r or '/itis-west-trench-study.rc' in r for r in requests)
             print(json.dumps(dict(refusal=option,**status)),flush=True)
             p.close()
