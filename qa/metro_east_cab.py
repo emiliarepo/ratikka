@@ -95,8 +95,12 @@ def exercise(browser,base,line,direction,hz,*,production=False):
     baseline=p.evaluate('k=>Object.fromEntries(k.map(i=>[i,localStorage.getItem(i)]))',[
         'ratikka.v1.session',RIDE,'ratikka.v1.session-east-trunk','ratikka.v1.session-tapiola-preview','ratikka.v1.session-tapiola-cab-practice'])
     select_metro(p,'drive',15 if direction else 0,direction,line,touch=touch)
-    assert ('cab practice' if production else 'private cab practice: passenger platforms only') in p.inner_text('.plan').lower()
-    if production:assert 'depot' in p.inner_text('.plan').lower()
+    if production:
+        assert p.locator('#heading').inner_text()=='Metro Cab Practice'
+        assert 'Start cab practice' in p.inner_text('#screen [data-do=launch]')
+        assert 'no depot movements' in p.inner_text('.plan').lower()
+    else:
+        assert 'private cab practice: passenger platforms only' in p.inner_text('.plan').lower()
     out=OUT/'metro-east-cab';out.mkdir(parents=True,exist_ok=True)
     tag=f'{line}-{direction}-{hz}'
     p.screenshot(path=out/f'{tag}-planner.png')
