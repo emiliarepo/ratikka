@@ -90,10 +90,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return v
   })
   const cityP=trackLoad(file('city.json'),.5)
+  const preview=new URLSearchParams(location.search)
   const localTapiola=(location.hostname==='127.0.0.1'||location.hostname==='localhost')&&
-    new URLSearchParams(location.search).get('metro-preview')==='tapiola'
+    preview.get('metro-preview')==='tapiola'
   async function previewMetro(){
-    const candidate=readTapiolaPreview(await file('metro-tapiola-preview.rc'))
+    const candidate=readTapiolaPreview(await file('metro-tapiola-preview.rc'),preview.get('metro-cab')==='practice')
     if(candidate.helmakuja){
       const files=[
         ['city.json',candidate.helmakuja.citySha],
