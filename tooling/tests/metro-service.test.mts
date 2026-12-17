@@ -80,7 +80,9 @@ test('only physically short outer intervals move in the installed week',packed,(
     ...(data.stations.length>=7?{'0/Kalasatama/28':470,'1/Kalasatama/-29':203}:{}),
     ...(data.stations.length>=8?{'0/Kulosaari/20':470}:{}),
     ...(data.stations.length>=9?{'0/Lauttasaari/-36':661,'1/Lauttasaari/13':503,'1/Lauttasaari/37':1213}:{}),
-    ...(data.stations.length>=10?{'0/Koivusaari/-16':661,'1/Koivusaari/17':1213}:{})
+    ...(data.stations.length>=10?{'0/Koivusaari/-16':661,'1/Koivusaari/17':1213}:{}),
+    ...(data.stations.length>=11?{'0/Keilaniemi/-15':199,'1/Keilaniemi/13':706}:{}),
+    ...(data.stations.length>=12?{'1/Aalto-yliopisto/33':194}:{})
   })
 })
 

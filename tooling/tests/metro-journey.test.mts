@@ -152,7 +152,8 @@ test('manual M300 obeys doors and safe stops, including delayed departures and a
       }
       let max=0
       const targetS=j.route.stops[stop].s
-      for(let n=0;n<120*hz;n++){
+      const scheduled=j.train!.run.calls[stop].arrive-j.train!.run.calls[stop-1].depart
+      for(let n=0;n<Math.max(120,scheduled+15)*hz;n++){
         const f=j.train!
         const rem=targetS-f.s
         const braking=stop<j.route.stops.length-1&&rem<=f.speed*f.speed/(2*1.1)+4

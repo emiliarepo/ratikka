@@ -4,6 +4,7 @@ import {doorSeconds,dwell,handoverLeg,shift,week,type Adjustment,type MetroFrame
 export interface SavedHold extends Adjustment {
   direction:0|1
   runId:string
+  section?:{first:string;last:string;s:number}
 }
 
 export function isSavedHolds(value:unknown):value is SavedHold[]{
@@ -11,6 +12,8 @@ export function isSavedHolds(value:unknown):value is SavedHold[]{
   return value.every(row=>row&&typeof row==='object'&&
     (row.direction===0||row.direction===1)&&typeof row.runId==='string'&&row.runId.length<=256&&
     Number.isInteger(row.offset)&&row.offset%week===0&&Math.abs(row.offset)<=1e7+week&&
+    (row.section===undefined||row.section&&typeof row.section==='object'&&
+      typeof row.section.first==='string'&&typeof row.section.last==='string'&&Number.isFinite(row.section.s))&&
     Array.isArray(row.shifts)&&row.shifts.length<=64&&row.shifts.every((n:unknown,i:number)=>
       typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1e7&&(!i||n>=row.shifts[i-1]))&&
     (row.arrived===undefined?row.parked===undefined:
@@ -28,21 +31,47 @@ export class Dispatch {
     for(const [run,row] of this.changes){
       if(run.end+row.offset+row.shifts.at(-1)!<clock)continue
       const direction=service.routes[0].runs[run.order]===run?0:1
-      rows.push({direction,runId:run.id,...row,shifts:[...row.shifts]})
+      const stops=service.routes[direction].stops
+      const section={first:stops[0].station,last:stops.at(-1)!.station,s:stops[0].s}
+      rows.push({direction,runId:run.id,section,...row,shifts:[...row.shifts]})
     }
     return rows
   }
   load(service:MetroService,rows:SavedHold[]){
     const restored=new Map<MetroRun,Adjustment>()
-    for(const {direction,runId,...row} of rows){
-      const route=service.routes[direction],run=route.runs.find(r=>r.id===runId)
-      if(!run||restored.has(run)||row.shifts.length!==route.stops.length+1)return false
-      const timing:Adjustment={offset:row.offset,shifts:[...row.shifts]}
+    for(const {direction,runId,section,...row} of rows){
+      const route=service.routes[direction],run=route.runs.find(r=>r.id===runId),{stops}=route
+      if(!run||restored.has(run))return false
+      let first=0,last=stops.length-1,delta=0
+      if(section){
+        first=stops.findIndex(s=>s.station===section.first)
+        last=stops.findIndex(s=>s.station===section.last)
+        if(first<0||last<=first)return false
+        delta=stops[first].s-section.s
+      }else if(row.shifts.length!==stops.length+1){
+        // The unmarked release held exactly these ten stations. Only
+        // recognise additions at the west edge of that known section.
+        if(row.shifts.length!==11)return false
+        if(direction===1){
+          last=stops.findIndex(s=>s.station==='1000119')
+          if(stops[0].station!=='1000108'||last<0)return false
+        }else{
+          first=stops.findIndex(s=>s.station==='1000119')
+          if(stops[last].station!=='1000108'||first<0)return false
+          delta=stops[first].s-353.788
+        }
+      }
+      if(row.shifts.length!==last-first+2)return false
+      // An old hold at the boundary now applies at the preceding
+      // platform. An old delay carries past the former last stop.
+      const shifts=[...Array<number>(first).fill(0),...row.shifts,
+        ...Array<number>(stops.length-1-last).fill(row.shifts.at(-1)!)]
+      const timing:Adjustment={offset:row.offset,shifts}
       if(row.arrived!==undefined){
-        const stop=route.stops[row.arrived]
-        if(!stop||row.parked===undefined||Math.abs(row.parked-stop.s)>12)return false
-        timing.arrived=row.arrived
-        timing.parked=row.parked
+        const index=row.arrived+first,stop=stops[index]
+        if(index>last||!stop||row.parked===undefined||Math.abs(row.parked+delta-stop.s)>12.00001)return false
+        timing.arrived=index
+        timing.parked=row.parked+delta
       }
       restored.set(run,timing)
     }
