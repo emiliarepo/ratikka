@@ -173,8 +173,26 @@ def exercise(browser, url, profile, hz, output):
         assert saved['mode'] == 'walk' and 'kind' not in saved, saved
         assert math.dist([saved['point'][k] for k in ('x','y','z')],
                          [door[k] for k in ('x','y','z')]) < .2, saved
+        # Without the explicit raised-deck selection, use ordinary ground
+        # spawn at the same XY. The road below must not acquire entrance H.
+        page.evaluate("""async id=>{
+          const a=ratikka,p=a.subway.points.find(e=>e.entrance===id)
+          await a.start({mode:'walk',key:p.key,time:43200,
+                         point:{x:p.x,z:p.z,bearing:p.bearing+Math.PI}})
+        }""", H)
+        page.wait_for_function('ratikka.playing&&ratikka.game.walking&&!ratikka.loading')
+        below = page.evaluate(BRIDGES)['person']
+        # Body clearance may nudge the spawn by under a metre, well
+        # inside the same 4.5 m horizontal pickup footprint.
+        assert math.hypot(below['x']-door['x'],below['z']-door['z'])<1.0, below
+        exact = page.evaluate("([x,y,z])=>ratikka.stage.city.ground.surface(x,z,y)",
+                              [door['x'],below['y'],door['z']])
+        assert max(below['y'],exact['y']) < door['y']-2.1, (below,exact)
+        assert not page.locator('#enter-metro').is_visible()
+        page.keyboard.press('e')
+        assert page.evaluate('!ratikka.metro&&ratikka.game.walking&&ratikka.subway.pickup?.entrance!=="n6901808975"')
         assert not errors, errors[:4]
-        print(profile, hz, H, 'physical round trip + lift pause PASS', flush=True)
+        print(profile, hz, H, 'physical round trip, lift pause, lower-street refusal PASS', flush=True)
     finally:
         page.close()
 
