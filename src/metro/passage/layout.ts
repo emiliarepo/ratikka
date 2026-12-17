@@ -1,12 +1,14 @@
+import {keilaniemiFit,type KeilaFit} from '../keilaniemi/plan.js'
+import {KEILANIEMI} from '../keilaniemi/geometry.js'
 import {accessPoints} from '../entrances/index.js'
-import {harbourFit} from '../west/junction.js'
+import {harbourFit,type HarbourJoint} from '../west/junction.js'
 import {RUOHOLAHTI} from '../west/layout.js'
 import { centralApproach } from '../central/layout.js'
 import {KOIVUSAARI, LAUTTASAARI, sotkatieAzimuth, sotkatieLanding, westernPlans, westernHall, westernEntryStart} from '../west/layout.js'
 import { escalatorHeight, escalatorSpeed } from '../escalator/index.js'
 import { platformFor, stationFrame, type Station } from '../stations/frame.js'
 import { eastSpine } from '../east/paths.js'
-import { hallWalkHalf, planTicketHall, furnishTicketHall } from './hall.js'
+import { hallWalkHalf, planTicketHall, furnishTicketHall, type TicketHall, type FlightSpan } from './hall.js'
 
 interface Door { entrance:string; x:number; y:number; z:number; bearing:number }
 
@@ -21,9 +23,25 @@ function turn(from:number, to:number, radius:number) {
   return ((to - from) % full + full) % full
 }
 
-export function passage(station:Station, point:Door, deck:0|1) {
+export interface PassageLayout {
+  length:number
+  sample(s:number,offset?:number):{x:number;y:number;z:number;bearing:number;half:number;carry:number;slope:number}
+  flights:(FlightSpan&{base:number;speed:number})[]
+  breaks:number[]
+  station:Station
+  entrance:string
+  label:string
+  hall?:TicketHall
+  harbour?:HarbourJoint
+  keila?:KeilaFit
+}
+
+export function passage(station:Station, point:Door, deck:0|1):PassageLayout {
   const platform = platformFor(station,deck)
   const door = platform.entrances.find(e => e.id === point.entrance)!
+  const keila=station.id===KEILANIEMI?keilaniemiFit(station,door,accessPoints([station])):undefined
+  if(keila)return {length:keila.length,sample:keila.sample,flights:keila.flights,breaks:keila.breaks,
+    station,entrance:door.id,label:door.label,hall:keila.hall,harbour:undefined,keila}
   const harbour=station.id===RUOHOLAHTI?harbourFit(station,door,accessPoints([station])):undefined
   const fitted=harbour??centralApproach(station,point,door)
   const east=eastSpine(point,door.landing)
@@ -53,7 +71,7 @@ export function passage(station:Station, point:Door, deck:0|1) {
     return {x:px+offset*Math.cos(bearing), y:s===length ? y : height,
       z:pz+offset*Math.sin(bearing), bearing, half, carry, slope}
   }
-  return {length,sample,flights,breaks,station,entrance:door.id,label:door.label,hall,harbour:harbour?.harbour}
+  return {length,sample,flights,breaks,station,entrance:door.id,label:door.label,hall,harbour:harbour?.harbour,keila:undefined}
 }
 
 function tangentApproach(station:Station, point:Door, deck:0|1) {

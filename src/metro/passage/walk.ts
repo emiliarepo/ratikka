@@ -6,6 +6,7 @@ import {resolveHallCollision} from './hall.js'
 import type {passage} from './layout.js'
 
 export type Layout=ReturnType<typeof passage>
+const pointPosition=({x,y,z}:{x:number;y:number;z:number})=>({x,y,z})
 
 // Only verified entrances; a newly mapped connection must not inherit this
 // behavior from its station without its own placement and collision checks.
@@ -34,25 +35,27 @@ export class PassageWalk {
 
   constructor(readonly route:Layout,readonly entrance:string,readonly inbound:boolean,p:MetroWalker){
     this.s=inbound?0:route.length
-    this.sideLeg=!!(inbound&&route.harbour&&entrance===route.harbour.b)
-    const a=this.sideLeg?route.harbour!.side(0):route.sample(this.s)
+    const link=route.keila?.link??route.harbour
+    this.sideLeg=!!(inbound&&link&&entrance===link.b)
+    const a=this.sideLeg?link!.side(0):route.sample(this.s)
     this.offset=clamp((p.x-a.x)*Math.cos(a.bearing)+(p.z-a.z)*Math.sin(a.bearing),-.95,.95)
     this.startOffset=Math.abs(this.offset)
     p.bearing=a.bearing+(inbound?0:Math.PI)
   }
   get remaining(){
-    const hub=this.route.harbour
-    if(hub&&this.sideLeg)return this.inbound?hub.sideLength-this.s+this.route.length-hub.gateS+hub.gateZ:this.s
+    const keila=this.route.keila?.link,hub=keila??this.route.harbour
+    if(hub&&this.sideLeg)return this.inbound?hub.sideLength-this.s+this.route.length-hub.gateS+(keila?.gateD??this.route.harbour!.gateZ):this.s
     return this.inbound?this.route.length-this.s:this.s
   }
   get exitEntrance(){
-    const hub=this.route.harbour
+    const hub=this.route.keila?.link??this.route.harbour
     return this.finalStreet??(hub?(this.sideLeg?hub.b:hub.a):this.entrance)
   }
   get inSideCorridor(){return this.sideLeg}
-  get exitLabel(){return this.route.harbour?.street(this.exitEntrance).label??this.route.label}
+  get exitLabel(){return (this.route.keila?.link??this.route.harbour)?.street(this.exitEntrance).label??this.route.label}
   skipToStreet(){
-    this.finalStreet=this.sideLeg?this.route.harbour?.b:this.entrance
+    const link=this.route.keila?.link
+    this.finalStreet=link?(this.sideLeg?link.b:link.a):(this.sideLeg?this.route.harbour?.b:this.entrance)
     this.reached='street'
   }
   // These public halls have one identical, level approach frame
@@ -90,6 +93,7 @@ export class PassageWalk {
   }
   step(p:MetroWalker,input:WalkInput,dt:number){
     if(this.reached)return
+    if(this.route.keila){this.stepKeila(p,input,dt);return}
     if(this.sideLeg){this.stepSide(p,input,dt);return}
     const hub=this.route.harbour
     const a=this.route.sample(this.s,this.offset)
@@ -171,6 +175,86 @@ export class PassageWalk {
     p.x=q.x;p.y=q.y;p.z=q.z
     if(nextS===0&&distance<0){this.finalStreet=hub?.a;this.reached='street'}
     if(nextS===this.route.length&&distance>0)this.reached='platform'
+  }
+  private stepKeila(p:MetroWalker,input:WalkInput,dt:number){
+    const plan=this.route.keila!,link=plan.link
+    const a=this.sideLeg?link.side(this.s,this.offset):plan.sample(this.s,this.offset)
+    p.bearing+=(input.turn??0)*dt
+    const angle=p.bearing-a.bearing,forward=input.forward??0,right=input.right??0
+    const pace=(input.run?runSpeed:walkSpeed)/Math.max(1,Math.hypot(forward,right))
+    const want=pace*(forward*Math.cos(angle)-right*Math.sin(angle))
+    const across=pace*(forward*Math.sin(angle)+right*Math.cos(angle))
+    this.speed+=(want-this.speed)*-Math.expm1(-24*dt)
+    const lane=(d:number)=>Math.abs(d)<.055?(this.speed>=0?.9:-.9):
+      [-2.7,-.9,.9].reduce((best,n)=>Math.abs(n-d)<Math.abs(best-d)?n:best)
+    const laneCentre=lane(this.offset)
+    const belt=a.carry*(laneCentre>0?1:-1)
+    const travel=(this.speed/Math.hypot(1,a.slope)+belt)*dt
+    const S=this.s+travel,D=this.offset+across*dt
+    if(this.sideLeg){
+      const max=link.side(clamp(S,0,link.sideLength)).half-.29
+      const d=clamp(D,-max,max)
+      if(S>=link.sideLength){
+        this.sideLeg=false
+        this.s=link.gateS+link.sign*d
+        this.offset=link.sign*(link.gateD-(S-link.sideLength))
+        this.speed=link.sign*across
+        Object.assign(p,pointPosition(plan.sample(this.s,this.offset)))
+        return
+      }
+      this.s=clamp(S,0,link.sideLength)
+      this.offset=d
+      if(S<=0&&travel<0){this.finalStreet=link.b;this.reached='street'}
+    }else{
+      const limit=link.gateD,l=link.sign
+      const fromD=this.offset*l,toD=D*l
+      if(fromD<=limit&&toD>=limit&&toD>fromD){
+        const cut=this.s+travel*(limit-fromD)/(toD-fromD)
+        if(Math.abs(cut-link.gateS)<=link.gateHalf-.29){
+          this.sideLeg=true
+          this.s=link.sideLength-(toD-limit)
+          this.offset=l*(cut-link.gateS)
+          this.speed=-l*across
+          Object.assign(p,pointPosition(link.side(this.s,this.offset)))
+          return
+        }
+      }
+      const s=clamp(S,0,plan.length),b=plan.sample(s)
+      const seize=a.carry?laneCentre:lane(D)
+      let d=a.carry||b.carry?clamp(D,seize-.57,seize+.57):D
+      if(!a.carry&&!b.carry&&Math.abs(this.speed)>.06){
+        for(const f of plan.flights){
+          const remaining=this.speed>0?f.s-s:s-f.s-f.run
+          if(remaining<0||remaining>1.82)continue
+          const t=1-remaining/1.82
+          const goal=clamp(D,seize-.56,seize+.56)
+          d=D+(goal-D)*t
+        }
+      }
+      const onMouth=Math.abs(s-link.gateS)<=link.gateHalf-.29
+      const width=b.half
+      if(onMouth&&d*l>0)d=clamp(d*l,0,limit)*l
+      else if(this.offset*l>width&&d*l>width
+        &&Math.abs(this.s-link.gateS)<link.gateHalf-.29){
+        // A walker already between the jamb faces cannot slide through
+        // the adjacent wall while passing along the opening.
+        this.s=link.gateS+Math.sign(travel)*(link.gateHalf-.29)-Math.sign(travel)*.001
+        this.offset=l*Math.min(limit,Math.max(width,d*l))
+        Object.assign(p,pointPosition(plan.sample(this.s,this.offset)))
+        return
+      }else d=clamp(d,-width,width)
+      const r=resolveHallCollision(plan.hall,s,d)
+      this.s=clamp(r.s,0,plan.length)
+      this.offset=r.offset
+      if(S<=0&&travel<0){this.finalStreet=link.a;this.reached='street'}
+      if(S>=plan.length&&travel>0)this.reached='platform'
+    }
+    const q=this.sideLeg?link.side(this.s,this.offset):plan.sample(this.s,this.offset)
+    p.bearing+=Math.atan2(Math.sin(q.bearing-a.bearing),Math.cos(q.bearing-a.bearing))
+    const tilt=.54*Math.atan(q.slope)*Math.cos(angle),dy=(tilt-this.tilt)*-Math.expm1(-4*dt)
+    p.pitch=clamp(p.pitch+dy,-1.34,1.34)
+    this.tilt+=dy
+    Object.assign(p,pointPosition(q))
   }
   private stepSide(p:MetroWalker,input:WalkInput,dt:number){
     const hub=this.route.harbour!,L=hub.sideLength

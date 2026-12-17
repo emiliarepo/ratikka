@@ -60,6 +60,13 @@ const defaultConcourse:ConcourseSpec={
 }
 
 export const stationProfiles:Readonly<Record<string,StationProfile>>={
+  '2000101':{
+    id:'2000101',vault:0x444d54,tile:0xa2a8a6,lining:0x255591,seat:0x737e85,ceiling:0x292d32,
+    accent:0x265687,trackPanel:0x22292c,vaultStyle:'twin-bore-smooth',ceilingStyle:'flat-baffle',
+    pierStyle:'blue-pier',signageBand:{color:0xc93320},
+    concourse:{...defaultConcourse,zone:'AB',halfWidth:5.45,ceiling:3.26,hasShops:false,
+      floorTint:0x858d92,wallTint:0x103f89,ceilingTint:0x879296},
+  },
   // Koivusaari (2017 Länsimetro — underwater sea motif, white whale-baleen fins & black cylinder lights)
   '1000119':{
     id:'1000119',

@@ -1,3 +1,4 @@
+import {KEILANIEMI,keilaReplacementIds} from '../metro/keilaniemi/geometry.js'
 import {createMetrosilta} from '../metrosilta/index.js'
 import {createJunatie} from '../junatie/index.js'
 import {campus} from './central.js'
@@ -175,6 +176,8 @@ export class CityView {
     this.ground.piers=this.piers
     const expanded=!!paths.routes?.['15-0']&&!!paths.routes['15-1']
     this.replacements=cityReplacements(expanded)
+    if(metro?.stations.some(s=>s.id===KEILANIEMI))
+      this.replacements=new Set([...this.replacements,...keilaReplacementIds])
     this.buildings=buildingKit(weather,this.replacements)
     this.flora=createFlora()
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)

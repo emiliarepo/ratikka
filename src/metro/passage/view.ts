@@ -42,10 +42,11 @@ export function passageView(){
     gate.visible=!!entry
     if(entry){
       const start=entry==='street'
-      const p=start&&route.harbour?route.harbour.street(route.entrance):route.sample(start?0:route.length)
-      const intoHarbour=start&&route.harbour?Math.PI:0
+      const link=route.keila?.link??route.harbour
+      const p=start&&link?link.street(route.entrance):route.sample(start?0:route.length)
+      const intoHarbour=start&&link?Math.PI:0
       const bearing=p.bearing+(start?intoHarbour:Math.PI)
-      gate.scale.x=start&&route.harbour&&route.entrance===route.harbour.b?.66:1
+      gate.scale.x=start&&link&&route.entrance===link.b?.66:1
       const dx=camera.position.x-p.x,dz=camera.position.z-p.z
       const d=dz*Math.cos(bearing)-dx*Math.sin(bearing)
       if(d<.04||d>4.5||Math.abs(dx*Math.cos(bearing)+dz*Math.sin(bearing))>1.5)return
