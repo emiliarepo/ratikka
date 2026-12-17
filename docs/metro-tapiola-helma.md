@@ -20,6 +20,14 @@
 
 These are comparisons against the baked ground and the nearby packed building rings, not dynamic collisions or a whole deck layer. No authored crossings lie within 250 m of H in the archived `paths.rc`. The specific measured tile is `-41_-3` (`4d1337b9a583d217d91a351df94d8fd120a4a5e78a270bdd1391ce604e3daddb`). Keep a replay on the eventual actual shipped tile instead of substituting it with this fixture. A and B remain blocked by existing packed shells; these findings are not a reason to enable either.
 
+## Offline deck and outside threshold proof
+
+The short outward connector w737205991 ends at n6901808973, where Helmakuja w508791236 turns along the level-1 deck. The straight 6.6 m probe above was a cross-deck diagnostic, not the route. The fixture uses this turn and follows the exact public CityGML surface for a bounded 30 m. It does not modify the archived terrain under it. A full projected OSM centreline is 53.18 m; about 50.74 m overlaps the source polygon with a 0.32 m footprint. Past the tested segment the source becomes steep (locally 20% grade) and ends before the next OSM node, still above packed ground. Do not infer a flush ordinary-street ingress or add a ramp to connect it.
+
+The fixture uses the same 19 XYZ source triangles for graphics and support checks. It only accepts a character already on the correct level, with the whole footprint inside its boundary, no crossing a broken seam, and a conservative slope cap. Along the tested route the deck is +7.809–8.155 m (1.86% maximum sampled grade); archived terrain is 3.431–5.057 m below. All 301 native ray samples agree with the corresponding support height within 0.0031 mm (float precision), and rejected a second query at ground level. Six continuous walks (out and back at 15, 30 and 60 steps per second) passed in the native M1 Max Metal/WebGL fixture, totalling 4,198 steps. This tests deterministic floor contact and motion, not the actual player, lifting, platform service, accessible design or surrounding game objects. A teal marker shows the threshold position, not a fully modeled door. Paving finish and orange boundary in the plot are illustrative only.
+
+[AINOA's current arrival information](https://www.ainoatapiola.fi/saapuminen) now independently confirms reaching bus bays 10–11 via the Helmakuja entrance lift or separate mall escalators. Its [public floor plan](https://www.ainoatapiola.fi/pohjakartta), read as a public reference only, shows a group of vertical circulation symbols on level 1; neither that map nor the HSL drawing gives dependable interior surveyed door/shaft XYZ for both levels. Two mapped OSM lift nodes (6288262399 and 6288262400) have no level tags. The two sources establish the route and public level names, not which cabin/leaf opens onto which travel path. The current proof deliberately stops outside the station and doesn't implement a decorative or working lift.
+
 ## Smallest follow-up that could make H playable
 
 1. Confirm the current **public** outside threshold/turn and same-height street/deck connection using a dated plan or photograph. Import only the source XYZ pedestrian faces along that connection, with edge guards and one shared elevation/collision surface. The two levels must coexist. Do not lift the DEM, move the entire mall, infer a walkway in the 33 uncovered probe positions, or make a blind shell cut.
@@ -30,6 +38,10 @@ Reproduction with a bounded public download (raw data remains out of Git):
 ```sh
 curl -fLsS 'https://kartat.espoo.fi/teklaogcweb/wfs.ashx?BBOX=25488980,6673525,25489190,6673640&maxfeatures=60&request=Getfeature&typename=tran:road_lod2&version=1.1.0' -o /tmp/helmakuja.gml
 .venv/bin/python -m qa.metro_tapiola_helma web/city /tmp/helmakuja.gml
+npm run build && npm run typecheck
+node --test tests/metro-helma-surface.test.mjs tests/metro-tapiola-architecture.test.mjs
+.venv/bin/python -m qa.metro_tapiola_helma_fixture web/city /tmp/helmakuja.gml .local/helmakuja-walk.json
+.venv/bin/python qa/metro_tapiola_helma_preview.py .local/helmakuja-walk.json
 ```
 
 OpenStreetMap coordinates © OpenStreetMap contributors, ODbL. Aboveground road comparison: City of Espoo, CityGML road data, 14 December 2026, CC BY 4.0.
