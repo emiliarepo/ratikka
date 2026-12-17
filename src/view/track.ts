@@ -5,7 +5,7 @@ import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer
 import {railPair,railFinish} from '../ura/index.js'
 import {Batch,group,paint,type Ink} from './mesh.js'
 import {clock,type Point,type Pose,type Route,type Routes} from '../core/route.js'
-import {platformHeight,platformRamp,pathPoint,stopPostAlong,offset,type Platform} from '../core/spatial.js'
+import {platformProfile,pathPoint,stopPostAlong,offset,type Platform} from '../core/spatial.js'
 import {createStop,type StopOptions} from '../stops/index.js'
 import type {Timetable} from '../core/service.js'
 import type {Turn} from '../core/duties.js'
@@ -40,22 +40,22 @@ const platform=paint()
 
 function platformMesh(d:TrackPlatform){
   const m=new Batch(),n=d.points.length-1,L=d.end-d.start
-  const ramp=platformRamp(L,d.flatLength)
+  const {ramp,split,cuts,height}=platformProfile(d)
   for(let i=0;i<n;++i){
     const a=d.points[i],b=d.points[i+1],lo=i*L/n,hi=(i+1)*L/n
     // Split a slab at the ramp crest so interpolation cannot lower the sill.
     const knee=i<n/2?ramp:L-ramp
-    if((L<34||d.flatLength!==undefined)&&lo<knee&&knee<hi){
+    if(split&&lo<knee&&knee<hi){
       const mid=pathPoint(a,b,(knee-lo)/(hi-lo))
       slab(a,mid,lo,knee,i,true)
       slab(mid,b,knee,hi,i,false)
     }else slab(a,b,lo,hi,i,true)
   }
   function slab(a:Sample,b:Sample,lo:number,hi:number,i:number,joint:boolean){
-    const ya=platformHeight(lo,L,d.flatLength),yb=platformHeight(hi,L,d.flatLength)
     const p=(pt:Sample,r:number,dy:number)=>offset(pt,(1.35+r)*d.side,dy)
-    const band=(l:number,r:number,y0:number,y1:number,c:Ink)=>m.quad(p(a,l,ya+y0),p(a,r,ya+y1),p(b,r,yb+y1),p(b,l,yb+y0),c)
-    const side=(r:number,c:Ink)=>m.quad(p(a,r,ya),p(b,r,yb),p(b,r,-.22),p(a,r,-.22),c)
+    const ya=(r:number)=>height(lo,1.35+r),yb=(r:number)=>height(hi,1.35+r)
+    const band=(l:number,r:number,y0:number,y1:number,c:Ink)=>m.quad(p(a,l,ya(l)+y0),p(a,r,ya(r)+y1),p(b,r,yb(r)+y1),p(b,l,yb(l)+y0),c)
+    const side=(r:number,c:Ink)=>m.quad(p(a,r,ya(r)),p(b,r,yb(r)),p(b,r,-.22),p(a,r,-.22),c)
     side(0,0x928780)
     side(d.width,0x827a73)
     band(0,.033,-.027,0,0xcac8c2)
@@ -63,15 +63,23 @@ function platformMesh(d:TrackPlatform){
     band(.21,.231,0,0,0x756d62)
     band(.231,.52,0,0,0xd1c4a4)
     band(.52,.56,0,0,0xb2aba0)
-    band(.56,d.width-.106,0,0,i%3?0xb5afa5:0xb8b3a8)
-    band(d.width-.106,d.width,0,-.013,0xd2cfc4)
-    const mark=(a:Sample,h:number)=>{
+    const concrete=i%3?0xb5afa5:0xb8b3a8
+    const mark=(l:number,r:number)=>{
       const shift=([x,y,z]:Point):Point=>[x+.012*a[3],y+0,z+.012*a[4]]
-      m.quad(p(a,.04,h+.002),p(a,d.width-.06,h+.002),
-        shift(p(a,d.width-.06,h+.002)),
-        shift(p(a,.04,h+.002)),0x817d76)
+      m.quad(p(a,l,ya(l)+.002),p(a,r,ya(r)+.002),
+        shift(p(a,r,ya(r)+.002)),
+        shift(p(a,l,ya(l)+.002)),0x817d76)
     }
-    if(joint)mark(a,ya)
+    let left=.56,markLeft=.04
+    if(lo<ramp||hi>L-ramp)for(const q of cuts){
+      const right=q-1.35
+      band(left,right,0,0,concrete)
+      if(joint)mark(markLeft,right)
+      left=markLeft=right
+    }
+    band(left,d.width-.106,0,0,concrete)
+    band(d.width-.106,d.width,0,-.013,0xd2cfc4)
+    if(joint)mark(markLeft,d.width-.06)
     if(i>1&&i<n-2){
       for(const r of [.273,.34,.407,.474])band(r,r+.019,.006,.006,0xe2d7b8)
     }
