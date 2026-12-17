@@ -1,6 +1,6 @@
 # West Metro expansion prep
 
-The public pack and default `--metro` build remain at ten stations. The options below are rail-only preview packs, not release settings or station-model approvals. Do not copy them into the deployed city before the street-to-platform and visual gates pass. Tapiola remains the next target after the two additional western stations.
+The existing deployment and the default ten-station `--metro` build are unchanged. The options below are rail-only preview packs, not release settings or station-model approvals. Do not copy them into the deployed city before the street-to-platform and visual gates pass. Tapiola remains the next target after the two additional western stations.
 
 ## Run locally
 
@@ -16,7 +16,7 @@ npm run build
 node --test tests/metro-further-west.test.mjs
 ```
 
-All ten prior station IDs, trip IDs and original timetable timestamps remain unchanged when adding western calls. The old ten-stop pack remains byte-identical to its archived SHA-256 `b65439346ef02b6a25dea874063e8db73be4dc296565225b9de0f9e4d9a9b7e1`. Existing stops' track distances should change by one shared offset eastbound and not at all westbound; preserve the saved timetable hold, parked position and next stop across Continue. Scheduled post-fit minimum same-direction headway in both private prototypes is 120 s.
+All ten prior station IDs, trip IDs and original timetable timestamps remain unchanged when adding western calls. The old ten-stop pack remains byte-identical to its archived SHA-256 `b65439346ef02b6a25dea874063e8db73be4dc296565225b9de0f9e4d9a9b7e1`. Existing stops' track distances should change by one shared offset eastbound and not at all westbound; preserve the saved timetable hold, parked position and next stop across Continue. Scheduled post-fit minimum same-direction headway in both private prototypes is 120 s. A rail-only full-week replay (station obstacles required at the existing stops but not the unbuilt western stops) covered 480 Ride and 512 Drive cases in 11 stations; 528 Ride and 560 Drive cases in 12 stations. It checked 3,838 scheduled trips per pack and at least 91.38 m spacing for the delayed stress case (88.22 m train). Terrain tiles exist along both tracks except the already known submerged cell `-15_3`. All six new raw entrance anchors are open in the archived tile ground mask. The regular scene and street-approach validation still fails until the models and routes are built.
 
 | Station (west to east) | HSL parent | Eastbound / westbound | OSM platforms | Platform level approximation |
 | --- | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ Source geometry is © OpenStreetMap contributors (ODbL); trip data is © HSL (CC
 
 [Länsimetro’s first-phase as-built summary](https://www.lansimetro.fi/tietoa-meista/historia/nain-ykkosvaihe-rakentui/) gives a nominal 90 m island length and 12–16 m widths, with the Tapiola station view by APRT. The HKL/HSL cutaways independently confirm an island. The two mapped split platform polygons are only around 80 m long and their ends do not fit the M300 berth. The reproducible audit fits straight tracks within 0.17 m through plausible 90 m berths based on the joined polygon’s longitudinal location, but nominal door edges lie 8.09–8.17 m and 5.06–5.08 m beyond the mapped east and west polygons. A 90 m rail-constrained island measures 16.21–16.54 m wide, close to but not within the nominal operator dimensions. This is a useful candidate, not an as-built correction. The bedrock/ground QA samples only terrain height: the candidate has roof cover of at least 32.29 m at the berth under the approximate floor level. No surveyed clearance, cavern volume, basement cut or landing is inferred.
 
-Confirm placement and spans from as-built sections or independent geometric references, then test the full car width, curvature, roof and all 24 direction-side M300 doors against actual edges plus the lifts/flights. A 90 m usable span gives about ±5 m to open the full bank of doors, not the generic ±12 m stop tolerance. Either constrain door opening in this berth specifically or represent unavailable outer doors; do not widen the platform to hide an error.
+Confirm placement and spans from as-built sections or independent geometric references, then test the full car width, curvature, roof and all 24 direction-side M300 doors against actual edges plus the lifts/flights. A 90 m usable span gives about ±5 m to open the full bank of doors, not the generic ±12 m stop tolerance. The private runtime constrains the 90 m berth to keep every jamb on the platform; do not widen the platform to hide an error.
 
 Per-trip HSL access, exact pinned service week:
 

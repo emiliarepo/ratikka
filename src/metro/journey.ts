@@ -3,7 +3,7 @@ import {clamp} from '../core/route.js'
 import {stepWalker} from '../core/stride.js'
 import type {JourneyInput} from '../core/session.js'
 import {stationFrame,type Obstacle,type Station} from './stations/frame.js'
-import {M300_DOORS} from './m300/index.js'
+import {M300_DOORS,M300_DOOR_WIDTH} from './m300/index.js'
 import {Dispatch,isSavedHolds,type SavedHold} from './dispatch.js'
 import {doorSeconds,shift,type MetroFrame,type MetroService} from './service.js'
 
@@ -71,13 +71,14 @@ export function isMetroSaveLike(value:unknown):value is MetroSave{
 function locateTrain(t:MetroTrainSave,station:string,route:MetroService['routes'][number]){
   const {stops}=route
   let origin=t.origin
-  if(!origin&&stops[0].station==='1000119'&&stops[2]?.station==='1000101'){
-    // Legacy v1 didn't store an origin. Match the occupied platform by ID,
-    // or a moving train against its last call and its next track interval.
+  const ruoholahti=stops.findIndex(s=>s.station==='1000101')
+  if(!origin&&ruoholahti>=2&&stops[ruoholahti-2].station==='1000119'&&stops[ruoholahti-1].station==='1000118'){
+    // Legacy public v1 didn't store an origin. Match the occupied
+    // platform by ID, or a moving train against its old track interval.
     const i=stops.findIndex(s=>s.station===station)
-    const legacy=t.stop!==undefined?t.stop+2===i:
+    const legacy=t.stop!==undefined?t.stop+ruoholahti===i:
       t.next<=i||t.s<stops[t.next-1]?.s-12
-    if(i>=2&&legacy)origin={station:'1000101',s:353.279}
+    if(i>=ruoholahti&&legacy)origin={station:'1000101',s:353.279}
   }
   if(!origin)return t
   const prefix=stops.findIndex(s=>s.station===origin.station)
@@ -346,9 +347,19 @@ export class MetroJourney {
     this.train=undefined
     return true
   }
+  private berthTolerance(index:number){
+    const platform=this.route.stations[index].platform
+    const length=(a:number,b:number)=>Math.hypot(platform[a][0]-platform[b][0],platform[a][2]-platform[b][2])
+    const span=Math.min(length(0,1),length(2,3))
+    // Preserve the existing stations' berth rules. For the new 90 m
+    // platforms the last jamb must stay inside the edge at either end.
+    if(span>=91)return 12
+    return Math.max(0,span/2-M300_DOORS.at(-1)!-M300_DOOR_WIDTH/2)
+  }
   toggleDoors(){
     const f=this.train
     if(this.mode!=='drive'||!f||f.speed!==0||f.stop===undefined)return false
+    if(!this.opening&&Math.abs(f.s-this.route.stops[f.stop].s)>this.berthTolerance(f.stop))return false
     this.opening=!this.opening
     return true
   }
@@ -412,7 +423,7 @@ export class MetroJourney {
     f.speed=speed<1e-7?0:speed
     while(f.next<last&&f.s>this.route.stops[f.next].s+12)f.next++
     if(f.speed===0){
-      const hit=this.route.stops.findIndex(stop=>Math.abs(stop.s-f.s)<=12)
+      const hit=this.route.stops.findIndex((stop,i)=>Math.abs(stop.s-f.s)<=this.berthTolerance(i))
       if(hit>=0){
         f.stop=hit
         f.next=Math.min(last,hit+1)
