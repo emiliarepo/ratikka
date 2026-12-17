@@ -4,6 +4,7 @@ import {rail} from '../../metrosilta/rail.js'
 import {alignment,type Direction} from '../bore/alignment.js'
 import type {Station} from '../stations/frame.js'
 import {eastTrackOwnership} from './track-bounds.js'
+import {createItisWestApproach} from './itis-west-approach.js'
 
 /** Geometry for only the new common passenger track. No terrain cutting,
  * bridge structure or fictional route through the hidden fitted tails. */
@@ -43,7 +44,10 @@ export function createEastTracks(directions:readonly Direction[],stations:readon
       }
     }
   }
-  return {group,update({x,y,z}:{x:number;y:number;z:number}){
+  const itis=createItisWestApproach(directions,stations,material)
+  group.add(itis.group)
+  return {group,westSightline:itis.sightline,update({x,y,z}:{x:number;y:number;z:number}){
+    itis.update({x,y,z})
     for(const {bed,ties,centre,radius} of chunks){
       const d=Math.hypot(x-centre.x,z-centre.z)
       const near=Math.abs(y-centre.y)<37
@@ -54,6 +58,6 @@ export function createEastTracks(directions:readonly Direction[],stations:readon
   },dispose(){
     group.removeFromParent()
     for(const {bed,ties} of chunks){bed.userData.dispose();ties?.userData.dispose()}
-    material.dispose();group.clear()
+    itis.dispose();material.dispose();group.clear()
   }}
 }
