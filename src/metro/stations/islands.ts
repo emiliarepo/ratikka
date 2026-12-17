@@ -1,3 +1,4 @@
+import {icePendants,seaBaffles} from '../west/platform.js'
 import type {Batch,Point,stationFrame} from './frame.js'
 
 export type Island='ice'|'sea'
@@ -7,20 +8,14 @@ export function islandCeiling(theme:Island,{half,length}:ReturnType<typeof stati
   const ice=theme==='ice',black=0x20232b,roof=islandRoof
   const box=solid.box.bind(solid)
   const sides=[-1,1]
-  function pendant(x:number,z:number,y:number,r:number){
-    const large=r>.5,n=large?(high?32:20):(high?8:6)
-    const rim=(j:number,h:number,radius:number):Point=>[x+radius*Math.cos(j*2*Math.PI/n),h,z+radius*Math.sin(j*2*Math.PI/n)]
-    const top=large?roof:y+.24
-    for(let i=0;i<n;i++){
-      const a=rim(i,y,r),b=rim(i+1,y,r)
-      const upper=ice?r*.38:r
-      solid.quad(a,b,rim(i+1,top,upper),rim(i,top,upper),black)
-      if(large)solid.quad(a,b,rim(i+1,y,r-.1),rim(i,y,r-.1),0x9ca5ab)
-    }
-    const lens=large?r-.1:r
-    for(let i=0;i<n/2;i++)solid.quad(rim(i,y,lens),rim(i+1,y,lens),rim(-i-1,y,lens),rim(-i,y,lens),
-      ice?0xfff1d7:0xf3faff,[2,2,2,2])
-    if(!large)box(x,top,z,.025,roof-top,.025,black)
+  if(ice)icePendants(solid,length,roof,high)
+  else seaBaffles(solid,length,roof,high)
+  function downlight(x:number,z:number){
+    const y=4.92,r=.14,n=high?8:6
+    const rim=(j:number,h:number):Point=>[x+r*Math.cos(j*2*Math.PI/n),h,z+r*Math.sin(j*2*Math.PI/n)]
+    for(let i=0;i<n;i++)solid.quad(rim(i,y),rim(i+1,y),rim(i+1,y+.24),rim(i,y+.24),black)
+    for(let i=0;i<n/2;i++)solid.quad(rim(i,y),rim(i+1,y),rim(-i-1,y),rim(-i,y),0xf3faff,[2,2,2,2])
+    box(x,y+.24,z,.025,roof-y-.24,.025,black)
   }
   for(const s of sides){
     const at=(x:number,y:number,inset:number):Point=>[x,y,s*(half(x)-inset)]
@@ -39,8 +34,8 @@ export function islandCeiling(theme:Island,{half,length}:ReturnType<typeof stati
         continue
       }
       // The folded tips curve out of the lit wall above the track.
-      const fin=(t:number,d:number)=>at(x+d,3.14+t*(roof-3.14),-4.46+.59*Math.sin(t*Math.PI*.72)**2)
-      const steps=high?6:3
+      const fin=(t:number,d:number)=>at(x+d,3.14+t*(roof-3.14),-4.46+2.56*Math.sin(t*Math.PI*.58)**2)
+      const steps=high?8:5
       for(let k=0;k<steps;k++){
         const a=k/steps,b=(k+1)/steps
         for(const d of [-.04,.04]){
@@ -64,13 +59,8 @@ export function islandCeiling(theme:Island,{half,length}:ReturnType<typeof stati
         for(const d of [-.68,1.28])box(x,4.58,s*(half(x)-d),.04,roof-4.58,.04,black)
         box(x,4.36,s*(half(x)-.3),length/24-.025,.22,2.6,0xcacdd3)
         solid.quad(at(x-.07,4.35,-.92),at(x+.07,4.35,-.92),at(x+.07,4.35,1.52),at(x-.07,4.35,1.52),0xffffff,[2,2,2,2])
-        for(let i=0;i<7;i++){
-          const phase=j*17+i*5+s*2
-          pendant(x+1.53*Math.sin(phase*7),s*(.45+i*.89+.24*Math.sin(phase)),4.52+.49*Math.cos(phase*3),.15)
-        }
       }else{
-        if(j%4===1)pendant(x,z,5.28,1.21)
-        for(const d of [1.24,5.68])pendant(x,s*(half(x)-d),4.97,.13)
+        downlight(x,s*(half(x)-1.24))
       }
     }
   }

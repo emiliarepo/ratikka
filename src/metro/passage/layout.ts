@@ -1,4 +1,5 @@
 import { centralApproach } from '../central/layout.js'
+import {LAUTTASAARI, westernPlans, westernHall, westernEntryStart} from '../west/layout.js'
 import { escalatorHeight, escalatorSpeed } from '../escalator/index.js'
 import { platformFor, stationFrame, type Station } from '../stations/frame.js'
 import { hallWalkHalf, planTicketHall } from './hall.js'
@@ -8,11 +9,7 @@ interface Door { entrance:string; x:number; y:number; z:number; bearing:number }
 // Straight leads, signed turn radii (right positive), then belt runs on the three straights.
 type Plan = [street:number, deck:number, first:number, last:number, entryRun:number, middleRun:number, finalRun:number]
 const plans: Record<string, Plan> = {
-  n4107592801: [2.5,49,4,-4,0,11,45],
-  n4169114696: [2.5,2.5,-6,6,0,55,0],
-  n4709018766: [2.5,2.5,6,6,0,56,0],
-  n2399857026: [2.5,2.5,-15,15,0,59,0],
-  n4734044267: [2.5,2.5,12,12,0,58,0],
+  ...westernPlans,
   n189412266: [2.5,2.5,8,8,0,49,0],
   n189415882: [2.5,2.5,-15,15,0,46,0],
   n12045265830: [2.5,53,5,-5,0,0,49],
@@ -84,8 +81,8 @@ function tangentApproach(station:Station, point:Door, deck:0|1) {
   const u = a + (h-start)*r, v = u + straight, w = v + (k-h)*t
   const length = w+b
   const runs = [
-    {s:2.5, run:entry},
-    {s:u+(straight-middle)/2, run:middle},
+    {s:westernEntryStart(door.id,u), run:entry},
+    {s:station.id===LAUTTASAARI ? v-middle-2.5 : u+(straight-middle)/2, run:middle},
     {s:length-2.5-final, run:final},
   ].filter(f => f.run > 0)
   const total = runs.reduce((n,f) => n + f.run,0)
@@ -97,7 +94,7 @@ function tangentApproach(station:Station, point:Door, deck:0|1) {
     return {s,run,rise,base,speed:escalatorSpeed(run,Math.abs(rise))}
   })
   const breaks = [0,a,u,v,w,length]
-  const hall = planTicketHall(station,door.label,breaks,flights,{firstRadius:r,lastRadius:t})
+  const hall = westernHall(station,door.label,breaks,flights) ?? planTicketHall(station,door.label,breaks,flights,{firstRadius:r,lastRadius:t})
 
   function pose(s:number) {
     let bearing:number, px:number, pz:number
