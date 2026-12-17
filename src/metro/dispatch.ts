@@ -1,9 +1,55 @@
 import {M300_LENGTH} from './m300/index.js'
-import {doorSeconds,dwell,handoverLeg,shift,week,type Adjustment,type MetroFrame,type MetroRoute,type MetroRun} from './service.js'
+import {doorSeconds,dwell,handoverLeg,shift,week,type Adjustment,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
+
+export interface SavedHold extends Adjustment {
+  direction:0|1
+  runId:string
+}
+
+export function isSavedHolds(value:unknown):value is SavedHold[]{
+  if(!Array.isArray(value)||value.length>4096)return false
+  return value.every(row=>row&&typeof row==='object'&&
+    (row.direction===0||row.direction===1)&&typeof row.runId==='string'&&row.runId.length<=256&&
+    Number.isInteger(row.offset)&&row.offset%week===0&&Math.abs(row.offset)<=1e7+week&&
+    Array.isArray(row.shifts)&&row.shifts.length<=64&&row.shifts.every((n:unknown,i:number)=>
+      typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1e7&&(!i||n>=row.shifts[i-1]))&&
+    (row.arrived===undefined?row.parked===undefined:
+      Number.isInteger(row.arrived)&&row.arrived>=0&&Number.isFinite(row.parked)))
+}
 
 export class Dispatch {
   readonly changes=new Map<MetroRun,Adjustment>()
 
+  // The train itself is not enough: dropping a hold advances the rider to
+  // the unmodified timetable on the very next tick. Keep only unexpired
+  // adjustments, never the thousands of scheduled runs or their closures.
+  save(service:MetroService,clock:number){
+    const rows:SavedHold[]=[]
+    for(const [run,row] of this.changes){
+      if(run.end+row.offset+row.shifts.at(-1)!<clock)continue
+      const direction=service.routes[0].runs[run.order]===run?0:1
+      rows.push({direction,runId:run.id,...row,shifts:[...row.shifts]})
+    }
+    return rows
+  }
+  load(service:MetroService,rows:SavedHold[]){
+    const restored=new Map<MetroRun,Adjustment>()
+    for(const {direction,runId,...row} of rows){
+      const route=service.routes[direction],run=route.runs.find(r=>r.id===runId)
+      if(!run||restored.has(run)||row.shifts.length!==route.stops.length+1)return false
+      const timing:Adjustment={offset:row.offset,shifts:[...row.shifts]}
+      if(row.arrived!==undefined){
+        const stop=route.stops[row.arrived]
+        if(!stop||row.parked===undefined||Math.abs(row.parked-stop.s)>12)return false
+        timing.arrived=row.arrived
+        timing.parked=row.parked
+      }
+      restored.set(run,timing)
+    }
+    this.changes.clear()
+    for(const [run,row] of restored)this.changes.set(run,row)
+    return true
+  }
   private entry(run:MetroRun,offset:number):Adjustment{
     const row=this.changes.get(run)
     if(row?.offset===offset)return row
