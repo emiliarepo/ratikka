@@ -81,6 +81,22 @@ HARNESS = """hz=>{
     draw()
     return [direction,waited,can,!!board,j.mode,j.train?.doors]
   }
+  window.arriveWest=()=>{
+    const service=c.service,route=service.routes[1]
+    const end=route.stations.length-1
+    if(route.stations[end].id!=='2000101')throw Error('wrong preview boundary')
+    c.begin({mode:'ride',time:11.5*3600,direction:1,index:end-1})
+    const j=a.metro.journey,origin=j.station.id
+    let stopped=false
+    for(let i=0;i<300*hz&&!j.walking;i++){
+      j.advance(1/hz,{})
+      if(j.station.id==='2000101'&&j.train?.stop===end){
+        stopped ||= j.train.speed<.0001&&j.train.doors>.94
+      }
+    }
+    draw()
+    return [origin,j.station.id,j.walking,j.person.y,stopped,j.direction]
+  }
 }"""
 
 RAYS = """async ()=>{
@@ -180,6 +196,10 @@ def run(browser, url, hz, quality, out):
         page.wait_for_function("""()=>{if(ratikka.metro)draw();return !ratikka.metro&&ratikka.playing&&ratikka.game.walking}""")
         assert page.evaluate('window.emerged.point.label')==sibling
         print(hz,letter,'street/deck/return/shared hall PASS',flush=True)
+    west=page.evaluate('arriveWest()')
+    assert west==['1000119','2000101',True,-20,True,1],west
+    snap('train-arrived-west')
+    print(hz,'westbound from Koivusaari: berth, doors and disembark PASS',flush=True)
     assert not errors,errors[:5]
     page.close()
 
