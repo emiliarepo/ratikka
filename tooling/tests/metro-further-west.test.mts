@@ -64,3 +64,63 @@ test('all doors must fit along the Keilaniemi 90 m platform in both directions',
       assert.equal(j.toggleDoors(),Math.abs(offset)<5)
     }
   })
+
+// The production app clamps elapsed wall time to .33 s. Drive is always 1x;
+// Journey, not the test, subdivides that time into <=1/60 s physics steps.
+const cabFrame=(j:MetroJourney,elapsed:number,controls:{brake?:number;power?:number})=>
+  j.advance(Math.min(.33, Math.max(0,elapsed)),controls)
+
+test('a late command at 3.75 fps never opens the doors past a 90 m deck',
+  {skip:!existsSync('.local/metro-aalto/metro.rc')},()=>{
+    const service=load('.local/metro-aalto/metro.rc')
+    const route=service.routes[0],j=new MetroJourney(service,[])
+    j.start({mode:'drive',index:0,direction:0,time:route.runs[0].calls[0].arrive})
+    const frame=4/15
+    for(let i=0;i<4;i++)cabFrame(j,frame,{power:1})
+    assert.ok(j.toggleDoors())
+    const mark=route.stops[1].s
+    for(let i=0;i<2000;i++){
+      const {s,speed}=j.train!
+      // Historical stress harness: approach at line speed and react on
+      // discrete render samples, without preparing for the lost frame.
+      const brake=mark-s<=speed*speed/(2*1.25)+speed*frame/2+1
+      cabFrame(j,frame,brake?{brake:1}:{power:1})
+      if(j.train!.s>mark&&j.train!.speed===0)break
+    }
+    assert.ok(Math.abs((j.train!.s-mark)-5.596)<.002,'reproduced the late 5.596 m stop')
+    assert.equal(j.train!.stop,undefined)
+    assert.equal(j.train!.doors,0)
+    assert.equal(j.toggleDoors(),false)
+    assert.equal(j.alight(),false)
+})
+
+test('normal manual approach can berth both ways under the real .33 s wall-time clamp',
+  {skip:!existsSync('.local/metro-aalto/metro.rc')},()=>{
+    const service=load('.local/metro-aalto/metro.rc')
+    for(const direction of [0,1] as const)
+      for(const line of ['M1','M2'] as const)
+        for(const walls of [[.33],[.4,.15,.29,.31]]){
+          const route=service.routes[direction],j=new MetroJourney(service,[])
+          const target=route.stops.findIndex(s=>s.station==='2000101')
+          j.start({mode:'drive',index:target-1,direction,line,time:43200})
+          assert.ok(j.toggleDoors())
+          const mark=route.stops[target].s
+          for(let k=0;k<2000&&j.train!.stop!==target;k++){
+            const clock=walls[k%walls.length],dt=Math.min(.33,clock),{s,speed}=j.train!
+            const remaining=mark-s
+            // Slow down before the platform; evaluate the cost of one
+            // more *powered* frame, not just its translation. This is a
+            // driver input sequence in the test, not auto-stop in the sim.
+            const next=Math.min(route.limit(s),speed+1.12*dt)
+            const stopNow=speed*speed/(2*1.25)
+            const stopLater=(speed+next)*dt/2+next*next/(2*1.25)
+            const brake=remaining<290&&speed>11||remaining<=(stopNow+stopLater)/2+1
+            cabFrame(j,clock,brake?{brake:1}:{power:1})
+          }
+          assert.equal(j.train!.stop,target,line+' direction '+direction)
+          assert.ok(Math.abs(j.train!.s-mark)<5.04)
+          assert.ok(j.toggleDoors())
+          for(let k=0;k<14;k++)cabFrame(j,.33,{})
+          assert.equal(j.train!.doors,1)
+        }
+  })
