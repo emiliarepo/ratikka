@@ -1,6 +1,6 @@
 import {eastAccess,eastPortal} from './east-access/contract.js'
 import {approachCrossed,eastStation,HERTSI,type AccessRoute} from './east-access/geometry.js'
-import {EastWalk,readEastCheckpoint,type EastLift} from './east-access/walk.js'
+import {EastWalk,fitsEastLeg,readEastCheckpoint,type EastLift} from './east-access/walk.js'
 import {siiliLiftMotion} from './siilitie/lift.js'
 import {siiliStudyLevels} from './siilitie/survey.js'
 import type {Point as XYZ} from './stations/frame.js'
@@ -137,13 +137,28 @@ export class MetroClient {
   save():MetroSave|null{
     return this.world?.journey.save()??null
   }
+  private eastRestore(save:MetroSave){
+    const snap=readEastCheckpoint(save.eastAccess),atlas=eastAccess(this.data)
+    const route=snap&&eastPortal(this.data,snap.entrance,snap.deck)
+    const p=save.person
+    if(!snap||!atlas||snap.asset!==atlas.pack||!route||route.station!==save.station||
+       snap.deck!==save.direction||save.mode!=='walk'||!!snap.liftAt!==!!route.lift||
+       !fitsEastLeg(route,[p.x,p.y,p.z],snap.leg))return
+    return {snap,route}
+  }
+  async prepareEastRestore(save:MetroSave){
+    if(!this.eastRestore(save))return false
+    const {x,z,bearing}=save.person
+    // A cold title view streams the bridge, not the saved hall's apron.
+    // Load the genuine city footing first; restore still checks the exact
+    // level/floor and never substitutes the nearest walkable point.
+    await this.app.stage.city.prepare({x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)})
+    return true
+  }
   restore(save:MetroSave){
     const a=this.app
-    const snap=save.eastAccess&&readEastCheckpoint(save.eastAccess)
-    const atlas=eastAccess(this.data)
-    const route=snap&&eastPortal(this.data,snap.entrance,snap.deck)
-    if(save.eastAccess&&(!snap||!atlas||snap.asset!==atlas.pack||route?.station!==save.station||
-       snap.deck!==save.direction||save.mode!=='walk'))return false
+    const east=save.eastAccess?this.eastRestore(save):undefined
+    if(save.eastAccess&&!east)return false
     const fresh=!this.world
     this.rate=1
     const stage=a.stage
@@ -160,7 +175,8 @@ export class MetroClient {
     },Math.floor(Math.random()*0x1000000),stage)
     const j=this.world.journey
     if(!j.restore(save)){if(fresh)this.end();return false}
-    if(snap&&route){
+    if(east){
+      const {snap,route}=east
       const shape=this.world.east?.walker(route.station,route,stage.city.ground)
       const walk=shape&&EastWalk.restore(route,shape,snap,j.person)
       if(!walk){if(fresh)this.end();return false}

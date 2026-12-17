@@ -5,6 +5,7 @@
 export const dStudyCut={
   owner: 'bw6188896',
   tile: '38_-25',
+  faceCount: 445, // source uses Int32; the packed bytes are not Int16 coordinates
   originalTileSha: '613b70f8d912d81ef101a9d94171ee36ac9ac12d5cbd7e688acfe0a7afe1025b',
   originalTriangleSha: 'a00e6f901e9f2f79166f91e3230b5f84bad70111ba86d85a6286607f3c4d1332',
   rows: [
