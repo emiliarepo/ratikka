@@ -131,7 +131,7 @@ test('native Ground movement across the current exact city joins the raised pede
 })
 
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
-import {renderTriangles} from '../web/core/spatial.js'
+import {cutExactItisShell} from '../web/metro/east-access/masks.js'
 import {dStudyCut} from '../web/metro/itakeskus/d-study-cut.js'
 
 test('the D study opens the mapped street aperture while retaining the rest of the exact Itis mesh',{skip:!dir},()=>{
@@ -144,21 +144,34 @@ test('the D study opens the mapped street aperture while retaining the rest of t
   assert.ok(b)
   const bytes=Buffer.from(b.tri,'base64')
   assert.equal(sha(bytes),dStudyCut.originalTriangleSha)
-  const old=hydrate(data).buildings.find(b=>b.id===dStudyCut.owner)!.tri
+  const tile=hydrate(data),shell=tile.buildings.find(b=>b.id===dStudyCut.owner)!
+  const old=shell.tri
+  assert.ok(old instanceof Int32Array)
+  assert.equal(old.length/9,445)
   const cx=(data.i+.5)*192,cz=(data.k+.5)*192
-  const after=renderTriangles(old,dStudyCut.rows,cx,cz)
+  const cut=cutExactItisShell(tile),after=cut.buildings.find(b=>b.id===dStudyCut.owner)!
+  const {renderSource,renderTri}=after
+  assert.ok(renderSource&&renderTri)
+  assert.equal(after.tri,old)
+  assert.equal(renderSource.length,451)
+  assert.equal([...renderSource].filter(i=>i===148).length,7)
+  for(const [i,other] of tile.buildings.entries())
+    if(other!==shell)assert.equal(cut.buildings[i],other,other.id)
+  assert.throws(()=>cutExactItisShell(cut),/Wrong exact Itis aperture shell/)
+  assert.throws(()=>cutExactItisShell({...tile,buildings:tile.buildings.map(b=>b===shell?
+    {...b,tri:new Int16Array(old)}:b)}),/Wrong exact Itis aperture shell/)
   assert.deepEqual(dStudyCut.rows.map(r=>r[0]),[148])
   const replaced=new Set<number>(dStudyCut.rows.map(r=>r[0]))
-  const sourceProof=[...after.renderSource.entries()].filter(([,n])=>!replaced.has(n))
+  const sourceProof=[...renderSource.entries()].filter(([,n])=>!replaced.has(n))
   assert.equal(sourceProof.length,old.length/9-1)
-  for(const [i,n] of sourceProof)assert.deepEqual([...after.renderTri.slice(i*9,i*9+9)],[...old.slice(n*9,n*9+9)])
+  for(const [i,n] of sourceProof)assert.deepEqual([...renderTri.slice(i*9,i*9+9)],[...old.slice(n*9,n*9+9)])
   const material=new MeshBasicMaterial({side:DoubleSide})
   function mesh(source:ArrayLike<number>){
     const g=new BufferGeometry(),v=Array.from(source,(x,i)=>x*.01+(i%3===0?cx:i%3===2?cz:0))
     g.setAttribute('position',new Float32BufferAttribute(v,3))
     return new Mesh(g,material)
   }
-  const a=mesh(old),n=mesh(after.renderTri)
+  const a=mesh(old),n=mesh(renderTri)
   const hit=(m:typeof a,x:number,y:number)=>{
     const p=new Vector3(...itisWorld([x,y,13.4])),q=new Vector3(...itisWorld([x,y,16.3]))
     return new Raycaster(p,q.sub(p).normalize(),0,2.9).intersectObject(m).length

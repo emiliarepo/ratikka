@@ -423,7 +423,26 @@ export class Player{
       const saved=this.saved
       if(!saved)return
       if('kind' in saved){
-        return this.connectMetro().then(()=>{if(!this.subway?.restore(saved))tell('Saved metro trip is no longer available.')})
+        if(!saved.eastAccess)return this.connectMetro().then(()=>{if(!this.subway?.restore(saved))tell('Saved metro trip is no longer available.')})
+        // Stop the moving title view selecting and evicting tiles while
+        // restoring level-specific access. Leave the old save on failure.
+        this.loading=true
+        loading('Preparing your metro journey')
+        return (async()=>{
+          try{
+            await this.connectMetro()
+            const metro=this.subway
+            if(!metro||!await metro.prepareEastRestore(saved)||!metro.restore(saved))
+              tell('Saved metro trip is no longer available.')
+          }catch(error){
+            console.warn('Saved metro approach unavailable',error)
+            this.stale=true
+            tell('The saved metro approach could not load. Try Continue again.')
+          }finally{
+            this.loading=false
+            reveal()
+          }
+        })()
       }
       return this.start(saved)
     }
