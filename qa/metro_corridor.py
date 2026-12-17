@@ -165,6 +165,11 @@ def gate(name,mode,archives,pin):
         for hz in ('15','60'):
             run(sys.executable,'qa/metro_walk.py','--hz',hz,'--frames','--out',
                 ROOT/'.local/captures'/('corridor-'+name+'-'+hz))
+        if PACKS[name][0]>=11:
+            run(sys.executable,'qa/metro_keilaniemi.py','--rays')
+            run(sys.executable,'qa/metro_keilaniemi.py')
+        if name=='aalto':
+            run(sys.executable,'qa/metro_aalto_station.py')
         run(sys.executable,'qa/metro_client.py','--links','--out',
             ROOT/'.local/captures'/('client-'+name),'desktop','phone')
         verify_surface(name,city,pin)
