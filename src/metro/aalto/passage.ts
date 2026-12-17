@@ -124,7 +124,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
         const bHall=!A&&shape.hall
         const seenThrough=bHall&&k<0&&u>hallA+2.9&&u<hallZ-3.92
         const surface=seenThrough?0x748f8e:bHall&&k>0?0x939c95:shape.campus?0x9b593f:(k>0&&shape.flight&&!A&&mid<upper.s+upper.run)?0x454954:
-          (shape.hall&&A&&k>0)?0x303940:shape.tunnel?0xa9aeac:bone
+          (shape.hall&&A&&k>0)?0x525852:shape.tunnel?0xa9aeac:bone
         const base=(h:number)=>Math.min(h,shape.y-.34)
         const ceiling=(p:typeof shape)=>p.y+(shape.hall&&A?(k<0?.36:-.23):.17)
         const daylight=shape.hall&&A&&k<0
@@ -221,12 +221,23 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     // Dark angled service core faces the skylight. HSL readers belong before
     // the lower descending bank, never a generic wall at the door.
     const d=5.1,s=(hallA+hallZ)/2
-    box(s,0,d,8.48,3.54,.99,slate)
+    box(s,0,d,8.48,3.54,.99,0x444747)
     for(let j=0;j<7;j++){
       const x=s+(j-3)*1.22
-      box(x,.19,d-.532,1.18,2.38,.061,j%3===0?0x656e6e:0x343b40)
+      const u=x-.60,v=x+.60,up=(q:number)=>Math.min(shapes(q).y-.42,5.63-(q-s)*.249)
+      b.quad([u,2.71,d-.503],[v,2.71,d-.503],[v,up(v),d-.503],[u,up(u),d-.503],
+        j%3===0?0x626765:0x515652,[.76,.81,1.14,1.05])
+      box(x,.19,d-.532,1.18,2.38,.061,j%3===0?0x777e7a:0x565a57)
       box(x,2.62,d-.531,1.2,.31,.06,0xbd3924)
       box(x,2.56,d-.532,1.21,.066,.059,0xe5dfcf)
+    }
+    // Soft daylight pools strengthen the high glass edge without an
+    // extra shadowed light or implying a view through to a fictitious room.
+    for(let u=hallA+2;u<hallZ-2;u+=2.6){
+      const neg=shapes(u).neg,v=-neg+.38
+      b.quad([u-.67,.002,v],[u+.67,.002,v],[u+.57,.002,v+1.12],[u-.58,.002,v+1.12],
+        0xdcd9c8,[.91,.98,.69,.65])
+      box(u,.005,v+.29,.20,.012,.09,0xefecdf)
     }
     for(const u of [s-1.21,s+.88]){
       box(u,.025,d-.593,1.13,2.44,.084,jambTint(u))
