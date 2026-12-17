@@ -1,4 +1,5 @@
 import {drawKeilaPassage} from '../keilaniemi/interior.js'
+import {createAaltoPassage} from '../aalto/passage.js'
 import {harbourBranch} from '../west/branch.js'
 import { lobbyApproach } from '../central/gallery.js'
 import { concourseStone } from '../central/paving.js'
@@ -58,6 +59,7 @@ function wayfinding({station,label}:Layout) {
 
 export function createPassage(layout:Layout, quality:'light'|'high') {
   if(layout.keila)return drawKeilaPassage(layout.keila,layout.station,quality)
+  if(layout.aalto)return createAaltoPassage(layout,layout.aalto,quality)
   const {sample,length,flights,breaks,hall} = layout
   const group = new Group()
   const west = !!hall && isWestern(layout.station.id)

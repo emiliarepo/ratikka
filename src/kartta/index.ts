@@ -14,6 +14,8 @@ import {lettering,dot} from './lettering.js'
 type Approach=Readonly<ReturnType<typeof accessPoints>[number]>
 // Nearby landmarks in the surface atlas, keyed by entrance node, not exit letter.
 const streets:Record<string,string>={
+  n4050038154:'A Bloc · Otaniementie / Otnäsvägen',
+  n4104851062:'Tietotie 4 / Datavägen 4',
   n4107592801:'Sotkatie 11',
   n4169114696:'Gyldénintie 2a',
   n4709018766:'Lauttis · Kauppaneuvoksentie / Otavantie',
