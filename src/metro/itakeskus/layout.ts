@@ -1,0 +1,82 @@
+import type {Point} from '../stations/frame.js'
+
+export const ITAKESKUS='1000111'
+export const railY=5.205,surveyPlatformY=6.255,streetY=10.9
+// Existing survey platform is 1.05m over rail; the M300's model floor
+// is 1.10m over it. Keep the 5cm reproduction offset explicit.
+export const platformY=railY+1.10
+export type XY=readonly [number,number]
+type Label='A'|'B'|'C'|'D'
+type Zone='west'|'east'|'mall'
+type Island='westbound'|'eastbound'
+const a=-28.5*Math.PI/180,u=Math.cos(a),v=Math.sin(a)
+export function itisWorld([x,y,z]:Point):Point{
+  return [7300+u*x-v*z,y,-4488+v*x+u*z]
+}
+export const doors={
+  A:{id:'n663817612',zone:'west',at:[-34.57,5.319],outside:[-34.57,2.05]},
+  B:{id:'n663817610',zone:'west',at:[-34.51,14.943],outside:[-34.51,18.19]},
+  C:{id:'n664811218',zone:'east',at:[105.059,.959],outside:[108.34,.959]},
+  D:{id:'n11947656005',zone:'mall',at:[106.487,20.04],outside:[109.48,20.04]},
+} as const satisfies Record<Label,{id:string;zone:Zone;at:XY;outside:XY}>
+
+// Simplified perimeters in a local track tangent (not game city tiles).
+// w15802301: two doors face opposite sides of its transverse vestibule.
+// w52084398: C is its own slender roof. D is the Itis connection, not a
+// second copy of C; only the glazing around that link is represented.
+export const footprints={
+  west:[[-67.87,20.17],[-68.04,.88],[-38.82,.649],[-38.78,5.319],
+    [-29.57,5.319],[-29.62,.424],[4.325,.152],[4.513,19.905],[-29.74,20.172],
+    [-29.79,14.943],[-38.956,14.943],[-38.909,19.948],[-67.87,20.17]],
+  east:[[105.05,-2.381],[71.18,-2.255],[71.22,5.052],[105.08,4.924],[105.05,-2.381]],
+  mall:[[106.49,16.42],[67.42,16.42],[67.42,23.55],[106.49,23.55],[106.49,16.42]],
+} as const satisfies Record<Zone,readonly XY[]>
+
+export interface Bank {
+  id:string
+  zone:Zone
+  deck:Island
+  top:number
+  bottom:number
+  z:number
+  half:number
+  lanes:0|1|3
+}
+
+// Centre-lines from the mapped public stair/flight ways. The tread edges,
+// widths and the start of the fixed stair are fitted to the dated photos.
+// This is geometry and a QA path, not registration as a live route.
+export const banks={
+  westW:{id:'w316314218',zone:'west',deck:'westbound',top:-9.48,bottom:3.08,z:3.97,half:1.55,lanes:1},
+  westE:{id:'w52203599',zone:'west',deck:'eastbound',top:-9.2,bottom:2.82,z:18.65,half:1.53,lanes:1},
+  westReturnW:{id:'w316314223',zone:'west',deck:'westbound',top:-15.44,bottom:-31.54,z:4.36,half:1.09,lanes:0},
+  westReturnE:{id:'w316314224',zone:'west',deck:'eastbound',top:-15.63,bottom:-28.87,z:18.44,half:1.01,lanes:1},
+  eastW:{id:'w52203611',zone:'east',deck:'westbound',top:88.02,bottom:69.84,z:1.97,half:1.55,lanes:1},
+  eastE:{id:'w52203615',zone:'mall',deck:'eastbound',top:82.64,bottom:68.25,z:19.34,half:2.61,lanes:3},
+} as const satisfies Record<string,Bank>
+
+export interface Walk {
+  door:Label
+  deck:Island
+  bank:Bank
+  path:Point[]
+}
+export function localWalk(door:Label,deck:Island):Walk|undefined{
+  const {at,outside}=doors[door]
+  const west=door==='A'||door==='B'
+  const f=west?deck==='westbound'?banks.westW:banks.westE:
+    door==='C'&&deck==='westbound'?banks.eastW:door==='D'&&deck==='eastbound'?banks.eastE:null
+  if(!f)return
+  const p=([x,z]:XY,y=streetY):Point=>[x,y,z]
+  const sign=Math.sign(f.bottom-f.top),start=f.top-sign*.65
+  const lane=f.z+(f.lanes===1?.76:0)
+  const to=west?[[at[0],11.32],[-12.38,11.32],[-12.38,lane]] as const:
+    [[start,at[1]]] as const
+  // The C/D shared passage beyond the modeled door and isolated partial
+  // views do not imply any unsupported connection between those two banks.
+  const approach=[p(outside),p(at),...to.map(q=>p(q)),p([start,lane]),p([f.top,lane])]
+  const landingX=f.bottom+sign*1.72,landingZ=deck==='westbound'?2.9:19.14
+  const path=approach.concat([p([f.bottom,lane],platformY),p([landingX,lane],platformY),
+    p([landingX,landingZ],platformY)])
+  return {door,deck,bank:f,path}
+}
