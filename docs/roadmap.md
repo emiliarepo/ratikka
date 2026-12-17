@@ -12,6 +12,7 @@ This is the project backlog. Shipped changes belong in the [changelog](../CHANGE
 
 - **Metro controls acceptance.** With manual controls and the unified HUD already on main ([#312](https://github.com/emiliarepo/ratikka/pull/312), [#313](https://github.com/emiliarepo/ratikka/pull/313)), check braking, overshoot/recovery, doors, terminus safety and Drive/Ride/Walk switching on a physical controller and touch device.
 - **Metro acceptance.** Recheck all street-to-platform routes, moving escalator carry, smooth camera height, turning back, boarding and alternate exits at 15 and 60 Hz. Keep accessible shortcuts optional. Verify readable station labels and map controls in both themes from desktop through 320 px.
+- **Tram schedule feedback.** Show whether the current duty is early, on time or late, with the time difference against the simulated HSL timetable. Try a small, glanceable readout on the tram’s in-cab screen first. Tie it to the next timed stop and distinguish estimated arrival while moving from actual departure at the stop. Leave it unavailable on duties with no timetable; never imply that making up time overrides safe driving or boarding.
 - **Korkeasaari tram stops.** Recreate the distinctive real-world Line 12 stops at Korkeasaari, including their shelter architecture, lighting, signage and platform details. Use current plans or photos as reference. Check both directions from the cab and on foot, including step-free access, door alignment and how the platforms meet the surrounding paths.
 - **Map acceptance.** Keep bridge decks continuous, selectable and walkable over open water. Recheck land, deck and deep-water pins in both themes and both Line 12 directions.
 - **Traffic acceptance.** Replay Line 9 and protect Line 12 at both rates. Verify completed trips, vehicle clearance and road progress independently.
@@ -227,6 +228,10 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 - **Expanded city.** [West to Espoo](../cinema/espoo/README.md) runs 84 seconds. The 1080p and 720p files were delivered privately. Rebuild the directed gameplay takes and soundtrack from the release before changing the edit. The latest local mix uses the replacement bilingual call.
 - **Metro.** [Into daylight](../cinema/metro/README.md) runs 96 seconds. The film follows an eastbound M300 from Rautatientori to Kalasatama. The 1080p and 720p files were delivered privately. The combined cut uses fresh metro footage.
 - Review a contact sheet first, then the whole cut with sound. Check legible captions, flicker, audio levels, credits and the play URL on a phone. Keep the original trailer available. Keep masters, raw captures and exports outside Git.
+
+## North Star: drive the HSL bus network
+
+Synchronise bus routes, stops, trips and service calendars with HSL data so players can drive every HSL bus route in the simulated timetable, not just watch ambient buses. Start by proving one regular route end to end: road geometry and turns, stopping and boarding, timetable and headsigns, layovers and the handoff to the next trip. Expand by corridor with repeatable route coverage checks, and keep timetable imports separate from any optional real-time feed.
 
 ## Later projects
 
