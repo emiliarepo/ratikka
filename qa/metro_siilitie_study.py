@@ -8,7 +8,7 @@ STUDY = """async (q) => {
   const T=await import('three')
   const {createSiilitieStudy}=await import('/metro/siilitie/model.js')
   const {siiliWorld,siiliLocal,siiliStudyLevels:f,siiliThresholds,siiliMainBank:b,siiliEdges}=await import('/metro/siilitie/survey.js')
-  const {siiliApronY}=await import('/metro/siilitie/surface.js')
+  const {siiliApronY,siiliSillY}=await import('/metro/siilitie/surface.js')
   const {escalatorHeight}=await import('/metro/escalator/index.js')
   const {siiliLiftMotion,siiliLiftAccess}=await import('/metro/siilitie/lift.js')
   const {siiliAPath}=await import('/metro/siilitie/path.js')
@@ -31,13 +31,14 @@ STUDY = """async (q) => {
   for(const hz of [15,60])for(const start of ['street','hall']){
     const end=start==='street'?'hall':'street',lift=siiliLiftMotion(f,start)
     const p0=lift.state(),all=[]
-    if(lift.call(end,false)||lift.call(start,true)||!lift.call(end,true)||lift.call(end,true))
+    if(lift.ride(end,false)||lift.summon(start)||lift.ride(start,true)||!lift.ride(end,true)||lift.summon(end)||lift.leave())
       throw Error('B lift accepted an invalid departure')
     let p=lift.state(),elapsed=0
     while(p.available!==end&&elapsed<18){
       const a=lift.step(1/hz)
       if(Math.hypot(a.car[0]-p0.car[0],a.car[2]-p0.car[2])>1e-10)throw Error('B lift changed its XZ')
       if(a.doors.street>.000001&&a.doors.hall>.000001)throw Error('B lift exposed both gates')
+      if(a.passengerY!==a.car[1])throw Error('B lift lost boarded passenger')
       if(a.phase==='moving'&&a.doors.street+a.doors.hall!==0)throw Error('B lift moved with open gates')
       if(Math.abs(a.y-p.y)>1.161/hz)throw Error('B lift snapped vertically')
       if((a.y-p.y)*(start==='street'?1:-1)<-1e-9)throw Error('B lift changed direction')
@@ -49,7 +50,19 @@ STUDY = """async (q) => {
     const entry=siiliLiftAccess(start,f,1),exit=siiliLiftAccess(end,f,1)
     if(Math.hypot(entry[0]-p0.car[0],entry[2]-p0.car[2],exit[0]-p.car[0],exit[2]-p.car[2])>=1e-10)
       throw Error('B lift off its floor path')
-    lifts[hz+':'+start]={elapsed:Math.round(elapsed*1000)/1000,frames:all.length,levels:[p0.y,p.y]}
+    if(lift.summon(start)||!lift.leave()||!lift.summon(start))throw Error('B station call did not allow empty return')
+    const cadences=[1/hz,.011,1/hz,1/hz,.025]
+    let j=0
+    while(lift.state().available!==start&&j<1400){
+      const car=lift.step(cadences[j%cadences.length])
+      if(car.passengerY!==undefined||Math.hypot(car.car[0]-p0.car[0],car.car[2]-p0.car[2])>1e-10)
+        throw Error('Station call picked up a passenger without boarding')
+      j++
+    }
+    const back=lift.state()
+    if(back.available!==start||back.y!==p0.y||back.doors[start]!==1||back.doors[end])
+      throw Error('B empty lift missed door')
+    lifts[hz+':'+start]={elapsed:Math.round(elapsed*1000)/1000,frames:all.length,emptyFrames:j,levels:[p0.y,p.y]}
   }
   const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
   const scene=new T.Scene(),eye=new T.PerspectiveCamera(54,innerWidth/innerHeight,.047,280)
@@ -95,7 +108,7 @@ STUDY = """async (q) => {
     }
   }
   for(const z of [-1.57,1.88])section([-132,z],[-.12,z],()=>f.platform,.27,'boarding',.042)
-  section([47.44,1.146],[41.697,1.146],()=>f.a,.30,'A sill',.041)
+  section([49.08,1.146],[41.697,1.146],(s,z)=>siiliSillY(s,z,f),.30,'A sill',.041)
   for(const z of b.lanes)section([b.lower,z],[b.upper,z],
     x=>f.a+escalatorHeight(b.lower-x,b.lower-b.upper,f.rise),.22,'belt',.192)
   section([29.81,1.146],[.02,1.146],()=>f.platform,.29,'hall',.051)
@@ -122,32 +135,20 @@ REAL = r"""async (quality) => {
   const T=await import('three')
   const {siiliWorld,siiliStudyLevels:f,SIILI_BUILDING}=await import('/metro/siilitie/survey.js')
   const {createSiilitieStudy}=await import('/metro/siilitie/model.js')
-  const {siiliTerrainCut}=await import('/metro/siilitie/surface.js')
+  const {siiliTerrainTile}=await import('/metro/siilitie/surface.js')
   const kit=createSiilitieStudy(quality),eye=new T.PerspectiveCamera(55,innerWidth/innerHeight,.065,2700)
   const here=(q)=>new T.Vector3(...siiliWorld(q))
   const shots={
     'street-a': [[53.18,7.65,1.49],[43.52,8.05,1.2]],
     'street-b': [[25.4,7.72,10.98],[10.45,8.4,-1.28]],
+    'under-b': [[19.15,7.86,-10.65],[18.07,8.12,2.38]],
+    'upper-east': [[9.55,f.platform+1.66,1.05],[35.8,f.platform+1.32,1.20]],
     'west-screen':[[-29,11.31,18],[-18,15.95,2.1]],
     'east-platform':[[-84.4,f.platform+1.66,.52],[1,f.platform+1.76,.49]],
   }
   async function warm(a,b){
     eye.position.copy(here(a));eye.lookAt(here(b))
     await city.prepare(eye.position)
-    for(const row of city.active.values()){
-      const {field,tile}=row, mat=field.material
-      if(!mat||!kit.group.parent||mat.userData.siiliPreview)continue
-      const cut=siiliTerrainCut(tile.x,tile.z,192)
-      if(!cut)continue
-      const prior=mat.onBeforeCompile,key=mat.customProgramCacheKey()
-      mat.userData.siiliPreview=true
-      mat.customProgramCacheKey=()=>key+'-siili-architecture-preview'
-      mat.onBeforeCompile=(shader,display)=>{
-        prior(shader,display)
-        shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',cut+'\n#include <tonemapping_fragment>')
-      }
-      mat.needsUpdate=true
-    }
     for(let i=0;i<5;i++){
       stage.surface(eye,11.85*3600,1/60,i===41)
       await new Promise(ok=>setTimeout(ok,25))
@@ -155,13 +156,35 @@ REAL = r"""async (quality) => {
     const near=city.ground.surface(eye.position.x,eye.position.z)
     return {kind:near.kind,y:near.y,blocked:near.blocked,failed:city.failed.size}
   }
+  let installed=false
+  const corrected=new Map()
+  function captureTile(before,after){
+    if(before===after)return
+    let vertices=0,depth=0
+    for(let i=0;i<before.h.length;i++){
+      const delta=before.h[i]-after.h[i]
+      if(delta<0)throw Error('Siilitie pad elevated the city terrain')
+      if(delta>0){vertices++;depth=Math.max(depth,delta)}
+    }
+    if(!vertices||vertices>440||depth>85)throw Error('Siilitie changed outside the bounded floor fit')
+    corrected.set(before.key,{vertices,depth})
+  }
   window.siiliCapture=async (name,after)=>{
+    if(after&&!installed){
+      installed=true
+      const create=city.terrain.create
+      city.terrain.create=(tile,level,mobile,retained)=>{
+        const local=siiliTerrainTile(tile,f)
+        captureTile(tile,local)
+        return create(local,local===tile?level:0,mobile,retained)
+      }
+    }
     if(after)city.layers.landmarks.add(kit.group)
     else kit.group.removeFromParent()
     const result=await warm(...shots[name])
     stage.surface(eye,11.85*3600,0,true)
     const pixels=document.querySelector('#world').toDataURL('image/jpeg',.94).split(',')[1]
-    return {...result,context:stage.gl.getError(),city:city.active.size,pixels}
+    return {...result,context:stage.gl.getError(),city:city.active.size,corrected:Object.fromEntries(corrected),pixels}
   }
   window.siiliShellVisible=async () => {
     const [x,,z]=siiliWorld([47.44,f.a,1.38])
@@ -196,6 +219,7 @@ def main():
                 page=app.new_page(viewport=dict(width=1320,height=820))
                 errors=[]
                 page.on('pageerror',lambda error:errors.append(str(error)))
+                page.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' else None)
                 page.add_init_script("localStorage.setItem('ratikka.v1.preferences',JSON.stringify({muted:true,quality:2,season:'summer',weather:'clear',fov:66}))")
                 page.goto(url+'/?qa')
                 page.wait_for_function("window.__ratikkaSmoke?.startsWith('PASS')&&ratikka.subway",timeout=90000)
@@ -203,13 +227,14 @@ def main():
                 page.evaluate(REAL,'high')
                 page.add_style_tag(content='#menu,#wash,#hud,#underground{visibility: hidden!important}')
                 screenshots=set()
-                for name in ['street-a','street-b','west-screen','east-platform']:
+                for name in ['street-a','street-b','under-b','west-screen','east-platform','upper-east']:
                     r=page.evaluate("([name,on])=>siiliCapture(name,on)",[name,after])
                     pixels=r.pop('pixels')
                     assert len(pixels)>3000 and pixels not in screenshots, 'Repeated, blank, or menu capture'
                     screenshots.add(pixels)
                     print('archived-city candidate' if after else 'city baseline',name,r,page.evaluate('siiliShellVisible()'),flush=True)
-                    assert not r['context'] and not r['failed'] and r['city']>0,r
+                    assert not r['context'] and not r['failed'] and r['city']>0 and not errors,(r,errors)
+                    assert bool(r['corrected'])==after,r
                     out_name=('candidate' if after else 'baseline')+'-'+name+'.jpg'
                     (out/out_name).write_bytes(b64decode(pixels))
                 assert not errors,errors
