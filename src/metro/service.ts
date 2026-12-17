@@ -293,7 +293,7 @@ export type MetroRoute=ReturnType<typeof line>
 export function metroService(data:MetroData){return service(data,false)}
 export function metroEastCabPractice(data:MetroData){return service(data,true)}
 function service(data:MetroData,eastCabPractice:boolean){
-  if(eastCabPractice&&(!data.eastProvenance||data.stations.length!==16||data.directions.some(d=>!d.eastLeadouts)))
+  if(eastCabPractice&&((!data.eastProvenance&&!data.releaseWorld)||data.stations.length!==16||data.directions.some(d=>!d.eastLeadouts)))
     throw Error('Eastern cab practice needs the qualified through tracks')
   const routes=data.directions.map(d=>line(data,d,eastCabPractice))
   // A held manual train cannot also execute its original timed physical

@@ -44,8 +44,8 @@ RIDE=r"""([hz,dir,stopAtSpeed])=>{
 RESTORE=r"""()=>{
   window.eastReceipt=null
   const c=ratikka.subway,prior=c.restore.bind(c)
-  c.restore=value=>{
-    const yes=prior(value)
+  c.restore=(...args)=>{
+    const yes=prior(...args)
     if(yes){
       const j=ratikka.metro.journey
       window.eastReceipt={save:j.save(),pose:j.train?j.route.pose(j.train.s):undefined}

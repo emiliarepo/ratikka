@@ -10,10 +10,21 @@ export function readBranchLining(v:unknown,serviceSha:string,fitSha:string):Piec
   if(!record(v)||v.schema!=='ratikka:itis-opaque-branch-lining-study:v1'||
      v.approvedForProduction!==false||v.loadStudySha!==serviceSha||v.fitSha!==fitSha||
      !list(v.parts)||v.parts.length!==2)throw Error('Missing matching private Itäkeskus lining')
-  return v.parts.map((p,d)=>{
-    if(!record(p)||p.direction!==d||p.remoteEndsOpaque!==true||p.allBelowExistingSurface!==true||
-       !finite(p.lateralBodyMargin)||p.lateralBodyMargin<.25||!finite(p.trainTests)||p.trainTests<2000)
-      throw Error('Unqualified physical Itäkeskus branch envelope')
+  if(v.parts.some((p,d)=>!record(p)||p.direction!==d||p.remoteEndsOpaque!==true||p.allBelowExistingSurface!==true||
+       !finite(p.lateralBodyMargin)||p.lateralBodyMargin<.25||!finite(p.trainTests)||p.trainTests<2000))
+    throw Error('Unqualified physical Itäkeskus branch envelope')
+  return readLiningParts(v.parts)
+}
+
+export function readReleasedLining(v:unknown,fitSha:string):Piece[]{
+  if(!record(v)||v.fitSha256!==fitSha||!list(v.parts)||v.parts.length!==2)
+    throw Error('Wrong released Itäkeskus branches')
+  return readLiningParts(v.parts)
+}
+
+function readLiningParts(parts:unknown[]):Piece[]{
+  return parts.map((p,d)=>{
+    if(!record(p)||p.direction!==d)throw Error('Incorrect Itäkeskus lining direction')
     const pieces:Piece={roof:[],bed:[],walls:[]}
     for(const k of layers){
       const triangles=p[k]
@@ -37,7 +48,7 @@ export function readBranchLining(v:unknown,serviceSha:string,fitSha:string):Piec
  * sprite, depth-screen, clipping plane, passenger floor or playable path. */
 export function createBranchLining(pieces:readonly Piece[]){
   const group=new Group(),material=layers.map(key=>new MeshLambertMaterial({color:tints[key],side:DoubleSide}))
-  group.name='Itäkeskus fitted terminal structure (private preview)'
+  group.name='Itäkeskus fitted terminal structure'
   for(const [d,part] of pieces.entries())for(const [i,key] of layers.entries()){
     const geometry=new BufferGeometry()
     geometry.setAttribute('position',new Float32BufferAttribute(part[key],3))

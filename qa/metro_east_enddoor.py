@@ -113,42 +113,46 @@ def main():
     with test_site(ROOT/'web') as (base,mount), chromium() as client:
         mount(args.city)
         for hz in ([args.hz] if args.hz else [15,60]):
-            touch=hz==60
-            p=client.new_page(viewport=dict(width=390 if touch else 1320,height=844 if touch else 820),
-                              has_touch=touch,is_mobile=touch)
-            errors=[];notes=[]
-            p.on('pageerror',lambda e: errors.append(str(e)))
-            p.on('console',lambda e: notes.append(e.text) if e.type in ['error','warning'] else None)
-            p.add_init_script('localStorage.setItem("ratikka.v1.preferences",JSON.stringify({quality:%d,muted:true}));'%(0 if touch else 2))
-            p.set_default_timeout(30000)
-            try:
-                boot(p,base)
-                click(p,'#menu [data-do=walk]',touch)
-                p.locator('#station').select_option('n664811218')
-                click(p,'#screen [data-do=launch]',touch)
-                p.wait_for_function('ratikka.playing&&ratikka.game.walking&&!ratikka.loading')
-                p.wait_for_selector('#load',state='hidden')
-                p.locator('#world').focus()
-                p.keyboard.down('w')
-                try:
-                    p.wait_for_function('ratikka.metro?.journey.eastWalk?.route.key==="Itis C"')
-                finally:
-                    p.keyboard.up('w')
-                freeze_motion(p)
-                found=p.evaluate(RIDE_BEGIN,dict(hz=hz))
-                assert found['door'] in [1,found['of']] and found['open']>.94 and found['dist']<=.12,found
-                out=OUT/'metro-east-exact';out.mkdir(parents=True,exist_ok=True)
-                p.screenshot(path=out/f'Itis-C-end-jamb-{hz}.png')
-                click(p,'#metro-actions [data-do=transfer]',touch)
-                ride=p.evaluate('()=>{const j=ratikka.metro.journey;return {mode:j.mode,trip:j.train?.run.id,stop:j.train?.stop,deck:j.direction}}')
-                assert ride==dict(mode='ride',trip=found['trip'],stop=0,deck=1),ride
-                assert not errors,errors
-                print(json.dumps(dict(width=390 if touch else 1320,hz=hz,found=found,ride=ride)),flush=True)
-            except Exception:
-                print(json.dumps(dict(hz=hz,state=capture(p),notes=notes[-12:],errors=errors[-12:])),flush=True)
-                raise
-            finally:
-                p.close()
+            exercise(client,base,hz)
+
+
+def exercise(client,base,hz):
+    touch=hz==60
+    p=client.new_page(viewport=dict(width=390 if touch else 1320,height=844 if touch else 820),
+                      has_touch=touch,is_mobile=touch)
+    errors=[];notes=[]
+    p.on('pageerror',lambda e: errors.append(str(e)))
+    p.on('console',lambda e: notes.append(e.text) if e.type in ['error','warning'] else None)
+    p.add_init_script('localStorage.setItem("ratikka.v1.preferences",JSON.stringify({quality:%d,muted:true}));'%(0 if touch else 2))
+    p.set_default_timeout(30000)
+    try:
+        boot(p,base)
+        click(p,'#menu [data-do=walk]',touch)
+        p.locator('#station').select_option('n664811218')
+        click(p,'#screen [data-do=launch]',touch)
+        p.wait_for_function('ratikka.playing&&ratikka.game.walking&&!ratikka.loading')
+        p.wait_for_selector('#load',state='hidden')
+        p.locator('#world').focus()
+        p.keyboard.down('w')
+        try:
+            p.wait_for_function('ratikka.metro?.journey.eastWalk?.route.key==="Itis C"')
+        finally:
+            p.keyboard.up('w')
+        freeze_motion(p)
+        found=p.evaluate(RIDE_BEGIN,dict(hz=hz))
+        assert found['door'] in [1,found['of']] and found['open']>.94 and found['dist']<=.12,found
+        out=OUT/'metro-east-exact';out.mkdir(parents=True,exist_ok=True)
+        p.screenshot(path=out/f'Itis-C-end-jamb-{hz}.png')
+        click(p,'#metro-actions [data-do=transfer]',touch)
+        ride=p.evaluate('()=>{const j=ratikka.metro.journey;return {mode:j.mode,trip:j.train?.run.id,stop:j.train?.stop,deck:j.direction}}')
+        assert ride==dict(mode='ride',trip=found['trip'],stop=0,deck=1),ride
+        assert not errors,errors
+        print(json.dumps(dict(width=390 if touch else 1320,hz=hz,found=found,ride=ride)),flush=True)
+    except Exception:
+        print(json.dumps(dict(hz=hz,state=capture(p),notes=notes[-12:],errors=errors[-12:])),flush=True)
+        raise
+    finally:
+        p.close()
 
 
 if __name__=='__main__':

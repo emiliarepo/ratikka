@@ -25,8 +25,10 @@ import urllib.request
 
 if __package__:
     from .city_release import sha, inventory, verify_release, require
+    from .city_release_v2 import verify_v2
 else:
     from city_release import sha, inventory, verify_release, require
+    from city_release_v2 import verify_v2
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -109,7 +111,29 @@ def upload_city(city, release, revision, config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--upload', metavar='SHA256', help='Stage exactly this prepared snapshot in R2')
+    parser.add_argument("--prepared-v2", type=Path, help="Pre-qualified local V2 folder containing city/ and release.json")
+    parser.add_argument("--approval-receipt", help="Exact independently verified external approval receipt SHA for the V2 companion")
     args = parser.parse_args()
+    if args.prepared_v2 is not None:
+        # Never route a V2 build through the historic raw staging directory.
+        # Entries must be regular local files, verified before any key read.
+        stage = args.prepared_v2.resolve(strict=True)
+        require(not args.prepared_v2.is_symlink() and stage.is_dir(), "Prepared V2 root cannot be a symlink")
+        city = stage / "city"
+        marker = stage / "release.json"
+        require(not city.is_symlink() and not marker.is_symlink() and marker.is_file(), "Unsafe prepared V2 paths")
+        release = marker.read_bytes()
+        revision = sha(release)
+        require(inventory(city)==release, "Prepared V2 file inventory is not exact")
+        require(re.fullmatch(r"[a-f0-9]{64}", args.approval_receipt or ""), "No exact independently verified approval receipt SHA")
+        verify_v2(lambda n: release if n=="release.json" else (city/n).read_bytes(), revision, deep=True,
+                  expected_approval=args.approval_receipt)
+        if args.upload is None:
+            print(f"Local V2 only: {revision} (no R2 action)")
+            return
+        require(args.upload == revision, "Requested upload is not exact V2 revision")
+        return approved_upload(city, release, revision)
+    require(args.approval_receipt is None, "--approval-receipt requires --prepared-v2")
     stage = ROOT / '.local/cloudflare-r2-sync'
     city = stage / 'dist/city'
     if args.upload is None:
@@ -128,6 +152,10 @@ def main():
         return
     require(args.upload == revision and release == (stage / 'release.json').read_bytes(),
             'Stale or mismatched release; prepare and review again')
+    return approved_upload(city, release, revision)
+
+
+def approved_upload(city, release, revision):
     endpoint = require_env('R2_ENDPOINT').rstrip('/')
     require(re.fullmatch(r'https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com', endpoint), 'Invalid R2 endpoint')
     config = (require_env('R2_BUCKET'), urllib.parse.urlparse(endpoint).netloc,

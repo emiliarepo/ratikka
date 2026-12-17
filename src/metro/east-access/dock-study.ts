@@ -18,6 +18,7 @@ type Witness={
   points:readonly Rail[]
 }
 type StudyRoute={direction:0|1;line:'M1'|'M2';edges:readonly Witness[]}
+export type ReleaseDockRoute=Omit<StudyRoute,'edges'>&{edges:readonly Omit<Witness,'publicAccess'>[]}
 type Axis=(p:Point)=>Point
 type Interval=readonly [number,number]
 export const eastDockStudyShas=[
@@ -58,6 +59,11 @@ export function readEastDockWitness(v:unknown,digest:string){
     }
   }
   return {fit:eastDockStudy(digest,rows),rows}
+}
+export async function publishedEastDock(){
+  const {releaseDockRoutes}=await import('./dock-release-witness.js')
+  const rows:StudyRoute[]=releaseDockRoutes.map(row=>({...row,edges:row.edges.map(w=>({...w,publicAccess:false}))}))
+  return {fit:eastDockStudy(eastDockStudyShas[1],rows),rows}
 }
 const calm=(a:number)=>{
   a=Math.min(1,Math.max(0,a))

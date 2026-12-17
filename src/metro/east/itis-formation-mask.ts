@@ -16,6 +16,16 @@ export function readItisFormation(v:unknown,pack:string,city:string,trench:strin
   return true as const
 }
 
+export function readReleasedFormation(v:unknown,trenchSectionSha256:string){
+  if(!record(v)||Object.keys(v).sort().join()!==
+    'anchor,apronFallbackOnly,apronTop,fineLip,firstCoveredPanel,high,low,mode,trenchSectionSha256'||
+     v.anchor!=='west-itis-reviewed'||v.mode!=='renderer-only'||v.trenchSectionSha256!==trenchSectionSha256||
+     v.low!==lower||v.high!==upper||v.apronTop!==apronTop||v.apronFallbackOnly!==true||v.firstCoveredPanel!==24||
+     !Array.isArray(v.fineLip)||v.fineLip.length!==2||v.fineLip[0]!==itisFineLip[0]||v.fineLip[1]!==itisFineLip[1])
+    throw Error('Wrong released Itäkeskus formation')
+  return true as const
+}
+
 /** Discard only terrain fragments inside the existing replacement bed.
  * No collision, terrain vertices, other scenery or road levels change. */
 export function itisFormationMask(quads:readonly Quad[],apron:readonly Quad[],fineLip:Quad){

@@ -10,8 +10,10 @@ import urllib.request
 
 if __package__:
     from .package_site import BUNDLES, git, pinned_city
+    from .city_release_v2 import is_v2, verify_v2
 else:
     from package_site import BUNDLES, git, pinned_city
+    from city_release_v2 import is_v2, verify_v2
 
 EXTRAS = {'signals.rc', 'metro.rc', 'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}
 STATIONS = ['1000119', '1000118', *(f'100010{i}' for i in range(1, 9))]
@@ -52,6 +54,8 @@ def verify_release(read, revision):
         return json.loads(gzip.decompress(data) if name.endswith('.rc') else data)
 
     meta = checked('city.json')
+    if is_v2(meta):
+        return verify_v2(read, revision)
     cells = set(meta['cells'])
     require(len(cells) == len(meta['cells']) and WEST <= cells and
             all(re.fullmatch(r'-?\d+_-?\d+', k) for k in cells), 'Missing or invalid western coverage')
@@ -92,6 +96,13 @@ def verify_release(read, revision):
     return cells
 
 
+def validated_pages_preview(origin, project):
+    require(re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", project), "Invalid Pages project")
+    require(re.fullmatch(r"https://[a-f0-9]{6,64}[.]"+re.escape(project)+r"[.]pages[.]dev/?", origin),
+            "Require exact hash-based Pages preview URL for this project (no alias/redirect/query)")
+    return origin.rstrip("/")
+
+
 def fetch_public(origin, path):
     url = origin.rstrip('/') + '/' + path
     # Pages redirects data.html to /data. City objects must *never* redirect.
@@ -113,7 +124,11 @@ def check_pages(origin, dist, live):
         # Keep every playable cell from the legacy deployment, including
         # hand-built landmarks and walkable areas outside tram corridors.
         legacy = json.loads(fetch('city/city.json'))
-        candidate = verify_release(lambda name: fetch(f'city/r/{revision}/{name}'), revision)
+        get_city = lambda name: fetch(f'city/r/{revision}/{name}')
+        candidate = verify_release(get_city, revision)
+        # Verify the exact same ordinary URLs again with a warm edge path.
+        # HEAD/cache-busters can report new bytes while normal clients get old.
+        require(verify_release(get_city, revision)==candidate, 'Warmed city inventory drift')
         require(set(legacy['cells']) <= candidate, 'Missing legacy city tiles')
     for name in ('index.html', 'data.html'):
         html = (dist / name).read_bytes()
@@ -135,7 +150,11 @@ if __name__ == '__main__':
     parser.add_argument('origin')
     parser.add_argument('--dist', type=Path, default=Path('.local/cloudflare/dist'))
     parser.add_argument('--live', action='store_true', help='Also verify the newly deployed Pages client')
+    parser.add_argument("--pages-preview-project", help="Require a hash-addressed deployment on this Pages project")
     args = parser.parse_args()
+    if args.pages_preview_project:
+        require(args.live, "Preview preflight must compare the exact live app and city pair")
+        args.origin = validated_pages_preview(args.origin, args.pages_preview_project)
     for attempt in range(4):
         try:
             check_pages(args.origin, args.dist, args.live)
