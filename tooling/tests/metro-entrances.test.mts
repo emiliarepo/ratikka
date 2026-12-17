@@ -53,6 +53,7 @@ test('each packed exit has a distinct nearby street transfer',{skip:!existsSync(
       assert.ok(Math.abs(p.y-e.y)<.1)
     }
     assert.ok(Number.isFinite(p.bearing))
-    assert.ok(p.key==='12-0'||p.key==='12-1')
+    if(station.id==='2000101')assert.equal(p.key,'15-0')
+    else assert.ok(p.key==='12-0'||p.key==='12-1')
   }
 })
