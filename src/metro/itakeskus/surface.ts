@@ -5,7 +5,7 @@ import {paving,windowBatch} from './halls.js'
 
 /** Stand-alone public-deck art. No city terrain, production routes or
  * surrounding building masks are altered by constructing this mesh. */
-export function buildItisInterchange(group:Group,high:boolean){
+export function buildItisInterchange(group:Group,high:boolean,paintPavement=true){
   const y=streetY,red=0xb32c27,night=0x472321
   const b=new Batch(itisWorld),g=windowBatch()
   function canopy(a:number,e:number,z:number,r:number,k:1|-1){
@@ -34,7 +34,7 @@ export function buildItisInterchange(group:Group,high:boolean){
   canopy(-30.8,28.5,-5.7,1.17,1)
   canopy(-102,-31.2,23.28,1.1,-1)
   canopy(-30.8,29,22.75,1.07,-1)
-  for(const [a,e,l,r] of [[-104,-68,-9.6,26],[-68,-29.68,-9.6,.64],[-68,-29.68,20.16,26],
+  if(paintPavement)for(const [a,e,l,r] of [[-104,-68,-9.6,26],[-68,-29.68,-9.6,.64],[-68,-29.68,20.16,26],
     [-38.8,-29.63,.65,5.32],[-38.8,-29.7,14.943,20.16],[-29.68,4.43,-9.6,.422],
     [-29.68,4.43,20.11,26],[4.43,29,-9.6,26],[105.07,109.7,-2.36,5.08],[106.49,110.21,16.42,23.55]]){
     paving(b,y,a,e,l,r,0x97766a,high?.35:.7)

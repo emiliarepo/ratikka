@@ -119,7 +119,7 @@ function facade(b:Batch,g:Windows,zone:Zone){
         // Western hall has alternating enamel service panels among the
         // larger clear panes. Itis-side link retains its blank mall wall.
         const opaque=zone==='west'&&(i===1||i===2&&j<7||i===7&&j>3)||
-          zone==='mall'&&i===1
+          zone==='mall'&&i===3
         panel(s,t,y,sill,red)
         panel(s,t,transom,transom+.063,trim)
         panel(s,t,sill+.04,sill+.097,trim)
