@@ -511,6 +511,11 @@ export class Player{
     this.hud.refresh()
     this.save()
   }
+  private checkpoint(now:number){
+    if(now<=this.nextSave)return
+    this.save()
+    this.nextSave=now+12000
+  }
   frame(now:number){
     if(this.interrupted){
       requestAnimationFrame(t=>this.frame(t))
@@ -524,6 +529,7 @@ export class Player{
       if(!document.hidden&&!this.loading){
         if(this.playing)this.score.update({night:0,watery:0})
         this.subway?.frame(now,dt)
+        if(this.playing&&this.metro&&!this.metro.journey.access)this.checkpoint(now)
         this.stale=false
       }
       requestAnimationFrame(t=>this.frame(t))
@@ -544,7 +550,7 @@ export class Player{
         if(!this.stage.lens.bird)this.hud.update(dt)
         if(this.stage.lens.free)this.inspector?.update(dt)
         this.subway?.surface()
-        if(now>this.nextSave&&!this.stage.lens.free){this.save();this.nextSave=now+12000}
+        if(!this.stage.lens.free)this.checkpoint(now)
       }else if(this.pages.type){
         get('enter-metro').hidden=true
         if(now>this.nextMap){this.pages.update();this.nextMap=now+1000}

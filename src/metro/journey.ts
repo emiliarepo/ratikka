@@ -4,7 +4,7 @@ import {stepWalker} from '../core/stride.js'
 import type {JourneyInput} from '../core/session.js'
 import {stationFrame,type Obstacle,type Station} from './stations/frame.js'
 import {M300_DOORS} from './m300/index.js'
-import {Dispatch} from './dispatch.js'
+import {Dispatch,isSavedHolds,type SavedHold} from './dispatch.js'
 import {doorSeconds,shift,type MetroFrame,type MetroService} from './service.js'
 
 export type MetroRole='walk'|'ride'|'drive'
@@ -39,6 +39,7 @@ export interface MetroSave {
   time:number
   person:MetroWalker
   train?:MetroTrainSave
+  holds?:SavedHold[]
 }
 
 const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)
@@ -53,6 +54,7 @@ export function isMetroSaveLike(value:unknown):value is MetroSave{
   if(!finite(value.time)||value.time<0||value.time>1e7)return false
   const p=value.person
   if(!plain(p)||!finite(p.x)||!finite(p.y)||!finite(p.z)||!finite(p.bearing)||!finite(p.pitch))return false
+  if(value.holds!==undefined&&!isSavedHolds(value.holds))return false
   if(value.mode==='walk')return value.train===undefined
   const t=value.train
   if(!plain(t)||typeof t.runId!=='string'||!t.runId)return false
@@ -167,6 +169,8 @@ export class MetroJourney {
       station:this.station.id,stationName:this.station.fi,time:this.clock,
       person:{...this.person},
     }
+    const holds=this.dispatch.save(this.service,this.clock)
+    if(holds.length)base.holds=holds
     if(this.mode==='walk'||!this.train)return base
     const f=this.train
     return {
@@ -181,6 +185,8 @@ export class MetroJourney {
   }
   restore(save:MetroSave):boolean{
     if(!isMetroSave(save,this.service))return false
+    const dispatch=new Dispatch()
+    if(!dispatch.load(this.service,save.holds??[]))return false
     const station=this.service.routes[save.direction].stations.find(s=>s.id===save.station)
     if(!station)return false
     const person={...save.person}
@@ -208,7 +214,7 @@ export class MetroJourney {
     this.velocity={x:0,z:0}
     this.arrived=false
     this.handle.power=this.handle.brake=0
-    this.changes.clear()
+    this.dispatch=dispatch
     this.person=person
     this.lastEntrance=entrance?.id??''
     if(save.mode==='walk'||!save.train){

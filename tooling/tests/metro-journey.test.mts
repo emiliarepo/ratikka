@@ -384,3 +384,44 @@ test('handing over at either edge of a platform keeps doors and motion aligned u
     }
   }
 })
+
+test('Continue keeps the delayed rider and surrounding services in place after a cab handover',packed,()=>{
+  const service=source(),reloaded=source()
+  const frames=(j:MetroJourney)=>[...j.frames(0),...j.frames(1)].map(({run,...f})=>({id:run.id,...f}))
+  for(const direction of [0,1] as const){
+    const j=new MetroJourney(service,[]),copy=new MetroJourney(reloaded,[])
+    j.start({mode:'drive',direction,index:2,time:43200})
+    j.advance(270,{})
+    const resume=()=>{
+      const save=JSON.parse(JSON.stringify(j.save()))
+      assert.ok(save.holds.length>1&&JSON.stringify(save).length<8192)
+      assert.ok(copy.restore(save))
+      assert.deepEqual(frames(copy),frames(j))
+      assert.deepEqual(copy.save(),save)
+      for(const holds of [[save.holds[0],save.holds[0]],[{...save.holds[0],runId:'missing'}],
+        [{...save.holds[0],shifts:[0,-1]}],[{...save.holds[0],parked:1e6,arrived:0}]]){
+        assert.equal(copy.restore({...save,holds}),false)
+        assert.deepEqual(copy.save(),save)
+      }
+    }
+    resume()
+    assert.ok(j.alight())
+    resume()
+    assert.ok(j.board())
+    resume()
+    const parked=j.train!.s
+    copy.advance(1/60,{})
+    j.advance(1/60,{})
+    assert.equal(copy.train!.s,parked)
+    assert.deepEqual(frames(copy),frames(j))
+    for(let second=0;second<200;second++){
+      copy.advance(1,{})
+      j.advance(1,{})
+      assert.deepEqual(frames(copy),frames(j))
+    }
+    assert.ok(copy.train!.s>parked)
+    resume()
+    j.advance(7200,{})
+    assert.equal(j.save()?.holds,undefined)
+  }
+})
