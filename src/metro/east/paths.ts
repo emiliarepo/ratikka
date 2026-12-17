@@ -1,7 +1,7 @@
 import { escalatorSpeed } from '../escalator/index.js'
 import type { Point } from '../stations/frame.js'
 
-type XY = [x:number, z:number]
+type XY = [x:number, z:number, radius?:number]
 interface Door { entrance:string; x:number; y:number; z:number; bearing:number }
 interface Straight { start:number; end:number }
 interface Segment { s:number; x:number; z:number; heading:number; radius:number }
@@ -21,11 +21,11 @@ export function eastSpine(point:Door, landing:Point) {
   function path(...via:XY[]) {
     const p:XY[] = [[point.x,point.z], ...via, [x,z]]
     const parts:Segment[] = [], lines:Straight[] = []
-    const radius = 3.45
     let s=0, angle=heading, previousCut=0
     for (let i=1;i<p.length;i++) {
       const [ax,az]=p[i-1], [bx,bz]=p[i]
       const target=i===p.length-1 ? angle : Math.atan2(p[i+1][0]-bx,bz-p[i+1][1])
+      const radius=p[i][2]??3.45
       const turn=Math.atan2(Math.sin(target-angle),Math.cos(target-angle))
       const cut=radius*Math.tan(Math.abs(turn)/2)
       const length=Math.hypot(bx-ax,bz-az)-previousCut-cut
@@ -65,7 +65,7 @@ export function eastSpine(point:Door, landing:Point) {
       if (from<0||to>line.end-line.start) throw Error('Short hall: '+point.entrance)
       return {length,breaks,flights,anchor,hallSpan:{start:line.start+from,end:line.start+to}}
     }
-    return {lines,flight,hall}
+    return {lines,flight,hall,anchor}
   }
 
   switch (point.entrance) {
@@ -92,24 +92,29 @@ export function eastSpine(point:Door, landing:Point) {
     case 'n269301672':
     case 'n249348929':
     case 'n249348934': {
+      // Before the turn, the shared room runs WEST along Helsinginkatu.
+      // Keep A parallel on the south side. B uses a fitted sloping approach
+      // rather than a vertical lift so the existing walker can take it.
+      const north=-2006.1, cross:XY=[849.212,-1997.579]
       const street:Record<string,XY[]>={
-        n12045265830:[lead(25),[838,-2004]],
-        n12045265841:[lead(5/Math.cos(heading))],
-        n269301672:[lead(7),[880,-2010],[860,-2004]],
-        n249348929:[lead(16),[846,-2004]],
-        n249348934:[lead(9),[868.96,-1977],[844,-2004]],
+        n12045265830:[lead(25),[838,north]],
+        n12045265841:[lead((point.z-north)/Math.cos(heading))],
+        n269301672:[lead(8),[880,-2010],cross,[842,north]],
+        n249348929:[lead(16),cross,[842,north]],
+        n249348934:[lead(9),[868.96,-1977],cross,[842,north]],
       }
       const approach=street[point.entrance]
-      const route=path(...approach,[807.833,-2004],[784.239,-1965.831])
+      const route=path(...approach,[812.7,north,5.75])
       const n=approach.length
-      if(point.entrance==='n12045265841') route.flight(1,15.2,9.9,.26)
-      else if(n===2) route.flight(0,15.2,10.6,2.2)
+      if(n===1) route.flight(0,15.2,9.05,2.1)
+      else if(n===2) route.flight(0,15.2,13.3,5.1)
+      else if(n===3) route.flight(0,15.2,10.6,2.2)
       else route.flight(2,15.2,13)
-      route.flight(n+2,y,44)
-      // The long gallery follows the common SW corridor, not the
-      // approach from one particular door. Keep its far end at the bank.
-      const {start,end}=route.lines[n+1]
-      return route.hall(n+1,1.35,end-start-.89)
+      // Photos put the bank just around the turn. Use a longer enclosed
+      // platform approach rather than adding 45 m of unbroken ticket hall.
+      route.flight(n+1,y,49,5.15)
+      const {start,end}=route.lines[n]
+      return route.hall(n,route.anchor(start).px-832.4,end-start-.05)
     }
     // REDI: the public ground-level approach precedes the two-stage
     // ascent. Unfold the compact stairs into two opposite straight runs

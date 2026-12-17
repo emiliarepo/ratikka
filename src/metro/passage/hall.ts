@@ -135,7 +135,7 @@ export function furnishTicketHall(station:Station,activeExit:string,start:number
 
   // Open-plan HSL card reader pillars (lukijapilarit) across the concourse flanks near the escalator throat.
   // Central lane |offset| <= 1.65 stays clear for unobstructed straight-through walking and QA raycasts.
-  const readerS=end-Math.min(2.1,hallLength*.22)
+  const readerS=end-(station.id==='1000106'?.7:Math.min(2.1,hallLength*.22))
   const readerOffsets=halfWidth>=4.8?[-3.35,-2.12,2.12,3.35]:[-2.12,2.12]
   for(const offset of readerOffsets){
     fixtures.push({kind:'reader',s:readerS,offset,facing:offset<0?1:-1})
@@ -147,7 +147,8 @@ export function furnishTicketHall(station:Station,activeExit:string,start:number
   const north=station.id==='1000105'&&activeExit==='A'
   // HSL ticket machines (lippuautomaatit) lined along the left concourse wall.
   const machineOffset=-(halfWidth-.44)
-  const machineCount=mall||island?0:hallLength>=11?3:2
+  const kurvi=station.id==='1000106'
+  const machineCount=mall||island||kurvi?0:hallLength>=11?3:2
   for(let i=0;i<machineCount;i++){
     const ms=mid+1.2+(i-(machineCount-1)/2)*1.45
     fixtures.push({kind:'machine',s:ms,offset:machineOffset,facing:1})
@@ -155,7 +156,7 @@ export function furnishTicketHall(station:Station,activeExit:string,start:number
   }
 
   // Cylindrical concourse columns framing the central walkway on wide halls.
-  if(halfWidth>=4.4&&!mall&&!north){
+  if(halfWidth>=4.4&&!mall&&!north&&!kurvi){
     const pillarOffset=halfWidth-1.55
     const pillarRows=hallLength>=11.5?[start+3.4,end-3.6]:[mid]
     for(const ps of pillarRows){
@@ -170,12 +171,12 @@ export function furnishTicketHall(station:Station,activeExit:string,start:number
   // Lift lobby (Hissi / Hiss) recessed into the right concourse wall.
   if(island){
     fixtures.push({kind:'lift',s:end-.14,offset:2.84,facing:-1})
-  }else if(concourse.hasLift&&!mall){
+  }else if(concourse.hasLift&&!mall&&!kurvi){
     fixtures.push({kind:'lift',s:mid+1.0,offset:halfWidth-.06,facing:-1})
   }
 
   // Shared-hub exit alcoves (e.g. Sörnäinen A–E) on the streetward flanks.
-  if(concourse.exitAlcoves&&exits.length>1){
+  if(concourse.exitAlcoves&&exits.length>1&&!kurvi){
     const others=exits.filter(l=>l!==activeExit)
     others.slice(0,2).forEach((label,idx)=>{
       const side:1|-1=idx===0?1:-1
@@ -554,6 +555,7 @@ export function buildTicketHall(hall:TicketHall,batches:HallBatches,high:boolean
   // 7. Concourse fixtures: slim HSL ticket machines, card reader pillars, round columns, lift doors, exit alcoves.
   let minMachineS=Infinity,maxMachineS=-Infinity
   for(const fx of hall.fixtures){
+    if(hall.stationId==='1000106')continue // Kurvi uses slender stainless posts.
     if(fx.kind==='machine'){
       minMachineS=Math.min(minMachineS,fx.s)
       maxMachineS=Math.max(maxMachineS,fx.s)

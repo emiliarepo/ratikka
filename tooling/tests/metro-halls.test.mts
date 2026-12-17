@@ -59,11 +59,10 @@ test('Sörnäinen A–E entrances share a level ticket hall upstream of the esca
     assert.equal(midSample.half,hall.walkHalf)
     assert.equal(hallWalkHalf(hall,hall.start),1.54)
     assert.equal(hallWalkHalf(hall,hall.end),1.54)
-    // Fixtures cover HSL machines, card reader pillars, columns, lift doors, and shared exit alcoves.
-    const kinds=new Set(hall.fixtures.map(f=>f.kind))
-    for(const required of ['machine','reader','pillar','lift','alcove'] as const){
-      assert.ok(kinds.has(required),`missing ${required} fixture in Sörnäinen ${point.label}`)
-    }
+    // Renovated central aisle: readers at the turn, flush service bays.
+    // Generic columns and a row of freestanding machines obscure the view.
+    assert.deepEqual(hall.fixtures.map(f=>f.kind),['reader','reader','reader','reader'])
+    assert.equal(hall.obstacles.length,4)
     // Every obstacle leaves the central ±1.65 m through-lane completely unobstructed.
     for(const obs of hall.obstacles){
       assert.ok(Math.abs(obs.offset)-obs.halfOffset>=1.65,
