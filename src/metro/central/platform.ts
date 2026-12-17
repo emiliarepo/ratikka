@@ -31,9 +31,9 @@ function trackLines({solid,frame:{length,half},high}:Platform,k:number){
   }
 }
 
-// A west-end landing is a junction, not a dead end. Chamfer the first
-// enclosed core wider beyond the landing, with both boarding aisles visible
-// before it and the same platform edge/rail envelope as the rest of the island.
+// Two boarding strips with one shared west-end landing. HSL shows
+// continuous separation beyond the junction. The chamfer leaves both
+// aisles visible before the full-depth core; track edges stay fixed.
 function universityLanding({solid:b,frame:{half},landings,block,sign,diagram,high}:Platform,
   left:number,right:number){
   const [,,z]=landings[0]??[4,0,-7.37]
@@ -88,13 +88,17 @@ function universityLanding({solid:b,frame:{half},landings,block,sign,diagram,hig
       }
     }
   }
-  for(const x of [left+.62,right-.62]){
-    for(let d=side(x,-1)+.57;d<side(x,1)-.31;d+=.86)block(x,d,.77)
+  // The tapered spine meets the end wall. No walk behind its far end;
+  // also cover its inside so pre-rebuild walking saves can be relocated.
+  for(let d=side(left,-1)+.26;d<side(left,1);d+=.79)block(left+.48,d,.71)
+  for(let x=left+.37;x<=right;x+=x<gate?.56:1){
+    for(const k of sides)block(x,side(x,k)-k*.52,.7)
   }
-  for(let x=left+.71;x<right;x+=1.13)for(const k of sides)block(x,side(x,k)-k*.52,.7)
-  for(let x=left+1.6;x<right-.88;x+=2.21){
-    for(let d=side(x,-1)+1.55;d<side(x,1)-.68;d+=1.87)block(x,d,1.52)
+  for(let x=left+1.5;x<=right;x+=x<gate?1.18:2.08){
+    const lo=side(x,-1)+1.55,hi=side(x,1)-1.55,count=Math.ceil((hi-lo)/2.02)
+    for(let i=0;i<=count;i++)block(x,lo+(hi-lo)*i/count,1.52)
   }
+  for(let d=side(right,-1)+.4;d<side(right,1);d+=.82)block(right-.59,d,.74)
 
   // Familiar red station-name strip and framed diagram at the landing.
   // Read the two actual metro directions overhead BEFORE picking a side.
@@ -115,61 +119,15 @@ function universityLanding({solid:b,frame:{half},landings,block,sign,diagram,hig
   }
 }
 
-// Each row follows its boarding edge as the platform tapers. The through
-// openings between bays remain full-height, including the two bank landings.
+// Longitudinal fixtures follow the taper of the packed rail envelope.
 export function centralPlatform(ctx:Platform){
   const {station,frame:{length,half},solid:b,landings,block,bench,sign,diagram,high}=ctx
   if(!isCentral(station.id))return false
   const rail=station.id==='1000103',uni=station.id==='1000104'
   const box=b.box.bind(b)
-  // The University has an island. What reads as two halls is the thick
-  // enclosed centre with glazed sides, not a second space to walk behind
-  // two freestanding screens. Keep narrow transverse links and leave the
-  // shared bank landing clear. The packed deck and track edges stay fixed.
-  const centres=uni?[[16.8,38.3],[41.8,73.2],[76.7,108.1],[111.6,length-5.8]] as const:[]
-  for(const [index,[left,right]] of centres.entries()){
-    const radial=(x:number)=>half(x)-8.39
-    for(const z of [-1,1]){
-      const outer=(x:number,y:number):Point=>[x,y,z*radial(x)]
-      const leftIn:Point=[left,0,0],rightIn:Point=[right,0,0]
-      if(index!==0){
-        b.quad(outer(left,0),outer(right,0),outer(right,4.14),outer(left,4.14),0x637177)
-        b.quad(leftIn,outer(left,0),outer(left,4.14),[left,4.14,0],0x8e8f89,[.47,.65,1.08,.88])
-      }
-      const n=Math.ceil(radial(right)/.82)
-      for(let j=0;j<n;j++){
-        const u=z*radial(right)*(j+.01)/n,v=z*radial(right)*(j+1-.01)/n
-        const pane=(d:number,y:number):Point=>[right+.006,y,d]
-        for(const [lo,hi,c] of [[0,.27,0x46494a],[.27,1.41,0xbfb8ab],[1.41,2.53,0xa9a59c],
-          [2.53,2.84,red],[2.84,3.48,0xbab5a8],[3.48,4.14,0x797976]])
-          b.quad(pane(u,lo),pane(v,lo),pane(v,hi-.007),pane(u,hi-.007),c,[.57,.72,1.06,.92])
-      }
-      b.quad(rightIn,outer(right,0),outer(right,4.14),[right,4.14,0],0x8c8984,[.47,.58,.97,.86])
-      if(index!==0)b.quad([left,4.14,0],[right,4.14,0],outer(right,4.14),outer(left,4.14),0x727470)
-    }
-    if(index===0){
-      universityLanding(ctx,left,right)
-      continue
-    }
-    // Closed border plus sparse interior fill to handle old walking saves.
-    // 0.8 m circles, with overlapping centers, cannot be threaded through.
-    for(let x=left+.71;x<right;x+=1.13){
-      for(const z of [-1,1])block(x,z*(radial(x)-.54),.7)
-    }
-    for(let x=left+1.6;x<right-.88;x+=2.21){
-      for(let d=-radial(x)+1.82;d<radial(x)-1;d+=2.18)block(x,d,1.52)
-    }
-    for(const x of [left+.62,right-.62]){
-      for(let d=-radial(x)+.59;d<radial(x)-.3;d+=.88)block(x,d,.77)
-    }
-    // Low return across the sides, not another track gap.
-    for(const x of [left-.185,right+.185]){
-      const r=radial(x)
-      box(x,3.55,0,.37,.59,r*2+2.01,0xa6a39b)
-      box(x,3.49,0,.24,.055,r*2+.32,0xcac6b9)
-      box(x,3.468,0,.13,.025,r*2-.38,0xffeee0)
-    }
-  }
+  // These are decorative window and seating runs, not openings.
+  const bays=uni?[[41.8,73.2],[76.7,108.1],[111.6,length-5.8]] as const:[]
+  if(uni)universityLanding(ctx,16.8,length-.08)
   for(const k of sides){
     if(uni){
       trackLines(ctx,k)
@@ -180,10 +138,10 @@ export function centralPlatform(ctx:Platform){
         b.quad(ceiling(x,3.85),ceiling(end,3.85),ceiling(end,5.34),ceiling(x,5.34),0x554f49)
       }
     }
-    const n=uni?centres.length:7
+    const n=uni?bays.length:7
     const pitch=(length-10)/n
-    for(let i=uni?1:0;i<n;i++){
-      const [left,right]=centres[i]??[0,0]
+    for(let i=0;i<n;i++){
+      const [left,right]=bays[i]??[0,0]
       const w=uni?right-left-1.6:rail?8.4:10.4
       const x=uni?(left+right)/2:5+pitch*(i+.5)
       const z=k*(half(x)-(rail?8.82:8.39))

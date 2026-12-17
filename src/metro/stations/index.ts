@@ -437,6 +437,17 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     }
   }
   const central=centralPlatform({station,frame,solid,landings,block,bench,sign,diagram,high})
+  if(station.id==='1000104'&&shared){
+    // Coming back along either boarding strip, turn inwards at the
+    // west end. From there the reverse face leads to the A/B bank.
+    for(const s of sides){
+      const offset=s*(half(0)-5.9)
+      box(.21,2.38,offset,.12,.76,4.76,black)
+      sign([.282,2.42,offset+2.32],[.282,2.42,offset-2.32],.68,s<0?left:right)
+      const z=landings[0][2]+s*2.08
+      sign([8.658,2.563,z+1.91],[8.658,2.563,z-1.91],.59,combined)
+    }
+  }
   if(!central&&!island&&!harbour&&!narrow&&!kurvi)for(const s of sides){
     for(let x=14;x<length-9;x+=12){
       const z=s*(half(x)-8.45)
