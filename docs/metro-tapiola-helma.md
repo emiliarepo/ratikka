@@ -1,6 +1,6 @@
 # Tapiola public entrance audit: Helmakuja / H
 
-**No street-to-platform route or station service is enabled.** H is the strongest candidate for a first public approach. It needs a real elevated surface and working indoor level change in the game. The rail berth still fails its independent release gate.
+**No public street-to-platform route or station service is enabled.** The original proof below covers the exterior. [Guarded loopback H route](./metro-tapiola-passenger-route.md) is a later separate check. H is the strongest candidate for a first public approach. It needs a real elevated surface and working indoor level change in the game. The rail berth still fails its independent release gate.
 
 ## What the sources establish
 

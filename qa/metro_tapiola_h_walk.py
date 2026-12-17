@@ -6,18 +6,21 @@ from browser import ROOT, OUT, chromium, serve
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('fixture',type=Path,help='private runtime pack with source-backed H entrance')
+parser.add_argument('--phone',action='store_true')
+parser.add_argument('--quality',choices=('high','light'),default='light')
 args=parser.parse_args()
 pack=args.fixture
 
 out=OUT/'tapiola-h-journey'
 out.mkdir(parents=True,exist_ok=True)
 with serve(ROOT/'web') as url,chromium() as browser:
- page=browser.new_page(viewport=dict(width=1320,height=820))
+ viewport=dict(width=390,height=844) if args.phone else dict(width=1320,height=820)
+ page=browser.new_page(viewport=viewport)
  errors=[];msg=[]
  page.on('pageerror',lambda e: errors.append(str(e)))
  page.on('console',lambda e: msg.append(e.text) if e.type in ('warning','error') else None)
  page.route('**/city/metro-tapiola-preview.rc',lambda r:r.fulfill(path=pack,content_type='application/octet-stream'))
- page.add_init_script("""localStorage.setItem('ratikka.v1.preferences',JSON.stringify({muted:true,quality:0,season:'summer',weather:'clouds',fov:66}))""")
+ page.add_init_script("""localStorage.setItem('ratikka.v1.preferences',JSON.stringify({muted:true,quality:%d,season:'summer',weather:'clouds',fov:66}))""" % (2 if args.quality=='high' else 0))
  page.goto(url+'/?qa&metro-preview=tapiola')
  page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")',timeout=90000)
  page.locator('#load').wait_for(state='hidden',timeout=90000)
@@ -78,6 +81,7 @@ with serve(ROOT/'web') as url,chromium() as browser:
  print('platform from H',page.evaluate("walkH('end',true)"),flush=True)
  page.screenshot(path=out/'03-platform.png')
  assert page.evaluate("ratikka.metro.journey.station.id==='2000103'&&!ratikka.metro.journey.access")
+ assert page.evaluate("(() => {ratikka.save();return ratikka.saved.station==='2000103'&&ratikka.saved.person.y===-24})()")
  page.locator('#world').focus()
  page.locator('#metro-actions [data-do=exits]').click()
  page.get_by_role('button',name='Exit H',exact=False).click()
@@ -90,5 +94,12 @@ with serve(ROOT/'web') as url,chromium() as browser:
  page.wait_for_function("!ratikka.metro&&ratikka.game.walking&&ratikka.game.walker.y>8",timeout=15000)
  print('exit at original supported deck',page.evaluate("ratikka.game.walker"),flush=True)
  page.screenshot(path=out/'04-deck-return.png')
+ assert page.evaluate("(() => {ratikka.save();return ratikka.saved.point.y>8})()")
+ page.reload()
+ page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")',timeout=90000)
+ page.locator('#load').wait_for(state='hidden',timeout=90000)
+ page.get_by_role('button',name='Continue',exact=False).click()
+ page.wait_for_function("!ratikka.loading&&ratikka.playing&&ratikka.game.walking&&ratikka.game.walker.y>8",timeout=60000)
+ print('continue restored deck level',page.evaluate("ratikka.game.walker"),flush=True)
  print('warnings',msg[-10:],flush=True)
  assert not errors,errors

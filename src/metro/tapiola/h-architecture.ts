@@ -28,7 +28,7 @@ function parts(root:Group){
   return {box,board,dispose(){for(const f of disposable)f();root.removeFromParent();root.clear()}}
 }
 
-export function helmakujaFront(){
+export function helmakujaFront(streetView=false){
   const group=new Group(),p=parts(group)
   group.position.set(...H_POINT);group.rotation.y=Math.PI-H_BEARING
   // Modern framed glazing and a marked tactile route. Open split leaf in
@@ -41,9 +41,25 @@ export function helmakujaFront(){
     p.box(k*1.43,1.40,0,.56,2.65,.025,0x668c8d,.51)
     p.box(k*1.46,1.06,.025,.62,.034,.05,metal)
   }
-  p.box(0,-.013,-.67,2.9,.027,1.34,0x57534a)
-  p.box(0,.01,-.61,.153,.008,1.18,0xc0ad65)
-  p.board('Helmakuja  Fållgränden','H',0,2.55,.14,2.80)
+  const depth=streetView?3.72:1.34
+  p.box(0,-.013,-depth/2,2.9,.027,depth,0x57534a)
+  p.box(0,.01,-depth/2,.153,.008,depth-.08,0xc0ad65)
+  p.board('Helmakuja  Fållgränden','H',0,2.79,.154,2.22)
+  // Viewed from the raised street only: frame the signed opening with
+  // a shallow dark-ceilinged vestibule. Its apparent depth is fitted to
+  // the guide, not treated as an indoor wall or nav boundary.
+  if(streetView){
+    p.box(0,2.995,-depth/2,3.54,.132,depth,0x3e3b36)
+    p.box(-1.70,1.47,-depth/2,.16,2.94,depth,0x716e62)
+    p.box(1.70,1.47,-depth/2,.16,2.94,depth,0x827e72)
+    p.box(-.55,1.47,-depth+.04,2.30,2.94,.13,0x868175)
+    p.box(.966,1.44,-depth-.47,1.68,2.88,.085,0x655f55)
+    for(const z of [-.88,-2.62])p.box(0,2.914,z,2.56,.022,.081,0xe4ddca)
+    for(const x of [-1.4,1.4]){
+      p.box(x,.076,-depth/2,.074,.114,depth,0x383934)
+      p.box(x,1.10,-depth/2,.050,.044,depth-.32,0xadada1)
+    }
+  }
   return {group,dispose:p.dispose}
 }
 

@@ -282,7 +282,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const outside=daylight>=-150&&(!access?.route.lift||access.s<1.6)
     display.info.reset()
     if(daylight>=-350){
-      const night=stage.surface(camera,j.clock,paused?0:dt,outside)
+      const front=access?.route.lift?stage.city.tapiola:undefined
+      front?.showFront(false)
+      let night:number
+      try{night=stage.surface(camera,j.clock,paused?0:dt,outside)}finally{front?.showFront(true)}
       const sun=clamp((daylight+26)/32,0,1)
       light=light*(1-sun)+sun*((1-night*.72)*(1-cover)+.16*cover)
     }

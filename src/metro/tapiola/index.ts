@@ -98,7 +98,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
       // The mezzanine has a dark metal soffit over the platform, not the
       // visible underside of its top terrazzo. Offset a physical slab.
       if(room.kind==='overlook' || hub)cap(poly,-.128,0x353b42)
-      cap(poly,ceiling,hub?0x34383b:warm?0x535759:0x71777b)
+      cap(poly,ceiling,room.id==='helmakujaEntrance'?0x343330:hub?0x34383b:warm?0x535759:0x71777b)
       // Floor grip is kept entirely off the straight approach to both
       // lower banks. Do not copy the copyrighted artwork or footprints.
     }
@@ -146,7 +146,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
         facingBox(q,r,2.64,2.72,ink)
         plain.box(q[0],q[1]+.09,q[2],.062,2.55,.062,steel)
       }else{
-        facingBox(q,r,.115,vertical,white)
+        facingBox(q,r,.115,vertical,room.id==='helmakujaEntrance'?0xb1aaa0:room.id==='helmakujaLiftL'?0xc2c3bd:white)
         const f=LERP(q,r,.995)
         facingBox(f,r,.121,vertical,0xbbbdba)
         if(room.kind==='terminal'){
