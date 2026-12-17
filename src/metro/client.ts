@@ -340,7 +340,7 @@ export class MetroClient {
       if(!j.toggleDoors())tell('Stop at a platform to operate the doors.')
     }else if(name==='take'){
       if(j.takeOver())this.role()
-      else tell('Take the controls at a stop with the doors open.')
+      else tell(this.service.tapiola?'This private Metro preview uses the timetable. Manual driving is not enabled.':'Take the controls at a stop with the doors open.')
     }else if(name==='hud'){
       a.hidden=!a.hidden;a.input.draw()
     }else if(name==='map')this.diagram()
@@ -393,7 +393,8 @@ export class MetroClient {
     }else if(stations.some(s=>s.platforms)){
       transfer=' At Kalasatama, choose Other platform or press R to cross by the concourse. Then press T to wait for a train.'
     }
-    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. Walk towards a metro entrance or exit to use the escalators. Keep right to ride. When Change exit appears inside a shared hall, press R or tap it to choose another way out. Use E for a quick transfer or to board at an open door. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C or 1–3 to change views, H to toggle the HUD, M for the line diagram. Press Q at an open door to take the controls. Space opens or closes the doors. Hold W / Up for power, S / Down to brake into platforms manually, F for emergency brake. Automatic protection keeps a gap to the train ahead and stops at the end of the playable section.</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
+    const driving=this.service.tapiola?' This private preview uses the timetable. Manual driving is not enabled.':' Press Q at an open door to take the controls. Space opens or closes the doors. Hold W / Up for power, S / Down to brake into platforms manually, F for emergency brake. Automatic protection keeps a gap to the train ahead and stops at the end of the playable section.'
+    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. Walk towards a metro entrance or exit to use the escalators. Keep right to ride. When Change exit appears inside a shared hall, press R or tap it to choose another way out. Use E for a quick transfer or to board at an open door. T waits for the next train on your side of the platform.</p><h3>On the train</h3><p>Press C or 1–3 to change views, H to toggle the HUD, M for the line diagram.'+driving+'</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
   }
   locate(p:{x:number;z:number;index?:number},focus=false){
     const j=this.world?.journey
@@ -490,7 +491,7 @@ export class MetroClient {
         hint=this.world.view==='cab'?(a.settings.hints?guidance:''):`${speed} / ${limit} km/h`+(guidance?' · '+guidance:'')
         if(here!==undefined)buttons+=btn('doors',f.doors>.5?'Close doors':'Open doors','Space')
       }else{
-        if(available&&stop<j.route.stops.length-1)buttons+=btn('take','Drive','Q')
+        if(!this.service.tapiola&&available&&stop<j.route.stops.length-1)buttons+=btn('take','Drive','Q')
         hint=''
       }
       if(available)buttons+=btn('transfer','Step off','E')

@@ -27,7 +27,7 @@ import {Neighbours} from './street.js'
 import {decorate} from './decoration.js'
 import {createTrack} from './track.js'
 import {readSceneData} from './scene-data.js'
-import {readMetro} from '../metro/data.js'
+import {readMetro,readTapiolaPreview} from '../metro/data.js'
 
 export interface StageSettings {
   quality:0|1|2
@@ -90,6 +90,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return v
   })
   const cityP=trackLoad(file('city.json'),.5)
+  const localTapiola=(location.hostname==='127.0.0.1'||location.hostname==='localhost')&&
+    new URLSearchParams(location.search).get('metro-preview')==='tapiola'
   const extrasP=cityP.then(cityRaw=>{
     const extras=cityRaw&&typeof cityRaw==='object'&&'extras' in cityRaw&&Array.isArray(cityRaw.extras)?cityRaw.extras:[]
     const has=(name:string)=>extras.includes(name)
@@ -97,7 +99,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       has('piers.rc')?trackLoad(file('piers.rc'),.5):undefined,
       has('signals.rc')?trackLoad(file('signals.rc'),.5):null,
       has('marine.rc')?trackLoad(file('marine.rc'),.5):undefined,
-      has('metro.rc')?trackLoad(file('metro.rc').then(readMetro).catch(error=>{
+      (has('metro.rc')||localTapiola)?trackLoad(
+        (localTapiola?file('metro-tapiola-preview.rc').then(readTapiolaPreview):file('metro.rc').then(readMetro)).catch(error=>{
         console.warn('Metro unavailable',error)
         return undefined
       }),.5):undefined

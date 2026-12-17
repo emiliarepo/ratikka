@@ -60,7 +60,7 @@ def section():
     return result
 
 
-def tap_leg(pbf):
+def tap_leg(pbf, *, full_axes=False):
     a = json.loads((ROOT/'sources/metro/west.json').read_text())[0]
     spec = {'stations':[TAPIOLA,a],'tracks':[
         {'relations':[2390282],'ways':[207528201,559436179,207518504,207528203,207528202]},
@@ -75,7 +75,7 @@ def tap_leg(pbf):
         length = abs(aa-tap)
         sample = tap + np.sign(aa-tap)*np.linspace(0,length,int(np.ceil(length))+1)
         positions = [full.interpolate(s).coords[0] for s in sample]
-        yield float(length),np.array(positions)
+        yield (full if full_axes else (float(length),np.array(positions)))
 
 
 def surface_height(terrain,points):

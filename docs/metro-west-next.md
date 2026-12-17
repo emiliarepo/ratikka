@@ -152,3 +152,42 @@ Drive is always 1×. The shared app clamps each frame to 0.33 seconds of simulat
 ## Deferred eastern path
 
 [Herttoniemi clearance audit](metro-herttoniemi.md) remains open. City of Helsinki's [2009 proposal sections](https://www.hel.fi/hel2/ksv/liitteet/2009_kaavakuvat/herttoniemi_keskus_viitesuunnitelma.pdf#page=19) help analyse why the solid building models conflict, but they describe a proposal and are not an as-built N2000 rail reference. Preserve traffic and landings at Naurissalmi/Kipparlahti and derive the correct building openings or underpasses rather than raising stations or farming out a cosmetic overlap.
+
+## Local, scheduled Tapiola authoring preview (separate from the production pack)
+
+The stock exact platform fit above still fails; the flag does **not** retune the 3.5 m test.
+A local authoring candidate can use the published 90 m deck, a declared near −24 m platform
+hypothesis and the mapped adjacent tracks with bounded smoothing, independently checking
+physical fit. It preserves the exact 12-stop comparison pack and leaves ordinary build,
+city selection and gameplay untouched. It does not certify surveyed ends, an actual
+turnback speed, HSL vehicle assignments or real signal locations.
+
+The local preview adds the Aalto–Tapiola passenger leg to both timetable lines and renders
+closed-door M2 movements on the separate mapped pocket, explicitly distinguishing through
+runs from the real drop-off-only and boarding-only terminal calls. The simulated pairing
+stays with the same four-car train through a full stop and cab change, reserves the main
+track and fork, and checks opposing swept body clearances. The public timetable does not
+publish vehicle blocks; this pairing is an operationally plausible simulation, not observed.
+Manual driving and takeover are disabled for the private pack; arbitrary player holds
+are not covered by its fixed-timetable interlocking. Existing ordinary Metro driving is
+unchanged. No phantom entrance is added merely to populate the route picker.
+
+Build the guarded pack out of the pinned 12-stop archive and source caches:
+
+```sh
+.venv/bin/python -m qa.metro_tapiola_drive --experimental tapiola-local-v1 \
+  --output .local/tapiola-drive/metro-tapiola-preview.rc
+.venv/bin/python -m qa.metro_tapiola_drive_audit \
+  --pack .local/tapiola-drive/metro-tapiola-preview.rc \
+  --terrain .local/sources/extent/helsinki/raw/terrain.tif \
+  --pocket-terrain .local/sources/extent/raw/L4131H.tif
+npm run build
+node --test tests/tapiola-drive.test.mjs tests/tapiola-interlocking.test.mjs
+.venv/bin/python qa/metro_tapiola_ride.py --pack .local/tapiola-drive/metro-tapiola-preview.rc
+```
+
+The browser QA mounts the alternative file only in its own local server session.
+The preview reader requires a loopback host and `?metro-preview=tapiola`; it reads/writes
+separate Continue storage and cannot replace the production city asset. The unchanged
+browser parser rejects the preview payload under the normal city URL. The experiment is
+not an application release or authorization to widen the supported pack list.
