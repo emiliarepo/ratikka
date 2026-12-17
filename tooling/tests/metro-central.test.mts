@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {Group,Raycaster,Texture,Vector3} from 'three'
+import {accessPoints} from '../web/metro/entrances/index.js'
+import {compassFrame} from '../web/metro/central/kompassi.js'
+import {centralHall} from '../web/metro/central/hall.js'
+import {passage} from '../web/metro/passage/layout.js'
+import {Batch,type Point,type Station} from '../web/metro/stations/frame.js'
+
+// The six public entrances and existing berths in docs/metro-sources.md.
+// Keep coverage available to CI without an archived city.
+const kamppi:Station={
+  id:'1000102',fi:'Kamppi',sv:'Kampen',
+  platform:[[-817.7186,-15,141.4597],[-718.3872,-15,74.1301],[-737.1104,-15,46.2804],[-836.5954,-15,113.3828]],
+  entrances:[
+    {id:'n14258325022',label:'A',x:-890,z:140,y:16.38,landing:[-826.006,-15,113.847]},
+    {id:'n256267084',label:'D',x:-658,z:32,y:10.16,landing:[-746.323,-15,57.921]},
+  ],
+}
+const railway:Station={
+  id:'1000103',fi:'Rautatientori',sv:'Järnvägstorget',
+  platform:[[-391.8002,-22,-41.3521],[-267.9284,-22,-46.9889],[-268.7324,-22,-73.3304],[-392.6203,-22,-68.0605]],
+  entrances:[
+    {id:'n189437356',label:'A',x:-317,z:-93,y:4.14,landing:[-342.898,-22,-58.118]},
+    {id:'n1369465775',label:'B',x:-305,z:42,y:4.25,landing:[-342.942,-22,-59.21]},
+  ],
+}
+const university:Station={
+  id:'1000104',fi:'Helsingin yliopisto',sv:'H:fors universitet',
+  platform:[[139.5761,-22,-237.0139],[206.4835,-22,-369.0268],[171.6629,-22,-385.9954],[97.4807,-22,-257.929]],
+  entrances:[
+    {id:'n4435014124',label:'A',x:87,z:-160,y:6.28,landing:[113.841,-22,-254.267]},
+    {id:'n2246154380',label:'B',x:73,z:-254,y:6.01,landing:[113.841,-22,-254.267]},
+  ],
+}
+const routes=(s:Station)=>accessPoints([s]).map(p=>passage(s,p,0))
+
+test('Kompassitaso and Opintoputki converge; Kamppi entrances descend at opposite ends',()=>{
+  for(const station of [railway,university,kamppi]){
+    const [a,b]=routes(station)
+    for(const delta of [-5,0,9,23]){
+      const p=a.sample(a.flights.at(-1)!.s+delta),q=b.sample(b.flights.at(-1)!.s+delta)
+      const gap=Math.hypot(p.x-q.x,p.z-q.z,p.y-q.y)
+      if(station===kamppi)assert.ok(gap>70)
+      else assert.ok(gap<.001,station.fi+' main bank is split by '+gap+'m')
+    }
+  }
+})
+
+test('both Asematunneli approaches reach opposite side flights in the same Kompassitaso',()=>{
+  const [a,b]=routes(railway)
+  assert.equal(a.label,'A')
+  assert.equal(b.label,'B')
+  const e=a.hall!.end
+  const toWorld=compassFrame(a.sample(e),e)
+  for(const [route,k] of [[a,1],[b,-1]] as const){
+    const flight=route.flights[1]
+    assert.equal(flight.run,7.5)
+    for(const d of [0,flight.run]){
+      const [x,y,z]=toWorld([e-1.6-d,d?0:3.4,k*10.45])
+      const p=route.sample(flight.s+d)
+      assert.ok(Math.hypot(p.x-x,p.y-y,p.z-z)<.001)
+    }
+  }
+})
+
+test('the Vilhonkatu approach descends continuously without carrying a stationary player',()=>{
+  const [,b]=routes(university)
+  const [a,e]=[b.breaks[2],b.breaks[3]]
+  assert.ok(e-a>40)
+  assert.ok(b.sample(a).y-b.sample(e).y>5)
+  for(let s=a+.1;s<e;s+=.2){
+    assert.equal(b.sample(s).carry,0)
+    assert.ok(b.sample(s).slope<0)
+    assert.ok(b.sample(s).y<b.sample(s-.05).y)
+  }
+})
+
+test('turning round on the deck must not select the other Rautatientori exit',()=>{
+  for(const r of routes(railway)){
+    const p=r.sample(r.length)
+    const x=p.x+1.2*Math.sin(p.bearing),z=p.z-1.2*Math.cos(p.bearing)
+    const dist=({landing:[u,,v]}:Station['entrances'][number])=>Math.hypot(x-u,z-v)
+    const closest=railway.entrances.slice().sort((a,b)=>dist(a)-dist(b))[0]
+    assert.equal(r.label,closest.label)
+  }
+})
+
+for(const station of [kamppi,railway,university]){
+  for(const route of routes(station))test(station.fi+' '+route.label+' has a walkable level hall leading straight onto its bank',()=>{
+    const {flights,hall,sample}=route
+    assert.ok(hall)
+    assert.equal(hall.activeExit,route.label)
+    assert.equal(flights.length,station===railway?3:station===university&&route.label==='A'?2:1)
+    assert.equal(hall.hasCompass,station===railway)
+    assert.equal(flights.at(-1)!.s,hall.end)
+    assert.ok(hall.obstacles.every(o=>Math.abs(o.offset)-o.halfOffset>1.65))
+    const world=hall.hasCompass?compassFrame(sample(hall.end),hall.end):([s,h,d]:Point):Point=>{
+      const p=sample(s,d)
+      return [p.x,p.y+h,p.z]
+    }
+    const group=new Group(),t=new Texture()
+    const buffers={plain:new Batch(world),tiles:new Batch(world,t),lining:new Batch(world,t),
+      studs:new Batch(world,t),hallSigns:new Batch(world,t)}
+    centralHall(hall,buffers,true)
+    const dispose=Object.values(buffers).map(b=>b.finish(group))
+    group.updateMatrixWorld(true)
+    const down=new Raycaster(new Vector3(),new Vector3(0,-1,0))
+    const p=sample(hall.start)
+    for(const d of [-1.34,0,1.34]){
+      if(hall.hasCompass){
+        // The turning area is shared geometry, not a second ribbon floor.
+        for(let s=flights[1].s+flights[1].run+.24;s<hall.start;s+=.37){
+          const {x,y,z}=sample(s,d)
+          down.ray.origin.set(x,y+hall.ceiling+.2,z)
+          const heights=down.intersectObject(group).map(hit=>hit.point.y-y)
+          assert.ok(heights.some(h=>Math.abs(h)<.03)&&heights.every(h=>h<.03||h>2.33),
+            'obstructed lower turn at '+[s,d,heights])
+        }
+      }
+      for(let s=hall.start+.2;s<hall.end;s+=.97){
+        const {x,y,z,bearing,carry}=sample(s,d)
+        assert.equal(carry,0)
+        assert.equal(y,p.y)
+        assert.equal(bearing,p.bearing)
+        down.ray.origin.set(x,y+hall.ceiling+.2,z)
+        const hits=down.intersectObject(group).map(hit=>hit.point.y-y)
+        assert.ok(hits.some(h=>Math.abs(h)<.03))
+        assert.ok(hits.some(h=>h>2.33)&&hits.every(h=>h<.03||h>2.33))
+      }
+      const a=sample(hall.start-.12,d)
+      const ray=new Raycaster(new Vector3(a.x,a.y+1.66,a.z),new Vector3(Math.sin(a.bearing),0,-Math.cos(a.bearing)),0,hall.end-hall.start+.24)
+      assert.equal(ray.intersectObject(group).length,0,'obstructed through lane at '+d)
+    }
+    dispose.forEach(f=>f())
+    t.dispose()
+  })
+}
