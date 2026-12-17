@@ -12,7 +12,7 @@ export function harbourBranch(group:Group,joint:HarbourJoint,station:Station,flo
     return [p.x,p.y+h,p.z]
   }
   const main=new Batch(toWorld),tiles=new Batch(toWorld,floor)
-  const skins=westPanels(toWorld,station,'B',high,true)
+  const skins=westPanels(toWorld,station,'B',high,'exit')
   const segments=Math.ceil(L/(high?.18:.26))
   for(let i=0;i<segments;i++){
     const a=L*i/segments,b=L*(i+1)/segments
@@ -31,7 +31,7 @@ export function harbourBranch(group:Group,joint:HarbourJoint,station:Station,flo
   // level open, with only the small illuminated fascia below the soffit.
   const s=L-.074
   main.box(s,H-.297,0,.084,.3,2.1,0x44484c)
-  skins.panel('blade',[s+.046,H-.277,-1.03],[s+.046,H-.277,1.03],[s+.046,H-.032,1.03],[s+.046,H-.032,-1.03])
+  skins.panel('blade',[s+.046,H-.277,1.03],[s+.046,H-.277,-1.03],[s+.046,H-.032,-1.03],[s+.046,H-.032,1.03])
   const release=[main.finish(group),tiles.finish(group),skins.finish(group)]
   return ()=>release.forEach(f=>f())
 }
