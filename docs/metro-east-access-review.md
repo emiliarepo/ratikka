@@ -46,11 +46,16 @@ python -m unittest qa.metro_east_surface_test
 
 For Siilitie B specifically, `python -m qa.metro_siilitie_lift_view` checks
 the actual station mesh in both graphics tiers. Every level has an aperture
-only when the matching gate opens; shoulder and head rays must clear in both
-directions, while both doors block throughout travel. The cab's rendered
-floor follows the modeled Y on every sampled frame while the hall slab does
-not seal the empty shaft. This identifies a real render/contact envelope for
-future admission. Outdoor masks, player input, simulation saves, and compiled
+only when the matching gate opens; shoulder and head rays clear in both
+directions, while both doors block throughout travel. The moving floor and
+one-time admission use the same height. Empty calls move only the cabin;
+when carrying, consume `passengerY` and preserve the rider's X/Z and view.
+Both graphics tiers passed 3,340 motion states, 216 open door/body rays,
+2,520 closed/moving barriers and 2,610 floor rays each. The same branch
+checks 384 occupied cycles under 15/60 Hz and irregular time steps, and the
+small archived A/B terrain changes agree exactly across surrounding tile
+seams without mutating an existing tile. This identifies a real render and
+contact envelope for future admission. Outdoor masks, player input, simulation saves, and compiled
 rail registry still require separately tested integration.
 
 The first probe samples actual triangle meshes and the raw blocked grid.

@@ -50,14 +50,14 @@ export function siiliLiftMotion(levels:SiiliLevels,initial:Level='street'){
       car,passengerY:carrying?car[1]:undefined}
   }
   function dispatch(to:Level,carry:boolean){
-    if(phase!=='idle'||to===station||carrying)return false
+    if(phase!=='idle'||to!==alternate(station)||carrying)return false
     carrying=carry;phase='closing';time=0
     return true
   }
   // Standing at the landing can summon an EMPTY car. Only an explicit,
   // admitted ride is allowed to supply a new world pose for the passenger.
   const summon=(to:Level)=>dispatch(to,false)
-  const ride=(to:Level,aboard:boolean)=>aboard&&dispatch(to,true)
+  const ride=(to:Level,aboard:boolean)=>aboard===true&&dispatch(to,true)
   const leave=()=>{if(phase!=='idle'||!carrying)return false;carrying=false;return true}
   function step(dt:number){
     if(!Number.isFinite(dt)||dt<0)throw Error('Siilitie lift clock')
