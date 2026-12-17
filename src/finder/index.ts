@@ -136,7 +136,7 @@ export class Finder{
         const b=document.createElement('button')
         b.className='find-row';b.dataset.id=e.entrance
         b.innerHTML='<span class="line-no" style="background:#e43e13">M</span>'+
-          '<span><strong>'+esc(e.fi)+' '+esc(e.label)+'</strong><small>'+
+          '<span><strong>'+esc(e.fi)+' '+esc(e.towards?'↑ '+e.label:e.label)+'</strong><small>'+
           esc([e.street,e.sv].filter(Boolean).join(' · '))+'</small></span>'+icon('walk')
         b.onclick=()=>this.pick(e,b)
         list.append(b)

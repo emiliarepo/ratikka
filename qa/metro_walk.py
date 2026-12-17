@@ -27,7 +27,26 @@ def check(browser, url, args):
            while(a.metro&&ticks++<limit){
              const j=a.metro.journey,k=j.access
              if(end==='return'&&k||end!=='return'&&(!k||k.reached))break
-             if(end==='ride'&&k.route.sample(k.s).carry&&k.s>4)break
+             // Branch doors turn through a real junction. Steer at the
+             // centreline; never overwrite the walker's position here.
+             const hall=k?.route.hall
+             if(hall&&!k.inSideCorridor&&k.s>hall.start&&k.s<hall.end){
+               const leg=k.inbound?'in':'out'
+               window.visited[leg]=hall.stationId
+             }
+             const link=k?.route.keila?.link
+             const h=link??k?.route.harbour
+             if(h&&h.b===window.requestedDoor&&!k.inSideCorridor&&window.turned!==k){
+               // Approach the centre of the inbound lane (+0.90 m)
+               // from either side. The other belt carries riders up.
+               const inbound=k.inbound&&(link?(k.offset-.9)*link.sign<=0:k.offset<=.08)
+               const outbound=!k.inbound&&k.s<=h.gateS+.04
+               if(inbound||outbound){
+                 j.person.bearing=k.route.sample(h.gateS).bearing+(outbound?(link?.sign??1)*Math.PI/2:0)
+                 window.turned=k
+               }
+             }
+             if(end==='ride'&&!k.inSideCorridor&&k.route.sample(k.s).carry&&k.s>4)break
              if(end==='landing'&&k.remaining<=4)break
              if(end==='threshold'&&k.remaining<1.6)break
              step(performance.now()+ticks*1000/hz,1/hz)
@@ -48,16 +67,23 @@ def check(browser, url, args):
         page.evaluate("""async i=>{
            window.arrival=null
            const a=ratikka,e=a.subway.points[i]
+           window.requestedDoor=e.entrance
+           window.visited={}
+           window.turned=null
            await a.start({mode:'walk',key:e.key,time:43200,
               point:{...e,x:e.x+2*Math.sin(e.bearing),z:e.z-2*Math.cos(e.bearing),bearing:e.bearing+Math.PI}})
         }""",i)
         page.wait_for_function('ratikka.playing&&ratikka.game.walking&&!ratikka.loading')
         page.wait_for_function("document.getElementById('load').hidden")
+        page.wait_for_function('ratikka.subway.pickup?.entrance===window.requestedDoor',timeout=4000)
         snap('1-door')
         page.keyboard.down('w')
         page.wait_for_function('!!ratikka.metro?.journey.access',timeout=6500)
         page.evaluate("""()=>{
           const a=ratikka,w=a.metro,j=w.journey
+          const k=j.access
+          if(!k.inbound||k.entrance!==window.requestedDoor||k.route.station.id!==j.station.id)
+            throw Error('wrong walk-in link '+window.requestedDoor)
           j.advance(.6,{forward:1})
           window.drawWalk()
         }""")
@@ -94,6 +120,13 @@ def check(browser, url, args):
         station=page.evaluate("window.stepWalk('platform')")
         assert not station[1] and station[4]<.14,(i,station)
         page.keyboard.up('w')
+        reached=page.evaluate('''i=>{
+          const j=ratikka.metro.journey,e=ratikka.subway.points[i]
+          const [x,y,z]=j.station.entrances.find(d=>d.id===e.entrance).landing
+          return e.station===j.station.id&&window.visited.in===e.station&&
+            Math.hypot(j.person.x-x,j.person.y-y,j.person.z-z)<.14
+        }''',i)
+        assert reached,(i,'wrong inbound hall or deck')
         snap('5-platform')
         page.evaluate("""()=>{
             const a=ratikka,j=a.metro.journey
@@ -105,6 +138,14 @@ def check(browser, url, args):
         back=page.evaluate("window.stepWalk('return')")
         assert back[1] and back[0]<args.hz*5,(i,station,back)
         page.evaluate("window.stepWalk('threshold')")
+        if page.evaluate("window.requestedDoor==='n1369465775'"):
+            label=page.text_content('#metro-route')
+            assert label.startswith('Via B · '),label
+        correct=page.evaluate('''i=>{
+          const k=ratikka.metro.journey.access,e=ratikka.subway.points[i]
+          return !k.inbound&&window.visited.out===e.station&&k.exitEntrance===e.entrance&&k.exitLabel===e.label
+        }''',i)
+        assert correct,(i,'wrong outbound hall, street key or label')
         snap('6-return')
         page.evaluate("window.stepWalk('street')")
         page.keyboard.up('w')

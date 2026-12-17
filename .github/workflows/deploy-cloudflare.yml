@@ -5,6 +5,18 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      release_preview:
+        description: "Preview-only on a release/* ref; never production"
+        type: boolean
+        default: false
+      expected_preview_revision:
+        description: "Exact immutable city SHA in the release ref for preview-only runs"
+        type: string
+        required: false
+      exact_preview_url:
+        description: "Optional hash-addressed same-project Pages preview already built from this exact main commit"
+        type: string
+        required: false
       skip_smoke:
         description: 'Skip live post-deploy smoke verification'
         type: boolean
@@ -21,6 +33,9 @@ permissions:
 jobs:
   deploy:
     name: Package & Deploy (Cloudflare Pages + R2)
+    if: >-
+      (github.ref == 'refs/heads/main' && inputs.release_preview != true) ||
+      (github.event_name == 'workflow_dispatch' && inputs.release_preview == true && startsWith(github.ref, 'refs/heads/release/'))
     runs-on: ubuntu-latest
     env:
       CF_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'ratikka' }}
@@ -33,8 +48,13 @@ jobs:
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RELEASE_PREVIEW: ${{ inputs.release_preview }}
         run: |
           if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCT" ]; then
+            if [ "$RELEASE_PREVIEW" = true ]; then
+              echo "::error::Preview credentials missing; no deployment attempted"
+              exit 1
+            fi
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Cloudflare Pages secrets are not configured yet. See docs/web-edition.md for setup."
           else
@@ -63,12 +83,49 @@ jobs:
 
       - name: Package client & audio for Cloudflare Pages (/city/* served from R2)
         if: steps.check.outputs.configured == 'true'
+        env:
+          RELEASE_PREVIEW: ${{ inputs.release_preview }}
+          EXPECTED_PREVIEW_REVISION: ${{ inputs.expected_preview_revision }}
+          EXACT_PREVIEW_URL: ${{ inputs.exact_preview_url }}
         run: |
           python3 scripts/package_site.py --no-city --out .local/cloudflare
+          if [ "$RELEASE_PREVIEW" = true ]; then
+            [[ "$EXPECTED_PREVIEW_REVISION" =~ ^[a-f0-9]{64}$ ]]
+            test "$(git show HEAD:deploy/city.sha256)" = "$EXPECTED_PREVIEW_REVISION"
+            test -z "$EXACT_PREVIEW_URL"
+          elif [ -n "$EXACT_PREVIEW_URL" ]; then
+            python3 scripts/city_release.py "$EXACT_PREVIEW_URL" --live --pages-preview-project "$CF_PAGES_PROJECT"
+          else
+            python3 scripts/city_release.py "$LIVE_URL"
+          fi
+
+      - name: Check preview project and matching CITY_BUCKET binding (read-only)
+        if: steps.check.outputs.configured == 'true' && inputs.release_preview == true
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 scripts/pages_preview_guard.py
+
+      - name: Deploy isolation branch preview (never main)
+        id: preview
+        if: steps.check.outputs.configured == 'true' && inputs.release_preview == true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy .local/cloudflare/dist --project-name="${{ env.CF_PAGES_PROJECT }}" --branch=ratikka-metro16-qualification --commit-dirty=true
+
+      - name: Verify ordinary warm GETs against the exact hash-addressed Pages preview
+        if: steps.check.outputs.configured == 'true' && inputs.release_preview == true
+        env:
+          DEPLOYMENT_URL: ${{ steps.preview.outputs.deployment-url }}
+        run: |
+          python3 scripts/city_release.py "$DEPLOYMENT_URL" --live --pages-preview-project "$CF_PAGES_PROJECT"
+          printf "Verified exact Pages preview: %s\n" "$DEPLOYMENT_URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Deploy to Cloudflare Pages (with R2 /city/* Pages Function)
         id: pages
-        if: steps.check.outputs.configured == 'true'
+        if: steps.check.outputs.configured == 'true' && inputs.release_preview != true && github.ref == 'refs/heads/main'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -76,47 +133,5 @@ jobs:
           command: pages deploy .local/cloudflare/dist --project-name="${{ env.CF_PAGES_PROJECT }}" --branch=main --commit-dirty=true
 
       - name: Post-deploy live smoke check (Pages + R2 /city/*)
-        if: steps.check.outputs.configured == 'true' && inputs.skip_smoke != true
-        env:
-          DEPLOY_URL: ${{ steps.pages.outputs.deployment-url }}
-        run: |
-          python3 - <<'PY'
-          import json, os, time, urllib.request
-          from pathlib import Path
-
-          base = (os.environ.get("LIVE_URL") or os.environ.get("DEPLOY_URL") or "").rstrip("/")
-          assert base, "No live URL to verify"
-          expected_og = Path(".local/cloudflare/dist/identity/ratikka-helsinki.png").read_bytes()
-
-          def fetch(path):
-              req = urllib.request.Request(base + path, headers={"User-Agent": "ratikka-ci-smoke/1.0"})
-              with urllib.request.urlopen(req, timeout=20) as r:
-                  return r.status, r.read()
-
-          for attempt in range(4):
-              try:
-                  s_root, b_root = fetch("/")
-                  s_data, _ = fetch("/data.html")
-                  s_city, b_city = fetch("/city/city.json")
-                  s_og, b_og = fetch("/identity/ratikka-helsinki.png")
-                  assert s_root == 200 and b"RATIKKA" in b_root
-                  assert s_data == 200
-                  assert s_city == 200
-                  meta = json.loads(b_city)
-                  assert meta.get("cells"), "Empty city.json cells"
-                  first_tile = meta["cells"][0]
-                  s_tile, b_tile = fetch(f"/city/tiles/{first_tile}.rc")
-                  assert s_tile == 200 and len(b_tile) > 64, f"Bad tile {first_tile}"
-                  assert s_og == 200 and b_og == expected_og, "Open Graph PNG mismatch"
-                  print(
-                      f"Live smoke check PASS on {base} "
-                      f"(R2 city.json {len(meta['cells'])} tiles, tile {first_tile}.rc {len(b_tile):,} bytes, "
-                      f"OG PNG {len(b_og):,} bytes exact match)"
-                  )
-                  break
-              except Exception as err:
-                  if attempt == 3:
-                      raise
-                  print(f"Retry {attempt + 1} after: {err}")
-                  time.sleep(5)
-          PY
+        if: steps.check.outputs.configured == 'true' && inputs.release_preview != true && (inputs.skip_smoke != true || inputs.exact_preview_url != '')
+        run: python3 scripts/city_release.py "$LIVE_URL" --live

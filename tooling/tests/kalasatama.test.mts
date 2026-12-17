@@ -52,7 +52,9 @@ for(const quality of ['light','high'] as const)for(const hz of [15,60]){
       }
       train.group.updateMatrixWorld()
       for(const entrance of station.entrances){
-        const p=new Vector3(...entrance.landings[d.id])
+        const landing=entrance.landings[d.id]
+        assert.ok(landing,'legacy Kalasatama doors are served on both sides')
+        const p=new Vector3(...landing)
         assert.ok(room.obstacles.every(o=>Math.hypot(p.x-o.x,p.z-o.z)>o.radius+.5))
         const up=new Raycaster(p.add(new Vector3(0,.01,0)),new Vector3(0,1,0),0,2.2)
         assert.equal(up.intersectObjects([room.group,shell.group]).length,0)

@@ -56,10 +56,33 @@ export function finishes(){
   return {stone,floor,tactile}
 }
 
+// Direction signs name the HSL services rather than the artificial ends
+// of the playable segment. The map below still shows only playable stops.
+const termini=[
+  [['Vuosaari','Nordsjö'],['Mellunmäki','Mellungsbacka']],
+  [['Kivenlahti','Stensvik'],['Tapiola','Hagalund']]
+] as const
+
+function serviceBoard(c:CanvasRenderingContext2D,y:number,direction:number){
+  termini[direction].forEach(([fi,sv],index)=>{
+    const at=y+43+index*74
+    c.fillStyle='#ce391b'
+    c.fillRect(12,at-33,107,66)
+    c.fillStyle='#fff'
+    c.font='bold 59px Arial'
+    c.fillText('M'+(index+1),22,at+3,88)
+    c.fillText(fi,144,at+3,398)
+    c.fillStyle='#f3e7d2'
+    c.font='53px Arial'
+    c.fillText(sv,560,at+3,446)
+  })
+}
+
 export function signs(station:Station,line:readonly Station[]){
   const east=line[line.length-1],west=line[0]
   const exits=station.entrances.map(e=>e.label).join(' · ')+'    Ulos'
-  const turns=station.id==='1000106'?[['←   '+exits,'Utgång'],['→   '+exits,'Utgång']]:[]
+  const atJunction=station.id==='1000104'||station.id==='1000106'||station.id==='2000101'
+  const turns=atJunction?[['←   '+exits,'Utgång'],['→   '+exits,'Utgång']]:[]
   const left=1+station.entrances.length,right=left+1
   const eastbound=left+turns.length
   const westbound=eastbound+1,diagram=eastbound+2,poster=eastbound+3,combined=eastbound+4
@@ -120,6 +143,10 @@ export function signs(station:Station,line:readonly Station[]){
       c.fillStyle=i===0?'#c93320':i<eastbound||i===combined?'#124b41':'#18232b'
       c.fillRect(0,y,1024,160)
       c.textBaseline='middle'
+      if((atJunction||station.id==='2000102')&&(i===eastbound||i===westbound)){
+        serviceBoard(c,y,i-eastbound)
+        return
+      }
       c.fillStyle='#f8f7ed'
       c.font=i===0?'bold 88px Arial':'bold 78px Arial'
       c.fillText(fi,32,y+85,550)

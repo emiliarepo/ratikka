@@ -119,12 +119,22 @@ test('daylight opens only the western pair and seals each throat against the bor
       assert.ok(field instanceof Mesh)
       const grid=daylight&&i>=5?193:49
       assert.equal(field.geometry.getAttribute('position').count,grid*grid+4*grid)
-      const streamed=terrain.create(tile,2,false,field.material)
-      assert.equal(streamed.children.length,daylight&&i>=5?4:0)
-      let indices=0
-      streamed.traverse(obj=>{if(obj instanceof Mesh)indices+=obj.geometry.index.count})
-      assert.equal(indices,field.geometry.index!.count)
-      streamed.userData.dispose(true)
+      // The single-mesh renderer must still retain the 1 m bore opening,
+      // all four skirts, and the same faces on desktop and mobile.
+      assert.equal(field.geometry.index!.count,6*((grid-1)**2+4*(grid-1)))
+      // A correctly sized, partially unfilled index buffer still leaves holes.
+      const skirts=field.geometry.index!.array.subarray(6*(grid-1)**2)
+      const skirtVertices=new Set([...skirts].filter(index=>index>=grid*grid))
+      assert.equal(skirtVertices.size,4*grid)
+      for(const mobile of [false,true]){
+        const streamed=terrain.create(tile,2,mobile,field.material)
+        assert.ok(streamed instanceof Mesh)
+        assert.equal(streamed.children.length,0)
+        assert.equal(streamed.material,field.material)
+        assert.deepEqual(streamed.geometry.getAttribute('position').array,field.geometry.getAttribute('position').array)
+        assert.deepEqual(streamed.geometry.index!.array,field.geometry.index!.array)
+        streamed.userData.dispose(true)
+      }
       field.userData.dispose()
     }
     const ray=new Raycaster(new Vector3(),new Vector3(p.tx,0,p.tz),0,8.5)

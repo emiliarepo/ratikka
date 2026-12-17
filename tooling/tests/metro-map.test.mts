@@ -24,6 +24,25 @@ test('entrance identity survives repeated letters, omitted tiles and future stat
   assert.ok(!('key' in entrances[1]))
 })
 
+test('Kaivopiha map pin is an approach north toward B, not the Kaivokatu entrance',()=>{
+  const station={
+    id:'1000103',fi:'Rautatientori',sv:'Järnvägstorget',platform:[],entrances:[
+      {id:'n1369465775',label:'B',x:-305,z:42,y:4.25,landing:[0,0,0] as [number,number,number]}
+    ]
+  }
+  const point={
+    station:station.id,entrance:'n1369465775',label:'B',x:-303.4,z:42,y:4.234,bearing:1.53,key:'12-0'
+  }
+  const {entrances:[row]}=metroLayer({
+    stations:[station],week:'',directions:[{id:0,trips:[],limits:[],points:[[0,-325,-22,-55],[20,-305,-22,-57]],
+      stops:[{station:station.id,s:9,side:'left',code:'x',stopId:'x'}]}]
+  },[point],()=>true)
+  assert.equal(row.towards,true)
+  assert.match(row.name,/Kaivopiha \/ Brunnsgården · ↑ B/)
+  assert.deepEqual([row.entrance,row.label,row.x,row.z,row.bearing],
+    [point.entrance,point.label,point.x,point.z,point.bearing])
+})
+
 test('the route stops exactly at the boarding positions between track samples',()=>{
   const points:[number,number,number,number][]=[[0,-40,1,0],[40,0,1,0],[60,0,1,20],[80,20,1,20]]
   const stops=[25,49,61.25].map(s=>({s,station:'stop',side:'left' as const,code:'xx',stopId:'x'}))
@@ -53,6 +72,12 @@ test('surface pins use the exact packed street approaches and bearings',{skip:!e
     assert.equal(doors.length,2)
     assert.match(doors[0].street,/Hermannin rantatie .*pohjoinen.*Hermanstads strandväg .*norr/)
     assert.match(doors[1].street,/Hermannin rantatie .*etelä.*Hermanstads strandväg .*söder/)
+  }
+  if(data.stations.some(s=>s.id==='2000101')){
+    const rows=entrances.filter(e=>e.station==='2000101')
+    assert.deepEqual(rows.map(e=>[e.label,e.street]),[
+      ['A','Keilaniementori'],['B','Keilaportti'],['F','Keilasatama'],['G','Keilaranta']
+    ])
   }
   for(const [i,{x,z,bearing,station,entrance,label}] of points.entries()){
     const row=entrances[i]

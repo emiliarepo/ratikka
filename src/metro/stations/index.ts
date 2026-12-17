@@ -1,3 +1,12 @@
+import {createTapiola} from '../tapiola/index.js'
+import {H_HALL_Y,H_POINT,isTapiolaH} from '../tapiola/h-route.js'
+import {createKeilaniemiPlatform} from '../keilaniemi/platform.js'
+import {KEILANIEMI} from '../keilaniemi/geometry.js'
+import {aaltoCrown,aaltoSeating,aaltoThreshold} from '../aalto/platform.js'
+import {AALTO_CAMPUS} from '../aalto/layout.js'
+import {centralPlatform,centralThreshold} from '../central/platform.js'
+import {harbourPlatform} from '../west/harbour.js'
+import {hakaniemiSeating,kurviEnds,kurviLanding} from '../east/platforms.js'
 import {Group} from 'three'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
 import {islandCeiling,islandRoof} from './islands.js'
@@ -16,7 +25,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   group.name=station.fi
   const frame=stationFrame(station)
   const {world,half,length,local,centre}=frame
-  const hall=profile,island=profile.island
+  const hall=profile,island=profile.island,corten=island==='corten'
   const grid=profile.ceilingStyle==='grid',blue=profile.pierStyle==='blue-pier'
   const harbour=profile.ceilingStyle==='harbour-vault',narrow=profile.vaultStyle==='narrow-barrel'
   const kurvi=profile.pierStyle==='kurvi-enamel'
@@ -45,7 +54,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     solid.quad(a,b,c,d,white,[1.9,1.9,1.9,1.9])
   }
 
-  if(island)islandCeiling(island,frame,solid,rock,high)
+  const roofDispose=corten?aaltoCrown(frame,solid,rock,high,group):undefined
+  if(island&&island!=='corten')islandCeiling(island,frame,solid,rock,high)
   for(const s of sides){
     const edge=(x:number,y:number,inset:number):Point=>[x,y,s*(half(x)-inset)]
     // A single barrel spans the narrow island. Its spring line meets both bore portals.
@@ -68,7 +78,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
         const pitch=.22*(high?24:14)/segments
         rock.quad(joint(0),joint(length),arc(length,next),arc(0,next),hall.vault,[l,l,r,r],length/5,pitch*.24,(i+.76)*pitch)
       }else{
-        rock.quad(arc(0,t),arc(length,t),arc(length,next),arc(0,next),hall.vault,[l,l,r,r],length/5,.22,i*.22)
+        rock.quad(arc(0,t),arc(length,t),arc(length,next),arc(0,next),harbour?0x807970:hall.vault,[l,l,r,r],length/5,.22,i*.22)
       }
       for(const x of [0,length]){
         const a=arc(x,t),b=arc(x,next)
@@ -78,15 +88,16 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     function wall(inset:number,y:number,h:number,color:number,light=1){
       solid.quad(edge(0,y,inset),edge(length,y,inset),edge(length,y+h,inset),edge(0,y+h,inset),color,[light*.62,light*.62,light,light])
     }
-    wall(-4.7,-1.7,island?5.9:4.73,0x646264)
+    wall(-4.7,-1.7,island&&!corten?5.9:4.73,0x646264)
     wall(-4.67,2.1,.95,0xe3ded3)
     wall(-4.64,2.01,.1,black)
     wall(-4.64,.35,.08,steel)
     wall(-4.63,-.52,.11,0xc59339)
     wall(0,-1.5,1.5,0x777579)
     wall(-.003,-.2,.19,0xb7b4ab)
-    if(!narrow&&!island)wall(7.18,3.61,.62,black)
-    if(!island)rock.quad(edge(0,3.03,-4.7),edge(length,3.03,-4.7),arc(length,0),arc(0,0),hall.vault,[.66,.66,.68,.68],length/5,.22,-.22)
+    if(harbour)wall(7,4.15,.03,0x535359)
+    else if(!narrow&&!island)wall(7.18,3.61,.62,black)
+    if(!island)rock.quad(edge(0,3.03,-4.7),edge(length,3.03,-4.7),arc(length,0),arc(0,0),harbour?0x807970:hall.vault,[.66,.66,.68,.68],length/5,.22,-.22)
     if(profile.rockRibs){
       // Articulated twin-bore shotcrete rock ribs and warm track-vault uplight cove (Sörnäinen).
       const {spacing,depth,color:ribColor,uplight}=profile.rockRibs
@@ -115,7 +126,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     for(let i=0;i<Math.round(length/period);i++){
       const x=i*period,end=x+period,m=x+period/2
       const p=(u:number,y:number,z:number)=>edge(u,y,z)
-      const color=profile.trackPanel
+      const color=harbour?0x273342:profile.trackPanel
       solid.quad(p(x+.06,.52,-4.65),p(end-.06,.52,-4.65),p(end-.06,1.94,-4.65),p(x+.06,1.94,-4.65),color,[.49,.49,.95,.95])
       if(i%5===0||i%5===2){
         const row=i%5===0?diagram:poster
@@ -146,13 +157,25 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
           lamp([x+.06,3.49,dz-.32],[end-.06,3.49,dz-.32],[end-.06,3.49,dz+.32],[x+.06,3.49,dz+.32])
         }
       }
-      for(const inset of narrow||island?[]:[1.5,5.75]){
+      if(harbour){
+        if(i%6===0&&m>12&&m<length-12){
+          const z=s*(half(m)-2.51)
+          box(m,2.77,z,.14,.53,2.72,black)
+          for(const d of sides)box(m,3.3,z+d*.86,.04,.606,.04,steel)
+          for(const k of sides){
+            const row=k*(landings[0][0]-m)>0?combined:s>0?eastbound:westbound
+            sign([m-k*.08,2.8,z-1.3*k],[m-k*.08,2.8,z+1.3*k],.47,row)
+          }
+        }
+        continue
+      }
+      for(const inset of narrow||island||kurvi?[]:[1.5,5.75]){
         const z=s*(half(m)-inset)
         box(m,3.65,z,period+.01,.16,.48,steel)
         lamp(p(x+.09,3.636,inset-.19),p(end-.09,3.636,inset-.19),p(end-.09,3.636,inset+.19),p(x+.09,3.636,inset+.19))
         box(m,3.8,z,.055,inset<2?3.49:2.51,.055,black)
       }
-      if(i%4===2&&m>15&&m<length-15){
+      if(!corten&&i%4===2&&m>15&&m<length-15){
         const z=s*(half(m)-(narrow?2.45:3.5))
         box(m,2.75,z,.15,.57,3.15,black)
         for(const k of sides){
@@ -160,7 +183,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
           box(m,3.32,z+k*1.25,.04,narrow?2.54:.55,.04,steel)
         }
       }
-      if(i%4===0&&m>18&&m<length-18){
+      if(!corten&&i%4===0&&m>18&&m<length-18){
         const z=s*(half(m)-(narrow?2.45:3.5))
         box(m,2.77,z,.14,.53,3.15,black)
         for(const d of sides)box(m,3.3,z+d*1.25,.04,narrow?2.54:.55,.04,steel)
@@ -187,7 +210,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
         }
         // Recessed rectangular white LED troffers over the aisle and platform edge.
         for(const inset of [1.9,4.6]){
-          const lx=m,lz=s*(half(m)-inset)
+          const lx=m+(inset>3?.91:0),lz=s*(half(m)-inset)
           box(lx,3.73,lz,1.7,.07,.44,0xd0d4d8)
           lamp([lx-.78,3.72,lz-.17],[lx+.78,3.72,lz-.17],[lx+.78,3.72,lz+.17],[lx-.78,3.72,lz+.17])
         }
@@ -213,17 +236,18 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     // Distance from the platform edge, then the light received from each fluorescent row.
     const bands=[[0,.52],[.42,.72],[.67,.81],[.98,.93],[1.32,1],[1.53,1.32],[1.78,1],[2.5,.83],[4,.59],[5.75,1.02],[7.2,.63],[8.45,.4],[9.6,.59]]
     if(island)bands.splice(8,5,[3.64,.86],[4,.97],[5.75,.91],[7.2,.69])
+    if(corten){bands[0]=[0,.74];bands[1]=[.37,.91];bands[2]=[.53,1.08]}
     if(narrow)bands.splice(9)
     const count=Math.round(length/period)*2
     for(let i=0;i<count;i++){
       const x=length*i/count,end=length*(i+1)/count
-      const l=i%2?1:.73,r=i%2?.73:1
+      const l=corten?.94:i%2?1:.73,r=corten?.96:i%2?.73:1
       for(let j=0;j<bands.length;j++){
         const [u,a]=bands[j],[v,b]=bands[j+1]??[half(x),.72]
         const [p,q]=strip(x,end,s,u,0)
         const [d,c]:Point[]=j===bands.length-1?[[x,0,0],[end,0,0]]:strip(x,end,s,v,0)
         const batch=j===2?dots:tiles
-        const tint=j===1?0x53545b:j===2?0xffffff:island&&(j===8||j===3&&i%2===0)?0x767980:hall.tile
+        const tint=corten?(j===1?0xead68a:j===2?0xeee9cf:hall.tile):j===1?0x53545b:j===2?0xffffff:island&&(j===8||j===3&&i%2===0)?0x767980:hall.tile
         batch.quad(p,q,c,d,tint,[l*a,r*a,r*b,l*b],(end-x)/(j===2?.62:3.2),(v-u)/(j===2?.31:3.2),u/3.2)
       }
     }
@@ -280,7 +304,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       for(let j=0;j<12;j++){
         const l=j/12,r=(j+1)/12
         const glow=.87+.24*Math.cos(3*j+i)
-        rock.quad(vault(a,l),vault(b,l),vault(b,r),vault(a,r),hall.vault,[glow,1.2,1.2,glow],1,.24,.24*j)
+        rock.quad(vault(a,l),vault(b,l),vault(b,r),vault(a,r),0x6a7074,[glow,1.2,1.2,glow],1,.24,.24*j)
         for(const x of [0,length])if(a===x||b===x){
           const p=vault(x,l),q=vault(x,r)
           solid.quad(p,q,[x,4.15,q[2]],[x,4.15,p[2]],hall.lining)
@@ -315,7 +339,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     }
   }
 
-  if(island){
+  if(corten)aaltoSeating(frame,solid,landings,block,sign,diagram,westbound,eastbound)
+  else if(island){
     for(const x of [16,32,64,80]){
       for(let j=-2;j<=2;j++)block(x+j*.76,0,.92)
       box(x,0,0,3.62,2.7,1.34,0x41454b)
@@ -335,56 +360,10 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   if(narrow){
     for(let x=16;x<length-9;x+=12){
       if(landings.some(([u])=>Math.abs(u-x)<12))continue
-      const s=x%24===4?1:-1
-      bench(x,0,s)
-      for(const k of sides){
-        box(x+k*1.63,0,-s*.34,.09,2.74,.09,steel)
-        block(x+k*1.63,-s*.34,.29)
-      }
-      box(x,1.04,-s*.34,3.25,1.69,.13,steel)
-      for(const k of sides){
-        const z=-s*.34+k*.07
-        sign([x-k*1.59,2.19,z],[x+k*1.59,2.19,z],.49,0)
-        sign([x-k*1.59,1.1,z],[x+k*1.59,1.1,z],1.04,diagram)
-      }
+      hakaniemiSeating(solid,x,high,block,sign,diagram)
     }
   }
-  if(harbour){
-    // Banded ceramic piers with splayed capitals and pendant downlights.
-    const navy=0x173b6d
-    function drum(x:number,z:number,y:number,h:number,r:number,top:number,color:number){
-      const n=high?32:16
-      const rim=(i:number,height:number,radius:number):Point=>[x+radius*Math.cos(i*2*Math.PI/n),height,z+radius*Math.sin(i*2*Math.PI/n)]
-      for(let i=0;i<n;i++){
-        const a=rim(i,y+h,top),b=rim(i+1,y+h,top)
-        const light=.78+.21*Math.cos(4*i*Math.PI/n)
-        solid.quad(rim(i,y,r),rim(i+1,y,r),b,a,color,[light*.8,light*.8,light,light])
-        if(top===r)solid.quad(a,b,[x,y+h,z],[x,y+h,z],color)
-      }
-    }
-    for(let x=12;x<length-8;x+=12){
-      for(const z of [-3,3]){
-        box(x,3.18,z,.04,2.38,.04,black)
-        drum(x,z,2.91,.32,.16,.16,black)
-        lamp([x-.12,2.9,z-.12],[x+.12,2.9,z-.12],[x+.12,2.9,z+.12],[x-.12,2.9,z+.12])
-      }
-      if(landings.some(([u])=>Math.abs(x-u)<13))continue
-      if(x===72){
-        block(x,0,1.52)
-        for(const [y,h,r] of [[0,.4,1.48],[.4,.42,1.02],[.82,1.32,.26]]){
-          drum(x,0,y,h,r,r,hall.lining)
-          drum(x,0,y+.07,.11,r+.01,r+.01,navy)
-        }
-        continue
-      }
-      block(x,0,1.04)
-      for(let j=0;j<12;j++)drum(x,0,j*.21,.206,.98,.98,j%5===0?navy:hall.lining)
-      drum(x,0,2.52,.32,1,1,red)
-      drum(x,0,2.84,.85,1,1.59,hall.vault)
-      drum(x,0,3.69,1.91,1.59,4.28,hall.vault)
-      for(const k of sides)bench(x,k*1.53,k)
-    }
-  }
+  if(harbour)harbourPlatform(frame,landings[0],solid,rock,block,sign,high)
   if(kurvi){
     // Sörnäinen: NO open middle hall — continuous solid central dividing wall core between the two
     // tracks, pierced only by three cross-passageways and the east escalator landing apron.
@@ -395,6 +374,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       const faceHalf=Math.max(1.2,half(cx)-6.6)
       // Solid central rock/concrete dividing mass closing off the middle between both platforms.
       box(cx,0,0,cw,4.15,faceHalf*2,0x23262a)
+      kurviEnds(solid,x0,x1,faceHalf,hall.lining,block)
+      if(shared&&x1===coreSpans.at(-1)![1])kurviLanding(solid,sign,diagram,x1,faceHalf,landings[0])
       // Register collision along the solid core perimeter while leaving cross-passages open.
       for(let bx=x0+.6;bx<=x1-.6;bx+=1.6){
         for(const s of sides)block(bx,s*(faceHalf-.35),.72)
@@ -464,7 +445,19 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       }
     }
   }
-  if(!island&&!harbour&&!narrow&&!kurvi)for(const s of sides){
+  const central=centralPlatform({station,frame,solid,landings,block,bench,sign,diagram,high})
+  if(station.id==='1000104'&&shared){
+    // Coming back along either boarding strip, turn inwards at the
+    // west end. From there the reverse face leads to the A/B bank.
+    for(const s of sides){
+      const offset=s*(half(0)-5.9)
+      box(.21,2.38,offset,.12,.76,4.76,black)
+      sign([.282,2.42,offset+2.32],[.282,2.42,offset-2.32],.68,s<0?left:right)
+      const z=landings[0][2]+s*2.08
+      sign([8.658,2.563,z+1.91],[8.658,2.563,z-1.91],.59,combined)
+    }
+  }
+  if(!central&&!island&&!harbour&&!narrow&&!kurvi)for(const s of sides){
     for(let x=14;x<length-9;x+=12){
       const z=s*(half(x)-8.45)
       if(landings.some(([u,,v])=>Math.abs(u-x)<13&&Math.abs(v-z)<6))continue
@@ -529,7 +522,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     const s=u<length/2?-1:1
     const front=u+(blue?1.35:2)*s,run=Math.min(6,s<0?front:length-front)-.12
     const z=narrow?0:Math.max(5.75-half(u),Math.min(half(u)-5.75,v))
-    // Centre a compact pair of escalators between two continuous boarding aisles.
+    // Keep boarding aisles and collision extents while fitting the western three-bank mouths.
+    const triple=island||harbour
     const scale=narrow?.64:1
     function stairBox(x:number,y:number,d:number,w:number,h:number,depth:number,color:number){
       box(x,y,z+(d-z)*scale,w,h,depth*scale,color)
@@ -537,20 +531,31 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     const x=front+s*run/2
     const steps=Math.ceil(run/.72)
     for(let i=0;i<steps;i++)for(let j=-3;j<=3;j++)block(front+s*run*(i+.5)/steps,z+j*.69*scale,.58)
+    if(corten){
+      aaltoThreshold(solid,sign,index,front,s,run,z,station.entrances[index].id===AALTO_CAMPUS?3:2)
+      continue
+    }
+    if(central){
+      centralThreshold(station,solid,sign,index,shared,front,s,run,z)
+      continue
+    }
     stairBox(front+s*run,0,z,.14,3.8,4.68,black)
     for(const k of sides){
       stairBox(x,.001,z+k*2.15,run,3.8,.46,hall.lining)
       stairBox(x,0,z+k*2.15,run+.02,.25,.5,steel)
       stairBox(x,2.55,z+k*2.15,run+.02,.32,.5,red)
-      stairBox(x,0,z+k*.9,run,.055,1.65,black)
+    }
+    const lane=triple?1.19:1.8
+    for(const k of triple?[-1,0,1]:[-.5,.5]){
+      stairBox(x,0,z+k*lane,run,.055,lane-.15,black)
       const n=Math.floor(run/.3)
       for(let j=0;j<n;j++){
         const d=(j+.5)*run/n
-        stairBox(front+s*d,0,z+k*.9,run/n,.16*(j+1),1.53,steel)
-        stairBox(front+s*d,.16*(j+1),z+k*.9,.048,.014,1.54,0xcac39c)
+        stairBox(front+s*d,0,z+k*lane,run/n,.16*(j+1),lane-.27,steel)
+        stairBox(front+s*d,.16*(j+1),z+k*lane,.048,.014,lane-.26,0xcac39c)
       }
     }
-    for(const dz of [-1.78*scale,0,1.78*scale]){
+    for(const dz of triple?[-1.785,-.595,.595,1.785]:[-1.78*scale,0,1.78*scale]){
       const end=front+s*run,rise=.16*Math.floor(run/.3),seam=.83
       for(const k of sides){
         const a=z+dz+k*.095*scale
@@ -564,11 +569,6 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     if(narrow){
       stairBox(front,3.55,z,.15,2.33,4.76,hall.lining)
       for(let j=-9;j<=9;j++)stairBox(front,3.55,z+j*.24,.18,2.33,.034,steel)
-    }
-    if(harbour){
-      for(let j=0;j<10;j++){
-        stairBox(front,3.55+j*.2,z,.17,.19,4.76,j%4===0?0x173b6d:hall.lining)
-      }
     }
     if(island){
       stairBox(front,3.59,z,.19,1.79,4.77,hall.lining)
@@ -586,7 +586,10 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       for(const k of sides)stairBox(front,0,z+k*2.38,.24,3.59,.1,hall.lining)
     }
     const face=front-s*.12
-    if(shared&&landings.length>2){
+    if(harbour){
+      sign([face,3.1,z+2.28],[face,3.1,z-2.28],.47,0)
+      sign([face,2.77,z+1.58],[face,2.77,z-1.58],.32,combined)
+    }else if(shared&&landings.length>2){
       sign([face,2.8,z-s*2.3],[face,2.8,z+s*2.3],.72,combined)
     }else if(shared){
       for(const k of sides)sign([face,2.91,z+s*k*1.16-s*1.12],[face,2.91,z+s*k*1.16+s*1.12],.49,k<0?1:2)
@@ -595,25 +598,31 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   }
 
   const dispose=[solid,rock,tiles,letters,dots].map(b=>b.finish(group))
-  return {group,centre,dispose(){for(const release of dispose)release();atlas.dispose()}}
+  return {group,centre,dispose(){for(const release of dispose)release();roofDispose?.();atlas.dispose()}}
 }
 
-export function createStations(stations:readonly Station[],quality:Quality){
+export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
   const rooms=stations.flatMap(station=>{
-    if(station.platforms)return []
+    if(station.id===KEILANIEMI)return [createKeilaniemiPlatform(station,stations,quality,maps,obstacles)]
+    if(station.platforms||station.id==='1000108')return []
     const profile=getStationProfile(station.id)
     return profile?[build(station,profile,stations,quality,maps,obstacles)]:[]
   })
   for(const room of rooms)group.add(room.group)
-  return {group,obstacles,
+  const tap=privateTapiola?stations.find(isTapiolaH):undefined
+  const tapiola=tap?createTapiola(tap,quality,{platform:tap.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1}):undefined
+  if(tapiola){group.add(tapiola.group);obstacles.push(...tapiola.obstacles)}
+  return {group,obstacles,tapiola,
     update({x,y,z}:{x:number;y:number;z:number}){
       for(const {group,centre:[a,b,c]} of rooms)group.visible=Math.abs(y-b)<14&&Math.hypot(x-a,z-c)<245
+      if(tapiola)tapiola.group.visible=Math.hypot(x-H_POINT[0],z-H_POINT[2])<180&&y<16
     },
     dispose(){
       group.removeFromParent()
       group.clear()
       for(const room of rooms)room.dispose()
+      tapiola?.dispose()
       for(const map of Object.values(maps))map.dispose()
     }
   }

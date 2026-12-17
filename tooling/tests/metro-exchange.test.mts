@@ -25,7 +25,7 @@ test('paths stay centred through the jambs and turn only on the island',()=>{
   }
 })
 
-for(const folder of ['metro-five','metro']){
+for(const folder of ['metro-five','metro','metro-daylight']){
   const path='.local/'+folder+'/metro.rc'
   test(folder+' exchanges keep both platforms populated across handoffs and pauses',{skip:!existsSync(path)},()=>{
     const service=metroService(readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString())))

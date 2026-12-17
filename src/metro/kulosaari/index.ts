@@ -1,3 +1,4 @@
+import {kulosaariSoffit} from '../east/platforms.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace} from 'three'
 import {Batch,stationFrame,type Station,type Point,type Obstacle} from '../stations/frame.js'
 
@@ -77,6 +78,7 @@ export function createKulosaari(station:Station,quality:'light'|'high'){
   box(length/2,-1.32,0,length,1.31,6.6,concrete)
   const west=-12,east=100,mid=(east+west)/2,span=east-west
   box(mid,3.54,0,span,.34,4.35,iron)
+  kulosaariSoffit(solid,west,east,quality==='high')
   for(const s of [-1,1]){
     deck.quad([0,0,half(0)*s],[length,0,half(length)*s],[length,0,0],[0,0,0],0xffffff,undefined,23)
     box(length/2,-.18,s*3.23,length,.175,.18,0xc0bdb4)
@@ -96,11 +98,6 @@ export function createKulosaari(station:Station,quality:'light'|'high'){
         if(x<east)for(const h of [.64,1.9,3.1])box(x+2,h,z,4,.028,.05,steel)
       }
     }
-    for(const d of [.65,1.94]){
-      box(mid,3.47,s*d,span,.08,.15,steel)
-      box(mid,3.45,s*d,span,.025,.075,light)
-    }
-    if(quality==='high')for(let i=1;i<16;i++)box(mid,3.52,s*i*.13,span,.025,.035,0x697478)
     // Signs face the train across each track, leaving the glass visible between bays.
     for(const x of [10,34,58,82]){
       box(x,1.43,s*7.72,6,.83,.14,iron)

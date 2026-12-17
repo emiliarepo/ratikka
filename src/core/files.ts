@@ -1,5 +1,6 @@
 import {hydrate} from './spatial.js'
-export const asset=(name:string)=>new URL('../city/'+name,import.meta.url)
+import {asset} from './city-url.js'
+export {asset}
 export async function fetchCity(url:URL):Promise<unknown>{
   const response=await fetch(url)
   if(!response.ok)throw Error('Missing '+new URL(url).pathname+' ('+response.status+')')

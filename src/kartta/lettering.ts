@@ -132,8 +132,8 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     c.textAlign='center';c.textBaseline='middle'
     const font='700 13px Manrope,sans-serif'
     for(const {point,at:[u,v]} of pins){
-      const size=36
-      // Keep the doorway at its true coordinate. Offset the sign to leave
+      const size=point.towards?44:36,half=size/2
+      // Keep the playable threshold at its world coordinate. Offset the sign to leave
       // room for the player arrow and adjacent tram stops.
       for(const [dx,dy] of [[0,-24],[0,24],[-32,0],[32,0],[-26,-26],[26,-26],[-26,26],[26,26],[0,-39],[0,39],[-43,0],[43,0]]){
         const x=u+dx,y=v+dy,r=box(x,y,size,22)
@@ -141,19 +141,19 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
         c.beginPath();c.moveTo(u,v);c.lineTo(x,y)
         stroke(c,paper,4);stroke(c,orange,2)
         dot(c,u,v,3,orange,paper,1.5)
-        rect(c,x-20,y-13,40,26,6,paper)
-        rect(c,x-18,y-11,36,22,4,'#143952')
-        rect(c,x-18,y-11,21,22,4,orange)
+        rect(c,x-half-2,y-13,size+4,26,6,paper)
+        rect(c,x-half,y-11,size,22,4,'#143952')
+        rect(c,x-half,y-11,21,22,4,orange)
         c.fillStyle='#fff'
-        c.font='900 16px Manrope,sans-serif';c.fillText('M',x-7.5,y+.5)
-        c.font=font;c.fillText(point.label,x+10.5,y+.5,13)
+        c.font='900 16px Manrope,sans-serif';c.fillText('M',x-half+10.5,y+.5)
+        c.font=font;c.fillText(point.towards?'↑ '+point.label:point.label,x+10.5,y+.5,size-23)
         boxes.push(r);targets.push({r:box(x,y,size+4,28),point})
         targets.push({r:box(u,v,16,16),point})
         if(k>=.36||point===chosen){
           const street=k>=.65&&c.measureText(point.street).width+36<w/2?point.street:''
           const a=Math.max(c.measureText(point.fi).width,c.measureText(street).width)+6,b=street?32:17
           for(const side of [1,-1]){
-            const cx=x+side*(24+a/2),label=box(cx,y,a,b)
+            const cx=x+side*(half+6+a/2),label=box(cx,y,a,b)
             if(!clear(label)||!free(label))continue
             text(point.fi,cx,street?y-7:y,ink)
             if(street){

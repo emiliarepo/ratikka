@@ -1,3 +1,6 @@
+import {releasedMetroFiles} from '../metro/east-access/release.js'
+import {cityRevision,metroSource} from '../core/city-url.js'
+import {activateReleasedEast,decodeEastAsset,eastAsset} from '../metro/east-access/contract.js'
 import {canSharpen,createCadence} from './cadence.js'
 import {createSignals} from '../opastin/index.js'
 import {createSharing} from '../sharing/index.js'
@@ -8,7 +11,7 @@ import type {Lamp} from '../optics/lamps.js'
 import {createRainlight} from '../rainlight/index.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
-import {file} from '../core/files.js'
+import {asset,file} from '../core/files.js'
 import {Session,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../core/session.js'
 import {Cab,railAdhesion} from '../core/drive.js'
 import {shortPlatforms} from '../core/stock.js'
@@ -89,15 +92,37 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     progress(.08+.16*Math.min(1,loadedWeight/totalWeight))
     return v
   })
-  const cityP=trackLoad(file('city.json'),.5)
-  const extrasP=cityP.then(cityRaw=>{
+  let metroUnavailable=false
+  const getBytes=async(name:string)=>{
+    const response=await fetch(asset(name),{redirect:'error'})
+    if(!response.ok)throw Error('Missing released city role '+name)
+    return response.arrayBuffer()
+  }
+  const releaseP=cityRevision&&metroSource?releasedMetroFiles(cityRevision,metroSource,getBytes).catch(error=>{
+    metroUnavailable=true
+    console.warn('Metro release unavailable',error)
+    return undefined
+  }):Promise.resolve(undefined)
+  const read=(name:string)=>releaseP.then(r=>r?r.checked(name).then(decodeEastAsset):file(name))
+  const cityP=trackLoad(releaseP.then(r=>r?.city??file('city.json')),.5)
+  const extrasP=cityP.then(async cityRaw=>{
     const extras=cityRaw&&typeof cityRaw==='object'&&'extras' in cityRaw&&Array.isArray(cityRaw.extras)?cityRaw.extras:[]
     const has=(name:string)=>extras.includes(name)
+    async function metroData(){
+      const release=await releaseP
+      if(release)return activateReleasedEast(release)
+      // No cross-revision fallback. Keep trams usable when the new Metro
+      // receipt isn't available; an older ordinary pack is only accepted
+      // on its own ordinary city.
+      if(has('metro-world.rc')||metroUnavailable)throw Error('The released Metro pair could not be verified')
+      return readMetro(await file('metro.rc'))
+    }
     return Promise.all([
-      has('piers.rc')?trackLoad(file('piers.rc'),.5):undefined,
-      has('signals.rc')?trackLoad(file('signals.rc'),.5):null,
-      has('marine.rc')?trackLoad(file('marine.rc'),.5):undefined,
-      has('metro.rc')?trackLoad(file('metro.rc').then(readMetro).catch(error=>{
+      has('piers.rc')?trackLoad(read('piers.rc'),.5):undefined,
+      has('signals.rc')?trackLoad(read('signals.rc'),.5):null,
+      has('marine.rc')?trackLoad(read('marine.rc'),.5):undefined,
+      has('metro.rc')?trackLoad(metroData().catch(error=>{
+        metroUnavailable=true
         console.warn('Metro unavailable',error)
         return undefined
       }),.5):undefined
@@ -105,17 +130,19 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   })
   const [cityRaw,pathsRaw,horizonRaw,timetable,network,trafficRaw,walkersRaw,fronts,,[piersRaw,signalsRaw,boats,metro]]=await Promise.all([
     cityP,
-    trackLoad(file('paths.rc'),4),
-    trackLoad(file('horizon.rc'),11),
-    trackLoad(file('timetable.rc'),1),
-    trackLoad(file('network.rc'),.5),
-    trackLoad(file('traffic.rc'),2),
-    trackLoad(file('walkers.rc'),3),
-    trackLoad(file('fronts.json').catch(()=>({tiles:{}})),.5),
+    trackLoad(read('paths.rc'),4),
+    trackLoad(read('horizon.rc'),11),
+    trackLoad(read('timetable.rc'),1),
+    trackLoad(read('network.rc'),.5),
+    trackLoad(read('traffic.rc'),2),
+    trackLoad(read('walkers.rc'),3),
+    trackLoad(read('fronts.json').catch(error=>releaseP.then(r=>{if(r)throw error;return {tiles:{}}})),.5),
     loadOperatorMark().catch(()=>false),
     extrasP
   ])
-  const {meta,paths,horizon,traffic,walkers}=readSceneData(cityRaw,pathsRaw,horizonRaw,trafficRaw,walkersRaw)
+  const exactManifest=eastAsset(metro,'city.json')
+  const {meta,paths,horizon,traffic,walkers}=readSceneData(exactManifest?await decodeEastAsset(exactManifest):cityRaw,
+    pathsRaw,horizonRaw,trafficRaw,walkersRaw)
   if(piersRaw)paths.piers=piersRaw
   const signals=createSignals(signalsRaw)
   scene.add(signals.group)
@@ -423,7 +450,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await prepare({mode:'menu'},v=>progress(.65+v*.27))
   progress(.97)
   await nextPaint()
-  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,surface,fleet,life,marine,hetki,signals,track,layers,forward,
+  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,metroUnavailable,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,frame,resize,prepare,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 

@@ -1,3 +1,14 @@
+import {hydrate} from '../core/spatial.js'
+import {eastAccess,eastAsset,decodeEastAsset} from '../metro/east-access/contract.js'
+import type {EasternScene} from '../metro/east-access/scene.js'
+import {createEastTracks} from '../metro/east/tracks.js'
+import type {createBranchLining} from '../metro/east/branch-lining.js'
+import {eastShells,fitEastTile} from '../metro/east-access/masks.js'
+import {isTapiolaH} from '../metro/tapiola/h-route.js'
+import {helmakujaDeck} from '../metro/tapiola/h-deck.js'
+import {AALTO} from '../metro/aalto/layout.js'
+import {KEILANIEMI,keilaReplacementIds} from '../metro/keilaniemi/geometry.js'
+import {aaltoTietotieBuilding} from '../metro/aalto/entrances.js'
 import {createMetrosilta} from '../metrosilta/index.js'
 import {createJunatie} from '../junatie/index.js'
 import {campus} from './central.js'
@@ -134,6 +145,11 @@ export class CityView {
   kalasatama?:ReturnType<typeof createKalasatama>
   kulosaari?:ReturnType<typeof createKulosaari>
   tripla?:ReturnType<typeof createTripla>
+  tapiola?:ReturnType<typeof helmakujaDeck>
+  readonly east?:EasternScene
+  readonly eastTrack?:ReturnType<typeof createEastTracks>
+  readonly eastLining?:ReturnType<typeof createBranchLining>
+  private eastAtlas?:object
   metrosilta?:ReturnType<typeof createMetrosilta>
   junatie?:ReturnType<typeof createJunatie>
   piers?:ReturnType<typeof createPiers>
@@ -175,6 +191,19 @@ export class CityView {
     this.ground.piers=this.piers
     const expanded=!!paths.routes?.['15-0']&&!!paths.routes['15-1']
     this.replacements=cityReplacements(expanded)
+    if(metro?.stations.some(s=>s.id===KEILANIEMI))
+      this.replacements=new Set([...this.replacements,...keilaReplacementIds])
+    if(metro?.stations.some(s=>s.id===AALTO))
+      this.replacements=new Set([...this.replacements,aaltoTietotieBuilding])
+    const atlas=eastAccess(metro)
+    if(atlas){
+      this.eastAtlas=metro
+      this.east=atlas.scene(quality?'high':'light')
+      this.eastTrack=createEastTracks(metro!.directions,metro!.stations,!!quality,atlas.westFormation===true)
+      this.eastLining=atlas.lining()
+      this.ground.eastAccess=this.east.street
+      this.replacements=new Set([...this.replacements,...eastShells])
+    }
     this.buildings=buildingKit(weather,this.replacements)
     this.flora=createFlora()
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)
@@ -204,6 +233,14 @@ export class CityView {
     this.layers.landmarks.add(this.hameentie.group)
     if(expanded)this.layers.landmarks.add(this.jokeri.group,this.aalto.group,this.neighbours.group)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
+    if(this.east)this.layers.landmarks.add(this.east.group)
+    if(this.eastTrack)this.layers.landmarks.add(this.eastTrack.group)
+    if(this.eastLining)this.layers.landmarks.add(this.eastLining.group)
+    if(metro&&'helmakuja' in metro&&metro.helmakuja&&metro.stations.some(isTapiolaH)){
+      const deck=this.tapiola=helmakujaDeck()
+      this.ground.tapiola=deck
+      this.layers.bridges.add(deck.group)
+    }
     if(paths.pasila){
       this.pasila=createPasilansilta(paths,weather)
       if(!this.pasila)throw Error('Missing compiled Pasila deck')
@@ -234,7 +271,9 @@ export class CityView {
         this.crossings.root.add(this.junatie.group)
       }
     }
-    this.terrain=terrainKit(meta,horizon,weather,this.metrosilta?.terrainCut)
+    const approach=this.eastTrack?.westFormation,prior=this.metrosilta?.terrainCut
+    this.terrain=terrainKit(meta,horizon,weather,approach?
+      (x,z,size)=>(prior?.(x,z,size)??'')+approach.cut(x,z,size):prior,approach?.cut())
     this.layers.terrain.add(this.terrain.distant)
     if(this.piers)this.layers.bridges.add(this.piers.group)
     for(const g of [
@@ -318,8 +357,9 @@ export class CityView {
       const next=this.loadQueue.shift()
       if(!next)break
       const {key}=next
-      const task=this.reader.read(key).then(tile=>{
-        if(this.desired.has(key))this.loaded.set(key,tile)
+      const bytes=eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
+      const task=(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key)).then(tile=>{
+        if(this.desired.has(key))this.loaded.set(key,fitEastTile(tile,this.eastAtlas))
       }).catch(e=>{this.failed.add(key);console.error(key,e)}).finally(()=>{
         this.pending.delete(key)
         this.pump()
@@ -441,6 +481,10 @@ export class CityView {
   }
   update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false){
     const p=camera.position
+    this.east?.visible(p)
+    this.east?.animate(ctx.time)
+    this.eastTrack?.update(p)
+    this.eastLining?.update(p)
     if(this.force||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
       this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:(this.mobile?2:5))
       this.force=false

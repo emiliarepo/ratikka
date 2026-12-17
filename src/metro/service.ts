@@ -1,3 +1,6 @@
+import {terminalLead} from './east/terminal-tail.js'
+import {tapiolaService} from './tapiola-service.js'
+import type {M300Pose} from './m300/index.js'
 import {alignment} from './bore/alignment.js'
 import {platformFor} from './stations/frame.js'
 import type {MetroData,MetroDirection,MetroTrip} from './data.js'
@@ -51,6 +54,8 @@ export interface MetroFrame {
   doors:number
   stop?:number
   next:number
+  path?:{pose(s:number):M300Pose}
+  fitTail?:true
 }
 
 // The first slot is the route entrance. Remaining slots are departures.
@@ -59,6 +64,17 @@ export interface Adjustment {
   offset:number
   shifts:number[]
   arrived?:number
+  parked?:number
+}
+// A manual stop may be short or long of the target. Reuse the scheduled
+// acceleration profile, stretching time too for a longer run so neither
+// speed nor acceleration increases. The next platform is back on its mark.
+export function handoverLeg(run:MetroRun,stops:MetroDirection['stops'],i:number,parked:number){
+  const length=stops[i+1].s-stops[i].s
+  const ratio=(stops[i+1].s-parked)/length
+  const stretch=Math.max(1,ratio)
+  const seconds=run.calls[i+1].arrive-run.calls[i].depart
+  return {parked,ratio,stretch,extra:seconds*(stretch-1)}
 }
 export type Adjustments=ReadonlyMap<MetroRun,Adjustment>
 export function shift(run:MetroRun,offset:number,index:number,changes?:Adjustments){
@@ -70,7 +86,7 @@ export function doorsAt(seconds:number,elapsed=dwell-seconds){
   return Math.max(0,Math.min(1,(seconds-.45)/doorSeconds,(elapsed-.35)/doorSeconds))
 }
 
-function line(data:MetroData,d:MetroDirection){
+function line(data:MetroData,d:MetroDirection,eastCabPractice:boolean){
   const {stops,id}=d
   const stations=data.stations.map(s=>platformFor(s,id))
   if(id===1)stations.reverse()
@@ -105,6 +121,15 @@ function line(data:MetroData,d:MetroDirection){
   const restart=flight(entryLength,restartSeconds,Math.min(limit(0),14))
   const restartExtra=restartSeconds-approach.seconds
   const exit=tail(length-stops[last].s-M300_LENGTH/2,limit(length))
+  function branch(key:'M1'|'M2'){
+    if(!d.eastLeadouts)return
+    const lead=terminalLead(d.eastLeadouts[key],id,pose)
+    const stop=stops[id===0?last:0].s
+    if(Math.abs(lead.phase-stop)<120||Math.abs(lead.phase-stop)>390)throw Error('Invalid private through-tunnel phase')
+    const motion=tail(Math.abs(lead.phase-stop),14)
+    return {lead,motion}
+  }
+  const fitted={M1:branch('M1'),M2:branch('M2')}
   const spans=stops.slice(1).map((stop,i)=>{
     const start=stops[i].s,metres=stop.s-start
     let bound=limit(start)
@@ -132,8 +157,11 @@ function line(data:MetroData,d:MetroDirection){
       preceding[i]=depart
       return {arrive:depart-dwell,depart}
     })
-    return {order,trip,id:trip.date+'/'+trip.id,calls,start:calls[0].arrive-approach.seconds,
-      end:calls[last].depart+exit.seconds,
+    return {order,trip,id:trip.date+'/'+trip.id,calls,
+      start:calls[0].arrive-(trip.tapiolaCall==='pick-up only'?0:
+        id===1?fitted[trip.line]?.motion.seconds??approach.seconds:approach.seconds),
+      end:calls[last].depart+(trip.tapiolaCall==='drop-off only'?0:
+        id===0?fitted[trip.line]?.motion.seconds??exit.seconds:exit.seconds),
       legs:calls.slice(1).map((call,i)=>{
         const seconds=call.arrive-calls[i].depart,key=i+'/'+seconds
         const current=legs.get(key)
@@ -145,6 +173,12 @@ function line(data:MetroData,d:MetroDirection){
       })}
   })
 
+  if(d.eastLeadouts){
+    for(const [i,run] of runs.entries()){
+      const after=runs[(i+1)%runs.length],next=i+1===runs.length?week:0
+      if(after.start+next<=run.start||after.end+next<=run.end)throw Error('Fitted Metro endpoint duty order')
+    }
+  }
   for(let i=0;i<stops.length;i++){
     if(runs[0].calls[i].depart+week-preceding[i]<90)throw Error('Insufficient separation at the metro week boundary')
   }
@@ -178,17 +212,35 @@ function line(data:MetroData,d:MetroDirection){
     let i=timing?.arrived??0
     while(i<=last&&t>run.calls[i].depart+(timing?.shifts[i+1]??0))i++
     if(i>last){
-      const p=exit.at(t-run.calls[last].depart-(timing?.shifts[i]??0))
+      const branch=id===0?fitted[run.trip.line]:undefined
+      const elapsed=t-run.calls[last].depart-(timing?.shifts[i]??0)
+      if(branch){
+        const p=branch.motion.at(Math.min(branch.motion.seconds,Math.max(0,elapsed)))
+        return {run,offset,s:Math.min(branch.lead.phase,stops[last].s+p.s),speed:p.speed,doors:0,
+          next:stops.length,path:branch.lead,fitTail:true}
+      }
+      const p=exit.at(elapsed)
       return {run,offset,s:stops[last].s+p.s,speed:p.speed,doors:0,next:stops.length}
     }
     const here=t-(timing?.shifts[i]??0)
-    const {arrive,depart}=run.calls[i]
+    const correction=timing?.arrived===i-1&&timing.parked!==undefined
+      ?handoverLeg(run,stops,i-1,timing.parked):undefined
+    const {depart}=run.calls[i],arrive=run.calls[i].arrive+(correction?.extra??0)
     if(here>=arrive||i===timing?.arrived){
       const left=depart+(timing?.shifts[i+1]??0)-t
       const elapsed=i===timing?.arrived?dwell/2:here-arrive
-      return {run,offset,s:stops[i].s,speed:0,doors:doorsAt(left,elapsed),stop:i,next:i}
+      const s=i===timing?.arrived?timing.parked??stops[i].s:stops[i].s
+      return {run,offset,s,speed:0,doors:doorsAt(left,elapsed),stop:i,next:i}
     }
     if(!i){
+      const branch=id===1?fitted[run.trip.line]:undefined
+      if(branch){
+        // No synthetic stop, restart, or player-selectable position in
+        // the sealed tunnel. A scheduled hold waits at its hidden limit.
+        const p=branch.motion.at(Math.min(branch.motion.seconds,Math.max(0,arrive-here)))
+        return {run,offset,s:Math.max(branch.lead.phase,stops[0].s-p.s),speed:p.speed,doors:0,
+          next:0,path:branch.lead,fitTail:true}
+      }
       if(timing?.shifts[0]){
         const p=restart(here-run.start+restartExtra)
         return {run,offset,s:M300_LENGTH/2+p.s,speed:p.speed,doors:0,next:0}
@@ -196,7 +248,12 @@ function line(data:MetroData,d:MetroDirection){
       const p=approach.at(arrive-here)
       return {run,offset,s:stops[0].s-p.s,speed:p.speed,doors:0,next:0}
     }
-    const p=run.legs[i-1](here-run.calls[i-1].depart)
+    const elapsed=here-run.calls[i-1].depart
+    if(correction){
+      const {parked,ratio,stretch}=correction,p=run.legs[i-1](elapsed/stretch)
+      return {run,offset,s:parked+p.s*ratio,speed:p.speed*ratio/stretch,doors:0,next:i}
+    }
+    const p=run.legs[i-1](elapsed)
     return {run,offset,s:stops[i-1].s+p.s,speed:p.speed,doors:0,next:i}
   }
 
@@ -215,6 +272,10 @@ function line(data:MetroData,d:MetroDirection){
       }
       for(let i=low;i<runs.length&&runs[i].start<=t;i++){
         const run=runs[i]
+        // A temporary live hold cannot create a row already moving out of
+        // a partly visible entrance. The fitted east lead starts hidden;
+        // keep the queued service off the rendered path until it is due.
+        if(eastCabPractice&&id===1&&t<run.start+shift(run,offset,-1,changes))break
         if(t<run.start+shift(run,offset,-1,changes)-restartExtra){
           // Only the first waiting service can be inside the mouth.
           if(rows.length&&rows[rows.length-1].s<1.5*M300_LENGTH+3)break
@@ -229,7 +290,18 @@ function line(data:MetroData,d:MetroDirection){
   return {id,stops,stations,length,pose,limit,speedCeiling,runs,next,sample,at,restartExtra}
 }
 export type MetroRoute=ReturnType<typeof line>
-export function metroService(data:MetroData){
-  return {stations:data.stations,routes:data.directions.map(d=>line(data,d))}
+export function metroService(data:MetroData){return service(data,false)}
+export function metroEastCabPractice(data:MetroData){return service(data,true)}
+function service(data:MetroData,eastCabPractice:boolean){
+  if(eastCabPractice&&((!data.eastProvenance&&!data.releaseWorld)||data.stations.length!==16||data.directions.some(d=>!d.eastLeadouts)))
+    throw Error('Eastern cab practice needs the qualified through tracks')
+  const routes=data.directions.map(d=>line(data,d,eastCabPractice))
+  // A held manual train cannot also execute its original timed physical
+  // depot duty. Private cab practice keeps published passenger calls
+  // and ordinary Dispatch on the running tracks, with independent
+  // synthetic fleet entry/exit beyond the passenger section.
+  const tapiolaCabPractice=data.tapiolaCabPractice===true
+  return {stations:data.stations,routes,tapiolaCabPractice,eastCabPractice,
+    tapiola:!eastCabPractice&&!tapiolaCabPractice&&data.tapiolaPocket?tapiolaService(data.tapiolaPocket,routes,flight,week):undefined}
 }
 export type MetroService=ReturnType<typeof metroService>

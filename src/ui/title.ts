@@ -75,7 +75,9 @@ const choices:readonly (readonly [IconName,string])[]=[['drive','Drive'],['ride'
 interface TitlePlayer {
   hasMetro?:boolean
   saved:SessionSave|MetroSave|null
-  describe(save:SessionSave|MetroSave):string
+  savedCabPractice:MetroSave|null
+  savedLegacyCab:MetroSave|null
+  describe(save:SessionSave|MetroSave,practice?:boolean):string
   settings:{muted:boolean,reduced:boolean}
   stage:{game:{clock:number,paused:boolean},titleTime:number}
   motionPaused:boolean
@@ -93,12 +95,17 @@ export class Title{
   }
   show(){
     requireNode('menu').hidden=false
-    const local=this.app.saved
-    const actions:(readonly [IconName,string])[]=local?[['continue','Continue'],...choices]:[...choices]
-    requireNode('journeys').innerHTML=actions.map(([key,name])=>{
-      const sub=key==='continue'&&local?'<small>'+this.app.describe(local)+'</small>':''
+    const {saved:local,savedCabPractice:cab,savedLegacyCab:old}=this.app
+    const resumes:Array<{key:string;name:string;glyph:IconName;detail:string}>= []
+    if(local)resumes.push({key:'continue',name:'Continue',glyph:'continue',detail:this.app.describe(local)})
+    if(cab)resumes.push({key:'continue-cab',name:'Continue Cab Practice',glyph:'metro',detail:this.app.describe(cab,true)})
+    if(old)resumes.push({key:'continue-legacy-cab',name:'Continue in Cab Practice',glyph:'drive',
+      detail:'Older Metro save · original kept'})
+    const actions=[...resumes,...choices.map(([key,name])=>({key,name,glyph:key,detail:''}))]
+    requireNode('journeys').innerHTML=actions.map(({key,name,glyph,detail})=>{
+      const sub=detail?'<small>'+detail.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</small>':''
       return `<button type="button" class="depart ${sub?'resume':''}" data-do="${key}">
-        <span class="line-icon">${icon(key)}</span><span>${name}${sub}</span>
+        <span class="line-icon">${icon(glyph)}</span><span>${name}${sub}</span>
         <span class="marker">${icon('arrow')}</span></button>`
     }).join('')
     this.buttons=Array.from(requireNode('journeys').querySelectorAll('button.depart')).filter(b=>b instanceof HTMLButtonElement)

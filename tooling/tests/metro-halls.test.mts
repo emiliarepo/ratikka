@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {checkHallRoutes} from './metro-branch-cases.mjs'
 import {test} from 'node:test'
 import {Group,Raycaster,Texture,Vector3} from 'three'
 import {accessPoints} from '../web/metro/entrances/index.js'
@@ -44,8 +45,10 @@ test('Sörnäinen A–E entrances share a level ticket hall upstream of the esca
     assert.ok(hall.ceiling>3.54&&hall.ceiling<4,'hall ceiling opens above corridor and stays below QA ray origin')
     assert.ok(hall.halfWidth>4.5&&hall.walkHalf>4,'concourse widens well past narrow corridor')
     assert.ok(hall.end-hall.start>=6.4,'hall has full concourse length')
-    // Hall sits upstream of the 49 m escalator flight and stays completely level and straight.
-    const flight=layout.flights[0]
+    // Hall sits upstream of the main escalator flight and stays completely level and straight.
+    const street=layout.flights[0]
+    assert.ok(street&&street.s+street.run<hall.start,'street transition must finish above the main bank')
+    const flight=layout.flights.at(-1)
     assert.ok(flight&&hall.end<flight.s,'ticket hall precedes escalator bank')
     const startSample=layout.sample(hall.start)
     const midSample=layout.sample((hall.start+hall.end)/2)
@@ -57,11 +60,10 @@ test('Sörnäinen A–E entrances share a level ticket hall upstream of the esca
     assert.equal(midSample.half,hall.walkHalf)
     assert.equal(hallWalkHalf(hall,hall.start),1.54)
     assert.equal(hallWalkHalf(hall,hall.end),1.54)
-    // Fixtures cover HSL machines, card reader pillars, columns, lift doors, and shared exit alcoves.
-    const kinds=new Set(hall.fixtures.map(f=>f.kind))
-    for(const required of ['machine','reader','pillar','lift','alcove'] as const){
-      assert.ok(kinds.has(required),`missing ${required} fixture in Sörnäinen ${point.label}`)
-    }
+    // Renovated central aisle: readers at the turn, flush service bays.
+    // Generic columns and a row of freestanding machines obscure the view.
+    assert.deepEqual(hall.fixtures.map(f=>f.kind),['reader','reader','reader','reader'])
+    assert.equal(hall.obstacles.length,4)
     // Every obstacle leaves the central ±1.65 m through-lane completely unobstructed.
     for(const obs of hall.obstacles){
       assert.ok(Math.abs(obs.offset)-obs.halfOffset>=1.65,
@@ -152,13 +154,19 @@ test('ticket hall 3D mesh has continuous floor, ceiling headroom, and unobstruct
   for(const free of release)free()
 })
 
-test('station profiles cover all ten stations and encode authentic concourse and Sörnäinen styles',()=>{
+test('station profiles cover all twelve models with station-specific concourse and Sörnäinen styles',()=>{
   for(const id of ['1000101','1000102','1000103','1000104','1000105','1000106','1000107','1000108','1000118','1000119']){
     const profile=getStationProfile(id)
     assert.ok(profile,`missing profile for station ${id}`)
     assert.ok(profile.concourse.ceiling>3.54&&profile.concourse.ceiling<4)
   }
-  assert.equal(Object.keys(stationProfiles).length,10)
+  assert.equal(Object.keys(stationProfiles).length,12)
+  const keilaniemi=getStationProfile('2000101')!,aalto=getStationProfile('2000102')!
+  assert.equal(keilaniemi.pierStyle,'blue-pier')
+  assert.equal(keilaniemi.concourse.ceiling,3.26)
+  assert.equal(aalto.island,'corten')
+  assert.equal(aalto.concourse.ceiling,4.21)
+  assert.equal(aalto.concourse.zone,'B')
   const kurvi=getStationProfile('1000106')!
   assert.equal(kurvi.vaultStyle,'twin-bore-rock')
   assert.equal(kurvi.ceilingStyle,'kurvi-ribbed')
@@ -174,4 +182,8 @@ test('station profiles cover all ten stations and encode authentic concourse and
   const [lx,ly,lz]=frame.local(sornainen.entrances[0].landing)
   assert.equal(ly,0)
   assert.ok(lx>0&&lx<frame.length&&Math.abs(lz)<frame.half(lx),'shared A–E landing lies on platform')
+})
+
+test('all twenty ordered Sörnäinen exit changes preserve travel through the shared room',()=>{
+  checkHallRoutes(accessPoints([sornainen]).map(p=>passage(sornainen,p,0)))
 })

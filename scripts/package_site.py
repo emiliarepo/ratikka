@@ -182,6 +182,38 @@ def city_extras(extras, metro):
     return [name for name in extras if metro or name != 'metro.rc']
 
 
+def pinned_city(commit):
+    """The pin belongs to the exact Git tree, never the dirty working copy."""
+    name = 'deploy/city.sha256'
+    if name.encode() not in git('ls-tree', '--name-only', commit, name).splitlines():
+        return None  # pre-versioned release
+    digest = git('show', commit + ':' + name).decode().strip()
+    if not re.fullmatch('[a-f0-9]{64}', digest):
+        raise ValueError('Invalid city revision')
+    return digest
+
+
+def metro_source_digest(commit):
+    # Identity of the complete reviewed app prior to its immutable city pin.
+    # The companion may include this digest without a commit/revision cycle.
+    ignored = {b'deploy/city.sha256', b'deploy/metro-release.sha256'}
+    rows = git('ls-tree', '-r', '-z', '--full-tree', commit).split(b'\0')
+    source = b''.join(row + b'\0' for row in rows
+                      if row and row.split(b'\t', 1)[1] not in ignored)
+    return hashlib.sha256(source).hexdigest()
+
+
+def pinned_html(data, commit, city):
+    if data.count(b'<head>') != 1 or any(b'name="' + k + b'"' in data
+                                               for k in (b'ratikka-app', b'ratikka-city', b'ratikka-metro-source')):
+        raise ValueError('Unexpected public HTML head')
+    tags = f'<head>\n  <meta name="ratikka-app" content="{commit}">'
+    if city:
+        tags += f'\n  <meta name="ratikka-city" content="{city}">'
+        tags += f'\n  <meta name="ratikka-metro-source" content="{metro_source_digest(commit)}">'
+    return data.replace(b'<head>', tags.encode())
+
+
 def assemble(destination, revision, include_city=True):
     if destination == ROOT:
         raise ValueError('Use a dedicated staging directory.')
@@ -189,6 +221,7 @@ def assemble(destination, revision, include_city=True):
     reference = ROOT / '.local/reference/ratikka'
     excluded = {hashlib.sha256(p.read_bytes()).digest() for p in reference.rglob('*') if p.is_file()}
     commit = git('rev-parse','--verify',revision+'^{commit}').decode().strip()
+    pin = None if include_city else pinned_city(commit)
     folder = destination / 'dist'
     if folder.is_symlink():
         raise ValueError('Staging paths must be local folders.')
@@ -212,6 +245,8 @@ def assemble(destination, revision, include_city=True):
                 or f.startswith(('web/city/','web/vendor/'))):
                 raise ValueError('Review new source type '+f)
             data = git('show',commit+':'+f)
+            if not include_city and f in ('web/index.html', 'web/data.html'):
+                data = pinned_html(data, commit, pin)
             if f=='web/view/stage.js':
                 data=public_stage(data)
             put(f[4:],data)
@@ -229,6 +264,8 @@ def assemble(destination, revision, include_city=True):
             put(name,data)
         for name in VENDOR:
             put('vendor/'+name,(ROOT/'web/vendor'/name).read_bytes())
+        if pin and not (base/'core/city-url.js').is_file():
+            raise ValueError('Selected client cannot use a pinned city')
         if include_city:
             city=ROOT/'web/city'
             meta=json.loads((city/'city.json').read_bytes())

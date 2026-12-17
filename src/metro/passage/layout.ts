@@ -1,35 +1,25 @@
+import {keilaniemiFit,type KeilaFit} from '../keilaniemi/plan.js'
+import {KEILANIEMI} from '../keilaniemi/geometry.js'
+import {aaltoApproach,type AaltoLevels} from '../aalto/layout.js'
+import {accessPoints} from '../entrances/index.js'
+import {harbourFit,type HarbourJoint} from '../west/junction.js'
+import {RUOHOLAHTI} from '../west/layout.js'
+import { centralApproach } from '../central/layout.js'
+import {KOIVUSAARI, LAUTTASAARI, sotkatieAzimuth, sotkatieLanding, westernPlans, westernHall, westernEntryStart} from '../west/layout.js'
 import { escalatorHeight, escalatorSpeed } from '../escalator/index.js'
 import { platformFor, stationFrame, type Station } from '../stations/frame.js'
-import { hallWalkHalf, planTicketHall } from './hall.js'
+import { hakaniemiApronHalf, isHakaniemiNorth } from '../east/hakaniemi-bank.js'
+import { eastSpine } from '../east/paths.js'
+import { hallWalkHalf, planTicketHall, furnishTicketHall, type TicketHall, type FlightSpan } from './hall.js'
+
+import {isTapiolaH,tapiolaHRoute,tapiolaH} from '../tapiola/h-route.js'
 
 interface Door { entrance:string; x:number; y:number; z:number; bearing:number }
 
 // Straight leads, signed turn radii (right positive), then belt runs on the three straights.
 type Plan = [street:number, deck:number, first:number, last:number, entryRun:number, middleRun:number, finalRun:number]
 const plans: Record<string, Plan> = {
-  n4107592801: [2.5,49,4,-4,0,11,45],
-  n4169114696: [2.5,2.5,-6,6,0,55,0],
-  n4709018766: [2.5,2.5,6,6,0,56,0],
-  n2399857026: [2.5,2.5,-15,15,0,59,0],
-  n4734044267: [2.5,2.5,12,12,0,58,0],
-  n14258325022: [2.5,2.5,-5,5,0,59,0],
-  n256267084: [2.5,2.5,15,-15,0,49,0],
-  n189437356: [2.5,15,5,-5,0,41,11],
-  n1369465775: [2.5,2.5,8,8,0,51,0],
-  n4435014124: [2.5,49,5,5,0,13,44],
-  n2246154380: [2.5,49,5,-5,0,13,44],
-  n189412266: [2.5,2.5,8,8,0,49,0],
-  n189415882: [2.5,2.5,-15,15,0,46,0],
-  n12045265830: [2.5,53,5,-5,0,0,49],
-  n12045265841: [2.5,53,-15,-15,0,0,49],
-  n269301672: [2.5,53,-6,-6,0,0,49],
-  n249348929: [2.5,53,-10,-10,0,0,49],
-  n249348934: [2.5,53,10,-10,0,0,49],
-  'n1110673069:0': [25,2.5,6,6,21,0,0],
-  'n1110673069:1': [15,2.5,5,5,11,10,0],
-  'n1721173720:0': [15,5,-5,-5,11,9,0],
-  'n1721173720:1': [2.5,15,-3.3,3.3,0,12,11],
-  n733672112: [2.5,2.5,6,-6,0,10,0],
+  ...westernPlans,
 }
 
 function turn(from:number, to:number, radius:number) {
@@ -37,12 +27,74 @@ function turn(from:number, to:number, radius:number) {
   return ((to - from) % full + full) % full
 }
 
-export function passage(station:Station, point:Door, deck:0|1) {
+export interface PassageLayout {
+  length:number
+  sample(s:number,offset?:number):{x:number;y:number;z:number;bearing:number;half:number;carry:number;slope:number}
+  flights:(FlightSpan&{base:number;speed:number})[]
+  breaks:number[]
+  station:Station
+  entrance:string
+  label:string
+  hall?:TicketHall
+  harbour?:HarbourJoint
+  keila?:KeilaFit
+  aalto?:AaltoLevels
+  lift?:ReturnType<typeof tapiolaHRoute>['lift']
+}
+
+export function passage(station:Station, point:Door, deck:0|1):PassageLayout {
+  if(point.entrance===tapiolaH&&isTapiolaH(station))return tapiolaHRoute(station)
   const platform = platformFor(station,deck)
   const door = platform.entrances.find(e => e.id === point.entrance)!
+  const keila=station.id===KEILANIEMI?keilaniemiFit(station,door,accessPoints([station])):undefined
+  if(keila)return {length:keila.length,sample:keila.sample,flights:keila.flights,breaks:keila.breaks,
+    station,entrance:door.id,label:door.label,hall:keila.hall,harbour:undefined,keila}
+  const harbour=station.id===RUOHOLAHTI?harbourFit(station,door,accessPoints([station])):undefined
+  const aalto=aaltoApproach(station,point,door)
+  const fitted=harbour??aalto??centralApproach(station,point,door)
+  const east=eastSpine(point,door.landing)
+  const {length,pose,flights,breaks,hall}=fitted??(east
+    ? {...east,pose:east.anchor,hall:furnishTicketHall(station,door.label,east.hallSpan.start,east.hallSpan.end)}
+    : tangentApproach(station,point,deck))
+  const y=door.landing[1]
+  function sample(s:number, offset=0) {
+    s=Math.max(0,Math.min(length,s))
+    const {px,pz,bearing}=pose(s)
+    const grade=fitted?.grade(s)
+    let height = grade?.height??point.y, slope = grade?.slope??0, carry = 0, half = hallWalkHalf(hall,s)
+    if(isHakaniemiNorth(hall)&&s>hall.end-1&&s<=flights[1].s){
+      const blend=Math.max(0,hall.end-s)
+      const open=hakaniemiApronHalf(s,flights[1])-.36
+      half=open+(hall.walkHalf-open)*blend
+    }
+    for (const f of flights) {
+      const d = s-f.s
+      const gap = Math.max(-d,d-f.run,0)
+      if (gap < 1) half = Math.min(half,1.38 + gap*.16)
+      if (d < 0) break
+      if (d > f.run) {
+        height = f.base + f.rise
+        continue
+      }
+      height = f.base + escalatorHeight(d,f.run,f.rise)
+      slope = (escalatorHeight(d+.001,f.run,f.rise)-escalatorHeight(d-.001,f.run,f.rise))/.002
+      carry = f.speed
+      break
+    }
+    return {x:px+offset*Math.cos(bearing), y:s===length ? y : height,
+      z:pz+offset*Math.sin(bearing), bearing, half, carry, slope}
+  }
+  return {length,sample,flights,breaks,station,entrance:door.id,label:door.label,hall,harbour:harbour?.harbour,keila:undefined,aalto:aalto?.details,lift:undefined}
+}
+
+function tangentApproach(station:Station, point:Door, deck:0|1) {
+  const platform=platformFor(station,deck)
+  const door=platform.entrances.find(e=>e.id===point.entrance)!
   const [x,y,z] = door.landing
   const [cx,,cz] = stationFrame(platform).centre
-  const start = point.bearing + Math.PI, end = Math.atan2(cx-x,z-cz)
+  const start = point.bearing + Math.PI
+  const sea = station.id===KOIVUSAARI
+  const end = sea?sotkatieAzimuth:Math.atan2(cx-x,z-cz)
   const [a,b,r,t,entry,middle,final] = plans[station.platforms ? door.id+':'+deck : door.id]
 
   // Join the two turning circles by their common forward tangent.
@@ -58,9 +110,9 @@ export function passage(station:Station, point:Door, deck:0|1) {
   const u = a + (h-start)*r, v = u + straight, w = v + (k-h)*t
   const length = w+b
   const runs = [
-    {s:2.5, run:entry},
-    {s:u+(straight-middle)/2, run:middle},
-    {s:length-2.5-final, run:final},
+    {s:westernEntryStart(door.id,u), run:entry},
+    {s:station.id===LAUTTASAARI ? v-middle-2.5 : u+(straight-middle)/2, run:middle},
+    {s:length-(sea?sotkatieLanding:2.5)-final, run:final},
   ].filter(f => f.run > 0)
   const total = runs.reduce((n,f) => n + f.run,0)
   let level = point.y
@@ -71,10 +123,9 @@ export function passage(station:Station, point:Door, deck:0|1) {
     return {s,run,rise,base,speed:escalatorSpeed(run,Math.abs(rise))}
   })
   const breaks = [0,a,u,v,w,length]
-  const hall = planTicketHall(station,door.label,breaks,flights,{firstRadius:r,lastRadius:t})
+  const hall = westernHall(station,door.label,breaks,flights) ?? planTicketHall(station,door.label,breaks,flights,{firstRadius:r,lastRadius:t})
 
-  function sample(s:number, offset=0) {
-    s = Math.max(0,Math.min(length,s))
+  function pose(s:number) {
     let bearing:number, px:number, pz:number
     if (s < a) {
       bearing = start
@@ -93,23 +144,7 @@ export function passage(station:Station, point:Door, deck:0|1) {
       px = x + (s-length)*Math.sin(k)
       pz = z - (s-length)*Math.cos(k)
     }
-    let height = point.y, slope = 0, carry = 0, half = hallWalkHalf(hall,s)
-    for (const f of flights) {
-      const d = s-f.s
-      const gap = Math.max(-d,d-f.run,0)
-      if (gap < 1) half = Math.min(half,1.38 + gap*.16)
-      if (d < 0) break
-      if (d > f.run) {
-        height = f.base + f.rise
-        continue
-      }
-      height = f.base + escalatorHeight(d,f.run,f.rise)
-      slope = (escalatorHeight(d+.001,f.run,f.rise)-escalatorHeight(d-.001,f.run,f.rise))/.002
-      carry = f.speed
-      break
-    }
-    return {x:px+offset*Math.cos(bearing), y:s===length ? y : height,
-      z:pz+offset*Math.sin(bearing), bearing, half, carry, slope}
+    return {bearing,px,pz}
   }
-  return {length,sample,flights,breaks,station,label:door.label,hall}
+  return {length,pose,flights,breaks,hall}
 }

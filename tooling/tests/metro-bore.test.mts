@@ -104,8 +104,11 @@ test('the city and bore share one rail seam at both mouths and leave REDI clear'
   for(const direction of directions){
     const track=alignment(direction,stations)
     const mouth=direction.bore![1-direction.id],sign=direction.id===0?1:-1
-    assert.equal(track.halls.length,6)
-    assert.ok(track.halls.some(h=>h.station==='1000106'))
+    // The daylight archive has six underground stops; adding Lauttasaari
+    // and Koivusaari extends the bore but leaves the east end unchanged.
+    const expected=stations.filter(s=>s.id!=='1000107'&&s.id!=='1000108').map(s=>s.id)
+    assert.deepEqual(expected.slice(-6),['1000101','1000102','1000103','1000104','1000105','1000106'])
+    assert.deepEqual(track.halls.map(h=>h.station),direction.id?[...expected].reverse():expected)
     for(const u of [-7,-6.01,-5.99,-1,-.002,.002,1,1.8,7]){
       const s=mouth+sign*u
       for(const r of [-.76,.76]){

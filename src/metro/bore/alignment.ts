@@ -1,12 +1,15 @@
 import type {Station} from '../stations/index.js'
 import type {Point} from '../stations/frame.js'
 
+export interface CorridorSection {fromS:number;toS:number;kind:'covered'|'open'|'bridge';way?:number}
+
 export interface Direction {
   id:0|1
   bore?:readonly [number,number]
   surface?:readonly [number,number]
   underpass?:readonly [number,number]
   bridge?:readonly [number,number]
+  corridorSections?:CorridorSection[]
   points:[number,number,number,number][]
   stops:{station:string;s:number}[]
 }

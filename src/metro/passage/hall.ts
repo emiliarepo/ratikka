@@ -1,3 +1,4 @@
+import {eastFixtures,eastRoom,isEastHall,paintEastHall} from '../east/halls.js'
 import {CanvasTexture,SRGBColorSpace} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import {concourseFor,type ConcourseStyle,type FareZone} from '../stations/profiles.js'
@@ -119,15 +120,44 @@ export function planTicketHall(
   const hallLength=Math.min(MAX_HALL_LENGTH,Math.max(MIN_HALL_LENGTH,available))
   const end=chosen[1]-.6
   const start=end-hallLength
-  const mid=(start+end)/2
+  return furnishTicketHall(station,activeExit,start,end)
+}
 
+export function furnishTicketHall(station:Station,activeExit:string,start:number,end:number,width?:number):TicketHall {
+  const mid=(start+end)/2,hallLength=end-start
   const {accent,concourse}=concourseFor(station.id)
-  const halfWidth=concourse.halfWidth
+  const halfWidth=width??(station.id==='1000108'?3.57:concourse.halfWidth)
   const walkHalf=halfWidth-WALL_WALK_INSET
   const exits=[...new Set(station.entrances.map(e=>e.label))]
 
   const fixtures:TicketHallFixture[]=[]
   const obstacles:TicketHallObstacle[]=[]
+
+  const hall:TicketHall={
+    stationId:station.id,
+    nameFi:station.fi,
+    nameSv:station.sv,
+    zone:concourse.zone,
+    style:concourse.style,
+    start,
+    end,
+    halfWidth,
+    walkHalf,
+    ceiling:concourse.ceiling,
+    exits,
+    activeExit,
+    hasLift:concourse.hasLift,
+    exitAlcoves:concourse.exitAlcoves,
+    hasShops:concourse.hasShops,
+    hasCompass:concourse.hasCompass,
+    accent,
+    floorTint:concourse.floorTint,
+    wallTint:concourse.wallTint,
+    ceilingTint:concourse.ceilingTint,
+    fixtures,
+    obstacles,
+  }
+  if(isEastHall(hall))return {...hall,...eastFixtures(hall)}
 
   // Open-plan HSL card reader pillars (lukijapilarit) across the concourse flanks near the escalator throat.
   // Central lane |offset| <= 1.65 stays clear for unobstructed straight-through walking and QA raycasts.
@@ -174,30 +204,7 @@ export function planTicketHall(
     })
   }
 
-  return {
-    stationId:station.id,
-    nameFi:station.fi,
-    nameSv:station.sv,
-    zone:concourse.zone,
-    style:concourse.style,
-    start,
-    end,
-    halfWidth,
-    walkHalf,
-    ceiling:concourse.ceiling,
-    exits,
-    activeExit,
-    hasLift:concourse.hasLift,
-    exitAlcoves:concourse.exitAlcoves,
-    hasShops:concourse.hasShops,
-    hasCompass:concourse.hasCompass,
-    accent,
-    floorTint:concourse.floorTint,
-    wallTint:concourse.wallTint,
-    ceilingTint:concourse.ceilingTint,
-    fixtures,
-    obstacles,
-  }
+  return hall
 }
 
 export function hallWalkHalf(hall:TicketHall|undefined,s:number):number{
@@ -237,6 +244,15 @@ export function hallSignageAtlas(hall:TicketHall){
   canvas.width=1024
   canvas.height=960
   const c=canvas.getContext('2d')!
+  if(isEastHall(hall))paintEastHall(c,hall)
+  else paintStandardHall(c,hall)
+  const map=new CanvasTexture(canvas)
+  map.colorSpace=SRGBColorSpace
+  map.anisotropy=4
+  return map
+}
+
+function paintStandardHall(c:CanvasRenderingContext2D,hall:TicketHall){
   const exitList=hall.exits.join(' · ')
 
   // Row 0 (y 0..192): Backlit HSL exit wayfinding lightbox (white/blue/yellow exit letters)
@@ -348,11 +364,6 @@ export function hallSignageAtlas(hall:TicketHall){
   c.fillStyle='#ffe4ec'
   c.fillText('Uloskäynnit / Utgångar: '+exitList,546,872,456)
   c.fillText('Vyöhyke / Zon '+hall.zone+'  ·  HSL.fi',546,912,456)
-
-  const map=new CanvasTexture(canvas)
-  map.colorSpace=SRGBColorSpace
-  map.anisotropy=4
-  return map
 }
 
 export interface HallBatches {
@@ -379,6 +390,7 @@ function cylinder(batch:Batch,s:number,y0:number,y1:number,offset:number,r:numbe
 }
 
 export function buildTicketHall(hall:TicketHall,batches:HallBatches,high:boolean){
+  if(isEastHall(hall))return eastRoom(hall,batches,high)
   const {plain,tiles,hallSigns}=batches
   const {start,end,halfWidth:W,ceiling:H,style,floorTint,wallTint,ceilingTint}=hall
   const span=end-start
