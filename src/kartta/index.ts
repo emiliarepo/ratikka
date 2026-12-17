@@ -51,9 +51,13 @@ export function metroLayer(data:MetroData,points:readonly Approach[],contains:(x
   const entrances=points.flatMap(({station,entrance,label,x,z,bearing})=>{
     const stop=stations.get(station)
     if(!stop||!stop.entrances.some(e=>e.id===entrance)||!contains(x,z))return []
-    const {fi,sv}=stop,street=streets[entrance]??''
-    const name='M '+fi+' '+label+(street?' · '+street:'')
-    return [{station,entrance,label,x,z,bearing,fi,sv,street,name}]
+    const {fi,sv}=stop
+    // Kaivopiha is a playable approach to Citycenter, not the actual B
+    // door on Kaivokatu itself. Keep door identities separate from map copy.
+    const towards=station==='1000103'&&entrance==='n1369465775'
+    const street=towards?'Kaivopiha / Brunnsgården':streets[entrance]??''
+    const name='M '+fi+(towards?' · '+street+' · ↑ '+label:' '+label+(street?' · '+street:''))
+    return [{station,entrance,label,towards,x,z,bearing,fi,sv,street,name}]
   })
   const tracks=data.directions.map(d=>{
     const {path,locations}=passengerPath(d)

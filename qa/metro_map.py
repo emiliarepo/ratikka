@@ -46,6 +46,8 @@ def run(browser, url, width, height, touch, standalone):
         }""", standalone)
         assert len(points) >= 6
         kamppi = next(p for p in points if p['entrance']=='n14258325022')
+        kaivopiha = next(p for p in points if p['entrance']=='n1369465775')
+        assert kaivopiha['label']=='B' and kaivopiha['towards'] and '↑ B' in kaivopiha['name']
         click('[data-do=walk]:visible')
         for key in ['12-0','12-1','15-0','15-1']:
             if key.endswith('-1'):
@@ -88,6 +90,8 @@ def run(browser, url, width, height, touch, standalone):
             row = page.locator('.find-row').filter(has_text=point['street'])
             assert point['street'] and row.count()==1, (point, page.locator('.find-row').all_inner_texts())
             assert row.get_attribute('data-id')==point['entrance']
+            if point==kaivopiha:
+                assert '↑ B' in row.locator('strong').inner_text()
             (row.tap if touch else row.click)()
             page.wait_for_selector('#find-detail button:enabled')
             assert page.evaluate('ratikka.pages.finder.selected.entrance') == point['entrance']
