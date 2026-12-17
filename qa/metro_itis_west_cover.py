@@ -18,7 +18,7 @@ INSPECT=r"""([target,baseline])=>{
     throw Error('Could not close the cab doors')
   for(let n=0;n<11000&&j.train.s<target;n++)j.advance(1/60,{power:1})
   if(Math.abs(j.train.s-target)>.5)throw Error('Did not drive to the receipt: '+[target,j.train.s])
-  const counts={metro:0,street:0},rails={metro:0,street:0}
+  const counts={metro:0,street:0},rails={metro:0,street:0},shoulders={metro:0,street:0}
   const track=[]
   for(const item of a.city.eastTrack.group.children)if(item.isMesh&&item.name.startsWith('Metro rails')){
     track.push([item,item.onBeforeRender]);item.onBeforeRender=(renderer,scene)=>{
@@ -31,8 +31,9 @@ INSPECT=r"""([target,baseline])=>{
   g.traverse(o=>{
     if(!o.isMesh)return
     o.onBeforeRender=(renderer,scene)=>{
-      if(scene===w.scene)counts.metro++
-      if(scene===a.scene)counts.street++
+      const pass=o.name==='Itis west measured shoulder returns'?shoulders:counts
+      if(scene===w.scene)pass.metro++
+      if(scene===a.scene)pass.street++
     }
   })
   try{w.render(a.display,0,true)}
@@ -43,7 +44,7 @@ INSPECT=r"""([target,baseline])=>{
   }
   const gl=a.display.getContext()
   if(gl.isContextLost()||gl.getError())throw Error('Display failure')
-  return {mode:j.mode,s:j.train.s,at:j.clock,counts,rails,view:w.view,camera:{p:w.camera.position.toArray(),r:w.camera.rotation.toArray()},
+  return {mode:j.mode,s:j.train.s,at:j.clock,counts,rails,shoulders,view:w.view,camera:{p:w.camera.position.toArray(),r:w.camera.rotation.toArray()},
     rail:r.pose(j.train.s)}
 }"""
 
@@ -85,6 +86,7 @@ if __name__=='__main__':
                     assert old['counts']==dict(metro=0,street=0),old
                     p.screenshot(path=out/f'{tier}-{int(s)}-before.png')
                 new=p.evaluate(INSPECT,[s,False])
+                assert sum(new['shoulders'].values())<=1,new
                 if s<=175:
                     assert old['camera']==new['camera'] and old['s']==new['s'],(old,new)
                 if s<230:
@@ -125,6 +127,6 @@ if __name__=='__main__':
               return {size:subway.service.stations.length,east:!!stage.city.eastTrack,cab:subway.service.eastCabPractice}
             }""")
             assert status==dict(size=expected,east=False,cab=False),status
-            assert not any('/metro-east-preview.rc' in r or '/itis-lining-study.rc' in r or '/itis-west-trench-study.rc' in r for r in requests)
+            assert not any('/metro-east-preview.rc' in r or '/itis-lining-study.rc' in r or '/itis-west-trench-study.rc' in r or '/itis-west-formation-view.rc' in r for r in requests)
             print(json.dumps(dict(refusal=option,**status)),flush=True)
             p.close()
