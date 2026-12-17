@@ -60,10 +60,29 @@ function routes(station:Station){
 }
 
 test('Sotkatie has a single continuous descent, with lifts to the left',()=>{
-  const [{flights,lifts,hall}]=routes(koivu)
+  const [{flights,lifts,hall,sample}]=routes(koivu)
   assert.ok(hall.obstacles.some(o=>o.offset>0&&o.halfS>3&&o.halfOffset>2))
   assert.equal(flights.length,1)
-  assert.ok(flights[0].run>50)
+  const {s,run}=flights[0]
+  assert.ok(hall.start<43,'avoid a long invented upper corridor')
+  assert.ok(run>=40.9&&run<41,'retain the measured horizontal trace, not the assembly length')
+  const near=(p:{x:number;z:number},x:number,z:number)=>Math.hypot(p.x-x,p.z-z)
+  assert.ok(near(sample(s),-5030.415,721.193)<.2,'upper comb drifts from trace')
+  assert.ok(near(sample(s+run),-5069.298,708.373)<.2,'lower comb drifts from trace')
+  // The shortened approach bends around the outside of its hall. An
+  // intersection here would paint and collide as one route but visibly put
+  // station fixtures through the other. Sample the full traversable width.
+  const gate=sample(hall.start),yaw=gate.bearing
+  for(let u=.25;u<hall.start-.55;u+=.05){
+    for(const offset of [-1.52,0,1.52]){
+      const p=sample(u,offset)
+      const dx=p.x-gate.x,dz=p.z-gate.z
+      const x=dx*Math.sin(yaw)-dz*Math.cos(yaw)
+      const z=dx*Math.cos(yaw)+dz*Math.sin(yaw)
+      assert.ok(x<0||x>hall.end-hall.start||Math.abs(z)>=hall.halfWidth,
+        'the upper corridor must not intersect the hall at '+u)
+    }
+  }
   assert.ok(lifts.every(f=>f.offset<0))
 })
 

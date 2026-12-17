@@ -10,8 +10,13 @@ export function isWestern(id:string){
 // Street lead, deck lead, two signed bend radii, then moving runs on each straight.
 // The two Ruoholahti doors converge on the same last tangent, hall and bank.
 // Koivusaari has one uninterrupted descent, not two flights in series.
+// Koivusaari: OSM way 489577771, projected x/z delta from the shared
+// upper comb towards the deck. The modelled slope runs at the traced
+// azimuth; continuing another 5.2 m reaches the safe packed landing.
+export const sotkatieAzimuth=Math.atan2(-38.883,12.82)
+export const sotkatieLanding=5.2
 export const westernPlans={
-  n4107592801:[2.5,71,4.4,-5.7,0,0,53],
+  n4107592801:[1.5,57.2,2.28,-4.65,0,0,40.94],
   n4169114696:[2.5,2.5,-6,6,13,38,0],
   n4709018766:[2.5,2.5,6,6,0,50,0],
   n2399857026:[2.5,60,-4,4,0,0,44],
@@ -34,7 +39,7 @@ export function westernHall(station:Station,activeExit:string,breaks:readonly nu
   const start=split?flights[0].s+flights[0].run:harbour||sea?breaks[4]+1:breaks[2]+1.25
   const end=flights[flights.length-1].s
   if(end-start<8)return
-  const width=sea?7.68:harbour?5.46:mall?5.96:5.74
+  const width=sea?6.83:harbour?5.46:mall?5.96:5.74
   const fixtures:TicketHallFixture[]=[], obstacles:TicketHallObstacle[]=[]
   function place(kind:TicketHallFixture['kind'],s:number,offset:number,halfS:number,halfOffset:number){
     fixtures.push({kind,s,offset,facing:offset<0?1:-1})
@@ -47,7 +52,7 @@ export function westernHall(station:Station,activeExit:string,breaks:readonly nu
     place('reader',gate,side*2.08,.24,.21)
     if(!sea)place('reader',gate,side*3.35,.24,.21)
     place('machine',start+3.46+side*.53,(width-.37)*(sea||harbour?1:-1),.51,.37)
-    place('lift',end-.41,(sea?-5.7:3.86)+side*.84,.41,.83)
+    place('lift',end-.41,(sea?-5.04:3.86)+side*.84,.41,.83)
   }
   // Match the projecting service volume and waist-high side barriers.
   if(sea){
@@ -64,6 +69,6 @@ export function westernHall(station:Station,activeExit:string,breaks:readonly nu
   return {...concourse,stationId:id,nameFi:station.fi,nameSv:station.sv,activeExit,
     exits:harbour?['A','B']:[activeExit],accent,start,end,halfWidth:width,walkHalf:width-.36,
     ceiling:sea?5.42:mall?4.15:harbour?3.43:3.78,hasLift:true,hasShops:harbour||mall,
-    floorTint:sea?0x958684:harbour?0xc1bcb3:0xe9e9e4,
+    floorTint:sea?0x9c817c:harbour?0xc1bcb3:0xe9e9e4,
     wallTint:sea?0xc2bdbb:harbour?0xe1dfd7:0xf6f8fa,fixtures,obstacles}
 }

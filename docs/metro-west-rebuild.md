@@ -10,14 +10,14 @@ vice versa. Photos guide the section and finishes; none are bundled.
 ## Reference pass and deliberate compression
 
 * **[Koivusaari, 10 August 2026](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/koivusaari_865x1180_10.8.2026.pdf).**
-  One public A at Sotkatie, elongated upper hall, one long bank to the east
-  end. No invented second public door. The playable room is 14.5 m long and up to
-  15.36 m across, narrowing to about 10 m between the glazed flank and projecting
-  stone room beside the 53 m horizontal moving run. Lifts on the left looking
-  down. The packed door and landing are only 42 m apart on plan. Fitting a
-  straight bank with a roughly 30 m drop and keeping both endpoints and their
-  directions requires a longer, curving upper approach (66 m including bends).
-  Do not read this approach as a real tunnel length. [Operator gallery](https://www.lansimetro.fi/asemat/koivusaari/) and
+  One public A at Sotkatie, one long bank and paired inclined lifts to the
+  east end. The playable room is 10.1 m long and 13.66 m wide, tapering to the
+  space between a glazed flank and projecting stone room. Lifts are on the
+  left looking down. The packed door and landing are only 42.9 m apart in
+  plan, so fitting the approach into the existing walker still uses a 41.9 m
+  level connector rather than the publicly mapped path (~23 m up to the
+  comb, including the hall). The model's total approach is shorter than its
+  earlier 66.4 m connector and 14.5 m hall, but is still not as-built. [Operator gallery](https://www.lansimetro.fi/asemat/koivusaari/) and
   [architect](https://helinco.fi/en/civic-identity/western-metro-koivusaari-station):
   [canopy](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/27812408909_4a73011ba1_o.jpg),
   [white ribs and stone](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/27812409119_42bf51b787_o.jpg),
@@ -70,6 +70,29 @@ aprons bridge the packed heights visually. Glass through-views and bounced light
 are stylised and baked, not live reflections. Check the glazing in both directions
 when revising the floor plans. The galleries, doors and non-interactive lift
 surrounds are scaled reconstructions, not measurements of as-built dimensions.
+
+## Strict map check (17 December 2026)
+
+Reopened all three current PDFs from the HSL index and compared their full maps
+and sections to the in-game approach, both directions in the hall and the
+platform landing. Also traced the pinned OSM ways with
+`python -m compiler.metro_connections web/city/metro.rc`. The table lists the
+public route that is shown, not every egress or staff room. HSL axonometrics
+establish proportions and junctions qualitatively; their outside scale bar
+cannot be used to measure rooms. The OSM way traces give centreline estimates,
+not lift shafts, surveyed walls or elevations.
+
+| Station / current HSL sheet | Public branches and levels | In-game checks and deviations | Layout status |
+| --- | --- | --- | --- |
+| Koivusaari / 10 Aug 2026 | Sotkatie A at ground, elongated hall with WC; long straight bank and adjacent twin inclined lifts reach the east end of the island, opposite the future western branch. [Länsimetro](https://www.lansimetro.fi/asemat/koivusaari/) lists the planned western entrance as not in use. | A and east landing correct. Fitted shaft follows mapped way 489577771, just under 41 m in plan, with comb centres within 0.2 m of the trace. The [manufacturer's 76 m figure](https://origin-www.kone.com/en/news-and-insights/stories/taking-helsinki-s-growth-personally.aspx) describes the escalator, not the usable plan centreline. Model drop 30.34 m; [owner reports](https://www.lansimetro.fi/uutiset/kuinka-syvalla-ollaan/) around 35 m below ground. Glass and reddish granite on opposite sides, left lifts, one bank. The model still forces a longer curved approach and an axial room entrance; WC and working lifts absent. | **Beta approximation.** Route & hall still not as-built. |
+| Lauttasaari / 10 Aug 2026 | Gyldénintie A, ground to −1 hall, then west end; Lauttis B, mall concourse above eastern end and one main bank. Separate lifts and WC branches; B includes access back into the mall. The B link is already below the mall in the mapped routes and at grade with its sloping outer plaza. | Both doors and opposite landings tested. A's two downhill banks remain 13 + 38 m on one axis; OSM traces 27.1 + 25.5 m with an approximately 60° heading change and 16 m hallway connection. The real A hall is a wing/turn rather than a straight continuation; our 12.3 × 11.48 m hall simplifies that layout. At B, 13.1 × 11.92 m box suggests the rotunda and receives a single 50 m bank (OSM 55.4 m). Curved glazing survives; mall and WC branches and the adjacent physical door leaf group are only suggested or absent. | **Beta approximation.** Exact circulation needs bent room connections and a walkable mall route. |
+| Ruoholahti / 31 Aug 2026 | A and B at Itämerenkatu 14, one street-level hall and one set of escalators to the western part of the platform; distinct lift bank and WC. A is the Itämerenkatu frontage, B joins at right angles from Itämerenkuja. No public eastern platform-end entry. | Both A/B load the same 12.5 × 10.92 m hall and bank alignment; separate modelled approaches cannot be crossed between while still in the hall. OSM w35744451 and w480385814 identify the junction within about 3.4 m of A and 7.2 m of B, before the central bank. The game facade incorrectly suggests two coplanar leaves rather than the B return. Distinct lift doors visual only. Trackside galleries and the cross aisle reflect the HSL and platform plan. | **Beta approximation.** True A↔B movement and B portal geometry not accepted for an exact match. |
+
+Keep both photos and the OSM level/way trace when revisiting circulation. Use a
+shared room with real door connectors instead of filling separate copies of the
+same room. Keep lifts inaccessible until they can carry the walking state
+between known landings. Tie the published claims to tested doors and branches,
+not the total number of rendered portals.
 
 ## Recheck
 
