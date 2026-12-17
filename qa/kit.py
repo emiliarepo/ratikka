@@ -41,6 +41,22 @@ with serve(ROOT/'web') as url,chromium() as browser:
         scene.add(floor)
         const t=createTram(), flora=createFlora()
         const stop=createStop({name:'Rautatientori',nameSV:'Järnvägstorget',code:'H0342',platform:'15',side:-1,width:3.9})
+        const ordinary=createStop({code:'H0874',width:5})
+        const span=fixture=>new T.Box3().setFromObject(fixture.group).getSize(new T.Vector3()).z
+        for(const code of ['H0872','H0873']){
+          const island=createStop({code,width:5})
+          if(span(island)<13||span(ordinary)>10)throw Error('Wrong shelter at '+code)
+          const crossing=new T.Raycaster(new T.Vector3(0,1,0),new T.Vector3(1,0,0))
+          if(crossing.intersectObject(island.group).length)throw Error('Blocked shelter passage '+code)
+          const lamps=island.group.getObjectByName('lamps').material
+          const day=lamps.color.r
+          const display=island.group.getObjectByName('leds').material.map
+          const before=display.version
+          island.update({night:1,departures:[{line:'12',minutes:3}]})
+          if(lamps.color.r<=day||display.version===before)throw Error('Inactive shelter '+code)
+          island.dispose()
+        }
+        ordinary.dispose()
         const plants=flora.makeTile(Array.from({length:11},(_,i)=>[-10,0,-15+i*5,10+i%4,'linden',64+i]),0)
         const zoo=createZoo({ground:()=>5})
         zoo.group.position.set(-2042,-5,791)

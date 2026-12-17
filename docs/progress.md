@@ -442,3 +442,10 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - Replaced the folded [Hämeentie 52 survey shell](kurvi-shell.md) in both near and skyline rendering. Compared the same Line 6 camera against the old shell and verified that the live R2 tile matches the guarded input. Added a compiler regression for the severe fold that escaped the previous footprint threshold, and included it in CI. No city repack is required for this repair.
 - Included the moving-tram glazing, wet-reflection and interior texture stability changes from #356. The existing moving X34 glass replay peaked at 10.58/255 after integration.
 - Gave clouds a continuous phase based on accumulated wind, independent of the wrapping sea timer. The gust replay advances at 15, 30 and 60 Hz without reversing.
+
+### Korkeasaari tram shelters, local verification
+
+- Modelled the paired green roof bays, glazed wind screens, timber seating, leaning rail and warm ceiling strips at H0872 and H0873. The centre passage stays open. The stop pole, printed timetable, live departure display and compiled platform edges use the existing data.
+- Checked Line 12 in both directions in Chromium with Metal WebGL 2 at 960 × 540. Reproduce the cab view 34 m before the stop and Walk 9 m before it at a right offset of 1.98 m, looking 0.39 radians right of the track. Used noon at 15 Hz and 22:46:40 at 60 Hz.
+- Ran `node qa/corridor_review.mjs web/city 12-0 12-1`. All five X54 door landings per platform, the walk between them and both ramp exits passed at each rate. H0872 exits onto kerb surfaces and H0873 onto granite and asphalt pavement. These are simulated walking checks. The shelter meshes do not add collision volumes.
+- `python3 qa/kit.py` checks both codes against a same-width ordinary stop, the centre passage, lamp response and departure updates. No city rebuild or publication.

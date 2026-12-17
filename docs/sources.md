@@ -40,3 +40,9 @@ The [civic model inventory](civic.md) lists the Helsinki survey records, OSM ide
 The [western crossings and Tilkanvierto link](nelonen.md) and [Ilmalantori terminal](ysi.md) reuse the Kaari municipal surface, building and OpenStreetMap extracts. The linked City of Helsinki planning documents informed the clearance and square-level interpretation. The game contains no extracts of their illustrations.
 
 The [Ilmala waterworks inventory](ysi.md#ilmala-water-towers) records the two RATU IDs, mapped retaining walls, staircase, HSY archive, Helsinki planning section and street photographs used for the original models. No photographic textures or external meshes are required.
+
+## Korkeasaari tram shelters
+
+[WSP Design Studio's 2026 portfolio, page 72](https://www.wsp.com/-/media/service/finland/documents/portfolio_wsp_design_studio_2026.pdf#page=72) describes glazed steel shelters, green roofs, timber seats and leaning rails, and live departures at Mischan ja Maschan aukio. The [opening photograph of 7 November 2026](https://commons.wikimedia.org/wiki/File:Ensimm%C3%A4inen_raitiovaunu_saapuu_Korkeasaareen.jpg) guided the dark frame, folded roof profile and glazing in preference to the earlier [city rendering](https://kruunusillat.fi/rakentaminen/korkeasaari/).
+
+The model estimates the bay dimensions, lighting, glass markings and furniture layout. Both stops use the existing packed platform coordinates and HSL service data. These are visual references only. The game contains no copies of the images.
