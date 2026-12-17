@@ -117,3 +117,16 @@ class CityRelease(unittest.TestCase):
         html = package_site.pinned_html(b'<head></head>', 'candidate', rev)
         self.assertIn(b'name="ratikka-city" content="' + rev.encode(), html)
         self.assertIn(b'name="ratikka-app" content="candidate"', html)
+
+    def test_pages_pretty_url_only_for_credits(self):
+        for path, target in [('data.html', 'data'), ('city/r/abc/metro.rc', 'city/metro.rc')]:
+            response = BytesIO(b'ok')
+            response.url = 'https://test.invalid/' + target
+            response.status = 200
+            with patch.object(release.urllib.request, 'urlopen', return_value=response) as send:
+                if path == 'data.html':
+                    self.assertEqual(release.fetch_public('https://test.invalid/', path), b'ok')
+                else:
+                    with self.assertRaisesRegex(ValueError, 'Bad response'):
+                        release.fetch_public('https://test.invalid', path)
+                self.assertEqual(send.call_args.args[0].get_header('User-agent'), 'ratikka-ci-smoke/1.0')
