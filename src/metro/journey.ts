@@ -385,8 +385,15 @@ export class MetroJourney {
     const toEnd=Math.max(0,endS-f.s)
     const acceleration=input.emergency?-1.5:input.brake?-1.25*input.brake:input.power?1.12*input.power:-.045
     const at=f.s+dt*(f.speed+dt*1.12/2)
-    // Protect only the terminal end of the playable section; intermediate platforms require manual braking.
-    const ceiling=Math.min(Math.sqrt(2*1.12*toEnd),this.route.speedCeiling(at),this.route.limit(f.s))
+    // Protect the train ahead and the terminal boundary, never auto-serve
+    // an intermediate platform. Treat the leader's current rear as a
+    // stationary obstruction; the envelope opens as it moves away.
+    const room=this.dispatch.clearance(this.route,f,this.clock)
+    // Fit this tick's trapezoidal travel plus braking distance in the gap:
+    // dt*(v0+v)/2 + v²/(2a) <= room. This avoids a last-frame brake spike.
+    const half=1.12*dt/2
+    const following=Math.max(0,Math.sqrt(half*half+2*1.12*Math.max(0,room-f.speed*dt/2))-half)
+    const ceiling=Math.min(following,Math.sqrt(2*1.12*toEnd),this.route.speedCeiling(at),this.route.limit(f.s))
     const speed=Math.max(0,Math.min(ceiling,f.speed+dt*acceleration))
     const distance=dt*(speed+f.speed)/2
     if(toEnd<=distance+.005){
@@ -394,8 +401,8 @@ export class MetroJourney {
       this.station=this.route.stations[last]
       return
     }
-    f.s+=distance
-    f.speed=speed
+    f.s+=Math.min(room,distance)
+    f.speed=speed<1e-7?0:speed
     while(f.next<last&&f.s>this.route.stops[f.next].s+12)f.next++
     if(f.speed===0){
       const hit=this.route.stops.findIndex(stop=>Math.abs(stop.s-f.s)<=12)
