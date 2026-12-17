@@ -71,7 +71,7 @@ if __name__=='__main__':
     assert sha256((opt.city/'metro-east-preview.rc').read_bytes()).hexdigest()=='7ce1eb8d8147b5ef4843a95297652e5a001216a3b93fa2cd3b06ec88557c8a54'
     assert sha256((opt.city/'itis-lining-study.rc').read_bytes()).hexdigest()=='99c2d6e22c16f953d8b0b9aecc1a438f714cb241392af8a8f1f8aa191e447f0b'
     receipt=None
-    exact_cover=5 if opt.require_formation else 4
+    exact_shoulder=int(opt.require_formation)
     if opt.require_formation:
         assert sha256((opt.city/'itis-west-formation-view.rc').read_bytes()).hexdigest()=='9acb87c3dbf56583098752a3721cecadd1204de5508bb79bcf93f4138718297c'
     if opt.require_trench or opt.require_formation:
@@ -94,7 +94,8 @@ if __name__=='__main__':
                 if s<=175:
                     assert old['camera']==new['camera'] and old['s']==new['s'],(old,new)
                 if s<230:
-                    assert new['counts']['metro']==exact_cover and not new['counts']['street'],new
+                    assert new['counts']==dict(metro=4,street=0),new
+                    assert new['shoulders']==dict(metro=exact_shoulder,street=0),new
                 if s>=249:
                     assert not new['counts']['metro'] and not new['rails']['metro'] and new['rails']['street']>0 and not p.evaluate('ratikka.stage.display.getContext().isContextLost()'),new
                 if receipt and s==249:
@@ -116,7 +117,8 @@ if __name__=='__main__':
             p.close()
         p,errors=boot(c,base,2,'ride')
         native=p.evaluate(INSPECT,[175,False])
-        assert native['counts']['metro']==exact_cover and native['mode']=='ride' and not errors,native
+        assert native['counts']==dict(metro=4,street=0) and native['mode']=='ride' and not errors,native
+        assert native['shoulders']==dict(metro=exact_shoulder,street=0),native
         print(json.dumps(dict(scheduled=native)),flush=True)
         p.close()
         for option,expected in [('&metro-cab=practice',12),('&metro-preview=tapiola',13)]:
