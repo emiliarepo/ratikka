@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from metro_corridor import CORRIDOR, checked
-from metro_tapiola_preview import ROOT, H_DOOR, overlay, station_set, verify_candidate
+from metro_tapiola_inventory import ROOT, H_DOOR, overlay, station_set, verify_candidate
 
 
 WEST = ('M2', 'drop-off only')

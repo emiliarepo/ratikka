@@ -1,176 +1,75 @@
-"""Local-only package checks for a reviewed Tapiola test build.
+"""Native WebGL architecture fixture, not a loaded passenger/playability test."""
+import argparse
+from browser import ROOT, OUT, chromium, serve
 
-This does not register a production corridor or update a city pin.
-"""
-from argparse import ArgumentParser
-from contextlib import contextmanager
-import gzip
-from collections import Counter
-from hashlib import sha256
-import json
-from bisect import bisect_left
-import math
-from pathlib import Path
-import re
-import sys
-from tempfile import TemporaryDirectory
-
-from metro_corridor import CORRIDOR, ROOT, checked, require, preserve, verify_surface
-
-TAPIOLA = '2000103'
-H_DOOR = 'n6901808975'
-BASE_MANIFEST = '8e7505b4fc7f6c947dd0cfe675021f831aa3c503f678217f23e0c9689bc880e1'
-BASE_EXTRAS = ('traffic', 'walkers', 'marine', 'piers')
-
-
-def digest(text):
-    require(bool(re.fullmatch(r'[0-9a-f]{64}', text)), 'Require an exact reviewed SHA-256')
-    return text
-
-
-def station_set(data, exits):
-    ids = [row[0] for row in CORRIDOR]
-    require([s['id'] for s in data['stations']] == ids, 'Wrong Tapiola → Kulosaari station order')
-    require(data.get('experimental', {}).get('id') == 'tapiola-local-v1' and data['experimental'].get('surveyed') is False, 'Missing private fixture marker')
-    station = data['stations'][0]
-    labels = [(d['id'], d['label']) for d in station['entrances']]
-    require(labels == exits and (H_DOOR, 'H') in labels and len(dict(labels)) == len(labels) and
-            len({label for _, label in labels}) == len(labels), 'Wrong signed Tapiola walk-up identities')
-    require(data['week'] == '2026-12-14' and [r['id'] for r in data['directions']] == [0, 1],
-            'Incomplete or mixed service week')
-    access = [
-        Counter({('M1', 'through'): 976, ('M2', 'through'): 67, ('M2', 'pick-up only'): 876}),
-        Counter({('M1', 'through'): 1043, ('M2', 'drop-off only'): 876})
-    ]
-    for k, route in enumerate(data['directions']):
-        rows = CORRIDOR[::-1] if k else CORRIDOR
-        expect = [(row[0], row[1+k], 'right' if row[0] == '1000107' else 'left') for row in rows]
-        require([(v['station'], v['code'], v['side']) for v in route['stops']] == expect,
-                'Wrong boarding side, stop code or order')
-        duties = {(t['date'], t['id']) for t in route['trips']}
-        require(len(duties) == len(route['trips']) == 1919 and
-                {t['line'] for t in route['trips']} == {'M1', 'M2'}, 'Missing or duplicate duties')
-        require(Counter((t['line'], t.get('tapiolaCall')) for t in route['trips']) == access[k],
-                'Wrong Tapiola pick-up/drop-off counts')
-
-
-def verify_shared_tracks(base, candidate):
-    old_names = [s['id'] for s in base['stations']]
-    require(candidate['stations'][1:] == base['stations'], 'Changed a shared station, entrance or level')
-    for origin, next_route in zip(base['directions'], candidate['directions'], strict=True):
-        shared = next_route['stops'][1:] if origin['id'] == 0 else next_route['stops'][:-1]
-        require([s['station'] for s in shared] == (old_names if origin['id'] == 0 else old_names[::-1]),
-                'Changed shared route order')
-        offset = shared[0]['s'] - origin['stops'][0]['s']
-        require(all(abs(b['s']-a['s']-offset) <= .003
-                    for a,b in zip(origin['stops'],shared,strict=True)), 'Changed shared route distances')
-        points = next_route['points']
-        keys = [p[0] for p in points]
-        start, end = origin['stops'][0]['s'], origin['stops'][-1]['s']
-        for p in origin['points']:
-            if not start <= p[0] <= end:
-                continue
-            s = p[0] + offset
-            i = bisect_left(keys, s)
-            require(0 < i < len(points), 'Shared rail does not cover the previous corridor')
-            u,v = points[i-1:i+1]
-            t = (s-u[0])/(v[0]-u[0])
-            sample = [a+(b-a)*t for a,b in zip(u[1:],v[1:],strict=True)]
-            require(math.dist(p[1:],sample) <= .003, 'Shared rail moved in world space')
-
-
-def verify_candidate(file, expected, base, exits):
-    raw = file.read_bytes()
-    require(sha256(raw).hexdigest() == digest(expected), 'Unexpected Tapiola candidate rail bytes')
-    data = json.loads(gzip.decompress(raw))
-    station_set(data, exits)
-    require(data['experimental'].get('baseSha') ==
-            '4856a19f7e1bc2ff22d752d7905166ae32dd11a06e9307e260267fdae31df0b9',
-            'Reference city is not the vetted Aalto corridor')
-    # Optional metadata about new terminals must not hide changes to the old
-    # stops. Compare the original in-use trip schema and its exact slices.
-    known = set.intersection(*(set(t) for d in base['directions'] for t in d['trips']))
-    comparable = dict(data, directions=[
-        dict(d, trips=[{k: t[k] for k in known} for t in d['trips']])
-        for d in data['directions']
-    ])
-    preserve(base, comparable)
-    verify_shared_tracks(base, data)
-    return data
-
-
-def verify_inventory(packed, approved, rail_sha, base):
-    """Check all objects, not just a matching manifest header or sample tile."""
-    from scripts.city_release import inventory, EXTRAS
-    from scripts.package_site import BUNDLES
-
-    index = json.loads(inventory(packed))
-    marker = packed / 'release.json'
-    if marker.is_file():
-        # This marker is emitted outside the inventory by the packager.
-        index.pop('release.json')
-    payload = json.dumps(index, sort_keys=True, separators=(',', ':')).encode()
-    require(sha256(payload).hexdigest() == digest(approved), 'Wrong compacted Tapiola inventory')
-    if marker.is_file():
-        require(marker.read_bytes() == payload, 'Incorrect completion marker')
-    require(index.get('metro.rc') == digest(rail_sha), 'Compacted fixture uses wrong Metro')
-    meta = json.loads((packed / 'city.json').read_text())
-    cells = set(meta['cells'])
-    want = set(json.loads((base / 'city.json').read_text())['cells'])
-    require(len(cells) == len(meta['cells']) and want <= cells and
-            meta['tileHeights'] == 'hPlanes' and meta['partial'] is False and
-            meta['service']['week'] == '2026-12-14' and set(meta['extras']) == EXTRAS,
-            'Invalid compacted surface coverage')
-    require(set(index) == set(BUNDLES) | EXTRAS | {f'tiles/{k}.rc' for k in cells},
-            'Compacted inventory and manifest differ')
-
-
-def prove_outdoor(data, city):
-    meta_bytes = (city / 'city.json').read_bytes()
-    require(sha256(meta_bytes).hexdigest() == BASE_MANIFEST, 'Wrong underlying raw HRI surface')
-    cells = set(json.loads(meta_bytes)['cells'])
-    require(all((city / (name + '.rc')).is_file() for name in BASE_EXTRAS), 'Missing HRI layer')
-    for d in data['stations'][0]['entrances']:
-        cell = f"{int(d['x']//192)}_{int(d['z']//192)}"
-        require(cell in cells and (city / 'tiles' / (cell + '.rc')).is_file(), 'Tapiola outdoor cell absent')
-
-
-@contextmanager
-def overlay(base, candidate):
-    """Never swap or write the original metro.rc or anyone's installed city."""
-    with TemporaryDirectory(prefix='ratikka-tapiola-city-') as name:
-        city = Path(name)
-        for obj in base.iterdir():
-            if obj.name == 'metro.rc':
-                continue
-            (city / obj.name).symlink_to(obj.resolve(), target_is_directory=obj.is_dir())
-        (city / 'metro.rc').symlink_to(candidate.resolve())
-        yield city
-
-
-def main():
-    parser = ArgumentParser(description=__doc__)
-    parser.add_argument('metro', type=Path)
-    parser.add_argument('--metro-sha256', required=True)
-    parser.add_argument('--base', required=True, type=Path, help='Known full playable 12-stop raw city')
-    parser.add_argument('--packed', nargs=2, metavar=('DIR', 'INVENTORY_SHA256'))
-    parser.add_argument('--exits', nargs='+', default=[H_DOOR + ':H'], help='Ordered reviewed node-id:label pairs')
-    args = parser.parse_args()
-    require(not (ROOT / 'deploy/city.sha256').exists(), 'Do not run a private preview against a pinned release')
-    verify_surface('aalto', args.base, None)
-    base = checked('aalto', args.base / 'metro.rc')
-    exits = [tuple(item.split(':', 1)) for item in args.exits]
-    candidate = verify_candidate(args.metro, args.metro_sha256, base, exits)
-    with overlay(args.base, args.metro) as city:
-        prove_outdoor(candidate, city)
-    if args.packed:
-        folder, approved = args.packed
-        verify_inventory(Path(folder), approved, args.metro_sha256, args.base)
-    print(json.dumps({'scope': 'private-pack-check', 'stations': 13, 'exit_ids': args.exits,
-                      'metro_sha256': args.metro_sha256, 'compacted': bool(args.packed),
-                      'walk_and_rail_operation_verified': False}))
-
-
-if __name__ == '__main__':
-    sys.path.insert(0, str(ROOT))
-    main()
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--quality',choices=('high','light'),default='high')
+args=parser.parse_args()
+results=OUT/f'tapiola-proof-{args.quality}'
+results.mkdir(parents=True,exist_ok=True)
+with serve(ROOT/'web') as url,chromium() as browser:
+ page=browser.new_page(viewport=dict(width=1320,height=820))
+ errors=[]
+ page.on('pageerror',lambda e: errors.append(str(e)))
+ page.route("**/station",lambda r:r.fulfill(content_type="text/html",body="""<body style="margin:0;background:#111">
+<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script></body>"""))
+ page.goto(url+'/station')
+ print(page.evaluate("""async quality=>{
+  const T=await import('three')
+  const {createTapiola}=await import('/metro/tapiola/index.js')
+  const {createM300}=await import('/metro/m300/index.js')
+  const {stationFrame}=await import('/metro/stations/frame.js')
+  const z=-24
+  const fixture={id:'2000103',fi:'Tapiola',sv:'Hagalund',platform:[
+    [-7929.106,z,-565.858],[-7842.311,z,-589.660],[-7846.701,z,-605.606],[-7933.408,z,-581.489]],entrances:[]}
+  const grade={platform:z,hall:-17.2,westHalf:-9.0,terminal:1,helmakuja:7.8,sammonsilta:12.0};
+  const v=createTapiola(fixture,quality,grade)
+  const frame=stationFrame(fixture), scene=new T.Scene(),camera=new T.PerspectiveCamera(63,innerWidth/innerHeight,.04,600)
+  const hemi=new T.HemisphereLight(0xfffaf0,0x596062,1.93)
+  const key=new T.DirectionalLight(0xeff4f8,2.1); key.position.set(1,7,5)
+  scene.add(v.group,key,hemi)
+  scene.background=new T.Color(0x1d242b)
+  const r=new T.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true})
+  r.setSize(innerWidth,innerHeight)
+  r.toneMapping=T.NeutralToneMapping
+  document.body.appendChild(r.domElement)
+  // Place the actual game train by the provisional packed edge. Do not
+  // assert rail clearance from this illustration.
+  const cars=createM300()
+  const t=.9645,d=-.2641
+  cars.update({pose:s=>({x:-7885.264+(s-44)*t,y:z-1.1,z:-576.139+(s-44)*d,tx:t,tz:d})},94,0,'left')
+  scene.add(cars.group)
+  const f=(x,y,d)=>frame.world([x,y,d])
+  const W=(x,y,z)=>[x,y,z]
+  const west=v.plan.banks[0],east=v.plan.banks[1]
+  function bank(b){
+    const len=Math.hypot(b.high[0]-b.low[0],b.high[2]-b.low[2]),x=(b.high[0]-b.low[0])/len,z=(b.high[2]-b.low[2])/len
+    const l=-1.24, side=.62
+    return [[b.low[0]+x*l-z*side,b.low[1]+1.66,b.low[2]+z*l+x*side],[
+      b.low[0]+x*8,b.low[1]+5.5,b.low[2]+z*8]]
+  }
+  const views={
+    deck:[f(18,1.67,-4.6),f(55,2.17,.7)],
+    deckReverse:[f(65,1.67,4.8),f(24,2.17,.1)],
+    westBank:bank(west),eastBank:bank(east),
+    westHall:[W(-7947.65,-15.54,-569.34),W(-7941.66,-15.07,-572.79)],
+    eastHall:[W(-7834.18,-15.54,-601.54),W(-7831.68,-15.47,-593.32)],
+    gallery:[W(-7937.18,-15.54,-567.64),W(-7847.78,-15.44,-591.42)],
+    galleryView:[W(-7890.72,-15.54,-581.45),f(55,2.1,1.3)],
+    eastHub:[W(-7824.03,-15.54,-566.38),W(-7840.2,-8.5,-559.74)],
+    bLookout:[W(-7950.72,13.66,-585.28),W(-7955.85,13.45,-583.78)],
+    westTerminal:[W(-7944.18,2.66,-592.93),W(-7933.39,2.45,-585.76)]
+  }
+  window.drawTapiola=(k)=>{
+    const [a,b]=views[k]
+    camera.position.set(...a);camera.lookAt(...b)
+    v.update(43200);r.render(scene,camera)
+    return [k,r.info.render.calls,r.info.render.triangles]
+  }
+  return v.plan.banks.map(b=>[b.id,b.high[1]-b.low[1],Math.hypot(b.high[0]-b.low[0],b.high[2]-b.low[2])])
+ }""",args.quality),flush=True)
+ for name in ['deck','deckReverse','westBank','eastBank','westHall','eastHall','gallery','galleryView','eastHub','bLookout','westTerminal']:
+  print(page.evaluate('name=>drawTapiola(name)',name),flush=True)
+  page.screenshot(path=results/(name+'.png'))
+ assert not errors,errors
+ page.close()
