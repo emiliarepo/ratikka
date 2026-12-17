@@ -293,12 +293,14 @@ function lauttis(kit:Kit){
 export function westernPortal(site:Group,map:CanvasTexture,station:Station,label:string,head:number,high:boolean){
   const id=station.id
   const world=([x,y,z]:Point):Point=>[x,y-head,z-(id===RUOHOLAHTI?.65:0)]
-  const batch=new Batch(world),skin=westPanels(world,station,label,high)
+  const batch=new Batch(world),skin=westPanels(world,station,label,high,true)
   const kit={batch,skin}
   // Keep the small illuminated metro marker separate from the glazed wall
   // so only the transport symbol stays at full intensity after sunset.
   const markers=new Batch(world,map)
+  let marker=false
   function cube(x:number,y:number,z:number,r=.35){
+    marker=true
     batch.box(x,y,z,2*r,2*r,2*r,0xa61d0b)
     for(const sign of sides){
       const a=x+sign*(r+.005)
@@ -322,6 +324,13 @@ export function westernPortal(site:Group,map:CanvasTexture,station:Station,label
       cube(2.94,3.47,-1.39)
     }
   }
-  const release=batch.finish(site),disposeSkin=skin.finish(site),disposeMarkers=markers.finish(site)
+  const release=batch.finish(site),disposeSkin=skin.finish(site)
+  // Gyldénintie and the side door at Ruoholahti carry no illuminated cube.
+  // Don't pin the unused emblem canvas or submit an empty mesh for them.
+  if(!marker){
+    map.dispose()
+    return {site,map:undefined,dispose(){release();disposeSkin()}}
+  }
+  const disposeMarkers=markers.finish(site)
   return {site,map,dispose(){release();disposeSkin();disposeMarkers();map.dispose()}}
 }

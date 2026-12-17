@@ -14,20 +14,37 @@ const regions={
   steel:[0,798,334,155],board:[0,953,334,71], slate:[334,798,356,226], map:[690,798,334,226],
 }
 type Finish=keyof typeof regions
+interface Sheet {height:number; panels:Partial<typeof regions>}
+const hallSheet:Sheet={height:1024,panels:regions}
+// The client constructs every door at start-up. Pack only the finishes each
+// uses, at the same texel density as the interior. Most doors use half a sheet.
+// Street-facing glass does not need a second panorama of that same street.
+function doorSheet(id:string,door:string):Sheet{
+  const face={blade:regions.blade,glass:regions.glass}
+  if(id===KOIVUSAARI)return {height:668,panels:{...face,
+    map:[512,84,334,226],slate:[512,310,356,226],steel:[0,512,334,155]}}
+  const common={...face,tile:[512,84,512,286],steel:[512,370,334,155]}
+  if(id===LAUTTASAARI&&door==='B')return {height:824,panels:{...common,
+    grid:[0,512,512,286],map:[512,526,334,226],board:[512,752,334,71]}}
+  return {height:526,panels:common}
+}
 type StationNames={id:string;fi:string;sv:string}
 type Shade=[number,number,number,number]
 
-function artwork({id,fi,sv}:StationNames,door:string,high:boolean){
+function artwork({id,fi,sv}:StationNames,door:string,high:boolean,sheet:Sheet){
   const sea=id===KOIVUSAARI,harbour=id===RUOHOLAHTI
   const image=document.createElement('canvas')
-  image.width=image.height=high?1024:512
+  image.width=high?1024:512
+  image.height=high?sheet.height:sheet.height/2
   const c=image.getContext('2d')!
   c.scale(image.width/1024,image.width/1024)
   // Seed the stone, treeline and window pattern; no flicker on rebuild.
   let seed=Number(id)
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   function region(key:Finish,draw:(w:number,h:number)=>void){
-    const [x,y,w,h]=regions[key]
+    const rect=sheet.panels[key]
+    if(!rect)return
+    const [x,y,w,h]=rect
     c.save();c.translate(x,y)
     c.beginPath();c.rect(0,0,w,h);c.clip();draw(w,h);c.restore()
   }
@@ -43,6 +60,7 @@ function artwork({id,fi,sv}:StationNames,door:string,high:boolean){
     c.font=(bold?'bold ':'')+size+'px Arial, sans-serif';c.fillStyle=color;c.fillText(t,x,y,width)
   }
   function grain(w:number,h:number,n:number){
+    if(sheet!==hallSheet)n=Math.ceil(n/5)
     for(let i=0;i<n;i++)fill(i%2?'#ffffff18':'#1c1e2716',rand()*w,rand()*h,rand()*3+1,1+rand())
   }
   region('blade',(w,h)=>{
@@ -206,14 +224,16 @@ export class WestPanels {
   private uv:number[]=[]
   private colors:number[]=[]
   private indices:number[]=[]
-  constructor(private world:(p:Point)=>Point, private map:CanvasTexture){}
+  constructor(private world:(p:Point)=>Point, private map:CanvasTexture, private sheet:Sheet=hallSheet){}
   panel(key:Finish,a:Point,b:Point,c:Point,d:Point,color=0xffffff,light:Shade=[1,1,1,1],crop=[0,1,0,1]){
-    const [x,y,w,h]=regions[key],tint=new Color(color),i=this.xyz.length/3
+    const rect=this.sheet.panels[key]
+    if(!rect)throw Error('Missing western finish: '+key)
+    const [x,y,w,h]=rect,tint=new Color(color),i=this.xyz.length/3
     for(const [j,p] of [a,b,c,d].entries()){
       this.xyz.push(...this.world(p))
       this.colors.push(tint.r*light[j],tint.g*light[j],tint.b*light[j])
       const u=crop[j===0||j===3?0:1],v=crop[j<2?2:3]
-      this.uv.push((x+1+u*(w-2))/1024,1-(y+h-1-v*(h-2))/1024)
+      this.uv.push((x+1+u*(w-2))/1024,1-(y+h-1-v*(h-2))/this.sheet.height)
     }
     this.indices.push(i,i+1,i+2,i,i+2,i+3)
   }
@@ -230,6 +250,7 @@ export class WestPanels {
   }
 }
 
-export function westPanels(world:(p:Point)=>Point,station:StationNames,label:string,high:boolean){
-  return new WestPanels(world,artwork(station,label,high))
+export function westPanels(world:(p:Point)=>Point,station:StationNames,label:string,high:boolean,exterior=false){
+  const sheet=exterior?doorSheet(station.id,label):hallSheet
+  return new WestPanels(world,artwork(station,label,high,sheet),sheet)
 }
