@@ -15,8 +15,21 @@ SCREEN='<script type="importmap">{"imports":{"three":"/vendor/build/three.module
 PROBE=r"""async({routes,quality,trace,fitted,study,sweep,step,phase,images})=>{
   const T=await import('three')
   const {eastMeshProbe}=await import('/metro/east-access/mesh-probe.js')
-  const {eastDockStudy}=await import('/metro/east-access/dock-study.js')
-  const fit=fitted?eastDockStudy(study,routes):undefined
+  const {readEastDockWitness}=await import('/metro/east-access/dock-study.js')
+  const {decodeEastAsset}=await import('/metro/east-access/contract.js')
+  let fit
+  if(fitted){
+    const res=await fetch('/qa-east-study.gz')
+    if(!res.ok)throw Error('Missing released test witness bytes')
+    const bytes=await res.arrayBuffer()
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(x=>x.toString(16).padStart(2,'0')).join('')
+    if(hash!==study)throw Error('Unexpected raw rail witness')
+    const drawing=await decodeEastAsset(bytes)
+    fit=readEastDockWitness(drawing,hash).fit
+    let refused=false
+    try {readEastDockWitness({...drawing,allowGameLoader:true},hash)}catch{refused=true}
+    if(!refused)throw Error('A rail witness must never authorize the app loader')
+  }
   const {createM300,M300_DOORS,M300_DOOR_WIDTH}=await import('/metro/m300/index.js')
   const {buildItisPlatforms}=await import('/metro/itakeskus/platform.js')
   const {buildItisHalls}=await import('/metro/itakeskus/halls.js')
@@ -167,6 +180,7 @@ def main():
             for quality in ('light','high'):
                 p=client.new_page()
                 p.route(base+'/',lambda r:r.fulfill(content_type='text/html',body=SCREEN))
+                p.route(base+'/qa-east-study.gz',lambda r:r.fulfill(path=args.file,content_type='application/gzip'))
                 p.goto(base+'/')
                 result=p.evaluate(PROBE,dict(routes=routes,quality=quality,trace=args.trace,fitted=fitted,study=study,sweep=args.sweep,step=args.step,phase=args.phase,images=bool(args.screenshots)))
                 rows=result['rows']

@@ -10,16 +10,16 @@ export type AccessRoute={
   lift?:true
 }
 export const metres=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
-export const eastStation=(id:string)=>id==='1000109'||id==='1000110'||id==='1000111'
+export const HERTSI='1000109'
+export const eastStation=(id:string)=>id===HERTSI||id==='1000110'||id==='1000111'
+export function doorwayOffsets(route:AccessRoute,p:Point){
+  const u=Math.sin(route.outward),v=Math.cos(route.outward),x=p[0]-route.street[0],z=p[2]-route.street[2]
+  return {s:x*u-z*v,d:x*v+z*u}
+}
 export function approachCrossed(route:AccessRoute,before:Point,now:Point){
   // Actual threshold crossing on its supported level. Never collect a
   // nearby player below a deck or merely viewing the other side of a wall.
-  const vx=Math.sin(route.outward),vz=-Math.cos(route.outward)
-  const offsets=(p:Point)=>{
-    const x=p[0]-route.street[0],z=p[2]-route.street[2]
-    return {s:x*vx+z*vz,d:x*Math.cos(route.outward)+z*Math.sin(route.outward)}
-  }
-  const a=offsets(before),b=offsets(now)
+  const a=doorwayOffsets(route,before),b=doorwayOffsets(route,now)
   return Math.abs(before[1]-route.street[1])<.18&&Math.abs(now[1]-route.street[1])<.18&&
     a.s>=-.024&&a.s-b.s>.003&&b.s<=.024&&b.s>-.20&&Math.max(Math.abs(a.d),Math.abs(b.d))<=.44
 }

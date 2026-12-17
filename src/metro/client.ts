@@ -1,5 +1,5 @@
 import {eastAccess,eastPortal} from './east-access/contract.js'
-import {approachCrossed,eastStation,type AccessRoute} from './east-access/geometry.js'
+import {approachCrossed,eastStation,HERTSI,type AccessRoute} from './east-access/geometry.js'
 import {EastWalk,readEastCheckpoint,type EastLift} from './east-access/walk.js'
 import {siiliLiftMotion} from './siilitie/lift.js'
 import {siiliStudyLevels} from './siilitie/survey.js'
@@ -27,7 +27,7 @@ export function connectMetro(app:Player){
   if(!data)throw Error('Missing metro pack')
   if(data.stations.some(s=>eastStation(s.id))&&!eastAccess(data))throw Error('Unreviewed east access pack')
   if(data.stations.some(s=>s.id==='2000103')&&
-     (!('experimental' in data)||data.experimental!=='tapiola-local-v1'))throw Error('Tapiola is preview-only')
+     (data.experimental!=='tapiola-local-v1'&&!eastAccess(data)))throw Error('Tapiola is preview-only')
   return new MetroClient(app,data)
 }
 
@@ -96,7 +96,7 @@ export class MetroClient {
         const choices=this.eastRoutes().filter(r=>r.id===entry.entrance)
         const route=choices.find(r=>r.deck===1&&r.station==='1000111')??choices[0]
         if(route&&approachCrossed(route,last,now)){
-          const shape=stage.city.east?.walker(route.station)
+          const shape=stage.city.east?.walker(route.station,route,stage.city.ground)
           if(shape&&shape.floor(now,p.x,p.z)!==undefined){
             const index=this.service.routes[route.deck].stations.findIndex(s=>s.id===route.station)
             if(index>=0)this.begin({mode:'walk',time:g.clock,direction:route.deck,index,entrance:route.id},p,route)
@@ -161,7 +161,7 @@ export class MetroClient {
     const j=this.world.journey
     if(!j.restore(save)){if(fresh)this.end();return false}
     if(snap&&route){
-      const shape=this.world.east?.walker(route.station)
+      const shape=this.world.east?.walker(route.station,route,stage.city.ground)
       const walk=shape&&EastWalk.restore(route,shape,snap,j.person)
       if(!walk){if(fresh)this.end();return false}
       j.eastWalk=walk
@@ -190,7 +190,7 @@ export class MetroClient {
     const j=this.world.journey
     j.start(start)
     if(walker&&east){
-      const shape=this.world.east?.walker(east.station)
+      const shape=this.world.east?.walker(east.station,east,stage.city.ground)
       if(!shape)throw Error('Missing reviewed east walk geometry')
       if(east.lift)this.eastLift??=siiliLiftMotion(siiliStudyLevels)
       Object.assign(j.person,walker)
@@ -273,7 +273,7 @@ export class MetroClient {
     }
   }
   private eastExit(route:AccessRoute,prevX?:number,prevZ?:number){
-    const w=this.world!,j=w.journey,s=w.east?.walker(route.station)
+    const w=this.world!,j=w.journey,s=w.east?.walker(route.station,route,this.app.stage.city.ground)
     const p=j.person,leg=route.legs.at(-1)!
     const [x,,z]=leg.at(-2)!,[tx,,tz]=route.landing
     const ux=x-tx,uz=z-tz
@@ -301,7 +301,7 @@ export class MetroClient {
         })
       }else if(this.eastPrepare.ready){
         const h=a.stage.city.ground.surface(p.x,p.z,p.y)
-        if(h.blocked||h.kind!=='metro-access'||Math.abs(h.y-p.y)>.15){
+        if(h.blocked||(h.kind!=='metro-access'&&(walk.route.station!==HERTSI||h.kind==='water'||h.missing))||Math.abs(h.y-p.y)>.15){
           tell('The exact exit pavement is not loaded.')
           walk.finished=undefined
           return

@@ -6,6 +6,7 @@ import type {easternAccessScene} from './scene.js'
 export interface EastPin {
   readonly pack:string
   readonly city:string
+  readonly rails:string
   readonly tiles:Readonly<Record<string,string>>
 }
 export const eastPreviewId='east-trunk-local-v1'
@@ -90,8 +91,9 @@ export async function activateReviewedEast(
   if(exactTiles.some(k=>!pin.tiles['tiles/'+k+'.rc'])||
      pin.tiles['tiles/38_-25.rc']!=='613b70f8d912d81ef101a9d94171ee36ac9ac12d5cbd7e688acfe0a7afe1025b')
     throw Error('Missing reviewed east access tile or wrong D cut source')
-  const assets:[string,string][]=[['metro-east-preview.rc',pin.pack],['city.json',pin.city],...Object.entries(pin.tiles)]
-  if(!assets.every(([path,digest])=>shas(digest)&&/^(metro-east-preview\.rc|city\.json|tiles\/-?\d+_-?\d+\.rc)$/.test(path)))
+  const assets:[string,string][]=[['metro-east-preview.rc',pin.pack],['city.json',pin.city],
+    ['east16.rail-study.gz',pin.rails],...Object.entries(pin.tiles)]
+  if(!assets.every(([path,digest])=>shas(digest)&&/^(metro-east-preview\.rc|city\.json|east16\.rail-study\.gz|tiles\/-?\d+_-?\d+\.rc)$/.test(path)))
     throw Error('Invalid reviewed east asset receipt')
   const payloads=await Promise.all(assets.map(async ([name,digest])=>{
     const bytes=await asset(name)
@@ -100,9 +102,25 @@ export async function activateReviewedEast(
     return bytes
   }))
   const data=await decode(payloads[0])
-  const [{eastRoutes},{easternAccessScene}]=await Promise.all([import('./routes.js'),import('./scene.js')])
-  const routes=verifyEastInventory(data,eastRoutes())
-  issued.set(data,{pack:pin.pack,routes,scene:easternAccessScene})
+  const [{eastRoutes},{easternAccessScene},{readEastDockWitness}]=await Promise.all([
+    import('./routes.js'),import('./scene.js'),import('./dock-study.js'),
+  ])
+  const {fit,rows}=readEastDockWitness(await decodeEastAsset(payloads[2]),pin.rails)
+  const routes=verifyEastInventory(data,eastRoutes(true))
+  for(const r of rows)for(const e of r.edges){
+    const t=data.directions[r.direction],berth=t.stops.find(s=>s.station===e.stationId)!
+    // Compare relative to the stop (a fitted terminal tail may shift the
+    // distance origin). Decline new door rails rather than just drawing them.
+    const delta=berth.s-e.s
+    for(const [s,x,y,z] of e.points.filter(p=>Math.abs(p[0]-e.s)<43)){
+      const sample=s+delta,i=t.points.findIndex(p=>p[0]>=sample)
+      if(i<=0)throw Error('No packed rail behind authored boarding surface')
+      const [a,u,v,w]=t.points[i-1],[b,q,h,k]=t.points[i],p=(sample-a)/(b-a)
+      if(!pos([x,y,z],[u+(q-u)*p,v+(h-v)*p,w+(k-w)*p]))
+        throw Error('Rail drift from the reviewed art witness at '+e.stationId)
+    }
+  }
+  issued.set(data,{pack:pin.pack,routes,scene:quality=>easternAccessScene(quality,fit,true)})
   payloadsFor.set(data,new Map(assets.slice(1).map(([name],i)=>[name,payloads[i+1]])))
   return data
 }
