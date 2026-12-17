@@ -69,3 +69,27 @@ about current U or G availability or a direct H-to-platform lift.
 [hsl]: https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/tapiola_865x1180_11082025.pdf
 [espoo]: https://www.espoo.fi/fi/uutiset/2024/11/tapiolan-valiaikaisilla-kulkureiteilla-muutoksia-25112024
 [operator]: https://kaupunkiliikenne.fi/uutisartikkelit/muutoksia-kulkureiteissa-tapiolan-metroaseman-etelapuolella/
+## Combined scheduled and cab modes
+
+Use a normal verified 12-stop development city as the base, and only in a local
+sandbox serve the reviewed `metro-tapiola-preview.rc` beside (not over)
+`metro.rc`. The current preview also checks the source-backed H manifest and
+tile bytes. Don't re-compress the city and assume the raw proof still applies.
+
+- `/?metro-preview=tapiola`: scheduled 13-stop travel, M2 turnbacks, and H as
+  the only modeled public entrance for Tapiola. Drive takeover is disabled.
+- `/?metro-preview=tapiola&metro-cab=practice`: opt-in manual M1 and M2 with
+  the same passenger timetable and live train spacing; no non-passenger
+  turnback movements in this mode. This is not a test of manually holding
+  an incoming M2 while its scheduled counterpart is sent into the pocket.
+- No query: original city / service. All three keep distinct save keys. A
+  supported earlier save can seed the private preview, without replacing the
+  original storage key.
+
+Run `python qa/metro_tapiola_h_acceptance.py` for the real picker, raised
+threshold, both lift legs, pause and return. Run
+`python qa/metro_tapiola_journey.py --mode ride` for scheduled loops, or
+`python qa/metro_tapiola_journey.py --cab-practice` for the separate manual
+controls and arrivals. The timetable, exact door measurements, rendered
+behavior and on-foot access are complementary checks. Survey accuracy and
+full city access beyond the modeled H deck are not proven by a good replay.
