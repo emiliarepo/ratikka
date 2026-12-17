@@ -63,6 +63,7 @@ class CityRelease(unittest.TestCase):
             ('metro.rc', packed(dict(self.metro, stations=self.metro['stations'][2:]))),
             ('marine.rc', packed({'marks': []})),
             ('tiles/-27_3.rc', self.files['tiles/-21_6.rc']),
+            ('tiles/-20_5.rc', self.files['tiles/-19_5.rc']),
             ('city.json', json.dumps(dict(self.meta, cells=['-21_6'])).encode()),
             ('network.rc', packed({'routes': {}, 'week': '2026-12-14'})),
             ('network.rc', packed({'routes': {}, 'week': '2026-12-21'})),

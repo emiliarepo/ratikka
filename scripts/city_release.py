@@ -15,7 +15,8 @@ else:
 
 EXTRAS = {'signals.rc', 'metro.rc', 'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}
 STATIONS = ['1000119', '1000118', *(f'100010{i}' for i in range(1, 9))]
-WEST = {'-27_3', '-21_6', '-19_5'}
+# Lauttasaari B lies on a cell edge. Its adjusted walk-up crosses into -20_5.
+WEST = {'-27_3', '-21_6', '-20_5', '-19_5'}
 DIRECTIONS = {f'{line}-{i}' for line in (*range(1, 14), '1T', '5T', 15) for i in (0, 1)}
 
 
