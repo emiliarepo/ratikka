@@ -130,3 +130,39 @@ def test_tapiola_turnback_plan_enforces_articulated_clearance():
         geometry(pbf,west_wait=315.)
     with pytest.raises(ValueError, match='articulated envelopes'):
         geometry(pbf,east_release=155.)
+
+
+def test_tapiola_section_is_informative_not_a_national_datum():
+    from qa.metro_tapiola_levels import section
+
+    bounds = section()
+    assert bounds['platform'][0] < -25 < -24 < -23 < bounds['platform'][2]
+    assert -24.2 < bounds['platform'][1] < -23.6
+    assert -25.5 < bounds['rail'][1] < -24.5
+    assert 1.0 < bounds['platform'][1]-bounds['rail'][1] < 1.4
+    assert bounds['mid'][0] < 7.8 < bounds['mid'][2]
+    assert bounds['parkingLink'][1] > bounds['platform'][1]+2
+
+
+def test_tapiola_paired_vertical_profile_screen_does_not_relax_game_grade():
+    import rasterio
+
+    from qa.metro_tapiola_levels import inspect
+
+    pbf = CACHE/'osm/Helsinki.osm.pbf'
+    terrain = Path(os.environ.get('METRO_TERRAIN', CACHE/'extent/helsinki/raw/terrain.tif'))
+    pocket = Path(os.environ.get('TAPIOLA_TERRAIN', CACHE/'extent/raw/L4131H.tif'))
+    if not all(p.is_file() for p in (pbf,terrain,pocket)):
+        pytest.skip('Tapiola profile QA requires pinned rail and both N2000 terrain controls')
+    with rasterio.open(terrain) as city,rasterio.open(pocket) as outside:
+        results = inspect(pbf,city,outside)
+    assert results['statedVerticalDatum'] is False
+    assert results['existingGameGradeLimitPermille'] == 32
+    assert results['topology']['commonForkFeasibility'] == pytest.approx([-26.191,-24.609], abs=.01)
+    assert results['topology']['hypotheticalMinimumRoofCover'] > 24
+    for approach in results['approaches']:
+        assert 1680 < approach['centreToCentre'] < 1700
+        for opt in approach['candidates'].values():
+            assert opt['smoothBlend'][0]['fitsWholeEnvelope']
+            assert not opt['smoothBlend'][1]['fitsWholeEnvelope']
+            assert opt['genericCubicPeakPermille'][0] > 35
