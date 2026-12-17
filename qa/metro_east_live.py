@@ -58,6 +58,8 @@ RESTORE=r"""()=>{
 def boot(page,base):
     page.goto(base+START,wait_until='domcontentloaded')
     ready(page)
+    # App startup completes before the optional Metro client import.
+    page.wait_for_function('!!ratikka.subway')
     # This assertion is deliberately not relaxed while a pack isn't qualified.
     assert page.evaluate('ratikka.subway?.data.stations.length')==16,'exact east pack was not approved by the app'
     assert page.evaluate('!!ratikka.stage.city.east'), 'verified station atlas did not load'
