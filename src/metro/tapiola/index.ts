@@ -87,6 +87,9 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     const ceiling=room.kind==='overlook'?3.13:3.47
     for(const poly of cover){
       cap(poly,0,warm?0xe9e0d1:0xf7f6f0,terrazzo)
+      // The mezzanine has a dark metal soffit over the platform, not the
+      // visible underside of its top terrazzo. Offset a physical slab.
+      if(room.kind==='overlook' || hub)cap(poly,-.128,0x353b42)
       cap(poly,ceiling,hub?0x34383b:warm?0x535759:0x71777b)
       // Floor grip is kept entirely off the straight approach to both
       // lower banks. Do not copy the copyrighted artwork or footprints.
@@ -234,7 +237,9 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
   for(const link of plan.ledges){
     for(let i=1;i<link.path.length;i++){
       const a=link.path[i-1],b=link.path[i]
-      strip(a,b,1.55,0xa7aaa7,0)
+      // The visually modelled B room owns its top floor (also y=0). A
+      // shallow lower backing makes joined geometry without z-fighting.
+      strip(a,b,1.55,0xa7aaa7,link.label==='B'?-.042:0)
       for(const s of [-1,1]){
         const section=mitredSections([a,b],1.53), d=s<0?0:1
         const l=section[0][d],r=section[1][d]

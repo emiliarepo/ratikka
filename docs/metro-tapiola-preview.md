@@ -32,7 +32,7 @@ node --test tests/metro-tapiola-architecture.test.mjs
 .venv/bin/python qa/metro_tapiola_preview.py --quality light
 ```
 
-The geometry suite checks entrance inventory, explicit elevated ledges only if supplied, bank endpoints/run lengths, fitted end transitions, approximate common floor coverage and no internal wall across the long aisle. Separate native WebGL screenshots are **not** tests that the actual player walks in or boards at these entrances. Grey empty background behind the B fixture marks absence of the surrounding live city, not a dark backdrop to use in production.
+The geometry suite checks entrance inventory, explicit elevated ledges only if supplied, bank endpoints/run lengths, fitted end transitions, approximate common floor coverage and no internal wall across the long aisle. `--fixture PATH` optionally loads the independent rail study's explicitly display-only JSON (only the Tapiola schema, both static track positions, no entrances, both playable and accepted-for-runtime flags false). This fixture cross-checks both lower flight end anchors and measures the renderer's real M300 door centres and both jambs on both tracks, 72 total samples with 7.86–8.15 cm horizontal distance and <4 mm floor-height difference in the static configuration. It does not create `metro.rc` or change the 3.5 m compiler acceptance gate. Separate native WebGL screenshots are **not** tests that the actual player walks in or boards at these entrances. Grey empty background behind the B fixture marks absence of the surrounding live city, not a dark backdrop to use in production.
 
 Source 2D coordinates © OpenStreetMap contributors, ODbL. No photographs, floor maps or raw city bundles are staged.
 
