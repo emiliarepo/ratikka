@@ -4,7 +4,10 @@ import { asematunneli } from '../central/arcade.js'
 import { compassFrame } from '../central/kompassi.js'
 import { centralAtlas,centralHall } from '../central/hall.js'
 import { centralShaft,isCentral } from '../central/shaft.js'
-import { isWestern } from '../west/layout.js'
+import { westPanels } from '../west/panels.js'
+import { westGallery } from '../west/gallery.js'
+import { harbourClock } from '../west/clock.js'
+import { isWestern, RUOHOLAHTI } from '../west/layout.js'
 import { westernShaft } from '../west/shaft.js'
 import { buildWesternHall } from '../west/hall.js'
 import { CanvasTexture, Group, SRGBColorSpace } from 'three'
@@ -76,6 +79,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   const accent = concourseFor(layout.station.id).accent
   const steel = 0x879497, dark = 0x293239
   const high = quality === 'high'
+  const skins = west ? westPanels(world,layout.station,layout.label,high) : undefined
   const sides = [-1,1]
   const joins = flights.flatMap(f => [f.s,f.s+f.run])
   const atrium = central && hall?.hasCompass
@@ -104,8 +108,12 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
       centralShaft(hall,plain,lining,start,cuts[j],high)
       continue
     }
-    if (wideShaft && west) {
-      westernShaft(layout.station.id,plain,start,cuts[j],high,sample,hall)
+    if (wideShaft && hall && skins) {
+      westernShaft(layout.station.id,plain,start,cuts[j],high,sample,hall,skins)
+      continue
+    }
+    if (!belt && hall && skins) {
+      westGallery(hall,plain,tiles,skins,start,cuts[j],high)
       continue
     }
     const wallHalf = wideShaft ? 3.6 : 1.8
@@ -176,7 +184,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
 
   for (let i=0; i<bays; i++) {
     const s = (i+.5)*spacing
-    if (west && sample(s).carry) continue
+    if (west) continue
     if (central && (sample(s).carry || s < hallStart)) continue
     if (hall && s > hallStart-.5 && s < hall.end+.5) continue
     plain.box(s,3.37,0,.51,.17,2.18,dark)
@@ -202,6 +210,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
     boards.push(s+sign*.82)
   }
   for (let s=10; s<length-6; s+=18) {
+    if (west && hall && s >= hall.start-7 && s <= hall.end+7) continue
     if (hall && s >= hallStart-.8 && s <= hall.end+.8) continue
     if (!sample(s).carry && boards.every(b => Math.abs(b-s)>8)) boards.push(s)
   }
@@ -234,16 +243,22 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
       surfaces.lining = new Batch(projection,stone)
       batches.push(surfaces.plain,surfaces.lining)
     }
-    const build = central ? centralHall : west ? buildWesternHall : buildTicketHall
-    build(hall,{...surfaces,studs,hallSigns},high)
+    const hallBatches = {...surfaces,studs,hallSigns}
+    if (skins) buildWesternHall(hall,hallBatches,high,skins)
+    else if (central) centralHall(hall,hallBatches,high)
+    else buildTicketHall(hall,hallBatches,high)
     textures.push(hallAtlas)
     batches.push(hallSigns)
   }
+  const clock = skins && hall?.stationId===RUOHOLAHTI ? harbourClock(hall,plain,skins,world,group) : undefined
   const release = batches.map(batch => batch.finish(group))
+  if (skins) release.push(skins.finish(group))
   return {group,update(seconds:number) {
+    clock?.update(seconds)
     for (const bank of banks) bank.update(seconds)
   },dispose() {
     group.removeFromParent()
+    clock?.dispose()
     for (const bank of banks) bank.dispose()
     for (const free of release) free()
     for (const map of textures) map.dispose()
