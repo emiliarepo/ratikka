@@ -71,7 +71,12 @@ export function westernShaft(id:string,batch:Batch,start:number,end:number,high:
             [0xe2e9f1,0xdee6ef,0xd3e0ee,0xbed0ef,0xb5c8e3,0xb0c3dc,0xc0cef1,0xd8dfeb,0xe3f0f3][j],
             [.88*tint,.98*tint,1.15*tint,1.21*tint])
         }
-      }else if(sea||ice&&k>0){
+      }else if(sea){
+        // Helin & Co specify red Mäntsälä granite opposite the sea-glass wall.
+        const h0=(i%2?.18:0)+((a-start)%.88)/.88*.45
+        skin.panel('slate',p(a,.35,.017),p(b,.35,.017),p(b,3.54,.017),p(a,3.54,.017),
+          0xf3cbbe,[.47,.54,.88,.84],[h0,h0+.28,.02,.98])
+      }else if(ice&&k>0){
         panel(.35,3.54,0xdcdcde,.016)
         for(const y of [.42,1.36,2.37,3.39])panel(y,y+.018,0xb9bebe,.026)
         if(i%3===0)batch.quad(p(a,.35,.052),p(a,3.54,.052),p(a+.03,3.54,.052),p(a+.03,.35,.052),0xb9bebe)

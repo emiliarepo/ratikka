@@ -199,17 +199,21 @@ function artwork({id,fi,sv}:StationNames,door:string,high:boolean,sheet:Sheet){
   region('map',(w,h)=>{
     fill('#e7e9e9',0,0,w,h);fill('#026da9',0,0,w,38)
     type(fi+'   '+sv,10,26,19,312)
-    const stops=['Koivusaari','Lauttasaari','Ruoholahti','Kamppi','Rautatientori','Helsingin yliopisto','Hakaniemi','Sörnäinen','Kalasatama','Kulosaari']
-    fill('#d84422',17,56,3,155)
-    for(const [i,name] of stops.entries()){
-      const y=59+i*16.5
-      fill('#bc311f',13,y-4,11,11);fill('#fff',15,y-2,7,7)
-      type(name,33,y+5,12,123,name===fi?'#cc360c':'#153346',name===fi)
-    }
-    for(let j=0;j<13;j++){
-      fill(j%2?'#c2d7e2':'#d7e4ea',168,51+12*j,154,10)
-      for(let i=0;i<6;i++)fill('#60839a',173+i*25,53+12*j,12,2)
-    }
+    // A compact station diagram, not a timetable frozen at the size of one
+    // service pack. Destinations on the real platform displays stay live.
+    const short=sea?'Sotkatie':harbour?'Itämerenkatu':door==='A'?'Gyldénintie':'Lauttis'
+    const svStreet=sea?'Dykandsvägen':harbour?'Östersjögatan':door==='A'?'Gyldénsvägen':'Lauttis'
+    fill('#ccd8d1',14,54,306,95)
+    fill('#e7e9e9',44,78,246,14)
+    fill('#e7e9e9',111,47,19,106)
+    fill('#9cabb2',204,92,76,45)
+    fill('#b4c3b9',48,100,54,37)
+    fill('#bc311f',118,78,17,17);type('M',120,91,12,12)
+    type(short,145,80,15,134,'#183650')
+    type(svStreet,145,99,13,134,'#183650',false)
+    fill('#006cac',16,167,302,42)
+    type('Laiturit   Perronger',30,192,17,250)
+    type('M',287,194,20,19)
   })
   const map=new CanvasTexture(image)
   map.colorSpace=SRGBColorSpace

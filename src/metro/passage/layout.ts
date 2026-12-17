@@ -1,5 +1,5 @@
 import { centralApproach } from '../central/layout.js'
-import {LAUTTASAARI, westernPlans, westernHall, westernEntryStart} from '../west/layout.js'
+import {KOIVUSAARI, LAUTTASAARI, sotkatieAzimuth, sotkatieLanding, westernPlans, westernHall, westernEntryStart} from '../west/layout.js'
 import { escalatorHeight, escalatorSpeed } from '../escalator/index.js'
 import { platformFor, stationFrame, type Station } from '../stations/frame.js'
 import { eastSpine } from '../east/paths.js'
@@ -57,7 +57,9 @@ function tangentApproach(station:Station, point:Door, deck:0|1) {
   const door=platform.entrances.find(e=>e.id===point.entrance)!
   const [x,y,z] = door.landing
   const [cx,,cz] = stationFrame(platform).centre
-  const start = point.bearing + Math.PI, end = Math.atan2(cx-x,z-cz)
+  const start = point.bearing + Math.PI
+  const sea = station.id===KOIVUSAARI
+  const end = sea?sotkatieAzimuth:Math.atan2(cx-x,z-cz)
   const [a,b,r,t,entry,middle,final] = plans[station.platforms ? door.id+':'+deck : door.id]
 
   // Join the two turning circles by their common forward tangent.
@@ -75,7 +77,7 @@ function tangentApproach(station:Station, point:Door, deck:0|1) {
   const runs = [
     {s:westernEntryStart(door.id,u), run:entry},
     {s:station.id===LAUTTASAARI ? v-middle-2.5 : u+(straight-middle)/2, run:middle},
-    {s:length-2.5-final, run:final},
+    {s:length-(sea?sotkatieLanding:2.5)-final, run:final},
   ].filter(f => f.run > 0)
   const total = runs.reduce((n,f) => n + f.run,0)
   let level = point.y
