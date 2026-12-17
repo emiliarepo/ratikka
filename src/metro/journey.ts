@@ -154,9 +154,26 @@ export class MetroJourney {
   }
   restore(save:MetroSave):boolean{
     if(!isMetroSave(save,this.service))return false
-    this.direction=save.direction
-    const station=this.route.stations.find(s=>s.id===save.station)
+    const station=this.service.routes[save.direction].stations.find(s=>s.id===save.station)
     if(!station)return false
+    const person={...save.person}
+    let entrance=station.entrances[0]
+    // Never transport a rider, or move a valid walking save. An older walk
+    // can now be inside a new wall; only consider exits on this exact deck.
+    if(save.mode==='walk'&&Math.abs(person.y-station.platform[0][1])<.025&&
+       this.footing(station,save.direction,person.x,person.z)==='blocked'){
+      let nearest=Infinity
+      for(const entry of station.entrances){
+        const [x,y,z]=entry.landing,d=Math.hypot(person.x-x,person.z-z)
+        if(d>=nearest||Math.abs(y-station.platform[0][1])>=.025||
+           this.footing(station,save.direction,x,z)!=='clear')continue
+        entrance=entry
+        nearest=d
+      }
+      if(!Number.isFinite(nearest))return false
+      ;[person.x,person.y,person.z]=entrance.landing
+    }
+    this.direction=save.direction
     this.clock=save.time
     this.station=station
     this.access=undefined
@@ -165,8 +182,8 @@ export class MetroJourney {
     this.arrived=false
     this.handle.power=this.handle.brake=0
     this.changes.clear()
-    this.person={...save.person}
-    this.lastEntrance=station.entrances[0]?.id??''
+    this.person=person
+    this.lastEntrance=entrance?.id??''
     if(save.mode==='walk'||!save.train){
       this.train=undefined
       this.opening=false
@@ -303,13 +320,16 @@ export class MetroJourney {
     return [...rows.filter(row=>row.run.id!==f.run.id),f]
   }
   private usable(x:number,z:number){
-    const island=this.islands.get(this.station)!
-    const [u,,v]=island.local([x,this.person.y,z])
-    if(u<.55||u>island.length-.55||Math.abs(v)>island.half(u)-.45)return false
-    if(this.station.platforms&&island.half(u)+(this.direction===0?v:-v)>3.95)return false
+    return this.footing(this.station,this.direction,x,z)==='clear'
+  }
+  private footing(station:Station,direction:DirectionId,x:number,z:number){
+    const island=this.islands.get(station)!
+    const [u,,v]=island.local([x,station.platform[0][1],z])
+    if(u<.55||u>island.length-.55||Math.abs(v)>island.half(u)-.45)return 'outside'
+    if(station.platforms&&island.half(u)+(direction===0?v:-v)>3.95)return 'outside'
     const [px,,pz]=island.world([u,0,v])
-    if(Math.hypot(px-x,pz-z)>.025)return false
-    return !island.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.radius+.25)**2)
+    if(Math.hypot(px-x,pz-z)>.025)return 'outside'
+    return island.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.radius+.25)**2)?'blocked':'clear'
   }
   move(p:MetroWalker,dx:number,dz:number){
     const x=p.x+dx,z=p.z+dz
