@@ -130,9 +130,16 @@ def prove_outdoor(data, city):
     require(sha256(meta_bytes).hexdigest() == BASE_MANIFEST, 'Wrong underlying raw HRI surface')
     cells = set(json.loads(meta_bytes)['cells'])
     require(all((city / (name + '.rc')).is_file() for name in BASE_EXTRAS), 'Missing HRI layer')
+    proof = data['experimental'].get('helmakuja', {})
+    require(proof.get('citySha') == sha256(meta_bytes).hexdigest(),
+            'H deck must be qualified against this exact city manifest')
     for d in data['stations'][0]['entrances']:
         cell = f"{int(d['x']//192)}_{int(d['z']//192)}"
-        require(cell in cells and (city / 'tiles' / (cell + '.rc')).is_file(), 'Tapiola outdoor cell absent')
+        tile = city / 'tiles' / (cell + '.rc')
+        require(cell in cells and tile.is_file(), 'Tapiola outdoor cell absent')
+        if d['id'] == H_DOOR:
+            require(proof.get('tileSha') == sha256(tile.read_bytes()).hexdigest(),
+                    'H tile bytes differ from the approved ground-contact evidence')
 
 
 @contextmanager

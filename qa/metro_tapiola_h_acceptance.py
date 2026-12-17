@@ -135,12 +135,13 @@ def exercise(browser, url, profile, hz, output):
             a = step('moving', walk=False, seconds=8)
             assert sign*a['vertical'] > .45 and a['lateral'] < .026, a
             assert not page.locator(action).count(), 'lift must not be callable in transit'
+            saved = "()=>['ratikka.v1.session','ratikka.v1.session-tapiola-preview'].map(k=>localStorage.getItem(k))"
+            expected = page.evaluate(saved)
             click(page, '#underground [data-do=pause]', touch)
             position = page.evaluate(BRIDGES)['person']
-            expected = page.evaluate("localStorage.getItem('ratikka.v1.session-tapiola-preview')")
             page.wait_for_timeout(350)
             assert page.evaluate(BRIDGES)['person'] == position
-            assert page.evaluate("localStorage.getItem('ratikka.v1.session')") == expected
+            assert page.evaluate(saved) == expected, 'Paused inside lift must not write either save'
             click(page, '#screen [data-do=back]', touch)
             step('stop', walk=False, seconds=25)
             where = page.evaluate(BRIDGES)['person']
