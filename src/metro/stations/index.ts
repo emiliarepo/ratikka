@@ -1,3 +1,5 @@
+import {createTapiola} from '../tapiola/index.js'
+import {H_HALL_Y,H_POINT,isTapiolaH} from '../tapiola/h-route.js'
 import {createKeilaniemiPlatform} from '../keilaniemi/platform.js'
 import {KEILANIEMI} from '../keilaniemi/geometry.js'
 import {aaltoCrown,aaltoSeating,aaltoThreshold} from '../aalto/platform.js'
@@ -599,7 +601,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   return {group,centre,dispose(){for(const release of dispose)release();roofDispose?.();atlas.dispose()}}
 }
 
-export function createStations(stations:readonly Station[],quality:Quality){
+export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
   const rooms=stations.flatMap(station=>{
     if(station.id===KEILANIEMI)return [createKeilaniemiPlatform(station,stations,quality,maps,obstacles)]
@@ -608,14 +610,19 @@ export function createStations(stations:readonly Station[],quality:Quality){
     return profile?[build(station,profile,stations,quality,maps,obstacles)]:[]
   })
   for(const room of rooms)group.add(room.group)
-  return {group,obstacles,
+  const tap=privateTapiola?stations.find(isTapiolaH):undefined
+  const tapiola=tap?createTapiola(tap,quality,{platform:tap.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1}):undefined
+  if(tapiola){group.add(tapiola.group);obstacles.push(...tapiola.obstacles)}
+  return {group,obstacles,tapiola,
     update({x,y,z}:{x:number;y:number;z:number}){
       for(const {group,centre:[a,b,c]} of rooms)group.visible=Math.abs(y-b)<14&&Math.hypot(x-a,z-c)<245
+      if(tapiola)tapiola.group.visible=Math.hypot(x-H_POINT[0],z-H_POINT[2])<180&&y<16
     },
     dispose(){
       group.removeFromParent()
       group.clear()
       for(const room of rooms)room.dispose()
+      tapiola?.dispose()
       for(const map of Object.values(maps))map.dispose()
     }
   }

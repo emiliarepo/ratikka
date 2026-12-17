@@ -17,8 +17,11 @@ const top=(title:string)=>'<header><div class="over">Helsinki Metro · M300</div
   '<h2 tabindex="-1" id="heading">'+title+'</h2></header>'
 const safe=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 export function connectMetro(app:Player){
-  if(!app.stage.metro)throw Error('Missing metro pack')
-  return new MetroClient(app,app.stage.metro)
+  const data=app.stage.metro
+  if(!data)throw Error('Missing metro pack')
+  if(data.stations.some(s=>s.id==='2000103')&&
+     (!('experimental' in data)||data.experimental!=='tapiola-local-v1'))throw Error('Tapiola is preview-only')
+  return new MetroClient(app,data)
 }
 
 export class MetroClient {
@@ -55,11 +58,11 @@ export class MetroClient {
     this.entrances.update(stage.camera.position,stage.ctx.night)
     const p=g.walker
     const entry=p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?
-      this.points.find(q=>Math.abs(p.y-q.y)<2.1&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
+      this.points.find(q=>Math.abs(p.y-q.y)<(q.entrance==='n6901808975'?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
     if(entry&&entry!==this.pickup){
       const station=this.data.stations.find(s=>s.id===entry.station)!
       const arrow=this.mapLink(entry.entrance)?.towards?' ↑ ':' '
-      sign.textContent=station.fi+arrow+entry.label+' · Walk in or '+(app.settings.touch?'tap to skip':'press E to skip')
+      sign.textContent=station.fi+arrow+entry.label+(entry.entrance==='n6901808975'?' · Walk into the entrance':' · Walk in or '+(app.settings.touch?'tap to skip':'press E to skip'))
     }
     sign.hidden=!entry||app.hidden
     this.pickup=entry
@@ -67,7 +70,7 @@ export class MetroClient {
     const i=this.data.stations.findIndex(s=>s.id===entry.station)
     const direction=i===this.data.stations.length-1?1:0
     if(Math.cos(p.bearing-entry.bearing)<0&&g.view==='walk')
-      this.hall.draw(stage.display,stage.camera,this.layout(entry,direction),!!app.settings.quality,g.clock,true,'street')
+      if(entry.entrance!=='n6901808975')this.hall.draw(stage.display,stage.camera,this.layout(entry,direction),!!app.settings.quality,g.clock,true,'street')
     if(g.pace<.1)return
     const dx=p.x-entry.x,dz=p.z-entry.z
     const forward=-(g.velocity.x*Math.sin(entry.bearing)-g.velocity.z*Math.cos(entry.bearing))
@@ -267,7 +270,11 @@ export class MetroClient {
       const e=this.pickup
       if(!e||!a.playing||!a.game.walking)return false
       const i=this.data.stations.findIndex(s=>s.id===e.station),d=i===this.data.stations.length-1?1:0
-      this.begin({mode:'walk',time:a.game.clock,direction:d,index:d?0:i,entrance:e.entrance})
+      if(e.entrance==='n6901808975'){
+        const p=a.game.walker
+        if(!p||Math.hypot(p.x-e.x,p.z-e.z)>.65||Math.abs(p.y-e.y)>.18)return false
+        this.begin({mode:'walk',time:a.game.clock,direction:d,index:d?0:i,entrance:e.entrance},p)
+      }else this.begin({mode:'walk',time:a.game.clock,direction:d,index:d?0:i,entrance:e.entrance})
       return true
     }
     const w=this.world,j=w.journey
@@ -305,6 +312,10 @@ export class MetroClient {
     }
     if(j.access&&(name==='hall-choices'||name==='reverse')){
       this.hallChoices(j.access)
+      return true
+    }
+    if(j.access&&(name==='tapiola-lift'||name==='transfer')&&j.access.route.lift){
+      if(j.access.useLift()){this.refresh=0;this.update()}
       return true
     }
     if(j.access&&['transfer','board','wait','doors','exits','take'].includes(name)){
@@ -382,6 +393,11 @@ export class MetroClient {
     const e=this.points.find(e=>e.entrance===id&&e.station===j.station.id)
     if(!j.walking||!e)return
     if(j.exitDistance()>3)return tell('Follow the exit signs to street level.')
+    if(e.entrance==='n6901808975'){
+      if(j.exitDistance()>.33)return tell('Walk to the escalator marked Helmakuja.')
+      this.passageAt(e,false)
+      return
+    }
     const time=j.clock
     void this.app.start({mode:'walk',key:e.key,point:e,time})
   }
@@ -472,7 +488,10 @@ export class MetroClient {
       const end=walk.inbound?'Platform':this.exitName(walk.exitEntrance,walk.exitLabel)
       write('metro-route',end+' · '+Math.ceil(walk.remaining)+' m')
       if(walk.atExitChoice)buttons=btn('hall-choices','Change exit','R')
-      buttons+=btn('transfer','Skip walk','E')
+      if(walk.route.lift){
+        if(walk.liftPrompt)buttons=btn('tapiola-lift',walk.liftPrompt,'E')
+        else hint=walk.liftGoing?'Lift moving':walk.inbound?'To ticket hall and platform':'To Helmakuja'
+      }else buttons+=btn('transfer','Skip walk','E')
     }else if(!f){
       const dir=j.nearerTrack(),next=j.next(dir)??j.next(dir?0:1)
       if(j.canBoard())buttons=btn('transfer','Board train','E')
@@ -520,11 +539,13 @@ export class MetroClient {
       w.render(display,dt,!a.playing)
       if(j.access){
         const walk=j.access
-        this.hall.draw(display,w.camera,walk.route,!!a.settings.quality,j.clock,walk.s<8||walk.route.length-walk.s<=9)
+        if(walk.route.lift)this.hall.clear()
+        else this.hall.draw(display,w.camera,walk.route,!!a.settings.quality,j.clock,walk.s<8||walk.route.length-walk.s<=9)
       }else if(j.walking&&j.exitDistance()<4.5){
         const door=j.nearestExit()!
         const point=this.points.find(e=>e.entrance===door.id)!
-        this.hall.draw(display,w.camera,this.layout(point,j.direction),!!a.settings.quality,j.clock,true,'platform')
+        if(point.entrance==='n6901808975')this.hall.clear()
+        else this.hall.draw(display,w.camera,this.layout(point,j.direction),!!a.settings.quality,j.clock,true,'platform')
       }else this.hall.clear()
     }
   }

@@ -1,3 +1,4 @@
+import {H_BEARING,H_DECK_START,tapiolaH} from '../metro/tapiola/h-route.js'
 import {RollingStock,labels} from './rolling.js'
 import {lineBar} from '../linjat/index.js'
 import {reverse} from '../linjat/model.js'
@@ -391,6 +392,8 @@ export class Pages{
     if((def.mode==='ride'||metro&&def.mode==='drive')&&!this.departure(time)){
       tell('No scheduled departure. Choose another line or walk the city.');return
     }
+    const H=def.mode==='walk'&&f.point&&this.map.entrances().find(p=>p.entrance===tapiolaH&&p.x===f.point?.x&&p.z===f.point.z)
+    if(H)def.point={x:H_DECK_START[0],y:H_DECK_START[1],z:H_DECK_START[2],bearing:H_BEARING+Math.PI}
     if(metro)def.key=this.initialKey
     else if(this.type==='drive'||this.type==='ride')Object.assign(def,this.stock.options(f.key))
     if(this.live&&this.g.parked){
