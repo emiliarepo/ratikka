@@ -119,10 +119,13 @@ export function planTicketHall(
   const hallLength=Math.min(MAX_HALL_LENGTH,Math.max(MIN_HALL_LENGTH,available))
   const end=chosen[1]-.6
   const start=end-hallLength
-  const mid=(start+end)/2
+  return furnishTicketHall(station,activeExit,start,end)
+}
 
+export function furnishTicketHall(station:Station,activeExit:string,start:number,end:number,width?:number):TicketHall {
+  const mid=(start+end)/2,hallLength=end-start
   const {accent,concourse}=concourseFor(station.id)
-  const halfWidth=concourse.halfWidth
+  const halfWidth=width??concourse.halfWidth
   const walkHalf=halfWidth-WALL_WALK_INSET
   const exits=[...new Set(station.entrances.map(e=>e.label))]
 

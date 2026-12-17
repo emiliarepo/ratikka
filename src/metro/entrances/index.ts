@@ -1,3 +1,4 @@
+import {centralPortal} from '../central/entrance.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 
@@ -67,7 +68,7 @@ function artwork(station:Station,label:string,quality:'light'|'high'){
   c.fillStyle='#fff'
   c.font='bold 142px sans-serif'
   c.textAlign='center'
-  c.fillText(label,923,1201,162)
+  c.fillText(station.id==='1000103'&&label==='B'?'B ↑':label,923,1201,162)
   c.textAlign='left'
   c.font='bold 98px sans-serif'
   c.fillText(station.fi,34,1133,752)
@@ -236,15 +237,27 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
       faces.quad([-1.2,0,.08],[2,0,.08],[2,.8,.08],[-1.2,.8,.08],0xffffff,undefined,1,.2)
       logo(-2,.08,-1.2,.08)
     }
-    frame.box(0,-.035,-.065,4.07,.87,.27,0x29353e)
-    frame.box(1.6,-.035,-.51,.87,.87,.81,0xa61d0b)
-    faces.quad([1.2,0,-.21],[-2,0,-.21],[-2,.8,-.21],[1.2,.8,-.21],0xffffff,undefined,1,.2)
+    if(entrance==='n189437356'){
+      // Long bilingual wayfinding strip across the Asema-aukio pavilion.
+      for(const mid of [-2,2]){
+        faces.quad([mid+1.6,0,-.225],[mid-2,0,-.225],[mid-2,.44,-.225],[mid+1.6,.44,-.225],0xffffff,undefined,1,.2)
+        faces.quad([mid+2,0,-.225],[mid+1.6,0,-.225],[mid+1.6,.44,-.225],[mid+2,.44,-.225],0xffffff,undefined,1,.8,.2)
+      }
+      frame.box(-3.85,-.06,-.49,.084,2.64,.084,0x30332e)
+      frame.box(-3.85,1.22,-.49,.87,.87,.87,0xb52115)
+      for(const k of [-1,1])faces.quad([-3.85+k*.416,1.244,-.49-k*.442],[-3.85-k*.416,1.244,-.49-k*.442],
+        [-3.85-k*.416,2.074,-.49-k*.442],[-3.85+k*.416,2.074,-.49-k*.442],0xffffff,undefined,1,.8,.2)
+    }else{
+      frame.box(0,-.035,-.065,4.07,.87,.27,0x29353e)
+      frame.box(1.6,-.035,-.51,.87,.87,.81,0xa61d0b)
+      faces.quad([1.2,0,-.21],[-2,0,-.21],[-2,.8,-.21],[1.2,.8,-.21],0xffffff,undefined,1,.2)
+      logo(2,-.92,1.2,-.92)
+      logo(2.04,-.11,2.04,-.91)
+      logo(1.16,-.91,1.16,-.11)
+    }
     function logo(a:number,b:number,c:number,d:number){
       faces.quad([a,0,b],[c,0,d],[c,.8,d],[a,.8,b],0xffffff,undefined,1,.8,.2)
     }
-    logo(2,-.92,1.2,-.92)
-    logo(2.04,-.11,2.04,-.91)
-    logo(1.16,-.91,1.16,-.11)
     if(wall.front==='sotkatie'){
       // A walker returning along the shore cannot see into the recess.
       frame.box(-5.6,-.035,-3.35,.87,.87,.82,0xa61d0b)
@@ -256,7 +269,7 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     let disposeFront:(()=>void)|undefined
     if(wall.front){
       const glass=new Batch(([x,y,z])=>[x,y-bottom,z])
-      storefront(glass,wall.front)
+      if(!centralPortal(glass,station,label,bottom))storefront(glass,wall.front)
       disposeFront=glass.finish(site)
     }
     return [{site,dispose(){body();panels();disposeFront?.();map.dispose()}}]

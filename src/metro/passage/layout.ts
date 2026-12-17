@@ -1,3 +1,4 @@
+import { centralApproach } from '../central/layout.js'
 import { escalatorHeight, escalatorSpeed } from '../escalator/index.js'
 import { platformFor, stationFrame, type Station } from '../stations/frame.js'
 import { hallWalkHalf, planTicketHall } from './hall.js'
@@ -12,12 +13,6 @@ const plans: Record<string, Plan> = {
   n4709018766: [2.5,2.5,6,6,0,56,0],
   n2399857026: [2.5,2.5,-15,15,0,59,0],
   n4734044267: [2.5,2.5,12,12,0,58,0],
-  n14258325022: [2.5,2.5,-5,5,0,59,0],
-  n256267084: [2.5,2.5,15,-15,0,49,0],
-  n189437356: [2.5,15,5,-5,0,41,11],
-  n1369465775: [2.5,2.5,8,8,0,51,0],
-  n4435014124: [2.5,49,5,5,0,13,44],
-  n2246154380: [2.5,49,5,-5,0,13,44],
   n189412266: [2.5,2.5,8,8,0,49,0],
   n189415882: [2.5,2.5,-15,15,0,46,0],
   n12045265830: [2.5,53,5,-5,0,0,49],
@@ -40,6 +35,37 @@ function turn(from:number, to:number, radius:number) {
 export function passage(station:Station, point:Door, deck:0|1) {
   const platform = platformFor(station,deck)
   const door = platform.entrances.find(e => e.id === point.entrance)!
+  const fitted=centralApproach(station,point,door)
+  const {length,pose,flights,breaks,hall}=fitted??tangentApproach(station,point,deck)
+  const y=door.landing[1]
+  function sample(s:number, offset=0) {
+    s=Math.max(0,Math.min(length,s))
+    const {px,pz,bearing}=pose(s)
+    const grade=fitted?.grade(s)
+    let height = grade?.height??point.y, slope = grade?.slope??0, carry = 0, half = hallWalkHalf(hall,s)
+    for (const f of flights) {
+      const d = s-f.s
+      const gap = Math.max(-d,d-f.run,0)
+      if (gap < 1) half = Math.min(half,1.38 + gap*.16)
+      if (d < 0) break
+      if (d > f.run) {
+        height = f.base + f.rise
+        continue
+      }
+      height = f.base + escalatorHeight(d,f.run,f.rise)
+      slope = (escalatorHeight(d+.001,f.run,f.rise)-escalatorHeight(d-.001,f.run,f.rise))/.002
+      carry = f.speed
+      break
+    }
+    return {x:px+offset*Math.cos(bearing), y:s===length ? y : height,
+      z:pz+offset*Math.sin(bearing), bearing, half, carry, slope}
+  }
+  return {length,sample,flights,breaks,station,label:door.label,hall}
+}
+
+function tangentApproach(station:Station, point:Door, deck:0|1) {
+  const platform=platformFor(station,deck)
+  const door=platform.entrances.find(e=>e.id===point.entrance)!
   const [x,y,z] = door.landing
   const [cx,,cz] = stationFrame(platform).centre
   const start = point.bearing + Math.PI, end = Math.atan2(cx-x,z-cz)
@@ -73,8 +99,7 @@ export function passage(station:Station, point:Door, deck:0|1) {
   const breaks = [0,a,u,v,w,length]
   const hall = planTicketHall(station,door.label,breaks,flights,{firstRadius:r,lastRadius:t})
 
-  function sample(s:number, offset=0) {
-    s = Math.max(0,Math.min(length,s))
+  function pose(s:number) {
     let bearing:number, px:number, pz:number
     if (s < a) {
       bearing = start
@@ -93,23 +118,7 @@ export function passage(station:Station, point:Door, deck:0|1) {
       px = x + (s-length)*Math.sin(k)
       pz = z - (s-length)*Math.cos(k)
     }
-    let height = point.y, slope = 0, carry = 0, half = hallWalkHalf(hall,s)
-    for (const f of flights) {
-      const d = s-f.s
-      const gap = Math.max(-d,d-f.run,0)
-      if (gap < 1) half = Math.min(half,1.38 + gap*.16)
-      if (d < 0) break
-      if (d > f.run) {
-        height = f.base + f.rise
-        continue
-      }
-      height = f.base + escalatorHeight(d,f.run,f.rise)
-      slope = (escalatorHeight(d+.001,f.run,f.rise)-escalatorHeight(d-.001,f.run,f.rise))/.002
-      carry = f.speed
-      break
-    }
-    return {x:px+offset*Math.cos(bearing), y:s===length ? y : height,
-      z:pz+offset*Math.sin(bearing), bearing, half, carry, slope}
+    return {bearing,px,pz}
   }
-  return {length,sample,flights,breaks,station,label:door.label,hall}
+  return {length,pose,flights,breaks,hall}
 }
