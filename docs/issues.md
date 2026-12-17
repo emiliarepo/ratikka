@@ -21,7 +21,7 @@
 ## Metro section
 
 - **Drive controls and HUD.** Manual M300 driving without intermediate platform auto-stopping, tram-matching keybinds/minimal HUD, and Metro session save/resume landed in #312 and #313. Physical gamepad and small-screen touch verification remain open.
-- [Koivusaari to Kulosaari](metro.md) remains in Beta. Recheck [street-to-platform transfers and alternate exits](metro-passage.md) after layout changes.
+- **Station fidelity and release coverage.** The [rebuild](roadmap.md#next-up) includes all ten developed stations and their real public entrances, halls, circulation and platforms. The city bundle served on 17 December had eight stations (Ruoholahti–Kulosaari), so verify Koivusaari and Lauttasaari in the deployed pack before advertising ten. Recheck street-to-platform transfers and alternate exits after layout changes.
 - Further station expansion (west toward Tapiola and east to Itäkeskus) and older metro stock (M100/M200) remain deferred.
 - The planner shows the last playable station when the displayed service destination continues beyond the installed section.
 - Most dimensions outside the tracks and the M300 envelope are estimates. Check signs and seats again on small screens. WebKit emulation covers layout and controls. A long journey on physical Safari remains unverified.
@@ -50,13 +50,13 @@ For the next full review, log each affected tile, building ID and camera positio
 
 ## Visual and platform work
 
-- **Tree transitions.** Main adds species and seasonal crown variation, but 1.9.0 predates that renderer update and the new inventory needs a city bake. Visible transitions remain on the Line 13 moving view. Recheck [the matched foliage views](flora.md) on physical phones and in different seasons.
+- **Tree transitions.** The visible crown swap was fixed in 1.12.5. Retest [matched foliage views](flora.md) on physical phones across seasons, including Line 13, and file new cases only if they still reproduce.
 
-- **Dashboard shimmer.** Verify Valmet motion and draw order separately using the [shared depth diagnostic](solid.md#visible-depth-ties).
+- **Remaining motion shimmer.** The moving-tram shader and the separate title-scene rear shadow fix are on main. Verify Valmet dashboard draw order separately using the [shared depth diagnostic](solid.md#visible-depth-ties).
 
-- **Helsinki Central and city surfaces.** Some [rail corridor](rata.md) viaducts, service tracks and glass remain approximate; interior doors remain closed and station crowds do not follow the train schedule. Busy street joins, angular shoreline edges and tree transitions remain visible. A new city bake is needed for the compiler-side terrain, land-cover and foundation changes.
+- **Helsinki Central and city surfaces.** Some [rail corridor](rata.md) viaducts, service tracks and glass remain approximate; interior doors remain closed and station crowds do not follow the train schedule. Busy street joins and angular shoreline edges still need matched checks on the latest city. A new city bake is needed for the compiler-side terrain, land-cover and foundation changes.
 - The high lighting pass approximates one mirrored plane for wet streets and one for the nearest tram. Pavement on steep slopes and the far car on a bend can reflect the wrong section of sky. Some decks and raised platforms still lack wet reflections.
-- Four seasonal appearances are available independently of time. Adhesion, road treatment, snow depth, weather sounds and other physical responses remain incomplete.
+- **Weather follow-up.** Seasonal adhesion and dynamic wind are implemented. Road treatment, snow depth, and weather sounds still need refinement.
 - Cold shader and geometry work may stall a frame. Measure continuous turns and crossovers as well as standing views. A hidden WebKit run and emulated mobile view cannot establish Mac fullscreen performance, device heat, iOS memory use or gamepad feel.
 - The Mac app is a local ad hoc signed build. The [next graphics comparison](engines.md#next-graphics-comparison) includes both native studies. Windows and Linux test packages have only had archive checks, with neither OS run locally. There is no installer or notarised game binary. The browser test edition is independent of the Mac client.
 - Check every source and attribution obligation before distribution. The real aerial study, private identity guide and derived marks remain local.
