@@ -72,13 +72,17 @@ function pavilion(layout:Walk,b:Batch,tiles:Batch,start:number,end:number,belt:b
       box(end-.14,-.25,d*.89,.33,3.45,.64,stone)
     }
   }else{
-    // Behind the player on the way out: double doors back to the square.
-    box(.045,0,0,.08,3.04,half*2,0x302a24)
-    for(let i=-2;i<2;i++){
-      const d=i+.5
-      box(.11,.18,d,.06,2.23,.94,0x7d8f96)
-      box(.16,.02,d,.08,2.46,.064,bronze)
-      box(.16,1.12,d,.08,.062,.99,bronze)
+    // The street preview and the walk use the same room. Park the bronze
+    // leaves beside the opening: a solid backplate here masked the whole
+    // pavilion from the square and closed the return view to the city.
+    box(.045,2.52,0,.08,.51,half*2,0x302a24)
+    box(.115,2.49,0,.068,.07,half*2,bronze)
+    for(const k of [-1,1]){
+      const d=k*2.087
+      box(.068,.01,d,.08,2.51,.7,0x302a24)
+      box(.12,.18,d,.06,2.23,.59,0x7d8f96)
+      box(.16,.02,k*1.77,.08,2.46,.064,bronze)
+      box(.16,1.12,d,.08,.062,.64,bronze)
     }
   }
 }
