@@ -1,4 +1,4 @@
-import {eastSessionSlot} from './metro/east-access/contract.js'
+import {eastAccess,eastSessionSlot} from './metro/east-access/contract.js'
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/costumes.js'
 import {Bird} from './lento/index.js'
@@ -129,7 +129,7 @@ export class Player{
     document.addEventListener('keydown',unlock,true)
     document.addEventListener('click',unlock,true)
     const slot=eastSessionSlot(stage.metro)
-    const previous=getItem(slot)??(slot==='session'?null:getItem('session'))
+    const previous=getItem(slot)??(slot==='session'||eastAccess(stage.metro)?.cabPractice?null:getItem('session'))
     this.saved=isSessionSave(previous,stage.routes)?previous:(stage.metro&&isMetroSaveLike(previous)?previous:null)
     this.loading=false
     this.hidden=false

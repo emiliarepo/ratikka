@@ -105,6 +105,17 @@ function locateTrain(t:MetroTrainSave,station:string,route:MetroService['routes'
   return {...t,s,next,stop}
 }
 
+function berthTolerance(station:Station,direction:DirectionId,eastPractice:boolean){
+  const platform=station.platform
+  const length=(a:number,b:number)=>Math.hypot(platform[a][0]-platform[b][0],platform[a][2]-platform[b][2])
+  const span=Math.min(length(0,1),length(2,3))
+  const nominal=span>=91?12:Math.max(0,span/2-M300_DOORS.at(-1)!-M300_DOOR_WIDTH/2)
+  // Measured on the actual articulated mesh, both jambs on every door.
+  // Taper loss exceeds 20 cm at +5.4 m (Siilitie E), -5.6 m (Siilitie W)
+  // and -5.4 m (Itäkeskus W). Leave space for sub-sample variation.
+  return eastPractice&&(station.id==='1000110'||station.id==='1000111'&&direction===1)?Math.min(5,nominal):nominal
+}
+
 export function isMetroSave(value:unknown,service:MetroService):value is MetroSave{
   if(!isMetroSaveLike(value)||service.tapiola&&(value.mode==='drive'||value.holds?.length))return false
   const route=service.routes[value.direction]
@@ -120,7 +131,7 @@ export function isMetroSave(value:unknown,service:MetroService):value is MetroSa
     // even if a save was edited to name one of the fitted branch poses.
     if(pose.s<route.stops[0].s-.001||pose.s>route.stops.at(-1)!.s+.001) return false
     if(pose.stop===undefined)return pose.doors===0&&!pose.opening
-    if(pose.speed!==0||Math.abs(pose.s-route.stops[pose.stop].s)>12.00001)return false
+    if(pose.speed!==0||Math.abs(pose.s-route.stops[pose.stop].s)>berthTolerance(route.stations[pose.stop],value.direction,true)+.00001)return false
   }
   return true
 }
@@ -386,13 +397,7 @@ export class MetroJourney {
     return true
   }
   private berthTolerance(index:number){
-    const platform=this.route.stations[index].platform
-    const length=(a:number,b:number)=>Math.hypot(platform[a][0]-platform[b][0],platform[a][2]-platform[b][2])
-    const span=Math.min(length(0,1),length(2,3))
-    // Preserve the existing stations' berth rules. For the new 90 m
-    // platforms the last jamb must stay inside the edge at either end.
-    if(span>=91)return 12
-    return Math.max(0,span/2-M300_DOORS.at(-1)!-M300_DOOR_WIDTH/2)
+    return berthTolerance(this.route.stations[index],this.direction,this.service.eastCabPractice)
   }
   toggleDoors(){
     const f=this.train

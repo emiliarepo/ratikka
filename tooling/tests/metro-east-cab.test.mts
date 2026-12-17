@@ -137,3 +137,53 @@ test('16 full manual passenger itineraries and late traffic in both directions',
     console.log(JSON.stringify({direction:d,line,delayed,terminal:j.station.id,ticks,pairs,gap:part(gap),held,exact,stalls}))
   }
 })
+
+test('16 aggressive cab can skip intermediate calls but cannot foul the next train or run out of either terminal',{skip},()=>{
+  const svc=metroEastCabPractice(readEastService(read(east)))
+  let minimum=Infinity
+  for(const time of [27840,43200,58800,604740])for(const direction of [0,1] as const)for(const line of ['M1','M2'] as const){
+    const j=new MetroJourney(svc,[]),r=svc.routes[direction],last=r.stops.length-1
+    j.start({mode:'drive',index:0,direction,line,time})
+    let stopCount=0,stoppedMidline=0
+    assert.ok(j.toggleDoors())
+    for(let k=0;k<18000;k++){
+      j.advance(k%3===0?1/60:.33,{power:1})
+      const f=j.train!
+      assert.ok(!f.path&&!f.fitTail&&f.s<=r.stops[last].s)
+      for(const row of j.frames(direction)){
+        if(row.run===f.run)continue
+        const gap=Math.abs(row.s-f.s)-M300_LENGTH
+        minimum=Math.min(minimum,gap)
+        assert.ok(gap>=-.025,JSON.stringify({time,line,direction,gap,s:f.s,actor:row.run.id,station:j.station.id,clock:j.clock}))
+      }
+      if(f.stop!==undefined&&f.stop>0&&f.stop<last){
+        // A red signal may hold a train precisely at a berth, but may
+        // never open it if the driver ignored every call.
+        assert.equal(f.doors,0)
+        stoppedMidline++
+      }
+      if(f.stop===last){stopCount++;break}
+    }
+    assert.equal(stopCount,1,`${time} ${direction} ${line} s=${j.train!.s} clock=${j.clock} stop=${j.train!.stop}`)
+    assert.equal(j.train!.speed,0)
+    assert.equal(j.train!.doors,0)
+    assert.ok(Math.abs(j.train!.s-r.stops[last].s)<5.05)
+    assert.ok(stoppedMidline<1000)
+  }
+  assert.ok(minimum>=-.025&&minimum<=8,'exercised actual close following rather than an empty session')
+  console.log('Aggressive cab global minimum between stock envelopes:',minimum)
+})
+
+test('early/late berth range never lets an open-door west/east practice save bypass fitted platform taper',{skip},()=>{
+  const service=metroEastCabPractice(readEastService(read(east)))
+  for(const direction of [0,1] as const){
+    const j=new MetroJourney(service,[]),r=service.routes[direction],i=r.stops.findIndex(s=>s.station==='1000110')
+    j.start({mode:'drive',index:i,direction,time:43200,line:'M1'})
+    const initial=j.save()!
+    for(const delta of [-5.6,-5,5,5.4]){
+      const after=structuredClone(initial)
+      after.train!.s+=delta
+      assert.equal(new MetroJourney(service,[]).restore(after),Math.abs(delta)<=5)
+    }
+  }
+})
