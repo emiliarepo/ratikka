@@ -1,3 +1,4 @@
+import {eastRoom,isEastHall,paintEastHall} from '../east/halls.js'
 import {CanvasTexture,SRGBColorSpace} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import {concourseFor,type ConcourseStyle,type FareZone} from '../stations/profiles.js'
@@ -141,9 +142,12 @@ export function furnishTicketHall(station:Station,activeExit:string,start:number
     obstacles.push({s:readerS,offset,halfS:.24,halfOffset:.24})
   }
 
+  // Keep the mall and island approaches clear of the generic arcade.
+  const island=station.id==='1000108', mall=station.id==='1000107'
+  const north=station.id==='1000105'&&activeExit==='A'
   // HSL ticket machines (lippuautomaatit) lined along the left concourse wall.
   const machineOffset=-(halfWidth-.44)
-  const machineCount=hallLength>=11?3:2
+  const machineCount=mall||island?0:hallLength>=11?3:2
   for(let i=0;i<machineCount;i++){
     const ms=mid+1.2+(i-(machineCount-1)/2)*1.45
     fixtures.push({kind:'machine',s:ms,offset:machineOffset,facing:1})
@@ -151,7 +155,7 @@ export function furnishTicketHall(station:Station,activeExit:string,start:number
   }
 
   // Cylindrical concourse columns framing the central walkway on wide halls.
-  if(halfWidth>=4.4){
+  if(halfWidth>=4.4&&!mall&&!north){
     const pillarOffset=halfWidth-1.55
     const pillarRows=hallLength>=11.5?[start+3.4,end-3.6]:[mid]
     for(const ps of pillarRows){
@@ -164,7 +168,9 @@ export function furnishTicketHall(station:Station,activeExit:string,start:number
   }
 
   // Lift lobby (Hissi / Hiss) recessed into the right concourse wall.
-  if(concourse.hasLift){
+  if(island){
+    fixtures.push({kind:'lift',s:end-.14,offset:2.84,facing:-1})
+  }else if(concourse.hasLift&&!mall){
     fixtures.push({kind:'lift',s:mid+1.0,offset:halfWidth-.06,facing:-1})
   }
 
@@ -240,6 +246,15 @@ export function hallSignageAtlas(hall:TicketHall){
   canvas.width=1024
   canvas.height=960
   const c=canvas.getContext('2d')!
+  if(isEastHall(hall))paintEastHall(c,hall)
+  else paintStandardHall(c,hall)
+  const map=new CanvasTexture(canvas)
+  map.colorSpace=SRGBColorSpace
+  map.anisotropy=4
+  return map
+}
+
+function paintStandardHall(c:CanvasRenderingContext2D,hall:TicketHall){
   const exitList=hall.exits.join(' · ')
 
   // Row 0 (y 0..192): Backlit HSL exit wayfinding lightbox (white/blue/yellow exit letters)
@@ -351,11 +366,6 @@ export function hallSignageAtlas(hall:TicketHall){
   c.fillStyle='#ffe4ec'
   c.fillText('Uloskäynnit / Utgångar: '+exitList,546,872,456)
   c.fillText('Vyöhyke / Zon '+hall.zone+'  ·  HSL.fi',546,912,456)
-
-  const map=new CanvasTexture(canvas)
-  map.colorSpace=SRGBColorSpace
-  map.anisotropy=4
-  return map
 }
 
 export interface HallBatches {
@@ -381,20 +391,12 @@ function cylinder(batch:Batch,s:number,y0:number,y1:number,offset:number,r:numbe
   }
 }
 
-export function buildTicketHall(hall:TicketHall,batches:HallBatches,high:boolean){
-  const {plain,tiles,hallSigns}=batches
+function standardRoom(hall:TicketHall,batches:HallBatches,high:boolean,drawSign:(a:Point,b:Point,h:number,row:number)=>void){
+  const {plain,tiles}=batches
   const {start,end,halfWidth:W,ceiling:H,style,floorTint,wallTint,ceilingTint}=hall
-  const span=end-start
-  const mid=(start+end)/2
-  const steel=0x9ba4a8,dark=0x2c3238,guideBand=0x383c42,hslBlue=0x007ac9,hslOrange=0xff6319,ledWhite=0xfdfef9
+  const span=end-start,mid=(start+end)/2
+  const steel=0x9ba4a8,dark=0x2c3238,guideBand=0x383c42,ledWhite=0xfdfef9
   const sides=[-1,1] as const
-
-  // Helper to place a row from the 5-row hallSignageAtlas (row 0 = top of canvas).
-  function drawSign(a:Point,b:Point,h:number,row:number){
-    const offset=1-(row+1)/5
-    hallSigns.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,undefined,1,.196,offset+.002)
-  }
-
   // 1. Cream/off-white large-format stone tile floor with sleek dark charcoal central guide band.
   const floorSteps=Math.max(4,Math.round(span/2.5))
   for(let i=0;i<floorSteps;i++){
@@ -533,6 +535,21 @@ export function buildTicketHall(hall:TicketHall,batches:HallBatches,high:boolean
   const mapS=Math.max(start+3.8,mid-3.4)
   plain.box(mapS,1.08,W-.04,2.85,1.38,.06,0xd0d4d8)
   drawSign([mapS+1.36,1.14,W-.08],[mapS-1.36,1.14,W-.08],1.26,4)
+}
+
+export function buildTicketHall(hall:TicketHall,batches:HallBatches,high:boolean){
+  const {plain,hallSigns}=batches
+  const {halfWidth:W,ceiling:H,style}=hall
+  const steel=0x9ba4a8,dark=0x2c3238,hslBlue=0x007ac9,hslOrange=0xff6319
+
+  // Helper to place a row from the 5-row hallSignageAtlas (row 0 = top of canvas).
+  function drawSign(a:Point,b:Point,h:number,row:number){
+    const offset=1-(row+1)/5
+    hallSigns.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,undefined,1,.196,offset+.002)
+  }
+
+  if(isEastHall(hall))eastRoom(hall,batches,high)
+  else standardRoom(hall,batches,high,drawSign)
 
   // 7. Concourse fixtures: slim HSL ticket machines, card reader pillars, round columns, lift doors, exit alcoves.
   let minMachineS=Infinity,maxMachineS=-Infinity
@@ -567,7 +584,7 @@ export function buildTicketHall(hall:TicketHall,batches:HallBatches,high:boolean
       const colColor=style==='slatted-taupe'?0x7c7872:0xe4e2dc
       cylinder(plain,fx.s,0,.46,fx.offset,.30,steel,high?12:8)
       cylinder(plain,fx.s,.46,H,fx.offset,.28,colColor,high?12:8)
-    }else if(fx.kind==='lift'){
+    }else if(fx.kind==='lift'&&hall.stationId!=='1000108'){
       const wallZ=W-.03
       plain.box(fx.s,0,wallZ,2.36,2.52,.1,dark)
       for(const ds of [-.52,.52]){
@@ -578,7 +595,7 @@ export function buildTicketHall(hall:TicketHall,batches:HallBatches,high:boolean
       plain.box(fx.s+1.36,1.16,wallZ-.075,.06,.06,.02,0xffd84d)
       plain.box(fx.s,2.6,wallZ-.06,2.36,.52,.08,dark)
       drawSign([fx.s+1.14,2.64,wallZ-.11],[fx.s-1.14,2.64,wallZ-.11],.44,3)
-    }else if(fx.kind==='alcove'){
+    }else if(fx.kind==='alcove'&&!isEastHall(hall)){
       const wallSide=fx.offset>0?1:-1
       const wallZ=wallSide*(W-.04)
       plain.box(fx.s,0,wallZ,2.24,2.56,.12,dark)

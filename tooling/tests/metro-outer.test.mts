@@ -51,6 +51,7 @@ test('both M300 door edges and centre open onto clear platform with reachable la
     const decks=stations.some(s=>s.platforms)?createKalasatama(quality):undefined
     const east=stations.find(s=>s.id==='1000108')
     const island=east?createKulosaari(east,quality):undefined
+    if(east)assert.equal(halls.group.getObjectByName(east.fi),undefined,'no underground shell over Kulosaari')
     island?.group.updateMatrixWorld()
     decks?.group.updateMatrixWorld()
     halls.group.updateMatrixWorld()

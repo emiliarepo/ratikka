@@ -10,6 +10,8 @@ import { harbourClock } from '../west/clock.js'
 import { isWestern, RUOHOLAHTI } from '../west/layout.js'
 import { westernShaft } from '../west/shaft.js'
 import { buildWesternHall } from '../west/hall.js'
+import { eastLining } from '../east/lining.js'
+import { isEastHall } from '../east/halls.js'
 import { CanvasTexture, Group, SRGBColorSpace } from 'three'
 import { createEscalator } from '../escalator/index.js'
 import { finishes } from '../stations/finishes.js'
@@ -80,6 +82,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
   const steel = 0x879497, dark = 0x293239
   const high = quality === 'high'
   const skins = west ? westPanels(world,layout.station,layout.label,high) : undefined
+  const east = hall&&isEastHall(hall)?hall:undefined
   const sides = [-1,1]
   const joins = flights.flatMap(f => [f.s,f.s+f.run])
   const atrium = central && hall?.hasCompass
@@ -94,6 +97,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
     if (hall && start >= hallStart-1e-6 && cuts[j] <= hall.end+1e-6) continue
     const count = Math.ceil(span/(high ? .34 : .48))
     const midS = start+span/2
+    const finish = east&&eastLining(east,midS)
     const belt = sample(midS).carry > 0
     const wideShaft = belt && flights.some(f => wideFlight(f) && midS >= f.s && midS <= f.s+f.run)
     if (atrium && start < hallStart) {
@@ -132,13 +136,16 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
       } else {
         strip(plain,-wallHalf,-.29,wallHalf,-.29,dark)
       }
-      strip(plain,-ceilHalf,ceilY,ceilHalf,ceilY,0x596066)
+      strip(plain,-ceilHalf,ceilY,ceilHalf,ceilY,finish?.ceiling??0x596066)
       for (const side of sides) {
         const d = wallHalf*side
         strip(plain,d,-.29,d,.24,steel,.14,.67)
-        strip(lining,d,.24,d,1.4,0xe7dfd0,.68,1.31)
-        strip(plain,d,1.4,d,1.8,accent,.88,1.23)
-        strip(lining,d,1.8,d,2.95,0xfffcf6,1.25,1.7)
+        if(finish)finish.bay(plain,a,b,d,high,wideShaft)
+        else {
+          strip(lining,d,.24,d,1.4,0xe7dfd0,.68,1.31)
+          strip(plain,d,1.4,d,1.8,accent,.88,1.23)
+          strip(lining,d,1.8,d,2.95,0xfffcf6,1.25,1.7)
+        }
         strip(plain,d,2.95,ceilHalf*side,ceilY,0xd2d8d9,.74,.36)
         strip(plain,(ceilHalf+.02)*side,ceilY-.1,(ceilHalf+.02)*side,ceilY-.01,dark)
         strip(plain,(ceilHalf+.02)*side,ceilY-.1,(ceilHalf-.08)*side,ceilY-.1,0xffecc9,1.54,1.54)
@@ -149,7 +156,7 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
           strip(plain,d,.002,side*1.52,.002,dark,.26,.84)
           strip(plain,side*.11,.003,side*.15,.003,0xe6b857)
         }
-        if (high) {
+        if (high&&!east) {
           strip(plain,d-side*.006,1.48,d-side*.006,1.51,0xfff0d7)
           strip(plain,side*(wideShaft ? 1.15 : .52),ceilY-.05,side*(wideShaft ? 1.15 : .52),ceilY,dark)
         }
@@ -187,6 +194,16 @@ export function createPassage(layout:Layout, quality:'light'|'high') {
     if (west) continue
     if (central && (sample(s).carry || s < hallStart)) continue
     if (hall && s > hallStart-.5 && s < hall.end+.5) continue
+    if(east) {
+      // The public galleries use thin transverse strips, not the hanging
+      // casing and aisle poles of the old tunnel template.
+      const wide=flights.some(f=>wideFlight(f)&&s>=f.s&&s<=f.s+f.run)
+      const y=wide?3.77:3.446,d=wide?2.45:1.16
+      plain.box(s,y,0,.12,.065,d*2,steel)
+      plain.quad([s-.04,y-.004,-d],[s+.04,y-.004,-d],[s+.04,y-.004,d],[s-.04,y-.004,d],
+        0xfffaeb,[1.34,1.34,1.34,1.34])
+      continue
+    }
     plain.box(s,3.37,0,.51,.17,2.18,dark)
     plain.box(s,3.35,0,.42,.022,2.06,steel)
     for (const d of sides) {

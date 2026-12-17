@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict'
+import {existsSync, readFileSync} from 'node:fs'
+import {test} from 'node:test'
+import {gunzipSync} from 'node:zlib'
+import {readMetro} from '../web/metro/data.js'
+import {accessPoints} from '../web/metro/entrances/index.js'
+import {passage} from '../web/metro/passage/index.js'
+import {Batch, type Point, type Station} from '../web/metro/stations/frame.js'
+import {buildTicketHall} from '../web/metro/passage/hall.js'
+import {Group, Raycaster, Texture} from 'three'
+
+const file=process.env.METRO_FILE??'web/city/metro.rc'
+const stages:Record<string,number[]>={'1000105':[1,2],'1000106':[1,1],'1000107':[0,2],'1000108':[0,1]}
+
+function room(station:Station,door:ReturnType<typeof accessPoints>[number],deck:0|1) {
+  const {sample,hall,flights}=passage(station,door,deck)
+  assert.ok(hall,station.fi+' '+door.entrance+' '+deck)
+  assert.ok(hall.end-hall.start>8)
+  const before=flights.filter(f=>f.s+f.run<hall.start)
+  const after=flights.filter(f=>f.s>hall.end)
+  assert.deepEqual([before.length,after.length],stages[station.id])
+  assert.equal(flights.length,before.length+after.length,'no belts inside a public hall')
+  const h=sample(hall.start)
+  if(station.id==='1000106'){
+    assert.ok(hall.end-hall.start>30,'preserve the long gallery from Kurvi')
+    assert.ok(Math.abs(h.y-15.2)<.01)
+  }else if(station.id==='1000107'||station.id==='1000108')assert.equal(h.y,door.y)
+
+  for(const high of [false,true]) {
+    const world=([s,y,d]:Point):Point=>{
+      const p=sample(s,d)
+      return [p.x,p.y+y,p.z]
+    }
+    const group=new Group(), texture=new Texture()
+    const batches={plain:new Batch(world),tiles:new Batch(world,texture),lining:new Batch(world,texture),
+      studs:new Batch(world,texture),hallSigns:new Batch(world,texture)}
+    buildTicketHall(hall,batches,high)
+    const release=Object.values(batches).map(b=>b.finish(group))
+    group.updateMatrixWorld(true)
+    const ray=new Raycaster()
+    ray.ray.direction.set(0,-1,0)
+    for(let s=hall.start+.17;s<hall.end;s+=.9){
+      for(const d of [-1.34,.08,1.34]){
+        const p=sample(s,d)
+        assert.ok(Math.abs(p.y-h.y)<1e-6&&p.carry===0&&Math.abs(p.bearing-h.bearing)<1e-6)
+        ray.ray.origin.set(p.x,p.y+5,p.z)
+        const hits=ray.intersectObject(group).map(hit=>hit.point.y-p.y)
+        assert.ok(hits.some(y=>Math.abs(y)<.032),station.fi+' floor at '+s)
+        assert.ok(hits.some(y=>y>2.33)&&hits.every(y=>y<.08||y>2.33),station.fi+' head clearance at '+s)
+      }
+    }
+    for(const free of release)free()
+    texture.dispose()
+  }
+  return [h,sample(hall.end)].flatMap(p=>[p.x,p.y,p.z].map(c=>Math.round(c*100)))
+}
+
+test('Eastern ticket halls sit on the right level, with shared gallery axes and clear walking lanes',
+  {skip:!existsSync(file)},t=>{
+    const {stations}=readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString()))
+    const east=stations.filter(station=>station.id in stages)
+    if(!east.length)return t.skip('pack ends before Hakaniemi')
+    for(const station of east){
+      const seen=new Set<string>()
+      for(const door of accessPoints([station])){
+        const a=room(station,door,0)
+        seen.add(a.join(','))
+        if(station.platforms)assert.deepEqual(a,room(station,door,1),'same ground approach before deck choice')
+      }
+      assert.equal(seen.size,station.id==='1000105'||station.id==='1000107'?2:1,station.fi)
+    }
+  })
