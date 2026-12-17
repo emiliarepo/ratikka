@@ -166,3 +166,24 @@ def test_tapiola_paired_vertical_profile_screen_does_not_relax_game_grade():
             assert opt['smoothBlend'][0]['fitsWholeEnvelope']
             assert not opt['smoothBlend'][1]['fitsWholeEnvelope']
             assert opt['genericCubicPeakPermille'][0] > 35
+
+
+def test_tapiola_on_source_cannot_pack_but_render_berth_is_checked():
+    from qa.metro_tapiola_fixture import compile_fixture
+
+    pbf = CACHE/'osm/Helsinki.osm.pbf'
+    if not pbf.is_file():
+        pytest.skip('Tapiola render fixture requires the pinned OSM')
+    fixture = compile_fixture(pbf)
+    assert fixture['schema'] == 'ratikka:tapiola-render-only:v1'
+    assert not fixture['playable'] and not fixture['geometryAcceptedForRuntime']
+    assert 'version' not in fixture and 'directions' not in fixture
+    assert fixture['stationFixture']['entrances'] == []
+    gate = fixture['refusal']
+    assert gate['requiredMappedResidualMetres'] == 3.5
+    assert [s['bestStraightResidualMetres'] for s in gate['stationFit']] == pytest.approx([8.128,5.069],abs=.01)
+    assert all(s['anyOrientationEvenAtMinimumRadiusLowerBoundMetres']>4.5 for s in gate['stationFit'])
+    for c in fixture['fitChecks']:
+        assert c['testedJambs']==72
+        assert c['doorGapRangeMetres']==pytest.approx([.08,.08],abs=.001)
+    assert all(h['islandEdgeMarginMetres']>5 for h in fixture['hallAnchors'].values())
