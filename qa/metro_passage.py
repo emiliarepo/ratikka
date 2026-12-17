@@ -4,7 +4,9 @@ import gzip
 import json
 from browser import ROOT, OUT, chromium, serve, hardware
 
-SETUP = """async stations => {
+SETUP = """async payload => {
+  const {readMetro} = await import('/metro/data.js')
+  const {stations} = readMetro(payload)
   const T = await import('three')
   const {passage,createPassage} = await import('/metro/passage/index.js')
   const {accessPoints} = await import('/metro/entrances/index.js')
@@ -45,7 +47,8 @@ SETUP = """async stations => {
     }
     // Check motion in world coordinates after reversing descending banks.
     const steps = []
-    kit.group.traverse(mesh=>{if(mesh.isInstancedMesh) steps.push(mesh)})
+    // Kurvi's station clock hands are also instanced, but are not a bank.
+    kit.group.traverse(mesh=>{if(mesh.isInstancedMesh && mesh.name==='Escalator treads') steps.push(mesh)})
     if (steps.length!==layout.flights.length) throw Error(name+' missing bank')
     for (const mesh of steps) {
       const matrix = new T.Matrix4()
@@ -115,7 +118,7 @@ def capture():
     out = OUT/'metro-passage'
     out.mkdir(parents=True, exist_ok=True)
     with gzip.open(ROOT/'web/city/metro.rc') as source:
-        stations = json.load(source)['stations']
+        payload = json.load(source)
     with serve(ROOT/'web') as url, chromium() as client:
         page = client.new_page()
         errors = []
@@ -125,7 +128,7 @@ def capture():
                    '<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>'))
         page.goto(url+'/')
         print(hardware(page), flush=True)
-        assert page.evaluate(SETUP, stations) == 23
+        assert page.evaluate(SETUP, payload) == 23
         for quality in ['light', 'high']:
             for name in ['n4107592801-0', 'n1721173720-1', 'n12045265830-0', 'n733672112-0']:
                 for sign in [1, -1]:

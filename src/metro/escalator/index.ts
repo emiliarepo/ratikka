@@ -81,6 +81,7 @@ function conveyor(run: number, rise: number, span: number, laneCentres: readonly
   const material = new MeshPhongMaterial({ map, vertexColors: true, specular: 0x393e42, shininess: 28 })
   const laneCount = laneCentres.length
   const steps = new InstancedMesh(geometry, material, count * laneCount)
+  steps.name = 'Escalator treads'
   steps.instanceMatrix.setUsage(DynamicDrawUsage)
   const transform = new Matrix4().makeScale(pitch, 1, 1), speed = escalatorSpeed(run, rise)
   function update(seconds: number) {
