@@ -73,8 +73,8 @@ test('walk every packed entrance to each deck and back',{skip:!existsSync(file)}
               assert.ok(p.carry>.5 && p.carry<.65)
               assert.ok(Math.abs(p.bearing-previous.bearing)<1e-9)
             } else if (point.entrance==='n2246154380' && s>layout.breaks[2] && s<layout.breaks[3]) {
-              // Vilhonkatu is a static sloping pedestrian passage into
-              // Opintoputki; only the bank beyond the hall is powered.
+              // Vilhonkatu is a static sloping pedestrian passage to the hall,
+              // not the separate Opintoputki entrance.
               assert.ok(p.slope<0 && p.slope>-.13)
             } else assert.equal(p.slope,0)
             previous = p
@@ -84,7 +84,7 @@ test('walk every packed entrance to each deck and back',{skip:!existsSync(file)}
       }
     }
   }
-  if (stations.length===10) assert.equal(paths,23)
+  if (stations.length>=8) assert.equal(paths,new Map([[8,20],[9,22],[10,23],[11,27],[12,29]]).get(stations.length))
 })
 
 

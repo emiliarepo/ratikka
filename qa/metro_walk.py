@@ -29,6 +29,11 @@ def check(browser, url, args):
              if(end==='return'&&k||end!=='return'&&(!k||k.reached))break
              // B at Ruoholahti has a real right-angle junction. Approach
              // the centreline before turning; never move the walker here.
+             const hall=k?.route.hall
+             if(hall&&!k.inSideCorridor&&k.s>hall.start&&k.s<hall.end){
+               const leg=k.inbound?'in':'out'
+               window.visited[leg]=hall.stationId
+             }
              const h=k?.route.harbour
              if(h&&h.b===window.requestedDoor&&!k.inSideCorridor&&window.turned!==k){
                const inbound=k.inbound&&k.offset<=.08
@@ -60,17 +65,22 @@ def check(browser, url, args):
            window.arrival=null
            const a=ratikka,e=a.subway.points[i]
            window.requestedDoor=e.entrance
+           window.visited={}
            window.turned=null
            await a.start({mode:'walk',key:e.key,time:43200,
               point:{...e,x:e.x+2*Math.sin(e.bearing),z:e.z-2*Math.cos(e.bearing),bearing:e.bearing+Math.PI}})
         }""",i)
         page.wait_for_function('ratikka.playing&&ratikka.game.walking&&!ratikka.loading')
         page.wait_for_function("document.getElementById('load').hidden")
+        page.wait_for_function('ratikka.subway.pickup?.entrance===window.requestedDoor',timeout=4000)
         snap('1-door')
         page.keyboard.down('w')
         page.wait_for_function('!!ratikka.metro?.journey.access',timeout=6500)
         page.evaluate("""()=>{
           const a=ratikka,w=a.metro,j=w.journey
+          const k=j.access
+          if(!k.inbound||k.entrance!==window.requestedDoor||k.route.station.id!==j.station.id)
+            throw Error('wrong walk-in link '+window.requestedDoor)
           j.advance(.6,{forward:1})
           window.drawWalk()
         }""")
@@ -107,6 +117,13 @@ def check(browser, url, args):
         station=page.evaluate("window.stepWalk('platform')")
         assert not station[1] and station[4]<.14,(i,station)
         page.keyboard.up('w')
+        reached=page.evaluate('''i=>{
+          const j=ratikka.metro.journey,e=ratikka.subway.points[i]
+          const [x,y,z]=j.station.entrances.find(d=>d.id===e.entrance).landing
+          return e.station===j.station.id&&window.visited.in===e.station&&
+            Math.hypot(j.person.x-x,j.person.y-y,j.person.z-z)<.14
+        }''',i)
+        assert reached,(i,'wrong inbound hall or deck')
         snap('5-platform')
         page.evaluate("""()=>{
             const a=ratikka,j=a.metro.journey
@@ -121,6 +138,11 @@ def check(browser, url, args):
         if page.evaluate("window.requestedDoor==='n1369465775'"):
             label=page.text_content('#metro-route')
             assert label.startswith('Via B · '),label
+        correct=page.evaluate('''i=>{
+          const k=ratikka.metro.journey.access,e=ratikka.subway.points[i]
+          return !k.inbound&&window.visited.out===e.station&&k.exitEntrance===e.entrance&&k.exitLabel===e.label
+        }''',i)
+        assert correct,(i,'wrong outbound hall, street key or label')
         snap('6-return')
         page.evaluate("window.stepWalk('street')")
         page.keyboard.up('w')
