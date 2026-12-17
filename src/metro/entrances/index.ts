@@ -223,7 +223,7 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     if(wall.front==='hakaniemi-pavilion'){
       hakaniemiFront(frame,faces,bottom,label==='A')
       const body=frame.finish(site),panels=faces.finish(site)
-      return [{site,dispose(){body();panels();map.dispose()}}]
+      return [{site,map,dispose(){body();panels();map.dispose()}}]
     }
     if(wall.posts){
       // Freestanding signs face both directions on the transfer islands.
