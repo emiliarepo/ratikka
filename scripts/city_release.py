@@ -91,15 +91,22 @@ def verify_release(read, revision):
     return cells
 
 
+def fetch_public(origin, path):
+    url = origin.rstrip('/') + '/' + path
+    # Pages redirects data.html to /data. City objects must *never* redirect.
+    allowed = {url, url.removesuffix('.html')} if path == 'data.html' else {url}
+    request = urllib.request.Request(url, headers={'User-Agent': 'ratikka-ci-smoke/1.0'})
+    with urllib.request.urlopen(request, timeout=40) as response:
+        require(response.status == 200 and response.url in allowed, 'Bad response: ' + path)
+        return response.read()
+
+
 def check_pages(origin, dist, live):
     commit = git('rev-parse', 'HEAD').decode().strip()
     revision = pinned_city(commit)
 
     def fetch(path):
-        url = origin.rstrip('/') + '/' + path
-        with urllib.request.urlopen(url, timeout=40) as response:
-            require(response.status == 200 and response.url == url, 'Bad response: ' + path)
-            return response.read()
+        return fetch_public(origin, path)
 
     if revision:
         # Keep every playable cell from the legacy deployment, including
