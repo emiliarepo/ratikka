@@ -113,7 +113,16 @@ export function isMetroSave(value:unknown,service:MetroService):value is MetroSa
   const t=value.train
   if(t.next>=route.stops.length)return false
   if(t.stop!==undefined&&t.stop>=route.stops.length)return false
-  return !!locateTrain(t,value.station,route)&&route.runs.some(r=>r.id===t.runId)
+  const pose=locateTrain(t,value.station,route)
+  if(!pose||!route.runs.some(r=>r.id===t.runId))return false
+  if(service.eastCabPractice&&value.mode==='drive'){
+    // Manual authority never extends beyond the signed passenger berths,
+    // even if a save was edited to name one of the fitted branch poses.
+    if(pose.s<route.stops[0].s-.001||pose.s>route.stops.at(-1)!.s+.001) return false
+    if(pose.stop===undefined)return pose.doors===0&&!pose.opening
+    if(pose.speed!==0||Math.abs(pose.s-route.stops[pose.stop].s)>12.00001)return false
+  }
+  return true
 }
 
 function distance(a:{x:number;z:number},b:{x:number;z:number}){
@@ -452,7 +461,7 @@ export class MetroJourney {
     const ceiling=Math.min(following,Math.sqrt(2*1.12*toEnd),this.route.speedCeiling(at),this.route.limit(f.s))
     const speed=Math.max(0,Math.min(ceiling,f.speed+dt*acceleration))
     const distance=dt*(speed+f.speed)/2
-    if(toEnd<=distance+.005){
+    if(toEnd<=Math.min(room,distance)+.005){
       f.speed=0;f.s=endS;f.stop=last;f.next=last
       this.station=this.route.stations[last]
       return

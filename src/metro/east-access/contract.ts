@@ -17,6 +17,7 @@ export interface EastPin {
 }
 export const eastPreviewId='east-trunk-local-v1'
 export const eastSlot='session-east-trunk-preview'
+const eastCabSlot='session-east-trunk-cab-practice'
 // NO authorized 16-stop artifact yet. A release must intentionally replace
 // this with the reviewed exact pack, city and required tile bytes together.
 // A URL, candidate metadata, station count, preflight JSON or synthetic
@@ -42,6 +43,7 @@ export function reviewedEastPin():EastPin|undefined{return {
 }}
 export interface EastAccessProof {
   readonly pack:string
+  readonly cabPractice:boolean
   readonly routes:readonly AccessRoute[]
   readonly scene:typeof easternAccessScene
   readonly lining:()=>ReturnType<typeof createBranchLining>
@@ -60,7 +62,8 @@ const pos=(p:Point,q:Point)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.025
 const shas=(x:string)=>/^[a-f0-9]{64}$/.test(x)
 export function eastAccess(data:object|undefined){return data&&issued.get(data)}
 export function eastSessionSlot(data:MetroData|undefined){
-  return eastAccess(data)?eastSlot:data?.tapiolaCabPractice?'session-tapiola-cab-practice':
+  const east=eastAccess(data)
+  return east?east.cabPractice?eastCabSlot:eastSlot:data?.tapiolaCabPractice?'session-tapiola-cab-practice':
     data?.experimental?'session-tapiola-preview':'session'
 }
 export function verifyEastInventory(data:MetroData,routes:readonly AccessRoute[]):readonly AccessRoute[]{
@@ -110,8 +113,9 @@ export async function activateReviewedEast(
   location:{hostname:string;protocol:string;search:string}, asset:(path:string)=>Promise<ArrayBuffer>,
   decode:(bytes:ArrayBuffer)=>Promise<MetroData>,
 ){
+  const session=new URLSearchParams(location.search)
   if(location.protocol!=='http:'||!['localhost','127.0.0.1'].includes(location.hostname)||
-     new URLSearchParams(location.search).get('metro-preview')!=='east')return
+     session.get('metro-preview')!=='east')return
   const pin=reviewedEastPin()
   if(!pin)return
   const exactTiles=['24_-15','28_-21','28_-22','37_-24','38_-24','38_-25','-41_-3']
@@ -152,7 +156,10 @@ export async function activateReviewedEast(
     }
   }
   const lining=readBranchLining(await decodeEastAsset(payloads[3]),pin.pack,pin.branchReceipt)
-  issued.set(data,{pack:pin.pack,routes,scene:quality=>easternAccessScene(quality,fit,true,true),
+  // The byte-exact archive retains its Ride/Walk metadata. An explicitly
+  // selected, local-only practice session can substitute manual authority
+  // after verifying the same approved art/rail/cover receipts.
+  issued.set(data,{pack:pin.pack,cabPractice:session.get('metro-cab')==='practice',routes,scene:quality=>easternAccessScene(quality,fit,true,true),
     lining:()=>createBranchLining(lining)})
   payloadsFor.set(data,new Map(assets.slice(1).map(([name],i)=>[name,payloads[i+1]])))
   return data
