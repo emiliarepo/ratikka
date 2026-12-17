@@ -11,7 +11,6 @@ import type {readItisTrench} from '../east/itis-trench-receipt.js'
 export interface EastAccessProof {
   readonly pack:string
   readonly production:true
-  readonly cabPractice?:false
   readonly routes:readonly AccessRoute[]
   readonly scene:typeof easternAccessScene
   readonly lining:()=>ReturnType<typeof createBranchLining>
