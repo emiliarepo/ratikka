@@ -16,6 +16,7 @@ interface Approach {
   width:number
   bankLeg?:number
   rampLeg?:number
+  join?:{from:XY;fraction:number}
 }
 const plans:Record<string,Approach>={
   // Health centre and opposite Kamppi Centre ends, not a shared lobby.
@@ -28,12 +29,14 @@ const plans:Record<string,Approach>={
   n1369465775:{lead:12.58,corners:[[-315.97,-56.1],[-289.2,-56.1],[-289.2,-66.55],[-349.3,-66.55],[-349.3,-59.21]],
     stairs:[{leg:1,run:11,fromEnd:14.5,level:-.8},{leg:2,run:7.5,top:1.6,level:-4.2}],
     bankLeg:4,run:35,hall:14,width:6.4},
-  // Opposite approaches to Opintoputki; common concourse and long bank.
+  // A on Kaisaniemenkatu and B on Vilhonkatu, not the Opintoputki street
+  // door at Yliopistonkatu. A carries on straight out of the hall; B
+  // branches to the right as seen facing the street from the bank.
   n4435014124:{lead:14,corners:[[74,-146],[78,-188]],
     stairs:[{leg:2,run:13,top:2,level:0}],run:41,hall:14.5,width:7.35},
   // Keep the sloping walk west of the lower hall, including the returns
   // of the shopfronts beyond the line the player actually walks.
-  n2246154380:{lead:8.4,corners:[[71,-193],[78,-188]],
+  n2246154380:{lead:8.4,corners:[[68.3,-198.8]],join:{from:[78,-188],fraction:.11333},
     rampLeg:1,run:41,hall:14.5,width:7.35},
 }
 
@@ -76,7 +79,12 @@ export function centralApproach(station:Station,p:DoorPose,door:Entrance){
   const [x,y,z]=door.landing
   const h=p.bearing+Math.PI
   const head:XY=[p.x+plan.lead*Math.sin(h),p.z-plan.lead*Math.cos(h)]
-  const {legs,spans,length}=fillet([[p.x,p.z],head,...plan.corners,[x,z]],h)
+  const corners=plan.corners.slice()
+  if(plan.join){
+    const {from:[u,v],fraction:t}=plan.join
+    corners.push([u+(x-u)*t,v+(z-v)*t])
+  }
+  const {legs,spans,length}=fillet([[p.x,p.z],head,...corners,[x,z]],h)
   const bank=legs[plan.bankLeg??legs.length-1]
   const last=bank.s+bank.run-plan.run-(plan.bankLeg===undefined?2.65:1.55)
   const start=last-1.6-plan.hall
@@ -93,8 +101,11 @@ export function centralApproach(station:Station,p:DoorPose,door:Entrance){
     hall.obstacles=[...hall.obstacles,...[-3.67,1.91].map(offset=>({s:last-.83,offset,halfS:.49,halfOffset:.081}))]
   }
   if(station.id==='1000104'){
-    const s=start+(last-start)*.43
-    hall.obstacles=[...hall.obstacles,...[-5.63,5.63].map(offset=>({s,offset,halfS:.16,halfOffset:.22}))]
+    // Keep retail and columns asymmetric; small clear circulation wing
+    // left of the bank opens to the ticket machines.
+    hall.fixtures=hall.fixtures.filter(o=>!(o.kind==='pillar'&&o.offset>0&&o.s<start+6))
+    hall.obstacles=hall.obstacles.filter(o=>!(o.halfS===.32&&o.offset>0&&o.s<start+6))
+    hall.obstacles=[...hall.obstacles,{s:start+6.265,offset:-6.35,halfS:1.9,halfOffset:.53}]
   }
   if(hall.hasCompass){
     // Leave room above the lower fare line for Asematunneli and its lights.
