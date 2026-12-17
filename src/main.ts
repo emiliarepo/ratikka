@@ -1,3 +1,4 @@
+import {eastSessionSlot} from './metro/east-access/contract.js'
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/costumes.js'
 import {Bird} from './lento/index.js'
@@ -127,8 +128,8 @@ export class Player{
     document.addEventListener('pointerdown',unlock,true)
     document.addEventListener('keydown',unlock,true)
     document.addEventListener('click',unlock,true)
-    const previous=stage.metro?.tapiolaCabPractice?getItem('session-tapiola-cab-practice')??getItem('session'):
-      stage.metro?.experimental?getItem('session-tapiola-preview')??getItem('session'):getItem('session')
+    const slot=eastSessionSlot(stage.metro)
+    const previous=getItem(slot)??(slot==='session'?null:getItem('session'))
     this.saved=isSessionSave(previous,stage.routes)?previous:(stage.metro&&isMetroSaveLike(previous)?previous:null)
     this.loading=false
     this.hidden=false
@@ -174,6 +175,7 @@ export class Player{
       stage.city.hameentie.dispose()
       stage.city.kalasatama?.dispose()
       stage.city.kulosaari?.dispose()
+      stage.city.east?.dispose()
       stage.sound.dispose()?.catch(()=>{})
     })
     const canvas=get('world',HTMLCanvasElement)
@@ -229,7 +231,7 @@ export class Player{
       if(this.game.mode==='menu')return
       this.saved=this.game.save()
     }
-    if(!putItem(this.stage.metro?.tapiolaCabPractice?'session-tapiola-cab-practice':this.stage.metro?.experimental?'session-tapiola-preview':'session',this.saved)&&!this.warned){
+    if(!putItem(eastSessionSlot(this.stage.metro),this.saved)&&!this.warned){
       this.warned=true
       tell('Storage unavailable. This session will stay in memory only.')
     }

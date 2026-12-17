@@ -1,0 +1,88 @@
+import {InstancedMesh,Mesh,Ray,Raycaster,Vector3,type Group,type Object3D} from 'three'
+import type {Point} from '../stations/frame.js'
+
+type Face=[Vector3,Vector3,Vector3]
+const size=2
+const gx=(x:number)=>Math.floor(x/size)
+const key=(x:number,z:number)=>x+':'+z
+
+/** Index the immutable authored mesh once. Door leaves and the moving
+ * tray use their live matrices. No large facade scan on each 60Hz tick. */
+export function eastMeshProbe(root:Group,dynamicRoot?:Group){
+  const grid=new Map<string,Face[]>(),moving:Object3D[]=[]
+  const scratch=new Vector3()
+  root.updateMatrixWorld(true)
+  function collect(o:Object3D){
+    if(o===dynamicRoot||o instanceof InstancedMesh){moving.push(o);return}
+    if(o instanceof Mesh){
+      const p=o.geometry.getAttribute('position'),index=o.geometry.index
+      if(p){
+        const n=index?.count??p.count
+        const world=(i:number)=>new Vector3().fromBufferAttribute(p,index?.getX(i)??i).applyMatrix4(o.matrixWorld)
+        for(let i=0;i+2<n;i+=3){
+          const face:Face=[world(i),world(i+1),world(i+2)]
+          const [a,b,c]=face
+          if(scratch.subVectors(b,a).cross(new Vector3().subVectors(c,a)).lengthSq()<1e-14)continue
+          const a0=gx(Math.min(a.x,b.x,c.x)),a1=gx(Math.max(a.x,b.x,c.x))
+          const b0=gx(Math.min(a.z,b.z,c.z)),b1=gx(Math.max(a.z,b.z,c.z))
+          for(let x=a0;x<=a1;x++)for(let z=b0;z<=b1;z++){
+            const k=key(x,z),g=grid.get(k)
+            if(g)g.push(face)
+            else grid.set(k,[face])
+          }
+        }
+      }
+    }
+    for(const c of o.children)collect(c)
+  }
+  collect(root)
+  const ray=new Ray(),cast=new Raycaster(),a=new Vector3(),v=new Vector3(),hit=new Vector3(),down=new Vector3(0,-1,0)
+  function floor(from:Point,x:number,z:number){
+    a.set(x,from[1]+.245,z);ray.set(a,down)
+    let top:number|undefined
+    const tryY=(y:number)=>{
+      if(Math.abs(y-from[1])<=.205&&(top===undefined||y>top))top=y
+    }
+    for(const [a,b,c] of grid.get(key(gx(x),gx(z)))??[]){
+      if(ray.intersectTriangle(a,b,c,false,hit))tryY(hit.y)
+    }
+    if(moving.length){
+      cast.set(a,down);cast.near=0;cast.far=.475
+      for(const hit of cast.intersectObjects(moving,true))tryY(hit.point.y)
+    }
+    return top
+  }
+  function contact(from:Point,x:number,z:number){
+    const y=floor(from,x,z)
+    if(y===undefined)return
+    for(const [u,v] of [[-.19,0],[.19,0],[0,-.19],[0,.19]]){
+      const h=floor([x,y,z],x+u,z+v)
+      if(h===undefined||Math.abs(h-y)>.204)return
+    }
+    return y
+  }
+  let debug:string|undefined
+  function body(from:Point,to:Point){
+    debug=undefined
+    const dx=to[0]-from[0],dz=to[2]-from[2],m=Math.hypot(dx,dz)
+    if(m<.00001)return false
+    for(const w of [-.26,0,.26])for(const h of [.31,1.02,1.67]){
+      a.set(from[0]-w*dz/m,from[1]+h,from[2]+w*dx/m)
+      v.set(dx,to[1]-from[1],dz)
+      const length=v.length()+.001, lx=gx(Math.min(a.x,a.x+dx)),hx=gx(Math.max(a.x,a.x+dx))
+      const lz=gx(Math.min(a.z,a.z+dz)),hz=gx(Math.max(a.z,a.z+dz))
+      v.normalize();ray.set(a,v)
+      for(let x=lx;x<=hx;x++)for(let z=lz;z<=hz;z++)
+        for(const [p,q,s] of grid.get(key(x,z))??[]){
+          if(ray.intersectTriangle(p,q,s,false,hit)&&hit.distanceToSquared(a)<=length*length){debug=JSON.stringify({normal:[p.toArray(),q.toArray(),s.toArray()],hit:hit.toArray(),origin:a.toArray(),w,h});return true}
+        }
+      if(moving.length){
+        cast.set(a,v);cast.near=.00001;cast.far=length
+        const result=cast.intersectObjects(moving,true)[0]
+        if(result){debug=JSON.stringify({dynamic:result.object.name,at:result.point.toArray(),w,h});return true}
+      }
+    }
+    return false
+  }
+  return {contact,body,renderedFloor:floor,debug:()=>debug}
+}

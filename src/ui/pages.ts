@@ -395,6 +395,9 @@ export class Pages{
     }
     const H=def.mode==='walk'&&f.point&&this.map.entrances().find(p=>p.entrance===tapiolaH&&p.x===f.point?.x&&p.z===f.point.z)
     if(H)def.point={x:H_DECK_START[0],y:H_DECK_START[1],z:H_DECK_START[2],bearing:H_BEARING+Math.PI}
+    const door=def.mode==='walk'&&f.point&&this.map.entrances().find(p=>p.x===f.point?.x&&p.z===f.point.z)
+    const east=door&&this.transit?.eastStreetStart(door.entrance)
+    if(east)def.point=east
     if(metro)def.key=this.initialKey
     else if(this.type==='drive'||this.type==='ride')Object.assign(def,this.stock.options(f.key))
     if(this.live&&this.g.parked){

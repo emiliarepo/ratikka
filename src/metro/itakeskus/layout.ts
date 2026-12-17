@@ -13,6 +13,10 @@ const a=-28.5*Math.PI/180,u=Math.cos(a),v=Math.sin(a)
 export function itisWorld([x,y,z]:Point):Point{
   return [7300+u*x-v*z,y,-4488+v*x+u*z]
 }
+export function itisLocal([x,y,z]:Point):Point{
+  const a=x-7300,b=z+4488
+  return [a*u+b*v,y,-a*v+b*u]
+}
 export const doors={
   A:{id:'n663817612',zone:'west',at:[-34.57,5.319],outside:[-34.57,2.05]},
   B:{id:'n663817610',zone:'west',at:[-34.51,14.943],outside:[-34.51,18.19]},

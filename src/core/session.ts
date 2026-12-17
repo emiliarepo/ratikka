@@ -411,7 +411,7 @@ export class Session{
       // A deliberately selected raised H approach stays on the verified
       // deck. Ordinary map pins still select terrain at the given x/z.
       const deck=point&&finite(point.y)?this.ground?.surface(point.x,point.z,point.y):null
-      const p=deck?.kind==='helmakuja'&&!deck.blocked?{x:look.x,y:deck.y,z:look.z}:this.ground?.spawn(look.x,look.z,point?51:7)
+      const p=(deck?.kind==='helmakuja'||deck?.kind==='metro-access')&&!deck.blocked?{x:look.x,y:deck.y,z:look.z}:this.ground?.spawn(look.x,look.z,point?51:7)
       if(!p)throw Error('Choose a point on land, closer to the tram line.')
       this.walker={...p,bearing:look.bearing??0,pitch:look.pitch??-.048}
       this.view=view==='follow'?'follow':'walk'

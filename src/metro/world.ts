@@ -1,3 +1,5 @@
+import {eastAccess} from './east-access/contract.js'
+import {eastStation} from './east-access/geometry.js'
 import * as T from 'three'
 import {clamp} from '../core/route.js'
 import {HeadBob} from '../view/bob.js'
@@ -66,12 +68,21 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const key=new T.DirectionalLight(0xfff3dd,2.08)
   key.position.set(6,7,-4)
   const quality=settings.quality>0?'high':'light'
-  const stations=createStations(data.stations,quality,'experimental' in data&&data.experimental==='tapiola-local-v1')
+  const atlas=eastAccess(data)
+  const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations,
+    quality,data.experimental==='tapiola-local-v1')
+  const east=atlas?.scene(quality)
+  if(east){
+    scene.add(east.group)
+    stations.obstacles.push(...east.obstacles)
+  }
   if(stage.city.kalasatama)stations.obstacles.push(...stage.city.kalasatama.obstacles)
   if(stage.city.kulosaari)stations.obstacles.push(...stage.city.kulosaari.obstacles)
   const tunnels=createBores(data.directions,data.stations,quality)
   const crowd=createCrowd(data.stations,stations.obstacles,quality,seed)
-  const journey=new MetroJourney(service,stations.obstacles)
+  const journey=new MetroJourney(service,stations.obstacles,atlas&&{
+    pack:atlas.pack,supports:(id,deck)=>atlas.routes.some(r=>r.id===id&&r.deck===deck),
+  })
   const exchange=createExchange(service,quality,seed)
   const mix=context?audioMix(context,caption):undefined
   const displays=createDisplays(journey.service,quality)
@@ -285,7 +296,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       const front=access?.route.lift?stage.city.tapiola:undefined
       front?.showFront(false)
       let night:number
-      try{night=stage.surface(camera,j.clock,paused?0:dt,outside)}finally{front?.showFront(true)}
+      const exterior=stage.city.east?.group
+      const old=exterior?.visible
+      if(exterior)exterior.visible=false
+      try{night=stage.surface(camera,j.clock,paused?0:dt,outside)}
+      finally{front?.showFront(true);if(exterior)exterior.visible=!!old}
       const sun=clamp((daylight+26)/32,0,1)
       light=light*(1-sun)+sun*((1-night*.72)*(1-cover)+.16*cover)
     }
@@ -294,6 +309,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     fill.intensity=.68+light*1.07
     key.intensity=.42+light*1.66
     tunnels.update(eye);stations.update(eye)
+    east?.visible(eye)
+    east?.animate(j.clock)
     stations.tapiola?.update(j.clock)
     stations.tapiola?.moveLift?.(access?.liftPose())
     displays.update(eye,j.clock,j.changes)
@@ -356,11 +373,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   function dispose(){
     silence()
-    stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();mix?.dispose()
+    east?.dispose();stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();mix?.dispose()
     for(const car of cars.values()){car.riders?.dispose();car.model.dispose()}
     cars.clear();scene.clear()
   }
-  return {journey,scene,camera,render,look,reset,choose,silence,dispose,
+  return {journey,scene,camera,render,look,reset,choose,silence,dispose,east,
     get view():View{return journey.walking?'platform':selected},
     zoom(delta:number){zoom=clamp(zoom*Math.exp(-delta*.001),.75,2)}
   }

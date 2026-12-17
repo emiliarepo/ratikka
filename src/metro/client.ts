@@ -1,3 +1,9 @@
+import {eastAccess,eastPortal} from './east-access/contract.js'
+import {approachCrossed,eastStation,type AccessRoute} from './east-access/geometry.js'
+import {EastWalk,readEastCheckpoint,type EastLift} from './east-access/walk.js'
+import {siiliLiftMotion} from './siilitie/lift.js'
+import {siiliStudyLevels} from './siilitie/survey.js'
+import type {Point as XYZ} from './stations/frame.js'
 import {passageView} from './passage/view.js'
 import {passage} from './passage/layout.js'
 import {PassageWalk} from './passage/walk.js'
@@ -19,6 +25,7 @@ const safe=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').
 export function connectMetro(app:Player){
   const data=app.stage.metro
   if(!data)throw Error('Missing metro pack')
+  if(data.stations.some(s=>eastStation(s.id))&&!eastAccess(data))throw Error('Unreviewed east access pack')
   if(data.stations.some(s=>s.id==='2000103')&&
      (!('experimental' in data)||data.experimental!=='tapiola-local-v1'))throw Error('Tapiola is preview-only')
   return new MetroClient(app,data)
@@ -26,7 +33,7 @@ export function connectMetro(app:Player){
 
 export class MetroClient {
   readonly entrances
-  readonly points
+  readonly points:Point[]
   readonly service
   world?:Underground
   private pickup?:Point
@@ -37,13 +44,24 @@ export class MetroClient {
   private ready?:PassageWalk
   private refresh=0
   private buttons=''
+  private eastApproach?:XYZ
+  private eastLift?:EastLift
+  private eastPrepare?:{walk:EastWalk;ready:boolean}
+  private eastRoutes=()=>eastAccess(this.data)?.routes??[]
   private readonly sign=get('enter-metro')
   private readonly hud=get('underground')
   constructor(private readonly app:Player,readonly data:MetroData){
     this.service=metroService(data)
-    this.points=accessPoints(data.stations)
+    const atlas=eastAccess(data)
+    const old=atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations
+    this.points=accessPoints(old)
+    if(atlas)for(const route of atlas.routes){
+      if(this.points.some(p=>p.entrance===route.id))continue
+      const [x,y,z]=route.street
+      this.points.push({station:route.station,entrance:route.id,label:route.door,x,y,z,bearing:route.outward,key:'12-0'})
+    }
     app.pages.installMetro(this,app.pages.map.setMetro(data,this.points))
-    this.entrances=createEntrances(data.stations,app.settings.quality?'high':'light')
+    this.entrances=createEntrances(old,app.settings.quality?'high':'light')
     app.stage.scene.add(this.entrances.group)
   }
   private mapLink(id:string){
@@ -57,16 +75,36 @@ export class MetroClient {
     const {stage,game:g}=app
     this.entrances.update(stage.camera.position,stage.ctx.night)
     const p=g.walker
+    const last=this.eastApproach
+    const now=this.eastRoutes().length&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z] as XYZ:undefined
+    this.eastApproach=now
     const entry=p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?
-      this.points.find(q=>Math.abs(p.y-q.y)<(q.entrance==='n6901808975'?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
+      this.points.find(q=>Math.abs(p.y-q.y)<((q.entrance==='n6901808975'||eastStation(q.station))?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
     if(entry&&entry!==this.pickup){
       const station=this.data.stations.find(s=>s.id===entry.station)!
       const arrow=this.mapLink(entry.entrance)?.towards?' ↑ ':' '
-      sign.textContent=station.fi+arrow+entry.label+(entry.entrance==='n6901808975'?' · Walk into the entrance':' · Walk in or '+(app.settings.touch?'tap to skip':'press E to skip'))
+      sign.textContent=station.fi+arrow+entry.label+(entry.entrance==='n6901808975'||eastStation(entry.station)?' · Walk into the entrance':' · Walk in or '+(app.settings.touch?'tap to skip':'press E to skip'))
     }
     sign.hidden=!entry||app.hidden
     this.pickup=entry
     if(!entry||!p){this.hall.clear();return}
+    if(eastStation(entry.station)){
+      this.hall.clear()
+      if(last&&now&&g.pace>.1){
+        // Default to the through/return side if this door actually serves
+        // both sides. A one-sided door never creates a shortcut.
+        const choices=this.eastRoutes().filter(r=>r.id===entry.entrance)
+        const route=choices.find(r=>r.deck===1&&r.station==='1000111')??choices[0]
+        if(route&&approachCrossed(route,last,now)){
+          const shape=stage.city.east?.walker(route.station)
+          if(shape&&shape.floor(now,p.x,p.z)!==undefined){
+            const index=this.service.routes[route.deck].stations.findIndex(s=>s.id===route.station)
+            if(index>=0)this.begin({mode:'walk',time:g.clock,direction:route.deck,index,entrance:route.id},p,route)
+          }
+        }
+      }
+      return
+    }
     const i=this.data.stations.findIndex(s=>s.id===entry.station)
     const direction=i===this.data.stations.length-1?1:0
     if(Math.cos(p.bearing-entry.bearing)<0&&g.view==='walk')
@@ -90,11 +128,23 @@ export class MetroClient {
     this.world?.silence()
     a.pages.metro(html,diagram)
   }
+  eastStreetStart(id:string){
+    const r=eastPortal(this.data,id)
+    if(!r)return
+    const [x,y,z]=r.outside
+    return {x,y,z,bearing:r.outward+Math.PI}
+  }
   save():MetroSave|null{
     return this.world?.journey.save()??null
   }
   restore(save:MetroSave){
     const a=this.app
+    const snap=save.eastAccess&&readEastCheckpoint(save.eastAccess)
+    const atlas=eastAccess(this.data)
+    const route=snap&&eastPortal(this.data,snap.entrance,snap.deck)
+    if(save.eastAccess&&(!snap||!atlas||snap.asset!==atlas.pack||route?.station!==save.station||
+       snap.deck!==save.direction||save.mode!=='walk'))return false
+    const fresh=!this.world
     this.rate=1
     const stage=a.stage
     a.input.clear()
@@ -109,12 +159,19 @@ export class MetroClient {
       c.hidden=!line||!a.settings.captions
     },Math.floor(Math.random()*0x1000000),stage)
     const j=this.world.journey
-    if(!j.restore(save))return false
+    if(!j.restore(save)){if(fresh)this.end();return false}
+    if(snap&&route){
+      const shape=this.world.east?.walker(route.station)
+      const walk=shape&&EastWalk.restore(route,shape,snap,j.person)
+      if(!walk){if(fresh)this.end();return false}
+      j.eastWalk=walk
+      if(walk.lift)this.eastLift=walk.lift
+    }
     this.world.reset()
     this.resume(false)
     return true
   }
-  begin(start:MetroStart,walker?:{x:number;y:number;z:number;bearing:number;pitch:number}){
+  begin(start:MetroStart,walker?:{x:number;y:number;z:number;bearing:number;pitch:number},east?:AccessRoute){
     const a=this.app
     if(!this.world)a.save()
     this.rate=1
@@ -132,7 +189,14 @@ export class MetroClient {
     },Math.floor(Math.random()*0x1000000),stage)
     const j=this.world.journey
     j.start(start)
-    if(walker&&this.pickup){
+    if(walker&&east){
+      const shape=this.world.east?.walker(east.station)
+      if(!shape)throw Error('Missing reviewed east walk geometry')
+      if(east.lift)this.eastLift??=siiliLiftMotion(siiliStudyLevels)
+      Object.assign(j.person,walker)
+      j.eastWalk=new EastWalk(east,true,shape,east.lift?this.eastLift:undefined)
+      this.eastPrepare=undefined
+    }else if(walker&&this.pickup){
       Object.assign(j.person,walker)
       this.passageAt(this.pickup,true)
     }
@@ -156,12 +220,22 @@ export class MetroClient {
   }
   private stepAccess(x:number,z:number){
     const j=this.world!.journey,p=j.person,walk=j.access
+    if(j.eastWalk){
+      this.stepEast(j.eastWalk)
+      return
+    }
     if(!walk){
       const gate=j.nearestExit()
       if(!gate||j.exitDistance()>1.1)return
       const [ex,,ez]=gate.landing
       if(Math.hypot(p.x-x,p.z-z)<.00001)return
       const point=this.points.find(e=>e.entrance===gate.id)!
+      if(eastStation(point.station)){
+        const route=eastPortal(this.data,point.entrance,j.direction)
+        if(route&&Math.hypot(p.x-route.landing[0],p.z-route.landing[2])<.20)
+          this.eastExit(route,x,z)
+        return
+      }
       const layout=this.layout(point,j.direction)
       const facing=layout.sample(layout.length).bearing+Math.PI
       const outward=(p.x-ex)*Math.sin(facing)-(p.z-ez)*Math.cos(facing)
@@ -196,6 +270,47 @@ export class MetroClient {
       a.stage.emerge({mode:'walk',key:e.key,time,point:{...e,bearing:p.bearing,pitch:p.pitch}})
       a.play(true)
       a.save()
+    }
+  }
+  private eastExit(route:AccessRoute,prevX?:number,prevZ?:number){
+    const w=this.world!,j=w.journey,s=w.east?.walker(route.station)
+    const p=j.person,leg=route.legs.at(-1)!
+    const [x,,z]=leg.at(-2)!,[tx,,tz]=route.landing
+    const ux=x-tx,uz=z-tz
+    if(!s||Math.hypot(p.x-tx,p.z-tz)>.23||Math.abs(p.y-route.landing[1])>.10||
+       prevX!==undefined&&prevZ!==undefined&&(p.x-prevX)*ux+(p.z-prevZ)*uz<=0)return false
+    if(s.floor([p.x,p.y,p.z],p.x,p.z)===undefined)return false
+    if(route.lift)this.eastLift??=siiliLiftMotion(siiliStudyLevels)
+    // Keep this exact person and view. No teleport to a disconnected island.
+    j.eastWalk=new EastWalk(route,false,s,route.lift?this.eastLift:undefined)
+    this.eastPrepare=undefined;this.refresh=0
+    return true
+  }
+  private stepEast(walk:EastWalk){
+    const j=this.world!.journey,p=j.person,a=this.app
+    if(walk.finished==='platform'){
+      if(!j.move(p,0,0)){walk.finished=undefined;return}
+      j.eastWalk=undefined;this.eastPrepare=undefined;this.refresh=0
+      a.save()
+    }else if(walk.finished==='street'){
+      const point=this.points.find(e=>e.entrance===walk.route.id)!
+      if(this.eastPrepare?.walk!==walk){
+        const claim={walk,ready:false};this.eastPrepare=claim
+        void a.stage.city.prepare(point).then(()=>{claim.ready=true},()=>{
+          if(this.eastPrepare===claim)this.eastPrepare=undefined
+        })
+      }else if(this.eastPrepare.ready){
+        const h=a.stage.city.ground.surface(p.x,p.z,p.y)
+        if(h.blocked||h.kind!=='metro-access'||Math.abs(h.y-p.y)>.15){
+          tell('The exact exit pavement is not loaded.')
+          walk.finished=undefined
+          return
+        }
+        const time=j.clock
+        this.end(true)
+        a.stage.emerge({mode:'walk',key:point.key,time,point:{x:p.x,y:h.y,z:p.z,bearing:p.bearing,pitch:p.pitch}})
+        a.play(true);a.save()
+      }
     }
   }
   private resume(keepWalking=false){
@@ -241,6 +356,7 @@ export class MetroClient {
   }
   end(keepWalking=false){
     this.preparing=this.ready=undefined
+    this.eastPrepare=undefined;this.eastApproach=undefined
     this.world?.dispose()
     this.world=undefined
     this.hall.clear()
@@ -268,7 +384,7 @@ export class MetroClient {
     if(!this.world){
       if(name!=='transfer'&&name!=='enter-metro')return false
       const e=this.pickup
-      if(!e||!a.playing||!a.game.walking)return false
+      if(!e||!a.playing||!a.game.walking||eastStation(e.station))return false
       const i=this.data.stations.findIndex(s=>s.id===e.station),d=i===this.data.stations.length-1?1:0
       if(e.entrance==='n6901808975'){
         const p=a.game.walker
@@ -308,6 +424,23 @@ export class MetroClient {
       }else if(name==='settings')a.pages.show('settings')
       else if(name==='metro-help')this.help()
       else if(a.pages.type==='settings')return false
+      return true
+    }
+    if(j.eastWalk&&['east-lift','transfer','board','wait','doors','exits','reverse','take','metro-exit'].includes(name)){
+      if(name==='reverse'){
+        const walk=j.eastWalk,other=eastPortal(this.data,walk.route.id,walk.route.deck===0?1:0)
+        if(other){
+          const station=this.service.routes[other.deck].stations.find(s=>s.id===other.station)
+          if(station&&walk.otherBank(other,j.person,true)){
+            // Preserve the same player object, clock and gait in a common room.
+            j.station=station;j.direction=other.deck
+            a.save();this.refresh=0;this.update()
+          }
+        }
+      }else if((name==='east-lift'||name==='transfer')&&j.eastWalk.useLift(j.person)){
+        this.refresh=0
+        this.update()
+      }
       return true
     }
     if(j.access&&(name==='hall-choices'||name==='reverse')){
@@ -378,7 +511,7 @@ export class MetroClient {
     const j=this.world!.journey,e=j.nearestExit()
     if(!j.walking||!e||j.exitDistance()>3)return
     const choices=this.points.filter(p=>p.station===j.station.id&&j.station.entrances.some(entry=>
-      p.entrance===entry.id&&Math.hypot(entry.landing[0]-e.landing[0],entry.landing[2]-e.landing[2])<.1))
+      p.entrance===entry.id&&(!eastStation(p.station)||!!eastPortal(this.data,p.entrance,j.direction))&&Math.hypot(entry.landing[0]-e.landing[0],entry.landing[2]-e.landing[2])<.1))
     const buttons=choices.map(p=>{
       const twin=choices.find(q=>q!==p&&q.label===p.label)
       const side=twin?(p.z<twin.z?' north':' south'):''
@@ -393,6 +526,11 @@ export class MetroClient {
     const e=this.points.find(e=>e.entrance===id&&e.station===j.station.id)
     if(!j.walking||!e)return
     if(j.exitDistance()>3)return tell('Follow the exit signs to street level.')
+    if(eastStation(e.station)){
+      const route=eastPortal(this.data,e.entrance,j.direction)
+      if(!route||!this.eastExit(route))tell('Walk to the signed doorway on this platform.')
+      return
+    }
     if(e.entrance==='n6901808975'){
       if(j.exitDistance()>.33)return tell('Walk to the escalator marked Helmakuja.')
       this.passageAt(e,false)
@@ -483,7 +621,16 @@ export class MetroClient {
       rate.classList.toggle('fast',this.rate>1)
     }
     let hint='',buttons=''
-    if(j.access){
+    if(j.eastWalk){
+      const walk=j.eastWalk
+      const end=walk.inbound?'Platform':this.exitName(walk.route.id,walk.route.door)
+      write('metro-route',end)
+      const cue=walk.prompt(j.person)
+      if(cue)buttons=btn('east-lift',cue,'E')
+      const other=eastPortal(this.data,walk.route.id,walk.route.deck===0?1:0)
+      if(other&&walk.otherBank(other,j.person))buttons+=btn('reverse',other.deck===0?'Eastbound platform':'Westbound platform','R')
+      hint=walk.finished==='street'?'Loading street':walk.lift?.state().phase==='moving'?'Lift moving':'Follow the signs'
+    }else if(j.access){
       const walk=j.access
       const end=walk.inbound?'Platform':this.exitName(walk.exitEntrance,walk.exitLabel)
       write('metro-route',end+' · '+Math.ceil(walk.remaining)+' m')
@@ -493,12 +640,12 @@ export class MetroClient {
         else hint=walk.liftGoing?'Lift moving':walk.inbound?'To ticket hall and platform':'To Helmakuja'
       }else buttons+=btn('transfer','Skip walk','E')
     }else if(!f){
-      const dir=j.nearerTrack(),next=j.next(dir)??j.next(dir?0:1)
+      const dir=j.nearerTrack(),next=j.next(dir)??(eastStation(station.id)?undefined:j.next(dir?0:1))
       if(j.canBoard())buttons=btn('transfer','Board train','E')
       else if(j.exitDistance()<=3)buttons=btn('exits','Street exits','')
       if(next){
         if(!j.canBoard())buttons+=btn('wait',station.platforms&&!j.next(dir)?'Change platforms':'Wait for train','T')
-        if(station.platforms&&j.next(dir)&&j.next(dir?0:1)&&j.exitDistance()>3)buttons+=btn('reverse','Other platform','R')
+        if(station.platforms&&!eastStation(station.id)&&j.next(dir)&&j.next(dir?0:1)&&j.exitDistance()>3)buttons+=btn('reverse','Other platform','R')
         hint=next.trip.line+' · '+next.trip.fi+' · '+clock(next.depart)
       }
     }else{
@@ -537,7 +684,8 @@ export class MetroClient {
     if(a.playing||a.stale){
       const j=w.journey,display=a.stage.display
       w.render(display,dt,!a.playing)
-      if(j.access){
+      if(j.eastWalk||eastStation(j.station.id))this.hall.clear()
+      else if(j.access){
         const walk=j.access
         if(walk.route.lift)this.hall.clear()
         else this.hall.draw(display,w.camera,walk.route,!!a.settings.quality,j.clock,walk.s<8||walk.route.length-walk.s<=9)

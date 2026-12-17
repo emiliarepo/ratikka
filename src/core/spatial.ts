@@ -421,6 +421,7 @@ export class Ground{
   declare pasila?:SurfaceProvider
   declare rata?:SurfaceProvider
   declare tapiola?:SurfaceProvider
+  declare eastAccess?:SurfaceProvider
   declare tripla?:Barrier
   declare redi?:Barrier
   readonly junatie?:Junatie
@@ -437,7 +438,7 @@ export class Ground{
   }
   surface(x:number,z:number,y=NaN):Surface {
     const key=cellKey(x,z)
-    const deck=this.tapiola?.surface(x,z,y)||(this.junatie&&junatieSurface(this.junatie,x,z,y))||this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||
+    const deck=this.eastAccess?.surface(x,z,y)||this.tapiola?.surface(x,z,y)||(this.junatie&&junatieSurface(this.junatie,x,z,y))||this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||
       this.pasila?.surface(x,z,y)||this.rata?.surface(x,z,y)||this.levels.secondary(x,z,y)
     if(deck){
       const seen=this.tripla?.blocks(x,z,deck.y)||this.redi?.blocks(x,z,deck.y)||this.southBlocks?.(x,z,deck.y,true)

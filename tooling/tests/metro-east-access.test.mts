@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {eastAccess,eastAsset,eastSessionSlot,activateReviewedEast,reviewedEastPin} from '../web/metro/east-access/contract.js'
+import {approachCrossed} from '../web/metro/east-access/geometry.js'
+import {eastRoutes} from '../web/metro/east-access/routes.js'
+import {EastWalk,readEastCheckpoint} from '../web/metro/east-access/walk.js'
+import {itisWorld} from '../web/metro/itakeskus/layout.js'
+import {fitEastTile} from '../web/metro/east-access/masks.js'
+import {readEastService} from '../web/metro/data.js'
+
+const asset='a'.repeat(64)
+import type {Point} from '../web/metro/stations/frame.js'
+import type {MetroData} from '../web/metro/data.js'
+const issuedAgainst={floor:([,y]:Point)=>y,obstructed:()=>false}
+const poses=(q:Point)=>({x:q[0],y:q[1],z:q[2],bearing:1.04,pitch:-.11})
+test('unverified pack, loose source and preview URL cannot issue access',async()=>{
+  const blackhole=()=>{throw Error('download or decoder should not run')}
+  assert.equal(reviewedEastPin(),undefined)
+  for(const [hostname,protocol] of [['127.0.0.1','http:'],['localhost','http:'],['localhost.example','http:'],
+     ['example.com','https:'],['localhost','file:']]){
+    assert.equal(await activateReviewedEast({hostname,protocol,search:'?metro-preview=east'},blackhole,blackhole),undefined)
+  }
+  for(const value of [undefined,{}, {stations:Array.from({length:16},()=>({})),experimental:'east-trunk-local-v1'}]){
+    assert.throws(()=>readEastService(value),/not installed/)
+    assert.equal(eastAccess(value),undefined)
+    assert.equal(eastAsset(value,'tiles/38_-25.rc'),undefined)
+    const untouched={key:'38_-25',buildings:[]} as unknown as Parameters<typeof fitEastTile>[0]
+    assert.equal(fitEastTile(untouched,value),untouched)
+  }
+  assert.equal(eastSessionSlot(undefined),'session')
+  assert.equal(eastSessionSlot({experimental:'tapiola-local-v1'} as MetroData),'session-tapiola-preview')
+  assert.equal(eastSessionSlot({experimental:'tapiola-local-v1',tapiolaCabPractice:true} as MetroData),'session-tapiola-cab-practice')
+})
+test('each authored threshold requires physical crossing on its original level and never realigns the caller',()=>{
+  const a=eastRoutes()
+  for(const r of a){
+    const [x,y,z]=r.street,s=Math.sin(r.outward),c=Math.cos(r.outward)
+    const incoming=[x+.14*s,y,z-.14*c] as Point,into=[x-.10*s,y,z+.10*c] as Point
+    assert.ok(approachCrossed(r,incoming,into),r.key)
+    assert.equal(approachCrossed(r,into,incoming),false)
+    for(const dy of [-4.8,2.1])assert.equal(approachCrossed(r,[x+.14*s,y+dy,z-.14*c],[x-.1*s,y+dy,z+.1*c]),false)
+    assert.equal(approachCrossed(r,[incoming[0]+c,y,incoming[2]+s],[into[0]+c,y,into[2]+s]),false)
+  }
+  assert.deepEqual(a.filter(x=>x.key==='Itis C').map(x=>x.deck),[1])
+  assert.deepEqual(a.filter(x=>x.key==='Itis D').map(x=>x.deck),[0])
+})
+test('Itis A/B shared room choice does not change location, pitch or heading; banks and street cannot switch',()=>{
+  for(const key of ['Itis A','Itis B']){
+    const [a,b]=eastRoutes().filter(x=>x.key===key)
+    const w=new EastWalk(a,true,issuedAgainst)
+    for(const q of [a.street,a.landing,a.outside,itisWorld([-30,6.305,11.32])])
+      assert.equal(w.otherBank(b,poses(q),true),false)
+    const p=poses(itisWorld([-22,10.9,11.32])),frozen={...p}
+    assert.ok(w.otherBank(b,p,true),key)
+    assert.deepEqual(p,frozen)
+    assert.equal(w.route,b)
+    assert.ok(w.otherBank(a,p,true))
+    assert.equal(w.route,a)
+    assert.equal(new EastWalk(a,false,issuedAgainst).otherBank(b,p,true),false)
+  }
+})
+test('new connector saves require stable footing, the original deck, and authority from the exact pack',()=>{
+  const r=eastRoutes().find(x=>x.key==='Itis A')!
+  const walk=new EastWalk(r,true,issuedAgainst)
+  const p=poses(itisWorld([-22,10.9,11.32])),checkpoint=walk.checkpoint(asset,p)
+  assert.ok(checkpoint)
+  assert.deepEqual(EastWalk.restore(r,issuedAgainst,readEastCheckpoint(checkpoint)!,p)?.checkpoint(asset,p),checkpoint)
+  for(const value of [{...checkpoint,deck:1},{...checkpoint,entrance:'n0'},
+      {...checkpoint,leg:1},{...checkpoint,liftAt:'hall'}])
+    assert.equal(EastWalk.restore(r,issuedAgainst,readEastCheckpoint(value)!,p),undefined)
+  assert.equal(readEastCheckpoint({...checkpoint,asset:'not a receipt'}),undefined)
+  assert.equal(EastWalk.restore(r,issuedAgainst,checkpoint,{...p,y:p.y-4.8}),undefined)
+  assert.equal(EastWalk.restore(r,{...issuedAgainst,floor:()=>undefined},checkpoint,p),undefined)
+})
