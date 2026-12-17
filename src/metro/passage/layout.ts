@@ -49,7 +49,7 @@ export function passage(station:Station, point:Door, deck:0|1) {
     return {x:px+offset*Math.cos(bearing), y:s===length ? y : height,
       z:pz+offset*Math.sin(bearing), bearing, half, carry, slope}
   }
-  return {length,sample,flights,breaks,station,label:door.label,hall}
+  return {length,sample,flights,breaks,station,entrance:door.id,label:door.label,hall}
 }
 
 function tangentApproach(station:Station, point:Door, deck:0|1) {

@@ -6,6 +6,19 @@ import type {passage} from './layout.js'
 
 export type Layout=ReturnType<typeof passage>
 
+// Only verified entrances; a newly mapped connection must not inherit this
+// behavior from its station without its own placement and collision checks.
+const connected:Record<string,readonly string[]>={
+  '1000104':['A','B'],
+  '1000106':['A','B','C','D','E'],
+}
+function sharedHall(route:Layout){
+  const {station,entrance,hall,label}=route
+  if(!hall||station.id!==hall.stationId||hall.activeExit!==label)return false
+  if(!connected[station.id]?.includes(label))return false
+  return station.entrances.some(e=>e.id===entrance&&e.label===label)
+}
+
 // Coordinates run from the street towards the platform. Keep the look
 // direction relative to the passage as it bends, including when backing up.
 export class PassageWalk {
@@ -24,6 +37,39 @@ export class PassageWalk {
     p.bearing=a.bearing+(inbound?0:Math.PI)
   }
   get remaining(){return this.inbound?this.route.length-this.s:this.s}
+  // These public halls have one identical, level approach frame
+  // across every modeled route. Other stations need their own alignment
+  // check, even if the labels or eventual landing happen to match.
+  get atExitChoice(){
+    const {hall,entrance}=this.route
+    return !this.reached&&entrance===this.entrance&&!!hall&&
+      this.s>hall.start+1&&this.s<hall.end-1&&sharedHall(this.route)
+  }
+  branch(route:Layout,entrance:string):PassageWalk|undefined{
+    const current=this.route,from=current.hall,to=route.hall
+    if(!this.atExitChoice||!from||!to||this.entrance===entrance||entrance!==route.entrance||
+      current.station.id!==route.station.id||!sharedHall(route)||
+      !current.station.entrances.some(e=>e.id===entrance&&e.label===route.label))return
+    const s=to.start+(this.s-from.start),epsilon=.0001
+    if(!(s>to.start+1&&s<to.end-1))return
+    // Compare both the actual offset and the two local tangents. A and B
+    // can represent identical bearings one full turn apart.
+    for(const delta of [-1,0,1]){
+      const a=current.sample(this.s+delta,this.offset),b=route.sample(s+delta,this.offset)
+      if(a.carry||b.carry||a.slope||b.slope||Math.abs(this.offset)>Math.min(a.half,b.half)||
+         !(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<epsilon)||
+         !(Math.cos(a.bearing-b.bearing)>1-1e-10))return
+    }
+    const resolved=resolveHallCollision(to,s,this.offset)
+    if(!(Math.hypot(s-resolved.s,this.offset-resolved.offset)<epsilon))return
+    // Never reset the live person or camera. A fresh identity makes an
+    // old asynchronous street preparation harmless. E now skips to the
+    // selected street, but walking continues with exactly the same motion.
+    const next=new PassageWalk(route,entrance,false,{...route.sample(route.length),pitch:0})
+    next.s=s;next.offset=this.offset
+    next.speed=this.speed;next.tilt=this.tilt
+    return next
+  }
   step(p:MetroWalker,input:WalkInput,dt:number){
     if(this.reached)return
     const a=this.route.sample(this.s,this.offset)
