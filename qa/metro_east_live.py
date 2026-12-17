@@ -12,6 +12,9 @@ from metro_planner import launch_metro, select_metro
 SLOT='ratikka.v1.session-east-trunk-preview'
 WEST='2000103'
 EAST='1000111'
+STOP_ORDER=('2000103','2000102','2000101','1000119','1000118','1000101','1000102',
+            '1000103','1000104','1000105','1000106','1000107','1000108','1000109',
+            '1000110','1000111')
 START='/?qa&metro-preview=east'
 
 RIDE=r"""([hz,dir,stopAtSpeed])=>{
@@ -121,7 +124,8 @@ def exercise(client,base,line,direction,hz):
     end=p.evaluate(RIDE,[hz,direction,False])
     expected=WEST if direction else EAST
     assert end['last']==expected and end['mode']=='walk' and end['arrived'],end
-    assert {'1000109','1000110'}<=set(end['stops']),end
+    expected_stops=STOP_ORDER[::-1] if direction else STOP_ORDER
+    assert tuple(moving['stops']+end['stops'])==expected_stops,(moving,end)
     assert p.evaluate('localStorage.getItem("ratikka.v1.session")')==legacy,'normal save was changed'
     # Station fork movements must not become a player route/access target.
     assert not p.evaluate('!!ratikka.metro.journey.train?.path')
