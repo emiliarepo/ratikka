@@ -3,13 +3,14 @@ import {Batch,type Point} from '../stations/frame.js'
 import {finishes} from '../stations/finishes.js'
 import {
   HERTSI_BANKS,HERTSI_HALLS,HERTSI_LEVELS,HERTSI_LIFTS,HERTSI_PLATFORM_ART,
-  HERTSI_PORTALS,hertsiFloorTiles,hertsiLocal,hertsiWorld,
+  HERTSI_PORTALS,hertsiArtEdge,hertsiFloorTiles,hertsiLocal,hertsiWorld,
 } from './survey.js'
 
 const pine=0x48604b,darkPine=0x344735,ply=0xce9b51,steel=0xa7abad,
   darkSteel=0x5c6166,concrete=0x90897f,tiles=0xb3aea2,glazedBlue=0xa9bbc0,red=0xc93826,
   black=0x313435,brokenWhite=0xe6e1d6,mushroom=0x54413a,white=0xfff9e9,blue=0x31618d
-const {hall,platform}=HERTSI_LEVELS, {west,east,half,trackCentreOffset}=HERTSI_PLATFORM_ART
+const {hall,platform}=HERTSI_LEVELS, {west,east}=HERTSI_PLATFORM_ART
+const maxHalf=6.17
 
 type Surface='all'|'platform'|'AB'|'C'
 type MaterialBatch=Batch
@@ -231,13 +232,20 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
     const bands=high?100:64, dx=(east-west)/bands
     for(let i=0;i<bands;i++){
       const a=west+dx*i,b=a+dx
-      horizontal(floor,a,b,platform,-half,half,tiles,2.7,[1,.91,.94,1.05])
+      const edgeA=(side:number)=>hertsiArtEdge(a,side), edgeB=(side:number)=>hertsiArtEdge(b,side)
+      floor.quad([a,platform,edgeA(-1)],[b,platform,edgeB(-1)],[b,platform,edgeB(1)],[a,platform,edgeA(1)],
+        tiles,[1,.91,.94,1.05],(b-a)/2.7,(edgeA(1)-edgeA(-1))/2.7)
       for(const dir of [-1,1]){
-        const face=dir*(half+4.4), edge=dir*half, tone=i%4<2?.92:1.04
-        const segment=(low:number,up:number)=>[Math.min(dir*low,dir*up),Math.max(dir*low,dir*up)] as const
-        horizontal(tactile,a,b,platform+.003,...segment(half-.73,half-.39),0xccc6b3,.42)
-        horizontal(solid,a,b,platform+.004,...segment(half-1.04,half-.992),0xc69e4d)
-        side(solid,a,b,platform-1.14,platform,edge,0x716b63,[.51,.56,1,1.0])
+        const face=dir*(maxHalf+4.4), tone=i%4<2?.92:1.04
+        const ribbon=(batch:Batch,inner:number,outer:number,y:number,color:number,reps:number)=>{
+          const at=edgeA(dir),end=edgeB(dir)
+          batch.quad([a,y,at-dir*inner],[b,y,end-dir*inner],[b,y,end-dir*outer],[a,y,at-dir*outer],
+            color,undefined,(b-a)/reps,1)
+        }
+        ribbon(tactile,.73,.39,platform+.003,0xccc6b3,.42)
+        ribbon(solid,1.04,.992,platform+.004,0xc69e4d,1)
+        solid.quad([a,platform-1.14,edgeA(dir)],[b,platform-1.14,edgeB(dir)],
+          [b,platform,edgeB(dir)],[a,platform,edgeA(dir)],0x716b63,[.51,.56,1,1])
         side(solid,a,b,platform-1.16,platform+4.41,face,0x57534f,[.53,.61,tone,tone])
         side(solid,a,b,platform+2.2,platform+2.52,face-dir*.031,red,[tone,1,1.12,.97])
         side(solid,a,b,platform+2.05,platform+2.2,face-dir*.034,brokenWhite)
@@ -252,7 +260,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
     // Broad square concrete coffers are an actual construction feature, not
     // a decorative flat tunnel bitmap. Omit coffers at the exposed AB wells.
     const crown=platform+4.55
-    const roofBands=hertsiFloorTiles([west,east,-half-4.45,half+4.45],HERTSI_BANKS.map(b=>b.cut))
+    const roofBands=hertsiFloorTiles([west,east,-maxHalf-4.45,maxHalf+4.45],HERTSI_BANKS.map(b=>b.cut))
     for(const [a,b,c,d] of roofBands){
       horizontal(solid,a,b,crown,c,d,concrete,2,[.64,.74,.9,.75])
       for(let x=a+.16;x+.13<b;x+=2.76)solid.box(x,crown-.49,(c+d)/2,.24,.49,d-c,concrete)
@@ -273,23 +281,30 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       solid.box(x,platform+2.65,zz,2.75,.43,.115,darkSteel)
       sign([x-dir*1.34,platform+2.735,zz+dir*.066],[x+dir*1.34,platform+2.735,zz+dir*.066],.29,dir>0?5:6)
     }
-    // Only depiction of local track bedding, not added train collision or service.
+    // A render-only representation of the two straight platform tracks,
+    // built along the reviewed boarding edges, not a loaded runtime railway.
     for(const dir of [-1,1]){
-      const z=dir*trackCentreOffset, y=platform-1.1
-      const cuts=[Math.min(dir*half,dir*(half+4.49)),Math.max(dir*half,dir*(half+4.49))]
-      horizontal(solid,west-22,east+18,y-.18,cuts[0],cuts[1],0x423e3d,1,[.58,.59,.78,.62])
+      const y=platform-1.1, wall=dir*(maxHalf+4.44)
+      const edge=(x:number)=>hertsiArtEdge(x,dir), rail=(x:number)=>edge(x)+dir*1.68
+      const x0=west-21,x1=east+18
+      solid.quad([x0,y-.18,edge(x0)],[x1,y-.18,edge(x1)],[x1,y-.18,wall],[x0,y-.18,wall],
+        0x423e3d,[.58,.59,.78,.62])
+      for(let x=x0;x<x1;x+=.625)solid.box(x,y-.12,rail(x),.205,.08,2.37,0x7d7771)
+      for(const side of [-.762,.762]){
+        for(const [a,b] of [[x0,-110.5],[-110.5,17.42],[17.42,x1]]){
+          const c=rail(a)+side,d=rail(b)+side
+          solid.quad([a,y-.001,c-.038],[b,y-.001,d-.038],[b,y-.001,d+.038],[a,y-.001,c+.038],
+            steel,[.81,.94,1.11,1.05])
+          solid.quad([a,y-.001,c+.04],[b,y-.001,d+.04],[b,y-.081,d+.044],[a,y-.081,c+.044],darkSteel)
+        }
+      }
       for(const finishAt of [west-15,east+14]){
-        const face=dir*(half+4.43)
-        solid.box(finishAt,platform+2.92,z,.27,.39,4.35,0x473e37)
+        const face=wall
+        solid.box(finishAt,platform+2.92,rail(finishAt),.27,.39,4.35,0x473e37)
         side(solid,Math.min(finishAt,finishAt<west?west:east),Math.max(finishAt,finishAt<west?west:east),
           platform-1.16,platform+4.45,face,0x54504b,[.62,.50,.53,.78])
         const from=finishAt<west?finishAt:finishAt-16
-        horizontal(solid,from,from+16,platform+4.46,cuts[0],cuts[1],0x54504b)
-      }
-      for(let x=west-21;x<east+18;x+=.625)solid.box(x,y-.12,z,.205,.08,2.37,0x7d7771)
-      for(const side of [-1,1]){
-        solid.box((west+east-4)/2,y-.085,z+side*.762,east-west+40,.085,.076,steel)
-        if(high)solid.box((west+east-4)/2,y-.005,z+side*.762,east-west+40,.010,.08,0xaeb4b6)
+        horizontal(solid,from,from+16,platform+4.46,Math.min(edge(finishAt),wall),Math.max(edge(finishAt),wall),0x54504b)
       }
     }
   }
