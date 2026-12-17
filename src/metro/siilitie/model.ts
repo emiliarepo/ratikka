@@ -13,7 +13,8 @@ const stone=0x8c8981,carbon=0x454947,white=0xffefcf,red=0xe9432c
 const west=-islandLength,coverWest=-121.5,coverEast=30.25
 type Tier='light'|'high'
 
-export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLevels){
+export type SiiliDeckEdges=(x:number)=>{min:number;max:number}
+export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLevels,fitted?:SiiliDeckEdges){
   const high=quality==='high',group=new Group(),obstacles:Obstacle[]=[]
   group.name='Siilitie · Igelkottsvägen'
   const {platform:deck,a:basis,b:bLow,top}=levels
@@ -88,10 +89,11 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   }
 
   // Stone slab, waist-free sight lines, and the continuous two boarding aisles.
-  for(let i=0,n=Math.ceil(islandLength/3.6);i<n;i++){
+  for(let i=0,n=Math.ceil(islandLength/(fitted?.5:3.6));i<n;i++){
     const a=west+islandLength*i/n,b=west+islandLength*(i+1)/n
-    const l=siiliEdges(a),r=siiliEdges(b)
+    const edge=fitted??siiliEdges,l=edge(a),r=edge(b)
     tiles.quad([a,deck,l.min],[b,deck,r.min],[b,deck,r.max],[a,deck,l.max],0xf1f0ec,undefined,(b-a)/4,2.52)
+    if(fitted)hard.quad([a,deck-.92,l.min],[b,deck-.92,r.min],[b,deck-.92,r.max],[a,deck-.92,l.max],stone)
     for(const k of ['min','max'] as const){
       const d=k==='min'?1:-1
       hard.quad([a,deck-.92,l[k]],[b,deck-.92,r[k]],[b,deck,r[k]],[a,deck,l[k]],0x777b79)
@@ -99,7 +101,11 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
         [b,deck+.004,r[k]+.584*d],[a,deck+.004,l[k]+.584*d],0xa7b983)
     }
   }
-  box(west/2,deck-1.24,.08,-west,1.21,4.62,stone)
+  if(!fitted)box(west/2,deck-1.24,.08,-west,1.21,4.62,stone)
+  else for(const x of [west,0]){
+    const {min,max}=fitted(x)
+    hard.quad([x,deck-.92,min],[x,deck-.92,max],[x,deck,max],[x,deck,min],stone)
+  }
   box(west/2,deck+.003,.16,-west,.004,.046,0x666762)
   // Narrow, double-sided wood seats only. No structure through island centre.
   for(const x of [-101,-80,-57,-36,-12]){

@@ -15,7 +15,8 @@ const maxHalf=6.17
 type Surface='all'|'platform'|'AB'|'C'
 type MaterialBatch=Batch
 
-export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='all'){
+export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='all',
+    fitted?:typeof hertsiArtEdge){
   const high=quality==='high',group=new Group()
   const resources: (()=>void)[]=[]
   group.name='Herttoniemi · architecture study'
@@ -255,13 +256,12 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   }
   function lower(){
     const bands=high?100:64, dx=(east-west)/bands
-    for(let i=0;i<bands;i++){
-      const a=west+dx*i,b=a+dx
-      const edgeA=(side:number)=>hertsiArtEdge(a,side), edgeB=(side:number)=>hertsiArtEdge(b,side)
+    const boundary=fitted??hertsiArtEdge
+    function floorStrip(a:number,b:number){
+      const edgeA=(side:number)=>boundary(a,side),edgeB=(side:number)=>boundary(b,side)
       floor.quad([a,platform,edgeA(-1)],[b,platform,edgeB(-1)],[b,platform,edgeB(1)],[a,platform,edgeA(1)],
         tiles,[1,.91,.94,1.05],(b-a)/2.7,(edgeA(1)-edgeA(-1))/2.7)
       for(const dir of [-1,1]){
-        const face=dir*(maxHalf+4.4), tone=i%4<2?.92:1.04
         const ribbon=(batch:Batch,inner:number,outer:number,y:number,color:number,reps:number)=>{
           const at=edgeA(dir),end=edgeB(dir)
           batch.quad([a,y,at-dir*inner],[b,y,end-dir*inner],[b,y,end-dir*outer],[a,y,at-dir*outer],
@@ -271,6 +271,15 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
         ribbon(solid,1.04,.992,platform+.004,0xc69e4d,1)
         solid.quad([a,platform-1.14,edgeA(dir)],[b,platform-1.14,edgeB(dir)],
           [b,platform,edgeB(dir)],[a,platform,edgeA(dir)],0x716b63,[.51,.56,1,1])
+      }
+    }
+    for(let i=0;i<bands;i++){
+      const a=west+dx*i,b=a+dx
+      // Finer authored slab edges must not multiply signs, posts or wall bays.
+      const n=fitted?Math.ceil(dx/.5):1
+      for(let j=0;j<n;j++)floorStrip(a+j*dx/n,a+(j+1)*dx/n)
+      for(const dir of [-1,1]){
+        const face=dir*(maxHalf+4.4),tone=i%4<2?.92:1.04
         side(solid,a,b,platform-1.16,platform+4.41,face,0x57534f,[.53,.61,tone,tone])
         side(solid,a,b,platform+2.2,platform+2.52,face-dir*.031,red,[tone,1,1.12,.97])
         side(solid,a,b,platform+2.05,platform+2.2,face-dir*.034,brokenWhite)

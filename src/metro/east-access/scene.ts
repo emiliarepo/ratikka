@@ -10,12 +10,13 @@ import {siiliStudyLevels,siiliLocal,siiliMainBank,SIILITIE} from '../siilitie/su
 import {escalatorHeight} from '../escalator/index.js'
 import type {Point} from '../stations/frame.js'
 import {eastMeshProbe} from './mesh-probe.js'
+import type {eastDockStudy} from './dock-study.js'
 import type {Deck} from '../../core/spatial.js'
 import type {EastPoseProof} from './walk.js'
 
-export function easternAccessScene(quality:'high'|'light'){
-  const group=new Group(),itis=new Group(),siili=createSiilitieStudy(quality),halls=buildItisHalls(itis,quality)
-  const disposeDeck=buildItisPlatforms(itis,quality)
+export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<typeof eastDockStudy>){
+  const group=new Group(),itis=new Group(),siili=createSiilitieStudy(quality,undefined,trial?.siili),halls=buildItisHalls(itis,quality)
+  const disposeDeck=buildItisPlatforms(itis,quality,trial?.itis)
   const disposeStreet=buildItisStreetProof(itis)
   const disposeInterchange=buildItisInterchange(itis,quality==='high',false)
   group.add(itis,siili.group)

@@ -47,8 +47,21 @@ export function verifyEastInventory(data:MetroData,routes:readonly AccessRoute[]
        expected[d].some(([station,code,id,side])=>!t.stops.some(s=>s.station===station&&s.code===code&&s.stopId===id&&s.side===side)))
       throw Error('Wrong native east boarding side or service tape')
   }
-  if(routes.length!==10)throw Error('Missing witnessed east routes')
-  for(const id of ['1000110','1000111']){
+  // The actual shared walker for Herttoniemi is not yet attached. The
+  // gate refuses a 16-stop pack that would advertise only two of the
+  // three new stations' entrance atlases.
+  const sites=[
+    ['1000109',['n418089230','n418089231','n11665735058','n11665735059'],[]],
+    ['1000110',['n2118430349','n13070295133'],[]],
+    ['1000111',['n663817612','n663817610'],[['n664811218',1],['n11947656005',0]]],
+  ] as const
+  const expectedPaths=new Set(sites.flatMap(([site,both,one])=>[
+    ...both.flatMap(id=>[site+' '+id+' 0',site+' '+id+' 1']),
+    ...one.map(([id,deck])=>site+' '+id+' '+deck),
+  ]))
+  if(routes.length!==expectedPaths.size||routes.some(r=>!expectedPaths.delete(r.station+' '+r.id+' '+r.deck)))
+    throw Error('Missing witnessed east routes')
+  for(const [id] of sites){
     const s=data.stations.find(s=>s.id===id)!
     const declared=routes.filter(r=>r.station===id)
     const portals=new Set(declared.map(r=>r.id))
@@ -73,7 +86,7 @@ export async function activateReviewedEast(
      new URLSearchParams(location.search).get('metro-preview')!=='east')return
   const pin=reviewedEastPin()
   if(!pin)return
-  const exactTiles=['28_-21','28_-22','37_-24','38_-24','38_-25','-41_-3']
+  const exactTiles=['24_-15','28_-21','28_-22','37_-24','38_-24','38_-25','-41_-3']
   if(exactTiles.some(k=>!pin.tiles['tiles/'+k+'.rc'])||
      pin.tiles['tiles/38_-25.rc']!=='613b70f8d912d81ef101a9d94171ee36ac9ac12d5cbd7e688acfe0a7afe1025b')
     throw Error('Missing reviewed east access tile or wrong D cut source')

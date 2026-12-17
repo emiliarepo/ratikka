@@ -1,16 +1,19 @@
 """Render+probe the private Herttoniemi architecture; does not add a station to the game."""
+from argparse import ArgumentParser
 from pathlib import Path
 import json
 from qa.browser import OUT, ROOT, chromium, hardware, serve
+from qa.metro_east_dock_art import read_fixture
 
 HTML='''<!doctype html><meta charset="UTF-8">
 <title>Private study · Herttoniemi station, RATIKKA</title>
 <style>body {margin:0;overflow:hidden;background:#d3d5d5}</style>
 <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>'''
 
-JS=r'''async () => {
+JS=r'''async ({digest,trial}) => {
     const T=await import('three')
     const {createHerttoniemiStudy}=await import('/metro/hertsi/model.js')
+    const fit=trial?(await import('/metro/east-access/dock-study.js')).eastDockStudy(digest,trial):undefined
     const {hertsiWorld,hertsiLocal,HERTSI_BANKS,HERTSI_LEVELS}=await import('/metro/hertsi/survey.js')
     const {hertsiWalkingPlan}=await import('/metro/hertsi/access.js')
     const canvas=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
@@ -34,7 +37,7 @@ JS=r'''async () => {
     }
     const cached=new Map()
     const get=(tier)=>{
-      if(!cached.has(tier))cached.set(tier,createHerttoniemiStudy(tier))
+      if(!cached.has(tier))cached.set(tier,createHerttoniemiStudy(tier,'all',fit?.hertsi))
       return cached.get(tier)
     }
     window.capture=(name,tier='high')=>{
@@ -105,7 +108,11 @@ JS=r'''async () => {
 }'''
 
 def main():
-    out=OUT/'metro-hertsi-study'
+    command=ArgumentParser(description=__doc__)
+    command.add_argument('--rail-study',type=Path)
+    args=command.parse_args()
+    digest,trial=read_fixture(args.rail_study) if args.rail_study else (None,None)
+    out=OUT/('metro-hertsi-fitted-study' if trial else 'metro-hertsi-study')
     out.mkdir(parents=True,exist_ok=True)
     with serve(ROOT/'web') as url, chromium() as app:
         page=app.new_page(viewport=dict(width=1320,height=820))
@@ -114,7 +121,7 @@ def main():
         page.route('**/proof', lambda route:route.fulfill(content_type='text/html',body=HTML))
         page.goto(url+'/proof')
         print(hardware(page))
-        result=page.evaluate(JS)
+        result=page.evaluate(JS,dict(digest=digest,trial=trial))
         for name in page.evaluate('Object.keys(poses)'):
             print(name,page.evaluate('x=>capture(x)',name))
             page.screenshot(path=str(out/f'{name}.jpg'),type='jpeg',quality=92)
