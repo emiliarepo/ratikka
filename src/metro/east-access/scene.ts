@@ -14,7 +14,7 @@ import {eastMeshProbe} from './mesh-probe.js'
 import type {eastDockStudy} from './dock-study.js'
 import type {Deck,Ground} from '../../core/spatial.js'
 import {HERTSI,type AccessRoute} from './geometry.js'
-import {hertsiRawFoot} from './hertsi-ground.js'
+import {hertsiCheckpointSeam,hertsiRawFoot} from './hertsi-ground.js'
 import type {EastPoseProof} from './walk.js'
 
 export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<typeof eastDockStudy>,withHertsi=false,hasCorridorRails=false){
@@ -43,8 +43,10 @@ export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<type
   function walker(id:string,route?:AccessRoute,ground?:Pick<Ground,'surface'>):EastPoseProof&{debug():string|undefined}|undefined{
     const engine=id===ITAKESKUS?i:id===SIILITIE?s:id===HERTSI?h:undefined
     if(!engine)return
-    const foot=id===HERTSI&&route&&ground?hertsiRawFoot(route,ground):undefined
+    const raw=id===HERTSI&&route&&ground?{route,ground}:undefined
+    const foot=raw?hertsiRawFoot(raw.route,raw.ground):undefined
     return {floor:id===SIILITIE?siiliFloor:(from,x,z)=>engine.contact(from,x,z,foot),obstructed:engine.body,debug:engine.debug,
+      ...(raw?{checkpointSeam:hertsiCheckpointSeam(raw.route,raw.ground)}:{}),
       ...(id===SIILITIE?{lift(state){siili.lift.update(state);siili.lift.group.updateMatrixWorld(true)}}:{})}
   }
   function platform(id:string,direction:0|1,foot:Point,to?:Point){

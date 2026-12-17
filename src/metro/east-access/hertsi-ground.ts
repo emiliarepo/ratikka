@@ -15,3 +15,19 @@ export function hertsiRawFoot(route:AccessRoute,ground:Pick<Ground,'surface'>){
     return h.y
   }
 }
+
+/** The first same-session frame can still be on the original lower
+ * pavement at the precise doorway plane. Accept only that actual surface
+ * and only across a normal foot-width; never a free vertical tolerance. */
+export function hertsiCheckpointSeam(route:AccessRoute,ground:Pick<Ground,'surface'>){
+  const pavement=hertsiRawFoot(route,ground)
+  return (point:Point)=>{
+    const {s,d}=doorwayOffsets(route,point)
+    if(s<-.024||s>.024||Math.abs(d)>.44)return false
+    const [x,y,z]=point
+    const raw=pavement(point,x,z)
+    // Original Ground owns the actual outside pose; the EastWalk mesh
+    // still independently proves the entire ring of corridor contact.
+    return raw!==undefined&&Math.abs(raw-y)<=.020
+  }
+}
