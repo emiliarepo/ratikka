@@ -1,3 +1,4 @@
+import {terminalLead} from './east/terminal-tail.js'
 import {tapiolaService} from './tapiola-service.js'
 import type {M300Pose} from './m300/index.js'
 import {alignment} from './bore/alignment.js'
@@ -54,6 +55,7 @@ export interface MetroFrame {
   stop?:number
   next:number
   path?:{pose(s:number):M300Pose}
+  fitTail?:true
 }
 
 // The first slot is the route entrance. Remaining slots are departures.
@@ -119,6 +121,15 @@ function line(data:MetroData,d:MetroDirection){
   const restart=flight(entryLength,restartSeconds,Math.min(limit(0),14))
   const restartExtra=restartSeconds-approach.seconds
   const exit=tail(length-stops[last].s-M300_LENGTH/2,limit(length))
+  function branch(key:'M1'|'M2'){
+    if(!d.eastLeadouts)return
+    const lead=terminalLead(d.eastLeadouts[key],id,pose)
+    const stop=stops[id===0?last:0].s
+    if(Math.abs(lead.phase-stop)<120||Math.abs(lead.phase-stop)>390)throw Error('Invalid private through-tunnel phase')
+    const motion=tail(Math.abs(lead.phase-stop),14)
+    return {lead,motion}
+  }
+  const fitted={M1:branch('M1'),M2:branch('M2')}
   const spans=stops.slice(1).map((stop,i)=>{
     const start=stops[i].s,metres=stop.s-start
     let bound=limit(start)
@@ -147,8 +158,10 @@ function line(data:MetroData,d:MetroDirection){
       return {arrive:depart-dwell,depart}
     })
     return {order,trip,id:trip.date+'/'+trip.id,calls,
-      start:calls[0].arrive-(trip.tapiolaCall==='pick-up only'?0:approach.seconds),
-      end:calls[last].depart+(trip.tapiolaCall==='drop-off only'?0:exit.seconds),
+      start:calls[0].arrive-(trip.tapiolaCall==='pick-up only'?0:
+        id===1?fitted[trip.line]?.motion.seconds??approach.seconds:approach.seconds),
+      end:calls[last].depart+(trip.tapiolaCall==='drop-off only'?0:
+        id===0?fitted[trip.line]?.motion.seconds??exit.seconds:exit.seconds),
       legs:calls.slice(1).map((call,i)=>{
         const seconds=call.arrive-calls[i].depart,key=i+'/'+seconds
         const current=legs.get(key)
@@ -160,6 +173,12 @@ function line(data:MetroData,d:MetroDirection){
       })}
   })
 
+  if(d.eastLeadouts){
+    for(const [i,run] of runs.entries()){
+      const after=runs[(i+1)%runs.length],next=i+1===runs.length?week:0
+      if(after.start+next<=run.start||after.end+next<=run.end)throw Error('Fitted Metro endpoint duty order')
+    }
+  }
   for(let i=0;i<stops.length;i++){
     if(runs[0].calls[i].depart+week-preceding[i]<90)throw Error('Insufficient separation at the metro week boundary')
   }
@@ -193,7 +212,14 @@ function line(data:MetroData,d:MetroDirection){
     let i=timing?.arrived??0
     while(i<=last&&t>run.calls[i].depart+(timing?.shifts[i+1]??0))i++
     if(i>last){
-      const p=exit.at(t-run.calls[last].depart-(timing?.shifts[i]??0))
+      const branch=id===0?fitted[run.trip.line]:undefined
+      const elapsed=t-run.calls[last].depart-(timing?.shifts[i]??0)
+      if(branch){
+        const p=branch.motion.at(Math.min(branch.motion.seconds,Math.max(0,elapsed)))
+        return {run,offset,s:Math.min(branch.lead.phase,stops[last].s+p.s),speed:p.speed,doors:0,
+          next:stops.length,path:branch.lead,fitTail:true}
+      }
+      const p=exit.at(elapsed)
       return {run,offset,s:stops[last].s+p.s,speed:p.speed,doors:0,next:stops.length}
     }
     const here=t-(timing?.shifts[i]??0)
@@ -207,6 +233,14 @@ function line(data:MetroData,d:MetroDirection){
       return {run,offset,s,speed:0,doors:doorsAt(left,elapsed),stop:i,next:i}
     }
     if(!i){
+      const branch=id===1?fitted[run.trip.line]:undefined
+      if(branch){
+        // No synthetic stop, restart, or player-selectable position in
+        // the sealed tunnel. A scheduled hold waits at its hidden limit.
+        const p=branch.motion.at(Math.min(branch.motion.seconds,Math.max(0,arrive-here)))
+        return {run,offset,s:Math.max(branch.lead.phase,stops[0].s-p.s),speed:p.speed,doors:0,
+          next:0,path:branch.lead,fitTail:true}
+      }
       if(timing?.shifts[0]){
         const p=restart(here-run.start+restartExtra)
         return {run,offset,s:M300_LENGTH/2+p.s,speed:p.speed,doors:0,next:0}
