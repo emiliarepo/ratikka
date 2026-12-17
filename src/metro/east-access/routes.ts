@@ -5,6 +5,7 @@ import {siiliAPath} from '../siilitie/path.js'
 import {siiliSillY,siiliApronY} from '../siilitie/surface.js'
 import {SIILI_A,SIILI_B,SIILITIE,siiliThresholds,siiliStudyLevels as levels,siiliWorld} from '../siilitie/survey.js'
 import {siiliLiftAccess,siiliLiftCar} from '../siilitie/lift.js'
+import {hertsiRoute} from '../hertsi/access.js'
 
 import {metres,type AccessRoute,type Deck,type PublicDoor,type EastKey} from './geometry.js'
 
@@ -66,10 +67,11 @@ function siili(door:'A'|'B',deck:Deck):AccessRoute{
       siiliWorld([6.7,levels.platform,.80]),siiliWorld([1.10,levels.platform,.37]),destination]],lift:true}
 }
 
-export function eastRoutes():AccessRoute[]{
+export function eastRoutes(hertsi=false):AccessRoute[]{
   return ([0,1] as const).flatMap(deck=>[
     ...(['A','B','C','D'] as const).flatMap(door=>{const r=itis(door,deck);return r?[r]:[]}),
     siili('A',deck),siili('B',deck),
+    ...(hertsi?(['A','B','C1','C2'] as const).map(door=>hertsiRoute(door,deck)):[]),
   ])
 }
 export const gateCoordinates={itisPlatform:platformY,itisStreet:streetY,siiliPlatform:levels.platform}

@@ -228,7 +228,7 @@ export class CityView {
     if(expanded)this.layers.landmarks.add(this.jokeri.group,this.aalto.group,this.neighbours.group)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     if(this.east)this.layers.landmarks.add(this.east.group)
-    if(metro&&'experimental' in metro&&metro.experimental==='tapiola-local-v1'&&metro.stations.some(isTapiolaH)){
+    if(metro&&'helmakuja' in metro&&metro.helmakuja&&metro.stations.some(isTapiolaH)){
       const deck=this.tapiola=helmakujaDeck()
       this.ground.tapiola=deck
       this.layers.bridges.add(deck.group)

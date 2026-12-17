@@ -132,9 +132,27 @@ PYTHONPATH=. python qa/metro_east_connectors.py --rail-study PATH_TO_EXACT_STUDY
 PYTHONPATH=. python qa/metro_hertsi_study.py --rail-study PATH_TO_EXACT_STUDY
 ```
 
-Herttoniemi has separate station and exact native Ground evidence, but not
-an in-game access graph on this branch. The full-corridor gate must have
-all 18 verified route variants; don't accept it with the ten access routes
-currently wired. It must include the composed 24_-15 receipt. Full actual
-end-door boarding/Continue on an exact service remains an activation
-condition, not something the rail study can replace.
+Herttoniemi now has a guarded atlas adapter with the ordinary Ground
+resolver at the true above-ground door, not a fictional duplicate
+pavement plane. The components cross the approved local raw tile and
+the real A/B/C1/C2 rooms in both directions at 15/60 Hz and 1320/390 px.
+The body samples may straddle the two surfaces only inside the
+aperture, at the same measured level. Only verified station fits may
+claim the 18 direction-specific paths. The combined 24_-15 receipt,
+the new sealed service decoder and the exact 16 playable pack remain
+activation prerequisites. Optional lifts are not claimed here.
+
+Repeat these checks when those assets qualify:
+```sh
+PYTHONPATH=. python qa/metro_hertsi_access_seam.py VERIFIED_HERTSI_TILE EXACT_RAIL_STUDY
+python qa/metro_east_live.py EXACT_PRIVATE_CITY EXPECTED_EXACT_METRO_SHA
+```
+
+The latter exits immediately if the game only launches ordinary Metro
+or if the city/rail witness and active art do not agree. It plans actual
+M1/M2 rides from the game menu, waits for real passenger door windows
+through the corridor, and compares the active train and world pose
+across Pause→Home→Continue and a renderer reload. It has not been run
+against 16 service; the older exact 8/12→13 migration remains separate.
+Full actual end-door boarding on exact service cannot be replaced by the
+station ray or seam checks.

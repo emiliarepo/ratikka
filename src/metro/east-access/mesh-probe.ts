@@ -52,11 +52,12 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
     }
     return top
   }
-  function contact(from:Point,x:number,z:number){
-    const y=floor(from,x,z)
+  function contact(from:Point,x:number,z:number,backing?:(foot:Point,x:number,z:number)=>number|undefined){
+    const support=(p:Point,x:number,z:number)=>floor(p,x,z)??backing?.(p,x,z)
+    const y=support(from,x,z)
     if(y===undefined)return
     for(const [u,v] of [[-.19,0],[.19,0],[0,-.19],[0,.19]]){
-      const h=floor([x,y,z],x+u,z+v)
+      const h=support([x,y,z],x+u,z+v)
       if(h===undefined||Math.abs(h-y)>.204)return
     }
     return y

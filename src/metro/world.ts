@@ -70,7 +70,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const quality=settings.quality>0?'high':'light'
   const atlas=eastAccess(data)
   const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations,
-    quality,data.experimental==='tapiola-local-v1')
+    quality,!!data.helmakuja)
   const east=atlas?.scene(quality)
   if(east){
     scene.add(east.group)
@@ -87,7 +87,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const mix=context?audioMix(context,caption):undefined
   const displays=createDisplays(journey.service,quality)
   scene.add(fill,key,stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
-  let walking:MetroJourney['access']
+  let walking:MetroJourney['access']|MetroJourney['eastWalk']
   const cars=new Map<string,Car>()
   let selected:View='saloon',yaw=0,pitch=0,zoom=1
   let previousSpeed=0
@@ -163,6 +163,12 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     return selected
   }
+  // Private through-track tails keep their real destination and onboard
+  // passengers. Tapiola sidings remain non-revenue movements. Neither
+  // path type exposes a player boarding or teleport target.
+  function deadhead(frame:MetroFrame){
+    return !!frame.path&&!('fitTail' in frame&&frame.fitTail===true)
+  }
   function updateCars(){
     const visible=new Set<string>()
     const {service,train}=journey
@@ -174,9 +180,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         const track=row.path??route
         const p=track.pose(row.s)
         const span=Math.hypot(viewpoint.x-p.x,viewpoint.z-p.z)
-        const player=!!train&&journey.direction===direction&&row.run===train.run
+        const player=!row.path&&!!train&&journey.direction===direction&&row.run===train.run
         if(!player&&span>310)continue
         const {trip}=row.run
+        const nonRevenue=deadhead(row)
         const id=service.tapiola?.id(row.run)??row.run.id
         const prior=cars.get(id)
         const near=player||span<(prior?.near?96:86)
@@ -187,21 +194,21 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         }
         let car=cars.get(id)
         if(!car){
-          const model=createM300({detail:near?'near':'far',line:trip.line,fi:row.path?'Ei liikenteessä':trip.fi,sv:row.path?'Ej i trafik':trip.sv})
+          const model=createM300({detail:near?'near':'far',line:trip.line,fi:nonRevenue?'Ei liikenteessä':trip.fi,sv:nonRevenue?'Ej i trafik':trip.sv})
           scene.add(model.group)
-          const riders=near&&!row.path?createCarriage(quality,seed+row.run.calls[0].depart+direction):undefined
+          const riders=near&&!nonRevenue?createCarriage(quality,seed+row.run.calls[0].depart+direction):undefined
           if(riders)scene.add(riders.group)
           car={model,direction,frame:row,near,riders}
           cars.set(id,car)
         }
         visible.add(id)
-        if(car.frame.run!==row.run||!!car.frame.path!==!!row.path){
-          if(car.riders&&row.path){car.riders.dispose();car.riders=undefined}
-          if(!car.riders&&near&&!row.path){
+        if(car.frame.run!==row.run||deadhead(car.frame)!==nonRevenue){
+          if(car.riders&&nonRevenue){car.riders.dispose();car.riders=undefined}
+          if(!car.riders&&near&&!nonRevenue){
             car.riders=createCarriage(quality,seed+row.run.calls[0].depart+direction)
             scene.add(car.riders.group)
           }
-          car.model.setDestination(trip.line,row.path?'Ei liikenteessä':trip.fi,row.path?'Ej i trafik':trip.sv)
+          car.model.setDestination(trip.line,nonRevenue?'Ei liikenteessä':trip.fi,nonRevenue?'Ej i trafik':trip.sv)
           car.direction=direction
         }
         car.frame=row
@@ -220,9 +227,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function render(display:T.WebGLRenderer,dt:number,paused:boolean){
     const j=journey
     const access=j.access
-    if(access!==walking){
-      walking=access
-      if(access)silence()
+    const connector=access??j.eastWalk
+    if(connector!==walking){
+      walking=connector
+      if(connector)silence()
     }
     const platform=!access||access.s>=access.route.length-9
     const {own,nearest}=platform?updateCars():{own:undefined,nearest:undefined}
@@ -321,7 +329,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(!call)return []
       return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]
     })
-    const audible=!access&&!paused&&!settings.muted&&!!settings.volume
+    const audible=!connector&&!paused&&!settings.muted&&!!settings.volume
     crowd.update({clock:j.clock,eye,inside:!!own&&view!=='exterior',stops,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
     if(mix){
