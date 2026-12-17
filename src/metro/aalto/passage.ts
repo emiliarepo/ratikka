@@ -3,6 +3,7 @@ import {createEscalator} from '../escalator/index.js'
 import {finishes} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {bone,bronze,copper,foldedPanel,perforation,seam,sides,slate} from './material.js'
+import {aaltoGallery} from './gallery.js'
 import type {AaltoLevels} from './layout.js'
 import type {passage} from '../passage/layout.js'
 
@@ -203,20 +204,6 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
       const shape=shapes(s)
       box(s,shape.y-.16,(shape.pos-shape.neg)/2,.094,.17,shape.pos+shape.neg,0xe2dfd8)
     }
-    const retail=8.24
-    for(const k of [-1,1]){
-      const d=k*(k<0?4.28:4.69)
-      // Visible neighbourhood retail edge with a lit soffit and shutter
-      // return. No public route is advertised unless its game path exists.
-      box(retail,2.77,d-k*.09,5.52,.62,.34,slate)
-      box(retail,2.72,d-k*.25,5.19,.055,.094,0xffebc2)
-      box(retail,.13,d-k*.014,5.18,2.58,.075,k===1?0x5f685d:0x4c5550)
-      for(let i=0;i<6;i++)box(retail+(i-2.5)*.906,0,d-k*.08,.061,2.73,.12,0x414744)
-      if(k===1)for(let i=0;i<3;i++){
-        box(retail,.43+i*.78,d-.082,4.87,.076,.067,0xd1beb1)
-        for(let l=0;l<7;l++)box(retail+(l-3)*.65,.53+i*.78,d-.124,.15,.41,.068,[0xa3a99b,0xcb9b68,0x826957][(i+l)%3])
-      }
-    }
     board(upper.s-.6,0,4.4,2.85,0)
     // Dark angled service core faces the skylight. HSL readers belong before
     // the lower descending bank, never a generic wall at the door.
@@ -302,6 +289,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     return stairs
   })
   const frees=[b,metal,floorwork,stonework,dots,signs].map(o=>o.finish(group))
+  if(A)frees.push(aaltoGallery(group,world))
   return {group,update(t:number){banks.forEach(o=>o.update(t))},dispose(){
     group.removeFromParent()
     banks.forEach(o=>o.dispose())
