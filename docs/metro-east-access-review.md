@@ -58,6 +58,14 @@ seams without mutating an existing tile. This identifies a real render and
 contact envelope for future admission. Outdoor masks, player input, simulation saves, and compiled
 rail registry still require separately tested integration.
 
+The subsequent [A/B/D Itäkeskus raised-surface proof](metro-itakeskus-street.md)
+starts on the genuine Turunlinnantie sidewalk. On exactly the same raw city,
+an independent eye/shoulder/body sweep through every named approach cast
+25,596 rays against the neighboring packed building meshes. The original D
+façade obstructed the D route in 12 rays; all were clear after the one-triangle,
+byte-guarded aperture, with the other buildings untouched. This does not yet
+test active bus/cycle crossings or boarding from these halls.
+
 The first probe samples actual triangle meshes and the raw blocked grid.
 The browser audit loads and asserts each city's Ground tile residency,
 passes movement through the actual Ground collision code, and refuses a
