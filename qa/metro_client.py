@@ -92,35 +92,63 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
         ready(page)
         page.wait_for_function('!ratikka.metro && ratikka.game.mode==="menu"')
 
+    def saved_session():
+        return page.evaluate("""()=>{
+          const raw=localStorage.getItem('ratikka.v1.session')
+          if(raw!==JSON.stringify(ratikka.saved))throw Error('Stored checkpoint differs from Continue')
+          return JSON.parse(raw)
+        }""")
+
     def check_street_save():
-        saved = page.evaluate('ratikka.saved')
-        assert saved['mode'] == 'walk'
-        click('wait','#underground')
-        page.wait_for_function('ratikka.metro.journey.canBoard()')
-        click('transfer','#underground')
-        page.wait_for_function('ratikka.metro.journey.mode==="ride"')
-        click('pause','#underground')
-        click('settings')
-        page.locator('[data-tab=world]').click()
-        assert not page.locator('#set-time,[data-do=now]').count(), 'Metro exposes the saved street clock'
-        click('back')
-        click('home')
-        ready(page)
-        assert page.evaluate('ratikka.saved') == saved
-        click('continue','#menu')
-        page.wait_for_function('ratikka.playing&&ratikka.game.walking&&!ratikka.loading')
-        page.wait_for_selector('#load',state='hidden')
-        clock, x, z = page.evaluate('[ratikka.game.clock, ratikka.game.walker.x, ratikka.game.walker.z]')
-        assert 0 <= clock - saved['time'] < 3, (clock, saved['time'])
-        assert abs(x-saved['point']['x']) < .1 and abs(z-saved['point']['z']) < .1
         click('pause','#hud')
+        saved=saved_session()
+        assert saved['mode']=='walk' and 'kind' not in saved
         click('settings')
         page.locator('[data-tab=world]').click()
         assert page.is_visible('#set-time')
         click('back')
         click('home')
         ready(page)
+        assert saved_session()==saved
+        click('continue','#menu')
+        page.wait_for_function('!ratikka.metro&&ratikka.playing&&ratikka.game.walking&&!ratikka.loading')
+        page.wait_for_selector('#load',state='hidden')
+        clock,x,z=page.evaluate('[ratikka.game.clock,ratikka.game.walker.x,ratikka.game.walker.z]')
+        assert 0<=clock-saved['time']<3,(clock,saved['time'])
+        assert abs(x-saved['point']['x'])<.1 and abs(z-saved['point']['z'])<.1
+        page.wait_for_selector('#enter-metro:visible')
         print('restored street save',profile,flush=True)
+
+    def check_train_save():
+        click('wait','#underground')
+        page.wait_for_function('ratikka.metro.journey.canBoard()')
+        click('transfer','#underground')
+        page.wait_for_function('ratikka.metro.journey.mode==="ride"')
+        click('pause','#underground')
+        ride=saved_session()
+        assert ride['kind']=='metro' and ride['mode']=='ride'
+        def same_train(saved):
+            page.wait_for_function('ratikka.playing&&ratikka.metro?.journey.mode==="ride"')
+            now=page.evaluate('ratikka.metro.journey.save()')
+            assert now['train']['runId']==saved['train']['runId']
+            assert now['direction']==saved['direction'] and now['station']==saved['station']
+            assert 0<=now['time']-saved['time']<3
+            assert abs(now['train']['s']-saved['train']['s'])<.1
+        click('back')
+        same_train(ride)
+        click('pause','#underground')
+        saved=saved_session()
+        click('settings')
+        page.locator('[data-tab=world]').click()
+        assert not page.locator('#set-time,[data-do=now]').count(), 'Metro exposes the saved street clock'
+        click('back')
+        click('home')
+        ready(page)
+        assert saved_session()==saved,'Home saved a dormant surface session over the train'
+        click('continue','#menu')
+        same_train(saved)
+        home()
+        print('restored metro save',profile,saved['train']['runId'],flush=True)
 
     def doors(direction, side):
         # Select the actual four-car model closest to the scheduled train centre.
@@ -325,6 +353,7 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
              return Math.hypot(w.x-p.x,w.z-p.z)<.1&&Math.abs(w.y-p.y)<.2
             }""",p),p
             snap(f'link-{i}-street')
+            if i==0:check_street_save()
             if touch:
                 page.tap('#enter-metro')
             else:
@@ -349,7 +378,7 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
                 assert all(exits.nth(n).bounding_box()['height'] >= 40 for n in range(5))
                 click('back')
             if i == 0:
-                check_street_save()
+                check_train_save()
             else:
                 home()
             print('returned',profile,p['entrance'],stations[index],p['label'],flush=True)
