@@ -213,7 +213,17 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
     snap('03-exterior')
     click('camera','#underground')
     snap('04-cab')
-    click('take','#underground')
+    click('rate','#underground')
+    click('rate','#underground')
+    page.wait_for_function("document.getElementById('metro-rate').textContent==='4×'")
+    if touch:
+        click('take','#underground')
+    else:
+        page.keyboard.press('q')
+    page.wait_for_function('ratikka.metro.journey.mode==="drive"')
+    assert page.evaluate('ratikka.subway.rate') == 1, '4× must not carry over to manual drive'
+    page.keyboard.press('x')
+    assert page.evaluate('ratikka.subway.rate') == 1, 'X must be ignored in manual drive'
     snap('05-desk')
     # Project the two real displays from the active train at the default zoom.
     bounds = page.evaluate("""()=>{
@@ -235,8 +245,6 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
     assert 0<max(bounds)<1, bounds
     assert page.evaluate('ratikka.metro.journey.mode')=='drive'
     click('doors','#underground')
-    click('rate','#underground')
-    click('rate','#underground')
     page.wait_for_function('ratikka.metro.journey.train.doors===0')
     snap('06-closed')
     before=page.evaluate('ratikka.metro.journey.train.s')
@@ -253,7 +261,7 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
         page.keyboard.up('w')
     assert page.evaluate('ratikka.metro.journey.train.s')>before+5
     assert page.locator('#underground .metro-prompts').is_hidden(), 'Redundant cab readout'
-    assert page.locator('.metro-tools [data-do=rate]').inner_text()=='4×'
+    assert page.locator('#metro-rate').is_hidden(), 'Manual drive must run at real speed'
     assert page.locator('#metro-station').evaluate("n=>getComputedStyle(n).color")== 'rgb(18, 47, 50)'
     snap('07-moving')
     click('map','#underground')
