@@ -35,6 +35,7 @@ export function reviewedEastPin():EastPin|undefined{return {
   "decksReceipt": "1a7ac3f4c650ad13f2bffe161ae135e6529d65e018312d31d945cb3580f59f0d",
   "apertureProof": "b4a49053f83238e47244290ca2886a7354828b536dc0ad86f9b79442a1534b75",
   "westTrench": "7b2f1381c8e7b7957345dfdc5d08221a973f9431441465d019e4edd45117ecf1",
+  "westFormation": "9acb87c3dbf56583098752a3721cecadd1204de5508bb79bcf93f4138718297c",
   "tiles": {
     "tiles/36_-23.rc": "85251240eb23c0f2e698e526b11283f9db64680b4cf7a39b7d0c520d3a0806fa",
     "tiles/37_-23.rc": "f048a9e9c34793da8999ad2e3bda4fe06708fef1256952fc6290f0281e23e1c3",
