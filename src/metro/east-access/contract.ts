@@ -3,6 +3,7 @@ import type {Point} from '../stations/frame.js'
 import type {AccessRoute,Deck} from './geometry.js'
 import type {easternAccessScene} from './scene.js'
 import type {createBranchLining} from '../east/branch-lining.js'
+import type {readItisTrench} from '../east/itis-trench-receipt.js'
 
 export interface EastPin {
   readonly pack:string
@@ -13,6 +14,7 @@ export interface EastPin {
   readonly portalsReceipt:string
   readonly decksReceipt:string
   readonly apertureProof:string
+  readonly westTrench?:string
   readonly tiles:Readonly<Record<string,string>>
 }
 export const eastPreviewId='east-trunk-local-v1'
@@ -47,6 +49,7 @@ export interface EastAccessProof {
   readonly routes:readonly AccessRoute[]
   readonly scene:typeof easternAccessScene
   readonly lining:()=>ReturnType<typeof createBranchLining>
+  readonly westTrench?:ReturnType<typeof readItisTrench>
 }
 const issued=new WeakMap<object,EastAccessProof>()
 const payloadsFor=new WeakMap<object,Map<string,ArrayBuffer>>()
@@ -124,7 +127,8 @@ export async function activateReviewedEast(
     throw Error('Missing reviewed east access tile or wrong D cut source')
   const assets:[string,string][]=[['metro-east-preview.rc',pin.pack],['city.json',pin.city],
     ['east16.rail-study.gz',pin.rails],['itis-lining-study.rc',pin.branchLining],...Object.entries(pin.tiles)]
-  if(!assets.every(([path,digest])=>shas(digest)&&/^(metro-east-preview\.rc|city\.json|east16\.rail-study\.gz|itis-lining-study\.rc|tiles\/-?\d+_-?\d+\.rc)$/.test(path)))
+  if(pin.westTrench)assets.push(['itis-west-trench-study.rc',pin.westTrench])
+  if(!assets.every(([path,digest])=>shas(digest)&&/^(metro-east-preview\.rc|city\.json|east16\.rail-study\.gz|itis-lining-study\.rc|itis-west-trench-study\.rc|tiles\/-?\d+_-?\d+\.rc)$/.test(path)))
     throw Error('Invalid reviewed east asset receipt')
   const payloads=await Promise.all(assets.map(async ([name,digest])=>{
     const bytes=await asset(name)
@@ -156,11 +160,13 @@ export async function activateReviewedEast(
     }
   }
   const lining=readBranchLining(await decodeEastAsset(payloads[3]),pin.pack,pin.branchReceipt)
+  const trench=pin.westTrench?(await import('../east/itis-trench-receipt.js')).readItisTrench(
+    await decodeEastAsset(payloads.at(-1)!),pin.pack,pin.city,pin.tiles):undefined
   // The byte-exact archive retains its Ride/Walk metadata. An explicitly
   // selected, local-only practice session can substitute manual authority
   // after verifying the same approved art/rail/cover receipts.
   issued.set(data,{pack:pin.pack,cabPractice:session.get('metro-cab')==='practice',routes,scene:quality=>easternAccessScene(quality,fit,true,true),
-    lining:()=>createBranchLining(lining)})
+    lining:()=>createBranchLining(lining),westTrench:trench})
   payloadsFor.set(data,new Map(assets.slice(1).map(([name],i)=>[name,payloads[i+1]])))
   return data
 }

@@ -44,6 +44,7 @@ export interface Tile extends WallTile, Record<string,unknown> {
   version:1
   i:number; k:number; factor:number; key:string; x:number; z:number; dim:number
   h:Int16Array<ArrayBuffer>
+  fineTerrain?:true
   ground:Uint8Array<ArrayBuffer>
   blocked:Uint8Array<ArrayBuffer>
   flights?:Flight[]
@@ -148,6 +149,7 @@ export function hydrate(tile:unknown):Tile {
   const h=readElevations(tile.h,tile.hPlanes),ground=bytes(tile.ground),blocked=bytes(tile.blocked)
   if(ground.length!==dim**2||blocked.length!==Math.ceil(193**2/8))throw Error('Bad RC tile grid')
   delete tile.hPlanes
+  delete tile.fineTerrain
   if((walls!==undefined&&(!list(walls)||!walls.every(wall)))||
      !list(props)||!props.every(prop)||!list(plants)||!plants.every(plant)||
      !list(buildings)||!buildings.every((b):b is Building=>decodeBuilding(b,(i+.5)*SIZE,(k+.5)*SIZE)))throw Error('Bad RC tile features')
