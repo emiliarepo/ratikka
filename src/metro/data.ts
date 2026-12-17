@@ -37,6 +37,7 @@ export interface MetroDirection extends Direction {
 export interface MetroData {
   experimental?:typeof tapiolaPreview
   tapiolaPocket?:TapiolaPocket
+  tapiolaCabPractice?:true
   helmakuja?:typeof helmakujaAssets
   week:string
   stations:Station[]
@@ -150,7 +151,10 @@ function direction(v:unknown,id:number,stations:Station[],epoch:number,experimen
 
 export function readMetro(v:unknown):MetroData{return decode(v,false)}
 
-export function readTapiolaPreview(v:unknown):MetroData{return decode(v,true)}
+export function readTapiolaPreview(v:unknown,cabPractice=false):MetroData{
+  const verified=decode(v,true)
+  return cabPractice?{...verified,tapiolaCabPractice:true}:verified
+}
 
 function decode(v:unknown,experimental:boolean):MetroData{
   valid(record(v)&&v.version===1&&text(v.week)&&list(v.directions)&&v.directions.length===2&&

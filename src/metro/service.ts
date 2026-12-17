@@ -254,6 +254,12 @@ function line(data:MetroData,d:MetroDirection){
 export type MetroRoute=ReturnType<typeof line>
 export function metroService(data:MetroData){
   const routes=data.directions.map(d=>line(data,d))
-  return {stations:data.stations,routes,tapiola:data.tapiolaPocket?tapiolaService(data.tapiolaPocket,routes,flight,week):undefined}
+  // A held manual train cannot also execute its original timed physical
+  // depot duty. Private cab practice keeps published passenger calls
+  // and ordinary Dispatch on the running tracks, with independent
+  // synthetic fleet entry/exit beyond the passenger section.
+  const tapiolaCabPractice=data.tapiolaCabPractice===true
+  return {stations:data.stations,routes,tapiolaCabPractice,
+    tapiola:!tapiolaCabPractice&&data.tapiolaPocket?tapiolaService(data.tapiolaPocket,routes,flight,week):undefined}
 }
 export type MetroService=ReturnType<typeof metroService>

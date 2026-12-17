@@ -127,7 +127,8 @@ export class Player{
     document.addEventListener('pointerdown',unlock,true)
     document.addEventListener('keydown',unlock,true)
     document.addEventListener('click',unlock,true)
-    const previous=stage.metro?.experimental?getItem('session-tapiola-preview')??getItem('session'):getItem('session')
+    const previous=stage.metro?.tapiolaCabPractice?getItem('session-tapiola-cab-practice')??getItem('session'):
+      stage.metro?.experimental?getItem('session-tapiola-preview')??getItem('session'):getItem('session')
     this.saved=isSessionSave(previous,stage.routes)?previous:(stage.metro&&isMetroSaveLike(previous)?previous:null)
     this.loading=false
     this.hidden=false
@@ -228,7 +229,7 @@ export class Player{
       if(this.game.mode==='menu')return
       this.saved=this.game.save()
     }
-    if(!putItem(this.stage.metro?.experimental?'session-tapiola-preview':'session',this.saved)&&!this.warned){
+    if(!putItem(this.stage.metro?.tapiolaCabPractice?'session-tapiola-cab-practice':this.stage.metro?.experimental?'session-tapiola-preview':'session',this.saved)&&!this.warned){
       this.warned=true
       tell('Storage unavailable. This session will stay in memory only.')
     }

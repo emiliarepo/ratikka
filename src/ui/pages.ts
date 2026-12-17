@@ -345,9 +345,10 @@ export class Pages{
     const day=Math.floor(dep.start/86400)
     const dayLabel=day!==Math.floor(time/86400)?days[mod(day,7)]+' ':''
     const later=dep.start-time>=30*60
+    const practice=dep.kind!=='tram'&&this.transit?.service.tapiolaCabPractice
     return `<div class="departure">${icon('clock')}<span>Scheduled ${dep.kind} <b>${dayLabel}${clock(dep.start)}</b></span>
       <span>Arrival <b>${clock(dep.end)}</b></span></div>
-      <p class="hint">${later?'No departure in the next 30 minutes. ':''}The journey starts just before this scheduled departure.</p>`
+      <p class="hint">${later?'No departure in the next 30 minutes. ':''}The journey starts just before this scheduled departure.${practice?' Cab practice: no depot movements.':''}</p>`
   }
   scoreButtons(){
     const active=this.app.score.request?.id||this.app.score.current

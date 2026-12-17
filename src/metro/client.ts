@@ -515,7 +515,7 @@ export class MetroClient {
       }
       if(available)buttons+=btn('transfer','Step off','E')
     }
-    write('metro-hint',hint)
+    write('metro-hint',hint||((this.service.tapiolaCabPractice&&j.mode==='drive')?'Cab practice · no depot movements':''))
     if(this.buttons!==buttons){
       get('metro-actions').innerHTML=buttons
       this.buttons=buttons
