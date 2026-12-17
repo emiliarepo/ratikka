@@ -1,3 +1,4 @@
+import {arrivalBoards} from '../stations/wayfinding.js'
 import type {Batch,Point,Station,stationFrame} from '../stations/frame.js'
 import {isCentral} from './shaft.js'
 
@@ -103,19 +104,8 @@ function universityLanding({solid:b,frame:{half},landings,block,sign,diagram,hig
   box(left-.083,.83,field,.155,1.19,3.39,black)
   sign([left-.171,.9,field-1.6],[left-.171,.9,field+1.6],1.049,diagram)
   box(left-.19,2.06,field,.185,.055,3.54,white)
+  arrivalBoards(b,sign,diagram,8.55,z,1)
   for(const k of sides){
-    // Separate actual direction boards with generous legibility and simple
-    // inset arrows; room for both to appear in the unsteered arrival view.
-    const d=z+k*2.08,x=8.55,u=x-.108
-    box(x,2.52,d,.184,.68,3.97,black)
-    box(x,3.21,d,.084,.7,.095,jamb)
-    box(u+.016,2.552,d+k*1.615,.03,.591,.565,0x225788)
-    sign([u,2.575,d-1.62-k*.25],[u,2.575,d+1.62-k*.25],.54,k<0?diagram-1:diagram-2)
-    const w=d+k*1.615,h=2.866
-    b.quad([u-.012,h-.064,w-k*.152],[u-.012,h-.064,w+k*.027],[u-.012,h+.06,w+k*.027],
-      [u-.012,h+.06,w-k*.152],0xf1fbff)
-    b.quad([u-.012,h-.129,w-k*.008],[u-.012,h,w+k*.172],[u-.012,h+.129,w-k*.008],
-      [u-.012,h+.129,w-k*.008],0xf1fbff)
     // Ceiling strips guide to the turning aisles; remain above the landing
     // clearance and keep the open floor/path intact.
     const d0=z+k*2.24,d1=k*(half(14.5)-5.8)
