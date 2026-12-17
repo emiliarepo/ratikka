@@ -192,7 +192,9 @@ export class PassageWalk {
     const travel=(this.speed/Math.hypot(1,a.slope)+belt)*dt
     const S=this.s+travel,D=this.offset+across*dt
     if(this.sideLeg){
-      const max=link.side(clamp(S,0,link.sideLength)).half-.29
+      const s=clamp(S,0,link.sideLength)
+      const admitted=this.inbound&&this.entrance===link.b&&travel>=0?this.startOffset:0
+      const max=Math.min(link.side(s).half-.29,.08+s*.65+admitted)
       const d=clamp(D,-max,max)
       if(S>=link.sideLength){
         this.sideLeg=false
@@ -232,7 +234,12 @@ export class PassageWalk {
         }
       }
       const onMouth=Math.abs(s-link.gateS)<=link.gateHalf-.29
-      const width=b.half
+      // A curb-free throat meets both the packed foot apron and the
+      // platform threshold at the centreline. Let an entering person
+      // keep the offset at which they actually crossed the opening.
+      const admittedStreet=this.inbound&&this.entrance===link.a&&travel>=0?this.startOffset:0
+      const admittedDeck=!this.inbound&&travel<=0?this.startOffset:0
+      const width=Math.min(b.half,.08+s*.65+admittedStreet,.08+(plan.length-s)*.65+admittedDeck)
       if(onMouth&&d*l>0)d=clamp(d*l,0,limit)*l
       else if(this.offset*l>width&&d*l>width
         &&Math.abs(this.s-link.gateS)<link.gateHalf-.29){
