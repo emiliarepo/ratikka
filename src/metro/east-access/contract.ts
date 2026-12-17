@@ -33,7 +33,10 @@ export function reviewedEastPin():EastPin|undefined{return {
   "portalsReceipt": "e9e6d39e152d5b03b77e4bca2d2a2b57b957584ef5a0504f268b665d7255e443",
   "decksReceipt": "1a7ac3f4c650ad13f2bffe161ae135e6529d65e018312d31d945cb3580f59f0d",
   "apertureProof": "b4a49053f83238e47244290ca2886a7354828b536dc0ad86f9b79442a1534b75",
+  "westTrench": "7b2f1381c8e7b7957345dfdc5d08221a973f9431441465d019e4edd45117ecf1",
   "tiles": {
+    "tiles/36_-23.rc": "85251240eb23c0f2e698e526b11283f9db64680b4cf7a39b7d0c520d3a0806fa",
+    "tiles/37_-23.rc": "f048a9e9c34793da8999ad2e3bda4fe06708fef1256952fc6290f0281e23e1c3",
     "tiles/24_-15.rc": "b4a49053f83238e47244290ca2886a7354828b536dc0ad86f9b79442a1534b75",
     "tiles/28_-21.rc": "78e4f361eabb3c4ca4b208a28cb53fa9138d24eb5f6208c473f0eb471bd5ecb1",
     "tiles/28_-22.rc": "c87b6191aad3a18bbc952c320dbd8cc2f89d9d7f23e2ce0362b157c7d09ad75f",
