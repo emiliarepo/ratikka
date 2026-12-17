@@ -59,6 +59,17 @@ export interface Adjustment {
   offset:number
   shifts:number[]
   arrived?:number
+  parked?:number
+}
+// A manual stop may be short or long of the target. Reuse the scheduled
+// acceleration profile, stretching time too for a longer run so neither
+// speed nor acceleration increases. The next platform is back on its mark.
+export function handoverLeg(run:MetroRun,stops:MetroDirection['stops'],i:number,parked:number){
+  const length=stops[i+1].s-stops[i].s
+  const ratio=(stops[i+1].s-parked)/length
+  const stretch=Math.max(1,ratio)
+  const seconds=run.calls[i+1].arrive-run.calls[i].depart
+  return {parked,ratio,stretch,extra:seconds*(stretch-1)}
 }
 export type Adjustments=ReadonlyMap<MetroRun,Adjustment>
 export function shift(run:MetroRun,offset:number,index:number,changes?:Adjustments){
@@ -182,11 +193,14 @@ function line(data:MetroData,d:MetroDirection){
       return {run,offset,s:stops[last].s+p.s,speed:p.speed,doors:0,next:stops.length}
     }
     const here=t-(timing?.shifts[i]??0)
-    const {arrive,depart}=run.calls[i]
+    const correction=timing?.arrived===i-1&&timing.parked!==undefined
+      ?handoverLeg(run,stops,i-1,timing.parked):undefined
+    const {depart}=run.calls[i],arrive=run.calls[i].arrive+(correction?.extra??0)
     if(here>=arrive||i===timing?.arrived){
       const left=depart+(timing?.shifts[i+1]??0)-t
       const elapsed=i===timing?.arrived?dwell/2:here-arrive
-      return {run,offset,s:stops[i].s,speed:0,doors:doorsAt(left,elapsed),stop:i,next:i}
+      const s=i===timing?.arrived?timing.parked??stops[i].s:stops[i].s
+      return {run,offset,s,speed:0,doors:doorsAt(left,elapsed),stop:i,next:i}
     }
     if(!i){
       if(timing?.shifts[0]){
@@ -196,7 +210,12 @@ function line(data:MetroData,d:MetroDirection){
       const p=approach.at(arrive-here)
       return {run,offset,s:stops[0].s-p.s,speed:p.speed,doors:0,next:0}
     }
-    const p=run.legs[i-1](here-run.calls[i-1].depart)
+    const elapsed=here-run.calls[i-1].depart
+    if(correction){
+      const {parked,ratio,stretch}=correction,p=run.legs[i-1](elapsed/stretch)
+      return {run,offset,s:parked+p.s*ratio,speed:p.speed*ratio/stretch,doors:0,next:i}
+    }
+    const p=run.legs[i-1](elapsed)
     return {run,offset,s:stops[i-1].s+p.s,speed:p.speed,doors:0,next:i}
   }
 

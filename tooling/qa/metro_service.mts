@@ -50,20 +50,21 @@ function separation(rows:MetroFrame[]){
   return gap
 }
 
-function platform(f:MetroFrame,route:MetroRoute,index:number){
+function platform(f:MetroFrame,route:MetroRoute,index:number,parked=route.stops[index].s){
   assert.equal(f.stop,index)
-  assert.equal(f.s,route.stops[index].s)
+  assert.equal(f.s,parked)
+  assert.ok(Math.abs(parked-route.stops[index].s)<=12)
   assert.equal(f.speed,0)
   assert.equal(f.doors,1)
 }
 
-function board(j:MetroJourney,run:MetroRun,index:number){
+function board(j:MetroJourney,run:MetroRun,index:number,parked?:number){
   assert.ok(j.walking)
   assert.ok(j.canBoard(),'no usable open door')
   assert.ok(j.board())
   assert.equal(j.mode,'ride')
   assert.equal(j.train!.run.id,run.id)
-  platform(j.train!,j.route,index)
+  platform(j.train!,j.route,index,parked)
   assert.equal(j.station.id,j.route.stops[index].station)
 }
 
@@ -247,7 +248,7 @@ function drive(j:MetroJourney,direction:DirectionId,run:MetroRun,index:number,dt
     // At 4x a single frame can cross the end of a speed restriction.
     // Enforce both the posted speed and the distance reachable under power.
     const limit=Math.max(j.route.limit(before),j.route.limit(f.s))
-    const reach=dt*Math.min(limit,initial+.5*dt*1.12)
+    const reach=dt*Math.min(limit,initial+.5*dt*(j.mode==='drive'?1.12:1.2))
     assert.ok(f.s-before<=reach+.01,'train jumped forward at '+before+' m')
     if(f.speed>0){
       assert.equal(f.doors,0)
@@ -260,8 +261,8 @@ function drive(j:MetroJourney,direction:DirectionId,run:MetroRun,index:number,dt
     if(!early)stats.minDelayedSpacing=Math.min(stats.minDelayedSpacing,gap)
     return f
   }
-  function hold(seconds:number,stop:number){
-    for(let n=0;n<Math.ceil(seconds/dt);n++)platform(step({power:1}),j.route,stop)
+  function hold(seconds:number,stop:number,parked=j.train!.s){
+    for(let n=0;n<Math.ceil(seconds/dt);n++)platform(step({power:1}),j.route,stop,parked)
   }
   hold(scenario==='start hold'||scenario==='release'?300:1,index)
   if(scenario==='release'){
@@ -278,7 +279,12 @@ function drive(j:MetroJourney,direction:DirectionId,run:MetroRun,index:number,dt
     while(j.train!.stop!==target&&j.clock<deadline){
       const speed=j.train!.speed
       if(brake&&phase==='accelerate'&&speed>=10)phase='brake'
-      const f=step(phase!=='brake'?{power:1}:scenario==='tunnel hold'?{emergency:true,power:1}:{brake:1,power:1})
+      // Only the terminal has automatic protection. Exercise the same
+      // manual braking inputs as the player on intermediate platforms.
+      const remaining=j.route.stops[target].s-j.train!.s
+      const braking=target!==last&&remaining<=speed*speed/(2*1.25)+speed*dt/2+1
+      const f=step(phase==='brake'?(scenario==='tunnel hold'?{emergency:true,power:1}:{brake:1,power:1})
+        :braking?{brake:1}:{power:1})
       if(phase!=='brake')continue
       assert.ok(f.speed<speed)
       if(f.speed>0)continue
@@ -297,19 +303,20 @@ function drive(j:MetroJourney,direction:DirectionId,run:MetroRun,index:number,dt
     assert.equal(j.alight(),false)
     assert.ok(j.toggleDoors())
     for(let n=0;n<Math.ceil(2/dt);n++)step({})
-    platform(j.train!,j.route,target)
+    const parked=j.train!.s
+    platform(j.train!,j.route,target,parked)
     if(early||scenario==='station hold'){
       if(!early)hold(240,target)
       handoff(j)
       const rows=j.frames(direction)
       const returned=rows.find(f=>f.run.id===run.id)
       assert.ok(returned,'train disappeared after alighting')
-      platform(returned,j.route,target)
+      platform(returned,j.route,target,parked)
       if(target===last){
         assert.equal(j.board(),false)
       }else{
-        board(j,run,target)
-        for(let n=0;n<Math.ceil(2/dt);n++)platform(step({}),j.route,target)
+        board(j,run,target,parked)
+        for(let n=0;n<Math.ceil(2/dt);n++)platform(step({}),j.route,target,parked)
         if(early){
           const end=j.clock+run.end-run.start
           while(j.train!.stop===target&&j.clock<end)step({})

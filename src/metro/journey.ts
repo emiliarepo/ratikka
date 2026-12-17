@@ -233,14 +233,14 @@ export class MetroJourney {
     return route.next(i,this.clock+2,this.changes)
   }
 
-  private atDoor(index:number,offset:number){
-    const p=this.route.pose(this.route.stops[index].s+offset)
+  private atDoor(index:number,s:number){
+    const p=this.route.pose(s)
     const side=this.route.stops[index].side==='left'?1:-1
     const gap=side*2.86
     return {x:p.x+p.tz*gap,y:this.station.platform[0][1],z:p.z-p.tx*gap,bearing:Math.atan2(-side*p.tz,-side*p.tx),pitch:-.07}
   }
-  private place(index:number){
-    const slots=M300_DOORS.map(d=>this.atDoor(index,d)).filter(p=>this.usable(p.x,p.z))
+  private place(index:number,s:number){
+    const slots=M300_DOORS.map(d=>this.atDoor(index,s+d)).filter(p=>this.usable(p.x,p.z))
     slots.sort((a,b)=>distance(a,this.person)-distance(b,this.person))
     if(!slots.length)throw Error('No usable metro door')
     this.person=slots[0]
@@ -254,7 +254,7 @@ export class MetroJourney {
     if(!slot)return false
     this.station=this.route.stations[this.index()]
     this.clock=Math.max(this.clock,slot.depart-8)
-    this.place(this.index())
+    this.place(this.index(),this.route.sample(slot.run,this.clock,slot.offset,this.changes).s)
     this.arrived=false
     return true
   }
@@ -300,7 +300,7 @@ export class MetroJourney {
     this.station=this.route.stations[f.stop]
     const destination=this.islands.get(this.station)!.centre
     this.person={...this.person,x:destination[0],y:destination[1],z:destination[2]}
-    this.place(f.stop)
+    this.place(f.stop,f.s)
     if(this.mode==='drive')this.dispatch.protect(this.route,f,this.clock,'alight')
     this.mode='walk'
     this.train=undefined
