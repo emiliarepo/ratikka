@@ -4,7 +4,9 @@ Open **Ride along** or **Drive** and choose **M1** or **M2** on the city map. Bo
 
 Walk into the marked entrance. Follow the bends and keep right on the escalators. Let go of the controls to ride a moving step. **E** or **Skip walk** takes the short way.
 
-The ten stations are Koivusaari, Lauttasaari, Ruoholahti, Kamppi, Rautatientori, Helsingin yliopisto, Hakaniemi, Sörnäinen, Kalasatama and Kulosaari. M1 and M2 use the same tracks here. Trains show their actual onward destinations. The player leaves the train at the last station of the installed section.
+The default ten-station build covers Koivusaari, Lauttasaari, Ruoholahti, Kamppi, Rautatientori, Helsingin yliopisto, Hakaniemi, Sörnäinen, Kalasatama and Kulosaari. M1 and M2 use the same tracks here. Trains show their actual onward destinations. The player leaves the train at the last station of the installed section.
+
+The [private western previews](metro-west-next.md) add [Keilaniemi](metro-keilaniemi.md) as the eleventh station and [Aalto-yliopisto](metro-aalto-station.md) as the twelfth. These are local [rehearsal packs](metro-corridor-qa.md), not the deployed service. Aalto-yliopisto is the western limit of that preview. A train may display Tapiola as its real-world destination, but the game does not yet include a playable Tapiola station or its turnback.
 
 ## A first trip
 
