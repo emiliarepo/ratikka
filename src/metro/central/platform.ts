@@ -30,6 +30,101 @@ function trackLines({solid,frame:{length,half},high}:Platform,k:number){
   }
 }
 
+// A west-end landing is a junction, not a dead end. Chamfer the first
+// enclosed core wider beyond the landing, with both boarding aisles visible
+// before it and the same platform edge/rail envelope as the rest of the island.
+function universityLanding({solid:b,frame:{half},landings,block,sign,diagram,high}:Platform,
+  left:number,right:number){
+  const [,,z]=landings[0]??[4,0,-7.37]
+  // Starting faces of the wedge are short and forward of the lower bank;
+  // the core expands behind them to line up with the glazed platform fascia.
+  const gate=left+8.41,radial=(x:number)=>half(x)-8.39
+  const side=(x:number,k:number)=>{
+    const nose=k<0?6.95:2.7
+    return k*(nose+(radial(x)-nose)*Math.max(0,Math.min(1,(x-left)/(gate-left))))
+  }
+  const box=b.box.bind(b)
+  const jamb=0x9ca5a5,black=0x292d34,ivory=0xd6d2c7,dove=0x75797a,white=0xfff1d7
+  const wash=(k:number)=>k<0?.91:1.04
+  const at=(x:number,k:number,h:number,inset=0):Point=>[x,h,side(x,k)+inset*k]
+  for(const k of sides){
+    const across=(d:number,h:number,dx=0):Point=>[left-dx,h,d*k]
+    const end=Math.abs(side(left,k))
+    const corner=new Array(Math.ceil(end/.66)+1).fill(0)
+    // Porcelain panels, square enamel joints and flush toe at the return.
+    for(let i=0;i<corner.length-1;i++){
+      const lo=end*i/(corner.length-1),hi=end*(i+1)/(corner.length-1)
+      for(const [a,t,colour] of [[0,.23,black],[.23,1.04,ivory],[1.04,1.85,ivory],[1.85,2.52,ivory],
+        [2.52,2.84,red],[2.84,3.54,ivory],[3.54,4.14,dove]]){
+        const l=wash(k)
+        b.quad(across(lo+.006,a+.006),across(hi-.006,a+.006),across(hi-.006,t-.006),across(lo+.006,t-.006),
+          colour,[.64*l,.72*l,1.04*l,.93*l])
+      }
+    }
+    const bands=[[0,.22,black],[.22,.71,ivory],[.71,2.32,0x44606c],[2.32,2.52,jamb],
+      [2.52,2.84,red],[2.84,3.51,ivory],[3.51,4.14,dove]]
+    for(const [l,r] of [[left,gate],[gate,right]]){
+      const n=Math.ceil((r-l)/.91)
+      for(let j=0;j<n;j++){
+        const a=l+(r-l)*j/n,t=l+(r-l)*(j+1)/n
+        for(const [lo,hi,c] of bands){
+          const q=wash(k)*(1-.18*(j%3===0?1:0))
+          b.quad(at(a,k,lo),at(t,k,lo),at(t,k,hi),at(a,k,hi),c,[.64*q,.84*q,1.15*q,.92*q])
+        }
+        // Thin framed glazing, low neutral reflection and warm overhead bands.
+        b.quad(at(a+.011,k,.29,.012),at(a+.059,k,.29,.012),at(a+.059,k,2.54,.012),at(a+.011,k,2.54,.012),
+          jamb)
+        b.quad(at(a+.07,k,2.08,.014),at(t-.047,k,2.03,.014),at(t-.047,k,2.12,.014),at(a+.07,k,2.19,.014),
+          0x9daeb1,[.65,.53,.73,.85])
+        if(high&&j%3===0)b.quad(at(a+.12,k,.312,.014),at(t-.051,k,.312,.014),
+          at(t-.051,k,.35,.014),at(a+.12,k,.35,.014),0x6a7779)
+      }
+    }
+    // Rub rail and ceiling margin read across the turn, continuous on both sides.
+    for(const [a,t] of [[left,gate],[gate,right]]){
+      for(const [lo,hi,c] of [[.224,.262,0x9a9791],[2.49,2.52,jamb],[2.84,2.914,0xcac1ab]]){
+        b.quad(at(a,k,lo,.021),at(t,k,lo,.021),at(t,k,hi,.021),at(a,k,hi,.021),c)
+      }
+    }
+  }
+  for(const x of [left+.62,right-.62]){
+    for(let d=side(x,-1)+.57;d<side(x,1)-.31;d+=.86)block(x,d,.77)
+  }
+  for(let x=left+.71;x<right;x+=1.13)for(const k of sides)block(x,side(x,k)-k*.52,.7)
+  for(let x=left+1.6;x<right-.88;x+=2.21){
+    for(let d=side(x,-1)+1.55;d<side(x,1)-.68;d+=1.87)block(x,d,1.52)
+  }
+
+  // Familiar red station-name strip and framed diagram at the landing.
+  // Read the two actual metro directions overhead BEFORE picking a side.
+  const field=-2.21
+  box(left-.071,2.52,field,.135,.32,9.52,red)
+  sign([left-.154,2.534,field-3.18],[left-.154,2.534,field+3.18],.29,0)
+  box(left-.083,.83,field,.155,1.19,3.39,black)
+  sign([left-.171,.9,field-1.6],[left-.171,.9,field+1.6],1.049,diagram)
+  box(left-.19,2.06,field,.185,.055,3.54,white)
+  for(const k of sides){
+    // Separate actual direction boards with generous legibility and simple
+    // inset arrows; room for both to appear in the unsteered arrival view.
+    const d=z+k*2.08,x=8.55,u=x-.108
+    box(x,2.52,d,.184,.68,3.97,black)
+    box(x,3.21,d,.084,.7,.095,jamb)
+    box(u+.016,2.552,d+k*1.615,.03,.591,.565,0x225788)
+    sign([u,2.575,d-1.62-k*.25],[u,2.575,d+1.62-k*.25],.54,k<0?diagram-1:diagram-2)
+    const w=d+k*1.615,h=2.866
+    b.quad([u-.012,h-.064,w-k*.152],[u-.012,h-.064,w+k*.027],[u-.012,h+.06,w+k*.027],
+      [u-.012,h+.06,w-k*.152],0xf1fbff)
+    b.quad([u-.012,h-.129,w-k*.008],[u-.012,h,w+k*.172],[u-.012,h+.129,w-k*.008],
+      [u-.012,h+.129,w-k*.008],0xf1fbff)
+    // Ceiling strips guide to the turning aisles; remain above the landing
+    // clearance and keep the open floor/path intact.
+    const d0=z+k*2.24,d1=k*(half(14.5)-5.8)
+    const light=(a:number,h:number,c:number):Point=>[a,h,c]
+    b.quad(light(9.14,3.8,d0-.065),light(14.5,3.8,d1-.065),light(14.5,3.8,d1+.065),
+      light(9.14,3.8,d0+.065),white,[1.34,.93,.93,1.34])
+  }
+}
+
 // Each row follows its boarding edge as the platform tapers. The through
 // openings between bays remain full-height, including the two bank landings.
 export function centralPlatform(ctx:Platform){
@@ -41,16 +136,30 @@ export function centralPlatform(ctx:Platform){
   // enclosed centre with glazed sides, not a second space to walk behind
   // two freestanding screens. Keep narrow transverse links and leave the
   // shared bank landing clear. The packed deck and track edges stay fixed.
-  const centres=uni?[[13,38.3],[41.8,73.2],[76.7,108.1],[111.6,length-5.8]] as const:[]
-  for(const [left,right] of centres){
+  const centres=uni?[[16.8,38.3],[41.8,73.2],[76.7,108.1],[111.6,length-5.8]] as const:[]
+  for(const [index,[left,right]] of centres.entries()){
     const radial=(x:number)=>half(x)-8.39
     for(const z of [-1,1]){
       const outer=(x:number,y:number):Point=>[x,y,z*radial(x)]
       const leftIn:Point=[left,0,0],rightIn:Point=[right,0,0]
-      b.quad(outer(left,0),outer(right,0),outer(right,4.14),outer(left,4.14),0x637177)
-      b.quad(leftIn,outer(left,0),outer(left,4.14),[left,4.14,0],0x8e8f89,[.47,.65,1.08,.88])
-      b.quad(rightIn,outer(right,0),outer(right,4.14),[right,4.14,0],0xa4a09a,[.47,.65,1.08,.88])
-      b.quad([left,4.14,0],[right,4.14,0],outer(right,4.14),outer(left,4.14),0x727470)
+      if(index!==0){
+        b.quad(outer(left,0),outer(right,0),outer(right,4.14),outer(left,4.14),0x637177)
+        b.quad(leftIn,outer(left,0),outer(left,4.14),[left,4.14,0],0x8e8f89,[.47,.65,1.08,.88])
+      }
+      const n=Math.ceil(radial(right)/.82)
+      for(let j=0;j<n;j++){
+        const u=z*radial(right)*(j+.01)/n,v=z*radial(right)*(j+1-.01)/n
+        const pane=(d:number,y:number):Point=>[right+.006,y,d]
+        for(const [lo,hi,c] of [[0,.27,0x46494a],[.27,1.41,0xbfb8ab],[1.41,2.53,0xa9a59c],
+          [2.53,2.84,red],[2.84,3.48,0xbab5a8],[3.48,4.14,0x797976]])
+          b.quad(pane(u,lo),pane(v,lo),pane(v,hi-.007),pane(u,hi-.007),c,[.57,.72,1.06,.92])
+      }
+      b.quad(rightIn,outer(right,0),outer(right,4.14),[right,4.14,0],0x8c8984,[.47,.58,.97,.86])
+      if(index!==0)b.quad([left,4.14,0],[right,4.14,0],outer(right,4.14),outer(left,4.14),0x727470)
+    }
+    if(index===0){
+      universityLanding(ctx,left,right)
+      continue
     }
     // Closed border plus sparse interior fill to handle old walking saves.
     // 0.8 m circles, with overlapping centers, cannot be threaded through.
@@ -83,7 +192,7 @@ export function centralPlatform(ctx:Platform){
     }
     const n=uni?centres.length:7
     const pitch=(length-10)/n
-    for(let i=0;i<n;i++){
+    for(let i=uni?1:0;i<n;i++){
       const [left,right]=centres[i]??[0,0]
       const w=uni?right-left-1.6:rail?8.4:10.4
       const x=uni?(left+right)/2:5+pitch*(i+.5)
