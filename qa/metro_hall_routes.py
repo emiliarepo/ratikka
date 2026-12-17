@@ -44,7 +44,7 @@ def run(browser, url, pairs, out, width, height, hz):
     out.mkdir(exist_ok=True,parents=True)
     for source,dest in pairs:
         uid=f'{width}-{source}-{dest}'
-        def snap(key):page.screenshot(path=out/f'{uid}-{key}.png')
+        def snap(key):page.screenshot(path=out/f'{uid}-{key}.png',animations='disabled')
         def press(selector):
             q=page.locator(selector)
             if touch:q.tap()
