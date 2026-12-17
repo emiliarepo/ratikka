@@ -21,12 +21,36 @@ All ten prior station IDs, trip IDs and original timetable timestamps remain unc
 | Station (west to east) | HSL parent | Eastbound / westbound | OSM platforms | Platform level approximation |
 | --- | --- | --- | --- | --- |
 | Tapiola / Hagalund | 2000103 | 2211601/E0005 · 2211602/E0006 | 559493968 · 474426739 | −30 m |
-| Aalto-yliopisto / Aalto-universitetet | 2000102 | 2222603/E0003 · 2222604/E0004 | 559493967 · 489547965 | −20 m |
+| Aalto-yliopisto / Aalto-universitetet | 2000102 | 2222603/E0003 · 2222604/E0004 | 559493967 · 489547965 | −16.5 m, approximate |
 | Keilaniemi / Kägeludden | 2000101 | 2222601/E0001 · 2222602/E0002 | 559493966 · 489569091 | −20 m |
 
-The station owner [publishes approximate depth below sea level](https://www.lansimetro.fi/uutiset/kuinka-syvalla-ollaan/). These numbers are references, not surveyed N2000 rail heights. Use the existing M300 floor rise of 1.1 m from railhead. [Helsinki's 2010 geotechnical section, Figure 2.4](https://www.hel.fi/static/kv/Geo/Julkaisut/julkaisu94.pdf#page=19), cross-checked against the better-resolved [2011 reprint, pages 8–9](https://vuorimiesyhdistys.fi/wp-content/uploads/2019/09/Materia_2011-3.pdf#page=10), supports an approximate low point of −39 m between Keilaniemi and Koivusaari and −25 m between Aalto and Keilaniemi; do not make Aalto–Keilaniemi flat merely because the platform elevations match. Both directions use the same leg-relative height profile. Railhead samples are verified for grade and train/platform alignment, not verified against a construction survey. [Espoo's public 3D service](https://www.espoo.fi/fi/rajapintapalvelut) explicitly excludes underground infrastructure.
+The station owner [publishes approximate depth below sea level](https://www.lansimetro.fi/uutiset/kuinka-syvalla-ollaan/). These numbers are references, not surveyed N2000 rail heights. Its rounded Aalto figure has been superseded for the **private** pack by the more specific evidence below. Use the existing M300 floor rise of 1.1 m from railhead. [Helsinki's 2010 geotechnical section, Figure 2.4](https://www.hel.fi/static/kv/Geo/Julkaisut/julkaisu94.pdf#page=19), cross-checked against the better-resolved [2011 reprint, pages 8–9](https://vuorimiesyhdistys.fi/wp-content/uploads/2019/09/Materia_2011-3.pdf#page=10), supports an approximate low point of −39 m between Keilaniemi and Koivusaari and −25 m between Aalto and Keilaniemi; do not make Aalto–Keilaniemi flat merely because the platform elevations match. Both directions use the same leg-relative height profile. Railhead samples are verified for grade and train/platform alignment, not verified against a construction survey. [Espoo's public 3D service](https://www.espoo.fi/fi/rajapintapalvelut) explicitly excludes underground infrastructure.
 
 Source geometry is © OpenStreetMap contributors (ODbL); trip data is © HSL (CC BY 4.0). The simulator uses OSM axes for placement, HSL GTFS for stops and times and operator material as a reference. Reference imagery/maps do not ship.
+
+## Aalto vertical placement
+
+[ALA's labelled axonometric view][ax] uses +8.5 m for the B hall, −12 m for the B hallway, −0.5 m for the A hall, and −16.5 m for the platform. Read these as one coherent relative design, not as a geodetic survey. Neither the published axon nor [longitudinal station section][als] names the height datum. [Espoo's conversion example][fh] gives N2000 = N60 + 0.247 m; that is too small to explain the 3.5 m difference from the earlier round-number model. Do not select either datum from the apparent door alignment alone. The raw +8.795 m N2000 cell at B is 0.295 m above the +8.5 label, or 0.048 m above a hypothetical +8.747 m conversion. A is +6.684 m at the street entrance, not its lower hall. DEM cells at a facade are not threshold surveys.
+
+Independent checks:
+
+- The pinned OSM horizontal lower run at A (way 489547971) is 27.338 m. At a nominal 30° inclination, the ALA rise of 16 m requires 27.713 m of horizontal extent (0.375 m more than mapped); a −20 m floor leaving the A hall fixed would require 33.775 m (6.437 m more than mapped). Directly using the latter profile would imply a 35.5° long bank, incompatible with the public escalator [inclination design limits][kone] for that rise. B’s long upper bank (34.504 m projected, +8.5 to −12 m design) checks to roughly 30.7° on the mapped trace. These are footprint sanity checks, not installer geometry, and the shorter B bank includes landings.
+- The [2011 reprint, page 8 / PDF page 10][profile] shows Otaniemi’s running line around −17.5 to −18 m in the earlier design. It does not label the datum and cannot give survey precision. ALA’s floor implies a −17.6 m simulated railhead; the earlier approximation would have −21.1 m and is less consistent with the profile. No Tapiola height change is inferred from this early overview.
+- Sample the N2000 terrain above both 90 m berths at the center and ±1.6 m edges. In the 1 m terrain raster the minimum/median/maximum terrain is +7.851 / +9.247 / +11.776 m. The −16.5 m floor puts the median platform depth 25.747 m below grade, in line with Länsimetro’s roughly 25 m below ground; the −20 m approximation puts it at 29.247 m. Even moving the ALA-based floor up another 0.5 m leaves 21.251 m minimum M300 roof-to-ground margin at the berth. This measures surface elevation only, not the structural rock or cavern roof.
+
+Use −16.5 m as the **provisional** Aalto platform placement and preserve the ALA relative rises; the independent checks justify replacing the earlier approximation, not an absolute datum claim. Keep the final apron and escalator treads editable until the street threshold / as-built levels are known. Keilaniemi and the ten-stop baseline are unchanged.
+
+```sh
+.venv/bin/python -m qa.metro_aalto_levels --terrain .local/sources/extent/helsinki/raw/terrain.tif
+METRO_TERRAIN=.local/sources/extent/helsinki/raw/terrain.tif \
+  .venv/bin/python -m pytest -q tests/test_metro_further_west.py
+```
+
+[ax]: https://ala.fi/wordpress/wp-content/uploads/2016/03/OTA_Aksonometria-2016_1_editoitu-1024x724.jpg
+[als]: https://ala.fi/wordpress/wp-content/uploads/2016/03/LM-OTA_long-section_1_1000-1024x724.jpg
+[fh]: https://admin.espoo.fi/sites/default/files/2021-08/Finnoon%20keskus%20441501%20Hoito-%20ja%20k%C3%A4ytt%C3%B6suunnitelma.pdf#page=13
+[kone]: https://distributors.kone.com/en/Images/planning-guide-kone-escalators-and-autowalks_tcm90-19920.pdf#page=50
+[profile]: https://vuorimiesyhdistys.fi/wp-content/uploads/2019/09/Materia_2011-3.pdf#page=10
 
 ## Station walk and visual review
 

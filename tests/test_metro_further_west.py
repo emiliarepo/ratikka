@@ -2,6 +2,8 @@
 import gzip
 import hashlib
 import json
+import os
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -46,6 +48,8 @@ def test_platforms_nominal_jambs_and_estimated_grade(name, count):
     data = packed(name)
     for station in data['stations'][:count]:
         deck = np.asarray(station['platform'])
+        expected_level = -16.5 if station['id'] == '2000102' else -20
+        assert np.all(deck[:,1] == expected_level)
         assert np.linalg.norm(deck[1,[0,2]]-deck[0,[0,2]]) == pytest.approx(90, abs=.04)
         assert np.linalg.norm(deck[3,[0,2]]-deck[2,[0,2]]) == pytest.approx(90, abs=.04)
         island = sh.Polygon(deck[:, [0,2]])
@@ -81,3 +85,24 @@ def test_tapiola_floor_plan_analysis_does_not_hide_source_disagreement():
     assert all(d['minimumRoofCover'] > 30 for d in findings['directions'])
     assert not findings['exactWidthFromSource']
 
+
+
+def test_aalto_datum_stays_provisional_under_independent_controls():
+    import rasterio
+
+    from qa.metro_aalto_levels import inspect
+
+    pbf = CACHE/'osm/Helsinki.osm.pbf'
+    terrain = Path(os.environ.get('METRO_TERRAIN', CACHE/'extent/helsinki/raw/terrain.tif'))
+    if not pbf.is_file() or not terrain.is_file():
+        pytest.skip('Aalto datum QA requires pinned OSM and METRO_TERRAIN')
+    with rasterio.open(terrain) as elevation:
+        levels = inspect(pbf,elevation)
+    assert not levels['datumProven']
+    assert 8.5 < levels['n2000RawGround']['B door'] < 9
+    assert 0 < levels['bDoorResidualIfN60'] < .35
+    assert abs(levels['aLowerAt30DesignExtra']) < 1
+    assert levels['aLowerAt30OldExtra'] > 6
+    assert 24 < levels['platformDepthDesignMinMedianMax'][1] < 27
+    assert levels['platformDepthOldMinMedianMax'][1] > 28
+    assert levels['roofClearanceMinAtWorstPlusHalfMetre'] > 20
