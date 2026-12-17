@@ -4,7 +4,7 @@ import {doors,itisWorld,streetY} from './layout.js'
 import {derivedStreets,streetFaces,streetVerts} from './street-faces.js'
 import {windowBatch} from './halls.js'
 
-type Door='A'|'B'|'D'
+type Door='A'|'B'|'C'|'D'
 type Face=[number,number,number,number]
 type Q=[number,number]
 

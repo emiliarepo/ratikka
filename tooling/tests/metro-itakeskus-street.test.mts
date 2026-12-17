@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {itisWorld} from '../web/metro/itakeskus/layout.js'
+import {doors,itisWorld,localWalk,platformY,streetY} from '../web/metro/itakeskus/layout.js'
 import {advanceItisProof,itisProofFoot,itisStreetRoute,itisVestibule,streetTie} from '../web/metro/itakeskus/street-proof.js'
 import type {Point} from '../web/metro/stations/frame.js'
 
@@ -17,6 +17,21 @@ test('source doorway coordinates distinguish street, corner and hall in the D ve
   assert.ok(Math.abs(itisVestibule.join.p[1]-itisVestibule.hall.p[1])<.062)
 })
 
+test('C follows the actual Tallinnanaukio link before joining its westbound platform walk',()=>{
+  const junction=[112.15,1.06]
+  const street=itisStreetRoute('C'),inner=localWalk('C','westbound')!.path
+  const fork=street.findIndex(p=>Math.hypot(p[0]-junction[0],p[2]-junction[1])<.001)
+  assert.ok(fork>1)
+  assert.deepEqual(street.slice(0,fork+1),itisStreetRoute('D').slice(0,fork+1))
+  assert.ok(Math.abs(street[fork][1]-11.073)<.035)
+  const pin=street[fork+1]
+  assert.deepEqual([pin[0],pin[2]],doors.C.at)
+  assert.ok(Math.abs(street.at(-1)![1]-streetY)<.01)
+  assert.ok(street.at(-1)![0]<inner[1][0])
+  assert.equal(inner.at(-1)![1],platformY)
+  assert.equal(localWalk('C','eastbound'),undefined)
+})
+
 test('covered lower pavement is not lifted into a station doorway or treated as a deck',()=>{
   assert.equal(itisProofFoot([-34.64,5.08,-2.75]),undefined)
   assert.equal(itisProofFoot([112.15,5.1,1.06]),undefined)
@@ -27,7 +42,7 @@ test('covered lower pavement is not lifted into a station doorway or treated as 
   assert.ok(itisProofFoot(tie))
 })
 
-for(const door of ['A','B','D'] as const)for(const hz of [15,60])test(`${door} returns to its source-side public tie at ${hz}Hz`,()=>{
+for(const door of ['A','B','C','D'] as const)for(const hz of [15,60])test(`${door} returns to its source-side public tie at ${hz}Hz`,()=>{
   const route=itisStreetRoute(door)
   const speed=2.28
   let p=tie,max=0
@@ -63,7 +78,7 @@ test('native Ground movement across the current exact city joins the raised pede
   assert.equal(digest(manifest),process.env.METRO_ITIS_STREET_MANIFEST,'identify the exact baseline explicitly')
   const decode=(name:string)=>JSON.parse(gunzipSync(readFileSync(join(dir,name+'.rc'))).toString())
   const g=new Ground(JSON.parse(manifest.toString()),decode('paths'))
-  const paths=(['A','B','D'] as const).map(d=>({door:d,w:itisStreetRoute(d).map(itisWorld)}))
+  const paths=(['A','B','C','D'] as const).map(d=>({door:d,w:itisStreetRoute(d).map(itisWorld)}))
   for(const key of new Set(paths.flatMap(path=>path.w.map(([x,,z])=>cellKey(x,z))))){
     assert.ok(g.keys.has(key),key)
     g.tiles.set(key,hydrate(decode('tiles/'+key)))

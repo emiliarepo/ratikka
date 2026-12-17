@@ -55,7 +55,8 @@ export function buildItisInterchange(group:Group,high:boolean,paintPavement=true
     for(const j of [0,1])b.box(x,y,z+j*.47,.055,.72,.066,0x8e9798)
     b.box(x,y+.713,z+.233,.055,.055,.49,0x919999)
   }
-  for(const [x,z] of [[-35,-7.4],[-34.9,24.83],[108.4,1.05]]){
+  // Keep the C marker on the plaza edge, not within the mapped pedestrian link.
+  for(const [x,z] of [[-35,-7.4],[-34.9,24.83],[108.40,-1.15]]){
     b.box(x,y,z,.076,4.35,.072,0x51534d)
     b.box(x,y+3.89,z,.475,.58,.074,0xc62d21)
     for(const k of [-1,1]){
