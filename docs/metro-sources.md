@@ -52,7 +52,7 @@ The HSL area maps below identify the station surroundings. Each street anchor us
 | [Kamppi](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/Kamppi_1730x1180_01102026.pdf) | A | 14258325022 / 28931420 | −890, 16.38, 140 | −826.01, 113.85 |
 | Kamppi | D | 256267084 / 28931418 | −658, 10.16, 32 | −746.32, 57.92 |
 | [Rautatientori](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/rautatientori_1730x1180_7.11.2026.pdf) | A | 189437356 / 1113147176 | −317, 4.14, −93 | −342.90, −58.12 |
-| Rautatientori | I | 1369465775 / 1113147178 | −305, 4.25, 42 | −342.94, −59.21 |
+| Rautatientori | [toward B (old pack: I)](metro-central.md#rautatientori) | 1369465775 / 1113147178 | −305, 4.25, 42 | −342.94, −59.21 |
 | [Helsingin yliopisto](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/helsingin_yliopisto_865x1180_07112026.pdf) | A | 4435014124 / 35744433 | 87, 6.28, −160 | 113.84, −254.27 |
 | Helsingin yliopisto | B | 2246154380 / 35744433 | 73, 6.01, −254 | 113.84, −254.27 |
 

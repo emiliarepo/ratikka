@@ -389,7 +389,7 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
     if(far)Object.assign(shader.uniforms,{excluded:{value:mask},extent:{value:extent}})
     shader.vertexShader=vertexHead+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldPos=position;')
     shader.fragmentShader=head+(far?'uniform vec3 horizon; uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
-      shader.fragmentShader.replace('#include <color_fragment>',far?farFragment:cut+fragment)
+      shader.fragmentShader.replace('#include <color_fragment>',cut+(far?farFragment:fragment))
     if(!far)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
       reflectedLight.directDiffuse*=1.+rcSunRim;
       if(rcHigh && rcSpec>.001){
@@ -517,7 +517,7 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
   return g
 }
 
-export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number)=>string){
+export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number)=>string,farCut=''){
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&new Set(meta.cells)
   const nx=(x1-x)/horizon.step,nz=(z1-z)/horizon.step
@@ -535,7 +535,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
   // A single continuous mesh defeats frustum culling for the 8 km extent.
   // Partition it on identical grid corners, excluding entirely submerged slabs.
   const distant=new T.Group()
-  const distantMat=surface(shared,data,mask,new T.Vector2(x1-x,z1-z))
+  const distantMat=surface(shared,data,mask,new T.Vector2(x1-x,z1-z),farCut)
   distant.name='Maa • far'
   const stride=72,step=horizon.step,patches:Patch[]=[]
   for(let col=0;col<nx;col+=stride)for(let row=0;row<nz;row+=stride){
@@ -600,11 +600,11 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     }
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'>,level:TerrainLevel,mobile?:boolean,retained?:TerrainMesh['material']){
+  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'>,level:TerrainLevel,mobile?:boolean,retained?:TerrainMesh['material']){
     const opening=cut?.(tile.x,tile.z,SIZE)
     const material=retained??surface(shared,tile,null,null,opening)
     // Coarser triangles can cross the track beyond the retaining wall.
-    if(opening)level=0
+    if(opening||tile.fineTerrain)level=0
     // Stream the 1 m grid in 96 m patches on desktop. Mobile also
     // splits the 2 m grid to defer uploads. Omit the device flag for a
     // whole tile in shader warmup and offline geometry checks.

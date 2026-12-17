@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { batch } from '../../tram/geometry.js';
 
+export const M300_PANEL_WIDTH = 1024 * 0.00146;
+
 export interface DeskState {
   speed: number;
   limit: number;
@@ -166,7 +168,7 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1])
   const positions: number[] = [],
     indices: number[] = [],
     uv: number[] = [];
-  const scaleX = 0.00146,
+  const scaleX = M300_PANEL_WIDTH / 1024,
     scaleY = 0.00108;
   function quad(x: number, y: number, w: number, h: number, tw = w, th = h) {
     const n = positions.length / 3;

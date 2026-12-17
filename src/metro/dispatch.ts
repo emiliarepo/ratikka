@@ -1,9 +1,81 @@
 import {M300_LENGTH} from './m300/index.js'
-import {doorSeconds,dwell,shift,week,type Adjustment,type MetroFrame,type MetroRoute,type MetroRun} from './service.js'
+import {doorSeconds,dwell,handoverLeg,shift,week,type Adjustment,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
+
+export interface SavedHold extends Adjustment {
+  direction:0|1
+  runId:string
+  section?:{first:string;last:string;s:number}
+}
+
+export function isSavedHolds(value:unknown):value is SavedHold[]{
+  if(!Array.isArray(value)||value.length>4096)return false
+  return value.every(row=>row&&typeof row==='object'&&
+    (row.direction===0||row.direction===1)&&typeof row.runId==='string'&&row.runId.length<=256&&
+    Number.isInteger(row.offset)&&row.offset%week===0&&Math.abs(row.offset)<=1e7+week&&
+    (row.section===undefined||row.section&&typeof row.section==='object'&&
+      typeof row.section.first==='string'&&typeof row.section.last==='string'&&Number.isFinite(row.section.s))&&
+    Array.isArray(row.shifts)&&row.shifts.length<=64&&row.shifts.every((n:unknown,i:number)=>
+      typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1e7&&(!i||n>=row.shifts[i-1]))&&
+    (row.arrived===undefined?row.parked===undefined:
+      Number.isInteger(row.arrived)&&row.arrived>=0&&Number.isFinite(row.parked)))
+}
 
 export class Dispatch {
   readonly changes=new Map<MetroRun,Adjustment>()
 
+  // The train itself is not enough: dropping a hold advances the rider to
+  // the unmodified timetable on the very next tick. Keep only unexpired
+  // adjustments, never the thousands of scheduled runs or their closures.
+  save(service:MetroService,clock:number){
+    const rows:SavedHold[]=[]
+    for(const [run,row] of this.changes){
+      if(run.end+row.offset+row.shifts.at(-1)!<clock)continue
+      const direction=service.routes[0].runs[run.order]===run?0:1
+      const stops=service.routes[direction].stops
+      const section={first:stops[0].station,last:stops.at(-1)!.station,s:stops[0].s}
+      rows.push({direction,runId:run.id,section,...row,shifts:[...row.shifts]})
+    }
+    return rows
+  }
+  load(service:MetroService,rows:SavedHold[]){
+    const restored=new Map<MetroRun,Adjustment>()
+    for(const {direction,runId,section,...row} of rows){
+      const route=service.routes[direction],run=route.runs.find(r=>r.id===runId),{stops}=route
+      if(!run||restored.has(run))return false
+      let first=0,last=stops.length-1,delta=0
+      if(section){
+        first=stops.findIndex(s=>s.station===section.first)
+        last=stops.findIndex(s=>s.station===section.last)
+        if(first<0||last<=first)return false
+        delta=stops[first].s-section.s
+      }else if(row.shifts.length!==stops.length+1){
+        // The unmarked hold schema came from the released ten-stop
+        // section. Use both old boundary IDs and its known first chainage
+        // even now that either end can contain additional stops.
+        if(row.shifts.length!==11)return false
+        first=stops.findIndex(s=>s.station===(direction===0?'1000119':'1000108'))
+        last=stops.findIndex(s=>s.station===(direction===0?'1000108':'1000119'))
+        if(first<0||last-first!==9)return false
+        delta=stops[first].s-(direction===0?353.788:352.955)
+      }
+      if(row.shifts.length!==last-first+2)return false
+      // An old hold at the boundary now applies at the preceding
+      // platform. An old delay carries past the former last stop.
+      const shifts=[...Array<number>(first).fill(0),...row.shifts,
+        ...Array<number>(stops.length-1-last).fill(row.shifts.at(-1)!)]
+      const timing:Adjustment={offset:row.offset,shifts}
+      if(row.arrived!==undefined){
+        const index=row.arrived+first,stop=stops[index]
+        if(index>last||!stop||row.parked===undefined||Math.abs(row.parked+delta-stop.s)>12.00001)return false
+        timing.arrived=index
+        timing.parked=row.parked+delta
+      }
+      restored.set(run,timing)
+    }
+    this.changes.clear()
+    for(const [run,row] of restored)this.changes.set(run,row)
+    return true
+  }
   private entry(run:MetroRun,offset:number):Adjustment{
     const row=this.changes.get(run)
     if(row?.offset===offset)return row
@@ -19,6 +91,18 @@ export class Dispatch {
     for(let k=i+1;k<row.shifts.length&&delay>row.shifts[k];k++)row.shifts[k]=delay
     return true
   }
+  // At full power a driver who misses calls can catch the preceding
+  // service. The timetable is ordered: only its immediate predecessor
+  // can be the leader. A slow or stationary train must stay protected
+  // until its tail leaves the section, including across week boundaries.
+  clearance(route:MetroRoute,frame:MetroFrame,clock:number){
+    const {runs}=route,{run,offset}=frame
+    const ahead=runs[(run.order||runs.length)-1]
+    const epoch=run.order?offset:offset-week
+    if(ahead===run||clock>ahead.end+epoch+shift(ahead,epoch,ahead.calls.length-1,this.changes))return Infinity
+    const leader=route.sample(ahead,clock,epoch,this.changes)
+    return Math.max(0,leader.s-frame.s-M300_LENGTH-3)
+  }
   // Hold a following train at the preceding platform or the route entrance.
   // Once the rear clears a platform, its previous block becomes available.
   // A second waiting train can in turn occupy the next platform upstream.
@@ -28,7 +112,15 @@ export class Dispatch {
     const stop=frame.stop??frame.next
     const until=clock+(event==='alight'?dwell/2:event==='arrive'?dwell:0)
     this.hold(run,offset,stop,until)
-    if(event==='alight')this.entry(run,offset).arrived=stop
+    if(event==='alight'){
+      const row=this.entry(run,offset)
+      row.arrived=stop
+      row.parked=frame.s
+      if(stop+1<stops.length&&frame.s<stops[stop].s){
+        const {extra}=handoverLeg(run,stops,stop,frame.s)
+        this.hold(run,offset,stop+1,offset+run.calls[stop+1].depart+row.shifts[stop+1]+extra)
+      }
+    }
     let first=stops.findIndex(p=>frame.s<p.s+M300_LENGTH+3)
     if(first<0)return
     let index=run.order

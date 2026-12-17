@@ -1,0 +1,87 @@
+import {record} from '../../core/rc.js'
+
+const sha=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)
+// These are the reviewed compact world and clean operational archive. The
+// selected Pages revision must also bind the companion and actual app tree.
+export const releasedEast={
+  manifest:'8e65766c25c7d3fd07bb1ece2af05d1f5ee5e4807c45da8d596291ed87e8ff9f',
+  world:'4d3fd1b2576549639724812af4dadc281fbac3bc6c08afb336a3007ea33098d1',
+  metro:'abf4c2ba56e5ff651af7ebf65b68fa2bc95e5d7afa034bb98fe7b467d196fafa',
+  branchFit:'ad3d0162e7a9e2ee37640bf64de434eb5100000a6c27d43e9c04bd2336a72c66',
+} as const
+const guards=['-41_-3','24_-15','28_-21','28_-22','36_-23','37_-23','37_-24','38_-24','38_-25']
+  .map(k=>'tiles/'+k+'.rc')
+const baselineNames=['city.json','paths.rc','timetable.rc','network.rc','fronts.json','horizon.rc','kartta.rc','map.webp']
+const extras=['piers.rc','traffic.rc','walkers.rc','marine.rc','signals.rc','metro.rc','metro-world.rc']
+const roles=['lining','trench','formation'] as const
+const keySet=(v:Record<string,unknown>,keys:readonly string[])=>Object.keys(v).sort().join()===Array.from(keys).sort().join()
+const fromJSON=(b:ArrayBuffer)=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b)) as unknown
+function insist(value:unknown,reason:string):asserts value{if(!value)throw Error(reason)}
+export async function releaseHash(bytes:BufferSource){
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(v=>v.toString(16).padStart(2,'0')).join('')
+}
+function canonical(value:unknown):string{
+  if(Array.isArray(value))return '['+value.map(canonical).join(',')+']'
+  if(record(value))return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}'
+  return JSON.stringify(value)
+}
+const encoded=(v:unknown)=>new TextEncoder().encode(canonical(v))
+async function seal(role:string,v:unknown){
+  return releaseHash(encoded({domain:'ratikka:world-companion:v1:'+role,value:v}))
+}
+
+/** A checked compact inventory, not a simulator or operating authority. */
+export async function releasedMetroFiles(revision:string,appSource:string,load:(name:string)=>Promise<ArrayBuffer>){
+  insist(sha(revision)&&sha(appSource),'Invalid packaged Metro client identifiers')
+  const inventoryBytes=await load('release.json')
+  insist(inventoryBytes.byteLength<1_048_576&&await releaseHash(inventoryBytes)===revision,
+    'Wrong immutable city release')
+  const rolesIndex=fromJSON(inventoryBytes)
+  insist(record(rolesIndex)&&Object.entries(rolesIndex).every(([k,v])=>sha(v)&&
+    /^(?:[a-z][a-z.-]+\.(?:json|rc|webp)|tiles\/-?\d+_-?\d+\.rc)$/.test(k)),
+    'Invalid versioned city inventory')
+  if(!Object.hasOwn(rolesIndex,'metro-world.rc'))return
+  const hashMap=rolesIndex as Readonly<Record<string,string>>
+  const checked=async (name:string)=>{
+    const digest=hashMap[name]
+    insist(Object.hasOwn(hashMap,name)&&sha(digest),'Missing released city role: '+name)
+    const b=await load(name)
+    insist(await releaseHash(b)===digest,'Changed released city role: '+name)
+    return b
+  }
+  insist(hashMap['city.json']===releasedEast.manifest&&hashMap['metro.rc']===releasedEast.metro,
+    'Not the released Metro city and timetable')
+  const cityBytes=await checked('city.json'),city=fromJSON(cityBytes)
+  insist(record(city)&&city.version===1&&city.partial===false&&city.tileSize===192&&city.tileHeights==='hPlanes'&&
+    Array.isArray(city.cells)&&city.cells.length===3632&&city.cells.every(k=>typeof k==='string'&&/^-?\d+_-?\d+$/.test(k))&&
+    new Set(city.cells).size===city.cells.length&&Array.isArray(city.extras)&&
+    city.extras.length===extras.length&&extras.every(k=>(city.extras as unknown[]).includes(k)),
+    'Incompatible released world layout')
+  const tiles=city.cells.map(k=>'tiles/'+k+'.rc')
+  insist(keySet(rolesIndex,[...baselineNames,...extras,...tiles]),'Missing or surplus immutable city roles')
+  const lowerIndex=Object.fromEntries(Object.entries(hashMap).filter(([k])=>k!=='metro.rc'&&k!=='metro-world.rc'))
+  insist(await releaseHash(encoded(lowerIndex))===releasedEast.world,'Wrong compact world inventory')
+  return {appSource,checked,city,cityBytes,hashMap}
+}
+export type MetroReleaseFiles=NonNullable<Awaited<ReturnType<typeof releasedMetroFiles>>>
+
+export async function verifyMetroCompanion(files:MetroReleaseFiles,bytes:ArrayBuffer){
+  insist(bytes.byteLength<3_000_000&&await releaseHash(bytes)===files.hashMap['metro-world.rc'],
+    'Unreviewed Metro companion bytes')
+  const w=fromJSON(bytes)
+  insist(record(w)&&keySet(w,['schema','core','approvalReceiptSha256'])&&w.schema==='ratikka:metro-world-companion:v1'&&
+    sha(w.approvalReceiptSha256)&&record(w.core),'Missing reviewed companion approval')
+  const c=w.core
+  insist(keySet(c,['schema','metroSha256','manifestSha256','inventorySha256','reviewedInputsSha256',
+    'appSourceSha256','evidenceSha256','checkedTiles','sections','sectionSha256'])&&
+    c.schema==='ratikka:metro-world-companion-core:v1'&&c.metroSha256===releasedEast.metro&&
+    c.manifestSha256===releasedEast.manifest&&c.inventorySha256===releasedEast.world&&
+    c.appSourceSha256===files.appSource&&sha(c.reviewedInputsSha256)&&sha(c.evidenceSha256)&&
+    record(c.checkedTiles)&&keySet(c.checkedTiles,guards)&&guards.every(k=>(c.checkedTiles as Record<string,unknown>)[k]===files.hashMap[k])&&
+    record(c.sections)&&keySet(c.sections,roles)&&record(c.sectionSha256)&&keySet(c.sectionSha256,roles),
+    'Metro companion does not match this app and city')
+  const {sections,sectionSha256}=c
+  const verified=await Promise.all(roles.map(async k=>sha(sectionSha256[k])&&await seal(k+'-section',sections[k])===sectionSha256[k]))
+  insist(verified.every(Boolean),'Metro companion section digest mismatch')
+  return {sections,sectionSha256,guards}
+}

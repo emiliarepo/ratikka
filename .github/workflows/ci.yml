@@ -33,6 +33,7 @@ jobs:
 
       - name: Verify repo hygiene, ignore rules & tree allowlist
         run: |
+          node --test tests/city-release.test.mjs
           python3 qa/check_ignores.py
           python3 qa/check_tree.py HEAD
           git diff --check
@@ -87,6 +88,9 @@ jobs:
       - name: Run focused Python QA & compiler unit tests
         run: |
           python3 -m pytest -q \
+            tests/test_city_release.py \
+            tests/test_city_release_v2.py \
+            tests/test_package_site.py \
             tests/test_audio_integrity.py \
             tests/test_city_quality_surfaces.py \
             tests/test_abutment_audit.py \

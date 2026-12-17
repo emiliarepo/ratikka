@@ -152,7 +152,8 @@ test('manual M300 obeys doors and safe stops, including delayed departures and a
       }
       let max=0
       const targetS=j.route.stops[stop].s
-      for(let n=0;n<120*hz;n++){
+      const scheduled=j.train!.run.calls[stop].arrive-j.train!.run.calls[stop-1].depart
+      for(let n=0;n<Math.max(120,scheduled+15)*hz;n++){
         const f=j.train!
         const rem=targetS-f.s
         const braking=stop<j.route.stops.length-1&&rem<=f.speed*f.speed/(2*1.1)+4
@@ -350,5 +351,140 @@ test('the chosen M1 or M2 serves every departure platform even across the week b
         assert.equal(j.train?.stop,index)
         assert.ok(j.clock+8>=time&&j.clock<time+86400)
       }
+  }
+})
+
+test('handing over at either edge of a platform keeps doors and motion aligned until the next stop',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const)for(const delta of [-12,12]){
+    const j=new MetroJourney(service,[]),r=service.routes[direction]
+    for(let i=0;i<r.stops.length-1;i++){
+      const leg=(run:typeof r.runs[number])=>run.calls[i+1].arrive-run.calls[i].depart
+      const fastest=r.runs.reduce((a,b)=>leg(a)<leg(b)?a:b)
+      j.start({mode:'drive',direction,index:i,time:fastest.calls[i].arrive})
+      // Both endpoints of the manual door window, even on the shortest slot.
+      const parked=j.train!.s+=delta
+      assert.ok(j.alight())
+      assert.ok(j.canBoard())
+      assert.ok(j.wait(direction))
+      assert.ok(j.board())
+      assert.equal(j.train!.run,fastest)
+      assert.equal(j.train!.s,parked)
+      for(let n=0;n<(leg(fastest)+16)*60&&j.train!.stop!==i+1;n++){
+        const {speed,s}=j.train!
+        j.advance(1/60,{})
+        const f=j.train!
+        assert.ok(f.s>=s&&Math.abs(f.s-s-(speed+f.speed)/120)<.0001)
+        assert.ok(f.speed<=r.limit(f.s)+.001&&Math.abs(f.speed-speed)*60<=1.201)
+        if(f.speed>0)assert.equal(f.doors,0)
+      }
+      assert.equal(j.train!.stop,i+1)
+      assert.equal(j.train!.s,r.stops[i+1].s)
+      j.advance(2,{})
+      assert.equal(j.train!.doors,1)
+    }
+  }
+})
+
+test('Continue keeps the delayed rider and surrounding services in place after a cab handover',packed,()=>{
+  const service=source(),reloaded=source()
+  const frames=(j:MetroJourney)=>[...j.frames(0),...j.frames(1)].map(({run,...f})=>({id:run.id,...f}))
+  for(const direction of [0,1] as const){
+    const j=new MetroJourney(service,[]),copy=new MetroJourney(reloaded,[])
+    j.start({mode:'drive',direction,index:Math.min(2,service.stations.length-2),time:43200})
+    j.advance(270,{})
+    const resume=()=>{
+      const save=JSON.parse(JSON.stringify(j.save()))
+      assert.ok(save.holds.length>1&&JSON.stringify(save).length<8192)
+      assert.ok(copy.restore(save))
+      assert.deepEqual(frames(copy),frames(j))
+      assert.deepEqual(copy.save(),save)
+      for(const holds of [[save.holds[0],save.holds[0]],[{...save.holds[0],runId:'missing'}],
+        [{...save.holds[0],shifts:[0,-1]}],[{...save.holds[0],parked:1e6,arrived:0}]]){
+        assert.equal(copy.restore({...save,holds}),false)
+        assert.deepEqual(copy.save(),save)
+      }
+    }
+    resume()
+    assert.ok(j.alight())
+    resume()
+    assert.ok(j.board())
+    resume()
+    const parked=j.train!.s
+    copy.advance(1/60,{})
+    j.advance(1/60,{})
+    assert.equal(copy.train!.s,parked)
+    assert.deepEqual(frames(copy),frames(j))
+    for(let second=0;second<200;second++){
+      copy.advance(1,{})
+      j.advance(1,{})
+      assert.deepEqual(frames(copy),frames(j))
+    }
+    assert.ok(copy.train!.s>parked)
+    resume()
+    j.advance(7200,{})
+    assert.equal(j.save()?.holds,undefined)
+  }
+})
+
+test('missing every intermediate call cannot drive an M300 through the preceding train',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const)for(const hz of [15,60])for(const line of ['M1','M2'] as const){
+    const j=new MetroJourney(service,[])
+    j.start({mode:'drive',direction,index:0,time:43200,line})
+    assert.ok(j.toggleDoors())
+    const last=j.route.stops.length-1,previous=j.route.runs[j.train!.run.order-1]
+    let min=Infinity
+    for(let n=0;n<1600*hz&&j.train!.stop!==last;n++){
+      const before=j.train!.s
+      j.advance(1/hz,{power:1})
+      const f=j.train!
+      assert.ok(f.stop===undefined||f.stop===0||f.stop===last,'must still brake manually for calls')
+      assert.ok(f.s>=before)
+      if(f.speed>0)assert.equal(f.doors,0)
+      for(const row of j.frames(direction)){
+        if(row===f)continue
+        const gap=row.s-f.s
+        assert.ok(Math.abs(gap)>=M300_LENGTH,'train overlap')
+        if(row.run===previous)min=Math.min(min,gap)
+      }
+    }
+    assert.ok(min>=M300_LENGTH+3-1e-6)
+    assert.equal(j.train!.stop,last)
+  }
+})
+
+test('a stopped leader protects its rear across takeover and Continue, then releases the follower',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const)for(const hz of [15,60]){
+    let j=new MetroJourney(service,[])
+    j.start({mode:'ride',direction,index:0,time:43200,line:'M2'})
+    for(let n=0;n<3;n++)assert.ok(j.takeOver()&&j.alight()&&j.board())
+    assert.ok(j.takeOver())
+    const route=j.route,leader=route.runs[j.train!.run.order-1]
+    const parked=route.stops[1].s,delay=j.clock+260-leader.calls[1].depart
+    assert.ok(delay>0)
+    // Inject a long hold on the next platform after the player took the cab.
+    j.changes.set(leader,{offset:0,arrived:1,parked,
+      shifts:[0,0,...route.stops.slice(1).map(()=>delay)]})
+    assert.ok(j.toggleDoors())
+    let stopped=false
+    for(let n=0;n<290*hz;n++){
+      const before=j.train!.speed
+      j.advance(1/hz,{power:1})
+      const f=j.train!,ahead=j.frames(direction).find(t=>t.run===leader)!
+      assert.ok(ahead.s-f.s>=M300_LENGTH+3-1e-6)
+      assert.ok((before-f.speed)*hz<=1.121)
+      if(stopped||f.stop!==undefined||f.speed!==0)continue
+      stopped=true
+      assert.equal(j.toggleDoors(),false)
+      const copy=new MetroJourney(service,[])
+      assert.ok(copy.restore(JSON.parse(JSON.stringify(j.save()))))
+      assert.equal(copy.train!.s,f.s)
+      assert.equal(copy.frames(direction).find(t=>t.run===leader)!.s,parked)
+      j=copy
+    }
+    assert.ok(stopped)
+    assert.ok(j.train!.speed>5,'resume behind the departing leader')
   }
 })

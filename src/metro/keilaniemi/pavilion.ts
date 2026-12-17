@@ -1,0 +1,157 @@
+import {CanvasTexture,SRGBColorSpace,DoubleSide,Float32BufferAttribute,BufferGeometry,Mesh,MeshPhysicalMaterial,ShapeUtils,Vector2,
+  type Group,type Texture} from 'three'
+import {Batch,type Point} from '../stations/frame.js'
+import {direction,right,type keilaShells} from './geometry.js'
+
+type Shell=NonNullable<(typeof keilaShells)[string]>
+const graphite=0x646e76,stone=0x535f64,edge=0xa7abb0,bronze=0x273238
+
+export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean){
+  const main=shell.label==='A'||shell.label==='B'
+  const {x,y,z}=site.position
+  const forward=direction(shell.outward),cross=right(shell.outward)
+  const frame=(u:number,h:number,v:number):Point=>[u*cross[0]+v*forward[0],h,u*cross[1]+v*forward[1]]
+  const view=(p:Point)=>({u:p[0]*cross[0]+p[2]*cross[1],v:p[0]*forward[0]+p[2]*forward[1]})
+  const body=new Batch(p=>p),faces=new Batch(p=>p,atlas)
+  const doorFrame=new Batch(([u,h,v])=>frame(u,h,v))
+  const glass:number[]=[]
+  const ring=shell.ring.map(([a,b])=>[a-x,b-z] as const)
+  const c=[ring.reduce((v,p)=>v+p[0],0)/ring.length,ring.reduce((v,p)=>v+p[1],0)/ring.length]
+  const flat= (a:number,h:number,b:number):Point=>[a,h,b]
+  const sill=main?.08:.04, glassTop=main?4.38:2.67
+  const lower=Math.min(-.20,shell.foundation-y)
+  const height=(a:number,b:number,i:number)=>{
+    const u=((a-c[0])*.381-(b-c[1])*.925)/(main?21:8)
+    return main?shell.roof+.55*u+.42*Math.cos(i*1.44):shell.roof+.14*u
+  }
+  const cover=(a:number,b:number,pad:number):[number,number]=>{
+    const d=Math.hypot(a-c[0],b-c[1])
+    return [a+(a-c[0])/d*pad,b+(b-c[1])/d*pad]
+  }
+  const roof=ring.map(([a,b],i)=>{
+    const [u,v]=cover(a,b,main?.62:.18)
+    return flat(u,height(a,b,i),v)
+  })
+  // Fenestration is a buildable triangulated structure, not a texture.
+  // Segments with street-door clearance are omitted through the whole depth
+  // so both street and underground see the same uncapped opening.
+  for(let i=0;i<ring.length;i++){
+    const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length]
+    const len=Math.hypot(ax-bx,az-bz), n=Math.max(2,Math.ceil(len/(main?2.16:1.04)))
+    const stripe=i%2?edge:graphite
+    let [rx,ry,rz]=roof[i], [sx,sy,sz]=roof[(i+1)%ring.length]
+    for(let k=0;k<n;k++){
+      const t=k/n,f=(k+1)/n
+      const A=flat(ax+(bx-ax)*t,sill,az+(bz-az)*t),B=flat(ax+(bx-ax)*f,sill,az+(bz-az)*f)
+      const mid=view(flat((A[0]+B[0])/2,0,(A[2]+B[2])/2))
+      const aw=view(A),bw=view(B)
+      const near=Math.min(Math.abs(aw.u),Math.abs(bw.u),Math.abs(mid.u))
+      const mouth=near<shell.width+.18&&mid.v>-1.6&&mid.v<2.6
+      const u=flat(rx+(sx-rx)*t,ry+(sy-ry)*t,rz+(sz-rz)*t)
+      const v=flat(rx+(sx-rx)*f,ry+(sy-ry)*f,rz+(sz-rz)*f)
+      const a=flat(A[0],glassTop+.12*Math.sin(i+k),A[2]),b=flat(B[0],glassTop+.12*Math.sin(i+k+1),B[2])
+      const so=main?(.88+.22*Math.sin(i+k*.37)):.90
+      if(!mouth){
+        body.quad(flat(A[0],lower,A[2]),flat(B[0],lower,B[2]),B,A,stone,[.62,.65,1,1])
+        const glazed=mid.v>-.42*Math.hypot(mid.u,mid.v)||(!main&&i%2===0)
+        if(glazed){
+          glass.push(...A,...B,...b,...A,...b,...a)
+          bar(A,a,.054,stripe)
+          bar(a,b,.055,edge)
+          bar(A,B,.046,stripe)
+          if(main)bar(k%2===0?A:B,k%2===0?b:a,.064,0x758087)
+          if(high)bar(flat(A[0],1.22,A[2]),flat(B[0],1.22,B[2]),.019,0x718089)
+        }else{
+          body.quad(A,B,b,a,0x444c4e,[.61,.71,.83,.88])
+          if(high)for(let h=.22;h<glassTop-.12;h+=.205)
+            bar(flat(A[0],h,A[2]),flat(B[0],h,B[2]),.043,0x505d63)
+        }
+      }
+      const a1=flat(A[0],glassTop+.062,A[2]),b1=flat(B[0],glassTop+.062,B[2])
+      body.quad(a1,b1,v,u,graphite,[1.19*so,1.1*so,.79*so,1.04*so])
+      if(main)bar(a1,k%2?v:u,.037,0x8c9497)
+    }
+  }
+
+  function bar(a:Point,b:Point,w:number,color:number){
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2]
+    const h=Math.hypot(dx,dz)
+    if(h<.001){
+      body.box(a[0],Math.min(a[1],b[1]),a[2],w,Math.abs(dy),w,color)
+      return
+    }
+    const p=(u:Point,s:number):Point=>[u[0]+dz/h*w*s,u[1]+s*w*.43,u[2]-dx/h*w*s]
+    body.quad(p(a,-.5),p(b,-.5),p(b,.5),p(a,.5),color)
+    body.quad(a,b,[b[0],b[1]+w,b[2]],[a[0],a[1]+w,a[2]],color,[.72,.72,1.13,1.13])
+  }
+  // Triangulated cap is faceted around a shallow longitudinal crest.
+  const contour=ring.map(([a,b])=>new Vector2(a,b))
+  for(const [j,k,l] of ShapeUtils.triangulateShape(contour,[])){
+    const a=roof[j],b=roof[k],c=roof[l]
+    body.quad(a,b,c,c,main?0x66696b:0x586165,[.96,1.02,1.08,1.08])
+    // Permanent ground-level slab so a farther street shot does not see
+    // grass or the rest of the city through the transparent pavilion.
+    const da:Point=[ring[j][0],-.032,ring[j][1]],db:Point=[ring[k][0],-.032,ring[k][1]],
+      dc:Point=[ring[l][0],-.032,ring[l][1]]
+    body.quad(da,db,dc,dc,0x929896,[.91,1.08,1.04,1.04])
+  }
+  if(main){
+    const v=shell.label==='A'?[-.3,1.6]:[3.1,-3.3]
+    body.box(c[0]+v[0],shell.roof-.28,c[1]+v[1],6.9,1.34,4.2,0x424b4d)
+    for(let i=-3;i<=3;i++)body.box(c[0]+v[0]+i*.82,shell.roof+.12,c[1]+v[1]-2.12,
+      .72,.069,.075,0x576364)
+  }
+
+  const w=shell.width, h=main?3.35:2.58
+  const panel=document.createElement('canvas')
+  panel.width=768;panel.height=112
+  const g=panel.getContext('2d')!
+  g.fillStyle='#be3827';g.fillRect(0,0,768,112)
+  g.fillStyle='#1b4964';g.fillRect(662,0,106,112)
+  g.fillStyle='#fff7e6';g.font='62px Arial';g.fillText('Keilaniemi',16,79,330)
+  g.font='56px Arial';g.fillText('Kägeludden',331,79,321)
+  g.font='bold 76px Arial';g.fillText(shell.label,690,82)
+  const name=new CanvasTexture(panel);name.colorSpace=SRGBColorSpace;name.anisotropy=4
+  const banner=new Batch(([u,height,v])=>frame(u,height,v),name)
+  banner.quad([w-.042,h+.014,.16],[-w+.042,h+.014,.16],
+    [-w+.042,h+.337,.16],[w-.042,h+.337,.16],0xffffff)
+  if(main){
+    // Full-height open vestibule enclosure is visible from across the
+    // street, not only after the walk camera changes modes at the jamb.
+    doorFrame.box(0,.01,-5.65,4.65,.032,11.4,0xa0aaa6)
+    for(const k of [-1,1]){
+      doorFrame.box(k*2.35,.03,-5.2,.095,3.54,10.4,0x657879)
+      doorFrame.box(k*2.30,1.20,-5.36,.1,.049,10.8,0x9ca9a6)
+      for(let d=-1.42;d>-11;d-=1.4)doorFrame.box(k*2.29,.033,d,.08,3.25,.049,0x849396)
+    }
+    doorFrame.box(0,3.54,-5.24,4.78,.09,10.65,0x798488)
+    for(let d=-.82;d>-9;d-=1.8)doorFrame.box(0,3.523,d,.72,.03,.075,0xf5ebd2)
+  }else{
+    doorFrame.box(0,2.38,-2.36,1.95,.035,.075,0xfffcde)
+  }
+  doorFrame.box(0,-.045,.39,w*2.35,.042,1.64,stone)
+  doorFrame.box(0,h,0,w*2+.38,.38,.27,graphite)
+  doorFrame.box(0,h-.039,.18,w*2+.26,.039,.127,0xe4e4d8)
+  for(const k of [-1,1]){
+    doorFrame.box(k*(w+.037),0,0,.074,h,.14,edge)
+    doorFrame.box(k*(w+.19),0,-.26,.12,h,.29,bronze)
+    doorFrame.box(k*(w+.26),.64,.01,.16,.34,.25,0x1f292f)
+  }
+  if(main){
+    // Standing city sign: bilingual station strip and the letter are composed
+    // locally rather than printing any photographer’s actual pixels.
+    doorFrame.box(w+1.23,.04,.48,.12,3.54,.12,graphite)
+    const u=w+1.23,v=.579
+    faces.quad(frame(u+.42,2.38,v),frame(u-.42,2.38,v),frame(u-.42,3.43,v),frame(u+.42,3.43,v),0xffffff)
+  }else{
+    faces.quad(frame(.39,2.69,.184),frame(-.39,2.69,.184),frame(-.39,3.66,.184),frame(.39,3.66,.184),0xffffff)
+  }
+  const paneGeo=new BufferGeometry()
+  paneGeo.setAttribute('position',new Float32BufferAttribute(glass,3));paneGeo.computeVertexNormals()
+  const paneMat=new MeshPhysicalMaterial({color:0x8db0af,metalness:.18,roughness:.22,clearcoat:1,transparent:true,
+    opacity:main?.38:.46,side:DoubleSide,depthWrite:false,envMapIntensity:1.38})
+  const glazing=new Mesh(paneGeo,paneMat);glazing.name='Keilaniemi triangular street glass';glazing.renderOrder=1
+  site.add(glazing)
+  const releases=[body.finish(site),doorFrame.finish(site),faces.finish(site),banner.finish(site)]
+  return ()=>{paneGeo.dispose();paneMat.dispose();name.dispose();releases.forEach(done=>done())}
+}

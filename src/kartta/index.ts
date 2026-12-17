@@ -14,6 +14,12 @@ import {lettering,dot} from './lettering.js'
 type Approach=Readonly<ReturnType<typeof accessPoints>[number]>
 // Nearby landmarks in the surface atlas, keyed by entrance node, not exit letter.
 const streets:Record<string,string>={
+  n4050038154:'A Bloc · Otaniementie / Otnäsvägen',
+  n4104851062:'Tietotie 4 / Datavägen 4',
+  n4107557023:'Keilaniementori',
+  n4107580282:'Keilaportti',
+  n4107580278:'Keilasatama',
+  n4107581091:'Keilaranta',
   n4107592801:'Sotkatie 11',
   n4169114696:'Gyldénintie 2a',
   n4709018766:'Lauttis · Kauppaneuvoksentie / Otavantie',
@@ -29,6 +35,7 @@ const streets:Record<string,string>={
   n14258325022:'Fredrikinkatu',n256267084:'Narinkkatori',
   n189437356:'Asema-aukio',n1369465775:'Kaivopiha',
   n4435014124:'Vuorikatu',n2246154380:'Vilhonkatu',
+  n6901808975:'Helmakuja · raised deck',
   n189412266:'Toinen linja',n189415882:'Siltasaarenkatu (Hakaniementori)'
 }
 
@@ -51,9 +58,13 @@ export function metroLayer(data:MetroData,points:readonly Approach[],contains:(x
   const entrances=points.flatMap(({station,entrance,label,x,z,bearing})=>{
     const stop=stations.get(station)
     if(!stop||!stop.entrances.some(e=>e.id===entrance)||!contains(x,z))return []
-    const {fi,sv}=stop,street=streets[entrance]??''
-    const name='M '+fi+' '+label+(street?' · '+street:'')
-    return [{station,entrance,label,x,z,bearing,fi,sv,street,name}]
+    const {fi,sv}=stop
+    // Kaivopiha is a playable approach to Citycenter, not the actual B
+    // door on Kaivokatu itself. Keep door identities separate from map copy.
+    const towards=station==='1000103'&&entrance==='n1369465775'
+    const street=towards?'Kaivopiha / Brunnsgården':streets[entrance]??''
+    const name='M '+fi+(towards?' · '+street+' · ↑ '+label:' '+label+(street?' · '+street:''))
+    return [{station,entrance,label,towards,x,z,bearing,fi,sv,street,name}]
   })
   const tracks=data.directions.map(d=>{
     const {path,locations}=passengerPath(d)

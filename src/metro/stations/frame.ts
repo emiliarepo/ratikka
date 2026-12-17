@@ -9,7 +9,7 @@ export interface Entrance {
   z:number
   label:string
   landing:Point
-  landings?:[Point,Point]
+  landings?:[Point|null,Point|null]
 }
 export interface Station {
   id:string
@@ -22,7 +22,10 @@ export interface Station {
 
 export function platformFor(station:Station,direction:0|1):Station{
   if(!station.platforms)return station
-  const entrances=station.entrances.map(e=>({...e,landing:e.landings![direction]}))
+  const entrances=station.entrances.flatMap(e=>{
+    const landing=e.landings?.[direction]
+    return landing?[{...e,landing}]:[]
+  })
   return {...station,platform:station.platforms[direction],entrances}
 }
 export interface Obstacle {stationId:string;x:number;z:number;radius:number}

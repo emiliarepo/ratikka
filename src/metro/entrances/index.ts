@@ -1,3 +1,12 @@
+import {KEILANIEMI,keilaShells} from '../keilaniemi/geometry.js'
+import {keilaPavilion} from '../keilaniemi/pavilion.js'
+import {AALTO,AALTO_CAMPUS,aaltoBearing} from '../aalto/layout.js'
+import {aaltoPortal} from '../aalto/entrances.js'
+import {centralPortal} from '../central/entrance.js'
+import {isWestern} from '../west/layout.js'
+import {westernPortal} from '../west/entrances.js'
+import {hakaniemiFront,paintStationStrip} from '../east/hakaniemi-front.js'
+import {eastPortal,kulosaariFront} from '../east/portals.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 
@@ -13,11 +22,13 @@ interface Approach {
 // Street offsets from the packed entrance node. Wall normals use the same
 // clockwise-from-north convention as the player, even on parallel walks.
 const approaches:Record<string,Approach>={
-  n4107592801:{dx:-1,dz:1,dy:0,bearing:2.27,wall:{normal:-2.8207,distance:2.19,bottom:2.62,along:-.66,front:'sotkatie'}},
+  n4050038154:{dx:0,dz:0,dy:0,bearing:0,wall:{normal:0,distance:.48,bottom:0,along:0}},
+  n4104851062:{dx:0,dz:0,dy:0,bearing:0,wall:{normal:0,distance:.48,bottom:0,along:0}},
+  n4107592801:{dx:-1,dz:1,dy:0,bearing:-2.8207,wall:{normal:-2.8207,distance:2.19,bottom:2.62,along:-.66,front:'sotkatie'}},
   n4169114696:{dx:0,dz:0,dy:0,bearing:.36,wall:{normal:1.7714,distance:1.33,bottom:2.6,along:-2.35,front:'gylden'}},
   n4709018766:{dx:-.25,dz:0,dy:-.05,bearing:-1.55,wall:{normal:-1.7445,distance:1.1,bottom:2.88,along:0,front:'lauttis'}},
-  // Kulosaari A opens onto the narrow granite path across the railway.
-  n733672112:{dx:0,dz:0,dy:0,bearing:3.1,wall:{normal:2.96,distance:.6,bottom:2.63,along:1.55,front:'harbour-portal',posts:{offset:1.97,base:-.35}}},
+  // Kulosaari A looks straight from the west threshold to its paired belts.
+  n733672112:{dx:0,dz:0,dy:0,bearing:0,wall:{normal:0,distance:.38,bottom:2.63,along:0,front:'harbour-portal'}},
   // REDI owns both bilingual signs. Walk away from the adjacent A door.
   n1110673069:{dx:0,dz:0,dy:0,bearing:.32},
   n1721173720:{dx:0,dz:0,dy:0,bearing:3.14},
@@ -28,9 +39,9 @@ const approaches:Record<string,Approach>={
   n249348934:{dx:0,dz:0,dy:0,bearing:1.14,wall:{normal:1.14,distance:0,bottom:2.55,along:.375,front:'kurvi-canopy',posts:{offset:1.25,base:-.12}}},
   n2399857026:{dx:0,dz:0,dy:0,bearing:-1.17,wall:{normal:-1.639,distance:4.73,bottom:3.65,along:0,front:'harbour-portal'}},
   // The Ruoholahti B node lies in the grass strip beside Itämerenkuja.
-  n4734044267:{dx:-4.45,dz:0,dy:-.079,bearing:-2.89,wall:{normal:-1.639,distance:5.65,bottom:3.61,along:0,front:'harbour-portal'}},
-  n189412266:{dx:0,dz:0,dy:0,bearing:-.94,wall:{normal:-2.485,distance:1.79,bottom:2.16,along:0,front:'hakaniemi-pavilion'}},
-  n189415882:{dx:0,dz:0,dy:0,bearing:3.08,wall:{normal:3.08,distance:1.5,bottom:2.65,along:0,front:'hakaniemi-pavilion',posts:{offset:1.88,base:.29}}},
+  n4734044267:{dx:-4.45,dz:0,dy:-.079,bearing:-2.89,wall:{normal:-3.21,distance:0,bottom:2.66,along:0,front:'harbour-portal'}},
+  n189412266:{dx:0,dz:0,dy:0,bearing:-.94,wall:{normal:-2.485,distance:1.55,bottom:2.16,along:0,front:'hakaniemi-pavilion'}},
+  n189415882:{dx:0,dz:0,dy:0,bearing:3.08,wall:{normal:3.08,distance:1.5,bottom:2.65,along:0,front:'hakaniemi-pavilion'}},
   n14258325022:{dx:-1,dz:-1,dy:-.02,bearing:1.08,wall:{normal:-.312,distance:2.23,bottom:3.69,along:0,front:'city-arcade'}},
   n256267084:{dx:1,dz:0,dy:-.06,bearing:.97,wall:{normal:.976,distance:1.86,bottom:2.85,along:-2.45,front:'city-arcade'}},
   n189437356:{dx:0,dz:0,dy:0,bearing:-.064,wall:{normal:-.064,distance:1.41,bottom:2.64,along:0,front:'city-arcade'}},
@@ -41,10 +52,15 @@ const approaches:Record<string,Approach>={
 }
 
 export function accessPoints(stations:readonly Station[]){
-  return stations.flatMap(station=>station.entrances.map(({id,label,x,y,z})=>{
+  return stations.flatMap(station=>station.entrances.map(({id,label,x,y,z,landing})=>{
+    if(station.id==='2000103'&&id==='n6901808975')
+      return {station:station.id,entrance:id,label,x,y,z,bearing:Math.atan2(.806,.22),key:'15-0'}
+    const shell=station.id===KEILANIEMI?keilaShells[id]:undefined
+    if(shell)return {station:station.id,entrance:id,label,x,y,z,bearing:shell.outward,key:'15-0'}
     if(!approaches[id])throw Error('Missing metro street approach for '+id)
     const {dx,dy,dz,bearing}=approaches[id]
-    return {station:station.id,entrance:id,label,x:x+dx,y:y+dy,z:z+dz,key:'12-0',bearing}
+    const outward=station.id===AALTO?aaltoBearing(id,x+dx,z+dz):id==='n733672112'?Math.atan2(x-landing[0],landing[2]-z):bearing
+    return {station:station.id,entrance:id,label,x:x+dx,y:y+dy,z:z+dz,key:'12-0',bearing:outward}
   }))
 }
 
@@ -67,12 +83,13 @@ function artwork(station:Station,label:string,quality:'light'|'high'){
   c.fillStyle='#fff'
   c.font='bold 142px sans-serif'
   c.textAlign='center'
-  c.fillText(label,923,1201,162)
+  c.fillText(station.id==='1000103'&&label==='B'?'B ↑':label,923,1201,162)
   c.textAlign='left'
   c.font='bold 98px sans-serif'
   c.fillText(station.fi,34,1133,752)
   c.font='82px sans-serif'
   c.fillText(station.sv,34,1237,752)
+  if(station.id==='1000105'||station.id==='1000108')paintStationStrip(c,label,station.fi,station.sv)
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
@@ -83,13 +100,13 @@ function artwork(station:Station,label:string,quality:'light'|'high'){
 // Keep the lower frames within the existing wall collision radius.
 function storefront(batch:Batch,front:Front){
   const box=batch.box.bind(batch)
-  if(front==='kurvi-canopy'||front==='hakaniemi-pavilion'||front==='city-arcade'||front==='harbour-portal'){
+  if(front==='city-arcade'||front==='harbour-portal'){
     // Authentic Helsinki street-level metro portals: glazed canopies, granite plinths,
     // double stainless-steel doors, illuminated soffits, and backlit HSL transit maps.
     const steel=0x2c363f,granite=0x7a766e,frameTrim=0xb5bfc4
-    const pavilion=front==='hakaniemi-pavilion',canopy=front==='kurvi-canopy',harbour=front==='harbour-portal'
-    const top=pavilion?3.95:canopy?3.45:3.65
-    const halfW=pavilion?3.1:canopy?2.45:2.7
+    const harbour=front==='harbour-portal'
+    const top=3.65
+    const halfW=2.7
     const doorW=1.08
     // Granite side piers and dark-steel portal mullions framing the double metro doors.
     for(const side of [-1,1]){
@@ -116,21 +133,11 @@ function storefront(batch:Batch,front:Front){
     batch.quad([-doorW,2.48,-.02],[doorW,2.48,-.02],[doorW,top-.18,-.02],[-doorW,top-.18,-.02],
       0x7497a6,[.35,.42,.92,.82])
     // Cantilevered Helsinki metro canopy roof with illuminated underside soffit and orange-red fascia edge.
-    const depth=canopy?1.65:pavilion?1.45:1.15
+    const depth=1.15
     box(0,top-.12,-depth/2,halfW*2+.55,.18,depth,steel)
     box(0,top-.14,-depth-.03,halfW*2+.52,.11,.08,0xe33820)
     batch.quad([-halfW+.2,top-.14,-depth+.15],[halfW-.2,top-.14,-depth+.15],
       [halfW-.2,top-.14,-.12],[-halfW+.2,top-.14,-.12],0xfff3d4,[1.4,1.4,1.4,1.4])
-    // Side glass windbreak walls under cantilevered stairwell canopies (Sörnäinen / Hakaniemi).
-    if(canopy||pavilion){
-      for(const side of [-1,1]){
-        const sx=side*(halfW+.06)
-        batch.quad([sx,.15,-depth+.1],[sx,.15,-.05],[sx,top-.18,-.05],[sx,top-.18,-depth+.1],
-          0x6a8c9b,[.25,.35,.8,.7])
-        box(sx,-.35,-depth+.1,.08,top+.35,.08,steel)
-        box(sx,.95,-depth/2,.05,.05,depth-.12,frameTrim)
-      }
-    }
     // Wall-mounted HSL transit map cabinet beside the entrance.
     const mx=halfW-.52
     box(mx,.9,-.12,.76,1.14,.09,steel)
@@ -187,13 +194,6 @@ function storefront(batch:Batch,front:Front){
     box(-1.69,-.45,-1.47,.12,top+.45,3.02,0x355561)
     for(let i=0;i<4;i++)box(-1.6,-.45,-i*.975,.08,top+.45,.08,steel)
     box(-4.46,top-.14,-2.96,5.48,.2,.18,steel)
-    const rise=(x:number)=>top+.36-.045*(x+2.7)**2
-    for(let i=0;i<16;i++){
-      const l=-7.25+i*.58,r=l+.58,a=rise(l),b=rise(r)
-      batch.quad([l,a,.12],[r,b,.12],[r,b,-4.18],[l,a,-4.18],0x465964)
-      batch.quad([l,a,-4.18],[r,b,-4.18],[r,b+.16,-4.18],[l,a+.16,-4.18],0xb8c3c6)
-      box(l,a-.12,-2,.07,.13,4.27,0x929fa4)
-    }
   }else if(mall){
     box(0,3.79,-.08,width,1.98,.17,0x202c37)
     for(let i=-3;i<=3;i++)box(i*bay,3.79,-.18,.03,1.98,.035,0x46515c)
@@ -215,20 +215,52 @@ function storefront(batch:Batch,front:Front){
 
 export function createEntrances(stations:readonly Station[],quality:'light'|'high'){
   const group=new Group()
-  const signs=accessPoints(stations).flatMap(({station,entrance,label,x,y,z})=>{
+  const signs=accessPoints(stations).flatMap(({station,entrance,label,x,y,z,bearing})=>{
+    // The local CityGML deck model already owns H's facade and sign.
+    if(station==='2000103'&&entrance==='n6901808975')return []
+    const shell=station===KEILANIEMI?keilaShells[entrance]:undefined
+    if(shell){
+      const site=new Group(), descriptor=stations.find(s=>s.id===station)!
+      const map=artwork(descriptor,label,quality)
+      site.name=entrance
+      site.position.set(x,y,z)
+      group.add(site)
+      const release=keilaPavilion(site,shell,map,quality==='high')
+      return [{site,map,dispose(){release();map.dispose()}}]
+    }
     const wall=approaches[entrance].wall
     if(!wall)return []
-    const {normal,distance,bottom,along}=wall
+    const {distance,bottom,along}=wall
+    const normal=station===AALTO||entrance==='n733672112'?bearing:wall.normal
     const site=new Group()
     site.name=entrance
     site.position.set(x-distance*Math.sin(normal)+along*Math.cos(normal),y+bottom,
       z+distance*Math.cos(normal)+along*Math.sin(normal))
     site.rotation.y=-normal
     group.add(site)
-    const map=artwork(stations.find(s=>s.id===station)!,label,quality)
+    const descriptor=stations.find(s=>s.id===station)!
+    const map=artwork(descriptor,label,quality)
+    if(station===AALTO)return [aaltoPortal(site,map,entrance===AALTO_CAMPUS,quality==='high')]
+    if(isWestern(station))return [westernPortal(site,map,descriptor,label,bottom,quality==='high')]
     const scale=wall.front==='sotkatie'?.8:1
     const fit=([x,y,z]:Point):Point=>[x*scale,y*scale,z]
     const frame=new Batch(fit),faces=new Batch(fit,map)
+    if(wall.front==='hakaniemi-pavilion'){
+      hakaniemiFront(frame,faces,bottom,label==='A')
+      const body=frame.finish(site),panels=faces.finish(site)
+      return [{site,map,dispose(){body();panels();map.dispose()}}]
+    }
+    if(station==='1000108'){
+      const aperture=new Batch(([x,y,z])=>[x,y-bottom,z])
+      kulosaariFront(aperture)
+      // Sign above the preview aperture survives the transition from
+      // generic street glass to the real walkable passage.
+      const close=aperture.finish(site), y=3.637-bottom
+      faces.quad([2.037,y,-.235],[-2.037,y,-.235],[-2.037,y+.423,-.235],[2.037,y+.423,-.235],
+        0xffffff,undefined,1,.195,.003)
+      const labelFace=faces.finish(site)
+      return [{site,map,dispose(){close();labelFace();map.dispose()}}]
+    }
     if(wall.posts){
       // Freestanding signs face both directions on the transfer islands.
       const {offset,base}=wall.posts
@@ -236,15 +268,27 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
       faces.quad([-1.2,0,.08],[2,0,.08],[2,.8,.08],[-1.2,.8,.08],0xffffff,undefined,1,.2)
       logo(-2,.08,-1.2,.08)
     }
-    frame.box(0,-.035,-.065,4.07,.87,.27,0x29353e)
-    frame.box(1.6,-.035,-.51,.87,.87,.81,0xa61d0b)
-    faces.quad([1.2,0,-.21],[-2,0,-.21],[-2,.8,-.21],[1.2,.8,-.21],0xffffff,undefined,1,.2)
+    if(entrance==='n189437356'){
+      // Long bilingual wayfinding strip across the Asema-aukio pavilion.
+      for(const mid of [-2,2]){
+        faces.quad([mid+1.6,0,-.225],[mid-2,0,-.225],[mid-2,.44,-.225],[mid+1.6,.44,-.225],0xffffff,undefined,1,.2)
+        faces.quad([mid+2,0,-.225],[mid+1.6,0,-.225],[mid+1.6,.44,-.225],[mid+2,.44,-.225],0xffffff,undefined,1,.8,.2)
+      }
+      frame.box(-3.85,-.06,-.49,.084,2.64,.084,0x30332e)
+      frame.box(-3.85,1.22,-.49,.87,.87,.87,0xb52115)
+      for(const k of [-1,1])faces.quad([-3.85+k*.416,1.244,-.49-k*.442],[-3.85-k*.416,1.244,-.49-k*.442],
+        [-3.85-k*.416,2.074,-.49-k*.442],[-3.85+k*.416,2.074,-.49-k*.442],0xffffff,undefined,1,.8,.2)
+    }else{
+      frame.box(0,-.035,-.065,4.07,.87,.27,0x29353e)
+      frame.box(1.6,-.035,-.51,.87,.87,.81,0xa61d0b)
+      faces.quad([1.2,0,-.21],[-2,0,-.21],[-2,.8,-.21],[1.2,.8,-.21],0xffffff,undefined,1,.2)
+      logo(2,-.92,1.2,-.92)
+      logo(2.04,-.11,2.04,-.91)
+      logo(1.16,-.91,1.16,-.11)
+    }
     function logo(a:number,b:number,c:number,d:number){
       faces.quad([a,0,b],[c,0,d],[c,.8,d],[a,.8,b],0xffffff,undefined,1,.8,.2)
     }
-    logo(2,-.92,1.2,-.92)
-    logo(2.04,-.11,2.04,-.91)
-    logo(1.16,-.91,1.16,-.11)
     if(wall.front==='sotkatie'){
       // A walker returning along the shore cannot see into the recess.
       frame.box(-5.6,-.035,-3.35,.87,.87,.82,0xa61d0b)
@@ -256,18 +300,19 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     let disposeFront:(()=>void)|undefined
     if(wall.front){
       const glass=new Batch(([x,y,z])=>[x,y-bottom,z])
-      storefront(glass,wall.front)
+      if(wall.front==='kurvi-canopy')eastPortal(glass)
+      else if(!centralPortal(glass,station,label,bottom))storefront(glass,wall.front)
       disposeFront=glass.finish(site)
     }
-    return [{site,dispose(){body();panels();disposeFront?.();map.dispose()}}]
+    return [{site,map,dispose(){body();panels();disposeFront?.();map.dispose()}}]
   })
   return {group,update(eye:{x:number;y:number;z:number},night:number){
-    for(const {site} of signs){
+    for(const {site,map} of signs){
       const p=site.position
       site.visible=Math.hypot(p.x-eye.x,p.y-eye.y,p.z-eye.z)<180
       if(site.visible)for(const mesh of site.children){
         if(mesh instanceof Mesh && mesh.material instanceof MeshBasicMaterial){
-          mesh.material.color.setScalar(mesh.material.map?1+night*.22:1-night*.72)
+          mesh.material.color.setScalar(mesh.material.map===map?1+night*.22:1-night*.72)
         }
       }
     }

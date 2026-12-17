@@ -4,28 +4,51 @@
 
 GitHub Actions deploys the client, audio and Cloudflare Pages Function to the `ratikka` Pages project whenever a commit lands on `main`. The function serves `/city/*` from the `ratikka-city` R2 bucket, so a code deploy does not include or re-upload the city bundle.
 
-The deploy workflow packages a city-free static build with `scripts/package_site.py --no-city`, publishes it to Pages, then checks the home page, credits page, R2 city manifest, one compiled tile and the Open Graph image. CI runs on pull requests and checks the TypeScript build, compiler tests, generated-file hygiene and city-independent Node tests.
+A Pages release is a **pair**: the checked-out app commit and the content digest in `deploy/city.sha256`. The client and data page take the same pin from their own packaged HTML, never from a mutable “current” manifest. Earlier commits without a pin and native/offline builds continue to use `/city/*`. All startup, map, download and streaming requests for a pinned build stay under `/city/r/<digest>/`. Unknown revisions and missing objects do not fall back to legacy files.
 
-## Publish a city re-bake
+## Prepare a complete city (local only)
 
-Build the city locally from the prepared source cache. See [rebuilding the city](rebuilding.md) for the full input and compiler process. A complete build writes `web/city/`.
+For the Koivusaari–Kulosaari release use a clean checkout, the [expanded city](extent.md), the reviewed 14 December 2026 service week and current HRI inputs (including HSY land cover, LiDAR and marine marks). The ordinary central build stops short of Koivusaari, and the old ten-stop pack predates the HRI layers. Do not copy just `metro.rc` onto either city.
 
-Sync the packaged and elevation-verified bundle directly to R2:
+```sh
+export RATIKKA_LINES=12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15
+npm ci
+.venv/bin/python scripts/build.py --metro koivusaari
+node qa/network.mjs web/city > .local/network.json
+node qa/ajot.mjs web/city
+node qa/metro_service.mjs web/city/metro.rc
+node qa/corridor_review.mjs web/city 12-0 12-1 15-0 15-1 > .local/corridors.json
+.venv/bin/python scripts/sync_city_r2.py
+```
+
+The last command packages the committed client and local complete city, compares every packed height and writes a sorted file-digest inventory outside Git at `.local/cloudflare-r2-sync/release.json`. Its SHA-256 is the revision. No credentials or upload are needed. Check the compiler receipt, compare old/new cells and service, verify the Line 12 ramps, the returning Line 15, every metro entrance and both directions, and review the game in motion before promotion.
+
+## Stage without switching traffic
+
+Only after approval, run the uploader against the **same reviewed directory**, using the printed 64-character SHA-256 as `REV`. The example reads credentials from macOS Keychain. Keep them out of scripts, logs and Git.
 
 ```sh
 R2_BUCKET=ratikka-city \
 R2_ENDPOINT="https://bb57bdc2cb27b7a350e456153ab9d53e.r2.cloudflarestorage.com" \
 AWS_ACCESS_KEY_ID="$(security find-generic-password -s ratikka-city-r2 -a AWS_ACCESS_KEY_ID -w)" \
 AWS_SECRET_ACCESS_KEY="$(security find-generic-password -s ratikka-city-r2 -a AWS_SECRET_ACCESS_KEY -w)" \
-.venv/bin/python scripts/sync_city_r2.py
+.venv/bin/python scripts/sync_city_r2.py --upload "$REV"
 ```
 
-The script packages the city, compares packed tile elevations with `web/city/tiles`, then uploads the bundle under `city/` in R2. The Pages Function serves the new manifest and tiles immediately. On macOS, this project's R2 credentials are stored in the login Keychain under service `ratikka-city-r2`, with accounts `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Do not commit credentials or put them in project files.
+Each PUT uses `If-None-Match: *` and every object is read back and compared. The uploader creates the completion marker `city/r/<digest>/release.json` last. On interruption, rerun with the same digest. A different existing object fails closed. Never overwrite or purge old keys. Staged data can be read publicly by its content URL but is not selected by any app until promotion.
 
-To stage the client locally without deploying, run:
+## Promote and roll back
+
+1. Put the reviewed digest (one line, lowercase) in `deploy/city.sha256` in the **same commit as the release**. Never commit generated city files. A checked-out but uncommitted pin is deliberately ignored.
+2. Run the exact client packaging and production-route preflight below from that commit. They do not publish. CI repeats these checks before invoking Wrangler. A missing completion marker, wrong digest, missing western tile, eight-stop metro, mixed service week or missing HRI layer blocks the deploy.
+3. Merge only the reviewed pair. CI checks the exact HTML app and city IDs, client loaders, OG card, pinned bundles and legacy tile access after deployment. Independently smoke-test cold and already-open clients, Drive/Ride in both directions and a late tile load on the canonical domain.
+4. To roll back, restore the previous Pages deployment or revert the **entire paired release**, then verify both HTML revision IDs and the old game. Keep both data revisions and the original `city/*` keys indefinitely for existing tabs. Do not roll back by changing R2 contents.
 
 ```sh
-.venv/bin/python scripts/package_site.py --no-city --out .local/cloudflare
+python3 scripts/package_site.py --no-city --out .local/cloudflare
+python3 scripts/city_release.py https://ratikka.emiliarepo.dev
+# Only after that commit reaches production:
+python3 scripts/city_release.py https://ratikka.emiliarepo.dev --live
 ```
 
 ## Verify the public edition

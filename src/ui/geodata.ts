@@ -1,3 +1,4 @@
+import {asset as url} from '../core/city-url.js'
 import {list,record} from '../core/rc.js'
 import {requireNode} from './art.js'
 
@@ -29,7 +30,6 @@ function strings(value:unknown):value is string[]{
 }
 
 async function start(){
-  const url=(path:string)=>new URL('./city/'+path,location.href)
   const meta:unknown=await fetch(url('city.json')).then(r=>r.json())
   if(!record(meta)||!strings(meta.cells))throw new Error('Invalid compiled city index')
   const extras:unknown=meta.extras??[]

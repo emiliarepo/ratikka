@@ -22,11 +22,17 @@ function cacheControlFor(key) {
 
 function resolveKey(params) {
   const raw = Array.isArray(params.path) ? params.path : params.path ? [params.path] : []
-  if (raw.length === 0) return null
-  for (const seg of raw) {
-    if (!seg || seg === '.' || seg === '..' || seg.includes('\\')) return null
-  }
-  return 'city/' + raw.join('/')
+  // Keep the legacy inventory for old clients. A bad revision or a missing
+  // object never falls back to another release (including the legacy keys).
+  const key = raw.join('/')
+  const match = /^(?:r\/([a-f0-9]{64})\/)?(.+)$/.exec(key)
+  if (!match) return null
+  const [, revision, name] = match
+  const bundle = /^(?:paths|timetable|network|horizon|kartta|piers|traffic|walkers|marine|signals|metro)\.rc$/
+  const tile = /^tiles\/-?\d+_-?\d+\.rc$/
+  const known = ['city.json', 'fronts.json', 'map.webp'].includes(name)
+  if (!known && !bundle.test(name) && !tile.test(name) && !(revision && (name === 'release.json' || name === 'metro-world.rc'))) return null
+  return 'city/' + key
 }
 
 async function serveCity(context, headOnly) {

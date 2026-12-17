@@ -21,7 +21,7 @@ const path=process.env.METRO_FILE??'web/city/metro.rc'
 test('each packed exit has a distinct nearby street transfer',{skip:!existsSync(path)},()=>{
   const {stations}=readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()))
   const points=accessPoints(stations)
-  assert.equal(points.length,new Map([[3,6],[5,10],[6,15],[7,17],[8,18],[9,20],[10,21]]).get(stations.length))
+  assert.equal(points.length,new Map([[3,6],[5,10],[6,15],[7,17],[8,18],[9,20],[10,21],[11,25],[12,27]]).get(stations.length))
   if(stations.length>=8){
     const door=points.find(p=>p.station==='1000108')
     assert.ok(door)
@@ -53,6 +53,7 @@ test('each packed exit has a distinct nearby street transfer',{skip:!existsSync(
       assert.ok(Math.abs(p.y-e.y)<.1)
     }
     assert.ok(Number.isFinite(p.bearing))
-    assert.ok(p.key==='12-0'||p.key==='12-1')
+    if(station.id==='2000101')assert.equal(p.key,'15-0')
+    else assert.ok(p.key==='12-0'||p.key==='12-1')
   }
 })
