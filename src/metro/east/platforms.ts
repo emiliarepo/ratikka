@@ -1,0 +1,110 @@
+import type { Batch, Point } from '../stations/frame.js'
+
+type Block=(x:number,z:number,radius:number)=>void
+type Sign=(a:Point,b:Point,h:number,row:number)=>void
+const pale=0xfff8e6, bright=[1.6,1.6,1.6,1.6], dark=0x32363c
+
+// Hakaniemi: double-sided information spine with a curved, ash slatted
+// bench returning around each end. Keep the stair approaches open.
+export function hakaniemiSeating(b:Batch,x:number,high:boolean,block:Block,sign:Sign,diagram:number) {
+  const box=b.box.bind(b)
+  for(const d of [-1.47,-.74,0,.74,1.47])block(x+d,0,.74)
+  box(x,0,0,2.89,.41,.69,dark)
+  box(x,.34,0,2.95,.072,1.22,0x646764)
+  box(x,.42,0,2.86,2.06,.4,0x393e47)
+  box(x,2.48,0,2.98,.09,.48,dark)
+  const slats=high?7:4, width=.505/slats
+  for(const s of [-1,1]){
+    sign([x-s*1.35,1.88,s*.21],[x+s*1.35,1.88,s*.21],.52,0)
+    sign([x-s*1.35,.96,s*.21],[x+s*1.35,.96,s*.21],.85,diagram)
+    box(x,.9,s*.219,2.72,.035,.056,pale)
+    box(x,2.4,s*.219,2.72,.024,.056,pale)
+    for(let i=0;i<slats;i++){
+      const r=.21+width*i, R=r+.86*width
+      const oak=i%2?0xc38b51:0xc99662
+      box(x,.411,s*(r+R)/2,2.9,.055,R-r,oak)
+      const n=high?13:7
+      for(let j=0;j<n;j++){
+        const point=(k:number,r:number,y:number):Point=>[x+s*(1.45+Math.sin(k*Math.PI/n)*r),y,Math.cos(k*Math.PI/n)*r]
+        b.quad(point(j,r,.466),point(j,R,.466),point(j+1,R,.466),point(j+1,r,.466),oak)
+        if(i===slats-1)b.quad(point(j,R,.411),point(j,R,.466),point(j+1,R,.466),point(j+1,R,.411),
+          oak,[.45,.93,.87,.4])
+        if(!i)b.quad(point(j,.38,.01),point(j,.38,.45),point(j+1,.38,.45),point(j+1,.38,.01),dark)
+      }
+    }
+    for(let i=0;i<4;i++)box(x,.52+.077*i,s*.225,2.82,.064,.046,0xbb8657)
+    box(x+s*1.17,.43,0,.042,.216,1.05,0x9ca3a6)
+  }
+}
+
+// Sörnäinen: finish and block the short faces too. With only long-side
+// collision rows a walker could enter the rock from a cross-passage.
+export function kurviEnds(b:Batch,start:number,end:number,half:number,enamel:number,block:Block) {
+  const count=Math.ceil(2*half/1.1), span=2*half/count
+  for(const s of [-1,1]){
+    const x=s<0?start:end
+    for(let i=0;i<count;i++){
+      const z=-half+i*span+.018, d=z+span-.036
+      block(x-s*.44,(z+d)/2,.71)
+      for(let row=0;row<3;row++){
+        const y=.22+row*.66,u=x+s*.055
+        b.quad([u,y,z],[u,y,d],[u,y+.635,d],[u,y+.635,z],enamel,[.6,.6,.87,.87])
+      }
+    }
+    b.box(x+s*.045,0,0,.074,.216,2*half,0x47494e)
+    b.box(x+s*.045,2.22,0,.08,.25,2*half,0xebe6d9)
+    b.box(x+s*.045,2.47,0,.08,.4,2*half,0xc93320)
+    for(const k of [-1,1])b.box(x+s*.055,0,k*(half+.048),.124,2.87,.124,0x686661)
+  }
+}
+
+// REDI: rail-side suspended metal screen and warm tube, with the clear
+// skylight and a row of shallow pendant lights over each waiting aisle.
+export function rediLight(b:Batch,v:(d:number)=>number,high:boolean) {
+  const count=high?32:14
+  const w=3.46/count
+  for(let i=0;i<count;i++){
+    const z=v(-3.59+(i+.5)*w)
+    b.quad([-77,17.05,z-w*.375],[20,17.05,z-w*.375],[20,17.05,z+w*.375],[-77,17.05,z+w*.375],0x64676a)
+  }
+  for(const d of [-.22,-3.55])b.box(-28.5,17.04,v(d),97,.21,.084,dark)
+  for(let j=0;j<16;j++){
+    const x=-74+6*j,z=v(3.43)
+    b.box(x,17.03,v(-1.85),.07,.082,3.54,0x4c5256)
+    b.box(x,16.988,v(-.4),5.87,.065,.13,dark)
+    b.quad([x-2.85,16.985,v(-.45)],[x+2.85,16.985,v(-.45)],
+      [x+2.85,16.985,v(-.35)],[x-2.85,16.985,v(-.35)],pale,bright)
+    if(Math.min(...[-55,-24.5,4].map(d=>Math.abs(x-d)))<.7)continue
+    b.box(x,16.57,z,.043,1.27,.043,dark)
+    const n=high?12:6
+    const point=(i:number,r:number,y:number):Point=>[x+Math.cos(i*2*Math.PI/n)*r,y,z+Math.sin(i*2*Math.PI/n)*r]
+    for(let i=0;i<n;i++){
+      b.quad(point(i,.17,16.53),point(i+1,.17,16.53),point(i+1,.32,16.72),point(i,.32,16.72),
+        0x827f7b,[.61,.71,.99,.96])
+      b.quad(point(i,.165,16.526),point(i+1,.165,16.526),[x,16.525,z],[x,16.525,z],pale,bright)
+    }
+  }
+}
+
+// Kulosaari: patterned suspended screen under the central spine. The two
+// translucent wings stay over the tracks, not over the entire island.
+export function kulosaariSoffit(b:Batch,west:number,east:number,high:boolean) {
+  const mid=(east+west)/2,len=east-west
+  const count=high?25:13
+  for(const side of [-1,1]) {
+    const w=2.15/count
+    for(let i=0;i<count;i++){
+      const z=i*w*side, z1=z+w*.76*side
+      b.quad([west,3.52,z],[east,3.52,z],[east,3.52,z1],[west,3.52,z1],i%5===1?0x878683:0x72716d)
+    }
+    for(let x=west;x<east;x+=2){
+      b.box(x,3.504,side*1.07,.042,.025,2.13,dark)
+      if((x-west)%4===0){
+        const z=side*1.15
+        b.box(x+2,3.476,z,3.68,.04,.135,0xadb3b7)
+        b.quad([x+.2,3.47,z-.053],[x+3.8,3.47,z-.053],[x+3.8,3.47,z+.053],[x+.2,3.47,z+.053],pale,bright)
+      }
+    }
+    b.box(mid,3.436,side*2.17,len,.448,.069,0x424649)
+  }
+}
