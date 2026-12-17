@@ -49,12 +49,14 @@ function batch() {
   return {quad,finish}
 }
 
-function build(width:number,full:boolean,side:number):Parts {
+type Shelter='post'|'standard'|'korkeasaari'
+function build(width:number,shelter:Shelter,side:number):Parts {
+  const full=shelter!=='post', island=shelter==='korkeasaari'
   const body=batch(), glass=batch(), lamps=batch(), print=batch(), leds=batch()
-  function box(x:number,y:number,z:number,w:number,h:number,l:number,color:ColorRepresentation,target=body,open?:'front'|'ends') {
+  function box(x:number,y:number,z:number,w:number,h:number,l:number,color:ColorRepresentation,target=body,open?:'front'|'ends',rise=0) {
     const a=x-w/2,b=x+w/2,c=y-h/2,d=y+h/2,e=z-l/2,f=z+l/2
-    const A:Point=[a,c,e],B:Point=[b,c,e],C:Point=[b,c,f],D:Point=[a,c,f]
-    const E:Point=[a,d,e],F:Point=[b,d,e],G:Point=[b,d,f],H:Point=[a,d,f]
+    const A:Point=[a,c,e],B:Point=[b,c,e],C:Point=[b,c+rise,f],D:Point=[a,c+rise,f]
+    const E:Point=[a,d,e],F:Point=[b,d,e],G:Point=[b,d+rise,f],H:Point=[a,d+rise,f]
     // Open either the track-facing side or both ends for printed faces.
     if(open!=='front') target.quad(A,D,H,E,color)
     target.quad(C,B,F,G,color)
@@ -89,13 +91,13 @@ function build(width:number,full:boolean,side:number):Parts {
     }
     panel(print,x,y,z,w,h,dir,rect)
   }
-  const back=width-.15, front=Math.max(1.53,back-1.94), depth=back-front
+  const back=width-.15, front=Math.max(1.53,back-(island?2.85:1.94)), depth=back-front
   const narrow=width<2
   const flag=narrow?.60:Math.min(.91,width-1.42)
-  const p=narrow?width-stopPostInset:1.41+flag/2, zPole=full?-5.25*side:0
+  const p=narrow?width-stopPostInset:1.41+flag/2, zPole=full?(island?-7.6:-5.25)*side:0
   const lift=full?0:.36, py=2.86+lift
   round(p,(py-.45)/2,zPole,.047,py-.45,steel)
-  round(p,.06,zPole,.134,.12,rubber)
+  round(p,island?.02:.06,zPole,.134,island?.20:.12,rubber)
   round(p,.3,zPole,.081,.48,steel)
   for(const y of [.53,1.04,1.10,2.24]) round(p,y,zPole,.058,.033,silver)
   // Stacked double-sided plates in a slim tubular carrier.
@@ -119,6 +121,49 @@ function build(width:number,full:boolean,side:number):Parts {
       round(p,1.34,1.16,.04,2.68,steel)
       round(p,.053,1.16,.095,.106,rubber)
     }
+  } else if(island) {
+    const frame=0x252b30, mid=(front+back)/2
+    // Two folded green roofs share a valley. Keep the rear open at the centre.
+    for(const s of [-1,1]){
+      for(const i of [0,1]){
+        const z=s*(1.65+i*3.3), rise=s*(i?-.39:.39)
+        const y=2.91-rise/2
+        box(mid,y,z,depth+.22,.19,3.3,frame,body,undefined,rise)
+        box(mid,y+.11,z,depth+.08,.06,3.24,0x718044,body,undefined,rise)
+        for(const x of [front+.23,back-.28])
+          box(x,y-.105,z,.055,.022,3.24,0xffe6b3,lamps,undefined,rise)
+      }
+      for(const [u,h] of [[3.3,3.02],[6.45,2.65]]){
+        for(const x of [front+.12,back]){
+          box(x,h/2,s*u,.094,h,.094,frame)
+          box(x,.04,s*u,.17,.18,.17,frame)
+        }
+        box(mid,h-.06,s*u,depth,.12,.1,frame)
+      }
+      // Glazed wind screens with a dotted safety pattern.
+      for(const [x,z,X,Z] of [[back,1.35,back,3.3],[back,3.3,back,6.45],[back,6.45,front+.12,6.45]]){
+        const w=Math.hypot(X-x,Z-z), n=Math.ceil(w/.12)
+        glass.quad([x,.17,s*z],[X,.17,s*Z],[X,2.5,s*Z],[x,2.5,s*z],0x86afb9)
+        for(const y of [.15,2.5])box((x+X)/2,y,s*(z+Z)/2,Math.abs(X-x)+.05,.055,Math.abs(Z-z)+.05,frame)
+        for(const y of [.95,1.5])for(let i=0;i<n;i++){
+          const t=(i+.5)/n
+          box(x+(X-x)*t,y,s*(z+(Z-z)*t),.035,.035,.035,enamel)
+        }
+      }
+      for(const z of [1.35,4.88])box(back,1.33,s*z,.052,2.37,.052,frame)
+      for(const z of [3.65,5.95]){
+        box(back-.32,.19,s*z,.42,.55,.09,frame)
+        box(back-.08,.68,s*z,.08,.54,.09,frame)
+      }
+      for(let i=0;i<5;i++)box(back-.15-i*.095,.49,s*4.8,.086,.055,2.74,wood[i])
+      box(back-.13,.93,s*4.8,.15,.105,2.74,wood[2])
+    }
+    for(const z of [.82,1.46])box(dx,2.76,z,.06,.36,.065,frame)
+    box(back-.07,1.44,-2.32,.1,1.25,1.57,frame)
+    panel(print,back-.125,1.44,-2.32,1.45,1.124,0,[.375,0,.625,.75])
+    box(back-.17,2.08,-2.32,.3,.04,1.59,frame)
+    box(back-.23,2.05,-2.32,.08,.02,1.46,0xfff6df,lamps)
+    box(back-.12,.94,2.32,.18,.12,1.94,wood[1])
   } else {
     const mid=(front+back)/2
     // Folded aluminium edge, recessed sedum tray, timber soffit and lighting.
@@ -324,10 +369,11 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   platform='1',line='12',destination='Laajasalo',destinationSV=swedish(destination),zone='',width=3.8,side=1,compact=false,scale=1}:StopOptions={}) {
   if(!Number.isFinite(width)||width<1.4) throw new RangeError('Stop needs at least 1.4 m for a clear walking strip')
   const full=!compact && width>=2.85
-  const key=[width,full,side].join('/')
+  const shelter:Shelter=!full?'post':code==='H0872'||code==='H0873'?'korkeasaari':'standard'
+  const key=[width,shelter,side].join('/')
   let cached=stock.get(key)
   if(!cached){
-    cached=build(width,full,side)
+    cached=build(width,shelter,side)
     stock.set(key,cached)
   }
   const parts=cached
@@ -361,11 +407,12 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
     printedBody.userData.wash=wash
     printedBody.onBeforeCompile=shader=>{
       shader.uniforms.stopWash=wash
+      shader.uniforms.stopEnd={value:shelter==='korkeasaari'?6.6:4.23}
       shader.vertexShader='varying vec3 stopPos;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>', '#include <begin_vertex>\nstopPos=position;')
-      shader.fragmentShader='varying vec3 stopPos; uniform float stopWash;\n'+shader.fragmentShader.replace(
+      shader.fragmentShader='varying vec3 stopPos; uniform float stopWash,stopEnd;\n'+shader.fragmentShader.replace(
         '#include <opaque_fragment>', `
-          float lit=(1.0-smoothstep(3.55,4.23,abs(stopPos.z)))
+          float lit=(1.0-smoothstep(stopEnd-.68,stopEnd,abs(stopPos.z)))
                   *(1.0-smoothstep(2.64,2.71,stopPos.y));
           outgoingLight += diffuseColor.rgb * vec3(.59,.48,.36) * stopWash * lit;
           #include <opaque_fragment>

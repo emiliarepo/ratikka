@@ -179,6 +179,35 @@ export function localSurface(tile:Pick<Tile,"key"|"h"|"ground"|"blocked"|"dim"|"
 export const platformRamp=(length:number,flatLength=24.97)=>clamp((length-flatLength)/2,.6,2.3)
 export const platformHeight=(s:number,length:number,flatLength?:number)=>.27-.285*(1-clamp(Math.min(s,length-s)/platformRamp(length,flatLength),0,1))
 
+// Packed paving offsets from rail level across the Korkeasaari entrances.
+// The east end of H0872 rises towards the pavement behind the platform.
+export function platformProfile(d:Platform){
+  const length=d.end-d.start
+  if(d.code!=='H0872'&&d.code!=='H0873'){
+    return {ramp:platformRamp(length,d.flatLength),split:length<34||d.flatLength!==undefined,
+      cuts:[],height:(s:number)=>platformHeight(s,length,d.flatLength)}
+  }
+  const ramp=8.5
+  // Cross-sections in metres [distance from track, start offset, end offset].
+  const toe=d.code==='H0872'?[
+    [3,-.039,-.034],[4,-.040,-.014],[4.5,-.040,.006],[5,-.044,.027],
+    [5.5,-.049,.057],[6,-.058,.087],[6.35,-.065,.104],
+  ]:[[6.35,-.038,-.033]]
+  const cuts=toe.slice(0,-1).map(row=>row[0])
+  function height(s:number,q:number){
+    const distance=Math.min(s,length-s)
+    if(distance>=ramp)return .27
+    const end=s<length/2?1:2
+    let y=toe[0][end]
+    for(let i=1;i<toe.length&&q>toe[i-1][0];i++){
+      const a=toe[i-1],b=toe[i]
+      y=mix(a[end],b[end],Math.min(1,(q-a[0])/(b[0]-a[0])))
+    }
+    return mix(y,.27,Math.max(0,distance/ramp))
+  }
+  return {ramp,split:true,cuts,height}
+}
+
 // One post between the centre and forward vestibules, inside the rear kerb.
 export const stopPostAlong=2.65
 export const stopPostInset=.33
@@ -214,8 +243,8 @@ export interface Crossing extends Mesh {
   rim:number[][]; flanks?:number[][][]
 }
 export interface LevelPaths {bridges:Bridge[]; platforms:Platform[]; crossings?:Crossing[]}
-type Segment = {a:Sample; b:Sample; j:number; n:number; ds:number; length:number} &
-  ({platform:true; obj:Platform}|{platform:false; obj:Bridge})
+type Segment = {a:Sample; b:Sample; j:number; n:number; ds:number} &
+  ({platform:true; obj:Platform; profile:ReturnType<typeof platformProfile>}|{platform:false; obj:Bridge})
 type Section=(bridge:Bridge,s:number,lateral:number)=>{
   left:number; right:number; kind:string; blocked:boolean; y:number
 }
@@ -305,10 +334,11 @@ export class Levels{
       const length=platform?obj.end-obj.start:obj.b-obj.a
       const n=obj.points.length-1
       const w=platform?obj.width+2:Math.max(obj.left,obj.right)+5
+      const surface=platform?{platform:true,obj,profile:platformProfile(obj)} as const:{platform:false,obj} as const
       for(let j=0;j<n;j++){
         const a=obj.points[j],b=obj.points[j+1]
-        const base={a,b,j,n,ds:length/n,length}
-        const seg:Segment=platform?{...base,obj,platform:true}:{...base,obj,platform:false}
+        const base={a,b,j,n,ds:length/n}
+        const seg:Segment={...base,...surface}
         for(let i=Math.floor((a[0]-w-4)/32);i<=Math.floor((a[0]+w+4)/32);i++){
           for(let k=Math.floor((a[2]-w-4)/32);k<=Math.floor((a[2]+w+4)/32);k++){
             const key=i+4096*k
@@ -344,7 +374,8 @@ export class Levels{
     const segs=this.lookup.get(bin(x,z))
     if(!segs)return null
     let best=null,miss=Infinity
-    for(const {a,b,j,n,ds,length,obj,platform} of segs){
+    for(const seg of segs){
+      const {a,b,j,n,ds,obj,platform}=seg
       const {t,lateral}=project(x,z,a,b)
       const error=Math.abs(t-clamp(t,0,1))
       if(error>Math.min(.5,miss)||t<0&&j===0||t>1&&j===n-1)continue
@@ -355,7 +386,7 @@ export class Levels{
         if(q<1.35 || q>1.35+obj.width)continue
         const blocked=obj.width<2&&obj.s!==undefined&&
           (s+obj.start-obj.s-stopPostAlong)**2+(q-1.35-obj.width+stopPostInset)**2<(radius+.047)**2
-        level={y:platformHeight(s,length,obj.flatLength),blocked,kind:'platform',id:16}
+        level={y:seg.profile.height(s,q),blocked,kind:'platform',id:16}
       }else{
         if(!this.section)throw Error("Bridge section required")
         level=this.section(obj,s,lateral)

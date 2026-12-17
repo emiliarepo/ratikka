@@ -55,3 +55,27 @@ test('waiting passengers cross a 12 cm sill gap at low and high frame rates',()=
     walkers.dispose()
   }
 })
+
+test('Korkeasaari ramps meet the paving across both ends and stay flat at the outer doors',()=>{
+  // Paving heights relative to rail at 3 and 5.5 m from the track centre.
+  for(const [code,length,start,end,doors] of [
+    ['H0872',76.16,[-.039,-.049],[-.034,.057],[32.888,62.202]],
+    ['H0873',73.01,[-.038,-.038],[-.033,-.033],[33.472,62.782]],
+  ] as const){
+    const platform:Platform={track:'12',code,start:0,end:length,width:5,side:1,
+      points:Array.from({length:49},(_,i)=>[length*i/48,5,0,1,0])}
+    const ground=new Ground({cells:[]},{bridges:[],platforms:[platform]})
+    for(const [x,dir,paving] of [[0,1,start],[length,-1,end]] as const){
+      for(const [i,z] of [3,5.5].entries()){
+        let y=ground.surface(x,z).y
+        assert.ok(Math.abs(y-5-paving[i])<.002,`${code} at ${x},${z} meets paving`)
+        for(let j=1;j<=100;j++){
+          const next=ground.surface(x+dir*j/10,z).y
+          assert.ok(Math.abs(next-y)<.004,`${code} ramp exceeds 4% relative to rail`)
+          y=next
+        }
+      }
+    }
+    for(const x of doors)for(const edge of [-.7,.7])assert.equal(ground.surface(x+edge,2.1).y,5.27)
+  }
+})
