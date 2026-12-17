@@ -340,6 +340,22 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
              Object.assign(j.person,{x,y,z})
             }""",p['entrance'])
             click('exits','#underground')
+            # Same-bank Keilaniemi branches must be offered as a pair;
+            # Aalto's two physically separate ends must never be conflated.
+            if p['station'] in ('2000101','2000102'):
+                names={'A':'Keilaniementori','F':'Keilasatama','B':'Keilaportti','G':'Keilaranta'}
+                letters='AF' if p['label'] in 'AF' else 'BG'
+                if p['station']=='2000102':
+                    names={'A':'A Bloc · Otaniementie / Otnäsvägen','B':'Tietotie 4 / Datavägen 4'}
+                    letters=p['label']
+                entries=page.locator('.metro-exits [data-exit]')
+                assert entries.count()==len(letters),p
+                for target in links_expected:
+                    if target['station']!=p['station'] or target['label'] not in letters:
+                        continue
+                    button=page.locator(f'.metro-exits [data-exit="{target["entrance"]}"]')
+                    assert button.inner_text().startswith('Exit '+target['label']),p
+                    assert button.locator('small').inner_text()==names[target['label']],p
             if p['entrance']=='n1369465775':
                 label=page.locator('.metro-exits [data-exit="n1369465775"]').inner_text()
                 assert label.startswith('Via B') and 'Kaivopiha' in label,label

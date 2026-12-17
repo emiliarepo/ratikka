@@ -1,4 +1,4 @@
-"""Replay all four physical Keilaniemi streets in the opt-in eleven-stop build."""
+"""Replay all four Keilaniemi streets and both terminal and through-service previews."""
 from argparse import ArgumentParser
 import math
 from pathlib import Path
@@ -74,8 +74,8 @@ HARNESS = """hz=>{
   }
   window.boardEast=()=>{
     const j=a.metro.journey
+    const waited=j.wait(0)
     const direction=j.direction
-    const waited=j.wait()
     const can=j.canBoard()
     const board=can&&j.board()
     draw()
@@ -83,8 +83,9 @@ HARNESS = """hz=>{
   }
   window.arriveWest=()=>{
     const service=c.service,route=service.routes[1]
-    const end=route.stations.length-1
-    if(route.stations[end].id!=='2000101')throw Error('wrong preview boundary')
+    const end=route.stations.findIndex(s=>s.id==='2000101')
+    if(route.stations[end-1]?.id!=='1000119')throw Error('missing Keilaniemi approach')
+    const last=end===route.stations.length-1
     c.begin({mode:'ride',time:11.5*3600,direction:1,index:end-1})
     const j=a.metro.journey,origin=j.station.id
     let stopped=false
@@ -92,10 +93,30 @@ HARNESS = """hz=>{
       j.advance(1/hz,{})
       if(j.station.id==='2000101'&&j.train?.stop===end){
         stopped ||= j.train.speed<.0001&&j.train.doors>.94
+        if(!last&&stopped){
+          const train=j.train.run.id
+          if(!j.alight()||j.nearerTrack()!==1)throw Error('wrong westbound platform')
+          window.throughRun=train
+        }
       }
     }
     draw()
     return [origin,j.station.id,j.walking,j.person.y,stopped,j.direction]
+  }
+  window.continueWest=()=>{
+    const j=a.metro.journey
+    if(!j.board()||j.train.run.id!==window.throughRun||j.direction!==1)
+      throw Error('cannot reboard the same westbound service at Keilaniemi')
+    const end=j.route.stations.length-1
+    if(j.route.stations[end].id!=='2000102')throw Error('wrong preview terminus')
+    let open=false
+    for(let i=0;i<300*hz&&!j.walking;i++){
+      j.advance(1/hz,{})
+      if(j.station.id==='2000102'&&j.train?.stop===end)
+        open ||= j.train.speed===0&&j.train.doors>.94
+    }
+    draw()
+    return [j.station.id,j.walking,j.arrived,open,j.direction,j.nearerTrack(),j.canBoard()]
   }
 }"""
 
@@ -200,6 +221,11 @@ def run(browser, url, hz, quality, out):
     assert west==['1000119','2000101',True,-20,True,1],west
     snap('train-arrived-west')
     print(hz,'westbound from Koivusaari: berth, doors and disembark PASS',flush=True)
+    if page.evaluate('ratikka.subway.data.stations.length')>11:
+        onward=page.evaluate('continueWest()')
+        assert onward==['2000102',True,True,True,1,1,False],onward
+        snap('same-train-aalto-terminus')
+        print(hz,'westbound reboard: same train and Aalto terminal alighting PASS',flush=True)
     assert not errors,errors[:5]
     page.close()
 

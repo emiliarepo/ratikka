@@ -1,4 +1,4 @@
-# Keilaniemi: 11-stop public preview
+# Keilaniemi: private 11- and 12-stop previews
 
 This is an opt-in Keilaniemi station build, not a production release. The existing eight- and ten-stop packs neither register this station nor hide its four source city buildings. The preview uses the existing runtime data from [western expansion prep](metro-west-next.md). The exact 11-stop metro file tested here has SHA-256 093f7db074a24ce9806671053977ffbcd25c0eb7cc3b2334442d9090b2526dc7.
 
@@ -33,3 +33,11 @@ Build with the eleven-stop preview installed in a local test city. Keep the 8/10
 The source-independent walker suite covers 29 checks, including convergence from all three moving lanes at 15/60 Hz and exact geometry alignment. The renderer probe exercises both banks, both corridors, physical floor/roof and the four thresholds in Light and High: 3,816 interior rays, 36 jamb rays in each tier, minimum 2.665 m clearance on the checked lines. The game browser replay walks all four real doors to the platform, returns correctly, crosses both public halls from both sides, boards the eastbound train, and rides from Koivusaari westbound to a full berth, opening doors and disembarking at Keilaniemi. It exercises desktop High and a narrow touch-configured viewport in Light; this is not a physical phone hardware test.\n
 
 Final compatibility run: 108/108 across the focused regression set on the 10-stop build and 105/105 on the 8-stop predecessor. Both are unchanged when installing this optional station package in the code and serving their original data.
+
+
+On the 12-stop preview the same station is no longer the western terminus.
+The browser test now disembarks from the Koivusaari run, boards **that same
+westbound train** at Keilaniemi, and checks that it reaches Aalto-yliopisto,
+opens its doors and ends the ride on the correct side. There must be no
+onward boarding at Aalto-yliopisto. The 11-stop control still exercises the
+earlier end-of-service at Keilaniemi.
