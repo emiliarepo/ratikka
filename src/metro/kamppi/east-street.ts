@@ -225,10 +225,7 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   for(const d of [-1,1]){
     finish.box(lip+.23,E+2.29,v0+d*1.33,.16,.123,.22,0x282f34)
     finish.box(lip+.32,E+2.31,v0+d*1.33,.033,.079,.063,d===1?0xee3d28:0x26ce79)
-    for(let i=0;i<19;i++){
-      const v=v0+d*(2.76+i*.076)
-      finish.box(lip+.20,E+.12,v,.105,2.93,.071,0x967045)
-    }
+    structural.box(lip+1.32,E,v0+d*rail*1.5,.087,1.04,.087,0x858681)
   }
   for(const u of [-51.6,-47.71]){
     for(let i=0;i<21;i++)finish.box(u,E+.14,20+i*.1,.085,2.55,.069,0xc9945e)
