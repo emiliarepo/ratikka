@@ -1,10 +1,15 @@
-import {CanvasTexture,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,Plane,RepeatWrapping,ShapeUtils,SRGBColorSpace,Vector2,Vector3} from 'three'
+import {CanvasTexture,Group,Mesh,Plane,RepeatWrapping,ShapeUtils,SRGBColorSpace,Vector2,Vector3} from 'three'
 import {Batch,stationFrame,type Station,type Point} from '../stations/frame.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {cutStreetShell} from '../access/shell-opening.js'
 import type {StreetPortal,StreetThreshold} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
+import {concourseSigns} from '../access/concourse-signs.js'
+import {hallStrip,exitBoard} from '../stations/wayfinding.js'
+import {furnishTicketHall} from '../passage/hall.js'
+import {harbourClock} from './clock.js'
+import {westPanels} from './panels.js'
 import {HARBOUR_A,HARBOUR_B} from './junction.js'
 import {createHarbourLifts,harbourLiftBack,harbourLiftCarHalfWidth,harbourLiftDoors,harbourLiftFront} from './ruoholahti-lifts.js'
 
@@ -91,9 +96,10 @@ const walkStart=(d:StreetThreshold):Point=>{
 }
 const pt=([s,d]:XY,y:number):Point=>[s,y,d]
 const triangleFloor=(batch:Batch,poly:XY[],y:(p:XY)=>number,tint:number)=>{
+  const light=([s,h,d]:Point)=>Math.abs(h-upper[1])>.2?1:.89+.4*Math.max(0,1-(s-west)/7,1-(d+4.4)/4)
   for(const [a,b,c] of ShapeUtils.triangulateShape(poly.map(p=>new Vector2(...p)),[])){
     const A=pt(poly[a],y(poly[a])), B=pt(poly[b],y(poly[b])), C=pt(poly[c],y(poly[c]))
-    batch.quad(A,B,C,C,tint)
+    batch.quad(A,B,C,C,tint,[light(A),light(B),light(C),light(C)])
   }
 }
 const sides=[-1,1] as const
@@ -125,8 +131,9 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     [8.05,harbourLiftFront],[.66,harbourLiftFront],[-1.13,4.13],...streetHall.slice(8)]:streetHall
   const inHall=(p:XY)=>planContains(p,plan)
   model.name='Ruoholahti: Itämerenkatu and Itämerenkuja into one hall'
-  const stone=hallStone(),wall=new Batch(world),floor=new Batch(world,stone),glass=new Batch(world),fixtures=new Batch(world)
-  const dark=0x3b4649, pale=0xe6e5db,steel=0x879193,rock=0x54595a,granite=0xbdbbb2
+  const stone=hallStone(),wall=new Batch(world),glass=new Batch(world),fixtures=new Batch(world)
+  const floor=new Batch(world,stone,undefined,([s,,d])=>[s/2.1,d/2.1])
+  const dark=0x303435,pale=0xe6e5db,steel=0xa4a4a1,rock=0x616061,granite=0xdedbd1
   const body=wall.box.bind(wall),trim=fixtures.box.bind(fixtures)
   const ceil=upper[1]+3.63
   const meshLevels=[2.80,3.075,3.35,3.69,4.06,4.44,4.82,5.2,5.57,5.95,6.23,6.45]
@@ -163,11 +170,11 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
         continue
       }
       if(view){
-        face(wall,0,.17,0x798080);face(glass,.17,2.71,0x9eb5bc);face(wall,2.71,3.55,dark)
+        face(wall,0,.17,0x798080);face(glass,.17,2.71,0x9eb5bc);wall.quad(pt(a,ay+2.71),pt(b,by+2.71),pt(b,ceil),pt(a,ceil),dark)
         for(const y of [.16,1.03,2.63])face(fixtures,y,y+.055,steel)
         body(a[0],ay,a[1],.07,ceil-ay,.064,dark)
       }else{
-        face(wall,0,.14,0x676866);face(wall,.14,1.73,tint)
+        face(wall,0,.14,0x676866);face(wall,.14,1.739,tint)
         wall.quad(pt(a,ay+1.739),pt(b,by+1.739),pt(b,ceil),pt(a,ceil),tint,[.8,.83,.95,.96])
         for(const y of [.485,.86,1.28,2.15,2.57,3.02])face(fixtures,y,y+.009,0x9b9d97)
       }
@@ -178,25 +185,39 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     if(a[0]===0&&b[0]===0)continue
     const A=a[0]===west&&b[0]===west,B=a[1]===south&&b[1]===south
     const cabin=withLifts&&a[1]===harbourLiftFront&&b[1]===harbourLiftFront
-    outline(a,b,0xb8bab2,A?[{axis:1,a:-2.935,b:1.535}]:B?[{axis:0,a:-15.348,b:-12.988}]:
+    outline(a,b,0xd6d4cc,A?[{axis:1,a:-2.935,b:1.535}]:B?[{axis:0,a:-15.348,b:-12.988}]:
       cabin?harbourLiftDoors.map(s=>({axis:0,a:s-.64,b:s+.64,height:2.16})):[],A||B||i<5)
   }
   const textures:(()=>void)[]=[]
-  function sign(a:Point,b:Point,caption:string,note:string,height=.46){
-    if(typeof document==='undefined')return
-    const canvas=document.createElement('canvas');canvas.width=768;canvas.height=100
-    const c=canvas.getContext('2d')!
-    c.fillStyle='#ca2b21';c.fillRect(0,0,768,62);c.fillStyle='#f2f1e6';c.fillRect(0,62,768,38)
-    c.font='700 38px sans-serif';c.fillStyle='#fff';c.fillText(caption,22,45,730)
-    c.font='700 26px sans-serif';c.fillStyle='#174453';c.fillText(note,22,90,730)
-    const t=new CanvasTexture(canvas);t.colorSpace=SRGBColorSpace;const bch=new Batch(world,t)
-    bch.quad(a,b,[b[0],b[1]+height,b[2]],[a[0],a[1]+height,a[2]],0xffffff)
-    const d=bch.finish(model);textures.push(()=>{d();t.dispose()})
+  const hardware=new Batch(p=>p),signs=concourseSigns(hardware,station.fi,station.sv)
+  const along:XY=[u,v],back:XY=[-u,-v],north:XY=[-nx,-nz],out:XY=[nx,nz]
+  const xy=(s:number,d:number):XY=>{const [x,,z]=world([s,0,d]);return [x,z]}
+  signs.face(xy(west-.152,-.7),along,6.45,4.72,.46,{letter:'A',fascia:true})
+  signs.face(xy(-14.18,south+.122),north,6.48,2.60,.37,{letter:'B',fascia:true})
+  signs.face(xy(west+.07,-.7),back,6.57,2.83,.4,['A','Itämerenkatu','Östersjögatan','↑'])
+  signs.face(xy(-14.18,south-.12),out,6.57,2.48,.36,['B','Itämerenkuja','Östersjögränden','↑'])
+  signs.hanging(xy(-10.62,-.52),along,upper[1],2.96,'platform',['A','Itämerenkatu','Östersjögatan','↑'],3.63)
+  signs.hanging(xy(-10.62,1.73),along,upper[1],1.39,'name',['B','','','←'],3.63)
+  if(lifts){
+    signs.hanging(xy(.96,3),along,upper[1],1.37,'lift',['A B','','','↑'],3.63)
+    signs.hanging(xy(10.65,12.31),back,foot[1],1.54,'lift','platform',3.26)
+    signs.hanging(xy(6.39,8.35),north,foot[1],2.42,['A B','Hissit','Hissar','↑'],'platform',3.26)
   }
-  // The street-facing spread is broad and recessed; the side door is not
-  // a cloned station. Frames, awnings and outside posts are at real heights.
-  sign([west-.034,6.45,-3.09],[west-.034,6.45,1.63],'M  Ruoholahti · Gräsviken','A   Itämerenkatu · Östersjögatan')
-  sign([-15.47,6.48,south+.039],[-12.86,6.48,south+.039],'M  Ruoholahti','B   Itämerenkuja · Östersjögränden',.37)
+  let dial:ReturnType<typeof harbourClock>|undefined
+  if(typeof document!=='undefined'){
+    const relative=([s,y,d]:Point)=>world([s,y+upper[1],d])
+    const skin=westPanels(relative,station,'A',quality==='high'),plain=new Batch(relative)
+    const hall=furnishTicketHall(station,'A',-11.35,2.28)
+    hall.ceiling=ceil-upper[1]
+    dial=harbourClock(hall,plain,skin,relative,model)
+    skin.panel('map',[-5.20,.85,4.38],[-6.84,.85,4.38],[-6.84,2.05,4.38],[-5.20,2.05,4.38])
+    for(let s=-17.27;s<-.55;s+=.65)for(let d=-4.25;d<6.32;d+=.65){
+      if(!inHall([s,d])||!inHall([s+.65,d+.65])||!inHall([s+.65,d])||!inHall([s,d+.65]))continue
+      const y=hall.ceiling-.009
+      skin.panel('grid',[s,y,d],[s+.65,y,d],[s+.65,y,d+.65],[s,y,d+.65],0xffffff,undefined,[0,1/7,0,.25])
+    }
+    textures.push(skin.finish(model),plain.finish(model))
+  }
   for(const z of [-3.04,1.63])body(west-.036,upper[1],z,.091,2.83,.093,dark)
   body(west-.047,upper[1]+2.71,-.72,.173,.14,4.77,steel)
   body(west+.45,upper[1]+3.59,-.73,4.36,.225,6.26,dark)
@@ -205,26 +226,41 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   for(const s of [-15.42,-12.91])body(s,harbourB.point[1],south+.033,.073,2.71,.096,dark)
   body(-14.18,6.46,south,.2,.078,2.57,steel)
   body(-14.18,harbourB.point[1]+3.13,south-.12,2.76,.17,1.65,dark)
-  for(let s=-16.55;s<-.82;s+=.65)for(let d=-3.14;d<3.24;d+=.65){
-    if(!inHall([s,d])||!inHall([s+.57,d+.52]))continue
-    trim(s+.28,ceil-.027,d,.56,.026,.014,0x8f9290)
-    trim(s,ceil-.026,d+.27,.014,.026,.54,0x8f9290)
-    if(Math.round((s+16.55)/.65)%4===0&&d<2.65)trim(s+.28,ceil-.042,d+.277,.209,.033,.445,0xf7f6e9)
+  for(const s of [-14.8,-12.16,-9.51,-6.9,-4.27,-1.66,1.05,3.54,5.86]){
+    for(const d of [-2.89,-1.52,-.15,1.22,2.59]){
+      if(s>0?d>1.3:!inHall([s,d-.64])||!inHall([s,d+.64]))continue
+      trim(s,ceil-.061,d,.19,.055,1.37,dark)
+      for(const side of sides)trim(s+side*.04,ceil-.07,d,.054,.013,1.29,0xfffcf6)
+    }
+  }
+  for(const y of [.04,.27,2.06,2.21])trim(-3.87,upper[1]+y,4.42,1.15,.036,.035,steel)
+  body(-3.87,upper[1],4.45,1.14,2.21,.06,dark)
+  trim(-3.87,upper[1]+.045,4.41,1.06,2.124,.043,0xa7a9a8)
+  trim(-3.48,upper[1]+1,4.365,.174,.043,.071,steel)
+  body(-7.74,upper[1],3.37,.43,.91,.43,0x254338)
+  trim(-7.74,upper[1]+.91,3.37,.46,.042,.46,steel)
+  trim(-7.74,upper[1]+.953,3.37,.395,.01,.395,0x171f20)
+  for(const d of [-2.86,1.46]){
+    trim(west+.01,upper[1],d,.121,2.704,.063,steel)
+    trim(west-.091,upper[1]+.84,d,.066,.38,.032,dark)
+  }
+  for(let i=0;i<32;i++)trim(west-.29,upper[1]+.002,-2.83+.137*i,.53,.005,.076,0x797977)
+  for(const d of [-3.57,-1.81,-.02,1.78]){
+    trim(-2.51,upper[1],d,.082,.92,.085,steel)
+    trim(-2.51,upper[1]+.88,d,.178,.234,.176,0x0872ab)
+    trim(-2.607,upper[1]+.974,d,.018,.088,.131,0x142434)
+    trim(-2.62,upper[1]+.987,d,.012,.033,.061,0xbce7eb)
+    trim(-2.51,upper[1]+.002,d,.14,.012,1.8,0xd7b56e)
   }
   for(const s of [-8.3,-5.06,-2.03])for(const d of [-3.01,3.22]){
     if(!inHall([s,d]))continue
-    const n=quality==='high'?22:12,r=.16
+    const n=quality==='high'?22:12,r=.18
     for(let j=0;j<n;j++){
       const a=j/n*2*Math.PI,b=(j+1)/n*2*Math.PI
       const p=(t:number,y:number):Point=>[s+r*Math.cos(t),y,d+r*Math.sin(t)]
       wall.quad(p(a,upper[1]),p(b,upper[1]),p(b,ceil),p(a,ceil),0x8b979a,
         [.5+Math.cos(a)**4*.36,.5+Math.cos(b)**4*.36,.71+Math.cos(b)**4*.28,.71+Math.cos(a)**4*.28])
     }
-  }
-  for(const d of [-2.14,0,1.76]){
-    trim(-2.48,upper[1],d,.159,.9,.151,0x798682)
-    trim(-2.52,upper[1]+.84,d,.22,.22,.24,0x0872ab)
-    trim(-2.635,upper[1]+.94,d,.034,.036,.138,0xe0eef0)
   }
   // Stored as distinct, closed modeled lift doors, not fake interactive
   // transfers or an invented east exit through the opposite tunnel.
@@ -234,7 +270,6 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     trim(s,upper[1]+.05,3.752,.015,2.28,.022,dark)
     trim(s-.62,upper[1]+1.02,3.73,.087,.23,.04,0x176583)
   }
-  sign([-1.8,6.25,-1.46],[-1.8,6.25,1.35],'Ruoholahti · Gräsviken','Itään · Österut     Länteen · Västerut')
   // The glazed hall stops at the actual bank bulkhead: the street and
   // office façades may be visible to the left through real glazing but not
   // through an invented opening above the stairs.
@@ -253,12 +288,12 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   const tiles=.144
   for(let i=0;i<39;i++)for(let j=0;j<14;j++){
     const x=stripe+.14+i*tiles,y=lintel+.11+j*tiles
-    const band=(i*2+Math.abs(i-18)+j*3)%23
-    const tint=band<5&&j>1&&j<12?0x204868:band<8?0xa0b3b9:0xe2e5dc
+    const band=Math.max(Math.abs(i-19),Math.abs(j-7)+Math.floor(Math.abs(i-19)/6)*4)
+    const tint=band%4<2?0x13203b:0xe6e5d6
     fixtures.quad([cap-.012,y,x],[cap-.012,y,x+tiles-.003],[cap-.012,y+tiles-.003,x+tiles-.003],
       [cap-.012,y+tiles-.003,x],tint)
   }
-  const belt=createEscalator({run,rise,width:5.4,lanes:3,quality})
+  const belt=createEscalator({run,rise,width:5.4,lanes:3,quality,skirt:'metal'})
   belt.group.position.set(...foot);belt.group.rotation.y=Math.atan2(v,-u);model.add(belt.group)
   const N=Math.ceil(run/(quality==='high'?1.19:1.49))
   const stations=[cap,...Array.from({length:N+1},(_,i)=>i*run/N)].sort((a,b)=>a-b)
@@ -287,33 +322,57 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
       }
     }
   }
-  // Photo-matched transverse fluorescent strips sharpen the suspended grid
-  // without introducing fake lamps floating in the doorway void.
-  for(const s of [-14.8,-12.16,-9.51,-6.9,-4.27,-1.66])
-    for(const d of [-1.27,.21])trim(s,ceil-.048,d,.13,.034,1.41,0xf8f4e7)
+  for(const [s,y] of [[.28,upper[1]],[run-.28,foot[1]]]){
+    for(const [index,d] of harbourLaneCenters.entries()){
+      trim(s,y+2.18,d,.109,.21,.56,0x525354)
+      for(const side of sides){
+        trim(s,y+2.39,d+side*.21,.018,s<1?1.24:.51,.018,steel)
+        trim(s+(s<1?-.06:.06),y+2.24,d+side*.15,.021,.082,.082,(s<1)===(index===2)?0x23ffa1:0xfe473c)
+      }
+    }
+  }
   if(lifts){
     // Continue the red enamel band and ceiling fixture scale seen on the
     // real lift flank, while the physically narrow corridor stays readable.
-    fixtures.quad([.015,6.38,2.297],[7.52,6.38,2.281],[7.52,6.525,2.281],[.015,6.525,2.297],0xbc2b24)
+    trim(4.42,6.42,harbourLiftFront-.084,7.17,.204,.052,0xce241a)
+    trim(4.42,6.31,harbourLiftFront-.084,7.17,.11,.052,pale)
     for(const s of [.64,2.07,3.50,4.93,6.36,7.62])trim(s,ceil-.052,2.958,.126,.045,1.08,0xf9f6ef)
   }
   const lower:XY[]=[[run,stripe],[run,other],[run+1.8,2.05],[run+4.35,1.41],[run+4.35,-1.49],[run+1.75,-3.65]]
   triangleFloor(floor,lower,()=>foot[1],granite)
-  for(const s of sides){
-    const u=s<0?stripe:other,v=s<0?-1.49:1.41
-    wall.quad([run,foot[1],u],[run+4.33,foot[1],v],[run+4.33,foot[1]+4.62,v],[run,foot[1]+4.92,u],0x647583)
+  const centre=(stripe+other)/2
+  for(const d of [stripe,other]){
+    for(const [y,h,c] of [[0,.22,steel],[.22,2.34,0xd1d7d4],[2.56,.18,0xcd231f],[2.74,2.38,rock]])
+      body(run+.61,foot[1]+y,d,1.23,h,.105,c)
+    for(const s of [.04,.625,1.21])trim(run+s,foot[1]+.22,d,.06,2.34,.138,steel)
   }
+  body(run+.61,foot[1]+4.64,centre,1.26,.48,other-stripe,rock)
+  body(run+.692,foot[1]+3.57,centre,.11,1.08,other-stripe,0xbfb5a4)
+  for(let i=0;i<41;i++)for(let j=0;j<7;j++){
+    const d=stripe+.018+i*.143,y=foot[1]+3.61+j*.143
+    const darkBand=Math.abs(i-20)%6<2?j<5:(j+Math.floor(Math.abs(i-20)/6)*2)%6<2
+    fixtures.quad([run+.75,y,d],[run+.75,y,d+.14],[run+.75,y+.14,d+.14],[run+.75,y+.14,d],darkBand?0x17192d:0xf2e5d1)
+  }
+  body(run-.28,foot[1]+2.90,centre,.13,.69,4.38,dark)
+  for(const d of [-2.45,.82])trim(run-.28,foot[1]+3.59,d,.033,1.45,.033,steel)
+  if(typeof document!=='undefined'){
+    const c=document.createElement('canvas');c.width=1024;c.height=154
+    const ctx=c.getContext('2d')!
+    hallStrip(ctx,0,154,station.fi,station.sv,'A')
+    exitBoard(ctx,77,77,['A-B','Hissi','Hiss'],'←',0,512)
+    exitBoard(ctx,77,77,['A-B','',''],'↑',512,512)
+    const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace
+    const board=new Batch(world,t),s=run-.206,y=foot[1]+2.922
+    board.quad([s,y,centre+2.16],[s,y,centre-2.16],[s,y+.65,centre-2.16],[s,y+.65,centre+2.16],0xffffff)
+    const release=board.finish(model)
+    textures.push(()=>{release();t.dispose()})
+  }
+  signs.face(xy(run-.356,centre),along,foot[1]+2.924,4.32,.645,'name')
+  textures.push(signs.finish(model),hardware.finish(model))
   const floorOff=floor.finish(model)
-  if(stone){
-    const tile=(model.children.at(-1) as Mesh).geometry,pos=tile.getAttribute('position'),uv:number[]=[]
-    for(let i=0;i<pos.count;i++){
-      const [s,,d]=local([pos.getX(i),pos.getY(i),pos.getZ(i)]);uv.push(s/2.10,d/2.10)
-    }
-    tile.setAttribute('uv',new Float32BufferAttribute(uv,2))
-  }
-  const wallOff=wall.finish(model),glassOff=glass.finish(model)
-  const pane=model.children.at(-1) as Mesh<never,MeshBasicMaterial>
-  pane.material.transparent=true;pane.material.opacity=.2;pane.material.depthWrite=false
+  const paving=model.children.at(-1)
+  if(paving instanceof Mesh&&!Array.isArray(paving.material))paving.material.setValues({polygonOffset:true,polygonOffsetUnits:-1})
+  const wallOff=wall.finish(model),glassOff=glass.finish(model,.17)
   // Dynamic cabins and their doors have analytic world-space contact; the
   // ordinary hall ray mesh must never cache a moving car at its spawn floor.
   lifts?.group.removeFromParent()
@@ -350,9 +409,9 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   }
   function stationRoomCut(){
     const U=new Vector3(u,0,v),A=new Vector3(nx,0,nz),p=new Vector3(...upper),s=U.dot(p),d=A.dot(p)
-    return [new Plane(U.clone().negate(),s+run-10.5),new Plane(U,-s-run-4.44),
+    return [new Plane(U.clone().negate(),s+run-12.6),new Plane(U,-s-run-1.19),
       new Plane(A.clone().negate(),d+stripe-.05),new Plane(A,-d-other-.05),
-      new Plane(new Vector3(0,-1,0),foot[1]+.028),new Plane(new Vector3(0,1,0),-foot[1]-5.42)]
+      new Plane(new Vector3(0,-1,0),foot[1]+.028),new Plane(new Vector3(0,1,0),-foot[1]-5.75)]
   }
   function terrainCut(x?:number,z?:number,size=0){
     if(x!==undefined&&z!==undefined&&(x> -1742||x+size< -1771||z>755||z+size<740))return ''
@@ -376,8 +435,8 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     fitTile:(tile:Parameters<typeof cutStreetShell>[0])=>cutStreetShell(tile,lifts?{...shell,boxes:[...shell.boxes,
       [[-1756.42,3.73,747.0],[-1742.92,3.94,751.16]]]}:shell),
     streetSight(p:Point){const [s,y,d]=local(p);return (s<4.37||!!lifts&&d>=2.43&&d<harbourLiftFront+.03)&&y>upper[1]-1.92},
-    update(clock:number){belt.update(clock);lifts?.update();model.updateMatrixWorld(true)},
-    dispose(){floorOff();stone?.dispose();wallOff();glassOff();fixturesOff();for(const d of textures)d();belt.dispose();lifts?.dispose();model.removeFromParent();model.clear()},
+    update(clock:number){belt.update(clock);dial?.update(clock);lifts?.update();model.updateMatrixWorld(true)},
+    dispose(){dial?.dispose();floorOff();stone?.dispose();wallOff();glassOff();fixturesOff();for(const d of textures)d();belt.dispose();lifts?.dispose();model.removeFromParent();model.clear()},
   }
   const a:StreetPortal={...common,entrance:HARBOUR_A,label:'A',threshold:harbourA,streetStart:walkStart(harbourA),streetName:'Itämerenkatu 14'}
   const b:StreetPortal={...common,entrance:HARBOUR_B,label:'B',threshold:harbourB,streetStart:walkStart(harbourB),streetName:'Itämerenkuja'}

@@ -1,3 +1,6 @@
+import {approach,geometry,geometryDir,platformModels,walkingRoom} from './fixtures/metro-geometry.mjs'
+import {harbourLiftCentre,harbourLiftDoors} from '../web/metro/west/ruoholahti-lifts.js'
+import {ruoholahtiWestPublic} from '../web/metro/access/native-ruoholahti-area.js'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
@@ -107,4 +110,37 @@ test('Only the exact lower office shell is cut; source and roof keep their ident
     assert.equal(changed.buildings.filter((v,i)=>v!==tile.buildings[i]).length,1)
     await assert.rejects(()=>a.fitTile!({...tile,buildings:tile.buildings.map(b=>b===source?{...b,tri:b.tri.map((v,i)=>i===0?v+1:v)}:b)}),/revision changed/)
   }finally{a.dispose()}
+})
+
+test('Off-centre street crossings connect both lifts and the three escalators to the packed island',{skip:!geometryDir},async()=>{
+  const city=geometry(['-10_3'])
+  const doors=ruoholahtiWestPublic.build('light',city.data.stations,{vuorikatuCover:true})
+  const [a]=doors
+  const packed=city.data.stations.find(s=>s.id===a.station)!
+  const cuts=[a.stationRoomCut!(),...a.additionalStationRoomCuts!()]
+  const room=platformModels([packed],'light',false,city.data.stations,new Map([[packed.id,cuts]]))
+  const at=(s:number,d:number)=>{const [x,,z]=H(s,d);return [x,z] as const}
+  try{
+    city.ground.tiles.set('-10_3',await a.fitTile!(city.ground.tiles.get('-10_3')!))
+    const start=walkingRoom(city,doors,undefined,room.obstacles)
+    for(const i of [0,1] as const){
+      const offset=i?.34:-.38,entry=doors[i],exit=doors[1-i]
+      const path=(door:typeof a,v=offset)=>[approach(door.threshold,1.62,v),approach(door.threshold,-.68,v),
+        at(-14.18,-.56),at(-10,-.62)]
+      const down=start(entry,offset,i)
+      const lane=i?-2.56:-1.04
+      down.walk([...path(entry),at(-5,.78),at(-.52,.78),at(R+1,.78),at(R+5,0),at(R+8,1)])
+      assert.equal(down.person.y,foot[1])
+      down.walk([at(R+4,0),at(R+.66,lane),at(-.71,lane),at(-5,lane),...path(exit).reverse()])
+      assert.deepEqual(down.crossings,['in '+entry.label,'out '+exit.label])
+      const ride=start(entry,-offset,i)
+      const s=harbourLiftDoors[i]+.13
+      const top=[at(-4.68,-.1),at(-4.68,2.52),at(-1.3,2.63),at(.68,3),at(s,3.04)]
+      const bottom=[at(s,6.99),at(6.56,8.05),at(7.5,9.7),at(9.7,12.12),at(12.1,12.28)]
+      ride.walk([...path(entry,-offset),...top,...(i?[29]:[]),at(s,harbourLiftCentre),29,...bottom,at(18,13.4)])
+      assert.equal(ride.person.y,foot[1])
+      ride.walk([...bottom.reverse(),at(s,harbourLiftCentre),29,...top.reverse(),...path(exit).reverse()])
+      assert.deepEqual(ride.crossings,['in '+entry.label,'out '+exit.label])
+    }
+  }finally{room.dispose();a.dispose()}
 })

@@ -68,7 +68,8 @@ export function harbourPlatform(frame:ReturnType<typeof stationFrame>,landing:Po
         const l=a+i*(b-a)/bays,r=l+(b-a)/bays
         skin([l,face(l)],[r,face(r)],false)
         frameBar(l,face(l))
-        if(i%5===3&&i<bays-1)seat(l,face(l),s)
+        const liftLobby=s>0&&k>0&&l<6
+        if(!liftLobby&&i%5===3&&i<bays-1)seat(l,face(l),s)
       }
       const outer=half(x)-aisle,inner=k>0?throat:outer-5.58
       const radius=(outer-inner)/2,mid=outer-radius

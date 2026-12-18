@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {Raycaster,Vector3} from 'three'
 import {StationWalkSurface,stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
 import {createRuoholahtiStreet,foot,harbourHallPoint as H,upper} from '../web/metro/west/ruoholahti-street.js'
 import {harbourLiftBack,harbourLiftCentre,harbourLiftDoors,harbourLiftFront} from '../web/metro/west/ruoholahti-lifts.js'
@@ -46,6 +47,12 @@ for(const quality of ['light','high'] as const)for(const i of [0,1] as const)
         assert(state.doors[0]===0||state.doors[1]===0)
         if(state.phase==='travelling'){
           assert(state.doors.every(x=>x===0));assert(q.canSave?.(xp(p))===false)
+          if(frames%100===0){
+            a.update(elapsed)
+            const floor=new Raycaster(new Vector3(p.x,p.y+1,p.z),new Vector3(0,-1,0),0,1.1)
+              .intersectObject(lifts!.group,true)[0]
+            assert(floor&&Math.abs(floor.point.y-p.y)<.003)
+          }
           assert(q.interaction?.(xp(p),true)?.handled!==true)
         }
         reached=state.phase==='ready'&&state.level===(lower?1:0)
