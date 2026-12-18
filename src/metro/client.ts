@@ -61,6 +61,7 @@ import {passage} from './passage/layout.js'
 import {PassageWalk} from './passage/walk.js'
 import {clock} from '../core/route.js'
 import {button,icon,requireNode as get,write} from '../ui/art.js'
+import {pauseNavigation} from '../ui/pause-rows.js'
 import {tell} from '../ui/title.js'
 import type {MetroData} from './data.js'
 import {createEntrances,accessPoints} from './entrances/index.js'
@@ -1346,11 +1347,9 @@ export class MetroClient {
     const j=this.world?.journey
     if(!j)return
     this.app.save()
-    const row=(id:string,label:string,glyph:Parameters<typeof icon>[0])=>button(id,label,glyph,'text')
-    const buttons=row('back','Resume','play')+(this.inPublicCabPractice?'':row('ride','Plan a ride','drive'))+
-      row('map','Line diagram','map')+row('settings','Settings','settings')+
-      row('metro-help','Controls','key')+row('home','Return to main menu','alight')
-    this.page(top(this.inPublicCabPractice?'Cab Practice paused':'Paused')+'<div class="scroll"><nav class="options">'+buttons+'</nav></div>')
+    const practice=this.inPublicCabPractice
+    this.page(top(practice?'Cab Practice paused':'Paused')+
+      pauseNavigation({display:{kind:'labeled'},planRide:!practice,map:'diagram',help:'metro-help',home:'plain'}))
     this.app.pages.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
   }
   back(){

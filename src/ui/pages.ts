@@ -1,5 +1,6 @@
 import {H_BEARING,H_DECK_START,tapiolaH} from '../metro/tapiola/h-route.js'
 import {RollingStock,labels} from './rolling.js'
+import {pauseNavigation} from './pause-rows.js'
 import {lineBar} from '../linjat/index.js'
 import {reverse} from '../linjat/model.js'
 import {Finder} from '../finder/index.js'
@@ -442,16 +443,9 @@ export class Pages{
   }
   pause(){
     const g=this.g
-    const row=(action:string,label:string,glyph:IconName,key='')=>
-      `<button type="button" data-do="${action}">${icon(glyph)}<span>${label}</span>${key&&!this.s.touch?'<kbd>'+key+'</kbd>':''}</button>`
     return top('Paused',clock(g.clock)+' · '+(g.walking?'Helsinki':g.route.line+'  '+g.route.destination))+
-    `<div class="scroll"><nav class="options">
-      ${row('back','Resume','play','Esc / P')}${row('ride','Plan a ride','drive')}
-      ${row('map','City map','map','M')}${row('settings','Settings','settings')}
-      ${g.walking?'':row('seats','Choose a seat','ride','K')}
-      ${g.mode==='ride'?row('take','Take the controls','cabin','Q'):''}
-      ${row('bird','Bird mode','bird','G')}${row('help','Controls','key')}
-      ${row('home','Save and return to menu','alight')}</nav></div>`
+      pauseNavigation({display:{kind:'shortcuts',touch:this.s.touch},planRide:true,
+        choices:{seats:!g.walking,takeControls:g.mode==='ride',bird:true}})
   }
   seating(){
     const g=this.g,seats=this.stage.fleet.player?.seats??[]
