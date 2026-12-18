@@ -1,4 +1,5 @@
 import {CanvasTexture,Group,SRGBColorSpace} from 'three'
+import {liftBank} from './native-lifts.js'
 import {createEscalator} from '../escalator/index.js'
 import {finishes} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
@@ -18,7 +19,7 @@ function signAtlas(door:'A'|'B'){
     ['M    Laituri  ·  Plattform','Metro  /  Tunnelbana','#1e394b'],
     ['Ulos '+door+'   ·   '+(door==='A'?'Otaniementie':'Tietotie'),door==='A'?'Utgång A   ·   Otnäsvägen':'Utgång B   ·   Datavägen','#285569'],
     ['HSL   Liput  ·  Biljetter','Vyöhyke B  ·  Zon B','#165d99'],
-    ['Hissi   ·   Hiss','Ei käytössä pelissä','#46575c']
+    ['WC    ♿','Esteetön WC  ·  Tillgänglig WC','#165d99']
   ] as const
   rows.forEach(([name,sv,ink],i)=>{
     const y=i*128
@@ -72,7 +73,30 @@ export function aaltoPassageEnvelope(route:Route,plan:AaltoLevels,x:number){
     y:lowTunnel?3.32:pad?3.93:3.66,hall:false,glazed:false,tunnel:lowTunnel,flight:false}
 }
 
-export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|'high',nativeMouth=false,sideOpening?:readonly [number,number]){
+export function landingCuts(plan:AaltoLevels){
+  return plan.flights.flatMap(f=>[f.s-2.1,f.s-1.65,f.s-1.4,f.s,f.s+f.run,f.s+f.run+1.54,f.s+f.run+2.1])
+}
+
+export function nativeEnvelope(route:Route,plan:AaltoLevels,x:number){
+  const shape=aaltoPassageEnvelope(route,plan,x)
+  if(plan.door==='B'&&shape.hall)shape.pos=Math.min(shape.pos,3.38+Math.max(0,20.56-x))
+  for(const f of plan.flights){
+    const gap=Math.max(f.s-x,x-f.s-f.run)
+    if(gap<0){
+      if(plan.door==='B'&&f===plan.flights[0])shape.pos=3.68
+      continue
+    }
+    if(gap>=2.1)continue
+    const {side,end,inclined}=liftBank(plan,f)
+    const flare=Math.min(1,(2.1-gap)/.56,inclined&&x<f.s?(1.65-gap)/.25:1)
+    const neg=side<0?-end:2.06,pos=side>0?end:3.68
+    shape.neg=Math.max(shape.neg,1.82+(neg-1.82)*flare)
+    shape.pos=Math.max(shape.pos,1.82+(pos-1.82)*flare)
+  }
+  return shape
+}
+
+export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|'high',nativeMouth=false,sideOpening?:readonly [number,number],live=false){
   const high=quality==='high',group=new Group()
   const tex=perforation(high),atlas=signAtlas(plan.door),{floor,stone,tactile}=finishes()
   const world=([s,h,d]:Point):Point=>{
@@ -83,15 +107,34 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
   const floorwork=new Batch(world,floor),dots=new Batch(world,tactile),signs=new Batch(world,atlas)
   const box=b.box.bind(b)
   const A=plan.door==='A', [hallA,hallZ]=plan.halls,[upper,lower]=plan.flights
-  const points=[...new Set([...route.breaks,hallA,hallZ,...(sideOpening??[]),...(A?[.7,4,upper.s-5.4,upper.s-1.6]:[]),...plan.flights.flatMap(x=>[x.s-.75,x.s,x.s+x.run,x.s+x.run+.75])])]
+  const points=[...new Set([...route.breaks,...(live?landingCuts(plan):[]),hallA,hallZ,
+    ...(sideOpening??[]),...(A?[.7,4,upper.s-5.4,upper.s-1.6]:[]),...plan.flights.flatMap(x=>[x.s-.75,x.s,x.s+x.run,x.s+x.run+.75])])]
     .filter(x=>x>=0&&x<=route.length).sort((a,b)=>a-b)
-  const shapes=(s:number)=>aaltoPassageEnvelope(route,plan,s)
+  const shapes=(s:number)=>live?nativeEnvelope(route,plan,s):aaltoPassageEnvelope(route,plan,s)
   const lamp=(s:number,d:number,h:number,l:number,w:number)=>{
     b.quad([s-l,h+.006,d-w],[s+l,h+.006,d-w],[s+l,h+.006,d+w],[s-l,h+.006,d+w],black)
     for(const k of sides){
       const o=k*l*.69
       b.quad([s+o-.094,h,d-w*.54],[s+o+.094,h,d-w*.54],[s+o+.094,h,d+w*.54],[s+o-.094,h,d+w*.54],
         bright,[1.65,1.65,1.65,1.65])
+    }
+  }
+  function lightSlot(s:number,d:number,rake:number){
+    const at=(u:number,w:number,h=0):Point=>{
+      const x=s+rake*u+w,v=d+u,p=shapes(x),ratio=v/(v<0?p.neg:p.pos)
+      const fold=A&&p.hall?-.8*ratio+.52*Math.sin(1.7*ratio):.17*Math.sin(2.4*ratio+x*.06)
+      return [x,p.y+fold-(p.hall&&A?.44:.26)-h,v]
+    }
+    for(let i=-3;i<3;i++){
+      const a=i*.49,e=a+.49
+      b.quad(at(a,-.117),at(e,-.117),at(e,.117),at(a,.117),0x161516)
+      if(i===-2||i===0||i===1){
+        const c=a+.25
+        for(let j=0;j<8;j++){
+          const rim=(k:number)=>at(c+.061*Math.cos(k*Math.PI/4),.061*Math.sin(k*Math.PI/4),.021)
+          b.quad(at(c,0,.021),rim(j),rim(j+1),at(c,0,.021),0xffedc4,[2.1,2.1,2.1,2.1])
+        }
+      }
     }
   }
   function board(s:number,d:number,width:number,y:number,row:number,out=false){
@@ -151,6 +194,10 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
         }
         if(daylight){
           const q=ceiling(skin),r=ceiling(end)
+          if(live&&h+1<q&&f+1<r){
+            b.quad([s,h,d+.04],[t,r-.038,o+.04],[t,r,o+.04],[s,h+.038,d+.04],0x819398)
+            box(u,(h+f+r+q)/4,(d+o)/2+.049,.094,.084,.093,0x536069)
+          }
           b.quad([s,h,d],[t,f,o],[t,r,o],[s,q,d],0xafd6e0,[1.12,1.24,1.61,1.48])
           b.quad([s,h,d-.018*k],[t,f,o-.018*k],[t,f+.07,o-.018*k],[s,h+.07,d-.018*k],steel)
           b.quad([s,h,d],[s+.046,h,d],[s+.046,q,d],[s,q,d],0x526266)
@@ -193,7 +240,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
           [s+(t-s)*(.44+.12*Math.sin(k)),atY-(shape.hall&&A?.33:.17),(d+dd+o+oo)/4+.087*Math.cos(k)],
           tint,.77+.28*Math.sin(u*.845+k)**2)
       }
-      if(i%(shape.flight?5:shape.tunnel?4:3)===0&&t-s>.1){
+      if(!(live&&(shape.flight||shape.hall))&&i%(shape.flight?5:shape.tunnel?4:3)===0&&t-s>.1){
         const y=shape.y-(shape.hall&&A?.97:.32)
         lamp(u,shape.hall&&A?(i%2?-1.06:1.56):shape.glazed&&!A?-1.0:.32,y,shape.tunnel?.74:.53,shape.tunnel?.086:.108)
       }
@@ -233,33 +280,30 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     }
     box(s+1.41,1.49,d-.64,2.64,.65,.117,black)
     for(let j=0;j<5;j++)for(let i=0;i<4;i++)box(s+.46+j*.47,1.52+i*.132,d-.707,.31,.041,.013,0xffbb69)
-    for(const o of hallFixtures(route))if(o.kind==='reader'){
-      box(o.s,0,o.offset,.17,1.17,.146,steel)
-      box(o.s-.001,1.14,o.offset,.19,.235,.2,0x23599b)
-      box(o.s-.105,1.22,o.offset,.029,.11,.14,0xa4ddd8)
-    }
     board(lower.s-.19,0,5.08,2.83,0)
     if(nativeMouth)board(route.length-.32,0,3.1,2.76,2,true)
   }else{
-    // At B the two inclined elevator tracks are *parallel* to the long
-    // triple bank, behind angled steel/glass on the side. Static models
-    // have no controls; they are not advertised as usable ride routes.
-    function inclined(s:number,d:number,h:number):Point{
-      return [s,h,d]
-    }
-    const a=upper.s,e=a+upper.run
-    const n=Math.ceil(upper.run/(high?.94:1.22))
-    for(let i=0;i<n;i++){
-      const u=a+i*upper.run/n,v=a+(i+1)*upper.run/n
-      for(const d of [3.69,5.48,7.13]){
-        b.quad(inclined(u,d,.12),inclined(v,d,.12),inclined(v,d,2.69),inclined(u,d,2.69),
-          d<3.7?glass:0x465b63,[.37,.52,.9,.72])
-        b.quad(inclined(u,d+.023,.57),inclined(v,d+.023,.57),inclined(v,d+.023,.651),inclined(u,d+.023,.651),steel)
-        b.quad(inclined(u,d+.023,2.46),inclined(v,d+.023,2.46),inclined(v,d+.023,2.56),inclined(u,d+.023,2.56),steel)
-        box(u,.17,d+.03,.07,2.51,.063,0x32424a)
+    if(!live){
+      // At B the two inclined elevator tracks are *parallel* to the long
+      // triple bank, behind angled steel/glass on the side. Static models
+      // have no controls; they are not advertised as usable ride routes.
+      function inclined(s:number,d:number,h:number):Point{
+        return [s,h,d]
       }
-      for(const d of [3.91,5.27,5.68,6.92]){
-        b.quad([u,.015,d],[v,.015,d],[v,.087,d],[u,.087,d],steel)
+      const a=upper.s,e=a+upper.run
+      const n=Math.ceil(upper.run/(high?.94:1.22))
+      for(let i=0;i<n;i++){
+        const u=a+i*upper.run/n,v=a+(i+1)*upper.run/n
+        for(const d of [3.69,5.48,7.13]){
+          b.quad(inclined(u,d,.12),inclined(v,d,.12),inclined(v,d,2.69),inclined(u,d,2.69),
+            d<3.7?glass:0x465b63,[.37,.52,.9,.72])
+          b.quad(inclined(u,d+.023,.57),inclined(v,d+.023,.57),inclined(v,d+.023,.651),inclined(u,d+.023,.651),steel)
+          b.quad(inclined(u,d+.023,2.46),inclined(v,d+.023,2.46),inclined(v,d+.023,2.56),inclined(u,d+.023,2.56),steel)
+          box(u,.17,d+.03,.07,2.51,.063,0x32424a)
+        }
+        for(const d of [3.91,5.27,5.68,6.92]){
+          b.quad([u,.015,d],[v,.015,d],[v,.087,d],[u,.087,d],steel)
+        }
       }
     }
     for(const {s:mid,offset:d} of plan.machines){
@@ -271,6 +315,31 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     board(upper.s+upper.run+5.4,0,3.68,2.79,1)
   }
 
+  if(live){
+    const mid=(hallA+hallZ)/2,d=A?4.32:4.08
+    for(let s=hallA+2.7,i=0;s<hallZ-2;s+=2.75,i++){
+      const left=i%2===0
+      lightSlot(s,left?-1.98:1.04,left?.42:-.52)
+    }
+    for(const f of plan.flights)for(let s=f.s+1.75,i=0;s<f.s+f.run-1;s+=3.25,i++)
+      lightSlot(s,f.lanes===3?.8:0,i%2?.38:-.42)
+    if(!A){
+      box(mid,0,d,4.52,3.44,1.23,0x454947)
+      for(const s of [mid-1.07,mid+.32]){
+        box(s,.05,d-.65,1.22,2.19,.084,0x858780)
+        box(s+.45,.94,d-.71,.13,.06,.05,steel)
+      }
+    }
+    const u=A?4.41:d-.73
+    signs.quad([mid-1.18,2.30,u],[mid+1.18,2.30,u],[mid+1.18,2.70,u],[mid-1.18,2.70,u],
+      0xffffff,undefined,1,.195,.002)
+    board(hallZ-3.1,0,3.5,2.78,1)
+  }
+  for(const o of hallFixtures(route))if(o.kind==='reader'&&(A||live&&o.offset<3)){
+    box(o.s,0,o.offset,.17,1.17,.146,steel)
+    box(o.s-.001,1.14,o.offset,.19,.235,.2,0x23599b)
+    box(o.s-.105,1.22,o.offset,.029,.11,.14,0xa4ddd8)
+  }
   if(A)board(hallA+.49,0,3.23,2.78,2,true)
   else board(hallA+.49,0,3.23,2.78,0)
   const ss=lower.s+lower.run
@@ -282,7 +351,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
         [1.01,1.01,1.01,1.01],3.7,1)
     }
   }
-  const banks=plan.flights.map(({s,run,rise,lanes})=>{
+  const banks=(live?[]:plan.flights).map(({s,run,rise,lanes})=>{
     const stairs=createEscalator({run,rise:Math.abs(rise),lanes,width:lanes*1.8,quality})
     const dest=route.sample(s+run)
     stairs.group.position.set(dest.x,dest.y,dest.z)
