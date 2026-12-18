@@ -1,9 +1,13 @@
+import {Group} from 'three'
+import {createLiftCar} from '../access/lift-car.js'
+import {inPassage,passage,passageCarry,passageFloor,section,type Plan} from '../access/passage.js'
+import {joinStationContact} from '../access/street-portal.js'
+import type {StationContact} from '../access/walk-surface.js'
 import type {Point} from '../stations/frame.js'
-import {HERTSI_BANKS,HERTSI_LEVELS,HERTSI_PORTALS,hertsiLocal,hertsiWorld} from './survey.js'
+import {HERTSI_BANKS,HERTSI_LEVELS,HERTSI_LIFTS,HERTSI_PORTALS,hertsiLocal,hertsiWorld} from './survey.js'
 
 export const HERTTONIEMI='1000109'
 export type HertsiEntrance=keyof typeof HERTSI_PORTALS
-type PlanePoint=readonly [number,number]
 type Leg={from:Point;to:Point;lift:false;stairs:boolean;half:number}
 export const hertsiPortal=(id:string)=>Object.entries(HERTSI_PORTALS).find(([,e])=>e.id===id)?.[0] as HertsiEntrance|undefined
 export const hertsiOutward=(name:HertsiEntrance)=>{
@@ -21,17 +25,17 @@ const hertsiOutsideY={A:11.85,B:11.69728,C1:11.80723,C2:11.84623} as const
 // gallery; we keep a walk to its island landing after the stairs.
 export function hertsiWalkingPlan(name:HertsiEntrance){
   const [x,y,z]=hertsiLocal(HERTSI_PORTALS[name].position),ab=name==='A'||name==='B'
-  const upper:readonly PlanePoint[]=ab?
+  const upper:readonly Plan[]=ab?
     [[x,z],[0,name==='A'?5.6:-5.6],A_B[name==='A'?0:1],[-6.35,-.72]]:
     [[x,z],[x,z>0?3.11:-2.45],[X_C,z>0?3.11:-2.45],[X_C,name==='C1'?1.93:-.93]]
   const stair=ab?HERTSI_BANKS[0]:HERTSI_BANKS[2]
   const lane=stair.lanes[name==='C1'?1:0]
   const lo:[number,number]=[stair.lower,lane.z],hi:[number,number]=[stair.upper,lane.z]
-  const after:readonly PlanePoint[]=ab?
+  const after:readonly Plan[]=ab?
     [[lo[0]-1.71,lo[1]],[lo[0]-3.03,lo[1]]]:
     [[-101.11,lane.z],[-100.22,lane.z],[-99.18,.43],[-97.05,.43]]
   const leg=(from:Point,to:Point,stairs=false,half=.44):Leg=>({from,to,lift:false,stairs,half})
-  const w=(p:PlanePoint,height:number)=>hertsiWorld([p[0],height,p[1]])
+  const w=(p:Plan,height:number)=>hertsiWorld([p[0],height,p[1]])
   const steps:Leg[]=[]
   const betweenZ=z-Math.sign(z)*(ab?.82:.35)
   const at=[upper[0],[x,betweenZ] as const,...upper.slice(1),hi]
@@ -48,4 +52,68 @@ export function hertsiRoute(name:HertsiEntrance,deck:0|1){
   const outside:Point=[street[0]+1.6*Math.sin(outward),hertsiOutsideY[name],street[2]-1.6*Math.cos(outward)]
   return {key:`Hertsi ${name}` as const,station:plan.station,id:plan.entrance,door:plan.label as 'A'|'B'|'C',
     deck,outside,street,outward,landing:plan.landing,legs:[[street,...plan.legs.map(l=>l.to)]]}
+}
+
+// The packed east routes call the southeast sill A. HSL labels that bus-side
+// sill B and the opposite Hiihtomäentie sill A. Both route IDs stay intact.
+export function hertsiPublicLabel(id:string){
+  const key=hertsiPortal(id)
+  return key==='A'?'B':key==='B'?'A':key?'C':undefined
+}
+
+export const hertsiBelts=HERTSI_BANKS.flatMap(bank=>bank.lanes.flatMap(lane=>{
+  if(lane.shape!=='escalator')return []
+  const axis:Plan=[Math.sign(bank.lower-bank.upper),0]
+  const end=(x:number)=>section([x,lane.z],axis,(lane.width+.19)/2)
+  return [passage(end(bank.upper),end(bank.lower),hall,platform,
+    {lanes:[bank.id==='AB-east'?1:-1],skirt:'metal'})]
+}))
+
+export function hertsiBeltAt(at:Point){
+  const [x,y,z]=hertsiLocal(at),p:Plan=[x,z]
+  for(const belt of hertsiBelts){
+    if(!inPassage(belt,p))continue
+    const height=passageFloor(belt,p)
+    if(height!==undefined&&Math.abs(y-height)<=.203)return {belt,p,height}
+  }
+}
+
+function hertsiLift(name:keyof typeof HERTSI_LIFTS){
+  const {x,z,width,depth,door}=HERTSI_LIFTS[name],ab=name==='AB'
+  const car=createLiftCar({cx:0,cz:0,width,depth,door,levels:[hall,platform],upperSide:1,
+    travel:5,atBottom:true,name:'Herttoniemi '+name+' · Hissi / Hiss',cab:'Herttoniemi '+name+' · Kori / Korg',
+    hint:'Herttoniemi · Hertonäs',destinations:[ab?'A B · Lippuhalli / Biljetthall':'C · Hertta','Laituri / Plattform']})
+  car.group.position.set(x,0,z)
+  if(!ab)car.group.rotation.y=-Math.PI/2
+  function local(p:Point):Point{
+    const [u,y,v]=hertsiLocal(p)
+    return ab?[u-x,y,v-z]:[v-z,y,x-u]
+  }
+  const c=car.contact
+  const contact:StationContact={
+    floor(from,x,z){
+      const [a,,b]=local([x,from[1],z])
+      return c.floor(local(from),a,b)
+    },
+    obstructed:(from,to)=>c.obstructed(local(from),local(to)),
+    advanceSupport:(p,dt)=>c.advanceSupport?.(local(p),dt),
+    interaction:(p,apply)=>c.interaction?.(local(p),apply),
+    ownsFloor:p=>car.contains(local(p)),
+    canSave:p=>c.canSave?.(local(p))??false,
+  }
+  return {group:car.group,contact,dispose:car.dispose}
+}
+
+export function hertsiTransport(){
+  const dynamic=new Group(),ab=hertsiLift('AB'),c=hertsiLift('C')
+  dynamic.add(ab.group,c.group)
+  const contact=joinStationContact(ab.contact,c.contact)
+  contact.carry=at=>{
+    const location=hertsiBeltAt(at)
+    const v=location&&passageCarry(location.belt,location.p)
+    if(!v)return
+    const [x,,z]=hertsiWorld([v.x,0,v.z]),[u,,w]=hertsiWorld([0,0,0])
+    return {x:x-u,z:z-w}
+  }
+  return {dynamic,contact,dispose(){ab.dispose();c.dispose()}}
 }
