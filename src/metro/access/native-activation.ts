@@ -1,3 +1,7 @@
+import type {Scene} from 'three'
+import type {Ground} from '../../core/spatial.js'
+import type {MetroData} from '../data.js'
+import type {MetroReleaseFiles} from '../east-access/release.js'
 import type {Station} from '../stations/frame.js'
 import type {StreetPortal,StreetPortalFactory,StreetThreshold} from './street-portal.js'
 
@@ -58,7 +62,22 @@ export interface NativeStreetContract {
   readonly doors:readonly NativeStreetDoor[]
 }
 
+export interface NativeStreetBuildContext {
+  readonly files:MetroReleaseFiles
+  readonly metro:MetroData
+  readonly scene:Scene
+  readonly footing:Ground
+  readonly surfaceKeys:ReadonlySet<string>
+}
+export interface PreparedNativeStreetStage {
+  readonly build:NativeStreetActivation['build']
+  readonly tileBytes:(key:string)=>ArrayBuffer|undefined
+  readonly dispose:()=>void
+}
 export interface NativeStreetActivation {
+  /** Optional, once per unpublished Stage. Authored byte checks share the
+   * same ordinary portal roster, no second world, game clock or menu. */
+  readonly prepare?:(context:NativeStreetBuildContext)=>Promise<PreparedNativeStreetStage>
   readonly contract:NativeStreetContract
   readonly build:(quality:Parameters<StreetPortalFactory>[0],
     stations:Parameters<StreetPortalFactory>[1],artwork:Parameters<StreetPortalFactory>[2],

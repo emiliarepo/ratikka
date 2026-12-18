@@ -1,3 +1,5 @@
+import {mountedSourceSornainenA,sornainenAEntrance} from './source-sorn-a.js'
+import {centralAreaFactories,mountedCentralK1Additional} from './native-central-area.js'
 import {KEILA_G} from '../keilaniemi/geometry.js'
 import {sourceKeilaGMounted} from '../keilaniemi/g-native-source.js'
 import {centralCompassNativeOrigin,centralPavilionNativeOrigin} from '../central/railway-native-depth.js'
@@ -55,7 +57,9 @@ export function sourceCentralOrigin(portals:StreetPortals|undefined,scene:Scene,
   if(!viaStreet||!id||!portals?.canEnter(id))return
   const doors=portals.atStation(centralStreetStation)
   const origin=centralCompassNativeOrigin(scene,doors,id,true)??centralPavilionNativeOrigin(scene,doors,id,true)
-  return ownsNativeStreetRenderer(portals,scene,data,origin,'central-west-depth')?origin:undefined
+  if(ownsNativeStreetRenderer(portals,scene,data,origin,'central-west-depth'))return origin
+  const exact=doors.find(d=>d.entrance===id)
+  return exact&&mountedCentralK1Additional(portals,scene,data,exact)?exact:undefined
 }
 
 /** Shared physical entry check. A source-selected rendering role is not a
@@ -71,4 +75,9 @@ export function mountedNativeStreetEntry(portals:StreetPortals|undefined,scene:S
   if(lauttis)return {kind:'lauttis',portal:lauttis} as const
   const g=id===KEILA_G?sourceKeilaGMounted(portals,scene,data):undefined
   if(g)return {kind:'keila-g',portal:g.portal} as const
+  const sorn=id===sornainenAEntrance?mountedSourceSornainenA(portals,scene,data):undefined
+  if(sorn)return {kind:'sornainen-a',portal:sorn.door} as const
+  const exact=portals.doors.find(d=>d.entrance===id)
+  if(exact&&centralAreaFactories.some(g=>g.mounted(portals,scene,data,exact)))
+    return {kind:'original-station-room',portal:exact} as const
 }

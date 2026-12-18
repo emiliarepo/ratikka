@@ -8,13 +8,21 @@ import {createSornainenNorthApron} from '../sornainen/north-apron.js'
 import type {NativeStreetDoor} from './native-activation.js'
 import {ownsNativeStreetRenderer} from './native-renderer.js'
 import type {NativeStreetFactoryGroup} from './native-release-factory.js'
-import type {StreetPortals} from './street-portal.js'
+import type {StreetPortal,StreetPortals} from './street-portal.js'
 
 export const sornainenAStation='1000106',sornainenAEntrance='n12045265830'
 const key='4_-11',role='tiles/4_-11.rc'
 const tilePin='f8d900bf88ebeb8154e600ca137058bacb42a91b166af2cb374c204e69484189'
 const point:[number,number,number]=[814.634,19.901194275124503,-1995.628]
 Object.freeze(point)
+type SourceSornRoom={door:StreetPortal,apron:NonNullable<ReturnType<typeof createSornainenNorthApron>>}
+const active=new WeakMap<StreetPortal, (registry:StreetPortals)=>SourceSornRoom|undefined>()
+export function mountedSourceSornainenA(registry:StreetPortals|undefined,scene:Scene,data:MetroData){
+  const door=registry?.atStation(sornainenAStation).find(p=>p.entrance===sornainenAEntrance)
+  if(registry&&door&&ownsNativeStreetRenderer(registry,scene,data,door,sourceSornainenADoor.renderer))
+    return active.get(door)?.(registry)
+}
+
 export const sourceSornainenADoor=Object.freeze({
   entrance:sornainenAEntrance,station:sornainenAStation,label:'A',surfaceKey:'8-0',
   threshold:Object.freeze({point,outward:-1.6526433219452692,halfWidth:1.24}),
@@ -59,6 +67,7 @@ export async function prepareSourceSornainenA(files:MetroReleaseFiles,data:Metro
   const dispose=()=>{
     if(closed)return
     closed=true
+    active.delete(door)
     apron.dispose();original.dispose()
     if(footing.tiles.get(key)===tile)footing.tiles.delete(key)
   }
@@ -84,6 +93,7 @@ export async function prepareSourceSornainenA(files:MetroReleaseFiles,data:Metro
        apron.group.parent!==door.group||!apron.group.visible)return
     return ready
   }
+  active.set(door,mounted)
   return Object.freeze({door,apron,factory,mounted,dispose,
     tileKeys:Object.freeze([key]),tileBytes:(type:string)=>type===key?bytes.slice(0):undefined})
 }
