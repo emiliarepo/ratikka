@@ -1,9 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {geometry,geometryDir,walkingRoom} from './fixtures/metro-geometry.mjs'
+import {koivusaariPublic} from '../web/metro/access/native-koivusaari.js'
+import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
 import {Vector3} from 'three'
 import {StationWalkSurface,stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
 import {crossedStreetPortal,streetPavementStep} from '../web/metro/access/street-portal.js'
-import {createKoivusaariStreet,sotkatieWorld,sotkatieLocal,sotkatieContains,sotkatieLaneCenters,
+import {createKoivusaariStreet,sotkatieWorld,sotkatieLocal,sotkatieLifts,sotkatieContains,sotkatieLaneCenters,
   sotkatieThreshold,sotkatieShaftRun,sotkatieShaftRise,sotkatiePavement,sotkatiePlatformCut,
   sotkatieTerrainCut,sotkatieSeaCut,sotkatieDeckJoin,localKoivusaariStreet} from '../web/metro/west/koivusaari-street.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
@@ -79,7 +82,7 @@ test('platform aperture preserves the boarding deck; treatment stays within the 
   assert.equal(sotkatieContains(sotkatieWorld([-38,escalatorHeight(head-38,head,drop)-drop,0])),true)
   assert.equal(sotkatieContains(sotkatieWorld([-19.75,0,-16])),false)
 })
-test('every gauge contact agrees with the animated treads and physically closed upper lift leaves',()=>{
+test('every gauge contact agrees with the animated treads and independent landing shutters',()=>{
   const {portal,probe}=createKoivusaariStreet('high')
   try{
     for(const t of [0,.28,.97]){
@@ -90,9 +93,12 @@ test('every gauge contact agrees with the animated treads and physically closed 
         assert.ok(Math.abs(portal.contact.floor(p,p[0],p[2])!-p[1])<1e-6)
       }
     }
-    for(const d of [-5.37,-4.15]){
-      const a=sotkatieWorld([1.2,0,d]),b=sotkatieWorld([.12,0,d])
-      assert.equal(portal.contact.obstructed(a,b),true)
+    for(const [index,{d}] of sotkatieLifts.entries()){
+      for(const top of [true,false]){
+        const sill=top?-5.8:-head,y=top?0:-drop,offset=top?.12:-.12
+        const a=sotkatieWorld([sill+offset,y,d]),b=sotkatieWorld([sill-offset,y,d])
+        assert.equal(portal.contact.obstructed(a,b),top?index===1:index===0)
+      }
     }
     assert.ok(Math.abs(tx*nx+tz*nz)<1e-9)
   } finally {portal.dispose()}
@@ -130,3 +136,35 @@ test('apron corrects only the physical mouth on the verified low pavement',()=>{
   assert.equal(localKoivusaariStreet('ratikka.pages.dev','?qa&koivusaari-street'),false)
   assert.equal(localKoivusaariStreet('127.0.0.1','?koivusaari-street'),false)
 })
+
+for(const direction of [0,1] as const)test('Sotkatie A pavement, island and both inclined cars, direction '+direction,
+  {skip:!geometryDir},()=>{
+    const fixture=geometry(['-27_3'])
+    const doors=koivusaariPublic.build(direction?'high':'light',fixture.service.routes[direction].stations,{vuorikatuCover:false})
+    const [door]=bindNativeStreetDoors(koivusaariPublic.doors,doors)
+    const side=direction?-.14:.14
+    const plan=(s:number,d:number):[number,number]=>{
+      const [x,,z]=sotkatieWorld([s,0,d])
+      return [x,z]
+    }
+    const ride=58
+    const walker=walkingRoom(fixture,doors)(door,side*3,direction)
+    try{
+      const {walk,at,crossings}=walker
+      walk([plan(-19.75+side,-11.52),plan(-17.65,-10.6),plan(-2,-10)])
+      const down=sotkatieLifts[direction].d+side,up=sotkatieLifts[1-direction].d-side
+      walk([plan(-2,down),plan(-5,down)])
+      if(direction)walker.lift(ride)
+      walk([plan(-6.77,down),ride,plan(-56,down),plan(-66,down)])
+      assert.equal(at()[1],-30)
+      walk([plan(-66,up),plan(-55.5,up)])
+      if(direction)walker.lift(ride)
+      walk([plan(-53.73,up),ride,plan(-2,up)])
+      assert.ok(Math.abs(at()[1]-.34)<.005)
+      walk([plan(4,up),plan(4,.9+side),plan(1,.9+side),plan(-56,.9+side),plan(-57.7,0),plan(-66,0)])
+      assert.equal(at()[1],-30)
+      walk([plan(-57.7,-.9+side),plan(-55.5,-.9+side),plan(2,-.9+side),plan(3.8,-10),
+        plan(-17.65,-10.6),plan(-19.75+side,-11.52),plan(-19.75+side,-16.2)])
+      assert.deepEqual(crossings,['in A','out A'])
+    }finally{door.dispose()}
+  })
