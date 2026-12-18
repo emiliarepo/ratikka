@@ -65,3 +65,13 @@ test('continuous contact is backed by the moving mesh in all four real lanes',()
   }
   assert.equal(checked,168)
 });
+
+test('a walker beside the main flight cannot see or walk under the moving treads',()=>{
+  const mapped=createMappedCentralBank('light',true,new Set(['A','B']))
+  try{
+    for(const side of [-1,1])for(const x of [3.8,6.6,9,10.5]){
+      const outside=centralBankWorld([x,0,side*4.12]),inside=centralBankWorld([x,0,side*3.21])
+      assert.ok(mapped.contact.obstructed(outside,inside),String([side,x]))
+    }
+  }finally{mapped.dispose()}
+})

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Box3,Raycaster,Vector3,type Group} from 'three';
-import {createKompassFinish,kompassFinishFloor,kompassFronts,compactCompassCentre,compactCompassRing} from '../web/metro/central/kompass-finish.js';
+import {createKompassFinish,kompassFinishFloor,kompassFronts,kompassShopEdge,compactCompassCentre,compactCompassRing} from '../web/metro/central/kompass-finish.js';
 import {centralBankWorld,centralBankRun,createMappedCentralBank} from '../web/metro/central/mapped-bank.js';
 
 const end=37.94, floor=17.8;
@@ -40,8 +40,8 @@ test('photo-backed lower shopfronts are on the correct walls, beyond both moving
     try {
         for(const shop of kompassFronts){
             const x=end+(shop.start+shop.end)/2;
-            assert.equal(cast(art.group,[x,floor+1.6,0],[0,0,shop.side],12.9).length,0);
-            assert.ok(cast(art.group,[x,floor+1.6,0],[0,0,shop.side],13.2).length>0);
+            assert.equal(cast(art.group,[x,floor+1.6,0],[0,0,shop.side],kompassShopEdge-.22).length,0);
+            assert.ok(cast(art.group,[x,floor+1.6,0],[0,0,shop.side],kompassShopEdge).length>0);
         }
     } finally {art.dispose()}
 });

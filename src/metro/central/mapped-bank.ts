@@ -1,6 +1,6 @@
 import {CanvasTexture,Group,Plane,SRGBColorSpace,Vector3} from 'three'
 import {escalatorHeight,escalatorSpeed,createEscalator} from '../escalator/index.js'
-import {createKompassFinish} from './kompass-finish.js'
+import {createKompassFinish,kompassFronts,kompassShopEdge} from './kompass-finish.js'
 import {createKompassUpperBacking} from './kompass-upper-backing.js'
 import {createCompassSideBank,type CompassSide} from './compass-side-bank.js'
 import {createSquareStair,squareStairLocal,squareStairRun} from './square-stair.js'
@@ -40,27 +40,154 @@ export function centralCompassSeaCut(){
 }
 
 export const centralBankStation='1000103'
+export const centralBankBase=11.46
 // Plan footprint of this one opening. Used on the room material only, never
 // as a screen mask or as a clipping plane on a train or on the city.
 export function centralBankCut(){
   const [x,y,z]=centralBankFoot
   const to=new Vector3(tx,0,tz),sideways=new Vector3(-tz,0,tx)
   const origin=new Vector3(x,y,z),s=origin.dot(to),d=origin.dot(sideways)
-  return [new Plane(to.clone().negate(),s-1.6),new Plane(to,s*-1-centralBankRun-5),
+  return [new Plane(to.clone().negate(),s-.93),new Plane(to,-s-centralBankBase+.17),
     new Plane(sideways.clone().negate(),d-3.68),new Plane(sideways,-d-3.68),
     new Plane(new Vector3(0,-1,0),y+2.6)]
 }
 export function centralBankContains([x,y,z]:Point){
   const [s,h,d]=centralBankLocal([x,y,z])
-  const shaft=s>=-.02&&s<=centralBankRun&&Math.abs(d)<3.64
+  const shaft=s>=-.02&&s<=centralBankRun&&Math.abs(d)<3.64&&h>escalatorHeight(s,centralBankRun,rise)-.32
   // Only test upper rooms from their own levels; don't steal the footprint
   // of the platform 18 metres below the public floor.
   const hall=h>rise-.28&&s>=centralBankRun-9&&s<=centralBankRun+13&&Math.abs(d)<=13.2
   return shaft||hall
 }
 
-// One reusable world-space escalator and two physical comb aprons. This is
-// the central fixture, not a second fake stair placed at the platform.
+function directions(c:CanvasRenderingContext2D){
+  c.fillStyle='#dd201c'
+  c.fillRect(0,0,2048,284)
+  c.fillStyle='#fafcfe'
+  for(const x of [18,1034])c.fillRect(x,15,996,254)
+  const red='#ce361f',ink='#192e42'
+  c.textBaseline='middle'
+  c.textAlign='center'
+  function stop(x:number,y:number,name:string,other:string,above:boolean,here=false){
+    c.fillStyle=here?ink:red
+    c.beginPath()
+    c.arc(x,y,here?21:10,0,Math.PI*2)
+    c.fill()
+    c.fillStyle='#fff'
+    c.beginPath()
+    c.arc(x,y,here?16:6,0,Math.PI*2)
+    c.fill()
+    if(here){
+      c.fillStyle=red
+      c.beginPath()
+      c.arc(x,y,9,0,Math.PI*2)
+      c.fill()
+    }
+    c.fillStyle=ink
+    c.font='bold 20px Arial'
+    c.fillText(name,x,y+(above?-46:26),y===163?106:84)
+    c.font='17px Arial'
+    c.fillText(other,x,y+(above?-24:47),y===163?106:84)
+  }
+  for(const k of [-1,1]){
+    const x=1024+k*490
+    c.fillStyle='#0078b8'
+    c.fillRect(x-25,25,50,48)
+    c.fillStyle='#fff'
+    c.font='bold 39px Arial'
+    c.fillText(k<0?'1':'2',x,51)
+    c.fillStyle=ink
+    c.font='bold 62px Arial'
+    c.fillText(k<0?'←':'→',x+k*68,44)
+    c.font='21px Arial'
+    c.fillText('Raide',x-k*65,38)
+    c.font='18px Arial'
+    c.fillText('Spår  Track',x-k*77,61)
+  }
+  const y=163
+  c.fillStyle=red
+  c.fillRect(373,y-5,558,10)
+  c.fillRect(1108,y-5,844,10)
+  for(const k of [-1,1]){
+    const h=y+62*k
+    c.fillRect(85,h-5,228,10)
+    for(let i=0;i<64;i++)c.fillRect(312+i,h-k*i-5,3,11)
+    const branch=k===-1
+    stop(101,h,branch?'Vuosaari':'Mellunmäki',branch?'Nordsjö':'Mellungsbacka',true)
+    stop(190,h,branch?'Rastila':'Kontula',branch?'Rastböle':'Gårdsbacka',true)
+    stop(278,h,branch?'Puotila':'Myllypuro',branch?'Botby gård':'Kvarnbäcken',true)
+    c.fillStyle=red
+    c.fillRect(26,h-15,44,30)
+    c.fillStyle='white'
+    c.font='bold 24px Arial'
+    c.fillText(branch?'M1':'M2',48,h+1)
+  }
+  const east=[['Itäkeskus','Östra centrum'],['Siilitie','Igelkottsvägen'],['Herttoniemi','Hertonäs'],
+    ['Kulosaari','Brändö'],['Kalasatama','Fiskehamnen'],['Sörnäinen','Sörnäs'],['Hakaniemi','Hagnäs'],
+    ['Helsingin yliopisto','Helsingfors universitet'],['Rautatientori','Järnvägstorget']]
+  const west=[['Rautatientori','Järnvägstorget'],['Kamppi','Kampen'],['Ruoholahti','Gräsviken'],['Lauttasaari','Drumsö'],
+    ['Koivusaari','Björkholmen'],['Keilaniemi','Kägeludden'],['Aalto-yliopisto','Aalto-universitetet'],['Tapiola','Hagalund'],
+    ['Urheilupuisto','Idrottsparken'],['Niittykumpu','Ängskulla'],['Matinkylä','Mattby'],['Finnoo','Finno'],['Kaitaa','Kaitans'],
+    ['Soukka','Sökö'],['Espoonlahti','Esboviken'],['Kivenlahti','Stensvik']]
+  east.forEach(([fi,sv],i)=>stop(404+i*65.6,y,fi,sv,i%2===0,i===8))
+  west.forEach(([fi,sv],i)=>stop(1108+i*56.1,y,fi,sv,i%2===0,i===0))
+}
+
+function centralSigns(group:Group,geometry:Batch){
+  if(typeof document==='undefined')return
+  const label=document.createElement('canvas')
+  label.width=2048;label.height=512
+  const c=label.getContext('2d')!
+  directions(c)
+  c.fillStyle='#d92320'
+  c.fillRect(0,284,2048,111)
+  c.fillStyle='#fff'
+  c.font='bold 76px Arial'
+  c.fillText('Rautatientori',371,341,642)
+  c.font='76px Arial'
+  c.fillText('Järnvägstorget',1014,341,630)
+  c.font='italic 73px Arial'
+  c.fillText('Central Railway Station',1673,341,655)
+  c.fillRect(0,395,2048,117)
+  c.fillStyle='#0a72ae'
+  for(const x of [1,1932])c.fillRect(x,396,115,116)
+  c.fillStyle='white'
+  c.font='bold 86px Arial'
+  c.fillText('←',58,450)
+  c.fillText('→',1990,450)
+  c.fillStyle='#172c42'
+  c.font='bold 49px Arial'
+  for(const x of [283,1760])c.fillText('Ulos A–S',x,427)
+  c.font='44px Arial'
+  for(const x of [283,1760])c.fillText('Ut  Exit',x,482)
+  c.fillText('Rautatieasema    Järnvägsstation    Railway station',1024,452,1130)
+  const map=new CanvasTexture(label)
+  map.colorSpace=SRGBColorSpace
+  map.anisotropy=4
+  const signs=new Batch(centralBankWorld,map)
+  function face(x:number,y:number,width:number,h:number,top:number,bottom:number){
+    const d=width/2
+    signs.quad([x,y,-d],[x,y,d],[x,y+h,d],[x,y+h,-d],0xffffff,undefined,1,(bottom-top-2)/512,1-(bottom-1)/512)
+  }
+  face(-1.122,2.426,7.36,.32,284,395)
+  geometry.box(-3.74,2.52,0,.19,.95,7.64,0x2a292c)
+  for(const d of [-3.12,0,3.12])geometry.box(-3.74,3.47,d,.047,.68,.054,0x6a6d68)
+  face(-3.64,2.556,-7.56,.874,0,284)
+  face(-3.84,2.556,7.56,.874,284,512)
+  geometry.box(centralBankRun+.02,rise+2.55,0,.23,1.93,8.48,0x262728)
+  face(centralBankRun+.149,rise+2.61,-8.32,1.11,0,284)
+  face(centralBankRun+.149,rise+3.74,-8.32,.66,284,395)
+  for(const k of [-1,1]){
+    const z=k*3.93
+    signs.quad([4.5-k*2.77,.84,z],[4.5+k*2.77,.84,z],[4.5+k*2.77,2.4,z],[4.5-k*2.77,2.4,z],
+      0xffffff,undefined,1,282/512,229/512)
+    signs.quad([4.5-k*2.79,2.473,z],[4.5+k*2.79,2.473,z],[4.5+k*2.79,2.79,z],[4.5-k*2.79,2.79,z],
+      0xffffff,undefined,1,109/512,118/512)
+  }
+  const dispose=signs.finish(group)
+  return ()=>{dispose();map.dispose()}
+}
+
 export function createMappedCentralBank(quality:'light'|'high',enclosed=false,streetSides?:ReadonlySet<CompassSide>,openNorthBalcony=false,upperBacking=true){
   const group=new Group(),bank=createEscalator({run:centralBankRun,rise,width,quality,lanes:4})
   group.name='Rautatientori · mapped main escalators'
@@ -83,7 +210,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   if(squareStair)group.add(squareStair.group)
   const sideBanks=streetSides?Array.from(streetSides,side=>createCompassSideBank(side,quality)):[]
   if(sideBanks.length)group.add(...sideBanks.map(b=>b.group))
-  let banner:CanvasTexture|undefined,disposeBanner:(()=>void)|undefined
+  let disposeBanner:(()=>void)|undefined
   if(enclosed){
     const skin=0x9d8b7b,dark=0x343238
     const n=Math.ceil(end/1.1)
@@ -114,18 +241,20 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       geometry.box(-.655,.36,d,.94,.042,.054,0x677479)
       geometry.box(-.42,1.05,d,.36,.065,.09,0xb3b6b0)
     }
-    if(typeof document!=='undefined'){
-      const label=document.createElement('canvas')
-      label.width=1024;label.height=64
-      const ctx=label.getContext('2d')!
-      ctx.fillStyle='#bd241b';ctx.fillRect(0,0,1024,64)
-      ctx.fillStyle='#fff8e9';ctx.font='bold 34px sans-serif';ctx.textAlign='center'
-      ctx.fillText('Rautatientori  ·  Järnvägstorget  ·  Central Railway Station',512,44,990)
-      banner=new CanvasTexture(label);banner.colorSpace=SRGBColorSpace
-      const bannerBatch=new Batch(centralBankWorld,banner)
-      bannerBatch.quad([-1.112,2.55,-3.69],[-1.112,2.55,3.69],[-1.112,2.734,3.69],[-1.112,2.734,-3.69],0xffffff)
-      disposeBanner=bannerBatch.finish(group)
+    const outer=3.76
+    for(const k of [-1,1]){
+      const z=k*outer
+      geometry.box((centralBankBase-.98)/2,0,z,centralBankBase+.98,4.19,.18,0xc3b197)
+      geometry.box((centralBankBase-.98)/2,0,z+k*.093,centralBankBase+.98,.18,.036,0x625e58)
+      for(let x=-.88;x<centralBankBase;x+=.19)
+        geometry.box(x,.18,z+k*.093,.012,3.93,.014,0x9b8b73)
+      for(let y=.37;y<4.13;y+=.19)
+        geometry.box((centralBankBase-.98)/2,y,z+k*.094,centralBankBase+.98,.009,.015,0x9b8b73)
+      geometry.box(4.5,.75,z+k*.108,5.63,1.72,.1,0x4a4948)
+      geometry.box(4.5,2.47,z+k*.112,5.63,.32,.11,0xd02820)
     }
+    geometry.box(centralBankBase,0,0,.18,4.21,outer*2,skin)
+    disposeBanner=centralSigns(group,geometry)
     const floor=rise,back=end+13,edge=13.2
     // Portal spans are in the main bank coordinate frame. They only cut
     // above the upper gallery floor; the lower hall retains its perimeter.
@@ -196,20 +325,47 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       if(!raised(u,(l+r)/2))geometry.box(u,floor+4.52,(l+r)/2,.17,.29,r-l,beam)
     }
     if(!streetSides)geometry.box(end+1.65,floor+3.4,-9.95,.18,2.44,3.55,0x615f5a)
-    for(const u of [end+.9,end+8.9])for(const d of [-5.7,5.7])
-      geometry.box(u,floor,d,.7,4.53,.76,0xb0a99b)
+    if(streetSides){
+      for(const shop of kompassFronts){
+        const depth=edge-kompassShopEdge
+        geometry.box(end+(shop.start+shop.end)*.5,floor,shop.side*(edge-depth*.5),
+          shop.end-shop.start,3.38,depth,0x936f59)
+      }
+      for(const k of [-1,1]){
+        geometry.box(end-4.62,floor,k*5.87,8.52,3.38,3.87,0x776659)
+        geometry.box(end-4.62,floor+3.38,k*6.28,8.52,.23,4.58,0xb4a597)
+        for(let i=0;i<13;i++)geometry.box(end-.335,floor+.07,k*(4.15+i*.286),.07,3.28,.19,0xa48a71)
+        for(let i=0;i<5;i++){
+          const d=k*(4.27+i*.81)
+          geometry.box(end-.26,floor+3.68,d,.055,.95,.056,0x949c9d)
+          geometry.box(end-.26,floor+4.57,d,.074,.065,.83,0x41494b)
+        }
+        for(const z of [4.51,7.36]){
+          geometry.box(end+.68,floor,k*z,.64,4.53,.68,0x9a8f80)
+          for(const y of [.05,1.04,3.23])geometry.box(end+.68,floor+y,k*z,.665,.036,.705,0xaab3b4)
+        }
+      }
+    }else{
+      for(const u of [end+.9,end+8.9])for(const d of [-5.7,5.7])
+        geometry.box(u,floor,d,.7,4.53,.76,0xb0a99b)
+    }
     geometry.box(back,floor,0,.19,4.8,26.45,lining)
-    // The compass laid flush with the tiled circulation floor.
     const su=end+7.61,cv=0
-    for(let i=0;i<16;i++){
+    for(let i=0;!streetSides&&i<16;i++){
       const a=i*Math.PI/8,b=(i+1)*Math.PI/8
       const p=(a:number,r:number):Point=>[su+r*Math.cos(a),floor+.004,cv+r*Math.sin(a)]
       const inner=p(a,0),tip=p(a,i%2?2.45:3.85),tipB=p(b,2.38)
       geometry.quad(inner,tip,tipB,p(b,.015),i%2?0x686665:0x525253)
     }
-    for(const d of [-2.24,2.24]){
-      geometry.box(end+2.45,floor,d,.23,1.14,.28,0x4a4b49)
-      geometry.box(end+2.45,floor+1.09,d,.245,.09,.3,0x245d92)
+    const readers=streetSides?[-3.63,-1.8,0,1.8,3.63]:[-2.24,2.24]
+    for(const d of readers){
+      const x=end+(streetSides?1.86:2.45)
+      geometry.box(x,floor,d,.17,1.01,.15,0x737b81)
+      geometry.box(x,floor+.01,d,.28,.036,.26,0x30353b)
+      geometry.box(x,floor+.97,d,.26,.38,.246,0x245577)
+      geometry.box(x+.136,floor+1.16,d,.02,.143,.186,0x93d4ee)
+      geometry.box(x+.153,floor+1.02,d,.015,.117,.17,0x132c38)
+      geometry.box(x+.159,floor+1.30,d,.015,.018,.158,0x6fff9b)
     }
   }
   const disposeAprons=geometry.finish(group)
@@ -259,5 +415,5 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     },
   }
   return {group,contact,renderedFloor:probe.renderedFloor,update(time:number){bank.update(time);for(const b of sideBanks)b.update(time);group.updateMatrixWorld(true)},
-    dispose(){if(backing)backing.dispose();if(finish)finish.dispose();disposeAprons();disposeBanner?.();banner?.dispose();squareStair?.dispose();for(const b of sideBanks)b.dispose();bank.dispose();group.removeFromParent();group.clear()}}
+    dispose(){if(backing)backing.dispose();if(finish)finish.dispose();disposeAprons();disposeBanner?.();squareStair?.dispose();for(const b of sideBanks)b.dispose();bank.dispose();group.removeFromParent();group.clear()}}
 }

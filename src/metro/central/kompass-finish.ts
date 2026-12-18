@@ -12,7 +12,7 @@ export const kompassFronts:readonly Front[]=[
   {side:-1,start:8.88,end:12.48,name:'R-kioski',fascia:'#e8bb39',interior:'#d1c5a1',stock:['#c05b39','#4e7481','#c4b272','#6d5440']},
   {side:1,start:4.15,end:12.45,name:'KARKKITORI',fascia:'#973f4a',interior:'#baa0a0',stock:['#dc875a','#a7b532','#ad557a','#6e6c89']},
 ]
-export const kompassFinishEdge=13.2
+export const kompassFinishEdge=13.2,kompassShopEdge=10.14
 // The compass sits in the clear lower aisle in the June 2026 operator
 // photograph. It is a compact bordered inlay, not a wall-to-wall
 // charcoal star. Use the same established floor centre and no collider.
@@ -41,6 +41,7 @@ function paintCompass(c:CanvasRenderingContext2D,n:number){
   // of the existing UV. The underlying texture flip puts +d up.
   c.translate((compactCompassCentre-floorFrame.from)*n/floorFrame.run,n/2)
   c.scale(n/floorFrame.run,n/(2*floorFrame.half))
+  c.scale(.79,.79)
   const r=compactCompassRing
   const disc=(radius:number,colour:string)=>{
     c.fillStyle=colour;c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill()
@@ -104,7 +105,7 @@ function floorTexture(quality:Quality){
     glow(.72,.5,.34,.51,'rgba(240,235,222,.17)')
     // Surface-only contact shade under the extant corner supports, and
     // gentle rows of warm reflected light below the actual coffer bays.
-    for(const s of [.9,8.9])for(const d of [-5.7,5.7]){
+    for(const s of [.68])for(const d of [-7.36,-4.51,4.51,7.36]){
       const x=(s-floorFrame.from)/floorFrame.run,z=.5+d/(2*floorFrame.half)
       glow(x,z,.075,.082,'rgba(36,34,31,.31)')
       glow(x,z,.031,.031,'rgba(28,28,25,.49)')
@@ -222,8 +223,11 @@ export function createKompassFinish(world:(p:Point)=>Point,{end,floor,quality}:L
       0xfff5dc,[1.11,1.22,1.19,1.07])
   }
   for(const [i,shop] of kompassFronts.entries()){
-    const k=shop.side,a=end+shop.start,b=end+shop.end,d=k*(edge-.132)
+    const k=shop.side,a=end+shop.start,b=end+shop.end,d=k*(kompassShopEdge-.027)
     skin.box((a+b)/2,floor+.035,d,b-a,2.77,.035,0x45413c)
+    skin.box((a+b)/2,floor+2.82,d-k*.3,b-a,.32,.88,0x524c46)
+    skin.box((a+b)/2,floor+2.79,d-k*.45,b-a,.03,.19,0xffedc5)
+    for(const u of [a,b])skin.box(u,floor+.11,d+k*1.43,.056,2.63,2.91,0x574535)
     const face=d-k*.022
     const l=k<0?a+.067:b-.067,r=k<0?b-.067:a+.067
     const v=(196/(204*kompassFronts.length)),offset=(kompassFronts.length-i-1)/kompassFronts.length+4/(204*kompassFronts.length)

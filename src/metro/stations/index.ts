@@ -216,7 +216,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       }
       box(m,3.92,s*(half(m)-4.21),period+.025,.15,6.03,black)
       for(const inset of [1.23,1.78,5.48,6.02])box(m,3.61,s*(half(m)-inset),period+.02,.11,.047,0x736f6a)
-      if(i%7===1&&m>18&&m<length-19){
+      if(!blue&&i%7===1&&m>18&&m<length-19){
         const z=s*(half(m)-5.65)
         box(m,2.64,z,4.44,.72,.16,black)
         for(const k of sides){
@@ -452,7 +452,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       }
     }
   }
-  const central=centralPlatform({station,frame,solid,landings,block,bench,sign,diagram,high})
+  const central=centralPlatform({station,mappedBank,frame,solid,landings,block,bench,sign,diagram,high})
   if(station.id==='1000104'&&shared){
     // Coming back along either boarding strip, turn inwards at the
     // west end. From there the reverse face leads to the A/B bank.
@@ -464,65 +464,6 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       sign([8.658,2.563,z+1.91],[8.658,2.563,z-1.91],.59,combined)
     }
   }
-  if(!central&&!island&&!harbour&&!narrow&&!kurvi)for(const s of sides){
-    for(let x=14;x<length-9;x+=12){
-      const z=s*(half(x)-8.45)
-      if(landings.some(([u,,v])=>Math.abs(u-x)<13&&Math.abs(v-z)<6))continue
-      const w=grid?3.65:blue?1.12:1.75
-      const next=x+12
-      const clear=next<length-9&&!landings.some(([u,,v])=>Math.abs(u-next)<13&&Math.abs(v-z)<6)
-      if(clear&&blue){
-        const dz=s*(half(next)-8.45)
-        for(const [y,h,c] of [[2.34,.19,0xe5dfd1],[2.53,.39,red],[2.92,1.23,0x354659]]){
-          for(const k of sides){
-            const a=z+k*.54,b=dz+k*.54
-            solid.quad([x,y,a],[next,y,b],[next,y+h,b],[x,y+h,a],c)
-          }
-        }
-        solid.quad([x,2.34,z-.54],[x,2.34,z+.54],[next,2.34,dz+.54],[next,2.34,dz-.54],steel)
-        for(const j of [1,2,3,4,5]){
-          const a=x+j*2
-          box(a,2.92,s*(half(a)-8.45),.074,1.23,1.13,steel)
-        }
-      }
-      if(clear&&!grid&&!blue){
-        for(const k of sides){
-          const a=z+k*.47
-          const curve=(t:number):Point=>[x+6-5.22*Math.cos(t),2.1+1.66*Math.sin(t),a]
-          for(let j=0;j<16;j++){
-            const l=curve(j*Math.PI/16),r=curve((j+1)*Math.PI/16)
-            solid.quad(l,r,[r[0],4.15,a],[l[0],4.15,a],hall.lining,[.6,.6,.35,.35])
-            solid.quad(l,r,[r[0],r[1]+.105,a+k*.01],[l[0],l[1]+.105,a+k*.01],steel)
-            if(k===1)solid.quad(l,r,[r[0],r[1],a-.94],[l[0],l[1],a-.94],black)
-          }
-        }
-      }
-      if(grid){
-        if(s===1)box(x,3.48,0,w,.66,Math.abs(z)*2+.85,0x716b65)
-        if(x%24===2){
-          box(x,0,z-s*.65,w,.29,.45,black)
-          box(x,.29,z-s*.65,w,3.19,.45,hall.lining)
-          for(let dx=-w/2+.38;dx<=w/2;dx+=.65)block(x+dx,z-s*.62,.64)
-        }
-      }
-      for(let dx=-w/2+.38;dx<=w/2;dx+=.65)block(x+dx,z,.75)
-      box(x,0,z,w,4.16,1.07,hall.lining)
-      box(x,0,z,w+.055,.24,1.13,0x535559)
-      box(x,2.52,z,w+.07,.4,1.13,red)
-      box(x,2.34,z,w+.05,.18,1.12,0xe5dfd1)
-      if(high)for(let dx=.07;dx<w;dx+=blue?.25:.12){
-        box(x-w/2+dx,.24,z,.028,2.1,1.1,blue?steel:0x54493f)
-      }
-      if(blue||grid){
-        box(x,1,z+s*.59,.87,1.18,.09,black)
-        box(x,1.04,z+s*.646,.79,1.1,.035,0xe3dece)
-        for(let i=0;i<3;i++)box(x,1.83-i*.15,z+s*.67,.69,.048,.012,[red,0x3c7090,0x499679][i])
-        for(let i=0;i<6;i++)box(x-.3+i*.12,1.5,z+s*.679,.024,.4,.012,black)
-      }
-      bench(x,z+s*1.14,s)
-    }
-  }
-
   // Several street doors can share a single escalator bank.
   for(const [index,[u,,v]] of landings.entries()){
     if(mappedBank||sornNorth||index&&shared)continue
