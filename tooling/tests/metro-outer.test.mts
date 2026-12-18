@@ -27,27 +27,13 @@ test('each hall displays the loaded line in order and both endpoints',packed,t=>
     for(const station of line){
       labels.length=0
       signs(station,line).map.dispose()
-      for(const e of station.entrances)assert.ok(labels.includes('↑   '+e.label+'    Ulos'))
-      assert.deepEqual(labels.slice(-2-line.length,-2),line.map(s=>s.fi))
-      const junctions:Record<string,string>={
-        '1000104':'A · B', '1000106':'A · B · C · D · E','2000101':'A · B · F · G'
-      }
-      const exits=junctions[station.id]
-      if(exits)for(const arrow of ['↑','←','→'])assert.ok(labels.includes(arrow+'   '+exits+'    Ulos'))
-      if(exits||station.id==='2000102'){
-        if(!exits)assert.ok(labels.includes('↑   A · B    Ulos'))
-        // The playable strip above still names both actual end stations.
-        // On the landing boards each service follows its real headsign,
-        // in east-then-west atlas order and with both languages intact.
-        const first=labels.indexOf('M1')
-        assert.deepEqual(labels.slice(first,first+12),[
-          'M1','Vuosaari','Nordsjö','M2','Mellunmäki','Mellungsbacka',
-          'M1','Kivenlahti','Stensvik','M2','Tapiola','Hagalund'
-        ])
-      }else{
-        assert.ok(labels.includes('Itään  ·  '+line.at(-1)!.fi))
-        assert.ok(labels.includes('Länteen  ·  '+line[0].fi))
-      }
+      for(const e of station.entrances)assert.ok(labels.includes('Ulos '+e.label))
+      assert.deepEqual(labels.slice(-line.length),line.map(s=>s.fi))
+      const first=labels.indexOf('M1')
+      assert.deepEqual(labels.slice(first,first+12),[
+        'M1','Vuosaari','Nordsjö','M2','Mellunmäki','Mellungsbacka',
+        'M1','Kivenlahti','Stensvik','M2','Tapiola','Hagalund'
+      ])
     }
   }
 })

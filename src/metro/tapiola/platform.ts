@@ -52,15 +52,15 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:B
         const backing=outside+s*.022
         quad([a,2.938,backing],[b,2.938,backing],[b,3.572,backing],[a,3.572,backing],0x6d706d)
       }
-      quad([a,-1.16,outside],[b,-1.16,outside],[b,2.95,outside],[a,2.95,outside],0xa7aaa8,[.26,.41,.81,.9])
+      quad([a,-1.16,outside],[b,-1.16,outside],[b,2.95,outside],[a,2.95,outside],0x24262a,[.26,.41,.81,.9])
       quad([a,3.55,outside],[b,3.55,outside],[b,7.63,outside],[a,7.63,outside],ivory,[.68,.74,1.18,1.31])
-      box((a+b)/2,3.085,outside-s*.072,b-a,.46,.095,ivory)
+      box((a+b)/2,2.95,outside-s*.072,b-a,.6,.095,ivory)
       const band=outside-s*.122
-      quad([a,3.343,band],[b,3.343,band],[b,3.543,band],[a,3.543,band],0xcf321b)
+      quad([a,3.25,band],[b,3.25,band],[b,3.55,band],[a,3.55,band],0xd91f20)
       slat(a,b,outside-s*.61,outside-s*.063,3.553,0xf5f2e5,true)
       if(i%3===0){
-        const p=outside-s*.123
-        signs.quad([a+.25,3.091,p],[b-.25,3.091,p],[b-.25,3.515,p],[a+.25,3.515,p],0xffffff,
+        const p=outside-s*.131,m=(a+b)/2,w=2.14*s
+        signs.quad([m+w,3.25,p],[m-w,3.25,p],[m-w,3.55,p],[m+w,3.55,p],0xffffff,
           undefined,1,.245,.002)
       }
     }
@@ -90,7 +90,7 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:B
         for(let k=0;k<rings.length-1;k++)quad(rim(j,k),rim(j+1,k),rim(j+1,k+1),rim(j,k+1),ivory,
           [.89,.89,.53,.53])
       }
-      box(x,foot+.55,z,.054,z>0?.23:ceiling-foot-.55,.054,steel)
+      box(x,foot+.55,z,.054,ceiling-foot-.55,.054,steel)
     }
   }
 

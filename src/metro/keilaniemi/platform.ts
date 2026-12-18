@@ -12,7 +12,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
   const walls=new Batch(world),liftGlass=new Batch(world),floors=new Batch(world,maps.floor),tactile=new Batch(world,maps.tactile),
     labels=new Batch(world,atlas.map)
   const black=0x1d2126,steel=0x9ca8af,aluminium=0xefefeb,lining=0x2d4556
-  const orange=0xc93320
+  const orange=0xd91f20
   function sign(a:Point,b:Point,h:number,row:number){
     labels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,
       [1.01,1.14,1.21,1.13],1,.97/atlas.rows,(row+.015)/atlas.rows)
@@ -24,7 +24,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
                  h0:number,h1:number,color:number,light=[1,1,1,1]){
     walls.quad([a,h0,z0(a)],[b,h0,z0(b)],[b,h1,z1(b)],[a,h1,z1(a)],color,light)
   }
-  const cap=3.46,ridge=5.1,slot=3.14
+  const cap=6.75,ridge=8.15,slot=3.76
   const n=Math.ceil(length/(high?2.16:3.18))
   for(let i=0;i<n;i++){
     const a=length*i/n,b=length*(i+1)/n,x=(a+b)/2,g=.86+.13*Math.cos(x*1.12)
@@ -36,27 +36,36 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
       panel(a,b,()=>d*slot,()=>d*slot,ridge,ridge-.65,0x2a2d32,[.67,.88,1.08,.88])
       panel(a,b,()=>d*slot,off(3.69),ridge-.65,cap,aluminium,[g,1.05,1.21,1.08])
       panel(a,b,off(3.69),off(4.7),cap,cap,0xd1d2cd,[1.15,1.21,.92,.9])
-      panel(a,b,off(4.7),off(4.7),-1.10,2.1,0x22292c,[.56,.66,.92,.84])
-      panel(a,b,off(4.7),off(4.7),2.1,2.71,orange,[.98,1.04,1.06,1.01])
-      panel(a,b,off(4.7),off(4.7),2.71,cap,aluminium,[1.03,1.13,.77,.71])
-      const row=.14+g*.18
-      panel(a,b,off(4.67),off(4.67),3.17,3.246,0xfffcf1,[1.41+row,1.38+row,1.63+row,1.53+row])
-      if(high&&i%2===0)panel(b-.016,b,off(3.72),off(4.69),3.44,3.435,0x4c5d64)
+      panel(a,b,off(4.7),off(4.7),-1.10,2.25,0x15191e,[.36,.41,.83,.68])
+      panel(a,b,off(4.7),off(4.7),2.25,2.57,0xf5f8ff)
+      panel(a,b,off(4.7),off(4.7),2.57,2.89,orange)
+      panel(a,b,off(4.7),off(4.7),2.89,cap,aluminium,[1.22,1.28,.69,.65])
+      panel(a,b,off(4.65),off(4.65),2.89,2.955,black)
+      if(high){
+        panel(b-.014,b,off(3.72),off(4.69),cap-.01,cap-.01,0x4c5d64)
+        panel(b-.012,b,off(4.694),off(4.694),2.96,cap,0xbec5cd)
+      }
       const inner=(s:number)=>d*(half(s)-.72)
       const lip=(s:number)=>d*(half(s)-.07)
-      floors.quad([a,0,0],[b,0,0],[b,0,inner(b)],[a,0,inner(a)],0xb1b5b3,
-        [.94,g,1.11,1.08],(b-a)/3.2,half(a)/3.2,a/3.2)
-      floors.quad([a,.001,inner(a)],[b,.001,inner(b)],[b,.001,lip(b)],[a,.001,lip(a)],0xb9b8a9,
+      floors.quad([a,0,0],[b,0,0],[b,0,inner(b)],[a,0,inner(a)],0x4c5158,
+        [.86,g,1.56,1.49],(b-a)/3.2,half(a)/3.2,a/3.2)
+      floors.quad([a,.001,inner(a)],[b,.001,inner(b)],[b,.001,lip(b)],[a,.001,lip(a)],0xa7a8a4,
         [1.16,1.19,.99,.97],(b-a)/3.2,.23,a/3.2)
       const dots=(s:number)=>d*(half(s)-.46)
       tactile.quad([a,.003,inner(a)],[b,.003,inner(b)],[b,.003,dots(b)],[a,.003,dots(a)],0xd6c6a9,
         [1,1,1,1],(b-a)/.45,1,a/.45)
       panel(a,b,lip,off(0),0,-1.10,0x333e43,[1.15,1.18,.71,.67])
-      if(i%5===1){
-        const u=(s:number)=>f(s,4.677)
-        sign([x+d*.86,2.19,u(x+d*.86)],[x-d*.86,2.19,u(x-d*.86)],.38,0)
+      for(const inset of [1.32,2.81]){
+        const v=off(-inset)
+        panel(a,b,v,off(.038-inset),.004,.004,0xaaaeb1)
       }
     }
+  }
+
+  for(const d of [-1,1]){
+    const p=(u:number):Point=>[u,2.25,d*(half(u)+4.69)]
+    for(let x=6;x<length-3;x+=13)
+      sign(p(x+d*3.1),p(x-d*3.1),.64,atlas.ribbon(d,x,0))
   }
 
   for(const a of [0,length]){
@@ -65,32 +74,36 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
     for(const side of [-1,1]){
       const ext=side*(width+4.7)
       const lip=side*width
-      // Do not cap the two running tracks. This header is well
-      // above the 2.6 m of car body above island floor.
-      walls.quad([e,cap,ext],[e,cap,lip],[e,4.37,lip],[e,4.37,ext],aluminium)
+      walls.quad([e,cap,ext],[e,cap,0],[e,4.13,0],[e,4.13,ext],lining)
+      walls.quad([e,cap,ext],[e,cap,0],[e,ridge,0],[e,ridge,ext],black)
+      walls.quad([e,4.13,lip],[e,4.13,0],[e,3.54,0],[e,3.54,lip],black)
     }
   }
 
-  // Original rational service luminaires in the black recess. The station's
-  // commissioned Light Weave installation is intentionally not copied.
-  for(let i=0;i<Math.floor(length/6.25);i++){
-    const x=(i+.52)*6.25
-    if(x<8||x>length-8)continue
+  for(let i=0;i<Math.floor(length/1.53);i++){
+    const x=(i+.52)*1.53
+    if(x<6||x>length-6)continue
     for(const s of [-1,1]){
-      walls.box(x,4.66,s*1.77,2.62,.084,.093,0x323d45)
-      walls.quad([x-1.17,4.655,s*1.77-.033],[x+1.17,4.655,s*1.77-.033],
-        [x+1.17,4.655,s*1.77+.033],[x-1.17,4.655,s*1.77+.033],0xfcfffb,[2.1,2.2,2.2,2.1])
-      if(high)for(const d of [-1,1])walls.box(x+d*1.04,4.73,s*1.77,.018,.37,.025,steel)
+      const z=s*(1.56+.9*Math.cos(i*1.61+s)),y=ridge-1.16-.62*Math.cos(i*2.39+s)
+      const dx=i%3?.86:.023,dz=i%3?.023:.89
+      walls.box(x,y,z,dx*2,.056,dz*2,0xdce9ee)
+      walls.quad([x-dx,y-.004,z-dz],[x+dx,y-.004,z-dz],
+        [x+dx,y-.004,z+dz],[x-dx,y-.004,z+dz],0xe9f9ff,[2,2,2,2])
+      if(high)for(const d of [-1,1])walls.box(x+d*dx*.87,y+.056,z+d*dz*.87,.013,ridge-y-.056,.013,steel)
     }
   }
   for(const x of [18.3,36.2,54.1,72.0].filter(x=>x<length-9)){
     const z=0,d=x%2<1?1:-1
-    walls.box(x,.018,z,3.62,.122,1.89,0x686f72)
+    walls.box(x,.018,z,3.62,.122,1.89,0x353942)
     walls.box(x,.14,z,3.61,.062,1.87,steel)
     for(const m of [-1,1]){
       walls.box(x+m*1.22,.19,z,.085,.245,1.38,0x46525b)
-      walls.box(x,.442,z+m*.44,3.56,.083,.46,0x888e91)
-      walls.box(x,.525,z+m*.154,3.54,.285,.081,0x39464d)
+      for(let j=-2;j<=2;j++){
+        const a=x+j*.69
+        walls.box(a,.442,z+m*.44,.65,.063,.46,0x242931)
+        walls.box(a,.505,z+m*.17,.65,.405,.055,0x292f39)
+        if(high)for(const k of [-1,0,1])walls.box(a,.71+k*.108,z+m*.202,.51,.014,.006,steel)
+      }
     }
     for(const a of [x-1.36,x-.71,x,x+.71,x+1.36])block(a,z,.97)
     if(d>0){
@@ -101,10 +114,10 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
 
   // Actual M1/M2 service destinations: western track follows the positive
   // X->Z deck basis toward Aalto; verify against this pack's two berth sides.
-  for(const x of [19,45,71].filter(x=>x<length-7))for(const d of [-1,1]){
+  for(const x of [19,71].filter(x=>x<length-7))for(const d of [-1,1]){
     const z=d*(half(x)-1.9)
     walls.box(x,2.88,z,.14,.64,3.87,black)
-    for(const q of [-1,1])walls.box(x,3.53,z+q*1.47,.051,1.02,.051,steel)
+    for(const q of [-1,1])walls.box(x,3.53,z+q*1.47,.051,ridge-3.63,.051,steel)
     for(const q of [-1,1])sign([x+q*.079,2.94,z+q*1.88],[x+q*.079,2.94,z-q*1.88],.49,
       d>0?atlas.eastbound:atlas.westbound)
   }

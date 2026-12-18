@@ -1,10 +1,10 @@
+import {exitBoard,stationName} from '../stations/wayfinding.js'
 import {rediLight} from '../east/platforms.js'
 import {CanvasTexture,Group,RepeatWrapping,SRGBColorSpace,Vector3,type Object3D,type Scene} from 'three'
 import {Batch,type Point,type Obstacle} from '../stations/frame.js'
 
 const ink=0x202c34,steel=0x71838a,oak=0xc58a50
-const rows=['Kalasatama   Fiskehamnen','2   Itäkeskus   Östra centrum','1   Keskusta   Centrum',
-  'A    Ulos   Ut     •     REDI','A    ↓    Ulos   Ut']
+const rows=['','2   Itäkeskus   Östra centrum','1   Keskusta   Centrum','','']
 
 function texture(width:number,height:number,draw:(c:CanvasRenderingContext2D)=>void){
   if(typeof document==='undefined')return
@@ -67,13 +67,15 @@ export function createKalasatama(quality:'light'|'high',streetA=false){
   const world=(x:number,z:number)=>group.localToWorld(new Vector3(x,13.3,z))
   const floor=texture(800,1000,paving)
   const atlas=texture(1024,128*rows.length,c=>{
-    c.font='bold 80px Arial'
-    c.textAlign='center'
-    c.textBaseline='middle'
     rows.forEach((text,i)=>{
-      c.fillStyle=i===0?'#ec412a':i<3?'#143454':'#222930'
+      if(!i)return stationName(c,0,128,'Kalasatama','Fiskehamnen')
+      if(i>=3)return exitBoard(c,i*128,128,['A','REDI','REDI'],i===3?'↑':'↓')
+      c.font='bold 76px Arial'
+      c.textAlign='center'
+      c.textBaseline='middle'
+      c.fillStyle='#f5faff'
       c.fillRect(0,i*128,1024,128)
-      c.fillStyle=i<3?'white':'#ffdf67'
+      c.fillStyle='#152e44'
       c.fillText(text,512,i*128+66,950)
     })
   })

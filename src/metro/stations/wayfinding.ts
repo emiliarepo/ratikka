@@ -18,3 +18,81 @@ export function arrivalBoards(b:Batch,sign:Sign,diagram:number,x:number,z:number
     b.quad(p(h-.129,w-k*.008),p(h,w+k*.172),p(h+.129,w-k*.008),p(h+.129,w-k*.008),0xf1fbff)
   }
 }
+
+type Exit=readonly [letters:string,fi:string,sv:string]
+
+const destinations:Record<string,readonly [Exit,Exit?]>={
+  '2000102':[['B','Tietotie','Datavägen'],['A','Otaniementie','Otnäsvägen']],
+  '2000101':[['B G','Keilaportti','Kägelporten'],['A F','Keilaniementori','Kägeluddstorget']],
+  '1000119':[['A','Sotkatie','Dykandsvägen']],
+  '1000118':[['A','Gyldénintie','Gyldénsvägen'],['B','Lauttis','Lauttis']],
+  '1000101':[['A B','Itämerenkatu','Östersjögatan']],
+  '1000102':[['A–C','Salomonkatu','Salomonsgatan'],['D','Narinkka','Narinken']],
+  '1000103':[['A–S','Rautatieasema','Järnvägsstation']],
+  '1000104':[['A–G','Kaisaniemenkatu','Kajsaniemigatan']],
+  '1000105':[['A B','Toinen linja','Andra linjen']],
+  '1000106':[['A–E','Hämeentie','Tavastvägen']],
+}
+
+export function exitBanks(station:{id:string;entrances:{label:string}[]}):readonly [Exit,Exit?]{
+  return destinations[station.id]??[[[...new Set(station.entrances.map(e=>e.label))].join(' '),'','']]
+}
+
+export const metroRed='#d91f20'
+const signBlue='#0077bb',paper='#f7fbff',ink='#192d40'
+type Paint=CanvasRenderingContext2D
+
+export function stationName(c:Paint,y:number,height:number,fi:string,sv:string){
+  const university=fi==='Helsingin yliopisto'
+  const english=university?'University of Helsinki':fi==='Aalto-yliopisto'?'Aalto University':''
+  const parts=[fi,university?'Helsingfors universitet':sv,english].filter(Boolean)
+  const gap=32,styles=['bold ','','italic ']
+  c.fillStyle=metroRed
+  c.fillRect(0,y,1024,height)
+  c.fillStyle='white'
+  c.textAlign='left'
+  c.textBaseline='middle'
+  const widths=parts.map((name,i)=>{
+    c.font=styles[i]+'100px Arial, sans-serif'
+    return c.measureText?.(name)?.width??name.length*53
+  })
+  const total=widths.reduce((sum,w)=>sum+w,0)
+  const scale=Math.min(height*.0077,(982-gap*(parts.length-1))/total)
+  let x=(1024-total*scale-gap*(parts.length-1))/2
+  parts.forEach((name,i)=>{
+    const w=widths[i]*scale
+    c.font=styles[i]+Math.round(height*.77)+'px Arial, sans-serif'
+    c.fillText(name,x,y+height*.535,w)
+    x+=w+gap
+  })
+}
+
+type Arrow='↑'|'←'|'→'|'↓'
+
+export function exitBoard(c:Paint,y:number,height:number,exit:Exit,arrow:Arrow,x=0,width=1024){
+  const [letters,fi,sv]=exit
+  const right=arrow==='→',icon=Math.min(height,width*.16),gap=icon*.23
+  c.fillStyle=paper
+  c.fillRect(x,y,width,height)
+  c.fillStyle=signBlue
+  const bx=right?x+width-icon:x
+  c.fillRect(bx,y,icon,height)
+  c.fillStyle='white'
+  c.textAlign='center'
+  c.textBaseline='middle'
+  c.font='bold '+Math.round(height*.87)+'px Arial, sans-serif'
+  c.fillText(arrow,bx+icon/2,y+height*.45,icon*.86)
+  const start=x+(right?gap:icon+gap)
+  const available=width-icon-2*gap
+  const split=fi?available*.38:available
+  c.fillStyle=ink
+  c.textAlign='left'
+  function pair(first:string,second:string,at:number,w:number){
+    c.font='bold '+Math.round(height*.44)+'px Arial, sans-serif'
+    c.fillText(first,at,y+.29*height,w)
+    c.font=Math.round(height*.41)+'px Arial, sans-serif'
+    c.fillText(second,at,y+.75*height,w)
+  }
+  pair(letters?'Ulos '+letters:'Ulos','Ut  Exit',right?start+available-split:start,split-gap)
+  if(fi)pair(fi,sv,right?start:start+split,available-split-gap)
+}

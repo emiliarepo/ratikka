@@ -10,7 +10,7 @@ import {hakaniemiSeating,kurviEnds,kurviLanding} from '../east/platforms.js'
 import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north-apron.js'
 import {type Plane,Group,Mesh} from 'three'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
-import {islandCanopy,islandCeiling} from './islands.js'
+import {islandCeiling} from './islands.js'
 import {finishes,signs} from './finishes.js'
 import {getStationProfile,type StationProfile} from './profiles.js'
 
@@ -25,7 +25,7 @@ export function exactCompiledIsland(source:object,station:Station){
   return room?.children.length?room:undefined
 }
 
-const steel=0x9ca3a6,black=0x282d33,red=0xc93320,white=0xfff7e6
+const steel=0x9ca3a6,black=0x282d33,red=0xd91f20,white=0xfff7e6
 
 function build(station:Station,profile:StationProfile,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[],opening?:Plane[][],nativeAaltoA=false,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
   const mappedBank=opening!==undefined
@@ -40,7 +40,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   const kurvi=profile.pierStyle==='kurvi-enamel'
   const sornNorth=kurvi&&isSornainenNorthApron(sornNorthApron,station)?sornNorthApron:undefined
   const high=quality==='high'
-  const {map:atlas,rows,left,right,eastbound,westbound,diagram,poster,combined}=signs(station,line)
+  const {map:atlas,rows,left,right,eastbound,westbound,diagram,ribbon,combined}=signs(station,line)
   const roof=island||narrow||harbour?undefined:{height:4.15,half:(x:number)=>half(x)-7}
   const solid=new Batch(world,undefined,{floor:0,roof})
   const rock=new Batch(world,maps.stone),tiles=new Batch(world,maps.floor)
@@ -97,11 +97,15 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     function wall(inset:number,y:number,h:number,color:number,light=1){
       solid.quad(edge(0,y,inset),edge(length,y,inset),edge(length,y+h,inset),edge(0,y+h,inset),color,[light*.62,light*.62,light,light])
     }
-    wall(-4.7,-1.7,island&&!corten?5.9:4.73,0x646264)
-    wall(-4.67,2.1,.95,0xe3ded3)
-    wall(-4.64,2.01,.1,black)
-    wall(-4.64,.35,.08,steel)
-    wall(-4.63,-.52,.11,0xc59339)
+    wall(-4.7,-1.7,island&&!corten?5.9:4.73,island?0x171a20:0x454549)
+    const face=island?-4.42:-4.6
+    wall(face-.02,2.21,.77,0x21252a)
+    wall(face,2.26,.34,0xf5f8ff,1.3)
+    wall(face,2.6,.33,red,1.08)
+    if(!island){
+      wall(-4.64,.35,.08,steel)
+      wall(-4.63,-.52,.11,0xc59339)
+    }
     wall(0,-1.5,1.5,0x777579)
     wall(-.003,-.2,.19,0xb7b4ab)
     if(harbour)wall(7,4.15,.03,0x535359)
@@ -129,33 +133,21 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       // Continuous warm uplight grazing the blasted bedrock above the outer track wall.
       solid.quad(edge(0,3.06,-4.6),edge(length,3.06,-4.6),edge(length,3.14,-4.6),edge(0,3.14,-4.6),uplight,[1.7,1.7,1.7,1.7])
     }
-    if(profile.signageBand.accentStripe!==undefined){
-      wall(-4.63,2.14,.26,profile.signageBand.accentStripe,1.08)
+    const names=Math.round(length/13)
+    for(let i=0;i<names;i++){
+      const m=(i+.5)*length/names
+      const w=corten||blue?3.48:3.02
+      const row=ribbon(s,m,landings[0]?.[0]??0)
+      sign(edge(m+s*w,2.26,face+.012),edge(m-s*w,2.26,face+.012),.67,row)
+      if(island)box(m,3.015,s*(half(m)+4.47),w*2-.55,.09,.21,black)
     }
     for(let i=0;i<Math.round(length/period);i++){
       const x=i*period,end=x+period,m=x+period/2
       const p=(u:number,y:number,z:number)=>edge(u,y,z)
-      const color=harbour?0x273342:profile.trackPanel
-      solid.quad(p(x+.06,.52,-4.65),p(end-.06,.52,-4.65),p(end-.06,1.94,-4.65),p(x+.06,1.94,-4.65),color,[.49,.49,.95,.95])
-      if(i%5===0||i%5===2){
-        const row=i%5===0?diagram:poster
-        letters.quad(p(m+s*(period/2-.13),.55,-4.61),p(m-s*(period/2-.13),.55,-4.61),
-          p(m-s*(period/2-.13),1.9,-4.61),p(m+s*(period/2-.13),1.9,-4.61),0xffffff,[.46,.46,.88,.88],1,.98/rows,(row+.01)/rows)
+      if(!island&&!blue){
+        const color=harbour?0x273342:profile.trackPanel
+        solid.quad(p(x+.03,.46,-4.65),p(end-.03,.46,-4.65),p(end-.03,2.21,-4.65),p(x+.03,2.21,-4.65),color,[.49,.49,.95,.95])
       }
-      // The name replaces a span of stripe at the same depth and height.
-      const ribbon=(x:number,top:boolean)=>p(x,top?2.93:2.42,-4.64)
-      function band(a:number,b:number,name=false){
-        if(name&&s>0)[a,b]=[b,a]
-        const batch=name?letters:solid
-        batch.quad(ribbon(a,false),ribbon(b,false),ribbon(b,true),ribbon(a,true),
-          name?0xffffff:red,[.86,.86,1,1],1,.97/rows,.015/rows)
-      }
-      if(i%2===0){
-        const w=Math.min(1.86,period*.48)
-        band(x,m-w)
-        band(m-w,m+w,true)
-        band(m+w,end)
-      }else band(x,end)
       if(narrow){
         const z=s*(half(m)-1.04)
         box(m,3.54,z,period-.015,.57,1.98,hall.lining)
@@ -184,25 +176,13 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
         lamp(p(x+.09,3.636,inset-.19),p(end-.09,3.636,inset-.19),p(end-.09,3.636,inset+.19),p(x+.09,3.636,inset+.19))
         box(m,3.8,z,.055,inset<2?3.49:2.51,.055,black)
       }
-      if(!corten&&i%4===2&&m>15&&m<length-15){
-        const z=s*(half(m)-(narrow?2.45:3.5))
-        box(m,2.75,z,.15,.57,3.15,black)
-        for(const k of sides){
-          sign([m-k*.08,2.79,z-1.51*k],[m-k*.08,2.79,z+1.51*k],.48,s>0?eastbound:westbound)
-          const d=z+k*1.25
-          box(m,3.32,d,.04,island?islandCanopy(island,d/(half(m)+4.7))-3.32:narrow?2.54:.55,.04,steel)
-        }
-      }
-      if(!corten&&i%4===0&&m>18&&m<length-18){
+      if(!island&&i%8===4&&m>12&&m<length-12){
         const z=s*(half(m)-(narrow?2.45:3.5))
         box(m,2.77,z,.14,.53,3.15,black)
         for(const k of sides){
-          const d=z+k*1.25
-          box(m,3.3,d,.04,island?islandCanopy(island,d/(half(m)+4.7))-3.3:narrow?2.54:.55,.04,steel)
-        }
-        for(const k of sides){
-          const exit=landings.findIndex(([u])=>k*(u-m)>0)
-          const row=exit<0?(s>0?eastbound:westbound):shared?combined:exit+1
+          box(m,3.3,z+k*1.25,.04,narrow?2.54:.55,.04,steel)
+          const exit=landings.findIndex(([u],j)=>(!narrow||j===0)&&k*(u-m)>0)
+          const row=exit<0?s>0?eastbound:westbound:shared||narrow?combined:exit+1
           sign([m-k*.08,2.8,z-1.51*k],[m-k*.08,2.8,z+1.51*k],.47,row)
         }
       }
@@ -236,12 +216,12 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       }
       box(m,3.92,s*(half(m)-4.21),period+.025,.15,6.03,black)
       for(const inset of [1.23,1.78,5.48,6.02])box(m,3.61,s*(half(m)-inset),period+.02,.11,.047,0x736f6a)
-      if(i%3===1&&m>18&&m<length-19){
+      if(i%7===1&&m>18&&m<length-19){
         const z=s*(half(m)-5.65)
         box(m,2.64,z,4.44,.72,.16,black)
         for(const k of sides){
           sign([m-2.15*k,2.67,z+.085*k],[m+2.15*k,2.67,z+.085*k],.66,0)
-          box(m+1.63*k,3.36,z,.052,.34,.052,steel)
+          box(m+1.63*k,3.36,z,.052,.51,.052,steel)
         }
       }
     }
@@ -254,14 +234,14 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     const count=Math.round(length/period)*2
     for(let i=0;i<count;i++){
       const x=length*i/count,end=length*(i+1)/count
-      const l=corten?.94:i%2?1:.73,r=corten?.96:i%2?.73:1
+      const l=corten?.94:i%2?1:.89,r=corten?.96:i%2?.89:1
       for(let j=0;j<bands.length;j++){
         const [u,a]=bands[j],[v,b]=bands[j+1]??[half(x),.72]
         const [p,q]=strip(x,end,s,u,0)
         const [d,c]:Point[]=j===bands.length-1?[[x,0,0],[end,0,0]]:strip(x,end,s,v,0)
-        const batch=j===2?dots:tiles
-        const tint=corten?(j===1?0xead68a:j===2?0xeee9cf:hall.tile):j===1?0x53545b:j===2?0xffffff:island&&(j===8||j===3&&i%2===0)?0x767980:hall.tile
-        batch.quad(p,q,c,d,tint,[l*a,r*a,r*b,l*b],(end-x)/(j===2?.62:3.2),(v-u)/(j===2?.31:3.2),u/3.2)
+        const batch=j===2&&!island?dots:tiles
+        const tint=island?(j===1?0xeed465:j===2?0xeee9cf:hall.tile):j===1?0xebe0c3:j===2?0xffffed:hall.tile
+        batch.quad(p,q,c,d,tint,[l*a,r*a,r*b,l*b],(end-x)/(batch===dots?.62:4),(v-u)/(batch===dots?.31:4),u/4)
       }
     }
   }

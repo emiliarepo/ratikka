@@ -41,7 +41,7 @@ test('each platform keeps the delayed departure through its exact instant, inclu
 
 test('one suspended board per track, shared faces, cached repaints and complete release',packed,t=>{
   const data=service(),scene=new Scene()
-  const context={scale(){},fillRect(){},fillText(){}}
+  const context={scale(){},fillRect(){},fillText(){},arc(){},beginPath(){},fill(){},stroke(){},moveTo(){},lineTo(){}}
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
   const displays=createDisplays(data,'light')

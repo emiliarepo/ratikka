@@ -12,39 +12,50 @@ export function departures(route:MetroRoute,index:number,clock:number,changes?:A
   }))
 }
 
-function paint(c:CanvasRenderingContext2D,rows:ReturnType<typeof departures>){
-  c.fillStyle='#100f0c'
+function paint(c:CanvasRenderingContext2D,rows:ReturnType<typeof departures>,minute:number){
+  c.fillStyle='#111820'
   c.fillRect(0,0,1024,256)
-  c.fillStyle='#523618'
-  c.fillRect(16,127,992,2)
+  c.fillStyle='#f7fbff'
+  c.beginPath()
+  c.arc(124,128,100,0,2*Math.PI)
+  c.fill()
+  c.strokeStyle='#122235'
+  c.lineCap='round'
+  function hand(angle:number,start:number,end:number,width:number){
+    const x=Math.sin(angle),y=-Math.cos(angle)
+    c.beginPath()
+    c.lineWidth=width
+    c.moveTo(124+x*start,128+y*start)
+    c.lineTo(124+x*end,128+y*end)
+    c.stroke()
+  }
+  for(let i=0;i<60;i++)hand(i*Math.PI/30,i%5?89:77,94,i%5?2:6)
+  hand(minute*Math.PI/360,-10,52,10)
+  hand(minute*Math.PI/30,-13,72,6)
   c.textBaseline='middle'
   for(const [i,row] of rows.entries()){
-    const y=65+i*128
-    c.fillStyle='#ffae35'
-    c.fillRect(16,y-44,125,86)
-    c.fillStyle='#21180d'
-    c.font='bold 70px Arial'
-    c.textAlign='center'
-    c.fillText(row.line,78,y+2)
+    const y=68+i*119
+    c.fillStyle=i?'#174b85':'#145797'
+    c.fillRect(250,y-58,766,116)
+    c.fillStyle='#f5fbff'
     c.textAlign='left'
-    c.fillStyle='#ffbe50'
-    c.font='bold 66px Arial'
-    c.fillText(row.fi,164,y-22,row.last?365:572)
-    c.font='45px Arial'
-    c.fillStyle='#eda345'
-    c.fillText(row.sv,166,y+31,row.last?365:572)
+    c.font='bold 54px Arial'
+    c.fillText(row.line,267,y,94)
+    c.fillText(row.fi,368,y-20,row.last?250:422)
+    c.font='38px Arial'
+    c.fillStyle='#d2eaff'
+    c.fillText(row.sv,368,y+28,row.last?250:422)
     if(row.last){
-      c.fillStyle='#ffdc93'
-      c.font='bold 43px Arial'
-      c.fillText('Viimeinen',545,y-22,196)
-      c.fillText('Sista',545,y+29)
+      c.font='bold 32px Arial'
+      c.fillText('Viimeinen',630,y-21,148)
+      c.fillText('Sista',630,y+22)
     }
     c.textAlign='right'
-    c.font='bold 90px Arial'
-    c.fillStyle='#ffca60'
-    c.fillText(String(row.minutes),912,y+4,165)
-    c.font='42px Arial'
-    c.fillText('min',1002,y+17)
+    c.font='bold 68px Arial'
+    c.fillStyle='#fff'
+    c.fillText(String(row.minutes),912,y+2,112)
+    c.font='36px Arial'
+    c.fillText('min',991,y+11)
   }
 }
 
@@ -87,10 +98,11 @@ function board(route:MetroRoute,index:number,quality:'light'|'high'){
     if(time===lastTime)return
     lastTime=time
     const rows=departures(route,index,clock,changes)
-    const key=rows.map(r=>[r.line,r.fi,r.sv,r.last,r.minutes].join('/')).join('|')
+    const minute=Math.floor(clock/60)
+    const key=minute+rows.map(r=>[r.line,r.fi,r.sv,r.last,r.minutes].join('/')).join('|')
     if(key===lastText)return
     lastText=key
-    paint(c,rows)
+    paint(c,rows,minute)
     map.needsUpdate=true
   },dispose(){
     for(const free of release)free()

@@ -1,3 +1,4 @@
+import {stationName} from '../stations/wayfinding.js'
 import {CanvasTexture,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,stationFrame,type Point,type Station} from '../stations/frame.js'
@@ -38,11 +39,7 @@ function printSigns(){
     const y=i*192
     rect(0,y,1024,87,'#df3419')
     if(i===3){
-      // Long and low platform fascia, not a directional board scaled down.
-      rect(0,y,1024,192,'#cc3923')
-      p.textAlign='center'
-      write(t.join('   ·   '),512,y+137,112,958,'#fff')
-      p.textAlign='left'
+      stationName(p,y,192,t[0],t[1])
       continue
     }
     write('Tapiola  Hagalund',27,y+62,58,965,'#fff')
