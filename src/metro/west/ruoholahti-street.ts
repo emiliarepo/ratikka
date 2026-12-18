@@ -6,7 +6,7 @@ import {cutStreetShell} from '../access/shell-opening.js'
 import type {StreetPortal,StreetThreshold} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {HARBOUR_A,HARBOUR_B} from './junction.js'
-import {createHarbourLifts,harbourLiftBack,harbourLiftDoors,harbourLiftFront} from './ruoholahti-lifts.js'
+import {createHarbourLifts,harbourLiftBack,harbourLiftCarHalfWidth,harbourLiftDoors,harbourLiftFront} from './ruoholahti-lifts.js'
 
 export const ruoholahtiStreetStation='1000101'
 const shell={
@@ -41,7 +41,36 @@ export const harbourA:StreetThreshold={point:world([-17.48,3.732,-.7]),outward:M
 export const harbourB:StreetThreshold={point:world([-14.168,3.846,6.45]),outward:Math.atan2(nx,-nz),halfWidth:1.18}
 export const harbourDoorJoin=world([-14.08,3.733,-.68])
 type XY=[number,number]
-const west=-17.48,south=6.45,stripe=-3.77,other=2.12
+const west=-17.48,south=6.45,stripe=-3.77,other=2.12,cap=6.47
+const tubeCrown=(s:number,d:number)=>{
+  const f=k(s),arch=.30*Math.sin(Math.PI*(d-stripe)/(other-stripe))
+  return Math.max(f+2.18+arch,Math.min(upper[1]-.21,f+4.74+arch))
+}
+// The existing city water is +.20 m. Cover only the two actual lift air
+// rectangles and the narrow part of the covered bank between treads and
+// the existing roof. No new terrain, floor, doorway or travel geometry.
+const seaY=.20,shaftEdge=harbourLiftCarHalfWidth+.048
+const seaLinearLo=7,seaLinearHi=24
+const seaSlope=k(12)-k(11),seaIntercept=k(11)-11*seaSlope
+export function harbourNativeSeaContains(x:number,z:number){
+  const [s,,d]=local([x,seaY,z])
+  return harbourLiftDoors.some(m=>Math.abs(m-s)<shaftEdge&&d>harbourLiftFront-.033&&d<harbourLiftBack+.033)||
+    s>seaLinearLo&&s<seaLinearHi&&d>stripe&&d<other&&
+      k(s)<seaY+.045&&tubeCrown(s,d)>seaY-.045
+}
+export function harbourNativeSeaCut(){
+  const n=(v:number)=>v.toFixed(9)
+  const shafts=harbourLiftDoors.map(m=>`abs(rh.x-(${n(m)}))<${n(shaftEdge)}`).join('||')
+  return `{vec2 rhP=vSurface.xz-vec2(${n(upper[0])},${n(upper[2])});
+    vec2 rh=vec2(dot(rhP,vec2(${n(u)},${n(v)})),dot(rhP,vec2(${n(nx)},${n(nz)})));
+    if((${shafts})&&rh.y>${n(harbourLiftFront-.033)}&&rh.y<${n(harbourLiftBack+.033)})discard;
+    if(rh.x>${n(seaLinearLo)}&&rh.x<${n(seaLinearHi)}&&rh.y>${n(stripe)}&&rh.y<${n(other)}){
+      float rhFloor=${n(seaIntercept)}+(${n(seaSlope)})*rh.x;
+      float rhArch=.30*sin(3.141592654*(rh.y-(${n(stripe)}))/${n(other-stripe)});
+      float rhRoof=max(rhFloor+2.18+rhArch,min(${n(upper[1]-.21)},rhFloor+4.74+rhArch));
+      if(rhFloor<${n(seaY+.045)}&&rhRoof>${n(seaY-.045)})discard;
+    }}`
+}
 const streetHall:XY[]=[
   [west,-3.22],[-15.55,-3.22],[-10.8,-3.36],[-6.63,-4.39],[-1.85,-4.39],[0,-3.77],[0,2.12],
   [-1.1,3.88],[-3.19,4.48],[-8.9,4.48],[-12.8,2.74],[-12.92,south],[-15.43,south],
@@ -209,11 +238,7 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   // The glazed hall stops at the actual bank bulkhead: the street and
   // office façades may be visible to the left through real glazing but not
   // through an invented opening above the stairs.
-  const cap=6.47,lintel=5.16
-  const tubeCrown=(s:number,d:number)=>{
-    const f=k(s),arch=.30*Math.sin(Math.PI*(d-stripe)/(other-stripe))
-    return Math.max(f+2.18+arch,Math.min(upper[1]-.21,f+4.74+arch))
-  }
+  const lintel=5.16
   wall.quad([0,ceil,stripe],[cap,ceil,stripe],[cap,ceil,other],[0,ceil,other],0x454a4d)
   // Match the lower covered roof to the head bulkhead. An elevated tunnel
   // crown let the baked road plane run across the first escalator flight.
