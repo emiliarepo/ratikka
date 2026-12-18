@@ -25,7 +25,7 @@ function entranceSign(campus:boolean){
 
 // x is across the verified opening, −z faces the approach. At A only the
 // metro threshold is modelled: existing Väre/A Bloc owns the building.
-export function aaltoPortal(site:Group,map:CanvasTexture,campus:boolean,high:boolean,openCampus=false,openTietotie=false){
+export function aaltoPortal(site:Group,map:CanvasTexture|undefined,campus:boolean,high:boolean,openCampus=false,openTietotie=false){
   const solid=new Batch(p=>p),signMap=entranceSign(campus),signs=new Batch(p=>p,signMap)
   const box=solid.box.bind(solid)
   function fascia(x:number,y:number,z:number,width:number){
@@ -112,5 +112,5 @@ export function aaltoPortal(site:Group,map:CanvasTexture,campus:boolean,high:boo
     for(const x of [2.11,3.59])box(x,-.1,-.97,.055,1.08,.055,0xa5adad)
   }
   const done=solid.finish(site),doneSign=signs.finish(site)
-  return {site,map:signMap,dispose(){done();doneSign();signMap.dispose();map.dispose()}}
+  return {site,map:signMap,dispose(){done();doneSign();signMap.dispose();map?.dispose()}}
 }
