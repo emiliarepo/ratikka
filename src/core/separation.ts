@@ -1,3 +1,5 @@
+import type {DriveInput} from './driver-controls.js'
+export type {DriveInput} from './driver-controls.js'
 import type {Stock} from './stock.js'
 import type {ActiveRun,Timetable} from './service.js'
 import type {DutyRun,Turns} from './duties.js'
@@ -38,7 +40,6 @@ export interface TrafficTable extends Pick<Timetable,'charts'|'routes'|'byId'|'a
   sharedTurns?: ReadonlyMap<string,ReadonlySet<string>>
   current?(run: DutyRun,local: number): DutyRun
 }
-export interface DriveInput {power?: number,brake?: number,emergency?: boolean}
 export interface DrivingCab {
   route: {key:string}
   direction: number

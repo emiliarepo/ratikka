@@ -363,8 +363,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function advance(dt:number,input:JourneyInput){
     if(seatRequested||liveCabEgress||liveSill){
       egressInput={forward:input.forward,right:input.right,turn:input.turn}
-      journey.advance(dt,{brake:1})
-    }else journey.advance(dt,input)
+      journey.advance(dt,{brake:1},manualStage?.active)
+    }else journey.advance(dt,input,manualStage?.active)
   }
   function interactCabEgress(){
     if(!manualStage?.active||manualStage.closed||liveSill)return false

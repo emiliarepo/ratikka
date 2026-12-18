@@ -1877,7 +1877,7 @@ export class MetroClient {
         const guidance=here===undefined||f.doors>0?'':last?this.service.eastCabPractice?destination+' · Open doors to step off':'End of section':wait>0?`Depart in ${wait} s`:''
         // Minimal HUD matching the trams: cab instruments carry speed/status; show compact readout only outside cab.
         hint=this.world.view==='cab'?(a.settings.hints?guidance:''):`${speed} / ${limit} km/h`+(guidance?' · '+guidance:'')
-        if(here!==undefined)buttons+=btn('doors',f.doors>.5?'Close doors':'Open doors','Space')
+        if(here!==undefined)buttons+=btn('doors',this.world?.ordinaryManual?.active?j.manualDoorLabel:f.doors>.5?'Close doors':'Open doors','Space')
       }else{
         if(!this.separateCabPractice&&!this.service.tapiola&&available&&stop<j.route.stops.length-1)buttons+=btn('take','Drive','Q')
         hint=''

@@ -64,3 +64,36 @@ test('manual metro driver can brake into an intermediate platform and operate do
   for(let i=0;i<3*60;i++)j.advance(1/60,{})
   assert.equal(j.train!.doors,1)
 })
+
+for(const hz of [15,60]){
+  test('admitted Metro uses the actual tram operator interlock and stock-specific dispatch at '+hz+' Hz',()=>{
+    const shared=new MetroJourney(mockService(),[]),legacy=new MetroJourney(mockService(),[])
+    for(const j of [shared,legacy])j.start({mode:'drive',direction:0,index:0,time:43200})
+    const both=(input:Parameters<MetroJourney['advance']>[1])=>{
+      shared.advance(1/hz,input,true)
+      legacy.advance(1/hz,input)
+      assert.equal(shared.clock,legacy.clock)
+      assert.ok(Math.abs(shared.train!.s-legacy.train!.s)<1e-10)
+      assert.ok(Math.abs(shared.train!.doors-legacy.train!.doors)<1e-10)
+      assert.ok(Math.abs(shared.train!.speed-legacy.train!.speed)<1e-10)
+    }
+    assert.equal(shared.manualDoorLabel,'Close doors')
+    both({power:1})
+    assert.equal(shared.handle.power,0,'door motion inhibits the common actual traction demand')
+    assert.equal(shared.train!.s,0)
+    assert.equal(legacy.handle.power,1,'existing Cab Practice telemetry is unchanged')
+    assert.ok(shared.toggleDoors()&&legacy.toggleDoors())
+    both({power:1})
+    assert.equal(shared.manualDoorLabel,'Closing…')
+    for(let i=0;i<hz*3;i++)both({power:1})
+    // Even after closing, Metro's scheduled departure permission has not run.
+    assert.equal(shared.manualDoorLabel,'Open doors')
+    assert.equal(shared.train!.s,0,'closed doors are not Metro dispatch permission')
+    for(let i=0;i<hz*8;i++)both({power:1})
+    assert.ok(shared.train!.speed>0);assert.equal(shared.toggleDoors(),false)
+    both({power:1,brake:.54})
+    assert.equal(shared.handle.power,0);assert.equal(shared.handle.brake,.54)
+    both({power:1,emergency:true})
+    assert.equal(shared.handle.power,0);assert.equal(shared.handle.brake,1)
+  })
+}
