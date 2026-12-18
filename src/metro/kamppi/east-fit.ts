@@ -30,7 +30,7 @@ export const eastLane=1.63,eastHalf=2.57
 export const eastDeckJoin=eastRun+3.51
 export const eastVestibule=41.001,eastVestibuleHalf=1.96
 export const narinkkaDoor:StreetThreshold={
-  point:narinkkaWorld([0,eastLevel,eastVestibule]),
+  point:[-659.3271557681882,eastLevel,31.880993210246487],
   outward:.9769319620532637,halfWidth:eastVestibuleHalf,
 }
 export const narinkkaStart=narinkkaWorld([2.47,10.082,eastVestibule])
@@ -53,8 +53,6 @@ export const eastHall:readonly XZ[]=[
   [-51.32,10.89],[-46.71,10.63],[-46.71,17.20],[-44.46,22.18],[-42.28,25.97],
   [-39.45,30.24],[-37.30,33.02],[-34.14,36.49],[-8.08,37.90],
 ]
-// The visitor may look toward the intercity stair, not cross over it.
-// It is opposite Gekko, its own authored and guarded side of this pilot.
 export const kamppiKStair={start:-46.392,end:-33.184,centre:13.928,halfWidth:2.17,
   deck:historicKamppiLevels.K+(eastLevel-historicKamppiLevels.E)} as const
 

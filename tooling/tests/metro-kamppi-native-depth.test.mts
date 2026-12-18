@@ -51,7 +51,7 @@ test('exact archived A/B/C and D keep independent halls; H72153 D is the only ne
     assert.equal(owned.length,2)
     assert.deepEqual(lift.threshold,plain.threshold)
     assert.equal(lift.entrance,kamppiD)
-    assert.equal(lift.additionalStationRoomCuts?.().length,1)
+    assert.equal(lift.additionalStationRoomCuts?.().length,2)
     assert.equal(plain.additionalStationRoomCuts?.().length,0)
     assert(station.platform.every(p=>p[1]===-15))
     assert(!kamppiEastNativeFrame(true,false,true,kamppiStation,city,owned),'entering from A/B/C must stay unchanged')
@@ -91,10 +91,12 @@ test('exact archived A/B/C and D keep independent halls; H72153 D is the only ne
   }
 })
 
-test('the required local water exclusion is only the selected deep car and actual sloped Gekko air',()=>{
+test('the required local water exclusion is only both deep cars and actual sloped Gekko air',()=>{
   const [x,,z]=eastLiftCentre(0)
   assert(kamppiEastNativeSeaContains(x,z))
-  for(const q of [eastLiftEntry(0),eastLiftEntry(1),narinkkaStart,narinkkaWorld([eastOtherLiftU,.20,eastLiftV]),
+  const [a,,b]=narinkkaWorld([eastOtherLiftU,.20,eastLiftV])
+  assert(kamppiEastNativeSeaContains(a,b))
+  for(const q of [eastLiftEntry(0),eastLiftEntry(1),narinkkaStart,
       narinkkaWorld([eastLiftU,.20,eastLiftV-eastLiftDepth-.14])]){
     assert(!kamppiEastNativeSeaContains(q[0],q[2]),q.join('/'))
   }

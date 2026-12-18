@@ -1,10 +1,13 @@
+import {terminalLanding} from './terminal.js'
+import {hallMaterials,pillar,validator} from './materials.js'
+import {concourseSigns} from '../access/concourse-signs.js'
 import {CanvasTexture,FrontSide,Group,Mesh,MeshBasicMaterial,Plane,ShapeUtils,SRGBColorSpace,Vector2,Vector3} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import {createEscalator,escalatorSpeed} from '../escalator/index.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {joinStationContact,type StreetPortal} from '../access/street-portal.js'
-import {eastHallContains,eastHallWithLift,eastLiftAperture,eastLiftFace,eastLiftFits,eastLiftU} from './east-lift-fit.js'
+import {eastHallContains,eastHallWithLift,eastLiftAperture,eastLiftFace,eastLiftFits,eastShafts} from './east-lift-fit.js'
 import {createNarinkkaMetroLift} from './east-lift.js'
 import {finishKamppiEastHall} from './east-finish.js'
 import {eastApron,eastDeckJoin,eastDistance,eastHall,eastHead,eastHeight,eastHalf,eastLane,eastLevel,eastPlatform,eastRun,eastToe,
@@ -33,7 +36,8 @@ function eastRoomCut(){
 
 export function createKamppiEastStreet(quality:'high'|'light',station:Station,withLift=false):StreetPortal[]{
   if(!kamppiEastPackMatches(station))return []
-  const group=new Group(),lift=withLift&&eastLiftFits(station)?createNarinkkaMetroLift():undefined
+  const group=new Group(),lifts=withLift&&eastLiftFits(station)?eastShafts.map(createNarinkkaMetroLift):[]
+  const lift=lifts.length>0
   const plan=lift?eastHallWithLift:eastHall
   const inHall=(u:number,v:number)=>eastHallContains(plan,u,v)
   group.name='Kamppi · Narinkka D, E hall and Gekko bank'
@@ -46,11 +50,12 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   const flat=(b:Batch,u:number,U:number,v:number,V:number,h:number,tint:number)=>
     b.quad([u,h,v],[U,h,v],[U,h,V],[u,h,V],tint)
 
+  const textures=hallMaterials(narinkkaWorld)
   const ceiling=E+3.77
   for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
     const A=plan[a],B=plan[b],C=plan[c]
-    structural.quad(put(A,E),put(B,E),put(C,E),put(C,E),stone)
-    structural.quad(put(A,ceiling),put(B,ceiling),put(C,ceiling),put(C,ceiling),white)
+    textures.floor.quad(put(A,E),put(B,E),put(C,E),put(C,E),0xf0f0eb)
+    textures.ceiling.quad(put(A,ceiling),put(B,ceiling),put(C,ceiling),put(C,ceiling),white)
   }
   const doorA=eastVestibule-eastVestibuleHalf,doorB=eastVestibule+eastVestibuleHalf
   flat(structural,-.17,0,doorA,doorB,E,stone)
@@ -67,11 +72,19 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
       // Cut the E spandrel at the actual rounded portal, not across the three decks.
       continue
     }
+    if(a[0]===-46.71&&b[0]===a[0]){
+      const {centre,halfWidth}=kamppiKStair
+      const l:XZ=[a[0],centre-halfWidth],r:XZ=[a[0],centre+halfWidth]
+      face(structural,a,l,E,ceiling,iron)
+      face(structural,r,b,E,ceiling,iron)
+      face(structural,l,r,E+3.65,ceiling,white)
+      continue
+    }
     const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2.12)),curve=(t:number):XZ=>
       [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
     const bounds=Array.from({length:n+1},(_,i)=>i/n)
     const shaftWall=lift&&a[1]===eastLiftFace&&b[1]===eastLiftFace
-    if(shaftWall)for(const u of [eastLiftU-eastLiftAperture,eastLiftU+eastLiftAperture]){
+    if(shaftWall)for(const x of eastShafts)for(const u of [x-eastLiftAperture,x+eastLiftAperture]){
       const t=(u-a[0])/(b[0]-a[0]);if(t>0&&t<1)bounds.push(t)
     }
     bounds.sort((a,b)=>a-b)
@@ -80,7 +93,7 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
       if(shaftWall){
         // The paired lift doors sit in one pale pier. Do not lay the
         // extended concourse's decorative stripe on the same wall plane.
-        const open=Math.abs((p[0]+q[0])*.5-eastLiftU)<eastLiftAperture
+        const open=eastShafts.some(x=>Math.abs((p[0]+q[0])*.5-x)<eastLiftAperture)
         face(structural,p,q,open?E+2.262:E-.035,ceiling,0xcdc8ba)
         continue
       }
@@ -106,7 +119,8 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
     flat(finish,u-1.53,u+1.53,v-.105,v+.105,y-.026,light)
   }
   for(const [u,v] of [[-9.15,43.73],[-20.4,43.73],[-31.8,43.71],[-46.8,33.66],[-51.7,22.75]]){
-    structural.box(u,E,v,.27,3.76,.29,0xa8a79b)
+    pillar(structural,u,v,E,.195)
+    textures.shadow(u,v,E+.017,.72)
   }
 
   if(lift){
@@ -128,21 +142,11 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
     }
   }
 
-  // Guard the real, separate E → K intercity well; its underlying
-  // volume and door are intentionally not a playable Metro transfer.
   const k=kamppiKStair
   const left=k.centre-k.halfWidth,right=k.centre+k.halfWidth
-  const near=k.start-.11
-  for(const q of [left,right]){
-    face(structural,[near,q],[near+.22,q],E,E+1.06,iron)
-    face(glazing,[near-.04,q],[near-.04,q+(q===left?-1:1)*.72],E+.16,E+1.04,cyan)
-  }
-  face(glazing,[near,left],[near,right],E+.09,E+1.04,cyan)
-  for(let i=0;i<10;i++){
-    const u=near+i*.33, h=E-.19*i
-    flat(finish,u,u+.34,left,right,h,0xa09b8b)
-    face(finish,[u,left],[u,right],h-.19,h,0x706d60)
-  }
+  flat(structural,-46.75,k.start,left,right,E-.002,stone)
+  flat(structural,-46.75,k.start,left,right,E+3.65,white)
+  for(const v of [left,right])face(structural,[-46.73,v],[k.start,v],E,E+3.67,iron)
 
   const sign=(u:number,v:number,y:number,front:boolean,text:string,sv:string,tint='#ce2e21',half=1.37)=>{
     if(typeof document==='undefined')return
@@ -163,15 +167,75 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   }
   sign(.059,eastVestibule,E+2.72,true,'M    Kamppi · Kampen','D   Narinkka / Narinken')
   sign(-.076,eastVestibule,E+2.72,false,'D    Ulos / Utgång','Narinkka / Narinken')
-  sign(lip+.067,v0,E+2.67,true,'M    Metro','Metrolaituri / Metroplattform','#334b5d',1.20)
+  sign(lip+.23,v0,E+2.61,true,'↖   M     Metro     M   ↘','Metrolaituri / Metroplattform','#46505a',1.11)
   sign(lip-1.01,v0,E+1.77,false,'D    Ulos / Utgång','Narinkka  ·  E-taso','#334b5d',1.52)
   sign(k.start-.38,k.centre,E+2.46,false,'K   Kaukoliikenne','Fjärrtrafik · 1–35','#494264',1.74)
+  sign(k.end+9.91,k.centre,k.deck+2.36,false,'K    1–35','Kaukoliikenne / Fjärrtrafik','#574467',2.03)
+  sign(k.end+.53,k.centre,k.deck+2.49,true,'E    Metro','Narinkka / Narinken','#0076ab',1.64)
   sign(eastToe-1.04,v0,M+2.78,false,'D    Narinkka','Ulos / Utgång · E-taso','#334b5d',1.51)
   if(lift){
     sign(-40.8,40.50,E+2.91,true,'M    Hissi / Hiss','E-taso · Matkakeskus','#334b5d',1.74)
     sign(-87.48,40.06,E+2.91,true,'M    Hissi / Hiss','Metrolaituri · Metroplattform','#334b5d',1.75)
   }
 
+  const panels=new Batch(p=>p),signs=concourseSigns(panels,'Kamppi','Kampen')
+  const board=(u:number,v:number,across:boolean,w:number,front:Parameters<typeof signs.hanging>[4])=>{
+    const [x,,z]=narinkkaWorld([u,E,v]),axis:XZ=across?[narinkkaAxis.z,-narinkkaAxis.x]:[-narinkkaAxis.x,-narinkkaAxis.z]
+    signs.hanging([x,z],axis,E,w,front,['D','Narinkka','Narinken','↑'],3.77)
+  }
+  board(-14.6,41,false,3.8,'platform')
+  board(-47.5,26.8,true,3.31,'platform')
+  if(lift){
+    board(-92.85,33.9,true,3.1,'lift')
+    for(let i=0;i<15;i++){
+      const u=-87+i*3.2
+      const v=43.09+(u+94)*.019
+      finish.box(u,E+.12,v,3.17,2.4,.11,0x243546)
+      finish.box(u,E+.33,v-.06,3.02,1.9,.05,[0x417084,0x436575,0x365568][i%3])
+      for(const x of [u-1.47,u,u+1.47])finish.box(x,E+.17,v-.12,.06,2.26,.051,0x8e9497)
+      finish.box(u,E+2.55,v-.07,3.19,.47,.12,0x0078b8)
+      finish.box(u,E+3.06,v-.13,3.12,.06,.22,0xfff6df)
+      sign(u,42.31,E+2.56,true,String(41+i),'Lähiliikenne / Närtrafik','#0076ab',.68)
+    }
+    for(let v=24;v<37;v+=1.2){
+      finish.box(-89.11,E+.13,v,.065,2.71,1.16,0x9a775e)
+      for(let j=0;j<10;j++)finish.box(-89.18,E+.18,v-.54+j*.12,.079,2.58,.074,0xcba278)
+      finish.box(-89.18,E+2.85,v,.087,.23,1.2,0xce3323)
+      finish.box(-89.19,E+3.11,v,.18,.045,1.2,0xfff5dc)
+      finish.box(-96.32,E+.32,v,.18,2.3,.07,0xa9aaaa)
+      finish.box(-96.32,E+1.4,v,.13,.076,1.2,0xa9aaaa)
+    }
+    for(const v of [26,30.5,35]){
+      textures.shadow(-89.65,v,E+.018,.68,1.7)
+      for(let i=0;i<5;i++)structural.box(-89.5-i*.1,E+.45,v,.084,.085,2.27,0xc59769)
+      for(const s of [-.89,.89])structural.box(-89.72,E,v+s,.42,.45,.089,0x55595d)
+    }
+  }
+  for(const d of [-1.5,-.5,.5,1.5]){
+    const v=v0+d*rail
+    structural.box(lip+.19,E,v,.094,2.23,.084,iron)
+    structural.box(lip+.24,E+.012,v,.048,2.19,.047,0xbbbbb7)
+    if(Math.abs(d)<1){
+      validator(structural,lip+.91,v,E)
+      textures.shadow(lip+.91,v,E+.015,.48)
+    }else structural.box(lip+.77,E+.97,v,1.19,.064,.06,0x93938c)
+  }
+  structural.box(lip+.19,E+2.21,v0,.114,.082,rim*1.72,iron)
+  structural.box(lip+.25,E+2.244,v0,.036,.027,rim*1.72,0xcccac4)
+  for(const d of [-1,1]){
+    finish.box(lip+.23,E+2.29,v0+d*1.33,.16,.123,.22,0x282f34)
+    finish.box(lip+.32,E+2.31,v0+d*1.33,.033,.079,.063,d===1?0xee3d28:0x26ce79)
+    for(let i=0;i<19;i++){
+      const v=v0+d*(2.76+i*.076)
+      finish.box(lip+.20,E+.12,v,.105,2.93,.071,0x967045)
+    }
+  }
+  for(const u of [-51.6,-47.71]){
+    for(let i=0;i<21;i++)finish.box(u,E+.14,20+i*.1,.085,2.55,.069,0xc9945e)
+    finish.box(u,E+2.71,21,.14,.26,2.13,0xc72d22)
+    finish.box(u,E+2.99,21,.17,.057,2.13,0xfff2d3)
+  }
+  free.push(panels.finish(group),signs.finish(group))
   const escalator=createEscalator({run,rise,width:rail*3,quality,lanes:3})
   // The stock escalator model has an asymmetric lane origin. This puts
   // its three contacts at the same ±eastLane and centre as the meshes.
@@ -200,7 +264,11 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
     for(let j=0;j<18;j++){
       const t=Math.PI*j/18,a=Math.PI*(j+1)/18
       const raw=rock&&j<5||rock&&j>12
-      structural.quad(ring(d,t),ring(r,t),ring(r,a),ring(d,a),raw?[0x706655,0x827967,0x625d4d][(i+j)%3]:white)
+      const shade=(angle:number)=>.35+.59*Math.sin(angle)**2
+      const value=raw?[0x706655,0x827967,0x625d4d][(i+j)%3]:d<3.1?0xd4d3c8:white
+      structural.quad(ring(d,t),ring(r,t),ring(r,a),ring(d,a),value,[shade(t),shade(t),shade(a),shade(a)])
+      if(i%3===0)finish.quad(ring(d,t,-.028),ring(d+.064,t,-.028),ring(d+.064,a,-.028),ring(d,a,-.028),0x72695f)
+      if(j===3||j===14)finish.quad(ring(d,t,-.038),ring(r,t,-.038),ring(r,t+.035,-.038),ring(d,t+.035,-.038),light)
       if(d<3.1)finish.quad(ring(d,t,.103),ring(r,t,.103),ring(r,a,.103),ring(d,a,.103),[0xb49a52,0xcdb071,0xc1a965][(i+j)%3])
     }
     finish.quad([lip-d,lo+arcTop-.036,v0-.048],[lip-r,hi+arcTop-.036,v0-.048],
@@ -208,19 +276,24 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   }
   for(let i=0;i<24;i++){
     const a=Math.PI*i/24,b=Math.PI*(i+1)/24
-    structural.quad(ring(0,a),ring(0,b),ring(0,b,.164),ring(0,a,.164),0xbfb19a)
+    const rimAt=(angle:number,r:number):Point=>[lip+.16,E+(3.44+r)*Math.sin(angle),v0+(rim+r)*Math.cos(angle)]
+    for(const [inner,outer,tint] of [[0,.047,0x3f3933],[.047,.212,0x918b82],[.212,.245,0x544e49]])
+      structural.quad(rimAt(a,inner),rimAt(b,inner),rimAt(b,outer),rimAt(a,outer),tint,[.64,.72,1,.96])
+    structural.quad(ring(0,a),ring(0,b),rimAt(b,0),rimAt(a,0),0x726f68)
   }
   flat(structural,lip+.045-.18,lip+.71,v0-rim,v0+rim,E-.009,stone)
   flat(structural,eastToe-3.4,eastToe+.018,v0-rim,v0+rim,M-.013,stone)
   flat(structural,eastToe-3.4,eastToe,v0-rim,v0+rim,M+3.38,white)
   for(const v of [v0-rim,v0+rim])face(structural,[eastToe,v],[eastToe-2.94,v],M-.079,M+3.38,0x9d9d91)
 
+  free.push(textures.finish(group))
   const dispose=structural.finish(group),releaseGlass=glazing.finish(group)
   const glass=group.children.at(-1) as Mesh<never,MeshBasicMaterial>
   glass.material.transparent=true;glass.material.opacity=.29;glass.material.depthWrite=false
   const probe=eastMeshProbe(group,escalator.group)
   const releaseFinish=finish.finish(group),releaseHall=finishKamppiEastHall(group,quality,!!lift)
-  if(lift)group.add(lift.group)
+  for(const car of lifts)group.add(car.group)
+  const terminal=terminalLanding(group,quality)
   const stairsContact:StationContact={
     floor(from,x,z){
       const [u,,v]=narinkkaLocal([x,from[1],z]),[u0,,v1]=narinkkaLocal(from)
@@ -233,6 +306,8 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
       }
       if(d>=run-.31&&d<=join&&Math.abs(q)<rim-.18&&Math.abs(from[1]-M)<.204)return M
       if(d>=-.39&&d<=.28&&Math.abs(q)<rim-.18&&Math.abs(from[1]-E)<.204)return E
+      const transfer=terminal.support(u,v,from[1])
+      if(transfer!==undefined)return transfer
       const plane=eastApron(u,v)??(inHall(u,v)?E:undefined)
       return plane!==undefined&&Math.abs(from[1]-plane)<.205?plane:undefined
     },
@@ -240,20 +315,21 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
       const [u,,v]=narinkkaLocal(a),[q,,w]=narinkkaLocal(b)
       if(isTread(eastDistance(u))&&isTread(eastDistance(q))&&Math.abs(v-v0)<rim+.05&&Math.abs(w-v0)<rim+.05&&
         nearLane(v-v0)!==nearLane(w-v0))return true
-      return probe.body(a,b,false)
+      return terminal.divider(narinkkaLocal(a),narinkkaLocal(b))||probe.body(a,b,false)
     },
     carry(at){
       const [u,y,v]=narinkkaLocal(at),d=eastDistance(u),q=v-v0
+      if(u>k.start)return terminal.carry(u,v,y)
       if(d<.43||d>run-.44||!treadWidth(q)||Math.abs(y-eastHeight(d))>.18)return
       const sign=nearLane(q)<0?-1:1,speed=sign*escalatorSpeed(run,rise)
       return {x:narinkkaAxis.x*speed,z:narinkkaAxis.z*speed}
     },
   }
-  const contact=lift?joinStationContact(lift.contact,stairsContact):stairsContact
+  const contact=lifts.reduceRight((base,car)=>joinStationContact(car.contact,base),stairsContact)
   const contains=(p:Point)=>{
-    if(lift?.contains(p))return true
+    if(lifts.some(car=>car.contains(p)))return true
     const [u,y,v]=narinkkaLocal(p),d=eastDistance(u),floor=eastApron(u,v)
-    return openShaft(d,v)&&Math.abs(y-eastHeight(d))<.27||
+    return terminal.support(u,v,y)!==undefined||openShaft(d,v)&&Math.abs(y-eastHeight(d))<.27||
       floor!==undefined&&Math.abs(y-floor)<.27||inHall(u,v)&&Math.abs(y-E)<.27
   }
   const fixed=(x:number)=>x.toFixed(8),poly=plan.map(([u,v],i)=>{
@@ -267,12 +343,12 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
       ')),v=dot(p,vec2('+fixed(-narinkkaAxis.z)+','+fixed(narinkkaAxis.x)+'));bool inRoom=false;'+poly+
       'if((inRoom||u>=0.&&u<1.12&&abs(v-41.001)<1.97)&&worldPos.y>10.19&&worldPos.y<14.05)discard;}'
   }
-  return [{group,contact,contains,terrainCut,stationRoomCut:eastRoomCut,additionalStationRoomCuts:()=>lift?[lift.roomCut()]:[],
+  return [{group,contact,contains,terrainCut,stationRoomCut:eastRoomCut,additionalStationRoomCuts:()=>lifts.map(car=>car.roomCut()),
     threshold:narinkkaDoor,streetStart:narinkkaStart,
     streetStartBearing:narinkkaDoor.outward+Math.PI,entrance:kamppiD,station:kamppiStation,label:'D',surfaceKey:'7-0',
     streetName:'Narinkka',roomName:'Kamppi east · E level',facadeHalfWidth:eastVestibuleHalf+.16,pavementApron:.94,
     streetSight(p){const [u,y,v]=narinkkaLocal(p);return u> -19&&Math.abs(y-E)<.26&&Math.abs(v-eastVestibule)<3.6},
-    update(clock){escalator.update(clock);lift?.update();group.updateMatrixWorld(true)},
-    dispose(){dispose();releaseGlass();releaseFinish();releaseHall();for(const fn of free)fn();escalator.dispose();lift?.dispose();group.removeFromParent();group.clear()},
+    update(clock){terminal.update(clock);escalator.update(clock);group.updateMatrixWorld(true)},
+    dispose(){terminal.dispose();dispose();releaseGlass();releaseFinish();releaseHall();for(const fn of free)fn();escalator.dispose();for(const car of lifts)car.dispose();group.removeFromParent();group.clear()},
   }]
 }
