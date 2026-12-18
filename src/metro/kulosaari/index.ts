@@ -1,3 +1,4 @@
+import {exitBoard,stationName} from '../stations/wayfinding.js'
 import {kulosaariSoffit} from '../east/platforms.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace} from 'three'
 import {Batch,stationFrame,type Station,type Point,type Obstacle} from '../stations/frame.js'
@@ -53,16 +54,18 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   const group=new Group(),obstacles:Obstacle[]=[]
   group.name=station.fi
   const {world,length,half,centre}=stationFrame(station)
-  const rows=[station.fi+'    '+station.sv,'2    Itäkeskus    Östra centrum','1    Keskusta    Centrum',
-    '↓    A     Ulos    Ut','A    Ukko-Pekan porras   Ukko-Pekkas trappstig','Hissi    Hiss','Ei kulkua    Ej genomgång']
+  const rows=['','2    Itäkeskus    Östra centrum','1    Keskusta    Centrum',
+    '','','Hissi    Hiss','Ei kulkua    Ej genomgång']
   const atlas=paint(1024,128*rows.length,c=>{
-    c.font='bold 80px Arial'
-    c.textAlign='center'
-    c.textBaseline='middle'
     rows.forEach((text,i)=>{
-      c.fillStyle=i===0?'#ed331b':i===3||i===4?'#22282c':'#103d71'
+      if(!i)return stationName(c,0,128,station.fi,station.sv)
+      if(i===3||i===4)return exitBoard(c,i*128,128,['A','Ukko-Pekan porras','Ukko-Pekkas trappstig'],i===3?'↓':'↑')
+      c.font='bold 76px Arial'
+      c.textAlign='center'
+      c.textBaseline='middle'
+      c.fillStyle='#f5faff'
       c.fillRect(0,i*128,1024,128)
-      c.fillStyle=i===3||i===4?'#ffe174':'white'
+      c.fillStyle='#152e44'
       c.fillText(text,512,i*128+66,960)
     })
   })
@@ -121,10 +124,10 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
       for(const d of [1,5])box(x+d,3.31,0,.05,.23,.05,steel)
     }
   }
-  for(const x of [5,29,53,77]){
+  for(const x of [5,27,51,75]){
     box(x,2.5,0,.16,.69,3.96,iron)
     for(const s of [-1,1]){
-      label(x+s*.09,2.54,0,0,-s,3.86,.61,3)
+      label(x+s*.09,2.54,0,0,-s,3.86,.61,s<0?0:x===5?3:4)
       box(x,3.19,s*1.6,.04,.35,.04,steel)
     }
   }

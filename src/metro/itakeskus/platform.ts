@@ -1,3 +1,4 @@
+import {nameplate} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import type {Group} from 'three'
 import {banks,itisMallSides,itisWorld,platformY,railY,streetY} from './layout.js'
@@ -185,6 +186,20 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
     if(i===n)continue
     for(let j=1;j<m;j++)
       b.box(x+j*span/m,railY+.231,divider.z,high?.016:.019,1.095,.019,mesh)
+  }
+  const plate=nameplate('Itäkeskus','Östra centrum')
+  if(plate){
+    const labels=new Batch(itisWorld,plate)
+    for(const z of [-6.25,20.54]){
+      const k=z<0?1:-1
+      for(let x=-37;x<88;x+=15.16){
+        if(holeAt(x,z,4.7,.32))continue
+        const a=x-k*2.28,e=x+k*2.28,v=z+k*.062
+        b.box(x,y+1.98,z,4.64,.52,.112,iron)
+        labels.quad([a,y+2.02,v],[e,y+2.02,v],[e,y+2.46,v],[a,y+2.46,v],0xffffff)
+      }
+    }
+    finish.push(labels.finish(group),()=>plate.dispose())
   }
   finish.push(b.finish(group))
   return ()=>{for(const drop of finish)drop()}

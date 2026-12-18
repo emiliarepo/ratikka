@@ -1,3 +1,4 @@
+import {exitBoard,stationName} from '../stations/wayfinding.js'
 import {CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
 
 function draw(w:number,h:number,bake:(c:CanvasRenderingContext2D)=>void){
@@ -90,8 +91,7 @@ export function siiliMaterialMaps(){
     }
   })
   const signs=[
-    ['M   Siilitie  Igelkottsvägen','#e33a21','#fff'],
-    ['A        Ulos  Utgång  ·  Siilitie','#243139','#fff'],
+    null,null,
     ['B        Hissi   Hiss','#24669a','#fff'],
     ['1    Itään  Österut   →','#182a57','#eff2ff'],
     ['2    Keskustaan  Mot centrum   ←','#182a57','#eff2ff'],
@@ -101,7 +101,13 @@ export function siiliMaterialMaps(){
     ['←  1 Itään · Österut      2 Keskustaan · Mot centrum  →','#182a57','#eff2ff'],
   ] as const
   const atlas=draw(1024,128*signs.length,c=>{
-    for(const [i,[text,bg,fg]] of signs.entries()){
+    for(const [i,entry] of signs.entries()){
+      if(!entry){
+        if(i===0)stationName(c,0,128,'Siilitie','Igelkottsvägen')
+        else exitBoard(c,128,128,['A','Siilitie','Igelkottsvägen'],'↓')
+        continue
+      }
+      const [text,bg,fg]=entry
       c.fillStyle=bg;c.fillRect(0,128*i,1024,128)
       c.textBaseline='middle'
       c.font='600 80px system-ui, sans-serif';c.fillStyle=fg

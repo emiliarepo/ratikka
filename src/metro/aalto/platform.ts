@@ -7,9 +7,8 @@ const wall=0xe0ded8,black=0x262724,orange=0xd04121,skirt=0x9e9c95,steel=0x646864
 type Frame=ReturnType<typeof stationFrame>
 type Sign=(a:Point,b:Point,h:number,row:number)=>void
 
-// Authored ALA platform profile. Its original render envelope, walk deck
-// and structural walls are retained. The perforated plane ends in a dark
-// reveal at the pale wall and its recessed black cross-slots are continuous.
+export const aaltoRoofHeight=7.8
+
 export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high:boolean,group:Group){
   const skin=perforation(high),copper=new Batch(world,skin)
   const n=Math.ceil(length/4.6),k=length/n,m=6
@@ -17,7 +16,7 @@ export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high
   const width=(x:number)=>half(x)+4.67
   const fold=(i:number,j:number):Point=>{
     const x=i*k
-    return [x,5.64-(Math.sin(j*Math.PI/m)*(.47+Math.cos(i*.94+j*.76)*.24))-(i%3===1?.26:.03),
+    return [x,aaltoRoofHeight-(Math.sin(j*Math.PI/m)*(.47+Math.cos(i*.94+j*.76)*.24))-(i%3===1?.26:.03),
       width(x)*(j*2/m-1)]
   }
   const interpolate=(a:Point,b:Point,d:number):Point=>[
@@ -71,19 +70,21 @@ export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high
       const y0=fold(i,s<0?0:m)[1],y1=fold(i+1,s<0?0:m)[1]
       solid.quad(p(x,2.93),p(u,2.93),p(u,y1-.12),p(x,y0-.12),wall,[1.44,1.46,.98,.93])
       solid.quad(p(x,y0-.12),p(u,y1-.12),p(u,y1),p(x,y0),edge,[.88,.93,.78,.77])
-      for(const y of [3.74,4.55])solid.quad(p(x,y,.005),p(u,y,.005),p(u,y+.012,.005),p(x,y+.012,.005),0xb9b7b0)
+      for(const y of [4.08,5.23,6.38])solid.quad(p(x,y,.005),p(u,y,.005),p(u,y+.012,.005),p(x,y+.012,.005),0xb9b7b0)
       solid.quad(p(x,3.15,.011),p(x+.012,3.15,.011),p(x+.012,y0-.12,.011),p(x,y0-.12,.011),0xb7b7b5)
-      solid.quad(p(x,2.93,.11),p(u,2.93,.11),p(u,3.12,.11),p(x,3.12,.11),orange)
-      solid.quad(p(x,2.845,.197),p(u,2.845,.197),p(u,2.925,.197),p(x,2.925,.197),0xfff0d1,[2.1,2.1,2.1,2.1])
+      solid.quad(p(x,2.93,.11),p(u,2.93,.11),p(u,3.05,.11),p(x,3.05,.11),edge)
+      solid.quad(p(x,3.05,.11),p(u,3.05,.11),p(u,3.07,.03),p(x,3.07,.03),0xfff0d1,[2.1,2.1,2.1,2.1])
     }
     for(const x of [0,length]){
       const i=x===0?0:n
-      const q=fold(i,m/2)
-      solid.quad([x,4.02,0],p(x,4.02),p(x,fold(i,s<0?0:m)[1]),q,black)
+      for(let j=0;j<m/2;j++){
+        const a=fold(i,m/2+j*s),b=fold(i,m/2+(j+1)*s)
+        solid.quad([x,4.18,a[2]],[x,4.18,b[2]],b,a,black)
+      }
     }
   }
   // Slate backs the folded panels in narrow gaps and at the end cuts.
-  rock.quad([0,5.83,-half(0)-4.67],[length,5.83,-half(length)-4.67],[length,5.83,half(length)+4.67],[0,5.83,half(0)+4.67],0x383632)
+  rock.quad([0,aaltoRoofHeight+.19,-half(0)-4.67],[length,aaltoRoofHeight+.19,-half(length)-4.67],[length,aaltoRoofHeight+.19,half(length)+4.67],[0,aaltoRoofHeight+.19,half(0)+4.67],0x383632)
   const dispose=copper.finish(group)
   group.children.at(-1)!.name='Aalto platform folded Cor-Ten ceiling'
   return ()=>{dispose();skin.dispose()}
@@ -123,7 +124,7 @@ export function aaltoSeating(frame:Frame,solid:Batch,landings:Point[],block:(x:n
     const z=s*(frame.half(x)-1.38)
     box(x,3.71,z,2.48,.37,.11,black)
     for(const k of [-1,1]){
-      box(x+k*.93,4.08,z,.028,.79,.048,steel)
+      box(x+k*.93,4.08,z,.028,aaltoRoofHeight-4.08,.048,steel)
       sign([x-k*1.18,3.75,z+k*.061],[x+k*1.18,3.75,z+k*.061],.28,s===1?eastbound:westbound)
     }
   }

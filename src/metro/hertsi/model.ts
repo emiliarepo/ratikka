@@ -1,3 +1,4 @@
+import {stationName} from '../stations/wayfinding.js'
 import {CanvasTexture,CylinderGeometry,Float32BufferAttribute,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,Quaternion,SRGBColorSpace,Vector3} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {finishes} from '../stations/finishes.js'
@@ -74,6 +75,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   const css=(c:number)=>'#'+c.toString(16).padStart(6,'0')
   ctx.textBaseline='middle'
   for(const [[title,base,fg],i] of messages.map((x,i)=>[x,i] as const)){
+    if(i===0){stationName(ctx,0,52,'Herttoniemi','Hertonäs');continue}
     ctx.fillStyle=css(base); ctx.fillRect(0,i*54,1024,52)
     ctx.fillStyle=css(fg); ctx.font='600 39px sans-serif'; ctx.fillText(title,33,i*54+27,970)
   }

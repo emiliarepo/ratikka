@@ -394,7 +394,7 @@ test('Aalto’s actual folded ceiling has a dark reveal and uninterrupted cross 
         const crown=group.getObjectByName('Aalto platform folded Cor-Ten ceiling')
         assert(crown instanceof Mesh)
         function ray(x:number,z:number){
-          const r=new Raycaster(new Vector3(...frame.world([x,4.54,z])),new Vector3(0,1,0),0,1.25)
+          const r=new Raycaster(new Vector3(...frame.world([x,6.7,z])),new Vector3(0,1,0),0,1.25)
           const hit=r.intersectObject(group,true)[0]
           assert(hit&&hit.object instanceof Mesh&&hit.face,JSON.stringify([x,z]))
           assert(hit.distance>.07 && hit.distance<1.17,JSON.stringify([x,z,hit.distance]))
