@@ -9,7 +9,8 @@ export type XY=readonly [number,number]
 type Label='A'|'B'|'C'|'D'
 type Zone='west'|'east'|'mall'
 type Island='westbound'|'eastbound'
-const a=-28.5*Math.PI/180,u=Math.cos(a),v=Math.sin(a)
+export const itisYaw=28.5*Math.PI/180
+const u=Math.cos(itisYaw),v=-Math.sin(itisYaw)
 export function itisWorld([x,y,z]:Point):Point{
   return [7300+u*x-v*z,y,-4488+v*x+u*z]
 }
@@ -49,19 +50,18 @@ export interface Bank {
   bottom:number
   z:number
   half:number
-  lanes:0|1|3
+  lanes:1|3
+  steps:boolean
 }
 
-// Centre-lines from the mapped public stair/flight ways. The tread edges,
-// widths and the start of the fixed stair are fitted to the dated photos.
-// This is geometry and a QA path, not registration as a live route.
+// The public way IDs anchor each bank. Fitted combs leave a landing clear of the lift doors.
 export const banks={
-  westW:{id:'w316314218',zone:'west',deck:'westbound',top:-9.48,bottom:3.08,z:3.97,half:1.55,lanes:1},
-  westE:{id:'w52203599',zone:'west',deck:'eastbound',top:-9.2,bottom:2.82,z:18.65,half:1.53,lanes:1},
-  westReturnW:{id:'w316314223',zone:'west',deck:'westbound',top:-15.44,bottom:-31.54,z:4.36,half:1.09,lanes:0},
-  westReturnE:{id:'w316314224',zone:'west',deck:'eastbound',top:-15.63,bottom:-28.87,z:18.44,half:1.01,lanes:1},
-  eastW:{id:'w52203611',zone:'east',deck:'westbound',top:88.02,bottom:69.84,z:1.97,half:1.55,lanes:1},
-  eastE:{id:'w52203615',zone:'mall',deck:'eastbound',top:82.64,bottom:68.25,z:19.34,half:2.61,lanes:3},
+  westW:{id:'w316314218',zone:'west',deck:'westbound',top:-9.48,bottom:3.08,z:3.97,half:1.55,lanes:1,steps:true},
+  westE:{id:'w52203599',zone:'west',deck:'eastbound',top:-9.2,bottom:2.82,z:18.72,half:1.34,lanes:1,steps:true},
+  westReturnW:{id:'w316314223',zone:'west',deck:'westbound',top:-17.73,bottom:-31.54,z:4.36,half:1.44,lanes:1,steps:true},
+  westReturnE:{id:'w316314224',zone:'west',deck:'eastbound',top:-17.73,bottom:-28.87,z:18.44,half:1.01,lanes:1,steps:false},
+  eastW:{id:'w52203611',zone:'east',deck:'westbound',top:88.02,bottom:69.84,z:1.72,half:1.55,lanes:1,steps:true},
+  eastE:{id:'w52203615',zone:'mall',deck:'eastbound',top:82.64,bottom:68.25,z:19.76,half:2.17,lanes:3,steps:false},
 } as const satisfies Record<string,Bank>
 
 export interface Walk {
@@ -78,7 +78,7 @@ export function localWalk(door:Label,deck:Island):Walk|undefined{
   if(!f)return
   const p=([x,z]:XY,y=streetY):Point=>[x,y,z]
   const sign=Math.sign(f.bottom-f.top),start=f.top-sign*.65
-  const lane=f.z+(f.lanes===1?.76:0)
+  const lane=f.z+(f.steps?f.half/2:0)
   const to=west?[[at[0],11.32],[-12.38,11.32],[-12.38,lane]] as const:
     [[start,at[1]]] as const
   // The C/D shared passage beyond the modeled door and isolated partial
@@ -88,4 +88,33 @@ export function localWalk(door:Label,deck:Island):Walk|undefined{
   const path=approach.concat([p([f.bottom,lane],platformY),p([landingX,lane],platformY),
     p([landingX,landingZ],platformY)])
   return {door,deck,bank:f,path}
+}
+
+export const lifts=[
+  {zone:'west',x:-14.4,z:2.52,deck:1},
+  {zone:'west',x:-14.4,z:18.86,deck:0},
+  {zone:'east',x:89.5,z:3.98,deck:1},
+  {zone:'mall',x:86.6,z:17.5,deck:0},
+] as const
+export const liftDepth=.86,liftWidth=.84
+
+export function itisDeckAt(p:Point):0|1|undefined{
+  const [x,y,z]=itisLocal(p)
+  if(Math.abs(y-platformY)>.041)return
+  if(x>=-45.88&&x<=90.55&&z>=-1.2&&z<=7.065)return 1
+  if(x>=-46.52&&x<=88.14&&z>=15.99&&z<=20.56)return 0
+}
+
+export function itisHallAt(p:Point):Zone|undefined{
+  const [x,y,z]=itisLocal(p)
+  if(Math.abs(y-streetY)>.18)return
+  for(const zone of ['west','east','mall'] as const){
+    const edges=footprints[zone]
+    let inside=false
+    for(let i=1;i<edges.length;i++){
+      const [a,b]=edges[i-1],[u,v]=edges[i]
+      if((b>z)!==(v>z)&&x<a+(u-a)*(z-b)/(v-b))inside=!inside
+    }
+    if(inside)return zone
+  }
 }

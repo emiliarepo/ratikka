@@ -83,6 +83,7 @@ export function itisStreetRoute(door:Door) {
 }
 
 function vestibuleSigns(group:Group,x:number,out:number,back:number){
+  if(typeof document==='undefined')return ()=>{}
   const c=document.createElement('canvas')
   c.width=640;c.height=192
   const p=c.getContext('2d')!
