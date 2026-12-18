@@ -30,7 +30,7 @@ export type NativeStreetOwner =
   | {readonly kind:'world'}
 
 const nativeStreetRendererRoles=[
-  'central-railway-depth','central-west-depth','university-shared-depth','hakaniemi-north-depth','kamppi-east-depth',
+  'central-railway-depth','central-west-depth','university-shared-depth','ruoholahti-depth','hakaniemi-north-depth','kamppi-east-depth',
   'lauttasaari-b-depth','kalasatama-a-dual-lift-depth','keilaniemi-g-depth','aalto-a-depth','east-station-native',
 ] as const
 export type NativeStreetRendererRole=(typeof nativeStreetRendererRoles)[number]

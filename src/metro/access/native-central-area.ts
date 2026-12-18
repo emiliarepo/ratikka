@@ -29,7 +29,7 @@ export function centralAreaLeaf(station:string,surfaceKey:string,entrance:string
     owner:packed?{kind:'packed',packedId:entrance}:{kind:'world'},renderer,entry}
 }
 
-function family(name:string,role:NativeStreetRendererRole,doors:readonly NativeStreetDoor[],
+export function centralAreaFamily(name:string,role:NativeStreetRendererRole,doors:readonly NativeStreetDoor[],
     build:NativeStreetFactoryGroup['build'],
     shape:(doors:readonly StreetPortal[])=>StreetPortal|undefined):CentralAreaFactory{
   const [station]=doors.map(d=>d.station),entrances=doors.map(d=>d.entrance)
@@ -52,7 +52,7 @@ function family(name:string,role:NativeStreetRendererRole,doors:readonly NativeS
 const hakaniemiRole='hakaniemi-north-depth'
 const haka=(entrance:string,label:string,p:Point,yaw:number,half:number,packed:boolean)=>
   centralAreaLeaf(hakaniemiNativeStation,'12-0',entrance,label,p,yaw,half,packed,hakaniemiRole)
-export const hakaniemiNorthPublic=family('hakaniemi-north-a-b',hakaniemiRole,[
+export const hakaniemiNorthPublic=centralAreaFamily('hakaniemi-north-a-b',hakaniemiRole,[
     haka('n189412266','A',[195.82,5.66,-1273.48],-2.475286375441511,1.1,true),
     haka('n10719145719','B',[217.13,5.92,-1272.98],2.234911008584097,1.19,false),
   ],quality=>createHakaniemiNorthPortals(quality,true,true),leaves=>{
@@ -72,7 +72,7 @@ export function nativeHakaniemiFrame(registry:StreetPortals|undefined,scene:Scen
 const universityRole='university-shared-depth'
 const yli=(entrance:string,label:string,p:Point,yaw:number,half:number,packed:boolean)=>
   centralAreaLeaf(universityStation,'3-0',entrance,label,p,yaw,half,packed,universityRole)
-export const universitySharedPublic=family('university-a-b-c-f-g',universityRole,[
+export const universitySharedPublic=centralAreaFamily('university-a-b-c-f-g',universityRole,[
     yli('n2246154380','B',[72.92,6.035,-255.59],Math.PI,1.105,true),
     yli('n4435014124','A',[87.42025,6.34,-155.05499999999998],-.049958395721942765,.786,true),
     yli('n3083184147','F',[88.412,11.203,-131.418],3.0959713523749812,1.319,false),

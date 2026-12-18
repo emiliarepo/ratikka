@@ -9,7 +9,8 @@ type Along=[s:number,d:number]
 // Widths are passenger-clear game fits, not surveyed car specifications.
 export const harbourLiftDoors=[4.26,6.44] as const
 export const harbourLiftCentre=4.731
-const halfDepth=1.025,carSide=.81,leafHalf=.64,body=.196
+export const harbourLiftCarHalfWidth=.81
+const halfDepth=1.025,carSide=harbourLiftCarHalfWidth,leafHalf=.64,body=.196
 export const harbourLiftFront=harbourLiftCentre-halfDepth
 export const harbourLiftBack=harbourLiftCentre+halfDepth
 export const harbourLiftLowerPath:Along[]=[[2.96,harbourLiftBack],[7.72,harbourLiftBack],[7.72,8.82],
