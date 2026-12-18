@@ -26,7 +26,9 @@ const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(v,b))
 export function siiliApronY(x:number,z:number,levels:SiiliLevels){
   const progress=clamp(x-siiliThresholds.b.walkFrom,0,bApron.end-siiliThresholds.b.walkFrom)
   const span=1-.74*Math.min(1,Math.abs(z-siiliThresholds.b.z)/10)
-  return levels.b+.023*progress*span
+  const t=clamp((z-3)/(B_RIGHT-3),0,1)
+  const street=5.9-.032*Math.max(0,x-24)
+  return (levels.b+.023*progress*span)*(1-t)+street*t
 }
 // A safe public connector uses only the authored, visible floors; the
 // unmodelled surrounding slope retains the packed height and wall semantics.

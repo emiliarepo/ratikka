@@ -78,9 +78,25 @@ export function createSiiliLiftView(levels:SiiliLevels){
   inside.box(mx,0,z0+.021,dx,c.ySpan,.042,0x868f8e)
   inside.box(x0+.065,.81,mz,.041,.046,dz-.11,steel)
   inside.box(mx,.81,z0+.064,dx-.11,.046,.048,steel)
-  inside.box(mx,c.ySpan-.024,mz,dx-.31,.017,.19,0xffefd4)
+  for(const z of [mz-.49,mz+.49]){
+    inside.box(mx,c.ySpan-.038,z,dx-.23,.035,.23,0x535960)
+    inside.box(mx,c.ySpan-.043,z,dx-.27,.01,.17,0xffefd4)
+  }
+  for(const u of [.09,.78,1.94,2.38]){
+    inside.box(x0+.046,u,mz,.007,.021,dz-.11,0x596668)
+    inside.box(mx,u,z0+.045,dx-.1,.021,.009,0x596668)
+  }
+  inside.box(mx,1.027,z0+.056,dx-.29,1.024,.016,0x445556)
+  inside.box(mx,1.053,z0+.07,dx-.337,.971,.017,0xadc2c4)
+  inside.box(x1-.027,doorHeight,mz,.04,.22,dz,steel)
+  inside.box(mx,doorHeight,z1-.027,dx,.22,.04,steel)
   inside.box(x0+.051,.44,mz+.32,.019,1.42,.34,0x697474)
-  inside.box(x0+.064,1.38,mz+.32,.019,.067,.135,0x90ae9f)
+  inside.box(x0+.064,1.39,mz+.32,.019,.116,.219,0x142a37)
+  inside.box(x0+.077,1.429,mz+.32,.011,.039,.127,0x6ccbbc)
+  for(const y of [.976,1.09,1.204]){
+    inside.box(x0+.067,y,mz+.32,.023,.082,.084,0x353c3b)
+    inside.box(x0+.086,y+.012,mz+.32,.016,.06,.058,y===.976?0xf9cb66:0xe8eced)
+  }
   cleanups.push(inside.finish(cab),fixed.finish(group))
   group.add(cab)
   const leaves=([-1,1] as const).map(s=>{
@@ -99,7 +115,15 @@ export function createSiiliLiftView(levels:SiiliLevels){
       cleanups.push(b.finish(g))
       group.add(g)
     }
-    return {s,street,hall}
+    const innerStreet=new Group(),innerHall=new Group()
+    const low=new Batch((p)=>p),high=new Batch((p)=>p)
+    low.box(0,0,0,.033,doorHeight,streetHalf,steel)
+    low.box(-.021,.06,-s*.242,.009,doorHeight-.11,.029,jamb)
+    high.box(0,0,0,hallHalf,doorHeight,.033,steel)
+    high.box(-s*.212,.06,-.021,.029,doorHeight-.11,.009,jamb)
+    cleanups.push(low.finish(innerStreet),high.finish(innerHall))
+    cab.add(innerStreet,innerHall)
+    return {s,street,hall,innerStreet,innerHall}
   })
   function update(p:SiiliLiftFrame){
     const l=p.doors.street,h=p.doors.hall
@@ -107,10 +131,12 @@ export function createSiiliLiftView(levels:SiiliLevels){
        l<0||l>1||h<0||h>1||l*h!==0||l>0&&Math.abs(p.y-y0)>1e-6||h>0&&Math.abs(p.y-y1)>1e-6)
       throw Error('Siilitie lift car and gate disagree')
     cab.position.y=p.y
-    for(const {street,hall,s} of leaves){
+    for(const {street,hall,innerStreet,innerHall,s} of leaves){
       // Leafs slide into the side jambs, not out into the public hall.
       street.position.set(x1+.04,y0+.008,c.z+s*(streetHalf*.5+(streetHalf+.055)*l))
       hall.position.set(hallX+s*(hallHalf*.5+(hallHalf+.055)*h),y1+.008,z1+.04)
+      innerStreet.position.set(x1-.029,.009,street.position.z)
+      innerHall.position.set(hall.position.x,.009,z1-.029)
     }
   }
   update({y:y0,doors:{street:1,hall:0}})
