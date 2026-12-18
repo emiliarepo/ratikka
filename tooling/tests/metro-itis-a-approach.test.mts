@@ -243,7 +243,7 @@ test('proof in a separate scene, an unmounted model or a solid mouth cannot sati
 
 test('A can physically join both packed deck heights through the existing authored western hall in the combined geometry fixture',()=>{
   const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
-  const fakeCanvas={getContext:()=>({fillRect(){},fillText(){}})}
+  const fakeCanvas={getContext:()=>({fillRect(){},fillText(){},arc(){},beginPath(){},ellipse(){},fill(){}})}
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>fakeCanvas}})
   try {
     for(const quality of ['high','light'] as const){
@@ -304,7 +304,7 @@ test('raw exact west pavilion blocks both lower A flights, so authorized replace
     }
   }
   const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})}})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>({fillRect(){},fillText(){},arc(){},beginPath(){},ellipse(){},fill(){}})})}})
   const a=createItisAApproachStudy(itisAReviewed)!
   try {
     const hall=buildItisHalls(a.group,'light'),deck=buildItisPlatforms(a.group,'light')
