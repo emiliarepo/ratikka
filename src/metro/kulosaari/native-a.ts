@@ -1,10 +1,13 @@
-import {Group} from 'three'
-import type {Ground,Tile} from '../../core/spatial.js'
+import {Group,type Scene} from 'three'
+import {hydrate,type Ground,type Tile} from '../../core/spatial.js'
 import type {MetroData} from '../data.js'
-import {nativeStreetPair} from '../east-access/contract.js'
-import {releasedEast,type MetroReleaseFiles} from '../east-access/release.js'
+import {decodeEastAsset,nativeStreetPair} from '../east-access/contract.js'
+import {releasedEast,releaseHash,type MetroReleaseFiles} from '../east-access/release.js'
 import {cutStreetShell} from '../access/shell-opening.js'
-import type {StreetPortal} from '../access/street-portal.js'
+import type {StreetPortal,StreetPortals} from '../access/street-portal.js'
+import type {NativeStreetDoor} from '../access/native-activation.js'
+import {ownsNativeStreetRenderer} from '../access/native-renderer.js'
+import type {NativeStreetFactoryGroup} from '../access/native-release-factory.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {stationFrame,type Point,type Station} from '../stations/frame.js'
 import {nativeUnderpass,gradePrototype,fitted,doorway,sl,xy,corridorLimits} from './native-underpass.js'
@@ -26,13 +29,16 @@ export function kulosaariStudyRequested({hostname,search}:Pick<Location,'hostnam
 export function fitKulosaariPrivate(data:MetroData|undefined,release:MetroReleaseFiles|undefined,
                                     location:Pick<Location,'hostname'|'search'>){
   if(!data||!release||!kulosaariStudyRequested(location))return
+  return hasExactKulosaariSource(data,release)?gradePrototype(data):undefined
+}
+function hasExactKulosaariSource(data:MetroData,release:MetroReleaseFiles){
   const pair=nativeStreetPair(data)
-  if(!pair||pair.appSource!==release.appSource||pair.revision!==release.revision||
-     pair.world.metro!==releasedEast.metro||pair.world.manifest!==releasedEast.manifest||
-     pair.world.inventory!==releasedEast.world||pair.world.fit!==releasedEast.branchFit||
-     release.hashMap['paths.rc']!==pathsHash||release.hashMap['traffic.rc']!==trafficHash||
-     !Object.entries(kuloTiles).every(([k,v])=>release.hashMap[k]===v))return
-  return gradePrototype(data)
+  return !!pair&&pair.appSource===release.appSource&&pair.revision===release.revision&&
+     pair.companion===release.hashMap['metro-world.rc']&&
+     pair.world.metro===releasedEast.metro&&pair.world.manifest===releasedEast.manifest&&
+     pair.world.inventory===releasedEast.world&&pair.world.fit===releasedEast.branchFit&&
+     release.hashMap['paths.rc']===pathsHash&&release.hashMap['traffic.rc']===trafficHash&&
+     Object.entries(kuloTiles).every(([k,v])=>release.hashMap[k]===v)
 }
 function prism(a:number,b:number,l:number,r:number,y:readonly [number,number]){
   const corners=[[a,l],[a,r],[b,r],[b,l]].map(([s,d])=>{
@@ -60,6 +66,14 @@ const factor=Math.hypot(xN-xS,zN-zS),u=(xN-xS)/factor,v=(zN-zS)/factor
 const [mx,mz]=A.door,[qx,qz]=A.bankBottom
 const yaw=Math.atan2(mx-qx,-(mz-qz))
 const min=7.54
+const sourceDoorway:Point=[...doorway.point]
+Object.freeze(sourceDoorway)
+export const sourceKulosaariADoor=Object.freeze({
+  entrance:A.entrance,station:A.station,label:'A',surfaceKey:'12-0',
+  threshold:Object.freeze({point:sourceDoorway,outward:yaw,halfWidth:.84}),
+  owner:Object.freeze({kind:'packed',packedId:A.entrance}),renderer:'east-station-native',
+} satisfies NativeStreetDoor)
+
 // This predicate and shader use the same tight prism for the pavement,
 // underpass air and actual A portal. Sixty-metre axis does not allow a
 // whole City tile or road to change. Existing traffic-top surfaces at
@@ -152,4 +166,57 @@ export function createKulosaariNativeA(ground:Ground,station:Station):StreetPort
   }
   sourceIslands.set(portal,station)
   return portal
+}
+
+/** Reuse one native underpass/hall and its witnessed both-direction grade.
+ * Does not install a second world or mutate the source timetable. Stage owns
+ * the atomic grade assignment, reviewed factory registry and later mount. */
+export async function prepareSourceKulosaariA(files:MetroReleaseFiles,data:MetroData,
+  scene:Scene,footing:Ground,surfaceKeys:ReadonlySet<string>){
+  if(!hasExactKulosaariSource(data,files)||!surfaceKeys.has(sourceKulosaariADoor.surfaceKey))
+    throw Error('Kulosaari A needs the exact approved city, harbour approaches and service')
+  const grade=gradePrototype(data),station=grade.stations.find(s=>s.id===A.station)
+  if(!station||grade.directions.some((d,i)=>d.stops!==data.directions[i].stops||d.trips!==data.directions[i].trips))
+    throw Error('Kulosaari A grade may not replace the archived timetable')
+  const checked=new Map<string,{bytes:ArrayBuffer;tile:Tile}>()
+  for(const [role,digest] of Object.entries(kuloTiles)){
+    const key=role.slice(6,-3),bytes=await files.checked(role)
+    if(footing.tiles.has(key)||await releaseHash(bytes)!==digest)throw Error('Kulosaari source footing changed')
+    const tile=hydrate(await decodeEastAsset(bytes))
+    if(tile.key!==key)throw Error('Kulosaari source footing is mismatched')
+    checked.set(key,{bytes,tile})
+  }
+  const shell=checked.get('17_-11')!.tile
+  if(await fitKulosaariShell(shell)===shell)throw Error('Kulosaari approved hall shell was not opened')
+  for(const [key,{tile}] of checked)footing.tiles.set(key,tile)
+  const forgetTiles=()=>{
+    for(const [key,{tile}] of checked)if(footing.tiles.get(key)===tile)footing.tiles.delete(key)
+  }
+  let door:StreetPortal
+  try{door=createKulosaariNativeA(footing,station)}catch(error){forgetTiles();throw error}
+  let built=false,closed=false
+  const remove=door.dispose
+  door.dispose=()=>{
+    if(closed)return
+    closed=true
+    remove();forgetTiles()
+  }
+  const build:NativeStreetFactoryGroup['build']=(_quality,stations)=>{
+    if(built||closed||door.group.parent||stations.find(s=>s.id===A.station)!==station||
+       data.stations!==grade.stations||data.directions!==grade.directions)
+      throw Error('Kulosaari A factory lost its single mounted rail/platform fit')
+    built=true
+    return [door]
+  }
+  const factory:NativeStreetFactoryGroup=Object.freeze({
+    name:'kulosaari-original-both-underpass-approaches',entrances:Object.freeze([A.entrance]),build,
+  })
+  return Object.freeze({factory,door,stations:grade.stations,directions:grade.directions,
+    tileKeys:Object.freeze([...checked.keys()]),tileBytes:(key:string)=>checked.get(key)?.bytes.slice(0),
+    mounted(registry:StreetPortals|undefined){
+      return built&&!closed&&data.stations===grade.stations&&data.directions===grade.directions&&
+        ownsNativeStreetRenderer(registry,scene,data,door,sourceKulosaariADoor.renderer)&&door.group.visible?door:undefined
+    },
+    dispose:door.dispose,
+  })
 }
