@@ -35,7 +35,7 @@ export const kamppiWestPublic:NativeStreetFactoryGroup & {doors:readonly NativeS
   name:'kamppi-health-centre',entrances:kamppiWestDoors.map(d=>d.id),
   doors:kamppiWestDoors.map(d=>({
     station:kamppiStation,surfaceKey:'7-0',entrance:d.id,label:d.label,
-    threshold:kamppiThreshold(d),renderer:'kamppi-east-depth',
+    threshold:kamppiThreshold(d),renderer:'kamppi-west-depth',
     owner:d.label==='A'?{kind:'packed',packedId:d.id}:{kind:'world'},
   })),
   build(quality,stations){
