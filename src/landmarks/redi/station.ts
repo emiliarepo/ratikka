@@ -3,7 +3,7 @@ import type {Kit} from './detail.js'
 const graphite=0x29383e,steel=0x5c6e74,aluminium=0xadb9b9,white=0xe0ded2
 const gold=0xc89943,concrete=0xafa79a,brick=0x713b33
 
-export function stationDetail({wall,part,flush}:Kit,daylight=false,streetA=false,northLift=false,southLift=false){
+export function stationDetail({wall,part,flush}:Kit,daylight=false,streetA=false,northLift=false,southLift=false,extended=false){
   // West pavilion under the elevated station. Door centres taken from
   // w95841047 and w159206278 at the clipped public path endpoints.
   const west=wall(-21,0,0,-1),liftShoulder=22.48
@@ -44,13 +44,17 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false,streetA=false
       const a=-5.88,b=-4.10
       end.panel((-7.5+a)/2,a+7.5,-.01,10.495,.04,.04,brick)
       end.panel((a+b)/2,b-a,-.01,10.495,.285,.04,brick)
-      end.panel((b+7.5)/2,7.5-b,-.01,10.495,.04,.04,brick)
+      if(extended){
+        end.panel((b+3.4)/2,3.4-b,-.01,10.495,.04,.04,brick)
+        end.panel(4.7,2.6,6.42,10.495,.04,.04,brick)
+        end.panel(6.75,1.5,-.01,10.495,.04,.04,brick)
+      }else end.panel((b+7.5)/2,7.5-b,-.01,10.495,.04,.04,brick)
       for(const u of [a,b])part(-28.5-u,5.2425,-24.141,.019,10.505,.246,brick)
     }else end.panel(0,15,-.01,10.495,.04,.04,brick)
     end.panel(0,5.1,4,10.38,.09,.13,graphite)
     end.pane(0,4.82,4.23,10.22,.14,.04,0x79a0b7)
     for(let i=0;i<5;i++)end.panel(0,5.04,4+i*1.31,4.07+i*1.31,.18,.11,steel)
-    end.label(4.93,2.12,6.57,8.69,.2,'metro')
+    if(!extended||z!==-24)end.label(4.93,2.12,6.57,8.69,.2,'metro')
   }
   // Two long glass screens, with full sight lines through the train space.
   for(const side of [-1,1]){

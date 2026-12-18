@@ -73,7 +73,7 @@ function lobby(wall:Wall,facet:Facet,u:number,y:number,metro:boolean){
   }
 }
 
-export function arcade({wall,flush}:Kit,facet:Facet,streetA=false){
+export function arcade({wall,flush}:Kit,facet:Facet,streetA=false,extended=false){
   const mall=wall(20,0,0,1),station=wall(-21,0,0,-1)
   const {panel,lamp,pane,label}=mall
   const corner=wall(20,-68,-1,0)
@@ -101,7 +101,16 @@ export function arcade({wall,flush}:Kit,facet:Facet,streetA=false){
     lobby(station,facet,16.9,3.69,true)
     lobby(station,facet,10.56,3.72,true)
   }
-  lobby(mall,facet,-8.63,3.17,false)
+  if(extended){
+    for(const s of [-1,1]){
+      const u=-8.63+s*2.965
+      pane(u,3.03,3.19,9.78,-.125,.035,0x749faf)
+      for(const d of [-1.5,0,1.5])panel(u+d,.095,3.16,9.8,.032,.17,frame)
+      for(const y of [3.19,4.52,5.84])panel(u,3.03,y,y+.074,.013,.147,zinc)
+    }
+    panel(-8.63,8.95,6.23,9.8,-.25,.25,ink)
+    logo(mall,facet,-8.63,6.67,1.53,.32)
+  }else lobby(mall,facet,-8.63,3.17,false)
   lobby(mall,facet,49.5,3.53,false)
   // High street windows with alternating shop partitions and a real second
   // skin. Short panels sit inside the structural piers on each side.

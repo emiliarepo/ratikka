@@ -2,6 +2,7 @@ import {CanvasTexture,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,Repeat
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import type {StreetPortal,StreetThreshold} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
+import {createRediRoutes} from './redi.js'
 import {createKalaNorthLift,kalaNorthLift,createKalaSouthLift,kalaSouthLift} from './north-lift.js'
 
 export const kalaStreetStation='1000107'
@@ -11,6 +12,10 @@ export const kalaWorld=([u,y,v]:Point):Point=>[1742+C*u-S*v,y,-1942+S*u+C*v]
 export const kalaLocal=([x,y,z]:Point):Point=>[C*(x-1742)+S*(z+1942),y,C*(z+1942)-S*(x-1742)]
 const face=-21.41,ground=3.741,top=13.3,middle=8.5205,rise=(top-ground)/4
 const outside=Math.atan2(C,-S)
+export const kalaExtensions=[
+  {entrance:'kalasatama-b',label:'B',streetName:'Hermannin rantatie · B',threshold:{point:kalaWorld([-33.2,3.97,-24]),outward:theta,halfWidth:1.28}},
+  {entrance:'kalasatama-redi',label:'C/D',streetName:'REDI · Hermannin rantatie',threshold:{point:kalaWorld([20,3.19,-8.63]),outward:theta-Math.PI/2,halfWidth:1.37}},
+] as const
 const centres=[-16.878,-10.579] as const
 const threshold=(i:0|1):StreetThreshold=>({point:kalaWorld([i===0?-21.458:-21.375,i===0?3.701:3.742,centres[i]]),
   outward:outside,halfWidth:1.34})
@@ -101,10 +106,12 @@ function brickwork(){
   const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace;t.wrapT=t.wrapS=RepeatWrapping;t.anisotropy=4
   return t
 }
-export function createKalasatamaStreetA(quality:'high'|'light',station:Station,withLift=false,withSouthLift=false){
+export function createKalasatamaStreetA(quality:'high'|'light',station:Station,withLift=false,withSouthLift=false,extended=false){
   if(station.id!==kalaStreetStation||!station.platforms||station.platforms.some(p=>p.some(g=>Math.abs(g[1]-top)>.03)))
     throw Error('Kalasatama A requires the reviewed separated platform pack')
   const g=new Group();g.name='Kalasatama A, two doors and both platform banks'
+  const redi=extended?createRediRoutes(quality):undefined
+  if(redi)g.add(redi.group)
   const lift=withLift?createKalaNorthLift({world:kalaWorld,local:kalaLocal,levels:[top,ground]}):undefined
   const southLift=withSouthLift?createKalaSouthLift({world:kalaWorld,local:kalaLocal,levels:[top,ground]}):undefined
   const lifts=[lift,southLift].filter(d=>d!==undefined)
@@ -187,14 +194,15 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   reserve(-28.44,face,-19.91,-5.66,hallCeil,0x4e5151)
   reserve(-27.61,-22.85,-21.23,-19.903,hallCeil,0x4e5151)
   aroundSouthShaft(inner+.08,face,-5.66,-2.03,(a,b,l,r)=>reserve(a,b,l,r,hallCeil,0x4e5151))
-  wall(-28.44,-19.91,-28.44,-5.66,ground,hallCeil,brick)
+  if(redi){
+    wall(-28.44,-19.91,-28.44,-18.95,ground,hallCeil,brick)
+    wall(-28.44,-15.75,-28.44,-5.66,ground,hallCeil,brick)
+  }else wall(-28.44,-19.91,-28.44,-5.66,ground,hallCeil,brick)
   wall(-28.44,-19.91,-27.61,-19.91,ground,hallCeil,dark)
   wall(-22.85,-19.91,face,-19.91,ground,hallCeil,dark)
   wall(-27.61,-19.91,-27.61,-20.79,ground,hallCeil,brick)
   wall(-22.85,-19.91,-22.85,-21.23,ground,hallCeil,dark)
   wall(-27.61,-20.79,-25.00,-20.79,ground,hallCeil,brick)
-  // Brick pier and closed end: there is no playable old mezzanine gallery
-  // nor an unconfirmed exterior B shortcut in this bounded A stage.
   wall(-28.44,-5.66,inner+.01,-5.66,ground,hallCeil,brick)
   wall(inner+.01,-5.66,inner+.01,-4.1,ground,hallCeil,dark)
   wall(face,-2.03,inner+.01,-2.03,ground,hallCeil,brick)
@@ -372,6 +380,11 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   for(const car of lifts)g.add(car.group)
 
   function supports(u:number,v:number,y:number,margin=0){
+    if(redi&&(u>18||u< -28.15)){
+      const h=redi.floor([u,y,v])
+      if(h!==undefined&&Math.abs(h-y)<.18)return h
+      if(u>18)return
+    }
     const values:number[]=[]
     if(lifts.length){
       const from=kalaWorld([u,y,v])
@@ -404,7 +417,7 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   const contact:StationContact={
     floor(p,x,z){const [u,y,v]=kalaLocal([x,p[1],z]);return supports(u,v,y,.116)},
     obstructed(a,b){
-      if(lifts.some(car=>car.contact.obstructed(a,b)))return true
+      if(redi?.blocked(kalaLocal(a),kalaLocal(b))||lifts.some(car=>car.contact.obstructed(a,b)))return true
       const [u,y,v]=kalaLocal(a),[s,,d]=kalaLocal(b)
       // Guard the route by the same 3-D bearing surfaces that drew the treads;
       // no passage at the level-one gallery, or beside the street jambs.
@@ -417,8 +430,9 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
       return false
     },
     ...(lifts.length?{
+      carry:(at:Point)=>redi?.carrying(kalaLocal(at)),
       advanceSupport(at:Point,dt:number){
-        let carried:number|undefined
+        let carried=redi?.advance(kalaLocal(at),dt)
         for(const car of lifts){
           const y=car.contact.advanceSupport?.(at,dt)
           carried??=y
@@ -430,34 +444,48 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
           const result=car.contact.interaction?.(at,apply)
           if(result)return result
         }
+        return redi?.interaction(kalaLocal(at),apply)
       },
       ownsFloor(at:Point){
         if(lifts.some(car=>car.contact.ownsFloor?.(at)))return true
         const [u,y,v]=kalaLocal(at)
+        if(redi&&u>18)return supports(u,v,y)!==undefined
         return !!southLift&&Math.abs(y-top)<.04&&[southLanding,southLeg].some(s=>atSlab(u,v,s,.116))
       },
-      canSave(at:Point){return lifts.every(car=>car.contact.canSave?.(at)??true)},
+      canSave(at:Point){return (redi?.canSave(kalaLocal(at))??true)&&lifts.every(car=>car.contact.canSave?.(at)??true)},
     }:{}),
   }
   const streetStart=(i:0|1)=>{const [u,y,v]=kalaLocal(kalaADoors[i].point);return kalaWorld([u+1.93,y,v])}
   function terrainCut(x?:number,z?:number,size=0){
-    if(x!==undefined&&z!==undefined&&(x>1729||x+size<1712||z>-1947||z+size< -1976))return ''
-    return `{vec2 p=worldPos.xz-vec2(1742.,-1942.);float u=dot(p,vec2(${C.toFixed(8)},${S.toFixed(8)})),v=dot(p,vec2(${(-S).toFixed(8)},${C.toFixed(8)}));if((u> -30.94&&u< -21.46&&v> -19.94&&v< -2.02)||(u> -30.56&&u< -22.84&&v> -23.89&&v< -19.88)${lift?'||(u> -25.30&&u< -22.71&&v> -24.23&&v< -22.48)':''}) discard;}`
+    if(x!==undefined&&z!==undefined&&(x>(redi?1815:1729)||x+size<1708||z>(redi?-1926:-1947)||z+size< -1980))return ''
+    return `{vec2 p=worldPos.xz-vec2(1742.,-1942.);float u=dot(p,vec2(${C.toFixed(8)},${S.toFixed(8)})),v=dot(p,vec2(${(-S).toFixed(8)},${C.toFixed(8)}));if((u> -30.94&&u< -21.46&&v> -19.94&&v< -2.02)||(u> -30.56&&u< -22.84&&v> -23.89&&v< -19.88)${lift?'||(u> -25.30&&u< -22.71&&v> -24.23&&v< -22.48)':''}${redi?'||(u> -34.86&&u< -31.54&&v> -24.0&&v< -18.95)||(u> -34.86&&u< -28.42&&v> -18.96&&v< -15.75)||(u>20.&&u<64.&&v> -11.3&&v< -5.96)||(u>23.&&u<64.&&v> -28.2&&v< -2.27)':''}) discard;}`
   }
   const common={station:station.id,surfaceKey:'13-0',label:'A',group:g,contact,pavementApron:.75,terrainCut,
-    roomName:'Hermannin rantatie street hall',
+    roomName:redi?'Hermannin rantatie · REDI':'Hermannin rantatie street hall',
     contains(p:Point){const [u,y,v]=kalaLocal(p);return lifts.some(car=>car.contains(p))||supports(u,v,y)!==undefined},
     streetSight(p:Point){return p[1]<4.35},
-    aboveGround:true,platformDeckAt:kalaPhysicalDeck,
+    aboveGround:true,platformDeckAt:redi?(p:Point)=>{
+      const [u,y,v]=kalaLocal(p)
+      if(Math.abs(y-top)<.04&&Math.abs(u-35)<1.08){
+        if(between(v,-7.09,-5.47))return 0
+        if(between(v,-22.55,-20.93))return 1
+      }
+      return kalaPhysicalDeck(p)
+    }:kalaPhysicalDeck,
     blocksNativePlatformAt(p:Point){
       const [u,y,v]=kalaLocal(p)
       if(lifts.some(car=>car.occupies(p))&&supports(u,v,y,.116)===undefined)return true
       return Math.abs(y-top)<.15&&between(u,-30.68,-22.82)&&between(v,-22.66,-20.78)&&
         supports(u,v,y,.116)===undefined
     },
-    update(){for(const car of lifts)car.update()},dispose(){for(const car of lifts)car.dispose();for(const f of [...frees,...disposes])f();tex?.dispose();brickTex?.dispose();g.removeFromParent();g.clear()},
+    update(clock=0){redi?.update(clock);for(const car of lifts)car.update()},dispose(){redi?.dispose();for(const car of lifts)car.dispose();for(const f of [...frees,...disposes])f();tex?.dispose();brickTex?.dispose();g.removeFromParent();g.clear()},
   }
   const doors=([0,1] as const).map(i=>({...common,entrance:i===0?kalaNorthA:kalaSouthA,threshold:kalaADoors[i],
     streetStart:streetStart(i),streetName:'Hermannin rantatie · '+(i===0?'north':'south')} satisfies StreetPortal))
-  return {doors,lift,southLift}
+  const extra=redi?kalaExtensions.map(d=>{
+    const {point:[x,y,z],outward:o}=d.threshold
+    const start:Point=[x+1.93*Math.sin(o),y,z-1.93*Math.cos(o)]
+    return {...common,...d,streetStart:start} satisfies StreetPortal
+  }):[]
+  return {doors,lift,southLift,extra}
 }

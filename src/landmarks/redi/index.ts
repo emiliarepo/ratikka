@@ -166,7 +166,7 @@ export function originalRediMetro(source:object,scene:T.Scene,landmarks:T.Group)
   if(!duplicate)return owner
 }
 
-export function createRedi(daylight=false,streetA=false,northLift=false,southLift=false){
+export function createRedi(daylight=false,streetA=false,northLift=false,southLift=false,extended=false){
   const group=new T.Group(),night={value:0},mat=material(night),solids:[Plan[],number,number][]=[]
   group.name='REDI'
   group.position.set(1742,0,-1942)
@@ -314,19 +314,23 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
     // Keep occupancy on the original exterior. Behind the glazed line a
     // continuous 2.4 m recess lets displays sit inside the building.
     const inset:Plan[]=i%2===0?p.map(([x,z])=>[x===20?22.4:x,z===-68?-65.6:z]):p
-    prism(inset,-1,8.35,glass,retail)
+    if(extended&&i===2)inset.splice(0,1,[22.4,-2.12],[65,-2.12],[65,-3])
+    const opening=(plan:Plan[]):Plan[]=>extended&&i===0?
+      [...plan.slice(0,-1),[65,plan.at(-1)![1]],[65,-30],[plan[0][0],-30]]:plan
+    prism(opening(inset),-1,8.35,glass,retail)
     solids[solids.length-1]=[p,-1,8.35]
-    prism(inset,8.35,8.8,steel)
-    prism(inset,8.8,10.45,bronze,screen)
+    prism(opening(inset),8.35,8.8,steel)
+    prism(opening(inset),8.8,10.45,bronze,screen)
     // The upper walls stop at the two elevated corridors. Intersect the
     // oblique east face with the cut instead of pulling the corner south.
     const trimmed:Plan[]=i<2?p.map(([x,z])=>[x,Math.min(z,-22.14)]):
       p.map(([x,z])=>[x===206?southCorner:x,Math.max(z,35)])
     if(i<2){
-      prism(trimmed,10.45,14.4,bronze,screen)
-      prism(trimmed,14.4,top,stone,office,0x93978a)
+      prism(opening(trimmed),10.45,14.4,bronze,screen)
+      prism(opening(trimmed),14.4,top,stone,office,0x93978a)
     }else prism(trimmed,10.45,top,bronze,screen,0x93978a)
   }
+  if(extended)box(20,-30,45,7.86,17.87,26.22,stone,office,0x93978a)
   // Start at the copper coping, including both Kalasatamankatu returns.
   // The southwest wing steps up on a distinct footprint at its south end.
   prism([[20,35],[87,35],[87,73],[63,73],[63,87],[20,87]],13.2,22.8,stone,screen,0xc4b49e)
@@ -375,12 +379,12 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
   for(const z of [-22.95,-9.75])box(-77,z,97,4.68,17.89,18.02,0x9ab3bb,light)
   for(const x of [-68,-48,14])box(x,-16,1.8,5,-1,10.5,stone)
   const metroShell=batch('Kauppakeskus ja Bryga')
-  const decks=passages(group,streetA,southLift)
+  const decks=passages(group,streetA,southLift,extended)
 
-  arcade(kit,facet,streetA)
+  arcade(kit,facet,streetA,extended)
   batch('REDI – taitetut kirjaimet',560)
   const beforeStation=group.children.length
-  stationDetail(kit,daylight,streetA,streetA&&northLift,streetA&&southLift)
+  stationDetail(kit,daylight,streetA,streetA&&northLift,streetA&&southLift,extended)
   const metroNear=Object.freeze(group.children.slice(beforeStation))
   const detail=kit.finish()
 

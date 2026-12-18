@@ -10,7 +10,7 @@ const light=0xffefcd
 
 // Use the approach material models, winding and section profiles through the
 // landmark. Junatie supplies the foot and cycle strips on top of this slab.
-export function passages(group:Group,streetA=false,southLift=false){
+export function passages(group:Group,streetA=false,southLift=false,extended=false){
   const m=new Batch()
   function strip(a:number,b:number,z:number,y:number,v:number,h:number,colour:number){
     m.quad([a,y,z],[a,h,v],[b,h,v],[b,y,z],colour)
@@ -46,7 +46,11 @@ export function passages(group:Group,streetA=false,southLift=false){
     if(southLift){
       // South car outside the rail/sleeper and native boarding footprints.
       section(-22.31,-21.76,-22.6,-3.66,10.5,11.91,concrete)
-      section(-21.76,207,-22.6,-3.1,10.5,11.91,concrete)
+      if(extended){
+        section(-21.76,30.18,-22.6,-3.1,10.5,11.91,concrete)
+        section(30.18,59.15,-22.6,-5.45,10.5,11.91,concrete)
+        section(59.15,207,-22.6,-3.1,10.5,11.91,concrete)
+      }else section(-21.76,207,-22.6,-3.1,10.5,11.91,concrete)
     }else section(-22.31,207,-22.6,-3.1,10.5,11.91,concrete)
   }else section(-78,207,-22.6,-3.1,10.5,11.91,concrete)
   for(const [z,sign] of [[-15.95,-1],[-12.1,1]]){

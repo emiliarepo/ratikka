@@ -5,7 +5,7 @@ import type {StreetPortal} from '../access/street-portal.js'
 import {captureNativeRoomCheckpoint,isNativeRoomCheckpointLike,nativeRoomGroundMatches,readNativeRoomCheckpoint,
   type NativeRoomCheckpoint,type NativeRoomCheckpointLock} from '../access/native-room-checkpoint.js'
 import type {MetroSave} from '../journey.js'
-import {kalaNorthA,kalaSouthA,kalaStreetStation} from './street-a.js'
+import {kalaExtensions,kalaNorthA,kalaSouthA,kalaStreetStation} from './street-a.js'
 
 const asset='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'
 const version='kalasatama-a-native-1'
@@ -24,15 +24,21 @@ export type KalaSnapshot=NativeRoomCheckpoint<typeof version,typeof asset,KalaDo
 export const isKalaSnapshotLike=(v:unknown):v is KalaSnapshot=>isNativeRoomCheckpointLike(v,lock)
 
 export function kalaOrigin(scene:Scene,doors:readonly StreetPortal[],id:unknown){
-  if(!isDoor(id)||doors.length!==2||!doors.some(d=>d.entrance===kalaNorthA)||!doors.some(d=>d.entrance===kalaSouthA))return
+  const expanded=doors.length===4&&kalaExtensions.every(e=>doors.some(d=>d.entrance===e.entrance&&d.label===e.label&&
+    d.threshold.halfWidth===e.threshold.halfWidth&&d.threshold.outward===e.threshold.outward&&
+    d.threshold.point.every((v,i)=>v===e.threshold.point[i])))
+  if(!expanded&&doors.length!==2)return
+  if(!isDoor(id)&&!(expanded&&kalaExtensions.some(e=>e.entrance===id)))return
+  if(![kalaNorthA,kalaSouthA].every(key=>doors.some(d=>d.entrance===key&&kalaAnchor(d))))return
   const d=doors.find(d=>d.entrance===id)
-  if(!d||!kalaAnchor(d)||d.group.parent!==scene||!doors.every(k=>k.group===d.group&&k.contact===d.contact&&
+  if(!d||d.group.parent!==scene||!doors.every(k=>k.group===d.group&&k.contact===d.contact&&
     k.station===kalaStreetStation&&k.aboveGround===true&&k.platformDeckAt===d.platformDeckAt))return
   // Both shafts and the shared level-zero hall must still be deployed by
   // the same Stage owner, not an identically named detached overlay.
   const owned=(g:Group)=>g.children.map(c=>c.name)
   const names=owned(d.group)
   if(!names.includes('Kalasatama A: north public lift shaft')||!names.includes('Kalasatama A: south public lift shaft'))return
+  if(expanded&&!names.includes('Kalasatama B · REDI Sköne C · Stadi D'))return
   return d
 }
 export function kalaAnchor(door:StreetPortal){
