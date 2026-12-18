@@ -38,7 +38,7 @@ export function finishKamppiEastHall(group:Group,quality:'high'|'light',withLift
   // are shallow recess cues on the existing partition, not false exits.
   for(let i=1;i<eastHall.length;i++){
     const [u,v]=eastHall[i],[a,b]=eastHall[(i+1)%eastHall.length]
-    if(withLift&&i>=3&&i<=6||(a===lip&&u===lip)||(i>=8&&i<=13)||i===eastHall.length-1)continue
+    if(withLift&&i>=3&&i<=6||(a===lip&&u===lip)||(i>=8&&i<=14)||i===eastHall.length-1)continue
     const span=Math.hypot(a-u,b-v)
     if(span<2.6)continue
     const dx=(a-u)/span,dz=(b-v)/span
