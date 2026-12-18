@@ -1,5 +1,6 @@
 import {footprint} from '../access/footprint.js'
-import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import {Group,Mesh} from 'three'
+import {concourseSigns} from '../access/concourse-signs.js'
 import {universityWaterSection,universityStageWaterY} from './university-native-water.js'
 import type {Tile} from '../../core/spatial.js'
 import {cutStreetShell} from '../access/shell-opening.js'
@@ -73,6 +74,7 @@ export const universityEast={
   points:route,door,sidewalk,half:1.089,head,middle,foot,east,join:eJoin,beyond,
   outerPlane:outer(-1.834,0,5.933),outward:Math.atan2(-first.t[0],first.t[1]),
   supportedBankBranch:false,
+  hallOpening:[-widths[4],widths[4]].map(w=>xy(trace(4,joinAlong(w),w))),
 } as const
 export const universityEastHallWalk=[
   sidewalk,door,head,trace(1,parts[1].run*.48),middle,trace(2,parts[2].run*.51),foot,
@@ -207,20 +209,10 @@ export function appendUniversityEast(root:Group,quality:'high'|'light'){
 
 function signage(group:Group){
   if(typeof document==='undefined')return ()=>{}
-  const doc=document.createElement('canvas')
-  doc.width=800;doc.height=142
-  const p=doc.getContext('2d')!
-  p.fillStyle='#c55234';p.fillRect(0,0,800,82)
-  p.fillStyle='#f1eee4';p.fillRect(0,82,800,60)
-  p.fillStyle='#fff';p.font='600 61px sans-serif';p.fillText('M   Helsingin yliopisto',18,64)
-  p.fillStyle='#243336';p.font='600 42px sans-serif';p.fillText('E  Kaisaniemenkatu',20,128)
-  const tex=new CanvasTexture(doc);tex.colorSpace=SRGBColorSpace
-  const b=new Batch(p=>p,tex),sign=(s:number)=>b.quad(outer(s,-1.039,8.274),outer(s,1.039,8.274),
-    outer(s,1.039,8.618),outer(s,-1.039,8.618),0xffffff)
-  // The real E header is mounted toward the street rather than near a
-  // private door beyond the recess.
-  sign(-1.911)
-  const drop=b.finish(group),m=group.children.at(-1),basic=new MeshBasicMaterial({map:tex,toneMapped:false})
-  if(m instanceof Mesh){m.material.dispose();m.material=basic;m.castShadow=false}
-  return ()=>{tex.dispose();basic.dispose();drop()}
+  const frame=new Batch(p=>p),sign=concourseSigns(frame,'Helsingin yliopisto','Helsingfors universitet')
+  sign.face(xy(outer(-1.91,0,door[1])),first.t,8.274,2.1,.344,{letter:'E',fascia:true})
+  const p=trace(3,parts[3].run*.5)
+  sign.hanging(xy(p),parts[3].t,p[1],2.42,'platform',['E','Kaisaniemenkatu','Kajsaniemigatan','↑'])
+  const done=frame.finish(group),labels=sign.finish(group)
+  return ()=>{done();labels()}
 }

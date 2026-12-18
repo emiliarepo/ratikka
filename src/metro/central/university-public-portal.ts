@@ -9,7 +9,7 @@ import {opintoputkiDoorHalf,opintoputkiExteriorArea,opintoputkiOutward,opintoput
 export {opintoputkiArchive} from './university-opintoputki.js'
 import {fitUniversityEastThreshold,universityEast as e,universityEastPaving,universityEastSight,universityEastTerrainCut} from './university-east.js'
 import {fenniaNativeCNearFragment,fenniaPublic,fenniaPaving,fenniaSight,fenniaTerrainCut,fitFenniaThresholds} from './university-fennia.js'
-import {createUniversityPublicGeometry,universityNativeSeaCut} from './university-public-geometry.js'
+import {createUniversityPublicGeometry,universityLiftTerrain,universityNativeSeaCut} from './university-public-geometry.js'
 import {universityA as a,universityB as b,universityF as f,universityFBearing as fBearing,universityBank as bank,universityEntranceEvidence as doors,universityStation as station,universityPublicPackMatches} from './university-public-fit.js'
 
 const vestibule=[[71.64,5.94,-257.46],[74.43,8.71,-254.99]] as const
@@ -84,7 +84,7 @@ export function createUniversityPublicPortals(quality:'high'|'light',packed:Stat
           float fw=dot(fp,vec2(${dz},${dx})),fs=dot(fp,vec2(-(${dx}),${dz}));
           if(abs(fw)<1.345&&fs>.15&&fs<13.18&&worldPos.y<11.46)discard;}`
       }
-      return glsl+(opintoputki?opintoputkiTerrainCut(x,z,size):'')+(east?universityEastTerrainCut(x,z,size):'')+(fennia?fenniaTerrainCut(x,z,size):'')
+      return glsl+universityLiftTerrain(kaisa,x,z,size)+(opintoputki?opintoputkiTerrainCut(x,z,size):'')+(east?universityEastTerrainCut(x,z,size):'')+(fennia?fenniaTerrainCut(x,z,size):'')
     },
   }
   const physical:StreetPortal[]=[{
