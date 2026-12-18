@@ -1,0 +1,65 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {geometry,geometryDir,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
+import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
+import {lauttasaariStreetFactory} from '../web/metro/access/native-lauttasaari.js'
+import {gyldenUpper as U,gyldenLower as L,otavantieMain as B,lauttisLink as M} from '../web/metro/west/lauttasaari-street.js'
+import type {Plan} from '../web/metro/access/passage.js'
+
+const flat=(f:typeof L,s:number,d=0):Plan=>{
+  const [x,,z]=f.xyz(s,d)
+  return [x,z]
+}
+const flight=(f:typeof L,lane:number,offset:number)=>{
+  const d=f.lanesC[lane]+offset
+  return [flat(f,f.run+1.15,d),flat(f,f.run,d),flat(f,0,d),flat(f,-1,d)]
+}
+for(const [id,path] of ['Gyldénintie','Otavantie','Lauttis west','Lauttis east','A first','A second','B first','B second'].entries()){
+  test(path+' through the public hall to the original island and back',{skip:!geometryDir},()=>{
+    const fixture=geometry(['-21_6','-20_5','-19_5'])
+    const doors=lauttasaariStreetFactory.build(id%2?'high':'light',fixture.data.stations,{vuorikatuCover:false})
+    const west=id===0||id===4||id===5,door=doors[id<4?id:west?0:1],second=id%2===1
+    try{
+      bindNativeStreetDoors(lauttasaariStreetFactory.doors,doors)
+      const offset=second?-.24:.24
+      const w=walkingRoom(fixture,doors)(door,offset,second?1:0)
+      function route(out:boolean):(Plan|number)[]{
+        const lane=out?0:2,o=out?-.11:.11
+        const a:Plan[]=[[-3849.35,1225.45],[-3852.65,1224.2]]
+        const b:Plan[]=[[-3644.21,1112.12],[-3644.04,1116.15],[-3642.51,1120.17]]
+        const entry:(Plan|number)[]=[approach(door.threshold,-.68,offset)]
+        if(id===2||id===3)entry.push(...(id===2?[[-3628.873,1093.258] as Plan]:[[-3590.262,1092.837] as Plan,[-3608.617,1096.916] as Plan]),
+          [-3611.622,1097.256],[-3612.219,1099.137],...flight(M,out?0:1,o),[-3625.89,1101.397],[-3633.811,1102.731],[-3638.029,1108.060],[-3643.848,1110.701])
+        if(id===0)entry.push(...a,...flight(U,lane,o),[-3850.62,1190.07],[-3845.52,1190.44],[-3840.93,1191.35],...flight(L,lane,o),[-3808.8,1180.9])
+        else if(id<4)entry.push(...b,flat(B,B.run+4.9,B.lanesC[lane]),...flight(B,lane,o),[-3695.884,1146.106])
+        else if(west){
+          const x=second?-3846.238:-3848.048,z=second?1210.201:1209.874,d=second?-5.43:-3.23
+          entry.push(a[0],[-3849.3,1215.5],[x,1213],[x,z+1.58])
+          if(second&&!out)entry.push(11)
+          entry.push([x+.09,z],11,[x+.09,z],[x,1207.5],[-3845.52,1190.44],[-3840.93,1191.35],flat(L,L.run+1,d),flat(L,L.run-1.1,d))
+          if(second&&!out)entry.push(24)
+          entry.push(flat(L,L.run-3,d+.08),24,flat(L,L.run-14,d+.08),flat(L,-4.3,d),flat(L,-4.3,.04))
+        }else{
+          entry.push(...b)
+          if(second){
+            entry.push([-3641.65,1122.23])
+            if(!out)entry.push(46)
+            entry.push([-3643.55,1122.85],46,[-3677.33,1133.81],[-3694.56,1140.24])
+          }
+          else entry.push([-3644.216,1120.794],46,[-3677.999,1131.75],[-3695.225,1138.182])
+          entry.push([-3694.0265,1141.471],flat(B,-.61,-2.68),flat(B,-.72,-1.28),flat(B,-1,0))
+        }
+        entry.push(west?flat(L,-10.95):flat(B,-10.3),west?[-3795.018,1179.364]:[-3706.796,1146.686])
+        return entry
+      }
+      w.walk(route(false))
+      assert.equal(w.crossings[0],'in '+door.label)
+      assert.ok(Math.abs(w.person.y+25)<.01)
+      w.go(west?[-3789.4,1177.28]:[-3712.42,1148.78])
+      assert.equal(w.j.mappedWalk?.contains(w.at()),false)
+      w.walk(route(true).reverse())
+      w.go(approach(door.threshold,1.58,offset))
+      assert.deepEqual(w.crossings,['in '+door.label,'out '+door.label])
+    }finally{doors[0].dispose();doors[1].dispose()}
+  })
+}

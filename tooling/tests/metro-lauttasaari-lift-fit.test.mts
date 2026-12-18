@@ -54,13 +54,12 @@ test('Otavantie has a true opposite-end incline, not a street plunger or the mal
   within(n[0]+m[0],0);within(n[1]+m[1],0)
 })
 
-test('Gyldénintie remains a separate fit: the 2017 lower hall diagram rules out copying the current A stair rise',()=>{
+test('Gyldénintie rises nine metres from ticket hall to street per the 2017 section',()=>{
   // Länsimetro/CJN AR 1335_209 OPA, sheets 1 and 3, October 2017.
   // A constant survey datum conversion cannot change this relative rise.
   const drawingRise=3.40-(-5.60)
   within(drawingRise,9)
-  within(gyldenUpper.rise,15.18)
-  within(gyldenUpper.rise-drawingRise,6.18)
+  within(gyldenUpper.rise,drawingRise)
 })
 
 for(const hz of [15,30,60])test(`Incline geometry I/O at ${hz} Hz: both door leaves shut, real XZ and grade retained`,()=>{
