@@ -124,7 +124,7 @@ export function createSornainenNorthApron(station:Station){
   }
   const dispose=art.finish(group)
   const result=Object.freeze({group,contact,headroom:head-.035,wallHalf:width,
-    floorY:y,stations:centres,sections:rows,contains:owns,canStand,
+    floorY:y,stations:centres,sections:rows,toeSection:Object.freeze({left:bands[0].left,right:bands[0].right}),contains:owns,canStand,
     bodyFoot:(u:number,v:number)=>world([u,0,v]),
     dispose(){issued.delete(result);group.removeFromParent();dispose()},
   })
