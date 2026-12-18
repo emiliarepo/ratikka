@@ -43,7 +43,7 @@ import {doors,ITAKESKUS} from './itakeskus/layout.js'
 import {kompassStation} from './central/kompass-walk.js'
 import {centralCompassNativeOrigin,centralQNativeOrigin,centralRailwayNativeOrigin,localCentralCompassNativeDepth,localCentralQNativeDepth,localCentralRailwayNativeDepth} from './central/railway-native-depth.js'
 import {ownsNativeStreetRenderer} from './access/native-renderer.js'
-import {sourceCentralOrigin,sourceKalaOrigin,sourceLauttisWestOrigin} from './access/native-room-owners.js'
+import {mountedNativeStreetEntry,sourceCentralOrigin,sourceKalaOrigin,sourceLauttisWestOrigin} from './access/native-room-owners.js'
 import {centralStreetStation} from './central/street-runtime.js'
 import type {StreetPortal} from './access/street-portal.js'
 import type {LocalHertsiWalkLeaf} from './access/local-hertsi-walk.js'
@@ -219,7 +219,7 @@ export class MetroClient {
     const platformPoints=points.filter(p=>!unsupportedD(p.station,p.entrance)&&
       hakaniemiAccess(data.week,p.station,p.entrance,p.label)==='platform')
     this.points=this.restrictedNativeMetro?(portals?.mapPoints([])??[]):portals?.mapPoints(platformPoints)??platformPoints
-    const approaches=this.restrictedNativeMetro?this.points.filter(p=>portals?.canEnter(p.entrance)):this.points
+    const approaches=this.restrictedNativeMetro?this.points.filter(p=>mountedNativeStreetEntry(portals,app.stage.scene,data,p.entrance)):this.points
     app.pages.installMetro(this,app.pages.map.setMetro(data,approaches))
     this.entrances=createEntrances(old,app.settings.quality?'high':'light',(station,entrance)=>
       this.restrictedNativeMetro||unsupportedD(station,entrance)||portals?.ownsArtwork(station,entrance)===true,(station,entrance,label)=>
@@ -444,7 +444,7 @@ export class MetroClient {
     if(stage.itisCPilot&&p&&last&&now&&g.pace>.1&&this.enterItisC(last,now,p)){this.hall.clear();return}
     if(stage.itisDPilot&&p&&last&&now&&g.pace>.1&&this.enterItisD(last,now,p)){this.hall.clear();return}
     const entry=p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?
-      this.points.find(q=>(!this.restrictedNativeMetro||portals?.canEnter(q.entrance))&&Math.abs(p.y-q.y)<((q.entrance==='n6901808975'||eastStation(q.station))?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
+      this.points.find(q=>(!this.restrictedNativeMetro||mountedNativeStreetEntry(portals,stage.scene,this.data,q.entrance))&&Math.abs(p.y-q.y)<((q.entrance==='n6901808975'||eastStation(q.station))?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
     if(entry&&entry!==this.pickup){
       const station=this.data.stations.find(s=>s.id===entry.station)!
       const arrow=this.mapLink(entry.entrance)?.towards?' ↑ ':' '
@@ -460,9 +460,8 @@ export class MetroClient {
       this.hall.clear()
       const door=previousStreet&&portals.crossing(previousStreet,p,true)
       if(door){
-        if(this.restrictedNativeMetro&&
-          sourceCentralOrigin(portals,stage.scene,this.data,door.entrance,true)!==door&&
-          sourceKalaOrigin(portals,stage.scene,this.data,door.entrance,true)!==door)return
+        const mounted=this.restrictedNativeMetro?mountedNativeStreetEntry(portals,stage.scene,this.data,door.entrance):undefined
+        if(this.restrictedNativeMetro&&mounted?.portal!==door)return
         const index=this.service.routes[0].stations.findIndex(s=>s.id===door.station)
         if(door.entrance===KEILA_G){
           // The genuine G fitted PassageWalk is not the generic mapped room.

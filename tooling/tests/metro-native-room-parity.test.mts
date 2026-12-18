@@ -18,10 +18,11 @@ import {createLauttasaariStreet} from '../web/metro/west/lauttasaari-street.js'
 import {kalaNorthA,kalaSouthA} from '../web/metro/kalasatama/street-a.js'
 import {disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetContract,type NativeStreetRendererRole} from '../web/metro/access/native-activation.js'
 import {assembleNativeStreetRelease} from '../web/metro/access/native-release-factory.js'
-import {sourceKalaOrigin,sourceKalaStageFit,sourceLauttisWestOrigin} from '../web/metro/access/native-room-owners.js'
+import {mountedNativeStreetEntry,sourceKalaOrigin,sourceKalaStageFit,sourceLauttisWestOrigin} from '../web/metro/access/native-room-owners.js'
 import {registerNativeStreetRenderers,ownsNativeStreetRenderer} from '../web/metro/access/native-renderer.js'
 import {StreetPortals,type StreetPortal} from '../web/metro/access/street-portal.js'
 import {selectedNativeStreetRelease} from '../web/metro/access/native-release-config.js'
+import {wholeMapNativeStreetRelease} from '../web/metro/access/whole-map-native-roster.js'
 import {doors as itis,ITAKESKUS} from '../web/metro/itakeskus/layout.js'
 import {itisAReviewed} from '../web/metro/itakeskus/a-approach-study.js'
 import {itisARouteDecision,observedItisADeck,validateItisAOwnership} from '../web/metro/itakeskus/a-dispatch.js'
@@ -474,5 +475,47 @@ for(const quality of tiers)test('ordinary source Keila G retains one real same-S
     disposeUnadmittedNativeStreet(doors)
     if(prior)Object.defineProperty(globalThis,'document',prior)
     else Reflect.deleteProperty(globalThis,'document')
+  }
+})
+
+test('one ordinary source roster mounts checked Central, Kala and true Lauttis West without permitting its support leaves',{skip:!path},async()=>{
+  const {metro,pair,checked}=await fixture()
+  const {contract,build}=wholeMapNativeStreetRelease
+  assert.equal(contract.doors.length,10)
+  const stationKeys=new Set(metro.stations.map(s=>s.id))
+  const surfaceKeys=new Set(Object.keys(checked('paths.rc').routes))
+  assert.equal(nativeStreetAdmission(at,pair,pair,contract,metro.stations).mode,'public')
+  assert.equal(nativeStreetAdmission(at,{...pair,appSource:'a'.repeat(64)},pair,contract,metro.stations).mode,'none')
+  for(const tier of tiers){
+    const scene=new Scene(),doors=build(tier,metro.stations,art,contract.doors)
+    try{
+      const registry=new StreetPortals(doors,stationKeys,surfaceKeys,
+        new Set(contract.doors.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
+        new Set(contract.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
+      assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract),7)
+      const west=atDoor(doors,lauttisUpperWest)
+      assert(!mountedNativeStreetEntry(registry,scene,metro,west.entrance),'not before mounting')
+      for(const d of registry.components)scene.add(d.group)
+      const on=(id:string)=>mountedNativeStreetEntry(registry,scene,metro,id)
+      for(const door of doors){
+        const {outside,inside,blockedOppositeSide,blockedWrongLevel,blockedLongStep}=parityMouth(door.threshold)
+        const asPose=([x,y,z]:Point)=>({x,y,z,bearing:0,pitch:0})
+        assert(blockedOppositeSide&&blockedWrongLevel&&blockedLongStep,door.entrance)
+        assert.equal(!!on(door.entrance),registry.canEnter(door.entrance),door.entrance)
+        assert.equal(!!registry.crossing(inside,asPose(outside),false,door.station),registry.canExit(door.entrance),door.entrance)
+        if(!registry.canEnter(door.entrance))assert(!registry.crossing(outside,asPose(inside),true),door.entrance)
+      }
+      assert.equal(on(lauttisUpperWest)?.portal,west)
+      assert.equal(on(lauttisUpperWest)?.kind,'lauttis')
+      assert.equal(on(compassIds.a)?.kind,'central')
+      assert.equal(on(kalaSouthA)?.kind,'kala')
+      assert.equal(west.group,atDoor(doors,lauttisUpperEast).group)
+      assert.equal(west.contact,atDoor(doors,lauttaBEntrance).contact)
+      for(const id of [lauttaBEntrance,lauttisUpperEast,compassIds.o]){
+        assert(!registry.canEnter(id)&&!registry.canExit(id));assert(!registry.mapPoints([]).some(p=>p.entrance===id))
+      }
+      assert(!mountedNativeStreetEntry(registry,new Scene(),metro,west.entrance))
+      assert(!mountedNativeStreetEntry(registry,scene,{...metro},west.entrance))
+    }finally{disposeUnadmittedNativeStreet(doors)}
   }
 })

@@ -26,7 +26,7 @@ import {finite,record} from './core/rc.js'
 import {cityRevision} from './core/city-url.js'
 import {nativeEastPilotSlot} from './metro/east-access/pilot-slot.js'
 import {itisDSlot,readItisDOutdoorCheckpoint} from './metro/itakeskus/a-preview.js'
-import {selectedNativeStreetRelease} from './metro/access/native-release-config.js'
+import {wholeMapNativeStreetRelease} from './metro/access/whole-map-native-roster.js'
 import {readSiiliJointContinue,siiliJointCheckpoints,siiliJointContinueSlot,siiliJointSaveKind} from './metro/siilitie/joint-checkpoints.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
@@ -784,7 +784,7 @@ async function boot(){
     const eastKamppi=kamppiD&&stations.find(s=>s.id===kamppiD.kamppiStation)
     if(kamppiD&&eastKamppi)publicDoors.push(...kamppiD.createKamppiEastStreet(quality,eastKamppi,flags.has('kamppi-east-lift')))
     return publicDoors
-  }:undefined,selectedNativeStreetRelease)
+  }:undefined,wholeMapNativeStreetRelease)
   const player=new Player(stage)
   if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))
     window.ratikka=player

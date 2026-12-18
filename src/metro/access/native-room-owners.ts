@@ -1,3 +1,5 @@
+import {KEILA_G} from '../keilaniemi/geometry.js'
+import {sourceKeilaGMounted} from '../keilaniemi/g-native-source.js'
 import {centralCompassNativeOrigin,centralPavilionNativeOrigin} from '../central/railway-native-depth.js'
 import {centralStreetStation} from '../central/street-runtime.js'
 import type {Scene} from 'three'
@@ -54,4 +56,19 @@ export function sourceCentralOrigin(portals:StreetPortals|undefined,scene:Scene,
   const doors=portals.atStation(centralStreetStation)
   const origin=centralCompassNativeOrigin(scene,doors,id,true)??centralPavilionNativeOrigin(scene,doors,id,true)
   return ownsNativeStreetRenderer(portals,scene,data,origin,'central-west-depth')?origin:undefined
+}
+
+/** Shared physical entry check. A source-selected rendering role is not a
+ * journey unless its own room has mounted on the current original Stage.
+ * Preserve each room's existing contact/approach logic beyond this seam. */
+export function mountedNativeStreetEntry(portals:StreetPortals|undefined,scene:Scene,data:MetroData,id:string|undefined){
+  if(!id||!portals?.canEnter(id))return
+  const central=sourceCentralOrigin(portals,scene,data,id,true)
+  if(central)return {kind:'central',portal:central} as const
+  const kala=sourceKalaOrigin(portals,scene,data,id,true)
+  if(kala)return {kind:'kala',portal:kala} as const
+  const lauttis=sourceLauttisWestOrigin(portals,scene,data,id,true)
+  if(lauttis)return {kind:'lauttis',portal:lauttis} as const
+  const g=id===KEILA_G?sourceKeilaGMounted(portals,scene,data):undefined
+  if(g)return {kind:'keila-g',portal:g.portal} as const
 }
