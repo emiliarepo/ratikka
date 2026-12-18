@@ -146,7 +146,7 @@ export class HUD{
     const show:Record<Choice,boolean>={
       doors,transfer:action!==null,board:!!j.board,wait:walk&&!j.board&&j.nearby,rate:ride,return:terminal&&!j.card
     }
-    write('label-doors',j.closing?'Closing…':j.locking?'Locking…':t.open?'Close doors':'Open doors')
+    write('label-doors',j.doorLabel)
     write('label-transfer',j.transfer)
     write('label-rate',g.rate+'×')
     write('label-board',boarding?'Board · '+boarding.distance:'Board')

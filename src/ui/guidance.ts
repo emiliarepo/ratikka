@@ -1,3 +1,4 @@
+import {passengerDoorStatus} from '../core/driver-controls.js'
 import type {Session,SessionTraffic} from '../core/session.js'
 import type {ShiftSummary} from '../core/shift.js'
 import {displayService} from '../core/depot.js'
@@ -46,8 +47,8 @@ export function journey(g:Session){
   const action=g.interaction()
   const speedKmh=kmh(speed),limit=drive?g.route.pose(t.s).limit:0
   const over=drive&&speedKmh>limit+.5
-  const closing=drive&&!t.open&&t.doors>0
-  const locking=drive&&!t.open&&(closing||(t.interlock??0)>0)
+  const door=passengerDoorStatus(t.open,drive?t.doors:0,drive?t.interlock??0:0)
+  const {closing,locking}=door
   const doors=drive&&(here||t.doors>0||locking)
   const boarding=board?boardingDirection(g,board):null
   const nearby=!!near&&near.distance<11
@@ -73,7 +74,7 @@ export function journey(g:Session){
   }
   const onward=card?g.continuation():null
   return {card,onward,drive,walk,ride,here,near,nearby,board,boarding,line:shown.line,name:stop?.name??stop?.code,status,progress,
-    action,doors,closing,locking,warning,detail,limit,over,speed:Math.round(speedKmh),
+    action,doors,closing,locking,doorLabel:door.label,warning,detail,limit,over,speed:Math.round(speedKmh),
     terminal:!walk&&g.atEnd&&!locking&&!t.open,
     transfer:typeof action==='number'?'Sit · '+(action+1):action==='stand'?'Stand up':action==='take'?'Drive':'Step out'}
 }
