@@ -10,6 +10,7 @@ import {releasedEast} from '../../web/metro/east-access/release.js'
 import {MetroJourney,type DirectionId} from '../../web/metro/journey.js'
 import {metroService} from '../../web/metro/service.js'
 import {stationWalk,StreetPortals,type StreetPortal,type StreetThreshold} from '../../web/metro/access/street-portal.js'
+import {createStations} from '../../web/metro/stations/index.js'
 import type {Plan} from '../../web/metro/access/passage.js'
 import type {Obstacle,Point} from '../../web/metro/stations/frame.js'
 
@@ -32,6 +33,22 @@ export function geometry(keys:string[]){
     ground.tiles.set(key,t)
   }
   return {data,ground,sha,service:metroService(data)}
+}
+
+export function platformModels(...args:Parameters<typeof createStations>){
+  const before=Object.getOwnPropertyDescriptor(globalThis,'document')
+  const pixels=(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)})
+  const context=new Proxy({measureText:()=>({width:200}),createImageData:pixels,
+    getImageData:(_x:number,_y:number,w:number,h:number)=>pixels(w,h),
+    createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},
+    {get:(o,k)=>Reflect.has(o,k)?Reflect.get(o,k):()=>{}})
+  const value={createElement:()=>({getContext:()=>context})}
+  Object.defineProperty(globalThis,'document',{configurable:true,value})
+  try{return createStations(...args)}
+  finally{
+    if(before)Object.defineProperty(globalThis,'document',before)
+    else Reflect.deleteProperty(globalThis,'document')
+  }
 }
 
 export function approach({point:[x,,z],outward:a}:StreetThreshold,d:number,v=0):Plan{

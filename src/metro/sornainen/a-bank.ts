@@ -2,9 +2,9 @@ import {bankLift} from '../access/inclined-lift.js'
 import {Group} from 'three'
 import type {Ground,Tile} from '../../core/spatial.js'
 import {crossedStreetPortal,type StreetPortal,type StreetThreshold} from '../access/street-portal.js'
-import {add,dist as d,unit as V,normal,section,passage,passageEscalators,passageFloor,inPassage,point,type Plan as XZ,type Section} from '../access/passage.js'
+import {add,unit as V,normal,section,passage,passageEscalators,passageFloor,inPassage,point,type Plan as XZ,type Section} from '../access/passage.js'
 import type {Point} from '../stations/frame.js'
-import {comb,longTop,lobbyWidth,bankHalf,type SornainenNorthApron} from './north-apron.js'
+import {longTop,lobbyWidth,bankHalf,type SornainenNorthApron} from './north-apron.js'
 import {kurviLifts,kurviPassages,westJunction} from './kurvi.js'
 import {kurviOpenings} from './openings.js'
 import {kurviWalk} from './walk.js'
@@ -14,7 +14,7 @@ type SourceRow=readonly [x:number,z:number,half:number,y:number]
 const entry=[814.634,-1995.628] as const // n12045265830; OSM w31817122
 const shortTop=[818.535,-1995.948] as const // w1300430622
 const shortFoot=[832.047,-1997.197] as const // independent HMT p3 tie
-const longToe=comb,head=2.97
+const head=2.97
 const outward=V(shortTop,entry)
 
 export function canonicalSornainenSill(calculated:StreetThreshold,reviewed:StreetThreshold){
@@ -27,15 +27,16 @@ export function canonicalSornainenSill(calculated:StreetThreshold,reviewed:Stree
   return reviewed
 }
 export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick<Ground,'surface'>,original:Tile,reviewed?:StreetThreshold){
-  if(original.key!=='4_-11'||apron.floorY!==-6||d(apron.stations[0],longToe)>.00001)return
+  if(original.key!=='4_-11'||apron.floorY!==-6)return
+  const longToe=apron.stations[0]
   const outside=add(entry,outward,.70),pave=ground.surface(...outside)
   if(pave.blocked||pave.missing||!Number.isFinite(pave.y)||pave.y<19.6||pave.y>20.2)return
   const calculated:StreetThreshold={point:[entry[0],pave.y+.029,entry[1]],
     outward:Math.atan2(outward[0],-outward[1]),halfWidth:1.24}
   const threshold=reviewed?canonicalSornainenSill(calculated,reviewed):calculated
   const sky=threshold.point[1]
-  // HMT p.3 gives the bank length. The 30° slope estimates its upper landing.
-  const run=d(longTop,longToe), hall=apron.floorY+run*Math.tan(Math.PI/6)
+  // The ticket hall stays at its HMT section estimate even where the packed island is farther south.
+  const hall=apron.floorY+17.7201
   const measuredAxis=V(longTop,longToe)
   const fitted:SourceRow[]=[
     [...outside,1.24,pave.y],[...entry,1.24,sky],[...shortTop,2.04,sky],[...shortFoot,2.04,hall],

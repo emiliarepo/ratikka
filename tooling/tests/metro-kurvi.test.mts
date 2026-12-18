@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {approach,geometry,geometryDir,walkingRoom} from './fixtures/metro-geometry.mjs'
+import {approach,geometry,geometryDir,platformModels,walkingRoom} from './fixtures/metro-geometry.mjs'
 import {sourceSornainenADoor as a,sourceSornainenDoors} from '../web/metro/access/source-sorn-a.js'
 import {createSornainenABank} from '../web/metro/sornainen/a-bank.js'
 import {createSornainenNorthApron} from '../web/metro/sornainen/north-apron.js'
@@ -22,7 +22,12 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
   const doors=[room.privatePortal('8-0')!,...room.doors]
   assert.deepEqual(doors.map(d=>d.threshold),sourceSornainenDoors.map(d=>d.threshold))
   assert.deepEqual(doors.map(d=>d.entrance),station.entrances.map(e=>e.id))
-  const walkFrom=walkingRoom(city,doors)
+  const model=platformModels([station],'high',false,data.stations,new Map(),false,undefined,false,apron)
+  t.after(()=>model.dispose())
+  const walkFrom=walkingRoom(city,doors,undefined,model.obstacles)
+  const [foot,mouth]=apron.stations
+  assert.ok(Math.hypot(mouth[0]-foot[0],mouth[1]-foot[1])<12)
+  assert.ok(apron.wallHalf>=4)
   const steps=room.stairFit[2],belt=room.stairFit[12],stairsC=kurviPassages(room.hall,ground).sections[6]
   const shared:Plan[]=[[835,-2003.5],[830,-2005.34],[824.962,-2005.666],[816.6,-2002.92],[810.07,-2000.24]]
   const turn:Plan[]=[[851.8,-1998.8],[845,-2003.12],[840,-2003.69]]
@@ -41,14 +46,18 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
     }
     const u=(offset>0?1:-1)*3.41+offset*.45
     const bank=d.label==='B'&&offset!==0
-      ?[side(belt,-.105,u),side(belt,.97/belt.len,u),37,side(belt,1-.97/belt.len,u),side(belt,1.046,u)]
-      :[side(belt,-.062,offset),side(belt,1.026,offset)]
+      ?[side(belt,-3.18/belt.len,u),side(belt,.97/belt.len,u),77,side(belt,1-.97/belt.len,u),side(belt,1+1.4/belt.len,u)]
+      :[side(belt,-1.92/belt.len,offset),side(belt,1+1/belt.len,offset)]
     const target=(h:number):Plan=>{const [x,,z]=apron.bodyFoot(h,offset);return [x,z]}
     const path=[outside(-.41),...through[d.label],...shared,...bank,...apron.stations.slice(1,-1),target(118),target(114)]
     w.walk([outside(-.41),outside(.45),...path])
     assert.equal(w.person.y,station.platform[0][1])
     assert.ok(!room.contains(w.at()))
-    w.walk([...path.reverse(),outside(1.6)])
+    const track=(side:number):Plan=>{
+      const [x,,z]=apron.bodyFoot(114,side*17)
+      return [x,z]
+    }
+    w.walk([track(1),track(-1),target(114),...path.reverse(),outside(1.6)])
     assert.deepEqual(w.crossings,['in '+d.label,'out '+d.label,'in '+d.label,'out '+d.label])
   }
   const b=doors.find(d=>d.label==='B')!

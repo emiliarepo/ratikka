@@ -6,7 +6,7 @@ import {aaltoCrown,aaltoSeating,aaltoThreshold} from '../aalto/platform.js'
 import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../aalto/layout.js'
 import {centralPlatform,centralThreshold} from '../central/platform.js'
 import {harbourPlatform} from '../west/harbour.js'
-import {hakaniemiSeating,kurviEnds,kurviLanding} from '../east/platforms.js'
+import {hakaniemiSeating,kurviAbutment,kurviEnds,kurviLanding} from '../east/platforms.js'
 import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north-apron.js'
 import {type Plane,Group,Mesh} from 'three'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
@@ -43,7 +43,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   const {map:atlas,rows,left,right,eastbound,westbound,diagram,ribbon,combined}=signs(station,line)
   const roof=island||narrow||harbour?undefined:{height:4.15,half:(x:number)=>half(x)-7}
   const solid=new Batch(world,undefined,{floor:0,roof})
-  const rock=new Batch(world,maps.stone),tiles=new Batch(world,maps.floor)
+  const rock=new Batch(world,maps.stone),tiles=new Batch(world,kurvi?maps.stone:maps.floor)
   const letters=new Batch(world,atlas),dots=new Batch(world,maps.tactile)
   const box=solid.box.bind(solid)
   const period=length/Math.round(length/4)
@@ -240,7 +240,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
         const [p,q]=strip(x,end,s,u,0)
         const [d,c]:Point[]=j===bands.length-1?[[x,0,0],[end,0,0]]:strip(x,end,s,v,0)
         const batch=j===2&&!island?dots:tiles
-        const tint=island?(j===1?0xeed465:j===2?0xeee9cf:hall.tile):j===1?0xebe0c3:j===2?0xffffed:hall.tile
+        const tint=kurvi?(j===1?0xf9cd3a:j===2?0xf2eee3:0xd9d3c7):island?(j===1?0xeed465:j===2?0xeee9cf:hall.tile):j===1?0xebe0c3:j===2?0xffffed:hall.tile
         batch.quad(p,q,c,d,tint,[l*a,r*a,r*b,l*b],(end-x)/(batch===dots?.62:4),(v-u)/(batch===dots?.31:4),u/4)
       }
     }
@@ -256,6 +256,12 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     const open=!!at||!!northMouth,centre=at?at[2]:0
     const clearHalf=northMouth?.wallHalf??1.95
     const abutments=open?[[-z,centre-clearHalf],[centre+clearHalf,z]]:[[-z,z]]
+    if(northMouth){
+      for(const [a,b] of abutments)kurviAbutment(solid,sign,x,a,b,hall.lining,b<0?right:left)
+      solid.quad([x,northMouth.headroom+.035,-clearHalf],[x,northMouth.headroom+.035,clearHalf],
+        [x,4.18,clearHalf],[x,4.18,-clearHalf],black)
+      continue
+    }
     const inner=x===0?.12:length-.12
     for(const [a,b] of abutments){
       solid.quad([x,0,a],[x,0,b],[x,3.06,b],[x,3.06,a],hall.lining,[.23,.23,.55,.55])
@@ -273,7 +279,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       lintel(z-7,z,4.18)
     }else if(open){
       for(const [a,b] of abutments)lintel(a,b,4.18)
-      lintel(centre-clearHalf,centre+clearHalf,4.18,northMouth?northMouth.headroom+.035:3.66)
+      lintel(centre-clearHalf,centre+clearHalf,4.18,3.66)
     }else lintel(-z,z,4.18)
     for(let dz=-z+.55;dz<z;dz+=.77){
       if(!open||Math.abs(dz-centre)>clearHalf+.045)box(inner,.32,dz,.04,2.14,.025,black)
@@ -372,8 +378,6 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   }
   if(harbour)harbourPlatform(frame,landings[0],solid,rock,block,sign,high)
   if(kurvi){
-    // Sörnäinen: NO open middle hall — continuous solid central dividing wall core between the two
-    // tracks, pierced only by three cross-passageways and the east escalator landing apron.
     const coreSpans:[number,number][]=[[4,24],[30,56],[62,88],[94,Math.min(106,length-14)]]
     for(const [x0,x1] of coreSpans){
       if(x1-x0<4)continue
@@ -382,7 +386,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       // Solid central rock/concrete dividing mass closing off the middle between both platforms.
       box(cx,0,0,cw,4.15,faceHalf*2,0x23262a)
       kurviEnds(solid,x0,x1,faceHalf,hall.lining,block)
-      if(shared&&x1===coreSpans.at(-1)![1])kurviLanding(solid,sign,diagram,x1,faceHalf,landings[0])
+      if(shared&&x1===coreSpans.at(-1)![1])kurviLanding(solid,sign,diagram,x1,faceHalf,sornNorth?[length+2.2,0,0]:landings[0])
       // Register collision along the solid core perimeter while leaving cross-passages open.
       for(let bx=x0+.6;bx<=x1-.6;bx+=1.6){
         for(const s of sides)block(bx,s*(faceHalf-.35),.72)
@@ -440,7 +444,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     for(const s of sides){
       // From the tracks, turn across the apron towards the single off-centre landing.
       const turn=s*(half(length)-4.5)
-      sign([length-.24,2.4,turn-2.2],[length-.24,2.4,turn+2.2],.69,s>0?left:right)
+      if(!sornNorth)sign([length-.24,2.4,turn-2.2],[length-.24,2.4,turn+2.2],.69,s>0?left:right)
       // Speckled granite platform floor with dark-grey longitudinal & transverse accent bands.
       for(const inset of [3.4,6.15]){
         const [a,b]=strip(0,length,s,inset,.004),[d,c]=strip(0,length,s,inset+.34,.004)
