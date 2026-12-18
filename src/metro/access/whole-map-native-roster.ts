@@ -2,12 +2,11 @@ import {assembleNativeStreetRelease,type NativeStreetFactoryGroup} from './nativ
 import {remediationNativeStreetContract,remediationNativeStreetGroups} from './native-release-config.js'
 import {disposeUnadmittedNativeStreet,type NativeStreetActivation,type NativeStreetDoor} from './native-activation.js'
 import type {StreetPortal} from './street-portal.js'
-import {lauttasaariWestFactory,lauttasaariWestReviewDoors} from '../west/lauttasaari-west-factory.js'
 import {centralAreaFactories,centralExpandedK1,centralK1AdditionalDoors} from './native-central-area.js'
 import {prepareSourceSornainenA,sourceSornainenDoors} from './source-sorn-a.js'
 import {prepareSourceKulosaariA,sourceKulosaariADoor} from '../kulosaari/native-a.js'
+import {westRooms} from './native-west.js'
 import {ruoholahtiWestPublic} from './native-ruoholahti-area.js'
-import {tapiolaHFactory,tapiolaHReviewDoor} from '../tapiola/h-native-factory.js'
 
 /** One composed roster consumed by normal startup after exact app/world
  * admission. A new component needs ordinary-input evidence of its street,
@@ -17,13 +16,11 @@ export interface OwnedStreetRoom extends NativeStreetFactoryGroup {
   readonly doors:readonly NativeStreetDoor[]
 }
 
-const lauttisWest:OwnedStreetRoom={...lauttasaariWestFactory,doors:lauttasaariWestReviewDoors}
 
 const centralStation='1000103'
 const centralBase=remediationNativeStreetContract.doors.filter(d=>d.station===centralStation)
 const incidentOtherGroups=remediationNativeStreetGroups.filter(g=>g.name!=='central-compass-and-k1')
-const helmakuja:OwnedStreetRoom={...tapiolaHFactory,doors:[tapiolaHReviewDoor]}
-export const reviewedCorridorRoomAdditions:readonly OwnedStreetRoom[]=[helmakuja,lauttisWest,...centralAreaFactories,ruoholahtiWestPublic]
+export const reviewedCorridorRoomAdditions:readonly OwnedStreetRoom[]=[...westRooms,...centralAreaFactories,ruoholahtiWestPublic]
 const staticContract={
   ...remediationNativeStreetContract,
   doors:[...remediationNativeStreetContract.doors,...centralK1AdditionalDoors,...reviewedCorridorRoomAdditions.flatMap(group=>group.doors)],

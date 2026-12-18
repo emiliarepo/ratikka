@@ -223,7 +223,7 @@ export function centralPlatform(ctx:Platform){
     core(ctx,mappedBank?98:78,length-5.8,half(100)-7.62,true)
     if(mappedBank){
       const [x,,z]=ctx.frame.local([...centralBankFoot])
-      core(ctx,69,89,half(79)-7.62,true)
+      core(ctx,69,79,half(74)-7.62,true)
       for(let u=0;u<=centralBankBase;u+=.77){
         for(const k of sides)ctx.block(x+u,z+k*3.64,.27)
         if(u>2)for(let d=-3;d<=3;d++)ctx.block(x+u,z+d,.67)

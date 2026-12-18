@@ -1,4 +1,5 @@
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import {universityWaterSection} from './university-native-water.js'
 import type {Tile} from '../../core/spatial.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
@@ -98,6 +99,14 @@ function dContactPoint(s:number,w=0,above=0):Point{
   return opintoputkiPoint(end,w,above===0?.0028:above)
 }
 
+
+export function opintoputkiWaterSections(){
+  return [curveEnds[2],curveEnds[3]].flatMap((a,i)=>{
+    const b=i===0?curveEnds[3]:opintoputkiJoin,[l,r]=bounds(a),[u,v]=bounds(b)
+    const points=[dContactPoint(a,l),dContactPoint(b,u),dContactPoint(b,v),dContactPoint(a,r)]
+    return universityWaterSection(points.map(([x,,z])=>[x,z]),points.map(p=>p[1]),points.map(p=>p[1]+2.13),true)
+  })
+}
 
 export function opintoputkiLocal([x,,z]:Point){
   const u=x-door[0],v=z-door[2]

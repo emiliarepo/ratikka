@@ -1,4 +1,6 @@
+import {footprint} from '../access/footprint.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import {universityWaterSection,universityStageWaterY} from './university-native-water.js'
 import type {Tile} from '../../core/spatial.js'
 import {cutStreetShell} from '../access/shell-opening.js'
 import {Batch,type Point} from '../stations/frame.js'
@@ -47,6 +49,19 @@ const joinAlong=(w:number)=>{
   const edge:Plan=[wall[1][0]-wall[0][0],wall[1][1]-wall[0][1]]
   return last.run*cross(delta,edge)/cross(d,edge)
 }
+export function universityEastWaterSections(){
+  const ring=(i:number,l:number,r:number)=>{
+    const rim=(s:number,k:number)=>{
+      const w=k*mix(widths[i],widths[i+1],s/parts[i].run)
+      return xy(trace(i,i===4&&s===r?joinAlong(w)+.025:s,w))
+    }
+    const floor=steps(i,l)
+    return universityWaterSection([rim(l,-1),rim(r,-1),rim(r,1),rim(l,1)],Array(4).fill(floor),Array(4).fill(floor+2.95),true)
+  }
+  const run=parts[2].run
+  const wet=Math.ceil(flightCounts[2]*(middle[1]-universityStageWaterY)/(middle[1]-foot[1]))
+  return [...ring(2,.57+(run-.57-.59)*wet/flightCounts[2],run),...ring(3,0,parts[3].run),...ring(4,0,joinAlong(0))]
+}
 const eJoin=trace(4,joinAlong(0))
 const beyond=trace(4,joinAlong(0)+2.0)
 const outer=(s:number,w:number,y:number)=>trace(0,s,w,y)
@@ -93,26 +108,9 @@ const terrainRims=[
   [xy(trace(0,-.038,-1.275)),xy(trace(0,first.run,-1.301)),xy(trace(0,first.run,1.301)),xy(trace(0,-.038,1.275))],
   [xy(trace(1,0,-1.302)),xy(trace(1,6.24,-1.347)),xy(trace(1,6.24,1.347)),xy(trace(1,0,1.302))],
 ] as const
-const terrainPlanes=terrainRims.map(r=>{
-  const a=r[0],b=r[1],c=r[2],sign=Math.sign(cross([b[0]-a[0],b[1]-a[1]],[c[0]-a[0],c[1]-a[1]]))
-  return r.map((p,i)=>{
-    const q=r[(i+1)%r.length],x=q[0]-p[0],z=q[1]-p[1],d=Math.hypot(x,z)
-    const n:Plan=[-z/d*sign,x/d*sign]
-    return {point:p,n}
-  })
-})
-export function universityEastCutsTerrain([x,y,z]:Readonly<Point>){
-  return y>5.7&&y<10.32&&terrainPlanes.some(r=>r.every(({point,n})=>dot([x-point[0],z-point[1]],n)>-.014))
-}
-export function universityEastTerrainCut(x?:number,z?:number,size=0){
-  const limits=terrainRims.flat()
-  if(x!==undefined&&z!==undefined&&(limits.every(p=>p[0]<x-.015)||limits.every(p=>p[0]>x+size+.015)||
-      limits.every(p=>p[1]<z-.015)||limits.every(p=>p[1]>z+size+.015)))return ''
-  const floats=(a:Plan)=>a.map(n=>n.toFixed(7)).join(',')
-  const shapes=terrainPlanes.map(r=>r.map(({point,n})=>
-    `dot(worldPos.xz-vec2(${floats(point)}),vec2(${floats(n)}))>-.014`).join('&&'))
-  return `{if(worldPos.y>5.70&&worldPos.y<10.32&&(${shapes.map(s=>'('+s+')').join('||')}))discard;}`
-}
+const opening=footprint(terrainRims,5.7,10.32)
+export const universityEastCutsTerrain=opening.contains
+export const universityEastTerrainCut=opening.terrain
 export function universityEastContains([x,y,z]:Point){
   return parts.some(({a,t,n,run},i)=>{
     const d:Plan=[x-a[0],z-a[2]],s=dot(d,t),w=dot(d,n),end=i===4?joinAlong(w):run

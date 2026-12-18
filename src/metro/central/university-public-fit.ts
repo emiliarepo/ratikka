@@ -24,15 +24,15 @@ export const universityBank={
   from:[91.131,y,-207.813] as Point,
   to:[106.299,-22,-239.087] as Point,
   landing:[113.841,-22,-254.267] as Point,
-  way:'35744433',half:3.61,flatAtEachEnd:.42,
+  way:'35744433',half:3.61,flatAtEachEnd:.42,liftEdge:4.76,
 }
 // Main passage, its eastward retail return and bank throat. The crooked
 // footprint is fitted to the mapped traverse, not a 1:1 surveyed boundary.
 export const universityHallPlan:readonly PlanPoint[]=[
   [82.14,-160.20],[90.16,-160.20],[90.34,-185.78],[92.95,-197.82],
-  [98.63,-201.59],[98.87,-210.25],[104.10,-218.36],[105.81,-226.54],[104.6183,-227.34],
+  [98.63,-201.59],[101.35,-209.16],[105.32,-217.78],[107.19,-226.14],[105.653,-226.84],
   // Notch the bank, or the ticket-hall slab clips through the upper flight.
-  [94.566,-206.6138],[88.0626,-209.768],[98.5581,-231.4082],
+  [95.598,-206.114],[88.0626,-209.768],[98.5581,-231.4082],
   [92.88,-235.22],[87.4,-236.05],[83.66,-234.75],[82.37,-221.10],[85.31,-208.88],
   [83.53,-197.42],[81.76,-186.57],
 ]

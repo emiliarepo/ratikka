@@ -35,6 +35,7 @@ import {vuorikatuLegacyCover} from '../landmarks/kaisa/index.js'
 import {crossedStreetPortal,StreetPortals,type StreetPortal,type StreetPortalFactory } from '../metro/access/street-portal.js'
 import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetActivation,type PreparedNativeStreetStage} from '../metro/access/native-activation.js'
 import {stagedNativeStreetRenderer,registerNativeStreetRenderers} from '../metro/access/native-renderer.js'
+import {westRoomFit} from '../metro/access/native-west.js'
 import {sourceKalaStageFit} from '../metro/access/native-room-owners.js'
 import {releasedMetroFiles} from '../metro/east-access/release.js'
 import {localKalaContinue} from '../metro/kalasatama/checkpoint.js'
@@ -286,8 +287,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const gStation=exactManifest&&local&&metro&&localKeilaGApproach(location)&&
     keilaGFits(metro.stations,metro.releaseWorld?.manifestSha256)?metro.stations.find(s=>s.id===KEILANIEMI):undefined
   const gPoint=gStation&&accessPoints([gStation],false,false,true).find(p=>p.entrance===KEILA_G)
+  const publicAalto=admission.mode==='public'&&metro&&westRoomFit(portals,scene,metro,AALTO,false)
+  const publicKeila=admission.mode==='public'&&metro&&westRoomFit(portals,scene,metro,KEILANIEMI,false)
   const sourceG=admission.mode==='public'&&metro?sourceKeilaGStageFit(portals,scene,metro):undefined
-  if(admission.mode==='public'&&admission.doors.some(d=>d.entrance===KEILA_G)&&!sourceG){
+  if(admission.mode==='public'&&admission.doors.some(d=>d.entrance===KEILA_G)&&!sourceG&&!publicKeila){
     disposeUnadmittedNativeStreet(portals?.doors??[])
     throw Error('Keilaniemi G requires the reviewed original Line 15 passage owner')
   }
@@ -320,7 +323,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     !!portals?.atStation(kamppiStation).some(d=>d.entrance===kamppiD&&d.contact.advanceSupport&&d.additionalStationRoomCuts)
   const universityNative=!!exactManifest&&local&&localUniversityNativeDepth(cityRevision,location)
   const universityDepthOwner=stagedUniversity??(universityNative?universityNativeOwner(portals?.atStation(universityStation)??[]):undefined)
-  if(universityNative&&!universityDepthOwner)throw Error('University native depth requires all five exact shared public doors')
+  if(universityNative&&!universityDepthOwner)throw Error('University native depth requires every shared public door')
   const stagedH=nativeCenter&&sourceTapiolaHStageFit(portals,scene,nativeCenter,
     door=>stagedNativeStreetRenderer(portals,scene,nativeCenter,door,tapiolaHDepthRole))
   const hShaft=!!stagedH||!!exactManifest&&!!metro&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&
@@ -345,7 +348,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const city=new CityView(scene,meta,paths,horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
     metro,portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>components.map(d=>d.terrainCut(x,z,size)).join('')+
       (keilaCut?.(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):'')+(fFit?keilaFTerrainCut(x,z,size):'')+(aaltoA?aaltoATerrainCut(x,z,size):'')+(bTerrain?.(x,z,size)??'')+(southCut?.(x,z,size)??''):undefined,
-    portals?[...new Set(components.flatMap(d=>d.replaces??[]))]:undefined,
+    portals?[...new Set(doors.flatMap(d=>d.replaces??[]))]:undefined,
     localCorridor||keilaCut||gFit||fFit||bLayout||portals&&components.some(d=>d.fitTile)?async tile=>{
       const fitted=portals?await portals.fitTile(tile):tile
       const a=keilaCut?fitKeilaAWallTile(fitted):fitted
@@ -376,8 +379,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       city.ground.eastAccess=sourceEast.surface
     }catch(error){console.warn('Original East Metro hall not mounted',error)}
   }
-  if(aaltoA){fitAaltoAShell(city.aalto.group);fitAaltoAPortal(city.jokeri.group)}
-  if(aaltoSouth)fitAaltoSouthFacade(city.aalto.group)
+  if(publicAalto||aaltoA){fitAaltoAShell(city.aalto.group);fitAaltoAPortal(city.jokeri.group)}
+  if(publicAalto||aaltoSouth)fitAaltoSouthFacade(city.aalto.group)
   if(centralStreet)scene.add(centralStreet.bank.group)
   if(portals)scene.add(...components.map(d=>d.group))
   const sourceTapiolaHDoor=stagedH&&nativeCenter&&attachTapiolaHStageOwner(stagedH,scene,nativeCenter,city)?stagedH:undefined

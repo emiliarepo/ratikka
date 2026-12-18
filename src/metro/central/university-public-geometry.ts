@@ -1,8 +1,13 @@
+import {bankLift} from '../access/inclined-lift.js'
+import {joinStationContact} from '../access/street-portal.js'
+import {inPassage,passage,passageCarry,passageEscalators,passageFloor} from '../access/passage.js'
+import type {StationContact} from '../access/walk-surface.js'
+import {escalatorHeight} from '../escalator/index.js'
 import {CanvasTexture,Float32BufferAttribute,FrontSide,Group,Mesh,RepeatWrapping,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {createOpintoputki,opintoputkiContains,opintoputkiHallAperture,opintoputkiWalk} from './university-opintoputki.js'
-import {appendUniversityEast,universityEastContains,universityEastHallWalk} from './university-east.js'
+import {createOpintoputki,opintoputkiContains,opintoputkiHallAperture,opintoputkiWaterSections,opintoputkiWalk} from './university-opintoputki.js'
+import {appendUniversityEast,universityEastContains,universityEastWaterSections,universityEastHallWalk} from './university-east.js'
 import {appendFennia,fenniaContains,fenniaHallAperture,fenniaRouteC,fenniaRouteG,fenniaWaterSections} from './university-fennia.js'
 import {universityFPavilion} from './university-f-pavilion.js'
 import {universityStageWaterY,universityWaterSection,universityWaterShader,type WaterCell} from './university-native-water.js'
@@ -89,7 +94,11 @@ export const universityFWalk=[f.sidewalk,f.door,fUpper.point(.46,0,fUpY(.46)),
   fUpper.point(fUpper.run*.5,0,fUpY(fUpper.run*.5)),f.intermediate,f.comb,
   fWest.point(fWest.run*.52,0,fLowY(fWest.run*.52)),f.foot,...universityAWalk.slice(7)] satisfies Point[]
 const bankPath=path(bank.from,bank.to),landingPath=path(bank.to,bank.landing)
-const bankY=(s:number)=>bank.from[1]+(bank.to[1]-bank.from[1])*clamp((s-bank.flatAtEachEnd)/(bankPath.run-2*bank.flatAtEachEnd))
+const bankY=(s:number)=>levels.platform+escalatorHeight(bankPath.run-s,bankPath.run,levels.hall-levels.platform)
+const belt=passage([xy(bankPath.point(0,.72)),xy(bankPath.point(0,-3.6))],
+  [xy(bankPath.point(bankPath.run,.72)),xy(bankPath.point(bankPath.run,-3.6))],
+  levels.hall,levels.platform,{lanes:[-1,-1,1],skirt:'metal'})
+const apronL=-3.68,apronR=bank.liftEdge+.06
 const bays:Bay[]=[
   {ring:universityHallPlan,height:flat(levels.hall),head:3.66,kind:'hall'},
   ...bPaths.map((p,i):Bay=>({
@@ -97,21 +106,21 @@ const bays:Bay[]=[
     cornerLevels:[p.start[1],p.end[1],p.end[1],p.start[1]],
     height:q=>p.point(p.along(q))[1],head:3.03,kind:'ramp',
   })),
-  {ring:rect(bankPath,-.34,bankPath.run+.22,-bank.half,bank.half),height:p=>bankY(bankPath.along(p)),head:4.20,kind:'bank'},
-  {ring:rect(landingPath,-.26,landingPath.run+1.86,-3.56,3.46),height:flat(levels.platform),head:3.61,kind:'landing'},
+  {ring:rect(bankPath,0,bankPath.run,-bank.half,bank.liftEdge),height:p=>bankY(bankPath.along(p)),head:4.20,kind:'bank'},
+  {ring:rect(landingPath,-.16,landingPath.run+1.86,apronL,apronR),height:flat(levels.platform),head:3.61,kind:'landing'},
 ]
 // Use the existing plan and floor/roof breaks, not an oversized box.
-export function universityNativeWaterSections(){
+export function universityNativeWaterSections(extended=false){
   const baySection=(bay:Bay)=>{
     const floor=bay.cornerLevels??bay.ring.map(bay.height)
     return universityWaterSection(bay.ring,floor,floor.map(y=>y+bay.head))
   }
-  const flight=(p:Path,y:(s:number)=>number,cuts:readonly number[],half:number,head:number,treads=0)=>{
+  const flight=(p:Path,y:(s:number)=>number,cuts:readonly number[],half:number,head:number,treads=0,right=half)=>{
     const sections:WaterCell[]=[]
     for(let i=1;i<cuts.length;i++){
       const a=cuts[i-1],b=cuts[i],n=treads&&i===2?treads:1
       const section=(u:number,v:number,lo:number,end:number,top0:number,top1:number)=>
-        sections.push(...universityWaterSection(rect(p,u,v,-half,half),[lo,end,end,lo],[top0,top1,top1,top0],true))
+        sections.push(...universityWaterSection(rect(p,u,v,-half,right),[lo,end,end,lo],[top0,top1,top1,top0],true))
       let fullStart:number|undefined,fullEnd=0
       const flush=()=>{
         if(fullStart!==undefined)section(fullStart,fullEnd,universityStageWaterY,universityStageWaterY,
@@ -134,14 +143,14 @@ export function universityNativeWaterSections(){
     }
     return sections
   }
-  const bankCuts=[-.34,bank.flatAtEachEnd,bankPath.run-bank.flatAtEachEnd,bankPath.run+.22]
+  const bankCuts=[0,bank.flatAtEachEnd,bankPath.run-bank.flatAtEachEnd,bankPath.run]
   return [...[...bays,...aPassage,...fRooms].filter(b=>b.head>0&&!['bank','kaisa-stairs','f-west'].includes(b.kind)).flatMap(baySection),
-    ...flight(bankPath,bankY,bankCuts,bank.half,4.20,Math.ceil((bankCuts[2]-bankCuts[1])/.28)),
+    ...flight(bankPath,bankY,bankCuts,bank.half,3.65,Math.ceil((bankCuts[2]-bankCuts[1])/.28),bank.liftEdge),
     ...flight(aStair,aY,[-.36,shortHead,aStair.run-shortFoot,aStair.run+.39],1.26,3.11,Math.ceil((aStair.run-shortHead-shortFoot)/.27)),
     ...flight(fWest,fLowY,[-.32,1.29,fWest.run-.55,fWest.run+.41],1.25,3.18,westTreads),
-    ...fenniaWaterSections()]
+    ...fenniaWaterSections(),...extended?[...opintoputkiWaterSections(),...universityEastWaterSections()]:[]]
 }
-export function universityNativeSeaCut(){return universityWaterShader(universityNativeWaterSections())}
+export function universityNativeSeaCut(extended=false){return universityWaterShader(universityNativeWaterSections(extended))}
 function fill(batch:Batch,ring:readonly XY[],height:(p:XY)=>number,colour:number,heights?:readonly number[]){
   for(const [i,j,k] of ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[])){
     const at=(k:number)=>lift(ring[k],heights?.[k]??height(ring[k]))
@@ -229,48 +238,21 @@ function floorDetails(q:Batch,fine:boolean){
     q.box(x,hallCeiling-.084,z,.41,.071,.27,ink)
     for(const k of [-1,1])q.box(x+k*.096,hallCeiling-.086,z,.117,.014,.15,white)
   }
-  // Keep the void, glazed balustrade and paired hall-to-platform lift
-  // faces asymmetric. Cabins/dock controls are intentionally separate.
-  for(const w of [-3.50,3.50]){
-    const p=(s:number,y:number)=>bankPath.point(s,w,h+y)
-    q.quad(p(-.63,.14),p(.11,.14),p(.11,1.05),p(-.63,1.05),0x71918d,[.46,.58,1.06,.91])
-    q.quad(p(-.63,1.025),p(.18,1.025),p(.18,1.089),p(-.63,1.089),0xa6a5a3)
-  }
-  const liftRail=(w:number,y:number,s=-.54)=>bankPath.point(s,w,h+y)
-  for(const [a,b] of [[4.0,4.94],[5.03,5.97]]){
-    if(![liftRail(a,0),liftRail(b,0)].every(p=>inside(xy(p),universityHallPlan)))continue
-    q.quad(liftRail(a,0),liftRail(b,0),liftRail(b,2.3),liftRail(a,2.3),0x4e6663,[.66,.73,1.04,.9])
-    const c=(a+b)/2
-    q.quad(liftRail(c-.018,.13,-.56),liftRail(c+.018,.13,-.56),liftRail(c+.018,2.24,-.56),liftRail(c-.018,2.24,-.56),0xaab2b1)
-    q.quad(liftRail(a,2.34),liftRail(b,2.34),liftRail(b,2.61),liftRail(a,2.61),red)
-  }
 }
-function stair(q:Batch){
-  const b=bays.find(b=>b.kind==='bank')!
-  const cuts=[-.34,bank.flatAtEachEnd,bankPath.run-bank.flatAtEachEnd,bankPath.run+.22]
-  const d=bank.half
-  for(let i=1;i<cuts.length;i++){
-    const a=cuts[i-1],t=cuts[i],n=Math.ceil((t-a)/(i===2?.28:1.5))
-    for(let j=0;j<n;j++){
-      const s=a+(t-a)*j/n,end=a+(t-a)*(j+1)/n,y=bankY(s),v=bankY(end)
-      const p=(z:number,w:number,h=y)=>bankPath.point(z,w,h)
-      q.quad(p(s,-d),p(end,-d),p(end,d),p(s,d),0x7d827e,[.75,.8,.84,.79])
-      if(y-v>.002)q.quad(p(end,-d),p(end,d),p(end,d,v),p(end,-d,v),0x545a5b)
-      if(i===2){
-        for(const w of [-2*d/3,0,2*d/3]){
-          q.quad(p(end-.024,w-.95,y+.002),p(end,w-.95,y+.002),p(end,w+.95,y+.002),p(end-.024,w+.95,y+.002),0xaab3af)
-          q.quad(p(s,w-.097,y+b.head-.075),p(end,w-.097,v+b.head-.075),
-            p(end,w+.097,v+b.head-.075),p(s,w+.097,y+b.head-.075),white,[1.14,1.19,1.19,1.14])
-        }
-        for(const mid of [-d/3,d/3]){
-          for(const [lo,hi,c] of [[.14,.88,0x587775],[.88,.96,0x767d7c]]){
-            q.quad(p(s,mid,y+lo),p(end,mid,v+lo),p(end,mid,v+hi),p(s,mid,y+hi),c)
-          }
-        }
-      }
+function lightBank(q:Batch){
+  const n=19
+  for(let i=0;i<n;i++){
+    const a=bankPath.run*i/n,b=bankPath.run*(i+1)/n
+    const l=bankPath.point(a,-3.6,bankY(a)+3.62),r=bankPath.point(a,.72,bankY(a)+3.62)
+    const u=bankPath.point(b,-3.6,bankY(b)+3.62),v=bankPath.point(b,.72,bankY(b)+3.62)
+    q.quad(l,r,v,u,i%2?0x4f565e:0x57595b,[.54,.56,.82,.84])
+    for(const k of [-3.35,.49]){
+      const light=(s:number,z:number)=>bankPath.point(s,k+z,bankY(s)+3.568)
+      q.quad(light(a+.05,-.055),light(b-.05,-.055),light(b-.05,.055),light(a+.05,.055),white)
     }
   }
 }
+
 const matching=(bay:Bay,p:XY)=>inside(p,bay.ring)
 function stepKaisa(q:Batch){
   const y=(s:number)=>aY(s)
@@ -343,6 +325,7 @@ function walls(q:Batch,fine:boolean,rooms:readonly Bay[],opintoputki=false,fenni
     const orientationSign=orientation(bay.ring)
     for(const [i,a] of bay.ring.entries()){
       const b=bay.ring[(i+1)%bay.ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
+      if(bay.kind==='bank'&&(i===1||i===3)||bay.kind==='landing'&&i===3)continue
       if(bay.kind==='ramp'&&(i===1||i===3)||bay.kind==='landing'&&i===1||
           bay===aPassage[1]&&i===3||(bay.kind==='kaisa-stairs'||bay.kind==='f-west')&&(i===1||i===3))continue
       const n=Math.ceil(len/(fine?.29:.43))
@@ -452,12 +435,12 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
   }
   // The ticket-hall ceiling remains above the open bank throat. The
   // sloping well lining alone leaves a view through the missing soffit.
-  fill(q,rect(bankPath,0,23,-bank.half-.012,bank.half+.012),flat(hallCeiling),0xc7c2b7)
+  fill(q,rect(bankPath,0,23,-bank.half-.012,bank.liftEdge+.012),flat(hallCeiling),0xc7c2b7)
   entryLighting(q,kaisa)
   if(kaisa)stepKaisa(q)
   if(kaisa&&vuori)stepVuorikatu(q)
   floorDetails(q,fine)
-  stair(q)
+  lightBank(q)
   const connect=kaisa&&opintoputki
   walls(q,fine,rooms,connect,fennia)
   const ground=q.finish(group),tiles=stone.seal(group,stone.batch)
@@ -471,8 +454,38 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
   d?.addSigns();e?.addSigns();cg?.addSigns()
   const signage=universitySigns(group,kaisa,vuori)
   const canopy=kaisa&&vuori?universityFPavilion(group,fine):()=>{}
-  const contact={floor:mesh.contact,obstructed:mesh.body}
-  const contains=([x,y,z]:Point)=>rooms.some(o=>Math.abs(o.height([x,z])-y)<.311&&matching(o,[x,z]))||
+  const ramps=passageEscalators(group,[belt],quality)
+  const cars=[1.73,3.75].map((v,i)=>bankLift(belt,v+1.44,{name:'Helsingin yliopisto '+(i+1),
+    hint:'Helsingin yliopisto · Hissi '+(i+1),upper:'Lippuhalli · Biljetthall'}))
+  group.add(...cars.map(c=>c.group))
+  const support:StationContact['floor']=(p,x,z)=>{
+    const y=p[1],t:XY=[x,z]
+    if(inPassage(belt,t)){
+      const h=passageFloor(belt,t)
+      if(h!==undefined&&Math.abs(h-y)<.205)return h
+    }
+    for(const car of cars){
+      const h=car.contact.floor(p,x,z)
+      if(h!==undefined)return h
+    }
+    const u=landingPath.along([x,z])
+    const [a,,b]=landingPath.point(u)
+    if(u>=landingPath.run+1.85&&u<=landingPath.run+2.10&&Math.hypot(x-a,z-b)<apronR&&Math.abs(y-levels.platform)<.03)
+      return levels.platform
+  }
+  const main:StationContact={
+    floor:(from,x,z)=>support(from,x,z)??mesh.contact(from,x,z,support),
+    obstructed:mesh.body,
+    carry:([x,y,z])=>inPassage(belt,[x,z])&&Math.abs(y-bankY(bankPath.along([x,z])))<.22?
+      passageCarry(belt,[x,z]):undefined,
+  }
+  const contact=cars.reduce((active,c)=>joinStationContact(c.contact,active),main)
+  const contains=([x,y,z]:Point)=>cars.some(c=>c.contains([x,y,z]))||
+    rooms.some(o=>Math.abs(o.height([x,z])-y)<.311&&(o.kind==='bank'?inPassage(belt,[x,z]):matching(o,[x,z])))||
     connect&&opintoputkiContains([x,y,z])||kaisaniemenkatu&&universityEastContains([x,y,z])||fennia&&fenniaContains([x,y,z])
-  return {group,contact,contains,mesh,dispose:()=>{ground();tiles();signage();canopy();d?.dispose();e?.dispose();cg?.dispose()}}
+  return {group,contact,contains,mesh,update:ramps.update,dispose(){
+    ground();tiles();signage();canopy();d?.dispose();e?.dispose();cg?.dispose()
+    ramps.dispose()
+    for(const car of cars)car.dispose()
+  }}
 }

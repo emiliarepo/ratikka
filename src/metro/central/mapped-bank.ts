@@ -490,6 +490,6 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     },
   }
   const combined=lifts.reduce((walk,lift)=>joinStationContact(lift.contact,walk),contact)
-  return {group,contact:access?joinStationContact(access.contact,combined):combined,renderedFloor:probe.renderedFloor,update(time:number){access?.update();for(const lift of lifts)lift.update();bank.update(time);for(const b of sideBanks)b.update(time);group.updateMatrixWorld(true)},
+  return {group,through,contact:access?joinStationContact(access.contact,combined):combined,renderedFloor:probe.renderedFloor,update(time:number){access?.update();for(const lift of lifts)lift.update();bank.update(time);for(const b of sideBanks)b.update(time);group.updateMatrixWorld(true)},
     dispose(){access?.dispose();for(const lift of lifts)lift.dispose();if(backing)backing.dispose();if(finish)finish.dispose();disposeAprons();disposeBanner?.();squareStair?.dispose();for(const b of sideBanks)b.dispose();bank.dispose();group.removeFromParent();group.clear()}}
 }
