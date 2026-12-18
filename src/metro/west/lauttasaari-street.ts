@@ -630,4 +630,3 @@ export function createLauttasaariStreet(quality:'light'|'high',station:Station,w
 export function createLauttasaariMallStreet(quality:'light'|'high',station:Station){
   return lauttasaariOwners(quality,station,true,false,true)('B')
 }
-
