@@ -35,7 +35,9 @@ function inside(p:Point,shape:Point[]){
   return p[1]===shape[0][1]&&shape.every((a,i)=>cross(a,shape[(i+1)%shape.length],p)>=-eps)
 }
 
-export function galleryCells(rooms:Gallery[]){
+export function galleryCells(rooms:Gallery[],openings:Point[][]=[]){
+  for(const q of openings)if(signed(q)<0)q.reverse()
+  const cut=(p:Point)=>openings.some(q=>inside(p,q))
   const cells:Cell[]=[]
   // Draw axial gallery last, preserving the room height/ceiling detail
   // where halls meet. Subtract earlier coplanar floors once.
@@ -43,6 +45,7 @@ export function galleryCells(rooms:Gallery[]){
     if(signed(polygon)<0)polygon.reverse()
     let cover=[polygon]
     for(const cell of cells)if(cell.polygon[0][1]===polygon[0][1])cover=cover.flatMap(p=>difference(p,cell.polygon))
+    for(const q of openings)if(q[0][1]===polygon[0][1])cover=cover.flatMap(p=>difference(p,q))
     cells.push({room,polygon,cover})
   }
   for(const room of rooms){
@@ -63,13 +66,14 @@ export function galleryCells(rooms:Gallery[]){
     }
   }
 
+  const shapes=[...cells.map(c=>c.polygon),...openings]
   function boundary(){
     const out:{room:Gallery;a:Point;b:Point}[]=[],seen=new Set<string>()
     for(const {room,polygon} of cells)for(let i=0;i<polygon.length;i++){
       const a=polygon[i],b=polygon[(i+1)%polygon.length]
       const len=Math.hypot(b[0]-a[0],b[2]-a[2]), cuts=[0,1]
       // Split at all same-level intersections before testing outside.
-      for(const {polygon:q} of cells)if(q!==polygon&&a[1]===q[0][1])for(let j=0;j<q.length;j++){
+      for(const q of shapes)if(q!==polygon&&a[1]===q[0][1])for(let j=0;j<q.length;j++){
         const u=q[j],v=q[(j+1)%q.length]
         const d=cross(u,v,a),e=cross(u,v,b)
         if(Math.abs(e-d)>eps){
@@ -82,6 +86,7 @@ export function galleryCells(rooms:Gallery[]){
         const t=cuts[j-1],u=cuts[j]
         if((u-t)*len<.003)continue
         const p=mix(a,b,(t+u)*.5)
+        if(cut(p))continue
         p[0]+=(b[2]-a[2])*.007/len
         p[2]-=(b[0]-a[0])*.007/len
         if(cells.some(c=>inside(p,c.polygon)))continue
@@ -91,5 +96,5 @@ export function galleryCells(rooms:Gallery[]){
     }
     return out
   }
-  return {cells,boundary:boundary(),walkable:(p:Point)=>cells.some(c=>inside(p,c.polygon))}
+  return {cells,boundary:boundary(),cut,walkable:(p:Point)=>!cut(p)&&cells.some(c=>inside(p,c.polygon))}
 }

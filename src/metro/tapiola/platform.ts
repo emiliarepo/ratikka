@@ -8,7 +8,7 @@ const led=[1.57,1.57,1.57,1.57]
 // The platform envelope comes from the caller. The cabin/berth audit,
 // not an art fixture, owns the decision to use these rail edges.
 export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:Batch,signs:Batch,grip:Batch,
-                                nativeBanks:readonly Bank[]=[]){
+                                nativeBanks:readonly Bank[]=[],overlook=false){
   const frame=stationFrame(station),L=frame.length
   const to=frame.world,half=frame.half, obstacles:Obstacle[]=[]
   const box=solid.box.bind(solid)
@@ -70,7 +70,7 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:B
   // a generic bare slab. Grid fit is an approximation of the photos.
   const ceiling=10.72, radius=.86
   slat(-.5,L+.5,-14.17,14.17,ceiling,0x353942)
-  for(const finish of tapiolaEndLining(station,nativeBanks)){
+  for(const finish of tapiolaEndLining(station,nativeBanks,overlook)){
     const [x,lo,hi,bottom,top]=finish
     quad([x,bottom,lo],[x,bottom,hi],[x,top,hi],[x,top,lo],top>5.4?0x6a6e70:0x555957)
   }
@@ -80,15 +80,16 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:B
     box(x,ceiling-.12,0,.068,.12,27.6,0x585f67)
     for(const z of [-3.6,-1.2,1.2,3.6]){
       const foot=5.96+(((i%4)*3+Math.round(z*10))%4)*.03
-      const rings=[[0,radius],[.17,radius*.98],[.45,radius*.78],[.57,radius*.51]]
+      const rings=[[0,radius],[.16,radius*.98],[.39,radius*.79],[.54,radius*.53],[.58,radius*.34]]
       function rim(vertex:number,j:number):Point{
         const q=vertex*2*Math.PI/n,[y,r]=rings[j]
         return [x+r*Math.cos(q),foot+y,z+r*Math.sin(q)]
       }
       for(let j=0;j<n;j++){
-        quad([x,foot,z],rim(j,0),rim(j+1,0),[x,foot,z],0xf1eddf,led)
+        const vent=(i+Math.round(z*2.5))%5===0
+        quad([x,foot+.58,z],rim(j,4),rim(j+1,4),[x,foot+.58,z],vent?0x4d565d:0xf9f8eb,vent?undefined:led)
         for(let k=0;k<rings.length-1;k++)quad(rim(j,k),rim(j+1,k),rim(j+1,k+1),rim(j,k+1),ivory,
-          [.89,.89,.53,.53])
+          [1.46-k*.11,1.46-k*.11,1.35-k*.11,1.35-k*.11])
       }
       box(x,foot+.55,z,.054,ceiling-foot-.55,.054,steel)
     }
@@ -119,6 +120,12 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:B
     box(x,.092,z,1.26,10.51,.91,ivory)
     box(x,.011,z,1.31,.081,.96,steel)
     block(x,z,.81)
+    box(x,2.77,z,1.32,.37,.99,ink)
+    for(const side of [-1,1]){
+      const v=z+side*.499
+      signs.quad([x+side*.64,2.8,v],[x-side*.64,2.8,v],[x-side*.64,3.11,v],[x+side*.64,3.11,v],
+        0xffffff,led,1,.245,.002)
+    }
     if(i===1||i===4){
       ad(x,1.01,1)
       ad(x,-.75,-1)
@@ -126,7 +133,10 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:B
         const v=1.44*s
         box(x+3.1,.42,v,3.6,.091,.87,0x626d72)
         box(x+3.1,.511,v-s*.346,3.6,.47,.105,0x626d72)
+        for(let i=0;i<6;i++)box(x+3.1,.511,v+s*(i*.114-.252),3.58,.021,.095,0x969da0)
         for(const d of [-1.6,0,1.6]){
+          box(x+3.1+d,.51,v,.046,.2,.043,steel)
+          box(x+3.1+d,.71,v,.052,.045,.58,steel)
           box(x+3.1+d,.03,v,.105,.39,.103,steel)
           block(x+3.1+d,v,.55)
         }
@@ -139,10 +149,8 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:B
 export type EndStrip = [x:number,lo:number,hi:number,bottom:number,top:number]
 type Opening=[lo:number,hi:number,bottom:number,top:number]
 
-// The two real bore entries and the existing running stair own the only
-// holes through each end plate. Measure their walks on the packed end
-// plane; don't put a scenery wall through the stairs, rail or train.
-export function tapiolaEndLining(station:Station,banks:readonly Bank[]):EndStrip[]{
+
+export function tapiolaEndLining(station:Station,banks:readonly Bank[],overlook=false):EndStrip[]{
   const out:EndStrip[]=[]
   if(!banks.length)return out
   const frame=stationFrame(station)
@@ -160,6 +168,7 @@ export function tapiolaEndLining(station:Station,banks:readonly Bank[]):EndStrip
     const lateral=(p[0]-a)*u+(p[2]-b)*v
     const holes:Opening[]=[[-half-4.705,-half,-1.50,4.16],[half,half+4.705,-1.50,4.16],
       [lateral-3.23,lateral+3.23,y-.35,y+3.51]]
+    if(overlook)holes.push([2.35,7.27,6.8,9.93])
     const B=-1.70,T=10.725,O=14.17
     const edges=(n:number[])=>[...new Set(n)].sort((a,b)=>a-b)
     const yy=edges([B,T,...holes.flatMap(([, ,a,b])=>[a,b])])

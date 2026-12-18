@@ -1,0 +1,92 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Group,Scene} from 'three'
+import {geometry,geometryDir,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
+import {TAPIOLA_GROUP,TAPIOLA_DOORS} from '../web/metro/access/native-tapiola.js'
+import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
+import {type Plan} from '../web/metro/access/passage.js'
+import {createTapiola} from '../web/metro/tapiola/index.js'
+import {publicLifts,publicPlan,publicProfile} from '../web/metro/tapiola/public-plan.js'
+import {approaches} from '../web/metro/tapiola/street.js'
+import {helmakujaDeck} from '../web/metro/tapiola/h-deck.js'
+import {isTapiolaH,upperHRoute,lowerHRoute} from '../web/metro/tapiola/h-route.js'
+import {attachTapiolaHStageOwner} from '../web/metro/tapiola/h-native-factory.js'
+import type {Point} from '../web/metro/stations/frame.js'
+
+const banks=publicPlan().banks
+function down(name:string):Plan[]{
+  const {low:[a,,b],high:[x,,z],lanes}=banks.find(v=>v.id===name)!
+  const theta=Math.atan2(z-b,x-a),s=Math.sin(theta),c=Math.cos(theta),side=lanes===2?-.9:-1.75
+  return [[x+.62*c-side*s,z+.62*s+side*c],[a-.62*c-side*s,b-.62*s+side*c]]
+}
+const xz=([x,,z]:Point):Plan=>[x,z]
+const west:Plan[]=[[-7943,-589],[-7932.848,-587.045],...down('westUpper'),[-7969,-573],[-7967,-566],
+  ...down('westUpper2'),[-7944,-572],...down('westLower'),[-7923,-577]]
+const mall:Plan[]=[...down('Heikintori'),[-7962,-581],[-7962,-592],[-7949,-592],...west]
+const square:Plan[]=[[-7958,-549],[-7958,-576],[-7940,-576],[-7940,-581],...mall]
+const north:Plan[]=[[-7802,-625],[-7802,-595],[-7825,-595],...down('Tuulikki'),[-7853,-613],[-7935,-592],...west]
+const east:Plan[]=[...down('eastLower'),[-7854,-600]]
+const paths:Record<string,(Plan|number)[]>={
+  A:west,B:[[-7949,-585.76],...down('Sammon'),[-7930,-581],...mall],
+  C:north,D:[[-7852,-625],...north],E:square,F:[[-7952,-525],[-7952,-549],...square],
+  G:[[-7843,-546],[-7844,-548],[-7875,-547.6],[-7879,-548],...down('eastUpper'),[-7823,-562],[-7832,-596],[-7832,-603],...east],
+  H:[...upperHRoute.slice(1).map(xz),16,...lowerHRoute.slice(0,10).map(xz),...east],
+  I:[[-7949,-518],[-7949,-526],[-7952,-526],[-7952,-549],...square],
+}
+
+test('Tapiola street, terminal and both ticket halls connect to the same island and back',{skip:!geometryDir},async()=>{
+  const fixture=geometry(['-41_-3','-42_-3','-41_-4','-42_-4']),{data,ground}=fixture
+  const scene=new Scene(),layers={bridges:new Group(),landmarks:new Group()}
+  const doors=bindNativeStreetDoors(TAPIOLA_DOORS,TAPIOLA_GROUP.build('light',data.stations,{vuorikatuCover:false}))
+  const h=doors.find(d=>d.label==='H')!,tapiola=helmakujaDeck(true)
+  const tapiolaRoom=createTapiola(data.stations.find(isTapiolaH)!,'light',publicProfile,true)
+  ground.tapiola=tapiola
+  scene.add(layers.bridges,layers.landmarks,h.group)
+  layers.bridges.add(tapiola.group)
+  layers.landmarks.add(tapiolaRoom.group)
+  assert.ok(attachTapiolaHStageOwner(h,scene,data,{ground,layers,tapiola,tapiolaRoom}))
+  for(const [key,t] of ground.tiles)ground.tiles.set(key,await h.fitTile!(t))
+  const start=walkingRoom(fixture,doors,undefined,tapiolaRoom.obstacles)
+  assert.deepEqual(doors.map(d=>d.label).sort(),Object.keys(paths))
+  for(const {label,steps} of approaches){
+    const [u,v]=steps.axis,[x,z]=steps.start,d=steps.len+1.6
+    const p=ground.surface(x+u*d,z+v*d),end:Plan=[p.x,p.z]
+    assert.ok(!p.blocked,label)
+    for(const [a,b] of [steps.start,approach(doors.find(o=>o.label===label)!.threshold,.2),steps.start,end]){
+      const n=Math.ceil(Math.hypot(a-p.x,b-p.z)/.06),dx=(a-p.x)/n,dz=(b-p.z)/n
+      for(let i=0;i<n;i++)assert.ok(ground.move(p,dx,dz),label+' pavement')
+    }
+  }
+  const accessible:Record<string,(Plan|number)[]>={
+    A:[[-7943,-589],[-7946,-588],[-7946,-585],12,[-7946,-585],[-7946,-572],[-7946,-565],
+      [-7923,-571.5],[-7923,-574.4],7,[-7923,-574.4],[-7923,-576.4],[-7921.6,-577]],
+    G:[[-7843,-546],[-7844,-548],[-7848.5,-548],[-7848.5,-550.409],12,[-7848.5,-550.409],
+      [-7848.5,-552.728],...lowerHRoute.slice(1,8).map(xz),[-7848,-591.5],[-7848,-595],7,
+      [-7848,-595],[-7848,-596.65],[-7852,-596]],
+  }
+  for(const [i,door] of doors.entries())for(const path of [paths[door.label],accessible[door.label]].filter(Boolean)){
+    const {label}=door,offset=i%2?.24:-.19,w=start(door,offset,i%2?0:1)
+    w.walk(path)
+    assert.equal(w.person.y,-24,label)
+    w.walk([...path].reverse())
+    w.go(approach(door.threshold,1.6,offset))
+    assert.deepEqual(w.crossings,['in '+label,'out '+label])
+  }
+  for(const {cx,cz,levels:[top,bottom],upperSide,yaw,travel,name} of publicLifts){
+    const station=(y:number,k:number):Point=>[cx+Math.sin(yaw)*k*upperSide,y,cz+Math.cos(yaw)*k*upperSide]
+    const c=h.contact,wait=station(bottom,-1.85)
+    assert.equal(c.interaction!(wait,true)?.handled,true,name)
+    assert.equal(c.obstructed(wait,station(bottom,-1.13)),true,name)
+    c.advanceSupport!(wait,travel+2)
+    assert.equal(c.floor(wait,cx,cz),bottom,name)
+    const rider=station(bottom,0)
+    assert.equal(c.interaction!(rider,true)?.handled,true,name)
+    for(let i=0;i<(travel+2)*60;i++){
+      const y=c.advanceSupport!(rider,1/60)!
+      assert.ok(y>=rider[1]&&y-rider[1]<.06,name)
+      rider[1]=y
+    }
+    assert.equal(rider[1],top,name)
+  }
+  h.dispose();tapiola.dispose();tapiolaRoom.dispose()
+})

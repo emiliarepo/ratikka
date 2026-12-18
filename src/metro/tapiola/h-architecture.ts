@@ -13,6 +13,7 @@ function parts(root:Group){
     return m
   }
   function board(word:string,small:string,x:number,y:number,z:number,width:number,rotation=0){
+    if(typeof document==='undefined')return
     const c=document.createElement('canvas');c.width=640;c.height=192
     const p=c.getContext('2d')!
     p.fillStyle='#b93123';p.fillRect(0,0,640,92)
