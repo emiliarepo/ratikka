@@ -18,7 +18,7 @@ function flight(f:typeof U,i:number){
 for(const quality of ['light','high'] as const)for(const hz of [15,60]){
   test(`Both separate public entrances preserve movement to the packed island and back: ${quality}, ${hz} Hz`,()=>{
     const built=createLauttasaariStreet(quality,station)
-    const dt=1/hz
+    const dt=1/hz,lowerGrade=L.xyz(3)[1]-L.xyz(2)[1]
     try{
       for(const {portal,join} of [built.a,built.b])for(const reverse of [false,true]){
         const {point:[x,y,z],outward}=portal.threshold,west=portal.entrance===gyldenDoor,i=reverse?0:2
@@ -29,7 +29,7 @@ for(const quality of ['light','high'] as const)for(const hz of [15,60]){
         assert(!crossedStreetPortal(portal.threshold,[x+.2,y+1,z],[x-.2,y+1,z],true))
         const pts:Point[]=west?[
           near(.9),near(-.52),[-3849.35,3.53,1225.45],[-3852.65,3.53,1224.2],...flight(U,i),
-          [-3850.62,-11.65,1190.07],[-3845.52,-11.65,1190.44],[-3840.93,-11.65,1191.35],...flight(L,i),
+          [-3850.62,-5.47,1190.07],[-3845.52,-5.47,1190.44],[-3840.93,-5.47,1191.35],...flight(L,i),
           [-3808.8,-25,1180.9],L.xyz(-10.95,0),join,
         ]:[near(.9),near(-.52),[-3644.21,4.69,1112.12],[-3644.04,4.69,1116.15],[-3643.09,4.69,1121.15],
           B.xyz(B.run+4.9,B.lanesC[i]),...flight(B,i),[-3695.884,-25,1146.106],B.xyz(-10.3,0),join]
@@ -48,7 +48,9 @@ for(const quality of ['light','high'] as const)for(const hz of [15,60]){
             assert.equal(p.pitch,.13)
             assert.equal(p.bearing,old.bearing)
             assert.ok(Math.hypot(p.x-old.x,p.z-old.z)<.204)
-            assert.ok(Math.abs(p.y-old.y)<.146)
+            const onLower=west&&p.y<L.high[1]&&p.y>L.low[1]
+            const limit=onLower?lowerGrade*Math.hypot(p.x-old.x,p.z-old.z)+.0001:.146
+            assert.ok(Math.abs(p.y-old.y)<=limit)
           }
         }
         assert.ok(frames>480)
@@ -65,7 +67,7 @@ test('Modeled bank feet, handed turns, and soffits agree with actual playable de
     assert.ok(Math.abs((U.u[0]*L.u[0]+U.u[1]*L.u[1]))<.52)
     assert.equal(U.low[1],L.high[1]);assert.equal(L.low[1],B.low[1]);assert.ok(M.high[1]>B.high[1])
     const bankTests=[[a,U],[a,L],[b,B],[b,M]] as const
-    for(const [door,f] of bankTests)for(const s of [1.05,2.3,f.run*.5,f.run-1.3])for(const d of f.lanesC){
+    for(const [door,f] of bankTests)for(const s of [1.05,2.3,f.run*.5-.001,f.run*.5+.001,f.run-1.3])for(const d of f.lanesC){
       const p=f.xyz(s,d)
       for(const t of [0,.13,.37,.7]){
         door.portal.update(t)
