@@ -74,16 +74,17 @@ export const sourceKulosaariADoor=Object.freeze({
   owner:Object.freeze({kind:'packed',packedId:A.entrance}),renderer:'east-station-native',
 } satisfies NativeStreetDoor)
 
-// This predicate and shader use the same tight prism for the pavement,
-// underpass air and actual A portal. Sixty-metre axis does not allow a
-// whole City tile or road to change. Existing traffic-top surfaces at
-// y>=10.74 are never touched across the two carriageways.
+const hallCuts=[
+  [-.95,plan.toe,-3.04,3.04,10.91],
+  [plan.toe,plan.head,plan.axis-1.6,plan.axis+1.6,12.5],
+  [plan.liftFront,plan.liftBack,plan.liftD-.87,plan.liftD+.87,12.5],
+] as const
 export function kulosaariTerrainWouldCut(x:number,y:number,z:number){
   const [s,l]=sl(x,z)
   const [a,b]=lobbyLocal([x,z])
   const [left,right]=corridorLimits(s)
   const span=s>fitted.southJoin-.016&&s<fitted.northJoin+.016
-  const hall=a>-.95&&a<13.95&&b>-1.73&&b<3.78&&y<10.91
+  const hall=hallCuts.some(([start,end,l,r,h])=>a>=start&&a<end&&b>l&&b<r&&y<h)
   return y>min&&((span&&l>left+.045&&l<right-.045&&y<10.69)||hall)
 }
 function terrainCut(x?:number,z?:number,r=0){
@@ -93,7 +94,7 @@ function terrainCut(x?:number,z?:number,r=0){
     'float kc=-.126*smoothstep(35.,46.,ks);float km=mix(-1.95,-4.82+kc,kt),kn=mix(2.12,3.18+kc,kt);'+
     'vec2 kp=worldPos.xz-vec2('+doorway.point[0]+','+doorway.point[2]+');float kr=dot(kp,vec2('+lobbyAxis[0]+','+lobbyAxis[1]+')),kd=dot(kp,vec2('+(-lobbyAxis[1])+','+lobbyAxis[0]+'));'+
     'if(worldPos.y>7.54&&((worldPos.y<10.69&&ks>-4.016&&ks<64.816&&kl>km+.045&&kl<kn-.045)||'+
-    '(worldPos.y<10.91&&kr>-.95&&kr<13.95&&kd>-1.73&&kd<3.78)))discard; }'
+    hallCuts.map(([a,b,l,r,h])=>`(worldPos.y<${h}&&kr>=${a}&&kr<${b}&&kd>${l}&&kd<${r})`).join('||')+'))discard; }'
 }
 const sourceIslands=new WeakMap<StreetPortal,Station>()
 /** Identity of the exact island used to build the original fitted room,
@@ -124,7 +125,9 @@ export function createKulosaariNativeA(ground:Ground,station:Station):StreetPort
   const fromCorridor=(x:number,z:number,y:number)=>{
     const p:Point=[x,y,z]
     if(!corridorNear(p,.001))return
-    const [s,l]=sl(x,z),floor=underpass.floor(s,l)
+    const [s,l]=sl(x,z)
+    if(s<=fitted.southJoin+.001||s>=fitted.northJoin-.001)return
+    const floor=underpass.floor(s,l)
     if(Math.abs(floor-y)>.184)return
     return underpass.mesh.renderedFloor(p,x,z)
   }
@@ -133,24 +136,27 @@ export function createKulosaariNativeA(ground:Ground,station:Station):StreetPort
       const [s,l]=lobbyLocal([x,z])
       // Authored room wins at the grate. Ordinary upper island support
       // needs the actual native geometry, not the old fake stair plane.
-      if(s>-.91&&s<plan.linkEnd+.19&&l> -1.84&&l<3.89){
-        const hall=lobby.witness.contact(from,x,z,(p,x,z)=>cachedDeck([x,p[1],z])??fromCorridor(x,z,p[1]))
+      if(s>-.91&&s<plan.linkEnd+.19&&Math.abs(l)<3.15){
+        const moving=lobby.movingFloor(from,x,z)
+        if(moving!==undefined)return moving
+        const hall=lobby.witness.contact(from,x,z,(p,x,z)=>lobby.movingFloor(p,x,z)??cachedDeck([x,p[1],z])??fromCorridor(x,z,p[1]))
         if(hall!==undefined)return hall
       }
       return cachedDeck([x,from[1],z])??fromCorridor(x,z,from[1])
     },
     obstructed(from,to){
-      return lobby.witness.body(from,to)||underpass.mesh.body(from,to)
+      return lobby.obstructed(from,to)||underpass.mesh.body(from,to)
     },
+    carry:lobby.carry,
     advanceSupport:lobby.advanceSupport,
     interaction:lobby.interaction,
-    ownsFloor(at){return cachedDeck(at)===undefined&&lobby.witness.renderedFloor(at,at[0],at[2])!==undefined},
+    ownsFloor(at){return cachedDeck(at)===undefined&&(lobby.movingFloor(at,at[0],at[2])??lobby.witness.renderedFloor(at,at[0],at[2]))!==undefined},
     canSave:()=>false,
   }
   const contains=(p:Point)=>{
     const [s,d]=lobbyLocal([p[0],p[2]])
     return p[1]>fitted.floor-.23&&p[1]<fitted.deck+.18&&
-      (s>=-1.19&&s<=plan.linkEnd+.40&&d>=-1.83&&d<=3.84||corridorNear(p,.04)&&Math.abs(p[1]-fitted.floor)<.22)
+      (s>=-1.19&&s<=plan.linkEnd+.40&&Math.abs(d)<=3.17||corridorNear(p,.04)&&Math.abs(p[1]-fitted.floor)<.22)
   }
   const portal:StreetPortal={group,contact,contains,threshold,terrainCut,
     entrance:A.entrance,station:A.station,label:'A',surfaceKey:'12-0',facadeHalfWidth:3.8,pavementApron:.82,
@@ -158,10 +164,10 @@ export function createKulosaariNativeA(ground:Ground,station:Station):StreetPort
     aboveGround:true,streetSight:()=>false,
     streetMove:underpass.move,
     streetSurface(x,z,y){
-      const floor=fromCorridor(x,z,y)
+      const floor=fromCorridor(x,z,Number.isNaN(y)&&Math.abs(sl(x,z)[0]-doorway.s)<3.2?fitted.floor:y)
       return floor!==undefined?{x,z,y:floor,id:19,kind:'metro-access',blocked:false}:undefined
     },
-    fitTile:fitKulosaariShell,update(){},
+    fitTile:fitKulosaariShell,update:lobby.update,
     dispose(){sourceIslands.delete(portal);underpass.dispose();lobby.dispose();group.removeFromParent();group.clear()},
   }
   sourceIslands.set(portal,station)
