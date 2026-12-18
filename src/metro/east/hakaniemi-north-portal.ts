@@ -3,7 +3,7 @@ import type {StreetPortal} from '../access/street-portal.js'
 import type {Point} from '../stations/frame.js'
 import {hakaBHead,hakaBSlot} from './hakaniemi-b-street-lift.js'
 import {hakaniemiDeepOpening} from './hakaniemi-deep-lifts.js'
-import {createHakaniemiNorthGeometry} from './hakaniemi-north-geometry.js'
+import {createHakaniemiNorthGeometry,hakaniemiStreetCuts} from './hakaniemi-north-geometry.js'
 import {fitHakaniemiNorthShell,hakaniemiNorthAnchors as anchors} from './hakaniemi-north-fit.js'
 
 export const hakaniemiLiftArchive='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'
@@ -21,20 +21,16 @@ export function createHakaniemiNorthPortals(quality:'high'|'light',withStreetLif
       }).join('&&')+')'
     }).join('||')
   }
-  const shaftTerrain=withStreetLift?'if('+[polygon(hakaBHead),polygon(hakaBSlot)].join('||')+')discard;':''
-  const axes=(a:number,b:number,z:number,t:number)=>
-    'worldPos.x>'+a.toFixed(3)+'&&worldPos.x<'+b.toFixed(3)+'&&worldPos.z>'+z.toFixed(3)+'&&worldPos.z<'+t.toFixed(3)
-  const terrainCut=(x?:number,z?:number,size=0)=>{
-    if(x!==undefined&&z!==undefined&&(x>222.5||x+size<190.5||z>-1272.7||z+size<-1284.7))return ''
-    // Only the occupied heads; never remove the road over the full station.
-    return 'if(('+axes(191.84,198.27,-1284.42,-1273.80)+')||('+axes(215.51,219.45,-1284.46,-1273.13)+'))discard;'+shaftTerrain
-  }
+  const cuts=withStreetLift?[...hakaniemiStreetCuts,hakaBHead,hakaBSlot]:hakaniemiStreetCuts
+  const holes='if('+cuts.map(polygon).join('||')+')discard;'
+  const terrainCut=(x?:number,z?:number,size=0)=>
+    x!==undefined&&z!==undefined&&(x>222.5||x+size<190.5||z>-1271.9||z+size<-1286.9)?'':holes
   const stationRoomCut=()=>[
     new Plane(new Vector3(-1,0,0),222.94),new Plane(new Vector3(1,0,0),-229.17),
     new Plane(new Vector3(0,0,-1),-1233.69),new Plane(new Vector3(0,0,1),1213.79),
     new Plane(new Vector3(0,-1,0),-20.947),
   ]
-  const streetSight=(p:Point)=>p[1]>4.40
+  const streetSight=([x,y,z]:Point)=>y>4.4||y>1&&z< -1275&&(x<197||x>215&&x<219)
   const update=geometry.update
   return (['A','B'] as const).map(label=>{
     const {id:entrance,pavement:streetStart}=anchors[label],v=geometry.doors[label]

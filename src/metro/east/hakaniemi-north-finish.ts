@@ -23,24 +23,33 @@ function seed(start:number){
 }
 const terrazzo:Paint=g=>{
   const rand=seed(216)
-  g.fillStyle='#babbba';g.fillRect(0,0,512,512)
+  g.fillStyle='#eee4d5';g.fillRect(0,0,512,512)
   for(let i=0;i<18200;i++){
     const a=91+Math.floor(rand()*137),x=rand()*512,y=rand()*512
-    g.fillStyle='rgba('+a+','+(a+1)+','+a+','+(rand()*.35+.18)+')'
+    g.fillStyle='rgba('+a+','+(a+1)+','+a+','+(rand()*.15+.12)+')'
     g.fillRect(x,y,rand()*1.95+.34,rand()*1.33+.43)
+  }
+  g.fillStyle='rgba(102,88,66,.45)'
+  for(let i=0;i<3;i++){
+    g.fillRect(i*512/3,0,1.8,512)
+    g.fillRect(0,i*512/3,512,1.8)
   }
 }
 const diffuser:Paint=g=>{
-  g.fillStyle='#aaa7a2';g.fillRect(0,0,512,512)
-  const rand=seed(888)
-  for(let i=0;i<1250;i++){
-    const x=rand()*512,y=rand()*512,l=rand()*12+6,w=rand()*11+5
-    g.save();g.translate(x,y);g.rotate([-.73,.45,.9,-.21][i%4]+rand()*.3)
-    g.fillStyle=i%7===0?'#faf5ea':'#fcfcf7'
-    g.beginPath();g.moveTo(0,0);g.lineTo(l,0);g.lineTo(rand()*l*.7,w);g.closePath();g.fill()
+  g.fillStyle='#fffbf5';g.fillRect(0,0,512,512)
+  for(let i=0;i<16;i++)for(let j=0;j<16;j++){
+    g.save()
+    g.translate(i*32+16,j*32+16)
+    g.rotate((i%2-j%2)*Math.PI/2)
+    for(let k=0;k<4;k++){
+      g.rotate(Math.PI/2)
+      g.fillStyle=k%2?'#a29b95':'#c3bcb3'
+      g.beginPath();g.moveTo(-14,-14);g.lineTo(-8,-14);g.lineTo(1,-2);g.lineTo(-5,-3);g.fill()
+      g.beginPath();g.moveTo(6,-14);g.lineTo(13,-14);g.lineTo(3,-4);g.fill()
+    }
     g.restore()
   }
-  g.fillStyle='#626261'
+  g.fillStyle='#958e87'
   g.fillRect(0,0,512,2);g.fillRect(0,0,2,512)
 }
 export function northFinish(){
@@ -52,7 +61,7 @@ export function northFinish(){
       const cleanup=[slab,roof,metal].map((b,i)=>{
         const dispose=b.finish(group),mesh=group.children.at(-1),tex=i===0?stone:i===1?light:undefined
         if(mesh instanceof Mesh&&tex){
-          const p=mesh.geometry.getAttribute('position'),uv=new Float32Array(p.count*2),scale=i===0?.9:.7
+          const p=mesh.geometry.getAttribute('position'),uv=new Float32Array(p.count*2),scale=i===0?.71:.82
           for(let j=0;j<p.count;j++){
             uv[j*2]=p.getX(j)*scale;uv[j*2+1]=p.getZ(j)*scale
             if(i===0){
@@ -110,24 +119,16 @@ interface Panel {
   height:number
   top:string
   bottomLine:string
-  letter?:string
 }
 export function northPanels(group:Group,from:readonly Panel[]){
   const done=from.flatMap(p=>{
     const map=texture(g=>{
-      const transit=!!p.letter
-      g.fillStyle=transit?'#cf381e':'#15343d';g.fillRect(0,0,512,512)
+      g.fillStyle='#15343d';g.fillRect(0,0,512,512)
       g.fillStyle='#fffefa'
-      g.font=transit?'bold 72px sans-serif':'bold 66px sans-serif'
-      g.fillText(p.top,26,169,464)
-      if(transit){
-        g.fillRect(0,248,512,264)
-        g.fillStyle='#147ba9';g.fillRect(378,248,134,264)
-        g.fillStyle='#fffefa';g.font='bold 120px sans-serif';g.fillText(p.letter!,406,423,86)
-        g.fillStyle='#183a49'
-      }
-      g.font=transit?'bold 60px sans-serif':'54px sans-serif'
-      g.fillText(p.bottomLine,26,414,transit?330:464)
+      g.font='bold 92px sans-serif'
+      g.fillText(p.top,26,183,464)
+      g.font='78px sans-serif'
+      g.fillText(p.bottomLine,26,403,464)
     })
     if(!map)return []
     map.wrapS=map.wrapT=ClampToEdgeWrapping
@@ -140,4 +141,81 @@ export function northPanels(group:Group,from:readonly Panel[]){
     return [()=>{dispose();map.dispose()}]
   })
   return ()=>done.forEach(d=>d())
+}
+
+export function northFittings(q:Batch,y:number){
+  const box=q.box.bind(q),mid=205.55,graphite=0x33373b,blue=0x0076bb
+  const stripe=(x:number,z:number,w:number,d:number,tint:number,h=.007)=>{
+    const a=x-w/2,b=x+w/2,u=z-d/2,v=z+d/2
+    q.quad([a,y+h,u],[b,y+h,u],[b,y+h,v],[a,y+h,v],tint)
+  }
+  stripe(mid,-1285.54,.29,8.74,0x646467)
+  stripe(207.57,-1287.8,25.9,.26,0x636265,.009)
+  stripe(mid,-1284.43,6.12,.084,0xd39841,.012)
+  stripe(mid,-1283.72,6.48,.31,0x747477,.011)
+  for(const s of [-1,1]){
+    const x=mid+s*1.22
+    stripe(x,-1286.11,.81,.38,0x505664)
+    for(const z of [-1285.65,-1283.59]){
+      box(x,y,z,.135,.041,.135,graphite)
+      box(x,y+.04,z,.064,.98,.064,steel)
+      box(x,y+1,z,.077,.038,.077,0xe6e1d7)
+    }
+    box(x,y+.55,-1284.62,.038,.35,2.01,blue)
+    box(x,y+.98,-1284.62,.042,.044,2.04,steel)
+    for(const t of [-1,1]){
+      const z=x+t*.021
+      for(let j=0;j<12;j++){
+        const a=-1285.51+j*.15
+        q.quad([z,y+.73,a],[z,y+.73,a+.116],[z,y+.76,a+.116],[z,y+.76,a],0xfcfcff)
+      }
+    }
+    for(const z of [-1285.66,-1281.27]){
+      box(x,y,z,.06,1.06,.062,steel)
+      box(x,y+.95,z,.176,.32,.153,graphite)
+      box(x,y+1.12,z-.079,.138,.103,.012,blue)
+      box(x,y+1.02,z-.079,.054,.054,.011,0x7ffcbb)
+      box(x,y+1.24,z,.163,.029,.152,0x1eaeed)
+    }
+    const cx=mid+3.46*s,cz=-1284.82
+    const dial=(a:number,r:number,d=0):Point=>[cx+Math.sin(a)*r,y+2.52+Math.cos(a)*r,cz-d]
+    for(let i=0;i<48;i++){
+      const a=i*Math.PI/24,b=a+Math.PI/24
+      q.quad(dial(a,.215),dial(b,.215),dial(b,.179),dial(a,.179),steel)
+      q.quad(dial(a,.179),dial(b,.179),dial(0,0),dial(0,0),0xfdf9ee)
+      if(i%4===0)q.quad(dial(a,.17,.002),dial(a+.066,.17,.002),dial(a+.066,.137,.002),dial(a,.137,.002),graphite)
+    }
+    for(const [a,r] of [[.98,.16],[-.83,.106]])q.quad(dial(a,r,.003),dial(a+.11,r,.003),dial(a+.9,.012,.003),dial(a-.9,.012,.003),graphite)
+    box(cx,y+2.29,cz+.043,.042,.23,.053,steel)
+    for(let i=0;i<3;i++){
+      const x=mid+s*(3.46+.76*i),z=cz+.09-.42*i
+      box(x,y,z,.764,2.393,.116,0x666462)
+      box(x,y+.13,z-.065,.717,2.17,.03,0xf5f2ec)
+      for(const h of [.28,2.13])box(x,y+h,z-.084,.702,.031,.013,0xb7b8b2)
+      box(x,y+2.32,z-.085,.71,.023,.083,0xfff9ec)
+    }
+    for(let i=0;i<7;i++){
+      const z=-1283+i*1.04
+      box(mid+s*3.23+.042*i,y+4.24,z,.158,.17,.15,graphite)
+      box(mid+s*3.23+.042*i,y+4.23,z,.106,.019,.106,0xfff7dc)
+    }
+  }
+}
+
+export function crossGallery(q:Batch,y:number){
+  const box=q.box.bind(q)
+  for(let i=0;i<17;i++){
+    const x=204.6+1.47*i
+    box(x,y+3.365,-1235.43,.17,.039,3.18,0xfff4dd)
+    for(const s of [-1,1]){
+      if(s>0&&i>12||s<0&&i<5)continue
+      const z=s>0?-1233.9:-1237.11
+      box(x,y+.14,z,1.43,2.13,.052,i%3?0xc7bfb1:0xd9d3c7)
+      box(x,y+2.3,z,1.47,.14,.075,0xd73421)
+      box(x,y+.78,z-s*.07,1.47,.044,.058,steel)
+    }
+  }
+  for(const z of [-1235.46,-1235.4,-1235.34]){
+    box(216.82,y+.002,z,18.55,.006,.035,0x545353)
+  }
 }

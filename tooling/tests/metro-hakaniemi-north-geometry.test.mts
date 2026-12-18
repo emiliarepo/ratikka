@@ -1,3 +1,8 @@
+import {approach,geometry,geometryDir,platformModels,walkingRoom} from './fixtures/metro-geometry.mjs'
+import {hakaniemiNorthPublic} from '../web/metro/access/native-central-area.js'
+import {hakaniemiDeepCars} from '../web/metro/east/hakaniemi-deep-lifts.js'
+import type {Plan} from '../web/metro/access/passage.js'
+
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {stationStep} from '../web/metro/access/walk-surface.js'
@@ -11,9 +16,9 @@ function samples(i:number,across=0){
 }
 function route(g:ReturnType<typeof createHakaniemiNorthGeometry>,label:'A'|'B'):Point[]{
   const i=label==='A'?0:1,start=g.doors[label].point
-  return [start,...samples(i),[flights[i].to[0],.66,-1286.35],[205.6,.66,-1286.35],
+  return [start,...samples(i,i?0:.875),[flights[i].to[0],.66,-1287.8],[205.6,.66,-1287.8],
     ...samples(2),[207.5,-16.6,-1235],[227,-16.6,-1235],
-    ...samples(3),...samples(4),[226.1,-21,-1214.6]]
+    ...samples(3,.895),[226.1,-21,-1214.6]]
 }
 test('A and B support the whole walk on the same mesh, in either direction and render tier',()=>{
   for(const quality of ['light','high'] as const){
@@ -55,4 +60,43 @@ test('correct room does not invent upper-floor support or let you cross a balust
     const c=cut.frame(u,0)
     assert.ok(!g.contact.obstructed(c,cut.frame(u+.12,0)))
   }finally{g.dispose()}
+})
+
+test('both northern street crossings reach the released island by belt or accessible lift transfer',{skip:!geometryDir},async()=>{
+  const keys=['0_-7','1_-7'],city=geometry(keys)
+  const doors=hakaniemiNorthPublic.build('light',city.data.stations,{vuorikatuCover:true})
+  const [a,b]=doors,station=city.data.stations.find(s=>s.id===a.station)!
+  const cuts=[a.stationRoomCut!(),...a.additionalStationRoomCuts!()]
+  const room=platformModels([station],'light',false,city.data.stations,new Map([[station.id,cuts]]))
+  try{
+    for(const k of keys)city.ground.tiles.set(k,await a.fitTile!(city.ground.tiles.get(k)!))
+    const start=walkingRoom(city,doors,undefined,room.obstacles)
+    function flight(i:number,w:number):Plan[]{
+      const p=profile(flights[i])
+      return [0,p.run].map(s=>{const [x,,z]=p.frame(s,w);return [x,z]})
+    }
+    const street=(i:number,side:number):Plan[]=>[
+      approach(doors[i].threshold,1.6,side*.26),approach(doors[i].threshold,-.58,side*.26),
+      ...flight(i,i?.19:side*.86),[i?216.6:194.5,-1287.8],[205.6,-1287.8]]
+    for(const i of [0,1] as const){
+      const trip=start(doors[i],.26,i)
+      trip.walk([...street(i,1),...flight(2,.14),[207.4,-1235.3],[225.45,-1235.3],
+        ...flight(3,.83),[225.35,-1212.2]])
+      assert.equal(trip.person.y,-21)
+      assert(!trip.j.aboveMappedPlatform)
+      const w=i?2.36:-2.36
+      trip.walk([...flight(3,-.89).reverse(),[227.15,-1235.3],[207.5-w,-1235.3],
+        ...flight(2,w).reverse(),[205.55-w,-1287.8],...street(1-i,-1).reverse()])
+      assert.deepEqual(trip.crossings,['in '+doors[i].label,'out '+doors[1-i].label])
+      const lift=start(b,-.28,i),{x,z}=hakaniemiDeepCars[i]
+      const path:Plan[]=[approach(b.threshold,1.6,-.28),[217.26,-1274.41],[218.82,-1275.33],[220.21,-1276.84],[220.12,-1278.93]]
+      const transfer:Plan[]=[[220.11,-1281.14],[x,-1281]]
+      const deck:Plan[]=[[x,-1276.35],[224.8,-1275.8],[224.86,-1266]]
+      lift.walk([...path,9,...transfer,...(i?[20]:[]),[x,z],20,...deck])
+      assert.equal(lift.person.y,-21)
+      assert(!lift.j.aboveMappedPlatform)
+      lift.walk([...deck.reverse(),[x,z],20,...transfer.reverse(),...path.slice(-1),9,...path.reverse()])
+      assert.deepEqual(lift.crossings,['in B','out B'])
+    }
+  }finally{room.dispose();a.dispose()}
 })
