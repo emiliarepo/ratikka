@@ -38,25 +38,42 @@ export function hakaniemiSeating(b:Batch,x:number,high:boolean,block:Block,sign:
   }
 }
 
-// Sörnäinen: finish and block the short faces too. With only long-side
-// collision rows a walker could enter the rock from a cross-passage.
-export function kurviEnds(b:Batch,start:number,end:number,half:number,enamel:number,block:Block) {
-  const count=Math.ceil(2*half/1.1), span=2*half/count
-  for(const s of [-1,1]){
-    const x=s<0?start:end
-    for(let i=0;i<count;i++){
-      const z=-half+i*span+.018, d=z+span-.036
-      block(x-s*.44,(z+d)/2,.71)
-      for(let row=0;row<3;row++){
-        const y=.22+row*.66,u=x+s*.055
-        b.quad([u,y,z],[u,y,d],[u,y+.635,d],[u,y+.635,z],enamel,[.6,.6,.87,.87])
-      }
+function kurviReturn(b:Batch,x:number,direction:number,a:number,d:number,enamel:number,block?:Block){
+  const count=Math.ceil((d-a)/1.67),span=(d-a)/count,mid=(a+d)/2
+  for(let i=0;i<count;i++){
+    const z=a+i*span+.011,next=z+span-.022
+    if(block)for(const edge of [z+.4,next-.4])block(x-direction*.44,edge,.69)
+    for(let row=0;row<3;row++){
+      const y=.32+row*.635,u=x+direction*.055
+      const light=.56+.07*row+.11*Math.cos(mid+3*i)
+      b.quad([u,y,z],[u,y,next],[u,y+.622,next],[u,y+.622,z],enamel,[light,light+.1,light+.31,light+.25])
     }
-    b.box(x+s*.045,0,0,.074,.216,2*half,0x47494e)
-    b.box(x+s*.045,2.22,0,.08,.25,2*half,0xebe6d9)
-    b.box(x+s*.045,2.47,0,.08,.4,2*half,0xc93320)
-    for(const k of [-1,1])b.box(x+s*.055,0,k*(half+.048),.124,2.87,.124,0x686661)
   }
+  b.box(x+direction*.045,0,mid,.074,.318,d-a,0x47494e)
+  b.box(x+direction*.045,2.22,mid,.08,.25,d-a,0xebe6d9)
+  b.box(x+direction*.045,2.47,mid,.08,.36,d-a,0xc93320)
+  for(const z of [a,d])b.box(x+direction*.055,0,z,.124,2.83,.07,0x686661)
+}
+
+export function kurviEnds(b:Batch,start:number,end:number,half:number,enamel:number,block:Block) {
+  kurviReturn(b,start,-1,-half,half,enamel,block)
+  kurviReturn(b,end,1,-half,half,enamel,block)
+}
+
+export function kurviAbutment(b:Batch,sign:Sign,x:number,a:number,d:number,enamel:number,exit:number){
+  const mid=(a+d)/2
+  b.box(x+.04,0,mid,.08,4.18,d-a,0x252326)
+  kurviReturn(b,x,-1,a,d,enamel)
+  sign([x-.101,2.475,mid-2.67],[x-.101,2.475,mid+2.67],.35,0)
+  sign([x-.101,2.221,mid-1.44],[x-.101,2.221,mid+1.44],.246,exit)
+  const cabinet=mid-Math.sign(mid)*1.95
+  b.box(x-.09,.81,cabinet,.038,1.35,2.4,0x242528)
+  for(const k of [-1,1]){
+    b.box(x-.123,.835,cabinet+k*.58,.068,1.3,1.14,0x7d8487)
+    b.box(x-.162,1.4,cabinet+k*.107,.015,.21,.036,0xe0e0d9)
+  }
+  b.box(x-.164,1.64,cabinet+.75,.01,.30,.253,0xb42b22)
+  b.box(x-.17,1.723,cabinet+.75,.01,.13,.051,0xf5ebca)
 }
 
 // The bank lands at the east end facing west: the eastbound aisle
