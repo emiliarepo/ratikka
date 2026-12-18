@@ -31,7 +31,7 @@ export const eastDeckJoin=eastRun+3.51
 export const eastVestibule=41.001,eastVestibuleHalf=1.96
 export const narinkkaDoor:StreetThreshold={
   point:narinkkaWorld([0,eastLevel,eastVestibule]),
-  outward:Math.atan2(c,s),halfWidth:eastVestibuleHalf,
+  outward:.9769319620532637,halfWidth:eastVestibuleHalf,
 }
 export const narinkkaStart=narinkkaWorld([2.47,10.082,eastVestibule])
 export const eastDistance=(u:number)=>eastHead-u

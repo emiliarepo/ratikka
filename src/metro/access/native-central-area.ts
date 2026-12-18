@@ -1,7 +1,7 @@
 import type {Scene} from 'three'
 import type {MetroData} from '../data.js'
 import {createCentralStreetPortals} from '../central/street-portals.js'
-import {centralQNativeOrigin,centralRailwayNativeOrigin} from '../central/railway-native-depth.js'
+import {centralCompassNativeOrigin,centralQNativeOrigin,centralRailwayNativeOrigin} from '../central/railway-native-depth.js'
 import {createUniversityPublicPortals} from '../central/university-public-portal.js'
 import {universityNativeOwner} from '../central/university-native-frame.js'
 import {universityStation} from '../central/university-public-fit.js'
@@ -70,18 +70,21 @@ export function nativeHakaniemiFrame(registry:StreetPortals|undefined,scene:Scen
 }
 
 const universityRole='university-shared-depth'
-const yli=(entrance:string,label:string,p:Point,yaw:number,half:number,packed:boolean)=>
-  centralAreaLeaf(universityStation,'3-0',entrance,label,p,yaw,half,packed,universityRole)
-export const universitySharedPublic=centralAreaFamily('university-a-b-c-f-g',universityRole,[
+const yli=(entrance:string,label:string,p:Point,yaw:number,half:number,packed:boolean)=>({
+  ...centralAreaLeaf(universityStation,'3-0',entrance,label,p,yaw,half,packed,universityRole),replaces:['b832798'],
+})
+export const universitySharedPublic=centralAreaFamily('university-a-b-c-d-e-f-g',universityRole,[
     yli('n2246154380','B',[72.92,6.035,-255.59],Math.PI,1.105,true),
     yli('n4435014124','A',[87.42025,6.34,-155.05499999999998],-.049958395721942765,.786,true),
     yli('n3083184147','F',[88.412,11.203,-131.418],3.0959713523749812,1.319,false),
+    yli('n189427137','D',[97.96,5.315,-5.812],3.0780171986911626,1.052,false),
+    yli('n1110723793','E',[117.73,5.952,-240.816],-1.0803855250059415,1.089,false),
     yli('n176233847','C',[74.20803839581886,6.166,-198.06992967587206],1.4963150284897533,1.18,false),
     yli('n317565814','G',[-31.628520206221033,2.334,-178.4740857452721],-1.6397333647255967,1.043,false),
   ],(quality,stations,artwork)=>{
     const station=stations.find(s=>s.id===universityStation)
     if(!station||!artwork.vuorikatuCover)throw Error('University C/G/F needs the exact retained platform and existing Vuorikatu cover')
-    return createUniversityPublicPortals(quality,station,true,true,false,false,true,true)
+    return createUniversityPublicPortals(quality,station,true,true,true,true,true,true)
   },universityNativeOwner)
 
 export const kamppiDPublic=makeKamppiPublicD()
@@ -91,20 +94,37 @@ const central=(id:string,label:string,p:Point,yaw:number,half:number,renderer?:N
   centralAreaLeaf('1000103','12-0',id,label,p,yaw,half,false,renderer,entry)
 /** Extend the already selected A/B/O/K/L factory once. Neither C nor a
  * building-side alias is made public by enabling these K1 shapes. */
+export const centralWesternDoors=[
+  central('n1110731829','E',[-406.63,6.444,-28.45],-2.2063492671461145,1.04,'central-west-depth'),
+  central('n664317439','S',[-399.96,6.208,-29.9],2.4778135134536914,1.04,'central-west-depth'),
+  {...central('n189438734','F',[-431.54,6.905,-15.65],-.6336595420664243,.96,'central-west-depth'),replaces:['b832738']},
+  {...central('n4642650077','D',[-457.46,8.273,9.15],-.6366786025642908,.93,'central-west-depth'),replaces:['b784838']},
+  {...central('n296044102','D',[-456.17,8.541667999999998,12.65],-2.2072318840056235,.88,'central-west-depth'),replaces:['b784838']},
+  central('n256258041','G',[-431.23,7.875,22.57],-.6525814494575605,1.08,'central-west-depth'),
+  central('n316414443','G',[-425.63,7.633,23.81],.9753144311506421,1.01,'central-west-depth'),
+  central('n256203377','H',[-367.72,6.916,31.36],2.447528458854866,1.125,'central-west-depth'),
+] as const
 export const centralK1AdditionalDoors=[
+  ...centralWesternDoors,
   central('n315279614','J',[-250.507029382238,4.15,-98.05218507507816],3.089592653589793,.77,'central-railway-depth'),
   central('n315279616','J',[-242.71757260617696,4.15,-98.45760230938983],3.089592653589793,.77,undefined,'geometry-only'),
+  central('central-citycenter-r','R',[-269.2,4.1095,-42.25],-1.6178204586376432,1.08,'central-west-depth'),
+  central('central-citycenter-p','P',[-188.9,3.08,-39.55],Math.PI/2,1.46,'central-west-depth'),
   central('n4733960685','Q',[-217.48,3.707,-44.22],1.5238570278840915,1.08,'central-west-depth'),
 ] as const
 export function centralExpandedK1(doors:readonly NativeStreetDoor[]):NativeStreetFactoryGroup{
   return {name:'central-compass-and-k1',entrances:[...doors,...centralK1AdditionalDoors].map(d=>d.entrance),
-    build:quality=>createCentralStreetPortals(quality,true,true,false,false,false,true,false,true,true,true)}
+    build:quality=>createCentralStreetPortals(quality,true,true,true,true,true,true,true,true,true,true)}
 }
 export function mountedCentralK1Additional(registry:StreetPortals,scene:Scene,data:MetroData,portal:StreetPortal){
   if(!registry.canEnter(portal.entrance))return false
   const doors=registry.atStation('1000103')
+  if(centralWesternDoors.some(d=>d.entrance===portal.entrance)){
+    return !!centralCompassNativeOrigin(scene,doors,'n189437356',true)&&doors.includes(portal)&&
+      centralWesternDoors.every(d=>ownsNativeStreetRenderer(registry,scene,data,doors.find(p=>p.entrance===d.entrance),'central-west-depth'))
+  }
   if(portal.entrance==='n315279614')return centralRailwayNativeOrigin(scene,doors,portal.entrance,true)===portal&&
     ownsNativeStreetRenderer(registry,scene,data,portal,'central-railway-depth')
-  return portal.entrance==='n4733960685'&&centralQNativeOrigin(scene,doors,portal.entrance,true)===portal&&
+  return centralQNativeOrigin(scene,doors,portal.entrance,true)===portal&&
     ownsNativeStreetRenderer(registry,scene,data,portal,'central-west-depth')
 }

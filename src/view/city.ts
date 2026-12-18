@@ -256,7 +256,7 @@ export class CityView {
       const deck=this.tapiola=helmakujaDeck(connected,()=>this.ground.tiles.has(hApproachCell))
       if(connected){
         const room=this.tapiolaRoom=createTapiola(hStation,quality?'high':'light',
-          {platform:hStation.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1},true)
+          {platform:hStation.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1},true,connectApprovedHelmakuja)
         room.group.name='Tapiola · signed Helmakuja vestibule, lift, hall and island'
         this.layers.landmarks.add(room.group)
       }

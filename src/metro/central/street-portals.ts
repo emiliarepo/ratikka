@@ -85,7 +85,7 @@ export function createCentralStreetPortals(quality:'light'|'high',includeKaivota
     return {...sokos,station,entrance:door.id,label,surfaceKey:'12-0',
       streetName:label==='E'?'Asema-aukio · Sokos':'Mannerheimintie · Sokos',roomName:'Sokos',
       streetStart:[x+u*1.72,y,z+v*1.72],
-      threshold:{...door,outward:Math.atan2(u,-v)},facadeHalfWidth:1.32,
+      threshold:{...door,outward:label==='E'?-2.2063492671461145:2.4778135134536914},facadeHalfWidth:1.32,
       // S's old shell footprint crosses the real sill by ~10cm. Its
       // authored supported apron only overrides this small part.
       pavementApron:label==='S'?.68:0,

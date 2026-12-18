@@ -1,3 +1,5 @@
+import {westRoomFit} from './access/native-west.js'
+import {AALTO} from './aalto/layout.js'
 import {tapiolaH} from './tapiola/h-route.js'
 import {nativeRuoholahtiFrame} from './access/native-ruoholahti-area.js'
 import {ruoholahtiStreetStation} from './west/ruoholahti-street.js'
@@ -28,7 +30,7 @@ import {kamppiStation} from './kamppi/east-fit.js'
 import {hakaniemiNativeFrame,hakaniemiNativeStation} from './east/hakaniemi-native-frame.js'
 import {KEILA_A} from './keilaniemi/geometry.js'
 import {localKeilaAApproach} from './keilaniemi/a-approach.js'
-import {centralBankContains,centralBankCut,centralBankStation,createMappedCentralBank} from './central/mapped-bank.js'
+import {centralBankContains,centralBankCut,centralLiftCuts,centralBankStation,createMappedCentralBank} from './central/mapped-bank.js'
 import {eastAccess} from './east-access/contract.js'
 import {eastStation} from './east-access/geometry.js'
 import * as T from 'three'
@@ -110,12 +112,12 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const bank=central?.bank??(local&&flags.has('qa')&&flags.has('central-bank')?createMappedCentralBank(quality,true):undefined)
   if(bank&&!central)scene.add(bank.group)
   const mappedWalks=new Map<string,MappedStationWalk>(),openings=new Map<string,T.Plane[][]>()
-  if(bank)openings.set(centralBankStation,[centralBankCut()])
+  if(bank)openings.set(centralBankStation,[centralBankCut(),...bank.through?centralLiftCuts():[]])
   for(const station of data.stations){
     // G's capability proves only the original pavement sill. Putting its
     // bounded contact in MappedWalk would intercept the existing passage's
     // last step (and strand the player just off the original island).
-    const doors=street?.portals.componentsAt(station.id).filter(d=>!isKeilaGNativePassageMouth(d)&&d.entrance!==tapiolaH)??[]
+    const doors=street?.portals.componentsAt(station.id).filter(d=>!isKeilaGNativePassageMouth(d)&&(d.entrance!==tapiolaH||!!d.contact.advanceCarrier))??[]
     const core=station.id===centralBankStation?bank:undefined
     const walk=stationWalk(doors,core&&{contact:core.contact,contains:centralBankContains})
     if(walk)mappedWalks.set(station.id,walk)
@@ -129,8 +131,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
   }
   const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
+  const publicAalto=!!westRoomFit(street?.portals,stage.scene,data,AALTO)
   const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations,
-    quality,!!data.helmakuja,data.stations,openings,nativeAaltoARoom,stage.city.tapiolaRoom,nativeAaltoBRoom,sornA?.apron)
+    quality,!!data.helmakuja,data.stations,openings,publicAalto||nativeAaltoARoom,stage.city.tapiolaRoom,publicAalto||nativeAaltoBRoom,sornA?.apron)
   const sornIsland=sornA&&data.stations.find(s=>s.id===sornainenAStation)
   const sornRoom=sornIsland&&exactCompiledIsland(stations,sornIsland)
   const harbourIsland=data.stations.find(s=>s.id===ruoholahtiStreetStation)

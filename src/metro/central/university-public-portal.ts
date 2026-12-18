@@ -24,8 +24,8 @@ const roomCut=()=>{
   const atAlong=x*dx+z*dz,atAcross=x*right+z*back
   return [new Plane(new Vector3(-dx,0,-dz),atAlong-.72),
     new Plane(new Vector3(dx,0,dz),-atAlong-r-.84),
-    new Plane(new Vector3(-right,0,-back),atAcross-3.52),
-    new Plane(new Vector3(right,0,back),-atAcross-3.42),
+    new Plane(new Vector3(-right,0,-back),atAcross-3.76),
+    new Plane(new Vector3(right,0,back),-atAcross-bank.liftEdge-.14),
     new Plane(new Vector3(0,-1,0),y+.071)]
 }
 
@@ -35,7 +35,7 @@ export function createUniversityPublicPortals(quality:'high'|'light',packed:Stat
   vuori=vuori&&kaisa
   opintoputki=kaisa&&opintoputki
   fennia=fennia&&kaisa
-  const sharedDepth=nativeDepth&&kaisa&&vuori&&fennia&&!opintoputki&&!east
+  const sharedDepth=nativeDepth&&kaisa&&vuori&&fennia&&opintoputki===east
   const geometry=createUniversityPublicGeometry(quality,kaisa,vuori,opintoputki,east,fennia)
   const fPaving=(from:Point,x:number,z:number)=>{
     const [ax,ay,az]=f.door,dx=Math.sin(fBearing),dz=Math.cos(fBearing)
@@ -61,9 +61,9 @@ export function createUniversityPublicPortals(quality:'high'|'light',packed:Stat
   const common={
     station,roomName:'Helsingin yliopisto shared hall',surfaceKey:'3-0',
     group:geometry.group,contact:geometry.contact,contains:geometry.contains,dispose:geometry.dispose,
-    seaCut:sharedDepth?universityNativeSeaCut:undefined,
+    seaCut:sharedDepth?()=>universityNativeSeaCut(opintoputki):undefined,
     nearTerrainFragment:sharedDepth?fenniaNativeCNearFragment:undefined,
-    update:()=>{},fitTile,streetMove:vuori||opintoputki||east||fennia?streetMove:undefined,stationRoomCut:roomCut,
+    update:geometry.update,fitTile,streetMove:vuori||opintoputki||east||fennia?streetMove:undefined,stationRoomCut:roomCut,
     replaces:opintoputki?[opintoputkiReplaces]:undefined,streetSight:(at:Point)=>at[1]>4.65||opintoputki&&opintoputkiStreetSight(at)||east&&universityEastSight(at)||fennia&&fenniaSight(at),
     // The B and A openings affect only their occupied heads. In A the
     // terrain climbs through the real corridor behind the old glass;
