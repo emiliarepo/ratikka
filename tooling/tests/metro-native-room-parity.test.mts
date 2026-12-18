@@ -23,6 +23,8 @@ import {registerNativeStreetRenderers,ownsNativeStreetRenderer} from '../web/met
 import {StreetPortals,type StreetPortal} from '../web/metro/access/street-portal.js'
 import {selectedNativeStreetRelease} from '../web/metro/access/native-release-config.js'
 import {synchronousCorridorRooms,wholeMapNativeStreetRelease} from '../web/metro/access/whole-map-native-roster.js'
+import {sourceSornainenADoor} from '../web/metro/access/source-sorn-a.js'
+import {canonicalSornainenSill} from '../web/metro/sornainen/a-bank.js'
 import {doors as itis,ITAKESKUS} from '../web/metro/itakeskus/layout.js'
 import {itisAReviewed} from '../web/metro/itakeskus/a-approach-study.js'
 import {itisARouteDecision,observedItisADeck,validateItisAOwnership} from '../web/metro/itakeskus/a-dispatch.js'
@@ -553,4 +555,50 @@ test('prepared official Sörnäinen A and existing roster use one exact city, ti
     assert.equal(mountedNativeStreetEntry(registry,scene,metro,kulo.entrance)?.kind,'kulosaari-a')
   }finally{disposeUnadmittedNativeStreet(doors);ready.dispose()}
   assert.equal(metro.stations,original);assert.equal(metro.directions,dirs)
+})
+
+test('Sörnäinen canonical real sill allows one cross-engine ulp but rejects physical drift, width changes and NaN',()=>{
+  const pin=sourceSornainenADoor.threshold
+  const p={...pin,point:[pin.point[0],pin.point[1]+4e-15,pin.point[2]] as Point,
+    outward:pin.outward+Number.EPSILON}
+  assert.equal(canonicalSornainenSill(p,pin),pin)
+  assert.throws(()=>canonicalSornainenSill({...p,outward:p.outward+.002},pin),/physical sill drifted/)
+  assert.throws(()=>canonicalSornainenSill({...p,point:[p.point[0],p.point[1]+.0001,p.point[2]]},pin),/physical sill drifted/)
+  assert.throws(()=>canonicalSornainenSill({...p,halfWidth:1.2400001},pin),/physical sill drifted/)
+  assert.throws(()=>canonicalSornainenSill({...p,outward:NaN},pin),/physical sill drifted/)
+})
+for(const wrong of [false,true])test('one prepared Stage handles '+(wrong?'real drift with just Sörnäinen held':'browser-like floating-point drift without losing a real doorway'),{skip:!path},async()=>{
+  const {metro,pair,checked,files}=await fixture()
+  const scene=new Scene(),paths=checked('paths.rc'),footing=new Ground(checked('city.json'),paths)
+  const surfaceKeys=new Set(Object.keys(paths.routes))
+  const {contract,prepare}=wholeMapNativeStreetRelease
+  assert(prepare)
+  const orig=Math.atan2,sorn=sourceSornainenADoor
+  let injections=0
+  Math.atan2=(y,x)=>{
+    const actual=orig(y,x)
+    if(Math.abs(actual-sorn.threshold.outward)<1e-14){injections++;return actual+(wrong?.001:Number.EPSILON)}
+    return actual
+  }
+  let ready:Awaited<ReturnType<NonNullable<typeof prepare>>>
+  try{ready=await prepare({metro,files,scene,footing,surfaceKeys})}
+  finally{Math.atan2=orig}
+  assert(injections>0)
+  const doors=ready.build('light',metro.stations,{vuorikatuCover:true},contract.doors)
+  assert.deepEqual([...ready.unavailable.keys()],wrong?[sorn.entrance]:[])
+  try{
+    const active=contract.doors.filter(d=>!ready.unavailable.has(d.entrance))
+    const registry=new StreetPortals(doors,new Set(metro.stations.map(s=>s.id)),surfaceKeys,
+      new Set(active.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
+      new Set(active.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
+    assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract,ready.unavailable),wrong?21:22)
+    for(const d of registry.components)scene.add(d.group)
+    assert.equal(registry.canEnter(sorn.entrance),!wrong)
+    if(!wrong)assert.equal(doors.find(d=>d.entrance===sorn.entrance)?.threshold,sorn.threshold)
+    else assert.match(ready.unavailable.get(sorn.entrance)??'',/physical sill drifted/)
+    assert.equal(mountedNativeStreetEntry(registry,scene,metro,lauttisUpperWest)?.kind,'lauttis')
+    assert.equal(mountedNativeStreetEntry(registry,scene,metro,compassIds.a)?.kind,'central')
+    assert.equal(registry.canEnter(compassIds.o),false)
+    assert.equal(registry.canExit(compassIds.o),false)
+  }finally{disposeUnadmittedNativeStreet(doors);ready.dispose()}
 })

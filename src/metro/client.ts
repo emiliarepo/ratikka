@@ -220,8 +220,9 @@ export class MetroClient {
     const unsupportedD=(station:string,id:string)=>deferKamppiNarinkka(station,id,portals)
     const platformPoints=points.filter(p=>!unsupportedD(p.station,p.entrance)&&
       hakaniemiAccess(data.week,p.station,p.entrance,p.label)==='platform')
-    this.points=this.restrictedNativeMetro?(portals?.mapPoints([])??[]):portals?.mapPoints(platformPoints)??platformPoints
-    const approaches=this.restrictedNativeMetro?this.points.filter(p=>app.stage.sourceTapiolaHDoor?.entrance===p.entrance||mountedNativeStreetEntry(portals,app.stage.scene,data,p.entrance)):this.points
+    const approvedEast=platformPoints.filter(p=>app.stage.sourceEast?.canEnter(p.entrance))
+    this.points=this.restrictedNativeMetro?[...(portals?.mapPoints([])??[]),...approvedEast]:portals?.mapPoints(platformPoints)??platformPoints
+    const approaches=this.restrictedNativeMetro?this.points.filter(p=>app.stage.sourceEast?.canEnter(p.entrance)||app.stage.sourceTapiolaHDoor?.entrance===p.entrance||mountedNativeStreetEntry(portals,app.stage.scene,data,p.entrance)):this.points
     app.pages.installMetro(this,app.pages.map.setMetro(data,approaches))
     this.entrances=createEntrances(old,app.settings.quality?'high':'light',(station,entrance)=>
       this.restrictedNativeMetro||unsupportedD(station,entrance)||portals?.ownsArtwork(station,entrance)===true,(station,entrance,label)=>
@@ -270,9 +271,13 @@ export class MetroClient {
       }
     }
   }
+  private get sourceEast(){
+    const owner=this.app.stage.sourceEast
+    return owner?.live()?owner:undefined
+  }
   private mountedHertsi(){
     const stage=this.app.stage,{city,scene}=stage
-    return city.east&&stage.localCorridor?.hertsiWalk.mounted(this.data,city.east,city.ground,scene,city.layers.landmarks)
+    return this.sourceEast?.hertsi??(city.east&&stage.localCorridor?.hertsiWalk.mounted(this.data,city.east,city.ground,scene,city.layers.landmarks))
   }
   private enterHertsi(from:XYZ,to:XYZ,p:NonNullable<Player['game']['walker']>){
     const owner=this.mountedHertsi()?.crossed(from,to)
@@ -285,7 +290,7 @@ export class MetroClient {
   }
   private itisMouth(door:'A'|'B'|'C'){
     const stage=this.app.stage,atlas=stage.city.east,route=eastPortal(this.data,doors[door].id)
-    const enabled=door==='A'?stage.itisAPilot:door==='B'?stage.itisBPilot:stage.itisCPilot
+    const enabled=door==='A'?stage.itisAPilot||this.sourceEast?.selected.itisA:door==='B'?stage.itisBPilot||this.sourceEast?.selected.itisB:stage.itisCPilot||this.sourceEast?.selected.itisC
     if(!enabled||!atlas||!route||!(door==='A'?isItisARoute(route):door==='B'?isItisBRoute(route):isItisCRoute(route))||
        eastAccess(this.data)?.pack!==itisAReviewed.metro)return
     const contact=atlas.walker(ITAKESKUS,route,stage.city.ground)
@@ -299,7 +304,7 @@ export class MetroClient {
   private itisDMouths(route=eastPortal(this.data,doors.D.id,0)){
     const stage=this.app.stage,atlas=stage.city.east
     const leaves=itisDLeaves(route)
-    if(!stage.itisDPilot||!atlas||!route||!leaves||eastAccess(this.data)?.pack!==itisAReviewed.metro)return
+    if(!(stage.itisDPilot||this.sourceEast?.selected.itisD)||!atlas||!route||!leaves||eastAccess(this.data)?.pack!==itisAReviewed.metro)return
     const contact=atlas.walker(ITAKESKUS,route,stage.city.ground)
     if(!contact)return
     const mouth=(leaf:typeof leaves.outer)=>({station:ITAKESKUS,entrance:leaf.id,group:atlas.itisArtwork,contact,threshold:leaf.threshold})
@@ -334,6 +339,20 @@ export class MetroClient {
     if(index<0)return false
     this.begin({mode:'walk',time:this.app.game.clock,direction:1,index,entrance:route.id},p,route,false,false,owner.mount)
     return this.nativeItis===owner.mount
+  }
+  private enterOwnedItisWest(from:XYZ,to:XYZ,p:NonNullable<Player['game']['walker']>){
+    if(!this.sourceEast?.selected.itisA||this.world)return false
+    for(const door of ['A','B'] as const){
+      const deck=door==='A'?1:0,route=eastPortal(this.data,doors[door].id,deck)
+      if(!route||!crossedStreetPortal({point:route.street,outward:route.outward,halfWidth:.97},from,to,true))continue
+      const choice=itisARouteDecision({mount:this.claimItis(door),target:{station:route.station,entrance:route.id},motion:[from,to]})
+      if((choice.kind!=='normal-itis-a'&&choice.kind!=='normal-itis-b')||choice.phase!=='enter')continue
+      const index=this.service.routes[deck].stations.findIndex(s=>s.id===ITAKESKUS)
+      if(index<0)return false
+      this.begin({mode:'walk',time:this.app.game.clock,direction:deck,index,entrance:route.id},p,route,false,false,choice.mount)
+      return this.nativeItis===choice.mount
+    }
+    return false
   }
   private itisASaveRead(s:MetroSave){
     const stage=this.app.stage, atlas=stage.city.east
@@ -371,7 +390,7 @@ export class MetroClient {
   }
   siiliAMouth(){
     const stage=this.app.stage,atlas=stage.city.east,route=eastPortal(this.data,SIILI_A)
-    if(!stage.siiliAPilot||!atlas||!isSiiliARoute(route)||eastAccess(this.data)?.pack!==siiliAReviewed.metro)return
+    if(!(stage.siiliAPilot||this.sourceEast?.selected.siili)||!atlas||!isSiiliARoute(route)||eastAccess(this.data)?.pack!==siiliAReviewed.metro)return
     const contact=atlas.walker(SIILITIE,route,stage.city.ground)
     if(!contact)return
     return siiliAMountedMouth(atlas.siiliArtwork,contact,route)
@@ -382,17 +401,17 @@ export class MetroClient {
   }
   siiliBMouth(){
     const stage=this.app.stage,atlas=stage.city.east,route=eastPortal(this.data,SIILI_B)
-    if(!stage.siiliBPilot||!atlas||!isSiiliBRoute(route)||eastAccess(this.data)?.pack!==siiliAReviewed.metro)return
+    if(!(stage.siiliBPilot||this.sourceEast?.selected.siili)||!atlas||!isSiiliBRoute(route)||eastAccess(this.data)?.pack!==siiliAReviewed.metro)return
     const contact=atlas.walker(SIILITIE,route,stage.city.ground)
     return contact&&siiliBMountedMouth(atlas.siiliArtwork,contact,route)
   }
   private claimSiiliB(){
     const stage=this.app.stage,portal=this.siiliBMouth()
-    return portal&&validateSiiliBOwnership(cityRevision,eastAccess(this.data)?.pack,stage.scene,stage.city.east!.siiliArtwork,portal)
+    return portal&&validateSiiliBOwnership(cityRevision,eastAccess(this.data)?.pack,stage.scene,stage.city.east!.siiliArtwork,portal,this.sourceEast?.hasSiiliOwner)
   }
   private get siiliJointAtlas(){
     const s=this.app.stage,atlas=s.city.east
-    return s.siiliJointPilot&&atlas?{scene:s.scene,original:atlas.siiliArtwork}:undefined
+    return (s.siiliJointPilot||this.sourceEast?.selected.siili)&&atlas?{scene:s.scene,original:atlas.siiliArtwork}:undefined
   }
   private enterSiiliJoint(from:XYZ,to:XYZ,p:NonNullable<Player['game']['walker']>){
     const atlas=this.siiliJointAtlas
@@ -452,12 +471,16 @@ export class MetroClient {
     const last=this.eastApproach
     const now=this.eastRoutes().length&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z] as XYZ:undefined
     this.eastApproach=now
-    if(stage.localCorridor&&p&&last&&now&&g.pace>.1&&this.enterHertsi(last,now,p)){this.hall.clear();return}
-    if(stage.siiliJointPilot&&p&&last&&now&&g.pace>.1&&this.enterSiiliJoint(last,now,p)){this.hall.clear();return}
-    if(stage.itisCPilot&&p&&last&&now&&g.pace>.1&&this.enterItisC(last,now,p)){this.hall.clear();return}
-    if(stage.itisDPilot&&p&&last&&now&&g.pace>.1&&this.enterItisD(last,now,p)){this.hall.clear();return}
+    if(p&&last&&now&&g.pace>.1){
+      const source=this.sourceEast?.selected
+      if(((stage.localCorridor||source?.hertsi)&&this.enterHertsi(last,now,p))||
+         ((stage.siiliJointPilot||source?.siili)&&this.enterSiiliJoint(last,now,p))||
+         ((stage.itisCPilot||source?.itisC)&&this.enterItisC(last,now,p))||
+         ((stage.itisDPilot||source?.itisD)&&this.enterItisD(last,now,p))||
+         (source?.itisA&&this.enterOwnedItisWest(last,now,p))){this.hall.clear();return}
+    }
     const entry=p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?
-      this.points.find(q=>(!this.restrictedNativeMetro||this.sourceTapiolaH(q.entrance)||mountedNativeStreetEntry(portals,stage.scene,this.data,q.entrance))&&Math.abs(p.y-q.y)<((q.entrance==='n6901808975'||eastStation(q.station))?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
+      this.points.find(q=>(!this.restrictedNativeMetro||this.sourceEast?.canEnter(q.entrance)||this.sourceTapiolaH(q.entrance)||mountedNativeStreetEntry(portals,stage.scene,this.data,q.entrance))&&Math.abs(p.y-q.y)<((q.entrance==='n6901808975'||eastStation(q.station))?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
     if(entry&&entry!==this.pickup){
       const station=this.data.stations.find(s=>s.id===entry.station)!
       const arrow=this.mapLink(entry.entrance)?.towards?' ↑ ':' '
@@ -683,7 +706,7 @@ export class MetroClient {
     return {snap,route}
   }
   async prepareEastRestore(save:MetroSave){
-    if(this.app.stage.localCorridor&&save.mode==='walk'&&save.station===HERTSI)return false
+    if((this.app.stage.localCorridor||this.sourceEast?.selected.hertsi)&&save.mode==='walk'&&save.station===HERTSI)return false
     if(save.kalaA!==undefined&&save.lauttis!==undefined)return false
     if(save.kalaA){
       const native=this.kalaSaveRead(save)
@@ -728,7 +751,7 @@ export class MetroClient {
   }
   restore(save:MetroSave,practice=false){
     if(this.restrictedNativeMetro&&!practice&&save.mode==='walk')return false
-    if(this.app.stage.localCorridor&&save.mode==='walk'&&save.station===HERTSI)return false
+    if((this.app.stage.localCorridor||this.sourceEast?.selected.hertsi)&&save.mode==='walk'&&save.station===HERTSI)return false
     this.resumeIssue=undefined
     if(practice&&!this.separateCabPractice)return false
     const service=practice?this.cabService():this.defaultService
@@ -854,7 +877,7 @@ export class MetroClient {
        start.mode!=='walk'||viaStreet||practice||nativeItis||nativeSiiliA||nativeSiiliB||siiliJointOwner||keilaGOrigin||
        station?.id!==HERTSI||east!==hertsi.route||
        start.entrance!==hertsi.route.id||start.direction!==hertsi.route.deck):
-       this.app.stage.localCorridor&&start.mode==='walk'&&station?.id===HERTSI)return
+       (this.app.stage.localCorridor||this.sourceEast?.selected.hertsi)&&start.mode==='walk'&&station?.id===HERTSI)return
     const door=station&&start.entrance&&this.data.stations.find(s=>s.id===station.id)?.entrances.find(e=>e.id===start.entrance)
     if(station&&start.entrance&&hakaniemiAccess(this.data.week,station.id,start.entrance,door?door.label:undefined)!=='platform'){
       tell('No Metro access from the market-side hall. Use A or B.')
@@ -886,12 +909,12 @@ export class MetroClient {
       const c=get('speech-caption')
       c.textContent=line??''
       c.hidden=!line||!a.settings.captions
-    },Math.floor(Math.random()*0x1000000),stage,openNativeA,openNativeB,hertsi)
+    },Math.floor(Math.random()*0x1000000),stage,openNativeA,openNativeB,hertsi,!!this.sourceEast&&!!(nativeItis||nativeSiiliA||nativeSiiliB))
     const j=this.world.journey
     j.start(fromSouth?{...start,entrance:AALTO_CAMPUS}:start)
     this.nativeHertsi=hertsi
     this.nativeItis=nativeItis
-    const peer=stage.itisWestSharedPilot&&(nativeItis?.door==='A'||nativeItis?.door==='B')&&
+    const peer=(stage.itisWestSharedPilot||this.sourceEast?.itisWest())&&(nativeItis?.door==='A'||nativeItis?.door==='B')&&
       this.claimItis(nativeItis.door==='A'?'B':'A')
     this.itisWestShared=nativeItis&&peer?itisWestConnection(nativeItis,peer):undefined
     this.itisDInHall=false

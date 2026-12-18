@@ -1,3 +1,4 @@
+import {prepareSourceEastAccess} from '../metro/access/source-east-atlas.js'
 import {attachTapiolaHStageOwner,sourceTapiolaHStageFit,tapiolaHDepthRole} from '../metro/tapiola/h-native-factory.js'
 import {harbourNativeSeaCut} from '../metro/west/ruoholahti-street.js'
 import {ruoholahtiWestPublic} from '../metro/access/native-ruoholahti-area.js'
@@ -46,7 +47,7 @@ import {localItisBallastPreview,localItisPlatformPlantPreview} from '../metro/it
 import {localSiiliAPreview} from '../metro/siilitie/a-preview.js'
 import {localSiiliBPreview} from '../metro/siilitie/b-dispatch.js'
 import {localSiiliJointPreview} from '../metro/siilitie/joint-admission.js'
-import {privateSiiliBCabinTerrain} from '../metro/siilitie/b-floor-cut.js'
+import {privateSiiliBCabinTerrain,siiliBCabinTerrainFragment} from '../metro/siilitie/b-floor-cut.js'
 import {activateReleasedEast,decodeEastAsset,eastAccess,eastAsset,nativeStreetPair} from '../metro/east-access/contract.js'
 import {canSharpen,createCadence} from './cadence.js'
 import {createSignals} from '../opastin/index.js'
@@ -219,6 +220,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let portals:StreetPortals|undefined=localCorridor?.registry
   let preparedStreet:PreparedNativeStreetStage|undefined
   let sourceHertsi:Awaited<ReturnType<typeof prepareSourceHertsiArt>>|undefined
+  const nativeRoomFailures=new Map<string,string>()
   if(localCorridor)metro=localCorridor.metro
   const kuloRelease=await releaseP
   const kuloLayout=!localCorridor&&local&&exactManifest?fitKulosaariPrivate(metro,kuloRelease,location):undefined
@@ -248,14 +250,23 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         preparedStreet=await publicStreet.prepare({files:kuloRelease,metro,scene,footing:new Ground(meta,paths,section),surfaceKeys})
       }
       candidates=(preparedStreet?.build??publicStreet.build)(quality,metro.stations,artwork,admission.doors)
-      portals=new StreetPortals(bindNativeStreetDoors(admission.doors,candidates),continuous,surfaceKeys,
-        new Set(admission.doors.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
-        new Set(admission.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
-      registerNativeStreetRenderers(portals,scene,metro,location,{revision:cityRevision,appSource:metroSource},publicStreet.contract)
+      for(const [id,why] of preparedStreet?.unavailable??[])nativeRoomFailures.set(id,why)
+      if(nativeRoomFailures.size)console.warn('Held native Metro entrances',JSON.stringify(Object.fromEntries(nativeRoomFailures)))
+      const available=admission.doors.filter(d=>!nativeRoomFailures.has(d.entrance))
+      portals=new StreetPortals(bindNativeStreetDoors(available,candidates),continuous,surfaceKeys,
+        new Set(available.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
+        new Set(available.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
+      registerNativeStreetRenderers(portals,scene,metro,location,{revision:cityRevision,appSource:metroSource},publicStreet.contract,nativeRoomFailures)
       if(preparedStreet&&kuloRelease){
         const exactPortals=portals
-        sourceHertsi=await prepareSourceHertsiArt(kuloRelease,metro,scene,t=>exactPortals.fitTile(t))
-        if(sourceHertsi.tileKeys.some(k=>preparedStreet?.tileBytes(k)))throw Error('Native train art overlaps a street source tile')
+        try{
+          sourceHertsi=await prepareSourceHertsiArt(kuloRelease,metro,scene,t=>exactPortals.fitTile(t))
+          if(sourceHertsi.tileKeys.some(k=>preparedStreet?.tileBytes(k)))throw Error('Native train art overlaps a street source tile')
+        }catch(error){
+          sourceHertsi=undefined
+          nativeRoomFailures.set('herttoniemi-train-art',String(error))
+          console.warn('Held Herttoniemi train art',error)
+        }
         kulosaariNative=portals.doors.find(d=>d.entrance===sourceKulosaariADoor.entrance)
       }
     }catch(error){
@@ -323,7 +334,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const streetAccess=portals?{portals,doors}:undefined
   const kalaDoors=portals?.atStation('1000107')??[]
   const nativeKalaFit=!!localCorridor||admission.mode==='public'&&!!metro&&sourceKalaStageFit(portals,scene,metro)
-  const siiliTerrain=exactManifest&&privateSiiliBCabinTerrain(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search)
+  const eastPrep=preparedStreet&&kuloRelease&&metro?await prepareSourceEastAccess(kuloRelease,metro,scene,
+    {hertsi:true,siili:true,itis:['AB','C','D']}).catch(error=>{console.warn('Original East Metro owners unavailable',error);return undefined}):undefined
+  const siiliTerrain=eastPrep?.selected.siili?siiliBCabinTerrainFragment:
+    exactManifest&&privateSiiliBCabinTerrain(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search)
   const streetTerrain=components.filter(d=>d.nearTerrainFragment&&(d.station!==universityStation||d===universityDepthOwner))
   const nearTerrain=hShaft||streetTerrain.length?(x:number,z:number,size:number)=>
     (siiliTerrain?.(x,z,size)??'')+streetTerrain.map(d=>d.nearTerrainFragment?.(x,z,size)??'').join('')+
@@ -354,14 +368,21 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // Detached eastern approaches are not street collision providers in this
   // incident scope. Closed lips keep the same ordinary sidewalk, not a portal.
   const closedEast=restrictedNativeMetro?eastAccess(metro)?.routes.filter(r=>!portals?.canEnter(r.id)):undefined
-  if(restrictedNativeMetro)city.ground.eastAccess=undefined
+  let sourceEast:ReturnType<NonNullable<typeof eastPrep>['mount']>|undefined
+  if(restrictedNativeMetro){
+    city.ground.eastAccess=undefined
+    if(city.east&&eastPrep)try{
+      sourceEast=eastPrep.mount(city.east,city.ground,city.layers.landmarks)
+      city.ground.eastAccess=sourceEast.surface
+    }catch(error){console.warn('Original East Metro hall not mounted',error)}
+  }
   if(aaltoA){fitAaltoAShell(city.aalto.group);fitAaltoAPortal(city.jokeri.group)}
   if(aaltoSouth)fitAaltoSouthFacade(city.aalto.group)
   if(centralStreet)scene.add(centralStreet.bank.group)
   if(portals)scene.add(...components.map(d=>d.group))
   const sourceTapiolaHDoor=stagedH&&nativeCenter&&attachTapiolaHStageOwner(stagedH,scene,nativeCenter,city)?stagedH:undefined
   if(portals||closedEast?.length)city.ground.passageContact=(from,x,z)=>{
-    if(closedEast?.some(r=>crossedStreetPortal({point:r.street,outward:r.outward,halfWidth:1.32},from,[x,from[1],z],true)))return false
+    if(closedEast?.some(r=>!sourceEast?.canEnter(r.id)&&crossedStreetPortal({point:r.street,outward:r.outward,halfWidth:1.32},from,[x,from[1],z],true)))return false
     return portals?.pavement(from,x,z)
   }
   if(portals&&components.some(d=>d.streetSurface))city.ground.passageSurface=portals
@@ -721,10 +742,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     localKalaContinue(cityRevision,location.hostname,location.search)
   const lauttisContinuePilot=!!exactManifest&&!nativeRoomCheckpointQuarantine&&!itisDPilot&&!itisAPilot&&!itisBPilot&&!itisCPilot&&!siiliAPilot&&!siiliBPilot&&
     localLauttisMallContinue(cityRevision,location.hostname,location.search)
-  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,metroUnavailable,restrictedNativeMetro,
+  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,metroUnavailable,restrictedNativeMetro,nativeRoomFailures,
     hakaniemiNativeDepth,kamppiEastNativeDepth,universityDepthOwner,itisAPilot,itisBPilot,itisCPilot,itisDPilot,itisWestSharedPilot,siiliJointPilot,siiliAPilot,siiliBPilot,
     kalaContinuePilot,lauttisContinuePilot,lauttisJointPilot,nativeRoomCheckpointQuarantine,
-    streetAccess,centralStreet,kulosaariNative,localCorridor,sourceTapiolaHDoor,metroApproaches:localCorridor?paths.metrosilta:undefined,keilaFStation:fFit?fStation:undefined,surface,fleet,life,marine,hetki,signals,track,layers,forward,
+    streetAccess,centralStreet,kulosaariNative,localCorridor,sourceTapiolaHDoor,sourceEast,metroApproaches:localCorridor?paths.metrosilta:undefined,keilaFStation:fFit?fStation:undefined,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,frame,frameSharedWalk,frameSharedMetroRide,beginSharedMetroCab,frameSharedMetroCab,endSharedMetroCab,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 

@@ -52,9 +52,10 @@ export function siiliBMountedMouth(group:Portal['group'],contact:Portal['contact
 function supported(p:Portal,from:Point,to:Point){
   const y=p.contact.floor(from,to[0],to[2]);return y!==undefined&&Math.abs(y-to[1])<.055&&!p.contact.obstructed(from,[to[0],y,to[2]])
 }
-export function validateSiiliBOwnership(release:string|undefined,metro:string|undefined,scene:Scene,original:Portal['group'],p:Portal){
+export function validateSiiliBOwnership(release:string|undefined,metro:string|undefined,scene:Scene,original:Portal['group'],p:Portal,
+  sameSourceOwner?:(stage:Scene,group:Portal['group'])=>boolean){
   const gate=siiliBThreshold(),b=siiliThresholds.b
-  if(release!==siiliAReviewed.release||metro!==siiliAReviewed.metro||p.entrance!==SIILI_B||p.station!==SIILITIE||
+  if((release!==siiliAReviewed.release&&!sameSourceOwner?.(scene,original))||metro!==siiliAReviewed.metro||p.entrance!==SIILI_B||p.station!==SIILITIE||
     p.group!==original||!aboard(original,scene)||p.threshold.halfWidth!==gate.halfWidth||
     Math.cos(p.threshold.outward-gate.outward)<.999||
     Math.hypot(...p.threshold.point.map((x,i)=>x-gate.point[i]))>.018)return

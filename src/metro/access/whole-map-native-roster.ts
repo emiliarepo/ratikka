@@ -1,6 +1,7 @@
 import {assembleNativeStreetRelease,type NativeStreetFactoryGroup} from './native-release-factory.js'
 import {remediationNativeStreetContract,remediationNativeStreetGroups} from './native-release-config.js'
-import type {NativeStreetActivation,NativeStreetDoor} from './native-activation.js'
+import {disposeUnadmittedNativeStreet,type NativeStreetActivation,type NativeStreetDoor} from './native-activation.js'
+import type {StreetPortal} from './street-portal.js'
 import {lauttasaariWestFactory,lauttasaariWestReviewDoors} from '../west/lauttasaari-west-factory.js'
 import {centralAreaFactories,centralExpandedK1,centralK1AdditionalDoors} from './native-central-area.js'
 import {prepareSourceSornainenA,sourceSornainenADoor} from './source-sorn-a.js'
@@ -34,27 +35,64 @@ export const wholeMapNativeStreetRelease:NativeStreetActivation={
   contract:wholeContract,
   build(){throw Error('Whole-map street roster must prepare against the original city before mounting')},
   async prepare({files,metro,scene,footing,surfaceKeys}){
-    const sorn=await prepareSourceSornainenA(files,metro,scene,footing,surfaceKeys)
     const previous={stations:metro.stations,directions:metro.directions}
-    let kulo:Awaited<ReturnType<typeof prepareSourceKulosaariA>>|undefined
-    const dispose=()=>{
+    const unavailable=new Map<string,string>()
+    const mark=(ids:readonly string[],error:unknown)=>{
+      for(const id of ids)unavailable.set(id,error instanceof Error?error.message:String(error))
+    }
+    const sorn=await prepareSourceSornainenA(files,metro,scene,footing,surfaceKeys).catch(error=>{
+      mark([sourceSornainenADoor.entrance],error);return undefined
+    })
+    let kulo=await prepareSourceKulosaariA(files,metro,scene,footing,surfaceKeys).catch(error=>{
+      mark([sourceKulosaariADoor.entrance],error);return undefined
+    })
+    const owners=[sorn,kulo].filter(x=>x!==undefined)
+    const tiles=new Map<string,(typeof owners)[number]>()
+    for(const owner of owners)for(const key of owner.tileKeys){
+      if(tiles.has(key)){
+        owner.dispose();mark(owner.factory.entrances,'Two native rooms claim the same source tile')
+      }else tiles.set(key,owner)
+    }
+    const groups=[...staticGroups,...owners.map(p=>p.factory)]
+    if(kulo&&!unavailable.has(sourceKulosaariADoor.entrance)){
+      // Preserve the single data object and its original service/stop
+      // objects. The measured grade is only applied for this owned island.
+      metro.stations=kulo.stations;metro.directions=kulo.directions
+    }
+    const forgetGrade=()=>{
       if(kulo&&metro.stations===kulo.stations&&metro.directions===kulo.directions)
         Object.assign(metro,previous)
-      kulo?.dispose();sorn.dispose()
     }
-    try{
-      const grade=kulo=await prepareSourceKulosaariA(files,metro,scene,footing,surfaceKeys)
-      const owners=[sorn,grade] as const
-      const tileOwner=new Map<string,(typeof owners)[number]>()
-      for(const owner of owners)for(const key of owner.tileKeys){
-        if(tileOwner.has(key))throw Error('Two native rooms claim the same source tile')
-        tileOwner.set(key,owner)
-      }
-      const {build}=assembleNativeStreetRelease(wholeContract,[...staticGroups,...owners.map(p=>p.factory)])
-      // One shared Metro data object: only the verified grade changes, not
-      // the timetable, service, stop objects, journey or scene.
-      metro.stations=grade.stations;metro.directions=grade.directions
-      return {build,tileBytes:key=>tileOwner.get(key)?.tileBytes(key),dispose}
-    }catch(error){dispose();throw error}
+    let built=false
+    return {
+      unavailable,
+      build(quality,stations,artwork,exactDoors){
+        if(built||exactDoors!==wholeContract.doors)throw Error('Wrong or repeated native Stage roster')
+        built=true
+        const ready:StreetPortal[]=[],claimed=new Set<StreetPortal['group']>()
+        for(const group of groups){
+          if(group.entrances.some(id=>unavailable.has(id)))continue
+          const sub={...wholeContract,doors:exactDoors.filter(d=>group.entrances.includes(d.entrance))}
+          let made:readonly StreetPortal[]=[]
+          try{
+            made=assembleNativeStreetRelease(sub,[group]).build(quality,stations,artwork,sub.doors)
+            if(made.some(d=>claimed.has(d.group)))throw Error('Native Stage component already claimed')
+            ready.push(...made)
+            for(const p of made)claimed.add(p.group)
+          }catch(error){
+            disposeUnadmittedNativeStreet(made.filter(p=>!claimed.has(p.group)))
+            mark(group.entrances,error)
+            owners.find(p=>p.factory===group)?.dispose()
+            if(kulo?.factory===group){forgetGrade();kulo=undefined}
+          }
+        }
+        return ready
+      },
+      tileBytes:key=>{
+        const owner=tiles.get(key)
+        return owner&&!owner.factory.entrances.some(id=>unavailable.has(id))?owner.tileBytes(key):undefined
+      },
+      dispose(){forgetGrade();for(const owner of owners)owner.dispose()},
+    }
   },
 }
