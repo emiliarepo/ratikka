@@ -6,7 +6,11 @@ import type {NativeStreetDoor} from '../access/native-activation.js'
 import type {Point} from '../stations/frame.js'
 
 const station='1000106'
-function door(label:string,entrance:string,point:Point,outward:number,halfWidth:number):NativeStreetDoor{
+const square=['Vaasanpuistikko','Vasaskvären'] as const,hameentie=['Hämeentie','Tavastvägen'] as const
+export const kurviStreets={A:square,B:square,C:hameentie,D:['Helsinginkatu','Helsingegatan'],E:hameentie} as const
+type KurviDoor=NativeStreetDoor & {readonly label:keyof typeof kurviStreets}
+
+function door(label:KurviDoor['label'],entrance:string,point:Point,outward:number,halfWidth:number):KurviDoor{
   const threshold:StreetThreshold={point,outward,halfWidth}
   return {entrance,station,label,surfaceKey:'8-0',threshold,owner:{kind:'packed',packedId:entrance},renderer:'east-station-native'}
 }
@@ -20,7 +24,7 @@ export const kurviDoors=[
   door('E','n249348934',[909,19.33,-1972.3],1.14,1.27),
 ] as const
 
-export function kurviEntrance(door:NativeStreetDoor,ground:Pick<Ground,'surface'>){
+export function kurviEntrance(door:KurviDoor,ground:Pick<Ground,'surface'>){
   const {point:[x,y,z],outward,halfWidth}=door.threshold
   const axis:Plan=[-Math.sin(outward),Math.cos(outward)]
   const at=(d:number)=>add([x,z],axis,d)

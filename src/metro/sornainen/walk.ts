@@ -6,7 +6,7 @@ import type {SornainenNorthApron} from './north-apron.js'
 import type {kurviLifts,kurviPassages} from './kurvi.js'
 
 export function kurviWalk(strips:readonly Passage[],apron:SornainenNorthApron,cars:ReturnType<typeof kurviLifts>,inclines:InclineCar[],
-                           entries:ReturnType<typeof kurviPassages>['entrances'],readers:Plan[]){
+                           entries:ReturnType<typeof kurviPassages>['entrances'],obstacles:Plan[]){
   const streets=strips.filter(s=>s.kind==='street'),toe=apron.stations[0]
   const nearToe=(at:Point)=>Math.abs(at[1]-apron.floorY)<.19&&dist([at[0],at[2]],toe)<4.69
   const carAt=(p:Point)=>cars.find(c=>c.contains(c.local(p)))
@@ -26,7 +26,7 @@ export function kurviWalk(strips:readonly Passage[],apron:SornainenNorthApron,ca
     })
   }
   function supported(p:Plan,y:number){
-    if(readers.some(r=>dist(r,p)<.36))return false
+    if(obstacles.some(r=>dist(r,p)<.36))return false
     for(const [a,b] of [[.28,0],[-.28,0],[0,.28],[0,-.28]]){
       const q:Plan=[p[0]+a,p[1]+b]
       if(strips.some(s=>Math.abs(y-s.y)<Math.abs(s.rise)+.42&&inPassage(s,q))||

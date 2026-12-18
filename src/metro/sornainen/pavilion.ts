@@ -33,6 +33,9 @@ export function pavilion(group:Group,art:Batch,landing:Passage,stair:Passage){
     for(let i=0;i<7;i++){
       const s=.24+i*1.38,t=s+1.38
       pane(glass,at(s,w),at(t,w),sill,lintel,0x88afba)
+      pane(glass,at(s+.055,w-dir*.01),at(s+.17,w-dir*.01),sill,lintel,0xd1e4e6)
+      pane(art,at(s,w),at(t,w),sill,sill+.062,flashing)
+      pane(art,at(s,w),at(t,w),lintel-.08,lintel,flashing)
       const [x,z]=at(s,w)
       art.box(x,sill-.067,z,.091,lintel-sill+.12,.091,silver)
     }
@@ -53,8 +56,24 @@ export function pavilion(group:Group,art:Batch,landing:Passage,stair:Passage){
       art.box(x,19.87,z,.136,3.6,.136,silver)
     }
   }
+  for(let s=.38;s<10;s+=2.38){
+    const l=at(s,-2.88),r=at(s,2.88),u=at(s+.115,-2.88),v=at(s+.115,2.88)
+    pane(art,l,r,lintel-.155,lintel,flashing)
+    pane(art,u,v,lintel-.155,lintel,flashing)
+    sheet(l,r,v,u,lintel-.155,silver)
+    sheet(at(s+.022,-2.58),at(s+.022,2.58),at(s+.093,2.58),at(s+.093,-2.58),lintel-.157,0xfffffa)
+  }
   const left=sample(stair,end,0),right=sample(stair,end,1)
   pane(art,left,right,cap+2.94,lintel,0xd3cdbf)
+  for(const k of [-1,1]){
+    const p=(s:number,v:number)=>add(add(stair.start,stair.axis,s),normal(stair.axis),v*k)
+    const a=p(wellLength-.031,.055),b=p(wellLength-.031,1.817)
+    pane(art,a,b,sill-.067,sill+.016,silver)
+    for(let i=0;i<12;i++){
+      const v=.055+1.76*i/12
+      pane(art,p(wellLength-.038,v),p(wellLength-.038,v+.047),sill+i*.146,sill+(i+1)*.146,silver)
+    }
+  }
   for(let i=0;i<38;i++){
     const a=add(left,stair.axis,-.016),b=add(right,stair.axis,-.016)
     pane(art,a,b,sill+.06*i,sill+.06*i+.036,flashing)

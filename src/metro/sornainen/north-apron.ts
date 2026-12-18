@@ -1,10 +1,11 @@
-import {terrazzo} from '../stations/finishes.js'
-import {section as rim,unit} from '../access/passage.js'
+import {paint,terrazzo} from '../stations/finishes.js'
+import {add,mix,normal,section as rim,unit} from '../access/passage.js'
 import {Group} from 'three'
 import {Batch,stationFrame,type Point,type Station} from '../stations/frame.js'
 import type {StationContact} from '../access/walk-surface.js'
 
 export const longTop=[805.905,-1994.870] as const
+export const bankLanes=[-1,-1,1] as const
 export const bankHalf=2.40,lobbyWidth=4.42
 const perimeter=[
   [729.7,-6,-1805.5709],[786.9209,-6,-1911.0496],[750.9038,-6,-1929.88],[694.2217,-6,-1824.1108]
@@ -55,6 +56,7 @@ export function createSornainenNorthApron(station:Station){
   }
   const spokes=[[radius,0],[-radius,0],[0,radius],[0,-radius],[radius*.707,radius*.707],
       [-radius*.707,radius*.707],[radius*.707,-radius*.707],[-radius*.707,-radius*.707]] as const
+  const posts=[-bankHalf,-bankHalf/3,bankHalf/3,bankHalf].map(v=>add(add(comb,axis,-.116),normal(axis),v))
   const canStand=(x:number,z:number)=>raw(x,z)&&spokes.every(([a,b])=>raw(x+a,z+b)||
     acrossEnd(bands[0],bands[1].a,x+a,z+b)||acrossEnd(inner,bands.at(-1)!.a,x+a,z+b))
   const owns=(p:Point)=>Math.abs(p[1]-y)<=.028&&canStand(p[0],p[2])
@@ -85,14 +87,40 @@ export function createSornainenNorthApron(station:Station){
   const pt=(p:XZ,r:number):Point=>[p[0],y+r,p[1]]
   const granite=typeof document==='undefined'?undefined:terrazzo().stone
   const slabs=new Batch(p=>p,granite,undefined,([x,,z])=>[(x+z*.55)/3.12,(z-x*.55)/3.12])
-  const dark=0x4a4240,stone=0xd4cbbc,yellow=0xea9d0e,soffit=0x18181e,white=0xfff5ec
+  const dark=0x454344,stone=0xdedacc,yellow=0xeaa218,soffit=0x16151a,white=0xfffdf6
+  const bloom=typeof document==='undefined'?undefined:paint(128,128,c=>{
+    const radial=c.createRadialGradient(64,64,0,64,64,64)
+    radial.addColorStop(0,'#fff')
+    radial.addColorStop(.38,'#ffffff6a')
+    radial.addColorStop(1,'#ffffff00')
+    c.fillStyle=radial
+    c.fillRect(0,0,128,128)
+  })
+  const reflections=new Batch(p=>p,bloom)
+  for(const [x,z] of posts){
+    art.box(x,y,z,.14,.035,.14,0x626568)
+    art.box(x,y+.035,z,.078,1.08,.078,0xcac9c2)
+    art.box(x,y+.62,z,.086,.32,.086,0x225d92)
+    for(const dy of [.67,.78,.89])art.box(x,y+dy,z,.088,.038,.088,white)
+    art.box(x,y+1.01,z,.092,.18,.092,0x262528)
+  }
   const qu=(a:XZ,b:XZ,c:XZ,d:XZ,h:number,color:number,light?:number[])=>
     art.quad(pt(a,h),pt(b,h),pt(c,h),pt(d,h),color,light)
   for(let i=1;i<bands.length;i++){
     const a=bands[i-1],b=bands[i],lo=(d:Band,t:number):XZ=>
       [d.left[0]+(d.right[0]-d.left[0])*t,d.left[1]+(d.right[1]-d.left[1])*t]
     const distance=Math.hypot(a.a[0]-b.a[0],a.a[1]-b.a[1]),n=6
-    const mix=(p:XZ,q:XZ,t:number):XZ=>[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]
+    const at=(s:number,t:number)=>mix(lo(a,t),lo(b,t),s)
+    const glint=(s:number,t:number,w:number,h:number,c:number,elevation=.008)=>{
+      reflections.quad(pt(at(s-h,t-w),elevation),pt(at(s-h,t+w),elevation),
+        pt(at(s+h,t+w),elevation),pt(at(s+h,t-w),elevation),c)
+    }
+    for(const [j,lane] of bankLanes.entries()){
+      const t=.5-(j-1)*bankHalf/(3*width),tint=lane===1?0xff5843:0x2bfabe
+      glint(.42,t,.052,.42,tint)
+      glint(.17,t,.062,.105,tint,head-.146)
+    }
+    for(const t of [.18,.36,.5,.64,.82])glint(.44,t,.055,.48,white)
     const floor=(u:number,v:number,l:number,r:number,c:number,before:number,after:number)=>{
       const p=(s:number,t:number)=>pt(mix(lo(a,t),lo(b,t),s),0)
       slabs.quad(p(u,l),p(u,r),p(v,r),p(v,l),c,[before,after,after*.90,before*.87])
@@ -100,7 +128,7 @@ export function createSornainenNorthApron(station:Station){
     for(let j=0;j<n;j++){
       const x=j/n,z=(j+1)/n,t=x+.148/n
       const light=.98+.13*Math.cos(j*1.7)
-      const inset=j<=2?0:.091
+      const inset=j<=1?0:.091
       for(const [l,r,g,h] of [[0,.09,.43,.75],[.09,.5,.75,1.31],[.5,.91,1.31,.75],[.91,1,.75,.43]]){
         floor(t,z,l,r,stone,g*light,h*light)
         floor(x,t,l,r,(l===0||r===1)&&inset?stone:0x685954,g*light,h*light)
@@ -108,9 +136,9 @@ export function createSornainenNorthApron(station:Station){
     }
     qu(a.left,b.left,b.right,a.right,head,soffit)
     for(const side of ['left','right'] as const){
-      const wall=(start:number,end:number,low:number,high:number,c:number)=>{
+      const wall=(start:number,end:number,low:number,high:number,c:number,lit=[.64,.67,.95,.9])=>{
         const u=mix(a[side],b[side],start),v=mix(a[side],b[side],end)
-        art.quad(pt(u,low),pt(v,low),pt(v,high),pt(u,high),c,[.64,.67,.95,.9])
+        art.quad(pt(u,low),pt(v,low),pt(v,high),pt(u,high),c,lit)
       }
       wall(0,1,0,.39,dark)
       wall(0,1,.39,.45,0x73706c)
@@ -123,23 +151,42 @@ export function createSornainenNorthApron(station:Station){
         wall(end,(j+1)/panels,.45,2.25,dark)
         for(let r=0;r<3;r++){
           const h=.45+r*.6
-          wall(start,end,h,h+.587,yellow)
+          const tint=.49+.057*r+.12*Math.sin(2.15*j)
+          wall(start,end,h,h+.47,yellow,[tint,tint+.08,tint+.26,tint+.23])
+          wall(start,end,h+.47,h+.568,yellow,[tint+.23,tint+.26,tint+.45,tint+.33])
+          wall(start,end,h+.568,h+.587,0xffcb51,[tint+.42,tint+.52,tint+.24,tint+.19])
           wall(start,end,h+.587,h+.592,0xb46a12)
           wall(start,end,h+.592,h+.6,soffit)
         }
       }
     }
-    const panels=Math.max(1,Math.round(distance/2.42))
+    const panels=Math.max(1,Math.round(distance/1.94))
     const strip=(s:number,t:number,l:number,r:number,h:number,c:number)=>
       qu(mix(lo(a,l),lo(b,l),s),mix(lo(a,r),lo(b,r),s),mix(lo(a,r),lo(b,r),t),mix(lo(a,l),lo(b,l),t),h,c)
     for(let j=0;j<panels;j++){
-      for(const t of [0,.5])strip((j+t)/panels,(j+t+.094)/panels,0,1,head-.11,0x353439)
-      for(const k of [.13,.5,.87])strip(j/panels,(j+1)/panels,k-.01,k+.01,head-.079,0x2d2c2d)
+      for(const t of [0,.5]){
+        const s=(j+t)/panels,u=s+.094/panels
+        strip(s,u,0,1,head-.11,0x39363a)
+        for(const v of [s,u])art.quad(pt(at(v,0),head-.11),pt(at(v,1),head-.11),
+          pt(at(v,1),head),pt(at(v,0),head),0x2e2c31,[.97,.94,.46,.43])
+      }
+      for(const k of [.13,.5,.87]){
+        strip(j/panels,(j+1)/panels,k-.01,k+.01,head-.118,0x272529)
+        strip(j/panels,(j+1)/panels,k+.009,k+.01,head-.121,0x656562)
+      }
       strip((j+.2)/panels,(j+.36)/panels,.026,.974,head-.136,0x5b5550)
       for(let k=0;k<6;k++){
         const w=.936/6,l=.032+k*w
         strip((j+.226)/panels,(j+.33)/panels,l+.002,l+w-.002,head-.145,white)
       }
+    }
+    for(const t of [.095,.183]){
+      const lo=head-.33,hi=head-.035
+      for(const k of [t,t+.031])art.quad(pt(at(k,0),lo),pt(at(k,1),lo),pt(at(k,1),hi),pt(at(k,0),hi),
+        0x918675,[.71,.62,.34,.29])
+      strip(t,t+.031,0,1,lo,0x786c5e)
+      strip(t-.002,t+.033,0,1,lo-.03,0xaba08f)
+      strip(t+.01,t+.021,.094,.906,lo-.045,white)
     }
     for(let j=0;j<52;j++){
       const q=.075+j*.0164
@@ -147,11 +194,11 @@ export function createSornainenNorthApron(station:Station){
     }
     art.quad(pt(a.left,2.97),pt(a.right,2.97),pt(a.right,head),pt(a.left,head),soffit)
   }
-  const releaseFloor=slabs.finish(group),dispose=art.finish(group)
+  const releaseFloor=slabs.finish(group),dispose=art.finish(group),releaseGlow=reflections.finish(group,.21)
   const result=Object.freeze({group,contact,headroom:head-.035,wallHalf:width,
     floorY:y,stations:centres,sections:rows,toeSection:Object.freeze({left,right}),contains:owns,canStand,
     bodyFoot:(u:number,v:number)=>world([u,0,v]),
-    dispose(){issued.delete(result);group.removeFromParent();releaseFloor();granite?.dispose();dispose()},
+    dispose(){issued.delete(result);group.removeFromParent();releaseFloor();granite?.dispose();releaseGlow();bloom?.dispose();dispose()},
   })
   issued.set(result,station)
   return result
