@@ -23,10 +23,13 @@ const lock:NativeRoomCheckpointLock<typeof version,typeof asset,KalaDoor>={v:ver
 export type KalaSnapshot=NativeRoomCheckpoint<typeof version,typeof asset,KalaDoor>
 export const isKalaSnapshotLike=(v:unknown):v is KalaSnapshot=>isNativeRoomCheckpointLike(v,lock)
 
-export function kalaOrigin(scene:Scene,doors:readonly StreetPortal[],id:unknown){
-  const expanded=doors.length===4&&kalaExtensions.every(e=>doors.some(d=>d.entrance===e.entrance&&d.label===e.label&&
+export function expandedKalaFit(doors:readonly StreetPortal[]){
+  return doors.length===4&&kalaExtensions.every(e=>doors.some(d=>d.entrance===e.entrance&&d.label===e.label&&
     d.threshold.halfWidth===e.threshold.halfWidth&&d.threshold.outward===e.threshold.outward&&
     d.threshold.point.every((v,i)=>v===e.threshold.point[i])))
+}
+export function kalaOrigin(scene:Scene,doors:readonly StreetPortal[],id:unknown){
+  const expanded=expandedKalaFit(doors)
   if(!expanded&&doors.length!==2)return
   if(!isDoor(id)&&!(expanded&&kalaExtensions.some(e=>e.entrance===id)))return
   if(![kalaNorthA,kalaSouthA].every(key=>doors.some(d=>d.entrance===key&&kalaAnchor(d))))return

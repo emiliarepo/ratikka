@@ -365,7 +365,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     nativeKalaFit||(qaFlags.has('kalasatama-south-lift')&&kalaDoors.some(d=>d.contact.advanceSupport)),
     !!exactManifest&&localItisBallastPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
     !!exactManifest&&localItisPlatformPlantPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
-    !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):(preparedStreet||sourceHertsi)?(key=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key)):undefined,!!stagedH)
+    !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):(preparedStreet||sourceHertsi)?(key=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key)):undefined,!!stagedH,
+    nativeKalaFit&&kalaDoors.length===4)
   localCorridor?.hertsi.mount(city.layers.landmarks)
   sourceHertsi?.mount(city.layers.landmarks)
   // Detached eastern approaches are not street collision providers in this

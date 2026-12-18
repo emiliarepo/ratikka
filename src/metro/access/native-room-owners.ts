@@ -9,7 +9,7 @@ import {centralCompassNativeOrigin,centralPavilionNativeOrigin} from '../central
 import {centralStreetStation} from '../central/street-runtime.js'
 import type {Scene} from 'three'
 import type {MetroData} from '../data.js'
-import {kalaAnchor,kalaOrigin} from '../kalasatama/checkpoint.js'
+import {expandedKalaFit,kalaAnchor,kalaOrigin} from '../kalasatama/checkpoint.js'
 import {kalaNorthA,kalaSouthA,kalaStreetStation} from '../kalasatama/street-a.js'
 import {lauttaBStation,lauttisMallNativeOrigin,lauttisUpperWest} from '../west/lauttasaari-b-admission.js'
 import {ownsNativeStreetRenderer,stagedNativeStreetRenderer} from './native-renderer.js'
@@ -17,12 +17,14 @@ import type {StreetPortal,StreetPortals} from './street-portal.js'
 
 function fittedKalaPair(portals:StreetPortals|undefined){
   const doors=portals?.atStation(kalaStreetStation)
-  if(!doors||doors.length!==2)return
+  if(!doors||doors.length!==2&&!expandedKalaFit(doors))return
   const n=doors.find(d=>d.entrance===kalaNorthA),s=doors.find(d=>d.entrance===kalaSouthA)
   if(!n||!s||!n.aboveGround||!s.aboveGround||!kalaAnchor(n)||!kalaAnchor(s)||
      !n.platformDeckAt||n.platformDeckAt!==s.platformDeckAt||n.group!==s.group||n.contact!==s.contact||
      !n.contact.advanceSupport||!n.contact.interaction)return
+  if(!doors.every(d=>d.group===n.group&&d.contact===n.contact&&d.platformDeckAt===n.platformDeckAt&&d.aboveGround))return
   const names=n.group.children.map(c=>c.name)
+  if(doors.length===4&&!names.includes('Kalasatama B · REDI Sköne C · Stadi D'))return
   if(!names.includes('Kalasatama A: north public lift shaft')||
      !names.includes('Kalasatama A: south public lift shaft'))return
   return doors

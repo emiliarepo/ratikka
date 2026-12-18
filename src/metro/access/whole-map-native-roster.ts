@@ -5,6 +5,7 @@ import type {StreetPortal} from './street-portal.js'
 import {centralAreaFactories,centralExpandedK1,centralK1AdditionalDoors} from './native-central-area.js'
 import {prepareSourceSornainenA,sourceSornainenDoors} from './source-sorn-a.js'
 import {prepareSourceKulosaariA,sourceKulosaariADoor} from '../kulosaari/native-a.js'
+import {kalaAdditionalDoors,kalaStreetGroup} from './native-kalasatama.js'
 import {westRooms} from './native-west.js'
 import {ruoholahtiWestPublic} from './native-ruoholahti-area.js'
 
@@ -19,13 +20,13 @@ export interface OwnedStreetRoom extends NativeStreetFactoryGroup {
 
 const centralStation='1000103'
 const centralBase=remediationNativeStreetContract.doors.filter(d=>d.station===centralStation)
-const incidentOtherGroups=remediationNativeStreetGroups.filter(g=>g.name!=='central-compass-and-k1')
+const incidentOtherGroups=remediationNativeStreetGroups.filter(g=>g.name!=='central-compass-and-k1'&&g.name!=='kalasatama-original-dual-lift')
 export const reviewedCorridorRoomAdditions:readonly OwnedStreetRoom[]=[...westRooms,...centralAreaFactories,ruoholahtiWestPublic]
 const staticContract={
   ...remediationNativeStreetContract,
-  doors:[...remediationNativeStreetContract.doors,...centralK1AdditionalDoors,...reviewedCorridorRoomAdditions.flatMap(group=>group.doors)],
+  doors:[...remediationNativeStreetContract.doors,...centralK1AdditionalDoors,...kalaAdditionalDoors,...reviewedCorridorRoomAdditions.flatMap(group=>group.doors)],
 }
-const staticGroups=[centralExpandedK1(centralBase),...incidentOtherGroups,...reviewedCorridorRoomAdditions]
+const staticGroups=[centralExpandedK1(centralBase),...incidentOtherGroups,kalaStreetGroup,...reviewedCorridorRoomAdditions]
 export const synchronousCorridorRooms=assembleNativeStreetRelease(staticContract,staticGroups)
 const wholeContract={...staticContract,doors:[...staticContract.doors,...sourceSornainenDoors,sourceKulosaariADoor]}
 export const wholeMapNativeStreetRelease:NativeStreetActivation={
