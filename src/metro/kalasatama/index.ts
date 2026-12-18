@@ -4,7 +4,7 @@ import {CanvasTexture,Group,RepeatWrapping,SRGBColorSpace,Vector3,type Object3D,
 import {Batch,type Point,type Obstacle} from '../stations/frame.js'
 
 const ink=0x202c34,steel=0x71838a,oak=0xc58a50
-const rows=['','2   Itäkeskus   Östra centrum','1   Keskusta   Centrum','','']
+const rows=['','2   Itäkeskus   Östra centrum','1   Keskusta   Centrum','','','','']
 
 function texture(width:number,height:number,draw:(c:CanvasRenderingContext2D)=>void){
   if(typeof document==='undefined')return
@@ -58,7 +58,7 @@ export function originalKalasatamaCabPlatform(source:object,scene:Scene,landmark
   if(!duplicate)return recorded
 }
 
-export function createKalasatama(quality:'light'|'high',streetA=false){
+export function createKalasatama(quality:'light'|'high',streetA=false,extended=false){
   const group=new Group(),obstacles:Obstacle[]=[]
   group.name='Kalasatama'
   group.position.set(1742,0,-1942)
@@ -69,7 +69,8 @@ export function createKalasatama(quality:'light'|'high',streetA=false){
   const atlas=texture(1024,128*rows.length,c=>{
     rows.forEach((text,i)=>{
       if(!i)return stationName(c,0,128,'Kalasatama','Fiskehamnen')
-      if(i>=3)return exitBoard(c,i*128,128,['A','REDI','REDI'],i===3?'↑':'↓')
+      if(i>=5)return exitBoard(c,i*128,128,[i===5?'C':'D','REDI','REDI'],'↓')
+      if(i>=3)return exitBoard(c,i*128,128,[extended?'A B':'A','Hermannin rantatie','Hermanstads strandväg'],i===3?'↑':'↓')
       c.font='bold 76px Arial'
       c.textAlign='center'
       c.textBaseline='middle'
@@ -104,16 +105,52 @@ export function createKalasatama(quality:'light'|'high',streetA=false){
     }else surface(-77,51,edge,back)
     // The south screen ends at u=20. The north side meets the mall at v=-22.14.
     const rear=side>0?4.79:4.43
+    const opening=(x:number)=>extended&&Math.abs(x-35)<1.61
     if(side>0){
-      for(let i=0;i<=15;i++)box(20+2*i,13.3,v(rear),.07,1.18,.07,steel)
-      for(const h of [13.52,14.01,14.48])box(35,h,v(rear),30,.055,.07,steel)
+      for(let i=0;i<=15;i++)if(!opening(20+2*i))box(20+2*i,13.3,v(rear),.07,1.18,.07,steel)
+      for(const [a,b] of extended?[[20,33.42],[36.58,50]]:[[20,50]])
+        for(const h of [13.52,14.01,14.48])box((a+b)/2,h,v(rear),b-a,.055,.07,steel)
     }else{
-      for(let x=20;x<51;x+=2)box(x,13.3,v(rear),.105,4.57,.14,steel)
+      for(let x=20;x<51;x+=2)if(!opening(x))box(x,13.3,v(rear),.105,4.57,.14,steel)
       box(35.5,16.98,v(4.37),31,.16,.17,ink)
       box(35.5,16.93,v(4.35),31,.05,.11,0xffefcf)
     }
+    if(extended){
+      for(let i=0;i<24;i++){
+        const a=-77+i*97/24,b=a+97/24
+        const pane=(u:number,d:number):Point=>[u,17.74,v(d)]
+        solid.quad(pane(a,.78),pane(b,.78),pane(b,4.52),pane(a,4.52),0xd9f4ff,
+          [1.32,1.22,1.04,1.16])
+        for(const d of [1.7,3.54])box((a+b)/2,17.64,v(d),b-a,.085,.064,0x405964)
+        box(a,17.57,v(2.62),.095,.148,3.88,steel)
+        if(quality==='high'){
+          const truss=(u:number,d:number):Point=>[u,17.51,v(d)]
+          solid.quad(truss(a,1.07),truss(a,1.19),truss(b,4.40),truss(b,4.28),0x526167)
+        }
+        if(i%2||Math.abs(a+24)<3.3)continue
+        const z=v(3.43),n=quality==='high'?16:8
+        const post=(j:number,y:number,r:number):Point=>[a+r*Math.cos(j*2*Math.PI/n),y,z+r*Math.sin(j*2*Math.PI/n)]
+        for(const [lo,hi,r,t] of [[13.3,13.55,.18,0xbcc6ca],[13.55,17.15,.146,0x465f68],[17.15,17.6,.184,steel]]){
+          for(let j=0;j<n;j++){
+            const light=(k:number)=>.7+.58*Math.sin(Math.PI*k/n)**4
+            solid.quad(post(j,lo,r),post(j+1,lo,r),post(j+1,hi,r),post(j,hi,r),t,
+              [light(j),light(j+1),light(j+1),light(j)])
+          }
+        }
+        block(a,z,.19)
+      }
+      for(const a of [-51,-13,19]){
+        const z=v(3.4)
+        box(a,13.3,z,.43,.075,.46,ink)
+        box(a,13.375,z,.48,.67,.5,steel)
+        box(a,14.045,z,.48,.13,.495,ink)
+        box(a,14.175,z,.51,.055,.515,steel)
+        for(let i=-3;i<=3;i++)box(a+i*.062,13.41,z-side*.255,.019,.585,.011,0xb4bdbe)
+        block(a,z,.32)
+      }
+    }
     // Centres behind the wall bound the back of the aisle with fewer circles.
-    for(let x=20;x<=50;x+=1.5)block(x,v(rear+1.12),1.25)
+    for(let x=20;x<=50;x+=1.5)if(!opening(x))block(x,v(rear+1.12),1.25)
     if(side<0)for(let i=0;i<=24;i++){
       const u=-77+i*97/24
       if(!streetA||u< -26.6||u> -22.8)block(u,v(4.54),.31)
@@ -155,11 +192,11 @@ export function createKalasatama(quality:'light'|'high',streetA=false){
     label(exit,v(3.9),-side,0,15.55,3.32,.52,3)
     for(let i=-3;i<=3;i++)block(exit+i*.5,v(4),.27)
     }
-    for(const x of [-55,exit,4,29]){
+    for(const x of [-55,exit,4,extended?35:29]){
       for(const d of [1.01,3.75])box(x,16.56,v(d),.04,1.33,.04,steel)
       box(x,15.96,v(2.38),.15,.62,3.38,ink)
       box(x,15.93,v(2.38),.13,.03,3.24,0xfff1cc)
-      for(const dir of [-1,1])label(x+dir*.08,v(2.38),0,-dir,16,3.28,.54,x===exit?4:side>0?1:2)
+      for(const dir of [-1,1])label(x+dir*.08,v(2.38),0,-dir,16,3.28,.54,x===exit?4:x===35?side>0?6:5:side>0?1:2)
     }
   }
   const release=[solid,letters,deck].map(batch=>batch.finish(group))
