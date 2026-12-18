@@ -34,6 +34,6 @@ export function createSimonkatuDStreetPortals():readonly StreetPortal[]{
     facadeHalfWidth:d.halfWidth+.27,pavementApron:i===0?.75:.54,
     contains:simonkatuDContains,streetSight,terrainCut:simonkatuDTerrainCut,
     // b831677 is the neighboring structure, never part of a D replacement.
-    replaces:[simonkatuDCanopy],fitTile:verifyCanopy,streetSurface,update(){},
+    replaces:[simonkatuDCanopy],fitTile:verifyCanopy,streetSurface,
   }))
 }

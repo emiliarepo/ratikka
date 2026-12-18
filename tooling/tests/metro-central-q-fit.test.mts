@@ -120,7 +120,10 @@ test('the new private, exact-only Q mount must share real K1 ownership and the i
     assert.ok(!base.doors.some(d=>d.label==='Q')&&q&&k&&j)
     assert.equal(q.group,k.group)
     assert.equal(q.contact,j.contact)
-    assert.equal(q.fitTile,undefined)
+    const cityP=registry.doors.find(d=>d.label==='P')!
+    assert.ok(cityP.fitTile)
+    assert.equal(q.fitTile,cityP.fitTile)
+    assert.equal(base.doors.find(d=>d.label==='K')?.fitTile,undefined)
     assert.equal(q.replaces,undefined)
     assert.deepEqual(q.threshold.point,[...centralQFitSill])
     for(const mounted of registry.components)scene.add(mounted.group)

@@ -1,4 +1,7 @@
 import {Group} from 'three'
+import {footprint} from '../access/footprint.js'
+import {concourseSigns} from '../access/concourse-signs.js'
+import {passageFinish} from '../access/passage-finish.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
 import type {StationContact} from '../access/walk-surface.js'
@@ -24,25 +27,28 @@ export function northBalconyToEast(socket:NorthBalconySocket){
   return {spans,midpoints:mids}
 }
 
-export function createEastNorthBalcony(socket:NorthBalconySocket){
-  const group=new Group(),g=new Batch(p=>p),{spans,midpoints}=northBalconyToEast(socket)
-  group.name='Rautatientori · K1/A same-level north balcony'
+export const southBalconyB:NorthBalconySocket={north:[-310,-.8,-46.25],south:[-310,-.8,-42.45]}
+export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
+  const origin=south?southBalconyB:west
+  const group=new Group(),g=new Batch(p=>p)
+  const north=northBalconyToEast(socket)
+  const spans:NorthBalconySocket[]=south?[origin,{north:[-290,-.8,-47.18],south:[-290,-.8,-43.38]},socket]:north.spans
+  const midpoints=south?spans.map(({north,south}):Point=>[(north[0]+south[0])/2,a.y,(north[2]+south[2])/2]):north.midpoints
+  group.name=south?'Rautatientori · K1/B south balcony':'Rautatientori · K1/A same-level north balcony'
+  const finish=passageFinish(g,{stone:0xf1e9df,walls:0x938277,ceiling:0x9d8b7b,way:0xbeac84},2.88)
+  const signs=concourseSigns(g,'Rautatientori','Järnvägstorget')
   const cells=spans.slice(1).map((b,i)=>[spans[i].north,b.north,b.south,spans[i].south])
+  const dry=footprint(cells.map(cell=>cell.map(([x,,z])=>[x,z])),-.8,2.08)
   const h=(p:Point,y:number):Point=>[p[0],p[1]+y,p[2]]
   const p=(a:Point,b:Point,t:number,y:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+y,a[2]+(b[2]-a[2])*t]
   for(const [a,b,c,d] of cells){
     g.quad(a,b,c,d,0xbab1a4);g.quad(h(a,2.88),h(b,2.88),h(c,2.88),h(d,2.88),0xb1a58f)
     for(const [j,l,r] of [[0,a,b],[1,d,c]] as const){
-      g.quad(h(l,-.085),h(r,-.085),h(r,.17),h(l,.17),0x785e51)
-      g.quad(h(l,.17),h(r,.17),h(r,2.57),h(l,2.57),j===0?0x938277:0x8b8a7d,[.62,.71,1,1])
-      g.quad(h(l,2.57),h(r,2.57),h(r,2.88),h(l,2.88),0xb7a699)
-      const u=Math.ceil(Math.hypot(r[0]-l[0],r[2]-l[2])/1.7)
-      // Repeated frame rhythm without declaring exact shop tenants.
-      for(let k=0;k<u;k++){
-        const t=(k+.35)/u,s=p(l,r,t,.14),x=s[0],z=s[2]+(j===0?.020:-.020)
-        g.box(x,s[1],z,.066,2.43,.038,j===0?0x5a5149:0xa49b8b)
-      }
+      finish.wall([l[0],l[2]],[r[0],r[2]],-.8,-.8,j===(south?1:0)?'shop':'light')
     }
+    const mid=p(a,c,.5,0)
+    signs.hanging([mid[0],mid[2]],[1,0],-.8,2.77,['J K L','Päärautatieasema','Centralstationen','↑'],
+      south?['B','Kaivokatu','Brunnsgatan','↑']:['A','Asema-aukio','Stationsplatsen','↑'],2.88)
     const n=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/1.65)
     for(let i=0;i<n;i++){
       const r=(i+.5)/n,l=p(a,b,r,2.80),q=p(d,c,r,2.80)
@@ -50,11 +56,12 @@ export function createEastNorthBalcony(socket:NorthBalconySocket){
       g.box(x,l[1],z,.75,.037,.38,0xffefd1)
     }
   }
+  const disposeSigns=signs.finish(group),disposeFinish=finish.disposeWith(group)
   const dispose=g.finish(group),probe=eastMeshProbe(group)
   const contact:StationContact={
     floor(from,x,z){
       return probe.contact(from,x,z,(from,x,z)=>{
-        const y=northBalconySeam(x,z,west,false)??northBalconySeam(x,z,socket,true)
+        const y=northBalconySeam(x,z,origin,false)??northBalconySeam(x,z,socket,true)
         if(y!==undefined&&Math.abs(from[1]-y)<.22)return y
       })
     },
@@ -71,6 +78,6 @@ export function createEastNorthBalcony(socket:NorthBalconySocket){
       return inside
     })
   }
-  return {group,contact,contains,renderedFloor:probe.renderedFloor,midpoints,
-    dispose(){dispose();group.removeFromParent();group.clear()}}
+  return {group,contact,contains,water:dry.water,renderedFloor:probe.renderedFloor,midpoints,
+    dispose(){disposeSigns();disposeFinish();dispose();group.removeFromParent();group.clear()}}
 }

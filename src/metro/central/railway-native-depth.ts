@@ -1,6 +1,6 @@
 import type {Scene} from 'three'
 import type {StreetPortal} from '../access/street-portal.js'
-import {centralQId} from './asematunneli-q-fit.js'
+import {centralQId,centralPId,centralRId} from './asematunneli-q-fit.js'
 import {railwayStreetDoors} from './railway-hall-frontage.js'
 import {kaivotaloDoorId} from './kaivotalo-access.js'
 import {centralPavilionDoors,centralStreetDoor,centralStreetStation,isCentralPavilionDoor,isFittedPavilionDoor} from './street-runtime.js'
@@ -53,8 +53,9 @@ export function localCentralQNativeDepth(revision:string|undefined,{hostname,sea
 }
 
 export function centralQNativeOrigin(scene:Scene,doors:readonly StreetPortal[],id:string|undefined,viaStreet:boolean){
-  if(!viaStreet||id!==centralQId)return
-  const q=doors.find(d=>d.entrance===id&&d.label==='Q'&&d.station===centralStreetStation&&d.surfaceKey==='12-0')
+  const label=id===centralQId?'Q':id===centralPId?'P':id===centralRId?'R':undefined
+  if(!viaStreet||!label)return
+  const q=doors.find(d=>d.entrance===id&&d.label===label&&d.station===centralStreetStation&&d.surfaceKey==='12-0')
   if(!q||q.group.parent!==scene||!centralCompassNativeOrigin(scene,doors,centralStreetDoor,true))return
   return ['n315285956','n189440704',...leaves].every(k=>doors.some(d=>d.entrance===k&&
     d.station===q.station&&d.group===q.group&&d.contact===q.contact))?q:undefined
@@ -80,6 +81,6 @@ export function centralPavilionNativeOrigin(scene:Scene,doors:readonly StreetPor
 
 export function centralOwnedNativeOrigin(scene:Scene,doors:readonly StreetPortal[],owner:StreetPortal){
   return (owner.label==='A'?centralCompassNativeOrigin(scene,doors,owner.entrance,true):
-    owner.label==='Q'?centralQNativeOrigin(scene,doors,owner.entrance,true):
+    ['P','Q','R'].includes(owner.label)?centralQNativeOrigin(scene,doors,owner.entrance,true):
     centralRailwayNativeOrigin(scene,doors,owner.entrance,true))===owner
 }

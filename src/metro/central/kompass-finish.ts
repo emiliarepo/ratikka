@@ -1,8 +1,9 @@
 import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import {compassLiftGap} from './compass-side-bank.js'
 import {Batch,type Point} from '../stations/frame.js'
 
 type Quality='light'|'high'
-interface Layout {end:number; floor:number; quality:Quality}
+interface Layout {end:number; floor:number; quality:Quality;through?:boolean;openings?:readonly Point[][]}
 interface Front {side:-1|1; start:number; end:number; name:string; fascia:string; interior:string; stock:readonly string[]}
 
 // Offsets from the main bank's upper comb. The HSL street routes and both
@@ -114,14 +115,19 @@ function floorTexture(quality:Quality){
       glow((s-floorFrame.from)/floorFrame.run,.5+d/(2*floorFrame.half),.108,.061,'rgba(244,237,217,.20)')
   })
 }
-function lowerFloor(group:Group,world:(p:Point)=>Point,end:number,floor:number,map?:CanvasTexture){
+export function kompassPanels([a,b,l,r]:Rect,openings:readonly Point[][]=[]){
+  const outside:Point[]=[[a,0,l],[b,0,l],[b,0,r],[a,0,r]]
+  const hole=openings.find(([p])=>p[0]>a&&p[0]<b&&p[2]>l&&p[2]<r)
+  return hole?outside.map((p,i)=>[p,outside[(i+1)%4],hole[(i+1)%4],hole[i]]):[outside]
+}
+function lowerFloor(group:Group,world:(p:Point)=>Point,end:number,floor:number,map?:CanvasTexture,openings?:readonly Point[][]){
   const p:number[]=[],uv:number[]=[],index:number[]=[]
   // One continuous-height visual skin replaces the previous stacked
   // mosaic patch. That patch drew a visible faint rectangular seam.
   // The authored slab, existing inlay contact and bank well stay intact.
-  for(const [a,b,l,r] of kompassFinishFloor(end)){
+  for(const rect of kompassFinishFloor(end))for(const panel of kompassPanels(rect,openings)){
     const i=p.length/3
-    for(const [s,d] of [[a,l],[b,l],[b,r],[a,r]]){
+    for(const [s,,d] of panel){
       p.push(...world([s,floor+floorSkinRise,d]))
       uv.push((s-end-floorFrame.from)/floorFrame.run,(d+floorFrame.half)/(2*floorFrame.half))
     }
@@ -182,11 +188,11 @@ function shopTexture(quality:Quality){
 }
 
 /** Independent visual attachment. Never feed this group into the hall's body/floor probe. */
-export function createKompassFinish(world:(p:Point)=>Point,{end,floor,quality}:Layout){
+export function createKompassFinish(world:(p:Point)=>Point,{end,floor,quality,through,openings}:Layout){
   const group=new Group()
   group.name='Rautatientori · Kompassitaso lower finish (visual only)'
   const stoneMap=floorTexture(quality),frontMap=shopTexture(quality)
-  const disposeFloor=lowerFloor(group,world,end,floor,stoneMap)
+  const disposeFloor=lowerFloor(group,world,end,floor,stoneMap,openings)
   const skin=new Batch(world),front=new Batch(world,frontMap),edge=kompassFinishEdge
   // Tile skin covers the existing solid outer walls; the actual doorway,
   // hall/enclosure footprints, stairs, and raised well remain unaltered.
@@ -200,14 +206,16 @@ export function createKompassFinish(world:(p:Point)=>Point,{end,floor,quality}:L
       for(let i=0;i<35;i++){
         const a=end-8.84+(i+(j%2)*.5)*.618
         const b=Math.min(a+.610,end+12.86)
+        if(through&&a<end+compassLiftGap[1]&&b>end+compassLiftGap[0])continue
         if(b>a)pan(a,b,lo,lo+.375,k,[0x948175,0x89766b,0x8f7b70,0x938075][(i+j*3)%4])
       }
     }
-    skin.box(end+2,floor+.018,k*(edge-.103),21.84,.095,.028,0x534b47)
+    if(!through)skin.box(end+2,floor+.018,k*(edge-.103),21.84,.095,.028,0x534b47)
     skin.box(end+7.82,floor+3.20,k*(edge-.141),10.02,.035,.086,0xe6d7bd)
   }
   for(let j=0;j<11;j++)for(let i=0;i<42;i++){
     const a=-13.01+i*.624,b=a+.613,s=end+12.901
+    if(through&&a<3.6&&b>-3.6&&j<8)continue
     const y=floor+.08+j*.416
     skin.quad([s,y,a],[s,y,b],[s,y+.405,b],[s,y+.405,a],
       [0x938579,0x938174,0x938278,0x9a8b7b][(i*3+j)%4],[.74,.81,1,.95])
