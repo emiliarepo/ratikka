@@ -1,5 +1,5 @@
 import {CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
-import {exitBanks,exitBoard,stationName} from './wayfinding.js'
+import {aaltoDirections,exitBanks,exitBoard,stationName} from './wayfinding.js'
 import type {Station} from './frame.js'
 
 export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
@@ -110,7 +110,8 @@ export function signs(station:Station,line:readonly Station[]){
     for(const [row,reverse] of [[stripLeft,false],[stripRight,true]] as const){
       const y=at(row)
       stationName(c,y,80,station.fi,station.sv)
-      if(second){
+      if(second&&station.id==='2000102')aaltoDirections(c,y+80,reverse?second:first,reverse?first:second)
+      else if(second){
         exitBoard(c,y+80,80,reverse?second:first,'←',0,512)
         exitBoard(c,y+80,80,reverse?first:second,'→',512,512)
       }else exitBoard(c,y+80,80,first,reverse?'→':'←')

@@ -7,8 +7,9 @@ import {aaltoBTerrainCut,aaltoBWaterCut} from '../aalto/b-native-clearance.js'
 import {AALTO_SOUTHEAST,aaltoSouthThreshold,aaltoSouthPaving,fitAaltoSouthPassage} from '../aalto/south-approach.js'
 import {drawAaltoSouthBranch,aaltoSouthTerrainCut,aaltoSouthWallOpening} from '../aalto/south-render.js'
 import {aaltoPortal} from '../aalto/entrances.js'
+import {aaltoApron} from '../aalto/apron.js'
 import {nativeBank} from '../aalto/native-lifts.js'
-import {createAaltoPassage,landingCuts,nativeEnvelope} from '../aalto/passage.js'
+import {createAaltoPassage,landingCuts,nativeEnvelope,readerRails} from '../aalto/passage.js'
 import {passage,type PassageLayout} from '../passage/layout.js'
 import {joinStationContact,type StreetPortal} from './street-portal.js'
 import {passage as floorSpan,inPassage,passageCarry,passageFloor,passageEscalators,type Plan} from './passage.js'
@@ -27,11 +28,12 @@ export const aaltoDoors:readonly NativeStreetDoor[]=[
 ]
 
 function path(route:PassageLayout,end:number,width:(s:number)=>{neg:number;pos:number},cuts:number[]){
+  const apron=end===route.length?aaltoApron(route):undefined
   const at=(s:number,d:number):Plan=>{
-    const p=route.sample(s,d),extra=Math.min(0,s)
+    const p=apron?apron.point(s,d):route.sample(s,d),extra=Math.min(0,s)
     return [p.x+extra*Math.sin(p.bearing),p.z-extra*Math.cos(p.bearing)]
   }
-  const spans=[...new Set([-.94,0,...cuts,end])].sort((a,b)=>a-b)
+  const spans=[...new Set([-.94,0,...cuts,...apron?[apron.begin,apron.s]:[],end])].sort((a,b)=>a-b)
   return spans.flatMap((e,i)=>{
     const a=spans[i-1]
     if(!i||route.flights.some(f=>(a+e)/2>=f.s&&(a+e)/2<=f.s+f.run))return []
@@ -63,6 +65,8 @@ function component(route:PassageLayout,quality:'light'|'high'){
   const flats=path(route,route.length,s=>nativeEnvelope(route,plan,s),[...route.breaks,...plan.halls,...landingCuts(plan)])
   if(south)flats.push(...path(south.route,south.arc.length-1.08,s=>({neg:south.drawWidth(s),pos:south.drawWidth(s)}),[]))
   const barriers=route.hall!.obstacles.filter(o=>a||o.offset<3)
+  for(const {s,offset} of readerRails(route))
+    barriers.push({s,offset:offset-Math.sign(offset)*.47,halfS:.04,halfOffset:.43})
   if(!a)barriers.push({s:(plan.halls[0]+plan.halls[1])/2,offset:4.08,halfS:2.31,halfOffset:.72},
     {...plan.machines[1],halfS:.44,halfOffset:.38})
   const blocked=barriers.map(({s,offset,halfS,halfOffset})=>{

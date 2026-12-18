@@ -1,3 +1,4 @@
+import {stationName,signSymbol} from '../stations/wayfinding.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {CanvasTexture,Group,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 
@@ -9,16 +10,11 @@ function entranceSign(campus:boolean){
   const canvas=document.createElement('canvas')
   canvas.width=1024;canvas.height=128
   const c=canvas.getContext('2d')!
-  c.fillStyle='#ed401c';c.fillRect(0,0,1024,79)
-  c.fillStyle='#f8f6ec';c.fillRect(0,79,1024,49)
-  c.textBaseline='middle'
-  c.font='700 54px system-ui';c.fillText('M',21,42)
-  c.font='600 43px system-ui'
-  c.fillText('Aalto-yliopisto   Aalto-universitetet',103,42,805)
-  c.font='500 33px system-ui';c.fillStyle='#252830'
-  c.fillText(campus?'Aalto University  ·  A Bloc':'Aalto University  ·  Tietotie / Datavägen',103,103,790)
-  c.fillStyle='#087aaf';c.fillRect(937,79,87,49)
-  c.fillStyle='#fff';c.font='700 31px system-ui';c.fillText(campus?'A':'B',968,103)
+  stationName(c,0,66,'Aalto-yliopisto','Aalto-universitetet')
+  c.fillStyle='#fff';c.fillRect(0,66,1024,62)
+  signSymbol(c,'M',0,66,61,62);signSymbol(c,'lift',63,66,61,62);signSymbol(c,'access',126,66,61,62)
+  c.fillStyle='#0874ae';c.fillRect(962,66,62,62)
+  c.textAlign='center';c.fillStyle='#fff';c.font='bold 52px Arial';c.fillText(campus?'A':'B',993,100)
   const map=new CanvasTexture(canvas);map.colorSpace=SRGBColorSpace
   return map
 }
@@ -73,7 +69,7 @@ export function aaltoPortal(site:Group,map:CanvasTexture|undefined,campus:boolea
       const a=x-site.position.x,b=z-site.position.z
       return new Vector2(a*c+b*s,b*c-a*s)
     })
-    const h=(a:Vector2)=>4.69-(a.y<17?.098*a.y:.098*17+.03*(a.y-17))+.081*Math.min(0,a.x)
+    const h=(a:Vector2)=>5.22+.031*a.y-.041*a.x
     const point=(v:Vector2,y:number):Point=>[v.x,y,v.y]
     for(const [a,b,d] of ShapeUtils.triangulateShape(ring,[])){
       const p=ring[a],q=ring[b],r=ring[d]
@@ -82,15 +78,32 @@ export function aaltoPortal(site:Group,map:CanvasTexture|undefined,campus:boolea
     for(const [i,p] of ring.entries()){
       const q=ring[(i+1)%ring.length],length=p.distanceTo(q),glazed=i===0||i===3||i===4||i===7||i===8
       const count=Math.ceil(length/(high?1.32:2.1))
-      for(let j=0;j<count;j++){
-        const a=p.clone().lerp(q,j/count),b=p.clone().lerp(q,(j+1)/count)
+      const bank=openTietotie&&i===2,from=.247,to=.878
+      const splits=Array.from({length:count+1},(_,j)=>j/count)
+      if(bank){
+        splits.push(from,to)
+        splits.sort((a,b)=>a-b)
+        const hood=(u:number,run:number,y:number):Point=>[
+          p.x+(q.x-p.x)*u+(q.y-p.y)*run/length,y,p.y+(q.y-p.y)*u-(q.x-p.x)*run/length]
+        for(const u of [from,to]){
+          solid.quad(hood(u,0,-.32),hood(u,4,-.32),hood(u,4,-.2),hood(u,0,2.18),corten)
+        }
+        for(let l=0;l<12;l++){
+          const a=from+(to-from)*l/12,b=a+(to-from)/12
+          solid.quad(hood(a,0,2.18),hood(b,0,2.18),hood(b,4,-.2),hood(a,4,-.2),l%3?0x4c5153:0x43494b)
+        }
+      }
+      for(let j=0;j+1<splits.length;j++){
+        const a=p.clone().lerp(q,splits[j]),b=p.clone().lerp(q,splits[j+1])
+        const shaft=bank&&splits[j]>=from&&splits[j+1]<=to
         const y=h(a),z=h(b),door=i===7&&Math.abs((a.x+b.x)/2)<1.9
         solid.quad(point(a,y-.36),point(b,z-.36),point(b,z),point(a,y),
           j%5===3?0x394345:0x303a3e,[.76,.85,1.04,1.05])
-        if(!(openTietotie&&door))solid.quad(point(a,-.08),point(b,-.08),point(b,.29),point(a,.29),granite,[.78,.78,.96,.96])
+        if(!shaft&&!(openTietotie&&door))solid.quad(point(a,-.08),point(b,-.08),point(b,.29),point(a,.29),granite,[.78,.78,.96,.96])
         if(!door){
           const tint=glazed?(j%3===0?0x677c7b:0x536b6f):corten
-          solid.quad(point(a,.29),point(b,.29),point(b,z-.36),point(a,y-.36),tint,[.47,.53,.9,.82])
+          const lower=shaft?2.16:.29
+          solid.quad(point(a,lower),point(b,lower),point(b,z-.36),point(a,y-.36),tint,[.47,.53,.9,.82])
         }else solid.quad(point(a,2.72),point(b,2.72),point(b,z-.36),point(a,y-.36),black)
         if(glazed&&!door){
           const dx=b.x-a.x,dz=b.y-a.y

@@ -1,6 +1,6 @@
 import {Group,Mesh,Raycaster,Vector3} from 'three'
 import {createAalto} from '../web/landmarks/aalto/index.js'
-import {aaltoCrown} from '../web/metro/aalto/platform.js'
+import {aaltoCrown,lightChannel} from '../web/metro/aalto/platform.js'
 import {createJokeriSites} from '../web/landmarks/jokeri/index.js'
 import {aaltoAOuterContains,aaltoAOuterOwners,aaltoAShellContains,aaltoAShellOwner,aaltoATerrainCut,aaltoAWaterCut,aaltoAWaterOpenings,fitAaltoAPortal,fitAaltoAShell} from '../web/metro/aalto/a-native-clearance.js'
 import {readFileSync} from 'node:fs'
@@ -393,6 +393,16 @@ test('Aalto’s actual folded ceiling has a dark reveal and uninterrupted cross 
         group.updateMatrixWorld(true)
         const crown=group.getObjectByName('Aalto platform folded Cor-Ten ceiling')
         assert(crown instanceof Mesh)
+        for(const x of [6,22,44,74])for(const side of [-1,1]){
+          const half=frame.half(x),at=(height:number,d:number)=>new Vector3(...frame.world([x,height,side*d]))
+          const eye=at(4.8,0),aim=at(4.8,half).sub(eye).normalize()
+          const panel=new Raycaster(eye,aim,0,half+.1).intersectObject(group,true)[0]
+          assert(panel&&Math.abs(panel.distance-(half-.07))<.035,JSON.stringify([x,side,panel?.distance]))
+          for(const d of [.09,1.68,3.27]){
+            const top=new Raycaster(at(.1,half+d),new Vector3(0,1,0),0,4).intersectObject(group,true)[0]
+            assert(top&&Math.abs(top.distance-3.65)<.01,JSON.stringify([x,side,d,top?.distance]))
+          }
+        }
         function ray(x:number,z:number){
           const r=new Raycaster(new Vector3(...frame.world([x,6.7,z])),new Vector3(0,1,0),0,1.25)
           const hit=r.intersectObject(group,true)[0]
@@ -401,16 +411,19 @@ test('Aalto’s actual folded ceiling has a dark reveal and uninterrupted cross 
           return {hit,red:hit.object.geometry.getAttribute('color').getX(hit.face.a)}
         }
         for(const row of [1,3,7,13,17]){
-          const x=row*k+.02,w=frame.half(x)+4.67
+          const start=lightChannel(frame.length,row,-1),end=lightChannel(frame.length,row,1)
+          assert(Math.abs(start-end)>3.5)
+          assert.equal(start<end,row%4===1)
           // Three probes within every panel, including the diagonals
           // that used to break up the recessed black lamp channels.
           for(let j=0;j<6;j++)for(const n of [.09,.27,.91]){
-            const {hit,red}=ray(x,w*((j+n)/3-1))
+            const t=(j+n)/3-1,x=lightChannel(frame.length,row,t),z=(frame.half(x)-.578)*t
+            const {hit,red}=ray(x,z)
             assert(hit.object!==crown&&red<.04,JSON.stringify([high,row,j,n,red]))
           }
         }
         for(const row of [2,6,12,16])for(const side of [-1,1]){
-          const x=(row+.35)*k,w=frame.half(x)+4.67
+          const x=(row+.35)*k,w=frame.half(x)-.038
           const outer=ray(x,side*(w-.23)),inner=ray(x,side*(w-.81))
           assert(outer.hit.object!==crown&&outer.red<.045&&inner.hit.object===crown,JSON.stringify([row,side,outer.red,inner.red]))
         }

@@ -2,7 +2,8 @@ import {createTapiola} from '../tapiola/index.js'
 import {H_HALL_Y,H_POINT,isTapiolaH} from '../tapiola/h-route.js'
 import {createKeilaniemiPlatform} from '../keilaniemi/platform.js'
 import {KEILANIEMI} from '../keilaniemi/geometry.js'
-import {aaltoCrown,aaltoSeating,aaltoThreshold} from '../aalto/platform.js'
+import {aaltoPaving,aaltoSeating} from '../aalto/furniture.js'
+import {aaltoCrown,aaltoEnd,aaltoFasciaInset,aaltoThreshold} from '../aalto/platform.js'
 import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../aalto/layout.js'
 import {centralPlatform,centralThreshold} from '../central/platform.js'
 import {harbourPlatform} from '../west/harbour.js'
@@ -97,8 +98,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     function wall(inset:number,y:number,h:number,color:number,light=1){
       solid.quad(edge(0,y,inset),edge(length,y,inset),edge(length,y+h,inset),edge(0,y+h,inset),color,[light*.62,light*.62,light,light])
     }
-    wall(-4.7,-1.7,island&&!corten?5.9:4.73,island?0x171a20:0x454549)
-    const face=island?-4.42:-4.6
+    wall(-4.7,-1.7,island?5.9:4.73,island?0x171a20:0x454549)
+    const face=corten?aaltoFasciaInset:island?-4.42:-4.6
     wall(face-.02,2.21,.77,0x21252a)
     wall(face,2.26,.34,0xf5f8ff,1.3)
     wall(face,2.6,.33,red,1.08)
@@ -139,7 +140,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       const w=corten||blue?3.48:3.02
       const row=ribbon(s,m,landings[0]?.[0]??0)
       sign(edge(m+s*w,2.26,face+.012),edge(m-s*w,2.26,face+.012),.67,row)
-      if(island)box(m,3.015,s*(half(m)+4.47),w*2-.55,.09,.21,black)
+      if(island&&!corten)box(m,3.015,s*(half(m)+4.47),w*2-.55,.09,.21,black)
     }
     for(let i=0;i<Math.round(length/period);i++){
       const x=i*period,end=x+period,m=x+period/2
@@ -226,15 +227,15 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       }
     }
 
+    if(corten){aaltoPaving(frame,tiles,s);continue}
     // Distance from the platform edge, then the light received from each fluorescent row.
     const bands=[[0,.52],[.42,.72],[.67,.81],[.98,.93],[1.32,1],[1.53,1.32],[1.78,1],[2.5,.83],[4,.59],[5.75,1.02],[7.2,.63],[8.45,.4],[9.6,.59]]
     if(island)bands.splice(8,5,[3.64,.86],[4,.97],[5.75,.91],[7.2,.69])
-    if(corten){bands[0]=[0,.74];bands[1]=[.37,.91];bands[2]=[.53,1.08]}
     if(narrow)bands.splice(9)
     const count=Math.round(length/period)*2
     for(let i=0;i<count;i++){
       const x=length*i/count,end=length*(i+1)/count
-      const l=corten?.94:i%2?1:.89,r=corten?.96:i%2?.89:1
+      const l=i%2?1:.89,r=i%2?.89:1
       for(let j=0;j<bands.length;j++){
         const [u,a]=bands[j],[v,b]=bands[j+1]??[half(x),.72]
         const [p,q]=strip(x,end,s,u,0)
@@ -252,6 +253,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   for(const x of [0,length]){
     const z=half(x)
     const at=landingsAtEnds.find(e=>e&&x===(e[0]<length/2?0:length))
+    if(at&&corten){aaltoEnd(solid,sign,x,z);continue}
     const northMouth=x===length?sornNorth:undefined
     const open=!!at||!!northMouth,centre=at?at[2]:0
     const clearHalf=northMouth?.wallHalf??1.95
@@ -352,7 +354,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     }
   }
 
-  if(corten)aaltoSeating(frame,solid,landings,block,sign,diagram,westbound,eastbound)
+  let seats:(()=>void)|undefined
+  if(corten)seats=aaltoSeating(frame,solid,group,station,line,block)
   else if(island){
     for(const x of [16,32,64,80]){
       for(let j=-2;j<=2;j++)block(x+j*.76,0,.92)
@@ -574,7 +577,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       }
     }
   }
-  return {mappedBank,group,centre,dispose(){for(const release of dispose)release();roofDispose?.();atlas.dispose()}}
+  return {mappedBank,group,centre,dispose(){for(const release of dispose)release();seats?.();roofDispose?.();atlas.dispose()}}
 }
 
 export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false,line=stations,openings:ReadonlyMap<string,Plane[][]>=new Map(),nativeAaltoA=false,externalTapiola?:ReturnType<typeof createTapiola>,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
