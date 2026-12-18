@@ -17,9 +17,17 @@ import {fitEastTile} from '../web/metro/east-access/masks.js'
 import {releasedMetroFiles,type MetroReleaseFiles} from '../web/metro/east-access/release.js'
 import {prepareLocalHertsiWalk} from '../web/metro/access/local-hertsi-walk.js'
 import {exactLocalCorridorStatement,localBaseCompanion,localBaseRevision,localCorridorPurpose,localCorridorRoles} from '../web/metro/access/signed-local-corridor.js'
-import {HERTSI_PORTALS} from '../web/metro/hertsi/survey.js'
+import {HERTSI_PORTALS,hertsiLocal,hertsiWorld} from '../web/metro/hertsi/survey.js'
 import type {Point} from '../web/metro/stations/frame.js'
 import type {Underground} from '../web/metro/world.js'
+
+import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
+import {joinStationContact} from '../web/metro/access/street-portal.js'
+import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {hertsiFloor,hertsiRawFoot} from '../web/metro/east-access/hertsi-ground.js'
+import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
+import {hertsiPublicLabel,hertsiRoute} from '../web/metro/hertsi/access.js'
+import {createHerttoniemiStudy} from '../web/metro/hertsi/model.js'
 
 const archive=process.env.RATIKKA_METRO_PRIVATE_PACK
 const names=Object.values(HERTSI_PORTALS)
@@ -248,3 +256,100 @@ for(const hz of [15,60]){
     }finally{east.dispose();restoreDom()}
   })
 }
+
+test('HSL lettering follows the street faces while both packed directions retain their sill IDs',()=>{
+  assert.equal(hertsiPublicLabel('n418089230'),'B')
+  assert.equal(hertsiPublicLabel('n418089231'),'A')
+  for(const id of ['n11665735058','n11665735059'])assert.equal(hertsiPublicLabel(id),'C')
+  assert.equal(hertsiPublicLabel('n418089232'),undefined)
+})
+
+test('all four doors, both lift calls, both stair banks and moving belts support off-centre return walks',
+  {skip:!geometryDir},t=>{
+  const {ground,sha}=geometry(['24_-15'])
+  assert.equal(sha('tiles/24_-15.rc'),'fe618f568839479b8b34b690fa8551ed8136bf0d4e2a6b0f6ac407ffc477bd4f')
+  const restore=stubDom()
+  const art=(()=>{try{return createHerttoniemiStudy('light','all',undefined,true)}finally{restore()}})()
+  t.after(()=>art.dispose())
+  const probe=eastMeshProbe(art.group,art.dynamic)
+  function start(name:keyof typeof HERTSI_PORTALS,d:number){
+    const route=hertsiRoute(name,0),raw=hertsiRawFoot(route,ground)
+    const contact=joinStationContact(art.contact,{floor:(from,x,z)=>hertsiFloor(probe,from,x,z,raw),obstructed:probe.body})
+    const walk=new StationWalkSurface(contact,{x:0,z:0})
+    const initial=offset(route,1.12,d)
+    const p=pose([initial[0],ground.surface(initial[0],initial[2],initial[1]).y,initial[2]])
+    function go(x:number,z:number){
+      const [u,,v]=hertsiWorld([x,0,z])
+      for(let n=Math.ceil(Math.hypot(u-p.x,v-p.z)/.103);n;n--){
+        const y=p.y
+        assert.ok(walk.move(p,(u-p.x)/n,(v-p.z)/n),name+' stopped '+hertsiLocal(xyz(p))+' '+probe.debug())
+        assert.ok(Math.abs(y-p.y)<.205)
+      }
+    }
+    let clock=0
+    function wait(frames:number){
+      for(let i=0;i<frames;i++){
+        art.update(clock+=1/15)
+        const y=p.y
+        walk.step(p,{},1/15)
+        assert.ok(Math.abs(y-p.y)<.205)
+      }
+      assert.equal(p.bearing,yaw)
+      assert.equal(p.pitch,pitch)
+    }
+    function lift(expect:number){
+      const {x,z}=p
+      const inside=contact.ownsFloor?.(xyz(p))
+      assert.equal(contact.interaction?.(xyz(p),true)?.handled,true)
+      assert.ok(!contact.interaction?.(xyz(p),true)?.handled)
+      wait(52)
+      if(inside){
+        assert.ok(p.y>7.5&&p.y<11.15)
+        assert.equal(contact.canSave?.(xyz(p)),false)
+      }else assert.ok(Math.abs(p.y-expect)<.01)
+      wait(59)
+      assert.deepEqual([p.x,p.z],[x,z])
+      assert.ok(Math.abs(p.y-expect)<.01)
+    }
+    const [u,,v]=hertsiLocal(offset(route,-.31,d))
+    go(u,v)
+    function finish(){
+      go(u,v)
+      const [x,,z]=hertsiLocal(initial)
+      go(x,z)
+      assert.ok(Math.abs(ground.surface(p.x,p.z,p.y).y-p.y)<.01)
+    }
+    return {go,finish,wait,lift,p,route}
+  }
+  for(const key of ['A','B','C1','C2'] as const){
+    const {go,route,p,finish}=start(key,.18)
+    const chain=route.legs[0].slice(1).map(hertsiLocal)
+    for(const [x,,z] of chain)go(x+.14,z-.087)
+    assert.ok(Math.abs(p.y-6.9)<.01)
+    for(const [x,,z] of chain.reverse())go(x+.14,z-.087)
+    finish()
+  }
+  for(const key of ['A','C2'] as const){
+    const {go,finish,lift}=start(key,-.15)
+    const ab=key==='A'
+    const lobby=()=>ab?go(-3.62,1.55):go(-111.58,.36)
+    const car=()=>ab?go(-3.62,0):go(-109.92,.36)
+    const turn=()=>ab?go(-3.62,5.6):go(-111.79,-2.46)
+    turn();lobby();lift(11.78)
+    car();lift(6.9)
+    if(ab)go(-3.62,-3.3)
+    else go(-95,.36)
+    car();lift(11.78)
+    lobby();turn();finish()
+  }
+  const {go,p,wait,finish}=start('B',-.18)
+  go(-.21,-5.62);go(-.21,.77);go(10.5,.77)
+  assert.ok(Math.abs(p.y-6.9)<.01)
+  go(-.21,.77);go(-.21,-.54);go(1.19,-.54)
+  wait(265)
+  assert.ok(p.y<6.92)
+  go(10.4,-.54);go(10.4,3.3);go(-16.65,3.3);go(-16.65,1.24);go(-15.06,1.24)
+  wait(265)
+  assert.ok(p.y>11.76)
+  go(-6.34,1.24);go(-6.34,-5.62);go(-.21,-5.62);finish()
+})
