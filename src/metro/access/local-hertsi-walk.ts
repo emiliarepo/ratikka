@@ -40,10 +40,17 @@ type MountedHertsiWalk={
   crossed(from:Point,to:Point):LocalHertsiWalkLeaf|undefined
 }
 
-export async function prepareLocalHertsiWalk(files:MetroReleaseFiles,data:MetroData,scene:Scene){
+export function prepareLocalHertsiWalk(files:MetroReleaseFiles,data:MetroData,scene:Scene){
+  return prepareHertsiWalk(files,data,scene,false)
+}
+export function prepareSourceHertsiWalk(files:MetroReleaseFiles,data:MetroData,scene:Scene){
+  return prepareHertsiWalk(files,data,scene,true)
+}
+async function prepareHertsiWalk(files:MetroReleaseFiles,data:MetroData,scene:Scene,scoped:boolean){
   const {hertsiFormationDraftContract:pin}=await import('../hertsi/formation-draft.js')
   const content=eastAccess(data),signed=nativeStreetPair(data)
-  if(!content||files.revision!==pin.sourceArchive||signed?.revision!==files.revision||
+  if(!content||(!scoped&&files.revision!==pin.sourceArchive)||signed?.revision!==files.revision||
+     signed.appSource!==files.appSource||signed.companion!==files.hashMap['metro-world.rc']||
      files.hashMap['city.json']!==pin.manifest||files.hashMap['metro.rc']!==pin.metro||content.pack!==pin.metro||
      files.hashMap[tileRole]!==pin.tiles['tiles/24_-15.rc'])throw Error('Herttoniemi original walking archive changed')
   const bytes=await files.checked(tileRole)
@@ -64,7 +71,7 @@ export async function prepareLocalHertsiWalk(files:MetroReleaseFiles,data:MetroD
   return Object.freeze({
     mounted(d:MetroData,atlas:EasternScene,ground:Ground,stage:Scene,landmarks:Group){
       const artwork=atlas.hertsiArtwork
-      const inStage=()=>!!artwork&&d===data&&stage===scene&&ground.eastAccess===atlas.street&&
+      const inStage=()=>!!artwork&&d===data&&stage===scene&&(scoped||ground.eastAccess===atlas.street)&&
         landmarks.parent===scene&&atlas.group.parent===landmarks&&artwork.parent===atlas.group
       if(!inStage())return
       if(live)return live.atlas===atlas&&live.ground===ground&&live.landmarks===landmarks?cached:undefined
