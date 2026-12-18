@@ -33,7 +33,7 @@ import {eastAccess} from './east-access/contract.js'
 import {eastStation} from './east-access/geometry.js'
 import * as T from 'three'
 import {clamp} from '../core/route.js'
-import {joinStationContact} from './access/street-portal.js'
+import {stationWalk} from './access/street-portal.js'
 import type {Point} from './stations/frame.js'
 import {HeadBob} from '../view/bob.js'
 import {createBores} from './bore/index.js'
@@ -117,11 +117,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     // last step (and strand the player just off the original island).
     const doors=street?.portals.componentsAt(station.id).filter(d=>!isKeilaGNativePassageMouth(d)&&d.entrance!==tapiolaH)??[]
     const core=station.id===centralBankStation?bank:undefined
-    let contact=core?.contact
-    // Keep the original mouth priority within a station, never combine a
-    // door with a neighboring station merely because both are loaded.
+    const walk=stationWalk(doors,core&&{contact:core.contact,contains:centralBankContains})
+    if(walk)mappedWalks.set(station.id,walk)
     for(const door of [...doors].reverse()){
-      contact=contact?joinStationContact(door.contact,contact):door.contact
       const extra=door.additionalStationRoomCuts?.()??[]
       if(door.stationRoomCut||extra.length){
         const cuts=openings.get(station.id)??[]
@@ -129,11 +127,6 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         openings.set(station.id,[...cuts,...extra])
       }
     }
-    const decks=doors.filter(d=>d.platformDeckAt)
-    if(contact)mappedWalks.set(station.id,{contact,contains:at=>
-      !!core&&centralBankContains(at)||doors.some(d=>d.contains(at)),
-      ...(decks.length?{platformDeckAt:(at:Point)=>decks.map(d=>d.platformDeckAt!(at)).find(d=>d!==undefined),
-        blocksNativePlatformAt:(at:Point)=>decks.some(d=>d.blocksNativePlatformAt?.(at))}:{})})
   }
   const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
   const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations,

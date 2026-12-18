@@ -3,6 +3,7 @@ import {hydrate,type Ground} from '../../core/spatial.js'
 import type {MetroData} from '../data.js'
 import {decodeEastAsset,nativeStreetPair} from '../east-access/contract.js'
 import {releasedEast,releaseHash,type MetroReleaseFiles} from '../east-access/release.js'
+import {kurviDoors} from '../sornainen/kurvi.js'
 import {createSornainenABank} from '../sornainen/a-bank.js'
 import {createSornainenNorthApron} from '../sornainen/north-apron.js'
 import type {NativeStreetDoor} from './native-activation.js'
@@ -15,7 +16,7 @@ const key='4_-11',role='tiles/4_-11.rc'
 const tilePin='f8d900bf88ebeb8154e600ca137058bacb42a91b166af2cb374c204e69484189'
 const point:[number,number,number]=[814.634,19.901194275124503,-1995.628]
 Object.freeze(point)
-type SourceSornRoom={door:StreetPortal,apron:NonNullable<ReturnType<typeof createSornainenNorthApron>>}
+type SourceSornRoom={door:StreetPortal,doors:readonly StreetPortal[],apron:NonNullable<ReturnType<typeof createSornainenNorthApron>>}
 const active=new WeakMap<StreetPortal, (registry:StreetPortals)=>SourceSornRoom|undefined>()
 export function mountedSourceSornainenA(registry:StreetPortals|undefined,scene:Scene,data:MetroData){
   const door=registry?.atStation(sornainenAStation).find(p=>p.entrance===sornainenAEntrance)
@@ -29,12 +30,8 @@ export const sourceSornainenADoor=Object.freeze({
   owner:Object.freeze({kind:'packed',packedId:sornainenAEntrance}),renderer:'east-station-native',
 } satisfies NativeStreetDoor)
 
-/** Pre-build only: Stage asks for this source from its reviewed selection, assembles
- * its ordinary registry, and uses mounted() before letting an entrance move a
- * walker or adding the apron to the original stations. No UI, session, or
- * fetch policy lives here. A freshly reviewed companion can bind the same
- * audited city, footprint and immutable rail/schedule bytes without reusing
- * an old app hash or granting a private preview. */
+export const sourceSornainenDoors=[sourceSornainenADoor,...kurviDoors] as const
+
 export async function prepareSourceSornainenA(files:MetroReleaseFiles,data:MetroData,
   scene:Scene,footing:Ground,surfaceKeys:ReadonlySet<string>){
   const proof=nativeStreetPair(data),s=sourceSornainenADoor
@@ -47,7 +44,7 @@ export async function prepareSourceSornainenA(files:MetroReleaseFiles,data:Metro
   const bytes=await files.checked(role)
   if(await releaseHash(bytes)!==tilePin)throw Error('Sörnäinen A pavement bytes changed')
   const tile=hydrate(await decodeEastAsset(bytes)),station=data.stations.find(a=>a.id===s.station)
-  if(tile.key!==key||!station||station.entrances.filter(e=>e.id===s.entrance&&e.label===s.label).length!==1)
+  if(tile.key!==key||!station||sourceSornainenDoors.some(d=>station.entrances.filter(e=>e.id===d.entrance&&e.label===d.label).length!==1))
     throw Error('Original Sörnäinen A and retained platform are required')
   if(footing.tiles.has(key))throw Error('Sörnäinen A needs an unclaimed source-footing tile')
   footing.tiles.set(key,tile)
@@ -57,7 +54,7 @@ export async function prepareSourceSornainenA(files:MetroReleaseFiles,data:Metro
   try{bank=await createSornainenABank(apron,footing,tile,s.threshold)}
   catch(error){apron.dispose();footing.tiles.delete(key);throw error}
   const original=bank?.privatePortal(s.surfaceKey)
-  if(!original||original.threshold.outward!==s.threshold.outward||original.threshold.halfWidth!==s.threshold.halfWidth||
+  if(!bank||!original||original.threshold.outward!==s.threshold.outward||original.threshold.halfWidth!==s.threshold.halfWidth||
      original.threshold.point.some((n,i)=>n!==s.threshold.point[i])){
     apron.dispose();bank?.dispose();footing.tiles.delete(key)
     throw Error('Sörnäinen A fitted aperture differs from the reviewed-approach contract')
@@ -71,7 +68,8 @@ export async function prepareSourceSornainenA(files:MetroReleaseFiles,data:Metro
     apron.dispose();original.dispose()
     if(footing.tiles.get(key)===tile)footing.tiles.delete(key)
   }
-  const door=Object.freeze({...original,dispose})
+  const doors=[original,...bank.doors].map(d=>Object.freeze({...d,dispose}))
+  const [door]=doors
   try{
     if(!door.fitTile||await door.fitTile(tile)===tile)throw Error('The exact A pavilion was not opened')
   }catch(error){dispose();throw error}
@@ -79,17 +77,17 @@ export async function prepareSourceSornainenA(files:MetroReleaseFiles,data:Metro
     if(built||closed||door.group.parent||stations.find(a=>a.id===s.station)!==station)
       throw Error('Sörnäinen A factory lost its original Stage or station')
     built=true
-    return [door]
+    return doors
   }
   const factory:NativeStreetFactoryGroup=Object.freeze({
-    name:'sornainen-original-a-common-bank-and-island',
-    entrances:Object.freeze([s.entrance]),
+    name:'sornainen-kurvi-and-island',
+    entrances:Object.freeze(doors.map(d=>d.entrance)),
     build,
   })
-  const ready=Object.freeze({door,apron})
+  const ready=Object.freeze({door,doors,apron})
   const mounted=(registry:StreetPortals|undefined)=>{
-    if(!built||closed||!registry||registry.atStation(s.station).find(d=>d.entrance===s.entrance)!==door||
-       !ownsNativeStreetRenderer(registry,scene,data,door,s.renderer)||!door.group.visible||
+    if(!built||closed||!registry||!door.group.visible||
+       !doors.every(d=>registry.atStation(s.station).includes(d)&&ownsNativeStreetRenderer(registry,scene,data,d,s.renderer))||
        apron.group.parent!==door.group||!apron.group.visible)return
     return ready
   }

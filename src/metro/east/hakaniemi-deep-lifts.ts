@@ -3,7 +3,7 @@ import {joinStationContact} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {createHakaniemiLiftCar} from './hakaniemi-b-street-lift.js'
+import {createLiftCar} from '../access/lift-car.js'
 import {hakaniemiNorthHallLevel,hakaniemiNorthPlatform} from './hakaniemi-north-fit.js'
 
 type XY=readonly [number,number]
@@ -82,7 +82,7 @@ export function createHakaniemiDeepBank(){
   // are fitted styling only; the real station finish remains underneath.
   for(const c of hakaniemiDeepCars)batch.box(c.x,y+.006,-1277.31,1.27,.008,.17,0x69625d)
   const disposeGallery=batch.finish(gallery),probe=eastMeshProbe(gallery)
-  const cars=hakaniemiDeepCars.map((c,i)=>createHakaniemiLiftCar({cx:c.x,cz:c.z,width:half,depth,door:clear,levels:hakaniemiDeepLevels,
+  const cars=hakaniemiDeepCars.map((c,i)=>createLiftCar({cx:c.x,cz:c.z,width:half,depth,door:clear,levels:hakaniemiDeepLevels,
     upperSide:-1,travel:16.65,name:'Hakaniemi north lower bank '+c.id,cab:'Metro platform lift '+String(i+1),
     hint:'Hakaniemi north · platform lift '+String(i+1),destinations:['To north ticket hall','To Metro platform'],atBottom:i===1}))
   for(const car of cars)group.add(car.group)

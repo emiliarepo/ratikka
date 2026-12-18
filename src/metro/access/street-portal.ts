@@ -111,6 +111,16 @@ export function joinStationContact(upper:StationContact,lower:StationContact):St
 }
 
 
+export function stationWalk(doors:readonly StreetPortal[],core?:Pick<StreetGeometry,'contact'|'contains'>){
+  let contact=core?.contact
+  for(const d of [...doors].reverse())contact=contact?joinStationContact(d.contact,contact):d.contact
+  if(!contact)return
+  const decks=doors.filter(d=>d.platformDeckAt)
+  return {contact,contains:(at:Point)=>!!core?.contains(at)||doors.some(d=>d.contains(at)),
+    ...(decks.length?{platformDeckAt:(at:Point)=>decks.map(d=>d.platformDeckAt!(at)).find(d=>d!==undefined),
+      blocksNativePlatformAt:(at:Point)=>decks.some(d=>d.blocksNativePlatformAt?.(at))}:{})}
+}
+
 // A public door is not an alias for a label in the packed game. New
 // physical entrances can be registered even if the historical station
 // record omitted them. Substitution of an outdated visual/map marker is

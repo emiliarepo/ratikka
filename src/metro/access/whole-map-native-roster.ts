@@ -4,7 +4,7 @@ import {disposeUnadmittedNativeStreet,type NativeStreetActivation,type NativeStr
 import type {StreetPortal} from './street-portal.js'
 import {lauttasaariWestFactory,lauttasaariWestReviewDoors} from '../west/lauttasaari-west-factory.js'
 import {centralAreaFactories,centralExpandedK1,centralK1AdditionalDoors} from './native-central-area.js'
-import {prepareSourceSornainenA,sourceSornainenADoor} from './source-sorn-a.js'
+import {prepareSourceSornainenA,sourceSornainenDoors} from './source-sorn-a.js'
 import {prepareSourceKulosaariA,sourceKulosaariADoor} from '../kulosaari/native-a.js'
 import {ruoholahtiWestPublic} from './native-ruoholahti-area.js'
 import {tapiolaHFactory,tapiolaHReviewDoor} from '../tapiola/h-native-factory.js'
@@ -30,7 +30,7 @@ const staticContract={
 }
 const staticGroups=[centralExpandedK1(centralBase),...incidentOtherGroups,...reviewedCorridorRoomAdditions]
 export const synchronousCorridorRooms=assembleNativeStreetRelease(staticContract,staticGroups)
-const wholeContract={...staticContract,doors:[...staticContract.doors,sourceSornainenADoor,sourceKulosaariADoor]}
+const wholeContract={...staticContract,doors:[...staticContract.doors,...sourceSornainenDoors,sourceKulosaariADoor]}
 export const wholeMapNativeStreetRelease:NativeStreetActivation={
   contract:wholeContract,
   build(){throw Error('Whole-map street roster must prepare against the original city before mounting')},
@@ -41,7 +41,7 @@ export const wholeMapNativeStreetRelease:NativeStreetActivation={
       for(const id of ids)unavailable.set(id,error instanceof Error?error.message:String(error))
     }
     const sorn=await prepareSourceSornainenA(files,metro,scene,footing,surfaceKeys).catch(error=>{
-      mark([sourceSornainenADoor.entrance],error);return undefined
+      mark(sourceSornainenDoors.map(d=>d.entrance),error);return undefined
     })
     let kulo=await prepareSourceKulosaariA(files,metro,scene,footing,surfaceKeys).catch(error=>{
       mark([sourceKulosaariADoor.entrance],error);return undefined
