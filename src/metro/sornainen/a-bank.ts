@@ -4,8 +4,8 @@ import type {Ground,Tile} from '../../core/spatial.js'
 import {crossedStreetPortal,type StreetPortal,type StreetThreshold} from '../access/street-portal.js'
 import {add,unit as V,normal,section,passage,passageEscalators,passageFloor,inPassage,point,type Plan as XZ,type Section} from '../access/passage.js'
 import type {Point} from '../stations/frame.js'
-import {longTop,lobbyWidth,bankHalf,type SornainenNorthApron} from './north-apron.js'
-import {kurviLifts,kurviPassages,westJunction} from './kurvi.js'
+import {longTop,lobbyWidth,bankHalf,bankLanes,type SornainenNorthApron} from './north-apron.js'
+import {kurviLifts,kurviPassages,kurviStreets,westJunction} from './kurvi.js'
 import {kurviOpenings} from './openings.js'
 import {kurviWalk} from './walk.js'
 import {kurviHall} from './hall.js'
@@ -67,7 +67,7 @@ export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick
   const strips=points.slice(1).map((_,i)=>({
     ...passage(i===12?section(longTop,measuredAxis,bankHalf):sides[i],sides[i+1],fitted[i][3],fitted[i+1][3],{
       kind:i===0?'street':i===2||i===12?'bank':'hall',
-      skirt:i===12?'metal':'glass',lanes:i===12?[-1,-1,1]:i===2?[-1,0,1]:[0],walls:[i!==5&&i!==12,i!==12],
+      skirt:i===12?'metal':'glass',lanes:i===12?bankLanes:i===2?[-1,0,1]:[0],walls:[i!==5&&i!==12,i!==12],
     }),i,
   }))
   const east=kurviPassages(hall,ground)
@@ -82,7 +82,7 @@ export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick
   const all=[...strips,...east.sections]
   const ramps=passageEscalators(group,all,'high')
   const finish=kurviHall(group,strips,east,head,threshold)
-  const {contact,streetMove}=kurviWalk(all,apron,cars,inclines,east.entrances,finish.readers)
+  const {contact,streetMove}=kurviWalk(all,apron,cars,inclines,east.entrances,finish.obstacles)
   function update(clock:number){
     ramps.update(clock)
     finish.update(clock)
@@ -99,12 +99,12 @@ export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick
     fitTile,streetMove,update,dispose:free}
   function privatePortal(surfaceKey:string):StreetPortal|undefined{
     if(surfaceKey!=='8-0'&&surfaceKey!=='8-1')return
-    return Object.freeze({...room,entrance:'n12045265830',label:'A',surfaceKey,streetName:'Vaasanpuistikko',
+    return Object.freeze({...room,entrance:'n12045265830',label:'A',surfaceKey,streetName:kurviStreets.A[0],
       streetStart:point(endOutside,pave.y),streetStartBearing:threshold.outward+Math.PI,threshold,facadeHalfWidth:1.26})
   }
   const doors=east.entrances.map(({door,street,at},i):StreetPortal=>Object.freeze({...room,
     streetLift:door.label==='B',label:door.label,entrance:door.entrance,threshold:door.threshold,surfaceKey:door.surfaceKey,
-    streetName:['Vaasanpuistikko','Helsinginkatu','Helsinginkatu','Hämeentie'][i],
+    streetName:kurviStreets[door.label][0],
     streetStart:point(i===0?add(at(-.91),normal(street.axis),1.04):at(-.91),street.y),streetStartBearing:door.threshold.outward+Math.PI,
   }))
   return Object.freeze({group,apron,threshold,contact,contains:contact.ownsFloor!,tile,privatePortal,doors,
