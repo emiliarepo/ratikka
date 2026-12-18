@@ -3,6 +3,7 @@ import type {Ground} from '../../core/spatial.js'
 import type {MetroData,MetroDirection} from '../data.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
+import {paving} from './panels.js'
 import {kulosaariA as A} from './source-plan.js'
 
 // Only called under the exact immutable Kulosaari A loopback profile.
@@ -99,15 +100,23 @@ export function nativeUnderpass(g:Ground){
   // Lower headspace envelope: a conservative public-person section.
   // This is not a claim about the concealed original highway soffit.
   const roof=underpassCeiling
-  const group=new Group(), b=new Batch(([s,h,l])=>{
+  const world=([s,h,l]:Point):Point=>{
     const [x,z]=xy(s,l)
     return [x,h,z]
-  })
+  }
+  const group=new Group(),b=new Batch(world),tile=paving()
+  const stone=new Batch(world,tile,undefined,([s,,l])=>[s/2.4,l/2.4])
   group.name='Ukko-Pekan porras · public underpass and retained headspace'
-  const slab=(s:number,t:number,l:number,r:number,p:number,q:number)=>b.quad(
-    [s,floor(s,l),l],[t,floor(t,p),p],[t,floor(t,q),q],[s,floor(s,r),r],0x757978)
+  const light=(s:number)=>.63+.14*Math.cos((s-1.5)*Math.PI*.8)+
+    .6*Math.max(0,1-Math.min(s,56.7-s)/6)+.33*Math.max(0,1-Math.abs(s-doorS)/4)
+  const slab=(s:number,t:number,l:number,r:number,p:number,q:number)=>{
+    const shade=(h:number,d:number)=>light(h)*(1-.19*Math.max(0,Math.abs(d+.83)-3))
+    const cycleway=r<split,road=cycleway?b:stone
+    road.quad([s,floor(s,l),l],[t,floor(t,p),p],[t,floor(t,q),q],[s,floor(s,r),r],
+      cycleway?0x67696a:0xbcb8b5,[shade(s,l),shade(t,p),shade(t,q),shade(s,r)])
+  }
   const ds=.40
-  const knots=[start,0,.65,1.35,8,19.5,31.6,34.5,40,44,49,54,56.7,57.8,fitted.northMouth,end,doorS-1.10,doorS+1.10].sort((a,b)=>a-b)
+  const knots=[start,0,.65,1.35,8,19.5,31.6,34.5,40,44,49,54,56.7,57.8,fitted.northMouth,end,doorS-3.02,doorS+3.02].sort((a,b)=>a-b)
   const bins=knots.flatMap((s,i)=>{
     if(i===0)return [s]
     const a=knots[i-1],n=Math.ceil((s-a)/ds)
@@ -128,15 +137,32 @@ export function nativeUnderpass(g:Ground){
     }
     if(s<.65||t>56.7)continue
     // Low-volume explicit underside. The existing motorway isn't hidden.
-    b.quad([s,roof(s),z],[t,roof(t),d],[t,roof(t),c],[s,roof(s),a],0xb4afab)
+    b.quad([s,roof(s),z],[t,roof(t),d],[t,roof(t),c],[s,roof(s),a],0xc1bdb7,[light(s),light(t),light(t),light(s)])
+    for(const l of [split-.045,split+.045]){
+      const y=sectionFloor(l)+.002
+      b.quad([s,y,l-.032],[t,y,l-.032],[t,y,l+.032],[s,y,l+.032],l<split?0xe7dcb8:0x6c6965)
+    }
     for(const sign of [0,1]){
       // The one documented recess in the east wall; no second access.
-      if(sign&&s>=doorS-1.10001&&t<=doorS+1.10001)continue
+      if(sign&&s>=doorS-3.02001&&t<=doorS+3.02001)continue
       const l=sign?z:a,r=sign?d:c
-      b.quad([s,floor(s,l),l],[t,floor(t,r),r],[t,roof(t),r],[s,roof(s),l],0x94908a)
+      b.quad([s,floor(s,l),l],[t,floor(t,r),r],[t,roof(t),r],[s,roof(s),l],0xbcbab6,[light(s)*.59,light(t)*.59,light(t)*1.13,light(s)*1.13])
     }
   }
-  const dispose=b.finish(group),mesh=eastMeshProbe(group)
+  for(let s=1.5;s<56.4;s+=2.5){
+    const y=roof(s)
+    for(const l of [-3.23,.42,2.3]){
+      b.box(s,y-.079,l,.18,.082,.97,0x596062)
+      b.quad([s-.069,y-.081,l-.425],[s+.069,y-.081,l-.425],
+        [s+.069,y-.081,l+.425],[s-.069,y-.081,l+.425],0xfffaeb,[1.55,1.55,1.55,1.55])
+    }
+    const [left,right]=corridorLimits(s)
+    for(const l of [left+.035,right-.035]){
+      if(l>0&&Math.abs(s-doorS)<3.15)continue
+      b.box(s,sectionFloor(l),l,.081,y-sectionFloor(l),.046,0x767771)
+    }
+  }
+  const dispose=b.finish(group),release=stone.finish(group),mesh=eastMeshProbe(group)
   function move(from:Point,x:number,z:number){
     const [s,l]=sl(x,z),[a,c]=sl(from[0],from[2])
     if(s<start||s>end)return
@@ -161,6 +187,6 @@ export function nativeUnderpass(g:Ground){
       const [x,z]=xy(s,l)
       return {x,z,y:native(x,z).y}
     },
-    dispose(){group.removeFromParent();dispose();group.clear()},
+    dispose(){group.removeFromParent();dispose();release();tile?.dispose();group.clear()},
   }
 }
