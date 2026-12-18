@@ -1,9 +1,9 @@
-import {passengerDoorStatus} from '../core/driver-controls.js'
+import {driverReadout} from '../core/driver-controls.js'
 import type {Session,SessionTraffic} from '../core/session.js'
 import type {ShiftSummary} from '../core/shift.js'
 import {displayService} from '../core/depot.js'
 import {interior} from '../core/stock.js'
-import {clock,kmh,clamp} from '../core/route.js'
+import {clock,clamp} from '../core/route.js'
 
 const metres=(d:number)=>d<999.5?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
 
@@ -45,10 +45,8 @@ export function journey(g:Session){
     else status='Next · '+metres(distance)
   }
   const action=g.interaction()
-  const speedKmh=kmh(speed),limit=drive?g.route.pose(t.s).limit:0
-  const over=drive&&speedKmh>limit+.5
-  const door=passengerDoorStatus(t.open,drive?t.doors:0,drive?t.interlock??0:0)
-  const {closing,locking}=door
+  const readout=driverReadout(speed,drive?g.route.pose(t.s).limit:0,t.open,drive?t.doors:0,drive?t.interlock??0:0)
+  const {closing,locking,limit}=readout,over=drive&&readout.over
   const doors=drive&&(here||t.doors>0||locking)
   const boarding=board?boardingDirection(g,board):null
   const nearby=!!near&&near.distance<11
@@ -74,7 +72,7 @@ export function journey(g:Session){
   }
   const onward=card?g.continuation():null
   return {card,onward,drive,walk,ride,here,near,nearby,board,boarding,line:shown.line,name:stop?.name??stop?.code,status,progress,
-    action,doors,closing,locking,doorLabel:door.label,warning,detail,limit,over,speed:Math.round(speedKmh),
+    action,doors,closing,locking,doorLabel:readout.label,warning,detail,limit,over,speed:readout.speed,
     terminal:!walk&&g.atEnd&&!locking&&!t.open,
     transfer:typeof action==='number'?'Sit · '+(action+1):action==='stand'?'Stand up':action==='take'?'Drive':'Step out'}
 }

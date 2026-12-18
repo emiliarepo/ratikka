@@ -1800,7 +1800,6 @@ export class MetroClient {
     const station=f?j.route.stations[stop]??j.station:j.station
     const line=f?.run.trip.line??'M'
     const distance=f?Math.max(0,Math.round((j.route.stops[stop]?.s??f.s)-f.s)):0
-    const speed=f?Math.round(f.speed*3.6):0
     const to=f?.run.trip.fi
     this.hud.hidden=a.hidden
     this.hud.dataset.mode=j.mode
@@ -1870,14 +1869,14 @@ export class MetroClient {
       }
     }else{
       if(j.mode==='drive'){
-        const limit=Math.round(j.route.limit(f.s)*3.6)
+        const readout=j.manualReadout
         const wait=Math.ceil(j.seconds(f,stop))
         const last=here===j.route.stops.length-1
         const destination=station.id==='2000103'&&f.run.trip.tapiolaCall==='drop-off only'?'Service ends here':'End of playable line'
         const guidance=here===undefined||f.doors>0?'':last?this.service.eastCabPractice?destination+' · Open doors to step off':'End of section':wait>0?`Depart in ${wait} s`:''
         // Minimal HUD matching the trams: cab instruments carry speed/status; show compact readout only outside cab.
-        hint=this.world.view==='cab'?(a.settings.hints?guidance:''):`${speed} / ${limit} km/h`+(guidance?' · '+guidance:'')
-        if(here!==undefined)buttons+=btn('doors',this.world?.ordinaryManual?.active?j.manualDoorLabel:f.doors>.5?'Close doors':'Open doors','Space')
+        hint=this.world.view==='cab'?(a.settings.hints?guidance:''):`${readout.speed} / ${readout.limit} km/h`+(guidance?' · '+guidance:'')
+        if(here!==undefined)buttons+=btn('doors',readout.label,'Space')
       }else{
         if(!this.separateCabPractice&&!this.service.tapiola&&available&&stop<j.route.stops.length-1)buttons+=btn('take','Drive','Q')
         hint=''

@@ -1,4 +1,4 @@
-import {approach,clamp} from './route.js'
+import {approach,clamp,kmh} from './route.js'
 
 /** Common commands, independently of the vehicle, route or timetable. */
 export interface DriveInput {power?:number;brake?:number;emergency?:boolean}
@@ -27,4 +27,11 @@ export function passengerDoorStatus(open:boolean|undefined,position:number,inter
   const closing=!open&&position>0
   const locking=!open&&(closing||interlock>0)
   return {closing,locking,label:closing?'Closing…':locking?'Locking…':open?'Close doors':'Open doors'}
+}
+
+/** Both layouts show the same units and door phase. A route supplies
+ * its own speed limit in km/h; a vehicle supplies its own actual state. */
+export function driverReadout(speed:number,limit:number,open:boolean|undefined,doors:number,interlock=0){
+  const kph=kmh(speed)
+  return {speed:Math.round(kph),limit,over:kph>limit+.5,...passengerDoorStatus(open,doors,interlock)}
 }
