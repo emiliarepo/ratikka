@@ -18,10 +18,10 @@ const equal=(a:ArrayLike<number>,b:ArrayLike<number>)=>a.length===b.length&&
 export function kurviOpenings(main:Passage[],east:ReturnType<typeof kurviPassages>,raw:Tile){
   const [outside,vestibule,steps]=main
   const {sections:s,entrances:[b,c,d,e]}=east
-  const shaft:Quad=[[839,-2000.04],[841,-2000.04],[841,-1995.88],[839,-1995.88]]
+  const shaft:Quad=[...b.rim(0),east.doorB[1],east.doorB[0]]
   const stairs=run(steps,6.1),kiosk=run(s[6],7.65)
   const well=(o:typeof d):Quad=>[...o.rim(0),o.rim(8.05)[1],o.rim(8.05)[0]]
-  const openings=footprint([outside.poly,vestibule.poly,stairs,shaft,s[4].poly,s[5].poly,kiosk,
+  const openings=footprint([outside.poly,vestibule.poly,stairs,shaft,s[5].poly,kiosk,
     ...east.entrances.map(o=>o.street.poly),well(d),well(e)],19,20.55,.002)
   const sea=footprint([main.at(-1)!.poly],-.5,.6)
   const doorA=apron([vestibule.poly[0],vestibule.poly[1]],vestibule.axis)

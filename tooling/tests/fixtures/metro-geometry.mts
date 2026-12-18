@@ -57,6 +57,7 @@ export function walkingRoom({service,ground}:ReturnType<typeof geometry>,doors:r
       const from=at()
       if(!inside){
         stepWalker<typeof person>(person,velocity,input,dt,ground)
+        portals.advanceStreetLifts(person,dt)
         const hit=portals.crossing(from,person,true)
         if(hit){
           const index=service.routes[direction].stations.findIndex(s=>s.id===hit.station)
@@ -100,6 +101,6 @@ export function walkingRoom({service,ground}:ReturnType<typeof geometry>,doors:r
     function walk(path:readonly (Plan|number)[]){
       for(const goal of path)typeof goal==='number'?lift(goal):go(goal)
     }
-    return {j,person,at,step,go,lift,walk,crossings}
+    return {j,person,at,step,go,lift,walk,crossings,call:()=>portals.streetLift(person,true)}
   }
 }

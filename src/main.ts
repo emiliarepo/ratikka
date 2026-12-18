@@ -719,7 +719,7 @@ export class Player{
         if(g.mode==='drive'&&Math.abs(g.train.speed)>.3)this.hintUntil=0
         if(!this.stage.lens.bird)this.hud.update(dt)
         if(this.stage.lens.free)this.inspector?.update(dt)
-        this.subway?.surface()
+        this.subway?.surface(dt)
         if(!this.stage.lens.free)this.checkpoint(now)
       }else if(this.pages.type){
         get('enter-metro').hidden=true

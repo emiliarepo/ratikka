@@ -1,4 +1,4 @@
-import {Group,Mesh,MeshBasicMaterial} from 'three'
+import type {Group} from 'three'
 import {add,normal,point,sample,type Passage,type Plan,type Quad} from '../access/passage.js'
 import {Batch} from '../stations/frame.js'
 
@@ -65,15 +65,5 @@ export function pavilion(group:Group,art:Batch,landing:Passage,stair:Passage){
     const light=Math.abs(s%2.47-1.22)<.055
     sheet(at(s,-2.88),at(s,2.88),at(s+.032,2.88),at(s+.032,-2.88),lintel-.012,light?0xffffff:0x9a9994)
   }
-  const skin=new Group()
-  const done=glass.finish(skin)
-  skin.traverse(o=>{
-    if(o instanceof Mesh&&o.material instanceof MeshBasicMaterial){
-      o.material.transparent=true
-      o.material.opacity=.26
-      o.material.depthWrite=false
-    }
-  })
-  group.add(skin)
-  return done
+  return glass.finish(group,.26)
 }

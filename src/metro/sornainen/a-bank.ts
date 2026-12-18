@@ -66,15 +66,15 @@ export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick
   const strips=points.slice(1).map((_,i)=>({
     ...passage(i===12?section(longTop,measuredAxis,bankHalf):sides[i],sides[i+1],fitted[i][3],fitted[i+1][3],{
       kind:i===0?'street':i===2||i===12?'bank':'hall',
-      skirt:i===12?'metal':'glass',lanes:i===12?[-1,-1,1]:i===2?[-1,0,1]:[0],walls:[i!==5,true],
+      skirt:i===12?'metal':'glass',lanes:i===12?[-1,-1,1]:i===2?[-1,0,1]:[0],walls:[i!==5&&i!==12,i!==12],
     }),i,
   }))
   const east=kurviPassages(hall,ground)
   const {fitTile,tile,nearTerrainFragment,seaCut:bankCut,cutsTerrain}=await kurviOpenings(strips,east,original)
-  const group=new Group(),cars=kurviLifts(hall)
+  const group=new Group(),cars=kurviLifts(hall,east.entrances[0])
   group.name='Sörnäinen · Vaasanpuistikko, Kurvi and ticket hall'
-  const inclines=[-1,1].map((k,i)=>bankLift(strips[12],k*(bankHalf+lobbyWidth)/2,{
-    name:'Sörnäinen '+(i+1),hint:'Sörnäinen · Hissi '+(i+1),upper:'Lippuhalli · Biljetthall',
+  const inclines=([-1,1] as const).map((k,i)=>bankLift(strips[12],k*(bankHalf+lobbyWidth)/2,{
+    glazedSide:k===1?-1:1,name:'Sörnäinen '+(i+1),hint:'Sörnäinen · Hissi '+(i+1),upper:'Lippuhalli · Biljetthall',
   }))
   const seaCut=()=>[bankCut(),...inclines.map(c=>c.water())].join('\n')
   group.add(...cars.map(c=>c.group),...inclines.map(c=>c.group))
@@ -102,9 +102,9 @@ export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick
       streetStart:point(endOutside,pave.y),streetStartBearing:threshold.outward+Math.PI,threshold,facadeHalfWidth:1.26})
   }
   const doors=east.entrances.map(({door,street,at},i):StreetPortal=>Object.freeze({...room,
-    label:door.label,entrance:door.entrance,threshold:door.threshold,surfaceKey:door.surfaceKey,
+    streetLift:door.label==='B',label:door.label,entrance:door.entrance,threshold:door.threshold,surfaceKey:door.surfaceKey,
     streetName:['Vaasanpuistikko','Helsinginkatu','Helsinginkatu','Hämeentie'][i],
-    streetStart:point(at(-.91),street.y),streetStartBearing:door.threshold.outward+Math.PI,
+    streetStart:point(i===0?add(at(-.91),normal(street.axis),1.04):at(-.91),street.y),streetStartBearing:door.threshold.outward+Math.PI,
   }))
   return Object.freeze({group,apron,threshold,contact,contains:contact.ownsFloor!,tile,privatePortal,doors,
     crossed:(a:Point,b:Point,inbound:boolean)=>crossedStreetPortal(threshold,a,b,inbound),

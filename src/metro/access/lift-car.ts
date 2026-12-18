@@ -5,7 +5,7 @@ import {Group} from 'three'
 
 type CarSpec={cx:number;cz:number;depth:number;width:number;door:number;levels:readonly[number,number];
   upperSide:-1|1;travel:number;name:string;cab:string;hint:string;destinations:readonly[string,string];
-  atBottom?:boolean}
+  atBottom?:boolean;streetFront?:boolean}
 export function createLiftCar(spec:CarSpec){
   const {cx,cz,depth,width,door,levels}=spec,body=.215
   const group=new Group(),cab=new Group(),release:(()=>void)[]=[]
@@ -44,7 +44,7 @@ export function createLiftCar(spec:CarSpec){
     b.box(-.27*side(f),y+2.364,z+side(f)*.106,.55,.135,.018,0x237496)
     b.box(-.760*side(f),y+.889,z+side(f)*.077,.12,.27,.044,trim)
     b.box(-.760*side(f),y+1.010,z+side(f)*.105,.038,.049,.025,0x5190a6)
-    for(const s of [-1,1])
+    if(f===1||!spec.streetFront)for(const s of [-1,1])
       b.box(s*(width+.03),y+2.721,z+.42*side(f),.16,.027,.48,paper)
     release.push(b.finish(group))
     const other=-z,yClose=f===0?y-.145:y-.185
@@ -101,7 +101,10 @@ export function createLiftCar(spec:CarSpec){
     },
     advanceSupport(at,dt){
       const riding=onCar(at)
+      const before=motion.state()
+      if(before.phase==='ready')return riding?before.y:undefined
       const state=motion.step(dt)
+      update()
       return riding?state.y:undefined
     },
     interaction(at,apply){

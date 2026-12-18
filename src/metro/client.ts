@@ -452,7 +452,7 @@ export class MetroClient {
   private exitName(id:string,label:string){
     return (this.mapLink(id)?.towards?'Via ':'Exit ')+label
   }
-  surface(){
+  surface(dt=0){
     const {app,sign}=this
     const {stage,game:g}=app
     this.entrances.update(stage.camera.position,stage.ctx.night)
@@ -461,6 +461,7 @@ export class MetroClient {
     if(this.aaltoBArt&&p&&Math.hypot(p.x-aaltoBPavement.x,p.z-aaltoBPavement.z)<90)this.aaltoBArt.update(g.clock)
     if(this.keilaFArt&&p&&Math.hypot(p.x-keilaFPavement.x,p.z-keilaFPavement.z)<70)this.keilaFArt.update(g.clock)
     const portals=stage.streetAccess?.portals
+    if(p&&g.walking)portals?.advanceStreetLifts(p,dt)
     const previousStreet=this.streetApproach
     this.streetApproach=portals&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z]:undefined
     const previousPhysical=this.previousPhysical
@@ -482,7 +483,7 @@ export class MetroClient {
     }
     const entry=p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?
       this.points.find(q=>(!this.restrictedNativeMetro||this.sourceEast?.canEnter(q.entrance)||this.sourceTapiolaH(q.entrance)||mountedNativeStreetEntry(portals,stage.scene,this.data,q.entrance))&&Math.abs(p.y-q.y)<((q.entrance==='n6901808975'||eastStation(q.station))?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
-    if(entry&&entry!==this.pickup){
+    if(entry){
       const station=this.data.stations.find(s=>s.id===entry.station)!
       const arrow=this.mapLink(entry.entrance)?.towards?' ↑ ':' '
       sign.textContent=station.fi+arrow+entry.label+(entry.entrance==='n6901808975'||this.fitKeilaF&&entry.entrance===KEILA_F||this.fitAaltoB&&entry.entrance===AALTO_TIETOTIE||this.physicalDoor(entry.entrance)||eastStation(entry.station)||portals?.ownsArtwork(entry.station,entry.entrance)?' · Walk into the entrance':' · Walk in or '+(app.settings.touch?'tap to skip':'press E to skip'))
@@ -490,8 +491,10 @@ export class MetroClient {
     const hallOnly=!this.restrictedNativeMetro&&!entry&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free&&
       this.marketHallOnly.find(q=>Math.abs(p.y-q.y)<2.1&&Math.hypot(p.x-q.x,p.z-q.z)<4.5)
     if(hallOnly)sign.textContent='Hakaniemi '+hallOnly.label+' · Shops only. Metro via A/B.'
+    const lift=p&&atPhysical&&portals?.streetLift(p)
+    if(lift)sign.textContent=lift.label?(app.settings.touch?'Tap':'E')+' · '+lift.label:lift.hint??''
     if(sign.disabled!==!!hallOnly)sign.disabled=!!hallOnly
-    sign.hidden=(!entry&&!hallOnly)||app.hidden
+    sign.hidden=(!entry&&!hallOnly&&!lift)||app.hidden
     this.pickup=entry
     if(portals&&p&&this.streetApproach&&portals.nearby(p).length){
       this.hall.clear()
@@ -1486,6 +1489,8 @@ export class MetroClient {
     const a=this.app
     if(!this.world){
       if(name!=='transfer'&&name!=='enter-metro')return false
+      const street=a.stage.streetAccess
+      if(street&&a.playing&&a.game.walking&&a.game.walker&&street.portals.streetLift(a.game.walker,true))return true
       const e=this.pickup
       if(this.restrictedNativeMetro||!e||!a.playing||!a.game.walking||eastStation(e.station)||
          this.fitKeilaF&&e.entrance===KEILA_F||this.fitAaltoB&&e.entrance===AALTO_TIETOTIE||this.physicalDoor(e.entrance)||a.stage.streetAccess?.portals.ownsArtwork(e.station,e.entrance))return false

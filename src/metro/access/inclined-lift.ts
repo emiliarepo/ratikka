@@ -17,6 +17,7 @@ interface Incline {
   lower?:string
   first?:LiftFloor
   coveredHead?:number
+  glazedSide?:-1|1
 }
 
 export function inclinedLift(spec:Incline){
@@ -61,30 +62,69 @@ export function inclinedLift(spec:Incline){
     group.name=name+' incline';car.name=name+' incline cabin'
     group.add(car)
     const shell=new Batch(p=>world(...p))
-    const carBox=new Batch(p=>p)
+    const carBox=new Batch(p=>p),glass=new Batch(p=>world(...p)),window=new Batch(p=>p)
     const steel=0x898d8d,trim=0xccccca,base=0x4d5457
-    const careen=(s:number,d:number,y:number):Point=>world(s,yAt(Math.max(0,Math.min(run,s)))+y,d)
+    const lining=(s:number,d:number,y:number):Point=>[s,yAt(Math.max(0,Math.min(run,s)))+y,d]
     const segments=[[sill(0),0],[0,run],[run,sill(1)]] as const
     for(const [a,b] of segments){
       for(const d of [-side,side]){
-        shell.quad(careen(a,d,-.31),careen(b,d,-.31),careen(b,d,ceiling),careen(a,d,ceiling),0x666e73)
-        shell.quad(careen(a,d*.993,2.5),careen(b,d*.993,2.5),careen(b,d*.993,2.535),careen(a,d*.993,2.535),0xd7e8e7)
+        if(Math.sign(d)===spec.glazedSide){
+          const count=Math.ceil((b-a)/1.34)
+          const face=(batch:Batch,u:number,v:number,lo:number,hi:number,c:number,lit?:number[])=>
+            batch.quad(lining(u,d,lo),lining(v,d,lo),lining(v,d,hi),lining(u,d,hi),c,lit)
+          face(shell,a,b,-1.06,.185,0x35373c)
+          face(shell,a,b,ceiling-.19,ceiling+.86,0x302d31)
+          for(let j=0;j<count;j++){
+            const l=a+(b-a)*j/count,r=a+(b-a)*(j+1)/count
+            face(shell,l,l+.063,.18,ceiling-.19,0x454345,[.45,.65,1.05,.74])
+            face(shell,l+.063,l+.085,.18,ceiling-.19,0xa8aaa3)
+            face(glass,l+.147,r,.18,ceiling-.19,0x8db0b4,[.38,.54,1.05,.95])
+            face(glass,l+.085,l+.147,.18,ceiling-.19,0xd5e7ee)
+          }
+        }else shell.quad(lining(a,d,-.31),lining(b,d,-.31),lining(b,d,ceiling),lining(a,d,ceiling),0x505054,[.36,.41,.76,.81])
+        shell.quad(lining(a,d*.993,2.5),lining(b,d*.993,2.5),lining(b,d*.993,2.535),lining(a,d*.993,2.535),0xd7e8e7)
       }
       const start=coveredHead?Math.max(a,coveredHead):a
       if(start<b){
-        shell.quad(careen(start,-side,ceiling),careen(b,-side,ceiling),careen(b,side,ceiling),careen(start,side,ceiling),0x444a51)
-        shell.quad(careen(start,-side,-.24),careen(b,-side,-.24),careen(b,side,-.24),careen(start,side,-.24),0x4b5055)
+        shell.quad(lining(start,-side,ceiling),lining(b,-side,ceiling),lining(b,side,ceiling),lining(start,side,ceiling),0x444a51)
+        shell.quad(lining(start,-side,-.24),lining(b,-side,-.24),lining(b,side,-.24),lining(start,side,-.24),0x4b5055)
+      }
+    }
+    if(spec.glazedSide){
+      const far=-spec.glazedSide*(side-.057),segments=Math.ceil(run/2.54)
+      for(let j=0;j<segments;j++){
+        const s=j*run/segments,end=(j+1)*run/segments
+        const pane=(a:number,b:number,l:number,r:number,c:number,lit:number[])=>{
+          const d=c===0x353639?far:far+spec.glazedSide!*.009
+          shell.quad(lining(a,d,l),lining(b,d,l),lining(b,d,r),lining(a,d,r),c,lit)
+        }
+        pane(s,end,.12,ceiling-.19,0x353639,[.25,.4,.51,.73])
+        pane(s+.012,s+.11,.12,ceiling-.19,0x15181b,[.71,.89,1,1.2])
+        pane(s+.11,s+.144,.12,ceiling-.19,0x848582,[.24,.4,.63,.74])
+        pane(s,end,.32,.38,0x93918e,[.72,.38,.28,.59])
+        if(j%2===0)pane(s+.21,end-.21,ceiling-.555,ceiling-.48,0xfae5be,[.9,1.1,1,.89])
+      }
+      for(const d of [side*.90,-side*.90]){
+        shell.quad(lining(0,d,.16),lining(run,d,.16),lining(run,d,.26),lining(0,d,.26),steel)
+        shell.quad(lining(0,d,2.32),lining(run,d,2.32),lining(run,d,2.37),lining(0,d,2.37),0x212324)
       }
     }
     for(const d of [-.47,.47]){
-      const a=careen(0,d,-.1),b=careen(run,d,-.1),q=.038
-      shell.quad(a,b,careen(run,d+q,-.1),careen(0,d+q,-.1),trim)
+      const a=lining(0,d,-.1),b=lining(run,d,-.1),q=.038
+      shell.quad(a,b,lining(run,d+q,-.1),lining(0,d+q,-.1),trim)
     }
     carBox.box(0,-.072,0,2*carEnd,.072,2*carSide,0x6c7069)
     carBox.box(0,2.29,0,2*carEnd,.095,2*carSide,steel)
     for(const d of [-.753,.753]){
-      carBox.box(0,0,d,2*carEnd,2.29,.055,steel)
+      const clear=Math.sign(d)===spec.glazedSide
+      if(clear){
+        carBox.box(0,0,d,2*carEnd,.68,.055,steel)
+        carBox.box(0,2.09,d,2*carEnd,.20,.055,steel)
+        for(const k of [-1,1])carBox.box(k*.88,.68,d,.18,1.41,.055,steel)
+        window.quad([-.8,.68,d],[.8,.68,d],[.8,2.09,d],[-.8,2.09,d],0x98b7ba)
+      }else carBox.box(0,0,d,2*carEnd,2.29,.055,steel)
       carBox.box(0,.875,d*.951,1.36,.062,.042,trim)
+      if(clear)continue
       carBox.box(.23,1.07,d*.947,.191,.35,.026,base)
       for(const y of [1.12,1.28])carBox.box(.237,y,d*.925,.048,.048,.028,0xd8eef1)
     }
@@ -95,6 +135,7 @@ export function inclinedLift(spec:Incline){
       carBox.box(x,2.209,0,.09,.09,2*carSide,steel)
     }
     disposers.push(carBox.finish(car))
+    if(spec.glazedSide)disposers.push(glass.finish(group,.32),window.finish(car,.24))
     car.rotation.y=Math.atan2(-uz,ux)
     const leafNodes=[0,1].map(i=>{
       const f=i as LiftFloor,s=sill(f),h=f===0?head[1]:toe[1]
