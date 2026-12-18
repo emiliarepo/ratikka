@@ -7,6 +7,7 @@ import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../aalto/layout.js'
 import {centralPlatform,centralThreshold} from '../central/platform.js'
 import {harbourPlatform} from '../west/harbour.js'
 import {hakaniemiSeating,kurviEnds,kurviLanding} from '../east/platforms.js'
+import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north-apron.js'
 import {type Plane,Group,Mesh} from 'three'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
 import {islandCanopy,islandCeiling} from './islands.js'
@@ -26,7 +27,7 @@ export function exactCompiledIsland(source:object,station:Station){
 
 const steel=0x9ca3a6,black=0x282d33,red=0xc93320,white=0xfff7e6
 
-function build(station:Station,profile:StationProfile,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[],opening?:Plane[][],nativeAaltoA=false,nativeAaltoB=false){
+function build(station:Station,profile:StationProfile,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[],opening?:Plane[][],nativeAaltoA=false,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
   const mappedBank=opening!==undefined
   const group=new Group()
   group.name=station.fi
@@ -37,6 +38,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   const grid=profile.ceilingStyle==='grid',blue=profile.pierStyle==='blue-pier'
   const harbour=profile.ceilingStyle==='harbour-vault',narrow=profile.vaultStyle==='narrow-barrel'
   const kurvi=profile.pierStyle==='kurvi-enamel'
+  const sornNorth=kurvi&&isSornainenNorthApron(sornNorthApron,station)?sornNorthApron:undefined
   const high=quality==='high'
   const {map:atlas,rows,left,right,eastbound,westbound,diagram,poster,combined}=signs(station,line)
   const roof=island||narrow||harbour?undefined:{height:4.15,half:(x:number)=>half(x)-7}
@@ -270,8 +272,9 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   for(const x of [0,length]){
     const z=half(x)
     const at=landingsAtEnds.find(e=>e&&x===(e[0]<length/2?0:length))
-    const open=!!at,centre=at?at[2]:0
-    const clearHalf=1.95
+    const northMouth=x===length?sornNorth:undefined
+    const open=!!at||!!northMouth,centre=at?at[2]:0
+    const clearHalf=northMouth?.wallHalf??1.95
     const abutments=open?[[-z,centre-clearHalf],[centre+clearHalf,z]]:[[-z,z]]
     const inner=x===0?.12:length-.12
     for(const [a,b] of abutments){
@@ -290,7 +293,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       lintel(z-7,z,4.18)
     }else if(open){
       for(const [a,b] of abutments)lintel(a,b,4.18)
-      lintel(centre-clearHalf,centre+clearHalf,4.18,3.66)
+      lintel(centre-clearHalf,centre+clearHalf,4.18,northMouth?northMouth.headroom+.035:3.66)
     }else lintel(-z,z,4.18)
     for(let dz=-z+.55;dz<z;dz+=.77){
       if(!open||Math.abs(dz-centre)>clearHalf+.045)box(inner,.32,dz,.04,2.14,.025,black)
@@ -542,7 +545,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
 
   // Several street doors can share a single escalator bank.
   for(const [index,[u,,v]] of landings.entries()){
-    if(mappedBank||index&&shared)continue
+    if(mappedBank||sornNorth||index&&shared)continue
     const s=u<length/2?-1:1
     const front=u+(blue?1.35:2)*s,run=Math.min(6,s<0?front:length-front)-.12
     const z=narrow?0:Math.max(5.75-half(u),Math.min(half(u)-5.75,v))
@@ -649,14 +652,14 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   return {mappedBank,group,centre,dispose(){for(const release of dispose)release();roofDispose?.();atlas.dispose()}}
 }
 
-export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false,line=stations,openings:ReadonlyMap<string,Plane[][]>=new Map(),nativeAaltoA=false,externalTapiola?:ReturnType<typeof createTapiola>,nativeAaltoB=false){
+export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false,line=stations,openings:ReadonlyMap<string,Plane[][]>=new Map(),nativeAaltoA=false,externalTapiola?:ReturnType<typeof createTapiola>,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
   const sources=new Map<Station,Group>()
   const rooms=stations.flatMap(station=>{
     if(station.id!==KEILANIEMI&&(station.platforms||station.id==='1000108'))return []
     const profile=getStationProfile(station.id)
     const room=station.id===KEILANIEMI?createKeilaniemiPlatform(station,line,quality,maps,obstacles):
-      profile?build(station,profile,line,quality,maps,obstacles,openings.get(station.id),nativeAaltoA,nativeAaltoB):undefined
+      profile?build(station,profile,line,quality,maps,obstacles,openings.get(station.id),nativeAaltoA,nativeAaltoB,sornNorthApron):undefined
     if(room)sources.set(station,room.group)
     return room?[room]:[]
   })
