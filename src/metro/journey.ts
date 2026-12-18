@@ -1,4 +1,4 @@
-import {driverDemand,passengerDoorCommand,passengerDoorFrame,passengerDoorStatus} from '../core/driver-controls.js'
+import {driverDemand,driverReadout,passengerDoorCommand,passengerDoorFrame} from '../core/driver-controls.js'
 import {hakaniemiAccess} from './east/hakaniemi-access.js'
 import {centralBankStation} from './central/mapped-bank.js'
 import {displaceCarrier,stationStep,type StationContact} from './access/walk-surface.js'
@@ -597,7 +597,10 @@ export class MetroJourney {
     this.opening=action==='opening'
     return true
   }
-  get manualDoorLabel(){return passengerDoorStatus(this.opening,this.train?.doors??0).label}
+  get manualReadout(){
+    const f=this.train
+    return driverReadout(f?.speed??0,f?Math.round(this.route.limit(f.s)*3.6):0,this.opening,f?.doors??0)
+  }
   frames(direction:DirectionId){
     const route=this.service.routes[direction]
     const returns=this.service.tapiola?.frames(this.clock,direction)??[]
@@ -652,16 +655,15 @@ export class MetroJourney {
     p.x=x;p.z=z
     return true
   }
-  private manual(f:MetroFrame,dt:number,input:JourneyInput,sharedDrive:boolean){
+  private manual(f:MetroFrame,dt:number,input:JourneyInput){
     const doors=passengerDoorFrame(f.doors,this.opening,0,dt,metroDoors)
     f.doors=doors.doors
-    const demand=driverDemand(input,doors.locked)
-    // Current public Cab Practice retains its old lever telemetry. The
-    // admitted original-Stage path uses the same actuator demand as a tram.
-    const brake=sharedDrive?demand.brake:input.emergency?1:input.brake??0
-    const power=sharedDrive?demand.traction:input.power??0
+    // Both the currently playable cab and any mounted Metro cab use
+    // the same interlocked input as trams. Dispatch and stock physics
+    // remain separate from the operator-command decision.
+    const {brake,traction:power,emergency}=driverDemand(input,doors.locked)
     this.handle.brake=brake
-    this.handle.power=brake?0:power
+    this.handle.power=power
     if(f.stop!==undefined){
       const wait=this.seconds(f,f.stop)
       if(doors.locked||f.stop===this.route.stops.length-1||!power||brake||wait>0)return
@@ -671,7 +673,7 @@ export class MetroJourney {
     const last=this.route.stops.length-1
     const endS=this.route.stops[last].s
     const toEnd=Math.max(0,endS-f.s)
-    const acceleration=demand.emergency?-1.5:brake?-1.25*brake:power?1.12*power:-.045
+    const acceleration=emergency?-1.5:brake?-1.25*brake:power?1.12*power:-.045
     const at=f.s+dt*(f.speed+dt*1.12/2)
     // Protect the train ahead and the terminal boundary, never auto-serve
     // an intermediate platform. Treat the leader's current rear as a
@@ -701,7 +703,7 @@ export class MetroJourney {
       }
     }
   }
-  advance(dt:number,input:JourneyInput,sharedDrive=false){
+  advance(dt:number,input:JourneyInput){
     if(!(dt>0&&Number.isFinite(dt)))return
     const steps=Math.ceil(60*dt),tick=dt/steps
     for(let k=0;k<steps;k++){
@@ -727,7 +729,7 @@ export class MetroJourney {
       }
       if(this.mode==='drive'){
         const previous=f.stop
-        this.manual(f,tick,input,sharedDrive)
+        this.manual(f,tick,input)
         this.dispatch.protect(this.route,f,this.clock,previous===undefined&&f.stop!==undefined?'arrive':undefined)
       }else{
         this.train=this.route.sample(f.run,this.clock,f.offset,this.changes)

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {Cab} from '../web/core/drive.js'
+import {Route} from '../web/core/route.js'
+import {driverReadout} from '../web/core/driver-controls.js'
 import {MetroJourney} from '../web/metro/journey.js'
 import type {MetroService} from '../web/metro/service.js'
 import type {Station} from '../web/metro/stations/frame.js'
@@ -65,35 +68,44 @@ test('manual metro driver can brake into an intermediate platform and operate do
   assert.equal(j.train!.doors,1)
 })
 
+const route=new Route('12-0',{
+  length:120,first:18,last:100,
+  points:Array.from({length:121},(_,i)=>[i,1.5,12]),
+  speed:Array(121).fill(40),stops:[{s:18,side:-1},{s:100,side:1}],
+})
 for(const hz of [15,60]){
-  test('admitted Metro uses the actual tram operator interlock and stock-specific dispatch at '+hz+' Hz',()=>{
-    const shared=new MetroJourney(mockService(),[]),legacy=new MetroJourney(mockService(),[])
-    for(const j of [shared,legacy])j.start({mode:'drive',direction:0,index:0,time:43200})
-    const both=(input:Parameters<MetroJourney['advance']>[1])=>{
-      shared.advance(1/hz,input,true)
-      legacy.advance(1/hz,input)
-      assert.equal(shared.clock,legacy.clock)
-      assert.ok(Math.abs(shared.train!.s-legacy.train!.s)<1e-10)
-      assert.ok(Math.abs(shared.train!.doors-legacy.train!.doors)<1e-10)
-      assert.ok(Math.abs(shared.train!.speed-legacy.train!.speed)<1e-10)
+  test('actual tram and Metro cabs use the same authority for door/traction/brake commands at '+hz+' Hz',()=>{
+    const metro=new MetroJourney(mockService(),[]),tram=new Cab(route,18,{},'x54')
+    metro.start({mode:'drive',direction:0,index:0,time:43200})
+    assert.equal(tram.toggleDoors(),'opening')
+    const step=(input:Parameters<MetroJourney['advance']>[1])=>{
+      tram.step(1/hz,input)
+      metro.advance(1/hz,input)
     }
-    assert.equal(shared.manualDoorLabel,'Close doors')
-    both({power:1})
-    assert.equal(shared.handle.power,0,'door motion inhibits the common actual traction demand')
-    assert.equal(shared.train!.s,0)
-    assert.equal(legacy.handle.power,1,'existing Cab Practice telemetry is unchanged')
-    assert.ok(shared.toggleDoors()&&legacy.toggleDoors())
-    both({power:1})
-    assert.equal(shared.manualDoorLabel,'Closing…')
-    for(let i=0;i<hz*3;i++)both({power:1})
-    // Even after closing, Metro's scheduled departure permission has not run.
-    assert.equal(shared.manualDoorLabel,'Open doors')
-    assert.equal(shared.train!.s,0,'closed doors are not Metro dispatch permission')
-    for(let i=0;i<hz*8;i++)both({power:1})
-    assert.ok(shared.train!.speed>0);assert.equal(shared.toggleDoors(),false)
-    both({power:1,brake:.54})
-    assert.equal(shared.handle.power,0);assert.equal(shared.handle.brake,.54)
-    both({power:1,emergency:true})
-    assert.equal(shared.handle.power,0);assert.equal(shared.handle.brake,1)
+    const tramStatus=()=>driverReadout(tram.speed,tram.route.pose(tram.s).limit,tram.open,tram.doors,tram.interlock)
+    assert.equal(tramStatus().label,'Close doors')
+    assert.equal(metro.manualReadout.label,'Close doors')
+    step({power:1})
+    assert.equal(tram.traction,0)
+    assert.equal(metro.handle.power,0)
+    assert.equal(metro.train!.s,0)
+    assert.equal(tram.toggleDoors(),'closing')
+    assert.ok(metro.toggleDoors())
+    // Wait for the actual motors, not for a shared arbitrary delay.
+    assert.equal(metro.manualReadout.label,'Closing…')
+    for(let i=0;i<hz*2;i++)step({power:1})
+    assert.equal(metro.manualReadout.label,'Open doors')
+    for(let i=0;i<hz;i++)step({power:1})
+    assert.equal(metro.train!.s,0,'closed doors do not grant the scheduled route permission')
+    assert.ok(tram.s>18,'a tram does not inherit Metro dispatch')
+    for(let i=0;i<hz*6;i++)metro.advance(1/hz,{power:1})
+    assert.ok(metro.train!.speed>0)
+    assert.equal(metro.toggleDoors(),false)
+    metro.advance(1/hz,{power:1,brake:.54})
+    assert.equal(metro.handle.power,0)
+    assert.equal(metro.handle.brake,.54)
+    metro.advance(1/hz,{power:1,emergency:true})
+    assert.equal(metro.handle.power,0)
+    assert.equal(metro.handle.brake,1)
   })
 }
