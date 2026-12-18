@@ -1,3 +1,4 @@
+import {isTapiolaH,tapiolaH} from '../tapiola/h-route.js'
 import {runSpeed,walkSpeed,type WalkInput} from '../../core/stride.js'
 import {clamp} from '../../core/route.js'
 import {KompassWalk,kompassDoors,kompassStation} from '../central/kompass-walk.js'
@@ -44,7 +45,7 @@ export class PassageWalk {
     const link=route.keila?.link??route.harbour
     this.sideLeg=!!(inbound&&link&&entrance===link.b)
     const start=route.sample(this.s)
-    if(this.steadyLook&&inbound&&(route.keila||route.aalto)){
+    if(this.steadyLook&&inbound&&(route.keila||route.aalto||this.steadyHelma)){
       const mouth=route.keila&&this.sideLeg?route.keila.link.side(0):start
       if(!this.sideLeg||route.keila)
         this.s=clamp((p.x-mouth.x)*Math.sin(mouth.bearing)-(p.z-mouth.z)*Math.cos(mouth.bearing),0,.25)
@@ -54,6 +55,7 @@ export class PassageWalk {
     this.startOffset=Math.abs(this.offset)
     if(!this.freeKompass&&!this.steadyLook)p.bearing=a.bearing+(inbound?0:Math.PI)
   }
+  private get steadyHelma(){return this.steadyLook&&this.route.entrance===tapiolaH&&!!this.route.lift&&isTapiolaH(this.route.station)}
   private get freeKompass(){return this.route.station.id===kompassStation&&this.localRoute!==undefined}
   get inKompassitaso(){return !!this.compass}
   get remaining(){
@@ -159,7 +161,7 @@ export class PassageWalk {
         this.s=trip.to
         const now=this.route.sample(this.s)
         this.offset=trip.offset*Math.cos(old-now.bearing)
-        p.bearing+=Math.atan2(Math.sin(now.bearing-old),Math.cos(now.bearing-old))
+        if(!this.steadyHelma)p.bearing+=Math.atan2(Math.sin(now.bearing-old),Math.cos(now.bearing-old))
         this.liftTrip=undefined
       }
       return
@@ -252,9 +254,9 @@ export class PassageWalk {
     const nextHalf=halfAt(nextS)
     this.offset=clamp(resolved.offset,-nextHalf,cap(nextS,nextHalf))
     const q=this.route.sample(nextS,this.offset)
-    // A physical Aalto A walk keeps the original first-person heading and pitch.
-    // Other passage profiles keep their existing bearing/tilt behavior.
-    if(!this.freeKompass&&!(this.steadyLook&&this.route.aalto)){
+    // Verified physical Aalto and Helmakuja walks preserve the player's
+    // heading and tilt; the rails and common hall still constrain motion.
+    if(!this.freeKompass&&!this.steadyHelma&&!(this.steadyLook&&this.route.aalto)){
       p.bearing+=q.bearing-a.bearing
       const tilt=.62*Math.atan(q.slope)*Math.cos(angle)
       const adjust=(tilt-this.tilt)*-Math.expm1(-4*dt)

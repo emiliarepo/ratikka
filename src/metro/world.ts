@@ -1,3 +1,4 @@
+import {tapiolaH} from './tapiola/h-route.js'
 import {nativeRuoholahtiFrame} from './access/native-ruoholahti-area.js'
 import {ruoholahtiStreetStation} from './west/ruoholahti-street.js'
 import {mountedSourceSornainenA,sornainenAStation} from './access/source-sorn-a.js'
@@ -114,7 +115,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     // G's capability proves only the original pavement sill. Putting its
     // bounded contact in MappedWalk would intercept the existing passage's
     // last step (and strand the player just off the original island).
-    const doors=street?.portals.componentsAt(station.id).filter(d=>!isKeilaGNativePassageMouth(d))??[]
+    const doors=street?.portals.componentsAt(station.id).filter(d=>!isKeilaGNativePassageMouth(d)&&d.entrance!==tapiolaH)??[]
     const core=station.id===centralBankStation?bank:undefined
     let contact=core?.contact
     // Keep the original mouth priority within a station, never combine a

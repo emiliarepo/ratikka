@@ -186,7 +186,7 @@ export class CityView {
     stationCut?:(x?:number,z?:number,size?:number)=>string,stationShells:readonly string[]=[],
     private readonly fitStreetTile?:(tile:Tile)=>Promise<Tile>,openUniversityA=false,openUniversityF=false,railwayHall=false,kalaStreetA=false,kalaNorthLift=false,kamppiD=false,
     nearTerrainFragment?:(x:number,z:number,size:number)=>string,kalaSouthLift=false,private readonly itisBallastVisual=false,private readonly itisPlatformPlantVisual=false,kulosaariNative=false,
-    private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined){
+    private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false){
     const daylight=!!metro?.directions[0].surface
     this.scene=scene
     this.meta=meta
@@ -252,7 +252,7 @@ export class CityView {
     const hStation=metro?.stations.find(isTapiolaH)
     if(hStation&&metro&&'helmakuja' in metro&&metro.helmakuja){
       const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
-      const connected=local&&fitsHApproach(metro)
+      const connected=(connectApprovedHelmakuja||local)&&fitsHApproach(metro)
       const deck=this.tapiola=helmakujaDeck(connected,()=>this.ground.tiles.has(hApproachCell))
       if(connected){
         const room=this.tapiolaRoom=createTapiola(hStation,quality?'high':'light',

@@ -1,3 +1,4 @@
+import {attachTapiolaHStageOwner,sourceTapiolaHStageFit,tapiolaHDepthRole} from '../metro/tapiola/h-native-factory.js'
 import {harbourNativeSeaCut} from '../metro/west/ruoholahti-street.js'
 import {ruoholahtiWestPublic} from '../metro/access/native-ruoholahti-area.js'
 import {prepareSourceHertsiArt} from '../metro/access/local-hertsi-art.js'
@@ -32,7 +33,7 @@ import { centralStreetDoor,centralStreetStation } from '../metro/central/street-
 import {vuorikatuLegacyCover} from '../landmarks/kaisa/index.js'
 import {crossedStreetPortal,StreetPortals,type StreetPortal,type StreetPortalFactory } from '../metro/access/street-portal.js'
 import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetActivation,type PreparedNativeStreetStage} from '../metro/access/native-activation.js'
-import {registerNativeStreetRenderers} from '../metro/access/native-renderer.js'
+import {stagedNativeStreetRenderer,registerNativeStreetRenderers} from '../metro/access/native-renderer.js'
 import {sourceKalaStageFit} from '../metro/access/native-room-owners.js'
 import {releasedMetroFiles} from '../metro/east-access/release.js'
 import {localKalaContinue} from '../metro/kalasatama/checkpoint.js'
@@ -309,7 +310,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const universityNative=!!exactManifest&&local&&localUniversityNativeDepth(cityRevision,location)
   const universityDepthOwner=stagedUniversity??(universityNative?universityNativeOwner(portals?.atStation(universityStation)??[]):undefined)
   if(universityNative&&!universityDepthOwner)throw Error('University native depth requires all five exact shared public doors')
-  const hShaft=!!exactManifest&&!!metro&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&
+  const stagedH=nativeCenter&&sourceTapiolaHStageFit(portals,scene,nativeCenter,
+    door=>stagedNativeStreetRenderer(portals,scene,nativeCenter,door,tapiolaHDepthRole))
+  const hShaft=!!stagedH||!!exactManifest&&!!metro&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&
     fitsHApproach({stations:metro.stations,helmakuja:metro.helmakuja})
   const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===universityDepthOwner?d.seaCut?.()??'':'').join('')+aSea+bSea+gSea+fSea+
     (hakaniemiNativeDepth?hakaniemiNativeSeaCut():'')+(kamppiEastNativeDepth?kamppiEastNativeSeaCut():'')+(hShaft?hShaftSeaCut():'')+(stagedHarbour?harbourNativeSeaCut():''))
@@ -345,7 +348,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     nativeKalaFit||(qaFlags.has('kalasatama-south-lift')&&kalaDoors.some(d=>d.contact.advanceSupport)),
     !!exactManifest&&localItisBallastPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
     !!exactManifest&&localItisPlatformPlantPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
-    !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):(preparedStreet||sourceHertsi)?(key=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key)):undefined)
+    !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):(preparedStreet||sourceHertsi)?(key=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key)):undefined,!!stagedH)
   localCorridor?.hertsi.mount(city.layers.landmarks)
   sourceHertsi?.mount(city.layers.landmarks)
   // Detached eastern approaches are not street collision providers in this
@@ -356,6 +359,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(aaltoSouth)fitAaltoSouthFacade(city.aalto.group)
   if(centralStreet)scene.add(centralStreet.bank.group)
   if(portals)scene.add(...components.map(d=>d.group))
+  const sourceTapiolaHDoor=stagedH&&nativeCenter&&attachTapiolaHStageOwner(stagedH,scene,nativeCenter,city)?stagedH:undefined
   if(portals||closedEast?.length)city.ground.passageContact=(from,x,z)=>{
     if(closedEast?.some(r=>crossedStreetPortal({point:r.street,outward:r.outward,halfWidth:1.32},from,[x,from[1],z],true)))return false
     return portals?.pavement(from,x,z)
@@ -720,7 +724,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,metroUnavailable,restrictedNativeMetro,
     hakaniemiNativeDepth,kamppiEastNativeDepth,universityDepthOwner,itisAPilot,itisBPilot,itisCPilot,itisDPilot,itisWestSharedPilot,siiliJointPilot,siiliAPilot,siiliBPilot,
     kalaContinuePilot,lauttisContinuePilot,lauttisJointPilot,nativeRoomCheckpointQuarantine,
-    streetAccess,centralStreet,kulosaariNative,localCorridor,metroApproaches:localCorridor?paths.metrosilta:undefined,keilaFStation:fFit?fStation:undefined,surface,fleet,life,marine,hetki,signals,track,layers,forward,
+    streetAccess,centralStreet,kulosaariNative,localCorridor,sourceTapiolaHDoor,metroApproaches:localCorridor?paths.metrosilta:undefined,keilaFStation:fFit?fStation:undefined,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,frame,frameSharedWalk,frameSharedMetroRide,beginSharedMetroCab,frameSharedMetroCab,endSharedMetroCab,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 

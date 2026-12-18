@@ -1,3 +1,4 @@
+import {sourceTapiolaHInward,sourceTapiolaHOrigin,tapiolaHDepthRole} from './tapiola/h-native-factory.js'
 import {mountedSourceSornainenA,sornainenAEntrance,sornainenAStation} from './access/source-sorn-a.js'
 import {kulosaariNativeA as kuloPassengerOrigin} from './kulosaari/native-a.js'
 import {hApproachPavement,hApproachThreshold,hApproachCell} from './tapiola/h-approach.js'
@@ -220,7 +221,7 @@ export class MetroClient {
     const platformPoints=points.filter(p=>!unsupportedD(p.station,p.entrance)&&
       hakaniemiAccess(data.week,p.station,p.entrance,p.label)==='platform')
     this.points=this.restrictedNativeMetro?(portals?.mapPoints([])??[]):portals?.mapPoints(platformPoints)??platformPoints
-    const approaches=this.restrictedNativeMetro?this.points.filter(p=>mountedNativeStreetEntry(portals,app.stage.scene,data,p.entrance)):this.points
+    const approaches=this.restrictedNativeMetro?this.points.filter(p=>app.stage.sourceTapiolaHDoor?.entrance===p.entrance||mountedNativeStreetEntry(portals,app.stage.scene,data,p.entrance)):this.points
     app.pages.installMetro(this,app.pages.map.setMetro(data,approaches))
     this.entrances=createEntrances(old,app.settings.quality?'high':'light',(station,entrance)=>
       this.restrictedNativeMetro||unsupportedD(station,entrance)||portals?.ownsArtwork(station,entrance)===true,(station,entrance,label)=>
@@ -340,6 +341,12 @@ export class MetroClient {
       (dir,p)=>!!atlas?.platform(ITAKESKUS,dir,p))
   }
   private nativeTapiolaH=false
+  private sourceTapiolaH(id:string|undefined){
+    const {stage}=this.app,{scene,sourceTapiolaHDoor}=stage,portals=stage.streetAccess?.portals
+    if(!sourceTapiolaHDoor||id!==sourceTapiolaHDoor.entrance)return
+    return sourceTapiolaHOrigin(portals,scene,this.data,id,true,
+      door=>door===sourceTapiolaHDoor&&ownsNativeStreetRenderer(portals,scene,this.data,door,tapiolaHDepthRole))
+  }
   private mountedTapiolaH(){
     const {stage}=this.app,{city}=stage,deck=city.tapiola,approach=deck?.approach,room=city.tapiolaRoom
     if(approach&&room&&city.ground.tapiola===deck&&approach.group.parent===deck.group&&deck.group.parent===city.layers.bridges&&
@@ -450,7 +457,7 @@ export class MetroClient {
     if(stage.itisCPilot&&p&&last&&now&&g.pace>.1&&this.enterItisC(last,now,p)){this.hall.clear();return}
     if(stage.itisDPilot&&p&&last&&now&&g.pace>.1&&this.enterItisD(last,now,p)){this.hall.clear();return}
     const entry=p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?
-      this.points.find(q=>(!this.restrictedNativeMetro||mountedNativeStreetEntry(portals,stage.scene,this.data,q.entrance))&&Math.abs(p.y-q.y)<((q.entrance==='n6901808975'||eastStation(q.station))?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
+      this.points.find(q=>(!this.restrictedNativeMetro||this.sourceTapiolaH(q.entrance)||mountedNativeStreetEntry(portals,stage.scene,this.data,q.entrance))&&Math.abs(p.y-q.y)<((q.entrance==='n6901808975'||eastStation(q.station))?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
     if(entry&&entry!==this.pickup){
       const station=this.data.stations.find(s=>s.id===entry.station)!
       const arrow=this.mapLink(entry.entrance)?.towards?' ↑ ':' '
@@ -466,6 +473,13 @@ export class MetroClient {
       this.hall.clear()
       const door=previousStreet&&portals.crossing(previousStreet,p,true)
       if(door){
+        if(this.restrictedNativeMetro&&door.entrance===tapiolaH){
+          const index=this.service.routes[0].stations.findIndex(s=>s.id===door.station)
+          if(index>=0&&previousStreet&&this.sourceTapiolaH(tapiolaH)===door&&sourceTapiolaHInward(door,previousStreet,p))
+            this.begin({mode:'walk',time:g.clock,direction:0,index,entrance:tapiolaH},p,undefined,false,false,
+              undefined,undefined,undefined,undefined,undefined,undefined,door)
+          return
+        }
         const mounted=this.restrictedNativeMetro?mountedNativeStreetEntry(portals,stage.scene,this.data,door.entrance):undefined
         if(this.restrictedNativeMetro&&mounted?.portal!==door)return
         const index=this.service.routes[0].stations.findIndex(s=>s.id===door.station)
@@ -822,10 +836,13 @@ export class MetroClient {
       this.frame(performance.now(),0)
     })
   }
-  begin(start:MetroStart,walker?:{x:number;y:number;z:number;bearing:number;pitch:number},east?:AccessRoute,practice=false,viaStreet=false,nativeItis?:MetroClient['nativeItis'],nativeSiiliA?:MetroClient['nativeSiiliA'],nativeSiiliB?:SiiliBMount,siiliJointOwner?:SiiliJointOwner,keilaGOrigin?:StreetPortal,hertsi?:LocalHertsiWalkLeaf){
+  begin(start:MetroStart,walker?:{x:number;y:number;z:number;bearing:number;pitch:number},east?:AccessRoute,practice=false,viaStreet=false,nativeItis?:MetroClient['nativeItis'],nativeSiiliA?:MetroClient['nativeSiiliA'],nativeSiiliB?:SiiliBMount,siiliJointOwner?:SiiliJointOwner,keilaGOrigin?:StreetPortal,hertsi?:LocalHertsiWalkLeaf,tapiolaOrigin?:StreetPortal){
     // Only the G threshold dispatcher may supply the live mounted origin.
     // Standalone platform/menu, private QA and other doors retain old behavior.
     const fromOwnedKeilaG=!!this.sourceKeilaG&&start.entrance===KEILA_G
+    const fromSourceHelma=this.restrictedNativeMetro&&start.entrance===tapiolaH
+    if(fromSourceHelma&&(!walker||!tapiolaOrigin||tapiolaOrigin!==this.sourceTapiolaH(start.entrance)||
+       viaStreet||east||practice||start.mode!=='walk'||start.direction!==0))return
     if(fromOwnedKeilaG&&(!keilaGOrigin||keilaGOrigin!==this.mountedKeilaG()||!walker||viaStreet||east||practice||start.mode!=='walk'||start.direction!==0))return
     const fromSouth=start.entrance===AALTO_SOUTHEAST,fromF=this.fitKeilaF&&start.entrance===KEILA_F
     const fromB=this.fitAaltoB&&start.entrance===AALTO_TIETOTIE
@@ -950,10 +967,10 @@ export class MetroClient {
           this.itisWestShared?.fit??(nativeItis?.door==='B'?fitsItisWestLeg:nativeItis?.door==='C'?fitsItisCLeg:nativeItis?.door==='D'?fitsItisDLeg:undefined))
       if(nativeEast)j.eastWalk.adoptWalkVelocity(stage.game.velocity)
       this.eastPrepare=undefined
-    }else if(walker&&(fromOwnedKeilaG||this.pickup)){
+    }else if(walker&&(fromOwnedKeilaG||fromSourceHelma||this.pickup)){
       Object.assign(j.person,walker)
       if(fromOwnedKeilaG||this.nativeTapiolaH)j.setWalkVelocity(stage.game.velocity)
-      this.passageAt(fromOwnedKeilaG?this.points.find(p=>p.station===KEILANIEMI&&p.entrance===KEILA_G)!:this.pickup!,true)
+      this.passageAt(fromOwnedKeilaG||fromSourceHelma?this.points.find(p=>p.entrance===start.entrance)!:this.pickup!,true)
     }
     this.world.reset()
     this.resume(!!walker)
