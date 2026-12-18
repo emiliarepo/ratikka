@@ -1,3 +1,8 @@
+import {geometry,geometryDir,platformModels,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
+import {makeKamppiPublicD,kamppiWestPublic} from '../web/metro/access/native-kamppi-d.js'
+import {westShafts} from '../web/metro/kamppi/west-lift.js'
+import {eastShafts,eastLiftV} from '../web/metro/kamppi/east-lift-fit.js'
+import {narinkkaWorld,eastHead,eastV,eastHallPath,kamppiKStair} from '../web/metro/kamppi/east-fit.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync as readFile} from 'node:fs'
@@ -55,7 +60,7 @@ for(const [i,L] of letters.entries())test('real Kamppi '+L+' door and common wes
     assert.equal(west.crossing(miss[0],from(miss[1]),true),undefined)
     const wrong:Point=[a[0],a[1]+3.1,a[2]],wrongIn:Point=[b[0],b[1]+3.1,b[2]]
     assert.equal(west.crossing(wrong,from(wrongIn),true),undefined)
-    assert.equal(portal.contact.interaction,undefined,'a step-free route has not been qualified')
+    assert.equal(portal.contact.interaction?.(a),undefined)
     const platform=kamppiWestWalk(kamppiWestRun+3.26)
     const f=stationFrame(source),[x,y,z]=f.local(platform)
     assert.ok(x>10&&x<14&&y===0&&Math.abs(z)<f.half(x)-2)
@@ -169,4 +174,54 @@ test('exact archived Kamppi west uses only registered source owner; preserved ou
       assert.ok(Math.hypot(...[d.point[0]-x,d.point[2]-z])<3)
     }
   }finally{geometry[0].dispose()}
+})
+
+test('Kamppi A–D and four vertical cars return through the original pavement crossing',{skip:!geometryDir},async t=>{
+  const city=geometry(['-5_0','-4_0']),{data,ground}=city
+  const station=data.stations.find(s=>s.id===kamppiStation)!
+  const doors=[kamppiWestPublic,makeKamppiPublicD()].flatMap(g=>g.build('high',data.stations,{vuorikatuCover:false}))
+  assert.deepEqual(doors.map(d=>d.label),['A','B','C','D'])
+  const components=[doors[0],doors[3]]
+  const cuts=components.flatMap(d=>[d.stationRoomCut!(),...d.additionalStationRoomCuts!()])
+  const model=platformModels([station],'high',false,data.stations,new Map([[kamppiStation,cuts]]))
+  t.after(()=>{model.dispose();for(const d of components)d.dispose()})
+  await fitKamppiWestOwner(ground.tiles.get('-5_0')!)
+  const start=walkingRoom(city,doors,undefined,model.obstacles)
+  const plan=([x,,z]:Point):XY=>[x,z]
+  const west=(s:number,d:number)=>plan(kamppiWorld([s,0,d]))
+  const east=(s:number,d:number)=>plan(narinkkaWorld([s,0,d]))
+  for(const d of doors)for(const direction of [0,1] as const){
+    const v=direction?.32:-.32,offset=v*.43
+    const path=(p:XY)=>east(p[0],p[1])
+    const inside=d.label==='D'?eastHallPath.slice(1).map(path):corridors[d.label as keyof typeof corridors].map(point).map(plan)
+    const lane=d.label==='D'?eastV+offset:2.18+offset
+    const bank=d.label==='D'?[east(eastHead+1,lane),east(-103,lane)]:[west(-5,0),west(-1.6,lane),west(62,lane)]
+    const outside=approach(d.threshold,d.label==='A'?2.48:1.75,v)
+    const w=start(d,v,direction,d.label==='A'?2.48:1.75)
+    const route=[approach(d.threshold,-1,v),...inside,...bank]
+    if(d.label==='D'){
+      w.walk(route.slice(0,-2))
+      const {centre,end,deck}=kamppiKStair
+      w.walk([east(-47.5,centre+1.08+offset),east(end+3,centre+1.08+offset)])
+      assert.equal(w.person.y,deck)
+      w.walk([east(end+2,centre-1.08+offset),east(-48,centre-1.08+offset),...bank])
+    }else w.walk(route)
+    assert.equal(w.person.y,-15)
+    w.walk([...route.slice(0,-1).reverse(),outside])
+    assert.deepEqual(w.crossings,['in '+d.label,'out '+d.label])
+    const ride=start(d,v,direction,d.label==='A'?2.48:1.75)
+    const z=westShafts[direction]+offset,x=eastShafts[direction]+offset
+    const landing=d.label==='D'?[...inside.slice(0,4),east(-93,40),east(x,24),east(x,22.94)]:
+      [...inside,west(-9,4),west(-7,z),west(-5.84,z)]
+    const car=d.label==='D'?east(x,eastLiftV):west(-4,z)
+    const bottom=d.label==='D'?[east(x,23.6),east(-91.4,23.6)]:[west(-1,z),west(53,z)]
+    const approachPath=[approach(d.threshold,-1,v),...landing]
+    const call:Point=d.label==='D'?narinkkaWorld([x,-15,22.94]):kamppiWorld([-2.28,-15,z])
+    assert.ok(d.contact.interaction?.(call,true)?.handled)
+    assert.equal(d.contact.advanceSupport?.(call,26),undefined)
+    ride.walk([...approachPath,26,car,26,...bottom])
+    assert.equal(ride.person.y,-15)
+    ride.walk([bottom[0],car,26,...approachPath.reverse(),outside])
+    assert.deepEqual(ride.crossings,['in '+d.label,'out '+d.label])
+  }
 })

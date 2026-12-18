@@ -94,7 +94,7 @@ test(name+' actual route from D upper hall to the exact unchanged native island 
   assert.equal(old.contact.interaction,undefined)
   assert.equal(old.contains(upper(-82,40.02)),false)
   assert.equal(withLift.contains(upper(-82,40.02)),true)
-  assert.equal(withLift.additionalStationRoomCuts?.().length,1)
+  assert.equal(withLift.additionalStationRoomCuts?.().length,2)
   const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
   const ctx=new Proxy<Record<string,unknown>>({},{get(t,k:string){
     return t[k]??(k==='createImageData'?(width:number,height:number)=>({data:new Uint8Array(width*height*4)}):

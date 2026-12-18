@@ -2,6 +2,9 @@ import type {CentralAreaFactory} from './native-central-area.js'
 import type {NativeStreetDoor} from './native-activation.js'
 import {ownsNativeStreetRenderer,stagedNativeStreetRenderer} from './native-renderer.js'
 import {createKamppiEastStreet,kamppiD,kamppiStation} from '../kamppi/east-street.js'
+import {kamppiWestDoors,kamppiThreshold} from '../kamppi/west-fit.js'
+import {createKamppiWestStreet} from '../kamppi/west-street.js'
+import type {NativeStreetFactoryGroup} from './native-release-factory.js'
 
 /** D alone admits Narinkka E/M and the measured H72153 cabin. The
  * different west A/B/C shaft is not covered by this authority. */
@@ -26,4 +29,18 @@ export function makeKamppiPublicD():CentralAreaFactory{
       return fitted(portal)&&registry.canEnter(kamppiD)&&registry.atStation(kamppiStation).includes(portal)&&
         ownsNativeStreetRenderer(registry,scene,data,portal,role)
     }}
+}
+
+export const kamppiWestPublic:NativeStreetFactoryGroup & {doors:readonly NativeStreetDoor[]}={
+  name:'kamppi-health-centre',entrances:kamppiWestDoors.map(d=>d.id),
+  doors:kamppiWestDoors.map(d=>({
+    station:kamppiStation,surfaceKey:'7-0',entrance:d.id,label:d.label,
+    threshold:kamppiThreshold(d),renderer:'kamppi-east-depth',
+    owner:d.label==='A'?{kind:'packed',packedId:d.id}:{kind:'world'},
+  })),
+  build(quality,stations){
+    const station=stations.find(s=>s.id===kamppiStation)
+    if(!station)throw Error('Missing Kamppi west island')
+    return createKamppiWestStreet(quality,station)
+  },
 }

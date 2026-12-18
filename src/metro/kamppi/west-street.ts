@@ -1,3 +1,7 @@
+import {hallMaterials,pillar,validator} from './materials.js'
+import {concourseSigns} from '../access/concourse-signs.js'
+import {westLiftGallery} from './west-lift.js'
+import {joinStationContact} from '../access/street-portal.js'
 import {CanvasTexture,FrontSide,Group,Mesh,MeshBasicMaterial,Plane,ShapeUtils,SRGBColorSpace,Vector2,Vector3} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
@@ -54,12 +58,14 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
   const rect=(a:XY,b:XY,y:number,h:number,tint:number,batch=structural)=>{
     batch.quad([a[0],y,a[1]],[b[0],y,b[1]],[b[0],h,b[1]],[a[0],h,a[1]],tint,[.78,.82,1,.94])
   }
+  const textures=hallMaterials(kamppiWorld)
   const roof=high+3.77
   for(const [a,b,c] of ShapeUtils.triangulateShape(kamppiWestHall.map(p=>new Vector2(...p)),[])){
     const p=(i:number):Point=>{const [s,d]=kamppiWestHall[i];return [s,kamppiHallY(s,d)+.006,d]}
     const A=p(a),B=p(b),C=p(c)
-    structural.quad(A,B,C,C,stone)
-    quad(kamppiWestHall[a],kamppiWestHall[b],kamppiWestHall[c],kamppiWestHall[c],roof,ceil)
+    textures.floor.quad(A,B,C,C,0xfffefa)
+    const q=([x,,z]:Point):Point=>[x,roof,z]
+    textures.ceiling.quad(q(A),q(B),q(C),q(C),0xe2e1df)
   }
   for(const a of aprons){
     // Millimetres of overlap are intentional at the architected sill. A's
@@ -87,6 +93,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
     const door=kamppiWestDoors.find(q=>a[q.axis]===b[q.axis]&&(q.axis===0?q.s:q.d)===a[q.axis])
     const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/1.1),splits=[0,1]
     const dim=door?.axis===0?1:0
+    if(i===7)continue
     if(door)for(const sign of [-1,1])splits.push(((dim===0?door.s:door.d)+sign*door.width-a[dim])/(b[dim]-a[dim]))
     for(let k=1;k<n;k++)splits.push(k/n)
     const cuts=[...new Set(splits.filter(t=>t>=0&&t<=1))].sort((a,b)=>a-b)
@@ -111,16 +118,48 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
       structural.box(u[0],y,u[1],.042,2.62,.038,metal)
     }
   }
-  // Fitted opposing walls, no copy of the protected photographic artwork:
-  // the real curved blue-glass wall reads as successive pale-water panes.
-  for(let i=0;i<18;i++){
-    const f=i/18,t=(i+1)/18
-    const p=(w:number):XY=>[-7.65+5.3*w,5.76+1.8*(1-w)**2]
-    const a=p(f),b=p(t)
-    if(![a,b].every(([s,d])=>kamppiInHall(s,d)))continue
-    rect(a,b,high+.12,high+2.67,[0x607981,0x76969e,0x64868b,0x7f9fa9][i%4])
-    rect(a,b,high+.12,high+.24,0x797e7c)
+  const blue=(s:number):XY=>[s,-5.64+.053*(s+7)**2]
+  for(let i=0;i<34;i++){
+    const s=-9.56+i*.168,a=blue(s),b=blue(s+.168)
+    const p=(a:XY,y:number):Point=>[a[0],high+y,a[1]]
+    const shine=(k:number)=>.5+.65*Math.sin(k*.37)**6+(k%7===0?.37:0)
+    structural.quad(p(a,.09),p(b,.09),p(b,3.65),p(a,3.65),0x25538a,
+      [shine(i)*.45,shine(i+1)*.45,shine(i+1),shine(i)])
+    rect(a,b,high,high+.09,0xffedc4)
+    for(let k=0;k<6;k++){
+      const y=.32+k*.53+.17*Math.sin(i*.41+k*2.7)
+      const y1=.32+k*.53+.17*Math.sin((i+1)*.41+k*2.7)
+      const v:XY=[a[0],a[1]+.015],w:XY=[b[0],b[1]+.015]
+      structural.quad(p(v,y),p(w,y1),p(w,y1+.043),p(v,y+.074),0x4077a5,
+        [shine(i)*.68,shine(i+1),shine(i+1)*.48,shine(i)*.86])
+    }
   }
+  for(const d of [-3.88,2.95]){
+    pillar(structural,-8.21,d,high,.28)
+    textures.shadow(-8.21,d,high+.016,.88)
+  }
+  for(const d of [-3.32,-1.62,1.22,2.37]){
+    validator(structural,-8.21,d,high)
+    textures.shadow(-8.21,d,high+.016,.36)
+  }
+  const panels=new Batch(p=>p),signs=concourseSigns(panels,'Kamppi','Kampen')
+  const board=(s:number,d:number,axis:XY,w:number,back:Parameters<typeof signs.hanging>[5])=>{
+    const [x,,z]=kamppiWorld([s,high,d])
+    signs.hanging([x,z],axis,kamppiHallY(s,d),w,'platform',back,3.77)
+  }
+  board(-8.21,-.37,[westU,westV],3.64,['A–C','Ulos','Utgång','↑'])
+  board(-11.68,-7.5,[-westV,westU],2.97,['A','Salomonkatu','Salomonsgatan','↑'])
+  board(-19,8.56,[westU,westV],2.83,['B','Runeberginkatu','Runebergsgatan','↑'])
+  board(-13.1,12.86,[westV,-westU],2.98,['C','Kampinkuja','Kampgränden','↑'])
+  for(const door of kamppiWestDoors)signs.entrance(kamppiThreshold(door),door.label)
+  frees.push(panels.finish(group),signs.finish(group))
+  for(let s=-15.3;s< -1.3;s+=.91)for(let d=-5.4;d<7.8;d+=.91){
+    if(!kamppiInHall(s,d)||!kamppiInHall(s+.91,d)||!kamppiInHall(s,d+.91))continue
+    flat(s,s+.905,d,d+.012,high+.009,0x939590)
+    flat(s,s+.012,d,d+.905,high+.009,0x939590)
+    if(d> -4&&d<4&&s< -5&&Math.round(s*10)%3===0)structural.box(s,roof-.043,d,.087,.042,.085,0xfff9d9)
+  }
+  for(const side of [-1,1])flat(-13,-.25,side*2.85-.137,side*2.85+.137,high+.012,0x60615e)
   // Belt-relative spot rails and lighter tiled ceiling above the hall.
   for(const [s,d] of [[-11.5,-11.1],[-11.45,-7.05],[-11.2,-2.58],[-11.22,2.85],[-11.6,7.65],[-13,12.15],[-13,15.62],
     [-22,8.85],[-26.7,8.97],[-31.5,9.06],[-5.74,-2.9],[-5.74,2.9],[-2.61,-1.99]]){
@@ -150,7 +189,11 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
     }
     for(let j=0;j<12;j++){
       const l=-edge+j*edge/6,r=l+edge/6,p=(s:number,d:number):Point=>[s,wallTop(s,d),d]
-      structural.quad(p(u,l),p(v,l),p(v,r),p(u,r),j<2||j>=10?0x727176:ceil)
+      const strip=j<2||j>=10
+      const illumination=(s:number)=>.85+.32*Math.cos(s*.71)
+      const surface=strip?structural:textures.wave
+      surface.quad(p(u,l),p(v,l),p(v,r),p(u,r),strip?0x514f53:ceil,
+        [illumination(u),illumination(v),illumination(v),illumination(u)])
       if(j>=2&&j<10)structural.quad([u,wallTop(u,l)-.006,l],[v,wallTop(v,l)-.006,l],
         [v,wallTop(v,l+.019)-.006,l+.019],[u,wallTop(u,l+.019)-.006,l+.019],0xc0beb9)
     }
@@ -176,20 +219,23 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
     frees.push(()=>{free();tex.dispose()})
   }
   for(const door of kamppiWestDoors){
-    sign(...kamppiDoorFascia(door),door.y+2.61,'M   Kamppi · Kampen',door.label+'   '+door.name)
     sign(...kamppiDoorFascia(door,true),door.y+2.60,'Ulos / Utgång',door.label+'   '+door.name)
   }
   sign([-.26,-2.92],[-.26,2.92],high+2.88,'M   Kamppi · Kampen','Metrolaituri / Metroplattform')
   sign([run+.125,2.96],[run+.125,-2.96],low+2.98,'Ulos / Utgång','A  Salomonkatu   B  Runeberginkatu   C  Kampinkuja')
+  const lifts=westLiftGallery(group,structural)
+  frees.push(textures.finish(group),textures.wave.finish(group))
   const freeMesh=structural.finish(group),freeGlass=glazing.finish(group)
   const glass=group.children.at(-1) as Mesh<never,MeshBasicMaterial>
   glass.material.transparent=true;glass.material.opacity=.31;glass.material.depthWrite=false
   const probe=eastMeshProbe(group,escalator.group)
+  lifts.add()
   const isShaft=(s:number)=>s>.27&&s<run-.26
   const isLane=(d:number)=>Math.abs(center(d)-d)<.71
-  const contact:StationContact={
+  const hallContact:StationContact={
     floor(p,x,z){
       const [s,,d]=kamppiLocal([x,p[1],z]),[a,,b]=kamppiLocal(p)
+      if(lifts.corridor(s,d)&&Math.abs(p[1]-low)<.18)return low
       if(isShaft(s)){
         if(!isLane(d)||isShaft(a)&&center(d)!==center(b))return
         const y=height(s)
@@ -202,7 +248,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
     },
     obstructed(a,b){
       const [s,,d]=kamppiLocal(a),[u,,v]=kamppiLocal(b)
-      if(isShaft(s)&&isShaft(u)&&center(d)!==center(v))return true
+      if(Math.abs(d)<edge&&Math.abs(v)<edge&&isShaft(s)&&isShaft(u)&&center(d)!==center(v))return true
       return probe.body(a,b,false)
     },
     carry(p){
@@ -212,9 +258,10 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
       return {x:v*westU,z:v*westV}
     },
   }
+  const contact=joinStationContact(lifts.contact,hallContact)
   const contains=(p:Point)=>{
     const [s,y,d]=kamppiLocal(p)
-    return shoulder(s,d)&&Math.abs(y-height(s))<.25||
+    return lifts.contains(p)||lifts.corridor(s,d)&&Math.abs(y-low)<.18||shoulder(s,d)&&Math.abs(y-height(s))<.25||
       Math.abs(y-kamppiHallY(s,d))<.27&&(kamppiInHall(s,d)||!!inApron(s,d))
   }
   const vertex=(a:number)=>a.toFixed(7)
@@ -228,7 +275,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
     if(x!==undefined&&z!==undefined&&(x>-852||x+span< -901||z>180||z+span<132))return ''
     return '{vec2 p=worldPos.xz-vec2(-871.841780,147.323519);float s=dot(p,vec2('+
       vertex(westU)+','+vertex(westV)+')),v=dot(p,vec2('+vertex(-westV)+','+vertex(westU)+'));bool inside=false;'+
-      poly+'if((inside||s>-.018&&s<8.38&&abs(v)<3.415)&&worldPos.y>16.15&&worldPos.y<20.38)discard;}'
+      poly+'if((inside||s> -5.2&&s< -2.8&&v>3.5&&v<8.06||s>-.018&&s<8.38&&abs(v)<3.415)&&worldPos.y>16.15&&worldPos.y<20.38)discard;}'
   }
   const streetMove=(from:Point,x:number,z:number)=>{
     const [s,,v]=kamppiLocal([x,from[1],z]),a=inApron(s,v)
@@ -238,9 +285,17 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
     return stationStep(contact,{x:from[0],y:from[1],z:from[2],bearing:0,pitch:0},x,z)?.[1]??false
   }
   const common={station:kamppiStation,roomName:'Kamppi west · health centre',surfaceKey:'7-0',group,contact,contains,
+    seaCut(){
+      const [x,,z]=kamppiWorld([0,0,0])
+      return `{vec2 p=vSurface.xz-vec2(${x},${z});
+        float s=dot(p,vec2(${westU},${westV})),d=dot(p,vec2(${-westV},${westU}));
+        float h=vSurface.y-(${height(28)}+(${height(29)-height(28)})*(s-28.));
+        if((s> -5.2&&s< -2.8&&d>3.5&&d<8.06)||(abs(d)<3.42&&h>-.06&&h<4.2))discard;}`
+    },
+    additionalStationRoomCuts:lifts.cuts,
     terrainCut,streetSight:(at:Point)=>at[1]>13.8,streetMove,fitTile:fitKamppiWestOwner,stationRoomCut:kamppiWestRoomCut,
     update(clock:number){escalator.update(clock);group.updateMatrixWorld(true)},
-    dispose(){freeMesh();freeGlass();frees.forEach(f=>f());escalator.dispose();group.removeFromParent();group.clear()},
+    dispose(){lifts.dispose();freeMesh();freeGlass();frees.forEach(f=>f());escalator.dispose();group.removeFromParent();group.clear()},
   }
   return kamppiWestDoors.map(door=>{
     const threshold=kamppiThreshold(door),a=kamppiApron(door),[s,d]=a.planar(door.approach,0)

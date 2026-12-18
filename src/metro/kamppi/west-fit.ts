@@ -34,7 +34,7 @@ export function kamppiThreshold(d:Door):StreetThreshold{
 // manufactured opening to the E-level bus concourse or parking.
 export const kamppiWestHall:readonly PlanPoint[]=[
   [-13.44,-15.346],[-9.83,-15.346],[-9.62,-5.92],[-4.50,-5.92],[-1.72,-4.35],[0,-3.39],
-  [0,3.39],[-2.41,4.49],[-4.36,6.12],[-8.96,8.12],[-10.71,10.35],[-11.16,14.07],
+  [0,3.39],[-5.15,3.47],[-5.15,8.08],[-8.96,8.12],[-10.71,10.35],[-11.16,14.07],
   [-11.48,17.709],[-14.77,17.709],[-14.97,14.57],[-15.14,10.37],[-17.05,10.06],
   [-36.150,10.72],[-36.150,7.51],[-17.06,6.97],[-15.78,6.23],[-15.90,1.54],
   [-15.47,-4.98],[-13.88,-8.12],
@@ -67,6 +67,7 @@ const corners=(d:Door,inward:number,outward:number,factor=1)=>{
 export function kamppiAperturePrisms(){
   const y=[16.245,20.575] as const
   const volumes=[kamppiWestHall,...kamppiWestDoors.map(d=>corners(d,-.17,d.label==='A'?2.19:1.08,1.014)),
+    [[-5.17,3.54],[-2.8,3.54],[-2.8,8.03],[-5.17,8.03]] as const,
     [[-.02,-3.405],[8.18,-3.405],[8.18,3.405],[-.02,3.405]] as const]
   return volumes.map(region=>({vertices:region.map(([s,d])=>{
     const [x,,z]=kamppiWorld([s,0,d]);return [x,z] as const
