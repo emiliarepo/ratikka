@@ -27,11 +27,12 @@ export function hakaniemiNativeFrame(optIn:boolean,streetSession:boolean,walking
 // the +0.66 hall, short street lift and −21 island itself do not need a cut.
 const mainBank=hakaniemiNorthBank.find(f=>f.kind==='escalator-bank')!
 const bank=hakaniemiNorthFlightFit(mainBank)
-const [bankX,bankY,bankZ]=mainBank.from
+const [bankX,,bankZ]=mainBank.from
 const [ex,,ez]=mainBank.to
 const dx=(ex-bankX)/bank.run,dz=(ez-bankZ)/bank.run
-const low=mainBank.flatAtEachEnd+(bankY-.26)/bank.slope
-const high=mainBank.flatAtEachEnd+(bankY-.14+4.45)/bank.slope
+const centre=bank.run/2,midY=bank.level(centre)
+const low=centre+(midY-.26)/bank.slope
+const high=centre+(midY-.14+4.45)/bank.slope
 const shafts=hakaniemiDeepSlots.map(([a,,b])=>[a[0],b[0],a[1],b[1]])
 
 export function hakaniemiNativeSeaContains(x:number,z:number){

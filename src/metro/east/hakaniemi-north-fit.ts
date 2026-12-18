@@ -1,26 +1,27 @@
+import {escalatorHeight} from '../escalator/index.js'
+import {passage,section,type Lanes} from '../access/passage.js'
 import type {Point} from '../stations/frame.js'
 import type {Tile} from '../../core/spatial.js'
 import {cutStreetShell} from '../access/shell-opening.js'
 
 type PlanPoint=readonly [number,number]
-type FlightKind='entry-stairs'|'escalator-bank'|'platform-stairs'
+type FlightKind='entry-stairs'|'entry-pair'|'escalator-bank'|'platform-pair'
 export type HakaniemiNorthFlight=Readonly<{
   kind:FlightKind
   from:Point
   to:Point
   halfWidth:number
   flatAtEachEnd:number
+  lanes?:Lanes
 }>
 
-// North hall only. Do not register these fit coordinates as public portals
-// until the scoped Lyyra shell apertures and the packed island are joined.
 // Horizontal anchors are OSM nodes/ways published for these approaches. The
 // artist's cartographic symbols in the HSL map are not geodetic coordinates.
 export const hakaniemiNorthAnchors={
   A:{id:'n189412266',street: [196.096,5.67908,-1273.820] as Point,
     pavement:[195.1,5.6315,-1272.65] as Point,
     mappedStairs:[[194.705,-1277.220],[194.388,-1282.980]] as readonly PlanPoint[],
-    firstComb:[194.81,5.64,-1275.34] as Point,shortFoot:[194.28,.660,-1284.14] as Point},
+    firstComb:[194.81,5.64,-1276.00] as Point,shortFoot:[194.19,.660,-1286.56] as Point},
   B:{id:'n10719145719',street:[216.817,5.93197,-1273.582] as Point,
     pavement:[218,5.88,-1271] as Point,
     mappedStairs:[[217.125,-1277.247],[216.742,-1283.966]] as readonly PlanPoint[],
@@ -32,31 +33,24 @@ export const hakaniemiNorthHallLevel=.660
 export const hakaniemiNorthLowerFit=-16.6
 export const hakaniemiNorthPlatform=-21
 
-// The short 2D steps lines locate the entrances and stairs, but are too
-// short for five metres of descent. Extend along their headings, not through
-// another door or along the ground. Their exact combs remain to be fitted.
-const half=3.63
 export const hakaniemiNorthBank:readonly HakaniemiNorthFlight[]=[
-  {kind:'entry-stairs',from:hakaniemiNorthAnchors.A.firstComb,to:hakaniemiNorthAnchors.A.shortFoot,halfWidth:1.75,flatAtEachEnd:.11},
+  {kind:'entry-pair',from:hakaniemiNorthAnchors.A.firstComb,to:hakaniemiNorthAnchors.A.shortFoot,
+    halfWidth:1.75,flatAtEachEnd:0,lanes:[-1,1]},
   {kind:'entry-stairs',from:hakaniemiNorthAnchors.B.firstComb,to:hakaniemiNorthAnchors.B.shortFoot,halfWidth:1.1,flatAtEachEnd:.14},
   {kind:'escalator-bank',from:[205.554,hakaniemiNorthHallLevel,-1283.462],
-    to:[207.499,hakaniemiNorthLowerFit,-1236.955],halfWidth:half,flatAtEachEnd:8.30},
-  // The actual turn happens beyond the long bank; no S-curve pretending
-  // to continue down to the packed island.
-  {kind:'platform-stairs',from:[226.287,hakaniemiNorthLowerFit,-1233.543],
-    to:[226.593,-18.34,-1227.326],halfWidth:1.06,flatAtEachEnd:.62},
-  {kind:'platform-stairs',from:[226.593,-18.34,-1227.326],
-    to:[226.092,hakaniemiNorthPlatform,-1217.945],halfWidth:2.13,flatAtEachEnd:.81},
+    to:[207.499,hakaniemiNorthLowerFit,-1236.955],halfWidth:3.63,flatAtEachEnd:7.225,lanes:[-1,1,-1]},
+  {kind:'platform-pair',from:[226.287,hakaniemiNorthLowerFit,-1233.543],
+    to:[226.092,hakaniemiNorthPlatform,-1217.945],halfWidth:1.79,flatAtEachEnd:2.90,lanes:[-1,1]},
 ]
 
 // Calibration outlines rather than survey authority. The center crossbar is
 // the shared aisle across two short approaches and three bank combs. The east
 // return widens to the lift lobby; avoid a rectangular station-sized void.
 export const hakaniemiNorthHall:readonly PlanPoint[]=[
-  [191.94,-1284.20],[191.94,-1292.45],[198.42,-1292.45],[200.13,-1290.58],
+  [191.94,-1286.69],[191.94,-1292.45],[198.42,-1292.45],[200.13,-1290.58],
   [210.62,-1290.58],[212.57,-1292.45],[221.17,-1292.45],[221.17,-1284.83],
   [226.43,-1284.83],[226.43,-1276.64],[219.53,-1276.64],[219.53,-1284.21],
-  [213.42,-1284.21],[209.13,-1283.31],[201.93,-1283.31],[196.15,-1284.20],
+  [213.42,-1284.21],[209.13,-1283.31],[201.93,-1283.31],[196.15,-1286.45],
 ]
 export const hakaniemiNorthCrossHall:readonly PlanPoint[]=[
   [203.88,-1237.16],[211.12,-1237.16],[229.35,-1237.16],[229.35,-1233.62],
@@ -71,25 +65,34 @@ export const hakaniemiNorthLifts=[
 export function hakaniemiNorthFlightFit(flight:HakaniemiNorthFlight){
   const [x,y,z]=flight.from,[b,v,d]=flight.to,run=Math.hypot(b-x,d-z)
   const dx=(b-x)/run,dz=(d-z)/run,flat=flight.flatAtEachEnd
-  const level=(s:number)=>y+(v-y)*Math.max(0,Math.min(1,(s-flat)/(run-2*flat)))
+  const cut=(s:number)=>section([x+dx*s,z+dz*s],[dx,dz],flight.halfWidth)
+  const belt=flight.lanes?passage(cut(flat),cut(run-flat),y,v,{
+    lanes:flight.lanes,skirt:flight.kind==='entry-pair'?'glass':'metal'}):undefined
+  const level=(s:number)=>belt?v+escalatorHeight(run-flat-s,belt.len,y-v):
+    y+(v-y)*Math.max(0,Math.min(1,(s-flat)/(run-2*flat)))
   const frame=(along:number,across=0):Point=>[x+dx*along-dz*across,level(along),z+dz*along+dx*across]
   const sample=(u:number,w:number)=>{
     const along=(u-x)*dx+(w-z)*dz, across=-(u-x)*dz+(w-z)*dx
     if(along>=-1e-6&&along<run+1e-6&&Math.abs(across)<flight.halfWidth)return level(along)
   }
-  return {run,level,frame,sample,slope:Math.abs(v-y)/(run-2*flat)}
+  return {run,level,frame,sample,belt,slope:belt?(level(run/2-.5)-level(run/2+.5)):Math.abs(v-y)/(run-2*flat)}
 }
 
 
-// The pavement cells and the facade owner cells need not match. These
-// volumes are dry-cut against the exact paired archive; never on arbitrary
-// substitute meshes or as a blanket hide of the Lyyra block. Ground contact
-// remains the city's until a verified walk-through vestibule supplies it.
+function stairSoffit(f:HakaniemiNorthFlight,y:number){
+  const fit=hakaniemiNorthFlightFit(f)
+  const end=Array.from({length:Math.ceil(fit.run*10)},(_,i)=>i/10).find(s=>fit.level(s)+3.27<y)??fit.run
+  const corner=(s:number,side:number):PlanPoint=>{
+    const [x,,z]=fit.frame(s,f.halfWidth*side)
+    return [x,z]
+  }
+  return {vertices:[corner(0,-1),corner(end,-1),corner(end,1),corner(0,1)],y:[y-.012,y+.012] as const}
+}
 const northShells=[
-  {owner:'b878828',tile:'0_-7',sourceFaces:62,
+  {owner:'b878828',tile:'0_-7',sourceFaces:62,prisms:[stairSoffit(hakaniemiNorthBank[0],5.48)],
     sourceSha256:'8c8dff43890248d96cbf8c970f132e7071290d5d6e14684279086efa6f097729',
     boxes:[[[194.15,5.57,-1275.9],[198.15,8.48,-1270.4]]]},
-  {owner:'b879253',tile:'1_-7',sourceFaces:93,
+  {owner:'b879253',tile:'1_-7',sourceFaces:93,prisms:[stairSoffit(hakaniemiNorthBank[1],5.50)],
     sourceSha256:'f0d96dad907f2d46aaeb543e52d3a565f05db06d43e2aeb573de131f24ab7044',
     boxes:[[[214.65,5.82,-1275.72],[219.08,8.73,-1270.2]]]},
 ] as const

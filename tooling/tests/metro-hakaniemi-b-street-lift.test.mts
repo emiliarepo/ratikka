@@ -99,7 +99,30 @@ import {dirname,join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Mesh,MeshBasicMaterial} from 'three'
 import {hydrate} from '../web/core/spatial.js'
-import {fitHakaniemiNorthShell} from '../web/metro/east/hakaniemi-north-fit.js'
+import {fitHakaniemiNorthShell,hakaniemiNorthBank,hakaniemiNorthFlightFit} from '../web/metro/east/hakaniemi-north-fit.js'
+
+function renderShell(tile:ReturnType<typeof hydrate>,tri:Float64Array){
+  const mesh=new BufferGeometry()
+  mesh.setAttribute('position',new Float32BufferAttribute(Float32Array.from(tri,
+    (n,i)=>n*.01+(i%3===0?tile.x+96:i%3===2?tile.z+96:0)),3))
+  return new Mesh(mesh,new MeshBasicMaterial({side:DoubleSide}))
+}
+
+test('both A escalators and the fixed B stairs have full headroom through Lyyra slabs',
+  {skip:!process.env.RATIKKA_GEOMETRY_DIR},async()=>{
+    for(const [i,owner] of ['b878828','b879253'].entries()){
+      const path=join(process.env.RATIKKA_GEOMETRY_DIR!,'tiles',i+'_-7.rc')
+      const tile=await fitHakaniemiNorthShell(hydrate(JSON.parse(gunzipSync(readFileSync(path)).toString())),true)
+      const shell=renderShell(tile,tile.buildings.find(b=>b.id===owner)!.renderTri!)
+      const fit=hakaniemiNorthFlightFit(hakaniemiNorthBank[i])
+      try{
+        for(const lane of i?[0]:[-.875,.875])for(let s=0;s<fit.run;s+=.1){
+          const at=fit.frame(s,lane),ray=new Raycaster(new Vector3(...at),new Vector3(0,1,0),0,2.1)
+          assert.equal(ray.intersectObject(shell).length,0,'Slab obstructs '+at)
+        }
+      }finally{shell.geometry.dispose();shell.material.dispose()}
+    }
+  })
 
 test('only the exact lower Lyyra slab changes; stairs and terrain remain original',
   {skip:!process.env.HAKANIEMI_PACK},async()=>{
@@ -121,20 +144,13 @@ test('only the exact lower Lyyra slab changes; stairs and terrain remain origina
     changed++
   }
   assert(changed>=1&&changed<=5)
-  const mat=new MeshBasicMaterial({side:DoubleSide})
-  const oldShell=(tri:Float64Array)=>{
-    const mesh=new BufferGeometry()
-    mesh.setAttribute('position',new Float32BufferAttribute(Float32Array.from(tri,
-      (n,i)=>n*.01+(i%3===0?tile.x+96:i%3===2?tile.z+96:0)),3))
-    return new Mesh(mesh,mat)
-  }
-  const untouched=oldShell(a.renderTri),fitted=oldShell(b.renderTri)
+  const untouched=renderShell(tile,a.renderTri),fitted=renderShell(tile,b.renderTri)
   for(const x of [cx-.64,cx,cx+.64])for(const z of [cz-.83,cz,cz+.83]){
     const ray=new Raycaster(new Vector3(x,5.85,z),new Vector3(0,-1,0),.015,1.0)
     assert(ray.intersectObject(untouched).length>0,'raw central shaft ray must see the archival underside')
     assert.equal(ray.intersectObject(fitted).length,0)
   }
-  untouched.geometry.dispose();fitted.geometry.dispose();mat.dispose()
+  untouched.geometry.dispose();fitted.geometry.dispose();untouched.material.dispose();fitted.material.dispose()
 })
 
 test('an empty B call does not move the waiting visitor or unlock either floor while travelling',()=>{

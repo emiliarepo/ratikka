@@ -37,8 +37,8 @@ test('continuous north bank fits real mapped axis, lower cross-hall and packed p
   assert.ok(contains(cross,third.to[0],third.to[2]+.3))
   assert.ok(contains(cross,banks[3].from[0],banks[3].from[2]-.2))
   assert.equal(third.to[1],lower)
-  assert.deepEqual(banks[3].to,banks[4].from)
-  assert.deepEqual(banks[4].to,[226.092,-21,-1217.945],'actual rail-side landing kept')
+  assert.deepEqual(banks.map(f=>f.lanes?.length??0),[2,0,3,2])
+  assert.deepEqual(banks[3].to,[226.092,-21,-1217.945],'actual rail-side landing kept')
   for(const flight of banks){
     const f=profile(flight)
     assert.ok(f.slope<.61,'5 m upper descent needs the fitted run, not the short OSM line alone')
