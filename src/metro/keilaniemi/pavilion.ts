@@ -7,7 +7,8 @@ import {direction,right,type keilaShells} from './geometry.js'
 type Shell=NonNullable<(typeof keilaShells)[string]>
 const graphite=0x646e76,stone=0x535f64,edge=0xa7abb0,bronze=0x273238
 
-export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean,openRealSide=false,fPhotoFinish=false){
+export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean,openRealSide=false,fPhotoFinish=false,
+    opening?:{local(p:readonly[number,number]):readonly[number,number];at(s:number,d:number):readonly[number,number]}){
   const main=shell.label==='A'||shell.label==='B'
   const fCabinet=openRealSide&&fPhotoFinish&&shell.label==='F'
   const surround=fCabinet?0x272e32:graphite, frameEdge=fCabinet?0x343d3e:edge,
@@ -94,7 +95,13 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean,
     const a=roof[j],b=roof[k],c=roof[l]
     body.quad(a,b,c,c,fCabinet?0x394146:main?0x66696b:0x586165,[.96,1.02,1.08,1.08])
   }
-  const slab=openRealSide?sideStairSlabSections(ring.map(([a,b])=>{
+  const slab=opening?sideStairSlabSections(shell.ring.map(p=>{
+    const [s,d]=opening.local(p)
+    return [d-(main?20:0),-s]
+  }),main?2.7:1.42,main?-22:-2.4,main?15.3-20:2.65).map(poly=>poly.map(([u,v]):Point=>{
+    const [a,b]=opening.at(-v,u+(main?20:0))
+    return [a-x,-.032,b-z]
+  })):openRealSide?sideStairSlabSections(ring.map(([a,b])=>{
     const q=view([a,0,b]);return [q.u,q.v]
   })).map(poly=>poly.map(([u,v])=>frame(u,-.032,v))):[ring.map(([a,b]):Point=>[a,-.032,b])]
   for(const section of slab){
@@ -122,7 +129,7 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean,
   const banner=new Batch(([u,height,v])=>frame(u,height,v),name)
   banner.quad([w-.042,h+.014,.16],[-w+.042,h+.014,.16],
     [-w+.042,h+.337,.16],[w-.042,h+.337,.16],0xffffff)
-  if(main){
+  if(main&&!opening){
     // Full-height open vestibule enclosure is visible from across the
     // street, not only after the walk camera changes modes at the jamb.
     doorFrame.box(0,.01,-5.65,4.65,.032,11.4,0xa0aaa6)
@@ -133,7 +140,7 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean,
     }
     doorFrame.box(0,3.54,-5.24,4.78,.09,10.65,0x798488)
     for(let d=-.82;d>-9;d-=1.8)doorFrame.box(0,3.523,d,.72,.03,.075,0xf5ebd2)
-  }else{
+  }else if(!main){
     doorFrame.box(0,2.38,-2.36,1.95,.035,.075,0xfffcde)
   }
   doorFrame.box(0,-.045,.39,w*2.35,.042,1.64,stone)
@@ -150,7 +157,7 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean,
     doorFrame.box(w+1.23,.04,.48,.12,3.54,.12,graphite)
     const u=w+1.23,v=.579
     faces.quad(frame(u+.42,2.38,v),frame(u-.42,2.38,v),frame(u-.42,3.43,v),frame(u+.42,3.43,v),0xffffff)
-  }else if(!openRealSide){
+  }else if(!openRealSide||opening){
     faces.quad(frame(.39,2.69,.184),frame(-.39,2.69,.184),frame(-.39,3.66,.184),frame(.39,3.66,.184),0xffffff)
   }
   const paneGeo=new BufferGeometry()
