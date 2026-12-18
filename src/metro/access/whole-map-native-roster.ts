@@ -6,6 +6,7 @@ import {centralAreaFactories,centralExpandedK1,centralK1AdditionalDoors} from '.
 import {prepareSourceSornainenA,sourceSornainenADoor} from './source-sorn-a.js'
 import {prepareSourceKulosaariA,sourceKulosaariADoor} from '../kulosaari/native-a.js'
 import {ruoholahtiWestPublic} from './native-ruoholahti-area.js'
+import {tapiolaHFactory,tapiolaHReviewDoor} from '../tapiola/h-native-factory.js'
 
 /** One composed roster consumed by normal startup after exact app/world
  * admission. A new component needs ordinary-input evidence of its street,
@@ -20,7 +21,8 @@ const lauttisWest:OwnedStreetRoom={...lauttasaariWestFactory,doors:lauttasaariWe
 const centralStation='1000103'
 const centralBase=remediationNativeStreetContract.doors.filter(d=>d.station===centralStation)
 const incidentOtherGroups=remediationNativeStreetGroups.filter(g=>g.name!=='central-compass-and-k1')
-export const reviewedCorridorRoomAdditions:readonly OwnedStreetRoom[]=[lauttisWest,...centralAreaFactories,ruoholahtiWestPublic]
+const helmakuja:OwnedStreetRoom={...tapiolaHFactory,doors:[tapiolaHReviewDoor]}
+export const reviewedCorridorRoomAdditions:readonly OwnedStreetRoom[]=[helmakuja,lauttisWest,...centralAreaFactories,ruoholahtiWestPublic]
 const staticContract={
   ...remediationNativeStreetContract,
   doors:[...remediationNativeStreetContract.doors,...centralK1AdditionalDoors,...reviewedCorridorRoomAdditions.flatMap(group=>group.doors)],
