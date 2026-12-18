@@ -1,8 +1,9 @@
 import type {Group,Scene} from 'three'
 import {hydrate,type Tile} from '../../core/spatial.js'
-import {decodeEastAsset} from '../east-access/contract.js'
+import type {MetroData} from '../data.js'
+import {decodeEastAsset,nativeStreetPair} from '../east-access/contract.js'
 import {fitEastTile} from '../east-access/masks.js'
-import type {MetroReleaseFiles} from '../east-access/release.js'
+import {releasedEast,type MetroReleaseFiles} from '../east-access/release.js'
 
 /** Caller is the signed local assembly; nothing here selects a route, a
  * doorway, or a scene renderer. Reuse the original city's two checked raw
@@ -38,6 +39,7 @@ export async function prepareLocalHertsiArt(original:MetroReleaseFiles,originalI
       }
       return fitted
     },
+    tileKeys:Object.freeze([...scoped.keys()]),
     tileBytes:(key:string)=>scoped.get(key)?.slice(0),
     mount(layer:Group) {
       if(art||layer.name!=='landmarks'||layer.parent!==scene)throw Error('Herttoniemi lining must mount once in the original Stage landmarks')
@@ -47,4 +49,27 @@ export async function prepareLocalHertsiArt(original:MetroReleaseFiles,originalI
       return art
     },
   })
+}
+
+// The immutable formation receipt used the old release inventory. A newly
+// checked companion may replace its app binding but not any physical input.
+const archivedHertsiCompanion='9c94763d9904ace6a47345ba65b280b6c982aea9024885d1fc895219a7c94166'
+
+/** Called by the reviewed shared city only; uses its current verified train,
+ * terrain streamer and landmarks. This grants no new routes or walk owners.
+ * The legacy proof and current source intentionally use the same art/fit. */
+export async function prepareSourceHertsiArt(files:MetroReleaseFiles,data:MetroData,scene:Scene,
+  preFit:(tile:Tile)=>Promise<Tile>){
+  const pair=nativeStreetPair(data)
+  if(!pair||pair.revision!==files.revision||pair.appSource!==files.appSource||
+     pair.companion!==files.hashMap['metro-world.rc']||pair.world.inventory!==releasedEast.world||
+     pair.world.manifest!==releasedEast.manifest||pair.world.metro!==releasedEast.metro)
+    throw Error('Herttoniemi formation needs the exact approved Stage train and source city')
+  // All role values are validated digest strings, so sorting these flat keys
+  // is the archived canonical format. The original formation verifies the
+  // full resulting hash again; this cannot approve another geometry input.
+  const roles=Object.entries({...files.hashMap,'metro-world.rc':archivedHertsiCompanion})
+  roles.sort(([a],[b])=>a<b?-1:a>b?1:0)
+  const archived=new TextEncoder().encode(JSON.stringify(Object.fromEntries(roles))).buffer
+  return prepareLocalHertsiArt(files,()=>archived.slice(0),scene,data,preFit)
 }
