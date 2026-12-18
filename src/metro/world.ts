@@ -1,3 +1,4 @@
+import {mountedSourceSornainenA,sornainenAStation} from './access/source-sorn-a.js'
 import {bindManualFinalSill,m300SillBodySweep} from './access/manual-final-sill-study.js'
 import {nativeManualTerminalReceivers} from './access/native-manual-terminal-receiver.js'
 import {nativeWalkEyeHeight} from './m300/cab-layout.js'
@@ -131,9 +132,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       ...(decks.length?{platformDeckAt:(at:Point)=>decks.map(d=>d.platformDeckAt!(at)).find(d=>d!==undefined),
         blocksNativePlatformAt:(at:Point)=>decks.some(d=>d.blocksNativePlatformAt?.(at))}:{})})
   }
-  const atlas=eastAccess(data)
+  const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
   const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations,
-    quality,!!data.helmakuja,data.stations,openings,nativeAaltoARoom,stage.city.tapiolaRoom,nativeAaltoBRoom)
+    quality,!!data.helmakuja,data.stations,openings,nativeAaltoARoom,stage.city.tapiolaRoom,nativeAaltoBRoom,sornA?.apron)
+  const sornIsland=sornA&&data.stations.find(s=>s.id===sornainenAStation)
+  const sornRoom=sornIsland&&exactCompiledIsland(stations,sornIsland)
   // This ownership grant has no detached copy to render or walk against.
   const east=hertsiWalk?undefined:atlas?.scene(quality)
   if(east)scene.add(east.group)
@@ -413,12 +416,17 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const nativeHaka=!!hakaRoom&&hakaniemiNativeFrame(stage.hakaniemiNativeDepth,keepStreetSession,j.walking,j.station.id,stage.scene,doors)
     const nativeKamppi=!!kamppiRoom&&keepStreetSession&&kamppiEastNativeFrame(stage.kamppiEastNativeDepth,
       fromKamppiD,j.walking,j.station.id,stage.scene,doors)
+    if(keepStreetSession&&j.walking&&stage.restrictedNativeMetro&&(
+      j.station.id==='1000105'&&stage.hakaniemiNativeDepth&&!nativeHaka||fromKamppiD&&!nativeKamppi))return
     const centralSelected=centralStreetDoor&&j.walking&&j.station.id===centralBankStation?centralStreetDoor:undefined
     const nativeCentral=!!centralSelected&&!!centralRoom&&!!central&&keepStreetSession&&
       central.bank.group.parent===stage.scene&&(centralOwnedNativeOrigin(stage.scene,central.doors,centralSelected)||
         sourceCentralOrigin(central.portals,stage.scene,data,centralSelected.entrance,true)===centralSelected||
         stage.localCorridor?.central(centralSelected.entrance,true)===centralSelected)
     if(centralSelected&&!nativeCentral)return // Never fall back into a detached Central scene.
+    const wantsSorn=j.walking&&j.station.id===sornainenAStation&&routeOwnsStage
+    const nativeSorn=wantsSorn&&keepStreetSession&&!!sornRoom&&!!sornA&&mountedSourceSornainenA(street?.portals,stage.scene,data)===sornA
+    if(wantsSorn&&!nativeSorn)return
     const nearStreet=j.walking&&doors.some(d=>d.contains(position)&&(d.streetSight?.(position)??true))
     const aboveStreet=j.walking&&(routeOwnsStage||doors.some(d=>d.aboveGround))
     // An elevated station can still overlook the street from all levels.
@@ -691,8 +699,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       finally{host.removeFromParent();scene.add(...objects)}
       return
     }
-    if(nativeHaka||nativeKamppi||nativeCentral||nativeUniversity){
-      const [room,host]=nativeUniversity?[universityRoom!,stageUniversity]:nativeHaka?[hakaRoom!,stageHaka]:nativeCentral?[centralRoom!,centralSelected?.label==='A'?stageCompass:stageCentral]:[kamppiRoom!,stageKamppi]
+    if(nativeHaka||nativeKamppi||nativeCentral||nativeUniversity||nativeSorn){
+      const [room,host]=nativeSorn?[sornRoom!,stageMetro]:nativeUniversity?[universityRoom!,stageUniversity]:nativeHaka?[hakaRoom!,stageHaka]:nativeCentral?[centralRoom!,centralSelected?.label==='A'?stageCompass:stageCentral]:[kamppiRoom!,stageKamppi]
       const objects=[room,tunnels.group,crowd.group,displays.group,exchange.group,...[...cars.values()]
         .flatMap(car=>[car.model.group,...car.riders?[car.riders.group]:[]])]
       if(drawMetroInNativeStage(display,stage.scene,host,objects,sharedFrame))camera.copy(stage.camera,false)

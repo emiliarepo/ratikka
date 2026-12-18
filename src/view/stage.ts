@@ -1,3 +1,4 @@
+import {hakaniemiNorthPublic,kamppiDPublic,universitySharedPublic} from '../metro/access/native-central-area.js'
 import type {prepareLocalCorridor} from '../metro/access/local-corridor-owner.js'
 import {createKulosaariNativeA,fitKulosaariPrivate,kuloTiles} from "../metro/kulosaari/native-a.js"
 import {Ground,hydrate} from "../core/spatial.js"
@@ -25,8 +26,8 @@ import {KEILA_F,KEILA_G,KEILANIEMI} from '../metro/keilaniemi/geometry.js'
 import {fitKeilaAWallTile,keilaAFits,keilaATestedCity,keilaAVestibuleCut,localKeilaAApproach} from '../metro/keilaniemi/a-approach.js'
 import { centralStreetDoor,centralStreetStation } from '../metro/central/street-runtime.js'
 import {vuorikatuLegacyCover} from '../landmarks/kaisa/index.js'
-import {crossedStreetPortal,StreetPortals,type StreetPortalFactory } from '../metro/access/street-portal.js'
-import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetActivation} from '../metro/access/native-activation.js'
+import {crossedStreetPortal,StreetPortals,type StreetPortal,type StreetPortalFactory } from '../metro/access/street-portal.js'
+import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetActivation,type PreparedNativeStreetStage} from '../metro/access/native-activation.js'
 import {registerNativeStreetRenderers} from '../metro/access/native-renderer.js'
 import {sourceKalaStageFit} from '../metro/access/native-room-owners.js'
 import {releasedMetroFiles} from '../metro/east-access/release.js'
@@ -211,6 +212,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const noLocalCorridor=():Extract<Awaited<ReturnType<typeof prepareLocalCorridor>>,{ok:true}>|undefined=>undefined
   const localCorridor=noLocalCorridor()
   let portals:StreetPortals|undefined=localCorridor?.registry
+  let preparedStreet:PreparedNativeStreetStage|undefined
   if(localCorridor)metro=localCorridor.metro
   const kuloRelease=await releaseP
   const kuloLayout=!localCorridor&&local&&exactManifest?fitKulosaariPrivate(metro,kuloRelease,location):undefined
@@ -233,15 +235,25 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const candidates=[...(makeStreetPortals?.(quality,metro.stations,artwork)??[]),...(kulosaariNative?[kulosaariNative]:[])]
     if(candidates.length)portals=new StreetPortals(candidates,continuous,surfaceKeys)
   }else if(!localCorridor&&admission.mode==='public'&&metro&&continuous.size&&publicStreet){
-    const candidates=publicStreet.build(quality,metro.stations,artwork,admission.doors)
+    let candidates:readonly StreetPortal[]=[]
     try{
+      if(publicStreet.prepare){
+        if(!kuloRelease)throw Error('Verified original Stage files are required for native rooms')
+        preparedStreet=await publicStreet.prepare({files:kuloRelease,metro,scene,footing:new Ground(meta,paths,section),surfaceKeys})
+      }
+      candidates=(preparedStreet?.build??publicStreet.build)(quality,metro.stations,artwork,admission.doors)
       portals=new StreetPortals(bindNativeStreetDoors(admission.doors,candidates),continuous,surfaceKeys,
         new Set(admission.doors.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
         new Set(admission.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
       registerNativeStreetRenderers(portals,scene,metro,location,{revision:cityRevision,appSource:metroSource},publicStreet.contract)
     }catch(error){
       disposeUnadmittedNativeStreet(candidates)
-      throw error
+      preparedStreet?.dispose()
+      preparedStreet=undefined
+      portals=undefined
+      // A bad fit fails the native roster as one unit; the original city,
+      // timetable, and tram modes remain available instead of half a room.
+      console.warn('Native Metro rooms unavailable',error)
     }
   }
   const aaltoA=local&&metro?.releaseWorld?.manifestSha256===aaltoATestedCity&&
@@ -274,12 +286,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const bSea=bLayout?aaltoBWaterCut(bLayout):''
   const bTerrain=bLayout?aaltoBTerrainCut(bLayout):undefined
   const southCut=aaltoSouth&&aLayout?aaltoSouthTerrainCut(fitAaltoSouthPassage(aLayout)):undefined
-  const hakaniemiNativeDepth=!!exactManifest&&localHakaniemiNativeDepth(cityRevision,location)&&
+  const nativeCenter=admission.mode==='public'?metro:undefined
+  const stagedHaka=nativeCenter&&hakaniemiNorthPublic.staged(portals,scene,nativeCenter)
+  const stagedKamppi=nativeCenter&&kamppiDPublic.staged(portals,scene,nativeCenter)
+  const stagedUniversity=nativeCenter&&universitySharedPublic.staged(portals,scene,nativeCenter)
+  const hakaniemiNativeDepth=!!stagedHaka||!!exactManifest&&localHakaniemiNativeDepth(cityRevision,location)&&
     !!portals?.componentsAt(hakaniemiNativeStation).some(d=>d.additionalStationRoomCuts&&d.contact.advanceSupport)
-  const kamppiEastNativeDepth=!!exactManifest&&localKamppiEastNativeDepth(cityRevision,location)&&
+  const kamppiEastNativeDepth=!!stagedKamppi||!!exactManifest&&localKamppiEastNativeDepth(cityRevision,location)&&
     !!portals?.atStation(kamppiStation).some(d=>d.entrance===kamppiD&&d.contact.advanceSupport&&d.additionalStationRoomCuts)
   const universityNative=!!exactManifest&&local&&localUniversityNativeDepth(cityRevision,location)
-  const universityDepthOwner=universityNative?universityNativeOwner(portals?.atStation(universityStation)??[]):undefined
+  const universityDepthOwner=stagedUniversity??(universityNative?universityNativeOwner(portals?.atStation(universityStation)??[]):undefined)
   if(universityNative&&!universityDepthOwner)throw Error('University native depth requires all five exact shared public doors')
   const hShaft=!!exactManifest&&!!metro&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&
     fitsHApproach({stations:metro.stations,helmakuja:metro.helmakuja})
@@ -293,9 +309,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const kalaDoors=portals?.atStation('1000107')??[]
   const nativeKalaFit=!!localCorridor||admission.mode==='public'&&!!metro&&sourceKalaStageFit(portals,scene,metro)
   const siiliTerrain=exactManifest&&privateSiiliBCabinTerrain(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search)
-  const universityTerrain=universityDepthOwner?.nearTerrainFragment
-  const nearTerrain=hShaft||universityTerrain?(x:number,z:number,size:number)=>
-    (siiliTerrain?.(x,z,size)??'')+(universityTerrain?.(x,z,size)??'')+(hShaft?hShaftTerrainFragment(x,z,size):''):siiliTerrain
+  const streetTerrain=components.filter(d=>d.nearTerrainFragment&&(d.station!==universityStation||d===universityDepthOwner))
+  const nearTerrain=hShaft||streetTerrain.length?(x:number,z:number,size:number)=>
+    (siiliTerrain?.(x,z,size)??'')+streetTerrain.map(d=>d.nearTerrainFragment?.(x,z,size)??'').join('')+
+    (hShaft?hShaftTerrainFragment(x,z,size):''):siiliTerrain
   const city=new CityView(scene,meta,paths,horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
     metro,portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>components.map(d=>d.terrainCut(x,z,size)).join('')+
       (keilaCut?.(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):'')+(fFit?keilaFTerrainCut(x,z,size):'')+(aaltoA?aaltoATerrainCut(x,z,size):'')+(bTerrain?.(x,z,size)??'')+(southCut?.(x,z,size)??''):undefined,
@@ -316,7 +333,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     nativeKalaFit||(qaFlags.has('kalasatama-south-lift')&&kalaDoors.some(d=>d.contact.advanceSupport)),
     !!exactManifest&&localItisBallastPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
     !!exactManifest&&localItisPlatformPlantPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
-    !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):undefined)
+    !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):preparedStreet?.tileBytes)
   localCorridor?.hertsi.mount(city.layers.landmarks)
   // Detached eastern approaches are not street collision providers in this
   // incident scope. Closed lips keep the same ordinary sidewalk, not a portal.

@@ -1,3 +1,4 @@
+import {mountedSourceSornainenA,sornainenAEntrance,sornainenAStation} from './access/source-sorn-a.js'
 import {kulosaariNativeA as kuloPassengerOrigin} from './kulosaari/native-a.js'
 import {hApproachPavement,hApproachThreshold,hApproachCell} from './tapiola/h-approach.js'
 import {tapiolaH} from './tapiola/h-route.js'
@@ -103,7 +104,7 @@ export class MetroClient {
   private nativeAaltoSouth=false
   private nativeAaltoA=false
   private nativeLauttaB=false
-  private sourceNativeWalk?:'lauttis-west'|'kala-a'|'kulosaari-a'
+  private sourceNativeWalk?:'lauttis-west'|'kala-a'|'kulosaari-a'|'sornainen-a'
   private get kulosaariSharedWalk(){
     const j=this.world?.journey
     return this.sourceNativeWalk==='kulosaari-a'&&!!j?.walking&&!!j.mappedWalk&&j.station.id==='1000108'
@@ -914,7 +915,8 @@ export class MetroClient {
     const sourceKala=walker&&(stage.localCorridor?.kala(start.entrance,viaStreet)??sourceKalaOrigin(registry,stage.scene,this.data,start.entrance,viaStreet))
     const nativeKulo=walker&&viaStreet&&start.entrance===stage.kulosaariNative?.entrance&&
       stage.kulosaariNative?.group.parent===stage.scene&&registry?.atStation("1000108").includes(stage.kulosaariNative)
-    this.sourceNativeWalk=sourceLauttis?'lauttis-west':sourceKala?'kala-a':nativeKulo?'kulosaari-a':undefined
+    const sornA=walker&&viaStreet&&start.entrance===sornainenAEntrance&&mountedSourceSornainenA(registry,stage.scene,this.data)
+    this.sourceNativeWalk=sornA?'sornainen-a':sourceLauttis?'lauttis-west':sourceKala?'kala-a':nativeKulo?'kulosaari-a':undefined
     this.nativeWestboundRoom=registry&&stage.localCorridor&&nativeKulo&&stage.kulosaariNative?
       bindKulosaariWestPassengerStudy({registry,scene:stage.scene,data:this.data},service,stage.kulosaariNative):
       localM1ReturnStudy&&location.hostname==='127.0.0.1'&&!location.search&&registry&&
@@ -1357,7 +1359,8 @@ export class MetroClient {
     if(!j.walking||j.station.id!==kalaStreetStation){this.kalaContinueDoor=undefined;this.kalaReboardScope=false}
     if(!j.walking||this.sourceNativeWalk==='kala-a'&&j.station.id!==kalaStreetStation||
       this.sourceNativeWalk==='lauttis-west'&&j.station.id!==lauttaBStation||
-      this.sourceNativeWalk==='kulosaari-a'&&j.station.id!=='1000108')this.sourceNativeWalk=undefined;this.lauttisMallDoor=undefined
+      this.sourceNativeWalk==='kulosaari-a'&&j.station.id!=='1000108'||
+      this.sourceNativeWalk==='sornainen-a'&&j.station.id!==sornainenAStation)this.sourceNativeWalk=undefined;this.lauttisMallDoor=undefined
     const trip=this.nativePassengerTrip
     if(trip&&j.walking&&j.station.id===kalaStreetStation&&j.direction===0&&j.kalaCheckpointFits(trip.destination)&&
        this.nativePassengerOwners(trip.origin)?.destination===trip.destination){
@@ -1895,7 +1898,7 @@ export class MetroClient {
       if(nativeAaltoB)this.aaltoBArt?.update(j.clock)
       const nativeB=this.nativeLauttaB&&j.walking&&j.station.id===lauttaBStation
       const manualWasOnPlatform=w.ordinaryManual?.platform
-      w.render(display,dt,!a.playing,this.streetSession,!!(this.nativeHertsi||this.nativeItis||this.nativeSiiliStage||this.sourceNativeWalk==='kala-a'||this.sourceNativeWalk==='kulosaari-a'),nativeA,this.nativeKamppiFromD,nativeB,this.nativeCentralStreet,this.nativeKeilaSide,!!(this.nativePassengerTrip||this.nativeWestboundRide),this.nativeTapiolaH,nativeAaltoB)
+      w.render(display,dt,!a.playing,this.streetSession,!!(this.nativeHertsi||this.nativeItis||this.nativeSiiliStage||this.sourceNativeWalk==='kala-a'||this.sourceNativeWalk==='kulosaari-a'||this.sourceNativeWalk==='sornainen-a'),nativeA,this.nativeKamppiFromD,nativeB,this.nativeCentralStreet,this.nativeKeilaSide,!!(this.nativePassengerTrip||this.nativeWestboundRide),this.nativeTapiolaH,nativeAaltoB)
       if(w.ordinaryManual){
         if(!manualWasOnPlatform&&w.ordinaryManual.platform)this.update()
         this.hall.clear()

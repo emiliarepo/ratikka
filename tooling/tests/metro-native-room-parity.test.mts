@@ -22,7 +22,7 @@ import {mountedNativeStreetEntry,sourceKalaOrigin,sourceKalaStageFit,sourceLautt
 import {registerNativeStreetRenderers,ownsNativeStreetRenderer} from '../web/metro/access/native-renderer.js'
 import {StreetPortals,type StreetPortal} from '../web/metro/access/street-portal.js'
 import {selectedNativeStreetRelease} from '../web/metro/access/native-release-config.js'
-import {wholeMapNativeStreetRelease} from '../web/metro/access/whole-map-native-roster.js'
+import {synchronousCorridorRooms,wholeMapNativeStreetRelease} from '../web/metro/access/whole-map-native-roster.js'
 import {doors as itis,ITAKESKUS} from '../web/metro/itakeskus/layout.js'
 import {itisAReviewed} from '../web/metro/itakeskus/a-approach-study.js'
 import {itisARouteDecision,observedItisADeck,validateItisAOwnership} from '../web/metro/itakeskus/a-dispatch.js'
@@ -57,7 +57,7 @@ async function fixture(){
     assert.equal(sha(bytes),inventory[name],name)
     return JSON.parse(String(bytes[0]===31?gunzipSync(bytes):bytes))
   }
-  return {metro,pair,checked}
+  return {metro,pair,checked,files}
 }
 function atDoor(portals:readonly StreetPortal[],key:string){
   const found=portals.find(d=>d.entrance===key)
@@ -478,21 +478,21 @@ for(const quality of tiers)test('ordinary source Keila G retains one real same-S
   }
 })
 
-test('one ordinary source roster mounts checked Central, Kala and true Lauttis West without permitting its support leaves',{skip:!path},async()=>{
+test('one ordinary source roster mounts checked Centre, Kala and true Lauttis West without permitting support leaves',{skip:!path},async()=>{
   const {metro,pair,checked}=await fixture()
-  const {contract,build}=wholeMapNativeStreetRelease
-  assert.equal(contract.doors.length,10)
+  const {contract,build}=synchronousCorridorRooms
+  assert.equal(contract.doors.length,21)
   const stationKeys=new Set(metro.stations.map(s=>s.id))
   const surfaceKeys=new Set(Object.keys(checked('paths.rc').routes))
   assert.equal(nativeStreetAdmission(at,pair,pair,contract,metro.stations).mode,'public')
   assert.equal(nativeStreetAdmission(at,{...pair,appSource:'a'.repeat(64)},pair,contract,metro.stations).mode,'none')
   for(const tier of tiers){
-    const scene=new Scene(),doors=build(tier,metro.stations,art,contract.doors)
+    const scene=new Scene(),doors=build(tier,metro.stations,{vuorikatuCover:true},contract.doors)
     try{
       const registry=new StreetPortals(doors,stationKeys,surfaceKeys,
         new Set(contract.doors.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
         new Set(contract.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
-      assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract),7)
+      assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract),17)
       const west=atDoor(doors,lauttisUpperWest)
       assert(!mountedNativeStreetEntry(registry,scene,metro,west.entrance),'not before mounting')
       for(const d of registry.components)scene.add(d.group)
@@ -518,4 +518,33 @@ test('one ordinary source roster mounts checked Central, Kala and true Lauttis W
       assert(!mountedNativeStreetEntry(registry,scene,{...metro},west.entrance))
     }finally{disposeUnadmittedNativeStreet(doors)}
   }
+})
+
+test('prepared official Sörnäinen A and existing roster use one exact city, tiled foothold and the same mounted scene',{skip:!path},async()=>{
+  const {metro,pair,checked,files}=await fixture()
+  const original=metro.stations,dirs=metro.directions
+  const scene=new Scene(),paths=checked('paths.rc'),footing=new Ground(checked('city.json'),paths)
+  const surfaceKeys=new Set(Object.keys(paths.routes))
+  const {contract,prepare}=wholeMapNativeStreetRelease
+  assert(prepare)
+  const ready=await prepare({metro,files,scene,footing,surfaceKeys})
+  const doors=ready.build('light',metro.stations,{vuorikatuCover:true},contract.doors)
+  assert.equal(doors.length,22)
+  try{
+    const registry=new StreetPortals(doors,new Set(metro.stations.map(s=>s.id)),surfaceKeys,
+      new Set(contract.doors.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
+      new Set(contract.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
+    assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract),18)
+    const sorn=atDoor(doors,'n12045265830')
+    assert(!mountedNativeStreetEntry(registry,scene,metro,sorn.entrance))
+    for(const door of registry.components)scene.add(door.group)
+    assert.equal(mountedNativeStreetEntry(registry,scene,metro,sorn.entrance)?.kind,'sornainen-a')
+    assert.equal(mountedNativeStreetEntry(registry,scene,metro,sorn.entrance)?.portal,sorn)
+    assert(!mountedNativeStreetEntry(registry,new Scene(),metro,sorn.entrance))
+    assert(!mountedNativeStreetEntry(registry,scene,{...metro},sorn.entrance))
+    assert(ready.tileBytes('4_-11')&&!ready.tileBytes('4_-12'))
+    const tile=hydrate(checked('tiles/4_-11.rc'))
+    assert.notEqual(await registry.fitTile(tile),tile)
+    assert.equal(metro.stations,original);assert.equal(metro.directions,dirs)
+  }finally{disposeUnadmittedNativeStreet(doors);ready.dispose()}
 })
