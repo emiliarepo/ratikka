@@ -129,3 +129,51 @@ export function hallStrip(c:Paint,y:number,height:number,fi:string,sv:string,let
     c.fillText(symbol,x+half*.5,y+half*(i?1.54:1.43),half*.87)
   }
 }
+
+type Symbol='lift'|'access'|'bus'|'trunk'|'M'|'↑'|'←'|'→'
+
+export function signSymbol(c:Paint,s:Symbol,x:number,y:number,w:number,h:number){
+  const bg=s==='M'?metroRed:s==='trunk'?'#f67618':signBlue
+  c.fillStyle=bg;c.fillRect(x,y,w,h)
+  c.fillStyle=paper
+  if(s==='bus'||s==='trunk'){
+    c.fillRect(x+.16*w,y+.2*h,.68*w,.6*h)
+    for(const k of [.23,.655])c.fillRect(x+k*w,y+.8*h,.115*w,.1*h)
+    c.fillStyle=bg;c.fillRect(x+.22*w,y+.28*h,.56*w,.32*h)
+    for(const k of [.24,.68])c.fillRect(x+k*w,y+.68*h,.08*w,.064*h)
+  }else if(s==='lift'){
+    c.fillRect(x+.14*w,y+.31*h,.72*w,.61*h)
+    c.fillStyle=bg;c.fillRect(x+.19*w,y+.36*h,.62*w,.51*h)
+    c.fillStyle=paper
+    for(const u of [.355,.645]){
+      c.beginPath();c.arc(x+u*w,y+.465*h,w*.065,0,Math.PI*2);c.fill()
+      c.fillRect(x+(u-.075)*w,y+.54*h,.15*w,.17*h)
+      c.fillRect(x+(u-.05)*w,y+.69*h,.1*w,.13*h)
+      const dir=u<.5?-1:1
+      c.fillRect(x+(u-.027)*w,y+.048*h,.054*w,.236*h)
+      for(let j=0;j<7;j++)c.fillRect(x+(u-.02*j)*w,y+(.16+dir*(.112-.022*j))*h,(.03+.04*j)*w,.027*h)
+    }
+  }else{
+    c.textAlign='center';c.textBaseline='middle'
+    c.font='bold '+Math.round(h*(s==='access'?.8:.89))+'px Arial, sans-serif'
+    c.fillText(s==='access'?'♿︎':s,x+w*.5,y+h*(s==='M'?.55:.49),w*.93)
+  }
+}
+
+export function aaltoDirections(c:Paint,y:number,west:Exit,east:Exit){
+  c.fillStyle=paper;c.fillRect(0,y,1024,80)
+  for(const [i,[letters,fi,sv]] of [west,east].entries()){
+    const right=i===1,dir=right?-1:1
+    const icons:Symbol[]=[right?'→':'←','lift','access']
+    if(letters==='A')icons.push('trunk','bus')
+    const margin=48*icons.length
+    icons.forEach((s,j)=>signSymbol(c,s,right?1024-(j+1)*48:j*48,y,46,80))
+    const x=right?1024-margin-10:margin+10
+    c.fillStyle=ink;c.textBaseline='middle';c.textAlign=right?'right':'left'
+    for(const [index,name] of [fi,sv].entries()){
+      c.font=(index?'':'bold ')+'32px Arial, sans-serif'
+      c.fillText(index?'Ut  Exit':'Ulos '+letters,x,y+21+38*index,78)
+      c.fillText(name,x+dir*94,y+21+38*index,391-margin)
+    }
+  }
+}
