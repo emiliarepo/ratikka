@@ -1,0 +1,463 @@
+import {CanvasTexture,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace} from 'three'
+import {Batch,type Point,type Station} from '../stations/frame.js'
+import type {StreetPortal,StreetThreshold} from '../access/street-portal.js'
+import type {StationContact} from '../access/walk-surface.js'
+import {createKalaNorthLift,kalaNorthLift,createKalaSouthLift,kalaSouthLift} from './north-lift.js'
+
+export const kalaStreetStation='1000107'
+export const kalaNorthA='n1110673069',kalaSouthA='n1721173720'
+const theta=Math.atan2(.222,.975),C=Math.cos(theta),S=Math.sin(theta)
+export const kalaWorld=([u,y,v]:Point):Point=>[1742+C*u-S*v,y,-1942+S*u+C*v]
+export const kalaLocal=([x,y,z]:Point):Point=>[C*(x-1742)+S*(z+1942),y,C*(z+1942)-S*(x-1742)]
+const face=-21.41,ground=3.741,top=13.3,middle=8.5205,rise=(top-ground)/4
+const outside=Math.atan2(C,-S)
+const centres=[-16.878,-10.579] as const
+const threshold=(i:0|1):StreetThreshold=>({point:kalaWorld([i===0?-21.458:-21.375,i===0?3.701:3.742,centres[i]]),
+  outward:outside,halfWidth:1.34})
+export const kalaADoors=[threshold(0),threshold(1)] as const
+type Bank={inner:number;west:number;lower:number;upper:number;half:number}
+const south={inner:-25.01,west:-29.38,lower:-2.865,upper:-4.669,half:.795}
+const north={inner:-24.84,west:-29.14,lower:-21.535,upper:-23.135,half:.688}
+const {inner,west,lower:lowerLane,upper:upperLane,half}=south
+const banks=[south,north] as const
+const roof=16.73
+const dark=0x344449,metal=0x617780,light=0xf5f2d9,ash=0xb5b6ae,brick=0x745b50
+const terrazzo=0xa7a092
+const saturate=(t:number)=>Math.min(1,Math.max(0,t))
+const between=(v:number,a:number,b:number)=>v>=a&&v<=b
+const lever=(u:number,{inner,west}:Bank)=>saturate((u-west)/(inner-west))
+const riser=(i:number)=>ground+i*rise
+const stepY=(i:number,u:number,b:Bank)=>riser(i)+(i%2===0?1-lever(u,b):lever(u,b))*rise
+const flight=(b:Bank,i:number,t:number):Point=>{
+  if(!Number.isInteger(i)||i<0||i>3)throw Error('Each Kalasatama bank has four stair flights')
+  const {inner,west,upper,lower}=b,u=i%2?west+t*(inner-west):inner-t*(inner-west)
+  return kalaWorld([u,stepY(i,u,b),i%2?upper:lower])
+}
+export const kalaSouthFlight=(i:number,t:number)=>flight(south,i,t)
+export const kalaNorthFlight=(i:number,t:number)=>flight(north,i,t)
+export const kalaGround=ground,kalaSouthDeck=top,kalaMiddle=middle
+
+type Slab=readonly [a:number,b:number,l:number,r:number,y:number]
+const concourse:Slab=[-28.42,face,-19.91,-2.03,ground]
+const rest0:Slab=[inner-.16,-23.58,lowerLane-.80,lowerLane+.79,ground]
+const westRest=(i:0|2):Slab=>[west-1.53,west+.16,upperLane-half,lowerLane+half,riser(i+1)]
+const rest2:Slab=[inner-.14,-22.12,upperLane-half,lowerLane+half,middle]
+const dock:Slab=[inner-.17,-22.42,-7.30,upperLane+half,top]
+const northHall:Slab=[-27.61,-22.85,-21.85,-19.52,ground]
+const northStart:Slab=[north.inner-.14,-23.12,north.lower-.69,north.lower+.69,ground]
+const northRest=(i:0|2):Slab=>[north.west-1.37,north.west+.16,north.upper-north.half,north.lower+north.half,riser(i+1)]
+const northMiddle:Slab=[north.inner-.15,-22.95,north.upper-north.half,north.lower+north.half,middle]
+const northDock:Slab=[north.inner-.20,-22.98,north.upper-north.half,-20.28,top]
+const northSlabs=[northHall,northStart,northRest(0),northMiddle,northRest(2),northDock]
+const northMouth=[-25.37,-23.23] as const
+export function kalaPhysicalDeck(at:Point):0|1|undefined{
+  const [u,y,v]=kalaLocal(at)
+  if(Math.abs(y-top)>.04||u< -26.1||u> -22.45)return
+  if(v>=-8.48&&v<=-6.60)return 0
+  if(v>=-22.36&&v<=-20.02)return 1
+}
+const atSlab=(u:number,v:number,[a,b,l,r]:Slab,pad=0)=>between(u,a+pad,b-pad)&&between(v,l+pad,r-pad)
+const notBelowUpperStair=(u:number,v:number)=>!(u<inner+.20&&v>upperLane-half&&v<lowerLane+.9)
+const doorGround=(u:number,i:0|1)=>{
+  const h=kalaADoors[i].point[1],t=saturate((u-(i===0?-21.458:-21.375))/.92+.96)
+  return ground+(h-ground)*t*t*(3-2*t)
+}
+const ramp=(u:number,v:number)=>{
+  for(const i of [0,1] as const){const home=i===0?-21.458:-21.375
+    if(Math.abs(v-centres[i])<1.336&&u>=home-.925&&u<=home+1.04)return doorGround(u,i)}
+}
+
+function granules(){
+  if(typeof document==='undefined')return
+  const c=document.createElement('canvas');c.width=c.height=256
+  const p=c.getContext('2d')!,im=p.createImageData(256,256)
+  let seed=2607
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+    seed=Math.imul(seed,1664525)+1013904223>>>0
+    const i=(x+y*256)*4,g=seed>>>24,seam=x%64===0||y%64===0,t=seam?167:223+g*.053-(g<19?22:0)
+    im.data[i]=t;im.data[i+1]=t;im.data[i+2]=t-5;im.data[i+3]=255
+  }
+  p.putImageData(im,0,0)
+  const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace;t.wrapT=t.wrapS=RepeatWrapping;t.anisotropy=4;return t
+}
+
+function brickwork(){
+  if(typeof document==='undefined')return
+  const c=document.createElement('canvas');c.width=c.height=256
+  const p=c.getContext('2d')!,im=p.createImageData(256,256)
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+    const row=y>>4, shifted=(x+(row%2)*16)&255,col=shifted>>5
+    const seed=Math.imul(1117+col*139+row*79,1103515245)>>>0
+    const grain=(Math.imul(y*257+x+91,1597334677)>>>28)-8
+    const edge=y%16===0||shifted%32<1
+    const variation=(seed>>>28)-8
+    const at=(y*256+x)*4
+    im.data[at]=edge?179:217+variation+grain
+    im.data[at+1]=edge?181:208+variation+grain
+    im.data[at+2]=edge?176:201+variation+grain
+    im.data[at+3]=255
+  }
+  p.putImageData(im,0,0)
+  const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace;t.wrapT=t.wrapS=RepeatWrapping;t.anisotropy=4
+  return t
+}
+export function createKalasatamaStreetA(quality:'high'|'light',station:Station,withLift=false,withSouthLift=false){
+  if(station.id!==kalaStreetStation||!station.platforms||station.platforms.some(p=>p.some(g=>Math.abs(g[1]-top)>.03)))
+    throw Error('Kalasatama A requires the reviewed separated platform pack')
+  const g=new Group();g.name='Kalasatama A, two doors and both platform banks'
+  const lift=withLift?createKalaNorthLift({world:kalaWorld,local:kalaLocal,levels:[top,ground]}):undefined
+  const southLift=withSouthLift?createKalaSouthLift({world:kalaWorld,local:kalaLocal,levels:[top,ground]}):undefined
+  const lifts=[lift,southLift].filter(d=>d!==undefined)
+  // Keep the entire stair turn but end its landing before the real shaft.
+  const southMiddle:Slab=southLift?[rest2[0],kalaSouthLift.door-.18,rest2[2],rest2[3],rest2[4]]:rest2
+  const land=[concourse,rest0,westRest(0),southMiddle,westRest(2),dock]
+  // The actual upper south aisle goes west of the shaft before turning
+  // toward the same H0027 doorway as the stair, clear of the upper treads.
+  const southHall:Slab=[-24.98,kalaSouthLift.door,-3.62,-2.023,ground]
+  const southLanding:Slab=[-24.98,kalaSouthLift.door,-3.62,-2.023,top]
+  const southLeg:Slab=[-24.98,-23.89,-6.14,-3.26,top]
+  const southLiftSlabs=[southHall,southLanding,southLeg]
+  // Stop the grade wing and the upper landing short of the first and
+  // fourth stair treads. A flat lift slab over either used to catch the
+  // contact solver and stop a normal stair walk with the lift enabled.
+  const liftHall:Slab=[-25.29,kalaNorthLift.door,-24.16,-22.34,ground]
+  const liftLeg:Slab=[north.inner+.008,kalaNorthLift.door,-22.61,-20.80,ground]
+  const liftDeck:Slab=[north.inner-.028,kalaNorthLift.door,-24.10,-22.55,top]
+  const liftSlabs=[liftHall,liftLeg,liftDeck]
+  const fixedLiftSlabs=[...(lift?liftSlabs:[]),...(southLift?southLiftSlabs:[])]
+  const tex=granules(),brickTex=brickwork(),solid=new Batch(kalaWorld),tile=new Batch(kalaWorld,tex)
+  const masonry=new Batch(kalaWorld,brickTex),glass=new Batch(kalaWorld)
+  const frees:(()=>void)[]=[]
+  function quad(a:Point,b:Point,c:Point,d:Point,t:number){solid.quad(a,b,c,d,t,[.76,.83,1,.92])}
+  function floor(a:number,b:number,l:number,r:number,y:number,t=ash){tile.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],t)}
+  function wall(a:number,l:number,b:number,r:number,y:number,h:number,t:number){
+    const p:Point=[a,y,l],q:Point=[b,y,r],s:Point=[b,h,r],v:Point=[a,h,l]
+    if(t===brick&&brickTex)masonry.quad(p,q,s,v,0x93716b,[.81,.85,1,.96])
+    else quad(p,q,s,v,t)
+  }
+  function box(u:number,y:number,v:number,w:number,h:number,d:number,c:number){solid.box(u,y,v,w,h,d,c)}
+  function reserve(a:number,b:number,l:number,r:number,y:number,t:number){solid.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],t)}
+  function aroundSouthShaft(a:number,b:number,l:number,r:number,emit:(a:number,b:number,l:number,r:number)=>void){
+    if(!southLift){emit(a,b,l,r);return}
+    const {door,back,v,side}=kalaSouthLift
+    // The aligned material aperture wraps only the authenticated car
+    // envelope; no clip of the supporting hall, stair or deck outside it.
+    const lo=Math.max(a,door),hi=Math.min(b,back+.018)
+    const front=Math.max(l,v-side-.016),rear=Math.min(r,v+side+.016)
+    if(lo>=hi||front>=rear){emit(a,b,l,r);return}
+    if(a<lo)emit(a,lo,l,r)
+    if(hi<b)emit(hi,b,l,r)
+    if(l<front)emit(lo,hi,l,front)
+    if(rear<r)emit(lo,hi,rear,r)
+  }
+  const groundFinish=(a:number,b:number,l:number,r:number,y:number)=>
+    aroundSouthShaft(a,b,l,r,(A,B,L,R)=>floor(A,B,L,R,y,terrazzo))
+  const hallCeil=7.19
+  for(const [i,[a,b,l,r,y]] of land.entries()){
+    if(i===0){
+      // OSM's two portals open east into the actual sidewalk. Their packed
+      // pavement is slightly sloped; the hall floor must not flicker against it.
+      const second=[-19.91,centres[0]-1.34,centres[0]+1.34,centres[1]-1.34,centres[1]+1.34,-2.03]
+      floor(a,face-.94,l,-5.61,y,terrazzo)
+      groundFinish(inner+.16,face-.94,-5.61,r,y)
+      for(let j=1;j<second.length;j++){
+        if(j%2===1)groundFinish(face-.94,face,second[j-1],second[j],y)
+        else{
+          const door=j===2?0:1,L=second[j-1],R=second[j],p=kalaLocal(kalaADoors[door].point)[0]
+          for(let k=0;k<12;k++){
+            const U=face-.94+(p+1.04-(face-.94))*k/12,V=face-.94+(p+1.04-(face-.94))*(k+1)/12
+            tile.quad([U,doorGround(U,door),L],[V,doorGround(V,door),L],
+              [V,doorGround(V,door),R],[U,doorGround(U,door),R],terrazzo)
+          }
+        }
+      }
+    }else{
+      floor(a,b,l,r,y+.001)
+      // Finish the underside as real landings, not floating top faces.
+      box((a+b)/2,y-.17,(l+r)/2,b-a,.163,r-l,0x848782)
+    }
+  }
+  for(const [i,[a,b,l,r,y]] of northSlabs.entries()){
+    // Close at the west service ramp and the future lift corner: only the
+    // published ground corridor and its public switchback stairs are open.
+    if(i===0)floor(a,b,-20.795,-19.907,y+.001,terrazzo)
+    else if(i>1)floor(a,b,l,i===5?-20.799:r,y+.001,ash)
+    if(i>1){const end=i===5?-20.799:r;box((a+b)/2,y-.17,(l+end)/2,b-a,.163,end-l,0x848782)}
+  }
+  reserve(-28.44,face,-19.91,-5.66,hallCeil,0x4e5151)
+  reserve(-27.61,-22.85,-21.23,-19.903,hallCeil,0x4e5151)
+  aroundSouthShaft(inner+.08,face,-5.66,-2.03,(a,b,l,r)=>reserve(a,b,l,r,hallCeil,0x4e5151))
+  wall(-28.44,-19.91,-28.44,-5.66,ground,hallCeil,brick)
+  wall(-28.44,-19.91,-27.61,-19.91,ground,hallCeil,dark)
+  wall(-22.85,-19.91,face,-19.91,ground,hallCeil,dark)
+  wall(-27.61,-19.91,-27.61,-20.79,ground,hallCeil,brick)
+  wall(-22.85,-19.91,-22.85,-21.23,ground,hallCeil,dark)
+  wall(-27.61,-20.79,-25.00,-20.79,ground,hallCeil,brick)
+  // Brick pier and closed end: there is no playable old mezzanine gallery
+  // nor an unconfirmed exterior B shortcut in this bounded A stage.
+  wall(-28.44,-5.66,inner+.01,-5.66,ground,hallCeil,brick)
+  wall(inner+.01,-5.66,inner+.01,-4.1,ground,hallCeil,dark)
+  wall(face,-2.03,inner+.01,-2.03,ground,hallCeil,brick)
+  const borders=[-19.91,centres[0]-1.34,centres[0]+1.34,centres[1]-1.34,centres[1]+1.34,-2.03]
+  for(let k=1;k<borders.length;k++){
+    const l=borders[k-1],r=borders[k],leaf=k%2===0
+    const d=leaf?(k===2?0:1):undefined
+    const p=d===undefined?face:kalaLocal(kalaADoors[d].point)[0]
+    if(leaf){wall(p,l,p,r,ground+2.61,hallCeil,metal)
+      for(const v of [l+.026,r-.026])box(p,ground-.017,v,.086,2.63,.099,dark)
+    }else{
+      wall(p,l,p,r,ground-.065,ground+.26,dark)
+      glass.quad([p,ground+.26,l],[p,ground+.26,r],[p,ground+2.59,r],[p,ground+2.59,l],0x83a4a9)
+      wall(p,l,p,r,ground+2.59,hallCeil,brick)
+      for(let v=l+.08;v<r;v+=1.17){box(p,ground,v,.086,2.65,.067,metal)
+        wall(p-.009,v,p-.009,Math.min(v+1.16,r),ground+1.12,ground+1.17,metal)}
+    }
+  }
+  // Use station-family concrete and suspended dark perforated ceiling strips
+  // above clean stone bands. The opening-era photo supports this finish,
+  // not a surveyed December 2026 ceiling plan.
+  for(let v=-18.92;v<-6;v+=1.82){
+    reserve(-27.75,-22.14,v,v+1.78,hallCeil-.067,0x606565)
+    for(const u of [-27.30,-22.75])
+      box(u,hallCeil-.085,v+.9,.054,.027,1.76,0xa5a6a1)
+    for(const [u,d] of [[-26.31,v+.48],[-23.56,v+1.28]]){
+      for(let f=0;f<8;f++){
+        const t=f*Math.PI/4,n=t+Math.PI/4,r=.11
+        quad([u+r*Math.cos(t),hallCeil-.16,d+r*Math.sin(t)],
+          [u+r*Math.cos(n),hallCeil-.16,d+r*Math.sin(n)],
+          [u+r*Math.cos(n),hallCeil-.062,d+r*Math.sin(n)],
+          [u+r*Math.cos(t),hallCeil-.062,d+r*Math.sin(t)],metal)
+      }
+      const disk=(i:number):Point=>[u+.098*Math.cos(i*Math.PI/4),hallCeil-.161,d+.098*Math.sin(i*Math.PI/4)]
+      for(let f=0;f<8;f+=2)quad([u,hallCeil-.161,d],disk(f+2),disk(f+1),disk(f),light)
+    }
+  }
+  for(const v of [-17.53,-9.0,-6.01]){
+    box(-26.7,ground,v,.175,.91,.15,0x7b8480)
+    box(-26.69,ground+.86,v,.245,.184,.222,0x155f91)
+  }
+  // North enclosure is tied to its own georeferenced stair pair. Its
+  // approach is at the hall's north end, not at either A leaf or on level 1.
+  const northLeft=north.upper-north.half-.045,northRight=north.lower+north.half+.055
+  const northWest=north.west-1.39,northEast=-22.94
+  reserve(northWest,northEast,northLeft,northRight,roof,0x424c50)
+  wall(northWest,northLeft,northWest,northRight,ground,roof,brick)
+  if(lift){
+    wall(northEast,-22.52,northEast,northRight,ground,roof,ash)
+    wall(northWest,northLeft,-25.29,northLeft,ground,roof,ash)
+    wall(-25.29,northLeft,kalaNorthLift.door,northLeft,ground+2.52,top-.02,ash)
+    wall(-25.12,-24.10,kalaNorthLift.door-.02,-24.10,top,top+2.45,ash)
+    wall(-25.29,-24.16,kalaNorthLift.door-.02,-24.16,ground,ground+2.51,ash)
+    wall(-25.29,-24.16,-25.29,northLeft,ground,ground+2.51,ash)
+    reserve(-25.29,kalaNorthLift.door,-24.16,-20.81,hallCeil,0x51595c)
+    for(const [a,b,l,r,y] of liftSlabs){
+      floor(a,b,l,r,y+.002,y===ground?0x777c77:ash)
+      box((a+b)/2,y-.10,(l+r)/2,b-a,.099,r-l,0x7f8885)
+    }
+  }else{
+    wall(northEast,northLeft,northEast,northRight,ground,roof,ash)
+    wall(northWest,northLeft,northEast,northLeft,ground,roof,ash)
+  }
+  wall(northWest,northRight,-25.21,northRight,ground,roof,brick)
+  wall(-25.21,northRight,northEast,northRight,ground+2.74,top-.016,brick)
+  wall(-25.21,northRight,northMouth[0],northRight,top-.016,roof,ash)
+  wall(northMouth[1],northRight,northEast,northRight,top-.016,roof,ash)
+  const sill=-20.53
+  wall(northMouth[0],northRight,northMouth[0],sill,top,top+2.61,dark)
+  wall(northMouth[1],sill,northMouth[1],northRight,top,top+2.61,dark)
+  reserve(northMouth[0],northMouth[1],northRight,sill,top+2.61,0x566469)
+  // Retain the public aisle alongside the opening; its edge has a
+  // deterministic guard except where it meets the actual stair mouth.
+  for(const [a,b] of [[-30.56,northMouth[0]],[northMouth[1],-22.95]]){
+    for(const y of [top+.48,top+1.0])box((a+b)/2,y,-20.81,b-a,.048,.064,metal)
+    for(let u=a+.055;u<b;u+=.68)box(u,top,-20.81,.05,1.05,.064,metal)
+  }
+  floor(-25.20,-22.94,-21.94,-20.795,ground+.001,terrazzo)
+  // The real north lift lobby is nearby, but the unmeasured cabin and
+  // landings are not a hidden shortcut in this fixture.
+  if(!lift)box(-23.50,top,-23.36,1.10,2.48,.94,0x596466)
+  // South stair's validated enclosure; dimensions and deck overlap are
+  // unchanged. Both banks use the same tread and landing construction.
+  const edgeL=upperLane-half-.07,edgeR=lowerLane+half+.05
+  const nearW=west-1.56,nearE=-22.37
+  reserve(nearW,nearE,edgeL,edgeR,roof,0x424c50)
+  wall(nearW,edgeL,nearW,edgeR,ground,roof,brick)
+  wall(nearW,edgeR,nearE,edgeR,ground,roof,ash)
+  if(southLift){
+    wall(nearE,kalaSouthLift.v-kalaSouthLift.side-.025,nearE,edgeL,ground,roof,ash)
+    for(const [a,b,l,r,y] of southLiftSlabs){
+      // The ground floor is already part of the continuous A street hall.
+      if(y===ground)continue
+      floor(a,b,l,r,y+.002,ash)
+      box((a+b)/2,y-.095,(l+r)/2,b-a,.09,r-l,0x7f8885)
+    }
+    const southWest=-24.982,southEast=-23.89
+    wall(southWest,-2.023,southWest,-3.92,top,top+2.53,ash)
+    wall(southEast,-3.56,southEast,edgeL,top,top+2.53,ash)
+    reserve(southWest,-21.76,-3.62,-2.023,top+2.68,0x566469)
+    reserve(southWest,southEast,-5.62,-3.62,top+2.68,0x566469)
+  }else wall(nearE,edgeR,nearE,edgeL,ground,roof,ash)
+  wall(nearW,edgeL,-25.34,edgeL,ground,top-.015,brick)
+  wall(-25.34,edgeL,nearE,edgeL,ground+2.72,top-.015,brick)
+  wall(nearW,edgeL,inner-.23,edgeL,top-.015,roof,ash)
+  wall(nearE,edgeL,-22.45,edgeL,top-.015,roof,ash)
+  // Stop all rail supports before the real deck's walkway.
+  reserve(inner-.19,-22.42,edgeL,-6.64,top+2.63,0x566469)
+  wall(inner-.19,edgeL,inner-.19,-6.64,top,top+2.63,dark)
+  wall(-22.42,edgeL,-22.42,-6.64,top,top+2.63,dark)
+  for(const b of banks)for(let i=0;i<4;i++){
+    const {west,inner,half,lower,upper}=b
+    const v=i%2?upper:lower,begin=i%2?west:inner,end=i%2?inner:west
+    const steps=15
+    for(let k=0;k<steps;k++){
+      const a=begin+(end-begin)*k/steps,edge=begin+(end-begin)*(k+1)/steps
+      const y=stepY(i,(a+edge)/2,b),last=k?stepY(i,a-(end-begin)/(2*steps),b):riser(i)
+      floor(Math.min(a,edge),Math.max(a,edge),v-half,v+half,y,0xa7aa9d)
+      wall(a,v-half,a,v+half,last,y,0x757975)
+      reserve(Math.min(a,edge),Math.max(a,edge),v-half+.025,v+half-.025,y+.002,0xdadbd0)
+      const nose=begin<end?Math.min(a+.023,edge):Math.max(a-.023,edge)
+      solid.quad([a,y+.006,v-half+.035],[nose,y+.006,v-half+.035],
+        [nose,y+.006,v+half-.035],[a,y+.006,v+half-.035],0x797972)
+    }
+    wall(end,v-half,end,v+half,stepY(i,end-(end-begin)/(2*steps),b),riser(i+1),0x757975)
+    for(const side of [-1,1]){
+      const d=v+side*half,ys=stepY(i,west,b),ye=stepY(i,inner,b)
+      quad([west,ys-1.928,d],[inner,ye-1.928,d],[inner,ye,d],[west,ys,d],0x8e928d)
+      quad([west,ys+.94,d],[inner,ye+.94,d],[inner,ye+1.008,d],[west,ys+1.008,d],metal)
+      for(let u=west+.18;u<inner-.09;u+=.81)box(u,stepY(i,u,b),d,.044,.97,.044,metal)
+    }
+    // Lights under the upper flight and on each turn keep the stairs legible.
+    for(let u=west+.48;u<inner-.18;u+=1.20)box(u,stepY(i,u,b)+2.58,v,.78,.038,.088,light)
+  }
+  function sign(a:Point,b:Point,title:string,note:string,height=.40){
+    if(typeof document==='undefined')return
+    const c=document.createElement('canvas');c.width=768;c.height=101
+    const p=c.getContext('2d')!;p.fillStyle='#d82d1b';p.fillRect(0,0,768,63);p.fillStyle='#f7f5e9';p.fillRect(0,63,768,38)
+    p.font='bold 39px sans-serif';p.fillStyle='white';p.fillText(title,22,46,724)
+    p.font='bold 24px sans-serif';p.fillStyle='#1e4351';p.fillText(note,22,90,723)
+    const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace
+    const q=new Batch(kalaWorld,t);q.quad(a,b,[b[0],b[1]+height,b[2]],[a[0],a[1]+height,a[2]],0xffffff)
+    const off=q.finish(g);frees.push(()=>{off();t.dispose()})
+  }
+  for(const i of [0,1] as const){
+    const v=centres[i],u=kalaLocal(kalaADoors[i].point)[0]
+    sign([u+.033,6.43,v-1.27],[u+.033,6.43,v+1.27],'M Kalasatama · Fiskehamnen','A  Hermannin rantatie')
+    sign([u-.03,6.52,v+1.04],[u-.03,6.52,v-1.04],'Ulos · Utgång','A  Hermannin rantatie',.29)
+  }
+  sign([inner+.16,6.56,-2.06],[inner+.16,6.56,-3.95],'Itään · Österut','Vuosaari / Mellunmäki',.35)
+  // The old route is closed, but the actual stair continues sideways over
+  // this landing. Give the visitor a legible wall sign, not a ghost doorway.
+  sign([-22.389,middle+1.32,-4.26],[-22.389,middle+1.32,-5.38],'Ei kulkua','Ingen passage',.26)
+  sign([-23.65,15.62,-6.57],[-24.9,15.62,-6.57],'Ulos · Utgång','A  Hermannin rantatie',.32)
+  sign([-27.53,6.47,-19.87],[-23.18,6.47,-19.87],'Länteen · Västerut','Keskusta / Tapiola',.31)
+  sign([-25.20,15.45,-20.55],[-23.42,15.45,-20.55],'Ulos · Utgång','A  Hermannin rantatie',.32)
+  sign([-22.967,middle+1.2,-21.38],[-22.967,middle+1.2,-22.86],'Ei kulkua','Ingen passage',.25)
+  const floors=tile.finish(g)
+  if(tex){const mesh=g.children.at(-1) as Mesh,pos=mesh.geometry.getAttribute('position'),uv:number[]=[]
+    for(let i=0;i<pos.count;i++){const [u,,v]=kalaLocal([pos.getX(i),pos.getY(i),pos.getZ(i)]);uv.push(u/2.11,v/2.11)}
+    mesh.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  }
+  const walls=masonry.finish(g)
+  if(brickTex){
+    const mesh=g.children.at(-1) as Mesh,pos=mesh.geometry.getAttribute('position'),uv:number[]=[]
+    for(let j=0;j<pos.count;j+=4){
+      const a=kalaLocal([pos.getX(j),pos.getY(j),pos.getZ(j)]),b=kalaLocal([pos.getX(j+1),pos.getY(j+1),pos.getZ(j+1)])
+      const axis=Math.abs(a[0]-b[0])>Math.abs(a[2]-b[2])?0:2
+      for(let i=j;i<j+4;i++){const q=kalaLocal([pos.getX(i),pos.getY(i),pos.getZ(i)]);uv.push(q[axis]/1.88,q[1]/1.02)}
+    }
+    mesh.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  }
+  const disposes=[floors,walls,solid.finish(g),glass.finish(g)]
+  const pane=g.children.at(-1) as Mesh<never,MeshBasicMaterial>;pane.material.transparent=true;pane.material.opacity=.29;pane.material.depthWrite=false
+  for(const car of lifts)g.add(car.group)
+
+  function supports(u:number,v:number,y:number,margin=0){
+    const values:number[]=[]
+    if(lifts.length){
+      const from=kalaWorld([u,y,v])
+      for(const car of lifts){
+        const movable=car.contact.floor(from,from[0],from[2])
+        if(car.occupies(from))return movable
+        if(movable!==undefined)values.push(movable)
+      }
+      for(const span of fixedLiftSlabs)
+        if(atSlab(u,v,span,margin)&&Math.abs(y-span[4])<.18)values.push(span[4])
+    }
+    const groundY=ramp(u,v)
+    if(groundY!==undefined)values.push(groundY)
+    if(atSlab(u,v,concourse,margin)&&notBelowUpperStair(u,v)&&groundY===undefined)values.push(ground)
+    for(const span of [...land.slice(1),...northSlabs]){
+      if(span===northHall&&v< -20.77&&u< -25.16+margin)continue
+      if(span===northDock&&(v> -20.80&&!between(u,northMouth[0]+margin,northMouth[1]-margin)||
+        v< -22.89&&u> -24.09-margin))continue
+      if(atSlab(u,v,span,margin))values.push(span[4])
+    }
+    for(const b of banks)for(let i=0;i<4;i++)
+      if(between(u,b.west-.014,b.inner+.014)&&Math.abs(v-(i%2?b.upper:b.lower))<=b.half-margin)values.push(stepY(i,u,b))
+    if(between(u,-25.46,-22.23)&&between(v,-8.52,-6.24))values.push(top)
+    if(between(u,northMouth[0]+margin,northMouth[1]-margin)&&between(v,-21.68,-20.01))values.push(top)
+    // Past the portal wall the exact deck owns footing; overlap the older
+    // journey before the contact-radius margin would block a sideways exit.
+    if(between(u,-25.46,-22.23)&&between(v,-20.45,-19.91))values.push(top)
+    return values.reduce<number|undefined>((a,k)=>Math.abs(y-k)>.18||a!==undefined&&Math.abs(k-y)>=Math.abs(a-y)?a:k,undefined)
+  }
+  const contact:StationContact={
+    floor(p,x,z){const [u,y,v]=kalaLocal([x,p[1],z]);return supports(u,v,y,.116)},
+    obstructed(a,b){
+      if(lifts.some(car=>car.contact.obstructed(a,b)))return true
+      const [u,y,v]=kalaLocal(a),[s,,d]=kalaLocal(b)
+      // Guard the route by the same 3-D bearing surfaces that drew the treads;
+      // no passage at the level-one gallery, or beside the street jambs.
+      const next=supports(s,d,y,.116)
+      if(next===undefined)return true
+      if(y<ground+.22&&Math.max(u,s)>face-.08){
+        const uGate=(u+s)*.5,dGate=(v+d)*.5
+        if(Math.abs(uGate-face)<.18&&!centres.some(k=>Math.abs(dGate-k)<1.12))return true
+      }
+      return false
+    },
+    ...(lifts.length?{
+      advanceSupport(at:Point,dt:number){
+        let carried:number|undefined
+        for(const car of lifts){
+          const y=car.contact.advanceSupport?.(at,dt)
+          carried??=y
+        }
+        return carried
+      },
+      interaction(at:Point,apply?:boolean){
+        for(const car of lifts){
+          const result=car.contact.interaction?.(at,apply)
+          if(result)return result
+        }
+      },
+      ownsFloor(at:Point){
+        if(lifts.some(car=>car.contact.ownsFloor?.(at)))return true
+        const [u,y,v]=kalaLocal(at)
+        return !!southLift&&Math.abs(y-top)<.04&&[southLanding,southLeg].some(s=>atSlab(u,v,s,.116))
+      },
+      canSave(at:Point){return lifts.every(car=>car.contact.canSave?.(at)??true)},
+    }:{}),
+  }
+  const streetStart=(i:0|1)=>{const [u,y,v]=kalaLocal(kalaADoors[i].point);return kalaWorld([u+1.93,y,v])}
+  function terrainCut(x?:number,z?:number,size=0){
+    if(x!==undefined&&z!==undefined&&(x>1729||x+size<1712||z>-1947||z+size< -1976))return ''
+    return `{vec2 p=worldPos.xz-vec2(1742.,-1942.);float u=dot(p,vec2(${C.toFixed(8)},${S.toFixed(8)})),v=dot(p,vec2(${(-S).toFixed(8)},${C.toFixed(8)}));if((u> -30.94&&u< -21.46&&v> -19.94&&v< -2.02)||(u> -30.56&&u< -22.84&&v> -23.89&&v< -19.88)${lift?'||(u> -25.30&&u< -22.71&&v> -24.23&&v< -22.48)':''}) discard;}`
+  }
+  const common={station:station.id,surfaceKey:'13-0',label:'A',group:g,contact,pavementApron:.75,terrainCut,
+    roomName:'Hermannin rantatie street hall',
+    contains(p:Point){const [u,y,v]=kalaLocal(p);return lifts.some(car=>car.contains(p))||supports(u,v,y)!==undefined},
+    streetSight(p:Point){return p[1]<4.35},
+    aboveGround:true,platformDeckAt:kalaPhysicalDeck,
+    blocksNativePlatformAt(p:Point){
+      const [u,y,v]=kalaLocal(p)
+      if(lifts.some(car=>car.occupies(p))&&supports(u,v,y,.116)===undefined)return true
+      return Math.abs(y-top)<.15&&between(u,-30.68,-22.82)&&between(v,-22.66,-20.78)&&
+        supports(u,v,y,.116)===undefined
+    },
+    update(){for(const car of lifts)car.update()},dispose(){for(const car of lifts)car.dispose();for(const f of [...frees,...disposes])f();tex?.dispose();brickTex?.dispose();g.removeFromParent();g.clear()},
+  }
+  const doors=([0,1] as const).map(i=>({...common,entrance:i===0?kalaNorthA:kalaSouthA,threshold:kalaADoors[i],
+    streetStart:streetStart(i),streetName:'Hermannin rantatie · '+(i===0?'north':'south')} satisfies StreetPortal))
+  return {doors,lift,southLift}
+}

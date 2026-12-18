@@ -1,0 +1,104 @@
+import type {Point} from '../stations/frame.js'
+import type {Tile} from '../../core/spatial.js'
+import {cutStreetShell} from '../access/shell-opening.js'
+
+type PlanPoint=readonly [number,number]
+type FlightKind='entry-stairs'|'escalator-bank'|'platform-stairs'
+export type HakaniemiNorthFlight=Readonly<{
+  kind:FlightKind
+  from:Point
+  to:Point
+  halfWidth:number
+  flatAtEachEnd:number
+}>
+
+// North hall only. Do not register these fit coordinates as public portals
+// until the scoped Lyyra shell apertures and the packed island are joined.
+// Horizontal anchors are OSM nodes/ways published for these approaches. The
+// artist's cartographic symbols in the HSL map are not geodetic coordinates.
+export const hakaniemiNorthAnchors={
+  A:{id:'n189412266',street: [196.096,5.67908,-1273.820] as Point,
+    pavement:[195.1,5.6315,-1272.65] as Point,
+    mappedStairs:[[194.705,-1277.220],[194.388,-1282.980]] as readonly PlanPoint[],
+    firstComb:[194.81,5.64,-1275.34] as Point,shortFoot:[194.28,.660,-1284.14] as Point},
+  B:{id:'n10719145719',street:[216.817,5.93197,-1273.582] as Point,
+    pavement:[218,5.88,-1271] as Point,
+    mappedStairs:[[217.125,-1277.247],[216.742,-1283.966]] as readonly PlanPoint[],
+    firstComb:[217.23,5.90,-1275.07] as Point,shortFoot:[216.61,.660,-1284.19] as Point},
+}
+// Building plan surveys the k1 hall. The lower landing has to reconnect to
+// the game elevation, so its vertical fit is deliberately separate.
+export const hakaniemiNorthHallLevel=.660
+export const hakaniemiNorthLowerFit=-16.6
+export const hakaniemiNorthPlatform=-21
+
+// The short 2D steps lines locate the entrances and stairs, but are too
+// short for five metres of descent. Extend along their headings, not through
+// another door or along the ground. Their exact combs remain to be fitted.
+const half=3.63
+export const hakaniemiNorthBank:readonly HakaniemiNorthFlight[]=[
+  {kind:'entry-stairs',from:hakaniemiNorthAnchors.A.firstComb,to:hakaniemiNorthAnchors.A.shortFoot,halfWidth:1.75,flatAtEachEnd:.11},
+  {kind:'entry-stairs',from:hakaniemiNorthAnchors.B.firstComb,to:hakaniemiNorthAnchors.B.shortFoot,halfWidth:1.1,flatAtEachEnd:.14},
+  {kind:'escalator-bank',from:[205.554,hakaniemiNorthHallLevel,-1283.462],
+    to:[207.499,hakaniemiNorthLowerFit,-1236.955],halfWidth:half,flatAtEachEnd:8.30},
+  // The actual turn happens beyond the long bank; no S-curve pretending
+  // to continue down to the packed island.
+  {kind:'platform-stairs',from:[226.287,hakaniemiNorthLowerFit,-1233.543],
+    to:[226.593,-18.34,-1227.326],halfWidth:1.06,flatAtEachEnd:.62},
+  {kind:'platform-stairs',from:[226.593,-18.34,-1227.326],
+    to:[226.092,hakaniemiNorthPlatform,-1217.945],halfWidth:2.13,flatAtEachEnd:.81},
+]
+
+// Calibration outlines rather than survey authority. The center crossbar is
+// the shared aisle across two short approaches and three bank combs. The east
+// return widens to the lift lobby; avoid a rectangular station-sized void.
+export const hakaniemiNorthHall:readonly PlanPoint[]=[
+  [191.94,-1284.20],[191.94,-1292.45],[198.42,-1292.45],[200.13,-1290.58],
+  [210.62,-1290.58],[212.57,-1292.45],[221.17,-1292.45],[221.17,-1284.83],
+  [226.43,-1284.83],[226.43,-1276.64],[219.53,-1276.64],[219.53,-1284.21],
+  [213.42,-1284.21],[209.13,-1283.31],[201.93,-1283.31],[196.15,-1284.20],
+]
+export const hakaniemiNorthCrossHall:readonly PlanPoint[]=[
+  [203.88,-1237.16],[211.12,-1237.16],[229.35,-1237.16],[229.35,-1233.62],
+  [224.41,-1233.62],[224.41,-1233.85],[203.88,-1233.85],
+]
+export const hakaniemiNorthLifts=[
+  {id:'n11230259883',x:220.134,z:-1278.938,from:5.93197,to:hakaniemiNorthHallLevel,travel:'street-hall'},
+  {id:'n14384364966',x:222.543,z:-1279.037,from:hakaniemiNorthHallLevel,to:hakaniemiNorthPlatform,travel:'hall-platform'},
+  {id:'n3044136850',x:224.368,z:-1279.102,from:hakaniemiNorthHallLevel,to:hakaniemiNorthPlatform,travel:'hall-platform'},
+] as const
+
+export function hakaniemiNorthFlightFit(flight:HakaniemiNorthFlight){
+  const [x,y,z]=flight.from,[b,v,d]=flight.to,run=Math.hypot(b-x,d-z)
+  const dx=(b-x)/run,dz=(d-z)/run,flat=flight.flatAtEachEnd
+  const level=(s:number)=>y+(v-y)*Math.max(0,Math.min(1,(s-flat)/(run-2*flat)))
+  const frame=(along:number,across=0):Point=>[x+dx*along-dz*across,level(along),z+dz*along+dx*across]
+  const sample=(u:number,w:number)=>{
+    const along=(u-x)*dx+(w-z)*dz, across=-(u-x)*dz+(w-z)*dx
+    if(along>=-1e-6&&along<run+1e-6&&Math.abs(across)<flight.halfWidth)return level(along)
+  }
+  return {run,level,frame,sample,slope:Math.abs(v-y)/(run-2*flat)}
+}
+
+
+// The pavement cells and the facade owner cells need not match. These
+// volumes are dry-cut against the exact paired archive; never on arbitrary
+// substitute meshes or as a blanket hide of the Lyyra block. Ground contact
+// remains the city's until a verified walk-through vestibule supplies it.
+const northShells=[
+  {owner:'b878828',tile:'0_-7',sourceFaces:62,
+    sourceSha256:'8c8dff43890248d96cbf8c970f132e7071290d5d6e14684279086efa6f097729',
+    boxes:[[[194.15,5.57,-1275.9],[198.15,8.48,-1270.4]]]},
+  {owner:'b879253',tile:'1_-7',sourceFaces:93,
+    sourceSha256:'f0d96dad907f2d46aaeb543e52d3a565f05db06d43e2aeb573de131f24ab7044',
+    boxes:[[[214.65,5.82,-1275.72],[219.08,8.73,-1270.2]]]},
+] as const
+export function fitHakaniemiNorthShell(tile:Tile,withStreetLift=false){
+  const cut=northShells.find(e=>e.tile===tile.key)
+  if(!cut)return Promise.resolve(tile)
+  if(!withStreetLift||cut.owner!=='b879253')return cutStreetShell(tile,cut)
+  // The existing Lyyra tile draws an uninterrupted underside at +5.50.
+  // Cut the fitted shaft footprint only, not the retail or the facade.
+  return cutStreetShell(tile,{...cut,boxes:[...cut.boxes,[[219.19,4.90,-1280.06],[221.08,5.84,-1277.82]]]})
+
+}

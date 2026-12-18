@@ -1,0 +1,132 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Vector3} from 'three'
+import {StationWalkSurface,stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {crossedStreetPortal,streetPavementStep} from '../web/metro/access/street-portal.js'
+import {createKoivusaariStreet,sotkatieWorld,sotkatieLocal,sotkatieContains,sotkatieLaneCenters,
+  sotkatieThreshold,sotkatieShaftRun,sotkatieShaftRise,sotkatiePavement,sotkatiePlatformCut,
+  sotkatieTerrainCut,sotkatieSeaCut,sotkatieDeckJoin,localKoivusaariStreet} from '../web/metro/west/koivusaari-street.js'
+import {escalatorHeight} from '../web/metro/escalator/index.js'
+import type {Point,Station} from '../web/metro/stations/frame.js'
+
+const pose=([x,y,z]:Point):WalkPose=>({x,y,z,bearing:.71,pitch:.16})
+const foot=(p:WalkPose):Point=>[p.x,p.y,p.z]
+const east=sotkatieWorld([1,0,0]),origin=sotkatieWorld([0,0,0])
+const tx=east[0]-origin[0],tz=east[2]-origin[2]
+const aw=sotkatieWorld([0,0,1]),nx=aw[0]-origin[0],nz=aw[2]-origin[2]
+function walk(walker:StationWalkSurface,p:WalkPose,target:Point,hz:number,tol=.118){
+  // Scripted movement vectors, no injected pose, terrain correction or
+  // camera changes. Browser qualification must use actual user input.
+  for(let i=0;i<8000;i++){
+    const dx=target[0]-p.x,dz=target[2]-p.z,len=Math.hypot(dx,dz)
+    if(len<tol)return
+    const a=walker.step(p,{forward:(dx*Math.sin(p.bearing)-dz*Math.cos(p.bearing))/len,
+      right:(dx*Math.cos(p.bearing)+dz*Math.sin(p.bearing))/len},1/hz)
+    assert.ok(a<.26,'non-input movement')
+  }
+  assert.fail('blocked: '+JSON.stringify({target:sotkatieLocal(target),where:sotkatieLocal(foot(p))}))
+}
+const [head,drop]=[sotkatieShaftRun,sotkatieShaftRise]
+const bottom=-head-5.22
+for(const hz of [15,60])test(`Sotkatie physical walk from public door through hall and shaft at ${hz} Hz`,()=>{
+  const {portal,probe,deckJoin}=createKoivusaariStreet(hz===60?'high':'light')
+  try {
+    const p=pose(sotkatieWorld([-19.75,0,-15.31]))
+    const walker=new StationWalkSurface(portal.contact,{x:0,z:0})
+    const H=(x:number,d:number)=>sotkatieWorld([x,0,d])
+    const stops=[H(-19.75,-11.52),H(-17.65,-9.6),H(4.44,-7.43),H(5.2,.9),H(1.6,.9)]
+    for(const goal of stops)walk(walker,p,goal,hz)
+    for(const s of [-7,-24,-42,-head-.88]){
+      walk(walker,p,sotkatieWorld([s,escalatorHeight(s+head,head,drop)-drop,.9]),hz)
+      assert.ok(Math.abs(probe.renderedFloor(foot(p),p.x,p.z)!-p.y)<.22)
+    }
+    walk(walker,p,sotkatieWorld([bottom+.47,-drop,0]),hz)
+    assert.ok(Math.abs(p.y-deckJoin[1])<.025)
+    walk(walker,p,sotkatieWorld([-head-1.05,-drop,-.9]),hz)
+    for(const s of [-head+11,-27,-12,1.48])walk(walker,p,sotkatieWorld([s,escalatorHeight(s+head,head,drop)-drop,-.9]),hz)
+    for(const goal of [H(4.6,-.9),H(5.08,-7.55),H(-17.65,-9.6),H(-19.75,-11.52),H(-19.75,-15.18)])
+      walk(walker,p,goal,hz)
+    assert.equal(p.bearing,.71);assert.equal(p.pitch,.16)
+    assert.ok(Math.abs(p.y-sotkatieThreshold.point[1])<.015)
+  } finally {portal.dispose()}
+})
+test('real entrance support crosses only open leaf; adjacent wall and glass block',()=>{
+  const {portal}=createKoivusaariStreet('light')
+  try{
+    const outside=sotkatieWorld([-19.75,0,-14.88]),inside=sotkatieWorld([-19.75,0,-14.38])
+    assert.equal(crossedStreetPortal(portal.threshold,outside,inside,true),true)
+    assert.equal(crossedStreetPortal(portal.threshold,inside,outside,false),true)
+    assert.ok(Math.abs(streetPavementStep(portal,outside,inside[0],inside[2]) as number-.34)<.005)
+    for(const s of [-21.08,-18.46]){
+      const a=sotkatieWorld([s,0,-15.025]),b=sotkatieWorld([s,0,-14.14])
+      assert.equal(crossedStreetPortal(portal.threshold,a,b,true),false)
+      assert.equal(portal.contact.obstructed(a,b),true)
+    }
+    assert.ok(Math.abs(stationStep(portal.contact,pose(sotkatiePavement),inside[0],inside[2])?.[1]!-.34)<.005)
+  } finally {portal.dispose()}
+})
+test('platform aperture preserves the boarding deck; treatment stays within the station tile',()=>{
+  const planes=sotkatiePlatformCut()
+  const check=(p:Point)=>planes.every(n=>n.distanceToPoint(new Vector3(...p))<0)
+  assert.equal(check(sotkatieWorld([-head-1,-drop+2,0])),true)
+  assert.equal(check(sotkatieWorld([-head-1,-drop,0])),false)
+  assert.equal(check(sotkatieWorld([-head-1,-drop+2,4.2])),false)
+  assert.equal(check(sotkatieWorld([-head-9,-drop+2,0])),false)
+  assert.match(sotkatieTerrainCut(-5184,576,192),/if\(lobby\|\|well\)discard/)
+  assert.equal(sotkatieTerrainCut(-4800,576,192),'')
+  assert.match(sotkatieSeaCut(),/if\(lobby\)discard/)
+  assert.equal(sotkatieContains(sotkatieWorld([-38,0,0])),false)
+  assert.equal(sotkatieContains(sotkatieWorld([-38,escalatorHeight(head-38,head,drop)-drop,0])),true)
+  assert.equal(sotkatieContains(sotkatieWorld([-19.75,0,-16])),false)
+})
+test('every gauge contact agrees with the animated treads and physically closed upper lift leaves',()=>{
+  const {portal,probe}=createKoivusaariStreet('high')
+  try{
+    for(const t of [0,.28,.97]){
+      portal.update(t)
+      for(const d of sotkatieLaneCenters)for(const s of [-53.8,-49,-39,-23,-10,-1.1]){
+        const p=sotkatieWorld([s,escalatorHeight(s+head,head,drop)-drop,d])
+        assert.ok(Math.abs(probe.renderedFloor(p,p[0],p[2])!-p[1])<.22,JSON.stringify({s,d,t,p}))
+        assert.ok(Math.abs(portal.contact.floor(p,p[0],p[2])!-p[1])<1e-6)
+      }
+    }
+    for(const d of [-5.37,-4.15]){
+      const a=sotkatieWorld([1.2,0,d]),b=sotkatieWorld([.12,0,d])
+      assert.equal(portal.contact.obstructed(a,b),true)
+    }
+    assert.ok(Math.abs(tx*nx+tz*nz)<1e-9)
+  } finally {portal.dispose()}
+})
+
+test('only the exact packed island serves the lower foot-radius overlap',()=>{
+  const station:Station={
+    id:'1000119',fi:'Koivusaari',sv:'Björkholmen',entrances:[],
+    platform:[[-5165.2984,-30,688.297],[-5074.5716,-30,719.6762],[-5069.0336,-30,703.9838],[-5159.4551,-30,671.7355]],
+  }
+  const enabled=createKoivusaariStreet('light',station),unmatched=createKoivusaariStreet('light',{...station,id:'1000118'})
+  try{
+    const p=pose(sotkatieWorld([bottom+.24,-drop,0])),q=sotkatieWorld([bottom-.12,-drop,0])
+    assert.equal(stationStep(enabled.portal.contact,p,q[0],q[2])?.[1],-30)
+    assert.equal(stationStep(unmatched.portal.contact,p,q[0],q[2]),undefined)
+    const distant=sotkatieWorld([bottom-1.6,-drop,0])
+    const side=sotkatieWorld([bottom-.13,-drop,-2.36])
+    assert.equal(stationStep(enabled.portal.contact,p,distant[0],distant[2]),undefined)
+    assert.equal(stationStep(enabled.portal.contact,p,side[0],side[2]),undefined)
+  } finally {enabled.portal.dispose();unmatched.portal.dispose()}
+})
+
+test('apron corrects only the physical mouth on the verified low pavement',()=>{
+  const {portal}=createKoivusaariStreet('light')
+  try{
+    const from=sotkatieWorld([-19.75,0,-15.58])
+    const sample=(s:number,d:number)=>sotkatieWorld([s,0,d])
+    const clear=sample(-19.75,-15.08),flank=sample(-21.08,-15.08),outside=sample(-19.75,-15.64)
+    assert.ok(Math.abs((streetPavementStep(portal,from,clear[0],clear[2]) as number)-.34)<.005)
+    assert.equal(streetPavementStep(portal,from,flank[0],flank[2]),undefined)
+    assert.equal(streetPavementStep(portal,from,outside[0],outside[2]),undefined)
+    assert.equal(streetPavementStep(portal,[from[0],from[1]+1,from[2]],clear[0],clear[2]),undefined)
+  } finally{portal.dispose()}
+  assert.equal(localKoivusaariStreet('127.0.0.1','?qa&koivusaari-street'),true)
+  assert.equal(localKoivusaariStreet('ratikka.pages.dev','?qa&koivusaari-street'),false)
+  assert.equal(localKoivusaariStreet('127.0.0.1','?koivusaari-street'),false)
+})

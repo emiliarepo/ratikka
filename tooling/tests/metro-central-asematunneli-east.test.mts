@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {StationWalkSurface,stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {asemaEastApproaches,asemaEastContains,asemaK1Walks,asemaKInteriorWaypoints,asemaKThreshold,asemaJRailSocket,asemaNorthBalconySocket,asemaLApron,asemaLInteriorWaypoints,asemaLThreshold,
+  asemaKTerrainCut,asemaPlanWorld,createEastAsematunneli} from '../web/metro/central/asematunneli-east.js'
+import {railwayHallFrame,railwayHallJWalk} from '../web/metro/central/railway-hall-j.js'
+import {createCentralUpperAccess} from '../web/metro/central/upper-access.js'
+import {createEastNorthBalcony,northBalconyA} from '../web/metro/central/east-north-balcony.js'
+import type {Point} from '../web/metro/stations/frame.js'
+const [u,v]=asemaKThreshold.outward
+const k=(start:Point|readonly [number,number,number],off:number,d:number):Point=>
+  [start[0]+u*off-v*d,start[1],start[2]+v*off+u*d]
+const c=asemaKThreshold.point,l=asemaEastApproaches.K.lower
+const pose=(q:Point):WalkPose=>({x:q[0],y:q[1],z:q[2],bearing:0,pitch:.16})
+const range=(p:WalkPose,t:Readonly<Point>)=>Math.hypot(p.x-t[0],p.z-t[2])
+const plan=([x,z]:readonly [number,number])=>asemaPlanWorld([x,0,z])
+function follow(p:WalkPose,t:Readonly<Point>,contact:StationContact,hz:number,advance:(t:number)=>void=()=>{}){
+  const w=new StationWalkSurface(contact,{x:0,z:0})
+  let max=0
+  for(let i=0;i<38*hz&&range(p,t)>.066;i++){
+    p.bearing=Math.atan2(t[0]-p.x,p.z-t[2])
+    const bearing=p.bearing;const y=p.y;advance(i/hz)
+    w.step(p,{forward:Math.min(1,range(p,t)*3.3)},1/hz)
+    max=Math.max(max,Math.abs(y-p.y))
+    assert.equal(p.bearing,bearing);assert.equal(p.pitch,.16)
+  }
+  assert.ok(range(p,t)<.08,`Could not reach ${JSON.stringify(t)} from ${JSON.stringify(p)}`)
+  assert.ok(Math.abs(t[1]-p.y)<.2,`Wrong floor at ${JSON.stringify(t)}: ${p.y}`)
+  assert.ok(max<.2,`Unexpected jump of ${max} m`)
+}
+for(const hz of [15,60])test(`K actual street pavilion to both sides of the one 2025 K1 island and back at ${hz} Hz`,()=>{
+  const a=createEastAsematunneli(hz===60?'high':'light')
+  const start=k(c,.65,-.80),p=pose(start),head=k(c,0,-.8),foot=k(l,-.36,-.8)
+  const approach=[head,foot,...asemaKInteriorWaypoints.slice(1)]
+  const wc=asemaK1Walks.west.map(plan),ec=asemaK1Walks.east.map(plan)
+  try {
+    for(const to of [...approach,...wc,...ec.slice(0,-1).reverse(),...approach.slice().reverse(),start]){
+      follow(p,to,a.contact,hz)
+      const seen=a.renderedFloor([p.x,p.y,p.z],p.x,p.z)
+      assert.ok(seen!==undefined&&Math.abs(seen-p.y)<.005)
+    }
+  } finally {a.dispose()}
+})
+test('actual K glass and central shop footprints are solid and the high street cannot claim the basement',()=>{
+  const a=createEastAsematunneli('light')
+  try {
+    const p=pose(plan([583,358])),q=plan([615,358])
+    assert.equal(stationStep(a.contact,p,q[0],q[2]),undefined)
+    assert.equal(asemaEastContains(q),false)
+    for(const sign of [-1,1]){
+      const old=pose(k(c,.50,sign*1.72)),next=k(c,-.12,sign*1.72)
+      assert.equal(stationStep(a.contact,old,next[0],next[2]),undefined)
+    }
+    const [x,y,z]=plan([550,350]);assert.equal(asemaEastContains([x,y+4.9,z]),false)
+    assert.equal(stationStep(a.contact,{x,y:y+4.9,z,bearing:0,pitch:0},x,z),undefined)
+    assert.match(asemaKTerrainCut(-384,-192,192),/abs\(w\)<1.57/)
+    assert.equal(asemaKTerrainCut(-192,-192,192),'')
+    assert.equal(asemaEastApproaches.J.kind,'inside railway hall')
+    assert.equal(asemaEastApproaches.K.stepFree,false)
+    assert.equal(asemaEastApproaches.L.stepFree,false)
+  }finally{a.dispose()}
+})
+test('K uses one active escalator, not a second belt across the granite stairs',()=>{
+  const a=createEastAsematunneli('high')
+  try {
+    const foot=k(l,-.2,.714),head=k(c,-.20,.714),p=pose(foot)
+    follow(p,head,a.contact,60,a.update)
+    assert.equal(a.contact.carry?.(k(c,-4,-.79)),undefined)
+  }finally{a.dispose()}
+})
+
+for(const hz of [15,60])test(`L uses its actual wind lobby and shares K's one continuous K1 room at ${hz} Hz`,()=>{
+  const a=createEastAsematunneli(hz===60?'high':'light',true),[u,v]=asemaLThreshold.outward
+  const l=asemaEastApproaches.L.lower
+  const at=(p:Readonly<Point>,off:number,d:number):Point=>[p[0]+u*off-v*d,p[1],p[2]+v*off+u*d]
+  const s=at(asemaLApron,0,-.73),lhead=at(asemaLThreshold.point,0,-.73),lfoot=at(l,-.34,-.73),p=pose(s)
+  const route=[lhead,lfoot,...asemaLInteriorWaypoints,plan([510,178]),...asemaKInteriorWaypoints.slice(1).reverse(),
+    k(asemaEastApproaches.K.lower,-.36,-.8),k(c,0,-.8),k(c,.65,-.8)]
+  try{
+    for(const q of [...route,...route.slice(0,-1).reverse(),s]){
+      follow(p,q,a.contact,hz)
+      assert.ok(a.contains([p.x,p.y,p.z]),'lost continuous upper hall ownership')
+    }
+  }finally{a.dispose()}
+})
+test('L stays closed in the K-only build and its own fixed panes block a false doorway',()=>{
+  const absent=createEastAsematunneli('light'),open=createEastAsematunneli('light',true)
+  try{
+    const empty=asemaLInteriorWaypoints[0]
+    assert.equal(absent.contains(empty),false)
+    assert.equal(absent.contact.floor(empty,empty[0],empty[2]),undefined)
+    assert.ok(open.contains(empty))
+    const [u,v]=asemaLThreshold.outward,[x,y,z]=asemaLThreshold.point
+    for(const k of [-1,1]){
+      const from=pose([x+.49*u-1.27*k*v,y-.11,z+.49*v+1.27*k*u])
+      assert.equal(stationStep(open.contact,from,x-.12*u-1.27*k*v,z-.12*v+1.27*k*u),undefined)
+    }
+  }finally{absent.dispose();open.dispose()}
+})
+
+for(const hz of [15,60])test(`J inside the railway hall connects physically to the shared K1 room and L, ${hz} Hz`,()=>{
+  const a=createEastAsematunneli('light',true,true)
+  const j=railwayHallFrame(asemaJRailSocket).world
+  const routeJ=railwayHallJWalk.map(q=>j([...q]));const p=pose(routeJ[0])
+  const route=[...routeJ.slice(1),plan([525,182]),plan([630,179]),...asemaLInteriorWaypoints.slice().reverse(),
+    // Confirm a separate L street door is reachable without reclassifying
+    // the main railway hall as a pavement portal.
+    [asemaEastApproaches.L.lower[0],-.8,asemaEastApproaches.L.lower[2]+.72] as Point,
+    [asemaLThreshold.point[0],asemaLThreshold.point[1],asemaLThreshold.point[2]+.72] as Point]
+  try{
+    for(const q of [...route,...route.slice(0,-1).reverse(),routeJ[0]]){
+      follow(p,q,a.contact,hz,a.update)
+      assert.ok(a.contains([p.x,p.y,p.z]))
+      assert.ok(a.renderedFloor([p.x,p.y,p.z],p.x,p.z)!==undefined)
+    }
+  }finally{a.dispose()}
+})
+test('J opens a guarded internal stair only, never a fake door through the packed railway frontage',()=>{
+  const a=createEastAsematunneli('light',true,true),b=createEastAsematunneli('light',true)
+  const j=railwayHallFrame(asemaJRailSocket).world
+  try{
+    const at=j([8.8,5.43,5.1]),inside=j([8.8,5.43,3.2])
+    assert.equal(stationStep(a.contact,pose(at),inside[0],inside[2]),undefined)
+    const before=j([7.1,5.43,4.2]),outside=j([6.38,5.43,4.2])
+    assert.equal(stationStep(a.contact,pose(before),outside[0],outside[2]),undefined)
+    assert.equal(b.contains(at),false)
+    const nose=j([-.08,0,0]),lower=j([.10,0,0])
+    assert.equal(stationStep(b.contact,pose(nose),lower[0],lower[2]),undefined)
+  }finally{a.dispose();b.dispose()}
+})
+
+for(const hz of [15,60])test(`Source-backed upper north balcony joins the real A gallery to the same K1 and K pavilion at ${hz} Hz`,()=>{
+  const east=createEastAsematunneli('light',true,true,true),a=createCentralUpperAccess('light',true,true)
+  const link=createEastNorthBalcony(asemaNorthBalconySocket)
+  const first:Point=[-311.90,-.8,-73.5],p=pose(first)
+  const c:StationContact={
+    floor:(p,x,z)=>a.contact.floor(p,x,z)??link.contact.floor(p,x,z)??east.contact.floor(p,x,z),
+    obstructed:(p,q)=>a.contact.obstructed(p,q)||link.contact.obstructed(p,q)||east.contact.obstructed(p,q)
+  }
+  const route=[...link.midpoints,plan([375,317]),plan([389,205]),...asemaKInteriorWaypoints.slice(1).reverse(),
+    k(asemaEastApproaches.K.lower,-.36,-.8),k(asemaKThreshold.point,0,-.8),k(asemaKThreshold.point,.63,-.8)]
+  try{
+    for(const q of [...route,...route.slice(0,-1).reverse(),first]){
+      follow(p,q,c,hz)
+      const v:Point=[p.x,p.y,p.z]
+      assert.ok(a.renderedFloor(v,p.x,p.z)!==undefined||link.renderedFloor(v,p.x,p.z)!==undefined||east.renderedFloor(v,p.x,p.z)!==undefined)
+    }
+  }finally{east.dispose();link.dispose();a.dispose()}
+})
+test('unmounted north seams remain solid and the same-level balcony never claims lower or outdoor space',()=>{
+  const east=createEastAsematunneli('light',true,true),a=createCentralUpperAccess('light',true)
+  const link=createEastNorthBalcony(asemaNorthBalconySocket),m=link.midpoints[1]
+  try{
+    assert.equal(link.contains([m[0],3.9,m[2]]),false)
+    assert.equal(link.contains([m[0],-4.2,m[2]]),false)
+    const start:Point=[northBalconyA.x-.20,-.8,-73.4],finish:Point=[northBalconyA.x+.16,-.8,-73.4]
+    const c:StationContact={
+      floor:(p,x,z)=>a.contact.floor(p,x,z)??link.contact.floor(p,x,z)??east.contact.floor(p,x,z),
+      obstructed:(p,q)=>a.contact.obstructed(p,q)||link.contact.obstructed(p,q)||east.contact.obstructed(p,q)
+    }
+    assert.equal(stationStep(c,pose(start),finish[0],finish[2]),undefined)
+    const left=plan([285,305]),right=plan([292,305])
+    assert.equal(stationStep(c,pose(left),right[0],right[2]),undefined)
+  }finally{east.dispose();link.dispose();a.dispose()}
+})
+
+test('exact A→K game seam clears the older upper north wall without opening its lower edge',async()=>{
+  const {createMappedCentralBank,centralBankWorld}=await import('../web/metro/central/mapped-bank.js')
+  const old=createMappedCentralBank('light',true,new Set(['A','B']))
+  const allowed=createMappedCentralBank('light',true,new Set(['A','B']),true)
+  try{
+    const from:Point=[-309.265,-.8,-73.35348],to:Point=[-309.233,-.8,-73.35418]
+    assert.equal(old.contact.obstructed(from,to),true,'archived game blocker')
+    assert.equal(allowed.contact.obstructed(from,to),false)
+    assert.equal(allowed.contact.obstructed(to,from),false)
+    const inside=centralBankWorld([35.7,17.8,-12.78]),outside=centralBankWorld([35.7,17.8,-13.55])
+    assert.equal(allowed.contact.obstructed(inside,outside),true,'lower hall wall must remain solid')
+    const far=centralBankWorld([40.55,21.2,-12.80]),away=centralBankWorld([40.55,21.2,-13.57])
+    assert.equal(allowed.contact.obstructed(far,away),true,'do not remove the north wall farther down')
+  }finally{old.dispose();allowed.dispose()}
+})

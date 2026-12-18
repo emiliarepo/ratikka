@@ -10,6 +10,7 @@ interface Options {
   width: number
   quality: 'light' | 'high'
   lanes?: number
+  singleDirection?: -1|1
 }
 
 const landing = (run: number) => Math.min(.55, run * .07)
@@ -110,16 +111,19 @@ function conveyor(run: number, rise: number, span: number, laneCentres: readonly
   } }
 }
 
-export function createEscalator({ run, rise, width, quality, lanes = 2 }: Options) {
+export function createEscalator({ run, rise, width, quality, lanes = 2, singleDirection = 1 }: Options) {
   const group = new Group(), high = quality === 'high'
   const frame = new Batch(p => p), panes: number[] = []
   const height = (x: number) => escalatorHeight(x, run, rise)
-  const laneCount = Math.max(2, Math.min(4, Math.round(lanes)))
+  const laneCount = Math.max(1, Math.min(4, Math.round(lanes)))
   const lanePitch = width / laneCount
   const span = lanePitch - .32, comb = landing(run) * .63
   const laneCentres: number[] = []
   const laneDirs: number[] = []
-  if (laneCount === 4) {
+  if (laneCount === 1) {
+    laneCentres.push(0)
+    laneDirs.push(singleDirection)
+  } else if (laneCount === 4) {
     // Inner pair at ±0.9 m preserves walkable lane centres; outer pair flanks at ±2.7 m.
     laneCentres.push(-lanePitch * 1.5, -lanePitch * .5, lanePitch * .5, lanePitch * 1.5)
     laneDirs.push(-1, -1, 1, 1)
@@ -145,7 +149,7 @@ export function createEscalator({ run, rise, width, quality, lanes = 2 }: Option
   const samples = [...stations].sort((a, b) => a - b)
   for (let idx = 0; idx < laneCount; idx++) {
     const centre = laneCentres[idx]
-    const direction = idx === 0 ? -1 : idx === laneCount - 1 ? 1 : 0
+    const direction = laneCount === 1 ? singleDirection : idx === 0 ? -1 : idx === laneCount - 1 ? 1 : 0
     for (const end of [0, run]) {
       const sign = end ? -1 : 1, y = height(end)
       frame.box(end + sign * comb / 2, y - .085, centre, comb, .088, span, 0x8b9599)

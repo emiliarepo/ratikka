@@ -178,3 +178,44 @@ test('qualified restore uses real recorded Ride holds and does not apply the tim
   assert.equal(j.mode,'drive')
   assert.equal(j.train!.s,manual.train!.s)
 })
+
+test('two loaded physical station walks never accept each other’s floor or checkpoint',()=>{
+  const service=mockService()
+  const central='1000103',koivusaari='1000119'
+  service.stations[0].id=central
+  service.stations[1].id=koivusaari
+  const zone=(origin:number)=>{
+    const calls:number[]=[]
+    return {calls,contains:([x,y,z]:readonly number[])=>Math.abs(x-origin)<3&&Math.abs(z)<2&&Math.abs(y-4)<.25,
+      contact:{floor(_from:readonly number[],x:number,z:number){
+        calls.push(x)
+        return Math.abs(x-origin)<3&&Math.abs(z)<2?4:undefined
+      },obstructed:()=>false}}
+  }
+  const a=zone(0),b=zone(600),zones=new Map([[central,a],[koivusaari,b]])
+  const walk=new MetroJourney(service,[],undefined,zones)
+  const poseA={x:0,y:4,z:0,bearing:1,pitch:-.2},poseB={...poseA,x:600}
+  walk.start({mode:'walk',direction:0,index:0,time:43200})
+  Object.assign(walk.person,poseA)
+  assert.equal(walk.move(walk.person,.12,0),true)
+  const snapA=walk.save()!
+  assert.equal(snapA.mappedCentral,'central-bank-hall-1')
+  assert.equal(b.calls.length,0)
+  a.calls.length=0
+  walk.start({mode:'walk',direction:0,index:1,time:43200})
+  Object.assign(walk.person,poseB)
+  assert.equal(walk.move(walk.person,.12,0),true)
+  const snapB=walk.save()!
+  assert.equal(snapB.mappedCentral,'koivusaari-street-hall-1')
+  assert.equal(a.calls.length,0)
+  assert.equal(walk.move(walk.person,-600,0),false)
+  assert.equal(walk.restore(snapA),true)
+  assert.deepEqual(walk.person,snapA.person)
+  assert.equal(walk.restore({...snapA,station:koivusaari}),false)
+  assert.equal(walk.restore({...snapA,station:koivusaari,mappedCentral:snapB.mappedCentral}),false)
+  assert.deepEqual(walk.person,snapA.person)
+  assert.equal(walk.restore(snapB),true)
+  assert.deepEqual(walk.person,snapB.person)
+  assert.equal(new MetroJourney(service,[],undefined,new Map([[central,a]])).restore(snapB),false)
+  assert.equal(new MetroJourney(service,[],undefined,new Map([[koivusaari,b]])).restore(snapA),false)
+})

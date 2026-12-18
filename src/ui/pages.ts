@@ -303,8 +303,10 @@ export class Pages{
       ?'<div id="scheduled-departure">'+(this.scheduledHTML=this.scheduled(time))+'</div>':''
     const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop, street or bridge to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
       `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
-    const cabNote=practice?'<p class="explain metro-practice">Drive an M300 between passenger platforms. No depot movements.</p>':''
-    const geography=free?`<p class="explain">${metro&&!place?'Start on the platform or choose a street entrance.':'Choose a stop or tap a street, path or bridge on the map.'}</p>`:''
+    const cabNote=practice?'<p class="explain metro-practice">Separate driving mode, not connected to Explore. Drive an M300 between passenger platforms. No depot movements.</p>':''
+    const incident=mode==='walk'&&this.transit?.restrictedNativeMetro?
+      '<p class="explain">Open Metro entrances are marked on the map. The other entrances are temporarily unavailable. Scheduled Metro rides are still available from Ride along.</p>':''
+    const geography=free?`<p class="explain">${metro&&!place&&!this.transit?.restrictedNativeMetro?'Start on the platform or choose a street entrance.':'Choose an open entrance or tap a street, path or bridge on the map.'}</p>`:''
     const current=this.preview&&'overview' in this.preview?null:this.preview??this.finder.directions.find(d=>d.key===f.key)??null
     if(this.preview){
       this.page.innerHTML=top(modes[mode],'')+'<div id="route-bar"></div><div class="scroll"><p class="explain">Map only · Choose a playable line to start a journey.</p></div><footer>'+pill('return-line','Return to line '+route.line,'back')+'</footer>'
@@ -316,7 +318,7 @@ export class Pages{
         `<div id="route-bar"></div><div class="scroll"><div class="plan">${stock}${from}${details}
         ${live?`<div class="you">${icon('pin')}<span id="here">You are here</span>${button('locate','Locate me','map')}</div>`:
           choices+toggle('real','Use current Helsinki time',f.real)+env(this.draft??this.s)+vehicle+
-          scheduled+geography+cabNote}</div></div>
+          scheduled+geography+incident+cabNote}</div></div>
         <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',practice?'Start cab practice':begin[mode])}</footer>`
       const scroll=this.page.querySelector('.scroll')
       if(scroll)scroll.scrollTop=old||0
@@ -393,6 +395,10 @@ export class Pages{
     const time=this.live?this.g.clock:this.time
     const def:StartOptions={mode:this.type==='map'?'walk':this.type,key:f.key,index:f.index,point:f.point,time}
     const metro=this.line(f.key)?.metro
+    if(metro&&def.mode==='walk'&&!f.point&&this.transit?.restrictedNativeMetro){
+      tell('Choose an open Metro entrance or a street on the map. Explore starts in the city.')
+      return
+    }
     if(metro&&def.mode==='drive'&&this.transit?.plannerService(def.mode).tapiola){
       tell('This private Metro preview uses the timetable. Choose Ride along.');return
     }
@@ -402,8 +408,8 @@ export class Pages{
     const H=def.mode==='walk'&&f.point&&this.map.entrances().find(p=>p.entrance===tapiolaH&&p.x===f.point?.x&&p.z===f.point.z)
     if(H)def.point={x:H_DECK_START[0],y:H_DECK_START[1],z:H_DECK_START[2],bearing:H_BEARING+Math.PI}
     const door=def.mode==='walk'&&f.point&&this.map.entrances().find(p=>p.x===f.point?.x&&p.z===f.point.z)
-    const east=door&&this.transit?.eastStreetStart(door.entrance)
-    if(east)def.point=east
+    const approach=door&&this.transit?.approachStreetStart(door.entrance)
+    if(approach)def.point=approach
     if(metro)def.key=this.initialKey
     else if(this.type==='drive'||this.type==='ride')Object.assign(def,this.stock.options(f.key))
     if(this.live&&this.g.parked){

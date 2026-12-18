@@ -1,0 +1,237 @@
+import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import {Batch,type Point} from '../stations/frame.js'
+
+type Quality='light'|'high'
+interface Layout {end:number; floor:number; quality:Quality}
+interface Front {side:-1|1; start:number; end:number; name:string; fascia:string; interior:string; stock:readonly string[]}
+
+// Offsets from the main bank's upper comb. The HSL street routes and both
+// short escalator wells are west of these wall-bound displays.
+export const kompassFronts:readonly Front[]=[
+  {side:-1,start:3.37,end:8.73,name:'HESBURGER',fascia:'#9b2b26',interior:'#c6b5a1',stock:['#c03e29','#97999a','#4d3e35']},
+  {side:-1,start:8.88,end:12.48,name:'R-kioski',fascia:'#e8bb39',interior:'#d1c5a1',stock:['#c05b39','#4e7481','#c4b272','#6d5440']},
+  {side:1,start:4.15,end:12.45,name:'KARKKITORI',fascia:'#973f4a',interior:'#baa0a0',stock:['#dc875a','#a7b532','#ad557a','#6e6c89']},
+]
+export const kompassFinishEdge=13.2
+// The compass sits in the clear lower aisle in the June 2026 operator
+// photograph. It is a compact bordered inlay, not a wall-to-wall
+// charcoal star. Use the same established floor centre and no collider.
+export const compactCompassCentre=7.61, compactCompassRing=2.94
+const floorSkinRise=.007
+const floorFrame={from:-9,run:22,half:13.2} as const
+type Rect=readonly [number,number,number,number]
+export function kompassFinishFloor(end:number):readonly Rect[]{
+  return [[end+.005,end+12.9,-13.1,13.1],[end-8.98,end+.005,-13.1,-3.7],[end-8.98,end+.005,3.7,13.1]]
+}
+
+function texture(w:number,h:number,high:boolean,paint:(c:CanvasRenderingContext2D)=>void){
+  if(typeof document==='undefined')return
+  const canvas=document.createElement('canvas')
+  canvas.width=w;canvas.height=h
+  const ctx=canvas.getContext('2d')
+  if(!ctx)return
+  paint(ctx)
+  const map=new CanvasTexture(canvas)
+  map.colorSpace=SRGBColorSpace;map.anisotropy=high?8:2
+  return map
+}
+function paintCompass(c:CanvasRenderingContext2D,n:number){
+  c.save()
+  // Keep the stone round in world space, despite the non-square metres
+  // of the existing UV. The underlying texture flip puts +d up.
+  c.translate((compactCompassCentre-floorFrame.from)*n/floorFrame.run,n/2)
+  c.scale(n/floorFrame.run,n/(2*floorFrame.half))
+  const r=compactCompassRing
+  const disc=(radius:number,colour:string)=>{
+    c.fillStyle=colour;c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill()
+  }
+  const point=(a:number,d:number)=>[Math.cos(a)*d,Math.sin(a)*d] as const
+  const shape=(fill:string,...p:readonly (readonly [number,number])[])=>{
+    c.beginPath();c.moveTo(...p[0]);for(const q of p.slice(1))c.lineTo(...q);c.closePath()
+    c.fillStyle=fill;c.fill()
+  }
+  disc(r+.012,'#938e88')
+  disc(r-.024,'#c4beb6')
+  disc(r-.089,'#85817e')
+  disc(r-.109,'#b0aba5')
+  disc(r-.153,'#a19d99')
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4
+    const b=a+Math.PI/8
+    // Alternating shades in the short and long cut stone, keeping the
+    // underlying warm-neutral floor and the compact border visible.
+    shape('#888581',point(b,1.36),point(b+.19,1.85),point(b,2.43))
+    shape('#9e9a93',point(b,1.36),point(b-.19,1.85),point(b,2.43))
+    const tip=point(a,i%2?2.73:2.97)
+    shape('#6c6966',point(a,.91),point(a+.28,1.48),tip)
+    shape('#8d8983',point(a,.91),point(a-.28,1.48),tip)
+    if(i%2===0){
+      shape('#726e69',point(a,3.20),point(a+.067,3.53),point(a,3.74),point(a-.067,3.53))
+    }
+  }
+  disc(1.00,'#d0cbc4')
+  for(let i=0;i<4;i++){
+    c.beginPath();c.moveTo(0,0);c.arc(0,0,1,i*Math.PI/2,i*Math.PI/2+Math.PI/4)
+    c.fillStyle='#96918a';c.fill()
+  }
+  disc(.058,'#bbb5ad')
+  c.restore()
+}
+
+function floorTexture(quality:Quality){
+  const n=quality==='high'?1536:768
+  return texture(n,n,quality==='high',c=>{
+    c.fillStyle='#a8a39d';c.fillRect(0,0,n,n)
+    const a=n*.30/22,b=n*.30/26.4
+    for(let i=0;i<Math.ceil(n/a);i++)for(let j=0;j<Math.ceil(n/b);j++){
+      const v=207+Math.round(4*Math.sin(1+i*31+j*6)*Math.cos(1+i*17-j*29))
+      c.fillStyle=`rgb(${v+1},${v},${v-4})`
+      c.fillRect(i*a,j*b,a-.54,b-.54)
+    }
+    paintCompass(c,n)
+    const glow=(x:number,y:number,rx:number,ry:number,color:string)=>{
+      c.save();c.translate(x*n,y*n);c.scale(rx*n,ry*n)
+      const g=c.createRadialGradient(0,0,0,0,0,1)
+      g.addColorStop(0,color);g.addColorStop(1,'rgba(0,0,0,0)')
+      c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
+    }
+    // Warm shop/ceiling spill is baked into the surface, not another runtime light.
+    for(const z of [.03,.97]){
+      glow(.72,z,.27,.39,'rgba(47,32,28,.26)')
+      glow(.83,z,.2,.24,'rgba(255,244,218,.36)')
+    }
+    glow(.04,.5,.75,.49,'rgba(52,47,45,.21)')
+    glow(.72,.5,.34,.51,'rgba(240,235,222,.17)')
+    // Surface-only contact shade under the extant corner supports, and
+    // gentle rows of warm reflected light below the actual coffer bays.
+    for(const s of [.9,8.9])for(const d of [-5.7,5.7]){
+      const x=(s-floorFrame.from)/floorFrame.run,z=.5+d/(2*floorFrame.half)
+      glow(x,z,.075,.082,'rgba(36,34,31,.31)')
+      glow(x,z,.031,.031,'rgba(28,28,25,.49)')
+    }
+    for(const s of [2.1,4.32,6.54,8.76,10.98])for(const d of [-6.3,6.3])
+      glow((s-floorFrame.from)/floorFrame.run,.5+d/(2*floorFrame.half),.108,.061,'rgba(244,237,217,.20)')
+  })
+}
+function lowerFloor(group:Group,world:(p:Point)=>Point,end:number,floor:number,map?:CanvasTexture){
+  const p:number[]=[],uv:number[]=[],index:number[]=[]
+  // One continuous-height visual skin replaces the previous stacked
+  // mosaic patch. That patch drew a visible faint rectangular seam.
+  // The authored slab, existing inlay contact and bank well stay intact.
+  for(const [a,b,l,r] of kompassFinishFloor(end)){
+    const i=p.length/3
+    for(const [s,d] of [[a,l],[b,l],[b,r],[a,r]]){
+      p.push(...world([s,floor+floorSkinRise,d]))
+      uv.push((s-end-floorFrame.from)/floorFrame.run,(d+floorFrame.half)/(2*floorFrame.half))
+    }
+    index.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  const geo=new BufferGeometry()
+  geo.setAttribute('position',new Float32BufferAttribute(p,3))
+  geo.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  geo.setIndex(index)
+  const mat=new MeshBasicMaterial({map:map??null,color:map?0xffffff:0xd5cec0,side:DoubleSide,fog:false})
+  const mesh=new Mesh(geo,mat);mesh.name='Kompassitaso · terrazzo skin';group.add(mesh)
+  return ()=>{geo.dispose();mat.dispose()}
+}
+
+function shopTexture(quality:Quality){
+  const width=quality==='high'?1024:768,height=196,pad=4
+  return texture(width,(height+pad*2)*kompassFronts.length,quality==='high',c=>{
+    for(const [i,shop] of kompassFronts.entries()){
+      c.save();c.translate(0,i*(height+pad*2)+pad)
+      c.fillStyle=shop.interior;c.fillRect(0,-pad,width,height+pad*2)
+      const n=i===1?4:8,step=width/n
+      for(let j=0;j<n;j++){
+        const x=step*j
+        c.fillStyle=j%3===0?'#ead9b6':'#b0a18d';c.fillRect(x+step*.055,20,step*.89,168)
+        c.fillStyle='#f7eacd';c.fillRect(x+step*.15,54,step*.69,3)
+        if((i===0&&j>=2&&j<=4)||(i!==0&&j!==0)){
+          const levels=i===0?[100,126]:[89,111,135,156]
+          for(const [r,y] of levels.entries()){
+            c.fillStyle='#63594e';c.fillRect(x+step*.10,y+11,step*.79,3)
+            for(let k=0;k<8;k++){
+              const ht=5+(k*7+j*3+r*5)%9
+              c.fillStyle=shop.stock[(k+j+r)%shop.stock.length]
+              c.fillRect(x+step*(.14+.089*k),y+11-ht,step*.066,ht)
+            }
+          }
+        }
+        if(i===0&&(j===0||j===1||j===6||j===7)){
+          c.fillStyle='#5e554d';c.fillRect(x+step*.11,117,step*.68,32)
+          c.fillStyle='#ddd0b6';c.fillRect(x+step*.1,113,step*.72,6)
+          c.fillStyle='#6b5144';c.fillRect(x+step*.36,149,step*.09,31)
+          c.fillRect(x+step*.2,167,step*.41,4)
+        }
+        const reflection=c.createLinearGradient(x,151,x+step,91)
+        reflection.addColorStop(0,'rgba(45,53,55,.38)')
+        reflection.addColorStop(.58,'rgba(153,168,173,.075)')
+        reflection.addColorStop(1,'rgba(227,230,218,.38)')
+        c.fillStyle=reflection;c.fillRect(x+2,38,step-4,151)
+        c.fillStyle='#424848';c.fillRect(x,36,Math.max(3,step*.029),156)
+      }
+      c.fillStyle='#514844';c.fillRect(0,187,width,9)
+      c.fillStyle=shop.fascia;c.fillRect(0,1,width,35)
+      c.fillStyle=i===1?'#19334e':'#f4ecdb'
+      c.font=`700 ${i===1?26:24}px sans-serif`;c.textAlign='center'
+      c.fillText(shop.name,width/2,27,width*.82)
+      c.restore()
+    }
+  })
+}
+
+/** Independent visual attachment. Never feed this group into the hall's body/floor probe. */
+export function createKompassFinish(world:(p:Point)=>Point,{end,floor,quality}:Layout){
+  const group=new Group()
+  group.name='Rautatientori · Kompassitaso lower finish (visual only)'
+  const stoneMap=floorTexture(quality),frontMap=shopTexture(quality)
+  const disposeFloor=lowerFloor(group,world,end,floor,stoneMap)
+  const skin=new Batch(world),front=new Batch(world,frontMap),edge=kompassFinishEdge
+  // Tile skin covers the existing solid outer walls; the actual doorway,
+  // hall/enclosure footprints, stairs, and raised well remain unaltered.
+  const pan=(a:number,b:number,y:number,top:number,k:number,tone:number)=>{
+    const d=k*(edge-.099)
+    skin.quad([a,y,d],[b,y,d],[b,top,d],[a,top,d],tone,[.70,.73,1,1])
+  }
+  for(const k of [-1,1]){
+    for(let j=0;j<8;j++){
+      const lo=floor+.1+j*.383
+      for(let i=0;i<35;i++){
+        const a=end-8.84+(i+(j%2)*.5)*.618
+        const b=Math.min(a+.610,end+12.86)
+        if(b>a)pan(a,b,lo,lo+.375,k,[0x948175,0x89766b,0x8f7b70,0x938075][(i+j*3)%4])
+      }
+    }
+    skin.box(end+2,floor+.018,k*(edge-.103),21.84,.095,.028,0x534b47)
+    skin.box(end+7.82,floor+3.20,k*(edge-.141),10.02,.035,.086,0xe6d7bd)
+  }
+  for(let j=0;j<11;j++)for(let i=0;i<42;i++){
+    const a=-13.01+i*.624,b=a+.613,s=end+12.901
+    const y=floor+.08+j*.416
+    skin.quad([s,y,a],[s,y,b],[s,y+.405,b],[s,y+.405,a],
+      [0x938579,0x938174,0x938278,0x9a8b7b][(i*3+j)%4],[.74,.81,1,.95])
+  }
+  // Light up selected existing coffer bays instead of making the whole
+  // ceiling emit. Confine panels east of the comb, clear of both gallery
+  // openings and the centre above the moving escalators.
+  for(const dx of [2.1,4.32,6.54,8.76,10.98])for(const d of [-6.30,6.30]){
+    const s=end+dx,y=floor+4.509
+    skin.quad([s-.51,y,d-.17],[s+.51,y,d-.17],[s+.51,y,d+.17],[s-.51,y,d+.17],
+      0xc5c0ae,[.86,.97,1,.94])
+    skin.quad([s-.464,y-.003,d-.102],[s+.464,y-.003,d-.102],[s+.464,y-.003,d+.102],[s-.464,y-.003,d+.102],
+      0xfff5dc,[1.11,1.22,1.19,1.07])
+  }
+  for(const [i,shop] of kompassFronts.entries()){
+    const k=shop.side,a=end+shop.start,b=end+shop.end,d=k*(edge-.132)
+    skin.box((a+b)/2,floor+.035,d,b-a,2.77,.035,0x45413c)
+    const face=d-k*.022
+    const l=k<0?a+.067:b-.067,r=k<0?b-.067:a+.067
+    const v=(196/(204*kompassFronts.length)),offset=(kompassFronts.length-i-1)/kompassFronts.length+4/(204*kompassFronts.length)
+    front.quad([l,floor+.125,face],[r,floor+.125,face],[r,floor+2.743,face],[l,floor+2.743,face],
+      frontMap?0xffffff:[0x8f695c,0xa39773,0x896e65][i],undefined,1,v,offset)
+    skin.box((a+b)/2,floor+2.741,d,b-a,.055,.063,0x5d5653)
+    for(const s of [a,b])skin.box(s,floor+.10,d,.053,2.67,.066,0x4c4946)
+  }
+  const disposeSkin=skin.finish(group),disposeFront=front.finish(group)
+  return {group,dispose(){disposeSkin();disposeFront();disposeFloor();stoneMap?.dispose();frontMap?.dispose();group.removeFromParent();group.clear()}}
+}

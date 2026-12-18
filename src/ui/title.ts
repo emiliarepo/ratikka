@@ -29,7 +29,7 @@ function nextPrint(){
   }
   img.src='./prints/'+image+'.svg'
 }
-export function loading(label:string,first=false){
+export function loading(label:string,first=false,measured=true){
   clearTimeout(timeout)
   clearInterval(rotation)
   if(!first)nextPrint()
@@ -40,6 +40,7 @@ export function loading(label:string,first=false){
   progress(0)
   requireNode('load').hidden=false
   requireNode('load').classList.remove('out')
+  requireNode('load').classList.toggle('indeterminate',!measured)
   requireNode('problem').hidden=true
 }
 export function progress(n:number){

@@ -1,3 +1,4 @@
+import {startNativeDoorEye} from '../web/metro/access/native-door-eye.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
@@ -160,4 +161,53 @@ test('far traffic never constructs the desk', () => {
   assert.equal(train.group.getObjectByName('M300 instruments'), undefined);
   assert.equal(train.group.getObjectByName('M300 controller'), undefined);
   train.dispose();
+});
+
+
+test('a physical passenger eye remains in the selected carriage through its own aligned doorway', () => {
+  const t=createM300(), f=new T.Vector3(0.97,.06,.222);
+  const route={pose:(s:number)=>({x:s*f.x,y:4+s*f.y,z:s*f.z,tx:f.x,tz:f.z})};
+  try{
+    t.update(route,501);
+    for(const i of M300_DOORS.keys()){
+      const doorLeft=t.door(i,'left'),doorRight=t.door(i,'right'),eye=t.passengerDoorEye(i);
+      const mid=new T.Vector3((doorLeft.x+doorRight.x)*.5,(doorLeft.y+doorRight.y)*.5,(doorLeft.z+doorRight.z)*.5);
+      const delta=new T.Vector3(eye.x,eye.y,eye.z).sub(mid);
+      close(delta.length(),1.58);
+      close(delta.dot(f.clone().normalize()),0);
+      close(delta.x*f.z-delta.z*f.x,0);
+      assert(eye.y>mid.y+1.55);
+    }
+    const old=t.seat(),actual=t.passengerDoorEye(M300_DOORS.indexOf(-11.055));
+    assert(Math.hypot(old.x-actual.x,old.z-actual.z)>35);
+    assert.throws(()=>t.passengerDoorEye(-1),RangeError);
+  }finally{t.dispose()}
+});
+
+test('boarding and alighting the actual native door preserve the view and move through the same threshold on every frame rate',()=>{
+  const from=new T.PerspectiveCamera(),end=new T.PerspectiveCamera();
+  from.position.set(210,13.3,-1922.86);
+  from.rotation.set(-.048,1.6,0,'YXZ');
+  end.position.set(210,13.22,-1920);
+  end.quaternion.copy(from.quaternion);
+  for(const hz of [15,30,60,120])for(const reverse of [false,true]){
+    const a=reverse?end:from,b=reverse?from:end;
+    const transfer=startNativeDoorEye(a,b);assert(transfer);
+    let last=a.position.clone(),worst=0,done=false;
+    const sign=Math.sign(b.position.z-a.position.z);
+    for(let n=0;n<hz*2&&!done;n++){
+      const next=b.clone();
+      done=transfer.step(next,1/hz);
+      const d=next.position.clone().sub(last);
+      assert(Math.abs(d.x)<1e-9,'never changes cars or advances along the train');
+      assert(d.z*sign>=-1e-9,'monotone through door');
+      assert(Math.abs(next.quaternion.dot(a.quaternion))>1-1e-12,'preserves look absent user input');
+      worst=Math.max(worst,d.length());
+      last=next.position.clone();
+    }
+    assert(done);assert(last.distanceTo(b.position)<1e-9);
+    assert(worst<.317, 'continuous physical camera motion: '+worst);
+  }
+  const wrong=end.clone();wrong.position.x+=40;
+  assert.equal(startNativeDoorEye(from,wrong),undefined);
 });

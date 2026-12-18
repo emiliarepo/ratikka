@@ -1,0 +1,332 @@
+import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import type {Tile} from '../../core/spatial.js'
+import {eastMeshProbe} from '../east-access/mesh-probe.js'
+import {Batch,type Point} from '../stations/frame.js'
+import {universityA,universityPublicLevels} from './university-public-fit.js'
+
+// OSM ways 18378126 and 323451511 place the centreline. The City report
+// confirms that this public underpass joins the ticket hall from the
+// south. Levels are a game fit, not published as built or code compliant.
+export const opintoputkiPlan:readonly Point[]=[
+  [97.960,5.315,-5.812],
+  [96.425,3.19,-29.924],
+  [92.332,.71,-112.474],
+  [86.285,-.36,-138.016],
+  universityA.lowerHall,
+]
+export const opintoputkiStreet={
+  marker:'n189427137',cover:'221732178',ramp:'265517863',
+  stair:'265517862',forecourt:'265517865',route:'18378126',southHall:'323451511',
+  threshold:opintoputkiPlan[0],possiblePaving:[98.19,5.08,-2.21] as Point,
+  reopened:'2025-01-31',
+} as const
+const widths=[
+  [-1.37,2.57],[-1.44,2.67],[-3.48,2.91],[-2.19,2.24],[-1.81,1.81],
+]
+const points=opintoputkiPlan
+const seg=points.slice(0,-1).map((a,i)=>{
+  const b=points[i+1],x=b[0]-a[0],z=b[2]-a[2],len=Math.hypot(x,z)
+  return {a,b,len,normal:[-z/len,x/len] as const}
+})
+const curveEnds=seg.reduce<number[]>((d,p)=>[...d,d.at(-1)!+p.len],[0])
+const normal=(i:number)=>{
+  const p=seg[Math.max(0,i-1)].normal,q=seg[Math.min(seg.length-1,i)].normal
+  const v=[p[0]+q[0],p[1]+q[1]],d=v[0]*q[0]+v[1]*q[1]
+  return [v[0]/d,v[1]/d] as const
+}
+const mix=(a:number,b:number,t:number)=>a+(b-a)*t
+export const opintoputkiLength=curveEnds.at(-1)!
+export function opintoputkiPoint(s:number,u=0,y=0):Point{
+  const next=curveEnds.findIndex(p=>p>s),index=s<=0?0:next<0?seg.length-1:next-1
+  const {a,b,len}=seg[index],t=(s-curveEnds[index])/len
+  const grade=index===0?(s-.48)/(len-.48):t
+  const l=normal(index),r=normal(index+1)
+  return [mix(a[0]+l[0]*u,b[0]+r[0]*u,t),mix(a[1],b[1],Math.max(0,Math.min(1,grade)))+y,
+    mix(a[2]+l[1]*u,b[2]+r[1]*u,t)]
+}
+function bounds(s:number){
+  const i=curveEnds.findIndex(p=>p>s)
+  if(i<1)return widths[i<0?widths.length-1:0]
+  const j=i-1,t=(s-curveEnds[j])/seg[j].len
+  return [mix(widths[j][0],widths[i][0],t),mix(widths[j][1],widths[i][1],t)]
+}
+const pavilionEnd=22.86
+const yRoof=(s:number)=>s<24?3.16:s<103?4.48:3.67
+function relief(s:number,t:number){
+  const roof=Math.sin(t)
+  return (.035*Math.sin(s*2.1+t*7)+.08*Math.sin(s*.45+t*4.1)+.021*Math.cos(s*5.3-t*16))*roof
+}
+function vertex(s:number,t:number,roof:boolean,point=opintoputkiPoint):Point{
+  const [lo,hi]=bounds(s),w=mix(lo,hi,(1-Math.cos(t))/2)
+  const h=roof?2.13+(yRoof(s)-2.13)*Math.sin(t)+relief(s,t):2.13
+  return point(s,w,h)
+}
+const stone=0xdfdbd0,metal=0x42474a,faint=0xaaa89d,plinth=0x77756d,white=0xfff5de
+const shade=(s:number,t:number)=>{
+  const nearest=Math.sin(s*.63+t*.69)**2
+  return .81+.23*Math.sin(t)**2+.13*nearest+.048*Math.sin(s*2.51-t*4.6)
+}
+
+export const opintoputkiArchive='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'
+const stock={id:'b832798',tile:'0_-1',faces:10,hash:'d5ec94f799d8ea07fec4244b00ccbadcea2aa0cf4554031f2e6f1aef0a470309'} as const
+export const opintoputkiReplaces=stock.id
+export async function verifyOpintoputkiPavilion(tile:Tile){
+  if(tile.key!==stock.tile)return tile
+  const source=tile.buildings.find(b=>b.id===stock.id)
+  if(source?.tri.length!==stock.faces*9)throw Error('Unexpected Opintoputki entrance shell')
+  const bytes=new Uint8Array(source.tri.buffer,source.tri.byteOffset,source.tri.byteLength)
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
+  if(digest!==stock.hash)throw Error('Opintoputki entrance shell revision changed')
+  return tile
+}
+const first=seg[0],door=opintoputkiStreet.threshold
+export const opintoputkiOutward=Math.atan2((first.a[0]-first.b[0])/first.len,(first.b[2]-first.a[2])/first.len)
+export const opintoputkiDoorHalf=1.052
+const xi=(first.b[0]-first.a[0])/first.len,zi=(first.b[2]-first.a[2])/first.len
+const joinZ=-154.61,last=seg.at(-1)!
+export const opintoputkiJoin=opintoputkiLength-(joinZ-last.b[2])*last.len/(last.a[2]-last.b[2])
+
+// Cut the end across the real shared hall's world-z edge, not at a
+// single perpendicular chainage. Those two edges meet at an angle; the
+// old slope-line ending left a lateral gap at x≈85.42 even though the
+// centreline happened to pass. A small raised joint lies inside the hall.
+function dContactPoint(s:number,w=0,above=0):Point{
+  if(s<opintoputkiJoin-.0004)return opintoputkiPoint(s,w,above)
+  const z=opintoputkiPoint(opintoputkiJoin,w)[2]
+  const gradient=opintoputkiPoint(opintoputkiJoin+.425,w)[2]-opintoputkiPoint(opintoputkiJoin-.425,w)[2]
+  const end=opintoputkiJoin+(joinZ-.034-z)*.85/gradient
+  return opintoputkiPoint(end,w,above===0?.0028:above)
+}
+
+
+export function opintoputkiLocal([x,,z]:Point){
+  const u=x-door[0],v=z-door[2]
+  return {s:u*xi+v*zi,w:u*(-zi)+v*xi}
+}
+export function opintoputkiContains([x,y,z]:Point){
+  return seg.some(({a,b,len,normal},i)=>{
+    const raw=((x-a[0])*(b[0]-a[0])+(z-a[2])*(b[2]-a[2]))/len
+    if(raw< (i===0?-.83:-.2)||raw>len+.24)return false
+    const t=raw/len,[l,r]=bounds(curveEnds[i]+raw)
+    const d=(x-a[0])*normal[0]+(z-a[2])*normal[1]
+    return d>l-.08&&d<r+.08&&Math.abs(y-mix(a[1],b[1],Math.max(0,Math.min(1,t))))<.27
+  })
+}
+export function opintoputkiStreetSight(at:Point){
+  const {s,w}=opintoputkiLocal(at)
+  // Keep the same outdoor view until the rear windows are behind a
+  // length of the low opaque tunnel. Leaving it inside the glazed ramp
+  // makes Vuorikatu visibly vanish while the player can still see it.
+  return s>-.9&&s<pavilionEnd+4.04&&w>-1.58&&w<2.82
+}
+export function opintoputkiTerrainCut(x?:number,z?:number,size=0){
+  if(x!==undefined&&z!==undefined&&(x>101.55||x+size<94.40||z>-3.48||z+size<-29.34))return ''
+  // The vertical strip is inside the curb and beneath the actual long
+  // pavilion. Never touch the Vuorikatu roadway west or the campus east.
+  return `{vec2 op=worldPos.xz-vec2(${door[0]},${door[2]});
+    float os=dot(op,vec2(${xi},${zi})),ow=dot(op,vec2(${-zi},${xi}));
+    float lo=mix(${widths[0][0]},${widths[1][0]},clamp(os/${first.len},0.,1.));
+    float hi=mix(${widths[0][1]},${widths[1][1]},clamp(os/${first.len},0.,1.));
+    if(os>-2.13&&os<.13&&abs(ow)<1.168&&worldPos.y<5.51)discard;
+    if(os>.13&&os<23.47&&ow>lo+.037&&ow<hi-.025&&worldPos.y<8.02)discard;}`
+}
+export function opintoputkiHallAperture([x,z]:readonly [number,number]){
+  // Intersection of surveyed centreline and A/F room's south-facing
+  // outer edge. Only replace the new D throat, not the full room edge.
+  return z>-154.69&&z<-154.42&&Math.abs(x-85.752)<1.70
+}
+
+export function createOpintoputki(quality:'high'|'light'){
+  const group=new Group(),b=new Batch(p=>p),fine=quality==='high'
+  group.name='Opintoputki · Yliopistonkatu D to the shared hall'
+  const cuts=[...curveEnds.slice(0,-1),.48,pavilionEnd,24,103,opintoputkiJoin].sort((a,b)=>a-b)
+  for(let k=1;k<cuts.length;k++){
+    const lo=cuts[k-1],hi=cuts[k],n=Math.ceil((hi-lo)/(fine?.59:.91))
+    for(let i=0;i<n;i++){
+      const a=mix(lo,hi,i/n),t=mix(lo,hi,(i+1)/n)
+      const [l,r]=bounds(a),[u,v]=bounds(t),p=dContactPoint
+      b.quad(p(a,l),p(t,u),p(t,v),p(a,r),0xa8a6a1,[.87,.93,.96,.89])
+      if(a<pavilionEnd)continue
+      for(const [d,e] of [[l,u],[r,v]]){
+        b.quad(p(a,d),p(t,e),p(t,e,.103),p(a,d,.103),plinth)
+        b.quad(p(a,d,.103),p(t,e,.103),p(t,e,2.13),p(a,d,2.13),stone,
+          [shade(a,.34)*.92,shade(t,.34)*.92,shade(t,.68),shade(a,.68)])
+        b.quad(p(a,d-sign(d)*.022,.89),p(t,e-sign(e)*.022,.89),
+          p(t,e-sign(e)*.022,.927),p(a,d-sign(d)*.022,.927),faint)
+      }
+      const bands=fine?22:12
+      for(let j=0;j<bands;j++){
+        const c=j*Math.PI/bands,h=(j+1)*Math.PI/bands
+        b.quad(vertex(a,c,true,p),vertex(t,c,true,p),vertex(t,h,true,p),vertex(a,h,true,p),
+          stone,[shade(a,c),shade(t,c),shade(t,h),shade(a,h)])
+      }
+      if(a>19&&a<122){
+        const g=(s:number,o:number,y:number)=>p(s,-1.8+o,y)
+        b.quad(g(a,-.122,3.01),g(t,-.122,3.01),g(t,.122,3.01),g(a,.122,3.01),metal)
+        for(const w of [-.122,.122])b.quad(g(a,w,3.01),g(t,w,3.01),g(t,w,3.21),g(a,w,3.21),metal)
+      }
+    }
+  }
+  // Off-axis columns leave the centre traverse clear. Warm practicals and
+  // pale rock form a reference-led material pass, not a copy of Kenno.
+  for(let s=28;s<111;s+=5.65){
+    const [x,y,z]=opintoputkiPoint(s,-1.91)
+    for(let i=0,n=fine?22:12;i<n;i++){
+      const a=i*Math.PI*2/n,t=(i+1)*Math.PI*2/n
+      const v=(j:number,h:number):Point=>[x+.294*Math.cos(j),y+h,z+.294*Math.sin(j)]
+      const light=(j:number)=>.93+.19*Math.cos(j-.28)
+      b.quad(v(a,0),v(t,0),v(t,3.08),v(a,3.08),stone,[light(a),light(t),light(t),light(a)])
+    }
+    const led=(u:number,d:number)=>opintoputkiPoint(s+u,-1.8+d,2.986)
+    b.quad(led(-.69,-.07),led(.69,-.07),led(.69,.07),led(-.69,.07),white,[1.21,1.38,1.38,1.21])
+    const [a,b0,c]=opintoputkiPoint(s+.28,-1.8,3.21)
+    b.box(a,b0,c,.028,.94,.028,metal)
+  }
+  const entrance=createExterior(group,b,fine)
+  const solid=b.finish(group)
+  let mesh:ReturnType<typeof eastMeshProbe>|undefined,signage=()=>{}
+  return {group,get mesh(){return mesh??=eastMeshProbe(group)},addSigns:()=>{signage=createSigns(group)},
+    dispose:()=>{solid();entrance();signage()}}
+}
+const sign=Math.sign
+
+const arch=0xbeb8a6,blue=0x313b3e,rail=0x555c5c,pave=0xb9b4a8,concrete=0x8c8781
+const nearDeck=door[1]
+const fix=(s:number,w:number,y:number):Point=>{
+  const p=opintoputkiPoint(s,w)
+  return [p[0],y,p[2]]
+}
+// Outside the sliding door: four mapped shallow treads from the front,
+// and the separate east approach rising toward the university plaza.
+// These fitted grades meet the exact archived pavement, not a survey.
+export const opintoputkiStairToe=opintoputkiStreet.possiblePaving
+export const opintoputkiRamp:readonly Point[]=[
+  [106.109,5.795,-5.427],[102.867,5.735,-5.262],
+  [101.446,5.609,-5.197],[99.753,5.442,-5.109],[98.015,5.315,-5.021],
+]
+export const opintoputkiStair=[
+  {s:-2.195,y:5.103},{s:-1.958,y:5.156},{s:-1.721,y:5.209},
+  {s:-1.484,y:5.262},{s:-1.247,y:nearDeck},
+] as const
+export function opintoputkiExteriorArea([x,y,z]:Point){
+  const {s,w}=opintoputkiLocal([x,y,z])
+  return y>4.85&&y<6.08&&(
+    s>=-2.43&&s<.07&&Math.abs(w)<1.27||
+    x>=97.73&&x<106.19&&Math.abs(z-(-5.021-(x-98.015)*.0502))<.65)
+}
+const opWalk=(s:number)=>opintoputkiPoint(s)
+export const opintoputkiWalk=[
+  opintoputkiStairToe,door,opWalk(4.45),opWalk(14),opWalk(22.42),opWalk(23.7),
+  opWalk(49.4),opWalk(78.5),opWalk(104.6),opWalk(106.8),opWalk(curveEnds[2]),
+  opWalk(129),opWalk(curveEnds[3]),opWalk(141.6),universityA.lowerHall,
+] satisfies Point[]
+function createExterior(group:Group,g:Batch,fine:boolean){
+  const glazing=new Batch(p=>p)
+  const roofBase=(s:number)=>8.42+Math.min(s,pavilionEnd)*.039
+  const roof=(s:number,d:number)=>roofBase(s)-d*.122
+  const foot=(s:number)=>opintoputkiPoint(s)[1]
+  const k=bounds(0),edge=(s:number)=>3.473-s*.0266
+  const tile=(s:number,t:number,a:number,b:number,y:number,v=y)=>g.quad(fix(s,a,y),fix(t,a,v),fix(t,b,v),fix(s,b,y),pave)
+  for(let i=0;i<opintoputkiStair.length;i++){
+    const {s,y}=opintoputkiStair[i],t=opintoputkiStair[i+1]?.s??.035,prev=opintoputkiStair[i-1]?.y
+    tile(s,t,-1.178,1.18,y)
+    if(prev!==undefined)
+      g.quad(fix(s,-1.178,prev),fix(s,1.18,prev),fix(s,1.18,y),fix(s,-1.178,y),concrete)
+    if(i>0)g.quad(fix(s+.023,-1.176,y+.001),fix(s+.077,-1.176,y+.001),
+      fix(s+.077,1.175,y+.001),fix(s+.023,1.175,y+.001),0x5f605b)
+  }
+  for(const w of [-1.184,1.184]){
+    const openRamp=w>0,end=openRamp?-1.41:-.012
+    g.quad(fix(-2.19,w,5.037),fix(end,w,5.109),fix(end,w,openRamp?5.26:5.46),fix(-2.19,w,5.144),concrete)
+    g.quad(fix(-2.13,w,5.82),fix(end,w,openRamp?5.955:6.12),fix(end,w,openRamp?5.997:6.162),fix(-2.13,w,5.862),rail)
+    for(const s of openRamp?[-1.95]:[-1.95,-.79]){
+      const v=fix(s,w,5.14)
+      g.box(v[0],v[1],v[2],.034,.73,.034,rail)
+    }
+  }
+  for(let i=1;i<opintoputkiRamp.length;i++){
+    const [a,y,b]=opintoputkiRamp[i-1],[c,v,d]=opintoputkiRamp[i]
+    const q=(x:number,y:number,z:number,side:number):Point=>[x,y,z+side*.624]
+    g.quad(q(a,y,b,-1),q(c,v,d,-1),q(c,v,d,1),q(a,y,b,1),pave)
+    if(i<4)g.quad(q(a,y+.065,b,-1),q(c,v+.065,d,-1),q(c,v,d,-1),q(a,y,b,-1),concrete)
+  }
+  // The as-built descending west glaze and solid Porthania return; flat
+  // south threshold, transverse steel lights and no bogus exterior lift.
+  const n=fine?21:14
+  for(let i=0;i<n;i++){
+    const s=i*pavilionEnd/n,t=(i+1)*pavilionEnd/n
+    const [l,r]=bounds(s),[u,v]=bounds(t)
+    const sill=(g:number)=>5.42+.101*g
+    const panel=(x:number,d:number,h:number)=>fix(x,d,h)
+    g.quad(panel(s,l,sill(s)),panel(t,u,sill(t)),panel(t,u,foot(t)-.09),panel(s,l,foot(s)-.09),arch,[.96,1.01,.74,.79])
+    g.quad(panel(s,r,foot(s)-.08),panel(t,v,foot(t)-.08),panel(t,v,roof(t,v)),panel(s,r,roof(s,r)),arch,[.64,.62,.93,.97])
+    g.quad(panel(s,l-.11,roof(s,l-.11)),panel(t,u-.11,roof(t,u-.11)),panel(t,edge(t),roof(t,edge(t))),panel(s,edge(s),roof(s,edge(s))),0x716a60,[.58,.58,.81,.81])
+    g.quad(panel(s,l-.11,roof(s,l-.11)),panel(t,u-.11,roof(t,u-.11)),panel(t,u-.11,roof(t,u-.11)+.125),panel(s,l-.11,roof(s,l-.11)+.125),blue)
+    glazing.quad(panel(s,l+.032,sill(s)+.012),panel(t,u+.032,sill(t)+.012),panel(t,u+.032,roof(t,u)-.047),panel(s,l+.032,roof(s,l)-.047),0x91a6a6)
+    for(const d of [.007,.069]){
+      const k=s+d
+      g.quad(panel(s,l,sill(s)),panel(k,l,sill(k)),panel(k,l,roof(k,l)),panel(s,l,roof(s,l)),blue)
+    }
+    for(const [a,b] of [[l+.084,u+.084],[r-.084,v-.084]]){
+      g.quad(panel(s,a,foot(s)+.915),panel(t,b,foot(t)+.915),
+        panel(t,b,foot(t)+.964),panel(s,a,foot(s)+.964),rail,[.68,.68,.96,.96])
+    }
+    if(i%2===1){
+      const a=s+.18,b=a+.033,m=l+.12,w=r-.06
+      g.quad(panel(a,m,roof(a,m)-.022),panel(b,m,roof(b,m)-.022),
+        panel(b,w,roof(b,w)-.022),panel(a,w,roof(a,w)-.022),white,[1.4,1.4,1.4,1.4])
+    }
+  }
+  const h=nearDeck+2.54
+  for(const [a,b] of [[k[0],-opintoputkiDoorHalf],[opintoputkiDoorHalf,1.371]]){
+    glazing.quad(fix(0,a,nearDeck+.116),fix(0,b,nearDeck+.116),fix(0,b,h),fix(0,a,h),0xa0b3b8)
+    for(const d of [a,b])g.quad(fix(0,d-.021,nearDeck),fix(0,d+.021,nearDeck),
+      fix(0,d+.021,h),fix(0,d-.021,h),blue)
+  }
+  g.quad(fix(0,k[0],h),fix(0,1.37,h),fix(0,1.37,roof(0,1.37)),fix(0,k[0],roof(0,k[0])),blue)
+  // The current short side is asymmetric: the doorway is left/west of
+  // the wider grey panel visible outside, not centred in the whole shed.
+  const large=edge(0)
+  for(let i=0;i<6;i++){
+    const a=mix(1.371,large,i/6),b=mix(1.371,large,(i+1)/6)
+    for(let j=0;j<5;j++){
+      const low=(d:number)=>mix(nearDeck,roof(0,d),j/5)
+      const high=(d:number)=>mix(nearDeck,roof(0,d),(j+1)/5)
+      g.quad(fix(0,a+.004,low(a)+.007),fix(0,b-.004,low(b)+.007),
+        fix(0,b-.004,high(b)-.006),fix(0,a+.004,high(a)-.006),j%2?0x807b76:0x898581)
+    }
+  }
+  g.quad(fix(0,large,nearDeck-.03),fix(1.2,edge(1.2),nearDeck+.14),
+    fix(1.2,edge(1.2),roof(1.2,edge(1.2))),fix(0,large,roof(0,large)),0x777672)
+  const [l,r]=bounds(pavilionEnd),rearY=foot(pavilionEnd)
+  g.quad(fix(pavilionEnd,l,rearY+2.89),fix(pavilionEnd,r,rearY+2.89),
+    fix(pavilionEnd,r,7.63),fix(pavilionEnd,l,7.63),arch)
+  glazing.quad(fix(pavilionEnd,l,7.63),fix(pavilionEnd,r,7.63),
+    fix(pavilionEnd,r,roof(pavilionEnd,r)),fix(pavilionEnd,l,roof(pavilionEnd,l)),0x91aab1)
+  const release=glazing.finish(group),glass=group.children.at(-1)
+  // Their plan-facing model is not an invisible gameplay bypass. Side
+  // glass retains body collision; the central sliding aperture is clear.
+  if(glass instanceof Mesh){glass.material.transparent=true;glass.material.opacity=.175;glass.material.depthWrite=false;glass.castShadow=false}
+  return release
+}
+function createSigns(group:Group){
+  if(typeof document==='undefined')return ()=>{}
+  const canvas=document.createElement('canvas')
+  canvas.width=768;canvas.height=145
+  const paint=canvas.getContext('2d')!
+  paint.fillStyle='#c84928';paint.fillRect(0,0,768,88)
+  paint.fillStyle='#f0ede3';paint.fillRect(0,88,768,57)
+  paint.fillStyle='white';paint.font='600 60px sans-serif';paint.fillText('M  Helsingin yliopisto',20,66)
+  paint.fillStyle='#222e32';paint.font='600 33px sans-serif';paint.fillText('D   Opintoputki · Studiegången',37,128)
+  const tx=new CanvasTexture(canvas);tx.colorSpace=SRGBColorSpace
+  const signs=new Batch(p=>p,tx),hinge=nearDeck+2.61
+  signs.quad(fix(-.014,-1.196,hinge),fix(-.014,1.191,hinge),
+    fix(-.014,1.191,hinge+.403),fix(-.014,-1.196,hinge+.403),0xffffff)
+  const end=opintoputkiJoin-.14,y=universityPublicLevels.hall+2.54
+  const a=opintoputkiPoint(end,1.19),b=opintoputkiPoint(end,-1.19)
+  signs.quad([a[0],y,a[2]],[b[0],y,b[2]],[b[0],y+.37,b[2]],[a[0],y+.37,a[2]],0xffffff)
+  const dispose=signs.finish(group),mesh=group.children.at(-1)
+  const material=new MeshBasicMaterial({map:tx,toneMapped:false})
+  if(mesh instanceof Mesh){mesh.material.dispose();mesh.material=material;mesh.castShadow=false}
+  return ()=>{dispose();material.dispose();tx.dispose()}
+}

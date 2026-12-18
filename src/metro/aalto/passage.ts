@@ -33,7 +33,7 @@ function signAtlas(door:'A'|'B'){
   return tex
 }
 
-function fitDimensions(route:Route,plan:AaltoLevels,x:number){
+export function aaltoPassageEnvelope(route:Route,plan:AaltoLevels,x:number){
   const {halls:[a,e],flights:[first,last],door}=plan,A=door==='A'
   if(x>=a&&x<=e){
     const t=(x-a)/(e-a),soft=Math.min(1,Math.min(x-a,e-x)/1.31)
@@ -72,7 +72,7 @@ function fitDimensions(route:Route,plan:AaltoLevels,x:number){
     y:lowTunnel?3.32:pad?3.93:3.66,hall:false,glazed:false,tunnel:lowTunnel,flight:false}
 }
 
-export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|'high'){
+export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|'high',nativeMouth=false,sideOpening?:readonly [number,number]){
   const high=quality==='high',group=new Group()
   const tex=perforation(high),atlas=signAtlas(plan.door),{floor,stone,tactile}=finishes()
   const world=([s,h,d]:Point):Point=>{
@@ -83,9 +83,9 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
   const floorwork=new Batch(world,floor),dots=new Batch(world,tactile),signs=new Batch(world,atlas)
   const box=b.box.bind(b)
   const A=plan.door==='A', [hallA,hallZ]=plan.halls,[upper,lower]=plan.flights
-  const points=[...new Set([...route.breaks,hallA,hallZ,...(A?[.7,4,upper.s-5.4,upper.s-1.6]:[]),...plan.flights.flatMap(x=>[x.s-.75,x.s,x.s+x.run,x.s+x.run+.75])])]
+  const points=[...new Set([...route.breaks,hallA,hallZ,...(sideOpening??[]),...(A?[.7,4,upper.s-5.4,upper.s-1.6]:[]),...plan.flights.flatMap(x=>[x.s-.75,x.s,x.s+x.run,x.s+x.run+.75])])]
     .filter(x=>x>=0&&x<=route.length).sort((a,b)=>a-b)
-  const shapes=(s:number)=>fitDimensions(route,plan,s)
+  const shapes=(s:number)=>aaltoPassageEnvelope(route,plan,s)
   const lamp=(s:number,d:number,h:number,l:number,w:number)=>{
     b.quad([s-l,h+.006,d-w],[s+l,h+.006,d-w],[s+l,h+.006,d+w],[s-l,h+.006,d+w],black)
     for(const k of sides){
@@ -121,6 +121,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
           [brightness*.93,brightness,brightness,brightness*.93],(skin.neg+skin.pos)/4.3,(t-s)/4.3,s/4.3)
       }else b.quad([s,-.28,-skin.neg],[t,-.28,-end.neg],[t,-.28,end.pos],[s,-.28,skin.pos],black)
       for(const k of sides){
+        if(k<0&&sideOpening&&u>sideOpening[0]&&u<sideOpening[1])continue
         const d=width(skin,k),o=width(end,k)
         const bHall=!A&&shape.hall
         const seenThrough=bHall&&k<0&&u>hallA+2.9&&u<hallZ-3.92
@@ -238,6 +239,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
       box(o.s-.105,1.22,o.offset,.029,.11,.14,0xa4ddd8)
     }
     board(lower.s-.19,0,5.08,2.83,0)
+    if(nativeMouth)board(route.length-.32,0,3.1,2.76,2,true)
   }else{
     // At B the two inclined elevator tracks are *parallel* to the long
     // triple bank, behind angled steel/glass on the side. Static models

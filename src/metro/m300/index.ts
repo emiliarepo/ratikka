@@ -2,24 +2,8 @@ import * as T from 'three';
 import { buildDesk, type DeskState } from './desk.js';
 import { buildCar, buildGangway, finishes, saloonLighting } from './model.js';
 
-export const M300_LENGTH = 88.22,
-  M300_WIDTH = 3.2,
-  M300_FLOOR = 1.1,
-  M300_DOOR_WIDTH = 1.3;
-export const M300_DOORS: readonly number[] = [
-  -39.31, -32.31, -25.31, -18.055, -11.055, -4.055, 4.055, 11.055, 18.055, 25.31, 32.31, 39.31,
-];
-export type M300Side = 'left' | 'right';
-export interface M300Pose {
-  x: number;
-  y: number;
-  z: number;
-  tx: number;
-  tz: number;
-}
-interface Route {
-  pose(s: number): M300Pose;
-}
+import {M300_DOORS,M300_FLOOR,M300_WIDTH,m300CarCentres,m300CarFrame,m300Side,type M300Pose,type M300Rail,type M300Side} from './geometry.js';
+export {M300_LENGTH,M300_WIDTH,M300_FLOOR,M300_DOOR_WIDTH,M300_DOORS,type M300Pose,type M300Side} from './geometry.js';
 interface Options {
   detail?: 'near' | 'far';
   line?: string;
@@ -27,8 +11,6 @@ interface Options {
   sv?: string;
 }
 
-const centres = [-33.11, -11.055, 11.055, 33.11];
-const lateral = (side: M300Side) => (side === 'right' ? 1 : -1);
 
 // Local +X is right and -Z points towards the leading cab.
 export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv = 'Stensvik' }: Options = {}) {
@@ -37,7 +19,7 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
   const near = detail === 'near';
   const { materials, map, setDestination } = finishes(near);
   setDestination(line, fi, sv);
-  const cars = centres.map((centre, i) => {
+  const cars = m300CarCentres.map((centre, i) => {
     const doors = M300_DOORS.slice(i * 3, i * 3 + 3).map((s) => centre - s);
     const car = buildCar(materials, near, i === 0 ? 1 : i === 3 ? -1 : 0, doors);
     group.add(car.body);
@@ -51,16 +33,11 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
     up = new T.Vector3(),
     axes = new T.Matrix4();
   let leadingS = 0;
-  function update(route: Route, s: number, doorOpenness = 0, side: M300Side = 'right') {
+  function update(route: M300Rail, s: number, doorOpenness = 0, side: M300Side = 'right') {
     leadingS = s + cars[3].centre;
     const open = T.MathUtils.clamp(doorOpenness, 0, 1);
     for (const car of cars) {
-      const a = route.pose(s + car.centre - 7.85),
-        b = route.pose(s + car.centre + 7.85);
-      car.body.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-      forward.set(b.x - a.x, b.y - a.y, b.z - a.z).normalize();
-      right.set(-forward.z, 0, forward.x).normalize();
-      up.crossVectors(right, forward);
+      m300CarFrame(route, s, car.centre, car.body.position, forward, right, up);
       car.body.quaternion.setFromRotationMatrix(axes.makeBasis(right, up, forward.negate()));
       car.open(side === 'left' ? open : 0, side === 'right' ? open : 0);
     }
@@ -89,7 +66,7 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
   function door(index: number, side: M300Side) {
     if (!Number.isInteger(index) || index < 0 || index >= M300_DOORS.length) throw new RangeError('M300 door index');
     const i = Math.floor(index / 3);
-    return point(i, (lateral(side) * M300_WIDTH) / 2, M300_FLOOR, cars[i].doors[index % 3]);
+    return point(i, (m300Side(side) * M300_WIDTH) / 2, M300_FLOOR, cars[i].doors[index % 3]);
   }
   let instruments: ReturnType<typeof buildDesk> | undefined;
   function desk(state: DeskState) {
@@ -118,13 +95,19 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
   }
   return {
     group,
+    leadCab:cars[3].partition?{car:cars[3].body,partition:cars[3].partition}:undefined,
     update,
     setDestination,
     saloonLight,
     door,
+    passengerDoorEye(index: number) {
+      if (!Number.isInteger(index) || index < 0 || index >= M300_DOORS.length) throw new RangeError('M300 door index');
+      const car = Math.floor(index / 3);
+      return point(car, 0, M300_FLOOR + 1.58, cars[car].doors[index % 3]);
+    },
     desk,
     dispose,
     cab: () => point(3, 0, 2.52, -9.36),
-    seat: (side: M300Side = 'right') => point(3, lateral(side) * 1.17, 2.31, 5.55),
+    seat: (side: M300Side = 'right') => point(3, m300Side(side) * 1.17, 2.31, 5.55),
   };
 }

@@ -10,7 +10,7 @@ const light=0xffefcd
 
 // Use the approach material models, winding and section profiles through the
 // landmark. Junatie supplies the foot and cycle strips on top of this slab.
-export function passages(group:Group){
+export function passages(group:Group,streetA=false,southLift=false){
   const m=new Batch()
   function strip(a:number,b:number,z:number,y:number,v:number,h:number,colour:number){
     m.quad([a,y,z],[a,h,v],[b,h,v],[b,y,z],colour)
@@ -36,7 +36,19 @@ export function passages(group:Group){
   }
   for(const z of [-1.6,4,10,16,22,28,33.85])section(-38,20,z,z+1.05,10.44,11.42,0x797e7e)
   const split=m.i.length
-  section(-78,207,-22.6,-3.1,10.5,11.91,concrete)
+  if(streetA){
+    // Two short outer-edge cuts, leaving the carried deck continuously
+    // under both tracks. Split the actual shell rather than hide its draw.
+    section(-78,-30.99,-22.6,-3.1,10.5,11.91,concrete)
+    section(-30.99,-30.58,-22.6,-5.58,10.5,11.91,concrete)
+    section(-30.58,-22.95,-20.64,-5.58,10.5,11.91,concrete)
+    section(-22.95,-22.31,-22.6,-5.58,10.5,11.91,concrete)
+    if(southLift){
+      // South car outside the rail/sleeper and native boarding footprints.
+      section(-22.31,-21.76,-22.6,-3.66,10.5,11.91,concrete)
+      section(-21.76,207,-22.6,-3.1,10.5,11.91,concrete)
+    }else section(-22.31,207,-22.6,-3.1,10.5,11.91,concrete)
+  }else section(-78,207,-22.6,-3.1,10.5,11.91,concrete)
   for(const [z,sign] of [[-15.95,-1],[-12.1,1]]){
     strip(-78,207,z-1.42,12.06,z+1.42,12.06,0x605e5a)
     for(const side of [-1,1]){
@@ -65,7 +77,7 @@ export function passages(group:Group){
   mesh.geometry.addGroup(0,split,0)
   mesh.geometry.addGroup(split,m.i.length-split,1)
   mesh.userData.range=Infinity
-  return ()=>{road.dispose();rail.dispose()}
+  return {mesh,dispose(){road.dispose();rail.dispose()}}
 }
 
 // The noise screens flare out of the covered road on a bias. Each rib follows

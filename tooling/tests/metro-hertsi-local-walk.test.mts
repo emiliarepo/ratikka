@@ -1,0 +1,250 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {createHash,generateKeyPairSync,sign} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {Group,Scene} from 'three'
+import {section} from '../web/bridges/index.js'
+import {Session} from '../web/core/session.js'
+import {Ground,hydrate} from '../web/core/spatial.js'
+import {stepWalker,type WalkInput} from '../web/core/stride.js'
+import {MetroClient} from '../web/metro/client.js'
+import type {MetroSave} from '../web/metro/journey.js'
+import {metroService} from '../web/metro/service.js'
+import {activateReleasedEast,decodeEastAsset,eastAccess} from '../web/metro/east-access/contract.js'
+import {doorwayOffsets,HERTSI,type AccessRoute} from '../web/metro/east-access/geometry.js'
+import {fitEastTile} from '../web/metro/east-access/masks.js'
+import {releasedMetroFiles,type MetroReleaseFiles} from '../web/metro/east-access/release.js'
+import {prepareLocalHertsiWalk} from '../web/metro/access/local-hertsi-walk.js'
+import {exactLocalCorridorStatement,localBaseCompanion,localBaseRevision,localCorridorPurpose,localCorridorRoles} from '../web/metro/access/signed-local-corridor.js'
+import {HERTSI_PORTALS} from '../web/metro/hertsi/survey.js'
+import type {Point} from '../web/metro/stations/frame.js'
+import type {Underground} from '../web/metro/world.js'
+
+const archive=process.env.RATIKKA_METRO_PRIVATE_PACK
+const names=Object.values(HERTSI_PORTALS)
+type Pose={x:number;y:number;z:number;bearing:number;pitch:number}
+const xyz=(p:Pose):Point=>[p.x,p.y,p.z]
+const yaw=.697,pitch=-.306
+const pose=([x,y,z]:Point):Pose=>({x,y,z,bearing:yaw,pitch})
+function offset(r:AccessRoute,s:number,d=0,dy=0):Point{
+  const u=Math.sin(r.outward),v=Math.cos(r.outward),[x,y,z]=r.street
+  return [x+s*u+d*v,y+dy,z-s*v+d*u]
+}
+function stubDom(){
+  const doc={getElementById(){return new globalThis.HTMLElement()},
+    createElement:()=>({getContext:()=>new Proxy({},{get:(_t,k)=>
+      ['createLinearGradient','createRadialGradient'].includes(String(k))?()=>({addColorStop(){}}):
+      k==='measureText'?()=>({width:20}):k==='getImageData'?(_x:number,_y:number,w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}):
+      k==='createImageData'?(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}):()=>{}})})}
+  const env={location:{hostname:'127.0.0.1',pathname:'/',search:'',hash:''},HTMLElement:class{},document:doc}
+  const callbacks=Object.entries(env).map(([k,v])=>{
+    const old=Object.getOwnPropertyDescriptor(globalThis,k)
+    Object.defineProperty(globalThis,k,{configurable:true,value:v})
+    return ()=>old?Object.defineProperty(globalThis,k,old):Reflect.deleteProperty(globalThis,k)
+  })
+  return ()=>{for(const restore of callbacks.reverse())restore()}
+}
+async function fixture(quality:'high'|'light'){
+  assert(archive)
+  const read=(name:string)=>readFileSync(join(archive,name==='release.json'?name:'city/'+name))
+  const revision=createHash('sha256').update(read('release.json')).digest('hex')
+  const source=JSON.parse(String(read('metro-world.rc'))).core.appSourceSha256
+  const files=await releasedMetroFiles(revision,source,async n=>Uint8Array.from(read(n)).buffer)
+  assert(files)
+  const data=await activateReleasedEast(files), scene=new Scene(), landmarks=new Group()
+  landmarks.name='landmarks'
+  const ground=new Ground(files.city,await decodeEastAsset(await files.checked('paths.rc')),section)
+  for(const id of ['23_-15','24_-15']){
+    const tile=hydrate(await decodeEastAsset(await files.checked('tiles/'+id+'.rc')))
+    ground.tiles.set(id,fitEastTile(tile,data))
+  }
+  const restore=stubDom()
+  const east=(()=>{try{return eastAccess(data)!.scene(quality)}finally{restore()}})()
+  scene.add(landmarks);landmarks.add(east.group);ground.eastAccess=east.street
+  const binder=await prepareLocalHertsiWalk(files,data,scene)
+  const mounted=binder.mounted(data,east,ground,scene,landmarks)
+  assert(mounted)
+  return {files,data,scene,landmarks,ground,east,binder,mounted}
+}
+function foot(f:Awaited<ReturnType<typeof fixture>>,q:Point):Point{
+  const h=f.ground.surface(q[0],q[2],q[1])
+  assert(!h.missing&&!h.blocked&&h.kind!=='water')
+  return [q[0],h.y,q[2]]
+}
+test('signed Herttoniemi walking role is distinct from render formation and absent on an old signed statement',async()=>{
+  const walk='herttoniemi-original-a-b-c-pedestrian'
+  const sha=(b:Uint8Array)=>createHash('sha256').update(b).digest('hex')
+  const {publicKey,privateKey}=generateKeyPairSync('ed25519'),appSource='a'.repeat(64)
+  assert.equal(localCorridorRoles.filter(r=>r===walk).length,1)
+  assert(localCorridorRoles.includes('herttoniemi-exact-render-formation'))
+  const key=publicKey.export({type:'spki',format:'der'}).toString('base64')
+  for(const [roles,production,accepted] of [
+    [localCorridorRoles,false,true],
+    [localCorridorRoles.filter(r=>r!==walk),false,false],
+    [localCorridorRoles,true,false],
+  ] as const){
+    // Canonical statement order; both variants are validly signed.
+    const statement={appSource,baseCompanion:localBaseCompanion,baseRevision:localBaseRevision,productionApproved:production,roles}
+    const signature=sign(null,Buffer.from(localCorridorPurpose+'\n'+JSON.stringify(statement)),privateKey).toString('base64')
+    const bytes=new TextEncoder().encode(JSON.stringify({schema:localCorridorPurpose,publicationApproved:false,statement,signature}))
+    const stamp:MetroReleaseFiles={appSource,revision:'b'.repeat(64),city:{},cityBytes:new ArrayBuffer(0),
+      async checked(){throw Error('This statement test does not fetch archive roles')},hashMap:{'metro-world.rc':sha(bytes)}}
+    assert.equal(await exactLocalCorridorStatement(stamp,bytes.buffer,key),accepted)
+  }
+})
+test('exact archive, original contact, active Stage and four finite directions fail closed',{skip:!archive},async()=>{
+  const f=await fixture('high'),{files,data,scene,landmarks,east,binder,mounted}=f
+  try{
+    assert.deepEqual(mounted.leaves.map(l=>l.route.id),names.map(e=>e.id))
+    await assert.rejects(prepareLocalHertsiWalk({...files,revision:'bad'},data,scene),/archive changed/)
+    await assert.rejects(prepareLocalHertsiWalk({...files,hashMap:{...files.hashMap,'tiles/24_-15.rc':'bad'}},data,scene),/archive changed/)
+    await assert.rejects(prepareLocalHertsiWalk({...files,async checked(n:string){
+      return n==='tiles/24_-15.rc'?new Uint8Array([1]).buffer:files.checked(n)
+    }},data,scene),/tile changed/)
+    assert.equal(binder.mounted({...data},east,f.ground,scene,landmarks),undefined)
+    assert.equal(binder.mounted(data,east,f.ground,new Scene(),landmarks),undefined)
+    for(const owner of mounted.leaves){
+      const r=owner.route,other=mounted.leaves.find(o=>o!==owner)!
+      for(const side of [-.31,0,.31]){
+        const outside=foot(f,offset(r,.02,side)),inside=foot(f,offset(r,-.02,side)),before=foot(f,offset(r,.65,side)),
+          after=foot(f,offset(r,.69,side))
+        assert.equal(mounted.crossed(outside,inside),owner,r.key)
+        assert.equal(mounted.crossed(outside,foot(f,offset(r,.001,side))),undefined)
+        assert.equal(mounted.crossed(inside,outside),undefined)
+        assert.equal(owner.returns(before,after),true,r.key)
+        assert.equal(owner.returns(before,foot(f,offset(r,.669,side))),false)
+        assert.equal(owner.returns(after,before),false)
+        assert.equal(other.returns(before,after),false)
+        assert.equal(owner.returns(outside,foot(f,offset(r,.085,side))),false)
+        assert.equal(owner.returns([before[0],before[1]-3,before[2]],[after[0],after[1]-3,after[2]]),false)
+      }
+      assert.equal(mounted.crossed(offset(r,.02,.48),offset(r,-.02,.48)),undefined)
+      assert.equal(mounted.crossed(offset(r,.02,0,-3),offset(r,-.02,0,-3)),undefined)
+      assert.equal(mounted.crossed(offset(r,2.4),offset(r,-.05)),undefined)
+    }
+    const r=mounted.leaves[0].route,a=foot(f,offset(r,.02)),b=foot(f,offset(r,-.02))
+    const tile=f.ground.tiles.get('24_-15')!;f.ground.tiles.delete('24_-15')
+    assert.equal(mounted.crossed(a,b),undefined)
+    f.ground.tiles.set(tile.key,tile)
+    new Group().add(east.hertsiArtwork!)
+    assert.equal(binder.mounted(data,east,f.ground,scene,landmarks),undefined)
+    assert.equal(mounted.crossed(a,b),undefined)
+    assert(!mounted.leaves[0].platform(r.landing))
+    east.group.add(east.hertsiArtwork!)
+  }finally{east.dispose()}
+})
+
+for(const hz of [15,60]){
+  test('ordinary open-world input A/B/C1/C2 at '+hz+' Hz retains pose, Stage contract and clocks',{skip:!archive},async t=>{
+    const f=await fixture(hz===60?'high':'light'),{data,scene,landmarks,ground,east,mounted,binder}=f
+    const restoreDom=stubDom()
+    const dt=1/hz, localCorridor={hertsiWalk:binder,central(){return undefined},kala(){return undefined}}
+    try{
+      for(const leaf of mounted.leaves){
+        const r=leaf.route, side=hz===60?.12:-.12
+        const p=pose(foot(f,offset(r,1.50,side)))
+        const time=317711.409, vel={x:0,z:0}, roads={clockCalls:0,seconds:0},
+          take=Object.create(Session.prototype)
+        const game:Session=Object.assign(take,{clock:time,mode:'walk',walker:p,velocity:vel,elapsed:0,
+          refresh(){},advanceRoads(t:number){roads.clockCalls++;roads.seconds+=t},
+          view:'walk'})
+        const point={station:HERTSI,entrance:r.id,label:r.door,x:r.street[0],y:r.street[1],z:r.street[2]}
+        const stage={scene,lens:{bird:false,free:false},camera:{position:{}},ctx:{night:0},game,localCorridor,
+          city:{east,ground,layers:{landmarks}},
+          sound:{resetSpeech(){},menu(){},context(){}},
+          prepareEmergence(){assert.fail('must not prepare new scene')},emerge(){assert.fail('must not spawn a new scene')}}
+        let input:WalkInput={},saves=0,kept=0,released=0,drawRequests=0,moves=0,maxStep=0
+        const service=metroService(data)
+        const forbidden=()=>assert.fail('unexpected fallback hall draw')
+        const client=Object.assign(Object.create(MetroClient.prototype),{app:{stage,game,playing:true,hidden:false,
+          input:{sample(){return input},clear(){assert.fail('ordinary walk must keep held input')}},
+          settings:{quality:hz===60?1:0},score:{scene(){}},pages:{hide(){}},
+          keepRegularCheckpoint(){kept++},save(){saves++},play(keep:boolean){assert(keep);released++}},
+          entrances:{update(){}},sign:{},hud:{replaceChildren(){}},
+          points:[point],eastRoutes:()=>eastAccess(data)!.routes,hall:{clear(){},draw:forbidden},
+          mapLink(){},defaultService:service,data,marketHallOnly:[],
+          update(){},resume(keep:boolean){assert(keep)},
+        }) as MetroClient
+        const sample=(q:Pose,to:Point,speed=1)=>{
+          const dx=to[0]-q.x,dz=to[2]-q.z,len=Math.hypot(dx,dz),u=Math.sin(yaw),v=Math.cos(yaw)
+          const m=speed*Math.min(1,len/(2.2*dt))/Math.max(len,.00001)
+          return {forward:m*(dx*u-dz*v),right:m*(dx*v+dz*u)}
+        }
+        const move=(to:Point,present:()=>Pose,step:(n:number)=>void,done=()=>false,eps=.077)=>{
+          for(let n=0;n<2700&&!done();n++){
+            const from=xyz(present())
+            if(Math.hypot(to[0]-from[0],to[2]-from[2])<eps)return
+            input=sample(present(),to)
+            step(n)
+            const q=present(),d=Math.hypot(q.x-from[0],q.z-from[2])
+            moves++;maxStep=Math.max(maxStep,d)
+            assert.equal(q.bearing,yaw);assert.equal(q.pitch,pitch)
+            assert(d<=2.2*dt+1e-6)
+          }
+          if(!done())assert.fail(r.key+' stalled at '+JSON.stringify(xyz(present()))+' targeting '+JSON.stringify(to))
+        }
+        client.surface()
+        assert.equal(client.action('transfer'),false,'E may not enter the closest station')
+        const index=service.routes[0].stations.findIndex(s=>s.id===HERTSI)
+        client.begin({mode:'walk',time,direction:0,index,entrance:r.id})
+        assert(!client.world,'a planner click cannot place the user inside a detached station')
+        const unsupportedCold={mode:'walk',station:HERTSI} as MetroSave
+        assert.equal(await client.prepareEastRestore(unsupportedCold),false)
+        assert.equal(client.restore(unsupportedCold),false)
+        move(offset(r,-.3,side),()=>p,()=>{
+          stepWalker<Pose>(p,vel,input,dt,ground)
+          assert(game.shareWalk(game.clock+dt));client.surface()
+        },()=>!!client.world)
+        assert(client.world,r.key+' original threshold entered')
+        const w:Underground=client.world,j=w.journey
+        assert.equal(w.east,undefined,'no detached station art instantiated')
+        assert.equal(j.eastWalk?.shape,leaf.shape)
+        assert.deepEqual(j.person,p);assert.deepEqual(j.walkVelocity,vel)
+        assert.equal(j.clock,game.clock)
+        let stagePose={...j.person}
+        // Capture the actual runtime renderer contract without constructing
+        // a renderer. The Stage callback here is a CPU-only session probe.
+        w.render=(_display,_dt,_paused,keep,stageOwns)=>{
+          assert(keep&&stageOwns);assert.equal(east.group.parent,landmarks)
+          stagePose={...j.person};drawRequests++
+          assert(game.shareWalk(j.clock,j.person,j.walkVelocity))
+        }
+        const run=(n:number)=>client.frame(n*100,dt)
+        for(const q of r.legs[0].slice(1)){
+          move(q,()=>j.person,run,()=>!j.eastWalk)
+          if(!j.eastWalk)break
+        }
+        assert(!j.eastWalk&&leaf.platform(xyz(j.person)),r.key+' original island')
+        const unchanged={pose:{...j.person},clock:j.clock}
+        for(const key of ['wait','transfer','board','exits','metro-exit','reverse','east-lift']){
+          assert(client.action(key))
+          assert.deepEqual(j.person,unchanged.pose);assert.equal(j.clock,unchanged.clock)
+        }
+        assert.equal(client.save(),null)
+        const chain=r.legs[0]
+        // Keep walking on the island to the native return mouth. The
+        // runtime picks up that real directional step, never a menu action.
+        move(chain.at(-2)!,()=>j.person,run,()=>!!j.eastWalk)
+        assert(j.eastWalk,r.key+' original directional return acquired')
+        for(const q of [...chain.slice(0,-1).reverse(),offset(r,1.11,side)]){
+          move(q,()=>client.world?j.person:p,run,()=>!client.world)
+          if(!client.world)break
+        }
+        assert(!client.world,r.key+' original street session resumed')
+        assert.equal(game.walker,p);assert.deepEqual(p,j.person);assert.deepEqual(game.velocity,j.walkVelocity)
+        assert.equal(game.clock,j.clock);assert(game.clock>time)
+        assert.equal(doorwayOffsets(r,xyz(p)).s>=.67,true)
+        assert(Math.abs(game.clock-time-roads.seconds)<1e-6)
+        assert(roads.clockCalls>100&&drawRequests>100&&moves>100&&maxStep>0)
+        assert.equal(kept,1);assert.equal(released,1)
+        assert.equal(saves,3) // outdoor before entry, blocked in save(), outdoor on exit
+        assert.notDeepEqual(p,stagePose)
+        const last={...p}
+        assert(ground.move(p,.16*Math.sin(r.outward),-.16*Math.cos(r.outward)))
+        assert(Math.hypot(p.x-last.x,p.z-last.z)>.159)
+        t.diagnostic(r.key+': '+moves+' keyboard steps, '+drawRequests+' original Stage requests, max horizontal '+(100*maxStep).toFixed(3)+'cm/frame')
+      }
+    }finally{east.dispose();restoreDom()}
+  })
+}

@@ -1,0 +1,67 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {escalatorHeight} from '../web/metro/escalator/index.js'
+import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {centralBankFoot,centralBankHead,centralBankLocal,centralBankRun,
+  centralBankWorld,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
+const heading=Math.atan2(centralBankHead[0]-centralBankFoot[0],centralBankFoot[2]-centralBankHead[2])
+for(const quality of ['light','high'] as const)for(const hz of [15,60])test(`straight Central bank walks both ways at ${hz} Hz, ${quality}`,()=>{
+  const geometry=createMappedCentralBank(quality)
+  try{
+    for(const dir of [1,-1]){
+      const foot=-2,head=centralBankRun+2,rise=centralBankHead[1]-centralBankFoot[1]
+      const [x,y,z]=centralBankWorld(dir>0?[foot,0,-.9]:[head,rise,.9])
+      const p={x,y,z,bearing:heading+(dir>0?0:Math.PI),pitch:.31}
+      const yaw=p.bearing,walker=new StationWalkSurface(geometry.contact,{x:0,z:0})
+      let previous=centralBankLocal([p.x,p.y,p.z]),finished=false
+      for(let i=0;i<42*hz;i++){
+        if(!(i%3))geometry.update(i/hz)
+        // Briefly stop and back away after getting onto the flight.
+        const time=i/hz
+        const forward=time>6&&time<7?0:time>7&&time<7.7?-.65:1
+        walker.step(p,{forward},1/hz)
+        const q=centralBankLocal([p.x,p.y,p.z])
+        assert.equal(p.bearing,yaw,'bank tried to steer the camera')
+        assert.equal(p.pitch,.31,'bank tilted the camera')
+        assert.ok(Math.abs(q[1]-previous[1])<.15,'vertical seam jumped')
+        assert.ok(Math.abs(q[0]-previous[0])<.23,'horizontal seam jumped')
+        assert.ok(Math.abs(q[2]-(dir>0?-.9:.9))<1e-8,'bank shifted the walker sideways')
+        previous=q
+        if(dir>0?q[0]>head:q[0]<foot){finished=true;break}
+      }
+      assert.ok(finished,JSON.stringify({dir,previous}))
+    }
+  }finally{geometry.dispose()}
+})
+test('the real bank stays straight and does not permit crossing to another moving lane',()=>{
+  const g=createMappedCentralBank('light')
+  try{
+    for(const s of [-2,0,9,18,27,centralBankRun,centralBankRun+2])
+      assert.ok(Math.abs(centralBankLocal(centralBankWorld([s,0,0]))[2])<1e-8)
+    const start=centralBankRun/2
+    const [x,y,z]=centralBankWorld([start,(centralBankHead[1]-centralBankFoot[1])*.5,-.9])
+    const p={x,y,z,bearing:heading,pitch:0},walker=new StationWalkSurface(g.contact,{x:0,z:0})
+    for(let i=0;i<60;i++)walker.step(p,{right:1},1/60)
+    assert.ok(centralBankLocal([p.x,p.y,p.z])[2]<-.35,'crossed handrail')
+  }finally{g.dispose()}
+})
+
+test('continuous contact is backed by the moving mesh in all four real lanes',()=>{
+  let checked=0
+  for(const quality of ['high','light'] as const){
+    const fixture=createMappedCentralBank(quality)
+    try{
+      for(const clock of [0,.31,1.43]){
+        fixture.update(clock)
+        for(const lane of [-2.7,-.9,.9,2.7])for(const s of [.45,2,6,12,22,32,centralBankRun-.45]){
+          const rise=centralBankHead[1]-centralBankFoot[1]
+          const foot=centralBankWorld([s,escalatorHeight(s,centralBankRun,rise),lane])
+          const y=fixture.renderedFloor(foot,foot[0],foot[2])
+          assert.ok(y!==undefined&&Math.abs(y-foot[1])<.20,JSON.stringify({quality,clock,lane,s,y}))
+          checked++
+        }
+      }
+    }finally{fixture.dispose()}
+  }
+  assert.equal(checked,168)
+});

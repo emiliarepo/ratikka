@@ -134,6 +134,16 @@ function vestibuleShell(group:Group) {
   b.box((l+r)*.5,top-.16,(z+back)*.5,r-l,.151,back-z,0xafaaa0)
   b.box(r,bottom,(z+back)*.5,.115,top-bottom,back-z,0xb8b8b2)
   b.box(l,bottom,(z+18.45)*.5,.103,top-bottom,18.45-z,0xaaa79c)
+  // Close the raised vestibule's below-sill sight gaps against the same
+  // existing interior wall faces. Light striking the native ground six
+  // metres below otherwise reads as turf inside both edges. These vertical
+  // skirts add no walkable floor, touch neither glazing nor door leaves,
+  // and stop with their own wall segments (before the real lobby turn).
+  const skirt=(a:number,end:number)=>{
+    b.quad([a,10.71,z],[a,10.71,end],[a,bottom,end],[a,bottom,z],0x77766b)
+  }
+  skirt(r-.115*.5,back)
+  skirt(l+.103*.5,18.45)
   b.box((r+106.49)*.5,top-.16,20.04,r-106.49,.14,3.02,0xaeaaa0)
   for(const zz of [18.52,21.56]){
     const t=zz

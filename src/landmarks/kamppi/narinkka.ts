@@ -1,5 +1,5 @@
 import type {BufferAttribute} from 'three'
-import {Site,Wall,sign,shops,blue,ink,pearl,roof,smoke,steel,stone,trim} from './facade.js'
+import {Site,Wall,sign,shops,kamppiDLeaf,blue,ink,pearl,roof,smoke,steel,stone,trim} from './facade.js'
 
 function directory(w:Wall,x:number,y:number,n:number){
   w.lip(x-1.42,x+1.42,y,y+n*1.1,steel,.23)
@@ -25,12 +25,21 @@ function curtain(w:Wall,a:number,b:number,n:number){
   for(const y of [20.14,24.84,29.52,34.06])w.panel(a,b,y,y+.23,ink,.106)
 }
 
-function square(b:Site){
+function square(b:Site,metroD:boolean){
   const w=b.wall(0,79.48,0,-1)
   // The neighbouring low terminal pavilion meets the last 13 m of this
   // elevation. Keep the end return just inside its separately drawn wall.
   shops(w,0,34,6,9.97,17.8)
-  shops(w,34,49,3,9.84,17.8,1)
+  if(metroD){
+    const {centre,half,bottom,top}=kamppiDLeaf,mid=79.48-centre,a=mid-half,z=mid+half
+    // The facade's Wall coordinate runs in the opposite direction to V.
+    shops(w,34,a,1,9.84,17.8)
+    shops(w,z,49,2,9.84,17.8)
+    w.panel(a,z,8,bottom,ink)
+    w.panel(a,z,top,top+.22,ink)
+    w.pane(a,z,top+.22,17.8,smoke)
+    for(const v of [a,z])w.lip(v-.06,v+.06,bottom,top,steel,.15)
+  }else shops(w,34,49,3,9.84,17.8,1)
   shops(w,49,61.88,2,9.96,17.8)
   w.panel(61.88,79.48,8,17.8,stone,-.065)
   w.canopy(0,61.84,17.57,5.48,15)
@@ -174,8 +183,8 @@ function crown(b:Site){
   }
 }
 
-export function narinkka(b:Site){
-  square(b)
+export function narinkka(b:Site,metroD=false){
+  square(b,metroD)
   const north=b.wall(0,0,-1)
   shops(north,0,31.15,5,13.65,20.6)
   shops(north,42.05,67.2,4,14.91,20.6)

@@ -1,4 +1,5 @@
 import type {MetroData} from '../data.js'
+import type {NativeStreetPair} from '../access/native-activation.js'
 import {releasedEast,verifyMetroCompanion,type MetroReleaseFiles} from './release.js'
 import {readReleasedEastService} from '../data.js'
 import {hydrate} from '../../core/spatial.js'
@@ -19,6 +20,8 @@ export interface EastAccessProof {
 }
 const issued=new WeakMap<object,EastAccessProof>()
 const payloadsFor=new WeakMap<object,Map<string,ArrayBuffer>>()
+const nativePairs=new WeakMap<object,NativeStreetPair>()
+export function nativeStreetPair(data:object|undefined){return data&&nativePairs.get(data)}
 const ordinal=[
   '2000103','2000102','2000101','1000119','1000118','1000101','1000102','1000103',
   '1000104','1000105','1000106','1000107','1000108','1000109','1000110','1000111',
@@ -78,7 +81,7 @@ export function verifyEastInventory(data:MetroData,routes:readonly AccessRoute[]
 
 export async function activateReleasedEast(files:MetroReleaseFiles){
   const [pack,world]=await Promise.all([files.checked('metro.rc'),files.checked('metro-world.rc')])
-  const {sections,sectionSha256,guards}=await verifyMetroCompanion(files,world)
+  const {sections,sectionSha256,guards,approvalReceiptSha256}=await verifyMetroCompanion(files,world)
   const data=readReleasedEastService(await decodeEastAsset(pack),{
     manifestSha256:releasedEast.manifest,inventorySha256:releasedEast.world,fitSha256:releasedEast.branchFit,
   },files.hashMap['tiles/-41_-3.rc'])
@@ -117,6 +120,12 @@ export async function activateReleasedEast(files:MetroReleaseFiles){
   const bytes=new Map<string,ArrayBuffer>(guards.map((name,i)=>[name,tiles[i]]))
   bytes.set('city.json',files.cityBytes)
   payloadsFor.set(data,bytes)
+  nativePairs.set(data,{
+    revision:files.revision,appSource:files.appSource,companion:files.hashMap['metro-world.rc'],
+    compositionReceipt:approvalReceiptSha256,world:{
+      manifest:releasedEast.manifest,inventory:releasedEast.world,metro:releasedEast.metro,fit:releasedEast.branchFit,
+    },
+  })
   return data
 }
 

@@ -9,6 +9,12 @@ import {sammonsilta} from './sammonsilta.js'
 import {isTapiolaH,upperHRoute,lowerHRoute} from './h-route.js'
 import {helmakujaFront,helmakujaLift,helmakujaEastThreshold} from './h-architecture.js'
 
+const nativeHRooms=new WeakMap<object,{station:Station;group:Group}>()
+export function exactNativeTapiolaRoom(source:object|undefined,station:Station){
+  const owned=source&&nativeHRooms.get(source)
+  return owned?.station===station&&owned.group.children.length?owned.group:undefined
+}
+
 const white=0xe6e1d8, steel=0x9ea5a8, ink=0x2d3237
 const daylight=[1.57,1.57,1.57,1.57]
 const LERP=(a:Point,b:Point,t:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
@@ -54,7 +60,7 @@ function printSigns(){
 // Deliberately standalone until the berth and upper portal seams pass
 // integration. It must not be used by createStations() in a shipped pack
 // with guessed landings. The camera fixture uses the same scene assembly.
-export function createTapiola(station:Station,quality:'light'|'high',profile:TapiolaProfile){
+export function createTapiola(station:Station,quality:'light'|'high',profile:TapiolaProfile,nativeDepth=false){
   if(station.id!==tapiolaId||station.platform[0]?.[1]!==profile.platform)throw Error('Missing matching Tapiola berth')
   const plan=tapiolaPlan(profile),activeH=isTapiolaH(station)
   if(activeH){
@@ -69,7 +75,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
   const deck=new Batch(frame.world),floor=new Batch(frame.world,maps.floor),studs=new Batch(frame.world,maps.tactile)
   const terrazzo=new Batch(p=>p,maps.stone)
   const trim=new Batch(frame.world,labels),high=quality==='high'
-  const obstacles=tapiolaPlatform(station,high,deck,floor,trim,studs)
+  const obstacles=tapiolaPlatform(station,high,deck,floor,trim,studs,nativeDepth?plan.banks:[])
 
   function sign(a:Point,b:Point,height:number,row:number){
     const v=1-(row+1)/4
@@ -287,7 +293,9 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     mesh.material.opacity=.19;mesh.material.transparent=true;mesh.material.depthWrite=false
     mesh.renderOrder=3
   }
-  return {group,plan,walkable,obstacles,moveLift:lift?.move,update(t:number){for(const b of escalators)b.update(t)},
+  const result={group,plan,walkable,obstacles,moveLift:lift?.move,update(t:number){for(const b of escalators)b.update(t)},
     dispose(){HFront?.dispose();HGlass?.dispose();lift?.dispose();westDoor?.dispose();for(const b of escalators)b.dispose(); for(const f of release)f(); for(const t of Object.values(maps))t.dispose()
-      labels.dispose();group.clear()}}
+      nativeHRooms.delete(result);labels.dispose();group.clear()}}
+  if(nativeDepth&&activeH)nativeHRooms.set(result,{station,group})
+  return result
 }

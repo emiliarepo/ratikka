@@ -1,13 +1,17 @@
 import {CanvasTexture,SRGBColorSpace,DoubleSide,Float32BufferAttribute,BufferGeometry,Mesh,MeshPhysicalMaterial,ShapeUtils,Vector2,
   type Group,type Texture} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
+import {keilaGSlabSections as sideStairSlabSections} from './g-approach.js'
 import {direction,right,type keilaShells} from './geometry.js'
 
 type Shell=NonNullable<(typeof keilaShells)[string]>
 const graphite=0x646e76,stone=0x535f64,edge=0xa7abb0,bronze=0x273238
 
-export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean){
+export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean,openRealSide=false,fPhotoFinish=false){
   const main=shell.label==='A'||shell.label==='B'
+  const fCabinet=openRealSide&&fPhotoFinish&&shell.label==='F'
+  const surround=fCabinet?0x272e32:graphite, frameEdge=fCabinet?0x343d3e:edge,
+    doorTrim=fCabinet?0x313839:bronze
   const {x,y,z}=site.position
   const forward=direction(shell.outward),cross=right(shell.outward)
   const frame=(u:number,h:number,v:number):Point=>[u*cross[0]+v*forward[0],h,u*cross[1]+v*forward[1]]
@@ -38,7 +42,7 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean)
   for(let i=0;i<ring.length;i++){
     const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length]
     const len=Math.hypot(ax-bx,az-bz), n=Math.max(2,Math.ceil(len/(main?2.16:1.04)))
-    const stripe=i%2?edge:graphite
+    const stripe=i%2?frameEdge:surround
     let [rx,ry,rz]=roof[i], [sx,sy,sz]=roof[(i+1)%ring.length]
     for(let k=0;k<n;k++){
       const t=k/n,f=(k+1)/n
@@ -57,7 +61,7 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean)
         if(glazed){
           glass.push(...A,...B,...b,...A,...b,...a)
           bar(A,a,.054,stripe)
-          bar(a,b,.055,edge)
+          bar(a,b,.055,frameEdge)
           bar(A,B,.046,stripe)
           if(main)bar(k%2===0?A:B,k%2===0?b:a,.064,0x758087)
           if(high)bar(flat(A[0],1.22,A[2]),flat(B[0],1.22,B[2]),.019,0x718089)
@@ -68,7 +72,7 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean)
         }
       }
       const a1=flat(A[0],glassTop+.062,A[2]),b1=flat(B[0],glassTop+.062,B[2])
-      body.quad(a1,b1,v,u,graphite,[1.19*so,1.1*so,.79*so,1.04*so])
+      body.quad(a1,b1,v,u,surround,[1.19*so,1.1*so,.79*so,1.04*so])
       if(main)bar(a1,k%2?v:u,.037,0x8c9497)
     }
   }
@@ -88,12 +92,15 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean)
   const contour=ring.map(([a,b])=>new Vector2(a,b))
   for(const [j,k,l] of ShapeUtils.triangulateShape(contour,[])){
     const a=roof[j],b=roof[k],c=roof[l]
-    body.quad(a,b,c,c,main?0x66696b:0x586165,[.96,1.02,1.08,1.08])
-    // Permanent ground-level slab so a farther street shot does not see
-    // grass or the rest of the city through the transparent pavilion.
-    const da:Point=[ring[j][0],-.032,ring[j][1]],db:Point=[ring[k][0],-.032,ring[k][1]],
-      dc:Point=[ring[l][0],-.032,ring[l][1]]
-    body.quad(da,db,dc,dc,0x929896,[.91,1.08,1.04,1.04])
+    body.quad(a,b,c,c,fCabinet?0x394146:main?0x66696b:0x586165,[.96,1.02,1.08,1.08])
+  }
+  const slab=openRealSide?sideStairSlabSections(ring.map(([a,b])=>{
+    const q=view([a,0,b]);return [q.u,q.v]
+  })).map(poly=>poly.map(([u,v])=>frame(u,-.032,v))):[ring.map(([a,b]):Point=>[a,-.032,b])]
+  for(const section of slab){
+    const outline=section.map(p=>new Vector2(p[0],p[2]))
+    for(const [a,b,c] of ShapeUtils.triangulateShape(outline,[]))
+      body.quad(section[a],section[b],section[c],section[c],0x929896,[.91,1.08,1.04,1.04])
   }
   if(main){
     const v=shell.label==='A'?[-.3,1.6]:[3.1,-3.3]
@@ -130,11 +137,11 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean)
     doorFrame.box(0,2.38,-2.36,1.95,.035,.075,0xfffcde)
   }
   doorFrame.box(0,-.045,.39,w*2.35,.042,1.64,stone)
-  doorFrame.box(0,h,0,w*2+.38,.38,.27,graphite)
-  doorFrame.box(0,h-.039,.18,w*2+.26,.039,.127,0xe4e4d8)
+  doorFrame.box(0,h,0,w*2+.38,.38,.27,surround)
+  doorFrame.box(0,h-.039,.18,w*2+.26,.039,.127,fCabinet?0x9ba39d:0xe4e4d8)
   for(const k of [-1,1]){
-    doorFrame.box(k*(w+.037),0,0,.074,h,.14,edge)
-    doorFrame.box(k*(w+.19),0,-.26,.12,h,.29,bronze)
+    doorFrame.box(k*(w+.037),0,0,.074,h,.14,frameEdge)
+    doorFrame.box(k*(w+.19),0,-.26,.12,h,.29,doorTrim)
     doorFrame.box(k*(w+.26),.64,.01,.16,.34,.25,0x1f292f)
   }
   if(main){
@@ -143,13 +150,13 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture,high:boolean)
     doorFrame.box(w+1.23,.04,.48,.12,3.54,.12,graphite)
     const u=w+1.23,v=.579
     faces.quad(frame(u+.42,2.38,v),frame(u-.42,2.38,v),frame(u-.42,3.43,v),frame(u+.42,3.43,v),0xffffff)
-  }else{
+  }else if(!openRealSide){
     faces.quad(frame(.39,2.69,.184),frame(-.39,2.69,.184),frame(-.39,3.66,.184),frame(.39,3.66,.184),0xffffff)
   }
   const paneGeo=new BufferGeometry()
   paneGeo.setAttribute('position',new Float32BufferAttribute(glass,3));paneGeo.computeVertexNormals()
-  const paneMat=new MeshPhysicalMaterial({color:0x8db0af,metalness:.18,roughness:.22,clearcoat:1,transparent:true,
-    opacity:main?.38:.46,side:DoubleSide,depthWrite:false,envMapIntensity:1.38})
+  const paneMat=new MeshPhysicalMaterial({color:fCabinet?0x57727a:0x8db0af,metalness:.18,roughness:.22,clearcoat:1,transparent:true,
+    opacity:fCabinet?.52:main?.38:.46,side:DoubleSide,depthWrite:false,envMapIntensity:1.38})
   const glazing=new Mesh(paneGeo,paneMat);glazing.name='Keilaniemi triangular street glass';glazing.renderOrder=1
   site.add(glazing)
   const releases=[body.finish(site),doorFrame.finish(site),faces.finish(site),banner.finish(site)]

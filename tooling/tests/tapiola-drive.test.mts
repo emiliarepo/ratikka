@@ -123,16 +123,16 @@ test('only the independent private H proof enables its one exact doorway',{skip:
   assert.equal(metroService(preview).tapiola!.duties.length,876)
   const alteredCity=structuredClone(raw)
   alteredCity.experimental.helmakuja.citySha='0'.repeat(64)
-  assert.throws(()=>readTapiolaPreview(alteredCity),/Invalid metro private Helmakuja geometry/)
+  assert.throws(()=>readTapiolaPreview(alteredCity),{message:"Invalid metro Helmakuja geometry"})
   const unapproved=structuredClone(raw)
   delete unapproved.experimental.helmakuja
   assert.throws(()=>readTapiolaPreview(unapproved),/Invalid metro unverified Tapiola entrances/)
   const fake=structuredClone(raw)
   fake.stations[0].entrances[0].y=4.61
-  assert.throws(()=>readTapiolaPreview(fake),/Invalid metro private Helmakuja geometry/)
+  assert.throws(()=>readTapiolaPreview(fake),{message:"Invalid metro Helmakuja geometry"})
   const movedLanding=structuredClone(raw)
   movedLanding.stations[0].entrances[0].landing[0]+=.05
-  assert.throws(()=>readTapiolaPreview(movedLanding),/Invalid metro private Helmakuja geometry/)
+  assert.throws(()=>readTapiolaPreview(movedLanding),{message:"Invalid metro Helmakuja geometry"})
 })
 
 test('actual weekly train frames keep four-car bodies separated at Tapiola',{skip:!available},()=>{

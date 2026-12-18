@@ -1,3 +1,5 @@
+import {m300CabLayout as cabLayout} from './cab-layout.js';
+import {M300_LEAF_TRAVEL} from './geometry.js';
 import * as T from 'three';
 import { batch, type Batch } from '../../tram/geometry.js';
 
@@ -217,9 +219,6 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
   if (!near) return;
 
   box(0x525965, 0, 1.085, d * 9.39, 3, 0.03, 2.55, 'glow');
-  box(0xb3babf, 0, 2.23, d * 8.15, 3.05, 2.26, 0.09, 'glow');
-  box(0x59626a, 0, 2.17, d * 8.09, 0.92, 2.13, 0.052, 'glow');
-  box(0x233541, 0, 2.45, d * 8.059, 0.72, 0.92, 0.014, 'glow');
   // CAF M300 cab interior: white sculpted fiberglass wrap-around cowling,
   // stainless grab rails, 4-bay instrument hood, black control deck with
   // OVET / TURVALLISUUS / ASETUKSET / emergency stop & right-hand controller bay.
@@ -348,7 +347,7 @@ function slidingDoors(body: T.Group, materials: Materials, near: boolean, doors:
         if (Math.sign(p.getX(i)) !== side) continue;
         const z = p.getZ(i),
           centre = doors.find((c) => Math.abs(c - z) < 0.7)!;
-        delta.setXYZ(i, side * 0.077, 0, Math.sign(z - centre) * 0.669);
+        delta.setXYZ(i, side * 0.077, 0, Math.sign(z - centre) * M300_LEAF_TRAVEL);
       }
       return delta;
     });
@@ -483,8 +482,38 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
   }
   if (near) saloon(kit, doors, cabEnd === -1 ? -8.14 : start, cabEnd === 1 ? 8.14 : end);
   if (cabEnd) cab(kit, cabEnd, near);
+  const partition=near&&cabEnd?cabPartition(body,materials,cabEnd):undefined;
   kit.finish();
-  return { body, open: slidingDoors(body, materials, near, doors) };
+  return { body, partition, open: slidingDoors(body, materials, near, doors) };
+}
+
+// Opaque M300 cab/saloon leaf seen at both ends of unit 311. Its
+// pane was a legacy visual placeholder. Use the same near lining materials
+// as the retained seats, shell and cab instead of a QA mesh/material path.
+function cabPartition(body: T.Group, materials: Materials, cabEnd: number) {
+  const partition = new T.Group(), hinge = new T.Group(), l=cabLayout;
+  partition.name='M300 cab partition';
+  hinge.name='M300 saloon-swing cab leaf';
+  if(cabEnd>0)partition.rotation.y=Math.PI;
+  body.add(partition);partition.add(hinge);
+  hinge.position.set(l.left,0,l.partitionZ);
+  const skin=batch(partition,materials),moving=batch(hinge,materials);
+  const wall=(a:number,b:number,y0:number,y1:number)=>skin.box(0xb3babf,
+    (a+b)/2,(y0+y1)/2,l.partitionZ,b-a,y1-y0,l.bulkDepth*2,'glow');
+  wall(-1.525,l.left,l.floor,l.roof);wall(l.right,1.525,l.floor,l.roof);wall(l.left,l.right,l.header,l.roof);
+  const w=l.right-l.left;
+  moving.box(0xc5c2b9,w/2,(l.floor+l.header)/2,0,w,l.header-l.floor,l.hingeDepth*2,'glow');
+  for(const z of [-l.hingeDepth-.001,l.hingeDepth+.001]){
+    const dir=Math.sign(z);
+    moving.rod(0x727573,[w*.48,l.floor+1.54,z],[w*.48,l.floor+1.54,z+dir*.003],.011,'glow',10);
+    moving.box(0xd1cec6,w-.094,l.floor+.93,z+dir*.010,.044,.073,.021,'glow');
+    moving.rod(0x8c8980,[w-l.handleInset,l.floor+.95,z+dir*.021],[w-l.handleInset,l.floor+.95,z+dir*.047],.011,'glow',10);
+  }
+  skin.finish();moving.finish();
+  return {group:partition,leaf:hinge,setAngle(angle:number){
+    if(!Number.isFinite(angle)||angle<0||angle>l.fullOpen)return false;
+    hinge.rotation.y=-angle;partition.updateMatrixWorld(true);return true;
+  }};
 }
 
 export function buildGangway(materials: Materials, near: boolean) {

@@ -1,7 +1,7 @@
 import {hertsiCheckpointSeam} from '../web/metro/east-access/hertsi-ground.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {eastAccess,eastAsset,eastSessionSlot,activateReleasedEast} from '../web/metro/east-access/contract.js'
+import {eastAccess,eastAsset,eastSessionSlot,activateReleasedEast,nativeStreetPair} from '../web/metro/east-access/contract.js'
 import {releasedMetroFiles,releaseHash} from '../web/metro/east-access/release.js'
 import {approachCrossed} from '../web/metro/east-access/geometry.js'
 import {eastRoutes} from '../web/metro/east-access/routes.js'
@@ -22,11 +22,12 @@ test('unverified pack, loose source and neighboring immutable role cannot issue 
   assert.equal(await releasedMetroFiles(await releaseHash(old),'a'.repeat(64),async()=>old),undefined)
   await assert.rejects(releasedMetroFiles('b'.repeat(64),'a'.repeat(64),async()=>old),/immutable city release/)
   await assert.rejects(activateReleasedEast({
-    appSource:'a'.repeat(64),city:{},cityBytes:old,hashMap:{'metro-world.rc':await releaseHash(old)},checked:async()=>old,
+    revision:'b'.repeat(64),appSource:'a'.repeat(64),city:{},cityBytes:old,hashMap:{'metro-world.rc':await releaseHash(old)},checked:async()=>old,
   }),/approval/)
   for(const value of [undefined,{}, {stations:Array.from({length:16},()=>({})),experimental:'east-trunk-local-v1'}]){
     assert.throws(()=>readEastService(value),/coverage|private preview/)
     assert.equal(eastAccess(value),undefined)
+    assert.equal(nativeStreetPair(value),undefined)
     assert.equal(eastAsset(value,'tiles/38_-25.rc'),undefined)
     const untouched={key:'38_-25',buildings:[]} as unknown as Parameters<typeof fitEastTile>[0]
     assert.equal(fitEastTile(untouched,value),untouched)

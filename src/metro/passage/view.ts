@@ -38,7 +38,7 @@ export function passageView(){
     active=undefined
   }
   function draw(display:T.WebGLRenderer,camera:T.PerspectiveCamera,route:Layout,high:boolean,clock:number,
-                base:boolean,entry?:'street'|'platform'){
+                base:boolean,entry?:'street'|'platform',keepDepth=false){
     gate.visible=!!entry
     if(entry){
       const start=entry==='street'
@@ -64,7 +64,7 @@ export function passageView(){
     display.autoClear=!base
     display.toneMappingExposure=1
     scene.background=base?null:dark
-    if(base)display.clearDepth()
+    if(base&&!keepDepth)display.clearDepth()
     try{display.render(scene,camera)}
     finally{display.autoClear=reset;display.toneMappingExposure=exposure}
   }

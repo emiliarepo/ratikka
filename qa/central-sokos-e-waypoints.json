@@ -1,0 +1,387 @@
+[
+  {
+    "name": "e-inside-fork",
+    "point": [
+      -404.1,
+      6.34,
+      -30.14
+    ],
+    "radius": 0.2,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "common-fork",
+    "point": [
+      -401.53,
+      6.242,
+      -31.93
+    ],
+    "radius": 0.21,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "common-stair-foot",
+    "point": [
+      -395.49,
+      2.78,
+      -36.3
+    ],
+    "radius": 0.22,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "west-spine-bend-1",
+    "point": [
+      -388.74,
+      2.2,
+      -46.48
+    ],
+    "radius": 0.24,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "west-spine-bend-2",
+    "point": [
+      -377.77,
+      1.48,
+      -56.28
+    ],
+    "radius": 0.23,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "o-balcony-seam",
+    "point": [
+      -336.6,
+      -0.78,
+      -58.1
+    ],
+    "radius": 0.24,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "western-gallery-turn",
+    "point": [
+      -334.83,
+      -0.8,
+      -58.25
+    ],
+    "radius": 0.21,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "west-balcony-east-corner",
+    "point": [
+      -315.69,
+      -0.8,
+      -58.17
+    ],
+    "radius": 0.23,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "west-balcony-north-join",
+    "point": [
+      -315.68,
+      -0.8,
+      -73.7
+    ],
+    "radius": 0.22,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "tunnel-corner",
+    "point": [
+      -312.07,
+      -0.8,
+      -73.9
+    ],
+    "radius": 0.24,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "side-bank-approach",
+    "point": [
+      -312.04,
+      -0.8,
+      -71.03
+    ],
+    "radius": 0.24,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "upper-west-bank-comb",
+    "point": [
+      -311.56873776721545,
+      -0.8,
+      -71.04607073508295
+    ],
+    "radius": 0.19,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "lower-east-bank-comb",
+    "point": [
+      -304.7181439655116,
+      -4.2,
+      -71.28744699109284
+    ],
+    "radius": 0.2,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "lower-hall-west-aisle",
+    "point": [
+      -302.4,
+      -4.2,
+      -71.4
+    ],
+    "radius": 0.23,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "ticket-hall-ahead",
+    "point": [
+      -301.8471419752439,
+      -4.199999999999999,
+      -67.77239358384519
+    ],
+    "radius": 0.34,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "main-bank-head",
+    "point": [
+      -301.5559147074008,
+      -4.199999999999999,
+      -61.47912839966102
+    ],
+    "radius": 0.29,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "platform",
+    "point": [
+      -345.15925205496256,
+      -22,
+      -59.461339472462036
+    ],
+    "radius": 0.26,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-main-bank-head",
+    "point": [
+      -301.5559147074008,
+      -4.199999999999999,
+      -61.47912839966102
+    ],
+    "radius": 0.29,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-ticket-hall-ahead",
+    "point": [
+      -301.8471419752439,
+      -4.199999999999999,
+      -67.77239358384519
+    ],
+    "radius": 0.34,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "return-lower-hall-west-aisle",
+    "point": [
+      -302.4,
+      -4.2,
+      -71.4
+    ],
+    "radius": 0.23,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "return-lower-east-bank-comb",
+    "point": [
+      -304.7181439655116,
+      -4.2,
+      -71.28744699109284
+    ],
+    "radius": 0.2,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-upper-west-bank-comb",
+    "point": [
+      -311.56873776721545,
+      -0.8,
+      -71.04607073508295
+    ],
+    "radius": 0.19,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-side-bank-approach",
+    "point": [
+      -312.04,
+      -0.8,
+      -71.03
+    ],
+    "radius": 0.24,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "return-tunnel-corner",
+    "point": [
+      -312.07,
+      -0.8,
+      -73.9
+    ],
+    "radius": 0.24,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "return-west-balcony-north-join",
+    "point": [
+      -315.68,
+      -0.8,
+      -73.7
+    ],
+    "radius": 0.22,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-west-balcony-east-corner",
+    "point": [
+      -315.69,
+      -0.8,
+      -58.17
+    ],
+    "radius": 0.23,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "return-western-gallery-turn",
+    "point": [
+      -334.83,
+      -0.8,
+      -58.25
+    ],
+    "radius": 0.21,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "return-o-balcony-seam",
+    "point": [
+      -336.6,
+      -0.78,
+      -58.1
+    ],
+    "radius": 0.24,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-west-spine-bend-2",
+    "point": [
+      -377.77,
+      1.48,
+      -56.28
+    ],
+    "radius": 0.23,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-west-spine-bend-1",
+    "point": [
+      -388.74,
+      2.2,
+      -46.48
+    ],
+    "radius": 0.24,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "return-common-stair-foot",
+    "point": [
+      -395.49,
+      2.78,
+      -36.3
+    ],
+    "radius": 0.22,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-common-fork",
+    "point": [
+      -401.53,
+      6.242,
+      -31.93
+    ],
+    "radius": 0.21,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-e-inside-fork",
+    "point": [
+      -404.1,
+      6.34,
+      -30.14
+    ],
+    "radius": 0.2,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "e-sill",
+    "point": [
+      -406.5253833343875,
+      6.444,
+      -28.527170935436374
+    ],
+    "radius": 0.22,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "e-outer-pavement",
+    "point": [
+      -408.0141589604114,
+      6.444,
+      -27.42896916191876
+    ],
+    "radius": 0.23,
+    "heightTolerance": 0.23,
+    "capture": true
+  }
+]

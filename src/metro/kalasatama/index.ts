@@ -1,5 +1,5 @@
 import {rediLight} from '../east/platforms.js'
-import {CanvasTexture,Group,RepeatWrapping,SRGBColorSpace,Vector3} from 'three'
+import {CanvasTexture,Group,RepeatWrapping,SRGBColorSpace,Vector3,type Object3D,type Scene} from 'three'
 import {Batch,type Point,type Obstacle} from '../stations/frame.js'
 
 const ink=0x202c34,steel=0x71838a,oak=0xc58a50
@@ -46,7 +46,19 @@ function paving(c:CanvasRenderingContext2D){
   c.fillRect(0,0,800,1000)
 }
 
-export function createKalasatama(quality:'light'|'high'){
+const authoredPlatform=new WeakMap<object,Readonly<{root:Group;parts:readonly Object3D[]}>>()
+export function originalKalasatamaCabPlatform(source:object,scene:Scene,landmarks:Group){
+  const recorded=authoredPlatform.get(source)
+  if(!recorded||recorded.root.parent!==landmarks||recorded.parts.some(x=>x.parent!==recorded.root))return
+  let mounted=false
+  for(let p:Object3D|null=landmarks;p;p=p.parent)if(p===scene){mounted=true;break}
+  if(!mounted)return
+  let duplicate=false
+  scene.traverse(p=>{if(p!==recorded.root&&p.name===recorded.root.name)duplicate=true})
+  if(!duplicate)return recorded
+}
+
+export function createKalasatama(quality:'light'|'high',streetA=false){
   const group=new Group(),obstacles:Obstacle[]=[]
   group.name='Kalasatama'
   group.position.set(1742,0,-1942)
@@ -81,7 +93,13 @@ export function createKalasatama(quality:'light'|'high'){
     const edge=side>0?-10.42:-17.63,back=side>0?-5.47:-22.55
     const v=(inset:number)=>edge+inset*side
     rediLight(solid,v,quality==='high')
-    deck.quad([-77,13.3,edge],[51,13.3,edge],[51,13.3,back],[-77,13.3,back],0xffffff,undefined,32)
+    const surface=(a:number,b:number,l:number,r:number)=>deck.quad([a,13.3,l],[b,13.3,l],
+      [b,13.3,r],[a,13.3,r],0xffffff,undefined,(b-a)/4)
+    if(streetA&&side<0){
+      surface(-77,-30.56,edge,back)
+      surface(-30.56,-22.95,edge,-20.80)
+      surface(-22.95,51,edge,back)
+    }else surface(-77,51,edge,back)
     // The south screen ends at u=20. The north side meets the mall at v=-22.14.
     const rear=side>0?4.79:4.43
     if(side>0){
@@ -94,7 +112,10 @@ export function createKalasatama(quality:'light'|'high'){
     }
     // Centres behind the wall bound the back of the aisle with fewer circles.
     for(let x=20;x<=50;x+=1.5)block(x,v(rear+1.12),1.25)
-    if(side<0)for(let i=0;i<=24;i++)block(-77+i*97/24,v(4.54),.31)
+    if(side<0)for(let i=0;i<=24;i++){
+      const u=-77+i*97/24
+      if(!streetA||u< -26.6||u> -22.8)block(u,v(4.54),.31)
+    }
     box(50,14.48,v((rear+.34)/2),.07,.055,rear-.34,steel)
     for(const d of [.34,2.56,rear])box(50,13.3,v(d),.07,1.18,.07,steel)
     for(let i=0;i<6;i++)block(50,v(.34+i*.8),.28)
@@ -114,6 +135,7 @@ export function createKalasatama(quality:'light'|'high'){
     }
     // A lands beside the pavilion, between the two seating bays.
     const exit=side>0?-24.574:-24.45
+    if(!streetA){
     box(exit,13.3,v(4.38),3.46,2.85,.92,ink)
     for(const dir of [-1,1]){
       box(exit+dir*1.65,13.3,v(3.84),.14,2.24,.19,steel)
@@ -130,6 +152,7 @@ export function createKalasatama(quality:'light'|'high'){
     }
     label(exit,v(3.9),-side,0,15.55,3.32,.52,3)
     for(let i=-3;i<=3;i++)block(exit+i*.5,v(4),.27)
+    }
     for(const x of [-55,exit,4,29]){
       for(const d of [1.01,3.75])box(x,16.56,v(d),.04,1.33,.04,steel)
       box(x,15.96,v(2.38),.15,.62,3.38,ink)
@@ -139,10 +162,13 @@ export function createKalasatama(quality:'light'|'high'){
   }
   const release=[solid,letters,deck].map(batch=>batch.finish(group))
   const centre:Point=world(-13,-14).toArray()
-  return {group,centre,obstacles,dispose(){
+  const result={group,centre,obstacles,dispose(){
+    authoredPlatform.delete(result)
     group.removeFromParent()
     for(const free of release)free()
     floor?.dispose()
     atlas?.dispose()
   }}
+  if(streetA)authoredPlatform.set(result,Object.freeze({root:group,parts:Object.freeze([...group.children])}))
+  return result
 }

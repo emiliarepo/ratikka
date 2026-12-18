@@ -39,6 +39,11 @@ export interface Building extends Record<string,unknown> {
   wide?:boolean
   renderTri?:Float64Array<ArrayBuffer>
   renderSource?:Uint32Array<ArrayBuffer>
+  // Runtime-only cuts can remove generated decorative instances that would
+  // otherwise cover a fitted opening in the same source building.
+  decorationCut?:(corners:readonly (readonly [number,number,number])[])=>boolean
+  // A playable opening owns the exact decorated span on its matched wall.
+  ownedStreetFrontOpenings?:readonly {id:string;edge:readonly [readonly [number,number],readonly [number,number]]}[]
 }
 export interface Tile extends WallTile, Record<string,unknown> {
   version:1
@@ -424,6 +429,8 @@ export class Ground{
   declare rata?:SurfaceProvider
   declare tapiola?:SurfaceProvider
   declare eastAccess?:SurfaceProvider
+  declare passageSurface?:SurfaceProvider
+  declare passageContact?:(from:[number,number,number],x:number,z:number)=>number|false|undefined
   declare tripla?:Barrier
   declare redi?:Barrier
   readonly junatie?:Junatie
@@ -440,7 +447,7 @@ export class Ground{
   }
   surface(x:number,z:number,y=NaN):Surface {
     const key=cellKey(x,z)
-    const deck=this.eastAccess?.surface(x,z,y)||this.tapiola?.surface(x,z,y)||(this.junatie&&junatieSurface(this.junatie,x,z,y))||this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||
+    const deck=(this.tiles.has(key)&&this.passageSurface?.surface(x,z,y))||this.eastAccess?.surface(x,z,y)||this.tapiola?.surface(x,z,y)||(this.junatie&&junatieSurface(this.junatie,x,z,y))||this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||
       this.pasila?.surface(x,z,y)||this.rata?.surface(x,z,y)||this.levels.secondary(x,z,y)
     if(deck){
       const seen=this.tripla?.blocks(x,z,deck.y)||this.redi?.blocks(x,z,deck.y)||this.southBlocks?.(x,z,deck.y,true)
@@ -465,6 +472,9 @@ export class Ground{
     dx/=count;dz/=count
     let {x,y,z}=p
     for(let i=0;i<count;i++){
+      const authored=this.passageContact?.([x,y,z],x+dx,z+dz)
+      if(authored===false)return false
+      if(authored!==undefined){x+=dx;y=authored;z+=dz;continue}
       const tile=this.tiles.get(cellKey(x,z))
       let target=this.surface(x+dx,z+dz,y)
       // Independent decks and piers own their barriers on the selected level.

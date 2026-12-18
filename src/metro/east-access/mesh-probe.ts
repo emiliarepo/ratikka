@@ -63,7 +63,7 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
     return y
   }
   let debug:string|undefined
-  function body(from:Point,to:Point){
+  function body(from:Point,to:Point,includeMoving=true){
     debug=undefined
     const dx=to[0]-from[0],dz=to[2]-from[2],m=Math.hypot(dx,dz)
     if(m<.00001)return false
@@ -77,7 +77,7 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
         for(const [p,q,s] of grid.get(key(x,z))??[]){
           if(ray.intersectTriangle(p,q,s,false,hit)&&hit.distanceToSquared(a)<=length*length){debug=JSON.stringify({normal:[p.toArray(),q.toArray(),s.toArray()],hit:hit.toArray(),origin:a.toArray(),w,h});return true}
         }
-      if(moving.length){
+      if(includeMoving&&moving.length){
         cast.set(a,v);cast.near=.00001;cast.far=length
         const result=cast.intersectObjects(moving,true)[0]
         if(result){debug=JSON.stringify({dynamic:result.object.name,at:result.point.toArray(),w,h});return true}

@@ -35,9 +35,9 @@ const services: [track: number,line: string,destination: string,number: number][
   [2,'K','Kerava',60],[5,'I','Lentoasema',36],[7,'R','Riihimäki',59],
   [10,'P','Lentoasema',79],[13,'E','Kauklahti',11],[15,'U','Kirkkonummi',51],[18,'A','Leppävaara',63]
 ]
-export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false): ReturnType<typeof centralStation>{
+export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,openPublicHall=false): ReturnType<typeof centralStation>{
   const front=createEliel(data?.supports||[])
-  return centralStation(mobile,[createAsema(),createTeatteri(),front],
+  return centralStation(mobile,[createAsema(openPublicHall),createTeatteri(),front],
     group=>createPlatforms(group,data,quality,front))
 }
 

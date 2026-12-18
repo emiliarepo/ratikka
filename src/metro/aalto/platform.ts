@@ -7,32 +7,60 @@ const wall=0xe0ded8,black=0x262724,orange=0xd04121,skirt=0x9e9c95,steel=0x646864
 type Frame=ReturnType<typeof stationFrame>
 type Sign=(a:Point,b:Point,h:number,row:number)=>void
 
-// Authored ALA platform profile: a shallow folded Cor-Ten ceiling over the
-// boarding aisles, high pale slab walls and a continuous lit band at trackside.
+// Authored ALA platform profile. Its original render envelope, walk deck
+// and structural walls are retained. The perforated plane ends in a dark
+// reveal at the pale wall and its recessed black cross-slots are continuous.
 export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high:boolean,group:Group){
   const skin=perforation(high),copper=new Batch(world,skin)
   const n=Math.ceil(length/4.6),k=length/n,m=6
+  const reveal=.54,edge=0x282520,slot=0x211d18
+  const width=(x:number)=>half(x)+4.67
   const fold=(i:number,j:number):Point=>{
     const x=i*k
     return [x,5.64-(Math.sin(j*Math.PI/m)*(.47+Math.cos(i*.94+j*.76)*.24))-(i%3===1?.26:.03),
-      (half(x)+4.67)*(j*2/m-1)]
+      width(x)*(j*2/m-1)]
   }
+  const interpolate=(a:Point,b:Point,d:number):Point=>[
+    a[0],a[1]+(b[1]-a[1])*d,a[2]+(b[2]-a[2])*d]
+  const inset=(a:Point,b:Point)=>interpolate(a,b,reveal/Math.abs(a[2]-b[2]))
   const tint=[0x95614c,0x895740,0x9b664e,0x986952,0xa4765d,0x8b5e49,0x895944,0x996b56]
   for(let i=0;i<n;i++)for(let j=0;j<m;j++){
     const a=fold(i,j),b=fold(i+1,j),c=fold(i+1,j+1),d=fold(i,j+1),p=(i*3+j*5)%tint.length
     const v=(j+1)*.251
-    copper.quad(a,b,c,d,tint[p],[.84,.9,1.02,.92],1.2,1.08,v)
-    segment(a,c,.014,0x4f3024)
-    if(high)segment(a,d,.018,0x462e24)
+    let aa=a,bb=b,cc=c,dd=d
+    if(j===0){
+      aa=inset(a,d);bb=inset(b,c)
+      solid.quad(a,b,bb,aa,edge,[.68,.73,1.02,1.04])
+    }else if(j===m-1){
+      dd=inset(d,a);cc=inset(c,b)
+      solid.quad(dd,cc,c,d,edge,[1.04,1.02,.73,.68])
+    }
+    copper.quad(aa,bb,cc,dd,tint[p],[.84,.9,1.02,.92],1.2,1.08,v)
+    segment(aa,cc,.014,0x4f3024)
+    if(high)segment(aa,dd,.018,0x462e24)
+  }
+  // A single crossing recess at each row, not one disjoint fitting per
+  // panel. Connect the edge reveals and place one small warm spot per bay.
+  const project=(x:number,j:number,drop:number):Point=>{
+    const i=Math.max(0,Math.min(n-1,Math.floor(x/k))),u=(x-i*k)/k
+    const c=Math.max(0,Math.min(m-1,Math.floor(j))),v=j-c
+    const a=fold(i,c)[1],b=fold(i+1,c)[1],h=fold(i+1,c+1)[1],d=fold(i,c+1)[1]
+    // Match the two actual triangles in Batch, not a bilinear roof surface.
+    const y=u>=v?a*(1-u)+b*(u-v)+h*v:a*(1-v)+h*u+d*(v-u)
+    return [x,y-drop,width(x)*(j*2/m-1)]
   }
   for(let i=1;i<n;i+=2){
-    for(let j=1;j<m-1;j++){
-      const a=fold(i,j),b=fold(i,j+1),x=a[0]+.03
-      const at=(d:number,q:number):Point=>[x+q,a[1]+(b[1]-a[1])*d-.036,a[2]+(b[2]-a[2])*d]
-      solid.quad(at(.07,-.13),at(.98,-.13),at(.98,.13),at(.07,.13),black)
-      for(const d of [.2,.41,.62,.83]){
-        const v=at(d,0)
-        solid.quad([x-.05,v[1]-.015,v[2]-.047],[x+.05,v[1]-.015,v[2]-.047],[x+.05,v[1]-.015,v[2]+.047],[x-.05,v[1]-.015,v[2]+.047],0xffe6c6,[2.2,2.2,2.2,2.2])
+    const x=i*k+.02
+    for(let j=0;j<m;j++){
+      solid.quad(project(x-.14,j,.027),project(x+.14,j,.027),
+        project(x+.14,j+1,.027),project(x-.14,j+1,.027),slot)
+      const v=j+(j%2?.54:.42),small=.061/(width(x)*2/m)
+      const p=project(x,v,.034),q=(bearing:number):Point=>
+        project(x+Math.sin(bearing)*.061,v+Math.cos(bearing)*small,.034)
+      for(let a=0;a<8;a++){
+        const ar=a*Math.PI/4
+        const b=q(ar),c=q(ar+Math.PI/4)
+        solid.quad(p,b,c,c,0xfaf0d6,[2.2,2.2,2.2,2.2])
       }
     }
   }
@@ -41,9 +69,10 @@ export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high
     for(let i=0;i<n;i++){
       const x=i*k,u=(i+1)*k
       const y0=fold(i,s<0?0:m)[1],y1=fold(i+1,s<0?0:m)[1]
-      solid.quad(p(x,2.93),p(u,2.93),p(u,y1),p(x,y0),wall,[1.44,1.46,.98,.93])
+      solid.quad(p(x,2.93),p(u,2.93),p(u,y1-.12),p(x,y0-.12),wall,[1.44,1.46,.98,.93])
+      solid.quad(p(x,y0-.12),p(u,y1-.12),p(u,y1),p(x,y0),edge,[.88,.93,.78,.77])
       for(const y of [3.74,4.55])solid.quad(p(x,y,.005),p(u,y,.005),p(u,y+.012,.005),p(x,y+.012,.005),0xb9b7b0)
-      solid.quad(p(x,3.15,.011),p(x+.012,3.15,.011),p(x+.012,y0,.011),p(x,y0,.011),0xb7b7b5)
+      solid.quad(p(x,3.15,.011),p(x+.012,3.15,.011),p(x+.012,y0-.12,.011),p(x,y0-.12,.011),0xb7b7b5)
       solid.quad(p(x,2.93,.11),p(u,2.93,.11),p(u,3.12,.11),p(x,3.12,.11),orange)
       solid.quad(p(x,2.845,.197),p(u,2.845,.197),p(u,2.925,.197),p(x,2.925,.197),0xfff0d1,[2.1,2.1,2.1,2.1])
     }
@@ -56,6 +85,7 @@ export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high
   // Slate backs the folded panels in narrow gaps and at the end cuts.
   rock.quad([0,5.83,-half(0)-4.67],[length,5.83,-half(length)-4.67],[length,5.83,half(length)+4.67],[0,5.83,half(0)+4.67],0x383632)
   const dispose=copper.finish(group)
+  group.children.at(-1)!.name='Aalto platform folded Cor-Ten ceiling'
   return ()=>{dispose();skin.dispose()}
   function segment(a:Point,b:Point,w:number,color:number){
     solid.quad([a[0]-w,a[1]-.006,a[2]],[b[0]-w,b[1]-.006,b[2]],[b[0]+w,b[1]-.006,b[2]],[a[0]+w,a[1]-.006,a[2]],color)

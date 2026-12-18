@@ -1,4 +1,6 @@
 import {stepWalker,type WalkInput} from '../../core/stride.js'
+import {crossedStreetPortal,type StreetThreshold} from '../access/street-portal.js'
+import {stationStep,type StationContact} from '../access/walk-surface.js'
 import type {MetroWalker} from '../journey.js'
 import type {Point} from '../stations/frame.js'
 import {siiliLiftCar,siiliLiftMotion} from '../siilitie/lift.js'
@@ -18,9 +20,7 @@ const distance=(p:Point,a:Point,b:Point)=>{
   return {xz:Math.hypot(p[0]-a[0]-u*t,p[2]-a[2]-v*t),y:a[1]+(b[1]-a[1])*t}
 }
 export type EastLift=ReturnType<typeof siiliLiftMotion>
-export type EastPoseProof={
-  floor(from:Point,x:number,z:number):number|undefined
-  obstructed(from:Point,to:Point):boolean
+export interface EastPoseProof extends StationContact {
   checkpointSeam?(at:Point):boolean
   lift?(state:ReturnType<EastLift['state']>):void
 }
@@ -63,12 +63,15 @@ export class EastWalk {
   private lastLift=0
   private platformArmed=false
   constructor(private path:AccessRoute,readonly inbound:boolean,readonly shape:EastPoseProof,
-    readonly lift?:EastLift,leg?:0|1){
+    readonly lift?:EastLift,leg?:0|1,private readonly streetGate?:StreetThreshold,
+    private readonly fit=fitsEastLeg){
     this.leg=leg??(inbound?0:path.lift?1:0)
     if(!!path.lift!==!!lift||!path.legs[this.leg])throw Error('Missing east access leg')
     if(lift)shape.lift?.(lift.state())
   }
   get route(){return this.path}
+  get walkVelocity(){return {...this.speed}}
+  adoptWalkVelocity(velocity:{x:number;z:number}){Object.assign(this.speed,velocity)}
   otherBank(next:AccessRoute,p:MetroWalker,change=false){
     const from=this.route,q=point(p),[x,y,z]=itisLocal(q)
     // Only the actual attached A/B ticket hall lies on both itineraries.
@@ -119,30 +122,28 @@ export class EastWalk {
   }
   checkpoint(asset:string,p:MetroWalker):EastCheckpoint|undefined{
     if(this.finished||this.boarded||this.lift&&this.lift.state().phase!=='idle')return
-    if(!fitsEastLeg(this.route,point(p),this.leg)||!stableFoot(this.shape,point(p)))return
+    if(!this.fit(this.route,point(p),this.leg)||!stableFoot(this.shape,point(p)))return
     const liftAt=this.lift?.state().available
     return {v:1,asset,entrance:this.route.id,deck:this.route.deck,inbound:this.inbound,leg:this.leg,...(liftAt?{liftAt}:{})}
   }
-  static restore(route:AccessRoute,shape:EastPoseProof,saved:EastCheckpoint,p:MetroWalker){
-    if(route.id!==saved.entrance||route.deck!==saved.deck||!fitsEastLeg(route,point(p),saved.leg)||!!saved.liftAt!==!!route.lift)
+  static restore(route:AccessRoute,shape:EastPoseProof,saved:EastCheckpoint,p:MetroWalker,streetGate?:StreetThreshold,fit=fitsEastLeg){
+    if(route.id!==saved.entrance||route.deck!==saved.deck||!fit(route,point(p),saved.leg)||!!saved.liftAt!==!!route.lift)
       return
     const l=route.lift?siiliLiftMotion(siiliStudyLevels,saved.liftAt):undefined
-    const walk=new EastWalk(route,saved.inbound,shape,l,saved.leg)
+    const walk=new EastWalk(route,saved.inbound,shape,l,saved.leg,streetGate,fit)
     if(!stableFoot(shape,point(p))||l&&walk.inCabin(point(p))&&saved.liftAt!==walk.level)
       return
     return walk
   }
   move(p:MetroWalker,dx:number,dz:number){
-    const from=point(p),x=p.x+dx,z=p.z+dz
-    const y=this.shape.floor(from,x,z)
-    if(y===undefined||Math.abs(y-p.y)>.203)return false
-    const to:Point=[x,y,z]
-    if(!fitsEastLeg(this.route,to,this.leg)||this.shape.obstructed(from,to))return false
+    const to=stationStep(this.shape,p,p.x+dx,p.z+dz,(_from,to)=>Math.abs(to[1]-p.y)<=.203&&
+      this.fit(this.route,to,this.leg))
+    if(!to)return false
     // A geometrically open or narrow door slot never substitutes for the
     // selected lift car being parked with its doors fully open.
     const riding=this.lift?.state()
-    if(riding&&this.inCabin(to)!==this.inCabin(from)&&riding.available!==this.level)return false
-    Object.assign(p,{x,y,z})
+    if(riding&&this.inCabin(to)!==this.inCabin(point(p))&&riding.available!==this.level)return false
+    ;[p.x,p.y,p.z]=to
     if(this.lift&&this.boarded&&!this.inCabin(to)&&this.lift.leave()){
       this.boarded=false;this.lastLift=0
     }
@@ -182,6 +183,10 @@ export class EastWalk {
       const prev=this.route.lift?this.route.legs[1]:this.route.legs[0]
       if(metres(before,prev.at(-1)!)>metres(now,prev.at(-1)!))this.finished=end(true)
     }else if(this.leg===0){
+      if(this.streetGate){
+        if(crossedStreetPortal(this.streetGate,before,now,false))this.finished=end(false)
+        return
+      }
       const {street,outward}=this.route
       const axis=([x,,z]:Point)=>(x-street[0])*Math.sin(outward)-(z-street[2])*Math.cos(outward)
       if(axis(before)<.067&&axis(now)>=.067&&Math.abs(now[1]-street[1])<.18)this.finished=end(false)
