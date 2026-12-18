@@ -94,8 +94,9 @@ export class Batch {
     }
     if(y!==this.enclosure?.floor)this.quad(a,c,d,e,color,[.36,.36,.36,.36])
   }
-  finish(group:Group){
-    const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false})
+  finish(group:Group,opacity=1){
+    const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,
+      transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
     const p=this.positions
     // Resolve shared faces before the island's taper or track curvature separates their vertices.
     const geometry=panelGeometry({p,c:this.colors,i:this.indices,project:this.world},this.panels,material)??new BufferGeometry()

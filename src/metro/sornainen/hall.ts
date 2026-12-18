@@ -110,7 +110,9 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
   const art=new Batch(p=>p),signs=concourseSigns(art,'Sörnäinen','Sörnäs')
   const s=east.sections
   const facade=passageFinish(art,{stone:0xdbd6c7,way:0x413f41,walls:0x554d49,ceiling:0xb8b5aa},head)
+  const vault=passageFinish(art,{stone:0x715b4c,way:0x38333e,walls:0x302938,ceiling:0x393435},head)
   for(const part of [...main,...s]){
+    if(part===main[12]){vault.finish(part);continue}
     const shop=part===main[7]||part===main[8]||part===s[22]||part===main[1]||part===s[19]
     facade.finish(part,shop?0:undefined,part===main[1]?part.len:part===main[2]?wellLength:0)
   }
@@ -119,6 +121,14 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
   for(const {door,at,rim,y,axis} of east.entrances){
     const open=door.label==='D'||door.label==='E'
     signs.entrance(door.threshold,door.label,open)
+    if(door.label==='B'){
+      for(const k of [-1,1]){
+        const v=add(at(-.19),normal(axis),1.04*k)
+        signs.face(v,axis,y+2.209,1.82,.161,'lift')
+      }
+      const p=at(-.096)
+      art.box(p[0],y,p[1],.21,2.41,.2,ink)
+    }
     if(!open)continue
     for(const i of [0,1] as const){
       const a=rim(0)[i],b=rim(8.05)[i],n=normal(axis),dir=i===0?1:-1
@@ -182,6 +192,6 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
     if(!(i%4))art.quad(r(a,.282,-.016),r(a+.057,.282,-.016),r(a+.057,.226,-.016),r(a,.226,-.016),ink)
   }
   art.box(base[0],h+2.87,base[1],.037,.14,.037,steel)
-  const release=[pavilion(group,art,main[1],main[2]),art.finish(group),facade.disposeWith(group),signs.finish(group),maps(group,[main[7],s[22]]),clock.dispose]
+  const release=[pavilion(group,art,main[1],main[2]),art.finish(group),facade.disposeWith(group),vault.disposeWith(group),signs.finish(group),maps(group,[main[7],s[22]]),clock.dispose]
   return {readers,update:clock.update,dispose(){for(const f of release)f()}}
 }

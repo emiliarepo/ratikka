@@ -1,5 +1,5 @@
 import type {Ground} from '../../core/spatial.js'
-import {add,normal,passage,section,unit,type Plan,type Passage,type Section} from '../access/passage.js'
+import {add,dot,normal,sub,passage,section,unit,type Plan,type Passage,type Section} from '../access/passage.js'
 import {createLiftCar} from '../access/lift-car.js'
 import type {StreetThreshold} from '../access/street-portal.js'
 import type {NativeStreetDoor} from '../access/native-activation.js'
@@ -14,7 +14,7 @@ function door(label:string,entrance:string,point:Point,outward:number,halfWidth:
 // Street plan p.4 and ticket hall p.3, HMT 12.2.2021. D and E point out
 // from opposite ends of two open stairwells. The pack pins lie over the runs.
 export const kurviDoors=[
-  door('B','n12045265841',[842.91,19.86,-1997.92],1.488,1.42),
+  door('B','n12045265841',[842.91,19.86,-1997.92],1.488,2.08),
   door('C','n269301672',[874.19,19.74,-1999.30],3.055,1.27),
   door('D','n249348929',[850,19.81,-1969],-1.655,1.23),
   door('E','n249348934',[909,19.33,-1972.3],1.14,1.27),
@@ -31,16 +31,21 @@ export function kurviEntrance(door:NativeStreetDoor,ground:Pick<Ground,'surface'
   return {door,axis,y,rim,at,street:passage(rim(-.72),rim(0),pave.y,y,{kind:'street'})}
 }
 
-export const liftXs=839,liftZ=[-1996.92,-1999] as const
-export function kurviLifts(hall:number){
-  return liftZ.map((z,i)=>{
+const liftXs=839
+export function kurviLifts(hall:number,b:ReturnType<typeof kurviEntrance>){
+  const n=normal(b.axis)
+  return [-1.04,1.04].map((v,i)=>{
+    const centre=add(b.at(1),n,v)
     const car=createLiftCar({cx:0,cz:0,depth:1,width:.95,door:.63,levels:[kurviDoors[0].threshold.point[1],hall],
-      upperSide:1,travel:7.1,name:'Vaasanpuistikko B '+(i+1),cab:'Hissi · Hiss',hint:'Lift B',
+      upperSide:1,streetFront:true,travel:7.1,name:'Vaasanpuistikko B '+(i+1),cab:'Hissi · Hiss',hint:'Lift B',
       destinations:['Vaasanpuistikko','Lippuhalli · Biljetthall']})
-    car.group.position.set(liftXs+1,0,z)
-    car.group.rotation.y=Math.PI/2
-    const local=([x,y,w]:Point):Point=>[z-w,y,x-liftXs-1]
-    return {...car,local,z}
+    car.group.position.set(centre[0],0,centre[1])
+    car.group.rotation.y=Math.PI-b.door.threshold.outward
+    const local=([x,y,z]:Point):Point=>{
+      const q=sub([x,z],centre)
+      return [dot(q,n),y,-dot(q,b.axis)]
+    }
+    return {...car,local}
   })
 }
 
@@ -53,8 +58,8 @@ export function kurviPassages(hall:number,ground:Pick<Ground,'surface'>){
   const cap=(a:Plan,b:Plan,y=hall)=>caps.push({a,b,y})
   const across=(a:Section,b:Section,walls:readonly [boolean,boolean]=[true,true])=>
     sections.push(passage(a,b,hall,hall,{walls}))
-  const doorB:Section=[[841,-2000.04],[841,-1995.88]]
-  sections.push(passage(b.rim(0),doorB,b.y))
+  const doorB=b.rim(2)
+  across(doorB,[[liftXs,-2000.04],westJunction[0]])
   const back:Section=[[872.60,-2002.98],[875.14,-2003.20]]
   const turn=c.rim(0)
   sections.push(passage(turn,[back[1],back[0]],c.y,c.y,{walls:[true,false]}))

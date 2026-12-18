@@ -133,6 +133,7 @@ export interface StreetPortal extends StreetGeometry {
   readonly streetStart?:Point
   readonly streetStartBearing?:number
   readonly streetName?:string
+  readonly streetLift?:boolean
   readonly roomName?:string
   readonly supersedes?:readonly string[]
 }
@@ -199,6 +200,21 @@ export class StreetPortals {
   }
   nearby(p:WalkPose){
     return (this.bins.get(portalCell(p.x,p.z))??[]).filter(door=>this.usable(door.entrance,false)&&nearStreetPortal(door.threshold,p))
+  }
+  streetLift(p:WalkPose,apply=false){
+    const at:Point=[p.x,p.y,p.z]
+    for(const door of this.nearby(p)){
+      if(!door.streetLift||!this.canEnter(door.entrance))continue
+      const {side}=doorCoordinates(door.threshold,at)
+      if(side<0||side>1.3)continue
+      const action=door.contact.interaction?.(at,apply)
+      if(action)return action
+    }
+  }
+  advanceStreetLifts(p:WalkPose,dt:number){
+    for(const door of this.nearby(p)){
+      if(door.streetLift)door.contact.advanceSupport?.([p.x,p.y,p.z],dt)
+    }
   }
   pavement(from:Point,x:number,z:number){
     const options=this.bins.get(portalCell(x,z))??[]

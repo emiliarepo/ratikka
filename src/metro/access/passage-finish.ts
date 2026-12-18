@@ -117,7 +117,7 @@ export function passageFinish(art:Batch,colours:Materials,height:number){
       const mid=(t+u)/2,k=.029/len
       panel(t,mid,0,1,height,colours.ceiling,[.56,.6,1.04,1.01])
       panel(mid,u,0,1,height,colours.ceiling,[1.01,1.04,.58,.56])
-      const fins=Math.ceil(len*(u-t)/.125)
+      const fins=s.skirt==='metal'?0:Math.ceil(len*(u-t)/.125)
       for(let j=0;j<fins;j++){
         const x=t+(u-t)*j/fins
         panel(x,x+.016/len,0,1,height-.009,0x706e68)
