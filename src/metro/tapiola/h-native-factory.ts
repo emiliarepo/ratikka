@@ -53,6 +53,13 @@ export const tapiolaHFactory:NativeStreetFactoryGroup={
       streetStart:hApproachPavement,streetStartBearing:Math.atan2(first[0]-hApproachPavement[0],hApproachPavement[2]-first[2]),
       streetName:'Rossinmäenpolku · Helmakuja',roomName:'Helmakuja H',
       contains:inside,terrainCut:()=>'',
+      streetSurface(x,z,y){
+        const fit=source.fit
+        if(Number.isFinite(y)||!fit||!mounted(fit,station,portal)||!fit.city.ground.tiles.has(hApproachCell))return
+        const height=hApproachThreshold.point[1]
+        if(Math.hypot(x-hApproachThreshold.point[0],z-hApproachThreshold.point[2])<2.2)
+          return fit.city.tapiola?.surface(x,z,height)??undefined
+      },
       contact:{floor(from,x,z){
         const fit=source.fit
         if(!fit||!inside([x,from[1],z])||!mounted(fit,station,portal)||!fit.city.ground.tiles.has(hApproachCell))return
