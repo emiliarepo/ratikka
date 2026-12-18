@@ -243,7 +243,7 @@ function granite(){
   texture.wrapS=texture.wrapT=RepeatWrapping;texture.anisotropy=4
   return texture
 }
-export function createLauttasaariStreet(quality:'light'|'high',station:Station,withMall=false,withBIncline=false,nativeMall=false){
+function lauttasaariOwners(quality:'light'|'high',station:Station,withMall:boolean,withBIncline:boolean,nativeMall:boolean){
   if(station.id!==lauttasaariStation||station.platforms||station.platform.some(p=>delta(p[1],deck)>.023))throw Error('Lauttasaari requires its packed shared island')
   const island=stationFrame(station)
   const joinA=island.world([.96,0,0]),joinB=island.world([island.length-.96,0,0]);joinA[1]=joinB[1]=deck
@@ -619,5 +619,15 @@ export function createLauttasaariStreet(quality:'light'|'high',station:Station,w
     })):[]
     return {portal,probe,join:r,principal,mallPortals}
   }
+  return approach
+}
+export function createLauttasaariStreet(quality:'light'|'high',station:Station,withMall=false,withBIncline=false,nativeMall=false){
+  const approach=lauttasaariOwners(quality,station,withMall,withBIncline,nativeMall)
   return {a:approach('A'),b:approach('B')}
 }
+
+/** The same reviewed B room and no second hall or speculative incline. */
+export function createLauttasaariMallStreet(quality:'light'|'high',station:Station){
+  return lauttasaariOwners(quality,station,true,false,true)('B')
+}
+

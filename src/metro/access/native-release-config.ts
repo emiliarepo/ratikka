@@ -1,4 +1,4 @@
-import {assembleNativeStreetRelease} from './native-release-factory.js'
+import {assembleNativeStreetRelease,type NativeStreetFactoryGroup} from './native-release-factory.js'
 import type {NativeStreetContract} from './native-activation.js'
 import {releasedEast} from '../east-access/release.js'
 import {createCentralStreetPortals} from '../central/street-portals.js'
@@ -152,7 +152,7 @@ export const remediationNativeStreetContract:NativeStreetContract={
   }
 ],
 }
-export const selectedNativeStreetRelease=assembleNativeStreetRelease(remediationNativeStreetContract,[
+export const remediationNativeStreetGroups:readonly NativeStreetFactoryGroup[]=[
   {name:'central-compass-and-k1',entrances:['n189437356','n2261292458','n1003278927','n315285956','n189440704'],
     build:quality=>createCentralStreetPortals(quality,true,true,false,false,false,true,false,true)},
   {name:'kalasatama-original-dual-lift',entrances:['n1110673069','n1721173720'],build(quality,stations){
@@ -160,4 +160,5 @@ export const selectedNativeStreetRelease=assembleNativeStreetRelease(remediation
     if(!station)throw Error('Kalasatama public lifts require the exact retained station')
     return createKalasatamaStreetA(quality,station,true,true).doors
   }},
-])
+]
+export const selectedNativeStreetRelease=assembleNativeStreetRelease(remediationNativeStreetContract,remediationNativeStreetGroups)
