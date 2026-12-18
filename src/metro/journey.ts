@@ -262,7 +262,7 @@ export class MetroJourney {
     const p=this.route.pose(this.route.stops[index].s)
     this.person.bearing=Math.atan2(p.x-this.person.x,this.person.z-p.z)
   }
-  start(options:MetroStart){
+  start(options:MetroStart,street?:{person:MetroWalker;velocity:{x:number;z:number}}){
     if(this.service.tapiola&&options.mode==='drive')throw Error('Use Ride along on the Tapiola timetable preview')
     const route=this.service.routes[options.direction]
     const station=route.stations[options.index]
@@ -283,6 +283,13 @@ export class MetroJourney {
     this.handle.power=this.handle.brake=0
     this.changes.clear()
     this.train=undefined
+    if(street){
+      if(!this.walking||!options.entrance)throw Error('A street arrival needs a walkable door')
+      this.lastEntrance=options.entrance
+      this.person=street.person
+      this.setWalkVelocity(street.velocity)
+      return
+    }
     const entrance=station.entrances.find(e=>e.id===options.entrance)??station.entrances[0]
     this.lastEntrance=entrance?.id??''
     const [x,y,z]=entrance?.landing??this.islands.get(station)!.centre

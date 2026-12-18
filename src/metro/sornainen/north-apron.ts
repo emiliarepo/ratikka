@@ -1,3 +1,6 @@
+import {concourseSigns} from '../access/concourse-signs.js'
+import {terrazzo} from '../stations/finishes.js'
+import {section as rim,unit} from '../access/passage.js'
 import {Group} from 'three'
 import {Batch,stationFrame,type Point,type Station} from '../stations/frame.js'
 import type {StationContact} from '../access/walk-surface.js'
@@ -6,11 +9,13 @@ import type {StationContact} from '../access/walk-surface.js'
 // controls. These are actual XZ observations, not surveyed floor Y.
 // The existing passenger deck remains the immutable level reference.
 // https://ahjojulkaisu.hel.fi/DAA7AC80-8E6A-CE28-A27E-77CF10500002.pdf
-const comb=[788.905,-1969.316] as const,cross=[785.532,-1964.086] as const,aisle=[783.945,-1959.453] as const
+export const longTop=[805.905,-1994.870] as const,comb=[788.905,-1969.316] as const
+export const bankHalf=2.40,lobbyWidth=4.42
+const cross=[785.532,-1964.086] as const,aisle=[783.945,-1959.453] as const
 const perimeter=[
   [729.7,-6,-1805.5709],[786.9209,-6,-1911.0496],[750.9038,-6,-1929.88],[694.2217,-6,-1824.1108]
 ] as const
-const width=2.16, head=2.77, radius=.29
+const width=2.16, head=2.97, radius=.29
 type XZ=readonly [number,number]
 type Band={a:XZ;left:XZ;right:XZ}
 type Floor=readonly [XZ,XZ,XZ,XZ]
@@ -36,8 +41,13 @@ export function createSornainenNorthApron(station:Station){
   const {world,local,length}=stationFrame(station),y=station.platform[0][1]
   const section=(u:number,v:number):XZ=>{const [x,,z]=world([u,0,v]);return [x,z]}
   const centres:XZ[]=[comb,cross,aisle,section(length+10,-.08),section(length+3,0),section(length,0)]
-  const fittedWidths=[2.44,2.47,2.32,width,width,width]
+  const fittedWidths=[lobbyWidth,3.83,2.42,width,width,width]
+  const axis=unit(longTop,comb),[left,right]=rim(comb,axis,bankHalf)
   const bands:Band[]=centres.map((p,i)=>{
+    if(i===0){
+      const [left,right]=rim(p,axis,lobbyWidth)
+      return {a:p,left,right}
+    }
     if(i>=centres.length-2){
       const u=i===centres.length-1?length:length+3
       return {a:p,left:section(u,-width),right:section(u,width)}
@@ -95,10 +105,13 @@ export function createSornainenNorthApron(station:Station){
     canSave:()=>false,
   }
   const group=new Group()
-  group.name='Sörnäinen · fitted north passenger apron (private source)'
+  group.name='Sörnäinen · northern platform passage'
   const art=new Batch(p=>p)
   const pt=(p:XZ,r:number):Point=>[p[0],y+r,p[1]]
-  const dark=0x56534e,stone=0xa6a49e,yellow=0xe1b537,soffit=0x46464a,white=0xfff5d9
+  const granite=typeof document==='undefined'?undefined:terrazzo().stone
+  const slabs=new Batch(p=>p,granite,undefined,([x,,z])=>[(x+z*.55)/3.12,(z-x*.55)/3.12])
+  const signs=concourseSigns(art,station.fi,station.sv)
+  const dark=0x4a4240,stone=0xd4cbbc,yellow=0xea9d0e,soffit=0x18181e,white=0xfff5ec
   const qu=(a:XZ,b:XZ,c:XZ,d:XZ,h:number,color:number,light?:number[])=>
     art.quad(pt(a,h),pt(b,h),pt(c,h),pt(d,h),color,light)
   for(let i=1;i<bands.length;i++){
@@ -106,27 +119,71 @@ export function createSornainenNorthApron(station:Station){
       [d.left[0]+(d.right[0]-d.left[0])*t,d.left[1]+(d.right[1]-d.left[1])*t]
     const distance=Math.hypot(a.a[0]-b.a[0],a.a[1]-b.a[1]),n=Math.ceil(distance/.84)
     const mix=(p:XZ,q:XZ,t:number):XZ=>[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]
-    for(let j=0;j<n;j++)for(const [l,r,c] of [[0,.12,dark],[.12,.475,stone],[.475,.525,dark],[.525,.88,stone],[.88,1,dark]] as const){
-      const x=j/n,z=(j+1)/n
-      qu(mix(lo(a,l),lo(b,l),x),mix(lo(a,r),lo(b,r),x),mix(lo(a,r),lo(b,r),z),mix(lo(a,l),lo(b,l),z),0,c,
-        [.9,.89,.94,.94])
+    const floor=(u:number,v:number,l:number,r:number,c:number,before:number,after:number)=>{
+      const p=(s:number,t:number)=>pt(mix(lo(a,t),lo(b,t),s),0)
+      slabs.quad(p(u,l),p(u,r),p(v,r),p(v,l),c,[before,after,after*.90,before*.87])
+    }
+    for(let j=0;j<n;j++){
+      const x=j/n,z=(j+1)/n,t=x+.27/n
+      const light=.98+.13*Math.cos(j*1.7)
+      const inset=i===1&&j<=3?0:.091
+      for(const [l,r,g,h] of [[0,.09,.43,.75],[.09,.5,.75,1.31],[.5,.91,1.31,.75],[.91,1,.75,.43]]){
+        floor(t,z,l,r,stone,g*light,h*light)
+        floor(x,t,l,r,(l===0||r===1)&&inset?stone:0x685954,g*light,h*light)
+      }
     }
     qu(a.left,b.left,b.right,a.right,head,soffit)
     for(const side of ['left','right'] as const){
-      for(const [p,q,c] of [[0,.24,dark],[.24,2.43,yellow],[2.43,head,soffit]] as const)
-        art.quad(pt(a[side],p),pt(b[side],p),pt(b[side],q),pt(a[side],q),c,[.66,.66,.83,.83])
+      const wall=(start:number,end:number,low:number,high:number,c:number)=>{
+        const u=mix(a[side],b[side],start),v=mix(a[side],b[side],end)
+        art.quad(pt(u,low),pt(v,low),pt(v,high),pt(u,high),c,[.64,.67,.95,.9])
+      }
+      wall(0,1,0,.39,dark)
+      wall(0,1,.39,.45,0x73706c)
+      wall(0,1,2.25,2.47,0xe5e2df)
+      wall(0,1,2.47,2.72,0xd42119)
+      wall(0,1,2.72,head,soffit)
+      const panels=Math.round(distance/1.53)
+      for(let j=0;j<panels;j++){
+        const start=j/panels,end=(j+1)/panels-.023/distance
+        wall(end,(j+1)/panels,.45,2.25,dark)
+        for(let r=0;r<3;r++){
+          const h=.45+r*.6
+          wall(start,end,h,h+.587,yellow)
+          wall(start,end,h+.587,h+.592,0xb46a12)
+          wall(start,end,h+.592,h+.6,soffit)
+        }
+      }
+      if(distance>9){
+        const p=lo(a,side==='left'?.005:.995),q=lo(b,side==='left'?.005:.995)
+        const [u,v]=unit(p,q),k=side==='left'?-1:1
+        for(const at of [.25,.75])signs.face(mix(p,q,at),[-v*k,u*k],y+2.473,3.55,.243,'name')
+      }
     }
-    for(let j=0;j<distance-1.05;j+=3.6){
-      const s=(j+.57)/distance,t=(j+1.3)/distance
-      qu(mix(lo(a,.39),lo(b,.39),s),mix(lo(a,.61),lo(b,.61),s),
-         mix(lo(a,.61),lo(b,.61),t),mix(lo(a,.39),lo(b,.39),t),head-.035,white,[1.65,1.65,1.65,1.65])
+    const panels=Math.max(1,Math.round(distance/2.42))
+    const strip=(s:number,t:number,l:number,r:number,h:number,c:number)=>
+      qu(mix(lo(a,l),lo(b,l),s),mix(lo(a,r),lo(b,r),s),mix(lo(a,r),lo(b,r),t),mix(lo(a,l),lo(b,l),t),h,c)
+    for(let j=0;j<panels;j++){
+      for(const t of [0,.5])strip((j+t)/panels,(j+t+.094)/panels,0,1,head-.11,0x353439)
+      for(const k of [.13,.5,.87])strip(j/panels,(j+1)/panels,k-.01,k+.01,head-.079,0x2d2c2d)
+      strip((j+.2)/panels,(j+.36)/panels,.026,.974,head-.136,0x5b5550)
+      for(let k=0;k<6;k++){
+        const w=.936/6,l=.032+k*w
+        strip((j+.226)/panels,(j+.33)/panels,l+.002,l+w-.002,head-.145,white)
+      }
     }
+    if(i===1)for(let j=0;j<52;j++){
+      const q=.075+j*.0164
+      strip(.70,.77,q,q+.007,.004,0xcac1b2)
+    }
+    if(i===3)signs.hanging(mix(a.a,b.a,.77),unit(a.a,b.a),y,2.97,
+      'platform',['A–E','Hämeentie','Tavastvägen','↑'],head)
   }
-  const dispose=art.finish(group)
+  const releaseFloor=slabs.finish(group),dispose=art.finish(group),releaseSigns=signs.finish(group)
   const result=Object.freeze({group,contact,headroom:head-.035,wallHalf:width,
-    floorY:y,stations:centres,sections:rows,toeSection:Object.freeze({left:bands[0].left,right:bands[0].right}),contains:owns,canStand,
+    floorY:y,stations:centres,sections:rows,toeSection:Object.freeze({left,right}),contains:owns,canStand,
     bodyFoot:(u:number,v:number)=>world([u,0,v]),
-    dispose(){issued.delete(result);group.removeFromParent();dispose()},
+    dispose(){issued.delete(result);group.removeFromParent();releaseFloor();granite?.dispose();dispose();releaseSigns()},
   })
   issued.set(result,station)
   return result

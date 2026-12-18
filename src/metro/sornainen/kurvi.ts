@@ -1,0 +1,92 @@
+import type {Ground} from '../../core/spatial.js'
+import {add,normal,passage,section,unit,type Plan,type Passage,type Section} from '../access/passage.js'
+import {createLiftCar} from '../access/lift-car.js'
+import type {StreetThreshold} from '../access/street-portal.js'
+import type {NativeStreetDoor} from '../access/native-activation.js'
+import type {Point} from '../stations/frame.js'
+
+const station='1000106'
+function door(label:string,entrance:string,point:Point,outward:number,halfWidth:number):NativeStreetDoor{
+  const threshold:StreetThreshold={point,outward,halfWidth}
+  return {entrance,station,label,surfaceKey:'8-0',threshold,owner:{kind:'packed',packedId:entrance},renderer:'east-station-native'}
+}
+
+// Street plan p.4 and ticket hall p.3, HMT 12.2.2021. D and E point out
+// from opposite ends of two open stairwells. The pack pins lie over the runs.
+export const kurviDoors=[
+  door('B','n12045265841',[842.91,19.86,-1997.92],1.488,1.42),
+  door('C','n269301672',[874.19,19.74,-1999.30],3.055,1.27),
+  door('D','n249348929',[850,19.81,-1969],-1.655,1.23),
+  door('E','n249348934',[909,19.33,-1972.3],1.14,1.27),
+] as const
+
+export function kurviEntrance(door:NativeStreetDoor,ground:Pick<Ground,'surface'>){
+  const {point:[x,y,z],outward,halfWidth}=door.threshold
+  const axis:Plan=[-Math.sin(outward),Math.cos(outward)]
+  const at=(d:number)=>add([x,z],axis,d)
+  const rim=(d:number)=>section(at(d),axis,halfWidth)
+  const start=at(-.72),pave=ground.surface(...start)
+  if(pave.missing||pave.blocked||!Number.isFinite(pave.y)||Math.abs(y-pave.y)>.10)
+    throw Error('Sörnäinen pavement changed at '+door.label)
+  return {door,axis,y,rim,at,street:passage(rim(-.72),rim(0),pave.y,y,{kind:'street'})}
+}
+
+export const liftXs=839,liftZ=[-1996.92,-1999] as const
+export function kurviLifts(hall:number){
+  return liftZ.map((z,i)=>{
+    const car=createLiftCar({cx:0,cz:0,depth:1,width:.95,door:.63,levels:[kurviDoors[0].threshold.point[1],hall],
+      upperSide:1,travel:7.1,name:'Vaasanpuistikko B '+(i+1),cab:'Hissi · Hiss',hint:'Lift B',
+      destinations:['Vaasanpuistikko','Lippuhalli · Biljetthall']})
+    car.group.position.set(liftXs+1,0,z)
+    car.group.rotation.y=Math.PI/2
+    const local=([x,y,w]:Point):Point=>[z-w,y,x-liftXs-1]
+    return {...car,local,z}
+  })
+}
+
+export const westJunction:Section=[[liftXs,-1995.88],[liftXs,-2007.80]]
+export function kurviPassages(hall:number,ground:Pick<Ground,'surface'>){
+  const entrances=kurviDoors.map(d=>kurviEntrance(d,ground))
+  const [b,c,d,e]=entrances
+  const sections=entrances.map(o=>o.street)
+  const caps:{a:Plan;b:Plan;y:number}[]=[]
+  const cap=(a:Plan,b:Plan,y=hall)=>caps.push({a,b,y})
+  const across=(a:Section,b:Section,walls:readonly [boolean,boolean]=[true,true])=>
+    sections.push(passage(a,b,hall,hall,{walls}))
+  const doorB:Section=[[841,-2000.04],[841,-1995.88]]
+  sections.push(passage(b.rim(0),doorB,b.y))
+  const back:Section=[[872.60,-2002.98],[875.14,-2003.20]]
+  const turn=c.rim(0)
+  sections.push(passage(turn,[back[1],back[0]],c.y,c.y,{walls:[true,false]}))
+  cap(...back,c.y)
+  const top:Section=[back[0],turn[1]]
+  const west=normal(unit(top[0],top[1]))
+  const toe:Section=[add(top[0],west,13.6),add(top[1],west,13.6)]
+  sections.push(passage(top,toe,c.y,hall,{lanes:[-1,0]}))
+
+  function well(o:typeof d){
+    const flight=4.5,landing=1.1,rise=(o.y-hall)/3
+    for(let i=0;i<3;i++){
+      const s=.45+i*(flight+landing),y=o.y-rise*i
+      sections.push(passage(o.rim(i?s-landing:0),o.rim(s),y,y,{kind:'landing',open:i===0?.45:i===1?landing:0}))
+      sections.push(passage(o.rim(s),o.rim(s+flight),y,y-rise,{kind:'shaft',open:i===0?flight:i===1?2:0}))
+    }
+    return o.rim(.45+3*flight+2*landing)
+  }
+  const lowerD=well(d),lowerE=well(e)
+  const branch:Section=[[846.6,-1999.35],[849.7,-2005.50]]
+  const elbow:Section=[[849.7,-1995.05],[855.90,-1997.0]]
+  across([[liftXs,-2000.04],westJunction[1]],branch)
+  across(branch,elbow,[true,false])
+  across([branch[1],elbow[1]],toe)
+  const south:Section=[[865.90,-1973.6],[871.8,-1979.20]]
+  across(elbow,south)
+  const fork:Section=[lowerD[1],[874.75,-1977.90]]
+  across(south,fork)
+  const join:Section=[lowerD[0],[881.6,-1974.50]]
+  across(fork,join,[false,true])
+  const bend:Section=[[883.20,-1969.98],[888.4,-1974.1]]
+  across(join,bend)
+  across(bend,[lowerE[1],lowerE[0]])
+  return {entrances,sections,caps,doorB,back,top,toe,lowerD,lowerE}
+}

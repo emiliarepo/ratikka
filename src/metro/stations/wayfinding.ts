@@ -96,3 +96,36 @@ export function exitBoard(c:Paint,y:number,height:number,exit:Exit,arrow:Arrow,x
   pair(letters?'Ulos '+letters:'Ulos','Ut  Exit',right?start+available-split:start,split-gap)
   if(fi)pair(fi,sv,right?start:start+split,available-split-gap)
 }
+
+export function hallStrip(c:Paint,y:number,height:number,fi:string,sv:string,letter?:string){
+  const half=height*.5
+  c.textBaseline='middle'
+  c.textAlign='left'
+  c.fillStyle=metroRed
+  c.fillRect(0,y,1024,half)
+  c.fillStyle=paper
+  c.fillRect(0,y+half,1024,half)
+  c.font='bold '+Math.round(half*.73)+'px Arial, sans-serif'
+  const first=Math.min(515,c.measureText?.(fi)?.width??fi.length*half*.37)
+  c.fillText(fi,10,y+half*.545,515)
+  c.font=Math.round(half*.73)+'px Arial, sans-serif'
+  c.fillText(sv,first+34,y+half*.545,972-first)
+  c.fillStyle=signBlue
+  if(letter){
+    c.fillRect(1024-half,y+half,half,half)
+    c.fillStyle=paper
+    c.textAlign='center'
+    c.font='bold '+Math.round(half*.84)+'px Arial'
+    c.fillText(letter,1024-half*.5,y+half*1.55,half*.89)
+    return
+  }
+  c.textAlign='center'
+  c.font='bold '+Math.round(half*.85)+'px Arial'
+  for(const [i,symbol] of ['↑','M','↕','♿︎'].entries()){
+    const x=(half+2)*i
+    c.fillStyle=i===1?metroRed:signBlue
+    c.fillRect(x,y+half,half,half)
+    c.fillStyle=paper
+    c.fillText(symbol,x+half*.5,y+half*(i?1.54:1.43),half*.87)
+  }
+}

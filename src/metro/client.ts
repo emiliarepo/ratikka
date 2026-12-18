@@ -1,5 +1,5 @@
 import {sourceTapiolaHInward,sourceTapiolaHOrigin,tapiolaHDepthRole} from './tapiola/h-native-factory.js'
-import {mountedSourceSornainenA,sornainenAEntrance,sornainenAStation} from './access/source-sorn-a.js'
+import {mountedSourceSornainenA,sornainenAStation} from './access/source-sorn-a.js'
 import {kulosaariNativeA as kuloPassengerOrigin} from './kulosaari/native-a.js'
 import {hApproachPavement,hApproachThreshold,hApproachCell} from './tapiola/h-approach.js'
 import {tapiolaH} from './tapiola/h-route.js'
@@ -912,7 +912,8 @@ export class MetroClient {
       c.hidden=!line||!a.settings.captions
     },Math.floor(Math.random()*0x1000000),stage,openNativeA,openNativeB,hertsi,!!this.sourceEast&&!!(nativeItis||nativeSiiliA||nativeSiiliB))
     const j=this.world.journey
-    j.start(fromSouth?{...start,entrance:AALTO_CAMPUS}:start)
+    j.start(fromSouth?{...start,entrance:AALTO_CAMPUS}:start,
+      walker&&viaStreet?{person:walker,velocity:stage.game.velocity}:undefined)
     this.nativeHertsi=hertsi
     this.nativeItis=nativeItis
     const peer=(stage.itisWestSharedPilot||this.sourceEast?.itisWest())&&(nativeItis?.door==='A'||nativeItis?.door==='B')&&
@@ -956,7 +957,7 @@ export class MetroClient {
     const sourceKala=walker&&(stage.localCorridor?.kala(start.entrance,viaStreet)??sourceKalaOrigin(registry,stage.scene,this.data,start.entrance,viaStreet))
     const nativeKulo=walker&&viaStreet&&start.entrance===stage.kulosaariNative?.entrance&&
       stage.kulosaariNative?.group.parent===stage.scene&&registry?.atStation("1000108").includes(stage.kulosaariNative)
-    const sornA=walker&&viaStreet&&start.entrance===sornainenAEntrance&&mountedSourceSornainenA(registry,stage.scene,this.data)
+    const sornA=walker&&viaStreet&&mountedSourceSornainenA(registry,stage.scene,this.data)?.doors.some(d=>d.entrance===start.entrance)
     this.sourceNativeWalk=sornA?'sornainen-a':sourceLauttis?'lauttis-west':sourceKala?'kala-a':nativeKulo?'kulosaari-a':undefined
     this.nativeWestboundRoom=registry&&stage.localCorridor&&nativeKulo&&stage.kulosaariNative?
       bindKulosaariWestPassengerStudy({registry,scene:stage.scene,data:this.data},service,stage.kulosaariNative):
@@ -973,10 +974,7 @@ export class MetroClient {
         lauttaDoors.find(d=>d.entrance===start.entrance),viaStreet))
     this.streetExit=undefined
     this.nativePassengerTrip=undefined
-    if(walker&&viaStreet){
-      Object.assign(j.person,walker)
-      j.setWalkVelocity(stage.game.velocity)
-    }else if(walker&&east){
+    if(walker&&east&&!viaStreet){
       const path=nativeSiiliA?siiliASignedRoute(east,true):nativeSiiliB?siiliBNativeRoute(east):east
       const nativeEast=this.nativeSiiliStage||nativeItis||hertsi
       const shape=hertsi?.shape??(nativeEast?stage.city.east:this.world.east)?.walker(path.station,path,stage.city.ground,!!nativeSiiliA)
@@ -991,7 +989,7 @@ export class MetroClient {
           this.itisWestShared?.fit??(nativeItis?.door==='B'?fitsItisWestLeg:nativeItis?.door==='C'?fitsItisCLeg:nativeItis?.door==='D'?fitsItisDLeg:undefined))
       if(nativeEast)j.eastWalk.adoptWalkVelocity(stage.game.velocity)
       this.eastPrepare=undefined
-    }else if(walker&&(fromOwnedKeilaG||fromSourceHelma||this.pickup)){
+    }else if(walker&&!viaStreet&&(fromOwnedKeilaG||fromSourceHelma||this.pickup)){
       Object.assign(j.person,walker)
       if(fromOwnedKeilaG||this.nativeTapiolaH)j.setWalkVelocity(stage.game.velocity)
       this.passageAt(fromOwnedKeilaG||fromSourceHelma?this.points.find(p=>p.entrance===start.entrance)!:this.pickup!,true)

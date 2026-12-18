@@ -66,7 +66,8 @@ export class Batch {
   private colors:number[]=[]
   private uv:number[]=[]
   private indices:number[]=[]
-  constructor(private world:(p:Point)=>Point,private map?:Texture,private enclosure?:Enclosure){}
+  constructor(private world:(p:Point)=>Point,private map?:Texture,private enclosure?:Enclosure,
+              private projectUV?:(p:Point)=>[number,number]){}
   quad(a:Point,b:Point,c:Point,d:Point,color:number,light=[1,1,1,1],u=1,v=1,offset=0){
     const i=this.positions.length/3,base=new Color(color)
     if(!this.map)this.panels.push(this.indices.length)
@@ -74,7 +75,8 @@ export class Batch {
       this.positions.push(...p)
       this.colors.push(base.r*light[j],base.g*light[j],base.b*light[j])
     }
-    this.uv.push(0,offset,u,offset,u,v+offset,0,v+offset)
+    if(this.projectUV)for(const p of [a,b,c,d])this.uv.push(...this.projectUV(p))
+    else this.uv.push(0,offset,u,offset,u,v+offset,0,v+offset)
     this.indices.push(i,i+1,i+2,i,i+2,i+3)
   }
   box(x:number,y:number,z:number,w:number,h:number,depth:number,color:number){

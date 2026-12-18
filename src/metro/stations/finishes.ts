@@ -2,7 +2,7 @@ import {CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
 import {exitBanks,exitBoard,stationName} from './wayfinding.js'
 import type {Station} from './frame.js'
 
-function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
+export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
   const canvas=document.createElement('canvas')
   canvas.width=w
   canvas.height=h
@@ -18,7 +18,7 @@ export function nameplate(fi:string,sv:string){
   if(typeof document!=='undefined')return paint(1024,96,c=>stationName(c,0,96,fi,sv))
 }
 
-export function finishes(){
+export function terrazzo(){
   let seed=43
   const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const stone=paint(512,512,c=>{
@@ -37,6 +37,11 @@ export function finishes(){
     }
     c.putImageData(pixels,0,0)
   })
+  return {stone,noise}
+}
+
+export function finishes(){
+  const {stone,noise}=terrazzo()
   const floor=paint(512,512,c=>{
     c.fillStyle='#b9b9b9'
     c.fillRect(0,0,512,512)
