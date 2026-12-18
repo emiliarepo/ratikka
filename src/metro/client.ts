@@ -344,6 +344,11 @@ export class MetroClient {
     if(approach&&room&&city.ground.tapiola===deck&&approach.group.parent===deck.group&&deck.group.parent===city.layers.bridges&&
        room.group.parent===city.layers.landmarks&&city.ground.tiles.has(hApproachCell))return approach
   }
+  // Shared HUD/keyboard gate: an original Stage journey never uses the
+  // legacy invisible 'skip walk' shortcut, regardless of station profile.
+  private canSkipAccessWalk(entrance:string){
+    return !this.streetSession||!this.restrictedNativeMetro&&!this.physicalDoor(entrance)
+  }
   private physicalDoor(id:string){return id===tapiolaH&&!!this.mountedTapiolaH()||this.fitKeilaA&&id===KEILA_A||this.fitAaltoA&&id===AALTO_CAMPUS||
     id===KEILA_G&&(this.keilaGArt?.group.parent===this.app.stage.scene||this.mountedKeilaG()!==undefined)||
     this.keilaFArt?.group.parent===this.app.stage.scene&&id===KEILA_F||
@@ -1537,7 +1542,7 @@ export class MetroClient {
     if(j.access&&['transfer','board','wait','doors','exits','take'].includes(name)){
       if(name==='transfer'){
         const walk=j.access
-        if(this.streetSession&&this.physicalDoor(walk.entrance))return true
+        if(!this.canSkipAccessWalk(walk.entrance))return true
         if(walk.inbound){
           const q=walk.route.sample(walk.route.length)
           Object.assign(j.person,{x:q.x,y:q.y,z:q.z,bearing:q.bearing,pitch:-.07})
@@ -1792,7 +1797,7 @@ export class MetroClient {
       if(walk.route.lift){
         if(walk.liftPrompt)buttons=btn('tapiola-lift',walk.liftPrompt,'E')
         else hint=walk.liftGoing?'Lift moving':walk.inbound?'To ticket hall and platform':'To Helmakuja'
-      }else if(this.streetSession&&this.physicalDoor(walk.entrance))hint=walk.inbound?'Follow the signs to the platform':walk.entrance===KEILA_A?'Follow the signs to Keilaniementori':walk.entrance===KEILA_G?'Follow the signs to Keilaranta':walk.entrance===KEILA_F?'Follow the signs to Keilasatama':walk.entrance===AALTO_TIETOTIE?'Follow the signs to Tietotie':'Follow the signs to Otaniementie'
+      }else if(!this.canSkipAccessWalk(walk.entrance))hint=walk.inbound?'Follow the signs to the platform':walk.entrance===KEILA_A?'Follow the signs to Keilaniementori':walk.entrance===KEILA_G?'Follow the signs to Keilaranta':walk.entrance===KEILA_F?'Follow the signs to Keilasatama':walk.entrance===AALTO_TIETOTIE?'Follow the signs to Tietotie':walk.entrance===AALTO_SOUTHEAST?'Follow the signs to Otaniementie':'Follow the signs to the street'
       else buttons+=btn('transfer','Skip walk','E')
     }else if(j.aboveMappedPlatform){
       const registry=a.stage.streetAccess?.portals
