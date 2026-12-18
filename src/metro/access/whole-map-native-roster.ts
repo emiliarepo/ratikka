@@ -4,6 +4,8 @@ import type {NativeStreetActivation,NativeStreetDoor} from './native-activation.
 import {lauttasaariWestFactory,lauttasaariWestReviewDoors} from '../west/lauttasaari-west-factory.js'
 import {centralAreaFactories,centralExpandedK1,centralK1AdditionalDoors} from './native-central-area.js'
 import {prepareSourceSornainenA,sourceSornainenADoor} from './source-sorn-a.js'
+import {prepareSourceKulosaariA,sourceKulosaariADoor} from '../kulosaari/native-a.js'
+import {ruoholahtiWestPublic} from './native-ruoholahti-area.js'
 
 /** One composed roster consumed by normal startup after exact app/world
  * admission. A new component needs ordinary-input evidence of its street,
@@ -18,25 +20,39 @@ const lauttisWest:OwnedStreetRoom={...lauttasaariWestFactory,doors:lauttasaariWe
 const centralStation='1000103'
 const centralBase=remediationNativeStreetContract.doors.filter(d=>d.station===centralStation)
 const incidentOtherGroups=remediationNativeStreetGroups.filter(g=>g.name!=='central-compass-and-k1')
-export const reviewedCorridorRoomAdditions:readonly OwnedStreetRoom[]=[lauttisWest,...centralAreaFactories]
+export const reviewedCorridorRoomAdditions:readonly OwnedStreetRoom[]=[lauttisWest,...centralAreaFactories,ruoholahtiWestPublic]
 const staticContract={
   ...remediationNativeStreetContract,
   doors:[...remediationNativeStreetContract.doors,...centralK1AdditionalDoors,...reviewedCorridorRoomAdditions.flatMap(group=>group.doors)],
 }
 const staticGroups=[centralExpandedK1(centralBase),...incidentOtherGroups,...reviewedCorridorRoomAdditions]
 export const synchronousCorridorRooms=assembleNativeStreetRelease(staticContract,staticGroups)
-const wholeContract={...staticContract,doors:[...staticContract.doors,sourceSornainenADoor]}
+const wholeContract={...staticContract,doors:[...staticContract.doors,sourceSornainenADoor,sourceKulosaariADoor]}
 export const wholeMapNativeStreetRelease:NativeStreetActivation={
   contract:wholeContract,
   build(){throw Error('Whole-map street roster must prepare against the original city before mounting')},
   async prepare({files,metro,scene,footing,surfaceKeys}){
     const sorn=await prepareSourceSornainenA(files,metro,scene,footing,surfaceKeys)
+    const previous={stations:metro.stations,directions:metro.directions}
+    let kulo:Awaited<ReturnType<typeof prepareSourceKulosaariA>>|undefined
+    const dispose=()=>{
+      if(kulo&&metro.stations===kulo.stations&&metro.directions===kulo.directions)
+        Object.assign(metro,previous)
+      kulo?.dispose();sorn.dispose()
+    }
     try{
-      const {build}=assembleNativeStreetRelease(wholeContract,[...staticGroups,sorn.factory])
-      // Async sources expose original bytes for only a known, exact tile
-      // before the owner applies its existing registered fit in CityView.
-      const sealed=new Set(sorn.tileKeys)
-      return {build,tileBytes:key=>sealed.has(key)?sorn.tileBytes(key):undefined,dispose:sorn.dispose}
-    }catch(error){sorn.dispose();throw error}
+      const grade=kulo=await prepareSourceKulosaariA(files,metro,scene,footing,surfaceKeys)
+      const owners=[sorn,grade] as const
+      const tileOwner=new Map<string,(typeof owners)[number]>()
+      for(const owner of owners)for(const key of owner.tileKeys){
+        if(tileOwner.has(key))throw Error('Two native rooms claim the same source tile')
+        tileOwner.set(key,owner)
+      }
+      const {build}=assembleNativeStreetRelease(wholeContract,[...staticGroups,...owners.map(p=>p.factory)])
+      // One shared Metro data object: only the verified grade changes, not
+      // the timetable, service, stop objects, journey or scene.
+      metro.stations=grade.stations;metro.directions=grade.directions
+      return {build,tileBytes:key=>tileOwner.get(key)?.tileBytes(key),dispose}
+    }catch(error){dispose();throw error}
   },
 }

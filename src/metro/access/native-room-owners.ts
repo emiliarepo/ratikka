@@ -1,3 +1,5 @@
+import {fitsKulosaariPassengerIsland,sourceKulosaariADoor} from '../kulosaari/native-a.js'
+import {ruoholahtiWestPublic} from './native-ruoholahti-area.js'
 import {mountedSourceSornainenA,sornainenAEntrance} from './source-sorn-a.js'
 import {centralAreaFactories,mountedCentralK1Additional} from './native-central-area.js'
 import {KEILA_G} from '../keilaniemi/geometry.js'
@@ -78,6 +80,10 @@ export function mountedNativeStreetEntry(portals:StreetPortals|undefined,scene:S
   const sorn=id===sornainenAEntrance?mountedSourceSornainenA(portals,scene,data):undefined
   if(sorn)return {kind:'sornainen-a',portal:sorn.door} as const
   const exact=portals.doors.find(d=>d.entrance===id)
-  if(exact&&centralAreaFactories.some(g=>g.mounted(portals,scene,data,exact)))
+  const kulo=sourceKulosaariADoor
+  const island=id===kulo.entrance?data.stations.find(s=>s.id===kulo.station):undefined
+  if(exact&&island&&fitsKulosaariPassengerIsland(exact,island)&&ownsNativeStreetRenderer(portals,scene,data,exact,kulo.renderer))
+    return {kind:'kulosaari-a',portal:exact} as const
+  if(exact&&[...centralAreaFactories,ruoholahtiWestPublic].some(g=>g.mounted(portals,scene,data,exact)))
     return {kind:'original-station-room',portal:exact} as const
 }

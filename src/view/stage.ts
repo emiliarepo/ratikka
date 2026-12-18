@@ -1,3 +1,7 @@
+import {harbourNativeSeaCut} from '../metro/west/ruoholahti-street.js'
+import {ruoholahtiWestPublic} from '../metro/access/native-ruoholahti-area.js'
+import {prepareSourceHertsiArt} from '../metro/access/local-hertsi-art.js'
+import {sourceKulosaariADoor} from '../metro/kulosaari/native-a.js'
 import {hakaniemiNorthPublic,kamppiDPublic,universitySharedPublic} from '../metro/access/native-central-area.js'
 import type {prepareLocalCorridor} from '../metro/access/local-corridor-owner.js'
 import {createKulosaariNativeA,fitKulosaariPrivate,kuloTiles} from "../metro/kulosaari/native-a.js"
@@ -213,6 +217,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const localCorridor=noLocalCorridor()
   let portals:StreetPortals|undefined=localCorridor?.registry
   let preparedStreet:PreparedNativeStreetStage|undefined
+  let sourceHertsi:Awaited<ReturnType<typeof prepareSourceHertsiArt>>|undefined
   if(localCorridor)metro=localCorridor.metro
   const kuloRelease=await releaseP
   const kuloLayout=!localCorridor&&local&&exactManifest?fitKulosaariPrivate(metro,kuloRelease,location):undefined
@@ -246,10 +251,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         new Set(admission.doors.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
         new Set(admission.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
       registerNativeStreetRenderers(portals,scene,metro,location,{revision:cityRevision,appSource:metroSource},publicStreet.contract)
+      if(preparedStreet&&kuloRelease){
+        const exactPortals=portals
+        sourceHertsi=await prepareSourceHertsiArt(kuloRelease,metro,scene,t=>exactPortals.fitTile(t))
+        if(sourceHertsi.tileKeys.some(k=>preparedStreet?.tileBytes(k)))throw Error('Native train art overlaps a street source tile')
+        kulosaariNative=portals.doors.find(d=>d.entrance===sourceKulosaariADoor.entrance)
+      }
     }catch(error){
       disposeUnadmittedNativeStreet(candidates)
       preparedStreet?.dispose()
-      preparedStreet=undefined
+      preparedStreet=undefined;sourceHertsi=undefined;kulosaariNative=undefined
       portals=undefined
       // A bad fit fails the native roster as one unit; the original city,
       // timetable, and tram modes remain available instead of half a room.
@@ -290,6 +301,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const stagedHaka=nativeCenter&&hakaniemiNorthPublic.staged(portals,scene,nativeCenter)
   const stagedKamppi=nativeCenter&&kamppiDPublic.staged(portals,scene,nativeCenter)
   const stagedUniversity=nativeCenter&&universitySharedPublic.staged(portals,scene,nativeCenter)
+  const stagedHarbour=nativeCenter&&ruoholahtiWestPublic.staged(portals,scene,nativeCenter)
   const hakaniemiNativeDepth=!!stagedHaka||!!exactManifest&&localHakaniemiNativeDepth(cityRevision,location)&&
     !!portals?.componentsAt(hakaniemiNativeStation).some(d=>d.additionalStationRoomCuts&&d.contact.advanceSupport)
   const kamppiEastNativeDepth=!!stagedKamppi||!!exactManifest&&localKamppiEastNativeDepth(cityRevision,location)&&
@@ -300,7 +312,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const hShaft=!!exactManifest&&!!metro&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&
     fitsHApproach({stations:metro.stations,helmakuja:metro.helmakuja})
   const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===universityDepthOwner?d.seaCut?.()??'':'').join('')+aSea+bSea+gSea+fSea+
-    (hakaniemiNativeDepth?hakaniemiNativeSeaCut():'')+(kamppiEastNativeDepth?kamppiEastNativeSeaCut():'')+(hShaft?hShaftSeaCut():''))
+    (hakaniemiNativeDepth?hakaniemiNativeSeaCut():'')+(kamppiEastNativeDepth?kamppiEastNativeSeaCut():'')+(hShaft?hShaftSeaCut():'')+(stagedHarbour?harbourNativeSeaCut():''))
   const centralStreet=portals&&centralDoors.length?{portals,doors:centralDoors,
     bank:(await import('../metro/central/mapped-bank.js')).createMappedCentralBank(quality,true,
       new Set(centralDoors.flatMap(d=>d.entrance===centralStreetDoor?['A' as const]:d.entrance==='n2261292458'?['B' as const]:[])),
@@ -323,7 +335,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const g=localCorridor?localCorridor.keilaG.fitTile(a):gFit?fitKeilaGWallTile(a):a
       const f=fFit?fitKeilaFWallTile(g):g
       const b=localCorridor?.aaltoB.fitTile(f)??f
-      return localCorridor?localCorridor.hertsi.fitTile(b):b
+      return localCorridor?localCorridor.hertsi.fitTile(b):sourceHertsi?sourceHertsi.fitTile(b):b
     }:undefined,
     portals?.ownsArtwork('1000104','n4435014124')??false,portals?.ownsArtwork('1000104','n3083184147')??false,
     centralDoors.some(d=>d.entrance==='n315279614'),kalaDoors.some(d=>d.aboveGround),
@@ -333,8 +345,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     nativeKalaFit||(qaFlags.has('kalasatama-south-lift')&&kalaDoors.some(d=>d.contact.advanceSupport)),
     !!exactManifest&&localItisBallastPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
     !!exactManifest&&localItisPlatformPlantPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
-    !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):preparedStreet?.tileBytes)
+    !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):(preparedStreet||sourceHertsi)?(key=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key)):undefined)
   localCorridor?.hertsi.mount(city.layers.landmarks)
+  sourceHertsi?.mount(city.layers.landmarks)
   // Detached eastern approaches are not street collision providers in this
   // incident scope. Closed lips keep the same ordinary sidewalk, not a portal.
   const closedEast=restrictedNativeMetro?eastAccess(metro)?.routes.filter(r=>!portals?.canEnter(r.id)):undefined

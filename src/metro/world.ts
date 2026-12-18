@@ -1,3 +1,5 @@
+import {nativeRuoholahtiFrame} from './access/native-ruoholahti-area.js'
+import {ruoholahtiStreetStation} from './west/ruoholahti-street.js'
 import {mountedSourceSornainenA,sornainenAStation} from './access/source-sorn-a.js'
 import {bindManualFinalSill,m300SillBodySweep} from './access/manual-final-sill-study.js'
 import {nativeManualTerminalReceivers} from './access/native-manual-terminal-receiver.js'
@@ -137,6 +139,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     quality,!!data.helmakuja,data.stations,openings,nativeAaltoARoom,stage.city.tapiolaRoom,nativeAaltoBRoom,sornA?.apron)
   const sornIsland=sornA&&data.stations.find(s=>s.id===sornainenAStation)
   const sornRoom=sornIsland&&exactCompiledIsland(stations,sornIsland)
+  const harbourIsland=data.stations.find(s=>s.id===ruoholahtiStreetStation)
+  const harbourRoom=harbourIsland&&exactCompiledIsland(stations,harbourIsland)
+  const harbourHost=new T.Group()
+  harbourHost.name='Ruoholahti original platform and live Metro actors in the city Stage'
   // This ownership grant has no detached copy to render or walk against.
   const east=hertsiWalk?undefined:atlas?.scene(quality)
   if(east)scene.add(east.group)
@@ -427,6 +433,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const wantsSorn=j.walking&&j.station.id===sornainenAStation&&routeOwnsStage
     const nativeSorn=wantsSorn&&keepStreetSession&&!!sornRoom&&!!sornA&&mountedSourceSornainenA(street?.portals,stage.scene,data)===sornA
     if(wantsSorn&&!nativeSorn)return
+    const wantsHarbour=keepStreetSession&&stage.restrictedNativeMetro&&j.walking&&j.station.id===ruoholahtiStreetStation
+    const nativeHarbour=wantsHarbour&&!!harbourRoom&&nativeRuoholahtiFrame(street?.portals,stage.scene,data,true,j.station.id)
+    if(wantsHarbour&&!nativeHarbour)return
     const nearStreet=j.walking&&doors.some(d=>d.contains(position)&&(d.streetSight?.(position)??true))
     const aboveStreet=j.walking&&(routeOwnsStage||doors.some(d=>d.aboveGround))
     // An elevated station can still overlook the street from all levels.
@@ -699,8 +708,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       finally{host.removeFromParent();scene.add(...objects)}
       return
     }
-    if(nativeHaka||nativeKamppi||nativeCentral||nativeUniversity||nativeSorn){
-      const [room,host]=nativeSorn?[sornRoom!,stageMetro]:nativeUniversity?[universityRoom!,stageUniversity]:nativeHaka?[hakaRoom!,stageHaka]:nativeCentral?[centralRoom!,centralSelected?.label==='A'?stageCompass:stageCentral]:[kamppiRoom!,stageKamppi]
+    if(nativeHaka||nativeKamppi||nativeCentral||nativeUniversity||nativeSorn||nativeHarbour){
+      const [room,host]=nativeHarbour?[harbourRoom!,harbourHost]:nativeSorn?[sornRoom!,stageMetro]:nativeUniversity?[universityRoom!,stageUniversity]:nativeHaka?[hakaRoom!,stageHaka]:nativeCentral?[centralRoom!,centralSelected?.label==='A'?stageCompass:stageCentral]:[kamppiRoom!,stageKamppi]
       const objects=[room,tunnels.group,crowd.group,displays.group,exchange.group,...[...cars.values()]
         .flatMap(car=>[car.model.group,...car.riders?[car.riders.group]:[]])]
       if(drawMetroInNativeStage(display,stage.scene,host,objects,sharedFrame))camera.copy(stage.camera,false)
