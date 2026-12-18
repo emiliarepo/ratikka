@@ -1,3 +1,4 @@
+import {northBalconySeam,southBalconyB} from './east-north-balcony.js'
 import {CanvasTexture,Group,SRGBColorSpace,type Mesh,type MeshBasicMaterial} from 'three'
 import {escalatorHeight,escalatorSpeed,createEscalator} from '../escalator/index.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
@@ -47,9 +48,10 @@ export function centralKaivotaloContains(p:Point){
 export function centralKaivotaloTerrainCut(x?:number,z?:number,size=0){
   // Follow the completed stair void, not the whole block or an off-axis
   // rectangle. The low run still showed a grass slice in the arcade view.
-  if(x!==undefined&&z!==undefined&&(x> -304.4||x+size< -313.1||z> -26.42||z+size< -38.8))return ''
+  if(x!==undefined&&z!==undefined&&(x> -304.4||x+size< -317||z> -26.42||z+size< -38.8))return ''
   return `{vec2 p=worldPos.xz-vec2(${kaivotaloFoot[0].toFixed(6)},${kaivotaloFoot[2].toFixed(6)});
     float s=dot(p,vec2(${tx.toFixed(7)},${tz.toFixed(7)})),d=dot(p,vec2(${(-tz).toFixed(7)},${tx.toFixed(7)}));
+    if(worldPos.x > -316.71 && worldPos.x < -310.58 && worldPos.z > -27.8 && worldPos.z < -26.24 || worldPos.x > -316.71 && worldPos.x < -314.69 && worldPos.z > -34. && worldPos.z < -27.77)discard;
     if(s > -.40 && s < ${(kaivotaloRun+.17).toFixed(7)} && d > -3.60 && d < 3.03)discard;
   }`
 }
@@ -62,7 +64,7 @@ export function centralKaivotaloSeaCut(){
     if((s >= -1.6 && s <= ${kaivotaloRun.toFixed(7)} && d >= -3.63 && d <= 3.02) || ${rects})discard;
   }`
 }
-export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBalcony=false){
+export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBalcony=false,openSouth=false){
   const group=new Group(),g=new Batch(kaivotaloWorld),gallery=new Batch(q=>q)
   group.name='Rautatientori · real access B at Kaivotalo'
   const belt=createEscalator({run:kaivotaloRun,rise,width:3.6,quality,lanes:2})
@@ -113,6 +115,7 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
     door.box(k*1.95,-.035,.035,1.24,.25,.107,0x767976)
     const a=k*1.36,b=k*2.52
     glass.quad([a,.218,.019],[b,.218,.019],[b,2.338,.019],[a,2.338,.019],0x91a0a4)
+    if(k<0&&sharedWestBalcony)continue
     door.box(k*1.31,.04,.46,.066,2.28,.9,trim)
     const x=k*1.3
     glass.quad([x,.11,.04],[x,.11,.86],[x,2.28,.86],[x,2.28,.04],0x91a0a4)
@@ -126,7 +129,7 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
   // Assemble the rectangular gallery union with walls only on exterior
   // edges. Its north end opens at the physically correct high side bank.
   const xs=[...new Set(balcony.flatMap(r=>[r[0],r[1]]))].sort((a,b)=>a-b)
-  const zs=[...new Set([...balcony.flatMap(r=>[r[2],r[3]]),...sharedWestBalcony?[-50.91,-48.79]:[]])].sort((a,b)=>a-b)
+  const zs=[...new Set([...balcony.flatMap(r=>[r[2],r[3]]),...sharedWestBalcony?[-50.91,-48.79]:[],...openSouth?[southBalconyB.north[2],southBalconyB.south[2]]:[]])].sort((a,b)=>a-b)
   for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
     const a=xs[i],b=xs[i+1],c=zs[j],d=zs[j+1],x=(a+b)/2,z=(c+d)/2
     if(!inBalcony(x,z))continue
@@ -135,7 +138,7 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
     const wall=(l:number,m:number,n:number,o:number)=>
       gallery.quad([l,galleryY-.04,m],[n,galleryY-.04,o],[n,galleryY+2.8,o],[l,galleryY+2.8,m],0x998e84)
     if(!inBalcony(a-.01,z)&&!(sharedWestBalcony&&a===-314.22&&z>-50.91&&z<-48.79))wall(a,c,a,d)
-    if(!inBalcony(b+.01,z)&&!(b===-311.85&&z<-48.12))wall(b,d,b,c)
+    if(!inBalcony(b+.01,z)&&!(openSouth&&b===-310&&z>southBalconyB.north[2]&&z<southBalconyB.south[2])&&!(b===-311.85&&z<-48.12))wall(b,d,b,c)
     if(!inBalcony(x,c-.01))wall(b,c,a,c)
     if(!inBalcony(x,d+.01)&&d!==-37.35)wall(a,d,b,d)
     if(b-a>.9&&d-c>.9)gallery.box(x,galleryY+2.74,z,Math.min(b-a-.2,.78),.038,.46,light)
@@ -169,7 +172,8 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
         return Math.abs(y-from[1])<=.204?y:undefined
       }
       if(s>0&&s<kaivotaloRun&&d<-1.8&&d>=-1.92)return
-      return probe.contact(from,x,z)
+      if(sharedWestBalcony&&s>=kaivotaloRun&&s<threshold&&d>1.91&&d<=2.25&&Math.abs(from[1]-streetY)<.18)return streetY
+      return probe.contact(from,x,z,openSouth?(_,u,v)=>northBalconySeam(u,v,southBalconyB,true):undefined)
     },
     obstructed(from,to){return probe.body(from,to,false)},
     carry(p){

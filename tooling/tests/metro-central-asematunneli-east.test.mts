@@ -1,9 +1,16 @@
+import {approach,geometry,geometryDir,walkingRoom} from './fixtures/metro-geometry.mjs'
+import {centralBankContains,centralBankRun,centralBankWorld,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
+import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
+import {joinStationContact} from '../web/metro/access/street-portal.js'
+import type {Plan} from '../web/metro/access/passage.js'
+
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {StationWalkSurface,stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
 import {asemaEastApproaches,asemaEastContains,asemaK1Walks,asemaKInteriorWaypoints,asemaKThreshold,asemaJRailSocket,asemaNorthBalconySocket,asemaLApron,asemaLInteriorWaypoints,asemaLThreshold,
   asemaKTerrainCut,asemaPlanWorld,createEastAsematunneli} from '../web/metro/central/asematunneli-east.js'
 import {railwayHallFrame,railwayHallJWalk} from '../web/metro/central/railway-hall-j.js'
+import {createCentralKaivotaloAccess} from '../web/metro/central/kaivotalo-access.js'
 import {createCentralUpperAccess} from '../web/metro/central/upper-access.js'
 import {createEastNorthBalcony,northBalconyA} from '../web/metro/central/east-north-balcony.js'
 import type {Point} from '../web/metro/stations/frame.js'
@@ -165,7 +172,6 @@ test('unmounted north seams remain solid and the same-level balcony never claims
 })
 
 test('exact A→K game seam clears the older upper north wall without opening its lower edge',async()=>{
-  const {createMappedCentralBank,centralBankWorld}=await import('../web/metro/central/mapped-bank.js')
   const old=createMappedCentralBank('light',true,new Set(['A','B']))
   const allowed=createMappedCentralBank('light',true,new Set(['A','B']),true)
   try{
@@ -178,4 +184,88 @@ test('exact A→K game seam clears the older upper north wall without opening it
     const far=centralBankWorld([40.55,21.2,-12.80]),away=centralBankWorld([40.55,21.2,-13.57])
     assert.equal(allowed.contact.obstructed(far,away),true,'do not remove the north wall farther down')
   }finally{old.dispose();allowed.dispose()}
+})
+
+test('both granite lanes and both outer belts join K1 directly to Kompassitaso',()=>{
+  const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
+  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const contact=joinStationContact(east.contact,bank.contact)
+  try{
+    for(const d of [-2.84,-.74,.76,2.52]){
+      const at=(s:number,h:number)=>centralBankWorld([centralBankRun+s,h,d])
+      const start=at(8,17.8),end=at(41,21.2),p=pose(start)
+      follow(p,end,contact,60)
+      follow(p,start,contact,60)
+    }
+  }finally{bank.dispose();east.dispose()}
+})
+
+test('native Central street lifts and Kaivokatu stairs support off-centre return walks',{skip:!geometryDir},async()=>{
+  const city=geometry(['-2_-1','-1_-1','-3_0'])
+  const doors=createCentralStreetPortals('light',true,true,true,true,true,true,true,true,true,true)
+  const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
+  const start=walkingRoom(city,doors,{contact:bank.contact,contains:centralBankContains})
+  const get=(letter:string)=>doors.find(d=>d.label===letter)!
+  const source=city.ground.tiles.get('-2_-1')!
+  try{
+    const fitted=await get('P').fitTile!(source)
+    assert.ok(fitted.buildings.find(b=>b.id==='b740372')?.renderTri)
+    for(const offset of [-.15,.15]){
+      function roundTrip(letter:string,height:number,path:(Plan|number)[],distance=1.6){
+        const door=get(letter),w=start(door,offset,offset<0?0:1,distance)
+        w.walk(path)
+        assert.ok(Math.abs(w.person.y-height)<.05,letter+' reached '+w.person.y)
+        w.walk(path.slice(0,-1).reverse())
+        w.go(approach(door.threshold,distance,offset))
+        assert.deepEqual(w.crossings,['in '+letter,'out '+letter])
+      }
+      for(const letter of ['Q','R'])roundTrip(letter,-.8,[-.1,-11.7,-14].map(s=>approach(get(letter).threshold,s,offset)))
+      roundTrip('P',-.8,[[-190,-39.55+offset],[-191.05+offset,-38.65],[-191.05+offset,-36.9],7,
+        [-191.05+offset,-36.9],[-191.05+offset,-34.53],[-202.4,-35.55],[-202.5,-39.6],[-206,-39.2+offset]])
+      roundTrip('P',-.8,[[-190,-39.55+offset],[-191.85,-38.75+offset],[-201.97,-38.75+offset],[-206,-39.2+offset]])
+      roundTrip('A',-.8,[[-317+offset,-91.5],[-319.65,-89],[-319.65,-86.35],[-320.12,-86.35],7,
+        [-319.65,-86.35],[-319.65,-74],[-316,-74]])
+      const d=(s:number,v=2.19):Plan=>[-445.63+(-9.37*s-7.18*(v+offset))/11.804,4.56+(7.18*s-9.37*(v+offset))/11.804]
+      roundTrip('D',2.56,[d(12),d(8.15),d(6.12),8,d(6.12),d(4),d(1.3,2.34),[-446.77,2.17],[-445.52,2.65],[-444,3.8]])
+      roundTrip('A',-22,[[-317+offset,-91.5],[-319.65+offset,-89],[-319.65+offset,-86.35],10,
+        [-319.65+offset,-86.35],[-319.65+offset,-79],[-303.7+offset,-79],[-303.7+offset,-72],
+        [-302.7,-66.2],[-308.6,-64.85],[-310+offset,-65.1],[-310+offset,-66.7],18,[-310+offset,-66.7],[-310+offset,-69]])
+      roundTrip('B',-22,[[-308.5+offset,-26.91],[-315.7+offset,-26.91],[-315.7+offset,-28.75],18,
+        [-315.7+offset,-41.15],[-315.7+offset,-44.45],[-302.4+offset,-44.45],[-302.4+offset,-51],
+        [-302.3+offset,-54],[-308.6,-55.5],[-310+offset,-55.3],[-310+offset,-53.7],18,[-310+offset,-53.7],[-310+offset,-51.4]],.92)
+    }
+  }finally{
+    bank.dispose()
+    for(const component of new Map(doors.map(d=>[d.group,d])).values())component.dispose()
+  }
+})
+
+test('empty calls stop at the right side of the three-level A shaft and leave waiting feet on the landing',()=>{
+  const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
+  const c=bank.contact
+  try{
+    for(const [y,z] of [[-.8,-84.7],[-4.2,-84.7],[4.14,-88]]){
+      const foot:Point=[-319.60,y,z]
+      assert.equal(c.interaction?.(foot)?.label,'Call lift')
+      assert.equal(c.interaction?.(foot,true)?.handled,true)
+      for(let i=0;i<630;i++)assert.equal(c.advanceSupport?.(foot,1/60),undefined)
+      assert.equal(c.interaction?.(foot)?.hint,'Lift · enter the cabin')
+      assert.equal(c.ownsFloor?.([-319.65,y,-86.35]),true)
+      const other=y===-.8?-4.2:-.8
+      assert.equal(c.ownsFloor?.([-319.65,other,-86.35]),false)
+    }
+  }finally{bank.dispose()}
+})
+
+test('south balcony runs directly from Kaivotalo B into K1 without crossing the lower hall',()=>{
+  const b=createCentralKaivotaloAccess('light',true,true)
+  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const contact=joinStationContact(east.contact,b.contact)
+  try{
+    for(const d of [-.68,.64]){
+      const walk:Point[]=[[-312,-.8,-44.3+d],[-290,-.8,-45.28+d],[-265.5,-.8,-49.85+d],[-262,-.8,-49.85+d]]
+      const p=pose(walk[0])
+      for(const to of [...walk.slice(1),...walk.slice(0,-1).reverse()])follow(p,to,contact,60)
+    }
+  }finally{b.dispose();east.dispose()}
 })

@@ -1,4 +1,6 @@
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {createLiftCar} from '../access/lift-car.js'
+import {joinStationContact} from '../access/street-portal.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
 import type {StationContact} from '../access/walk-surface.js'
@@ -39,20 +41,22 @@ function flight([x,,z]:Point):XZ{
   const a=x-bottom[0],b=z-bottom[2]
   return [a*tx+b*tz,-a*tz+b*tx]
 }
-// Everyone arrives at one vestibule; the real lift doors face different
-// directions on levels 0 and -1 (OSM w470014072). This build intentionally
-// keeps them shut; the guarded lift branch does not masquerade as step-free.
 export const simonkatuDLift={way:'w470014072',upper:[-452.75,floor0(-452.75,7.27),7.27] as Point,
   lower:[-450.88,floor1,5.83] as Point}
+const carS=6.12,carD=2.19,carDepth=1.18,carWidth=.87
+const carLocal=(p:Point):Point=>{
+  const [s,d]=flight(p)
+  return [carD-d,p[1],s-carS]
+}
 const [J0,J1,J2]=lasipalatsiDSeam
 const lowerA=at(0,floor1,-half),lowerB=at(0,floor1,half)
 const bendA:Point=[-440.84,floor1,2.45],bendB:Point=[-441.51,floor1,-.31]
 const leg:Point[]=[lowerA,lowerB,bendB,bendA]
 const hall:Point[]=[bendB,[-429.7,2.54,-.88],J0,J1,J2,[-428.6,2.55,3.18],bendA]
 const liftJoinA:Point=lerp(lowerB,bendB,.02),liftJoinB:Point=lerp(lowerB,bendB,.50)
-const liftBend:Point=[-446.91,floor1,2.83],liftDoor=simonkatuDLift.lower
-const lowerLift:Point[]=[liftJoinA,liftJoinB,[-445.92,floor1,1.88],[-450.25,floor1,4.80],
-  liftDoor,[-451.5,floor1,6.22],[-447.38,floor1,4.06],liftBend]
+const liftBend:Point=[-446.91,floor1,2.83]
+const lowerLift:Point[]=[liftJoinA,liftJoinB,[-446.18,floor1,1.11],[-450.25,floor1,4.22],
+  at(carS-carDepth,floor1,carD+.96),at(carS-carDepth,floor1,carD-.96),[-447.38,floor1,4.06],liftBend]
 
 const HALLS=[leg,hall,lowerLift]
 const polyIn=(p:readonly Point[],x:number,z:number)=>{
@@ -75,8 +79,10 @@ function clip(poly:readonly Point[],dist:(p:Point)=>number){
 const raised=shell.map(([x,,z]):Point=>[x,floor0(x,z),z])
 const d=(p:Point)=>flight(p)[1],s=(p:Point)=>flight(p)[0]
 const mids=clip(clip(raised,p=>half-d(p)),p=>half+d(p))
+const upperWing=clip(raised,p=>d(p)-half)
 const upperFloors=[
-  clip(raised,p=>d(p)-half),clip(raised,p=>-half-d(p)),clip(mids,p=>s(p)-run),
+  clip(upperWing,p=>s(p)-carS-carDepth),clip(upperWing,p=>carS-carDepth-s(p)),
+  ...[-1,1].map(k=>clip(clip(clip(upperWing,p=>k*(d(p)-carD)-carWidth),p=>s(p)-carS+carDepth),p=>carS+carDepth-s(p))),clip(raised,p=>-half-d(p)),clip(mids,p=>s(p)-run),
 ]
 // The exact packed terrain can only be trimmed under the closed footprint
 // owned by the narrow physical well, never the surrounding roads.
@@ -86,11 +92,12 @@ export function simonkatuDTerrainCut(x?:number,z?:number,w=0){
     const b=shell[(i+1)%shell.length],u=b[0]-a[0],v=b[2]-a[2]
     return `dot(worldPos.xz-vec2(${a[0]},${a[2]}),vec2(${-v},${u}))>0.`
   }).join("&&")
-  return `{vec2 a=worldPos.xz-vec2(${bottom[0]},${bottom[2]});float j=dot(a,vec2(${tx},${tz}));float h=dot(a,vec2(${-tz},${tx}));if(j>4.65&&j<${run-.018}&&abs(h)<${half-.014}&&${inside})discard;}`
+  return `{vec2 a=worldPos.xz-vec2(${bottom[0]},${bottom[2]});float j=dot(a,vec2(${tx},${tz}));float h=dot(a,vec2(${-tz},${tx}));if((j>4.65&&j<${run-.018}&&abs(h)<${half-.014}||abs(j-${carS})<${carDepth}&&abs(h-${carD})<${carWidth})&&${inside})discard;}`
 }
 const inward=(e:Threshold,[x,,z]:Point)=>-(x-e.point[0])*e.outward[0]-(z-e.point[2])*e.outward[1]
 export function simonkatuDContains(p:Point){
   const [x,y,z]=p,[a,b]=flight(p)
+  if(Math.abs(a-carS)<=carDepth+.02&&Math.abs(b-carD)<=carWidth+.02&&y>=floor1-.18&&y<=simonkatuDLift.upper[1]+.18)return true
   if(a>=-.018&&a<=run+.018&&Math.abs(b)<half+.02&&Math.abs(y-(floor1+rise*a/run))<.33)return true
   if(Math.abs(y-floor1)<.35&&(HALLS.some(q=>polyIn(q,x,z))||lasipalatsiDJoinFoot(x,z)!==undefined))return true
   return Math.abs(y-floor0(x,z))<.31&&(upperFloors.some(q=>polyIn(q,x,z))||
@@ -150,7 +157,7 @@ export function createSimonkatuDAccess(){
       if(i===0&&k===1){
         corridorWall(a,liftJoinA,rock);corridorWall(liftJoinB,b,rock);continue
       }
-      if(i===2&&k===4){band(a,b,0,2.06,silver);band(a,b,2.06,H,ivory);continue}
+      if(i===2&&k===4)continue
       corridorWall(a,b,i===1&&k>=4?0x748477:rock)
     }
   }
@@ -242,6 +249,24 @@ export function createSimonkatuDAccess(){
   const glazing=(group.children[1] as Mesh).material as MeshBasicMaterial
   glazing.transparent=true;glazing.opacity=.34;glazing.depthWrite=false
   const probe=eastMeshProbe(group)
+  const lift=createLiftCar({cx:0,cz:0,depth:carDepth,width:carWidth,door:.56,upperSide:1,
+    levels:[simonkatuDLift.upper[1],floor1],travel:5.74,name:'Simonkatu D · Hissi',cab:'D · Hiss',
+    hint:'Hissi · Hiss',destinations:['Simonkatu · Simonsgatan','Forum']})
+  lift.group.position.set(...at(carS,0,carD))
+  lift.group.rotation.y=Math.atan2(tx,tz)
+  group.add(lift.group)
+  const car=lift.contact
+  const ride:StationContact={
+    floor(from,x,z){
+      const [u,,v]=carLocal([x,from[1],z])
+      return car.floor(carLocal(from),u,v)
+    },
+    obstructed:(p,q)=>car.obstructed(carLocal(p),carLocal(q)),
+    advanceSupport:(p,dt)=>car.advanceSupport?.(carLocal(p),dt),
+    interaction:(p,apply)=>car.interaction?.(carLocal(p),apply),
+    ownsFloor:p=>!!car.ownsFloor?.(carLocal(p)),
+    canSave:p=>!!car.canSave?.(carLocal(p)),
+  }
   const contact:StationContact={
     floor(from,x,z){
       return probe.contact(from,x,z,(p,x,z)=>{
@@ -267,6 +292,6 @@ export function createSimonkatuDAccess(){
       'D','Rautatientori','Järnvägstorget')
     if(sign)done.push(sign)
   }
-  return {group,contact,renderedFloor:probe.renderedFloor,contains:simonkatuDContains,
-    dispose(){done.forEach(d=>d());group.removeFromParent();group.clear()}}
+  return {group,contact:joinStationContact(ride,contact),update:lift.update,renderedFloor:probe.renderedFloor,contains:simonkatuDContains,
+    dispose(){lift.dispose();done.forEach(d=>d());group.removeFromParent();group.clear()}}
 }

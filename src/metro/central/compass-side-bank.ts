@@ -1,3 +1,11 @@
+import {createLiftCar} from '../access/lift-car.js'
+import {inclinedLift} from '../access/inclined-lift.js'
+import {joinStationContact} from '../access/street-portal.js'
+import {footprint} from '../access/footprint.js'
+import {concourseSigns} from '../access/concourse-signs.js'
+import {passageFinish} from '../access/passage-finish.js'
+import {add,inPassage,passage,passageCarry,passageEscalators,passageFloor,point,section,type Plan,type Section} from '../access/passage.js'
+
 import {Group} from 'three'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
@@ -77,4 +85,97 @@ export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
   return {group,contact,frame,renderedFloor:probe.renderedFloor,
     update(clock:number){belt.update(clock);group.updateMatrixWorld(true)},
     dispose(){dispose();belt.dispose();group.removeFromParent();group.clear()}}
+}
+
+// Ark-byroo 2025 pp. 76, 82 and 84. The fixed centre flight is flanked
+// by two opposed belts. The far landing meets the measured K1 perimeter.
+export const eastCompassHalf=3.6
+export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top:Section){
+  const group=new Group(),art=new Batch(p=>p)
+  group.name='Kompassitaso · Asematunneli'
+  const at=(s:number)=>add(foot,axis,s)
+  const cut=(s:number)=>section(at(s),[-axis[0],-axis[1]],eastCompassHalf)
+  const stairs=passage(cut(7.6),cut(.4),-.8,-4.2,{lanes:[-1,0,0,1]})
+  const gallery=passage(top,cut(7.6),-.8)
+  const landing=passage(cut(.4),cut(0),-4.2)
+  const sections=[stairs,gallery,landing]
+  const finish=passageFinish(art,{stone:0xf2eee7,walls:0xb09080,ceiling:0x938a7e,way:0xbeac84},3.33)
+  finish.finish(gallery,0)
+  finish.finish(stairs)
+  finish.finish(landing)
+  for(const s of [.4,4,7.6]){
+    const [x,z]=at(s)
+    art.box(x,-4.2+(s-.4)*3.4/7.2,z,.06,1.04,.06,0x939699)
+  }
+  const rail=(s:number,h:number)=>point(at(s),-4.2+(s-.4)*3.4/7.2+h)
+  art.quad(rail(.4,.99),rail(7.6,.99),rail(7.6,1.055),rail(.4,1.055),0x6a6867)
+  const signs=concourseSigns(art,'Rautatientori','Järnvägstorget')
+  for(const s of [8.6,gallery.len+6.6])
+    signs.hanging(at(s),axis,-.8,4.6,['J K L','Päärautatieasema','Centralstationen','↑'],'platform',3.33)
+  const dry=footprint(sections.map(s=>s.poly),-.8,2.53)
+  const belts=passageEscalators(group,sections,quality)
+  const dispose=[art.finish(group),finish.disposeWith(group),signs.finish(group)]
+  const find=(x:number,z:number)=>sections.find(p=>inPassage(p,[x,z]))
+  const contact:StationContact={
+    floor(from,x,z){
+      const p=find(x,z)
+      if(!p)return
+      const y=passageFloor(p,[x,z])
+      if(y!==undefined&&Math.abs(y-from[1])<.205)return y
+    },
+    obstructed(from,to){
+      if(!inPassage(stairs,[to[0],to[2]]))return false
+      const d=(to[2]-foot[1])*axis[0]-(to[0]-foot[0])*axis[1]
+      return Math.abs(d)<.21
+    },
+    carry([x,,z]){if(inPassage(stairs,[x,z]))return passageCarry(stairs,[x,z])}
+  }
+  return {group,contact,water:dry.water,contains:([x,y,z]:Point)=>y>=-4.42&&y<-.51&&!!find(x,z),update:belts.update,
+    dispose(){belts.dispose();dispose.forEach(f=>f());group.removeFromParent();group.clear()}}
+}
+
+export const compassLiftGap=[.87,3.14] as const
+const aLiftX=-319.65,bLiftX=-315.7
+const bLift=inclinedLift({head:[bLiftX,4.2,-28.75],toe:[bLiftX,-4.2,-41.15],
+  name:'Kaivotalo B',hint:'Vinohissi · Snedhiss',upper:'Kaivokatu',lower:'Kompassitaso'})
+export const bLiftWater=bLift.water
+
+export function createCompassLifts(world:(s:number,d:number)=>Point){
+  const group=new Group(),art=new Batch(p=>p)
+  group.name='Asema-aukio · Kaivotalo · Kompassitaso'
+  const finish=passageFinish(art,{stone:0xf4eee2,ceiling:0x9b9792,walls:0x96796b,way:0xb6aca7},2.86)
+  const signs=concourseSigns(art,'Rautatientori','Järnvägstorget')
+  const a=createLiftCar({cx:aLiftX,cz:-86.35,depth:1.04,width:.85,door:.55,upperSide:-1,levels:[4.14,-4.2],
+    intermediate:{y:-.8,label:'Asematunneli · Stationstunneln'},travel:7.2,name:'Asema-aukio A',cab:'Hissi A',hint:'Hissi · Hiss',
+    destinations:['Asema-aukio · Stationsplatsen','Kompassitaso · Kompassplanet']})
+  const b=bLift.create()
+  const corridor=(side:-1|1,x:number,door:number,z:number)=>{
+    const [left,right]=compassLiftGap.map(s=>world(s,side*13.2))
+    const [l,r]=[left[0],right[0]],v=(r-l)*.5
+    const end:Section=[[l,left[2]],[r,right[2]]]
+    const first:Section=[[x-.93,door],[x+.93,door]]
+    const turn:Section=[[x-v,z-side*v],[x+v,z+side*v]]
+    const last:Section=[[l,z-side*v],[r,z+side*v]]
+    signs.hanging([(x+l)*.5,z],[1,0],-4.2,2.1,'platform',side<0?
+      ['A','Asema-aukio','Stationsplatsen','↑']:['B','Kaivokatu','Brunnsgatan','↑'])
+    return [passage(first,turn,-4.2),passage(turn,last,-4.2),passage(last,end,-4.2)]
+  }
+  const gallery=[...corridor(-1,aLiftX,-85.31,-79),...corridor(1,bLiftX,-42.12,-44.45)]
+  const lobby=passage([[-310.64,-27.56],[-310.64,-26.24]],[[-316.71,-27.78],[-316.71,-26.24]],4.2,4.2,{walls:[false,true]})
+  finish.wall([-310.64,-27.56],[-314.69,-27.71],4.2,4.2)
+  finish.wall([-316.71,-27.78],[-316.71,-26.24],4.2,4.2)
+  signs.hanging([-311.64,-26.92],[-1,0],4.2,1.3,'lift',['B','Kaivokatu','Brunnsgatan','↑'],2.86)
+  gallery.push(lobby)
+  gallery.forEach(p=>finish.finish(p))
+  const dispose=[art.finish(group),finish.disposeWith(group),signs.finish(group)]
+  const probe=eastMeshProbe(group)
+  group.add(a.group,b.group)
+  const at=([x,y,z]:Point)=>gallery.find(p=>Math.abs(p.y-y)<.2&&inPassage(p,[x,z]))
+  const contact:StationContact={
+    floor:(from,x,z)=>at([x,from[1],z])?.y,
+    obstructed:(from,to)=>probe.body(from,to,false)
+  }
+  return {group,contact:joinStationContact(joinStationContact(a.contact,b.contact),contact),
+    contains:(p:Point)=>!!at(p)||a.contains(p)||b.contains(p),update:a.update,
+    dispose(){a.dispose();b.dispose();dispose.forEach(f=>f());group.removeFromParent();group.clear()}}
 }

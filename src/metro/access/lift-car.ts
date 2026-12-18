@@ -5,7 +5,7 @@ import {Group} from 'three'
 
 type CarSpec={cx:number;cz:number;depth:number;width:number;door:number;levels:readonly[number,number];
   upperSide:-1|1;travel:number;name:string;cab:string;hint:string;destinations:readonly[string,string];
-  atBottom?:boolean;streetFront?:boolean}
+  atBottom?:boolean;streetFront?:boolean;intermediate?:{y:number;label:string}}
 export function createLiftCar(spec:CarSpec){
   const {cx,cz,depth,width,door,levels}=spec,body=.215
   const group=new Group(),cab=new Group(),release:(()=>void)[]=[]
@@ -13,7 +13,26 @@ export function createLiftCar(spec:CarSpec){
   group.add(cab)
   const world=([x,y,z]:Point):Point=>[cx+x,y,cz+z]
   const steel=0x989d9b,trim=0xb0b5b4,bodywork=0x51585b,paper=0xf2e8ce
-  const motion=verticalLift(levels,spec.atBottom?1:0,spec.travel),mesh=new Batch(world),fixed=new Batch(world)
+  let motion=verticalLift(levels,spec.atBottom?1:0,spec.travel)
+  const middle=spec.intermediate
+  if(middle&&!(middle.y>levels[1]+2.7&&middle.y<levels[0]-2.7))throw Error('Insufficient clearance for intermediate landing')
+  const sideAt=(y:number):LiftFloor=>Math.abs(y-levels[0])<.14?0:1
+  function request(y:number){
+    const from=motion.state()
+    if(!middle)return motion.request(sideAt(y))
+    if(from.phase!=='ready'||from.y===y)return false
+    const down=y<from.y
+    motion=verticalLift(down?[from.y,y]:[y,from.y],down?0:1,
+      Math.max(2,spec.travel*Math.abs(from.y-y)/(levels[0]-levels[1])))
+    return motion.request(down?1:0)
+  }
+  function state(){
+    const r=motion.state()
+    if(!middle)return r
+    const level=sideAt(r.y),clear=r.doors[r.level]
+    return {...r,level,doors:[level===0?clear:0,level===1?clear:0] as const}
+  }
+  const mesh=new Batch(world),fixed=new Batch(world)
   mesh.box(0,-.045,0,2*width-.01,.045,2*depth+.01,0xa9aaa3)
   mesh.box(0,2.24,0,2*width+.03,.062,2*depth+.03,steel)
   for(const s of [-1,1]){
@@ -29,8 +48,10 @@ export function createLiftCar(spec:CarSpec){
   release.push(mesh.finish(cab))
   function side(i:LiftFloor){return i===0?spec.upperSide:-spec.upperSide}
   function plane(i:LiftFloor){return depth*side(i)}
-  for(const f of [0,1] as const){
-    const y= levels[f],z=plane(f)
+  const landings=middle?[...levels,middle.y]:levels
+  const destinations=middle?[...spec.destinations,middle.label]:spec.destinations
+  for(const y of landings){
+    const f=sideAt(y),z=plane(f)
     const b=new Batch(world)
     for(const s of [-1,1]){
       b.box(s*(door+.155),y,z,.31,2.253,.108,steel)
@@ -48,13 +69,15 @@ export function createLiftCar(spec:CarSpec){
       b.box(s*(width+.03),y+2.721,z+.42*side(f),.16,.027,.48,paper)
     release.push(b.finish(group))
     const other=-z,yClose=f===0?y-.145:y-.185
-    fixed.box(0,yClose,other,2*width,2.47,.068,bodywork)
+    if(y!==middle?.y)fixed.box(0,yClose,other,2*width,2.47,.068,bodywork)
   }
   fixed.box(0,levels[1]+.50,plane(0),2*width+.005,levels[0]-levels[1]-.66,.059,bodywork)
-  fixed.box(0,levels[1]+2.46,plane(1),2*width+.005,levels[0]-levels[1]-.21,.059,bodywork)
+  const backing=(lo:number,hi:number)=>fixed.box(0,lo+2.46,plane(1),2*width+.005,hi-lo-.21,.059,bodywork)
+  backing(levels[1],middle?middle.y-2.25:levels[0])
+  if(middle)backing(middle.y,levels[0])
   release.push(fixed.finish(group))
-  function leaves(f:LiftFloor,moving:boolean){
-    const z=plane(f)-side(f)*(moving?.058:-.011),y=moving?0:levels[f]
+  function leaves(f:LiftFloor,moving:boolean,y=moving?0:levels[f]){
+    const z=plane(f)-side(f)*(moving?.058:-.011)
     const slices=([-1,1] as const).map(s=>{
       const g=new Group(),m=new Batch(world)
       g.name=moving?'Car door leaf':'Landing door leaf'
@@ -67,26 +90,28 @@ export function createLiftCar(spec:CarSpec){
       for(const {g,s} of slices){g.position.x=s*clear*door;g.visible=clear<.995}
     }
   }
-  const outer=[leaves(0,false),leaves(1,false)],inner=[leaves(0,true),leaves(1,true)]
+  const outer=landings.map(y=>leaves(sideAt(y),false,y)),inner=[leaves(0,true),leaves(1,true)]
   function update(){
-    const state=motion.state()
-    cab.position.y=state.y
-    for(const f of [0,1] as const){outer[f](state.doors[f]);inner[f](state.doors[f])}
+    const r=state()
+    cab.position.y=r.y
+    outer.forEach((move,i)=>move(landings[i]===r.y?r.doors[r.level]:0))
+    for(const f of [0,1] as const)inner[f](r.doors[f])
     group.updateMatrixWorld(true)
   }
   update()
   const inPlan=([x,,z]:Point,pad=0)=>Math.abs(x-cx)<width+pad&&Math.abs(z-cz)<depth+pad
-  const levelAt=(y:number):LiftFloor|undefined=>Math.abs(y-levels[0])<.14?0:Math.abs(y-levels[1])<.14?1:undefined
+  const landingAt=(y:number)=>landings.find(h=>Math.abs(h-y)<.14)
+  const levelAt=(y:number)=>landingAt(y)===undefined?undefined:sideAt(y)
   const onCar=(at:Point)=>inPlan(at,.006)&&Math.abs(at[1]-motion.state().y)<.14
   const cmp=(p:Point,g:LiftFloor)=>(p[2]-cz-plane(g))*side(g)
   const contact:StationContact={
     floor(from,x,z){
       const p:Point=[x,from[1],z],r=motion.state(),f=levelAt(from[1])
       if(onCar(p))return r.y
-      if(f!==undefined&&cmp(p,f)>-.009&&cmp(p,f)<.255&&Math.abs(x-cx)<door-.04)return levels[f]
+      if(f!==undefined&&cmp(p,f)>-.009&&cmp(p,f)<.255&&Math.abs(x-cx)<door-.04)return landingAt(from[1])
     },
     obstructed(from,to){
-      const a=inPlan(from),b=inPlan(to),f=levelAt(from[1]),r=motion.state()
+      const a=inPlan(from),b=inPlan(to),f=levelAt(from[1]),r=state()
       if(!a&&!b)return false
       if(Math.abs(r.y-from[1])>.145)return true
       if(a&&b){
@@ -108,21 +133,25 @@ export function createLiftCar(spec:CarSpec){
       return riding?state.y:undefined
     },
     interaction(at,apply){
-      const r=motion.state(),f=levelAt(at[1])
+      const r=state(),f=levelAt(at[1])
       if(onCar(at)){
         if(r.phase!=='ready')return {hint:r.phase==='travelling'?'Lift moving':'Lift doors'}
         if(Math.abs(at[0]-cx)>width-body||Math.abs(at[2]-cz)>depth-.28)return {hint:'Step inside the lift'}
-        const to=r.level===0?1:0
-        return {label:spec.destinations[to],hint:spec.hint,handled:apply?motion.request(to):undefined}
+        const alternate=middle&&at[0]<cx-.25
+        const stops=landings.map((_,i)=>i).filter(i=>landings[i]!==r.y)
+        const to=stops[alternate?1:0],other=stops[alternate?0:1]
+        const hint=middle?(alternate?'Centre':'By the panel')+' · '+destinations[other]:spec.hint
+        return {label:destinations[to],hint,handled:apply?request(landings[to]):undefined}
       }
       if(f===undefined||Math.abs(at[0]-cx)>.77||cmp(at,f)<0||cmp(at,f)>1.18)return
       if(r.phase!=='ready')return {hint:'Lift · wait for doors'}
-      if(r.level===f)return {hint:'Lift · enter the cabin'}
-      return {label:'Call lift',hint:spec.hint,handled:apply?motion.request(f):undefined}
+      const target=landingAt(at[1])!
+      if(r.y===target)return {hint:'Lift · enter the cabin'}
+      return {label:'Call lift',hint:spec.hint,handled:apply?request(target):undefined}
     },
     canSave(at){return !inPlan(at,.11)},
     ownsFloor:at=>onCar(at),
   }
-  return {group,contact,contains:(at:Point)=>onCar(at),state:motion.state,update,
+  return {group,contact,contains:(at:Point)=>onCar(at),state,update,
     dispose(){group.removeFromParent();release.forEach(f=>f());group.clear()}}
 }

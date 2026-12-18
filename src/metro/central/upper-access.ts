@@ -36,11 +36,12 @@ const gallery:Rect[]=[
   [-318.7,-313.9,-75.12,-72.6],
   [-318.7,-312.55,-76.05,-75.12],
 ]
+const liftLobby:Rect=[-320.60,-318.7,-85.31,-72.6]
 const inRect=([l,r,a,b]:Rect,x:number,z:number,eps=0)=>x>=l-eps&&x<=r+eps&&z>=a-eps&&z<=b+eps
 export function centralUpperContains(p:Point){
   const [x,y,z]=p,[s,h,d]=centralUpperLocal(p)
   return y>=galleryY-.3&&y<=centralUpperHead[1]+.23&&(
-    y<galleryY+.23&&gallery.some(r=>inRect(r,x,z,.12))||
+    y<galleryY+.23&&(inRect(liftLobby,x,z,.12)||gallery.some(r=>inRect(r,x,z,.12)))||
     s>=-1.6&&s<=thresholdS+1.15&&d>=-3.95&&d<=4.2&&h>=-.3&&h<=rise+.23)
 }
 function projected(point:string){
@@ -65,7 +66,7 @@ export function centralSeaCut(){
   // The infinite city water plane would otherwise run through the dry
   // Asematunneli floor, one metre below its surface. Exclude only the
   // authored flight and the connected gallery footprint, not the sea.
-  const rects=gallery.map(([l,r,a,b])=>`(vSurface.x >= ${l.toFixed(3)} && vSurface.x <= ${r.toFixed(3)}
+  const rects=[...gallery,liftLobby].map(([l,r,a,b])=>`(vSurface.x >= ${l.toFixed(3)} && vSurface.x <= ${r.toFixed(3)}
     && vSurface.z >= ${a.toFixed(3)} && vSurface.z <= ${b.toFixed(3)})`).join(' || ')
   return `{${projected('vSurface')}
     if((s >= -1.6 && s <= ${centralUpperRun.toFixed(7)} && d > -1.89 && d < 3.65)
@@ -137,7 +138,7 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
   const pavilionEnd=9.28
   // Street-height margins lead all the way to the well's guard, instead
   // of exposing the packed terrain (or the global sea plane) at its sides.
-  slab(pavilionEnd,centralUpperRun,-3.84,-1.85,rise)
+  slab(openEastBalcony?12.04:pavilionEnd,centralUpperRun,-3.84,-1.85,rise)
   slab(pavilionEnd,centralUpperRun,3.54,4.19,rise)
   for(const d of [-1.85,3.54]){
     g.quad([pavilionEnd,-.2,d],[centralUpperRun,rise-.11,d],[centralUpperRun,rise,d],
@@ -183,9 +184,10 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
 
   // Disjoint ground plates. At rectangle joins, only perimeter edges get a
   // wall: this is a real corner in the room, not camera/path constraints.
-  const gx=[...new Set([...gallery.flatMap(r=>[r[0],r[1]]),...sharedWestBalcony?[-317.14,-314.11]:[]])].sort((a,b)=>a-b)
-  const gz=[...new Set(gallery.flatMap(r=>[r[2],r[3]]))].sort((a,b)=>a-b)
-  const inGallery=(x:number,z:number)=>gallery.some(r=>inRect(r,x,z))
+  const rooms=openEastBalcony?[...gallery,liftLobby]:gallery
+  const gx=[...new Set([...rooms.flatMap(r=>[r[0],r[1]]),...sharedWestBalcony?[-317.14,-314.11]:[]])].sort((a,b)=>a-b)
+  const gz=[...new Set(rooms.flatMap(r=>[r[2],r[3]]))].sort((a,b)=>a-b)
+  const inGallery=(x:number,z:number)=>rooms.some(r=>inRect(r,x,z))
   for(let i=0;i<gx.length-1;i++)for(let j=0;j<gz.length-1;j++){
     const l=gx[i],r=gx[i+1],a=gz[j],b=gz[j+1],x=(l+r)/2,z=(a+b)/2
     if(!inGallery(x,z))continue
@@ -196,7 +198,7 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
     if(!inGallery(l-.01,z))wall(l,a,l,b,stone)
     if(!inGallery(r+.01,z)&&!(r===galleryMouth&&z>=-71.7&&z<=-68.96)&&
       !(openEastBalcony&&r===northBalconyA.x&&a>=northBalconyA.north&&b<=northBalconyA.south))wall(r,b,r,a,0x987765)
-    if(!inGallery(x,a-.01)&&!(a===-76.05&&x>=-318.7&&x<=-312.55))wall(r,a,l,a,0x9f8c7e)
+    if(!inGallery(x,a-.01)&&a!==liftLobby[2]&&!(a===-76.05&&x>=-318.7&&x<=-312.55))wall(r,a,l,a,0x9f8c7e)
     if(!inGallery(x,b+.01)&&!(sharedWestBalcony&&b===-72.6&&x>-317.14&&x< -314.11))wall(l,b,r,b,granite)
     if(r-l>1&&b-a>1)h.box(x,galleryY+2.77,z,Math.min(r-l-.2,1.08),.035,.21,0xf2e5b3)
   }
@@ -259,6 +261,8 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
         return Math.abs(y-from[1])<=.204?y:undefined
       }
       if(s>0&&s<centralUpperRun&&d<1.91&&d>=1.8)return
+      if(openEastBalcony&&s>=9.28&&s<12.04&&d< -1.93&&d> -3.76&&Math.abs(from[1]-4.14)<.16&&z> -87.39)return
+      if(openEastBalcony&&d< -1.93&&d> -3.76&&s>=11.98&&s<=12.48&&Math.abs(from[1]-4.14)<.16)return 4.14
       return probe.contact(from,x,z,(from,x,z)=>{
         if(openEastBalcony&&x>=northBalconyA.x&&x<=northBalconyA.x+.24&&
           z>=northBalconyA.north&&z<=northBalconyA.south&&Math.abs(from[1]-northBalconyA.y)<.20)

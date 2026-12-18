@@ -2,15 +2,15 @@ import {CanvasTexture,DoubleSide,Group,Mesh,MeshBasicMaterial,PlaneGeometry,SRGB
 import {Batch,type Point} from '../stations/frame.js'
 
 type QFinishFrame=(u:number,y:number,d?:number)=>Point
-type QFinishOptions={frame:QFinishFrame;outward:readonly [number,number]}
+type QFinishOptions={label:string;frame:QFinishFrame;outward:readonly [number,number]}
 
 // City field report p.27 depicts Q's lower dark glazed gate, slender
 // bronze frame, sunken ribbed soffit, terrazzo and local exit sign.
 // This extraction is lower-gate dressing only; the exterior coping and
 // rail remain the unchanged prior placeholder pending an exterior art pass.
-export function createCentralQFinish({frame,outward}:QFinishOptions){
+export function createCentralQFinish({frame,outward,label}:QFinishOptions){
   const group=new Group(),base=new Batch(([u,y,v])=>frame(u,y,v))
-  group.name='Rautatientori Q · reference-matched gate, exit blade and soffit'
+  group.name='Rautatientori '+label+' · reference-matched gate, exit blade and soffit'
   const iron=0x3c3934,bronze=0x686357
   const strip=0xc2b7a2
   for(const side of [-1,1]){
@@ -44,7 +44,7 @@ export function createCentralQFinish({frame,outward}:QFinishOptions){
   }
   const signShape=new PlaneGeometry(2.19,.299)
   const sign=new Mesh(signShape,matFrame)
-  sign.name='Q exit blade · Kaivokatu / Brunnsgatan'
+  sign.name=label+' exit blade · Kaivokatu / Brunnsgatan'
   sign.position.set(...frame(-.266,1.642,0))
   sign.rotation.y=angle
   group.add(sign)
@@ -57,7 +57,7 @@ export function createCentralQFinish({frame,outward}:QFinishOptions){
       ctx.fillStyle='#ebe7d5';ctx.fillRect(0,0,c.width,c.height)
       ctx.fillStyle='#1b5d42';ctx.fillRect(0,0,116,c.height)
       ctx.fillStyle='#eee9da';ctx.font='600 52px system-ui';ctx.fillText('↑',31,69)
-      ctx.fillStyle='#26322d';ctx.font='600 34px system-ui';ctx.fillText('Ulos Q',135,43);ctx.fillText('Kaivokatu',372,43)
+      ctx.fillStyle='#26322d';ctx.font='600 34px system-ui';ctx.fillText('Ulos '+label,135,43);ctx.fillText('Kaivokatu',372,43)
       ctx.fillStyle='#4e5651';ctx.font='500 28px system-ui';ctx.fillText('Ut · Exit',135,82);ctx.fillText('Brunnsgatan',372,82)
       tex=new CanvasTexture(c);tex.colorSpace=SRGBColorSpace;tex.anisotropy=4
       matFrame.color.set(0xffffff);matFrame.map=tex;matFrame.needsUpdate=true
