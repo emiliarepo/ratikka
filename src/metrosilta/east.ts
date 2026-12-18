@@ -5,6 +5,7 @@ import type {Section} from './data.js'
 import {rail} from './rail.js'
 import type {CorridorSection} from '../metro/bore/alignment.js'
 import {eastTrackOwnership} from '../metro/east/track-bounds.js'
+import {kulosaariFormationOwner,kulosaariFormationSkirt} from '../metro/kulosaari/rail-aperture.js'
 
 type Interval=readonly [number,number]
 export type EastDirection={
@@ -100,7 +101,7 @@ function lining(m:Batch,fine:Batch,lights:Batch,a:Row,b:Row,side:number,end:numb
   }
 }
 
-function buildTrack(m:Batch,fine:Batch,lights:Batch,{rows,side,near,far}:Track,end:number){
+function buildTrack(m:Batch,fine:Batch,lights:Batch,{rows,side,near,far}:Track,end:number,kulosaariA:boolean){
   for(let i=0;i<rows.length-1;i++){
     const a=rows[i],b=rows[i+1],bridge=a.u>=near&&a.u<far
     rail(m,fine,a,b,side,bridge?'bridge':'bank',a.u,b.u-a.u)
@@ -108,7 +109,12 @@ function buildTrack(m:Batch,fine:Batch,lights:Batch,{rows,side,near,far}:Track,e
     else{
       for(const sign of [-1,1]){
         m.stripe(a,b,sign*1.75,sign*1.93,-.51,0x625e55,-.56)
-        m.stripe(a,b,sign*1.93,sign*1.93,-.56,0x777368,-6.5)
+        // Only the old ground-to-formation vertical skins crossed the
+        // actual public underpass; keep the rail, ballast and shadow caster.
+        const d=sign*1.93
+        if(!kulosaariA||!kulosaariFormationSkirt(m,
+          [xyz(a,d,-.56),xyz(a,d,-6.5),xyz(b,d,-6.5),xyz(b,d,-.56)],0x777368))
+          m.stripe(a,b,d,d,-.56,0x777368,-6.5)
       }
     }
     if(a.u===near||a.u===far){
@@ -173,14 +179,15 @@ function boundary({rows,side}:Track){
   return line
 }
 
-export function eastLine(mouth:Section,directions:readonly EastDirection[]){
+export function eastLine(mouth:Section,directions:readonly EastDirection[],kulosaariA=false){
+  if(kulosaariA&&!kulosaariFormationOwner(directions))throw Error('Kulosaari rail aperture requires the exact fitted track pair')
   const [e,w]=directions.map(d=>track(mouth,d))
   if(!e||!w)return
   const south=roofEdge(e,e.exit,w.exit),north=roofEdge(w,e.exit,w.exit)
   const m=new Batch(),fine=new Batch(),lights=new Batch()
   const [b,c]=roof(m,e,w,south,north)
-  buildTrack(m,fine,lights,e,south)
-  buildTrack(m,fine,lights,w,north)
+  buildTrack(m,fine,lights,e,south,kulosaariA)
+  buildTrack(m,fine,lights,w,north,kulosaariA)
   const end=e.rows.find(p=>p.u===cutEnd)!
   const shader=`
     if(worldPos.x>${mouth.x} && worldPos.x<${end.x} &&
@@ -199,14 +206,15 @@ export function eastLine(mouth:Section,directions:readonly EastDirection[]){
       const cleanup=lamps.userData.dispose
       lamps.userData.dispose=()=>{cleanup();bulbs.dispose()}
       const last=e.rows.at(-1)!
-      return (x:number,z:number)=>{
+      // Keep actual builder identity: no display-name search, no new cab mesh.
+      return {parts:Object.freeze([main,detail,lamps]),update(x:number,z:number){
         const t=clamp((x-mouth.x)/(last.x-mouth.x),0,1)
         const d=Math.hypot(x-mix(mouth.x,last.x,t),z-mix(mouth.z,last.z,t))
         main.visible=d<2300
         main.castShadow=d<240
         detail.visible=d<435
         lamps.visible=Math.hypot(x-mouth.x,z-mouth.z)<435
-      }
+      }}
     }
   }
 }

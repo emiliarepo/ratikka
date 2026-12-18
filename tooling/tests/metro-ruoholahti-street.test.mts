@@ -1,0 +1,110 @@
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {Raycaster,Vector3} from 'three'
+import {hydrate} from '../web/core/spatial.js'
+import {crossedStreetPortal,StreetPortals,type StreetThreshold} from '../web/metro/access/street-portal.js'
+import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {createRuoholahtiStreet,harbourA,harbourB,harbourFlight as F,harbourHallPoint as H,
+  harbourLaneCenters,harbourTravel as R,foot,upper} from '../web/metro/west/ruoholahti-street.js'
+import type {Point,Station} from '../web/metro/stations/frame.js'
+
+const station:Station={id:'1000101',fi:'Ruoholahti',sv:'Gräsviken',entrances:[],platform:[
+  [-1741.528,-22,761.0298],[-1617.8555,-22,752.0243],[-1619.9719,-22,724.5491],[-1743.6898,-22,732.9086],
+]}
+const at=(t:StreetThreshold,d:number):Point=>[t.point[0]+Math.sin(t.outward)*d,t.point[1],t.point[2]-Math.cos(t.outward)*d]
+const pose=(p:Point)=>({x:p[0],y:p[1],z:p[2],bearing:0,pitch:.14})
+
+for(const quality of ['light','high'] as const)for(const hz of [15,60]){
+  test(`Ruoholahti shared hall and old deck, each way with ${quality} ${hz} Hz`,()=>{
+    const {doors,join}=createRuoholahtiStreet(quality,station)
+    const r=new StreetPortals(doors,new Set([station.id]),new Set(['12-0']))
+    assert.equal(r.componentsAt(station.id).length,1)
+    try{
+      for(const [index,door] of doors.entries())for(const reverse of [false,true]){
+        const {threshold:t}=door,d=reverse?-.9:.9
+        const a=[at(t,.94),at(t,-.58),index?H(-14.17,4.2):H(-16.09,-.7),H(-14.10,-.66),H(-11,-.57),H(-5.83,d),H(-1.15,d),
+          ...Array.from({length:Math.ceil(R/1.8)+1},(_,j)=>F(Math.min(j*1.8,R),d)),F(R+1.04,d),join]
+        if(reverse)a.reverse()
+        const walker=new StationWalkSurface(door.contact,{x:0,z:0}),p=pose(a[0]),dt=1/hz
+        let n=0
+        for(const q of a.slice(1))for(let i=0;i<hz*14;i++){
+          const dx=q[0]-p.x,dz=q[2]-p.z,len=Math.hypot(dx,dz)
+          if(len<.109&&Math.abs(p.y-q[1])<.15)break
+          assert(i<hz*14-1,JSON.stringify({door:door.label,p,q,reverse}))
+          p.bearing=Math.atan2(dx,-dz)
+          door.update(dt*n++)
+          const previous={...p}
+          walker.step(p,{forward:Math.min(1,Math.max(.36,len/.32))},dt)
+          assert.equal(p.pitch,previous.pitch)
+          assert.equal(p.bearing,previous.bearing)
+          assert.ok(Math.hypot(p.x-previous.x,p.z-previous.z)<.211)
+          assert.ok(Math.abs(p.y-previous.y)<.143)
+        }
+        assert(n>400)
+      }
+    }finally{doors[0].dispose()}
+  })
+}
+
+test('Shared portal is exact at A and B and owns only the current oriented bank',()=>{
+  const {doors,probe,join}=createRuoholahtiStreet('light',station),[a,b]=doors
+  try{
+    assert.equal(a.group,b.group);assert.equal(a.contact,b.contact)
+    assert(Math.hypot(harbourA.point[0]+1769.115,harbourA.point[2]-745.936)<.045)
+    assert(Math.hypot(harbourB.point[0]+1765.331,harbourB.point[2]-752.849)<.045)
+    for(const {threshold:t} of doors){
+      assert(crossedStreetPortal(t,at(t,.2),at(t,-.2),true))
+      assert(crossedStreetPortal(t,at(t,-.2),at(t,.2),false))
+      const [x,y,z]=at(t,.2);assert(!crossedStreetPortal(t,[x,y+2,z],at(t,-.2),true))
+      assert(!crossedStreetPortal(t,at(t,2),at(t,-2),true))
+    }
+    assert(Math.abs(R-59.0043)<.025)
+    for(const s of [.002,.011,1.07,4.3,R*.49,R-1.26,R-.03])for(const d of harbourLaneCenters){
+      const p=F(s,d);assert(a.contains(p))
+      for(const t of [0,.19,.44,.78]){
+        a.update(t)
+        assert(Math.abs(probe.renderedFloor(p,p[0],p[2])!-p[1])<.205)
+        assert(Math.abs(a.contact.floor(p,p[0],p[2])!-p[1])<.007)
+      }
+    }
+    const head=[...upper] as Point;head[1]+=3.35
+    assert.equal(a.contact.floor(head,head[0],head[2]),undefined)
+    const outside=F(R+4.20,3.17)
+    assert.equal(a.contact.floor(outside,outside[0],outside[2]),undefined)
+    const crop=a.stationRoomCut!()
+    assert(crop.some(n=>n.distanceToPoint(new Vector3(...join))>=0))
+    assert(crop.every(n=>n.distanceToPoint(new Vector3(foot[0],foot[1]+1.72,foot[2]))<0))
+  }finally{a.dispose()}
+})
+
+test('The first covered flight has clear headroom but an opaque roof below the road',()=>{
+  const {doors:[a]}=createRuoholahtiStreet('high',station)
+  try{
+    a.group.updateMatrixWorld(true)
+    for(const s of [6.62,7.26,8.05,9.41,11.13,13.04,15.62])for(const d of harbourLaneCenters){
+      const [x,y,z]=F(s,d)
+      const top=new Raycaster(new Vector3(x,y+.88,z),new Vector3(0,1,0)).intersectObject(a.group,true)[0]?.point.y
+      // The bounded terrain cut ends at 8.7 m; beyond it the roof
+      // must instead provide real separation under the street surface.
+      assert(top!==undefined&&top>=y+2.16&&top<upper[1]+(s<8.65?.08:-.14),JSON.stringify({s,d,y,top}))
+    }
+  }finally{a.dispose()}
+})
+
+const raw=process.env.RUOHOLAHTI_TILE
+test('Only the exact lower office shell is cut; source and roof keep their identity',{skip:!raw},async()=>{
+  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(raw!)).toString('utf8')))
+  const {doors:[a]}=createRuoholahtiStreet('light',station)
+  try{
+    const changed=await a.fitTile!(tile),source=tile.buildings.find(v=>v.id==='b745638')!,updated=changed.buildings.find(v=>v.id===source.id)!
+    assert.equal(updated.tri,source.tri)
+    assert.equal(updated.top,source.top)
+    assert.equal(updated.rings,source.rings)
+    assert(updated.renderSource!.includes(8)&&updated.renderSource!.includes(9))
+    assert(updated.renderTri!.length>updated.tri.length)
+    assert.equal(changed.buildings.filter((v,i)=>v!==tile.buildings[i]).length,1)
+    await assert.rejects(()=>a.fitTile!({...tile,buildings:tile.buildings.map(b=>b===source?{...b,tri:b.tri.map((v,i)=>i===0?v+1:v)}:b)}),/revision changed/)
+  }finally{a.dispose()}
+})

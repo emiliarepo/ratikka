@@ -32,6 +32,8 @@
 #enter-metro{bottom:var(--safe-b);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);text-wrap:balance;pointer-events:auto;
   border-radius:10px;padding:12px 16px;font:600 16px/1.2 var(--title);background:#0c3034f5;color:#ffd365}
 #enter-metro:has(~#touch:not([hidden]) #joystick){bottom:calc(var(--safe-b) + 115px)}
+#enter-metro:disabled{bottom:calc(var(--safe-b) + 78px);pointer-events:none;opacity:1}
+#enter-metro:disabled:has(~#touch:not([hidden]) #joystick){bottom:calc(var(--safe-b) + 186px)}
 @media(max-width:640px){
   #screen[data-page=metro]{--wide:100vw}
   .metro-prompts{row-gap:2px;max-width:calc(100% - 16px)}

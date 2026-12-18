@@ -157,6 +157,25 @@ function truss(b:Batch,a:Point,c:Point,r:number,color:number) {
   b.quad(p(a,1,-r),p(c,1,-r),p(c,-1,-r),p(a,-1,-r),color)
 }
 
+// The mall-side D photo shows short round surface-mounted downlights,
+// not the square fittings used by the preliminary model. Reuse the hall
+// material batch and keep the fixture completely above walking headroom.
+function mallDownlight(b:Batch,x:number,z:number,ceiling:number,high:boolean){
+  const n=high?12:8,top=ceiling-.019,base=ceiling-.188
+  const rim=(i:number,h:number,r:number):Point=>{
+    const a=i/n*Math.PI*2
+    return [x+r*Math.cos(a),h,z+r*Math.sin(a)]
+  }
+  for(let i=0;i<n;i++){
+    b.quad(rim(i,base,.092),rim(i+1,base,.092),rim(i+1,top,.092),rim(i,top,.092),
+      0xdad6c7,[.82,.85,1,1])
+    b.quad(rim(i,base,.092),rim(i+1,base,.092),rim(i+1,base-.002,.072),rim(i,base-.002,.072),
+      0xaaa59a)
+  }
+  for(let i=0;i<n/2;i++)b.quad(rim(i,base-.004,.072),rim(i+1,base-.004,.072),
+    rim(n-i-1,base-.004,.072),rim(n-i,base-.004,.072),warm,[1.24,1.24,1.24,1.24])
+}
+
 function roof(b:Batch,g:Windows,zone:Zone,high:boolean){
   if(zone==='mall'){
     const [a,e,l,r]=[67.42,106.49,itisMallSides.glassZ,itisMallSides.mallZ]
@@ -167,10 +186,15 @@ function roof(b:Batch,g:Windows,zone:Zone,high:boolean){
     for(let x=a+.44;x<e;x+=3.02){
       b.box(x,strip-.21,c,.079,.185,r-l,0xc0baac)
       for(const k of [-1,1]){
-        truss(b,[x,strip-.26,c+k*.2],[x,strip-.045,c+k*2.7],.032,0xb6b0a1)
-        const z=c+k*1.7
-        b.box(x-.95,strip-.182,z,.12,.166,.12,white)
-        b.box(x-.95,strip-.207,z,.098,.029,.098,warm)
+        // Two triangular roof brace bays read from either direction, set
+        // next to (not inside) the existing transverse structural beam.
+        const face=x+.116,span=c+k*2.7
+        const peak:Point=[face,strip-.033,c+k*1.51]
+        truss(b,[face,strip-.242,c+k*.20],peak,.022,0xaba698)
+        truss(b,peak,[face,strip-.242,span],.022,0xaba698)
+        // The first structural beam is near the end of the hall. Do
+        // not hang a fitting beyond the retained roof at that end.
+        if(x-.95>=a+.13)mallDownlight(b,x-.95,c+k*1.7,strip,high)
       }
     }
     return

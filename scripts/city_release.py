@@ -9,10 +9,10 @@ import time
 import urllib.request
 
 if __package__:
-    from .package_site import BUNDLES, git, pinned_city
+    from .package_site import BUNDLES, git, metro_source_digest, pinned_city
     from .city_release_v2 import is_v2, verify_v2
 else:
-    from package_site import BUNDLES, git, pinned_city
+    from package_site import BUNDLES, git, metro_source_digest, pinned_city
     from city_release_v2 import is_v2, verify_v2
 
 EXTRAS = {'signals.rc', 'metro.rc', 'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}
@@ -41,7 +41,7 @@ def inventory(city):
     return json.dumps(files, sort_keys=True, separators=(',', ':')).encode()
 
 
-def verify_release(read, revision):
+def verify_release(read, revision, *, expected_app=None):
     """Verify the completion marker, contents and features the metro update relies on."""
     require(re.fullmatch('[a-f0-9]{64}', revision), 'Invalid release SHA-256')
     release = read('release.json')
@@ -55,7 +55,7 @@ def verify_release(read, revision):
 
     meta = checked('city.json')
     if is_v2(meta):
-        return verify_v2(read, revision)
+        return verify_v2(read, revision, expected_app=expected_app)
     cells = set(meta['cells'])
     require(len(cells) == len(meta['cells']) and WEST <= cells and
             all(re.fullmatch(r'-?\d+_-?\d+', k) for k in cells), 'Missing or invalid western coverage')
@@ -125,16 +125,20 @@ def check_pages(origin, dist, live):
         # hand-built landmarks and walkable areas outside tram corridors.
         legacy = json.loads(fetch('city/city.json'))
         get_city = lambda name: fetch(f'city/r/{revision}/{name}')
-        candidate = verify_release(get_city, revision)
+        app_source = metro_source_digest(commit)
+        candidate = verify_release(get_city, revision, expected_app=app_source)
         # Verify the exact same ordinary URLs again with a warm edge path.
         # HEAD/cache-busters can report new bytes while normal clients get old.
-        require(verify_release(get_city, revision)==candidate, 'Warmed city inventory drift')
+        require(verify_release(get_city, revision, expected_app=app_source)==candidate,
+                'Warmed city inventory drift')
         require(set(legacy['cells']) <= candidate, 'Missing legacy city tiles')
     for name in ('index.html', 'data.html'):
         html = (dist / name).read_bytes()
         require(f'name="ratikka-app" content="{commit}"'.encode() in html, 'Wrong app commit')
         if revision:
             require(f'name="ratikka-city" content="{revision}"'.encode() in html, 'Wrong city pin')
+            require(f'name="ratikka-metro-source" content="{app_source}"'.encode() in html,
+                    'Wrong Metro client identity')
         if live:
             require(fetch('' if name == 'index.html' else name) == html, 'Stale ' + name)
     if live:

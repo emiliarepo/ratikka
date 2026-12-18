@@ -11,7 +11,7 @@ import {gestures,controls} from './input.js'
 import {linePath,stroke,networkLayer,clean,badgeIndex} from './network.js'
 import {lettering,dot} from './lettering.js'
 
-type Approach=Readonly<ReturnType<typeof accessPoints>[number]>
+type Approach=Readonly<ReturnType<typeof accessPoints>[number]&{physicalPortal?:{streetName?:string}}>
 // Nearby landmarks in the surface atlas, keyed by entrance node, not exit letter.
 const streets:Record<string,string>={
   n4050038154:'A Bloc · Otaniementie / Otnäsvägen',
@@ -55,14 +55,14 @@ export function passengerPath({points,stops}:MetroDirection){
 
 export function metroLayer(data:MetroData,points:readonly Approach[],contains:(x:number,z:number)=>boolean){
   const stations=new Map(data.stations.map(s=>[s.id,s]))
-  const entrances=points.flatMap(({station,entrance,label,x,z,bearing})=>{
+  const entrances=points.flatMap(({station,entrance,label,x,z,bearing,physicalPortal})=>{
     const stop=stations.get(station)
-    if(!stop||!stop.entrances.some(e=>e.id===entrance)||!contains(x,z))return []
+    if(!stop||(!physicalPortal&&!stop.entrances.some(e=>e.id===entrance))||!contains(x,z))return []
     const {fi,sv}=stop
     // Kaivopiha is a playable approach to Citycenter, not the actual B
     // door on Kaivokatu itself. Keep door identities separate from map copy.
-    const towards=station==='1000103'&&entrance==='n1369465775'
-    const street=towards?'Kaivopiha / Brunnsgården':streets[entrance]??''
+    const towards=!physicalPortal&&station==='1000103'&&entrance==='n1369465775'
+    const street=towards?'Kaivopiha / Brunnsgården':physicalPortal?.streetName??streets[entrance]??''
     const name='M '+fi+(towards?' · '+street+' · ↑ '+label:' '+label+(street?' · '+street:''))
     return [{station,entrance,label,towards,x,z,bearing,fi,sv,street,name}]
   })

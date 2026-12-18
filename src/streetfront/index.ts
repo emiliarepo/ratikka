@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
-import {displayPanels,streetRows,type StreetRow} from './model.js'
+import {displayPanels,visibleStreetRows,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../core/rc.js'
 import type {Tile} from '../core/spatial.js'
@@ -200,7 +200,7 @@ export function createFronts(data:unknown={}){
   }
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
-    const walls=tile.buildings.flatMap(b=>b.landmark?[]:streetRows(records[b.id]||(record(b.sompa)?b.sompa.fronts:undefined)))
+    const walls=tile.buildings.flatMap(b=>b.landmark?[]:visibleStreetRows(records[b.id]||(record(b.sompa)?b.sompa.fronts:undefined),b))
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
     const a=batch(),b=batch()

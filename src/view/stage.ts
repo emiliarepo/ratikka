@@ -1,6 +1,47 @@
+import type {prepareLocalCorridor} from '../metro/access/local-corridor-owner.js'
+import {createKulosaariNativeA,fitKulosaariPrivate,kuloTiles} from "../metro/kulosaari/native-a.js"
+import {Ground,hydrate} from "../core/spatial.js"
+import {section} from "../bridges/index.js"
+import {fitsHApproach} from '../metro/tapiola/h-approach.js'
+import {hShaftSeaCut,hShaftTerrainFragment} from '../metro/tapiola/h-shaft-optics.js'
+import {localUniversityNativeDepth,universityNativeOwner} from '../metro/central/university-native-frame.js'
+import {universityStation} from '../metro/central/university-public-fit.js'
+import {aaltoBTerrainCut,aaltoBWaterCut} from '../metro/aalto/b-native-clearance.js'
+import {kamppiEastNativeSeaCut,localKamppiEastNativeDepth} from '../metro/kamppi/east-native-frame.js'
+import {kamppiD,kamppiStation} from '../metro/kamppi/east-fit.js'
+import {hakaniemiNativeSeaCut, hakaniemiNativeStation, localHakaniemiNativeDepth} from '../metro/east/hakaniemi-native-frame.js'
+import {allowAaltoSouth,fitAaltoSouthPassage} from '../metro/aalto/south-approach.js'
+import {aaltoSouthTerrainCut,fitAaltoSouthFacade} from '../metro/aalto/south-render.js'
+import {aaltoAFits,aaltoATestedCity,localAaltoAApproach} from '../metro/aalto/a-approach.js'
+import {aaltoATerrainCut,aaltoAWaterCut,fitAaltoAPortal,fitAaltoAShell} from '../metro/aalto/a-native-clearance.js'
+import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../metro/aalto/layout.js'
+import {accessPoints} from '../metro/entrances/index.js'
+import {passage} from '../metro/passage/layout.js'
+import {fitKeilaGWallTile,keilaGFits,keilaGTerrainCut,localKeilaGApproach} from '../metro/keilaniemi/g-approach.js'
+import {sourceKeilaGStageFit} from '../metro/keilaniemi/g-native-source.js'
+import {fitKeilaFWallTile,keilaFTerrainCut,reviewedKeilaFStation} from '../metro/keilaniemi/f-approach.js'
+import {keilaGWaterCut as keilaPassageWaterCut} from '../metro/keilaniemi/g-render.js'
+import {KEILA_F,KEILA_G,KEILANIEMI} from '../metro/keilaniemi/geometry.js'
+import {fitKeilaAWallTile,keilaAFits,keilaATestedCity,keilaAVestibuleCut,localKeilaAApproach} from '../metro/keilaniemi/a-approach.js'
+import { centralStreetDoor,centralStreetStation } from '../metro/central/street-runtime.js'
+import {vuorikatuLegacyCover} from '../landmarks/kaisa/index.js'
+import {crossedStreetPortal,StreetPortals,type StreetPortalFactory } from '../metro/access/street-portal.js'
+import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetActivation} from '../metro/access/native-activation.js'
+import {registerNativeStreetRenderers} from '../metro/access/native-renderer.js'
+import {sourceKalaStageFit} from '../metro/access/native-room-owners.js'
 import {releasedMetroFiles} from '../metro/east-access/release.js'
+import {localKalaContinue} from '../metro/kalasatama/checkpoint.js'
 import {cityRevision,metroSource} from '../core/city-url.js'
-import {activateReleasedEast,decodeEastAsset,eastAsset} from '../metro/east-access/contract.js'
+import {localLauttisMallContinue} from '../metro/west/lauttasaari-b-checkpoint.js'
+import {localLauttisJointNative} from '../metro/west/lauttasaari-b-admission.js'
+import {localNativeRoomSaveQuarantine} from '../metro/access/native-room-pilot-storage.js'
+import {localItisAPreview,localItisBPreview,localItisCPreview,localItisDPreview,localItisWestSharedPreview} from '../metro/itakeskus/a-preview.js'
+import {localItisBallastPreview,localItisPlatformPlantPreview} from '../metro/itakeskus/ballast-view.js'
+import {localSiiliAPreview} from '../metro/siilitie/a-preview.js'
+import {localSiiliBPreview} from '../metro/siilitie/b-dispatch.js'
+import {localSiiliJointPreview} from '../metro/siilitie/joint-admission.js'
+import {privateSiiliBCabinTerrain} from '../metro/siilitie/b-floor-cut.js'
+import {activateReleasedEast,decodeEastAsset,eastAccess,eastAsset,nativeStreetPair} from '../metro/east-access/contract.js'
 import {canSharpen,createCadence} from './cadence.js'
 import {createSignals} from '../opastin/index.js'
 import {createSharing} from '../sharing/index.js'
@@ -12,7 +53,7 @@ import {createRainlight} from '../rainlight/index.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {asset,file} from '../core/files.js'
-import {Session,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../core/session.js'
+import {Session,stopPoint,type StartOptions,type JourneyInput,type Pedestrian,type MetroSurfaceLease} from '../core/session.js'
 import {Cab,railAdhesion} from '../core/drive.js'
 import {shortPlatforms} from '../core/stock.js'
 import {routesFrom,mod} from '../core/route.js'
@@ -66,7 +107,7 @@ function seasonalWind(season:SkyTime['season'],weather:SkyTime['weather'],t:numb
   return Math.max(.15,Math.min(1.35,base+.12*Math.sin(t*.19)*Math.sin(t*.07)))
 }
 
-export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void){
+export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,makeStreetPortals?:StreetPortalFactory,publicStreet?:NativeStreetActivation){
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
   const display=new T.WebGLRenderer({canvas,antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance',alpha:false})
@@ -128,7 +169,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }),.5):undefined
     ])
   })
-  const [cityRaw,pathsRaw,horizonRaw,timetable,network,trafficRaw,walkersRaw,fronts,,[piersRaw,signalsRaw,boats,metro]]=await Promise.all([
+  const [cityRaw,pathsRaw,horizonRaw,timetable,network,trafficRaw,walkersRaw,fronts,,[piersRaw,signalsRaw,boats,originalMetro]]=await Promise.all([
     cityP,
     trackLoad(read('paths.rc'),4),
     trackLoad(read('horizon.rc'),11),
@@ -140,6 +181,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     loadOperatorMark().catch(()=>false),
     extrasP
   ])
+  let metro=originalMetro
   const exactManifest=eastAsset(metro,'city.json')
   const {meta,paths,horizon,traffic,walkers}=readSceneData(exactManifest?await decodeEastAsset(exactManifest):cityRaw,
     pathsRaw,horizonRaw,trafficRaw,walkersRaw)
@@ -151,10 +193,144 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   table.sharing=createSharing(paths.sharing)
   progress(.26)
   await nextPaint()
-  const sky=createSky(scene,display)
   const pointer=matchMedia('(pointer:coarse)')
+  const quality=settings.quality?'high':'light'
+  // Keep loopback pilots separate from the final source-owned public
+  // factory. No public factory is passed until the corridor is qualified.
+  const continuous=new Set(exactManifest&&metro?.stations.length===16?metro.stations.map(s=>s.id):[])
+  const qaFlags=new URLSearchParams(location.search)
+  const admission=nativeStreetAdmission(location,{revision:cityRevision,appSource:metroSource},
+    nativeStreetPair(metro),publicStreet?.contract,metro?.stations??[])
+  const restrictedNativeMetro=!!publicStreet
+  const local=!restrictedNativeMetro&&admission.mode==='qa'
+  const artwork={vuorikatuCover:!!vuorikatuLegacyCover(paths.kaisa)}
+  const surfaceKeys=new Set(Object.keys(routes))
+  // The deployable entry has no private companion retriever or role issuer.
+  // The common City/client code can still represent older local Stage shapes
+  // in TypeScript, but this app can never construct one.
+  const noLocalCorridor=():Extract<Awaited<ReturnType<typeof prepareLocalCorridor>>,{ok:true}>|undefined=>undefined
+  const localCorridor=noLocalCorridor()
+  let portals:StreetPortals|undefined=localCorridor?.registry
+  if(localCorridor)metro=localCorridor.metro
+  const kuloRelease=await releaseP
+  const kuloLayout=!localCorridor&&local&&exactManifest?fitKulosaariPrivate(metro,kuloRelease,location):undefined
+  let kulosaariNative:ReturnType<typeof createKulosaariNativeA>|undefined=localCorridor?.kulo
+  if(kuloLayout&&metro&&kuloRelease){
+    const footing=new Ground(meta,paths,section)
+    for(const file of Object.keys(kuloTiles)){
+      const tile=hydrate(await decodeEastAsset(await kuloRelease.checked(file)))
+      footing.tiles.set(tile.key,tile)
+    }
+    const room=kuloLayout.stations.find(s=>s.id==="1000108")
+    if(!room)throw Error("Missing Kulosaari in exact private corridor")
+    kulosaariNative=createKulosaariNativeA(footing,room)
+    // Both draw and trip models use the exact same corrected geometry in
+    // this local derivative. Retain proof object identity (WeakMap).
+    metro.stations=kuloLayout.stations
+    metro.directions=kuloLayout.directions
+  }
+  if(!localCorridor&&local&&metro&&continuous.size&&(makeStreetPortals||kulosaariNative)){
+    const candidates=[...(makeStreetPortals?.(quality,metro.stations,artwork)??[]),...(kulosaariNative?[kulosaariNative]:[])]
+    if(candidates.length)portals=new StreetPortals(candidates,continuous,surfaceKeys)
+  }else if(!localCorridor&&admission.mode==='public'&&metro&&continuous.size&&publicStreet){
+    const candidates=publicStreet.build(quality,metro.stations,artwork,admission.doors)
+    try{
+      portals=new StreetPortals(bindNativeStreetDoors(admission.doors,candidates),continuous,surfaceKeys,
+        new Set(admission.doors.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
+        new Set(admission.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
+      registerNativeStreetRenderers(portals,scene,metro,location,{revision:cityRevision,appSource:metroSource},publicStreet.contract)
+    }catch(error){
+      disposeUnadmittedNativeStreet(candidates)
+      throw error
+    }
+  }
+  const aaltoA=local&&metro?.releaseWorld?.manifestSha256===aaltoATestedCity&&
+    localAaltoAApproach(location)&&aaltoAFits(metro.stations)
+  const keilaCut=local&&metro?.releaseWorld?.manifestSha256===keilaATestedCity&&
+    localKeilaAApproach(location)&&keilaAFits(metro.stations)?keilaAVestibuleCut:undefined
+  const gStation=exactManifest&&local&&metro&&localKeilaGApproach(location)&&
+    keilaGFits(metro.stations,metro.releaseWorld?.manifestSha256)?metro.stations.find(s=>s.id===KEILANIEMI):undefined
+  const gPoint=gStation&&accessPoints([gStation],false,false,true).find(p=>p.entrance===KEILA_G)
+  const sourceG=admission.mode==='public'&&metro?sourceKeilaGStageFit(portals,scene,metro):undefined
+  if(admission.mode==='public'&&admission.doors.some(d=>d.entrance===KEILA_G)&&!sourceG){
+    disposeUnadmittedNativeStreet(portals?.doors??[])
+    throw Error('Keilaniemi G requires the reviewed original Line 15 passage owner')
+  }
+  const gFit=localCorridor?.keilaG.fit??sourceG?.fit??(gStation&&gPoint?passage(gStation,gPoint,0,false,true).keila:undefined)
+  const gSea=gFit?keilaPassageWaterCut(gFit):''
+  const fStation=exactManifest&&metro?reviewedKeilaFStation(location,metro.stations,metro.releaseWorld?.manifestSha256,localCorridor?.keilaF.station):undefined
+  const fPoint=fStation&&accessPoints([fStation],!!keilaCut,false,false,true).find(p=>p.entrance===KEILA_F)
+  const fFit=fStation&&fPoint?passage(fStation,fPoint,0,!!keilaCut,false,true).keila:undefined
+  const fSea=fFit?keilaPassageWaterCut(fFit):''
+  const doors=portals?.doors??[],components=portals?.components??[],centralDoors=portals?.atStation(centralStreetStation)??[]
+  const aaltoSouth=aaltoA&&metro&&allowAaltoSouth(metro.stations,metro.releaseWorld?.manifestSha256,location)
+  const aStation=aaltoA&&metro?.stations.find(s=>s.id===AALTO)
+  const aPoint=aStation&&accessPoints([aStation],false,true).find(p=>p.entrance===AALTO_CAMPUS)
+  const aLayout=aStation&&aPoint?passage(aStation,aPoint,0):undefined
+  const aSea=aLayout?aaltoAWaterCut(aLayout):''
+  const bStation=exactManifest&&metro?localCorridor?.aaltoB.mounted(scene,metro):undefined
+  const bPoint=bStation&&accessPoints([bStation],false,false,false,false,true).find(p=>p.entrance===AALTO_TIETOTIE)
+  const bLayout=bStation&&bPoint?passage(bStation,bPoint,0):undefined
+  const bSea=bLayout?aaltoBWaterCut(bLayout):''
+  const bTerrain=bLayout?aaltoBTerrainCut(bLayout):undefined
+  const southCut=aaltoSouth&&aLayout?aaltoSouthTerrainCut(fitAaltoSouthPassage(aLayout)):undefined
+  const hakaniemiNativeDepth=!!exactManifest&&localHakaniemiNativeDepth(cityRevision,location)&&
+    !!portals?.componentsAt(hakaniemiNativeStation).some(d=>d.additionalStationRoomCuts&&d.contact.advanceSupport)
+  const kamppiEastNativeDepth=!!exactManifest&&localKamppiEastNativeDepth(cityRevision,location)&&
+    !!portals?.atStation(kamppiStation).some(d=>d.entrance===kamppiD&&d.contact.advanceSupport&&d.additionalStationRoomCuts)
+  const universityNative=!!exactManifest&&local&&localUniversityNativeDepth(cityRevision,location)
+  const universityDepthOwner=universityNative?universityNativeOwner(portals?.atStation(universityStation)??[]):undefined
+  if(universityNative&&!universityDepthOwner)throw Error('University native depth requires all five exact shared public doors')
+  const hShaft=!!exactManifest&&!!metro&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&
+    fitsHApproach({stations:metro.stations,helmakuja:metro.helmakuja})
+  const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===universityDepthOwner?d.seaCut?.()??'':'').join('')+aSea+bSea+gSea+fSea+
+    (hakaniemiNativeDepth?hakaniemiNativeSeaCut():'')+(kamppiEastNativeDepth?kamppiEastNativeSeaCut():'')+(hShaft?hShaftSeaCut():''))
+  const centralStreet=portals&&centralDoors.length?{portals,doors:centralDoors,
+    bank:(await import('../metro/central/mapped-bank.js')).createMappedCentralBank(quality,true,
+      new Set(centralDoors.flatMap(d=>d.entrance===centralStreetDoor?['A' as const]:d.entrance==='n2261292458'?['B' as const]:[])),
+      centralDoors.some(d=>d.entrance==='n315285956'))}:undefined
+  const streetAccess=portals?{portals,doors}:undefined
+  const kalaDoors=portals?.atStation('1000107')??[]
+  const nativeKalaFit=!!localCorridor||admission.mode==='public'&&!!metro&&sourceKalaStageFit(portals,scene,metro)
+  const siiliTerrain=exactManifest&&privateSiiliBCabinTerrain(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search)
+  const universityTerrain=universityDepthOwner?.nearTerrainFragment
+  const nearTerrain=hShaft||universityTerrain?(x:number,z:number,size:number)=>
+    (siiliTerrain?.(x,z,size)??'')+(universityTerrain?.(x,z,size)??'')+(hShaft?hShaftTerrainFragment(x,z,size):''):siiliTerrain
   const city=new CityView(scene,meta,paths,horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
-    metro)
+    metro,portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>components.map(d=>d.terrainCut(x,z,size)).join('')+
+      (keilaCut?.(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):'')+(fFit?keilaFTerrainCut(x,z,size):'')+(aaltoA?aaltoATerrainCut(x,z,size):'')+(bTerrain?.(x,z,size)??'')+(southCut?.(x,z,size)??''):undefined,
+    portals?[...new Set(components.flatMap(d=>d.replaces??[]))]:undefined,
+    localCorridor||keilaCut||gFit||fFit||bLayout||portals&&components.some(d=>d.fitTile)?async tile=>{
+      const fitted=portals?await portals.fitTile(tile):tile
+      const a=keilaCut?fitKeilaAWallTile(fitted):fitted
+      const g=localCorridor?localCorridor.keilaG.fitTile(a):gFit?fitKeilaGWallTile(a):a
+      const f=fFit?fitKeilaFWallTile(g):g
+      const b=localCorridor?.aaltoB.fitTile(f)??f
+      return localCorridor?localCorridor.hertsi.fitTile(b):b
+    }:undefined,
+    portals?.ownsArtwork('1000104','n4435014124')??false,portals?.ownsArtwork('1000104','n3083184147')??false,
+    centralDoors.some(d=>d.entrance==='n315279614'),kalaDoors.some(d=>d.aboveGround),
+    nativeKalaFit||(qaFlags.has('kalasatama-north-lift')&&kalaDoors.some(d=>d.contact.advanceSupport)),
+    portals?.ownsArtwork('1000102','n256267084')??false,
+    nearTerrain,
+    nativeKalaFit||(qaFlags.has('kalasatama-south-lift')&&kalaDoors.some(d=>d.contact.advanceSupport)),
+    !!exactManifest&&localItisBallastPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
+    !!exactManifest&&localItisPlatformPlantPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
+    !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):undefined)
+  localCorridor?.hertsi.mount(city.layers.landmarks)
+  // Detached eastern approaches are not street collision providers in this
+  // incident scope. Closed lips keep the same ordinary sidewalk, not a portal.
+  const closedEast=restrictedNativeMetro?eastAccess(metro)?.routes.filter(r=>!portals?.canEnter(r.id)):undefined
+  if(restrictedNativeMetro)city.ground.eastAccess=undefined
+  if(aaltoA){fitAaltoAShell(city.aalto.group);fitAaltoAPortal(city.jokeri.group)}
+  if(aaltoSouth)fitAaltoSouthFacade(city.aalto.group)
+  if(centralStreet)scene.add(centralStreet.bank.group)
+  if(portals)scene.add(...components.map(d=>d.group))
+  if(portals||closedEast?.length)city.ground.passageContact=(from,x,z)=>{
+    if(closedEast?.some(r=>crossedStreetPortal({point:r.street,outward:r.outward,halfWidth:1.32},from,[x,from[1],z],true)))return false
+    return portals?.pavement(from,x,z)
+  }
+  if(portals&&components.some(d=>d.streetSurface))city.ground.passageSurface=portals
   city.flora.canopyLight.value=sky.u.canopyLight.value
   progress(.45)
   await nextPaint()
@@ -227,6 +403,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lens.lastFov=0
   }
   function title(){
+    game.cancelMetroSurface()
     game.mode='menu'
     game.walker=null
     game.controlled=game.displaced=game.parked=game.ride=null
@@ -246,6 +423,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return game.pose
   }
   const warm=createWarmup(display,scene,camera,city,settings,rainlight)
+  // A walk started from the Metro must prepare the same surface fleet
+  // as a walk started from the title, even without a prior tram trip.
+  const prepareSurfaceFleet=()=>Object.values(routes).some(r=>shortPlatforms(r.line))?loadValmet():Promise.resolve()
+  async function prepareEmergence(point:Parameters<typeof city.prepare>[0]){
+    await Promise.all([city.prepare(point),prepareSurfaceFleet()])
+  }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false){
     signals.reset()
     calls.reset()
@@ -264,7 +447,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       throw Error('Pick a pavement or a park closer to the tram line.')
     }
     if(gameMode!=='menu')game.start(options)
-    if(game.stock==='valmet'||(gameMode!=='menu'&&Object.values(routes).some(r=>shortPlatforms(r.line))))await loadValmet()
+    if(game.stock==='valmet')await loadValmet()
+    else if(gameMode!=='menu')await prepareSurfaceFleet()
     lens.free=null
     lens.reset()
     fleet.setRoute(game.key,game.number,game.stock)
@@ -309,14 +493,50 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     return outdoor.night
   }
-  function frame(dt:number,inputs:Partial<JourneyInput>){
+  // A connected station carries the same on-foot camera and scene across
+  // its street crossing. The Metro tick already integrated the character.
+  function frameSharedWalk(dt:number,clock:number,point:NonNullable<Session['walker']>,velocity:Session['velocity'],doorEye?:T.PerspectiveCamera){
+    if(!game.shareWalk(clock,point,velocity))return false
+    if(doorEye){
+      camera.copy(doorEye,false)
+      lens.adoptSharedWalkFloor(point)
+    }
+    frame(dt,{},true,!!doorEye)
+    return true
+  }
+  function frameSharedMetroRide(dt:number,clock:number,eye:T.PerspectiveCamera){
+    if(!game.shareWalk(clock))return false
+    // Keep the original Stage camera object, road simulation and city.
+    // Only its lens pose follows the actual rolling Metro interior.
+    camera.copy(eye,false)
+    frame(dt,{},true,true)
+    return true
+  }
+  /** Source-only manual renderer interface. No default or app launcher
+   * selects it yet; a separate route owner must supply the original
+   * stage-only geometry scope before the manual cab can be drawn here. */
+  function beginSharedMetroCab(clock:number,eye:T.PerspectiveCamera){
+    return game.beginMetroSurface(clock,eye.position)
+  }
+  function frameSharedMetroCab(owner:MetroSurfaceLease,dt:number,clock:number,eye:T.PerspectiveCamera,
+    present?:(camera:T.PerspectiveCamera)=>boolean){
+    if(!Number.isFinite(dt)||dt<0||dt>.5||!game.stepMetroSurface(owner,clock,eye.position))return false
+    camera.copy(eye,false)
+    if(present&&!present(camera))return false
+    frame(dt,{},true,true)
+    return true
+  }
+  function endSharedMetroCab(owner:MetroSurfaceLease){return game.releaseMetroSurface(owner)}
+  function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false){
+    if(game.metroSurfaceActive&&!metroEye)return // An ordinary frame cannot steal this cab's eye or tick.
     if(adaptive){
       const ratio=cadence.sample(dt)
       if(ratio!==undefined)display.setDrawingBufferSize(innerWidth,innerHeight,ratio)
     }
     display.info.reset()
-    const menu=game.mode==='menu'
-    const step=game.paused?0:dt
+    const metroCab=game.metroSurfaceActive
+    const menu=game.mode==='menu'&&!metroCab
+    const step=game.paused&&!shared?0:dt
     let heavyAdvance=false
     if(menu){
       if(!settings.reduced){
@@ -325,13 +545,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       game.clock=21.51*3600+titleTime%28
     }else{
-      if(!game.paused&&!lens.free){
+      if(!shared&&!game.paused&&!lens.free){
         if(game.train instanceof Cab)game.train.adhesion=railAdhesion(settings.season,settings.weather)
         const tAdv=performance.now()
         game.advance(dt,inputs)
         heavyAdvance=performance.now()-tAdv>2.5
       }
-      if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number||fleet.player.stock!==game.stock)fleet.setRoute(game.key,game.number,game.stock)
+      if(!metroCab&&((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number||fleet.player.stock!==game.stock))fleet.setRoute(game.key,game.number,game.stock)
     }
     const elapsed=step*game.rate
     time+=elapsed
@@ -339,9 +559,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:game.walker,season:activeSeason,
       weather:activeWeather,wind:seasonalWind(activeSeason,activeWeather,time),night:sky.u.night.value}
     if(lens.bird?.sunset)Object.assign(ctx,{hour:21.51,season:'summer',weather:'clouds'})
+    centralStreet?.bank.update(game.clock)
+    for(const door of components)door.update(game.clock)
     // Place the eye before the environment, then submit actors with current light.
-    if(!game.walking)fleet.player.pose(game.train.s,game.train,ctx)
-    lens.update(game,fleet,dt,settings,inputs,titleTime)
+    if(!game.walking&&!metroCab)fleet.player.pose(game.train.s,game.train,ctx)
+    if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
     camera.getWorldDirection(forward)
     // The camera can fly across a covered area while the timetable is paused.
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,menu,lens.bird?.sunset),elapsed)
@@ -359,7 +581,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const silent=menu||game.paused||settings.muted||lens.free||lens.bird
     const speech=sound.speaking(silent?0:settings.volume*settings.speech)
     if(speech){
-      if(game.walking)calls.reset()
+      if(game.walking||metroCab)calls.reset()
       else if(settings.calls&&game.train.doors<.01){
         const code=calls.next(game.key,game.route.stops,game.route.serviceCount,game.next,
           game.train.s,game.train.speed,game.train.direction??1)
@@ -415,7 +637,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     tramLamps.length=0
     const beam=ctx.night>.04?Math.max(ctx.night,ctx.weather==='rain'?.55:0):0
     if(beam>.04&&settings.quality>=1){
-      if(!game.walking){
+      if(!game.walking&&!metroCab){
         const gp=game.pose
         const braking=(game.train.brake??0)>.08||game.train.speed<.15
         pushTramLamps(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,braking)
@@ -431,13 +653,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     tick++
     if(!menu&&!lens.bird){
       let close=null,distance=1e3
-      if(game.walking){
+      if(game.walking||metroCab){
         for(const v of fleet.visible)if(v.dist<distance*distance){close=v;distance=Math.sqrt(v.dist)}
       }else distance=Math.hypot(game.pose.x-p.x,game.pose.z-p.z)
-      const t=game.walking?close?.entry:game.train
+      const t=game.walking||metroCab?close?.entry:game.train
       const route=close?.train.route??game.route
       ctx.watery=wet?.83:.04
-      sound.update({...ctx,stock:game.walking?close?.entry.stock:game.stock,dt:step,view:game.walking?'walk':game.view==='cab'?'cab':
+      sound.update({...ctx,stock:game.walking||metroCab?close?.entry.stock:game.stock,dt:step,view:game.walking||metroCab?'walk':game.view==='cab'?'cab':
         game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t&&'traction' in t&&typeof t.traction==='number'?t.traction||0:0,
         brake:t&&'brake' in t&&typeof t.brake==='number'?t.brake||0:0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
         bridge:!!(t&&route.bridgeAt(t.s)),walking:game.pace,distance,
@@ -450,8 +672,26 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await prepare({mode:'menu'},v=>progress(.65+v*.27))
   progress(.97)
   await nextPaint()
-  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,metroUnavailable,surface,fleet,life,marine,hetki,signals,track,layers,forward,
-    lens,sound,frame,resize,prepare,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+  const siiliJointPilot=!!exactManifest&&!!city.east&&localSiiliJointPreview(cityRevision,location.hostname,location.search)
+  const signedItisWest=!!(metro&&city.east&&localCorridor?.itisWest.mounted(metro,city.east,city.ground,scene,city.layers.landmarks))
+  const itisAPilot=signedItisWest||!!exactManifest&&!!city.east&&localItisAPreview(cityRevision,location.hostname,location.search)
+  const siiliAPilot=siiliJointPilot||!!exactManifest&&!!city.east&&localSiiliAPreview(cityRevision,location.hostname,location.search)
+  const siiliBPilot=siiliJointPilot||!!exactManifest&&!!city.east&&localSiiliBPreview(cityRevision,location.hostname,location.search)
+  const itisBPilot=signedItisWest||!!exactManifest&&!!city.east&&localItisBPreview(cityRevision,location.hostname,location.search)
+  const itisCPilot=!!exactManifest&&!!city.east&&localItisCPreview(cityRevision,location.hostname,location.search)
+  const itisDPilot=!!exactManifest&&!!city.east&&localItisDPreview(cityRevision,location.hostname,location.search)
+  const lauttisJointPilot=local&&!!exactManifest&&localLauttisJointNative(cityRevision,location.hostname,location.search)
+  const itisWestSharedPilot=signedItisWest||itisAPilot&&itisBPilot&&localItisWestSharedPreview(cityRevision,location.hostname,location.search)
+  const nativeRoomCheckpointQuarantine=itisWestSharedPilot||!!kulosaariNative||localNativeRoomSaveQuarantine(cityRevision,location.hostname,location.search)
+  const kalaContinuePilot=!!exactManifest&&!nativeRoomCheckpointQuarantine&&
+    localKalaContinue(cityRevision,location.hostname,location.search)
+  const lauttisContinuePilot=!!exactManifest&&!nativeRoomCheckpointQuarantine&&!itisDPilot&&!itisAPilot&&!itisBPilot&&!itisCPilot&&!siiliAPilot&&!siiliBPilot&&
+    localLauttisMallContinue(cityRevision,location.hostname,location.search)
+  return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,metroUnavailable,restrictedNativeMetro,
+    hakaniemiNativeDepth,kamppiEastNativeDepth,universityDepthOwner,itisAPilot,itisBPilot,itisCPilot,itisDPilot,itisWestSharedPilot,siiliJointPilot,siiliAPilot,siiliBPilot,
+    kalaContinuePilot,lauttisContinuePilot,lauttisJointPilot,nativeRoomCheckpointQuarantine,
+    streetAccess,centralStreet,kulosaariNative,localCorridor,metroApproaches:localCorridor?paths.metrosilta:undefined,keilaFStation:fFit?fStation:undefined,surface,fleet,life,marine,hetki,signals,track,layers,forward,
+    lens,sound,frame,frameSharedWalk,frameSharedMetroRide,beginSharedMetroCab,frameSharedMetroCab,endSharedMetroCab,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 
 export type Stage=Awaited<ReturnType<typeof makeStage>>

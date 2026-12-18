@@ -1,0 +1,24 @@
+[
+  {
+    "name": "recessed-corridor",
+    "point": [
+      -303.0,
+      4.2,
+      -24.6
+    ],
+    "radius": 0.19,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "door-vestibule",
+    "point": [
+      -308.56,
+      4.2,
+      -24.57
+    ],
+    "radius": 0.2,
+    "heightTolerance": 0.23,
+    "capture": true
+  }
+]

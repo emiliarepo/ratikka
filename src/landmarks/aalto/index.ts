@@ -79,7 +79,7 @@ function panels(){
       indices.push(start,start+1,start+2,start+2,start+1,start+3)
     }
   }
-  function finish(group:T.Group,material:T.MeshLambertMaterial){
+  function finish(group:T.Group,material:T.MeshLambertMaterial,name=''){
     if(!indices.length)return
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
@@ -87,6 +87,7 @@ function panels(){
     g.setIndex(indices)
     g.computeVertexNormals()
     const mesh=new T.Mesh(g,material)
+    mesh.name=name
     mesh.receiveShadow=true
     group.add(mesh)
   }
@@ -307,7 +308,7 @@ function build(group:T.Group,key:Site,trim:ReturnType<typeof panels>){
     }
   })
   const windows=m.finish()
-  glass.finish(group,windows)
+  glass.finish(group,windows,key==='metro'?sites[key].id+' curtain glazing':'')
   return windows
 }
 
@@ -316,7 +317,7 @@ export function createAalto(enabled:boolean){
   group.name='Otaniemi'
   const trim=panels()
   const panes=enabled?(Object.keys(sites) as Site[]).map(key=>build(group,key,trim)):[]
-  if(enabled)trim.finish(group,new T.MeshLambertMaterial({vertexColors:true}))
+  if(enabled)trim.finish(group,new T.MeshLambertMaterial({vertexColors:true}),'Aalto campus facade trim')
   return {group,update({night=0}:{night?:number}={}){
     for(const glass of panes)glass.emissive.setHex(0xffcb8d).multiplyScalar(night*.24)
   },dispose(){

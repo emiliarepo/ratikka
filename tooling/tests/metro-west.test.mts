@@ -1,3 +1,4 @@
+import { islandCanopy } from '../web/metro/stations/islands.js';
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {CanvasTexture,Group,Mesh,Raycaster,Texture,Vector3} from 'three'
@@ -273,3 +274,13 @@ test('Ruoholahti hall clock tracks the game minute and releases the hands',()=>{
   }
   assert.equal(group.children.length,0)
 })
+
+test('western island vaults retain low track edges and open above the boarding aisle', () => {
+    assert.ok(islandCanopy('ice', 0) > islandCanopy('sea', 0));
+    for (const theme of ['ice', 'sea'] as const) {
+        assert.ok(islandCanopy(theme, 0) - islandCanopy(theme, 1) > 1);
+        assert.equal(islandCanopy(theme, -.5), islandCanopy(theme, .5));
+        assert.ok(islandCanopy(theme, .5) > 6.7);
+        assert.ok(islandCanopy(theme, 1) < 6);
+    }
+});

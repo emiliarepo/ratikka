@@ -1,5 +1,6 @@
 import {BoxGeometry,CanvasTexture,Group,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace} from 'three'
-import {H_BEARING,H_HALL_Y,H_POINT,lowerHRoute,upperHRoute} from './h-route.js'
+import {hShaftYaw} from './h-shaft-optics.js'
+import {H_BEARING,H_HALL_Y,H_POINT,lowerHRoute} from './h-route.js'
 
 const metal=0x9ca5a6, dark=0x2d3335, light=0xe6e1d7
 function parts(root:Group){
@@ -83,15 +84,25 @@ export function helmakujaEastThreshold(){
 export function helmakujaLift(){
   const group=new Group(),car=new Group(),lower=lowerHRoute[0]
   group.add(car);car.position.set(...lower)
-  const heading=Math.atan2(upperHRoute.at(-2)![0]-lower[0],upperHRoute.at(-2)![2]-lower[2])
+  const heading=hShaftYaw
   car.rotation.y=heading
   const p=parts(car)
   p.box(0,-.085,0,1.97,.17,2.42,0x777878)
   p.box(0,2.51,0,1.97,.17,2.42,dark)
   p.box(0,2.413,0,1.60,.013,1.68,0xf5ebca)
   for(const s of [-1,1]){
-    p.box(s*.967,1.18,0,.065,2.36,2.43,metal)
+    p.box(s*.967,1.210,0,.065,2.444,2.43,metal)
     p.box(s*.918,.98,0,.06,.048,1.94,dark)
+  }
+  // Both car ends need jambs and a continuous transom. The leaf blanket
+  // by itself exposes the actual Stage water and terrain through four
+  // side slits on a trip. Keep the original effective clear opening and
+  // the animated leaves: no change to the lift logic, shaft or terrain.
+  for(const side of [-1,1]){
+    const end=side*1.18
+    for(const x of [-.866,.866])p.box(x,1.157,end,.235,2.326,.12,0x657070)
+    p.box(0,2.375,end,1.967,.278,.12,0x657070)
+    p.box(0,-.004,end,1.967,.034,.12,0x525956)
   }
   const leaves=[-1,1].flatMap(side=>[-1,1].map(s=>({
     s,side,mesh:p.box(s*.39,1.156,side*1.18,.79,2.32,.066,0x7d8587)

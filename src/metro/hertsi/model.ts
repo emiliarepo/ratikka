@@ -22,7 +22,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   group.name='Herttoniemi · architecture study'
   const maps=finishes(),solid=new Batch(hertsiWorld),floor=new Batch(hertsiWorld,maps.floor),
     tactile=new Batch(hertsiWorld,maps.tactile),cladding=new Batch(hertsiWorld),glass=new Batch(hertsiWorld)
-  const ceramic=cladding
+  const ceramic=cladding,cPlinth=new Batch(hertsiWorld)
   function horizontal(batch:MaterialBatch,a:number,b:number,y:number,c:number,d:number,color:number,reps=2,light?:number[]){
     batch.quad([a,y,c],[b,y,c],[b,y,d],[a,y,d],color,light,Math.max((b-a)/reps,.2),Math.max((d-c)/reps,.2))
   }
@@ -210,6 +210,11 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       for(const [a,b] of [[x1,q-halfWidth],[q+halfWidth,x2]]){
         side(glass,a,b,hall+.65,ceiling-.254,z,0x93b3b0,[.61,.74,.98,1.12])
         side(solid,a,b,hall,hall+.65,z,ab?0x536050:0x505c52)
+        // The original city sheet is intentionally retained up to the
+        // glazing. Lap the opaque panel and tile by 36 mm on the inside:
+        // this covers the 23 mm retained rim above the slab without
+        // moving the glass, the entrance or the exterior grade.
+        if(!ab)cPlinth.box((a+b)/2,hall-.012,z-Math.sign(z)*.018,b-a,.120,.036,0x505c52)
         solid.box((a+b)/2,hall+1.76,z,b-a,.055,.103,pine)
         for(let x=a;x<b;x+=ab?1.86:1.25)solid.box(x,hall,z,.064,ceiling-hall,.10,pine)
       }
@@ -436,6 +441,10 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   if(surface==='all'||surface==='C')upper('C')
   for(const b of HERTSI_BANKS)if(surface==='all'||surface==='platform'||(b.id==='C'?surface==='C':surface==='AB'))bank(b)
   for(const batch of [solid,floor,ceramic,tactile,lettering])resources.push(batch.finish(group))
+  if(surface==='all'||surface==='C'){
+    resources.push(cPlinth.finish(group))
+    group.children.at(-1)!.name='Herttoniemi C interior glazing plinth'
+  }
   resources.push(glass.finish(group))
   const glazing=group.children[group.children.length-1] as Mesh
   const g=glazing.material as MeshBasicMaterial

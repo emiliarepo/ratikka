@@ -1,0 +1,1731 @@
+{
+  "revision": "hsl-december-2026-v1",
+  "serviceDate": "2026-12-17",
+  "definitions": {
+    "map-listed": "Shown on the linked plan. Operating hours and transient faults are not asserted.",
+    "indoor-listed": "Public route via a shared building, tunnel or commercial concourse; confirm current hours and all relevant street approaches.",
+    "conflicting": "Current plan and operator/construction routing evidence conflict; resolve before promising this path.",
+    "retail-only": "Public access to non-Metro destinations, not a platform route at this date.",
+    "closed": "Known closed independently from whether the door is physically present.",
+    "lift": "HSL legend/section or operator identifies a route with a real lift; it does not prove a game lift works.",
+    "stepFreeMarker": "Map's wheelchair symbol, not a lift or platform certification.",
+    "decks": "Applicable service target for acceptance; east/west are station directions, not an assertion of an island's real planning geometry.",
+    "travel": "Applicable test mode at the named public approach: a platform lift beyond a stair-only street route does not make the entire approach step-free.",
+    "physicalApproaches": "Independently witnessed physical paths under one HSL label, with approach-specific mode and packed key. Non-authoritative survey links locate a threshold; the HSL map and operator records determine public use."
+  },
+  "stations": [
+    {
+      "id": "2000103",
+      "name": "Tapiola",
+      "map": {
+        "publisher": "HSL",
+        "date": "2025-08-11",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/tapiola_865x1180_11082025.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Bus terminal / AINOA M level by Merituulentori",
+          "availability": "indoor-listed",
+          "stepFreeMarker": false,
+          "lift": "shared",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "Samposilta / Länsituuli, upper north side",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "C",
+          "name": "Tuulikinsilta side of AINOA",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "D",
+          "name": "Länsituuli north side of AINOA",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "E",
+          "name": "Merituulentori west-side access",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "F",
+          "name": "Merituulentori south-side entrance, beside I",
+          "availability": "indoor-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "G",
+          "name": "Itätuulenkuja / east approach to terminal M level",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "H",
+          "name": "Helmakuja upper deck",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n6901808975"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "I",
+          "name": "Merituulentori south-side step-free entrance beside F",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "Preserve distinct opens at F and I, even though close together. Night-bus access arrows do not imply Metro is open at night. H alone cannot qualify Tapiola."
+      ],
+      "additionalSources": []
+    },
+    {
+      "id": "2000102",
+      "name": "Aalto-yliopisto",
+      "map": {
+        "publisher": "HSL",
+        "date": "2025-08-11",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/aalto_yliopisto_865x1180_11082025.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Otaniementie / university A Bloc",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n4050038154"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "Tietotie",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n4104851062"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "The plan shows different hall levels and lifts at both station ends."
+      ],
+      "additionalSources": []
+    },
+    {
+      "id": "2000101",
+      "name": "Keilaniemi",
+      "map": {
+        "publisher": "HSL",
+        "date": "2024-06-17",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/keilaniemi_865x1180_62024.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Keilaniementori / Keilaniementie",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n4107557023"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "Keilaportti / north pavilion",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n4107580282"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "F",
+          "name": "Keilasatama / south outlying lift",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n4107580278"
+          ],
+          "travel": [
+            "lift"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ]
+        },
+        {
+          "label": "G",
+          "name": "Keilaranta / Line 15 interchange outlying lift",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n4107581091"
+          ],
+          "travel": [
+            "lift"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "F and G are lift approaches in the HSL section, not interchangeable with the modeled passage grades."
+      ],
+      "additionalSources": []
+    },
+    {
+      "id": "1000119",
+      "name": "Koivusaari",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-08-10",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/koivusaari_865x1180_10.8.2026.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Sotkatie / south side of Länsiväylä",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n4107592801"
+          ],
+          "approaches": [
+            "Sotkatie and the shoreline",
+            "Katajaharju via the marked Länsiväylä underpass"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "Do not invent a second passenger door from unlabeled platform-end structure."
+      ],
+      "additionalSources": [
+        [
+          null,
+          "Länsimetro distinguishes in-use Sotkatie A from the future western entrance",
+          "https://www.lansimetro.fi/asemat/koivusaari/"
+        ]
+      ],
+      "nonPublic": [
+        {
+          "id": "future-west",
+          "name": "Future island-side western entrance",
+          "status": "planned-nonpublic",
+          "source": "https://www.lansimetro.fi/asemat/koivusaari/"
+        }
+      ]
+    },
+    {
+      "id": "1000118",
+      "name": "Lauttasaari",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-08-10",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/lauttasaari_865x1180_10.8.2026.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Gyldénintie",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n4169114696"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "Lauttis / Kauppaneuvoksentie",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n4709018766"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "Each end uses its own stair and lift topology. Check the additional Lauttis interior approach separately when physically shown."
+      ],
+      "additionalSources": []
+    },
+    {
+      "id": "1000101",
+      "name": "Ruoholahti",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-08-31",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/ruoholahti_865x1180_31082026.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Itämerenkatu corner of Itämerenkuja",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [
+            "n2399857026"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "Further along Itämerenkuja by the station kiosk",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [
+            "n4734044267"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "Compare exact B threshold; prior game start is offset from the packed point. Shared hall/lift does not combine the exterior doors."
+      ],
+      "additionalSources": []
+    },
+    {
+      "id": "1000102",
+      "name": "Kamppi",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-10-01",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/kamppi_1730x1180_01102026.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Health and Well-being Centre side, west hall",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [
+            "n14258325022"
+          ],
+          "match": "approximate",
+          "kind": "named-door",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "Salomonkatu / Runeberginkatu end of same west hall",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "C",
+          "name": "Sähkötalo/Fredrikinkatu side of west hall",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "D",
+          "name": "Narinkka / Kamppi Centre east side",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [
+            "n256267084"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "HSL's E and K letters identify terminal floors, not additional Metro doors. The night bus entrance is a distinct terminal approach, not another signed Metro entrance."
+      ],
+      "additionalSources": []
+    },
+    {
+      "id": "1000103",
+      "name": "Rautatientori",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-11-07",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/rautatientori_1730x1180_7.11.2026.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Asema-aukio pavilion",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n189437356"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ],
+          "physicalApproaches": [
+            {
+              "name": "A pavilion west/main street opening",
+              "travel": [
+                "walk"
+              ],
+              "pack": [
+                "n189437356"
+              ],
+              "match": "modeled",
+              "reference": "https://www.openstreetmap.org/node/189437356"
+            },
+            {
+              "name": "A pavilion second street threshold",
+              "travel": [
+                "walk"
+              ],
+              "pack": [],
+              "match": "missing",
+              "reference": "https://www.openstreetmap.org/node/2039713563"
+            },
+            {
+              "name": "A pavilion independently approached vertical lift",
+              "travel": [
+                "lift"
+              ],
+              "pack": [],
+              "match": "missing",
+              "reference": "https://www.openstreetmap.org/node/2039713549"
+            }
+          ]
+        },
+        {
+          "label": "B",
+          "name": "South Kaivokatu / Kaivotalo street arcade",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [],
+          "osmHint": "n2261292458",
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ],
+          "locationReferences": [
+            "https://www.openstreetmap.org/node/2261292458"
+          ]
+        },
+        {
+          "label": "D",
+          "name": "Lasipalatsi / Forum-side southwest tunnel",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "unclear",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "E",
+          "name": "Mannerheimintie-facing Sokos entrance, west of S",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "F",
+          "name": "Mannerheimintie western stairs by Lasipalatsi",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "G",
+          "name": "Forum entrance at the Simonkatu / Mannerheimintie junction",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "H",
+          "name": "CityCenter/Kaivotalo side of the Simonkatu passage near Mannerheimintie",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ],
+          "locationReferences": [
+            "https://www.openstreetmap.org/node/1369465762"
+          ]
+        },
+        {
+          "label": "I",
+          "name": "Forum connection in the shared underground passage",
+          "availability": "indoor-listed",
+          "stepFreeMarker": null,
+          "lift": "unclear",
+          "pack": [],
+          "kind": "shared-indoor-connection",
+          "approaches": [
+            "From Forum's signed internal access; do not invent a separate street portal"
+          ],
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "J",
+          "name": "Main railway station hall",
+          "availability": "indoor-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "K",
+          "name": "West railway pavilion / Elielinaukio side",
+          "availability": "indoor-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ],
+          "locationReferences": [
+            "https://www.openstreetmap.org/node/315285956"
+          ]
+        },
+        {
+          "label": "L",
+          "name": "East railway pavilion / Rautatientori side",
+          "availability": "indoor-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ],
+          "locationReferences": [
+            "https://www.openstreetmap.org/node/189440704"
+          ]
+        },
+        {
+          "label": "O",
+          "name": "Western Kaivokatu tram island stairs",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ],
+          "locationReferences": [
+            "https://www.openstreetmap.org/node/1003278927"
+          ]
+        },
+        {
+          "label": "P",
+          "name": "Eastern Kaivokatu / Ateneum-side approach",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ],
+          "locationReferences": [
+            "https://www.openstreetmap.org/node/4733960682"
+          ]
+        },
+        {
+          "label": "Q",
+          "name": "Eastern of the middle/south Kaivokatu stairs",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "R",
+          "name": "Western of the middle/south Kaivokatu stairs",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "S",
+          "name": "Sokos entrance facing Kaivokatu / Asema-aukio, east of E",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "unclear",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        }
+      ],
+      "packOnly": [
+        {
+          "pack": "n1369465775",
+          "kind": "proxy",
+          "name": "Kaivopiha approach to B, not the physical B or indoor Forum I",
+          "packedLabel": "I",
+          "gameLabel": "Via B"
+        }
+      ],
+      "notes": [
+        "15 separate M pins plus I on the Forum inset. The historical operator plan also depicts M/N labels, not current separately pinned public doors; verify whether those are stale names for the current routes before adding them. Position of true B is a source-fit task; the old Kaivopiha route is not B or proof of the Forum connection. Real temporary work zones at platform ends are separate from street doors.",
+        "A is one HSL letter, not one physical path: separate west/second pavilion openings and the independent vertical lift. Survey nodes locate these, not the as-built doorway width, leaf geometry, service status or platform fit. Reconcile the separately surveyed Kaivotalo lift n2261292460 (OSM ref C; absent HSL C label) without advertising a distinct current Metro entrance or substituting it for B's inclined lift."
+      ],
+      "additionalSources": [
+        [
+          "2026-12-04",
+          "Kaupunkiliikenne notice: Kaivokatu entrance closure begins at the end of February 2027, not in December",
+          "https://kaupunkiliikenne.fi/uutisartikkelit/rautatientorin-metroaseman-uudistustyot-alkavat-joulukuussa/"
+        ],
+        [
+          "2025",
+          "Kaupunkiliikenne/Ark-byroo history; A vertical lift and B inclined lift on pp. 71–72",
+          "https://kaupunkiliikenne.fi/content/uploads/2026/01/RHS-Rautatientorin-metroasema_Arkbyroo2025_saavutettava_netti.pdf#page=72"
+        ],
+        [
+          "2025-12-19",
+          "Asema-aukio escalator reopening",
+          "https://kaupunkiliikenne.fi/uutisartikkelit/rautatientorin-metroasemalla-avattiin-uudet-liukuportaat/"
+        ]
+      ]
+    },
+    {
+      "id": "1000104",
+      "name": "Helsingin yliopisto",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-11-07",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/helsingin_yliopisto_865x1180_07112026.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Kaisaniemenkatu / Vuorikatu at tram stops",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [
+            "n4435014124"
+          ],
+          "match": "approximate",
+          "kind": "named-door",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "Vilhonkatu",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n2246154380"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "C",
+          "name": "Fennia block, west side of Kaisaniemenkatu",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "D",
+          "name": "Yliopistonkatu / Opintoputki",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "E",
+          "name": "East side of Kaisaniemenkatu near Vilhonkatu",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "F",
+          "name": "Vuorikatu / Kaisa House stairs south of A",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "G",
+          "name": "Mikonkatu / Fennia passage to Rautatientori square",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "G is not another Rautatientori Metro station entrance. Keep the independent Kaisa House F stairs and A door separate; verify exact A source identification ahead of rollout."
+      ],
+      "additionalSources": []
+    },
+    {
+      "id": "1000105",
+      "name": "Hakaniemi",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-11-07",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/hakaniemi_1730x1180_07112026_10kpl.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Toinen linja / Porthaninkatu north stair and escalator entrance",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [
+            "n189412266"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "Toinen linja / Porthaninkatu north lift entrance",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [],
+          "travel": [
+            "lift"
+          ],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ]
+        },
+        {
+          "label": "C",
+          "name": "Hakaniementori escalator works entrance",
+          "availability": "closed",
+          "stepFreeMarker": null,
+          "lift": "unclear",
+          "pack": [],
+          "decks": [],
+          "kind": "named-door",
+          "match": "missing",
+          "travel": []
+        },
+        {
+          "label": "D",
+          "name": "Siltasaarenkatu tram platforms / south retail hall stairs",
+          "availability": "retail-only",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [
+            "n189415882"
+          ],
+          "decks": [],
+          "match": "wrong-availability",
+          "kind": "named-door",
+          "travel": []
+        },
+        {
+          "label": "E",
+          "name": "Siltasaarenkatu side entrance to the retail hall",
+          "availability": "retail-only",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [],
+          "decks": [],
+          "kind": "named-door",
+          "match": "missing",
+          "travel": []
+        },
+        {
+          "label": "F",
+          "name": "Eläintarhantie / Ympyrätalo market-side entrance",
+          "availability": "closed",
+          "stepFreeMarker": null,
+          "lift": "unclear",
+          "pack": [],
+          "decks": [],
+          "kind": "named-door",
+          "match": "missing",
+          "travel": []
+        },
+        {
+          "label": "market-hall-link",
+          "name": "Interior Hakaniemen kauppahalli connection to the ticket hall",
+          "availability": "closed",
+          "stepFreeMarker": null,
+          "lift": "shared",
+          "pack": [],
+          "decks": [],
+          "kind": "shared-indoor-connection",
+          "match": "missing",
+          "travel": []
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "The 28 September operator notice identifies A/B as the only current ways to Metro, D/E as retail-only, C/F as closed and the market-hall-to-ticket-hall connection as closed. Market hall street doors are not themselves closed by the Metro project.",
+        "Use the emergency plan to identify the historical letters where the current HSL service map crosses out the market-side group; do not infer availability from an old plan."
+      ],
+      "additionalSources": [
+        [
+          "2026-08-28",
+          "HSL closure and retail access",
+          "https://www.hsl.fi/en/hsl/news/service-updates/2026/08/access-between-the-metro-and-street-level-on-the-market-square-side-of-hakaniemi-metro-station-to-be-closed-from-1-october"
+        ],
+        [
+          "2026-09-28",
+          "Kaupunkiliikenne identifies closures C, F and the indoor market-hall link; D/E remain retail-only",
+          "https://kaupunkiliikenne.fi/uutisartikkelit/hakaniemen-metroaseman-torin-puolen-kulkuyhteys-metron-ja-katutason-valilla-poissa-kaytosta-1-10-alkaen/"
+        ],
+        [
+          "2024-07",
+          "Kaupunkiliikenne emergency plan p. 3, historical identification only, not current access",
+          "https://kaupunkiliikenne.fi/content/uploads/2024/07/Hakaniemen-metroasema-pelastussuunnitelma-v5.pdf#page=3"
+        ],
+        [
+          null,
+          "Market hall description of former indoor lift connection, superseded by dated closure",
+          "https://hakaniemenkauppahalli.fi/usein-kysytyt-kysymykset/"
+        ]
+      ]
+    },
+    {
+      "id": "1000106",
+      "name": "Sörnäinen",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-08-31",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/sornainen_1730x1180_31082026.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Helsinginkatu / Vaasanpuistikko west stair approach",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [
+            "n12045265830"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "Vaasanpuistikko east lift by Helsinginkatu",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n12045265841"
+          ],
+          "travel": [
+            "lift"
+          ],
+          "match": "wrong-topology",
+          "kind": "named-door",
+          "decks": [
+            "west",
+            "east"
+          ]
+        },
+        {
+          "label": "C",
+          "name": "North side of Hämeentie beyond Kurvi",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [
+            "n269301672"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "D",
+          "name": "South side of Helsinginkatu beside the junction",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [
+            "n249348929"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "E",
+          "name": "East side of Hämeentie near Vilhonvuorenkatu",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [
+            "n249348934"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "Both ends of the street passage and all five doors remain separate controls even where one hall connects them. B's game approach is sloped, not the plan's lift."
+      ],
+      "additionalSources": []
+    },
+    {
+      "id": "1000107",
+      "name": "Kalasatama",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-11-07",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/kalasatama_865x1180_07112026.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Hermannin rantatie street-level station entrance",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [
+            "n1110673069",
+            "n1721173720"
+          ],
+          "approaches": [
+            "North physical game approach",
+            "South physical game approach"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "Työpajankatu-side stairs/lift above Hermannin rantatie",
+          "availability": "conflicting",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [],
+          "decks": [],
+          "kind": "named-door",
+          "match": "missing",
+          "travel": []
+        },
+        {
+          "label": "C",
+          "name": "North REDI third-floor access",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "D",
+          "name": "South REDI third-floor access",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [],
+          "kind": "named-door",
+          "match": "missing",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "B appears on the November map despite the City's spring worksite notice announcing its closure. Resolve the current route and separate the A↔B intermediate gallery closure, temporary street crossing and 2027 whole-station closure; none justify modeling a second A as B. The two game A starts exercise different platform approaches; confirm both and REDI alternatives."
+      ],
+      "additionalSources": [
+        [
+          "2026-03-26",
+          "City of Helsinki worksite sequencing and B closure",
+          "https://www.hel.fi/fi/uutiset/junatien-metrosillan-tyot-alkavat-kalasatamassa-liikkumiseen-tulee-muutoksia-kevaalla"
+        ],
+        [
+          "2026-11-02",
+          "Kaupunkiliikenne describes crosswalk closure, not every Metro entrance",
+          "https://kaupunkiliikenne.fi/kalasataman-metrokatko-2027/kalasataman-metroaseman-ja-kauppakeskus-redin-valinen-suojatie-suljetaan-4-11-2026/"
+        ]
+      ]
+    },
+    {
+      "id": "1000108",
+      "name": "Kulosaari",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-08-10",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/kulosaari_865x1180_10.8.2026.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Ukko-Pekan porras lower hall via the Itäväylä underpass",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n733672112"
+          ],
+          "approaches": [
+            "Kulosaaren puistotie, north approach",
+            "Svinhufvudintie, south approach"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "Outdoor underpass and lift need physical routes, not scenery or an instant transfer."
+      ],
+      "additionalSources": []
+    },
+    {
+      "id": "1000109",
+      "name": "Herttoniemi",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-03",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/herttoniemi_865x1180_03_2026.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Hiihtomäentie side of east terminal",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [
+            "n418089230"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "East terminal bus-bay side of pavilion",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [
+            "n418089231"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "C",
+          "name": "Hertta / west terminal bus bays 21–28",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n11665735058",
+            "n11665735059"
+          ],
+          "approaches": [
+            "Packed C1 threshold",
+            "Packed C2 threshold"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "HSL labels C once; both packed physical branches need their own control. The game atlas having a route does not certify the physical lift."
+      ],
+      "additionalSources": []
+    },
+    {
+      "id": "1000110",
+      "name": "Siilitie",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-02",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/siilitie_865x1180_02_2026.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "Siilitie / station hall under the tracks",
+          "availability": "map-listed",
+          "stepFreeMarker": false,
+          "lift": "none-marked",
+          "pack": [
+            "n2118430349"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "West of A near park-and-ride / lift to platform",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n13070295133"
+          ],
+          "travel": [
+            "lift"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [],
+      "additionalSources": []
+    },
+    {
+      "id": "1000111",
+      "name": "Itäkeskus",
+      "map": {
+        "publisher": "HSL",
+        "date": "2026-02",
+        "url": "https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/itakeskus_865x1180_02_2026.pdf"
+      },
+      "portals": [
+        {
+          "label": "A",
+          "name": "North side of bus terminal, towards Turunlinnantie",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [
+            "n663817612"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "B",
+          "name": "South bus-bay side of the main hall",
+          "availability": "map-listed",
+          "stepFreeMarker": true,
+          "lift": "shared",
+          "pack": [
+            "n663817610"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "decks": [
+            "west",
+            "east"
+          ],
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "C",
+          "name": "Tallinnanaukio / north Itis-side portal",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n664811218"
+          ],
+          "decks": [
+            "west"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        },
+        {
+          "label": "D",
+          "name": "Itis shopping centre side of Tallinnanaukio",
+          "availability": "indoor-listed",
+          "stepFreeMarker": true,
+          "lift": "separate",
+          "pack": [
+            "n11947656005"
+          ],
+          "decks": [
+            "east"
+          ],
+          "kind": "named-door",
+          "match": "modeled",
+          "travel": [
+            "walk",
+            "lift"
+          ]
+        }
+      ],
+      "packOnly": [],
+      "notes": [
+        "East/west restrictions reflect currently verified directional game/plan links; independently validate physical lifts and any real cross-platform alternatives. The C/D game routes should refuse the opposite deck shortcut."
+      ],
+      "additionalSources": []
+    }
+  ]
+}

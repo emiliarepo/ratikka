@@ -49,7 +49,7 @@ function granite(c:CanvasRenderingContext2D){
   c.fillRect(0,0,800,664)
 }
 
-export function createKulosaari(station:Station,quality:'light'|'high'){
+export function createKulosaari(station:Station,quality:'light'|'high',nativeA=false){
   const group=new Group(),obstacles:Obstacle[]=[]
   group.name=station.fi
   const {world,length,half,centre}=stationFrame(station)
@@ -129,6 +129,7 @@ export function createKulosaari(station:Station,quality:'light'|'high'){
     }
   }
 
+  if(!nativeA){
   // Upper escalator mouths and adjacent lift. The transfer to street level is discrete.
   box(-6,-1.35,0,11.98,.14,6.25,iron)
   box(-6,2.61,0,11.98,.92,6.18,0xb6aea1)
@@ -158,6 +159,7 @@ export function createKulosaari(station:Station,quality:'light'|'high'){
   label(.08,2.27,2.13,0,-1,1.25,.31,5)
   box(.03,2.67,0,.19,.76,5.92,iron)
   label(.14,2.72,0,0,-1,5.82,.66,4)
+  }
   // Guard the east end in front of the mapped emergency stair.
   for(const z of [-3,-1,1,3])box(length-.1,0,z,.08,1.19,.08,steel)
   for(const h of [.15,.67,1.17])box(length-.1,h,0,.08,.06,6,steel)

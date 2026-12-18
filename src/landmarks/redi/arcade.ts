@@ -73,7 +73,7 @@ function lobby(wall:Wall,facet:Facet,u:number,y:number,metro:boolean){
   }
 }
 
-export function arcade({wall,flush}:Kit,facet:Facet){
+export function arcade({wall,flush}:Kit,facet:Facet,streetA=false){
   const mall=wall(20,0,0,1),station=wall(-21,0,0,-1)
   const {panel,lamp,pane,label}=mall
   const corner=wall(20,-68,-1,0)
@@ -97,8 +97,10 @@ export function arcade({wall,flush}:Kit,facet:Facet){
   // Recesses return to the registry outline at the south and east edges.
   wall(20,88,1,0).panel(1.19,2.48,0,10.42,.05,.38,frame)
   wall(87,-68,0,-1).panel(-1.2,2.45,0,10.42,.01,.29,rust)
-  lobby(station,facet,16.9,3.69,true)
-  lobby(station,facet,10.56,3.72,true)
+  if(!streetA){
+    lobby(station,facet,16.9,3.69,true)
+    lobby(station,facet,10.56,3.72,true)
+  }
   lobby(mall,facet,-8.63,3.17,false)
   lobby(mall,facet,49.5,3.53,false)
   // High street windows with alternating shop partitions and a real second

@@ -292,6 +292,7 @@ export function createResidential(){
     const meshes:T.InstancedMesh[]=[]
     for(const b of tile.buildings){
       if(!house(b))continue
+      const lo=solids.length,glassLo=panes.length
       const area=district(b)
       if(area){
         decorate(b,tile,level===0,solids,panes,area)
@@ -301,6 +302,16 @@ export function createResidential(){
           x,z,kind:b.kind,facade:typeof b.facade==='string'?b.facade:null,year:b.year,floors:b.floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa,
         })
         decorateDistrict(b,tile,level===0,solids,spec)
+      }
+      if(b.decorationCut){
+        // The procedural trim is instanced separately from its own packed
+        // building. Refuse only pieces that intersect an authored opening.
+        for(const [batch,start] of [[solids,lo],[panes,glassLo]] as const)for(let i=batch.length-1;i>=start;i--){
+          const matrix=batch[i][0],corners: [number,number,number][]=[]
+          for(const x of [-.5,.5])for(const y of [-.5,.5])for(const z of [-.5,.5])
+            corners.push(new T.Vector3(x,y,z).applyMatrix4(matrix).toArray())
+          if(b.decorationCut(corners))batch.splice(i,1)
+        }
       }
     }
     if(!solids.length)return null

@@ -5,6 +5,15 @@ export type KaisaPart = readonly [
   startY: number, endY: number, height: number, color: number,
 ]
 
+// The exact archive also bakes a flat, opaque F stair cover into the
+// Kluuvitunneli decorations. Replace only those measured 17 fragments;
+// never filter the separate retaining walls farther down Kaisaniemenkatu.
+export function vuorikatuLegacyCover(parts:readonly KaisaPart[]|undefined){
+  const rows=parts?.filter(([x,r,a,b,ya,yb,h,colour])=>x>=86.5&&r<=89.5&&a>=-145.5&&b<=-130.4&&
+    ya===yb&&h<1.9&&[10191478,3427414,6911096,6845305].includes(colour))
+  return rows?.length===17?new Set(rows):undefined
+}
+
 // One static draw call for the compiler's sloped retaining walls and stair cover.
 export function kaisaMesh(parts: readonly KaisaPart[]){
   const pos: number[]=[],rgb: number[]=[],tint=new T.Color()

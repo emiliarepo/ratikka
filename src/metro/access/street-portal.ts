@@ -1,0 +1,256 @@
+import type { Group,Plane } from 'three'
+import type {Deck,Tile} from '../../core/spatial.js'
+import type { Point,Station } from '../stations/frame.js'
+import { stationStep,type StationContact,type WalkPose } from './walk-surface.js'
+
+// The lateral axis is positive to the right for a visitor looking out.
+// All values are game metres. The plane itself is on the usable apron.
+export interface StreetThreshold {
+  point:Point
+  outward:number
+  halfWidth:number
+}
+export interface StreetGeometry {
+  readonly group:Group
+  readonly contact:StationContact
+  readonly threshold:StreetThreshold
+  readonly replaces?:readonly string[]
+  readonly facadeHalfWidth?:number
+  readonly pavementApron?:number
+  readonly aboveGround?:boolean
+  // Multi-deck circulation changes service direction only at a physical
+  // landing. A street threshold itself does not select a boarding deck.
+  platformDeckAt?(foot:Point):0|1|undefined
+  blocksNativePlatformAt?(foot:Point):boolean
+  // Only actual upper-approach space, not other decks or the whole city tile.
+  contains(at:Point):boolean
+  terrainCut(x?:number,z?:number,size?:number):string
+  // Shader-only correction: does not force a different terrain LOD.
+  nearTerrainFragment?(x:number,z:number,size:number):string
+  seaCut?():string
+  // Recessed arcades may have real, walkable area before the door plane;
+  // their surface, shell edit and body blockers share a bounded footprint.
+  streetSurface?(x:number,z:number,y:number):Deck|undefined
+  streetMove?(from:Point,x:number,z:number):number|false|undefined
+  fitTile?(tile:Tile):Promise<Tile>
+  // Prevent a deep shaft from drawing the surface through an opaque room.
+  streetSight?(at:Point):boolean
+  // These planes apply only to that station room and not its train or rails.
+  stationRoomCut?():Plane[]
+  additionalStationRoomCuts?():Plane[][]
+  update(clock:number):void
+  dispose():void
+}
+
+function doorCoordinates(door:StreetThreshold,[x,y,z]:Point){
+  const [a,b,c]=door.point,dx=x-a,dz=z-c,s=Math.sin(door.outward),n=Math.cos(door.outward)
+  return {side:dx*s-dz*n,lateral:dx*n+dz*s,height:y-b}
+}
+
+/**
+ * Transfer authority only for physical motion through the usable width.
+ * Heading is immaterial: coming through a doorway sideways or backwards
+ * must not steer or reset the visitor. A wrong-floor or long jump is not
+ * an entrance. Call a real support query separately before committing.
+ */
+export function crossedStreetPortal(door:StreetThreshold,from:Point,to:Point,inbound:boolean){
+  if(Math.hypot(to[0]-from[0],to[1]-from[1],to[2]-from[2])>2.05)return false
+  const a=doorCoordinates(door,from),b=doorCoordinates(door,to)
+  const sign=inbound?1:-1
+  if(a.side*sign<0||b.side*sign>=0)return false
+  const t=a.side/(a.side-b.side)
+  const lateral=a.lateral+(b.lateral-a.lateral)*t
+  const height=a.height+(b.height-a.height)*t
+  return Math.abs(lateral)<=door.halfWidth-.22&&Math.abs(height)<=.17
+}
+
+export function nearStreetPortal(door:StreetThreshold,pose:WalkPose){
+  const {side,lateral,height}=doorCoordinates(door,[pose.x,pose.y,pose.z])
+  return Math.abs(side)<8&&Math.abs(lateral)<door.halfWidth+3&&Math.abs(height)<2
+}
+
+export function streetPortalSupport(contact:StationContact,p:WalkPose){
+  const floor=stationStep(contact,p,p.x,p.z)
+  return !!floor&&Math.abs(floor[1]-p.y)<.06
+}
+
+// The public pavement stays on the city footing. Only the exact doorway
+// overlap is authoritative in Ground.move; elsewhere return undefined so
+// the ordinary terrain, façade and tile sweeps still apply.
+export function streetPavementStep(geometry:Pick<StreetGeometry,'threshold'|'contact'|'facadeHalfWidth'|'pavementApron'>,from:Point,x:number,z:number){
+  const to:Point=[x,from[1],z],a=doorCoordinates(geometry.threshold,from),b=doorCoordinates(geometry.threshold,to)
+  const apron=geometry.pavementApron??0
+  if(Math.abs(b.height)>.34||b.side>Math.max(.3,apron)||b.side< -1.05||a.side>1.3||
+     Math.abs(b.lateral)>(geometry.facadeHalfWidth??geometry.threshold.halfWidth+.06))return
+  // Adjacent glass and frames obstruct exactly where the modeled surfaces
+  // are. Outside those meshes the original city sidewalk owns contact.
+  if(geometry.contact.obstructed(from,to))return false
+  if(b.side>0&&(!apron||Math.abs(b.lateral)>geometry.threshold.halfWidth-.22))return
+  if(Math.abs(b.lateral)>geometry.threshold.halfWidth+.06)return
+  if(Math.abs(b.lateral)>geometry.threshold.halfWidth-.22)return false
+  const p={x:from[0],y:from[1],z:from[2],bearing:0,pitch:0},probe=stationStep(geometry.contact,p,x,z)
+  return probe?.[1]??(b.side>0?undefined:false)
+}
+
+
+// Both authored room faces still obstruct. A horizontal gallery floor
+// therefore must stop at the real stair nosing, not overhang a tread.
+export function joinStationContact(upper:StationContact,lower:StationContact):StationContact{
+  return {
+    floor:(from,x,z)=>upper.floor(from,x,z)??lower.floor(from,x,z),
+    obstructed:(from,to)=>upper.obstructed(from,to)||lower.obstructed(from,to),
+    carry:at=>upper.carry?.(at)??lower.carry?.(at),
+    advanceSupport(at,dt){const a=upper.advanceSupport?.(at,dt),b=lower.advanceSupport?.(at,dt);return a??b},
+    ...(upper.advanceCarrier||lower.advanceCarrier?{
+      advanceCarrier(at:Point,dt:number){const a=upper.advanceCarrier?.(at,dt),b=lower.advanceCarrier?.(at,dt);return a??b},
+    }:{}),
+    interaction:(at,apply)=>upper.interaction?.(at,apply)??lower.interaction?.(at,apply),
+    canSave:at=>(upper.canSave?.(at)??true)&&(lower.canSave?.(at)??true),
+    ownsFloor:at=>!!upper.ownsFloor?.(at)||!!lower.ownsFloor?.(at),
+  }
+}
+
+
+// A public door is not an alias for a label in the packed game. New
+// physical entrances can be registered even if the historical station
+// record omitted them. Substitution of an outdated visual/map marker is
+// an explicit same-station mapping, independent of the display letter.
+export interface StreetPortal extends StreetGeometry {
+  readonly entrance:string
+  readonly station:string
+  readonly label:string
+  readonly surfaceKey:string
+  readonly streetStart?:Point
+  readonly streetStartBearing?:number
+  readonly streetName?:string
+  readonly roomName?:string
+  readonly supersedes?:readonly string[]
+}
+export interface StreetMapApproach {
+  station:string;entrance:string;label:string;x:number;y:number;z:number;bearing:number;key:string
+  physicalPortal?:{streetName?:string}
+}
+export type StreetPortalFactory=(quality:'high'|'light',stations:readonly Station[],artwork:{vuorikatuCover:boolean})=>readonly StreetPortal[]
+const portalCell=(x:number,z:number)=>Math.floor(x/32)+':'+Math.floor(z/32)
+export class StreetPortals {
+  readonly doors:readonly StreetPortal[]
+  readonly components:readonly StreetPortal[]
+  private readonly bins=new Map<string,StreetPortal[]>()
+  constructor(doors:readonly StreetPortal[],allowed:ReadonlySet<string>,surfaceKeys:ReadonlySet<string>,
+    private readonly exitOnly:ReadonlySet<string>=new Set(),
+    private readonly geometryOnly:ReadonlySet<string>=new Set()){
+    const ids=new Set<string>(),components=new Map<Group,StreetPortal>()
+    for(const door of doors){
+      if(!door.entrance||!door.label||ids.has(door.entrance)||!allowed.has(door.station)||!surfaceKeys.has(door.surfaceKey))
+        throw Error('Invalid or overlapping public street portal: '+door.entrance)
+      const {point,outward,halfWidth}=door.threshold
+      if(![...point,outward,halfWidth,...(door.streetStart??[]),door.streetStartBearing??outward].every(Number.isFinite)||halfWidth<.26||halfWidth>18||
+         door.facadeHalfWidth!==undefined&&(!Number.isFinite(door.facadeHalfWidth)||door.facadeHalfWidth<halfWidth||door.facadeHalfWidth>60)||
+         door.pavementApron!==undefined&&(!Number.isFinite(door.pavementApron)||door.pavementApron<0||door.pavementApron>.95))
+        throw Error('Street portal has no finite, body-width doorway: '+door.entrance)
+      const mounted=components.get(door.group)
+      if(!mounted)components.set(door.group,door)
+      else if(mounted.station!==door.station||mounted.contact!==door.contact||mounted.fitTile!==door.fitTile||
+              mounted.streetSurface!==door.streetSurface||mounted.streetMove!==door.streetMove||mounted.roomName!==door.roomName||
+              mounted.platformDeckAt!==door.platformDeckAt||mounted.blocksNativePlatformAt!==door.blocksNativePlatformAt)
+        throw Error('A shared station component must have one physical owner: '+door.entrance)
+      ids.add(door.entrance)
+      const margin=9+Math.max(door.facadeHalfWidth??halfWidth,halfWidth)+
+        (door.streetStart?Math.hypot(door.streetStart[0]-point[0],door.streetStart[2]-point[2]):0)
+      for(let x=Math.floor((point[0]-margin)/32);x<=Math.floor((point[0]+margin)/32);x++)
+        for(let z=Math.floor((point[2]-margin)/32);z<=Math.floor((point[2]+margin)/32);z++){
+          const key=x+':'+z, bin=this.bins.get(key)
+          if(bin)bin.push(door)
+          else this.bins.set(key,[door])
+        }
+    }
+    if([...exitOnly].some(id=>!ids.has(id)||geometryOnly.has(id))||[...geometryOnly].some(id=>!ids.has(id)))
+      throw Error('Unknown or conflicting Metro threshold access')
+    this.doors=Object.freeze([...doors])
+    this.components=Object.freeze([...components.values()])
+  }
+  private usable(id:string,entering:boolean){
+    return !this.geometryOnly.has(id)&&(!entering||!this.exitOnly.has(id))
+  }
+  canEnter(id:string){return this.usable(id,true)&&this.doors.some(p=>p.entrance===id)}
+  canExit(id:string){return this.usable(id,false)&&this.doors.some(p=>p.entrance===id)}
+  atStation(station:string){return this.doors.filter(p=>p.station===station)}
+  componentsAt(station:string){return this.components.filter(p=>p.station===station)}
+  roomExits(station:string,at:Point){
+    const matches=this.atStation(station).filter(door=>this.usable(door.entrance,false)&&door.contains(at))
+    if(matches.length<=1)return matches
+    // A shared concourse owns several real exits. Only name one door when
+    // the visitor is at its specific opening, not throughout the room.
+    const local=matches.filter(({threshold})=>{
+      const {side,lateral,height}=doorCoordinates(threshold,at)
+      return Math.abs(side)<1.6&&Math.abs(lateral)<threshold.halfWidth+.15&&Math.abs(height)<.3
+    })
+    return local.length===1?local:matches
+  }
+  nearby(p:WalkPose){
+    return (this.bins.get(portalCell(p.x,p.z))??[]).filter(door=>this.usable(door.entrance,false)&&nearStreetPortal(door.threshold,p))
+  }
+  pavement(from:Point,x:number,z:number){
+    const options=this.bins.get(portalCell(x,z))??[]
+    if(options.some(door=>!this.usable(door.entrance,true)&&crossedStreetPortal(door.threshold,from,[x,from[1],z],true)))return false
+    let owner:number|false|undefined
+    for(const door of options){
+      const floor=streetPavementStep(door,from,x,z)
+      if(floor!==undefined){
+        if(owner!==undefined)return false
+        owner=floor
+      }
+    }
+    if(owner!==undefined)return owner
+    const components=new Set<Group>()
+    for(const door of options){
+      if(components.has(door.group))continue
+      components.add(door.group)
+      const floor=door.streetMove?.(from,x,z)
+      if(floor!==undefined){
+        if(owner!==undefined)return false
+        owner=floor
+      }
+    }
+    return owner
+  }
+  surface(x:number,z:number,y:number){
+    const components=new Set<Group>()
+    let found:Deck|undefined
+    for(const door of this.bins.get(portalCell(x,z))??[]){
+      if(components.has(door.group))continue
+      components.add(door.group)
+      const surface=door.streetSurface?.(x,z,y)
+      if(surface){
+        if(found)return
+        found=surface
+      }
+    }
+    return found
+  }
+  async fitTile(tile:Tile){
+    for(const door of this.components)if(door.fitTile)tile=await door.fitTile(tile)
+    return tile
+  }
+  crossing(from:Point,p:WalkPose,entering:boolean,station?:string){
+    const hits=this.nearby(p).filter(door=>(!station||door.station===station)&&this.usable(door.entrance,entering)&&
+      crossedStreetPortal(door.threshold,from,[p.x,p.y,p.z],entering)&&
+      (!entering||streetPortalSupport(door.contact,p)))
+    return hits.length===1?hits[0]:undefined
+  }
+  ownsArtwork(station:string,entrance:string){
+    return this.doors.some(d=>d.station===station&&(d.entrance===entrance||d.supersedes?.includes(entrance)))
+  }
+  mapPoints(legacy:readonly StreetMapApproach[]){
+    const byId=new Map<string,StreetMapApproach>()
+    for(const p of legacy)if(!this.ownsArtwork(p.station,p.entrance))byId.set(p.entrance,p)
+    for(const p of this.doors){
+      if(!this.usable(p.entrance,false))continue
+      if(byId.has(p.entrance))throw Error('Street portal key collides with another station: '+p.entrance)
+      const [x,y,z]=p.streetStart??p.threshold.point
+      byId.set(p.entrance,{station:p.station,entrance:p.entrance,label:p.label,x,y,z,bearing:p.streetStartBearing??p.threshold.outward,key:p.surfaceKey,
+        physicalPortal:{streetName:p.streetName}})
+    }
+    return [...byId.values()]
+  }
+}

@@ -7,7 +7,7 @@ type Point = ReturnType<typeof point>
 type Ring = readonly (readonly [number,number])[]
 const clamp=(x: number,a: number,b: number)=>Math.max(a,Math.min(x,b))
 
-export function createYliopisto(){
+export function createYliopisto(openMetroA=false){
   const group=new T.Group(),pos: number[]=[],rgb: number[]=[],uv: number[]=[],lit: T.MeshBasicMaterial[]=[],textures: T.Texture[]=[],brickwork: number[]=[]
   group.name='Vuorikatu 12 · Helsingin yliopisto'
   let seed=369
@@ -76,10 +76,22 @@ export function createYliopisto(){
       bar(point(a+.165,y+.08,v),point(a+.165,y+.33,v+.54),.24,0xd5aea0)
     }
   }
-  slab(-2.85,5.45,5.7,3.24,6.05,top+1.01,stone)
+  if(openMetroA){
+    // Leave the granite shoulder, upper bridge and original side stairs.
+    // Only the actual central bay under the promenade is hollow.
+    slab(-2.85,5.45,2.045,3.24,6.05,top+1.01,stone)
+    slab(.805,5.45,2.045,3.24,6.05,top+1.01,stone)
+    slab(-.805,5.45,1.61,3.24,D+2.64,top+1.01,stone)
+    slab(-2.49,5.32,1.69,.14,D,D+2.60,iron)
+    slab(.80,5.32,1.69,.14,D,D+2.60,iron)
+    slab(-2.49,5.32,4.98,.14,D+2.60,top+.84,iron)
+  }else{
+    slab(-2.85,5.45,5.7,3.24,6.05,top+1.01,stone)
+    slab(-2.49,5.32,4.98,.14,D,top+.84,iron)
+  }
   slab(-2.93,5.36,5.86,3.5,top+.99,top+1.1,0xd0b4a1)
-  slab(-2.49,5.32,4.98,.14,D,top+.84,iron)
   for(let i=0;i<6;i++){
+    if(openMetroA&&(i===2||i===3))continue
     const x=-2.43+i*.81
     slab(x,5.23,.765,.1,D+.07,D+2.54,i===2||i===3?0x162226:0x42616a)
     slab(x,5.205,.045,.1,D,D+2.59,metal)
@@ -108,7 +120,7 @@ export function createYliopisto(){
     slab(u-.06,4.62,.12,.65,D,D+2.56,0x998276)
   }
   for(const u of [-.81,.81]){
-    bar(point(u,D+.69,5.13),point(u,D+1.46,5.13),.039,metal)
+    if(!openMetroA)bar(point(u,D+.69,5.13),point(u,D+1.46,5.13),.039,metal)
     slab(u-.33,5.04,.66,.085,D+2.52,D+2.56,0xffe6a1)
   }
   for(let i=0;i<5;i++)slab(-2.5+i,0,.994,5.12,D,D+.009,0xb7ada2)

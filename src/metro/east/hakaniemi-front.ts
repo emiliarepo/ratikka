@@ -1,4 +1,5 @@
-import type { Batch } from '../stations/frame.js'
+import {CanvasTexture,SRGBColorSpace,type Group} from 'three'
+import {Batch} from '../stations/frame.js'
 
 const steel=0x323941, aluminium=0xb6b9b8
 type Coord=[number,number]
@@ -135,4 +136,24 @@ export function hakaniemiFront(frame:Batch,faces:Batch,bottom:number,north:boole
       [-1.72,y(3.17),6.69],0xffffff,undefined,1,.195,.003)
     frame.quad([-1.01,y(.003),-1.6],[1.01,y(.003),-1.6],[1.01,y(.324),-.101],[-1.01,y(.324),-.101],0x9b9b92)
   }
+}
+
+// The station fascia and market-side pavilion remain where they are. Add
+// dated service wayfinding rather than closing an operating retail door.
+export function hakaniemiMarketNotice(site:Group,bottom:number){
+  const c=document.createElement('canvas')
+  c.width=768;c.height=256
+  const g=c.getContext('2d')!
+  g.fillStyle='#ffdf39';g.fillRect(0,0,c.width,c.height)
+  g.fillStyle='#252525';g.font='bold 43px Arial'
+  g.fillText('Ei kulkua metroon',32,55)
+  g.fillText('Ingen passage till metron',32,111)
+  g.fillText('Metro: A / B',32,181)
+  g.font='30px Arial'
+  g.fillText('Liiketilat · Affärslokaler',32,226)
+  const map=new CanvasTexture(c);map.colorSpace=SRGBColorSpace
+  const board=new Batch(([x,y,z])=>[x,y-bottom,z],map)
+  board.quad([-.04,1.58,-.165],[-1.26,1.58,-.165],[-1.26,2,-.165],[-.04,2,-.165],0xffffff)
+  const release=board.finish(site)
+  return ()=>{release();map.dispose()}
 }

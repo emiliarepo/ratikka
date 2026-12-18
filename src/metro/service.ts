@@ -1,3 +1,4 @@
+import {hakaniemiPlatformData} from './east/hakaniemi-access.js'
 import {terminalLead} from './east/terminal-tail.js'
 import {tapiolaService} from './tapiola-service.js'
 import type {M300Pose} from './m300/index.js'
@@ -293,6 +294,8 @@ export type MetroRoute=ReturnType<typeof line>
 export function metroService(data:MetroData){return service(data,false)}
 export function metroEastCabPractice(data:MetroData){return service(data,true)}
 function service(data:MetroData,eastCabPractice:boolean){
+  const serviceDate=data.week
+  data=hakaniemiPlatformData(data)
   if(eastCabPractice&&((!data.eastProvenance&&!data.releaseWorld)||data.stations.length!==16||data.directions.some(d=>!d.eastLeadouts)))
     throw Error('Eastern cab practice needs the qualified through tracks')
   const routes=data.directions.map(d=>line(data,d,eastCabPractice))
@@ -301,7 +304,7 @@ function service(data:MetroData,eastCabPractice:boolean){
   // and ordinary Dispatch on the running tracks, with independent
   // synthetic fleet entry/exit beyond the passenger section.
   const tapiolaCabPractice=data.tapiolaCabPractice===true
-  return {stations:data.stations,routes,tapiolaCabPractice,eastCabPractice,
+  return {stations:data.stations,routes,tapiolaCabPractice,eastCabPractice,serviceDate,
     tapiola:!eastCabPractice&&!tapiolaCabPractice&&data.tapiolaPocket?tapiolaService(data.tapiolaPocket,routes,flight,week):undefined}
 }
 export type MetroService=ReturnType<typeof metroService>

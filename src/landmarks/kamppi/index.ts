@@ -44,13 +44,13 @@ function glazing(night:{value:number}){
   return mat
 }
 
-export function createKamppi(quality=1){
+export function createKamppi(quality=1,metroD=false){
   const root=group('Kampin keskus')
   // EPSG:3879 E 25496317.73, N 6673002.10. Local +u points towards
   // Narinkkatori and +v towards Urho Kekkosen katu. Heights are N2000.
   root.position.set(-682.27,0,-2.1)
   root.rotation.y=Math.atan2(44.48,65.88)
-  const b=new Site(quality>0),hands=narinkka(b)
+  const b=new Site(quality>0),hands=narinkka(b,metroD)
   urho(b)
   const night={value:0},body=paint(),glass=glazing(night)
   const light=new MeshBasicMaterial({side:DoubleSide,vertexColors:true})

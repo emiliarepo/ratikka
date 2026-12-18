@@ -2,7 +2,7 @@ import {CanvasTexture,DataTexture,Group,LinearMipmapLinearFilter,RepeatWrapping,
 import {createEscalator} from '../escalator/index.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import {finishes} from '../stations/finishes.js'
-import type {KeilaSample} from './geometry.js'
+import {KEILA_F,type KeilaSample} from './geometry.js'
 import {keilaBankWidth,keilaColours,keilaHallTop,keilaLanes,type KeilaFit} from './plan.js'
 
 function enamel(){
@@ -31,6 +31,24 @@ function ceilingGrid(high:boolean){
   return map
 }
 
+// F's photographed white slatted ceiling is continuous along the passage,
+// unlike the station's patterned ceiling panels. Texture-only: no soffit
+// moves, new rails, floor seams, or physical connection changes.
+function fCeilingBands(){
+  const n=64, data=new Uint8Array(n*n*4)
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const tooth=y%16, value=tooth===0?208:tooth===1?228:244-tooth*.25
+    const i=4*(y*n+x)
+    data.set([value,value-1,value-4,255],i)
+  }
+  const map=new DataTexture(data,n,n,RGBAFormat)
+  map.name='F continuous off-white ceiling ribs'
+  map.wrapS=map.wrapT=RepeatWrapping;map.colorSpace=SRGBColorSpace
+  map.generateMipmaps=true;map.minFilter=LinearMipmapLinearFilter;map.anisotropy=4
+  map.needsUpdate=true
+  return map
+}
+
 function boards(station:Station,fit:KeilaFit){
   const canvas=document.createElement('canvas')
   canvas.width=1024;canvas.height=768
@@ -55,11 +73,12 @@ function boards(station:Station,fit:KeilaFit){
   return map
 }
 
-export function drawKeilaPassage(fit:KeilaFit,station:Station,quality:'light'|'high'){
+export function drawKeilaPassage(fit:KeilaFit,station:Station,quality:'light'|'high',fPhotoFinish=false){
   const group=new Group(),high=quality==='high'
   group.name='Keilaniemi '+fit.hall.exits.join('/')
   const maps=finishes(),blue=enamel(),grid=ceilingGrid(high),signs=boards(station,fit)
   const {link,hall,flights}=fit
+  const fGrid=fPhotoFinish&&fit.door.id===KEILA_F?fCeilingBands():undefined
   const steel=0x9ca5a6,frame=0x27343d,dark=0x252b30,salt=0xe7e5d9
   const disposers:(()=>void)[]=[]
   const banks=flights.map(f=>{
@@ -75,8 +94,9 @@ export function drawKeilaPassage(fit:KeilaFit,station:Station,quality:'light'|'h
       const p=sample(s,d)
       return [p.x,p.y+h,p.z]
     }
+    const fSide=secondary&&!!fGrid
     const solid=new Batch(W),wall=new Batch(W,blue),floor=new Batch(W,maps.floor),
-      ceiling=new Batch(W,grid),letter=new Batch(W,signs)
+      ceiling=new Batch(W,fSide?fGrid:grid),letter=new Batch(W,signs)
     const gray=secondary?0x888d90:0x858d92
     const l=secondary?link.sideLength:fit.length
     const stairs=secondary?link.stairs:[]
@@ -103,6 +123,10 @@ export function drawKeilaPassage(fit:KeilaFit,station:Station,quality:'light'|'h
         const lit=.8+.24*Math.cos((a+b)*.89)
         const glazing=!secondary&&(b<=fit.breaks[3]&&a>=1.4||belt&&dGlazing(mid))
         const paint=secondary?0x8a9ba4:keilaColours.wall
+        // Dated F underpass views show pale panels to the left and deep
+        // blue to the right when facing the hall. Don't infer a blue
+        // stair/well treatment where the pictures only show the underpass.
+        const fUnderpass=fSide&&a>=link.sideBreaks[6]-.001
         function dGlazing(s:number){return s<fit.breaks[4]||s>hall.start}
         const light=high?lit:.97
         if(!belt&&!stair)floor.quad([a,0,-wa],[b,0,-wb],[b,0,wb],[a,0,wa],gray,
@@ -122,7 +146,8 @@ export function drawKeilaPassage(fit:KeilaFit,station:Station,quality:'light'|'h
           solid.quad([a,hs+.97,-1.44],[b,ht+.97,-1.44],[b,ht+.97,1.44],[a,hs+.97,1.44],0xcdd9e0,
             [1.71,1.58,1.71,1.58])
         }else ceiling.quad([a,hs,-wa],[b,ht,-wb],[b,ht,wb],[a,hs,wa],
-          0x879296,[.96,1.06,1.06,.96],(b-a)*.61,(wa+wb)*.45,a*.61)
+          fSide?0xf0eee7:0x879296,fSide?[.93,.98,.98,.93]:[.96,1.06,1.06,.96],
+          (b-a)*.61,(wa+wb)*.45,fSide?0:a*.61)
         for(const d of [-1,1]){
           const A=d*wa,B=d*wb
           const aperture=!secondary&&d===link.sign&&a>=mouth0-.001&&b<=mouth1+.001
@@ -130,7 +155,8 @@ export function drawKeilaPassage(fit:KeilaFit,station:Station,quality:'light'|'h
           if(!aperture)solid.quad([a,-.13,A],[b,-.13,B],[b,.16,B],[a,.16,A],frame,
             [.58,.71,.99,1.18])
           if(hs>bottom&&ht>bottom)wall.quad([a,bottom,A],[b,bottom,B],[b,ht,B],[a,hs,A],
-            glazing&&d<0?0x9aafba:paint,[light,light,1.38,1.50],(b-a)*.49,Math.max(.025,(hs-bottom)*.44),a*.49)
+            fUnderpass?(d<0?0xe4e7dc:0x1d426e):glazing&&d<0?0x9aafba:paint,
+            fUnderpass?[.93,.97,1.07,1.05]:[light,light,1.38,1.50],(b-a)*.49,Math.max(.025,(hs-bottom)*.44),a*.49)
           if(glazing&&d<0&&!aperture){
             const rimB=hs-1.11,rimT=ht-1.1
             solid.quad([a,1.0,A-d*.022],[b,2.32,B-d*.022],[b,2.38,B-d*.022],
@@ -142,7 +168,7 @@ export function drawKeilaPassage(fit:KeilaFit,station:Station,quality:'light'|'h
             // Reflected strip in glazed blue enamel, broken at seams and
             // faded along the shaft. Never painted across the mouth.
             solid.quad([a,2.62,A-d*.015],[b,2.62,B-d*.015],[b,2.66,B-d*.015],[a,2.66,A-d*.015],
-              secondary?0x82919b:0x658db8,[.48,.78,.62,.85])
+              fUnderpass?0x406485:secondary?0x82919b:0x658db8,[.48,.78,.62,.85])
           }
           if(secondary&&stair){
             solid.quad([a,.858,A-d*.083],[b,.858,B-d*.083],[b,.905,B-d*.083],[a,.905,A-d*.083],
@@ -229,5 +255,6 @@ export function drawKeilaPassage(fit:KeilaFit,station:Station,quality:'light'|'h
     for(const e of banks)e.dispose()
     disposers.forEach(done=>done())
     for(const m of [...Object.values(maps),blue,grid,signs])m.dispose()
+    fGrid?.dispose()
   }}
 }

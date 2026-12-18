@@ -54,6 +54,14 @@ export class Lens{
     this.cut=true
     this.bob.reset()
   }
+  /** Another same-Stage lens has smoothly carried the eye to this
+   * real walking foot. Seed only walking height and gait; preserve
+   * the pose/view and never damp from the station we boarded at. */
+  adoptSharedWalkFloor(foot:Pick<Position,'y'>){
+    if(!Number.isFinite(foot.y))return
+    this.smoothY=foot.y
+    this.bob.reset()
+  }
   look(game:Session,dx:number,dy:number){
     if(this.bird)return this.bird.look(dx,dy)
     if(this.free){

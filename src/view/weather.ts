@@ -332,7 +332,11 @@ const seaFragment=declaration+seaProjection+`
 export interface SkyRenderer extends Pick<T.WebGLRenderer,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
   shadowMap:Pick<T.WebGLRenderer['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
 }
-export function createSky(scene:T.Scene,renderer:SkyRenderer){
+export function seaFragmentWithCut(cut:string){
+  return cut?seaFragment.replace('vec3 v=cameraPosition-vSurface;',cut+'\nvec3 v=cameraPosition-vSurface;'):seaFragment
+}
+
+export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
   const mirror=new T.WebGLRenderTarget(544,312,{depthTexture:new T.DepthTexture(544,312)})
   const u={
@@ -367,7 +371,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer){
     sunClip:{value:sun.shadow.matrix},seaShadow,sunVisibility:scalar(),clearSea:scalar()}
   // Bound triangle size at grazing angles. Clipping two 20 km triangles
   // through the eye loses enough depth precision to drown low skerries.
-  const water=new T.Mesh(new T.PlaneGeometry(20000,20000,56,56),new T.ShaderMaterial({uniforms:seaUniforms,vertexShader:seaVertex,fragmentShader:seaFragment}))
+  const water=new T.Mesh(new T.PlaneGeometry(20000,20000,56,56),new T.ShaderMaterial({uniforms:seaUniforms,vertexShader:seaVertex,fragmentShader:seaFragmentWithCut(seaMask)}))
   // Three creates the comparison texture during the first shadow pass.
   water.onBeforeRender=()=>{
     const depth=sun.shadow.map?.depthTexture

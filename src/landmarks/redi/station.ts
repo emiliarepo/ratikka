@@ -3,26 +3,50 @@ import type {Kit} from './detail.js'
 const graphite=0x29383e,steel=0x5c6e74,aluminium=0xadb9b9,white=0xe0ded2
 const gold=0xc89943,concrete=0xafa79a,brick=0x713b33
 
-export function stationDetail({wall,part,flush}:Kit,daylight=false){
+export function stationDetail({wall,part,flush}:Kit,daylight=false,streetA=false,northLift=false,southLift=false){
   // West pavilion under the elevated station. Door centres taken from
   // w95841047 and w159206278 at the clipped public path endpoints.
-  const west=wall(-21,0,0,-1)
+  const west=wall(-21,0,0,-1),liftShoulder=22.48
   for(const [a,b] of [[2,8.02],[13.1,14.36],[19.44,24]]){
     const u=(a+b)/2,w=b-a
-    west.panel(u,w,-.01,10.495,0,2.4,brick)
+    if(southLift&&a===2){
+      // Leave the east pavement brick exterior where it is. Relieve only
+      // the deep inboard back enclosing the south car and return jamb.
+      const shoulder=3.65
+      west.panel((a+shoulder)/2,shoulder-a,-.01,10.495,0,.70,brick)
+      west.panel((shoulder+b)/2,b-shoulder,-.01,10.495,0,2.4,brick)
+    }else if(northLift&&a===19.44){
+      // Preserve the original x=-21 exterior; the unusually deep legacy
+      // panel's back at x=-23.4 otherwise runs straight through the car.
+      west.panel((a+liftShoulder)/2,liftShoulder-a,-.01,10.495,0,2.4,brick)
+      west.panel((liftShoulder+b)/2,b-liftShoulder,-.01,10.495,0,1.58,brick)
+    }else west.panel(u,w,-.01,10.495,0,2.4,brick)
     if(w>2){
       west.panel(u,w-.72,4.07,9.98,.035,.15,graphite)
       west.pane(u,w-.89,4.22,9.83,.08,.04,0x70929a)
       for(let y=4.2;y<10;y+=1.38)west.panel(u,w-.75,y,y+.07,.11,.14,steel)
     }
   }
-  west.panel(13,22,9.9,10.44,.42,3.11,graphite)
+  if(northLift){
+    west.panel(((southLift?3.65:2)+liftShoulder)/2,liftShoulder-(southLift?3.65:2),9.9,10.44,.42,3.11,graphite)
+    west.panel((liftShoulder+24)/2,24-liftShoulder,9.9,10.44,.42,1.96,graphite)
+  }else if(southLift)west.panel((3.65+24)/2,24-3.65,9.9,10.44,.42,3.11,graphite)
+  else west.panel(13,22,9.9,10.44,.42,3.11,graphite)
+  if(southLift)west.panel((2+3.65)/2,3.65-2,9.9,10.44,.42,1.11,graphite)
   west.lamp(13,21.6,9.85,9.91,.36,.15,0xffe6be)
   west.label(13.71,1.05,7.99,9.04,.22,'metro')
   for(const [z,d] of [[-24,-1],[-2,1]]){
     const end=wall(-28.5,z,d,0)
     // The permanent core and the west piers already fill the return.
-    end.panel(0,15,-.01,10.495,.04,.04,brick)
+    if(northLift&&z===-24){
+      // Same brick face except for a small return outside the new glass
+      // shaft. Close its ends; the building never becomes a walk-in.
+      const a=-5.88,b=-4.10
+      end.panel((-7.5+a)/2,a+7.5,-.01,10.495,.04,.04,brick)
+      end.panel((a+b)/2,b-a,-.01,10.495,.285,.04,brick)
+      end.panel((b+7.5)/2,7.5-b,-.01,10.495,.04,.04,brick)
+      for(const u of [a,b])part(-28.5-u,5.2425,-24.141,.019,10.505,.246,brick)
+    }else end.panel(0,15,-.01,10.495,.04,.04,brick)
     end.panel(0,5.1,4,10.38,.09,.13,graphite)
     end.pane(0,4.82,4.23,10.22,.14,.04,0x79a0b7)
     for(let i=0;i<5;i++)end.panel(0,5.04,4+i*1.31,4.07+i*1.31,.18,.11,steel)
@@ -32,23 +56,36 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false){
   for(const side of [-1,1]){
     const z=side<0?-22.57:-4.3
     const outer=wall(-28.5,z,side,0),inner=wall(-28.5,z,-side,0)
-    outer.pane(0,97,13.43,17.92,.025,.048,0x73a5ad)
-    outer.panel(0,97,13.18,13.67,.17,.48,graphite)
-    outer.panel(0,97,13.67,14.19,.02,.08,steel)
-    outer.panel(0,97,14.17,14.23,.12,.19,graphite)
+    const northMouth=streetA&&side<0,southMouth=streetA&&southLift&&side>0
+    const mouth=northMouth?[-5.42,-3.08]:southMouth?[3.45,4.67]:undefined
+    // The north stair opens in the original outer glazing plane. Split
+    // only its one window/panel bay. Beam crown and distant glazing stay.
+    const runs=mouth?[[-48.5,mouth[0]],[mouth[1],48.5]]:[[-48.5,48.5]]
+    for(const [a,b] of runs){
+      const u=(a+b)/2,w=b-a
+      outer.pane(u,w,13.43,17.92,.025,.048,0x73a5ad)
+      outer.panel(u,w,13.18,13.67,.17,.48,graphite)
+      outer.panel(u,w,13.67,14.19,.02,.08,steel)
+      outer.panel(u,w,14.17,14.23,.12,.19,graphite)
+    }
+    if(mouth)outer.pane((mouth[0]+mouth[1])/2,mouth[1]-mouth[0],16.08,17.92,.025,.048,0x73a5ad)
     outer.panel(0,97,17.72,17.92,.31,.53,white)
     outer.panel(0,97,11.86,13.21,.17,.39,0xbcb2a2)
     outer.panel(0,97,11.84,12.02,.24,.34,steel)
-    outer.panel(0,97,13.19,13.31,.35,.37,aluminium)
+    for(const [a,b] of runs)outer.panel((a+b)/2,b-a,13.19,13.31,.35,.37,aluminium)
     outer.panel(0,97,17.91,18.05,1.45,1.55,aluminium)
     for(let i=0;i<=48;i++){
       const u=97*(i/48-.5)
-      outer.panel(u,.082,13.32,17.91,.12,.19,graphite)
+      const openOuter=!!mouth&&u>=mouth[0]-.06&&u<=mouth[1]+.05
+      const openInner=!!mouth&&u>=-mouth[1]-.05&&u<=-mouth[0]+.06 // the two faces have opposite local axes
+      if(!openOuter||southMouth)outer.panel(u,.082,openOuter?16.08:13.32,17.91,.12,.19,graphite)
       if(i%2===0){
-        inner.panel(u,.23,13.25,17.88,.62,.47,steel)
-        inner.panel(u,.35,13.25,13.47,.69,.59,aluminium)
+        if(!openInner){
+          inner.panel(u,.23,13.25,17.88,.62,.47,steel)
+          inner.panel(u,.35,13.25,13.47,.69,.59,aluminium)
+        }else if(southMouth)inner.panel(u,.23,16.08,17.88,.62,.47,steel)
         outer.panel(u,.105,17.82,18.13,1.52,2.13,white)
-        outer.panel(u,.036,12.02,13.19,.183,.027,steel)
+        if(!openOuter)outer.panel(u,.036,12.02,13.19,.183,.027,steel)
       }
     }
     const sign=side<0? -21:21

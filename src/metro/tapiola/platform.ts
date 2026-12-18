@@ -1,3 +1,5 @@
+import {escalatorHeight} from '../escalator/index.js'
+import type {Bank} from './layout.js'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from '../stations/frame.js'
 
 const ivory=0xecece7, steel=0x9ca5aa, ink=0x1e2228
@@ -5,7 +7,8 @@ const led=[1.57,1.57,1.57,1.57]
 
 // The platform envelope comes from the caller. The cabin/berth audit,
 // not an art fixture, owns the decision to use these rail edges.
-export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:Batch,signs:Batch,grip:Batch){
+export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:Batch,signs:Batch,grip:Batch,
+                                nativeBanks:readonly Bank[]=[]){
   const frame=stationFrame(station),L=frame.length
   const to=frame.world,half=frame.half, obstacles:Obstacle[]=[]
   const box=solid.box.bind(solid)
@@ -41,6 +44,14 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:B
         0xffffff,undefined,1,(b-a)*6)
       solid.quad([a,-.27,s*l],[b,-.27,s*r],[b,.001,s*r],[a,.001,s*l],0x6a6e71)
       const outside=s*14.14
+      if(nativeBanks.length){
+        // The original hall bed only covers the two rail sweeps; close the
+        // remaining physical floor and wall seams without touching the bed.
+        quad([a,-1.69,s*l],[b,-1.69,s*r],[b,-1.69,outside],[a,-1.69,outside],0x4a4845)
+        quad([a,-1.70,outside],[b,-1.70,outside],[b,-1.149,outside],[a,-1.149,outside],0x514e4a)
+        const backing=outside+s*.022
+        quad([a,2.938,backing],[b,2.938,backing],[b,3.572,backing],[a,3.572,backing],0x6d706d)
+      }
       quad([a,-1.16,outside],[b,-1.16,outside],[b,2.95,outside],[a,2.95,outside],0xa7aaa8,[.26,.41,.81,.9])
       quad([a,3.55,outside],[b,3.55,outside],[b,7.63,outside],[a,7.63,outside],ivory,[.68,.74,1.18,1.31])
       box((a+b)/2,3.085,outside-s*.072,b-a,.46,.095,ivory)
@@ -59,6 +70,10 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:B
   // a generic bare slab. Grid fit is an approximation of the photos.
   const ceiling=10.72, radius=.86
   slat(-.5,L+.5,-14.17,14.17,ceiling,0x353942)
+  for(const finish of tapiolaEndLining(station,nativeBanks)){
+    const [x,lo,hi,bottom,top]=finish
+    quad([x,bottom,lo],[x,bottom,hi],[x,top,hi],[x,top,lo],top>5.4?0x6a6e70:0x555957)
+  }
   const n=high?18:10
   for(let i=0;i<27;i++){
     const x=(i+.5)*L/27
@@ -119,4 +134,41 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:B
     }
   }
   return obstacles
+}
+
+export type EndStrip = [x:number,lo:number,hi:number,bottom:number,top:number]
+type Opening=[lo:number,hi:number,bottom:number,top:number]
+
+// The two real bore entries and the existing running stair own the only
+// holes through each end plate. Measure their walks on the packed end
+// plane; don't put a scenery wall through the stairs, rail or train.
+export function tapiolaEndLining(station:Station,banks:readonly Bank[]):EndStrip[]{
+  const out:EndStrip[]=[]
+  if(!banks.length)return out
+  const frame=stationFrame(station)
+  for(const [x,key,sign] of [[0,'westLower',-1],[frame.length,'eastLower',1]] as const){
+    const bank=banks.find(b=>b.id===key)
+    if(!bank)throw Error('Tapiola end needs its actual stair bank')
+    const half=frame.half(x),[a,,b]=frame.world([x,0,0]),[c,,d]=frame.world([x,0,1])
+    const u=c-a,v=d-b
+    const delta=([X,,Z]:Point)=>(X-a)*v-(Z-b)*u
+    const from=delta(bank.low),to=delta(bank.high),portion=from/(from-to)
+    if(!(portion>0&&portion<1))throw Error('Tapiola stair misses packed end plane')
+    const p:Point=[bank.low[0]+(bank.high[0]-bank.low[0])*portion,0,bank.low[2]+(bank.high[2]-bank.low[2])*portion]
+    const run=Math.hypot(bank.high[0]-bank.low[0],bank.high[2]-bank.low[2])
+    const y=escalatorHeight(portion*run,run,bank.high[1]-bank.low[1])
+    const lateral=(p[0]-a)*u+(p[2]-b)*v
+    const holes:Opening[]=[[-half-4.705,-half,-1.50,4.16],[half,half+4.705,-1.50,4.16],
+      [lateral-3.23,lateral+3.23,y-.35,y+3.51]]
+    const B=-1.70,T=10.725,O=14.17
+    const edges=(n:number[])=>[...new Set(n)].sort((a,b)=>a-b)
+    const yy=edges([B,T,...holes.flatMap(([, ,a,b])=>[a,b])])
+    const zz=edges([-O,O,...holes.flatMap(([a,b])=>[a,b])])
+    for(let j=1;j<yy.length;j++)for(let i=1;i<zz.length;i++){
+      const z=(zz[i-1]+zz[i])*.5,y=(yy[j-1]+yy[j])*.5
+      if(holes.some(([a,b,c,d])=>z>a&&z<b&&y>c&&y<d))continue
+      out.push([x+sign*.008,zz[i-1],zz[i],yy[j-1],yy[j]])
+    }
+  }
+  return out
 }
