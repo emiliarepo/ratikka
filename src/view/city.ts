@@ -186,7 +186,7 @@ export class CityView {
     stationCut?:(x?:number,z?:number,size?:number)=>string,stationShells:readonly string[]=[],
     private readonly fitStreetTile?:(tile:Tile)=>Promise<Tile>,openUniversityA=false,openUniversityF=false,railwayHall=false,kalaStreetA=false,kalaNorthLift=false,kamppiD=false,
     nearTerrainFragment?:(x:number,z:number,size:number)=>string,kalaSouthLift=false,private readonly itisBallastVisual=false,private readonly itisPlatformPlantVisual=false,kulosaariNative=false,
-    private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false){
+    private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false){
     const daylight=!!metro?.directions[0].surface
     this.scene=scene
     this.meta=meta
@@ -270,9 +270,9 @@ export class CityView {
       this.ground.pasila=this.pasila
       this.rata=createRata(paths,true)
       this.ground.rata=this.rata??undefined
-      this.redi=this.ground.redi=createRedi(daylight,kalaStreetA,kalaNorthLift,kalaSouthLift)
+      this.redi=this.ground.redi=createRedi(daylight,kalaStreetA,kalaNorthLift,kalaSouthLift,extendedRedi)
       if(daylight){
-        this.kalasatama=createKalasatama(quality?'high':'light',kalaStreetA)
+        this.kalasatama=createKalasatama(quality?'high':'light',kalaStreetA,extendedRedi)
         this.layers.landmarks.add(this.kalasatama.group)
         const island=metro?.stations.find(s=>s.id==='1000108')
         if(island){
