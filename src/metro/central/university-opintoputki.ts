@@ -1,4 +1,6 @@
-import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import {paint as texture} from '../stations/finishes.js'
+import {concourseSigns} from '../access/concourse-signs.js'
+import {Group,Mesh} from 'three'
 import {universityWaterSection} from './university-native-water.js'
 import type {Tile} from '../../core/spatial.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
@@ -148,17 +150,35 @@ export function opintoputkiHallAperture([x,z]:readonly [number,number]){
 export function createOpintoputki(quality:'high'|'light'){
   const group=new Group(),b=new Batch(p=>p),fine=quality==='high'
   group.name='Opintoputki · Yliopistonkatu D to the shared hall'
+  const wire=concourseSigns(b,'Helsingin yliopisto','Helsingfors universitet')
+  const map=typeof document==='undefined'?undefined:texture(512,512,c=>{
+    c.fillStyle='#cecac6';c.fillRect(0,0,512,512)
+    c.strokeStyle=c.shadowColor='#fffef6';c.shadowBlur=9;c.lineWidth=3.1
+    for(let i=-1;i<=8;i++)for(let j=-1;j<=6;j++){
+      const x=i*64,y=(j+i%2*.5)*512/6
+      c.beginPath()
+      for(let k=0;k<6;k++){
+        const a=k*Math.PI/3
+        c.lineTo(x+Math.cos(a)*42.66,y+Math.sin(a)*49.26)
+      }
+      c.closePath();c.stroke()
+    }
+  })
+  const reflected=new Batch(p=>p,map,undefined,([x,y,z])=>[(z+.12*Math.sin(x*3+y*2))/4.3,
+    (x+y*.6+Math.sin(y+x*.85+z)*.15)/3.7])
   const cuts=[...curveEnds.slice(0,-1),.48,pavilionEnd,24,103,opintoputkiJoin].sort((a,b)=>a-b)
   for(let k=1;k<cuts.length;k++){
     const lo=cuts[k-1],hi=cuts[k],n=Math.ceil((hi-lo)/(fine?.59:.91))
     for(let i=0;i<n;i++){
       const a=mix(lo,hi,i/n),t=mix(lo,hi,(i+1)/n)
       const [l,r]=bounds(a),[u,v]=bounds(t),p=dContactPoint
-      b.quad(p(a,l),p(t,u),p(t,v),p(a,r),0xa8a6a1,[.87,.93,.96,.89])
+      const pool=(s:number)=>.68+.54*Math.cos((s-28)*Math.PI/5.65)**6
+      b.quad(p(a,l),p(t,u),p(t,v),p(a,r),0xaba7a8,[pool(a),pool(t),pool(t)*.77,pool(a)*.77])
       if(a<pavilionEnd)continue
       for(const [d,e] of [[l,u],[r,v]]){
         b.quad(p(a,d),p(t,e),p(t,e,.103),p(a,d,.103),plinth)
-        b.quad(p(a,d,.103),p(t,e,.103),p(t,e,2.13),p(a,d,2.13),stone,
+        const wall=a>24&&a<108&&d<0?reflected:b
+        wall.quad(p(a,d,.103),p(t,e,.103),p(t,e,2.13),p(a,d,2.13),wall===b?stone:0xffffff,
           [shade(a,.34)*.92,shade(t,.34)*.92,shade(t,.68),shade(a,.68)])
         b.quad(p(a,d-sign(d)*.022,.89),p(t,e-sign(e)*.022,.89),
           p(t,e-sign(e)*.022,.927),p(a,d-sign(d)*.022,.927),faint)
@@ -166,8 +186,13 @@ export function createOpintoputki(quality:'high'|'light'){
       const bands=fine?22:12
       for(let j=0;j<bands;j++){
         const c=j*Math.PI/bands,h=(j+1)*Math.PI/bands
-        b.quad(vertex(a,c,true,p),vertex(t,c,true,p),vertex(t,h,true,p),vertex(a,h,true,p),
-          stone,[shade(a,c),shade(t,c),shade(t,h),shade(a,h)])
+        const roof=a>24&&a<108?reflected:b
+        roof.quad(vertex(a,c,true,p),vertex(t,c,true,p),vertex(t,h,true,p),vertex(a,h,true,p),
+          roof===b?stone:0xffffff,[shade(a,c),shade(t,c),shade(t,h),shade(a,h)])
+        if(t===opintoputkiJoin){
+          const l=vertex(t,c,true,p),r=vertex(t,h,true,p)
+          b.quad(l,r,[r[0],3.15,r[2]],[l[0],3.15,l[2]],stone)
+        }
       }
       if(a>19&&a<122){
         const g=(s:number,o:number,y:number)=>p(s,-1.8+o,y)
@@ -191,11 +216,25 @@ export function createOpintoputki(quality:'high'|'light'){
     const [a,b0,c]=opintoputkiPoint(s+.28,-1.8,3.21)
     b.box(a,b0,c,.028,.94,.028,metal)
   }
+  for(let s=30;s<104;s+=3.8){
+    const [x,y,z]=opintoputkiPoint(s,-1.81,3.2)
+    b.box(x,y,z,.16,.18,.23,metal)
+    b.box(x+.024,y+.16,z,.115,.07,.155,white)
+    b.box(x+.018,y+.127,z,.035,.68,.038,metal)
+  }
+  for(const s of [38,83,115,137]){
+    const [x,y,z]=opintoputkiPoint(s)
+    const [u,,v]=opintoputkiPoint(s+1)
+    wire.hanging([x,z],[u-x,v-z],y,2.46,'platform',['D','Yliopistonkatu','Universitetsgatan','↑'],s>103?3.63:4.42)
+  }
+  const end=opintoputkiJoin-.3,[x,y,z]=opintoputkiPoint(end)
+  wire.hanging([x,z],[-.032,-.999],y,2.53,'platform',['D','Yliopistonkatu','Universitetsgatan','↑'],3.42)
+  wire.face([door[0]+.018,door[2]+.16],[xi,zi],nearDeck+2.61,2.39,.403,{letter:'D',fascia:true})
   const entrance=createExterior(group,b,fine)
-  const solid=b.finish(group)
+  const solid=b.finish(group),arches=reflected.finish(group)
   let mesh:ReturnType<typeof eastMeshProbe>|undefined,signage=()=>{}
-  return {group,get mesh(){return mesh??=eastMeshProbe(group)},addSigns:()=>{signage=createSigns(group)},
-    dispose:()=>{solid();entrance();signage()}}
+  return {group,get mesh(){return mesh??=eastMeshProbe(group)},addSigns:()=>{signage=wire.finish(group)},
+    dispose:()=>{solid();arches();map?.dispose();entrance();signage()}}
 }
 const sign=Math.sign
 
@@ -317,25 +356,4 @@ function createExterior(group:Group,g:Batch,fine:boolean){
   // glass retains body collision; the central sliding aperture is clear.
   if(glass instanceof Mesh){glass.material.transparent=true;glass.material.opacity=.175;glass.material.depthWrite=false;glass.castShadow=false}
   return release
-}
-function createSigns(group:Group){
-  if(typeof document==='undefined')return ()=>{}
-  const canvas=document.createElement('canvas')
-  canvas.width=768;canvas.height=145
-  const paint=canvas.getContext('2d')!
-  paint.fillStyle='#c84928';paint.fillRect(0,0,768,88)
-  paint.fillStyle='#f0ede3';paint.fillRect(0,88,768,57)
-  paint.fillStyle='white';paint.font='600 60px sans-serif';paint.fillText('M  Helsingin yliopisto',20,66)
-  paint.fillStyle='#222e32';paint.font='600 33px sans-serif';paint.fillText('D   Opintoputki · Studiegången',37,128)
-  const tx=new CanvasTexture(canvas);tx.colorSpace=SRGBColorSpace
-  const signs=new Batch(p=>p,tx),hinge=nearDeck+2.61
-  signs.quad(fix(-.014,-1.196,hinge),fix(-.014,1.191,hinge),
-    fix(-.014,1.191,hinge+.403),fix(-.014,-1.196,hinge+.403),0xffffff)
-  const end=opintoputkiJoin-.14,y=universityPublicLevels.hall+2.54
-  const a=opintoputkiPoint(end,1.19),b=opintoputkiPoint(end,-1.19)
-  signs.quad([a[0],y,a[2]],[b[0],y,b[2]],[b[0],y+.37,b[2]],[a[0],y+.37,a[2]],0xffffff)
-  const dispose=signs.finish(group),mesh=group.children.at(-1)
-  const material=new MeshBasicMaterial({map:tx,toneMapped:false})
-  if(mesh instanceof Mesh){mesh.material.dispose();mesh.material=material;mesh.castShadow=false}
-  return ()=>{dispose();material.dispose();tx.dispose()}
 }

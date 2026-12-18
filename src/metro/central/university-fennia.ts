@@ -1,3 +1,7 @@
+import {paint} from '../stations/finishes.js'
+import {concourseSigns} from '../access/concourse-signs.js'
+import {add,passage,section} from '../access/passage.js'
+import {escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import type {Tile} from '../../core/spatial.js'
@@ -111,9 +115,17 @@ export const fenniaPublic={
 } as const
 const pStair=east[3],running=(pStair.a.p[1]-pStair.b.p[1])/Math.tan(Math.PI*28/180)
 const treadCount=36,head=.81,foot=pStair.run-head-running
-const middle=(head+running*.5)
+const start=.72,combEnd=head+running+.89
+const along=(s:number)=>add(xy(cTurn),pStair.dir,s)
+export const fenniaBank=passage(section(along(start),pStair.dir,1.34),section(along(combEnd),pStair.dir,1.34),
+  cTurn[1],courtY,{lanes:[-1,1],skirt:'glass'})
+const footLevel=(s:number)=>courtY+escalatorHeight(combEnd-Math.max(start,Math.min(combEnd,s)),combEnd-start,-fenniaBank.rise)
+const lane=(s:number):Point=>{
+  const [x,z]=add(along(s),pStair.normal,.67)
+  return [x,footLevel(s),z]
+}
 export const fenniaRouteC=[c.sidewalk,c.door,[68.31,6.166,-197.64],cTurn,
-  pStair.at(middle,0,stairs(pStair,middle)),cFoot,joint,[57.53,courtY,-183.603],bend,throat,mouth,hall] satisfies Point[]
+  lane(.34),lane(combEnd+.45),cFoot,joint,[57.53,courtY,-183.603],bend,throat,mouth,hall] satisfies Point[]
 export const fenniaRouteG=[g.sidewalk,...G.slice(1).map(n=>n.p)] satisfies Point[]
 export const fenniaHallAperture=(p:Plan)=>p[1]>-189.73&&p[1]<-186.79
 async function fit(tile:Tile,k:'C'|'G'){
@@ -249,7 +261,7 @@ function stairs(p:Part,s:number,step=true){
 export function fenniaContains([x,y,z]:Point){
   return [west,east].some((strip,side)=>strip.some((p,i)=>{
     const dx=x-p.a.p[0],dz=z-p.a.p[2],s=dot([dx,dz],p.dir),w=dot([dx,dz],p.normal)
-    return s>-.53&&s<p.run+.53&&Math.abs(w)<p.half(s)+.19&&Math.abs(y-(side===1&&i===3?stairs(p,s):p.at(s)[1]))<.36
+    return s>-.53&&s<p.run+.53&&Math.abs(w)<p.half(s)+.19&&Math.abs(y-(side===1&&i===3?footLevel(s):p.at(s)[1]))<.36
   }))
 }
 const stone=0xb8ae9f,cream=0xe4d6bd,porcelain=0xbdb6a7,gray=0x9d978b,green=0x385049,
@@ -286,10 +298,30 @@ function facade(q:Batch,d:typeof c|typeof g,arch:boolean){
 export function appendFennia(root:Group,quality:'light'|'high'){
   const group=new Group(),q=new Batch(p=>p)
   group.name='Helsingin yliopisto / Fennia-pasaasi';root.add(group)
+  const tiles=typeof document==='undefined'?undefined:paint(768,512,c=>{
+    c.fillStyle='#194077';c.fillRect(0,0,768,512)
+    for(let i=0;i<36;i++){
+      const x=(i*173)%768,y=(i*311)%512
+      c.fillStyle=['#7b2d42','#e2a72d','#278378','#304c86'][i%4]
+      c.strokeStyle='#e3d4a9';c.lineWidth=2
+      for(let j=0;j<5;j++){
+        const a=j*2*Math.PI/5+i
+        c.beginPath();c.ellipse(x+32*Math.cos(a),y+32*Math.sin(a),40,14,a,0,2*Math.PI)
+        c.fill();c.stroke()
+      }
+    }
+    c.fillStyle='#ddddb966'
+    for(let i=0;i<768;i+=32){c.fillRect(i,0,1.5,512);c.fillRect(0,i,768,1.5)}
+  })
+  const colour=new Batch(p=>p,tiles,undefined,([x,y,z])=>[(x-z)/4.2,y/2.7])
+  const signsAt=concourseSigns(q,'Helsingin yliopisto','Helsingfors universitet')
+  signsAt.hanging([50.4,-183.27],west[8].dir,courtY,2.38,'platform',['G','Mikonkatu','Mikaelsgatan','↑'],3.54)
+  signsAt.hanging([21.19,-181.88],west[6].dir,1.765,2.32,'platform',['G','Mikonkatu','Mikaelsgatan','↑'],3.55)
+  signsAt.hanging([67.94,-197.57],east[2].dir,6.166,2.35,'platform',['C','Vuorikatu','Berggatan','↑'],3.41)
   facade(q,c,false);facade(q,g,true)
   for(const [side,strip] of [['west',west],['east',east]] as const)for(const [i,p] of strip.entries()){
     const escalator=side==='east'&&i===3,dock=p===pHall?gDock:p===pJoin?cDock:undefined,end=dock?.(0)??p.run
-    const floor=(s:number)=>escalator?stairs(p,s):p.at(s)[1]
+    const floor=(s:number)=>escalator?footLevel(s):p.at(s)[1]
     const base=(s:number)=>escalator?stairs(p,s,false):p.at(s)[1]
     const roof=(s:number)=>base(s)+mix(p.a.head,p.b.head,clamp(s/p.run))
     const m=(s:number)=>p.half(s)
@@ -314,16 +346,32 @@ export function appendFennia(root:Group,quality:'light'|'high'){
     const field=court?0xb1aa98:tunnel?0xacaa9d:porcelain
     for(let j=1;j<steps.length;j++){
       const s=steps[j-1],t=steps[j],u=m(s),v=m(t),y=floor(s),Y=floor(t)
-      q.quad(at(s,-u,y),at(t,-v,escalator?y:Y),at(t,v,escalator?y:Y),at(s,u,y),
-        escalator?0x777974:field,j%3===0?[.88,.91,.94,.95]:[.93,.97,.98,.91])
-      if(escalator&&Y<y-.01){
-        q.quad(at(t,-v,y),at(t,v,y),at(t,v,Y),at(t,-v,Y),0x545853)
-        for(const w of [-.77,.77])q.quad(at(t-.041,w-.48,y+.004),at(t-.020,w-.48,y+.004),
-          at(t-.020,w+.48,y+.004),at(t-.041,w+.48,y+.004),j===2?0xc7a960:0x939691)
-      }
+      if(escalator){
+        const edge=(s:number,w:number,h:number):Point=>{
+          const [x,z]=add(along(s),p.normal,w)
+          return [x,h,z]
+        }
+        if(j===1)q.quad(at(0,-u,y),edge(start,-1.34,y),edge(start,1.34,y),at(0,u,y),gray)
+        if(j===steps.length-1)q.quad(edge(combEnd,-1.34,Y),at(t,-v,Y),at(t,v,Y),edge(combEnd,1.34,Y),gray)
+        q.quad(at(s,-u,y-.64),at(t,-v,Y-.64),at(t,v,Y-.64),at(s,u,y-.64),iron)
+      }else q.quad(at(s,-u,y),at(t,-v,Y),at(t,v,Y),at(s,u,y),
+        field,j%3===0?[.88,.91,.94,.95]:[.93,.97,.98,.91])
       const atriumLight=gArc&&(i===3||i===4)
       q.quad(at(s,-u,roof(s)),at(t,-v,roof(t)),at(t,v,roof(t)),at(s,u,roof(s)),
         court?oak:atriumLight?0xd3e1dc:gArc?cream:tunnel?0xc8c6b8:stone,[.91,.93,1.03,.98])
+      if(court||atriumLight){
+        for(const k of [-1,1]){
+          const slat=(u:number,w:number)=>at(u,w,roof(u)-.042)
+          const w=k*1.14
+          q.quad(slat(s,w-.025),slat(t,w-.025),slat(t,w+.025),slat(s,w+.025),iron)
+        }
+        if(j%3===0){
+          const [x,y,z]=at(s,.92,roof(s)-.67)
+          q.box(x,y,z,.016,.68,.016,iron)
+          q.box(x,y-.19,z,.115,.21,.115,brass)
+          q.box(x,y-.21,z,.108,.041,.108,0xffffec)
+        }
+      }
       if(atriumLight){
         // The Mikonkatu atrium's glazed iron lattice is lit from above.
         // Keep the packed building roof and reflect that light here instead
@@ -348,10 +396,27 @@ export function appendFennia(root:Group,quality:'light'|'high'){
           const r=s+(t-s)*.5
           q.quad(wall(r,.132,.011),wall(r+.011,.132,.011),wall(r+.011,1.125,.011),wall(r,1.125,.011),0x738377)
         }
+        if(court&&side==='west'&&k>0){
+          const wallFace=(s:number,y:number)=>wall(s,y,.038)
+          colour.quad(wallFace(s,1.05),wallFace(t,1.05),wallFace(t,2.63),wallFace(s,2.63),0xffffff)
+          panel(.88,1.09,0xb4bd43,[.88,.89,1.12,1.09],.093)
+          if(j%3===1&&s>.61){
+            const [x,y,z]=wall(s,0,.62)
+            q.box(x,y,z,.37,.036,.37,iron)
+            q.box(x,y+.036,z,.051,.725,.051,brass)
+            q.box(x,y+.76,z,.81,.065,.66,0x694533)
+            for(const l of [-1,1]){
+              const u=x+l*.6
+              q.box(u,y,z,.046,.43,.045,iron)
+              q.box(u,y+.426,z,.36,.065,.38,cream)
+              q.box(u+l*.16,y+.486,z,.039,.35,.37,0x939862)
+            }
+          }
+        }
         if(atriumLight&&j%4===1){
           // Pale repeated arches and dark metal from the 2023 as-built
           // Olla photo; the retail side remains a wall, not a new exit.
-          const k=.29*(t-s),edge=s+k,finish=t-k*.65
+          const k=.105*(t-s),edge=s+k,finish=t-k*.65
           const dome=(a:number,y:number)=>wall(a,y,.014)
           q.quad(dome(edge,1.13),dome(finish,1.13),dome(finish,2.14),dome(edge,2.14),0x748379)
           for(let r=0;r<8;r++){
@@ -362,10 +427,9 @@ export function appendFennia(root:Group,quality:'light'|'high'){
           }
         }
         if(escalator){
-          // Original colored cladding evokes the documented mural-bearing
-          // walls without incorporating the commissioned artwork as a texture.
-          const colours=[0x272b37,0xe6b46e,0x903d50,0x528d8c,0xb2a977]
-          q.quad(wall(s,1.06,.018),wall(t,1.16,.018),wall(t,1.72+(j%4)*.045,.018),wall(s,1.68+(j%4)*.038,.018),colours[Math.floor(j/5)%5])
+          const decorated=(s:number,y:number)=>wall(s,y,.035)
+          colour.quad(decorated(s,1.11),decorated(t,1.11),decorated(t,2.63),decorated(s,2.63),0xe6cfb2)
+          panel(2.64,2.68,warm,[1.22,1.22,1.32,1.32],.043)
           panel(.86,.936,iron,[.69,.72,.97,1.08],.075)
         }
         q.quad(wall(s,2.68),wall(t,2.68),wall(t,roof(t)-base(t)),wall(s,roof(s)-base(s)),court?oak:stone,[.89,.91,1.08,1.02])
@@ -379,9 +443,11 @@ export function appendFennia(root:Group,quality:'light'|'high'){
       }
     }
   }
-  const free=q.finish(group)
-  let label=()=>{}
-  return {addSigns(){label=signs(group)},dispose(){free();label();root.remove(group)}}
+  const free=q.finish(group),walls=colour.finish(group)
+  let label=()=>{},drops=()=>{}
+  return {addSigns(){label=signs(group);drops=signsAt.finish(group)},dispose(){
+    free();walls();tiles?.dispose();drops();label();root.remove(group)
+  }}
 }
 function signs(group:Group){
   if(typeof document==='undefined')return ()=>{}
