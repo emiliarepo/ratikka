@@ -94,7 +94,7 @@ function audioMix(context:AudioContext,caption:(line:string|null)=>void){
 }
 
 export function underground(data:MetroData,service:MetroService,settings:MetroSettings,context:AudioContext|undefined,
-                            caption:(line:string|null)=>void,seed:number,stage:Stage,nativeAaltoARoom=false,nativeAaltoBRoom=false,hertsiWalk?:LocalHertsiWalkLeaf){
+                            caption:(line:string|null)=>void,seed:number,stage:Stage,nativeAaltoARoom=false,nativeAaltoBRoom=false,hertsiWalk?:LocalHertsiWalkLeaf,sourceEastWalk=false){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.045,8000)
   const dark=new T.Color(0x030407)
   scene.background=dark
@@ -145,9 +145,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const harbourHost=new T.Group()
   harbourHost.name='Ruoholahti original platform and live Metro actors in the city Stage'
   // This ownership grant has no detached copy to render or walk against.
-  const east=hertsiWalk?undefined:atlas?.scene(quality)
+  const east=hertsiWalk||sourceEastWalk?undefined:atlas?.scene(quality)
   if(east)scene.add(east.group)
-  const easternObstacles=(hertsiWalk?stage.city.east:east)?.obstacles
+  const easternObstacles=(hertsiWalk||sourceEastWalk?stage.city.east:east)?.obstacles
   if(easternObstacles)stations.obstacles.push(...easternObstacles)
   if(stage.city.kalasatama)stations.obstacles.push(...stage.city.kalasatama.obstacles)
   if(stage.city.kulosaari)stations.obstacles.push(...stage.city.kulosaari.obstacles)
@@ -157,7 +157,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     pack:atlas.pack,supports:(id,deck)=>atlas.routes.some(r=>r.id===id&&r.deck===deck),
     platform:(id,dir,foot,to)=>id==='1000111'&&(liveSill||manualStage?.platform)?
       !!stage.city.east?.platform(id,dir,foot,to):hertsiWalk&&id===hertsiWalk.route.station?
-      dir===hertsiWalk.route.deck&&hertsiWalk.platform(foot,to):!!east?.platform(id,dir,foot,to),
+      dir===hertsiWalk.route.deck&&hertsiWalk.platform(foot,to):!!(sourceEastWalk&&stage.sourceEast?.live()?stage.city.east:east)?.platform(id,dir,foot,to),
   },mappedWalks)
   const exchange=createExchange(service,quality,seed)
   const mix=context?audioMix(context,caption):undefined
@@ -412,6 +412,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   function render(display:T.WebGLRenderer,dt:number,paused:boolean,keepStreetSession=false,routeOwnsStage=false,nativeAaltoA=false,fromKamppiD=false,nativeLauttaB=false,centralStreetDoor?:StreetPortal,nativeKeilaSide?:'F'|'G',nativePassengerTrip=false,nativeTapiolaH=false,nativeAaltoB=false){
     const j=journey
+    if(sourceEastWalk&&!stage.sourceEast?.live())return
     const access=j.access
     if(hertsiWalk&&(!routeOwnsStage||!hertsiWalk.active()||!j.walking||j.station.id!==hertsiWalk.route.station))return
     const p=j.person,position:Point=[p.x,p.y,p.z],doors=street?.portals.componentsAt(j.station.id)??[]

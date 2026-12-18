@@ -1,4 +1,4 @@
-import type {Group,Scene} from 'three'
+import type {Group,Object3D,Scene} from 'three'
 import type {Deck,Ground} from '../../core/spatial.js'
 import type {MetroData} from '../data.js'
 import {eastAccess,eastPortal,nativeStreetPair} from '../east-access/contract.js'
@@ -106,8 +106,15 @@ export async function prepareSourceEastAccess(files:MetroReleaseFiles,data:Metro
     const hertsiMounted=hertsi?.mounted(data,atlas,ground,scene,landmarks)
     if(hertsi&&!hertsiMounted?.leaves.every(r=>r.route.station===HERTSI&&r.active()))
       throw Error('Original Herttoniemi entrances require their real Station Hall contact')
+    const admitted=new Set<string>([
+      ...hertsiMounted?.leaves.map(x=>x.route.id)??[],
+      ...(siili?[SIILI_A,SIILI_B]:[]),...[...itis.values()].map(r=>r.id),
+    ])
     bound={atlas,ground,landmarks}
     return Object.freeze({selected,surface,
+      canEnter:(id:string)=>admitted.has(id)&&inWorld(atlas,landmarks)&&ground.eastAccess===surface,
+      hasSiiliOwner:(stage:Object3D|null,group:Group)=>selected.siili&&stage===scene&&group===atlas.siiliArtwork&&
+        nested(atlas,group)&&inWorld(atlas,landmarks)&&ground.eastAccess===surface,
       hertsi:hertsiMounted,
       itisWest:()=>!!itisWest?.mounted(data,atlas,ground,scene,landmarks),
       live:()=>inWorld(atlas,landmarks)&&ground.eastAccess===surface,

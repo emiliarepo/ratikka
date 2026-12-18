@@ -54,7 +54,7 @@ export async function prepareSourceSornainenA(files:MetroReleaseFiles,data:Metro
   const apron=createSornainenNorthApron(station)
   if(!apron){footing.tiles.delete(key);throw Error('The two original Sörnäinen boarding sides were changed')}
   let bank:Awaited<ReturnType<typeof createSornainenABank>>
-  try{bank=await createSornainenABank(apron,footing,tile)}
+  try{bank=await createSornainenABank(apron,footing,tile,s.threshold)}
   catch(error){apron.dispose();footing.tiles.delete(key);throw error}
   const original=bank?.privatePortal(s.surfaceKey)
   if(!original||original.threshold.outward!==s.threshold.outward||original.threshold.halfWidth!==s.threshold.halfWidth||

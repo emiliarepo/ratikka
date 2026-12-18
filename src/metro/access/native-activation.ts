@@ -72,6 +72,9 @@ export interface NativeStreetBuildContext {
 export interface PreparedNativeStreetStage {
   readonly build:NativeStreetActivation['build']
   readonly tileBytes:(key:string)=>ArrayBuffer|undefined
+  /** Prepared owner failures stay unselectable. The exact candidate's
+   * acceptance still fails until every requested owner mounts. */
+  readonly unavailable:ReadonlyMap<string,string>
   readonly dispose:()=>void
 }
 export interface NativeStreetActivation {

@@ -43,11 +43,25 @@ const outward = V(shortTop,entry)
  * and service shafts are not included. Treat the missing profile as a
  * fitted game section, not City survey. This factory changes no Stage or
  * catalog; a renderer must prove same original room/clock before use. */
-export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick<Ground,'surface'>,original:Tile){
+/** Normalize only cross-engine rounding of this one reviewed aperture.
+ * Validation happens before machining fitting/scene/contact geometry. */
+export function canonicalSornainenSill(calculated:StreetThreshold,reviewed:StreetThreshold){
+  const delta=calculated.point.map((v,i)=>v-reviewed.point[i])
+  const yaw=calculated.outward-reviewed.outward
+  if(![...calculated.point,calculated.outward,calculated.halfWidth,
+       ...reviewed.point,reviewed.outward,reviewed.halfWidth].every(Number.isFinite)||
+     Math.hypot(...delta)>1e-8||Math.abs(yaw)>1e-10||calculated.halfWidth!==reviewed.halfWidth)
+    throw Error('Sörnäinen A physical sill drifted: '+JSON.stringify({calculated,reviewed,delta,yaw}))
+  return reviewed
+}
+export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick<Ground,'surface'>,original:Tile,reviewed?:StreetThreshold){
   if(original.key!==ownTile||apron.floorY!==-6||d(apron.stations[0],longToe)>.00001)return
   const outside=add(entry,outward,.70),pave=ground.surface(...outside)
   if(pave.blocked||pave.missing||!Number.isFinite(pave.y)||pave.y<19.6||pave.y>20.2)return
-  const sky=pave.y+.029
+  const calculated:StreetThreshold={point:[entry[0],pave.y+.029,entry[1]],
+    outward:Math.atan2(outward[0],-outward[1]),halfWidth:1.24}
+  const threshold=reviewed?canonicalSornainenSill(calculated,reviewed):calculated
+  const sky=threshold.point[1]
   // Use the modeled original platform level for the lower toe; estimate K1
   // by a 30 degree rated escalation envelope, without borrowing the old
   // displaced legacy hall. Flat comb/landings are separately modeled.
@@ -182,8 +196,6 @@ export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick
     ownsFloor:p=>upper(p)||lower(p),canSave:()=>false,
   }
   function at2(i:number){return points[i]}
-  const threshold:StreetThreshold={point:[entry[0],sky,entry[1]],
-    outward:Math.atan2(outward[0],-outward[1]),halfWidth:1.24}
   const group=new Group()
   group.name='Sörnäinen · A vestibule, fitted K1 and real shared bank'
   const art=new Batch(p=>p)
