@@ -1,6 +1,7 @@
 import type {MetroData} from '../data.js'
 import type {NativeStreetPair} from '../access/native-activation.js'
-import {releasedEast,verifyMetroCompanion,type MetroReleaseFiles} from './release.js'
+import {dPlatformTileSha,dStudyCut} from '../itakeskus/d-study-cut.js'
+import {releaseHash,releasedEast,verifyMetroCompanion,type MetroReleaseFiles} from './release.js'
 import {readReleasedEastService} from '../data.js'
 import {hydrate} from '../../core/spatial.js'
 import type {Point} from '../stations/frame.js'
@@ -110,10 +111,16 @@ export async function activateReleasedEast(files:MetroReleaseFiles){
   // exact bytes for the scenery streamer, which applies the fit only once.
   await Promise.all(guards.map(async (name,i)=>{
     const key=name.slice(6,-3)
-    if(!trench.has(key))return
+    if(!trench.has(key)&&key!==dStudyCut.tile)return
     const tile=hydrate(await decodeEastAsset(tiles[i]))
     if(tile.key!==key)throw Error('Wrong compact Itäkeskus tile identity')
-    correctItisTrench(tile,trench)
+    if(key===dStudyCut.tile){
+      const mall=tile.buildings.find(o=>o.id===dStudyCut.owner)
+      if(files.hashMap[name]!==dPlatformTileSha||!(mall?.tri instanceof Int32Array)||
+        await releaseHash(new Int32Array(mall.tri))!==dStudyCut.originalTriangleSha)
+        throw Error('Wrong Itäkeskus D facade above the platform')
+    }
+    if(trench.has(key))correctItisTrench(tile,trench)
   }))
   issued.set(data,{production:true,pack:releasedEast.metro,routes,scene:quality=>easternAccessScene(quality,fit,true,true),
     lining:()=>createBranchLining(lining),westTrench:trench,westFormation:formation})

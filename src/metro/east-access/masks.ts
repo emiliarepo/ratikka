@@ -1,6 +1,6 @@
 import type {Tile} from '../../core/spatial.js'
 import {renderTriangles} from '../../core/spatial.js'
-import {dStudyCut} from '../itakeskus/d-study-cut.js'
+import {dStudyCut,fitItisMallPlatform} from '../itakeskus/d-study-cut.js'
 import {siiliTerrainTile} from '../siilitie/surface.js'
 import {eastAccess} from './contract.js'
 import {correctItisTrench} from '../east/itis-trench-receipt.js'
@@ -11,7 +11,7 @@ export function fitEastTile(tile:Tile,data:object|undefined):Tile{
   const access=eastAccess(data)
   if(!access)return tile
   if(overlaps.has(tile.key))return siiliTerrainTile(tile)
-  if(tile.key===dStudyCut.tile)return cutExactItisShell(tile)
+  if(tile.key===dStudyCut.tile)return fitItisMallPlatform(cutExactItisShell(tile))
   return correctItisTrench(tile,access.westTrench)
 }
 
