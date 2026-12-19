@@ -4,12 +4,13 @@ import {readFileSync as read} from 'node:fs'
 import {gunzipSync as gun} from 'node:zlib'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
+import {approach,geometry,geometryDir,platformModels,walkingRoom} from './fixtures/metro-geometry.mjs'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {createKamppiEastStreet} from '../web/metro/kamppi/east-street.js'
 import {createKamppiWestStreet} from '../web/metro/kamppi/west-street.js'
 import {createNarinkkaMetroLift} from '../web/metro/kamppi/east-lift.js'
-import {eastApron,eastLevel,eastPlatform,eastVestibule,kamppiArchive,kamppiStation,narinkkaLocal,narinkkaStart,narinkkaWorld} from '../web/metro/kamppi/east-fit.js'
-import {eastLiftAperture,eastLiftCentre,eastLiftEWay,eastLiftEntry,eastLiftFace,eastLiftFits,eastLiftIdentity,eastLiftK,eastLiftKWay,eastLiftU,eastLiftV,eastOtherLiftU}
+import {eastApron,eastHallPath,eastLevel,eastPlatform,eastVestibule,kamppiKStair,kamppiArchive,kamppiStation,narinkkaLocal,narinkkaStart,narinkkaWorld} from '../web/metro/kamppi/east-fit.js'
+import {eastLiftAperture,eastLiftCentre,eastLiftEWay,eastLiftEntry,eastLiftFace,eastLiftFits,eastLiftIdentity,eastLiftK,eastLiftKWay,eastLiftRear,eastShafts,eastLiftU,eastLiftV,eastOtherLiftU}
   from '../web/metro/kamppi/east-lift-fit.js'
 import {createStations} from '../web/metro/stations/index.js'
 import type {Point} from '../web/metro/stations/frame.js'
@@ -27,7 +28,7 @@ const upper=(u:number,v:number)=>narinkkaWorld([u,eastApron(u,v)??eastLevel,v])
 const upperPath=[upper(.58,eastVestibule),upper(-2.0,eastVestibule),upper(-16,40.9),...eastLiftEWay.map(([u,v])=>upper(u,v))]
 const name='H72153 east same-side E/M lift'
 
-test(name+' do not add an operational stop at K or cross the back/jamb with a moving or uncalled car',()=>{
+test(name+' keeps the rear doors shut during direct rides and rejects the jamb or an uncalled car',()=>{
   const w=createNarinkkaMetroLift(),{contact,snapshot}=w
   try{
     assert.deepEqual(eastLiftIdentity.sourceLevels,['M','K','E'])
@@ -41,7 +42,7 @@ test(name+' do not add an operational stop at K or cross the back/jamb with a mo
     assert.equal(contact.interaction?.(passengerAtIdleNeighbor,true),undefined,'passive second car cannot impersonate the working shaft')
     assert.equal(contact.interaction?.(callA)?.label,'Call lift')
     assert.equal(contact.interaction?.(wrong,true),undefined)
-    assert.equal(w.contains(wrong),false)
+    assert.equal(contact.floor(eastLiftEntry(2),wrong[0],wrong[2]),undefined)
     assert.equal(stationStep(contact,asWalker(low),base[0],base[2]),undefined)
     assert.ok(contact.obstructed(blocked,board))
     assert.ok(contact.obstructed(start,offset),'a nominal open leaf is not body width adjacent to the jamb')
@@ -53,16 +54,16 @@ test(name+' do not add an operational stop at K or cross the back/jamb with a mo
     const keep=contact.advanceSupport?.(board,7)!
     assert.equal(snapshot().phase,'travelling')
     assert.ok(keep<eastLevel&&keep>eastPlatform)
-    assert.deepEqual(snapshot().doors,[0,0])
+    assert.deepEqual(snapshot().doors,[0,0,0])
     assert.ok(contact.obstructed([board[0],keep,board[2]],low))
     assert.equal(contact.advanceSupport?.([board[0],keep,board[2]],14),eastPlatform)
-    assert.deepEqual(snapshot().doors,[0,1])
+    assert.deepEqual(snapshot().doors,[0,1,0])
     assert.ok(contact.interaction?.(base,true)?.handled)
     assert.equal(contact.advanceSupport?.(base,21),eastLevel)
-    assert.deepEqual(snapshot().doors,[1,0])
+    assert.deepEqual(snapshot().doors,[1,0,0])
     assert.equal(contact.interaction?.(callA,true)?.handled,true,'shared pier calls the actual H72153 car')
     assert.equal(contact.advanceSupport?.(callA,21),undefined,'empty call does not move a passenger who is outside the shaft')
-    assert.deepEqual(snapshot().doors,[0,1])
+    assert.deepEqual(snapshot().doors,[0,1,0])
   }finally{w.dispose()}
 })
 
@@ -139,8 +140,76 @@ test(name+' actual route from D upper hall to the exact unchanged native island 
       walk(j,[eastLiftEntry(0),...upperPath.slice().reverse()],.044)
       assert.ok(j.clock>startClock+41.99)
       const K=eastLiftKWay[0],p=narinkkaWorld([K[0],eastLiftK,K[1]])
-      assert.equal(mapped.contact.interaction?.(p,true),undefined)
-      assert.equal(mapped.contains(p),false)
+      assert.equal(mapped.contact.interaction?.(p)?.label,'Call lift')
+      assert.equal(mapped.contains(p),true)
     }
   }finally{art.dispose();old.dispose();withLift.dispose();west[0].dispose()}
+})
+
+for(const fps of [15,60])test('Kamppi through-car opens only the served landing at '+fps+' Hz',()=>{
+  const {contact,snapshot,dispose}=createNarinkkaMetroLift()
+  const at=(y:number,v=eastLiftV,offset=.17)=>narinkkaWorld([eastLiftU+offset,y,v])
+  const K=kamppiKStair.deck
+  try{
+    for(const [from,to,offset] of [[eastLevel,K,.59],[K,eastLevel,.59],[eastLevel,eastPlatform,.17],
+      [eastPlatform,K,.59],[K,eastPlatform,.17]]){
+      const on=at(from,eastLiftV,offset)
+      assert.equal(contact.interaction?.(on,true)?.handled,true)
+      let h=from
+      for(let i=0;i<21*fps;i++){
+        const next=contact.advanceSupport?.([on[0],h,on[2]],1/fps)!
+        assert.ok(Math.abs(next-h)<=2.03/fps&&(next-h)*(to-from)>=0)
+        if(next!==from&&next!==to)assert.deepEqual(snapshot().doors,[0,0,0])
+        h=next
+      }
+      assert.equal(h,to)
+      const rear=contact.obstructed(at(to,eastLiftRear+.05),at(to,eastLiftRear-.04))
+      const front=contact.obstructed(at(to,eastLiftFace-.05),at(to,eastLiftFace+.04))
+      assert.equal(rear,to!==K)
+      assert.equal(front,to===K)
+    }
+    const waiting=eastLiftEntry(2)
+    assert.equal(contact.interaction?.(waiting,true)?.handled,true)
+    assert.equal(contact.advanceSupport?.(waiting,21),undefined)
+    assert.deepEqual(snapshot().doors,[0,0,1])
+  }finally{dispose()}
+})
+
+test('Both K aisles link D, the escalators and each rear car door to the Metro island',{skip:!geometryDir},t=>{
+  const city=geometry(['-4_0']),station=city.data.stations.find(s=>s.id===kamppiStation)!
+  const [door]=createKamppiEastStreet('high',station,true)
+  const cuts=[door.stationRoomCut!(),...door.additionalStationRoomCuts!()]
+  const art=platformModels([station],'high',false,city.data.stations,new Map([[station.id,cuts]]))
+  t.after(()=>{art.dispose();door.dispose()})
+  const start=walkingRoom(city,[door],undefined,art.obstacles)
+  const xy=(u:number,v:number)=>{
+    const [x,,z]=narinkkaWorld([u,0,v])
+    return [x,z] as const
+  }
+  const {centre,end,deck}=kamppiKStair
+  for(const direction of [0,1] as const){
+    const u=eastShafts[direction],off=direction?.16:-.16
+    const w=start(door,off,direction,1.75)
+    const hall=[approach(door.threshold,-1,off),...eastHallPath.slice(1).map(([x,v])=>xy(x,v))]
+    const aisle=(side:number)=>[xy(end+3,centre+side*4.51+off),xy(-89,centre+side*4.51+off)]
+    const entry=xy(u+off,eastLiftRear-.85),cab=xy(u+off,eastLiftV)
+    w.walk([...hall,xy(-47.5,centre+1.08+off),xy(end+3,centre+1.08+off)])
+    if(direction===1){
+      w.walk([xy(end+3,centre+4.62),xy(14.9,centre+4.62),xy(14.9,centre+5.33)])
+      assert.equal(w.person.y,deck)
+    }
+    w.walk([...aisle(1),entry])
+    assert.equal(w.person.y,deck)
+    assert.equal(w.resume().person.y,deck)
+    const jamb=narinkkaWorld([u+.67,deck,eastLiftRear+.12])
+    assert.equal(stationStep(door.contact,w.person,jamb[0],jamb[2]),undefined)
+    w.walk([9,cab,20,xy(u+off,eastLiftFace+.88)])
+    assert.equal(w.person.y,eastPlatform)
+    w.walk([cab,xy(u+.61,eastLiftV),20])
+    assert.equal(w.person.y,deck)
+    w.walk([cab,entry,...aisle(-1).reverse(),xy(end+2,centre-1.08+off),xy(-48,centre-1.08+off)])
+    assert.equal(w.person.y,eastLevel)
+    w.walk([...hall.reverse(),approach(door.threshold,1.75,off)])
+    assert.deepEqual(w.crossings,['in D','out D'])
+  }
 })

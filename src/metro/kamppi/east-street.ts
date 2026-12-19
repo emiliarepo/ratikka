@@ -170,7 +170,9 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   sign(lip+.23,v0,E+2.61,true,'↖   M     Metro     M   ↘','Metrolaituri / Metroplattform','#46505a',1.11)
   sign(lip-1.01,v0,E+1.77,false,'D    Ulos / Utgång','Narinkka  ·  E-taso','#334b5d',1.52)
   sign(k.start-.38,k.centre,E+2.46,false,'K   Kaukoliikenne','Fjärrtrafik · 1–35','#494264',1.74)
-  sign(k.end+9.91,k.centre,k.deck+2.36,false,'K    1–35','Kaukoliikenne / Fjärrtrafik','#574467',2.03)
+  sign(k.end+.45,k.centre,k.deck+2.49,false,'K    1–35','Kaukoliikenne / Fjärrtrafik','#574467',1.64)
+  structural.box(k.end+.49,k.deck+2.48,k.centre,.072,.50,3.31,iron)
+  for(const s of [-1,1])structural.box(k.end+.49,k.deck+2.98,k.centre+s*1.35,.03,.69,.03,iron)
   sign(k.end+.53,k.centre,k.deck+2.49,true,'E    Metro','Narinkka / Narinken','#0076ab',1.64)
   sign(eastToe-1.04,v0,M+2.78,false,'D    Narinkka','Ulos / Utgång · E-taso','#334b5d',1.51)
   if(lift){
@@ -302,10 +304,12 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   const probe=eastMeshProbe(group,escalator.group)
   const releaseFinish=finish.finish(group),releaseHall=finishKamppiEastHall(group,quality,!!lift)
   for(const car of lifts)group.add(car.group)
-  const terminal=terminalLanding(group,quality)
+  const terminal=terminalLanding(group,quality,lift)
   const stairsContact:StationContact={
     floor(from,x,z){
       const [u,,v]=narinkkaLocal([x,from[1],z]),[u0,,v1]=narinkkaLocal(from)
+      const transfer=terminal.support(u,v,from[1])
+      if(transfer!==undefined)return transfer
       const d=eastDistance(u),q=v-v0
       // A separate same-level concourse can run alongside this shaft.
       // Its geometry is not a lane of the escalator at the same chainage.
@@ -315,14 +319,12 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
       }
       if(d>=run-.31&&d<=join&&Math.abs(q)<rim-.18&&Math.abs(from[1]-M)<.204)return M
       if(d>=-.39&&d<=.28&&Math.abs(q)<rim-.18&&Math.abs(from[1]-E)<.204)return E
-      const transfer=terminal.support(u,v,from[1])
-      if(transfer!==undefined)return transfer
       const plane=eastApron(u,v)??(inHall(u,v)?E:undefined)
       return plane!==undefined&&Math.abs(from[1]-plane)<.205?plane:undefined
     },
     obstructed(a,b){
       const [u,,v]=narinkkaLocal(a),[q,,w]=narinkkaLocal(b)
-      if(isTread(eastDistance(u))&&isTread(eastDistance(q))&&Math.abs(v-v0)<rim+.05&&Math.abs(w-v0)<rim+.05&&
+      if(Math.abs(a[1]-eastHeight(eastDistance(u)))<.205&&isTread(eastDistance(u))&&isTread(eastDistance(q))&&Math.abs(v-v0)<rim+.05&&Math.abs(w-v0)<rim+.05&&
         nearLane(v-v0)!==nearLane(w-v0))return true
       return terminal.divider(narinkkaLocal(a),narinkkaLocal(b))||probe.body(a,b,false)
     },
