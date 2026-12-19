@@ -16,16 +16,14 @@ const vestibule=[[71.64,5.94,-257.46],[74.43,8.71,-254.99]] as const
 const fitVilhonkatuThreshold=(tile:Tile)=>cutStreetShell(tile,{
   owner:b.recessOwner,tile:b.shellTile,sourceFaces:b.faces,sourceSha256:b.sha256,boxes:[vestibule],
 })
-// Clip only the old platform surround in the last metres of the new
-// passage. Never remove the platform floor or the HSL divider.
 const roomCut=()=>{
   const [x,,z]=bank.to,[u,y,v]=bank.landing,r=Math.hypot(u-x,v-z),dx=(u-x)/r,dz=(v-z)/r
   const right=-dz,back=dx
   const atAlong=x*dx+z*dz,atAcross=x*right+z*back
   return [new Plane(new Vector3(-dx,0,-dz),atAlong-.72),
-    new Plane(new Vector3(dx,0,dz),-atAlong-r-.84),
-    new Plane(new Vector3(-right,0,-back),atAcross-3.76),
-    new Plane(new Vector3(right,0,back),-atAcross-bank.liftEdge-.14),
+    new Plane(new Vector3(dx,0,dz),-atAlong-bank.mouth-.015),
+    new Plane(new Vector3(-right,0,-back),atAcross-3.68),
+    new Plane(new Vector3(right,0,back),-atAcross-bank.liftEdge-.06),
     new Plane(new Vector3(0,-1,0),y+.071)]
 }
 

@@ -1,26 +1,56 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {approach,geometry,geometryDir,walkingRoom} from './fixtures/metro-geometry.mjs'
+import {Group} from 'three'
+import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
+import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {createUniversityPublicPortals} from '../web/metro/central/university-public-portal.js'
 import {universityAWalk as A,universityBWalk as B,universityCWalk as C,universityDWalk as D,
   universityEWalk as E,universityFWalk as F,universityGWalk as G} from '../web/metro/central/university-public-geometry.js'
 import {universityBank as bank} from '../web/metro/central/university-public-fit.js'
 import {stationFrame,type Point} from '../web/metro/stations/frame.js'
-import {add,dist,normal,unit,type Plan} from '../web/metro/access/passage.js'
+import {add,dist,normal,point,unit,type Plan} from '../web/metro/access/passage.js'
 
 const xy=([x,,z]:Point):Plan=>[x,z]
 const axis=unit(xy(bank.from),xy(bank.to)),run=dist(xy(bank.from),xy(bank.to))
 const along=(s:number,v:number)=>add(add(xy(bank.from),axis,s),normal(axis),v)
 const routes:Record<string,Point[]>={A,B,C,D,E,F,G}
-function setup(){
+function setup(quality:'high'|'light'='high'){
   const fixture=geometry(['0_-1','0_-2','-1_-1'])
   const station=fixture.data.stations.find(s=>s.id==='1000104')!
-  const doors=createUniversityPublicPortals('high',station,true,true,true,true,true,true)
-  return {doors,start:walkingRoom(fixture,doors),frame:stationFrame(station)}
+  const doors=withStationCanvas(()=>createUniversityPublicPortals(quality,station,true,true,true,true,true,true))
+  const cuts=new Map([[station.id,[doors[0].stationRoomCut!()]]])
+  const platform=platformModels([station],quality,false,fixture.data.stations,cuts)
+  return {doors,start:walkingRoom(fixture,doors,undefined,platform.obstacles),frame:stationFrame(station),
+    platform,dispose(){doors[0].dispose();platform.dispose()}}
 }
 
+test('Both University boarding aisles open onto one clear crossing at the escalator landing',{skip:!geometryDir},()=>{
+  for(const quality of ['high','light'] as const){
+    const {doors,platform,frame,dispose}=setup(quality)
+    try{
+      const scene=new Group()
+      scene.add(doors[0].group,platform.group)
+      const probe=eastMeshProbe(scene)
+      const clear=(a:Point,b:Point)=>assert.equal(probe.body(frame.world(a),frame.world(b)),false,probe.debug())
+      for(const x of [2,6,12]){
+        clear([x,0,-20],[x,0,20])
+        for(let z=-20;z<=20;z++){
+          const p=frame.world([x,0,z]),y=probe.renderedFloor(p,p[0],p[2])
+          assert.ok(y!==undefined&&Math.abs(y-p[1])<.025,`No floor at ${x},${z}`)
+        }
+      }
+      for(const k of [-1,1]){
+        const aisle=(x:number):Point=>[x,0,k*(frame.half(x)-3)]
+        clear(aisle(3),aisle(frame.length-2))
+        const foot=(w:number)=>point(along(run-.4,w),bank.to[1])
+        assert.ok(doors[0].contact.obstructed(foot(0),foot(k*.85)))
+      }
+    }finally{dispose()}
+  }
+})
+
 test('All seven University doors lead to either platform direction and back from off-centre pavement',{skip:!geometryDir},()=>{
-  const {doors,start,frame}=setup()
+  const {doors,start,frame,dispose}=setup()
   try{
     assert.deepEqual(doors.map(d=>d.label).sort(),Object.keys(routes))
     for(const door of doors)for(const direction of [0,1] as const){
@@ -34,11 +64,11 @@ test('All seven University doors lead to either platform direction and back from
       w.go(approach(door.threshold,apron,offset))
       assert.deepEqual(w.crossings,['in '+door.label,'out '+door.label])
     }
-  }finally{doors[0].dispose()}
+  }finally{dispose()}
 })
 
 test('A and C escalators carry a standing walker down and back up the other lane',{skip:!geometryDir},()=>{
-  const {doors,start}=setup()
+  const {doors,start,dispose}=setup()
   try{
     for(const label of ['A','C']){
       const door=doors.find(d=>d.label===label)!,w=start(door,-.32)
@@ -59,11 +89,11 @@ test('A and C escalators carry a standing walker down and back up the other lane
       carried(false)
       w.walk([other(from),xy(route[3])])
     }
-  }finally{doors[0].dispose()}
+  }finally{dispose()}
 })
 
 test('Kaisa and Vilhonkatu cars connect to both inclined lifts, including an empty call and the return trip',{skip:!geometryDir},()=>{
-  const {doors,start}=setup()
+  const {doors,start,dispose}=setup()
   try{
     for(const [id,x,z,v] of [['B',75.48,-256.78,1.64],['A1',90.64,-141.79,3.83],['A2',92.68,-141.79,1.82]] as const){
       const door=doors.find(d=>d.label===id[0])!,w=start(door,.36)
@@ -87,5 +117,5 @@ test('Kaisa and Vilhonkatu cars connect to both inclined lifts, including an emp
       w.go(approach(door.threshold,1.6,.36))
       assert.deepEqual(w.crossings,['in '+id[0],'out '+id[0]])
     }
-  }finally{doors[0].dispose()}
+  }finally{dispose()}
 })

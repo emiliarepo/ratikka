@@ -1,3 +1,4 @@
+import {mirrorCeiling,polished} from './university-finishes.js'
 import type {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {add,dist,dot,normal,point,sub,unit,type Plan} from '../access/passage.js'
@@ -22,11 +23,15 @@ function neon(c:Paint){
   const bg=c.createLinearGradient(0,0,0,512)
   bg.addColorStop(0,'#263147');bg.addColorStop(.52,'#0c1834');bg.addColorStop(1,'#345372')
   c.fillStyle=bg;c.fillRect(0,0,2048,512)
-  for(let i=0;i<34;i++){
-    const x=44+i*59,y=100+(i*313%247),r=20+i*43%98,start=i*.97
+  for(let i=0;i<18;i++){
+    const x=41+i*113,y=212+81*Math.cos(i*1.6),r=28+i*29%64,start=i*.97
     c.strokeStyle=c.shadowColor=palette[i%6]
     c.beginPath()
-    c.arc(x,y,r,start,start+Math.PI*(i%3===0?2:1.26))
+    if(i%4===2||i%4===1){
+      c.moveTo(x-71,y-71)
+      c.lineTo(x-71,y+52);c.lineTo(x+37,y+52)
+      c.lineTo(x+37,y+98);c.lineTo(x+106,y+98)
+    }else c.arc(x,y,r,start,start+Math.PI*(i%3===0?2:1.26))
     for(const glow of [38,13,3]){
       c.shadowBlur=glow;c.lineWidth=glow===3?3:5;c.stroke()
     }
@@ -145,6 +150,20 @@ function posters(c:Paint){
     c.fillRect(28,y+96,328,4)
     c.font='25px Arial';c.fillText(['Helsingfors','Suomenlinna · Sveaborg','Kajsaniemi'][i],192,y+140,352)
   }
+  const dark=c.createLinearGradient(0,0,320,480)
+  dark.addColorStop(0,'#1b1113');dark.addColorStop(.42,'#9b3417');dark.addColorStop(1,'#0e0909')
+  c.fillStyle=dark;c.fillRect(0,0,384,560)
+  for(let i=0;i<6;i++){
+    c.strokeStyle=['#7b371f','#b34e16','#ffa05b','#fde0b8','#833422','#2b1d1b'][i];c.lineWidth=7+i*2
+    c.beginPath();c.moveTo(143+i*12,-8)
+    c.bezierCurveTo(102+i*14,183,438,103+18*i,158,195+21*i)
+    c.bezierCurveTo(44,238+20*i,107,322,265,366+i*12)
+    c.stroke()
+  }
+  c.fillStyle='#fffbf5';c.font='italic bold 73px Georgia';c.fillText('Classic',181,351)
+  c.fillStyle='#c69252';c.fillRect(246,457,22,93)
+  c.fillStyle='#451e0e';c.beginPath();c.ellipse(257,420,46,74,0,0,Math.PI*2);c.fill()
+  c.fillStyle='#f8edd4';c.beginPath();c.ellipse(245,372,31,16,-.28,0,Math.PI*2);c.fill()
 }
 export function universityInterior(group:Group,bankY:(s:number)=>number,high:boolean,kaisa:boolean,vuori:boolean,east:boolean){
   const release:(()=>void)[]=[]
@@ -166,10 +185,13 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     const span=to-from,count=Math.ceil(span/6.4)
     for(let j=0;j<count;j++){
       const a=from+j*span/count,b=from+(j+1)*span/count
-      if(j===0||brand===1)shop.quad(p(b,.12),p(a,.12),p(a,2.79),p(b,2.79),white,[.76,.81,1.24,1.22],1,.248,(3-brand)*.25+.001)
+      if(j===0||brand===1||brand===2&&j===1)shop.quad(p(b,.12),p(a,.12),p(a,2.79),p(b,2.79),white,[.76,.81,1.24,1.22],1,.248,(3-brand)*.25+.001)
       else{
-        art.quad(p(b,.12),p(a,.12),p(a,2.79),p(b,2.79),0x6a8083,[.37,.64,1.05,1.36])
-        for(let h=.2;h<2.33;h+=.145)art.quad(p(a,h,.096),p(b,h,.096),p(b,h+.014,.096),p(a,h+.014,.096),0x3a4045)
+        art.quad(p(b,.12),p(a,.12),p(a,2.79),p(b,2.79),0x5a6062,[.24,.39,.66,.68])
+        for(let h=.2;h<2.33;h+=.064)art.quad(p(a,h,.096),p(b,h,.096),p(b,h+.012,.096),p(a,h+.012,.096),0xa7a39c)
+        for(let k=a+.18;k<b-.18;k+=.37)art.quad(p(k,.17,.1),p(k+.015,.17,.1),p(k+.015,2.32,.1),p(k,2.32,.1),0xadb2a8)
+        art.quad(p(a,2.37,.1),p(b,2.37,.1),p(b,2.79,.1),p(a,2.79,.1),0x292527)
+        for(let k=a+.24;k<b-.83;k+=1.46)art.quad(p(k,2.18,.106),p(k+.67,2.18,.106),p(k+.79,2.23,.106),p(k+.13,2.23,.106),0xcac1ab)
       }
       const n=Math.ceil((b-a)/1.22)
       for(let k=0;k<=n;k++){
@@ -199,7 +221,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     }
   }
 
-  for(const w of [-3.39,-2.16,-.87,.78,4.76]){
+  for(const w of [-3.39,-2.24,-.90,.92,universityBank.liftEdge]){
     const s=-.42
     head.box(s,0,w,.23,.04,.23,ink)
     head.box(s,.04,w,.105,1.04,.105,steel)
@@ -207,31 +229,44 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     head.box(s-.09,1.02,w,.018,.104,.143,0x172b3b)
     head.box(s-.105,1.06,w,.019,.036,.096,0x5bc3ef)
     head.box(s,.981,w,.164,.022,.184,0x33b5ff)
-    if(w===-3.39||w===4.76){
+    if(w===-3.39||w===universityBank.liftEdge){
       head.box(-.25,.82,w,.48,.048,.045,steel)
       head.box(-.25,.45,w,.45,.33,.035,blue)
       for(let j=0;j<3;j++)head.box(-.25,.52+j*.071,w,.39-j*.046,.021,.039,0xbce7f3)
     }
   }
   head.box(-2.18,.006,.56,.11,.008,8.48,0xc79d50)
-  for(const w of [-2.88,-1.44,0,1.73,3.75]){
+  for(const w of [...universityBank.up,universityBank.down,...universityBank.lifts]){
     head.box(-2.63,.005,w,.43,.009,.88,0x78797a)
     for(let i=0;i<6;i++)head.box(-2.82+i*.071,.015,w,.023,.004,.849,steel)
   }
+  const hsl=textured(256,512,c=>{
+    c.fillStyle='#0a63ab';c.fillRect(0,0,256,512)
+    c.fillStyle='white';c.font='bold 30px Arial';c.fillText('HSL',22,53);c.fillText('HRT',22,88)
+    c.fillStyle='#152a3a';c.fillRect(28,114,200,147)
+    c.fillStyle='#b8def5';c.fillRect(37,126,180,118)
+    for(let i=0;i<4;i++){c.fillStyle=i%2?'#f8f6f1':'#7096bd';c.fillRect(44,136+25*i,167,19)}
+    c.fillStyle='white';c.fillRect(27,281,200,2)
+    c.fillStyle='#192e43';c.fillRect(29,298,94,77);c.fillRect(137,298,89,29)
+    c.fillStyle='#7ed6bc';c.fillRect(45,305,62,18)
+    c.fillStyle='#333435';c.fillRect(35,393,180,75)
+    c.fillStyle='#d0d5c9';c.fillRect(35,438,180,29)
+    c.fillStyle='#ced5db';c.fillRect(0,476,256,36)
+  })
   for(const [s,w] of [[-6.15,5.01],[-9.6,4.75]]){
     head.box(s,0,w,.63,1.85,.85,0xf5f2ea)
-    head.box(s-.32,.17,w,.04,1.6,.775,blue)
-    head.box(s-.36,1,w,.067,.47,.567,ink)
-    head.box(s-.4,1.024,w,.021,.40,.505,0xb1def3)
-    head.box(s-.38,.77,w,.12,.1,.42,steel)
-    head.box(s-.35,.4,w,.048,.18,.32,ink)
-    sign.face(at(s-.356,w),axis,hall+1.54,.695,.188,'tickets')
+    const display=(x:number,y:number)=>point(at(s+x,w-.435),hall+y)
+    hsl.quad(display(.3,.09),display(-.3,.09),display(-.3,1.827),display(.3,1.827),white)
+    head.box(s,.028,w-.435,.628,.058,.036,ink)
+    head.box(s,.313,w-.467,.46,.05,.077,steel)
+    head.box(s-.32,.12,w,.035,1.65,.795,blue)
+    sign.face(at(s-.343,w),axis,hall+1.47,.72,.188,'tickets')
   }
-  head.box(-.07,3.18,.56,.14,.49,8.44,0x646363)
-  head.box(-.145,3.164,.56,.035,.038,8.39,steel)
-  head.box(-.064,2.71,2.74,.117,.48,4.04,0x3b4146)
-  head.box(-.11,2.81,2.74,.03,.118,4.02,0xc52c26)
-  for(const w of [-3.61,.72,4.76])head.box(-.07,.05,w,.15,3.23,.118,steel)
+  head.box(-.07,3.18,.67,.14,.49,8.66,0xaba7a0)
+  head.box(-.145,3.164,.67,.035,.038,8.61,steel)
+  head.box(-.064,2.71,2.96,.117,.48,4.04,0x3b4146)
+  head.box(-.11,2.81,2.96,.03,.118,4.02,0xc52c26)
+  for(const w of [-3.61,universityBank.divider,universityBank.liftEdge])head.box(-.07,.05,w,.15,3.23,.118,steel)
   const main=-4.5
   head.box(main,2.53,.61,.144,.70,8.47,ink)
   for(const w of [-2.73,3.96])head.box(main,3.21,w,.04,.46,.04,steel)
@@ -242,19 +277,32 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
       const bottom=hall+2.56
       const strip=(w:number,y:number)=>point(at(main-.08,w),bottom+y)
       art.quad(strip(-3.59,0),strip(4.81,0),strip(4.81,.313),strip(-3.59,.313),0xf1f6fc)
-      sign.face(at(main-.086,3.86),dir,hall+2.566,1.8,.292,'tickets')
-      sign.face(at(main-.086,-2.9),dir,hall+2.566,1.31,.292,'lift')
+      sign.face(at(main-.086,3.86),dir,hall+2.566,1.8,.292,'lift')
+      sign.face(at(main-.086,-2.9),dir,hall+2.566,1.31,.292,'tickets')
     }else{
       sign.face(at(main+.076,2.67),dir,hall+2.56,4.23,.316,['A C D F G','Kaisaniemenkatu','Kajsaniemigatan','↑'])
       sign.face(at(main+.076,-1.53),dir,hall+2.56,4.08,.316,['B E','Vilhonkatu','Vilhelmsgatan','→'])
     }
   }
-  for(const w of [1.73,3.75]){
-    sign.face(at(-.15,w),axis,hall+2.35,1.54,.298,'lift')
-    sign.face(island(.15,w),opposite(walk),platform+2.35,1.54,.298,'lift')
+  for(const w of universityBank.lifts){
+    for(const [batch,dir] of [[head,-1],[lower,1]] as const){
+      const offset=dir<0?.153:.216
+      for(const k of [-1,1]){
+        const d=w+k*.88
+        batch.box(dir*offset,.017,d,.066,2.284,.093,0x939390)
+        batch.box(dir*(offset+.036),.053,d,.019,2.24,.015,0xe4e9e9)
+        batch.box(dir*(offset+.037),.005,d,.019,.082,.086,ink)
+      }
+      batch.box(dir*offset,2.267,w,.069,.439,1.843,0x686967)
+      batch.box(dir*(offset+.05),2.56,w,.036,.13,1.843,0xe23823)
+      batch.box(dir*(offset+.05),2.278,w,.018,.026,1.843,white)
+      batch.box(dir*(offset+.046),2.29,w,.019,.242,1.843,0xeee9e2)
+    }
+    sign.face(at(-.227,w),axis,hall+2.305,1.42,.235,'lift')
+    sign.face(island(.289,w),opposite(walk),platform+2.305,1.42,.235,'lift')
   }
   const dial=textured(256,256,c=>{
-    c.fillStyle='#28272a';c.fillRect(0,0,256,256)
+    c.fillStyle='#28272a';c.beginPath();c.arc(128,128,128,0,Math.PI*2);c.fill()
     c.beginPath();c.arc(128,128,119,0,Math.PI*2);c.fillStyle='#fffbec';c.fill()
     c.translate(128,128);c.fillStyle='#201f23'
     for(let i=0;i<60;i++){
@@ -265,6 +313,11 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   })
   const clock=-3.98
   head.box(main-.03,3.09,clock,.056,.57,.056,steel)
+  for(let i=0;i<32;i++){
+    const rim=(a:number,s:number)=>point(at(s,clock+.373*Math.cos(a)),hall+2.74+.373*Math.sin(a))
+    const a=i*Math.PI/16,b=a+Math.PI/16
+    art.quad(rim(a,main-.207),rim(b,main-.207),rim(b,main-.074),rim(a,main-.074),ink)
+  }
   const dialPoint=(w:number,y:number)=>point(at(main-.21,clock+w),hall+2.74+y)
   dial.quad(dialPoint(-.39,-.39),dialPoint(.39,-.39),dialPoint(.39,.39),dialPoint(-.39,.39),white)
   const timetable=textured(512,256,c=>{
@@ -284,7 +337,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   sign.hanging([75.4,-259.05],[1,0],6.21,1.83,'platform',['B','Vilhonkatu','Vilhelmsgatan','↑'],3.01)
   sign.face([75.48,-257.84],[0,1],8.54,1.27,.342,'lift')
   sign.face([75.48,-255.714],[0,-1],hall+2.34,1.38,.334,'lift')
-  sign.face([72.92,-255.48],[0,-1],8.31,2.28,.45,{letter:'B',fascia:true})
+  sign.face([72.92,-255.476],[0,-1],8.31,2.28,.265,'name')
   sign.entrance({point:[72.92,6.035,-255.59],outward:Math.PI,halfWidth:1.105},'B',true)
   if(kaisa){
     for(const x of [90.64,92.68]){
@@ -297,11 +350,28 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     if(vuori)sign.hanging([83.67,-144.86],[1,0],6.36,1.84,['F','Vuorikatu','Berggatan','→'],'platform',3.1)
   }
 
-  const n=high?28:16
+  const n=high?32:20
+  for(const [batch,k] of [[head,-1],[lower,1]] as const){
+    for(const [i,w] of [...universityBank.up,universityBank.down].entries()){
+      const go=k<0?i===2:i!==2
+      const x=k*.232
+      batch.box(x,2.46,w,.087,.24,.52,0x53504c)
+      batch.box(x+k*.048,2.475,w,.021,.208,.483,go?0x0a6544:0x9a2921)
+      batch.box(x,2.69,w,.04,.68,.048,steel)
+      for(const v of [-1,1]){
+        const z=w+.118*v
+        if(go){
+          batch.box(x+k*.064,2.519,z,.016,.118,.026,white)
+          const arrow=(v:number,h:number):Point=>[x+k*.066,2.519+h,z+v]
+          for(const d of [-1,1])batch.quad(arrow(0,.088),arrow(.065*d,.026),arrow(.065*d,.055),arrow(0,.121),white)
+        }else batch.box(x+k*.066,2.555,z,.015,.037,.122,white)
+      }
+    }
+  }
   for(let i=0;i<n;i++){
     const a=run*i/n,b=run*(i+1)/n
     const lining=(s:number,w:number,h:number)=>point(at(s,w),bankY(s)+h)
-    for(const w of [-3.58,.695]){
+    for(const w of [-3.58,.857]){
       const inward=w<0?1:-1
       const tile=(s:number,h:number)=>lining(s,w,h)
       const panel=(s:number,h:number)=>lining(s,w+inward*.024,h)
@@ -313,20 +383,44 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
       art.quad(p(a,2.92),p(b,2.92),p(b,2.978),p(a,2.978),white)
       art.quad(p(s,.31),p(s+.029,.31),p(s+.029,2.94),p(s,2.94),0x555d64)
     }
-    polish.quad(lining(a,-3.59,3.45),lining(a,.706,3.45),lining(b,.706,3.45),lining(b,-3.59,3.45),0xbbc5d5)
-    for(const w of [-3.34,-1.44,.47]){
-      const span=w===-1.44?.153:.055
-      art.quad(lining(a,w-span-.05,3.40),lining(b,w-span-.05,3.40),lining(b,w+span+.05,3.40),lining(a,w+span+.05,3.40),ink)
-      art.quad(lining(a+.025,w-span,3.38),lining(b-.025,w-span,3.38),lining(b-.025,w+span,3.38),lining(a+.025,w+span,3.38),white)
+    for(const k of [-1,1]){
+      const panel=(d:number,s:number)=>lining(s,-1.35+k*d,3.45+.39*Math.min(1,s*.57,(run-s)*.57)-.42*Math.pow(d/2.25,4))
+      const half=high?6:4
+      for(let j=0;j<half;j++){
+        const d=2.25*j/half,e=2.25*(j+1)/half
+        polish.quad(panel(d,a),panel(d,b),panel(e,b),panel(e,a),0x6a7399,[.63,.69,.78,.62],.54,.2,.2*j)
+      }
+      for(const z of [.138,.192]){
+        const w=-1.44+z*k
+        art.quad(lining(a,w,3.3),lining(b,w,3.3),lining(b,w,3.48),lining(a,w,3.48),z>.15?0x942f22:steel)
+      }
+      const w=-1.35+2.19*k
+      art.quad(lining(a,w,2.9),lining(b,w,2.9),lining(b,w,2.968),lining(a,w,2.968),white,[1.34,1.45,1.38,1.39])
     }
+    const led=(s:number,w:number,h:number)=>lining(s,-1.44+w,h)
+    art.quad(led(a,-.148,3.307),led(b,-.148,3.307),led(b,.148,3.307),led(a,.148,3.307),ink)
+    art.quad(led(a+.042,-.13,3.30),led(b-.042,-.13,3.3),led(b-.042,.13,3.3),led(a+.042,.13,3.3),0xf7fbff,[1.43,1.42,1.39,1.36])
+    for(const w of [-.172,.172])art.quad(led(a,w,3.44),led(a+.029,w,3.44),led(a+.029,w,3.87),led(a,w,3.87),steel)
   }
-  for(const w of [-3.572,.684])for(let i=0;i<4;i++){
+  for(const w of [-3.572,.849])for(let i=0;i<4;i++){
     const a=1.25+i*(run-2.5)/4,b=a+(run-2.5)/4
     const p=(s:number,h:number)=>point(at(s,w),bankY(s)+h)
     glass.quad(p(a,.52),p(b,.52),p(b,2.89),p(a,2.89),white)
   }
+  for(const w of [-3.572,.842]){
+    const crown=(s:number,h:number)=>point(at(s,w),hall+h)
+    for(let i=0;i<8;i++){
+      const s=.26+i*.389,d=i%3*.143,h=.36+i*.173
+      const line=(u:number,v:number,x:number,y:number)=>{
+        const glow=[0xbaf482,0x60ceff,0xff7643,0xffef99,0x93f1ba,0xff8cda][i%6]
+        art.quad(crown(u,v),crown(x,y),crown(x+.016,y+.016),crown(u+.016,v+.016),glow,[2,2,2,2])
+      }
+      line(s,h,s,h+1.01);line(s,h+1.01,s+.356+d,h+1.01)
+      line(s+.356+d,h+1.01,s+.356+d,h+1.48)
+    }
+  }
   const [open,close]=universityEast.hallOpening.map(p=>dot(sub(p,top),axis)).sort((a,b)=>a-b)
-  for(const [k,length] of [[-3.61,24.47],[4.76,23.46]]){
+  for(const [k,length] of [[-3.61,24.47],[universityBank.liftEdge,23.46]]){
     const dir=Math.sign(k),edge=k+dir*.018
     const panel=(s:number,h:number)=>point(at(s,edge),hall+h)
     const breaks=Array.from({length:19},(_,i)=>.42+i*(length-.42)/18)
@@ -343,47 +437,83 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   }
 
   const caseAt=(s:number,id:number)=>{
-    const w=4.83,edge=(u:number,h:number)=>point(at(s+u,w+.109),hall+h)
+    const w=universityBank.liftEdge+.07,edge=(u:number,h:number)=>point(at(s+u,w+.109),hall+h)
     head.box(s,.42,w,1.37,2.07,.19,ink)
     ads.quad(edge(-.617,.49),edge(.617,.49),edge(.617,2.41),edge(-.617,2.41),0xffffff,undefined,1,.331,id/3+.001)
     head.box(s,2.431,w+.085,1.27,.022,.043,white)
   }
   for(const [s,id] of [[2.3,1],[9.1,2],[13.2,0]])caseAt(s,id)
   const lp=(s:number,w:number,h:number)=>point(island(s,w),platform+h)
-  for(let i=0;i<4;i++){
-    const a=i*4.68,b=a+4.68
-    polish.quad(lp(a,-3.667,3.55),lp(a,4.80,3.55),lp(b,4.80,3.55),lp(b,-3.667,3.55),0xd6cfc6)
-    for(const w of [-3.65,4.79]){
-      const dir=-Math.sign(w)
-      lower.box((a+b)/2,0,w,4.68,3.56,.02,i?0xe0dcd2:0x2d4664)
-      lower.box((a+b)/2,.03,w+dir*.02,4.68,.125,.043,0x526576)
-      if(i<3){
-        lower.box((a+b)/2,.54,w+dir*.11,1.55,2.13,.14,ink)
-        const panel=(s:number,h:number)=>lp(s,w+dir*.19,h)
-        const left=w<0?a+1.61:b-1.61,right=w<0?b-1.61:a+1.61
-        ads.quad(panel(left,.62),panel(right,.62),panel(right,2.6),panel(left,2.6),white,undefined,1,.331,(w<0?i:(i+1)%3)/3+.001)
-      }
-    }
-    for(const w of [-2.86,-1.18,.5,2.18,3.86])for(const u of [a+.8,a+3.17]){
-      lower.box(u,3.48,w,.32,.067,.32,ink)
-      lower.box(u,3.474,w,.22,.031,.22,white)
+  const mouth=universityBank.mouth,beam=mouth+.75
+  release.push(mirrorCeiling(group,walk,lp,mouth+5.6,beam))
+  const downlight=(s:number,w:number,r:number)=>{
+    const rim=(i:number,d:number,h:number)=>lp(s+d*Math.cos(i),w+d*Math.sin(i),h)
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,b=a+Math.PI/6
+      art.quad(rim(a,r,3.456),rim(b,r,3.456),rim(b,r,3.56),rim(a,r,3.56),ink)
+      art.quad(rim(a,r,3.456),rim(b,r,3.456),rim(b,r*.81,3.456),rim(a,r*.81,3.456),ink)
+      art.quad(rim(a,r*.81,3.456),rim(b,r*.81,3.456),lp(s,w,3.456),lp(s,w,3.456),white,[1.34,1.31,1.84,1.84])
     }
   }
-  lower.box(7.21,2.74,.44,.17,.676,7.92,ink)
-  for(const w of [-2.67,3.56])lower.box(7.21,3.41,w,.055,.21,.048,steel)
-  sign.face(island(7.304,.44),opposite(walk),platform+3.063,7.84,.32,'name')
-  sign.face(island(7.304,2.42),opposite(walk),platform+2.77,3.88,.286,['A–G','Kaisaniemenkatu','Kajsaniemigatan','↑'])
-  sign.face(island(7.304,-1.5),opposite(walk),platform+2.77,3.96,.286,['B E','Vilhonkatu','Vilhelmsgatan','↑'])
-  sign.face(island(7.11,.44),walk,platform+2.775,7.82,.582,'platform')
-  for(let i=0;i<10;i++)for(let j=0;j<9;j++){
-    const s=i*1.17+.28,w=j*.92-3.56
-    const tile=(u:number,v:number)=>lp(s+u,w+v,.003)
-    art.quad(tile(0,0),tile(1.17,0),tile(1.17,.92),tile(0,.92),i%2?0xb75132:0xba5633,[.77,.93,.97,.89])
-    if(j%2===0&&i%2===1)lower.box(s+.55,.006,w+.45,.29,.003,.29,0x67696b)
+  for(const w of [-3.675,universityBank.liftEdge+.055]){
+    const dir=-Math.sign(w)
+    lower.box(mouth/2,0,w,mouth+.014,3.61,.024,0x26374d)
+    lower.box(mouth/2,.03,w+dir*.033,mouth,.125,.043,0x526576)
+    for(const s of [1.73,3.29]){
+      lower.box(s,.54,w+dir*.11,1.5,2.13,.14,ink)
+      const panel=(u:number,h:number)=>lp(s+u*dir,w+dir*.19,h)
+      ads.quad(panel(-.7,.62),panel(.7,.62),panel(.7,2.6),panel(-.7,2.6),white,undefined,1,.331,s>2?.334:.001)
+    }
+    const p=(s:number,h:number)=>lp(s,w+dir*.026,h)
+    for(let i=0;i<10;i++){
+      const a=4.24+(mouth-4.24)*i/10,b=4.24+(mouth-4.24)*(i+1)/10
+      for(const y of [.178,1.27,2.362])art.quad(p(a,y),p(b-.007,y),p(b-.007,y+1.084),p(a,y+1.084),0xd6cfc2,[.56,.63,.94,.87])
+    }
+    lower.box(mouth+.015,.005,w-dir*.897,.4,3.525,1.82,0xdbd1be)
+    lower.box(mouth+.24,.005,w-dir*.89,.21,2.98,1.21,ink)
+    const ad=(d:number,y:number)=>lp(mouth+.35,w-dir*.89-d,y)
+    ads.quad(ad(-.54,.48),ad(.54,.48),ad(.54,2.875),ad(-.54,2.875),white,undefined,1,.331,.668)
+    lower.box(mouth+.28,.008,w-dir*.89,.102,.069,1.12,steel)
+    lower.box(mouth+.12,3.48,w,.256,.14,1.89,ink)
+    for(let j=0;j<5;j++)lower.box(1.42+2.55*j,3.46,w+dir*.038,.064,.09,.19,steel)
   }
-  for(const w of [-2.32,3.35])lower.box(6.11,.008,w,11.66,.004,.19,0xa99f8c)
+  for(const w of [-2.49,-.51,1.47,3.45])for(let i=0;i<6;i++)downlight(i*2.08+1,w,.139)
+  lower.box(mouth,3.56,.56,.35,.32,9.12,0x8c8173)
+  lower.box(mouth,3.52,.56,.36,.04,9.12,ink)
+  lower.box(beam,2.74,.44,.17,.676,7.92,ink)
+  for(const w of [-2.67,3.56])lower.box(beam,3.41,w,.055,.15,.048,steel)
+  sign.face(island(beam+.094,.44),opposite(walk),platform+3.063,7.84,.32,'name')
+  sign.face(island(beam+.094,2.42),opposite(walk),platform+2.77,3.88,.286,['A C D F G','Kaisaniemenkatu','Kajsaniemigatan','↑'])
+  sign.face(island(beam+.094,-1.5),opposite(walk),platform+2.77,3.96,.286,['B E','Vilhonkatu','Vilhelmsgatan','↑'])
+  sign.face(island(beam-.1,.44),walk,platform+2.775,7.82,.582,'platform')
+  const redSurface=typeof document==='undefined'?undefined:paint(512,512,c=>{
+    c.fillStyle='#9e4735';c.fillRect(0,0,512,512)
+    for(let i=0;i<512;i+=64)for(let j=0;j<512;j+=64){
+      c.fillStyle='#ca603c';c.fillRect(i,j,63,63)
+    }
+    for(let i=0;i<4800;i++){
+      c.fillStyle=i%2?'#f6c6854a':'#69361955'
+      c.fillRect((i*71.36)%512,(i*i*3.953)%512,1.84,1.73)
+    }
+  })
+  const redStone=new Batch(([s,h,w])=>lp(s,w,h),redSurface,undefined,([s,,w])=>[s/2.4,w/2.4])
+  const tile=(u:number,v:number):Point=>[u,.003,v]
+  redStone.quad(tile(.23,-3.61),tile(17.6,-3.61),tile(17.6,universityBank.liftEdge),tile(.23,universityBank.liftEdge),0xfff5e9,[.61,.94,.91,.64],7.23,3.48)
+  for(let s=1.5;s<17.5;s+=2.4)for(let w=-3.3;w<4.7;w+=1.92)
+    lower.box(s,.006,w,.303,.003,.303,0x626264)
+  lower.box(8.92,.008,.56,17.29,.004,.293,0x9d958d)
+  for(const w of [-3.33,4.45])lower.box(13.71,.008,w,7.78,.004,.044,0xbb6a43)
   release.push(art.finish(group),head.finish(group),lower.finish(group))
   return {finish(){
-    release.push(sign.finish(group),ads.finish(group),shop.finish(group),polish.finish(group),glass.finish(group),dial.finish(group),timetable.finish(group))
+    release.push(()=>redSurface?.dispose(),polished(redStone,group,[...walk],`
+      vec2 p = vMapUv*2.4;
+      vec2 hit = p+eyeRay.xz*3.47/max(.06,-eyeRay.y);
+      vec2 uv = abs(fract((hit-vec2(1.,-.51))/vec2(2.08,1.98))-.5);
+      float led = smoothstep(.16,.47,uv.x)*smoothstep(.2,.48,uv.y);
+      float edge = 1.-smoothstep(.01,.65,abs(hit.y+.04));
+      float side = 1.-smoothstep(.1,.77,abs(abs(hit.y-.56)-4.31));
+      float glare = .007+.092*pow(1.-abs(normalize(eyeRay).y),2.);
+      outgoingLight += glare*(vec3(.59,.53,.44)*led+vec3(.1,.52,.21)*edge+vec3(.48,.32,.16)*side);
+    `),sign.finish(group),hsl.finish(group),ads.finish(group),shop.finish(group),polish.finish(group),glass.finish(group),dial.finish(group,.998),timetable.finish(group))
   },dispose(){release.forEach(f=>f())}}
 }

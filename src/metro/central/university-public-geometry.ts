@@ -123,9 +123,11 @@ export const universityFWalk=[f.sidewalk,f.door,fUpper.point(.46,0,fUpY(.46)),
   fWest.point(fWest.run*.52,0,fLowY(fWest.run*.52)),f.foot,...universityAWalk.slice(7)] satisfies Point[]
 const bankPath=path(bank.from,bank.to),landingPath=path(bank.to,bank.landing)
 const bankY=(s:number)=>levels.platform+escalatorHeight(bankPath.run-s,bankPath.run,levels.hall-levels.platform)
-const belt=passage([xy(bankPath.point(0,.72)),xy(bankPath.point(0,-3.6))],
-  [xy(bankPath.point(bankPath.run,.72)),xy(bankPath.point(bankPath.run,-3.6))],
-  levels.hall,levels.platform,{lanes:[-1,-1,1],skirt:'metal'})
+const section=(s:number,l:number,r:number)=>[xy(bankPath.point(s,r)),xy(bankPath.point(s,l))] as const
+const down=passage(section(0,bank.left,bank.divider),section(bankPath.run,bank.left,bank.divider),
+  levels.hall,levels.platform,{lanes:[1],skirt:'metal'})
+const up=passage(section(0,-3.6,bank.left),section(bankPath.run,-3.6,bank.left),
+  levels.hall,levels.platform,{lanes:[-1,-1],skirt:'metal'})
 const apronL=-3.68,apronR=bank.liftEdge+.06
 const bays:Bay[]=[
   {ring:universityHallPlan,height:flat(levels.hall),head:3.66,kind:'hall'},
@@ -136,7 +138,7 @@ const bays:Bay[]=[
   })),
   bLobby,
   {ring:rect(bankPath,0,bankPath.run,-bank.half,bank.liftEdge),height:p=>bankY(bankPath.along(p)),head:4.20,kind:'bank'},
-  {ring:rect(landingPath,-.16,landingPath.run+1.86,apronL,apronR),height:flat(levels.platform),head:3.61,kind:'landing'},
+  {ring:rect(landingPath,-.16,landingPath.run+1.86,apronL,apronR),height:flat(levels.platform-.006),head:3.61,kind:'landing'},
 ]
 // Use the existing plan and floor/roof breaks, not an oversized box.
 export function universityNativeWaterSections(extended=false){
@@ -238,7 +240,31 @@ function liftLandings(q:Batch,kaisa:boolean){
     for(const z of [-139.68,-159.39])lamp(91.07,z)
   }
 }
+function threshold(q:Batch,line:Path,half:number,sill:number,height:number){
+  const at=(s:number,w:number,h:number)=>line.point(s,w,line.point(s)[1]+sill+h)
+  const mat=(s:number,t:number,w:number,h:number,c:number)=>
+    q.quad(at(s,-w,h),at(t,-w,h),at(t,w,h),at(s,w,h),c)
+  const metal=0x9ca5a7
+  mat(.002,.661,half-.054,.004,0x393d3f)
+  for(let i=0;i<20;i++)mat(.019+i*.032,.031+i*.032,half-.096,.006,i%3?0x777e81:0x9a9d9a)
+  mat(.008,.066,half-.042,.008,metal)
+  mat(-.059,.155,half+.051,height,ink)
+  mat(-.018,.127,half*.89,height-.012,white)
+  for(const k of [-1,1]){
+    const p=(s:number,d:number,y:number)=>at(s,k*(half-d),y)
+    q.quad(p(-.061,.049,0),p(-.061,-.053,0),p(-.061,-.053,height),p(-.061,.049,height),metal,[.46,.63,1.44,.81])
+    q.quad(p(-.061,.049,0),p(.181,.049,0),p(.181,.049,height),p(-.061,.049,height),0x6a7377)
+    for(const [a,b,c] of [[.013,.028,ink],[.036,.051,white],[.082,.139,metal]])
+      q.quad(p(a,.051,.02),p(b,.051,.02),p(b,.051,height),p(a,.051,height),c)
+    q.quad(p(-.076,.048,.83),p(-.076,-.049,.83),p(-.076,-.049,1.12),p(-.076,.048,1.12),ink)
+    q.quad(p(-.079,.024,1.05),p(-.079,-.023,1.05),p(-.079,-.023,1.08),p(-.079,.024,1.08),0x60deac)
+  }
+}
 function entryLighting(q:Batch,kaisa:boolean){
+  threshold(q,bPaths[1],1.105,0,2.24)
+  q.box(B[0],B[1]+2.245,B[2],2.305,.78,.19,0x5a5d60)
+  q.box(B[0],B[1]+2.54,B[2]+.115,2.293,.106,.045,0x212324)
+  q.box(B[0],B[1]+2.631,B[2]+.107,2.302,.039,.08,0xb5b8b2)
   for(const p of bPaths){
     for(let i=.66;i<p.run-.44;i+=1.57){
       const plane=(s:number,w:number)=>p.point(s,w,p.point(s)[1]+2.992)
@@ -246,6 +272,7 @@ function entryLighting(q:Batch,kaisa:boolean){
     }
   }
   if(kaisa){
+    threshold(q,aHead,a.half,.025,2.5)
     for(const p of [aHead,aTurn]){
       for(let i=.84;i<p.run-.18;i+=1.58){
         const h=p===aHead&&i<3.63?2.62:3.10
@@ -331,19 +358,26 @@ function stepVuorikatu(q:Batch){
         q.quad(p(s,-w),p(t,-w),p(t,w),p(s,w),upper?0xa8a398:0x8d918e,[.86,.86,.91,.91])
         if(y-v>.001){
           q.quad(p(t,-w),p(t,w),p(t,w,v),p(t,-w,v),0x5b6364)
-          q.quad(p(t-.023,-w+.12,y+.002),p(t,-w+.12,y+.002),p(t,w-.12,y+.002),p(t-.023,w-.12,y+.002),
-            0xc3bba7)
+          for(const [l,r,c] of [[.084,.033,0x44484a],[.032,.003,0xe3dbbe]]){
+            const edge=(u:number,d:number)=>p(t-u,d*(w-.12),y+.003)
+            q.quad(edge(l,-1),edge(r,-1),edge(r,1),edge(l,1),c)
+          }
         }
         for(const k of [-1,1]){
           const d=k*w
-          if(upper&&t<=line.run-1.22){
+          if(upper&&s<line.run-.6){
             // Closed retaining walls below pavement; the canopy is glazing
             // above the fixed exterior stone curb, not a second hallway.
             const cap=f.door[1]+.34
             q.quad(p(s,d,y),p(t,d,v),p(t,d,cap),p(s,d,cap),0xa8a298,[.57,.57,.95,.95])
           }
-          q.quad(p(s,d-k*.038,y+.928),p(t,d-k*.038,v+.928),
-            p(t,d-k*.038,v+.974),p(s,d-k*.038,y+.974),0xd1c9b5)
+          const rail=(u:number,h:number,b:number)=>p(u,d-k*b,level(u)+h)
+          for(const [low,high,l,r,c] of [[.891,.93,.094,.133,0x596366],[.93,.958,.133,.123,0xb9c0bd],[.958,.967,.123,.082,white],[.967,.934,.082,.062,0x939b9a]])
+            q.quad(rail(s,low,l),rail(t,low,l),rail(t,high,r),rail(s,high,r),c)
+          if(j%4===0){
+            q.quad(rail(s,.827,.112),rail(s+.047,.827,.112),rail(s+.047,.919,.112),rail(s,.919,.112),ink)
+            q.quad(rail(s,.838,0),rail(s+.047,.838,0),rail(s+.047,.838,.117),rail(s,.838,.117),0xb3b6b2)
+          }
         }
         if(!upper&&i===2&&j%6===3){
           const lamp=(d:number,x:number,h:number)=>p(d,x,h+level(d))
@@ -352,18 +386,32 @@ function stepVuorikatu(q:Batch){
       }
     }
   }
+  const beam=(s:number,w:number,h:number)=>fUpper.point(s,w,f.intermediate[1]+h)
+  const width=f.half,roof=f.door[1]-f.intermediate[1]+.34,end=fUpper.run-.6
+  q.quad(beam(end,-width,3.045),beam(end,width,3.045),beam(end,width,roof),beam(end,-width,roof),grey,[.36,.41,.82,.88])
+  q.quad(beam(end,-width,3.045),beam(end,width,3.045),beam(end+.61,width,3.045),beam(end+.61,-width,3.045),0x72695e)
+  q.quad(beam(end,-width,roof),beam(end,width,roof),beam(end+.59,width,roof),beam(end+.59,-width,roof),0xaaa799)
+  for(const k of [-1,1]){
+    const p=(s:number,h:number)=>beam(s,k*width,h)
+    q.quad(p(end-.55,0),p(end,0),p(end,roof),p(end-.55,roof),grey,[.46,.38,.99,.96])
+    q.quad(p(end,0),p(end+.11,0),p(end+.11,3.05),p(end,3.05),0x525b60)
+  }
+  for(const h of [3.18,3.88,4.58])q.quad(beam(end-.011,-width,h),beam(end-.011,width,h),
+    beam(end-.011,width,h+.016),beam(end-.011,-width,h+.016),0x616661)
+  q.quad(beam(end-.035,-.79,3.077),beam(end-.035,.79,3.077),beam(end-.035,.79,3.16),beam(end-.035,-.79,3.16),white)
+  threshold(q,fUpper,f.half,0,1.967)
   render(fUpper,fUpY,.74,.60,f.half,f.stepCount,true)
   render(fWest,fLowY,1.29,.55,1.25,westTreads,false)
 }
 
 function walls(q:Batch,fine:boolean,rooms:readonly Bay[],opintoputki=false,fennia=false){
   for(const bay of rooms){
-    if(bay.kind==='apron'||bay.kind==='f-upper')continue
+    if(bay.kind==='apron'||bay.kind==='f-upper'||bay.kind==='landing')continue
     const orientationSign=orientation(bay.ring)
     for(const [i,a] of bay.ring.entries()){
       const b=bay.ring[(i+1)%bay.ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
-      if(bay.kind==='bank'&&(i===1||i===3)||bay.kind==='landing'&&i===3)continue
-      if(bay.kind==='ramp'&&(i===1||i===3)||bay.kind==='landing'&&i===1||
+      if(bay.kind==='bank'&&(i===1||i===3))continue
+      if(bay.kind==='ramp'&&(i===1||i===3)||
           bay===aPassage[1]&&i===3||(bay.kind==='kaisa-stairs'||bay.kind==='f-west')&&(i===1||i===3))continue
       const n=Math.ceil(len/(fine?.29:.43))
       for(let j=0;j<n;j++){
@@ -423,7 +471,14 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
   for(const bay of rooms){
     if(!['bank','kaisa-stairs','f-upper','f-west'].includes(bay.kind))fill(stone.batch,bay.ring,bay.height,0xffffff,bay.cornerLevels)
     if(bay.kind==='hall')fill(ceiling.metal,bay.ring,flat(hallCeiling),0xffffff)
-    else if(bay.head)fill(q,bay.ring,p=>bay.height(p)+bay.head,bay.kind==='bank'?0x747a72:0xc8bfb0,bay.cornerLevels?.map(y=>y+bay.head))
+    else if(bay.kind==='landing')fill(q,rect(landingPath,-.16,bank.mouth+.04,apronL,apronR),flat(levels.platform+3.61),ink)
+    else if(bay.kind==='bank'){
+      const at=(s:number,d:number)=>bankPath.point(s,d,bankY(s)+bay.head)
+      for(let j=0;j<32;j++){
+        const s=bankPath.run*j/32,t=bankPath.run*(j+1)/32
+        q.quad(at(s,-bank.half),at(t,-bank.half),at(t,bank.liftEdge),at(s,bank.liftEdge),0x29354b)
+      }
+    }else if(bay.head)fill(q,bay.ring,p=>bay.height(p)+bay.head,0xc8bfb0,bay.cornerLevels?.map(y=>y+bay.head))
   }
   // The ticket-hall ceiling remains above the open bank throat. The
   // sloping well lining alone leaves a view through the missing soffit.
@@ -443,15 +498,17 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
   const e=kaisaniemenkatu?appendUniversityEast(group,quality):undefined
   const cg=fennia?appendFennia(group,quality):undefined
   const interior=universityInterior(group,bankY,fine,kaisa,vuori,kaisaniemenkatu)
-  const mesh=eastMeshProbe(group)
+  const belts=[down,up]
+  if(kaisa)belts.push(kaisaBelt)
+  if(fennia)belts.push(fenniaBank)
+  const mesh=eastMeshProbe(group),escalators=new Group()
+  const ramps=passageEscalators(escalators,belts,quality)
+  const rails=eastMeshProbe(escalators)
+  group.add(escalators)
   d?.addSigns();e?.addSigns();cg?.addSigns()
   interior.finish()
   const canopy=kaisa&&vuori?universityFPavilion(group,fine):()=>{}
-  const belts=[belt]
-  if(kaisa)belts.push(kaisaBelt)
-  if(fennia)belts.push(fenniaBank)
-  const ramps=passageEscalators(group,belts,quality)
-  const incline=[1.73,3.75].map((v,i)=>bankLift(belt,v+1.44,{name:'Helsingin yliopisto '+(i+1),
+  const incline=bank.lifts.map((v,i)=>bankLift(down,v-bank.down,{name:'Helsingin yliopisto '+(i+1),
     hint:'Helsingin yliopisto · Hissi '+(i+1),upper:'Lippuhalli · Biljetthall'}))
   const vertical=lifts.slice(0,kaisa?3:1).map(({id,x,z,top})=>createLiftCar({
     cx:x,cz:z,depth:.93,width:.91,door:.61,levels:[top,levels.hall],upperSide:-1,travel:5.7,
@@ -478,7 +535,7 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
   }
   const main:StationContact={
     floor:(from,x,z)=>support(from,x,z)??mesh.contact(from,x,z,support),
-    obstructed:mesh.body,
+    obstructed:(a,b)=>mesh.body(a,b)||rails.body(a,b,false),
     carry:([x,y,z])=>{
       for(const belt of belts)if(inPassage(belt,[x,z])){
         const h=passageFloor(belt,[x,z])
@@ -488,7 +545,7 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
   }
   const contact=cars.reduce((active,c)=>joinStationContact(c.contact,active),main)
   const contains=([x,y,z]:Point)=>cars.some(c=>c.contains([x,y,z]))||
-    rooms.some(o=>Math.abs(o.height([x,z])-y)<.311&&(o.kind==='bank'?inPassage(belt,[x,z]):matching(o,[x,z])))||
+    rooms.some(o=>Math.abs(o.height([x,z])-y)<.311&&(o.kind==='bank'?inPassage(down,[x,z])||inPassage(up,[x,z]):matching(o,[x,z])))||
     connect&&opintoputkiContains([x,y,z])||kaisaniemenkatu&&universityEastContains([x,y,z])||fennia&&fenniaContains([x,y,z])
   return {group,contact,contains,mesh,update:ramps.update,dispose(){
     ground();tiles();stone.dispose();panels();ceiling.dispose();interior.dispose();canopy();d?.dispose();e?.dispose();cg?.dispose()

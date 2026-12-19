@@ -24,7 +24,8 @@ export const universityBank={
   from:[91.131,y,-207.813] as Point,
   to:[106.299,-22,-239.087] as Point,
   landing:[113.841,-22,-254.267] as Point,
-  way:'35744433',half:3.61,flatAtEachEnd:.42,liftEdge:4.76,
+  way:'35744433',mouth:12.95,half:3.61,flatAtEachEnd:.42,liftEdge:4.92,
+  lifts:[1.89,3.91],up:[-2.93,-1.59],down:-.02,divider:.88,left:-.92,
 }
 // Main passage, its eastward retail return and bank throat. The crooked
 // footprint is fitted to the mapped traverse, not a 1:1 surveyed boundary.

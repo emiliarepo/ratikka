@@ -151,6 +151,23 @@ export function appendUniversityEast(root:Group,quality:'high'|'light'){
     outer(.198,1.26,8.617),outer(-1.862,1.26,8.617),stone)
   q.quad(outer(-.019,-1.116,8.319),outer(-.019,1.116,8.319),
     outer(-.019,1.116,8.618),outer(-.019,-1.116,8.618),blue)
+  const sill=(s:number,t:number,d:number,h:number,c:number)=>{
+    const at=(u:number,w:number)=>outer(u,w,near(u)+h)
+    q.quad(at(s,-d),at(t,-d),at(t,d),at(s,d),c)
+  }
+  sill(-1.83,-.024,1.11,.005,0x44484a)
+  for(let j=0;j<52;j++)sill(-1.81+j*.034,-1.794+j*.034,1.06,.009,j%3?slate:metal)
+  sill(-.056,.059,1.104,.012,metal)
+  sill(-1.62,-.22,.119,2.614,black)
+  sill(-1.59,-.25,.088,2.611,cream)
+  sill(-.095,.071,1.124,2.351,metal)
+  for(const k of [-1,1]){
+    const edge=(s:number,y:number,d=1.084)=>outer(s,k*d,door[1]+y)
+    q.quad(edge(-.11,0),edge(.133,0),edge(.133,2.362),edge(-.11,2.362),metal,[.46,.73,1.17,.92])
+    q.quad(edge(-.11,0),edge(-.11,0,1.25),edge(-.11,2.362,1.25),edge(-.11,2.362),blue)
+    q.quad(edge(-.123,.84,1.11),edge(-.123,.84,1.208),edge(-.123,1.086,1.208),edge(-.123,1.086,1.11),black)
+    q.quad(edge(-.126,1.024,1.134),edge(-.126,1.024,1.185),edge(-.126,1.052,1.185),edge(-.126,1.052,1.134),0x65efbd)
+  }
   for(let k=0;k<parts.length;k++){
     const {run}=parts[k],n=flightCounts[k],a=k===1?.48:.57,b=k===1?.58:.59,cut=k===4?joinAlong(0):run
     const margins=(s:number)=>mix(widths[k],widths[k+1],s/run)
