@@ -335,6 +335,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       new Set(centralDoors.flatMap(d=>d.entrance===centralStreetDoor?['A' as const]:d.entrance==='n2261292458'?['B' as const]:[])),
       centralDoors.some(d=>d.entrance==='n315285956'))}:undefined
   const streetAccess=portals?{portals,doors}:undefined
+  const metroNetwork=nativeCenter&&preparedStreet&&streetAccess?{
+    data:nativeCenter,root:new T.Group(),
+    surface:undefined as ((clock:number,eye:T.Vector3)=>void)|undefined,
+  }:undefined
+  if(metroNetwork){
+    metroNetwork.root.name='Metro'
+    scene.add(metroNetwork.root)
+  }
   const kalaDoors=portals?.atStation('1000107')??[]
   const nativeKalaFit=!!localCorridor||admission.mode==='public'&&!!metro&&sourceKalaStageFit(portals,scene,metro)
   const eastPrep=preparedStreet&&kuloRelease&&metro?await prepareSourceEastAccess(kuloRelease,metro,scene,
@@ -557,18 +565,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function frameSharedWalk(dt:number,clock:number,point:NonNullable<Session['walker']>,velocity:Session['velocity'],doorEye?:T.PerspectiveCamera){
     if(!game.shareWalk(clock,point,velocity))return false
     if(doorEye){
-      camera.copy(doorEye,false)
+      if(camera!==doorEye)camera.copy(doorEye,false)
       lens.adoptSharedWalkFloor(point)
     }
     frame(dt,{},true,!!doorEye)
     return true
   }
   function frameSharedMetroRide(dt:number,clock:number,eye:T.PerspectiveCamera){
-    if(!game.shareWalk(clock))return false
-    // Keep the original Stage camera object, road simulation and city.
-    // Only its lens pose follows the actual rolling Metro interior.
-    camera.copy(eye,false)
-    frame(dt,{},true,true)
+    if(!game.shareWalk(clock,undefined,undefined,eye.position))return false
+    if(camera!==eye)camera.copy(eye,false)
+    frame(dt,{},true,true,true)
     return true
   }
   /** Source-only manual renderer interface. No default or app launcher
@@ -586,7 +592,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return true
   }
   function endSharedMetroCab(owner:MetroSurfaceLease){return game.releaseMetroSurface(owner)}
-  function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false){
+  function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard=false){
     if(game.metroSurfaceActive&&!metroEye)return // An ordinary frame cannot steal this cab's eye or tick.
     if(adaptive){
       const ratio=cadence.sample(dt)
@@ -615,7 +621,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const elapsed=step*game.rate
     time+=elapsed
     const activeSeason=menu?'summer':settings.season,activeWeather=menu?'clouds':settings.weather
-    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:game.walker,season:activeSeason,
+    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season:activeSeason,
       weather:activeWeather,wind:seasonalWind(activeSeason,activeWeather,time),night:sky.u.night.value}
     if(lens.bird?.sunset)Object.assign(ctx,{hour:21.51,season:'summer',weather:'clouds'})
     centralStreet?.bank.update(game.clock)
@@ -623,6 +629,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking&&!metroCab)fleet.player.pose(game.train.s,game.train,ctx)
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
+    if(!shared)metroNetwork?.surface?.(game.clock,camera.position)
     camera.getWorldDirection(forward)
     // The camera can fly across a covered area while the timetable is paused.
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,menu,lens.bird?.sunset),elapsed)
@@ -749,7 +756,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,metroUnavailable,restrictedNativeMetro,nativeRoomFailures,
     hakaniemiNativeDepth,kamppiEastNativeDepth,universityDepthOwner,itisAPilot,itisBPilot,itisCPilot,itisDPilot,itisWestSharedPilot,siiliJointPilot,siiliAPilot,siiliBPilot,
     kalaContinuePilot,lauttisContinuePilot,lauttisJointPilot,nativeRoomCheckpointQuarantine,
-    streetAccess,centralStreet,kulosaariNative,localCorridor,sourceTapiolaHDoor,sourceEast,metroApproaches:localCorridor?paths.metrosilta:undefined,keilaFStation:fFit?fStation:undefined,surface,fleet,life,marine,hetki,signals,track,layers,forward,
+    metroNetwork,streetAccess,centralStreet,kulosaariNative,localCorridor,sourceTapiolaHDoor,sourceEast,metroApproaches:localCorridor?paths.metrosilta:undefined,keilaFStation:fFit?fStation:undefined,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,frame,frameSharedWalk,frameSharedMetroRide,beginSharedMetroCab,frameSharedMetroCab,endSharedMetroCab,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 

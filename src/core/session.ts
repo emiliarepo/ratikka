@@ -343,7 +343,13 @@ export class Session{
     const s=this.train.s
     return !this.walking&&!this.ride?.run.next&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
   }
-  start({mode,key,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,queue,rider}:StartOptions){
+  start(options:StartOptions){
+    this.begin(options)
+  }
+  startOnFoot(time:number,person:Pedestrian,previous?:Extract<SessionSave,{mode:'walk'}>){
+    this.begin({key:this.key,...previous,mode:'walk',view:'walk',time},person)
+  }
+  private begin({mode,key,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,queue,rider}:StartOptions,supported?:Pedestrian){
     if(!knownRoute(key,this.routes)||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
     index=clamp(index|0,0,mode==='ride'?route.serviceCount-2:route.stops.length-1)
@@ -419,10 +425,10 @@ export class Session{
       const look:Horizontal & Partial<Pedestrian>=point??stopPoint(route,index)
       // A deliberately selected raised H approach stays on the verified
       // deck. Ordinary map pins still select terrain at the given x/z.
-      const deck=point&&finite(point.y)?this.ground?.surface(point.x,point.z,point.y):null
-      const p=(deck?.kind==='helmakuja'||deck?.kind==='metro-access')&&!deck.blocked?{x:look.x,y:deck.y,z:look.z}:this.ground?.spawn(look.x,look.z,point?51:7)
+      const deck=!supported&&point&&finite(point.y)?this.ground?.surface(point.x,point.z,point.y):null
+      const p=supported??((deck?.kind==='helmakuja'||deck?.kind==='metro-access')&&!deck.blocked?{x:look.x,y:deck.y,z:look.z}:this.ground?.spawn(look.x,look.z,point?51:7))
       if(!p)throw Error('Choose a point on land, closer to the tram line.')
-      this.walker={...p,bearing:look.bearing??0,pitch:look.pitch??-.048}
+      this.walker=supported??{...p,bearing:look.bearing??0,pitch:look.pitch??-.048}
       this.view=view==='follow'?'follow':'walk'
       this.train=still()
     }
@@ -758,7 +764,7 @@ export class Session{
   // The neighbouring walk owns input and contact. Keep this very surface
   // session (and its parked vehicle, separation and road actors) running
   // against the shared clock, without stepping footsteps a second time.
-  shareWalk(clock:number,point?:Pedestrian,velocity?:Horizontal){
+  shareWalk(clock:number,point?:Pedestrian,velocity?:Horizontal,focus?:Horizontal){
     if(!this.walking||!this.walker||!Number.isFinite(clock)||clock<this.clock)return false
     if(point)Object.assign(this.walker,point)
     if(velocity)Object.assign(this.velocity,velocity)
@@ -770,7 +776,7 @@ export class Session{
       this.clock=clock
       this.elapsed+=span
       this.refresh()
-      this.advanceRoads(0)
+      this.advanceRoads(0,focus)
       return true
     }
     const n=Math.ceil(span/.05), start=this.clock
@@ -779,7 +785,7 @@ export class Session{
       this.clock=target
       this.parked?.cab.step(dt)
       this.refresh()
-      this.advanceRoads(dt)
+      this.advanceRoads(dt,focus)
     }
     return true
   }

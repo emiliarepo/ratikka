@@ -97,9 +97,13 @@ function audioMix(context:AudioContext,caption:(line:string|null)=>void){
 
 export function underground(data:MetroData,service:MetroService,settings:MetroSettings,context:AudioContext|undefined,
                             caption:(line:string|null)=>void,seed:number,stage:Stage,nativeAaltoARoom=false,nativeAaltoBRoom=false,hertsiWalk?:LocalHertsiWalkLeaf,sourceEastWalk=false){
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.045,8000)
+  const network=service.throughService&&stage.metroNetwork?.data===data?stage.metroNetwork:undefined
+  const scene=network?stage.scene:new T.Scene()
+  const layer=network?.root??scene
+  const camera=network?stage.camera:new T.PerspectiveCamera(64,1,.045,8000)
+  if(network?.surface)throw Error('Metro already mounted in this city')
   const dark=new T.Color(0x030407)
-  scene.background=dark
+  if(!network)scene.background=dark
   const fill=new T.HemisphereLight(0xfffaff,0x9398a1,1.75)
   const key=new T.DirectionalLight(0xfff3dd,2.08)
   key.position.set(6,7,-4)
@@ -110,7 +114,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const flags=new URLSearchParams(location.search)
   const street=stage.streetAccess,central=stage.centralStreet
   const bank=central?.bank??(local&&flags.has('qa')&&flags.has('central-bank')?createMappedCentralBank(quality,true):undefined)
-  if(bank&&!central)scene.add(bank.group)
+  if(bank&&!central)layer.add(bank.group)
   const mappedWalks=new Map<string,MappedStationWalk>(),openings=new Map<string,T.Plane[][]>()
   if(bank)openings.set(centralBankStation,[centralBankCut(),...bank.through?centralLiftCuts():[]])
   for(const station of data.stations){
@@ -147,8 +151,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   harbourHost.name='Ruoholahti original platform and live Metro actors in the city Stage'
   // This ownership grant has no detached copy to render or walk against.
   sourceEastWalk=sourceEastWalk||!!stage.sourceEast?.live()
-  const east=hertsiWalk||sourceEastWalk?undefined:atlas?.scene(quality)
-  if(east)scene.add(east.group)
+  const east=hertsiWalk||sourceEastWalk||network?undefined:atlas?.scene(quality)
+  if(east)layer.add(east.group)
   const easternObstacles=(hertsiWalk||sourceEastWalk?stage.city.east:east)?.obstacles
   if(easternObstacles)stations.obstacles.push(...easternObstacles)
   if(stage.city.kalasatama)stations.obstacles.push(...stage.city.kalasatama.obstacles)
@@ -162,9 +166,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       dir===hertsiWalk.route.deck&&hertsiWalk.platform(foot,to):!!(sourceEastWalk&&stage.sourceEast?.live()?stage.city.east:east)?.platform(id,dir,foot,to),
   },mappedWalks)
   const exchange=createExchange(service,quality,seed)
-  const mix=context?audioMix(context,caption):undefined
+  let mix=context?audioMix(context,caption):undefined
   const displays=createDisplays(journey.service,quality)
-  scene.add(fill,key,stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
+  if(!network)scene.add(fill,key)
+  else if(openings.size)stage.display.localClippingEnabled=true
+  layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
   const surfaceMetroActors=new T.Group()
   surfaceMetroActors.name='Metro actors in the shared city depth pass'
   let walking:MetroJourney['access']|MetroJourney['eastWalk']
@@ -303,10 +309,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function deadhead(frame:MetroFrame){
     return !!frame.path&&!('fitTail' in frame&&frame.fitTail===true)
   }
-  function updateCars(){
+  function updateCars(surfaceEye?:T.Vector3){
     const visible=new Set<string>()
     const {service,train}=journey
-    const viewpoint=train?(train.path??journey.route).pose(train.s):journey.person
+    const viewpoint=surfaceEye??(train?(train.path??journey.route).pose(train.s):journey.person)
     let nearest:Car|undefined,own:Car|undefined,distance=Infinity
     for(const direction of [0,1] as const){
       const route=service.routes[direction]
@@ -329,9 +335,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         let car=cars.get(id)
         if(!car){
           const model=createM300({detail:near?'near':'far',line:trip.line,fi:nonRevenue?'Ei liikenteessä':trip.fi,sv:nonRevenue?'Ej i trafik':trip.sv})
-          scene.add(model.group)
+          layer.add(model.group)
           const riders=near&&!nonRevenue?createCarriage(quality,seed+row.run.calls[0].depart+direction):undefined
-          if(riders)scene.add(riders.group)
+          if(riders)layer.add(riders.group)
           car={model,direction,frame:row,near,riders}
           cars.set(id,car)
         }
@@ -340,7 +346,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
           if(car.riders&&nonRevenue){car.riders.dispose();car.riders=undefined}
           if(!car.riders&&near&&!nonRevenue){
             car.riders=createCarriage(quality,seed+row.run.calls[0].depart+direction)
-            scene.add(car.riders.group)
+            layer.add(car.riders.group)
           }
           car.model.setDestination(trip.line,nonRevenue?'Ei liikenteessä':trip.fi,nonRevenue?'Ej i trafik':trip.sv)
           car.direction=direction
@@ -381,7 +387,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       journey.advance(dt,{brake:1})
     }else{
       const rider=journey.rider
-      journey.advance(dt,input)
+      journey.advance(dt,input,journey.mode==='ride'?journey.rate:1)
       if(rider&&!journey.rider&&journey.mode==='drive'){
         yaw=rider.bearing;pitch=rider.pitch+.12
       }
@@ -493,9 +499,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     // real width plus a small margin for grades, first retreating above
     // the seat, then widening the lens only on narrower viewports.
     const halfPanel=M300_PANEL_WIDTH*.53
-    const retreat=manualStage?0:clamp(halfPanel/(aspect*Math.tan(38*Math.PI/180))-1,0,.4)
+    const retreat=manualStage||network?0:clamp(halfPanel/(aspect*Math.tan(38*Math.PI/180))-1,0,.4)
     const view=liveSill?(camera.copy(stage.camera,false),'saloon' as const):compose(retreat,own,dt,paused)
-    const inCar=!!(nativePassengerTrip&&j.nativeRideDoor&&own&&!j.walking)
+    const inCar=!!(!network&&nativePassengerTrip&&j.nativeRideDoor&&own&&!j.walking)
     if(inCar!==lastNativePassengerInCar){
       // Both poses are in the one original world. The standing camera is
       // on the same real carriage slot; preserve the player's head angle.
@@ -594,8 +600,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const outside=daylight>=-150&&(!access?.route.lift||access.s<1.6)
     const aperture=eastCoveredRail&&!outside&&!connector?stage.city.eastTrack?.westSightline(camera):undefined
     const drawExterior=outside||!!aperture
-    if(!manualStage&&!sharedStreet&&!nativeAaltoA&&!nativeAaltoB&&!nativeHaka&&!nativeKamppi&&!nativeLauttaB&&!nativeCentral&&!nativeKeilaSide&&!nativeUniversity&&!nativePassengerTrip&&!nativeTapiolaH)display.info.reset()
-    if(manualStage||sharedStreet||nativeAaltoA||nativeAaltoB||nativeHaka||nativeKamppi||nativeLauttaB||nativeCentral||nativeKeilaSide||nativeUniversity||nativePassengerTrip||nativeTapiolaH){
+    if(!network&&!manualStage&&!sharedStreet&&!nativeAaltoA&&!nativeAaltoB&&!nativeHaka&&!nativeKamppi&&!nativeLauttaB&&!nativeCentral&&!nativeKeilaSide&&!nativeUniversity&&!nativePassengerTrip&&!nativeTapiolaH)display.info.reset()
+    if(network||manualStage||sharedStreet||nativeAaltoA||nativeAaltoB||nativeHaka||nativeKamppi||nativeLauttaB||nativeCentral||nativeKeilaSide||nativeUniversity||nativePassengerTrip||nativeTapiolaH){
       const sun=clamp((daylight+26)/32,0,1)
       light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
     }else if(daylight>=-350){
@@ -620,25 +626,17 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       car===own&&quality==='high'&&view==='saloon'?1-light:0)
     fill.intensity=.68+light*1.07
     key.intensity=.42+light*1.66
-    tunnels.update(eye);stations.update(eye)
     if(bank&&!central)bank.group.visible=j.station.id===centralBankStation
-    if(bank&&j.station.id===centralBankStation)bank.update(j.clock)
-    for(const door of doors)door.update(j.clock)
+    if(!network){
+      if(bank&&j.station.id===centralBankStation)bank.update(j.clock)
+      for(const door of doors)door.update(j.clock)
+    }
     east?.visible(eye)
     east?.animate(j.clock)
     stations.tapiola?.update(j.clock)
     stations.tapiola?.moveLift?.(access?.liftPose())
-    displays.update(eye,j.clock,j.changes)
-    const stops=[...cars.values()].flatMap(({frame,direction})=>{
-      if(frame.path)return []
-      const r=j.service.routes[direction]
-      const i=frame.stop??frame.next,call=frame.run.calls[i]
-      if(!call)return []
-      return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]
-    })
     const audible=!connector&&!paused&&!settings.muted&&!!settings.volume
-    crowd.update({clock:j.clock,eye,inside:!!own&&view!=='exterior',stops,
-      audio:audible&&settings.effects&&settings.voices?mix:undefined})
+    updateStationTraffic(eye,!!own&&view!=='exterior',audible)
     if(mix){
       mix.level(settings)
       const car=own??nearest
@@ -658,6 +656,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }else mix.sound.silence()
     }
     previousSpeed=(own??nearest)?.frame.speed??0
+    if(network){
+      const step=paused?0:dt
+      const presented=j.walking?stage.frameSharedWalk(step,j.clock,j.person,j.walkVelocity,camera)
+        :stage.frameSharedMetroRide(step,j.clock,camera)
+      if(!presented)throw Error('Metro and street clocks diverged')
+      return
+    }
     if(manualStage){
       const actors=[crowd.group,displays.group,exchange.group,...[...cars.values()].flatMap(
         car=>[car.model.group,...car.riders?[car.riders.group]:[]])]
@@ -800,6 +805,20 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       display.autoClear=clear
     }
   }
+  function updateStationTraffic(eye:T.Vector3,inside:boolean,audible=false){
+    const j=journey
+    tunnels.update(eye);stations.update(eye)
+    displays.update(eye,j.clock,j.changes)
+    const stops=[...cars.values()].flatMap(({frame,direction})=>{
+      if(frame.path)return []
+      const r=j.service.routes[direction]
+      const i=frame.stop??frame.next,call=frame.run.calls[i]
+      if(!call)return []
+      return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]
+    })
+    crowd.update({clock:j.clock,eye,inside,stops,
+      audio:audible&&settings.effects&&settings.voices?mix:undefined})
+  }
   function silence(){
     crowd.silence()
     mix?.sound.silence()
@@ -812,9 +831,20 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     if(!central)bank?.dispose()
     east?.dispose();stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();mix?.dispose()
     for(const car of cars.values()){car.riders?.dispose();car.model.dispose()}
-    cars.clear();scene.clear()
+    cars.clear();layer.clear()
+    if(network)network.surface=undefined
+  }
+  if(network)network.surface=(clock,eye)=>{
+    journey.clock=clock
+    updateCars(eye)
+    const near=[...cars.values()].filter(car=>car.near)
+    for(const car of near)car.riders?.update(car.model,clock,car.frame.doors,false)
+    exchange.update(clock,eye,near)
+    updateStationTraffic(eye,false)
   }
   return {journey,scene,camera,bank,render,look,reset,choose,silence,dispose,east,prepareOrdinaryManual,advance,interactCabEgress,
+    shared:!!network,
+    attachAudio(ctx:AudioContext){mix??=audioMix(ctx,caption)},
     stepOff:()=>journey.alight(yaw,pitch-.12),
     get ordinaryManual(){return manualStage},
     get inputMode(){return liveCabEgress||liveSill||seatRequested||journey.rider&&journey.mode==='ride'?'walk' as const:journey.mode},
