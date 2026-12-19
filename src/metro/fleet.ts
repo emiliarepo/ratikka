@@ -3,7 +3,7 @@ import {clamp} from '../core/route.js'
 import {createM300} from './m300/index.js'
 import {createCarriage} from './passengers/index.js'
 import type {DirectionId,MetroJourney} from './journey.js'
-import type {MetroFrame} from './service.js'
+import {outOfService,type MetroFrame} from './service.js'
 import type {MetroSoundFrame} from './sound/index.js'
 
 export interface Car {
@@ -16,9 +16,6 @@ export interface Car {
 
 export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'light',seed:number){
   const cars=new Map<string,Car>()
-  function deadhead(frame:MetroFrame){
-    return !!frame.path&&!('fitTail' in frame&&frame.fitTail===true)
-  }
   function updateCars(surfaceEye?:Vector3){
     const visible=new Set<string>()
     const {service,train}=journey
@@ -33,7 +30,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         const player=!!train&&journey.direction===direction&&row.run===train.run&&row.offset===train.offset
         if(!player&&span>310)continue
         const {trip}=row.run
-        const nonRevenue=deadhead(row)
+        const nonRevenue=outOfService(row)
         const id=service.tapiola?.id(row.run)??row.run.id
         const prior=cars.get(id)
         const near=player||span<(prior?.near?96:86)
@@ -52,7 +49,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
           cars.set(id,car)
         }
         visible.add(id)
-        if(car.frame.run!==row.run||deadhead(car.frame)!==nonRevenue){
+        if(car.frame.run!==row.run||outOfService(car.frame)!==nonRevenue){
           if(car.riders&&nonRevenue){car.riders.dispose();car.riders=undefined}
           if(!car.riders&&near&&!nonRevenue){
             car.riders=createCarriage(quality,seed+row.run.calls[0].depart+direction)
