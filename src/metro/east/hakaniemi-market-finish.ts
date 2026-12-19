@@ -7,6 +7,7 @@ import type {concourseSigns} from '../access/concourse-signs.js'
 type Canvas=CanvasRenderingContext2D
 const charcoal=0x202529,steel=0x858889,white=0xfaffff
 const sides=[-1,1]
+export const hakaniemiTramStops=['D','Pysäkit 12–15','Hållplatser 12–15'] as const
 const canvas=(f:(g:Canvas)=>void)=>typeof document!=='undefined'?paint(512,512,f):undefined
 const project=([x,,z]:Point):[number,number]=>[x/4,(z+1)/4]
 
@@ -36,7 +37,7 @@ function lining(g:Canvas){
   }
 }
 
-function windows(g:Canvas){
+export function hakaniemiWindows(g:Canvas){
   const sky=g.createLinearGradient(0,0,0,512)
   sky.addColorStop(0,'#15222d');sky.addColorStop(.24,'#526169');sky.addColorStop(.61,'#303537');sky.addColorStop(.96,'#62605a')
   g.fillStyle=sky;g.fillRect(0,0,512,512)
@@ -72,7 +73,7 @@ export function marketFinishes(){
       g.fillStyle=shine;g.fillRect(x-73,y-73,146,146)
     }
   })
-  const ceiling=canvas(lining),shop=canvas(windows),rib=canvas(g=>{
+  const ceiling=canvas(lining),shop=canvas(hakaniemiWindows),rib=canvas(g=>{
     for(let i=0;i<512;i++){
       const n=Math.floor(212+Math.sin(i*Math.PI/8)*14)
       g.fillStyle='rgb('+n+','+n+','+(n-7)+')';g.fillRect(i,0,1,512)
@@ -265,7 +266,7 @@ export function marketBoards(group:Group,q:Batch,y:number,dY:number,eY:number){
         exitBoard(c,t,144,['E','Siltasaarenkatu','Broholmsgatan'],'↑',0,1024,144,true)
       }else if(s==='D'||s==='E'){
         stationName(c,t,72,'Hakaniemi','Hagnäs')
-        if(s==='D')exitBoard(c,t+72,72,['D','Raitiovaunut 12–15','Spårvagnar 12–15',['tram']],'↑')
+        if(s==='D')exitBoard(c,t+72,72,[...hakaniemiTramStops,['tram']],'↑')
         else exitBoard(c,t+72,72,['E','Siltasaarenkatu','Broholmsgatan'],'↑',0,1024,72,true)
       }else{
         hallStrip(c,t,144,'Hakaniemi','Hagnäs',s.slice(-1))

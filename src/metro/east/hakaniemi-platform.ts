@@ -138,6 +138,14 @@ function vault({frame:{world,length},solid,group}:PlatformInterior){
 
 function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:PlatformInterior){
   const box=solid.box.bind(solid)
+  const closure=paint(1024,144,c=>{
+    c.fillStyle='#ffdf35';c.fillRect(0,0,1024,144)
+    c.fillStyle='#151923'
+    c.textAlign='center'
+    c.font='bold 59px Arial';c.fillText('Ei kulkua torille',512,61)
+    c.font='51px Arial';c.fillText('Ingen passage till torget',512,120)
+  })
+  const way=new Batch(world,closure)
   const prints=paint(512,2048,c=>{
     const pale='#f4eddd',navy='#253467',red='#cb3921',gold='#ecb538'
     const disc=(x:number,y:number,r:number,col:string)=>{
@@ -247,13 +255,15 @@ function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Plat
           box(end,0,z,.06,3.56,.986,0xc5c5bd)
           box(end+.04,1.31,z,.032,.096,.986,0xd84627)
         }
-        sign([.073,1.62,2*s-1.74],[.073,1.62,2*s+1.74],.5,boards.combined)
+        const a=s*2.34+1.64,b=s*2.34-1.64
+        box(.064,1.59,2.34*s,.024,.57,3.34,ink)
+        way.quad([.081,1.62,a],[.081,1.62,b],[.081,2.13,b],[.081,2.13,a],white)
       }
     }
   }
   solid.quad([length,2.94,-2.08],[length,2.94,2.08],[length,4.18,2.08],[length,4.18,-2.08],0x474348)
-  const free=paper.finish(group)
-  return ()=>{free();prints.dispose()}
+  const free=paper.finish(group),release=way.finish(group)
+  return ()=>{free();release();prints.dispose();closure.dispose()}
 }
 
 export function interior(room:PlatformInterior){

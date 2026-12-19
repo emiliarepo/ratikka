@@ -5,7 +5,7 @@ import {concourseSigns} from '../access/concourse-signs.js'
 import {createLiftCar} from '../access/lift-car.js'
 import {inPassage,passage,passageCarry,passageEscalators,passageFloor,type Plan} from '../access/passage.js'
 import type {StationContact} from '../access/walk-surface.js'
-import {marketFinishes,marketBoards,marketShops,marketEntrances} from './hakaniemi-market-finish.js'
+import {hakaniemiTramStops,marketFinishes,marketBoards,marketShops,marketEntrances} from './hakaniemi-market-finish.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
 
@@ -294,8 +294,8 @@ export function createHakaniemiMarket(quality:'high'|'light'){
     }
     roof.quad([l,cap,head],[r,cap,head],[r,soffit,end],[l,soffit,end],0xffffff)
   }
-  signs.hanging([224.7,-1076.67],[1,0],shopY,3.26,['D','Raitiovaunut 12–15','Spårvagnar 12–15','↑'],['E','Siltasaarenkatu','Broholmsgatan','↑'],3.05)
-  signs.hanging([238,-1076.84],[1,0],shopY,3.26,['D','Raitiovaunut 12–15','Spårvagnar 12–15','→'],['D','Raitiovaunut 12–15','Spårvagnar 12–15','←'],3.05)
+  signs.hanging([224.7,-1076.67],[1,0],shopY,3.26,[...hakaniemiTramStops,'↑'],['E','Siltasaarenkatu','Broholmsgatan','↑'],3.05)
+  signs.hanging([238,-1076.84],[1,0],shopY,3.26,[...hakaniemiTramStops,'→'],[...hakaniemiTramStops,'←'],3.05)
   const boards=marketBoards(group,q,shopY,dY,eY),materials=finish.finish(group)
   const release=q.finish(group),mesh=eastMeshProbe(group)
   const panels=signs.finish(group),ramps=passageEscalators(group,[belt],quality)

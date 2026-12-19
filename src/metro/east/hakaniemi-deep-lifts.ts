@@ -53,10 +53,20 @@ export function createHakaniemiDeepBank(){
     const ceiling=faces===rings
     for(const face of ShapeUtils.triangulateShape(faces.map(p=>new Vector2(...p)),[])){
       const [a,b,c]=face.map(i=>pt(faces[i],ceiling?roof:0))
-      batch.quad(a,b,c,c,ceiling?0x424042:0xa29d94,ceiling?[.62,.66,.66,.66]:[.9,.95,.91,.91])
+      batch.quad(a,b,c,c,ceiling?0x424042:0xc2bbb1,ceiling?[.62,.66,.66,.66]:[.9,.95,.91,.91])
     }
   }
-  const slab=0xb9b4a8,oxide=0x826049,steel=0x687477
+  batch.box((rings[4][0]+rings[5][0])/2,y+roof,rings[4][1]-.49,rings[4][0]-rings[5][0],.46,.98,0x353236)
+  const slab=0xc6beb1,oxide=0x3f3c3b,steel=0x687477
+  for(let i=1;i<13;i++){
+    const z=rings[0][1]+i*.66
+    const [x,x2]=z< -1274.95?[220.74,228.55]:[222.66,226.84]
+    batch.box((x+x2)/2,y+.001,z,x2-x,.001,.009,0x897f74)
+  }
+  for(let i=-5;i<=5;i++){
+    const x=224.75+i*.669,z=Math.abs(i)>3?-1274.95:deckEnd(x)-.006
+    batch.box(x,y+.001,(z+rings[0][1])/2,.008,.001,z-rings[0][1],0x897f74)
+  }
   for(const [i,a] of rings.entries()){
     if(i===4)continue // only opening onto the exact original island floor
     const b=rings[(i+1)%rings.length]
@@ -69,14 +79,29 @@ export function createHakaniemiDeepBank(){
     ]:[[a,b]]
     for(const [p,q] of parts){
       batch.quad(pt(p,0),pt(q,0),pt(q,.12),pt(p,.12),steel)
-      batch.quad(pt(p,.12),pt(q,.12),pt(q,2.34),pt(p,2.34),slab,[.65,.67,.9,.91])
+      const dx=q[0]-p[0],dz=q[1]-p[1],length=Math.hypot(dx,dz),n=Math.ceil(length/.74)
+      const point=(k:number,h:number,inset=0)=>pt([p[0]+dx*k/n-dz*inset/length,p[1]+dz*k/n+dx*inset/length],h)
+      for(let j=0;j<n;j++){
+        const glow=.73+.34*Math.cos(2.42*j)**2
+        batch.quad(point(j,.12),point(j+1,.12),point(j+1,2.34),point(j,2.34),slab,[.48,.58,glow,glow+.12])
+        batch.quad(point(j,.12,.005),point(j+.014,.12,.005),point(j+.014,2.34,.005),point(j,2.34,.005),steel)
+        for(let l=0;l<8;l++){
+          const a=j+l/8,b=a+.043
+          batch.quad(point(a,2.34,.013),point(b,2.34,.013),point(b,roof,.013),point(a,roof,.013),0x83796b,[.87,1.14,.73,.43])
+        }
+      }
       batch.quad(pt(p,2.34),pt(q,2.34),pt(q,roof),pt(p,roof),oxide)
+      batch.quad(point(0,2.27,.011),point(n,2.27,.011),point(n,2.34,.011),point(0,2.34,.011),0xc43e28)
     }
     if(i===0)batch.quad(pt(a,2.49),pt(b,2.49),pt(b,roof),pt(a,roof),oxide)
   }
   for(const z of [-1277.26,-1275.63,-1273.49,-1271.18]){
     const w=z< -1274.95?2.64:1.39
-    batch.box(224.76,y+roof-.038,z,w,.017,.15,0xfaead6)
+    for(const k of [-1,1]){
+      const x=224.76+k*w*.55
+      batch.box(x,y+roof-.073,z,w,.065,.253,0x242226)
+      batch.box(x,y+roof-.08,z,w-.071,.014,.178,0xfffcf4)
+    }
   }
   // Dark linear delineation near each cab on the public approach. These
   // are fitted styling only; the real station finish remains underneath.
