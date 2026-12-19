@@ -166,7 +166,7 @@ export function stationWalk(doors:readonly StreetPortal[],core?:Pick<StreetGeome
 // record omitted them. Substitution of an outdated visual/map marker is
 // an explicit same-station mapping, independent of the display letter.
 export interface StreetPortal extends StreetGeometry {
-  readonly departureScreen?:{at:Point;bearing:number;width:number;roof:number}
+  readonly departureScreen?:{at:Point;bearing:number;width:number}&({wall:true}|{wall?:false;roof:number})
   readonly entrance:string
   readonly station:string
   readonly label:string
