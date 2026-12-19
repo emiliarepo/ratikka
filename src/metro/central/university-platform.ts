@@ -1,6 +1,6 @@
 import type {PlatformInterior} from '../stations/interior.js'
 import type {Point} from '../stations/frame.js'
-import {finishes} from './university-finishes.js'
+import {finishes,platformBoard,trackBoard} from './university-finishes.js'
 import {universityBank as bank} from './university-public-fit.js'
 
 type Finish=ReturnType<typeof finishes>
@@ -33,10 +33,10 @@ function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,bo
       b.quad(arch(x,i),arch(x,i+1),[x,bottom,u],[x,bottom,z],ink)
     }
   }
-  const pitch=length/12
+  const pitch=length/12,halfBoard=k*trackBoard.width/2
   for(let i=0;i<12;i++){
     const a=i*pitch,l=a+pitch,x=(a+l)*.5
-    board(p(x+k*4,-4.535,2.22),p(x-k*4,-4.535,2.22),.62,k>0?0:1)
+    board(p(x+halfBoard,-4.535,2.22),p(x-halfBoard,-4.535,2.22),trackBoard.height,k>0?0:1)
     const panel=(m:number,n:number,id:number)=>{
       const start=k>0?n:m,end=k>0?m:n
       if(id===1)sign(p(start,-4.495,.63),p(end,-4.495,.63),1.37,boards.diagram)
@@ -302,11 +302,11 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
     }
   }
   for(const k of sides){
-    const z=centre+k*2.35
+    const z=centre+k*2.35,span=platformBoard.width/2
     box(7.27,2.46,z,.18,.72,3.98,ink)
     for(const t of sides)box(7.27,3.18,z+t*1.53,.038,.67,.038,steel)
-    board([7.17,2.50,z-1.94],[7.17,2.50,z+1.94],.636,k>0?2:3)
-    board([7.37,2.50,z+1.94],[7.37,2.50,z-1.94],.636,4)
+    board([7.17,2.50,z-span],[7.17,2.50,z+span],platformBoard.height,k>0?2:3)
+    board([7.37,2.50,z+span],[7.37,2.50,z-span],platformBoard.height,4)
   }
   for(let x=apron+.5;x<length;x+=.95)for(const k of sides)block(x,k*(radius(x)-.54),.59)
   for(let x=apron+1.23;x<length;x+=2.21){

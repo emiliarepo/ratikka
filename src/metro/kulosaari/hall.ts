@@ -5,7 +5,7 @@ import {paint} from '../stations/finishes.js'
 import type {plan} from './native-lobby.js'
 import {clockDial} from '../displays/index.js'
 import {transom} from './native-underpass.js'
-import {hallDetails,paving} from './panels.js'
+import {bakeryPanel,fareDivider,hallDetails,paving,ticketScreen} from './panels.js'
 
 const steel=0x9ca5a7,trim=0xc3c6c1,ink=0x252b30,light=0xfffaeb,white=0xe6e5df
 export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world:(at:Point)=>Point,island:number){
@@ -201,7 +201,7 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   for(let j=0;j<4;j++){
     const s=.89+1.24*j
     box(s,lo+.04,-2.842,1.18,.54,.057,0xf5c15b)
-    detail(s,lo+.075,-2.806,1,0,1.153,.468,2)
+    detail(s,lo+.075,-2.806,1,0,...bakeryPanel,2)
     box(s,lo+.59,-2.842,1.18,1.76,.054,0x395154)
     box(s-.62,lo,-2.72,.05,2.37,.102,steel)
     box(s,lo+2.29,-2.79,1.09,.043,.076,light)
@@ -215,7 +215,7 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     box(s,lo+.11,2.31,.66,1.56,.075,0x146086)
     box(s,lo+1.01,2.26,.51,.464,.03,ink)
     box(s,lo+1.06,2.238,.44,.365,.027,0x7bc2d2)
-    detail(s,lo+1.072,2.218,-1,0,.428,.344,3)
+    detail(s,lo+1.072,2.218,-1,0,...ticketScreen,3)
     box(s+.243,lo+.797,2.226,.074,.222,.069,ink)
     box(s+.243,lo+.952,2.187,.042,.024,.021,0x87f6db)
     box(s,lo+.54,2.199,.46,.028,.141,steel)
@@ -281,7 +281,7 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   post(divider-1.34,lo,axis,.083,.024)
   post(divider-1.34,lo+.024,axis,.032,.943)
   box(divider,lo+.57,axis,2.67,.36,.038,0x146086)
-  for(const k of [-1,1])detail(divider,lo+.58,axis+.024*k,k,0,2.64,.34,1)
+  for(const k of [-1,1])detail(divider,lo+.58,axis+.024*k,k,0,...fareDivider,1)
   for(const k of [-1,1]){
     const s=k>0?back:front,y=k>0?hi:lo
     box(s+k*.125,y+.003,liftD,.182,.009,1.117,trim)
