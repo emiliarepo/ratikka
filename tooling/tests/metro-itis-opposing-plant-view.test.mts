@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 import {join} from 'node:path'
+import {geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {hydrate} from '../web/core/spatial.js'
 import {publishedEastDock} from '../web/metro/east-access/dock-study.js'
 import {easternAccessScene} from '../web/metro/east-access/scene.js'
@@ -12,7 +13,7 @@ import {itisBallastHidesTerrain,itisBallastRenderPlants,itisBallastSourceTiles,
   localItisPlatformPlantPreview} from '../web/metro/itakeskus/ballast-view.js'
 import {ITAKESKUS,platformY} from '../web/metro/itakeskus/layout.js'
 
-const city=process.env.METRO_ITIS_A_CITY
+const city=process.env.METRO_ITIS_A_CITY??geometryDir
 const flags='?qa&itakeskus-station-ballast-proof&itakeskus-opposing-platform-plant-proof'
 test('single opposite-platform control remains a separate exact local option',()=>{
   const p=itisAReviewed
@@ -39,11 +40,7 @@ test('exact row 132 intersects the real opposite deck; no neighboring plant chan
   near[1]+=.01
   assert.equal(itisBallastRenderPlants({key:t.key,plants:[near]},true)[0],near)
   const {fit}=await publishedEastDock()
-  const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>
-    new Proxy({}, {get:(_t,k)=>k==='createLinearGradient'||k==='createRadialGradient'?
-      ()=>({addColorStop(){}}):()=>{}})})}})
-  try{
+  withStationCanvas(()=>{
     for(const quality of ['light','high'] as const){
       const atlas=easternAccessScene(quality,fit,false,true)
       try{
@@ -51,8 +48,5 @@ test('exact row 132 intersects the real opposite deck; no neighboring plant chan
         assert.equal(atlas.platform(ITAKESKUS,0,[x,platformY,z]),false)
       }finally{atlas.dispose()}
     }
-  }finally{
-    if(prior)Object.defineProperty(globalThis,'document',prior)
-    else Reflect.deleteProperty(globalThis,'document')
-  }
+  })
 })

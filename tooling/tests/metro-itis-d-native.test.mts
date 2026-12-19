@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {Ray,Scene,Vector3} from 'three'
-import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
+import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {cellKey,Ground,hydrate} from '../web/core/spatial.js'
 import {nativeEastPilotSlot} from '../web/metro/east-access/pilot-slot.js'
 import {cutExactItisShell} from '../web/metro/east-access/masks.js'
@@ -28,17 +28,10 @@ const target={station:ITAKESKUS,entrance:route.id}
 const shift=({point:[x,y,z],outward}:StreetThreshold,s:number,d=0,h=0):Point=>
   [x+s*Math.sin(outward)+d*Math.cos(outward),y+h,z-s*Math.cos(outward)+d*Math.sin(outward)]
 function fixture(quality:'light'|'high',use:(atlas: ReturnType<typeof easternAccessScene>,scene:Scene)=>void){
-  const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({
-    getContext:()=>new Proxy({}, {get:(_t,k)=>k==='createLinearGradient'||k==='createRadialGradient'?
-      ()=>({addColorStop(){}}):()=>{}})
-  })}})
-  const atlas=easternAccessScene(quality),scene=new Scene()
+  const atlas=withStationCanvas(()=>easternAccessScene(quality)),scene=new Scene()
   try{scene.add(atlas.group);use(atlas,scene)}
   finally{
     atlas.dispose()
-    if(prior)Object.defineProperty(globalThis,'document',prior)
-    else Reflect.deleteProperty(globalThis,'document')
   }
 }
 test('public D route retains its inner timetable key but the two perpendicular leaves are not interchangeable',()=>{
