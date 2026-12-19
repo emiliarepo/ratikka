@@ -1,6 +1,6 @@
 # Native street activation for the full Metro release
 
-This is an opt-in production entry point, not a rollout or a new door list. No current caller supplies a public factory. Existing loopback QA stays separate and unchanged. Ordinary menu service, old entrances and checkpoints stay as they were.
+The [current entry point](../src/main.ts) supplies the [whole-map station roster](../src/metro/access/whole-map-native-roster.ts). Activating it requires the matching application and city. Loopback QA remains separate.
 
 ## One source-owned doorway contract
 

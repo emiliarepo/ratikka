@@ -1,4 +1,6 @@
-# Metro incident remediation: public feature scope
+# Metro incident remediation at the time of the incident
+
+This page records the earlier release. The [current Metro client](../src/metro/client.ts) uses separate cab practice only when the released eastern service has no shared Metro network.
 
 Scheduled Metro service still uses the same exact public timetable and normal
 Ride along between **Tapiola and Itäkeskus**, all 16 calls in either direction.

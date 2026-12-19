@@ -22,7 +22,7 @@
 
 - **Drive controls and HUD.** Manual M300 driving without intermediate platform auto-stopping, tram-matching keybinds/minimal HUD, and Metro session save/resume landed in #312 and #313. Physical gamepad and small-screen touch verification remain open.
 - [Koivusaari to Kulosaari](metro.md) remains in Beta. Recheck [street-to-platform transfers and alternate exits](metro-passage.md) after layout changes.
-- Further station expansion (west toward Tapiola and east to Itäkeskus) and older metro stock (M100/M200) remain deferred.
+- The [local Metro branch](progress.md#metro-and-wildlife-19-december-local-branch) extends to Tapiola and Itäkeskus and adds M100 and M200 trains. Full-city checks are still pending.
 - The planner shows the last playable station when the displayed service destination continues beyond the installed section.
 - Most dimensions outside the tracks and the M300 envelope are estimates. Check signs and seats again on small screens. WebKit emulation covers layout and controls. A long journey on physical Safari remains unverified.
 

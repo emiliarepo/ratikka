@@ -1,11 +1,6 @@
 # Herttoniemi: detached formation fitting recipe
 
-This source can reconstruct one previously reviewed, render-only trial for
-the original Herttoniemi rail formation. It is deliberately not imported
-by the app. It has no default or public caller, releases no route or
-renderer authority, reads no companion fixture and does not change the
-city archive, any collision or service. It does not reconstruct subsurface
-structure from an engineering survey.
+The [Stage](../src/view/stage.ts) can mount this render-only trial after [checking the app and city](../src/metro/access/local-hertsi-art.ts). The [lining](../src/metro/hertsi/formation-data/dry.ts) is still marked non-publishable. Resolve that status before releasing this branch. The shape is an estimate. It does not change collision, service or the city archive.
 
 ## Ownership and checked inputs
 
@@ -36,13 +31,7 @@ coordinates and renderer orientation. No terrain/sea mask or far visibility
 override is made. In particular, it does not alter the separate accepted
 Herttoniemi A/B hall ground-material fix.
 
-A future approved composition would have to validate real pinned public
-app+city authority, retain the exact shell after each existing tile
-producer, mount only in the original Stage landmarks, and recheck same-map
-ordinary **boarding and alighting**, exact traffic/rail and closed-door
-controls. It cannot reuse these old private package pins or manufacture
-authority from this archive fixture; the candidate's ordinary renderer
-would still require work. No hidden underside or new route is implied.
+On the final package, check the fitted shell in the Stage landmarks, boarding and alighting on the same map, rail traffic and closed doors. Reproducing the archived mesh alone does not establish approval.
 
 ## Offline regeneration
 
