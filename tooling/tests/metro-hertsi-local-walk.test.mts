@@ -11,17 +11,23 @@ import {stepWalker,type WalkInput} from '../web/core/stride.js'
 import {MetroClient} from '../web/metro/client.js'
 import type {MetroSave} from '../web/metro/journey.js'
 import {metroService} from '../web/metro/service.js'
-import {activateReleasedEast,decodeEastAsset,eastAccess} from '../web/metro/east-access/contract.js'
+import {activateReleasedEast,decodeEastAsset,eastAccess,verifyEastInventory} from '../web/metro/east-access/contract.js'
+import {eastRoutes} from '../web/metro/east-access/routes.js'
+import {easternAccessScene} from '../web/metro/east-access/scene.js'
+import {easternRooms} from '../web/metro/east-access/rooms.js'
+import {publishedEastDock} from '../web/metro/east-access/dock-study.js'
+import {M300_DOORS,m300DoorFrame} from '../web/metro/m300/geometry.js'
+import type {Plan} from '../web/metro/access/passage.js'
 import {doorwayOffsets,HERTSI,type AccessRoute} from '../web/metro/east-access/geometry.js'
 import {fitEastTile} from '../web/metro/east-access/masks.js'
-import {releasedMetroFiles,type MetroReleaseFiles} from '../web/metro/east-access/release.js'
+import {releasedEast,releasedMetroFiles,type MetroReleaseFiles} from '../web/metro/east-access/release.js'
 import {prepareLocalHertsiWalk} from '../web/metro/access/local-hertsi-walk.js'
 import {exactLocalCorridorStatement,localBaseCompanion,localBaseRevision,localCorridorPurpose,localCorridorRoles} from '../web/metro/access/signed-local-corridor.js'
-import {HERTSI_LEVELS,HERTSI_PORTALS,hertsiLocal,hertsiWorld} from '../web/metro/hertsi/survey.js'
+import {HERTSI_LEVELS,HERTSI_LIFTS,HERTSI_PLATFORM_ART,HERTSI_PORTALS,hertsiLocal,hertsiWorld} from '../web/metro/hertsi/survey.js'
 import type {Point} from '../web/metro/stations/frame.js'
 import type {Underground} from '../web/metro/world.js'
 
-import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
+import {approach,geometry,geometryDir,walkingNetwork,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {joinStationContact} from '../web/metro/access/street-portal.js'
 import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {hertsiFloor,hertsiRawFoot} from '../web/metro/east-access/hertsi-ground.js'
@@ -353,6 +359,11 @@ test('all four doors, both lift calls, both stair banks and moving belts support
     const turn=()=>ab?go(-3.62,5.6):go(-111.79,-2.46)
     turn();lobby();lift(11.78)
     car();lift(6.9)
+    const shaft=ab?HERTSI_LIFTS.AB:HERTSI_LIFTS.C
+    for(const dx of [-.38,0,.38])for(const dz of [-.38,0,.38]){
+      const q=hertsiWorld([shaft.x+dx,HERTSI_LEVELS.hall,shaft.z+dz])
+      assert.equal(probe.renderedFloor(q,q[0],q[2]),undefined,'Hall mesh inside '+shaft.id)
+    }
     if(ab)go(-3.62,-3.3)
     else go(-95,.36)
     car();lift(11.78)
@@ -368,4 +379,71 @@ test('all four doors, both lift calls, both stair banks and moving belts support
   wait(265)
   assert.ok(p.y>11.76)
   go(-6.34,1.24);go(-6.34,-5.62);go(-.21,-5.62);finish()
+})
+
+test('the public island ends at a barrier between the two track openings',()=>{
+  const art=withStationCanvas(()=>createHerttoniemiStudy('light','all',undefined,true))
+  try{
+    const probe=eastMeshProbe(art.group,art.dynamic)
+    const {west,east}=HERTSI_PLATFORM_ART,{platform}=HERTSI_LEVELS
+    for(const [edge,dir] of [[west,-1],[east,1]]){
+      const cross=(z:number)=>probe.body(hertsiWorld([edge-dir*1.6,platform,z]),hertsiWorld([edge+dir*.2,platform,z]))
+      for(const z of [-3.6,.38,4.14])assert.ok(cross(z),'Open platform end at '+[edge,z])
+      for(const z of [-6.35,7.36])assert.ok(!cross(z),'Rail opening obstructed at '+[edge,z])
+    }
+  }finally{art.dispose()}
+})
+
+test('all four Herttoniemi thresholds lead to live M300 doors and back on either track',{skip:!geometryDir},async t=>{
+  const world=geometry(['24_-15'])
+  const routes=verifyEastInventory(world.data,eastRoutes(true)).filter(r=>r.station===HERTSI)
+  const {fit}=await publishedEastDock()
+  const atlas=withStationCanvas(()=>easternAccessScene('high',fit,true,true))
+  t.after(()=>atlas.dispose())
+  const network=easternRooms(atlas,world.ground,routes)
+  const start=walkingNetwork(world,atlas.obstacles,network.rooms,{
+    crossing:(from,p,entering,id)=>network.crossing(from,xyz(p),entering,id),
+  },{pack:releasedEast.metro,platform:atlas.platform,supports:(id,d)=>routes.some(r=>r.id===id&&r.deck===d)})
+  assert.deepEqual(network.gates.map(g=>g.label).sort(),['A','B','C','C'])
+  const plan=([x,,z]:Point):Plan=>[x,z]
+  const at=(x:number,z:number)=>plan(hertsiWorld([x,0,z]))
+  for(const gate of network.gates)for(const d of [0,1] as const){
+    const c=gate.label==='C',off=d?.24:-.24
+    const w=start(gate,off,d,1.3,25372),{j}=w
+    const path=[approach(gate.threshold,-.41,off),...gate.route.legs[0].slice(2).map(p=>{
+      const [x,,z]=hertsiLocal(p)
+      return at(x+.09,z+.43*off)
+    })]
+    const aisle=c?-89.68:-18.75
+    path.push(at(aisle,c?.47:-.73),at(aisle,d?-3.37:3.58))
+    w.walk(path)
+    const route=j.service.routes[d],stop=route.stops[j.index(d)]
+    const slot=c===(d===0)?1:M300_DOORS.length-2
+    const frame=m300DoorFrame(route,stop.s,slot,stop.side,1)!
+    const out=(dist:number):Plan=>[frame.sill.x+frame.out.x*dist,frame.sill.z+frame.out.z*dist]
+    w.go(out(1.95))
+    w.go(out(1.13))
+    assert.ok(Math.abs(w.person.y-6.9)<.02)
+    while(j.clock<25434)w.step()
+    assert.ok(j.canBoard(true))
+    const {bearing,pitch}=w.person
+    const forward=-frame.out.x*Math.sin(bearing)+frame.out.z*Math.cos(bearing)
+    const right=-frame.out.x*Math.cos(bearing)-frame.out.z*Math.sin(bearing)
+    for(let i=0;i<60&&j.walking;i++)w.step({forward,right})
+    assert.equal(j.nativeRideDoor?.door,M300_DOORS[slot])
+    assert.equal(j.direction,d)
+    for(let i=0;i<120&&!j.canAlight();i++)w.step()
+    assert.ok(j.canAlight()&&j.rider&&Math.abs(j.rider.x)<1.6)
+    for(let i=0;i<160&&!j.walking;i++)w.step({forward:-forward,right:-right})
+    assert.ok(j.walking)
+    assert.equal(j.nativeRideDoor,undefined)
+    const [exitX,exitZ]=out(1.12)
+    assert.ok(Math.hypot(w.person.x-exitX,w.person.z-exitZ)<.24)
+    assert.ok(Math.abs(w.person.bearing-bearing)<.001)
+    assert.equal(w.person.pitch,pitch)
+    w.go(out(1.95))
+    w.walk(path.reverse())
+    w.go(approach(gate.threshold,1.4,off))
+    assert.deepEqual(w.crossings,['in '+gate.label,'out '+gate.label])
+  }
 })
