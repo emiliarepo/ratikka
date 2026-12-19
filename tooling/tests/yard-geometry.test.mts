@@ -11,7 +11,7 @@ const fixture={
 }
 const bytes=(array:ArrayBufferView)=>Buffer.from(array.buffer,array.byteOffset,array.byteLength)
 
-test('yard migration keeps rail, platform, sleeper and catenary geometry with original textures', async()=>{
+test('yard keeps rail, platform, sleeper and catenary geometry with original textures', async()=>{
   const models:unknown=await import(new URL('../web/landmarks/yard/index.js',import.meta.url).href)
   const wires:unknown=await import(new URL('../web/landmarks/yard/line.js',import.meta.url).href)
   assert.ok(models && typeof models==='object' && 'createYard' in models && typeof models.createYard==='function')
@@ -39,13 +39,13 @@ test('yard migration keeps rail, platform, sleeper and catenary geometry with or
     }
     return [hash.digest('hex'),mesh.castShadow,mesh.receiveShadow,material.type]
   })
-  // Original JavaScript buffers, instancing matrices and texture pixels.
+  // Yard buffers including the new rail profile, instancing matrices and texture pixels.
   assert.deepEqual(actual,[
     ['744212d5cda2f3e8b50166e7d1f938093756407e5164a8b6b77fc362df8a24e8',false,true,'MeshLambertMaterial'],
     ['b6a976108ed45245d92478dd9f1eb4996482c3c889c418d29376b1cd40277ed7',false,true,'MeshPhongMaterial'],
     ['bc692cf4c7c5b0aedbcd2edacc507c5b31f616d2f90d2049e71656c3f52cea26',false,true,'MeshPhongMaterial'],
     ['991b95518e856ad958a54d24332e1780afd776a6a49ce07f4a1e9d8b7824611f',false,true,'MeshPhongMaterial'],
-    ['769150d04c9fe6e3aa9e182c33bd5b8a9bd071589ed9b9762e06199bb3317790',false,true,'MeshPhongMaterial'],
+    ['7a536d8d9195a265dc89551ac5cf3f6697d294e7fcd71d3b771ab5032b921282',false,true,'MeshPhongMaterial'],
     ['3f9e4d3f3c1c504bd8d2a381f4a9bb9e7b47cd9a6854c872a7be3f99ad66c28a',false,true,'MeshLambertMaterial'],
   ])
   assert.equal(createHash('sha256').update(JSON.stringify(overhead.bases)).digest('hex'),
