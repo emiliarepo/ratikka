@@ -1,3 +1,4 @@
+import {stockGeometry} from '../stock.js'
 import type {Scene} from 'three'
 import type {MetroData} from '../data.js'
 import type {Adjustments,MetroFrame,MetroRun,MetroService} from '../service.js'
@@ -163,7 +164,7 @@ export function checkNativePassengerBoard(link:NativePassengerRoomStudy,frame:Me
   if(!bound||!bound.stillMounted()||frame.stop!==bound.origin.index||
      (!bound.strictScheduled&&frame.run.trip.line!=='M1')||!actualBerth(bound,bound.origin,frame,live)||
      !bound.route.runs.includes(frame.run)||!Number.isFinite(frame.offset))return
-  if(!nativePassengerAperture({rail:frame.path??bound.route,s:frame.s,doorIndex:index,side:bound.origin.side,
+  if(!nativePassengerAperture({geometry:stockGeometry(frame.run.stock),rail:frame.path??bound.route,s:frame.s,doorIndex:index,side:bound.origin.side,
     speed:frame.speed,openness:frame.doors,foot},p=>deck(bound.origin,p,ownsFloor)))return
   const ride=Object.freeze({link,doorIndex:index,run:frame.run,offset:frame.offset})
   rides.add(ride)
@@ -179,7 +180,7 @@ export function checkNativePassengerArrival(ride:NativePassengerRideStudy,frame:
   const bound=links.get(ride.link)
   if(!bound||!bound.stillMounted()||frame.stop!==bound.receiver.index||frame.run!==ride.run||frame.offset!==ride.offset||
      !actualBerth(bound,bound.receiver,frame,live)||bound.strictScheduled&&bound.receiver.portal.platformDeckAt?.([...foot])===0)return
-  const aperture=nativePassengerAperture({rail:frame.path??bound.route,s:frame.s,doorIndex:ride.doorIndex,side:bound.receiver.side,
+  const aperture=nativePassengerAperture({geometry:stockGeometry(frame.run.stock),rail:frame.path??bound.route,s:frame.s,doorIndex:ride.doorIndex,side:bound.receiver.side,
     speed:frame.speed,openness:frame.doors,foot},p=>deck(bound.receiver,p,ownsFloor))
   return aperture&&{portal:bound.receiver.portal,stopId:bound.receiver.stopId,aperture}
 }

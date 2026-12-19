@@ -1,8 +1,10 @@
+import type {StockGeometry} from '../stock.js'
 import {Vector3} from 'three'
 import {m300DoorFrame,type M300Rail,type M300Side} from '../m300/geometry.js'
 
 type Point=readonly [number,number,number]
 interface NativeDoorApproach {
+  readonly geometry?:StockGeometry
   readonly rail:M300Rail
   readonly s:number
   readonly doorIndex:number
@@ -21,7 +23,7 @@ export function nativePassengerAperture(options:NativeDoorApproach,
   ownsDeck:(foot:Point)=>boolean){
   const {rail,s,doorIndex,side,openness,speed,foot}=options
   if(speed!==0||openness<.94||!foot.every(Number.isFinite))return
-  const frame=m300DoorFrame(rail,s,doorIndex,side,openness)
+  const frame=m300DoorFrame(rail,s,doorIndex,side,openness,options.geometry)
   if(!frame)return
   const {sill,floor,forward,out,up,clearHalf}=frame
   const relative=new Vector3(...foot).sub(sill)

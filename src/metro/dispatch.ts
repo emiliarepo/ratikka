@@ -1,5 +1,5 @@
 import type {Duty} from './tapiola-service.js'
-import {M300_LENGTH} from './m300/index.js'
+import {stockGeometry} from './stock.js'
 import {doorSeconds,dwell,handoverLeg,shift,week,type Adjustment,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
 
 export interface SavedHold extends Adjustment {
@@ -106,7 +106,8 @@ export class Dispatch {
     const epoch=run.order?offset:offset-week
     if(ahead===run||clock>ahead.end+epoch+shift(ahead,epoch,ahead.calls.length-1,this.changes))return Infinity
     const leader=route.sample(ahead,clock,epoch,this.changes)
-    return Math.max(0,leader.s-frame.s-M300_LENGTH-3)
+    const separation=(stockGeometry(ahead.stock).length+stockGeometry(run.stock).length)/2
+    return Math.max(0,leader.s-frame.s-separation-3)
   }
   // Hold a following train at the preceding platform or the route entrance.
   // Once the rear clears a platform, its previous block becomes available.
@@ -126,7 +127,9 @@ export class Dispatch {
         this.hold(run,offset,stop+1,offset+run.calls[stop+1].depart+row.shifts[stop+1]+extra)
       }
     }
-    const first=stops.findIndex(p=>frame.s<p.s+M300_LENGTH+3)
+    const following=route.runs[(run.order+1)%route.runs.length]
+    const separation=(stockGeometry(following.stock).length+stockGeometry(run.stock).length)/2
+    const first=stops.findIndex(p=>frame.s<p.s+separation+3)
     if(first>=0)this.followers(route,run,offset,first,event!=='alight'?clock:undefined)
     this.release()
   }

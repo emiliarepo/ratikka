@@ -28,7 +28,7 @@ export const fold=(s:unknown)=>String(s??'').normalize('NFD').replace(/\p{M}/gu,
 
 export function metroDirection(metro:MetroLine){
   const {key,line,destination,stops}=metro
-  const dir:FinderDirection={key,line,destination,ride:true,metro,alias:fold('Metro M300 '+destination),stops:[]}
+  const dir:FinderDirection={key,line,destination,ride:true,metro,alias:fold((line==='M1'?'Metro M100 M200 M300 ':'Metro M300 ')+destination),stops:[]}
   dir.stops=stops.map((s,index)=>({...s,dir,index,alias:fold(s.name+' '+s.name_sv)}))
   return dir
 }
