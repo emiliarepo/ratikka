@@ -42,3 +42,11 @@ Local comparison with the same probes on 1.1.0 and the early central city from 6
 | Ambiguous pavement sections | 688 | 688 |
 
 Fifteen earlier candidates moved within tolerance. Four previously measured buildings lost their last visible horizontal foot to a neighbouring face. The four IDs are b753943, b758068, b778952 and b785325. The rebuilt shell and skyline retained their surface coverage within 0.000001 m². Float32 packing still collapses 379 tiny fragments totalling 0.04674 m². Of the 2,415 wall candidates, 1,580 were more than 150 m from tram tracks. That is why the check runs without a route filter.
+
+## Inspect station neighbourhoods
+
+Use the same city directory for all checks. The readers support raw compiler heights and compact web heights. For a web release, verify the [city inventory](web-edition.md) first.
+
+- Run `.venv/bin/python -m qa.metro_neighbourhoods CITY > .local/metro-neighbours.json`. The report covers platform and entrance tiles plus each surrounding ring. Exit 1 flags candidates. Exit 2 means incomplete coverage, including neighbours beyond the city boundary. Check the findings even when coverage is incomplete. A building above terrain can rest on another structure.
+- Run `.venv/bin/python -m qa.foundation_grades --city CITY` with the Helsinki and NLS surveys installed. The default probe compares one-metre edges within five metres of Helsinki Central. Inspect disputed rises against steps and other intentional changes of level.
+- Run `.venv/bin/python -m qa.footprint_trace CITY b739779 -394 -159 4` with the matching Helsinki registry and LoD2 data. Compare Postitalo with Sokos using `b739911 -443 -94 11`. Check the source triangles before deciding whether a bend comes from the survey or a render cut.

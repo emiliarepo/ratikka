@@ -248,6 +248,11 @@ def test_packed_gate_detects_uncut_duplicate_across_two_blocks_and_mirror_drift(
     out = measure(tiles,sky)
     assert out['valid'] and out['effectiveFaces']==1 and out['float32Collapsed']==0
     assert out['renderExcessM2']==out['skylineExcessM2']==out['coverageChangeM2']==0
+    mirror, = [r for r in sky['all'] if len(r)>11]
+    cuts = mirror.pop()
+    with pytest.raises(ValueError,match='Different skyline mesh'):
+        measure(tiles,sky)
+    mirror.append(cuts)
     sky['all'][0][10] = True
     with pytest.raises(ValueError,match='Different skyline mesh'):
         measure(tiles,sky)
@@ -255,5 +260,36 @@ def test_packed_gate_detects_uncut_duplicate_across_two_blocks_and_mirror_drift(
         supplement(tiles,sky)
     sky['all'][0][10] = False
     sky['all'][0][8] = 'invalid'
+    with pytest.raises(ValueError,match='Different skyline mesh'):
+        measure(tiles,sky)
+
+
+def test_hertsi_doorways_are_detail_only_and_exact():
+    import gzip
+    import json
+    import os
+    import pytest
+    from qa.mesh_audit import measure
+    from qa.metro_hertsi_portals import SHELL, TILE
+
+    city = Path(os.environ.get('RATIKKA_MESH_CITY', 'web/city'))
+    path = city/f'tiles/{TILE}.rc'
+    if not path.exists():
+        pytest.skip('Herttoniemi tile unavailable')
+    with gzip.open(path) as source:
+        shell, = [b for b in json.load(source)['buildings'] if b['id']==SHELL]
+    if 'cuts' not in shell:
+        pytest.skip('City predates the Herttoniemi doorways')
+    with gzip.open(city/'horizon.rc') as source:
+        row, = [r for r in json.load(source)['skyline'][TILE] if r[4]==SHELL]
+    tiles = {(24,-15):[shell]}
+    sky = {TILE:[row]}
+    report = measure(tiles,sky)
+    assert report['valid'] and report['doorwayFaces']==2
+    assert report['effectiveFaces']==report['sourceFaces']+12
+    assert report['skylineMirrors']==0
+    with pytest.raises(ValueError,match='Different skyline mesh'):
+        measure(tiles,{TILE:[[*row,False,shell['cuts']]]})
+    shell['cuts'][0][1] += .01
     with pytest.raises(ValueError,match='Different skyline mesh'):
         measure(tiles,sky)

@@ -6,6 +6,7 @@ from base64 import b64decode
 import numpy as np
 from shapely import Point, Polygon, STRtree
 
+from qa.packed_lanes import height_bytes
 from compiler.geo import T
 from compiler.layout import (GROUND, GRASS, PAVE, STONE, SETT, CURB, ROAD, ROADSETTS,
                              CAST_ROAD, CYCLE, ASPHALT_WALK, ASPHALT_CYCLE, TRAM,
@@ -34,7 +35,7 @@ def raw_tile(path, key):
 
 
 def heights(tile):
-    return np.frombuffer(b64decode(tile['h']), '<i2').reshape(T+1, T+1)*.01
+    return np.frombuffer(height_bytes(tile), '<i2').reshape(T+1, T+1)*.01
 
 
 def slope(h):

@@ -45,3 +45,19 @@ def test_reject_bad_grids_and_padding():
         compact(gzip.compress(b'{"version":1,"hPlanes":""}'))
     with pytest.raises(ValueError):
         compact(gzip.compress(b'{"version":2}'))
+
+
+def test_city_audits_read_the_same_heights_before_and_after_packaging():
+    from qa.packed_lanes import decode_tile
+    from qa.surface_sanity import heights
+
+    grid = np.zeros((193, 193), dtype='<i2')
+    grid[3, 5] = -125
+    grid[6, 8] = 451
+    tile = dict(version=1, factor=1, h=b64(grid), ground=b64(bytes(194**2)),
+                blocked=b64(bytes((193**2 + 7)//8)))
+    packed = json.loads(gzip.decompress(compact(gzip.compress(json.dumps(tile).encode()))))
+    assert decode_tile(tile, 192) == decode_tile(packed, 192)
+    np.testing.assert_array_equal(heights(packed), grid * .01)
+    with pytest.raises(ValueError):
+        heights(dict(packed, h=tile['h']))
