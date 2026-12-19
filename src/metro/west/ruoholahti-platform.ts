@@ -20,36 +20,34 @@ export function interior(room:PlatformInterior){
   function cladding(a:XY,b:XY,normal:XY,next=normal,lit=false){
     const p=(u:XY,y:number):Point=>[u[0],y,u[1]]
     const band=(y:number,h:number,c:number,l=1,r=1)=>solid.quad(p(a,y),p(b,y),p(b,h),p(a,h),c,[l,l,r,r])
-    if(lit&&a[0]>centre){
-      band(0,.27,0x999185,.62,1)
-      band(.27,.44,0x383c46,.71,1.12)
-      band(.44,.9,0x354355,.83,.94)
-      band(.9,1.7,0x3c4651,.89,1.05)
-      band(1.7,2.31,0x354354,.97,.8)
-    }else if(lit){
-      const sparkle=.76+.32*Math.cos(a[0]*2+a[1])**2
+    if(lit){
+      const westSide=a[0]<centre
+      const sparkle=.71+.58*Math.cos(a[0]*2+a[1])**6
+      const lamp=westSide?.29+1.59*Math.max(0,normal[0]-.18*normal[1]):.13
       for(const [low,top,color,tint,l,r] of [
-        [0,.38,0x30414d,0x405964,.77,1.08],[.38,.8,0x405964,0x908990,1.08,1.02],
-        [.8,1.59,0x908990,0xcad4d3,1.02,1.27],[1.59,2.31,0xcad4d3,0xfffae7,1.27,1.93],
+        [0,.31,0x282e38,0x535e6e,.72,.83],[.31,.86,0x535e6e,0x918b8e,.83,.92],
+        [.86,1.48,0x918b8e,0xadd7d9,.92,1.03],[1.48,2.06,0xadd7d9,0xc3d1cf,1.03,1.27],
+        [2.06,2.31,0xc3d1cf,0xfff4d8,1.27,1.92],
       ] as const){
         rock.quad(p(a,low),p(b,low),p(b,top),p(a,top),[color,color,tint,tint],
-          [l*sparkle,l,r,r*sparkle],.29,(top-low)*.44,low*.44)
+          [l*sparkle*lamp,l*lamp,r*lamp,r*sparkle*lamp],.53,(top-low)*.71,low*.71)
       }
     }else{
-      band(0,.263,0x817a75,.59,.9)
-      band(.263,.37,0x545e68,.68,1.14)
-      band(.37,.84,0x9aa7ad,.84,1.2)
-      band(.84,1.35,0xc9d2d0,.74,1.06)
-      band(1.35,1.99,0xc9d2d0,1.06,.87)
-      band(1.99,2.31,0xd6dfda,.87,1.13)
+      band(0,.263,0x9e9186,.43,.86)
+      band(.263,.304,0x454954,.63,.94)
+      band(.304,.89,0x9eada2,.53,.94)
+      band(.89,1.35,0xb5c4ba,.8,.93)
+      band(1.35,1.82,0xafbcbb,.71,.83)
+      band(1.82,2.31,0xd6dfda,.7,.98)
     }
-    band(2.31,2.54,pale,.82,1.02)
-    band(2.54,2.77,red,1.09,.92)
+    band(2.31,2.335,0x7e8184,.82,1.02)
+    band(2.335,2.54,pale,.75,.91)
+    band(2.54,2.77,red,.87,.61)
     vault.spring(a,b,normal,next)
   }
   function mullion([x,z]:XY){
-    box(x,.008,z,.062,2.308,.061,navy)
-    if(high)for(const y of [.42,1.36,2.265])box(x,y,z,.076,.034,.078,silver)
+    box(x,.008,z,.043,2.308,.046,navy)
+    if(high)for(const y of [.29,1.07,2.26])box(x,y,z,.062,.032,.069,silver)
   }
   function bench(x:number,s:number){
     const along=(u:number,d:number,h:number):Point=>[x+u,h,s*(core+d)]
@@ -59,7 +57,7 @@ export function interior(room:PlatformInterior){
       box(x+d,.31,s*(core+.074),.06,.71,.07,navy)
     }
     box(x,.35,s*(core+.42),2.64,.061,.14,navy)
-    const profile=[[.681,.402],[.638,.456],[.325,.44],[.214,.518],[.13,.909],[.071,.927]]
+    const profile=[[.682,.365],[.681,.412],[.638,.456],[.426,.431],[.325,.442],[.264,.471],[.214,.518],[.14,.886],[.105,.919],[.071,.927]]
     const bin=x+1.94
     block(bin,s*(core+.162),.184)
     for(let i=0;i<14;i++){
@@ -72,8 +70,10 @@ export function interior(room:PlatformInterior){
     for(let i=-2;i<=2;i++){
       const a=i*.53-.25,b=a+.501
       for(let j=1;j<profile.length;j++){
-        const [u,h]=profile[j-1],[v,t]=profile[j],l=j===2?1.18:.82
+        const [u,h]=profile[j-1],[v,t]=profile[j],l=j===3?1.12:j===1?.43:.86
         solid.quad(along(a,u,h),along(b,u,h),along(b,v,t),along(a,v,t),0xeac47b,[l,l,l+.1,l+.1])
+        if(high)for(const d of [a,b])
+          solid.quad(along(d,u,h),along(d,u-.014,h-.014),along(d,v-.014,t-.014),along(d,v,t),0x92633d)
       }
       for(const y of [.615,.731,.84])box(x+i*.53,y,s*(core+.332-.215*y),.5,.008,.01,0x8e613b)
     }
@@ -86,7 +86,7 @@ export function interior(room:PlatformInterior){
         cladding(start,end,[0,s])
         mullion(start)
         if(i%8===5&&i<n-1)bench(start[0],s)
-        if(i%8===2){
+        if(i%14===9){
           const x=start[0]+pitch*.5,z=s*(core+.067)
           box(x,.72,z,3.12,1.49,.082,0x353c44)
           box(x,.768,z+.047*s,3.04,1.391,.022,pale)
@@ -95,12 +95,12 @@ export function interior(room:PlatformInterior){
         }
       }
       const inner=k>0?axis+s*2.99:s*3.89
-      const r=(core-inner*s)/2,mid=s*(core-r),count=2*Math.ceil(Math.PI*r/(high?.64:.91)/2)
+      const r=(core-inner*s)/2,mid=s*(core-r),count=2*Math.ceil(Math.PI*r/(high?.47:.81)/2)
       const normal=(i:number):XY=>[k*Math.sin(i*Math.PI/count),s*Math.cos(i*Math.PI/count)]
       const at=(i:number):XY=>[base+normal(i)[0]*r,mid+normal(i)[1]*r]
       for(let i=0;i<count;i++){
         cladding(at(i),at(i+1),normal(i),normal(i+1),true)
-        mullion(at(i))
+        if(!high||i%2===0)mullion(at(i))
       }
       mullion(at(count))
       block(base,mid,r)
