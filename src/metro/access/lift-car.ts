@@ -124,16 +124,16 @@ export function createLiftCar(spec:CarSpec){
       }
       const m=new Batch(world)
       m.box(s*door/2,y+.021,z+s*.0025,door+.012,2.169,.046,moving?steel:0x7b8284)
-      if(!moving){
-        const pane=(u:number,h:number):Point=>[s*u*door,y+h,z+s*.0025+side(f)*.026]
-        const reflection=[.55,.92,1.34,.88,.67,.95,.69]
-        for(let i=0;i<reflection.length-1;i++){
-          const a=i/6,r=(i+1)/6,l=reflection[i],t=reflection[i+1]
-          m.quad(pane(a,.024),pane(r,.024),pane(r,2.184),pane(a,2.184),0x9ca5a9,[.58*t,.59*l,t,l])
-        }
-        m.box(s*.012,y+.024,z+side(f)*.029,.022,2.16,.009,0x30363c)
+      const face=side(f)*(moving?-1:1)
+      const pane=(u:number,h:number):Point=>[s*u*door,y+h,z+s*.0025+face*.026]
+      const reflection=[.55,.92,1.34,.88,.67,.95,.69]
+      for(let i=0;i<reflection.length-1;i++){
+        const a=i/6,r=(i+1)/6,l=reflection[i],t=reflection[i+1]
+        for(const [low,high,u,v] of [[.024,.81,.47,.77],[.81,.94,.61,.52],[.94,1.86,.75,1.08],[1.86,2.184,1.08,.81]])
+          m.quad(pane(a,low),pane(r,low),pane(r,high),pane(a,high),0x9ca5a9,[u*l,u*t,v*t,v*l])
       }
-      m.box(s*(door-.031),y+.028,z+.024*side(f),.024,2.151,.019,trim)
+      m.box(s*.012,y+.024,z+face*.029,.022,2.16,.009,0x30363c)
+      m.box(s*(door-.031),y+.028,z+.024*face,.024,2.151,.019,trim)
       release.push(m.finish(g))
       return {g,s}
     })
