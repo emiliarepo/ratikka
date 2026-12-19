@@ -74,9 +74,16 @@ export function metroLayer(data:MetroData,points:readonly Approach[],contains:(x
     })
     return {path,stops,id:d.id}
   })
-  const services=tracks.flatMap((track,i)=>[...new Set(data.directions[i].trips.map(t=>t.line))].sort().map(line=>({
-    ...track,line,key:line+'-'+track.id,destination:track.stops[track.stops.length-1].name
-  })))
+  const services=tracks.flatMap((track,i)=>{
+    const d=data.directions[i]
+    return [...new Set(d.trips.map(t=>t.line))].sort().map(line=>{
+      // Westbound services terminating at Tapiola have no western boarding calls.
+      const last=d.id===1?Math.max(...d.trips.filter(t=>t.line===line).map(t=>t.departures.length)):track.stops.length
+      const stops=track.stops.slice(0,last)
+      const path=last===track.stops.length?track.path:passengerPath({...d,stops:d.stops.slice(0,last)}).path
+      return {...track,path,stops,line,key:line+'-'+track.id,destination:stops.at(-1)!.name}
+    })
+  })
   return {entrances,path:tracks[0].path,services}
 }
 export type MetroLine=ReturnType<typeof metroLayer>['services'][number]
