@@ -5,6 +5,7 @@ import {concourseSigns} from '../access/concourse-signs.js'
 import {createLiftCar} from '../access/lift-car.js'
 import {inPassage,passage,passageCarry,passageEscalators,passageFloor,type Plan} from '../access/passage.js'
 import type {StationContact} from '../access/walk-surface.js'
+import {marketFinishes,marketBoards,marketShops,marketEntrances} from './hakaniemi-market-finish.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
 
@@ -185,12 +186,25 @@ const marketShell=(tile:Tile)=>cutStreetShell(tile,{
   ],
 })
 
+type Footprint=readonly [number,number,number,number]
+const streetCuts:Footprint[]=[
+  [d[0],d[1],-1070.2,d[2]],
+  [e[0],203.23,e[2]-.01,-1044.65],
+  [e[0],200.12,-1061.25,e[2]],
+  [200.12,202.27,-1054.23,e[2]],
+]
+function holes(shader:string,footprints:Footprint[]){
+  const f=(t:number)=>t.toFixed(3)
+  return 'if('+footprints.map(([a,b,c,d])=>
+    '('+shader+'.x>'+f(a)+'&&'+shader+'.x<'+f(b)+'&&'+shader+'.z>'+f(c)+'&&'+shader+'.z<'+f(d)+')').join('||')+')discard;'
+}
+const openings=holes('worldPos',streetCuts)
+const sea=holes('vSurface',[
+  [194,227.1,-1086.1,-1063.4],[227,265.1,-1081,-1072.58],
+  [d[0],d[1],d[3],-1065],[e[0],202.27,e[3],-1051.85],
+])
 function marketTerrainCut(x?:number,z?:number,size=0){
-  if(x!==undefined&&z!==undefined&&(x>240||x+size<194||z>-1044||z+size< -1071))return ''
-  return 'if((worldPos.x>236.18&&worldPos.x<239.82&&worldPos.z> -1070.2&&worldPos.z< -1061.)'+
-    '||(worldPos.x>194.1&&worldPos.x<203.23&&worldPos.z> -1051.91&&worldPos.z< -1044.65)'+
-    '||(worldPos.x>194.1&&worldPos.x<200.12&&worldPos.z> -1061.25&&worldPos.z< -1051.9)'+
-    '||(worldPos.x>200.12&&worldPos.x<202.27&&worldPos.z> -1054.23&&worldPos.z< -1051.9))discard;'
+  return x!==undefined&&z!==undefined&&(x>240||x+size<194||z>-1044||z+size< -1071)?'':openings
 }
 
 export function createHakaniemiMarket(quality:'high'|'light'){
@@ -203,38 +217,51 @@ export function createHakaniemiMarket(quality:'high'|'light'){
     q.quad([x,y,z],[u,y,z],[u,y,v],[x,y,v],color)
   const wall=(a:Plan,b:Plan,y:number,h:number,color:number)=>
     q.quad([a[0],y,a[1]],[b[0],y,b[1]],[b[0],h,b[1]],[a[0],h,a[1]],color,[.49,.52,1,.96])
-  const stone=0xd4cdc1,tile=0xe1dfd7,wood=0xb29672
+  const stone=0x948f88,tile=0xb3ada4
+  const finish=marketFinishes()
+  const {slab,roof}=finish
+  const lined=(a:Plan,b:Plan,y:number,h:number)=>{
+    const p=(u:Plan,t:number):Point=>[u[0],t,u[1]]
+    const len=Math.hypot(a[0]-b[0],a[1]-b[1])
+    finish.tile.quad(p(a,y),p(b,y),p(b,h),p(a,h),0xf3f1e9,[.38,.46,.91,.94],len/2.5,(h-y)/2.75)
+    const dx=b[0]-a[0],dz=b[1]-a[1]
+    const offset=([x,z]:Plan):Plan=>[x-.008*dz/len,z+.008*dx/len]
+    wall(offset(a),offset(b),y,y+.12,steel)
+  }
   const p=(i:number,y:number):Point=>[marketPlan[i][0],y,marketPlan[i][1]]
   for(const [a,b,c] of ShapeUtils.triangulateShape(marketPlan.map(([x,z])=>new Vector2(x,z)),[]))
-    for(const y of [shopY,soffit])q.quad(p(a,y),p(b,y),p(c,y),p(c,y),y===shopY?stone:wood)
+    for(const [y,batch] of [[shopY,slab],[soffit,roof]] as const)batch.quad(p(a,y),p(b,y),p(c,y),p(c,y),0xffffff)
   for(const [i,a] of marketPlan.entries()){
     if(i===8||i===13||i===15)continue
-    wall(a,marketPlan[(i+1)%marketPlan.length],shopY,soffit,i===3||i===6?steel:tile)
+    const b=marketPlan[(i+1)%marketPlan.length]
+    if(i===3||i===6)wall(a,b,shopY,soffit,steel)
+    else lined(a,b,shopY,soffit)
   }
+  marketShops(q,finish,shopY)
+  marketEntrances(q,finish,signs,dY,eY)
   for(const x of [200.12,202.27])box(x,shopY,-1053.065,.08,eY-shopY+3,2.33,steel)
   box(liftX,shopY+2.45,-1054.22,2.15,.6,.11,steel)
   box(liftX,eY+2.45,-1052.13,2.15,.6,.11,steel)
   flat(200.12,202.27,-1052.13,-1051.9,eY,stone)
-  flat(194.1,203.32,e[2],-1044.65,eY,stone)
-  flat(194.1,203.32,e[2],-1044.65,eY+3.05,wood)
-  box(194.1,eY,-1048.275,.12,3.05,7.25,tile)
-  box(198.71,eY,-1044.65,9.23,3.05,.12,tile)
+  for(const [h,batch] of [[eY,slab],[eY+3.05,roof]] as const)
+    batch.quad([194.1,h,e[2]],[203.32,h,e[2]],[203.32,h,-1044.65],[194.1,h,-1044.65],0xffffff)
+  lined([194.1,e[2]],[194.1,-1044.65],eY,eY+3.05)
+  lined([194.1,-1044.65],[203.32,-1044.65],eY,eY+3.05)
   box(202.79,eY,e[2],1.05,3.05,.12,tile)
   for(const [a,b] of [[-1051.9,-1049.14],[-1045.42,-1044.65]])box(203.19,eY,(a+b)/2,.28,3.05,b-a,steel)
   box(203.19,eY+2.48,-1047.28,.28,.57,3.75,steel)
-  signs.face([203.35,-1047.28],[-1,0],eY+2.53,3.72,.47,{letter:'E',fascia:true})
 
   flat(d[0],d[1],d[2],-1058.85,dY,stone)
   box(238,dY+3.49,-1064.58,3.85,.13,11.44,steel)
   box(238,dY+2.43,-1059,3.78,1.08,.22,steel)
-  signs.face([238,-1058.87],[0,-1],dY+2.48,3.57,.51,{letter:'D',fascia:true})
+
   for(const x of [236.18,239.82]){
     box(x,dY-.18,-1064.6,.128,.48,11.2,0x928982)
-    box(x,dY+.3,-1064.6,.069,3.2,11.2,0x375667)
     box(x+(238-x)*.12,dY-.08,-1059,.49,2.51,.18,steel)
   }
-  box(238,2.37,-1070.2,3.76,3.99,.1,0x425967)
-  function stairs([l,r,top,end]:readonly number[],y:number,n:number){
+  box(238,2.37,-1070.2,3.76,.86,.1,0x5a5b5e)
+  finish.glass.quad([236.18,3.22,-1070.2],[239.82,3.22,-1070.2],[239.82,6.37,-1070.2],[236.18,6.37,-1070.2],0x526576)
+  function stairs([l,r,top,end]:Footprint,y:number,n:number){
     const landing=1.94,tread=(top-end-landing)/n,rise=(y-shopY)/n
     let a=top,h=y
     for(let i=0;i<=n;i++){
@@ -245,6 +272,11 @@ export function createHakaniemiMarket(quality:'high'|'light'){
         flat(l,r,b,b+.044,h+.002,steel)
       }
       for(const x of [l+.115,r-.115]){
+        if(i%4===0){
+          const side=x>l+.5?.12:-.12
+          box(x+side*.5,h+.71,a,.15,.033,.033,steel)
+          box(x,h+.735,a,.036,.226,.036,steel)
+        }
         q.quad([x,h+.94,a],[x,low+.94,b],[x,low+1,b],[x,h+1,a],aluminium)
         q.quad([x-.033,h+1,a],[x-.033,low+1,b],[x+.033,low+1,b],[x+.033,h+1,a],0xdfdfda)
       }
@@ -257,11 +289,14 @@ export function createHakaniemiMarket(quality:'high'|'light'){
     [e[0],200.12,e[2],e[3],e[2],eY+3.05,eY],
   ]){
     for(const x of [l,r]){
-      if(head<top)wall([x,top],[x,head],shopY,y,tile)
-      q.quad([x,shopY,head],[x,shopY,end],[x,soffit,end],[x,cap,head],tile,[.42,.5,.95,.94])
+      if(head<top)lined([x,top],[x,head],shopY,y)
+      finish.tile.quad([x,shopY,head],[x,shopY,end],[x,soffit,end],[x,cap,head],0xebe9e1,[.34,.51,.89,.83],(head-end)/2.5,2)
     }
-    q.quad([l,cap,head],[r,cap,head],[r,soffit,end],[l,soffit,end],wood)
+    roof.quad([l,cap,head],[r,cap,head],[r,soffit,end],[l,soffit,end],0xffffff)
   }
+  signs.hanging([224.7,-1076.67],[1,0],shopY,3.26,['D','Raitiovaunut 12–15','Spårvagnar 12–15','↑'],['E','Siltasaarenkatu','Broholmsgatan','↑'],3.05)
+  signs.hanging([238,-1076.84],[1,0],shopY,3.26,['D','Raitiovaunut 12–15','Spårvagnar 12–15','→'],['D','Raitiovaunut 12–15','Spårvagnar 12–15','←'],3.05)
+  const boards=marketBoards(group,q,shopY,dY,eY),materials=finish.finish(group)
   const release=q.finish(group),mesh=eastMeshProbe(group)
   const panels=signs.finish(group),ramps=passageEscalators(group,[belt],quality)
   group.add(car.group)
@@ -282,15 +317,17 @@ export function createHakaniemiMarket(quality:'high'|'light'){
   }
   const area=(x:number,z:number)=>x>=193.7&&x<=265.4&&z>=-1086.4&&z<=-1044.2
   function inside(x:number,z:number,y:number){
-    return y<.25||x>d[0]&&x<d[1]&&z< -1058.85&&z> -1070.2||
-      x>194.1&&x<203.32&&z< -1044.65&&z> -1051.9||
-      x>194.1&&x<200.12&&z<= -1051.9&&z> -1061.25||
-      x>=200.12&&x<202.27&&z<= -1051.9&&z> -1054.23
+    return y<.25||x>d[0]&&x<d[1]&&z< -1058.85&&z>=d[2]||
+      x>203.22&&x<203.32&&z< -1044.65&&z>e[2]||
+      streetCuts.some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d)
   }
   function streetMove(from:Point,x:number,z:number){
     const [u,y,v]=from
     if(!area(x,z)||y>3.18||y<shopY-.25)return
-    if(!inside(x,z,y)&&!inside(u,v,y))return
+    if(!inside(x,z,y)&&!inside(u,v,y)){
+      if(Math.hypot(x-240.17,z+1058.85)<.31)return false
+      return
+    }
     const floor=contact.floor(from,x,z)
     if(contact.obstructed(from,[x,floor??y,z]))return false
     return floor??(inside(x,z,y)?false:undefined)
@@ -301,8 +338,8 @@ export function createHakaniemiMarket(quality:'high'|'light'){
     if(h!==undefined)return {x,y:h,z,blocked:false,kind:'pavement'}
   }
   return {group,contact,streetMove,streetSurface,fitTile:marketShell,terrainCut:marketTerrainCut,
-    seaCut:()=> 'if(vSurface.x>194.0&&vSurface.x<265.1&&vSurface.z> -1086.1&&vSurface.z< -1051.8)discard;',
+    seaCut:()=>sea,
     update(clock:number){ramps.update(clock);car.update()},
-    dispose(){release();panels();car.dispose();ramps.dispose();group.clear()},
+    dispose(){release();panels();boards();materials();car.dispose();ramps.dispose();group.clear()},
   }
 }
