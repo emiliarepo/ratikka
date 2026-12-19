@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {accessPoints} from '../web/metro/entrances/index.js'
 import {passage} from '../web/metro/passage/index.js'
-import {aaltoPassageEnvelope} from '../web/metro/aalto/passage.js'
+import {aaltoPassageEnvelope,nativeEnvelope} from '../web/metro/aalto/passage.js'
 import {PassageWalk} from '../web/metro/passage/walk.js'
 import {createStations} from '../web/metro/stations/index.js'
 import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
@@ -209,6 +209,14 @@ test('Only modeled A room volumes that bisect the sea drape receive a dry render
   for(let s=a.hall!.start+.04;s<a.hall!.end-.04;s+=.045){
     const room=aaltoPassageEnvelope(a,a.aalto!,s)
     for(const u of [-.985*room.neg,-1,0,1,.985*room.pos])assert(hits(a.sample(s,u)), s+'/'+u)
+  }
+  for(const f of a.flights){
+    const sill=f===a.flights[0]?f.s+f.run:f.s
+    for(let s=sill-2.25;s<sill+2.25;s+=.055){
+      const shape=nativeEnvelope(a,a.aalto!,s)
+      if(a.sample(s).y>.04)continue
+      for(const d of [.98*shape.pos,-.98*shape.neg])assert(hits(a.sample(s,d)), 'wet landing at '+s+'/'+d)
+    }
   }
   for(const s of [.1,8,25,a.length-2])assert(!hits(a.sample(s)))
 })

@@ -88,7 +88,7 @@ function component(route:PassageLayout,quality:'light'|'high'){
   const southCut=south&&aaltoSouthTerrainCut(south)
   const mainCut=a?(x?:number,z?:number,size?:number)=>aaltoATerrainCut(x,z,size)+southCut!(x,z,size):aaltoBTerrainCut(route)
   const terrainCut=(x?:number,z?:number,size?:number)=>mainCut(x,z,size)+banks[0].terrain!(x,z,size)
-  const water=(a?aaltoAWaterCut(route):aaltoBWaterCut(route))+(banks[0].water?.()??'')+cars.map(c=>'water' in c?c.water():'').join('')
+  const water=(a?aaltoAWaterCut(route):aaltoBWaterCut(route))+banks.map(b=>b.water?.()??'').join('')+cars.map(c=>'water' in c?c.water():'').join('')
   return {group,contact,terrainCut,seaCut:()=>water,pavementApron:.75,
     contains:(p:Point)=>cars.some(c=>c.contains(p))||floor(p,p[0],p[2])!==undefined,
     update(clock:number){escalators.update(clock);cars.forEach(c=>c.update())},

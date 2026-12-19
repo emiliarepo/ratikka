@@ -1,6 +1,6 @@
 import {Mesh, type Group} from 'three'
 import {aaltoAThreshold} from './a-approach.js'
-import {aaltoPassageEnvelope} from './passage.js'
+import {roomCells,waterCut} from './clearance.js'
 import type {Layout} from '../passage/walk.js'
 
 // The original Aalto landmark's opaque facade cuts the inside gallery
@@ -58,44 +58,15 @@ export function aaltoATerrainCut(cellX?:number,cellZ?:number,size=0){
   return `{${inner('worldPos')}
     if(aS>.09&&aS<32.0&&worldPos.y>6.67&&worldPos.y<8.41){
       float aFlare=clamp(min((aS-.7)/3.3,(19.9-aS)/3.8),0.,1.);
-      if(aU>-(1.79+2.55*aFlare)&&aU<1.79+2.97*aFlare)discard;
+      float bank=aS>19.38?2.12:1.88;
+      if(aU>-max(bank,1.88+2.97*aFlare)&&aU<max(bank,1.88+2.55*aFlare))discard;
     }}`
 }
 
-
 export function aaltoAWaterOpenings(route:Layout){
-  const plan=route.aalto
-  if(plan?.door!=='A')return []
-  const cuts=[...new Set([...route.breaks,...plan.halls,...plan.flights.flatMap(f=>[f.s,f.s+f.run])])].sort((a,b)=>a-b)
-  return cuts.flatMap((b,i)=>{
-    const a=cuts[i-1]
-    if(a===undefined||b-a<.00001)return []
-    const count=Math.ceil((b-a)/1.45)
-    return Array.from({length:count},(_,k)=>{
-      const from=a+(b-a)*k/count,to=a+(b-a)*(k+1)/count,s=(from+to)*.5
-      const e=aaltoPassageEnvelope(route,plan,s),q=route.sample(s)
-      const sides=[from+.00001,s,to-.00001].map(v=>aaltoPassageEnvelope(route,plan,v))
-      // Include the widest cut within each curved segment. The small
-      // overlap behind opaque walls closes water-colour line slivers.
-      return {x:q.x,y:q.y,z:q.z,long:(to-from)*.5+.24,
-        neg:Math.max(...sides.map(p=>p.neg))+.075,pos:Math.max(...sides.map(p=>p.pos))+.075,roof:e.y,b:q.bearing}
-    }).filter(p=>p.y-.28<.10&&p.y+p.roof+.20>-.10)
-  })
+  return route.aalto?.door==='A'?roomCells(route).filter(p=>p.y<.38&&p.y+p.roof>-.30):[]
 }
 
-// The sea drape extends under dry land in the regular Stage. Match the
-// actual bounded hall/shaft shape where that plane bisects the room. The
-// original sea and its lighting, shadows, texture and actors remain live.
 export function aaltoAWaterCut(route:Layout){
-  const cells=aaltoAWaterOpenings(route),n=(x:number)=>x.toFixed(6)
-  if(!cells.length)return ''
-  const near=cells.map(p=>{
-    const dx=Math.sin(p.b),dz=-Math.cos(p.b),u=Math.cos(p.b),v=Math.sin(p.b)
-    return `{vec2 aDelta=vSurface.xz-vec2(${n(p.x)},${n(p.z)});
-      float aS=dot(aDelta,vec2(${n(dx)},${n(dz)})),aU=dot(aDelta,vec2(${n(u)},${n(v)}));
-      if(abs(aS)<${n(p.long)}&&aU>-${n(p.neg)}&&aU<${n(p.pos)})discard;}`
-  }).join('')
-  const x0=Math.min(...cells.map(p=>p.x))-8,x1=Math.max(...cells.map(p=>p.x))+8,
-        z0=Math.min(...cells.map(p=>p.z))-8,z1=Math.max(...cells.map(p=>p.z))+8
-  return `if(vSurface.x>${n(x0)}&&vSurface.x<${n(x1)}&&vSurface.z>${n(z0)}&&vSurface.z<${n(z1)}){${near}}`
+  return waterCut(aaltoAWaterOpenings(route))
 }
