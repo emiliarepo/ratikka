@@ -51,3 +51,37 @@ def test_large_fold_cannot_hide_behind_mostly_covered_footprint():
     assert .85 < footprint_coverage < .90
     assert leikkaus.collapsed(g, fixture)
     assert not leikkaus.collapsed(g, fixture[:-1])
+
+
+def test_refine_taper_only_with_matching_survey(tmp_path, monkeypatch):
+    monkeypatch.setattr(leikkaus, 'DETAIL', tmp_path)
+    g = box(0, 0, 20, 20)
+    fine = prism(g, 4, 36)
+    coarse = fine.copy()
+    # Full roof coverage hides an inset base from the collapse check.
+    coarse[(coarse[:, :, 1] == 4) & (coarse[:, :, 0] == 0), 0] = 3
+    f = Feature('b1', g, dict(mesh_start=0, mesh_count=len(coarse), high=32, ratu=1))
+
+    def packed(mesh):
+        blocks = Buildings.__new__(Buildings)
+        blocks.city = SimpleNamespace(counts=Counter(), issue=lambda *_: None)
+        blocks.colour = {}
+        blocks.by_tile, blocks.skyline = {(0, 0): []}, {(0, 0): []}
+        blocks.add(f, mesh)
+        item = blocks.by_tile[0, 0][0]
+        assert item['mesh'] and item['tri'] == blocks.skyline[0, 0][0][8]
+        return item['tri']
+
+    original = packed(coarse)
+    expected = packed(fine)
+    assert original != expected
+    for survey in (coarse[::-1], fine + [0, 1, 0], fine):
+        np.savez(tmp_path/'b1.npz', identity='[1,null,null]', mesh=survey)
+        assert packed(coarse) == (expected if survey is fine else original)
+
+    soffit = np.array([[[0, 10, 0], [3, 10, 0], [0, 10, 20]]])
+    arcade = np.concatenate((coarse, soffit))
+    f.p['mesh_count'] = len(arcade)
+    with_cache = packed(arcade)
+    (tmp_path/'b1.npz').unlink()
+    assert packed(arcade) == with_cache

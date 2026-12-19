@@ -1,0 +1,65 @@
+"""Ground profiles on the metre lattice used by the tile compiler."""
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import shapely as sh
+
+from compiler import streets, terrain
+from compiler.geo import Feature, Layer
+
+
+@pytest.fixture
+def street(monkeypatch):
+    for module in (terrain, streets):
+        for key, value in dict(X0=-24, Z0=-24, X1=24, Z1=24, GRID=(49,49)).items():
+            monkeypatch.setattr(module, key, value)
+    land = terrain.Land.__new__(terrain.Land)
+    land.routes = []
+    land.water = np.zeros(terrain.GRID, bool)
+    land.h = np.full(terrain.GRID, 6., dtype=np.float32)
+    path = Feature('walk', sh.LineString([(-17,0),(17,0)]), dict(highway='footway'))
+    return SimpleNamespace(land=land, ways=Layer([path]), nodes=Layer([]), streets=Layer([]),
+                           bridges=Layer([]), tracks=Layer([]),
+                           mainline=sh.LineString([(-17,23),(17,23)]), counts={})
+
+
+@pytest.mark.parametrize('kind,delta', [('footway', -.65), ('footway', .5), ('service', -1.), ('service', 1.)])
+def test_short_reversal_on_pavement(street, delta, kind):
+    street.ways.by_id['walk'].p['highway'] = kind
+    h = street.land.h
+    h += delta*np.maximum(0, 1-abs(np.arange(-24,25))/4)
+    streets.road_bed(street)
+    assert abs(h[24,24] - (h[24,20]+h[24,28])/2) < .16
+    assert h[24,3] == pytest.approx(6., abs=.01)
+
+
+def test_continuous_grade(street):
+    h = street.land.h
+    h += .09*np.arange(-24,25)
+    streets.road_bed(street)
+    assert h[24,28]-h[24,20] == pytest.approx(.72, abs=.02)
+
+
+@pytest.mark.parametrize('layer,tags', [
+    ('ways', dict(highway='steps')),
+    ('ways', dict(highway='footway', incline='up')),
+    ('ways', dict(highway='service', bridge='yes')),
+    ('ways', dict(highway='footway', tunnel='yes')),
+    ('nodes', dict(entrance='yes')),
+    ('streets', dict(alatyyppi='Reunatuet')),
+    ('bridges', {}),
+    ('tracks', dict(railway='tram')),
+    ('water', {}),
+])
+def test_protected_reversal(street, layer, tags):
+    if layer == 'water':
+        street.land.water[24,24] = True
+    else:
+        shape = sh.Point(0,0) if layer == 'nodes' else sh.LineString([(0,-5),(0,5)])
+        feature = Feature('protected', shape, tags)
+        setattr(street, layer, Layer([*getattr(street, layer), feature]))
+    h = street.land.h
+    h += .5*np.maximum(0, 1-abs(np.arange(-24,25))/4)
+    streets.road_bed(street)
+    assert h[24,24] > 6.4
