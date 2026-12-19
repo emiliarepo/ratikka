@@ -1,7 +1,9 @@
 import {Group} from 'three'
 import {centralBankLocal,centralBankRun,centralBankWorld} from './mapped-bank.js'
 import {eastCompassHalf,eastCompassStart,eastCompassHead,eastCompassLanding} from './compass-side-bank.js'
+import {asematunneliColumn} from './kompass-atrium.js'
 import {arcadeWindow,balconyTiles,brushedPanel} from './paving.js'
+import {add,dist,mix,normal,unit,type Plan} from '../access/passage.js'
 import {footprint} from '../access/footprint.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
@@ -48,7 +50,9 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
     const edge=(u:number,v:number,tint:number,batch=g)=>
       batch.quad(h(left,u),h(right,u),h(right,v),h(left,v),tint,[.66,.61,.92,.99])
     edge(.07,1.04,0xa6c0c6,glass)
-    edge(0,.07,0x646264)
+    edge(0,.07,0x917d69)
+    edge(.07,.094,0xd4cdc1)
+    edge(.094,.116,0x777369)
     edge(1.01,1.067,0xdedbcf)
     edge(1.067,1.08,0x747470)
     const n=Math.ceil(Math.hypot(left[0]-right[0],left[2]-right[2])/1.18)
@@ -56,16 +60,28 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
       const [x,y,z]=p(left,right,i/n,0)
       g.box(x,y,z,.052,1.02,.08,0xa7a6a1)
       g.box(x,y+.059,z,.064,.073,.098,0x5d5c5b)
+      g.box(x,y+.892,z,.068,.07,.084,0xd5d4ce)
     }
   }
   const start=3.36,corner=eastCompassStart+.10,lip=eastCompassStart+eastCompassHead,end=eastCompassStart+eastCompassLanding
   const rim=(s:number,d:number)=>centralBankWorld([centralBankRun+s,21.2,south?d:-d])
   rail(rim(corner,10.16),rim(corner,eastCompassHalf))
+  for(const s of [22.96,30.2])asematunneliColumn(g,rim(s,7.61),2.72,16,2.72,s>lip)
   const solid=(a:Point,b:Point)=>g.quad(a,b,h(b,2.88),h(a,2.88),0xb3a38f,[.69,.55,1,.85])
   for(const [a,b,c,d] of cells){
     finish.floor.quad(a,b,c,d,0xe5e2e0,[south?.71:.52,south?.82:.61,south?.54:.84,south?.58:.76])
     g.quad(h(a,2.88),h(b,2.88),h(c,2.88),h(d,2.88),0x433e38)
-    shop.wall(south?c:a,south?d:b,2.86,g)
+    const left=south?c:a,right=south?d:b
+    shop.wall(left,right,2.68,g)
+    const xy=([x,,z]:Point):Plan=>[x,z]
+    const startShop=xy(left),endShop=xy(right),width=dist(startShop,endShop)
+    const outward=normal(unit(startShop,endShop))
+    g.quad(h(left,2.68),h(right,2.68),h(right,2.88),h(left,2.88),0x935447)
+    const count=Math.ceil(width/8)
+    for(let i=0;i<count;i++){
+      const centre=add(mix(startShop,endShop,(i+.5)/count),outward,.035)
+      signs.face(centre,[-outward[0],-outward[1]],-.8+2.55,width/count-.03,.19,'name')
+    }
     const [l,r]=south?[a,b]:[d,c]
     const s=centralBankLocal(l)[0]-centralBankRun,t=centralBankLocal(r)[0]-centralBankRun
     const outer=(u:number)=>p(l,r,(u-s)/(t-s),0)
@@ -94,7 +110,8 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
       if(u>=lip)g.quad(h(d,2.88),h(c,2.88),h(c,3.33),h(d,3.33),0x908679)
     }
     const mid=p(a,c,.5,0)
-    signs.hanging([mid[0],mid[2]],[1,0],-.8,2.77,['J K L','Päärautatieasema','Centralstationen','↑'],
+    signs.hanging([mid[0],mid[2]],[1,0],-.8,2.77,
+      south?['P Q R','Citycenter','Kaivokatu','↑']:['J K L','Päärautatieasema','Centralstationen','↑'],
       south?['B','Kaivokatu','Brunnsgatan','↑']:['A','Asema-aukio','Stationsplatsen','↑'],2.88)
     const n=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/1.14)
     for(let i=0;i<n;i++){

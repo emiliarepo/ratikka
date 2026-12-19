@@ -113,3 +113,115 @@ export function citycenterArcade(group:Group,frame:Batch,foot:Plan,axis:Plan){
   const disposers=[front.finish(group),corridor.finish(group),glass.finish(group,.28),tiles.finish(group),banner.finish(group)]
   return {sections,dispose(){disposers.forEach(f=>f());signMap?.dispose()}}
 }
+
+const pitch=.96,westAxis=4.12,row=6*pitch
+export const kompassPiers=[
+  {x:westAxis,d:row,seat:false},
+  {x:westAxis+12*pitch,d:row,seat:true},
+] as const
+
+export function kompassRoof(batch:Batch,end:number,y:number,roof:number,high:boolean){
+  const level=y+roof-.32
+  const square=(x:number,z:number,r:number,t:number,h:number,tone:number)=>{
+    const at=(a:number,b:number):Point=>[x+r*a,level+h,z+t*b]
+    batch.quad(at(-1,-1),at(1,-1),at(1,1),at(-1,1),tone)
+  }
+  square(end+5.5,0,14.5,13.2,.32,0x292422)
+  const cell=(i:number)=>i*pitch,primary=(i:number)=>i%3===0
+  for(let i=-13;i<=16;i++){
+    const x=end+westAxis+cell(i)
+    for(let j=-13;j<=13;j++){
+      const d=cell(j),cross=primary(i)&&primary(j)
+      const pier=Math.min(Math.abs(i),Math.abs(i-12))<=1&&Math.abs(Math.abs(j)-6)<=1
+      if(pier){
+        if(cross)square(x,d,1.44,1.44,-.018,0x8c785f)
+        continue
+      }
+      if(primary(i)&&(i<2||i>11||Math.abs(j)>6)){
+        square(x,d,.40,.41,.069,0xfffcde)
+        square(x,d,.40,.036,.063,0xd3c5a4)
+        square(x,d,.40,.011,.058,0xf5ebca)
+      }else if(cross&&j!==0&&Math.abs(j)<=6){
+        const point=(k:number,r:number,h:number):Point=>[x+Math.cos(k*Math.PI/6)*r,level+h,d+Math.sin(k*Math.PI/6)*r]
+        for(let k=0;k<12;k++){
+          batch.quad(point(k,.21,.044),point(k+1,.21,.044),point(k+1,.165,.04),point(k,.165,.04),0x6a6158)
+          batch.quad(point(k,.165,.04),point(k+1,.165,.04),point(k+1,0,.04),point(k,0,.04),0xfffdee)
+        }
+      }else if(high)for(let k=-3;k<=3;k++)square(x+k*.109,d,.012,.405,.306,0x423e37)
+    }
+  }
+  for(let i=-13;i<=16;i++){
+    const x=end+westAxis+cell(i-.5),main=(i+1)%3===0
+    batch.box(x,level+(main?0:.027),0,main?.204:.165,.292,26.4,main?0xa18b69:0x958265)
+  }
+  for(let j=-13;j<=14;j++){
+    const main=(j+1)%3===0
+    batch.box(end+5.5,level+(main?-.002:.028),cell(j-.5),29,.292,main?.204:.165,main?0xa89576:0x97876d)
+  }
+  for(const {x,d,seat} of kompassPiers)for(const side of [-1,1]){
+    const count=high?28:16,z=d*side,cx=end+x
+    const ring=(i:number,r:number,h:number):Point=>[cx+Math.cos(i*Math.PI*2/count)*r,y+h,z+Math.sin(i*Math.PI*2/count)*r]
+    const strip=(a:number,b:number,r:number,tone:number,top=r)=>{
+      const light=(i:number)=>.79+.31*Math.cos(i*Math.PI*2/count+side*1.1)
+      for(let i=0;i<count;i++){
+        const l=light(i),h=light(i+1)
+        batch.quad(ring(i,r,a),ring(i+1,r,a),ring(i+1,top,b),ring(i,top,b),tone,[.74*l,.74*h,h,l])
+      }
+    }
+    strip(0,.17,.506,0x9b9586)
+    strip(.17,roof-.31,.488,0xb6a28d)
+    for(const h of [.9,1,roof-.54]){
+      const r=h>2?.69:.535
+      strip(h,h+.026,r,0x6a655b)
+      strip(h+.026,h+.037,r,0xf5e7cc)
+    }
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,b=cx+.68*Math.cos(a),d=z+.68*Math.sin(a)
+      batch.box(b,y+roof-.53,d,.024,.21,.024,0x64605a)
+      batch.box(b,y+roof-.61,d,.068,.084,.068,0x847d73)
+      square(b,d,.023,.023,-.291,0xd3e6ee)
+    }
+    if(!seat)continue
+    for(const k of [-1,1]){
+      const bin=(j:number,r:number,h:number):Point=>[cx+k*.626+r*Math.cos(j*Math.PI/6),y+h,z+r*Math.sin(j*Math.PI/6)]
+      for(let j=0;j<12;j++){
+        const light=(v:number)=>.37+1.24*Math.cos(v*Math.PI/3+.9)**4
+        const l=light(j),h=light(j+1)
+        batch.quad(bin(j,.093,.78),bin(j+1,.093,.78),bin(j+1,.106,1.08),bin(j,.106,1.08),0xb9b7ac,[l,h,h,l])
+        batch.quad(bin(j,.113,1.08),bin(j+1,.113,1.08),bin(j+1,.085,1.08),bin(j,.085,1.08),0xe6e1d6)
+        batch.quad(bin(j,.085,1.08),bin(j+1,.085,1.08),bin(j+1,0,1.08),bin(j,0,1.08),0x363537)
+      }
+    }
+    for(const k of [-1,1]){
+      batch.box(cx+k*.94,y,z,.42,.25,.216,0x9e9485)
+      batch.box(cx,y,z+k*.94,.216,.25,.42,0x9e9485)
+    }
+    strip(.23,.317,1.23,0xb0a491)
+    strip(.317,.327,1.23,0x645c51)
+    strip(.327,.436,1.23,0xc0b29f)
+    strip(.23,.436,.74,0x6f645d)
+    strip(.436,.451,1.23,0xdfd7c6,.742)
+  }
+}
+
+export function asematunneliColumn(g:Batch,center:Point,height:number,n:number,roof=height,guard=false){
+  const v=(i:number,y:number,r:number):Point=>[center[0]+r*Math.cos(i*2*Math.PI/n),center[1]+y,center[2]+r*Math.sin(i*2*Math.PI/n)]
+  const ring=(y:number,h:number,r:number,t:number,c:number,bottom:number,top:number)=>{
+    if(y>=roof)return
+    const shade=(i:number)=>.86+.25*Math.cos(i*2*Math.PI/n)+.09*Math.sin(i*4*Math.PI/n)
+    for(let i=0;i<n;i++){
+      const a=shade(i),b=shade(i+1)
+      g.quad(v(i,y,r),v(i+1,y,r),v(i+1,Math.min(h,roof),t),v(i,Math.min(h,roof),t),c,[a*bottom,b*bottom,b*top,a*top])
+    }
+  }
+  ring(0,.13,.416,.416,0xada7a1,.39,1.14)
+  ring(.13,.16,.416,.382,0x918c84,.75,1.26)
+  ring(.16,.88,.382,.382,0xd7d0c4,.49,1.06)
+  ring(.88,height-.36,.382,.382,0xd7d0c4,1.06,.87)
+  ring(height-.36,height-.12,.382,.635,0xcac1b6,.87,.61)
+  ring(height-.12,height,.635,.635,0xac9f90,.91,.52)
+  if(guard)for(const y of [.79,.91]){
+    ring(y,y+.029,.481,.481,0x93928d,.55,1.28)
+    ring(y+.029,y+.039,.481,.464,0xede7dc,1.24,1)
+  }
+}

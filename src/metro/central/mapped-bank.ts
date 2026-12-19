@@ -1,6 +1,6 @@
 import {CanvasTexture,Group,Plane,SRGBColorSpace,Vector3} from 'three'
 import {escalatorHeight,escalatorSpeed,createEscalator} from '../escalator/index.js'
-import {retailEdge,retailLintel} from './kompass-atrium.js'
+import {kompassRoof,retailEdge,retailLintel} from './kompass-atrium.js'
 import {createKompassFinish,kompassPanels,kompassFronts,kompassShopEdge} from './kompass-finish.js'
 import {createKompassUpperBacking} from './kompass-upper-backing.js'
 import {createLiftCar} from '../access/lift-car.js'
@@ -24,6 +24,7 @@ const rise=centralBankHead[1]-centralBankFoot[1]
 export const centralBankRun=Math.hypot(dx,dz)
 const tx=dx/centralBankRun,tz=dz/centralBankRun
 const width=7.2,side=width/2
+const readerOffsets=[-3.63,-1.8,0,1.8,3.63]
 export const centralBankWorld=([s,y,d]:Point):Point=>
   [centralBankFoot[0]+s*tx-d*tz,centralBankFoot[1]+y,centralBankFoot[2]+s*tz+d*tx]
 export function centralBankLocal([x,y,z]:Point):Point{
@@ -299,7 +300,7 @@ function cityPanel(c:CanvasRenderingContext2D){
   c.restore()
 }
 
-function centralSigns(group:Group,geometry:Batch){
+function centralSigns(group:Group,geometry:Batch,through:boolean){
   if(typeof document==='undefined')return
   const label=document.createElement('canvas')
   label.width=2048;label.height=1280
@@ -328,6 +329,17 @@ function centralSigns(group:Group,geometry:Batch){
   c.font='42px Arial'
   c.fillText('Centralstationen    Central Railway Station',946,482,746)
   cityPanel(c)
+  if(through){
+    c.fillStyle='#175181';c.fillRect(0,936,2048,344)
+    c.fillStyle='#fff';c.textAlign='left'
+    c.font='700 91px Manrope,Arial';c.fillText('Matkalippu oltava voimassa',75,1013)
+    c.font='500 79px Manrope,Arial'
+    c.fillText('Giltig biljett krävs',75,1114)
+    c.fillText('Valid ticket required',75,1212)
+    for(let i=0;i<5;i++){
+      signSymbol(c,'↑',1602+i*78,1083,68)
+    }
+  }
   const map=new CanvasTexture(label)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
@@ -371,6 +383,13 @@ function centralSigns(group:Group,geometry:Batch){
   geometry.box(centralBankRun-.094,rise+4.47,0,.044,.022,11.86,0x9b9b95)
   for(const d of [-5.62,-3.78,0,3.78,5.62])geometry.box(centralBankRun,rise+4.48,d,.04,1.86,.04,0x74716a)
   face(centralBankRun+.149,rise+2.65,-8.79,1.72,512,920)
+  if(through)for(const d of readerOffsets){
+    const x=centralBankRun+.46
+    for(const k of [-1,1]){
+      const z=d+k*.025
+      signs.quad([x+.59-k*.57,rise+.57,z],[x+.59+k*.57,rise+.57,z],[x+.59+k*.57,rise+.78,z],[x+.59-k*.57,rise+.78,z],0xffffff,undefined,1,338/1280,2/1280)
+    }
+  }
   const dispose=signs.finish(group)
   return ()=>{dispose();map.dispose()}
 }
@@ -442,7 +461,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       }
     }
     geometry.box(centralBankBase,0,0,.18,4.21,7.52,skin)
-    const releaseSigns=centralSigns(group,geometry)
+    const releaseSigns=centralSigns(group,geometry,through)
     disposeBanner=()=>{releaseGlass();releaseSigns?.()}
     const floor=rise,back=end+eastCompassStart,edge=13.2,roof=through?6.6:4.8
     // Portal spans are in the main bank coordinate frame. They only cut
@@ -549,28 +568,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       const releaseDeck=westOverlook(group,geometry,glass)
       const release=glass.finish(group,.19),previous=disposeBanner
       disposeBanner=()=>{releaseDeck();release();previous?.()}
-      square(end-9,back,-edge,edge,floor+roof,0x322d2d)
-      const underside=floor+roof-.30
-      for(let i=0;i<26;i++)geometry.box(end-8.8+i*1.11,underside,0,.15,.30,26.4,i%3?beam:0xa59884)
-      for(let j=-12;j<=12;j++){
-        const d=j*1.05
-        geometry.box((end-9+back)/2,underside,d,eastCompassStart+9,.30,.15,j%3?beam:0xa59884)
-        if(j===12)continue
-        for(let i=0;i<25;i++){
-          const s=end-8.245+i*1.11
-          if(i%3===1&&(i<13||i>19||Math.abs(j)>6)){
-            geometry.box(s,underside+.01,d+.525,.48,.072,.91,0x988d7c)
-            for(const x of [s-.14,s,s+.14])square(x-.064,x+.064,d+.09,d+.96,underside+.005,0xfff6cf)
-          }else if((j===-4||j===3)&&(i===13||i===16||i===19)){
-            const disc=(a:number,r:number):Point=>[s+Math.cos(a)*r,underside+.035,d+.525+Math.sin(a)*r]
-            for(let k=0;k<12;k++){
-              const a=k*Math.PI/6,b=a+Math.PI/6
-              geometry.quad(disc(a,.33),disc(b,.33),disc(b,.25),disc(a,.25),0x726655)
-              geometry.quad(disc(a,.25),disc(b,.25),disc(b,0),disc(a,0),0xeaf4ff)
-            }
-          }
-        }
-      }
+      kompassRoof(geometry,end,floor,roof,quality==='high')
     }else{
       const cuts=[...new Set([end-9,back,...[-1,1].flatMap(k=>[...shaft(k)??[],...hallDoor(k)??[]])
         .filter(s=>s>end-9&&s<back)])].sort((a,b)=>a-b)
@@ -612,7 +610,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
           geometry.box(end-.26,floor+3.68,d,.055,.95,.056,0x949c9d)
           geometry.box(end-.26,floor+4.57,d,.074,.065,.83,0x41494b)
         }
-        for(const z of through?[6.94]:[4.51,7.36]){
+        if(!through)for(const z of [4.51,7.36]){
           const ring=(i:number,r:number,y:number):Point=>[end+.68+r*Math.sin(i*Math.PI/12),floor+y,k*z+r*Math.cos(i*Math.PI/12)]
           for(let i=0;i<24;i++){
             const light=(v:number)=>.57+.56*Math.sin((v+5)*Math.PI/12)**2
@@ -631,32 +629,12 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       geometry.box(back,floor,-(edge+eastCompassHalf)/2,.19,3.39,edge-eastCompassHalf,lining)
       geometry.box(back,floor,(edge+retailEdge)/2,.19,3.39,edge-retailEdge,lining)
       geometry.box(back,floor+retailLintel,(retailEdge+eastCompassHalf)/2,.19,3.39-retailLintel,retailEdge-eastCompassHalf,lining)
-      for(const k of [-1,1]){
-        for(const [s,d] of [[.68,6.94],[15.35,6.17]]){
-          geometry.box(end+s,floor+roof-.32,k*d,2.2,.32,2.1,0x968974)
-          for(const j of [-1,1]){
-            geometry.box(end+s+j*.93,floor+roof-.355,k*d,.08,.04,.074,0xc3b9ab)
-            if(s>1)geometry.box(end+s+j*.92,floor,k*d,.14,.23,.21,0x706860)
-          }
-        }
-        const count=quality==='high'?32:16
-        const ring=(i:number,r:number,y:number):Point=>[end+15.35+Math.cos(i*2*Math.PI/count)*r,
-          floor+y,k*6.17+Math.sin(i*2*Math.PI/count)*r]
-        for(let i=0;i<count;i++){
-          for(const [a,b,r,c] of [[0,.22,.71,0x7d7a75],[.22,.41,1.24,0xb7ac9e],[.41,.44,1.21,0xd4cab8],[.44,.78,.62,0x979b98],[.78,roof-.19,.56,0xb8ab99],[.89,.93,.61,0x756d68],[.98,1.02,.61,0xaaa79f]]){
-            const v=.68+.33*Math.cos(i*2*Math.PI/count+1.4*k)
-            geometry.quad(ring(i,r,a),ring(i+1,r,a),ring(i+1,r,b),ring(i,r,b),c,[.74*v,.74*v,v,v])
-          }
-          geometry.quad(ring(i,.6,.44),ring(i+1,.6,.44),ring(i+1,1.24,.44),ring(i,1.24,.44),0xd3cabb)
-        }
-      }
       const signs=concourseSigns(geometry,'Rautatientori','Järnvägstorget')
       signs.face([end-.345,-5.43],[-1,0],floor+2.13,2.78,.35,'tickets')
       signs.face([end-1.49,7.769],[0,1],floor+2.13,2.74,.35,'tickets')
       geometry.box(end-1.49,floor+2.095,7.84,2.82,.42,.13,0x363740)
       for(const u of [end-.45,end-2.53])geometry.box(u,floor+2.5,7.84,.041,.65,.041,0x96948f)
       for(const k of [-1,1]){
-        for(const s of [7.6,15.8])signs.face([end+s,k*13.11],[0,k],floor+5.81,7.85,.21,'name')
         signs.hanging([end+1.47,k*7.24],[-1,0],floor,2.66,
           k>0?'lift':['A','Asema-aukio','Stationsplatsen','→'],'platform',roof-.28)
       }
@@ -674,13 +652,17 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       const inner=p(a,0),tip=p(a,i%2?2.45:3.85),tipB=p(b,2.38)
       geometry.quad(inner,tip,tipB,p(b,.015),i%2?0x686665:0x525253)
     }
-    const readers=streetSides?[-3.63,-1.8,0,1.8,3.63]:[-2.24,2.24]
+    const readers=streetSides?readerOffsets:[-2.24,2.24]
     for(const d of readers){
       const x=end+(streetSides?1.86:2.45)
       if(through){
         geometry.box(x-.77,floor+.19,d,1.42,.022,.041,0xc0c0b9)
         geometry.box(x-.77,floor+.83,d,1.42,.048,.045,0x929698)
         geometry.box(x-1.47,floor,d,.047,.87,.047,0xb3b4b2)
+        geometry.box(x-1.47,floor+.87,d,.055,.17,.052,0xb4b5af)
+        geometry.box(x-1.47,floor+.946,d,.075,.05,.074,0xd14924)
+        geometry.box(x-.156,floor+1.158,d,.023,.15,.167,0x184665)
+        geometry.box(x-.169,floor+1.175,d,.017,.114,.139,0x80cff3)
       }
       geometry.box(x,floor,d,.17,1.01,.15,0x737b81)
       geometry.box(x,floor+.01,d,.28,.036,.26,0x30353b)

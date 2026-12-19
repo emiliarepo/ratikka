@@ -1,6 +1,6 @@
 import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {compassLiftGap,eastCompassHalf,eastCompassStart} from './compass-side-bank.js'
-import {kompassShopEdge,retailEdge} from './kompass-atrium.js'
+import {kompassPiers,kompassShopEdge,retailEdge} from './kompass-atrium.js'
 import {Batch,type Point} from '../stations/frame.js'
 
 type Quality='light'|'high'
@@ -50,14 +50,14 @@ function paintCompass(c:CanvasRenderingContext2D,n:number){
     c.beginPath();c.moveTo(...p[0]);for(const q of p.slice(1))c.lineTo(...q);c.closePath()
     c.fillStyle=fill;c.fill()
   }
-  disc(r+.012,'#726e6a')
-  disc(r-.013,'#c7c4c0')
-  disc(2.31,'#958f8e')
+  disc(r+.012,'#938571')
+  disc(r-.013,'#c2b9a8')
+  disc(2.31,'#928c80')
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4,b=a+Math.PI/8
     for(const sign of [-1,1]){
-      shape(sign>0?'#69666b':'#807c80',point(b,2.18),point(b+sign*.085,2.30),point(b,r))
-      shape(sign>0?'#4c4a51':'#68646b',point(a,.63),point(a+sign*Math.PI/8,1.48),point(a,r))
+      shape(sign>0?'#625c52':'#81796e',point(b,2.18),point(b+sign*.085,2.30),point(b,r))
+      shape(sign>0?'#383736':'#5c5852',point(a,.63),point(a+sign*Math.PI/8,1.48),point(a,r))
     }
   }
   for(const sign of [-1,1]){
@@ -66,10 +66,10 @@ function paintCompass(c:CanvasRenderingContext2D,n:number){
     c.textAlign='center';c.font='.4px Arial';c.fillStyle='#7e7159'
     c.fillText(sign>0?'N':'S',0,sign*5.13+.14)
   }
-  disc(1.13,'#d7d4d1')
+  disc(1.13,'#d0c6b6')
   for(let i=0;i<4;i++){
     c.beginPath();c.moveTo(0,0);c.arc(0,0,1.13,i*Math.PI/2,i*Math.PI/2+Math.PI/4)
-    c.fillStyle='#959195';c.fill()
+    c.fillStyle='#918b7f';c.fill()
   }
   disc(.074,'#635e57')
   disc(.056,'#ad9f88')
@@ -79,14 +79,20 @@ function paintCompass(c:CanvasRenderingContext2D,n:number){
 function floorTexture(quality:Quality){
   const n=quality==='high'?1536:768
   return texture(n,n,quality==='high',c=>{
-    c.fillStyle='#a8a39d';c.fillRect(0,0,n,n)
+    c.fillStyle='#8c8276';c.fillRect(0,0,n,n)
     const a=n*.30/floorFrame.run,b=n*.30/26.4
     for(let i=0;i<Math.ceil(n/a);i++)for(let j=0;j<Math.ceil(n/b);j++){
-      const v=178+Math.round(5*Math.sin(1+i*31+j*6)*Math.cos(1+i*17-j*29))
-      c.fillStyle=`rgb(${v+1},${v},${v-4})`
+      const v=185+Math.round(4*Math.sin(1+i*31+j*6)*Math.cos(1+i*17-j*29))
+      c.fillStyle=`rgb(${v+6},${v},${v-14})`
       c.fillRect(i*a,j*b,a-.39,b-.39)
     }
     paintCompass(c,n)
+    for(let i=0;i<n*n/36;i++){
+      const x=(i*721+grain(i))%n,y=(i*111+grain(i*73))%n
+      c.fillStyle=i%2?'#43372936':'#fff9ee37'
+      c.fillRect(x,y,1,1)
+    }
+    function grain(i:number){return ((i^i>>>7)*165667)%10427}
     const glow=(x:number,y:number,rx:number,ry:number,color:string)=>{
       c.save();c.translate(x*n,y*n);c.scale(rx*n,ry*n)
       const g=c.createRadialGradient(0,0,0,0,0,1)
@@ -102,7 +108,8 @@ function floorTexture(quality:Quality){
       spill(.9,k*10.15,3.8,2.55,'rgba(36,178,147,.35)')
       spill(20,k*4,3.92,1.27,'rgba(58,38,19,.49)')
       spill(1.7,k*4.8,1.22,2.27,'rgba(91,156,244,.52)')
-      for(const [s,d,r] of [[.68,6.94,1.58],[15.35,6.17,2.44]]){
+      for(const {x:s,d,seat} of kompassPiers){
+        const r=seat?2.55:1.75
         spill(s,k*d,r*1.35,r,'rgba(21,24,32,.58)')
         spill(s,k*d,r*.79,r*.78,'rgba(21,21,24,.87)')
       }
@@ -111,7 +118,8 @@ function floorTexture(quality:Quality){
     }
     spill(-5,0,12,15,'rgba(17,14,20,.52)')
     spill(1.42,0,3.1,5.7,'rgba(213,234,243,.33)')
-    spill(11,0,8.5,6.7,'rgba(255,249,242,.12)')
+    spill(11,0,8.5,6.7,'rgba(60,40,25,.16)')
+    spill(8,0,4.7,6,'rgba(193,219,251,.19)')
     spill(17,0,3,3.7,'rgba(255,238,203,.27)')
     for(const d of [-3.63,-1.8,0,1.8,3.63]){
       spill(1.86,d,.54,.35,'rgba(14,14,19,.87)')
@@ -121,6 +129,13 @@ function floorTexture(quality:Quality){
       c.fillStyle=colour
       c.fillRect((s-floorFrame.from)*n/floorFrame.run,n*(.5-(d+w)/26.4),l*n/floorFrame.run,w*n/26.4)
     }
+    rect(18.96,-3.16,1.04,6.32,'#978f82')
+    for(let i=0;i<11;i++)rect(18.96,-3.16+i*.62,1.04,.012,'#756d63')
+    for(const d of [-4.78,3.21]){
+      rect(18.91,d,1.09,1.57,'#9b9686')
+      for(let i=0;i<35;i++)rect(18.93+i*.031,d+.012,.011,1.54,'#736d67')
+    }
+    rect(18.06,-4.73,.79,1.48,'#474748')
     rect(2.32,-3.78,.09,7.56,'#787066')
     for(const d of [-2.7,-.9,.9,2.7]){
       rect(2.44,d-.29,.38,.58,'#56728b')
