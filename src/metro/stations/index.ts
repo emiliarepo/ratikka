@@ -1,5 +1,6 @@
 import {interior as lauttasaari} from '../west/lauttasaari-platform.js'
 import {interior as hakaniemi} from '../east/hakaniemi-platform.js'
+import {interior as university} from '../central/university-platform.js'
 import {interior as koivusaari} from '../west/koivusaari-platform.js'
 import {interior as ruoholahti} from '../west/ruoholahti-platform.js'
 import {interior as kamppi} from '../kamppi/platform.js'
@@ -31,6 +32,7 @@ const mappedInteriors=new Map([
   ['1000101',ruoholahti],
   ['1000102',kamppi],
   ['1000103',rautatientori],
+  ['1000104',university],
   ['1000105',hakaniemi],
 ])
 const sides=[-1,1]
