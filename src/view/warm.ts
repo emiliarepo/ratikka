@@ -89,12 +89,20 @@ async function scenery(city:City,samples:T.Group,programs:T.Group,rainlight:Rain
   }
 }
 
-export function createWarmup(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,city:City,settings:Settings,rainlight:Rainlight){
+export function createWarmup(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,city:City,settings:Settings,rainlight:Rainlight,coarse:()=>boolean){
   const programs=new T.Group()
   let menuDone=false,driveDone=false
   return async function warm(menu:boolean){
     if(document.hidden||(menu?menuDone:driveDone))return
     rainlight.prepare()
+    // compile() traverses even invisible station rooms and warms every
+    // material. On phones, let the first ordinary draw compile only the
+    // visible area instead of compiling the entire Metro up front.
+    if(coarse()){
+      if(menu)menuDone=true
+      else driveDone=true
+      return
+    }
     const samples=new T.Group()
     const desktop=!settings.touch&&settings.quality>0
     try{
