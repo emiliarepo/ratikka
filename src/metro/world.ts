@@ -46,7 +46,7 @@ import {createExchange} from './exchange/index.js'
 import {metroFleet} from './fleet.js'
 import {createMetroSound} from './sound/index.js'
 import {MetroJourney} from './journey.js'
-import {outOfService,type MetroService} from './service.js'
+import {callAt,outOfService,type MetroService} from './service.js'
 import type {MetroData} from './data.js'
 import type {Stage} from '../view/stage.js'
 
@@ -618,7 +618,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []
       const r=j.service.routes[direction]
-      const i=frame.stop??frame.next,call=frame.run.calls[i]
+      const i=frame.stop??frame.next,call=callAt(frame.run,i)
       if(!call)return []
       return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]
     })

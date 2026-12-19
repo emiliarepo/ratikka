@@ -23,7 +23,7 @@ import {stationFrame,type Obstacle,type Point,type Station} from './stations/fra
 import {M300_FLOOR} from './m300/index.js'
 import type {Duty} from './tapiola-service.js'
 import {Dispatch,isSavedHolds,type SavedHold} from './dispatch.js'
-import {doorSeconds,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
+import {callAt,doorSeconds,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
 
 const metroDoors={openSeconds:doorSeconds,closeSeconds:doorSeconds}
 
@@ -192,7 +192,7 @@ export function berthTolerance(station:Station,direction:DirectionId,eastPractic
 
 function restoredTurn(save:MetroSave,service:MetroService,changes:Adjustments){
   const t=save.train,pocket=service.tapiola
-  if(!t?.turning||!pocket||!service.throughService||save.station!==service.routes[0].stops[0].station)return
+  if(!t?.turning||!pocket||!service.throughService||save.station!==service.routes[0].stops[service.routes[0].tapiola].station)return
   const run=service.routes[save.direction].runs.find(r=>r.id===t.runId)
   const duty=run&&pocket.duty(run)
   if(!duty)return
@@ -219,11 +219,13 @@ export function isMetroSave(value:unknown,service:MetroService):value is MetroSa
   if(t.next>=route.stops.length)return false
   if(t.stop!==undefined&&t.stop>=route.stops.length)return false
   const pose=locateTrain(t,value.station,route)
-  if(!pose||!route.runs.some(r=>r.id===t.runId))return false
+  const run=route.runs.find(r=>r.id===t.runId)
+  if(!pose||!run||pose.next<run.first||pose.next>run.last||
+    pose.stop!==undefined&&(pose.stop<run.first||pose.stop>run.last))return false
   if((service.eastCabPractice||service.throughService)&&value.mode==='drive'){
     // Manual authority never extends beyond the signed passenger berths,
     // even if a save was edited to name one of the fitted branch poses.
-    if(pose.s<route.stops[0].s-.001||pose.s>route.stops.at(-1)!.s+.001) return false
+    if(pose.s<route.stops[run.first].s-.001||pose.s>route.stops[run.last].s+.001) return false
     if(pose.stop===undefined)return pose.doors===0&&!pose.opening
     if(pose.speed!==0||Math.abs(pose.s-route.stops[pose.stop].s)>berthTolerance(route.stations[pose.stop],value.direction,true,t.stock)+.00001)return false
   }
@@ -340,7 +342,7 @@ export class MetroJourney {
     return true
   }
   seconds(f:MetroFrame,i:number){
-    return f.run.calls[i].depart+f.offset+shift(f.run,f.offset,i,this.changes)-this.clock
+    return callAt(f.run,i).depart+f.offset+shift(f.run,f.offset,i,this.changes)-this.clock
   }
   index(direction=this.direction){return this.service.routes[direction].stations.findIndex(s=>s.id===this.station.id)}
   private faceTrack(index:number){
@@ -601,7 +603,7 @@ export class MetroJourney {
     const dir=this.nearerTrack(),i=this.index(dir)
     const route=this.service.routes[dir]
     if(i>=route.stops.length-1)return
-    const f=this.frames(dir).find(r=>r.stop===i&&r.doors>.94)
+    const f=this.frames(dir).find(r=>r.stop===i&&i<r.run.last&&r.doors>.94)
     if(!f)return
     if(physical&&(f.speed!==0||this.footing(route.stations[i],dir,this.person.x,this.person.z)!=='clear'))return
     if(this.through){
@@ -654,7 +656,7 @@ export class MetroJourney {
   get canTakeOver(){
     if(this.turn)return !this.transit&&this.direction===1&&!!this.rider&&this.returnCabDistance<=1
     if(this.transit||!this.canReachCab||this.mode!=='ride'||!this.train||this.train.stop===undefined||this.train.doors<.95||
-       this.train.stop===this.route.stops.length-1)return false
+       this.train.stop===this.train.run.last)return false
     if(this.physicallyBoardedDoor&&!this.mappedWalk||!this.service.throughService&&(this.physicallyBoardedDoor||this.service.tapiola))return false
     return true
   }
@@ -743,6 +745,7 @@ export class MetroJourney {
     }
     if(this.mode==='drive')this.dispatch.protect(this.route,f,this.clock,'alight')
     this.mode='walk'
+    this.rider=undefined
     this.train=undefined
     return true
   }
@@ -754,7 +757,7 @@ export class MetroJourney {
   /** This exact walker is already physically on the retained platform.
    * Keep the stopped vehicle and live clock; never start a second journey. */
   adoptManualTerminalPlatform(session:Session,lease:MetroSurfaceLease,walker:MetroWalker,velocity:{x:number;z:number}){
-    const frame=this.train,last=this.route.stops.length-1
+    const frame=this.train,last=frame?.run.last??-1
     if(this.mode!=='drive'||!frame||frame.path||frame.fitTail||frame.s!==this.route.stops[last].s||
       frame.stop!==last||frame.next!==last||frame.speed!==0||frame.doors<.94||
       this.handle.power!==0||this.handle.brake<.99||this.station!==this.route.stations[last]||
@@ -769,7 +772,7 @@ export class MetroJourney {
     return true
   }
   stoppedCabEgressReady(){
-    const f=this.train,last=this.route.stops.length-1
+    const f=this.train,last=f?.run.last??-1
     return this.mode==='drive'&&!!f&&!f.path&&!f.fitTail&&f.stop===last&&f.next===last&&
       this.station===this.route.stations[last]&&
       f.s===this.route.stops[last].s&&f.speed===0&&f.doors===0&&!this.opening&&this.handle.power===0
@@ -792,7 +795,7 @@ export class MetroJourney {
   get turnbackGap(){
     const f=this.train
     if(!this.service.throughService||this.mode!=='drive'||this.direction!==1||!f||
-       f.stop!==this.route.stops.length-1||f.speed!==0||f.doors!==0||this.opening||
+       f.stop!==f.run.last||f.speed!==0||f.doors!==0||this.opening||
        this.seconds(f,f.stop)>1e-6||!this.service.tapiola?.duty(f.run))return
     return this.route.stops[f.stop].s-f.s
   }
@@ -823,7 +826,7 @@ export class MetroJourney {
     }
     this.turn=undefined
     this.train=this.route.sample(d.output,this.clock,offset,this.changes)
-    this.station=this.route.stations[0]
+    this.station=this.route.stations[d.output.first]
     this.dispatch.protect(this.route,this.train,this.clock,'arrive')
   }
   doorCommand(){
@@ -917,12 +920,12 @@ export class MetroJourney {
     this.handle.power=power
     if(f.stop!==undefined){
       const wait=this.seconds(f,f.stop)
-      const final=f.stop===this.route.stops.length-1
+      const final=f.stop===f.run.last
       if(doors.locked||!power||brake||wait>0||final&&f.s>=this.route.stops[f.stop].s)return
       f.next=final?f.stop:f.stop+1
       f.stop=undefined
     }
-    const last=this.route.stops.length-1
+    const last=f.run.last
     const endS=this.route.stops[last].s
     const toEnd=Math.max(0,endS-f.s)
     const acceleration=emergency?-1.5:brake?-1.25*brake:power?1.12*power:-.045
@@ -1009,7 +1012,7 @@ export class MetroJourney {
         this.manual(f,tick,input)
         this.dispatch.protect(this.route,f,this.clock,this.station!==previous?'arrive':undefined)
       }else{
-        if(this.rider&&f.stop===this.route.stops.length-1&&this.seconds(f,f.stop)<doorSeconds+.3)
+        if(this.rider&&f.stop===f.run.last&&this.seconds(f,f.stop)<doorSeconds+.3)
           this.dispatch.protect(this.route,f,this.clock+doorSeconds+.3)
         this.train=this.route.sample(f.run,this.clock,f.offset,this.changes)
         if(this.rider){
@@ -1025,7 +1028,7 @@ export class MetroJourney {
           this.station=this.route.stations[t.stop]
           // Native riders can only leave through a live, owned receiver.
           // A terminus outside that link cannot silently drop them here.
-          if(!this.rider&&!this.physicallyBoardedDoor&&t.stop===this.route.stops.length-1&&this.seconds(t,t.stop)<3.7)
+          if(!this.rider&&!this.physicallyBoardedDoor&&t.stop===t.run.last&&this.seconds(t,t.stop)<3.7)
             this.arrived=this.alight()
         }
       }

@@ -1,6 +1,6 @@
 import {pocketRails} from './bore/alignment.js'
 import type {M300Pose} from './m300/index.js'
-import {dwell,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun} from './service.js'
+import {callAt,dwell,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun} from './service.js'
 export type PocketPoint=[number,number,number,number]
 export interface TapiolaPocket{
   west:PocketPoint[]
@@ -55,7 +55,8 @@ export function tapiolaService(pocket:TapiolaPocket,routes:MetroRoute[],fit:Flig
   const {approach,departure}=pocketRails(pocket)
   const west={end:approach.end,pose:approach.railPose},east={end:departure.end,pose:departure.railPose}
   const [outbound,inbound]=routes
-  const e0=outbound.pose(outbound.stops[0].s),w0=inbound.pose(inbound.stops.at(-1)!.s)
+  const start=outbound.tapiola,last=inbound.tapiola
+  const e0=outbound.pose(outbound.stops[start].s),w0=inbound.pose(inbound.stops[last].s)
   function match(a:M300Pose,b:M300Pose){
     return Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.007&&a.tx*b.tx+a.tz*b.tz>.999
   }
@@ -91,7 +92,7 @@ export function tapiolaService(pocket:TapiolaPocket,routes:MetroRoute[],fit:Flig
     for(const duty of duties){
       const lock=d===0?[duty.times[3],duty.output.calls[0].depart+30]:[duty.times[0],duty.times[0]+first]
       if(through.some(r=>{
-        const call=r.calls[d===0?0:r.calls.length-1]
+        const call=callAt(r,route.tapiola)
         return [-week,0,week].some(o=>lock[0]<o+call.depart+60&&o+call.arrive-60<lock[1])
       }))throw Error('Private M2 turnback conflicts with the fitted through service')
     }
@@ -103,7 +104,6 @@ export function tapiolaService(pocket:TapiolaPocket,routes:MetroRoute[],fit:Flig
     indexes.set(d.input,i)
     indexes.set(d.output,i)
   }
-  const last=inbound.stops.length-1
   const endTime=(d:Duty,offset:number,changes?:Adjustments)=>d.end+shift(d.output,offset,-1,changes)
   function timing(d:Duty,offset:number,changes?:Adjustments):Duty{
     if(!changes?.size)return d
@@ -118,13 +118,14 @@ export function tapiolaService(pocket:TapiolaPocket,routes:MetroRoute[],fit:Flig
   type Hold=(run:MetroRun,offset:number,index:number,until:number)=>void
   function reserve(run:MetroRun,offset:number,changes:Adjustments,hold:Hold){
     const westbound=inbound.runs[run.order]===run
-    const route=westbound?inbound:outbound,stop=westbound?last:0
+    const route=westbound?inbound:outbound,stop=route.tapiola
     const next=route.runs[(run.order+1)%route.runs.length],epoch=next.order?offset:offset+week
-    const depart=run.calls[stop].depart+offset+shift(run,offset,stop,changes)
-    const gap=next.calls[stop].depart+epoch-run.calls[stop].depart-offset
+    const depart=callAt(run,stop).depart+offset+shift(run,offset,stop,changes)
+    const gap=callAt(next,stop).depart+epoch-callAt(run,stop).depart-offset
     const guard=westbound?(ids.has(run)?first+60+dwell:60):ids.has(next)?60+merge+dwell:30+60+dwell
-    const wait=depart+Math.min(gap,guard)-next.calls[stop].depart
-    hold(next,epoch,stop-1,wait+(westbound?next.calls[stop-1].depart:next.start))
+    const wait=depart+Math.min(gap,guard)-callAt(next,stop).depart
+    const before=stop===next.first?-1:stop-1
+    hold(next,epoch,before,wait+(before<0?next.start:callAt(next,before).depart))
 
     const n=indexes.get(run)
     if(n===undefined)return
