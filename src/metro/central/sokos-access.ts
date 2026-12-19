@@ -1,4 +1,8 @@
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,RepeatWrapping,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {arcadeWindow} from './paving.js'
+import {orientedLift} from '../access/lift-car.js'
+import {joinStationContact} from '../access/street-portal.js'
+import {concourseSigns} from '../access/concourse-signs.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
 import type {StationContact} from '../access/walk-surface.js'
@@ -73,6 +77,21 @@ const west=ribs.at(-1)!.right,east=ribs.at(-2)!.right
 const joinSpan=Math.hypot(east[0]-west[0],east[2]-west[2])
 const j=2.75/joinSpan,near=west
 const far=point(west[0]+(east[0]-west[0])*j,west[1]+(east[1]-west[1])*j,west[2]+(east[2]-west[2])*j)
+// HSL marks S accessible via Sokos. The store car serves the basement
+// at S-market, not Kompassitaso. Its position inside the shop is a fit.
+const storeY=6.32,marketY=2.56,carU=6.6,carD=7.2,carDepth=1.07,side=.98
+const car=stair(carU,storeY,carD)
+const between=(a:Point,b:Point,t:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
+const atFork=(u:number)=>between(fork[0],fork[1],(u-run)/(local(fork[1])[0]-run))
+const upperDoor=carU+carDepth,lowerDoor=carU-carDepth
+const shopEdge=10.4
+const storeLobby=[atFork(upperDoor),atFork(shopEdge),stair(shopEdge,storeY,carD+side),stair(upperDoor,storeY,carD+side)]
+const topJamb=stair(upperDoor,storeY,carD-side)
+const basement=[stair(lowerDoor,marketY,carD-side),stair(lowerDoor,marketY,carD+side),
+  stair(-6.14,marketY,carD+side),stair(-4.04,marketY,carD-side)]
+const bend=[basement[3],basement[2],between(west,east,.56),between(west,east,.37)]
+const shaft=[topJamb,storeLobby[3],basement[1],basement[0]]
+const liftFloors=[storeLobby,basement,bend]
 export const sokosForumSeam={near,far,mid:point((near[0]+far[0])*.5,(near[1]+far[1])*.5,(near[2]+far[2])*.5)}
 export function sokosForumFoot(x:number,z:number){
   const u=(far[0]-near[0])/2.75,v=(far[2]-near[2])/2.75,a=x-near[0],b=z-near[2]
@@ -85,7 +104,9 @@ function projectedY(p:Point,q:Point,x:number,z:number){
 }
 export function sokosContains([x,y,z]:Point){
   if(polyXZ(fork,x,z)&&Math.abs(y-upperFloor(x,z))<.32)return true
+  if(liftFloors.some(poly=>Math.abs(y-poly[0][1])<.28&&polyXZ(poly,x,z)))return true
   const [u,d]=local([x,y,z])
+  if(y>=marketY-.06&&y<=storeY+.06&&Math.abs(u-carU)<carDepth&&Math.abs(d-carD)<.9)return true
   if(u>=-.01&&u<=run+.012&&Math.abs(d)<half+.02&&Math.abs(y-(lowerY+(riseTo-lowerY)*u/run))<.32)return true
   return segments.some((p,i)=>polyXZ(p,x,z)&&Math.abs(y-projectedY(route[i],route[i+1],x,z))<.39)
 }
@@ -98,10 +119,11 @@ const sokosAperture={vertices:xz(fork),y:[5.93,9.10] as const}
 // documented lower landing despite there being no corresponding wall.
 // Cut only the section above the walkable floor, not that whole slab.
 const slab:[number,number]=[4.235,4.265]
+export const sokosSlab=(poly:readonly Point[])=>({vertices:xz(poly),y:slab})
 const stairClear=(slab[0]-lowerY)/(riseTo-lowerY)*run
 export const sokosApertures=[
   sokosAperture,
-  {vertices:xz(segments.at(-1)!),y:slab},
+  ...[shaft,basement,bend,segments.at(-1)!].map(sokosSlab),
   {vertices:xz([stair(-.015,0,-half),stair(stairClear,0,-half),
     stair(stairClear,0,half),stair(-.015,0,half)]),y:slab},
 ]
@@ -115,7 +137,7 @@ function insideShader(poly:readonly Point[],name:string,plane:string){
   }).join('')
 }
 export function sokosTerrainCut(x?:number,z?:number,size=0){
-  if(x!==undefined&&z!==undefined&&(x>-393.4||x+size< -410||z>-26.7||z+size< -37.7))return ''
+  if(x!==undefined&&z!==undefined&&(x>-391||x+size< -411||z>-26.7||z+size< -42))return ''
   const stairWell=[stair(-.14,0,-half-.11),stair(run+.07,0,-half-.11),
     stair(run+.07,0,half+.11),stair(-.14,0,half+.11)]
 
@@ -124,7 +146,8 @@ export function sokosTerrainCut(x?:number,z?:number,size=0){
     return `dot(worldPos.xz-vec2(${x.toFixed(7)},${z.toFixed(7)}),vec2(${u.toFixed(7)},${v.toFixed(7)}))>.04`
   }
   return `{${insideShader(fork,'inside','worldPos')}${insideShader(stairWell,'well','worldPos')}
-    if(well||(inside&&!(${outside(e)}||${outside(s)})))discard;
+    ${insideShader(storeLobby,'store','worldPos')}${insideShader(shaft,'car','worldPos')}
+    if(store||car||well||(inside&&!(${outside(e)}||${outside(s)})))discard;
   }`
 }
 export function sokosSeaCut(){
@@ -132,9 +155,7 @@ export function sokosSeaCut(){
   return `{${insideShader(segments[0],'inside','vSurface')}if(inside)discard;}`
 }
 export const sokosStreetSight=([x,y,z]:Point)=>y>5.3&&polyXZ(fork,x,z)
-function sokosArtwork(group:Group){
-  // The operator survey describes 30 cm pale terrazzo specifically on
-  // the lower continuation. This is not evidence for either upper fork.
+function sokosArtwork(group:Group,triangles:readonly number[][]){
   const cloth=typeof document==='undefined'?undefined:document.createElement('canvas')
   if(!cloth)return ()=>{}
   cloth.width=cloth.height=64
@@ -149,33 +170,28 @@ function sokosArtwork(group:Group){
   pen.fillStyle='#7e7c73';pen.fillRect(0,0,1,64);pen.fillRect(0,0,64,1)
   const tile=new CanvasTexture(cloth)
   tile.colorSpace=SRGBColorSpace;tile.wrapS=tile.wrapT=RepeatWrapping;tile.anisotropy=4
-  const flooring=new Batch(([x,y,z])=>[x,y+.002,z],tile)
-  for(const [a,b,c,d] of segments){
-    const length=(Math.hypot(a[0]-b[0],a[2]-b[2])+Math.hypot(c[0]-d[0],c[2]-d[2]))/2
-    const width=(Math.hypot(a[0]-d[0],a[2]-d[2])+Math.hypot(b[0]-c[0],b[2]-c[2]))/2
-    flooring.quad(a,b,c,d,0xf3ede2,[.87,.82,.77,.87],length/.30,width/.30)
-  }
-  const fascia=document.createElement('canvas')
-  fascia.width=512;fascia.height=72
-  const ink=fascia.getContext('2d')
+  const flooring=new Batch(([x,y,z])=>[x,y+.002,z],tile,undefined,
+    ([x,,z])=>[(x*tx+z*tz)/.30,(z*tx-x*tz)/.30])
+  for(const [a,b,c,d] of [...segments,...liftFloors])flooring.quad(a,b,c,d,0xf3ede2,[.87,.82,.77,.87])
+  for(const [a,b,c] of triangles)flooring.quad(fork[a],fork[b],fork[c],fork[c],0xfffaeb)
   const disposals=[flooring.finish(group),()=>tile.dispose()]
+  const fascia=document.createElement('canvas')
+  fascia.width=768;fascia.height=96
+  const ink=fascia.getContext('2d')
   if(ink){
-    // The city museum's S photo shows a red station-information fascia in
-    // charcoal framing. The sign here identifies the real M entrance; it
-    // does not invent adjacent store openings or reproduce an old advert.
-    ink.fillStyle='#41403f';ink.fillRect(0,0,512,72)
-    ink.fillStyle='#963747';ink.fillRect(8,7,496,58)
-    ink.fillStyle='#fff2eb';ink.fillRect(17,14,43,43)
-    ink.font='bold 31px sans-serif';ink.fillStyle='#963747';ink.fillText('M',25,46)
-    ink.fillStyle='#fff2eb';ink.font='bold 17px sans-serif';ink.fillText('Asematunneli · Rautatientori',72,31)
-    ink.font='14px sans-serif';ink.fillText('Stationstunneln · Järnvägstorget',72,51)
+    ink.fillStyle='#242526';ink.fillRect(0,0,768,96)
+    ink.fillStyle='#fff9ea';ink.font='500 65px serif';ink.fillText('SOKOS',24,68)
+    ink.font='700 54px Manrope,Arial';ink.fillText('S-market',322,66)
+    ink.fillStyle='#94cd80';ink.fillText('24 h',610,66)
     const texture=new CanvasTexture(fascia);texture.colorSpace=SRGBColorSpace
     const sign=new Batch(p=>p,texture)
-    const p=(out:number,d:number,y:number):Point=>{
-      const [x,h,z]=doorPoint(s,out,d)
-      return [x,h+y,z]
+    for(const door of [e,s]){
+      const p=(d:number,y:number):Point=>{
+        const [x,h,z]=doorPoint(door,.81,d)
+        return [x,h+y,z]
+      }
+      sign.quad(p(2.24,3.13),p(-1.04,3.13),p(-1.04,3.54),p(2.24,3.54),0xffffff)
     }
-    sign.quad(p(.013,1.26,2.445),p(.013,-1.26,2.445),p(.013,-1.26,2.75),p(.013,1.26,2.75),0xffffff)
     disposals.push(sign.finish(group),()=>texture.dispose())
   }
   return ()=>disposals.forEach(d=>d())
@@ -184,18 +200,31 @@ function sokosArtwork(group:Group){
 export function createSokosWestAccess(openForum=false){
   const group=new Group(),g=new Batch(p=>p),glass=new Batch(p=>p)
   group.name='Rautatientori · shared Sokos E/S and west corridor'
-  const pale=0xcfc5b3,granite=0x9b7366,lining=0x8c8275,metal=0x5c5147,soffit=0xaaa18e,light=0xf6e8c9
+  const pale=0xcfc5b3,granite=0x9b7366,lining=0x8c8275,metal=0x5c5147,soffit=0x655f59,light=0xf6e8c9
   const h=(p:Point,dy:number):Point=>[p[0],p[1]+dy,p[2]]
   const wall=(a:Point,b:Point,tall:number,material:number)=>{
     const point=(p:Point,f:number)=>h(p,f)
     g.quad(point(a,-.08),point(b,-.08),point(b,.17),point(a,.17),0x6a5850)
-    g.quad(point(a,.17),point(b,.17),point(b,tall-.27),point(a,tall-.27),material,[.72,.75,1,1])
+    const count=Math.ceil(Math.hypot(a[0]-b[0],a[2]-b[2])/1.24)
+    for(let i=0;i<count;i++){
+      const left=between(a,b,i/count),right=between(a,b,(i+1)/count)
+      const panel=(l:number,r:number,tone:number)=>g.quad(h(left,l),h(right,l),h(right,r),h(left,r),tone,[.54,.59,1.10,1.05])
+      panel(.17,.68,material)
+      panel(.68,.707,0x423930)
+      panel(.707,tall-.34,material===lining?0x655b52:material)
+      panel(tall-.34,tall-.27,metal)
+      const [x,y,z]=left
+      g.box(x,y+.13,z,.039,tall-.36,.039,0x48433f)
+    }
     g.quad(point(a,tall-.27),point(b,tall-.27),point(b,tall),point(a,tall),0xb2a58f)
   }
   for(const [i,[a,b,c,d]] of segments.entries()){
     g.quad(a,b,c,d,pale);g.quad(h(a,2.77),h(b,2.77),h(c,2.77),h(d,2.77),soffit)
     wall(a,b,2.77,lining)
-    wall(openForum&&i===segments.length-1?sokosForumSeam.far:c,d,2.77,granite)
+    if(i===segments.length-1){
+      wall(openForum?sokosForumSeam.far:c,bend[3],2.77,granite)
+      wall(bend[2],d,2.77,granite)
+    }else wall(c,d,2.77,granite)
     // Original aluminum rib panels and luminous lenses from Ark-byroo p.80.
     // Sample the floor quad rather than the path bounding box at bends.
     const n=Math.ceil(Math.hypot(a[0]-b[0],a[2]-b[2])/1.44)
@@ -204,9 +233,14 @@ export function createSokosWestAccess(openForum=false){
       a[2]*(1-u)*(1-v)+b[2]*u*(1-v)+c[2]*u*v+d[2]*(1-u)*v]
     for(let j=0;j<n;j++){
       const u=(j+.5)/n
-      g.quad(p(u-.012,.07,2.735),p(u+.012,.07,2.735),p(u+.012,.93,2.735),p(u-.012,.93,2.735),0x635e53)
-      for(const v of [.17,.84])
-        g.quad(p(u-.014,v-.028,2.72),p(u+.014,v-.028,2.72),p(u+.014,v+.028,2.72),p(u-.014,v+.028,2.72),light)
+      const panel=(l:number,r:number,v:number,w:number,y:number,tone:number)=>
+        g.quad(p(u+l/n,v,y),p(u+r/n,v,y),p(u+r/n,w,y),p(u+l/n,w,y),tone)
+      panel(-.50,.50,.02,.98,2.75,0x969187)
+      for(let l=-4;l<=4;l++)panel(l/9-.008,l/9+.008,.02,.98,2.73,0x403e39)
+      for(const v of [.17,.84]){
+        panel(-.47,.47,v-.038,v+.038,2.718,0x484744)
+        panel(-.42,.42,v-.028,v+.028,2.707,light)
+      }
     }
   }
   const n=Math.ceil((riseTo-lowerY)/.176),dh=(riseTo-lowerY)/n
@@ -224,6 +258,11 @@ export function createSokosWestAccess(openForum=false){
   }
   g.quad(stair(0,lowerY+2.72,-half),stair(run,riseTo+2.72,-half),
     stair(run,riseTo+2.72,half),stair(0,lowerY+2.72,half),soffit)
+  for(let i=0;i<5;i++){
+    const u=.4+i*1.52
+    const lightAt=(s:number,v:number)=>stair(s,lowerY+(riseTo-lowerY)*s/run+2.665,v)
+    g.quad(lightAt(u,-1.34),lightAt(u+.11,-1.34),lightAt(u+.11,1.34),lightAt(u,1.34),0xfff8dd)
+  }
   // Bridge the slight differences at the modeled ceiling joins; without
   // these fascias a ray can see the daylight building through a 4 cm slit.
   const ca=stair(run,riseTo+2.72,-half),cb=stair(run,riseTo+2.72,half)
@@ -237,8 +276,66 @@ export function createSokosWestAccess(openForum=false){
     g.quad(h(p,2.76),h(q,2.76),h(r,2.76),h(r,2.76),0x676056)
   }
   for(let i=0;i<fork.length;i++){
-    if(i===1||i===4||i===6)continue // two surface apertures, single stair fork
+    if(i===0||i===1||i===4||i===6)continue
     wall(fork[i],fork[(i+1)%fork.length],2.76,lining)
+  }
+  wall(fork[0],storeLobby[0],2.76,lining)
+  wall(storeLobby[1],fork[1],2.76,lining)
+  wall(storeLobby[0],topJamb,2.76,metal)
+  wall(storeLobby[1],storeLobby[2],2.76,lining)
+  wall(storeLobby[2],storeLobby[3],2.76,metal)
+  wall(basement[1],basement[2],2.76,metal)
+  wall(basement[3],basement[0],2.76,lining)
+  wall(bend[1],bend[2],2.76,metal)
+  wall(bend[3],bend[0],2.76,lining)
+  for(const [a,b,c,d] of liftFloors){
+    g.quad(a,b,c,d,pale)
+    g.quad(h(a,2.76),h(b,2.76),h(c,2.76),h(d,2.76),0x726f6a)
+  }
+  const trim=new Batch(([u,y,d])=>stair(u,y,d))
+  for(const [a,b,c,d,y] of [[upperDoor,shopEdge,1.59,8.18,storeY],[-6.12,lowerDoor,6.22,8.18,marketY],[7.54,12.25,-2,1.54,storeY]]){
+    const len=b-a
+    for(let j=c+.18;j<d-.07;j+=.19)trim.box((a+b)*.5,y+2.67,j,len,.03,.155,0xaea697)
+    for(let j=c+.55;j<d-.1;j+=1.17)for(let u=a+.96;u<b-.25;u+=2.02)
+      trim.box(u,y+2.65,j,1.35,.028,.102,0xfffae7)
+  }
+  const shop=arcadeWindow('S-market')
+  shop.wall(stair(lowerDoor,marketY,8.154),stair(-6.14,marketY,8.154),2.65,g)
+  const store=arcadeWindow('SOKOS')
+  store.wall(stair(shopEdge-.03,storeY,1.66),stair(shopEdge-.03,storeY,7.99),2.65,g)
+  const storeLift=orientedLift({cx:0,cz:0,depth:carDepth,width:.89,door:.58,upperSide:1,levels:[storeY,marketY],
+    travel:4.2,name:'Sokos · S-market',cab:'Sokos',hint:'Hissi · Hiss',destinations:['S · Kaivokatu','K · Asematunneli']},
+    [car[0],car[2]],[tx,tz])
+  const signs=concourseSigns(g,'Rautatientori','Järnvägstorget')
+  for(const [u,y,k] of [[upperDoor,storeY,1],[lowerDoor,marketY,-1]]){
+    const [x,,z]=stair(u+k*.14,0,carD)
+    signs.face([x,z],[-tx*k,-tz*k],y+2.32,1.4,.36,'lift')
+    const a=stair(u,y+2.25,carD-side),b=stair(u,y+2.25,carD+side)
+    g.quad(a,b,h(b,.51),h(a,.51),metal)
+  }
+  const hang=(u:number,d:number,y:number,axis:XZ,w:number,front:Parameters<typeof signs.hanging>[4],back:Parameters<typeof signs.hanging>[5])=>{
+    const [x,,z]=stair(u,y,d)
+    signs.hanging([x,z],axis,y-.08,w,front,back,2.84)
+  }
+  hang(9.05,2,storeY,[-tz,tx],2.44,'lift',['E S','Sokos','Sokos','↑'])
+  hang(-4.94,4.87,marketY,[-tz,tx],1.76,'lift','platform')
+  hang(-1.3,carD,marketY,[tx,tz],1.81,['S','Sokos','Sokos','↑'],'platform')
+  for(const label of ['E','S'] as const){
+    const door=sokosEntrances[label],[a,b]=door.outward
+    signs.entrance({point:doorPoint(door,.51,0),outward:Math.atan2(a,-b),halfWidth:1.04},label)
+    const p=(n:number,d:number,y:number)=>h(doorPoint(door,n,d),y)
+    const [x,y,z]=doorPoint(door,-.082,0)
+    signs.face([x,z],[a,b],y+2.405,2.11,.296,[label,label==='E'?'Mannerheimintie':'Kaivokatu',
+      label==='E'?'Mannerheimvägen':'Brunnsgatan','↑'])
+    for(const d of [2.26,-1.06])
+      g.quad(p(.79,d,3.52),p(.79,d,3.09),p(.17,d,3.09),p(.17,d,3.52),metal)
+    g.quad(p(.79,2.26,3.09),p(.79,-1.06,3.09),p(.79,-1.06,3.56),p(.79,2.26,3.56),0x212429)
+    for(const z of [3.09,3.56])g.quad(p(.79,2.26,z),p(.17,2.26,z),p(.17,-1.06,z),p(.79,-1.06,z),metal)
+  }
+  for(const [n,[x,,z]] of route.slice(0,-1).entries()){
+    const [dx,dz]=norm(route[n+1][0]-x,route[n+1][2]-z)
+    const [u,h,v]=between(route[n],route[n+1],.35)
+    signs.hanging([u,v],[dx,dz],h-.03,2.58,['E S','Sokos','Sokos','↑'],'platform',2.76)
   }
   // 2025 north elevation: bronze/dark metal and shaded fixed panes. The
   // signs do not mark the adjacent false glass as an open public door.
@@ -250,11 +347,12 @@ export function createSokosWestAccess(openForum=false){
     }
     g.quad(p(0,-1.31,2.43),p(0,1.31,2.43),p(0,1.31,2.76),p(0,-1.31,2.76),0x3e3a34)
   }
-  const dispose=[g.finish(group),glass.finish(group)]
+  const dispose=[store.finish(group),shop.finish(group),trim.finish(group),signs.finish(group),g.finish(group),glass.finish(group)]
   const mat=(group.children.at(-1) as Mesh).material as MeshBasicMaterial
   mat.transparent=true;mat.opacity=.33;mat.depthWrite=false
   const probe=eastMeshProbe(group)
-  dispose.push(sokosArtwork(group))
+  group.add(storeLift.group)
+  dispose.push(storeLift.dispose,sokosArtwork(group,faces))
   const contact:StationContact={
     floor(from,x,z){
       const backing=(foot:Point,x:number,z:number)=>{
@@ -271,6 +369,6 @@ export function createSokosWestAccess(openForum=false){
     },
     obstructed(from,to){return probe.body(from,to,false)},
   }
-  return {group,contact,renderedFloor:probe.renderedFloor,
+  return {group,contact:joinStationContact(storeLift.contact,contact),renderedFloor:probe.renderedFloor,
     dispose(){dispose.forEach(d=>d());group.removeFromParent();group.clear()}}
 }

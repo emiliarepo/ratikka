@@ -1,3 +1,7 @@
+import {approach,geometry,geometryDir,platformModels,walkingRoom} from './fixtures/metro-geometry.mjs'
+import {centralBankContains,centralBankCut,centralLiftCuts,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
+import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
+import type {Plan} from '../web/metro/access/passage.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {StationWalkSurface,stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
@@ -110,4 +114,56 @@ test('F door sides, above-shaft pose, distant terrain and disabled branch remain
       obstructed:(p,q)=>f.contact.obstructed(p,q)||solidSokos.contact.obstructed(p,q)
     },p,-395.85,-38.10),undefined)
   }finally{f.dispose();solidSokos.dispose()}
+})
+
+test('Sokos S to the island and back via the store, Asematunneli and Kompassi lifts',{skip:!geometryDir},async()=>{
+  const city=geometry(['-3_-1','-2_-1'])
+  const doors=createCentralStreetPortals('light',true,true,true,true,true,true,true,true,true,true)
+  const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
+  const station=city.data.stations.find(s=>s.id==='1000103')!
+  const island=platformModels([station],'light',false,city.data.stations,new Map([[station.id,[centralBankCut(),...centralLiftCuts()]]]))
+  const start=walkingRoom(city,doors,{contact:bank.contact,contains:centralBankContains},island.obstacles)
+  const door=doors.find(d=>d.label==='S')!
+  try{
+    const fitted=await door.fitTile!(city.ground.tiles.get('-3_-1')!)
+    city.ground.tiles.set(fitted.key,fitted)
+    for(const offset of [-.14,.14]){
+      const direction=offset>0?1:0,w=start(door,offset,direction,1.72)
+      const stationIndex=city.service.routes[direction].stations.findIndex(s=>s.id===station.id)
+      function resume(){
+        const before=w.at()
+        w.resume()
+        assert.deepEqual(w.at(),before)
+      }
+      const store:Plan[]=[[-401.13,-29.85],[-403.40,-31.2],[-407.33,-36.62+offset]]
+      const underpass:Plan[]=[[-395.58,-45.12+offset],[-392.59,-40.99],[-388.74,-46.48],
+        [-377.77,-56.28],[-336.62,-58.1],[-315.69+offset,-58.17],[-315.68+offset,-73.7],[-319.65,-73.7],[-319.65,-84.7]]
+      const lower:Plan[]=[[-319.65+offset,-79],[-303.7+offset,-79],[-303.7+offset,-72],
+        [-302,-66.2],[-302.3+offset,-54],[-308.6,-55.5],[-312.18+offset,-55.45]]
+      const storeCar:Plan=[-405.06,-38.26+offset],aCar:Plan=[-320.05,-86.35],platformCar:Plan=[-312.18+offset,-53.7]
+      w.walk(store)
+      resume()
+      w.go(storeCar)
+      assert.equal(w.j.save(),null)
+      w.lift(7)
+      assert.ok(Math.abs(w.person.y-2.56)<.02)
+      w.go(underpass[0])
+      resume()
+      w.walk(underpass.slice(1))
+      assert.ok(Math.abs(w.person.y+.8)<.03)
+      if(w.j.mappedWalk?.contact.interaction?.(w.at())?.label==='Call lift')w.lift(10)
+      w.walk([[-319.65,-86.35],aCar,10,[-319.65,-86.35],...lower])
+      assert.ok(Math.abs(w.person.y+4.2)<.03)
+      resume()
+      w.walk([platformCar,18,[-312.18+offset,-51.4]])
+      assert.ok(w.j.nativePlatformFoot(direction,stationIndex,w.at()))
+      w.walk([platformCar,18,...lower.reverse(),[-319.65,-86.35],aCar,10,[-319.65,-86.35],...underpass.reverse(),storeCar,7,...store.reverse()])
+      w.go(approach(door.threshold,1.72,offset))
+      assert.deepEqual(w.crossings,['in S','out S'])
+    }
+  }finally{
+    island.dispose()
+    bank.dispose()
+    for(const d of new Map(doors.map(d=>[d.group,d])).values())d.dispose()
+  }
 })

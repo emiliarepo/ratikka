@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Box3,Raycaster,Vector3,type Group} from 'three';
 import {createKompassFinish,kompassFinishFloor,kompassFronts,kompassShopEdge,compactCompassCentre,compactCompassRing} from '../web/metro/central/kompass-finish.js';
+import {eastCompassStart} from '../web/metro/central/compass-side-bank.js';
 import {centralBankWorld,centralBankRun,createMappedCentralBank} from '../web/metro/central/mapped-bank.js';
 
 const end=37.94, floor=17.8;
@@ -17,7 +18,7 @@ test('lower Kompass finish adds no collision contract and never spans the main b
             assert.deepEqual(Object.keys(art).sort(),['dispose','group']);
             assert.equal(art.group.children.length,3, 'should be three batched visual meshes, not a draw per shop or tile');
             const bounds=new Box3().setFromObject(art.group);
-            assert.ok(bounds.min.x>=end-9&&bounds.max.x<=end+13);
+            assert.ok(bounds.min.x>=end-9&&Math.abs(bounds.max.x-end-20)<.13);
             assert.ok(bounds.min.y>=floor-1e-4);
             assert.ok(Math.max(-bounds.min.z,bounds.max.z)<13.2);
             const [east,north,south]=kompassFinishFloor(end);
@@ -35,9 +36,12 @@ test('photo-backed lower shopfronts are on the correct walls, beyond both moving
     assert.equal(hesburger.side,-1);
     assert.equal(kiosk.side,-1);
     assert.equal(candy.side,1);
-    assert.ok(kompassFronts.every(f=>end+f.start>39.6&&end+f.end<end+12.9));
+    assert.ok(kompassFronts.every(f=>end+f.start>39.6&&f.end<eastCompassStart));
     const art=createKompassFinish(p=>p,{end,floor,quality:'light'});
     try {
+        const fromRose:Point=[end+compactCompassCentre,floor+1.6,0];
+        const span=cast(art.group,fromRose,[0,0,1],14)[0].distance+cast(art.group,fromRose,[0,0,-1],14)[0].distance;
+        assert.ok(Math.abs(span-eastCompassStart)<1,'shopfronts and opposing stair banks should frame a square');
         for(const shop of kompassFronts){
             const x=end+(shop.start+shop.end)/2;
             assert.equal(cast(art.group,[x,floor+1.6,0],[0,0,shop.side],kompassShopEdge-.22).length,0);
@@ -46,9 +50,9 @@ test('photo-backed lower shopfronts are on the correct walls, beyond both moving
     } finally {art.dispose()}
 });
 
-test('the photo-proportioned Compass replaces only the decorative star; original support and entry volumes are unchanged',()=>{
+test('the Compass lies midway across the uninterrupted terrazzo between the two stair banks',()=>{
     const [main]=kompassFinishFloor(end);
-    assert.ok(compactCompassRing<3&&end+compactCompassCentre-3.74>main[0]&&end+compactCompassCentre+3.74<main[1]);
+    assert.ok(compactCompassRing<3&&compactCompassCentre>10&&compactCompassCentre<12&&end+compactCompassCentre+3.74<main[1]);
     const skin=createKompassFinish(p=>p,{end,floor,quality:'high'});
     const stage=createMappedCentralBank('light',true,new Set(['A','B']),true);
     try{
@@ -57,12 +61,12 @@ test('the photo-proportioned Compass replaces only the decorative star; original
         // Upper/lower surfaces must not overlap at the old patch edge.
         // Every sampled mosaic, edge and aisle point has one visual hit
         // with a continuous UV and exactly the same 7 mm visual rise.
-        for(const x of [end+2.7,end+3.57,end+3.60,end+6.55,end+11.61,end+11.65,end+12.1]){
+        for(const x of [end+2.7,end+3.57,end+3.60,end+6.55,end+11.61,end+11.65,end+12.1,end+15.37,end+19.5]){
             const hits=cast(skin.group,[x,floor+1,.27],[0,-1,0],2);
             assert.equal(hits.length,1,JSON.stringify({x,hits:hits.map(h=>h.point.y)}));
             const hit=hits[0];
             assert.ok(Math.abs(hit.point.y-floor-.007)<.00001);
-            assert.ok(hit.uv&&Math.abs(hit.uv.x-(x-end+9)/22)<.000001&&Math.abs(hit.uv.y-(.27+13.2)/26.4)<.000001);
+            assert.ok(hit.uv&&Math.abs(hit.uv.x-(x-end+9)/29)<.000001&&Math.abs(hit.uv.y-(.27+13.2)/26.4)<.000001);
         }
         const [x,y,z]=centralBankWorld([centralBankRun+compactCompassCentre,floor,0]);
         const measured=stage.contact.floor([x,y,z],x,z);

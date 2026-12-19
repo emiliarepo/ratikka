@@ -56,6 +56,7 @@ const ribbons=lasipalatsiFSpine.map(([x,y,z],i)=>{
 })
 const point=(p:readonly number[]):Point=>[p[0],p[1],p[2]]
 const segments=ribbons.slice(1).map((b,i)=>[point(ribbons[i][0]),point(b[0]),point(b[1]),point(ribbons[i][1])])
+export const lasipalatsiSokosFootprints=segments.slice(2)
 const inside=(p:readonly Point[],x:number,z:number)=>{
   let state=false
   for(let i=0,j=p.length-1;i<p.length;j=i++){

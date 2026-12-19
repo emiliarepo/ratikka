@@ -11,7 +11,7 @@ import {
 import {cutKaivotaloArcade} from './kaivotalo-opening.js'
 import {cutStreetShell} from '../access/shell-opening.js'
 import type {Tile} from '../../core/spatial.js'
-import {createSokosWestAccess,sokosEntrances,sokosBuilding,sokosApertures,sokosContains,
+import {createSokosWestAccess,sokosEntrances,sokosBuilding,sokosApertures,sokosSlab,sokosContains,
   sokosTerrainCut,sokosSeaCut,sokosStreetSight} from './sokos-access.js'
 import {
   createKaivotaloArcade,centralKaivotaloArcadeContains,kaivotaloArcadeHeight,kaivotaloArcadeStart,
@@ -21,13 +21,13 @@ import {createCentralTramIslandAccess,centralOId,centralOThreshold,centralOApron
 
 import {createLasipalatsiFAccess,lasipalatsiF,lasipalatsiFContains,
   lasipalatsiFTerrainCut,lasipalatsiFStreetSight,lasipalatsiFStreetApron,lasipalatsiPackedPavilion,
-  verifyLasipalatsiPavilion} from './lasipalatsi-access.js'
+  lasipalatsiSokosFootprints,verifyLasipalatsiPavilion} from './lasipalatsi-access.js'
 
 import {createForumCrossingStreetPortals} from './forum-crossing-street-portals.js'
 import {createSimonkatuDStreetPortals} from './forum-simonkatu-street-portals.js'
 
 import {createCentralEastStreetPortals} from './east-street-portals.js'
-import {centralCompassSeaCut} from './mapped-bank.js'
+import {centralCompassSeaCut,compassDepartures} from './mapped-bank.js'
 
 export function createCentralStreetPortals(quality:'light'|'high',includeKaivotalo:boolean,includeTramIsland=false,includeSokos=false,includeLasipalatsi=false,includeSimonkatu=false,includeEast=false,includeForumCrossing=false,includeEastL=false,includeEastJ=false,includeEastQ=false):readonly StreetPortal[]{
   const station=centralStreetStation,a=centralStreetThreshold
@@ -35,6 +35,7 @@ export function createCentralStreetPortals(quality:'light'|'high',includeKaivota
   const first:StreetPortal={...createCentralUpperAccess(quality,openBalcony,includeEast),station,entrance:centralStreetDoor,
     label:'A',surfaceKey:'12-0',streetName:'Asema-aukio / Stationsplatsen',
     threshold:{...a,outward:Math.atan2(a.outward[0],-a.outward[1])},
+    departureScreens:includeEast?compassDepartures:undefined,
     contains:centralUpperContains,terrainCut:centralTerrainCut,
     seaCut:()=>centralSeaCut()+(includeKaivotalo?centralCompassSeaCut():''),facadeHalfWidth:4.07,replaces:['b774580']}
   const withEast=(p:readonly StreetPortal[])=>includeEast?[...p,...createCentralEastStreetPortals(quality,includeEastL,includeEastJ,includeEastQ)]:p
@@ -78,12 +79,12 @@ export function createCentralStreetPortals(quality:'light'|'high',includeKaivota
   const fitTile=(tile:Tile)=>cutStreetShell(tile,{
     owner:sokosBuilding,tile:'-3_-1',sourceFaces:292,
     sourceSha256:'941944c96c59ba91af6e0b1e9ebcf4a96925f38bd225bbd91b370cb4c22ffa0a',
-    prisms:sokosApertures,
+    prisms:includeLasipalatsi?[...sokosApertures,...lasipalatsiSokosFootprints.map(sokosSlab)]:sokosApertures,
   })
   const doors=(['E','S'] as const).map((label):StreetPortal=>{
     const door=sokosEntrances[label],[x,y,z]=door.point,[u,v]=door.outward
     return {...sokos,station,entrance:door.id,label,surfaceKey:'12-0',
-      streetName:label==='E'?'Asema-aukio · Sokos':'Mannerheimintie · Sokos',roomName:'Sokos',
+      streetName:label==='E'?'Mannerheimintie · Sokos':'Kaivokatu · Sokos',roomName:'Sokos',
       streetStart:[x+u*1.72,y,z+v*1.72],
       threshold:{...door,outward:label==='E'?-2.2063492671461145:2.4778135134536914},facadeHalfWidth:1.32,
       // S's old shell footprint crosses the real sill by ~10cm. Its
