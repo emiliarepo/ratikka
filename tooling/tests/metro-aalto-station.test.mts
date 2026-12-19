@@ -6,6 +6,7 @@ import {aaltoAOuterContains,aaltoAOuterOwners,aaltoAShellContains,aaltoAShellOwn
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Ground,hydrate} from '../web/core/spatial.js'
+import {aaltoBThreshold} from '../web/metro/aalto/b-approach.js'
 import {aaltoACrossed,aaltoAFits,aaltoATestedCity,aaltoAPavement,aaltoAThreshold,localAaltoAApproach} from '../web/metro/aalto/a-approach.js'
 import {AALTO_SOUTHEAST,aaltoSouthCrossed,aaltoSouthPaving,aaltoSouthThreshold,allowAaltoSouth,fitAaltoSouthPassage} from '../web/metro/aalto/south-approach.js'
 import {aaltoSouthTerrainCut,aaltoSouthTerrainProbe,aaltoSouthWallOpening,fitAaltoSouthFacade} from '../web/metro/aalto/south-render.js'
@@ -60,6 +61,27 @@ test('A Bloc below-street hall and Tietotie street hall model the HSL levels rat
   assert.equal(b.aalto!.machines.filter(m=>m.s>=b.hall!.start&&m.s<=b.hall!.end).length,1)
   assert.equal(b.aalto!.machines.filter(m=>m.s>first.s+first.run&&m.s<second.s).length,1)
   assert.deepEqual(fit(1).map(r=>r.sample(r.length)),fit(0).map(r=>r.sample(r.length)))
+})
+
+test('Tietotie follows the long window to the transverse flight beside the two inclined lifts',()=>{
+  const {point:[x,y,z],outward}=aaltoBThreshold
+  const b=passage(station,{entrance:'n4104851062',x,y,z,bearing:outward},0)
+  const plan=b.aalto!,flight=plan.flights[0]
+  const local=(s:number,d:number)=>{
+    const p=nativePoint(b,s,d)
+    return [(p.x-x)*Math.cos(outward)+(p.z-z)*Math.sin(outward),
+      (p.z-z)*Math.cos(outward)-(p.x-x)*Math.sin(outward)]
+  }
+  for(const s of [5,10,15,20]){
+    const {neg,pos}=nativeEnvelope(b,plan,s)
+    const [l]=local(s,-neg),[r]=local(s,pos)
+    assert.ok(l>3&&l<3.48&&r< -2.96&&r> -3.55,`Room at ${s} m runs from ${l} to ${r}`)
+  }
+  for(const d of [0,.9,4.72,6.78]){
+    const [u,v]=local(flight.s,d)
+    assert.ok(u> -5.15&&u< -1.6,`Bank setback at ${d} m is ${u}`)
+    assert.ok(d<4?v>29&&v<33.7:v>23&&v<29)
+  }
 })
 
 test('each public Aalto threshold points outward; landings stay on the same continuous deck',()=>{

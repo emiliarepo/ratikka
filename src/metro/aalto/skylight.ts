@@ -87,7 +87,7 @@ function plantRoom(group:Group){
   return ()=>{done();sheet?.dispose()}
 }
 
-function reflectLindens(group:Group){
+export function reflectLindens(group:Group,pavilion=false){
   const window=group.children.at(-1)
   if(typeof document==='undefined'||!(window instanceof Mesh&&window.material instanceof MeshBasicMaterial))return
   const {limbs,cards}=model(species.indexOf('linden'))
@@ -108,7 +108,30 @@ function reflectLindens(group:Group){
       }
     }
   })
-  const shaderBody=`
+  const shaderBody=pavilion?`
+    bool end=glazing.z>35.48+.129*glazing.x;
+    vec3 n=end?normalize(vec3(-.129,0.,1.)):glazing.z<-.01&&abs(glazing.x)<3.27?vec3(0.,0.,-1.):vec3(1.,0.,0.);
+    vec3 dir=normalize(sight);
+    float incidence=dot(n,dir);
+    if(incidence<0.){
+      vec3 mirror=reflect(dir,n);
+      vec3 shade=mix(vec3(.015,.019,.027),vec3(.18,.28,.39),smoothstep(.06,.68,mirror.y));
+      vec3 facade=glazing+mirror*((47.58+.128*glazing.x-glazing.z)/max(.002,mirror.z-.128*mirror.x));
+      if(facade.x< -6.83&&facade.x> -31.4&&facade.y<10.65&&mirror.z>.0){
+        vec2 st=fract(facade.xy/vec2(1.82,3.54));
+        float window=step(.16,st.x)*step(st.x,.84)*step(.27,st.y)*step(st.y,.78);
+        shade=mix(vec3(.104,.043,.028),vec3(.021,.028,.034),window);
+      }
+      vec3 p=glazing+mirror*(end?(54.-glazing.z)/max(.002,mirror.z):(21.-glazing.x)/max(.002,mirror.x));
+      float a=end?p.x:p.z;
+      float trees=end?step(-5.,a)*step(a,9.):step(15.,a)*step(a,49.);
+      vec4 leaves=texture2D(campusLeaves,vec2(fract((a-1.6)/13.7),p.y/14.3));
+      shade=mix(shade,leaves.rgb,leaves.a*trees*step(.0,p.y)*step(p.y,14.3));
+      outgoingLight=shade;
+      diffuseColor.a=.61+.25*pow(1.+incidence,2.);
+    }else{
+      diffuseColor.a=.09+.17*pow(1.-incidence,2.);
+    }`:`
     vec3 n=normalize(vec3(0.,${lean},-${rise}));
     vec3 dir=normalize(sight);
     float incidence=dot(n,dir);
@@ -130,7 +153,10 @@ function reflectLindens(group:Group){
   window.material.onBeforeCompile=shader=>{
     shader.uniforms.campusLeaves={value:leaves}
     const vars='varying vec3 sight,glazing;\n'
-    shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',pavilion?`
+      #include <begin_vertex>
+      sight=position+modelViewMatrix[3].xyz*mat3(modelViewMatrix);
+      glazing=position;`:`
       #include <begin_vertex>
       vec2 axis=vec2(${dx},${dz});
       vec3 delta=position+modelViewMatrix[3].xyz*mat3(modelViewMatrix);

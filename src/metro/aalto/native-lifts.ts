@@ -14,7 +14,7 @@ export const campusBay={edge:3.68,end:7.85,depth:4.42,ceiling:3.42}
 export function liftBank(plan:AaltoLevels,f:AaltoFlight){
   const upper=f===plan.flights[0],inclined=upper&&plan.door==='B'
   const side=plan.door==='A'?-1:1
-  const shift=plan.door==='B'&&!upper?-1.45:0
+  const shift=plan.door==='B'&&!upper?-1.88:0
   const left=shift-2.06,right=shift+3.68
   const edge=side<0?left:right
   const offsets=inclined?[edge+1.04,edge+3.1]:[edge+side*1.15,edge+side*3.45]

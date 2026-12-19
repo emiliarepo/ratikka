@@ -14,7 +14,7 @@ function fit(route:PassageLayout){
   }
   const [left,right]=[project(-aaltoEndHalf),project(aaltoEndHalf)].sort((a,b)=>a.d-b.d)
   const toe=route.aalto!.landings[0],s=project(0).s
-  const begin=Math.max(s-5.8,toe)
+  const begin=Math.max(s-(end===0?14.35:5.8),toe)
   const point=(at:number,d:number)=>{
     const t=Math.max(0,1-Math.abs(at-s)/1.2)
     if(!t)return route.sample(at,d)

@@ -61,8 +61,8 @@ test('A Bloc, southeast and Tietotie connect to the island in both directions, i
         if(i===1)goals.push(at(10))
         for(const [j,f] of r.flights.entries()){
           const inclined=i>=2&&!j,end=f.s+f.run
-          const offset=i>=2?(j?(i===2?3.38:5.68):i===2?4.72:6.78):i===0?-3.21:-5.51
-          const d=lift?offset:(i>=2&&j?-1.45:0)+(reverse?.9:-.9)
+          const offset=i>=2?(j?(i===2?2.95:5.25):i===2?4.72:6.78):i===0?-3.21:-5.51
+          const d=lift?offset:(i>=2&&j?-1.88:0)+(reverse?.9:-.9)
           if(i>=2)goals.push(at(j?137:25))
           goals.push(at(f.s-1),at(f.s-.8,d))
           if(lift){
@@ -106,8 +106,9 @@ test('A Bloc, southeast and Tietotie connect to the island in both directions, i
       assert.deepEqual(walker.crossings,['in '+doors[i].label,'out '+doors[2-i].label])
     }
     const across=start(doors[2],.22,0,1.3)
-    const window:Plan=[-6925.85,-1738.90],outerLift:Plan=[-6925.72,-1729.61],steps:Plan=[-6919.41,-1733.99]
-    across.walk([window,outerLift,steps,window,approach(doors[2].threshold,1.3,-.18)])
+    const readers:Plan=[-6931.34,-1734.89],window:Plan=[-6927.23,-1742.18],turn:Plan=[-6925.85,-1738.90]
+    const outerLift:Plan=[-6926.56,-1736.63],steps:Plan=[-6921.61,-1739.37],corner:Plan=[-6923.23,-1743.18]
+    across.walk([readers,window,outerLift,steps,corner,turn,readers,approach(doors[2].threshold,1.3,-.18)])
     assert.deepEqual(across.crossings,['in B','out B'])
     doors[0].dispose();doors[2].dispose();island.dispose()
   })

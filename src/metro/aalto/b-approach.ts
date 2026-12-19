@@ -33,6 +33,25 @@ export function aaltoBFits(stations:readonly Station[],manifest:string|undefined
   return b?.x===-6947&&b.y===8.89&&b.z===-1720&&b.landing[0]===-6826.526&&b.landing[2]===-1643.607?s:undefined
 }
 export const aaltoBKeys=new Set(['-37_-9','-36_-9','-37_-10','-36_-10'])
+export function tietotiePaving(tile:Tile):Tile{
+  if(!aaltoBKeys.has(tile.key))return tile
+  const {factor,dim}=tile
+  let ground:Tile['ground']|undefined
+  const px=(v:number)=>Math.max(0,Math.min(dim,Math.round(v*factor)+1))
+  const left=px(-6954-tile.x),right=px(-6940-tile.x),near=px(-1725-tile.z),far=px(-1713-tile.z)
+  for(let i=near;i<far;i++)
+    for(let j=left;j<right;j++){
+      const k=i*dim+j
+      if(tile.ground[k])continue
+      const dx=tile.x+(j-.5)/factor-mouth[0],dz=tile.z+(i-.5)/factor-mouth[2]
+      const u=dx*cy+dz*sy,v=dz*cy-dx*sy
+      if(v< -5||v>.32||u< -6.68||u>3.91)continue
+      ground??=tile.ground.slice()
+      ground[k]=11
+    }
+  return ground?{...tile,ground}:tile
+}
+
 export function fitAaltoBWallTile<T extends Pick<Tile,'key'|'walls'>>(tile:T):T{
   const i=tile.walls?.findIndex(([id])=>id===aaltoTietotieBuilding)??-1
   if(!aaltoBKeys.has(tile.key)){

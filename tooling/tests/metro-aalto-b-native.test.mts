@@ -191,6 +191,16 @@ test('the actual B portal frame and original island end expose a clear eye-level
     site.position.set(x,y,z);site.rotation.y=-aaltoBThreshold.outward
     const shell=aaltoPortal(site,map,false,true,false,true)
     site.updateMatrixWorld()
+    function skyline(u:number,v:number){
+      const eye=new Vector3(u,9,v).applyMatrix4(site.matrixWorld)
+      const [hit]=new Raycaster(eye,new Vector3(0,-1,0)).intersectObject(site,true)
+      assert.ok(hit,`Missing Tietotie roof at ${u}, ${v}`)
+      return hit.point.y-y
+    }
+    assert.ok(skyline(3,35.2)<1.25)
+    assert.ok(skyline(3,23.5)>5.35)
+    assert.ok(skyline(-4.75,34.4)>5.35)
+    for(const u of [-2,0,2])assert.ok(skyline(u,-1.7)>4)
     for(const d of [-.66,0,.66])for(const h of [.14,1.62,2.20]){
       const from=new Vector3(...at(1.1,d,h)),to=new Vector3(...at(-.7,d,h)),v=to.sub(from)
       const hits=new Raycaster(from,v.clone().normalize(),0,v.length()).intersectObject(site,true)
