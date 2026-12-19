@@ -99,13 +99,18 @@ test('the 45° Sotkatie lifts meet a level passage beyond the three escalators',
     for(const {head:top,toe,d} of sotkatieLifts){
       const run=Math.hypot(top[0]-toe[0],top[2]-toe[2])
       assert.ok(Math.abs(run-drop)<.01,'Incline run '+run+' m, rise '+drop+' m')
-      for(let s=-57;s<-39;s+=.7){
+      const [x]=sotkatieLocal(top),[z]=sotkatieLocal(toe)
+      assert.ok(x< -10&&x> -12,'the lift doors sit back from the upper comb')
+      assert.ok(z-bottom>17&&z-bottom<21,'the level approach is about four passage widths long')
+      for(let s=-59;s<-43;s+=.7){
         const p=sotkatieWorld([s,-drop,d])
         assert.ok(sotkatieContains(p))
         assert.ok(Math.abs(probe.renderedFloor(p,p[0],p[2])!-p[1])<.035)
         assert.ok(Math.abs(portal.contact.floor(p,p[0],p[2])!-p[1])<.035)
       }
     }
+    const a=sotkatieWorld([-58,-drop,-4.73]),b=sotkatieWorld([-58,-drop,-2.74])
+    assert.equal(portal.contact.obstructed(a,b),true)
     const p=sotkatieWorld([-47,-drop,-4.73]),q=sotkatieWorld([-47,-drop,-2.74])
     assert.equal(portal.contact.obstructed(p,q),true)
     assert.equal(sotkatieContains(q),false)
@@ -125,7 +130,7 @@ test('every gauge contact agrees with the animated treads and independent landin
     }
     for(const [index,{d}] of sotkatieLifts.entries()){
       for(const top of [true,false]){
-        const sill=top?-5.8:-38.08,y=top?0:-drop,offset=top?.12:-.12
+        const sill=top?-10:-42.28,y=top?0:-drop,offset=top?.12:-.12
         const a=sotkatieWorld([sill+offset,y,d]),b=sotkatieWorld([sill-offset,y,d])
         assert.equal(portal.contact.obstructed(a,b),top?index===1:index===0)
       }
@@ -220,17 +225,28 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island
       assert.deepEqual(at(),halfwayDown)
       walk([plan(4.8,-16.93+side),plan(4.8,back-side)])
       galleryRide(back-side,'Lippuhalli · Biljetthall')
-      walk([plan(4.94,back-side),plan(4.94,-7.44)])
+      walk([plan(4.94,back-side),plan(4.94,-10+side),plan(11.04,-10+side)])
+      const recess=at()
+      walker.resume()
+      assert.deepEqual(at(),recess)
+      walk([plan(4.94,-10+side),plan(4.94,-7.44)])
       assert.ok(Math.abs(at()[1]-.34)<.005)
       const down=sotkatieLifts[direction].d+side,up=sotkatieLifts[1-direction].d-side
-      walk([plan(4.94,down),plan(-2,down),plan(-5,down)])
+      walk([plan(4.94,down),plan(-2,down),plan(-9.2,down)])
       if(direction)walker.lift(ride)
-      walk([plan(-6.77,down),ride,plan(-40,down),plan(-51,down+.37),plan(-47,down)])
+      walk([plan(-10.97,down),ride,plan(-44,down),plan(-51,down+.37),plan(-47,down)])
       const before=at()
       walker.resume()
       assert.deepEqual(at(),before)
       walk([plan(-60,down),plan(-66,down)])
       assert.equal(at()[1],-30)
+      const shoulder=direction?3.02:-9.46
+      walk([plan(-65,shoulder),plan(-61.8,shoulder)])
+      const angle=Math.atan2(tx,-tz)-walker.person.bearing
+      for(let i=0;i<38;i++)walker.step({forward:Math.cos(angle),right:Math.sin(angle)})
+      const [limit]=sotkatieLocal(at())
+      assert.ok(limit> -61.55&&limit< -61,'the island ends beside the lobby')
+      walk([plan(-65,shoulder)])
       const route=fixture.service.routes[direction],stop=route.stops.find(s=>s.station===door.station)!
       const cast=new Raycaster(),island=[door.group,model.group]
       for(const group of island)group.updateMatrixWorld(true)
@@ -252,9 +268,9 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island
       const sideOfIsland=direction?-5:5
       walk([deck(86,sideOfIsland),...mouths,deck(3,sideOfIsland),deck(3,-sideOfIsland),deck(86,-sideOfIsland)])
       assert.equal(at()[1],-30)
-      walk([plan(-66,up),plan(-51,up-.35),plan(-38.91,up)])
+      walk([plan(-66,up),plan(-51,up-.35),plan(-43.13,up)])
       if(direction)walker.lift(ride)
-      walk([plan(-37.11,up),ride,plan(-2,up)])
+      walk([plan(-41.31,up),ride,plan(-2,up)])
       assert.ok(Math.abs(at()[1]-.34)<.005)
       walk([plan(4,up),plan(4,.9+side),plan(1,.9+side),plan(-25,.9+side)])
       const halfway=at()[1]
