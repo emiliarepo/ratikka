@@ -4,8 +4,8 @@ type PortalName='A'|'B'|'C1'|'C2'
 // World uses ETRS-GK25 local X/Z; metres, N2000. Both ticket halls are at
 // street level. The pair of C door leaves are one named exit, not C and D.
 export const HERTSI_PORTALS={
-  A:{id:'n418089230',label:'A',position:[4724.831,11.85,-2784.315],street:'Hiihtomäentie / Skidbacksvägen'},
-  B:{id:'n418089231',label:'B',position:[4711.811,11.72,-2797.869],street:'Bussit / Bussar'},
+  A:{id:'n418089230',label:'A',position:[4724.831,11.85,-2784.315],street:'Bussit / Bussar'},
+  B:{id:'n418089231',label:'B',position:[4711.811,11.72,-2797.869],street:'Hiihtomäentie / Skidbacksvägen'},
   C1:{id:'n11665735058',label:'C',position:[4640.203,11.83,-2711.188],street:'Hertta'},
   C2:{id:'n11665735059',label:'C',position:[4635.835,11.85,-2716.222],street:'Hertta'},
 } satisfies Record<PortalName,{id:string;label:string;position:Point;street:string}>

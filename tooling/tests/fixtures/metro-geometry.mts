@@ -36,6 +36,10 @@ export function geometry(keys:string[]){
 }
 
 export function platformModels(...args:Parameters<typeof createStations>){
+  return withStationCanvas(()=>createStations(...args))
+}
+
+export function withStationCanvas<T>(build:()=>T){
   const before=Object.getOwnPropertyDescriptor(globalThis,'document')
   const pixels=(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)})
   const context=new Proxy({measureText:()=>({width:200}),createImageData:pixels,
@@ -44,7 +48,7 @@ export function platformModels(...args:Parameters<typeof createStations>){
     {get:(o,k)=>Reflect.has(o,k)?Reflect.get(o,k):()=>{}})
   const value={createElement:()=>({getContext:()=>context})}
   Object.defineProperty(globalThis,'document',{configurable:true,value})
-  try{return createStations(...args)}
+  try{return build()}
   finally{
     if(before)Object.defineProperty(globalThis,'document',before)
     else Reflect.deleteProperty(globalThis,'document')
@@ -62,9 +66,19 @@ export function walkingRoom({service,ground}:ReturnType<typeof geometry>,doors:r
   ground.passageContact=(from,x,z)=>portals.pavement(from,x,z)
   ground.passageSurface=portals
   const walks=new Map([...stations].map(id=>[id,stationWalk(portals.componentsAt(id),core)!]))
-  return function start(door:StreetPortal,offset=0,direction:DirectionId=0,start=1.6,time=47000){
-    const j=new MetroJourney(service,obstacles,undefined,walks)
-    const [x,z]=approach(door.threshold,start,offset),f=ground.surface(x,z)
+  return walkingNetwork({service,ground},obstacles,walks,portals)
+}
+
+type StreetDoor=Pick<StreetPortal,'entrance'|'station'|'threshold'|'label'>
+type Crossing=(from:Point,p:MetroJourney['person'],entering:boolean,station?:string)=>StreetDoor|undefined
+
+export function walkingNetwork({service,ground}:Pick<ReturnType<typeof geometry>,'service'|'ground'>,
+    obstacles:readonly Obstacle[],walks:ConstructorParameters<typeof MetroJourney>[3],
+    portals:Partial<Pick<StreetPortals,'streetLift'|'advanceStreetLifts'>>&{crossing:Crossing},
+    east?:ConstructorParameters<typeof MetroJourney>[2]){
+  return function start(door:StreetDoor,offset=0,direction:DirectionId=0,start=1.6,time=47000){
+    const j=new MetroJourney(service,obstacles,east,walks)
+    const [x,z]=approach(door.threshold,start,offset),f=ground.surface(x,z,east?door.threshold.point[1]:undefined)
     assert.ok(!f.blocked&&!f.missing,'Missing or blocked pavement at '+door.entrance)
     const person={x,y:f.y,z,bearing:door.threshold.outward+Math.PI,pitch:-.12}
     const at=():Point=>[person.x,person.y,person.z]
@@ -74,7 +88,7 @@ export function walkingRoom({service,ground}:ReturnType<typeof geometry>,doors:r
       const from=at()
       if(!inside){
         stepWalker<typeof person>(person,velocity,input,dt,ground)
-        portals.advanceStreetLifts(person,dt)
+        portals.advanceStreetLifts?.(person,dt)
         const hit=portals.crossing(from,person,true)
         if(hit){
           const index=service.routes[direction].stations.findIndex(s=>s.id===hit.station)
@@ -84,7 +98,7 @@ export function walkingRoom({service,ground}:ReturnType<typeof geometry>,doors:r
         }
       }else{
         j.advance(dt,input)
-        const hit=portals.crossing(from,person,false)
+        const hit=portals.crossing(from,person,false,j.station.id)
         if(hit){
           crossings.push('out '+hit.label)
           Object.assign(velocity,j.walkVelocity)
@@ -118,6 +132,6 @@ export function walkingRoom({service,ground}:ReturnType<typeof geometry>,doors:r
     function walk(path:readonly (Plan|number)[]){
       for(const goal of path)typeof goal==='number'?lift(goal):go(goal)
     }
-    return {j,person,at,step,go,lift,walk,crossings,call:()=>portals.streetLift(person,true)}
+    return {j,person,at,step,go,lift,walk,crossings,call:()=>portals.streetLift?.(person,true)}
   }
 }

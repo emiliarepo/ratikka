@@ -213,8 +213,10 @@ export class MetroClient {
     }
     if(atlas)for(const route of atlas.routes){
       if(points.some(p=>p.entrance===route.id))continue
-      const [x,y,z]=route.street
-      points.push({station:route.station,entrance:route.id,label:route.door,x,y,z,bearing:route.outward,key:'12-0'})
+      const gate=app.stage.sourceEast?.gates.find(g=>g.entrance===route.id)
+      const [x,y,z]=gate?.threshold.point??route.street
+      points.push({station:route.station,entrance:route.id,label:gate?.label??route.door,x,y,z,
+        bearing:gate?.threshold.outward??route.outward,key:'12-0'})
     }
     this.marketHallOnly=points.filter(p=>hakaniemiAccess(data.week,p.station,p.entrance,p.label)==='market-hall-only')
     // A public Narinkka pin requires its separately fitted physical east bank.
