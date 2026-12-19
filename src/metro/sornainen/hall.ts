@@ -3,14 +3,15 @@ import type {Tile} from '../../core/spatial.js'
 import type {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {passageFinish} from '../access/passage-finish.js'
-import type {StreetThreshold} from '../access/street-portal.js'
-import {add,dist,mix,normal,point,sample,unit,type Plan,type Passage} from '../access/passage.js'
+import type {StreetThreshold,DepartureScreen} from '../access/street-portal.js'
+import {add,dist,dot,mix,normal,point,sample,unit,type Plan,type Passage,type Section} from '../access/passage.js'
 import {contactShadows,validator} from '../kamppi/materials.js'
 import {clockHands} from '../east/kurvi-bank.js'
 import {Batch} from '../stations/frame.js'
 import {exitBoard} from '../stations/wayfinding.js'
 import {paint} from '../stations/finishes.js'
-import {bankHalf,lobbyWidth} from './north-apron.js'
+import {escalatorHeight} from '../escalator/index.js'
+import {bankHalf,lobbyWidth,bankPosts,stationBins} from './north-apron.js'
 import {kurviStreets,stairPartition,type kurviPassages} from './kurvi.js'
 
 function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSigns>,s:Passage){
@@ -51,9 +52,10 @@ function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSign
     const p=(x:number,y:number,d:number)=>point(add(add(centre,n,d),axis,x),h+y)
     for(const d of [-offset,offset]){
       const q=add(add(centre,n,d),axis,-.119)
+      const door=(v:number,h:number)=>p(-.124,h,d-v)
+      art.quad(door(-1.01,2.764),door(1.01,2.764),door(1.01,2.97),door(-1.01,2.97),0x363232,[1,.91,.41,.42])
       if(k>0)signs.face(q,axis,h+2.337,2.02,.22,'lift')
       else{
-        const door=(v:number,h:number)=>p(-.124,h,d-v)
         exits.quad(door(-1.01,2.31),door(1.01,2.31),door(1.01,2.561),door(-1.01,2.561),0xf5ebd7)
         art.quad(door(-1.01,2.561),door(1.01,2.561),door(1.01,2.764),door(-1.01,2.764),0xc42e1e)
       }
@@ -93,49 +95,31 @@ function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSign
 }
 
 const ink=0x202633,steel=0xa7acaa,glass=0x849b98,light=0xfffef5
-function gateFixtures(group:Group,gate:Passage,bins:Passage){
+const stairVoid=2.14
+function gateFixtures(group:Group,art:Batch,gate:Passage,bins:Passage){
   const n=normal(gate.axis),y=gate.y
-  const orient=(p:Plan,axis:Plan)=>new Batch(([d,h,v])=>point(add(add(p,axis,d),normal(axis),v),y+h))
-  const row=orient(gate.start,gate.axis),shade=contactShadows(p=>p)
-  const readers=[.029,.227,.410,.590,.773,.971].map(w=>sample(gate,.28,w))
+  const row=new Batch(([d,h,v])=>point(add(add(gate.start,gate.axis,d),n,v),y+h)),shade=contactShadows(p=>p)
+  const readers=[.029,.34,.66,.971].map(w=>sample(gate,.28,w))
   for(const [x,z] of readers){
     const d=gate.len*.28,v=(x-gate.start[0])*n[0]+(z-gate.start[1])*n[1]
     validator(row,d,v,.013)
     shade.shadow(x,z,y+.016,.48)
     row.box(d-.25,.012,v,.26,.002,.274,0x267dba)
   }
-  row.box(.105,2.88,0,.235,.085,2*lobbyWidth,0xa69e90)
-  row.box(.105,2.866,0,.043,.012,2*lobbyWidth-.17,light)
-  row.box(gate.len-.225,2.853,0,.243,.11,2*lobbyWidth,0x88857e)
-  row.box(gate.len-.225,2.84,0,.069,.011,2*lobbyWidth-.32,light)
-  const edge=unit(bins.poly[0],bins.poly[3]),outward=normal(edge)
-  const corner=add(sample(bins,.285,0),outward,-.36),sort=orient(corner,edge)
-  const obstacles=[...readers]
-  const colours=[0x4b947b,0xcd7f40]
-  for(const x of [-.314,.314]){
-    const cap=(i:number,v:number)=>[x+.299*Math.cos(i*Math.PI/14),1.01+.275*Math.sin(i*Math.PI/14),v] as [number,number,number]
-    sort.box(x,.005,0,.556,.086,.525,ink)
-    sort.box(x,.091,0,.598,.92,.544,0xf3f1e7)
-    for(let i=0;i<14;i++){
-      sort.quad(cap(i,-.272),cap(i+1,-.272),cap(i+1,.272),cap(i,.272),0xd6d4c8)
-      for(const v of [-.272,.272])sort.quad(cap(i,v),cap(i+1,v),[x,1.009,v],[x,1.009,v],0xe8e5d8)
-    }
-    sort.box(x,.95,-.283,.47,.108,.028,ink)
-    sort.box(x,.6,-.283,.412,.03,.021,0x4c4946)
-    sort.box(x,.548,-.283,.285,.017,.021,0x666560)
-    for(const dir of [-1,1]){
-      const v=x+dir*.053
-      sort.box(v,.33,-.282,.083,.116,.017,colours[dir===1?0:1])
-      sort.box(v,.445,-.282,.035,.038,.015,ink)
-    }
-    for(const k of [-.12,.12])obstacles.push(add(corner,edge,x+k))
+  for(const d of [.10,2.25,4.47]){
+    row.box(d,2.753,0,.24,.215,2*lobbyWidth,0xcac7bf)
+    const w=lobbyWidth-.05
+    row.quad([d-.04,2.748,-w],[d+.04,2.748,-w],[d+.04,2.748,w],[d-.04,2.748,w],light)
   }
-  for(const [x,z] of obstacles.slice(readers.length))shade.shadow(x,z,y+.011,.74,.57)
-  const clean=[shade.finish(group),row.finish(group),sort.finish(group)]
-  return {obstacles,dispose(){for(const f of clean)f()}}
+  for(const v of [-bankHalf,bankHalf])row.box(3.30,.015,v,3.8,.002,.018,0xd1c99e)
+  const atPost=bankPosts(art,sample(gate,1,.5),[-gate.axis[0],-gate.axis[1]],y)
+  const recycling=stationBins(group,y,bins.poly[0],bins.poly[3],.285)
+  const clean=[shade.finish(group),row.finish(group),recycling.dispose]
+  const blocked=(p:Plan)=>readers.some(r=>dist(r,p)<.36)||atPost(p)||recycling.blocked(p)
+  return {blocked,dispose(){for(const f of clean)f()}}
 }
 
-function maps(group:Group,art:Batch,sections:Passage[]){
+function maps(group:Group,art:Batch,floor:number,sections:Section[]){
   if(typeof document==='undefined')return ()=>{}
   const paper=paint(1536,512,c=>{
     c.fillStyle='#007aba'
@@ -203,9 +187,9 @@ function maps(group:Group,art:Batch,sections:Passage[]){
     }
   })
   const displays=new Batch(p=>p,paper)
-  for(const s of sections){
-    const u=unit(s.poly[1],s.poly[2]),n=normal(u),p=sample(s,.5,1)
-    const at=(d:number,h:number,v:number)=>point(add(add(p,u,d),n,v),s.y+h)
+  for(const [a,b] of sections){
+    const u=unit(a,b),n=normal(u),p=mix(a,b,.5)
+    const at=(d:number,h:number,v:number)=>point(add(add(p,u,d),n,v),floor+h)
     art.quad(at(-1.79,.815,.027),at(1.79,.815,.027),at(1.79,2.074,.027),at(-1.79,2.074,.027),steel)
     displays.quad(at(-1.75,.86,.036),at(1.75,.86,.036),at(1.75,2.03,.036),at(-1.75,2.03,.036),0xffffff)
     for(const x of [-1.79,1.79])
@@ -285,6 +269,27 @@ function glazing(group:Group,art:Batch,shops:Passage[],stairs:Passage){
   return ()=>{done();map.dispose()}
 }
 
+function stairSkirts(art:Batch,s:Passage){
+  const n=s.lanes.length
+  for(let i=1;i<n;i++){
+    if(s.lanes[i]&&s.lanes[i-1])continue
+    const edge=(t:number,belt:boolean)=>{
+      const h=belt?s.y+s.rise+escalatorHeight((1-t)*s.len,s.len,-s.rise)+.208:s.y+s.rise*t-.23
+      return point(sample(s,t,i/n),h)
+    }
+    for(let j=0;j<s.n;j++){
+      const a=j/s.n,b=(j+1)/s.n
+      art.quad(edge(a,false),edge(a,true),edge(b,true),edge(b,false),0x6b706e,[.36,1.02,1.1,.42])
+    }
+  }
+  const p=(t:number,v:number)=>point(sample(s,t,v),s.y+s.rise*t-.86)
+  art.quad(p(0,0),p(0,1),p(1,1),p(1,0),0x373a3c)
+  for(const t of [0,1]){
+    const y=s.y+s.rise*t
+    art.quad(p(t,0),p(t,1),point(sample(s,t,1),y),point(sample(s,t,0),y),0x535553)
+  }
+}
+
 function stairWindow(art:Batch,screens:Batch,finish:ReturnType<typeof passageFinish>,stair:Passage,hall:Passage,head:number){
   const upper=sample(stair,wellLength/stair.len,1),y=hall.y
   const inward=normal(stair.axis)
@@ -307,7 +312,7 @@ function stairWindow(art:Batch,screens:Batch,finish:ReturnType<typeof passageFin
   art.quad(p(0,0,head-.11),p(1,0,head-.11),p(1,0,top+head),p(0,0,head),0xb6b8af)
 }
 
-function lighting(group:Group,sections:Passage[],head:number){
+function lighting(group:Group,main:Passage[],east:Passage[],head:number){
   if(typeof document==='undefined')return ()=>{}
   const bloom=paint(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64)
@@ -319,9 +324,9 @@ function lighting(group:Group,sections:Passage[],head:number){
     c.fillRect(0,0,128,128)
   })
   const pools=new Batch(p=>p,bloom)
-  for(const s of sections){
+  for(const s of [...main,...east]){
     if(s.kind==='street'||s.kind==='landing')continue
-    const t=s===sections[1]?1:Math.max(s.open??0,s===sections[2]?wellLength:0)/s.len
+    const t=s===main[1]?1:Math.max(s.open??0,s===main[2]?wellLength:0)/s.len
     if(t>=1)continue
     const count=Math.max(1,Math.round((1-t)*s.len/2.82))
     const p=(u:number,v:number,h:number)=>point(sample(s,u,v),s.y+s.rise*u+h)
@@ -333,8 +338,9 @@ function lighting(group:Group,sections:Passage[],head:number){
       const reach=Math.min(.74/s.len,bay)
       pool(m-reach,m+reach,.01,.99,head-(shaft?.218:.036),0xfff9df)
       if(!s.step){
-        pool(m-bay,m+bay,.016,.984,.008,0xfffcf4)
-        for(const v of [.15,.78])pool(m-bay,m+bay,v-.075,v+.075,.008,0xfffcf4)
+        const floor=s===main[11]?.015:.008
+        pool(m-bay,m+bay,.016,.984,floor,0xfffcf4)
+        for(const v of [.15,.78])pool(m-bay,m+bay,v-.075,v+.075,floor,0xfffcf4)
       }
       for(const v of [0,1] as const)if(s.walls[v]){
         const d=v===0?.008:.992
@@ -346,6 +352,15 @@ function lighting(group:Group,sections:Passage[],head:number){
         }
       }
     }
+  }
+  const bank=main[12],n=normal(bank.axis)
+  const glow=(x:number,y:number,d:number)=>point(add(add(bank.start,bank.axis,x),n,d),bank.y+y)
+  for(const [i,lane] of bank.lanes.entries()){
+    const tint=lane===1?0x4dffcf:0xff483a,d=(i-1)*bank.laneWidth
+    const light=(v:number,h:number)=>glow(-.393,h,d+v)
+    pools.quad(light(-.53,1.97),light(.53,1.97),light(.53,3.01),light(-.53,3.01),tint)
+    const floor=(x:number,v:number)=>glow(x,.017,d+v)
+    pools.quad(floor(-.1,-.38),floor(-.1,.38),floor(-3.48,.38),floor(-3.48,-.38),tint)
   }
   const done=pools.finish(group,.175)
   return ()=>{done();bloom.dispose()}
@@ -392,37 +407,12 @@ function ticketHall(group:Group,art:Batch,main:Passage[]){
     panel(half-.24,half-.108,.967,.997,.067,0xdedbcf)
     panel(-half,half,.013,.028,.027,steel)
   }
-  const map=typeof document==='undefined'?undefined:paint(768,392,c=>{
-    c.fillStyle='#086eaf'
-    c.fillRect(0,0,768,392)
-    for(const [i,[line,fi,sv]] of [['M1','Vuosaari','Nordsjö'],['M2','Mellunmäki','Mellungsbacka'],
-      ['M1','Kivenlahti','Stensvik'],['M2','Tapiola','Hagalund']].entries()){
-      const y=98*i
-      c.fillStyle=i%2?'#164578':'#16578e'
-      c.fillRect(0,y+1,768,96)
-      c.fillStyle='#fff'
-      c.font='bold 59px Arial'
-      c.fillText(line,20,y+65)
-      c.font='bold 46px Arial'
-      c.fillText(fi,157,y+47)
-      c.font='34px Arial'
-      c.fillText(sv,157,y+84)
-    }
-  })
-  const screen=new Batch(p=>p,map),p=edge(main[10],.63,0)
-  const corner=(x:number,y:number,d:number)=>p(x,y,d+(y-2.27)*.19)
-  for(const k of [-1,1]){
-    const x=k*.55
-    art.quad(p(x,2.35,.03),p(x,2.35,.2),p(x,2.75,.28),p(x,2.75,.03),ink)
-  }
-  art.quad(corner(-.72,2.113,.202),corner(.72,2.113,.202),corner(.72,2.864,.202),corner(-.72,2.864,.202),ink)
-  screen.quad(corner(.683,2.147,.206),corner(-.683,2.147,.206),corner(-.683,2.83,.206),corner(.683,2.83,.206),0xffffff)
-  const trim=doors.finish(group),board=screen.finish(group)
-  return ()=>{trim();board();brushed?.dispose();map?.dispose()}
+  const trim=doors.finish(group)
+  return ()=>{trim();brushed?.dispose()}
 }
 
 function stationClock(group:Group,art:Batch,gate:Passage){
-  const base=sample(gate,.15,.461),axis=gate.axis,n=normal(axis),h=gate.y
+  const base=sample(gate,.15,.514),axis=gate.axis,n=normal(axis),h=gate.y
   const p=(a:number,size:number,m:number)=>point(add(add(base,n,Math.sin(a)*size),axis,m),h+2.552+Math.cos(a)*size)
   const clocks=[-1,1].map(k=>{
     const [x,z]=add(base,axis,.088*k)
@@ -442,14 +432,133 @@ function stationClock(group:Group,art:Batch,gate:Passage){
   return {update(time:number){for(const c of clocks)c.update(time)},dispose(){for(const c of clocks)c.dispose()}}
 }
 
+function hallPanels(group:Group,art:Batch,head:number){
+  const panel=typeof document==='undefined'?undefined:paint(256,512,c=>{
+    const wash=c.createLinearGradient(0,0,0,512)
+    for(const [stop,colour] of [[0,'#86827f'],[.11,'#e1e0df'],[.46,'#fffdfa'],[.89,'#dfdedf'],[1,'#73706d']] as const)
+      wash.addColorStop(stop,colour)
+    c.fillStyle=wash
+    c.fillRect(0,0,256,512)
+    for(let i=0;i<3200;i++){
+      c.fillStyle=i%2?'#ffffff05':'#392f3005'
+      c.fillRect(i*131%256,(i*i*73+Math.floor(i/17)*83)%512,3,7)
+    }
+    c.fillStyle='#2421239e'
+    c.fillRect(0,0,2,512)
+    c.fillRect(0,126,256,2)
+    c.fillStyle='#faf9e527'
+    c.fillRect(2,0,1,512)
+    c.fillRect(0,128,256,1)
+  })
+  const fins=typeof document==='undefined'?undefined:paint(256,512,c=>{
+    const tint=c.createLinearGradient(0,0,0,512)
+    for(const [stop,colour] of [[0,'#83807d'],[.47,'#b5b2ae'],[.5,'#fffdef'],[.53,'#b5b2ae'],[1,'#83807d']] as const)
+      tint.addColorStop(stop,colour)
+    c.fillStyle=tint
+    c.fillRect(0,0,256,512)
+    c.fillStyle='#30312f53'
+    for(let i=0;i<512;i+=16)c.fillRect(0,i,256,5)
+    c.fillRect(0,0,1,512)
+    c.fillStyle='#424144'
+    c.fillRect(0,248,256,16)
+    c.fillStyle='#fffefc'
+    c.fillRect(0,250,256,12)
+  })
+  const walls=new Batch(p=>p,panel)
+  const ceilings=new Map<Plan,Batch>()
+  function ceiling(s:Passage,axis:Plan,start=0,extra=0){
+    const from=start/s.len,across=normal(axis)
+    const roof=ceilings.get(axis)??new Batch(p=>p,fins,undefined,([x,,z])=>[dot(across,[x,z])/1.34,dot(axis,[x,z])/2.56])
+    ceilings.set(axis,roof)
+    const [a,b,c,d]=[sample(s,from,0),sample(s,from,1),s.poly[2],s.poly[3]]
+    const quad=(u:number,v:number,t:number,w:number)=>{
+      const x=mix(a,b,t),y=mix(a,b,w),z=mix(d,c,w),r=mix(d,c,t)
+      roof.quad(point(x,u),point(y,u),point(z,v),point(r,v),0xffffff,[t===0?.73:1,w===1?.73:1,w===1?.73:1,t===0?.73:1])
+    }
+    const low=s.y+head+s.rise*from,high=s.y+head+s.rise
+    const u=low+(s.step?0:extra),v=high+extra
+    for(const [t,w] of [[0,.09],[.09,.91],[.91,1]])quad(u,v,t,w)
+    if(extra){
+      for(const side of [0,1] as const)if(s.step||s.walls[side]){
+        const x=sample(s,from,side),z=sample(s,1,side)
+        art.quad(point(x,low),point(z,high),point(z,v),point(x,u),0xc7c3b9,[.84,.85,.58,.63])
+      }
+    }
+  }
+  function draw(s:Passage,pale:boolean,paid:boolean){
+    for(const side of [0,1] as const){
+      if(!s.walls[side])continue
+      const a=sample(s,0,side),b=sample(s,1,side),length=dist(a,b)
+      const n=normal(unit(a,b)),sign=side?1:-1
+      const pt=(t:number,h:number,d=0)=>point(add(mix(a,b,t),n,d*sign),s.y+h)
+      const colour=pale?0xc2bdb2:paid?0x4c423e:0x544945
+      const bays=Math.max(1,Math.round(length/1.16))
+      for(let j=0;j<bays;j++){
+        const u=j/bays,v=(j+1)/bays
+        const l=(t:number)=>.76+.18*Math.cos(length*t*2.35)+.035*Math.sin(j*4.2)
+        walls.quad(pt(u,.064),pt(v,.064),pt(v,head),pt(u,head),colour,[l(u)*.75,l(v)*.75,l(v)*1.3,l(u)*1.3])
+      }
+      art.quad(pt(0,-.045),pt(1,-.045),pt(1,.064),pt(0,.064),0x726f69)
+      art.quad(pt(0,.003),pt(1,.003),pt(1,.003,.048),pt(0,.003,.048),0x201c1c,[.56,.54,.79,.78])
+    }
+  }
+  return {draw,ceiling,finish(){
+    const release=[walls.finish(group),...[...ceilings.values()].map(roof=>roof.finish(group))]
+    return ()=>{for(const drop of release)drop();panel?.dispose();fins?.dispose()}
+  }}
+}
+
+function floorGuides(art:Batch,main:Passage[],s:Passage[]){
+  const gate=main[11],h=gate.y
+  function strip(a:Plan,b:Plan,l:number,r:number,y:number,tint:number){
+    const n=normal(unit(a,b)),p=(u:Plan,t:number)=>point(add(u,n,t),h+y)
+    art.quad(p(a,l),p(a,r),p(b,r),p(b,l),tint)
+  }
+  function guide(...path:Plan[]){
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i],u=unit(a,b)
+      strip(add(a,u,-.042),add(b,u,.042),-.107,.107,.005,0xb7b6ac)
+      strip(add(a,u,-.048),add(b,u,.048),-.095,.095,.006,0x444145)
+    }
+  }
+  const [a,b]=gate.poly
+  function tactile(a:Plan,b:Plan,start:number){
+    const axis=unit(a,b),n=normal(axis),count=Math.round(dist(a,b)/.09)
+    for(let i=0;i<count;i++){
+      const m=mix(a,b,(i+.5)/count)
+      const p=(u:number,v:number)=>point(add(add(m,n,u+start),axis,v),h+.013)
+      for(const x of [0,.072,.144])art.quad(p(x,-.018),p(x,.018),p(x+.032,.018),p(x+.032,-.018),0xb4b3ad,[.58,.69,1,.95])
+    }
+  }
+  tactile(a,b,.09)
+  for(const [start,end,c] of [[0,.264,0x46454a],[.264,.278,0xe3b83c],[.278,1,0x625e60]]){
+    const p=(u:number,v:number)=>point(sample(gate,u,v),h+.011)
+    art.quad(p(start,0),p(start,1),p(end,1),p(end,0),c,[.57,.82,1,.87])
+  }
+  const atA:Plan=[835.76,-1997.54],turn:Plan=[835.18,-2004.78],cross:Plan=[851.69,-2000.37],south:Plan=[870.15,-1973.28]
+  guide(mix(a,b,.5),[810.83,-2002.54],turn,[846.66,-2005.07],cross,south,[884.5,-1971],[889.83,-1965.12],[891.18,-1964.11],sample(s[18],1,.5))
+  guide(main[3].start,atA,add(sample(s[4],0,.63),normal(unit(s[4].poly[0],s[4].poly[1])),.86))
+  guide(atA,turn)
+  guide(cross,sample(s[6],1,.5))
+  guide(south,[868.6,-1970.49],sample(s[12],1,.5))
+  strip(s[4].poly[0],s[4].poly[1],0,.86,.009,0x535052)
+  for(const part of [main[2],s[6],s[12],s[18]]){
+    const [a,b]=[part.poly[3],part.poly[2]]
+    strip(a,b,0,.51,.009,0x535052)
+    strip(a,b,.51,.52,.01,0xbeb9ac)
+    tactile(a,b,.28)
+  }
+}
+
 export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurviPassages>,head:number,threshold:StreetThreshold,tile:Tile){
   const art=new Batch(p=>p),screens=new Batch(p=>p),signs=concourseSigns(art,'Sörnäinen','Sörnäs')
   const s=east.sections
   const facade=passageFinish(art,{stone:0xd3cfc1,way:0x413f41,walls:0x50443e,ceiling:0x9c988e},head)
   const vault=passageFinish(art,{stone:0x67615a,way:0x424248,walls:0x302938,ceiling:0x342f30},head)
   const shops=[main[6],s[22]]
+  const lining=hallPanels(group,art,head)
   stairWindow(art,screens,facade,main[2],main[6],head)
-  const street=streetSigns(group,art,signs,tile),frames=[street.entrance(threshold,'A')]
+  const street=streetSigns(group,art,signs,tile),frames=[street.entrance(threshold,'A',main[0])]
   for(const part of [...main,...s]){
     if(part.kind==='landing'){
       facade.finish({...part,walls:[false,false]})
@@ -461,13 +570,38 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
       }
       continue
     }
-    if(part===main[12]||part===main[11]){vault.finish(part);continue}
-    facade.finish(part,undefined,part===main[1]?part.len:part===main[2]?wellLength:0)
+    if(part.lanes.length>1)stairSkirts(art,part)
+    if(part===main[12]){vault.finish(part);continue}
+    if(part.kind==='hall'){
+      const lobby=part===main[1],gate=part===main[11]
+      facade.finish({...part,kind:'landing',walls:[false,false]},undefined,part.len)
+      if(lobby)continue
+      const axis=gate||part===main[10]?main[12].axis:s.indexOf(part)>=22?s[22].axis:main[2].axis
+      const high=part===main[3]||part===main[4]||part===main[5]
+      lining.ceiling(part,axis,0,high?stairVoid:0)
+      if(part===main[5]){
+        const [a,,,b]=part.poly,y=part.y+head
+        art.quad(point(a,y),point(b,y),point(b,y+stairVoid),point(a,y+stairVoid),0xc7c3b9)
+        const c=part.poly[2]
+        art.quad(point(b,y),point(c,y),point(c,y+stairVoid),point(b,y+stairVoid),0xbab9b2)
+      }
+      lining.draw(part,high||part===s[4]||part===s[5],gate)
+      continue
+    }
+    if(part===main[2]||part===s[6]){
+      const start=part===main[2]?wellLength:0
+      facade.finish(part,undefined,part.len)
+      lining.ceiling(part,main[2].axis,start,part===main[2]?stairVoid:0)
+      for(const v of [0,1] as const)if(part.walls[v])
+        facade.wall(sample(part,start/part.len,v),sample(part,1,v),part.y+part.rise*start/part.len,part.y+part.rise,'light')
+      continue
+    }
+    facade.finish(part)
   }
   for(const {a,b,y} of east.caps)facade.wall(a,b,y,y,'light')
-  for(const {door,at,rim,y,axis} of east.entrances){
+  for(const {door,at,rim,y,axis,street:approach} of east.entrances){
     const open=door.label==='D'||door.label==='E'
-    frames.push(street.entrance(door.threshold,door.label))
+    frames.push(street.entrance(door.threshold,door.label,approach))
     if(door.label==='C'){
       const p=(v:number,h:number,d:number)=>point(add(at(3.80-d),normal(axis),v),y+h)
       art.quad(p(-.68,1.31,.04),p(.68,1.31,.04),p(.68,1.97,.04),p(-.68,1.97,.04),ink)
@@ -529,34 +663,43 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
   }
   const signals=bankSignals(group,art,signs,main[12])
   const gate=main[11],h=gate.y
-  const fixtures=gateFixtures(group,gate,main[10])
-  for(const [start,end,c] of [[0,.26,0x46454a],[.26,.295,0xe3b83c],[.295,1,0x56545a]]){
-    const p=(u:number,v:number)=>point(sample(gate,u,v),h+.011)
-    art.quad(p(start,0),p(start,1),p(end,1),p(end,0),c,[.63,.69,.97,.85])
-  }
-  for(const [a,b] of [[s[19].start,sample(main[5],.62,.5)],[sample(s[4],1,.5),sample(main[5],.24,.5)],
-                      [s[21].start,sample(s[20],.5,.5)],[sample(s[24],.5,0),sample(s[24],.5,.5)]]){
-    const n=normal(unit(a,b)),p=(u:Plan,t:number)=>point(add(u,n,t),h+.009)
-    art.quad(p(a,-.087),p(a,.087),p(b,.087),p(b,-.087),0x413f41)
-  }
+  const fixtures=gateFixtures(group,art,gate,main[10])
+  floorGuides(art,main,s)
   const board=(part:Passage,t:number,exit:Parameters<typeof signs.hanging>[5],width=2.76,reverse=false)=>{
     const [x,z]=part.axis
     signs.hanging(sample(part,t,.5),reverse?[-x,-z]:part.axis,part.y,width,'platform',exit,head)
   }
-  board(main[8],.68,['A–E','Hämeentie','Tavastvägen','↑'],5.31)
+  const [fi,sv]=kurviStreets.A
+  const streets=kurviStreets.C.map((name,i)=>name+' · '+kurviStreets.D[i])
+  board(main[8],.68,['A–E',fi+' · '+streets[0],sv+' · '+streets[1],'↑'],5.31)
   signs.hanging(sample(s[5],.38,.5),s[5].axis,s[5].y,2.18,'name',['C',...kurviStreets.C,'↑'])
-  board(main[3],.47,['A',...kurviStreets.A,'↑'],2.52)
-  board(s[4],.45,['B',...kurviStreets.B,'↑'],2.72)
-  board(s[19],.54,['C–E','Hämeentie','Tavastvägen','↑'],3.09,true)
+  const b=east.entrances[0]
+  const wall=unit(main[3].poly[0],main[4].poly[3]),p=mix(main[3].poly[0],main[4].poly[3],.5)
+  const face=normal(wall),at=(x:number,y:number)=>point(add(add(p,wall,x),face,-.03),h+y)
+  art.quad(at(-1.51,2.31),at(1.51,2.31),at(1.51,2.73),at(-1.51,2.73),ink)
+  signs.face(add(p,face,-.041),face,h+2.34,2.96,.36,['A',...kurviStreets.A,'→'])
+  const [x,z]=s[4].poly[3]
+  art.box(x,h,z,.129,head,.129,steel)
+  signs.hanging(b.at(2.31),b.axis,h,3.72,'platform',['B',...kurviStreets.B,'↑'],head)
+  board(s[19],.54,['C–E',streets[0],streets[1],'↑'],3.42,true)
   board(s[21],.48,['C',...kurviStreets.C,'↑'],2.8,true)
-  board(s[22],.64,['D E','Hämeentie','Tavastvägen','↑'],3.13,true)
+  board(s[22],.64,['D E',streets[0],streets[1],'↑'],3.42,true)
   board(s[25],.57,['E',...kurviStreets.E,'↑'],2.92,true)
-  signs.hanging([836.64,-2001.4],[0,1],h,3.54,['A B','Vaasanpuistikko','Vasaskvären','↑'],'platform')
+  board(s[27],.36,['E',...kurviStreets.E,'↑'],2.68,true)
+  signs.hanging([836.64,-2001.4],[0,1],h,3.54,['A B',fi,sv,'↑'],'platform',head+stairVoid)
   signs.hanging([867.46,-1970.35],[-1,0],h,2.18,['D',...kurviStreets.D,'↑'],'platform')
   const clock=stationClock(group,art,gate)
-  const release=[signals,ticketHall(group,art,main),lighting(group,[...main,...s],head),...frames,street.finish(),
+  const directory=[main[7],s[22],s[19],s[25]].map<Section>(p=>[p.poly[1],p.poly[2]])
+  directory.push([main[4].poly[3],main[3].poly[0]],[main[9].poly[3],sample(main[9],.566,0)])
+  const release=[signals,lining.finish(),ticketHall(group,art,main),lighting(group,main,s,head),...frames,street.finish(),
     fixtures.dispose,screens.finish(group,.45),pavilion(group,art,main[1],main[2]),
-    maps(group,art,[main[7],s[22],s[19]]),glazing(group,art,shops,s[6]),art.finish(group),facade.disposeWith(group),
+    maps(group,art,h,directory),glazing(group,art,shops,s[6]),art.finish(group),facade.disposeWith(group),
     vault.disposeWith(group),signs.finish(group),clock.dispose]
-  return {obstacles:fixtures.obstacles,update:clock.update,dispose(){for(const f of release)f()}}
+  const display=(a:Plan,b:Plan,t:number,width:number,height:number):DepartureScreen=>{
+    const [dx,dz]=unit(a,b)
+    return {wall:true,at:point(mix(a,b,t),h+height),width,bearing:Math.atan2(dz,dx)}
+  }
+  const departureScreens=[display(main[10].poly[3],main[10].poly[0],.28,1.26,2.14),
+    display(s[4].poly[0],east.doorB[0],.5,1.05,1.53)]
+  return {blocked:fixtures.blocked,departureScreens,update:clock.update,dispose(){for(const f of release)f()}}
 }

@@ -41,7 +41,7 @@ export function kurviLifts(hall:number,b:ReturnType<typeof kurviEntrance>){
   return [-1.04,1.04].map((v,i)=>{
     const centre=add(b.at(1),n,v)
     const car=createLiftCar({cx:0,cz:0,depth:1,width:.95,door:.63,levels:[kurviDoors[0].threshold.point[1],hall],
-      upperSide:1,streetFront:true,travel:7.1,name:'Vaasanpuistikko B '+(i+1),cab:'Hissi · Hiss',hint:'Lift B',
+      upperSide:1,streetFront:true,glazed:true,travel:7.1,name:'Vaasanpuistikko B '+(i+1),cab:'Hissi · Hiss',hint:'Lift B',
       destinations:['Vaasanpuistikko','Lippuhalli · Biljetthall']})
     car.group.position.set(centre[0],0,centre[1])
     car.group.rotation.y=Math.PI-b.door.threshold.outward
@@ -54,7 +54,7 @@ export function kurviLifts(hall:number,b:ReturnType<typeof kurviEntrance>){
 }
 
 export const stairPartition=.26
-export const westJunction:Section=[[liftXs,-1995.88],[liftXs,-2007.80]]
+export const westJunction:Section=[[liftXs,-1995.88],[liftXs,-2010.41]]
 export function kurviPassages(hall:number,ground:Pick<Ground,'surface'>){
   const entrances=kurviDoors.map(d=>kurviEntrance(d,ground))
   const [b,c,d,e]=entrances
@@ -64,7 +64,9 @@ export function kurviPassages(hall:number,ground:Pick<Ground,'surface'>){
   const across=(a:Section,b:Section,walls:readonly [boolean,boolean]=[true,true])=>
     sections.push(passage(a,b,hall,hall,{walls}))
   const doorB=b.rim(2)
-  across(doorB,[[liftXs,-2000.04],westJunction[0]])
+  const displayWall=add(doorB[0],normal(b.axis),1.46),junction:Plan=[liftXs,-2001.49]
+  cap(doorB[0],displayWall)
+  across([displayWall,doorB[1]],[junction,westJunction[0]])
   const back:Section=[[872.60,-2002.98],[875.14,-2003.20]]
   const turn=c.rim(0)
   sections.push(passage(turn,[back[1],back[0]],c.y,c.y,{walls:[true,false]}))
@@ -86,7 +88,7 @@ export function kurviPassages(hall:number,ground:Pick<Ground,'surface'>){
   const lowerD=well(d),lowerE=well(e)
   const branch:Section=[[846.6,-1999.35],[849.7,-2005.50]]
   const elbow:Section=[[849.7,-1995.05],[855.90,-1997.0]]
-  across([[liftXs,-2000.04],westJunction[1]],branch)
+  across([junction,westJunction[1]],branch)
   across(branch,elbow,[true,false])
   across([branch[1],elbow[1]],toe)
   const south:Section=[[865.90,-1973.6],[871.8,-1979.20]]
@@ -95,8 +97,10 @@ export function kurviPassages(hall:number,ground:Pick<Ground,'surface'>){
   across(south,fork)
   const join:Section=[lowerD[0],[881.6,-1974.50]]
   across(fork,join,[false,true])
-  const bend:Section=[[883.20,-1969.98],[888.4,-1974.1]]
+  const bend:Section=[[883.20,-1967.4],[886.4,-1975.1]]
+  const returnE:Section=[[889.38,-1962.31],[889.86,-1968.90]]
   across(join,bend)
-  across(bend,[lowerE[1],lowerE[0]])
+  across(bend,returnE)
+  across(returnE,[lowerE[1],lowerE[0]])
   return {entrances,sections,caps,doorB,back,top,toe,lowerD,lowerE}
 }
