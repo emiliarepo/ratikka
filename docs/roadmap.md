@@ -11,7 +11,7 @@ Updated 20 December 2026 against [2.0.1](../CHANGELOG.md). See [known issues](is
 5. **Citywide repairs.** Recount [foundation, path and surface defects](city-quality.md) on the pinned city. Prioritize broken journeys, unsupported buildings along lines 11, 12 and 13, then remaining surface overlaps and paving seams. Compare each repair with an unaffected example and a fresh build.
 6. **Journey checks.** Finish [Metro transfers and controls](issues.md#metro-section) and the [Line 9 traffic replays](issues.md#map-and-movement). Protect Line 12 in both directions at 15 and 60 Hz.
 
-**Initial loading time.** Measure cold and warm starts through the first usable screen. Separate downloads, decoding, Metro preparation and the first rendered frame. Preserve Continue and the reduced memory peak on phones.
+**Initial loading time.** Build tunnel sections near the player first. Keep surface entrances and collision ready while distant interiors load. Measure cold and warm starts through responsive menu frames with release metadata and without `?qa`. Preserve Continue and the reduced memory peak on phones.
 
 The [remaining Metro branches and I/P Ring Rail Line](#expansion-after-the-current-tram-network) follow the current city work.
 

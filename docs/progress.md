@@ -274,7 +274,7 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 ### Link previews and island inspection • 15 December
 
-- The owner requested an illustrated preview in messaging apps. The 1.3.1 candidate adds the original line 12 postcard. Check the [public metadata and artwork](web-edition.md#shared-links) after deployment.
+- The owner requested an illustrated preview in messaging apps. The 1.3.1 candidate adds the original line 12 postcard. Check the [public metadata and artwork](web-edition.md) after deployment.
 - Investigate the line 13 bend near Vallilan siirtolapuutarha against the measured track and road. Compare both directions before changing either.
 - The owner flagged broken pavement and possible buried surfaces on Korkeasaari. Inspect the island from above, compare the city layer to a complete tram view and check similar surface conflicts across the grid. Preserve intentional underpasses.
 
@@ -466,3 +466,4 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - [Shared surface checks](https://github.com/emiliarepo/ratikka/pull/370) removed 7,151 exact triangle pairs in the local Elielinaukio 5 model. In the rear planter pan, the 60 Hz mean fell from 175.4 to 0.4 depth-sensitive pixels. The two Line 12 directions covered 25 stop views. Korkeasaari peaked at 24 pixels. This is a review candidate.
 - [Neighbourhood QA](https://github.com/emiliarepo/ratikka/pull/371) used the pinned 3,632-tile city. All 266 inspected terrain borders matched within tolerance. Five building candidates and six neighbours outside the manifest remain in [issues](issues.md#metro-section). The Postitalo and Central surveys need more evidence. No automatic straightening or ground levelling was applied.
 - The [building-use pass](https://github.com/emiliarepo/ratikka/pull/372) covers garages, workshops, heating plants and daycare centres. The compiler changes to façades and paving need a new city bake. The checks above used local builds and do not establish public deployment.
+- Five fresh local Chromium runs on an M1 Max at 1280×720 with the pinned city and client `aeeddbe6` gave a median 9.27 seconds to 100% and a 4.31-second median longest frame gap after reveal. One profile attributed 3.43 seconds to building tunnel sections. Repeat with release metadata because `?qa` bypasses entrance checks. These timings do not measure hosted or phone performance.
