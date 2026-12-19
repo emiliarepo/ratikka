@@ -61,7 +61,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   const {map:atlas,rows,left,right,eastbound,westbound,diagram,ribbon,combined}=boards
   const roof=island||narrow||harbour?undefined:{height:4.15,half:(x:number)=>half(x)-7}
   const solid=new Batch(world,undefined,{floor:0,roof})
-  const rock=new Batch(world,maps.stone),tiles=new Batch(world,kurvi?maps.stone:maps.floor)
+  const rock=new Batch(world,maps.stone),tiles=Batch.platformFloor(world,kurvi?maps.stone:maps.floor)
   const letters=new Batch(world,atlas),dots=new Batch(world,maps.tactile)
   const box=solid.box.bind(solid)
   const period=length/Math.round(length/4)

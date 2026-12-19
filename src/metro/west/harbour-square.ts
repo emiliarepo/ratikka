@@ -45,7 +45,7 @@ function glaze(floor:MeshBasicMaterial,axis:number[],origin:number[],size:number
 }
 
 export function square({frame:{world,length,half},group,solid,block,maps,high}:PlatformInterior,x:number,z:number){
-  const floor=new Batch(world,maps.floor,undefined,([a,,b])=>[(a-x)/2.4,(b-z)/2.4])
+  const floor=Batch.platformFloor(world,maps.floor,([a,,b])=>[(a-x)/2.4,(b-z)/2.4])
   const falloff=(d:number,s:number)=>Math.exp(-(d*d)/(s*s))
   const glow=([a,,b]:Point)=>{
     const dx=a-x,dz=b-z,d=Math.hypot(dx,dz),v=half(a)-Math.abs(b)

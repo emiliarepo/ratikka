@@ -146,7 +146,7 @@ export function finishes({frame:{world,half,length},maps,group}:PlatformInterior
   const safetySigns=new Batch(world,emergency)
   const [x,,z]=world([0,0,0]),[u,,v]=world([length,0,0])
   const dir=[(u-x)/length,(v-z)/length]
-  const stone=new Batch(world,maps.floor,undefined,([x,,z])=>[x/2.4,Math.sign(z)*(half(x)-Math.abs(z))/2.4])
+  const stone=Batch.platformFloor(world,maps.floor,([x,,z])=>[x/2.4,Math.sign(z)*(half(x)-Math.abs(z))/2.4])
   const glass=new Batch(world,maps.stone,undefined,([x,y,z])=>[Math.sign(z)*(1+x),y])
   function board(a:Point,b:Point,h:number,row:number){
     const t=(p:Point):Point=>[p[0],p[1]+h,p[2]]

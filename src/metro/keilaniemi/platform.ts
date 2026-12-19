@@ -132,7 +132,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
   group.userData.stationId=station.id
   const high=quality==='high',atlas=signs(station,line),stone=keilaStone()
   const walls=new Batch(world,undefined,{floor:0}),rock=new Batch(world,maps.stone),
-    floors=new Batch(world,stone,undefined,([x,,z])=>[x/4.8,z/4.8]),labels=new Batch(world,atlas.map)
+    floors=Batch.platformFloor(world,stone,([x,,z])=>[x/4.8,z/4.8]),labels=new Batch(world,atlas.map)
   function sign(a:Point,b:Point,h:number,row:number){
     labels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,
       [1.12,1.12,1.19,1.19],1,.97/atlas.rows,(row+.015)/atlas.rows)

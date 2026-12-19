@@ -8,7 +8,7 @@ const seats=[13,21,35,45,56,66,111,121]
 const panels=[17,40,61,116],displays=[28,51,69,127]
 
 function terrazzo({frame:{world,length,half},maps,group,dots}:PlatformInterior){
-  const stone=new Batch(world,maps.floor,undefined,([x,,z])=>[x/2.95,z/2.95])
+  const stone=Batch.platformFloor(world,maps.floor,([x,,z])=>[x/2.95,z/2.95])
   function light([x,,z]:Point){
     const d=half(x)-Math.abs(z)
     const glow=.46*Math.exp(-((d-1.42)**2)/.71)+.095*Math.cos(x*1.075)**6

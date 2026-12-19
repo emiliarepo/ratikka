@@ -63,6 +63,12 @@ interface Enclosure {
 export class Batch {
   private positions:number[]=[]
   private panels:number[]=[]
+  private polished=false
+  static platformFloor(world:(p:Point)=>Point,map:Texture,projectUV?:(p:Point)=>[number,number]){
+    const batch=new Batch(world,map,undefined,projectUV)
+    batch.polished=true
+    return batch
+  }
   private colors:number[]=[]
   private uv:number[]=[]
   private indices:number[]=[]
@@ -98,6 +104,7 @@ export class Batch {
   finish(group:Group,opacity=1){
     const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,
       transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
+    if(this.polished)material.userData.platformFloor=true
     const p=this.positions
     // Resolve shared faces before the island's taper or track curvature separates their vertices.
     const geometry=panelGeometry({p,c:this.colors,i:this.indices,project:this.world},this.panels,material)??new BufferGeometry()
