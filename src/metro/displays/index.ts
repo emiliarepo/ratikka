@@ -209,7 +209,7 @@ function hallBoard(service:MetroService,room:StreetPortal,screen:DepartureScreen
   const group=new Group(),canvas=document.createElement('canvas')
   room.group.add(group)
   group.name=station.fi+(connections?' · buses':' · departures')
-  const portrait=direction!==undefined&&!screen.landscape
+  const portrait=direction!==undefined&&!amber&&!screen.landscape
   const w=portrait?768:1024,h=portrait?1024:576
   const scale=quality==='high'?1:.5
   canvas.width=w*scale

@@ -168,7 +168,7 @@ export function stationWalk(doors:readonly StreetPortal[],core?:Pick<StreetGeome
 export type BusConnection=readonly [line:string,destination:string,stop:string]
 type DisplayContent=
   | {direction?:0|1;landscape?:true;amber?:never;connections?:never}
-  | {direction?:never;amber:true;connections?:never}
+  | {direction?:0|1;amber:true;connections?:never}
   | {direction?:never;amber?:never;connections:readonly BusConnection[]}
 export type DepartureScreen=DisplayContent&{at:Point;bearing:number;width:number}&({wall:true}|{wall?:false;roof:number})
 export interface StreetPortal extends StreetGeometry {
