@@ -11,7 +11,8 @@ import type {StationContact} from '../access/walk-surface.js'
 
 type Quality='light'|'high'
 export type RailHallSocket={point:Point; east:readonly [number,number]}
-const safeWidth=3.84,well=7.02,foot=2.37,head=15.55,run=head-foot,rise=5.43
+export const railwayWell={halfWidth:3.84,rim:7.02,head:15.55} as const
+const {halfWidth:safeWidth,rim:well,head}=railwayWell,foot=2.37,run=head-foot,rise=5.43
 const frontage=6.68,far=29.2,half=11.6
 // The real surviving city model's inner pink face intersects world rays
 // at d=9.58–9.72 m, not the old symmetric fixture's 11.60. Fit the
