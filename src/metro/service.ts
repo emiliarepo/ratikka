@@ -59,6 +59,10 @@ export interface MetroFrame {
   fitTail?:true
 }
 
+export function outOfService(frame:MetroFrame){
+  return !!frame.path&&!frame.fitTail
+}
+
 // The first slot is the route entrance. Remaining slots are departures.
 // A hold extends a platform visit, leaving all completed movements alone.
 export interface Adjustment {

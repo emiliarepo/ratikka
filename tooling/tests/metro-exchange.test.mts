@@ -8,6 +8,7 @@ import {createM300} from '../web/metro/m300/index.js'
 import {readMetro} from '../web/metro/data.js'
 import {doorSeconds,metroService} from '../web/metro/service.js'
 import {MetroJourney} from '../web/metro/journey.js'
+import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 
 test('paths stay centred through the jambs and turn only on the island',()=>{
   for(const lane of [-1,1])for(const boarding of [true,false]){
@@ -23,6 +24,34 @@ test('paths stay centred through the jambs and turn only on the island',()=>{
     assert.equal(before.walking,0)
     assert.ok(Math.abs(before.offset)>1)
   }
+})
+
+test('The M2 unloads at Tapiola before turning empty and accepting new passengers on track 1',{skip:!geometryDir},()=>{
+  const {service}=geometry([]),pocket=service.tapiola!,duty=pocket.duties[0]
+  const cast=createExchange(service,'high',2),model=createM300()
+  const mesh=cast.group.children[2],matrix=new Matrix4()
+  function aboard(time:number){
+    assert(mesh instanceof InstancedMesh)
+    const direction=time<duty.times[2]?1:0,run=direction?duty.input:duty.output
+    const route=service.routes[direction]
+    const frame=time>=duty.times[0]&&time<duty.end?pocket.frame(duty,time,0):route.sample(run,time,0)
+    const path=frame.path??route,eye=path.pose(frame.s)
+    model.update(path,frame.s,frame.doors,'left')
+    cast.update(time,eye,[{model,direction,frame}])
+    let count=0
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,matrix)
+      const dx=matrix.elements[12]-eye.x,dz=matrix.elements[14]-eye.z
+      if(Math.abs(dx*eye.tz-dz*eye.tx)<1.6)count++
+    }
+    return count
+  }
+  try{
+    assert.equal(aboard(duty.times[0]-10),4)
+    for(const time of [duty.times[0]-3,duty.times[2]-10,duty.times[2]+2,duty.end,duty.end+2])
+      assert.equal(aboard(time),0,'riders at '+time)
+    assert.equal(aboard(duty.end+9),4)
+  }finally{cast.dispose();model.dispose()}
 })
 
 for(const folder of ['metro-five','metro','metro-daylight']){
