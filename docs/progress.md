@@ -493,3 +493,7 @@ The owner prioritised overall performance before further expansion. In five alte
 Local Line 12 cab checks counted escalator instance writes over five frames after two seconds of driving from stop index 3 at noon. With the same 3,632-tile city and Metro metadata, both 15 and 60 Hz gave 8,218 writes per frame on `fecb0c47` and 7,729 with the eastern hall guard on `192f2aba`. Skipping off-camera treads reduced that to 414 on 12-0 and 5,454 on 12-1. Keilaniemi stayed inside the 12-1 camera frustum. Reflection redraws and walking still update all portal treads. These CPU counts exclude rendering and do not establish a frame-rate gain.
 
 Run the mapped bank and eastern rooms tests to compare the first visible tread positions with an unconditional update at the same clock.
+
+### Isolated tram extras, 20 December
+
+The local [isolated extras command](rebuilding.md#refresh-a-separate-tram-bake) stages the standard compilers against a separate bake. Run `python -m pytest -q tests/test_isolated_extras.py tests/test_rebuild.py` to check protected paths, failed builds and manifest order. Small fixtures also exercised atlas relief and the compiled traffic and walking tools. The expanded city still needs a full run after baking.
