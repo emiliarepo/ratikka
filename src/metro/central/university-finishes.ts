@@ -2,6 +2,7 @@ import {Mesh,MeshBasicMaterial,type Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {paint,polished} from '../stations/finishes.js'
 import {exitBoard,stationName,signSymbol,metroRed} from '../stations/wayfinding.js'
+import {universityBank as bank} from './university-public-fit.js'
 import type {PlatformInterior} from '../stations/interior.js'
 
 type Draw=CanvasRenderingContext2D
@@ -181,6 +182,7 @@ export function finishes({frame:{world,half,length},maps,group}:PlatformInterior
       outgoingLight += .13*ribbon*fascia + vec3(.095)*lamp + vec3(.10,.09,.08)*stone;
       outgoingLight += vec3(.028,.031,.038)*farWall*(1.-mullion) + vec3(.06)*rim+vec3(.11)*strip;
     `)
+    const end=bank.redEnd-bank.mouth
     const silver=polished(mirror,group,dir,`
       vec2 p = vMapUv-vec2(0.,${offset});
       vec2 t = fract(p/vec2(.89,.71));
@@ -188,13 +190,13 @@ export function finishes({frame:{world,half,length},maps,group}:PlatformInterior
       vec2 bent = .054*(t-.5) + .015*ripple + .019*sin(p*6.+p.yx*3.);
       vec2 ray = eyeRay.xz/max(eyeRay.y,.02)+bent;
       vec2 floorAt = p+ray*3.55;
-      float red = (1.-smoothstep(4.5,4.7,floorAt.x))*(1.-smoothstep(4.1,4.3,abs(floorAt.y)));
+      float red = (1.-smoothstep(${(end-.1).toFixed(3)},${(end+.1).toFixed(3)},floorAt.x))*(1.-smoothstep(4.1,4.3,abs(floorAt.y)));
       vec3 tint = mix(vec3(.64,.56,.45),vec3(.35,.113,.065),red);
       vec2 grout = abs(fract(floorAt/.30)-.5);
       tint *= .90+.096*sin(2.4*floorAt.x)*cos(2.6*floorAt.y)-.07*smoothstep(.45,.5,max(grout.x,grout.y));
-      float side = max(abs(floorAt.y)-12.,max(floorAt.x-14.4,-floorAt.x));
+      float side = max(abs(floorAt.y)-12.,max(floorAt.x-14.4,-floorAt.x-${bank.mouth}));
       tint = mix(tint,vec3(.068,.056,.055)+.009*ripple.y,smoothstep(.0,1.9,side));
-      float bank = (.75-p.x)/(ray.x+.00001);
+      float bank = (${(bank.throat+.75-bank.mouth).toFixed(3)}-p.x)/(ray.x+.00001);
       float sideAt = p.y+bank*ray.y;
       if(bank>0. && bank<3.55 && abs(sideAt)<4.26){
         float rail = abs(fract((sideAt-.23)/1.44)-.5);
@@ -251,8 +253,10 @@ export function mirrorCeiling(group:Group,axis:readonly number[],at:(s:number,w:
   length:number,sign:number){
   const label=typeof document==='undefined'?undefined:paint(1536,160,landingBoard)
   const ceiling=new Batch(([s,h,w])=>at(s,w,h),label,undefined,([s,,w])=>[s,w])
-  const l=-3.68,r=4.98,h=3.546
-  ceiling.quad([0,h,l],[length,h,l],[length,h,r],[0,h,r],0xffffff)
+  const {throat,wing,apronCentre,apronHalf,redEnd}=bank
+  const l=apronCentre-apronHalf,r=apronCentre+apronHalf,h=3.546
+  ceiling.quad([0,h,l],[throat,h,l],[throat,h,r],[0,h,r],0xffffff)
+  ceiling.quad([throat,h,l-wing],[length,h,l-wing],[length,h,r+wing],[throat,h,r+wing],0xffffff)
   const done=polished(ceiling,group,[...axis],`
     vec2 p = vMapUv;
     vec2 tile = fract(p/.72);
@@ -260,11 +264,15 @@ export function mirrorCeiling(group:Group,axis:readonly number[],at:(s:number,w:
     vec2 bend = (tile-.5)*.092 + wave*.022 + vec2(sin(p.y*6.+p.x),cos(p.x*5.-p.y))*.025;
     vec2 ray = eyeRay.xz/max(.06,eyeRay.y)+bend;
     vec2 foot = p+ray*3.55;
-    float wall = (mix(-3.68,4.98,step(0.,ray.y))-p.y)/(ray.y+.00001);
-    if(p.x+wall*ray.x>12.95 || wall<0.)wall=3.55;
+    float wall = (mix(${l},${r},step(0.,ray.y))-p.y)/(ray.y+.00001);
+    if(p.x+wall*ray.x>${throat}){
+      wall += ${wing}/max(abs(ray.y),.0001);
+      if(p.x+wall*ray.x<${throat})wall=(${throat}-p.x)/(ray.x+.00001);
+    }
+    if(p.x+wall*ray.x>${bank.mouth} || wall<0.)wall=3.55;
     wall = min(wall,3.55);
     float bank = -p.x/(ray.x+.00001);
-    float red = (1.-step(17.6,foot.x))*(1.-step(4.26,abs(foot.y-.65)));
+    float red = (1.-step(${redEnd},foot.x))*(1.-step(4.26,abs(foot.y-.65)));
     vec3 floorTint = mix(vec3(.57,.48,.4),vec3(.28,.11,.076),red);
     vec2 spot = abs(fract((foot-vec2(.3,-.42))/vec2(2.4,1.92))-.5);
     floorTint *= 1.-red*(1.-smoothstep(.068,.095,max(spot.x,spot.y)))*.59;

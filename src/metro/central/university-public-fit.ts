@@ -25,7 +25,8 @@ export const universityBank={
   from:[91.131,y,-207.813] as Point,
   to:[106.299,-22,-239.087] as Point,
   landing:[113.841,-22,-254.267] as Point,
-  way:'35744433',mouth:12.95,half:3.61,flatAtEachEnd:.42,liftEdge:4.92,
+  way:'35744433',half:3.61,flatAtEachEnd:.42,liftEdge:4.92,
+  mouth:12.95,throat:4.78,wing:3.12,apronCentre:.65,apronHalf:4.33,redEnd:11.13,
   lifts:[1.89,3.91],up:[-2.93,-1.59],down:-.02,divider:.88,left:-.92,
 }
 const [x,,z]=universityBank.from,[u,,v]=universityBank.to
@@ -35,9 +36,10 @@ export const wcFront=9.05
 
 // Main passage, its eastward retail return and bank throat. The crooked
 // footprint is fitted to the mapped traverse, not a 1:1 surveyed boundary.
+export const universityHallHeight=3.66
 export const universityHallPlan:readonly PlanPoint[]=[
-  [82.14,-160.20],[90.16,-160.20],[90.34,-185.78],hallPoint(-11.25,8.95),
-  [98.63,-201.59],hallPoint(3,9.2),hallPoint(7.32,8.85),hallPoint(wcFront,8.56),hallPoint(wcFront,universityBank.liftEdge),
+  [82.14,-160.20],[90.16,-160.20],[91.57,-185.78],hallPoint(-11.25,10.48),
+  [99.54,-201.03],hallPoint(3,10.24),hallPoint(7.32,8.85),hallPoint(wcFront,8.56),hallPoint(wcFront,universityBank.liftEdge),
   // Notch the bank, or the ticket-hall slab clips through the upper flight.
   hallPoint(.42,universityBank.liftEdge),[88.0626,-209.768],[98.5581,-231.4082],
   [92.88,-235.22],[87.4,-236.05],[83.66,-234.75],[82.37,-221.10],hallPoint(-1.6,-7.85),

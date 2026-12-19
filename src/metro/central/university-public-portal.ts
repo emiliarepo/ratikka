@@ -9,7 +9,7 @@ import {opintoputkiDoorHalf,opintoputkiExteriorArea,opintoputkiOutward,opintoput
   opintoputkiStreetSight,opintoputkiTerrainCut,verifyOpintoputkiPavilion} from './university-opintoputki.js'
 export {opintoputkiArchive} from './university-opintoputki.js'
 import {fitUniversityEastThreshold,universityEast as e,universityEastPaving,universityEastSight,universityEastTerrainCut} from './university-east.js'
-import {fenniaNativeCNearFragment,fenniaPublic,fenniaPaving,fenniaSight,fenniaTerrainCut,fitFenniaThresholds} from './university-fennia.js'
+import {universityNearTerrain,fenniaPublic,fenniaPaving,fenniaSight,fenniaTerrainCut,fitFenniaThresholds} from './university-fennia.js'
 import {createUniversityPublicGeometry,universityLiftTerrain,universityNativeSeaCut,vilhonkatuCut} from './university-public-geometry.js'
 import {hallPoint,hallAxis,universityPublicLevels,universityA as a,universityB as b,universityBThreshold,universityF as f,universityFBearing as fBearing,universityBank as bank,universityEntranceEvidence as doors,universityStation as station,universityPublicPackMatches} from './university-public-fit.js'
 
@@ -28,8 +28,8 @@ const roomCut=()=>{
   const atAlong=x*dx+z*dz,atAcross=x*right+z*back
   return [new Plane(new Vector3(-dx,0,-dz),atAlong-.72),
     new Plane(new Vector3(dx,0,dz),-atAlong-bank.mouth-.015),
-    new Plane(new Vector3(-right,0,-back),atAcross-3.68),
-    new Plane(new Vector3(right,0,back),-atAcross-bank.liftEdge-.06),
+    new Plane(new Vector3(-right,0,-back),atAcross+bank.apronCentre-bank.apronHalf),
+    new Plane(new Vector3(right,0,back),-atAcross-bank.apronCentre-bank.apronHalf),
     new Plane(new Vector3(0,-1,0),y+.071)]
 }
 
@@ -68,7 +68,7 @@ export function createUniversityPublicPortals(quality:'high'|'light',packed:Stat
       bearing:Math.atan2(hallAxis[0],-hallAxis[1]),width:1.02,roof:universityPublicLevels.hall+3.66}],
     group:geometry.group,contact:geometry.contact,contains:geometry.contains,dispose:geometry.dispose,
     seaCut:sharedDepth?()=>universityNativeSeaCut(opintoputki):undefined,
-    nearTerrainFragment:sharedDepth?fenniaNativeCNearFragment:undefined,
+    nearTerrainFragment:sharedDepth?universityNearTerrain:undefined,
     update:geometry.update,fitTile,streetMove:vuori||opintoputki||east||fennia?streetMove:undefined,stationRoomCut:roomCut,
     replaces:opintoputki?[opintoputkiReplaces]:undefined,streetSight:(at:Point)=>at[1]>4.65||opintoputki&&opintoputkiStreetSight(at)||east&&universityEastSight(at)||fennia&&fenniaSight(at),
     // The B and A openings affect only their occupied heads. In A the

@@ -7,7 +7,7 @@ import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import type {Tile} from '../../core/spatial.js'
 import {cutStreetShell} from '../access/shell-opening.js'
 import {universityWaterSection} from './university-native-water.js'
-import {universityEntranceEvidence as marks,universityPublicLevels as levels} from './university-public-fit.js'
+import {universityEntranceEvidence as marks,universityHallHeight,universityHallPlan,universityPublicLevels as levels} from './university-public-fit.js'
 
 type Plan=readonly [number,number]
 type Stop={p:Point;half:number;head:number}
@@ -204,14 +204,18 @@ const cSkirtSections=cStairBreaks.slice(1).flatMap((t,i)=>{
   const s=cStairBreaks[i],u=pStair.half(s),v=pStair.half(t)
   const section=[pStair.at(s,-u,cStairRoof(s)),pStair.at(t,-v,cStairRoof(t)),
     pStair.at(t,v,cStairRoof(t)),pStair.at(s,u,cStairRoof(s))]
+  return skirtSection(section,stairs(pStair,s))
+})
+const hallSkirtSections=skirtSection(universityHallPlan.map(([x,z])=>[x,levels.hall+universityHallHeight,z]),levels.hall)
+function skirtSection(section:Point[],floor:number){
   const hit=section.flatMap((a,j)=>{
     const b=section[(j+1)%section.length]
     if((a[2]<cSkirtZ)===(b[2]<cSkirtZ))return []
     const q=(cSkirtZ-a[2])/(b[2]-a[2])
     return [{x:mix(a[0],b[0],q),roof:mix(a[1],b[1],q)}]
   }).sort((a,b)=>a.x-b.x)
-  return hit.length===2&&hit[1].x-hit[0].x>1e-6?[{left:hit[0],right:hit[1],floor:stairs(pStair,s)}]:[]
-})
+  return hit.length===2&&hit[1].x-hit[0].x>1e-6?[{left:hit[0],right:hit[1],floor}]:[]
+}
 export function fenniaNativeCSkirtAt([x,y,z]:Point,[nx,ny,nz]:Point){
   return Math.abs(z-cSkirtZ)<cSkirtThickness&&Math.abs(nx)+Math.abs(ny)<.01*Math.abs(nz)&&
     cSkirtSections.some(({left,right,floor})=>x>=left.x-.001&&x<=right.x+.001&&y>floor-.004&&
@@ -219,19 +223,23 @@ export function fenniaNativeCSkirtAt([x,y,z]:Point,[nx,ny,nz]:Point){
 }
 // The live obstruction belongs only to the north tile's south edge.
 export function fenniaNativeCNearFragment(x:number,z:number,size:number){
-  return x===0&&z===cSkirtZ&&size===192?nativeCSkirtCut():''
+  return x===0&&z===cSkirtZ&&size===192?skirtCut(cSkirtSections,'uniSkirtN'):''
 }
-function nativeCSkirtCut(){
+export function universityNearTerrain(x:number,z:number,size:number){
+  if(x!==0||size!==192||z!==cSkirtZ&&z+size!==cSkirtZ)return ''
+  return fenniaNativeCNearFragment(x,z,size)+skirtCut(hallSkirtSections,'hallSkirtN')
+}
+function skirtCut(sections:typeof cSkirtSections,n:string){
   const f=(x:number)=>x.toFixed(8)
   // Compute derivatives uniformly as in the independent Lauttasaari
   // seam fix. A horizontal road/pavement triangle must never match.
-  const cuts=cSkirtSections.map(({left,right,floor})=>{
+  const cuts=sections.map(({left,right,floor})=>{
     const slope=(right.roof-left.roof)/(right.x-left.x)
     return `if(worldPos.x>=${f(left.x-.001)}&&worldPos.x<=${f(right.x+.001)}&&
       worldPos.y>${f(floor-.004)}&&worldPos.y<${f(left.roof+.004)}+${f(slope)}*(worldPos.x-${f(left.x)}))discard;`
   }).join('')
-  return `{vec3 uniSkirtN=cross(dFdx(worldPos),dFdy(worldPos));
-    if(abs(worldPos.z-(${f(cSkirtZ)}))<${f(cSkirtThickness)}&&abs(uniSkirtN.x)+abs(uniSkirtN.y)<.01*abs(uniSkirtN.z)){${cuts}}}`
+  return `{vec3 ${n}=cross(dFdx(worldPos),dFdy(worldPos));
+    if(abs(worldPos.z-(${f(cSkirtZ)}))<${f(cSkirtThickness)}&&abs(${n}.x)+abs(${n}.y)<.01*abs(${n}.z)){${cuts}}}`
 }
 function nativeCStairCapVolume(){
   // Packed source face 20 is a single generic underside across most of
