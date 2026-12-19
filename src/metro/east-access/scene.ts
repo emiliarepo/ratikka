@@ -6,7 +6,7 @@ import {hertsiDepartureScreens} from '../hertsi/access.js'
 import {createHerttoniemiStudy} from '../hertsi/model.js'
 import {hertsiArtworkVisible,hertsiHallTerrainFragment} from '../hertsi/hall-ground-render.js'
 import {buildItisHalls,itisDepartureScreens} from '../itakeskus/halls.js'
-import {buildItisPlatforms} from '../itakeskus/platform.js'
+import {buildItisPlatforms,itisPlatformObstacles} from '../itakeskus/platform.js'
 import {buildItisInterchange} from '../itakeskus/surface.js'
 import {buildItisStreetProof,itisProofSurface} from '../itakeskus/street-proof.js'
 import {ITAKESKUS,itisLocal,itisDeckAt,itisHallAt} from '../itakeskus/layout.js'
@@ -114,6 +114,7 @@ export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<type
   ]
   if(hertsi)displayRooms.push({station:HERTSI,group:hertsi.group,departureScreens:hertsiDepartureScreens})
   return {group,displayRooms,itisArtwork:itis,siiliArtwork:siili.group,hertsiArtwork:hertsi?.group,street,room,walker,platform,obstacles:siili.obstacles,
+    crowdObstacles:[...itisPlatformObstacles(),...(hertsi?.crowdObstacles??[])],
     hertsiTerrainFragment:hertsi?hertsiHallTerrainFragment:undefined,
     animate(time:number){halls.update(time);siili.update(time);hertsi?.update(time);group.updateMatrixWorld(true)},
     visible(eye:{x:number;y:number;z:number}){

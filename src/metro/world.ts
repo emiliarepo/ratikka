@@ -115,12 +115,14 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   sourceEastWalk=sourceEastWalk||!!stage.sourceEast?.live()
   const east=hertsiWalk||sourceEastWalk||network?undefined:atlas?.scene(quality)
   if(east)layer.add(east.group)
-  const easternObstacles=(hertsiWalk||sourceEastWalk?stage.city.east:east)?.obstacles
-  if(easternObstacles)stations.obstacles.push(...easternObstacles)
+  const easternCity=hertsiWalk||sourceEastWalk||network?stage.city.east:east
+  if(easternCity)stations.obstacles.push(...easternCity.obstacles)
   if(stage.city.kalasatama)stations.obstacles.push(...stage.city.kalasatama.obstacles)
   if(stage.city.kulosaari)stations.obstacles.push(...stage.city.kulosaari.obstacles)
   const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket)
-  const crowd=createCrowd(data.stations,stations.obstacles,quality,seed)
+  const crowd=createCrowd(data.stations,[
+    ...stations.obstacles,...(easternCity?.crowdObstacles??[]),...(stage.city.kalasatama?.crowdObstacles??[]),
+  ],quality,seed)
   const journey=new MetroJourney(service,stations.obstacles,atlas&&{
     pack:atlas.pack,supports:(id,deck)=>atlas.routes.some(r=>r.id===id&&r.deck===deck),
     platform:(id,dir,foot,to)=>id==='1000111'&&(liveSill||manualStage?.platform)?

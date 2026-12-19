@@ -4,7 +4,8 @@ import {hertsiBelts,hertsiPublicLabel,hertsiTransport} from './access.js'
 import {clockHands} from '../east/kurvi-bank.js'
 import {exitBoard,platformStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {Group,Mesh,MeshBasicMaterial} from 'three'
-import {Batch,type Point} from '../stations/frame.js'
+import {HERTSI} from '../east-access/geometry.js'
+import {Batch,type Point,type Obstacle} from '../stations/frame.js'
 import {finishes,paint} from '../stations/finishes.js'
 import {
   HERTSI_BANKS,HERTSI_HALLS,HERTSI_LEVELS,HERTSI_LIFTS,HERTSI_PLATFORM_ART,
@@ -32,6 +33,11 @@ type Surface='all'|'platform'|'AB'|'C'
 export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='all',
     fitted?:typeof hertsiArtEdge,hasCorridorRails=false){
   const high=quality==='high',group=new Group()
+  const crowdObstacles:Obstacle[]=[]
+  function reserve(u:number,v:number,radius:number){
+    const [x,,z]=hertsiWorld([u,platform,v])
+    crowdObstacles.push({stationId:HERTSI,x,z,radius})
+  }
   const local=new Group(),transport=hertsiTransport(),fixtures=new Batch(p=>p)
   const wayfinding=concourseSigns(fixtures,'Herttoniemi','Hertonäs')
   const [x0,,z0]=hertsiWorld([0,0,0])
@@ -325,6 +331,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
     rod([x,y,z],[x,y+2.42,z],.167,steel,high?48:24)
     for(const dy of [.045,2.38])rod([x,y+dy,z],[x,y+dy+.026,z],.17,darkSteel)
     if(y===platform){
+      reserve(x,z,.17)
       solid.box(x,head-.07,z,.398,.07,.398,0x646263)
     }
   }
@@ -341,6 +348,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       [.19,.472],[.218,.528],[.236,.636],[.257,.744],[.277,.85],[.265,.874]]
     for(let i=0;i<num;i++){
       const centre=x+(i-(num-1)/2)*.54
+      if(y===platform)reserve(centre,z,.31)
       const p=(u:number,v:number,h:number):Point=>[centre+u,y+h,z+face*v]
       for(let j=1;j<profile.length;j++){
         const [v,a]=profile[j-1],[u,b]=profile[j],k=j<6?.036:.014
@@ -915,6 +923,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   function platformFurniture(){
     platformEnds()
     for(const x of [-76.5,-35.8]){
+      reserve(x,0,.68)
       shadow(x,platform,0,1.25,1.11)
       solid.box(x,platform,0,1.13,1.94,.83,0x9f2522)
       for(const dir of [-1,1]){
@@ -1095,6 +1104,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
         if(well)solid.box(x,HERTSI_HALLS.AB.ceiling-.907,z,.172,.795,.159,pine)
         if((i+(dir>0?0:1))%4===0){
           const bin=z-dir*.32
+          reserve(x,bin,.17)
           rod([x,platform+.52,bin],[x,platform+.93,bin],.16,steel,24)
           rod([x,platform+.926,bin],[x,platform+.953,bin],.171,darkSteel)
           rod([x,platform+.949,bin],[x,platform+.955,bin],.131,black)
@@ -1289,7 +1299,12 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
     }
   }
 
-  if(surface==='all'||surface==='platform'){lower();lowerC()}
+  if(surface==='all'||surface==='platform'){
+    lower();lowerC()
+    for(const [a,b,l,r] of [...HERTSI_BANKS.map(bank=>bank.cut),...HERTSI_SHAFTS]){
+      for(let x=a+.35;x<b;x+=.85)for(let z=l+.32;z<r;z+=.75)reserve(x,z,.42)
+    }
+  }
   if(surface==='all'||surface==='AB')upper('AB')
   if(surface==='all'||surface==='C')upper('C')
   for(const b of HERTSI_BANKS)if(surface==='all'||surface==='platform'||(b.id==='C'?surface==='C':surface==='AB'))bank(b)
@@ -1303,7 +1318,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   const glazing=group.children[group.children.length-1] as Mesh
   const g=glazing.material as MeshBasicMaterial
   g.transparent=true;g.opacity=.29;g.depthWrite=false;glazing.renderOrder=3
-  return {group,dynamic:transport.dynamic,contact:transport.contact,update(time:number){
+  return {group,crowdObstacles,dynamic:transport.dynamic,contact:transport.contact,update(time:number){
     belts.update(time)
     for(const clock of clocks)clock.update(time)
   },dispose(){

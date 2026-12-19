@@ -256,7 +256,7 @@ export function originalKalasatamaCabPlatform(source:object,scene:Scene,landmark
 }
 
 export function createKalasatama(quality:'light'|'high',streetA=false,extended=false){
-  const group=new Group(),obstacles:Obstacle[]=[]
+  const group=new Group(),obstacles:Obstacle[]=[],crowdObstacles:Obstacle[]=[]
   group.name='Kalasatama'
   group.position.set(1742,0,-1942)
   group.rotation.y=-Math.atan2(.222,.975)
@@ -284,9 +284,9 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
     letters.quad(p(-.5,0),p(.5,0),p(.5,1),p(-.5,1),0xffffff,plate.endsWith('track')?[.71,.73,.92,.89]:[1,1,1,1],
       1,.98/rows.length,1-(row+.99)/rows.length)
   }
-  function block(u:number,v:number,radius:number){
+  function block(u:number,v:number,radius:number,targets=obstacles){
     const {x,z}=world(u,v)
-    obstacles.push({stationId:'1000107',x,z,radius})
+    targets.push({stationId:'1000107',x,z,radius})
   }
   function round(x:number,z:number,base:number,top:number,r:number,R:number,color:number){
     const n=quality==='high'?16:8
@@ -452,9 +452,11 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
       deck.quad([a,13.3,l],[b,13.3,l],[b,13.3,r],[a,13.3,r],0xffffff,[light(a),light(b),light(b),light(a)])
     }
     if(streetA&&side<0){
-      surface(-77,-30.56,edge,back)
-      surface(-30.56,-22.95,edge,-20.80)
-      surface(-22.95,51,edge,back)
+      const left=-30.56,right=-22.95,aisle=-20.8
+      surface(-77,left,edge,back)
+      surface(left,right,edge,aisle)
+      surface(right,51,edge,back)
+      for(let u=left;u<right;u+=.8)block(u,aisle-.45,.47,crowdObstacles)
     }else surface(-77,51,edge,back)
     // The south screen ends at u=20. The north side meets the mall at v=-22.14.
     const rear=side>0?4.79:4.43
@@ -535,7 +537,7 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
     release.push(grate.finish(group),glass.finish(group),bed.finish(group),net.finish(group,.96))
   }
   const centre:Point=world(-13,-14).toArray()
-  const result={group,centre,obstacles,dispose(){
+  const result={group,centre,obstacles,crowdObstacles,dispose(){
     authoredPlatform.delete(result)
     group.removeFromParent()
     for(const free of release)free()
