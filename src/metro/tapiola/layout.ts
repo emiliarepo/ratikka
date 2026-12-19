@@ -3,7 +3,7 @@ import type { Point } from '../stations/frame.js'
 type Anchor=readonly [x:number,z:number]
 export type TapiolaLevel='M'|'L'|'west-half'|'U'|'T'|'1'|'2'
 export const tapiolaId='2000103'
-export const islandLobby={depth:3.72,half:3.13,axis:.34}
+export const islandLobby={depth:3.72,half:3.13,axis:.34,westFoot:5.09,eastFoot:84.96}
 const liftFront=.76
 export const islandLift={front:liftFront,inset:liftFront-1.28,west:[-6.22,-3.93],east:[-5.3]}
 export const tapiolaScreens=[13.2,45,75.8] as const

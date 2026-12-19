@@ -80,11 +80,9 @@ export function liftSurrounds(solid:Batch,labels:Batch,ceiling:Batch){
         solid.quad(p(left,h-.03,z),p(right,h-.03,z),p(right,h+.351,z),p(left,h+.351,z),ink)
       }
       const d=(depth+.133)*k
-      if(top>=0){
-        solid.quad(p(-1.09,y+2.8,d),p(1.09,y+2.8,d),p(1.09,y+3.46,d),p(-1.09,y+3.46,d),metal,[.44,.55,.72,.69])
-        if(y===top)for(const edge of [-1.085,1.085]){
-          solid.quad(p(edge,y+2.46,-depth),p(edge,y+2.46,depth),p(edge,y+3.46,depth),p(edge,y+3.46,-depth),metal)
-        }
+      solid.quad(p(-1.09,y+2.8,d),p(1.09,y+2.8,d),p(1.09,y+3.46,d),p(-1.09,y+3.46,d),metal,[.44,.55,.72,.69])
+      if(y===top)for(const edge of [-1.085,1.085]){
+        solid.quad(p(edge,y+2.46,-depth),p(edge,y+2.46,depth),p(edge,y+3.46,depth),p(edge,y+3.46,-depth),metal)
       }
       for(const s of [-1,1]){
         const a=.837*s,b=.998*s
@@ -180,7 +178,7 @@ export function streetRails(solid:Batch,screen:Batch){
   }
 }
 
-export function islandEntrance(plain:Batch,glass:Batch,lights:Batch,signs:Batch,window:Batch,
+export function islandEntrance(plain:Batch,glass:Batch,lights:Batch,signs:Batch,window:Batch,gloss:Batch,
     p:(s:number,h:number,d:number)=>Point,west:boolean,roof:number){
   const front=-islandLobby.depth,edge=islandLobby.half,inner=bankWidth(3)/2+.065
   const head=(a:number,b:number,l:number,h:number,s:number,colour:number,batch=plain,light?:number[])=>{
@@ -200,7 +198,7 @@ export function islandEntrance(plain:Batch,glass:Batch,lights:Batch,signs:Batch,
   for(const k of [-1,1]){
     const left=inner*k,outer=edge*k
     strip(front,0,0,.108,left,ink)
-    strip(front,0,.108,high,left,0xc2c4b8,plain,[.36,.62,.77,.94])
+    strip(front,0,.108,high,left,0xc2c4b8,gloss,[.36,.62,.77,.94])
     strip(front,0,high,roof,left,0x151515)
     for(const s of [-1.12,-2.61])strip(s,s+.014,.102,high,left-.006*k,0x8b8b88)
     ceiling(front+.18,0,(inner-.28)*k,(inner-.18)*k,roof-.054,0xf7fff4)
@@ -263,6 +261,7 @@ export function islandEntrance(plain:Batch,glass:Batch,lights:Batch,signs:Batch,
   }
   head(-inner,inner,2.42,2.75,front,0x545459,plain,[.56,.82,1.33,.81])
   head(-edge-.03,edge+.03,2.648,3.294,front-.072,0x171719)
+  board(signs,p(front+.012,2.692,inner),p(front+.012,2.692,-inner),.556,west?'westArrival':'eastArrival')
   board(signs,p(front-.078,2.692,-edge),p(front-.078,2.692,edge),.556,west?'west':'east')
 }
 

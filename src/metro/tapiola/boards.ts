@@ -4,7 +4,7 @@ import {paint} from '../stations/finishes.js'
 import type {Batch,Point} from '../stations/frame.js'
 import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
 
-const rows=['west','east','westSide','eastSide','name','north','south','fire','escape','helma','terminal','hallLift','shaft','islandLift','escapeEnd','westGate','eastGate','toMetro','toTerminal'] as const
+const rows=['west','east','westSide','eastSide','name','north','south','fire','escape','helma','terminal','hallLift','shaft','islandLift','escapeEnd','westGate','eastGate','toMetro','toTerminal','westArrival','eastArrival'] as const
 const west=['A–D','AINOA · Heikintori','Laiturit / Plattformar 1–7'] as const
 const east=['E–I','Itätuulenkuja · Helmakuja','Laiturit / Plattformar 10–11'] as const
 const rowHeight=192,panelHeight=1408,total=rows.length*rowHeight+panelHeight
@@ -18,7 +18,20 @@ export function printSigns(){
     }
     for(const [i,row] of rows.entries()){
       const y=i*rowHeight
-      if(row==='islandLift'||row==='escapeEnd'){
+      if(row==='westArrival'||row==='eastArrival'){
+        const cell=1024*.278/5.38
+        stationName(c,y,96,'Tapiola','Hagalund',1024,1024/cell)
+        rect(0,y+96,1024,96,'#fcfdff')
+        for(const right of [false,true]){
+          const westbound=right===(row==='eastArrival')
+          signSymbol(c,right?'→':'←',right?1024-cell:0,y+96,cell,96)
+          c.fillStyle='#19232c';c.textBaseline='middle';c.textAlign=right?'right':'left'
+          const x=right?1011-cell:13+cell
+          for(const [i,name] of (westbound?['Kivenlahti','Stensvik']:['Mellunmäki / Vuosaari','Mellungsbacka / Nordsjö']).entries()){
+            c.font=(i?'':'bold ')+'39px Arial';fitText(c,name,x,y+121+i*46,426)
+          }
+        }
+      }else if(row==='islandLift'||row==='escapeEnd'){
         const lift=row==='islandLift',cell=lift?52:62
         stationName(c,y,96,'Tapiola','Hagalund',1024,1024/cell)
         rect(0,y+96,1024,96,'#fcfdff')

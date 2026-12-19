@@ -1,7 +1,7 @@
 import {Texture,type Group} from 'three'
 import {boardRow} from './boards.js'
 import type {eastPassage} from './public-plan.js'
-import {islandLift} from './layout.js'
+import {bankWidth,islandLift,islandLobby} from './layout.js'
 import {paint,polished} from '../stations/finishes.js'
 import {Batch,type Point,type stationFrame} from '../stations/frame.js'
 
@@ -68,6 +68,8 @@ export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Textur
   const entranceGlass=new Batch(p=>p,speckle,undefined,([a,y,b])=>[
     ((b-z)*axis[0]-(a-x)*axis[1])/6,(y-deck)/6])
   const lining=new Batch(world,rock)
+  const gloss=new Batch(p=>p,speckle,undefined,([a,y,b])=>[
+    (a-x)*axis[0]+(b-z)*axis[1],y-deck])
   const bowls=`
       float pitch = ${lampPitch};
       float spacing = ${lampSpacing};
@@ -75,7 +77,29 @@ export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Textur
       float phase = .5*mod(row,2.);
       float bowl = length(vec2((fract((lamp.x-45.)/pitch+phase)-.5)*pitch,lamp.y-row*spacing));
   `
-  function finish(group:Group){
+  function finish(group:Group,labels:Texture){
+    const west=boardRow('westArrival'),east=boardRow('eastArrival')
+    const releaseGloss=polished(gloss,group,axis,`
+      vec2 p = vMapUv;
+      vec3 r = normalize(eyeRay);
+      float dir = p.x < 45. ? 1. : -1.;
+      float front = dir>0. ? ${islandLobby.westFoot+islandLobby.depth} : ${islandLobby.eastFoot-islandLobby.depth};
+      float wing = ${bankWidth(3)/2+.065};
+      float t = (front-p.x)*dir/max(.001,r.x*dir);
+      vec2 uv = vec2(.5+dir*(sign(r.z)*wing-r.z*t)/(2.*wing),(p.y+r.y*t-2.692)/.556);
+      float grazing = pow(1.-abs(r.z),2.);
+      outgoingLight = vColor.rgb*vec3(.86,.95,.94);
+      if(r.x*dir>0. && t>0. && min(uv.x,uv.y)>0. && max(uv.x,uv.y)<1.){
+        float row = dir>0. ? ${west.v} : ${east.v};
+        vec3 signLight = texture2D(stationSign,vec2(uv.x,row+uv.y*${west.height})).rgb;
+        outgoingLight = mix(outgoingLight,signLight,.33+.38*grazing);
+      }
+      float high = 10.214-p.y;
+      float hit = abs(wing-abs(r.z)*high/max(.001,r.y));
+      float ribbon = 1.-smoothstep(.028,.16,abs(hit-2.5));
+      float glint = 1.-smoothstep(.03,.27,high);
+      outgoingLight += vec3(.38,.41,.42)*(glint+ribbon*step(.01,r.y)*(.63+.27*grazing));
+    `,1,labels)
     const backing=lining.finish(group)
     const concourse=polished(hall,group,axis,`
       vec2 p = vMapUv*1.8;
@@ -175,9 +199,32 @@ export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Textur
       outgoingLight += vec3(.061,.069,.081)+vec3(.195,.183,.16)*reflection;
       outgoingLight += vec3(.041,.045,.054)*pow(1.-abs(normalize(eyeRay).x),2.);
     `)
-    return ()=>{releaseShaft();releaseFront();concourse();releaseLobby();backing();releaseFloor();releasePane();speckle.dispose()}
+    return ()=>{releaseGloss();releaseShaft();releaseFront();concourse();releaseLobby();backing();releaseFloor();releasePane();speckle.dispose()}
   }
-  return {floor,mirror,lining,hall,lobby,shaftGlass,entranceGlass,finish}
+  return {floor,mirror,lining,hall,lobby,shaftGlass,entranceGlass,gloss,finish}
+}
+
+export function escalatorCanopy(solid:Batch,ceiling:(s:number,d:number,h:number)=>Point,
+                                a:number,b:number,high:boolean){
+  const n=high?24:12
+  const centre=(a+b)/2
+  const slope=(ceiling(b,0,0)[1]-ceiling(a,0,0)[1])/(b-a)
+  const radius=.517,run=radius/Math.hypot(1,slope)
+  for(const d of [-1.104,0,1.104]){
+    const face=ceiling(centre,d,.197)
+    const rim=(i:number,h:number)=>{
+      const theta=i*2*Math.PI/n
+      return ceiling(centre+run*Math.cos(theta),d+radius*Math.sin(theta),h)
+    }
+    for(let i=0;i<n;i++){
+      const left=rim(i,.197),right=rim(i+1,.197)
+      const glow=.64+.26*Math.abs(d+Math.sin((i+.5)*2*Math.PI/n)*radius)
+      solid.quad(left,right,face,face,pearl,[glow,glow,.81,.81])
+      solid.quad(left,right,rim(i+1,.129),rim(i,.129),0xb6b8b7,[.93,.84,.48,.56])
+    }
+    solid.quad(ceiling(centre,d-.045,.129),ceiling(centre,d+.045,.129),
+      ceiling(centre,d+.045,0),ceiling(centre,d-.045,0),0x6a6967)
+  }
 }
 
 export function domeCanopy(solid:Batch,length:number,high:boolean,columns:number[]){
@@ -188,10 +235,14 @@ export function domeCanopy(solid:Batch,length:number,high:boolean,columns:number
     [.95,.055,.88],[.91,.197,.61],[.72,.46,.54],[.39,.68,.59],[.035,.74,.57],
   ]
   const box=solid.box.bind(solid)
+  const {westFoot,eastFoot,depth,axis,half}=islandLobby
   for(let i=-12;i<=12;i++){
     const x=length/2+i*pitch
-    box(x,10.02,0,.083,.086,16.3,0x53504d)
-    if(high)box(x+.133,10.05,0,.052,.054,16.3,0x696460)
+    const spans=x<westFoot+depth||x>eastFoot-depth?[[-8.15,axis-half],[axis+half,8.15]]:[[-8.15,8.15]]
+    for(const [a,b] of spans){
+      box(x,10.02,(a+b)/2,.083,.086,b-a,0x53504d)
+      if(high)box(x+.133,10.05,(a+b)/2,.052,.054,b-a,0x696460)
+    }
     for(const k of [-1,1]){
       const z=lampSpacing*k*1.52
       box(x,9.956,z,.18,.063,.17,0xfffcf5)
