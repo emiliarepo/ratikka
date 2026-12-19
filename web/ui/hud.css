@@ -18,6 +18,7 @@
 :is(#stop-line,.metro-here){position:relative;display:flex;align-items:center;gap:12px;padding:8px 17px 9px 9px}
 :is(#hud-station,.metro-here) .line-no{display:grid;place-items:center;flex:none;width:44px;height:44px;font:700 26px/1 var(--title);
   border-radius:7px;letter-spacing:-.04em;color:white;background:#007255}
+#hud.metro #hud-route,.metro-here #metro-chip{background:#c33e1c}
 .next-stop{display:grid;align-content:center;min-width:0;gap:2px}
 :is(#stop-tag,#metro-route),:is(#stop-title,#metro-station){font-family:var(--title);line-height:1.04}
 :is(#stop-title,#metro-station){font-weight:630;font-size:23px;letter-spacing:-.022em;overflow-wrap:anywhere}
