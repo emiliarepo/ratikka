@@ -3,7 +3,8 @@ import {buildClassicCar} from '../classic/index.js';
 import {stockGeometry,type MetroStock} from '../stock.js';
 import * as T from 'three';
 import { buildDesk, type DeskState } from './desk.js';
-import { buildCar, buildGangway, finishes, saloonLighting } from './model.js';
+import {finishes,saloonLighting} from './finishes.js';
+import { buildCar, buildGangway } from './model.js';
 
 import {M300_FLOOR,M300_WIDTH,m300CarFrame,m300Side,type M300Pose,type M300Rail,type M300Side} from './geometry.js';
 export {M300_LENGTH,M300_WIDTH,M300_FLOOR,M300_DOOR_WIDTH,M300_DOORS,type M300Pose,type M300Side} from './geometry.js';
@@ -30,7 +31,7 @@ export function createMetroTrain({stock='M300', detail = 'near', line = 'M1', fi
   setDestination(line, fi, sv);
   const cars = geometry.centres.map((centre, i) => {
     const doors = geometry.doors.slice(i * 3, i * 3 + 3).map((s) => centre - s);
-    const car = stock!=='M300' ? buildClassicCar(stock,materials,near,i,doors) : buildCar(materials, near, i === 0 ? 1 : i === 3 ? -1 : 0, doors);
+    const car = stock!=='M300' ? buildClassicCar(stock,materials,near,i,doors) : buildCar(materials, near, i, doors);
     group.add(car.body);
     return { ...car, centre, doors };
   });

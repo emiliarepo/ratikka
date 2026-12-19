@@ -96,18 +96,18 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
   const screen=valmet?'#141c16':classic?'#0c2232':'#141b22';
   rect(0,0,1024,206,'#14171a');
   if(valmet){
-    dial(65,91,58,10,3.8);
+    dial(65,91,58,10);
     dial(191,91,58,10,5.5);
     label('bar',65,167,17,100);
     label('bar',191,167,17,100);
-  }else{
+  }else if(classic){
     rect(7,6,242,194,screen);
     label('750 V',72,37,29,100,cyan);
     label(stock,185,37,23,106,white);
     for(let i=0;i<4;i++){
       rect(19+i*55,77,50,42,'#798f9d');
       for(const j of [0,1,2])rect(24+i*55+14*j,85,11,26,'#182633');
-      rect(19+i*55,134,50,8,'#66c99d');
+      rect(19+i*55,134,50,8,'#3b535a');
     }
     label('JARRUT',128,173,20,180,cyan);
   }
@@ -213,8 +213,11 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
     }
     indices.push(n,n+1,n+2,n,n+2,n+3);
   }
-  const tip=positions.length/3;
+  const speedTip=positions.length/3;
   quad(300,32,12,10,18,16)(10,344);
+  const brakeIndicator=positions.length/3;
+  if(valmet)quad(65,91,4,43,18,16)(10,344);
+  if(stock==='M200')for(let i=0;i<4;i++)quad(19+i*55,134,50,8,18,16)(10,344);
 
   function digits(x: number, y: number, count: number, w: number, h: number, dark = false, centered = false) {
     const slots = Array.from({ length: count }, (_, i) => quad(x + i * w, y, w, h, dark ? 30 : 62, dark ? 68 : 104));
@@ -245,18 +248,31 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
   panel.name = stock+' instruments';
   body.add(panel);
 
-  function needle(kmh:number){
-    const phi=Math.PI*(.73+1.54*Math.min(kmh/100,1));
+  function needle(tip:number,x:number,y:number,inner:number,outer:number,amount:number){
+    const phi=Math.PI*(.73+1.54*T.MathUtils.clamp(amount,0,1));
+    const {origin,offset,scale}=bay(x);
     for(let k=0;k<4;k++){
-      const t=phi+(k===1||k===2?.039:-.039);
-      const r=k<2?71:94;
-      const dy=(103-dialY-r*Math.sin(t))*scaleY;
-      position.setXYZ(tip+k,cabX+speedX+(dialX-256+r*Math.cos(t))*.276/256,
-        y0+dy*Math.cos(.32),z0+.004-dy*Math.sin(.32));
+      const radius=k<2?inner:outer,edge=k===1||k===2?2:-2;
+      const dx=x-offset+radius*Math.cos(phi)-edge*Math.sin(phi);
+      const dy=(103-y-radius*Math.sin(phi)-edge*Math.cos(phi))*scaleY;
+      position.setXYZ(tip+k,cabX+origin+dx*scale,y0+dy*Math.cos(.32),z0+.004-dy*Math.sin(.32));
     }
     position.needsUpdate=true;
   }
+  function brakeGauge(brake:number){
+    if(valmet)needle(brakeIndicator,65,91,0,46,brake*.4);
+    else {
+      for(let i=0;i<4;i++){
+        const first=brakeIndicator+i*4;
+        const x=positions[3*first]+brake*50*bay(0).scale;
+        position.setX(first+1,x);
+        position.setX(first+2,x);
+      }
+      position.needsUpdate=true;
+    }
+  }
   let stop: string | undefined,
+    lastBrake = -1,
     lastSpeed = -1,
     lastLimit = -1,
     lastDistance = -1,
@@ -264,6 +280,10 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
     lastMode = -1;
   function update(s: DeskState) {
     lever.rotation.x = 0.49 * (s.brake - s.power);
+    if(classic&&lastBrake!==s.brake){
+      brakeGauge(s.brake);
+      lastBrake=s.brake;
+    }
     if (stop !== s.stop) {
       stop = s.stop;
       rect(520,6,304,50,screen);
@@ -283,7 +303,7 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
     lastMinute = minute;
     lastMode = mode;
     speed(v);
-    needle(v);
+    needle(speedTip,dialX,dialY,71,94,v/100);
     limit(cap);
     distance(metres);
     hours(Math.floor(minute / 60), true);
