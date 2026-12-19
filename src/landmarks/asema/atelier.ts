@@ -71,11 +71,11 @@ export function atelier(group: T.Group){
       else face(c,p(lower,a),p(upper,a),p(upper,b),lower[3]?p(lower,b):null,layer)
     }
   }
-  function finish(){
+  function finish(mode:'render'|'solids'='render'){
     const materials: Partial<Record<string,T.MeshLambertMaterial>>={}
     for(const [name,{xyz,rgb,idx,panels}] of parts){
       const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-      const geo=paintedGeometry({p:xyz,c:rgb,i:idx},panels,mat)
+      const geo=paintedGeometry({p:xyz,c:rgb,i:idx},mode==='render'?panels:[],mat)
       const mesh=new T.Mesh(geo,mat)
       mesh.name='Asema · '+name
       mesh.castShadow=mesh.receiveShadow=name==='stone'
