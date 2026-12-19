@@ -1,6 +1,6 @@
 import {escalatorHeight} from '../escalator/index.js'
 import {M300_DOORS} from '../m300/geometry.js'
-import {bankWidth,type Bank,type Gallery} from './layout.js'
+import {bankWidth,tapiolaScreens,type Bank,type Gallery} from './layout.js'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from '../stations/frame.js'
 import {board} from './boards.js'
 import {domeCanopy,marker,type islandFinishes} from './lighting.js'
@@ -116,18 +116,7 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,island:
     }
     for(const y of [6.68,7.77,9.78])if(y<7||s<0||!overlook)
       box(L/2,y,s*(y<7?9.16:8.25),L,.09,.16,0x474848)
-    const display=(2*Math.round((Math.round(L/4)/2-1.5)/2)+1.5)*L/Math.round(L/4)
-    box(display,3.84,6.03*s,.14,.12,6.36,ink)
-    for(const x of [18,70]){
-      const z=6.48*s
-      box(x,4.09,s*7.04,.24,.19,4.3,ink)
-      for(const k of [-1,1]){
-        box(x,3.53,z+k*1.24,.104,.56,.104,ink)
-        const p=(v:number):Point=>[x-.137*k,2.98,z+k*v]
-        board(signs,p(-1.548),p(1.548),.59,s>0?'city':'coast')
-      }
-      box(x,2.917,z,.25,.72,3.24,ink)
-    }
+    for(const x of tapiolaScreens)box(x,3.84,6.03*s,.14,.12,6.36,ink)
   }
   lining.quad([0,10.72,-9.17],[L,10.72,-9.17],[L,10.72,9.17],[0,10.72,9.17],0x564f49,
     [.52,.45,.75,.66],L/4,4)

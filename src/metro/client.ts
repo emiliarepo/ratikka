@@ -66,7 +66,7 @@ import {tell} from '../ui/title.js'
 import type {MetroData} from './data.js'
 import {createEntrances,accessPoints} from './entrances/index.js'
 import {underground,type Underground} from './world.js'
-import {metroEastCabPractice,metroService} from './service.js'
+import {dropOffOnly,metroEastCabPractice,metroService} from './service.js'
 import type {Player} from '../main.js'
 import {isSessionSave,type JourneyInput} from '../core/session.js'
 import {metroResumeIssue,type MetroSave,type MetroStart} from './journey.js'
@@ -1978,7 +1978,7 @@ export class MetroClient {
         const readout=j.manualReadout
         const wait=Math.ceil(j.seconds(f,stop))
         const last=here===j.route.stops.length-1
-        const destination=station.id==='2000103'&&f.run.trip.tapiolaCall==='drop-off only'?'Service ends here':'End of playable line'
+        const destination=dropOffOnly(f.run,here)?'Service ends here':'End of playable line'
         const guidance=here===undefined||f.doors>0?'':last?this.service.eastCabPractice?destination+' · Open doors to step off':'End of section':wait>0?`Depart in ${wait} s`:''
         // Minimal HUD matching the trams: cab instruments carry speed/status; show compact readout only outside cab.
         hint=this.world.view==='cab'?(a.settings.hints?guidance:''):`${readout.speed} / ${readout.limit} km/h`+(guidance?' · '+guidance:'')
