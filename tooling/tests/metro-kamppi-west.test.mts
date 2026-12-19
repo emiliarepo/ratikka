@@ -177,14 +177,14 @@ test('exact archived Kamppi west uses only registered source owner; preserved ou
   }finally{geometry[0].dispose()}
 })
 
-test('Kamppi A–D and four vertical cars return through the original pavement crossing',{skip:!geometryDir},async t=>{
+for(const quality of ['high','light'] as const)test('Kamppi A–D and four vertical cars return through the original pavement crossing at '+quality,{skip:!geometryDir},async t=>{
   const city=geometry(['-5_0','-4_0']),{data,ground}=city
   const station=data.stations.find(s=>s.id===kamppiStation)!
-  const doors=[kamppiWestPublic,makeKamppiPublicD()].flatMap(g=>g.build('high',data.stations,{vuorikatuCover:false}))
+  const doors=[kamppiWestPublic,makeKamppiPublicD()].flatMap(g=>g.build(quality,data.stations,{vuorikatuCover:false}))
   assert.deepEqual(doors.map(d=>d.label),['A','B','C','D'])
   const components=[doors[0],doors[3]]
   const cuts=components.flatMap(d=>[d.stationRoomCut!(),...d.additionalStationRoomCuts!()])
-  const model=platformModels([station],'high',false,data.stations,new Map([[kamppiStation,cuts]]))
+  const model=platformModels([station],quality,false,data.stations,new Map([[kamppiStation,cuts]]))
   t.after(()=>{model.dispose();for(const d of components)d.dispose()})
   await fitKamppiWestOwner(ground.tiles.get('-5_0')!)
   const start=walkingRoom(city,doors,undefined,model.obstacles)
@@ -209,6 +209,13 @@ test('Kamppi A–D and four vertical cars return through the original pavement c
       assert.equal(w.person.y,deck)
       w.walk([east(end+2,centre-1.08+offset),east(-48,centre-1.08+offset),...bank])
     }else w.walk(route)
+    if(d.label==='D'||d.label==='A'){
+      const along=(f:number)=>d.label==='D'?east(eastHead-f,lane):west(f,lane)
+      const last=bank[bank.length-1]
+      w.walk([along(38),along(32)])
+      assert.ok(w.person.y> -14&&w.person.y<0)
+      w.walk([along(38),last])
+    }
     assert.equal(w.person.y,-15)
     if(d.label==='A'){
       const service=city.service.routes[direction]

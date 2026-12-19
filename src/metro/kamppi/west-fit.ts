@@ -57,7 +57,7 @@ export function kamppiApron(d:Door){
 }
 export function kamppiDoorFascia(d:Door,inward=false){
   const a=kamppiApron(d),side=(d.axis===0?d.side:-d.side)*(inward?-1:1)
-  const at=inward?-.059:.044
+  const at=inward?-.16:.044
   return [a.planar(at,side*d.width),a.planar(at,-side*d.width)] as const
 }
 const corners=(d:Door,inward:number,outward:number,factor=1)=>{

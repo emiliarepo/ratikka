@@ -54,7 +54,7 @@ function terminalSigns(){
     g.textBaseline='middle';g.textAlign='center';g.font='bold 64px Arial'
     for(let i=1;i<=35;i++){
       const b=96*(35-i)
-      g.fillStyle='#1587db';g.fillRect(4,b+4,88,88)
+      g.fillStyle=i<18?'#138bde':'#17367e';g.fillRect(4,b+4,88,88)
       g.fillStyle='#fff';g.fillText(String(i),48,b+51)
     }
   })
@@ -88,7 +88,7 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
   const finish=passageFinish(shaft,{stone:0xc2bdb6,ceiling:0xe9e5d9,walls:0x87748c,way:0x574467},roof)
   finish.finish(bank)
   const ramps=passageEscalators(group,[bank],quality)
-  const art=new Batch(narinkkaWorld),glass=new Batch(narinkkaWorld),textures=hallMaterials(narinkkaWorld,true)
+  const art=new Batch(narinkkaWorld),glass=new Batch(narinkkaWorld),textures=hallMaterials(narinkkaWorld,'terminal')
   const signs=terminalSigns()
   const slab=(b:Batch,l:number,r:number,a:number,d:number,h:number,tint:number,light?:number[])=>
     b.quad([l,y+h,a],[r,y+h,a],[r,y+h,d],[l,y+h,d],tint,light)
@@ -125,11 +125,16 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
       block(front-.07,front,eastLiftRear,v,stone)
     }
     wall(west,east,a,3.38,roof,0xb8b3a5)
-    art.box((west+east)/2,y+3.33,a+s*.064,east-west,.055,.103,0xfffae8)
+    art.box((west+east)/2,y+3.33,a+s*.064,east-west,.055,.103,0x958e83)
+    slab(art,west,east,a+s*.018,a+s*.109,3.326,0xfff8e6,[2,2,2,2])
     for(let u=west+.12;u<east;u+=.24)slab(art,u-.072,u+.072,a+s*1.36,a+s*1.386,.006,0xd8d4c8)
     for(let u=front+1;u<east-1;u+=2.85){
       art.box(u,y+3.31,v-s*.57,1.56,.055,.093,0x222125)
-      art.box(u,y+3.302,v-s*.57,1.48,.018,.069,0xfff8d8)
+      slab(art,u-.736,u+.736,v-s*.608,v-s*.532,3.306,0xfff8d8,[2,2,2,2])
+      if(quality==='high')for(const h of [2.83,2.88]){
+        const d=v+s*.016
+        glass.quad([u-.72,y+h,d],[u+.72,y+h,d],[u+.72,y+h+.044,d],[u-.72,y+h+.044,d],0xfff8d8)
+      }
     }
     const end=s===1?east:west
     block(end-.045,end+.045,c-half,c+half,0x746e64)
@@ -151,6 +156,7 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
       art.box(u,y,v+s*5.58,.65,4.2,.92,0xb7aa86)
       art.box(u,y+.95,v+s*5.58,.67,.24,.94,0xdda942)
       art.box(u,y+3.63,v+s*2.88,.113,.07,3.95,white)
+      slab(art,u-.052,u+.052,v+s*.91,v+s*4.85,3.623,0xf2fbff,[2,2,2,2])
     }
   }
 
@@ -166,7 +172,15 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
     art.box(u,y+2.26,z,1.72,.536,.085,black)
     signs.panel(number,[u+s*.842,y+2.3,z-s*.05],[u-s*.842,y+2.3,z-s*.05],.443)
     art.box(u,y,v-s*.12,.036,2.22,.058,steel)
-    art.box(u,y+.994,v-s*.15,1.5,.127,.013,0xbdb7a5)
+    for(const d of sides){
+      const x=u+d*.388
+      art.box(x,y+.994,v-s*.15,.723,.127,.013,0xbdb7a5)
+      art.box(x,y+.006,v-s*.149,.735,.071,.074,steel)
+      art.box(u+d*.038,y,v-s*.173,.035,2.22,.052,0x616362)
+      const z=v-s*.468
+      art.quad([u+d*.769,y,z],[u+d*.946,y,z],[u+d*.946,y+2.91,z],[u+d*.769,y+2.91,z],
+        0xd9cbb8,[.81,.32,.49,1.29])
+    }
     art.box(u,y+2.91,v-s*.93,.04,.47,.47,black)
     signs.blade(number,u,v-s*.93)
     for(let i=0;i<13;i++)slab(art,u-.014,u+.014,z-s*(.095+i*.24),z-s*(.232+i*.24),.009,0xe4ddca)
@@ -191,6 +205,12 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
       art.box(x,y+.28,b+s*2.35,2.5,2.96,4.7,livery)
       art.box(x,y+1.21,b+s*2.42,2.55,1.77,4.61,0x17242c)
       art.box(x,y+1.12,b-s*.03,2.4,1.93,.11,0x1e2b34)
+      for(const d of sides){
+        const edge=x+d*1.117,centre=x+d*.027,z=b-s*.094
+        art.quad([edge,y+1.31,z],[centre,y+1.31,z],[centre,y+2.51,z],[edge,y+2.51,z],0x526576,[.22,.38,.84,1.27])
+        art.box(x+d*1.28,y+1.84,b+s*.17,.114,.46,.188,black)
+        art.box(x+d*1.25,y+2.22,b+s*.17,.18,.045,.089,steel)
+      }
       art.box(x,y+2.59,b-s*.11,1.74,.34,.06,0x15171b)
       art.box(x,y+.53,b-s*.022,1.42,.27,.078,black)
       textures.shadow(x,b+s*1.95,y-.02,2.1,2.68)
