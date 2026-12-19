@@ -1,18 +1,20 @@
-import {Mesh,MeshBasicMaterial,type Group} from 'three'
+import {Mesh,MeshBasicMaterial,type Group,type Texture} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {paint,terrazzo} from '../stations/finishes.js'
 import {gekkoCove} from './east-fit.js'
+import {westBank,westOffset,westToe} from './west-fit.js'
 
 type World=(p:Point)=>Point
 type Surface='island'|'west'|'east'|'terminal'
 
-export function polishedFloor(group:Group,world:World,surface:Surface){
+export function polishedFloor(group:Group,world:World,surface:Surface,exit?:Texture){
   const floor=group.children.at(-1)
   if(!(floor instanceof Mesh&&floor.material instanceof MeshBasicMaterial&&floor.material.map))return
   const [x,,z]=world([0,0,0]),[u,,v]=world([1,0,0])
   const material=floor.material
-  material.customProgramCacheKey=()=>`kamppi-floor-${surface}`
+  material.customProgramCacheKey=()=>`kamppi-floor-${surface}-${!!exit}`
   material.onBeforeCompile=shader=>{
+    if(exit)shader.uniforms.exitSign={value:exit}
     shader.uniforms.deckAxis={value:[u-x,v-z]}
     shader.vertexShader='uniform vec2 deckAxis; varying vec3 deckView;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',`
@@ -21,6 +23,7 @@ export function polishedFloor(group:Group,world:World,surface:Surface){
       deckView = vec3(dot(sight.xz,deckAxis),sight.y,dot(sight.zx,deckAxis*vec2(1.,-1.)));
       `)
     shader.fragmentShader=`
+      ${exit?'uniform sampler2D exitSign;':''}
       varying vec3 deckView;
       float spot(float d,float s){return exp(-d*d/(s*s));}
       float band(float u,float a,float b){return smoothstep(a-.35,a+.35,u)*(1.-smoothstep(b-.35,b+.35,u));}
@@ -58,17 +61,35 @@ export function polishedFloor(group:Group,world:World,surface:Surface){
         float casing=length(max(abs(deck-vec2(54.5,0.))-vec2(22.5,8.4),vec2(0.)));
         outgoingLight*=(.76+.023*cos(4.189*deck.x))*(1.-.4*spot(casing,.65));
       `:surface==='west'?`
+        ray=slope+(grain-.48)*vec2(.13,.16);
+        hit=deck+3.68*ray;
         float row=spot(mod(hit.x+15.37,2.44)-1.22,.135)*band(hit.x,-15.,-.2);
         float lamp=row*spot(mod(hit.y+13.58,1.58)-.79,.139)*band(hit.y,-12.1,7.74);
-        lamps+=vec3(1.34,1.28,1.19)*lamp;
+        float radius=length(hit-vec2(-24.4,-10.8));
+        float angle=atan(hit.x+24.4,hit.y+10.8);
+        float curve=spot(radius-8.94,.165)*band(angle*8.94,.1,14.04);
+        curve*=spot(mod(angle*8.4+.9,1.)-.5,.185);
+        lamps+=vec3(1.87,1.81,1.78)*(lamp+curve);
         vec2 wall=deck+ray*1.78;
         float glass=spot(length(wall-vec2(-24.4,-10.8))-8.4,.74)*band(wall.x,-24.4,-15.99)*band(wall.y,-10.8,-2.4);
         glass+=spot(wall.x+16.,.64)*band(wall.y,-18.2,-10.8)+spot(wall.y+2.4,.64)*band(wall.x,-31.8,-24.4);
         lamps+=vec3(.03,.14,.39)*glass*(.67+.34*cos(wall.x*6.2));
-        vec2 strip=deck+ray*2.7;
-        float ribbon=spot(strip.y-8.99,.53)*band(strip.x,-16.53,-9.84)+spot(strip.y-2.13,.58)*band(strip.x,-24.53,-20.03);
-        lamps+=vec3(.96,.105,.061)*ribbon;
-        lamps+=vec3(.8,.87,.94)*spot(strip.y-9.78,.53)*band(strip.x,-16.53,-9.84);
+        ${exit?`
+        float height=(8.992-deck.y)/max(.001,ray.y);
+        vec2 uv=vec2((-9.844-deck.x-height*ray.x)/6.712,(height-2.465)/.49);
+        float inside=step(.0,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.)*step(.01,ray.y);
+        vec3 signLight=texture2D(exitSign,uv).rgb;
+        lamps+=inside*(1.46*signLight-.26);
+        `:''}
+        float wc=(2.13-deck.y)/max(.001,ray.y);
+        float lift=(-5.33-deck.x)/max(.001,ray.x);
+        vec2 axis=vec2(${westToe/westBank.length},${westOffset/westBank.length});
+        float bank=(-.26-dot(deck+vec2(0.,${westOffset}),axis))/max(.001,dot(ray,axis));
+        vec3 h=vec3(wc-2.56,lift-2.59,bank-3.);
+        vec3 edge=vec3(band(deck.x+ray.x*wc,-24.53,-20.03),band(deck.y+ray.y*lift,3.54,8.06),band(deck.y+ray.y*bank,-11.41,-5.34));
+        edge*=1.-smoothstep(vec3(.18),vec3(.28),abs(h));
+        vec3 red=smoothstep(vec3(-.04),vec3(.04),h);
+        lamps+=vec3(.93,-.19,-.22)*dot(edge,red)+vec3(.68,.77,.81)*dot(edge,1.-red);
         float west=spot(abs(hit.y-.74)-.898,.14)*band(hit.x,-35.68,-16.13);
         lamps+=vec3(.86,.85,.82)*west*pow(abs(cos(hit.x*2.685)),13.);
         float dark=spot(deck.x+16.,.53)*band(deck.y,-18.2,-9.9)+spot(deck.y+2.4,.64)*band(deck.x,-31.8,-24.4);
@@ -225,13 +246,13 @@ export function hallMaterials(world:World,hall:Exclude<Surface,'island'>,incline
   }
   const {shadow,finish:contact}=contactShadows(world)
   const grid=stone&&paint(512,512,c=>{
-    c.fillStyle='#56594f';c.fillRect(0,0,512,512)
+    c.fillStyle=hall==='west'?'#fdfdfa':'#56594f';c.fillRect(0,0,512,512)
     for(let i=0;i<512;i+=256)for(let j=0;j<512;j+=256){
       c.fillStyle='#faf9f7';c.fillRect(i+2,j+2,252,252)
       c.globalAlpha=.33;c.drawImage(stone.image,i+5,j+5,246,246);c.globalAlpha=1
     }
-    c.fillStyle='#707478'
-    for(let i=6;i<512;i+=8)for(let j=6;j<512;j+=8)c.fillRect(i,j,3,3)
+    c.fillStyle=hall==='west'?'#373a42':'#707478'
+    for(let i=6;i<512;i+=8)for(let j=6;j<512;j+=8)c.fillRect(i,j,3,hall==='west'?6:3)
   })
   const steel=hall==='west'&&stone?paint(256,256,c=>{
     c.fillStyle='#f9f8f6';c.fillRect(0,0,256,256)
@@ -244,9 +265,9 @@ export function hallMaterials(world:World,hall:Exclude<Surface,'island'>,incline
   const floor=new Batch(world,stone,undefined,([a,,b])=>[a/2,b/2])
   const ceiling=new Batch(world,grid,undefined,([a,,b])=>[a/1.6,b/1.6])
   const wave=new Batch(incline,steel,undefined,([a,,b])=>[a/.77,b/.74])
-  function finish(group:Group){
+  function finish(group:Group,exit?:Texture){
     const cleanup=[floor.finish(group)]
-    polishedFloor(group,world,hall)
+    polishedFloor(group,world,hall,exit)
     cleanup.push(ceiling.finish(group))
     cleanup.push(contact(group))
     return ()=>{for(const drop of cleanup)drop();stone?.dispose();grid?.dispose();steel?.dispose()}
@@ -255,14 +276,20 @@ export function hallMaterials(world:World,hall:Exclude<Surface,'island'>,incline
 }
 
 export function pillar(batch:Batch,s:number,d:number,y:number,r:number){
-  for(let i=0;i<24;i++){
-    const at=(a:number,h:number,radius:number):Point=>[s+radius*Math.cos(a),y+h,d+radius*Math.sin(a)]
-    const a=i*Math.PI/12,b=a+Math.PI/12
-    for(const [lo,hi,radius,tint] of [[0,.82,r+.019,0xadb2b4],[.82,3.77,r,0xe4e0d9]]){
-      const light=(t:number)=>.72+.21*Math.cos(t)+.82*Math.cos(t*4)**16*(lo===0?1:.09)
-      batch.quad(at(a,lo,radius),at(b,lo,radius),at(b,hi,radius),at(a,hi,radius),tint,
-        [light(a)*.67,light(b)*.67,light(b),light(a)])
+  const at=(a:number,h:number,radius:number):Point=>[s+radius*Math.cos(a),y+h,d+radius*Math.sin(a)]
+  for(let i=0;i<40;i++){
+    const a=i*Math.PI/20,b=a+Math.PI/20
+    const glint=(t:number)=>.23+.46*Math.cos(t)**2+1.38*Math.cos(4*t+.45)**22
+    const plaster=(t:number)=>.67+.23*Math.cos(t)
+    const panel=(low:number,top:number,radius:number,tint:number,light:(t:number)=>number,q:number,k:number)=>{
+      batch.quad(at(a,low,radius),at(b,low,radius),at(b,top,radius),at(a,top,radius),tint,
+        [light(a)*q,light(b)*q,light(b)*k,light(a)*k])
     }
+    panel(0,.044,r+.02,0x777978,glint,.5,1.15)
+    panel(.044,.92,r+.019,0xc0bfbb,glint,.92,1.12)
+    panel(.92,.933,r+.02,0xcacbc7,glint,1.18,.79)
+    panel(.933,2.82,r,0xe4e0d9,plaster,.89,1.22)
+    panel(2.82,3.77,r,0xe4e0d9,plaster,1.22,.71)
   }
 }
 

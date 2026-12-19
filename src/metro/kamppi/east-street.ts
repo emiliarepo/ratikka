@@ -306,9 +306,8 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   }
   for(const d of [-1,1]){
     const v=v0+d*rail*1.5
-    structural.box(lip+.2,E+.94,v,1.21,.068,.071,iron)
-    structural.box(lip+1.53,E+.94,v,1.41,.068,.071,iron)
-    structural.box(lip+2.21,E+.012,v,.068,.953,.074,iron)
+    structural.box(lip+1.21,E+.987,v,2.06,.068,.071,iron)
+    structural.box(lip+2.21,E+.012,v,.068,.982,.074,iron)
   }
   flat(structural,lip+.045-.18,lip+.71,v0-rim,v0+rim,E-.009,stone)
   flat(structural,eastToe-3.4,eastToe+.018,v0-rim,v0+rim,M-.013,stone)

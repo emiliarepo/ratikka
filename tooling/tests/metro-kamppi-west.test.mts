@@ -3,7 +3,7 @@ import {geometry,geometryDir,platformModels,walkingRoom,approach} from './fixtur
 import {makeKamppiPublicD,kamppiWestPublic} from '../web/metro/access/native-kamppi-d.js'
 import {westShafts} from '../web/metro/kamppi/west-lift.js'
 import {eastShafts,eastLiftV} from '../web/metro/kamppi/east-lift-fit.js'
-import {narinkkaWorld,eastHead,eastV,eastToe,eastHallPath,kamppiKStair,terminalV} from '../web/metro/kamppi/east-fit.js'
+import {narinkkaWorld,eastHead,eastV,eastToe,eastLane,eastLevel,eastHallPath,kamppiKStair,terminalV} from '../web/metro/kamppi/east-fit.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync as readFile} from 'node:fs'
@@ -17,6 +17,7 @@ import {metroService} from '../web/metro/service.js'
 import {stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
 import {crossedStreetPortal,StreetPortals} from '../web/metro/access/street-portal.js'
 import {stationStep,StationWalkSurface,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {createKamppiEastStreet} from '../web/metro/kamppi/east-street.js'
 import {createKamppiWestStreet,kamppiWestWalk} from '../web/metro/kamppi/west-street.js'
 import {fitKamppiWestOwner,kamppiApron,kamppiDoorFascia,kamppiArchive,kamppiHallY,kamppiLocal,kamppiStation,kamppiThreshold,
   kamppiWestDoors,kamppiWestOwner,kamppiWestRun,kamppiWorld,westToe} from '../web/metro/kamppi/west-fit.js'
@@ -149,6 +150,20 @@ test('West escalators carry an off-centre rider in the lane direction without ch
       footRoute(walk,p,[step,kamppiWestWalk(end,d)],2.2/hz)
     }
   }finally{portal.dispose()}
+})
+
+test('reader rails stop a sideways crossing without blocking the lanes at either bank',t=>{
+  const [west]=createKamppiWestStreet('light',source),[east]=createKamppiEastStreet('light',source)
+  t.after(()=>{west.dispose();east.dispose()})
+  const e=(s:number,d:number)=>narinkkaWorld([eastHead+s,eastLevel,eastV+d])
+  for(const z of [-11.28,-4.87])
+    assert(west.contact.obstructed(point([-5.98,z-.45]),point([-5.98,z+.45])))
+  for(const z of [-10.22,-8.58,-7.12,-5.68])
+    assert(!west.contact.obstructed(point([-5.91,z]),point([-4.83,z])))
+  for(const side of [-1,1])
+    assert(east.contact.obstructed(e(.69,side*eastLane),e(.69,side*eastLane*2)))
+  for(const z of [-eastLane,0,eastLane])
+    assert(!east.contact.obstructed(e(2.4,z),e(.07,z)))
 })
 
 test('Kamppi B curves into A past the blue wall without crossing the fare line',()=>{
