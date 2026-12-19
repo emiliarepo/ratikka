@@ -63,3 +63,13 @@ def test_protected_reversal(street, layer, tags):
     h += .5*np.maximum(0, 1-abs(np.arange(-24,25))/4)
     streets.road_bed(street)
     assert h[24,24] > 6.4
+
+
+@pytest.mark.parametrize('sign', [-1, 1])
+def test_sustained_six_percent_grade_change_keeps_its_shape(street, sign):
+    h = street.land.h
+    h += sign*.06*np.maximum(0,10-abs(np.arange(-24,25)))
+    streets.road_bed(street)
+    assert sign*(h[24,24]-6) > .55
+    assert sign*(h[24,24]-h[24,20]) > .15
+    assert np.abs(np.diff(h[:,24])).max() < .03

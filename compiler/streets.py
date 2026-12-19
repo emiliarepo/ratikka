@@ -103,7 +103,7 @@ def fit(city,g):
     return h,~void
 
 
-def correct_reversals(city,g,height,active):
+def correct_reversals(city,g,height,active,survey):
     """Interpolate short reversals where the raster disagrees with the fitted bed."""
     land=city.land
     y=land.height(g[:,:2])
@@ -118,6 +118,12 @@ def correct_reversals(city,g,height,active):
         (abs(mid-height[3:-3])>.20) & (abs(mid-height[3:-3])<1.))+3
     patches=[]
     for i in candidates:
+        # A long, steady climb followed by a descent can have the same
+        # amplitude as a survey spike. Only intervene if a local segment
+        # also exceeds the grade used by the road-bed fitter.
+        limit=.079 if g[i,6]>.45 else .119
+        if not np.any(abs(np.diff(survey[i-3:i+4])) > limit*ds[i-3:i+3]):
+            continue
         segment=sh.LineString(g[i-2:i+3,:2])
         if city.tracks.touches(segment,5) or city.bridges.touches(segment,2):
             continue
@@ -158,6 +164,7 @@ def correct_reversals(city,g,height,active):
 
 def road_bed(city):
     g=guides(city)
+    survey=city.land.height(g[:,:2])
     height,active=fit(city,g)
     active&=~city.land.in_water(g[:,:2])
     h=city.land.h
@@ -190,5 +197,5 @@ def road_bed(city):
         # A steep hillside beside a road should survive beyond the pavement.
         strength=ease((w-.018)/.32) if sigma<2 else ease((w-.038)/.49)*.63
         h+=target*strength*~city.land.water
-    correct_reversals(city,g,height,active)
+    correct_reversals(city,g,height,active,survey)
     city.counts['street_sections']=int(active.sum())
