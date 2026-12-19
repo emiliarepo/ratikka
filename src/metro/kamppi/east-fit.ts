@@ -20,6 +20,7 @@ export const narinkkaLocal=([x,y,z]:Point):Point=>[
 ]
 type XZ=readonly [number,number]
 export const eastV=26.20656, eastHead=-53.234
+export const gekkoCove={u:eastHead-1.42,v:eastV,rx:2.18,rz:1.68}
 export const oldEastToe=-86.671
 export const photographEastLower=-91.016
 // Relative length is constrained by the designers' printed section and

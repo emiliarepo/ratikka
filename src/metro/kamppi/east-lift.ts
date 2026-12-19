@@ -1,5 +1,5 @@
-import {CanvasTexture,Group,Plane,SRGBColorSpace,Vector3} from 'three'
-import {fitText} from '../stations/wayfinding.js'
+import {Group,Plane,Vector3} from 'three'
+import {fitText,signSymbol} from '../stations/wayfinding.js'
 import {paint} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {servedLift} from '../access/vertical-lift.js'
@@ -105,19 +105,30 @@ export function createNarinkkaMetroLift(u0=eastLiftU){
     if(!partner)D.box(callU,y+.851,out(.144),.073,.109,.019,0x121a1b)
     if(typeof document!=='undefined'){
       if(f===1)continue
-      const t=document.createElement('canvas');t.width=512;t.height=95
-      const g=t.getContext('2d')!;g.fillStyle='#365768';g.fillRect(0,0,512,88)
-      g.fillStyle='#f2f2e9';g.font='bold 33px sans-serif';fitText(g,'Hissi / Hiss   ·   '+(['E','M','K'][f]),21,57,484)
-      const tex=new CanvasTexture(t);tex.colorSpace=SRGBColorSpace
-      const b=new Batch(narinkkaWorld,tex),z=out(.117),h=y+2.49
-      b.quad([u0-dir*.78,h,z],[u0+dir*.78,h,z],[u0+dir*.78,h+.288,z],[u0-dir*.78,h+.288,z],0xffffff)
+      D.box(u0,y+2.4,out(.064),1.81,.392,.085,shade)
+      D.box(u0,y+2.396,out(.095),1.62,.009,.038,0xfff8ea)
+      const tex=paint(660,128,g=>{
+        g.fillStyle='#fffcf4';g.fillRect(0,0,660,128)
+        g.fillStyle='#007ac9';g.fillRect(0,0,128,128)
+        g.textBaseline='middle';g.fillStyle='white';g.font='bold 92px Arial'
+        fitText(g,f===0?'E':'K',34,68,80)
+        signSymbol(g,'lift',136,8,112)
+        signSymbol(g,'M',270,8,54)
+        g.fillStyle='#1f2c3b';g.font='bold 38px Arial'
+        fitText(g,'Metro',342,38,302)
+        g.font='33px Arial'
+        fitText(g,f===0?'K    1–35':'E    Narinkka',281,93,357)
+      })
+      const b=new Batch(narinkkaWorld,tex),z=out(.111),h=y+2.423
+      b.quad([u0-dir*.883,h,z],[u0+dir*.883,h,z],[u0+dir*.883,h+.343,z],[u0-dir*.883,h+.343,z],0xffffff)
       const drop=b.finish(group);free.push(()=>{drop();tex.dispose()})
       if(partner)continue
-      const p=document.createElement('canvas');p.width=112;p.height=117
-      const ink=p.getContext('2d')!;ink.fillStyle='#393d3e';ink.fillRect(0,0,112,117)
-      ink.fillStyle='#f8eee0';ink.font='bold 19px sans-serif';ink.fillText('Hissi 25',10,28);ink.fillText('Hiss',10,50)
-      ink.font='14px sans-serif';ink.fillText('1900 kg',10,73)
-      const plate=new CanvasTexture(p);plate.colorSpace=SRGBColorSpace
+      const plate=paint(112,117,ink=>{
+        ink.fillStyle='#393d3e';ink.fillRect(0,0,112,117)
+        ink.fillStyle='#f8eee0';ink.font='bold 19px sans-serif';ink.fillText('Hissi 25',10,28);ink.fillText('Hiss',10,50)
+        ink.font='14px sans-serif';ink.fillText('1900 kg',10,73)
+        ink.font='bold 32px Arial';ink.fillText(f===0?'↓':'↕',79,110)
+      })
       const b2=new Batch(narinkkaWorld,plate),v=out(.139)
       b2.quad([callU-dir*.096,y+1.072,v],[callU+dir*.096,y+1.072,v],[callU+dir*.096,y+1.273,v],[callU-dir*.096,y+1.273,v],0xffffff)
       const del=b2.finish(group);free.push(()=>{del();plate.dispose()})

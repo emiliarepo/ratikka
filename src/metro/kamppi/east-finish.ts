@@ -1,12 +1,11 @@
 import type {Group} from 'three'
 import {paint,signPanels} from '../stations/finishes.js'
-import {fitText} from '../stations/wayfinding.js'
+import {fitText,signSymbol} from '../stations/wayfinding.js'
 import {shopWindows} from './materials.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {eastHallContains,eastHallWithLift} from './east-lift-fit.js'
-import {eastHalf,eastHall,eastHead,eastHeight,eastLevel,eastV,eastVestibule,gekkoWell,narinkkaWorld} from './east-fit.js'
+import {eastHalf,eastHall,eastHead,eastHeight,eastLevel,eastV,eastVestibule,gekkoCove,gekkoWell,kamppiKStair,narinkkaWorld} from './east-fit.js'
 
-type XZ=readonly [number,number]
 const E=eastLevel
 
 /** Non-contact finishes for the E level. The underlying authored walls
@@ -41,6 +40,38 @@ export function finishKamppiEastHall(group:Group,quality:'high'|'light',withLift
   // are shallow recess cues on the existing partition, not false exits.
   const windows=shopWindows(narinkkaWorld,detail,E)
   const labels=signPanels<string>((c,text,h)=>{
+    if(text==='Metro'){
+      c.fillStyle='#fcfcf8';c.fillRect(0,0,1024,h)
+      c.textBaseline='middle'
+      for(const s of [-1,1]){
+        const left=s<0
+        signSymbol(c,'M',left?159:752,h*.16,h*.68)
+        c.fillStyle='#142235';c.font='bold '+h*.88+'px Arial'
+        c.fillText(left?'↑':'↓',left?23:877,h*.49)
+        c.font='bold '+h*.34+'px Arial'
+        c.fillText('Metro',left?288:568,h*.35)
+        c.font='italic '+h*.28+'px Arial'
+        c.fillText('Metro',left?288:568,h*.72)
+      }
+      return
+    }
+    if(text==='K-Supermarket'){
+      c.fillStyle='#454643';c.fillRect(0,0,1024,h)
+      c.fillStyle='#ea7600';c.fillRect(15,h*.09,130,h*.82)
+      c.font='900 '+h*.79+'px Arial';c.fillStyle='#fff9ef'
+      c.textBaseline='middle';c.shadowColor='#fffac9';c.shadowBlur=6
+      fitText(c,'K',27,h*.568,111)
+      fitText(c,'Supermarket',162,h*.557,842)
+      return
+    }
+    if(text==='K'){
+      c.fillStyle='#302569';c.fillRect(0,0,1024,h)
+      c.fillStyle='white';c.textBaseline='middle'
+      c.font='bold '+h*.64+'px Arial';fitText(c,'↓  K',23,h*.51,218)
+      c.font='bold '+h*.36+'px Arial';fitText(c,'Kaukoliikenne  1–35',270,h*.33,708)
+      c.font=h*.24+'px Arial';fitText(c,'Fjärrtrafik    Long distance buses',270,h*.735,708)
+      return
+    }
     c.fillStyle='#242348';c.fillRect(0,0,1024,h)
     c.textAlign='center';c.textBaseline='middle'
     c.fillStyle='white';c.font='bold '+h*.68+'px Arial'
@@ -56,6 +87,7 @@ export function finishKamppiEastHall(group:Group,quality:'high'|'light',withLift
     const p=(at:number,y:number,d=.018):Point=>[u+at*dx+nx*d,y,v+at*dz+nz*d]
     const rect=(l:number,r:number,y:number,Y:number,tint:number,d=.018)=>
       detail.quad(p(l,y,d),p(r,y,d),p(r,Y,d),p(l,Y,d),tint)
+    const market=v===16.91&&v===b||u===-54&&u===a
     const passage=withLift&&v===b&&(v===4.62||v===7.49)
     const n=Math.max(1,Math.round(span/5.73)),width=span/n
     for(let j=0;j<n;j++){
@@ -101,35 +133,102 @@ export function finishKamppiEastHall(group:Group,quality:'high'|'light',withLift
           labels.face(p(mid-1.27,E+2.385,.092),p(mid+1.27,E+2.385,.092),.306,'Säilytys   Förvaring')
         }
       }else{
-        windows.bay((x,y,n)=>p(l+x,y,n),i*2+j,width)
+        windows.bay((x,y,n)=>p(l+x,y,n),market?j%2?5:0:i*2+j,width)
+        if(market){
+          rect(l,r,E+2.86,E+3.75,0x353837,.13)
+          rect(l,r,E+2.76,E+2.86,0xb5b7ad,.139)
+          rect(l,r,E+2.72,E+2.76,0xffffee,.148)
+          for(let k=0;k<4;k++){
+            const t=l+k*width/4
+            rect(t+.01,t+width/4-.01,E+3.51,E+3.73,k%2?0x72746c:0x9e9c8b,.15)
+          }
+          if(!j&&v===b){
+            rect(l,r,E+.13,E+2.75,0x242529,.135)
+            for(let k=0;k<6;k++){
+              const t=l+k*width/6
+              rect(t+.01,t+width/6-.01,E+.14,E+2.72,k%2?0x383936:0x343632,.14)
+            }
+            rect(mid-.75,mid+.75,E+.79,E+2.39,0xd36528,.157)
+            for(let k=0;k<7;k++)rect(mid-.71+k*.21,mid-.67+k*.21,E+.97,E+2.35,0xfb9f42,.163)
+          }
+        }
       }
     }
   }
 
-  const path=(theta:number,r:number,h:number):Point=>[lip-1.42+Math.cos(theta)*r*2.18,E+h,V+Math.sin(theta)*r*1.68]
+  labels.face([-61.35,E+2.86,17.093],[-55.21,E+2.86,17.093],.69,'K-Supermarket')
+  const k=kamppiKStair,throat=k.start-.401
+  detail.box(throat,E+2.43,k.centre,.121,.661,3.98,0x20232b)
+  labels.face([throat-.065,E+2.454,k.centre-1.963],[throat-.065,E+2.454,k.centre+1.963],.61,'K')
+  for(const s of ring){
+    detail.box(throat,E+3.09,k.centre+s*1.49,.044,.607,.044,0x242931)
+    const v=k.centre+s*(k.halfWidth+.06)
+    detail.box(throat,E,v,.12,3.66,.114,0xb9b8b2)
+    detail.box(throat-.062,E+.21,v,.017,3.42,.022,0xf5ebca)
+  }
+  for(const z of [k.centre+2.28,k.centre-4.9]){
+    for(let i=0;i<20;i++)detail.box(throat,E+.08,z+i*.131,.103,3.59,.104,0x555856)
+    for(const h of [.11,2.77])detail.box(throat-.05,E+h,z+1.25,.04,.066,2.64,0xa9aba8)
+  }
+  const path=(theta:number,r:number,h:number):Point=>[
+    gekkoCove.u+Math.cos(theta)*r*gekkoCove.rx,E+h,gekkoCove.v+Math.sin(theta)*r*gekkoCove.rz,
+  ]
   for(let i=0;i<64;i++){
     const a=Math.PI*i/32,b=Math.PI*(i+1)/32
-    for(const [u,v,h,H,tint,l,r] of [[0,1.52,3.733,3.735,0x978d7d,.93,1.35],[1.52,2.1,3.735,3.741,0xfff0cc,.55,1.55],
-      [2.1,2.56,3.741,3.69,0xfff2d5,1.55,1.29],[2.56,2.57,3.69,3.48,0xe9e0c3,1.19,.67],
-      [2.57,2.74,3.48,3.48,0xd3c4a4,1,.7],[2.74,2.75,3.48,3.768,0xbfb28e,.69,.43]]){
+    for(const [u,v,h,H,tint,l,r] of [[0,1.52,3.733,3.735,0xb9b293,.8,1.04],[1.52,2.1,3.735,3.741,0xfffcf4,.56,1.11],
+      [2.1,2.56,3.741,3.69,0xf8f8ee,1.53,1.12],[2.56,2.57,3.69,3.27,0xd5d4cb,1.19,.67],
+      [2.57,2.74,3.27,3.27,0xf8f8ee,1,.7],[2.74,2.75,3.27,3.768,0xbcbab1,.69,.43]]){
       const A=path(a,u,h),B=path(b,u,h),C=path(b,v,H),D=path(a,v,H)
       detail.quad(A,B,C,D,tint,[l,l,r,r])
     }
+    const crown=(d:number,h:number):Point=>path(d,.14,h)
+    detail.quad(crown(a,3.19),crown(b,3.19),crown(b,3.73),crown(a,3.73),0xb8b8b2,[.48,.61,.8,.67])
   }
-  for(let i=1;i<12;i++){
-    const a=i*Math.PI/12
-    const bolt=path(a,2.695,3.445)
-    detail.box(bolt[0],bolt[1],bolt[2],.067,.04,.067,0x927f69)
-    detail.box(lip+.174,E+3.56*Math.sin(a),V+2.677*Math.cos(a),.039,.044,.043,0x454239)
+  for(let i=0;i<12;i++){
+    const angle=i*Math.PI/6
+    const onRim=(w:number,h:number):Point=>path(angle+w,2.552,3.473+h)
+    const vent=(j:number)=>onRim(.029*Math.cos(j*Math.PI/8),.137*Math.sin(j*Math.PI/8))
+    for(let j=0;j<16;j++)detail.quad(vent(j),vent(j+1),onRim(0,0),onRim(0,0),0x212429)
+    const [x,y,z]=onRim(0,0)
+    detail.box(x,y-.13,z,.013,.26,.013,0xb1b1ae)
+    if(i)detail.box(lip+.174,E+3.56*Math.sin(angle/2),V+2.677*Math.cos(angle/2),.039,.044,.043,0x454239)
   }
-  for(const x of [lip+.16,lip+.298]){
-    detail.box(x,E+2.289,V,.076,.064,3.66,0x373837)
-    detail.box(x,E+2.342,V,.088,.035,3.52,0xc9c9bf)
-  }
+  detail.box(lip+.204,E+2.74,V,.088,.308,1.88,0x252731)
+  labels.face([lip+.251,E+2.76,V+.92],[lip+.251,E+2.76,V-.92],.269,'Metro')
+  labels.face([lip+.156,E+2.76,V-.92],[lip+.156,E+2.76,V+.92],.269,'D   Ulos · Ut   Narinkka')
   for(const s of ring){
-    detail.box(lip+.305,E+2.324,V+s*1.33,.038,.125,.19,0x22252c)
-    detail.box(lip+.332,E+2.369,V+s*1.33,.024,.047,.09,s<0?0x4ae8a6:0xff2916)
-    for(let i=0;i<3;i++)detail.box(lip+1.54,E+.017,V+s*(.13+i*.81),2.88,.006,.026,0xd8d5c9)
+    detail.box(lip+.208,E+3.044,V+s*.739,.019,.358,.023,0x262b30)
+    detail.box(lip+.185,E+2.23,V+s*1.228,.16,.088,2.451,0x5c5b59)
+    for(const v of [.33,1.136,1.97]){
+      detail.box(lip+.128,E+.018,V+s*v,.036,.009,.737,0xe5b537)
+    }
+  }
+  for(let i=0;i<18;i++)for(const d of ring){
+    const t=i*.231
+    flat(lip+.84+t,lip+.949+t,V+d*(2.76+t*.37),V+d*(2.8+t*.37),E+.011,0xe8e5de)
+  }
+  for(const z of [19.95,32.28]){
+    flat(-66.91,-47.02,z-1.38,z+1.38,E+3.717,0x383937)
+    flat(-66.84,-47.11,z-1.02,z-.924,E+3.705,0xf5f2e8)
+    for(let i=0;i<16;i++){
+      const u=-66.48+i*1.246
+      detail.box(u,E+3.674,z+.748,.17,.072,.162,0x232423)
+      flat(u-.059,u+.059,z+.701,z+.795,E+3.665,0xfffcf6)
+    }
+  }
+  for(const z of [38.61,42.68]){
+    flat(-38.91,-3.18,z-.06,z+.06,E+3.722,0x2d3031)
+    for(let x=-38.48;x<-3.32;x+=1.17){
+      detail.box(x,E+3.61,z,.113,.121,.113,0x202221)
+      flat(x-.042,x+.042,z-.04,z+.04,E+3.605,0xfffbea)
+    }
+  }
+  for(let i=0;i<5;i++){
+    const u=-8.55-i*5.81
+    for(let j=0;j<28;j++){
+      const x=u+j*.102
+      flat(x,x+.039,38.67,42.61,E+.012,0xa9a59d)
+    }
   }
   const sun=typeof document==='undefined'?undefined:paint(256,256,c=>{
     c.fillStyle='#514930';c.fillRect(0,0,256,256)
