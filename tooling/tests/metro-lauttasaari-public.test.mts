@@ -6,8 +6,10 @@ import assert from 'node:assert/strict'
 import {geometry,geometryDir,walkingRoom,approach,platformModels,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
 import {lauttasaariStreetFactory} from '../web/metro/access/native-lauttasaari.js'
-import {gyldenUpper as U,gyldenLower as L,otavantieMain as B,lauttisLink as M} from '../web/metro/west/lauttasaari-street.js'
-import type {Plan} from '../web/metro/access/passage.js'
+import {gyldenUpper as U,gyldenLower as L,otavantieHallBank as B,lauttisLink as M} from '../web/metro/west/lauttasaari-street.js'
+import {gyldenAxes,gyldenGround,gyldenInclines,gyldenVertical} from '../web/metro/west/lauttasaari-lifts.js'
+import {otavantieFirst} from '../web/metro/west/lauttasaari-incline-b.js'
+import {add,normal,point,unit,type Plan} from '../web/metro/access/passage.js'
 
 const flat=(f:typeof L,s:number,d=0):Plan=>{
   const [x,,z]=f.xyz(s,d)
@@ -17,6 +19,44 @@ const flight=(f:typeof L,lane:number,offset:number)=>{
   const d=f.lanesC[lane]+offset
   return [flat(f,f.run+1.15,d),flat(f,f.run,d),flat(f,0,d),flat(f,-1,d)]
 }
+test('Gyldénintie keeps a flush vertical pair and two 45° cars below the hall',()=>{
+  const [a,b]=gyldenAxes,across=unit(a,b),out=normal(across)
+  for(const [i,car] of gyldenVertical().entries()){
+    try{
+      car.group.updateMatrixWorld(true)
+      const [x,z]=gyldenAxes[i]
+      const f=car.group.getWorldDirection(new Vector3())
+      assert.ok(Math.abs(f.x*across[0]+f.z*across[1])<.001,'Lift door not parallel to paired frontage')
+      for(const lateral of [-.18,.18]){
+        const p=add([x,z],across,lateral)
+        const outside=point(add(p,out,1.02),gyldenGround),inside=point(add(p,out,.83),gyldenGround)
+        assert.equal(car.contact.obstructed(outside,inside),i===1)
+        assert.equal(!!car.contact.interaction!(outside,false)?.label,i===1)
+      }
+    }finally{car.dispose()}
+  }
+  for(const {head,toe} of gyldenInclines(L)){
+    const run=Math.hypot(head[0]-toe[0],head[2]-toe[2])
+    assert.ok(Math.abs(run-(head[1]-toe[1]))<.01,'Incline run '+run)
+  }
+})
+test('The Otavantie stairs open in front of both lifts with clear sight across the glass drum',{skip:!geometryDir},()=>{
+  const [s,d]=B.local(otavantieFirst.plan(otavantieFirst.sill(0),0))
+  assert.ok(B.run-s>7&&B.run-s<9&&d< -5)
+  const fixture=geometry(['-21_6','-20_5','-19_5'])
+  const doors=lauttasaariStreetFactory.build('high',fixture.data.stations,{vuorikatuCover:false})
+  try{
+    const b=doors[1]
+    b.group.updateMatrixWorld(true)
+    const eye=new Vector3(...B.xyz(B.run+2.7,.74,1.63))
+    for(const lateral of [-6.32,-4.18,.74]){
+      const head=flat(B,lateral<0?s+.5:B.run-9,lateral)
+      const direction=new Vector3(head[0],eye.y,head[1]).sub(eye)
+      const ray=new Raycaster(eye,direction.clone().normalize(),.03,direction.length())
+      assert.equal(ray.intersectObject(b.group,true).filter(h=>!(h.object as InstancedMesh<never,import('three').Material>).material.transparent).length,0)
+    }
+  }finally{doors[0].dispose();doors[1].dispose()}
+})
 for(const [id,path] of ['Gyldénintie','Otavantie','Lauttis west','Lauttis east','A first','A second','B first','B second'].entries()){
   test(path+' through the public hall to the original island and back',{skip:!geometryDir},()=>{
     const fixture=geometry(['-21_6','-20_5','-19_5'])
@@ -34,14 +74,14 @@ for(const [id,path] of ['Gyldénintie','Otavantie','Lauttis west','Lauttis east'
         if(id===2||id===3)entry.push(...(id===2?[[-3628.873,1093.258] as Plan]:[[-3590.262,1092.837] as Plan,[-3608.617,1096.916] as Plan]),
           [-3611.622,1097.256],[-3612.219,1099.137],...flight(M,out?0:1,o),[-3625.89,1101.397],[-3633.811,1102.731],[-3638.029,1108.060],[-3643.848,1110.701])
         if(id===0)entry.push(...a,...flight(U,lane,o),[-3850.62,1190.07],[-3845.52,1190.44],[-3840.93,1191.35],...flight(L,lane,o),[-3808.8,1180.9])
-        else if(id<4)entry.push(...b,flat(B,B.run+4.9,B.lanesC[lane]),...flight(B,lane,o),[-3695.884,1146.106])
+        else if(id<4)entry.push(...b,flat(B,B.run+2.35+o,-5.24),flat(B,B.run+4.9,B.lanesC[lane]),...flight(B,lane,o),[-3695.884,1146.106])
         else if(west){
           const x=second?-3846.238:-3848.048,z=second?1210.201:1209.874,d=second?-5.43:-3.23
           entry.push(a[0],[-3849.3,1215.5],[x,1213],[x,z+1.58])
           if(second&&!out)entry.push(11)
           entry.push([x+.09,z],11,[x+.09,z],[x,1207.5],[-3845.52,1190.44],[-3840.93,1191.35],flat(L,L.run+1,d),flat(L,L.run-1.1,d))
-          if(second&&!out)entry.push(24)
-          entry.push(flat(L,L.run-3,d+.08),24,flat(L,L.run-14,d+.08),flat(L,-4.3,d),flat(L,-4.3,.04))
+          if(second&&!out)entry.push(32)
+          entry.push(flat(L,L.run-3,d+.08),32,flat(L,L.run-22.53,d+.08),flat(L,-.28,d+.26),flat(L,-4.3,d),flat(L,-4.3,.04))
         }else{
           entry.push(...b)
           if(second){
@@ -55,7 +95,15 @@ for(const [id,path] of ['Gyldénintie','Otavantie','Lauttis west','Lauttis east'
         entry.push(west?flat(L,-10.95):flat(B,-10.3),west?[-3795.018,1179.364]:[-3706.796,1146.686])
         return entry
       }
-      w.walk(route(false))
+      const pathIn=route(false)
+      if(id>=4){
+        const passage=west?-4:-5
+        w.walk(pathIn.slice(0,passage))
+        const before=w.at()
+        w.resume()
+        assert.deepEqual(w.at(),before)
+        w.walk(pathIn.slice(passage))
+      }else w.walk(pathIn)
       assert.equal(w.crossings[0],'in '+door.label)
       assert.ok(Math.abs(w.person.y+25)<.01)
       w.go(west?[-3789.4,1177.28]:[-3712.42,1148.78])
@@ -145,6 +193,34 @@ test('Stepping sideways on a moving flight keeps the body clear of both steel sk
   }finally{doors[0].dispose();doors[1].dispose()}
 })
 
+test('The Otavantie pavement meets both sides of the drum without a step at the city seam',{skip:!geometryDir},async()=>{
+  const keys=['-20_5','-19_5'],{data,ground}=geometry(keys)
+  const doors=lauttasaariStreetFactory.build('light',data.stations,{vuorikatuCover:false})
+  try{
+    const b=doors[1]
+    const [west,east]=await Promise.all(keys.map(async key=>{
+      const tile=ground.tiles.get(key)!,raw=tile.h.slice()
+      const fitted=await b.fitTile!(tile)
+      assert.deepEqual(tile.h,raw)
+      for(let i=0;i<raw.length;i++){
+        const x=tile.x+i%193,z=tile.z+Math.floor(i/193)
+        if(x< -3655||x> -3638||z<1111||z>1135)assert.equal(fitted.h[i],raw[i])
+      }
+      return fitted
+    }))
+    for(let z=1117;z<=1131;z++){
+      const row=(z-west.z)*193
+      assert.equal(west.h[row+192],east.h[row])
+      for(let x=-3654;x<=-3651;x++){
+        const h=west.h[row+x-west.x]
+        assert.ok(h<=469,'Paving above the sill at '+[x,z,h])
+        assert.ok(Math.abs(h-west.h[row+x-west.x-1])<19,'Pavement step at '+[x,z,h])
+      }
+    }
+    assert.equal(b.streetSurface?.(-3649.9,1124,4.69)?.blocked,true)
+    assert.equal(b.streetSurface?.(-3652.5,1124,4.69)?.blocked,undefined)
+  }finally{doors[0].dispose();doors[1].dispose()}
+})
 test('Lauttis keeps the station wall outside the hall and the upper passage outside the escalator',{skip:!geometryDir},async()=>{
   const {data,ground}=geometry(['-19_5'])
   const doors=withStationCanvas(()=>lauttasaariStreetFactory.build('high',data.stations,{vuorikatuCover:false}))
@@ -157,16 +233,16 @@ test('Lauttis keeps the station wall outside the hall and the upper passage outs
       const ray=new Raycaster(new Vector3(x,y,1122),new Vector3(0,0,-1)).ray
       for(let i=0;i<shell.length;i+=9){
         const hit=ray.intersectTriangle(point(i),point(i+3),point(i+6),false,new Vector3())
-        if(hit&&hit.z>1120)return true
+        if(hit&&hit.z>1117)return true
       }
       return false
     }
-    for(const x of [-3637.6,-3637.2,-3636.8]){
+    for(const x of [-3637.6,-3637.2,-3636.8,-3636.2,-3634,-3632,-3630,-3628]){
       assert.ok(door.contains([x,4.69,1121.24]))
       assert.equal(solid(x,6.32),false)
       assert.equal(solid(x,12),true)
     }
-    assert.equal(solid(-3636.2,6.32),true)
+    assert.equal(solid(-3625.1,6.32),true)
     const eye=new Vector3(...M.xyz(4.79,.72,2.38))
     const ray=new Raycaster(eye,new Vector3(-M.n[0],0,-M.n[1]),.01,2.65)
     const edge=ray.intersectObject(door.group)[0]

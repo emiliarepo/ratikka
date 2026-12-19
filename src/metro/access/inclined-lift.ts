@@ -19,6 +19,7 @@ interface Incline {
   first?:LiftFloor
   coveredHead?:number
   glazedSide?:-1|1
+  glazingEnd?:number
   glazedDoors?:boolean
   middle?:{y:number;side:-1|1;label:string}
 }
@@ -70,7 +71,8 @@ export function inclinedLift(spec:Incline){
     const carBox=new Batch(p=>p),glass=new Batch(p=>world(...p)),window=new Batch(p=>p)
     const steel=0x898d8d,trim=0xccccca,base=0x4d5457
     const lining=(s:number,d:number,y:number):Point=>[s,yAt(Math.max(0,Math.min(run,s)))+y,d]
-    const flight=middle?[[0,landing-opening],[landing-opening,landing+opening],[landing+opening,run]]:[[0,run]]
+    const flight=middle?[[0,landing-opening],[landing-opening,landing+opening],[landing+opening,run]]:
+      spec.glazingEnd?[[0,spec.glazingEnd],[spec.glazingEnd,run]]:[[0,run]]
     const segments=[[sill(0),0],...flight,[run,sill(1)]]
     for(const [a,b] of segments){
       for(const d of [-side,side]){
@@ -79,7 +81,7 @@ export function inclinedLift(spec:Incline){
           shell.quad([a,middle.y+2.21,d],[b,middle.y+2.21,d],lining(b,d,ceiling),lining(a,d,ceiling),steel)
           continue
         }
-        if(Math.sign(d)===spec.glazedSide){
+        if(Math.sign(d)===spec.glazedSide&&a<(spec.glazingEnd??Infinity)){
           const count=Math.ceil((b-a)/1.34)
           const face=(batch:Batch,u:number,v:number,lo:number,hi:number,c:number,lit?:number[])=>
             batch.quad(lining(u,d,lo),lining(v,d,lo),lining(v,d,hi),lining(u,d,hi),c,lit)

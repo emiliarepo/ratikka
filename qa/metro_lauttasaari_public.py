@@ -34,7 +34,7 @@ with chromium() as c:
         {stationFrame}=await import('/metro/stations/frame.js'),f=stationFrame(st),
         {threshold:th,streetStart:street}=ratikka.stage.streetAccess.portals.doors.find(o=>o.entrance===(a?D.gyldenDoor:D.otavantieDoor)),
         {point:[x,y,z],outward:o}=th, t=(r)=>[x+r*Math.sin(o),y,z-r*Math.cos(o)],
-        mid=[-3850.62,-11.65,1190.07],hall=[-3845.52,-11.65,1190.44],lower=[-3840.93,-11.65,1191.35],
+        mid=[-3850.62,L.high[1],1190.07],hall=[-3845.52,L.high[1],1190.44],lower=[-3840.93,L.high[1],1191.35],
         bOuter=[-3644.21,4.69,1112.12],bMid=[-3644.04,4.69,1116.15],bInner=[-3643.09,4.69,1121.15],
         west0=[-3849.35,3.53,1225.45],west1=[-3852.65,3.53,1224.2],
         join=f.world([a?.96:f.length-.96,0,0]),island=f.world([a?5:f.length-5,0,0]),
