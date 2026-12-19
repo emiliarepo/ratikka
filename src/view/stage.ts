@@ -252,7 +252,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         if(!kuloRelease)throw Error('Verified original Stage files are required for native rooms')
         preparedStreet=await publicStreet.prepare({files:kuloRelease,metro,scene,footing:new Ground(meta,paths,section),surfaceKeys})
       }
-      candidates=(preparedStreet?.build??publicStreet.build)(quality,metro.stations,artwork,admission.doors)
+      candidates=pointer.matches&&preparedStreet?.buildCooperatively?
+        await preparedStreet.buildCooperatively(nextPaint,quality,metro.stations,artwork,admission.doors):
+        (preparedStreet?.build??publicStreet.build)(quality,metro.stations,artwork,admission.doors)
       for(const [id,why] of preparedStreet?.unavailable??[])nativeRoomFailures.set(id,why)
       if(nativeRoomFailures.size)console.warn('Held native Metro entrances',JSON.stringify(Object.fromEntries(nativeRoomFailures)))
       const available=admission.doors.filter(d=>!nativeRoomFailures.has(d.entrance))
@@ -499,7 +501,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     return game.pose
   }
-  const warm=createWarmup(display,scene,camera,city,settings,rainlight)
+  const warm=createWarmup(display,scene,camera,city,settings,rainlight,()=>pointer.matches)
   // A walk started from the Metro must prepare the same surface fleet
   // as a walk started from the title, even without a prior tram trip.
   const prepareSurfaceFleet=()=>Object.values(routes).some(r=>shortPlatforms(r.line))?loadValmet():Promise.resolve()

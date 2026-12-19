@@ -64,29 +64,38 @@ export const wholeMapNativeStreetRelease:NativeStreetActivation={
         Object.assign(metro,previous)
     }
     let built=false
+    function* buildSteps(...[quality,stations,artwork,exactDoors]:Parameters<NativeStreetActivation['build']>){
+      if(built||exactDoors!==wholeContract.doors)throw Error('Wrong or repeated native Stage roster')
+      built=true
+      const ready:StreetPortal[]=[],claimed=new Set<StreetPortal['group']>()
+      for(const group of groups){
+        if(group.entrances.some(id=>unavailable.has(id)))continue
+        yield
+        const sub={...wholeContract,doors:exactDoors.filter(d=>group.entrances.includes(d.entrance))}
+        let made:readonly StreetPortal[]=[]
+        try{
+          made=assembleNativeStreetRelease(sub,[group]).build(quality,stations,artwork,sub.doors)
+          if(made.some(d=>claimed.has(d.group)))throw Error('Native Stage component already claimed')
+          ready.push(...made)
+          for(const p of made)claimed.add(p.group)
+        }catch(error){
+          disposeUnadmittedNativeStreet(made.filter(p=>!claimed.has(p.group)))
+          mark(group.entrances,error)
+          owners.find(p=>p.factory===group)?.dispose()
+          if(kulo?.factory===group){forgetGrade();kulo=undefined}
+        }
+      }
+      return ready
+    }
     return {
       unavailable,
-      build(quality,stations,artwork,exactDoors){
-        if(built||exactDoors!==wholeContract.doors)throw Error('Wrong or repeated native Stage roster')
-        built=true
-        const ready:StreetPortal[]=[],claimed=new Set<StreetPortal['group']>()
-        for(const group of groups){
-          if(group.entrances.some(id=>unavailable.has(id)))continue
-          const sub={...wholeContract,doors:exactDoors.filter(d=>group.entrances.includes(d.entrance))}
-          let made:readonly StreetPortal[]=[]
-          try{
-            made=assembleNativeStreetRelease(sub,[group]).build(quality,stations,artwork,sub.doors)
-            if(made.some(d=>claimed.has(d.group)))throw Error('Native Stage component already claimed')
-            ready.push(...made)
-            for(const p of made)claimed.add(p.group)
-          }catch(error){
-            disposeUnadmittedNativeStreet(made.filter(p=>!claimed.has(p.group)))
-            mark(group.entrances,error)
-            owners.find(p=>p.factory===group)?.dispose()
-            if(kulo?.factory===group){forgetGrade();kulo=undefined}
-          }
-        }
-        return ready
+      build(...args){
+        const steps=buildSteps(...args)
+        for(;;){const result=steps.next();if(result.done)return result.value}
+      },
+      async buildCooperatively(breathe,...args){
+        const steps=buildSteps(...args)
+        for(;;){const result=steps.next();if(result.done)return result.value;await breathe()}
       },
       tileBytes:key=>{
         const owner=tiles.get(key)

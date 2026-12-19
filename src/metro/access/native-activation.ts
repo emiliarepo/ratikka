@@ -71,6 +71,8 @@ export interface NativeStreetBuildContext {
 }
 export interface PreparedNativeStreetStage {
   readonly build:NativeStreetActivation['build']
+  /** Keep the same factories and ownership, but yield between station groups on touch devices. */
+  readonly buildCooperatively?:(breathe:()=>Promise<unknown>,...args:Parameters<NativeStreetActivation['build']>)=>Promise<readonly StreetPortal[]>
   readonly tileBytes:(key:string)=>ArrayBuffer|undefined
   /** Prepared owner failures stay unselectable. The exact candidate's
    * acceptance still fails until every requested owner mounts. */
