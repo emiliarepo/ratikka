@@ -12,7 +12,8 @@ export const HERTSI_PORTALS={
 
 export const HERTSI_LEVELS={platform:6.9,hall:11.78} as const
 const z0=-2791.092,x0=4718.321
-const yaw=Math.atan2(-.692,.722),c=Math.cos(yaw),s=Math.sin(yaw)
+export const hertsiBearing=Math.atan2(-.692,.722)
+const c=Math.cos(hertsiBearing),s=Math.sin(hertsiBearing)
 export function hertsiWorld([x,y,z]:Point):Point{return [x0+x*c-z*s,y,z0+x*s+z*c]}
 export function hertsiLocal([x,y,z]:Point):Point{return [(x-x0)*c+(z-z0)*s,y,-(x-x0)*s+(z-z0)*c]}
 
@@ -38,7 +39,7 @@ export const HERTSI_BANKS:readonly Bank[]=[
     lanes:[{z:-.45,width:1.20,shape:'escalator'},{z:.94,width:1.40,shape:'stairs'}],
     cut:[.18,9.43,-1.31,1.88],source:[1254942158,1254942159]},
   {id:'C',upper:-110.78,lower:-102.24,
-    lanes:[{z:-.93,width:1.23,shape:'stairs'},{z:1.93,width:1.23,shape:'stairs'}],
+    lanes:[{z:-1.07,width:1.23,shape:'stairs'},{z:2.07,width:1.23,shape:'stairs'}],
     cut:[-111.15,-101.86,-1.82,2.86],source:[1443425612,1443425613]},
 ] as const
 
@@ -46,8 +47,8 @@ export const HERTSI_LIFTS={
   AB:{x:-3.77,z:-.15,id:'n3215374585',width:.88,depth:1.06,door:.58},
   C:{x:-109.91,z:.50,id:'n3215374584',width:.69,depth:.87,door:.48},
 } as const
-const shaft=HERTSI_LIFTS.AB
-export const HERTSI_SHAFT=[shaft.x-shaft.width,shaft.x+shaft.width,shaft.z-shaft.depth,shaft.z+shaft.depth] as const
+export const HERTSI_SHAFTS=Object.values(HERTSI_LIFTS).map(({x,z,depth,width})=>
+  [x-depth,x+depth,z-width,z+width] as const)
 
 export const HERTSI_PLATFORM_ART={west:-115.2,east:20.2} as const
 // Boarding planes supplied by the offline alignment prototype, approximately

@@ -6,6 +6,7 @@ import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {Mesh,MeshLambertMaterial,PerspectiveCamera,Raycaster,Vector2,Vector3,type Intersection} from 'three'
 import {Ground,hydrate,localSurface,SIZE} from '../web/core/spatial.js'
+import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {easternAccessScene} from '../web/metro/east-access/scene.js'
 import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
 import {terrainKit} from '../web/view/terrain.js'
@@ -22,16 +23,6 @@ const Aeye={x:4725.938118076294,z:-2783.159885475313}
 const farEye={x:4690+275,z:-2760}
 const cell=[24*SIZE,-15*SIZE,SIZE] as const
 
-function stubCanvas(){
-  const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
-  const fallback=()=>({addColorStop(){}})
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({
-    getContext:()=>new Proxy({}, {get:(_t,k)=>k==='createLinearGradient'||k==='createRadialGradient'?
-      fallback:k==='createImageData'?(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}):()=>{}})
-  })}})
-  return ()=>{if(previous)Object.defineProperty(globalThis,'document',previous)
-    else Reflect.deleteProperty(globalThis,'document')}
-}
 function program(mat:MeshLambertMaterial){
   const s={uniforms:{},vertexShader:'#include <begin_vertex>',
     fragmentShader:'#include <color_fragment>\n#include <opaque_fragment>'}
@@ -60,11 +51,10 @@ test('upper A/B terrain cut follows the authored interior and the actual room cu
 })
 
 test('the exact mounted Herttoniemi artwork owns the cut; a different atlas does not',()=>{
-  const restore=stubCanvas()
   let withHertsi:ReturnType<typeof easternAccessScene>|undefined,without:ReturnType<typeof easternAccessScene>|undefined
   try{
-    withHertsi=easternAccessScene('light',undefined,true,true)
-    without=easternAccessScene('light')
+    withHertsi=withStationCanvas(()=>easternAccessScene('light',undefined,true,true))
+    without=withStationCanvas(()=>easternAccessScene('light'))
     assert.equal(withHertsi.hertsiTerrainFragment,fragment)
     assert.equal(without.hertsiTerrainFragment,undefined)
     const owner=withHertsi.group.getObjectByName('Herttoniemi · architecture study')
@@ -74,7 +64,7 @@ test('the exact mounted Herttoniemi artwork owns the cut; a different atlas does
     withHertsi.visible({x:Aeye.x,y:13.5,z:Aeye.z})
     assert.equal(owner.visible,true)
     assert.ok(withHertsi.walker('1000109'))
-  }finally{withHertsi?.dispose();without?.dispose();restore()}
+  }finally{withHertsi?.dispose();without?.dispose()}
 })
 
 test('exact archived A/B grass and upper bank overlap are removed in the draw only; exterior, LOD and contacts are identical',
@@ -138,11 +128,10 @@ test('exact archived A/B grass and upper bank overlap are removed in the draw on
   assert.equal(program(stock.material),program(outside.material))
   stock.userData.dispose();outside.userData.dispose()
 
-  const restore=stubCanvas()
-  try{for(const quality of ['high','light'] as const){
+  for(const quality of ['high','light'] as const){
     let atlas:ReturnType<typeof easternAccessScene>|undefined
     try{
-      atlas=easternAccessScene(quality,undefined,true,true)
+      atlas=withStationCanvas(()=>easternAccessScene(quality,undefined,true,true))
       const group=atlas.group.getObjectByName('Herttoniemi · architecture study')
       assert.ok(group)
       const walk=atlas.walker('1000109')!
@@ -161,7 +150,7 @@ test('exact archived A/B grass and upper bank overlap are removed in the draw on
         assert.equal(hidden([at[0],step,at[2]],Aeye),false)
       }
     }finally{atlas?.dispose()}
-  }}finally{restore()}
+  }
   assert.deepEqual(groundState(),beforeState)
 })
 
@@ -213,8 +202,7 @@ test('C1/C2 pavilion clips only the terrain burying its original tile and upper 
   }
   assert(tested>18500&&coveredGrass>16500&&coveredStairs>4300)
   const unchanged=terrainKit(meta,horizon,{u:{}}),trimmed=terrainKit(meta,horizon,{u:{}},undefined,'',fragment)
-  const restore=stubCanvas()
-  const atlas=easternAccessScene('high',undefined,true,true)
+  const atlas=withStationCanvas(()=>easternAccessScene('high',undefined,true,true))
   try{
     const art=atlas.hertsiArtwork
     assert.ok(art)
@@ -258,7 +246,7 @@ test('C1/C2 pavilion clips only the terrain burying its original tile and upper 
       raw.userData.dispose();now.userData.dispose()
     }
     t.diagnostic(JSON.stringify({tested,coveredGrass,coveredStairs,actualCameraTerrainRaysByLOD:proof}))
-  }finally{atlas.dispose();restore()}
+  }finally{atlas.dispose()}
   assert.deepEqual(readGround(),retained)
 })
 
@@ -319,8 +307,8 @@ test('C aperture reveals the real flight while the same lawn stays intact from o
       assert.equal(hidden(p,camera),false,JSON.stringify(p))
     }
   }
-  const kit=terrainKit(meta,horizon,{u:{}},undefined,'',fragment),restore=stubCanvas()
-  const atlas=easternAccessScene('high',undefined,true,true)
+  const kit=terrainKit(meta,horizon,{u:{}},undefined,'',fragment)
+  const atlas=withStationCanvas(()=>easternAccessScene('high',undefined,true,true))
   try{
     const art=atlas.hertsiArtwork
     assert(art)
@@ -379,6 +367,6 @@ test('C aperture reveals the real flight while the same lawn stays intact from o
       terrain.userData.dispose()
     }
     t.diagnostic(JSON.stringify({lawn,controls,aliased,actualEyePairs,actualViewRaysByLod:results}))
-  }finally{atlas.dispose();restore()}
+  }finally{atlas.dispose()}
   assert.deepEqual(groundState(),before)
 })
