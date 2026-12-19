@@ -39,7 +39,7 @@ export function pavilion(group:Group,art:Batch,landing:Passage,stair:Passage){
     pane(art,back,c,sill,lintel,silver)
     for(let i=0;i<7;i++){
       const s=.004+i*1.411,t=s+1.411
-      pane(glass,at(s,w),at(t,w),sill,lintel,0x426269,[.37,.62,1.35,.93])
+      pane(glass,at(s,w),at(t,w),sill,lintel,0xc3e7f2,[.57,.82,1.56,1.21])
       pane(glass,at(s+.055,w-dir*.01),at(s+.17,w-dir*.01),sill,lintel,0xb5c7c4)
       pane(art,at(s,w),at(t,w),sill,sill+.062,flashing)
       pane(art,at(s,w),at(t,w),lintel-.08,lintel,flashing)
@@ -89,10 +89,14 @@ export function pavilion(group:Group,art:Batch,landing:Passage,stair:Passage){
     const p=(s:number,v:number)=>add(add(stair.start,stair.axis,s),normal(stair.axis),v*k)
     const a=p(wellLength-.031,.055),b=p(wellLength-.031,1.817)
     pane(art,a,b,sill-.067,sill+.016,silver)
-    for(let i=0;i<12;i++){
-      const v=.055+1.76*i/12
-      pane(art,p(wellLength-.038,v),p(wellLength-.038,v+.047),sill+i*.146,sill+(i+1)*.146,silver)
-    }
+    const brace=(v:number,h:number)=>point(p(wellLength-.038,v),sill+h)
+    art.quad(brace(.055,0),brace(.115,0),brace(1.835,1.75),brace(1.775,1.75),silver)
+    pane(art,p(wellLength-.084,0),p(wellLength-.084,.056),sill,lintel,0xcac9be)
+    pane(art,p(wellLength-.038,.056),p(wellLength-.084,.056),sill,lintel,flashing)
+  }
+  for(const v of [0,.126]){
+    const [x,z]=add(add(right,stair.axis,-.068-v),normal(stair.axis),.062)
+    art.box(x,cap+1.05,z,.063,lintel-cap-1.05,.057,0xe2e1d8)
   }
   for(let i=0;i<38;i++){
     const a=add(left,stair.axis,-.016),b=add(right,stair.axis,-.016)
@@ -114,6 +118,11 @@ export function pavilion(group:Group,art:Batch,landing:Passage,stair:Passage){
 
 const graphite=0x29302f,aluminium=0x9ca5a5
 type Letter=keyof typeof kurviStreets
+export function graniteApron(s:Passage,inset=0):Quad{
+  const side=normal(s.axis),[a,b,c,d]=s.poly,w=.115-inset
+  return [add(add(a,side,w),s.axis,-w),add(add(b,side,-w),s.axis,-w),add(c,side,-w),add(d,side,w)]
+}
+
 function graniteMargins(tile:Tile){
   const stone=typeof document==='undefined'?undefined:paint(128,192,c=>{
     c.fillStyle='#484a4b'
@@ -126,18 +135,29 @@ function graniteMargins(tile:Tile){
     }
   })
   const blocks=new Batch(p=>p,stone)
-  function course(a:Plan,b:Plan,out:Plan,width=.48){
+  const surface=([x,z]:Plan)=>point([x,z],elevation(tile.h,x-tile.x,z-tile.z)+.012)
+  function band(a:Plan,b:Plan,c:Plan,d:Plan,heights?:readonly [number,number]){
     const count=Math.ceil(dist(a,b)/.32)
-    const p=(t:number,d:number):Point=>{
-      const [x,z]=add(mix(a,b,t),out,d)
-      return [x,elevation(tile.h,x-tile.x,z-tile.z)+.012,z]
-    }
+    const inner=(t:number)=>heights?point(mix(a,b,t),heights[0]+(heights[1]-heights[0])*t):surface(mix(a,b,t))
     for(let i=0;i<count;i++){
       const l=i/count,r=(i+1)/count
-      blocks.quad(p(l,0),p(r,0),p(r,width),p(l,width),0xc7c5bd,[.21,.22,.93,.95])
+      const u=surface(mix(c,d,l)),v=surface(mix(c,d,r))
+      blocks.quad(inner(l),inner(r),v,u,0xc7c5bd,[.21,.22,.93,.95])
+      if(heights){
+        const base=([x,y,z]:Point):Point=>[x,y-.095,z]
+        blocks.quad(u,v,base(v),base(u),0x726f67)
+      }
     }
   }
-  return {course,finish(group:Group){
+  function course(a:Plan,b:Plan,out:Plan,width=.48){
+    band(a,b,add(a,out,width),add(b,out,width))
+  }
+  function threshold(s:Passage){
+    const rim=graniteApron(s)
+    for(const [a,b] of [[0,1],[0,3],[1,2]])
+      band(s.poly[a],s.poly[b],rim[a],rim[b],[s.y,b===1?s.y:s.y+s.rise])
+  }
+  return {course,threshold,finish(group:Group){
     const dispose=blocks.finish(group)
     return ()=>{dispose();stone?.dispose()}
   }}
@@ -194,7 +214,7 @@ export function streetSigns(group:Group,art:Batch,signs:ReturnType<typeof concou
     c.textAlign='left'
   }))
   const panels=new Batch(p=>p,label)
-  function entrance(door:StreetThreshold,letter:Letter){
+  function entrance(door:StreetThreshold,letter:Letter,street:Passage){
     const {point:[x,y,z],outward,halfWidth}=door
     const axis:Plan=[-Math.sin(outward),Math.cos(outward)],side=normal(axis)
     const p=(u:number,v:number)=>add(add([x,z],axis,u),side,v)
@@ -205,6 +225,7 @@ export function streetSigns(group:Group,art:Batch,signs:ReturnType<typeof concou
     const post=p(open?.13:-.13,(a||open?-1:1)*(open?halfWidth+.17:half+(b?.96:.60)))
     const top=a||b?3.77:3.24
     const front=a||b?3.08:half+.05,back:Plan=[-axis[0],-axis[1]]
+    margins.threshold(street)
     for(const k of [-1,1]){
       const out:Plan=[side[0]*k,side[1]*k]
       if(a)margins.course(p(-.11,k*front),p(28.31,k*front),out)

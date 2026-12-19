@@ -6,6 +6,7 @@ import {sourceSornainenADoor as a,sourceSornainenDoors} from '../web/metro/acces
 import {createSornainenABank} from '../web/metro/sornainen/a-bank.js'
 import {createSornainenNorthApron} from '../web/metro/sornainen/north-apron.js'
 import {kurviPassages} from '../web/metro/sornainen/kurvi.js'
+import {elevation} from '../web/core/spatial.js'
 import {bankLift} from '../web/metro/access/inclined-lift.js'
 import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {add,normal,sample,passage,type Passage,type Plan} from '../web/metro/access/passage.js'
@@ -32,7 +33,11 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
   assert.ok(apron.wallHalf>=4)
   const steps=room.stairFit[2],belt=room.stairFit[12],stairsC=kurviPassages(room.hall,ground).sections[6]
   assert.ok(apron.canStand(...side(belt,1+.32/belt.len,0)))
-  for(const v of [-2.4,-.8,.8,2.4])assert.ok(!apron.canStand(...side(belt,1+.32/belt.len,v)))
+  for(const [v,clear] of [[-2.4,false],[-.8,false],[.8,false],[2.4,false],[-.45,true],[.45,true]] as const){
+    const [x,z]=side(belt,-.32/belt.len,v)
+    assert.equal(room.contains([x,belt.y,z]),clear)
+    assert.equal(apron.canStand(...side(belt,1+.32/belt.len,v)),clear)
+  }
   const shared:Plan[]=[[835,-2003.5],[830,-2005.34],[824.962,-2005.666],[816.6,-2002.92],[810.07,-2000.24]]
   const turn:Plan[]=[[851.8,-1998.8],[845,-2003.12],[840,-2003.69]]
   const south:Plan[]=[[870,-1973.6],[867,-1976.62],[856.5,-1994.7]]
@@ -50,18 +55,34 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
     }
     const u=(offset>0?1:-1)*3.41+offset*.45
     const bank=d.label==='B'&&offset!==0
-      ?[side(belt,-3.18/belt.len,u),side(belt,.97/belt.len,u),77,side(belt,1-.97/belt.len,u),side(belt,1+1.4/belt.len,u)]
+      ?[side(belt,-5.78/belt.len,u),side(belt,-3.18/belt.len,u),side(belt,.97/belt.len,u),77,side(belt,1-.97/belt.len,u),side(belt,1+1.4/belt.len,u)]
       :[side(belt,-1.92/belt.len,offset),side(belt,1+1/belt.len,offset)]
     const target=(h:number):Plan=>{const [x,,z]=apron.bodyFoot(h,offset);return [x,z]}
-    const path=[outside(-.41),...through[d.label],...shared,...bank,...apron.stations.slice(1,-1),target(118),target(114)]
-    w.walk([outside(-.41),outside(.45),...path])
+    const toHall=[outside(-.41),...through[d.label],...shared]
+    const toPlatform=[...bank,...apron.stations.slice(1,-1),target(118),target(114)]
+    w.walk([outside(-.41),outside(.45),...toHall])
+    const resume=()=>{
+      const before={...w.person}
+      w.resume()
+      assert.deepEqual(w.person,before)
+    }
+    resume()
+    if(d.label==='A'&&!offset){
+      w.walk([side(belt,-2.14/belt.len,0),side(belt,-1.58/belt.len,1.6),side(belt,.036,1.6)])
+      for(let i=0;i<45*60;i++)w.step()
+      assert.ok(w.person.y<room.hall-6&&w.person.y>apron.floorY+6)
+      resume()
+      for(let i=0;i<70*60;i++)w.step()
+      assert.equal(w.person.y,apron.floorY)
+      w.walk([side(belt,1+1/belt.len,1.6),target(118),target(114)])
+    }else w.walk(toPlatform)
     assert.equal(w.person.y,station.platform[0][1])
     assert.ok(!room.contains(w.at()))
     const track=(side:number):Plan=>{
       const [x,,z]=apron.bodyFoot(114,side*17)
       return [x,z]
     }
-    w.walk([track(1),track(-1),target(114),...path.reverse(),outside(1.6)])
+    w.walk([track(1),track(-1),target(114),...toPlatform.reverse(),...toHall.reverse(),outside(1.6)])
     assert.deepEqual(w.crossings,['in '+d.label,'out '+d.label,'in '+d.label,'out '+d.label])
   }
   for(const d of doors.slice(0,3))for(const side of [-1,1]){
@@ -101,6 +122,18 @@ test('The Kurvi doors have clear sightlines and the glass reveals the adjacent f
   assert.ok(room)
   t.after(()=>{room.dispose();apron.dispose()})
   const {tile}=room
+  const door=room.privatePortal('8-0')!
+  assert.ok(door.terrainCut())
+  assert.equal(door.terrainCut(),room.nearTerrainFragment(tile.x,tile.z,192))
+  const {sections:s,entrances:[b]}=kurviPassages(room.hall,ground)
+  for(const d of [0,1,1.98])for(const [x,z] of b.rim(d))assert.ok(room.cutsTerrain([x,elevation(tile.h,x-tile.x,z-tile.z),z]))
+  for(const [section,end] of [[room.stairFit[1],1],[room.stairFit[2],.44],[s[5],1],[s[6],.55],
+    [s[8],1],[s[10],.42],[s[14],1],[s[16],.42]] as const){
+    for(const t of [0,end/2,end])for(const w of [.02,.5,.98]){
+      const [x,z]=sample(section,t,w)
+      assert.ok(room.cutsTerrain([x,elevation(tile.h,x-tile.x,z-tile.z),z]))
+    }
+  }
   const walls=['b763474','b741943'].map(id=>{
     const mesh=tile.buildings.find(b=>b.id===id)!.renderTri!
     const wall=new BufferGeometry()
@@ -114,6 +147,11 @@ test('The Kurvi doors have clear sightlines and the glass reveals the adjacent f
   const sight=([x,z]:Plan,y:number,[dx,dz]:Plan,far:number)=>
     new Raycaster(new Vector3(x,y+1.62,z),new Vector3(dx,0,dz),.01,far).intersectObjects([room.group,...walls],true)
       .filter(h=>h.object.visible)
+  const stairs=room.stairFit[2],top=sample(stairs,.049,.5)
+  const eye=new Vector3(top[0],room.floorAt(...top)!+1.62,top[1])
+  const [x,z]=sample(s[4],0,.63),toLift=new Vector3(x,room.hall+.56,z).sub(eye)
+  const through=new Raycaster(eye,toLift.clone().normalize(),.01,toLift.length()-.26)
+  assert.equal(through.intersectObjects([room.group,...walls],true).filter(h=>h.object.visible).length,0)
   const glass=(hits:ReturnType<typeof sight>)=>{
     assert.ok(hits.length)
     for(const {object} of hits){
