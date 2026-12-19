@@ -12,7 +12,7 @@ import {Batch,type Point,type Station} from '../stations/frame.js'
 import {destinationList,paint} from '../stations/finishes.js'
 import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
 import {ticketReader} from '../aalto/guide.js'
-import {glazedVestibule} from './vestibule.js'
+import {glazedVestibule,islandOpenings} from './vestibule.js'
 import {keilaStone} from './platform.js'
 import {KEILA_A,KEILA_B,KEILA_F,keilaShells,direction,radians} from './geometry.js'
 
@@ -26,15 +26,15 @@ function frame(origin:Plan,axis:Plan,sign=1){
 type Frame=ReturnType<typeof frame>
 function keilaGrille(){
   return paint(512,512,c=>{
-    c.fillStyle='#373538';c.fillRect(0,0,512,512)
+    c.fillStyle='#222024';c.fillRect(0,0,512,512)
     for(let i=0;i<128;i++)for(let j=0;j<64;j++){
       const x=j*8+4*(i%2),y=i*4
-      c.fillStyle='#969391';c.fillRect(x,y,6,3)
-      c.fillStyle='#c2bcb6';c.fillRect(x,y,5,1.4)
+      c.fillStyle='#78726d';c.fillRect(x,y,6,3)
+      c.fillStyle='#aaa49d';c.fillRect(x,y,5,1.4)
     }
     for(let i=0;i<512;i+=128){
       c.fillStyle='#373438';c.fillRect(i,0,1.5,512);c.fillRect(0,i,512,1.5)
-      c.fillStyle='#d3cfc8';c.fillRect(i+2,0,1,512);c.fillRect(0,i+2,512,1)
+      c.fillStyle='#c0bdb4';c.fillRect(i+2,0,1,512);c.fillRect(0,i+2,512,1)
     }
     for(const [x,y] of [[64,128],[320,384]]){
       for(let j=12;j>0;j--){
@@ -106,24 +106,20 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   const lining=new Batch(p=>p,enamel),shaftRoof=new Batch(p=>p,grille)
   const concrete=new Batch(m.world,stone)
   const signs=concourseSigns(solid,station.fi,station.sv)
-  const fixtures=paint(1024,672,c=>{
+  const fixtures=paint(1024,800,c=>{
     for(const [i,[letter,fi,sv]] of [mainExit,sideExit].entries()){
       const y=i*160
       stationName(c,y,80,station.fi,station.sv)
       signSymbol(c,'lift',0,y+80,79,80)
       signSymbol(c,'access',80,y+80,79,80)
       exitBoard(c,y+80,80,[letter,fi,sv],'↑',160,716)
-      c.fillStyle='#0baa72';c.fillRect(876,y+80,148,80)
-      c.fillStyle='#fff';c.textAlign='center';c.font='bold 56px Arial'
-      c.fillText('↑',911,y+121)
-      c.fillRect(952,y+89,59,61)
-      c.fillStyle='#0baa72';c.fillRect(960,y+95,44,55)
-      c.fillStyle='white';c.beginPath();c.arc(985,y+106,5,0,Math.PI*2);c.fill()
-      c.fillRect(976,y+113,10,19);c.fillRect(979,y+116,13,5)
-      c.fillRect(973,y+130,8,7);c.fillRect(983,y+128,7,10);c.fillRect(988,y+135,9,5)
+      signSymbol(c,'escapeUp',876,y+80,74,80)
+      signSymbol(c,'escape',950,y+80,74,80)
     }
     destinationList(c,320,1024,352,['M1   Kivenlahti  /  Stensvik','M2   Tapiola  /  Hagalund',
       'M1   Vuosaari  /  Nordsjö','M2   Mellunmäki  /  Mellungsbacka'])
+    signSymbol(c,'escapeUp',0,672,128)
+    signSymbol(c,'escape',128,672,128)
   })
   const info=new Batch(m.world,fixtures)
   const readers=new Batch(([s,h,d])=>m.world([s,hall+h,d]))
@@ -158,7 +154,8 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       return m.at(a+(b-a)*(offset-d)/(e-d),offset)
     }
     const a=mouth?joinIsland(p):p,b=mouth?joinIsland(q):q
-    if(kind!=='hall')floor.quad(point(a,y),point(b,y),point(r,y),point(t,y),kind==='underpass'?0x454347:0x636166,[.84,1.07,1.16,.94])
+    if(kind!=='hall')floor.quad(point(a,y),point(b,y),point(r,y),point(t,y),kind==='underpass'?0x494547:0x67636a,
+      mouth?[2.52,2.52,.83,.88]:[.84,1.07,1.16,.94])
     if(kind==='hall'){
       const shade=(s:number,d:number)=>{
         const col=Math.hypot(Math.abs(s-48)-3,Math.min(...columns.map(v=>Math.abs(v-d))))
@@ -185,7 +182,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
           solid.quad(at(1,1,1.1),at(2,1,1.1),at(2,2,1.1),at(1,2,1.1),0xf6fdff)
         }
       }
-    }else ceiling.quad(point(p,y+h),point(q,y+h),point(r,y+h),point(t,y+h),0xe0dfe4)
+    }else ceiling.quad(point(p,y+h),point(q,y+h),point(r,y+h),point(t,y+h),y===deck?0xa9a4a1:0xe0dfe4)
     if(kind==='underpass'){
       wall(p,t,y,h,pale);wall(r,q,y,h,blue)
       const dir=unit(q,r),offset=normal(dir)
@@ -283,10 +280,10 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     for(let i=0;i<panels;i++){
       const a=pose(i),b=pose(i+1)
       const left=w(a.p,a.y+a.h,-1),right=w(b.p,b.y+b.h,-1)
-      if(!upper||i>=9)shaftRoof.quad(left,w(a.p,a.y+a.h,1),w(b.p,b.y+b.h,1),right,0xe3e1df,
+      if(!upper||i>=9)shaftRoof.quad(left,w(a.p,a.y+a.h,1),w(b.p,b.y+b.h,1),right,bank&&!upper?0x929092:0xe3e1df,
         [.97,.96,1.06,1.04],2*width/4.8,path.len/(4.8*panels),i*path.len/(4.8*panels))
       for(const k of [-1,1]){
-        const tint=k<0?pale:blue
+        const tint=bank&&!upper?k<0?0xcde6d9:0x9ca9a8:k<0?pale:blue
         if(upper&&i<9){
           lining.quad(w(a.p,a.y-.45,k),w(b.p,b.y-.45,k),w(b.p,y-.16,k),w(a.p,y-.16,k),k<0?0xafb0b9:blue)
           continue
@@ -323,11 +320,18 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   flight(m,42,7,1.5,hall,deck,true)
   lift(m,41,6.1,[hall,deck],1,primary+' '+secondary,true)
   rect(m,7,40,4.6,7.6,deck)
-  for(const d of [4.6,7.6])wall(m.at(7,d),m.at(40,d),deck)
-  slab([m.at(3.8,-1.2),m.at(3.8,7.6)],[m.at(7,-1.2),m.at(7,7.6)],deck,3.45,'island')
-  for(const d of [-1.2,7.6])wall(m.at(3.8,d),m.at(7,d),deck)
-  wall(m.at(3.8,1.8),m.at(3.8,7.6),deck)
-  rect(m,0,3.8,-1.2,1.8,deck,0)
+  for(const d of [4.6,7.6])wall(m.at(7,d),m.at(40,d),deck,3.45,pale)
+  const {bank,divider,lift:liftSide,panels}=islandOpenings
+  slab([m.at(3.8,bank),m.at(3.8,liftSide)],[m.at(7,bank),m.at(7,liftSide)],deck,3.45,'island')
+  for(const d of [bank,liftSide])wall(m.at(3.84,d),m.at(7,d),deck,3.45,pale)
+  rect(m,0,3.8,bank,liftSide,deck,0)
+  wall(m.at(3.84,divider),m.at(7,divider),deck,3.45,pale)
+  for(const d of [bank,divider,liftSide]){
+    art.box(3.805,deck,d,.095,3.46,.06,0x151618)
+    art.box(3.753,deck,d,.028,2.46,.017,0x888684)
+  }
+  guide(m,3.55,7,6.1,deck)
+  guide(m,3.55,7,1.5,deck)
   wall(m.at(7,4.2),m.at(7,4.6),deck)
   signs.hanging(m.at(7.5,6.1),m.axis,deck,2.6,'lift','platform',3.45)
   signs.hanging(m.at(37.4,15.3),m.axis,hall,2.6,'platform','lift',3.45)
@@ -355,7 +359,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     art.box(s,hall+2.274,d,.15,.586,3.68,black)
     for(const j of [-1,1])art.box(s,hall+2.86,d+j*1.25,.031,.59,.031,steel)
     info.quad([u,hall+2.3,d-k*1.81],[u,hall+2.3,d+k*1.81],[u,hall+2.836,d+k*1.81],[u,hall+2.836,d-k*1.81],
-      0xffffff,[1.09,1.1,1.09,1.1],1,158/672,(513-i*160)/672)
+      0xffffff,[1.09,1.1,1.09,1.1],1,158/800,(641-i*160)/800)
     signs.face(m.at(s+direction*.084,d),[-m.axis[0]*direction,-m.axis[1]*direction],hall+2.3,3.62,.536,'platform')
   }
   signs.hanging(m.at(43.6,1.5),m.axis,hall,4.4,sideExit,'platform',3.45)
@@ -375,12 +379,22 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     art.box(s,hall+2.05,d,.235,.76,1.96,black)
     for(const i of [-1,1])art.box(s,hall+2.81,d+i*.66,.049,.64,.051,black)
     const at=(k:number,h:number):Point=>[s+.12,hall+h,d-m.sign*k*.93]
-    info.quad(at(-1,2.099),at(1,2.099),at(1,2.756),at(-1,2.756),0xffffff,[1.29,1.12,1.12,1.29],1,349/672,.002)
+    info.quad(at(-1,2.099),at(1,2.099),at(1,2.756),at(-1,2.756),0xffffff,[1.29,1.12,1.12,1.29],1,349/800,129/800)
   }
   signs.hanging(m.at(20,20),m.axis,high+.49,4.95,'platform',mainExit,4.49)
-  signs.hanging(m.at(5.5,1.5),m.axis,deck,3.8,[primary+' '+secondary,mainExit[1],mainExit[2],'↑'],'name',3.45)
+  for(const d of [.14,2.89]){
+    const p=(u:number,h:number):Point=>[7.016,deck+h,d+u*m.sign]
+    art.box(7.13,deck+3.095,d,.177,.339,.627,black)
+    info.quad(p(-.29,3.124),p(.29,3.124),p(.29,3.405),p(-.29,3.405),
+      0xffffff,[1.34,1.34,1.34,1.34],255/1024,127/800,.5/800)
+  }
   guide(b,17,20,1.23,hall)
   guide(b,4.4,17,2.65,hall)
+  for(const h of [.72,.98]){
+    art.box(23.5,deck+h,7.495,33,.046,.048,0xcac9c6)
+    for(let i=8;i<40;i+=1.65)art.box(i,deck+h-.09,7.55,.028,.102,.107,0x64666a)
+  }
+  for(const s of [-1,1])art.box(23.5,deck+.004,6.1+1.29*s,33,.003,.075,0xb7b2a8)
   guide(m,7,40,6.1,deck)
   guide(m,24,42,15.3,hall)
   guide(m,48.22,54,0,hall)
@@ -482,6 +496,11 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     obstructed:(_,[x,y,z])=>{
       if(Math.abs(y-high)<.2){
         return lobby.blocks([x,z],...m.local([x,z]))
+      }
+      if(Math.abs(y-deck)<.2){
+        const [s,d]=m.local([x,z])
+        return (s>3.18&&s<4.64&&panels.some(k=>Math.abs(k-d)<.265))||
+          (s>=4.64&&s<7.3&&Math.abs(d-divider)<.25)
       }
       if(Math.abs(y-hall)>.2)return false
       const [s,d]=m.local([x,z])

@@ -450,7 +450,7 @@ test('the G pavilion slab leaves its real stair void, but keeps both shoulders a
   assert(checked>28000&&kept>1500&&removed>2000)
 })
 
-test('Keilaniemi keeps the illuminated fascia above the near edge and both end doors clear',()=>{
+test('Keilaniemi keeps the illuminated fascia above the near edge and the lift and escalator openings clear at both ends',()=>{
   const model=platformModels([station],'high'),{world,half}=stationFrame(station)
   try{
     for(const x of [13,41,73])for(const side of [-1,1]){
@@ -464,7 +464,7 @@ test('Keilaniemi keeps the illuminated fascia above the near edge and both end d
     }
     for(const [[x,y,z],yaw,side] of [[south,202.5,1],[north,22.5,-1]] as const){
       const angle=yaw*Math.PI/180
-      for(const d of [-.65,.3,1.25]){
+      for(const d of [-.65,.3,1.25,3.3,5.25,6.1,6.95]){
         const [u,v]=slide([x,z],angle,0,d*side)
         const ray=new Raycaster(new Vector3(u,y+1.85,v),new Vector3(Math.sin(angle),0,-Math.cos(angle)),0,5)
         assert.equal(ray.intersectObject(model.group).length,0)
