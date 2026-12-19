@@ -71,6 +71,15 @@ export function createLiftCar(spec:CarSpec){
       const g=new Group(),m=new Batch(world)
       g.name=moving?'Car door leaf':'Landing door leaf'
       m.box(s*door/2,y+.021,z+s*.0025,door+.012,2.169,.046,moving?steel:0x7b8284)
+      if(!moving){
+        const pane=(u:number,h:number):Point=>[s*u*door,y+h,z+s*.0025+side(f)*.026]
+        const reflection=[.55,.92,1.34,.88,.67,.95,.69]
+        for(let i=0;i<reflection.length-1;i++){
+          const a=i/6,r=(i+1)/6,l=reflection[i],t=reflection[i+1]
+          m.quad(pane(a,.024),pane(r,.024),pane(r,2.184),pane(a,2.184),0x9ca5a9,[.58*t,.59*l,t,l])
+        }
+        m.box(s*.012,y+.024,z+side(f)*.029,.022,2.16,.009,0x30363c)
+      }
       m.box(s*(door-.031),y+.028,z+.024*side(f),.024,2.151,.019,trim)
       release.push(m.finish(g));(moving?cab:group).add(g)
       return {g,s}

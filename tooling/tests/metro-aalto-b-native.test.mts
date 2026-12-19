@@ -199,7 +199,12 @@ test('the actual B portal frame and original island end expose a clear eye-level
     shell.dispose();map.dispose()
     const original=createStations([s],'light',false,[s],new Map(),true,undefined,false)
     const fit=createStations([s],'light',false,[s],new Map(),true,undefined,true)
-    assert.deepEqual(original.obstacles,fit.obstacles)
+    const {stationFrame}=await import('../web/metro/stations/frame.js')
+    const frame=stationFrame(s)
+    const pane=fit.obstacles.filter(o=>frame.local([o.x,0,o.z])[0]<.2)
+    assert.deepEqual(original.obstacles,fit.obstacles.filter(o=>!pane.includes(o)))
+    assert.equal(pane.length,4)
+    assert(pane.every(o=>Math.abs(frame.local([o.x,0,o.z])[2]-.66)<.59))
     for(const q of [original,fit])q.group.updateMatrixWorld()
     const a=passage(s,points.find(p=>p.entrance===AALTO_CAMPUS)!,0),b=passage(s,points.find(p=>p.entrance===AALTO_TIETOTIE)!,0)
     for(const u of [-.62,0,.62])for(const h of [.16,1.62,2.43]){

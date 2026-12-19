@@ -57,9 +57,8 @@ export function aaltoATerrainCut(cellX?:number,cellZ?:number,size=0){
   if(cellX!==undefined&&cellZ!==undefined&&(cellX> -6662||cellX+size< -6691||cellZ> -1646||cellZ+size< -1676))return ''
   return `{${inner('worldPos')}
     if(aS>.09&&aS<32.0&&worldPos.y>6.67&&worldPos.y<8.41){
-      float aFlare=clamp(min((aS-.7)/3.3,(19.9-aS)/3.8),0.,1.);
-      float bank=aS>19.38?2.12:1.88;
-      if(aU>-max(bank,1.88+2.97*aFlare)&&aU<max(bank,1.88+2.55*aFlare))discard;
+      float aFlare=clamp((aS-.7)/3.3,0.,1.), bank=clamp((aS-15.)/2.1,0.,1.);
+      if(aU>-(1.88+2.97*aFlare-1.11*bank)&&aU<1.88+2.55*aFlare+2.29*bank)discard;
     }}`
 }
 

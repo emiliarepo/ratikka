@@ -1,7 +1,7 @@
 import {CanvasTexture,Group,Mesh,SRGBColorSpace} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import type {Layout} from '../passage/walk.js'
-import {aaltoPassageEnvelope} from './passage.js'
+import {nativeEnvelope} from './passage.js'
 import {aaltoSouthThreshold,fitAaltoSouthPassage} from './south-approach.js'
 
 const sill=aaltoSouthThreshold.point,face=aaltoSouthThreshold.outward
@@ -86,7 +86,7 @@ function common(a:Layout){
   const p=a.sample(0),sin=Math.sin(p.bearing),cos=Math.cos(p.bearing)
   const at=(x:number,z:number):Skin=>({s:(x-p.x)*sin-(z-p.z)*cos,u:(x-p.x)*cos+(z-p.z)*sin})
   const into=(x:number,z:number)=>{
-    const p=at(x,z),skin=aaltoPassageEnvelope(a,a.aalto!,p.s)
+    const p=at(x,z),skin=nativeEnvelope(a,a.aalto!,p.s)
     return p.s>=0&&p.s<=20.25?Math.min(p.u+skin.neg,skin.pos-p.u):-1
   }
   return {at,into}
@@ -107,7 +107,7 @@ export function aaltoSouthWallOpening(a:Layout,fit:Fit):readonly [number,number]
   const lo=Math.min(...s)-.12,hi=Math.max(...s)+.12
   // The diagonal mouth projects wider along the old gallery wall than
   // its cross-section. Both measured edges stay ahead of the comb.
-  if(lo<14.59||lo>14.83||hi<18.98||hi>19.25||hi>a.flights[0].s-2.24)
+  if(lo<14.59||lo>14.83||hi<16.75||hi>17.15||hi>a.flights[0].s-2.24)
     throw Error('Southeast A opening exceeds the reviewed gallery wall')
   return [lo,hi]
 }

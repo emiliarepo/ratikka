@@ -1,30 +1,20 @@
-import {stationName,signSymbol} from '../stations/wayfinding.js'
+import {paint} from '../stations/finishes.js'
+import {hallStrip} from '../stations/wayfinding.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {CanvasTexture,Group,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {CanvasTexture,Group,ShapeUtils,Vector2} from 'three'
 
 import {aaltoTietotieRing} from './b-approach.js'
 export {aaltoTietotieBuilding} from './b-approach.js'
 const black=0x202426,steel=0x484b4a,granite=0x858782,corten=0x9c5e40
 
-function entranceSign(campus:boolean){
-  const canvas=document.createElement('canvas')
-  canvas.width=1024;canvas.height=128
-  const c=canvas.getContext('2d')!
-  stationName(c,0,66,'Aalto-yliopisto','Aalto-universitetet')
-  c.fillStyle='#fff';c.fillRect(0,66,1024,62)
-  signSymbol(c,'M',0,66,61,62);signSymbol(c,'lift',63,66,61,62);signSymbol(c,'access',126,66,61,62)
-  c.fillStyle='#0874ae';c.fillRect(962,66,62,62)
-  c.textAlign='center';c.fillStyle='#fff';c.font='bold 52px Arial';c.fillText(campus?'A':'B',993,100)
-  const map=new CanvasTexture(canvas);map.colorSpace=SRGBColorSpace
-  return map
-}
-
 // x is across the verified opening, −z faces the approach. At A only the
 // metro threshold is modelled: existing Väre/A Bloc owns the building.
 export function aaltoPortal(site:Group,map:CanvasTexture|undefined,campus:boolean,high:boolean,openCampus=false,openTietotie=false){
-  const solid=new Batch(p=>p),signMap=entranceSign(campus),signs=new Batch(p=>p,signMap)
+  const width=campus?4.84:3.99,h=Math.round(1024*.38/width)
+  const signMap=paint(1024,h,c=>hallStrip(c,0,h,'Aalto-yliopisto','Aalto-universitetet',campus?'A':'B',{lift:true}))
+  const solid=new Batch(p=>p),signs=new Batch(p=>p,signMap)
   const box=solid.box.bind(solid)
-  function fascia(x:number,y:number,z:number,width:number){
+  function fascia(x:number,y:number,z:number){
     box(x,y-.05,z+.088,width+.09,.48,.12,black)
     signs.quad([x+width/2,y,z],[x-width/2,y,z],[x-width/2,y+.38,z],[x+width/2,y+.38,z],0xffffff)
   }
@@ -50,7 +40,7 @@ export function aaltoPortal(site:Group,map:CanvasTexture|undefined,campus:boolea
     const w=4.8,z=.11
     opening(0,w,z,openCampus)
     box(0,2.72,.24,w+.55,.84,.83,black)
-    fascia(0,2.83,-.2,4.84)
+    fascia(0,2.83,-.2)
     box(-w*.54,-.055,.45,.54,3.54,.9,0x423e38)
     box(w*.54,-.055,.45,.62,3.54,.9,0x423e38)
     // Restrained A Bloc lintel and white blade soffit at the public door.
@@ -114,7 +104,7 @@ export function aaltoPortal(site:Group,map:CanvasTexture|undefined,campus:boolea
     }
     // A narrow dark threshold under the high side of the folded canopy.
     opening(0,3.54,.18,openTietotie)
-    fascia(0,2.76,-.07,3.99)
+    fascia(0,2.76,-.07)
     const l=-2.56,r=4.03
     solid.quad([l,4.35,-.67],[r,4.73,-.67],[r,4.35,1.02],[l,4.21,.97],black)
     solid.quad([l,4.22,-.67],[r,4.6,-.67],[r,4.35,1.03],[l,4.21,.98],corten,[.82,.94,1.15,.85])

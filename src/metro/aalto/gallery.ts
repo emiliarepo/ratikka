@@ -1,36 +1,23 @@
-import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import {signPanels} from '../stations/finishes.js'
+import {fitText,hallStrip} from '../stations/wayfinding.js'
+import {Group,Mesh,MeshBasicMaterial} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 
 const centre=8.24
 const black=0x29302f, steel=0x515951
 
-function galleryNames(){
-  const c=document.createElement('canvas')
-  c.width=1024;c.height=256
-  const p=c.getContext('2d')!
-  p.fillStyle='#d74227';p.fillRect(0,0,1024,84)
-  p.fillStyle='#f6f1df';p.fillRect(0,84,1024,44)
-  p.fillStyle='#fffbf2';p.font='700 63px system-ui';p.fillText('M',23,68)
-  p.font='600 44px system-ui';p.fillText('Aalto-yliopisto   Aalto-universitetet',111,61,891)
-  p.fillStyle='#243338';p.font='500 33px system-ui';p.fillText('Aalto University  ·  A Bloc',111,116)
-  p.fillStyle='#303638';p.fillRect(0,128,1024,128)
-  p.textAlign='center'
-  p.fillStyle='#f6eee0';p.font='600 49px system-ui';p.fillText('Kioski  ·  Kiosk',512,212)
-  const texture=new CanvasTexture(c)
-  texture.colorSpace=SRGBColorSpace
-  texture.anisotropy=4
-  return texture
-}
-
-// Verstas' A Bloc photograph shows a crisp metro-orange glazed frontage
-// opposite a much warmer retail display. Only recreate what the game
-// gallery actually passes; these are faces, not new door links or shops.
 export function aaltoGallery(group:Group,world:(p:Point)=>Point){
-  const front=new Batch(world),glass=new Batch(world),atlas=galleryNames(),letters=new Batch(world,atlas)
+  const front=new Batch(world),glass=new Batch(world),letters=signPanels<boolean>((c,retail,h)=>{
+    if(!retail)return hallStrip(c,0,h,'Aalto-yliopisto','Aalto-universitetet')
+    c.fillStyle='#303638';c.fillRect(0,0,1024,h)
+    c.fillStyle='#f6eee0';c.font='600 '+h*.45+'px system-ui'
+    c.textAlign='center';c.textBaseline='middle'
+    fitText(c,'Kioski  ·  Kiosk',512,h/2,995)
+  })
   const box=front.box.bind(front)
-  function pane(batch:Batch,d:number,k:number,x:number,w:number,base:number,head:number,tint:number,light?:number[],v=1,dy=0){
+  function pane(batch:Batch,d:number,k:number,x:number,w:number,base:number,head:number,tint:number,light?:number[]){
     const l=x+k*w/2,r=x-k*w/2
-    batch.quad([l,base,d],[r,base,d],[r,head,d],[l,head,d],tint,light,1,v,dy)
+    batch.quad([l,base,d],[r,base,d],[r,head,d],[l,head,d],tint,light)
   }
   for(const k of [-1,1]){
     const retail=k===1,d=k*(retail?4.69:4.28)
@@ -42,8 +29,8 @@ export function aaltoGallery(group:Group,world:(p:Point)=>Point){
     box(s,2.701,d-k*.178,5.23,.055,.16,retail?0xffead0:0xcdd1ca)
     for(const dir of [-1,1])box(s+dir*2.661,0,d-trim,.115,2.81,.34,black)
     box(s,0,d-k*.06,5.34,.19,.25,retail?0x8c8677:0x555a57)
-    pane(letters,d-k*.293,k,s+(retail?.10:0),retail?2.45:5.09,2.84,retail?3.12:3.231,
-      0xffffff,[1.12,1.12,1.12,1.12],.486,retail?.007:.507)
+    const name=s+(retail?.1:0),half=k*(retail?1.225:2.545)
+    letters.face([name+half,2.84,d-k*.293],[name-half,2.84,d-k*.293],retail?.28:.391,retail)
 
     if(retail){
       pane(front,d-k*.006,k,s,5.25,.18,2.68,0xaba493,[.76,.81,1.25,1.21])
@@ -87,12 +74,12 @@ export function aaltoGallery(group:Group,world:(p:Point)=>Point){
     // recedes into the shelves instead of turning the glass into a wall.
     pane(glass,d-k*.318,k,s,5.23,.194,2.692,retail?0xb7d2c2:0xb8c7c9,[.04,.12,.67,.91])
   }
-  const done=front.finish(group),sign=letters.finish(group)
+  const done=front.finish(group),sign=letters.finish(group,world,[1.12,1.12,1.12,1.12])
   const sheen=glass.finish(group),mesh=group.children.at(-1)
   if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial){
     mesh.material.transparent=true
     mesh.material.opacity=.24
     mesh.material.depthWrite=false
   }
-  return ()=>{done();sign();sheen();atlas.dispose()}
+  return ()=>{done();sign();sheen()}
 }

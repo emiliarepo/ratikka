@@ -32,14 +32,15 @@ test('A Bloc, southeast and Tietotie connect to the island in both directions, i
         if(i===1)goals.push(at(10))
         for(const [j,f] of r.flights.entries()){
           const inclined=i>=2&&!j,end=f.s+f.run
-          const offset=i>=2?(j?3.28:i===2?4.72:6.78):j?-3.28:3.28
-          const d=lift?offset:reverse?.9:-.9
+          const offset=i>=2?(j?(i===2?3.38:5.68):i===2?4.72:6.78):i===0?-3.21:-5.51
+          const d=lift?offset:(i>=2&&j?-1.45:0)+(reverse?.9:-.9)
           if(i>=2)goals.push(at(j?137:25))
           goals.push(at(f.s-1),at(f.s-.8,d))
           if(lift){
             const duration=inclined?42:16
             goals.push(at(f.s+1,d),duration,at(f.s+(inclined?f.run-1:1),d))
             if(call)goals.push(duration,at(inclined?end+.8:f.s+2.7,d))
+            if(!inclined)goals.push(at(end-.85,d+(i%2?.27:-.28)))
             goals.push(at(end+.8,d))
           }else goals.push(at(end+.65,d))
           goals.push(at(end+1))
