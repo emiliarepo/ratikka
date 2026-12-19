@@ -12,9 +12,10 @@ export const otavantieIncline={
   apron:[-3693.2024,1143.7251],
 } as const
 const {toe}=otavantieIncline
-const {sill,strip,plan,projected,dryAt,water,create}=inclinedLift({
+export const otavantieFirst=inclinedLift({
   ...otavantieIncline,name:'Lauttasaari B',hint:'Lauttasaari · lift B',upper:'Otavantie · Karlavägen',lower:'Laituri · Plattform',coveredHead:5.4,
 })
+const {sill,strip,plan,projected,dryAt,water,create}=otavantieFirst
 export const otavantieUpperPocket=strip(-2.15,sill(0)+.012,inclineHalf)
 export const otavantieUpperHole=strip(sill(0)+.009,5.6,inclineHalf)
 export const otavantieLowerSill=plan(sill(1)-.012,0)

@@ -1,6 +1,9 @@
+import {Raycaster,Vector3} from 'three'
+import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {stationFrame} from '../web/metro/stations/frame.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {geometry,geometryDir,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
+import {geometry,geometryDir,walkingRoom,approach,platformModels,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
 import {lauttasaariStreetFactory} from '../web/metro/access/native-lauttasaari.js'
 import {gyldenUpper as U,gyldenLower as L,otavantieMain as B,lauttisLink as M} from '../web/metro/west/lauttasaari-street.js'
@@ -63,3 +66,33 @@ for(const [id,path] of ['Gyldénintie','Otavantie','Lauttis west','Lauttis east'
     }finally{doors[0].dispose();doors[1].dispose()}
   })
 }
+
+test('All three openings at each end of the island pass a walker, while the intervening glass stops one',{skip:!geometryDir},()=>{
+  const {data}=geometry([])
+  const station=data.stations.find(s=>s.id==='1000118')!
+  const doors=withStationCanvas(()=>lauttasaariStreetFactory.build('high',data.stations,{vuorikatuCover:false})).slice(0,2)
+  const model=platformModels([station],'high',false,data.stations,new Map([[station.id,doors.map(d=>d.stationRoomCut!())]]))
+  const frame=stationFrame(station)
+  try{
+    for(const [i,door] of doors.entries()){
+      const point=(u:number,z:number,y=0)=>frame.world([i?frame.length+u:-u,y,z])
+      door.update(0)
+      for(const z of [-3.91,-2.25,0,2.25,3.91]){
+        const blocked=Math.abs(z)===2.25
+        for(const direction of [-1,1]){
+          const [x,y,t]=point(-direction,z)
+          const walker={x,y,z:t,bearing:0,pitch:0},surface=new StationWalkSurface(door.contact,{x:0,z:0})
+          const start=new Vector3(...point(-direction,z,1.64)),end=new Vector3(...point(direction,z,1.64))
+          const ray=new Raycaster(start,end.sub(start).normalize(),0,1.98)
+          assert.equal(ray.intersectObjects([door.group,model.group]).length>0,blocked)
+          for(let j=1;j<=20;j++){
+            const [a,,b]=point(direction*(j/10-1),z)
+            if(!surface.move(walker,a-walker.x,b-walker.z))break
+          }
+          const [a,,b]=point(direction,z)
+          assert.equal(Math.hypot(walker.x-a,walker.z-b)>.01,blocked)
+        }
+      }
+    }
+  }finally{model.dispose();for(const d of doors)d.dispose()}
+})
