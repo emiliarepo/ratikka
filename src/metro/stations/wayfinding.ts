@@ -34,7 +34,7 @@ const destinations:Record<string,readonly [Exit,Exit?]>={
   '1000102':[['A-C','Salomonkatu','Salomonsgatan'],['D','Narinkka','Narinken']],
   '1000103':[['A-S','Rautatieasema','Järnvägsstation',['rail']]],
   '1000104':[['A-G','Kaisaniemenkatu','Kajsaniemigatan']],
-  '1000105':[['A-B','Toinen linja','Andra linjen']],
+  '1000105':[['A','Toinen linja','Andra linjen'],['B','Porthaninkatu','Porthansgatan']],
   '1000106':[['A-E','Hämeentie','Tavastvägen']],
   '1000108':[['A','Ukko-Pekan porras','Ukko-Pekkas trappstig']],
   '1000109':[['C','Hertta','Hertta'],['A-B','Hiihtomäentie','Skidbacksvägen']],

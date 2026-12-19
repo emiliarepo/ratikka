@@ -1,4 +1,5 @@
 import {CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
+import {HAKANIEMI} from '../east/hakaniemi-access.js'
 import {platformStrip,exitBanks,exitBoard,stationName} from './wayfinding.js'
 import type {Station} from './frame.js'
 
@@ -105,6 +106,7 @@ function serviceBoard(c:CanvasRenderingContext2D,y:number,direction:number){
 
 export function signs(station:Station,line:readonly Station[]){
   const [first,second]=exitBanks(station)
+  const shared=station.id===HAKANIEMI&&second
   const left=1+station.entrances.length,right=left+1
   const eastbound=right+1,westbound=eastbound+1,diagram=eastbound+2
   const combined=diagram+1,stripLeft=combined+1,stripRight=stripLeft+1,rows=stripRight+1
@@ -115,12 +117,18 @@ export function signs(station:Station,line:readonly Station[]){
       const bank=second?.[0].includes(label)?second:first
       exitBoard(c,at(i+1),160,[label,bank[1],bank[2]],'↑')
     })
+    function landing(y:number,height:number,arrow:'←'|'→'|'↑'){
+      if(!shared)return exitBoard(c,y,height,first,arrow)
+      exitBoard(c,y,height,first,arrow,0,512,51.2,true)
+      exitBoard(c,y,height,shared,arrow,512,512,51.2,true)
+    }
     for(const [row,arrow] of [[left,'←'],[right,'→'],[combined,'↑']] as const)
-      exitBoard(c,at(row),160,first,arrow)
+      landing(at(row),160,arrow)
     for(const [row,reverse] of [[stripLeft,false],[stripRight,true]] as const){
       const y=at(row)
       stationName(c,y,80,station.fi,station.sv,1024,20)
-      platformStrip(c,y+80,80,first,second,reverse)
+      if(shared)landing(y+80,80,reverse?'→':'←')
+      else platformStrip(c,y+80,80,first,second,reverse)
     }
     serviceBoard(c,at(eastbound),0)
     serviceBoard(c,at(westbound),1)
@@ -144,7 +152,7 @@ export function signs(station:Station,line:readonly Station[]){
     })
   })
   function ribbon(side:number,x:number,landing:number){
-    const towardEnd=!second&&x<landing
+    const towardEnd=(!second||shared)&&x<landing
     return (side>0)!==towardEnd?stripRight:stripLeft
   }
   return {map,rows,left,right,eastbound,westbound,diagram,combined,ribbon}
