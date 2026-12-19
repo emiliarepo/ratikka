@@ -1,13 +1,13 @@
 import type {Object3D,Vector3} from 'three'
 import {clamp} from '../core/route.js'
-import {createM300} from './m300/index.js'
+import {createMetroTrain} from './m300/index.js'
 import {createCarriage} from './passengers/index.js'
 import type {DirectionId,MetroJourney} from './journey.js'
 import {outOfService,type MetroFrame} from './service.js'
 import type {MetroSoundFrame} from './sound/index.js'
 
 export interface Car {
-  model:ReturnType<typeof createM300>
+  model:ReturnType<typeof createMetroTrain>
   direction:DirectionId
   frame:MetroFrame
   near:boolean
@@ -33,17 +33,18 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         const nonRevenue=outOfService(row)
         const id=service.tapiola?.id(row.run)??row.run.id
         const prior=cars.get(id)
+        const stock=journey.stockFor(row)
         const near=player||span<(prior?.near?96:86)
-        if(prior&&prior.near!==near){
+        if(prior&&(prior.near!==near||prior.model.geometry.stock!==stock)){
           prior.riders?.dispose()
           prior.model.dispose()
           cars.delete(id)
         }
         let car=cars.get(id)
         if(!car){
-          const model=createM300({detail:near?'near':'far',line:trip.line,fi:nonRevenue?'Ei liikenteessä':trip.fi,sv:nonRevenue?'Ej i trafik':trip.sv})
+          const model=createMetroTrain({stock,detail:near?'near':'far',line:trip.line,fi:nonRevenue?'Ei liikenteessä':trip.fi,sv:nonRevenue?'Ej i trafik':trip.sv})
           layer.add(model.group)
-          const riders=near&&!nonRevenue?createCarriage(quality,seed+row.run.calls[0].depart+direction):undefined
+          const riders=near&&!nonRevenue?createCarriage(quality,seed+row.run.calls[0].depart+direction,stock):undefined
           if(riders)layer.add(riders.group)
           car={model,direction,frame:row,near,riders}
           cars.set(id,car)
@@ -52,7 +53,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         if(car.frame.run!==row.run||outOfService(car.frame)!==nonRevenue){
           if(car.riders&&nonRevenue){car.riders.dispose();car.riders=undefined}
           if(!car.riders&&near&&!nonRevenue){
-            car.riders=createCarriage(quality,seed+row.run.calls[0].depart+direction)
+            car.riders=createCarriage(quality,seed+row.run.calls[0].depart+direction,stock)
             layer.add(car.riders.group)
           }
           car.model.setDestination(trip.line,nonRevenue?'Ei liikenteessä':trip.fi,nonRevenue?'Ej i trafik':trip.sv)

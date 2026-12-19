@@ -15,7 +15,8 @@ import {stepWalker} from '../core/stride.js'
 import {walkingThroughDoor,type Rider} from '../interior/index.js'
 import {nativePassengerAperture} from './access/native-passenger-aperture.js'
 import {m300DoorFrame,m300Side,M300_WIDTH} from './m300/geometry.js'
-import {atDrivingEnd,besideDoor,enterSaloon,leadingDoor,leaveControls,reachControls,saloonFloor,saloonFoot,stepIntoTrain,stepOutside,type Crossing} from './m300/saloon.js'
+import {saloonFor,type Crossing} from './m300/saloon.js'
+import {stockGeometry,type MetroStock} from './stock.js'
 import type {JourneyInput,MetroSurfaceLease,Session,SessionSave} from '../core/session.js'
 import {stationFrame,type Obstacle,type Point,type Station} from './stations/frame.js'
 import {M300_DOORS,M300_DOOR_WIDTH,M300_FLOOR} from './m300/index.js'
@@ -38,6 +39,7 @@ export interface MetroStart {
 export type MetroWalker={x:number;y:number;z:number;bearing:number;pitch:number}
 type PhysicallyBoardedDoor={readonly direction:DirectionId;readonly runId:string;readonly offset:number;readonly door:number}
 export interface MetroTrainSave {
+  stock?:MetroStock
   runId:string
   origin?:{station:string;s:number}
   offset:number
@@ -125,8 +127,9 @@ export function isMetroSaveLike(value:unknown):value is MetroSave{
   if(!plain(t)||typeof t.runId!=='string'||!t.runId)return false
   if(t.origin!==undefined&&(!plain(t.origin)||typeof t.origin.station!=='string'||!finite(t.origin.s)))return false
   if(!finite(t.offset)||!finite(t.s)||!finite(t.speed)||t.speed<0||!finite(t.doors)||t.doors<0||t.doors>1)return false
-  if(t.rider!==undefined&&(!saloonFoot(t.rider)||value.mode!=='ride'&&t.turning!==true))return false
-  if(t.door!==undefined&&(!finite(t.door)||!M300_DOORS.includes(t.door)))return false
+  if(t.stock!==undefined&&t.stock!=='M100'&&t.stock!=='M200'&&t.stock!=='M300')return false
+  if(t.rider!==undefined&&(!saloonFor(t.stock).valid(t.rider)||value.mode!=='ride'&&t.turning!==true))return false
+  if(t.door!==undefined&&(!finite(t.door)||!stockGeometry(t.stock).doors.includes(t.door)))return false
   if(typeof t.next!=='number'||!Number.isInteger(t.next)||typeof t.opening!=='boolean')return false
   if(t.turning!==undefined)return t.turning===true&&value.mode==='drive'&&t.next===-1&&
     t.doors===0&&!t.opening&&t.stop===undefined&&t.door===undefined
@@ -173,11 +176,11 @@ function locateTrain(t:MetroTrainSave,station:string,route:MetroService['routes'
 
 const platformEndClearance=.55
 
-export function berthTolerance(station:Station,direction:DirectionId,eastPractice:boolean){
+export function berthTolerance(station:Station,direction:DirectionId,eastPractice:boolean,stock?:MetroStock){
   const platform=station.platform
   const length=(a:number,b:number)=>Math.hypot(platform[a][0]-platform[b][0],platform[a][2]-platform[b][2])
   const span=Math.min(length(0,1),length(2,3))
-  const clear=span/2-platformEndClearance-M300_DOORS.at(-1)!-M300_DOOR_WIDTH/2
+  const clear=span/2-platformEndClearance-stockGeometry(stock).doors.at(-1)!-M300_DOOR_WIDTH/2
   const nominal=Math.min(12,Math.max(0,Math.floor(clear)))
   // Measured on the actual articulated mesh, both jambs on every door.
   // Taper loss exceeds 20 cm at +5.4 m (Siilitie E), -5.6 m (Siilitie W)
@@ -205,6 +208,7 @@ export function isMetroSave(value:unknown,service:MetroService):value is MetroSa
   if(!route.stations.some(s=>s.id===value.station))return false
   if(!value.train)return true
   const t=value.train
+  if(t.stock!==undefined&&!route.runs.some(run=>run.id===t.runId&&run.stock===t.stock))return false
   if(t.turning){
     const dispatch=new Dispatch(service)
     return dispatch.load(service,value.holds??[])&&!!restoredTurn(value,service,dispatch.changes)
@@ -219,7 +223,7 @@ export function isMetroSave(value:unknown,service:MetroService):value is MetroSa
     // even if a save was edited to name one of the fitted branch poses.
     if(pose.s<route.stops[0].s-.001||pose.s>route.stops.at(-1)!.s+.001) return false
     if(pose.stop===undefined)return pose.doors===0&&!pose.opening
-    if(pose.speed!==0||Math.abs(pose.s-route.stops[pose.stop].s)>berthTolerance(route.stations[pose.stop],value.direction,true)+.00001)return false
+    if(pose.speed!==0||Math.abs(pose.s-route.stops[pose.stop].s)>berthTolerance(route.stations[pose.stop],value.direction,true,t.stock)+.00001)return false
   }
   return true
 }
@@ -271,7 +275,13 @@ export class MetroJourney {
   rider?:Rider
   private transit?:{movement:Crossing;to:MetroRole|'aisle';foot?:MetroWalker}
   get crossing(){return this.transit?.movement}
-  get canReachCab(){return !this.rider||atDrivingEnd(this.rider)}
+  private legacy?:{run:MetroRun;offset:number}
+  stockFor(frame:MetroFrame):MetroStock{
+    return this.legacy?.run===frame.run&&this.legacy.offset===frame.offset?'M300':frame.run.stock??'M300'
+  }
+  private get stock(){return this.train?this.stockFor(this.train):'M300'}
+  private get saloon(){return saloonFor(this.stock)}
+  get canReachCab(){return !this.rider||this.saloon.atDrivingEnd(this.rider)}
   get through(){return !!(this.service.throughService&&this.mappedWalk)}
   private turn?:Duty
   private stoppedManualStock?:{direction:DirectionId;frame:MetroFrame}
@@ -342,6 +352,7 @@ export class MetroJourney {
     if(options.mode!=='walk'&&options.index===route.stops.length-1)throw Error('Choose an earlier metro stop')
     if(options.entrance&&hakaniemiAccess(this.service.serviceDate,station.id,options.entrance)!=='platform')
       throw Error('This Hakaniemi door does not serve the Metro platform. Use Toisen linjan A or Porthaninkatu B.')
+    this.legacy=undefined
     this.direction=options.direction
     this.clock=options.time
     this.station=station
@@ -375,7 +386,7 @@ export class MetroJourney {
     const {run,offset,depart}=this.route.next(options.index,this.clock,undefined,options.line)
     this.clock=depart-8
     this.train=this.route.sample(run,this.clock,offset)
-    if(this.through&&this.mode==='ride')this.rider={x:0,z:-leadingDoor,bearing:0,pitch:-.08}
+    if(this.through&&this.mode==='ride')this.rider={x:0,z:-this.saloon.leadingDoor,bearing:0,pitch:-.08}
     this.opening=true
   }
   save():MetroSave|null{
@@ -402,6 +413,7 @@ export class MetroJourney {
       ...base,
       train:{
         origin:{station:this.route.stops[0].station,s:this.route.stops[0].s},
+        ...(this.stock!=='M300'?{stock:this.stock}:{}),
         runId:f.run.id,offset:f.offset,s:f.s,speed:f.speed,doors:f.doors,
         ...(f.stop!==undefined?{stop:f.stop}:{}),
         next:f.next,opening:this.opening,
@@ -472,6 +484,7 @@ export class MetroJourney {
       if(!Number.isFinite(nearest))return false
       ;[person.x,person.y,person.z]=entrance.landing
     }
+    this.legacy=t&&run&&t.stock===undefined&&run.stock!=='M300'?{run,offset:t.offset}:undefined
     this.direction=save.direction
     this.clock=save.time
     this.station=station
@@ -591,18 +604,19 @@ export class MetroJourney {
     if(this.through){
       const side=route.stops[i].side,rail=f.path??route
       const {x,y,z}=this.person
-      for(const [doorIndex,door] of M300_DOORS.entries()){
-        const gap=nativePassengerAperture({rail,s:f.s,doorIndex,side,openness:f.doors,speed:f.speed,foot:[x,y,z]},
+      const geometry=stockGeometry(this.stockFor(f))
+      for(const [doorIndex,door] of geometry.doors.entries()){
+        const gap=nativePassengerAperture({geometry,rail,s:f.s,doorIndex,side,openness:f.doors,speed:f.speed,foot:[x,y,z]},
           p=>this.nativePlatformFoot(dir,i,p))
         if(!gap)continue
-        const axis=m300DoorFrame(rail,f.s,doorIndex,side,f.doors)!
+        const axis=m300DoorFrame(rail,f.s,doorIndex,side,f.doors,geometry)!
         const bearing=Math.atan2(axis.forward.x,-axis.forward.z)
         const speed=this.velocity.x*axis.out.x+this.velocity.z*axis.out.z
         return {dir,f,door,gap,bearing,speed}
       }
       return
     }
-    for(const d of M300_DOORS){
+    for(const d of stockGeometry(this.stockFor(f)).doors){
       const p=((physical?f.path:undefined)??route).pose(f.s+d),dx=this.person.x-p.x,dz=this.person.z-p.z
       if(physical&&!(Math.abs(p.y+M300_FLOOR-this.person.y)<=.20))continue
       const across=(p.tz*dx-p.tx*dz)*(route.stops[i].side==='left'?1:-1)
@@ -626,7 +640,7 @@ export class MetroJourney {
       const side=at.gap.side
       this.rider={x:m300Side(side)*(M300_WIDTH/2+at.gap.lateral),z:-at.door-at.gap.along,
         pitch:this.person.pitch,bearing:this.person.bearing-at.bearing}
-      this.transit={movement:stepIntoTrain(this.rider,side),to:'ride'}
+      this.transit={movement:this.saloon.stepIntoTrain(this.rider,side),to:'ride'}
     }
     this.physicallyBoardedDoor=physical?Object.freeze({direction:at.dir,runId:at.f.run.id,offset:at.f.offset,door:at.door}):undefined
     this.mode='ride'
@@ -651,7 +665,7 @@ export class MetroJourney {
       this.velocity={x:0,z:0}
       this.advanceTurn(this.train!.offset)
     }else this.opening=true
-    if(this.rider)this.transit={movement:reachControls(this.rider),to:'drive'}
+    if(this.rider)this.transit={movement:this.saloon.reachControls(this.rider),to:'drive'}
     this.mode='drive'
     return true
   }
@@ -659,10 +673,11 @@ export class MetroJourney {
     const at=this.alightingFrame()
     if(!at||this.transit)return
     const {stop,f}=at,station=this.route.stations[stop],rider=this.rider
-    const door=rider?besideDoor(rider):leadingDoor
+    const door=rider?this.saloon.besideDoor(rider):this.saloon.leadingDoor
     if(door===undefined)return
     const side=this.route.stops[stop].side
-    const axis=m300DoorFrame(f.path??this.route,f.s,M300_DOORS.indexOf(door),side,f.doors)
+    const geometry=stockGeometry(this.stock)
+    const axis=m300DoorFrame(f.path??this.route,f.s,geometry.doors.indexOf(door),side,f.doors,geometry)
     if(!axis)return
     const along=rider?-rider.z-door:0
     if(Math.abs(along)+.21>axis.clearHalf)return
@@ -701,8 +716,8 @@ export class MetroJourney {
       const landing=this.platformLanding()
       if(!landing)return false
       this.rate=1
-      this.rider??=leaveControls(bearing,pitch)
-      const movement=stepOutside(this.rider,this.mode==='drive',landing.side,landing.out)
+      this.rider??=this.saloon.leaveControls(bearing,pitch)
+      const movement=this.saloon.stepOutside(this.rider,this.mode==='drive',landing.side,landing.out)
       this.transit={movement,to:'walk',foot:landing.foot}
       this.velocity={x:0,z:0}
       return true
@@ -729,7 +744,7 @@ export class MetroJourney {
     return true
   }
   private berthTolerance(index:number){
-    return berthTolerance(this.route.stations[index],this.direction,this.service.eastCabPractice||this.service.throughService)
+    return berthTolerance(this.route.stations[index],this.direction,this.service.eastCabPractice||this.service.throughService,this.stock)
   }
   /** The actual driving train must be held at the nominal final berth.
    * Do not reuse timetable dwell or the outside Door View as authority. */
@@ -758,7 +773,7 @@ export class MetroJourney {
   }
   get turning(){return !!this.turn}
   get changingEnds(){return !!this.turn&&!!this.rider}
-  get returnCabDistance(){return this.rider?Math.max(0,leadingDoor-this.rider.z):0}
+  get returnCabDistance(){return this.rider?Math.max(0,this.saloon.leadingDoor-this.rider.z):0}
   get canChangeCab(){
     const pocket=this.service.tapiola,f=this.train
     return !!(this.turn&&!this.rider&&pocket&&f&&this.direction===1&&
@@ -783,8 +798,8 @@ export class MetroJourney {
     const f=this.train,pocket=this.service.tapiola
     if(!f||!pocket)return false
     if(this.canChangeCab){
-      this.rider=leaveControls(bearing,pitch)
-      this.transit={movement:enterSaloon(this.rider),to:'aisle'}
+      this.rider=this.saloon.leaveControls(bearing,pitch)
+      this.transit={movement:this.saloon.enterSaloon(this.rider),to:'aisle'}
       this.velocity={x:0,z:0}
     }else if(this.canTurn){
       this.turn=pocket.duty(f.run)
@@ -984,7 +999,7 @@ export class MetroJourney {
       }
       if(this.transit||this.turn){
         if(this.transit)this.stepCrossing(f,tick/rate,input)
-        else if(this.rider)stepWalker(this.rider,this.velocity,input,tick/rate,saloonFloor)
+        else if(this.rider)stepWalker(this.rider,this.velocity,input,tick/rate,this.saloon.floor)
         if(this.turn)this.advanceTurn(f.offset)
       }else if(this.mode==='drive'){
         const previous=this.station
@@ -996,10 +1011,10 @@ export class MetroJourney {
         this.train=this.route.sample(f.run,this.clock,f.offset,this.changes)
         if(this.rider){
           const p=this.rider
-          stepWalker(p,this.velocity,input,tick/rate,saloonFloor)
+          stepWalker(p,this.velocity,input,tick/rate,this.saloon.floor)
           if(this.train.stop!==undefined){
             const side=m300Side(this.route.stops[this.train.stop].side)
-            if(p.x*side>1.08&&this.velocity.x*side>.05&&besideDoor(p)!==undefined)this.alight()
+            if(p.x*side>1.08&&this.velocity.x*side>.05&&this.saloon.besideDoor(p)!==undefined)this.alight()
           }
         }
         const t=this.train

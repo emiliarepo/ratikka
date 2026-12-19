@@ -2,7 +2,7 @@ import * as T from 'three'
 import {clamp} from '../core/route.js'
 import {HeadBob} from '../view/bob.js'
 import {nativeWalkEyeHeight} from './m300/cab-layout.js'
-import {M300_DOORS,type M300Pose} from './m300/index.js'
+import type {M300Pose} from './m300/index.js'
 import {M300_PANEL_WIDTH} from './m300/desk.js'
 import type {MetroJourney} from './journey.js'
 import type {Car} from './fleet.js'
@@ -72,7 +72,7 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
       }
       if(selected==='cab')cab(own.model,retreat)
       else if(selected==='saloon'){
-        const door=journey.nativeRideDoor,slot=door?M300_DOORS.indexOf(door.door):-1
+        const door=journey.nativeRideDoor,slot=door?own.model.geometry.doors.indexOf(door.door):-1
         if(door&&slot>=0){
           const p=own.model.passengerDoorEye(slot)
           if(nativeRiderLook?.door!==door){

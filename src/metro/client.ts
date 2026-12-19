@@ -7,7 +7,7 @@ import {tapiolaId} from './tapiola/layout.js'
 import {localM1ReturnStudy} from './access/native-m1-return-selection.js'
 import {bindKulosaariWestPassengerStudy,bindNativePassengerRoomStudy,checkNativePassengerArrival,checkNativePassengerBoard,nativePassengerLockedRate,
   type NativePassengerRoomStudy,type NativePassengerRideStudy} from './access/native-passenger-receiver.js'
-import {M300_DOORS} from './m300/index.js'
+import {stockGeometry} from './stock.js'
 import {aaltoBCrossed,aaltoBPavement} from './aalto/b-approach.js'
 import {atNarinkka,kamppiStation} from './kamppi/east-fit.js'
 import {deferKamppiNarinkka} from './kamppi/west-policy.js'
@@ -73,7 +73,7 @@ import {metroResumeIssue,type MetroSave,type MetroStart} from './journey.js'
 
 type Point=StreetMapApproach
 const action=(a:string,label:string,key='')=>'<button data-do="'+a+'">'+label+(key?'<kbd>'+key+'</kbd>':'')+'</button>'
-const top=(title:string)=>'<header><div class="over">Helsinki Metro · M300</div>'+button('back','Back','close')+
+const top=(title:string)=>'<header><div class="over">Helsinki Metro</div>'+button('back','Back','close')+
   '<h2 tabindex="-1" id="heading">'+title+'</h2></header>'
 const safe=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 export function connectMetro(app:Player){
@@ -125,10 +125,11 @@ export class MetroClient {
     const frame=j.frames(1).find(f=>f.stop===stop&&f.speed===0&&f.doors>.94&&
       (f.run.trip.line==='M1'||room.origin===kuloPassengerOrigin&&f.run.trip.line==='M2'))
     if(!frame)return
-    for(const i of M300_DOORS.keys()){
+    const doors=stockGeometry(j.stockFor(frame)).doors
+    for(const i of doors.keys()){
       const ride=checkNativePassengerBoard(room,frame,i,[x,y,z],
         (foot,p)=>p.entrance===room.origin&&j.nativePlatformFoot(1,stop,foot),{clock:j.clock,changes:j.changes})
-      if(ride)return {ride,frame,door:M300_DOORS[i]}
+      if(ride)return {ride,frame,door:doors[i]}
     }
   }
   private westboundArrival(){

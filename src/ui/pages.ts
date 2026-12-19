@@ -298,8 +298,7 @@ export class Pages{
       select('day','Service day',days.map((s,i)=>[i,s]),mod(Math.floor(time/86400),7),f.real?'disabled':''))
     const models=free||metro?'':this.stock.picker(f.key)
     const fleet=mode==='drive'&&!metro?select('number','Fleet number',this.stock.list(f.key),this.stock.options(f.key).number):''
-    const vehicle=metro&&!free?`<div class="stock">${icon('metro')}<div><small>Rolling stock</small>M300</div></div>`:
-      models?'':fleet?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>Artic X54</div></div>`,fleet):''
+    const vehicle=models?'':fleet?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>Artic X54</div></div>`,fleet):''
     const stock=models?`<div class="select-stock">${models}${fleet}</div>`:''
     const scheduled=mode==='ride'||metro&&mode==='drive'
       ?'<div id="scheduled-departure">'+(this.scheduledHTML=this.scheduled(time))+'</div>':''
@@ -342,7 +341,7 @@ export class Pages{
     const {key,index}=this.form,metro=this.line(key)?.metro
     if(metro&&(this.type==='ride'||this.type==='drive')){
       const slot=this.transit?.plannerService(this.type).routes[metro.id].next(index,time,undefined,metro.line)
-      return slot&&{kind:metro.line,start:slot.depart,end:slot.run.calls.at(-1)!.arrive+slot.offset}
+      return slot&&{kind:metro.line,stock:slot.run.stock,start:slot.depart,end:slot.run.calls.at(-1)!.arrive+slot.offset}
     }
     if(this.type!=='ride')return
     const slot=this.stage.table.next(key,index,time,1)[0]
@@ -356,7 +355,8 @@ export class Pages{
     const dayLabel=day!==Math.floor(time/86400)?days[mod(day,7)]+' ':''
     const later=dep.start-time>=30*60
     const oldPractice=dep.kind!=='tram'&&!this.transit?.separateCabPractice?this.transit?.service:undefined
-    return `<div class="departure">${icon('clock')}<span>Scheduled ${dep.kind} <b>${dayLabel}${clock(dep.start)}</b></span>
+    const train=dep.stock?`<div class="stock">${icon('metro')}<div><small>Rolling stock</small>${dep.stock}</div></div>`:''
+    return `${train}<div class="departure">${icon('clock')}<span>Scheduled ${dep.kind} <b>${dayLabel}${clock(dep.start)}</b></span>
       <span>Arrival <b>${clock(dep.end)}</b></span></div>
       <p class="hint">${later?'No departure in the next 30 minutes. ':''}The journey starts just before this scheduled departure.${oldPractice?.eastCabPractice?' Private cab practice: passenger platforms only. No depot movements.':oldPractice?.tapiolaCabPractice?' Cab practice: no depot movements.':''}</p>`
   }
@@ -636,7 +636,7 @@ function historyPage(){
 
 function credits(metro:boolean){
   return top('RATIKKA',metro?'Helsinki trams & metro':'Helsinki tram simulator')+`<div class="scroll guide" tabindex="0">
-    <p>Drive a tram to Laajasalo or walk through Helsinki from the harbour to the station. ${metro?'Follow a red M to the platforms and catch an orange M300. ':''}The map also shows lines outside the playable city.</p>
+    <p>Drive a tram to Laajasalo or walk through Helsinki from the harbour to the station. ${metro?'Follow a red M to the platforms and catch an orange train. ':''}The map also shows lines outside the playable city.</p>
     <p><a class="data-link" target="_blank" rel="noopener noreferrer" href="https://github.com/emiliarepo/ratikka">RATIKKA on GitHub ↗</a></p>
     <p><a class="data-link" target="_blank" rel="noopener" href="./data.html">Map sources, licences and data download ↗</a></p>
     <h3>City and landscape</h3>
