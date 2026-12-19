@@ -46,3 +46,23 @@ The [Ilmala waterworks inventory](ysi.md#ilmala-water-towers) records the two RA
 [WSP Design Studio's 2026 portfolio, page 72](https://www.wsp.com/-/media/service/finland/documents/portfolio_wsp_design_studio_2026.pdf#page=72) describes glazed steel shelters, green roofs, timber seats and leaning rails, and live departures at Mischan ja Maschan aukio. The [opening photograph of 7 November 2026](https://commons.wikimedia.org/wiki/File:Ensimm%C3%A4inen_raitiovaunu_saapuu_Korkeasaareen.jpg) guided the dark frame, folded roof profile and glazing in preference to the earlier [city rendering](https://kruunusillat.fi/rakentaminen/korkeasaari/).
 
 The model estimates the bay dimensions, lighting, glass markings and furniture layout. Both stops use the existing packed platform coordinates and HSL service data. These are visual references only. The game contains no copies of the images.
+
+## Metro expansion terrain
+
+With the [HSL feed](hsl.md) at `.local/sources/hsl/hsl.zip`, run
+`.venv/bin/python -m sources.metro_ground` to fetch missing sheets and check
+both platforms at each of the 14 stations beyond Tapiola and Itäkeskus.
+Use `--offline` to check cached files only. Use `--cache PATH` to select
+another source directory. The default build skips this step.
+
+The command checks SHA-256 before sampling the [National Land Survey 2 m model](https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L41/)
+(CC BY 4.0). [Base pins](../sources/extent/base.sha256) cover L4133F.
+[Extent pins](../sources/extent/sheets.sha256) cover L4134E, L4131H and L4131G.
+[Metro acquisition](../sources/metro_ground.py) pins `metro/L4131E.tif` to
+`4082e4803efcaa200a1ef31e754d3727c930ad4311de21c2ee9e2bd519c8fab9`.
+
+Each output row gives the station, GTFS stop ID, sheet and N2000 ground
+height in metres at the projected EPSG:3067 position. The command exits
+with an error for missing sheets, incomplete platform pairs or invalid
+samples. Ground coverage at these points establishes neither rail heights
+nor coverage between stations.
