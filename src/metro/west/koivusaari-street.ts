@@ -1,8 +1,9 @@
 import {Group,Plane,ShapeUtils,Vector2,Vector3} from 'three'
-import {sotkatieMaterials} from './koivusaari-finishes.js'
+import {sotkatieConnections,sotkatieMaterials} from './koivusaari-finishes.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import type {StationContact} from '../access/walk-surface.js'
+import {orientedLift} from '../access/lift-car.js'
 import {inclinedLift,inclineCarEnd,inclineHalf} from '../access/inclined-lift.js'
 import {ticketReader} from '../aalto/guide.js'
 import {concourseSigns} from '../access/concourse-signs.js'
@@ -39,9 +40,11 @@ export const sotkatieLifts=[well-inclineHalf-.04,liftWall+inclineHalf+.04].map((
   name:'Sotkatie '+(i+1),hint:'Sotkatie · A',upper:'Sotkatie',lower:'Koivusaari · Björkholmen',
 }))
 const pinX=-19.75,pinD=-14.54
-const stepsStart=15.5,stepsEnd=22.52,stairsLeft=-10.64,stairsRight=-6.22
-const risePerStep=.156,steps=20
-const stepHeight=(s:number)=>risePerStep*steps*Math.min(1,Math.max(0,(s-stepsStart)/(stepsEnd-stepsStart)))
+const stepsStart=-8.03,stepsEnd=.61,stairsLeft=-18.02,stairsRight=-15.88
+const risePerStep=.16,steps=27,landing=steps*risePerStep
+const balcony=2.82,returnWall=-9.89,liftFront=8.5,galleryCars=[-12.5,-14.69]
+const liftDepth=1.04,liftL=galleryCars[1]-1.09,liftR=galleryCars[0]+1.09
+const stepHeight=(s:number)=>landing*Math.min(1,Math.max(0,(s-stepsStart)/(stepsEnd-stepsStart)))
 export const sotkatieThreshold={point:sotkatieWorld([pinX,0,pinD]),outward:Math.atan2(-bx,bz),halfWidth:1.13}
 export const sotkatiePavement=sotkatieWorld([pinX,0,pinD-2.45])
 export const sotkatieDeckJoin=sotkatieWorld([bottom,floor,0])
@@ -68,8 +71,9 @@ function inside(x:number,z:number){
 }
 export function sotkatieContains(at:Point){
   const [s,y,d]=sotkatieLocal(at)
-  if(s>stepsStart-.4&&s<29.35&&d>stairsLeft-.3&&d<stairsRight+.3&&Math.abs(y-stepHeight(s))<.61)return true
-  if(Math.abs(y)<.27&&(inside(s,d)||Math.abs(s-pinX)<1.36&&d>=pinD-1.1&&d<pinD+.45))return true
+  if(s>stepsStart-.2&&s<stepsEnd&&d>stairsLeft&&d<stairsRight&&Math.abs(y-stepHeight(s))<.24)return true
+  if(s>=(d<returnWall?stepsEnd:balcony)&&s<=liftFront+.1&&Math.abs(y-landing)<.17&&inside(s,d))return true
+  if(Math.abs(y)<.27&&s<=liftFront+.1&&(inside(s,d)||Math.abs(s-pinX)<1.36&&d>=pinD-1.1&&d<pinD+.45))return true
   if(s>=apronEnd-.39&&s<=(d<well?liftToe:lower)+.08&&d>=liftWall-.42&&d<edge+.42&&Math.abs(y-floor)<.13)return true
   if(s<bottom-.2||s>.37||d<well-.15||d>edge+.13)return false
   const level=escalatorHeight(s+run,run,rise)-rise
@@ -132,17 +136,272 @@ function face(poly:PlanPoint[],batch:Batch,top:(a:PlanPoint)=>number,color:numbe
   const abc=(p:PlanPoint):Point=>[p[0],top(p),p[1]]
   for(let j=1;j<poly.length-1;j++){
     const points=[abc(poly[0]),abc(poly[j]),abc(poly[j+1])] as const
-    const light=points.map(([s,y,d])=>y===0?
+    const light=points.map(([s,y,d])=>y===0||y===landing?
       .87+1.15*Math.max(0,(-d-6)/14)+.13*Math.cos(s*1.52):
-      .52+.21*Math.sin((s+20.8)*Math.PI/2.77)**2+.48*Math.exp(-((d+16)**2)/3.3)+.48*Math.exp(-((d-2)**2)/4.3))
+      .28+.3*Math.sin((s+20.8)*Math.PI/2.77)**2+.7*Math.exp(-((d+16)**2)/2.3)+.7*Math.exp(-((d-2)**2)/3.4))
     batch.quad(...points,points[2],color,[...light,light[2]])
   }
 }
+const iron=0x353c3d,steel=0x919896,glass=0x8db7ce
+type HallMaterials=ReturnType<typeof sotkatieMaterials>
+function slab(body:Batch,a:number,b:number,l:number,r:number,y:number,color:number){
+  body.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],color)
+}
+
+function buildGallery(body:Batch,window:Batch,{paving:ground,grille,notice}:HallMaterials){
+  const box=body.box.bind(body)
+  function guard(a:number,b:number,d:number,e:number){
+    const count=Math.ceil(Math.hypot(b-a,e-d)/1.24)
+    for(let i=0;i<count;i++){
+      const s=a+(b-a)*i/count,z=d+(e-d)*i/count
+      const t=s+(b-a)/count,u=z+(e-d)/count
+      window.quad([s,landing,z],[t,landing,u],[t,landing+1.15,u],[s,landing+1.15,z],glass)
+      box(s,landing,z,.046,1.08,.046,steel)
+      for(const h of [.07,1.02])box((s+t)/2,landing+h,(z+u)/2,Math.abs(s-t)+.043,.044,Math.abs(u-z)+.043,iron)
+    }
+  }
+  function fascia(a:number,b:number,d:number,e:number){
+    const l=Math.abs(b-a),w=Math.abs(e-d),s=(a+b)/2,z=(d+e)/2
+    box(s,3.54,z,l+.14,.648,w+.14,0x181a1d)
+    grille.quad([a-.073,3.54,d-.073],[b-.073,3.54,e-.073],[b-.073,4.18,e-.073],[a-.073,4.18,d-.073],0xdde8f4,undefined,(l+w)*1.59,1.14)
+    box(s,4.18,z,l+.18,.135,w+.18,steel)
+    box(s,4.3,z,l+.185,.024,w+.185,0xc0c3c0)
+  }
+  fascia(stepsEnd,stepsEnd,-20.14,returnWall)
+  fascia(stepsEnd,balcony,returnWall,returnWall)
+  fascia(balcony,balcony,returnWall,3.53)
+  guard(stepsEnd,stepsEnd,-20.14,stairsLeft)
+  guard(stepsEnd,stepsEnd,stairsRight,returnWall)
+  guard(stepsEnd,balcony,returnWall,returnWall)
+  guard(balcony,balcony,returnWall,3.53)
+  for(const [front,l,r] of [[stepsEnd,-19.58,returnWall],[balcony,returnWall,3.17]]){
+    const across=Math.ceil((r-l)/1.1),along=Math.round((liftFront-front)/1.32)
+    for(let i=0;i<along;i++)for(let j=0;j<across;j++){
+      const a=front+i*(liftFront-front)/along,b=a+(liftFront-front)/along
+      const d=l+j*(r-l)/across,e=d+(r-l)/across
+      grille.quad([a,3.54,d],[b,3.54,d],[b,3.54,e],[a,3.54,e],0xe9e5e0,undefined,1.56,1.4)
+      if((j+2*i)%4===1)box((a+b)/2,3.52,(d+e)/2,.057,.024,.72,0xfffcf5)
+    }
+  }
+  const tread=(stepsEnd-stepsStart)/steps,midStair=(stairsLeft+stairsRight)/2
+  for(let i=0;i<steps;i++){
+    const a=stepsStart+i*tread,b=a+tread,y=(i+1)*risePerStep
+    const l=stairsLeft,r=stairsRight
+    box((a+b)/2,y-.086,midStair,tread-.004,.073,r-l,steel)
+    ground.quad([a,y,l],[a,y,r],[b,y,r],[b,y,l],0xe9e7e1)
+    box(a+.029,y-.012,midStair,.063,.013,r-l,0xb7af9a)
+    for(const z of [midStair-.098,midStair+.098]){
+      body.quad([a,y-.36,z],[b,y-.2,z],[b,y-.071,z],[a,y-.071,z],iron)
+    }
+    for(const z of [l,r])box(a+tread/2,y-.088,z,.186,.126,.069,iron)
+  }
+  for(const z of [stairsLeft,stairsRight]){
+    const side=z<midStair?1:-1
+    for(let j=0;j<7;j++){
+      const s=stepsStart+j*(stepsEnd-stepsStart)/7,t=s+(stepsEnd-stepsStart)/7
+      const point=(x:number,y:number,d=0):Point=>[x,stepHeight(x)+y,z+side*d]
+      window.quad(point(s,-.08),point(t,-.08),point(t,1.13),point(s,1.13),glass)
+      box(s,stepHeight(s),z,.035,1.096,.036,steel)
+      for(const y of [.65,.99]){
+        box(s,stepHeight(s)+y,z+side*.048,.045,.037,.119,steel)
+        body.quad(point(s,y,.095),point(t,y,.095),point(t,y+.036,.095),point(s,y+.036,.095),iron)
+        body.quad(point(s,y+.036,.073),point(t,y+.036,.073),point(t,y+.036,.117),point(s,y+.036,.117),steel)
+      }
+    }
+    for(const y of [.65,.99]){
+      box(stepsStart-.13,y,z+side*.095,.26,.04,.05,steel)
+      box(stepsEnd+.16,landing+y,z+side*.095,.32,.04,.05,steel)
+    }
+    box(stepsStart-.26,.04,z+side*.095,.045,.973,.045,steel)
+  }
+  for(const [s,y] of [[stepsStart-.61,0],[stepsEnd+.49,landing]])for(let i=0;i<3;i++)for(let j=0;j<21;j++){
+    const a=s+.085*i,d=midStair+(j-10)*.087
+    body.quad([a-.024,y+.006,d],[a,y+.006,d-.024],[a+.024,y+.006,d],[a,y+.006,d+.024],steel)
+  }
+
+  for(const [l,r] of [[-19.4,liftL],[liftR,3.37]]){
+    const n=Math.ceil((r-l)/1.13)
+    for(let j=0;j<n;j++){
+      const d=l+(r-l)*j/n,e=d+(r-l)/n,s=liftFront
+      const panel=(z:number,h:number):Point=>[s,h,z]
+      const lum=(v:number)=>.5+.64*Math.cos(v*1.17)**4
+      for(const base of [0,landing]){
+        for(let i=0;i<3;i++){
+          const a=base+i*1.01
+          body.quad(panel(d,a),panel(e,a),panel(e,a+1.01),panel(d,a+1.01),base?0x9ca5ae:0xc9c8b9,
+            [lum(j)*.82,lum(j+1)*.84,lum(j+1),lum(j)])
+          box(s-.01,a,d+(e-d)/2,.025,.013,e-d,iron)
+        }
+        box(s-.01,base,d,.02,3.03,.012,iron)
+      }
+      grille.quad(panel(d,3.03),panel(e,3.03),panel(e,landing),panel(d,landing),0xa2abb5)
+      grille.quad(panel(d,landing+3.03),panel(e,landing+3.03),panel(e,cap(s,e)),panel(d,cap(s,d)),0xb6bfc7)
+    }
+  }
+  for(const d of [liftL,(liftL+liftR)/2,liftR]){
+    box(liftFront+.07,0,d,.236,landing+3.64,.211,steel)
+    box(liftFront-.053,.02,d,.015,landing+3.61,.083,iron)
+  }
+  for(const y of [0,landing]){
+    for(const d of galleryCars){
+      box(liftFront+.022,y+2.29,d,.265,.59,2.01,steel)
+      window.quad([liftFront,y+2.88,d-1.02],[liftFront,y+2.88,d+1.02],
+        [liftFront,y+3.57,d+1.02],[liftFront,y+3.57,d-1.02],glass)
+      box(liftFront+.11,y+3.57,d,.28,.31,2.1,steel)
+      for(const k of [-.6,.6])box(liftFront+.15,y+2.78,d+k,.07,.87,.07,iron)
+    }
+  }
+  for(let j=0;j<4;j++){
+    const d=liftL+j*(liftR-liftL)/4,e=d+(liftR-liftL)/4,s=liftFront
+    grille.quad([s,landing+3.88,d],[s,landing+3.88,e],[s,cap(s,e),e],[s,cap(s,d),d],0x9ca5aa)
+  }
+  for(const y of [0,landing]){
+    for(const d of [liftL,liftR,(liftL+liftR)/2]){
+      box(8.417,y+.023,d,.042,2.79,.139,0xb6b8b2)
+      box(8.389,y+.04,d,.016,2.76,.045,0x64625d)
+    }
+    box(8.421,y+1.91,-10.79,.084,.256,.752,0x851817)
+    notice([8.377,y+1.916,-10.42],[8.377,y+1.916,-11.16],.244,'fire')
+    for(const d of galleryCars){
+      box(8.36,y+2.704,d+.081,.062,.047,.29,0x243b52)
+      box(8.332,y+2.72,d+.081,.019,.016,.096,0x58c7b5)
+    }
+  }
+  box(liftFront+.14,3.86,(liftL+liftR)/2,.286,.47,liftR-liftL,0x52565a)
+  box(6.9,2.927,-5.78,.85,.348,.142,iron)
+  box(6.9,3.27,-5.78,.072,.287,.083,steel)
+  notice([7.295,2.95,-5.703],[6.505,2.95,-5.703],.301,'wc')
+  notice([6.505,2.95,-5.857],[7.295,2.95,-5.857],.301,'wcReturn')
+  box(8.43,0,-4,.12,2.38,1.45,steel)
+  box(8.36,.93,-4.54,.06,.09,.24,iron)
+  box(8.46,2.396,-4,.18,.448,2.3,iron)
+}
+
+function buildTicketHall(body:Batch,{stone:ashlar,grille,sign,screen,notice}:HallMaterials){
+  const box=body.box.bind(body)
+  const inner=-17.96
+  const cheek=-10.64
+  for(let i=0;i<6;i++){
+    const s=-21.2+1.178*i
+    ashlar.quad([s,0,cheek],[s+1.18,0,cheek],[s+1.18,cap(s+1.18,cheek),cheek],[s,cap(s,cheek),cheek],0xcbb8ab)
+  }
+  box(pinX,2.94,-12.56,3.41,.121,3.84,0x343338)
+  for(const s of [-20.72,-18.95])box(s,2.927,-12.51,.045,.02,2.65,0xfffcf6)
+  box(pinX,1.636,-10.72,2.71,.483,.112,iron)
+  sign([pinX-1.328,1.66,-10.782],[pinX+1.328,1.66,-10.782],.438,'turn')
+  ashlar.quad([-14.13,0,cheek],[-14.13,0,-7.84],[-14.13,cap(-14.13,-7.84),-7.84],[-14.13,cap(-14.13,cheek),cheek],0xc9c5be)
+  box(-14.055,0,-9.16,.13,3.54,2.67,0x555458)
+  box(-14.03,0,-7.84,.186,cap(-14.03,-7.84)-.02,.08,iron)
+  for(const z of [-14.04,-11.24]){
+    box(inner,0,z,.39,2.42,.88,0x494848)
+    box(inner+.222,0,z,.053,2.37,.68,0x746e6c)
+    const side=z< -13?1:-1
+    box(inner+.263,0,z+.402*side,.066,2.41,.054,steel)
+    box(inner+.287,.913,z+.438*side,.09,.056,.09,iron)
+  }
+  box(inner,2.36,-12.62,.49,.745,3.79,iron)
+  box(inner+.05,2.347,-12.62,.326,.018,2.18,0xfff5df)
+  sign([inner+.251,2.48,-14.5],[inner+.251,2.48,-10.74],.534,'door')
+  sign([inner-.251,2.48,-10.74],[inner-.251,2.48,-14.5],.534,'bank')
+  box(inner,3.105,-12.62,.27,3.7,3.79,0x514b45)
+  for(const z of [-14.45,-10.76])box(inner,.05,z,.46,cap(inner,z)-.06,.18,0x494647)
+  for(let i=0;i<4;i++){
+    const d=-14.54+.975*i,e=d+.975
+    body.quad([inner,6.8,d],[inner,6.8,e],[inner,cap(inner,e),e],[inner,cap(inner,d),d],0x383532)
+  }
+  for(let i=0;i<27;i++)for(let j=0;j<20;j++){
+    const p=(n:number,t:number):Point=>[inner+.14+.044*t,3.11+.132*i+.054*Math.sin(n*.66+i*.28)+t*.127,-14.5+.19*n]
+    body.quad(p(j,0),p(j+1,0),p(j+1,1),p(j,1),0x6a6158,[.12,.12,1.34,.9])
+  }
+  const cabinet=-11.06
+  box(-6.07,0,cabinet,12.25,2.81,1.96,0xdddcd5)
+  box(-6.07,2.81,cabinet,12.33,.142,2.13,steel)
+  box(-12.28,0,cabinet,.36,2.88,2.07,iron)
+  grille.quad([-12.48,0,-10.02],[-12.48,0,-12.1],[-12.48,2.87,-12.1],[-12.48,2.87,-10.02],0xb8bcc2,undefined,3,6)
+  for(const k of [-1,1]){
+    const z=cabinet+k*.991
+    box(-6.07,.014,z,12.25,.134,.071,steel)
+    for(let i=0;i<10;i++){
+      const s=-12.19+i*1.225
+      const pane=(x:number,h:number):Point=>[x,h,z+k*.021]
+      const tint=(i:number)=>.67+.29*Math.sin(i*1.52)**4
+      const layer=k<0?screen:body
+      layer.quad(pane(s,.146),pane(s+1.222,.146),pane(s+1.222,2.76),pane(s,2.76),k<0?0xb7c4c4:0x9ea5a4,
+        [tint(i)*.78,tint(i+1)*.84,1.22,1.12])
+      box(s,.15,z,.014,2.63,.068,0x78797a)
+      for(const h of [.31,1.39,2.51])for(const x of [s+.06,s+1.158])
+        box(x,h,z+k*.039,.035,.038,.024,iron)
+      if(k>0||i>2)box(s+.605,2.509,z+k*.055,1.11,.037,.103,0xfff4db)
+    }
+  }
+  const end=(d:number,h:number):Point=>[.068,h,d]
+  for(const [h,y,c] of [[.06,1.89,0xb7bbb4],[1.89,2.78,0x83918e]]){
+    body.quad(end(-12.046,h),end(-10.08,h),end(-10.08,y),end(-12.046,y),c,[.66,.57,.97,1.22])
+    for(const d of [-11.98,-10.16])box(.075,h+.094,d,.026,.031,.034,iron)
+  }
+  for(const h of [.052,1.89,2.78])box(.081,h,-11.064,.041,.039,2,steel)
+  box(-5.66,2.56,-12.042,5.08,.567,.184,iron)
+  box(-10.29,2.07,-12.018,3.46,1.01,.139,iron)
+  for(const s of [-11.74,-8.84,-7.35,-5.84,-4.31,-2.83,-1.35]){
+    box(s,2.937,-11.982,.036,.144,.123,steel)
+  }
+  box(-6.07,3.167,-11.073,12.58,.071,2.576,0xadafab)
+  box(-6.07,3.238,-11.076,12.51,.023,2.58,0xdfded6)
+  const ticket=-9.81
+  box(ticket,.006,-12.46,1.036,1.663,.717,0xefeee8)
+  box(ticket,.007,-12.454,1.055,.15,.781,0x0569ad)
+  box(ticket,.197,-12.831,.936,1.464,.047,0x0885c8)
+  box(ticket-.093,.892,-12.857,.596,.526,.049,iron)
+  box(ticket-.093,.947,-12.889,.518,.397,.018,0xaedcfc)
+  box(ticket,.543,-12.884,.617,.133,.067,iron)
+  box(ticket,.526,-12.936,.574,.017,.041,steel)
+  box(ticket+.313,1.442,-12.859,.179,.063,.042,0x93dda3)
+  for(const z of [-.22,-.087,.044]){
+    box(ticket+z,1.056,-12.905,.119,.053,.025,0x128cc4)
+    box(ticket+z,1.131,-12.905,.119,.053,.025,0xedece3)
+  }
+  for(const z of [-.12,0,.12])box(ticket-.087,.32+z*.37,-12.859,.302,.015,.021,0xc1e8fa)
+  box(ticket+.325,.887,-12.904,.13,.282,.097,0x46525b)
+  for(const side of [-1,1]){
+    const x=ticket+.524*side
+    notice([x,.32,-12.458-.29*side],[x,.32,-12.458+.29*side],1.29,'machine')
+  }
+  const directory=-1.24
+  for(const x of [directory-1.02,directory+1.02])box(x,0,-15.83,.066,2.158,.071,steel)
+  box(directory,.69,-15.83,2.104,1.471,.121,iron)
+  notice([directory+1.01,.721,-15.765],[directory-1.01,.721,-15.765],1.415,'map')
+  for(const d of [-3.52,-1.8,0,1.83])ticketReader(body,1.23,d)
+  slab(body,1.52,1.585,well,edge,.003,0xeeb452)
+  function guide(h:number,path:[number,number,number,number][]){
+    for(const [a,b,y,color] of [[-.17,.17,.003,0x2d3032],[-.17,-.155,.005,0xdfd7b7],[.155,.17,.005,0xdfd7b7]]){
+      const offset=(i:number,side:number):Point=>{
+        const [x,d,dx,dd]=path[i]
+        return [x+side*dx,h+y,d+side*dd]
+      }
+      for(let i=1;i<path.length;i++)
+        body.quad(offset(i-1,a),offset(i,a),offset(i,b),offset(i-1,b),color)
+    }
+  }
+  guide(0,[[pinX,-13.44,-1,0],[pinX,-12.72,-1,1],[-16.2,-12.72,0,1],[-13.8,-13.63,0,1],
+    [4.94,-13.63,-1,1],[4.94,-2.7,-1,-1],[1.61,-2.7,0,-1]])
+  guide(landing,[[1.48,-16.93,0,1],[4.94,-16.93,-1,1],[4.94,-13.6,-1,1],[8.26,-13.6,0,1]])
+  for(const d of [-13.63,-2.7])for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+    const x=4.82+i*.08,z=d-.12+j*.08
+    slab(body,x-.014,x+.014,z-.014,z+.014,.008,0xd7cbb0)
+  }
+  for(const d of [-3.52,-1.8,0,1.83])notice([2.62,.004,d-.57],[2.62,.004,d+.57],.31,'floor')
+  const rail=-3.71
+  for(const s of [-1.17,.92])box(s,0,rail,.051,.985,.056,steel)
+  box(-.125,.96,rail,2.14,.051,.055,steel)
+  box(-.125,.502,rail,2.06,.407,.065,0x084d7d)
+  sign([-1.14,.516,rail-.04],[.89,.516,rail-.04],.37,'fare')
+}
+
 export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
   const group=new Group(),body=new Batch(sotkatieWorld),window=new Batch(sotkatieWorld)
   const [exit]=exitBanks({id:koivusaariStation,entrances:[]})
-  const materials=sotkatieMaterials(sotkatieWorld,exit,{floor,liftWall,liftToe})
-  const {paving:ground,stone:ashlar,water,grille,sign,enamel,porcelain}=materials
+  const materials=sotkatieMaterials(sotkatieWorld,exit,{floor,liftWall,liftToe,landing})
+  const {paving:ground,stone:ashlar,water,grille,sign,enamel,porcelain,notice}=materials
   const island=station?.id===koivusaariStation&&!station.platforms&&
     station.platform.every(p=>Math.abs(p[1]-sotkatieDeckJoin[1])<.021)?stationFrame(station):undefined
   function islandApron(from:Point,x:number,z:number){
@@ -154,15 +413,13 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
     return q[1]
   }
   group.name='Koivusaari · one physical Sotkatie entrance, hall and bank'
-  const slate=0x5c514e,granite=0x8c827a,iron=0x353c3d,steel=0x919896
-  const glass=0x8db7ce,wood=0xf5f2e9,roof=0x384143
+  const slate=0x5c514e
+  const wood=0xddd4c4,roof=0x384143
   const box=body.box.bind(body)
-  const slab=(a:number,b:number,l:number,r:number,y:number,color=granite)=>
-    body.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],color)
-  function column(s:number,d:number,h:number,r:number){
+  function column(s:number,d:number,h:number,r:number,base=0){
     const p=(j:number,y:number):Point=>[s+r*Math.cos(j*Math.PI/12),y,d+r*Math.sin(j*Math.PI/12)]
     const lit=(j:number)=>.38+.63*Math.cos(j*.8)**6+.36*Math.sin(j*.52)**2
-    for(let i=0;i<24;i++)for(const [a,b,c] of [[0,.19,steel],[.19,h-.16,0xac9472],[h-.16,h,iron]]){
+    for(let i=0;i<24;i++)for(const [a,b,c] of [[base,base+.19,steel],[base+.19,h-.16,0xa07d59],[h-.16,h,iron]]){
       const u=lit(i),v=lit(i+1)
       body.quad(p(i,a),p(i+1,a),p(i+1,b),p(i,b),c,[u*.71,v*.71,v,u])
     }
@@ -173,7 +430,16 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
     const shaft=clip(clip(tri,p=>p[1]-well),p=>edge-p[1])
     const head=clip(shaft,p=>p[0]),rear=clip(shaft,p=>opening-p[0])
     const liftStrip=clip(clip(tri,p=>p[1]-liftWall),p=>well-p[1])
-    for(const poly of [south,north,head,rear,clip(liftStrip,p=>p[0]-upper),clip(liftStrip,p=>-14-p[0])])face(poly,ground,()=>0,0xd4d3d5)
+    const lobby=clip(south,p=>liftFront-p[0]),beyond=clip(south,p=>p[0]-liftFront)
+    const back=clip(clip(clip(beyond,p=>p[1]-liftL),p=>liftR-p[1]),p=>p[0]-liftFront-2*liftDepth)
+    for(const poly of [lobby,back,clip(beyond,p=>liftL-p[1]),clip(beyond,p=>p[1]-liftR),north,head,rear,
+      clip(liftStrip,p=>p[0]-upper),clip(liftStrip,p=>-14-p[0])])face(poly,ground,()=>0,0xd4d3d5)
+    const deck=clip(tri,p=>liftFront-p[0])
+    for(const [front,sign] of [[stepsEnd,-1],[balcony,1]]){
+      const section=clip(clip(deck,p=>p[0]-front),p=>sign*(p[1]-returnWall))
+      face(section,ground,()=>landing,0xbfbfbd)
+      face(section,body,()=>3.56,0x353639)
+    }
     for(let i=-22;i<30;i+=1.385){
       const strip=clip(clip(tri,p=>p[0]-i),p=>i+1.385-p[0])
       if(strip.length<3)continue
@@ -184,26 +450,6 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
       }
     }
   }
-  for(let i=0;i<5;i++){
-    const a=3.1+2.4*i,b=a+2.4
-    for(let j=0;j<4;j++){
-      const d=-6.1+j*2.18,e=d+2.18
-      grille.quad([a,3.54,d],[b,3.54,d],[b,3.54,e],[a,3.54,e],0xd7d8df,undefined,2,2)
-      box(a+1.2,3.522,d+1.09,.046,.023,1.08,0xfffcf6)
-    }
-  }
-  box(9.1,3.55,-1.74,12,.23,8.72,iron)
-  for(const d of [-5.91,2.39])column(3.21,d,3.55,.181)
-  for(let k=0;k<8;k++){
-    const z=-6.1+k*1.09
-    box(3.098,3.74,z,.052,1.13,.052,steel)
-    window.quad([3.098,3.78,z],[3.098,3.78,z+1.09],[3.098,4.87,z+1.09],[3.098,4.87,z],glass)
-    const s=3.1+k*1.5
-    box(s,3.74,-6.1,.052,1.13,.052,steel)
-    window.quad([s,3.78,-6.1],[s+1.5,3.78,-6.1],[s+1.5,4.87,-6.1],[s,4.87,-6.1],glass)
-  }
-  box(3.098,4.87,-1.74,.085,.067,8.72,iron)
-  box(9.1,4.87,-6.1,12,.067,.085,iron)
   ground.quad([pinX-1.32,.004,pinD-1.15],[pinX+1.32,.004,pinD-1.15],[pinX+1.32,.004,pinD],[pinX-1.32,.004,pinD],0xcac7c7)
   for(let i=0;i<hull.length;i++){
     const [a,d]=hull[i],[b,e]=hull[(i+1)%hull.length]
@@ -215,7 +461,7 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
       box(pinX,2.435,d+.026,3.45,.78,.39,iron)
       box(pinX,2.426,d-.044,2.37,.014,.17,0xfff9df)
       sign([pinX-1.67,2.54,d-.18],[pinX+1.67,2.54,d-.18],.49,'street')
-      sign([pinX+1.67,2.54,d+.23],[pinX-1.67,2.54,d+.23],.49,'exit')
+      sign([pinX+1.67,2.54,d+.23],[pinX-1.67,2.54,d+.23],.49,'door')
       const top=5.81
       body.quad([a,2.7,d],[b,2.7,e],[b,cap(b,e),e],[a,cap(a,d),d],0x211d1e)
       const lip=(k:number,t:number,r:number):Point=>{
@@ -249,13 +495,13 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
         for(let k=0;k<18;k++)for(const f of [-1,1]){
           const p=(n:number,v:number):Point=>[a+.04+n*(b-a-.08)/18,y+.068*Math.sin(n*.46+j*.06)+v,d+f*(.073+.49*v)]
           const glint=(n:number)=>.35+1.24*Math.exp(-((n-10)**2)/7)
-          body.quad(p(k,0),p(k+1,0),p(k+1,.084),p(k,.084),0xb0754d,[.29,.29,glint(k+1),glint(k)])
+          body.quad(p(k,0),p(k+1,0),p(k+1,.084),p(k,.084),0x716356,[.23,.23,glint(k+1),glint(k)])
         }
       }
-      for(let k=0;k<17;k++)box(pinX,.006,pinD+.06+k*.066,2.19,.006,.056,0x53575e)
+      for(let k=0;k<17;k++)slab(body,pinX-1.09,pinX+1.09,pinD+.03+k*.066,pinD+.086+k*.066,.002,0x53575e)
       continue
     }
-    const glazing=i>=2&&i<=7||i===13
+    const glazing=i>=1&&i<=7||i===13
     const sill=(s:number,d:number)=>{
       if(i===13)return 2.19+.037*(s+11)
       if(i===14)return Math.min(1.85,2.1+.128*d)
@@ -267,15 +513,39 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
       const l=j/n,r=(j+1)/n,u=a+(b-a)*l,v=a+(b-a)*r,f=d+(e-d)*l,g=d+(e-d)*r
       const h=cap(u,f),k=cap(v,g)
       const clerestory=i===9||i===10
-      const isBay=i===14&&j<n*.68
+      const isBay=i===14
       const crown=(y:number)=>clerestory||isBay?y-1.12:y
       if(glazing||isBay){
-        const low=sill(u,f),high=sill(v,g)
+        const emergency=i===5&&(j===1||j===2)
+        const low=emergency?.1:sill(u,f),high=emergency?.1:sill(v,g)
         ashlar.quad([u,-.28,f],[v,-.28,g],[v,high,g],[u,low,f],0xc7c0bd,[.42,.51,1.05,1])
         const p=(s:number,d:number,y:number,k:number):Point=>[s+(g-f)*k,y,d+(u-v)*k]
         for(const k of [-.025,.025])body.quad(p(u,f,low-.068,k),p(v,g,high-.068,k),p(v,g,high+.022,k),p(u,f,low+.022,k),steel)
         body.quad(p(u,f,low+.022,-.025),p(v,g,high+.022,-.025),p(v,g,high+.022,.025),p(u,f,low+.022,.025),iron)
-        const at=(s:number,z:number,y:number,t:number):Point=>[s,sill(s,z)+(crown(y)-sill(s,z))*t,z]
+        if(emergency){
+          const q=(t:number,y:number):Point=>[u+(v-u)*t,y,f+(g-f)*t+.051]
+          const back=(t:number,y:number):Point=>[u+(v-u)*t,y,f+(g-f)*t-.006]
+          body.quad(back(0,.1),back(1,.1),back(1,3.32),back(0,3.32),0x445661,[1.34,.66,.5,1.12])
+          for(const [y,h] of [[.07,.11],[2.43,.17],[3.32,.08]]){
+            body.quad(q(0,y),q(1,y),q(1,y+h),q(0,y+h),steel)
+          }
+          for(const t of [.03,.97]){
+            const [x,,z]=q(t,0)
+            box(x,0,z,.065,2.52,.083,steel)
+          }
+          for(let index=0;index<10;index++){
+            const t=index*.1+.05
+            body.quad(q(t-.014,1.22),q(t+.014,1.22),q(t+.014,1.26),q(t-.014,1.26),0xebe8e3)
+          }
+          if(j===1){
+            box(v,2.873,g+.096,.66,.345,.098,iron)
+            notice([v+.305,2.896,g+.152],[v-.305,2.896,g+.152],.302,'escape')
+          }
+        }
+        const at=(s:number,z:number,y:number,t:number):Point=>{
+          const base=emergency?.1:sill(s,z)
+          return [s,base+(crown(y)-base)*t,z]
+        }
         const joints=[0,.18,.39,.455,.78,1],reflections=[0x3e555a,0x897e69,0xb5b39a,0x738999,0x426577,0x293d4d]
         for(let band=1;band<joints.length;band++){
           const a=joints[band-1],b=joints[band]
@@ -288,8 +558,7 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
         box(u,left[1]-.073,f,.153,.143,.151,iron)
       }else{
         const shade=(s:number)=>.61+1.62*Math.cos((s+20.04)*Math.PI/2.77)**6
-        const hue=i===14||i===1?0xcfc3b8:0xbeb3a8
-        ashlar.quad([u,-.28,f],[v,-.28,g],[v,crown(k),g],[u,crown(h),f],hue,[.56,.54,shade(v),shade(u)])
+        ashlar.quad([u,-.28,f],[v,-.28,g],[v,crown(k),g],[u,crown(h),f],0xbeb3a8,[.56,.54,shade(v),shade(u)])
       }
       if(clerestory||isBay){
         window.quad([u,crown(h),f],[v,crown(k),g],[v,k,g],[u,h,f],glass)
@@ -336,23 +605,24 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
       return [u+x,cap(u,d)+h,d]
     }
     for(let j=0;j<10;j++){
-      body.quad(at(j,-.1,-.46),at(j+1,-.1,-.46),at(j+1,.1,-.46),at(j,.1,-.46),0xb9b4a9)
+      body.quad(at(j,-.1,-.46),at(j+1,-.1,-.46),at(j+1,.1,-.46),at(j,.1,-.46),0xb5ac9e)
       for(const k of [-.1,.1]){
-        body.quad(at(j,k,-.46),at(j+1,k,-.46),at(j+1,k,.05),at(j,k,.05),wood,[1.09,1.1,.73,.77])
+        body.quad(at(j,k,-.46),at(j+1,k,-.46),at(j+1,k,.05),at(j,k,.05),wood,[.83,.87,.49,.53])
       }
     }
     for(let j=1;j<10;j++){
       const [x,,z]=at(j,0,-.007)
       if(!inside(x-1.385,z)||!inside(x+1.385,z))continue
       const point=(s:number,d:number):Point=>[s,cap(s,z)-.069,z+d]
-      body.quad(point(x-1.385,0),point(x+1.385,0),point(x+1.385,.05),point(x-1.385,.05),0x908e88)
+      body.quad(point(x-1.385,0),point(x+1.385,0),point(x+1.385,.05),point(x-1.385,.05),0x73685e)
     }
     for(const d of [higher+1.17,lower-.86,-12.1]){
       const y=cap(u,d)-(d===-12.1?1.02:.71)
       for(const k of [-.76,.76]){
         box(u+k,y,d,.025,.75,.025,iron)
         box(u+k,y-.17,d,.132,.18,.13,iron)
-        box(u+k,y-.18,d,.109,.015,.11,0xfffaeb)
+        box(u+k,y-.18,d,.116,.017,.117,0xfffaeb)
+        box(u+k,y+.016,d,.115,.011,.113,0xfff1de)
       }
     }
   }
@@ -365,7 +635,9 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
     for(const k of [-.135,.135])body.quad(beam(a,k,-.88),beam(b,k,-.88),beam(b,k,-.43),beam(a,k,-.43),wood,[1.12,1.07,.75,.76])
     body.quad(beam(a,-.135,-.88),beam(b,-.135,-.88),beam(b,.135,-.88),beam(a,.135,-.88),0xbab4a8)
   }
-  for(const s of [-10.02,17.98])column(s,beamD,cap(s,beamD)-.84,.216)
+  column(-13.11,beamD,cap(-13.11,beamD)-.84,.21)
+  column(6.07,beamD,cap(6.07,beamD)-.84,.226,landing)
+  for(const [s,d] of [[3.52,-5.43],[3.52,2.1],[2.12,-10.51],[6.04,-18.96],[6.9,-8.7]])column(s,d,3.55,.238)
   const width=well-liftWall,middle=(liftWall+well)/2
   box((upper-14)/2,3.23,middle,upper+14,.29,width+.036,0xb7b5ac)
   for(const d of [well,liftWall])box(upper-1.6,3.445,d,3.24,.089,.092,0xb2b1ad)
@@ -410,102 +682,8 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
     box(s,.083,liftWall-.058,.063,3.04,.061,iron)
     box(s-.68,3.08,liftWall-.06,1.38,.087,.07,0xc1cccf)
   }
-  box(13.71,0,-1.71,5.21,3.54,8.64,iron)
-  for(let i=0;i<5;i++){
-    const x=11.11+i*1.04
-    const l=i===0?.75:1
-    body.quad([x,.11,-6.05],[x+1.03,.11,-6.05],[x+1.03,3.49,-6.05],[x,3.49,-6.05],
-      0xcdc6ba,[.51,.45,.87*l,1.12*l])
-    box(x+.515,.01,-6.056,1.03,.1,.036,steel)
-  }
-  for(const d of [-5.5,-4,-2.5,-1,.5,2]){
-    box(11.095,.06,d,.063,3.46,1.48,0xb9b7ae)
-    box(11.048,.042,d,.05,.118,1.48,steel)
-  }
-  box(11.001,0,-4,.12,2.38,1.45,steel)
-  box(10.94,.93,-4.54,.06,.09,.24,iron)
-  for(const d of [stairsLeft,stairsRight]){
-    const k=d===stairsLeft?-1:1
-    const z=d+k*.072,landing=stepHeight(stepsEnd)
-    ashlar.quad([stepsStart,0,z],[29.24,0,z],[29.24,landing,z],[stepsEnd,landing,z],0xf2f1e9)
-    box(25.88,landing-.06,d,6.72,.081,.111,steel)
-    window.quad([stepsStart,.071,d],[stepsEnd,landing+.071,d],[stepsEnd,landing+1.07,d],[stepsStart,1.07,d],glass)
-    for(let j=0;j<=5;j++){
-      const s=stepsStart+(stepsEnd-stepsStart)*j/5
-      box(s,stepHeight(s),d,.052,1.069,.048,steel)
-      box(stepsEnd+1.34*j,landing,d,.048,1.07,.049,steel)
-    }
-    box(25.89,stepHeight(stepsEnd)+1.03,d,6.73,.062,.064,iron)
-    window.quad([stepsEnd,3.12,d],[29.24,3.12,d],[29.24,4.14,d],[stepsEnd,4.14,d],glass)
-  }
-  const tread=(stepsEnd-stepsStart)/steps,midStair=(stairsLeft+stairsRight)/2
-  for(let i=0;i<steps;i++){
-    const a=stepsStart+i*tread,b=a+tread,y=(i+1)*risePerStep
-    const l=stairsLeft,r=stairsRight
-    body.quad([a,y-risePerStep,l],[a,y-risePerStep,r],[a,y,r],[a,y,l],0x555155)
-    for(const d of [l,r])body.quad([a,y-risePerStep,d],[b,y,d],[b,y+.016,d],[a,y+.016,d],steel)
-    ground.quad([a,y,l],[a,y,r],[b,y,r],[b,y,l],0xe9e7e1)
-    body.quad([a+.016,y+.002,l],[a+.016,y+.002,r],[a+.048,y+.002,r],[a+.048,y+.002,l],steel)
-    for(const d of [l+.15,midStair,r-.15]){
-      if(i%4===0||i===steps-1)box(a+.06,y,d,.052,.947,.054,steel)
-      for(const h of [.65,1.04]){
-        const v=stepHeight(a)+h
-        body.quad([a,v,d],[b,v+risePerStep,d],[b,v+risePerStep+.054,d],[a,v+.054,d],steel)
-        body.quad([a,v+.054,d-.03],[b,v+risePerStep+.054,d-.03],[b,v+risePerStep+.054,d+.03],[a,v+.054,d+.03],iron)
-      }
-    }
-  }
-  const landing=steps*risePerStep
-  ground.quad([stepsEnd,landing,stairsLeft],[29.3,landing,stairsLeft],[29.3,landing,stairsRight],[stepsEnd,landing,stairsRight],0xe9e7e1)
-  box(25.89,landing-.24,midStair,6.74,.22,stairsRight-stairsLeft,iron)
-  for(const k of [-1,1]){
-    const d=midStair+k*.626
-    box(29.29,3.12,d,.089,2.36,1.211,iron)
-    box(29.224,3.42,d,.052,1.78,1.021,0x344452)
-    box(29.16,4.19,d,.071,.044,1.024,steel)
-  }
-  const kiosk=-12.12
-  box(3.07,0,kiosk,8.32,2.59,1.7,0xd3cfc5)
-  box(3.07,2.59,kiosk,8.43,.132,1.84,steel)
-  window.quad([-1.38,2.76,-13.49],[7.54,2.76,-13.49],[7.54,2.76,-10.75],[-1.38,2.76,-10.75],0xc2e0ed)
-  for(const k of [-1,1]){
-    const z=kiosk+.866*k
-    box(3.07,.041,z,8.29,.138,.059,steel)
-    box(3.07,1.58,z,8.32,.877,.052,0x51585e)
-    for(let i=0;i<8;i++){
-      const x=-1.05+i*1.034
-      box(x,.18,z,.021,2.46,.048,0x76706c)
-      box(x+.47,1.63,z+k*.031,.9,.742,.026,0x293239)
-      for(const h of [.3,1.47])box(x+.064,h,z+k*.043,.035,.038,.024,iron)
-    }
-    for(const x of [-.54,6.65])box(x,2.63,z,.06,.153,.81,steel)
-    box(3.07,2.748,kiosk+k*1.354,8.91,.039,.037,steel)
-  }
-  for(const s of [-12,-10.7]){
-    box(s,0,liftWall-.34,.89,1.76,.61,steel)
-    box(s,.86,liftWall-.67,.62,.56,.07,iron)
-    box(s,1.02,liftWall-.71,.48,.31,.03,0x6ab6cb)
-    box(s,.69,liftWall-.72,.37,.09,.04,iron)
-    box(s,1.66,liftWall-.69,.88,.084,.12,0x1383c2)
-    box(s,.14,liftWall-.648,.71,.401,.016,0x606a71)
-    box(s,.78,liftWall-.687,.296,.028,.12,steel)
-    for(const k of [-.24,0,.24])box(s+k,.938,liftWall-.71,.1,.036,.089,0x49b6e3)
-    for(const k of [-.4,.4])box(s+k,0,liftWall-.646,.049,1.73,.019,0x595b5e)
-  }
-  for(const d of [-3.52,-1.8,0,1.83])ticketReader(body,1.23,d)
-  slab(1.52,1.585,well,edge,.003,0xeeb452)
-  slab(2.69,3.05,-10.43,1.79,.003,0x292d2f)
-  slab(-17.72,2.69,-10.43,-10.07,.003,0x292d2f)
-  for(const z of [-10.43,-10.07])slab(-17.72,2.69,z,z+.016,.005,0xdfd7b7)
-  for(const s of [2.69,3.05])slab(s,s+.016,-10.43,1.79,.005,0xdfd7b7)
-  const rail=-3.71
-  for(const s of [-1.17,.92])box(s,0,rail,.051,.985,.056,steel)
-  box(-.125,.96,rail,2.14,.051,.055,steel)
-  box(-.125,.502,rail,2.06,.407,.065,0x084d7d)
-  sign([-1.14,.516,rail-.04],[.89,.516,rail-.04],.37,'fare')
-  for(const z of [-1.25,1.25])box(16.24,0,-13+z,.48,.43,.09,iron)
-  for(let i=0;i<6;i++)box(16.24,.43,-14.25+i*.5,.53,.065,.475,slate)
-  box(16.49,.5,-13,.07,.45,3,slate)
+  buildGallery(body,window,materials)
+  buildTicketHall(body,materials)
   const bankSign=new Batch(p=>p),signs=concourseSigns(bankSign,'Koivusaari','Björkholmen')
   const plan=(s:number,d:number):PlanPoint=>{
     const [x,,z]=sotkatieWorld([s,0,d])
@@ -513,11 +691,14 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
   }
   const up:PlanPoint=[dirX,dirZ]
   signs.entrance({...sotkatieThreshold,point:sotkatieWorld([pinX,0,pinD-.32])},'A',true)
-  signs.hanging(plan(-16,-11),up,.34,3.21,'platform',[exit[0],exit[1],exit[2],'←'],cap(-16,-11)-.18)
-  box(2,2.34,-.8,.125,.56,4.14,iron)
-  sign([2.07,2.38,-2.82],[2.07,2.38,1.22],.48,'bank')
-  signs.face(plan(1.93,-.8),up,2.73,3.93,.39,[exit[0],exit[1],exit[2],'→'])
-  for(const z of [-2.56,.96])box(2,2.9,z,.04,cap(2,z)-2.9,.04,steel)
+  sign([-8.17,2.583,-12.15],[-3.15,2.583,-12.15],.52,'turn')
+  signs.face(plan(8.35,-4.0),up,2.77,2.22,.38,'wc')
+  for(const h of [0,landing])for(const d of galleryCars)
+    signs.face(plan(liftFront-.135,d),up,h+2.69,1.22,.35,'lift')
+  box(4.89,2.63,-8.93,2.44,.39,.128,iron)
+  sign([3.70,2.658,-9.002],[6.08,2.658,-9.002],.334,'left')
+  signs.face(plan(4.89,-8.857),[-bx,-bz],2.985,2.38,.334,[exit[0],exit[1],exit[2],'→'])
+  for(const x of [3.99,5.79])box(x,3.02,-8.93,.035,.525,.035,steel)
   sign([upper+.29,2.44,liftWall+.02],[upper+.29,2.44,well-.02],.47,'pair')
   sign([liftToe-.29,floor+2.44,well-.02],[liftToe-.29,floor+2.44,liftWall+.02],.47,'pair')
   const doorMid=(well+edge)/2
@@ -531,18 +712,14 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
   }
   lowerSign(well,edge,false)
   lowerSign(liftWall,well,true)
-  box(-11.35,2.024,liftWall-.12,2.48,.46,.17,iron)
-  signs.face(plan(-11.35,liftWall-.219),[bx,bz],2.393,2.4,.39,'tickets')
-  box(10.98,2.396,-4,.18,.448,2.3,iron)
-  signs.face(plan(10.88,-4),up,2.77,2.22,.38,'wc')
   if(island&&station){
     const [[a,,l], [b,,r]]=station.platform.slice(1,3).map(sotkatieLocal)
     const limit=(d:number)=>a+(b-a)*(d-l)/(r-l)
     body.quad([limit(well),floor,well],[lower,floor,well],[lower,floor,edge],[limit(edge),floor,edge],0xd1cfcc)
     porcelain.quad([limit(liftWall),floor,liftWall],[liftToe,floor,liftWall],[liftToe,floor,well],[limit(well),floor,well],0xe8e5e3)
   }else{
-    slab(lower-2.82,liftToe+.009,liftWall,well,floor,0xd1cfcc)
-    slab(bottom-.014,lower+.014,well,edge,floor,0xd1cfcc)
+    slab(body,lower-2.82,liftToe+.009,liftWall,well,floor,0xd1cfcc)
+    slab(body,bottom-.014,lower+.014,well,edge,floor,0xd1cfcc)
   }
   const glassFrame=(s:number,d:number)=>{
     box(s,floor,d,.147,2.27,.125,steel)
@@ -594,7 +771,7 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
   const by=(s:number)=>escalatorHeight(s+run,run,rise)-rise
   const railMid=(apronEnd+lower)/2,bankLength=lower-apronEnd
   const liftMid=(apronEnd+liftToe)/2,aisle=liftToe-apronEnd
-  slab(apronEnd,lower,well,edge+.4,floor+4.22,0x353639)
+  slab(body,apronEnd,lower,well,edge+.4,floor+4.22,0x353639)
   box(railMid,floor,edge+.18,bankLength,4.22,.13,iron)
   for(let j=0;j<20;j++)box(railMid,floor+.18+j*.153,edge+.11,bankLength,.022,.021,0x535966)
   for(let j=0;j<5;j++){
@@ -609,7 +786,7 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
   const bays=Math.round(aisle/1.26),pitch=aisle/bays,high=3.96
   box(liftMid,floor,well,aisle,4.22,.079,0x313236)
   box(liftMid,floor,liftWall-.064,aisle,4.22,.085,0x68676a)
-  slab(apronEnd,liftToe,liftWall,well,floor+high+.05,0x39383b)
+  slab(body,apronEnd,liftToe,liftWall,well,floor+high+.05,0x39383b)
   for(let i=0;i<bays;i++){
     const a=apronEnd+i*pitch,b=a+pitch
     const light=(v:number)=>.67+.34*Math.cos(1.59*v)**2
@@ -775,11 +952,20 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
       return {x:dirX*speed,z:dirZ*speed}
     },
   }
-  const lifts=sotkatieLifts.map((spec,i)=>inclinedLift({...spec,first:i===0?0:1,glazedDoors:true,glazedSide:i===0?1:undefined}).create())
+  const incline=sotkatieLifts.map((spec,i)=>inclinedLift({...spec,first:i===0?0:1,glazedDoors:true,glazedSide:i===0?1:undefined}).create())
+  const gallery=galleryCars.map((d,i)=>orientedLift({
+    cx:0,cz:0,depth:liftDepth,width:.89,door:.59,upperSide:-1,sameSide:true,glazed:true,
+    levels:[sotkatieShaftHead[1]+landing,sotkatieShaftHead[1]],atBottom:i===0,travel:4.7,
+    name:'Koivusaari · gallery '+(i+1),cab:'Gallery lift '+(i+1),hint:'Koivusaari · A',
+    destinations:['Yläkerta · Övre plan','Lippuhalli · Biljetthall'],
+  },plan(liftFront+liftDepth,d),up))
+  const lifts=[...incline,...gallery]
   for(const lift of lifts)group.add(lift.group)
+  const display=(s:number)=>({at:sotkatieWorld([s,2.129,-12.092]),bearing:Math.atan2(dirZ,dirX),width:1.6,wall:true as const})
   const portal:StreetPortal & {pavementApron:number}={
     group,contact:lifts.reduce((c,lift)=>joinStationContact(lift.contact,c),contact),threshold:sotkatieThreshold,
     entrance:sotkatieDoor,station:koivusaariStation,label:'A',
+    departureScreens:[{...display(-11.15),connections:sotkatieConnections},{...display(-9.43),amber:true}],
     surfaceKey:'12-0',streetStart:sotkatiePavement,streetName:'Sotkatie 11',
     facadeHalfWidth:1.37,pavementApron:.78,replaces:[sotkatieShell],
     contains:at=>sotkatieContains(at)||lifts.some(l=>l.contains(at)),terrainCut:sotkatieTerrainCut,seaCut:sotkatieSeaCut,
