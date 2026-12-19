@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {BackSide,Color,DoubleSide,InstancedMesh,Mesh,MeshLambertMaterial,MeshStandardMaterial,Raycaster,Vector3,type Object3D} from 'three'
+import {audit} from '../qa/overlaps.mjs'
 import {coplanar} from '../qa/coplanar.mjs'
 import {createRedi,replacedIds,replacedWays} from '../web/landmarks/redi/index.js'
 
@@ -204,4 +205,13 @@ test('road and rail use approach finishes and the sleeper grid continues through
     assert.equal(surface(206.98,v)[1],0x605e5a)
   }
   dispose()
+})
+
+for(const extended of [false,true])test(`REDI ${extended?'with metro access':'landmark'} keeps coincident faces out of separate draws`,()=>{
+  const {group,dispose}=extended?createRedi(true,true,true,true,true):createRedi()
+  try{
+    const {overlaps}=audit(group)
+    assert.equal(overlaps['coincident/cross/same']?.pairs??0,0)
+    assert.equal(overlaps['coincident/cross/opposite']?.pairs??0,0)
+  }finally{dispose()}
 })

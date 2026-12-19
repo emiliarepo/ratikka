@@ -2,6 +2,7 @@ import {pathToFileURL} from 'node:url'
 import {BackSide,DoubleSide,InstancedMesh,Matrix4,Mesh,Raycaster,Triangle,Vector3,type Material,type Object3D} from 'three'
 import {createValmet} from '../web/valmet/index.js'
 import {createTuomiokirkko} from '../web/landmarks/tuomiokirkko/index.js'
+import {createEliel} from '../web/landmarks/eliel/index.js'
 import {createAsema} from '../web/landmarks/asema/index.js'
 import {createRedi} from '../web/landmarks/redi/index.js'
 import {createLaajasalo} from '../web/landmarks/laajasalo/index.js'
@@ -130,17 +131,19 @@ export function audit(root:Object3D){
 }
 
 function withCanvas(build:()=>Object3D){
-  const context=new Proxy({}, {get:(target,key)=>Reflect.get(target,key)??(()=>{})})
+  const context=new Proxy({measureText:()=>({width:100})}, {get:(target,key)=>Reflect.get(target,key)??(()=>{})})
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   try{return build()}
   finally{Reflect.deleteProperty(globalThis,'document')}
 }
 const sites=new Map<string,()=>Object3D>([
+  ['eliel',()=>withCanvas(()=>createEliel([]).group)],
   ['valmet',()=>withCanvas(()=>createValmet().sections[0].group)],['cathedral',()=>createTuomiokirkko(2).group],['asema',()=>createAsema().group],
   ['laajasalo',()=>createLaajasalo(2).group],['arabia',()=>createArabiaFactory(2).group],['arabia-centre',()=>createArabiaCentre(2).group],
   ['redi',()=>createRedi().group],['saari',()=>createSaari(2).group],['tripla',()=>createTripla().group],
   ['kallio',()=>createKallio().group],['ateneum',()=>withCanvas(()=>createAteneum().group)],['teatteri',()=>withCanvas(()=>createTeatteri().group)],
 ])
+export const auditedSites=[...sites.keys()]
 export function auditSite(name:string){
   const build=sites.get(name)
   if(!build)throw Error('Unknown site '+name)

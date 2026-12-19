@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial} from 'three'
-import {audit,auditSite} from '../qa/overlaps.mjs'
+import {audit,auditSite,auditedSites} from '../qa/overlaps.mjs'
 import {createLaajasalo} from '../web/landmarks/laajasalo/index.js'
 import {createArabiaCentre,createArabiaFactory} from '../web/landmarks/arabianranta/index.js'
 
@@ -109,3 +109,34 @@ for(const site of ['asema','teatteri','valmet']){
     assert.equal(result.overlaps['coincident/cross/same'],undefined)
   })
 }
+
+// A pair can be hidden inside a solid. Catch new candidates by category
+// before an improvement elsewhere can hide them in a citywide total.
+test('registered models do not gain coplanar faces or covered area',()=>{
+  const existing:Record<string,Record<string,[number,number]>>={
+    'eliel':{},
+    'valmet':{'coincident/cross/opposite':[128,0.339351],'coincident/within/opposite':[330,0.124048],'coincident/within/same':[92,0.00817]},
+    'cathedral':{'coincident/within/opposite':[346,2144.815226],'coincident/within/same':[1980,163.412177]},
+    'asema':{'coincident/within/opposite':[34,0.744034],'coincident/within/same':[1008,1.978042]},
+    'laajasalo':{},
+    'arabia':{},
+    'arabia-centre':{},
+    'redi':{'coincident/instances/opposite':[848,184.429965],'coincident/instances/same':[8157,53.443518],'coincident/within/opposite':[600,101698.403429]},
+    'saari':{'coincident/within/same':[5,0.0]},
+    'tripla':{'coincident/within/opposite':[80,3.043199],'coincident/within/same':[1808,39.736852]},
+    'kallio':{'coincident/within/same':[484,6.856382]},
+    'ateneum':{'coincident/within/opposite':[2482,692.620246],'coincident/within/same':[2400,481.494637]},
+    'teatteri':{'coincident/within/opposite':[113,56.118398],'coincident/within/same':[2834,6449.289613]},
+  }
+  assert.deepEqual([...auditedSites].sort(),Object.keys(existing).sort())
+  for(const name of auditedSites){
+    const result=auditSite(name)
+    assert.ok(result.triangles>0,name)
+    for(const [key,hit] of Object.entries(result.overlaps)){
+      if(!key.startsWith('coincident/'))continue
+      const [pairs,area]=existing[name][key]??[0,0]
+      assert.ok(hit.pairs<=pairs && hit.pairAreaM2<=area+1e-6,
+        name+' '+key+' '+JSON.stringify(hit))
+    }
+  }
+})

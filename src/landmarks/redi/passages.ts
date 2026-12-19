@@ -173,7 +173,7 @@ export function porticoes(kit:Kit,extended=false){
   for(let x=51;x<=207;x+=3)part(x,18.24,-14.01,.115,.77,10.44,steel)
   for(const [z,dir] of [[-19.05,-1],[-8.97,1]]){
     const side=wall(129,z,dir,0)
-    side.panel(0,156,11.91,17.9,.13,.28,0x929e9d)
+    side.panel(0,156,11.88,17.9,.13,.28,0x929e9d)
     side.panel(0,156,12.3,13.16,.22,.25,steel)
     side.panel(0,156,17.18,17.88,.21,.33,iron)
     for(let x=54;x<207;x+=6){
