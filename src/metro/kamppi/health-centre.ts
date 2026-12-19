@@ -3,7 +3,7 @@ import {Batch,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
 import {signBlue,signSymbol} from '../stations/symbols.js'
 import {stationName} from '../stations/wayfinding.js'
-import {kamppiApron,kamppiHallY,kamppiInHall,kamppiWestDoors,kamppiWestHall,kamppiWestUpper,kamppiWorld} from './west-fit.js'
+import {busBank,kamppiApron,kamppiHallY,kamppiInHall,kamppiWestDoors,kamppiWestHall,kamppiWestUpper,kamppiWorld,westOffset} from './west-fit.js'
 
 const iron=0x20232b,silver=0xb3b6b5
 const hand=[-1,1] as const
@@ -37,7 +37,7 @@ function signs(){
   })
 }
 
-export function healthCentre(group:Group){
+export function healthCentre(group:Group,withBusHall=false){
   const canvas=typeof document!=='undefined'
   const fascia=canvas?signs():undefined
   const fluted=canvas?paint(256,256,c=>{
@@ -189,11 +189,12 @@ export function healthCentre(group:Group){
   }
   for(const [x,z,u,v] of [[-34.42,15.25,-31.12,18],[.375,-12.015,23.53,-8.42],[3.38,17.114,19.51,9.33]]){
     const w=Math.hypot(u-x,v-z)
-    glass.quad([x,16,z],[u,16,v],[u,sill,v],[x,sill,z],0xd4dedf,undefined,w/6)
-    metal.quad([x,sill,z],[u,sill,v],[u,41.4,v],[x,41.4,z],0xf6f5f2,undefined,w/.84,5)
+    glass.quad([x,16,z-westOffset],[u,16,v-westOffset],[u,sill,v-westOffset],[x,sill,z-westOffset],0xd4dedf,undefined,w/6)
+    metal.quad([x,sill,z-westOffset],[u,sill,v-westOffset],[u,41.4,v-westOffset],[x,41.4,z-westOffset],0xf6f5f2,undefined,w/.84,5)
   }
   for(const i of [1,10,11,13,14,16,18,19,22,23]){
-    const [x,z]=kamppiWestHall[i],[u,v]=kamppiWestHall[(i+1)%kamppiWestHall.length]
+    const [x,z]=kamppiWestHall[i],[a,v]=kamppiWestHall[(i+1)%kamppiWestHall.length]
+    const u=withBusHall&&i===16?busBank.head:a
     const len=Math.hypot(u-x,v-z),n=Math.ceil(len/1.26),width=len/n
     const dx=(u-x)/len,dz=(v-z)/len
     const side=kamppiInHall(x+dx*.5-dz*.1,z+dz*.5+dx*.1)?1:-1
@@ -218,7 +219,7 @@ export function healthCentre(group:Group){
     }
   }
   const ceiling=kamppiWestUpper+3.77
-  for(const [x,z,end,to] of [[-11.39,-14.54,-11.39,-5.18],[-13.16,7.27,-13.16,17.13],[-35.68,9.13,-16.13,8.56]]){
+  for(const [x,z,end,to] of [[-11.39,-22.94,-11.39,-5.18],[-13.16,2.34,-13.16,8.82],[-35.68,.74,-16.13,.41]]){
     const length=Math.hypot(end-x,to-z),dx=(end-x)/length,dz=(to-z)/length
     const q=(s:number,w:number,h:number):Point=>[x+dx*s-dz*w,ceiling-h,z+dz*s+dx*w]
     for(const side of hand){
@@ -233,18 +234,18 @@ export function healthCentre(group:Group){
   }
   const board=canvas?paint(768,944,c=>{
     c.fillStyle='#f0eee3';c.fillRect(0,0,768,944)
-    stationName(c,0,77,'Kamppi','Kampen')
+    stationName(c,0,77,'Kamppi','Kampen',768)
     c.fillStyle='#a1b0b9';c.fillRect(17,92,734,608)
     c.fillStyle='#f6faf1';c.beginPath()
-    for(const [x,z] of kamppiWestHall)c.lineTo(672+x*16,380+z*16)
+    for(const [x,z] of kamppiWestHall)c.lineTo(650+x*15,490+z*15)
     c.closePath();c.fill()
     for(const {s,d,label} of kamppiWestDoors){
-      const x=672+s*16,y=380+d*16
+      const x=650+s*15,y=490+d*15
       c.fillStyle=signBlue;c.fillRect(x-23,y-23,46,46)
       c.fillStyle='#fff';c.font='bold 31px Arial';c.fillText(label,x-11,y+12)
     }
-    signSymbol(c,'M',637,355,50)
-    signSymbol(c,'lift',555,444,45)
+    signSymbol(c,'M',625,465,50)
+    signSymbol(c,'lift',568,551,45)
     c.fillStyle='#2e3442';c.font='bold 25px Arial'
     for(const [i,name] of ['A    Salomonkatu   /   Salomonsgatan','B    Runeberginkatu   /   Runebergsgatan','C    Kampinkuja   /   Kampgränden'].entries())
       c.fillText(name,37,758+i*65)

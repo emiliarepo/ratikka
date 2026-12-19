@@ -17,7 +17,7 @@ import {harbourPlatform} from '../west/harbour.js'
 import {hakaniemiSeating,kurviAbutment,kurviEnds,kurviLanding} from '../east/platforms.js'
 import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north-apron.js'
 import {type Material,type Plane,Group,Mesh} from 'three'
-import {Batch,stationFrame,stationShell,type Station,type Obstacle,type Point} from './frame.js'
+import {Batch,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
 import {islandCeiling} from './islands.js'
 import {finishes,signs} from './finishes.js'
 import {getStationProfile,type StationProfile} from './profiles.js'
@@ -49,7 +49,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   const group=new Group()
   group.name=station.fi
   group.userData.stationId=station.id
-  const frame=stationFrame(stationShell(station))
+  const {frame}=stationRoom(station)
   const {world,half,length,local,centre}=frame
   const hall=profile,island=profile.island,corten=island==='corten'
   const grid=profile.ceilingStyle==='grid',blue=profile.pierStyle==='blue-pier'

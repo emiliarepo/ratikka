@@ -1,4 +1,4 @@
-import {Batch,stationFrame,stationShell,type Station,type Point} from '../stations/frame.js'
+import {Batch,stationRoom,type Station,type Point} from '../stations/frame.js'
 import {createLiftCar} from '../access/lift-car.js'
 import {core} from './harbour-gallery.js'
 import {joinStationContact} from '../access/street-portal.js'
@@ -24,7 +24,7 @@ export const harbourLiftTravelSeconds=26.18 // 28s observed call/ride route refe
 
 type Origin={world:(p:Point)=>Point;local:(p:Point)=>Point;levels:readonly [number,number]}
 export function createHarbourLifts({world,local,levels}:Origin,stationData:Station){
-  const island=stationFrame(stationShell(stationData))
+  const island=stationRoom(stationData).frame
   const edge=(x:number,z:number):Along=>{
     const [s,,d]=local(island.world([x,0,z]))
     return [s,d]

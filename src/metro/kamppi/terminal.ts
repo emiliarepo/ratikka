@@ -1,17 +1,21 @@
 import type {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {paint,signPanels} from '../stations/finishes.js'
+import {fitText} from '../stations/wayfinding.js'
 import {passage,passageCarry,passageEscalators,passageFloor,type Plan} from '../access/passage.js'
 import {passageFinish} from '../access/passage-finish.js'
-import {eastLevel,kamppiKStair as k,narinkkaWorld} from './east-fit.js'
+import {eastLevel,eastV as c,kamppiKStair as k,narinkkaWorld,terminalBend,terminalV} from './east-fit.js'
 import {eastLiftRear,eastShafts,eastLiftAperture} from './east-lift-fit.js'
+import {nightToe as night,nightEntrance} from './pavilion.js'
 import {hallMaterials} from './materials.js'
 
-const {centre:c,deck:y,halfWidth:w}=k
+const {deck:y,halfWidth:w}=k
+const landing=([u,h,v]:Point)=>narinkkaWorld([u,h,terminalV(u)+v-c])
+const across=(u:number,v:number)=>v-terminalV(u)+c
 const west=-114,east=16,half=8,roof=3.65,core=2.94
 const steel=0x9a9a94,black=0x242531,white=0xf5f2eb,stone=0xc6b49b
 const sides=[-1,1] as const
-const pier=-23,night=4
+const pier=-23
 const liftWallEnd=-86
 
 // Matkahuolto's terminal map numbers the facing rows in opposite directions.
@@ -25,61 +29,79 @@ const labels={lift:'↑    M   Hissi / Hiss',metro:'M   Metro     E',north:'1–
 type Legend=keyof typeof labels
 const benches=[-15,-10,-5]
 
-function terminalSigns(){
-  const keys=Object.keys(labels)
-  const text=Object.values(labels)
-  const rows=35+keys.length
-  const map=typeof document==='undefined'?undefined:paint(512,92*rows,g=>{
+export function terminalSigns(world=landing,level=y,first=1,count=35){
+  const signs=signPanels<Legend|number>((g,id,h)=>{
     g.textBaseline='middle'
     g.textAlign='center'
-    for(let i=0;i<rows;i++){
-      const b=92*(rows-i-1)
-      g.fillStyle='#161824';g.fillRect(0,b,512,92)
-      if(i<35){
-        g.fillStyle='#fff';g.font='56px Arial';g.fillText(String(i+1),75,b+50)
-        g.fillStyle='#ff303a';g.fillText('×',192,b+46)
-        g.fillStyle='#28538d';g.fillRect(247,b+12,143,72)
-        g.fillStyle='#e3f7ff';g.font='bold 16px Arial';g.fillText('Laituri  '+(i+1),319,b+30)
-        g.font='14px Arial';g.fillText('Plattform  '+(i+1),319,b+57)
-      }else{
-        const shop=keys[i-35]==='kiosk'
-        g.fillStyle=shop?'#0c5891':'#21416b';g.fillRect(4,b+4,504,84)
-        if(shop){g.fillStyle='#f6cc36';g.fillRect(4,b+4,504,12)}
-        g.fillStyle='#fffcf2';g.font='bold 60px Arial';g.fillText(text[i-35],256,b+53,465)
-      }
+    if(typeof id==='number'){
+      g.fillStyle='#161824';g.fillRect(0,0,1024,h)
+      g.fillStyle='#fff';g.font=(h*.632)+'px Arial';fitText(g,String(id),181,h*.53,284)
+      g.fillStyle='#ff303a';g.fillText('×',458,h*.5)
+      g.fillStyle='#28538d';g.fillRect(610,h*.1,392,h*.8)
+      g.fillStyle='#e3f7ff';g.font='bold '+h*.223+'px Arial';fitText(g,'Laituri  '+id,805,h*.33,361)
+      g.font=(h*.193)+'px Arial';fitText(g,'Plattform  '+id,805,h*.674,361)
+    }else{
+      const shop=id==='kiosk'
+      g.fillStyle=shop?'#0c5891':'#21416b';g.fillRect(0,0,1024,h)
+      if(shop){g.fillStyle='#f6cc36';g.fillRect(0,0,1024,h*.123)}
+      g.fillStyle='#fffcf2';g.font='bold '+h*.646+'px Arial'
+      fitText(g,labels[id],512,h*(shop?.596:.53),927)
     }
   })
-  const badge=typeof document==='undefined'?undefined:paint(96,96*35,g=>{
-    g.fillStyle='#18212e';g.fillRect(0,0,96,96*35)
+  const badge=typeof document==='undefined'?undefined:paint(96,96*count,g=>{
+    g.fillStyle='#18212e';g.fillRect(0,0,96,96*count)
     g.textBaseline='middle';g.textAlign='center';g.font='bold 64px Arial'
-    for(let i=1;i<=35;i++){
-      const b=96*(35-i)
-      g.fillStyle=i<18?'#138bde':'#17367e';g.fillRect(4,b+4,88,88)
+    for(let i=first;i<first+count;i++){
+      const b=96*(count-1-i+first)
+      g.fillStyle=i<18||i>=41?'#138bde':'#17367e';g.fillRect(4,b+4,88,88)
       g.fillStyle='#fff';g.fillText(String(i),48,b+51)
     }
   })
-  const batch=new Batch(narinkkaWorld,badge)
-  const signs=new Batch(narinkkaWorld,map)
+  const batch=new Batch(world,badge)
   function panel(id:Legend|number,a:Point,b:Point,h:number){
-    const i=typeof id==='number'?id-1:35+keys.indexOf(id)
-    signs.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,undefined,i<35?.79:1,.97/rows,(i+.015)/rows)
+    signs.face(a,b,h,id)
   }
   function blade(number:number,u:number,v:number){
     for(const d of sides){
       const x=u+d*.022
-      const tile=(z:number,h:number):Point=>[x,y+h,v+d*z]
-      batch.quad(tile(.23,2.91),tile(-.23,2.91),tile(-.23,3.376),tile(.23,3.376),white,undefined,1,.98/35,(number-.99)/35)
+      const tile=(z:number,h:number):Point=>[x,level+h,v+d*z]
+      batch.quad(tile(.23,2.91),tile(-.23,2.91),tile(-.23,3.376),tile(.23,3.376),white,undefined,1,.98/count,(number-first+.01)/count)
     }
   }
   return {panel,blade,finish(group:Group){
-    const dispose=signs.finish(group),release=batch.finish(group)
-    return ()=>{dispose();release();map?.dispose();badge?.dispose()}
+    const dispose=signs.finish(group,world),release=batch.finish(group)
+    return ()=>{dispose();release();badge?.dispose()}
   }}
+}
+
+export function busGate(art:Batch,signs:ReturnType<typeof terminalSigns>,number:number,u:number,v:number,y:number,s:number){
+  const z=v-s*.42
+  for(const edge of sides){
+    art.box(u+edge*.918,y,v-s*.204,.168,2.93,.48,stone)
+    art.box(u+edge*.8,y,v-s*.114,.083,2.23,.43,steel)
+    art.box(u+edge*.826,y+.89,z,.08,.23,.095,white)
+    art.box(u+edge*.826,y+1.01,z-s*.05,.044,.044,.018,0xe49734)
+  }
+  art.box(u,y+2.2,v-s*.211,1.71,.73,.468,stone)
+  art.box(u,y+2.26,z,1.72,.536,.085,black)
+  signs.panel(number,[u+s*.842,y+2.3,z-s*.05],[u-s*.842,y+2.3,z-s*.05],.443)
+  art.box(u,y,v-s*.12,.036,2.22,.058,steel)
+  for(const d of sides){
+    const x=u+d*.388
+    art.box(x,y+.994,v-s*.15,.723,.127,.013,0xbdb7a5)
+    art.box(x,y+.006,v-s*.149,.735,.071,.074,steel)
+    art.box(u+d*.038,y,v-s*.173,.035,2.22,.052,0x616362)
+    const z=v-s*.468
+    art.quad([u+d*.769,y,z],[u+d*.946,y,z],[u+d*.946,y+2.91,z],[u+d*.769,y+2.91,z],
+      0xd9cbb8,[.81,.32,.49,1.29])
+  }
+  art.box(u,y+2.91,v-s*.93,.04,.47,.47,black)
+  signs.blade(number,u,v-s*.93)
 }
 
 export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean){
   const p=(u:number,v:number):Plan=>{
-    const [x,,z]=narinkkaWorld([u,0,v])
+    const [x,,z]=landing([u,0,v])
     return [x,z]
   }
   const span=(u:number)=>[p(u,c+w),p(u,c-w)] as const
@@ -88,12 +110,15 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
   const finish=passageFinish(shaft,{stone:0xc2bdb6,ceiling:0xe9e5d9,walls:0x87748c,way:0x574467},roof)
   finish.finish(bank)
   const ramps=passageEscalators(group,[bank],quality)
-  const art=new Batch(narinkkaWorld),glass=new Batch(narinkkaWorld),textures=hallMaterials(narinkkaWorld,'terminal')
-  const signs=terminalSigns()
-  const slab=(b:Batch,l:number,r:number,a:number,d:number,h:number,tint:number,light?:number[])=>
-    b.quad([l,y+h,a],[r,y+h,a],[r,y+h,d],[l,y+h,d],tint,light)
-  const wall=(l:number,r:number,v:number,h:number,top:number,tint:number)=>
-    art.quad([l,y+h,v],[r,y+h,v],[r,y+top,v],[l,y+top,v],tint,[.43,.52,.94,1])
+  const art=new Batch(landing),glass=new Batch(landing),textures=hallMaterials(landing,'terminal')
+  const signs=terminalSigns(),pavilion=lifts?nightEntrance(group,quality):undefined
+  const spans=(l:number,r:number)=>l<terminalBend&&terminalBend<r?[[l,terminalBend],[terminalBend,r]]:[[l,r]]
+  function slab(batch:Batch,l:number,r:number,a:number,d:number,h:number,tint:number,light?:number[]){
+    for(const [x,z] of spans(l,r))batch.quad([x,y+h,a],[z,y+h,a],[z,y+h,d],[x,y+h,d],tint,light)
+  }
+  function wall(l:number,r:number,v:number,h:number,top:number,tint:number){
+    for(const [x,z] of spans(l,r))art.quad([x,y+h,v],[z,y+h,v],[z,y+top,v],[x,y+top,v],tint,[.43,.52,.94,1])
+  }
   const block=(l:number,r:number,a:number,b:number,tint:number)=>
     art.box((l+r)/2,y,(a+b)/2,r-l,roof,b-a,tint)
   function sign(u:number,v:number,front:Legend,back:Legend){
@@ -111,10 +136,12 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
   }
   centre(west,-80)
   centre(-48.7,k.start)
-  centre(k.end,east)
+  centre(k.end,night)
   for(const s of sides){
     const v=c+s*half,a=c+s*core,b=c+s*w
     const front=s===1?liftWallEnd:west
+    slab(textures.floor,night,east,a,b,0,0x514f50)
+    slab(textures.ceiling,night,east,a,b,roof,white)
     slab(textures.floor,k.start,k.end,a,b,0,0x514f50)
     slab(textures.ceiling,k.start,k.end,a,b,roof,white)
     slab(textures.floor,front,east,a,v,0,0xe3d3be,[1,1,.65,.65])
@@ -125,7 +152,7 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
       block(front-.07,front,eastLiftRear,v,stone)
     }
     wall(west,east,a,3.38,roof,0xb8b3a5)
-    art.box((west+east)/2,y+3.33,a+s*.064,east-west,.055,.103,0x958e83)
+    for(const [l,r] of spans(west,east))art.box((l+r)/2,y+3.33,a+s*.064,r-l,.055,.103,0x958e83)
     slab(art,west,east,a+s*.018,a+s*.109,3.326,0xfff8e6,[2,2,2,2])
     for(let u=west+.12;u<east;u+=.24)slab(art,u-.072,u+.072,a+s*1.36,a+s*1.386,.006,0xd8d4c8)
     for(let u=front+1;u<east-1;u+=2.85){
@@ -144,7 +171,7 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
     slab(art,front,east,v,v+s*6.5,-.03,0x57595b)
     slab(art,front,east,v,v+s*6.5,4.16,0x343338)
     for(const x of [front,east])art.box(x,y-.05,v+s*3.25,.04,4.21,6.51,0x625e56)
-    glass.quad([front,y,v],[east,y,v],[east,y+3.39,v],[front,y+3.39,v],0x81989e,[.54,.59,1.19,1.28])
+    for(const [l,r] of spans(front,east))glass.quad([l,y,v],[r,y,v],[r,y+3.39,v],[l,y+3.39,v],0x81989e,[.54,.59,1.19,1.28])
     let start=front
     for(const u of [...bays.filter(b=>b.side===s).map(b=>b.u).sort((a,b)=>a-b),east+.95]){
       const len=u-.95-start
@@ -162,27 +189,7 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
 
   for(const {number,u,side:s} of bays){
     const v=c+s*half,z=v-s*.42
-    for(const edge of sides){
-      art.box(u+edge*.918,y,v-s*.204,.168,2.93,.48,stone)
-      art.box(u+edge*.8,y,v-s*.114,.083,2.23,.43,steel)
-      art.box(u+edge*.826,y+.89,z,.08,.23,.095,white)
-      art.box(u+edge*.826,y+1.01,z-s*.05,.044,.044,.018,0xe49734)
-    }
-    art.box(u,y+2.2,v-s*.211,1.71,.73,.468,stone)
-    art.box(u,y+2.26,z,1.72,.536,.085,black)
-    signs.panel(number,[u+s*.842,y+2.3,z-s*.05],[u-s*.842,y+2.3,z-s*.05],.443)
-    art.box(u,y,v-s*.12,.036,2.22,.058,steel)
-    for(const d of sides){
-      const x=u+d*.388
-      art.box(x,y+.994,v-s*.15,.723,.127,.013,0xbdb7a5)
-      art.box(x,y+.006,v-s*.149,.735,.071,.074,steel)
-      art.box(u+d*.038,y,v-s*.173,.035,2.22,.052,0x616362)
-      const z=v-s*.468
-      art.quad([u+d*.769,y,z],[u+d*.946,y,z],[u+d*.946,y+2.91,z],[u+d*.769,y+2.91,z],
-        0xd9cbb8,[.81,.32,.49,1.29])
-    }
-    art.box(u,y+2.91,v-s*.93,.04,.47,.47,black)
-    signs.blade(number,u,v-s*.93)
+    busGate(art,signs,number,u,v,y,s)
     for(let i=0;i<13;i++)slab(art,u-.014,u+.014,z-s*(.095+i*.24),z-s*(.232+i*.24),.009,0xe4ddca)
     textures.shadow(u,z,y+.016,1.44,.68)
     art.box(u+s*1.47,y+.09,v-s*.117,.89,2.75,.24,0x383435)
@@ -271,10 +278,10 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
     art.box(-52.65,y+2.49,v+s*.13,7,.55,.051,0x344256)
     signs.panel('kiosk',[-52.65-s*1.01,y+2.54,v+s*.161],[-52.65+s*1.01,y+2.54,v+s*.161],.434)
     const b=c+s*w
-    const top=(x:number)=>y+roof+bank.rise*((x-k.start)/bank.len-1)
+    const length=k.end-k.start,top=(x:number)=>y+roof+bank.rise*((x-k.start)/length-1)
     const edge=(x:number)=>Math.min(roof,passageFloor(bank,p(x,c+s*w/2))!-y+.164)
     for(let i=0;i<32;i++){
-      const left=k.start+bank.len*i/32,right=k.start+bank.len*(i+1)/32
+      const left=k.start+length*i/32,right=k.start+length*(i+1)/32
       const lo=edge(left),hi=edge(right)
       art.quad([left,y,b],[right,y,b],[right,y+hi,b],[left,y+lo,b],black,[.38,.48,.92,1])
       art.quad([left,y+lo-.104,b+s*.006],[right,y+hi-.104,b+s*.006],
@@ -321,11 +328,12 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
       }
     }
   }
-  block(night,east,c-w,c+w,0x534e49)
-  art.box(night-.08,y,c,.091,2.91,3.93,black)
-  signs.panel('square',[night-.14,y+2.48,c-1.42],[night-.14,y+2.48,c+1.42],.42)
-  for(let i=0;i<40;i++)art.box(night-.147,y+i*.061,c,.049,.043,3.81,steel)
-  for(const d of sides)art.box(night-.17,y,c+d*1.917,.11,2.93,.102,steel)
+  if(!pavilion)block(night,east,c-w,c+w,0x534e49)
+  else for(const s of sides){
+    const v=c+s*w
+    art.quad([night,y,v],[east,y,v],[east,y+roof,v],[night,y+roof,v],0x526265)
+    art.box((night+east)/2,y+2.86,v+s*.035,east-night,.174,.071,steel)
+  }
   const last=c+5.33
   art.box(east-.138,y,last,.193,2.93,2.04,stone)
   art.box(east-.248,y,last,.071,2.23,1.63,0x5c6969)
@@ -355,8 +363,10 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
 
   const free=[shaft.finish(group),finish.disposeWith(group),art.finish(group),glass.finish(group,.29),
     textures.finish(group),signs.finish(group)]
-  function support(u:number,v:number,h:number){
-    const lateral=Math.abs(v-c)
+  function support(u:number,z:number,h:number){
+    const ramp=pavilion?.support(u,z,h)
+    if(ramp!==undefined)return ramp
+    const v=across(u,z),lateral=Math.abs(v-c)
     if(u>=-46.72&&u<k.end&&lateral<w-.21){
       const surface=u<k.start?eastLevel:passageFloor(bank,p(u,v))
       if(surface!==undefined&&Math.abs(surface-h)<.205)return surface
@@ -365,18 +375,23 @@ export function terminalLanding(group:Group,quality:'light'|'high',lifts:boolean
     if(Math.abs(h-y)>.18||u<west+.26||u>east-.26||lateral>half-.79)return
     if(u<liftWallEnd+.2&&v>eastLiftRear-.2||Math.abs(u+104.5)<1.37&&v>eastLiftRear-.46)return
     if(u< -48.45&&Math.hypot(Math.min(0,u+80),lateral)<core+.39)return
-    if(u>k.start-.36&&u<k.end&&lateral<w+.32||u>night-.41&&lateral<w+.22)return
+    if(u>k.start-.36&&u<k.end&&lateral<w+.32||u>night&&lateral<w+.22)return
+    if(pavilion&&u>14.83&&Math.abs(z-8.96)<1.22)return
     if(Math.hypot(u-pier,v-c)<1.86||lateral<.84&&benches.some(x=>Math.abs(u-x)<1.94))return
     if(u>east-.56&&v>c+4)return
     if(lateral>half-.98&&bays.some(b=>b.number%3===0&&Math.abs(u-b.u+b.side*1.94)<.88&&b.side*(v-c)>0))return
     return y
   }
   function carry(u:number,v:number,y:number){
-    if(u<k.start||u>k.end||Math.abs(v-c)>w||support(u,v,y)===undefined)return
-    return passageCarry(bank,p(u,v))
+    if(u>night)return pavilion?.carry(u,v,y)
+    if(u<k.start||u>k.end||Math.abs(v-terminalV(u))>w||support(u,v,y)===undefined)return
+    return passageCarry(bank,p(u,across(u,v)))
   }
   function divider(a:Point,b:Point){
-    return a[0]>k.start+.12&&a[0]<k.end-.12&&(a[2]-c)*(b[2]-c)<0
+    if(pavilion?.divider(a,b))return true
+    return a[0]>k.start+.12&&a[0]<k.end-.12&&(a[2]-terminalV(a[0]))*(b[2]-terminalV(b[0]))<0
   }
-  return {support,carry,divider,update:ramps.update,dispose(){ramps.dispose();for(const f of free)f()}}
+  return {support,carry,divider,car:pavilion?.car,
+    update(clock:number){ramps.update(clock);pavilion?.update(clock)},
+    dispose(){ramps.dispose();pavilion?.dispose();for(const f of free)f()}}
 }

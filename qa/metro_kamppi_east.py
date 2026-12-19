@@ -14,7 +14,7 @@ WEST=['n14258325022','n14258325010','n14258325016']
 THETA=math.atan2(44.48,65.88)
 C,S=math.cos(THETA),math.sin(THETA)
 H,L=10.335,-15
-V,HEAD,RUN,LANE=13.925,-53.234,44.78,1.63
+V,HEAD,RUN,LANE=26.20656,-53.234,44.78,1.63
 Q=41.001
 
 def pos(u,y,v):
@@ -37,10 +37,10 @@ def run(base, dest, w):
        waypoint('mall-side-of-glazed-d',-6.42,H,40.99,.26,True),
        waypoint('e-public-corridor',-22.8,H,40.84,.31),
        waypoint('e-cross-lobby-turn',-36.34,H,40.56,.28,True),
-       waypoint('e-concourse-1',-39,H,35.014,.26),
-       waypoint('e-concourse-2',-43.33,H,30.55,.26),
-       waypoint('e-main-lobby',-47.54,H,26.55,.31,True,True),
-       waypoint('opposite-k-versus-metro',-49.55,H,17.89,.29,True),
+       waypoint('e-concourse-1',-40.68,H,37.28,.26),
+       waypoint('e-concourse-2',-45.1,H,34.65,.26),
+       waypoint('e-main-lobby',-49.23,H,31.75,.31,True,True),
+       waypoint('opposite-k-versus-metro',-49.55,H,V+.88,.29,True),
        waypoint('e-bank-view',-49.9,H,V,.27,True),
        waypoint('e-left-entry-lane',-51.14,H,V-LANE,.215),
        waypoint('gekko-head',HEAD+.29,H,V-LANE,.188,True)]
@@ -81,8 +81,6 @@ def run(base, dest, w):
             take('public-street')
             route_walk(pg,[waypoint('narinkka-context',7.4,10.07,Q,.32,True)],take)
             inbound=route_walk(pg,e+s+m,take)
-            # The bank of original benches starts at V+1.34 for a body.
-            # Witness on the clear aisle, don't try to walk through them.
             route_walk(pg,[waypoint('native-island-crossing',HEAD-RUN-4.67,L,V+.61,.23,True),
                 waypoint('native-island-back',HEAD-RUN-4.67,L,V-LANE,.29)],take)
             outbound=route_walk(pg,leave,take)

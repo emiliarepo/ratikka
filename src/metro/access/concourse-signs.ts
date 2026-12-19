@@ -1,6 +1,6 @@
 import type {Batch,Point} from '../stations/frame.js'
 import {signPanels} from '../stations/finishes.js'
-import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
+import {exitBoard,fitText,hallStrip,liftPair,signSymbol,stationName} from '../stations/wayfinding.js'
 import type {StreetThreshold} from './street-portal.js'
 import {add,normal,point,type Plan} from './passage.js'
 
@@ -68,19 +68,7 @@ export function concourseSigns(art:Batch,fi:string,sv:string){
   }
   function draw(c:CanvasRenderingContext2D,plate:Plate,h:number){
     if(plate==='platform')return hallStrip(c,0,h,fi,sv)
-    if(plate==='liftPair'){
-      const cell=h*.5
-      stationName(c,0,cell,fi,sv,1024,undefined,false,false)
-      c.fillStyle='#fffcf4'
-      c.fillRect(0,cell,1024,cell)
-      for(const mid of [256,768]){
-        signSymbol(c,'M',mid-1.5*cell,cell,cell)
-        signSymbol(c,'lift',mid-.5*cell,cell,cell)
-        signSymbol(c,'access',mid+.5*cell,cell,cell)
-      }
-      signSymbol(c,'escape',1024-cell,cell,cell)
-      return
-    }
+    if(plate==='liftPair')return liftPair(c,h,fi,sv)
     if(plate==='wc'){
       c.fillStyle='#174887';c.fillRect(0,0,1024,h)
       signSymbol(c,'access',0,0,h)

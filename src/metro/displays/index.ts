@@ -1,7 +1,8 @@
 import {fitText} from '../stations/wayfinding.js'
 import {CanvasTexture,Group,SRGBColorSpace} from 'three'
 import {dwell,type Adjustments,type MetroRoute,type MetroService} from '../service.js'
-import {Batch,stationFrame} from '../stations/frame.js'
+import type {StreetPortal} from '../access/street-portal.js'
+import {Batch,stationFrame,type Station,type Point} from '../stations/frame.js'
 
 export function departures(route:MetroRoute,index:number,clock:number,changes?:Adjustments){
   const first=route.next(index,clock,changes)
@@ -65,13 +66,110 @@ function paint(c:CanvasRenderingContext2D,rows:ReturnType<typeof departures>,min
   }
 }
 
+type Rows=ReturnType<typeof departures>
+function paintHall(c:CanvasRenderingContext2D,station:Station,next:Station[],rows:Rows,minute:number){
+  const day=(minute%1440+1440)%1440,pad=(v:number)=>String(v).padStart(2,'0')
+  c.fillStyle='#005ba3';c.fillRect(0,0,1024,576)
+  c.fillStyle='#044e8e';c.fillRect(715,0,309,576)
+  c.fillStyle='#e2f6ff';c.fillRect(710,0,5,576)
+  c.textBaseline='middle'
+  c.fillStyle='#f0faff';c.fillRect(547,13,143,53)
+  c.textAlign='left';c.fillStyle='#003e72';c.font='bold 41px Arial'
+  c.fillText(pad(Math.floor(day/60))+':'+pad(day%60),562,42)
+  c.fillStyle='#fff';c.font='bold 32px Arial'
+  fitText(c,station.fi+'   '+station.sv,13,40,509)
+  c.font='23px Arial'
+  c.fillText('Linja',13,86);c.fillText('Määränpää   Destination',161,86);c.fillText('Min',638,86)
+  for(const [i,row] of rows.entries()){
+    const top=108+i*117
+    c.fillStyle='#b9e8ff';c.fillRect(0,top,710,2)
+    c.fillStyle='#fff';c.font='bold 71px Arial'
+    fitText(c,row.line,12,top+63,127)
+    c.textAlign='right';fitText(c,String(row.minutes),687,top+63,112)
+    c.textAlign='left';c.font='bold 47px Arial'
+    fitText(c,row.fi,161,top+38,405)
+    c.font='37px Arial'
+    fitText(c,row.sv,161,top+84,405)
+  }
+  c.textAlign='center';c.font='bold 29px Arial'
+  c.fillText('Seuraava asema',869,43)
+  c.fillText('Nästa station',869,81)
+  for(const [i,s] of next.entries()){
+    const y=122+i*212
+    c.fillStyle='#b9e8ff';c.fillRect(730,y,276,2)
+    c.font='bold 27px Arial';fitText(c,'Laituri '+(i+1)+'   Plattform '+(i+1),869,y+43,275)
+    c.fillStyle='#fff';c.font='bold 35px Arial'
+    fitText(c,s.fi,869,y+98,278)
+    c.font='31px Arial';fitText(c,s.sv,869,y+147,278)
+  }
+}
+
+function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[],
+    next:(clock:number,changes?:Adjustments)=>Rows,draw:(rows:Rows,minute:number)=>void){
+  let lastTime=NaN,lastText=''
+  group.visible=false
+  return {group,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
+    group.visible=Math.abs(eye.y-b)<14&&Math.hypot(eye.x-a,eye.z-d)<100
+    if(!group.visible)return
+    // Unmodified services only change on whole seconds. A handoff can
+    // change the next departure by a fraction of a second.
+    const time=changes?.size?NaN:Math.ceil(clock)
+    if(time===lastTime)return
+    lastTime=time
+    const rows=next(clock,changes)
+    const minute=Math.floor(clock/60)
+    const key=minute+rows.map(r=>[r.line,r.fi,r.sv,r.last,r.minutes].join('/')).join('|')
+    if(key===lastText)return
+    lastText=key
+    draw(rows,minute)
+    map.needsUpdate=true
+  },dispose(){
+    for(const free of release)free()
+    map.dispose()
+    group.removeFromParent();group.clear()
+  }}
+}
+
+function hallBoard(service:MetroService,room:StreetPortal,screen:NonNullable<StreetPortal['departureScreen']>,quality:'light'|'high'){
+  const calls=service.routes.flatMap(route=>{
+    const index=route.stations.findIndex(s=>s.id===room.station)
+    return index<0?[]:[{route,index}]
+  })
+  if(!calls.length)return
+  const station=calls[0].route.stations[calls[0].index]
+  const next=calls.flatMap(({route,index})=>route.stations.slice(index+1,index+2))
+  const {at:[x,y,z],width,roof,bearing}=screen
+  const dx=Math.cos(bearing),dz=Math.sin(bearing)
+  const world=([s,h,d]:Point):Point=>[x+s*dx-d*dz,y+h,z+s*dz+d*dx]
+  const group=new Group(),canvas=document.createElement('canvas')
+  room.group.add(group)
+  group.name=station.fi+' · departures'
+  canvas.width=quality==='high'?1024:512
+  canvas.height=canvas.width*9/16
+  const c=canvas.getContext('2d')!
+  c.scale(canvas.width/1024,canvas.width/1024)
+  const map=new CanvasTexture(canvas)
+  map.colorSpace=SRGBColorSpace
+  const shell=new Batch(world),faces=new Batch(world,map),h=width*9/16
+  shell.box(0,-.045,0,width+.09,h+.09,.15,0x211f20)
+  for(const k of [-1,1]){
+    shell.box(k*width*.34,h+.045,0,.039,roof-y-h-.045,.039,0x323234)
+    const w=width*.5*k,v=k*.078
+    faces.quad([-w,0,v],[w,0,v],[w,h,v],[-w,h,v],0xffffff)
+  }
+  return monitor(group,map,screen.at,[shell.finish(group),faces.finish(group)],
+    (clock,changes)=>calls.flatMap(({route,index})=>departures(route,index,clock,changes)).sort((a,b)=>a.depart-b.depart),
+    (rows,minute)=>paintHall(c,station,next,rows,minute))
+}
+
 function board(route:MetroRoute,index:number,quality:'light'|'high'){
   const station=route.stations[index],deck=station.platforms
   const {length,world,half}=stationFrame(station)
   // Even ceiling bays carry the static exit and direction signs.
   const bays=Math.round(length/4),bay=2*Math.round((bays/2-1.5)/2)+1
   const x=(bay+.5)*length/bays
-  const compact=station.id==='1000110'?{bays:[31,66,97,128],offset:1.26,width:1.93,roof:3.46}:
+  const compact=station.id==='1000102'?{bays:[24.5,53,76],offset:13.45,width:2.98,roof:3.83}:
+    station.id==='1000110'?{bays:[31,66,97,128],offset:1.26,width:1.93,roof:3.46}:
     station.id==='1000108'?{bays:[6,30,54,78],offset:1.52,width:2.53,roof:3.42}:undefined
   const width=compact?.width??Math.min(3.38,deck?2*half(x)-1.5:half(x)-1.95)
   const z=deck?0:(route.id===0?1:-1)*(compact?.offset??half(x)-1.81-width/2)
@@ -96,35 +194,18 @@ function board(route:MetroRoute,index:number,quality:'light'|'high'){
     }
   }
   const release=[shell.finish(group),faces.finish(group)]
-  const [a,b,d]=world([x,2.85,z])
-  let lastTime=NaN,lastText=''
-  group.visible=false
-  return {group,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
-    group.visible=Math.abs(eye.y-b)<14&&Math.hypot(eye.x-a,eye.z-d)<100
-    if(!group.visible)return
-    // Unmodified services only change on whole seconds. A handoff can
-    // change the next departure by a fraction of a second.
-    const time=changes?.size?NaN:Math.ceil(clock)
-    if(time===lastTime)return
-    lastTime=time
-    const rows=departures(route,index,clock,changes)
-    const minute=Math.floor(clock/60)
-    const key=minute+rows.map(r=>[r.line,r.fi,r.sv,r.last,r.minutes].join('/')).join('|')
-    if(key===lastText)return
-    lastText=key
-    paint(c,rows,minute)
-    map.needsUpdate=true
-  },dispose(){
-    for(const free of release)free()
-    map.dispose()
-    group.clear()
-  }}
+  return monitor(group,map,world([x,2.85,z]),release,
+    (clock,changes)=>departures(route,index,clock,changes),(rows,minute)=>paint(c,rows,minute))
 }
 
-export function createDisplays(service:MetroService,quality:'light'|'high'){
+export function createDisplays(service:MetroService,quality:'light'|'high',rooms:readonly StreetPortal[]=[]){
   const group=new Group()
   const boards=service.routes.flatMap(route=>route.stations.map((_,i)=>board(route,i,quality)))
   group.add(...boards.map(b=>b.group))
+  for(const room of rooms)if(room.departureScreen){
+    const hall=hallBoard(service,room,room.departureScreen,quality)
+    if(hall)boards.push(hall)
+  }
   return {group,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
     for(const b of boards)b.update(eye,clock,changes)
   },dispose(){

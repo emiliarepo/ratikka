@@ -51,7 +51,7 @@ export function createKamppi(quality=1,metroD=false){
   root.position.set(-682.27,0,-2.1)
   root.rotation.y=Math.atan2(44.48,65.88)
   const b=new Site(quality>0),hands=narinkka(b,metroD)
-  urho(b)
+  urho(b,metroD)
   const night={value:0},body=paint(),glass=glazing(night)
   const light=new MeshBasicMaterial({side:DoubleSide,vertexColors:true})
   const shell=b.shell.add(root,body,'Kamppi · tiili ja teräs',true)

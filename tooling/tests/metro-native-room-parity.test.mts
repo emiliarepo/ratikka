@@ -484,7 +484,7 @@ for(const quality of tiers)test('ordinary source Keila G retains one real same-S
 test('ordinary corridor doors share the original scene and require their own mounted crossing',{skip:!path},async()=>{
   const {metro,pair,checked}=await fixture()
   const {contract,build}=synchronousCorridorRooms
-  assert.equal(contract.doors.length,58)
+  assert.equal(contract.doors.length,59)
   const stationKeys=new Set(metro.stations.map(s=>s.id))
   const surfaceKeys=new Set(Object.keys(checked('paths.rc').routes))
   assert.equal(nativeStreetAdmission(at,pair,pair,contract,metro.stations).mode,'public')
@@ -495,7 +495,7 @@ test('ordinary corridor doors share the original scene and require their own mou
       const registry=new StreetPortals(doors,stationKeys,surfaceKeys,
         new Set(contract.doors.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
         new Set(contract.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
-      assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract),58)
+      assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract),59)
       const west=atDoor(doors,lauttisUpperWest)
       assert(!mountedNativeStreetEntry(registry,scene,metro,west.entrance),'not before mounting')
       for(const d of registry.components)scene.add(d.group)
@@ -535,12 +535,12 @@ test('prepared official Sörnäinen A and existing roster use one exact city, ti
   assert(prepare)
   const ready=await prepare({metro,files,scene,footing,surfaceKeys})
   const doors=withStationCanvas(()=>ready.build('light',metro.stations,{vuorikatuCover:true},contract.doors))
-  assert.equal(doors.length,64)
+  assert.equal(doors.length,65)
   try{
     const registry=new StreetPortals(doors,new Set(metro.stations.map(s=>s.id)),surfaceKeys,
       new Set(contract.doors.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
       new Set(contract.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
-    assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract),64)
+    assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract),65)
     const sorn=atDoor(doors,'n12045265830')
     assert(!mountedNativeStreetEntry(registry,scene,metro,sorn.entrance))
     for(const door of registry.components)scene.add(door.group)

@@ -3,7 +3,7 @@ import {geometry,geometryDir,platformModels,walkingRoom,approach} from './fixtur
 import {makeKamppiPublicD,kamppiWestPublic} from '../web/metro/access/native-kamppi-d.js'
 import {westShafts} from '../web/metro/kamppi/west-lift.js'
 import {eastShafts,eastLiftV} from '../web/metro/kamppi/east-lift-fit.js'
-import {narinkkaWorld,eastHead,eastV,eastHallPath,kamppiKStair} from '../web/metro/kamppi/east-fit.js'
+import {narinkkaWorld,eastHead,eastV,eastToe,eastHallPath,kamppiKStair,terminalV} from '../web/metro/kamppi/east-fit.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync as readFile} from 'node:fs'
@@ -26,12 +26,22 @@ const source:Station={id:kamppiStation,fi:'Kamppi',sv:'Kampen',
   entrances:[{id:'n14258325022',label:'A',landing:[-826.006,-15,113.847],x:-890,y:16.38,z:140},
     {id:'n256267084',label:'D',landing:[-746.323,-15,57.921],x:-658,y:10.16,z:32}],
   platform:[[-817.7186,-15,141.4596],[-718.3872,-15,74.1301],[-737.1104,-15,46.2804],[-836.5954,-15,113.3828]]}
+test('Both escalators face down the centre of Kamppi and the health centre doors stay on their streets',()=>{
+  const frame=stationFrame(source)
+  for(const foot of [kamppiWestWalk(kamppiWestRun,0),narinkkaWorld([eastToe,-15,eastV])])
+    assert(Math.abs(frame.local(foot)[2])<.1,'off centre by '+frame.local(foot)[2])
+  const entries=[[-890.061,141.076],[-896.764,175.05],[-872.854,169.338]]
+  for(const [i,d] of kamppiWestDoors.entries()){
+    const [x,,z]=kamppiThreshold(d).point
+    assert(Math.hypot(x-entries[i][0],z-entries[i][1])<.002)
+  }
+})
 const letters=['A','B','C'] as const
 type XY=readonly [number,number]
 const corridors:Record<typeof letters[number],XY[]>={
-  A:[[-11.639,-11.4],[-11.35,-2.17]],
-  B:[[-34.1,9.04],[-23.1,8.64],[-17.83,8.44],[-13.26,8.50],[-13.0,5.65],[-11.35,-2.17]],
-  C:[[-13.12,15.18],[-13.11,11.63],[-12.53,7.45],[-11.35,-2.17]],
+  A:[[-11.639,-20.41],[-11.7,-8.13],[-11.35,-2.17]],
+  B:[[-34.1,.69],[-23.1,.54],[-17.83,.21],[-13.26,.15],[-11.35,-2.17]],
+  C:[[-13.12,8.2],[-13.11,5.63],[-12.53,2.45],[-11.35,-2.17]],
 }
 const point=([s,d]:XY):Point=>kamppiWorld([s,kamppiHallY(s,d),d])
 const from=([x,y,z]:Point):WalkPose=>({x,y,z,bearing:.23,pitch:.12})
@@ -97,7 +107,7 @@ test('exact native island rejoins the same mapped west walk in both directions a
   j.station=st
   // Exact normal-input Chrome failure after walking back across the
   // existing platform. Journey.move owns both sides of this transition.
-  const stuck:Point=[-820.5756279551313,-15,115.41238668851476]
+  const stuck=kamppiWestWalk(kamppiWestRun+3.52,1.79)
   const [s,,lat]=kamppiLocal(stuck)
   try{
     assert.ok(Math.abs(s-kamppiWestRun-3.52)<.001)
@@ -189,7 +199,7 @@ for(const quality of ['high','light'] as const)test('Kamppi A–D and four verti
   const city=geometry(['-5_0','-4_0']),{data,ground}=city
   const station=data.stations.find(s=>s.id===kamppiStation)!
   const doors=[kamppiWestPublic,makeKamppiPublicD()].flatMap(g=>g.build(quality,data.stations,{vuorikatuCover:false}))
-  assert.deepEqual(doors.map(d=>d.label),['A','B','C','D'])
+  assert.deepEqual(doors.map(d=>d.label),['A','B','C','D','Narinkka 1'])
   const components=[doors[0],doors[3]]
   const cuts=components.flatMap(d=>[d.stationRoomCut!(),...d.additionalStationRoomCuts!()])
   const model=platformModels([station],quality,false,data.stations,new Map([[kamppiStation,cuts]]))
@@ -201,7 +211,7 @@ for(const quality of ['high','light'] as const)test('Kamppi A–D and four verti
   const east=(s:number,d:number)=>plan(narinkkaWorld([s,0,d]))
   const frame=stationFrame(station)
   const deck=(x:number,z:number)=>plan(frame.world([x,0,z]))
-  for(const d of doors)for(const direction of [0,1] as const){
+  for(const d of doors.slice(0,4))for(const direction of [0,1] as const){
     const v=direction?.32:-.32,offset=v*.43
     const path=(p:XY)=>east(p[0],p[1])
     const inside=d.label==='D'?eastHallPath.slice(1).map(path):corridors[d.label as keyof typeof corridors].map(point).map(plan)
@@ -212,10 +222,11 @@ for(const quality of ['high','light'] as const)test('Kamppi A–D and four verti
     const route=[approach(d.threshold,-1,v),...inside,...bank]
     if(d.label==='D'){
       w.walk(route.slice(0,-2))
-      const {centre,end,deck}=kamppiKStair
-      w.walk([east(-47.5,centre+1.08+offset),east(end+3,centre+1.08+offset)])
+      const {end,deck}=kamppiKStair
+      const step=(u:number,d:number)=>east(u,terminalV(u)+d+offset)
+      w.walk([step(-47.5,1.08),step(end+3,1.08)])
       assert.equal(w.person.y,deck)
-      w.walk([east(end+2,centre-1.08+offset),east(-48,centre-1.08+offset),...bank])
+      w.walk([step(end+2,-1.08),step(-48,-1.08),...bank])
     }else w.walk(route)
     if(d.label==='D'||d.label==='A'){
       const along=(f:number)=>d.label==='D'?east(eastHead-f,lane):west(f,lane)
@@ -241,22 +252,103 @@ for(const quality of ['high','light'] as const)test('Kamppi A–D and four verti
     assert.deepEqual(w.crossings,['in '+d.label,'out '+d.label])
     const ride=start(d,v,direction,d.label==='A'?2.48:1.75)
     const z=westShafts[direction]+offset,x=eastShafts[direction]+offset
-    const landing=d.label==='D'?[...inside.slice(0,4),east(-93,40),east(x,24),east(x,22.94)]:
+    const landing=d.label==='D'?[...inside.slice(0,4),east(-93,40),east(x,eastLiftV+2.86),east(x,eastLiftV+1.8)]:
       [...inside,west(-9,4),west(-7,z),west(-5.84,z)]
     const car=d.label==='D'?east(x,eastLiftV):west(-4,z)
-    const bottom=d.label==='D'?[east(x,23.6),east(-91.4,23.6)]:[west(-1,z),west(53,z)]
+    const bottom=d.label==='D'?[east(x,eastLiftV+2.46),east(x,eastLiftV+4.25)]:[west(-1,z),deck(-47,13.4),deck(-25,13.4),deck(6,13.4)]
     const approachPath=[approach(d.threshold,-1,v),...landing]
-    const call:Point=d.label==='D'?narinkkaWorld([x,-15,22.94]):kamppiWorld([-2.28,-15,z])
+    const call:Point=d.label==='D'?narinkkaWorld([x,-15,eastLiftV+1.8]):kamppiWorld([-2.28,-15,z])
     assert.ok(d.contact.interaction?.(call,true)?.handled)
     assert.equal(d.contact.advanceSupport?.(call,26),undefined)
     ride.walk([...approachPath,26,car,26,...bottom])
     assert.equal(ride.person.y,-15)
     if(d.label==='D'||d.label==='A'){
-      const path=d.label==='D'?[deck(101.84,-2.62),deck(101.84,.32),deck(84,.32),deck(84,13)]:
-        [deck(16,frame.local(kamppiWorld([53,-15,z]))[2]),deck(16,-14)]
-      ride.walk([...path,...path.slice(0,-1).reverse(),bottom[1]])
+      if(d.label==='A'){
+      ride.walk([deck(-25,13.4)])
+      assert.equal(ride.resume().person.y,-15)
     }
-    ride.walk([bottom[0],car,26,...approachPath.reverse(),outside])
+    const path=d.label==='D'?[deck(101.84,11.93),deck(84,12),deck(84,-13)]:
+        [deck(20,13.4),deck(20,-14)]
+      ride.walk([...path,...path.slice(0,-1).reverse(),bottom.at(-1)!])
+    }
+    ride.walk([...bottom.slice(0,-1).reverse(),car,26,...approachPath.reverse(),outside])
     assert.deepEqual(ride.crossings,['in '+d.label,'out '+d.label])
+  }
+})
+
+test('Narinkka 1 walks the pavilion, both K approaches and the E hall from the same square',{skip:!geometryDir},t=>{
+  const city=geometry(['-4_0','-4_-1']),{data}=city
+  const doors=makeKamppiPublicD().build('high',data.stations,{vuorikatuCover:false})
+  const [d,night]=doors
+  assert.ok(night,'the terminal has its own entrance from Narinkka')
+  assert.equal(d.contact,night.contact)
+  assert.equal(d.group,night.group)
+  t.after(()=>d.dispose())
+  const station=data.stations.find(s=>s.id===kamppiStation)!
+  const cuts=[d.stationRoomCut!(),...d.additionalStationRoomCuts!()]
+  const art=platformModels([station],'high',false,data.stations,new Map([[station.id,cuts]]))
+  t.after(()=>art.dispose())
+  const start=walkingRoom(city,doors,undefined,art.obstacles)
+  const at=(u:number,v:number):XY=>{
+    const [x,,z]=narinkkaWorld([u,0,v])
+    return [x,z]
+  }
+  const along=(u:number,d:number)=>at(u,terminalV(u)+d)
+  const stairs=(side:number)=>[18.5,16,9,5,2.4].map(u=>along(u,side*1.08+.12))
+  for(const direction of [0,1] as const){
+    const offset=direction?.38:-.34,entrance=approach(night.threshold,-1.2,offset)
+    const w=start(night,offset,direction,2.12)
+    w.walk([entrance,...stairs(-1)])
+    assert.equal(w.person.y,kamppiKStair.deck)
+    w.walk([along(2.4,4.6),along(-29.3,4.6),along(-48.7,4.6),along(-88,4.6)])
+    assert.equal(w.resume().person.y,kamppiKStair.deck)
+    const car=eastShafts[direction]
+    w.walk([at(car,eastLiftV-1.92),10,at(car,eastLiftV),22,at(car,eastLiftV+3.68)])
+    assert.equal(w.person.y,-15)
+    w.walk([at(car,eastLiftV),at(car+.62,eastLiftV),22,at(car,eastLiftV),at(car,eastLiftV-2.03),
+      along(-88,4.6),along(-48.7,4.6),along(2.24,4.6),...stairs(1).reverse(),entrance,approach(night.threshold,2.12,offset)])
+    assert.deepEqual(w.crossings,['in Narinkka 1','out Narinkka 1'])
+    const v=8.96+offset*.48,ride=start(night,offset,direction,2.12)
+    const path=[entrance,at(20.3,13.8),at(19.65,v),at(17.91,v)]
+    ride.walk([...path,at(15.96,v),11,at(13.71,v),along(1.5,-4.41)])
+    assert.equal(ride.person.y,kamppiKStair.deck)
+    ride.walk([at(13.71,v),at(15.96,v),11,...path.reverse(),approach(night.threshold,2.12,offset)])
+    assert.deepEqual(ride.crossings,['in Narinkka 1','out Narinkka 1'])
+    const across=start(night,offset,direction,2.12)
+    across.walk([entrance,at(19.87,13.66),at(19.94,6.1+offset),at(1.1,6.1+offset),at(-49.4,6.1+offset),
+      at(-49.4,16),at(-49.55,eastV),...eastHallPath.slice(1).reverse().map(([u,v])=>at(u,v)),approach(d.threshold,1.8,offset)])
+    assert.deepEqual(across.crossings,['in Narinkka 1','out D'])
+  }
+})
+
+test('Kamppi B and D share the E bus hall by the lift, escalators and fixed stair',{skip:!geometryDir},async t=>{
+  const city=geometry(['-5_0','-4_0'])
+  const doors=[kamppiWestPublic,makeKamppiPublicD()].flatMap(g=>g.build('high',city.data.stations,{vuorikatuCover:false}))
+  const [,b,,d]=doors
+  t.after(()=>{b.dispose();d.dispose()})
+  await b.fitTile!(city.ground.tiles.get('-5_0')!)
+  const start=walkingRoom(city,doors)
+  const plan=([x,,z]:Point):XY=>[x,z]
+  const west=(s:number,z:number)=>plan(kamppiWorld([s,0,z]))
+  const east=(s:number,z:number)=>plan(narinkkaWorld([s,0,z]))
+  for(const [i,lane] of [3.53,7.44,0].entries()){
+    const v=i===1?-.28:.26,door=approach(b.threshold,-1.3,v)
+    const w=start(b,v,0,1.9)
+    const upper=[door,west(-31.5,.75+v),west(-31.5,4.27)]
+    const stairs=(z:number)=>[west(-30.16,4.23),west(-30.16,z),west(-26,z),west(-15.27,z)]
+    const car=[west(-32,4.82),west(-32,7.18),11,west(-32,7.18),west(-32,10.05)]
+    const path=[...(lane?[west(-15.27,14.4)]:[west(-32,13.4)]),east(-249,40.5),east(-205,40.74),east(-141,40.6+v)]
+    w.walk([...upper,...(lane?stairs(lane):car),...path])
+    assert.equal(w.resume().person.y,10.335)
+    const eastern=[east(-93.1,40.24),east(-38,40.41),east(-8,40.95),approach(d.threshold,-1.25,v)]
+    w.walk(eastern)
+    if(i===1){
+      w.walk([approach(d.threshold,2.38,v)])
+      assert.deepEqual(w.crossings,['in B','out D'])
+      continue
+    }
+    w.walk([...eastern.slice(0,-1).reverse(),...path.reverse(),...(lane?stairs(5.43).reverse():car.reverse()),
+      ...upper.reverse(),approach(b.threshold,1.9,v)])
+    assert.deepEqual(w.crossings,['in B','out B'])
   }
 })

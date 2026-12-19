@@ -99,7 +99,7 @@ def run(base,dest,native_depth):
             require_packaged_revision(page)
             ready(page)
             page.wait_for_function('ratikka.subway?.data.stations.length===16')
-            assert page.evaluate("""ratikka.stage.streetAccess.portals.atStation('1000102').map(d=>d.entrance)""")==WEST+[DOOR]
+            assert page.evaluate("""ratikka.stage.streetAccess.portals.atStation('1000102').map(d=>d.entrance)""")==WEST+[DOOR,'kamppi-narinkka-1']
             page.get_by_role('button',name='Explore on foot').click()
             page.locator('#station').select_option(DOOR)
             page.get_by_role('button',name='Start walking').click()

@@ -50,7 +50,8 @@ def verify_combined_registry(page,extended=False,joined=False,kamppi=False,fenni
           outside(['n1110673069','n1721173720']).every(d=>d?.aboveGround===true)),
         liftContact:outside(['n2399857026','n4734044267']).every(d=>d&&typeof d.contact.advanceSupport==='function'&&
           typeof d.contact.interaction==='function'&&typeof d.additionalStationRoomCuts==='function'),
-        sharedKamppi:!kamppi||(shared(west)&&outside(west).every(d=>!d.contact.advanceSupport)&&
+        sharedKamppi:!kamppi||(shared(west)&&outside(west).every(d=>typeof d.contact.advanceSupport==='function'&&
+          typeof d.contact.interaction==='function'&&d.additionalStationRoomCuts().length===1)&&
           ratikka.subway.points.some(p=>p.station==='1000102'&&p.entrance===east)===kamppiEast),
         separateKamppiEast:!kamppiEast||outside([east]).some(d=>d&&!d.contact.advanceSupport&&
           outside(west).every(w=>d.contact!==w.contact&&d.group!==w.group)),

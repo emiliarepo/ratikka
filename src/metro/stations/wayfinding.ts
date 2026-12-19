@@ -155,6 +155,19 @@ export function platformStrip(c:Paint,y:number,height:number,first:Exit,second:E
   }else exitBoard(c,y,height,first,reverse?'→':'←',0,width,cell,true)
 }
 
+export function liftPair(c:Paint,h:number,fi:string,sv:string){
+  const cell=h*.5
+  stationName(c,0,cell,fi,sv,1024,undefined,false,false)
+  c.fillStyle='#fffcf4'
+  c.fillRect(0,cell,1024,cell)
+  for(const mid of [256,768]){
+    signSymbol(c,'M',mid-1.5*cell,cell,cell)
+    signSymbol(c,'lift',mid-.5*cell,cell,cell)
+    signSymbol(c,'access',mid+.5*cell,cell,cell)
+  }
+  signSymbol(c,'escape',1024-cell,cell,cell)
+}
+
 export function hallStrip(c:Paint,y:number,height:number,fi:string,sv:string,letter?:string,
                           options:{lift?:boolean;shelter?:boolean}={}){
   const half=height*.5
