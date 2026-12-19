@@ -122,7 +122,8 @@ test('Hall boards sort both directions together or show one per portrait screen'
   const data=service(),[door]=makeKamppiPublicD().build('light',data.stations,{vuorikatuCover:false})
   t.after(()=>door.dispose())
   const painted:string[]=[]
-  const context={scale(){},fillRect(){},fillText(s:string){painted.push(s)}}
+  const printed=new Map<string,number>()
+  const context={scale(){},fillRect(){},fillText(s:string,x:number){painted.push(s);printed.set(s,x)}}
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
   const count=door.group.children.length,displays=createDisplays(data,'light',[door])
@@ -189,7 +190,7 @@ test('Hall boards sort both directions together or show one per portrait screen'
 
   const wall={wall:true as const,at:door.departureScreens![0].at,width:1.55,bearing:0}
   const combined=createDisplays(data,'high',[{...door,departureScreens:[
-    {...wall,amber:true},{...wall,connections:[['22','Lauttasaari','H1036/H1038']]}
+    {...wall,amber:true},{...wall,connections:[['22','Lauttasaari','H1036/H1038'],['20','Munkkivuori','H1'],['37','Honkasuo','H2'],['66','Paloheinä','H3']]}
   ]}])
   for(const [time,field] of [[47040,'fi'],[47160,'sv']] as const){
     painted.length=0
@@ -200,6 +201,7 @@ test('Hall boards sort both directions together or show one per portrait screen'
     assert.deepEqual(painted.filter(s=>destinations.includes(s)),destinations)
     assert.ok(painted.includes(clock(time)))
     assert.ok(painted.includes('H1036/H1038'))
+    assert.ok(printed.get('Honkasuo')!>printed.get('Lauttasaari')!)
     for(const r of calls)assert.ok(painted.includes(r.minutes<10?r.minutes+' min':clock(r.depart)))
   }
   combined.dispose()

@@ -123,17 +123,18 @@ function paintConnections(c:CanvasRenderingContext2D,links:readonly BusConnectio
   c.fillStyle='#fff';c.font='bold 40px Arial';c.textBaseline='middle'
   c.textAlign='left';c.fillText('Bussit   Bussar',21,38)
   c.textAlign='right';c.fillText(timeOfDay(minute*60),1000,38)
-  c.fillRect(510,72,4,504)
-  const size=Math.max(6,Math.ceil(links.length/2)),h=504/size
+  const columns=links.length<4?1:2,w=1024/columns
+  const rows=Math.ceil(links.length/columns),h=504/Math.max(4,rows)
+  if(columns===2)c.fillRect(510,72,4,504)
   for(const [i,[line,destination,stop]] of links.entries()){
-    const x=i<size?0:512,y=72+i%size*h
-    c.fillStyle=i%2?'#09699c':'#087db5';c.fillRect(x+2,y,508,h)
+    const row=i%rows,x=i<rows?0:w,y=72+row*h
+    c.fillStyle=row%2?'#09699c':'#087db5';c.fillRect(x+2,y,w-4,h)
     c.textAlign='left';c.fillStyle='#fff';c.font='bold '+h*.55+'px Arial'
     fitText(c,line,x+15,y+h*.51,115)
     c.font='bold '+h*.4+'px Arial'
-    fitText(c,destination,x+148,y+h*.3,347)
+    fitText(c,destination,x+148,y+h*.3,w-165)
     c.fillStyle='#d5f7ff';c.font=h*.34+'px Arial'
-    fitText(c,stop,x+148,y+h*.75,347)
+    fitText(c,stop,x+148,y+h*.75,w-165)
   }
 }
 
