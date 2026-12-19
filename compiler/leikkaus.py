@@ -1,4 +1,4 @@
-"""Recover collapsed LoD2 shells from finer leaves of the municipal tileset.
+"""Recover collapsed shells and tapered walls from finer leaves of the municipal tileset.
 
 Run python -m compiler.leikkaus with the Helsinki Draco decoder to prepare
 the optional cache. A normal bake needs neither networking nor the decoder.
@@ -35,6 +35,35 @@ def collapsed(footprint, mesh):
     # bad sloping wall itself covers part of the gap (Hämeentie 52). Keep
     # the wider threshold for large diagonal projections only.
     return area > 50 and coverage(footprint, mesh) < (.90 if area > 100 else .85)
+
+
+def wall_projection(mesh):
+    """Projected square metres of steep faces spanning at least five storeys."""
+    y = mesh[:, :, 1]
+    normal = np.cross(mesh[:, 1]-mesh[:, 0], mesh[:, 2]-mesh[:, 0])
+    length = np.linalg.norm(normal, axis=1)
+    vertical = abs(normal[:, 1])
+    tilted = (np.ptp(y, axis=1) >= 15) & (vertical > .04*length) & (vertical < .85*length)
+    area = vertical[tilted].sum() / 2
+    ground = np.any(tilted & (y.min(axis=1) <= y.min()+.1))
+    soffit = np.any((normal[:, 1] < -.95*length) & (y.min(axis=1) > y.min()+.3))
+    return area, ground, soffit
+
+
+def tapered(mesh):
+    # Limit leaf downloads to tall shells with a substantial fold reaching
+    # the base. An elevated downward slab can mark a real arcade.
+    if np.ptp(mesh[:, :, 1]) < 30:
+        return False
+    area, ground, soffit = wall_projection(mesh)
+    return area >= 20 and ground and not soffit
+
+
+def resolves_taper(coarse, fine):
+    a = coarse[:, :, 1]
+    b = fine[:, :, 1]
+    return (abs(a.min()-b.min()) <= .1 and abs(a.max()-b.max()) <= .1
+            and wall_projection(fine)[0] == 0)
 
 
 def local(enh):
@@ -81,17 +110,24 @@ def prepare():
             continue
         i = f.get('mesh_start')
         coarse = tri[i:i+n]
-        if not collapsed(f.g, coarse):
+        missing = collapsed(f.g, coarse)
+        if not missing and not tapered(coarse):
             continue
         x0, z0, x1, z1 = f.g.bounds
         bounds = np.radians(degrees.transform_bounds(ORIGIN[0]+x0, ORIGIN[1]-z1,
                                                       ORIGIN[0]+x1, ORIGIN[1]-z0))
         matches = []
         for path, matrix in walk(TILES+'tileset.json', detail=bounds):
-            for attrs, enh in models(path, matrix):
-                if (attrs['ratu'] == f.get('ratu') and attrs['gml_id'] == f.get('gml_id')
-                        and attrs['vtj_prt'] in (f.get('vtj_prt'), 'NODATA', '', 'null')):
-                    matches.append((path, local(enh)))
+            try:
+                for attrs, enh in models(path, matrix):
+                    if (attrs['ratu'] == f.get('ratu') and attrs['gml_id'] == f.get('gml_id')
+                            and attrs['vtj_prt'] in (f.get('vtj_prt'), 'NODATA', '', 'null')):
+                        matches.append((path, local(enh)))
+            except KeyError as error:
+                # A leaf without registry numbers cannot match a building.
+                if error.args != ('RATU',):
+                    raise
+                print(path.name, 'missing RATU')
         print(f.id, 'coarse', n, coverage(f.g, coarse), 'matches', len(matches))
         output = DETAIL/(f.id+'.npz')
         if len(matches) != 1:
@@ -99,7 +135,7 @@ def prepare():
             continue
         path, fine = matches[0]
         print(path.name, sha(path), len(fine), coverage(f.g, fine))
-        if compatible(f.g, fine):
+        if compatible(f.g, fine) and (missing or resolves_taper(coarse, fine)):
             np.savez_compressed(output, mesh=fine, identity=json.dumps(identity(f)),
                                 tile=path.name, sha256=sha(path))
         else:
