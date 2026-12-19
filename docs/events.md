@@ -227,6 +227,10 @@ done
 
 The line 12 cab shows the strawberry and the troll’s red cap more clearly than the troll’s face. Return cab replays use noon for both roles. From the platform the windmill can appear edge-on, the troll sometimes shows only its cap, and the sleeve hides most of the record at the bottom of its travel. Try the other side or a later phase.
 
-## Metro platforms
+## Metro halls and platforms
 
-Planned for the central metro section after line 15. A musician switches between two original tunes as trains arrive. A group carrying a tall houseplant tries to work out whether it fits on the escalator. Someone practises a dance routine in the reflection of a dark window. Use the same quiet visits and seasonal scheduling as the street scenes. Keep platform edges, stairs, doors and transfers clear. Fade music with distance and respect the player's audio settings.
+The line from Tapiola to Itäkeskus has 44 spots for 22 encounters. In the morning, a passenger pours coffee from a flask. At Aalto-yliopisto two people fold and throw a paper plane. A violinist changes tune as the train pulls in. A small choir sings from open songbooks.
+
+The places in `src/metro/crowd/places.ts` share the service clock, season and weather with the street scenes. An encounter can be absent. Crossing the half-hour or changing the weather while you watch keeps the current performance or quiet visit. Walk away and return to see the next choice. Arrivals affect both the hall and the corresponding side of the platform.
+
+See [Metro crowds](metro-crowd.md) for placement, sound and checks.
