@@ -7,7 +7,7 @@ import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
 import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {createUniversityPublicPortals} from '../web/metro/central/university-public-portal.js'
 import {universityAWalk as A,universityBWalk as B,universityCWalk as C,universityDWalk as D,
-  universityEWalk as E,universityFWalk as F,universityGWalk as G,vilhonkatuRamp} from '../web/metro/central/university-public-geometry.js'
+  universityEWalk as E,universityFWalk as F,universityGWalk as G,vilhonkatuCut} from '../web/metro/central/university-public-geometry.js'
 import {universityBank as bank} from '../web/metro/central/university-public-fit.js'
 import {stationFrame,type Point} from '../web/metro/stations/frame.js'
 import {add,dist,normal,point,unit,type Plan} from '../web/metro/access/passage.js'
@@ -31,7 +31,11 @@ test('Vilhonkatu and Kaisaniemenkatu east clear the archived wall, pavement and 
   try{
     const tile=ground.tiles.get('0_-2')!,fitted=await doors[0].fitTile!(tile)
     assert.equal(fitted.walls,tile.walls)
-    for(const [owner,a,b] of [['b741008',B[2],B[3]],['b740978',E[2],E[4]]] as const){
+    for(const [owner,a,b] of [
+      ['b741008',[71.16,6.035,-254.91],[71.16,6.035,-256.6]],
+      ['b741008',[75.05,6.13,-260.49],[72.64,6.13,-260.49]],
+      ['b740978',E[2],E[4]],
+    ] as const){
       const source=tile.buildings.find(o=>o.id===owner)!,cut=fitted.buildings.find(o=>o.id===owner)!
       assert.equal(source.tri,cut.tri)
       const delta=new Vector3(...b).sub(new Vector3(...a)),length=delta.length()
@@ -48,17 +52,15 @@ test('Vilhonkatu and Kaisaniemenkatu east clear the archived wall, pavement and 
         return false
       }
       for(const offset of [-2.1,-.38,0,.38])for(const height of [.09,.86,1.63]){
-        assert.ok(hits(source.tri,offset,height),owner+' original '+offset+' '+height)
-        assert.equal(hits(cut.renderTri!,offset,height),offset===-2.1,owner+' fitted '+offset+' '+height)
+        const aboveBase=a[1]+height>=6.17||owner==='b740978'
+        assert.equal(hits(source.tri,offset,height),aboveBase,owner+' original '+offset+' '+height)
+        assert.equal(hits(cut.renderTri!,offset,height),aboveBase&&offset===-2.1,owner+' fitted '+offset+' '+height)
       }
     }
-    for(const [x,z] of [[78.71,-255.47],[79.82,-251.82],[80.4,-249.99]]){
-      const {y}=localSurface(tile,x,z)
-      assert.ok(vilhonkatuRamp.contains([x,y,z]))
-      assert.ok(!vilhonkatuRamp.contains([x-2,y,z]))
-      assert.ok(!vilhonkatuRamp.contains([x+2,y,z]))
-    }
-    assert.ok(!vilhonkatuRamp.contains([82.22,6,-244.46]))
+    const cutAt=(x:number,z:number)=>vilhonkatuCut.contains([x,localSurface(tile,x,z).y,z])
+    for(const [x,z] of [[67.7,-262.2],[70.6,-256.73],[72.9,-260.4]])assert.ok(cutAt(x,z))
+    for(const [x,z] of [[65.98,-261],[74.4,-260],[69,-255.36],[78.71,-255.47],[79.82,-251.82],[80.4,-249.99]])
+      assert.ok(!cutAt(x,z))
   }finally{dispose()}
 })
 
@@ -114,14 +116,17 @@ function roundTripAtDoor(w:ReturnType<ReturnType<typeof walkingRoom>>,direction:
   w.go(out(3))
 }
 
-test('All seven University doors connect off-centre pavement to a live M300 and back on either track',{skip:!geometryDir},()=>{
+test('All seven University entrances connect off-centre pavement to a live M300 and back on either track',{skip:!geometryDir},()=>{
   const {doors,start,frame,dispose}=setup()
   try{
     assert.deepEqual(doors.map(d=>d.label).sort(),Object.keys(routes))
-    for(const door of doors)for(const direction of [0,1] as const){
+    const b=doors.find(d=>d.label==='B')!
+    const corner={...b,threshold:b.threshold.corner!}
+    for(const door of [...doors,corner])for(const direction of [0,1] as const){
       const offset=direction?.38:-.38,apron=door.label==='E'?3.2:1.6
       const w=start(door,offset,direction,apron)
-      const route=[approach(door.threshold,-.41,offset),...routes[door.label].slice(2,-3).map(xy),
+      const street:Plan[]=door===corner?[[72.4,-260.49],[70.7,-260.49],...B.slice(4,-3).map(xy)]:routes[door.label].slice(2,-3).map(xy)
+      const route=[approach(door.threshold,-.41,offset),...street,
         along(0,offset),along(run,offset),xy(bank.landing),xy(frame.world([8,0,-7.38+offset])),xy(frame.world([9,0,direction?-18:18]))]
       w.walk(route)
       assert.ok(Math.abs(w.person.y+22)<.02)
@@ -129,6 +134,24 @@ test('All seven University doors connect off-centre pavement to a live M300 and 
       w.walk(route.reverse())
       w.go(approach(door.threshold,apron,offset))
       assert.deepEqual(w.crossings,['in '+door.label,'out '+door.label])
+    }
+  }finally{dispose()}
+})
+
+test('A passerby can cross the B foyer in both directions and continue after saving at the corner',{skip:!geometryDir},()=>{
+  const {doors,start,dispose}=setup('light')
+  try{
+    const b=doors.find(d=>d.label==='B')!
+    const front=b.threshold,side=front.corner!
+    for(const offset of [-.61,.61]){
+      const w=start(b,offset)
+      const path:Plan[]=[approach(front,-.5,offset),[70.71,-256.4],[70.71,-260.49],approach(side,-.61,offset)]
+      w.walk(path)
+      w.resume()
+      w.go(approach(side,1.51,offset))
+      w.walk(path.reverse())
+      w.go(approach(front,1.6,offset))
+      assert.deepEqual(w.crossings,['in B','out B','in B','out B'])
     }
   }finally{dispose()}
 })
@@ -161,11 +184,11 @@ test('A and C escalators carry a standing walker down and back up the other lane
 test('Kaisa and Vilhonkatu cars connect to both inclined lifts, including an empty call and the return trip',{skip:!geometryDir},()=>{
   const {doors,start,frame,dispose}=setup()
   try{
-    for(const [id,x,z,v] of [['B',75.48,-256.78,1.64],['A1',90.64,-141.79,3.83],['A2',92.68,-141.79,1.82]] as const){
+    for(const [id,x,z,v] of [['B',72.925,-257.92,1.64],['A1',90.64,-141.79,3.83],['A2',92.68,-141.79,1.82]] as const){
       const door=doors.find(d=>d.label===id[0])!,w=start(door,.36)
       const top:Plan[]=[approach(door.threshold,-.41,.36),...id==='B'?
-        [[73,-259.04],[x,-259.06]] as const:[[87.75,-145],[x,-145]] as const,[x,z-1.6]]
-      const hall:Plan[]=id==='B'?[[x,-254.1],[83.6,-231.6],[86.52,-230.4],...B.slice(7,-3).map(xy)]:
+        [[71.16,-256.26],[70.7,-256.26],[70.7,-260.45],[x,-260.45]] as const:[[87.75,-145],[x,-145]] as const,[x,z-1.6]]
+      const hall:Plan[]=id==='B'?[[x,-254.1],[72.1,-249.6],...B.slice(10,-3).map(xy)]:
         [[x,-139.7],[94.8,-139.7],[94.86,-159.46],[86.2,-159.46],...A.slice(8,-3).map(xy)]
       w.walk(top)
       if(id==='A2'){

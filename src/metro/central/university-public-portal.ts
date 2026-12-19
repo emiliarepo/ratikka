@@ -9,13 +9,18 @@ import {opintoputkiDoorHalf,opintoputkiExteriorArea,opintoputkiOutward,opintoput
 export {opintoputkiArchive} from './university-opintoputki.js'
 import {fitUniversityEastThreshold,universityEast as e,universityEastPaving,universityEastSight,universityEastTerrainCut} from './university-east.js'
 import {fenniaNativeCNearFragment,fenniaPublic,fenniaPaving,fenniaSight,fenniaTerrainCut,fitFenniaThresholds} from './university-fennia.js'
-import {createUniversityPublicGeometry,universityLiftTerrain,universityNativeSeaCut,vilhonkatuRamp,vilhonkatuTurn} from './university-public-geometry.js'
-import {universityA as a,universityB as b,universityF as f,universityFBearing as fBearing,universityBank as bank,universityEntranceEvidence as doors,universityStation as station,universityPublicPackMatches} from './university-public-fit.js'
+import {createUniversityPublicGeometry,universityLiftTerrain,universityNativeSeaCut,vilhonkatuCut} from './university-public-geometry.js'
+import {universityA as a,universityB as b,universityBThreshold,universityF as f,universityFBearing as fBearing,universityBank as bank,universityEntranceEvidence as doors,universityStation as station,universityPublicPackMatches} from './university-public-fit.js'
 
-const vestibule=[[71.64,5.94,-257.46],[74.43,8.71,-254.99]] as const
-const fitVilhonkatuThreshold=(tile:Tile)=>cutStreetShell(tile,{
-  owner:b.recessOwner,tile:b.shellTile,sourceFaces:b.faces,sourceSha256:b.sha256,boxes:[vestibule],prisms:vilhonkatuTurn,
-})
+const vestibule=[
+  [[69.99,5.94,-255.79],[72.33,8.84,-255.03]],
+  [[73.66,5.94,-261.68],[74.38,8.91,-259.30]],
+] as const
+const vilhonkatuShell={owner:b.recessOwner,tile:b.shellTile,sourceFaces:b.faces,sourceSha256:b.sha256}
+async function fitVilhonkatuThreshold(tile:Tile){
+  const openings=await cutStreetShell(tile,{...vilhonkatuShell,boxes:vestibule})
+  return cutStreetShell(openings,{...vilhonkatuShell,faceIds:[57,58,59],boxes:[[[66.21,5.94,-267.75],[74.06,6.47,-255.56]]]})
+}
 const roomCut=()=>{
   const [x,,z]=bank.to,[u,y,v]=bank.landing,r=Math.hypot(u-x,v-z),dx=(u-x)/r,dz=(v-z)/r
   const right=-dz,back=dx
@@ -69,8 +74,7 @@ export function createUniversityPublicPortals(quality:'high'|'light',packed:Stat
     terrainCut:(x?:number,z?:number,size=0)=>{
       const tile=(x0:number,x1:number,z0:number,z1:number)=>x===undefined||z===undefined||
         !(x>x1||x+size<x0||z>z1||z+size<z0)
-      let glsl=tile(71.61,74.53,-259.55,-255.32)
-        ?'if(worldPos.x>71.61&&worldPos.x<74.53&&worldPos.z<-255.32&&worldPos.z>-259.55)discard;':''
+      let glsl=vilhonkatuCut.terrain(x,z,size)
       if(kaisa&&tile(85.83,88.76,-155.10,-149.8)){
         glsl+='{float uvx=worldPos.x-87.16,uvz=worldPos.z+160.26;'
         glsl+='float au=(uvx-.05*uvz)/1.0025,av=(uvz+.05*uvx)/1.0025;'
@@ -82,12 +86,12 @@ export function createUniversityPublicPortals(quality:'high'|'light',packed:Stat
           float fw=dot(fp,vec2(${dz},${dx})),fs=dot(fp,vec2(-(${dx}),${dz}));
           if(abs(fw)<1.345&&fs>.15&&fs<13.18&&worldPos.y<11.46)discard;}`
       }
-      return glsl+vilhonkatuRamp.terrain(x,z,size)+universityLiftTerrain(kaisa,x,z,size)+(opintoputki?opintoputkiTerrainCut(x,z,size):'')+(east?universityEastTerrainCut(x,z,size):'')+(fennia?fenniaTerrainCut(x,z,size):'')
+      return glsl+universityLiftTerrain(kaisa,x,z,size)+(opintoputki?opintoputkiTerrainCut(x,z,size):'')+(east?universityEastTerrainCut(x,z,size):'')+(fennia?fenniaTerrainCut(x,z,size):'')
     },
   }
   const physical:StreetPortal[]=[{
     ...common,label:'B',entrance:doors.B.id,streetName:doors.B.place,
-    threshold:{point:b.door,halfWidth:1.105,outward:Math.PI},
+    threshold:universityBThreshold,
     streetStart:b.sidewalk,streetStartBearing:0,facadeHalfWidth:1.17,pavementApron:.89,
   }]
   if(kaisa)physical.push({

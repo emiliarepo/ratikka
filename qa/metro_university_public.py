@@ -46,15 +46,10 @@ with chromium() as c:
       const upper=p.at(-3),lower=p.at(-2)
       const blend=t=>upper.map((x,i)=>x+(lower[i]-x)*t)
       const list=[
-        ['threshold',[72.93,6.035,-255.86],.14,false,.16],
-        ['vestibule',p[2],.17,true,.13],
-        ['turn',p[3],.16,false,.13],
-        ['ramp',p[4],.18,true,.26],
-        ['hall-level',p[5],.21,false,.16],
-        ['hall-toe',p[6],.21,false,.16],
-        ['retail-sightline',p[7],.22,true,.15],
-        ['outside-bank-turn',p[8],.18,false,.15],
-        ['head-approach',p[9],.19,false,.15],
+        ['threshold',[p[1][0],p[1][1],p[1][2]-.27],.14,false,.16],
+        ...p.slice(2,-3).map((q,i)=>[['vestibule','turn','lift-corridor','return','stair-head','stair-middle',
+          'stair-foot','landing','bend','hall-toe','retail-sightline','outside-bank-turn','head-approach'][i],
+          q,.16,[0,4,5,6,10].includes(i),.15]),
         ['bank-head',upper,.16,true,.19],
         ['bank-middle',blend(.5),.19,true,.29],
         ['bank-foot',lower,.22,true,.22],
@@ -64,7 +59,7 @@ with chromium() as c:
     }""")
     try:
         rows=data['list']
-        route_walk(page,rows[:8] if args.hall_only else rows,shot)
+        route_walk(page,rows[:-4] if args.hall_only else rows,shot)
         if not args.hall_only:
             turn=[dict(r,name='return-'+r['name'],capture=False) for r in rows[:-1][::-1]]
             turn.append(dict(name='street-return',point=data['street'],radius=.26,capture=True,heightTolerance=.17))

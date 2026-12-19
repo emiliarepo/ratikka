@@ -93,7 +93,8 @@ export type NativeStreetAdmission =
   | {readonly mode:'none'}
 
 function tuples(door:StreetThreshold){
-  return [door.point[0],door.point[1],door.point[2],door.outward,door.halfWidth] as const
+  const c=door.corner
+  return [...door.point,door.outward,door.halfWidth,...c?[...c.point,c.outward,c.halfWidth]:[]]
 }
 function sameIds(a:readonly string[]|undefined,b:readonly string[]|undefined){
   const first=a??[],second=b??[]
@@ -168,7 +169,8 @@ export function bindNativeStreetDoors(
   for(const door of produced){
     const exact=expected.get(door.entrance)
     if(!exact||exact.station!==door.station||exact.label!==door.label||exact.surfaceKey!==door.surfaceKey||
-       exact.threshold.secondOffset!==door.threshold.secondOffset||!tuples(exact.threshold).every((number,i)=>number===tuples(door.threshold)[i])||
+       exact.threshold.secondOffset!==door.threshold.secondOffset||!!exact.threshold.corner!==!!door.threshold.corner||
+       !validApertures(door.threshold)||!tuples(exact.threshold).every((number,i)=>number===tuples(door.threshold)[i])||
        !sameIds(exact.supersedes,door.supersedes)||!sameIds(exact.replaces,door.replaces))
       throw Error('Unreviewed native Metro geometry: '+door.entrance)
     expected.delete(door.entrance)
