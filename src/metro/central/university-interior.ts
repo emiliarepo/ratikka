@@ -3,6 +3,7 @@ import type {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {add,dist,dot,normal,point,sub,unit,type Plan} from '../access/passage.js'
 import {paint} from '../stations/finishes.js'
+import {stationName,exitBoard,signSymbol} from '../stations/wayfinding.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {universityEast} from './university-east.js'
 import {universityBank,universityHallPlan as plan,universityPublicLevels} from './university-public-fit.js'
@@ -19,31 +20,36 @@ const opposite=(axis:Plan):Plan=>[-axis[0],-axis[1]]
 type Paint=CanvasRenderingContext2D
 
 function neon(c:Paint){
-  const palette=['#51eeef','#f99f47','#aaff49','#599aff','#ff544a','#906efa']
+  const palette=['#188aff','#59ff51','#ff3c22','#eec638','#264fff','#ff3616','#66fa49']
   const bg=c.createLinearGradient(0,0,0,512)
-  bg.addColorStop(0,'#263147');bg.addColorStop(.52,'#0c1834');bg.addColorStop(1,'#345372')
+  bg.addColorStop(0,'#1c1a21');bg.addColorStop(.52,'#090e19');bg.addColorStop(1,'#243347')
   c.fillStyle=bg;c.fillRect(0,0,2048,512)
-  for(let i=0;i<18;i++){
-    const x=41+i*113,y=212+81*Math.cos(i*1.6),r=28+i*29%64,start=i*.97
-    c.strokeStyle=c.shadowColor=palette[i%6]
-    c.beginPath()
-    if(i%4===2||i%4===1){
-      c.moveTo(x-71,y-71)
-      c.lineTo(x-71,y+52);c.lineTo(x+37,y+52)
-      c.lineTo(x+37,y+98);c.lineTo(x+106,y+98)
-    }else c.arc(x,y,r,start,start+Math.PI*(i%3===0?2:1.26))
-    for(const glow of [38,13,3]){
-      c.shadowBlur=glow;c.lineWidth=glow===3?3:5;c.stroke()
+  for(const depth of [2,1,0]){
+    c.save()
+    c.globalAlpha=depth===0?1:.21/depth
+    c.scale(1/(1+depth),1/(1+depth))
+    for(let i=0;i<17*(1+depth);i++){
+      const x=54+i*122,y=(1+depth)*229+105*Math.cos(i*1.6)+depth*64
+      const a=i*1.291
+      c.strokeStyle=c.shadowColor=palette[i%7]
+      c.beginPath()
+      if(i%5<3){
+        const dx=91*Math.cos(a),dy=91*Math.sin(a)
+        c.moveTo(x-dx,y-dy);c.lineTo(x+dx,y+dy)
+      }else c.arc(x,y,46+i*17%61,a,a+Math.PI*(i%4===0?1.83:.59))
+      for(const size of [54,23,9]){
+        c.shadowBlur=size;c.lineWidth=size===9?5:7;c.stroke()
+      }
+      c.strokeStyle='#fffcfb';c.lineWidth=2.2;c.stroke()
     }
-    c.strokeStyle='#fffcfb';c.lineWidth=1.6;c.stroke()
+    c.restore()
   }
-  c.shadowBlur=0
   for(let x=0;x<2048;x+=256){
     c.fillStyle='#fffded18';c.fillRect(x+6,0,16,512)
     c.fillStyle='#bccfcf';c.fillRect(x,0,4,512)
     c.fillStyle='#171d2d';c.fillRect(x+4,0,3,512)
   }
-  for(const y of [30,431,483]){
+  for(const y of [14,431,483]){
     c.fillStyle='#e7f6ff99';c.fillRect(0,y,2048,3)
   }
 }
@@ -92,7 +98,11 @@ function windowDisplay(c:Paint){
       for(let x=0;x<1024;x+=58){c.fillStyle='#ffe48c';c.fillRect(x,base,24,10)}
     }
     if(i===1){
-      c.fillStyle='#cfb287';c.fillRect(0,y+139,1024,132)
+      c.fillStyle='#ae783b';c.fillRect(0,y+82,1024,190)
+      c.fillStyle='#e7dcb6';c.fillRect(0,y+92,1024,22)
+      for(let j=0;j<15;j++){
+        c.fillStyle='#1978b6';c.fillRect(j*45,y+92,23,22)
+      }
       for(let j=0;j<4;j++){
         const x=126+j*191
         c.fillStyle='#2e3031';c.fillRect(x,y+143,177,106)
@@ -106,6 +116,18 @@ function windowDisplay(c:Paint){
       for(let x=0;x<1024;x+=14)c.fillRect(x,y+365,3,147)
       c.fillStyle='#272525';c.fillRect(738,y+282,138,66)
       c.fillStyle='#b9ccdb';c.fillRect(747,y+289,120,51)
+      for(let row=0;row<3;row++){
+        const d=y+343+row*57
+        c.fillStyle='#292525';c.fillRect(26,d-61,524,61)
+        c.fillStyle='#ffd994';c.fillRect(35,d-60,499,4)
+        for(let j=0;j<8;j++){
+          c.beginPath();c.ellipse(69+62*j,d-21,23,16+j%5,.17,0,Math.PI*2)
+          c.fillStyle=j%3?'#dca155':'#eec985';c.fill()
+          c.fillStyle='#63814b';c.fillRect(45+j*62,d-20,44,5)
+          c.fillStyle='#fff4c4';c.fillRect(52+j*62,d-14,35,3)
+        }
+        c.fillStyle='#ecd6b6';c.fillRect(28,d-3,521,4)
+      }
     }
     if(i===2){
       c.fillStyle='#363e40';c.fillRect(0,y+90,209,422)
@@ -178,8 +200,8 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   const shop=textured(1024,2048,windowDisplay),glass=textured(2048,512,neon),polish=textured(1024,512,mirror)
   const head=new Batch(([s,h,w])=>point(at(s,w),hall+h))
   const lower=new Batch(([s,h,w])=>point(island(s,w),platform+h))
-  for(const [i,brand,from,to] of [[1,2,1,13],[1,0,13.2,20.84],[2,1,.4,11.8],[5,0,.4,7.6],
-    [6,3,.2,9],[12,3,.2,5.1],[15,3,.3,11.4],[16,0,.1,10],[18,2,4.2,21.6]]){
+  for(const [i,brand,from,to] of [[1,2,1,13],[1,0,13.2,20.84],[2,3,.4,11.8],[3,3,.16,6.53],[4,2,.22,7.63],[5,0,.4,7.6],
+    [6,3,.2,9],[12,3,.2,5.1],[15,3,.3,11.4],[16,1,.1,10.8],[17,0,.25,6.87],[18,2,4.2,21.6]]){
     const dir=unit(plan[i],plan[(i+1)%plan.length]),depth=normal(dir)
     const p=(s:number,y:number,d=.08)=>point(add(add(plan[i],dir,s),depth,-d),hall+y)
     const span=to-from,count=Math.ceil(span/6.4)
@@ -205,7 +227,11 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
       art.quad(p(from,y,d),p(to,y,d),p(to,y+h,d),p(from,y+h,d),c)
       art.quad(p(from,y,d),p(to,y,d),p(to,y,0),p(from,y,0),ink)
     }
-    if(i===2){
+    if(i===4){
+      const tube=(a:number,b:number,h:number)=>art.quad(p(a,h,.161),p(b,h,.161),p(b,h+.039,.161),p(a,h+.039,.161),0xfffce9,[1.8,1.8,1.01,1.01])
+      for(let j=0;j<4;j++)tube(.43+j*1.76,1.9+j*1.76,2.211)
+    }
+    if(i===16){
       for(const s of [1.32,2.74,4.16,5.58,7]){
         const [x,z]=xy(p(s,0,.67))
         art.box(x,hall,z,.44,.03,.44,ink)
@@ -240,6 +266,21 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     head.box(-2.63,.005,w,.43,.009,.88,0x78797a)
     for(let i=0;i<6;i++)head.box(-2.82+i*.071,.015,w,.023,.004,.849,steel)
   }
+  release.push(polished(shop,group,[1,0],`
+    vec3 n = normalize(cross(dFdx(eyeRay),dFdy(eyeRay)));
+    vec3 ray = reflect(normalize(eyeRay),n);
+    float angle = clamp(1.-abs(dot(ray,n)),.0,1.);
+    float panel = fract(vMapUv.y*4.);
+    float window = 1.-smoothstep(.793,.844,panel);
+    vec3 hit = ray*6.9+eyeRay;
+    float lamp = exp(-8.*abs(hit.y-2.67));
+    float fascia = exp(-13.*abs(hit.y-2.23))*(.44+.56*smoothstep(-.4,.4,sin(hit.x*1.92+hit.z*.27)));
+    float iron = 1.-smoothstep(.007,.029,abs(fract((hit.z+hit.x)*.52)-.5));
+    float dusk = .34+.47*pow(angle,2.);
+    vec3 glass = vec3(.12,.12,.103)+lamp*vec3(.48,.47,.44)+fascia*vec3(.19,.035,.01);
+    outgoingLight *= .78+.23*smoothstep(.03,.24,panel);
+    outgoingLight += window*dusk*(glass*(1.-iron*.61)+vec3(.038,.042,.049)*sin(hit.z*4.-hit.x));
+  `))
   const hsl=textured(256,512,c=>{
     c.fillStyle='#0a63ab';c.fillRect(0,0,256,512)
     c.fillStyle='white';c.font='bold 30px Arial';c.fillText('HSL',22,53);c.fillText('HRT',22,88)
@@ -253,7 +294,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     c.fillStyle='#d0d5c9';c.fillRect(35,438,180,29)
     c.fillStyle='#ced5db';c.fillRect(0,476,256,36)
   })
-  for(const [s,w] of [[-6.15,5.01],[-9.6,4.75]]){
+  for(const [s,w] of [[-5.21,6.45],[-7.6,5.45]]){
     head.box(s,0,w,.63,1.85,.85,0xf5f2ea)
     const display=(x:number,y:number)=>point(at(s+x,w-.435),hall+y)
     hsl.quad(display(.3,.09),display(-.3,.09),display(-.3,1.827),display(.3,1.827),white)
@@ -270,20 +311,23 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   const main=-4.5
   head.box(main,2.53,.61,.144,.70,8.47,ink)
   for(const w of [-2.73,3.96])head.box(main,3.21,w,.04,.46,.04,steel)
+  const hallSigns=textured(1536,320,c=>{
+    c.fillStyle='#f6fbff';c.fillRect(0,0,1536,320)
+    c.save();c.translate(62,0)
+    stationName(c,0,80,'Helsingin yliopisto','Helsingfors universitet',1474,25)
+    c.restore()
+    signSymbol(c,'M',0,0,63,80)
+    signSymbol(c,'camera',1409,81,62,79)
+    signSymbol(c,'tickets',1473,81,63,79)
+    stationName(c,160,80,'Helsingin yliopisto','Helsingfors universitet',1536,26)
+    exitBoard(c,240,80,['A C D F G','Kaisaniemenkatu','Kajsaniemigatan',['tram','bus']],'↑',0,970,59,true)
+    exitBoard(c,240,80,['B E','Vilhonkatu','Vilhelmsgatan'],'→',970,566,59,true)
+  })
   for(const k of [-1,1]){
-    const dir=k===-1?axis:opposite(axis)
-    sign.face(at(main+k*.075,.61),dir,hall+2.882,8.403,.315,'name')
-    if(k===-1){
-      const bottom=hall+2.56
-      const strip=(w:number,y:number)=>point(at(main-.08,w),bottom+y)
-      art.quad(strip(-3.59,0),strip(4.81,0),strip(4.81,.313),strip(-3.59,.313),0xf1f6fc)
-      sign.face(at(main-.086,3.86),dir,hall+2.566,1.8,.292,'lift')
-      sign.face(at(main-.086,-2.9),dir,hall+2.566,1.31,.292,'tickets')
-    }else{
-      sign.face(at(main+.076,2.67),dir,hall+2.56,4.23,.316,['A C D F G','Kaisaniemenkatu','Kajsaniemigatan','↑'])
-      sign.face(at(main+.076,-1.53),dir,hall+2.56,4.08,.316,['B E','Vilhonkatu','Vilhelmsgatan','→'])
-    }
+    const face=(w:number,y:number)=>point(at(main+k*.077,.61-k*w),hall+y)
+    hallSigns.quad(face(-4.2,2.56),face(4.2,2.56),face(4.2,3.197),face(-4.2,3.197),white,undefined,1,.496,k===-1?.502:.002)
   }
+  release.push(hallSigns.finish(group))
   for(const w of universityBank.lifts){
     for(const [batch,dir] of [[head,-1],[lower,1]] as const){
       const offset=dir<0?.153:.216
@@ -294,6 +338,17 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
         batch.box(dir*(offset+.037),.005,d,.019,.082,.086,ink)
       }
       batch.box(dir*offset,2.267,w,.069,.439,1.843,0x686967)
+      for(let j=0;j<8;j++){
+        const s=dir*(offset+.013),u=w-.875+.25*j
+        batch.box(s,2.71,u,.04,dir>0?.87:.5,.25,[0x322d2a,0x2d2926,0x34322e,0x3c3a36][j%4])
+      }
+      for(const side of [-1,1]){
+        const u=w+side*.836,s=dir*(offset+.06)
+        batch.box(s,0,u,.064,.834,.092,0x49484a)
+        batch.box(s,.82,u,.076,.073,.102,steel)
+        batch.box(s,.893,u,.056,.17,.086,ink)
+        batch.box(s+dir*.036,.921,u,.026,.057,.063,0x4abde6)
+      }
       batch.box(dir*(offset+.05),2.56,w,.036,.13,1.843,0xe23823)
       batch.box(dir*(offset+.05),2.278,w,.018,.026,1.843,white)
       batch.box(dir*(offset+.046),2.29,w,.019,.242,1.843,0xeee9e2)
@@ -375,7 +430,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
       const inward=w<0?1:-1
       const tile=(s:number,h:number)=>lining(s,w,h)
       const panel=(s:number,h:number)=>lining(s,w+inward*.024,h)
-      art.quad(tile(a,.06),tile(b,.06),tile(b,3.47),tile(a,3.47),0x223147)
+      if(w<0)art.quad(tile(a,.06),tile(b,.06),tile(b,3.47),tile(a,3.47),0x223147)
       art.quad(panel(a,.09),panel(a+.046,.09),panel(a+.046,3.43),panel(a,3.43),steel)
       for(const h of [.49,.98,2.95])art.quad(panel(a,h),panel(b,h),panel(b,h+.04),panel(a,h+.04),steel)
       const s=a+(b-a)*.49
@@ -390,6 +445,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
         const d=2.25*j/half,e=2.25*(j+1)/half
         polish.quad(panel(d,a),panel(d,b),panel(e,b),panel(e,a),0x6a7399,[.63,.69,.78,.62],.54,.2,.2*j)
       }
+      if(a<5.4)continue
       for(const z of [.138,.192]){
         const w=-1.44+z*k
         art.quad(lining(a,w,3.3),lining(b,w,3.3),lining(b,w,3.48),lining(a,w,3.48),z>.15?0x942f22:steel)
@@ -397,12 +453,21 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
       const w=-1.35+2.19*k
       art.quad(lining(a,w,2.9),lining(b,w,2.9),lining(b,w,2.968),lining(a,w,2.968),white,[1.34,1.45,1.38,1.39])
     }
+    for(const [w,half] of [[-2.93,.405],[-1.59,.405],[-.02,.635]])for(const k of [-1,1]){
+      const green=w!==-.02
+      const rail=(s:number,h:number)=>lining(s,w+k*(half+.08),h)
+      const glow=green?0x3bff9a:0xfff3cf
+      art.quad(rail(a,.262),rail(b,.262),rail(b,.281),rail(a,.281),glow,[1.78,1.52,1.57,1.97])
+      art.quad(rail(a,.281),rail(b,.281),rail(b,.426),rail(a,.426),green?0x244136:0x736e65,[2,2,.56,.58])
+    }
+    if(a<5.4)continue
     const led=(s:number,w:number,h:number)=>lining(s,-1.44+w,h)
     art.quad(led(a,-.148,3.307),led(b,-.148,3.307),led(b,.148,3.307),led(a,.148,3.307),ink)
     art.quad(led(a+.042,-.13,3.30),led(b-.042,-.13,3.3),led(b-.042,.13,3.3),led(a+.042,.13,3.3),0xf7fbff,[1.43,1.42,1.39,1.36])
     for(const w of [-.172,.172])art.quad(led(a,w,3.44),led(a+.029,w,3.44),led(a+.029,w,3.87),led(a,w,3.87),steel)
   }
-  for(const w of [-3.572,.849])for(let i=0;i<4;i++){
+  for(let i=0;i<4;i++){
+    const w=-3.572
     const a=1.25+i*(run-2.5)/4,b=a+(run-2.5)/4
     const p=(s:number,h:number)=>point(at(s,w),bankY(s)+h)
     glass.quad(p(a,.52),p(b,.52),p(b,2.89),p(a,2.89),white)
@@ -419,6 +484,26 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
       line(s+.356+d,h+1.01,s+.356+d,h+1.48)
     }
   }
+  const canopy=new Batch(([s,h,w])=>point(at(s,w),hall+h))
+  for(let i=0;i<5;i++){
+    const s=i*1.12,t=s+1.12
+    const cap=(u:number,v:number,h=0):Point=>[u,bankY(u)-hall+3.157-.49*v*v+h,-1.35+2.21*v]
+    for(let k=-8;k<8;k++){
+      const l=k/8,r=l+.125
+      canopy.quad(cap(s,l),cap(t,l),cap(t,r),cap(s,r),0x6bb2ab)
+      head.quad(cap(s,l,-.018),cap(s+.065,l,-.018),cap(s+.065,r,-.018),cap(s,r,-.018),0x283532)
+      if(k===-1||k===0)
+        head.quad(cap(s,l,.009),cap(t,l,.009),cap(t,r,.009),cap(s,r,.009),0x5d6866)
+    }
+    for(const k of [-1,1]){
+      const w=-1.35+k*2.205
+      const glass=(u:number):Point=>[u,bankY(u)-hall+.1,w]
+      canopy.quad(glass(s),glass(t),cap(t,k),cap(s,k),0x5c9895)
+      head.box(s+.016,bankY(s)-hall+.14,w,.035,2.52,.037,steel)
+      head.quad(cap(s,k),cap(t,k),cap(t,k,-.09),cap(s,k,-.09),0x24302f)
+    }
+  }
+  release.push(canopy.finish(group,.32))
   const [open,close]=universityEast.hallOpening.map(p=>dot(sub(p,top),axis)).sort((a,b)=>a-b)
   for(const [k,length] of [[-3.61,24.47],[universityBank.liftEdge,23.46]]){
     const dir=Math.sign(k),edge=k+dir*.018
@@ -488,9 +573,9 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   release.push(strip.finish(group))
   sign.face(island(beam-.1,.44),walk,platform+2.775,7.82,.582,'platform')
   const redSurface=typeof document==='undefined'?undefined:paint(512,512,c=>{
-    c.fillStyle='#9e4735';c.fillRect(0,0,512,512)
+    c.fillStyle='#78483a';c.fillRect(0,0,512,512)
     for(let i=0;i<512;i+=64)for(let j=0;j<512;j+=64){
-      c.fillStyle='#ca603c';c.fillRect(i,j,63,63)
+      c.fillStyle='#a65943';c.fillRect(i,j,63,63)
     }
     for(let i=0;i<4800;i++){
       c.fillStyle=i%2?'#f6c6854a':'#69361955'
@@ -502,19 +587,29 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   redStone.quad(tile(.23,-3.61),tile(17.6,-3.61),tile(17.6,universityBank.liftEdge),tile(.23,universityBank.liftEdge),0xfff5e9,[.61,.94,.91,.64],7.23,3.48)
   for(let s=1.5;s<17.5;s+=2.4)for(let w=-3.3;w<4.7;w+=1.92)
     lower.box(s,.006,w,.303,.003,.303,0x626264)
-  lower.box(8.92,.008,.56,17.29,.004,.293,0x9d958d)
-  for(const w of [-3.33,4.45])lower.box(13.71,.008,w,7.78,.004,.044,0xbb6a43)
+  lower.box(10.65,.008,.56,.293,.004,8.48,0x81776f)
+
   release.push(art.finish(group),head.finish(group),lower.finish(group))
   return {finish(){
     release.push(()=>redSurface?.dispose(),polished(redStone,group,[...walk],`
       vec2 p = vMapUv*2.4;
       vec2 hit = p+eyeRay.xz*3.47/max(.06,-eyeRay.y);
       vec2 uv = abs(fract((hit-vec2(1.,-.51))/vec2(2.08,1.98))-.5);
-      float led = smoothstep(.16,.47,uv.x)*smoothstep(.2,.48,uv.y);
+      float led = smoothstep(.2,.47,uv.x)*smoothstep(.27,.48,uv.y);
       float edge = 1.-smoothstep(.01,.65,abs(hit.y+.04));
       float side = 1.-smoothstep(.1,.77,abs(abs(hit.y-.56)-4.31));
-      float glare = .007+.092*pow(1.-abs(normalize(eyeRay).y),2.);
+      float glare = .007+.049*pow(1.-abs(normalize(eyeRay).y),2.);
+      float bank = -p.x/min(-.016,eyeRay.x);
+      float point = p.y+bank*eyeRay.z;
+      float falling = abs(eyeRay.y*bank);
+      float rail = abs(fract((point+.72)/1.44)-.5);
+      float green = (1.-smoothstep(.0,.073,abs(rail-.29)))*(1.-smoothstep(1.,3.4,falling));
+      green *= (1.-smoothstep(1.5,2.3,abs(point+1.36)))*smoothstep(.02,.24,falling);
+      float fixture = exp(-30.*dot(uv-.5,uv-.5))*(1.-smoothstep(11.,14.,hit.x))*smoothstep(-1.,1.,hit.x);
+      float border = 1.-smoothstep(.1,2.67,abs(abs(p.y-.65)-4.31));
+      outgoingLight *= .89+.038*sin(p.x*3.)+.06*cos(p.y*3.)-.36*border*(1.-smoothstep(10.,15.,p.x));
+      outgoingLight += vec3(.018,.077,.048)*green+.037*fixture*vec3(.99,.88,.81);
       outgoingLight += glare*(vec3(.59,.53,.44)*led+vec3(.1,.52,.21)*edge+vec3(.48,.32,.16)*side);
-    `),sign.finish(group),hsl.finish(group),ads.finish(group),shop.finish(group),polish.finish(group),glass.finish(group),dial.finish(group,.998),timetable.finish(group))
+    `),sign.finish(group),hsl.finish(group),ads.finish(group),polish.finish(group),glass.finish(group),dial.finish(group,.998),timetable.finish(group))
   },dispose(){release.forEach(f=>f())}}
 }

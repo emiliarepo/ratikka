@@ -311,3 +311,35 @@ export function mirrorCeiling(group:Group,axis:readonly number[],at:(s:number,w:
   `)
   return ()=>{done();label?.dispose()}
 }
+
+export function brushedSteel(group:Group){
+  group.traverse(mesh=>{
+    if(!(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial)||mesh.material.transparent||mesh.material.map)return
+    mesh.material.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 steelPosition;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>',`
+        #include <begin_vertex>
+        steelPosition = (modelMatrix*vec4(position,1.)).xyz;
+        `)
+      shader.fragmentShader='varying vec3 steelPosition;\n'+shader.fragmentShader.replace(
+        '#include <opaque_fragment>',`
+        vec3 n = normalize(cross(dFdx(steelPosition),dFdy(steelPosition)));
+        vec3 d = normalize(steelPosition-cameraPosition);
+        vec3 ray = reflect(d,n);
+        vec3 colour = outgoingLight;
+        float value = max(max(colour.r,colour.g),colour.b);
+        float neutral = 1.-smoothstep(.043,.21,value-min(min(colour.r,colour.g),colour.b));
+        float brushed = neutral*smoothstep(.011,.09,value)*(1.-smoothstep(.49,.81,value));
+        float x = dot(steelPosition.xz+ray.xz*4.1,vec2(.89975,.43641));
+        float y = steelPosition.y+.36+2.25*ray.y;
+        float gloss = .59+.19*cos(1.33*x)+.13*sin(6.6*x)+.09*sin(9.71*x+.31*y);
+        float bars = abs(fract(.33*x)-.5);
+        float lamp = exp(-28.*bars)+.18*pow(abs(sin(y*3.77+.16*x)),21.);
+        float green = exp(-8.*abs(.33-bars))*(.34+.31*cos(.83*x));
+        vec3 polished = colour*gloss + vec3(.96,.91,.82)*lamp*.22 + vec3(.028,.08,.056)*green;
+        polished *= 1.-.56*(1.-smoothstep(.0,.54,min(abs(steelPosition.y+22.),abs(steelPosition.y+.36))));
+        outgoingLight = mix(colour,polished,brushed);
+        #include <opaque_fragment>`)
+    }
+  })
+}
