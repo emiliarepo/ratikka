@@ -38,6 +38,9 @@ export function polishedFloor(group:Group,world:World,surface:Surface){
         float ceiling=spot(abs(az-13.81)-1.67,.33);
         float run=.72+.28*cos(hit.x*4.189)*exp(-.12*abs(ray.x));
         lamps+=span*run*vec3(.39,.42,.49)*(ceiling+.24*spot(az-13.81,2.4));
+        vec2 soffit=deck+3.45*ray;
+        float head=band(soffit.y,-4.78,4.78)*band(soffit.x,8.74,13.95);
+        lamps+=head*vec3(.67,.62,.56)*(.24+spot(soffit.x-13.62,.36)*pow(abs(cos(soffit.y*1.487)),18.));
         vec2 rim=deck+2.55*ray;
         float corner=band(rim.x,32.,77.);
         float fascia=spot(abs(rim.y)-8.4,.77)*corner;

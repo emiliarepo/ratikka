@@ -184,7 +184,7 @@ export function cavern(room:PlatformInterior){
             const f=(z:number):Point=>[x,4.15,z]
             ends.quad(p,q,f(q[2]),f(p[2]),0xa29483,[.34,.34,.18,.18])
           }else if(across&&(x===west||x===east)){
-            const at=(z:number):Point=>[x,vaultHeight(x,z,inner,false),z]
+            const at=(z:number):Point=>[x,x===west&&Math.abs(z)<4.8?3.48:vaultHeight(x,z,inner,false),z]
             if(j<0||p[1]!==at(p[2])[1]||q[1]!==at(q[2])[1]){
               const d=(z:number)=>.56+.42*pulse((Math.abs(z)-9.8)/2)
               ends.quad(p,q,at(q[2]),at(p[2]),0xbcb2a2,[d(p[2]),d(q[2]),.49,.49])

@@ -4,21 +4,34 @@ import {exitBanks,exitBoard,fitText,liftPair,signSymbol,stationName} from '../st
 import type {PlatformInterior} from '../stations/interior.js'
 
 const labels=['terminal','health','liftsWest','liftsEast','narinkka','salomonkatu',
-  'guide','blue','leaf','dusk','liftPair','enamel','exit','recycle','city'] as const
+  'westExit','guide','blue','leaf','dusk','liftPair','enamel','exit','exitDown','recycle','city'] as const
 type Print=(typeof labels)[number]
 
+export const healthHeight=152
+
 export function healthBoard(c:CanvasRenderingContext2D){
-  c.fillStyle='#10141d';c.fillRect(0,0,1024,176)
+  c.fillStyle='#07090d';c.fillRect(0,0,1024,healthHeight)
   c.textAlign='left';c.textBaseline='alphabetic'
-  c.fillStyle='#ebfbff';c.shadowColor='#9eddf9';c.shadowBlur=6
-  c.font='112px Arial';fitText(c,'↑',27,123,136)
-  c.strokeStyle='#e3f7fc';c.lineWidth=4;c.strokeRect(165,25,244,126)
-  c.font='bold 41px Arial'
-  fitText(c,'Helsinki',183,76,207);fitText(c,'Helsingfors',183,126,207)
-  c.font='bold 32px Arial'
-  fitText(c,'Terveys- ja hyvinvointikeskus',443,49,562)
-  fitText(c,'Central för hälsa och välbefinnande',443,101,562)
-  fitText(c,'Health and Well-being Centre',443,148,562)
+  c.fillStyle=c.strokeStyle='#e2faff'
+  c.shadowColor='#69d1ff';c.shadowBlur=2.2
+  c.lineWidth=10
+  c.beginPath()
+  c.moveTo(41,81);c.lineTo(91,31);c.lineTo(141,81)
+  c.moveTo(91,30);c.lineTo(91,132)
+  c.stroke()
+  c.beginPath()
+  c.lineWidth=5
+  c.moveTo(190,26);c.lineTo(411,26);c.lineTo(411,102)
+  c.quadraticCurveTo(411,124,389,124);c.lineTo(317,124)
+  c.quadraticCurveTo(305,124,300.5,132)
+  c.quadraticCurveTo(296,124,284,124);c.lineTo(212,124)
+  c.quadraticCurveTo(190,124,190,102);c.closePath();c.stroke()
+  c.font='bold 34px Arial'
+  fitText(c,'Helsinki',208,70,185);fitText(c,'Helsingfors',208,105,185)
+  c.font='bold 31px Arial'
+  fitText(c,'Terveys- ja hyvinvointikeskus',452,44,553)
+  fitText(c,'Central för hälsa och välbefinnande',452,85,553)
+  fitText(c,'Health and Well-being Centre',452,126,553)
 }
 
 function poster(c:CanvasRenderingContext2D,key:'blue'|'leaf'|'dusk'|'city'){
@@ -84,7 +97,7 @@ export function graphics({group,frame:{world},line,station}:PlatformInterior){
       text('Linja-autoasema  Busstation',228,287,61,white,762)
     }else if(key==='health'){
       rect(0,0,1024,h,'#10141d')
-      frame(1024,176)
+      frame(1024,healthHeight)
       healthBoard(c)
     }else if(key==='guide'){
       rect(0,0,1024,h,'#f2ebd6')
@@ -103,10 +116,10 @@ export function graphics({group,frame:{world},line,station}:PlatformInterior){
       rect(0,0,1024,h,ink)
       frame(192,256)
       poster(c,key)
-    }else if(key==='exit'){
+    }else if(key==='exit'||key==='exitDown'){
       rect(0,0,1024,h,'#009b84')
       frame(768,384)
-      text('↑',32,160,287,white,227)
+      text(key==='exit'?'↑':'↓',32,162,287,white,227)
       rect(312,63,86,254,white)
       c.fillStyle=white;c.beginPath();c.arc(518,106,29,0,Math.PI*2);c.fill()
       c.strokeStyle=white;c.lineWidth=28;c.lineJoin='round'
@@ -122,6 +135,16 @@ export function graphics({group,frame:{world},line,station}:PlatformInterior){
       text('Kiitos!  Tack!',512,h*.86,108,'#206344',956)
     }else if(key==='liftPair'){
       liftPair(c,h,station.fi,station.sv)
+    }else if(key==='westExit'){
+      const cell=h/2
+      rect(0,0,1024,cell,'#d91f20')
+      rect(0,cell,1024,cell,white)
+      const x=1024-3*cell
+      text('Ulos A–C',x-2.61*cell,1.31*cell,.47*cell,ink,2.44*cell)
+      text('Ut  Exit',x-2.61*cell,1.77*cell,.4*cell,ink,2.44*cell)
+      signSymbol(c,'taxi',x,cell,cell)
+      signSymbol(c,'trunk',x+cell,cell,cell)
+      signSymbol(c,'tram',x+2*cell,cell,cell)
     }else if(key==='enamel'){
       stationName(c,0,h/2,station.fi,station.sv)
       rect(0,h/2,1024,h/2,white)
