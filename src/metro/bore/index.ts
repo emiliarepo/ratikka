@@ -31,9 +31,9 @@ function aggregate(){
   return map
 }
 
-function section(track:Track,start:number,end:number,hall:boolean,high:boolean,map:DataTexture,
+function section(group:Group,track:Track,start:number,end:number,hall:boolean,high:boolean,map:DataTexture,
                  entry?:Portal,exit?:Portal,junction?:ReturnType<typeof sidingBore>){
-  const group=new Group(),{world}=track
+  const {world}=track
   const solid=new Batch(world),rock=new Batch(p=>p,map)
   const box=solid.box.bind(solid)
   const branch=track===junction?.approach||track===junction?.departure
@@ -182,8 +182,7 @@ function section(track:Track,start:number,end:number,hall:boolean,high:boolean,m
     }
   }
   const release=[solid.finish(group),rock.finish(group)]
-  const centre=track.pose((start+end)/2)
-  return {group,centre,radius:(end-start)/2,dispose(){for(const free of release)free()}}
+  return ()=>{for(const free of release)free()}
 }
 
 export type BoreDrawChunk={
@@ -217,7 +216,7 @@ export function boreDrawPlan(directions:readonly Direction[],stations:readonly S
   return out
 }
 
-type CompiledBore=(ReturnType<typeof section>)&{readonly owner:BoreDrawChunk}
+type CompiledBore={readonly group:Group;readonly owner:BoreDrawChunk}
 const authoredBores=new WeakMap<object,{directions:readonly Direction[];stations:readonly Station[];group:Group;chunks:readonly CompiledBore[]}>()
 const authoredBoreObjects=new WeakSet<Object3D>()
 export const isCompiledBoreRail=(part:Object3D)=>authoredBoreObjects.has(part)
@@ -232,40 +231,55 @@ export function compiledBoreRail(source:object|undefined,directions:readonly Dir
   return {root:owner.group,group:chunk.group,a:chunk.owner.a,b:chunk.owner.b,hall:chunk.owner.hall}
 }
 
-export function createBores(directions:readonly Direction[],stations:readonly Station[],quality:'light'|'high',pocket?:TapiolaPocket){
+export function createBores(directions:readonly Direction[],stations:readonly Station[],quality:'light'|'high',
+                            pocket?:TapiolaPocket,build:'all'|'visible'='all'){
   const group=new Group(),map=aggregate()
   const plan=boreDrawPlan(directions,stations)
   const track=(id:number)=>plan.find(p=>p.direction===id)!.track
   const junction=pocket?sidingBore(pocket,track(0),track(1),map):undefined
-  const rails=junction?.rails.map(({track,from,to})=>
-    section(track,from,to,false,quality==='high',map,undefined,undefined,junction))??[]
+  const release=new Map<Group,()=>void>()
   if(junction){
     group.add(junction.group)
-    for(const rail of rails)junction.group.add(rail.group)
+    for(const {track,from,to} of junction.rails){
+      const rail=new Group()
+      junction.group.add(rail)
+      release.set(rail,section(rail,track,from,to,false,quality==='high',map,undefined,undefined,junction))
+    }
+  }
+  function compile({group,owner}:CompiledBore){
+    if(release.has(group))return
+    const {track,a,b,hall,entry,exit}=owner
+    release.set(group,section(group,track,a,b,!!hall,quality==='high',map,entry,exit,junction))
   }
   const chunks=plan.map(owner=>{
-    const {track,a,b,hall,entry,exit}=owner
-    const part=section(track,a,b,!!hall,quality==='high',map,entry,exit,junction)
-    group.add(part.group)
-    authoredBoreObjects.add(part.group)
-    return Object.freeze({...part,owner:Object.freeze(owner)})
+    const {track,a,b}=owner
+    const part=new Group(),centre=track.pose((a+b)/2),radius=(b-a)/2
+    group.add(part)
+    authoredBoreObjects.add(part)
+    const chunk=Object.freeze({group:part,centre,radius,owner:Object.freeze(owner)})
+    part.visible=build==='all'
+    if(part.visible)compile(chunk)
+    return chunk
   })
   authoredBoreObjects.add(group)
   const result={group,chunks:Object.freeze(chunks),
     update({x,y,z}:{x:number;y:number;z:number}){
+      if(!authoredBores.has(result))return
       if(junction)junction.group.visible=junction.visible(x,y)
-      for(const {group,centre,radius} of chunks){
+      for(const chunk of chunks){
+        const {group,centre,radius}=chunk
         group.visible=Math.abs(y-centre.y)<15&&Math.hypot(x-centre.x,z-centre.z)<190+radius
+        if(group.visible)compile(chunk)
       }
     },
     dispose(){
+      if(!authoredBores.delete(result))return
       group.removeFromParent()
       group.clear()
       junction?.dispose()
-      for(const rail of rails)rail.dispose()
-      for(const chunk of chunks)chunk.dispose()
+      for(const free of release.values())free()
+      release.clear()
       map.dispose()
-      authoredBores.delete(result)
     }
   }
   authoredBores.set(result,{directions,stations,group,chunks})
