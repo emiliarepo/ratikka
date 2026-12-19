@@ -1,6 +1,6 @@
 import {blueGlass,hallMaterials,pillar,validator} from './materials.js'
 import {healthCentre} from './health-centre.js'
-import {healthBoard} from './graphics.js'
+import {healthBoard,healthHeight} from './graphics.js'
 import {paint} from '../stations/finishes.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {busHall} from './bus-hall.js'
@@ -147,11 +147,11 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
     }
     if(i%3===0)textures.shadow(s,a[1],high+.014,.94,.87)
   }
-  const health=typeof document==='undefined'?undefined:paint(1024,176,healthBoard)
+  const health=typeof document==='undefined'?undefined:paint(1024,healthHeight,healthBoard)
   const badge=new Batch(kamppiWorld,health)
-  structural.box(-4.52,high+2.807,-3.81,3.45,.627,.112,0x141923)
-  badge.quad([-6.2,high+2.82,-3.743],[-2.84,high+2.82,-3.743],[-2.84,high+3.42,-3.743],[-6.2,high+3.42,-3.743],0xffffff)
-  for(const s of [-5.91,-3.15])structural.box(s,high+3.43,-3.81,.022,.34,.022,0x32353b)
+  structural.box(-4.52,high+2.807,-3.81,3.45,.536,.112,0x07090d)
+  badge.quad([-6.2,high+2.82,-3.743],[-2.84,high+2.82,-3.743],[-2.84,high+3.319,-3.743],[-6.2,high+3.319,-3.743],0xffffff)
+  for(const s of [-5.91,-3.15])structural.box(s,high+3.34,-3.81,.022,.43,.022,0x32353b)
   const releaseBadge=badge.finish(group)
   frees.push(()=>{releaseBadge();health?.dispose()})
   const releaseWall=wall.finish(group)
@@ -228,7 +228,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
   }
   // The real three lanes share one bank. The standard three-lane escalator
   // has an offset origin; shifting it by half a lane aligns all 3 OSM axes.
-  const escalator=createEscalator({run,rise,width:lane*3,quality,lanes:3})
+  const escalator=createEscalator({run,rise,width:lane*3,quality,lanes:3,skirt:'metal'})
   escalator.group.position.set(...kamppiWorld([run,low,lane/2]))
   escalator.group.rotation.y=Math.atan2(westV,-westU)
   group.add(escalator.group)
@@ -298,14 +298,15 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
     structural.box(run+.69,low+.987,d,.154,.193,.149,0x343338)
     structural.box(run+.771,low+1.083,d,.019,.032,.102,t<0?0x67ebae:0xfd472d)
   }
-  textures.wave.quad([run,low+3.48,-edge],[platformS,low+3.48,-edge],[platformS,low+3.48,edge],[run,low+3.48,edge],0xf4eee7)
+  textures.wave.quad([run,low+3.48,-edge],[platformS,low+3.48,-edge],[platformS,low+3.48,edge],[run,low+3.48,edge],0xc3bfb9)
   for(const d of [-edge,edge]){
     const trim=d-Math.sign(d)*.016
-    for(const [a,b,color] of [[-.06,.72,0xafaa9e],[.72,2.34,0x4c3b2b],[2.34,2.58,0xf5ebd6],[2.58,2.82,0xd22d1e],[2.82,3.48,0x161519]])
+    for(const [a,b,color] of [[-.06,.718,0x958975],[.718,.756,0x242326],[.756,2.34,0x392d24],[2.34,2.58,0xeedbc5],[2.58,2.82,0xc22316],[2.82,3.48,0x161519]])
       rect([run,d],[platformS,d],low+a,low+b,color)
     for(let i=0;i<42;i++){
       const s=run+i*.079
-      rect([s,trim],[s+.054,trim],low+.76,low+2.31,0x957f68)
+      const l=.34+.32*(s-run)/3.35
+      structural.quad([s,low+.76,trim],[s+.05,low+.76,trim],[s+.05,low+2.31,trim],[s,low+2.31,trim],0xb79a77,[l*.6,l,l*1.3,l*1.1])
     }
   }
   for(let i=0;i<12;i++){
@@ -315,6 +316,10 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
   for(const s of [run+.5,platformS-.6])for(const d of [-2.9,-1.45,0,1.45,2.9]){
     structural.box(s,low+3.452,d,.13,.027,.13,0x34363a)
     flat(s-.052,s+.052,d-.052,d+.052,low+3.449,0xfffcf4)
+  }
+  for(const s of [run+.47,platformS-.01])flat(s-.032,s+.032,-edge,edge,low+.007,metal)
+  for(const d of [-lane,0,lane]){
+    for(let i=0;i<20;i++)flat(run+i*.031,run+i*.031+.017,d-.95,d+.95,low+.008,0x969493)
   }
   const lifts=westLiftGallery(group,structural,station)
   frees.push(textures.finish(group),textures.wave.finish(group))
