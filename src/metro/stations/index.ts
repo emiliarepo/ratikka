@@ -1,3 +1,5 @@
+import {interior as lauttasaari} from '../west/lauttasaari-platform.js'
+import {interior as hakaniemi} from '../east/hakaniemi-platform.js'
 import {interior as koivusaari} from '../west/koivusaari-platform.js'
 import {interior as ruoholahti} from '../west/ruoholahti-platform.js'
 import {interior as kamppi} from '../kamppi/platform.js'
@@ -25,9 +27,11 @@ export {getStationProfile,stationProfiles,type StationProfile} from './profiles.
 type Quality='light'|'high'
 const mappedInteriors=new Map([
   ['1000119',koivusaari],
+  ['1000118',lauttasaari],
   ['1000101',ruoholahti],
   ['1000102',kamppi],
   ['1000103',rautatientori],
+  ['1000105',hakaniemi],
 ])
 const sides=[-1,1]
 const compiledRooms=new WeakMap<object,ReadonlyMap<Station,Group>>()
