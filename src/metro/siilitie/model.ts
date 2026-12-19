@@ -39,7 +39,7 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   const box=hard.box.bind(hard)
   const skylights=[[-113,1.66,.14],[-94,1.48,-1.34],[-77.6,1.78,.16],[-59,1.36,1.3],
     [-50.1,1.48,-1.37],[-32,1.73,.16],[-19.2,1.48,1.25]] as const
-  const benches=[-101,-80,-57,-36,-12]
+  const benches=[-101,-80,-57,-36,-12],lightPanelX=-59.6
   const bell=(d:number)=>Math.exp(-d*d)
   function daylight(x:number,z:number){
     let light=0
@@ -142,7 +142,8 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     const edge=fitted??siiliEdges,l=edge(a),r=edge(b)
     const floorLight=(x:number,z:number)=>{
       const shade=benches.reduce((n,u)=>n+.82*bell(((x-u)/1.41)**3)*bell((z-.16)/1.18),0)
-      const glow=.42+.94*daylight(x,z)+.30*bell((Math.abs(z)-1.51)/.9)+.58*bell((x+127)/8)
+      const glow=.31+.89*daylight(x,z)+.26*bell((Math.abs(z)-1.51)/.9)+.58*bell((x+127)/8)
+        +.66*bell((x-lightPanelX)/1.44)*bell((Math.abs(z)-1.36)/.83)
       return (glow+1.16*bell((Math.abs(z)-2.94)/.65)*(.55+.45*Math.cos(1.09*x)))*(1-shade)
     }
     const row=(x:number,z:number):Point=>[x,deck,z]
@@ -369,7 +370,30 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   signs.rotation.y=Math.PI/2-siiliBearing
   const freeSigns=overhead.finish(signs)
   group.add(signs)
-  for(const x of [-59.6,-14.5]){
+  function islandLight(x:number){
+    const face=(u:number,h:number,offset:number):Point=>[x+u,deck+h,.355-h*.16+offset]
+    for(const side of [-1,1]){
+      const z=side*.095
+      const panel=(w:number,low:number,high:number,d:number,tint:number,light:number[])=>
+        hard.quad(face(-w,low,d),face(w,low,d),face(w,high,d),face(-w,high,d),tint,light)
+      panel(.71,.096,2.38,z,0x9ca5ab,[.55,.65,1.19,1.08])
+      panel(.636,.31,2.29,z*1.04,0xcac7b2,[.81,.94,1.32,1.21])
+      panel(.618,.33,2.272,z*1.08,0xfff1de,[1.34,1.36,1.91,1.82])
+      hard.quad(face(.71*side,.096,-.095),face(.71*side,.096,.095),
+        face(.71*side,2.38,.095),face(.71*side,2.38,-.095),painted)
+      box(x+side*.66,deck,.124,.065,.114,.664,steel)
+      box(x+side*.66,deck+.11,-.18,.065,2.244,.062,painted)
+      for(const h of [.164,1.59,2.317]){
+        const end=face(0,h,-.091)[2]
+        box(x+side*.66,deck+h,(end-.18)/2,.048,.04,end+.18,steel)
+      }
+    }
+    for(const h of [.096,2.38])hard.quad(face(-.71,h,-.095),face(.71,h,-.095),face(.71,h,.095),face(-.71,h,.095),iron)
+    shade.shadow(x,.16,deck+.004,1.21,.63)
+    const [u,,v]=siiliWorld([x,deck,.16])
+    obstacles.push({stationId:SIILITIE,x:u,z:v,radius:.71})
+  }
+  function islandMap(x:number){
     for(const side of [-1,1]){
       const z=.16+side*.112
       box(x,deck+.84,z,1.12,1.64,.075,black)
@@ -380,6 +404,8 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     const [xw,,zw]=siiliWorld([x,deck,.16])
     obstacles.push({stationId:SIILITIE,x:xw,z:zw,radius:.52})
   }
+  islandLight(lightPanelX)
+  islandMap(-14.5)
   const {end:hallEnd,negative:hn,positive:hp,kiosk}=siiliUpper, htop=deck+3.095
   const forwardGlass=34.8
   const {a,b}=siiliThresholds,face=a.glazedPlane,gTop=basis+3.66,lower=siiliMainBank.lower,upper=siiliMainBank.upper
@@ -423,6 +449,8 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
       box(x,deck+.013,lane,.017,.002,1.046,0x56595d)
   }
   box(upper-1.88,deck+.002,centre,.49,.005,3.75,0x625e56)
+  if(high)for(let i=-16;i<=16;i++)for(const d of [-.123,0,.123])
+    round(upper-1.88+d,deck+.009,centre+i*.103,.018,steel,1.12)
   box(lower+.879,basis+.005,centre,.274,.005,3.52,0x625e56)
   if(high)for(let i=-16;i<=16;i++)for(const d of [-.058,.058])
     round(lower+.879+d,basis+.012,centre+i*.103,.018,steel,1.2)
@@ -507,6 +535,9 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     if(high)for(let k=-6;k<=6;k++)box(x+k*.032,htop-.009,z,.018,.005,.268,0x544d42)
   }
   for(const x of [6,17,26]){
+    box(x-.46,htop-.073,.723,.39,.066,.213,painted)
+    box(x-.46,htop-.085,.723,.36,.013,.185,steel)
+    if(high)for(let j=0;j<8;j++)box(x-.59+.037*j,htop-.091,.723,.017,.007,.16,iron)
     cylinder(x,.29,htop-.085,.126,.085,trim)
     cylinder(x,.29,htop-.148,.088,.068,black)
     round(x,htop-.149,.29,.085,iron,.62)
@@ -561,6 +592,11 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   box(8.52,deck+.004,.496,.229,.003,.154,0x625e56)
   box(8.52,deck+.007,.287,1.21,.004,.293,0x7d7771)
   for(let i=-5;i<=5;i++)for(const d of [.224,.352])round(8.52+i*.103,deck+.013,d,.018,trim,1.13)
+  for(const side of [-1,1]){
+    const x=8.52+side*.789
+    panel([x-.238,deck+.096,liftZ-.009],[x+.238,deck+.096,liftZ-.009],2.103)
+    box(x,deck+.015,liftZ,.46,.069,.026,steel)
+  }
   box(siiliLiftCar.x-.074,deck+2.344,liftZ-.017,1.66,.25,.045,0x255c85)
   label([siiliLiftCar.x-.88,deck+2.369,liftZ+.011],[siiliLiftCar.x+.732,deck+2.369,liftZ+.011],.205,2)
   const signZ=kiosk.z+.14
@@ -617,6 +653,11 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     boardEdge(p(siiliThresholds.a.s,z),p(aVestibule.end,z))
     longGlazing(z<0?lower:face,aWings.end,z,basis,gTop-basis)
     stoneWall(33.49,lower,z,z,basis-.19,gTop)
+  }
+  const kerb=(x:number,d:number):Point=>[x,siiliSillY(x,d,levels)+.005,d]
+  for(let i=0;i<6;i++){
+    const u=a.s+.281*i,v=u+.268,l=centre-.07,r=centre+.07
+    hard.quad(kerb(u,l),kerb(v,l),kerb(v,r),kerb(u,r),i%2?0xa38d7d:0x9b7c72)
   }
   const matWidth=aVestibule.right-aVestibule.left
   box((face+aWings.end)/2,basis+.001,centre,aWings.end-face,.006,matWidth,0x645f59)
@@ -696,6 +737,7 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     for(const x of [42.92,44.04,45.27]){
       box(x,basis+.027,z+.055,.079,2.18,.076,steel)
       box(x,basis+.885,z+.107,.028,.59,.056,trim)
+      box(x,basis+.884,z+.13,.011,.64,.029,white)
     }
     for(const x of [42.31,44.31,46.31]){
       box(x,basis+2.75,-5.43,.06,.77,.04,steel)
@@ -704,11 +746,26 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     }
     box(46.12,basis,-4.88,.8,.93,4.69,0xb22520)
     box(46.12,basis+.93,-4.88,.87,.058,4.71,0xece4ce)
-    box(46.48,basis+.993,-2.8,.26,.88,.61,0xafbcb7)
-    box(46.62,basis+1.09,-2.8,.024,.72,.515,0x183524)
+    const display=46.86
+    box(display,basis+.63,z-.106,.673,1.395,.121,steel)
+    box(display,basis+.69,z-.034,.598,1.282,.025,0x172327)
+    box(display,basis+.12,z-.114,.069,.51,.069,iron)
+    box(display,basis+.562,z-.112,.43,.075,.075,trim)
+    for(const d of [-2.77,-4.06,-5.35,-6.64]){
+      box(46.418,basis+.996,d,.189,1.092,1.169,0x353c3d)
+      for(let j=0;j<3;j++){
+        const y=basis+1+j*.356
+        box(46.592,y,d,.292,.039,1.15,0xe4ddca)
+        for(let i=0;i<6;i++){
+          const v=d-.464+i*.183
+          box(46.644,y+.04,v,.145,.187+.025*(i%3),.119,[0x4a899b,0xb42d2f,0x438368,0xfae1a1][(i+j)%4])
+          box(46.721,y+.118,v,.012,.048,.1,white)
+        }
+      }
+    }
     const stock=[0xe8a446,0xb73427,0xdeddb9,0x397268,0x7294ac]
-    for(const x of [42.064,44.41,46.09]){
-      const z=x>46?-5.31:-6.17
+    for(const x of [42.064,44.41]){
+      const z=-6.17
       box(x-.167,basis+.075,z,.18,2.03,4.37,0x303033)
       for(let j=0;j<5;j++){
         const y=basis+.118+j*.38
@@ -722,6 +779,15 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     }
   }
   function waitingRoom(){
+    const x=45.01,z=5.94
+    shade.shadow(x,z,basis+.004,.79,1.56)
+    for(let i=0;i<15;i++){
+      const u=x+.012*Math.sin(1.7*i),v=z+.011*Math.cos(.8*i),y=basis+i*.032
+      box(u,y,v,.53,.031,1.748,[0x30312e,0x404141,0x343936,0x3c3936][i%4])
+      box(u,y+.029,v,.532,.002,1.75,0x515555)
+    }
+    hard.quad([x-.263,basis+.481,z-.87],[x+.263,basis+.481,z-.87],
+      [x+.263,basis+.481,z+.87],[x-.263,basis+.481,z+.87],0x384849,[.54,.87,1.79,1.21])
     for(const [z,w] of [[5.93,1.32],[8.29,.94],[9.72,.94]]){
       const large=z<7
       box(lower+.016,basis,z,.072,2.33,w+.16,iron)
@@ -735,6 +801,11 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
       box(lower+.114,basis+1.28,z-w*.5-.19,.014,.052,.11,0x5dc98b)
       const width=large?.56:.35
       label([lower+.118,basis+1.47,z+width/2],[lower+.118,basis+1.47,z-width/2],.235,large?15:19)
+    }
+    for(let i=0;i<10;i++){
+      const z=4.36+i*.615
+      panel([lower+.003,basis+.059,z+.605],[lower+.003,basis+.059,z],3.54,0x959b99)
+      box(lower+.015,basis+.041,z,.017,3.54,.014,steel)
     }
     for(const z of [4.35,7.43,8.98,10.48])box(lower+.035,basis,z,.038,gTop-basis,.033,iron)
     box(lower+.022,basis+2.699,7.43,.016,.06,6.07,iron)
@@ -877,12 +948,12 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   }
   function basketWall(x:number,d:number,e:number){
     const panels=Math.ceil((e-d)/.73)
-    const intensity=(z:number)=>.63+.54*Math.cos((z-.1)*.92)**6
+    const intensity=(z:number)=>.81+.94*Math.cos((z-.1)*.92)**6
     for(let i=0;i<panels;i++){
       const l=d+(e-d)*i/panels,r=d+(e-d)*(i+1)/panels
       const u=intensity(l),v=intensity(r)
       const bottom=bLow-.29
-      gabion.quad([x,bottom,l],[x,bottom,r],[x,bTop,r],[x,bTop,l],0xfff4e3,[.38,.46,v*1.35,u*1.35],
+      gabion.quad([x,bottom,l],[x,bottom,r],[x,bTop,r],[x,bTop,l],0xfff4e3,[.29,.41,v*1.31,u*1.31],
         r/1.82,(bTop-bottom)/1.82,bottom/1.82,l/1.82)
     }
   }
@@ -930,16 +1001,19 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     const sign=z>0?1:-1
     for(const x of [bFace,27.73]){
       const dx=x===bFace?.28:-.28
-      box(x+dx,bLow-.29,z-sign*.32,.56,.47,.86,0x8c633e)
-      box(x+dx,bLow+.18,z-sign*.32,.56,.037,.86,0xbb976a)
+      const y=siiliApronY(x+dx,z,levels)
+      box(x+dx,y-.067,z-sign*.32,.49,.387,.86,0x434449)
+      for(let j=0;j<5;j++)box(x+dx+(j-2)*.114,y+.32,z-sign*.32,.107,.081,.87,0xb38b5d)
     }
   }
   box(19.05,bTop-.52,8.22,17.41,.25,.19,iron)
   label([17.27,bTop-.50,8.327],[20.71,bTop-.50,8.327],.21,16)
-  box(11.96,bTop-1.025,8.03,2.93,.48,.187,iron)
-  for(const x of [10.86,13.07])box(x,bTop-.549,8.03,.044,.46,.046,steel)
-  label([10.551,bTop-.983,8.136],[13.369,bTop-.983,8.136],.39,10)
-  label([13.37,bTop-.983,7.93],[10.55,bTop-.983,7.93],.39,17)
+  for(const z of [-8.91,8.03]){
+    box(11.96,bTop-1.025,z,2.93,.48,.187,iron)
+    for(const x of [10.86,13.07])box(x,bTop-.549,z,.044,.46,.046,steel)
+    label([13.37,bTop-.983,z-.1],[10.55,bTop-.983,z-.1],.39,z<0?10:17)
+    label([10.551,bTop-.983,z+.1],[13.369,bTop-.983,z+.1],.39,z>0?10:17)
+  }
   box((bFace+27.73)/2,bTop-.075,(8.28-9.16)/2,27.73-bFace,.39,17.44,0x5a5a58)
   for(const z of [-8.68,-7,-5.22,-3.34,-1.62,.1,1.9,3.69,5.27,6.89]){
     box(19.09,bTop-.083,z,17.22,.016,.018,black)

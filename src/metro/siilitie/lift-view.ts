@@ -78,10 +78,21 @@ export function createSiiliLiftView(levels:SiiliLevels){
     sill(-.012,street?1.06:hallHalf*2,.124,steel)
     sill(2.205,.87,.111,0xfffadb)
   }
-  fixed.box(x1+.112,y0+1.018,c.z+.764,.043,.188,.132,jamb)
-  fixed.box(hallX+.725,y1+1.018,z1+.111,.132,.188,.043,jamb)
-  for(const [x,y,z,street] of [[x1+.137,y0+1.105,c.z+.764,true],[hallX+.725,y1+1.105,z1+.137,false]] as const){
-    fixed.box(x,y,z,street?.014:.057,.065,street?.057:.014,0x8de4c8)
+  for(const street of [true,false]){
+    const x=street?x1+.14:hallX+.762,z=street?c.z+.764:z1+.14,y=street?y0:y1
+    const front=(offset:number,h:number,w:number,rise:number,depth:number,colour:number)=>
+      fixed.box(x+(street?offset:0),y+h,z+(street?0:offset),street?depth:w,rise,street?w:depth,colour)
+    front(0,.873,.178,.47,.035,jamb)
+    front(.02,.895,.155,.418,.012,0xc1c4c0)
+    front(.032,1.008,.102,.107,.017,0x1e313a)
+    front(.046,1.019,.084,.085,.014,0x8de4c8)
+    const p=(u:number,h:number):Point=>[x+(street?.056:u),y+1.061+(street?h:-h),z+(street?-u:.056)]
+    fixed.quad(p(-.032,-.018),p(0,.019),p(.032,-.018),p(0,-.006),0x193038)
+    front(.033,1.165,.124,.116,.01,0x193848)
+    if(street){
+      for(const h of [1.181,1.252])front(.042,h,.054,.01,.01,0xdcf8fb)
+      for(const side of [-1,1])fixed.box(x+.042,y+1.184,z+side*.022,.011,.078,.01,0xdcf8fb)
+    }else front(.042,1.181,.012,.08,.011,0xdcf8fb)
   }
   // Flush moving tray. Its top is the exact same datum used by the carried eye.
   const inside=new Batch((p)=>p)
@@ -119,6 +130,11 @@ export function createSiiliLiftView(levels:SiiliLevels){
   inside.box(x1-.027,doorHeight,mz,.04,.22,dz,steel)
   inside.box(mx,doorHeight,z1-.027,dx,.22,.04,steel)
   inside.box(x0+.051,.44,mz+.32,.019,1.42,.34,0x697474)
+  for(const [l,r] of [[-.16,-.122],[.122,.16]]){
+    const p=(offset:number,y:number):Point=>[x0+.067,y,mz+.32+offset]
+    inside.quad(p(l,.47),p(r,.47),p(r,1.842),p(l,1.842),0xa7b0b0,[.45,.83,1.51,.64])
+  }
+  for(const d of [-.126,.126])for(const y of [.498,1.808])inside.box(x0+.073,y,mz+.32+d,.014,.017,.017,0x445556)
   inside.box(x0+.063,.895,mz+.32,.014,.462,.218,0x43555a)
   for(const d of [-1,1]){
     inside.box(x0+.066,.465,mz+.32+d*.154,.017,1.38,.012,0xc8ccc6)
@@ -141,10 +157,15 @@ export function createSiiliLiftView(levels:SiiliLevels){
   for(const y of [.976,1.09,1.204]){
     inside.box(x0+.067,y,mz+.32,.023,.082,.084,0x353c3b)
     inside.box(x0+.086,y+.012,mz+.32,.016,.06,.058,y===.976?0xf9cb66:0xe8eced)
+    for(const d of [-.021,0,.021])inside.box(x0+.084,y+.034,mz+.398+d,.01,.008,.008,0xd7d8ca)
     if(y>.98){
       const up=y>1.16?1:-1
       const p=(u:number,h:number):Point=>[x0+.096,y+.039+h*up,mz+.32+u]
       inside.quad(p(-.016,-.009),p(0,.01),p(.016,-.009),p(0,-.004),0x212b3b)
+    }else{
+      inside.box(x0+.096,y+.031,mz+.32,.004,.018,.024,0x2d3536)
+      inside.box(x0+.096,y+.029,mz+.32,.004,.005,.033,0x2d3536)
+      inside.box(x0+.096,y+.021,mz+.32,.004,.007,.008,0x2d3536)
     }
   }
   cleanups.push(inside.finish(cab),fixed.finish(group))
