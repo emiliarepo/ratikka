@@ -316,18 +316,31 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   for(const v of [v0-rim,v0+rim]){
     face(structural,[eastToe,v],[eastToe-3.4,v],M-.079,passageTop,0x303438)
     const side=v<v0?1:-1
-    const base=eastToe-3.26
-    for(const d of [.051,.131]){
-      const z=v+side*d
-      face(glazing,[base,z],[base+.91,z],M+.08,M+2.36,0xaac1c6)
-      for(const u of [base,base+.91])structural.box(u,M+.025,z,.054,2.36,.047,0xb8b9b1)
-      for(const h of [.06,.984,2.31])structural.box(base+.455,M+h,z,.91,.057,.044,0xb3b6b0)
-    }
     for(let i=0;i<5;i++){
       const u=eastToe-3.4+i*.68
       finish.box(u+.335,M+.05,v+side*.014,.653,3.36,.018,0x414347)
       finish.box(u+.34,M+.025,v+side*.018,.68,.116,.037,0x9c9b95)
     }
+  }
+  const gate=eastToe-3.23
+  const posts=[-2.49,-1.15,-.465,.465,1.15,2.49]
+  for(const z of posts)structural.box(gate,M+.012,v0+z,.112,2.38,.048,0xa9a59e)
+  for(let i=0;i<posts.length-1;i++){
+    const left=posts[i],right=posts[i+1],w=right-left
+    const centre=v0+(left+right)*.5
+    const inbound=i<3
+    const z=v0+(inbound?left:right)
+    const metal=0x9c9991
+    structural.box(gate,M+2.291,centre,.128,.094,w,metal)
+    finish.box(gate-.072,M+2.314,centre,.03,.046,w-.16,0x292a30)
+    finish.box(gate-.096,M+2.35,centre,.054,.081,.099,0x22252b)
+    const end=gate+w-.05
+    face(glazing,[gate,z],[end,z],M+.077,M+2.231,0x759198)
+    structural.box(end,M+.034,z,.045,2.224,.043,metal)
+    for(const h of [.035,2.198])structural.box((end+gate)/2,M+h,z,w-.05,.066,.042,metal)
+    finish.box((end+gate)/2,M+.963,z,w-.05,.087,.015,inbound?0x14784d:0xc9382d)
+    finish.box(gate-.061,M+1.31,z,.038,.108,.073,iron)
+    finish.box(gate-.081,M+1.327,z,.009,.071,.036,inbound?0x42ff9b:0xfe6242)
   }
   for(let i=0;i<18;i++){
     const a=ring(run,i*Math.PI/18),b=ring(run,(i+1)*Math.PI/18)

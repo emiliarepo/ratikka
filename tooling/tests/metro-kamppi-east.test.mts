@@ -59,6 +59,25 @@ test('Kamppi east grade follows the section and actual stair sightline, not the 
   }
 })
 
+test('All five platform doors under the Kamppi sign allow a turn back and stop the player at the frames',()=>{
+  const [room]=createKamppiEastStreet('high',st,true)
+  const surface=new StationWalkSurface(room.contact,{x:0,z:0})
+  try{
+    for(const lane of [-1.76,-.81,0,.81,1.76]){
+      const offset=Math.abs(lane)===.81?.04:.15
+      for(const q of [lane-offset,lane+offset]){
+        const edge=eastPath(eastRun+3.46,q),middle=eastPath(eastRun+2.86,q),clear=eastPath(eastRun+1.78,q)
+        const player=p(edge)
+        walk(surface,player,[middle,edge,clear,edge],.053)
+      }
+    }
+    for(const post of [-1.15,-.465,.465,1.15]){
+      const [x,,z]=eastPath(eastRun+3,post)
+      assert.equal(stationStep(room.contact,p(eastPath(eastRun+3.41,post)),x,z),undefined)
+    }
+  }finally{room.dispose()}
+})
+
 test('from Narinkka E the left lane carries riders down, the middle and right lanes return to E',()=>{
   const [room]=createKamppiEastStreet('high',st,true)
   try{

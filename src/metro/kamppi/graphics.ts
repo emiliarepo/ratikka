@@ -7,6 +7,56 @@ const labels=['terminal','health','liftsWest','liftsEast','narinkka','salomonkat
   'westExit','guide','blue','leaf','dusk','liftPair','enamel','exit','exitDown','recycle','city'] as const
 type Print=(typeof labels)[number]
 
+export const terminalWall=0x10121d
+
+function terminalLettering(c:CanvasRenderingContext2D){
+  c.textAlign='left'
+  c.textBaseline='alphabetic'
+  c.save()
+  c.translate(465,192);c.scale(447,167)
+  const halo=c.createRadialGradient(0,0,.07,0,0,1)
+  halo.addColorStop(0,'rgba(28,117,185,.38)')
+  halo.addColorStop(1,'rgba(15,78,143,0)')
+  c.fillStyle=halo;c.fillRect(-1,-1,2,2)
+  c.restore()
+  c.shadowColor='#55c6ff'
+  c.fillStyle='#f4fdff'
+  c.shadowBlur=4
+  c.font='bold 70px Arial'
+  fitText(c,'Bussiterminaali  Busstation',78,335,884)
+
+  c.translate(227,79)
+  c.scale(.54,.54)
+  c.beginPath()
+  function contour(...points:number[]){
+    c.moveTo(points[0],points[1])
+    for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1])
+    c.closePath()
+  }
+  contour(0,0,44,0,44,81,84,0,133,0,84,88,135,192,85,192,44,102,44,192,0,192)
+  contour(150,192,196,0,251,0,297,192,252,192,245,157,200,157,193,192)
+  contour(206,124,222,42,239,124)
+  contour(319,0,374,0,407,125,437,0,494,0,494,192,451,192,452,56,420,192,389,192,359,56,359,192,319,192)
+  for(const x of [531,674]){
+    c.moveTo(x,0);c.lineTo(x+58,0)
+    c.bezierCurveTo(x+101,0,x+119,26,x+119,61)
+    c.bezierCurveTo(x+119,100,x+96,122,x+60,122)
+    c.lineTo(x+43,122);c.lineTo(x+43,192);c.lineTo(x,192);c.closePath()
+    c.moveTo(x+43,37);c.lineTo(x+57,37)
+    c.bezierCurveTo(x+87,37,x+87,87,x+57,87)
+    c.lineTo(x+43,87);c.closePath()
+  }
+  c.rect(817,0,44,192)
+  c.fill('evenodd')
+  c.lineWidth=3;c.lineJoin='round';c.strokeStyle='#e7fcff';c.stroke()
+  c.font='bold 76px Arial'
+  const letters=[196,269,339,402,472,513,590,662]
+  for(const [i,x] of letters.entries()){
+    c.fillText('HELSINKI'[i],x,303)
+    c.strokeText('HELSINKI'[i],x,303)
+  }
+}
+
 export const healthHeight=152
 
 export function healthBoard(c:CanvasRenderingContext2D,turn=false){
@@ -123,14 +173,9 @@ export function graphics({group,frame:{world},line,station}:PlatformInterior){
     }
     c.textBaseline='middle'
     if(key==='terminal'){
-      rect(0,0,1024,h,'#101020')
-      frame(1024,372)
-      c.shadowBlur=9;c.shadowColor='#9fd3f6'
-      c.beginPath();c.arc(112,132,88,0,2*Math.PI)
-      c.fillStyle='#ed6852';c.fill()
-      text('K',66,138,130,white,101)
-      text('Kamppi',235,127,178,white,745)
-      text('Linja-autoasema  Busstation',228,287,61,white,762)
+      rect(0,0,1024,h,'#'+terminalWall.toString(16))
+      frame(1024,360)
+      terminalLettering(c)
     }else if(key==='health'){
       rect(0,0,1024,h,'#10141d')
       frame(1024,healthHeight)
