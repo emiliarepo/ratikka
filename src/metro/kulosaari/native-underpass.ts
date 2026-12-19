@@ -113,7 +113,7 @@ export function nativeUnderpass(g:Ground){
   const asphalt=new Batch(world,mortar,undefined,([s,,l])=>[s/1.76,l/1.76])
   const stone=new Batch(world,tile,undefined,([s,,l])=>[s/2.4,l/2.4])
   group.name='Ukko-Pekan porras · public underpass and retained headspace'
-  const light=(s:number)=>.37+.11*Math.cos((s-1.5)*Math.PI*.8)+
+  const light=(s:number)=>.31+.14*Math.cos((s-1.5)*Math.PI*.8)+
     .85*Math.max(0,1-Math.min(s,56.7-s)/8)+.53*Math.max(0,1-Math.abs(s-doorS)/4)
   const slab=(s:number,t:number,l:number,r:number,p:number,q:number)=>{
     const shade=(h:number,d:number)=>{
@@ -168,7 +168,7 @@ export function nativeUnderpass(g:Ground){
       [light(s),light(t),light(t)*.67,light(s)*.67])
     if(bay){
       b.quad([s,roof(s),front],[t,roof(t),front],[t,soffit,front],[s,soffit,front],0xc2bbb4,[.57,.54,.24,.25])
-      b.quad([s,soffit,front],[t,soffit,front],[t,soffit,d+.14],[s,soffit,z+.14],0xafaba9,[.24,.24,.4,.4])
+      concrete.quad([s,soffit,front],[t,soffit,front],[t,soffit,d+.14],[s,soffit,z+.14],0xcecac7,[.35,.35,.68,.68])
     }
     if(s>=1.35){
       const kerb=(p:number,d:number,h=0):Point=>[p,sectionFloor(d)+.003+h,d]
@@ -204,6 +204,8 @@ export function nativeUnderpass(g:Ground){
       b.box(s,y-.079,l,.18,.082,.97,0x596062)
       b.quad([s-.069,y-.081,l-.425],[s+.069,y-.081,l-.425],
         [s+.069,y-.081,l+.425],[s-.069,y-.081,l+.425],0xfffaeb,[1.55,1.55,1.55,1.55])
+      for(const k of [-.032,.032])b.box(s+k,y-.089,l,.031,.007,.814,0xfffcf4)
+      for(const k of [-.408,.408])b.box(s,y-.091,l+k,.16,.011,.036,0x869196)
     }
     const [left,right]=corridorLimits(s)
     for(const l of [left+.035,right-.035]){
@@ -212,6 +214,21 @@ export function nativeUnderpass(g:Ground){
       for(const h of [.46,1.22,2.01])b.box(s,sectionFloor(l)+h,l,.062,.047,.039,0x8c8987)
     }
   }
+  for(const s of [doorS-half,doorS+half]){
+    b.box(s,soffit-.082,(front+doorL)/2,.135,.086,doorL-front,0x8c8987)
+    b.box(s,roof(s)-.027,(front+corridorLimits(s)[0])/2,.084,.031,front-corridorLimits(s)[0],0x57595b)
+  }
+  for(const s of [-1.76,-.85,0,.85,1.76])b.box(doorS+s,soffit-.046,doorL-.84,.032,.054,1.69,0xbebdbc)
+  const binS=doorS-3.54,binL=doorL-.219
+  const rim=(j:number,y:number,r:number):Point=>[binS+r*Math.cos(j*Math.PI/8),sectionFloor(binL)+y,binL+r*Math.sin(j*Math.PI/8)]
+  for(let j=0;j<16;j++){
+    const a=.79+.35*Math.cos(j*Math.PI/8),c=.79+.35*Math.cos((j+1)*Math.PI/8)
+    b.quad(rim(j,.38,.18),rim(j+1,.38,.18),rim(j+1,1.07,.21),rim(j,1.07,.21),0x198369,[a*.62,c*.62,c,a])
+    b.quad(rim(j,1.07,.21),rim(j+1,1.07,.21),rim(j+1,1.14,.176),rim(j,1.14,.176),0x30785c)
+    b.quad(rim(j,1.14,.176),rim(j+1,1.14,.176),rim(j+1,1.14,0),rim(j,1.14,0),0x1e302e)
+  }
+  b.box(binS,sectionFloor(binL)+.32,binL+.144,.135,.78,.157,0x303d3d)
+  for(const h of [.4,1.056])b.box(binS,sectionFloor(binL)+h,binL+.132,.402,.036,.171,0x254837)
   const signs=concourseSigns(b,'Kulosaari','Brändö')
   const trim=0x9ca1a1,steel=0x3b4145
   for(const [s,k] of [[.65,1],[56.7,-1]]){

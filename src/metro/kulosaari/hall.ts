@@ -57,12 +57,14 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
       const sun=y===hi?.69*Math.max(0,1-Math.abs(s-22+d*.57)/2.1):.47*Math.max(0,1-Math.abs(s-10.7+d*.38)/1.94)
       const lamps=.084*Math.cos((s-.5)*Math.PI/1.24)
       const ambient=y===hi?.64:s<lightwell?.58+.16*Math.cos(.38*s):.5
-      const edge=s>=door?1-.19*Math.cos(d):1-.53*Math.max(0,Math.abs(d)-1.91)
+      const edge=s>=door?1-.19*Math.cos(d):1-.63*Math.max(0,Math.abs(d)-1.91)
       const shade=y===hi?Math.max(0,1-Math.abs(s-back)/1.34):
         Math.max(0,1-Math.abs(s-gate)/1.48)*Math.max(0,1-Math.abs(d-axis)/.41,1-Math.abs(d-1.33)/.39)
       const recess=y===lo&&s>5.6?Math.min(1,Math.max(0,-d-1.31)):0
       const wash=s>door?Math.max(0,1-Math.hypot(s-door-1.42,Math.abs(d-.255)-2.51)/.83):0
-      return (ambient+lamps+sun+1.4*wash*wash)*edge*(1-.5*shade)*(1-.59*recess)
+      const vestibule=y===lo?.54*Math.max(0,1-s/3.2)*Math.max(0,1-Math.abs(d)*.46):0
+      const lift=y===lo?Math.max(0,1-Math.abs(d-liftD))*Math.max(0,s-front+1.02):0
+      return (ambient+lamps+sun+vestibule+.39*lift+1.4*wash*wash)*edge*(1-.64*shade)*(1-.69*recess)
     }
     for(let i=0;i<n;i++)for(let j=0;j<m;j++){
       const s=a+(b-a)*i/n,t=a+(b-a)*(i+1)/n,u=l+(r-l)*j/m,v=l+(r-l)*(j+1)/m
@@ -98,19 +100,23 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     for(let i=0;i<38;i++)box(base+apron/2,y+.006,d-.713+i*.038,apron-.02,.003,.012,0x4d4c50)
     for(const s of [.044,apron-.044])box(base+s,y+.009,d,.027,.005,1.48,steel)
   }
+  const ceiling=transom.soffit
   for(const d of [-3,3]){
     const end=d>0?front:toe
     box(end/2,lo,d,end,.14,.12,ink)
     box(end/2,lo+.14,d,end,3.8,.09,white)
     if(d>0){
-      for(let j=0;j<20;j++){
-        const a=front*j/20,b=front*(j+1)/20
-        const flare=(s:number)=>.63+.14*Math.cos(s*2.85)+.79*Math.max(0,1-Math.abs(s-11)/2)
+      const flare=(s:number)=>.63+.14*Math.cos(s*2.85)+1.08*Math.max(0,1-Math.abs(s-11)/2)
+      const shadow=(s:number)=>.23-.13*Math.max(0,1-Math.abs(s-2.85)/1.61)
+      for(let j=0;j<40;j++){
+        const a=front*j/40,b=front*(j+1)/40
         solid.quad([a,lo+.14,2.944],[b,lo+.14,2.944],[b,lo+2.6,2.944],[a,lo+2.6,2.944],
-          0xe4b475,[.26,.28,flare(b),flare(a)])
+          0xd0964b,[shadow(a),shadow(b),flare(b),flare(a)])
+        solid.quad([a,lo+2.6,2.93],[b,lo+2.6,2.93],[b,ceiling,2.93],[a,ceiling,2.93],
+          white,[flare(a),flare(b),.39,.42])
       }
       for(const [s,w,h] of [[9.08,.64,1.89],[9.85,1.29,1.84],[11.52,.38,2.14]])
-        glass.quad([s,lo+3.46,2.93],[s+w,lo+3.46,2.93],[s+w+1.45,lo+h,2.93],[s+1.45,lo+h,2.93],0xfff6d5,[2,1.65,.61,.77])
+        glass.quad([s,lo+3.46,2.919],[s+w,lo+3.46,2.919],[s+w+1.45,lo+h,2.919],[s+1.45,lo+h,2.919],0xfff6d5,[2,1.65,.61,.77])
       for(const s of [4.23,9.1]){
         post(s,lo,2.879,.039,3.69)
         for(const y of [.29,1.88,3.14])box(s,lo+y,2.879,.102,.039,.127,ink)
@@ -120,7 +126,6 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     box(end/2,lo+2.6,d*.993,end,1.32,.081,white)
     for(let s=.14;s<end;s+=2.18)box(s,lo+.14,d*.98,.011,2.46,.012,0xb4a18e)
   }
-  const ceiling=transom.soffit
   box(lightwell/2,ceiling,0,lightwell,.075,6,0x353639)
   grille(0,lightwell,-3,3,ceiling-.012)
   for(let s=.5;s<lightwell;s+=.62){
@@ -148,7 +153,13 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   for(let s=lightwell+.32;s<toe;s+=1.24)for(const d of [-1.4,.15,1.73])
     lamp(s,hi+2.871,d,.093)
   box(0,lo+2.14,0,.17,.23,6.12,ink)
-  box(-.091,lo+2.174,0,.036,.161,5.94,trim)
+  for(const k of [-1,1]){
+    const s=k*.091
+    solid.quad([s,lo+2.174,-2.97],[s,lo+2.174,2.97],[s,lo+2.335,2.97],[s,lo+2.335,-2.97],
+      0xb9b8b2,[.57,.82,1.3,1.15])
+    box(s,lo+2.174,0,.021,.017,5.96,steel)
+    box(s,lo+2.328,0,.023,.013,5.96,trim)
+  }
   for(const d of [-3,-2.18,-1.62,-.89,.89,1.62,2.18,3])box(0,lo,d,.12,2.35,.074,ink)
   for(const d of [-2.68,-.89,.89,2.68])box(0,lo+2.34,d,.09,1.48,.049,ink)
   for(const d of [-2.84,2.84])box(0,lo+2.34,d,.34,1.48,.32,white)
@@ -160,6 +171,14 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   }
   for(const sign of [-1,1]){
     const d=sign*2.324
+    for(const z of [.94,1.69,2.23,2.62]){
+      const a=sign*z,b=sign*Math.min(2.94,z+.31)
+      glass.quad([-.066,lo+.11,a],[-.066,lo+.11,b],[-.066,lo+2.11,b],[-.066,lo+2.11,a],
+        0xb2d0cb,[.16,.19,1.21,.87])
+    }
+    box(-.061,lo+.04,sign*2.52,.087,.067,.526,trim)
+    box(-.061,lo+2.04,sign*1.04,.02,.116,.088,0x11608a)
+    box(-.078,lo+2.071,sign*1.04,.008,.059,.042,light)
     post(-.119,lo+.89,d,.019,.443)
     for(const h of [.91,1.30])box(-.073,lo+h,d,.111,.032,.039,trim)
     box(-.063,lo+.05,1.58*sign,.122,2.11,.039,0x293939)
@@ -174,11 +193,16 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   box(-.31,lo+2.971,0,.142,.578,4.14,ink)
   detail(-.385,lo+2.989,0,0,1,4.096,.54,0)
   for(const d of [-1.75,-.29,.29,1.75])post(-.31,lo+3.549,d,.014,.27)
+  for(const k of [-1,1]){
+    box(-.226,lo+2.995,k*1.025,.027,.529,2.038,0x667074)
+    for(const h of [3.02,3.47])box(-.209,lo+h,k*1.025,.015,.013,1.99,steel)
+  }
   for(const d of [-1.48,-.77,0,.77,1.48])lamp(-.31,lo+2.97,d,.052)
   for(const d of [-2.29,2.29])box(3.83,lo+2.98,d,.109,.59,.03,ink)
   for(const h of [2.98,3.55])box(3.83,lo+h,0,.109,.024,4.61,ink)
   detail(3.83,lo+3,0,0,-1,4.56,.55,4)
-  glass.quad([3.81,lo+3,-2.28],[3.81,lo+3,2.28],[3.81,lo+3.55,2.28],[3.81,lo+3.55,-2.28],0x384553)
+  for(const s of [3.804,3.816])
+    glass.quad([s,lo+3,-2.28],[s,lo+3,2.28],[s,lo+3.55,2.28],[s,lo+3.55,-2.28],0x26373e,[.54,.72,.44,.28])
   for(const d of [-1.87,1.87])box(3.83,lo+3.57,d,.025,.25,.025,steel)
   box(2.83,lo,-2.906,5.47,2.42,.09,ink)
   glass.quad([.135,lo+.55,-2.713],[5.53,lo+.55,-2.713],[5.53,lo+2.33,-2.713],[.135,lo+2.33,-2.713],0xb8ced0)
@@ -235,6 +259,9 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   box((gate+9.42)/2,lo+.88,-2.096,gate-9.42,.038,.045,steel)
   post(9.42,lo,-2.096,.02,.92)
   box(9.27,lo+.9,-2.611,.38,.45,.181,0x9b2622)
+  box(9.27,lo+.965,-2.512,.243,.337,.026,0x371c1b)
+  box(9.24,lo+.98,-2.468,.054,.31,.069,0xcb251b)
+  for(const y of [.975,1.21])box(9.24,lo+y,-2.432,.089,.072,.054,0xd62b22)
   box(9.27,lo+1.425,-2.695,.29,.145,.041,0xc52c24)
   box(9.27,lo+1.453,-2.663,.164,.093,.025,light)
   for(const d of [-2.096,1.33]){
@@ -269,7 +296,18 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     for(const a of [.06,.12,.18])box(s+k*a,y+.012,liftD,.012,.003,1.111,ink)
     for(const j of [-1,1]){
       const d=liftD+.68*j
+      const rim=s+k*.084
+      solid.quad([rim,y+.18,d-.083],[rim,y+.18,d+.083],[rim,y+2.05,d+.083],[rim,y+2.05,d-.083],
+        0xb2aea4,[.14,.47,1.16,.49])
       box(s+k*.058,y+.03,d,.035,.15,.198,0x464d51)
+      if(j===k){
+        const panel=liftD+.76*k
+        box(s+k*.108,y+.88,panel,.025,.413,.151,0x393e40)
+        box(s+k*.123,y+.9,panel,.009,.365,.13,steel)
+        box(s+k*.132,y+.99,panel,.016,.072,.081,ink)
+        box(s+k*.144,y+1.001,panel,.011,.051,.056,0x67bbcf)
+        for(let i=0;i<5;i++)box(s+k*.132,y+1.157+i*.012,panel,.01,.004,.083,ink)
+      }
       for(let i=0;i<5;i++)box(s+k*.085,y+.055+i*.024,d,.021,.009,.193,trim)
       box(s+k*.065,y+2.05,d,.043,.079,.153,ink)
       box(s+k*.093,y+2.078,d,.01,.024,.075,0x94cdda)
@@ -286,10 +324,18 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     box(front-.073,lo+2.14,d,.095,hi-lo+.72,.073,ink)
     box(front-.107,lo+2.14,d,.05,hi-lo+.72,.014,steel)
   }
-  for(let h=lo+2.91;h<hi+2.52;h+=1.17)box(front-.093,h,liftD,.09,.047,1.68,ink)
-  for(const d of [1.34,1.76,2.67])box(front-.072,lo+2.71,d,.044,hi-lo+.12,.027,steel)
+  for(let h=lo+2.91;h<hi+2.52;h+=1.17){
+    box(front-.093,h,liftD,.09,.047,1.68,ink)
+    for(const d of [1.31,2.69])box(front-.101,h+.032,d,.074,.116,.104,0x414345)
+  }
+  for(const d of [1.34,1.76,2.67]){
+    box(front-.072,lo+2.71,d,.044,hi-lo+.12,.037,ink)
+    box(front-.098,lo+2.71,d-.009,.014,hi-lo+.12,.009,steel)
+  }
+  for(const y of [lo+3.1,hi+.09])glass.quad([front-.091,y,1.72],[front-.091,y+.36,1.72],
+    [front-.091,y+1.54,2.75],[front-.091,y+1.18,2.75],0x111f2a)
   panels.quad([front-.034,lo+2.69,1.16],[front-.034,lo+2.69,2.84],
-    [front-.034,hi+2.86,2.84],[front-.034,hi+2.86,1.16],0xd0ffff,[.74,1.17,1.83,1.16],.48,508/atlasHeight,642/atlasHeight)
+    [front-.034,hi+2.86,2.84],[front-.034,hi+2.86,1.16],0xe9ffff,[.62,.92,1.29,1.68],.48,508/atlasHeight,642/atlasHeight)
   glass.quad([front-.074,lo+2.74,1.2],[front-.074,lo+2.74,2.8],
     [front-.074,hi+2.56,2.8],[front-.074,hi+2.56,1.2],0x85e6ed)
   const alcove=(toe+front)/2
@@ -322,8 +368,15 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
       box(s,hi+.86,z-.038*k,.044,.035,.086,steel)
     }
   }
-  solid.quad([toe,ceiling,-2.21],[toe,ceiling,1.17],[toe,hi,1.17],[toe,hi,-2.21],
-    white,[.79,1.21,1.47,.92])
+  const glow=(d:number)=>1.31+.52*d-2.46*Math.max(0,d-.78)
+  for(const [a,b] of [[-2.21,-.51],[-.51,.91],[.91,1.17]]){
+    solid.quad([toe,ceiling,a],[toe,ceiling,b],[toe,hi,b],[toe,hi,a],
+      white,[glow(a)*.67,glow(b)*.67,glow(b),glow(a)])
+  }
+  for(const d of [-1.47,-1.27,.1,.3]){
+    glass.quad([toe-.008,ceiling,d],[toe-.008,ceiling,d+.12],
+      [toe-.008,hi,d+.59],[toe-.008,hi,d+.47],0xe8f5ff,[.81,.9,2,1.9])
+  }
   box(toe,ceiling-.036,axis,.25,.075,3.36,trim)
   box(toe,hi-.11,axis,.25,.14,3.36,steel)
   for(const d of [axis-1.57,axis,axis+1.57])box(toe,hi,d,.12,1.11,.065,steel)
@@ -339,8 +392,16 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     for(const d of [-1.54,.55,2.17])lamp(s,hi+2.861,d,.09)
   }
   box((head+back)/2,hi-.19,1.98,head-back,.187,1.76,white)
-  solid.quad([back,lo,1.116],[head,lo,1.116],[head,hi-.19,1.116],[back,hi-.19,1.116],
-    0xd7d8d1,[.39,.46,.91,.72])
+  const slope=(hi-lo)/(head-toe),sun=(s:number)=>.76+.33*Math.cos((s-toe)*.52)
+  for(const [d,start,cap] of [[-2.192,toe,hi],[1.116,back,hi-.19]]){
+    const sill=(s:number)=>Math.min(cap,lo+(s-toe)*slope)
+    for(let i=0;i<9;i++){
+      const a=start+(head-start)*i/9,b=start+(head-start)*(i+1)/9
+      if(d>0)solid.quad([a,lo,d],[b,lo,d],[b,sill(b),d],[a,sill(a),d],0x747476)
+      solid.quad([a,sill(a),d],[b,sill(b),d],[b,cap,d],[a,cap,d],
+        0xd7d8d1,[.28,.34,sun(b),sun(a)])
+    }
+  }
   box(toe,lo,-2.57,.14,3.82,.886,white)
   box(door,hi,2.757,.112,2.89,.207,ink)
   glass.quad([back,hi,1.127],[head,hi,1.127],[head,hi+1.04,1.127],[back,hi+1.04,1.127],0x84b9bf)
