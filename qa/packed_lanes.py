@@ -23,9 +23,19 @@ def tile_key(x, z, size):
     return f'{math.floor(x / size)}_{math.floor(z / size)}'
 
 
+def height_bytes(tile):
+    """Signed little-endian centimetres from compiler or web tiles."""
+    if 'hPlanes' in tile:
+        from scripts.compact_tiles import unpack_heights
+        if 'h' in tile:
+            raise ValueError('Ambiguous tile height grids')
+        return unpack_heights(tile['hPlanes']).tobytes()
+    return b64decode(tile['h'], validate=True)
+
+
 def decode_tile(raw, size):
     f = raw['factor']
-    heights = struct.unpack(f'<{(size + 1)**2}h', b64decode(raw['h']))
+    heights = struct.unpack(f'<{(size + 1)**2}h', height_bytes(raw))
     ground, blocked = b64decode(raw['ground']), b64decode(raw['blocked'])
     if f not in (1, 3) or len(ground) != (size*f+2)**2 or len(blocked) != math.ceil((size+1)**2 / 8):
         raise ValueError(f"Invalid ground or occupancy grid in tile {raw['i']}_{raw['k']}")

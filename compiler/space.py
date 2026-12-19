@@ -236,9 +236,13 @@ class Space:
 
     def textures(self,i,k,factor):
         x,z = i*T,k*T
-        area = box(x-1,z-1,x+T+1,z+T+1)
-        n = T*factor+2
-        transform = Affine.translation(x-1/factor,z-1/factor) @ Affine.scale(1/factor)
+        # Two sliver passes and one speck pass each read one neighbour.
+        # Repair the guard texel with the same context as the adjacent tile.
+        radius = 3
+        margin = (radius+1)/factor
+        area = box(x-margin,z-margin,x+T+margin,z+T+margin)
+        n = T*factor+2*(radius+1)
+        transform = Affine.translation(x-margin,z-margin) @ Affine.scale(1/factor)
         # Ground textures are cell-centred at both resolutions. The placement
         # grid (self.ground) samples vertices and would shift coarse materials.
         features = sorted(self.city.surfaces.near(area), key=lambda f:f.get('priority'))
@@ -247,7 +251,7 @@ class Space:
         ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD])),TRAM,ground)
         ground = heal_slivers(ground)
         ground = heal_orphan_specks(ground)
-        return ground.astype(np.uint8)
+        return ground[radius:-radius,radius:-radius].astype(np.uint8)
 
     def generate_trees(self):
         candidates = sorted((f for f in self.city.trees if f.g.within(BOUND)),key=lambda f:f.id)
