@@ -390,7 +390,10 @@ export class CityView {
         const tile=fitEastTile(raw,this.eastAtlas)
         const fitted=this.fitStreetTile?await this.fitStreetTile(tile):tile
         if(this.desired.has(key))this.loaded.set(key,fitted)
-      }).catch(e=>{this.failed.add(key);console.error(key,e)}).finally(()=>{
+      }).catch(e=>{
+        if(this.desired.has(key))this.failed.add(key)
+        console.error(key,e)
+      }).finally(()=>{
         this.pending.delete(key)
         this.pump()
       })
@@ -493,6 +496,7 @@ export class CityView {
     freezeStatic(this.zoo.group)
   }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false){
+    this.failed.clear()
     this.select(p.x,p.z,p.tx,p.tz)
     this.terminus.prepare(p)
     this.university.prepare(p)
