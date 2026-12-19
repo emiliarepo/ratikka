@@ -6,7 +6,7 @@ import {gyldenGround as aSurface,gyldenHall as intermediate,gyldenAxes,gyldenVer
 import {joinStationContact} from '../access/street-portal.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {inclineHalf} from '../access/inclined-lift.js'
-import {CanvasTexture,Float32BufferAttribute,Group,Mesh,Plane,RepeatWrapping,SRGBColorSpace,Vector3} from 'three'
+import {CanvasTexture,Group,Plane,RepeatWrapping,SRGBColorSpace,Vector3} from 'three'
 import {cellKey,localSurface,type Tile} from '../../core/spatial.js'
 import {Batch,stationFrame,type Point,type Station} from '../stations/frame.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
@@ -34,7 +34,7 @@ const otavantieOpening={
   boxes:[
     [[-3648.3,5.88,1107.7],[-3645.2,11.7,1119.16]],
     [[-3646.13,5.88,1118.2],[-3643.04,10.22,1122.76]],
-    [[-3645.35,5.88,1120.05],[-3637.71,10.22,1122.72]],
+    [[-3645.35,5.88,1120.05],[-3636.51,10.22,1122.72]],
   ],
 } as const
 type XY=[number,number]
@@ -78,8 +78,9 @@ function cutting(a:XY,b:XY,c:XY,d:XY):number|undefined{
 }
 // Sweep an authored set of modest convex plan regions by all vertex and crossing
 // abscissae. The floor is a union, never coplanar overlapping seams at a branch.
-function surfaces(level:BuildingLevel,b:Batch,height:(p:XY)=>number,color:number,breaks:readonly number[]=[]){
-  const es=edges(level),xs=es.map(([a])=>a[0]).concat(breaks)
+function surfaces(level:BuildingLevel,b:Batch,height:(p:XY)=>number,color:number,shade?:(p:XY)=>number){
+  const es=edges(level),xs=es.map(([a])=>a[0])
+  if(shade)for(let x=Math.floor(Math.min(...xs));x<Math.max(...xs);x++)xs.push(x)
   for(const [p,q] of es)for(const [r,s] of es){
     const t=cutting(p,q,r,s)
     if(t!==undefined)xs.push(lerp(p,q,t)[0])
@@ -94,8 +95,12 @@ function surfaces(level:BuildingLevel,b:Batch,height:(p:XY)=>number,color:number
       const a=active[j-1],d=active[j]
       if(!inside(level,[m,(heightOn(a,m)+heightOn(d,m))/2]))continue
       const p:Area=[[l,heightOn(a,l)],[r,heightOn(a,r)],[r,heightOn(d,r)],[l,heightOn(d,l)]]
-      const [u,v,w,x]=p.map(s=>at(s,height(s)))
-      b.quad(u,v,w,x,color)
+      const n=shade?Math.max(1,Math.ceil(Math.max(p[3][1]-p[0][1],p[2][1]-p[1][1]))):1
+      for(let k=0;k<n;k++){
+        const portion=[lerp(p[0],p[3],k/n),lerp(p[1],p[2],k/n),lerp(p[1],p[2],(k+1)/n),lerp(p[0],p[3],(k+1)/n)]
+        const [u,v,w,x]=portion.map(s=>at(s,height(s)))
+        b.quad(u,v,w,x,color,shade?portion.map(shade):undefined)
+      }
     }
   }
 }
@@ -258,15 +263,16 @@ function iceGlass(){
       c.beginPath();c.moveTo(0,384)
       for(let x=0;x<=2048;x+=4){
         const t=x*Math.PI/1024
-        const y=25+35*j+61*Math.sin(3*t-.06*j)+21*Math.sin(8*t-j*.17)+13*Math.cos(21*t-.12*j)+3*Math.cos(102*t+.42*j)
+        const y=25+35*j+72*Math.sin(3*t-.16*j)+29*Math.sin(8*t-j*.29)+12*Math.cos(21*t-.12*j)+4*Math.cos(102*t+.42*j)
         c.lineTo(x,y)
       }
       c.lineTo(2048,384);c.closePath();c.fill()
     }
-    for(let i=0;i<180;i++){
-      const x=i*93%2048
-      c.fillStyle=i%3?'#143b6044':'#ffffff41'
-      c.fillRect(x,0,1.3,384)
+    for(let i=0;i<44;i++){
+      const x=i*93%2048,w=i%5?7:22
+      const g=c.createLinearGradient(x,0,x+w,0)
+      g.addColorStop(0,'#1f415205');g.addColorStop(.85,'#1f415225');g.addColorStop(1,'#ffffff3f')
+      c.fillStyle=g;c.fillRect(x,0,w,384)
     }
   })
 }
@@ -279,7 +285,7 @@ function granite(){
   const panels=Array.from({length:16},()=>noise())
   for(let z=0;z<s;z++)for(let x=0;x<s;x++){
     const p=(z*s+x)*4,speck=noise(),n=panels[(x>>6)+4*(z>>6)],joint=x%64===0||z%64===0
-    const v=joint?187:235+15*n+14*(noise()-.5)-(speck>.992?65:speck>.86?21:0)
+    const v=joint?182:235+16*n+26*(noise()-.5)-(speck>.987?116:speck>.79?32:0)
     image.data[p]=v;image.data[p+1]=v-.5;image.data[p+2]=v-3.4;image.data[p+3]=255
   }
   ctx.putImageData(image,0,0)
@@ -293,7 +299,14 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
   const island=stationFrame(station)
   const joinA=island.world([.96,0,0]),joinB=island.world([island.length-.96,0,0]);joinA[1]=joinB[1]=deck
   function approach(which:'A'|'B'){
-    const west=which==='A',group=new Group(),body=new Batch(p=>p),glass=new Batch(p=>p),light=new Batch(p=>p),detail=new Batch(p=>p)
+    const glazing=complete&&typeof document!=='undefined'?paint(256,256,c=>{
+      const g=c.createLinearGradient(0,0,256,26)
+      const stops=['#b0d5e0','#6894a8','#8ca8b5','#446573','#46576a','#afc6c6','#a8b7b9','#30495d','#657e8a','#c1eff6']
+      stops.forEach((v,i)=>g.addColorStop(i/(stops.length-1),v))
+      c.fillStyle=g;c.fillRect(0,0,256,256)
+      for(const x of [6,84,86,154,219]){c.fillStyle='#cef7ff75';c.fillRect(x,0,1.3,256)}
+    }):undefined
+    const west=which==='A',group=new Group(),body=new Batch(p=>p),glass=new Batch(p=>p,glazing),light=new Batch(p=>p),detail=new Batch(p=>p)
     const incline=!west&&withBIncline?createOtavantieIncline():undefined
     const tracks=complete?(west?gyldenInclines(gyldenLower):[otavantieSecond]):[]
     const cars=[...(incline?[incline]:[]),...tracks.map(t=>t.create()),...(complete&&west?gyldenVertical():[])]
@@ -307,7 +320,8 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
     }
     const threshold=west?gyldenThreshold:otavantieThreshold,street=west?gyldenStart:otavantieStart
     const r=west?joinA:joinB,foot=west?westFoot:eastFoot
-    const floorMap=granite(),floors=new Batch(p=>p,floorMap)
+    const floorMap=granite(),floors=new Batch(p=>p,floorMap,undefined,([x,y,z])=>
+      y===aSurface?[(x*.98+z*.2)/2.54,(z*.98-x*.2)/1.27]:[(x*.94-z*.34)/2.4,(z*.94+x*.34)/(y===bSurface?1.54:2.4)])
     const skin=complete&&typeof document!=='undefined'?westPanels(p=>p,station,which,quality==='high',true):undefined
     const frost=complete?iceGlass():undefined,grid=complete?grille():undefined
     const studs=complete&&typeof document!=='undefined'?paint(128,128,c=>{
@@ -323,6 +337,88 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       const p=(u:XY,d:number,h=.009)=>at(add(u,n,d),y+h)
       tactile.quad(p(a,-.157),p(b,-.157),p(b,.157),p(a,.157),0xffffff,undefined,Math.hypot(...diff(b,a))/.314,1)
       for(const s of [-1,1])detail.quad(p(a,s*.157),p(b,s*.157),p(b,s*.17),p(a,s*.17),0xd6d0b4)
+    }
+    const ceilingMap=complete&&typeof document!=='undefined'?paint(512,512,c=>{
+      c.fillStyle='#353640';c.fillRect(0,0,512,512)
+      for(let j=0;j<4;j++)for(let i=0;i<2;i++){
+        c.fillStyle=(j+i)%2?'#46464d':'#3e3f44'
+        c.fillRect(i*256+(j%2)*128,j*128,254,126)
+        if(!i&&j%2)c.fillRect(0,j*128,126,126)
+      }
+      for(let j=0;j<512;j+=5){
+        c.fillStyle='#141417';c.fillRect(0,j,512,2)
+      }
+      for(let j=0;j<512;j+=128){
+        c.fillStyle='#141519';c.fillRect(0,j,512,2.4)
+      }
+    }):undefined
+    const suspended=new Batch(p=>p,ceilingMap,undefined,([x,,z])=>[(x*.94-z*.34)/2.62,(x*.34+z*.94)/2.62])
+    const notice=complete&&typeof document!=='undefined'?paint(768,192,c=>{
+      c.fillStyle='#114979';c.fillRect(0,0,768,192)
+      c.fillStyle='#e7f2ff';c.textBaseline='middle'
+      for(const [j,label] of ['Laiturialue','Plattformsområde','Platform area'].entries()){
+        c.font=(j?'':'bold ')+'41px Arial'
+        c.fillText(label,72,49+j*44,422)
+      }
+      c.fillStyle='#90b7de';c.fillRect(523,16,2,160)
+      c.font='bold 54px Arial';c.fillText('HSL',574,72)
+      c.font='42px Arial';c.fillText('HRT',574,124)
+    }):undefined
+    const fareArea=new Batch(p=>p,notice)
+    function column([x,z]:XY,y:number,h:number,r:number){
+      const p=(j:number,t:number):Point=>[x+r*Math.cos(Math.PI*j/12),y+t,z+r*Math.sin(Math.PI*j/12)]
+      const shine=(j:number)=>.14+.62*Math.cos(j*.46)**4+.64*Math.cos(j*.62+.48)**14
+      for(let i=0;i<24;i++){
+        const a=shine(i),b=shine((i+1)%24)
+        body.quad(p(i,0),p(i+1,0),p(i+1,h),p(i,h),0xd8d6d3,[a*.56,b*.56,b,a])
+        body.quad(p(i,h),p(i+1,h),[x,y+h,z],[x,y+h,z],0x8d8986)
+      }
+    }
+    function ticketHall(area:BuildingLevel,f:Flight){
+      const y=f.high[1],h=west?3.56:3.72
+      const p=(s:number,d:number,t:number)=>at(plan(f.xyz(f.run+s,d)),y+t)
+      const holes=area.holes.slice()
+      if(!west)holes.push(disk([-3645.14,1114.68],4.63,5.66,20))
+      surfaces({add:area.add,holes},suspended,()=>y+h,0xdedcda)
+      for(let i=-1;i<=(west?13:19);i++)for(let j=west?-13:-17;j<=6;j++){
+        const a=i*1.52+(j%2)*.49,d=j*1.52
+        if(![a,a+.642].every(s=>inside({add:area.add,holes},plan(p(s,d,0)))))continue
+        const at=(s:number,d:number)=>p(s,d,h-.013)
+        light.quad(at(a,d),at(a+.642,d),at(a+.642,d+.047),at(a,d+.047),0xfff9f0)
+      }
+      for(const d of [-1.65,0,1.65,3.3]){
+        const end=west&&d>=0?2.54:1.79
+        column(plan(p(end,d,0)),y,.866,.089)
+        column(plan(p(end,d,0)),y,1.045,.027)
+        const [x,t,z]=p(end,d,1.019)
+        body.box(x,t,z,.149,.27,.12,0x243546)
+        const screen=(s:number,u:number,t:number)=>p(end+s,d+u,t)
+        light.quad(screen(.1,-.051,1.123),screen(.1,.051,1.123),screen(.105,.051,1.253),screen(.105,-.051,1.253),0xafd9ff)
+        light.quad(screen(.1,-.023,1.053),screen(.1,.023,1.053),screen(.1,.023,1.095),screen(.1,-.023,1.095),0x88afee)
+        if(!west&&d>-1)continue
+        column(plan(p(.682,d,0)),y,.854,.036)
+        for(const sign of [-1,1]){
+          const a=sign<0?end:.69,b=sign<0?.69:end
+          const point=(s:number,u:number)=>p(s,d+sign*.012,u)
+          fareArea.quad(point(a,.519),point(b,.519),point(b,.819),point(a,.819),0xffffff)
+          detail.quad(point(a,.819),point(b,.819),point(b,.856),point(a,.856),0xbab9ba)
+        }
+      }
+      guidance(plan(p(2.94,-1.69,0)),plan(p(2.94,3.3,0)),y)
+      for(const d of f.lanesC){
+        const stamp=(s:number,t:number)=>p(s,d+t,.011)
+        fareArea.quad(stamp(3.47,.51),stamp(3.47,-.51),stamp(3.19,-.51),stamp(3.19,.51),0xffffff)
+      }
+      if(west){
+        column(plan(p(4.38,-2.62,0)),y,h,.196)
+        guidance([-3849.92,1190.16],[-3840.93,1191.35],y)
+        guidance([-3846.03,1207.44],[-3845.52,1190.92],y)
+      }else{
+        column(plan(p(3.81,-2.61,0)),y,h,.225)
+        column(plan(p(5.58,2.82,0)),y,h,.224)
+        guidance([-3644.07,1112.14],[-3642.51,1120.17],y)
+        guidance([-3642.51,1120.17],plan(p(3,-1.69,0)),y)
+      }
     }
     const lattice=new Batch(p=>p,grid),wallMaps:(()=>void)[]=[]
     const flights=west?[gyldenUpper,gyldenLower]:[otavantieMain,lauttisLink]
@@ -348,7 +444,10 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         }
         landing.add.push(strip([-3847.31,1206.5],[-3845.52,1190.44],2.42,2.38),
           strip(plan(lower.xyz(lower.run+2,0)),plan(lower.xyz(lower.run+1,-5.45)),2.25))
+        landing.add.push([plan(lower.xyz(lower.run+.4,-6.47)),plan(lower.xyz(lower.run+8,-6.47)),
+          plan(lower.xyz(lower.run+9,.44)),plan(lower.xyz(lower.run+.4,.44))])
         liftHeads(landing)
+        ticketHall(landing,lower)
       }
       room(landing,intermediate,()=>intermediate+5.36,()=>stone,flights)
       if(!complete)signs.hanging([-3841.2,1191.34],[.98,.2],intermediate,3.54,'platform',exit,5.36)
@@ -356,36 +455,79 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       signs.hanging([-3851.4,1192.65],u.u,intermediate,3.48,exit,'platform',5.36)
       if(complete){
         signs.hanging([-3846.8,1203.6],[0,1],intermediate,2.52,'lift','platform',5.36)
-        signs.hanging([-3847.22,1212.2],[0,-1],aSurface,2.64,'lift',exit,6.45)
-        for(let z=1195;z<1208;z+=2.1)light.box(-3846.83,intermediate+5.30,z,1.66,.044,.148,0xffefd7)
-        for(let x=-3853;x<-3838;x+=1.38)light.box(x,intermediate+5.29,1190.4,.11,.05,4.87,0xfff3e5)
+        signs.hanging([-3847.22,1212.2],[0,-1],aSurface+.68,3.44,'lift',exit,5.91)
         bench(-3856.7,aSurface,1226.7)
       }
-      const outerY=(p:XY)=>{
-        // The section bends at the outside edge of the pavilion and rises
-        // across its width, rather than putting a flat plane over the bank.
-        const u=Math.max(0,Math.min(1,(p[0]+3861.54)/16.52))
-        return aSurface+3.26+5.25*Math.sqrt(1-(1-u)**2)-3.36*u+.67*Math.sin(2*Math.PI*u)
+      const eave=(d:number)=>{
+        if(d< -6.5){
+          const t=Math.min(1,(-6.5-d)/4.21)
+          return 4.67+2.31*Math.sqrt(1-t*t)
+        }
+        const t=Math.min(1,(d+6.5)/10.28)
+        return 6.98-2.95*t*t*(3-2*t)+.19*Math.sin(Math.PI*t)
       }
-      const ridge=(p:XY)=>outerY(p)+.147
-      // Tesselation forces the photo's rounded eave to survive the long single
-      // hull edge, instead of just shading the eight outline vertices.
-      const roofPlan=floorUnion([gyldenHull]),breaks=Array.from({length:21},(_,i)=>-3861.45+i*.78)
-      surfaces(roofPlan,body,ridge,0x596367,breaks)
-      room(upper,aSurface,outerY,p=>p[0]>-3850.32||p[1]>1225.5||p[1]<1210.14||p[0]<-3859?0xa9bbc0:0x766f6f,flights,threshold,true)
-      surfaces(roofPlan,body,outerY,0xe6ded0,breaks)
-      for(let z=1208.5;z<1228.7;z+=1.24){
-        for(let x=-3861.4;x<-3845;x+=.27){
-          const a:XY=[x,z],b:XY=[x+.27,z]
-          if(!contains(gyldenHull,a)||!contains(gyldenHull,b))continue
-          const u=outerY(a)-.55,v=outerY(b)-.55
-          for(const t of [0,.127])body.quad(at([a[0],z+t],u),at([b[0],z+t],v),at([b[0],z+t],v+.54),at([a[0],z+t],u+.54),0xdad1c3,[.96,.97,.62,.65])
-          body.quad(at(a,u),at(b,v),at([b[0],z+.127],v),at([a[0],z+.127],u),0xfff1de)
-          if(x<-3857.5&&x>-3857.85){
-            light.quad(at([x,z+.12],u-.009),at([x+.27,z+.12],v-.009),at([x+.27,z+.19],v-.009),at([x,z+.19],u-.009),0xffefd4)
-          }
+      const outerY=(p:XY)=>aSurface+eave(u.local(p)[1])
+      const pav=(s:number,d:number,h:number)=>at(plan(u.xyz(s,d)),aSurface+h)
+      room(upper,aSurface,outerY,()=>0xa9bbc0,flights,threshold,true)
+      const lowerEave=14.02,upperEave=34.13
+      const ribs=Array.from({length:9},(_,i)=>14.29+i*2.424)
+      const curve=[...Array.from({length:16},(_,i)=>-6.5-4.21*Math.cos(i*Math.PI/32)),
+        ...Array.from({length:25},(_,i)=>-6.5+10.28*i/24)]
+      for(let j=1;j<curve.length;j++){
+        const a=curve[j-1],b=curve[j],ya=eave(a),yb=eave(b)
+        const panel=(batch:Batch,lo:number,hi:number,s:number,t:number,c:number,levels:number[])=>{
+          batch.quad(pav(s,a,ya+lo),pav(s,b,yb+lo),pav(t,b,yb+hi),pav(t,a,ya+hi),c,levels)
+        }
+        const edge=(d:number)=>.38+Math.min(1,Math.max(0,(d+1.5)/4))*1.07
+        const l=edge(a),r=edge(b),gloss=(d:number)=>.62+.69*Math.exp(-((d+9.87)**2)/.39)+.14*Math.sin(d)
+        const g=gloss(a),h=gloss(b)
+        panel(body,0,0,lowerEave,upperEave,0xdedacc,[l,r,r,l])
+        panel(body,.213,.213,lowerEave,upperEave,0x444849,[g,h,h,g])
+        for(let i=0;i<27;i++){
+          const s=lowerEave+.048+i*(upperEave-lowerEave-.096)/26
+          panel(detail,.219,.245,s,s+.033,0x22262a,[1,1,1.35,1.35])
+        }
+        for(const s of [lowerEave,upperEave])panel(body,-.042,.239,s,s,0x333635,[.83,.83,.62,.62])
+        for(const s of ribs){
+          for(const t of [s,s+.18])panel(body,-.49,0,t,t,0xf6f0e2,[l,r,r*.75,l*.75])
+          panel(body,-.49,-.49,s,s+.18,0xfff9ef,[l,r,r,l])
+          if(j===18||j===36)panel(light,-.009,-.009,s+.4,s+.48,0xfff8ec,[1,1,1,1])
         }
       }
+      for(const [d,y,z] of [[-10.71,4.67,4.88],[3.78,4.03,4.24]]){
+        body.quad(pav(lowerEave,d,y),pav(upperEave,d,y),pav(upperEave,d,z),pav(lowerEave,d,z),0x242729)
+      }
+      for(const s of ribs){
+        const [x,,z]=pav(s+.09,2.935,0)
+        detail.box(x,aSurface+.08,z,.248,eave(2.94)-.2,.219,0xfff5e1)
+        detail.box(x,aSurface,z,.264,.41,.237,0x48484a)
+        light.box(x+.126,aSurface+.42,z,.044,eave(2.94)-1,.092,0xfff5de)
+        if(s<21||s>29&&s<32.45)continue
+        for(const side of [-.132,.132]){
+          const column=(d:number,h:number)=>pav(s+.09+side,d,h)
+          body.quad(column(-9.24,.18),column(-8.99,.18),column(-8.99,5.94),column(-10.37,4.72),0xeee7d9,[.42,.42,.88,1.19])
+        }
+        body.quad(pav(s-.042,-9.24,.18),pav(s+.222,-9.24,.18),pav(s+.222,-10.37,4.72),pav(s-.042,-10.37,4.72),0xe2dbcf,[.44,.44,1,.95])
+      }
+      for(const [l,r] of [[14.03,21.32],[32.42,34.06]]){
+        const count=Math.ceil((r-l)/.78)
+        for(let i=0;i<count;i++){
+          const s=l+(r-l)*i/count,t=l+(r-l)*(i+1)/count
+          body.quad(pav(s,-9.94,-.44),pav(t,-9.94,-.44),pav(t,-10.71,4.72),pav(s,-10.71,4.72),0x3e4140,[.44,.47,1.14,1.06])
+          detail.quad(pav(s,-9.95,-.44),pav(s+.025,-9.95,-.44),pav(s+.025,-10.721,4.72),pav(s,-10.721,4.72),0x202325)
+        }
+        for(const s of [l,r])body.quad(pav(s,-9.94,-.44),pav(s,-8.97,-.44),pav(s,-8.97,4.72),pav(s,-10.71,4.72),0x252928)
+      }
+      for(let i=0;i<5;i++){
+        const y=.18+.824*i
+        body.quad(pav(34.01,-8.6,y),pav(34.01,1.68,y),pav(34.01,1.68,y+.811),pav(34.01,-8.6,y+.811),0x313336,[.47,.56,.63,.61])
+      }
+      rim(floorUnion([gyldenHull],verticalSlots),(a,b)=>{
+        const m=lerp(a,b,.5)
+        if(gyldenAxes.some(([x,z])=>Math.abs(x-m[0])<.82&&Math.abs(z-m[1])<.93))return
+        const base=gyldenUpper.local(m)[0]<14.2?2.226:aSurface-2.14
+        body.quad(at(a,base),at(b,base),at(b,aSurface-.085),at(a,aSurface-.085),0x454549)
+      })
       if(complete){
         const [l,r]=u.walls
         const pane=(d:number,h:number)=>at(plan(u.xyz(14.161,d)),h)
@@ -397,18 +539,30 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           for(const y of [2.28,3.54,6.71])detail.quad(pane(a,y),pane(b,y),pane(b,y+.084),pane(a,y+.084),0x797777)
         }
         for(const [x,z] of gyldenAxes){
-          const p=(u:number,h:number)=>at([x+u,z+.92],aSurface+h)
+          const p=(u:number,h:number)=>at([x+u,z+1.043],aSurface+h)
+          for(const s of [-1,1]){
+            skin?.panel('steel',p(.596*s,0),p(.891*s,0),p(.891*s,2.732),p(.596*s,2.732))
+            for(const h of [1,1.24])detail.box(x+s*.722,aSurface+h,z+1.065,.083,.061,.022,0x346380)
+          }
           skin?.panel('steel',p(-.89,2.735),p(.89,2.735),p(.89,3.2),p(-.89,3.2))
-          lattice.quad(p(-.89,3.2),p(.89,3.2),p(.89,5.48),p(-.89,5.48),0x85848a,undefined,3.56,4.56)
+          lattice.quad(p(-.89,3.2),p(.89,3.2),p(.89,5.48),p(-.89,5.48),0x696b75,undefined,3.56,4.56)
+          for(const s of [-1,1])detail.box(x+s*.88,aSurface+2.735,z+1.053,.066,2.91,.094,0x585860)
+          for(const h of [3.23,4.42,5.48])detail.box(x,aSurface+h,z+1.053,1.81,.063,.071,0x55595e)
+          signs.face([x,z+1.081],[0,-1],aSurface+3.99,1.726,.216,'name')
         }
       }
-      for(let z=1209.1;z<1228;z+=1.24){
-        const x=-3857.61-(z-1207.38)*.203
-        const base=outerY([x,z])-aSurface
-        detail.box(x,aSurface+.08,z,.27,base-.12,.142,0xf5ebd4)
-        detail.box(x,aSurface,z,.297,.42,.18,0x67696a)
-        light.box(x+.162,aSurface+.42,z,.044,base-.93,.092,0xffefd7)
+      for(const d of [u.walls[0],u.walls[1]]){
+        const p=(s:number,h:number)=>pav(s,d,h)
+        for(let i=0;i<10;i++){
+          const a=14.2+i*1.28,b=a+1.28
+          glass.quad(p(a,.027),p(b,.027),p(b,1.02),p(a,1.02),0xa8d7dc)
+          detail.quad(p(a,.97),p(b,.97),p(b,1.025),p(a,1.025),0x727578)
+          detail.quad(p(a,0),p(a+.033,0),p(a+.033,1),p(a,1),0x4a4b4d)
+        }
       }
+      guidance(plan(u.xyz(29.79,-7.76)),plan(u.xyz(29.79,.7)),aSurface)
+      guidance(plan(u.xyz(29.62,-7.76)),plan(u.xyz(16.37,-7.76)),aSurface)
+      guidance(plan(u.xyz(29.64,.7)),plan(u.xyz(28.48,.7)),aSurface)
       ticketPod([-3852.7,aSurface,1227.5],2)
     }else{
       const main=otavantieMain,mall=lauttisLink
@@ -424,18 +578,21 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         hall.add.push(otavantieUpperPocket)
         hall.holes.push(otavantieUpperHole)
       }
+      if(complete)hall.add.push([plan(main.xyz(main.run+.21,-9.6)),plan(main.xyz(main.run+4.18,-9.6)),
+        plan(main.xyz(main.run+4.18,1.19)),plan(main.xyz(main.run+.21,1.19))])
       liftHeads(hall)
+      if(complete)ticketHall(hall,main)
       // Clear perimeter glazing against the station's distinctive tower-form column;
       // the Lauttis wing uses darker ceilings, full-height steel mullions and exit strip.
       room(hall,bSurface,bHallCap,p=>sqm(diff(p,bCenter))<41&&p[0]<bCenter[0]+.56?0x9dbdc4:0x565960,flights,threshold,true)
-      const stalk:XY=[-3639.03,1119.95]
-      const capRadii=[[0,.68],[2.5,.71],[3.49,.87],[4.15,1.2],[4.59,2.1],[4.79,3.02],[4.98,3.39],[5.49,3.38]]
+      const stalk:XY=[-3644.89,1116.92]
+      const capRadii=[[0,.44],[4.4,.51],[5.15,.62],[5.7,.88],[6.23,1.26],[6.62,1.72],[6.89,1.92],[6.96,2.02]]
       for(let j=1;j<capRadii.length;j++){
         const [h,r]=capRadii[j-1],[k,s]=capRadii[j],a=disk(stalk,r,r,24),b=disk(stalk,s,s,24)
         for(let i=0;i<24;i++){
           const n=(i+1)%24
-          const glow=(t:number,u:number)=>.57+.26*Math.cos(t*Math.PI/12-3.23)+(.4+.56*Math.sin(t*Math.PI/8)**8)*Math.exp(-((u-4.34)**2)/.3)
-          body.quad(at(a[i],bSurface+h),at(a[n],bSurface+h),at(b[n],bSurface+k),at(b[i],bSurface+k),0xf0dfbb,
+          const glow=(t:number,u:number)=>.57+.26*Math.cos(t*Math.PI/12-3.23)+(.4+.56*Math.sin(t*Math.PI/8)**8)*Math.exp(-((u-5.79)**2)/.3)
+          body.quad(at(a[i],bSurface+h),at(a[n],bSurface+h),at(b[n],bSurface+k),at(b[i],bSurface+k),0xf3f0e5,
             [glow(i,h),glow(n,h),glow(n,k),glow(i,k)])
         }
       }
@@ -446,14 +603,6 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           const right=-3642.18,left=bCenter[0]-span
           detail.box((left+right)/2,bSurface+6.84,z,right-left,.116,.107,0x514d48)
           if(j%17===7)light.box(-3644.54,bSurface+6.807,z,1.32,.036,.122,0xfff2d9)
-        }
-        for(let x=-3646;x<-3634;x+=1.52){
-          for(let z=1106.64;z<1123;z+=1.28){
-            if(!inside(hall,[x,z])||!inside(hall,[x+.83,z]))continue
-            const a=bHallCap([x,z]),b=bHallCap([x+.83,z])
-            const p=(u:number,v:number,h:number)=>at([u,v],h-.127)
-            light.quad(p(x,z,a),p(x+.83,z,b),p(x+.83,z+.072,b),p(x,z+.072,a),0xfff6e8)
-          }
         }
         bench(-3641.85,bSurface,1107.75)
       }
@@ -468,7 +617,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       const shell=withMall?floorUnion([...mallStem,
         ...floorPath.slice(1).map((p,i)=>strip(floorPath[i],p,i===0?1.27:2.61,i===4?1.25:2.61)),
         ...floorPath.slice(1,-1).map(p=>disk(p,2.61,2.61,24)),facade(mallWestThreshold),facade(mallEastThreshold),
-      ],[section(mall,mall.run-2.88,mall.run)]):floorUnion([...mallStem,disk([-3610.65,1098.33],2.27,2.16,20)])
+      ],[section(mall,0,mall.run)]):floorUnion([...mallStem,disk([-3610.65,1098.33],2.27,2.16,20)])
       room(shell,mall.high[1],()=>mall.high[1]+4.25,()=>0x625f5c,flights,
         withMall?[mallWestThreshold,mallEastThreshold]:undefined)
       if(withMall){
@@ -604,7 +753,8 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           strip(u+.255,u+1.28,d,d+.018,0xa2a3a9,.018)
         }
       }
-      signs.hanging(plan(f.xyz(f.run+1.8,.82)),[-f.u[0],-f.u[1]],f.high[1],3.8,'platform',exit,west?5.36:5.09)
+      signs.hanging(plan(f.xyz(f.run+1.8,.82)),[-f.u[0],-f.u[1]],f.high[1],3.8,'platform',
+        west?exit:['B','Otavantie','Karlavägen','←'],west?3.56:3.72)
       signs.hanging(plan(f.xyz(-1.82,.8)),f.u,deck+.48,3.48,exit,'platform',4.75)
       const [l,r]=f.walls
       for(const d of [l,.04,1.64,r]){
@@ -732,10 +882,10 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           return arch(x)
         }
         const lining=(s:number,d:number)=>{
-          if(f===gyldenUpper)return s<15?roof(s,d):f.high[1]+.89-f.xyz(s,d)[1]
+          if(f===gyldenUpper)return s<15?roof(s,d):f.high[1]+.07-f.xyz(s,d)[1]
           if(enclosedB)return top(s,d)
           if(f===gyldenLower)return roof(s,d)
-          if(!openWell)return h
+          if(!openWell)return roof(s,d)
           // At street level the actual shaft opens under the glass/timber
           // roof, rather than having full-height blind walls thrust up
           // beside the comb. Keep a full retaining wall below the grade.
@@ -786,7 +936,31 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           }
         }
       }
-      if(!mall)wallMaps.push(mural.finish(group))
+      if(complete){
+        const [l,r]=f.walls
+        const joint=(s:number,y:number,h:number)=>{
+          const at=(d:number,t:number)=>f.xyz(s,d,t)
+          body.quad(at(l,y),at(r,y),at(r,h),at(l,h),0x212329)
+          light.quad(at(l,y),at(r,y),f.xyz(s-.028,r,y+.033),f.xyz(s-.028,l,y+.033),0xd6e1ea)
+        }
+        if(f===gyldenUpper)joint(0,3.54,6.12)
+        else if(!mall)joint(f.run,west?3.54:3.71,west?5.36:bHallCap(f.h)-bSurface)
+      }
+      if(mall){
+        const [l,r]=f.walls
+        for(let i=0;i<8;i++){
+          const a=l+(r-l)*i/8,b=l+(r-l)*(i+1)/8
+          const arch=(x:number)=>3.5+.71*Math.cos(Math.PI*.5*x/r)
+          for(const [s,h] of [[0,complete?3.72:5.09],[f.run,4.25]]){
+            body.quad(f.xyz(s,a,arch(a)),f.xyz(s,b,arch(b)),f.xyz(s,b,h),f.xyz(s,a,h),0x313135)
+          }
+        }
+        const start=f.run-4.38
+        for(const z of [l-.021,r+.021]){
+          const p=(s:number,h:number)=>at(plan(f.xyz(s,z)),mallFloor+h)
+          body.quad(p(start,0),p(f.run,0),p(f.run,4.25),p(start,4.25),0x515259)
+        }
+      }else wallMaps.push(mural.finish(group))
       return b
     })
     function ticketPod(p:Point,count:number){
@@ -808,8 +982,22 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       const doors=Array.isArray(door)?door:door?[door]:[]
       volumes.push({area,y})
       const floor=(_p:XY)=>y
-      surfaces(area,floors,floor,y===deck?0xd4cfc5:y===intermediate?0xaaa9ac:0x88868b)
+      const shade=(p:XY)=>{
+        const [x,z]=p
+        const glow=(cx:number,cz:number,r:number)=>Math.exp(-((x-cx)**2+(z-cz)**2)/(r*r))
+        const scatter=.086*Math.cos(.92*x-1.11*z)+.039*Math.cos(x*3.2+z)
+        if(y===aSurface){
+          const [s,d]=gyldenUpper.local(p)
+          const light=Math.exp(-((d-2.42)**2)/5.8)+Math.exp(-((s-16)**2)/7)
+          return .68+scatter+1.49*light+1.54*glow(-3849,1225,3.7)
+        }
+        if(y===bSurface)return .88+scatter+1.31*glow(-3646,1113,4.42)+.72*glow(-3640,1123,4.3)-.74*glow(-3644.9,1116.9,.87)
+        if(y===intermediate)return .88+scatter+.41*glow(-3845,1191,3.62)-.46*glow(-3848,1186,1.73)
+        return .84+scatter+.22*Math.cos(x*.94-z*.34)**6
+      }
+      surfaces(area,floors,floor,y===deck?0xd4cfc5:y===intermediate?0xaaa9ac:y===aSurface?0x41444a:0x797875,complete?shade:undefined)
       if(!window||!west)surfaces({add:area.add,holes:y===intermediate?verticalSlots:[]},body,roof,window?black:0x404550)
+      const upright=(p:XY)=>gyldenUpper.local(p)[0]
       const wall=(a:XY,b:XY)=>{
         const m=lerp(a,b,.5),h=roof(a),k=roof(b)
         if(open?.(m)||banks.some(f=>openEnd(f,m)))return
@@ -855,6 +1043,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           }
         }
         if(transparent)for(let i=0;i<num;i++){
+          if(west&&Math.abs(upright(a)-upright(b))>.43&&Math.abs(upright(a)%1.21)>.46)continue
           const p=lerp(a,b,i/num)
           detail.box(p[0],bottom,p[1],.053,roof(p)-bottom,.053,0x626765)
         }
@@ -891,6 +1080,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           }
           lattice.quad(point(-.91,-w+.46,.009),point(-.91,w-.46,.009),point(.97,w-.46,.009),point(.97,-w+.46,.009),0x969da1,undefined,6,5)
           if(!west&&doors.length===1){
+            detail.quad(point(.053,1.15,3.57),point(.053,-1.15,3.57),point(.053,-1.15,4.15),point(.053,1.15,4.15),0x283135)
             skin?.panel('board',point(.064,1.13,3.63),point(.064,-1.13,3.63),point(.064,-1.13,4.11),point(.064,1.13,4.11))
             for(const k of [-1,1]){
               const d=k*w
@@ -901,18 +1091,13 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         }
       }
     }
-    const disposeBody=body.finish(group),disposeGlass=glass.finish(group,.245),disposeGrid=lattice.finish(group)
+    const disposeBody=body.finish(group),disposeGlass=glass.finish(group,.315),disposeGrid=lattice.finish(group)
     const disposeFloors=floors.finish(group)
-    if(floorMap){
-      const mesh=group.children.at(-1) as Mesh,pos=mesh.geometry.getAttribute('position'),uv:number[]=[]
-      for(let i=0;i<pos.count;i++)uv.push((pos.getX(i)*.894+pos.getZ(i)*.448)/2.4,(pos.getZ(i)*.894-pos.getX(i)*.448)/2.4)
-      mesh.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
-    }
     const moving=new Group()
     for(const car of cars)moving.add(car.group)
     if(cars.length)group.add(moving)
     const probe=eastMeshProbe(group,moving)
-    const disposers=[disposeBody,disposeGlass,disposeGrid,disposeFloors,...wallMaps,tactile.finish(group),
+    const disposers=[disposeBody,disposeGlass,disposeGrid,disposeFloors,...wallMaps,tactile.finish(group),suspended.finish(group),fareArea.finish(group),
       light.finish(group),detail.finish(group),signs.finish(group),skin?.finish(group)]
     if(clock)group.add(clock.hands)
     function islandApron(from:Point,x:number,z:number){
@@ -951,7 +1136,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
     }
     const contact=cars.reduce<StationContact>((next,c)=>joinStationContact(c.contact,next),pedestrian)
     const cuts=west?[gyldenHull,...verticalSlots,section(gyldenUpper,gyldenUpper.run-8,gyldenUpper.run)]:[
-      ...volumes.filter(v=>v.y===bSurface).flatMap(v=>v.area.add),section(otavantieMain,otavantieMain.run-7,otavantieMain.run),...mallPlazaCuts,
+      ...volumes.filter(v=>v.y===bSurface).flatMap(v=>v.area.add),section(otavantieMain,otavantieMain.run-7,otavantieMain.run),section(lauttisLink,0,lauttisLink.run),...mallPlazaCuts,
     ]
     const terrainCut=(x?:number,z?:number,size=0)=>{
       const vs=cuts.flat(),xs=vs.map(p=>p[0]),zs=vs.map(p=>p[1])
@@ -1022,7 +1207,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         headPaving?.clear()
         for(const c of cars)c.dispose()
         for(const dispose of disposers)dispose?.()
-        for(const map of [grid,frost,floorMap,studs])map?.dispose()
+        for(const map of [grid,frost,floorMap,studs,notice,ceilingMap,glazing])map?.dispose()
         clock?.dispose()
         for(const b of activeBanks)b.dispose()
         group.removeFromParent();group.clear()
