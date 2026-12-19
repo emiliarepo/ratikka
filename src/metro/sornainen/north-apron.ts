@@ -127,7 +127,7 @@ export function createSornainenNorthApron(station:Station){
     const a=mix(sill.left,mouth.left,t),b=mix(sill.right,mouth.right,t),across=unit(a,b)
     return {a:mix(a,b,.5),left:add(a,across,d),right:add(b,across,-d)}
   }
-  const bands=[sill,inset(.24,0),inset(.32,.85),inset(.73,.85),mouth]
+  const bands=[sill,inset(.16,0),inset(.42,.85),inset(.73,.85),mouth]
   const overlap=stationFrame(station).length-.74
   const rimGuard=(u:number)=>lip(u,half(u)-.45)
   const deck=span(rimGuard(length-.55),rimGuard(overlap))
@@ -150,7 +150,7 @@ export function createSornainenNorthApron(station:Station){
   const group=new Group()
   group.name='Sörnäinen · escalator landing'
   const art=new Batch(p=>p),atPost=bankPosts(art,comb,axis,y)
-  const recycling=stationBins(group,y,bands[3].right,bands[2].right,.226)
+  const recycling=stationBins(group,y,bands[3].right,bands[2].right,.31)
   const supports=(x:number,z:number)=>interior(deck,x,z,0)||raw(x,z)&&spokes.every(([a,b])=>
     raw(x+a,z+b)||acrossEnd(sill,mouth.a,x+a,z+b))
   const canStand=(x:number,z:number)=>supports(x,z)&&!recycling.blocked([x,z])&&!atPost([x,z])
@@ -183,7 +183,7 @@ export function createSornainenNorthApron(station:Station){
     const d=sub([x,z],comb)
     return [dot(d,axis)/1.93,dot(d,across)/1.93]
   })
-  const dark=0x403b36,stone=0xaba091,yellow=0xf49b08,soffit=0x15141a,white=0xfffdf6
+  const dark=0x4c4945,stone=0xc0b8a8,yellow=0xf6ae13,soffit=0x15141a,white=0xfffdf6
   const bloom=typeof document==='undefined'?undefined:paint(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64)
     radial.addColorStop(0,'#fff')
@@ -243,11 +243,11 @@ export function createSornainenNorthApron(station:Station){
     }
     for(let j=0;j<n;j++){
       const x=j/n,z=(j+1)/n,t=x+.182/n
-      const light=.89+.11*Math.cos(j*1.7)
+      const light=.94+.09*Math.cos(j*1.7)
       const inset=j>0
       for(const [l,r,g,h] of [[0,.09,.43,.75],[.09,.5,.75,1.31],[.5,.91,1.31,.75],[.91,1,.75,.43]]){
         floor(t,z,l,r,stone,g*light,h*light)
-        floor(x,t,l,r,(l===0||r===1)&&inset?stone:0x5e574c,g*light,h*light)
+        floor(x,t,l,r,(l===0||r===1)&&inset?stone:0x756d62,g*light,h*light)
       }
     }
     qu(a.left,b.left,b.right,a.right,head,soffit)
@@ -285,7 +285,7 @@ export function createSornainenNorthApron(station:Station){
         wall(end,(j+1)/panels,.45,2.25,dark)
         for(let r=0;r<3;r++){
           const h=.45+r*.6
-          const tint=.22+.051*r+.10*Math.sin(2.15*j)
+          const tint=.32+.057*r+.087*Math.sin(2.15*j)
           wall(start,end,h,h+.47,yellow,[tint,tint+.08,tint+.26,tint+.23])
           wall(start,end,h+.47,h+.568,yellow,[tint+.23,tint+.26,tint+.45,tint+.33])
           wall(start,end,h+.568,h+.587,0xffcb51,[tint+.42,tint+.52,tint+.24,tint+.19])
@@ -324,13 +324,15 @@ export function createSornainenNorthApron(station:Station){
     for(const t of [.095,.183]){
       const lo=head-.33,hi=head-.035
       for(const k of [t,t+.031])art.quad(pt(at(k,0),lo),pt(at(k,1),lo),pt(at(k,1),hi),pt(at(k,0),hi),
-        0x918675,[.71,.62,.34,.29])
-      strip(t,t+.031,0,1,lo,0x786c5e)
+        0x928e84,[.64,.59,.22,.21])
+      strip(t,t+.031,0,1,lo,0x706d68)
       strip(t-.002,t+.033,0,1,lo-.03,0xaba08f)
       strip(t+.01,t+.021,.094,.906,lo-.045,white)
     }
     tactile.lay(at(.328,.104),at(.328,.896),0,5)
-    for(const s of [.058,.121,.178])strip(s,s+.006,.016,.984,.003,0xa59981)
+    for(const s of [.053,.114,.174])strip(s,s+.008,.016,.984,.003,0xd4cbb8)
+    strip(0,.039,.228,.772,.008,0x918d84)
+    for(let j=0;j<11;j++)strip(.003+j*.0032,.004+j*.0032,.23,.77,.011,0xd9d3c4)
     for(const offset of [2.4,5.25,5.79,8.7,12.6,13.14,16.4]){
       const x=length-offset
       qu(section(x,-13.7),section(x,13.7),section(x+.21,13.7),section(x+.21,-13.7),.004,0x68676a)
@@ -351,7 +353,7 @@ export function createSornainenNorthApron(station:Station){
       vec2 d = (signal-vec2(0.,1.60*float(i)))*vec2(.39,1.04);
       lamps += (i==1?vec3(.31,.038,.027):vec3(.025,.206,.113))*(1.-smoothstep(.05,.96,length(d)));
     }
-    float falloff = .41+.59*smoothstep(.04,1.95,p.x);
+    float falloff = .67+.33*smoothstep(.04,1.95,p.x);
     outgoingLight *= falloff*(.83+.17*smoothstep(.0,.18,abs(fract(p.y*.59)-.5)));
     outgoingLight += lamps*(.42+.64*grain)*pow(1.-abs(normalize(eyeRay).y),1.6);
   `)
