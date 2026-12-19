@@ -24,6 +24,7 @@ for (const quality of ['light', 'high'] as const) {
       for (let j = 0; j < car.geometry.attributes.position.count; j++) {
         car.getVertexPosition(j, point).applyMatrix4(car.matrixWorld);
         assert.ok(Math.abs(point.z) < 1.49);
+        assert.ok(Math.abs(point.z) > 0.37, 'the aisle remains open through the full car');
         for (const eye of eyes) assert.ok(eye.distanceTo(point) > 0.6);
         for (const door of M300_DOORS.slice(3 * i, 3 * i + 3)) {
           assert.ok(Math.abs(point.x - door) > M300_DOOR_WIDTH / 2);
