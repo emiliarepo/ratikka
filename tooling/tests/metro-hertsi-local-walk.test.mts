@@ -354,17 +354,21 @@ test('all four doors, both lift calls, both stair banks and moving belts support
   for(const key of ['A','C2'] as const){
     const {go,finish,lift}=start(key,-.15)
     const ab=key==='A'
-    const lobby=()=>ab?go(-3.62,1.55):go(-111.58,.36)
-    const car=()=>ab?go(-3.62,0):go(-109.92,.36)
-    const turn=()=>ab?go(-3.62,5.6):go(-111.79,-2.46)
-    turn();lobby();lift(11.78)
-    car();lift(6.9)
     const shaft=ab?HERTSI_LIFTS.AB:HERTSI_LIFTS.C
-    for(const dx of [-.38,0,.38])for(const dz of [-.38,0,.38]){
-      const q=hertsiWorld([shaft.x+dx,HERTSI_LEVELS.hall,shaft.z+dz])
-      assert.equal(probe.renderedFloor(q,q[0],q[2]),undefined,'Hall mesh inside '+shaft.id)
+    const lobby=()=>ab?go(-5.65,-.04):go(-111.58,.36)
+    const car=()=>go(shaft.x,shaft.z-.14)
+    const turn=()=>ab?go(-6.34,5.6):go(-111.79,-2.46)
+    const checkVacant=(height:number)=>{
+      for(const dx of [-.38,0,.38])for(const dz of [-.38,0,.38]){
+        const q=hertsiWorld([shaft.x+dx,height,shaft.z+dz])
+        assert.equal(probe.renderedFloor(q,q[0],q[2]),undefined,'Floor inside empty shaft '+shaft.id)
+      }
     }
-    if(ab)go(-3.62,-3.3)
+    turn();lobby();lift(11.78)
+    checkVacant(HERTSI_LEVELS.platform)
+    car();lift(6.9)
+    checkVacant(HERTSI_LEVELS.hall)
+    if(ab)go(-1.22,-.13)
     else go(-95,.36)
     car();lift(11.78)
     lobby();turn();finish()
@@ -409,14 +413,21 @@ test('all four Herttoniemi thresholds lead to live M300 doors and back on either
   const at=(x:number,z:number)=>plan(hertsiWorld([x,0,z]))
   for(const gate of network.gates)for(const d of [0,1] as const){
     const c=gate.label==='C',off=d?.24:-.24
-    const w=start(gate,off,d,1.3,25372),{j}=w
+    const w=start(gate,off,d,1.3,25372)
     const path=[approach(gate.threshold,-.41,off),...gate.route.legs[0].slice(2).map(p=>{
       const [x,,z]=hertsiLocal(p)
       return at(x+.09,z+.43*off)
     })]
     const aisle=c?-89.68:-18.75
     path.push(at(aisle,c?.47:-.73),at(aisle,d?-3.37:3.58))
-    w.walk(path)
+    w.walk(path.slice(0,2))
+    const hall={...w.person}
+    w.resume()
+    assert.deepEqual(w.person,hall)
+    w.walk(path.slice(2))
+    const island={...w.person}
+    const j=w.resume()
+    assert.deepEqual(w.person,island)
     const route=j.service.routes[d],stop=route.stops[j.index(d)]
     const slot=c===(d===0)?1:M300_DOORS.length-2
     const frame=m300DoorFrame(route,stop.s,slot,stop.side,1)!
