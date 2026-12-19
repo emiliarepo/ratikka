@@ -56,6 +56,8 @@ test('a passenger can walk only to the end of their own connected saloon',()=>{
     if(stock==='M200')assert.ok(sign*seat.z>2&&sign*seat.z<3)
     if(stock==='M300')assert.ok(sign*seat.z<-40)
     assert.ok(layout.valid(seat))
+    assert.equal(layout.connectedToCab({...seat,z:-11}),stock!=='M100')
+    assert.equal(layout.connectedToCab({...seat,z:11}),stock==='M300')
     assert.equal(layout.valid({...seat,z:0}),stock==='M300')
     assert.equal(layout.valid({...seat,z:22.1}),stock!=='M100')
   }

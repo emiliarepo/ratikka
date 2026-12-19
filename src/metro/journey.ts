@@ -19,7 +19,7 @@ import {saloonFor,type Crossing} from './m300/saloon.js'
 import {stockGeometry,type MetroStock} from './stock.js'
 import type {JourneyInput,MetroSurfaceLease,Session,SessionSave} from '../core/session.js'
 import {stationFrame,type Obstacle,type Point,type Station} from './stations/frame.js'
-import {M300_DOORS,M300_DOOR_WIDTH,M300_FLOOR} from './m300/index.js'
+import {M300_DOOR_WIDTH,M300_FLOOR} from './m300/index.js'
 import type {Duty} from './tapiola-service.js'
 import {Dispatch,isSavedHolds,type SavedHold} from './dispatch.js'
 import {doorSeconds,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
@@ -281,6 +281,7 @@ export class MetroJourney {
   }
   private get stock(){return this.train?this.stockFor(this.train):'M300'}
   private get saloon(){return saloonFor(this.stock)}
+  get needsFrontCar(){return this.mode==='ride'&&!!this.rider&&!this.saloon.connectedToCab(this.rider)}
   get canReachCab(){return !this.rider||this.saloon.atDrivingEnd(this.rider)}
   get through(){return !!(this.service.throughService&&this.mappedWalk)}
   private turn?:Duty
@@ -565,8 +566,8 @@ export class MetroJourney {
     const gap=side*2.86
     return {x:p.x+p.tz*gap,y:station.platform[0][1],z:p.z-p.tx*gap,bearing:Math.atan2(-side*p.tz,-side*p.tx),pitch:-.07}
   }
-  private place(index:number,s:number){
-    const slots=M300_DOORS.map(d=>this.atDoor(index,s+d)).filter(p=>this.usable(p.x,p.z))
+  private place(index:number,frame:MetroFrame){
+    const slots=stockGeometry(this.stockFor(frame)).doors.map(d=>this.atDoor(index,frame.s+d)).filter(p=>this.usable(p.x,p.z))
     slots.sort((a,b)=>distance(a,this.person)-distance(b,this.person))
     if(!slots.length)throw Error('No usable metro door')
     this.person=slots[0]
@@ -583,7 +584,7 @@ export class MetroJourney {
     this.direction=selected
     this.station=this.route.stations[this.index()]
     this.clock=Math.max(this.clock,slot.depart-8)
-    if(!this.through)this.place(this.index(),this.route.sample(slot.run,this.clock,slot.offset,this.changes).s)
+    if(!this.through)this.place(this.index(),this.route.sample(slot.run,this.clock,slot.offset,this.changes))
     this.arrived=false
     return true
   }
@@ -736,7 +737,7 @@ export class MetroJourney {
       this.station=station
       const destination=this.islands.get(station)!.centre
       this.person={...this.person,x:destination[0],y:destination[1],z:destination[2]}
-      this.place(stop,f.s)
+      this.place(stop,f)
     }
     if(this.mode==='drive')this.dispatch.protect(this.route,f,this.clock,'alight')
     this.mode='walk'

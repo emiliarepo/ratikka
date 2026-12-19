@@ -31,6 +31,7 @@ function saloon(stock:MetroStock){
     return z>=a&&z<=b&&Math.abs(p.x!)<=(vestibule(z)?1.14:.26)
   }
   const leadingDoor=doors.at(-1)!
+  const connectedToCab=(p:Rider)=>stock==='M300'||bounds(p.z)[0]===-limit
   const atDrivingEnd=(p:Rider)=>p.z<=-leadingDoor+1
   const besideDoor=(p:Rider)=>doors.find(d=>Math.abs(p.z+d)<=.4)
 
@@ -63,7 +64,7 @@ function saloon(stock:MetroStock){
     return crossing(p,path,driving?seat.eye:nativeWalkEyeHeight)
   }
 
-  return {floor,valid,atDrivingEnd,besideDoor,leadingDoor,enterSaloon,leaveControls,reachControls,stepIntoTrain,stepOutside}
+  return {floor,valid,connectedToCab,atDrivingEnd,besideDoor,leadingDoor,enterSaloon,leaveControls,reachControls,stepIntoTrain,stepOutside}
 }
 const saloons={M100:saloon('M100'),M200:saloon('M200'),M300:saloon('M300')}
 export function saloonFor(stock:MetroStock='M300'){return saloons[stock]}
