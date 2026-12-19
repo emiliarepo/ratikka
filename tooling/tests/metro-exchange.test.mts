@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {InstancedMesh,Matrix4} from 'three'
 import {createExchange,crossing} from '../web/metro/exchange/index.js'
-import {createM300} from '../web/metro/m300/index.js'
+import {createM300,createMetroTrain} from '../web/metro/m300/index.js'
 import {readMetro} from '../web/metro/data.js'
 import {doorSeconds,metroService} from '../web/metro/service.js'
 import {MetroJourney} from '../web/metro/journey.js'
@@ -23,6 +23,33 @@ test('paths stay centred through the jambs and turn only on the island',()=>{
     }
     assert.equal(before.walking,0)
     assert.ok(Math.abs(before.offset)>1)
+  }
+})
+
+test('waiting passengers walk to the stopping train’s actual middle doors',{skip:!geometryDir},t=>{
+  const {service}=geometry([]),route=service.routes[0],stop=route.stops[1],eye=route.pose(stop.s)
+  for(const stock of ['M100','M200','M300'] as const){
+    const run=route.runs.find(r=>r.stock===stock)!
+    const model=createMetroTrain({stock}),cast=createExchange(service,'light',2)
+    t.after(()=>{model.dispose();cast.dispose()})
+    const mesh=cast.group.children[2]
+    assert.ok(mesh instanceof InstancedMesh)
+    let previous:number[][]=[],aboard=4,unloaded=false
+    for(let n=0;n<220;n++){
+      const time=run.calls[1].arrive+n/20,frame=route.sample(run,time,0)
+      frame.s+=stock==='M100'?2:stock==='M300'?-2:0
+      model.update(route,frame.s,frame.doors,stop.side)
+      cast.update(time,eye,[{model,direction:0,frame}])
+      const coords=mesh.instanceMatrix.array
+      const now=Array.from({length:mesh.count},(_,k)=>[coords[k*16+12],coords[k*16+14]])
+      if(previous.length)for(const [x,z] of now)
+        assert.ok(previous.some(([a,b])=>Math.hypot(a-x,b-z)<.14),stock+' at '+n/20+' s')
+      aboard=now.filter(([x,z])=>Math.abs((x-eye.x)*eye.tz-(z-eye.z)*eye.tx)<1.6).length
+      if(!aboard)unloaded=true
+      previous=now
+    }
+    assert.ok(unloaded)
+    assert.equal(aboard,4)
   }
 })
 
