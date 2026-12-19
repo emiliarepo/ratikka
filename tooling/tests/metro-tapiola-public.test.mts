@@ -242,6 +242,18 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
     w.go(approach(entranceA.threshold,1.6,.36))
     assert.deepEqual(w.crossings,['in A','out A'])
   }
+  const block=ground.tiles.get('-41_-4')!
+  const shell=block.buildings.find(o=>o.id==='bw537343831')!.renderTri!
+  const vertex=(i:number)=>new Vector3(block.x+96+shell[i]*.01,shell[i+1]*.01,block.z+96+shell[i+2]*.01)
+  for(const height of [2.62,5.5]){
+    const ray=new Raycaster(new Vector3(-7786,height,-613),new Vector3(0,0,-1)).ray
+    let blocked=false
+    for(let i=0;i<shell.length;i+=9){
+      const hit=ray.intersectTriangle(vertex(i),vertex(i+3),vertex(i+6),false,new Vector3())
+      if(hit&&hit.z>-621)blocked=true
+    }
+    assert.equal(blocked,height>5,'bay 7 lift approach and facade above it')
+  }
   const bridge=doors.find(d=>d.label==='C')!
   for(const via of [
     [[-7782,-631],[-7782,-613],[-7786,-613]],
