@@ -510,6 +510,7 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
   q.quad(mapCorner(-.81,.82),mapCorner(.81,.82),mapCorner(.81,1.87),mapCorner(-.81,1.87),0x3b4145)
   const release=q.finish(group)
   const disposeFinish=finish.finish(group),mesh=eastMeshProbe(group)
+  const liftPanel={half:.57,bottom:2.32,height:.36}
   const panels=northPanels(group,[...entrances,
     {point:mapOrigin,outward:Math.atan2(.696,.718),half:.788,bottom:.842,height:1.005,top:'',bottomLine:'',kind:'directory'},
     ...bLift?[{point:[220.134,hakaBLevels[0],-1277.90] as Point,outward:Math.PI,half:.704,bottom:2.29,height:.596,
@@ -526,11 +527,11 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
     {point:[hall[0][0],hallY,-1289.56],outward:Math.PI/2,half:2.75,bottom:2.482,height:.352,top:'Hakaniemi',bottomLine:'Hagnäs',kind:'hall'},
     {point:[hall[0][0],hallY,-1289.56],outward:Math.PI/2,half:1.66,bottom:2.00,height:.45,
       top:'K-Market Lyyra',bottomLine:'',kind:'shop'},
-    ...bLift?[{point:[220.134,hallY,-1280.04] as Point,outward:0,half:.78,bottom:2.33,height:.34,
+    ...bLift?[{point:[220.134,hallY,-1280.04] as Point,outward:0,...liftPanel,
       top:'B  Porthaninkatu',bottomLine:'Porthansgatan'}]:[],
     ...deep?hakaniemiDeepCars.flatMap(c=>[
-      {point:[c.x,hallY,c.z-.98] as Point,outward:0,half:.57,bottom:2.32,height:.36,top:'Hissi · Laiturit',bottomLine:'Hiss · Plattformar'},
-      {point:[c.x,platformY,c.z+.98] as Point,outward:Math.PI,half:.57,bottom:2.32,height:.36,top:'Hissi · Lippuhalli',bottomLine:'Hiss · Biljetthall'},
+      {point:[c.x,hallY,c.z-.98] as Point,outward:0,...liftPanel,top:'Hissi · Laiturit',bottomLine:'Hiss · Plattformar'},
+      {point:[c.x,platformY,c.z+.98] as Point,outward:Math.PI,...liftPanel,top:'Hissi · Lippuhalli',bottomLine:'Hiss · Biljetthall'},
     ]):[],
   ])
   const signsOff=signs.finish(group),ramps=passageEscalators(group,belts,quality)
