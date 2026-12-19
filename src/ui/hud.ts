@@ -126,6 +126,7 @@ export class HUD{
     if(this.node.dataset.mode!==mode)this.node.dataset.mode=mode
     if(this.node.dataset.view!==view)this.node.dataset.view=view
     this.node.classList.toggle('standing',standing)
+    this.node.classList.toggle('metro',!!m)
     present(get('performance'),s.fps)
     present(get('hud-station'),!!j.name)
     write('hud-route',j.line)
