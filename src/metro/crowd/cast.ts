@@ -1,9 +1,12 @@
-import {ITAKESKUS,itisLocal} from '../itakeskus/layout.js';
+import type { SkyTime } from '../../view/weather.js';
+import { smooth as ramp } from '../../core/route.js';
+import { ITAKESKUS, itisLocal } from '../itakeskus/layout.js';
 import { M300_DOORS } from '../m300/index.js';
+import type { Place } from './places.js';
 import type { Station, Obstacle } from '../stations/index.js';
 import { stationFrame } from '../stations/frame.js';
 
-export interface CrowdFrame {
+export interface CrowdFrame extends Partial<Pick<SkyTime, 'season' | 'weather'>> {
   clock: number;
   eye: { x: number; y: number; z: number };
   inside: boolean;
@@ -37,12 +40,18 @@ export interface Person {
   phase: number;
   scale: number;
 }
-export const ramp = (x: number) => {
-  const t = Math.max(0, Math.min(1, x));
-  return t * t * (3 - 2 * t);
-};
-
-export function cast(station: Station, obstacles: readonly Obstacle[], high: boolean, seed: number) {
+export function cast(
+  station: Station,
+  obstacles: readonly Obstacle[],
+  high: boolean,
+  seed: number,
+  places: readonly Place[] = [],
+) {
+  const fixtures = obstacles.filter(o => o.stationId === station.id);
+  for (const { station: stationId, direction, at: [x, , z] } of places) {
+    if (stationId === station.id && direction !== undefined) fixtures.push({ stationId, x, z, radius: 0.81 });
+  }
+  const island: [number, number, number][] = [];
   for (const c of station.id) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -55,11 +64,12 @@ export function cast(station: Station, obstacles: readonly Obstacle[], high: boo
     // Both verified active Itis strips face the same local platform edge;
     // the closed third face is not a waiting area. Use the physical
     // transform, independent of how each compiled deck orders its corners.
-    const side = station.id===ITAKESKUS&&deck?
+    const itis = station.id === ITAKESKUS && deck;
+    const side = itis ?
       (itisLocal(world([length/2,0,1]))[2]<itisLocal(world([length/2,0,-1]))[2]?1:-1):
       (direction===0?1:-1)*(deck?-1:1);
     const at = (x: number, inset: number) => world([x, 0, side * (half(x) - inset)]);
-    const blocked = obstacles.filter((o) => o.stationId === station.id);
+    const blocked = [...fixtures];
     for (const entrance of station.entrances) {
       const landing=entrance.landings?entrance.landings[direction]:entrance.landing;
       if(!landing)continue;
@@ -67,37 +77,40 @@ export function cast(station: Station, obstacles: readonly Obstacle[], high: boo
       blocked.push({ stationId: station.id, x, z, radius: 2 });
     }
     const people: Person[] = [];
-    const occupied: [number, number][] = [];
+    const occupied: [number, number, number][] = deck ? [] : island;
+    const radius = Math.min(half(0), half(length));
+    const narrow = !deck && radius < 3.8;
+    const aisle = itis ? (direction === 0 ? 1.8 : 2.15) : 2.3;
     function add(x: number, inset: number, role: Role, phase: number, include = true) {
       const run =
         role.kind === 'walk' ? role.run : role.kind === 'scene' && role.guest && role.act === 'reunion' ? 3 : 0;
       const end = x + run;
-      if (x < 2 || end > length - 2) return;
+      if (x < 2 || end > length - 2 || inset < aisle) return false;
+      const lane = side * (radius - inset);
+      if (occupied.some(([a, b, z]) => Math.abs(z - lane) < 0.83 && x < b + 0.9 && end > a - 0.9)) return false;
       for (let u = x; u <= end + 0.001; u += 0.5) {
-        const [a, , b] = at(u, inset);
-        if (blocked.some((o) => Math.hypot(a - o.x, b - o.z) < o.radius + 0.83)) return;
+        const point = at(u, inset);
+        if (blocked.some((o) => Math.hypot(point[0] - o.x, point[2] - o.z) < o.radius + 0.83)) return false;
       }
-      if (deck && role.kind !== 'walk') {
-        if (occupied.some(([a, b]) => x < b + 0.9 && end > a - 0.9)) return;
-        occupied.push([x, end]);
-      }
+      occupied.push([x, end, lane]);
       const scale = 0.91 + random() * 0.17,
         style = Math.floor(random() * 65536);
       if (include) people.push({ x, inset, role, phase, scale, style });
+      return true;
     }
-    // On side platforms keep walkers between the boarding strip and the seated bays.
-    const sceneInset = deck ? 3.48 : 5.52;
-    const scene = random();
-    if (scene < 0.76) {
+    const rear = itis ? aisle : deck ? Math.min(3.48, 2 * radius - 0.55) : Math.min(5.52, radius - (narrow ? 0.08 : 0.46));
+    if (random() < 0.76) {
       const act = encounters[Math.floor(random() * encounters.length)],
         phase = random() * 90;
-      add(length / 2 - 0.65, sceneInset, { kind: 'scene', act, guest: false }, phase);
-      if (act !== 'watch' && act !== 'stretch') {
-        add(length / 2 + 0.65, sceneInset, { kind: 'scene', act, guest: true }, phase);
-        if (people.length !== 2) {
-          people.length = 0;
-          occupied.length = 0;
-        }
+      const solo = act === 'watch' || act === 'stretch';
+      const reserved = occupied.length, initial = seed;
+      for (const offset of [0, -9, 9, -18, 18, -27, 27, -36, 36]) {
+        const mid = length / 2 + offset;
+        if (!add(mid - 0.65, rear, { kind: 'scene', act, guest: false }, phase)) continue;
+        if (solo || add(mid + 0.65, rear, { kind: 'scene', act, guest: true }, phase)) break;
+        people.length = 0;
+        occupied.length = reserved;
+        seed = initial;
       }
     }
     for (const door of M300_DOORS) {
@@ -105,16 +118,22 @@ export function cast(station: Station, obstacles: readonly Obstacle[], high: boo
         n = 1 + Math.floor(random() * 3),
         sign = random() < 0.5 ? 1 : -1;
       for (let j = 0; j < n; j++) {
-        const inset = deck ? 3.4 + random() * 0.16 : 2.42 + random() * 0.28;
+        const inset = deck ? Math.min(rear, 3.4 + random() * 0.16) : Math.min(radius - 0.08, 2.42 + random() * 0.28);
         const turn = j === 0 && n > 1 ? 0.83 * sign : j === 1 ? -0.76 * sign : random() - 0.5;
         const x = length / 2 + door + sign * (1.12 + j * 1.04);
         if (skip < 0.72) add(x, inset, { kind: 'wait', turn }, random() * 90, high || j < 2);
       }
     }
-    const count = 4;
+    const count = narrow ? 0 : 4;
     for (let i = 0; i < count; i++) {
       const span = (length - 10) / count;
-      add(5 + span * i, deck ? 2.45 : 4, { kind: 'walk', run: Math.floor(span - 2) }, random() * 90, high || i !== 3);
+      const start = 5 + span * i, run = Math.floor(span - 2);
+      const inset = deck ? (itis ? rear : 2.45) : Math.min(4, radius - 0.46);
+      const phase = random() * 90, include = high || i !== 3;
+      if (add(start, inset, { kind: 'walk', run }, phase, include)) continue;
+      for (let x = start; x <= start + run - 7; x += 3) {
+        if (add(x, inset, { kind: 'walk', run: 7 }, phase, include)) break;
+      }
     }
     const [a, , b] = at(0, 0),
       [c, , d] = at(length, 0);

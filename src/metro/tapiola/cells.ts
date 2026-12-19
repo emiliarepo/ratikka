@@ -2,7 +2,7 @@ import type { Point } from '../stations/frame.js'
 import {mitredSections,type Gallery} from './layout.js'
 
 export interface Cell {room:Gallery; polygon:Point[]; cover:Point[][]}
-const cross=(a:Point,b:Point,c:Point)=>(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0])
+export const cross=(a:Point,b:Point,c:Point)=>(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0])
 const eps=1e-6
 const signed=(a:Point[])=>a.reduce((s,[x,,z],i)=>{
   const [u,,v]=a[(i+1)%a.length]
@@ -22,6 +22,19 @@ function clip(p:Point[],a:Point,b:Point,s:number){
   }
   return out.length>=3&&Math.abs(signed(out))>eps?out:[]
 }
+
+export function slabPanels(p:Point[]):Point[][]{
+  const x=p.map(v=>v[0]),z=p.map(v=>v[2])
+  const width=Math.max(...x)-Math.min(...x),depth=Math.max(...z)-Math.min(...z)
+  if(Math.max(width,depth)<=6)return [p]
+  const axis=width>depth?x:z,middle=(Math.min(...axis)+Math.max(...axis))/2
+  const edge=(t:number):Point=>width>depth?[middle,0,t]:[t,0,middle]
+  return [-1,1].flatMap(sign=>{
+    const panel=clip(p,edge(0),edge(1),sign)
+    return panel.length?slabPanels(panel):[]
+  })
+}
+
 function difference(p:Point[],q:Point[]){
   const out:Point[][]=[]
   for(let i=0;i<q.length&&p.length;i++){
@@ -35,7 +48,9 @@ function inside(p:Point,shape:Point[]){
   return p[1]===shape[0][1]&&shape.every((a,i)=>cross(a,shape[(i+1)%shape.length],p)>=-eps)
 }
 
-export function galleryCells(rooms:Gallery[]){
+export function galleryCells(rooms:Gallery[],openings:Point[][]=[]){
+  for(const q of openings)if(signed(q)<0)q.reverse()
+  const cut=(p:Point)=>openings.some(q=>inside(p,q))
   const cells:Cell[]=[]
   // Draw axial gallery last, preserving the room height/ceiling detail
   // where halls meet. Subtract earlier coplanar floors once.
@@ -43,6 +58,7 @@ export function galleryCells(rooms:Gallery[]){
     if(signed(polygon)<0)polygon.reverse()
     let cover=[polygon]
     for(const cell of cells)if(cell.polygon[0][1]===polygon[0][1])cover=cover.flatMap(p=>difference(p,cell.polygon))
+    for(const q of openings)if(q[0][1]===polygon[0][1])cover=cover.flatMap(p=>difference(p,q))
     cells.push({room,polygon,cover})
   }
   for(const room of rooms){
@@ -59,22 +75,29 @@ export function galleryCells(rooms:Gallery[]){
         const angle=2*Math.PI*k/8
         return [p[0]+half*Math.cos(angle),p[1],p[2]+half*Math.sin(angle)]
       })
-      add(room,ring)
+      if(room.id==='helmakujaEntrance'&&i===1){
+        const [[l,r]]=mitredSections(waypoints.slice(0,2),half)
+        add(room,clip(ring,l,r,Math.sign(cross(l,r,p))))
+      }else add(room,ring)
     }
   }
 
+  const shapes=[...cells.map(c=>c.polygon),...openings]
   function boundary(){
     const out:{room:Gallery;a:Point;b:Point}[]=[],seen=new Set<string>()
     for(const {room,polygon} of cells)for(let i=0;i<polygon.length;i++){
       const a=polygon[i],b=polygon[(i+1)%polygon.length]
       const len=Math.hypot(b[0]-a[0],b[2]-a[2]), cuts=[0,1]
       // Split at all same-level intersections before testing outside.
-      for(const {polygon:q} of cells)if(q!==polygon&&a[1]===q[0][1])for(let j=0;j<q.length;j++){
+      for(const q of shapes)if(q!==polygon&&a[1]===q[0][1])for(let j=0;j<q.length;j++){
         const u=q[j],v=q[(j+1)%q.length]
         const d=cross(u,v,a),e=cross(u,v,b)
         if(Math.abs(e-d)>eps){
           const t=d/(d-e)
-          if(t>eps&&t<1-eps)cuts.push(t)
+          if(t>eps&&t<1-eps){
+            const p=mix(a,b,t)
+            if((p[0]-u[0])*(p[0]-v[0])+(p[2]-u[2])*(p[2]-v[2])<=eps)cuts.push(t)
+          }
         }
       }
       cuts.sort((x,y)=>x-y)
@@ -82,6 +105,7 @@ export function galleryCells(rooms:Gallery[]){
         const t=cuts[j-1],u=cuts[j]
         if((u-t)*len<.003)continue
         const p=mix(a,b,(t+u)*.5)
+        if(cut(p))continue
         p[0]+=(b[2]-a[2])*.007/len
         p[2]-=(b[0]-a[0])*.007/len
         if(cells.some(c=>inside(p,c.polygon)))continue
@@ -91,5 +115,5 @@ export function galleryCells(rooms:Gallery[]){
     }
     return out
   }
-  return {cells,boundary:boundary(),walkable:(p:Point)=>cells.some(c=>inside(p,c.polygon))}
+  return {cells,boundary:boundary(),cut,walkable:(p:Point)=>!cut(p)&&cells.some(c=>inside(p,c.polygon))}
 }

@@ -8,6 +8,7 @@ type Bounds={cells?:readonly string[]; bounds:readonly [number,number,number,num
 type Horizon={step:number; h:string; ground:string}
 type Uniforms=Record<string,T.IUniform<unknown>>
 type TerrainLevel=0|1|2
+type NearTileOptics=Readonly<{fragment:string;activeIn:(scene:T.Scene)=>boolean}>
 type TerrainMesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
 type Patch={sample:HeightField; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null}
 
@@ -375,21 +376,26 @@ const farFragment=`
   diffuseColor.rgb=outside>0.?perimeter():base*macro*(.78+grain(worldPos.xz*.08)*.36);
 `
 
-function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,extent:T.Vector2|null=null,cut=''){
+function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,extent:T.Vector2|null=null,cut='',tileOptics?:NearTileOptics){
   const far=!!mask
   const mat=new T.MeshLambertMaterial({side:T.FrontSide})
   const map=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)
   const origin=new T.Vector3(tile.x,tile.z,tile.factor)
   const pixels=tile.edgePixels
   const edgeMap=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
-  mat.customProgramCacheKey=()=>(far?'horizon-3':edgeMap?'city-ground-edges-2':'city-ground-4')+cut
+  const art=!far&&tileOptics, rcTileOptics={value:false}
+  if(art)mat.onBeforeRender=(_renderer,scene)=>{rcTileOptics.value=art.activeIn(scene)}
+  mat.customProgramCacheKey=()=>(far?'horizon-3':edgeMap?'city-ground-edges-2':'city-ground-4')+cut+
+    (art?'\nrcTileOptics:'+art.fragment:'')
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared,{rcLand:{value:map},rcOrigin:{value:origin}})
     if(edgeMap)shader.uniforms.rcEdges={value:edgeMap}
+    if(art)shader.uniforms.rcTileOptics=rcTileOptics
     if(far)Object.assign(shader.uniforms,{excluded:{value:mask},extent:{value:extent}})
     shader.vertexShader=vertexHead+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldPos=position;')
     shader.fragmentShader=head+(far?'uniform vec3 horizon; uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
-      shader.fragmentShader.replace('#include <color_fragment>',cut+(far?farFragment:fragment))
+      (art?'uniform bool rcTileOptics;\n':'')+shader.fragmentShader.replace('#include <color_fragment>',
+        cut+(art?'if(rcTileOptics){'+art.fragment+'}\n':'')+(far?farFragment:fragment))
     if(!far)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
       reflectedLight.directDiffuse*=1.+rcSunRim;
       if(rcHigh && rcSpec>.001){
@@ -517,7 +523,8 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
   return g
 }
 
-export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number)=>string,farCut=''){
+export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number)=>string,farCut='',
+  nearFragment?:(x:number,z:number,size:number)=>string){
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&new Set(meta.cells)
   const nx=(x1-x)/horizon.step,nz=(z1-z)/horizon.step
@@ -600,9 +607,11 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     }
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'>,level:TerrainLevel,mobile?:boolean,retained?:TerrainMesh['material']){
+  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'>,level:TerrainLevel,mobile?:boolean,retained?:TerrainMesh['material'],tileOptics?:NearTileOptics){
     const opening=cut?.(tile.x,tile.z,SIZE)
-    const material=retained??surface(shared,tile,null,null,opening)
+    // A fragment-only finish on an existing shaft must not force a new
+    // mesh LOD or alter any shared Ground heights around it.
+    const material=retained??surface(shared,tile,null,null,(opening??'')+(nearFragment?.(tile.x,tile.z,SIZE)??''),tileOptics)
     // Coarser triangles can cross the track beyond the retaining wall.
     if(opening||tile.fineTerrain)level=0
     // Stream the 1 m grid in 96 m patches on desktop. Mobile also

@@ -1,3 +1,5 @@
+import {driverDemand,passengerDoorCommand,passengerDoorFrame,type DriveInput} from './driver-controls.js'
+export type {DriveInput} from './driver-controls.js'
 import type {Stock} from './stock.js'
 import {valmetSpec} from '../valmet/spec.js'
 import {x34Spec} from '../x34/spec.js'
@@ -5,6 +7,7 @@ import {clamp,approach,type Route,type Stop} from './route.js'
 
 export const STEP=1/120
 export const DOOR_DOCKING_METRES=10
+const tramDoors={openSeconds:1.38,closeSeconds:1.75}
 export class FixedClock{
   left=0
   ticks=0
@@ -17,12 +20,6 @@ export class FixedClock{
     }
     return this.left/STEP
   }
-}
-
-export interface DriveInput {
-  power?: number
-  brake?: number
-  emergency?: boolean
 }
 
 /** Rail steel-on-steel adhesion multiplier for Helsinki seasons and weather.
@@ -113,16 +110,16 @@ export class Cab implements CabState {
     return nearest
   }
   toggleDoors(){
-    if(Math.abs(this.speed)>.09)return 'moving'
-    const stop=this.dockingStop()
-    if(stop<0&&!this.open)return 'platform'
-    this.open=!this.open
+    const stopped=Math.abs(this.speed)<=.09,stop=stopped?this.dockingStop():-1
+    const command=passengerDoorCommand(this.open,stopped,stop>=0)
+    if(command==='moving'||command==='platform')return command
+    this.open=command==='opening'
     if(this.open){
       this.stop=stop
       this.doorSide=this.route.stops[stop].side
       this.holding=true
     }else this.interlock=.45
-    return this.open?'opening':'closing'
+    return command
   }
   reverse(){
     if(Math.abs(this.speed)>.02||this.open||this.doors>0)return false
@@ -130,17 +127,18 @@ export class Cab implements CabState {
     this.holding=true
     return true
   }
-  step(dt:number,{power=0,brake=0,emergency=false}:DriveInput={}){
-    const before=this.doors
-    this.doors=approach(before,this.open?1:0,dt/(this.open?1.38:1.75))
-    if(this.doors===0)this.interlock=Math.max(0,this.interlock-dt)
-    const locked=this.open||this.doors>0||this.interlock>0
+  step(dt:number,input:DriveInput={}){
+    const motion=passengerDoorFrame(this.doors,this.open,this.interlock,dt,tramDoors)
+    this.doors=motion.doors
+    this.interlock=motion.interlock
+    const {locked}=motion
     const ground=this.route.pose(this.s)
     const dir=this.direction,v=this.speed*dir
     const grip=clamp(this.adhesion,.55,1)
+    const {emergency,brake,traction}=driverDemand(input,locked)
     this.emergency=emergency
-    this.brake=emergency?1:clamp(brake,0,1)
-    this.traction=locked||this.brake>0?0:clamp(power,0,1)
+    this.brake=brake
+    this.traction=traction
     if(this.traction>0)this.holding=false
     if((locked||this.brake>0)&&v<=.035)this.holding=true
     if(this.holding||locked){

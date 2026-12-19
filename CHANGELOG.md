@@ -1,5 +1,11 @@
 # RATIKKA changelog
 
+## 2.0.0 · 2026-12-19
+
+- Walk between Helsinki’s streets, Metro ticket halls and platforms in the same city. The Tapiola–Itäkeskus corridor has new station details, entrance routes and bilingual signs.
+- Board and drive M100, M200 and M300 trains. Metro and trams now share driving controls and the cab HUD.
+- Find new encounters in Metro halls and on platforms, and more wildlife around the city.
+
 ## 1.13.0 · 2026-12-17
 
 - Ride M1 and M2 between Tapiola and Itäkeskus. The playable corridor now has 16 stations, including Keilaniemi, Aalto-yliopisto, Herttoniemi and Siilitie.

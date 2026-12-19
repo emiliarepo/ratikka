@@ -1,3 +1,5 @@
+import {hertsiBeltAt} from '../hertsi/access.js'
+import type {eastMeshProbe} from './mesh-probe.js'
 import type {Ground} from '../../core/spatial.js'
 import type {Point} from '../stations/frame.js'
 import {doorwayOffsets,HERTSI,type AccessRoute} from './geometry.js'
@@ -30,4 +32,11 @@ export function hertsiCheckpointSeam(route:AccessRoute,ground:Pick<Ground,'surfa
     // still independently proves the entire ring of corridor contact.
     return raw!==undefined&&Math.abs(raw-y)<=.020
   }
+}
+
+export function hertsiFloor(engine:ReturnType<typeof eastMeshProbe>,from:Point,x:number,z:number,
+    foot?:ReturnType<typeof hertsiRawFoot>){
+  const belt=hertsiBeltAt([x,from[1],z])
+  if(!belt)return engine.contact(from,x,z,foot)
+  if(engine.renderedFloor([x,belt.height,z],x,z)!==undefined)return belt.height
 }

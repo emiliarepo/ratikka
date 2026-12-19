@@ -1,15 +1,25 @@
+import {interior as lauttasaari} from '../west/lauttasaari-platform.js'
+import {interior as hakaniemi} from '../east/hakaniemi-platform.js'
+import {interior as university} from '../central/university-platform.js'
+import {interior as koivusaari} from '../west/koivusaari-platform.js'
+import {interior as ruoholahti} from '../west/ruoholahti-platform.js'
+import {interior as kamppi} from '../kamppi/platform.js'
+import {interior as rautatientori} from '../central/rautatientori.js'
 import {createTapiola} from '../tapiola/index.js'
 import {H_HALL_Y,H_POINT,isTapiolaH} from '../tapiola/h-route.js'
 import {createKeilaniemiPlatform} from '../keilaniemi/platform.js'
 import {KEILANIEMI} from '../keilaniemi/geometry.js'
-import {aaltoCrown,aaltoSeating,aaltoThreshold} from '../aalto/platform.js'
-import {AALTO_CAMPUS} from '../aalto/layout.js'
+import {aaltoPaving,aaltoSeating} from '../aalto/furniture.js'
+import {endSigns} from '../aalto/guide.js'
+import {aaltoCrown,aaltoEnd,aaltoFasciaInset,aaltoThreshold} from '../aalto/platform.js'
+import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../aalto/layout.js'
 import {centralPlatform,centralThreshold} from '../central/platform.js'
 import {harbourPlatform} from '../west/harbour.js'
-import {hakaniemiSeating,kurviEnds,kurviLanding} from '../east/platforms.js'
-import {Group} from 'three'
-import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
-import {islandCeiling,islandRoof} from './islands.js'
+import {hakaniemiSeating,kurviAbutment,kurviEnds,kurviLanding} from '../east/platforms.js'
+import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north-apron.js'
+import {type Material,type Plane,Group,Mesh} from 'three'
+import {Batch,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
+import {islandCeiling} from './islands.js'
 import {finishes,signs} from './finishes.js'
 import {getStationProfile,type StationProfile} from './profiles.js'
 
@@ -17,32 +27,49 @@ export type {Station,Obstacle} from './frame.js'
 export {getStationProfile,stationProfiles,type StationProfile} from './profiles.js'
 
 type Quality='light'|'high'
+const mappedInteriors=new Map([
+  ['1000119',koivusaari],
+  ['1000118',lauttasaari],
+  ['1000101',ruoholahti],
+  ['1000102',kamppi],
+  ['1000103',rautatientori],
+  ['1000104',university],
+  ['1000105',hakaniemi],
+])
 const sides=[-1,1]
-const steel=0x9ca3a6,black=0x282d33,red=0xc93320,white=0xfff7e6
+const compiledRooms=new WeakMap<object,ReadonlyMap<Station,Group>>()
+export function exactCompiledIsland(source:object,station:Station){
+  const room=compiledRooms.get(source)?.get(station)
+  return room?.children.length?room:undefined
+}
 
-function build(station:Station,profile:StationProfile,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[]){
+const steel=0x9ca3a6,black=0x282d33,red=0xd91f20,white=0xfff7e6
+
+function build(station:Station,profile:StationProfile,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[],opening?:Plane[][],nativeAaltoA=false,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
+  const mappedBank=opening!==undefined
   const group=new Group()
   group.name=station.fi
-  const frame=stationFrame(station)
+  group.userData.stationId=station.id
+  const {frame}=stationRoom(station)
   const {world,half,length,local,centre}=frame
   const hall=profile,island=profile.island,corten=island==='corten'
   const grid=profile.ceilingStyle==='grid',blue=profile.pierStyle==='blue-pier'
   const harbour=profile.ceilingStyle==='harbour-vault',narrow=profile.vaultStyle==='narrow-barrel'
   const kurvi=profile.pierStyle==='kurvi-enamel'
+  const sornNorth=kurvi&&isSornainenNorthApron(sornNorthApron,station)?sornNorthApron:undefined
   const high=quality==='high'
-  const {map:atlas,rows,left,right,eastbound,westbound,diagram,poster,combined}=signs(station,line)
-  const roof=island?{height:islandRoof,half:(x:number)=>half(x)+4.7}
-    :narrow||harbour?undefined:{height:4.15,half:(x:number)=>half(x)-7}
+  const boards=signs(station,line)
+  const {face:sign,left,right,eastbound,westbound,diagram,ribbon,combined}=boards
+  const roof=island||narrow||harbour?undefined:{height:4.15,half:(x:number)=>half(x)-7}
   const solid=new Batch(world,undefined,{floor:0,roof})
-  const rock=new Batch(world,maps.stone),tiles=new Batch(world,maps.floor)
-  const letters=new Batch(world,atlas),dots=new Batch(world,maps.tactile)
+  const rock=new Batch(world,maps.stone),tiles=Batch.platformFloor(world,kurvi?maps.stone:maps.floor)
+  const dots=new Batch(world,maps.tactile)
+  const aaltoGlass=corten&&(nativeAaltoA||nativeAaltoB)?new Batch(world):undefined
+  const aaltoBoards=aaltoGlass?endSigns(station):undefined
   const box=solid.box.bind(solid)
   const period=length/Math.round(length/4)
   const landings=station.entrances.map(e=>local(e.landing))
   const shared=landings.length>1&&landings.every(([x,,z])=>Math.hypot(landings[0][0]-x,landings[0][2]-z)<2)
-  function sign(a:Point,b:Point,h:number,row:number){
-    letters.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,undefined,1,.97/rows,(row+.015)/rows)
-  }
   function block(x:number,z:number,radius:number){
     const [wx,,wz]=world([x,0,z])
     obstacles.push({stationId:station.id,x:wx,z:wz,radius})
@@ -54,6 +81,10 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     solid.quad(a,b,c,d,white,[1.9,1.9,1.9,1.9])
   }
 
+  const interior=mappedBank?mappedInteriors.get(station.id):undefined
+  if(interior)return finish(interior({
+    station,line,frame,maps,boards,high,group,solid,rock,dots,tiles,landings,sign,block,bench,opening,
+  }))
   const roofDispose=corten?aaltoCrown(frame,solid,rock,high,group):undefined
   if(island&&island!=='corten')islandCeiling(island,frame,solid,rock,high)
   for(const s of sides){
@@ -88,11 +119,16 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     function wall(inset:number,y:number,h:number,color:number,light=1){
       solid.quad(edge(0,y,inset),edge(length,y,inset),edge(length,y+h,inset),edge(0,y+h,inset),color,[light*.62,light*.62,light,light])
     }
-    wall(-4.7,-1.7,island&&!corten?5.9:4.73,0x646264)
-    wall(-4.67,2.1,.95,0xe3ded3)
-    wall(-4.64,2.01,.1,black)
-    wall(-4.64,.35,.08,steel)
-    wall(-4.63,-.52,.11,0xc59339)
+    wall(-4.7,-1.7,island?5.9:4.73,island?0x171a20:0x454549)
+    const face=corten?aaltoFasciaInset:island?-4.42:-4.6
+    const boardH=corten?.48:.67,base=2.93-boardH
+    wall(face-.02,base-.05,boardH+.1,0x21252a)
+    wall(face,base,boardH/2,0xf5f8ff,1.3)
+    wall(face,base+boardH/2,boardH/2,red,1.08)
+    if(!island){
+      wall(-4.64,.35,.08,steel)
+      wall(-4.63,-.52,.11,0xc59339)
+    }
     wall(0,-1.5,1.5,0x777579)
     wall(-.003,-.2,.19,0xb7b4ab)
     if(harbour)wall(7,4.15,.03,0x535359)
@@ -120,33 +156,21 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       // Continuous warm uplight grazing the blasted bedrock above the outer track wall.
       solid.quad(edge(0,3.06,-4.6),edge(length,3.06,-4.6),edge(length,3.14,-4.6),edge(0,3.14,-4.6),uplight,[1.7,1.7,1.7,1.7])
     }
-    if(profile.signageBand.accentStripe!==undefined){
-      wall(-4.63,2.14,.26,profile.signageBand.accentStripe,1.08)
+    const names=Math.round(length/13)
+    for(let i=0;i<names;i++){
+      const m=(i+.5)*length/names
+      const w=corten?2.4:blue?3.48:3.02
+      const row=ribbon(s,m,landings[0]?.[0]??0)
+      sign(edge(m+s*w,base,face+.012),edge(m-s*w,base,face+.012),boardH,row)
+      if(island&&!corten)box(m,3.015,s*(half(m)+4.47),w*2-.55,.09,.21,black)
     }
     for(let i=0;i<Math.round(length/period);i++){
       const x=i*period,end=x+period,m=x+period/2
       const p=(u:number,y:number,z:number)=>edge(u,y,z)
-      const color=harbour?0x273342:profile.trackPanel
-      solid.quad(p(x+.06,.52,-4.65),p(end-.06,.52,-4.65),p(end-.06,1.94,-4.65),p(x+.06,1.94,-4.65),color,[.49,.49,.95,.95])
-      if(i%5===0||i%5===2){
-        const row=i%5===0?diagram:poster
-        letters.quad(p(m+s*(period/2-.13),.55,-4.61),p(m-s*(period/2-.13),.55,-4.61),
-          p(m-s*(period/2-.13),1.9,-4.61),p(m+s*(period/2-.13),1.9,-4.61),0xffffff,[.46,.46,.88,.88],1,.98/rows,(row+.01)/rows)
+      if(!island&&!blue){
+        const color=harbour?0x273342:profile.trackPanel
+        solid.quad(p(x+.03,.46,-4.65),p(end-.03,.46,-4.65),p(end-.03,2.21,-4.65),p(x+.03,2.21,-4.65),color,[.49,.49,.95,.95])
       }
-      // The name replaces a span of stripe at the same depth and height.
-      const ribbon=(x:number,top:boolean)=>p(x,top?2.93:2.42,-4.64)
-      function band(a:number,b:number,name=false){
-        if(name&&s>0)[a,b]=[b,a]
-        const batch=name?letters:solid
-        batch.quad(ribbon(a,false),ribbon(b,false),ribbon(b,true),ribbon(a,true),
-          name?0xffffff:red,[.86,.86,1,1],1,.97/rows,.015/rows)
-      }
-      if(i%2===0){
-        const w=Math.min(1.86,period*.48)
-        band(x,m-w)
-        band(m-w,m+w,true)
-        band(m+w,end)
-      }else band(x,end)
       if(narrow){
         const z=s*(half(m)-1.04)
         box(m,3.54,z,period-.015,.57,1.98,hall.lining)
@@ -175,21 +199,13 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
         lamp(p(x+.09,3.636,inset-.19),p(end-.09,3.636,inset-.19),p(end-.09,3.636,inset+.19),p(x+.09,3.636,inset+.19))
         box(m,3.8,z,.055,inset<2?3.49:2.51,.055,black)
       }
-      if(!corten&&i%4===2&&m>15&&m<length-15){
-        const z=s*(half(m)-(narrow?2.45:3.5))
-        box(m,2.75,z,.15,.57,3.15,black)
-        for(const k of sides){
-          sign([m-k*.08,2.79,z-1.51*k],[m-k*.08,2.79,z+1.51*k],.48,s>0?eastbound:westbound)
-          box(m,3.32,z+k*1.25,.04,narrow?2.54:.55,.04,steel)
-        }
-      }
-      if(!corten&&i%4===0&&m>18&&m<length-18){
+      if(!island&&i%8===4&&m>12&&m<length-12){
         const z=s*(half(m)-(narrow?2.45:3.5))
         box(m,2.77,z,.14,.53,3.15,black)
-        for(const d of sides)box(m,3.3,z+d*1.25,.04,narrow?2.54:.55,.04,steel)
         for(const k of sides){
-          const exit=landings.findIndex(([u])=>k*(u-m)>0)
-          const row=exit<0?(s>0?eastbound:westbound):shared?combined:exit+1
+          box(m,3.3,z+k*1.25,.04,narrow?2.54:.55,.04,steel)
+          const exit=landings.findIndex(([u],j)=>(!narrow||j===0)&&k*(u-m)>0)
+          const row=exit<0?s>0?eastbound:westbound:shared||narrow?combined:exit+1
           sign([m-k*.08,2.8,z-1.51*k],[m-k*.08,2.8,z+1.51*k],.47,row)
         }
       }
@@ -223,53 +239,74 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       }
       box(m,3.92,s*(half(m)-4.21),period+.025,.15,6.03,black)
       for(const inset of [1.23,1.78,5.48,6.02])box(m,3.61,s*(half(m)-inset),period+.02,.11,.047,0x736f6a)
-      if(i%3===1&&m>18&&m<length-19){
+      if(!blue&&i%7===1&&m>18&&m<length-19){
         const z=s*(half(m)-5.65)
         box(m,2.64,z,4.44,.72,.16,black)
         for(const k of sides){
           sign([m-2.15*k,2.67,z+.085*k],[m+2.15*k,2.67,z+.085*k],.66,0)
-          box(m+1.63*k,3.36,z,.052,.34,.052,steel)
+          box(m+1.63*k,3.36,z,.052,.51,.052,steel)
         }
       }
     }
 
+    if(corten){aaltoPaving(frame,tiles,s);continue}
     // Distance from the platform edge, then the light received from each fluorescent row.
     const bands=[[0,.52],[.42,.72],[.67,.81],[.98,.93],[1.32,1],[1.53,1.32],[1.78,1],[2.5,.83],[4,.59],[5.75,1.02],[7.2,.63],[8.45,.4],[9.6,.59]]
     if(island)bands.splice(8,5,[3.64,.86],[4,.97],[5.75,.91],[7.2,.69])
-    if(corten){bands[0]=[0,.74];bands[1]=[.37,.91];bands[2]=[.53,1.08]}
     if(narrow)bands.splice(9)
     const count=Math.round(length/period)*2
     for(let i=0;i<count;i++){
       const x=length*i/count,end=length*(i+1)/count
-      const l=corten?.94:i%2?1:.73,r=corten?.96:i%2?.73:1
+      const l=i%2?1:.89,r=i%2?.89:1
       for(let j=0;j<bands.length;j++){
         const [u,a]=bands[j],[v,b]=bands[j+1]??[half(x),.72]
         const [p,q]=strip(x,end,s,u,0)
         const [d,c]:Point[]=j===bands.length-1?[[x,0,0],[end,0,0]]:strip(x,end,s,v,0)
-        const batch=j===2?dots:tiles
-        const tint=corten?(j===1?0xead68a:j===2?0xeee9cf:hall.tile):j===1?0x53545b:j===2?0xffffff:island&&(j===8||j===3&&i%2===0)?0x767980:hall.tile
-        batch.quad(p,q,c,d,tint,[l*a,r*a,r*b,l*b],(end-x)/(j===2?.62:3.2),(v-u)/(j===2?.31:3.2),u/3.2)
+        const batch=j===2&&!island?dots:tiles
+        const tint=kurvi?(j===1?0xf9cd3a:j===2?0xf2eee3:0xd9d3c7):island?(j===1?0xeed465:j===2?0xeee9cf:hall.tile):j===1?0xebe0c3:j===2?0xffffed:hall.tile
+        batch.quad(p,q,c,d,tint,[l*a,r*a,r*b,l*b],(end-x)/(batch===dots?.62:4),(v-u)/(batch===dots?.31:4),u/4)
       }
     }
   }
 
+  const aaltoA=station.id===AALTO&&nativeAaltoA?station.entrances.find(e=>e.id===AALTO_CAMPUS):undefined
+  const aaltoB=station.id===AALTO&&nativeAaltoB?station.entrances.find(e=>e.id===AALTO_TIETOTIE):undefined
+  const landingsAtEnds=[aaltoA&&local(aaltoA.landing),aaltoB&&local(aaltoB.landing)]
   for(const x of [0,length]){
     const z=half(x)
-    solid.quad([x,0,-z],[x,0,z],[x,3.06,z],[x,3.06,-z],hall.lining,[.23,.23,.55,.55])
-    // Stop at the spring line. The harbour vault starts lower than the two side arches.
-    function lintel(a:number,b:number,y:number){
-      solid.quad([x,3.06,a],[x,3.06,b],[x,y,b],[x,y,a],black)
+    const at=landingsAtEnds.find(e=>e&&x===(e[0]<length/2?0:length))
+    if(at&&aaltoGlass&&aaltoBoards){aaltoEnd(solid,aaltoGlass,aaltoBoards,block,x,z);continue}
+    const northMouth=x===length?sornNorth:undefined
+    const open=!!at||!!northMouth,centre=at?at[2]:0
+    const clearHalf=northMouth?.wallHalf??1.95
+    const abutments=open?[[-z,centre-clearHalf],[centre+clearHalf,z]]:[[-z,z]]
+    if(northMouth){
+      for(const [a,b] of abutments)kurviAbutment(solid,sign,x,a,b,hall.lining,b<0?right:left)
+      solid.quad([x,northMouth.headroom+.035,-clearHalf],[x,northMouth.headroom+.035,clearHalf],
+        [x,4.18,clearHalf],[x,4.18,-clearHalf],black)
+      continue
+    }
+    const inner=x===0?.12:length-.12
+    for(const [a,b] of abutments){
+      solid.quad([x,0,a],[x,0,b],[x,3.06,b],[x,3.06,a],hall.lining,[.23,.23,.55,.55])
+      box(x,2.48,(a+b)*.5,.1,.38,b-a,red)
+      box(inner,0,(a+b)*.5,.12,.32,b-a,black)
+    }
+    // The actual A opening joins its platform apron. The two unrelated
+    // bore walls, rim, old B entrance and all collision stay unchanged.
+    function lintel(a:number,b:number,y:number,base=3.06){
+      solid.quad([x,base,a],[x,base,b],[x,y,b],[x,y,a],black)
     }
     if(harbour){
       lintel(-z,7-z,4.18)
       lintel(7-z,z-7,4.15)
       lintel(z-7,z,4.18)
+    }else if(open){
+      for(const [a,b] of abutments)lintel(a,b,4.18)
+      lintel(centre-clearHalf,centre+clearHalf,4.18,3.66)
     }else lintel(-z,z,4.18)
-    box(x,2.48,0,.1,.38,z*2,red)
-    const inner=x===0?.12:length-.12
-    box(inner,0,0,.12,.32,z*2,black)
     for(let dz=-z+.55;dz<z;dz+=.77){
-      box(inner,.32,dz,.04,2.14,.025,black)
+      if(!open||Math.abs(dz-centre)>clearHalf+.045)box(inner,.32,dz,.04,2.14,.025,black)
     }
     for(const s of sides){
       const offset=s*(z-2.7)
@@ -339,7 +376,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     }
   }
 
-  if(corten)aaltoSeating(frame,solid,landings,block,sign,diagram,westbound,eastbound)
+  let seats:(()=>void)|undefined
+  if(corten)seats=aaltoSeating(frame,solid,group,station,line,block)
   else if(island){
     for(const x of [16,32,64,80]){
       for(let j=-2;j<=2;j++)block(x+j*.76,0,.92)
@@ -365,8 +403,6 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   }
   if(harbour)harbourPlatform(frame,landings[0],solid,rock,block,sign,high)
   if(kurvi){
-    // Sörnäinen: NO open middle hall — continuous solid central dividing wall core between the two
-    // tracks, pierced only by three cross-passageways and the east escalator landing apron.
     const coreSpans:[number,number][]=[[4,24],[30,56],[62,88],[94,Math.min(106,length-14)]]
     for(const [x0,x1] of coreSpans){
       if(x1-x0<4)continue
@@ -375,7 +411,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       // Solid central rock/concrete dividing mass closing off the middle between both platforms.
       box(cx,0,0,cw,4.15,faceHalf*2,0x23262a)
       kurviEnds(solid,x0,x1,faceHalf,hall.lining,block)
-      if(shared&&x1===coreSpans.at(-1)![1])kurviLanding(solid,sign,diagram,x1,faceHalf,landings[0])
+      if(shared&&x1===coreSpans.at(-1)![1])kurviLanding(solid,sign,diagram,x1,faceHalf,sornNorth?[length+2.2,0,0]:landings[0])
       // Register collision along the solid core perimeter while leaving cross-passages open.
       for(let bx=x0+.6;bx<=x1-.6;bx+=1.6){
         for(const s of sides)block(bx,s*(faceHalf-.35),.72)
@@ -433,7 +469,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     for(const s of sides){
       // From the tracks, turn across the apron towards the single off-centre landing.
       const turn=s*(half(length)-4.5)
-      sign([length-.24,2.4,turn-2.2],[length-.24,2.4,turn+2.2],.69,s>0?left:right)
+      if(!sornNorth)sign([length-.24,2.4,turn-2.2],[length-.24,2.4,turn+2.2],.69,s>0?left:right)
       // Speckled granite platform floor with dark-grey longitudinal & transverse accent bands.
       for(const inset of [3.4,6.15]){
         const [a,b]=strip(0,length,s,inset,.004),[d,c]=strip(0,length,s,inset+.34,.004)
@@ -445,7 +481,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       }
     }
   }
-  const central=centralPlatform({station,frame,solid,landings,block,bench,sign,diagram,high})
+  const central=centralPlatform({station,mappedBank,frame,solid,landings,block,bench,sign,diagram,high})
   if(station.id==='1000104'&&shared){
     // Coming back along either boarding strip, turn inwards at the
     // west end. From there the reverse face leads to the A/B bank.
@@ -457,68 +493,9 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       sign([8.658,2.563,z+1.91],[8.658,2.563,z-1.91],.59,combined)
     }
   }
-  if(!central&&!island&&!harbour&&!narrow&&!kurvi)for(const s of sides){
-    for(let x=14;x<length-9;x+=12){
-      const z=s*(half(x)-8.45)
-      if(landings.some(([u,,v])=>Math.abs(u-x)<13&&Math.abs(v-z)<6))continue
-      const w=grid?3.65:blue?1.12:1.75
-      const next=x+12
-      const clear=next<length-9&&!landings.some(([u,,v])=>Math.abs(u-next)<13&&Math.abs(v-z)<6)
-      if(clear&&blue){
-        const dz=s*(half(next)-8.45)
-        for(const [y,h,c] of [[2.34,.19,0xe5dfd1],[2.53,.39,red],[2.92,1.23,0x354659]]){
-          for(const k of sides){
-            const a=z+k*.54,b=dz+k*.54
-            solid.quad([x,y,a],[next,y,b],[next,y+h,b],[x,y+h,a],c)
-          }
-        }
-        solid.quad([x,2.34,z-.54],[x,2.34,z+.54],[next,2.34,dz+.54],[next,2.34,dz-.54],steel)
-        for(const j of [1,2,3,4,5]){
-          const a=x+j*2
-          box(a,2.92,s*(half(a)-8.45),.074,1.23,1.13,steel)
-        }
-      }
-      if(clear&&!grid&&!blue){
-        for(const k of sides){
-          const a=z+k*.47
-          const curve=(t:number):Point=>[x+6-5.22*Math.cos(t),2.1+1.66*Math.sin(t),a]
-          for(let j=0;j<16;j++){
-            const l=curve(j*Math.PI/16),r=curve((j+1)*Math.PI/16)
-            solid.quad(l,r,[r[0],4.15,a],[l[0],4.15,a],hall.lining,[.6,.6,.35,.35])
-            solid.quad(l,r,[r[0],r[1]+.105,a+k*.01],[l[0],l[1]+.105,a+k*.01],steel)
-            if(k===1)solid.quad(l,r,[r[0],r[1],a-.94],[l[0],l[1],a-.94],black)
-          }
-        }
-      }
-      if(grid){
-        if(s===1)box(x,3.48,0,w,.66,Math.abs(z)*2+.85,0x716b65)
-        if(x%24===2){
-          box(x,0,z-s*.65,w,.29,.45,black)
-          box(x,.29,z-s*.65,w,3.19,.45,hall.lining)
-          for(let dx=-w/2+.38;dx<=w/2;dx+=.65)block(x+dx,z-s*.62,.64)
-        }
-      }
-      for(let dx=-w/2+.38;dx<=w/2;dx+=.65)block(x+dx,z,.75)
-      box(x,0,z,w,4.16,1.07,hall.lining)
-      box(x,0,z,w+.055,.24,1.13,0x535559)
-      box(x,2.52,z,w+.07,.4,1.13,red)
-      box(x,2.34,z,w+.05,.18,1.12,0xe5dfd1)
-      if(high)for(let dx=.07;dx<w;dx+=blue?.25:.12){
-        box(x-w/2+dx,.24,z,.028,2.1,1.1,blue?steel:0x54493f)
-      }
-      if(blue||grid){
-        box(x,1,z+s*.59,.87,1.18,.09,black)
-        box(x,1.04,z+s*.646,.79,1.1,.035,0xe3dece)
-        for(let i=0;i<3;i++)box(x,1.83-i*.15,z+s*.67,.69,.048,.012,[red,0x3c7090,0x499679][i])
-        for(let i=0;i<6;i++)box(x-.3+i*.12,1.5,z+s*.679,.024,.4,.012,black)
-      }
-      bench(x,z+s*1.14,s)
-    }
-  }
-
   // Several street doors can share a single escalator bank.
   for(const [index,[u,,v]] of landings.entries()){
-    if(index&&shared)continue
+    if(mappedBank||sornNorth||index&&shared)continue
     const s=u<length/2?-1:1
     const front=u+(blue?1.35:2)*s,run=Math.min(6,s<0?front:length-front)-.12
     const z=narrow?0:Math.max(5.75-half(u),Math.min(half(u)-5.75,v))
@@ -532,7 +509,10 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     const steps=Math.ceil(run/.72)
     for(let i=0;i<steps;i++)for(let j=-3;j<=3;j++)block(front+s*run*(i+.5)/steps,z+j*.69*scale,.58)
     if(corten){
-      aaltoThreshold(solid,sign,index,front,s,run,z,station.entrances[index].id===AALTO_CAMPUS?3:2)
+      const campus=station.id===AALTO&&station.entrances[index].id===AALTO_CAMPUS
+      // Only the real route owns A's stairs in the shared-depth pilot.
+      // Keep the existing island contact, obstacle layout, and B artwork.
+      if(!(nativeAaltoA&&campus)&&!(nativeAaltoB&&station.id===AALTO&&station.entrances[index].id===AALTO_TIETOTIE))aaltoThreshold(solid,sign,index,front,s,run,z,campus?3:2)
       continue
     }
     if(central){
@@ -597,33 +577,71 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     lamp([front,2.73,z-1.9*scale],[front+s*.25,2.73,z-1.9*scale],[front+s*.25,2.73,z+1.9*scale],[front,2.73,z+1.9*scale])
   }
 
-  const dispose=[solid,rock,tiles,letters,dots].map(b=>b.finish(group))
-  return {group,centre,dispose(){for(const release of dispose)release();roofDispose?.();atlas.dispose()}}
+  return finish(()=>{seats?.();roofDispose?.()})
+  function finish(release?:void|(()=>void)){
+    const dispose=[solid,rock,tiles,dots].map(b=>b.finish(group))
+    if(aaltoGlass&&aaltoBoards)dispose.push(aaltoGlass.finish(group,.22),aaltoBoards.finish(group,world))
+    dispose.push(boards.finish(group,world))
+    if(opening?.length){
+      const materials=new Set<Material>()
+      for(const item of group.children)if(item instanceof Mesh&&!Array.isArray(item.material))materials.add(item.material)
+      if(opening.length===1){
+        for(const m of materials){m.clippingPlanes=opening[0];m.clipIntersection=true}
+      }else{
+        const float=(n:number)=>n.toFixed(9)
+        const volumes=opening.map(section=>'('+section.map(({normal:n,constant:d})=>
+          `(dot(physicalRoomPos,vec3(${float(n.x)},${float(n.y)},${float(n.z)}))+(${float(d)})<0.)`).join('&&')+')').join('||')
+        for(const m of materials){
+          const prepare=m.onBeforeCompile,key=m.customProgramCacheKey()
+          m.onBeforeCompile=(shader,renderer)=>{
+            prepare.call(m,shader,renderer)
+            shader.vertexShader='varying vec3 physicalRoomPos;\n'+shader.vertexShader.replace('#include <project_vertex>',
+              '#include <project_vertex>\nphysicalRoomPos=(modelMatrix*vec4(transformed,1.)).xyz;')
+            shader.fragmentShader='varying vec3 physicalRoomPos;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
+              '#include <clipping_planes_fragment>\nif('+volumes+')discard;')
+          }
+          m.customProgramCacheKey=()=>key+'|'+volumes
+        }
+      }
+    }
+    return {mappedBank,group,centre,dispose(){for(const free of dispose)free();release?.()}}
+  }
 }
 
-export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false){
+export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false,line=stations,openings:ReadonlyMap<string,Plane[][]>=new Map(),nativeAaltoA=false,externalTapiola?:ReturnType<typeof createTapiola>,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
+  const sources=new Map<Station,Group>()
   const rooms=stations.flatMap(station=>{
-    if(station.id===KEILANIEMI)return [createKeilaniemiPlatform(station,stations,quality,maps,obstacles)]
-    if(station.platforms||station.id==='1000108')return []
+    if(station.id!==KEILANIEMI&&(station.platforms||station.id==='1000108'))return []
     const profile=getStationProfile(station.id)
-    return profile?[build(station,profile,stations,quality,maps,obstacles)]:[]
+    const room=station.id===KEILANIEMI?createKeilaniemiPlatform(station,line,quality,maps,obstacles):
+      profile?build(station,profile,line,quality,maps,obstacles,openings.get(station.id),nativeAaltoA,nativeAaltoB,sornNorthApron):undefined
+    if(room)sources.set(station,room.group)
+    if(!room)return []
+    const range=Math.max(14,...station.entrances.map(e=>Math.abs(e.y-room.centre[1])+3))
+    return [{...room,range}]
   })
   for(const room of rooms)group.add(room.group)
   const tap=privateTapiola?stations.find(isTapiolaH):undefined
-  const tapiola=tap?createTapiola(tap,quality,{platform:tap.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1}):undefined
-  if(tapiola){group.add(tapiola.group);obstacles.push(...tapiola.obstacles)}
-  return {group,obstacles,tapiola,
+  const tapiola=tap?externalTapiola??createTapiola(tap,quality,{platform:tap.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1}):undefined
+  if(tapiola){if(!externalTapiola)group.add(tapiola.group);obstacles.push(...tapiola.obstacles)}
+  const result={group,obstacles,tapiola,
     update({x,y,z}:{x:number;y:number;z:number}){
-      for(const {group,centre:[a,b,c]} of rooms)group.visible=Math.abs(y-b)<14&&Math.hypot(x-a,z-c)<245
-      if(tapiola)tapiola.group.visible=Math.hypot(x-H_POINT[0],z-H_POINT[2])<180&&y<16
+      for(const room of rooms){
+        const [a,b,c]=room.centre,range=room.range
+        room.group.visible=Math.abs(y-b)<range&&Math.hypot(x-a,z-c)<245
+      }
+      if(tapiola&&!externalTapiola)tapiola.group.visible=Math.hypot(x-H_POINT[0],z-H_POINT[2])<180&&y<16
     },
     dispose(){
+      compiledRooms.delete(result)
       group.removeFromParent()
       group.clear()
       for(const room of rooms)room.dispose()
-      tapiola?.dispose()
+      if(!externalTapiola)tapiola?.dispose()
       for(const map of Object.values(maps))map.dispose()
     }
   }
+  compiledRooms.set(result,sources)
+  return result
 }

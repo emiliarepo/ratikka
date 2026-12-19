@@ -1,13 +1,26 @@
-import {CanvasTexture,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import {eastHallFront,eastPassage,publicPlan,publicDoors,publicLifts,outside,fareLines} from './public-plan.js'
+import {fareReader,fireDoors,shopCorner,shopWidth,ticketHalls,upperGate} from './ticket-hall.js'
+import {concourseSigns} from '../access/concourse-signs.js'
+import {board,printSigns} from './boards.js'
+import {Texture,Group} from 'three'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,stationFrame,type Point,type Station} from '../stations/frame.js'
-import {finishes} from '../stations/finishes.js'
-import {galleryCells} from './cells.js'
-import {mitredSections,tapiolaId,tapiolaPlan,type TapiolaProfile} from './layout.js'
+import {islandEntrance,liftSurrounds,streetRails,vestibules} from './landings.js'
+import {eastWall,galleryLights,gallerySide,galleryEdge} from './gallery.js'
+import {finishes,paint} from '../stations/finishes.js'
+import {galleryCells,slabPanels} from './cells.js'
+import {bankWidth,mitredSections,tapiolaId,tapiolaPlan,type TapiolaProfile} from './layout.js'
+import {eastGlass,escalatorCanopy,islandFinishes} from './lighting.js'
 import {tapiolaPlatform} from './platform.js'
 import {sammonsilta} from './sammonsilta.js'
 import {isTapiolaH,upperHRoute,lowerHRoute} from './h-route.js'
 import {helmakujaFront,helmakujaLift,helmakujaEastThreshold} from './h-architecture.js'
+
+const nativeHRooms=new WeakMap<object,{station:Station;group:Group}>()
+export function exactNativeTapiolaRoom(source:object|undefined,station:Station){
+  const owned=source&&nativeHRooms.get(source)
+  return owned?.station===station&&owned.group.children.length?owned.group:undefined
+}
 
 const white=0xe6e1d8, steel=0x9ea5a8, ink=0x2d3237
 const daylight=[1.57,1.57,1.57,1.57]
@@ -15,66 +28,39 @@ const LERP=(a:Point,b:Point,t:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1]
 const magnitude=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
 const yPlus=([x,y,z]:Point,d:number):Point=>[x,y+d,z]
 
-function printSigns(){
-  const c=document.createElement('canvas')
-  c.width=1024;c.height=768
-  const p=c.getContext('2d')!
-  function rect(x:number,y:number,w:number,h:number,c:string){p.fillStyle=c;p.fillRect(x,y,w,h)}
-  function write(s:string,x:number,y:number,h:number,w:number,c:string){
-    p.fillStyle=c; p.font='bold '+h+'px Arial'; p.fillText(s,x,y,w)
-  }
-  for(const [i,t] of [
-    ['AINOA · Heikintori','Laiturit / Plattformar 1–7'],
-    ['Itätuulenkuja · Helmakuja','Laiturit / Plattformar 10–11'],
-    ['Tapiola · Hagalund','Metron laituritaso / Metroplattformen'],
-    ['Tapiola','Hagalund'],
-  ].entries()){
-    const y=i*192
-    rect(0,y,1024,87,'#df3419')
-    if(i===3){
-      // Long and low platform fascia, not a directional board scaled down.
-      rect(0,y,1024,192,'#cc3923')
-      p.textAlign='center'
-      write(t.join('   ·   '),512,y+137,112,958,'#fff')
-      p.textAlign='left'
-      continue
-    }
-    write('Tapiola  Hagalund',27,y+62,58,965,'#fff')
-    rect(0,y+87,1024,105,'#f8f6f1')
-    rect(0,y+87,94,105,'#076ba8')
-    write(i===0?'←':i===1?'→':'M',12,y+168,73,71,'#fff')
-    write(t[0],116,y+134,47,901,'#19282c')
-    write(t[1],116,y+177,33,900,'#19282c')
-  }
-  const map=new CanvasTexture(c);map.colorSpace=SRGBColorSpace
-  map.anisotropy=4
-  return map
-}
-
-// Deliberately standalone until the berth and upper portal seams pass
-// integration. It must not be used by createStations() in a shipped pack
-// with guessed landings. The camera fixture uses the same scene assembly.
-export function createTapiola(station:Station,quality:'light'|'high',profile:TapiolaProfile){
+export function createTapiola(station:Station,quality:'light'|'high',profile:TapiolaProfile,nativeDepth=false,connectPublic=nativeDepth){
   if(station.id!==tapiolaId||station.platform[0]?.[1]!==profile.platform)throw Error('Missing matching Tapiola berth')
-  const plan=tapiolaPlan(profile),activeH=isTapiolaH(station)
-  if(activeH){
+  const activeH=isTapiolaH(station),publicRoom=nativeDepth&&activeH&&connectPublic
+  const plan=publicRoom?publicPlan():{...tapiolaPlan(profile),openings:[]}
+  if(activeH&&!publicRoom){
     plan.rooms.push(
       {id:'helmakujaEntrance',kind:'vestibule',waypoints:[...upperHRoute],half:1.52,source:[737205992,672296134]},
       {id:'helmakujaLiftL',kind:'landing',waypoints:lowerHRoute.slice(0,7),half:1.48,source:[474426729]},
     )
   }
-  const {cells,boundary,walkable}=galleryCells(plan.rooms)
-  const group=new Group(),maps=finishes(),labels=printSigns()
+  const {cells,boundary,walkable,cut}=galleryCells(plan.rooms,plan.openings)
+  const group=new Group(),maps=typeof document==='undefined'?
+    {floor:new Texture(),stone:new Texture(),tactile:new Texture()}:finishes(),labels=printSigns()
   const frame=stationFrame(station), plain=new Batch(p=>p),glass=new Batch(p=>p),name=new Batch(p=>p,labels)
-  const deck=new Batch(frame.world),floor=new Batch(frame.world,maps.floor),studs=new Batch(frame.world,maps.tactile)
-  const terrazzo=new Batch(p=>p,maps.stone)
+  const deck=new Batch(frame.world),island=islandFinishes(frame,maps.stone,plan.rooms.find(r=>r.kind==='overlook')!.waypoints[0]),studs=new Batch(frame.world,maps.tactile)
+  const terrazzo=island.hall
+  const ceilingMap=typeof document==='undefined'?new Texture():paint(128,128,c=>{
+    c.fillStyle='#414243';c.fillRect(0,0,128,128)
+    c.fillStyle='#212226'
+    for(let i=0;i<16;i++)for(let j=0;j<16;j++)c.fillRect(i*8,j*8,7,7)
+  })
+  const ceilingGrid=new Batch(p=>p,ceilingMap,undefined,([x,,z])=>[x-.26578*z,z+.26578*x])
+  const rock=new Batch(p=>p,maps.stone)
+  const screenMap=typeof document==='undefined'?new Texture():paint(128,128,c=>{
+    c.fillStyle='#cecfc9';c.fillRect(0,0,128,128)
+    c.beginPath();c.arc(64,64,39,0,Math.PI*2);c.fillStyle='#647571';c.fill()
+    c.beginPath();c.arc(64,69,34,0,Math.PI*2);c.fillStyle='#465343';c.fill()
+  })
+  const screen=new Batch(p=>p,screenMap)
   const trim=new Batch(frame.world,labels),high=quality==='high'
-  const obstacles=tapiolaPlatform(station,high,deck,floor,trim,studs)
+  const overlook=publicRoom?plan.rooms.find(r=>r.kind==='overlook'):undefined
+  const obstacles=tapiolaPlatform(station,high,deck,island,trim,studs,nativeDepth?plan.banks:[],overlook)
 
-  function sign(a:Point,b:Point,height:number,row:number){
-    const v=1-(row+1)/4
-    name.quad(a,b,yPlus(b,height),yPlus(a,height),0xffffff,daylight,1,.245,v+.0025)
-  }
   function facingBox(a:Point,b:Point,low:number,high:number,c:number,lit=false){
     plain.quad(yPlus(a,low),yPlus(b,low),yPlus(b,high),yPlus(a,high),c,lit?daylight:undefined)
   }
@@ -89,24 +75,89 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     }
   }
 
+  const directions=concourseSigns(plain,'Tapiola','Hagalund')
+  let releasePane:(()=>void)|undefined
+  const tickets=publicRoom?ticketHalls(group,labels,directions,walkable):undefined
+  if(publicRoom){
+    fireDoors(plain,glass,name,eastPassage(plan.rooms))
+    liftSurrounds(plain,name,ceilingGrid)
+    vestibules(plain,glass)
+    streetRails(plain,screen)
+    for(const {threshold,label,name} of publicDoors){
+      if(label==='H'){
+        const {point:[x,y,z],outward}=threshold
+        const a=x-1.446*Math.cos(outward),b=z-1.446*Math.sin(outward)
+        plain.box(a,y+2.94,b,.086,.36,.086,steel)
+        plain.box(a,y+3.263,b,.65,1.04,.65,0xd91f20)
+        for(const axis of [[1,0],[0,1],[-1,0],[0,-1]] as const)
+          directions.face([a-axis[0]*.329,b-axis[1]*.329],axis,y+3.65,.65,.65,'metro')
+        continue
+      }
+      const {point:[,y],outward}=threshold,[x,,z]=outside(threshold,-2)
+      const [fi,sv]=name.split(' · ')
+      directions.hanging([x,z],[Math.sin(outward),-Math.cos(outward)],y,2.96,
+        [label,fi,sv,'↑'],'platform',3.47)
+    }
+    for(const {cx,cz,stops,yaw,cab} of publicLifts)for(const {y,side} of stops){
+      const s=Math.sin(yaw)*side,c=Math.cos(yaw)*side
+      const x=cx+s*1.35,z=cz+c*1.35
+      if(y!==profile.platform&&!eastHallFront(cab,y))directions.face([x,z],[-s,-c],y+2.39,1.94,.31,'lift')
+    }
+    for(const {id,high:[x,y,z],low:[a,,b],kind} of plan.banks){
+      const length=Math.hypot(x-a,z-b),u=(x-a)/length,v=(z-b)/length
+      if(kind==='platform')continue
+      const way=id==='eastUpper'?['G H','Laiturit 10–11','Plattformar 10–11']:
+        id==='Sammon'?['B','Sammonsilta','Sampobron']:
+        id==='Tuulikki'?['C D','Länsituuli','Västanvinden']:
+        id==='AINOA south'?['F I','Merituulentori','Havsvindstorget']:['A B','Laiturit 1–7','Plattformar 1–7']
+      directions.hanging([x+u*.36,z+v*.36],[u,v],y,3.04,[way[0],way[1],way[2],'↑'],'platform',3.44)
+    }
+    for(const [id,i,letter,reverse,front] of [
+      ['terminalWest',1,'A',false,'platform'],['Tuulikki turn',2,'C',true,'platform'],
+      ['AINOA north',2,'D',false,'lift'],['E',2,'E',false,'lift'],
+      ['F',2,'F',false,'platform'],['terminalEast',2,'G',true,'platform'],
+      ['helmakujaLiftL',2,'H',false,'platform'],['bus south',1,'I',false,'platform'],
+      ['east link',0,'I',false,'platform'],
+    ] as const){
+      const {waypoints,half}=plan.rooms.find(r=>r.id===id)!
+      const a=waypoints[i],b=waypoints[i+1],d=magnitude(a,b)*(reverse?-1:1)
+      const [x,y,z]=LERP(a,b,.5)
+      const [fi,sv]=publicDoors.find(d=>d.label===letter)!.name.split(' · ')
+      directions.hanging([x,z],[(b[0]-a[0])/d,(b[2]-a[2])/d],y,Math.min(3.02,2*half-.21),
+        front,[letter,fi,sv,'↑'],3.47)
+    }
+    const [start,end]=overlook!.waypoints
+    const {p,length}=galleryEdge(start,end)
+    for(const t of [.261,.5,.739]){
+      const [x,,z]=p(t*length,0)
+      directions.hanging([x,z],[(end[0]-start[0])/length,(end[2]-start[2])/length],profile.hall,3.2,
+        ['E–I','Itätuulenkuja','Östanvindsgränden','↑'],['A–D','Heikintori','Heikstorget','↑'],3.13)
+    }
+  }
   for(const {room,cover} of cells){
     const hub=room.kind==='east'||room.kind==='west'
-    const warm=room.kind==='terminal'
+    const warm=room.kind==='terminal'||room.waypoints[0][1]===profile.terminal
     const ceiling=room.kind==='overlook'?3.13:3.47
-    for(const poly of cover){
-      cap(poly,0,warm?0xe9e0d1:0xf7f6f0,terrazzo)
+    const lobby=publicRoom&&room.kind!=='overlook'&&room.waypoints[0][1]===profile.hall
+    for(const poly of cover.flatMap(slabPanels)){
+      cap(poly,0,warm?0xc7bca9:lobby?0xeeeae4:0xe2d8be,lobby?island.lobby:terrazzo)
       // The mezzanine has a dark metal soffit over the platform, not the
       // visible underside of its top terrazzo. Offset a physical slab.
       if(room.kind==='overlook' || hub)cap(poly,-.128,0x353b42)
-      cap(poly,ceiling,room.id==='helmakujaEntrance'?0x343330:hub?0x34383b:warm?0x535759:0x71777b)
-      // Floor grip is kept entirely off the straight approach to both
-      // lower banks. Do not copy the copyrighted artwork or footprints.
+      cap(poly,ceiling,0xffffff,ceilingGrid)
+      if(publicRoom&&room.kind==='overlook'){
+        poly.forEach((v,i)=>facingBox(v,poly[(i+1)%poly.length],ceiling,3.47,0x303136))
+      }
     }
   }
 
   const portals=plan.banks.flatMap(b=>[
-    {p:b.low,b:b.high,w:b.lanes===3?2.54:1.75}, {p:b.high,b:b.low,w:b.lanes===3?2.54:1.75},
+    {p:b.low,b:b.high,w:bankWidth(b.lanes)/2}, {p:b.high,b:b.low,w:bankWidth(b.lanes)/2},
   ])
+  if(publicRoom){
+    for(const {threshold,label} of publicDoors)if(label!=='H')
+      portals.push({p:threshold.point,b:outside(threshold,-1),w:threshold.halfWidth})
+  }
   if(activeH){
     portals.push({p:upperHRoute[0],b:upperHRoute[1],w:1.04},
       {p:upperHRoute.at(-1)!,b:upperHRoute.at(-2)!,w:1.0},
@@ -115,11 +166,20 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
   for(const {room,a,b} of boundary){
     const length=magnitude(a,b)
     if(length<.01)continue
-    const vertical=room.kind==='overlook'?3.13:3.47
+    if(publicRoom&&room.kind==='west'&&shopCorner(a)&&shopCorner(b))continue
+    const side=publicRoom?eastWall(room,a,b):undefined
+    if(side==='glass'){
+      releasePane=eastGlass(group,labels,a,b,eastPassage(plan.rooms))
+      continue
+    }
+    if(room.kind==='overlook'||side==='rock'){
+      const begin=publicRoom&&room.kind==='overlook'&&shopCorner(a)?LERP(a,b,shopWidth/length):a
+      gallerySide(plain,rock,glass,begin,b,station.platform,room.kind==='east')
+      continue
+    }
+    const vertical=3.47
     const y=a[1]
-    // Gallery cells wind counterclockwise in projected XZ. The long
-    // +X boundary faces the platform opening, not the back of the tunnel.
-    const isGlazed=room.kind==='overlook'&&b[0]-a[0]>Math.abs(b[2]-a[2])
+    const isGlazed=publicRoom&&y>7.5&&length>1.3&&room.id!=='helmakujaEntrance'
     const toPortal=portals.filter(o=>o.p[1]===y).find(({p,b:q})=>{
       const interval=(p[0]-a[0])*(b[0]-a[0])+(p[2]-a[2])*(b[2]-a[2])
       const f=interval/(length*length)
@@ -139,87 +199,104 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     for(let i=0;i<bays;i++){
       const q=LERP(a,b,i/bays),r=LERP(a,b,(i+1)/bays)
       facingBox(q,r,0,.115,ink)
+      const {p,length:span}=galleryEdge(q,r)
       if(isGlazed){
-        // Physical handrail/low edge and see-through safety glazing.
+        if(room.id==='B'){
+          screen.quad(p(0,.1,-.078),p(span,.1,-.078),p(span,2.669,-.078),p(0,2.669,-.078),
+            0xf7f9ef,[.44,.52,.97,.99],Math.round(span/.306),9)
+        }else{
+          plain.quad(p(0,.115,-.04),p(span,.115,-.04),p(span,2.65,-.04),p(0,2.65,-.04),0x6a8a91,[.31,.48,.96,.79])
+          plain.quad(p(0,2.27,-.015),p(span,2.27,-.015),p(span,2.33,-.015),p(0,2.33,-.015),0xc9d2cd)
+          glass.quad(p(.08,.14,.012),p(.23,.14,.012),p(span,2.64,.012),p(span-.15,2.64,.012),0xb8cdda)
+        }
         glass.quad(yPlus(q,.12),yPlus(r,.12),yPlus(r,2.65),yPlus(q,2.65),0xa7c3c1)
         facingBox(q,r,1.08,1.125,steel)
-        facingBox(q,r,2.64,2.72,ink)
+        facingBox(q,r,2.64,vertical,ink)
         plain.box(q[0],q[1]+.09,q[2],.062,2.55,.062,steel)
       }else{
-        facingBox(q,r,.115,vertical,room.id==='helmakujaEntrance'?0xb1aaa0:room.id==='helmakujaLiftL'?0xc2c3bd:white)
-        const f=LERP(q,r,.995)
-        facingBox(f,r,.121,vertical,0xbbbdba)
-        if(room.kind==='terminal'){
-          const u=LERP(q,r,.026),v=LERP(q,r,.97)
-          const out=[(r[2]-q[2])*.017, -(r[0]-q[0])*.017]
-          u[0]-=out[0];u[2]-=out[1];v[0]-=out[0];v[2]-=out[1]
-          facingBox(u,v,.38,2.54,i%3===0?0x517773:0x8caaa8)
-          facingBox(u,v,1.307,1.35,steel)
+        const front=room.id==='helmakujaEntrance',end=span*.991
+        const hue=front?0xe1ded6:0xf0f0ed
+        const panel=(low:number,top:number,l:number,h:number)=>
+          plain.quad(p(0,low),p(end,low),p(end,top),p(0,top),hue,[l*.91,l,h,h*.91])
+        panel(.115,.267,.47,.77)
+        panel(.267,2.85,.77,.71)
+        panel(2.85,vertical,.71,1.34)
+        plain.quad(p(end,.115),p(span,.115),p(span,vertical),p(end,vertical),0xaba9a4)
+        if((room.kind==='terminal'||room.id.startsWith('bus '))&&span>.85){
+          const tint=i%3===0?0x577577:0x769797
+          plain.quad(p(.016,.14,.02),p(end,.14,.02),p(end,2.69,.02),p(.016,2.69,.02),tint,[.36,.51,.86,.92])
+          for(const h of [.14,1.112,2.656])plain.quad(p(0,h,.031),p(end,h,.031),
+            p(end,h+.033,.031),p(0,h+.033,.031),steel)
+          glass.quad(p(.123,.14,.027),p(.312,.14,.027),p(end,2.69,.027),p(end-.19,2.69,.027),0xc7d4da)
+        }
+        if((room.id==='G'||room.id==='helmakujaEntrance'||!publicRoom&&(room.kind==='east'||room.kind==='west'))&&
+           length>2.51&&i===Math.floor(bays/2)){
+          const l=span*.5-.416,h=span*.5+.416
+          plain.quad(p(l-.037,.69,.031),p(h+.037,.69,.031),p(h+.037,2.071,.031),p(l-.037,2.071,.031),ink)
+          board(name,p(l,.73,.041),p(h,.73,.041),1.301,'guide')
         }
       }
     }
   }
-  // Existing levels happen just above the platform aisle. Do not
-  // invent a cross-corridor by duplicating an entire ticket hall.
   for(const r of plan.rooms){
-    const a=r.waypoints[0], b=r.waypoints.at(-1)!
+    if(r.kind==='overlook'){galleryLights(plain,r);continue}
+
     for(let i=1;i<r.waypoints.length;i++){
       const l=r.waypoints[i-1],q=r.waypoints[i],span=magnitude(l,q)
-      if(r.kind==='east'||r.kind==='west'||r.kind==='terminal'){
+      if(r.kind==='east'&&span>12){
+        if(publicRoom){
+          const {at,setback,length}=eastPassage(plan.rooms)
+          const joint=at(-.506,0,-setback)
+          strip(i===1?l:joint,i===1?joint:at(-.506,0,length),.19,0xf5f2ea,.012)
+        }else strip(l,q,.19,0xf5f2ea,.012)
+      }
+      if(publicRoom&&r.kind==='east'&&i===2)continue
+      const terminal=publicRoom&&l[1]===profile.terminal
+      if(!terminal&&(r.kind==='east'||r.kind==='west'||r.kind==='terminal'||publicRoom&&l[1]>=1)){
         const tx=(q[0]-l[0])/span,tz=(q[2]-l[2])/span
         const n=Math.ceil(r.half/(high?.16:.26))
         for(let k=-n;k<=n;k++){
           const d=k*r.half* .95/n
           const a:Point=[l[0]-tz*d,l[1],l[2]+tx*d],b:Point=[q[0]-tz*d,q[1],q[2]+tx*d]
           // Dark metal slats, with narrow illuminated linear fixtures.
-          if(walkable(a)&&walkable(b))strip(a,b,.012,0x6a7074,3.456)
+          if(walkable(a)&&walkable(b)&&!cut(LERP(a,b,.5))){
+            strip(a,b,.014,0x404446,3.456)
+            if(k===Math.round(n*.65)||k===-Math.round(n*.65))strip(a,b,.034,0xfffcf1,3.44)
+          }
         }
       }
+      if(publicRoom&&(r.kind==='west'||r.kind==='east'&&i===1))continue
       for(let d=1.5;d<span-.21;d+=3.8){
         const p=LERP(l,q,d/span)
-        const U=r.kind==='overlook'?3.082:3.412
+        if(cut(p))continue
+        const U=3.412
         const dx=(q[0]-l[0])/span,dz=(q[2]-l[2])/span
         const a:Point=[p[0]-dz*r.half*.83,p[1],p[2]+dx*r.half*.83]
         const b:Point=[p[0]+dz*r.half*.83,p[1],p[2]-dx*r.half*.83]
-        const [[u,v],[w,m]]=mitredSections([yPlus(a,U),yPlus(b,U)],.049)
-        plain.quad(u,v,m,w,0xf5eddc,daylight)
+        if(terminal){
+          if(!walkable(a)||!walkable(b)||span-d<1.17)continue
+          strip(a,b,.092,0x353639,U+.009)
+          for(const [from,to] of [[.06,.31],[.69,.94]])strip(LERP(a,b,from),LERP(a,b,to),.05,0xf6f8ff,U)
+        }else{
+          const [[u,v],[w,m]]=mitredSections([yPlus(a,U),yPlus(b,U)],.049)
+          plain.quad(u,v,m,w,0xf5eddc,daylight)
+        }
       }
     }
-    if(r.kind==='east'||r.kind==='west'||r.kind==='terminal'){
-      const l=r.waypoints[0],q=r.waypoints[1]
-      const f=Math.min(.65,2.1/magnitude(l,q)),p=LERP(l,q,f)
-      const span=magnitude(l,q), ux=-(q[2]-l[2])/span, uz=(q[0]-l[0])/span
-      if(r.kind==='east'||r.kind==='west'){
-        // Fare posts at the edge, with stainless guardrails and recessed
-        // enamel/glazed wall returns to make the route readable. A later
-        // integration must wire these positions into player collision.
-        const s=p[0],z=p[2]
-        for(const k of [-1,1]){
-          const a=s+ux*2.35*k,d=z+uz*2.35*k
-          plain.box(a,p[1]+.016,d,.14,.037,.14,ink)
-          plain.box(a,p[1]+.055,d,.076,1.13,.076,steel)
-          plain.box(a,p[1]+1.184,d,.163,.189,.154,0x1265a3)
-        }
-        strip([s+ux*2.66,p[1],z+uz*2.66],[s-ux*2.66,p[1],z-uz*2.66],.046,0xd19332,.008)
-        for(const k of [-1,1]){
-          const l:Point=[s+ux*2.54*k,p[1],z+uz*2.54*k],r:Point=[s+ux*3.1*k,p[1],z+uz*3.1*k]
-          glass.quad(yPlus(l,.125),yPlus(r,.125),yPlus(r,1.08),yPlus(l,1.08),0x6c9eac)
-          facingBox(l,r,1.08,1.124,steel)
-        }
-      }
-      const side=r.kind==='west'||r.id==='terminalWest'?0:1
-      const s:Point=[p[0]+ux*1.89,p[1],p[2]+uz*1.89]
-      const t:Point=[p[0]-ux*1.89,p[1],p[2]-uz*1.89]
-      facingBox(s,t,2.74,3.257,ink)
-      sign(yPlus(s,2.76),yPlus(t,2.76),.458,side)
-      const d=(b[0]-a[0])*.0004,c=(b[2]-a[2])*.0004
-      sign([t[0]+d,p[1]+2.76,t[2]+c],[s[0]+d,p[1]+2.76,s[2]+c],.458,side===0?1:0)
-      for(const i of [-1,1])plain.box(p[0]+ux*1.27*i,p[1]+3.244,p[2]+uz*1.27*i,.047,.231,.047,ink)
+  }
+
+  for(const {at} of fareLines(plan.rooms)){
+    strip(at(-2.66),at(2.66),.046,0xd19332,.008)
+    for(const k of [-1,1]){
+      fareReader(plain,at,k*2.35)
+      const l=at(k*2.54),r=at(k*3.1)
+      glass.quad(yPlus(l,.125),yPlus(r,.125),yPlus(r,1.08),yPlus(l,1.08),0x6c9eac)
+      facingBox(l,r,1.08,1.124,steel)
     }
   }
 
   const escalators=plan.banks.map(b=>{
-    const run=magnitude(b.low,b.high),rise=b.high[1]-b.low[1],w=b.lanes===3?5.25:3.6
+    const run=magnitude(b.low,b.high),rise=b.high[1]-b.low[1],w=bankWidth(b.lanes)
     const model=createEscalator({run,rise,width:w,lanes:b.lanes,quality})
     // Shared three-lane hardware is centred on its inner aisle,
     // with an extra positive-side lane. Centre its outer footprint on
@@ -231,21 +308,84 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     )
     model.group.rotation.y=Math.PI/2-Math.atan2(b.high[0]-b.low[0],b.low[2]-b.high[2])
     group.add(model.group)
-    const n=Math.ceil(run/.5),upper=b.kind==='upper'
-    const sides=mitredSections([b.low,b.high],w/2+.065)
-    for(let i=0;i<n;i++){
-      const a=i/n,e=(i+1)/n
-      const left=LERP(sides[0][0],sides[1][0],a),right=LERP(sides[0][1],sides[1][1],a)
-      const u=LERP(sides[0][0],sides[1][0],e),v=LERP(sides[0][1],sides[1][1],e)
-      left[1]=right[1]=b.low[1]+escalatorHeight(a*run,run,rise)
-      u[1]=v[1]=b.low[1]+escalatorHeight(e*run,run,rise)
-      for(const [l,r] of [[left,u],[right,v]]){
-        plain.quad(yPlus(l,-.35),yPlus(r,-.35),yPlus(r,upper?3.46:1.07),
-          yPlus(l,upper?3.46:1.07),upper?0x5c6268:0xb8c3c3,[.33,.46,.88,.84])
-        plain.quad(yPlus(l,.92),yPlus(r,.92),yPlus(r,1.01),yPlus(l,1.01),0xeaeae1,daylight)
+    const tall=publicRoom&&b.kind==='platform',sammon=b.id==='Sammon'
+    const tx=(b.high[0]-b.low[0])/run,tz=(b.high[2]-b.low[2])/run
+    const base=(s:number)=>escalatorHeight(s,run,rise)
+    const roof=(s:number)=>3.47+(tall?rise:base(s))
+    const pt=(s:number,h:number,d:number):Point=>[b.low[0]+tx*s-tz*d,b.low[1]+h,b.low[2]+tz*s+tx*d]
+    const wing=w/2+.065
+    if(publicRoom&&b.kind==='upper'&&b.low[1]===profile.hall)upperGate(plain,glass,name,pt,w,b.id==='westUpper2')
+    if(b.kind==='platform'){
+      const panel=(left:number,right:number,low:number,top:number,d:number,c:number,batch=plain)=>
+        batch.quad(pt(d,low,left),pt(d,low,right),pt(d,top,right),pt(d,top,left),c,[.65,.78,1,.9])
+      if(tall){
+        const mat=(l:number,r:number,h:number,c:number)=>{
+          const p=(s:number,d:number)=>pt(run+s,rise+h,d)
+          plain.quad(p(.04,l),p(.04,r),p(1.63,r),p(1.63,l),c)
+        }
+        mat(-2.61,2.61,.008,0x434547)
+        for(const z of [-1.75,0,1.75])mat(z-.012,z+.012,.011,0xe6e1d2)
+        islandEntrance(plain,glass,ceilingGrid,name,island.entranceGlass,island.gloss,pt,b.id==='westLower',roof(0))
+      }else{
+        panel(-wing,wing,2.68,3.349,-.063,ink)
+        board(name,pt(-.078,2.707,-2.671),pt(-.078,2.707,2.671),.606,b.id==='westLower'?'west':'east')
       }
-      plain.quad(yPlus(left,-.34),yPlus(right,-.34),yPlus(v,-.34),yPlus(u,-.34),ink)
-      if(upper)plain.quad(yPlus(left,3.47),yPlus(right,3.47),yPlus(v,3.47),yPlus(u,3.47),0x6a6e71)
+    }
+    const discs=publicRoom&&(b.id==='eastUpper'||b.id==='westUpper'||b.id==='westUpper2')
+    const panels=Math.ceil(run/(discs?1.26:1.53))
+    for(let i=0;i<panels;i++){
+      const a=i*run/panels,e=(i+1)*run/panels
+      const ceiling=(s:number,d:number,h=0)=>pt(s,roof(s)-h,d)
+      ceilingGrid.quad(ceiling(a,-wing),ceiling(e,-wing),ceiling(e,wing),ceiling(a,wing),0xf3eeee)
+      if(discs)escalatorCanopy(plain,ceiling,a,e,high)
+      for(const k of [-1,1]){
+        const d=(wing-(discs?.061:tall?.13:.23))*k
+        plain.quad(ceiling(a,d-.038,.055),ceiling(e,d-.038,.055),ceiling(e,d+.038,.055),ceiling(a,d+.038,.055),0xf5f8ff)
+        if(!discs)for(const [u,v] of [[.06,.53],[.89,1.21]]){
+          const m=(a+e)/2
+          plain.quad(ceiling(m-.029,u*k,.035),ceiling(m+.029,u*k,.035),ceiling(m+.029,v*k,.035),ceiling(m-.029,v*k,.035),0xe3e4e6)
+        }
+        const side=(s:number,d:number)=>pt(s,base(s)+d,k*wing)
+        const panel=(low:number,top:number,c:number,from:number,to:number)=>
+          plain.quad(side(a,low),side(e,low),side(e,top),side(a,top),c,[from,from,to,to])
+        const abuts=(h:number)=>publicRoom&&[a,(a+e)/2,e].some(s=>walkable(pt(s,h,k*(wing+.01))))
+        if(publicRoom&&b.kind==='upper'&&b.low[1]===profile.hall&&abuts(0)){
+          const cladding=(s:number,h:number)=>pt(s,h,k*(wing+.014))
+          for(const [low,top,color,l,u] of [[0,.078,ink,.68,1],[.078,2.95,0xe0e0de,.59,.78],[2.95,3.47,white,.78,1.3]]){
+            plain.quad(cladding(a,low),cladding(e,low),cladding(e,top),cladding(a,top),color,[l,l,u,u])
+          }
+        }
+        if(abuts(0)){
+          const toe=(s:number)=>pt(s,Math.min(0,base(s)-.35),k*wing)
+          plain.quad(toe(a),toe(e),side(e,.17),side(a,.17),0x4e5053,[.39,.39,.69,.69])
+        }else panel(-.35,.17,0x4e5053,.39,.69)
+        if(!tall&&abuts(rise)){
+          const top=(s:number)=>pt(s,3.47+rise,k*wing)
+          plain.quad(ceiling(a,k*wing),ceiling(e,k*wing),top(e),top(a),0xe9e9e5,[.62,.62,.85,.85])
+        }
+        panel(.17,1.06,0xaaa6a4,.41,.76)
+        const at=(s:number)=>pt(s,roof(s)-.108,k*wing)
+        if(discs){
+          const cove=(s:number,depth:number)=>ceiling(s,k*wing,depth)
+          const line=(u:number,v:number,tint:number,l:number,h:number)=>
+            plain.quad(cove(a,u),cove(e,u),cove(e,v),cove(a,v),tint,[l,l,h,h])
+          line(.108,.29,0xf4fbff,1.53,.81)
+          line(.29,1.22,0xd4d8d6,.98,.67)
+          line(1.22,2.29,0xc0c4c1,.87,.51)
+          line(2.29,2.41,0xbcc4c5,.95,.56)
+        }else if(sammon&&k===1){
+          screen.quad(side(a,1.06),side(e,1.06),at(e),at(a),0xabbccc,[.59,.67,1,.92],5,8)
+        }else{
+          const colour=sammon?0xd59371:tall?0xc1c5b6:0xe9e9e5
+          const cladding=tall?island.gloss:plain
+          cladding.quad(side(a,1.06),side(e,1.06),at(e),at(a),colour,[.57,.58,.84,.88])
+        }
+        const l=pt(a,base(a)+.17,k*(wing-.005))
+        plain.quad(l,pt(a+.011,l[1]-b.low[1],k*(wing-.005)),ceiling(a+.011,k*(wing-.005)),ceiling(a,k*(wing-.005)),0x999998)
+        plain.quad(at(a),at(e),ceiling(e,k*wing),ceiling(a,k*wing),ink)
+      }
+      plain.quad(pt(a,base(a)-.34,-wing),pt(e,base(e)-.34,-wing),
+        pt(e,base(e)-.34,wing),pt(a,base(a)-.34,wing),ink)
     }
     return model
   })
@@ -253,9 +393,11 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
   const bPath=plan.ledges.find(l=>l.label==='B')?.path
   const westDoor=bPath?sammonsilta(bPath[1],bPath[2]):undefined
   if(westDoor)group.add(westDoor.group)
-  const HFront=activeH?helmakujaFront():undefined,lift=activeH?helmakujaLift():undefined
-  const HGlass=activeH?helmakujaEastThreshold():undefined
-  if(HFront&&lift&&HGlass)group.add(HFront.group,lift.group,HGlass.group)
+  const HFront=activeH?helmakujaFront():undefined,lift=activeH&&!publicRoom?helmakujaLift():undefined
+  const HGlass=activeH&&!publicRoom?helmakujaEastThreshold():undefined
+  if(HFront)group.add(HFront.group)
+  if(HGlass)group.add(HGlass.group)
+  if(lift)group.add(lift.group)
   // Level 1/2 proof pieces. A model does not make these a gameplay link.
   for(const link of plan.ledges){
     if(activeH&&link.label==='H')continue
@@ -272,22 +414,11 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
       }
     }
   }
-  const release=[plain,deck,floor,studs,name,trim,terrazzo].map(batch=>batch.finish(group))
-  const slab=group.children.at(-1)
-  if(slab instanceof Mesh){
-    // Floor clips are independent polygons. Project one world-space UV
-    // field across every cut so no giant triangular joins in terrazzo.
-    const pos=slab.geometry.getAttribute('position'),uv=[]
-    for(let i=0;i<pos.count;i++)uv.push((pos.getX(i)+7948)*.72,(pos.getZ(i)+570)*.72)
-    slab.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
-  }
-  release.push(glass.finish(group))
-  const mesh=group.children.at(-1)
-  if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial){
-    mesh.material.opacity=.19;mesh.material.transparent=true;mesh.material.depthWrite=false
-    mesh.renderOrder=3
-  }
-  return {group,plan,walkable,obstacles,moveLift:lift?.move,update(t:number){for(const b of escalators)b.update(t)},
-    dispose(){HFront?.dispose();HGlass?.dispose();lift?.dispose();westDoor?.dispose();for(const b of escalators)b.dispose(); for(const f of release)f(); for(const t of Object.values(maps))t.dispose()
-      labels.dispose();group.clear()}}
+  const release=[plain,deck,studs,name,trim,ceilingGrid,rock,screen].map(batch=>batch.finish(group))
+  release.push(island.finish(group,labels),directions.finish(group),glass.finish(group,.19))
+  const result={group,plan,walkable,obstacles,moveLift:lift?.move,update(t:number){tickets?.update(t);for(const b of escalators)b.update(t)},
+    dispose(){tickets?.dispose();releasePane?.();HFront?.dispose();HGlass?.dispose();lift?.dispose();westDoor?.dispose();for(const b of escalators)b.dispose(); for(const f of release)f(); for(const t of Object.values(maps))t.dispose()
+      nativeHRooms.delete(result);labels.dispose();ceilingMap.dispose();screenMap.dispose();group.clear()}}
+  if(nativeDepth&&activeH)nativeHRooms.set(result,{station,group})
+  return result
 }

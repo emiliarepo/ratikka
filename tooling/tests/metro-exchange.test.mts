@@ -4,10 +4,11 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {InstancedMesh,Matrix4} from 'three'
 import {createExchange,crossing} from '../web/metro/exchange/index.js'
-import {createM300} from '../web/metro/m300/index.js'
+import {createM300,createMetroTrain} from '../web/metro/m300/index.js'
 import {readMetro} from '../web/metro/data.js'
 import {doorSeconds,metroService} from '../web/metro/service.js'
 import {MetroJourney} from '../web/metro/journey.js'
+import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 
 test('paths stay centred through the jambs and turn only on the island',()=>{
   for(const lane of [-1,1])for(const boarding of [true,false]){
@@ -23,6 +24,61 @@ test('paths stay centred through the jambs and turn only on the island',()=>{
     assert.equal(before.walking,0)
     assert.ok(Math.abs(before.offset)>1)
   }
+})
+
+test('waiting passengers walk to the stopping train’s actual middle doors',{skip:!geometryDir},t=>{
+  const {service}=geometry([]),route=service.routes[0],stop=route.stops[1],eye=route.pose(stop.s)
+  for(const stock of ['M100','M200','M300'] as const){
+    const run=route.runs.find(r=>r.stock===stock)!
+    const model=createMetroTrain({stock}),cast=createExchange(service,'light',2)
+    t.after(()=>{model.dispose();cast.dispose()})
+    const mesh=cast.group.children[2]
+    assert.ok(mesh instanceof InstancedMesh)
+    let previous:number[][]=[],aboard=4,unloaded=false
+    for(let n=0;n<220;n++){
+      const time=run.calls[1].arrive+n/20,frame=route.sample(run,time,0)
+      frame.s+=stock==='M100'?2:stock==='M300'?-2:0
+      model.update(route,frame.s,frame.doors,stop.side)
+      cast.update(time,eye,[{model,direction:0,frame}])
+      const coords=mesh.instanceMatrix.array
+      const now=Array.from({length:mesh.count},(_,k)=>[coords[k*16+12],coords[k*16+14]])
+      if(previous.length)for(const [x,z] of now)
+        assert.ok(previous.some(([a,b])=>Math.hypot(a-x,b-z)<.14),stock+' at '+n/20+' s')
+      aboard=now.filter(([x,z])=>Math.abs((x-eye.x)*eye.tz-(z-eye.z)*eye.tx)<1.6).length
+      if(!aboard)unloaded=true
+      previous=now
+    }
+    assert.ok(unloaded)
+    assert.equal(aboard,4)
+  }
+})
+
+test('The M2 unloads at Tapiola before turning empty and accepting new passengers on track 1',{skip:!geometryDir},()=>{
+  const {service}=geometry([]),pocket=service.tapiola!,duty=pocket.duties[0]
+  const cast=createExchange(service,'high',2),model=createM300()
+  const mesh=cast.group.children[2],matrix=new Matrix4()
+  function aboard(time:number){
+    assert(mesh instanceof InstancedMesh)
+    const direction=time<duty.times[2]?1:0,run=direction?duty.input:duty.output
+    const route=service.routes[direction]
+    const frame=time>=duty.times[0]&&time<duty.end?pocket.frame(duty,time,0):route.sample(run,time,0)
+    const path=frame.path??route,eye=path.pose(frame.s)
+    model.update(path,frame.s,frame.doors,'left')
+    cast.update(time,eye,[{model,direction,frame}])
+    let count=0
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,matrix)
+      const dx=matrix.elements[12]-eye.x,dz=matrix.elements[14]-eye.z
+      if(Math.abs(dx*eye.tz-dz*eye.tx)<1.6)count++
+    }
+    return count
+  }
+  try{
+    assert.equal(aboard(duty.times[0]-10),4)
+    for(const time of [duty.times[0]-3,duty.times[2]-10,duty.times[2]+2,duty.end,duty.end+2])
+      assert.equal(aboard(time),0,'riders at '+time)
+    assert.equal(aboard(duty.end+9),4)
+  }finally{cast.dispose();model.dispose()}
 })
 
 for(const folder of ['metro-five','metro','metro-daylight']){

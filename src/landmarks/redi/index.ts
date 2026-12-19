@@ -153,7 +153,20 @@ function contains(p:Plan[],x:number,z:number){
   return inside
 }
 
-export function createRedi(daylight=false){
+const authoredMetro=new WeakMap<object,Readonly<{root:T.Group;rail:T.Mesh;far:T.Mesh;near:readonly T.Object3D[]}>>()
+export function originalRediMetro(source:object,scene:T.Scene,landmarks:T.Group){
+  const owner=authoredMetro.get(source)
+  if(!owner||owner.root.parent!==landmarks||[owner.rail,owner.far,...owner.near].some(p=>p.parent!==owner.root))return
+  let mounted=false
+  for(let p:T.Object3D|null=landmarks;p;p=p.parent)if(p===scene){mounted=true;break}
+  if(!mounted)return
+  const names=new Set([owner.root.name,owner.rail.name,owner.far.name])
+  let duplicate=false
+  scene.traverse(p=>{if(names.has(p.name)&&p!==owner.root&&p!==owner.rail&&p!==owner.far)duplicate=true})
+  if(!duplicate)return owner
+}
+
+export function createRedi(daylight=false,streetA=false,northLift=false,southLift=false,extended=false){
   const group=new T.Group(),night={value:0},mat=material(night),solids:[Plan[],number,number][]=[]
   group.name='REDI'
   group.position.set(1742,0,-1942)
@@ -174,6 +187,7 @@ export function createRedi(daylight=false){
     mesh.castShadow=range===Infinity
     group.add(mesh)
     xyz=[];rgb=[];bay=[];indices=[]
+    return mesh
   }
   // Clockwise on the plan with south down. Top and bottom have independent normals.
   function prism(p:Plan[],lo:number,hi:number,color:number,kind=0,roof=color,grade?:(u:number)=>number,openTop=false){
@@ -300,19 +314,42 @@ export function createRedi(daylight=false){
     // Keep occupancy on the original exterior. Behind the glazed line a
     // continuous 2.4 m recess lets displays sit inside the building.
     const inset:Plan[]=i%2===0?p.map(([x,z])=>[x===20?22.4:x,z===-68?-65.6:z]):p
-    prism(inset,-1,8.35,glass,retail)
+    if(extended&&i===2)inset.splice(0,1,[22.4,-2.12],[65,-2.12],[65,-3])
+    const opening=(plan:Plan[]):Plan[]=>extended&&i===0?
+      [...plan.slice(0,-1),[65,plan.at(-1)![1]],[65,-30],[plan[0][0],-30]]:plan
+    const foot=opening([...inset])
+    const mezzanine=opening([...inset])
+    if(extended){
+      if(i===0){
+        foot.splice(4,2,[93,-21.55],[65,-21.55])
+        box(65,-16.45,28,13.45,-1,8.35,glass,retail)
+      }
+      if(i===2)mezzanine.splice(0,4,[22.4,-2.12],[22.87,-2.12],[22.87,10.15],[93,10.15])
+      if(i===3){
+        foot.push([107,52.15],[136.4,52.15],[136.4,38.85],[107,38.85])
+        mezzanine.push([107,52.15],[136.4,52.15],[136.4,38.85],[132.15,38.85],[132.15,3.85],[107,3.85])
+      }
+    }
+    const split=extended&&(i===2||i===3)
+    prism(foot,-1,split?7.81:8.35,glass,retail)
     solids[solids.length-1]=[p,-1,8.35]
-    prism(inset,8.35,8.8,steel)
-    prism(inset,8.8,10.45,bronze,screen)
+    if(split)prism(mezzanine,7.81,8.35,glass,retail)
+    prism(mezzanine,8.35,8.8,steel)
+    prism(mezzanine,8.8,10.45,bronze,screen)
     // The upper walls stop at the two elevated corridors. Intersect the
     // oblique east face with the cut instead of pulling the corner south.
     const trimmed:Plan[]=i<2?p.map(([x,z])=>[x,Math.min(z,-22.14)]):
       p.map(([x,z])=>[x===206?southCorner:x,Math.max(z,35)])
+    if(extended&&i===3){
+      trimmed.splice(0,1,[136.4,35])
+      trimmed.push([107,52.15],[136.4,52.15])
+    }
     if(i<2){
-      prism(trimmed,10.45,14.4,bronze,screen)
-      prism(trimmed,14.4,top,stone,office,0x93978a)
+      prism(opening(trimmed),10.45,14.4,bronze,screen)
+      prism(opening(trimmed),14.4,top,stone,office,0x93978a)
     }else prism(trimmed,10.45,top,bronze,screen,0x93978a)
   }
+  if(extended)box(20,-30,45,7.86,17.87,26.22,stone,office,0x93978a)
   // Start at the copper coping, including both Kalasatamankatu returns.
   // The southwest wing steps up on a distinct footprint at its south end.
   prism([[20,35],[87,35],[87,73],[63,73],[63,87],[20,87]],13.2,22.8,stone,screen,0xc4b49e)
@@ -320,10 +357,13 @@ export function createRedi(daylight=false){
     box(x,z,w,d,x<100?13.2:14.4,h,stone,x<100?screen:office,0x94988e)
   }
   const releasePark=bryga(group,kit,prism)
-  porticoes(kit)
+  porticoes(kit,extended)
   kit.flush('Bryga – katokset ja runko',610,'openEnds')
-  box(-36,-24,12.6,22,-1,10.5,glass,retail)
-  solids[solids.length-1]=[rect(-36,-24,15,22),-1,10.5]
+  if(streetA)solids.push([rect(-36,-24,15,22),-1,10.5])
+  else{
+    box(-36,-24,12.6,22,-1,10.5,glass,retail)
+    solids[solids.length-1]=[rect(-36,-24,15,22),-1,10.5]
+  }
   box(-36,-24,15,22,18.42,18.9,steel)
   box(-41,-17,5,8,-1,10.5,stone,screen)
   // The metro stays under its own lower sound enclosure between the two
@@ -343,19 +383,28 @@ export function createRedi(daylight=false){
   }
   // The playable platforms supply their own uninterrupted wearing surface.
   if(daylight){
-    for(const [z,width] of [[-22.55,4.92],[-10.42,4.95]])
-      prism(rect(-77,z,128,width),11.91,13.3,stone,0,stone,undefined,true)
+    const platform=(a:number,b:number,l:number,r:number)=>prism(rect(a,l,b-a,r-l),11.91,13.3,stone,0,stone,undefined,true)
+    if(streetA){
+      // This aperture is outside the boarding edge and follows the stair
+      // shoulder up through the native north deck's 1.39 m thick slab.
+      platform(-77,-30.56,-22.55,-17.63)
+      platform(-30.56,-22.95,-20.80,-17.63)
+      platform(-22.95,51,-22.55,-17.63)
+    }else platform(-77,51,-22.55,-17.63)
+    platform(-77,51,-10.42,-5.47)
   }else for(const z of [-22.55,-10.07])box(-77,z,128,4.6,11.91,13.25,stone)
   // Skylights above the two platforms flank a solid acoustic ceiling.
   box(-77,-18.27,97,8.52,17.87,18.42,0x8c9393)
   for(const z of [-22.95,-9.75])box(-77,z,97,4.68,17.89,18.02,0x9ab3bb,light)
   for(const x of [-68,-48,14])box(x,-16,1.8,5,-1,10.5,stone)
-  batch('Kauppakeskus ja Bryga')
-  const releaseDecks=passages(group)
+  const metroShell=batch('Kauppakeskus ja Bryga')
+  const decks=passages(group,streetA,southLift,extended)
 
-  arcade(kit,facet)
+  arcade(kit,facet,streetA,extended)
   batch('REDI – taitetut kirjaimet',560)
-  stationDetail(kit,daylight)
+  const beforeStation=group.children.length
+  stationDetail(kit,daylight,streetA,streetA&&northLift,streetA&&southLift,extended)
+  const metroNear=Object.freeze(group.children.slice(beforeStation))
   const detail=kit.finish()
 
   const near:{mesh:T.Mesh,sphere:T.Sphere,range:number,counts?:number[]}[]=[]
@@ -367,7 +416,7 @@ export function createRedi(daylight=false){
     bounds.computeBoundingSphere()
     if(bounds.boundingSphere)near.push({mesh,sphere:bounds.boundingSphere,range,counts})
   }
-  return {group,update(ctx:{night:number},camera?:{position:{x:number,z:number}}){
+  const result={group,update(ctx:{night:number},camera?:{position:{x:number,z:number}}){
     night.value=ctx.night
     detail.update()
     const eye=camera?.position
@@ -389,8 +438,14 @@ export function createRedi(daylight=false){
       if(m instanceof T.Mesh)m.geometry.dispose()
     }
     releasePark()
-    releaseDecks()
+    authoredMetro.delete(result)
+    decks.dispose()
     detail.dispose()
     mat.dispose()
   }}
+  // Record the already-built original rail, structural shell, and station
+  // detail batches. The two visual tiers are never alternative scene roots.
+  if(daylight&&streetA&&metroNear.length)
+    authoredMetro.set(result,Object.freeze({root:group,rail:decks.mesh,far:metroShell,near:metroNear}))
+  return result
 }

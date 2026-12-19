@@ -1,6 +1,6 @@
 import {walkSpeed,runSpeed} from '../core/stride.js'
 import {birdPad} from '../lento/index.js'
-import {GamepadInput,type PadPlayer,type PadPreferences,type InputLens} from '../gamepad/index.js'
+import {GamepadInput,metroControlMode,type PadPlayer,type PadPreferences,type InputLens} from '../gamepad/index.js'
 import {MouseLook} from './mouselook.js'
 import {createDesk,type DeskStage,type DeskCommand} from '../desk/index.js'
 import {clamp} from '../core/route.js'
@@ -123,7 +123,7 @@ export class Controls{
       return
     }
     if(a.pages.type==='pause'){
-      if(command==='bird'||command==='map'||(command==='take'&&a.game.mode==='ride')||(command==='seats'&&!a.game.walking)){
+      if(command==='bird'||command==='map'||(command==='take'&&(a.metro?.journey.mode??a.game.mode)==='ride')||(command==='seats'&&!a.game.walking)){
         a.action(command);e.preventDefault();return
       }
       if(c==='ArrowUp'||c==='ArrowDown'){
@@ -213,16 +213,14 @@ export class Controls{
   }
   draw(){
     const a=this.app,g=a.stage.game
-    const mode=a.metro?.journey.mode??g.mode
+    const mode=metroControlMode(a.metro)??g.mode
     const key=[a.settings.touch,!!a.metro&&mode!=='walk',mode,g.standing,!!a.stage.lens.bird,a.playing,!!a.stage.lens.free,a.hidden].join()
     if(key===this.last)return
     this.last=key
     const t=this.touch
     t.hidden=!a.playing||!a.settings.touch||!!a.stage.lens.free||a.hidden
-    if(t.hidden){
-      for(const pointerId of this.holds.keys())this.release({pointerId})
-      return
-    }
+    for(const pointerId of this.holds.keys())this.release({pointerId})
+    if(t.hidden)return
     if(a.stage.lens.bird)t.innerHTML=birdPad
     else if(mode==='walk'||(!a.metro&&g.standing)){
       t.innerHTML=`<div id="joystick" data-hold="pad" aria-label="Walk"><i id="lever"></i></div>`
@@ -247,7 +245,7 @@ export class Controls{
     x.brake=Math.max(brake,opt(k.KeyS,k.ArrowDown))
     x.emergency=!!k.KeyF||pad.emergency
     if(!a.metro&&!a.stage.lens.bird)this.desk.sample(x)
-    const walking=a.metro?a.metro.journey.mode==='walk':g.walking
+    const walking=a.metro?metroControlMode(a.metro)==='walk':g.walking
     const onFoot=walking||(!a.metro&&g.standing)
     // Blend the outer ring into running without a speed jump at the threshold.
     const radius=Math.hypot(this.mx,this.my)

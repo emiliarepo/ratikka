@@ -12,3 +12,18 @@ export function eastTrackOwnership(d:Pick<Direction,'id'|'corridorSections'|'bri
   if(b-a<150)throw Error('No nonoverlapping eastern track scene')
   return {a,b,joining:d.id?b:a}
 }
+
+/** Split the reviewed eastern source only after the actual legacy handoff. */
+export function eastRailDrawPlan(directions:readonly Direction[]){
+  return directions.flatMap(d=>{
+    const own=eastTrackOwnership(d)
+    if(!own||!d.corridorSections)throw Error('Cannot draw unreviewed east tracks')
+    return d.corridorSections.flatMap(s=>{
+      const lo=Math.max(s.fromS,own.a),hi=Math.min(s.toS,own.b)
+      if(lo>=hi)return []
+      const n=Math.ceil((hi-lo)/60)
+      return Array.from({length:n},(_,i)=>({direction:d.id,d,s,
+        a:lo+(hi-lo)*i/n,b:i===n-1?hi:lo+(hi-lo)*(i+1)/n}))
+    })
+  })
+}

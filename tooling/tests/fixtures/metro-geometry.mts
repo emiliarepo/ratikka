@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {gunzipSync} from 'node:zlib'
+import {Ground,hydrate} from '../../web/core/spatial.js'
+import {stepWalker,type WalkInput} from '../../web/core/stride.js'
+import {readReleasedEastService} from '../../web/metro/data.js'
+import {releasedEast} from '../../web/metro/east-access/release.js'
+import {MetroJourney,type DirectionId} from '../../web/metro/journey.js'
+import {metroService} from '../../web/metro/service.js'
+import {stationWalk,StreetPortals,type StreetPortal,type StreetThreshold} from '../../web/metro/access/street-portal.js'
+import {createStations} from '../../web/metro/stations/index.js'
+import type {Plan} from '../../web/metro/access/passage.js'
+import type {Obstacle,Point} from '../../web/metro/stations/frame.js'
+
+export const geometryDir=process.env.RATIKKA_GEOMETRY_DIR
+
+export function geometry(keys:string[]){
+  assert.ok(geometryDir)
+  const raw=(name:string)=>readFileSync(join(geometryDir,name))
+  const sha=(name:string)=>createHash('sha256').update(raw(name)).digest('hex')
+  const read=(name:string):unknown=>JSON.parse((name.endsWith('.rc')?gunzipSync(raw(name)):raw(name)).toString())
+  assert.equal(sha('city.json'),releasedEast.manifest)
+  assert.equal(sha('metro.rc'),releasedEast.metro)
+  const data=readReleasedEastService(read('metro.rc'),{
+    manifestSha256:releasedEast.manifest,inventorySha256:releasedEast.world,fitSha256:releasedEast.branchFit,
+  },sha('tiles/-41_-3.rc'))
+  const ground=new Ground(read('city.json'),{bridges:[],platforms:[]})
+  for(const key of keys){
+    const t=hydrate(read('tiles/'+key+'.rc'))
+    assert.equal(t.key,key)
+    ground.tiles.set(key,t)
+  }
+  return {data,ground,sha,service:metroService(data)}
+}
+
+export function platformModels(...args:Parameters<typeof createStations>){
+  return withStationCanvas(()=>createStations(...args))
+}
+
+export function withStationCanvas<T>(build:()=>T,draw:Partial<CanvasRenderingContext2D>={}){
+  const before=Object.getOwnPropertyDescriptor(globalThis,'document')
+  const pixels=(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)})
+  const context=new Proxy({measureText:()=>({width:200}),createImageData:pixels,
+    getImageData:(_x:number,_y:number,w:number,h:number)=>pixels(w,h),
+    createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),...draw},
+    {get:(o,k)=>Reflect.has(o,k)?Reflect.get(o,k):()=>{}})
+  const value={createElement:()=>({getContext:()=>context})}
+  Object.defineProperty(globalThis,'document',{configurable:true,value})
+  try{return build()}
+  finally{
+    if(before)Object.defineProperty(globalThis,'document',before)
+    else Reflect.deleteProperty(globalThis,'document')
+  }
+}
+
+export function approach({point:[x,,z],outward:a}:StreetThreshold,d:number,v=0):Plan{
+  return [x+d*Math.sin(a)+v*Math.cos(a),z-d*Math.cos(a)+v*Math.sin(a)]
+}
+
+export function walkingRoom({service,ground}:ReturnType<typeof geometry>,doors:readonly StreetPortal[],
+                            core?:Parameters<typeof stationWalk>[1],obstacles:readonly Obstacle[]=[]){
+  const stations=new Set(doors.map(d=>d.station))
+  const portals=new StreetPortals(doors,stations,new Set(doors.map(d=>d.surfaceKey)))
+  ground.passageContact=(from,x,z)=>portals.pavement(from,x,z)
+  ground.passageSurface=portals
+  const walks=new Map([...stations].map(id=>[id,stationWalk(portals.componentsAt(id),core)!]))
+  return walkingNetwork({service,ground},obstacles,walks,portals)
+}
+
+type StreetDoor=Pick<StreetPortal,'entrance'|'station'|'threshold'|'label'>
+type Crossing=(from:Point,p:MetroJourney['person'],entering:boolean,station?:string)=>StreetDoor|undefined
+
+export function walkingNetwork({service,ground}:Pick<ReturnType<typeof geometry>,'service'|'ground'>,
+    obstacles:readonly Obstacle[],walks:ConstructorParameters<typeof MetroJourney>[3],
+    portals:Partial<Pick<StreetPortals,'streetLift'|'advanceStreetLifts'>>&{crossing:Crossing},
+    east?:ConstructorParameters<typeof MetroJourney>[2]){
+  return function start(door:StreetDoor,offset=0,direction:DirectionId=0,start=1.6,time=47000){
+    let j=new MetroJourney(service,obstacles,east,walks)
+    const [x,z]=approach(door.threshold,start,offset),f=ground.surface(x,z,east?door.threshold.point[1]:undefined)
+    assert.ok(!f.blocked&&!f.missing,'Missing or blocked pavement at '+door.entrance)
+    let person={x,y:f.y,z,bearing:door.threshold.outward+Math.PI,pitch:-.12}
+    const at=():Point=>[person.x,person.y,person.z]
+    const velocity={x:0,z:0},dt=1/60,crossings:string[]=[]
+    let inside=false
+    function step(input:WalkInput={}){
+      const from=at()
+      if(!inside){
+        stepWalker<typeof person>(person,velocity,input,dt,ground)
+        portals.advanceStreetLifts?.(person,dt)
+        const hit=portals.crossing(from,person,true)
+        if(hit){
+          const index=service.routes[direction].stations.findIndex(s=>s.id===hit.station)
+          j.start({index,direction,mode:'walk',entrance:hit.entrance,time},{person,velocity})
+          crossings.push('in '+hit.label)
+          inside=true
+        }
+      }else{
+        j.advance(dt,input)
+        const hit=portals.crossing(from,person,false,j.station.id)
+        if(hit){
+          crossings.push('out '+hit.label)
+          Object.assign(velocity,j.walkVelocity)
+          inside=false
+        }
+      }
+      assert.ok(Math.abs(from[1]-person.y)<.215,'Vertical discontinuity at '+from)
+      time+=dt
+    }
+    function go(goal:Plan){
+      let best=Infinity,stuck=0
+      for(let i=0;i<12000;i++){
+        const dx=goal[0]-person.x,dz=goal[1]-person.z,dist=Math.hypot(dx,dz)
+        if(dist<.13)return
+        if(dist<best-.01){best=dist;stuck=0}
+        const diff=Math.atan2(dx,-dz)-person.bearing,gap=Math.atan2(Math.sin(diff),Math.cos(diff))
+        const speed=Math.min(1,dist*3)
+        step({forward:speed*Math.cos(gap),right:speed*Math.sin(gap),turn:Math.min(3,Math.max(-3,gap*9))})
+        if(++stuck>70)assert.fail(door.label+' stopped at '+at()+' towards '+goal)
+      }
+      assert.fail('Timed out walking to '+goal)
+    }
+    function lift(seconds:number){
+      for(let i=0;i<16;i++)step()
+      const before=person.bearing
+      const contact=j.mappedWalk?.contact
+      assert.equal(contact?.interaction?.(at(),true)?.handled,true,'No lift at '+at())
+      for(let i=0;i<seconds/dt;i++)step()
+      assert.equal(person.bearing,before)
+    }
+    function walk(path:readonly (Plan|number)[]){
+      for(const goal of path)typeof goal==='number'?lift(goal):go(goal)
+    }
+    function resume(){
+      const saved=j.save()
+      assert(saved)
+      const restored=new MetroJourney(service,obstacles,east,walks)
+      assert(restored.restore(JSON.parse(JSON.stringify(saved)),true))
+      j=restored
+      person=j.person
+      return j
+    }
+    return {get j(){return j},get person(){return person},resume,at,step,go,lift,walk,crossings,call:()=>portals.streetLift?.(person,true)}
+  }
+}

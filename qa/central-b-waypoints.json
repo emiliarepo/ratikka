@@ -1,0 +1,211 @@
+[
+  {
+    "name": "arcade-lower-comb",
+    "point": [
+      -308.11022222592203,
+      -0.8,
+      -38.36579045686593
+    ],
+    "radius": 0.19,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "south-gallery-turn",
+    "point": [
+      -312.29,
+      -0.8,
+      -39.09
+    ],
+    "radius": 0.19,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "south-gallery-end",
+    "point": [
+      -312.38,
+      -0.8,
+      -48.75
+    ],
+    "radius": 0.2,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "south-west-comb",
+    "point": [
+      -312.33745199893787,
+      -0.8,
+      -48.74716948063054
+    ],
+    "radius": 0.2,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "south-east-foot",
+    "point": [
+      -303.80082277804814,
+      -4.2,
+      -48.88450218384322
+    ],
+    "radius": 0.2,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "south-hall-aisle",
+    "point": [
+      -301.64,
+      -4.2,
+      -48.94
+    ],
+    "radius": 0.21,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "main-bank-head",
+    "point": [
+      -301.5559147074008,
+      -4.199999999999999,
+      -61.47912839966102
+    ],
+    "radius": 0.29,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "platform",
+    "point": [
+      -345.15925205496256,
+      -22,
+      -59.461339472462036
+    ],
+    "radius": 0.26,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-main-bank-head",
+    "point": [
+      -301.5559147074008,
+      -4.199999999999999,
+      -61.47912839966102
+    ],
+    "radius": 0.29,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-south-hall-aisle",
+    "point": [
+      -301.64,
+      -4.2,
+      -48.94
+    ],
+    "radius": 0.21,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "return-south-east-foot",
+    "point": [
+      -303.80082277804814,
+      -4.2,
+      -48.88450218384322
+    ],
+    "radius": 0.2,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-south-west-comb",
+    "point": [
+      -312.33745199893787,
+      -0.8,
+      -48.74716948063054
+    ],
+    "radius": 0.2,
+    "heightTolerance": 0.23,
+    "capture": true
+  },
+  {
+    "name": "return-south-gallery-end",
+    "point": [
+      -312.38,
+      -0.8,
+      -48.75
+    ],
+    "radius": 0.2,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "return-south-gallery-turn",
+    "point": [
+      -312.29,
+      -0.8,
+      -39.09
+    ],
+    "radius": 0.19,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "return-arcade-lower-comb",
+    "point": [
+      -308.11022222592203,
+      -0.8,
+      -38.36579045686593
+    ],
+    "radius": 0.19,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "return-belt-lower",
+    "point": [
+      -308.06687785418586,
+      -0.8,
+      -37.36673026576692
+    ],
+    "radius": 0.19,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "return-belt-half",
+    "point": [
+      -307.8432010280109,
+      2.03,
+      -32.21112173456256
+    ],
+    "radius": 0.2,
+    "heightTolerance": 1.0,
+    "capture": false
+  },
+  {
+    "name": "return-belt-upper",
+    "point": [
+      -307.62445331099076,
+      4.2,
+      -27.16912603328009
+    ],
+    "radius": 0.2,
+    "heightTolerance": 0.23,
+    "capture": false
+  },
+  {
+    "name": "back-in-arcade",
+    "point": [
+      -307.82,
+      4.2,
+      -24.49
+    ],
+    "radius": 0.21,
+    "heightTolerance": 0.23,
+    "capture": true
+  }
+]

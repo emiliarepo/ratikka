@@ -54,7 +54,7 @@ def is_v2(meta):
 def sealed(role,v):
     return sha(canonical({'domain':'ratikka:world-companion:v1:'+role,'value':v}))
 
-def verify_v2(read, revision, *, deep=False, expected_approval=None):
+def verify_v2(read, revision, *, deep=False, expected_approval=None, expected_app=None):
     """Use raw ordinary GET bytes in deployment; never use HEAD or a query to qualify them."""
     mark=read('release.json')
     require(identity(revision) and sha(mark)==revision,'Missing or mismatched release inventory')
@@ -105,6 +105,8 @@ def verify_v2(read, revision, *, deep=False, expected_approval=None):
             core['manifestSha256']==files['city.json'] and core['inventorySha256']==world and
             all(identity(core[k]) for k in ('reviewedInputsSha256','appSourceSha256','evidenceSha256')),
             'Wrong Metro/world companion pairing')
+    require(expected_app is None or core['appSourceSha256']==expected_app,
+            'Metro companion does not match the packaged client; refusing to publish without Metro')
     guard=core['checkedTiles']
     require(set(guard)=={'tiles/'+k+'.rc' for k in GUARDS} and all(v==files[n] for n,v in guard.items()),
             'Wrong exact nine compact tiles')

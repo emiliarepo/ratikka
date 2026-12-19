@@ -1,8 +1,10 @@
 import {arrivalBoards} from '../stations/wayfinding.js'
 import type {Batch,Point,Station,stationFrame} from '../stations/frame.js'
+import {centralBankFoot,centralBankBase} from './mapped-bank.js'
 import {isCentral} from './shaft.js'
 
 interface Platform {
+  mappedBank?:boolean
   station:Station
   frame:ReturnType<typeof stationFrame>
   solid:Batch
@@ -119,123 +121,121 @@ function universityLanding({solid:b,frame:{half},landings,block,sign,diagram,hig
   }
 }
 
-// Longitudinal fixtures follow the taper of the packed rail envelope.
-export function centralPlatform(ctx:Platform){
-  const {station,frame:{length,half},solid:b,landings,block,bench,sign,diagram,high}=ctx
-  if(!isCentral(station.id))return false
-  const rail=station.id==='1000103',uni=station.id==='1000104'
-  const box=b.box.bind(b)
-  // These are decorative window and seating runs, not openings.
-  const bays=uni?[[41.8,73.2],[76.7,108.1],[111.6,length-5.8]] as const:[]
-  if(uni)universityLanding(ctx,16.8,length-.08)
+function universityAisle(ctx:Platform,k:number){
+  const {frame:{half,length},solid:b,block,sign,diagram}=ctx
+  trackLines(ctx,k)
+  const ceiling=(x:number,d:number):Point=>[x,3.805,k*(half(x)-d)]
+  for(let x=0;x<length;x+=1.19){
+    const end=Math.min(length,x+1.16)
+    b.quad(ceiling(x,3.85),ceiling(end,3.85),ceiling(end,5.34),ceiling(x,5.34),0x554f49)
+  }
+  const face=(x:number,d:number)=>k*(half(x)-8.39+d)
+  for(let x=30;x<length-5;x+=16){
+    for(const [dy,h,row] of [[2.53,.3,0],[1.16,.65,diagram]]){
+      const w=row===0?3.89:2.08,d=row===0?.049:.117
+      if(row!==0)b.box(x,dy-.052,face(x,.067),w*2+.1,h+.104,.071,dark)
+      sign([x-k*w,dy,face(x-k*w,d)],[x+k*w,dy,face(x+k*w,d)],h,row)
+    }
+    const u=x+5
+    if(u>length-2)continue
+    for(const j of [-1,0,1])block(u+j,face(u+j,.65),.64)
+    const p=(x:number,d:number):Point=>[x,.009,face(x,d)]
+    b.quad(p(u-1.72,.05),p(u+1.72,.05),p(u+1.72,1.29),p(u-1.72,1.29),0x443630)
+    b.box(u,.32,face(u,.58),3,.105,.36,dark)
+    for(const q of [-1,1])b.box(u+q,.01,face(u+q,.51),.12,.32,.28,steel)
+    for(let j=-2;j<=2;j++){
+      const v=u+j*.59
+      b.box(v,.412,face(v,.62),.56,.07,.53,0xe3b64c)
+      b.box(v,.48,face(v,.381),.56,.4,.06,0xe8c05e)
+      b.box(v,.88,face(v,.381),.56,.03,.08,steel)
+    }
+  }
+}
+
+function core(ctx:Platform,a:number,e:number,half:number,rail:boolean){
+  const {solid:b,block,bench,sign,diagram,high}=ctx
+  const x=(a+e)/2,r=rail?1.38:1.04,w=(e-a)/2-r,h=rail?4.15:4.19
+  const tile=rail?0xd1c4ab:0xbc9a70,grout=rail?0x9f907b:0x806241
+  const bands=[[0,.18,dark],[.18,2.38,tile],[2.38,2.61,0xeaece8],[2.61,2.91,red],[2.91,h,tile]]
+  const columns=Math.ceil(w*2/.81),rows=Math.ceil((half-r)*2/.81)
+  for(let i=0;i<=columns;i++){
+    const u=x-w+2*w*i/columns
+    for(const k of sides)block(u,k*(half-r),r)
+  }
+  for(let i=1;i<rows;i++){
+    const d=(half-r)*(2*i/rows-1)
+    for(const k of sides)block(x+k*w,d,r)
+  }
+  for(let u=x-w+1;u<x+w;u+=1.85)
+    for(let v=r-half+1;v<half-r;v+=1.85)block(u,v,1.34)
   for(const k of sides){
-    if(uni){
-      trackLines(ctx,k)
-      // Darker, recessed mesh between the outer and inner ceiling trays.
-      const ceiling=(x:number,d:number):Point=>[x,3.805,k*(half(x)-d)]
-      for(let x=0;x<length;x+=1.19){
-        const end=Math.min(length,x+1.16)
-        b.quad(ceiling(x,3.85),ceiling(end,3.85),ceiling(end,5.34),ceiling(x,5.34),0x554f49)
+    const z=half*k
+    for(const [lo,hi,tone] of bands){
+      b.quad([x-w,lo,z],[x+w,lo,z],[x+w,hi,z],[x-w,hi,z],tone,[.71,.66,1,.97])
+      const end=x+k*(w+r)
+      b.quad([end,lo,r-half],[end,lo,half-r],[end,hi,half-r],[end,hi,r-half],tone,[.58,.65,.85,.82])
+    }
+    for(const side of sides){
+      const n=high?12:6
+      const p=(i:number,y:number,d=0):Point=>[x+side*(w+(r+d)*Math.sin(i*Math.PI/(2*n))),y,
+        k*(half-r+(r+d)*Math.cos(i*Math.PI/(2*n)))]
+      for(let j=0;j<n;j++){
+        const l=.97-.39*j/n,q=.97-.39*(j+1)/n
+        for(const [lo,hi,tone] of bands)
+          b.quad(p(j,lo),p(j+1,lo),p(j+1,hi),p(j,hi),tone,[.73*l,.73*q,q,l])
+        if(high&&rail)for(let y=.38;y<2.38;y+=.2)
+          b.quad(p(j,y,.007),p(j+1,y,.007),p(j+1,y+.009,.007),p(j,y+.009,.007),grout)
       }
     }
-    const n=uni?bays.length:7
-    const pitch=(length-10)/n
-    for(let i=0;i<n;i++){
-      const [left,right]=bays[i]??[0,0]
-      const w=uni?right-left-1.6:rail?8.4:10.4
-      const x=uni?(left+right)/2:5+pitch*(i+.5)
-      const z=k*(half(x)-(rail?8.82:8.39))
-      if(!uni&&landings.some(([u,,v])=>Math.abs(x-u)<w/2+9.1&&Math.abs(z-v)<6))continue
-      const r=rail?1.46:uni?.63:1.04,edge=w/2-r
-      for(let j=0;j<=Math.ceil(2*edge/.64);j++)block(x-edge+2*edge*j/Math.ceil(2*edge/.64),z,r)
-      const palette=rail?0xc9bca5:uni?0xc6c6bf:0xb08b69
-      // Rounded tile returns on the old pier cores; wood batten screens
-      // at Kamppi, square-jointed white enamel at the university.
-      for(const s of sides){
-        const dz=z+s*r
-        b.quad([x-edge,0,dz],[x+edge,0,dz],[x+edge,4.14,dz],[x-edge,4.14,dz],palette,[.54,.59,1.14,1])
-        const slices=high?14:8
-        for(let j=0;j<slices;j++){
-          const a=j*Math.PI/slices,c=(j+1)*Math.PI/slices
-          function point(angle:number,y:number,d=0):Point{
-            return [x+s*(edge+(r+d)*Math.sin(angle)),y,z+(r+d)*Math.cos(angle)]
-          }
-          for(const [low,up,color] of [[0,.23,dark],[.23,2.52,palette],[2.52,2.88,red],[2.88,4.14,palette]]){
-            const l=.83-.28*Math.sin(a),q=.83-.28*Math.sin(c)
-            b.quad(point(a,low),point(c,low),point(c,up),point(a,up),color,[l*.76,q*.76,q,l])
-          }
-          if(high&&rail)for(let y=.4;y<2.5;y+=.2){
-            b.quad(point(a,y,.006),point(c,y,.006),point(c,y+.013,.006),point(a,y+.013,.006),0x998e78)
-          }
-        }
-        box(x,0,dz,2*edge,.23,.058,dark)
-        box(x,2.49,dz,2*edge,.045,.045,steel)
-        if(uni)box(x,2.29,dz+s*.196,edge*2,.24,.048,0xe9e6d9)
-        box(x,2.53,dz,2*edge,.35,.052,red)
-        box(x,2.89,dz,2*edge,.08,.048,steel)
-        sign([x-s*1.52,2.539,dz+s*.032],[x+s*1.52,2.539,dz+s*.032],.332,0)
-        if(rail||uni){
-          const step=rail?.2:.4
-          if(high){
-            for(let u=-edge+.08;u<edge;u+=step)box(x+u,.23,dz+s*.006,.014,2.26,.012,rail?0xa69783:0x9ca6ab)
-            for(let y=.23+step;y<2.49;y+=step)box(x,y,dz+s*.009,2*edge,.014,.01,rail?0xa69783:0x9ca6ab)
-          }
-        }else{
-          const step=high?.137:.233
-          for(let u=-edge+.073;u<edge;u+=step)box(x+u,.23,dz+s*.031,step*.42,2.26,.069,0x6c4830)
-        }
-        if(rail){
-          box(x,.24,dz+s*.04,1.12,2.24,.043,0x765540)
-          for(let q=-4;q<=4;q++)box(x+q*.116,.24,dz+s*.064,.051,2.24,.04,0xa07958)
-        }else if(uni||i%2===1){
-          // Recessed windows with folded metal jambs and differentiated reflections.
-          for(const dx of uni?[-7.16,-3.58,0,3.58,7.16]:[2.12]){
-            box(x+dx,.23,dz+s*.093,3.54,2.23,.077,steel)
-            for(let j=0;j<3;j++){
-              const u=x+dx+(j-1)*1.13,face=dz+s*.142
-              b.quad([u-.535,.37,face],[u+.535,.37,face],[u+.535,2.37,face],[u-.535,2.37,face],
-                uni?0x536879:0x887358,[.17,.29,.86,.54])
-              box(u,2.15,face+s*.01,1.04,.061,.012,0xf6e2bb)
-              box(u,1.12,face+s*.01,1.06,.044,.012,steel)
-              if(uni){
-                // Muted image of the opposite platform lighting and line strip.
-                box(u,2.01,face+s*.01,1.05,.091,.012,0x793f35)
-                box(u,.41,face+s*.01,1.04,.28,.012,0x303943)
-              }
-            }
-          }
-        }
-        if(k===s){
-          const bx=rail||uni?x:x-1.82
-          if(uni){
-            // Yellow shell seats, dark floor inset, wall-side cantilever.
-            const face=dz+s*.59
-            for(const q of [-1,0,1])block(bx+q,face,.64)
-            box(bx,.002,face,3.54,.008,1.12,0x443f3b)
-            box(bx,.32,face,3,.105,.36,dark)
-            for(const q of [-1,1])box(bx+q,.01,face-s*.14,.12,.32,.28,steel)
-            for(let j=-2;j<=2;j++){
-              const u=bx+j*.59
-              box(u,.412,face,.56,.07,.53,0xe3b64c)
-              box(u,.5,face-s*.239,.56,.4,.06,0xe8c05e)
-              box(u,.9,face-s*.239,.56,.03,.08,steel)
-            }
-          }else bench(bx,dz+s*.59,s)
-          if(!rail&&!uni){
-            const panelZ=dz+s*.16
-            box(bx,1.03,dz+s*.107,2.74,1.21,.08,dark)
-            sign([bx-s*1.32,1.08,panelZ],[bx+s*1.32,1.08,panelZ],1.11,diagram)
-          }
-        }
+    const face=z+k*.023
+    for(let u=x-w+.09;u<x+w;u+=rail?.20:high?.115:.23){
+      const width=rail?.008:high?.054:.093
+      b.quad([u,.18,face],[u+width,.18,face],[u+width,2.38,face],[u,2.38,face],grout,[.68,.54,.88,.88])
+    }
+    if(rail)for(let y=.38;y<2.38;y+=.2){
+      b.quad([x-w,y,face],[x+w,y,face],[x+w,y+.01,face],[x-w,y+.01,face],grout)
+    }
+    for(const dir of sides){
+      const at=x+dir*w*.5
+      if(dir===k)bench(at,z+k*.57,k)
+      else{
+        b.box(at,.83,z+k*.064,4.14,1.31,.092,0x646669)
+        sign([at-k*1.98,.91,z+k*.12],[at+k*1.98,.91,z+k*.12],1.14,diagram)
+        b.box(at,2.15,z+k*.116,4.16,.054,.17,0xf8f4e3)
       }
     }
+    const runs=Math.max(1,Math.round(w/6.5))
+    for(let i=0;i<runs;i++){
+      const u=x-w+2*w*(i+.5)/runs
+      sign([u-k*2.39,2.61,face],[u+k*2.39,2.61,face],.3,0)
+    }
+  }
+}
+
+export function centralPlatform(ctx:Platform){
+  const {station,frame:{length,half},mappedBank}=ctx
+  if(!isCentral(station.id))return false
+  if(station.id==='1000104'){
+    universityLanding(ctx,16.8,length-.08)
+    for(const k of sides)universityAisle(ctx,k)
+  }else if(station.id==='1000103'){
+    core(ctx,7.1,34,half(22)-7.62,true)
+    core(ctx,mappedBank?98:78,length-5.8,half(100)-7.62,true)
+    if(mappedBank){
+      const [x,,z]=ctx.frame.local([...centralBankFoot])
+      core(ctx,69,79,half(74)-7.62,true)
+      for(let u=0;u<=centralBankBase;u+=.77){
+        for(const k of sides)ctx.block(x+u,z+k*3.64,.27)
+        if(u>2)for(let d=-3;d<=3;d++)ctx.block(x+u,z+d,.67)
+      }
+    }
+  }else{
+    for(const [a,b] of [[18,45.6],[53.6,76.8],[84,99.2]])
+      core(ctx,a,b,half((a+b)/2)-7.31,false)
   }
   return true
 }
 
-// A compact sightline into the bank from the platform scene. Keep the
-// existing landing and its blocking envelope; the continuous ride above
-// that landing (including the full-width steps) lives in the passage scene.
 export function centralThreshold(station:Station,b:Batch,sign:Platform['sign'],index:number,shared:boolean,
   front:number,s:number,run:number,z:number){
   const rail=station.id==='1000103',uni=station.id==='1000104'

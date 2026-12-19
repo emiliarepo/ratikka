@@ -24,11 +24,11 @@ export class HeadBob {
   private out:BobOffset={y:0,side:0,pitch:0,roll:0,fov:0}
 
   reset(){
-    this.phase=this.effort=this.run=this.lateral=0
+    this.phase=this.effort=this.run=this.lateral=this.breath=0
     this.out.y=this.out.side=this.out.pitch=this.out.roll=this.out.fov=0
   }
 
-  sample(dt:number,vx:number,vz:number,bearing:number,reduced:boolean,cut=false,scale=1):BobOffset{
+  sample(dt:number,vx:number,vz:number,bearing:number,reduced:boolean,cut=false,scale=1,idle=true):BobOffset{
     if(reduced||cut){
       this.reset()
       return ZERO
@@ -53,7 +53,7 @@ export class HeadBob {
     const e=this.effort,r=this.run,p=this.phase
     // Double-frequency vertical bounce (peaks at mid-stance, dips at heel-strike).
     const strideY=-Math.cos(2*p)*e*(.036+.026*r)
-    const idleY=Math.sin(this.breath)*.0035*(1-e)
+    const idleY=idle?Math.sin(this.breath)*.0035*(1-e):0
     // Single-frequency lateral weight shift between left and right foot.
     const side=Math.sin(p)*e*(.018+.01*r)
     // Gentle horizon roll from weight shift plus subtle lean into strafing.

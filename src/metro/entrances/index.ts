@@ -1,11 +1,16 @@
-import {KEILANIEMI,keilaShells} from '../keilaniemi/geometry.js'
+import {aaltoBThreshold} from '../aalto/b-approach.js'
+import {aaltoAThreshold} from '../aalto/a-approach.js'
+import {keilaGThreshold} from '../keilaniemi/g-approach.js'
+import {keilaFThreshold} from '../keilaniemi/f-approach.js'
+import {keilaAThreshold} from '../keilaniemi/a-approach.js'
+import {KEILANIEMI,KEILA_A,KEILA_F,KEILA_G,keilaShells} from '../keilaniemi/geometry.js'
 import {keilaPavilion} from '../keilaniemi/pavilion.js'
-import {AALTO,AALTO_CAMPUS,aaltoBearing} from '../aalto/layout.js'
+import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE,aaltoBearing} from '../aalto/layout.js'
 import {aaltoPortal} from '../aalto/entrances.js'
 import {centralPortal} from '../central/entrance.js'
 import {isWestern} from '../west/layout.js'
 import {westernPortal} from '../west/entrances.js'
-import {hakaniemiFront,paintStationStrip} from '../east/hakaniemi-front.js'
+import {hakaniemiFront,hakaniemiMarketNotice,paintStationStrip} from '../east/hakaniemi-front.js'
 import {eastPortal,kulosaariFront} from '../east/portals.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
@@ -51,12 +56,23 @@ const approaches:Record<string,Approach>={
   n2246154380:{dx:-.4,dz:1,dy:-.01,bearing:-1.54,wall:{normal:3.087,distance:2.44,bottom:4.08,along:.85,front:'city-arcade'}}
 }
 
-export function accessPoints(stations:readonly Station[]){
+export function accessPoints(stations:readonly Station[],fitKeilaA=false,fitAaltoA=false,fitKeilaG=false,fitKeilaF=false,fitAaltoB=false){
   return stations.flatMap(station=>station.entrances.map(({id,label,x,y,z,landing})=>{
     if(station.id==='2000103'&&id==='n6901808975')
       return {station:station.id,entrance:id,label,x,y,z,bearing:Math.atan2(.806,.22),key:'15-0'}
     const shell=station.id===KEILANIEMI?keilaShells[id]:undefined
-    if(shell)return {station:station.id,entrance:id,label,x,y,z,bearing:shell.outward,key:'15-0'}
+    if(shell){
+      const [a,b,c]=fitKeilaA&&id===KEILA_A?keilaAThreshold.point:fitKeilaG&&id===KEILA_G?keilaGThreshold.point:fitKeilaF&&id===KEILA_F?keilaFThreshold.point:[x,y,z]
+      return {station:station.id,entrance:id,label,x:a,y:b,z:c,bearing:fitKeilaG&&id===KEILA_G?keilaGThreshold.outward:fitKeilaF&&id===KEILA_F?keilaFThreshold.outward:shell.outward,key:'15-0'}
+    }
+    if(fitAaltoA&&station.id===AALTO&&id===AALTO_CAMPUS){
+      const [a,b,c]=aaltoAThreshold.point
+      return {station:station.id,entrance:id,label,x:a,y:b,z:c,key:'12-0',bearing:aaltoAThreshold.outward}
+    }
+    if(fitAaltoB&&station.id===AALTO&&id===AALTO_TIETOTIE){
+      const [a,b,c]=aaltoBThreshold.point
+      return {station:station.id,entrance:id,label,x:a,y:b,z:c,key:'15-0',bearing:aaltoBThreshold.outward}
+    }
     if(!approaches[id])throw Error('Missing metro street approach for '+id)
     const {dx,dy,dz,bearing}=approaches[id]
     const outward=station.id===AALTO?aaltoBearing(id,x+dx,z+dz):id==='n733672112'?Math.atan2(x-landing[0],landing[2]-z):bearing
@@ -213,9 +229,11 @@ function storefront(batch:Batch,front:Front){
   }
 }
 
-export function createEntrances(stations:readonly Station[],quality:'light'|'high'){
+export function createEntrances(stations:readonly Station[],quality:'light'|'high',ownsArtwork?:(station:string,entrance:string)=>boolean,
+  marketHallOnly?:(station:string,entrance:string,label:string)=>boolean,fitKeilaA=false,fitAaltoA=false,fitKeilaG=false,fitKeilaF=false,fitAaltoB=false){
   const group=new Group()
-  const signs=accessPoints(stations).flatMap(({station,entrance,label,x,y,z,bearing})=>{
+  const signs=accessPoints(stations,fitKeilaA,fitAaltoA,fitKeilaG,fitKeilaF,fitAaltoB).flatMap(({station,entrance,label,x,y,z,bearing})=>{
+    if(ownsArtwork?.(station,entrance))return []
     // The local CityGML deck model already owns H's facade and sign.
     if(station==='2000103'&&entrance==='n6901808975')return []
     const shell=station===KEILANIEMI?keilaShells[entrance]:undefined
@@ -225,7 +243,8 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
       site.name=entrance
       site.position.set(x,y,z)
       group.add(site)
-      const release=keilaPavilion(site,shell,map,quality==='high')
+      const openRealSide=fitKeilaG&&entrance===KEILA_G||fitKeilaF&&entrance===KEILA_F
+      const release=keilaPavilion(site,openRealSide?{...shell,outward:bearing}:shell,map,quality==='high',openRealSide,fitKeilaF&&entrance===KEILA_F)
       return [{site,map,dispose(){release();map.dispose()}}]
     }
     const wall=approaches[entrance].wall
@@ -234,13 +253,15 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     const normal=station===AALTO||entrance==='n733672112'?bearing:wall.normal
     const site=new Group()
     site.name=entrance
-    site.position.set(x-distance*Math.sin(normal)+along*Math.cos(normal),y+bottom,
+    const openB=fitAaltoB&&station===AALTO&&entrance===AALTO_TIETOTIE
+    if(openB)site.position.set(x,y,z)
+    else site.position.set(x-distance*Math.sin(normal)+along*Math.cos(normal),y+bottom,
       z+distance*Math.cos(normal)+along*Math.sin(normal))
     site.rotation.y=-normal
     group.add(site)
     const descriptor=stations.find(s=>s.id===station)!
     const map=artwork(descriptor,label,quality)
-    if(station===AALTO)return [aaltoPortal(site,map,entrance===AALTO_CAMPUS,quality==='high')]
+    if(station===AALTO)return [aaltoPortal(site,map,entrance===AALTO_CAMPUS,quality==='high',fitAaltoA&&entrance===AALTO_CAMPUS,openB)]
     if(isWestern(station))return [westernPortal(site,map,descriptor,label,bottom,quality==='high')]
     const scale=wall.front==='sotkatie'?.8:1
     const fit=([x,y,z]:Point):Point=>[x*scale,y*scale,z]
@@ -248,7 +269,8 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     if(wall.front==='hakaniemi-pavilion'){
       hakaniemiFront(frame,faces,bottom,label==='A')
       const body=frame.finish(site),panels=faces.finish(site)
-      return [{site,map,dispose(){body();panels();map.dispose()}}]
+      const notice=marketHallOnly?.(station,entrance,label)?hakaniemiMarketNotice(site,bottom):undefined
+      return [{site,map,dispose(){body();panels();notice?.();map.dispose()}}]
     }
     if(station==='1000108'){
       const aperture=new Batch(([x,y,z])=>[x,y-bottom,z])

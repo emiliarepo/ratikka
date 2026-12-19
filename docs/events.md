@@ -227,6 +227,25 @@ done
 
 The line 12 cab shows the strawberry and the troll’s red cap more clearly than the troll’s face. Return cab replays use noon for both roles. From the platform the windmill can appear edge-on, the troll sometimes shows only its cap, and the sleeve hides most of the record at the bottom of its travel. Try the other side or a later phase.
 
-## Metro platforms
+## Metro halls and platforms
 
-Planned for the central metro section after line 15. A musician switches between two original tunes as trains arrive. A group carrying a tall houseplant tries to work out whether it fits on the escalator. Someone practises a dance routine in the reflection of a dark window. Use the same quiet visits and seasonal scheduling as the street scenes. Keep platform edges, stairs, doors and transfers clear. Fade music with distance and respect the player's audio settings.
+The line from Tapiola to Itäkeskus has 44 locations for 48 encounters. The older platform scenes, such as a guitar player or a pair taking a selfie, can still appear nearby.
+
+| When to look | What you might see |
+| --- | --- |
+| Morning | A passenger unfolds the paper. Another pours coffee from a thermos or bites into a korvapuusti. |
+| Day and evening | A ticket inspector checks a phone, two friends trace a route on a map, a cyclist holds a bike in the hall and someone waves a homemade welcome sign. |
+| From 21.00 until 06.00 | A cleaner mops the hall. A tired passenger nods off and wakes when a train pulls in. |
+| Spring and summer | A student waves Vappu streamers, balloons bob above the hall, a passenger offers a strawberry and someone catches a drip of ice cream. |
+| Autumn and winter | Look for a basket of chanterelles, a pair of skates, a returned mitten, gifts, crossed skis or a star lantern. Rain can bring out an umbrella. |
+| 06.00–10.00 and 10.00–14.00 | A passenger steadies a baguette in a paper bag. Later, someone eats salmon soup a spoonful at a time. |
+| 14.00–17.00 and 17.00–21.00 | A child follows the swing of a yo-yo. After work, a floorball player practises in the hall and stops when a train pulls in. |
+| 21.00–01.00 | Someone peeks under the lid of a takeaway pizza box and closes it for the train. |
+| Rain, snow and mist | A parent shakes out yellow wellies. In winter snow, a toy rabbit rides a red sled. On misty days, a passenger wipes fogged glasses. |
+| Bright and dark days | A passenger opens a folding fan in clear summer weather from 11.00 to 18.00. Outside summer, look for a swinging snowflake reflector on overcast mornings and evenings. |
+| Performances | A violinist changes tune, a choir sings in three parts, a musician plays a five-string kantele, dancers rehearse, supporters lift their scarves, a juggler throws fruit and a footballer practises keep-ups. |
+| Other surprises | Watch for a paper plane, a wobbling stack of books, a houseplant, a model tram, a delivery robot, free buckets, a bouquet, a rolling suitcase, an instant photo, knitting and pinwheels. |
+
+The places in `src/metro/crowd/places.ts` share the service clock, season and weather with the street scenes. An encounter can be absent. Crossing the half-hour or changing the weather while you watch keeps the current performance or quiet visit. Walk away and return to see the next choice. Arrivals affect both the hall and the corresponding side of the platform.
+
+See [Metro crowds](metro-crowd.md) for placement, sound and checks.

@@ -1,171 +1,291 @@
-import {Group,Mesh,MeshBasicMaterial} from 'three'
+import {Group,Mesh,MeshBasicMaterial,type Texture} from 'three'
+import {islandOpenings} from './vestibule.js'
+import {aaltoSeating} from '../aalto/furniture.js'
 import {Batch,stationFrame,type Obstacle,type Point,type Station} from '../stations/frame.js'
-import {finishes,signs} from '../stations/finishes.js'
-import {KEILA_A,KEILA_B,radians} from './geometry.js'
+import {finishes,paint,signPanels,signs} from '../stations/finishes.js'
+import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
+
+const sides=[-1,1],cap=5.24,slot=3.64,ridge=7.06,black=0x141519,metal=0xa7acb1
+type Frame=ReturnType<typeof stationFrame>
+
+export function keilaStone(polished=false){
+  return paint(512,512,c=>{
+    let seed=465
+    const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+    c.fillStyle=polished?'#fcf8eb':'#aaa59d';c.fillRect(0,0,512,512)
+    for(let i=0;i<8;i++)for(let j=0;j<16;j++){
+      const n=Math.floor(polished?212+noise()*26:199+noise()*50)
+      c.fillStyle='rgb('+n+','+n+','+n+')'
+      c.fillRect(i*64,j*32,polished?62.91:63.4,polished?30.91:31.4)
+    }
+    for(let i=0;i<16000;i++){
+      c.fillStyle=i%2?'#ffffff24':'#241b1813'
+      c.fillRect(noise()*512,noise()*512,noise()*5,noise()*2)
+    }
+  })
+}
+
+function lightWeave(frame:Frame,walls:Batch,high:boolean){
+  const n=Math.round((frame.length-4)/1.44),pitch=(frame.length-4)/n
+  const tubes:Point[][]=[]
+  const wire=(x:number,y:number,z:number)=>{
+    if(high)walls.quad([x-.006,y,z],[x+.006,y,z],[x+.006,ridge,z],[x-.006,ridge,z],0x38373a)
+  }
+  for(let i=0;i<n;i++){
+    const x=2+(i+.5)*pitch
+    walls.box(x,6.53,0,.045,.086,slot*2,0x28272a)
+    for(let j=0;j<5;j++){
+      const z=(j-2)*1.17
+      const axis=(i*17+j*31+Math.floor(i*j*.83))%7
+      if(axis===6)continue
+      const h=4.89+.31*((i*7+j*3)%4)
+      const dx=axis<3?.69:0,dy=axis===5?.65:0,dz=axis===3||axis===4?.57:0
+      const a:Point=[x-dx,h-dy,z-dz],b:Point=[x+dx,h+dy,z+dz]
+      tubes.push([a,b])
+      const r=high?.018:.023
+      for(const [u,v,w] of dx?[[0,r,0],[0,0,r]]:dy?[[r,0,0],[0,0,r]]:[[r,0,0],[0,r,0]]){
+        const edge=([x,y,z]:Point,k:number):Point=>[x+k*u,y+k*v,z+k*w]
+        walls.quad(edge(a,-1),edge(b,-1),edge(b,1),edge(a,1),0xfff7ee,[2.5,2.1,2.1,2.5])
+      }
+      wire(...b)
+      if(!dy)wire(...a)
+    }
+  }
+  return paint(2048,256,c=>{
+    c.fillStyle='#000';c.fillRect(0,0,2048,256)
+    for(const [[x,,z],[u,,v]] of tubes){
+      c.fillStyle='#fffbf6'
+      c.fillRect(x*2048/frame.length,128-v*32-1.6,Math.max(3,(u-x)*2048/frame.length),Math.max(3,(v-z)*32))
+    }
+  })
+}
+
+function polish(group:Group,frame:Frame,reflection:Texture){
+  const slab=group.children.at(-1)
+  if(!(slab instanceof Mesh&&slab.material instanceof MeshBasicMaterial))throw Error('Missing granite floor')
+  const [x,,z]=frame.world([0,0,0]),[u,,v]=frame.world([frame.length,0,0])
+  const axis=[(u-x)/frame.length,(v-z)/frame.length]
+  const profile=[frame.length,frame.half(0),frame.half(frame.length),cap]
+  const material=slab.material
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.weave={value:reflection}
+    shader.uniforms.islandAxis={value:axis}
+    shader.uniforms.islandSize={value:profile}
+    shader.vertexShader='uniform vec2 islandAxis; varying vec3 graniteRay;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec3 delta = position + modelViewMatrix[3].xyz * mat3(modelViewMatrix);
+      graniteRay = vec3(dot(delta.xz,islandAxis),delta.y,dot(delta.zx,islandAxis*vec2(1.,-1.)));
+      `)
+    shader.fragmentShader='uniform sampler2D weave; uniform vec4 islandSize; varying vec3 graniteRay;\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+      vec2 deck = vMapUv * 4.8;
+      vec2 ray = graniteRay.xz / max(.05,-graniteRay.y);
+      float grain = texture2D(map, vMapUv).g;
+      vec2 hit = deck + ray * islandSize.w + (grain-.75)*vec2(.24,.14);
+      float width = mix(islandSize.y,islandSize.z,clamp(hit.x/islandSize.x,0.,1.))-.24;
+      float end = (mix(.45,islandSize.x-.45,step(0.,ray.x))-deck.x)/(ray.x+.00001);
+      float inRoom = smoothstep(4.5,6.1,end);
+      float side = (sign(ray.y)*width-deck.y) / (ray.y+.00001);
+      float band = min(end,side) + (grain-.75)*.14;
+      float fascia = smoothstep(2.04,2.34,band)*(1.-smoothstep(2.86,3.15,band));
+      float lit = smoothstep(3.55,3.76,abs(hit.y))*(1.-smoothstep(5.2,5.5,side));
+      vec2 uv = vec2(hit.x/islandSize.x, .5+hit.y*.125);
+      vec3 lines = texture2D(weave,uv, .65).rgb*(1.-smoothstep(3.4,3.65,abs(hit.y)));
+      vec3 signLight = mix(vec3(.84,.9,1.),vec3(.86,.06,.025),smoothstep(2.49,2.7,band));
+      float gloss = (.05+.33*pow(1.-abs(normalize(graniteRay).y),2.))*grain;
+      vec3 ceiling = lines*1.65 + lit*vec3(.42,.42,.49);
+      float jamb = abs(fract((deck.y+end*ray.y)/1.8)-.5);
+      vec3 endGlass = vec3(.162,.181,.196)*smoothstep(0.,.9,end)*smoothstep(.01,.12,jamb);
+      outgoingLight += gloss*(mix(endGlass,ceiling,inRoom) + fascia*signLight);
+      #include <opaque_fragment>
+      `)
+  }
+}
+
+function paving(frame:Frame,tiles:Batch,obstacles:Obstacle[]){
+  const {length,half,local}=frame
+  const seats=obstacles.map(o=>({x:local([o.x,0,o.z])[0],r:o.radius}))
+  const light=([x,,z]:Point)=>{
+    const shade=Math.max(0,...seats.map(o=>Math.exp(-((x-o.x)**2+z*z)/(o.r+.14)**2)))
+    const edge=half(x)-Math.abs(z)
+    const spill=3.63*Math.exp(-((Math.min(x,length-x)-.67)**2)/.73)*(1-Math.min(1,Math.max(0,Math.abs(z)-3.36)))
+    return (1-.76*shade)*(.82+spill+.22*Math.cos(x*.94+z*.3)**2+1.15*Math.exp(-((edge-1.62)**2)/2.3))
+  }
+  const n=Math.round(length/.6)
+  for(const s of sides)for(let i=0;i<n;i++){
+    const a=length*i/n,b=length*(i+1)/n
+    const p=(x:number,d:number):Point=>[x,0,d<0?0:s*(half(x)-d)]
+    const bands=[0,.07,1.04,1.17,1.82,2.7,3.64,3.68,4.76,5.8,6.52,-1]
+    const edge=i%10<7?0xc0b9a9:0x706461
+    const tint=[0xa7a29b,edge,0xf5c73a,0x57585b,0x56595c,0x494b51,0xd1d2c8,0x45464c,0x44464b,0x37363b,0x2d3034]
+    for(let j=0;j<bands.length-1;j++){
+      const l=bands[j],r=bands[j+1],points=[p(a,l),p(b,l),p(b,r),p(a,r)] as const
+      tiles.quad(...points,tint[j],points.map(light))
+    }
+  }
+}
 
 export function createKeilaniemiPlatform(station:Station,line:readonly Station[],quality:'light'|'high',
     maps:ReturnType<typeof finishes>,obstacles:Obstacle[]){
   const group=new Group(),frame=stationFrame(station),{length,world,half}=frame
   group.name=station.fi
-  const high=quality==='high'
-  const atlas=signs(station,line)
-  const walls=new Batch(world),liftGlass=new Batch(world),floors=new Batch(world,maps.floor),tactile=new Batch(world,maps.tactile),
-    labels=new Batch(world,atlas.map)
-  const black=0x1d2126,steel=0x9ca8af,aluminium=0xefefeb,lining=0x2d4556
-  const orange=0xc93320
-  function sign(a:Point,b:Point,h:number,row:number){
-    labels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,
-      [1.01,1.14,1.21,1.13],1,.97/atlas.rows,(row+.015)/atlas.rows)
-  }
+  group.userData.stationId=station.id
+  const high=quality==='high',atlas=signs(station,line),stone=keilaStone()
+  const walls=new Batch(world,undefined,{floor:0}),rock=new Batch(world,maps.stone),
+    floors=Batch.platformFloor(world,stone,([x,,z])=>[x/4.8,z/4.8])
+  const sign=atlas.face
+  const fixtures:Obstacle[]=[]
   function block(x:number,z:number,radius:number){
-    const [a,,c]=world([x,0,z]);obstacles.push({stationId:station.id,x:a,z:c,radius})
+    const [a,,c]=world([x,0,z]);fixtures.push({stationId:station.id,x:a,z:c,radius})
   }
-  function panel(a:number,b:number,z0:(x:number)=>number,z1:(x:number)=>number,
-                 h0:number,h1:number,color:number,light=[1,1,1,1]){
-    walls.quad([a,h0,z0(a)],[b,h0,z0(b)],[b,h1,z1(b)],[a,h1,z1(a)],color,light)
-  }
-  const cap=3.46,ridge=5.1,slot=3.14
-  const n=Math.ceil(length/(high?2.16:3.18))
-  for(let i=0;i<n;i++){
-    const a=length*i/n,b=length*(i+1)/n,x=(a+b)/2,g=.86+.13*Math.cos(x*1.12)
-    panel(a,b,()=>-slot,()=>slot,ridge,ridge,black,[.79,.94,.87,.72])
-    // White carved side bands belong to the assembly, not sloped glass.
-    for(const d of [-1,1]){
-      const f=(s:number,u:number)=>d*(half(s)+u)
-      const off=(u:number)=>(s:number)=>f(s,u)
-      panel(a,b,()=>d*slot,()=>d*slot,ridge,ridge-.65,0x2a2d32,[.67,.88,1.08,.88])
-      panel(a,b,()=>d*slot,off(3.69),ridge-.65,cap,aluminium,[g,1.05,1.21,1.08])
-      panel(a,b,off(3.69),off(4.7),cap,cap,0xd1d2cd,[1.15,1.21,.92,.9])
-      panel(a,b,off(4.7),off(4.7),-1.10,2.1,0x22292c,[.56,.66,.92,.84])
-      panel(a,b,off(4.7),off(4.7),2.1,2.71,orange,[.98,1.04,1.06,1.01])
-      panel(a,b,off(4.7),off(4.7),2.71,cap,aluminium,[1.03,1.13,.77,.71])
-      const row=.14+g*.18
-      panel(a,b,off(4.67),off(4.67),3.17,3.246,0xfffcf1,[1.41+row,1.38+row,1.63+row,1.53+row])
-      if(high&&i%2===0)panel(b-.016,b,off(3.72),off(4.69),3.44,3.435,0x4c5d64)
-      const inner=(s:number)=>d*(half(s)-.72)
-      const lip=(s:number)=>d*(half(s)-.07)
-      floors.quad([a,0,0],[b,0,0],[b,0,inner(b)],[a,0,inner(a)],0xb1b5b3,
-        [.94,g,1.11,1.08],(b-a)/3.2,half(a)/3.2,a/3.2)
-      floors.quad([a,.001,inner(a)],[b,.001,inner(b)],[b,.001,lip(b)],[a,.001,lip(a)],0xb9b8a9,
-        [1.16,1.19,.99,.97],(b-a)/3.2,.23,a/3.2)
-      const dots=(s:number)=>d*(half(s)-.46)
-      tactile.quad([a,.003,inner(a)],[b,.003,inner(b)],[b,.003,dots(b)],[a,.003,dots(a)],0xd6c6a9,
-        [1,1,1,1],(b-a)/.45,1,a/.45)
-      panel(a,b,lip,off(0),0,-1.10,0x333e43,[1.15,1.18,.71,.67])
-      if(i%5===1){
-        const u=(s:number)=>f(s,4.677)
-        sign([x+d*.86,2.19,u(x+d*.86)],[x-d*.86,2.19,u(x-d*.86)],.38,0)
+  const seats=aaltoSeating(frame,walls,group,station,line,block)
+  const wayOut=signPanels<number>((c,row,h)=>{
+    const south=row>=2,accessible=row%2===1,half=h/2
+    stationName(c,0,half,station.fi,station.sv)
+    c.fillStyle='#fffcfb';c.fillRect(0,half,1024,half)
+    const names=south?['A, F','Keilaniementie','Kägeluddsvägen','Keilasatama','Kägelhamnen']:
+      ['B, G','Keilaportti','Kägelporten','Keilaranta','Kägelstranden']
+    const col=accessible?510:446
+    exitBoard(c,half,half,[names[0],names[1],names[2]],'↑',0,col,half,accessible?true:'escalator')
+    c.fillStyle='#192127';c.textAlign='left';c.textBaseline='alphabetic'
+    c.font='650 '+half*.37+'px Manrope,Arial';fitText(c,names[3],col,h*.72,1020-col-h)
+    c.font='450 '+half*.37+'px Manrope,Arial';fitText(c,names[4],col,h*.918,1020-col-h)
+    signSymbol(c,'escapeUp',1024-h,half,half)
+    signSymbol(c,'escape',1024-half,half,half)
+  })
+  const glass=new Batch(world)
+  paving(frame,floors,fixtures)
+  obstacles.push(...fixtures)
+  const reflection=lightWeave(frame,walls,high)
+  walls.quad([0,ridge,-slot],[length,ridge,-slot],[length,ridge,slot],[0,ridge,slot],0x07070a)
+  const bays=Math.round(length/1.5)
+  for(const s of sides){
+    const p=(x:number,y:number,d:number):Point=>[x,y,s*(half(x)-d)]
+    const channel=(x:number,y:number):Point=>[x,y,s*slot]
+    for(let i=0;i<bays;i++){
+      const a=length*i/bays,b=length*(i+1)/bays
+      const strip=(y:number,d:number,h:number,e:number,color:number,lo=1,hi=lo)=>{
+        walls.quad(p(a,y,d),p(b,y,d),p(b,h,e),p(a,h,e),color,[lo,lo,hi,hi])
+      }
+      strip(-1.32,0,0,0,0x606468)
+      rock.quad(p(a,-1.32,-4.7),p(b,-1.32,-4.7),p(b,4.1,-4.7),p(a,4.1,-4.7),0x171719,[.78,.53,.46,.38],.44,1.35)
+      strip(4.1,-4.7,4.1,.04,0x141215)
+      strip(4.1,.04,2.35,.18,black)
+      strip(2.35,.18,2.35,.27,0xffe6c6,1.43)
+      strip(2.35,.27,2.41,.27,black)
+      strip(2.41,.26,2.65,.26,0xf7fbff,1.08)
+      strip(2.65,.26,2.89,.26,0xe0201c)
+      strip(2.89,.27,2.942,.27,black)
+      strip(2.942,.27,2.942,.11,0x303138)
+      const g=.95+.038*Math.cos(i*.81)
+      strip(2.942,.11,3.42,.11,0xf3eeed,1.21,g)
+      strip(3.42,.11,4.47,.11,0xe8e3e1,g,.74)
+      strip(4.47,.11,cap,.11,0xdad7d8,.84,.71)
+      walls.quad(channel(a,cap),channel(b,cap),p(b,cap,.11),p(a,cap,.11),0xeeebeb,[g,g,1.16,1.16])
+      walls.quad(channel(a,cap),channel(b,cap),channel(b,ridge),channel(a,ridge),0x101014)
+      if(high){
+        walls.quad(channel(a,cap-.005),channel(a+.009,cap-.005),p(a+.009,cap-.005,.11),p(a,cap-.005,.11),0x716e70)
+        walls.quad(p(a,2.942,.116),p(a+.008,2.942,.116),p(a+.008,cap,.116),p(a,cap,.116),0xaaa7a6)
+      }
+      if(i%3===1){
+        walls.box(a,cap-.025,s*(slot-.084),.16,.11,.14,black)
+        walls.box(a,cap-.036,s*(slot-.084),.073,.012,.082,0xfff7de)
       }
     }
-  }
-
-  for(const a of [0,length]){
-    const facing=a===0?1:-1,e=a+facing*.022
-    const width=half(a)
-    for(const side of [-1,1]){
-      const ext=side*(width+4.7)
-      const lip=side*width
-      // Do not cap the two running tracks. This header is well
-      // above the 2.6 m of car body above island floor.
-      walls.quad([e,cap,ext],[e,cap,lip],[e,4.37,lip],[e,4.37,ext],aluminium)
-    }
-  }
-
-  // Original rational service luminaires in the black recess. The station's
-  // commissioned Light Weave installation is intentionally not copied.
-  for(let i=0;i<Math.floor(length/6.25);i++){
-    const x=(i+.52)*6.25
-    if(x<8||x>length-8)continue
-    for(const s of [-1,1]){
-      walls.box(x,4.66,s*1.77,2.62,.084,.093,0x323d45)
-      walls.quad([x-1.17,4.655,s*1.77-.033],[x+1.17,4.655,s*1.77-.033],
-        [x+1.17,4.655,s*1.77+.033],[x-1.17,4.655,s*1.77+.033],0xfcfffb,[2.1,2.2,2.2,2.1])
-      if(high)for(const d of [-1,1])walls.box(x+d*1.04,4.73,s*1.77,.018,.37,.025,steel)
-    }
-  }
-  for(const x of [18.3,36.2,54.1,72.0].filter(x=>x<length-9)){
-    const z=0,d=x%2<1?1:-1
-    walls.box(x,.018,z,3.62,.122,1.89,0x686f72)
-    walls.box(x,.14,z,3.61,.062,1.87,steel)
-    for(const m of [-1,1]){
-      walls.box(x+m*1.22,.19,z,.085,.245,1.38,0x46525b)
-      walls.box(x,.442,z+m*.44,3.56,.083,.46,0x888e91)
-      walls.box(x,.525,z+m*.154,3.54,.285,.081,0x39464d)
-    }
-    for(const a of [x-1.36,x-.71,x,x+.71,x+1.36])block(a,z,.97)
-    if(d>0){
-      walls.box(x+3.1,.044,1.18,.44,1.14,.42,0x27343b)
-      block(x+3.1,1.18,.38)
-    }
-  }
-
-  // Actual M1/M2 service destinations: western track follows the positive
-  // X->Z deck basis toward Aalto; verify against this pack's two berth sides.
-  for(const x of [19,45,71].filter(x=>x<length-7))for(const d of [-1,1]){
-    const z=d*(half(x)-1.9)
-    walls.box(x,2.88,z,.14,.64,3.87,black)
-    for(const q of [-1,1])walls.box(x,3.53,z+q*1.47,.051,1.02,.051,steel)
-    for(const q of [-1,1])sign([x+q*.079,2.94,z+q*1.88],[x+q*.079,2.94,z-q*1.88],.49,
-      d>0?atlas.eastbound:atlas.westbound)
-  }
-
-  for(const [id,yaw] of [[KEILA_A,radians(22.5)],[KEILA_B,radians(202.5)]] as const){
-    const e=station.entrances.find(e=>e.id===id)!
-    const [x,y,z]=e.landing
-    const portal=new Batch(([along,h,d])=>[
-      x+along*Math.sin(yaw)+d*Math.cos(yaw),y+h,z-along*Math.cos(yaw)+d*Math.sin(yaw)])
-    const north=id===KEILA_B, label=station.entrances.findIndex(e=>e.id===id)+1
-    for(const s of [-1,1]){
-      portal.box(-2.01,-.007,s*1.86,3.95,.073,.18,steel)
-      portal.box(-2.03,0,s*1.93,4.06,3.34,.145,lining)
-      portal.box(-.20,0,s*2.08,.24,3.385,.37,steel)
-    }
-    portal.box(-2.05,3.37,0,4,.187,4.17,black)
-    portal.box(-.22,3.29,0,.2,.125,4.22,0x899597)
-    portal.box(-.12,3.19,0,.12,.064,3.53,0xf3f4ea)
-    const board=new Batch(([along,h,d])=>[
-      x+along*Math.sin(yaw)+d*Math.cos(yaw),y+h,z-along*Math.cos(yaw)+d*Math.sin(yaw)],atlas.map)
-    const secondary=station.entrances.findIndex(e=>e.label===(north?'G':'F'))+1
-    for(const [i,row] of [label,secondary].entries()){
-      const a=i*-1.82-.04
-      board.quad([-.044,2.74,a+1.78],[-.044,2.74,a],[-.044,3.158,a],[-.044,3.158,a+1.78],0xffffff,
-        [1.08,1.13,1.16,1.02],1,.97/atlas.rows,(row+.015)/atlas.rows)
-    }
-    // Border supporting the gate, not a row of invisible blockers across it.
-    for(const side of [-1,1]){
-      const P=[x+side*2.14*Math.cos(yaw),z+side*2.14*Math.sin(yaw)]
-      obstacles.push({stationId:station.id,x:P[0],z:P[1],radius:.29})
-    }
-    const liftX=frame.local(e.landing)[0]+(north?5.7:-5.7)
-    if(liftX>3.1&&liftX<length-3.1){
-      const zz=north?-1.98:1.98
-      walls.box(liftX,.01,zz,1.84,.184,1.83,0x586673)
-      walls.box(liftX,2.51,zz,1.84,.55,1.83,0x707d84)
-      for(const u of [-.895,.895])for(const v of [-.892,.892])
-        walls.box(liftX+u,.17,zz+v,.065,2.44,.065,0x9caab0)
-      for(const d of [-1,1]){
-        const v=zz+d*.888,u=liftX+d*.89
-        liftGlass.quad([liftX-.89,.23,v],[liftX+.89,.23,v],[liftX+.89,2.55,v],[liftX-.89,2.55,v],
-          0x9eafb5,[.92,.98,1.24,1.17])
-        liftGlass.quad([u,.23,zz-.89],[u,.23,zz+.89],[u,2.55,zz+.89],[u,2.55,zz-.89],
-          0x8eabb6,[.9,.95,1.1,1.2])
-        walls.box(liftX,1.02,v,.046,.16,.026,steel)
+    const names=Math.round(length/13)
+    for(let i=0;i<names;i++){
+      const x=(i+.5)*length/names
+      sign(p(x+s*2.4,2.41,.273),p(x-s*2.4,2.41,.273),.48,atlas.ribbon(s,x,0))
+      if(i>0&&i%2){
+        const u=i*length/names
+        sign(p(u+s*1.87,2.41,.273),p(u-s*1.87,2.41,.273),.48,atlas.diagram)
       }
-      walls.box(liftX,.14,zz+Math.sign(zz)*.94,.027,2.36,.063,0x465b68)
-      for(const q of [-.54,.54])for(const s of [-.53,.53])block(liftX+q,zz+s,.59)
     }
-    const free=[portal.finish(group),board.finish(group)]
-    group.userData.portals??=[]
-    group.userData.portals.push(...free)
+    const n=Math.round(length/4),x=(2*Math.round((n/2-1.5)/2)+1.5)*length/n
+    const z=s*(half(x)-3.5)
+    walls.box(x,3.84,s*(half(x)-2.84),.1,.084,5.48,0x37373c)
+    for(const k of [-1,1]){
+      const v=z+k*1.22
+      walls.quad([x-.012,3.92,v],[x+.012,3.92,v],[x+.012,cap,v+1.04*s],[x-.012,cap,v+1.04*s],metal)
+    }
   }
-  const releases=[floors,tactile,walls,labels,liftGlass].map(b=>b.finish(group))
-  const glass=group.children.at(-1)
-  if(glass instanceof Mesh&&glass.material instanceof MeshBasicMaterial){
-    glass.material.transparent=true;glass.material.depthWrite=false;glass.material.opacity=.67
+  for(const x of [0,length]){
+    const f=x===0?1:-1,end=x+f*.45,edge=half(end)-.11
+    const origin=frame.local(station.entrances.find(e=>e.label===(x===0?'B':'A'))!.landing)[2]
+    const {bank,divider,lift,panels}=islandOpenings
+    const panel=(l:number,r:number,y:number,h:number,colour:number,offset=0)=>{
+      const u=end+offset*f
+      walls.quad([u,y,l],[u,y,r],[u,h,r],[u,h,l],colour,[.6,.68,1.24,1.04])
+    }
+    const l=origin+bank,r=origin+lift
+    panel(-edge,edge,cap,ridge,black)
+    panel(l,r,3.43,cap,0x151c1d)
+    walls.quad([end,3.45,l],[end,3.45,r],[end-f*.75,3.45,r],[end-f*.75,3.45,l],0x383536)
+    for(const [a,b] of [[-edge,l],[r,edge]]){
+      const count=Math.ceil((b-a)/.76)
+      for(let i=0;i<count;i++){
+        const u=a+i*(b-a)/count,v=a+(i+1)*(b-a)/count
+        panel(u,v,0,cap,0x141616)
+        panel(u+.012,v-.012,.15,cap,0x242526,.01)
+        panel(u+.022,v-.03,.22,.33,0x111215,.023)
+        const [px,,pz]=world([end,0,(u+v)/2])
+        obstacles.push({stationId:station.id,x:px,z:pz,radius:(v-u)*.5})
+      }
+      panel(a,b,2.52,3.05,0x111317,.046)
+      panel(a,b,2.56,2.79,0xfffcfa,.062)
+      panel(a,b,2.79,3.02,0xd52224,.062)
+    }
+    for(let i=0;i<8;i++){
+      const a=l+i*(r-l)/8,b=a+(r-l)/8
+      panel(a+.012,b-.012,3.44,cap-.04,i%4===0||i>5?0x363e41:0x262b30,.013)
+      panel(a+.033,b-.026,3.51,3.68,0x141819,.023)
+      panel(a+.031,a+.042,3.57,cap-.04,0x879597,.024)
+      panel(a+.018,b-.032,4.79,4.804,0x647677,.025)
+      panel(a+.16,b-.15,3.29,3.77,i%3===0?0x232b30:0x171b1c,.019)
+    }
+    for(const d of panels){
+      const z=origin+d,far=end-f*.84
+      if(d===panels[0]||d===divider||d===panels.at(-1))walls.box(end-.29*f,0,z,.58,3.45,.086,black)
+      walls.box(end,0,z,.135,2.59,.094,black)
+      walls.box(end+f*.08,.02,z,.019,2.55,.032,0x818b8b)
+      walls.box(far,0,z,.081,2.48,.086,0x181a1b)
+      for(const h of [.015,2.4])walls.box((end+far)/2,h,z,.84,.079,.079,black)
+      walls.box(far+f*.12,.79,z,.04,.76,.128,0xa2aaa8)
+      for(const h of [.88,1.42])walls.box(far+f*.12,h,z,.064,.03,.19,metal)
+      for(const k of sides){
+        const u=z+k*.062
+        walls.box(end+f*.036,.013,u,.127,2.46,.036,0x1a1918)
+        walls.box(end+f*.064,2.37,u,.128,.088,.047,0x727574)
+        if(high)for(let i=1;i<=9;i++)walls.box(end-i*.077*f,1.02,u,.028,.023,.009,metal)
+        glass.quad([end,.08,u],[far,.08,u],[far,2.41,u],[end,2.41,u],0x58777a,[.55,.47,1.21,.82])
+      }
+      for(const k of [.1,.45,.79]){
+        const [px,,pz]=world([end-k*f,0,z])
+        obstacles.push({stationId:station.id,x:px,z:pz,radius:.075})
+      }
+    }
+    for(const [i,[start,finish]] of [[bank,divider],[divider,lift]].entries()){
+      const a=origin+start,b=origin+finish,ux=end+f*.097
+      const p=(height:number,t:number):Point=>[ux,height,f>0?b-t*(b-a):a+t*(b-a)]
+      const row=(x?2:0)+i
+      panel(a,b,2.51,3.06,black,.063)
+      walls.box(end-.015*f,2.53,(a+b)/2,.145,.49,b-a-.02,0x2a2a2c)
+      const inner=(y:number,t:number):Point=>[end-f*.11,y,f>0?a+t*(b-a):b-t*(b-a)]
+      sign(inner(2.545,0),inner(2.545,1),.48,atlas.ribbon(f,a,0))
+      wayOut.face(p(2.545,0),p(2.545,1),.48,row)
+      glass.quad(p(3.06,0),p(3.06,1),p(3.44,1),p(3.44,0),0x6f8587)
+      walls.box(end,2.489,(a+b)/2,.183,.022,b-a-.1,0xfffaeb)
+      walls.box(end,2.455,(a+b)/2,.073,.035,.87,0x202327)
+      for(const post of [a+.24,b-.24])walls.box(end,3.05,post,.075,.42,.065,0x282728)
+    }
   }
+  const panes=glass.finish(group,.39)
+  const releases=[walls,rock,floors].map(b=>b.finish(group))
+  releases.push(atlas.finish(group,world,[1.12,1.12,1.19,1.19]),wayOut.finish(group,world,[1.12,1.12,1.12,1.12]))
+  polish(group,frame,reflection)
   return {group,centre:frame.centre,dispose(){
     releases.forEach(done=>done())
-    for(const free of group.userData.portals as (()=>void)[])free()
-    atlas.map.dispose()
+    panes();seats();stone.dispose();reflection.dispose()
   }}
 }

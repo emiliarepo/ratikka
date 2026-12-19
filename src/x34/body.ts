@@ -169,7 +169,7 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
   // Split precisely at the four slope breaks of each bogie.
   const cuts = [start, stop];
   for (const at of spec.bogies)
-    for (const x of [-1.75, -1.05, 1.05, 1.75]) {
+    for (const x of [-spec.ramp.end, -spec.ramp.start, spec.ramp.start, spec.ramp.end]) {
       const z = at + x - centres[i];
       if (z > start && z < stop) cuts.push(z);
     }

@@ -1,8 +1,11 @@
 import { Group } from 'three';
 import type { Station, Obstacle } from '../stations/index.js';
-import { cast, pose, ramp, type CrowdFrame } from './cast.js';
+import { smooth as ramp } from '../../core/route.js';
+import { cast, pose, type CrowdFrame } from './cast.js';
 import { rigs } from './rig.js';
-import { music } from './music.js';
+import { music, type Solo } from './music.js';
+import { encounter, approach } from './encounters.js';
+import type { Place } from './places.js';
 
 export type { CrowdFrame } from './cast.js';
 
@@ -11,30 +14,33 @@ export function createCrowd(
   obstacles: readonly Obstacle[],
   quality: 'light' | 'high',
   seed: number,
+  places: readonly Place[] = [],
 ) {
   const group = new Group(),
     sound = music(),
     high = quality === 'high';
+  const local = places.filter(place => stations.some(station => station.id === place.station));
+  const encounters = local.map(place => encounter(place, group, high));
   const platforms = stations
-    .flatMap((station) => cast(station, obstacles, high, seed))
+    .flatMap((station) => cast(station, obstacles, high, seed, local))
     .map((platform) => {
       const batch = rigs(platform.people.length, high, platform.at(0, 4), platform.at(platform.length, 4));
       batch.group.visible = false;
       group.add(batch.group);
       return { ...platform, batch };
     });
-  function update({ clock, eye, inside, stops, audio }: CrowdFrame) {
-    let performance: { act: 'guitar' | 'accordion'; volume: number; t: number } | undefined;
+  function update(frame: CrowdFrame) {
+    const { clock, eye, inside, stops, audio } = frame;
+    let performance: Solo | undefined;
+    for (const scene of encounters) {
+      const solo = scene.update(frame);
+      if (solo && solo.volume > (performance?.volume ?? 0)) performance = solo;
+    }
     for (const { batch, people, centre, station, direction, side, heading, at } of platforms) {
       const [x, y, z] = centre;
       batch.group.visible = Math.abs(eye.y - y) < 14 && Math.hypot(eye.x - x, eye.z - z) < 245;
       if (!batch.group.visible) continue;
-      let attention = 0;
-      for (const stop of stops) {
-        if (stop.station === station && stop.direction === direction) {
-          attention = Math.max(attention, stop.doors, ramp((30 - stop.seconds) / 9) * ramp((stop.seconds + 7) / 7));
-        }
-      }
+      const attention = approach(stops, station, direction);
       batch.begin();
       for (const p of people) {
         const m = pose(p, clock, side, attention);
@@ -45,6 +51,7 @@ export function createCrowd(
         const { act } = role;
         if (act !== 'accordion' && act !== 'guitar') continue;
         const distance = Math.hypot(eye.x - position[0], eye.y - position[1] - 1.3, eye.z - position[2]);
+        if (Math.abs(eye.y - position[1] - 1.3) >= 3.8) continue;
         const volume = m.gesture * ramp(1 - distance / 19) * (inside ? 0.23 : 1);
         if (volume > (performance?.volume ?? 0)) performance = { act, t: clock + p.phase, volume };
       }
@@ -61,6 +68,7 @@ export function createCrowd(
       sound.silence();
       group.removeFromParent();
       group.clear();
+      for (const scene of encounters) scene.dispose();
       for (const { batch } of platforms) batch.dispose();
     },
   };

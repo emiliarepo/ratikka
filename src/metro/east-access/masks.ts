@@ -1,18 +1,19 @@
 import type {Tile} from '../../core/spatial.js'
 import {renderTriangles} from '../../core/spatial.js'
-import {dStudyCut} from '../itakeskus/d-study-cut.js'
+import {fitItisWestCover} from '../itakeskus/ballast-view.js'
+import {dStudyCut,fitItisMallPlatform} from '../itakeskus/d-study-cut.js'
 import {siiliTerrainTile} from '../siilitie/surface.js'
 import {eastAccess} from './contract.js'
 import {correctItisTrench} from '../east/itis-trench-receipt.js'
 
-export const eastShells=['bw15802301','bw52084398','b755883'] as const
+export const eastShells=['b743328','bw15802301','bw52084398','b755883','bw1362626478','bw1362626479'] as const
 const overlaps=new Set(['28_-21','28_-22'])
 export function fitEastTile(tile:Tile,data:object|undefined):Tile{
   const access=eastAccess(data)
   if(!access)return tile
   if(overlaps.has(tile.key))return siiliTerrainTile(tile)
-  if(tile.key===dStudyCut.tile)return cutExactItisShell(tile)
-  return correctItisTrench(tile,access.westTrench)
+  if(tile.key===dStudyCut.tile)return fitItisMallPlatform(cutExactItisShell(tile))
+  return fitItisWestCover(correctItisTrench(tile,access.westTrench),access.pack)
 }
 
 /** Caller must have checked the exact pinned tile and source triangle SHA. */

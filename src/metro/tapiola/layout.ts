@@ -3,6 +3,10 @@ import type { Point } from '../stations/frame.js'
 type Anchor=readonly [x:number,z:number]
 export type TapiolaLevel='M'|'L'|'west-half'|'U'|'T'|'1'|'2'
 export const tapiolaId='2000103'
+export const islandLobby={depth:3.72,half:3.13,axis:.34,westFoot:5.09,eastFoot:84.96}
+const liftFront=.76
+export const islandLift={front:liftFront,inset:liftFront-1.28,west:[-6.22,-3.93],east:[-5.3]}
+export const tapiolaScreens=[13.2,45,75.8] as const
 
 // Same projected local metres as the city compiler. Centreline evidence
 // from the pinned OSM extract, not HSL's inclined perspective diagram.
@@ -20,6 +24,7 @@ const anchor={
   busA:[-7944.514,-593.331],sammonB:[-7954.182,-584.29],
   windG:[-7837.517,-546.073],helmaH:[-7841.472,-554.564],
 } satisfies Record<string,Anchor>
+export const galleryYaw=Math.atan2(anchor.westTurn[1]-anchor.eastTurn[1],anchor.eastTurn[0]-anchor.westTurn[0])
 type Key=keyof typeof anchor
 
 export const tapiolaEntrances=[
@@ -55,6 +60,7 @@ export interface Gallery {
   half:number
   source:number[]
 }
+export function bankWidth(lanes:2|3){return lanes===3?5.25:3.4}
 export interface Bank {
   id:string
   source:number

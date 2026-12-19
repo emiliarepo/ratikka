@@ -1,15 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { createM300, M300_DOORS, M300_DOOR_WIDTH } from '../web/metro/m300/index.js';
+import { createM300, createMetroTrain, M300_DOOR_WIDTH } from '../web/metro/m300/index.js';
 import { createCarriage } from '../web/metro/passengers/index.js';
 
 const route = { pose: (s: number) => ({ x: s, y: 0.03 * s, z: 0, tx: 1, tz: 0 }) };
 
-for (const quality of ['light', 'high'] as const) {
-  test(`${quality} riders stay with the car, clear of the doors and both seat cameras`, () => {
-    const train = createM300();
-    const riders = createCarriage(quality, 12);
+for (const stock of ['M100','M200','M300'] as const) for (const quality of ['light', 'high'] as const) {
+  test(`${stock} ${quality} riders stay with the car, clear of the doors and both seat cameras`, () => {
+    const train = createMetroTrain({stock});
+    const riders = createCarriage(quality, 12,stock);
     const scene = new T.Scene();
     scene.add(riders.group);
     train.update(route, 0, 1);
@@ -24,8 +24,9 @@ for (const quality of ['light', 'high'] as const) {
       for (let j = 0; j < car.geometry.attributes.position.count; j++) {
         car.getVertexPosition(j, point).applyMatrix4(car.matrixWorld);
         assert.ok(Math.abs(point.z) < 1.49);
+        assert.ok(Math.abs(point.z) > 0.37, 'the aisle remains open through the full car');
         for (const eye of eyes) assert.ok(eye.distanceTo(point) > 0.6);
-        for (const door of M300_DOORS.slice(3 * i, 3 * i + 3)) {
+        for (const door of train.geometry.doors.slice(3 * i, 3 * i + 3)) {
           assert.ok(Math.abs(point.x - door) > M300_DOOR_WIDTH / 2);
         }
       }

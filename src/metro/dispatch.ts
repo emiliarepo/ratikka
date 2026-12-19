@@ -1,4 +1,5 @@
-import {M300_LENGTH} from './m300/index.js'
+import type {Duty} from './tapiola-service.js'
+import {stockGeometry} from './stock.js'
 import {doorSeconds,dwell,handoverLeg,shift,week,type Adjustment,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
 
 export interface SavedHold extends Adjustment {
@@ -22,6 +23,8 @@ export function isSavedHolds(value:unknown):value is SavedHold[]{
 
 export class Dispatch {
   readonly changes=new Map<MetroRun,Adjustment>()
+  private readonly pending=new Set<MetroRun>()
+  constructor(private readonly service?:MetroService){}
 
   // The train itself is not enough: dropping a hold advances the rider to
   // the unmodified timetable on the very next tick. Keep only unexpired
@@ -29,7 +32,8 @@ export class Dispatch {
   save(service:MetroService,clock:number){
     const rows:SavedHold[]=[]
     for(const [run,row] of this.changes){
-      if(run.end+row.offset+row.shifts.at(-1)!<clock)continue
+      const end=Math.max(run.end+row.shifts.at(-1)!,service.tapiola?.keepUntil(run,row.offset,this.changes)??-Infinity)
+      if(end+row.offset<clock)continue
       const direction=service.routes[0].runs[run.order]===run?0:1
       const stops=service.routes[direction].stops
       const section={first:stops[0].station,last:stops.at(-1)!.station,s:stops[0].s}
@@ -86,7 +90,8 @@ export class Dispatch {
   private hold(run:MetroRun,offset:number,i:number,until:number){
     const planned=offset+(i<0?run.start:run.calls[i].depart)
     const delay=until-planned
-    if(delay<=0||delay<=shift(run,offset,i,this.changes))return false
+    if(delay<=shift(run,offset,i,this.changes)+1e-8)return false
+    if(this.service?.tapiola)this.pending.add(run)
     const row=this.entry(run,offset)
     for(let k=i+1;k<row.shifts.length&&delay>row.shifts[k];k++)row.shifts[k]=delay
     return true
@@ -101,14 +106,15 @@ export class Dispatch {
     const epoch=run.order?offset:offset-week
     if(ahead===run||clock>ahead.end+epoch+shift(ahead,epoch,ahead.calls.length-1,this.changes))return Infinity
     const leader=route.sample(ahead,clock,epoch,this.changes)
-    return Math.max(0,leader.s-frame.s-M300_LENGTH-3)
+    const separation=(stockGeometry(ahead.stock).length+stockGeometry(run.stock).length)/2
+    return Math.max(0,leader.s-frame.s-separation-3)
   }
   // Hold a following train at the preceding platform or the route entrance.
   // Once the rear clears a platform, its previous block becomes available.
   // A second waiting train can in turn occupy the next platform upstream.
   protect(route:MetroRoute,frame:MetroFrame,clock:number,event?:'arrive'|'alight'){
-    const {stops,runs}=route
-    let {run,offset}=frame
+    const {stops}=route
+    const {run,offset}=frame
     const stop=frame.stop??frame.next
     const until=clock+(event==='alight'?dwell/2:event==='arrive'?dwell:0)
     this.hold(run,offset,stop,until)
@@ -121,26 +127,48 @@ export class Dispatch {
         this.hold(run,offset,stop+1,offset+run.calls[stop+1].depart+row.shifts[stop+1]+extra)
       }
     }
-    let first=stops.findIndex(p=>frame.s<p.s+M300_LENGTH+3)
-    if(first<0)return
+    const following=route.runs[(run.order+1)%route.runs.length]
+    const separation=(stockGeometry(following.stock).length+stockGeometry(run.stock).length)/2
+    const first=stops.findIndex(p=>frame.s<p.s+separation+3)
+    if(first>=0)this.followers(route,run,offset,first,event!=='alight'?clock:undefined)
+    this.release()
+  }
+  waitForCab(duty:Duty,offset:number,clock:number){
+    const pocket=this.service?.tapiola
+    if(pocket&&this.hold(duty.output,offset,-1,clock+pocket.returnSeconds))this.release()
+  }
+  private release(){
+    const service=this.service,pocket=service?.tapiola
+    if(!pocket||!this.pending.size)return
+    const hold=this.hold.bind(this)
+    for(const train of this.pending){
+      this.pending.delete(train)
+      const epoch=this.changes.get(train)!.offset
+      pocket.reserve(train,epoch,this.changes,hold)
+      const tracks=service.routes
+      const line=tracks[0].runs[train.order]===train?tracks[0]:tracks[1]
+      this.followers(line,train,epoch,0)
+    }
+  }
+  private followers(route:MetroRoute,run:MetroRun,offset:number,first:number,clock?:number){
+    const {stops,runs}=route
     let index=run.order
-    let driver=true
     for(let count=0;count<runs.length-1;count++){
       const nextIndex=(index+1)%runs.length
       const next=runs[nextIndex],nextOffset=offset+(nextIndex?0:week)
       let held=false
       for(let i=first;i<stops.length;i++){
         const late=shift(run,offset,i,this.changes)
-        const guard=driver&&event!=='alight'&&i===first
+        const guard=clock!==undefined&&i===first
         if(!guard&&!late)continue
         const departure=run.calls[i].depart+offset+late
-        const clear=guard?Math.max(departure,clock+doorSeconds+1):departure
+        const clear=guard&&clock!==undefined?Math.max(departure,clock+doorSeconds+1):departure
         // A train queued at the mouth starts from rest rather than entering at line speed.
         if(!i&&clear<=next.start+nextOffset)continue
         if(this.hold(next,nextOffset,i-1,clear+(i?0:route.restartExtra)))held=true
       }
       if(!held)break
-      driver=false
+      clock=undefined
       run=next;index=nextIndex;offset=nextOffset
       first=Math.max(0,first-1)
     }
