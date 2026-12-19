@@ -64,12 +64,13 @@ export const busBank={left:-33.59,head:-29.54,toe:-16.92,right:-13.07,near:2.35,
 export function kamppiAperturePrisms(withBusHall=false){
   const y=[16.245,20.575] as const
   const volumes=[kamppiWestHall,...kamppiWestDoors.map(d=>corners(d,-.17,d.label==='A'?2.19:1.08,1.014)),
-    [[-5.17,3.54],[-2.8,3.54],[-2.8,8.03],[-5.17,8.03]] as const,
     [[-.02,-3.405],[8.18,-3.405],[8.18,3.405],[-.02,3.405]] as const]
   const prism=(region:readonly PlanPoint[],y:readonly[number,number])=>({vertices:region.map(([s,d])=>{
     const [x,,z]=kamppiWorld([s,0,d]);return [x,z] as const
   }),y})
   const cuts=volumes.map(region=>prism(region,y))
+  cuts.push(prism([[-5.17,3.54],[-2.8,3.54],[-2.8,8.03],[-5.17,8.03]],[11.3,y[1]]),
+    prism([[9.18,-3.41],[17.31,-3.41],[17.31,3.41],[9.18,3.41]],[11.3,11.8]))
   if(withBusHall){
     const {left,toe,right,near,far}=busBank
     cuts.push(prism([[left,near-.08],[toe,near-.08],[toe,far],[left,far]],[10.27,20.56]),
