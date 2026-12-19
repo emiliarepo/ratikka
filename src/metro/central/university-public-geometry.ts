@@ -7,7 +7,7 @@ import {bankLift} from '../access/inclined-lift.js'
 import {joinStationContact} from '../access/street-portal.js'
 import {inPassage,passage,passageCarry,passageEscalators,passageFloor} from '../access/passage.js'
 import type {StationContact} from '../access/walk-surface.js'
-import {escalatorHeight} from '../escalator/index.js'
+import {escalatorHeight,treadClearance} from '../escalator/index.js'
 import {Group,ShapeUtils,Vector2} from 'three'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
@@ -169,10 +169,10 @@ export function universityNativeWaterSections(extended=false){
     const floor=bay.cornerLevels??bay.ring.map(bay.height)
     return universityWaterSection(bay.ring,floor,floor.map(y=>y+bay.head))
   }
-  const flight=(p:Path,y:(s:number)=>number,cuts:readonly number[],half:number,head:number,treads=0,right=half)=>{
+  const flight=(p:Path,y:(s:number)=>number,cuts:readonly number[],half:number,head:number,treads:number,moving:boolean,right=half)=>{
     const sections:WaterCell[]=[]
     for(let i=1;i<cuts.length;i++){
-      const a=cuts[i-1],b=cuts[i],n=treads&&i===2?treads:1
+      const a=cuts[i-1],b=cuts[i],n=i===2?treads:1
       const section=(u:number,v:number,lo:number,end:number,top0:number,top1:number)=>
         sections.push(...universityWaterSection(rect(p,u,v,-half,right),[lo,end,end,lo],[top0,top1,top1,top0],true))
       let fullStart:number|undefined,fullEnd=0
@@ -183,14 +183,12 @@ export function universityNativeWaterSections(extended=false){
       }
       for(let j=0;j<n;j++){
         const u=a+(b-a)*j/n,v=a+(b-a)*(j+1)/n,lo=y(u),hi=y(v)
-        // The walking mesh has level treads and a continuous roof. Merge
-        // contiguous fully-wet treads, without widening their true section.
-        const end=treads?lo:hi
-        if(Math.max(lo,end)<=universityStageWaterY&&Math.min(lo,hi)+head>=universityStageWaterY){
+        const start=moving?lo-treadClearance:lo,end=moving?hi-treadClearance:lo
+        if(Math.max(start,end)<=universityStageWaterY&&Math.min(lo,hi)+head>=universityStageWaterY){
           fullStart??=u;fullEnd=v
         }else{
           flush()
-          section(u,v,lo,end,lo+head,hi+head)
+          section(u,v,start,end,lo+head,hi+head)
         }
       }
       flush()
@@ -199,9 +197,9 @@ export function universityNativeWaterSections(extended=false){
   }
   const bankCuts=[0,bank.flatAtEachEnd,bankPath.run-bank.flatAtEachEnd,bankPath.run]
   return [...[...bays,...aPassage,...fRooms].filter(b=>b.head>0&&!['bank','kaisa-stairs','f-west'].includes(b.kind)).flatMap(baySection),
-    ...flight(bankPath,bankY,bankCuts,bank.half,3.65,Math.ceil((bankCuts[2]-bankCuts[1])/.28),bank.liftEdge),
-    ...flight(aStair,aY,aSections,1.26,3.11,Math.ceil((aStair.run-shortHead-shortFoot)/.27)),
-    ...flight(fWest,fLowY,westSections,1.25,3.18,westTreads),
+    ...flight(bankPath,bankY,bankCuts,bank.half,3.65,Math.ceil((bankCuts[2]-bankCuts[1])/.28),true,bank.liftEdge),
+    ...flight(aStair,aY,aSections,1.26,3.11,Math.ceil((aStair.run-shortHead-shortFoot)/.27),true),
+    ...flight(fWest,fLowY,westSections,1.25,3.18,westTreads,false),
     ...fenniaWaterSections(),...extended?[...opintoputkiWaterSections(),...universityEastWaterSections()]:[]]
 }
 export function universityNativeSeaCut(extended=false){

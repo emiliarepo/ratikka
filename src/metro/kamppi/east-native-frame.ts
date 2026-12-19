@@ -1,4 +1,5 @@
 import type {Scene} from 'three'
+import {treadClearance} from '../escalator/index.js'
 import type {StreetPortal} from '../access/street-portal.js'
 import {eastHead,eastHeight,eastHalf,eastRun,eastV,kamppiArchive,kamppiD,kamppiStation,narinkkaAxis,narinkkaLocal,narinkkaWorld} from './east-fit.js'
 import {eastLiftDepth,eastLiftHalf,eastShafts,eastLiftV} from './east-lift-fit.js'
@@ -30,7 +31,7 @@ function crossesBank(u:number,v:number){
   const d=eastHead-u,w=(v-eastV)/eastHalf
   if(d<0||d>eastRun||Math.abs(w)>=1)return false
   const h=waterY-eastHeight(d)
-  return h>-.055&&h<Math.max(1.15,roofHeight*Math.sqrt(Math.max(0,1-w*w)))+.055
+  return h>-treadClearance&&h<Math.max(1.15,roofHeight*Math.sqrt(Math.max(0,1-w*w)))+.055
 }
 export function kamppiEastNativeSeaContains(x:number,z:number){
   const [u,,v]=narinkkaLocal([x,waterY,z])
@@ -46,6 +47,6 @@ export function kamppiEastNativeSeaCut(){
   float keastRun=${n(eastHead)}-keastUV.x,keastW=(keastUV.y-${n(eastV)})/${n(eastHalf)};
   if(keastRun>1.7&&keastRun<${n(eastRun-1.7)}&&abs(keastW)<1.){
     float keastH=${n(waterY)}-(${n(h0)}+(${n(slant)})*(keastRun-18.));
-    if(keastH>-.055&&keastH<max(1.15,${n(roofHeight)}*sqrt(max(0.,1.-keastW*keastW)))+.055)discard;
+    if(keastH>-${treadClearance}&&keastH<max(1.15,${n(roofHeight)}*sqrt(max(0.,1.-keastW*keastW)))+.055)discard;
   }}`
 }

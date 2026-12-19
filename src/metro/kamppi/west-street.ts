@@ -10,7 +10,7 @@ import {westLiftGallery} from './west-lift.js'
 import {joinStationContact} from '../access/street-portal.js'
 import {Group,Mesh,MeshBasicMaterial,Plane,ShapeUtils,Vector2,Vector3} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
-import {escalatorSpeed} from '../escalator/index.js'
+import {escalatorSpeed,treadClearance} from '../escalator/index.js'
 import {westEscalators,westStepY as height} from './west-bank.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import type {StationContact} from '../access/walk-surface.js'
@@ -384,7 +384,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
         float s=dot(p,vec2(${westU},${westV})),d=dot(p,vec2(${-westV},${westU}));
         p=vSurface.xz;${inclineAxes}
         float h=vSurface.y-(${height(28)}+(${height(29)-height(28)})*(run-28.));
-        if((s> -5.2&&s< -2.8&&d>3.5&&d<8.06)||(abs(lane)<3.42&&h>-.06&&h<4.82))discard;}`
+        if((s> -5.2&&s< -2.8&&d>3.5&&d<8.06)||(abs(lane)<3.42&&h>-${treadClearance}&&h<4.82))discard;}`
     },
     additionalStationRoomCuts:lifts.cuts,
     terrainCut,streetSight:(at:Point)=>at[1]>13.8,streetMove,fitTile:(tile:Parameters<typeof fitKamppiWestOwner>[0])=>fitKamppiWestOwner(tile,withBusHall),stationRoomCut:kamppiWestRoomCut,

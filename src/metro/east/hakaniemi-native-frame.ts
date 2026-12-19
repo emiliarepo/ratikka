@@ -1,4 +1,5 @@
 import type {Scene} from 'three'
+import {treadClearance} from '../escalator/index.js'
 import type {StreetPortal} from '../access/street-portal.js'
 import {hakaniemiDeepSlots} from './hakaniemi-deep-lifts.js'
 import {hakaniemiNorthAnchors,hakaniemiNorthBank,hakaniemiNorthFlightFit} from './hakaniemi-north-fit.js'
@@ -31,7 +32,7 @@ const [bankX,,bankZ]=mainBank.from
 const [ex,,ez]=mainBank.to
 const dx=(ex-bankX)/bank.run,dz=(ez-bankZ)/bank.run
 const centre=bank.run/2,midY=bank.level(centre)
-const low=centre+(midY-.26)/bank.slope
+const low=centre+(midY-.2-treadClearance)/bank.slope
 const high=centre+(midY-.14+4.45)/bank.slope
 const shafts=hakaniemiDeepSlots.map(([a,,b])=>[a[0],b[0],a[1],b[1]])
 

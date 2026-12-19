@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {Group,Mesh,PerspectiveCamera,Ray,Raycaster,Scene,Vector2,Vector3} from 'three'
+import {Group,InstancedMesh,Matrix4,Mesh,PerspectiveCamera,Ray,Raycaster,Scene,Vector2,Vector3} from 'three'
 import {drawMetroInNativeStage} from '../web/metro/access/native-stage-frame.js'
 import {hydrate} from '../web/core/spatial.js'
 import {fenniaNativeCNearFragment,fenniaNativeCSkirtAt,fitFenniaThresholds,fenniaPublic} from '../web/metro/central/university-fennia.js'
@@ -102,6 +102,31 @@ test('exact archived C/G/F retain all physical routes and one mounted body/room/
       t.diagnostic(JSON.stringify({quality,cgfContactSteps:moves}))
     } finally {list[0].dispose();old[0].dispose()}
   }
+})
+
+test('Kaisa moving steps stay clear of sea level at both ends of each tread',()=>{
+  const geometry=createUniversityPublicGeometry('light',true,true,false,false,true)
+  const cells=universityNativeWaterSections(),matrix=new Matrix4(),point=new Vector3()
+  let samples=0
+  try{
+    geometry.group.updateMatrixWorld(true)
+    for(let i=0;i<15;i++){
+      geometry.update(i/15)
+      geometry.group.traverse(mesh=>{
+        if(!(mesh instanceof InstancedMesh)||mesh.name!=='Escalator treads')return
+        for(let j=0;j<mesh.count;j++){
+          mesh.getMatrixAt(j,matrix)
+          for(const u of [.02,.98]){
+            const {x,y,z}=point.set(u,0,0).applyMatrix4(matrix).applyMatrix4(mesh.matrixWorld)
+            if(y>universityStageWaterY||y<universityStageWaterY-.2)continue
+            assert(universityWaterContains(cells,x,z),JSON.stringify({x,y,z}))
+            samples++
+          }
+        }
+      })
+    }
+    assert(samples>0)
+  }finally{geometry.dispose()}
 })
 
 test('the sea mask stays inside rendered room sections, not the streets, courts or island',t=>{
