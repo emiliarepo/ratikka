@@ -91,7 +91,18 @@ def test_only_single_storey_garages_and_homes_use_the_estimate():
     assert building_height(house('bad', floors=1000)) == 7
 
 
+def empty_buildings():
+    model = Buildings.__new__(Buildings)
+    model.city = SimpleNamespace(counts=Counter(), land=SimpleNamespace(
+        height=lambda coords: np.full(len(coords), 11.)))
+    model.colour = {}
+    model.by_tile = defaultdict(list)
+    model.skyline = defaultdict(list)
+    return model
+
+
 @pytest.mark.parametrize('use,expected', [
+    ('Asuinrakennus', 'postwar'),
     ('Paikoitustalo', 'garage'),
     ('Pienteollisuusrakennus', 'works'),
     ('Lämpökeskus', 'works'),
@@ -100,17 +111,26 @@ def test_only_single_storey_garages_and_homes_use_the_estimate():
     (None, 'apartment'),
 ])
 def test_recorded_use_selects_the_same_finish_on_tile_and_skyline(use, expected):
-    model = Buildings.__new__(Buildings)
-    model.city = SimpleNamespace(counts=Counter(), land=SimpleNamespace(
-        height=lambda coords: np.full(len(coords), 11.)))
-    model.colour = {}
-    model.by_tile = defaultdict(list)
-    model.skyline = defaultdict(list)
+    model = empty_buildings()
     for name, ratu in [('ordinary', 2038), ('landmark', 401), ('fitted', 66515)]:
         model.add(house(name, high=12, floors=3, tyyppi=use, ratu=ratu), None)
     ordinary, landmark, fitted = next(iter(model.by_tile.values()))
-    assert ordinary['kind'] == expected
+    assert ordinary['kind'] == ('apartment' if expected == 'postwar' else expected)
+    assert ordinary.get('postwar', False) == (expected == 'postwar')
+    assert 'postwar' not in landmark and 'postwar' not in fitted
     assert landmark['landmark'] == 'ateneum'
     assert landmark['kind'] == fitted['kind'] == 'apartment'
     assert ordinary['tri'] == landmark['tri'] == fitted['tri']
     assert [row[2] for row in next(iter(model.skyline.values()))] == [expected, 'apartment', 'apartment']
+
+
+@pytest.mark.parametrize('props', [
+    {'year': None}, {'year': 1949}, {'year': 1999}, {'floors': 2},
+    {'floors': None}, {'high': 5}, {'facade': 'wood'},
+])
+def test_postwar_finish_requires_a_dated_multistorey_apartment(props):
+    model = empty_buildings()
+    model.add(house('control', **({'high': 12, 'floors': 3} | props)), None)
+    item, = next(iter(model.by_tile.values()))
+    assert 'postwar' not in item
+    assert next(iter(model.skyline.values()))[0][2] == item['kind']

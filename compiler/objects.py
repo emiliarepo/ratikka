@@ -8,6 +8,7 @@ from shapely import Polygon
 
 from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
+from .building_heights import storeys
 from .facades import RENDER_EXCLUDED, consolidate
 from .perustus import FITTED, SPECIAL, fit
 from .leikkaus import collapsed, replacement
@@ -179,21 +180,27 @@ class Buildings:
         self.city.counts["buildingFaces"] += fit(self.city,f,item,origin)
         # Fit uses the original style to decide whether to shift a buried plinth.
         finish = USE_FINISH.get(f.get('tyyppi'))
-        if (finish and item['kind'] != 'small' and not custom and item['ratu'] not in FITTED
+        if (item['kind'] != 'small' and not custom and item['ratu'] not in FITTED
                 and f.id not in SPECIAL and f.id not in RENDER_EXCLUDED):
-            item['kind'] = finish
+            if finish:
+                item['kind'] = finish
+            elif (item['kind'] == 'apartment' and f.get('tyyppi') == 'Asuinrakennus'
+                  and (item['year'] or 0) >= 1950 and storeys(f) >= 3):
+                # Residential detail also uses the original apartment classification.
+                item['postwar'] = True
         self.by_tile[i,k].append(item)
         self.city.counts['mesh' if n else 'extrusion']+=1
         self.city.counts['buildingFaces']+=len(mesh)
         if top-base < 6 and f.g.area<150:
             return
+        skyline_kind = 'postwar' if item.get('postwar') else item['kind']
         simple = g.simplify(1.35)
         first=True
         for p in polygons(simple):
             if p.area<36:
                 continue
             outline = np.asarray(p.exterior.coords)[:-1,:2]
-            self.skyline[i,k].append([round(base-1.8,1),round(top,1),item['kind'],
+            self.skyline[i,k].append([round(base-1.8,1),round(top,1),skyline_kind,
                                        outline.round(1).ravel().tolist(),item['id'],item['seed'],
                                        item['facade'],item['floors'],
                                        item['tri'] if n and first else None,item.get('colour')] +

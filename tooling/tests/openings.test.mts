@@ -44,10 +44,10 @@ const block={id:'stepped',base:0,top:12,floors:3,kind:'office',seed:25,mesh:true
 function shell(parts:Triangle[],depth=0){
   return parts.flatMap(tri=>tri.flatMap(([x,y])=>[x*100,y*100,depth]))
 }
-function build(parts:number[],x=-96,kind=block.kind){
+function build(parts:number[],x=-96,kind=block.kind,postwar=false){
   const kit=buildingKit({})
   const tri=new Int16Array(parts)
-  const mesh=kit.build({x,z:-96,buildings:[{...block,kind,tri}]},new Set())
+  const mesh=kit.build({x,z:-96,buildings:[{...block,kind,tri,postwar}]},new Set())
   assert.ok(mesh)
   const data=openingData(mesh.geometry)
   assert.ok(data)
@@ -139,12 +139,30 @@ test('a party-wall cut blanks one opening without renumbering later bays',()=>{
   assert.deepEqual(behind.cells(cut.length*3),full.cells(0))
 })
 
+test('postwar flats keep the entrance and put tall stair lights above it between wide windows',()=>{
+  const wall=shell(rect(0,0,17,12))
+  const plain=build(wall,-96,'apartment'),flats=build(wall,-96,'apartment',true)
+  const cells=flats.cells(0)
+  assert.equal(flats.f.count,plain.f.count)
+  assert.equal(cells.length,5*3*4)
+  for(let i=0;i<5;i++){
+    const start=i*12
+    assert.deepEqual(cells.slice(start,start+4),plain.cells(0).slice(start,start+4))
+    for(const level of [1,2]){
+      const [width,sill,head]=cells.slice(start+4*level)
+      if(i===2){
+        assert.ok(width>0&&width<.2*255&&head-sill>.68*255)
+      }else assert.ok(width>.34*255)
+    }
+  }
+})
+
 test('streamed and resident skyline meshes use the same measured openings as the near pass',()=>{
   const parts=shell([...rect(0,0,11,8),...rect(0,8,5.5,12)])
-  const near=build(parts)
   const raw=Buffer.from(new Int16Array(parts).buffer).toString('base64')
-  for(const stream of [false,true]){
-    const h=makeHorizon({skyline:{'0_0':[[-1.8,12,'office',[],block.id,block.seed,null,3,raw]]}},
+  for(const kind of ['office','postwar'])for(const stream of [false,true]){
+    const near=kind==='postwar'?build(parts,-96,'apartment',true):build(parts)
+    const h=makeHorizon({skyline:{'0_0':[[-1.8,12,kind,[],block.id,block.seed,null,3,raw]]}},
       {u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},{makeTile:()=>new Group()},stream)
     h.update(96,96,new Set(),1000)
     const mesh=h.root.children[0]
