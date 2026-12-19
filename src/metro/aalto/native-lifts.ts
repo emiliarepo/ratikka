@@ -80,7 +80,7 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
       art.quad(p(a,h,l),p(b,h,l),p(b,h,r),p(a,h,r),c)
     const high=f.base-level
     const front=(s:number,y:number,dir:number)=>{
-      panel(s,edge,end,y+2.203,y+(dir<0&&!campus?4.26:3.52),0x11151b)
+      panel(s,edge,end,y+2.203,y+(y>0&&!campus?4.26:3.52),0x11151b)
       for(const d of [edge,centre,end]){
         const a=Math.max(Math.min(edge,end),d-.31),b=Math.min(Math.max(edge,end),d+.31)
         panel(s,a,b,y,y+2.23,0x18202a)
