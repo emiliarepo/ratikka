@@ -1,6 +1,7 @@
 import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {arcadeWindow} from './paving.js'
+import {asematunneliColumn} from './kompass-atrium.js'
 import {createEastCompass,eastCompassStart} from './compass-side-bank.js'
 import {centralBankRun,centralBankWorld} from './mapped-bank.js'
 import {joinStationContact} from '../access/street-portal.js'
@@ -394,7 +395,6 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   }
   const column=(x:number,z:number)=>{
     const center=asemaPlanWorld([x,0,z]),n=quality==='high'?16:10
-    const v=(i:number,y:number,r:number):Point=>[center[0]+r*Math.cos(i*2*Math.PI/n),balcony+y,center[2]+r*Math.sin(i*2*Math.PI/n)]
     let roof=roomCeiling
     // The old proxy uses an approximate repeated column grid. Where
     // a grid instance overlaps the measured Q casing, retain it only
@@ -405,20 +405,7 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
       roof=Math.min(roof,centralQFitFloorY(u-.38,d)-balcony-.10)
     }
     if(roof>0)columns.push([x,z])
-    const ring=(y:number,h:number,r:number,t:number,c:number,bottom:number,top:number)=>{
-      if(y>=roof)return
-      const shade=(i:number)=>.86+.25*Math.cos(i*2*Math.PI/n)+.09*Math.sin(i*4*Math.PI/n)
-      for(let i=0;i<n;i++){
-        const a=shade(i),b=shade(i+1)
-        g.quad(v(i,y,r),v(i+1,y,r),v(i+1,Math.min(h,roof),t),v(i,Math.min(h,roof),t),c,[a*bottom,b*bottom,b*top,a*top])
-      }
-    }
-    ring(0,.13,.416,.416,0xada7a1,.39,1.14)
-    ring(.13,.16,.416,.382,0x918c84,.75,1.26)
-    ring(.16,.88,.382,.382,0xd7d0c4,.49,1.06)
-    ring(.88,2.97,.382,.382,0xd7d0c4,1.06,.87)
-    ring(2.97,3.21,.382,.635,0xcac1b6,.87,.61)
-    ring(3.21,roomCeiling,.635,.635,0xac9f90,.91,.52)
+    asematunneliColumn(g,center,roomCeiling,n,roof)
   }
   for(const x of [307,393,485,575,663,746,838])
     for(const z of [365,461,557,655])if(onRoom(outer,x,z)&&!(openBalcony&&x===307&&z===461)&&!(privateQFit&&z===655&&x<=393))column(x,z)

@@ -31,8 +31,8 @@ export function createKompassUpperBacking(world:(p:Point)=>Point,{end,floor,half
       wall(west,l,d,floor+4.71)
       wall(l,r,d,floor+compassBackingDoorClearance)
       wall(r,east,d,floor+5.83)
-      skin.box((r+east)*.5,floor+5.83,d-k*.033,east-r,.14,.069,0xc8352c)
-      skin.box((r+east)*.5,floor+5.74,d-k*.033,east-r,.09,.069,0xfffcf4)
+      skin.box((r+east)*.5,floor+5.83,d-k*.033,east-r,.14,.069,0x857863)
+      skin.box((r+east)*.5,floor+5.74,d-k*.033,east-r,.09,.069,0xb29d83)
     }else wall(west,east,d,floor+4.71)
   }
   // Preserve both fitted western accesses. Only continue the existing
