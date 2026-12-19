@@ -5,9 +5,9 @@ import {mammals} from './mammals.js'
 export const wildlife = {...birds, ...mammals}
 export type Species = keyof typeof wildlife
 export const ALL_SPECIES: readonly Species[] = Object.keys(wildlife) as Species[]
-export const isBird = (species: Species) => Object.hasOwn(birds, species)
+export const isBird = (species: Species): species is keyof typeof birds => Object.hasOwn(birds, species)
 
-export type AnimClip = 'idle' | 'move' | 'fly'
+export type AnimClip = 'idle' | 'move' | 'flee' | 'fly' | 'swim' | 'alert'
 
 export interface PartDef {
   name: string

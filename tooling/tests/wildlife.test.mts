@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import type {Ground} from '../web/core/spatial.js'
 import {ALL_SPECIES, createWildlifeRigs} from '../web/wildlife/models.js'
 import {instantiateWildlifeRig, poseWildlife} from '../web/wildlife/animate.js'
+import {settle, stepAnimal} from '../web/wildlife/motion.js'
 import {isSafeWildlifeSpot, sampleTileHabitats} from '../web/wildlife/index.js'
 
 type MockGround = Pick<Ground, 'surface'>
@@ -37,10 +38,18 @@ test('wildlife species build valid vertex-colored rigs and animate without NaN',
     }
 
     const inst = instantiateWildlifeRig(def, mat)
-    const clips = def.category === 'bird' ? (['move', 'fly'] as const) : (['move'] as const)
+    const clips = def.category === 'bird' ? (['idle', 'move', 'fly'] as const) : (['idle', 'move'] as const)
     for (const clip of clips) {
       for (const u of [0, 0.25, 0.5, 0.75, 0.99]) {
         poseWildlife(inst, sp, clip, u)
+        if (clip === 'idle') {
+          inst.root.updateMatrixWorld(true)
+          const box = new THREE.Box3()
+          inst.root.traverseVisible(node => {
+            if (node instanceof THREE.Mesh) box.expandByObject(node, true)
+          })
+          assert.ok(Math.abs(box.min.y) < .008, sp + ' must stay grounded while feeding')
+        }
         for (const g of Object.values(inst.parts)) {
           assert.ok(Number.isFinite(g.position.x) && Number.isFinite(g.position.y) && Number.isFinite(g.position.z))
           assert.ok(Number.isFinite(g.rotation.x) && Number.isFinite(g.rotation.y) && Number.isFinite(g.rotation.z))
@@ -85,14 +94,17 @@ test('sampleTileHabitats matches forest, waterfront, and urban square habitats',
   assert.ok(forest.length > 0, 'forest tile should spawn wildlife')
   for (const s of forest) {
     assert.ok(
-      ['whitetail_buck', 'whitetail_doe', 'roe_deer', 'fox', 'squirrel'].includes(s.species),
+      ['whitetail_buck', 'whitetail_doe', 'roe_deer', 'fox', 'squirrel', 'great_tit', 'magpie', 'hare'].includes(s.species),
       `unexpected forest species: ${s.species}`,
     )
   }
 
   const square = sampleTileHabitats(flatGround('granite'), 1, 1, 'summer')
+  assert.deepEqual(square, sampleTileHabitats(flatGround('granite'), 1, 1, 'summer'))
+  assert.ok(square.length >= 29 && square.length <= 36)
+  assert.equal(new Set(square.map(s => Number(s.x >= 288) + 2 * Number(s.z >= 288))).size, 4)
   for (const s of square) {
-    assert.ok(['pigeon', 'crow'].includes(s.species), `unexpected square species: ${s.species}`)
+    assert.ok(['pigeon', 'crow', 'magpie'].includes(s.species), `unexpected square species: ${s.species}`)
   }
 
   const shore: MockGround = {
@@ -102,14 +114,50 @@ test('sampleTileHabitats matches forest, waterfront, and urban square habitats',
     },
   }
   const waterfront = sampleTileHabitats(shore, 0, 0, 'summer')
-  assert.ok(waterfront.length > 0, 'waterfront tile should spawn wildlife')
+  assert.ok(waterfront.some(s => s.swimming))
+  assert.ok(waterfront.every(s => s.swimming ? s.x > 64 && s.y === .2 : s.x <= 64 && s.y === 1.2))
   for (const s of waterfront) {
-    assert.ok(['seagull', 'duck', 'goose'].includes(s.species), `unexpected waterfront species: ${s.species}`)
+    assert.ok(['seagull', 'duck', 'mallard_hen', 'goose', 'swan'].includes(s.species), `unexpected waterfront species: ${s.species}`)
   }
 
-  // Winter migration: barnacle geese should not spawn in winter
-  const winterPark = sampleTileHabitats(flatGround('meadow'), 4, 5, 'winter')
-  for (const s of winterPark) {
-    assert.notEqual(s.species, 'goose', 'barnacle geese should not spawn in winter')
+  const unloaded: MockGround = {
+    surface(x, z) {
+      const p = shore.surface(x, z)
+      return x > 64 ? {...p, missing: true, id: 255} : p
+    },
+  }
+  assert.equal(sampleTileHabitats(unloaded, 0, 0, 'summer').length, 0)
+})
+
+test('hedgehogs forage after dusk and geese leave before winter', () => {
+  const park = flatGround('meadow')
+  const residents = (season: string, hour: number) =>
+    sampleTileHabitats(park, 4, 5, season, hour * 3600).map(s => s.species)
+  assert.ok(residents('summer', 20).includes('hedgehog'))
+  assert.ok(!residents('summer', 12).includes('hedgehog'))
+  assert.ok(!residents('winter', 20).some(s => s === 'goose' || s === 'hedgehog'))
+})
+
+test('a pigeon reacts on the same level and lands without a jump at 15 or 60 Hz', () => {
+  const ground = flatGround('granite')
+  const pigeon = sampleTileHabitats(ground, 0, 0, 'summer').find(s => s.species === 'pigeon')!
+  for (const hz of [15, 60]) {
+    const a = settle(ground, pigeon)
+    const threat = {x: a.x - 1, y: a.y, z: a.z, speed: 2, radius: 1.4}
+    stepAnimal(ground, a, 1 / hz, [{...threat, y: a.y - 20}], [a])
+    assert.equal(a.state, 'idle')
+    let peak = a.y, landed = false
+    for (let frame = 0; frame < hz * 6; frame++) {
+      const {x, y, z} = a
+      stepAnimal(ground, a, 1 / hz, frame < hz ? [threat] : [], [a])
+      assert.ok(Math.hypot(a.x - x, a.y - y, a.z - z) < 13 / hz, 'discontinuous flight at ' + hz + ' Hz')
+      peak = Math.max(peak, a.y)
+      if (!landed && y > pigeon.y && a.y === pigeon.y) {
+        assert.ok(a.x > pigeon.x + 5)
+        landed = true
+      }
+    }
+    assert.ok(peak > pigeon.y + 1)
+    assert.ok(landed)
   }
 })

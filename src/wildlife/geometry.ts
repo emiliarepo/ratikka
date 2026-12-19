@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import type {ShapeKit} from '../life/kit.js'
 
 interface SpineRing {
   x?: number
@@ -11,7 +10,6 @@ interface SpineRing {
   belly?: number
   top?: number
   flatBottom?: number
-  tiltX?: number
 }
 
 export const EYE = 0x15181c
@@ -157,37 +155,4 @@ export function mergeColored(geoms: THREE.BufferGeometry[]): THREE.BufferGeometr
   out.setAttribute('color', new THREE.BufferAttribute(col, 3))
   out.setIndex(new THREE.BufferAttribute(idx, 1))
   return out
-}
-
-export function cone(
-  kit: ShapeKit,
-  color: number,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-  h: number,
-  rx = 0,
-  ry = 0,
-  rz = 0,
-  n = 7,
-) {
-  kit.add(new THREE.ConeGeometry(r, h, n), color, x, y, z, rx, ry, rz)
-}
-
-export function cyl(
-  kit: ShapeKit,
-  color: number,
-  x: number,
-  y: number,
-  z: number,
-  rt: number,
-  rb: number,
-  h: number,
-  rx = 0,
-  ry = 0,
-  rz = 0,
-  n = 7,
-) {
-  kit.add(new THREE.CylinderGeometry(rt, rb, h, n), color, x, y, z, rx, ry, rz)
 }

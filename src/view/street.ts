@@ -250,11 +250,13 @@ export class Neighbours{
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){
       const c=corridors[i]
-      this.threats.push({x:c.x,z:c.z,speed:c.speed,radius:5.5})
+      this.threats.push({x:c.x,y:c.y,z:c.z,speed:c.speed,radius:5.5})
     }
     if(game.walker&&game.mode==='walk'){
-      this.threats.push({x:game.walker.x,z:game.walker.z,speed:game.pace,radius:1.4})
+      this.threats.push({x:game.walker.x,y:game.walker.y,z:game.walker.z,speed:game.pace,radius:1.4})
     }
+    for(const a of this.cars)if(a.speed>1)this.threats.push({x:a.x,y:a.y,z:a.z,speed:a.speed,radius:2.4})
+    for(const p of this.people)if(p.speed>.3&&!p.aboard)this.threats.push({x:p.x,y:p.y,z:p.z,speed:p.speed,radius:.9})
     this.wildlife.update({
       dt:elapsed>0&&elapsed<=1?elapsed:0,
       clock,
