@@ -3,6 +3,22 @@ import {servedLift,type LiftFloor} from './vertical-lift.js'
 import type {StationContact} from './walk-surface.js'
 import {Group} from 'three'
 
+export function glazedLeaf(group:Group,world:(p:Point)=>Point,side:number,width:number){
+  const frame=new Batch(world),pane=new Batch(world)
+  const half=width*.25-.033
+  for(const v of [.05,.5,.95])frame.box(side*v*width,.02,0,.087,2.17,.052,0xb0b5b4)
+  for(const h of [.021,2.046])frame.box(side*width/2,h,0,width+.009,.144,.049,0x989d9b)
+  for(const v of [.25,.75]){
+    const x=side*v*width
+    pane.quad([x-half,.158,0],[x+half,.158,0],[x+half,2.057,0],[x-half,2.057,0],0x769db4,
+      [.55,.72,1.22,1.45])
+    for(const j of [-1,1])frame.box(x+j*(half-.01),.148,.019,.016,1.93,.014,0x44484c)
+  }
+  frame.box(side*(width-.031),.028,.024,.024,2.151,.019,0xb0b5b4)
+  const solid=frame.finish(group),glass=pane.finish(group,.24)
+  return ()=>{solid();glass()}
+}
+
 type CarSpec={cx:number;cz:number;depth:number;width:number;door:number;levels:readonly[number,number];
   upperSide:-1|1;travel:number;name:string;cab:string;hint:string;destinations:readonly[string,string];
   atBottom?:boolean;streetFront?:boolean;glazed?:boolean;intermediate?:{y:number;label:string}}
@@ -68,21 +84,16 @@ export function createLiftCar(spec:CarSpec){
   function leaves(f:LiftFloor,moving:boolean,y=moving?0:levels[f]){
     const z=plane(f)-side(f)*(moving?.058:-.011)
     const slices=([-1,1] as const).map(s=>{
-      const g=new Group(),m=new Batch(world)
+      const g=new Group()
       g.name=moving?'Car door leaf':'Landing door leaf'
+      ;(moving?cab:group).add(g)
       if(spec.glazed){
-        const pane=new Batch(world)
-        for(const v of [.05,.5,.95])m.box(s*v*door,y+.02,z,.087,2.17,.052,trim)
-        for(const h of [.021,2.046])m.box(s*door/2,y+h,z,door+.009,.144,.049,steel)
-        for(const v of [.25,.75]){
-          const x=s*v*door
-          pane.quad([x-.132,y+.158,z],[x+.132,y+.158,z],[x+.132,y+2.057,z],[x-.132,y+2.057,z],0x769db4,
-            [.55,.72,1.22,1.45])
-          for(const j of [-1,1])m.box(x+j*.122,y+.148,z+side(f)*.019,.016,1.93,.014,0x44484c)
-        }
-        release.push(pane.finish(g,.24))
-      }else m.box(s*door/2,y+.021,z+s*.0025,door+.012,2.169,.046,moving?steel:0x7b8284)
-      if(!moving&&!spec.glazed){
+        release.push(glazedLeaf(g,([x,h,t])=>world([x,y+h,z+side(f)*t]),s,door))
+        return {g,s}
+      }
+      const m=new Batch(world)
+      m.box(s*door/2,y+.021,z+s*.0025,door+.012,2.169,.046,moving?steel:0x7b8284)
+      if(!moving){
         const pane=(u:number,h:number):Point=>[s*u*door,y+h,z+s*.0025+side(f)*.026]
         const reflection=[.55,.92,1.34,.88,.67,.95,.69]
         for(let i=0;i<reflection.length-1;i++){
@@ -92,7 +103,7 @@ export function createLiftCar(spec:CarSpec){
         m.box(s*.012,y+.024,z+side(f)*.029,.022,2.16,.009,0x30363c)
       }
       m.box(s*(door-.031),y+.028,z+.024*side(f),.024,2.151,.019,trim)
-      release.push(m.finish(g));(moving?cab:group).add(g)
+      release.push(m.finish(g))
       return {g,s}
     })
     return (clear:number)=>{

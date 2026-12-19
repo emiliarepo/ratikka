@@ -1,7 +1,7 @@
 import {polished} from '../central/university-finishes.js'
 import type {Group} from 'three'
-import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
-import {paint} from '../stations/finishes.js'
+import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
+import {paint,signPanels} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 
 function pattern(surface:'water'|'gneiss'|'floor'){
@@ -17,21 +17,21 @@ function pattern(surface:'water'|'gneiss'|'floor'){
       const curl=Math.sin(4*u-2*v)+Math.cos(5*v-3*u)+Math.sin(7*u+v)*.6
       const vein=Math.sin(3*u+6*v+curl)+Math.cos(6*u-8*v+curl)
       if(water){
-        const tide=7*v-2*u+.36*Math.sin(10*u+v)+.17*vein+1.15*curl
+        const tide=6*v+u+.29*Math.sin(7*u+v)+.17*vein+.81*curl
         const a=.43*Math.cos(tide)+.23*Math.sin(tide*3)+.21*vein+.27*curl
         const value=Math.floor(2*Math.min(2,Math.max(0,1+a)))/4
-        const glow=13*Math.cos(u-2*v)+6*Math.sin(4*v)
-        im.data[i]=241-112*value+glow
-        im.data[i+1]=247-70*value+glow
-        im.data[i+2]=253-27*value+glow
+        const glow=17*Math.cos(u-2*v)+6*Math.sin(4*v)
+        im.data[i]=238-132*value+glow
+        im.data[i+1]=246-86*value+glow
+        im.data[i+2]=252-42*value+glow
       }else{
         const col=(x+(y%128<64?64:0))%512
         const joint=col%128<1||y%64<1
         const striae=10*Math.sin(48*v+4*u+8*vein)+9*Math.cos(21*v+7*curl)
         const sparkle=(rand()-.5)*38+17*cells[(col>>7)+4*(y>>6)]
         const a=Math.max(0,vein-.45)
-        const tone=joint?wall?39:112:wall?61+striae+sparkle+7*a:84+striae*.46+sparkle+2*curl+6*vein
-        im.data[i]=tone+(wall?19:12)*a+6
+        const tone=joint?wall?39:112:wall?71+striae*.49+sparkle+3*a:84+striae*.46+sparkle+2*curl+6*vein
+        im.data[i]=tone+12*a+6
         im.data[i+1]=tone+6*a+1
         im.data[i+2]=tone+(wall?4:-3)
       }
@@ -41,7 +41,8 @@ function pattern(surface:'water'|'gneiss'|'floor'){
   })
 }
 
-export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof exitBoard>[3]){
+export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof exitBoard>[3],
+  aisle:{floor:number;liftWall:number;liftToe:number}){
   const floor=pattern('floor'),wall=pattern('gneiss'),wave=pattern('water')
   const paving=new Batch(world,floor,undefined,([s,,d])=>[d/4.2,s/3.6])
   const stone=new Batch(world,wall,undefined,([s,y,d])=>[(s+d)/3.3,y/3.3])
@@ -54,54 +55,60 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
     c.fillStyle='#7f7974';c.fillRect(0,4,256,1);c.fillRect(4,0,1,256)
   })
   const grille=new Batch(world,screen)
-  const rows=['landing','exit','lift','hall','street','wc','fare','tickets','bank'] as const
-  type Plate=typeof rows[number]
-  const board=typeof document==='undefined'?undefined:paint(1024,128*rows.length,c=>{
-    for(const [i,row] of rows.entries()){
-      c.save()
-      c.translate(0,128*(rows.length-1-i))
-      c.fillStyle='#f9fbff';c.fillRect(0,0,1024,128)
+  const tile=typeof document==='undefined'?undefined:paint(256,256,c=>{
+    c.fillStyle='#e7e5df';c.fillRect(0,0,256,256)
+    c.fillStyle='#c2c0be';c.fillRect(0,0,256,1);c.fillRect(0,0,1,256)
+  })
+  const porcelain=new Batch(world,tile,undefined,([s,,d])=>[(s-aisle.liftToe)/1.13,d/.93])
+  const enamel=new Batch(world,tile,undefined,([s,y])=>[(s-aisle.liftToe)/1.28,(y-aisle.floor)/1.25])
+  type Plate='landing'|'exit'|'lift'|'pair'|'street'|'fare'|'bank'
+  const directions=signPanels<Plate>((c,row,h)=>{
+    const half=h/2
+    if(row==='fare'){
+      c.fillStyle='#005488';c.fillRect(0,0,1024,h)
+      c.fillStyle='#fff'
       c.textBaseline='middle'
-      if(row==='fare'||row==='wc'){
-        c.fillStyle='#005488';c.fillRect(0,0,1024,128)
-        c.fillStyle='#fff'
-        if(row==='wc'){
-          signSymbol(c,'access',12,0,128);c.font='bold 92px Arial';c.fillText('WC',189,66)
-          c.font='58px Arial';c.fillText('Esteetön   Tillgänglig',387,65,602)
-        }else{
-          c.font='bold 58px Arial';c.fillText('Laiturialue',32,46)
-          c.font='43px Arial';c.fillText('Plattformsområde    Platform area',32,100)
-        }
-      }else if(row==='tickets'){
-        signSymbol(c,'tickets',0,0,128)
-        c.fillStyle='#102330';c.font='bold 74px Arial';c.fillText('Liput',161,66)
-        c.font='66px Arial';c.fillText('Biljetter    Tickets',412,66,585)
-      }else{
-        stationName(c,0,64,'Koivusaari','Björkholmen',1024,16,row==='street')
-        if(row==='landing'){
-          signSymbol(c,'←',0,64,64);signSymbol(c,'→',960,64,64)
-          c.fillStyle='#162d40';c.textBaseline='middle'
-          c.textAlign='left';c.font='bold 28px Arial';c.fillText('Vuosaari · Mellunmäki',76,81)
-          c.font='25px Arial';c.fillText('Nordsjö · Mellungsbacka',76,112)
-          c.textAlign='right';c.font='bold 28px Arial';c.fillText('Tapiola · Kivenlahti',948,81)
-          c.font='25px Arial';c.fillText('Hagalund · Stensvik',948,112)
-        }else if(row==='exit'||row==='lift'){
-          exitBoard(c,64,64,exit,'↑',0,1024,64,row==='lift')
-        }else if(row!=='street'){
-          const icons=row==='bank'?['↑','M'] as const:['↑','M','lift','access'] as const
-          icons.forEach((v,j)=>signSymbol(c,v,j*65,64,64,64))
-          c.fillStyle='#142332';c.font='bold 32px Arial'
-          c.fillText('Laituri    Plattform    Platform',icons.length*65+27,108)
-        }
+      c.font='bold '+h*.45+'px Arial';fitText(c,'Laiturialue',32,h*.35,968)
+      c.font=h*.33+'px Arial';fitText(c,'Plattformsområde    Platform area',32,h*.78,968)
+      return
+    }
+    c.fillStyle='#f9fbff';c.fillRect(0,0,1024,h)
+    stationName(c,0,half,'Koivusaari','Björkholmen',1024,1024/half,row==='street')
+    if(row==='pair'){
+      c.fillStyle='#484a47';c.fillRect(0,half,1024,half)
+      for(const x of [18,1024-18-5*half]){
+        c.fillStyle='#f9fbff';c.fillRect(x,half,5*half,half)
+        signSymbol(c,'lift',x,half,half)
+        signSymbol(c,'access',x+half,half,half)
+        c.fillStyle='#162d40';c.font='bold '+half*.32+'px Arial';c.textBaseline='middle'
+        fitText(c,'Hissi',x+2.2*half,half*1.28,half*2.7)
+        c.font=half*.3+'px Arial'
+        fitText(c,'Hiss    Lift',x+2.2*half,half*1.74,half*2.7)
       }
-      c.restore()
+    }else if(row==='landing'){
+      signSymbol(c,'←',0,half,half);signSymbol(c,'→',1024-half,half,half)
+      c.fillStyle='#162d40';c.textBaseline='middle'
+      for(const [side,fi,sv] of [[-1,'Vuosaari · Mellunmäki','Nordsjö · Mellungsbacka'],[1,'Tapiola · Kivenlahti','Hagalund · Stensvik']] as const){
+        c.textAlign=side===1?'right':'left'
+        const x=side===1?1012-half:half+12
+        c.font='bold '+half*.42+'px Arial';fitText(c,fi,x,half*1.27,484-half)
+        c.font=half*.4+'px Arial';fitText(c,sv,x,half*1.74,484-half)
+      }
+    }else if(row==='exit'||row==='lift'){
+      const emergency=h<150
+      exitBoard(c,half,half,exit,'↑',0,1024-(emergency?h:0),half,row==='lift'||(emergency?'escalator':false))
+      if(emergency){
+        signSymbol(c,'escapeUp',1024-h,half,half)
+        signSymbol(c,'escape',1024-half,half,half)
+      }
+    }else if(row!=='street'){
+      const icons=['↑','M'] as const
+      icons.forEach((v,j)=>signSymbol(c,v,j*half,half,half))
+      const x=icons.length*half+22
+      c.fillStyle='#142332';c.font='bold '+half*.46+'px Arial';c.textBaseline='middle'
+      fitText(c,'Laituri    Plattform    Platform',x,half*1.54,1004-x)
     }
   })
-  const directions=new Batch(world,board)
-  function sign(a:Point,b:Point,h:number,row:Plate){
-    const up=([x,y,z]:Point):Point=>[x,y+h,z]
-    directions.quad(a,b,up(b),up(a),0xffffff,undefined,1,.985/rows.length,(rows.indexOf(row)+.0075)/rows.length)
-  }
   function finish(group:Group,axis:number[]){
     const free=polished(paving,group,axis,`
       vec2 p = vMapUv.yx*vec2(3.6,4.2);
@@ -137,8 +144,30 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
 
       outgoingLight *= .24+.76*shade;
     `)
-    const surfaces=[stone.finish(group),water.finish(group,.87),directions.finish(group),grille.finish(group),free]
-    return ()=>{for(const f of surfaces)f();floor?.dispose();wall?.dispose();wave?.dispose();screen?.dispose();board?.dispose()}
+    const reflected=(wall:boolean)=>polished(wall?enamel:porcelain,group,axis,`
+      vec2 p = vMapUv * ${wall?'vec2(1.28,1.25)':'vec2(1.13,.93)'};
+      float t = -(p.x+.29)/max(.06,eyeRay.x);
+      float lateral = ${wall?'eyeRay.z*t':'p.y-eyeRay.z*t+'+(-aisle.liftWall).toFixed(2)};
+      float h = ${wall?'p.y+eyeRay.y*t':'-eyeRay.y*t'};
+      float fade = smoothstep(.1,.55,eyeRay.x)*(1.-smoothstep(3.9,4.3,lateral))*smoothstep(-.18,.15,lateral);
+      float blur = .05+.009*abs(p.x);
+      vec3 fascia = vec3(.79,.80,.83)*(1.-smoothstep(.055,.107+blur,abs(h-2.56)));
+      fascia += vec3(.84,.018,.02)*(1.-smoothstep(.053,.108+blur,abs(h-2.8)));
+      float factor = 1.-abs(normalize(eyeRay).${wall?'z':'y'});
+      float strip = step(.03,h)*step(h,2.4)*(.15+.08*cos(lateral*15.));
+      float ceiling = (3.96-${wall?'p.y':'0.'})/max(.04,${wall?'eyeRay.y':'-eyeRay.y'});
+      vec2 at = vec2(p.x,${wall?'0.':'p.y+'+(-aisle.liftWall).toFixed(2)})+vec2(eyeRay.x,${wall?'eyeRay.z':'-eyeRay.z'})*ceiling;
+      vec2 lamp = abs(fract(at/vec2(1.28,1.04))-.5);
+      float light = (1.-smoothstep(.20,.33,lamp.x))*(1.-smoothstep(.015,.085,lamp.y));
+      float side = smoothstep(.01,.12,min(at.y,4.16-at.y));
+      float visible = step(at.x,.0)*step(-23.,at.x)*step(ceiling,40.)*side*factor;
+      outgoingLight += visible*(.28*light+vec3(.11,.11,.08));
+      outgoingLight *= .8+.19*smoothstep(.04,.74,${wall?'min(p.y,3.96-p.y)':'min(p.y+7.84,-3.68-p.y)'});
+      float edge = smoothstep(.0,.6,abs(lateral-2.08));
+      outgoingLight = outgoingLight * (.92-factor*fade*strip)+factor*fade*fascia*(.45+.22*edge);
+    `)
+    const surfaces=[stone.finish(group),water.finish(group,.87),directions.finish(group,world),grille.finish(group),reflected(true),reflected(false),free]
+    return ()=>{for(const f of surfaces)f();floor?.dispose();wall?.dispose();wave?.dispose();screen?.dispose();tile?.dispose()}
   }
-  return {paving,stone,water,grille,sign,finish}
+  return {paving,stone,water,grille,porcelain,enamel,sign:directions.face,finish}
 }
