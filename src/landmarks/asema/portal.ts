@@ -2,7 +2,7 @@ import {letters} from './letters.js'
 import {PI,cos,sin,sqrt,stone,light,shade,plinth,brass,bronze,ink,copper,edge,seam,cream,noise,type atelier,type Point3,type LoftSlice} from './atelier.js'
 import type {clocks} from './clock.js'
 import {bearers} from './bearers.js'
-import {railFrontage} from './hall-frontage.js'
+import {hallBacking,railFrontage} from './hall-frontage.js'
 
 // Fanlight over a broad bronze marquee. Each vertical stops at the actual
 // arch, and a stepped return separates the stone voussoirs from the glazing.
@@ -41,18 +41,7 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
     clock.dial(0,10.69,back+.51,.874)
   }
   if(main&&openPublicLeaves){
-    // Split the backing plane only around the two measured leaf bays.
-    // Granite arch, fanlight, plinth, lamps, bronze frieze and the
-    // remaining wood/glass bays follow the original landmark function.
-    const holes=railFrontage.leaves.map(l=>l.x-railFrontage.archCenter),half=railFrontage.leafHalf
-    let a=-r
-    for(const h of holes){
-      panel((a+h-half)/2,h-half-a,1.5,8,back+.27,ink)
-      panel(h,2*half,1.5,4.15,back+.27,ink)
-      panel(h,2*half,7.12,8,back+.27,ink)
-      a=h+half
-    }
-    panel((a+r)/2,r-a,1.5,8,back+.27,ink)
+    hallBacking(g,r,1.5,8,back+.27,ink)
   }else panel(0,r*2,1.5,8,back+.27,ink)
   for(let i=0;i<4;i++){
     const h=(main?4.15:3.88)-i*.128
