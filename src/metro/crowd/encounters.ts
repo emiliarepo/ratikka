@@ -15,12 +15,15 @@ import { inspector, paper, wayfinding, cleaner } from './routines.js';
 import { welcome, sleepy, bun, bike } from './waiting.js';
 import { student, iceCream, berries, chanterelles } from './harvest.js';
 import { skates, mittens, gifts } from './winter.js';
+import { bakery, soup, yoyo, floorball, pizza } from './day.js';
+import { boots, sled, glasses, fan, reflector } from './weather.js';
 
 const acts = {
   kantele, inspector, paper, wayfinding, cleaner, welcome, sleepy, bun, bike, student, iceCream,
   berries, chanterelles, skates, mittens, gifts,
   violin, mirror, choir, supporters, keepUps, juggle, glider, plant, pinwheel, books, parcel, tram,
   buckets, flowers, instantPhoto, luggage, scarf, thermos, balloons, parasol, skis, star,
+  bakery, soup, yoyo, floorball, pizza, boots, sled, glasses, fan, reflector,
 };
 export type Act = keyof typeof acts;
 
@@ -33,6 +36,7 @@ export function programme(place: Place, ctx: GateContext): Act | null {
   const pick = (options: readonly Act[]) => pickMoment(options, place.key, hour);
   if (isGateOpen({ fromHour: 21, toHour: 6 }, ctx)) {
     if (slot === 2 || slot === 5 || slot === 3) return null;
+    if (slot === 7 && (hour >= 21 || hour < 1)) return 'pizza';
     return pick(platform ? ['sleepy', 'thermos', 'luggage', 'welcome'] : ['sleepy', 'cleaner', 'wayfinding', 'welcome']);
   }
   if (slot === 2 || (slot === 5 && platform)) return null;
@@ -51,7 +55,19 @@ export function programme(place: Place, ctx: GateContext): Act | null {
     if (season === 'summer') return 'pinwheel';
     return 'scarf';
   }
-  if (slot === 7 && hour < 9) return platform ? first : 'thermos';
+  if (slot === 6) {
+    if (weather === 'rain' && !platform) return 'boots';
+    if (weather === 'snow' && season === 'winter' && !platform) return 'sled';
+    if (weather === 'mist') return 'glasses';
+    if (weather === 'clear' && season === 'summer' && hour >= 11 && hour < 18) return 'fan';
+    if (weather === 'overcast' && season !== 'summer' && (hour < 9 || hour >= 16)) return 'reflector';
+  }
+  if (slot === 7) {
+    if (hour < 10) return pick(['bakery', platform ? first : 'thermos']);
+    if (hour < 14) return pick(['soup', 'bun']);
+    if (hour < 17) return pick(['yoyo', 'welcome']);
+    if (!platform) return pick(['floorball', 'bike']);
+  }
   if (slot === 6 || slot === 7) {
     if (hour < 10) return pick(['paper', 'bun', 'wayfinding', 'inspector']);
     if (hour < 15) return pick(['kantele', 'wayfinding', 'bun', 'inspector', platform ? 'welcome' : 'bike']);
