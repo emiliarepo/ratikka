@@ -427,6 +427,10 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
       strip(.954,.052,dark)
       if(extended){
         strip(.597,.036,metal)
+        const z=d-side*.105
+        quad([west,ys+.901,z],[inner,ye+.901,z],[inner,ye+.95,z],[west,ys+.95,z],metal)
+        quad([west,ys+.95,z],[inner,ye+.95,z],[inner,ye+.95,z+side*.047],[west,ys+.95,z+side*.047],0xd2d4d0)
+        for(const x of [west,(west+inner)/2,inner])box(x,stepY(i,x,b)+.896,d-side*.055,.045,.04,.113,metal)
         if((i%2===1)===(side<0))
           glass.quad([west,ys+.08,d],[inner,ye+.08,d],[inner,ye+.937,d],[west,ys+.937,d],0x749296)
       }
@@ -442,6 +446,16 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
     if(i%2===0){
       const y=riser(i+1),u=b===south?nearW:northWest,m=(lower+upper)/2
       box(u+.08,y+.92,m,.092,.057,lower-upper+half*2-.21,metal)
+      if(extended){
+        const w=lower-upper-half*2+.21
+        box(west,y+.902,m,.051,.048,w,metal)
+        for(const z of [upper-half+.105,lower+half-.105]){
+          box((u+west)/2,y+.902,z,west-u-.08,.048,.047,metal)
+          box(u+.066,y+.86,z,.13,.063,.048,metal)
+        }
+        for(const offset of [.08,.14,.2])box(west-offset,y+.006,m,.03,.004,lower-upper+half*2-.36,0xe2d6af)
+        if(!i)box(inner,y+rise+.902,m,.051,.048,w,metal)
+      }
       for(const d of [lower,upper]){
         box(u+.079,y+.91,d,.151,.064,.06,metal)
         box(u+.06,y+1.94,d,.125,.31,.61,dark)
@@ -542,6 +556,13 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
         box(x-.09,y+.09,z,.13,.14,.118,metal)
         box(u-.46,y+2.49,v+d*.645,.11,.049,1.17,light)
         box(u-.516,y+.049,v+d*.57,1.13,.011,1.091,0x464342)
+      }
+      for(const x of [u-1.11,u-.014,u+.103])box(x,y+.059,v,.042,.008,2.28,metal)
+      for(const d of [-1,1]){
+        const z=v+d*1.099
+        box(u-.185,y+.059,z,.064,2.403,.062,dark)
+        box(u-.224,y+.87,z,.065,.491,.039,0xcac9be)
+        box(u-.205,y+.066,z,.047,.18,.074,metal)
       }
       box(u-.081,y+2.66,v,.17,.62,2.68,dark)
       panel(u-.17,v,1,0,y+2.721,2.55,.423,['A','Hermannin rantatie','Hermanstads strandväg','↑'])
