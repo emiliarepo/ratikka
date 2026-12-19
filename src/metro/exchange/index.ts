@@ -1,13 +1,13 @@
 import {seed as hash} from '../../life/kit.js'
 import {ramp,type Person} from '../crowd/cast.js'
 import {rigs} from '../crowd/rig.js'
-import {M300_DOORS,M300_WIDTH,type createM300,type M300Pose,type M300Side} from '../m300/index.js'
+import {M300_DOORS,M300_WIDTH,type createMetroTrain,type M300Pose,type M300Side} from '../m300/index.js'
 import {doorSeconds,dropOffOnly,outOfService,type MetroFrame,type MetroService} from '../service.js'
 
 interface Car {
   direction:0|1
   frame:MetroFrame
-  model:Pick<ReturnType<typeof createM300>,'door'>
+  model:Pick<ReturnType<typeof createMetroTrain>,'door'>
 }
 interface Rider extends Person {
   lane:number
@@ -121,6 +121,19 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
     const dt=Math.max(0,clock-previous)
     previous=clock
     batch.begin()
+    const liningUp=new Map<M300Pose,number>()
+    function atDoor(bay:Bay,door:M300Pose){
+      const p=bay.sill,dx=door.x-p.x,dz=door.z-p.z
+      const gap=Math.hypot(dx,dz),step=1.35*dt
+      if(gap>step+.001){
+        p.x+=dx*step/gap
+        p.z+=dz*step/gap
+        liningUp.set(p,Math.atan2(dx,dz))
+        return false
+      }
+      Object.assign(p,door)
+      return true
+    }
     function draw(p:Rider,sill:M300Pose,side:M300Side,u:number,boarding:boolean,doors=1){
       const m=crossing(u,p.lane,boarding,p.scale)
       const sign=side==='right'?-1:1
@@ -136,7 +149,12 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
         m.walking=.43*Math.sin(Math.PI*turn)
         m.step=turn*4*Math.PI
       }
-      batch.draw(p,m,clock,Math.atan2(sign*tz,-sign*tx)+sign*m.turn+pivot*Math.PI,position,eye)
+      const along=liningUp.get(sill)
+      if(along!==undefined){
+        m.walking=1
+        m.step=clock*6.2
+      }
+      batch.draw(p,m,clock,along??(Math.atan2(sign*tz,-sign*tx)+sign*m.turn+pivot*Math.PI),position,eye)
     }
     const active=new Set<string>()
     const boarding=new Map<Rider,{u:number;sill:M300Pose;doors:number}>()
@@ -155,7 +173,8 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
       for(const [j,seat] of seats.entries()){
         const bay=f.stop===undefined?undefined:platforms[direction][f.stop].bays[j]
         if(seat.call?.bay!==bay)seat.call=undefined
-        if(bay&&!seat.call&&f.doors>=.9)seat.call=visit(seat,bay,clock,f.doors,dropOff)
+        if(bay&&!seat.call&&atDoor(bay,model.door(doors[j],bay.side))&&f.doors>=.9)
+          seat.call=visit(seat,bay,clock,f.doors,dropOff)
         const call=seat.call
         if(call){
           advance(call,seat,clock,dt,f.doors)
