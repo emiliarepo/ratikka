@@ -8,8 +8,8 @@ from shapely import Polygon
 
 from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
-from .facades import consolidate
-from .perustus import fit
+from .facades import RENDER_EXCLUDED, consolidate
+from .perustus import FITTED, SPECIAL, fit
 from .leikkaus import collapsed, replacement
 
 CUSTOM = {73877:'paanu',73878:'paanu',324:'station',401:'ateneum',310:'teatteri'}
@@ -63,6 +63,14 @@ def prism(p,low,high):
         r=np.roll(top,-1,axis=0)
         result.extend((np.stack((bot,top,r),axis=1),np.stack((bot,r,np.roll(bot,-1,axis=0)),axis=1)))
     return np.concatenate(result)
+
+
+USE_FINISH = {
+    'Paikoitustalo': 'garage',
+    'Pienteollisuusrakennus': 'works',
+    'Lämpökeskus': 'works',
+    'Päiväkoti': 'campus',
+}
 
 
 def style(f):
@@ -169,6 +177,11 @@ class Buildings:
         if custom:
             item['landmark']=custom
         self.city.counts["buildingFaces"] += fit(self.city,f,item,origin)
+        # Fit uses the original style to decide whether to shift a buried plinth.
+        finish = USE_FINISH.get(f.get('tyyppi'))
+        if (finish and item['kind'] != 'small' and not custom and item['ratu'] not in FITTED
+                and f.id not in SPECIAL and f.id not in RENDER_EXCLUDED):
+            item['kind'] = finish
         self.by_tile[i,k].append(item)
         self.city.counts['mesh' if n else 'extrusion']+=1
         self.city.counts['buildingFaces']+=len(mesh)
