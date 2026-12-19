@@ -2,6 +2,7 @@ import {terminalLanding} from './terminal.js'
 import {hallMaterials,pillar,validator} from './materials.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {CanvasTexture,FrontSide,Group,Mesh,MeshBasicMaterial,Plane,ShapeUtils,SRGBColorSpace,Vector2,Vector3} from 'three'
+import {paint} from '../stations/finishes.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import {createEscalator,escalatorSpeed} from '../escalator/index.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
@@ -50,7 +51,7 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   const flat=(b:Batch,u:number,U:number,v:number,V:number,h:number,tint:number)=>
     b.quad([u,h,v],[U,h,v],[U,h,V],[u,h,V],tint)
 
-  const textures=hallMaterials(narinkkaWorld)
+  const textures=hallMaterials(narinkkaWorld,'east')
   const ceiling=E+3.77
   for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
     const A=plan[a],B=plan[b],C=plan[c]
@@ -64,6 +65,11 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
     const v=eastVestibule+d*eastVestibuleHalf
     structural.box(.026,E,v,.18,2.89,.135,iron)
     face(glazing,[0,v],[0,eastVestibule+d*2.38],E+.16,E+2.65,cyan)
+    structural.box(.101,E+.055,v,.122,2.733,.036,0xb7b8b2)
+    structural.box(.075,E+2.805,eastVestibule+d*1.665,.122,.47,.561,0x293d45)
+    for(const h of [.11,1.06,2.53])structural.box(.078,E+h,v+d*.218,.081,.058,.448,0x949695)
+    structural.box(.048,E+2.643,eastVestibule+d*.979,.172,.074,1.958,0x252a30)
+    flat(finish,.033,.115,eastVestibule+d*.148,eastVestibule+d*1.832,E+2.64,light)
   }
   face(structural,[0,doorA],[0,doorB],E+2.78,ceiling,iron)
   for(let i=1;i<plan.length;i++){
@@ -167,14 +173,14 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   }
   sign(.059,eastVestibule,E+2.72,true,'M    Kamppi · Kampen','D   Narinkka / Narinken')
   sign(-.076,eastVestibule,E+2.72,false,'D    Ulos / Utgång','Narinkka / Narinken')
-  sign(lip+.23,v0,E+2.61,true,'↖   M     Metro     M   ↘','Metrolaituri / Metroplattform','#46505a',1.11)
-  sign(lip-1.01,v0,E+1.77,false,'D    Ulos / Utgång','Narinkka  ·  E-taso','#334b5d',1.52)
+  sign(lip+.23,v0,E+2.68,true,'↑   M    Metro    M   ↓','Metrolaituri / Metroplattform','#46505a',1.11)
+  sign(lip-.38,v0,E+2.54,false,'D    Ulos / Utgång','Narinkka  ·  E-taso','#334b5d',1.24)
   sign(k.start-.38,k.centre,E+2.46,false,'K   Kaukoliikenne','Fjärrtrafik · 1–35','#494264',1.74)
   sign(k.end+.45,k.centre,k.deck+2.49,false,'K    1–35','Kaukoliikenne / Fjärrtrafik','#574467',1.64)
   structural.box(k.end+.49,k.deck+2.48,k.centre,.072,.50,3.31,iron)
   for(const s of [-1,1])structural.box(k.end+.49,k.deck+2.98,k.centre+s*1.35,.03,.69,.03,iron)
   sign(k.end+.53,k.centre,k.deck+2.49,true,'E    Metro','Narinkka / Narinken','#0076ab',1.64)
-  sign(eastToe-1.04,v0,M+2.78,false,'D    Narinkka','Ulos / Utgång · E-taso','#334b5d',1.51)
+
   if(lift){
     sign(-40.8,40.50,E+2.91,true,'M    Hissi / Hiss','E-taso · Matkakeskus','#334b5d',1.74)
     sign(-87.48,40.06,E+2.91,true,'M    Hissi / Hiss','Metrolaituri · Metroplattform','#334b5d',1.75)
@@ -189,16 +195,44 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   board(-47.5,26.8,true,3.31,'platform')
   if(lift){
     board(-92.85,33.9,true,3.1,'lift')
+    const gates=typeof document==='undefined'?undefined:paint(512,128*15,c=>{
+      c.textBaseline='middle'
+      for(let i=0;i<15;i++){
+        const y=(14-i)*128
+        c.fillStyle='#19202e';c.fillRect(0,y,512,128)
+        c.fillStyle='#007ac9';c.fillRect(7,y+6,117,116)
+        c.fillStyle='#f6fbfb';c.font='bold 80px Arial';c.fillText(String(41+i),17,y+68,96)
+        c.font='bold 36px Arial';c.fillText('Lähiliikenne',148,y+43)
+        c.font='32px Arial';c.fillText('Närtrafik',148,y+88)
+      }
+    })
+    const gate=new Batch(narinkkaWorld,gates)
     for(let i=0;i<15;i++){
       const u=-87+i*3.2
       const v=43.09+(u+94)*.019
-      finish.box(u,E+.12,v,3.17,2.4,.11,0x243546)
-      finish.box(u,E+.33,v-.06,3.02,1.9,.05,[0x417084,0x436575,0x365568][i%3])
-      for(const x of [u-1.47,u,u+1.47])finish.box(x,E+.17,v-.12,.06,2.26,.051,0x8e9497)
-      finish.box(u,E+2.55,v-.07,3.19,.47,.12,0x0078b8)
-      finish.box(u,E+3.06,v-.13,3.12,.06,.22,0xfff6df)
-      sign(u,42.31,E+2.56,true,String(41+i),'Lähiliikenne / Närtrafik','#0076ab',.68)
+      structural.box(u,E,v,3.17,2.54,.18,0x27323c)
+      finish.box(u,E+.093,v-.107,3.02,2.178,.05,[0x415460,0x48515a,0x36434d][i%3])
+      for(const x of [u-1.47,u-.84,u,u+.84,u+1.47])finish.box(x,E+.04,v-.156,.059,2.37,.063,0xa69d91)
+      for(const h of [.3,.97,2.201])finish.box(u,E+h,v-.175,2.98,.049,.036,0xbcbbb6)
+      finish.box(u,E+2.3,v-.098,2.02,.55,.18,0x191c24)
+      finish.box(u,E+3.06,v-.131,3.12,.079,.253,0x8e877e)
+      const l=v-.201
+      gate.quad([u+.945,E+2.333,l],[u-.945,E+2.333,l],[u-.945,E+2.806,l],[u+.945,E+2.806,l],
+        0xffffff,undefined,1,.97/15,(i+.015)/15)
+      flat(finish,u-1.36,u+1.36,v-.251,v-.133,E+3.049,0xfff8ec)
+      for(let j=0;j<12;j++)flat(finish,u-.021,u+.021,v-.37-j*.17,v-.273-j*.17,E+.012,0xbcb8b1)
+      if(i%3===0){
+        finish.box(u,E+2.453,v-.86,.101,.48,.673,0x161b23)
+        finish.box(u,E+2.933,v-.86,.031,.837,.031,0x636468)
+        for(const s of [-1,1]){
+          const x=u+s*.056
+          gate.quad([x,E+2.47,v-.86+s*.31],[x,E+2.47,v-.86-s*.31],
+            [x,E+2.917,v-.86-s*.31],[x,E+2.917,v-.86+s*.31],0xffffff,undefined,.247,.97/15,(i+.015)/15)
+        }
+      }
     }
+    const releaseGates=gate.finish(group)
+    free.push(()=>{releaseGates();gates?.dispose()})
     for(let v=24;v<37;v+=1.2){
       finish.box(-89.11,E+.13,v,.065,2.71,1.16,0x9a775e)
       for(let j=0;j<10;j++)finish.box(-89.18,E+.18,v-.54+j*.12,.079,2.58,.074,0xcba278)
@@ -229,10 +263,18 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
     finish.box(lip+.32,E+2.31,v0+d*1.33,.033,.079,.063,d===1?0xee3d28:0x26ce79)
     structural.box(lip+1.32,E,v0+d*rail*1.5,.087,1.04,.087,0x858681)
   }
-  for(const u of [-51.6,-47.71]){
-    for(let i=0;i<21;i++)finish.box(u,E+.14,20+i*.1,.085,2.55,.069,0xc9945e)
-    finish.box(u,E+2.71,21,.14,.26,2.13,0xc72d22)
-    finish.box(u,E+2.99,21,.17,.057,2.13,0xfff2d3)
+  for(const v of [18.43,19.33]){
+    structural.box(-53.11,E,v,.71,2.02,.872,0x005cab)
+    finish.box(-52.74,E+.097,v,.048,.449,.86,0xd6d9cd)
+    finish.box(-52.744,E+.553,v,.042,1.34,.864,0x006fbe)
+    finish.box(-52.702,E+.728,v+.12,.057,.089,.51,0x333739)
+    finish.box(-52.692,E+1.024,v+.18,.091,.333,.363,0x142232)
+    finish.box(-52.642,E+1.05,v+.18,.017,.278,.303,0x47809f)
+    for(let i=0;i<3;i++)finish.box(-52.628,E+1.114+i*.071,v+.18,.012,.023,.189,0xa0e6f4)
+    finish.box(-52.694,E+.987,v-.217,.057,.223,.126,0x41494b)
+    finish.box(-52.671,E+1.069,v-.217,.039,.08,.113,0xb6b8ad)
+    sign(-52.684,v,E+1.488,true,'Liput  Biljetter  Tickets','HSL    HRT','#007ac9',.432)
+    textures.shadow(-52.723,v,E+.016,.94,.68)
   }
   free.push(panels.finish(group),signs.finish(group))
   const escalator=createEscalator({run,rise,width:rail*3,quality,lanes:3})
@@ -249,6 +291,17 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   // Pale ribbed lining at both ends, darker exposed rock in the middle.
   // The visible yellow outer ceramic stays at the E mouth only; no source
   // photo or individual artwork panels have been put into the game.
+  const grain=typeof document==='undefined'?undefined:paint(256,256,c=>{
+    c.fillStyle='#b8b7b2';c.fillRect(0,0,256,256)
+    let seed=217
+    for(let i=0;i<40000;i++){
+      seed=Math.imul(seed,1664525)+1013904223>>>0
+      c.fillStyle=seed%2?'#ffffff45':'#20202538'
+      c.fillRect(seed>>>24,seed>>>8&255,1+(i%3),1)
+    }
+    c.fillStyle='#615c5a62';c.fillRect(0,0,256,2);c.fillRect(0,0,2,256)
+  })
+  const lining=new Batch(narinkkaWorld,grain)
   const N=quality==='high'?Math.ceil(run/.52):Math.ceil(run/.82)
   for(let i=0;i<N;i++){
     const d=i*run/N,r=(i+1)*run/N,lo=eastHeight(d),hi=eastHeight(r),rock=d>13&&d<32
@@ -263,9 +316,9 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
     for(let j=0;j<18;j++){
       const t=Math.PI*j/18,a=Math.PI*(j+1)/18
       const raw=rock&&j<5||rock&&j>12
-      const shade=(angle:number)=>.35+.59*Math.sin(angle)**2
-      const value=raw?[0x706655,0x827967,0x625d4d][(i+j)%3]:d<3.1?0xd4d3c8:white
-      structural.quad(ring(d,t),ring(r,t),ring(r,a),ring(d,a),value,[shade(t),shade(t),shade(a),shade(a)])
+      const shade=(angle:number)=>.48+(.84+.16*Math.cos(d*.55))*Math.sin(angle)**2
+      const value=raw?0xb5a98b:d<3.1?0xd4d3c8:white
+      lining.quad(ring(d,t),ring(r,t),ring(r,a),ring(d,a),value,[shade(t),shade(t),shade(a),shade(a)])
       if(i%3===0)finish.quad(ring(d,t,-.028),ring(d+.064,t,-.028),ring(d+.064,a,-.028),ring(d,a,-.028),0x72695f)
       if(j===3||j===14)finish.quad(ring(d,t,-.038),ring(r,t,-.038),ring(r,t+.035,-.038),ring(d,t+.035,-.038),light)
       if(d<3.1)finish.quad(ring(d,t,.103),ring(r,t,.103),ring(r,a,.103),ring(d,a,.103),[0xb49a52,0xcdb071,0xc1a965][(i+j)%3])
@@ -273,6 +326,8 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
     finish.quad([lip-d,lo+arcTop-.036,v0-.048],[lip-r,hi+arcTop-.036,v0-.048],
       [lip-r,hi+arcTop-.036,v0+.048],[lip-d,lo+arcTop-.036,v0+.048],light)
   }
+  const releaseLining=lining.finish(group)
+  free.push(()=>{releaseLining();grain?.dispose()})
   for(let i=0;i<24;i++){
     const a=Math.PI*i/24,b=Math.PI*(i+1)/24
     const rimAt=(angle:number,r:number):Point=>[lip+.16,E+(3.44+r)*Math.sin(angle),v0+(rim+r)*Math.cos(angle)]
@@ -294,8 +349,33 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   }
   flat(structural,lip+.045-.18,lip+.71,v0-rim,v0+rim,E-.009,stone)
   flat(structural,eastToe-3.4,eastToe+.018,v0-rim,v0+rim,M-.013,stone)
-  flat(structural,eastToe-3.4,eastToe,v0-rim,v0+rim,M+3.38,white)
-  for(const v of [v0-rim,v0+rim])face(structural,[eastToe,v],[eastToe-2.94,v],M-.079,M+3.38,0x9d9d91)
+  const passageTop=M+3.45
+  flat(structural,eastToe-3.4,eastToe,v0-rim,v0+rim,passageTop,0x33373a)
+  for(const v of [v0-rim,v0+rim]){
+    face(structural,[eastToe,v],[eastToe-3.4,v],M-.079,passageTop,0x303438)
+    const side=v<v0?1:-1
+    const base=eastToe-3.26
+    for(const d of [.051,.131]){
+      const z=v+side*d
+      face(glazing,[base,z],[base+.91,z],M+.08,M+2.36,0xaac1c6)
+      for(const u of [base,base+.91])structural.box(u,M+.025,z,.054,2.36,.047,0xb8b9b1)
+      for(const h of [.06,.984,2.31])structural.box(base+.455,M+h,z,.91,.057,.044,0xb3b6b0)
+    }
+    for(let i=0;i<5;i++){
+      const u=eastToe-3.4+i*.68
+      finish.box(u+.335,M+.05,v+side*.014,.653,3.36,.018,0x414347)
+      finish.box(u+.34,M+.025,v+side*.018,.68,.116,.037,0x9c9b95)
+    }
+  }
+  for(let i=0;i<18;i++){
+    const a=ring(run,i*Math.PI/18),b=ring(run,(i+1)*Math.PI/18)
+    structural.quad(a,b,[b[0],passageTop,b[2]],[a[0],passageTop,a[2]],0x26282a)
+  }
+  for(const side of [-1,1])for(const offset of [.58,1.67,2.77]){
+    const u=eastToe-offset,v=v0+side*1.63
+    finish.box(u,M+3.398,v,.23,.055,.23,iron)
+    flat(finish,u-.08,u+.08,v-.08,v+.08,M+3.392,0xfffcf4)
+  }
 
   free.push(textures.finish(group))
   const dispose=structural.finish(group),releaseGlass=glazing.finish(group)

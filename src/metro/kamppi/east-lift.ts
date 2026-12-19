@@ -1,5 +1,6 @@
 import {CanvasTexture,Group,Plane,SRGBColorSpace,Vector3} from 'three'
 import {paint} from '../stations/finishes.js'
+import {exitBoard} from '../stations/wayfinding.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {servedLift} from '../access/vertical-lift.js'
 import type {StationContact} from '../access/walk-surface.js'
@@ -134,6 +135,29 @@ export function createNarinkkaMetroLift(u0=eastLiftU){
     D.box(u0+.87,y+3.11,face+1.4,2.77,.05,.17,0xfff7dc)
     for(let i=0;i<34;i++)D.box(u0-.91+i*.104,y+.18,face+recess-.095,.086,2.12,.035,0xad815e)
     D.box(u0+.83,y+2.42,face+recess-.102,3.59,.204,.044,0xc93222)
+    D.box(callU,y,face+.012,eastLiftU-eastOtherLiftU-2*width,3.16,.093,wall)
+    const edge=u0-width-.083,end=face+recess
+    const turn=typeof document==='undefined'?undefined:paint(1024,176,c=>
+      exitBoard(c,0,176,['D','Narinkka','Narinken'],'→',0,1024,176,true))
+    const plates=new Batch(narinkkaWorld,turn)
+    for(const side of [false,true]){
+      const span=side?u0+2.77-edge:recess+depth*2
+      const p=(s:number,h:number,inset:number):Point=>side?[edge+s,y+h,end+inset]:[edge-inset,y+h,end-span+s]
+      const strip=(a:number,b:number,h:number,top:number,d:number,tint:number)=>{
+        D.quad(p(a,h,d),p(b,h,d),p(b,top,d),p(a,top,d),tint,[.64,.65,1,1])
+      }
+      strip(0,span,0,.72,.01,0xd3c0aa)
+      strip(0,span,.72,2.38,.011,0x443425)
+      for(let s=.014;s<span-.06;s+=.088)strip(s,s+.06,.74,2.37,.024,0xba9270)
+      strip(0,span,2.38,2.62,.015,0xfffcf0)
+      strip(0,span,2.62,2.86,.015,0xd91f20)
+      strip(0,span,2.86,3.16,.015,0x2a292c)
+      const m=span*.5
+      strip(m-1.45,m+1.45,2.34,2.9,.026,0x28272d)
+      plates.quad(p(m-1.4,2.38,.038),p(m+1.4,2.38,.038),p(m+1.4,2.86,.038),p(m-1.4,2.86,.038),0xffffff)
+    }
+    const drop=plates.finish(group)
+    free.push(()=>{drop();turn?.dispose()})
   }
   const inRecess=(u:number,y:number,v:number)=>partner&&Math.abs(y-eastPlatform)<.13&&
     u>u0-.73&&u<u0+2.13&&v>=face&&v<face+recess-.33

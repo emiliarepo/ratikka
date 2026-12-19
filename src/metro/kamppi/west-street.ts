@@ -1,4 +1,6 @@
 import {blueGlass,hallMaterials,pillar,validator} from './materials.js'
+import {healthBoard} from './graphics.js'
+import {paint} from '../stations/finishes.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {westLiftGallery} from './west-lift.js'
 import {joinStationContact} from '../access/street-portal.js'
@@ -58,7 +60,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
   const rect=(a:XY,b:XY,y:number,h:number,tint:number,batch=structural)=>{
     batch.quad([a[0],y,a[1]],[b[0],y,b[1]],[b[0],h,b[1]],[a[0],h,a[1]],tint,[.78,.82,1,.94])
   }
-  const textures=hallMaterials(kamppiWorld)
+  const textures=hallMaterials(kamppiWorld,'west')
   const roof=high+3.77
   for(const [a,b,c] of ShapeUtils.triangulateShape(kamppiWestHall.map(p=>new Vector2(...p)),[])){
     const p=(i:number):Point=>{const [s,d]=kamppiWestHall[i];return [s,kamppiHallY(s,d)+.006,d]}
@@ -118,24 +120,36 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
       structural.box(u[0],y,u[1],.042,2.62,.038,metal)
     }
   }
-  const cobalt=blueGlass(),wall=new Batch(kamppiWorld,cobalt,undefined,([s,y])=>[(s+9.56)/5.712,(y-high)/3.77])
-  const blue=(s:number):XY=>[s,-5.64+.053*(s+7)**2]
-  for(let i=0;i<34;i++){
+  const cobalt=blueGlass(),wall=new Batch(kamppiWorld,cobalt,undefined,([s,y])=>[(s+9.56)/7.224,(y-high)/3.77])
+  const blue=(s:number):XY=>[s,-5.64+.043*(s+6.78)**2+.129*Math.max(0,Math.abs(s+6.78)-1.48)**2]
+  for(let i=0;i<43;i++){
     const s=-9.56+i*.168,a=blue(s),b=blue(s+.168)
     const p=(a:XY,y:number):Point=>[a[0],high+y,a[1]]
-    const shine=(k:number)=>.64+.41*Math.sin(k*.37)**6+(k%7===0?.37:0)
+    const shine=(k:number)=>1.08+.33*Math.sin(k*.37)**6+(k%7===0?.41:0)
     wall.quad(p(a,.09),p(b,.09),p(b,3.75),p(a,3.75),cobalt?0xffffff:0x25538a,
       [shine(i)*.45,shine(i+1)*.45,shine(i+1),shine(i)])
     rect(a,b,high,high+.09,0xffedc4)
-    if(i%6===0)structural.box(s,high,a[1]+.014,.016,3.76,.025,0x829397)
+    if(i%6===0)structural.box(s,high,a[1]+.014,.012,3.76,.025,0x637682)
+    if(i%3===0){
+      const d=a[1]+.187
+      structural.box(s,roof-.09,d,.091,.092,.084,0x383c46)
+      structural.quad([s-.038,roof-.099,d-.032],[s+.038,roof-.099,d-.032],[s+.038,roof-.099,d+.032],[s-.038,roof-.099,d+.032],light,[2,2,2,2])
+    }
     const v:XY=[a[0],a[1]+.022],w:XY=[b[0],b[1]+.022]
     rect(v,w,high+.09,high+3.75,0x29416c,glazing)
-    if(i>7&&i<19){
+    if(i>4&&i<22){
       rect(v,w,high+2.42,high+2.49,0x9f4d57,glazing)
       rect(v,w,high+2.37,high+2.42,0xe6e1d4,glazing)
     }
     if(i%3===0)textures.shadow(s,a[1],high+.014,.94,.87)
   }
+  const health=typeof document==='undefined'?undefined:paint(1024,176,healthBoard)
+  const badge=new Batch(kamppiWorld,health)
+  structural.box(-4.52,high+2.807,-3.81,3.45,.627,.112,0x141923)
+  badge.quad([-6.2,high+2.82,-3.743],[-2.84,high+2.82,-3.743],[-2.84,high+3.42,-3.743],[-6.2,high+3.42,-3.743],0xffffff)
+  for(const s of [-5.91,-3.15])structural.box(s,high+3.43,-3.81,.022,.34,.022,0x32353b)
+  const releaseBadge=badge.finish(group)
+  frees.push(()=>{releaseBadge();health?.dispose()})
   const releaseWall=wall.finish(group)
   frees.push(()=>{releaseWall();cobalt?.dispose()})
   for(const s of [-14.45,-11.4,-7.85,-5.14]){
@@ -162,7 +176,27 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
   board(-11.68,-7.5,[-westV,westU],2.97,['A','Salomonkatu','Salomonsgatan','↑'])
   board(-19,8.56,[westU,westV],2.83,['B','Runeberginkatu','Runebergsgatan','↑'])
   board(-13.1,12.86,[westV,-westU],2.98,['C','Kampinkuja','Kampgränden','↑'])
-  for(const door of kamppiWestDoors)signs.entrance(kamppiThreshold(door),door.label)
+  for(const {d,remote,planar,half} of aprons){
+    const sill=kamppiThreshold(d)
+    if(d.label==='A'){
+      const [s,v]=planar(remote,0)
+      signs.entrance({...sill,point:kamppiWorld([s,d.y,v])},d.label)
+      for(const side of [-1,1]){
+        for(let i=0;i<4;i++){
+          const a=planar(i*remote/4,side*(half-.018)),b=planar((i+1)*remote/4-.013,side*(half-.018))
+          rect(a,b,d.y+.13,d.y+2.42,0x697778)
+          rect(a,b,d.y+.79,d.y+.848,0xb6b8b2)
+          rect(a,b,d.y+2.44,d.y+2.88,0x929b99)
+        }
+        structural.box(d.s+side*.744,d.y+2.935,d.d-1.08,.089,.036,1.67,0x8c8a83)
+        flat(d.s+side*.744-.036,d.s+side*.744+.036,d.d-1.85,d.d-.31,d.y+2.931,light)
+      }
+    }else signs.entrance(sill,d.label)
+    for(const k of [-1,1]){
+      const post=planar(-.133,k*(half+.063))
+      structural.box(post[0],d.y,post[1],.086,2.52,.087,0x778686)
+    }
+  }
   frees.push(panels.finish(group),signs.finish(group))
   for(let s=-15.3;s< -1.3;s+=.91)for(let d=-5.4;d<7.8;d+=.91){
     if(!kamppiInHall(s,d)||!kamppiInHall(s+.91,d)||!kamppiInHall(s,d+.91))continue
@@ -184,24 +218,35 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
   escalator.group.rotation.y=Math.atan2(westV,-westU)
   group.add(escalator.group)
   const n=Math.ceil(run/(quality==='high'?.42:.74))
-  const wallTop=(s:number,d:number)=>height(s)+3.54+.145*Math.sin(s*.66)+.085*(d/1.7)**2
+  const wave=(s:number)=>.21*Math.cos(.58*s)-.47*Math.exp(-(((s-6)/1.44)**2))
+  const wallTop=(s:number,d:number)=>height(s)+3.42+wave(s)+.087*(d/1.7)**2
   for(let i=0;i<n;i++){
     const u=i*run/n,v=(i+1)*run/n,a=height(u),b=height(v)
     structural.quad([u,a-.24,-edge],[v,b-.24,-edge],[v,b-.24,edge],[u,a-.24,edge],0x55585b)
     for(const side of [-1,1]){
       const d=side*edge
-      structural.quad([u,a-.24,d],[v,b-.24,d],[v,b+3.78,d],[u,a+3.78,d],dark,[.47,.49,1.08,1.05])
+      const lightFall=(s:number,h:number)=>.36+(h===1.63?.62:.18)*(.39+.61*Math.cos(1.7*s)**4)
+      for(const [lo,hi] of [[-.24,1.63],[1.63,4.14]]){
+        structural.quad([u,a+lo,d],[v,b+lo,d],[v,b+hi,d],[u,a+hi,d],0x38383c,
+          [lightFall(u,lo),lightFall(v,lo),lightFall(v,hi),lightFall(u,hi)])
+      }
       const q=d-side*.012
       structural.quad([u,a+.21,q],[v,b+.21,q],[v,b+.284,q],[u,a+.284,q],0x949c9b)
       if(i%(quality==='high'?4:3)===1){
-        structural.box(u,a+1.93,d-side*.135,.12,.078,.20,0x24292b)
-        structural.box(u,a+1.99,d-side*.224,.094,.047,.032,light)
+        structural.box(u,a+1.95,d-side*.103,.082,.057,.206,0x24292b)
+        const cylinder=(t:number,l:number):Point=>[u+.069*Math.cos(t),a+1.86+l+.033*Math.sin(t),d-side*(.179+.53*l-.065*Math.sin(t))]
+        for(let j=0;j<8;j++){
+          const a=j*Math.PI/4,b=a+Math.PI/4
+          structural.quad(cylinder(a,0),cylinder(b,0),cylinder(b,.195),cylinder(a,.195),0x21222a)
+          const centre:Point=[u,height(u)+2.055,d-side*.282]
+          structural.quad(cylinder(a,.195),cylinder(b,.195),centre,centre,0xfff9df,[2,2,2,2])
+        }
       }
     }
     for(let j=0;j<12;j++){
       const l=-edge+j*edge/6,r=l+edge/6,p=(s:number,d:number):Point=>[s,wallTop(s,d),d]
       const strip=j<2||j>=10
-      const illumination=(s:number)=>.85+.32*Math.cos(s*.71)
+      const illumination=(s:number)=>strip?.47+.24*Math.cos(s*.71):1.24+.52*Math.cos(s*.71)
       const surface=strip?structural:textures.wave
       surface.quad(p(u,l),p(v,l),p(v,r),p(u,r),strip?0x514f53:ceil,
         [illumination(u),illumination(v),illumination(v),illumination(u)])
@@ -209,18 +254,48 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
         [v,wallTop(v,l+.019)-.006,l+.019],[u,wallTop(u,l+.019)-.006,l+.019],0xc0beb9)
     }
   }
+  const frieze=typeof document==='undefined'?undefined:paint(1024,192,c=>{
+    const night=c.createLinearGradient(0,0,0,192)
+    night.addColorStop(0,'#705584');night.addColorStop(1,'#243752')
+    c.fillStyle=night;c.fillRect(0,0,1024,192)
+    for(let i=0;i<240;i++){
+      const x=i*4.4
+      c.lineWidth=1+i%4;c.strokeStyle=['#ffd696','#dba0ac','#bde3de','#5a9fbf'][i%4]
+      c.beginPath();c.moveTo(x,193)
+      c.bezierCurveTo(x-71*Math.cos(i),124,x+77*Math.sin(i),83,x+29*Math.cos(i),119*Math.cos(i*.32)**2);c.stroke()
+    }
+  })
+  const panel=new Batch(kamppiWorld,frieze)
+  const y=height(7.5)+2.433
+  structural.box(7.5,y,0,.24,.782,4.57,0x494553)
+  for(const side of [-1,1]){
+    const x=7.5+side*.126
+    panel.quad([x,y+.035,side*2.25],[x,y+.035,-side*2.25],[x,y+.734,-side*2.25],[x,y+.734,side*2.25],0xffffff)
+  }
+  const releasePanel=panel.finish(group)
+  frees.push(()=>{releasePanel();frieze?.dispose()})
   // Existing native platform owns the floor between the two tracks. Only
   // the small apron/head liner joins it, without coplanar surfacing.
   flat(run-.02,platformS,-edge,edge,low-.012,0xc2c2b9)
+  for(const t of [-1.5,-.5,.5,1.5]){
+    const d=t*lane
+    structural.box(run+.69,low,d,.116,.981,.128,0xb7b9b8)
+    structural.box(run+.69,low+.987,d,.154,.193,.149,0x343338)
+    structural.box(run+.771,low+1.083,d,.019,.032,.102,t<0?0x67ebae:0xfd472d)
+  }
   textures.wave.quad([run,low+3.48,-edge],[platformS,low+3.48,-edge],[platformS,low+3.48,edge],[run,low+3.48,edge],0xf4eee7)
   for(const d of [-edge,edge]){
     const trim=d-Math.sign(d)*.016
-    for(const [a,b,color] of [[-.06,.72,0xafaa9e],[.72,2.28,0x4c3b2b],[2.28,2.61,0xf5ebd6],[2.61,2.93,0xd22d1e],[2.93,3.48,0x161519]])
+    for(const [a,b,color] of [[-.06,.72,0xafaa9e],[.72,2.34,0x4c3b2b],[2.34,2.58,0xf5ebd6],[2.58,2.82,0xd22d1e],[2.82,3.48,0x161519]])
       rect([run,d],[platformS,d],low+a,low+b,color)
     for(let i=0;i<42;i++){
       const s=run+i*.079
-      rect([s,trim],[s+.054,trim],low+.76,low+2.26,0xa07e5d)
+      rect([s,trim],[s+.054,trim],low+.76,low+2.31,0x957f68)
     }
+  }
+  for(let i=0;i<12;i++){
+    const a=-edge+i*edge/6,b=a+edge/6
+    structural.quad([run,low+3.48,a],[run,low+3.48,b],[run,wallTop(run,b),b],[run,wallTop(run,a),a],dark)
   }
   for(const s of [run+.5,platformS-.6])for(const d of [-2.9,-1.45,0,1.45,2.9]){
     structural.box(s,low+3.452,d,.13,.027,.13,0x34363a)
@@ -245,7 +320,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
     sign(...kamppiDoorFascia(door,true),door.y+2.60,'Ulos / Utgång',door.label+'   '+door.name)
   }
   sign([-.26,-2.92],[-.26,2.92],high+2.88,'M   Kamppi · Kampen','Metrolaituri / Metroplattform')
-  sign([run+.125,2.96],[run+.125,-2.96],low+2.98,'Ulos / Utgång','A  Salomonkatu   B  Runeberginkatu   C  Kampinkuja')
+
   const lifts=westLiftGallery(group,structural)
   frees.push(textures.finish(group),textures.wave.finish(group))
   const freeMesh=structural.finish(group),freeGlass=glazing.finish(group)
@@ -287,6 +362,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
     return lifts.contains(p)||lifts.corridor(s,d)&&Math.abs(y-low)<.18||shoulder(s,d)&&Math.abs(y-height(s))<.25||
       Math.abs(y-kamppiHallY(s,d))<.27&&(kamppiInHall(s,d)||!!inApron(s,d))
   }
+  const vestibule=aprons[0]
   const vertex=(a:number)=>a.toFixed(7)
   const poly=kamppiWestHall.map(([a,b],i)=>{
     const [c,d]=kamppiWestHall[(i+1)%kamppiWestHall.length]
@@ -298,7 +374,9 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
     if(x!==undefined&&z!==undefined&&(x>-852||x+span< -901||z>180||z+span<132))return ''
     return '{vec2 p=worldPos.xz-vec2(-871.841780,147.323519);float s=dot(p,vec2('+
       vertex(westU)+','+vertex(westV)+')),v=dot(p,vec2('+vertex(-westV)+','+vertex(westU)+'));bool inside=false;'+
-      poly+'if((inside||s> -5.2&&s< -2.8&&v>3.5&&v<8.06||s>-.018&&s<8.38&&abs(v)<3.415)&&worldPos.y>16.15&&worldPos.y<20.38)discard;}'
+      poly+'if((inside||abs(s-('+vertex(vestibule.d.s)+'))<'+vertex(vestibule.half)+
+      '&&v>'+vertex(vestibule.d.d-vestibule.remote)+'&&v<'+vertex(vestibule.d.d)+
+      '||s> -5.2&&s< -2.8&&v>3.5&&v<8.06||s>-.018&&s<8.38&&abs(v)<3.415)&&worldPos.y>16.15&&worldPos.y<20.38)discard;}'
   }
   const streetMove=(from:Point,x:number,z:number)=>{
     const [s,,v]=kamppiLocal([x,from[1],z]),a=inApron(s,v)

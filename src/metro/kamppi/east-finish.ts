@@ -1,6 +1,7 @@
 import type {Group} from 'three'
 import {paint} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
+import {eastHallContains,eastHallWithLift} from './east-lift-fit.js'
 import {eastHalf,eastHall,eastHead,eastLevel,eastV,eastVestibule,inEastHall,narinkkaWorld} from './east-fit.js'
 
 type XZ=readonly [number,number]
@@ -37,13 +38,15 @@ export function finishKamppiEastHall(group:Group,quality:'high'|'light',withLift
 
   // Continuous framing, etched strips, and warm display shelves. They
   // are shallow recess cues on the existing partition, not false exits.
-  for(let i=1;i<eastHall.length;i++){
-    const [u,v]=eastHall[i],[a,b]=eastHall[(i+1)%eastHall.length]
-    if(withLift&&i>=3&&i<=6||(a===lip&&u===lip)||(i>=8&&i<=14)||i===eastHall.length-1)continue
+  const walls=withLift?eastHallWithLift:eastHall
+  for(let i=1;i<walls.length-1;i++){
+    const [u,v]=walls[i],[a,b]=walls[i+1]
+    const original=i-(walls.length-eastHall.length)
+    if(withLift&&i>=3&&i<=7||(a===lip&&u===lip)||(original>=8&&original<=14))continue
     const span=Math.hypot(a-u,b-v)
     if(span<2.6)continue
     const dx=(a-u)/span,dz=(b-v)/span
-    const inside=inEastHall((u+a)*.5-dz*.10,(v+b)*.5+dx*.10)?1:-1,nx=-dz*inside,nz=dx*inside
+    const inside=eastHallContains(walls,(u+a)*.5-dz*.10,(v+b)*.5+dx*.10)?1:-1,nx=-dz*inside,nz=dx*inside
     const p=(at:number,y:number,d=.018):Point=>[u+at*dx+nx*d,y,v+at*dz+nz*d]
     const rect=(l:number,r:number,y:number,Y:number,tint:number,d=.018)=>
       detail.quad(p(l,y,d),p(r,y,d),p(r,Y,d),p(l,Y,d),tint)
@@ -81,7 +84,7 @@ export function finishKamppiEastHall(group:Group,quality:'high'|'light',withLift
     detail.quad([...A],[...B],[B[0],E+3.765,B[2]],[A[0],E+3.765,A[2]],0xb7b2a1)
   }
   const center=lip+2.87
-  const path=(theta:number,r:number,h:number):Point=>[center+Math.cos(theta)*r*1.17,E+h,V+Math.sin(theta)*r]
+  const path=(theta:number,r:number,h:number):Point=>[center+Math.cos(theta)*r*1.03,E+h,V+Math.sin(theta)*r]
   for(let i=0;i<64;i++){
     const a=Math.PI*i/32,b=Math.PI*(i+1)/32
     for(const [u,v,h,H,tint,l,r] of [[0,1.52,3.719,3.72,0x806956,.37,.85],[1.52,2.1,3.72,3.721,0xfff0cc,.4,1.55],
@@ -91,19 +94,29 @@ export function finishKamppiEastHall(group:Group,quality:'high'|'light',withLift
       if([A,B,C,D].every(([u,,v])=>inEastHall(u,v)))detail.quad(A,B,C,D,tint,[l,l,r,r])
     }
   }
+  for(let i=1;i<12;i++){
+    const a=i*Math.PI/12
+    const bolt=path(a,2.695,3.445)
+    detail.box(bolt[0],bolt[1],bolt[2],.067,.04,.067,0x927f69)
+    detail.box(lip+.174,E+3.56*Math.sin(a),V+2.677*Math.cos(a),.039,.044,.043,0x454239)
+  }
+  for(const x of [lip+.16,lip+.298]){
+    detail.box(x,E+2.289,V,.076,.064,3.66,0x373837)
+    detail.box(x,E+2.342,V,.088,.035,3.52,0xc9c9bf)
+  }
   for(const s of ring){
     detail.box(lip+.305,E+2.324,V+s*1.33,.038,.125,.19,0x22252c)
     detail.box(lip+.332,E+2.369,V+s*1.33,.024,.047,.09,s<0?0x4ae8a6:0xff2916)
     for(let i=0;i<3;i++)detail.box(lip+1.54,E+.017,V+s*(.13+i*.81),2.88,.006,.026,0xd8d5c9)
   }
   const sun=typeof document==='undefined'?undefined:paint(256,256,c=>{
-    c.fillStyle='#755023';c.fillRect(0,0,256,256)
+    c.fillStyle='#786339';c.fillRect(0,0,256,256)
     for(let i=0;i<16;i++)for(let j=0;j<16;j++){
       c.save()
-      c.translate(i*16+8,j*16+8)
-      c.rotate(.31*Math.sin(i+3*j))
+      c.translate(i*16+8+1.29*Math.sin(j),j*16+8+1.19*Math.sin(i))
+      c.rotate(.16*Math.sin(i+3*j))
       c.fillStyle='#ac792e';c.fillRect(-7,-6,14,14)
-      c.fillStyle=['#e7be4f','#eac44c','#ffda62','#cfa143'][(i*3+j*j)%4]
+      c.fillStyle=['#cda94b','#cfb862','#eac150','#c6a45c'][(i*3+j*j)%4]
       c.fillRect(-7,-7,14,13)
       c.restore()
     }
@@ -113,7 +126,7 @@ export function finishKamppiEastHall(group:Group,quality:'high'|'light',withLift
     const [x,z]=eastHall[i],[u,v]=eastHall[i+1]
     const p=(s:number,h:number):Point=>[x+(u-x)*s+.033,E+h,z+(v-z)*s+.039]
     const w=Math.hypot(u-x,v-z)
-    ceramic.quad(p(0,.15),p(1,.15),p(1,2.68),p(0,2.68),sun?0xf9edd7:0xdcbf59,[.44,.69,1.09,.83],w/1.26,2)
+    ceramic.quad(p(0,.15),p(1,.15),p(1,2.68),p(0,2.68),sun?0xf9edd7:0xdcbf59,[.44,.69,1.09,.83],w/.79,3.2)
   }
   const trim=ceramic.finish(group)
   // Tactile strips stay out of the escalator comb and preserve its metal
