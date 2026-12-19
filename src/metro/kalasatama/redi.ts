@@ -5,7 +5,7 @@ import {concourseSigns} from '../access/concourse-signs.js'
 import {createLiftCar} from '../access/lift-car.js'
 import {inPassage,passage,passageCarry,passageEscalators,passageFloor,section,type Plan} from '../access/passage.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {upper,shops,street,southStreet,rediTransfers,transferFloor} from './transfer.js'
+import {upper,shops,street,southStreet,rediTransfers,transferFloor,shopDisplays} from './transfer.js'
 
 const firstComb=47.75,secondComb=49.35
 const banks=[
@@ -19,32 +19,32 @@ const cabin=([x,y,z]:Point):Point=>[-z,y,x]
 const grade=(v:number)=>3.741+.229*Math.max(0,Math.min(1,(-v-19)/5))
 
 const guides=[
-  ['to21','↑','21   Itäväylä','Österleden  /  Keskusta','bus'],
-  ['to22','↑','22   Itäväylä','Österleden  /  Itään','bus'],
-  ['right22','→','22   Itäväylä','Österleden  /  Itään','bus'],
-  ['left22','←','22   Itäväylä','Österleden  /  Itään','bus'],
-  ['toMetro','↑','Metro   C   D','Kalasatama  /  Fiskehamnen','M'],
-  ['rightMetro','→','Metro   C   D','Kalasatama  /  Fiskehamnen','M'],
-  ['leftMetro','←','Metro   C   D','Kalasatama  /  Fiskehamnen','M'],
+  ['to21','↑','21   Keskusta','Itäväylä   /   Centrum','bus'],
+  ['to22','↑','22   Itään','Itäväylä   /   Österut','bus'],
+  ['right22','→','22   Itään','Itäväylä   /   Österut','bus'],
+  ['left22','←','22   Itään','Itäväylä   /   Österut','bus'],
+  ['toMetro','↑','Metro   C   D','Kalasatama   Fiskehamnen','M'],
+  ['rightMetro','→','Metro   C   D','Kalasatama   Fiskehamnen','M'],
+  ['leftMetro','←','Metro   C   D','Kalasatama   Fiskehamnen','M'],
   ['leftStreet','←','Kalasatamankatu','Fiskehamnsgatan',null],
   ['rightStreet','→','Kalasatamankatu','Fiskehamnsgatan',null],
-  ['leftWest','←','2   Keskusta  /  Centrum','Sköne    ·    Hissi D','M'],
-  ['rightEast','→','1   Itään  /  Österut','Stadi    ·    Hissi C    ·    21','M'],
+  ['leftWest','←','2   Keskusta','Centrum   /   Hissi D','M'],
+  ['rightEast','→','1   Itään','Österut   /   Hissi C   /   21','M'],
   ['street','↑','Kalasatamankatu','Fiskehamnsgatan',null],
-  ['toDlift','↑','Hissi D    Metro länteen','Hiss D   /   Västerut','lift'],
-  ['toClift','←','Hissi C    Metro itään','Hiss C  /  Österut    ·    21','lift'],
-  ['rightClift','→','Hissi C    Metro itään','Hiss C  /  Österut    ·    21','lift'],
-  ['rightDlift','→','Hissi D    Metro länteen','Hiss D  /  Västerut','lift'],
+  ['toDlift','↑','D   Metro länteen','Hiss D   /   Västerut','lift'],
+  ['toClift','←','C   Metro itään','Hiss C   /   Österut   /   21','lift'],
+  ['rightClift','→','C   Metro itään','Hiss C   /   Österut   /   21','lift'],
+  ['rightDlift','→','D   Metro länteen','Hiss D   /   Västerut','lift'],
   ['south','↑','3   Itäväylä   22','2   Metro   C / D','lift'],
 ] as const
-const plates=['ramp','down','routes','reverse','upC','upD','toC','toD','window','deli','cafe','floor','directory','gallery',
-  'liftC','liftD','skone','stadi','b','cd','metro','clothes','info','liftA','bay21','bay22','lines21','lines22',...guides.map(([id])=>id)] as const
+const plates=['ramp','down','routes','reverse','upC','upD','toC','toD','floor','directory','gallery',
+  'liftC','liftD','badgeD','badgeC','levels','skone','stadi','b','cd','metro','info','liftA','bay21','bay22','lines21','lines22',...guides.map(([id])=>id)] as const
 const panelHeight=Math.floor(4096/plates.length)
 export type Plate=typeof plates[number]
 function retail(c:CanvasRenderingContext2D){
   c.scale(1,panelHeight/320)
   c.textBaseline='middle'
-  const cream='#fff7e2',brown='#392a2d',night='#151822',gold='#ffb442'
+  const cream='#fff7e2',night='#151822',gold='#ffb442'
   plates.forEach((plate,i)=>{
     const y=i*320
     function rect(x:number,h:number,w:number,d:number,t:string){
@@ -95,92 +95,28 @@ function retail(c:CanvasRenderingContext2D){
       if(icon)signSymbol(c,icon,159,y+20,131)
       c.textAlign='left'
       const x=icon?322:165
-      text(label,x,59,'bold 71px',987-x)
-      text(detail,x,125,'48px',987-x,'#ededeb')
+      text(label,x,57,'bold 82px',987-x)
+      text(detail,x,128,'55px',987-x,'#ededeb')
       c.restore()
       return
     }
-    if(plate==='clothes'){
-      const shade=c.createLinearGradient(0,y,0,y+320)
-      shade.addColorStop(0,'#44423e')
-      shade.addColorStop(.24,'#f3dbb6')
-      shade.addColorStop(.79,'#c7a781')
-      shade.addColorStop(1,'#655749')
-      c.fillStyle=shade
-      c.fillRect(0,y,1024,320)
-      for(const x of [70,570]){
-        for(const d of [0,373]){
-          rect(x+d,95,5,183,night)
-          rect(x+d-23,273,56,4,night)
-        }
-        rect(x,105,378,4,night)
-        for(let i=0;i<13;i++){
-          const a=x+23+i*27,h=80+i*31%53
-          rect(a,106,4,18,brown)
-          rect(a-7,118,16,13,brown)
-          const fabric=['#9b7952','#3d4c50','#a23d32','#607c80','#ead5c4','#9d8b63','#e8c89f'][(i*3+x)%7]
-          rect(a-22,127,45,h,fabric)
-          rect(a-28,133,56,28+i%3*13,fabric)
-          rect(a-21,130,6,h-2,'#24162586')
-          rect(a-4,143,6,h-18,'#fffada21')
-          rect(a-16,127,28,2,cream)
-        }
-      }
-      rect(0,288,1024,32,'#8e3f22')
-      return
-    }
     if(plate==='info'){
-      rect(0,0,1024,320,'#e1f4fb')
-      rect(114,19,168,34,'#c72f35')
-      for(let j=0;j<2;j++){
-        const x=94+j*443
-        rect(x,94,384,76,j?'#d84f42':'#ca6153')
-        rect(x,170,384,19,night)
-        for(let k=0;k<6;k++)rect(x+19+58*k,117-k%2*13,49,47+k%2*13,'#fff9ee38')
-      }
-      for(const x of [112,422,736]){
-        rect(x,212,163,29,'#c52b36')
-        rect(x+19,215,125,23,'#e8ebea')
-        rect(x,247,165,3,'#454e56')
-      }
+      rect(0,0,1024,320,'#e1e8e8')
+      rect(0,0,1024,62,'#007ac9')
       c.textAlign='center'
-      text('R E D I',514,36,'bold 34px',324,night)
-      text('REDI-PARKKI',512,293,'bold 19px',380,brown)
-      return
-    }
-    if(plate==='window'){
-      rect(0,0,1024,320,'#e6e5e0')
-      rect(0,0,160,320,'#1d535e')
-      rect(790,0,234,320,'#cec3c3')
-      rect(790,226,234,94,'#5e2c32')
-      for(let j=0;j<3;j++){
-        rect(827,27+j*64,150,52,'#b4978c')
-        rect(842,29+j*64,101,46,'#593f43')
-      }
-      c.textAlign='left'
-      text('P A S S I K U V A T',212,94,'bold 52px',513,brown)
-      text('Passfoto  /  Passport photos',212,152,'bold 31px',473,night)
-      rect(212,211,113,6,'#ed573f')
-      return
-    }
-    if(plate==='cafe'||plate==='deli'){
-      const cafe=plate==='cafe'
-      rect(0,61,1024,259,cafe?'#5e3931':'#a16a49')
-      const bulbs=['#e59e61','#6a393a','#f7e7cf','#536364','#936c49','#c1ccad']
-      for(let j=0;j<4;j++){
-        for(let k=0;k<23;k++){
-          const x=k*44+6,v=j*44+120,h=10+(k*31+j*19)%28
-          rect(x,v-h,36,h,bulbs[(j*19+k*13+(cafe?3:5))%6])
-          rect(x+4,v-.7*h,28,.32*h,'#fcf3de87')
-          rect(x,v-h,36,2,'#fce5cc86')
-        }
-        rect(0,j*44+120,1024,6,brown)
-        rect(0,j*44+120,1024,2,cream)
-      }
-      rect(0,260,1024,60,brown)
-      for(let j=0;j<7;j++)rect(j*147,263,143,53,cafe?'#b47754':'#473735')
-      c.textAlign='center'
-      text(cafe?'K A H V I L A':'L O U N A S',512,32,'bold 53px',830,cafe?cream:gold)
+      c.save()
+      c.scale(4,1)
+      text('Metro',128,31,'bold 46px',223)
+      c.restore()
+      c.save()
+      c.scale(6,1)
+      signSymbol(c,'M',29,y+88,111)
+      c.restore()
+      c.save()
+      c.scale(4.6,1)
+      text('Kalasatama',111,233,'bold 37px',187,night)
+      text('Fiskehamnen',111,275,'31px',184,night)
+      c.restore()
       return
     }
     if(plate==='gallery'){
@@ -213,11 +149,24 @@ function retail(c:CanvasRenderingContext2D){
       text('R E D I',512,174,'900 296px',932,gold)
       return
     }
+    if(plate==='levels'){
+      rect(396,31,232,258,'#ffffff')
+      for(const i of [1,2,3])text(String(i),512+(i-2)*302,168,'bold 211px',208,i===2?night:cream)
+      return
+    }
+    if(plate==='badgeD'||plate==='badgeC'){
+      rect(0,0,1024,320,plate==='badgeC'?'#eb7700':'#00a4c7')
+      c.save()
+      c.scale(3.2,1)
+      text(plate.slice(-1),160,171,'bold 257px',240,'#ffffff')
+      c.restore()
+      return
+    }
     if(plate==='liftC'||plate==='liftD'||plate==='liftA'){
-      rect(0,0,268,320,plate==='liftC'?'#f78314':plate==='liftA'?'#78228e':'#198557')
+      rect(0,0,268,320,plate==='liftC'?'#eb7700':plate==='liftA'?'#78228e':'#198557')
       text(plate.slice(-1),132,171,'bold 269px',243)
-      text('Hissi   /   Hiss',638,92,'bold 106px',636)
-      text(plate==='liftA'?'1   2   3  Bussi 22':'1    2    3   Metro',639,235,'84px',636,gold)
+      text('Hissi   /   Hiss',642,93,'bold 106px',636)
+      text(plate==='liftA'?'3    Bussi 22':plate==='liftC'?'3    Metro  1   /   21':'3    Metro  2',642,232,'bold 91px',638,gold)
       return
     }
     if(plate==='skone'||plate==='stadi'){
@@ -244,29 +193,27 @@ function retail(c:CanvasRenderingContext2D){
       for(const i of [0,1]){
         const x=(plate==='routes'?i:1-i)*512
         signSymbol(c,x?'→':'←',x+5,y+22,85)
-        signSymbol(c,'lift',x+95,y+22,85)
-        signSymbol(c,'M',x+185,y+22,85)
-        text(i?'1   Itään':'2   Keskusta',x+389,41,'bold 42px',211)
-        text(i?'Stadi   /   Österut':'Sköne   /   Centrum',x+389,94,'33px',213)
+        signSymbol(c,'M',x+95,y+22,85)
+        text(i?'1   Itään':'2   Keskusta',x+342,42,'bold 53px',293)
+        text(i?'Österut   /   Hissi C':'Centrum   /   Hissi D',x+342,96,'40px',303)
       }
     }else if(plate==='upC'||plate==='upD'||plate==='toC'||plate==='toD'){
       const north=plate==='upC'||plate==='toC',up=plate==='upC'||plate==='upD'
       signSymbol(c,up?'↑':'→',11,y+17,99)
       signSymbol(c,'escalator',115,y+17,99)
       signSymbol(c,'M',219,y+17,99)
-      text(north?'C    Sköne    2    Keskusta':'D    Stadi    1    Itään',650,39,'bold 57px',590)
-      text(north?'Centrum   /   City centre':'Österut   /   Eastbound',650,97,'42px',591)
+      text(north?'2    Keskusta':'1    Itään',650,39,'bold 64px',590)
+      text(north?'Centrum    /    Sköne':'Österut    /    Stadi',650,98,'48px',590)
     }else{
       const landing=plate==='down'
       signSymbol(c,landing?'←':'↓',12,y+23,87)
       signSymbol(c,'bus',105,y+23,87)
-      text('22    Itäväylä',322,46,'bold 38px',239)
-      text(landing?'2. krs / Hissi A':'2. krs / 2nd floor',322,90,'28px',235)
+      text('22   Itään',322,40,'bold 49px',239)
+      text(landing?'Hissi A':'2. krs  /  A',322,94,'38px',235)
       signSymbol(c,'↓',454,y+23,87)
       signSymbol(c,'escalator',547,y+23,87)
-      text('Ulos    Exit',826,31,'bold 35px',302)
-      text('Kalasatamankatu',826,73,'bold 32px',313)
-      text('1. krs / 1st floor',826,108,'24px',282)
+      text('Ulos    Exit',826,39,'bold 51px',331)
+      text('Kalasatamankatu',826,94,'40px',339)
     }
     c.restore()
   })
@@ -279,6 +226,7 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
   group.rotation.y=-Math.atan2(.222,.975)
   const signs=concourseSigns(art,'Kalasatama','Fiskehamnen')
   const box=art.box.bind(art)
+  const showcase=shopDisplays(art,windows,quality)
   const flight=(x:number,end:number,z:number,y:number,to:number)=>{
     const axis:Plan=[Math.sign(end-x),0]
     return passage(section([x,z],axis,half),section([end,z],axis,half),y,to,{lanes:[-1,1],skirt:'glass'})
@@ -316,57 +264,54 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     box(x,y-.009,z,.118,.016,width-.07,white)
     for(const d of [-1,1])box(x,y+.422,z+d*width*.38,.026,ceiling-y-.422,.026,black)
   }
-  function inlay(a:number,b:number,z:number,y:number,swing:number){
-    const v=(t:number)=>z+swing*Math.sin(t*Math.PI*2)
-    const n=Math.ceil((b-a)*6)
-    for(let i=0;i<n;i++){
-      const u=a+i*(b-a)/n,w=u+(b-a)/n,f=v(i/n),g=v((i+1)/n)
-      art.quad([u,y+.005,f],[w,y+.005,g],[w,y+.005,g+.031],[u,y+.005,f+.031],i%3===0?0xcbd1d2:0x736d67)
+  function inlay(a:number,b:number,z:number,y:number,across=false){
+    for(const offset of [-.059,0,.059]){
+      const v=z+offset
+      const p=(u:number,w:number):Point=>across?[w,y+.008,u]:[u,y+.006,w]
+      art.quad(p(a,v),p(b,v),p(b,v+.027),p(a,v+.027),0x928a79)
     }
   }
   function tiles(a:number,b:number,l:number,r:number,y:number,joined:'near'|'far'|'none'='none'){
     const n=Math.ceil((b-a)/1.52),w=(b-a)/n
     box((a+b)/2,y-.13,(l+r)/2,b-a,.125,r-l,0x787777)
-    const shade=(x:number)=>.78+.115*Math.sin(1.7*x)+.12*Math.cos(.74*x)
+    const shade=(x:number)=>.76+.095*Math.sin(1.7*x)+.08*Math.cos(.74*x)
     const steps=[l,l+.31,l+.35*(r-l),l+.65*(r-l),r-.31,r]
     for(let i=0;i<n;i++){
       const x=a+i*w
       for(let j=1;j<steps.length;j++){
         const z=steps[j-1],v=steps[j]
         const glow=(k:number)=>k===0&&joined!=='near'||k===5&&joined!=='far'?.43:
-          k===1||k===4?1.23:.86+.24*Math.cos(k+x*.53)**4
+          k===1||k===4?1.08:.87+.19*Math.cos(k+x*.53)**4
         const f=glow(j-1),g=glow(j)
         tile.quad([x,y,z],[x+w,y,z],[x+w,y,v],[x,y,v],0xe8ddcf,
           [f*shade(x),f*shade(x+w),g*shade(x+w),g*shade(x)])
       }
     }
   }
-  function ceiling(a:number,b:number,l:number,r:number,y:number,mirror=a>0){
-    const n=Math.ceil((b-a)/4),w=(b-a)/n
-    box((a+b)/2,y,(l+r)/2,b-a,.16,r-l,0xaeaead)
-    if(!mirror)art.quad([a,y-.012,l],[b,y-.012,l],[b,y-.012,r],[a,y-.012,r],
-      0xe9e5db,[.62,.76,.62,.75])
+  function ceiling(a:number,b:number,l:number,r:number,y:number,dark=false){
+    const across=r-l>b-a,start=across?l:a,end=across?r:b
+    const width=across?b-a:r-l,mid=across?(a+b)/2:(l+r)/2
+    const n=Math.ceil((end-start)/6.7),w=(end-start)/n
+    const p=(u:number,v:number,h:number):Point=>across?[mid+v,y-h,u]:[u,y-h,mid+v]
+    const strip=(u:number,v:number,h:number,len:number,depth:number,colour:number)=>{
+      art.quad(p(u,v,h),p(u+len,v,h),p(u+len,v+depth,h),p(u,v+depth,h),colour)
+    }
+    const finish=dark?0x343338:y===7.27?0xe0d6bb:0xe9e5db
+    art.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],finish,[.63,.93,.69,.8])
+    for(const side of [-1,1]){
+      const v=side*(width/2-.16)
+      strip(start,v-.08,.013,end-start,.16,black)
+    }
     for(let i=0;i<n;i++){
-      const x=a+i*w,p=i%2?l+.28:r-.28,q=l+r-p
-      const d=(l+r)/2
-      box(x,y-.025,d,.028,.027,r-l,metal)
-      if(!mirror&&r-l>3){
-        const u=x+w*.54
-        for(const v of [l+.56,r-.56]){
-          box(u,y-.048,v,.207,.027,.207,black)
-          box(u,y-.054,v,.151,.008,.151,white)
-        }
+      const u=start+i*w,d=(i%2?.39:-.39)*width
+      if(!dark&&width>=3&&y!==7.27){
+        art.quad(p(u+.25*w,d,.015),p(u+.69*w,-d,.015),p(u+.69*w+.084,-d,.015),p(u+.25*w+.084,d,.015),0x6a6865)
       }
-      if(mirror){
-        for(const [j,color] of [0x384849,0x82766c,0x40464b,0x46484e,0x434247,0x686767,0x57727a,0x434645].entries()){
-          const u=l+j*(r-l)/8,v=u+(r-l)/8
-          art.quad([x,y-.024,u],[x+w,y-.024,u],[x+w,y-.024,v],[x,y-.024,v],
-            color,[.47,.86,.97,.56])
-        }
-        art.quad([x,y-.032,q],[x+w,y-.032,p],[x+w,y-.032,p+.059],[x,y-.032,q+.059],white,[2,2,2,2])
-        for(const v of [l+.104,r-.104])box(x+w/2,y-.044,v,w,.037,.072,black)
+      for(const side of [-1,1]){
+        const v=side*width*.295,x=u+w*(side>0?.36:.68)
+        strip(x-.105,v-.1,.029,.21,.2,black)
+        strip(x-.073,v-.063,.034,.146,.126,0xfffcf4)
       }
-      art.quad([x,y-.05,p],[x+w,y-.05,q],[x+w,y-.05,q+.105],[x,y-.05,p+.105],white,[2,2,2,2])
     }
   }
   function screen(a:number,b:number,z:number,y:number,h:number){
@@ -387,20 +332,17 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     const mid=(wall+edge)/2,h=top-shops
     const a=secondComb,b=59,w=b-a
     tiles(a,b,wall,edge,shops)
-    ceiling(a,b,wall,edge,top,false)
+    ceiling(a,b,wall,edge,top)
     box(a+w/2,shops,wall,w,h,.093,black)
     box(b,shops,mid,.115,h,edge-wall,black)
     panel(b-.064,shops+.34,mid,0,3.37,1.63,'directory')
     windows.quad([a,shops,wall],[a,shops,edge],[a,top,edge],[a,top,wall],glass)
     for(const z of [wall+.12,mid,edge-.09])box(a,shops,z,.117,h,.093,black)
     for(const y of [shops,shops+1.057,top-.12])box(a,y,mid,.097,.083,edge-wall,metal)
-    const displays:Plate[]=north?['clothes','gallery','clothes']:['gallery','cafe','deli']
-    for(const [i,display] of displays.entries()){
+    for(let i=0;i<3;i++){
       const x=a+(i+.5)*w/3
-      panel(x,shops+.19,wall+.056,w/3-.16,0,h-.51,display)
+      showcase(x,shops,wall+.65,w/3,0,h,.58)
       box(x,top-.28,wall+.146,w/3-.3,.029,.083,white)
-      box(x,shops+.09,wall+.312,w/3-.18,.54,.467,north?0xa58672:0x5c423e)
-      box(x,shops+.63,wall+.32,w/3-.13,.067,.56,0xd8bc98)
       box(x,top-.14,mid,.218,.14,.218,black)
       box(x,top-.15,mid,.163,.019,.163,white)
       if(north)continue
@@ -426,32 +368,22 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     tiles(23,30.29,wall,outer,shops)
     tiles(30.29,secondComb,wall,edge,shops)
     tiles(firstComb,secondComb,edge,outer,shops,'near')
-    ceiling(23,30.29,wall,outer,top,false)
-    ceiling(30.29,secondComb,wall,edge,top,false)
+    ceiling(23,30.29,wall,outer,top)
+    ceiling(30.29,secondComb,wall,edge,top)
     box(23,shops,(wall+outer)/2,.095,h,outer-wall,black)
     panel(23.057,shops+.34,z,0,-2.62,1.49,'directory')
-    if(side<0)box(36.175,shops,wall,26.35,h,.088,black)
-    else box(39.82,shops,wall,19.06,h,.088,black)
     for(let i=side<0?0:2;i<7;i++){
-      const x=24.88+i*3.747
-      box(x,shops,wall+.084,3.713,h-.145,.073,0x645651)
-      panel(x,shops+.14,wall+.13,3.6,0,h-.49,
-        (['clothes','clothes','window','gallery','deli','cafe','clothes'] as const)[i])
-      for(const d of [-1,1])box(x+d*1.72,shops,wall+.165,.053,h,.034,metal)
-      box(x,top-.31,wall+.16,3.65,.054,.072,white)
-      windows.quad([x-1.81,shops,wall+.18],[x+1.81,shops,wall+.18],
-        [x+1.81,top-.36,wall+.18],[x-1.81,top-.36,wall+.18],glass)
+      const width=(secondComb-23)/7
+      showcase(23+(i+.5)*width,shops,wall+.14,width,0,h,.88)
     }
     const mid=(wall+edge)/2
-    inlay(23.4,49,mid,shops,.41)
+    inlay(26.65,48.55,mid,shops)
+    inlay(mid,z,48.55,shops,true)
+    inlay(26.65,28.46,z,shops)
+    inlay(26.65,29.52,z,street)
+    inlay(59.46,60.05,z,street)
     shopWindow(edge,wall,top,side<0)
-    box(34.15,shops,edge,7.7,h,.116,0x41464a)
-    for(const d of [-1,1]){
-      const x=34.15+d*1.89
-      panel(x,shops+.24,edge-.065,-3.69,0,h-.54,d>0?'gallery':'clothes')
-      box(x,top-.24,edge-.089,3.42,.022,.054,white)
-      for(const offset of [-1.25,1.25])box(x+offset,shops,edge-.072,.042,h,.081,metal)
-    }
+    for(const d of [-1,1])showcase(34.15+d*1.925,shops,edge-.09,-3.85,0,h,.73)
     panel(23.057,shops+.41,mid,0,-3.47,1.48,'gallery')
     if(side<0)boardAtLevel(44.6,top-1.11,mid,3.1,'toC',top)
     const transferHeight=side>0?shops+2.04:shops+2.42,height=side>0?.208:.325
@@ -468,7 +400,7 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
       const v=z+d*1.22
       box(30.21,shops+.12,v,.047,h-.14,.383,0x494144)
       box(30.166,shops+.33,v,.053,1.49,.326,0xefe9de)
-      panel(30.134,shops+1.29,v,0,.292,.2,lift==='C'?'liftC':'liftD')
+      panel(30.134,shops+1.29,v,0,.292,.274,lift==='C'?'badgeC':'badgeD')
       for(let j=0;j<4;j++)box(30.126,shops+.93-.15*j,v,.02,.055,.253-j*.027,j?0x26456c:0xe8931a)
       box(30.077,shops+.022,v,.13,.033,.41,metal)
       for(let j=-1;j<2;j++)box(30.21+j*.072,shops+.014,v,.034,.008,.413,0xb0a17b)
@@ -485,9 +417,14 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     for(const d of [-1,0,1])box(28.985+d*.306,shops+.009,z,.072,.006,.47,0x35444b)
     for(const d of [-1,1])box(28.985+d*.153,shops+.009,z+d*.202,.311,.006,.066,0x35444b)
     if(side<0){
-      box(30.05,shops+2.25,z,.22,.46,3.01,0x16658a)
+      box(30.05,shops+2.25,z,.22,.46,3.01,black)
       box(29.92,shops+2.688,z,.064,.043,3.06,0x8cdfeb)
-      panel(29.93,shops+2.276,z,0,2.78,.41,'liftD')
+      panel(29.93,shops+2.276,z,0,1.82,.41,'levels')
+      for(const d of [-1,1]){
+        box(29.88,shops+2.244,z+d*1.271,.402,.475,.492,0x04c8dd)
+        panel(29.675,shops+2.25,z+d*1.271,0,.49,.465,'badgeD')
+        panel(29.88,shops+2.25,z+d*1.522,d*.402,0,.465,'badgeD')
+      }
       box(29.97,shops+2.24,z,.18,.04,2.95,white)
       for(const d of [-1,1]){
         box(30.15,shops+2.72,z+d*.73,.15,.93,1.42,0x435860)
@@ -502,7 +439,7 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
       panel(28.265,shops+2.025,z,0,1.82,.245,'liftC')
       panel(28.375,shops+2.025,z,0,-1.82,.245,'left22')
       box(30.18,shops+2.165,z,.136,.147,1.89,black)
-      panel(30.108,shops+2.174,z,0,.61,.129,'liftC')
+      panel(30.108,shops+2.174,z,0,.18,.129,'badgeC')
       for(const d of [-1,1])box(30.109,shops+2.184,z+d*.61,.021,.065,.51,white)
     }
     box(26.645,shops+2.27,outer,7.29,Math.max(.15,h-2.27),.15,black)
@@ -516,21 +453,10 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
   function skone(){
     tiles(32.3,38,skoneFront,skoneEdge,upper,'far')
     tiles(38,59,skoneFront,skoneEdge,upper)
-    ceiling(32.3,59,skoneFront,skoneEdge,17.29,false)
-    box(45.65,upper-.25,skoneFront,26.7,4.27,.086,0x463d3a)
+    ceiling(32.3,59,skoneFront,skoneEdge,17.29)
     box(59,upper,-27.71,.14,4.04,4.06,black)
     panel(58.912,upper+.52,-27.71,0,3.8,2.52,'gallery')
-    for(let i=0;i<7;i++){
-      const x=36.4+i*3.48
-      box(x,upper,skoneFront+.08,3.44,3.86,.091,i%3===0?0xcabab4:0x8e7970)
-      panel(x,upper+.16,skoneFront+.134,3.4,0,3.27,
-        (['gallery','window','clothes','clothes','deli','cafe','gallery'] as const)[i])
-      for(const d of [-1.62,1.62])box(x+d,upper,skoneFront+.18,.034,3.47,.05,metal)
-      windows.quad([x-1.65,upper,skoneFront+.19],[x+1.65,upper,skoneFront+.19],
-        [x+1.65,upper+3.41,skoneFront+.19],[x-1.65,upper+3.41,skoneFront+.19],glass)
-      box(x,upper+3.51,skoneFront+.19,3.45,.049,.12,white)
-      box(x,upper,skoneFront+.17,3.42,.09,.11,metal)
-    }
+    for(let i=0;i<7;i++)showcase(36.4+i*3.48,upper,skoneFront+.14,3.48,0,3.99,.77)
     const turn=(i:number,y:number):Point=>[34.66-2.18*Math.cos(Math.PI*i/32),y,skoneFront+3.9*(1-Math.sin(Math.PI*i/32))]
     box(32.315,upper,-27.71,.07,4,4.06,0xcebba8)
     column(32.77,-28.87,.31,0xebe4d9)
@@ -552,15 +478,9 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     box(32.527,upper,-28.08,.246,.86,1.72,0x514f4a)
     box(32.535,upper+.86,-28.08,.273,.072,1.76,0xb6aea7)
     for(const d of [-.57,.14])box(32.59,upper+.94,-28.06+d,.111,.166,.291,0x868682)
-    inlay(33,58.4,-27.61,upper,.72)
-    for(const a of [34.12,35.42]){
-      const edge=(t:number):Point=>[a+3.3*t,upper+.006,-22.79-4.82*t-.22*Math.sin(t*7)]
-      for(let j=0;j<46;j++){
-        const p=edge(j/46),q=edge((j+1)/46)
-        art.quad(p,q,[q[0]+.024,q[1],q[2]],[p[0]+.024,p[1],p[2]],j%3===0?0xc2bcb6:0x5c5a54)
-      }
-      box(a+.85,upper+3.91,-25.99,.045,.02,3.12,white)
-    }
+    inlay(35,58.4,-27.61,upper)
+    inlay(-27.61,-22.95,35,upper,true)
+    for(const a of [34.12,35.42])box(a+.85,upper+3.91,-25.99,.045,.02,3.12,white)
     for(const x of [38.21,46.17,54.32]){
       column(x,skoneEdge-.19,.158,0x303237)
       box(x,upper+1.36,skoneEdge-.378,.18,.23,.09,0xcc2622)
@@ -651,28 +571,19 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     box(20.55,street+.018,-8.63+sign*.617,1.09,.009,1.18,0x484441)
     box(21.54,street+.007,-8.63+sign*.6,.68,.007,1.19,0x383c3e)
   }
-  for(const z of [-9.48,-7.78])inlay(22.02,59.7,z,street,.54)
+  inlay(22.02,60.05,-8.63,street)
+  inlay(-24.2,-3.86,26.65,street,true)
+  inlay(-24.2,-3.86,60.05,street,true)
+  inlay((banks[1].wall+banks[1].z-half)/2,7,26.65,shops,true)
   boardAtLevel(42,street+2.93,-8.63,3.46,'toD')
-  for(const [x,z,plate] of [[30.17,-12.85,'gallery'],[30.17,-19.12,'gallery'],[63.88,-6.9,'gallery'],
-    [63.88,-12.04,'cafe'],[63.88,-14.97,'clothes']] as const){
-    box(x,street+.52,z,.17,2.45,2.84,black)
-    panel(x-.091,street+.57,z,0,2.73,2.35,plate)
-    box(x,street+3,z,.21,.057,2.86,white)
-  }
+  for(const z of [-12.85,-19.12])showcase(30.107,street,z,0,2.77,4.08,.111)
+  for(const z of [-6.9,-12.04,-14.97])showcase(63.817,street,z,0,2.77,4.08,.104)
   panel(23.19,street+1.14,-12.94,0,-2.77,1.24,'directory')
   for(const z of [-2.26,-28.21])box(61.5,street+4.08,z,5,10,.08,0x826f65)
   for(const [x,w] of [[26.64,7.28],[61.5,5]]){
     for(const z of [-3.86,-24.2])box(x,street+4.08,z,w,.16,3.68,0x737a7d)
   }
-  for(const z of [-17.2,-22.46]){
-    const x=23.192
-    box(x,street+.14,z,.079,3.54,4.76,black)
-    panel(x+.045,street+.34,z,0,-4.53,2.8,z< -20?'window':'deli')
-    for(const v of [-2.27,0,2.27])box(x+.091,street+.14,z+v,.041,3.37,.057,metal)
-    box(x+.094,street+3.16,z,.073,.046,4.49,white)
-    windows.quad([x+.124,street+.21,z-2.27],[x+.124,street+.21,z+2.27],
-      [x+.124,street+3.38,z+2.27],[x+.124,street+3.38,z-2.27],glass)
-  }
+  for(const z of [-17.2,-22.46])showcase(23.241,street,z,0,-5.26,4.08,.16)
   tiles(20,23,-11.3,-5.96,street)
   tiles(23,30.29,-28.2,-2.27,street)
   tiles(30.29,59,-11.3,-5.96,street)
@@ -681,29 +592,10 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
   for(const [l,r] of [[-11.3,-5.96],[-28.2,-26]]){
     ceiling(l===-11.3?20:23,64,l,r,7.27)
     for(const z of [l,r]){
-      const s=z===l?-1:1,depth=l===-11.3&&s<0?.68:.18
-      windows.quad([30.3,street,z],[59,street,z],[59,street+4.08,z],[30.3,street+4.08,z],0x75889a)
+      const s=z===l?-1:1
       for(let i=0;i<8;i++){
-        const x=32.09375+i*3.5875
-        const pane=(i+(s>0?1:0)+(l< -20?2:0))%8
-        const shop=(['window','cafe','gallery','clothes','clothes','deli','gallery','clothes'] as const)[pane]
-        box(x,street,z+s*(depth+.032),3.59,4.06,.049,black)
-        panel(x,street+.21,z+s*depth,-s*3.51,0,3.27,shop)
-        box(x,street,z,3.5875,.20,.13,black)
-        box(x,street+3.56,z,3.59,.48,.12,black)
-        box(x,street+3.50,z,3.4,.046,.16,white)
-        box(x-1.79,street,z,.118,4.07,.116,black)
-        for(const d of [-1,1])box(x+d*1.12,street,z,.04,3.55,.061,metal)
-        if(shop==='gallery'||shop==='window'||shop==='clothes')continue
-        box(x,street+.65,z+s*.068,3.38,.16,.13,0x875b38)
-        for(let j=0;j<6;j++){
-          const w=.12+(j*19+i)%4*.04
-          box(x-1.32+j*.52,street+.81,z+s*.098,w,.39-j%3*.081,.12,j%3===1?0xf9eed6:j%2?0xa46243:0x5d858a)
-        }
-        if(l===-11.3&&i%2===0){
-          box(x-1.63,street+2.76,z-s*.344,.08,.56,.63,black)
-          for(const d of [-1,1])panel(x-1.63+d*.046,street+2.79,z-s*.344,0,-d*.61,.5,'floor')
-        }
+        const w=3.5875,x=30.3+(i+.5)*w
+        showcase(x,street,z-s*.044,-s*w,0,4.08,l===-11.3&&s<0?.84:.19)
       }
     }
   }
@@ -713,15 +605,12 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     if(x===23)box(outside,street,-19.75,.11,4.08,16.9,0x827875)
     box(inside,street,-17.01,.11,4.08,11.42,0x574e4c)
     if(x===59){
-      for(const z of [-19.8,-16.3,-12.95]){
-        box(59.075,street+.43,z,.097,2.91,3.13,black)
-        panel(59.132,street+.49,z,0,-3.02,2.77,z< -19?'gallery':z< -16?'directory':'clothes')
-        box(59.16,street+3.33,z,.18,.058,3.06,white)
-        box(59.08,street+.07,z,.14,.18,3.13,metal)
-      }
+      for(const z of [-19.8,-12.95])showcase(59.154,street,z,0,-3.17,4.08,.088)
+      box(59.075,street+.43,-16.3,.097,2.91,3.13,black)
+      panel(59.132,street+.49,-16.3,0,-3.02,2.77,'directory')
     }
     for(let i=0;i<8;i++){
-      if(x===59&&i>=2&&i<=5)continue
+      if(x===23?i>=2:i<6)continue
       const u=outside+(x===23?.11:-.11)
       box(u,street+.14,-12.33-i*1.82,.095,3.8,1.79,i%2?0xa38d72:0xaa9279)
       box(u,street+3.46,-12.33-i*1.82,.15,.043,1.63,white)
@@ -738,17 +627,7 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     const s=z< -20?1:-1
     box(43.5,street,z,41,4.08,.073,0x8e8380)
     for(const [x,w] of [[26.59,7.16],[61.48,4.94]]){
-      const f=z+s*.069
-      box(x,street+.08,f,w,3.85,.052,0x342f2b)
-      for(const d of [-1,1]){
-        const u=x+d*w/4
-        panel(u,street+.24,f+s*.036,s*(w/2-.078),0,3.22,d===s?'clothes':'gallery')
-        box(u,street+3.52,f+s*.086,w/2-.12,.056,.073,white)
-      }
-      box(x,street+.12,f+s*.053,.065,3.59,.066,metal)
-      box(x,street+.04,f+s*.046,w,.17,.052,metal)
-      windows.quad([x-w/2,street+.19,f+s*.092],[x+w/2,street+.19,f+s*.092],
-        [x+w/2,street+3.53,f+s*.092],[x-w/2,street+3.53,f+s*.092],glass)
+      for(const d of [-1,1])showcase(x+d*w/4,street,z+s*.156,s*w/2,0,4.08,.11)
     }
   }
   boardAtLevel(24.28,street+2.55,-8.63,3.95,'routes')
@@ -760,7 +639,7 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     gallery(bank)
     const l=z-half,r=z+half
     tiles(32.3,38,l,r,upper,side<0?'near':'none')
-    ceiling(30.29,59,l,r,17.29)
+    ceiling(30.29,59,l,r,17.29,true)
     const inner=z-side*half
     for(const x of [30.29,59]){
       for(const d of [-1,1])box(x,street,z+d*1.394,.135,4.08,.159,0x686563)
@@ -783,7 +662,7 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
       }
     }
     box(33.05,upper,z+side*1.35,.93,2.25,.13,0xbec1bc)
-    panel(33.05,upper+.41,z+side*1.425,-side*.771,0,1.49,'info')
+    panel(33.05,upper+.41,z+side*1.425,side*.771,0,1.49,'info')
     box(33.05,upper+1.973,z+side*1.425,.153,.151,.02,black)
     box(33.05,upper+1.994,z+side*1.442,.035,.065,.016,white)
     box(33.05,upper+2.071,z+side*1.442,.035,.029,.016,white)
@@ -844,7 +723,7 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     }
     const end=63.74
     box(63.842,street+3.08,z,.178,11.02,3.48,0x38434a)
-    ceiling(59,end,l,r,17.29)
+    ceiling(59,end,l,r,17.29,true)
     for(const v of [l,r]){
       box((59+end)/2,7.27,v,end-59,10.02,.054,0x333e42)
       for(const x of [59.43,60.93,62.43]){
@@ -854,7 +733,7 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     }
     panel(63.925,street+.62,z,0,2.74,2.24,'directory')
     for(const v of [z-1.41,z+1.41])box(63.883,street+.12,v,.122,2.91,.082,black)
-    for(const [y,display] of [[7.67,'window'],[10.71,'gallery'],[13.83,'floor']] as const){
+    for(const [y,display] of [[7.67,'directory'],[10.71,'gallery'],[13.83,'floor']] as const){
       panel(end,y,z,0,2.83,2.68,display)
       box(end-.14,y-.217,z,.278,.194,2.98,black)
       box(end-.29,y-.165,z,.036,.083,2.86,white)
@@ -907,7 +786,7 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     }
     box(37.32,upper+.006,z,1.07,.009,1.95,0x424443)
     for(let j=0;j<19;j++)box(36.84+j*.053,upper+.015,z,.011,.002,1.9,0x555753)
-    for(const offset of [-1.12,1.12])inlay(32.3,37.87,z+offset,upper,.184)
+    inlay(32.91,36.69,z,upper)
     for(const v of [l,r]){
       if(v===l){
         screen(38,59,v,street,shops-street)
@@ -920,7 +799,7 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     screen(30.29,side>0?33.48:32.3,z+side*half,upper,3.99)
     if(side>0)screen(36.52,38,z+half,upper,3.99)
   }
-  rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay})
+  rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay,showcase})
   const frees=[art.finish(group),windows.finish(group,.22),signs.finish(group),panels.finish(group),()=>map?.dispose()]
   function floor(p:Point){
     const [x,y,z]=p
