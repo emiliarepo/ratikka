@@ -68,6 +68,28 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     renderer.render(triangle,screen)
   }
 
+  // Use the same target as the next frame. A different format or sample
+  // count can trigger a second round of pipeline compilation on Metal.
+  const scissor=new T.Vector4()
+  function warmStreet(quality:number) {
+    const target=renderer.getRenderTarget(),test=renderer.getScissorTest()
+    const shadow=renderer.shadowMap,{autoUpdate,needsUpdate}=shadow
+    renderer.getScissor(scissor)
+    try {
+      shadow.autoUpdate=shadow.needsUpdate=false
+      if(supported&&quality>=1&&!target)renderer.setRenderTarget(hdr)
+      renderer.setScissor(0,0,1,1)
+      renderer.setScissorTest(true)
+      renderer.render(scene,camera)
+    } finally {
+      renderer.setRenderTarget(target)
+      renderer.setScissor(scissor)
+      renderer.setScissorTest(test)
+      shadow.autoUpdate=autoUpdate
+      shadow.needsUpdate=needsUpdate
+    }
+  }
+
   function render(ctx:LightTime,quality=2) {
     if (!supported || quality < 1 || renderer.getRenderTarget()) {
       renderer.render(scene,camera)
@@ -116,5 +138,5 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     lights.dispose()
     for (const resource of [...targets,...fields,denoise,highlight,filter,finish,geometry]) resource.dispose()
   }
-  return {supported,render,resize,dispose}
+  return {supported,render,warmStreet,resize,dispose}
 }
