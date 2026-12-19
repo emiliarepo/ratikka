@@ -1,10 +1,11 @@
 import {M300_DOORS} from '../m300/geometry.js'
 import {Batch,type Point} from '../stations/frame.js'
+import {polished} from '../central/university-finishes.js'
 import {paint} from '../stations/finishes.js'
 import {islandDirectory} from '../stations/information.js'
 import type {PlatformInterior} from '../stations/interior.js'
 
-const sides=[-1,1],crown=7.52,ink=0x1b1c22,steel=0xc4c6cb
+const sides=[-1,1],crown=8.05,ink=0x1b1c22,steel=0xc4c6cb
 const plinths=[7,22,37,52,67,82],directories=[14.5,59.5]
 
 function paving({frame:{world,length,half},dots}:PlatformInterior){
@@ -22,7 +23,7 @@ function paving({frame:{world,length,half},dots}:PlatformInterior){
   const light=([x,,z]:Point)=>{
     const inset=half(x)-Math.abs(z)
     const pool=Math.cos(x*Math.PI/3.2)**4
-    const base=1.02+.1*pool+.06*Math.sin(z*1.6)+.49*Math.exp(-((inset-1.08)**2)/.73)
+    const base=.82+.12*pool+.045*Math.sin(z*1.6)+.63*Math.exp(-((inset-1.08)**2)/1.07)
     const shadow=(xs:number[],w:number,d:number)=>Math.max(...xs.map(u=>
       Math.exp(-((Math.max(0,Math.abs(x-u)-w)/.44)**2+(Math.max(0,Math.abs(z)-d)/.45)**2))))
     return base*(1-.79*shadow(plinths,1.36,.94)-.63*shadow(directories,.09,.43))
@@ -36,7 +37,7 @@ function paving({frame:{world,length,half},dots}:PlatformInterior){
     for(let j=0;j<bands.length+4;j++){
       const p=(x:number,k:number):Point=>[x,0,s*z(x,k)]
       const pts=[p(a,j),p(b,j),p(b,j+1),p(a,j+1)] as const
-      const color=j===1&&door?0x81645d:j>=bands.length+1&&plinths.some(x=>Math.abs(x-a)<1.9)?0x756f71:j===2?0xffdd66:0xd9d8da
+      const color=j===1&&door?0x6d6966:j>=bands.length+1&&plinths.some(x=>Math.abs(x-a)<1.9)?0x959193:j===2?0xffdd66:0xd9d8da
       const batch=j===2?dots:floor
       batch.quad(...pts,color,pts.map(light),2*(b-a),.54)
     }
@@ -45,7 +46,9 @@ function paving({frame:{world,length,half},dots}:PlatformInterior){
       floor.quad(p(a,0),p(b,0),p(b,.017),p(a,.017),0x726f67)
     }
   }
-  return {floor,map}
+  const [x,,z]=world([0,0,0]),[u,,v]=world([length,0,0])
+  const axis=[(u-x)/length,(v-z)/length]
+  return {floor,map,axis}
 }
 
 function relief({frame:{half,length},solid,rock,boards,sign,high}:PlatformInterior,s:number){
@@ -75,24 +78,24 @@ function relief({frame:{half,length},solid,rock,boards,sign,high}:PlatformInteri
     sign(edge(x+s*2.99,2.37,.352),edge(x-s*2.99,2.37,.352),.64,boards.ribbon(s,x,length))
   }
   const count=Math.round(length/.57),steps=high?10:6
-  const cool=[0x548ccd,0x91c6ff,0xb1ccff,0xb7d2f3,0x7890b4]
+  const cool=[0x6165d9,0x7e8ef9,0x777acc,0x746e94,0x3e395a]
   const profile=(t:number)=>cool[Math.round(4*t)]
   const back=(t:number)=>3.13+(crown-3.13)*t
   for(let k=0;k<4;k++)band(.018,back(k/4),back((k+1)/4),cool[k],cool[k+1])
   for(let i=0;i<count;i++){
     const x=(i+.5)*length/count
-    const skin=(t:number)=>.54+.34*t+.15*Math.sin(6.7*t-1.17)+.13*Math.sin(.53*x-3.8*t)+.06*Math.sin(.21*x+9*t)
+    const skin=(t:number)=>.61+.25*t+.17*Math.sin(5.8*t-1.21)+.16*Math.sin(.5*x-3.8*t)+.095*Math.sin(.21*x+9*t)
     const p=(t:number,u:number,d=skin(t))=>edge(x+u,back(t),d)
-    const shade=(t:number)=>.62+.46*Math.exp(-((t-.21)**2)/.085)+.14*Math.sin(.57*x+t*3)
+    const shade=(t:number)=>.37+.77*Math.exp(-((t-.18)**2)/.151)+.09*Math.sin(.57*x+t*3)
     for(let j=0;j<steps;j++){
       const a=j/steps,b=(j+1)/steps
       for(const k of sides){
         const d=k*.042
-        solid.quad(p(a,d,.018),p(a,d),p(b,d),p(b,d,.018),[profile(a),0xd3e6ff,0xdbe7ff,profile(b)],
-          [.26,shade(a),shade(b),.26])
+        solid.quad(p(a,d,.018),p(a,d),p(b,d),p(b,d,.018),[profile(a),0xe0e1fc,0xd8d7f0,profile(b)],
+          [.47,shade(a),shade(b),.47])
       }
-      const l=.76+.18*Math.cos(6.4*a+.2*x)
-      solid.quad(p(a,-.042),p(a,.042),p(b,.042),p(b,-.042),0xe8e5e3,[l,l*.72,l*.78,l])
+      const l=.88+.14*Math.cos(6.4*a+.2*x)
+      solid.quad(p(a,-.042),p(a,.042),p(b,.042),p(b,-.042),0xfff6ea,[l,l*.72,l*.78,l])
     }
     solid.quad(p(0,-.042),p(0,.042),p(0,.042,.018),p(0,-.042,.018),0xb6d6ff)
   }
@@ -103,18 +106,18 @@ function ceiling({solid,rock,high,frame:{length,half}}:PlatformInterior){
   const p=(x:number,z:number):Point=>[x,crown,z*(half(x)-.015)]
   rock.quad(p(0,-1),p(length,-1),p(length,1),p(0,1),0x222637,undefined,length/4,4)
   function drum(x:number,y:number,z:number,r:number){
-    const n=r>1?high?32:20:high?10:6
+    const n=r>.5?high?32:20:high?10:6
     const edge=(j:number,t:number,h:number):Point=>[x+r*t*Math.cos(j*2*Math.PI/n),h,z+r*t*Math.sin(j*2*Math.PI/n)]
     for(let j=0;j<n;j++){
-      const shade=.55+.45*Math.sin(j*6.28/n)**2
-      solid.quad(edge(j,1,y),edge(j+1,1,y),edge(j+1,1,crown),edge(j,1,crown),0x14141e,[shade,shade,.46,.54])
+      const shade=.64+1.23*Math.sin(j*6.28/n)**2
+      solid.quad(edge(j,1,y),edge(j+1,1,y),edge(j+1,1,crown),edge(j,1,crown),0x1b1b25,[shade,shade,.56,.63])
       solid.quad(edge(j,1,y),edge(j+1,1,y),edge(j+1,.78,y+.037),edge(j,.78,y+.037),0x545861,[.18,.22,shade,.92])
       solid.quad(edge(j,.78,y+.037),edge(j+1,.78,y+.037),[x,y+.037,z],[x,y+.037,z],0xf1fbff,[.81,.81,1.5,1.5])
     }
   }
-  for(const x of plinths)drum(x,4.54,0,1.12)
+  for(const x of plinths)drum(x,4.54,0,.98)
   for(const s of sides){
-    for(const z of [1.77,4.49])box(length/2,crown-.11,s*z,length,.11,.08,0x535569)
+    for(const z of [1.77,4.49])box(length/2,crown-.11,s*z,length,.11,.12,0x95949e)
     for(let i=0;i<30;i++){
       const x=(i+.5)*length/30
       drum(x,crown-.82,s*3.13,.14)
@@ -132,8 +135,7 @@ function ceiling({solid,rock,high,frame:{length,half}}:PlatformInterior){
     }
     panel(-w,w,0,4.24,0x262834)
     panel(-w,w,4.24,crown,0xd6d2c8)
-    for(let i=-3;i<=3;i++){
-      const z=2.06*i
+    for(const z of [-5.59,-3.56,-1.53,1.53,3.56,5.59]){
       for(let j=0;j<20;j++){
         const at=(k:number,r:number,d:number):Point=>[x+f*d,5.57+r*Math.cos(k*Math.PI/10),z+r*Math.sin(k*Math.PI/10)]
         solid.quad(at(j,.43,.031),at(j+1,.43,.031),at(j+1,.33,.13),at(j,.33,.13),0x737372)
@@ -142,14 +144,27 @@ function ceiling({solid,rock,high,frame:{length,half}}:PlatformInterior){
     }
     for(const s of sides)panel(s*w,s*(w+4.7),3.91,crown,0x1b1c26)
     if(x===0){
+      const onGlass=(u:number,z:number,y:number):Point=>[u,y,z]
       for(let i=-5;i<=5;i++){
         const z=1.27*i
-        panel(z-.62,z+.62,0,2.58,0x686772,.05)
-        box(.057,0,z-.626,.079,2.58,.054,steel)
+        const pane=(a:number,b:number,c:number,t:number,l:number,d:number)=>{
+          const at=(k:number,h:number)=>onGlass(d,z+k,h)
+          solid.quad(at(-.62,a),at(.62,a),at(.62,b),at(-.62,b),[c,c,t,t],[l,l*.72,1.09,.86])
+        }
+        pane(.07,.96,0x8e8882,0x423e3e,.97,.05)
+        pane(.96,2.54,0x434146,0x161b22,.84,.05)
+        pane(3.21,4.24,0x53545b,0x202530,.82,.055)
+        box(.088,0,z-.626,.115,4.24,.082,steel)
         panel(z-.61,z+.61,1,1.04,steel,.096)
-        panel(z-.61,z+.61,2.62,3.89,0x45495a,.052)
+        box(.136,0,z,.1,.091,1.25,steel)
+        box(.14,1.33,z,.112,.032,.94,0x9ca7ad)
+        box(.15,1.29,z,.112,.023,.94,0xa0afb0)
+        if(i%2===0)box(.149,3.35,z,.05,.79,.023,0xb5b6b6)
       }
-      box(.071,2.58,0,.122,.17,14,steel)
+      box(.197,2.32,0,.38,.91,14.12,steel)
+      panel(-7.02,7.02,2.47,2.78,0xfffcf4,.39)
+      panel(-7.02,7.02,2.78,3.09,0xd91f20,.39)
+      for(const z of [-5.4,-1.8,1.8,5.4])box(.25,2.308,z,.18,.018,1.65,0xfffaf0)
     }
   }
 }
@@ -160,7 +175,18 @@ function furniture({frame:{world},block,solid,station,line,group}:PlatformInteri
     c.fillStyle='#717278'
     for(let i=0;i<16;i++)for(let j=0;j<16;j++)c.fillRect(i*8,j*8,6.3,6.3)
   })
-  const steelMesh=new Batch(world,grid),box=solid.box.bind(solid)
+  const plate=paint(512,512,c=>{
+    c.fillStyle='#f8f6ed';c.fillRect(0,0,512,512)
+    c.fillStyle='#cf2320';c.fillRect(0,0,256,256)
+    c.fillStyle='#0c2761';c.fillRect(256,0,256,256)
+    c.fillStyle='#ffffff';c.fillRect(55,111,146,78);c.fillRect(92,53,72,48)
+    c.font='bold 206px Arial';c.fillText('↓',321,191)
+    c.fillStyle='#111318';c.textAlign='center'
+    for(const [i,t] of ['Hätäpysäytys','Nödstopp','Emergency Stop'].entries()){
+      c.font=(i?'':'bold ')+'58px Arial';c.fillText(t,256,330+i*73,462)
+    }
+  })
+  const steelMesh=new Batch(world,grid),emergency=new Batch(world,plate),box=solid.box.bind(solid)
   for(const x of plinths){
     for(let i=-2;i<=2;i++)for(const s of sides)block(x+i*.58,s*.56,.73)
     box(x,0,0,2.77,.12,1.43,0x948f8e)
@@ -177,8 +203,21 @@ function furniture({frame:{world},block,solid,station,line,group}:PlatformInteri
         }
         steelMesh.quad(end(-.75,a),end(.75,a),end(.75,b),end(-.75,b),steel,[l,l,h,h],3.2,(b-a)*2)
       }
-      box(x+1.452*s,1.01,0,.04,.62,.31,0xbfbfc6)
-      box(x+1.481*s,1.31,0,.03,.19,.17,0x28272f)
+      for(const f of sides){
+        box(x+1.414*f,.13,s*.764,.04,2.8,.046,steel)
+        box(x+1.414*f,.81,s*.759,.03,1.63,.036,0xe8e8d9)
+      }
+      box(x,1.67,s*.77,2.79,.019,.016,0xffedce)
+      box(x,2.42,s*.782,2.87,.036,.034,0xfff4d7)
+      box(x+1.439*s,1,0,.085,.99,.42,0x747678)
+      box(x+1.452*s,1.01,0,.071,.62,.31,0xbfbfc6)
+      box(x+1.18*s,2.16,s*1.11,.043,.66,.66,ink)
+      for(const f of sides){
+        const at=(u:number,y:number):Point=>[x+1.18*s+f*.024,y,s*1.11-u*f]
+        emergency.quad(at(-.32,2.17),at(.32,2.17),at(.32,2.81),at(-.32,2.81),0xffffff)
+      }
+      for(const h of [2.28,2.68])box(x+1.18*s,h,s*.805,.041,.039,.123,steel)
+      box(x+1.489*s,1.31,0,.03,.19,.17,0x28272f)
       box(x+1.473*s,1.67,0,.045,.23,.23,0xcb2627)
       const call=(v:number,z:number):Point=>[x+1.499*s,1.785+v,z]
       solid.quad(call(-.08,-.051),call(-.056,-.077),call(.071,.047),call(.047,.071),0xfffaf1)
@@ -195,6 +234,11 @@ function furniture({frame:{world},block,solid,station,line,group}:PlatformInteri
           for(const direction of sides)solid.quad(at(.24*direction,k-1),at(.25*direction,k-1),at(.25*direction,k),at(.24*direction,k),ink)
         }
         box(x+mid,.35,s*1.093,.049,.066,.49,ink)
+        if(j===0||j===4){
+          const u=mid+(j-2)*.123
+          box(x+u,.596,s*1.091,.028,.032,.454,ink)
+          box(x+u,.41,s*1.306,.028,.19,.029,ink)
+        }
       }
     }
   }
@@ -204,13 +248,31 @@ function furniture({frame:{world},block,solid,station,line,group}:PlatformInteri
     box(x,.11,0,.21,2.18,1.045,ink)
     box(x,2.289,0,.238,.031,1.07,0x576378)
   }
-  const free=steelMesh.finish(group),release=islandDirectory(group,world,station,line,directories)
-  return ()=>{free();release();grid.dispose()}
+  const free=steelMesh.finish(group),labels=emergency.finish(group),release=islandDirectory(group,world,station,line,directories)
+  return ()=>{free();release();labels();plate.dispose();grid.dispose()}
 }
 
 export function interior(room:PlatformInterior){
-  const {floor,map}=paving(room)
-  const release=floor.finish(room.group)
+  const {floor,map,axis}=paving(room)
+  const release=polished(floor,room.group,axis,`
+    vec2 p = vMapUv*3.;
+    vec2 ray = eyeRay.xz / max(.06,-eyeRay.y);
+    float scatter = .035*sin(p.x*21.)+.037*sin(p.y*18.-p.x*7.);
+    vec2 hit = p+ray*(2.68+scatter);
+    float edge = 8.44-hit.x*.0048;
+    float depth = abs(hit.y)-edge;
+    float strip = 1.-smoothstep(.06,.68,abs(depth));
+    float glow = (1.-smoothstep(.1,2.1,abs(depth)))*.56;
+    vec3 fascia = mix(vec3(1.,.96,.89),vec3(.86,.06,.03),smoothstep(-.18,.18,depth));
+    vec3 sheen = (strip*fascia+vec3(.24,.34,.86)*glow)*step(0.,hit.x)*step(hit.x,96.);
+    vec2 lamp = p+ray*(4.54+scatter);
+    float drum = length(vec2(mod(lamp.x+.5,15.)-7.5,lamp.y));
+    sheen += vec3(.79,.88,1.)*(1.-smoothstep(.25,1.66,drum))*step(0.,lamp.x)*step(lamp.x,96.);
+    vec2 rail = p+ray*(2.46+scatter);
+    float bench = abs(mod(rail.x+.5,15.)-7.5);
+    sheen += vec3(1.,.83,.56)*(1.-smoothstep(.05,.46,abs(abs(rail.y)-.8)))*(1.-smoothstep(1.3,1.65,bench));
+    outgoingLight += sheen*(.094+.19*pow(1.-abs(normalize(eyeRay).y),2.))*outgoingLight.r;
+  `)
   for(const s of sides)relief(room,s)
   ceiling(room)
   const free=furniture(room)
