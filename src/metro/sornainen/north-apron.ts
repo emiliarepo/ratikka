@@ -150,10 +150,22 @@ export function createSornainenNorthApron(station:Station){
   const group=new Group()
   group.name='Sörnäinen · escalator landing'
   const art=new Batch(p=>p),atPost=bankPosts(art,comb,axis,y)
-  const recycling=stationBins(group,y,bands[3].right,bands[2].right,.31)
+  const binRadius=.154
+  const bins=[-1,1].map(side=>add(add(comb,axis,1.1),normal(axis),side*(width-.231)))
+  for(const [x,z] of bins){
+    const p=(j:number,h:number,r=binRadius):Point=>[x+Math.sin(j*Math.PI/8)*r,y+h,z+Math.cos(j*Math.PI/8)*r]
+    for(let i=0;i<16;i++){
+      const gloss=(j:number)=>.31+1.04*Math.sin(j*Math.PI/4)**6
+      const a=gloss(i),b=gloss(i+1)
+      art.quad(p(i,0),p(i+1,0),p(i+1,.612),p(i,.612),0xa2a19a,[a*.46,b*.46,b,a])
+      art.quad(p(i,.612),p(i+1,.612),p(i+1,.647,.166),p(i,.647,.166),0x494442)
+      art.quad(p(i,.647,.166),p(i+1,.647,.166),p(i+1,.647,.12),p(i,.647,.12),0xddddd8)
+      art.quad(p(i,.647,.12),p(i+1,.647,.12),p(0,.569,0),p(0,.569,0),0x1b191a)
+    }
+  }
   const supports=(x:number,z:number)=>interior(deck,x,z,0)||raw(x,z)&&spokes.every(([a,b])=>
     raw(x+a,z+b)||acrossEnd(sill,mouth.a,x+a,z+b))
-  const canStand=(x:number,z:number)=>supports(x,z)&&!recycling.blocked([x,z])&&!atPost([x,z])
+  const canStand=(x:number,z:number)=>supports(x,z)&&!bins.some(p=>dist(p,[x,z])<binRadius+radius)&&!atPost([x,z])
   const owns=(p:Point)=>Math.abs(p[1]-y)<=.028&&canStand(p[0],p[2])
   const approachesIsland=(p:Point)=>{
     if(Math.abs(p[1]-y)>.028)return false
@@ -270,6 +282,12 @@ export function createSornainenNorthApron(station:Station){
         }
         continue
       }
+      if(i===1){
+        const p=(t:number,d:number,h:number)=>q(t,h,d)
+        art.quad(p(.08,.106,.889),p(.91,.106,.889),p(.91,.106,.936),p(.08,.106,.936),0xa8a5a2,[.53,.61,1.19,1.21])
+        art.quad(p(.08,.084,.936),p(.91,.084,.936),p(.91,.127,.936),p(.08,.127,.936),0xd6d2be)
+        for(const t of [.09,.9])art.quad(p(t,0,.849),p(t,.117,.906),p(t,.117,.935),p(t,0,.877),0x878683)
+      }
       if(i===bands.length-2){
         const [l,r]=side==='left'?[.83,.17]:[.17,.83]
         prints.face(q(l,2.47,.012),q(r,2.47,.012),.25,'name')
@@ -357,7 +375,7 @@ export function createSornainenNorthApron(station:Station){
     outgoingLight *= falloff*(.83+.17*smoothstep(.0,.18,abs(fract(p.y*.59)-.5)));
     outgoingLight += lamps*(.42+.64*grain)*pow(1.-abs(normalize(eyeRay).y),1.6);
   `)
-  const release=[prints.finish(group),recycling.dispose,tactile.finish(),polish,art.finish(group),reflections.finish(group,.32)]
+  const release=[prints.finish(group),tactile.finish(),polish,art.finish(group),reflections.finish(group,.32)]
   const result=Object.freeze({group,contact,headroom:head-.035,wallHalf:width,
     floorY:y,stations:[comb,mouth.a],sections:rows,toeSection:Object.freeze({left,right}),contains:owns,canStand,supports,
     bodyFoot:(u:number,v:number)=>world([u,0,v]),
