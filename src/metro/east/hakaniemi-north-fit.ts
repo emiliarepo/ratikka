@@ -48,7 +48,7 @@ export const hakaniemiNorthBank:readonly HakaniemiNorthFlight[]=[
 // return widens to the lift lobby; avoid a rectangular station-sized void.
 const stairFoot=hakaniemiNorthAnchors.B.shortFoot[2]
 export const hakaniemiNorthHall:readonly PlanPoint[]=[
-  [191.94,-1286.69],[191.94,-1292.45],[198.42,-1292.45],[200.13,-1290.58],
+  [192.37,-1286.69],[192.37,-1292.45],[198.42,-1292.45],[200.13,-1290.58],
   [210.62,-1290.58],[212.57,-1292.45],[226.43,-1292.45],
   [226.43,-1276.64],[219.53,-1276.64],[219.53,stairFoot],
   [213.42,stairFoot],[209.13,-1283.31],[201.93,-1283.31],[196.15,-1286.45],
