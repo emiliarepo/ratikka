@@ -1,3 +1,6 @@
+import {interior as ruoholahti} from '../west/ruoholahti-platform.js'
+import {interior as kamppi} from '../kamppi/platform.js'
+import {interior as rautatientori} from '../central/rautatientori.js'
 import {createTapiola} from '../tapiola/index.js'
 import {H_HALL_Y,H_POINT,isTapiolaH} from '../tapiola/h-route.js'
 import {createKeilaniemiPlatform} from '../keilaniemi/platform.js'
@@ -19,6 +22,7 @@ export type {Station,Obstacle} from './frame.js'
 export {getStationProfile,stationProfiles,type StationProfile} from './profiles.js'
 
 type Quality='light'|'high'
+const mappedInteriors=new Map([['1000101',ruoholahti],['1000102',kamppi],['1000103',rautatientori]])
 const sides=[-1,1]
 const compiledRooms=new WeakMap<object,ReadonlyMap<Station,Group>>()
 export function exactCompiledIsland(source:object,station:Station){
@@ -41,7 +45,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   const kurvi=profile.pierStyle==='kurvi-enamel'
   const sornNorth=kurvi&&isSornainenNorthApron(sornNorthApron,station)?sornNorthApron:undefined
   const high=quality==='high'
-  const {map:atlas,rows,left,right,eastbound,westbound,diagram,ribbon,combined}=signs(station,line)
+  const boards=signs(station,line)
+  const {map:atlas,rows,left,right,eastbound,westbound,diagram,ribbon,combined}=boards
   const roof=island||narrow||harbour?undefined:{height:4.15,half:(x:number)=>half(x)-7}
   const solid=new Batch(world,undefined,{floor:0,roof})
   const rock=new Batch(world,maps.stone),tiles=new Batch(world,kurvi?maps.stone:maps.floor)
@@ -64,6 +69,10 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     solid.quad(a,b,c,d,white,[1.9,1.9,1.9,1.9])
   }
 
+  const interior=mappedBank?mappedInteriors.get(station.id):undefined
+  if(interior)return finish(interior({
+    station,line,frame,maps,boards,high,group,solid,rock,dots,tiles,landings,sign,block,bench,
+  }))
   const roofDispose=corten?aaltoCrown(frame,solid,rock,high,group):undefined
   if(island&&island!=='corten')islandCeiling(island,frame,solid,rock,high)
   for(const s of sides){
@@ -555,29 +564,32 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     lamp([front,2.73,z-1.9*scale],[front+s*.25,2.73,z-1.9*scale],[front+s*.25,2.73,z+1.9*scale],[front,2.73,z+1.9*scale])
   }
 
-  const dispose=[solid,rock,tiles,letters,dots].map(b=>b.finish(group))
-  if(opening){
-    // Carve only this physical shaft opening in the platform room. Other
-    // station and rail meshes retain their ordinary depth and visibility.
-    for(const item of group.children)if(item instanceof Mesh&&!Array.isArray(item.material)){
-      if(opening.length===1){item.material.clippingPlanes=opening[0];item.material.clipIntersection=true}
-      else {
-        // Each opening is an independent convex volume. A long shared
-        // prism between two entrances would remove the deck's centre walls.
-        const float=(n:number)=>n.toFixed(9)
-        const volumes=opening.map(section=>'('+section.map(({normal:n,constant:d})=>
-          `(dot(physicalRoomPos,vec3(${float(n.x)},${float(n.y)},${float(n.z)}))+(${float(d)})<0.)`).join('&&')+')').join('||')
-        item.material.onBeforeCompile=(shader:{vertexShader:string;fragmentShader:string})=>{
-          shader.vertexShader='varying vec3 physicalRoomPos;\n'+shader.vertexShader.replace('#include <project_vertex>',
-            '#include <project_vertex>\nphysicalRoomPos=(modelMatrix*vec4(transformed,1.)).xyz;')
-          shader.fragmentShader='varying vec3 physicalRoomPos;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-            '#include <clipping_planes_fragment>\nif('+volumes+')discard;')
+  return finish(()=>{seats?.();roofDispose?.()})
+  function finish(release?:void|(()=>void)){
+    const dispose=[solid,rock,tiles,letters,dots].map(b=>b.finish(group))
+    if(opening){
+      // Carve only this physical shaft opening in the platform room. Other
+      // station and rail meshes retain their ordinary depth and visibility.
+      for(const item of group.children)if(item instanceof Mesh&&!Array.isArray(item.material)){
+        if(opening.length===1){item.material.clippingPlanes=opening[0];item.material.clipIntersection=true}
+        else {
+          // Each opening is an independent convex volume. A long shared
+          // prism between two entrances would remove the deck's centre walls.
+          const float=(n:number)=>n.toFixed(9)
+          const volumes=opening.map(section=>'('+section.map(({normal:n,constant:d})=>
+            `(dot(physicalRoomPos,vec3(${float(n.x)},${float(n.y)},${float(n.z)}))+(${float(d)})<0.)`).join('&&')+')').join('||')
+          item.material.onBeforeCompile=(shader:{vertexShader:string;fragmentShader:string})=>{
+            shader.vertexShader='varying vec3 physicalRoomPos;\n'+shader.vertexShader.replace('#include <project_vertex>',
+              '#include <project_vertex>\nphysicalRoomPos=(modelMatrix*vec4(transformed,1.)).xyz;')
+            shader.fragmentShader='varying vec3 physicalRoomPos;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
+              '#include <clipping_planes_fragment>\nif('+volumes+')discard;')
+          }
+          item.material.customProgramCacheKey=()=>volumes
         }
-        item.material.customProgramCacheKey=()=>volumes
       }
     }
+    return {mappedBank,group,centre,dispose(){for(const free of dispose)free();release?.();atlas.dispose()}}
   }
-  return {mappedBank,group,centre,dispose(){for(const release of dispose)release();seats?.();roofDispose?.();atlas.dispose()}}
 }
 
 export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false,line=stations,openings:ReadonlyMap<string,Plane[][]>=new Map(),nativeAaltoA=false,externalTapiola?:ReturnType<typeof createTapiola>,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
