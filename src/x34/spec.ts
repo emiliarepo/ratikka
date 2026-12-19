@@ -24,6 +24,7 @@ export const x34Spec = Object.freeze({
   height: 3.83,
   lengths: Object.freeze([9.15, 9.3, 9.15]),
   bogies: Object.freeze([-9.65, -2.5, 2.5, 9.65]),
+  ramp: Object.freeze({ start: 0.95, end: 1.75 }),
   axleSpacing: 1.7,
   wheelDiameter: 0.68,
   gauge: 1,
@@ -42,8 +43,9 @@ export const x34Spec = Object.freeze({
 
 export function floorHeight(section: number, _x: number, z: number) {
   const at = centres[section] + z;
-  const distance = Math.min(Math.abs(Math.abs(at) - 9.65), Math.abs(Math.abs(at) - 2.5));
-  return 0.36 + 0.16 * clamp((1.75 - distance) / 0.7, 0, 1);
+  const { bogies, ramp, lowFloor, highFloor } = x34Spec;
+  const distance = Math.min(Math.abs(Math.abs(at) - bogies[2]), Math.abs(Math.abs(at) - bogies[3]));
+  return lowFloor + (highFloor - lowFloor) * clamp((ramp.end - distance) / (ramp.end - ramp.start), 0, 1);
 }
 
 function chord(a: Pick<Section, 'x' | 'y' | 'z'>, b: Pick<Section, 'x' | 'y' | 'z'>): Section {
