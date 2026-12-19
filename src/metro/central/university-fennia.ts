@@ -102,8 +102,8 @@ export function fenniaWaterSections(){
     }).flat()
   })
 }
-const cAperture=[-pJoin.b.half,pJoin.b.half].map(w=>pJoin.at(cDock(w),w)[0]).sort((a,b)=>a-b)
-const cHole:[number,number]=[cAperture[0]-.027,cAperture[1]+.027]
+const cEnd=pJoin.half(cDock(0))
+const cHole=[-cEnd,cEnd].map(w=>pJoin.at(cDock(w),w)[0]).sort((a,b)=>a-b)
 
 export const fenniaPublic={
   C:{...c,id:marks.C.id,addr:'Vuorikatu 14',owner:'b741738',tile:'0_-2',faces:86,
@@ -319,6 +319,11 @@ export function appendFennia(root:Group,quality:'light'|'high'){
   signsAt.hanging([21.19,-181.88],west[6].dir,1.765,2.32,'platform',['G','Mikonkatu','Mikaelsgatan','↑'],3.55)
   signsAt.hanging([67.94,-197.57],east[2].dir,6.166,2.35,'platform',['C','Vuorikatu','Berggatan','↑'],3.41)
   facade(q,c,false);facade(q,g,true)
+  for(const k of [-1,1]){
+    const w=k*pHall.b.half
+    const [x,y,z]=pHall.at(gDock(w),w)
+    q.box(x-.034,y,z+k*.135,.163,3.36,.31,iron)
+  }
   for(const [side,strip] of [['west',west],['east',east]] as const)for(const [i,p] of strip.entries()){
     const escalator=side==='east'&&i===3,dock=p===pHall?gDock:p===pJoin?cDock:undefined,end=dock?.(0)??p.run
     const floor=(s:number)=>escalator?footLevel(s):p.at(s)[1]
@@ -354,6 +359,7 @@ export function appendFennia(root:Group,quality:'light'|'high'){
         if(j===1)q.quad(at(0,-u,y),edge(start,-1.34,y),edge(start,1.34,y),at(0,u,y),gray)
         if(j===steps.length-1)q.quad(edge(combEnd,-1.34,Y),at(t,-v,Y),at(t,v,Y),edge(combEnd,1.34,Y),gray)
         q.quad(at(s,-u,y-.64),at(t,-v,Y-.64),at(t,v,Y-.64),at(s,u,y-.64),iron)
+        for(const k of [-1,1])q.quad(at(s,k*u,y-.64),at(t,k*v,Y-.64),at(t,k*v,base(t)),at(s,k*u,base(s)),iron)
       }else q.quad(at(s,-u,y),at(t,-v,Y),at(t,v,Y),at(s,u,y),
         field,j%3===0?[.88,.91,.94,.95]:[.93,.97,.98,.91])
       const atriumLight=gArc&&(i===3||i===4)
@@ -388,7 +394,7 @@ export function appendFennia(root:Group,quality:'light'|'high'){
         if(k===-1&&turn&&mid[0]>cHole[0]&&mid[0]<cHole[1])continue
         const panel=(l:number,h:number,c:number,shade=[.77,.77,1,1],offset=0)=>
           q.quad(wall(s,l,offset),wall(t,l,offset),wall(t,h,offset),wall(s,h,offset),c,shade)
-        panel(0,.13,iron);panel(.131,court?1.13:1.01,court?green:gray)
+        panel(0,.131,iron);panel(.131,court?1.13:1.01,court?green:gray)
         panel(court?1.13:1.01,2.68,escalator?0x435c71:cream,[.81,.83,1.06,1.02])
         if(court&&side==='west'){
           panel(1.21,2.23,j%5===0?iron:0x837a64,[.67,.69,1.14,1.07],.013)

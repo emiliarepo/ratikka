@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Ray,Vector3} from 'three'
+import {createYliopisto} from '../web/landmarks/yliopisto/index.js'
 import {localSurface} from '../web/core/spatial.js'
 import {M300_DOORS,m300DoorFrame} from '../web/metro/m300/geometry.js'
 import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
@@ -64,6 +65,22 @@ test('Vilhonkatu and Kaisaniemenkatu east clear the archived wall, pavement and 
   }finally{dispose()}
 })
 
+test('The campus buildings clear both turns off the shared Vuorikatu landing',()=>{
+  const campus=withStationCanvas(()=>createYliopisto(true))
+  try{
+    const probe=eastMeshProbe(campus.group)
+    for(const route of [A.slice(0,8),F.slice(0,9)]){
+      for(const [i,to] of route.slice(1).entries()){
+        const from=route[i],side=normal(unit(xy(from),xy(to)))
+        for(const offset of [-.35,.35]){
+          const at=(p:Point)=>point(add(xy(p),side,offset),p[1])
+          assert.equal(probe.body(at(from),at(to)),false,probe.debug())
+        }
+      }
+    }
+  }finally{campus.dispose()}
+})
+
 test('Both University boarding aisles open onto one clear crossing at the escalator landing',{skip:!geometryDir},()=>{
   for(const quality of ['high','light'] as const){
     const {doors,platform,frame,dispose}=setup(quality)
@@ -87,6 +104,18 @@ test('Both University boarding aisles open onto one clear crossing at the escala
       }
     }finally{dispose()}
   }
+})
+
+test('The passage beside the hall lifts ends at the WC frontage, clear of the separate E stairs',{skip:!geometryDir},()=>{
+  const {doors,dispose}=setup('light')
+  try{
+    const hall=doors[0]
+    const at=(s:number,w:number)=>point(along(s,w),-.36)
+    assert.ok(hall.contains(at(-7,7.6)))
+    assert.equal(hall.contact.obstructed(at(-5,6.4),at(6,6.4)),false)
+    assert.ok(hall.contact.obstructed(at(6,6.4),at(12,6.4)))
+    assert.equal(hall.contains(at(14,6.4)),false)
+  }finally{dispose()}
 })
 
 function roundTripAtDoor(w:ReturnType<ReturnType<typeof walkingRoom>>,direction:0|1){
@@ -126,12 +155,16 @@ test('All seven University entrances connect off-centre pavement to a live M300 
       const offset=direction?.38:-.38,apron=door.label==='E'?3.2:1.6
       const w=start(door,offset,direction,apron)
       const street:Plan[]=door===corner?[[72.4,-260.49],[70.7,-260.49],...B.slice(4,-3).map(xy)]:routes[door.label].slice(2,-3).map(xy)
-      const route=[approach(door.threshold,-.41,offset),...street,
-        along(0,offset),along(run,offset),xy(bank.landing),xy(frame.world([8,0,-7.38+offset])),xy(frame.world([9,0,direction?-18:18]))]
-      w.walk(route)
+      const approachPath=[approach(door.threshold,-.41,offset),...street]
+      const crossing=[xy(bank.landing),xy(frame.world([8,0,-7.38+offset])),xy(frame.world([9,0,direction?-18:18]))]
+      const turn=direction===0?3:approachPath.length
+      w.walk(approachPath.slice(0,turn))
+      w.resume()
+      w.walk([...approachPath.slice(turn),along(0,offset),along(run,offset),...crossing])
       assert.ok(Math.abs(w.person.y+22)<.02)
       roundTripAtDoor(w,direction)
-      w.walk(route.reverse())
+      const up=bank.up[direction]+offset*.3
+      w.walk([...crossing.reverse(),along(run+1.4,up),along(run,up),along(0,up),along(-2.55,up),...approachPath.reverse()])
       w.go(approach(door.threshold,apron,offset))
       assert.deepEqual(w.crossings,['in '+door.label,'out '+door.label])
     }
@@ -197,7 +230,7 @@ test('Kaisa and Vilhonkatu cars connect to both inclined lifts, including an emp
         assert.ok(Math.abs(w.person.y-before)<.02)
       }
       const lift:Plan=[x+.11,z]
-      const path=[lift,8,lift,[x,z+1.6] as const,...hall,along(-1.3,v),along(.97,v),46,
+      const path=[lift,8,lift,[x,z+1.6] as const,...hall,along(-3.2,v),along(-1.3,v),along(.97,v),46,
         along(run-.97,v),along(run+1.6,v),xy(bank.landing),xy(frame.world([8,0,-7.38])),xy(frame.world([9,0,18]))]
       w.walk(path)
       assert.ok(Math.abs(w.person.y+22)<.02)

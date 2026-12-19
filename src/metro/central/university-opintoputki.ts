@@ -54,7 +54,7 @@ function bounds(s:number){
   return [mix(widths[j][0],widths[i][0],t),mix(widths[j][1],widths[i][1],t)]
 }
 const pavilionEnd=22.86
-const yRoof=(s:number)=>s<24?3.16:s<103?4.48:3.67
+const yRoof=(s:number)=>s<24?3.16:s<116?4.48:3.67
 function relief(s:number,t:number){
   const roof=Math.sin(t)
   return (.035*Math.sin(s*2.1+t*7)+.08*Math.sin(s*.45+t*4.1)+.021*Math.cos(s*5.3-t*16))*roof
@@ -64,10 +64,10 @@ function vertex(s:number,t:number,roof:boolean,point=opintoputkiPoint):Point{
   const h=roof?2.13+(yRoof(s)-2.13)*Math.sin(t)+relief(s,t):2.13
   return point(s,w,h)
 }
-const stone=0xdfdbd0,metal=0x42474a,faint=0xaaa89d,plinth=0x77756d,white=0xfff5de
+const stone=0xdfdbd0,metal=0x42474a,plinth=0x77756d,white=0xfff5de
 const shade=(s:number,t:number)=>{
   const nearest=Math.sin(s*.63+t*.69)**2
-  return .81+.23*Math.sin(t)**2+.13*nearest+.048*Math.sin(s*2.51-t*4.6)
+  return .54+.19*Math.sin(t)**2+.18*nearest+.066*Math.sin(s*2.51-t*4.6)
 }
 
 export const opintoputkiArchive='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'
@@ -152,8 +152,13 @@ export function createOpintoputki(quality:'high'|'light'){
   group.name='Opintoputki · Yliopistonkatu D to the shared hall'
   const wire=concourseSigns(b,'Helsingin yliopisto','Helsingfors universitet')
   const map=typeof document==='undefined'?undefined:texture(512,512,c=>{
-    c.fillStyle='#cecac6';c.fillRect(0,0,512,512)
-    c.strokeStyle=c.shadowColor='#fffef6';c.shadowBlur=9;c.lineWidth=3.1
+    c.fillStyle='#ded9d1';c.fillRect(0,0,512,512)
+    for(let i=0;i<3500;i++){
+      const d=(i*17%61)*.05
+      c.fillStyle=i%2?'#76655822':'#fffed844'
+      c.fillRect(i*67.453%512,i*i*9.39%512,d,d)
+    }
+    c.strokeStyle='#fffef693';c.shadowColor='#fffef6';c.shadowBlur=13;c.lineWidth=3.4
     for(let i=-1;i<=8;i++)for(let j=-1;j<=6;j++){
       const x=i*64,y=(j+i%2*.5)*512/6
       c.beginPath()
@@ -164,29 +169,35 @@ export function createOpintoputki(quality:'high'|'light'){
       c.closePath();c.stroke()
     }
   })
-  const reflected=new Batch(p=>p,map,undefined,([x,y,z])=>[(z+.12*Math.sin(x*3+y*2))/4.3,
-    (x+y*.6+Math.sin(y+x*.85+z)*.15)/3.7])
-  const cuts=[...curveEnds.slice(0,-1),.48,pavilionEnd,24,103,opintoputkiJoin].sort((a,b)=>a-b)
+  const reflected=new Batch(p=>p,map,undefined,([x,y,z])=>[(z+.19*Math.sin(x*3+y*2)+.32*Math.sin(z*1.1+x))/4.92,
+    (x+y*.8+Math.sin(y+x*.85+z)*.21)/4.2])
+  const cuts=[...curveEnds.slice(0,-1),.48,pavilionEnd,24,103,116,opintoputkiJoin].sort((a,b)=>a-b)
   for(let k=1;k<cuts.length;k++){
     const lo=cuts[k-1],hi=cuts[k],n=Math.ceil((hi-lo)/(fine?.59:.91))
     for(let i=0;i<n;i++){
       const a=mix(lo,hi,i/n),t=mix(lo,hi,(i+1)/n)
       const [l,r]=bounds(a),[u,v]=bounds(t),p=dContactPoint
-      const pool=(s:number)=>.68+.54*Math.cos((s-28)*Math.PI/5.65)**6
-      b.quad(p(a,l),p(t,u),p(t,v),p(a,r),0xaba7a8,[pool(a),pool(t),pool(t)*.77,pool(a)*.77])
+      const pool=(s:number)=>.48+1.12*Math.cos((s-28)*Math.PI/5.65)**4
+      const strips=fine?6:4
+      for(let j=0;j<strips;j++){
+        const f=j/strips,g=(j+1)/strips
+        const glow=(s:number,f:number)=>.27+pool(s)*Math.sin(f*Math.PI)**1.4
+        b.quad(p(a,mix(l,r,f)),p(t,mix(u,v,f)),p(t,mix(u,v,g)),p(a,mix(l,r,g)),0xa59f99,
+          [glow(a,f),glow(t,f),glow(t,g),glow(a,g)])
+      }
       if(a<pavilionEnd)continue
       for(const [d,e] of [[l,u],[r,v]]){
         b.quad(p(a,d),p(t,e),p(t,e,.103),p(a,d,.103),plinth)
-        const wall=a>24&&a<108&&d<0?reflected:b
+        const wall=a>=74&&a<121&&d<0?reflected:b
         wall.quad(p(a,d,.103),p(t,e,.103),p(t,e,2.13),p(a,d,2.13),wall===b?stone:0xffffff,
           [shade(a,.34)*.92,shade(t,.34)*.92,shade(t,.68),shade(a,.68)])
-        b.quad(p(a,d-sign(d)*.022,.89),p(t,e-sign(e)*.022,.89),
-          p(t,e-sign(e)*.022,.927),p(a,d-sign(d)*.022,.927),faint)
+        b.quad(p(a,d-sign(d)*.071,.89),p(t,e-sign(e)*.071,.89),
+          p(t,e-sign(e)*.071,.946),p(a,d-sign(d)*.071,.946),metal,[.42,.43,2.4,2.6])
       }
       const bands=fine?22:12
       for(let j=0;j<bands;j++){
         const c=j*Math.PI/bands,h=(j+1)*Math.PI/bands
-        const roof=a>24&&a<108?reflected:b
+        const roof=a>=74&&a<121?reflected:b
         roof.quad(vertex(a,c,true,p),vertex(t,c,true,p),vertex(t,h,true,p),vertex(a,h,true,p),
           roof===b?stone:0xffffff,[shade(a,c),shade(t,c),shade(t,h),shade(a,h)])
         if(t===opintoputkiJoin){
@@ -194,47 +205,84 @@ export function createOpintoputki(quality:'high'|'light'){
           b.quad(l,r,[r[0],3.15,r[2]],[l[0],3.15,l[2]],stone)
         }
       }
-      if(a>19&&a<122){
-        const g=(s:number,o:number,y:number)=>p(s,-1.8+o,y)
+      if(a>=24){
+        const g=(s:number,o:number,y:number)=>p(s,o,y)
         b.quad(g(a,-.122,3.01),g(t,-.122,3.01),g(t,.122,3.01),g(a,.122,3.01),metal)
         for(const w of [-.122,.122])b.quad(g(a,w,3.01),g(t,w,3.01),g(t,w,3.21),g(a,w,3.21),metal)
       }
     }
   }
-  // Off-axis columns leave the centre traverse clear. Warm practicals and
-  // pale rock form a reference-led material pass, not a copy of Kenno.
-  for(let s=28;s<111;s+=5.65){
-    const [x,y,z]=opintoputkiPoint(s,-1.91)
+  for(const s of [101.4,105.2,109]){
+    const [x,y,z]=opintoputkiPoint(s,-1.47)
     for(let i=0,n=fine?22:12;i<n;i++){
       const a=i*Math.PI*2/n,t=(i+1)*Math.PI*2/n
-      const v=(j:number,h:number):Point=>[x+.294*Math.cos(j),y+h,z+.294*Math.sin(j)]
-      const light=(j:number)=>.93+.19*Math.cos(j-.28)
+      const v=(j:number,h:number):Point=>[x+.41*Math.cos(j),y+h,z+.41*Math.sin(j)]
+      const light=(j:number)=>.71+.56*Math.cos(j-.28)
       b.quad(v(a,0),v(t,0),v(t,3.08),v(a,3.08),stone,[light(a),light(t),light(t),light(a)])
     }
-    const led=(u:number,d:number)=>opintoputkiPoint(s+u,-1.8+d,2.986)
-    b.quad(led(-.69,-.07),led(.69,-.07),led(.69,.07),led(-.69,.07),white,[1.21,1.38,1.38,1.21])
-    const [a,b0,c]=opintoputkiPoint(s+.28,-1.8,3.21)
-    b.box(a,b0,c,.028,.94,.028,metal)
   }
-  for(let s=30;s<104;s+=3.8){
-    const [x,y,z]=opintoputkiPoint(s,-1.81,3.2)
+  for(const [a,t] of [[99,curveEnds[2]],[curveEnds[2],111]]){
+    const p=(s:number,w:number,h=3.07)=>opintoputkiPoint(s,w,h)
+    b.quad(p(a,-2.14),p(t,-2.14),p(t,-.85),p(a,-.85),0xbab5b0)
+    for(const w of [-2.14,-.85])b.quad(p(a,w),p(t,w),p(t,w,3.54),p(a,w,3.54),stone)
+    b.quad(p(a,-2.14,3.54),p(t,-2.14,3.54),p(t,-.85,3.54),p(a,-.85,3.54),stone)
+  }
+  for(const s of [99,111]){
+    const p=(w:number,h:number)=>opintoputkiPoint(s,w,h)
+    b.quad(p(-2.14,3.07),p(-.85,3.07),p(-.85,3.54),p(-2.14,3.54),stone)
+  }
+  for(let s=28;s<opintoputkiJoin-1;s+=5.65){
+    const led=(u:number,d:number)=>opintoputkiPoint(s+u,d,2.986)
+    b.quad(led(-.69,-.07),led(.69,-.07),led(.69,.07),led(-.69,.07),white,[1.21,1.38,1.38,1.21])
+    const [a,b0,c]=opintoputkiPoint(s+.28,0,3.21)
+    b.box(a,b0,c,.028,yRoof(s)-3.05,.028,metal)
+  }
+  for(let s=74;s<121;s+=3.8){
+    const [x,y,z]=opintoputkiPoint(s,0,3.2)
     b.box(x,y,z,.16,.18,.23,metal)
     b.box(x+.024,y+.16,z,.115,.07,.155,white)
-    b.box(x+.018,y+.127,z,.035,.68,.038,metal)
+    b.box(x+.018,y+.127,z,.035,yRoof(s)-3.27,.038,metal)
+    if(s>99&&s<111){
+      const cross=(u:number,w:number,h:number)=>opintoputkiPoint(s+u,w,h)
+      b.quad(cross(-.035,-1.49,3.61),cross(.035,-1.49,3.61),cross(.035,1.55,3.61),cross(-.035,1.55,3.61),metal)
+      for(const w of [-1.47,1.52]){
+        const [u,h,v]=opintoputkiPoint(s,w,3.06)
+        b.box(u,h,v,.041,1.39,.041,metal)
+      }
+    }
   }
-  for(const s of [38,83,115,137]){
+  for(const s of [38,83,123]){
     const [x,y,z]=opintoputkiPoint(s)
     const [u,,v]=opintoputkiPoint(s+1)
-    wire.hanging([x,z],[u-x,v-z],y,2.46,'platform',['D','Yliopistonkatu','Universitetsgatan','↑'],s>103?3.63:4.42)
+    wire.hanging([x,z],[u-x,v-z],y,2.46,'platform',['D','Yliopistonkatu','Universitetsgatan','↑'],yRoof(s)-.06)
   }
   const end=opintoputkiJoin-.3,[x,y,z]=opintoputkiPoint(end)
   wire.hanging([x,z],[-.032,-.999],y,2.53,'platform',['D','Yliopistonkatu','Universitetsgatan','↑'],3.42)
   wire.face([door[0]+.018,door[2]+.16],[xi,zi],nearDeck+2.61,2.39,.403,{letter:'D',fascia:true})
   const entrance=createExterior(group,b,fine)
-  const solid=b.finish(group),arches=reflected.finish(group)
+  const adMap=typeof document==='undefined'?undefined:texture(384,720,c=>{
+    const dusk=c.createLinearGradient(0,0,0,720)
+    dusk.addColorStop(0,'#463964');dusk.addColorStop(.55,'#ee987d');dusk.addColorStop(1,'#fecf8b')
+    c.fillStyle=dusk;c.fillRect(0,0,384,720)
+    c.fillStyle='#ffedcd';c.beginPath();c.arc(198,397,101,0,Math.PI*2);c.fill()
+    c.font='600 64px Manrope';c.textAlign='center';c.fillText('Helsinki',192,140)
+    c.font='italic 31px Manrope';c.fillText('Helsingfors',192,190)
+    for(let i=0;i<3;i++){
+      c.fillStyle=['#a34154','#622749','#251c39'][i]
+      for(let x=0;x<384;x+=14)c.fillRect(x,411+61*i+Math.sin(7*i+.024*x)*23+33*Math.cos(x),15,360)
+    }
+  })
+  const displays=new Batch(p=>p,adMap)
+  for(const [s,k] of [[70,1],[128,-1]]){
+    const edge=(u:number,h:number,d:number)=>opintoputkiPoint(s+u,bounds(s+u)[k===1?1:0]-k*d,h)
+    const panel=(m:Batch,w:number,y:number,d:number,c:number)=>m.quad(edge(w*k,1.94-y,d),edge(-w*k,1.94-y,d),edge(-w*k,1.94+y,d),edge(w*k,1.94+y,d),c)
+    panel(b,.545,.938,.083,0x1d1b19)
+    panel(displays,.496,.898,.09,0xffffff)
+  }
+  const solid=b.finish(group),arches=reflected.finish(group),boards=displays.finish(group)
   let mesh:ReturnType<typeof eastMeshProbe>|undefined,signage=()=>{}
   return {group,get mesh(){return mesh??=eastMeshProbe(group)},addSigns:()=>{signage=wire.finish(group)},
-    dispose:()=>{solid();arches();map?.dispose();entrance();signage()}}
+    dispose:()=>{solid();arches();boards();adMap?.dispose();map?.dispose();entrance();signage()}}
 }
 const sign=Math.sign
 
