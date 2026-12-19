@@ -9,6 +9,16 @@ export interface StreetThreshold {
   point:Point
   outward:number
   halfWidth:number
+  secondOffset?:number
+}
+
+export function validApertures({halfWidth,secondOffset}:StreetThreshold){
+  return halfWidth>=.26&&halfWidth<=18&&(secondOffset===undefined||
+    Math.abs(secondOffset)>2*halfWidth&&Math.abs(secondOffset)+halfWidth<=18)
+}
+
+export function openingDistance({secondOffset}:StreetThreshold,lateral:number){
+  return secondOffset===undefined?Math.abs(lateral):Math.min(Math.abs(lateral),Math.abs(lateral-secondOffset))
 }
 export interface StreetGeometry {
   readonly group:Group
@@ -61,12 +71,12 @@ export function crossedStreetPortal(door:StreetThreshold,from:Point,to:Point,inb
   const t=a.side/(a.side-b.side)
   const lateral=a.lateral+(b.lateral-a.lateral)*t
   const height=a.height+(b.height-a.height)*t
-  return Math.abs(lateral)<=door.halfWidth-.22&&Math.abs(height)<=.17
+  return openingDistance(door,lateral)<=door.halfWidth-.22&&Math.abs(height)<=.17
 }
 
 export function nearStreetPortal(door:StreetThreshold,pose:WalkPose){
   const {side,lateral,height}=doorCoordinates(door,[pose.x,pose.y,pose.z])
-  return Math.abs(side)<8&&Math.abs(lateral)<door.halfWidth+3&&Math.abs(height)<2
+  return Math.abs(side)<8&&openingDistance(door,lateral)<door.halfWidth+3&&Math.abs(height)<2
 }
 
 export function streetPortalSupport(contact:StationContact,p:WalkPose){
@@ -79,15 +89,15 @@ export function streetPortalSupport(contact:StationContact,p:WalkPose){
 // the ordinary terrain, façade and tile sweeps still apply.
 export function streetPavementStep(geometry:Pick<StreetGeometry,'threshold'|'contact'|'facadeHalfWidth'|'pavementApron'>,from:Point,x:number,z:number){
   const to:Point=[x,from[1],z],a=doorCoordinates(geometry.threshold,from),b=doorCoordinates(geometry.threshold,to)
-  const apron=geometry.pavementApron??0
+  const apron=geometry.pavementApron??0,lateral=openingDistance(geometry.threshold,b.lateral)
   if(Math.abs(b.height)>.34||b.side>Math.max(.3,apron)||b.side< -1.05||a.side>1.3||
-     Math.abs(b.lateral)>(geometry.facadeHalfWidth??geometry.threshold.halfWidth+.06))return
+     lateral>(geometry.facadeHalfWidth??geometry.threshold.halfWidth+.06))return
   // Adjacent glass and frames obstruct exactly where the modeled surfaces
   // are. Outside those meshes the original city sidewalk owns contact.
   if(geometry.contact.obstructed(from,to))return false
-  if(b.side>0&&(!apron||Math.abs(b.lateral)>geometry.threshold.halfWidth-.22))return
-  if(Math.abs(b.lateral)>geometry.threshold.halfWidth+.06)return
-  if(Math.abs(b.lateral)>geometry.threshold.halfWidth-.22)return false
+  if(b.side>0&&(!apron||lateral>geometry.threshold.halfWidth-.22))return
+  if(lateral>geometry.threshold.halfWidth+.06)return
+  if(lateral>geometry.threshold.halfWidth-.22)return false
   const p={x:from[0],y:from[1],z:from[2],bearing:0,pitch:0},probe=stationStep(geometry.contact,p,x,z)
   return probe?.[1]??(b.side>0?undefined:false)
 }
@@ -155,7 +165,7 @@ export class StreetPortals {
       if(!door.entrance||!door.label||ids.has(door.entrance)||!allowed.has(door.station)||!surfaceKeys.has(door.surfaceKey))
         throw Error('Invalid or overlapping public street portal: '+door.entrance)
       const {point,outward,halfWidth}=door.threshold
-      if(![...point,outward,halfWidth,...(door.streetStart??[]),door.streetStartBearing??outward].every(Number.isFinite)||halfWidth<.26||halfWidth>18||
+      if(![...point,outward,halfWidth,...(door.streetStart??[]),door.streetStartBearing??outward].every(Number.isFinite)||!validApertures(door.threshold)||
          door.facadeHalfWidth!==undefined&&(!Number.isFinite(door.facadeHalfWidth)||door.facadeHalfWidth<halfWidth||door.facadeHalfWidth>60)||
          door.pavementApron!==undefined&&(!Number.isFinite(door.pavementApron)||door.pavementApron<0||door.pavementApron>.95))
         throw Error('Street portal has no finite, body-width doorway: '+door.entrance)
@@ -166,7 +176,7 @@ export class StreetPortals {
               mounted.platformDeckAt!==door.platformDeckAt||mounted.blocksNativePlatformAt!==door.blocksNativePlatformAt)
         throw Error('A shared station component must have one physical owner: '+door.entrance)
       ids.add(door.entrance)
-      const margin=9+Math.max(door.facadeHalfWidth??halfWidth,halfWidth)+
+      const margin=9+Math.max(door.facadeHalfWidth??halfWidth,halfWidth+Math.abs(door.threshold.secondOffset??0))+
         (door.streetStart?Math.hypot(door.streetStart[0]-point[0],door.streetStart[2]-point[2]):0)
       for(let x=Math.floor((point[0]-margin)/32);x<=Math.floor((point[0]+margin)/32);x++)
         for(let z=Math.floor((point[2]-margin)/32);z<=Math.floor((point[2]+margin)/32);z++){
@@ -194,7 +204,7 @@ export class StreetPortals {
     // the visitor is at its specific opening, not throughout the room.
     const local=matches.filter(({threshold})=>{
       const {side,lateral,height}=doorCoordinates(threshold,at)
-      return Math.abs(side)<1.6&&Math.abs(lateral)<threshold.halfWidth+.15&&Math.abs(height)<.3
+      return Math.abs(side)<1.6&&openingDistance(threshold,lateral)<threshold.halfWidth+.15&&Math.abs(height)<.3
     })
     return local.length===1?local:matches
   }

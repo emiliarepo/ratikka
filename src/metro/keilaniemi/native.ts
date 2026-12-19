@@ -1,6 +1,9 @@
-import {Group,Mesh,MeshBasicMaterial,type Texture} from 'three'
+import {Group} from 'three'
+import {keilaDirectory,mountKeilaDirectory} from './directory.js'
+import {reflectGrille} from './lighting.js'
 import {add,dist,dot,inPassage,normal,passage,passageCarry,passageEscalators,passageFloor,point,section,sub,unit,
   type Passage,type Plan,type Section} from '../access/passage.js'
+import {footprint} from '../access/footprint.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {createLiftCar} from '../access/lift-car.js'
 import {joinStationContact,type StreetThreshold} from '../access/street-portal.js'
@@ -9,8 +12,9 @@ import {Batch,type Point,type Station} from '../stations/frame.js'
 import {destinationList,paint} from '../stations/finishes.js'
 import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
 import {ticketReader} from '../aalto/guide.js'
+import {glazedVestibule} from './vestibule.js'
 import {keilaStone} from './platform.js'
-import {KEILA_A,KEILA_B,direction,radians} from './geometry.js'
+import {KEILA_A,KEILA_B,KEILA_F,keilaShells,direction,radians} from './geometry.js'
 
 function frame(origin:Plan,axis:Plan,sign=1){
   const side=normal(axis)
@@ -51,57 +55,14 @@ function blueGlass(){
       c.fillRect(0,i,512,1)
     }
     for(const y of [0,170,340]){
-      c.fillStyle='#ffffffbf';c.fillRect(0,y,512,2.1)
+      c.fillStyle='#ffffffa3';c.fillRect(0,y,512,1.35)
       c.fillStyle='#141b3355';c.fillRect(0,y+1.4,512,1)
     }
     for(const x of [0,256]){
       c.fillStyle='#171e39';c.fillRect(x,0,1.1,512)
-      c.fillStyle='#ffffffcf';c.fillRect(x+1.1,0,2,512)
+      c.fillStyle='#ffffffcf';c.fillRect(x+1.1,0,1.1,512)
     }
   })
-}
-
-function reflectGrille(group:Group,m:Frame,map:Texture,glass=false){
-  const slab=group.children.at(-1)
-  if(!(slab instanceof Mesh&&slab.material instanceof MeshBasicMaterial))throw Error('Missing ticket hall floor')
-  const material=slab.material
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.grille={value:map}
-    shader.uniforms.ticketAxis={value:[...m.axis,m.sign]}
-    shader.uniforms.stationOrigin={value:m.at(0)}
-    shader.vertexShader='uniform vec3 ticketAxis; uniform vec2 stationOrigin; varying vec3 localPos; varying vec3 stoneRay;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>',`
-      #include <begin_vertex>
-      vec3 delta = position + modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-      vec2 loc = position.xz-stationOrigin;
-      localPos = vec3(dot(loc,ticketAxis.xy),position.y,dot(loc.yx,ticketAxis.xy*vec2(1.,-1.))*ticketAxis.z);
-      stoneRay = vec3(dot(delta.xz,ticketAxis.xy),delta.y,dot(delta.zx,ticketAxis.xy*vec2(1.,-1.))*ticketAxis.z);
-      `)
-    shader.fragmentShader='uniform sampler2D grille; varying vec3 localPos; varying vec3 stoneRay;\n'+shader.fragmentShader.replace(
-      '#include <opaque_fragment>',glass?`
-      vec3 n = normalize(cross(dFdx(localPos),dFdy(localPos)));
-      vec3 r = reflect(stoneRay,n);
-      float y = (1.-vMapUv.y)*3.36;
-      float t = y/max(.01,r.y);
-      vec2 ceiling = (localPos.xz + r.xz*t)/4.8;
-      vec3 l = texture2D(grille,ceiling,.8).rgb;
-      float gloss = 1.-abs(dot(normalize(stoneRay),n));
-      vec3 glow = (l*.16 + smoothstep(.33,.86,l)*.48) * smoothstep(.04,.4,r.y);
-      float edge = smoothstep(.18,.68,y)*(1.-smoothstep(.75,1.22,y));
-      outgoingLight += (.24+.66*gloss)*(glow+vec3(.014,.036,.074)*edge);
-      #include <opaque_fragment>
-      `:`
-      vec2 ray = stoneRay.xz/max(.05,-stoneRay.y);
-      float grain = texture2D(map,vMapUv).g;
-      vec2 ceiling = vMapUv + (3.45*ray+(grain-.7)*.115)/4.8;
-      vec3 lamps = texture2D(grille,ceiling,1.35).rgb;
-      lamps = lamps*.65+smoothstep(.16,.85,lamps)*2.;
-      float gloss = smoothstep(.1,.8,grain)*(.14+.24*(1.-abs(normalize(stoneRay).y)));
-      outgoingLight += gloss*lamps;
-      #include <opaque_fragment>
-      `)
-  }
-  material.customProgramCacheKey=()=>glass?'Keilaniemi blue glass':'Keilaniemi stone'
 }
 
 function shaft(f:Frame,s:number,d:number,levels:readonly[number,number],out:1|-1,name:string,lower:boolean){
@@ -130,11 +91,11 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   const [x,deck,z]=station.entrances.find(e=>e.id===(north?KEILA_B:KEILA_A))!.landing
   const m=frame([x,z],direction(radians(north?22.5:202.5)),north?-1:1)
   const street=(t:StreetThreshold)=>frame([t.point[0],t.point[2]],direction(t.outward+Math.PI))
-  const a=street(main),b=street(side)
+  const a=street(main),b=street(side),lobby=glazedVestibule(north,main)
   const high=main.point[1],other=side.point[1],hall=north?-2.2:-1.1
   const primary=north?'B':'A',secondary=north?'G':'F'
   group.name='Keilaniemi '+primary+' / '+secondary
-  const mainExit=[primary,north?'Keilaportti':'Keilaniementori',north?'Kägelporten':'Kägeluddstorget','↑'] as const
+  const mainExit=[primary,north?'Keilaportti':'Keilaniementie',north?'Kägelporten':'Kägeluddsvägen','↑'] as const
   const sideExit=[secondary,north?'Keilaranta · 15':'Keilasatama',north?'Kägelstranden · 15':'Kägelhamnen','↑'] as const
   const tileUV=([x,,z]:Point):[number,number]=>{
     const [u,v]=m.local([x,z])
@@ -166,10 +127,11 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   })
   const info=new Batch(m.world,fixtures)
   const readers=new Batch(([s,h,d])=>m.world([s,hall+h,d]))
+  const volumes:ReturnType<typeof footprint>[]=[]
   const paths:Passage[]=[],cars:ReturnType<typeof shaft>[]=[]
-  const blue=0x104491,pale=0xf5ffec,steel=0x98a4aa,black=0x262d30
+  const blue=0x143f83,pale=0xf5ffec,steel=0x98a4aa,black=0x262d30
   const columns=[5,13,21]
-  const blockers:Plan[]=[],validators:Plan[]=[],openings:Passage[]=[]
+  const blockers:Plan[]=[],validators:Plan[]=[]
   function wall(p:Plan,q:Plan,y:number,h=3.45,color=blue){
     const count=Math.ceil(dist(p,q)/3),axis=unit(p,q),run=dist(p,q)/count
     for(let i=0;i<count;i++){
@@ -188,6 +150,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     paths.push(path)
     const [p,q,r,t]=path.poly
     if(!h)return
+    if(y+h>-.2)volumes.push(footprint([path.poly],y-.08,y+h+.04))
     const mouth=kind==='island'
     const joinIsland=(p:Plan)=>{
       const local=(i:number)=>m.local([station.platform[i][0],station.platform[i][2]])
@@ -253,7 +216,8 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   function lift(f:Frame,s:number,d:number,levels:readonly[number,number],out:1|-1,name:string,lower=false){
     const car=shaft(f,s,d,levels,out,name,lower)
     cars.push(car);group.add(car.group)
-    if(!lower)openings.push(passage(section(f.at(s-1,d),f.axis,.96),section(f.at(s+1,d),f.axis,.96),levels[0]))
+    if(!lower)volumes.push(footprint([[f.at(s-1,d-.96),f.at(s-1,d+.96),f.at(s+1,d+.96),f.at(s+1,d-.96)]],
+      levels[1]-.12,levels[0]+.72))
     for(const [i,y] of levels.entries()){
       const k=i===0?out:-out
       const gap=f===b?1.23:1.5
@@ -272,7 +236,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       signs.face(f.at(s+k*1.18,d),[-k*f.axis[0],-k*f.axis[1]],y+2.32,1.67,.31,'lift')
     }
   }
-  function flight(f:Frame,s:number,end:number,d:number,y:number,target:number,bank:boolean){
+  function flight(f:Frame,s:number,end:number,d:number,y:number,target:number,bank:boolean,lintel?:number){
     const width=bank?2.7:1.42,axis=unit(f.at(s,d),f.at(end,d))
     const path=passage(section(f.at(s,d),axis,width),section(f.at(end,d),axis,width),y,target,
       {lanes:bank?[-1,-1,1]:[0]})
@@ -280,7 +244,15 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     const count=path.n,h=bank?3.45:3.05
     const w=(p:number,t:number,j:number)=>point(f.at(p,d+j*width),t)
     const upper=bank&&y===high
-    const firstHeight=upper?4.95:h
+    const firstHeight=lintel===undefined?(upper?4.95:h):lintel-y
+    if(lintel!==undefined)solid.quad(w(s,lintel,-1),w(s,lintel,1),w(s,y+h,1),w(s,y+h,-1),0x6a6b75)
+    const levels=upper?[s,31,end]:[s,end]
+    for(let i=1;i<levels.length;i++){
+      const a=levels[i-1],b=levels[i],roof=lintel??y+path.rise*(a-s)/(end-s)+h
+      const open=upper&&i===1,grade=(path.rise+(lintel===undefined?0:h-firstHeight))/path.len
+      if(roof>-.2)volumes.push(footprint([[f.at(a,d-width),f.at(a,d+width),f.at(b,d+width),f.at(b,d-width)]],
+        y+path.rise*(b-s)/(end-s)-.15,open?high+.14:roof+.025,.014,open?undefined:[axis[0]*grade,axis[1]*grade]))
+    }
     if(!bank){
       for(let i=0;i<count;i++){
         const u=s+(end-s)*i/count,v=s+(end-s)*(i+1)/count
@@ -303,18 +275,22 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
         }
       }
     }
-    const panels=Math.ceil(path.len/1.45)
+    const panels=upper?16:Math.ceil(path.len/1.45)
     const pose=(i:number)=>{
       const t=i/panels
-      return {p:s+(end-s)*t,y:y+path.rise*t,h:h+(firstHeight-h)*Math.max(0,1-3*t)}
+      return {p:s+(end-s)*t,y:y+path.rise*t,h:h+(firstHeight-h)*Math.max(0,1-(upper?3:1)*t)}
     }
     for(let i=0;i<panels;i++){
       const a=pose(i),b=pose(i+1)
       const left=w(a.p,a.y+a.h,-1),right=w(b.p,b.y+b.h,-1)
-      shaftRoof.quad(left,w(a.p,a.y+a.h,1),w(b.p,b.y+b.h,1),right,0xe3e1df,
+      if(!upper||i>=9)shaftRoof.quad(left,w(a.p,a.y+a.h,1),w(b.p,b.y+b.h,1),right,0xe3e1df,
         [.97,.96,1.06,1.04],2*width/4.8,path.len/(4.8*panels),i*path.len/(4.8*panels))
       for(const k of [-1,1]){
         const tint=k<0?pale:blue
+        if(upper&&i<9){
+          lining.quad(w(a.p,a.y-.45,k),w(b.p,b.y-.45,k),w(b.p,y-.16,k),w(a.p,y-.16,k),k<0?0xafb0b9:blue)
+          continue
+        }
         lining.quad(w(a.p,a.y-.45,k),w(b.p,b.y-.45,k),w(b.p,b.y+b.h,k),w(a.p,a.y+a.h,k),
           tint,[.77,.74,1.12,1.24],.5,1)
         if(bank){
@@ -332,8 +308,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   for(const [door,f] of [[main,a],[side,b]] as const){
     rect(f,-.24,2.4,-door.halfWidth+.23,door.halfWidth-.23,door.point[1],0)
   }
-  rect(a,1,7.8,-1.7,1.7,high,0)
-  rect(m,10,22,12.5,24,high,0)
+  if(main.secondOffset)rect(a,-.24,2.4,-main.secondOffset-main.halfWidth+.22,-main.secondOffset+main.halfWidth-.22,high,0)
   flight(m,22,38,20,high,hall,true)
   lift(m,23,15.3,[high,hall],-1,primary)
   rect(m,24,38,13.8,16.8,hall)
@@ -363,7 +338,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   wall(b.at(4.4,1.433),b.at(17,1.433),hall,3.05,pale)
   for(let i=0;i<3;i++){
     const s=2.4+i*5.2,y=other+(hall-other)*i/3,end=other+(hall-other)*(i+1)/3
-    flight(b,s,s+4.2,0,y,end,false)
+    flight(b,s,s+4.2,0,y,end,false,!north&&i===1?keilaShells[KEILA_F]!.foundation-.04:undefined)
     if(i<2){
       rect(b,s+4.2,s+5.2,-1.42,1.42,end,3.05)
       for(const d of [-1.42,1.42])wall(b.at(s+4.2,d),b.at(s+5.2,d),end,3.05)
@@ -402,7 +377,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     const at=(k:number,h:number):Point=>[s+.12,hall+h,d-m.sign*k*.93]
     info.quad(at(-1,2.099),at(1,2.099),at(1,2.756),at(-1,2.756),0xffffff,[1.29,1.12,1.12,1.29],1,349/672,.002)
   }
-  signs.hanging(m.at(20,20),m.axis,high,4,'platform',mainExit,4.95)
+  signs.hanging(m.at(20,20),m.axis,high+.49,4.95,'platform',mainExit,4.49)
   signs.hanging(m.at(5.5,1.5),m.axis,deck,3.8,[primary+' '+secondary,mainExit[1],mainExit[2],'↑'],'name',3.45)
   guide(b,17,20,1.23,hall)
   guide(b,4.4,17,2.65,hall)
@@ -413,24 +388,47 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   guide(m,42,47.78,1.5,hall)
   art.box(48,hall+.002,10,.44,.004,20.45,0xd5cfbf)
   for(const i of [-1,1])art.box(48+i*.27,hall+.002,10,.034,.004,20.45,0xe5dfcf)
-  ceiling.quad(...[[10,12.5],[22,12.5],[22,24],[10,24]].map(([s,d])=>point(m.at(s,d),high+4.95)) as [Point,Point,Point,Point],0xbdb6ad)
   const topP=(d:number,h:number)=>point(m.at(22,d),high+h)
-  for(const [a,b] of [[12.5,13.8],[16.8,17.3],[22.7,24]]){
-    wall(m.at(22,a),m.at(22,b),high,4.95)
-  }
-  lining.quad(topP(13.8,3.45),topP(16.8,3.45),topP(16.8,4.95),topP(13.8,4.95),blue)
+  wall(m.at(22,13.8),m.at(22,14.28),high,4.95)
+  wall(m.at(22,16.32),m.at(22,17.3),high,4.95)
+  lining.quad(topP(14.28,3.45),topP(16.32,3.45),topP(16.32,4.95),topP(14.28,4.95),blue)
   for(const d of [17.3,22.7]){
     art.box(21.86,high,d,.14,4.95,.128,0x777777)
     art.box(21.76,high,d,.06,4.92,.045,0xd5cfc4)
   }
   art.box(21.84,high+4.9,20,.054,.041,5.23,0xfff9ec)
-  for(const d of [18.5,23.2]){
-    art.box(13.45,high,d,3.12,.32,.6,steel)
-    for(let i=-2;i<=2;i++){
-      art.box(13.45+i*.61,high+.32,d,.58,.11,.62,black)
-      art.box(13.45+i*.61,high+.42,d+(d>20?.27:-.27),.58,.46,.085,black)
+  const handrail=(s:number,d:number,h:number)=>point(m.at(s,d),high+h)
+  for(const [d,shade] of [[17.3,0xa4a4ab],[22.7,blue]]){
+    const sill=d===17.3?1.12:4.95
+    for(let i=0;i<6;i++){
+      const s=22+i*1.5
+      lining.quad(handrail(s,d,-.19),handrail(s+1.5,d,-.19),handrail(s+1.5,d,sill),handrail(s,d,sill),
+        shade,[.65,.85,1.22,1.17])
+      if(d===17.3)art.box(s+.75,high+1.1,d,1.5,.04,.18,steel)
     }
   }
+  art.box(30.97,high-1.21,20,.11,2.59,5.46,0x9e9fa8)
+  for(const s of [23.38,29.88]){
+    art.box(s,high-.1,17.07,.38,5.09,.42,0xada9a4)
+    art.box(s,high+.11,17.07,.43,.22,.46,steel)
+  }
+  for(const [s,t] of [[lobby.limit,22],[22,31]]){
+    wall(m.at(s,lobby.back),m.at(t,lobby.back),high,4.95)
+  }
+  const back=lobby.back-.041
+  art.box((lobby.limit+31)/2,high+4.78,back,31-lobby.limit,.061,.092,0xfffcf0)
+  for(const height of [1.71,3.33]){
+    art.box((lobby.limit+31)/2,high+height,back+.029,31-lobby.limit,.014,.026,0xacc4d7)
+  }
+  for(let s=20.72;s>lobby.limit;s-=1.51){
+    art.box(s,high+.12,back+.024,.017,4.67,.031,0x465b78)
+    art.box(s-.011,high+.12,back+.018,.009,4.67,.021,0xc0c6d0)
+  }
+  wall(m.at(lobby.limit,north?17.15:19.1),m.at(lobby.limit,lobby.back),high,4.95,0x656773)
+  const [approachS,approachD]=m.local(a.at(1.3,-(main.secondOffset??0)))
+  guide(m,approachS,21.7,20,high,.4)
+  const u=(s:number,d:number)=>point(m.at(s,d),high+.004)
+  art.quad(u(approachS-.2,approachD),u(approachS+.2,approachD),u(approachS+.2,19.8),u(approachS-.2,19.8),0xdad7c8)
   for(const d of columns){
     for(const s of [45,51]){
       for(const k of [-1,1]){
@@ -464,11 +462,13 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   signs.face(m.at(42.13,8.5),[-m.axis[0],-m.axis[1]],hall+2.22,2.42,.4,'tickets')
   signs.hanging(m.at(48,10),[m.side[0]*m.sign,m.side[1]*m.sign],hall,4.4,[primary,mainExit[1],mainExit[2],north?'→':'←'],[secondary,sideExit[1],sideExit[2],north?'←':'→'],3.45)
+  const directory=keilaDirectory(),mapCentre=8.39,mapWidth=3.12
+  release.push(mountKeilaDirectory(group,directory,([u,h,v])=>m.world([51+v,hall+h,mapCentre-m.sign*u]),mapWidth))
   const belts=passageEscalators(group,paths,quality)
   release.push(signs.finish(group),...[solid,art,stairs,concrete,shaftRoof,ceiling,info,readers,lining].map(o=>o.finish(group)))
-  reflectGrille(group,m,grille,true)
+  reflectGrille(group,grille,m.axis,m.sign,m.at(0),'glass')
   release.push(floor.finish(group))
-  reflectGrille(group,m,grille)
+  reflectGrille(group,grille,m.axis,m.sign,m.at(0),'stone')
   function surface([,y]:Point,x:number,z:number){
     const p:Plan=[x,z]
     for(const path of paths){
@@ -478,14 +478,15 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     }
   }
   const base:StationContact={
-    floor:(from,x,z)=>surface(from,x,z)?.h,
+    floor:(from,x,z)=>surface(from,x,z)?.h??(Math.abs(from[1]-high)<.205&&lobby.inside([x,z],...m.local([x,z]))?high:undefined),
     obstructed:(_,[x,y,z])=>{
       if(Math.abs(y-high)<.2){
-        const [s,d]=m.local([x,z])
-        return Math.abs(s-13.45)<1.76&&(Math.abs(d-18.5)<.54||Math.abs(d-23.2)<.54)
+        return lobby.blocks([x,z],...m.local([x,z]))
       }
-      return Math.abs(y-hall)<.2&&(blockers.some(([u,v])=>Math.hypot(u-x,v-z)<.64)||
-        validators.some(([u,v])=>Math.hypot(u-x,v-z)<.4))
+      if(Math.abs(y-hall)>.2)return false
+      const [s,d]=m.local([x,z])
+      return (Math.abs(s-51)<.336&&Math.abs(d-mapCentre)<mapWidth/2+.33)||blockers.some(([u,v])=>Math.hypot(u-x,v-z)<.64)||
+        validators.some(([u,v])=>Math.hypot(u-x,v-z)<.4)
     },
     carry(at){
       const p=surface(at,at[0],at[2])
@@ -494,17 +495,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   const contact=cars.reduce((c,car)=>joinStationContact(car.contact,c),base)
   const contains=(p:Point)=>contact.floor(p,p[0],p[2])!==undefined
-  const cut=(v:string,terrain:boolean)=>openings.concat(paths.filter(p=>terrain?p.step&&p.y>4.5:p.y> -3&&p.y+p.rise<.4))
-    .map(p=>{
-      const n=(v:number)=>v.toFixed(5),axis=p.axis
-      const a=terrain?Math.min(p.len,9):p.y<0&&p.step?Math.min(p.len,6):p.len
-      const height=terrain?'&&worldPos.y>'+n(p.y-1.6)+'&&worldPos.y<'+n(p.y+1.6):''
-      return `{vec2 q=${v}.xz-vec2(${n(p.start[0])},${n(p.start[1])});
-      vec2 u=vec2(${n(axis[0])},${n(axis[1])});float t=dot(q,u);
-      if(t>=-0.01&&t<=${n(a)}&&abs(dot(q,vec2(-u.y,u.x)))<${n(p.laneWidth*p.lanes.length/2+.03)}${height})discard;}`
-    }).join('')
-  return {group,contact,contains,m,b,
-    terrain:cut('worldPos',true),sea:cut('vSurface',false),
+  return {group,contact,contains,m,b,lobby:{...lobby,grille,directory},volumes,
     update(seconds:number){belts.update(seconds);cars.forEach(c=>c.update())},
-    dispose(){belts.dispose();cars.forEach(c=>c.dispose());release.forEach(f=>f());grille.dispose();stone.dispose();enamel.dispose();fixtures.dispose();group.clear()}}
+    dispose(){belts.dispose();cars.forEach(c=>c.dispose());release.forEach(f=>f());grille.dispose();stone.dispose();directory.dispose();enamel.dispose();fixtures.dispose();group.clear()}}
 }

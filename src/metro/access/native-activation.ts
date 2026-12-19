@@ -3,7 +3,7 @@ import type {Ground} from '../../core/spatial.js'
 import type {MetroData} from '../data.js'
 import type {MetroReleaseFiles} from '../east-access/release.js'
 import type {Station} from '../stations/frame.js'
-import type {StreetPortal,StreetPortalFactory,StreetThreshold} from './street-portal.js'
+import {validApertures,type StreetPortal,type StreetPortalFactory,type StreetThreshold} from './street-portal.js'
 
 const hex=(text:string)=>/^[a-f0-9]{64}$/.test(text)
 const id=(text:string)=>/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,90}$/.test(text)
@@ -140,7 +140,7 @@ export function nativeStreetAdmission(
        door.renderer!==undefined&&!nativeStreetRendererRoles.includes(door.renderer)||
        door.entry!==undefined&&door.entry!=='exit-only'&&door.entry!=='geometry-only'||
        door.entry==='geometry-only'&&door.renderer!==undefined||
-       !tuples(threshold).every(Number.isFinite)||threshold.halfWidth<.26||threshold.halfWidth>18||
+       !tuples(threshold).every(Number.isFinite)||!validApertures(threshold)||
        seen.has(door.entrance)||shells.has(threshold.point.join(',')))return {mode:'none'}
     seen.add(door.entrance)
     shells.add(threshold.point.join(','))
@@ -168,7 +168,7 @@ export function bindNativeStreetDoors(
   for(const door of produced){
     const exact=expected.get(door.entrance)
     if(!exact||exact.station!==door.station||exact.label!==door.label||exact.surfaceKey!==door.surfaceKey||
-       !tuples(exact.threshold).every((number,i)=>number===tuples(door.threshold)[i])||
+       exact.threshold.secondOffset!==door.threshold.secondOffset||!tuples(exact.threshold).every((number,i)=>number===tuples(door.threshold)[i])||
        !sameIds(exact.supersedes,door.supersedes)||!sameIds(exact.replaces,door.replaces))
       throw Error('Unreviewed native Metro geometry: '+door.entrance)
     expected.delete(door.entrance)

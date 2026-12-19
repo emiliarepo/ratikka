@@ -3,8 +3,8 @@ import {Batch,type Point,type Station} from './frame.js'
 import {paint} from './finishes.js'
 import {exitBanks} from './wayfinding.js'
 
-export function islandDirectory(group:Group,world:(at:Point)=>Point,station:Station,line:readonly Station[],places:readonly number[]){
-  const map=paint(512,832,p=>{
+export function stationDirectory(station:Station,line:readonly Station[]){
+  return paint(512,832,p=>{
     p.fillStyle='#f6fbff';p.fillRect(0,0,512,832)
     p.fillStyle='#006da9';p.fillRect(0,0,512,103)
     p.fillStyle='#fff';p.font='bold 34px Arial';p.fillText(station.fi,22,44,455)
@@ -33,6 +33,10 @@ export function islandDirectory(group:Group,world:(at:Point)=>Point,station:Stat
       p.fillStyle='#1b3d51';p.font='21px Arial';p.fillText(fi,110,y+27,175);p.fillText(sv,294,y+27,192)
     })
   })
+}
+
+export function islandDirectory(group:Group,world:(at:Point)=>Point,station:Station,line:readonly Station[],places:readonly number[]){
+  const map=stationDirectory(station,line)
   const info=new Batch(world,map)
   for(const x of places)for(const d of [-1,1]){
     const face=x+d*.109,p=(z:number,y:number):Point=>[face,y,-z*d]

@@ -52,7 +52,7 @@ function lettering(c:Paint,size:number,style:number){
 function measure(c:Paint,name:string,size:number){
   return c.measureText?.(name)?.width||name.length*.54*size
 }
-export function stationName(c:Paint,y:number,height:number,fi:string,sv:string,width=1024,aspect=width/height){
+export function stationName(c:Paint,y:number,height:number,fi:string,sv:string,width=1024,aspect=width/height,centred=false){
   const university=fi==='Helsingin yliopisto'
   const english=university?'University of Helsinki':fi==='Aalto-yliopisto'?'Aalto University':
     fi==='Rautatientori'?'Central Railway Station':''
@@ -69,7 +69,7 @@ export function stationName(c:Paint,y:number,height:number,fi:string,sv:string,w
   })
   const total=widths.reduce((sum,w)=>sum+w,0)
   const scale=Math.min(1,unit/height,(width-unit*.5-gap*(parts.length-1))/total)
-  let x=unit*.25
+  let x=centred?(width-scale*total-gap*(parts.length-1))/2:unit*.25
   parts.forEach((name,i)=>{
     const w=widths[i]*scale
     lettering(c,size,i)
@@ -90,9 +90,9 @@ function exitLetters(s:string){
   return groups.join(', ')
 }
 
-export function exitBoard(c:Paint,y:number,height:number,exit:Exit,arrow:Arrow,x=0,width=1024,cell=height,ribbon=false){
+export function exitBoard(c:Paint,y:number,height:number,exit:Exit,arrow:Arrow,x=0,width=1024,cell=height,withAccess=false){
   const [letters,fi,sv,connections=[]]=exit
-  const right=arrow==='→',icons:SignSymbol[]=ribbon?[arrow,'lift','access',...connections]:[arrow]
+  const right=arrow==='→',icons:SignSymbol[]=[arrow,...(withAccess?['lift','access'] as const:[]),...connections]
   const icon=Math.min(cell,width/(icons.length+3.4)),pad=icon*.2
   c.fillStyle=paper
   c.fillRect(x,y,width,height)
