@@ -1,28 +1,113 @@
-import type {Batch,Point} from '../stations/frame.js'
+import {Texture,type Group} from 'three'
+import {polished} from '../central/university-finishes.js'
+import {paint} from '../stations/finishes.js'
+import {Batch,type Point,type stationFrame} from '../stations/frame.js'
 
 const pearl=0xf6f2ec
-export function domeCanopy(solid:Batch,length:number,high:boolean){
+export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Texture){
+  const speckle=typeof document==='undefined'?new Texture():paint(512,512,c=>{
+    const pixels=c.createImageData(512,512)
+    let seed=381
+    for(let i=0;i<pixels.data.length;i+=4){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0
+      const n=(seed>>>24)/255
+      const v=224+58*(n-.5)-(n<.14?67:0)
+      pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=v
+      pixels.data[i+3]=255
+    }
+    c.putImageData(pixels,0,0)
+    c.fillStyle='rgba(62,60,55,.24)'
+    for(let i=0;i<512;i+=256){c.fillRect(0,i,512,1);c.fillRect(i,0,1,512)}
+  })
+  const {world,length}=frame,[x,,z]=world([0,0,0]),[u,,v]=world([length,0,0])
+  const axis=[(u-x)/length,(v-z)/length]
+  const floor=new Batch(world,speckle,undefined,([x,,z])=>[x/1.8,z/1.8])
+  const hall=new Batch(p=>p,speckle,undefined,([x,,z])=>[
+    ((x+7946.43)*.96644-(z+564.77)*.25688)/1.8,
+    ((z+564.77)*.96644+(x+7946.43)*.25688)/1.8])
+  const mirror=new Batch(world,rock,undefined,([x,y])=>[x/6,y/6])
+  const lining=new Batch(world,rock)
+  const bowls=`
+      float row = floor((lamp.y+8.1)/2.7);
+      float pitch = 90./27.;
+      float phase = mix(.5,.93,mod(row,2.));
+      float bowl = length(vec2((fract(lamp.x/pitch-phase+.5)-.5)*pitch,mod(lamp.y+8.1,2.7)-1.35));
+  `
+  function finish(group:Group){
+    const backing=lining.finish(group)
+    const concourse=polished(hall,group,axis,`
+      vec2 p = vMapUv*1.8;
+      vec2 ray = eyeRay.xz / max(.06,-eyeRay.y);
+      float noise = .09*(texture2D(map,vMapUv*1.73).r-.68)+.021*sin(41.*p.x+sin(25.*p.y));
+      vec2 hit = p+ray*(3.092+noise);
+      float gallery = step(3.,p.x)*step(p.x,115.)*step(abs(p.y),1.762);
+      float pool = .86+.12*cos(6.283*(p.x-1.25)/2.5);
+      float fade = 1.-smoothstep(.71,1.76,abs(p.y))*.41;
+      float lamp = (1.-smoothstep(.05,.52,abs(mod(hit.x,2.5)-1.25)))*
+                   (1.-smoothstep(.19,.62,abs(abs(hit.y)-.95)));
+      outgoingLight *= mix(vec3(.94),vec3(1.,.945,.84)*pool*fade,gallery);
+      outgoingLight += vec3(.12,.115,.104)*lamp*gallery;
+    `)
+    const releaseFloor=polished(floor,group,axis,`
+      vec2 p = vMapUv*1.8;
+      vec2 dir = eyeRay.xz / max(.06,-eyeRay.y);
+      float noise = .09*(texture2D(map,vMapUv*1.73).r-.68)+.021*sin(41.*p.x+sin(25.*p.y));
+      vec2 hit = p+dir*(3.52+noise);
+      float inside = smoothstep(0.,2.,hit.x)*(1.-smoothstep(88.,90.,hit.x));
+      float dist = abs(hit.y)-9.;
+      vec3 ribbon = mix(vec3(.71,.81,1.),vec3(.98,.06,.02),smoothstep(.2,.8,dist));
+      vec3 sheen = ribbon*(1.-smoothstep(.07,1.12,abs(dist)))*inside;
+      vec2 lamp = p+dir*(8.45+noise);
+      ${bowls}
+      sheen += vec3(.46,.395,.32)*(1.-smoothstep(.32,1.93,bowl))*
+        step(0.,lamp.x)*step(lamp.x,90.)*step(0.,row)*step(row,3.);
+      vec2 pillar = p+dir*(1.85+noise);
+      float face = abs(mod(pillar.x-9.5,15.)-7.5);
+      float panel = (1.-smoothstep(.12,1.,abs(face-1.11)))*(1.-smoothstep(.33,1.37,abs(pillar.y)));
+      sheen += mix(vec3(.8,.19,.09),vec3(.19,.42,.98),smoothstep(0.,1.4,face))*panel*step(26.,pillar.x)*step(pillar.x,81.);
+      float grazing = pow(1.-abs(normalize(eyeRay).y),2.);
+      outgoingLight += sheen*(.049+.21*grazing);
+    `)
+    const releasePane=polished(mirror,group,axis,`
+      vec2 p = vMapUv*6.;
+      float depth = (8.46-p.y)/max(.001,eyeRay.y);
+      vec2 lamp = vec2(p.x,-8.25)+vec2(eyeRay.x,-eyeRay.z)*depth;
+      ${bowls}
+      float hit = step(0.,depth)*step(0.,lamp.x)*step(lamp.x,90.)*step(0.,row)*step(row,3.);
+      outgoingLight += vec3(.135,.13,.115)*hit*(1.-smoothstep(1.11,1.31,bowl));
+    `)
+    return ()=>{concourse();backing();releaseFloor();releasePane();speckle.dispose()}
+  }
+  return {floor,mirror,lining,hall,finish}
+}
+
+export function domeCanopy(solid:Batch,length:number,high:boolean,columns:number[]){
   const pitch=length/27,n=high?28:16
   const rim=[
-    [.035,.96,.78],[.32,.914,.68],[.62,.765,.52],[.87,.508,.42],[1.04,.185,.36],
-    [1.052,.07,.45],[1.046,0,.84],[.989,0,.99],[.965,.017,1.58],
-    [.95,.055,1.36],[.91,.197,.949],[.72,.46,.85],[.39,.68,.76],[.035,.74,.72],
+    [.035,.96,.29],[.32,.914,.21],[.62,.765,.18],[.87,.508,.16],[1.04,.185,.23],
+    [1.052,.07,.29],[1.046,0,.49],[.989,0,.73],[.965,.017,1.11],
+    [.95,.055,.88],[.91,.197,.61],[.72,.46,.54],[.39,.68,.59],[.035,.74,.57],
   ]
   const box=solid.box.bind(solid)
-  for(const z of [-5.32,-1.89,1.89,5.32]){
-    const inner=Math.abs(z)<3
+  for(let i=3;i<25;i++){
+    box(i*pitch,10.02,-2.62,.083,.086,10.93,0x53504d)
+    if(high)box(i*pitch+.133,10.05,-2.62,.052,.054,10.93,0x696460)
+  }
+  for(const [row,z] of [-6.75,-4.05,-1.35,1.35].entries()){
     for(const k of [-1,1]){
-      box(length/2,6.536,z+k*.54,length,.068,.084,0x939392)
-      box(length/2,6.46,z+k*.54,length,.084,.025,0x646263)
+      box(length/2+1.5,9.91,z+k*.54,length-17,.068,.084,0x797470)
+      box(length/2+1.5,9.83,z+k*.54,length-17,.084,.025,0x625e5a)
     }
     for(let i=0;i<27;i++){
-      const x=(i+.5)*pitch
-      const speaker=[3,10,16,23].includes(i),y=inner?5.18:5.09
-      box(x,y+.91,z,.084,6.537-y-.91,.084,0x938f86)
-      box(x,6.48,z,.048,.045,1.25,0xbbbaba)
+      const x=(i+(row%2?.93:.5))*pitch
+      if(x<10.5||x>length-7.5||
+        Math.abs(z)<2&&columns.some(c=>Math.abs(x-c)<2.33))continue
+      const speaker=[3,10,16,23].includes(i),y=8.46
+      box(x,y+.91,z,.084,9.91-y-.91,.084,0x938f86)
+      box(x,9.86,z,.048,.045,1.25,0xbbbaba)
       const vertex=(j:number,k:number):Point=>{
         const angle=j*Math.PI*2/n,[r,h]=rim[k]
-        return [x+1.42*r*Math.cos(angle),y+h,z+1.42*r*Math.sin(angle)]
+        return [x+1.23*r*Math.cos(angle),y+h,z+1.23*r*Math.sin(angle)]
       }
       for(let j=0;j<n;j++){
         for(let k=0;k<rim.length-1;k++){
@@ -38,50 +123,78 @@ export function domeCanopy(solid:Batch,length:number,high:boolean){
 
 export function marker(solid:Batch,x:number){
   type Ring=[y:number,across:number,forward:number,width:number,depth:number]
-  function carve(rows:Ring[],colour=pearl,n=12){
+  function carve(rows:Ring[],colour=pearl,n=18,flute=0){
     function p([y,u,v,w,d]:Ring,i:number):Point{
-      const a=i*Math.PI*2/n,l=u+Math.cos(a)*w,r=v+Math.sin(a)*d
-      return [x-r*.94+l*.34,y,r*.34+l*.94]
+      const a=i*Math.PI*2/n,f=1+flute*Math.cos(a*11)*Math.max(0,1.56-y)
+      const l=u+Math.cos(a)*w*f,r=v+Math.sin(a)*d*f
+      return [x-r*.985+l*.173,y,r*.173+l*.985]
     }
     for(let i=0;i<n;i++)for(let j=1;j<rows.length;j++){
       const a=rows[j-1],b=rows[j]
       const tilt=(a[3]-b[3])/(.04+Math.abs(a[0]-b[0]))
-      const v=.72+.27*Math.sin(i*Math.PI*2/n+.25)+.17*Math.min(1,Math.max(-2,tilt))
-      solid.quad(p(a,i),p(a,i+1),p(b,i+1),p(b,i),colour,[v*.83,v*.83,v,v])
+      const shade=(j:number)=>{
+        const angle=j*Math.PI*2/n
+        const direct=.53+.21*Math.sin(angle+.35)+.12*Math.min(1,Math.max(-2,tilt))
+        const rim=.18*Math.max(0,Math.cos(angle-.4))**6
+        return direct+rim
+      }
+      const l=shade(i),r=shade(i+1)
+      solid.quad(p(a,i),p(a,i+1),p(b,i+1),p(b,i),colour,[l*.94,r*.94,r,l])
     }
   }
   for(const k of [-1,1]){
-    const u=k*.24,v=.07*k
-    carve([[0,u,v+.1,.179,.31],[.096,u,v+.1,.179,.31],[.22,u,v,.159,.18],
-      [.32,u,v,.139,.15],[.75,u,v,.148,.137],[1.33,k*.15,0,.162,.148]])
+    const u=k*.21,v=.081*k
+    carve([[0,u,v+.105,.141,.236],[.05,u,v+.105,.151,.242],[.125,u,v+.092,.148,.221],
+      [.19,u,v+.054,.128,.16],[.27,u,v,.111,.11],[.32,u,v,.116,.107],[.368,u,v,.099,.098],
+      [.397,u,v,.115,.115],[.425,u,v,.103,.101],[.464,u,v,.113,.11],[.494,u,v,.097,.097],
+      [.628,u-.009*k,v,.112,.116],[.872,u-.021*k,v,.105,.117],[1.33,k*.15,0,.137,.138]])
   }
-  carve([[1.03,0,0,.52,.362],[1.095,0,0,.55,.368],[1.54,.034,0,.365,.249],
-    [1.86,.02,0,.326,.208],[2.242,-.025,0,.478,.248],[2.355,-.03,0,.39,.158],
-    [2.414,0,0,.145,.154],[2.61,0,0,.137,.134]],pearl,16)
-  carve([[2.438,0,.118,0,0],[2.476,0,.122,.129,.15],[2.66,-.018,.063,.291,.312],
-    [2.873,-.029,.025,.334,.343],[3.046,-.057,0,.297,.3],[3.18,-.075,-.025,.18,.198],
-    [3.234,-.07,-.04,0,0]],0xfffcf8,18)
+  carve([[1.024,0,0,.042,.063],[1.024,0,0,.49,.342],[1.046,0,0,.51,.352],[1.124,.01,0,.494,.341],
+    [1.451,.02,0,.381,.264],[1.72,.026,0,.312,.221],[1.92,.013,0,.319,.208],
+    [2.148,0,0,.404,.239],[2.242,-.021,0,.44,.227],[2.355,-.03,0,.341,.174],
+    [2.414,0,0,.145,.154],[2.61,0,0,.137,.134]],pearl,44,.078)
+  carve([[2.399,.003,.129,0,0],[2.418,.003,.129,.117,.123],[2.509,.002,.122,.201,.19],
+    [2.612,0,.098,.263,.232],[2.681,0,.085,.293,.267],[2.767,0,.065,.306,.259],
+    [2.831,0,.058,.312,.281],[2.932,0,.043,.31,.277],[3.046,0,.018,.28,.266],
+    [3.18,0,-.013,.16,.17],[3.217,0,-.019,0,0]],0xf8f8f6,28)
   for(const k of [-1,1]){
-    carve([[2.736,.116*k,.344,.038,.023],[2.756,.116*k,.344,.069,.032],
-      [2.786,.115*k,.336,.073,.018]],0xb1b1af,8)
-    carve([[2.657,.303*k,-.028,.017,.024],[2.733,.314*k,-.024,.047,.061],
-      [2.832,.286*k,-.039,.028,.044]])
+    carve([[2.721,.118*k,.311,.043,.034],[2.735,.118*k,.313,.068,.036],
+      [2.758,.118*k,.306,.064,.023],[2.785,.116*k,.303,.041,.018]],0xd9d8d5)
+    carve([[2.741,.117*k,.318,.053,.028],[2.747,.117*k,.322,.058,.028],
+      [2.754,.117*k,.321,.036,.027]],0xaaa9a8)
+    carve([[2.779,.121*k,.315,.054,.021],[2.805,.13*k,.305,.086,.036],
+      [2.824,.129*k,.298,.07,.031]],pearl)
+    carve([[2.599,.287*k,-.007,.014,.028],[2.667,.303*k,-.019,.044,.058],
+      [2.751,.319*k,-.018,.034,.057],[2.809,.293*k,-.031,.016,.034]])
   }
-  carve([[2.633,0,.369,.042,.022],[2.666,0,.394,.052,.044],[2.786,0,.344,.014,.028]])
-  carve([[2.563,0,.34,.036,.018],[2.58,0,.338,.071,.022],[2.6,0,.331,.059,.012]],0xd0cec9)
-  carve([[2.808,-.02,-.068,.339,.298],[2.963,-.051,-.052,.355,.339],
-    [3.154,-.065,-.044,.264,.284],[3.255,-.07,-.04,.111,.139],[3.285,-.062,-.06,0,0]],0xdad7d0,16)
-  carve([[2.332,-.32,0,.08,.063],[2.23,-.431,.022,.132,.138],[1.803,-.689,.139,.127,.121],
-    [1.525,-.352,.216,.075,.091],[1.522,-.147,.248,.082,.043],[1.458,-.151,.238,0,0]])
-  carve([[2.315,.264,.031,.072,.089],[2.214,.38,.037,.151,.137],[2.048,.625,.135,.131,.132],
-    [2.127,.661,.174,.134,.135],[2.614,.711,.305,.078,.073]])
-  const glaze=[0x3882d9,0x00b490,0xfee11e,0xe8522b,0x6a489d]
+  carve([[2.607,0,.324,.028,.022],[2.64,0,.357,.066,.048],[2.683,0,.364,.044,.04],
+    [2.79,0,.326,.025,.023]])
+  carve([[2.493,0,.304,.047,.009],[2.526,0,.329,.082,.026],[2.541,0,.327,.072,.022]],0xf4eeeb)
+  carve([[2.532,0,.326,.073,.021],[2.541,0,.332,.083,.024],[2.548,0,.332,.056,.019]],0x9e9b97)
+  carve([[2.544,0,.331,.074,.022],[2.564,0,.328,.061,.032],[2.581,0,.319,.042,.021]],pearl)
+  carve([[2.63,0,-.136,.249,.121],[2.809,0,-.074,.322,.239],[2.928,0,-.005,.331,.31],
+    [3.034,0,.003,.321,.313],[3.135,0,-.012,.262,.256],[3.217,0,-.03,.168,.174],
+    [3.259,0,-.043,.051,.041],[3.263,0,-.044,0,0]],0xe5e4e0,28)
+  carve([[2.333,-.275,0,.045,.086],[2.276,-.387,.018,.126,.159],
+    [2.061,-.554,.05,.162,.151],[2.047,-.56,.058,.18,.16],[2.01,-.582,.064,.166,.146],
+    [1.838,-.705,.101,.117,.118],[1.77,-.684,.117,.106,.113],[1.575,-.467,.179,.121,.113],
+    [1.518,-.369,.207,.097,.096],[1.427,-.341,.208,0,0]])
   for(let i=0;i<4;i++){
-    const y=2.57+i*.051
-    carve([[y,.706,.31,.126,.069],[y+.051,.706,.31,.132,.069]],glaze[i],8)
+    const y=1.417+i*.048
+    carve([[y,-.308,.225,.083,.042],[y+.021,-.251,.225,.126,.057],
+      [y+.047,-.24,.222,.098,.054]],pearl,12)
+  }
+  carve([[2.017,.552,.128,.03,.044],[2.052,.541,.127,.164,.133],[2.137,.501,.103,.224,.153],
+    [2.214,.437,.056,.194,.16],[2.311,.331,.022,.148,.114],[2.35,.289,0,0,0]])
+  carve([[2.038,.653,.103,.032,.054],[2.101,.653,.136,.128,.113],[2.178,.666,.161,.121,.112],
+    [2.391,.708,.241,.104,.089],[2.564,.751,.323,.078,.073]])
+  const glaze=[0x006ace,0x0aaa71,0xffdb0b,0xef421b,0xe6e1d8]
+  for(let i=0;i<5;i++){
+    const y=2.527+i*.041
+    carve([[y,.759,.323,.093+i*.008,.077],[y+.043,.76,.32,.101+i*.008,.077]],glaze[i],12)
   }
   for(let i=0;i<5;i++){
-    const u=.705+.059*(i-2),t=i===0?-.134:(i-2)*.018,h=2.963-.023*(i-2)**2
-    carve([[2.733,u,.31,.034,.048],[h-.025,u+t,.36,.027,.03],[h,u+t,.36,0,0]],glaze[i],8)
+    const u=.755+.054*(i-2),t=i===0?-.066:(i-2)*.012,h=2.895-.033*(i-2)**2
+    carve([[2.719,u,.322,.034,.057],[h-.035,u+t,.36,.025,.027],[h,u+t,.359,0,0]],glaze[i],10)
   }
 }

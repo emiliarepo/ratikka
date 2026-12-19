@@ -1,4 +1,5 @@
 import {BoxGeometry,CanvasTexture,Group,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace} from 'three'
+import {eastScreen} from './public-plan.js'
 import {hShaftYaw} from './h-shaft-optics.js'
 import {H_BEARING,H_HALL_Y,H_POINT,lowerHRoute} from './h-route.js'
 
@@ -69,8 +70,9 @@ export function helmakujaEastThreshold(){
   const group=new Group(),p=parts(group)
   // The documented E–I/10–11 glazing sits before the long flight in
   // the platform-to-lift sequence. Exact leaf widths are art fits.
-  group.position.set(-7823.90,H_HALL_Y,-566.38)
-  group.rotation.y=Math.atan2(.266,.964)
+  const {axis,middle}=eastScreen
+  group.position.set(middle[0],H_HALL_Y,middle[1])
+  group.rotation.y=Math.atan2(...axis)
   for(const s of [-1,1]){
     p.box(s*1.25,1.42,0,.057,2.84,.12,dark)
     p.box(s*1.64,1.42,0,.057,2.84,.12,dark)

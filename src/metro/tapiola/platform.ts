@@ -3,23 +3,24 @@ import {M300_DOORS} from '../m300/geometry.js'
 import type {Bank} from './layout.js'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from '../stations/frame.js'
 import {board} from './boards.js'
-import {domeCanopy,marker} from './lighting.js'
+import {domeCanopy,marker,type islandFinishes} from './lighting.js'
 
 const ivory=0xf3f2ef, steel=0x9ca5aa, ink=0x1e2228
 
-export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:Batch,signs:Batch,grip:Batch,
+export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,island:ReturnType<typeof islandFinishes>,signs:Batch,grip:Batch,
                                 nativeBanks:readonly Bank[]=[],overlook=false){
+  const {floor:stone,mirror,lining}=island
   const frame=stationFrame(station),L=frame.length
   const to=frame.world,half=frame.half, obstacles:Obstacle[]=[]
   const box=solid.box.bind(solid)
   function block(x:number,z:number,r:number){
     const [a,,b]=to([x,0,z]); obstacles.push({stationId:station.id,x:a,z:b,radius:r})
   }
-  const columns=[5,10,15,21].map(i=>L*i/27)
-  const benches=[columns[1]-4,columns[2]+4,columns[3]-4]
+  const columns=[32,47,62,77]
+  const benches=columns.map(x=>x-4.1)
   const figure=L*.261
   marker(solid,figure)
-  block(figure,0,.79)
+  block(figure,0,.72)
 
   const xs=Array.from(new Set([
     ...Array.from({length:91},(_,i)=>L*i/90),
@@ -33,16 +34,17 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:B
       const a=xs[i-1],b=xs[i],mid=(a+b)/2
       const threshold=M300_DOORS.some(d=>Math.abs(mid-L/2-d)<1)
       const bands=[
-        [.33,0xe3e1de],[.72,0xe4e0de],[1.24,0xe8e5e3],[1.79,0xe6e1de],[1.812,0x999390],
-        [2.26,0xffffff],[2.7,0xe6e3e1],[4.7,0xebe8e5],[half(mid)-1.36,0xe5e2e0],
+        [.33,0xac9f92],[.72,0xb0a598],[1.24,0xb0a59a],[1.79,0xafa598],[1.812,0x74746b],
+        [2.26,0xded7cf],[2.7,0xa39c96],[4.7,0xa59c96],[half(mid)-1.36,0xaba39c],
         [half(mid)-1.26,0xffdb91],[half(mid)-.18,threshold?0x43383b:0xffffff],[half(mid),0xfaf8f5],
       ]
       function light([x,,z]:Point){
         const shade=(u:number,w:number,r:number)=>Math.exp(-((Math.max(0,Math.abs(x-u)-w)/.57)**2+(z/r)**2))
         const shadow=Math.max(shade(figure,.21,.56),...columns.map(u=>shade(u,.73,1.21)),
           ...benches.map(u=>shade(u,2,.73)))
-        const soft=.98+.083*Math.cos(x*54*Math.PI/L)*Math.cos(z*1.77)
-        return (soft+.22*Math.exp(-((Math.abs(z)-6.83)**2))-.74*shadow)*.828
+        const soft=.91+.047*Math.cos(x*54*Math.PI/L)*Math.cos(z*1.77)
+        const edge=Math.exp(-((Math.abs(z)-7.35)**2))
+        return Math.max(.17,(soft+.44*edge-.74*shadow)*.84)
       }
       const at=(x:number,d:number):Point=>d>5?edge(x,half(mid)-d):[x,0,s*d]
       let a0=at(a,0),b0=at(b,0)
@@ -58,73 +60,89 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,stone:B
     if(nativeBanks.length){
       solid.quad(edge(0,0,-1.69),edge(L,0,-1.69),[L,-1.69,back],[0,-1.69,back],0x4a4845)
     }
-    solid.quad([0,-1.7,back],[L,-1.7,back],[L,4.13,back],[0,4.13,back],0x4b4949,[.41,.41,.88,.88])
+    for(const [a,b,l,h] of [[-1.7,-.5,.24,.71],[-.5,1.63,.71,.87],[1.63,4.13,.87,.19]])
+      lining.quad([0,a,back],[L,a,back],[L,b,back],[0,b,back],0x665e61,[l,l,h,h],L/4,(b-a)/4)
     solid.quad([0,4.13,back],[L,4.13,back],[L,4.13,fascia],[0,4.13,fascia],ink)
     for(const y of [1.71,1.98,2.1])box(L/2,y,back-s*.11,L,.054,.072,ink)
     for(let x=1;x<L;x+=4)box(x,1.6,back-s*.087,.054,.67,.22,0x404141)
-    box(L/2,3.37,fascia,L,.83,.3,ink)
+    box(L/2,3.32,fascia,L,.81,.3,ink)
     const plane=(x:number,y:number,d=0):Point=>[x,y,fascia-s*d]
     function band(lo:number,hi:number,c:number){
       solid.quad(plane(0,lo,.155),plane(L,lo,.155),plane(L,hi,.155),plane(0,hi,.155),c)
     }
-    band(3.43,3.78,0xf8fbff)
-    band(3.78,4.128,0xd91f20)
+    band(3.39,3.706,0xf8fbff)
+    band(3.706,4.022,0xe30c1a)
+    band(4.022,4.128,ink)
     for(let x=6;x<L;x+=13)
-      board(signs,plane(x+s*3.18,3.43,.166),plane(x-s*3.18,3.43,.166),.698,s<0?'north':'south')
+      board(signs,plane(x+s*3.18,3.39,.166),plane(x-s*3.18,3.39,.166),.632,s<0?'north':'south')
+    for(let x=12;x<L;x+=13)
+      board(signs,plane(x+s*.478,3.39,.166),plane(x-s*.478,3.39,.166),.316,'escape')
     const count=Math.ceil(L/1.49)
     for(let i=0;i<count;i++){
       const a=i*L/count,b=(i+1)*L/count
-      for(const [low,top,l,r] of [[4.13,4.57,1.45,.88],[4.57,5.55,.88,.71],[5.55,6.38,.71,.89],[6.38,6.72,.89,1.28]]){
-        solid.quad(plane(a,low),plane(b,low),plane(b,top),plane(a,top),ivory,[l,l,r,r])
+      const glow=.90+.11*Math.cos(i*.74)
+      const south=s>0&&overlook
+      const panel=(x:number,y:number)=>{
+        const pitch=south?Math.max(0,y-4.13)/2.59:0
+        return plane(x,y,pitch*(6.26-x*.0098))
+      }
+      for(const [low,top,l,r] of [[4.13,4.57,1.42,.77],[4.57,5.55,.77,.53],[5.55,6.38,.53,.74],[6.38,6.72,.74,1.28]]){
+        solid.quad(panel(a,low),panel(b,low),panel(b,top),panel(a,top),ivory,[l*glow,l,r,r*glow])
+      }
+      if(south){
+        const seam=(x:number,y:number):Point=>[x,y-.006,panel(x,y)[2]]
+        solid.quad(seam(a,4.13),seam(a+.012,4.13),seam(a+.012,6.72),seam(a,6.72),0xaba9a4)
+        continue
       }
       box(a,4.15,fascia,.009,2.57,.013,0xb2b1ad)
-      const gloss=.72+.23*Math.cos(i*.74)
-      solid.quad(plane(a,6.72),plane(b,6.72),plane(b,10.72),plane(a,10.72),
-        0x7d8485,[.46,.63,gloss,gloss*.86])
-      box(a,6.72,fascia,.038,4,.075,0x4b4d50)
+      const upper=(x:number,y:number):Point=>[x,y,s*8.25]
+      solid.quad(plane(a,6.72),plane(b,6.72),upper(b,6.72),upper(a,6.72),0x302d2e)
+      mirror.quad(upper(a,6.72),upper(b,6.72),upper(b,10.72),upper(a,10.72),
+        0x474846,[.49,.72,glow,glow*.84])
+      box(a,6.72,s*8.25,.025,4,.038,0x212321)
     }
-    for(const y of [6.68,7.77,9.78])box(L/2,y,fascia,L,.09,.16,0x696b6b)
-    for(const x of [13,38,61,79]){
+    for(const y of [6.68,7.77,9.78])if(y<7||s<0||!overlook)
+      box(L/2,y,s*(y<7?9.16:8.25),L,.09,.16,0x474848)
+    const display=(2*Math.round((Math.round(L/4)/2-1.5)/2)+1.5)*L/Math.round(L/4)
+    box(display,3.84,6.03*s,.14,.12,6.36,ink)
+    for(const x of [18,70]){
       const z=6.48*s
-      box(x,4.28,s*7.04,.24,.29,4.3,ink)
+      box(x,4.09,s*7.04,.24,.19,4.3,ink)
       for(const k of [-1,1]){
-        box(x,3.53,z+k*1.24,.104,.75,.104,ink)
+        box(x,3.53,z+k*1.24,.104,.56,.104,ink)
         const p=(v:number):Point=>[x-.137*k,2.98,z+k*v]
         board(signs,p(-1.548),p(1.548),.59,s>0?'city':'coast')
       }
       box(x,2.917,z,.25,.72,3.24,ink)
     }
   }
-  solid.quad([0,10.72,-9.17],[L,10.72,-9.17],[L,10.72,9.17],[0,10.72,9.17],0x3e3b39)
+  lining.quad([0,10.72,-9.17],[L,10.72,-9.17],[L,10.72,9.17],[0,10.72,9.17],0x564f49,
+    [.52,.45,.75,.66],L/4,4)
   for(const [x,lo,hi,bottom,top] of tapiolaEndLining(station,nativeBanks,overlook)){
-    solid.quad([x,bottom,lo],[x,bottom,hi],[x,top,hi],[x,top,lo],top>5.4?0xbbbcba:0x555957)
+    const low=bottom<3?.34:.53,high=top<3?.46:top<6?.71:.36
+    lining.quad([x,bottom,lo],[x,bottom,hi],[x,top,hi],[x,top,lo],top>5.4?0xbbbcba:0x555957,
+      [low,low,high,high],(hi-lo)/2,(top-bottom)/2)
   }
 
-  domeCanopy(solid,L,high)
-  for(let i=0;i<27;i++){
-    const x=(i+.5)*L/27
-    box(x,6.58,0,.089,.092,14.4,0x757675)
-    for(const z of [-5.32,-1.89]){
-      box(x,6.657,z,.048,4.06,.048,0x858480)
-    }
-  }
+  domeCanopy(solid,L,high,columns)
   for(const x of columns){
-    for(const k of [-1,1])block(x+.48*k,0,.923)
+    for(const k of [-1,1])block(x+.56*k,0,1.012)
     box(x,0,0,2.11,.12,1.71,steel)
     box(x,.119,0,2.06,.672,1.66,ink)
     box(x,.79,0,2.06,1.687,1.66,0xbbbbbc)
     box(x,2.477,0,2.15,.66,1.74,ink)
+    box(x,2.507,0,2.156,.136,1.75,0xf6fcff)
     for(const s of [-1,1]){
       const z=s*.879
-      board(signs,[x-s,2.518,z],[x+s,2.518,z],.579,'name')
+      board(signs,[x-s,2.649,z],[x+s,2.649,z],.389,'name')
       box(x+.584*s,.78,s*.856,.55,1.51,.053,0x777777)
       box(x+.584*s,1.15,s*.9,.12,.485,.053,0xaf2527)
       board(signs,[x-.396*s,1.94,.864*s],[x+.276*s,1.94,.864*s],.15,'fire')
       box(x+1.092*s,.008,0,.21,2.99,1.329,ink)
       board(signs,[x+1.206*s,.524,.614*s],[x+1.206*s,.524,-.614*s],2.386,'guide')
       for(const d of [-1,1])box(x+s*1.029,3.136,.782*d,.046,7.57,.042,steel)
-      for(const [a,b,l,h] of [[3.136,3.426,1.48,.962],[3.426,4.8,.962,.72],[4.8,6.58,.72,.69],
-        [6.58,8.35,.69,.78],[8.35,10.14,.78,.96],[10.14,10.72,.96,1.35]]){
+      for(const [a,b,l,h] of [[3.136,3.426,1.48,.962],[3.426,4.8,.962,.64],[4.8,6.58,.64,.56],
+        [6.58,8.35,.56,.67],[8.35,10.14,.67,.91],[10.14,10.72,.91,1.33]]){
         for(const cross of [false,true]){
           const p=(v:number,y:number):Point=>cross?[x+s*1.03,y,.8*v]:[x+v,y,.803*s]
           solid.quad(p(-1,a),p(1,a),p(1,b),p(-1,b),ivory,[l,l,h,h])
@@ -183,8 +201,9 @@ export function tapiolaEndLining(station:Station,banks:readonly Bank[],overlook=
     const run=Math.hypot(bank.high[0]-bank.low[0],bank.high[2]-bank.low[2])
     const y=escalatorHeight(portion*run,run,bank.high[1]-bank.low[1])
     const lateral=(p[0]-a)*u+(p[2]-b)*v
+    const wing=overlook?2.69:3.23
     const holes:Opening[]=[[-half-4.705,-half,-1.50,4.16],[half,half+4.705,-1.50,4.16],
-      [lateral-3.23,lateral+3.23,y-.35,y+3.51]]
+      [lateral-wing,lateral+wing,y-.35,overlook?10.27:y+3.51]]
     if(overlook)holes.push([2.35,7.27,6.8,9.93])
     const B=-1.70,T=10.725,O=14.17
     const edges=(n:number[])=>[...new Set(n)].sort((a,b)=>a-b)

@@ -6,12 +6,12 @@ import type {Point} from '../stations/frame.js'
 import {outside,publicDoors,publicLifts,publicPlan} from './public-plan.js'
 
 const pavement:Record<string,Point>={
-  A:[-7957.26,8.84,-606.54],B:[-7963.13,7.8,-575.52],
+  A:[-7957.26,8.84,-606.54],B:[-7965,7.72,-573.82],
   C:[-7787,4.33,-647],D:[-7861,12.12,-660],E:[-7978,6,-549],
   F:[-7970,6.2,-525],G:[-7831.52,1.6,-546.073],I:[-7972,5.1,-518],
 }
 export const approaches=publicDoors.filter(d=>d.label!=='H').map(({threshold,label})=>{
-  const [x,y,z]=outside(threshold,2.4),[a,h,b]=pavement[label],u:Plan=[x,z],v:Plan=[a,b]
+  const [x,y,z]=outside(threshold,label==='B'?8.95:2.4),[a,h,b]=pavement[label],u:Plan=[x,z],v:Plan=[a,b]
   const axis=unit(u,v),normal:Plan=[Math.sin(threshold.outward),-Math.cos(threshold.outward)]
   const q:Plan=[threshold.point[0],threshold.point[2]]
   const deck=passage(section(q,normal,1.56),section(u,axis,1.56),y,y,{kind:'street'})

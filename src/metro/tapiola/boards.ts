@@ -3,7 +3,7 @@ import {paint} from '../stations/finishes.js'
 import type {Batch,Point} from '../stations/frame.js'
 import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
 
-const rows=['west','east','name','north','south','city','coast','fire'] as const
+const rows=['west','east','name','north','south','city','coast','fire','escape'] as const
 const west=['A–D','AINOA · Heikintori','Laiturit / Plattformar 1–7'] as const
 const east=['E–I','Itätuulenkuja · Helmakuja','Laiturit / Plattformar 10–11'] as const
 const rowHeight=192,panelHeight=1536,total=rows.length*rowHeight+panelHeight
@@ -17,7 +17,16 @@ export function printSigns(){
     }
     for(const [i,row] of rows.entries()){
       const y=i*rowHeight
-      if(row==='city'||row==='coast'){
+      if(row==='escape'){
+        for(const [j,glyph] of (['escapeUp','escape','escapeUp'] as const).entries()){
+          c.save()
+          c.translate(1024*(j+.5)/3,y+96)
+          c.rotate((j-1)*Math.PI/2)
+          if(j===1)signSymbol(c,glyph,-171,-96,342,192)
+          else signSymbol(c,glyph,-96,-171,192,342)
+          c.restore()
+        }
+      }else if(row==='city'||row==='coast'){
         rect(0,y,1024,192,'#171922')
         rect(222,y+10,789,172,'#1c40a1')
         signSymbol(c,'M',15,y+9,177,174)
@@ -29,15 +38,18 @@ export function printSigns(){
       }else if(row==='fire'){
         rect(0,y,1024,192,'#be2027');text('Hätäpuhelin    Nödtelefon',23,y+97,85,961)
       }else{
-        stationName(c,y,row==='name'?192:96,'Tapiola','Hagalund')
+        stationName(c,y,row==='name'?192:96,'Tapiola','Hagalund',1024,row==='name'?5.2:18)
         if(row==='north'||row==='south'){
           const forward=row==='north'
           exitBoard(c,y+96,96,forward?west:east,'←',0,512)
           exitBoard(c,y+96,96,forward?east:west,'→',512,512)
         }else if(row!=='name'){
-          exitBoard(c,y+96,96,row==='west'?west:east,'↑',0,827)
-          signSymbol(c,'lift',830,y+96,96,96)
-          signSymbol(c,'bus',929,y+96,95,96)
+          rect(0,y+96,1024,96,'#f8fbff')
+          exitBoard(c,y+96,96,row==='west'?west:east,'↑',0,656,56,'escalator')
+          signSymbol(c,'escapeUp',660,y+96,54,96)
+          signSymbol(c,'escape',714,y+96,54,96)
+          signSymbol(c,'lift',913,y+96,54,96)
+          signSymbol(c,'bus',968,y+96,54,96)
         }
       }
     }

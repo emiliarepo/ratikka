@@ -4,7 +4,9 @@ import {Group,Raycaster,Scene,Vector3} from 'three'
 import {geometry,geometryDir,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
 import {TAPIOLA_GROUP,TAPIOLA_DOORS} from '../web/metro/access/native-tapiola.js'
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
-import {type Plan} from '../web/metro/access/passage.js'
+import {sample,type Plan} from '../web/metro/access/passage.js'
+import {escalatorHeight} from '../web/metro/escalator/index.js'
+import {bankWidth} from '../web/metro/tapiola/layout.js'
 import {createTapiola} from '../web/metro/tapiola/index.js'
 import {publicLifts,publicPlan,publicProfile} from '../web/metro/tapiola/public-plan.js'
 import {approaches} from '../web/metro/tapiola/street.js'
@@ -52,6 +54,40 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
     for(const d of [-limit,0,limit]){
       const ray=new Raycaster(new Vector3(x+d*c+.66*s,y+1.62,z+d*s-.66*c),new Vector3(-s,0,c),0,1.77)
       assert.equal(ray.intersectObject(scene,true).length,0,label+' blocked at '+d)
+    }
+  }
+  function clear(a:Vector3,b:Vector3,label:string){
+    const delta=b.sub(a)
+    const ray=new Raycaster(a,delta.clone().normalize(),0,delta.length())
+    const hit=ray.intersectObject(scene,true)[0]
+    assert.ok(!hit,label+' obstructed at '+hit?.point.toArray())
+  }
+  for(const {label,deck,steps} of approaches)for(const path of [deck,steps]){
+    for(const lane of [.18,.5,.82])for(const height of [.54,1.76]){
+      const at=(t:number)=>{
+        const [x,z]=sample(path,t,lane)
+        return new Vector3(x,path.y+path.rise*t+height,z)
+      }
+      clear(at(0),at(1),label+' street')
+    }
+  }
+  for(const {id,low:[a,y,b],high:[x,top,z],lanes} of banks){
+    const length=Math.hypot(x-a,z-b),c=(x-a)/length,s=(z-b)/length
+    const width=bankWidth(lanes)/lanes
+    const at=(d:number,offset:number):Point=>[a+d*c-s*offset,y+escalatorHeight(d,length,top-y),b+d*s+c*offset]
+    for(let i=0;i<lanes;i++){
+      const centre=(i+.5-lanes/2)*width
+      const walker=at(length/2,centre)
+      assert.ok(h.contact.obstructed(walker,at(length/2,centre+width/2)),id+' handrail')
+      for(const side of [centre-.38,centre+.38]){
+        assert.ok(!h.contact.obstructed(walker,at(length/2,side)),id+' tread')
+        const eye=(d:number)=>{
+          const [x,y,z]=at(d,side)
+          return new Vector3(x,y+1.72,z)
+        }
+        for(const [u,v] of [[-.43,1.5],[1.5,length-1.5],[length-1.5,length+.43]])
+          clear(eye(u),eye(v),id+' lane '+i)
+      }
     }
   }
   for(const [key,t] of ground.tiles)ground.tiles.set(key,await h.fitTile!(t))

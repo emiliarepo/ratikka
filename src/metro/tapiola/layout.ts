@@ -55,6 +55,7 @@ export interface Gallery {
   half:number
   source:number[]
 }
+export function bankWidth(lanes:2|3){return lanes===3?5.25:3.4}
 export interface Bank {
   id:string
   source:number
