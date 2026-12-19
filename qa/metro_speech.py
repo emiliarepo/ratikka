@@ -1,6 +1,7 @@
 """Replay scheduled M300 departures through the installed client and its Web Audio mix."""
 import argparse
 from pathlib import Path
+from urllib.parse import urlparse
 
 from browser import ROOT, chromium, serve
 from fleet_menu import ready
@@ -78,7 +79,7 @@ def exercise(browser, url, hz):
                             is_mobile=phone, has_touch=phone)
     clips, errors = [], []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('request', lambda r: clips.append(r.url.split('/')[-1]) if '/speech/stops/' in r.url else None)
+    page.on('request', lambda r: clips.append(urlparse(r.url).path.split('/')[-1]) if '/speech/stops/' in r.url else None)
     page.add_init_script(PROBE)
     page.goto(url+'/?qa', wait_until='domcontentloaded')
     ready(page)
@@ -187,7 +188,7 @@ def exercise(browser, url, hz):
 
     # Hold a real response across exit, then release it in a different train.
     pending = []
-    page.route('**/speech/stops/'+control, lambda route: pending.append(route))
+    page.route(lambda url: urlparse(url).path.endswith('/speech/stops/'+control), lambda route: pending.append(route))
     begin(1)
     page.evaluate('step(13)')
     page.wait_for_timeout(100)

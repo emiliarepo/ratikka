@@ -6,6 +6,7 @@ import { createSoundscape } from '../web/audio/index.js';
 import { metroCues, type MetroSoundFrame } from '../web/metro/sound/cues.js';
 import { readMetro } from '../web/metro/data.js';
 import { metroService, week } from '../web/metro/service.js';
+import { geometry, geometryDir } from './fixtures/metro-geometry.mjs';
 
 test('Metro entry and market frames can keep running after audio startup fails', async t => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
@@ -84,9 +85,9 @@ test('no replay after a pause, muted leg, platform visit or brief encounter', ()
 const path = process.env.METRO_FILE ?? 'web/city/metro.rc';
 test(
   'each scheduled leg calls once and each dwell has one warning before the latch',
-  { skip: !existsSync(path) },
+  { skip: !geometryDir && !existsSync(path) },
   () => {
-    const data = readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()));
+    const data = geometryDir ? geometry([]).data : readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()));
     for (const route of metroService(data).routes)
       for (const hz of [15, 60]) {
         const cues = metroCues(),
@@ -101,7 +102,7 @@ test(
             dt: 1 / hz,
             speed,
             doors,
-            next: stop === undefined ? route.stops[next].station : undefined,
+            next: stop === undefined ? route.stops[next].code : undefined,
           });
           if (event?.warn) {
             assert.equal(doors, 1);
@@ -112,7 +113,7 @@ test(
           if (event?.call) events.push(event.call);
         }
         const expected = ['warn', 'close'];
-        for (const stop of route.stops.slice(1)) expected.push('start', stop.station, 'warn', 'close');
+        for (const stop of route.stops.slice(1)) expected.push('start', stop.code, 'warn', 'close');
         assert.deepEqual(events, expected);
       }
   },

@@ -8,7 +8,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = 'score/speech.json'
 OUTPUT = 'web/audio/speech'
-SOURCES = ('stops/announce.py', 'stops/readings.json', 'voices/render.py',
+SOURCES = ('stops/announce.py', 'stops/readings.json', 'stops/clear.py',
+           'stops/clearassets.json', 'voices/render.py',
            'voices/lines.tsv', 'voices/sources.sha256')
 FIELDS = {
     'stops': ('id', 'codes', 'fi', 'sv', 'duration'),

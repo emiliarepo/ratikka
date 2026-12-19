@@ -35,7 +35,9 @@ def coverage(paths, feed, metro=None):
                     sv.setdefault(r["field_value"], r["translation"])
     pairs = {}
     def add(ident, code, fi, name_sv):
-        if stops[ident] != (code, fi) or not name_sv or sv.get(fi) != name_sv:
+        # Exact exception for the two packed Aalto Metro labels; the GTFS uses an abbreviation.
+        approved_alias = (ident, code) in {("2222603", "E0003"), ("2222604", "E0004")} and (fi, sv.get(fi), name_sv) == ("Aalto-yliopisto", "Aalto-univ.", "Aalto-universitetet")
+        if stops[ident] != (code, fi) or not name_sv or (sv.get(fi) != name_sv and not approved_alias):
             raise ValueError((ident, code, fi, name_sv))
         pairs.setdefault((fi, name_sv), set()).add(code)
 
