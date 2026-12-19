@@ -15,7 +15,7 @@ export interface AaltoLevels {machines:readonly {s:number;offset:number}[];door:
 // −16.5 m deck. The absolute vertical datum of the ALA sheet is unconfirmed.
 export const aaltoLevels={aHall:-.5,bCorridor:-12,aUpper:17.586,aLower:27.338,bUpper:34.504,bLower:11.652}
 const aTurn:XY=[-6694.4,-1641.6],aBendX=-6708.6
-const bTurn:XY=[-6922.22,-1736.46], bBend:XY=[-6858.4,-1644.44]
+const bTurn:XY=[-6922.10872,-1743.13259], bBend:XY=[-6868.95,-1644.716]
 const arctan=(a:XY,b:XY)=>Math.atan2(b[0]-a[0],a[1]-b[1])
 
 // Inward headings of the real first vestibules, from the entrance that the
@@ -60,14 +60,14 @@ export function aaltoApproach(station:Station,p:Approach,door:Entrance){
   const a=p.entrance===AALTO_CAMPUS
   const [x,y,z]=door.landing
   const b:XY=[aBendX,z+.0747*(aBendX-x)]
-  const {length,pose,legs,breaks}=curves([p.x,p.z],a?[aTurn,b]:[bTurn,bBend],[x,z],a?[3.5,3.8]:[3.6,4.2])
+  const {length,pose,legs,breaks}=curves([p.x,p.z],a?[aTurn,b]:[bTurn,bBend],[x,z],a?[3.5,3.8]:[2.72,4.2])
   const pick=a?legs[1]:legs[0]
   const hallStart=pick.s+(a?.48:2.05),hallEnd=pick.s+pick.length-.55
   const hall=furnishTicketHall(station,a?'A':'B',hallStart,hallEnd,a?6.48:4.85)
   hall.ceiling=a?7.46:4.21
   hall.hasShops=false
-  const machine={s:7.36,offset:1.99}
-  const readers=a?[-5.98,-4.16,-2.36,1.52,3.54]:[-5.62,-3.96,-1.45,.84]
+  const machine={s:7.36,offset:2.79}
+  const readers=a?[-5.98,-4.16,-2.36,1.52,3.54]:[-2.92,-1.66,.69,2.14]
   hall.fixtures=readers.map(offset=>({kind:'reader',s:a?hallEnd-3.54:17.65,offset,facing:a&&offset>0?-1:1}))
   const obstacles=hall.fixtures.filter(o=>o.kind==='reader').map(({s,offset})=>({s,offset,halfS:.24,halfOffset:.24}))
   if(!a)obstacles.push({...machine,halfS:.48,halfOffset:.4})
@@ -85,7 +85,7 @@ export function aaltoApproach(station:Station,p:Approach,door:Entrance){
     flight(0,21.5,aaltoLevels.aUpper,aaltoLevels.aHall,3)
     flight(2,.62,aaltoLevels.aLower,y,3)
   }else{
-    flight(1,1.66,aaltoLevels.bUpper,aaltoLevels.bCorridor,3)
+    flight(1,.86,aaltoLevels.bUpper,aaltoLevels.bCorridor,3)
     flight(2,1.14,aaltoLevels.bLower,y,3)
   }
   const landing:[number,number]=[flights[1].s+flights[1].run,length]

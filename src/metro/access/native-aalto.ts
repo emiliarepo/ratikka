@@ -1,7 +1,7 @@
 import {Group} from 'three'
 import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../aalto/layout.js'
 import {aaltoAFits,aaltoAThreshold,aaltoAPavement} from '../aalto/a-approach.js'
-import {aaltoBThreshold,aaltoBPavement,aaltoTietotieBuilding,fitAaltoBWallTile} from '../aalto/b-approach.js'
+import {aaltoBThreshold,aaltoBPavement,aaltoTietotieBuilding,fitAaltoBWallTile,tietotiePaving} from '../aalto/b-approach.js'
 import {campusRoofs,campusSkylight,fitSkylightTile,skylightCut} from '../aalto/skylight.js'
 import {aaltoATerrainCut,aaltoAWaterCut} from '../aalto/a-native-clearance.js'
 import {aaltoBTerrainCut,aaltoBWaterCut} from '../aalto/b-native-clearance.js'
@@ -89,7 +89,7 @@ function component(route:PassageLayout,quality:'light'|'high'){
     carry([x,,z]){for(const {bank} of banks)if(inPassage(bank,[x,z]))return passageCarry(bank,[x,z])}}
   const contact=cars.reduce((c,car)=>joinStationContact(car.contact,c),base)
   const roof=a&&campusSkylight(group)
-  const fitTile:StreetPortal['fitTile']=a?async tile=>fitSkylightTile(tile):async tile=>fitAaltoBWallTile(tile)
+  const fitTile:StreetPortal['fitTile']=a?async tile=>fitSkylightTile(tile):async tile=>tietotiePaving(fitAaltoBWallTile(tile))
   const southCut=south&&aaltoSouthTerrainCut(south)
   const mainCut=a?(x?:number,z?:number,size?:number)=>aaltoATerrainCut(x,z,size)+skylightCut(x,z,size)+southCut!(x,z,size):aaltoBTerrainCut(route)
   const terrainCut=(x?:number,z?:number,size?:number)=>mainCut(x,z,size)+(banks[0].terrain?.(x,z,size)??'')
