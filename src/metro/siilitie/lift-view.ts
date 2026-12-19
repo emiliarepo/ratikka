@@ -63,6 +63,13 @@ export function createSiiliLiftView(levels:SiiliLevels){
     const p=hallHalf+.012,q=hallHalf*2+.095
     fixed.box(hallX+s*(p+q)/2,y1+.018,z1+.096,q-p,doorHeight+.11,.038,0x828d8c)
   }
+  for(const side of [-1,1]){
+    const u=hallX+side*(hallHalf+.064),v=hallX+side*(hallHalf*2+.09),z=z1+.119
+    fixed.quad([u,y1+.017,z],[v,y1+.017,z],[v,y1+doorHeight,z],[u,y1+doorHeight,z],
+      [0x6a716c,0x989893,0xd3d5d1,0x929d9c])
+    fixed.box(u,y1+.027,z,.022,2.16,.025,steel)
+    fixed.box((u+v)/2,y1+.037,z+.013,Math.abs(v-u),.045,.019,jamb)
+  }
   fixed.box(x1+.083,y0+doorHeight-.006,c.z,.165,.118,streetHalf*4+.19,steel)
   fixed.box(hallX,y1+doorHeight-.006,z1+.083,hallHalf*4+.19,.118,.165,steel)
   for(const [x,y,z,street] of [[x1+.139,y0,c.z,true],[hallX,y1,z1+.139,false]] as const){
@@ -82,6 +89,11 @@ export function createSiiliLiftView(levels:SiiliLevels){
   inside.box(mx,c.ySpan,mz,dx,.081,dz,0xb5b7ac)
   inside.box(x0+.022,0,mz,.042,c.ySpan,dz,0x8c9391)
   inside.box(mx,0,z0+.021,dx,c.ySpan,.042,0x868f8e)
+  const wall=x0+.045
+  for(const [a,b,tint] of [[-.923,-.61,0xafafab],[-.61,-.32,0xc0c0b9],[-.32,.16,0xaeb4b6],[.16,.51,0xb6b8b2],[.51,.92,0xb0b4b1]]){
+    const p=(u:number,y:number):Point=>[wall,y,mz+u]
+    inside.quad(p(a,.1),p(b,.1),p(b,2.37),p(a,2.37),tint,[.37,.5,1.33,.81])
+  }
   inside.box(x0+.065,.81,mz,.041,.046,dz-.11,steel)
   inside.box(mx,.81,z0+.064,dx-.11,.046,.048,steel)
   for(const z of [mz-.49,mz+.49]){
@@ -107,11 +119,33 @@ export function createSiiliLiftView(levels:SiiliLevels){
   inside.box(x1-.027,doorHeight,mz,.04,.22,dz,steel)
   inside.box(mx,doorHeight,z1-.027,dx,.22,.04,steel)
   inside.box(x0+.051,.44,mz+.32,.019,1.42,.34,0x697474)
+  inside.box(x0+.063,.895,mz+.32,.014,.462,.218,0x43555a)
+  for(const d of [-1,1]){
+    inside.box(x0+.066,.465,mz+.32+d*.154,.017,1.38,.012,0xc8ccc6)
+    inside.box(x0+.056,2.044,mz+.545*d,.015,.247,.038,0xfff5dc)
+  }
+  for(let i=0;i<5;i++)for(let j=0;j<4;j++)inside.box(x0+.062,1.607+j*.027,mz+.257+i*.03,.011,.011,.012,0x252b30)
   inside.box(x0+.064,1.39,mz+.32,.019,.116,.219,0x142a37)
-  inside.box(x0+.077,1.429,mz+.32,.011,.039,.127,0x6ccbbc)
+  const indicators=[0,1].map(floor=>{
+    const mount=new Group(),digits=new Batch(p=>p)
+    const dot=(u:number,y:number,w:number,h:number)=>digits.box(x0+.078,1.416+y,mz+.32+u,.009,h,w,0x79f6dc)
+    dot(-.017,0,.009,.061)
+    if(!floor){
+      dot(.017,0,.009,.061)
+      for(const h of [0,.054])dot(0,h,.038,.007)
+    }
+    cleanups.push(digits.finish(mount))
+    cab.add(mount)
+    return mount
+  })
   for(const y of [.976,1.09,1.204]){
     inside.box(x0+.067,y,mz+.32,.023,.082,.084,0x353c3b)
     inside.box(x0+.086,y+.012,mz+.32,.016,.06,.058,y===.976?0xf9cb66:0xe8eced)
+    if(y>.98){
+      const up=y>1.16?1:-1
+      const p=(u:number,h:number):Point=>[x0+.096,y+.039+h*up,mz+.32+u]
+      inside.quad(p(-.016,-.009),p(0,.01),p(.016,-.009),p(0,-.004),0x212b3b)
+    }
   }
   cleanups.push(inside.finish(cab),fixed.finish(group))
   group.add(cab)
@@ -137,6 +171,12 @@ export function createSiiliLiftView(levels:SiiliLevels){
     const innerStreet=new Group(),innerHall=new Group()
     const low=new Batch((p)=>p),high=new Batch((p)=>p)
     low.box(0,0,0,.033,doorHeight,streetHalf,steel)
+    for(const [lo,hi,shade] of [[.06,.83,.44],[.83,1.67,.66],[1.67,2.22,.92]]){
+      const a=streetHalf/2-.022,b=hallHalf/2-.021
+      const light=[shade,shade+.19,shade+.42,shade+.20]
+      low.quad([-.019,lo,-a],[-.019,lo,a],[-.019,hi,a],[-.019,hi,-a],0xb0b9ba,light)
+      high.quad([-b,lo,-.019],[b,lo,-.019],[b,hi,-.019],[-b,hi,-.019],0xb0b9ba,light)
+    }
     low.box(-.021,.06,-s*.242,.009,doorHeight-.11,.029,jamb)
     high.box(0,0,0,hallHalf,doorHeight,.033,steel)
     high.box(-s*.212,.06,-.021,.029,doorHeight-.11,.009,jamb)
@@ -150,6 +190,8 @@ export function createSiiliLiftView(levels:SiiliLevels){
        l<0||l>1||h<0||h>1||l*h!==0||l>0&&Math.abs(p.y-y0)>1e-6||h>0&&Math.abs(p.y-y1)>1e-6)
       throw Error('Siilitie lift car and gate disagree')
     cab.position.y=p.y
+    indicators[0].visible=p.y<(y0+y1)/2
+    indicators[1].visible=!indicators[0].visible
     for(const {street,hall,innerStreet,innerHall,s} of leaves){
       // Leafs slide into the side jambs, not out into the public hall.
       street.position.set(x1+.04,y0+.008,c.z+s*(streetHalf*.5+(streetHalf+.055)*l))
