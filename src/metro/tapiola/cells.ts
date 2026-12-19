@@ -2,7 +2,7 @@ import type { Point } from '../stations/frame.js'
 import {mitredSections,type Gallery} from './layout.js'
 
 export interface Cell {room:Gallery; polygon:Point[]; cover:Point[][]}
-const cross=(a:Point,b:Point,c:Point)=>(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0])
+export const cross=(a:Point,b:Point,c:Point)=>(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0])
 const eps=1e-6
 const signed=(a:Point[])=>a.reduce((s,[x,,z],i)=>{
   const [u,,v]=a[(i+1)%a.length]
@@ -22,6 +22,19 @@ function clip(p:Point[],a:Point,b:Point,s:number){
   }
   return out.length>=3&&Math.abs(signed(out))>eps?out:[]
 }
+
+export function slabPanels(p:Point[]):Point[][]{
+  const x=p.map(v=>v[0]),z=p.map(v=>v[2])
+  const width=Math.max(...x)-Math.min(...x),depth=Math.max(...z)-Math.min(...z)
+  if(Math.max(width,depth)<=6)return [p]
+  const axis=width>depth?x:z,middle=(Math.min(...axis)+Math.max(...axis))/2
+  const edge=(t:number):Point=>width>depth?[middle,0,t]:[t,0,middle]
+  return [-1,1].flatMap(sign=>{
+    const panel=clip(p,edge(0),edge(1),sign)
+    return panel.length?slabPanels(panel):[]
+  })
+}
+
 function difference(p:Point[],q:Point[]){
   const out:Point[][]=[]
   for(let i=0;i<q.length&&p.length;i++){
