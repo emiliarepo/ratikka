@@ -1,5 +1,5 @@
 import {Batch,type Point} from '../stations/frame.js'
-import {servedLift,type LiftFloor} from './vertical-lift.js'
+import {servedLift,type LiftFloor,type LiftStop} from './vertical-lift.js'
 import type {StationContact} from './walk-surface.js'
 import {Group} from 'three'
 
@@ -21,7 +21,8 @@ export function glazedLeaf(group:Group,world:(p:Point)=>Point,side:number,width:
 
 type CarSpec={cx:number;cz:number;depth:number;width:number;door:number;levels:readonly[number,number];
   upperSide:-1|1;travel:number;name:string;cab:string;hint:string;destinations:readonly[string,string];
-  atBottom?:boolean;streetFront?:boolean;glazed?:boolean;intermediate?:{y:number;label:string}}
+  atBottom?:boolean;streetFront?:boolean;glazed?:boolean;sameSide?:boolean;
+  intermediate?:{y:number;label:string;upperSide?:boolean}}
 export function orientedLift(spec:CarSpec,[x,z]:readonly[number,number],[dx,dz]:readonly[number,number]){
   const car=createLiftCar(spec),c=car.contact
   car.group.position.set(x,0,z)
@@ -46,12 +47,17 @@ export function createLiftCar(spec:CarSpec){
   const steel=0x989d9b,trim=0xb0b5b4,bodywork=0x51585b,paper=0xf2e8ce
   const middle=spec.intermediate
   if(middle&&!(middle.y>levels[1]+2.7&&middle.y<levels[0]-2.7))throw Error('Insufficient clearance for intermediate landing')
-  const sideAt=(y:number):LiftFloor=>Math.abs(y-levels[0])<.14?0:1
+  const face=[0,spec.sameSide?0:1,middle?.upperSide?0:1] as const
+  const stop=(y:number):LiftStop=>y===levels[0]?0:y===levels[1]?1:2
+  const sideAt=(y:number)=>face[stop(y)]
+  const through=!spec.sameSide||middle&&!middle.upperSide
   const motion=servedLift(levels,spec.atBottom?1:0,spec.travel,middle?.y)
-  function request(y:number){return motion.request(y===middle?.y?2:sideAt(y))}
+  function request(y:number){return motion.request(stop(y))}
   function state(){
     const r=motion.state()
-    return {...r,doors:[r.doors[0],r.doors[1]+r.doors[2]] as const}
+    const doors:[number,number]=[0,0]
+    doors[face[r.level]]=r.doors[r.level]
+    return {...r,doors}
   }
   const mesh=new Batch(world),fixed=new Batch(world)
   mesh.box(0,-.045,0,2*width-.01,.045,2*depth+.01,0xa9aaa3)
@@ -66,6 +72,10 @@ export function createLiftCar(spec:CarSpec){
     mesh.box(0,2.208,z,1.35,.022,.116,0xffefd3)
   mesh.box(-width+.049,.85,.48,.058,.39,.12,bodywork)
   for(const h of [.97,1.07])mesh.box(-width+.086,h,.48,.014,.044,.052,0x86acb5)
+  if(!through){
+    mesh.box(0,0,-spec.upperSide*(depth-.036),width*2,2.25,.04,steel)
+    mesh.box(0,.875,-spec.upperSide*(depth-.106),width*2-.21,.048,.064,trim)
+  }
   release.push(mesh.finish(cab))
   function side(i:LiftFloor){return i===0?spec.upperSide:-spec.upperSide}
   function plane(i:LiftFloor){return depth*side(i)}
@@ -88,13 +98,19 @@ export function createLiftCar(spec:CarSpec){
     b.box(-.760*side(f),y+1.010,z+side(f)*.105,.038,.049,.025,0x5190a6)
     if(f===1||!spec.streetFront)b.box(0,y+2.197,z+.068*side(f),door*1.88,.022,.041,paper)
     release.push(b.finish(group))
-    const other=-z,yClose=f===0?y-.145:y-.185
-    if(y!==middle?.y)fixed.box(0,yClose,other,2*width,2.47,.068,bodywork)
   }
-  fixed.box(0,levels[1]+.50,plane(0),2*width+.005,levels[0]-levels[1]-.66,.059,bodywork)
-  const backing=(lo:number,hi:number)=>fixed.box(0,lo+2.46,plane(1),2*width+.005,hi-lo-.21,.059,bodywork)
-  backing(levels[1],middle?middle.y-2.25:levels[0])
-  if(middle)backing(middle.y,levels[0])
+  for(const f of [0,1] as const){
+    const backing=(lo:number,hi:number)=>{
+      if(hi>lo)fixed.box(0,lo,plane(f),2*width+.005,hi-lo,.059,bodywork)
+    }
+    let from=levels[1]-.18
+    for(const y of [...landings].sort((a,b)=>a-b)){
+      if(sideAt(y)!==f)continue
+      backing(from,y-.032)
+      from=y+2.44
+    }
+    backing(from,levels[0]+2.46)
+  }
   release.push(fixed.finish(group))
   function leaves(f:LiftFloor,moving:boolean,y=moving?0:levels[f]){
     const z=plane(f)-side(f)*(moving?.058:-.011)
@@ -125,18 +141,21 @@ export function createLiftCar(spec:CarSpec){
       for(const {g,s} of slices){g.position.x=s*clear*door;g.visible=clear<.995}
     }
   }
-  const outer=landings.map(y=>leaves(sideAt(y),false,y)),inner=[leaves(0,true),leaves(1,true)]
+  const outer=landings.map(y=>leaves(sideAt(y),false,y)),inner=[leaves(0,true),through?leaves(1,true):undefined]
   function update(){
     const r=state()
     cab.position.y=r.y
     outer.forEach((move,i)=>move(landings[i]===r.y?r.doors[sideAt(r.y)]:0))
-    for(const f of [0,1] as const)inner[f](r.doors[f])
+    for(const f of [0,1] as const)inner[f]?.(r.doors[f])
     group.updateMatrixWorld(true)
   }
   update()
   const inPlan=([x,,z]:Point,pad=0)=>Math.abs(x-cx)<width+pad&&Math.abs(z-cz)<depth+pad
   const landingAt=(y:number)=>landings.find(h=>Math.abs(h-y)<.14)
-  const levelAt=(y:number)=>landingAt(y)===undefined?undefined:sideAt(y)
+  const levelAt=(y:number)=>{
+    const floor=landingAt(y)
+    return floor===undefined?undefined:sideAt(floor)
+  }
   const onCar=(at:Point)=>inPlan(at,.006)&&Math.abs(at[1]-motion.state().y)<.14
   const cmp=(p:Point,g:LiftFloor)=>(p[2]-cz-plane(g))*side(g)
   const contact:StationContact={
