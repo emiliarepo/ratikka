@@ -39,6 +39,10 @@ test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to 
       walk.walk(route)
       assert.equal(walk.person.y,north?-2.2:-1.1)
       if(path===2){
+        const [outside,gate,inside]=north?[5.12,48.48,1.52]:[6.58,49.5,4.2]
+        walk.walk([m(47,outside),m(gate,outside),m(gate,inside)])
+        walk.resume()
+        walk.walk([m(gate,outside),m(47,outside),m(47,6)])
         if(north){
           walk.walk([m(50,5.9),m(54.5,6),m(57.4,8.2)])
           const alcove=walk.at()
@@ -129,6 +133,16 @@ test('Keilaniemi pairs have two clear crossings separated by a solid pier',{skip
     const [x,z]=approach(t,-1,offset/2)
     assert.ok(Math.hypot(blocked.person.x-x,blocked.person.z-z)>.94)
     const hall=north?-2.2:-1.1
+    const shaft=north?32:32.8
+    for(const d of [5.74,8.02])for(const offset of [-.86,0,.86]){
+      const [x,z]=at(shaft,d+offset)
+      assert.ok(end.volumes.some(v=>v.contains([x,0,z])),'Water inside the lower lift at '+door.label)
+      assert.ok(!end.volumes.some(v=>v.contains([x,ground.surface(x,z).y,z])),'Street missing above lower lift')
+    }
+    const rail=(s:number)=>end.m.world([s,hall,north?2.8:5.45])
+    const [post,gap]=north?[47.81,48.48]:[48.82,49.5]
+    assert.ok(end.contact.obstructed(rail(gap),rail(post)))
+    assert.ok(!end.contact.obstructed(rail(gap),rail(gap)))
     door.group.updateMatrixWorld(true)
     const pavilion=door.group.getObjectByName(door.entrance)
     assert.ok(pavilion)

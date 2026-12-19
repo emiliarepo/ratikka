@@ -9,8 +9,9 @@ import {orientedLift} from '../access/lift-car.js'
 import {joinStationContact,type StreetThreshold} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
-import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
+import {paint,signPanels} from '../stations/finishes.js'
+import {ticketReader} from '../aalto/guide.js'
+import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
 import {glazedVestibule,islandOpenings,platformLifts as lower,streetLifts as upper,ticketHall} from './vestibule.js'
 import {keilaStone} from './platform.js'
 import {KEILA_A,KEILA_B,KEILA_F,keilaShells,direction,radians} from './geometry.js'
@@ -25,42 +26,90 @@ function frame(origin:Plan,axis:Plan,sign=1){
 type Frame=ReturnType<typeof frame>
 function keilaGrille(){
   return paint(512,512,c=>{
-    c.fillStyle='#535156';c.fillRect(0,0,512,512)
+    c.fillStyle='#696567';c.fillRect(0,0,512,512)
     for(let i=0;i<128;i++)for(let j=0;j<85;j++){
       const x=j*6+3*(i%2),y=i*4
       c.fillStyle='#070a0f';c.fillRect(x,y,4.5,3.55)
       c.fillStyle='#1f1f22';c.fillRect(x,y+1,4,.9)
-      c.fillStyle='#898581';c.fillRect(x,y+3.45,3.7,.58)
+      c.fillStyle='#aea69d';c.fillRect(x,y+3.45,3.7,.58)
     }
     for(let i=0;i<512;i+=128){
       c.fillStyle='#373438';c.fillRect(i,0,1.5,512);c.fillRect(0,i,512,1.5)
-      c.fillStyle='#85888d';c.fillRect(i+2,0,1,512);c.fillRect(0,i+2,512,1)
+      c.fillStyle='#726f70';c.fillRect(i+2,0,1,512);c.fillRect(0,i+2,512,1)
     }
     for(const [x,y] of [[64,64],[320,320],[192,448],[448,192]]){
-      for(let j=12;j>0;j--){
-        c.fillStyle='#fff5d90c'
-        c.fillRect(x-j,y-48-j,2*j,96+2*j)
+      for(let j=24;j>0;j--){
+        c.fillStyle='#fffbec06'
+        c.fillRect(x-j,y-32-j,2*j,64+2*j)
       }
-      c.fillStyle='#fffcf5';c.fillRect(x-3,y-31,6,62)
+      c.fillStyle='#202126';c.fillRect(x-5,y-35,10,70)
+      c.fillStyle='#ffffff';c.fillRect(x-3.5,y-33,7,66)
     }
   })
+}
+
+function fareLine(group:Group,m:Frame,hall:number,north:boolean,art:Batch){
+  const rails=north?[47.81,49.17,50.53,51.89]:[48.82,50.14,51.46,52.78]
+  const rear=north?2.05:4.85,front=north?3.68:6.11,end=front-.19
+  const readers=new Batch(([d,y,s])=>m.world([s,hall+y,d]))
+  const labels=signPanels((c,_:'fare',h)=>{
+    c.fillStyle='#096495';c.fillRect(0,0,1024,h)
+    c.fillStyle='#ffffff';c.textAlign='left';c.textBaseline='middle'
+    for(const [i,t] of ['Tästä eteenpäin sinulla pitää olla voimassa oleva matkalippu.',
+      'Du måste ha en giltig biljett innan du går vidare.','Beyond this point, you must have a valid ticket.'].entries()){
+      c.font=['650 ','450 ','italic 450 '][i]+h*.19+'px Manrope,Arial'
+      fitText(c,t,108,h*(.21+.29*i),892)
+    }
+    c.fillRect(16,h*.17,71,h*.66)
+    c.fillStyle='#096495';c.font='bold 52px Arial'
+    c.fillText('B',33,h*.5)
+  })
+  const steel=0x9ca4a7
+  art.box((rails[0]+rails[3])/2,hall+.006,(rear+front)/2,rails[3]-rails[0]+.14,.003,.055,0xf5a220)
+  for(const s of rails){
+    ticketReader(readers,front,s)
+    for(const d of [rear,end]){
+      art.box(s,hall,d,.041,.9,.041,steel)
+      art.box(s,hall+.01,d,.116,.017,.106,steel)
+    }
+    art.box(s,hall+.89,(rear+end)/2,.038,.041,end-rear+.04,steel)
+    art.box(s,hall+.901,(rear+end)/2,.042,.012,end-rear+.04,0xf7edd7)
+    for(const k of [-1,1]){
+      const at=(d:number):Point=>[s+k*.02,hall+.496,d]
+      const a=at(rear+.031),b=at(end-.031)
+      labels.face(k*m.sign>0?b:a,k*m.sign>0?a:b,.337,'fare')
+    }
+    const centre=s+(north?-.42:.44)
+    const tile=(u:number,v:number):Point=>[centre+u*m.sign,hall+.009,front+.285+v]
+    art.quad(tile(-.365,.115),tile(.365,.115),tile(.365,-.115),tile(-.365,-.115),0x186c94)
+    for(const v of [-.045,0,.045])for(const u of [-.177,.075])
+      art.box(centre+u,hall+.01,front+.285+v,v===0?.146:.195,.002,.011,0xb8deea)
+  }
+  const free=readers.finish(group),clear=labels.finish(group,m.world)
+  return {
+    blocks:(s:number,d:number)=>{
+      if(d<rear-.24||d>front+.34)return false
+      return rails.some(x=>Math.hypot(s-x,Math.max(0,rear-d,d-end))<.24||Math.hypot(s-x,d-front)<.34)
+    },
+    dispose(){free();clear()},
+  }
 }
 
 function blueGlass(){
   return paint(512,512,c=>{
     c.fillStyle='#e7f6ff';c.fillRect(0,0,512,512)
     for(let i=0;i<512;i++){
-      const v=.73-.36*Math.exp(-((i-384)**2)/17200)
+      const v=.78-.43*Math.exp(-((i-368)**2)/25800)-.13*Math.exp(-(i*i)/5200)
       c.fillStyle='rgba(7,22,25,'+v+')'
       c.fillRect(0,i,512,1)
     }
     for(const y of [0,170,340]){
-      c.fillStyle='#e6feff63';c.fillRect(0,y,512,1.35)
+      c.fillStyle='#f8feffad';c.fillRect(0,y,512,1.37)
       c.fillStyle='#141b3355';c.fillRect(0,y+1.4,512,1)
     }
     for(const x of [0,256]){
       c.fillStyle='#171e39';c.fillRect(x,0,1.1,512)
-      c.fillStyle='#e6feff63';c.fillRect(x+1.1,0,1.1,512)
+      c.fillStyle='#f8feffab';c.fillRect(x+1.1,0,1.4,512)
     }
   })
 }
@@ -106,6 +155,10 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   const cast=columnFinish()
   const concrete=new Batch(m.world,cast)
   const signs=concourseSigns(solid,station.fi,station.sv)
+  const washS=north?54:24,inward=north?-1:1,mid=north?16.85:10.85
+  const washWidth=north?2.54:1.635,washMid=north?mid+.226:mid
+  const cubicles=north?[[-1.42,1.3],[-.2,1.08],[.91,1.08],[2.02,1.08]]:[[-.67,1.42],[.66,1.17]]
+  const near=north?-6:-3,far=north?24:23.5,link=north?-2.6:4.2,turn=10.4
   const fixtures=paint(1024,800,c=>{
     {
       const [letter,fi,sv]=sideExit,y=160
@@ -116,12 +169,20 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       signSymbol(c,'escapeUp',876,y+80,74,80)
       signSymbol(c,'escape',950,y+80,74,80)
     }
-    stationName(c,0,80,station.fi,station.sv)
-    c.fillStyle='#fcfdfc';c.fillRect(0,80,1024,79)
-    signSymbol(c,'access',0,80,78)
-    c.fillStyle='#044896';c.textAlign='left';c.textBaseline='middle'
-    c.font='bold 54px Arial';c.fillText('WC',94,122)
-    c.font='32px Arial';c.fillText('Esteetön   Tillgänglig   Accessible',247,122)
+    const size=1024*.247/(2*washWidth*Math.hypot(1,north?6/(far-turn):0))
+    c.save()
+    c.scale(1,79/size)
+    stationName(c,0,size,station.fi,station.sv)
+    c.fillStyle='#fcfdfc';c.fillRect(0,size,1024,size)
+    c.textAlign='center';c.textBaseline='middle'
+    for(const [i,[offset]] of cubicles.entries()){
+      const x=512*(1+(washMid-mid-offset)/washWidth)
+      c.fillStyle='#075fa1';c.fillRect(x-size*.5,size,size,size)
+      c.fillStyle='#fff';c.font='650 '+size*.57+'px Manrope,Arial'
+      fitText(c,'WC',x,size*1.54,size*.96)
+      if(!i)signSymbol(c,'access',x-size*1.5,size,size)
+    }
+    c.restore()
     c.fillStyle='#f8f8ef';c.fillRect(0,320,1024,326)
     c.fillStyle='#00689c'
     c.font='bold 61px Arial';c.textAlign='center';c.textBaseline='middle'
@@ -142,10 +203,8 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   const glass=new Batch(m.world)
   const volumes:ReturnType<typeof footprint>[]=[]
   const paths:Passage[]=[],cars:ReturnType<typeof shaft>[]=[]
-  const blue=0x075099,pale=0xf5ffec,steel=0x98a4aa,black=0x262d30
-  const near=north?-6:-3,far=north?24:23.5,link=north?-2.6:4.2
+  const blue=0x135cb8,pale=0xf5ffec,steel=0x98a4aa,black=0x262d30
   const {height:hallHeight,corner,pier,well,directory:[mapS,mapCentre],mapWidth}=ticketHall
-  const turn=10.4
   const hallEnd=(d:number)=>54+(north?6*Math.max(0,Math.min((d-link-2)/(turn-link-2),(far-d)/(far-turn))):0)
   const columns:Plan[]=[[44.3,4.35],pier,[52.15,north?4.35:2.08],[52.15,11.26],[52.15,22.64],[32.4,17.09],[35.8,17.09]]
   if(north)columns.push([56.11,9.37])
@@ -193,7 +252,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
         const col=Math.min(...columns.map(([u,v])=>Math.hypot(s-u,d-v)))
         const edge=Math.min(s-42,hallEnd(d)-s,d-near,far-d)
         const light=1.38*Math.exp(-((s-well[0])**2+(d-well[1])**2)/20)+.23*Math.cos(s*1.35+d*.38)
-        return (.96+light)*(1-.68*Math.exp(-col*col/.59))*(1-.39*Math.exp(-edge*edge/.75))
+        return (.86+light)*(1-.68*Math.exp(-col*col/.59))*(1-.39*Math.exp(-edge*edge/.75))
       }
       const cuts=Array.from({length:2*(far-near)+1},(_,i)=>near+i*.5)
       if(hallEdge){
@@ -218,7 +277,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
         return point(m.at(s,d),y+h+rise)
       }
       for(let i=0;i<3;i++)for(let j=0;j<3;j++){
-        if(i!==1||j!==1)ceiling.quad(at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1),0xfffdfb,[.6,1.12,.93,.58])
+        if(i!==1||j!==1)ceiling.quad(at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1),0xfffdfb,[.66,1.29,1.43,.81])
         else{
           const sides=[[1,1],[2,1],[2,2],[1,2]]
           for(const [k,[u,v]] of sides.entries()){
@@ -272,8 +331,8 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   function lift(f:Frame,s:number,d:number,levels:readonly[number,number],out:1|-1,name:string,lower=false){
     const car=shaft(f,s,d,levels,out,name,lower)
     cars.push(car);group.add(car.group)
-    if(!lower)volumes.push(footprint([[f.at(s-1,d-.96),f.at(s-1,d+.96),f.at(s+1,d+.96),f.at(s+1,d-.96)]],
-      levels[1]-.12,levels[0]+.72))
+    volumes.push(footprint([[f.at(s-1,d-.96),f.at(s-1,d+.96),f.at(s+1,d+.96),f.at(s+1,d-.96)]],
+      levels[1]-.12,levels[0]+(lower?2.36:.72)))
     for(const [i,y] of levels.entries()){
       const k=i===0?out:-out
       const gap=f===b?1.23:1.14
@@ -294,8 +353,8 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       else{
         frame.box(s+k*1.102,y+2.41,d,.123,1.04,2.28,0x151f2c)
         for(const v of [-1,1])frame.box(s+k*1.123,y,d+v*1.045,.098,2.45,.182,0x233541)
-        frame.box(s+k*1.186,y+2.092,d,.055,.16,.254,0x343b3c)
-        frame.box(s+k*1.225,y+2.152,d,.022,.023,.074,0xf5ebca)
+        frame.box(s+k*1.231,y+2.074,d,.055,.175,.427,0x13181d)
+        frame.box(s+k*1.269,y+2.147,d,.025,.02,.119,0xf4f5ee)
         for(const v of [-1,1]){
           frame.box(s+k*1.175,y+.02,d+v*.893,.046,2.119,.172,0x293f4c)
           frame.box(s+k*1.19,y+.08,d+v*.659,.055,2.04,.024,0xf7edd7)
@@ -325,6 +384,13 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
         }
       }
       if(y===hall){
+        for(const v of bank.doors){
+          art.box(s+k*1.32,y+.002,v,.179,.002,1.702,steel)
+          for(const d of [-.793,.793]){
+            art.box(s+k*1.241,y+.071,v+d,.039,2.073,.048,0x778686)
+            art.box(s+k*1.268,y+.079,v+d,.007,2.051,.019,0xf6eccf)
+          }
+        }
         for(const j of [-1,1])art.box(s+k*1.25,y+.092,d+j*.177,.029,2.29,.049,0xb4c3c4)
         const panel=(u:number,h:number):Point=>[s+k*1.19,y+h,d+u]
         art.quad(panel(-2.27,2.86),panel(2.27,2.86),panel(2.27,hallHeight),panel(-2.27,hallHeight),0x819faf,[.35,1.05,.47,.12])
@@ -470,11 +536,16 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       art.box(glassFront,hall+2.388,(inner+outer)/2,.118,.053,.51,0x0d0e0e)
       for(const h of [1.01,1.08])for(let i=0;i<5;i++)art.box(glassFront,hall+h,inner+side*(.06+i*.089),.021,.022,.024,0x8b9b9b)
     }
-    art.box(glassFront,hall+2.402,lower.centre,.16,hallHeight-2.402,4.27,0x0b161b)
-    art.box((glassFront+returnS)/2,hall+2.46,lower.centre,glassFront-returnS,hallHeight-2.46,4.17,0x111f27)
+    art.box(glassFront,hall+2.402,lower.centre,.16,.593,4.27,0x0b161b)
+    for(const d of [lower.centre-2.09,lower.centre,lower.centre+2.09])
+      art.box(glassFront,hall+2.994,d,.12,hallHeight-2.994,.072,black)
+    const transom=(h:number,k:number):Point=>[glassFront,hall+h,lower.centre+2.09*k]
+    glass.quad(transom(2.995,-1),transom(2.995,1),transom(hallHeight,1),transom(hallHeight,-1),0x253440)
     art.box((glassFront+leafEnd)/2,hall+2.381,lower.centre,glassFront-leafEnd,.066,4.19,0x141d23)
     art.box(glassFront-.29,hall+2.363,lower.centre,.092,.032,3.54,0xe8faff)
     art.box((glassFront+leafEnd)/2,hall+.001,lower.centre,glassFront-leafEnd,.001,3.43,0x403f3c)
+    for(let i=0;i<36;i++)art.box(glassFront-.024-i*.046,hall+.002,lower.centre,.013,.001,3.16,0x656361)
+    art.box(glassFront,hall+.001,lower.centre,.04,.003,3.3,steel)
     signs.face(m.at(glassFront+.098,lower.centre),[-m.axis[0],-m.axis[1]],hall+2.45,4.13,.51,'liftPair')
     const label=m.at(glassFront-.68,lower.end-.084)
     art.box(glassFront-.68,hall+2.392,lower.end-.148,1.39,.656,.11,0x111518)
@@ -592,12 +663,12 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       art.box(s,hall+.17,v-.074,.117,1.22,.014,0x8c938f)
       const stop=k*m.sign>0
       art.box(s+.08,hall+1.238,v,.023,.132,.124,0x141619)
-      art.box(s+.095,hall+1.276,v,.014,.042,.049,stop?0xff331c:0x5cff8f)
-      if(!upper&&Math.abs(k)===1){
-        art.box(s,hall+1.049,v,.173,.304,.235,0x171f29)
-        art.box(s+.09,hall+1.202,v,.014,.109,.187,0x315e74)
-        art.box(s+.09,hall+1.122,v,.014,.061,.14,0x085aa7)
+      for(const side of [-1,1]){
+        const mark=(x:number,y:number):Point=>[s+.095,hall+1.303+y,v+side*x]
+        if(stop)art.quad(mark(-.04,-.029),mark(-.029,-.04),mark(.04,.029),mark(.029,.04),0xff351f)
+        else art.quad(mark(-.041,.005),mark(-.028,-.005),mark(.006,.026),mark(0,.044),0x53ff99)
       }
+      if(!stop)art.box(s+.095,hall+1.266,v,.007,.072,.014,0x53ff99)
       validators.push(m.at(s,v))
     }
     const p=d+(upper?1.67:0)
@@ -751,14 +822,19 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   if(north){
     const [s,d]=pier
-    art.box(s,hall,d-.44,.38,.68,.34,0x474947)
-    art.box(s,hall+.68,d-.44,.34,.15,.29,0x181919)
-    art.box(s,hall+.83,d-.44,.39,.066,.35,0x6a6b69)
+    const bin=(i:number,y:number,r=.181):Point=>[s+r*Math.cos(i*Math.PI/12),hall+y,d-.44+r*Math.sin(i*Math.PI/12)]
+    const lit=(i:number)=>.22+.44*Math.cos(i*Math.PI/6)**4+1.05*Math.sin(i*Math.PI/4)**8
+    for(let i=0;i<24;i++){
+      const a=lit(i),b=lit(i+1)
+      art.quad(bin(i,.025),bin(i+1,.025),bin(i+1,.825),bin(i,.825),0xb7b8b2,[a*.62,b*.62,b,a])
+      art.quad(bin(i,.825),bin(i+1,.825),bin(i+1,.894),bin(i,.894),black)
+      art.quad(bin(i,.894),bin(i+1,.894),bin(i+1,.894,.145),bin(i,.894,.145),steel)
+      art.quad(bin(i,.894,.145),bin(i+1,.894,.145),bin(i,.73,0),bin(i,.73,0),0x1d1e22)
+    }
     blockers.push(m.at(s,d-.44))
   }
   const wash=new Batch(([s,y,d])=>m.world([s+hallEnd(d)-54,y,d]))
-  const washS=north?54:24,inward=north?-1:1,mid=north?16.85:10.85
-  for(const [u,w] of (north?[[-1.42,1.3],[-.2,1.08],[.91,1.08],[2.02,1.08]]:[[-.67,1.42],[.66,1.17]])){
+  for(const [u,w] of cubicles){
     const d=mid+u
     const front=(depth:number)=>washS+inward*depth
     wash.box(front(.027),hall,d,.053,2.4,w,0x1f282d)
@@ -767,12 +843,19 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     for(const [a,b,v,l] of [[.06,.94,.52,.86],[.94,1.13,.86,.54],[1.13,1.26,.54,.91],[1.26,1.69,.99,1.19],[1.69,2.28,1.19,.53]]){
       wash.quad(brush(-1,a),brush(1,a),brush(1,b),brush(-1,b),0xbfc4c9,[v,v*.78,l*.75,l])
     }
-    wash.box(front(.087),hall+.84,d-w*.33,.019,.31,.054,0x424648)
-    wash.box(front(.106),hall+1.01,d-w*.33+.08,.042,.034,.21,steel)
-    wash.box(front(.099),hall+1.91,d,.026,.153,.127,0x1762a1)
+    wash.box(front(.099),hall+1.91,d,.026,.153,.127,0x20343e)
+    for(const k of [-1,1]){
+      wash.box(front(.113),hall+1.93,d+.03*k,.006,.062,.015,0xeee9da)
+      wash.box(front(.113),hall+2,d+.03*k,.006,.023,.023,0xeee9da)
+      wash.box(front(.091),hall+.045,d+k*(w*.5-.041),.016,2.284,.017,0xddd8d1)
+    }
+    wash.box(front(.096),hall+1.23,d,.009,.009,w-.061,0xa38e79)
+    wash.box(front(.102),hall+.122,d-w*.33,.018,1.057,.026,steel)
+    wash.box(front(.138),hall+.814,d-w*.33,.053,.552,.035,0xdddce1)
+    for(const h of [.825,1.336])wash.box(front(.114),hall+h,d-w*.33,.061,.027,.039,0x63696c)
   }
   {
-    const w=north?2.54:1.635,d=north?mid+.226:mid
+    const w=washWidth,d=washMid
     wash.box(washS+.071*inward,hall+2.36,d,.129,.538,2*w+.035,black)
     const p=(k:number,h:number):Point=>[north?hallEnd(d+k*m.sign*w)-.142:washS+.142,hall+h,d-k*m.sign*inward*w]
     info.quad(p(-1,2.381),p(1,2.381),p(1,2.875),p(-1,2.875),0xffffff,[1.09,1.09,1.09,1.09],1,158/800,641/800)
@@ -811,8 +894,15 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     }
     blockers.push(m.at(s+.47*k,d))
   }
-  signs.hanging(m.at(48,8.35),[m.side[0]*m.sign,m.side[1]*m.sign],hall,4.4,
-    [primary,mainExit[1],mainExit[2],north?'←':'→'],[secondary,sideExit[1],sideExit[2],north?'←':'→'],hallHeight)
+  art.box(48,hall+2.291,8.35,4.46,.524,.116,0x161a1c)
+  for(const k of [-1,1]){
+    art.box(48+k*1.63,hall+2.815,8.35,.025,hallHeight-2.815,.025,steel)
+    const p=m.at(48,8.35+k*.066)
+    const axis:Plan=[-m.side[0]*m.sign*k,-m.side[1]*m.sign*k]
+    const [label,fi,sv]=k>0?sideExit:mainExit
+    signs.face(p,axis,hall+2.553,4.4,.238,'name')
+    signs.face(p,axis,hall+2.313,4.4,.24,[label,fi,sv,north?'←':'→'])
+  }
   const signWidth=2.45
   art.box(46,hall+.71,near+.094,signWidth+.11,1.12,.117,0x162231)
   const wallMap=new Batch(m.world,directory)
@@ -824,6 +914,8 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     art.box(s,hall+2.974,near+.043,1.703,.035,.064,0xb7e1ff)
     art.box(s,hall+.124,near+.05,1.703,.04,.06,0x878b8f)
   }
+  const fares=fareLine(group,m,hall,north,art)
+  release.push(fares.dispose)
   const parapet=4.106,panelsWide=north?3:2
   for(let j=0;j<panelsWide;j++){
     const s=north?42.63+j*1.26:53.23-j*1.26,d=north?parapet:near+.05
@@ -877,7 +969,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       if(north&&s<corner+.22&&s>24&&d>lower.end-.18&&d<upper.start+.19)return true
       if(s>returnS&&s<glassFront&&d>lower.end-.38&&d<lower.end+.15)return true
       if(s>returnS&&s<glassFront+.27&&Math.abs(d-lower.centre)>(s>leafEnd-.24?1.38:1.9)&&Math.abs(d-lower.centre)<2.33)return true
-      return (Math.abs(s-mapS)<.336&&Math.abs(d-mapCentre)<mapWidth/2+.33)||blockers.some(([u,v])=>Math.hypot(u-x,v-z)<.64)||
+      return fares.blocks(s,d)||(Math.abs(s-mapS)<.336&&Math.abs(d-mapCentre)<mapWidth/2+.33)||blockers.some(([u,v])=>Math.hypot(u-x,v-z)<.64)||
         validators.some(([u,v])=>Math.hypot(u-x,v-z)<.4)
     },
     carry(at){
