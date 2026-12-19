@@ -62,7 +62,10 @@ export function galleryCells(rooms:Gallery[],openings:Point[][]=[]){
         const angle=2*Math.PI*k/8
         return [p[0]+half*Math.cos(angle),p[1],p[2]+half*Math.sin(angle)]
       })
-      add(room,ring)
+      if(room.id==='helmakujaEntrance'&&i===1){
+        const [[l,r]]=mitredSections(waypoints.slice(0,2),half)
+        add(room,clip(ring,l,r,Math.sign(cross(l,r,p))))
+      }else add(room,ring)
     }
   }
 
@@ -78,7 +81,10 @@ export function galleryCells(rooms:Gallery[],openings:Point[][]=[]){
         const d=cross(u,v,a),e=cross(u,v,b)
         if(Math.abs(e-d)>eps){
           const t=d/(d-e)
-          if(t>eps&&t<1-eps)cuts.push(t)
+          if(t>eps&&t<1-eps){
+            const p=mix(a,b,t)
+            if((p[0]-u[0])*(p[0]-v[0])+(p[2]-u[2])*(p[2]-v[2])<=eps)cuts.push(t)
+          }
         }
       }
       cuts.sort((x,y)=>x-y)

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Scene} from 'three'
+import {Group,Raycaster,Scene,Vector3} from 'three'
 import {geometry,geometryDir,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
 import {TAPIOLA_GROUP,TAPIOLA_DOORS} from '../web/metro/access/native-tapiola.js'
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
@@ -45,6 +45,15 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
   layers.bridges.add(tapiola.group)
   layers.landmarks.add(tapiolaRoom.group)
   assert.ok(attachTapiolaHStageOwner(h,scene,data,{ground,layers,tapiola,tapiolaRoom}))
+  scene.updateMatrixWorld(true)
+  for(const {threshold,label} of doors){
+    const {point:[x,y,z],outward,halfWidth}=threshold,c=Math.cos(outward),s=Math.sin(outward)
+    const limit=halfWidth-.22
+    for(const d of [-limit,0,limit]){
+      const ray=new Raycaster(new Vector3(x+d*c+.66*s,y+1.62,z+d*s-.66*c),new Vector3(-s,0,c),0,1.77)
+      assert.equal(ray.intersectObject(scene,true).length,0,label+' blocked at '+d)
+    }
+  }
   for(const [key,t] of ground.tiles)ground.tiles.set(key,await h.fitTile!(t))
   const start=walkingRoom(fixture,doors,undefined,tapiolaRoom.obstacles)
   assert.deepEqual(doors.map(d=>d.label).sort(),Object.keys(paths))

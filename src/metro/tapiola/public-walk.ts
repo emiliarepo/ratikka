@@ -4,6 +4,7 @@ import {inPassage,passage,passageCarry,passageFloor,section,unit,type Plan} from
 import {joinStationContact} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
 import type {Point} from '../stations/frame.js'
+import {galleryGuards} from './gallery.js'
 import {galleryCells} from './cells.js'
 import {publicLifts,publicPlan,publicDoors} from './public-plan.js'
 
@@ -42,7 +43,8 @@ function apron(x:number,z:number,y:number){
 export function publicWalk(){
   const group=new Group(),cars=publicLifts.map(car)
   for(const c of cars)group.add(c.group)
-  const plan=publicPlan(),{walkable}=galleryCells(plan.rooms,plan.openings)
+  const plan=publicPlan(),{walkable,boundary}=galleryCells(plan.rooms,plan.openings)
+  const guard=galleryGuards(boundary)
   const levels=[...new Set(plan.rooms.map(r=>r.waypoints[0][1]))]
   const banks=plan.banks.map(b=>{
     const a:Plan=[b.high[0],b.high[2]],d:Plan=[b.low[0],b.low[2]],axis=unit(a,d)
@@ -63,7 +65,7 @@ export function publicWalk(){
     return apron(x,z,y)
   }
   const base:StationContact={
-    floor,obstructed:()=>false,
+    floor,obstructed:(_,to)=>guard(to),
     carry:([x,y,z])=>{
       const b=bankAt(x,y,z)
       if(b)return passageCarry(b,[x,z])
