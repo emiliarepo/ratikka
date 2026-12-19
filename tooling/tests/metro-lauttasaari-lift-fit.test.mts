@@ -227,7 +227,7 @@ for(const hz of [15,30,60])test(`exact B street to native island and back uses t
 })
 
 
-test('the moving car is opaque at eye height even through both leaf seams, without blocking either signed open door',()=>{
+test('The moving Otavantie cabin clears the shaft floor and sea in both directions and seals both door seams',()=>{
   const {group,contact,dispose}=createOtavantieIncline()
   const car=group.getObjectByName('Lauttasaari B incline cabin')!
   const p:Point=[...incline.head]
@@ -245,6 +245,14 @@ test('the moving car is opaque at eye height even through both leaf seams, witho
     for(let i=0;i<55*60&&(p[1]-y)*sign>0;i++)advance()
     assert.ok(Math.abs(p[1]-y)<.025)
   }
+  function checkFloor(){
+    for(const x of [-.8,.8])for(const z of [-.45,0,.49]){
+      const eye=new Vector3(x,1.62,z).applyMatrix4(car.matrixWorld)
+      const ray=new Raycaster(eye,new Vector3(0,-1,0))
+      within(ray.intersectObject(group,true)[0].distance,1.62,.001)
+      assert.ok(otavantieInclineDryAt(eye.x,.2,eye.z),'water crosses the level cabin floor')
+    }
+  }
   function opaque(){
     for(const end of [-1,1])for(let mm=-740;mm<=740;mm+=5)
       assert.ok(hasPanel(end,mm/1000),`leak at face ${end}, lateral ${mm}mm`)
@@ -252,11 +260,11 @@ test('the moving car is opaque at eye height even through both leaf seams, witho
   try{
     assert.equal(hasPanel(-1,0),false);assert.equal(hasPanel(1,0),true)
     assert.equal(contact.interaction!(p,true)?.handled,true)
-    until(.1,1);opaque()
+    until(.1,1);opaque();checkFloor()
     until(-25,1);for(let i=0;i<90;i++)advance()
     assert.equal(hasPanel(-1,0),true);assert.equal(hasPanel(1,0),false)
     assert.equal(contact.interaction!(p,true)?.handled,true)
-    until(-.1,-1);opaque()
+    until(-.1,-1);opaque();checkFloor()
     until(4.69,-1);for(let i=0;i<90;i++)advance()
     assert.equal(hasPanel(-1,0),false);assert.equal(hasPanel(1,0),true)
   }finally{dispose()}

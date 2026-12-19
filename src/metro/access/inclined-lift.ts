@@ -28,7 +28,9 @@ export function inclinedLift(spec:Incline){
   const {head,toe,name,hint,upper,lower='platform',first=0,coveredHead=0}=spec
   const run=Math.hypot(toe[0]-head[0],toe[2]-head[2]),rise=head[1]-toe[1]
   const ux=(toe[0]-head[0])/run,uz=(toe[2]-head[2])/run
-  const carEnd=inclineCarEnd,carSide=.78,leaf=.64,body=.196,side=inclineHalf,ceiling=Math.max(2.84,2.48+carEnd*rise/run)
+  const carEnd=inclineCarEnd,carSide=.78,leaf=.64,body=.196,side=inclineHalf
+  const endRise=carEnd*rise/run,ceiling=Math.max(2.84,2.48+endRise)
+  const railDrop=endRise+.1,bedDepth=endRise+.24
   const sign=(f:LiftFloor)=>f===0?-1:1
   const sill=(f:LiftFloor)=>(f===0?0:run)+sign(f)*carEnd
   const yAt=(s:number)=>head[1]-rise*s/run
@@ -46,7 +48,7 @@ export function inclinedLift(spec:Incline){
   }
   function dryAt(x:number,y:number,z:number){
     const [s,d]=projected([x,y,z]),h=yAt(s)
-    return s>.65&&s<run-.8&&Math.abs(d)<side-.015&&y>h-.034&&y<h+ceiling-.038
+    return s>.65&&s<run-.8&&Math.abs(d)<side-.015&&y>h-bedDepth&&y<h+ceiling-.038
   }
   function water(){
     const n=(x:number)=>x.toFixed(8)
@@ -56,7 +58,7 @@ export function inclinedLift(spec:Incline){
       float bAcross = dot(bLift, vec2(${n(-uz)},${n(ux)}));
       float bLevel = ${n(head[1])} - bAlong * ${n(rise/run)};
       if(bAlong>.65 && bAlong<${n(run-.8)} && abs(bAcross)<${n(side-.015)}
-        && vSurface.y>bLevel-.034 && vSurface.y<bLevel+${n(ceiling-.038)}) discard;
+        && vSurface.y>bLevel-${n(bedDepth)} && vSurface.y<bLevel+${n(ceiling-.038)}) discard;
     }`
   }
 
@@ -77,7 +79,7 @@ export function inclinedLift(spec:Incline){
     for(const [a,b] of segments){
       for(const d of [-side,side]){
         if(middle&&Math.sign(d)===middle.side&&a===landing-opening){
-          shell.quad(lining(a,d,-.6),lining(b,d,-.6),[b,middle.y,d],[a,middle.y,d],base)
+          shell.quad(lining(a,d,-bedDepth),lining(b,d,-bedDepth),[b,middle.y,d],[a,middle.y,d],base)
           shell.quad([a,middle.y+2.21,d],[b,middle.y+2.21,d],lining(b,d,ceiling),lining(a,d,ceiling),steel)
           continue
         }
@@ -85,7 +87,7 @@ export function inclinedLift(spec:Incline){
           const count=Math.ceil((b-a)/1.34)
           const face=(batch:Batch,u:number,v:number,lo:number,hi:number,c:number,lit?:number[])=>
             batch.quad(lining(u,d,lo),lining(v,d,lo),lining(v,d,hi),lining(u,d,hi),c,lit)
-          face(shell,a,b,-1.06,.185,0x35373c)
+          face(shell,a,b,-bedDepth,.185,0x35373c)
           const edge=(s:number):Point=>[s,Math.min(head[1]+ceiling,yAt(s)+ceiling+.86),d]
           shell.quad(lining(a,d,ceiling-.19),lining(b,d,ceiling-.19),edge(b),edge(a),0x302d31)
           for(let j=0;j<count;j++){
@@ -95,14 +97,12 @@ export function inclinedLift(spec:Incline){
             face(glass,l+.147,r,.18,ceiling-.19,0x8db0b4,[.38,.54,1.05,.95])
             face(glass,l+.085,l+.147,.18,ceiling-.19,0xd5e7ee)
           }
-        }else shell.quad(lining(a,d,-.31),lining(b,d,-.31),lining(b,d,ceiling),lining(a,d,ceiling),0x505054,[.36,.41,.76,.81])
+        }else shell.quad(lining(a,d,-bedDepth),lining(b,d,-bedDepth),lining(b,d,ceiling),lining(a,d,ceiling),0x505054,[.36,.41,.76,.81])
         shell.quad(lining(a,d*.993,2.5),lining(b,d*.993,2.5),lining(b,d*.993,2.535),lining(a,d*.993,2.535),0xd7e8e7)
       }
       const start=coveredHead?Math.max(a,coveredHead):a
-      if(start<b){
-        shell.quad(lining(start,-side,ceiling),lining(b,-side,ceiling),lining(b,side,ceiling),lining(start,side,ceiling),0x444a51)
-        shell.quad(lining(start,-side,-.24),lining(b,-side,-.24),lining(b,side,-.24),lining(start,side,-.24),0x4b5055)
-      }
+      if(start<b)shell.quad(lining(start,-side,ceiling),lining(b,-side,ceiling),lining(b,side,ceiling),lining(start,side,ceiling),0x444a51)
+      shell.quad(lining(a,-side,-bedDepth),lining(b,-side,-bedDepth),lining(b,side,-bedDepth),lining(a,side,-bedDepth),0x4b5055)
     }
     if(spec.glazedSide){
       const far=-spec.glazedSide*(side-.057),segments=Math.ceil(run/2.54)
@@ -124,8 +124,8 @@ export function inclinedLift(spec:Incline){
       }
     }
     for(const d of [-.47,.47]){
-      const a=lining(0,d,-.1),b=lining(run,d,-.1),q=.038
-      shell.quad(a,b,lining(run,d+q,-.1),lining(0,d+q,-.1),trim)
+      const a=lining(0,d,-railDrop),b=lining(run,d,-railDrop),q=.038
+      shell.quad(a,b,lining(run,d+q,-railDrop),lining(0,d+q,-railDrop),trim)
     }
     carBox.box(0,-.072,0,2*carEnd,.072,2*carSide,0x6c7069)
     carBox.box(0,2.29,0,2*carEnd,.095,2*carSide,steel)
@@ -158,6 +158,7 @@ export function inclinedLift(spec:Incline){
     car.rotation.y=Math.atan2(-uz,ux)
     const leafNodes=[0,1].map(i=>{
       const f=i as LiftFloor,s=sill(f),h=f===0?head[1]:toe[1]
+      shell.quad([s,h,-side],[s,h,side],[s,h-bedDepth,side],[s,h-bedDepth,-side],base)
       for(const d of [-.785,.785])shell.box(s,h,d,.14,2.34,.25,base)
       shell.box(s,h+2.24,0,.13,.14,1.57,steel)
       shell.box(s+.092*sign(f),h+1.01,.78,.077,.34,.128,base)
