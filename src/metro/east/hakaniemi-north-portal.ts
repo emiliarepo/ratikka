@@ -1,10 +1,10 @@
 import {Plane,ShapeUtils,Vector2,Vector3} from 'three'
-import type {StreetPortal} from '../access/street-portal.js'
+import type {DepartureScreen,StreetPortal} from '../access/street-portal.js'
 import type {Point} from '../stations/frame.js'
 import {hakaBHead,hakaBSlot} from './hakaniemi-b-street-lift.js'
 import {hakaniemiDeepOpening} from './hakaniemi-deep-lifts.js'
 import {createHakaniemiNorthGeometry,hakaniemiStreetCuts} from './hakaniemi-north-geometry.js'
-import {fitHakaniemiNorthShell,hakaniemiNorthAnchors as anchors} from './hakaniemi-north-fit.js'
+import {fitHakaniemiNorthShell,hakaniemiNorthAnchors as anchors,hakaniemiNorthLowerFit as mezzanine} from './hakaniemi-north-fit.js'
 
 export const hakaniemiLiftArchive='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'
 export function createHakaniemiNorthPortals(quality:'high'|'light',withStreetLift=false,withDeepLift=false):StreetPortal[]{
@@ -32,12 +32,15 @@ export function createHakaniemiNorthPortals(quality:'high'|'light',withStreetLif
   ]
   const streetSight=([x,y,z]:Point)=>y>4.4||y>1&&z< -1275&&(x<197||x>215&&x<219)
   const update=geometry.update
+  const departureScreens:DepartureScreen[]=[213.81,215.57].map(x=>({
+    at:[x,mezzanine+1.07,-1233.6],bearing:Math.PI,width:1.62,wall:true,
+  }))
   return (['A','B'] as const).map(label=>{
     const {id:entrance,pavement:streetStart}=anchors[label],v=geometry.doors[label]
     const {point,outward,halfWidth}=v
     return {
       entrance,station:'1000105',label,threshold:{point,outward,halfWidth},
-      surfaceKey:'12-0',streetStart,streetStartBearing:Math.atan2(point[0]-streetStart[0],streetStart[2]-point[2]),
+      surfaceKey:'12-0',departureScreens,streetStart,streetStartBearing:Math.atan2(point[0]-streetStart[0],streetStart[2]-point[2]),
       streetName:label==='A'?'Toinen linja':'Porthaninkatu',
       pavementApron:.95,facadeHalfWidth:halfWidth+.09,group:geometry.group,contact:geometry.contact,
       contains:geometry.contains,dispose:geometry.dispose,fitTile,terrainCut,stationRoomCut,streetSight,update,

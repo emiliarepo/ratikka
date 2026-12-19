@@ -5,7 +5,7 @@ const cx=220.1341,cz=-1278.9383,depth=1.05,width=.86,door=.554
 export const hakaBLevels=[5.92,.660] as const
 export const hakaBHead:readonly (readonly [number,number])[]=[
   [217.04,-1273.50],[218.72,-1274.38],[220.79,-1276.95],[221.22,cz+depth],
-  [219.08,cz+depth],[219.08,-1277.03],[218.29,-1275.86],[218.28,-1275.131],[217.04,-1274.75],
+  [218.14,cz+depth],[218.327,-1275.145],[217.04,-1274.75],
 ]
 export const hakaBSlot=[
   [cx-width-.072,cz-depth-.02],[cx+width+.072,cz-depth-.02],

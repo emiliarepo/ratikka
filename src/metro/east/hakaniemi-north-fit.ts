@@ -52,9 +52,14 @@ export const hakaniemiNorthHall:readonly PlanPoint[]=[
   [226.43,-1284.83],[226.43,-1276.64],[219.53,-1276.64],[219.53,-1284.21],
   [213.42,-1284.21],[209.13,-1283.31],[201.93,-1283.31],[196.15,-1286.45],
 ]
+export const hakaniemiCrossOverlap=4.35
+const longBank=hakaniemiNorthFlightFit(hakaniemiNorthBank[2])
+const landing=(side:number):PlanPoint=>{
+  const [x,,z]=longBank.frame(longBank.run-hakaniemiCrossOverlap,side*hakaniemiNorthBank[2].halfWidth)
+  return [x,z]
+}
 export const hakaniemiNorthCrossHall:readonly PlanPoint[]=[
-  [203.88,-1237.16],[211.12,-1237.16],[229.35,-1237.16],[229.35,-1233.62],
-  [224.41,-1233.62],[224.41,-1233.85],[203.88,-1233.85],
+  landing(1),landing(-1),[229.35,landing(-1)[1]],[229.35,-1233.54],[landing(1)[0],-1233.54],
 ]
 export const hakaniemiNorthLifts=[
   {id:'n11230259883',x:220.134,z:-1278.938,from:5.93197,to:hakaniemiNorthHallLevel,travel:'street-hall'},

@@ -87,8 +87,11 @@ test('both northern street crossings reach the released island by belt or access
       ...flight(i,i?.19:side*.86),[i?216.6:194.5,-1287.8],[205.6,-1287.8]]
     for(const i of [0,1] as const){
       const trip=start(doors[i],.26,i)
-      trip.walk([...street(i,1),...flight(2,.14),[207.4,-1235.3],[225.45,-1235.3],
-        ...flight(3,.83),[225.35,-1212.2]])
+      trip.walk([...street(i,1),...flight(2,.14),[207.4,-1238.3],[222.17,-1238.3]])
+      const mezzanine=trip.at()
+      trip.resume()
+      assert.deepEqual(trip.at(),mezzanine)
+      trip.walk([[225.45,-1235.3],...flight(3,.83),[225.35,-1212.2]])
       assert.equal(trip.person.y,-21)
       assert(!trip.j.aboveMappedPlatform)
       const w=i?2.36:-2.36
@@ -98,7 +101,8 @@ test('both northern street crossings reach the released island by belt or access
       const lift=start(b,-.28,i),{x,z}=hakaniemiDeepCars[i]
       const path:Plan[]=[approach(b.threshold,1.6,-.28),[217.26,-1274.41],[218.82,-1275.33],[220.21,-1276.84],[220.12,-1278.93]]
       const transfer:Plan[]=[[220.11,-1281.14],[x,-1281]]
-      const deck:Plan[]=[[x,-1276.35],[224.8,-1275.8],[224.86,-1266]]
+      const aisle=i?227.95:221.04
+      const deck:Plan[]=[[x,-1276.35],[aisle,-1275.8],[aisle+.4,-1266]]
       lift.walk([...path,9,...transfer,...(i?[20]:[]),[x,z],20,...deck])
       assert.equal(lift.person.y,-21)
       assert(!lift.j.aboveMappedPlatform)
@@ -127,7 +131,7 @@ test('the vaulted roof and gallery clear both boarding aisles and the full heigh
       assert.ok(!hit,'Obstruction at '+hit?.point.toArray()+' between '+from+' and '+to)
     }
     for(const z of [-3.23,3.23])for(const h of [.31,1.05,1.82]){
-      clear(frame.world([.6,h,z]),frame.world([frame.length-.6,h,z]))
+      clear(frame.world([.6,h,z]),frame.world([frame.length+7.82,h,z]))
     }
     for(const [i,lanes] of [[-.875,.875],[0],[-2.42,0,2.42],[-.895,.895]].entries()){
       for(const lane of lanes){
@@ -141,8 +145,16 @@ test('the vaulted roof and gallery clear both boarding aisles and the full heigh
       const hit=cast.intersectObject(room.group,true)[0]
       assert.ok(hit&&Math.abs(hit.point.y+21)<.001,'Missing platform at '+[x,z])
     }
+    clear([217.26,7.53,-1274.41],[220.12,7.48,-1277.70])
     clear([194.21,2.59,-1287.8],[216.61,2.59,-1287.8])
     clear([207.5,-14.67,-1235.43],[227.15,-14.67,-1235.43])
     clear([224.83,-19.07,-1276.06],[224.83,-19.07,-1265])
+    clear([224.7,-19.36,-1276],[224.7,-15.58,-1276])
+    for(const x of [221.01,227.95]){
+      clear([x,-19.36,-1276],[224.8,-19.36,-1276])
+      cast.set(new Vector3(x,-20.8,-1276),new Vector3(0,-1,0))
+      cast.far=.21
+      assert.ok(cast.intersectObject(room.group,true).some(hit=>Math.abs(hit.point.y+21)<.001))
+    }
   }finally{room.dispose();door.dispose()}
 })

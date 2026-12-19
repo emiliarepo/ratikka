@@ -232,7 +232,7 @@ export function createHakaniemiMarket(quality:'high'|'light'){
   for(const [a,b,c] of ShapeUtils.triangulateShape(marketPlan.map(([x,z])=>new Vector2(x,z)),[]))
     for(const [y,batch] of [[shopY,slab],[soffit,roof]] as const)batch.quad(p(a,y),p(b,y),p(c,y),p(c,y),0xffffff)
   for(const [i,a] of marketPlan.entries()){
-    if(i===8||i===13||i===15)continue
+    if(i===5||i===7||i===8||i===9||i===13||i===15)continue
     const b=marketPlan[(i+1)%marketPlan.length]
     if(i===3||i===6)wall(a,b,shopY,soffit,steel)
     else lined(a,b,shopY,soffit)

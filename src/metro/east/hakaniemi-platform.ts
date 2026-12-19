@@ -1,4 +1,5 @@
-import {Batch,type Point} from '../stations/frame.js'
+import {Batch,stationFrame,type Point} from '../stations/frame.js'
+import {hakaniemiNorthCrossHall as crossHall} from './hakaniemi-north-fit.js'
 import {paint} from '../stations/finishes.js'
 import {islandDirectory} from '../stations/information.js'
 import type {PlatformInterior} from '../stations/interior.js'
@@ -109,7 +110,7 @@ function vault({frame:{world,length},solid,group}:PlatformInterior){
     for(let i=0;i<28;i++){
       const z=9.7*i/28,d=9.7*(i+1)/28
       const p=(x:number,v:number,h=0):Point=>[x,crest(v)-h,s*v]
-      const cuts=i<10?[0,88,104,length]:s<0?[0,98,104,length]:[0,length]
+      const cuts=i<10||s<0?[0,88,116,length]:[0,length]
       for(let j=0;j<cuts.length;j+=2){
         const a=cuts[j],b=cuts[j+1]
         const shade=(v:number)=>.36+.24*Math.cos(v*.31)**2
@@ -117,19 +118,28 @@ function vault({frame:{world,length},solid,group}:PlatformInterior){
         for(let x=Math.ceil((a+.1)/5.8)*5.8;x<b;x+=5.8)
           solid.quad(p(x,z,.021),p(x+.035,z,.021),p(x+.035,d,.021),p(x,d,.021),ink)
         for(const x of [a,b]){
-          if(x===88)continue
+          if(x===88||x===116)continue
           const end=x===0||x===length
           const base=end?4.18:4.09
           solid.quad(p(x,z),p(x,d),[x,base,s*d],[x,base,s*z],0x38343a)
         }
       }
     }
-    const edge=9.7*10/28*s
-    const rise=(x:number,v:number):Point=>[x,crest(v)+(x-88)*.17,s*v]
-    solid.quad([88,crest(edge),edge],[98,crest(edge),edge],rise(98,Math.abs(edge)),rise(88,Math.abs(edge)),ink)
-    for(let i=0;i<10;i++){
-      const z=9.7*i/28,d=9.7*(i+1)/28
-      roof.quad(rise(88,z),rise(98,z),rise(98,d),rise(88,d),0x968b85)
+    const n=s<0?28:10
+    for(const [a,cut] of [[88,crossHall[3][1]],[116,crossHall[2][1]]]){
+      const at=(v:number)=>{
+        const z=world([0,0,s*v])[2]
+        return (cut-z)/(world([1,0,s*v])[2]-z)
+      }
+      const rise=(v:number):Point=>[at(v),7.67-3.49*(v/9.7)**3,s*v]
+      const cap=(v:number):Point=>[at(v),7.72,s*v]
+      const edge=9.7*n/28
+      if(s>0)solid.quad([a,crest(edge),edge],[at(edge),crest(edge),edge],rise(edge),rise(edge),ink)
+      for(let i=0;i<n;i++){
+        const z=9.7*i/28,d=9.7*(i+1)/28
+        roof.quad([a,crest(z),s*z],rise(z),rise(d),[a,crest(d),s*d],0x968b85)
+        solid.quad(rise(z),rise(d),cap(d),cap(z),0x212a36)
+      }
     }
   }
   const free=roof.finish(group)
@@ -233,7 +243,11 @@ function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Plat
           const x=a+j*(b-a)/2+.026,y=x+(b-a)/2-.058
           solid.quad([x,3.248,u-.211],[y,3.248,u-.211],[y,3.248,u+.211],[x,3.248,u+.211],white,[1.26,1.26,1.17,1.17])
         }
-        if(!(m>97&&m<105))box(m,3.86,r+.81*k,.043,2.15-1.84*((r+.81*k)/9.7)**2,.043,ink)
+        if(m<97||m>108){
+          const h=2.16-1.84*((r+.81*k)/9.7)**2
+          const extra=s<0||k*s<0?Math.max(0,1.71-Math.abs(m-103)*.11):0
+          box(m,3.86,r+.81*k,.043,h+extra,.043,ink)
+        }
       }
       if(i%7===4){
         const d=2.39*s
@@ -246,14 +260,12 @@ function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Plat
       }
     }
     for(const x of [0,length]){
-      const d=x===0?0:2.08*s
-      solid.quad([x,0,d],[x,0,s*half(x)],[x,4.18,s*half(x)],[x,4.18,d],0x4c494d,[.43,.31,.81,.9])
-      const end=x===0?.025:x-.025
+      solid.quad([x,0,0],[x,0,s*half(x)],[x,4.18,s*half(x)],[x,4.18,0],0x4c494d,[.43,.31,.81,.9])
       if(x===0){
         for(let i=0;i<5;i++){
           const z=s*(i+.5)*.995
-          box(end,0,z,.06,3.56,.986,0xc5c5bd)
-          box(end+.04,1.31,z,.032,.096,.986,0xd84627)
+          box(.025,0,z,.06,3.56,.986,0xc5c5bd)
+          box(.065,1.31,z,.032,.096,.986,0xd84627)
         }
         const a=s*2.34+1.64,b=s*2.34-1.64
         box(.064,1.59,2.34*s,.024,.57,3.34,ink)
@@ -261,7 +273,21 @@ function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Plat
       }
     }
   }
-  solid.quad([length,2.94,-2.08],[length,2.94,2.08],[length,4.18,2.08],[length,4.18,-2.08],0x474348)
+  for(let i=0;i<20;i++){
+    const l=half(length)*(i/10-1),r=l+half(length)/10-.009
+    const p=(u:number,h:number):Point=>[length-(h>3.21?.152:.023),h,u]
+    const glow=(x:number)=>.57+.39*Math.cos(x*1.72)**2+.61*Math.exp(-((Math.abs(x)-3.4)**2)/.36)
+    const heights=[.07,.42,1.69,2.53,3.21],values=[.42,.58,.77,1,.46]
+    for(let j=1;j<heights.length;j++){
+      const lo=heights[j-1],hi=heights[j],a=values[j-1],b=values[j]
+      solid.quad(p(l,lo),p(r,lo),p(r,hi),p(l,hi),0xc0bcb6,
+        [glow(l)*a,glow(r)*a,glow(r)*b,glow(l)*b])
+    }
+    for(const x of [3.22,4.18]){
+      const h=x===3.22?4.18:6.02-1.84*(l/9.7)**2,t=x===3.22?h:6.02-1.84*(r/9.7)**2
+      solid.quad(p(l,x),p(r,x),p(r,t),p(l,h),0x494343,[.57,.58,.94,.87])
+    }
+  }
   const free=paper.finish(group),release=way.finish(group)
   return ()=>{free();release();prints.dispose();closure.dispose()}
 }
@@ -271,7 +297,8 @@ export function interior(room:PlatformInterior){
   const floor=terrazzo(room),ceiling=vault(room),walls=trackside(room)
   furniture(room)
   const directory=islandDirectory(group,world,station,line,displays)
-  const bay=(2*Math.round((Math.round(length/4)/2-1.5)/2)+1.5)*length/Math.round(length/4)
+  const boarding=stationFrame(station).length,bays=Math.round(boarding/4)
+  const bay=(2*Math.round((bays/2-1.5)/2)+1.5)*boarding/bays
   solid.box(bay,3.816,0,.098,.101,5.47,ink)
   for(const s of sides)solid.box(bay,3.91,s*2.16,.045,2.04,.045,ink)
   for(let x=70;x<88;x+=2.68)for(const d of [-.54,.54]){
@@ -279,27 +306,22 @@ export function interior(room:PlatformInterior){
     solid.box(x,h,d,.228,.029,.198,ink)
     solid.quad([x-.071,h-.008,d-.077],[x+.071,h-.008,d-.077],[x+.071,h-.008,d+.077],[x-.071,h-.008,d+.077],white)
   }
-  for(const s of sides)block(length-2.09,s*2.113,.104)
   for(let x=87.34;x<99.72;x+=.6)for(const d of [-1.25,0,1.25])block(x,d-.66+(x-87)*.053,.613)
-  solid.box(101,4.056,-3.11,6,.332,13.18,0x494654)
+  solid.box(103.18,4.056,-3.11,8.48,.332,13.18,0x494654)
   for(const z of [-2.43,-.68,1.05,2.79])for(let i=0;i<5;i++){
     const x=88.83+i*1.94,y=5.91+(x-88)*.17-1.84*(z/9.7)**2
     solid.quad([x-.888,y-.151,z-.079],[x+.888,y+.151,z-.079],[x+.888,y+.151,z+.079],[x-.888,y-.151,z+.079],white)
   }
-  for(const [a,b] of [[-3.48,-1.89],[1.84,3.48]]){
-    solid.quad([98,4.056,a],[98,4.056,b],[98,7.89,b],[98,7.89,a],ink)
-  }
-  const end=length-2.09
+  solid.quad([99.12,4.056,3.46],[107.05,4.056,3.46],[107.05,7.65,3.46],[99.12,7.65,3.46],ink)
+  solid.box(length-.07,2.693,0,.2,.54,6.11,ink)
   for(const s of sides){
-    solid.box(end,0,s*2.113,.202,3.02,.101,steel)
-    solid.box(end,2.785,s*3.18,.183,.45,2.165,ink)
-    sign([end-.101,2.809,s*3.18-1.02],[end-.101,2.809,s*3.18+1.02],.398,0)
-    for(let i=0;i<10;i++){
-      const z=s*(2.27+i*.265)
-      solid.box(length-.019,.07,z,.043,2.69,.035,0x737076)
+    const z=s*4.29
+    solid.box(length-.121,1.32,z,.176,.66,.97,s>0?0x165ca1:0xc0371d)
+    for(const k of sides){
+      const u=z+k*.233
+      solid.box(length-.214,1.58,u,.019,.24,.218,white)
+      solid.box(length-.226,1.63,u,.015,.15,.124,s>0?0x1d7091:0xd35223)
     }
   }
-  solid.box(end,2.78,0,.24,.533,4.23,ink)
-  sign([end-.13,2.805,-2.047],[end-.13,2.805,2.047],.477,boards.combined)
   return ()=>{floor();ceiling();walls();directory()}
 }
