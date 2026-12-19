@@ -172,6 +172,19 @@ test('Hall boards sort both directions together or show one per portrait screen'
     assert.deepEqual(painted.filter(s=>names.includes(s)),names)
   }
   pair.dispose()
+  const track={...screens[1],landscape:true as const}
+  const split=createDisplays(data,'high',[{...door,departureScreens:[track]}])
+  const surface=door.group.children.at(-1)!.children[1]
+  assert.ok(surface instanceof Mesh&&surface.material instanceof MeshBasicMaterial)
+  const texture=surface.material.map!.image as HTMLCanvasElement
+  assert.equal(texture.width/texture.height,16/9)
+  painted.length=0
+  split.update(eye,time)
+  const line=data.routes[1],index=line.stations.findIndex(s=>s.id===door.station)
+  assert.ok(painted.includes(line.stations[index+1].fi))
+  assert.deepEqual(painted.filter(s=>s.startsWith('Laituri ')),['Laituri 2   Plattform 2'])
+  assert.deepEqual(painted.filter(s=>rows.some(r=>r.fi===s)),departures(line,index,time,undefined,4).map(r=>r.fi))
+  split.dispose()
   assert.equal(door.group.children.length,count)
 
   const wall={wall:true as const,at:door.departureScreens![0].at,width:1.55,bearing:0}
