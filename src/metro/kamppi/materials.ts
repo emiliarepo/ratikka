@@ -1,6 +1,7 @@
 import {Mesh,MeshBasicMaterial,type Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {paint,terrazzo} from '../stations/finishes.js'
+import {gekkoCove} from './east-fit.js'
 
 type World=(p:Point)=>Point
 type Surface='island'|'west'|'east'|'terminal'
@@ -77,11 +78,18 @@ export function polishedFloor(group:Group,world:World,surface:Surface){
         outgoingLight*=(1.03+.09*row+.11*spot(deck.y+8.23,3.8))*(1.-dark*.48-.20*access);
         gloss*=1.28;
       `:surface==='east'?`
-        float cove=length((hit-vec2(-50.36,13.925))*vec2(.855,1.));
+        vec2 axis=vec2(${gekkoCove.u},${gekkoCove.v});
+        float cove=length((hit-axis)/vec2(${gekkoCove.rx},${gekkoCove.rz}));
         float aisle=band(hit.x,-88.,0.)*spot(hit.y-40.9,.37);
-        lamps+=vec3(.51,.43,.34)*(spot(cove-2.27,.41)+aisle);
-        lamps+=vec3(.05,.21,.38)*band(hit.x,-88.,-39.)*spot(hit.y-42.6,.59);
-        outgoingLight*=.64+.59*spot(deck.y-40.88,2.42)+.47*spot(length(deck-vec2(-50.36,13.925)),3.49);
+        lamps+=vec3(.79,.76,.67)*(.6*spot(cove-2.27,.31)+aisle);
+        vec2 rim=deck+ray*1.88;
+        float gate=spot(length((rim-axis+vec2(1.46,0.))*vec2(.69,1.))-2.75,.41)*band(rim.x,-62.,-53.);
+        lamps+=vec3(.54,.42,.04)*gate;
+        float shop=spot(rim.y-17.12,.66)*band(rim.x,-65.,-54.);
+        float lights=spot(abs(hit.y-40.645)-2.035,.13)*band(hit.x,-38.91,-3.18);
+        lamps+=vec3(.83,.82,.71)*(shop+lights*pow(abs(cos((hit.x+38.48)*2.685)),13.));
+        lamps+=vec3(.09,.24,.42)*band(hit.x,-88.,-39.)*spot(hit.y-42.6,.59);
+        outgoingLight*=.76+.32*spot(deck.y-40.88,3.8)+.39*spot(length(deck-axis),5.72);
       `:`
         float centre=abs(hit.y-13.928);
         lamps+=vec3(.23,.22,.21)*(spot(centre-2.77,.4)+.47*spot(centre,2.8));

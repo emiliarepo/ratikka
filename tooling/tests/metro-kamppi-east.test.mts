@@ -59,6 +59,20 @@ test('Kamppi east grade follows the section and actual stair sightline, not the 
   }
 })
 
+test('from Narinkka E the left lane carries riders down, the middle and right lanes return to E',()=>{
+  const [room]=createKamppiEastStreet('high',st,true)
+  try{
+    for(const lane of [eastLane,0,-eastLane]){
+      const rider=p(eastPath(14,lane)),walk=new StationWalkSurface(room.contact,{x:0,z:0})
+      for(let i=0;i<120;i++)walk.step(rider,{},1/60)
+      const [u,,v]=narinkkaLocal([rider.x,rider.y,rider.z])
+      assert.ok(lane>0?u<eastHead-14.4:u>eastHead-13.6)
+      assert.ok(Math.abs(v-eastV-lane)<.01)
+      assert.equal(rider.bearing,1.18)
+    }
+  }finally{room.dispose()}
+})
+
 for(const rate of [.009,.044,.086])test('real D to separated E hall and existing island round trip with '+rate+'m input steps',()=>{
   const [d]=createKamppiEastStreet('high',st),from=hall(.76,eastVestibule)
   const top=[hall(-50.59,eastV-eastLane),eastPath(-.74,-eastLane)]
