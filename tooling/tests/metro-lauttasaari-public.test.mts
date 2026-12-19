@@ -51,6 +51,12 @@ test('Lauttasaari ticket hall openings admit walkers between the panes and reade
     const [a,b]=doors
     a.update(0)
     b.update(0)
+    const side=(d:number)=>point(flat(M,M.run-1.5,d),M.high[1])
+    const mall=side(M.walls[0]-.6)
+    assert.equal(b.contact.obstructed(mall,side(0)),true)
+    const ray=new Raycaster(new Vector3(...mall).add(new Vector3(0,1.66,0)),new Vector3(M.n[0],0,M.n[1]),.03,1.9)
+    const panels=ray.intersectObject(b.group,true)
+    assert.ok(panels.length&&panels.every(h=>(h.object as InstancedMesh<never,import('three').Material>).material.transparent))
     for(const lateral of [.81,1.58,2.35]){
       assert.equal(a.contact.obstructed(L.xyz(L.run+6.6,lateral),L.xyz(L.run+4,lateral)),lateral===1.58)
     }
@@ -228,9 +234,14 @@ test('The Otavantie pavement meets both sides of the drum without a step at the 
   try{
     const b=doors[1]
     const [west,east]=await Promise.all(keys.map(async key=>{
-      const tile=ground.tiles.get(key)!,raw=tile.h.slice()
+      const tile=ground.tiles.get(key)!,raw=tile.h.slice(),original=tile.ground.slice()
       const fitted=await b.fitTile!(tile)
       assert.deepEqual(tile.h,raw)
+      assert.deepEqual(tile.ground,original)
+      for(const [i,id] of original.entries()){
+        const x=tile.x+(i%tile.dim-.5)/tile.factor,z=tile.z+(Math.floor(i/tile.dim)-.5)/tile.factor
+        if(id||x< -3650||x> -3645||z<1107||z>1119)assert.equal(fitted.ground[i],id)
+      }
       const [cx,cz]=flat(B,53.35,-2.52)
       assert.deepEqual(fitted.plants,tile.plants.filter(([x,,z])=>Math.hypot(x-cx,z-cz)>=7.58))
       for(let i=0;i<raw.length;i++){
@@ -239,6 +250,13 @@ test('The Otavantie pavement meets both sides of the drum without a step at the 
       }
       return fitted
     }))
+    for(let z=1108;z<=1117;z++){
+      const row=(z-west.z+1)*west.dim
+      for(const dx of [0,1]){
+        assert.equal(west.ground[row+192+dx],east.ground[row+dx])
+        assert.ok(east.ground[row+dx],`Grass at the Otavantie facade, z=${z}`)
+      }
+    }
     for(let z=1117;z<=1131;z++){
       const row=(z-west.z)*193
       assert.equal(west.h[row+192],east.h[row])

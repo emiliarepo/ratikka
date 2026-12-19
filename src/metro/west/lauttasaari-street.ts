@@ -415,6 +415,24 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       c.font='42px Arial';c.fillText('HRT',542,124)
       signSymbol(c,'escapeUp',0,192,192)
       signSymbol(c,'escape',192,192,192)
+      c.save()
+      c.translate(465,192);c.rotate(Math.PI/2)
+      c.fillStyle='#b93131';c.fillRect(0,0,192,42)
+      c.font='bold 14px Arial';c.fillStyle='#ffe2dc'
+      fitText(c,'M  Lauttasaari  Drumsö',7,20,157)
+      c.restore()
+      if(!west){
+        for(const [i,symbol] of (['←','M','escalator','→'] as const).entries()){
+          signSymbol(c,symbol,385,193+i*47,37)
+        }
+        c.fillStyle='#336795';c.fillRect(500,192,200,192)
+        c.strokeStyle='#eafaff';c.lineWidth=28
+        c.beginPath();c.moveTo(615,204)
+        c.bezierCurveTo(600,265,580,358,540,329)
+        c.bezierCurveTo(506,300,550,266,581,293)
+        c.bezierCurveTo(616,325,645,338,685,344)
+        c.stroke()
+      }
     }):undefined
     const fareArea=new Batch(p=>p,notice)
     function column([x,z]:XY,y:number,h:number,r:number){
@@ -451,6 +469,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       signs.face(plan(p(0,0,-.071)),f.u,y+2.35,w*2-.08,.355,'wc')
       rect(-w,w,2.76,2.8,-.028,0xfdf6e3)
     }
+    const iceWall={length:9.8,offset:4.14}
     function ticketHall(area:BuildingLevel,f:Flight){
       const y=f.high[1],h=west?3.56:3.72
       const p=(s:number,d:number,t:number)=>at(plan(f.xyz(f.run+s,d)),y+t)
@@ -468,7 +487,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       surfaces({add:area.add,holes},suspended,()=>y+h,0xe9e5e3,q=>{
         const [s,d]=f.local(q)
         const spill=west?0:Math.exp(-((s-55)**2+(d+1)**2)/43)
-        return .72+.18*Math.cos(s*.91+d*.57)+.11*Math.sin(d*1.52)+1.25*spill
+        return .98+.21*Math.cos(s*.91+d*.57)+.12*Math.sin(d*1.52)+1.25*spill
       })
       for(let i=west?-1:-9;i<=(west?13:19);i++)for(let j=west?-13:-17;j<=6;j++){
         const a=i*1.52+(j%2)*.49,d=j*1.52
@@ -480,18 +499,27 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       const readers=west?[-6.12,-4.58,-3.04,-1.5,.04,1.58,3.12]:[-1.65,0,1.65,3.3]
       const end=west?5.66:1.63,start=end-1.11
       for(const [i,d] of readers.entries()){
-        column(plan(p(end,d,0)),y,.91,.094)
+        column(plan(p(end,d,0)),y,.88,.094)
         column(plan(p(end,d,0)),y,1.11,.031)
-        const [x,t,z]=p(end,d,.96)
-        body.box(x,t,z,.159,.295,.154,0x182338)
         const screen=(s:number,u:number,t:number)=>p(end+s,d+u,t)
         const rect=(d:number,lo:number,hi:number,s:number,c:number)=>
           light.quad(screen(s,-d,lo),screen(s,d,lo),screen(s,d,hi),screen(s,-d,hi),c)
-        rect(.08,.967,1.248,.11,0x152440)
-        rect(.057,1.101,1.225,.112,0xa7ddff)
-        rect(.038,1.013,1.071,.112,0x3263b8)
-        rect(.024,1.023,1.063,.115,0xe6e5ec)
-        rect(.061,1.226,1.242,-.11,0x459be6)
+        for(const h of [.991,1.255]){
+          body.quad(screen(-.083,-.082,h),screen(-.083,.082,h),screen(.11,.082,h),screen(.11,-.082,h),0x0676b6)
+        }
+        rect(.082,.991,1.255,-.083,0x0472b2)
+        rect(.082,.991,1.255,.11,0x008ccf)
+        rect(.078,1.049,1.221,.113,0x08203e)
+        rect(.064,1.09,1.193,.116,0x035698)
+        rect(.047,1.16,1.173,.119,0xd3f6ff)
+        rect(.026,1.103,1.142,.119,0xf2f9ff)
+        rect(.069,1.039,1.047,.113,0xcdedfb)
+        rect(.066,1.007,1.023,.113,0x0567a6)
+        rect(.072,1.05,1.188,-.086,0x075488)
+        for(const k of [-1,1]){
+          const side=(s:number,t:number)=>screen(s,k*.082,t)
+          body.quad(side(-.083,.991),side(.11,.991),side(.11,1.255),side(-.083,1.255),0x0472b2,[.57,.82,1.14,.91])
+        }
         if(i>0){
           const mid=(readers[i-1]+d)/2
           const stamp=(s:number,t:number)=>p(end+s,mid+t,.016)
@@ -512,6 +540,19 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       }
       guidance(plan(p(end+.68,readers[0],0)),plan(p(end+.68,readers.at(-1)!,0)),y)
       if(west){
+        const {length,offset}=iceWall
+        const pane=(s:number,t:number,u=.033)=>p(s,offset-u,t)
+        const ice=new Batch(p=>p,frost)
+        ice.quad(pane(0,.177),pane(length,.177),pane(length,h),pane(0,h),0xd6e5ee,[1.15,1.32,.37,.31],.73)
+        wallMaps.push(ice.finish(group))
+        light.quad(pane(0,.174,.046),pane(length,.174,.046),pane(length,.196,.046),pane(0,.196,.046),0xf3ffff)
+        for(let i=0;i<8;i++){
+          const s=length*i/8
+          detail.quad(pane(s,.19,.04),pane(s+.013,.19,.04),pane(s+.013,h,.04),pane(s,h,.04),0x477786)
+          for(const d of [s+.06,s+length/8-.085])for(const t of [.29,1.74,3.39]){
+            detail.quad(pane(d,t,.041),pane(d+.027,t,.041),pane(d+.027,t+.027,.041),pane(d,t+.027,.041),0x657079)
+          }
+        }
         column(plan(p(11.62,-.13,0)),y,h,.222)
         const upper=gyldenUpper,lift=plan(upper.xyz(16.93,-4.16)),turn=plan(upper.xyz(2.1,-4.16))
         const ramp=plan(p(9.68,-3.81,0)),steps=plan(p(10.03,.81,0))
@@ -590,7 +631,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       booth=[lobby(4.14,-6.67),lobby(9.2,-6.67),corridor(6.88,-7.24)]
       const landing=floorUnion(complete?[[
         corridor(0,u.walls[1]),corridor(-6.14,u.walls[1]),corridor(-6.14,-2.81),
-        lobby(9.8,4.14),lobby(0,4.14),lobby(0,lower.walls[0]),lobby(-2.31,lower.walls[0]),
+        lobby(iceWall.length,iceWall.offset),lobby(0,iceWall.offset),lobby(0,lower.walls[0]),lobby(-2.31,lower.walls[0]),
         lobby(-2.31,-6.67),...booth,corridor(11.98,-7.24),corridor(11.98,-9.86),
         corridor(15.81,-9.86),corridor(15.81,-6.14),corridor(18.52,-6.14),corridor(18.52,u.walls[0]),corridor(0,u.walls[0]),
       ]]:[
@@ -877,6 +918,11 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         departures(at(board,bSurface+1.58),edge,1.66,'bus')
         const map=(d:number,h:number)=>at(add(board,edge,d),bSurface+h)
         skin?.panel('map',map(-2.87,.97),map(-1.11,.97),map(-1.11,2.14),map(-2.87,2.14))
+        const out=unit(add(doorAxis(threshold),doorSide,.94))
+        const outside=(d:number,h:number,r=7.68)=>at(add(add(stalk,out,r),perp(out),d),bSurface+h)
+        detail.quad(outside(-.94,.81),outside(.94,.81),outside(.94,2.1),outside(-.94,2.1),0x3e4549)
+        for(const d of [-.8,.8])detail.box(...outside(d,-.28),.08,1.11,.08,0x848582)
+        skin?.panel('map',outside(.9,.85,7.69),outside(-.9,.85,7.69),outside(-.9,2.06,7.69),outside(.9,2.06,7.69))
         const axis=unit(diff(ground(65.12,-14.5),ground(64.03,-8.6)))
         const passage=ground(66.11,-9.76)
         signs.hanging(passage,axis,bSurface,5.01,centreSign,'platform',3.72)
@@ -911,16 +957,28 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
             const direction:XY=i===2?u:[-u[0],-u[1]]
             signs.hanging(lerp(a,b,.5),direction,mallFloor+.41,3.38,'platform',['B','Lauttasaarentie','Drumsövägen','↑'],3.84)
           }
-          for(let s=2.8;s<len-1.6;s+=3.65){
-            const p=add(a,u,s-1.22),q=add(a,u,s+1.2)
-            for(const t of [-1,1]){
-              light.quad(at(add(p,n,t*.88),mallFloor+4.19),at(add(q,n,t*.88),mallFloor+4.19),
-                at(add(q,n,t*.94),mallFloor+4.19),at(add(p,n,t*.94),mallFloor+4.19),0xf8f7e9)
+          for(let s=2.8;s<len-1.6;s+=1.84){
+            for(const d of [-1.4,0,1.4]){
+              const p=(x:number,z:number)=>at(add(add(a,u,x),n,z),mallFloor+4.19)
+              light.quad(p(s,d-.41),p(s,d+.41),p(s+.079,d+.41),p(s+.079,d-.41),0xfffffd)
             }
           }
         }
       }
-      signs.hanging([-3611.75,1098.72],[-.985,.17],mallFloor,2.55,'platform',['B','Lauttasaarentie','Drumsövägen','↑'],4.25)
+      if(complete){
+        const [x,z]=floorPath[2],y=mallFloor+2.55
+        detail.box(x,y,z,.139,.502,1.426,0x15191e)
+        for(const side of [-1,1]){
+          detail.box(x,y+.502,z+side*.49,.028,1.198,.028,0xa0a5a8)
+          const corner=(i:number,h:number)=>at([x-side*.073,z+side*(i*.458-.687)],y+h)
+          for(const [i,id] of (side>0?[1,2,3]:[0,2,1]).entries()){
+            fareArea.quad(corner(i,.022),corner(i+1,.022),corner(i+1,.48),corner(i,.48),0xffffff,undefined,
+              421/700,35/384,(155-id*47)/384,386/700)
+          }
+        }
+      }
+      const top=complete?plan(mall.xyz(mall.run+.58)):([-3611.75,1098.72] as XY)
+      signs.hanging(top,[-.985,.17],mallFloor,2.55,'platform',['B','Lauttasaarentie','Drumsövägen','↑'],4.25)
 
     }
     const principal=west?gyldenLower:eastBank
@@ -1057,15 +1115,20 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       }
       const atBank=(s:number,z:number,h:number)=>at(plan(f.xyz(s,z)),deck+h)
       const span=(x:number,y:number,d:number,h:number)=>[atBank(x,l,y),atBank(x,r,y),atBank(d,r,h),atBank(d,l,h)] as const
-      lattice.quad(...span(-.15,3.96,-.15,5.23),0xc2bdb7,[1,.92,.6,.54],13,3)
-      detail.quad(...span(-.15,3.96,1.21,3.96),0x777780)
-      detail.quad(...span(1.21,3.96,1.21,6.85),0x373439)
-      for(const z of [l,r])detail.quad(atBank(-.15,z,3.96),atBank(1.21,z,3.96),atBank(1.21,z,6.85),atBank(-.15,z,5.23),0x47464e)
-      for(let i=0;i<7;i++){
-        const d=l+.14+i*(r-l)/7
-        detail.quad(atBank(-.18,d,3.97),atBank(-.18,d+.037,3.97),atBank(-.18,d+.037,5.23),atBank(-.18,d,5.23),0x47464e)
+      const header=-3.02,soffit=4.04
+      lattice.quad(...span(header,soffit,header,5.23),0xfff6df,[2.13,2.21,.44,.47],8,5.66)
+      detail.quad(...span(header,soffit,1.21,soffit),0x9796a0,[.48,.57,1.16,.94])
+      detail.quad(...span(1.21,soffit,1.21,6.85),0x373439)
+      for(const z of [l,r])detail.quad(atBank(header,z,soffit),atBank(1.21,z,soffit),atBank(1.21,z,6.85),atBank(header,z,5.23),0x47464e)
+      for(let i=0;i<14;i++){
+        const d=l+i*(r-l)/14,s=header-.024
+        detail.quad(atBank(s,d,soffit),atBank(s,d+.027,soffit),atBank(s,d+.027,5.23),atBank(s,d,5.23),0x38363c)
       }
-      for(const [s,t,h,roof] of [[-1.88,.8,3.62,5.23],[f.run+5.73,-.84,2.95,west?3.56:3.72]]){
+      for(const d of [l+.58,r-.58])for(const s of [-2.46,-1.02,.42]){
+        const p=(s:number,z:number)=>atBank(s,z,soffit-.018)
+        light.quad(p(s,d),p(s+.54,d),p(s+.54,d+.051),p(s,d+.051),0xfffaeb)
+      }
+      for(const [s,t,h,roof] of [[-1.88,.8,3.62,soffit],[f.run+5.73,-.84,2.95,west?3.56:3.72]]){
         const [x,y,z]=f.xyz(s,t,h)
         for(const offset of [0,.193]){
           const [a,b,c]=f.xyz(s+offset,t,h)
@@ -1181,6 +1244,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       b.group.rotation.y=Math.atan2(-f.u[1],f.u[0])
       group.add(b.group)
       const n=Math.ceil(f.run/1.26),mall=f===lauttisLink
+      const mallWall=f.run-4.38,mallWindow=Math.ceil(n*mallWall/f.run)*f.run/n
       const mural=new Batch(([s,y,d])=>f.xyz(s,d,y),frost,undefined,([s,y])=>[s/16,(y-1.11)/3.48])
       for(let i=0;i<n;i++){
         const a=i*f.run/n,d=(i+1)*f.run/n,[l,r]=f.walls
@@ -1219,6 +1283,16 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           const wall=(s:number,y:number,u=0)=>f.xyz(s,v+k*u,y)
           const line=(y:number,h:number,u:number,c:number,batch=detail)=>
             batch.quad(wall(a,y,u),wall(d,y,u),wall(d,y+h,u),wall(a,y+h,u),c)
+          if(complete&&mall&&v===l&&a>=mallWindow-.001){
+            const rim=(s:number,h:number)=>at(plan(wall(s,0)),mallFloor+h)
+            body.quad(wall(a,-.22),wall(d,-.22),rim(d,0),rim(a,0),0xb9b8b4)
+            glass.quad(rim(a,0),rim(d,0),rim(d,3.04),rim(a,3.04),0x92b5bb)
+            for(const h of [.052,1.02,2.97]){
+              skin?.panel('steel',rim(a,h),rim(d,h),rim(d,h+.054),rim(a,h+.054))
+            }
+            skin?.panel('steel',rim(a,0),rim(a+.036,0),rim(a+.036,3.04),rim(a,3.04))
+            continue
+          }
           if(round&&v===l&&a>=wellStart-.001&&d<=liftWindow+.001){
             const cap=(s:number)=>wall(s,1.12,.002)
             body.quad(wall(a,-.22),wall(d,-.22),cap(d),cap(a),0xe2e1de,[.66,.68,1.08,1.08])
@@ -1311,10 +1385,15 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
             body.quad(f.xyz(s,a,arch(a)),f.xyz(s,b,arch(b)),f.xyz(s,b,h),f.xyz(s,a,h),0x313135)
           }
         }
-        const start=f.run-4.38
         for(const z of [l-.021,r+.021]){
           const p=(s:number,h:number)=>at(plan(f.xyz(s,z)),mallFloor+h)
-          body.quad(p(start,0),p(f.run,0),p(f.run,4.25),p(start,4.25),0x515259)
+          const sill=complete&&z<0?3.04:0
+          body.quad(p(mallWall,sill),p(f.run,sill),p(f.run,4.25),p(mallWall,4.25),0x434346)
+          if(sill){
+            body.quad(p(mallWall,0),p(mallWindow,0),p(mallWindow,sill),p(mallWall,sill),0x434346)
+            const pillar=(d:number,h:number)=>at(plan(f.xyz(f.run,d)),mallFloor+h)
+            skin?.panel('steel',pillar(z-.045,0),pillar(z+.045,0),pillar(z+.045,3.04),pillar(z-.045,3.04))
+          }
         }
       }else wallMaps.push(mural.finish(group))
       return b
@@ -1370,13 +1449,15 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         }
         if(y===bSurface)return .67+scatter+1.97*glow(-3646,1113,4.42)+1.58*glow(-3640,1123,4.3)+
           1.88*glow(-3634,1129,3.83)+1.19*glow(-3633,1119,2.73)+.54*glow(-3634,1109,4.8)
-        if(y===intermediate)return .71+scatter+.64*glow(-3845,1191,3.62)+.68*glow(-3845,1197,2.66)+
+        if(y===intermediate)return .91+scatter+.68*glow(-3842,1188,3.21)+.64*glow(-3845,1191,3.62)+.68*glow(-3845,1197,2.66)+
           .36*glow(-3846,1206,3.19)+.54*glow(-3836,1193,3.1)
         return .84+scatter+.22*Math.cos(x*.94-z*.34)**6
       }
+      const mall=complete&&y===mallFloor
       const stoneFloor=!complete||y===deck||y===intermediate
-      surfaces(area,stoneFloor?floors:paving,floor,y===deck?0xe6e1d9:y===intermediate?0xc1bfc3:y===aSurface?0x51555d:0x89857e,complete?shade:undefined)
-      if(!window||!west)surfaces({add:area.add,holes:y===intermediate?verticalSlots:complete&&y===bSurface?[rotunda]:[]},body,roof,window?black:0x404550)
+      const finish=y===deck?0xe6e1d9:y===intermediate?0xcac7bf:y===aSurface?0x51555d:mall?0xf9f6ec:0x89857e
+      surfaces(area,stoneFloor?floors:paving,floor,finish,complete?shade:undefined)
+      if(!window||!west)surfaces({add:area.add,holes:y===intermediate?verticalSlots:complete&&y===bSurface?[rotunda]:[]},body,roof,window?black:mall?0xacaead:0x404550)
       const upright=(p:XY)=>gyldenUpper.local(p)[0]
       const wall=(a:XY,b:XY)=>{
         const m=lerp(a,b,.5)
@@ -1459,32 +1540,39 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
               line(2.82,.213,0xf0f0ee)
               line(3.033,.241,0xc5231f)
             }
-          }else if(y===mallFloor){
+          }else if(mall){
             const count=Math.ceil(len/4.44)
             for(let j=0;j<count;j++){
               const a=lerp(u,v,j/count),b=lerp(u,v,(j+.997)/count)
-              if(len>5&&normal[1]*side>.69){
-                for(let j=0;j<4;j++){
-                  const r=lerp(a,b,j/4),s=lerp(a,b,(j+.976)/4)
-                  detail.quad(at(r,y+.18),at(s,y+.18),at(s,y+2.48),at(r,y+2.48),0x47535c,[.56,.53,1.12,.92])
+              if(len>5&&Math.abs(normal[1])>.69&&(normal[1]*side>0||j%3!==1)){
+                const tint=[0xa1adba,0xd4c9bf,0x93aeb3][j%3]
+                skin?.panel('glass',at(a,y+.19),at(b,y+.19),at(b,y+2.46),at(a,y+2.46),tint)
+                for(let k=0;k<4;k++){
+                  const r=lerp(a,b,k/4),s=lerp(a,b,(k+.976)/4)
                   const p=add(r,normal,side*.01),q=add(s,normal,side*.01)
                   glass.quad(at(p,y+.19),at(q,y+.19),at(q,y+2.46),at(p,y+2.46),0xb5c4ba)
+                  const mullion=lerp(p,q,.038)
+                  skin?.panel('steel',at(p,y+.18),at(mullion,y+.18),at(mullion,y+2.49),at(p,y+2.49))
                 }
                 skin?.panel('steel',at(a,y+2.48),at(b,y+2.48),at(b,y+2.56),at(a,y+2.56))
-                if(j===Math.floor(count/2)){
+                if(normal[1]*side>.69&&j===Math.floor(count/2)){
                   const l=lerp(a,b,side>0?.23:.77),r=lerp(a,b,side>0?.77:.23)
                   skin?.panel('board',at(l,y+2.61),at(r,y+2.61),at(r,y+3.03),at(l,y+3.03))
                 }
               }else skin?.panel('tile',at(a,y+.18),at(b,y+.18),at(b,y+3.06),at(a,y+3.06),0xe8ebe9,[.47,.54,.91,1])
             }
             line(3.07,.043,0xf6f0de)
+            line(3.113,1.137,0x353639)
           }else if(y===deck||y===intermediate){
             for(let j=0;j<5;j++){
               const lo=.186+j*.975,t=lo+.956
               const bright=j===4?1.32:j===0?.73:.97
               lattice.quad(at(u,y+lo),at(v,y+lo),at(v,y+t),at(u,y+t),0x797984,[.47,.56,bright,bright],len*2.35,2.3)
             }
-            line(5.09,.064,0xfffaf0)
+            if(y===deck){
+              const p=(a:XY,t:number)=>at(add(a,normal,side*.074),y+t)
+              light.quad(p(u,3.947),p(v,3.947),p(v,4.008),p(u,4.008),0xf9f4ff)
+            }else line(5.09,.064,0xfffaf0)
           }else{
             for(let j=0;j<num;j++){
               const m=lerp(u,v,j/num),n=lerp(u,v,(j+.974)/num)
@@ -1521,11 +1609,21 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           const point=(u:number,d:number,h:number)=>at(add(add(p,dir,u),side,d),y+h)
           const w=door.halfWidth+.42
           const edge=lauttis?-4.46:-w
-          glass.quad(point(-.12,edge,3.25),point(-.12,w,3.25),point(1.19,w,3.25),point(1.19,edge,3.25),0xadc6d0)
-          for(const d of lauttis?[edge,-2.91,-1.34,.22,w]:[-w,0,w]){
-            detail.quad(point(1.19,d,3.23),point(1.19,d,3.31),point(-.14,d,3.31),point(-.14,d,3.23),0x9a9fa3)
-            if(!lauttis||d===edge||d===w)detail.quad(point(.86,d,3.27),point(.91,d,3.27),point(0,d,4.04),point(0,d,4.01),0x626570)
+          const face=(s:number,l:number,r:number,a:number,b:number)=>
+            [point(s,l,a),point(s,r,a),point(s,r,b),point(s,l,b)] as const
+          const width=door.halfWidth
+          for(const k of [-1,1]){
+            const a=k*(width-.043),b=k*(width+.25)
+            glass.quad(...face(.097,a,b,.09,2.342),0x466775)
+            skin?.panel('steel',...face(.107,a,a+k*.055,.045,2.36),0x777e81)
+            for(const h of [.052,2.254])skin?.panel('steel',...face(.104,a,b,h,h+.085))
+            for(const h of [1.01,1.067])for(let i=0;i<3;i++){
+              const d=a+k*(.08+i*.074)
+              light.quad(...face(.102,d,d+.042*k,h,h+.022),0xf5edda)
+            }
           }
+          skin?.panel('steel',...face(.112,width,-width,2.264,2.369),0x5d6164)
+          light.quad(point(-.05,width,2.267),point(-.05,-width,2.267),point(.11,-width,2.267),point(.11,width,2.267),0xfff1cf)
           for(const k of [-1,1]){
             const d=(w-.32)*k
             glass.quad(point(0,d,0),point(-1.16,d,0),point(-1.16,d,2.34),point(0,d,2.34),0x879ba1)
@@ -1533,9 +1631,15 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           }
           lattice.quad(point(-.91,-w+.46,.009),point(-.91,w-.46,.009),point(.97,w-.46,.009),point(.97,-w+.46,.009),0x969da1,undefined,6,5)
           if(doors.length===1){
+            glass.quad(point(-.12,edge,3.25),point(-.12,w,3.25),point(1.19,w,3.25),point(1.19,edge,3.25),0xadc6d0)
+            for(const d of lauttis?[edge,-2.91,-1.34,.22,w]:[-w,0,w]){
+              detail.quad(point(1.19,d,3.23),point(1.19,d,3.31),point(-.14,d,3.31),point(-.14,d,3.23),0x9a9fa3)
+              if(!lauttis||d===edge||d===w)detail.quad(point(.86,d,3.27),point(.91,d,3.27),point(0,d,4.04),point(0,d,4.01),0x626570)
+            }
             const mid=(edge+w)/2
-            const face=(s:number,l:number,r:number,a:number,b:number)=>
-              [point(s,l,a),point(s,r,a),point(s,r,b),point(s,l,b)] as const
+            const canopy=(s:number,d:number)=>point(s,d,3.239)
+            fareArea.quad(canopy(.96,edge),canopy(.31,edge),canopy(.31,w),canopy(.96,w),0xffffff,[.77,1.08,1.12,.73],.663,.49,.005,.607)
+            light.quad(canopy(.96,w),canopy(.96,edge),canopy(1.05,edge),canopy(1.05,w),0xffdfd5)
             const marker=lauttis?point(.57,3.06,3.63):point(.81,w+.25,3.68)
             detail.box(...marker,.594,1,.594,0xdc1a21)
             for(const axis of [[1,0],[0,1],[-1,0],[0,-1]] as const){
@@ -1587,7 +1691,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
             const apron=floorUnion([throat(door,1.35,0)])
             volumes.push({area:apron,y})
             surfaces(apron,floors,()=>y,0xaba9a4)
-            body.quad(...face(.019,w+2.63,edge,2.38,5.08),0x23252b)
+            body.quad(...face(.019,w+2.63,edge,2.38,5.08),0x676863,[.12,.11,1.27,1.42])
             body.quad(...face(.019,w+2.63,1.34,0,2.38),0x23252b)
             body.quad(...face(.019,-1.34,edge,0,2.38),0x212626)
             for(const h of [3.69,4.44])detail.box(...point(.175,3.06,h),.34,.04,.063,0x7e8184)
@@ -1600,7 +1704,8 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
               glass.quad(...face(.074,a,b,3.09,5.03),0x91bfdf)
               skin?.panel('steel',...face(.087,a,a-.038,3.09,5.03))
             }
-            skin?.panel('board',...face(.114,mid+1.24,mid-1.24,3.72,4.24))
+            skin?.panel('board',...face(.114,mid+.81,mid-.81,3.616,3.96))
+            fareArea.quad(...face(.116,mid+.55,mid-.55,3.96,5.016),0xffffff,undefined,.998,.49,.005,.718)
             skin?.panel('steel',...face(.128,w,edge,3.135,3.18))
             for(const [a,b] of [[-1.34,-3.11],[-3.14,-4.33],[1.68,1.34]]){
               glass.quad(...face(-.06,a,b,.059,2.38),0xa4bece)
@@ -1615,7 +1720,13 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
             departures(point(.071,3.06,2.26),[-side[0],-side[1]],1.73,'bus')
           }else{
             const start=door===mallWestThreshold?-2.02:-4.41
-            const width=door.halfWidth
+            for(const s of [-.04,1.23]){
+              glass.quad(...face(s,width,-width,2.33,3.01),0x80a3a7)
+              for(const h of [2.28,2.92])skin?.panel('steel',...face(s+.023,width,-width,h,h+.086))
+              for(const d of [-width,width-.071])skin?.panel('steel',...face(s+.014,d,d+.071,2.35,2.96))
+              skin?.panel('steel',...face(s+.014,-.023,.023,2.35,2.92))
+              detail.quad(...face(s+.037,-.146,.146,2.29,2.347),0x303439)
+            }
             body.quad(point(start,-width,3.01),point(start,width,3.01),point(1.25,width,3.01),point(1.25,-width,3.01),0x374043)
             for(const s of [start,1.25]){
               body.quad(point(s,-width,3.01),point(s,width,3.01),point(s,width,4.27),point(s,-width,4.27),0x343b3c)
@@ -1707,6 +1818,17 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         new Plane(new Vector3(0,-1,0),deck+.028),new Plane(new Vector3(0,1,0),-deck-(complete?2.225:5.77))]
     }
     const nativeHead=!west&&withMall&&nativeMall
+    function entrancePaving(tile:Tile,left:number,right:number,near:number,far:number){
+      const {dim,factor}=tile,ground=tile.ground.slice()
+      const start=Math.max(0,(left-tile.x)*factor+1),end=Math.min(dim-1,(right-tile.x)*factor)
+      for(let i=(near-tile.z)*factor+1;i<=(far-tile.z)*factor;i++){
+        for(let j=start;j<=end;j++)if(!ground[i*dim+j])ground[i*dim+j]=11
+      }
+      return ground
+    }
+    async function fitGylden(tile:Tile){
+      return tile.key==='-21_6'?{...tile,ground:entrancePaving(tile,-3849,-3847,1227,1230)}:tile
+    }
     function forecourt(tile:Tile):Tile{
       const h=tile.h.slice()
       for(let z=1111;z<=1133;z++){
@@ -1721,8 +1843,9 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           h[i]=Math.min(h[i],Math.round(100*(bSurface-grade)))
         }
       }
+      const ground=entrancePaving(tile,-3649,-3646,1108,1118)
       const plants=tile.plants.filter(([x,,z])=>!contains(rotunda,[x,z]))
-      return {...tile,h,plants}
+      return {...tile,h,ground,plants}
     }
     const headPaving=nativeHead?new Map<string,Pick<Tile,'key'|'h'|'ground'|'blocked'|'dim'|'factor'|'x'|'z'>>():undefined
     const streetSurface:StreetPortal['streetSurface']=headPaving?(x,z)=>{
@@ -1739,7 +1862,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       entrance:west?gyldenDoor:otavantieDoor,station:lauttasaariStation,label:which,surfaceKey:'12-0',
       streetStart:street,streetName:west?'Gyldénintie 2a':'Otavantie 9',threshold,group,contact,
       departureScreens,
-      ...(west?{replaces:[gyldenShell]}:{fitTile:tile=>{
+      ...(west?{replaces:[gyldenShell],fitTile:complete?fitGylden:undefined}:{fitTile:tile=>{
         if(headPaving&&headTiles.has(tile.key)){
           if(complete)tile=forecourt(tile)
           const {key,h,ground,blocked,dim,factor,x,z}=tile
