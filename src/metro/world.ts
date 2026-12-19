@@ -35,6 +35,8 @@ import {stationRooms} from './access/station-rooms.js'
 import type {Point} from './stations/frame.js'
 import {createBores} from './bore/index.js'
 import {createCrowd} from './crowd/index.js'
+import {places} from './crowd/places.js'
+import type {SkyTime} from '../view/weather.js'
 import {createDisplays} from './displays/index.js'
 import {platformReflections} from './stations/reflection.js'
 import {createStations,exactCompiledIsland} from './stations/index.js'
@@ -48,7 +50,7 @@ import type {MetroService} from './service.js'
 import type {MetroData} from './data.js'
 import type {Stage} from '../view/stage.js'
 
-export interface MetroSettings {
+export interface MetroSettings extends Partial<Pick<SkyTime,'season'|'weather'>> {
   fov:number
   quality:number
   reflections?:boolean
@@ -122,7 +124,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket)
   const crowd=createCrowd(data.stations,[
     ...stations.obstacles,...(easternCity?.crowdObstacles??[]),...(stage.city.kalasatama?.crowdObstacles??[]),
-  ],quality,seed)
+  ],quality,seed,service.throughService?places:[])
   const journey=new MetroJourney(service,stations.obstacles,atlas&&{
     pack:atlas.pack,supports:(id,deck)=>atlas.routes.some(r=>r.id===id&&r.deck===deck),
     platform:(id,dir,foot,to)=>id==='1000111'&&(liveSill||manualStage?.platform)?
@@ -439,7 +441,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     east?.animate(j.clock)
     stations.tapiola?.update(j.clock)
     stations.tapiola?.moveLift?.(access?.liftPose())
-    const audible=!connector&&!paused&&!settings.muted&&!!settings.volume
+    const audible=!paused&&!settings.muted&&!!settings.volume
     updateStationTraffic(eye,!!own&&view!=='exterior',audible)
     if(mix){
       mix.level(settings)
@@ -453,7 +455,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         const u=clamp(dx*p.tx+dz*p.tz,-44,44)
         const dist=Math.hypot(dx-u*p.tx,dz-u*p.tz)
         const pan=clamp(((dx-u*p.tx)*Math.cos(camera.rotation.y)-(dz-u*p.tz)*Math.sin(camera.rotation.y))/Math.max(dist,1),-1,1)
-        mix.sound.update({clock:j.clock,dt,view,speed:f.speed,doors:f.doors,muted:!audible,
+        mix.sound.update({clock:j.clock,dt,view,speed:f.speed,doors:f.doors,muted:!audible||!!connector,
           acceleration:dt>0?clamp((f.speed-previousSpeed)/dt,-1.6,1.6):0,curvature:Math.hypot(a.tx-b.tx,a.tz-b.tz)/10,
           station:light,distance:own?0:Math.max(0,dist-1.6),pan:own?0:pan,manualDoors:j.mode==='drive',
           calls:!!own&&settings.calls&&settings.speech>0,next:own&&f.stop===undefined?r.stops[f.next]?.code:undefined})
@@ -621,7 +623,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(!call)return []
       return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]
     })
-    crowd.update({clock:j.clock,eye,inside,stops,
+    crowd.update({clock:j.clock,eye,inside,stops,season:settings.season,weather:settings.weather,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
   }
   function silence(){

@@ -1,10 +1,12 @@
+import type { SkyTime } from '../../view/weather.js';
 import { smooth as ramp } from '../../core/route.js';
 import { ITAKESKUS, itisLocal } from '../itakeskus/layout.js';
 import { M300_DOORS } from '../m300/index.js';
+import type { Place } from './places.js';
 import type { Station, Obstacle } from '../stations/index.js';
 import { stationFrame } from '../stations/frame.js';
 
-export interface CrowdFrame {
+export interface CrowdFrame extends Partial<Pick<SkyTime, 'season' | 'weather'>> {
   clock: number;
   eye: { x: number; y: number; z: number };
   inside: boolean;
@@ -38,7 +40,17 @@ export interface Person {
   phase: number;
   scale: number;
 }
-export function cast(station: Station, obstacles: readonly Obstacle[], high: boolean, seed: number) {
+export function cast(
+  station: Station,
+  obstacles: readonly Obstacle[],
+  high: boolean,
+  seed: number,
+  places: readonly Place[] = [],
+) {
+  const fixtures = obstacles.filter(o => o.stationId === station.id);
+  for (const { station: stationId, direction, at: [x, , z] } of places) {
+    if (stationId === station.id && direction !== undefined) fixtures.push({ stationId, x, z, radius: 0.81 });
+  }
   const island: [number, number, number][] = [];
   for (const c of station.id) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
   function random() {
@@ -57,7 +69,7 @@ export function cast(station: Station, obstacles: readonly Obstacle[], high: boo
       (itisLocal(world([length/2,0,1]))[2]<itisLocal(world([length/2,0,-1]))[2]?1:-1):
       (direction===0?1:-1)*(deck?-1:1);
     const at = (x: number, inset: number) => world([x, 0, side * (half(x) - inset)]);
-    const blocked = obstacles.filter((o) => o.stationId === station.id);
+    const blocked = [...fixtures];
     for (const entrance of station.entrances) {
       const landing=entrance.landings?entrance.landings[direction]:entrance.landing;
       if(!landing)continue;

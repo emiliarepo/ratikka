@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Group, InstancedMesh } from 'three';
+import { places, type Place } from '../web/metro/crowd/places.js';
+import { approach, encounter, programme, type Act } from '../web/metro/crowd/encounters.js';
+import type { CrowdFrame } from '../web/metro/crowd/cast.js';
+
+function view(place: Place, clock: number, distance = 4): CrowdFrame {
+  const [x, y, z] = place.at;
+  return { clock, eye: { x, y: y + 1.63, z: z + distance }, inside: false, stops: [] };
+}
+
+function snapshot(g: Group) {
+  const result: number[] = [];
+  g.traverseVisible(mesh => {
+    if (!(mesh instanceof InstancedMesh)) return;
+    assert.ok(mesh.count <= mesh.instanceMatrix.count);
+    result.push(...mesh.instanceMatrix.array.slice(0, mesh.count * 16));
+  });
+  assert.ok(result.every(Number.isFinite));
+  return result;
+}
+
+test('A watched act and a quiet visit both survive the half-hour until the player leaves', () => {
+  const place = places[0], group = new Group(), scene = encounter(place, group, true);
+  const slots = Array.from({ length: 48 }, (_, i) => programme(place, { hour: i / 2, season: 'summer' }));
+  const quiet = slots.findIndex((a, i) => i > 0 && !a && slots[i - 1] && slots[i + 1]);
+  assert.ok(quiet > 0);
+  const clock = quiet * 1800;
+  scene.update(view(place, clock - 1));
+  assert.ok(snapshot(group).length);
+  scene.update(view(place, clock + 1));
+  assert.ok(snapshot(group).length);
+  scene.update(view(place, clock + 2, 200));
+  scene.update(view(place, clock + 3));
+  assert.equal(snapshot(group).length, 0);
+  scene.update(view(place, clock + 1799));
+  scene.update(view(place, clock + 1801));
+  assert.equal(snapshot(group).length, 0);
+  scene.update(view(place, clock + 1802, 200));
+  scene.update(view(place, clock + 1803));
+  assert.ok(snapshot(group).length);
+  scene.dispose();
+});
+
+test('Changing the weather leaves the current performance in place until the next visit', () => {
+  const place = places[0], group = new Group(), scene = encounter(place, group, true);
+  const hour = Array.from({ length: 32 }, (_, i) => 6 + i / 2)
+    .find(hour => programme(place, { hour, season: 'summer', weather: 'rain' }) === 'parasol');
+  assert.ok(hour);
+  const dry = view(place, hour * 3600);
+  const wet = { ...dry, weather: 'rain' as const };
+  scene.update(dry);
+  const before = snapshot(group);
+  scene.update(wet);
+  assert.equal(snapshot(group).length, before.length);
+  assert.deepEqual(snapshot(group), before);
+  scene.update(view(place, wet.clock, 200));
+  scene.update(wet);
+  assert.notDeepEqual(snapshot(group), before);
+  scene.dispose();
+});
+
+test('Both detail levels fit every prop in its batch and reproduce the same motion after a seek', () => {
+  const examples = new Map<Act, [Place, CrowdFrame]>();
+  for (const p of places) {
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      for (const weather of ['clear', 'rain'] as const) {
+        for (let hour = 5; hour < 23; hour += 0.5) {
+          const act = programme(p, { hour, season, weather });
+          if (act && !examples.has(act)) examples.set(act, [p, { ...view(p, hour * 3600 + 26), weather, season }]);
+        }
+      }
+    }
+  }
+  for (const act of ['skis', 'star', 'parasol', 'balloons', 'violin', 'glider'] as const) assert.ok(examples.has(act), act);
+  for (const high of [false, true]) {
+    for (const [act, [p, input]] of examples) {
+      const group = new Group(), scene = encounter(p, group, high);
+      scene.update(input);
+      const start = snapshot(group);
+      assert.ok(start.length, act);
+      for (let t = 0.48; t <= 16; t += 0.48) {
+        scene.update({ ...input, clock: input.clock + t });
+        assert.ok(snapshot(group).length, act);
+      }
+      assert.notDeepEqual(snapshot(group), start, act);
+      scene.update(view(p, input.clock + 31, 220));
+      assert.equal(snapshot(group).length, 0);
+      scene.update(input);
+      assert.deepEqual(snapshot(group), start, act);
+      scene.dispose();
+    }
+  }
+});
+
+test('The approaching train cues performers on its own platform and in the connected hall', () => {
+  const stops: CrowdFrame['stops'] = [{ station: 'A', direction: 1, seconds: 21, doors: 0 }];
+  assert.equal(approach(stops, 'A', 1), 1);
+  assert.equal(approach(stops, 'A'), 1);
+  assert.equal(approach(stops, 'A', 0), 0);
+  assert.equal(approach(stops, 'B'), 0);
+  assert.equal(approach([{ ...stops[0], seconds: -9 }], 'A'), 0);
+});
