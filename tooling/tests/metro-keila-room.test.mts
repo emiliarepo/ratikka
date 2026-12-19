@@ -39,9 +39,21 @@ test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to 
       walk.walk(route)
       assert.equal(walk.person.y,north?-2.2:-1.1)
       if(path===2){
-        walk.walk([m(37,6.65),m(35.5,12),m(28.1,14.4)])
+        if(north){
+          walk.walk([m(47,11.2),m(42.2,11.2)])
+          for(let i=0;i<120;i++)walk.step({forward:1})
+          const [u,v]=m(41.22,11.2)
+          assert.ok(Math.hypot(walk.person.x-u,walk.person.z-v)<.4,'North service door must stop a walker')
+          walk.walk([m(47.2,11.2),m(47.2,8.52),m(44.87,8.52)])
+          for(let i=0;i<60;i++)walk.step({forward:1})
+          const [sx,sz]=m(44.25,8.52)
+          assert.ok(Math.hypot(walk.person.x-sx,walk.person.z-sz)<.4,'North vestibule glazing must stop a walker')
+          walk.walk([m(45.2,7)])
+        }
+        const detour=north?[m(45.2,7),m(45.2,13.8)]:[m(35.5,12)]
+        walk.walk([m(37,6.65),...detour,m(28.1,14.4)])
         walk.resume()
-        walk.walk([m(35.8,14.4),m(37,6.3),m(47,6)])
+        walk.walk([m(35.8,14.4),...detour.reverse(),m(37,6.3),m(47,6)])
       }
       const lower:(Plan|number)[]=lift?[m(47,lowerD),m(44,lowerD),m(shaft,lowerD),22,m(shaft,lowerD),m(27,lowerD+.34),m(5.5,lowerD)]:
         [m(45,1.5),m(5.5,1.5)]
@@ -84,10 +96,13 @@ test('Keilaniemi pairs have two clear crossings separated by a solid pier',{skip
     const {at}=end.m
     for(const delta of [-.64,.64]){
       const walk=start(door,offset+delta)
-      walk.walk([approach(t,-1.7,offset+delta),approach(t,-4.3,offset),at(17,15.3),at(19,20),
-        at(40,20),at(47,20),at(47,6),at(45,1.5),at(5.5,1.5),at(4,.3),at(-2,.3)])
+      const outer=(north?-1:1)*(delta<0?1.64:1.97)
+      const [guide]=end.m.local(approach(t,-1.3,offset))
+      const turn=delta<0?[approach(t,-4.3,offset),at(17,15.3)]:[at(guide,14.81),at(guide,20+outer)]
+      walk.walk([approach(t,-1.7,offset+delta),...turn,at(19,20+outer),
+        at(40,20+outer),at(47,20+outer),at(47,6),at(46,1.5-outer),at(5.5,1.5-outer),at(5.5,.3),at(4,.3),at(-2,.3)])
       walk.resume()
-      walk.walk([at(4,.3),at(5.5,1.5),at(45,1.5),at(47,6),at(47,20),at(40,20),at(19,20),at(17,15.3),
+      walk.walk([at(4,.3),at(5.5,.3),at(5.5,1.5+outer),at(46,1.5+outer),at(47,6),at(47,20-outer),at(40,20-outer),at(19,20-outer),at(17,15.3),
         approach(t,-4),approach(t,-1.56,-delta),approach(t,1.53,-delta)])
       assert.deepEqual(walk.crossings,['in '+door.label,'out '+door.label])
     }

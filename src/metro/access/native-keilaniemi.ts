@@ -56,7 +56,7 @@ const build:StreetPortalFactory=(quality,stations)=>{
   const sea=cells.filter(c=>c.low<.4&&c.high>-.4).map(c=>c.water()).join('')
   const common={
     group,contact:joinStationContact(south.contact,north.contact),roomName:group.name,
-    fitTile,
+    fitTile,departureScreens:[...south.departureScreens,...north.departureScreens],
     terrainCut:(x?:number,z?:number,size=0)=>x!==undefined&&z!==undefined&&(x> -6380||x+size< -6540||z> -480||z+size< -755)?
       '':[...floors,...cells].map(f=>f.terrain(x,z,size)).join(''),
     streetMove:(from:Point,x:number,z:number)=>Math.abs(from[1]-mainA.point[1])<.7&&south.lobby.blocksNotice([x,z])?false:undefined,
