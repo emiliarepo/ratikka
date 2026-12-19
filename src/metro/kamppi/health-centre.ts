@@ -1,9 +1,9 @@
-import type {Group} from 'three'
+import type {Group,Texture} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {paint,polished} from '../stations/finishes.js'
 import {signBlue,signSymbol} from '../stations/symbols.js'
-import {stationName} from '../stations/wayfinding.js'
-import {busBank,kamppiApron,kamppiHallY,kamppiInHall,kamppiWestDoors,kamppiWestHall,kamppiWestUpper,kamppiWorld,westOffset} from './west-fit.js'
+import {exitBoard,stationName} from '../stations/wayfinding.js'
+import {busBank,kamppiApron,kamppiHallY,kamppiInHall,kamppiWestDoors,kamppiWestHall,kamppiWestUpper,kamppiWorld,westOffset,westU,westV} from './west-fit.js'
 
 const iron=0x20232b,silver=0xb3b6b5
 const hand=[-1,1] as const
@@ -192,7 +192,7 @@ export function healthCentre(group:Group,withBusHall=false){
     glass.quad([x,16,z-westOffset],[u,16,v-westOffset],[u,sill,v-westOffset],[x,sill,z-westOffset],0xd4dedf,undefined,w/6)
     metal.quad([x,sill,z-westOffset],[u,sill,v-westOffset],[u,41.4,v-westOffset],[x,41.4,z-westOffset],0xf6f5f2,undefined,w/.84,5)
   }
-  for(const i of [1,10,11,13,14,16,18,19,22,23]){
+  for(const i of [1,10,11,13,14,16]){
     const [x,z]=kamppiWestHall[i],[a,v]=kamppiWestHall[(i+1)%kamppiWestHall.length]
     const u=withBusHall&&i===16?busBank.head:a
     const len=Math.hypot(u-x,v-z),n=Math.ceil(len/1.26),width=len/n
@@ -204,7 +204,7 @@ export function healthCentre(group:Group,withBusHall=false){
     }
     const panel=(a:number,b:number,y:number,h:number,r:number,color:number,batch=art)=>
       batch.quad(point(a,y,r),point(b,y,r),point(b,h,r),point(a,h,r),color,[.62,.65,1,.99],width*.214)
-    const dark=i===13||i===16||i===23
+    const dark=i===13
     for(let j=0;j<n;j++){
       const a=width*j,b=a+width
       panel(a,b,-.035,.172,.03,silver)
@@ -213,13 +213,12 @@ export function healthCentre(group:Group,withBusHall=false){
         panel(a+.028,b-.028,.185,2.463,.041,0xe6e4df,glass)
         for(const h of [.223,1.012,2.416])panel(a,b,h,h+.038,.054,0x899190)
       }else{
-        panel(a+.007,b-.007,.174,2.562,.04,0xc0c0ba)
-        panel(a+.007,b-.007,2.59,3.985,.04,0xd4d4ce)
+        panel(a+.007,b-.007,.174,4.02,.04,0x22242b)
       }
     }
   }
   const ceiling=kamppiWestUpper+3.77
-  for(const [x,z,end,to] of [[-11.39,-22.94,-11.39,-5.18],[-13.16,2.34,-13.16,8.82],[-35.68,.74,-16.13,.41]]){
+  for(const [x,z,end,to] of [[-11.39,-22.94,-11.39,-12.54],[-35.68,.74,-16.13,.41]]){
     const length=Math.hypot(end-x,to-z),dx=(end-x)/length,dz=(to-z)/length
     const q=(s:number,w:number,h:number):Point=>[x+dx*s-dz*w,ceiling-h,z+dz*s+dx*w]
     for(const side of hand){
@@ -251,7 +250,7 @@ export function healthCentre(group:Group,withBusHall=false){
       c.fillText(name,37,758+i*65)
   }):undefined
   const maps=new Batch(kamppiWorld,board)
-  for(const [i,shift] of [[18,10],[14,2],[21,3.8],[23,3.4]]){
+  for(const [i,shift] of [[2,1.56],[6,7.23],[14,1.96],[19,1.24]]){
     const [x,z]=kamppiWestHall[i],[u,v]=kamppiWestHall[(i+1)%kamppiWestHall.length]
     const len=Math.hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len
     const centre=Math.min(len-.81,shift)
@@ -259,6 +258,53 @@ export function healthCentre(group:Group,withBusHall=false){
     art.quad(p(-.638,.63,.079),p(.638,.63,.079),p(.638,2.21,.079),p(-.638,2.21,.079),iron)
     maps.quad(p(-.591,.692,.087),p(.591,.692,.087),p(.591,2.14,.087),p(-.591,2.14,.087),0xffffff)
   }
-  const free=[metal.finish(group),glass.finish(group),art.finish(group),panels.finish(group),maps.finish(group)]
+  const free=[facilities(group,art,board),metal.finish(group),glass.finish(group),art.finish(group),panels.finish(group),maps.finish(group)]
   return ()=>{for(const drop of free)drop();fascia?.dispose();glazing?.dispose();fluted?.dispose();board?.dispose()}
+}
+
+function facilities(group:Group,art:Batch,map?:Texture){
+  const high=kamppiWestUpper
+  const fascia=map&&paint(1280,128,c=>{
+    stationName(c,0,64,'Kamppi','Kampen',1280)
+    c.fillStyle='#fffcf6';c.fillRect(0,64,1280,64)
+    signSymbol(c,'escape',0,64,64)
+    signSymbol(c,'access',376,64,64)
+    c.fillStyle=signBlue;c.fillRect(440,64,92,64)
+    c.fillStyle='white';c.font='bold 41px Arial';c.fillText('WC',449,111)
+    exitBoard(c,64,64,['B','Runeberginkatu','Runebergsgatan',['taxi']],'→',666,614)
+  })
+  const strip=new Batch(kamppiWorld,fascia)
+  art.box(-22.28,high+2.308,2.218,4.582,.51,.159,iron)
+  strip.quad([-20.03,high+2.336,2.131],[-24.53,high+2.336,2.131],
+    [-24.53,high+2.786,2.131],[-20.03,high+2.786,2.131],0xffffff)
+  const cladding=new Batch(kamppiWorld,map,undefined,([s,y])=>[s,y-high])
+  for(const [s,w] of [[-23.56,1.18],[-22.13,.97],[-20.85,.97]]){
+    const y=kamppiHallY(s,2.35)
+    art.box(s,y,2.277,w+.102,2.325,.088,0x939597)
+    const a=s-w/2,b=s+w/2
+    cladding.quad([a,y+.028,2.221],[b,y+.028,2.221],[b,y+2.286,2.221],[a,y+2.286,2.221],silver)
+    art.box(a+.049,y+.061,2.20,.021,2.198,.014,0xebe9e8)
+    art.box(b-.11,y+.877,2.161,.031,.325,.043,silver)
+    for(const z of [.877,1.173])art.box(b-.11,y+z,2.19,.031,.036,.105,silver)
+    art.box(a+.131,y+1.236,2.19,.127,.256,.034,0x33343a)
+    art.box(a+.131,y+1.433,2.16,.071,.036,.018,0x32d395)
+  }
+  const finish=strip.finish(group)
+  const steel=polished(cladding,group,[westU,westV],`
+    float s=vMapUv.x,h=vMapUv.y;
+    float dent=.016*sin(s*14.)+.006*sin(25.*s+6.*h);
+    vec3 ray=eyeRay/max(.01,eyeRay.x);
+    vec2 hit=vec2(2.22,-h)+(s+4.25)*vec2(ray.z+dent,ray.y+dent*.3);
+    vec2 uv=vec2(.5+(.95-hit.x)/1.4,(-hit.y-.69)/1.45);
+    float face=1.-abs(normalize(eyeRay).z);
+    float sheen=smoothstep(.35,1.,face);
+    float visible=step(.02,eyeRay.x)*step(.0,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.);
+    float lights=step(.02,eyeRay.y)*abs(cos(1.288*(s+(3.67-h)/max(.001,ray.y)+dent*6.)));
+    float halo=pow(lights,30.);
+    float stripe=smoothstep(.95,1.,cos((s+dent)*4.8));
+    vec3 tint=mix(vec3(.35,.36,.38),vec3(.118,.113,.12),smoothstep(.15,.83,h));
+    tint+=vec3(.12,.12,.128)*(.38*stripe+halo*sheen+1.3*exp(-abs(h-1.6)*7.));
+    outgoingLight=mix(tint,texture2D(map,uv).rgb,.56*visible*sheen);
+  `)
+  return ()=>{finish();steel();fascia?.dispose()}
 }

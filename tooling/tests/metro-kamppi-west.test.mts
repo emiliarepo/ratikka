@@ -19,7 +19,7 @@ import {crossedStreetPortal,StreetPortals} from '../web/metro/access/street-port
 import {stationStep,StationWalkSurface,type WalkPose} from '../web/metro/access/walk-surface.js'
 import {createKamppiWestStreet,kamppiWestWalk} from '../web/metro/kamppi/west-street.js'
 import {fitKamppiWestOwner,kamppiApron,kamppiDoorFascia,kamppiArchive,kamppiHallY,kamppiLocal,kamppiStation,kamppiThreshold,
-  kamppiWestDoors,kamppiWestOwner,kamppiWestRun,kamppiWorld} from '../web/metro/kamppi/west-fit.js'
+  kamppiWestDoors,kamppiWestOwner,kamppiWestRun,kamppiWorld,westToe} from '../web/metro/kamppi/west-fit.js'
 const archive=process.env.RATIKKA_KAMPPI_ARCHIVE
 const packed=(name:string)=>JSON.parse(gzip(readFile(join(archive!,'city',name))).toString())
 const source:Station={id:kamppiStation,fi:'Kamppi',sv:'Kampen',
@@ -30,6 +30,8 @@ test('Both escalators face down the centre of Kamppi and the health centre doors
   const frame=stationFrame(source)
   for(const foot of [kamppiWestWalk(kamppiWestRun,0),narinkkaWorld([eastToe,-15,eastV])])
     assert(Math.abs(frame.local(foot)[2])<.1,'off centre by '+frame.local(foot)[2])
+  const [x,y,z]=kamppiWestWalk(0,0)
+  assert(Math.hypot(x+871.84178,y-16.56,z-147.323519)<.002,'bank left the mapped upper landing')
   const entries=[[-890.061,141.076],[-896.764,175.05],[-872.854,169.338]]
   for(const [i,d] of kamppiWestDoors.entries()){
     const [x,,z]=kamppiThreshold(d).point
@@ -83,7 +85,7 @@ for(const [i,L] of letters.entries())test('real Kamppi '+L+' door and common wes
     const platform=kamppiWestWalk(kamppiWestRun+3.26)
     const f=stationFrame(source),[x,y,z]=f.local(platform)
     assert.ok(x>10&&x<14&&y===0&&Math.abs(z)<f.half(x)-2)
-    const way=[b,...corridors[L].map(point),...([[-7.2,-2.17],[-4.9,-1.2],[-2.78,1.97],[-.43,2.18]] as const).map(point),
+    const way=[b,...corridors[L].map(point),...([[-8.47,-6.05],[-5.24,-5.87],[-2.41,-6.57],[-.78,-6.28]] as const).map(point),
       ...[.11,3,10,20,35,48,56.4,kamppiWestRun+.13,kamppiWestRun+1.58].map(u=>kamppiWestWalk(u)),platform]
     for(const dt of [.019,.059]){
       const p=from(a),walk=new StationWalkSurface(portal.contact,{x:0,z:0})
@@ -110,7 +112,7 @@ test('exact native island rejoins the same mapped west walk in both directions a
   const stuck=kamppiWestWalk(kamppiWestRun+3.52,1.79)
   const [s,,lat]=kamppiLocal(stuck)
   try{
-    assert.ok(Math.abs(s-kamppiWestRun-3.52)<.001)
+    assert.ok(Math.abs(s-westToe-3.52)<.001)
     for(const step of [.002,.007,.011,.019,.034,.059,.087])
       for(const d of [-2.6,-2.18,0,lat,2.6]){
         const p=from(d===lat?stuck:kamppiWestWalk(kamppiWestRun+4.20,d))
@@ -124,6 +126,48 @@ test('exact native island rejoins the same mapped west walk in both directions a
 test('west fitting refuses a moved landmark or different platform',()=>{
   assert.deepEqual(createKamppiWestStreet('light',{...source,platform:source.platform.map(p=>[p[0],p[1]+.43,p[2]])}),[])
   assert.deepEqual(createKamppiWestStreet('light',{...source,entrances:source.entrances.slice(1)}),[])
+})
+
+test('West escalators carry an off-centre rider in the lane direction without changing the view',()=>{
+  const [portal]=createKamppiWestStreet('high',source)
+  try{
+    for(const hz of [15,60])for(const lane of [-1.78,0,1.78])for(const side of [-.47,.47]){
+      const down=lane>0,d=lane+side
+      const p=from(kamppiWestWalk(down?.58:kamppiWestRun-.58,d))
+      const walk=new StationWalkSurface(portal.contact,{x:0,z:0})
+      for(let i=0;i<130*hz;i++){
+        walk.step(p,{},1/hz)
+        if(!portal.contact.carry?.([p.x,p.y,p.z]))break
+      }
+      const target=kamppiWestWalk(down?kamppiWestRun:0,d)
+      assert(Math.abs(p.y-target[1])<.01&&Math.hypot(p.x-target[0],p.z-target[2])<.48,
+        'stalled on '+d+' at '+kamppiLocal([p.x,p.y,p.z]))
+      assert.equal(p.bearing,.23)
+      assert.equal(p.pitch,.12)
+      const end=down?kamppiWestRun+3.26:-1.6
+      const step=kamppiWestWalk(down?kamppiWestRun+1.31:-.68,d)
+      footRoute(walk,p,[step,kamppiWestWalk(end,d)],2.2/hz)
+    }
+  }finally{portal.dispose()}
+})
+
+test('Kamppi B curves into A past the blue wall without crossing the fare line',()=>{
+  const [portal]=createKamppiWestStreet('high',source)
+  try{
+    const walk=new StationWalkSurface(portal.contact,{x:0,z:0})
+    const bend=Array.from({length:15},(_,i):XY=>{
+      const a=i*Math.PI/28
+      return [-24.4+9.3*Math.sin(a),-10.8+9.3*Math.cos(a)]
+    })
+    const route:XY[]=[[-35.9,.61],[-31,-1.5],...bend,[-15.1,-17.5],[-11.75,-19.65],[-11.73,-23.48]]
+    const p=from(point(route[0]))
+    footRoute(walk,p,route.map(point),.053)
+    footRoute(walk,p,route.reverse().map(point),.094)
+    const q=from(point(bend[7]))
+    for(let i=0;i<30;i++)walk.move(q,-.04,-.04)
+    const [s,,d]=kamppiLocal([q.x,q.y,q.z])
+    assert(Math.hypot(s+24.4,d+10.8)>8.39,'walked through the glazing')
+  }finally{portal.dispose()}
 })
 
 test('The health centre basement clears the western incline and both moving lift cabins',{skip:!geometryDir},async()=>{
@@ -233,8 +277,10 @@ for(const quality of ['high','light'] as const)test('Kamppi A–D and four verti
     const v=direction?.32:-.32,offset=v*.43
     const path=(p:XY)=>east(p[0],p[1])
     const inside=d.label==='D'?eastHallPath.slice(1).map(path):corridors[d.label as keyof typeof corridors].map(point).map(plan)
-    const lane=d.label==='D'?eastV+offset:2.18+offset
-    const bank=d.label==='D'?[east(eastHead+1,lane),east(-103,lane)]:[west(-5,0),west(-1.6,lane),west(62,lane)]
+    const lane=d.label==='D'?eastV+offset:1.78+offset
+    const bank=d.label==='D'?[east(eastHead+1,lane),east(-103,lane)]:[
+      west(-8.56,-6.18),west(-5.24,-5.87),plan(kamppiWestWalk(-1.6,lane)),
+      plan(kamppiWestWalk(kamppiWestRun,lane)),plan(kamppiWestWalk(kamppiWestRun+4.51,lane))]
     const outside=approach(d.threshold,d.label==='A'?2.48:1.75,v)
     const w=start(d,v,direction,d.label==='A'?2.48:1.75)
     const route=[approach(d.threshold,-1,v),...inside,...bank]
@@ -247,11 +293,15 @@ for(const quality of ['high','light'] as const)test('Kamppi A–D and four verti
       w.walk([step(end+2,-1.08),step(-48,-1.08),...bank])
     }else w.walk(route)
     if(d.label==='D'||d.label==='A'){
-      const along=(f:number)=>d.label==='D'?east(eastHead-f,lane):west(f,lane)
+      const along=(f:number)=>d.label==='D'?east(eastHead-f,lane):plan(kamppiWestWalk(f,lane))
       const last=bank[bank.length-1]
-      w.walk([along(38),along(32)])
+      const comb=d.label==='A'?[along(kamppiWestRun)]:[]
+      w.walk([...comb,along(38),along(32)])
       assert.ok(w.person.y> -14&&w.person.y<0)
-      w.walk([along(38),last])
+      const at=w.at()
+      w.resume()
+      assert.deepEqual(w.at(),at)
+      w.walk([along(38),...comb,last])
     }
     assert.equal(w.person.y,-15)
     if(d.label==='A'){
@@ -264,7 +314,7 @@ for(const quality of ['high','light'] as const)test('Kamppi A–D and four verti
       })
       const k=direction?-1:1
       if(direction)boarding.reverse()
-      w.walk([deck(21,-6),deck(21,k*14),...boarding,deck(83,k*15.46),deck(83,-k*14),deck(21,-k*14),deck(21,-6),bank[2]])
+      w.walk([deck(21,-6),deck(21,k*14),...boarding,deck(83,k*15.46),deck(83,-k*14),deck(21,-k*14),deck(21,-6),bank[bank.length-1]])
     }
     w.walk([...route.slice(0,-1).reverse(),outside])
     assert.deepEqual(w.crossings,['in '+d.label,'out '+d.label])

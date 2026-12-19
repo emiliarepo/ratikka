@@ -365,7 +365,7 @@ function healthEntrance(room:PlatformInterior,print:PrintPanel){
   for(const z of [-3.777,1.034])b.box(soffit-.044,3.56,z,.02,.722,.016,0x1e1f21)
   for(let j=-59;j<=59;j++)b.box(west+.79,3.449,j*.088,1.94,.027,.072,0xe5e2db)
   for(let i=0;i<19;i++)b.box(west+.79+(i-9)*.103,3.447,0,.01,.004,10.47,0x9c9b9b)
-  for(const d of [-2.18,0,2.18]){
+  for(const d of [-1.78,0,1.78]){
     b.box(west-.069,3.056,d,.062,.237,.449,iron)
     b.box(west-.069,3.293,d,.031,.17,.036,steel)
     print('exitDown',[west-.034,3.068,d+.211],[west-.034,3.068,d-.211],.211)

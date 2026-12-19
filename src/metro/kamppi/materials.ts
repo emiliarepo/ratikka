@@ -57,17 +57,25 @@ export function polishedFloor(group:Group,world:World,surface:Surface){
         float casing=length(max(abs(deck-vec2(54.5,0.))-vec2(22.5,8.4),vec2(0.)));
         outgoingLight*=(.76+.023*cos(4.189*deck.x))*(1.-.4*spot(casing,.65));
       `:surface==='west'?`
-        float row=spot(hit.x+14.45,.21)+spot(hit.x+11.4,.21)+spot(hit.x+7.85,.21)+spot(hit.x+5.14,.21);
-        float lamp=row*pow(abs(cos(hit.y*1.46)),32.)*band(hit.y,-4.75,2.7);
-        vec2 wall=deck+ray*1.88;
-        lamps+=vec3(.85,.84,.83)*lamp+vec3(.02,.16,.35)*spot(wall.y+5.45,.75)*band(wall.x,-9.6,-3.85);
-        float red=spot(wall.x+8.21,.68)*band(wall.y,-2.16,1.43)+spot(wall.y+7.5,.57)*band(wall.x,-13.,-10.34);
-        lamps+=vec3(.69,.09,.04)*red;
-        float rails=spot(abs(hit.x+13.16)-.898,.14)*band(hit.y,7.27,17.13)
-          +spot(abs(hit.x+11.39)-.898,.14)*band(hit.y,-14.54,-5.18);
-        float side=spot(abs(hit.y-8.92)-.898,.17)*band(hit.x,-35.68,-16.13);
-        lamps+=vec3(.86,.85,.82)*(rails*pow(abs(cos(hit.y*2.685)),13.)+side*pow(abs(cos(hit.x*2.685)),13.));
-        outgoingLight*=.71+.18*row;
+        float row=spot(mod(hit.x+15.37,2.44)-1.22,.135)*band(hit.x,-15.,-.2);
+        float lamp=row*spot(mod(hit.y+13.58,1.58)-.79,.139)*band(hit.y,-12.1,7.74);
+        lamps+=vec3(1.34,1.28,1.19)*lamp;
+        vec2 wall=deck+ray*1.78;
+        float glass=spot(length(wall-vec2(-24.4,-10.8))-8.4,.74)*band(wall.x,-24.4,-15.99)*band(wall.y,-10.8,-2.4);
+        glass+=spot(wall.x+16.,.64)*band(wall.y,-18.2,-10.8)+spot(wall.y+2.4,.64)*band(wall.x,-31.8,-24.4);
+        lamps+=vec3(.03,.14,.39)*glass*(.67+.34*cos(wall.x*6.2));
+        vec2 strip=deck+ray*2.7;
+        float ribbon=spot(strip.y-8.99,.53)*band(strip.x,-16.53,-9.84)+spot(strip.y-2.13,.58)*band(strip.x,-24.53,-20.03);
+        lamps+=vec3(.96,.105,.061)*ribbon;
+        lamps+=vec3(.8,.87,.94)*spot(strip.y-9.78,.53)*band(strip.x,-16.53,-9.84);
+        float west=spot(abs(hit.y-.74)-.898,.14)*band(hit.x,-35.68,-16.13);
+        lamps+=vec3(.86,.85,.82)*west*pow(abs(cos(hit.x*2.685)),13.);
+        float dark=spot(deck.x+16.,.53)*band(deck.y,-18.2,-9.9)+spot(deck.y+2.4,.64)*band(deck.x,-31.8,-24.4);
+        float access=spot(deck.x+6.74,.71)*band(deck.y,-12.,2.34)*pow(abs(cos((deck.y-1.97)*.47)),26.);
+        float column=spot(wall.x+6.74,.41)*band(wall.y,-12.,2.34)*pow(abs(cos((wall.y-1.97)*.47)),34.);
+        lamps+=vec3(.35,.32,.29)*column;
+        outgoingLight*=(1.03+.09*row+.11*spot(deck.y+8.23,3.8))*(1.-dark*.48-.20*access);
+        gloss*=1.28;
       `:surface==='east'?`
         float cove=length((hit-vec2(-50.36,13.925))*vec2(.855,1.));
         float aisle=band(hit.x,-88.,0.)*spot(hit.y-40.9,.37);
@@ -193,7 +201,7 @@ export function shopWindows(world:World,art:Batch,y:number){
   }}
 }
 
-export function hallMaterials(world:World,hall:Exclude<Surface,'island'>){
+export function hallMaterials(world:World,hall:Exclude<Surface,'island'>,incline=world){
   const stone=typeof document==='undefined'?undefined:terrazzo().stone
   if(stone){
     const c=stone.image.getContext('2d')!
@@ -227,7 +235,7 @@ export function hallMaterials(world:World,hall:Exclude<Surface,'island'>){
   }):undefined
   const floor=new Batch(world,stone,undefined,([a,,b])=>[a/2,b/2])
   const ceiling=new Batch(world,grid,undefined,([a,,b])=>[a/1.6,b/1.6])
-  const wave=new Batch(world,steel,undefined,([a,,b])=>[a/.77,b/.74])
+  const wave=new Batch(incline,steel,undefined,([a,,b])=>[a/.77,b/.74])
   function finish(group:Group){
     const cleanup=[floor.finish(group)]
     polishedFloor(group,world,hall)
@@ -294,31 +302,49 @@ export function contactShadows(world:(p:Point)=>Point){
 
 export function blueGlass(){
   if(typeof document==='undefined')return
-  return paint(512,256,c=>{
-    const pixels=c.createImageData(512,256)
+  const width=1792,height=224
+  return paint(width,height,c=>{
+    const pixels=c.createImageData(width,height)
     let seed=21733
     const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5
-    for(let i=0;i<512*256;i++){
-      const x=i%512,y=Math.floor(i/512)
-      let u=x/31,v=y/29
-      for(let j=0;j<7;j++){
-        u+=.44*Math.sin(v+j*3)+.29*Math.cos(1.38*u+j)
-        v+=.48*Math.cos(1.48*u+j*7)+.23*Math.sin(v*2)
-        u*=1.13;v*=1.127
+    const grain=Float32Array.from({length:65536},noise)
+    const field=(u:number,v:number)=>{
+      const x=Math.floor(u),y=Math.floor(v)
+      const l=x&255,r=(x+1)&255,a=(y&255)*256,b=((y+1)&255)*256
+      const t=u-x,s=v-y
+      const f=t*t*(3-2*t),g=s*s*(3-2*s)
+      return (grain[a+l]*(1-f)+grain[a+r]*f)*(1-g)+(grain[b+l]*(1-f)+grain[b+r]*f)*g
+    }
+    const sea=(u:number,v:number)=>{
+      let sum=0,amp=1
+      for(let j=0;j<6;j++){
+        sum+=amp*field(u,v)
+        const x=u*1.67-v*1.23
+        v=u*1.23+v*1.67
+        u=x
+        amp*=.57
       }
-      const veins=Math.sin(u+v)+.42*Math.cos(v*1.6)+.25*Math.sin(u*3.71)+.14*noise()
-      const glint=88*Math.exp(-32*veins*veins)+55*Math.exp(-3.1*veins*veins)
-      const l=.64+.49*Math.cos(.037*x)**6+1.14*noise()
-      const t=glint*l+72*noise()**2+21*Math.sin(u)*Math.cos(v)
-      pixels.data.set([11+t*.86,37+t*1.12,78+t*1.65,255],i*4)
+      return sum
+    }
+    for(let i=0;i<width*height;i++){
+      const x=i%width,y=Math.floor(i/width)
+      const u=x/75,v=y/77
+      const a=sea(u*.91,v*.92),b=sea(u+.57,v+4)
+      const ridge=sea(u*1.17+.59*a,v*1.76+b+.3*field(u*2.4,v*4))
+      const surf=sea(u*1.62+b,v*3.65+ridge+.93*a)
+      const tide=.5+.46*Math.cos(.82*u+v*.49+1.23*a)
+      const crest=1.28-.38*Math.sin(1.7*u)-.8*a-.34*b-.12*surf
+      const spray=Math.exp(-((v-crest)**2)*1.62)*(.36+.83*tide)
+      const glint=Math.max(0,1-Math.abs(ridge-.26*surf)*11)
+      const foam=Math.max(0,.52+.71*surf+.35*noise())
+      const t=spray*(26+66*foam)+163*glint**3*foam*(spray+.21)+44*ridge+31*b+noise()*12
+      pixels.data.set([6+t*1.17,25+t*1.54,57+t*1.97,255],i*4)
     }
     c.putImageData(pixels,0,0)
-    for(let i=15;i<512;i+=51){
+    for(let i=42;i<width;i+=128){
       const cone=c.createRadialGradient(i,7,0,i,25,48)
       cone.addColorStop(0,'rgba(189,224,255,.43)');cone.addColorStop(1,'rgba(72,144,238,0)')
       c.fillStyle=cone;c.fillRect(i-50,0,100,86)
-      c.fillStyle='#9acbe523';c.fillRect(i+11,54,18,173)
-      c.fillStyle='#bcdeff34';c.fillRect(i+27,54,1,173)
     }
   })
 }

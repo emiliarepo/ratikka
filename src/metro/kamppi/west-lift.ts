@@ -66,7 +66,8 @@ export function westLiftGallery(group:Group,room:Batch,station:Station){
   room.box(exit+.097,M+2.62,5.77,.145,.255,right-left,0xce241a)
   signs.face(plan(exit+.176,5.77),[-westU,-westV],M+2.63,3.54,.236,'name')
   const axis=[westU,westV] as const
-  signs.hanging(plan(-6.3,5.77),axis,hall,2.77,'lift',['A','Salomonkatu','Salomonsgatan','→'],3.77)
+  room.box(center-depth-.113,hall+2.32,5.77,.144,.532,right-left,0x252731)
+  signs.face(plan(center-depth-.189,5.77),axis,hall+2.35,right-left-.05,.47,'liftPair')
   signs.hanging(plan(2.46,10.63),[-westU,-westV],M,2.4,'liftPair','platform',3.75)
   const free=signsBatch.finish(group),plates=signs.finish(group)
   const along=new Vector3(westU,0,westV),side=new Vector3(-westV,0,westU)
