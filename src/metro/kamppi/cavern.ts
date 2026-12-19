@@ -45,6 +45,12 @@ function healthArch(z:number){
   return 3.04+2.55*Math.sqrt(Math.max(0,1-(z/6)**4))+.054*Math.sin(z*1.53)*Math.cos(.73*z)
 }
 
+export const terminalHalf=4.65
+export function terminalArch(z:number){
+  const t=z/terminalHalf
+  return 3.54+2.29*Math.sqrt(Math.max(0,1-t**4))+.04*Math.cos(16.5*(t+1))+.024*Math.sin(45.5*(t+1))
+}
+
 function vaultHeight(x:number,z:number,inner:number,across=cut(x)){
   const w=Math.abs(z),spring=inner-1.42*arcade(x)
   const v=Math.max(0,Math.min(1,(w-spring)/(outer-spring)))
@@ -54,6 +60,10 @@ function vaultHeight(x:number,z:number,inner:number,across=cut(x)){
   const raw=Math.max(barrel,cross)+.24*shoulder*shoulder*Math.min(1,Math.max(0,(Math.min(barrel,cross)-lip)*2))
   const ripple=.092*Math.sin(x*1.95+z)*Math.cos(1.7*z)+.039*Math.sin(4.5*x-3.1*z)+.11*Math.sin(.63*x+.54*z)
   const h=raw+ripple*Math.min(1,(raw-lip)*2)
+  if(across&&x<=east&&x>east-4.8&&w<=inner){
+    const t=1-(east-x)/4.8,blend=Math.min(1,(inner-w)/(inner-terminalHalf))
+    return h+(terminalArch(z)-h)*t*t*blend
+  }
   if(across&&x>=west&&x<west+3.8&&w<=inner){
     const t=Math.max(0,1-(x-west)/3.8)
     const blend=Math.min(1,(inner-w)/2.8)
@@ -153,6 +163,10 @@ export function cavern(room:PlatformInterior){
   })
   const screen=new Batch(world,mesh)
   const roof=new Batch(world,map,undefined,([x,y,z])=>{
+    if(Math.abs(z)<coreHalf&&cut(x)){
+      const u=z/coreHalf
+      return [(x+.12*y)/4.65,(z+.78*u*Math.abs(u)*(crossing(x)-lip))/4.65]
+    }
     const d=Math.min(1,Math.max(-1,(Math.abs(z)-15)/6.55))
     return [(x+.12*y)/4.65,(z-Math.sign(z)*d*(y-lip)*.78)/4.65]
   })
@@ -174,7 +188,7 @@ export function cavern(room:PlatformInterior){
       const across=(a===west||a===coreEnd)
       const nz=Math.ceil((outer-inner)/(high?.56:.95))
       const edges=Array.from({length:nz+1},(_,j)=>inner+(outer-inner)*(.5-.5*Math.cos(Math.PI*j/nz)))
-      const start=across?-(high?14:7):0
+      const start=across?-(high?28:14):0
       const sample=(i:number,j:number):Point=>{
         const x=i===nx?b:a+(b-a)*i/nx
         const z=k*(j<0?inner*(1-j/start):edges[j])

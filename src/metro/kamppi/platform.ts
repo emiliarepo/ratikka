@@ -2,9 +2,9 @@ import {Batch,kamppiWestEnd,type Point} from '../stations/frame.js'
 import {liftNose} from './west-lift.js'
 import {paint} from '../stations/finishes.js'
 import type {PlatformInterior} from '../stations/interior.js'
-import {cavern,coreEnd,coreHalf,coreStart,east,west} from './cavern.js'
+import {cavern,coreEnd,coreHalf,coreStart,east,terminalArch,terminalHalf,west} from './cavern.js'
 import {contactShadows,polishedFloor} from './materials.js'
-import {graphics,type PrintPanel} from './graphics.js'
+import {graphics,terminalWall,type PrintPanel} from './graphics.js'
 
 const iron=0x323135,red=0xd32d1d,steel=0xa9a7a5,white=0xfffaeb
 const sides=[-1,1]
@@ -30,7 +30,7 @@ function paving({group,frame:{length,world,half},maps,high,solid}:PlatformInteri
     const shadow=wall?bell((Math.abs(z)-wall)/.54):0
     const entrance=bell((x-west)/2.32)+bell((x-east)/2.04)
     const shade=entrance*(Math.abs(z)<coreHalf?.18:.09)
-    const landing=1.09*bell((x-west-.28)/3.4)*bell(z/4.3)
+    const landing=1.09*bell((x-west-.28)/3.4)*bell(z/4.3)+.49*bell((x-east+1.24)/3)*bell((z-2.95)/2.05)
     return (l+crossing+gleam+landing)*(1-.77*shadow)*(1-shade)
   }
   for(const k of sides){
@@ -426,31 +426,45 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
   }
   healthEntrance(room,print)
   {
-    const x=east,z=0,r=2.594,u=4.65,l=-u,light=0x343137
+    const x=east,z=0,r=2.594,u=terminalHalf,l=-u,light=0x343137
     casing(room,x,-coreHalf,0,coreHalf-u,print,true)
     casing(room,x,u,0,coreHalf-u,print)
     for(const k of sides){
       const p=(u:number,y:number):Point=>[x+u,y,k*(r-.006)]
       b.quad(p(0,0),p(.83,0),p(.83,3.49),p(0,3.49),light)
     }
-    square(x,l,z-r,0,3.48,light)
-    square(x,z+r,u,0,3.48,light)
-    const wallEdge=u
+    square(x-.083,l,z-r,0,3.49,light)
+    square(x-.083,z+r,u,0,3.49,light)
     const black=0x202126,slate=0x37383e
-    square(x+.043,l,wallEdge,2.92,3.62,black)
+    square(x-.025,l,u,2.92,3.5,black)
+    const at=(d:number,h:number):Point=>[x-.021,h,d]
     for(let i=0;i<36;i++){
-      const a=i/36,r=(i+1)/36
-      const at=(d:number,h:number):Point=>[x-.021,h,l+(wallEdge-l)*d]
-      const top=(t:number)=>3.54+2.17*Math.sqrt(1-(2*t-1)**4)+.05*Math.cos(t*33)
-      b.quad(at(a,3.44),at(r,3.44),at(r,top(r)),at(a,top(a)),0x172034)
+      const a=l+(u-l)*i/36,d=l+(u-l)*(i+1)/36
+      b.quad(at(a,3.44),at(d,3.44),at(d,terminalArch(d)),at(a,terminalArch(a)),terminalWall)
     }
-    print('terminal',[x-.034,3.58,z-1.82],[x-.034,3.58,z+2.62],1.61)
+    print('terminal',[x-.034,3.505,-3.38],[x-.034,3.505,1.48],1.71)
+    for(const h of [.72,1.58,2.46,3.12]){
+      square(x-.087,l,-r-.055,h,h+.012,black)
+      square(x-.187,r+.055,u,h,h+.012,black)
+    }
+    for(const d of [-2.32,-1.47,-.56,1.83]){
+      b.box(x-.126,3.423,d,.164,.063,.109,0x15161a)
+      b.box(x-.143,3.407,d,.062,.015,.069,0xfff1d8)
+    }
+    for(const z of [-3.88,-3.03,3.03,3.88]){
+      b.box(x-.089,0,z,.012,3.48,.013,black)
+    }
     square(x-.04,z-r,z+r,2.41,3.46,slate)
     for(let j=0;j<4;j++){
       const k=z-r+j*r/2
-      square(x-.06,k+.03,k+r/2-.03,2.56,3.14,0x354549)
+      square(x-.06,k+.03,k+r/2-.03,2.56,3.14,0x232b30)
       b.quad([x-.067,2.94,k+.031],[x-.067,3.057,k+r/2-.038],[x-.067,3.126,k+r/2-.038],[x-.067,3.088,k+.031],0x526265)
       b.box(x-.078,3.058,k+r/4,.044,.027,.121,white)
+      for(let j=0;j<3;j++){
+        const d=k+.21+j*.325
+        b.box(x-.081,2.58,d,.016,.493,.045,0x40474a)
+        b.box(x-.096,2.867,d,.016,.015,.25,0x848682)
+      }
     }
     b.box(x-.099,.004,z+.56,.86,.011,7.23,0x514f50)
     b.box(x-.061,0,3.59,.237,3.49,1.98,slate)

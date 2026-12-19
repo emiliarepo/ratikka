@@ -8,7 +8,7 @@ import {readMetro} from '../web/metro/data.js'
 import {metroService,week} from '../web/metro/service.js'
 import {stationFrame} from '../web/metro/stations/frame.js'
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
-import {makeKamppiPublicD} from '../web/metro/access/native-kamppi-d.js'
+import {kamppiWestPublic,makeKamppiPublicD} from '../web/metro/access/native-kamppi-d.js'
 import {createDisplays,departures} from '../web/metro/displays/index.js'
 
 const path=process.env.METRO_FILE??'web/city/metro.rc'
@@ -119,8 +119,10 @@ test('suspended boards per track, shared faces, cached repaints and complete rel
 })
 
 test('Hall boards sort both directions together or show one per portrait screen',packed,t=>{
-  const data=service(),[door]=makeKamppiPublicD().build('light',data.stations,{vuorikatuCover:false})
-  t.after(()=>door.dispose())
+  const data=service(),artwork={vuorikatuCover:false}
+  const [door]=kamppiWestPublic.build('light',data.stations,artwork)
+  const [east]=makeKamppiPublicD().build('light',data.stations,artwork)
+  t.after(()=>{door.dispose();east.dispose()})
   const painted:string[]=[]
   const printed=new Map<string,number>()
   const context={scale(){},fillRect(){},fillText(s:string,x:number){painted.push(s);printed.set(s,x)}}
@@ -189,12 +191,14 @@ test('Hall boards sort both directions together or show one per portrait screen'
   assert.equal(door.group.children.length,count)
 
   const wall={wall:true as const,at:door.departureScreens![0].at,width:1.55,bearing:0}
-  const combined=createDisplays(data,'high',[{...door,departureScreens:[
-    {...wall,amber:true},{...wall,connections:[['22','Lauttasaari','H1036/H1038'],['20','Munkkivuori','H1'],['37','Honkasuo','H2'],['66','Paloheinä','H3']]}
+  const screen=east.departureScreens![0]
+  const [ex,ey,ez]=screen.at
+  const combined=createDisplays(data,'high',[{...east,departureScreens:[
+    screen,{...wall,at:screen.at,connections:[['22','Lauttasaari','H1036/H1038'],['20','Munkkivuori','H1'],['37','Honkasuo','H2'],['66','Paloheinä','H3']]}
   ]}])
   for(const [time,field] of [[47040,'fi'],[47160,'sv']] as const){
     painted.length=0
-    combined.update(eye,time)
+    combined.update({x:ex,y:ey-.8,z:ez},time)
     const calls=data.routes.flatMap(r=>departures(r,r.stations.findIndex(s=>s.id===door.station),time,undefined,5))
       .sort((a,b)=>a.depart-b.depart).slice(0,5)
     const destinations=calls.map(r=>r[field])
