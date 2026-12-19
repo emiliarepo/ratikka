@@ -33,7 +33,7 @@ export function aaltoThreshold(solid:Batch,sign:Sign,index:number,front:number,s
   sign([face,3.18,z-s*w],[face,3.18,z+s*w],.43,index+1)
 }
 
-export function aaltoEnd(solid:Batch,sign:Sign,x:number,half:number){
+export function aaltoEnd(solid:Batch,glass:Batch,sign:Sign,block:(x:number,z:number,radius:number)=>void,x:number,half:number){
   const ahead=x===0?-1:1,face=(d:number)=>x-d*ahead
   const box=solid.box.bind(solid)
   const width=aaltoEndHalf
@@ -52,20 +52,28 @@ export function aaltoEnd(solid:Batch,sign:Sign,x:number,half:number){
       box(face(.172),.026,d,.018,2.61,.011,0x786f62)
     }
   }
-  solid.quad(p(0,2.71,-width),p(0,2.71,width),p(0,4.18,width),p(0,4.18,-width),0x28252a)
-  for(let i=0;i<10;i++){
-    const l=width*(i*.2-1),r=l+.2*width
-    solid.quad(p(.021,3.32,l+.017),p(.021,3.32,r-.017),p(.021,4.17,r-.017),p(.021,4.17,l+.017),
-      i%3?0x81766b:0x9e8e74,[1.12,1.28,.43,.48])
+  const centre=ahead>0?.9:.66
+  glass.quad(p(.016,.09,centre-.58),p(.016,.09,centre+.58),p(.016,2.7,centre+.58),p(.016,2.7,centre-.58),
+    0x7d9bac,[.87,.64,1.3,1.06])
+  for(const z of [centre-.58,centre+.58]){
+    box(face(.016),0,z,.113,2.736,.092,0x151719)
+    box(face(.081),.12,z+.028,.016,2.57,.013,0x606666)
+  }
+  for(const y of [.034,2.607])box(face(.016),y,centre,.093,.092,1.16,0x141619)
+  for(const z of [-.49,-.16,.16,.49])block(face(.04),centre+z,.18)
+  for(let i=0;i<8;i++){
+    const l=width*(i*.25-1),r=l+.25*width
+    glass.quad(p(.021,3.32,l),p(.021,3.32,r),p(.021,4.27,r),p(.021,4.27,l),
+      0x546a76,[1.12,1.28,.43,.48])
+    box(face(.036),3.29,l,.117,1.05,.05,0x1d1d1e)
   }
   box(face(.08),2.696,0,.151,.655,width*2+.24,0x1f1f22)
-  for(const s of [-1,1]){
-    const w=width-3.1
-    box(face(.162),2.738,s*(3.1+w/2),.027,.276,w,0xebedf1)
-    box(face(.162),3.014,s*(3.1+w/2),.027,.291,w,0xd91f20)
+  for(const side of [-1,1]){
+    const l=side<0?-width:0,r=side<0?0:width
+    const a=ahead>0?l:r,b=ahead>0?r:l
+    sign(p(.182,3.014,a),p(.182,3.014,b),.291,0)
+    sign(p(.182,2.738,a),p(.182,2.738,b),.276,ahead>0?1:2)
   }
-  sign(p(.182,3.014,-3.1*ahead),p(.182,3.014,3.1*ahead),.291,0)
-  sign(p(.182,2.738,-3.1*ahead),p(.182,2.738,3.1*ahead),.276,ahead>0?1:2)
   solid.quad(p(.23,2.692,-width),p(.23,2.692,width),p(.02,2.692,width),p(.02,2.692,-width),0xfff1d8)
   box(face(.005),0,0,.195,.015,width*2,0xa7a297)
 }

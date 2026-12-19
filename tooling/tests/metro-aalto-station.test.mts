@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {accessPoints} from '../web/metro/entrances/index.js'
 import {passage} from '../web/metro/passage/index.js'
-import {aaltoPassageEnvelope,nativeEnvelope} from '../web/metro/aalto/passage.js'
+import {nativePoint,nativeEnvelope} from '../web/metro/aalto/passage.js'
 import {PassageWalk} from '../web/metro/passage/walk.js'
 import {createStations} from '../web/metro/stations/index.js'
 import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
@@ -44,10 +44,10 @@ test('A Bloc below-street hall and Tietotie street hall model the HSL levels rat
       assert.deepEqual([route.sample(s).y,route.sample(s).carry],[y,0])
     }
   }
-  assert.equal(a.aalto!.flights[0].lanes,2)
+  assert.equal(a.aalto!.flights[0].lanes,3)
   assert.equal(a.aalto!.flights[1].lanes,3)
   assert.equal(b.aalto!.flights[0].lanes,3)
-  assert.equal(b.aalto!.flights[1].lanes,2)
+  assert.equal(b.aalto!.flights[1].lanes,3)
   assert.deepEqual(a.flights.map(f=>f.run),[17.586,27.338])
   assert.deepEqual(b.flights.map(f=>f.run),[34.504,11.652])
   const [first,second]=b.flights
@@ -206,16 +206,27 @@ test('Only modeled A room volumes that bisect the sea drape receive a dry render
     const dx=x-p.x,dz=z-p.z,s=dx*Math.sin(p.b)-dz*Math.cos(p.b),u=dx*Math.cos(p.b)+dz*Math.sin(p.b)
     return Math.abs(s)<p.long&&u>-p.neg&&u<p.pos
   })
-  for(let s=a.hall!.start+.04;s<a.hall!.end-.04;s+=.045){
-    const room=aaltoPassageEnvelope(a,a.aalto!,s)
-    for(const u of [-.985*room.neg,-1,0,1,.985*room.pos])assert(hits(a.sample(s,u)), s+'/'+u)
+  const [first,second]=a.aalto!.flights
+  const start=first.s+first.run,end=second.s
+  const wall=(s:number,side:number)=>{
+    const {pos,neg}=nativeEnvelope(a,a.aalto!,s)
+    return nativePoint(a,s,side<0?-neg:pos)
+  }
+  for(let s=start;s<end;s+=.045){
+    const room=nativeEnvelope(a,a.aalto!,s)
+    assert(room.pos+room.neg>=10.33)
+    for(const side of [-1,1]){
+      const p=wall(start,side),q=wall(end,side),r=wall(s,side),t=(s-start)/(end-start)
+      assert(Math.hypot(p.x+t*(q.x-p.x)-r.x,p.z+t*(q.z-p.z)-r.z)<.001)
+    }
+    for(const u of [-.985*room.neg,-1,0,1,.985*room.pos])assert(hits(nativePoint(a,s,u)), s+'/'+u)
   }
   for(const f of a.flights){
     const sill=f===a.flights[0]?f.s+f.run:f.s
     for(let s=sill-2.25;s<sill+2.25;s+=.055){
       const shape=nativeEnvelope(a,a.aalto!,s)
       if(a.sample(s).y>.04)continue
-      for(const d of [.98*shape.pos,-.98*shape.neg])assert(hits(a.sample(s,d)), 'wet landing at '+s+'/'+d)
+      for(const d of [.98*shape.pos,-.98*shape.neg])assert(hits(nativePoint(a,s,d)), 'wet landing at '+s+'/'+d)
     }
   }
   for(const s of [.1,8,25,a.length-2])assert(!hits(a.sample(s)))
@@ -244,7 +255,7 @@ test('Only the two real Väre facade owners are fitted at their witnessed A door
 })
 
 
-test('The A platform deck keeps only its physically connected bank without changing contact or B',()=>{
+test('A opens beside a fixed glass leaf and keeps the existing island furniture and B contacts',()=>{
   // CPU witness for geometry compiled from the runtime room; a minimal
   // texture canvas stub is enough because the test only raycasts meshes.
   const previous=globalThis.document
@@ -258,7 +269,14 @@ test('The A platform deck keeps only its physically connected bank without chang
     const legacy=createStations([station],'light')
     const integrated=createStations([station],'light',false,[station],new Map(),true)
     for(const x of [legacy,integrated])x.group.updateMatrixWorld()
-    assert.deepEqual(legacy.obstacles,integrated.obstacles)
+    const frame=stationFrame(station)
+    const pane=integrated.obstacles.filter(o=>frame.local([o.x,0,o.z])[0]>frame.length-.2)
+    assert.deepEqual(legacy.obstacles,integrated.obstacles.filter(o=>!pane.includes(o)))
+    assert.equal(pane.length,4)
+    for(const z of [.35,.61,.92,1.35]){
+      const [x,,v]=frame.world([frame.length-.04,0,z])
+      assert(pane.some(o=>Math.hypot(o.x-x,o.z-v)<=o.radius))
+    }
     const [route,bRoute]=accessPoints([station],false,true).map(p=>passage(station,p,0))
     function hits(set:typeof legacy,path:typeof route,h:number,u:number){
       const p=path.sample(path.length-4.3,u),q=path.sample(path.length-.15,u)
@@ -283,8 +301,8 @@ test('Aalto southeast follows the separately mapped footpath to the existing A g
   assert(arc.length>12&&arc.length<16.5,arc.length.toString())
   assert.deepEqual(r.sample(r.length),a.sample(a.length))
   const opening=aaltoSouthWallOpening(a,trial)
-  assert(opening[0]>14.59&&opening[1]<19.25)
-  assert(a.flights[0].s-opening[1]>2.24)
+  assert(opening[0]>14.59&&opening[1]<17.1&&opening[1]-opening[0]>2.1)
+  assert(a.flights[0].s-opening[1]>4.4)
   // A fitted smooth junction stays adjacent to the mapped F1 corridor
   // and approaches the exact shared floor without a disguised vertical step.
   for(let s=.08;s<arc.length;s+=.08){

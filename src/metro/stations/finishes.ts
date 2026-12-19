@@ -161,7 +161,7 @@ export function signs(station:Station,line:readonly Station[]){
     if(row===0)return stationName(c,0,h,station.fi,station.sv)
     if(row<left){
       const {label}=station.entrances[row-1],bank=second?.[0].includes(label)?second:first
-      return exitBoard(c,0,h,[label,bank[1],bank[2]],'↑')
+      return exitBoard(c,0,h,[label,bank[1],bank[2]],'↑',0,1024,h,station.fi==='Aalto-yliopisto')
     }
     function landing(y:number,height:number,arrow:'←'|'→'|'↑'){
       if(!shared)return exitBoard(c,y,height,first,arrow)

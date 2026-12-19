@@ -9,7 +9,7 @@ import {drawAaltoSouthBranch,aaltoSouthTerrainCut,aaltoSouthWallOpening} from '.
 import {aaltoPortal} from '../aalto/entrances.js'
 import {aaltoApron} from '../aalto/apron.js'
 import {nativeBank} from '../aalto/native-lifts.js'
-import {createAaltoPassage,landingCuts,nativeEnvelope,readerRails} from '../aalto/passage.js'
+import {createAaltoPassage,landingCuts,nativeEnvelope,nativePoint,readerRails} from '../aalto/passage.js'
 import {passage,type PassageLayout} from '../passage/layout.js'
 import {joinStationContact,type StreetPortal} from './street-portal.js'
 import {passage as floorSpan,inPassage,passageCarry,passageFloor,passageEscalators,type Plan} from './passage.js'
@@ -30,7 +30,7 @@ export const aaltoDoors:readonly NativeStreetDoor[]=[
 function path(route:PassageLayout,end:number,width:(s:number)=>{neg:number;pos:number},cuts:number[]){
   const apron=end===route.length?aaltoApron(route):undefined
   const at=(s:number,d:number):Plan=>{
-    const p=apron?apron.point(s,d):route.sample(s,d),extra=Math.min(0,s)
+    const p=apron?nativePoint(route,s,d):route.sample(s,d),extra=Math.min(0,s)
     return [p.x+extra*Math.sin(p.bearing),p.z-extra*Math.cos(p.bearing)]
   }
   const spans=[...new Set([-.94,0,...cuts,...apron?[apron.begin,apron.s]:[],end])].sort((a,b)=>a-b)
@@ -70,11 +70,11 @@ function component(route:PassageLayout,quality:'light'|'high'){
   if(!a)barriers.push({s:(plan.halls[0]+plan.halls[1])/2,offset:4.08,halfS:2.31,halfOffset:.72},
     {...plan.machines[1],halfS:.44,halfOffset:.38})
   const blocked=barriers.map(({s,offset,halfS,halfOffset})=>{
-    const {x,y,z,bearing}=route.sample(s,offset),sin=Math.sin(bearing),cos=Math.cos(bearing)
+    const {x,y,z,bearing}=nativePoint(route,s,offset),sin=Math.sin(bearing),cos=Math.cos(bearing)
     return ([u,h,v]:Point)=>Math.abs(y-h)<.34&&Math.abs((u-x)*sin-(v-z)*cos)<halfS+.18&&
       Math.abs((u-x)*cos+(v-z)*sin)<halfOffset+.18
   })
-  for(const car of cars)if(car.corridor)flats.push(car.corridor)
+  for(const {corridor} of banks)if(corridor)flats.push(corridor)
   function floor([,y]:Point,x:number,z:number){
     for(const {bank} of banks)if(inPassage(bank,[x,z])){
       const h=passageFloor(bank,[x,z])
