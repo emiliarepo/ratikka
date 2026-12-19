@@ -207,6 +207,8 @@ test('The Otavantie pavement meets both sides of the drum without a step at the 
       const tile=ground.tiles.get(key)!,raw=tile.h.slice()
       const fitted=await b.fitTile!(tile)
       assert.deepEqual(tile.h,raw)
+      const [cx,cz]=flat(B,53.35,-2.52)
+      assert.deepEqual(fitted.plants,tile.plants.filter(([x,,z])=>Math.hypot(x-cx,z-cz)>=7.58))
       for(let i=0;i<raw.length;i++){
         const x=tile.x+i%193,z=tile.z+Math.floor(i/193)
         if(x< -3655||x> -3638||z<1111||z>1135)assert.equal(fitted.h[i],raw[i])

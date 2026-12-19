@@ -1649,7 +1649,8 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           h[i]=Math.min(h[i],Math.round(100*(bSurface-grade)))
         }
       }
-      return {...tile,h}
+      const plants=tile.plants.filter(([x,,z])=>!contains(rotunda,[x,z]))
+      return {...tile,h,plants}
     }
     const headPaving=nativeHead?new Map<string,Pick<Tile,'key'|'h'|'ground'|'blocked'|'dim'|'factor'|'x'|'z'>>():undefined
     const streetSurface:StreetPortal['streetSurface']=headPaving?(x,z)=>{
