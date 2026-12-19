@@ -1,6 +1,7 @@
 import { Group } from 'three';
 import type { Station, Obstacle } from '../stations/index.js';
-import { cast, pose, ramp, type CrowdFrame } from './cast.js';
+import { smooth as ramp } from '../../core/route.js';
+import { cast, pose, type CrowdFrame } from './cast.js';
 import { rigs } from './rig.js';
 import { music } from './music.js';
 

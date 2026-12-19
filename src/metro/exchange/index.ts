@@ -1,5 +1,6 @@
 import {seed as hash} from '../../life/kit.js'
-import {ramp,type Person} from '../crowd/cast.js'
+import {smooth as ramp} from '../../core/route.js'
+import type {Person} from '../crowd/cast.js'
 import {rigs} from '../crowd/rig.js'
 import {M300_DOORS,M300_WIDTH,type createMetroTrain,type M300Pose,type M300Side} from '../m300/index.js'
 import {doorSeconds,dropOffOnly,outOfService,type MetroFrame,type MetroService} from '../service.js'
