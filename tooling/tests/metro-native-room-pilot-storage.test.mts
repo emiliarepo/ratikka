@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {isolateNativeRoomCheckpointStorage,localNativeRoomSaveQuarantine} from '../web/metro/access/native-room-pilot-storage.js'
+import {isolateNativeRoomCheckpointStorage,localNativeRoomSaveQuarantine,nativeRoomCheckpointQuarantine} from '../web/metro/access/native-room-pilot-storage.js'
 import {localKalaContinue,kalaContinueSlot} from '../web/metro/kalasatama/checkpoint.js'
 import {lauttaBInclineArchive,localLauttaBIncline,localLauttisJointNative,localLauttisMallNative} from '../web/metro/west/lauttasaari-b-admission.js'
 import {lauttisContinueSlot,localLauttisMallContinue} from '../web/metro/west/lauttasaari-b-checkpoint.js'
@@ -128,4 +128,28 @@ test('only the exact local joined B fixture quarantines saves while its physical
     assert(!localLauttisJointNative(rev,name,q))
     assert(!localNativeRoomSaveQuarantine(rev,name,q))
   }
+})
+
+
+test('public Kulosaari preserves ordinary Continue reads and writes, including on loopback',()=>{
+  const modes=['public',undefined] as const
+  for(const name of ['ratikka.emiliarepo.dev',host])for(const kulosaari of modes){
+    const stored=new Map<string,unknown>([['session',{mode:'walk',v:1}], [eastJourneySlot,{kind:'metro',v:1}]])
+    const io=isolateNativeRoomCheckpointStorage(nativeRoomCheckpointQuarantine(pack,name,'',{
+      localItisWest:false,kulosaari,
+    }),key=>stored.get(key), (key,value)=>{stored.set(key,value);return true})
+    assert.deepEqual(io.read('session'),{mode:'walk',v:1})
+    assert.deepEqual(io.read(eastJourneySlot),{kind:'metro',v:1})
+    const newer={mode:'drive',v:1}
+    assert(io.write(eastJourneySlot,newer))
+    assert.deepEqual(io.read(eastJourneySlot),newer)
+    assert.deepEqual(io.read('session'),{mode:'walk',v:1})
+  }
+  for(const rooms of [{localItisWest:false,kulosaari:'local'}, {localItisWest:true,kulosaari:undefined}] as const){
+    const io=isolateNativeRoomCheckpointStorage(nativeRoomCheckpointQuarantine(pack,host,'?qa',rooms),
+      ()=>{throw Error('unexpected private read')},()=>{throw Error('unexpected private write')})
+    assert.equal(io.read('session'),null)
+    assert.equal(io.write(eastJourneySlot,{}),false)
+  }
+  assert(nativeRoomCheckpointQuarantine(pack,host,both,{localItisWest:false,kulosaari:'public'}))
 })

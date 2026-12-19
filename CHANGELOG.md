@@ -2,7 +2,8 @@
 
 ## 2.0.1 · 2026-12-19
 
-- Reduced startup graphics work on phones. Metro stations load in smaller steps, and the game prepares shaders as it needs them instead of compiling the whole city at startup.
+- Reduced startup graphics work on phones. Metro stations load in smaller steps, and the game prepares shaders as it needs them instead of compiling the whole city at startup. Large map files load one at a time to reduce peak memory.
+- Restored Continue and checkpoint saving after the Metro update.
 
 ## 2.0.0 · 2026-12-19
 
