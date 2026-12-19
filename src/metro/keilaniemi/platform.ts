@@ -95,7 +95,8 @@ function polish(group:Group,frame:Frame,reflection:Texture){
       vec3 signLight = mix(vec3(.84,.9,1.),vec3(.86,.06,.025),smoothstep(2.49,2.7,band));
       float gloss = (.05+.33*pow(1.-abs(normalize(graniteRay).y),2.))*grain;
       vec3 ceiling = lines*1.65 + lit*vec3(.42,.42,.49);
-      vec3 endGlass = vec3(.115,.145,.16)*smoothstep(0.,.9,end);
+      float jamb = abs(fract((deck.y+end*ray.y)/1.8)-.5);
+      vec3 endGlass = vec3(.162,.181,.196)*smoothstep(0.,.9,end)*smoothstep(.01,.12,jamb);
       outgoingLight += gloss*(mix(endGlass,ceiling,inRoom) + fascia*signLight);
       #include <opaque_fragment>
       `)
@@ -236,21 +237,29 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
       panel(a,b,2.79,3.02,0xd52224,.062)
     }
     for(let i=0;i<8;i++){
-      const a=l+i*1.1,b=a+1.1
-      panel(a+.012,b-.012,3.44,cap-.04,i%4===0||i>5?0x405558:0x273337,.013)
-      panel(a+.033,b-.026,3.51,3.68,0x1e2d30,.023)
+      const a=l+i*(r-l)/8,b=a+(r-l)/8
+      panel(a+.012,b-.012,3.44,cap-.04,i%4===0||i>5?0x363e41:0x262b30,.013)
+      panel(a+.033,b-.026,3.51,3.68,0x141819,.023)
       panel(a+.031,a+.042,3.57,cap-.04,0x879597,.024)
       panel(a+.018,b-.032,4.79,4.804,0x647677,.025)
+      panel(a+.16,b-.15,3.29,3.77,i%3===0?0x232b30:0x171b1c,.019)
     }
     for(const d of panels){
       const z=origin+d,far=end-f*.84
-      if(d!==2.4)walls.box(end-.29*f,0,z,.58,3.45,.086,black)
+      if(d===panels[0]||d===divider||d===panels.at(-1))walls.box(end-.29*f,0,z,.58,3.45,.086,black)
       walls.box(end,0,z,.135,2.59,.094,black)
       walls.box(end+f*.08,.02,z,.019,2.55,.032,0x818b8b)
-      walls.box(far,0,z,.061,2.48,.064,0x383c3e)
+      walls.box(far,0,z,.081,2.48,.086,0x181a1b)
       for(const h of [.015,2.4])walls.box((end+far)/2,h,z,.84,.079,.079,black)
-      walls.box(far+f*.083,.79,z,.04,.62,.094,0xa2aaa8)
-      glass.quad([end,.08,z],[far,.08,z],[far,2.41,z],[end,2.41,z],0x769ca3)
+      walls.box(far+f*.12,.79,z,.04,.76,.128,0xa2aaa8)
+      for(const h of [.88,1.42])walls.box(far+f*.12,h,z,.064,.03,.19,metal)
+      for(const k of sides){
+        const u=z+k*.062
+        walls.box(end+f*.036,.013,u,.127,2.46,.036,0x1a1918)
+        walls.box(end+f*.064,2.37,u,.128,.088,.047,0x727574)
+        if(high)for(let i=1;i<=9;i++)walls.box(end-i*.077*f,1.02,u,.028,.023,.009,metal)
+        glass.quad([end,.08,u],[far,.08,u],[far,2.41,u],[end,2.41,u],0x58777a,[.55,.47,1.21,.82])
+      }
       for(const k of [.1,.45,.79]){
         const [px,,pz]=world([end-k*f,0,z])
         obstacles.push({stationId:station.id,x:px,z:pz,radius:.075})
@@ -271,7 +280,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
       for(const post of [a+.24,b-.24])walls.box(end,3.05,post,.075,.42,.065,0x282728)
     }
   }
-  const panes=glass.finish(group,.29)
+  const panes=glass.finish(group,.39)
   const releases=[walls,rock,floors].map(b=>b.finish(group))
   releases.push(atlas.finish(group,world,[1.12,1.12,1.19,1.19]),wayOut.finish(group,world,[1.12,1.12,1.12,1.12]))
   polish(group,frame,reflection)

@@ -25,23 +25,23 @@ function frame(origin:Plan,axis:Plan,sign=1){
 type Frame=ReturnType<typeof frame>
 function keilaGrille(){
   return paint(512,512,c=>{
-    c.fillStyle='#7b7873';c.fillRect(0,0,512,512)
+    c.fillStyle='#535156';c.fillRect(0,0,512,512)
     for(let i=0;i<128;i++)for(let j=0;j<85;j++){
       const x=j*6+3*(i%2),y=i*4
-      c.fillStyle='#131516';c.fillRect(x,y,4.5,3.55)
-      c.fillStyle='#383736';c.fillRect(x,y+1,4,.9)
-      c.fillStyle='#aaa39c';c.fillRect(x,y+3.45,3.7,.58)
+      c.fillStyle='#070a0f';c.fillRect(x,y,4.5,3.55)
+      c.fillStyle='#1f1f22';c.fillRect(x,y+1,4,.9)
+      c.fillStyle='#898581';c.fillRect(x,y+3.45,3.7,.58)
     }
     for(let i=0;i<512;i+=128){
       c.fillStyle='#373438';c.fillRect(i,0,1.5,512);c.fillRect(0,i,512,1.5)
-      c.fillStyle='#c0bdb4';c.fillRect(i+2,0,1,512);c.fillRect(0,i+2,512,1)
+      c.fillStyle='#85888d';c.fillRect(i+2,0,1,512);c.fillRect(0,i+2,512,1)
     }
     for(const [x,y] of [[64,64],[320,320],[192,448],[448,192]]){
       for(let j=12;j>0;j--){
         c.fillStyle='#fff5d90c'
         c.fillRect(x-j,y-48-j,2*j,96+2*j)
       }
-      c.fillStyle='#fffcf5';c.fillRect(x-4,y-37,8,74)
+      c.fillStyle='#fffcf5';c.fillRect(x-3,y-31,6,62)
     }
   })
 }
@@ -50,17 +50,17 @@ function blueGlass(){
   return paint(512,512,c=>{
     c.fillStyle='#e7f6ff';c.fillRect(0,0,512,512)
     for(let i=0;i<512;i++){
-      const v=.79-.66*Math.exp(-((i-426)**2)/11500)
+      const v=.73-.36*Math.exp(-((i-384)**2)/17200)
       c.fillStyle='rgba(7,22,25,'+v+')'
       c.fillRect(0,i,512,1)
     }
     for(const y of [0,170,340]){
-      c.fillStyle='#ffffffcf';c.fillRect(0,y,512,1.35)
+      c.fillStyle='#e6feff63';c.fillRect(0,y,512,1.35)
       c.fillStyle='#141b3355';c.fillRect(0,y+1.4,512,1)
     }
     for(const x of [0,256]){
       c.fillStyle='#171e39';c.fillRect(x,0,1.1,512)
-      c.fillStyle='#ffffffcf';c.fillRect(x+1.1,0,1.1,512)
+      c.fillStyle='#e6feff63';c.fillRect(x+1.1,0,1.1,512)
     }
   })
 }
@@ -142,11 +142,13 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   const glass=new Batch(m.world)
   const volumes:ReturnType<typeof footprint>[]=[]
   const paths:Passage[]=[],cars:ReturnType<typeof shaft>[]=[]
-  const blue=0x0060ac,pale=0xf5ffec,steel=0x98a4aa,black=0x262d30
+  const blue=0x075099,pale=0xf5ffec,steel=0x98a4aa,black=0x262d30
   const near=north?-6:-3,far=north?24:23.5,link=north?-2.6:4.2
   const {height:hallHeight,corner,pier,well,directory:[mapS,mapCentre],mapWidth}=ticketHall
+  const turn=10.4
+  const hallEnd=(d:number)=>54+(north?6*Math.max(0,Math.min((d-link-2)/(turn-link-2),(far-d)/(far-turn))):0)
   const columns:Plan[]=[[44.3,4.35],pier,[52.15,north?4.35:2.08],[52.15,11.26],[52.15,22.64],[32.4,17.09],[35.8,17.09]]
-  const glassFront=43.98,leafEnd=42.31
+  if(north)columns.push([56.11,9.37])
   const blockers:Plan[]=[],validators:Plan[]=[]
   function wall(p:Plan,q:Plan,y:number,h=y===hall?hallHeight:3.45,color=blue){
     const count=Math.ceil(dist(p,q)/3),axis=unit(p,q),run=dist(p,q)/count
@@ -163,10 +165,20 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   function slab(u:Section,v:Section,y:number,h=3.45,kind?:'underpass'|'link'|'island'|'hall'){
     const path=passage(u,v,y)
-    paths.push(path)
+    const hallEdge=north&&kind==='hall'
+    if(hallEdge){
+      const cross=(d:number):Section=>[m.at(42,d),m.at(hallEnd(d),d)]
+      for(const [a,b] of [[near,link+2],[link+2,turn],[turn,far]]){
+        const span=passage(cross(a),cross(b),y)
+        paths.push(span)
+        volumes.push(footprint([span.poly],y-.08,y+h+.04))
+      }
+    }else{
+      paths.push(path)
+      if(y+h>-.2)volumes.push(footprint([path.poly],y-.08,y+h+.04))
+    }
     const [p,q,r,t]=path.poly
     if(!h)return
-    if(y+h>-.2)volumes.push(footprint([path.poly],y-.08,y+h+.04))
     const mouth=kind==='island'
     const joinIsland=(p:Plan)=>{
       const local=(i:number)=>m.local([station.platform[i][0],station.platform[i][2]])
@@ -179,14 +191,25 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     if(kind==='hall'){
       const shade=(s:number,d:number)=>{
         const col=Math.min(...columns.map(([u,v])=>Math.hypot(s-u,d-v)))
-        const edge=Math.min(s-42,54-s,d-near,far-d)
+        const edge=Math.min(s-42,hallEnd(d)-s,d-near,far-d)
         const light=1.38*Math.exp(-((s-well[0])**2+(d-well[1])**2)/20)+.23*Math.cos(s*1.35+d*.38)
         return (.96+light)*(1-.68*Math.exp(-col*col/.59))*(1-.39*Math.exp(-edge*edge/.75))
       }
-      for(let i=0;i<24;i++)for(let j=0;j<(far-near)*2;j++){
-        const s=42+i*.5,d=near+j*.5,at=(x:number,z:number)=>point(m.at(x,z),y)
-        floor.quad(at(s,d),at(s+.5,d),at(s+.5,d+.5),at(s,d+.5),0x686867,
-          [shade(s,d),shade(s+.5,d),shade(s+.5,d+.5),shade(s,d+.5)])
+      const cuts=Array.from({length:2*(far-near)+1},(_,i)=>near+i*.5)
+      if(hallEdge){
+        cuts.push(link+2,turn)
+        cuts.sort((a,b)=>a-b)
+        const top=(d:number)=>point(m.at(hallEnd(d),d),y+h)
+        ceiling.quad(top(link+2),top(turn),top(far),top(far),0xdfdfe1)
+      }
+      for(let j=1;j<cuts.length;j++){
+        const a=cuts[j-1],b=cuts[j],u=(hallEnd(a)-42)/24,v=(hallEnd(b)-42)/24
+        const at=(s:number,d:number)=>point(m.at(s,d),y)
+        for(let i=0;i<24;i++){
+          const s=42+i*u,t=42+i*v
+          floor.quad(at(s,a),at(s+u,a),at(t+v,b),at(t,b),0x686867,
+            [shade(s,a),shade(s+u,a),shade(t+v,b),shade(t,b)])
+        }
       }
       const at=(i:number,j:number,rise=0)=>{
         const inner=i>0&&i<3&&j>0&&j<3
@@ -358,7 +381,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       if(!upper||i>=9)shaftRoof.quad(left,w(a.p,a.y+a.h,1),w(b.p,b.y+b.h,1),right,bank&&!upper?0x929092:0xe3e1df,
         [.97,.96,1.06,1.04],2*width/4.8,path.len/(4.8*panels),i*path.len/(4.8*panels))
       for(const k of [-1,1]){
-        const tint=bank&&!upper?k<0?0xcde6d9:0x9ca9a8:k<0?pale:blue
+        const tint=k<0?pale:blue
         if(upper&&k<0&&i>=10){
           lining.quad(w(a.p,hall-.13,k),w(b.p,hall-.13,k),w(b.p,b.y+.96,k),w(a.p,a.y+.96,k),blue)
           const soffit=(u:typeof a)=>point(f.at(u.p,17.09),hall+hallHeight)
@@ -370,8 +393,12 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
           lining.quad(w(a.p,a.y-.45,k),w(b.p,b.y-.45,k),w(b.p,y-.16,k),w(a.p,y-.16,k),k<0?0xafb0b9:blue)
           continue
         }
-        lining.quad(w(a.p,a.y-.45,k),w(b.p,b.y-.45,k),w(b.p,b.y+b.h,k),w(a.p,a.y+a.h,k),
-          tint,[.77,.74,1.12,1.24],.5,1)
+        const brushed=bank&&!upper
+        const shade=brushed?k<0?0xd4e7e1:0x919999:tint
+        const surface=brushed?solid:lining
+        surface.quad(w(a.p,a.y-.45,k),w(b.p,b.y-.45,k),w(b.p,b.y+b.h,k),w(a.p,a.y+a.h,k),
+          shade,brushed?[.48,.61,1.26,.94]:[.77,.74,1.12,1.24],.5,1)
+        if(brushed)art.box(a.p,a.y,d+k*(width-.012),.021,a.h,.023,steel)
         if(bank){
           const l=(t:typeof a,h:number)=>w(t.p,t.y+t.h-h,k*.997)
           const light=k<0?0xc2ded9:0x9ec5df
@@ -406,10 +433,16 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     art.box(corner+.094,hall,11.18,.018,2.31,.985,0x28251f)
     art.box(corner+.12,hall+.93,10.82,.044,.032,.145,steel)
     for(let i=0;i<11;i++)art.box(corner+.108,hall+1.79+i*.033,11.18,.014,.017,.757,0x151514)
+  }else{
+    wall(m.at(24,lower.end),m.at(24,upper.start),hall)
+    wall(m.at(24,lower.end),m.at(sill,lower.end),hall)
+  }
+  const glassFront=north?43.98:35.72,leafEnd=glassFront-1.67,returnS=north?corner:sill
+  {
     const inset=.185
     for(const side of [-1,1]){
       const outer=lower.centre+side*(2.28-inset),inner=lower.centre+side*1.62
-      const jamb=side>0?corner:42
+      const jamb=north&&side<0?42:returnS
       const pane=(s:number,h:number,d:number):Point=>[s,hall+h,d]
       const d=lower.centre+side*2.28
       glass.quad(pane(jamb,0,d),pane(glassFront,0,outer),pane(glassFront,hallHeight,outer),pane(jamb,hallHeight,d),0x07141c)
@@ -438,24 +471,25 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       for(const h of [1.01,1.08])for(let i=0;i<5;i++)art.box(glassFront,hall+h,inner+side*(.06+i*.089),.021,.022,.024,0x8b9b9b)
     }
     art.box(glassFront,hall+2.402,lower.centre,.16,hallHeight-2.402,4.27,0x0b161b)
-    art.box((glassFront+corner)/2,hall+2.46,lower.centre,glassFront-corner,hallHeight-2.46,4.17,0x111f27)
+    art.box((glassFront+returnS)/2,hall+2.46,lower.centre,glassFront-returnS,hallHeight-2.46,4.17,0x111f27)
     art.box((glassFront+leafEnd)/2,hall+2.381,lower.centre,glassFront-leafEnd,.066,4.19,0x141d23)
     art.box(glassFront-.29,hall+2.363,lower.centre,.092,.032,3.54,0xe8faff)
     art.box((glassFront+leafEnd)/2,hall+.001,lower.centre,glassFront-leafEnd,.001,3.43,0x403f3c)
     signs.face(m.at(glassFront+.098,lower.centre),[-m.axis[0],-m.axis[1]],hall+2.45,4.13,.51,'liftPair')
     const label=m.at(glassFront-.68,lower.end-.084)
     art.box(glassFront-.68,hall+2.392,lower.end-.148,1.39,.656,.11,0x111518)
-    signs.face(label,m.side,hall+2.678,1.31,.246,'name')
-    signs.face(label,m.side,hall+2.458,1.31,.219,'lift')
-  }else{
-    wall(m.at(24,lower.end),m.at(24,upper.start),hall)
-    wall(m.at(24,lower.end),m.at(sill,lower.end),hall)
+    const facing:Plan=[-m.side[0]*m.sign,-m.side[1]*m.sign]
+    signs.face(label,facing,hall+2.678,1.31,.246,'name')
+    signs.face(label,facing,hall+2.458,1.31,.219,'lift')
   }
   wall(m.at(sill,lower.start),m.at(42,lower.start),hall)
   wall(m.at(24,upper.end),m.at(32,upper.end),hall)
   art.box(35,hall,17.2,6,.96,.19,0x032557)
   for(let i=0;i<6;i++){
     const s=32+i
+    const pane=(u:number,h:number)=>point(m.at(s+u,17.093),hall+h)
+    glass.quad(pane(0,.98),pane(1,.98),pane(1,hallHeight),pane(0,hallHeight),0x163680,[.44,.57,.84,1.04])
+    art.box(s,hall+.98,17.093,.016,hallHeight-.98,.016,0x7293bc)
     lining.quad(point(m.at(s,17.093),hall+.08),point(m.at(s+1,17.093),hall+.08),point(m.at(s+1,17.093),hall+.96),point(m.at(s,17.093),hall+.96),blue,[.9,.94,.46,.38],.5,.33,.06)
   }
   art.box(37.96,hall,17.2,.085,.975,.24,0x292d34)
@@ -474,7 +508,9 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   slab([m.at(42,near),m.at(42,far)],[m.at(54,near),m.at(54,far)],hall,hallHeight,'hall')
   for(const [p,q] of [[near,-1.2],[4.2,lower.start],[22.7,far]])wall(m.at(42,p),m.at(42,q),hall)
   for(const d of [near,far])wall(m.at(42,d),m.at(54,d),hall)
-  for(const [p,q] of [[near,link-2],[link+2,far]])wall(m.at(54,p),m.at(54,q),hall)
+  wall(m.at(54,near),m.at(54,link-2),hall)
+  for(const [p,q] of north?[[link+2,turn],[turn,far]]:[[link+2,far]])
+    wall(m.at(hallEnd(p),p),m.at(hallEnd(q),q),hall)
   flight(m,42,7,1.5,hall,deck,true)
   pair(lower,shaftS,[hall,deck],1,primary+' '+secondary)
   rect(m,7,toe,lower.start,lower.end,deck)
@@ -589,13 +625,20 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   for(const s of [-1,1])art.box(liftMid,deck+.004,lower.centre+2.07*s,toe-7,.003,.075,0xb7b2a8)
   guide(m,7,toe,lower.centre,deck)
-  guide(m,24,47.78,upper.centre,hall)
+  const upLane=north?21.8:18.2,join=north?12.4:21.67,turnS=north?53.66:48
+  const toeD=upLane+.17*m.sign
+  const crossing=39+(turnS-.22-39)*(upper.centre-toeD)/(join-toeD)
+  guide(m,24,north?crossing:turnS-.22,upper.centre,hall)
   guide(m,48.22,54,link,hall)
   guide(m,sill,47.78,lower.centre,hall)
-  const upLane=north?21.8:18.2,join=upLane+m.sign*3.47
+  if(north){
+    const p=(s:number,d:number):Point=>[s,hall+.004,d]
+    art.quad(p(47.78,lower.centre-.019),p(turnS-.22,5.88),p(turnS-.22,5.918),p(47.78,lower.centre+.019),0xdad7c8)
+    art.box(48,hall+.002,(link+1.5)/2,.44,.004,1.5-link+.44,0xd5cfbf)
+  }
   for(const [offset,width] of [[0,.77],[-.44,.038],[.44,.038]]){
     const p=(s:number,d:number,j:number):Point=>[s,hall+.004,d+offset+j*width/2]
-    art.quad(p(39,upLane+.17*m.sign,-1),p(47.78,join,-1),p(47.78,join,1),p(39,upLane+.17*m.sign,1),0xe2decd)
+    art.quad(p(39,toeD,-1),p(turnS-.22,join,-1),p(turnS-.22,join,1),p(39,toeD,1),0xe2decd)
   }
   for(const [s,d] of [[38.48,20],[42.41,1.5]]){
     const stud=(u:number,v:number):Point=>[s+u,hall+.007,d+v]
@@ -604,34 +647,48 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       art.quad(stud(u,v),stud(u+.044,v),stud(u+.044,v+.044),stud(u,v+.044),0xe8dfce)
     }
   }
-  guide(m,42,47.78,1.5,hall)
-  const firstGuide=Math.min(1.5,link),span=join-firstGuide+.85
-  art.box(48,hall+.002,(join+firstGuide)/2,.44,.004,span,0xd5cfbf)
-  for(const i of [-1,1])art.box(48+i*.27,hall+.002,(join+firstGuide)/2,.034,.004,span,0xe5dfcf)
+  guide(m,42,turnS-.22,1.5,hall)
+  const span=join-1.5+.85
+  art.box(turnS,hall+.002,(join+1.5)/2,.44,.004,span,0xd5cfbf)
+  for(const i of [-1,1])art.box(turnS+i*.27,hall+.002,(join+1.5)/2,.034,.004,span,0xe5dfcf)
   const topP=(d:number,h:number)=>point(m.at(22,d),high+h)
   wall(m.at(22,upper.end),m.at(22,17.3),high,4.95)
-  lining.quad(topP(upper.start,3.45),topP(upper.end,3.45),topP(upper.end,4.95),topP(upper.start,4.95),blue)
+  for(let i=0;i<4;i++){
+    const d=upper.start+i*1.14
+    glass.quad(topP(d,3.45),topP(d+1.14,3.45),topP(d+1.14,4.96),topP(d,4.96),0x1d3943,[.61,.91,1.22,1.6])
+    art.box(21.99,high+3.45,d,.074,1.51,.047,black)
+  }
+  art.box(21.96,high+3.42,upper.centre,.088,.073,4.56,black)
+  for(const d of [upper.start,upper.end])art.box(21.98,high+.04,d,.136,4.92,.109,black)
+  for(let i=0;i<3;i++){
+    const d=upper.start-1.28+i*.422
+    art.box(22.01,high,d,.089,4.92,.063,black)
+    glass.quad(topP(d,.063),topP(d+.422,.063),topP(d+.422,4.94),topP(d,4.94),0x304455)
+  }
   for(const d of [17.3,22.7]){
     art.box(21.86,high,d,.14,4.95,.128,0x777777)
     art.box(21.76,high,d,.06,4.92,.045,0xd5cfc4)
   }
   art.box(21.84,high+4.9,20,.054,.041,5.23,0xfff9ec)
   const handrail=(s:number,d:number,h:number)=>point(m.at(s,d),high+h)
-  for(const [d,shade] of [[17.3,0xa4a4ab],[22.7,blue]]){
-    const sill=d===17.3?1.12:4.95
-    for(let i=0;i<6;i++){
-      const s=22+i*1.5
-      lining.quad(handrail(s,d,-.19),handrail(s+1.5,d,-.19),handrail(s+1.5,d,sill),handrail(s,d,sill),
-        shade,[.65,.85,1.22,1.17])
-      if(d===17.3)art.box(s+.75,high+1.1,d,1.5,.04,.18,steel)
-    }
+  const lip=2.86,lintel=hallHeight+(hall-high)*9/16
+  const sillHeight=(s:number)=>1.15+(lip-1.15)*(s-22)/9
+  for(let i=0;i<6;i++){
+    const s=22+i*1.5,t=s+1.5
+    const a=handrail(s,17.3,sillHeight(s)),b=handrail(t,17.3,sillHeight(t))
+    solid.quad(handrail(s,17.3,-.19),handrail(t,17.3,-.19),b,a,0xb0b3bd,[.44,.55,.79,.92])
+    solid.quad(a,b,handrail(t,17.3,sillHeight(t)+.031),handrail(s,17.3,sillHeight(s)+.031),steel)
+    art.box(s,high-.19,17.3,.014,sillHeight(s)+.19,.018,0x51585e)
+    lining.quad(handrail(s,22.7,-.19),handrail(t,22.7,-.19),handrail(t,22.7,4.95),handrail(s,22.7,4.95),
+      blue,[.65,.85,1.22,1.17])
   }
-  art.box(30.97,high-1.21,20,.11,2.59,5.46,0x434a50)
-  art.box(30.97,high+1.37,20,.16,.041,5.46,steel)
+  art.box(30.97,high+lintel,20,.11,lip-lintel,5.46,0x434a50)
+  art.box(30.97,high+lip,20,.16,.041,5.46,steel)
   for(let i=0;i<4;i++){
     const d=17.3+i*1.35
     const p=(u:number,h:number)=>handrail(30.912,d+u,h)
-    lining.quad(p(.01,-1.2),p(1.34,-1.2),p(1.34,1.37),p(.01,1.37),blue,[.48,.67,1.03,1.09],.5,1)
+    solid.quad(p(.01,lintel),p(1.34,lintel),p(1.34,lip),p(.01,lip),0xadb1bc,[.32,.42,.76,.93])
+    art.box(30.902,high+lip-.92,d+.675,.014,.013,1.35,0x666a75)
   }
   for(const s of [23.38,29.88]){
     art.box(s,high-.1,17.07,.38,5.09,.42,0xada9a4)
@@ -650,10 +707,32 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     art.box(s-.011,high+.12,back+.018,.009,4.67,.021,0xc0c6d0)
   }
   wall(m.at(lobby.limit,north?17.15:19.1),m.at(lobby.limit,lobby.back),high,4.95,0x656773)
+  const directory=keilaDirectory()
+  if(north){
+    const s=11.6
+    art.box(s,high,back-.032,2.38,2.83,.069,0x0d1523)
+    art.box(s,high+2.331,back-.07,2.32,.426,.025,0xa48b65)
+    for(const k of [-1,1]){
+      const door=(x:number,y:number):Point=>[s+k*x,high+y,back-.083]
+      art.quad(door(.044,.094),door(1.114,.094),door(1.114,2.23),door(.044,2.23),0xf5f9ec,[1.09,.79,.78,1.24])
+      art.box(s+.086*k,high+.814,back-.144,.028,.672,.036,black)
+      for(const h of [.816,1.443])art.box(s+.086*k,high+h,back-.116,.028,.037,.071,steel)
+    }
+    art.box(s-1.334,high+2.033,back-.079,.282,.294,.083,0xc52927)
+    for(const h of [2.148,2.245])art.box(s-1.334,high+h,back-.131,.093,.027,.014,0xfef5eb)
+  }else{
+    release.push(mountKeilaDirectory(group,directory,([u,h,v])=>m.world([11.46+u,high+h,back-.134+v]),3.23))
+    art.box(9.25,high+.68,back-.096,.95,1.49,.105,black)
+    art.box(9.25,high+.728,back-.155,.865,1.39,.025,0xf5fbfe)
+  }
   const [approachS,approachD]=m.local(a.at(1.3,-(main.secondOffset??0)))
   const downLane=20+m.sign*1.8
   guide(m,approachS-.22,21.7,downLane,high,.44)
   guide(m,approachS+.22,21.7,upper.centre,high)
+  for(let j=0;j<3;j++)for(let i=-16;i<=16;i++)for(const [s,d] of [[21.18,20],[21.03,upper.centre]]){
+    const u=s+j*.091,z=d+i*.121
+    art.quad([u-.022,high+.008,z],[u,high+.008,z-.022],[u+.022,high+.008,z],[u,high+.008,z+.022],0xefe9dc)
+  }
   const u=(s:number,d:number)=>point(m.at(s,d),high+.004)
   solid.quad(u(approachS-.22,approachD),u(approachS+.22,approachD),u(approachS+.22,downLane-.22),u(approachS-.22,downLane-.22),0xdad7c8)
   for(const [s,d] of columns){
@@ -670,31 +749,40 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     }
     blockers.push(m.at(s,d))
   }
-  const washS=north?54:24,inward=north?-1:1,mid=north?19:10.85
+  if(north){
+    const [s,d]=pier
+    art.box(s,hall,d-.44,.38,.68,.34,0x474947)
+    art.box(s,hall+.68,d-.44,.34,.15,.29,0x181919)
+    art.box(s,hall+.83,d-.44,.39,.066,.35,0x6a6b69)
+    blockers.push(m.at(s,d-.44))
+  }
+  const wash=new Batch(([s,y,d])=>m.world([s+hallEnd(d)-54,y,d]))
+  const washS=north?54:24,inward=north?-1:1,mid=north?16.85:10.85
   for(const [u,w] of (north?[[-1.42,1.3],[-.2,1.08],[.91,1.08],[2.02,1.08]]:[[-.67,1.42],[.66,1.17]])){
     const d=mid+u
     const front=(depth:number)=>washS+inward*depth
-    art.box(front(.027),hall,d,.053,2.4,w,0x1f282d)
-    art.box(front(.063),hall+.02,d,.03,2.29,w-.067,0xc0c1c1)
+    wash.box(front(.027),hall,d,.053,2.4,w,0x1f282d)
+    wash.box(front(.063),hall+.02,d,.03,2.29,w-.067,0xc0c1c1)
     const brush=(x:number,h:number):Point=>[front(.084),hall+h,d+x*(w-.094)/2]
     for(const [a,b,v,l] of [[.06,.94,.52,.86],[.94,1.13,.86,.54],[1.13,1.26,.54,.91],[1.26,1.69,.99,1.19],[1.69,2.28,1.19,.53]]){
-      art.quad(brush(-1,a),brush(1,a),brush(1,b),brush(-1,b),0xbfc4c9,[v,v*.78,l*.75,l])
+      wash.quad(brush(-1,a),brush(1,a),brush(1,b),brush(-1,b),0xbfc4c9,[v,v*.78,l*.75,l])
     }
-    art.box(front(.087),hall+.84,d-w*.33,.019,.31,.054,0x424648)
-    art.box(front(.106),hall+1.01,d-w*.33+.08,.042,.034,.21,steel)
-    art.box(front(.099),hall+1.91,d,.026,.153,.127,0x1762a1)
+    wash.box(front(.087),hall+.84,d-w*.33,.019,.31,.054,0x424648)
+    wash.box(front(.106),hall+1.01,d-w*.33+.08,.042,.034,.21,steel)
+    wash.box(front(.099),hall+1.91,d,.026,.153,.127,0x1762a1)
   }
   {
     const w=north?2.54:1.635,d=north?mid+.226:mid
-    art.box(washS+.071*inward,hall+2.36,d,.129,.538,2*w+.035,black)
-    const p=(k:number,h:number):Point=>[washS+.142*inward,hall+h,d-k*m.sign*inward*w]
+    wash.box(washS+.071*inward,hall+2.36,d,.129,.538,2*w+.035,black)
+    const p=(k:number,h:number):Point=>[north?hallEnd(d+k*m.sign*w)-.142:washS+.142,hall+h,d-k*m.sign*inward*w]
     info.quad(p(-1,2.381),p(1,2.381),p(1,2.875),p(-1,2.875),0xffffff,[1.09,1.09,1.09,1.09],1,158/800,641/800)
-    if(north)for(const d of [15.7,22.53]){
-      art.box(washS-.048,hall,d,.089,2.396,1.142,0x0b1621)
-      art.box(washS-.102,hall,d,.032,2.332,1.048,0x292c33)
-      art.box(washS-.147,hall+.98,d-.31,.073,.035,.15,steel)
+    if(north)for(const d of [13.5,20.44]){
+      wash.box(washS-.048,hall,d,.089,2.396,1.142,0x0b1621)
+      wash.box(washS-.102,hall,d,.032,2.332,1.048,0x292c33)
+      wash.box(washS-.147,hall+.98,d-.31,.073,.035,.15,steel)
     }
   }
+  release.push(wash.finish(group))
   {
     const [d,s,k]=north?[9.725,corner,1]:[13.56,54,-1]
     const part=(x:number,y:number,z:number,w:number,h:number,l:number,c:number)=>art.box(s+k*x,hall+y,z,w,h,l,c)
@@ -725,7 +813,6 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   signs.hanging(m.at(48,8.35),[m.side[0]*m.sign,m.side[1]*m.sign],hall,4.4,
     [primary,mainExit[1],mainExit[2],north?'←':'→'],[secondary,sideExit[1],sideExit[2],north?'←':'→'],hallHeight)
-  const directory=keilaDirectory()
   const signWidth=2.45
   art.box(46,hall+.71,near+.094,signWidth+.11,1.12,.117,0x162231)
   const wallMap=new Batch(m.world,directory)
@@ -737,10 +824,15 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     art.box(s,hall+2.974,near+.043,1.703,.035,.064,0xb7e1ff)
     art.box(s,hall+.124,near+.05,1.703,.04,.06,0x878b8f)
   }
-  for(const s of [50.31,51.57]){
-    const panel=(u:number,h:number):Point=>[s+u,hall+h,near+.101]
-    art.box(s,hall+.09,near+.045,1.234,1.075,.07,0x454954)
-    art.quad(panel(-.597,.13),panel(.597,.13),panel(.597,1.14),panel(-.597,1.14),0xeffcfa,[.97,.91,1.21,1.3])
+  const parapet=4.106,panelsWide=north?3:2
+  for(let j=0;j<panelsWide;j++){
+    const s=north?42.63+j*1.26:53.23-j*1.26,d=north?parapet:near+.05
+    art.box(s,hall+.046,d,1.26,1.01,.094,0x454954)
+    for(const k of north?[-1,1]:[1]){
+      const front=(u:number,h:number):Point=>[s+u,hall+h,d+k*.056]
+      art.quad(front(-.607,.13),front(.607,.13),front(.607,1.024),front(-.607,1.024),0xe9f9ee,[.89,.94,1.22,1.28])
+    }
+    art.box(s,hall+1.055,d,1.26,.051,.123,steel)
   }
   release.push(mountKeilaDirectory(group,directory,([u,h,v])=>m.world([mapS+v,hall+h,mapCentre-m.sign*u]),mapWidth))
   const flights=new Group()
@@ -753,7 +845,8 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   group.add(flights)
   release.push(glass.finish(group,.68),signs.finish(group),...[solid,art,stairs,concrete,shaftRoof,ceiling,info,lining].map(o=>o.finish(group)))
   const reflection=liftReflection(station)
-  const landings={shaftS,hall,deck,reflection,directory}
+  const washPlane:Point=[north?hallEnd(mid)-.142:washS+.142,mid,hallEnd(mid+1)-hallEnd(mid)]
+  const landings={shaftS,hall,deck,high,reflection,directory,washPlane}
   reflectGrille(group,grille,m.axis,m.sign,m.at(0),'glass',landings)
   release.push(floor.finish(group))
   reflectGrille(group,grille,m.axis,m.sign,m.at(0),'stone',landings)
@@ -778,13 +871,12 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       }
       if(Math.abs(y-hall)>.2)return false
       const [s,d]=m.local([x,z])
-      if(s>=42&&s<=54&&(d<near+.38||d>far-.24||s>53.74&&Math.abs(d-link)>1.75))return true
+      if(s>=42&&d>=near&&d<=far&&s<=hallEnd(d)&&(d<near+.38||d>far-.24||s>hallEnd(d)-.32&&Math.abs(d-link)>1.75))return true
       if(!north&&s>24&&s<24.34&&d<upper.start)return true
-      if(north){
-        if(s<corner+.22&&s>24&&d>lower.end-.18&&d<upper.start+.19)return true
-        if(s>corner&&s<glassFront&&d>lower.end-.38&&d<lower.end+.15)return true
-        if(s>corner&&s<glassFront+.27&&Math.abs(d-lower.centre)>(s>leafEnd-.24?1.38:1.9)&&Math.abs(d-lower.centre)<2.33)return true
-      }
+      if(north&&s>=42&&s<42+panelsWide*1.26+.22&&Math.abs(d-parapet)<.275)return true
+      if(north&&s<corner+.22&&s>24&&d>lower.end-.18&&d<upper.start+.19)return true
+      if(s>returnS&&s<glassFront&&d>lower.end-.38&&d<lower.end+.15)return true
+      if(s>returnS&&s<glassFront+.27&&Math.abs(d-lower.centre)>(s>leafEnd-.24?1.38:1.9)&&Math.abs(d-lower.centre)<2.33)return true
       return (Math.abs(s-mapS)<.336&&Math.abs(d-mapCentre)<mapWidth/2+.33)||blockers.some(([u,v])=>Math.hypot(u-x,v-z)<.64)||
         validators.some(([u,v])=>Math.hypot(u-x,v-z)<.4)
     },

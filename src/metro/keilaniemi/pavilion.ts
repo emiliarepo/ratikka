@@ -25,7 +25,11 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,hig
   const body=new Batch(p=>p),faces=new Batch(p=>p,atlas)
   const doorFrame=new Batch(([u,h,v])=>frame(u,h,v))
   const glass:number[]=[]
-  const paving=keilaStone(),tiles=new Batch(p=>p,paving,undefined,p=>{
+  const paving=keilaStone(!!lobby),tiles=new Batch(p=>p,paving,undefined,p=>{
+    if(lobby&&opening){
+      const [s,d]=opening.local([x+p[0],z+p[2]])
+      return [s/4.8,d/4.8]
+    }
     const {u,v}=view(p)
     return [u/4.8,v/4.8]
   })
@@ -79,8 +83,12 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,hig
           bar(A,a,.054,stripe)
           bar(a,b,.055,frameEdge)
           bar(A,B,.046,stripe)
-          if(main&&Math.abs(mid.u)>6&&k%5<2)bar(k%2===0?A:B,k%2===0?b:a,.105,0x293033)
-          if(lobby&&k>0&&k%3===0)body.box(A[0]-.21*forward[0],0,A[2]-.21*forward[1],.295,glassTop,.295,0xb4afa8)
+          if(main&&Math.abs(mid.u)>(lobby?9:6)&&k%5<2)bar(k%2===0?A:B,k%2===0?b:a,.105,0x293033)
+          if(lobby&&k>0&&k%3===0){
+            const x=A[0]-.21*forward[0],z=A[2]-.21*forward[1]
+            body.box(x,0,z,.371,glassTop,.376,0xc0b29f)
+            body.box(x,0,z,.389,.132,.394,0x78736d)
+          }
           if(main)bar(flat(A[0],2.83,A[2]),flat(B[0],2.83,B[2]),.072,0x353639)
           if(high)bar(flat(A[0],1.22,A[2]),flat(B[0],1.22,B[2]),.019,0x718089)
         }else{
@@ -139,7 +147,7 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,hig
   for(const section of slab){
     const outline=section.map(p=>new Vector2(p[0],p[2]))
     for(const [a,b,c] of ShapeUtils.triangulateShape(outline,[]))
-      tiles.quad(section[a],section[b],section[c],section[c],lobby?0x57534f:0x8a8580,[.91,1.08,1.04,1.04])
+      tiles.quad(section[a],section[b],section[c],section[c],lobby?0x6a6867:0x8a8580,[.91,1.08,1.04,1.04])
   }
   if(main){
     const v=shell.label==='A'?[-.3,1.6]:[3.1,-3.3]
@@ -229,7 +237,10 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,hig
   const glazing=new Mesh(paneGeo,paneMat);glazing.name='Keilaniemi triangular street glass';glazing.renderOrder=1
   site.add(glazing)
   const releases=[body.finish(site),doorFrame.finish(site),faces.finish(site),front,tiles.finish(site)]
-  if(lobby)reflectGrille(site,lobby.grille,cross,1,[0,0],'lobby')
+  if(lobby&&opening){
+    const [s,d]=opening.local([x,z]),[u,v]=opening.local([x+cross[0],z+cross[1]])
+    reflectGrille(site,lobby.grille,cross,1,[0,0],'lobby',{street:[u-s,v-d,shell.label==='A'?1:-1]})
+  }
   if(mesh)releases.push(mesh.finish(site))
   return ()=>{paving.dispose();paneGeo.dispose();paneMat.dispose();releases.forEach(done=>done())}
 }

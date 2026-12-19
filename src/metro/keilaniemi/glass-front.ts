@@ -45,12 +45,13 @@ export function glassFront(site:Group,doorFrame:Batch,frame:(u:number,h:number,v
     labels.quad([left,lintel,-.141],[right,lintel,-.141],[right,head,-.141],[left,head,-.141],
       0xffffff,undefined,1,159/240,.5/240)
     doorFrame.box(u,lintel-.041,-.23,2*span+.38,.044,.23,0xffefb9)
-    doorFrame.box(u,-.029,-.27,span*2+.52,.034,1.53,0x866444)
+    doorFrame.box(u,-.029,-.27,span*2+.52,.034,1.53,0x494649)
     const mat=(k:number,t:number):Point=>[u+k*(span+.24),.006,t]
     for(const k of [-1,1]){
-      doorFrame.quad(mat(0,-1.03),mat(k,-1.03),mat(k,.41),mat(0,.41),0xffbd63,[.43,.09,.19,1.04])
+      doorFrame.quad(mat(0,-1.03),mat(k,-1.03),mat(k,.41),mat(0,.41),0xc2bbb0,[.51,.27,.39,1.24])
     }
-    for(let i=0;i<19;i++)doorFrame.box(u,.007,-.96+i*.077,2*span+.51,.003,.012,0x886840)
+    for(let i=0;i<37;i++)doorFrame.box(u,.007,-.996+i*.038,2*span+.51,.003,.009,0x35373a)
+    for(let i=-12;i<=12;i++)doorFrame.box(u+i*.118,.008,-.31,.009,.003,1.42,0x8f8c88)
     doorFrame.box(u,head,.033,.055,4.95-head,.07,steel)
     for(const k of [-1,1]){
       const pillar=u+k*half

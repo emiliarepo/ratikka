@@ -48,4 +48,4 @@ export function glazedVestibule(north:boolean,door:StreetThreshold){
 }
 export type GlazedVestibule=ReturnType<typeof glazedVestibule>
 
-export const islandOpenings={bank:-1.2,divider:4.4,lift:platformLifts.end,panels:[-1.11,2.4,4.4,platformLifts.end-.09]} as const
+export const islandOpenings={bank:-1.2,divider:4.4,lift:platformLifts.end,panels:[-1.11,2.4,4.4,7.27,platformLifts.end-.09]} as const
