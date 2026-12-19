@@ -1,6 +1,5 @@
 import {westRoomFit} from './access/native-west.js'
 import {AALTO} from './aalto/layout.js'
-import {tapiolaH} from './tapiola/h-route.js'
 import {nativeRuoholahtiFrame} from './access/native-ruoholahti-area.js'
 import {ruoholahtiStreetStation} from './west/ruoholahti-street.js'
 import {mountedSourceSornainenA,sornainenAStation} from './access/source-sorn-a.js'
@@ -16,7 +15,6 @@ import {cityRevision,metroSource} from '../core/city-url.js'
 import type {LocalHertsiWalkLeaf} from './access/local-hertsi-walk.js'
 import {tapiolaId} from './tapiola/layout.js'
 import {startNativeDoorEye} from './access/native-door-eye.js'
-import {isKeilaGNativePassageMouth} from './keilaniemi/g-native-source.js'
 import {universityNativeFrame} from './central/university-native-frame.js'
 import {universityStation} from './central/university-public-fit.js'
 import {drawMetroInNativeStage} from './access/native-stage-frame.js'
@@ -28,12 +26,12 @@ import {kamppiStation} from './kamppi/east-fit.js'
 import {hakaniemiNativeFrame,hakaniemiNativeStation} from './east/hakaniemi-native-frame.js'
 import {KEILA_A} from './keilaniemi/geometry.js'
 import {localKeilaAApproach} from './keilaniemi/a-approach.js'
-import {centralBankContains,centralBankCut,centralLiftCuts,centralBankStation,createMappedCentralBank} from './central/mapped-bank.js'
+import {centralBankStation,createMappedCentralBank} from './central/mapped-bank.js'
 import {eastAccess} from './east-access/contract.js'
 import {eastStation} from './east-access/geometry.js'
 import * as T from 'three'
 import {clamp} from '../core/route.js'
-import {stationWalk} from './access/street-portal.js'
+import {stationRooms} from './access/station-rooms.js'
 import type {Point} from './stations/frame.js'
 import {createBores} from './bore/index.js'
 import {createCrowd} from './crowd/index.js'
@@ -44,7 +42,7 @@ import {metroCamera} from './camera.js'
 import {createExchange} from './exchange/index.js'
 import {metroFleet} from './fleet.js'
 import {createMetroSound} from './sound/index.js'
-import {MetroJourney,type MappedStationWalk} from './journey.js'
+import {MetroJourney} from './journey.js'
 import type {MetroService} from './service.js'
 import type {MetroData} from './data.js'
 import type {Stage} from '../view/stage.js'
@@ -95,37 +93,12 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const key=new T.DirectionalLight(0xfff3dd,2.08)
   key.position.set(6,7,-4)
   const quality=settings.quality>0?'high':'light'
-  // Unpublished loopback QA corridor. Mainline gameplay continues to use
-  // its legacy entrances until the shared hall and surface fit is verified.
   const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
   const flags=new URLSearchParams(location.search)
   const street=stage.streetAccess,central=stage.centralStreet
   const bank=central?.bank??(local&&flags.has('qa')&&flags.has('central-bank')?createMappedCentralBank(quality,true):undefined)
   if(bank&&!central)layer.add(bank.group)
-  const mappedWalks=new Map<string,MappedStationWalk>(),openings=new Map<string,T.Plane[][]>()
-  if(bank)openings.set(centralBankStation,[centralBankCut(),...bank.through?centralLiftCuts():[]])
-  for(const station of data.stations){
-    const eastRoom=stage.sourceEast?.room(station.id)
-    if(eastRoom){
-      mappedWalks.set(station.id,eastRoom)
-      continue
-    }
-    // G's capability proves only the original pavement sill. Putting its
-    // bounded contact in MappedWalk would intercept the existing passage's
-    // last step (and strand the player just off the original island).
-    const doors=street?.portals.componentsAt(station.id).filter(d=>!isKeilaGNativePassageMouth(d)&&(d.entrance!==tapiolaH||!!d.contact.advanceCarrier))??[]
-    const core=station.id===centralBankStation?bank:undefined
-    const walk=stationWalk(doors,core&&{contact:core.contact,contains:centralBankContains})
-    if(walk)mappedWalks.set(station.id,walk)
-    for(const door of [...doors].reverse()){
-      const extra=door.additionalStationRoomCuts?.()??[]
-      if(door.stationRoomCut||extra.length){
-        const cuts=openings.get(station.id)??[]
-        if(door.stationRoomCut)cuts.push(door.stationRoomCut())
-        openings.set(station.id,[...cuts,...extra])
-      }
-    }
-  }
+  const {mappedWalks,openings}=stationRooms(data.stations,street?.portals,bank,stage.sourceEast?.room)
   const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
   const publicAalto=!!westRoomFit(street?.portals,stage.scene,data,AALTO)
   const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations,

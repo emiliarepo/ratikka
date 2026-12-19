@@ -95,7 +95,7 @@ export function kurviWalk(strips:readonly Passage[],apron:SornainenNorthApron,ca
       }
     },
     ownsFloor:at=>owns(at)||apron.contains(at)||!!carAt(at)||slopeAt(at),
-    canSave:at=>(owns(at)||apron.contains(at))&&!carAt(at)&&inclines.every(c=>c.contact.canSave!(at)),
+    canSave:at=>!carAt(at)&&inclines.every(c=>c.contact.canSave!(at)),
   }
   function streetMove(from:Point,x:number,z:number){
     for(const {at,axis,y,door} of entries.slice(2)){

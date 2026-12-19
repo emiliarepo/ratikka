@@ -126,9 +126,10 @@ export function stationWalk(doors:readonly StreetPortal[],core?:Pick<StreetGeome
   for(const d of [...doors].reverse())contact=contact?joinStationContact(d.contact,contact):d.contact
   if(!contact)return
   const decks=doors.filter(d=>d.platformDeckAt)
+  const barriers=doors.filter(d=>d.blocksNativePlatformAt)
   return {contact,contains:(at:Point)=>!!core?.contains(at)||doors.some(d=>d.contains(at)),
-    ...(decks.length?{platformDeckAt:(at:Point)=>decks.map(d=>d.platformDeckAt!(at)).find(d=>d!==undefined),
-      blocksNativePlatformAt:(at:Point)=>decks.some(d=>d.blocksNativePlatformAt?.(at))}:{})}
+    platformDeckAt:decks.length?(at:Point)=>decks.map(d=>d.platformDeckAt!(at)).find(d=>d!==undefined):undefined,
+    blocksNativePlatformAt:barriers.length?(at:Point)=>barriers.some(d=>d.blocksNativePlatformAt!(at)):undefined}
 }
 
 // A public door is not an alias for a label in the packed game. New
