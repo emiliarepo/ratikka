@@ -121,7 +121,7 @@ function pattern(surface:'water'|'gneiss'|'floor'){
 }
 
 export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof exitBoard>[3],
-  aisle:{floor:number;liftWall:number;liftToe:number;landing:number}){
+  aisle:{floor:number;liftWall:number;liftToe:number;landing:number;upper:number;liftBack:number;apronEnd:number;wcWall:number;wcSide:number;liftR:number}){
   const floor=pattern('floor'),wall=pattern('gneiss'),wave=pattern('water')
   const paving=new Batch(world,floor,undefined,([s,y,d])=>[d/4.2,s/3.6+(y===aisle.landing?16:0)])
   const stone=new Batch(world,wall,undefined,([s,y,d])=>[(s+d)/3.3,y/3.3])
@@ -219,15 +219,17 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
       float base = smoothstep(.02,.76,length(max(vec2(0.),kiosk)));
       float col = min(length(p-vec2(3.52,-5.43)),length(p-vec2(3.52,2.1)));
       col = min(col,min(length(p-vec2(2.12,-10.51)),length(p-vec2(6.04,-18.96))));
-      col = min(col,min(length(p-vec2(-13.11,-12.1)),length(p-vec2(6.9,-8.7))));
+      col = min(col,length(p-vec2(-13.11,-12.1)));
       col = mix(col,length(p-vec2(6.07,-12.1)),floorLevel);
       float reader = min(abs(p.y-1.83),min(abs(p.y),min(abs(p.y+1.8),abs(p.y+3.52))));
       float stand = smoothstep(.14,.55,length(vec2(p.x-1.23,reader)));
-      vec2 lift = max(abs(p-vec2(-9.9,-5.76))-vec2(4.14,2.1),vec2(0.));
+      vec2 lift = max(abs(p-vec2(${((aisle.upper+aisle.liftBack)/2).toFixed(2)},-5.76))-vec2(${((aisle.upper-aisle.liftBack)/2).toFixed(2)},2.1),vec2(0.));
       vec2 ticket = max(abs(p-vec2(-9.81,-12.46))-vec2(.52,.38),vec2(0.));
       float shade = min(stand,min(base,smoothstep(.19,.89,col)));
       shade = min(shade,smoothstep(.01,.85,min(length(lift),length(ticket))));
-      shade = min(shade,smoothstep(.01,.72,8.5-p.x));
+      float wc = min(p.y-(${aisle.liftR.toFixed(2)}),${aisle.wcSide.toFixed(2)}-p.y);
+      float end = mix(8.5,${aisle.wcWall.toFixed(2)},(1.-floorLevel)*smoothstep(.0,.32,wc));
+      shade = min(shade,smoothstep(.01,.72,end-p.x));
       vec2 stair = max(abs(p-vec2(-3.71,-16.95))-vec2(4.31,1.1),vec2(0.));
       float shadow = smoothstep(.02,.34,length(stair));
       float dots = pow(.5+.5*cos(p.x*19.635),4.);
@@ -235,12 +237,12 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
       float sun = smoothstep(.03,.13,abs(mod(p.x-.54*p.y,1.51)-.755));
       sun *= smoothstep(.1,.37,p.y-paneD)*(1.-smoothstep(-15.3,-12.1,p.y));
       sun *= smoothstep(.08,.38,abs(p.y-paneD-2.37));
-      float pool = 1.-smoothstep(.25,1.62,abs(p.x+5.25));
+      float pool = 1.-smoothstep(.25,1.62,abs(p.x-(${(aisle.upper+.55).toFixed(2)})));
       pool *= 1.-smoothstep(1.84,2.47,abs(p.y+5.76));
       float spot = 1.-smoothstep(.12,1.74,abs(p.y+12.07));
       spot *= 1.-smoothstep(4.75,6.12,abs(p.x+6.07));
       vec2 reflected = p+ray*(2.62+noise*.32);
-      float liftSign = (1.-smoothstep(.05,.81,abs(reflected.x+5.54)))*(1.-smoothstep(1.7,2.34,abs(reflected.y+5.76)));
+      float liftSign = (1.-smoothstep(.05,.81,abs(reflected.x-(${(aisle.upper+.29).toFixed(2)}))))*(1.-smoothstep(1.7,2.34,abs(reflected.y+5.76)));
       float wallSign = (1.-smoothstep(.04,.54,abs(reflected.y+12.07)))*(1.-smoothstep(2.34,2.75,abs(reflected.x+5.66)));
       outgoingLight *= .62+1.23*covered;
       outgoingLight += vec3(.028,.045,.086)*seaLight+vec3(.074,.086,.099)*sun;
@@ -266,7 +268,7 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
       vec2 lamp = abs(fract(at/vec2(1.28,1.04))-.5);
       float light = (1.-smoothstep(.20,.33,lamp.x))*(1.-smoothstep(.015,.085,lamp.y));
       float side = smoothstep(.01,.12,min(at.y,4.16-at.y));
-      float visible = step(at.x,.0)*step(-23.,at.x)*step(ceiling,40.)*side*factor;
+      float visible = step(at.x,.0)*step(${(aisle.apronEnd-aisle.liftToe).toFixed(2)},at.x)*step(ceiling,40.)*side*factor;
       outgoingLight += visible*(.28*light+vec3(.11,.11,.08));
       outgoingLight *= .8+.19*smoothstep(.04,.74,${wall?'min(p.y,3.96-p.y)':'min(p.y+7.84,-3.68-p.y)'});
       float edge = smoothstep(.0,.6,abs(lateral-2.08));
