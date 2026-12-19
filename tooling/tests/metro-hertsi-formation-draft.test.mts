@@ -4,9 +4,11 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {DoubleSide,FrontSide,Mesh,MeshLambertMaterial} from 'three'
+import {DoubleSide,FrontSide,Group,Mesh,MeshLambertMaterial,Scene} from 'three'
 import {Ground,hydrate} from '../web/core/spatial.js'
-import {hertsiFormationDraftContract as study,prepareHertsiFormationDraft} from '../web/metro/hertsi/formation-draft.js'
+import {hertsiFormationDraftContract as study,prepareHertsiFormationDraft,prepareHertsiFormationFit} from '../web/metro/hertsi/formation-draft.js'
+import {prepareLocalHertsiArt} from '../web/metro/access/local-hertsi-art.js'
+import type {MetroReleaseFiles} from '../web/metro/east-access/release.js'
 import {herttaMeshes} from '../web/metro/hertsi/formation-data/csg.js'
 import {backedDryTail} from '../web/metro/hertsi/formation-data/dry.js'
 import {reproduceHertsiFormationCSG} from '../qa/hertsi-formation-reproduce.mjs'
@@ -136,4 +138,44 @@ test('readable two-channel/Lip CSG plan regenerates all three exact render-only 
   assert.deepEqual(got.map(o=>[o.owner,o.faces,o.upperFacesRetained]),[
     ['b740114',319,104],['b743328',52,10],['b743764',124,45],
   ])
+})
+
+
+test('current checked inventory needs no legacy companion and fails on a wrong tile digest',{skip:!archive},async()=>{
+  const companion='a'.repeat(64)
+  const index={...value('release.json'),'metro-world.rc':companion}
+  const loaded:string[]=[]
+  await prepareHertsiFormationFit(index,async name=>{loaded.push(name);return role(name)})
+  assert.deepEqual(loaded.sort(),['city.json','metro.rc',...keys].sort())
+  await assert.rejects(()=>prepareHertsiFormationFit({...index,[keys[0]]:companion},async name=>role(name)),
+    /wrong tile owner/)
+})
+
+test('normal Stage does not draw Herttoniemi retaining art for a prefetched or evicted owner',{skip:!archive},async()=>{
+  const scene=new Scene(),layer=new Group()
+  layer.name='landmarks'
+  scene.add(layer)
+  const art=await prepareLocalHertsiArt({checked:async (name:string)=>role(name)} as MetroReleaseFiles,
+    ()=>role('release.json'),scene,{},async tile=>tile)
+  const {group}=art.mount(layer)
+  const fit=await Promise.all(keys.map(async key=>art.fitTile(hydrate(value(key)))))
+  const resident=new Map<string,typeof fit[number]>()
+  const visible=()=>group.children.filter(p=>p.visible).map(p=>p.name)
+  art.updateResident(resident)
+  assert.deepEqual(visible(),[])
+  resident.set(fit[0].key,fit[0])
+  art.updateResident(resident)
+  assert.deepEqual(visible(),['b740114'])
+  resident.set(fit[1].key,hydrate(value(keys[1]))) // same key but no fitted owner
+  art.updateResident(resident)
+  assert.deepEqual(visible(),['b740114'])
+  resident.set(fit[1].key,fit[1])
+  art.updateResident(resident)
+  assert.deepEqual(visible(),['b740114','b743328','b743764','dry','connector','slit'])
+  resident.delete(fit[0].key)
+  art.updateResident(resident)
+  assert.deepEqual(visible(),['b743328','b743764','dry','connector','slit'])
+  resident.clear()
+  art.updateResident(resident)
+  assert.deepEqual(visible(),[])
 })

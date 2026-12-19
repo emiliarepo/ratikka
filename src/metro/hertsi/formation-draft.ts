@@ -82,12 +82,20 @@ function artPlan(){
 /** Verifies the stable audited archive rather than consuming a witness-only
  * city companion. All art stays detached. Does not mount or grant anything. */
 export async function prepareHertsiFormationDraft(read:(role:Role)=>Promise<ArrayBuffer>){
-  const exact=async (role:Role,digest:string)=>{
+  const indexBytes=await read('release.json')
+  demand(await releaseHash(indexBytes)===C.sourceArchive,'wrong immutable release.json')
+  return prepareHertsiFormationFit(JSON.parse(new TextDecoder().decode(indexBytes)),read)
+}
+
+/** A render-only recipe over checked source roles. Production supplies its
+ * verified current inventory, rather than manufacturing an old archive header. */
+export async function prepareHertsiFormationFit(index:Readonly<Record<string,string>>,
+  read:(role:Exclude<Role,'release.json'>)=>Promise<ArrayBuffer>){
+  const exact=async (role:Exclude<Role,'release.json'>,digest:string)=>{
     const bytes=await read(role)
     demand(await releaseHash(bytes)===digest,'wrong immutable '+role)
     return bytes
   }
-  const index=JSON.parse(new TextDecoder().decode(await exact('release.json',C.sourceArchive)))
   demand(herttaMeshes.world===C.sourceArchive&&herttaMeshes.manifest===C.manifest&&herttaMeshes.metro===C.metro&&
     herttaMeshes.tiles.map(t=>t.key).join()===knownSites.join()&&index['city.json']===C.manifest&&index['metro.rc']===C.metro,
     'unexpected source contract')
@@ -134,7 +142,7 @@ export async function prepareHertsiFormationDraft(read:(role:Role)=>Promise<Arra
   demand(witness.size===Object.keys(partPins).length,'lining geometry missing')
   function makeLining(){
     const root=new Group(),meshes:Mesh<BufferGeometry,MeshLambertMaterial>[]=[]
-    root.name='Detached Herttoniemi fitted formation (estimate)'
+    root.name='Herttoniemi retaining surfaces (modelled)'
     for(const [owner,shapes] of parts){
       const art=new Group();art.name=owner;root.add(art)
       for(const shape of shapes){

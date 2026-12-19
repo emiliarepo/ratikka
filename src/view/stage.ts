@@ -367,7 +367,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     metro,portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>components.map(d=>d.terrainCut(x,z,size)).join('')+
       (market?.terrainCut(x,z,size)??'')+(keilaCut?.(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):'')+(fFit?keilaFTerrainCut(x,z,size):'')+(aaltoA?aaltoATerrainCut(x,z,size):'')+(bTerrain?.(x,z,size)??'')+(southCut?.(x,z,size)??''):undefined,
     portals?[...new Set(doors.flatMap(d=>d.replaces??[]))]:undefined,
-    localCorridor||keilaCut||gFit||fFit||bLayout||market||portals&&components.some(d=>d.fitTile)?async tile=>{
+    localCorridor||sourceHertsi||keilaCut||gFit||fFit||bLayout||market||portals&&components.some(d=>d.fitTile)?async tile=>{
       const fitted=portals?await portals.fitTile(tile):tile
       const a=keilaCut?fitKeilaAWallTile(fitted):fitted
       const g=localCorridor?localCorridor.keilaG.fitTile(a):gFit?fitKeilaGWallTile(a):a
@@ -554,6 +554,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     eye.getWorldDirection(forward)
     outdoor.night=sky.update(outdoor,eye,forward,lighting(eye.position,dt,false),dt)
     city.update(eye,forward,outdoor)
+    ;(localCorridor?.hertsi??sourceHertsi)?.updateResident(city.ground.tiles)
     details.update(outdoor)
     track.update(eye,outdoor)
     if(draw){
@@ -653,6 +654,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
     const mirror=settings.reflections&&wet
     city.update(camera,forward,ctx,heavyAdvance)
+    ;(localCorridor?.hertsi??sourceHertsi)?.updateResident(city.ground.tiles)
     const tileBuilt=city.busy
     details.update(ctx)
     track.update(camera,ctx)
