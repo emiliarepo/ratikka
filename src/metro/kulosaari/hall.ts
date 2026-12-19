@@ -1,9 +1,10 @@
 import type {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {destinationList,paint} from '../stations/finishes.js'
 import type {plan} from './native-lobby.js'
-import {clockFace,departureBoard,hallDetails,paving} from './panels.js'
+import {clockDial} from '../displays/index.js'
+import {hallDetails,paving} from './panels.js'
 
 const steel=0x9ca5a7,trim=0xc3c6c1,ink=0x252b30,light=0xfffaeb,white=0xe6e5df
 export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world:(at:Point)=>Point,island:number){
@@ -267,10 +268,12 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   }
   plate(door+.32,hi+2.312,.15,-1,0,3.91,.427,['A','Ukko-Pekan porras','Ukko-Pekkas trappstig','↓'])
   plate(door-.118,hi+2.312,.15,1,0,3.91,.427,'platform')
+  let face:CanvasRenderingContext2D|undefined,minute=-1
   const board=typeof document==='undefined'?undefined:paint(768,672,c=>{
-    departureBoard(c,0,768,327,['M2   Tapiola / Hagalund','M1   Vuosaari / Nordsjö','M1   Kivenlahti / Stensvik','M2   Mellunmäki / Mellungsbacka'])
+    destinationList(c,0,768,327,['M2   Tapiola / Hagalund','M1   Vuosaari / Nordsjö','M1   Kivenlahti / Stensvik','M2   Mellunmäki / Mellungsbacka'])
     c.fillStyle='#24272a';c.fillRect(0,327,768,345)
-    clockFace(c,175,500,165)
+    face=c
+    clockDial(c,175,500,165,0)
     c.fillStyle='#fff';c.font='bold 76px Arial';c.fillText('WC',410,460)
     c.font='47px Arial';c.fillText('Esteetön',410,529);c.fillText('Tillgänglig',410,586)
   })
@@ -287,5 +290,14 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   }
   screens.quad([7.91,lo+1.59,-2.704],[8.39,lo+1.59,-2.704],[8.39,lo+2,-2.704],[7.91,lo+2,-2.704],0xffffff)
   const dispose=[stone.finish(root),signs.finish(root),screens.finish(root),panels.finish(root)]
-  return ()=>{dispose.forEach(f=>f());tile?.dispose();board?.dispose();artwork?.dispose()}
+  return {
+    update(clock:number){
+      const now=Math.floor(clock/60)
+      if(!face||!board||minute===now)return
+      minute=now
+      clockDial(face,175,500,165,minute)
+      board.needsUpdate=true
+    },
+    dispose(){dispose.forEach(f=>f());tile?.dispose();board?.dispose();artwork?.dispose()}
+  }
 }

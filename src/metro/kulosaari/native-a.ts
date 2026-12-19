@@ -151,7 +151,7 @@ export function createKulosaariNativeA(ground:Ground,station:Station):StreetPort
     advanceSupport:lobby.advanceSupport,
     interaction:lobby.interaction,
     ownsFloor(at){return cachedDeck(at)===undefined&&(lobby.movingFloor(at,at[0],at[2])??lobby.witness.renderedFloor(at,at[0],at[2]))!==undefined},
-    canSave:()=>false,
+    canSave:lobby.canSave,
   }
   const contains=(p:Point)=>{
     const [s,d]=lobbyLocal([p[0],p[2]])

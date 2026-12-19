@@ -14,6 +14,16 @@ export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>voi
   return map
 }
 
+export function destinationList(c:CanvasRenderingContext2D,y:number,w:number,h:number,lines:string[]){
+  const pane=c.createLinearGradient(0,y,0,y+h)
+  pane.addColorStop(0,'#1c3465');pane.addColorStop(.24,'#0c2255');pane.addColorStop(1,'#081638')
+  c.fillStyle=pane;c.fillRect(0,y,w,h)
+  c.fillStyle='#d7edff';c.textAlign='left';c.textBaseline='middle'
+  const step=h/lines.length
+  c.font='bold '+Math.round(step*.66)+'px Arial'
+  lines.forEach((s,i)=>c.fillText(s,w*.025,y+(i+.5)*step,w*.94))
+}
+
 export function nameplate(fi:string,sv:string){
   if(typeof document!=='undefined')return paint(1024,96,c=>stationName(c,0,96,fi,sv))
 }
