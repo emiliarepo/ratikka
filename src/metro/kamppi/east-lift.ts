@@ -1,7 +1,7 @@
 import {CanvasTexture,Group,Plane,SRGBColorSpace,Vector3} from 'three'
 import {paint} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {verticalLift} from '../access/vertical-lift.js'
+import {servedLift} from '../access/vertical-lift.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {eastLevel,eastPlatform,narinkkaAxis,narinkkaLocal,narinkkaWorld} from './east-fit.js'
 import {eastLiftAperture as aperture,eastLiftBody as body,eastLiftDepth as depth,eastLiftFace as face,
@@ -14,29 +14,12 @@ const sill=.23,callU=(eastLiftU+eastOtherLiftU)*.5
 const steel=0x888f90,trim=0x9ca09b,shade=0x383c3d,wall=0xd6d2c4,yellow=0xcab164
 const levelAt=(y:number)=>stops.find(i=>Math.abs(y-deck[i])<.13)
 const outside=(v:number,f:Stop)=>f===2?rear-v:v-face
-function throughCar(){
-  let pair:readonly [Stop,Stop]=[0,1],motion=verticalLift([eastLevel,eastPlatform],0,18.8)
-  function state(){
-    const q=motion.state(),level=pair[q.level]
-    return {...q,level,doors:stops.map(i=>i===level?q.doors[q.level]:0)}
-  }
-  function request(to:Stop){
-    const from=state()
-    if(from.phase!=='ready'||from.level===to)return false
-    const down=deck[to]<from.y
-    pair=down?[from.level,to]:[to,from.level]
-    const [high,low]=pair.map(i=>deck[i])
-    motion=verticalLift([high,low],down?0:1,18.8*(high-low)/(eastLevel-eastPlatform))
-    return motion.request(down?1:0)
-  }
-  return {state,step:(dt:number)=>motion.step(dt),request}
-}
 export function createNarinkkaMetroLift(u0=eastLiftU){
   const partner=u0===eastOtherLiftU
   const box=(u:number,v:number,pad=0)=>Math.abs(u-u0)<width+pad&&Math.abs(v-v0)<depth+pad
   const group=new Group(),cab=new Group(),free:(()=>void)[]=[]
   group.name=partner?'Kamppi D · west car · E ↔ K ↔ M':'Kamppi D · KP-030-H H72153 · E ↔ K ↔ M';cab.name=partner?'West cabin':'H72153 actual moving cabin';group.add(cab)
-  const lift=throughCar()
+  const lift=servedLift([eastLevel,eastPlatform],0,18.8,eastLiftK)
   const local=([u,y,v]:Point)=>narinkkaWorld([u0+u,y,v0+v])
   const C=new Batch(local),D=new Batch(narinkkaWorld)
   C.box(0,-.074,0,2*width,.074,2*depth,0x777b78)

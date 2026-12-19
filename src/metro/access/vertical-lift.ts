@@ -36,3 +36,23 @@ export function verticalLift(floors:readonly [number,number],first:LiftFloor,tra
   }
   return {state,request,step}
 }
+
+export type LiftStop=LiftFloor|2
+export function servedLift(floors:readonly [number,number],first:LiftFloor,travel:number,middle?:number){
+  if(middle!==undefined&&!(middle>floors[1]&&middle<floors[0]))throw Error('Invalid intermediate lift landing')
+  let pair:readonly [LiftStop,LiftStop]=[0,1],motion=verticalLift(floors,first,travel)
+  function state(){
+    const r=motion.state(),level=pair[r.level],open=r.doors[r.level]
+    return {...r,level,doors:[level===0?open:0,level===1?open:0,level===2?open:0] as const}
+  }
+  function request(to:LiftStop){
+    const from=state(),y=to===2?middle:floors[to]
+    if(y===undefined||from.phase!=='ready'||from.level===to)return false
+    const down=y<from.y
+    pair=down?[from.level,to]:[to,from.level]
+    const span=travel*Math.abs(from.y-y)/(floors[0]-floors[1])
+    motion=verticalLift(down?[from.y,y]:[y,from.y],down?0:1,Math.max(2,span))
+    return motion.request(down?1:0)
+  }
+  return {state,request,step:(dt:number)=>{motion.step(dt);return state()}}
+}

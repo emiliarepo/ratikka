@@ -1,5 +1,5 @@
 import {Batch,type Point} from '../stations/frame.js'
-import {verticalLift,type LiftFloor} from './vertical-lift.js'
+import {servedLift,type LiftFloor} from './vertical-lift.js'
 import type {StationContact} from './walk-surface.js'
 import {Group} from 'three'
 
@@ -13,24 +13,14 @@ export function createLiftCar(spec:CarSpec){
   group.add(cab)
   const world=([x,y,z]:Point):Point=>[cx+x,y,cz+z]
   const steel=0x989d9b,trim=0xb0b5b4,bodywork=0x51585b,paper=0xf2e8ce
-  let motion=verticalLift(levels,spec.atBottom?1:0,spec.travel)
   const middle=spec.intermediate
   if(middle&&!(middle.y>levels[1]+2.7&&middle.y<levels[0]-2.7))throw Error('Insufficient clearance for intermediate landing')
   const sideAt=(y:number):LiftFloor=>Math.abs(y-levels[0])<.14?0:1
-  function request(y:number){
-    const from=motion.state()
-    if(!middle)return motion.request(sideAt(y))
-    if(from.phase!=='ready'||from.y===y)return false
-    const down=y<from.y
-    motion=verticalLift(down?[from.y,y]:[y,from.y],down?0:1,
-      Math.max(2,spec.travel*Math.abs(from.y-y)/(levels[0]-levels[1])))
-    return motion.request(down?1:0)
-  }
+  const motion=servedLift(levels,spec.atBottom?1:0,spec.travel,middle?.y)
+  function request(y:number){return motion.request(y===middle?.y?2:sideAt(y))}
   function state(){
     const r=motion.state()
-    if(!middle)return r
-    const level=sideAt(r.y),clear=r.doors[r.level]
-    return {...r,level,doors:[level===0?clear:0,level===1?clear:0] as const}
+    return {...r,doors:[r.doors[0],r.doors[1]+r.doors[2]] as const}
   }
   const mesh=new Batch(world),fixed=new Batch(world)
   mesh.box(0,-.045,0,2*width-.01,.045,2*depth+.01,0xa9aaa3)
@@ -94,7 +84,7 @@ export function createLiftCar(spec:CarSpec){
   function update(){
     const r=state()
     cab.position.y=r.y
-    outer.forEach((move,i)=>move(landings[i]===r.y?r.doors[r.level]:0))
+    outer.forEach((move,i)=>move(landings[i]===r.y?r.doors[sideAt(r.y)]:0))
     for(const f of [0,1] as const)inner[f](r.doors[f])
     group.updateMatrixWorld(true)
   }
