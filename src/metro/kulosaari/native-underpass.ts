@@ -5,7 +5,7 @@ import {concourseSigns} from '../access/concourse-signs.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
-import {information,paving} from './panels.js'
+import {information,paving,underpassFinish} from './panels.js'
 import {kulosaariA as A} from './source-plan.js'
 
 // Only called under the exact immutable Kulosaari A loopback profile.
@@ -108,16 +108,23 @@ export function nativeUnderpass(g:Ground){
     return [x,h,z]
   }
   const group=new Group(),b=new Batch(world),tile=paving()
+  const mortar=typeof document==='undefined'?undefined:paint(512,512,underpassFinish)
+  const concrete=new Batch(world,mortar,undefined,([s,y,l])=>[s/2.5,(y+l*.53)/2.5])
+  const asphalt=new Batch(world,mortar,undefined,([s,,l])=>[s/1.76,l/1.76])
   const stone=new Batch(world,tile,undefined,([s,,l])=>[s/2.4,l/2.4])
   group.name='Ukko-Pekan porras · public underpass and retained headspace'
   const light=(s:number)=>.37+.11*Math.cos((s-1.5)*Math.PI*.8)+
     .85*Math.max(0,1-Math.min(s,56.7-s)/8)+.53*Math.max(0,1-Math.abs(s-doorS)/4)
   const slab=(s:number,t:number,l:number,r:number,p:number,q:number)=>{
-    const shade=(h:number,d:number)=>light(h)*(1-.46*Math.max(0,Math.abs(d+.83)-3))*
-      (1+.11*Math.cos(d*Math.PI)*Math.cos((h-1.5)*Math.PI*.8))
-    const cycleway=r<split,paved=!cycleway&&(s<1.6||s>=42.9&&s<55.9),road=paved?stone:b
+    const shade=(h:number,d:number)=>{
+      const wall=1-.56*Math.max(0,Math.abs(d+.83)-3)
+      const spill=Math.max(0,1-Math.abs(h-doorS)/3)*Math.max(0,d*.27)
+      const bike=d>1.69&&h>1.6&&h<38.8?.16*(1+Math.cos((h-2.28)*Math.PI*2/1.47)):0
+      return wall*light(h)*(1+spill-bike+.13*Math.cos(d*Math.PI)*Math.cos((h-1.5)*Math.PI*.8))
+    }
+    const cycleway=r<split,paved=!cycleway&&(s<1.6||s>=42.9&&s<55.9),road=paved?stone:asphalt
     road.quad([s,floor(s,l),l],[t,floor(t,p),p],[t,floor(t,q),q],[s,floor(s,r),r],
-      paved?0xaea49a:cycleway?0x64666a:0x858585,[shade(s,l),shade(t,p),shade(t,q),shade(s,r)])
+      paved?0xa99e91:cycleway?0x78797e:0x98989a,[shade(s,l),shade(t,p),shade(t,q),shade(s,r)])
   }
   const ds=.40
   const {soffit,front,half}=transom
@@ -149,7 +156,7 @@ export function nativeUnderpass(g:Ground){
           return [base,Math.max(height+.075,base+Math.min(.62,run*.18))]
         }
         const [u,h]=wall(s,l),[v,j]=wall(t,r)
-        b.quad([s,u-.05,l],[t,v-.05,r],[t,j,r],[s,h,l],0x908b82,[.32,.32,1,1])
+        concrete.quad([s,u-.05,l],[t,v-.05,r],[t,j,r],[s,h,l],0xb0aaa2,[.32,.32,1,1])
         b.quad([s,h,l],[t,j,r],[t,j,r+k*.34],[s,h,l+k*.34],0xbcb9ae)
         b.quad([s,h,l+k*.34],[t,j,r+k*.34],[t,v-.4,r+k*.34],[s,u-.4,l+k*.34],0x898581)
       }
@@ -157,7 +164,7 @@ export function nativeUnderpass(g:Ground){
     }
     const bay=Math.abs((s+t)*.5-doorS)<half
     const l=bay?front:z,r=bay?front:d
-    b.quad([s,roof(s),l],[t,roof(t),r],[t,roof(t),c],[s,roof(s),a],0xb5b0a9,
+    concrete.quad([s,roof(s),l],[t,roof(t),r],[t,roof(t),c],[s,roof(s),a],0xc6beb3,
       [light(s),light(t),light(t)*.67,light(s)*.67])
     if(bay){
       b.quad([s,roof(s),front],[t,roof(t),front],[t,soffit,front],[s,soffit,front],0xc2bbb4,[.57,.54,.24,.25])
@@ -177,10 +184,12 @@ export function nativeUnderpass(g:Ground){
       if(sign&&s>=doorS-3.02001&&t<=doorS+3.02001)continue
       const l=sign?z:a,r=sign?d:c
       const base=floor(s,l),next=floor(t,r),k=sign?-1:1
-      b.quad([s,base,l],[t,next,r],[t,next+.27,r],[s,base+.27,l],0x777777,
+      concrete.quad([s,base,l],[t,next,r],[t,next+.27,r],[s,base+.27,l],0x818084,
         [light(s)*.35,light(t)*.35,light(t),light(s)])
-      b.quad([s,base+.27,l],[t,next+.27,r],[t,roof(t),r],[s,roof(s),l],0xbeb9b2,
-        [light(s)*.51,light(t)*.51,light(t)*1.14,light(s)*1.14])
+      concrete.quad([s,base+.27,l],[t,next+.27,r],[t,roof(t)-.29,r],[s,roof(s)-.29,l],0xd3cfc6,
+        [light(s)*.48,light(t)*.48,light(t)*1.18,light(s)*1.18])
+      concrete.quad([s,roof(s)-.29,l],[t,roof(t)-.29,r],[t,roof(t),r],[s,roof(s),l],0xd3cfc6,
+        [light(s)*1.18,light(t)*1.18,light(t)*.42,light(s)*.42])
       for(const h of [.28,1.42]){
         b.quad([s,base+h,l+k*.006],[t,next+h,r+k*.006],[t,next+h+.012,r+k*.006],[s,base+h+.012,l+k*.006],0x888684)
       }
@@ -199,15 +208,20 @@ export function nativeUnderpass(g:Ground){
     const [left,right]=corridorLimits(s)
     for(const l of [left+.035,right-.035]){
       if(l>0&&Math.abs(s-doorS)<3.15)continue
-      b.box(s,sectionFloor(l),l,.049,y-sectionFloor(l),.023,0x53504e)
+      b.box(s,sectionFloor(l),l,.025,y-sectionFloor(l),.023,0x53504e)
+      for(const h of [.46,1.22,2.01])b.box(s,sectionFloor(l)+h,l,.062,.047,.039,0x8c8987)
     }
   }
   const signs=concourseSigns(b,'Kulosaari','Brändö')
   const trim=0x9ca1a1,steel=0x3b4145
   for(const [s,k] of [[.65,1],[56.7,-1]]){
     const y=roof(s),[a,d]=corridorLimits(s),mid=(a+d)*.5
-    b.box(s,y,mid,.71,.64,d-a+1.07,0x93908d)
+    b.box(s,y,mid,.71,.64,d-a+1.07,0x656c6e)
     b.box(s,y+.55,mid,.83,.116,d-a+1.24,trim)
+    for(let i=0;i<10;i++){
+      const span=(d-a+1.07)/10
+      b.box(s-k*.36,y+.021,a-.535+span*(i+.5),.041,.522,span-.012,0x3e525b)
+    }
     b.box(s-k*.363,y+.11,mid,.019,.027,d-a+.97,steel)
     for(const l of [a-.255,d+.255]){
       b.box(s,sectionFloor(l)-.29,l,.71,y-sectionFloor(l)+.29,.53,0x9a9893)
@@ -216,7 +230,7 @@ export function nativeUnderpass(g:Ground){
     }
     const signL=.75
     b.box(s-k*.417,y+.018,signL,.138,.465,3.54,steel)
-    signs.face(xy(s-k*.493,signL),[u*k,v*k],y+.038,3.482,.418,'platform')
+    signs.face(xy(s-k*.493,signL),[u*k,v*k],y+.038,3.482,.418,{letter:'A',fascia:true,lift:true})
     const m=xy(s-k*.39,d-.065)
     b.box(s-k*.39,y+.536,d-.065,.062,.27,.059,trim)
     b.box(s-k*.39,y+.792,d-.065,.632,.64,.632,0xcd2c20)
@@ -259,7 +273,8 @@ export function nativeUnderpass(g:Ground){
   for(const s of [41.38,42.95])b.box(s,sectionFloor(2.897),2.897,.048,.89,.06,trim)
   const freeBoard=board.finish(group)
   const freeSigns=signs.finish(group)
-  const dispose=b.finish(group),release=stone.finish(group),mesh=eastMeshProbe(group)
+  const release=[b,stone,concrete,asphalt].map(batch=>batch.finish(group))
+  const mesh=eastMeshProbe(group)
   function move(from:Point,x:number,z:number){
     const [s,l]=sl(x,z),[a,c]=sl(from[0],from[2])
     if(s<start||s>end)return
@@ -284,6 +299,6 @@ export function nativeUnderpass(g:Ground){
       const [x,z]=xy(s,l)
       return {x,z,y:native(x,z).y}
     },
-    dispose(){group.removeFromParent();dispose();release();freeSigns();freeBoard();map?.dispose();tile?.dispose();group.clear()},
+    dispose(){group.removeFromParent();release.forEach(f=>f());freeSigns();freeBoard();map?.dispose();tile?.dispose();mortar?.dispose();group.clear()},
   }
 }

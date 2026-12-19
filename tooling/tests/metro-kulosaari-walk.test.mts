@@ -22,6 +22,13 @@ test('Kulosaari A connects both pavements, moving escalators and the through lif
   const station=data.stations.find(s=>s.id==='1000108')!
   const island=createKulosaari(station,'high',true),door=createKulosaariNativeA(ground,station)
   t.after(()=>{island.dispose();door.dispose()})
+  for(const [s,y] of [[plan.toe,plan.lower],[plan.head,plan.upper]]){
+    for(let d=1.54;d<2.45;d+=.015){
+      const [x,z]=room(s-.04,d)
+      const step=stationStep(door.contact,{x,y,z,bearing:0,pitch:0},...room(s,d))
+      assert.ok(step&&Math.abs(step[1]-y)<.002,'Continuous lift aisle beside the escalators at '+[s,d])
+    }
+  }
   const tile=ground.tiles.get('17_-11')!
   assert.notEqual(await fitKulosaariShell(tile),tile)
   for(const d of [-1.24,.39,1.97]){
@@ -63,17 +70,35 @@ test('Kulosaari A connects both pavements, moving escalators and the through lif
     const offset=direction?.26:-.26,side=plan.liftD+offset*.44
     const a=plan.axis+.8+offset*.5,b=plan.axis-.8+offset*.5
     const w=start(door,offset,direction,1.6,24005)
+    function resume(){
+      const before={...w.person}
+      w.resume()
+      assert.deepEqual(w.person,before)
+    }
     const junction=xy(doorway.s,.32)
     w.walk([junction,xy(direction?-5:65.75,.32),junction,room(-.89,-offset)])
     w.walk([room(1,-offset),room(8,0)])
     assert.equal(w.j.aboveMappedPlatform,true)
     assert.equal(w.j.canBoard(),false)
-    if(lift)w.walk([room(10,1.63),room(13,side),room(plan.liftS,side),8.6,room(25.5,side)])
-    else{
+    resume()
+    if(lift){
+      w.walk([room(10,1.63),room(13,side)])
+      assert.equal(door.contact.interaction?.(w.at())?.hint,'Lift ready')
+      w.go(room(plan.liftS,side))
+      assert.equal(w.j.save(),null)
+      w.walk([8.6,room(18,side)])
+      resume()
+      w.go(room(25.5,side))
+    }else{
       w.walk([room(13,a),room(16,a)])
+      resume()
       const y=w.person.y
       for(let i=0;i<100;i++)w.step()
       assert.ok(w.person.y>y+.38,'Up escalator carries a stationary rider')
+      if(direction===1){
+        w.go(room(11.5,a))
+        assert.ok(Math.abs(w.person.y-plan.lower)<.02)
+      }
       w.go(room(25.5,a))
     }
     const opening=.255+(direction?-1:1)*.86+offset*.55
@@ -95,9 +120,12 @@ test('Kulosaari A connects both pavements, moving escalators and the through lif
       w.walk([room(plan.liftS,side),8.6,room(13,side),room(10,1.63)])
     }else{
       w.walk([room(25.45,b),room(22,b)])
+      resume()
       const y=w.person.y
       for(let i=0;i<100;i++)w.step()
       assert.ok(w.person.y<y-.38,'Down escalator carries a stationary rider')
+      w.go(room(25.5,b))
+      assert.ok(Math.abs(w.person.y-plan.upper)<.02)
       w.walk([room(13,b),room(10,b)])
     }
     w.walk([room(8,0),room(.75,-offset),room(-1.7,-offset),xy(doorway.s,.32)])

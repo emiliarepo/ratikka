@@ -1,7 +1,7 @@
 import type {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {destinationList,paint} from '../stations/finishes.js'
+import {paint} from '../stations/finishes.js'
 import type {plan} from './native-lobby.js'
 import {clockDial} from '../displays/index.js'
 import {transom} from './native-underpass.js'
@@ -9,88 +9,123 @@ import {hallDetails,paving} from './panels.js'
 
 const steel=0x9ca5a7,trim=0xc3c6c1,ink=0x252b30,light=0xfffaeb,white=0xe6e5df
 export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world:(at:Point)=>Point,island:number){
-  const {toe,head,axis,lightwell,lower:lo,upper:hi,upperDoor:door,liftD,liftFront:front,liftBack:back}=p
+  const {toe,head,axis,apron,lightwell,lower:lo,upper:hi,upperDoor:door,liftD,liftFront:front,liftBack:back}=p
+  const gate=toe-apron-.96
   const box=solid.box.bind(solid)
   const signs=concourseSigns(solid,'Kulosaari','Brändö')
   function plate(s:number,y:number,d:number,ds:number,dd:number,w:number,h:number,text:Parameters<typeof signs.face>[5]){
     const [x,,z]=world([s,y,d]),[u,,v]=world([s+ds,y,d+dd])
     signs.face([x,z],[u-x,v-z],y,w,h,text)
   }
-  const artwork=typeof document==='undefined'?undefined:paint(1024,2176,hallDetails)
+  const atlasHeight=3328
+  const artwork=typeof document==='undefined'?undefined:paint(1024,atlasHeight,hallDetails)
   const panels=new Batch(world,artwork)
   function detail(s:number,y:number,d:number,ds:number,dd:number,w:number,h:number,row:number){
     const p=(u:number,v:number):Point=>[s+ds*w*u,y+v*h,d+dd*w*u]
     const end=row===8?2176:(row+1)*256
-    panels.quad(p(-.5,0),p(.5,0),p(.5,1),p(-.5,1),0xffffff,undefined,1,(end-row*256-4)/2176,1-(end-2)/2176)
+    panels.quad(p(-.5,0),p(.5,0),p(.5,1),p(-.5,1),0xffffff,undefined,1,(end-row*256-4)/atlasHeight,1-(end-2)/atlasHeight)
+  }
+  function grille(a:number,b:number,l:number,r:number,h:number){
+    const n=Math.ceil((r-l)/1.82)
+    for(let i=0;i<n;i++){
+      const u=l+(r-l)*i/n,v=l+(r-l)*(i+1)/n
+      panels.quad([a,h,u],[b,h,u],[b,h,v],[a,h,v],0xe8e8ed,[.55,.76,1,.84],(b-a)/4.91,380/atlasHeight,258/atlasHeight)
+    }
+  }
+  function lamp(s:number,h:number,d:number,r:number){
+    const rim=(i:number,y:number,radius:number):Point=>[s+radius*Math.cos(i*Math.PI/6),y,d+radius*Math.sin(i*Math.PI/6)]
+    for(let i=0;i<12;i++){
+      solid.quad(rim(i,h,r),rim(i+1,h,r),rim(i+1,h-.046,r),rim(i,h-.046,r),ink)
+      solid.quad(rim(i,h-.046,r),rim(i+1,h-.046,r),rim(i+1,h-.046,r*.76),rim(i,h-.046,r*.76),steel)
+      solid.quad(rim(i,h-.046,r*.76),rim(i+1,h-.046,r*.76),[s,h-.048,d],[s,h-.048,d],0xffe6c1,[1,1,1.7,1.7])
+    }
+  }
+  function post(s:number,h:number,d:number,r:number,height:number){
+    const rim=(i:number,y:number):Point=>[s+r*Math.cos(i*Math.PI/6),y,d+r*Math.sin(i*Math.PI/6)]
+    const shade=[.37,.91,1.4,.51,.28,1.39,.51,.31,1.6,.47,.68,1.28,.37]
+    for(let i=0;i<12;i++){
+      const a=shade[i],b=shade[i+1]
+      solid.quad(rim(i,h),rim(i+1,h),rim(i+1,h+height),rim(i,h+height),0xbab5af,[a*.46,b*.46,b,a])
+      solid.quad(rim(i,h+height),rim(i+1,h+height),[s,h+height,d],[s,h+height,d],trim)
+    }
   }
   const tile=paving()
   const stone=new Batch(world,tile,undefined,([s,,d])=>[s/2.4,d/2.4])
   function floor(a:number,b:number,l:number,r:number,y:number,c:number){
-    const n=Math.ceil((b-a)/.68),m=Math.ceil((r-l)/.66)
+    const n=Math.ceil((b-a)/.41),m=Math.ceil((r-l)/.36)
     const shade=(s:number,d:number)=>{
-      const sun=y===hi?.78*Math.max(0,1-Math.abs(s-22+d*.57)/2.1):.56*Math.max(0,1-Math.abs(s-13.2+d*.33)/1.94)
-      const lamps=.066*Math.cos((s-.5)*Math.PI/1.24)
-      const ambient=y===hi?.78:s<lightwell?.58+.3*Math.cos(.38*s):.61
-      return (ambient+lamps+sun)*(s>=door?1-.19*Math.cos(d):1-.48*Math.max(0,Math.abs(d)-1.91))
+      const sun=y===hi?.69*Math.max(0,1-Math.abs(s-22+d*.57)/2.1):.47*Math.max(0,1-Math.abs(s-10.7+d*.38)/1.94)
+      const lamps=.084*Math.cos((s-.5)*Math.PI/1.24)
+      const ambient=y===hi?.64:s<lightwell?.58+.16*Math.cos(.38*s):.5
+      const edge=s>=door?1-.19*Math.cos(d):1-.53*Math.max(0,Math.abs(d)-1.91)
+      const shade=y===hi?Math.max(0,1-Math.abs(s-back)/1.34):
+        Math.max(0,1-Math.abs(s-gate)/1.48)*Math.max(0,1-Math.abs(d-axis)/.41,1-Math.abs(d-1.33)/.39)
+      const recess=y===lo&&s>5.6?Math.min(1,Math.max(0,-d-1.31)):0
+      const wash=s>door?Math.max(0,1-Math.hypot(s-door-1.42,Math.abs(d-.255)-2.51)/.83):0
+      return (ambient+lamps+sun+1.4*wash*wash)*edge*(1-.5*shade)*(1-.59*recess)
     }
     for(let i=0;i<n;i++)for(let j=0;j<m;j++){
       const s=a+(b-a)*i/n,t=a+(b-a)*(i+1)/n,u=l+(r-l)*j/m,v=l+(r-l)*(j+1)/m
       stone.quad([s,y,u],[t,y,u],[t,y,v],[s,y,v],c,[shade(s,u),shade(t,u),shade(t,v),shade(s,v)])
     }
   }
-  floor(0,toe,-3,3,lo,0x8c7665)
-  floor(toe,front,1.1,3,lo,0x8c7665)
+  // Both sides of a floor seam need identical vertices. T-junctions leave gaps after float32 projection.
+  floor(0,toe,-3,1.1,lo,0x7d695b)
+  floor(0,toe,1.1,3,lo,0x7d695b)
+  floor(toe,front,1.1,3,lo,0x7d695b)
   floor(back,head,1.1,2.84,hi,0xaaa79c)
-  floor(head,door,-2.27,2.84,hi,0xb7b5a9)
-  floor(door,island-.05,-3.04,3.55,hi,0xb7b5a9)
+  for(const [a,b] of [[head,door],[door,island-.05]]){
+    floor(a,b,-2.27,1.1,hi,0xb7b5a9)
+    floor(a,b,1.1,2.84,hi,0xb7b5a9)
+  }
+  floor(door,island-.05,-3.04,-2.27,hi,0xb7b5a9)
+  floor(door,island-.05,2.84,3.55,hi,0xb7b5a9)
   box(island,hi-.028,.255,.124,.036,6.59,steel)
   box((door+island)/2,hi-1.3,.255,island-door,1.296,6.59,0x646869)
-  box(-.41,lo-.055,0,.82,.055,2.07,0x635e58)
-  for(let i=0;i<26;i++)box(-.41,lo+.001,i*.078-.97,.814,.004,.013,steel)
-  for(const d of [axis-.8,axis+.8])for(let s=.38;s<toe;s+=.57)
-    box(s,lo+.001,d,.265,.003,.042,0xe5cc8a)
-  box(11.31,lo+.002,0,.095,.005,5.97,0xd9752c)
-  for(const d of [-1.76,.94]){
-    const decal=(a:number,b:number):Point=>[10.81+b,lo+.008,d+a]
+  box(-.41,lo-.055,0,.82,.055,5.84,0x625e5e)
+  for(let i=0;i<86;i++)box(-.41,lo+.001,i*.068-2.89,.814,.004,.007,0xb7b5b3)
+  for(const d of [axis-.8,axis+.8])for(let s=.38;s<toe-apron;s+=.57)
+    box(s,lo+.001,d,.251,.003,.042,0xcfb277)
+  box(gate,lo+.002,0,.085,.005,5.97,0xc96b2c)
+  for(const d of [-1.76,1.52]){
+    const decal=(a:number,b:number):Point=>[gate-.36+b,lo+.008,d+a]
     panels.quad(decal(-.37,-.181),decal(.37,-.181),decal(.37,.181),decal(-.37,.181),
-      0xabafad,undefined,1,251/2176,1-509/2176)
+      0x868581,undefined,1,251/atlasHeight,1-509/atlasHeight)
   }
-  for(const d of [axis-.8,axis+.8])for(const base of [toe-1.03,head]){
+  for(const d of [axis-.8,axis+.8])for(const base of [toe-apron,head]){
     const y=base===head?hi:lo
-    box(base+.513,y+.001,d,1.025,.004,1.49,0x878482)
-    for(let i=0;i<38;i++)box(base+.515,y+.006,d-.713+i*.038,1.012,.003,.012,0x4d4c50)
-    for(const s of [.044,.974])box(base+s,y+.009,d,.027,.005,1.48,steel)
+    box(base+apron/2,y+.001,d,apron,.004,1.49,0x878482)
+    for(let i=0;i<38;i++)box(base+apron/2,y+.006,d-.713+i*.038,apron-.02,.003,.012,0x4d4c50)
+    for(const s of [.044,apron-.044])box(base+s,y+.009,d,.027,.005,1.48,steel)
   }
   for(const d of [-3,3]){
-    box(toe/2,lo,d,toe,.14,.12,ink)
-    box(toe/2,lo+.14,d,toe,3.8,.09,white)
+    const end=d>0?front:toe
+    box(end/2,lo,d,end,.14,.12,ink)
+    box(end/2,lo+.14,d,end,3.8,.09,white)
     if(d>0){
       for(let j=0;j<20;j++){
-        const a=toe*j/20,b=toe*(j+1)/20
-        const flare=(s:number)=>.92+.19*Math.cos(s*2.85)+.68*Math.max(0,1-Math.abs(s-12)/2)
+        const a=front*j/20,b=front*(j+1)/20
+        const flare=(s:number)=>.63+.14*Math.cos(s*2.85)+.79*Math.max(0,1-Math.abs(s-11)/2)
         solid.quad([a,lo+.14,2.944],[b,lo+.14,2.944],[b,lo+2.6,2.944],[a,lo+2.6,2.944],
-          0xe7b56e,[.36,.42,flare(b),flare(a)])
+          0xe4b475,[.26,.28,flare(b),flare(a)])
       }
-      glass.quad([9.1,lo+2.56,2.936],[10.23,lo+2.56,2.936],[12.69,lo+1.6,2.936],[11.52,lo+1.6,2.936],0xfff6d5)
+      for(const [s,w,h] of [[9.08,.64,1.89],[9.85,1.29,1.84],[11.52,.38,2.14]])
+        glass.quad([s,lo+3.46,2.93],[s+w,lo+3.46,2.93],[s+w+1.45,lo+h,2.93],[s+1.45,lo+h,2.93],0xfff6d5,[2,1.65,.61,.77])
       for(const s of [4.23,9.1]){
-        box(s,lo+.046,2.879,.075,3.64,.075,steel)
+        post(s,lo,2.879,.039,3.69)
         for(const y of [.29,1.88,3.14])box(s,lo+y,2.879,.102,.039,.127,ink)
         box(s,lo+3.65,2.56,.075,.075,.71,steel)
       }
     }
-    box(toe/2,lo+2.6,d*.993,toe,1.32,.081,white)
-    for(let s=.14;s<toe;s+=2.18)box(s,lo+.14,d*.98,.025,2.46,.026,steel)
+    box(end/2,lo+2.6,d*.993,end,1.32,.081,white)
+    for(let s=.14;s<end;s+=2.18)box(s,lo+.14,d*.98,.011,2.46,.012,0xb4a18e)
   }
   const ceiling=transom.soffit
   box(lightwell/2,ceiling,0,lightwell,.075,6,0x353639)
-  for(let d=-2.9;d<3;d+=.105)box(lightwell/2,ceiling-.032,d,lightwell,.031,.023,0x67696b)
+  grille(0,lightwell,-3,3,ceiling-.012)
   for(let s=.5;s<lightwell;s+=.62){
     box(s,ceiling-.037,0,.022,.035,6,steel)
-    for(const d of [-1.6,1.6])if(s%1.24<.62){
-      box(s,ceiling-.061,d,.26,.061,.2,ink)
-      solid.quad([s-.09,ceiling-.064,d-.073],[s+.09,ceiling-.064,d-.073],
-        [s+.09,ceiling-.064,d+.073],[s-.09,ceiling-.064,d+.073],light,[2,2,2,2])
-    }
+    for(const d of [-1.6,1.6])if(s%1.24<.62)lamp(s,ceiling-.022,d,.109)
   }
   const throat=(lightwell+toe)/2
   for(const [d,z] of [[-2.21,-3],[2.77,3]]){
@@ -109,32 +144,37 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     0xb6d5e0,[1.03,1.31,1.44,.89])
   for(const d of [-2.21,-.55,1.11,2.77])box(lightwell,hi,d,.08,2.88,.067,trim)
   box(throat,hi+2.88,.28,toe-lightwell,.12,5.1,0x4e5658)
-  for(let d=-2.15;d<2.8;d+=.12)box(throat,hi+2.841,d,toe-lightwell,.039,.02,steel)
+  grille(lightwell,toe,-2.16,2.8,hi+2.875)
   for(let s=lightwell+.32;s<toe;s+=1.24)for(const d of [-1.4,.15,1.73])
-    box(s,hi+2.792,d,.17,.064,.17,light)
-  box(0,lo+2.17,0,.17,.17,6.12,steel)
-  for(const d of [-3,-2.27,-1.62,-.89,.89,1.62,2.27,3])box(0,lo,d,.12,2.35,.074,ink)
+    lamp(s,hi+2.871,d,.093)
+  box(0,lo+2.14,0,.17,.23,6.12,ink)
+  box(-.091,lo+2.174,0,.036,.161,5.94,trim)
+  for(const d of [-3,-2.18,-1.62,-.89,.89,1.62,2.18,3])box(0,lo,d,.12,2.35,.074,ink)
   for(const d of [-2.68,-.89,.89,2.68])box(0,lo+2.34,d,.09,1.48,.049,ink)
   for(const d of [-2.84,2.84])box(0,lo+2.34,d,.34,1.48,.32,white)
   for(const [a,b] of [[-3,-.89],[.89,3]]){
-    glass.quad([0,lo,a],[0,lo,b],[0,lo+2.18,b],[0,lo+2.18,a],0x78a098,[.32,.56,1.33,.86])
+    glass.quad([0,lo,a],[0,lo,b],[0,lo+2.18,b],[0,lo+2.18,a],0x659890,[.28,.39,1.53,.81])
+    glass.quad([-.025,lo+.08,a+.02],[-.025,lo+.08,b-.02],[-.025,lo+2.17,b-.02],[-.025,lo+2.17,a+.02],0x62918a,[.3,.24,.92,.79])
     box(0,lo+.045,(a+b)/2,.115,.08,b-a,steel)
-    for(let d=a+.045;d<b;d+=.089)box(-.015,lo+.94,d,.025,.048,.045,0xe5e2d7)
+    for(let d=a+.045;d<b;d+=.089)box(-.036,lo+.94,d,.017,.041,.045,0xddddcd)
   }
   for(const sign of [-1,1]){
-    const d=sign*2.445
-    box(-.089,lo+.91,d,.049,.46,.039,steel)
-    for(const h of [.91,1.34])box(-.064,lo+h,d,.099,.037,.039,trim)
-    box(-.063,lo+.05,1.58*sign,.122,2.11,.039,steel)
+    const d=sign*2.324
+    post(-.119,lo+.89,d,.019,.443)
+    for(const h of [.91,1.30])box(-.073,lo+h,d,.111,.032,.039,trim)
+    box(-.063,lo+.05,1.58*sign,.122,2.11,.039,0x293939)
+    box(-.079,lo+.021,.883*sign,.054,2.11,.049,steel)
+    box(-.064,lo+.114,2.18*sign,.099,2.061,.035,0x1e2221)
     box(-.023,lo+.069,1.245*sign,.084,.061,.67,trim)
-    box(-.06,lo+2.185,1.459*sign,.078,.073,2.94,trim)
   }
   glass.quad([0,lo+2.34,-2.97],[0,lo+2.34,2.97],[0,ceiling,2.97],[0,ceiling,-2.97],0x819f9c)
-  box(-.113,lo+2.21,0,.066,.132,.376,ink)
-  box(-.145,lo+2.25,0,.026,.043,.075,0xb92127)
-  box(-.31,lo+3.006,0,.142,.578,4.14,ink)
-  detail(-.385,lo+3.023,0,0,1,4.096,.54,0)
-  for(const d of [-1.7,-.58,.58,1.7])box(-.31,lo+3.584,d,.022,.236,.022,steel)
+  box(-.113,lo+2.204,0,.066,.105,.114,ink)
+  box(-.149,lo+2.21,0,.026,.096,.096,0xb92127)
+  box(-.086,lo+2.362,0,.119,.037,.128,ink)
+  box(-.31,lo+2.971,0,.142,.578,4.14,ink)
+  detail(-.385,lo+2.989,0,0,1,4.096,.54,0)
+  for(const d of [-1.75,-.29,.29,1.75])post(-.31,lo+3.549,d,.014,.27)
+  for(const d of [-1.48,-.77,0,.77,1.48])lamp(-.31,lo+2.97,d,.052)
   for(const d of [-2.29,2.29])box(3.83,lo+2.98,d,.109,.59,.03,ink)
   for(const h of [2.98,3.55])box(3.83,lo+h,0,.109,.024,4.61,ink)
   detail(3.83,lo+3,0,0,-1,4.56,.55,4)
@@ -166,43 +206,63 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     box(s,lo+.019,2.61,.91,.095,.622,ink)
     box(s,lo+.81,2.24,.39,.066,.059,trim)
     box(s,lo+.54,2.24,.44,.088,.07,ink)
+    for(const sign of [-1,1]){
+      const x=s+sign*.43,a=2.61+sign*.26,b=2.61-sign*.26
+      panels.quad([x,lo+1.79,a],[x,lo+.16,a],[x,lo+.16,b],[x,lo+1.79,b],
+        0xffffff,undefined,.998,252/atlasHeight,2/atlasHeight)
+    }
   }
   plate(2.87,lo+1.832,2.29,0,1,1.82,.32,'tickets')
   box(2.87,lo+1.82,2.39,1.88,.351,.16,ink)
-  for(const s of [6.82,8.15,9.48,10.81,12.14]){
+  for(const s of [6.82,8.15,9.48,10.81]){
     box(s,lo,-2.864,1.32,2.67,.185,0x1c1c20)
     box(s,lo+.045,-2.748,1.226,2.11,.061,0x303030)
-    box(s-.45,lo+.89,-2.677,.036,.43,.089,trim)
+    post(s-.385,lo+.89,-2.636,.017,.43)
+    for(const h of [.902,1.29])box(s-.385,lo+h,-2.677,.034,.029,.099,steel)
+    box(s,lo+.045,-2.714,1.226,.074,.011,ink)
     for(let j=0;j<10;j++)box(s,lo+2.174+j*.047,-2.745,1.29,.014,.087,steel)
     box(s+.44,lo+1.94,-2.69,.048,.095,.058,0x72ff93)
   }
-  for(const s of [6,10.07,13.13])box(s,lo,-2.56,.36,3.8,.8,white)
+  for(const s of [6,10.07]){
+    box(s,lo,-2.56,.36,3.8,.8,white)
+    box(s,lo,-2.56,.373,.093,.82,ink)
+  }
+  box(9.1,lo+2.67,-2.55,6.05,1.08,.72,0xcacbc6)
+  box(9.1,lo+2.63,-2.45,6.05,.05,.57,ink)
+  for(const s of [6.74,8.74,10.79])lamp(s,lo+2.63,-2.46,.088)
+  box(11.86,lo,-2.59,.78,2.67,.59,0x252326)
   box(10.153,lo+2.31,-2.12,.072,.052,.48,steel)
-  box(10.37,lo+.88,-2.096,1.93,.038,.045,steel)
-  box(11.32,lo,-2.096,.041,.88,.045,steel)
-  box(9.42,lo,-2.096,.041,.88,.045,steel)
+  box((gate+9.42)/2,lo+.88,-2.096,gate-9.42,.038,.045,steel)
+  post(9.42,lo,-2.096,.02,.92)
   box(9.27,lo+.9,-2.611,.38,.45,.181,0x9b2622)
   box(9.27,lo+1.425,-2.695,.29,.145,.041,0xc52c24)
   box(9.27,lo+1.453,-2.663,.164,.093,.025,light)
-  for(const d of [-1.98,1.49]){
-    box(11.32,lo,d,.163,.028,.162,steel)
-    box(11.32,lo,d,.056,1.08,.056,steel)
-    box(11.32,lo+1.04,d,.17,.32,.187,0x037db6)
-    box(11.219,lo+1.115,d,.046,.199,.161,ink)
-    for(let j=0;j<3;j++)box(11.193,lo+1.172+j*.026,d,.009,.012,.102-j*.021,0x8fcff9)
-    box(11.19,lo+1.11,d,.014,.039,.103,0x245e88)
-    box(11.21,lo+1.039,d,.093,.061,.17,0x0071ad)
-    box(11.18,lo+1.282,d,.016,.009,.099,0xa9f4dc)
+  for(const d of [-2.096,1.33]){
+    post(gate,lo,d,.081,.024)
+    post(gate,lo+.025,d,.04,1.064)
+    box(gate,lo+1.04,d,.17,.32,.187,0x035384)
+    box(gate-.101,lo+1.115,d,.046,.199,.161,ink)
+    for(let j=0;j<3;j++)box(gate-.127,lo+1.172+j*.026,d,.009,.012,.102-j*.021,0x8fcff9)
+    box(gate-.13,lo+1.11,d,.014,.039,.103,0x245e88)
+    box(gate-.11,lo+1.039,d,.093,.061,.17,0x0071ad)
+    box(gate-.14,lo+1.282,d,.016,.009,.099,0xa9f4dc)
   }
   for(const [d,c] of [[axis,0xff361b],[axis+1.54,0x47ee85]]){
-    box(toe-.25,lo,d,.101,1.15,.095,steel)
-    box(toe-.25,lo+1.12,d,.136,.27,.15,ink)
-    box(toe-.324,lo+1.21,d,.021,.098,.096,c)
+    const x=toe-.49
+    post(x,lo,d,.106,.024)
+    post(x,lo+.021,d,.077,1.419)
+    box(x-.071,lo+1.13,d,.041,.183,.107,ink)
+    box(x-.074,lo+1.316,d,.036,.088,.083,0x972d24)
+    for(let i=0;i<4;i++)box(x-.078,lo+.81+.08*i,d,.014,.069,.083,i%2?0xa7b0b4:0x426383)
+    const disc=(j:number):Point=>[x-.098,lo+1.217+.044*Math.cos(j*Math.PI/6),d+.044*Math.sin(j*Math.PI/6)]
+    for(let j=0;j<12;j++)solid.quad(disc(j),disc(j+1),[x-.098,lo+1.217,d],[x-.098,lo+1.217,d],c,[.78,.78,1.84,1.84])
   }
-  box(12.37,lo+.94,axis,1.9,.054,.047,steel)
-  box(11.46,lo,axis,.055,.95,.055,steel)
-  box(12.37,lo+.57,axis,1.79,.36,.038,0x146086)
-  for(const k of [-1,1])detail(12.37,lo+.58,axis+.024*k,k,0,1.74,.34,1)
+  const divider=toe-1.83
+  box(divider,lo+.94,axis,2.72,.054,.047,steel)
+  post(divider-1.34,lo,axis,.083,.024)
+  post(divider-1.34,lo+.024,axis,.032,.943)
+  box(divider,lo+.57,axis,2.67,.36,.038,0x146086)
+  for(const k of [-1,1])detail(divider,lo+.58,axis+.024*k,k,0,2.64,.34,1)
   for(const k of [-1,1]){
     const s=k>0?back:front,y=k>0?hi:lo
     box(s+k*.125,y+.003,liftD,.182,.009,1.117,trim)
@@ -215,17 +275,36 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
       box(s+k*.093,y+2.078,d,.01,.024,.075,0x94cdda)
     }
   }
-  box(11.53,lo+2.354,2.085,.129,.73,1.59,ink)
-  box(11.536,lo+2.62,2.91,.083,.148,.18,steel)
-  box(11.53,lo+3.084,2.65,.054,.696,.054,steel)
-  box(front-.12,lo+2.24,liftD,.067,.39,1.025,ink)
-  detail(front-.16,lo+2.253,liftD,0,1,.998,.357,5)
+  const screen=world([gate+.45,lo+2.38,2.12])
+  box(gate+.47,lo+2.68,2.51,.074,.108,.82,ink)
+  box(gate+.47,lo+2.5,2.92,.17,.49,.038,steel)
+  box(front-.127,lo+2.245,liftD,.071,.48,1.248,ink)
+  detail(front-.166,lo+2.26,liftD,0,1,1.222,.45,5)
   box(back+.127,hi+2.26,liftD,.065,.454,1.52,ink)
   detail(back+.163,hi+2.274,liftD,0,-1,1.5,.426,6)
-  for(const d of [1.18,2.82])box(front,lo+2.48,d,.095,hi-lo+.05,.073,ink)
-  for(let h=lo+2.91;h<hi+2.52;h+=1.17)box(front, h,liftD,.09,.047,1.65,steel)
-  glass.quad([front-.07,lo+2.74,1.2],[front-.07,lo+2.74,2.8],
-    [front-.07,hi+2.56,2.8],[front-.07,hi+2.56,1.2],0x679caa)
+  for(const d of [1.16,2.84]){
+    box(front-.073,lo+2.14,d,.095,hi-lo+.72,.073,ink)
+    box(front-.107,lo+2.14,d,.05,hi-lo+.72,.014,steel)
+  }
+  for(let h=lo+2.91;h<hi+2.52;h+=1.17)box(front-.093,h,liftD,.09,.047,1.68,ink)
+  for(const d of [1.34,1.76,2.67])box(front-.072,lo+2.71,d,.044,hi-lo+.12,.027,steel)
+  panels.quad([front-.034,lo+2.69,1.16],[front-.034,lo+2.69,2.84],
+    [front-.034,hi+2.86,2.84],[front-.034,hi+2.86,1.16],0xd0ffff,[.74,1.17,1.83,1.16],.48,508/atlasHeight,642/atlasHeight)
+  glass.quad([front-.074,lo+2.74,1.2],[front-.074,lo+2.74,2.8],
+    [front-.074,hi+2.56,2.8],[front-.074,hi+2.56,1.2],0x85e6ed)
+  const alcove=(toe+front)/2
+  for(const d of [1.14,2.77]){
+    box(alcove,ceiling,d,front-toe,hi-ceiling,.07,white)
+    solid.quad([toe,hi,d],[front,hi,d],[front,hi+2.9,d],[toe,hi+2.9,d],
+      0xc3e8ec,[1.22,1.31,1.83,1.14])
+  }
+  box(alcove,hi+2.87,liftD,front-toe,.12,1.88,ink)
+  grille(toe,front,1.14,2.77,hi+2.86)
+  box(alcove,ceiling-.17,2.88,front-toe,.22,.25,white)
+  box(front-.027,lo,2.91,.068,3.8,.162,steel)
+  glass.quad([toe,lo,1.111],[front,lo,1.111],[front,ceiling,1.111],[toe,ceiling,1.111],0xa4cad1)
+  box((back+front)/2,lo,1.111,back-front,hi-lo,.042,0x666869)
+  box((back+front)/2,hi,1.107,back-front,2.86,.047,0x3e555a)
   for(const [d,h] of [[-2.24,lo],[2.84,hi]]){
     const a=d<0?toe:back
     box((door+a)/2,h,d,door-a,hi+2.91-h,.083,white)
@@ -233,12 +312,9 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     for(let i=0;i<n;i++){
       const s=a+i*pitch,t=s+pitch
       box(s,hi,d-.05*k,.051,2.85,.086,ink)
-      const shade=.8+.24*Math.cos(i*2.7)
-      for(const [b,h,c,l,r] of [[.055,.95,0x679090,.24,.53],[.95,1.42,0x69948f,.65,.53],
-        [1.42,2.47,0x9abdc5,.74,1.3],[2.47,2.846,0x99a9b5,.63,.36]]){
-        solid.quad([s+.016,hi+b,z],[t-.016,hi+b,z],[t-.016,hi+h,z],[s+.016,hi+h,z],
-          c,[l*shade,l,r,r*shade])
-      }
+      const shade=.77+.24*Math.cos(i*2.7),offset=(i%3)/3
+      panels.quad([s,hi+.032,z],[t,hi+.032,z],[t,hi+2.846,z],[s,hi+2.846,z],
+        0xe7f7ff,[shade*.52,.55,1.13,.97*shade],offset+1/3,508/atlasHeight,642/atlasHeight,offset)
       glass.quad([s+.2,hi+.08,z-.003*k],[s+.38,hi+.08,z-.003*k],
         [t-.12,hi+2.8,z-.003*k],[t-.32,hi+2.8,z-.003*k],0xdfe7e5,[.46,.44,.83,.94])
       for(const y of [.04,.94,2.45])box((s+t)/2,hi+y,z-.01*k,pitch,.034,.042,ink)
@@ -246,36 +322,35 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
       box(s,hi+.86,z-.038*k,.044,.035,.086,steel)
     }
   }
-  solid.quad([toe,ceiling,-2.18],[toe,ceiling,1.17],[toe,hi,1.17],[toe,hi,-2.18],
-    white,[.89,1.33,1.47,1.01])
+  solid.quad([toe,ceiling,-2.21],[toe,ceiling,1.17],[toe,hi,1.17],[toe,hi,-2.21],
+    white,[.79,1.21,1.47,.92])
   box(toe,ceiling-.036,axis,.25,.075,3.36,trim)
   box(toe,hi-.11,axis,.25,.14,3.36,steel)
   for(const d of [axis-1.57,axis,axis+1.57])box(toe,hi,d,.12,1.11,.065,steel)
   glass.quad([toe,hi,axis-1.56],[toe,hi,axis+1.56],[toe,hi+1.09,axis+1.56],[toe,hi+1.09,axis-1.56],
     0xb2dfe5,[.74,.81,1.84,1.52])
-  for(let d=-2;d<1;d+=.052)box(toe+.022,hi+.09,d,.015,.96,.018,steel)
+  for(let d=-2;d<1;d+=.052)box(toe+.022,hi+.09,d,.015,.96,.012,trim)
+  for(let h=.095;h<1.035;h+=.052)box(toe+.023,hi+h,axis,.015,.008,3.05,steel)
   box(toe+.035,hi+1.05,axis,.056,.055,3.1,steel)
   box((toe+door)/2,hi+2.88,.31,door-toe,.15,5.12,0x41484a)
-  for(let d=-2.16;d<2.8;d+=.116)box((toe+door)/2,hi+2.853,d,door-toe,.021,.026,steel)
+  grille(toe,door,-2.16,2.8,hi+2.875)
   for(let s=toe+.31;s<door;s+=1.35){
     box(s,hi+2.84,.31,.05,.024,5.02,steel)
-    for(const d of [-1.54,.55,2.17])box(s,hi+2.792,d,.17,.064,.17,light)
+    for(const d of [-1.54,.55,2.17])lamp(s,hi+2.861,d,.09)
   }
   box((head+back)/2,hi-.19,1.98,head-back,.187,1.76,white)
   solid.quad([back,lo,1.116],[head,lo,1.116],[head,hi-.19,1.116],[back,hi-.19,1.116],
     0xd7d8d1,[.39,.46,.91,.72])
-  box(front,lo+2.69,2.897,.38,hi-lo+.08,.096,white)
-  box((toe+front)/2,lo,2.93,front-toe,3.8,.14,white)
   box(toe,lo,-2.57,.14,3.82,.886,white)
   box(door,hi,2.757,.112,2.89,.207,ink)
   glass.quad([back,hi,1.127],[head,hi,1.127],[head,hi+1.04,1.127],[back,hi+1.04,1.127],0x84b9bf)
   box((head+back)/2,hi+1.023,1.13,head-back,.063,.065,steel)
   for(let s=back+.1;s<head;s+=1.4)box(s,hi,1.131,.046,1.06,.062,steel)
-  const centre=.255,post=door+1.52
-  box(post,hi,centre,.312,3.54,.324,0x727575)
-  box(post,hi+.013,centre,.342,.092,.35,ink)
-  solid.quad([post+.158,hi+.106,centre-.16],[post+.158,hi+.106,centre+.16],
-    [post+.158,hi+3.5,centre+.16],[post+.158,hi+3.5,centre-.16],0x8a8882,[.23,.38,1.08,.43])
+  const centre=.255,column=door+1.52
+  box(column,hi,centre,.312,3.54,.324,0x727575)
+  box(column,hi+.013,centre,.342,.092,.35,ink)
+  solid.quad([column+.158,hi+.106,centre-.16],[column+.158,hi+.106,centre+.16],
+    [column+.158,hi+3.5,centre+.16],[column+.158,hi+3.5,centre-.16],0x8a8882,[.23,.38,1.08,.43])
   box(door,hi,centre,.135,2.18,.21,ink)
   box(door,hi+2.18,centre,.174,.26,4.91,ink)
   box(door,hi+2.83,centre,.151,.117,4.96,ink)
@@ -306,6 +381,7 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     detail(door+.22,hi+2.208,lane,0,-1,.445,.22,8)
     box(door,hi,centre+d*2.83,.148,1.07,.862,ink)
     for(const h of [.07,.62,1.01])box(door+.08,hi+h,centre+d*2.83,.055,.047,.861,steel)
+    box(door+.056,hi+.11,centre+d*2.56,.127,2.39,.073,trim)
     box((island+door)/2,hi+.001,centre+d*2.56,island-door,.004,.105,0xe5ac4e)
   }
   box(island-.19,hi+2.493,centre,.144,.813,4.242,ink)
@@ -313,33 +389,30 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   detail(island-.115,hi+2.533,centre,0,-1,4.159,.731,7)
   plate(island-.266,hi+2.533,centre,1,0,4.159,.731,'platform')
   let face:CanvasRenderingContext2D|undefined,minute=-1
-  const board=typeof document==='undefined'?undefined:paint(768,672,c=>{
-    destinationList(c,0,768,327,['M2   Tapiola / Hagalund','M1   Vuosaari / Nordsjö','M1   Kivenlahti / Stensvik','M2   Mellunmäki / Mellungsbacka'])
-    c.fillStyle='#24272a';c.fillRect(0,327,768,345)
+  const board=typeof document==='undefined'?undefined:paint(768,345,c=>{
+    c.fillStyle='#24272a';c.fillRect(0,0,768,345)
     face=c
-    clockDial(c,175,500,165,0)
-    c.fillStyle='#fff';c.font='bold 76px Arial';c.fillText('WC',410,460)
-    c.font='47px Arial';c.fillText('Esteetön',410,529);c.fillText('Tillgänglig',410,586)
+    clockDial(c,175,173,165,0)
+    c.fillStyle='#fff';c.font='bold 76px Arial';c.fillText('WC',410,133)
+    c.font='47px Arial';c.fillText('Esteetön',410,202);c.fillText('Tillgänglig',410,259)
   })
   const screens=new Batch(world,board,undefined,([s,y,d])=>{
-    if(s>11)return [(d-1.32)/1.53,(345+(y-lo-2.374)*327/.68)/672]
-    if(s>9)return [(175+(d+1.92)*688)/768,(172+(y-lo-2.33)*688)/672]
-    return [(550+(s-8.15)*800)/768,(165+(y-lo-1.795)*800)/672]
+    if(s>9)return [(175+(d+1.92)*688)/768,(172+(y-lo-2.33)*688)/345]
+    return [(550+(s-8.15)*800)/768,(165+(y-lo-1.795)*800)/345]
   })
-  screens.quad([11.46,lo+2.374,1.32],[11.46,lo+2.374,2.85],[11.46,lo+3.054,2.85],[11.46,lo+3.054,1.32],0xffffff)
   const dial=(j:number,s:number,r=.247):Point=>[s,lo+2.33+r*Math.cos(j*Math.PI/16),-1.92+r*Math.sin(j*Math.PI/16)]
   for(let j=0;j<32;j++){
     solid.quad(dial(j,10.02),dial(j+1,10.02),dial(j+1,10.141),dial(j,10.141),steel)
-    screens.quad(dial(j,10),dial(j+1,10),dial(j,10,0),dial(j,10,0),0xffffff)
+    screens.quad(dial(j,10),dial(j+1,10),dial(j,10,0),dial(j,10,0),0xd6d1ca)
   }
   screens.quad([7.91,lo+1.59,-2.704],[8.39,lo+1.59,-2.704],[8.39,lo+2,-2.704],[7.91,lo+2,-2.704],0xffffff)
   const dispose=[stone.finish(root),signs.finish(root),screens.finish(root),panels.finish(root)]
-  return {
+  return {screen,
     update(clock:number){
       const now=Math.floor(clock/60)
       if(!face||!board||minute===now)return
       minute=now
-      clockDial(face,175,500,165,minute)
+      clockDial(face,175,173,165,minute)
       board.needsUpdate=true
     },
     dispose(){dispose.forEach(f=>f());tile?.dispose();board?.dispose();artwork?.dispose()}
