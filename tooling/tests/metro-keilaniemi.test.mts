@@ -15,7 +15,9 @@ import {PassageWalk,type Layout} from '../web/metro/passage/walk.js'
 import {getStationProfile} from '../web/metro/stations/profiles.js'
 import {occupied,sweep,type Polygon} from '../web/core/walls.js'
 import {KEILANIEMI,KEILA_A,KEILA_B,KEILA_F,KEILA_G,keilaShells,slide,type XZ} from '../web/metro/keilaniemi/geometry.js'
-import type {Station} from '../web/metro/stations/frame.js'
+import {stationFrame,type Station} from '../web/metro/stations/frame.js'
+import {Raycaster,Vector3} from 'three'
+import {platformModels} from './fixtures/metro-geometry.mjs'
 
 const south:[number,number,number]=[-6488.611,-20,-591.374]
 const north:[number,number,number]=[-6455.575,-20,-666.421]
@@ -446,4 +448,27 @@ test('the G pavilion slab leaves its real stair void, but keeps both shoulders a
     checked++;if(hole)removed++;else if(covered)kept++
   }
   assert(checked>28000&&kept>1500&&removed>2000)
+})
+
+test('Keilaniemi keeps the illuminated fascia above the near edge and both end doors clear',()=>{
+  const model=platformModels([station],'high'),{world,half}=stationFrame(station)
+  try{
+    for(const x of [13,41,73])for(const side of [-1,1]){
+      const aim=(h:number)=>{
+        const start=new Vector3(...world([x,h,side*(half(x)-1.5)]))
+        const dir=new Vector3(...world([x,h,side*half(x)])).sub(start).normalize()
+        return new Raycaster(start,dir).intersectObject(model.group)[0].distance
+      }
+      assert(aim(1.75)>5)
+      assert(aim(3.65)<1.5)
+    }
+    for(const [[x,y,z],yaw,side] of [[south,202.5,1],[north,22.5,-1]] as const){
+      const angle=yaw*Math.PI/180
+      for(const d of [-.65,.3,1.25]){
+        const [u,v]=slide([x,z],angle,0,d*side)
+        const ray=new Raycaster(new Vector3(u,y+1.85,v),new Vector3(Math.sin(angle),0,-Math.cos(angle)),0,5)
+        assert.equal(ray.intersectObject(model.group).length,0)
+      }
+    }
+  }finally{model.dispose()}
 })
