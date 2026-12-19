@@ -321,11 +321,18 @@ function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>,v
       at=Math.max(at,(approach.get(code)??0)+1)
       approach.set(code,at)
     }
-    events.push({run,i,at,ready,code,next})
+    // Keep the earliest visit at the end. Insert after equal entries so
+    // pop still takes the newest visit when even the UIDs collate equally.
+    let lo=0,hi=events.length
+    while(lo<hi){
+      const mid=(lo+hi)>>>1,other=events[mid]
+      if((other.at-at||other.run.uid.localeCompare(run.uid))<0)hi=mid
+      else lo=mid+1
+    }
+    events.splice(lo,0,{run,i,at,ready,code,next})
   }
   for(const run of runs)if(!run.previousId)enqueue(run,0)
   while(events.length){
-    events.sort((a,b)=>b.at-a.at||b.run.uid.localeCompare(a.run.uid))
     const event=events.pop()
     if(!event)break
     const {run,i,at,code,next}=event
