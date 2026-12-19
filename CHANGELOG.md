@@ -1,5 +1,9 @@
 # RATIKKA changelog
 
+## 2.0.1 · 2026-12-19
+
+- Reduced startup graphics work on phones. Metro stations load in smaller steps, and the game prepares shaders as it needs them instead of compiling the whole city at startup.
+
 ## 2.0.0 · 2026-12-19
 
 - Walk between Helsinki’s streets, Metro ticket halls and platforms in the same city. The Tapiola–Itäkeskus corridor has new station details, entrance routes and bilingual signs.
