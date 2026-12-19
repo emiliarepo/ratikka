@@ -4,6 +4,7 @@ import {setImmediate as flush, setTimeout as wait} from 'node:timers/promises'
 import {createSpeech,stopCalls} from '../web/audio/speech.js'
 
 function setup(t: TestContext, cue = 0) {
+  const requests: URL[] = []
   const calls: string[] = [], captions: (string | null)[] = []
   const index = {
     version: 1,
@@ -11,6 +12,7 @@ function setup(t: TestContext, cue = 0) {
     voices: [{id:'nesting-fi', role:'nesting', subtitle:'Here!', cue}],
   }
   t.mock.method(globalThis, 'fetch', async (url: URL) => {
+    requests.push(url)
     calls.push(url.pathname.split('/').at(-1)!)
     return url.pathname.endsWith('.json') ? Response.json(index) : new Response('audio')
   })
@@ -38,7 +40,7 @@ function setup(t: TestContext, cue = 0) {
   }
   const speech = createSpeech(context as unknown as AudioContext, bus as unknown as AudioNode, line => captions.push(line))
   t.after(() => speech.dispose())
-  return {speech, calls, captions, played, gain, pan, frequency, bus, context}
+  return {speech, requests, calls, captions, played, gain, pan, frequency, bus, context}
 }
 
 test('a pedestrian crossing a performance cannot start or repeat a line', async t => {
@@ -186,4 +188,42 @@ test('the next passenger stop is called once a moving tram has cleared the platf
     calls.reset()
     assert.equal(calls.next('return',stops,3,1,22,6,1),'b')
   }
+})
+
+test('the 33 m short-hop window survives slow departures, Continue and reversing',()=>{
+  const stops=[{code:'a',s:0},{code:'next',s:33},{code:'turnback',s:52}]
+  const calls=stopCalls()
+  assert.equal(calls.next('short',stops,2,1,8.24,.25,1),undefined)
+  assert.equal(calls.next('short',stops,2,1,8.25,.24,1),undefined)
+  assert.equal(calls.next('short',stops,2,1,8.25,.25,-1),undefined)
+  assert.equal(calls.next('short',stops,2,1,8.25,.25,1),'next')
+  assert.equal(calls.next('short',stops,2,1,17,6,1),undefined)
+  calls.reset()
+  assert.equal(calls.next('short',stops,2,1,21,.25,1),'next')
+  calls.reset()
+  assert.equal(calls.next('short',stops,2,1,21.01,6,1),undefined)
+  assert.equal(calls.next('short',stops,2,2,40,6,1),undefined)
+})
+
+test('crossing into a different platform direction does not reuse the previous call state',()=>{
+  const calls=stopCalls()
+  const west=[{code:'h22',s:0},{code:'h23',s:90}]
+  const east=[{code:'h24',s:0},{code:'h25',s:90}]
+  assert.equal(calls.next('west',west,2,1,20,10,1),'h23')
+  assert.equal(calls.next('west',west,2,1,20,10,1),undefined)
+  assert.equal(calls.next('east',east,2,1,20,10,1),'h25')
+  assert.equal(calls.next('east',east,2,1,20,10,1),undefined)
+})
+
+
+test('the immutable index and recordings use the same voice version; encounter URLs do not change',async t=>{
+  const {speech,requests}=setup(t)
+  speech.visit('nesting',1,false,0)
+  await flush()
+  speech.sayStop('H01')
+  await flush()
+  assert.equal(requests.length,3)
+  assert.equal(requests[0].searchParams.get('v'),'clear-v1')
+  assert.equal(requests[1].search,'')
+  assert.equal(requests[2].search,requests[0].search)
 })

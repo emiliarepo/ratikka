@@ -4,6 +4,14 @@ interface Index { version: number; stops: StopClip[]; voices: VoiceClip[] }
 interface Listener { distance: number; inside: boolean; pan: number }
 
 const root = new URL('./speech/', import.meta.url);
+// The packaged audio paths are immutable. Change this when the index or stop
+// takes change, so a warm client can't pair an old index with new recordings.
+const stopRevision = 'clear-v1';
+function speechUrl(path: string, versioned = true) {
+  const url = new URL(path, root);
+  if (versioned) url.searchParams.set('v', stopRevision);
+  return url;
+}
 
 // Only call a passenger stop after leaving the previous berth. At the end
 // of the route a physical loop or crossover can follow the last public call.
@@ -25,7 +33,7 @@ export function stopCalls() {
 }
 
 async function readIndex(): Promise<Index | undefined> {
-  const response = await fetch(new URL('index.json', root), {signal: AbortSignal.timeout(4000)});
+  const response = await fetch(speechUrl('index.json'), {signal: AbortSignal.timeout(4000)});
   if (!response.ok) return;
   const data: Index = await response.json();
   if (data.version === 1 && Array.isArray(data.stops) && Array.isArray(data.voices)) return data;
@@ -96,7 +104,7 @@ export function createSpeech(context: AudioContext, bus: AudioNode, onCaption: (
       if (!clip || !/^[\w-]+$/.test(clip.id)) return controller.abort();
       const caption = 'fi' in clip ? clip.fi + ' / ' + clip.sv : clip.subtitle;
       const cue = 'cue' in clip ? clip.cue * 1000 : 0;
-      const url = new URL((stop ? 'stops/' : 'voices/') + clip.id + '.mp3', root);
+      const url = speechUrl((stop ? 'stops/' : 'voices/') + clip.id + '.mp3', stop);
       const response = await fetch(url, {signal});
       if (!response.ok) return controller.abort();
       const bytes = await response.arrayBuffer();

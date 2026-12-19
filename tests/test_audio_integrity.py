@@ -1,4 +1,7 @@
+import gzip
+import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -53,3 +56,31 @@ def test_speech_lock_matches_index_clips():
     locked = {k for k in output if k.endswith('.mp3')}
     missing = expected - locked
     assert not missing, f"Clips missing from score/speech.json lock: {sorted(missing)[:5]}"
+
+
+def test_bilingual_stop_codes_are_unique_and_in_the_exact_city():
+    by_code = {}
+    for clip in index()['stops']:
+        assert 1.15 < clip['duration'] < 8
+        assert clip['fi'] and clip['sv']
+        for code in clip['codes']:
+            assert re.fullmatch(r'[A-Z][0-9]{4}', code) and code not in by_code, code
+            by_code[code] = (clip['fi'], clip['sv'])
+    if directory := os.environ.get('RATIKKA_GEOMETRY_DIR'):
+        city = Path(directory)
+        with gzip.open(city/'paths.rc') as f:
+            tram = {s['code']: (s['name'], s['name_sv'])
+                    for route in json.load(f)['routes'].values() for s in route['stops']}
+        with gzip.open(city/'metro.rc') as f:
+            metro = json.load(f)
+        station = {s['id']: (s['fi'], s['sv']) for s in metro['stations']}
+        platforms = {s['code']: station[s['station']]
+                     for direction in metro['directions'] for s in direction['stops']}
+        assert len(tram) == 363 and len(platforms) == 32
+        assert by_code == tram | platforms
+
+
+def test_speech_bytes_match_exact_lock():
+    output = json.loads((ROOT/'score'/'speech.json').read_text())['output']
+    for name, digest in output.items():
+        assert hashlib.sha256((SPEECH/name).read_bytes()).hexdigest() == digest, name
