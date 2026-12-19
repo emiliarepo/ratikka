@@ -18,6 +18,7 @@ import {aaltoBTerrainCut,aaltoBWaterCut} from '../metro/aalto/b-native-clearance
 import {kamppiEastNativeSeaCut,localKamppiEastNativeDepth} from '../metro/kamppi/east-native-frame.js'
 import {kamppiD,kamppiStation} from '../metro/kamppi/east-fit.js'
 import {HAKANIEMI_D,hakaniemiAccess} from '../metro/east/hakaniemi-access.js'
+import {createEscalatorView} from '../metro/escalator/index.js'
 import {createHakaniemiMarket} from '../metro/east/hakaniemi-front.js'
 import {hakaniemiNativeSeaCut, hakaniemiNativeStation, localHakaniemiNativeDepth} from '../metro/east/hakaniemi-native-frame.js'
 import {allowAaltoSouth,fitAaltoSouthPassage} from '../metro/aalto/south-approach.js'
@@ -615,6 +616,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return true
   }
   function endSharedMetroCab(owner:MetroSurfaceLease){return game.releaseMetroSurface(owner)}
+  const withEscalatorView=createEscalatorView(camera)
+  function updatePortals(){
+    centralStreet?.bank.update(game.clock)
+    market?.update(game.clock)
+    for(const door of components)door.update(game.clock)
+  }
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard=false){
     if(game.metroSurfaceActive&&!metroEye)return // An ordinary frame cannot steal this cab's eye or tick.
     if(adaptive){
@@ -647,9 +654,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season:activeSeason,
       weather:activeWeather,wind:seasonalWind(activeSeason,activeWeather,time),night:sky.u.night.value}
     if(lens.bird?.sunset)Object.assign(ctx,{hour:21.51,season:'summer',weather:'clouds'})
-    centralStreet?.bank.update(game.clock)
-    market?.update(game.clock)
-    for(const door of components)door.update(game.clock)
+    const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
+    if(!tramView)updatePortals()
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking&&!metroCab)fleet.player.pose(game.train.s,game.train,ctx)
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
@@ -699,6 +705,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const coarse=pointer.matches
     const mirrorStride=mirrorMoved?(coarse?(settings.quality===2?7:9):(settings.quality===2?6:7)):(coarse?20:18)
     const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
+    if(tramView){
+      if(drawMirror)updatePortals()
+      else withEscalatorView(updatePortals)
+    }
     sky.reflect(camera,mirror,drawMirror,mirrorHide)
     if(drawMirror){
       lastMirrorPos.copy(p)

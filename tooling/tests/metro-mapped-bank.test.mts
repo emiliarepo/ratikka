@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {escalatorHeight} from '../web/metro/escalator/index.js'
+import {InstancedMesh,PerspectiveCamera} from 'three'
+import {createEscalator,escalatorHeight,createEscalatorView} from '../web/metro/escalator/index.js'
 import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {centralBankFoot,centralBankHead,centralBankLocal,centralBankRun,
   centralBankWorld,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
@@ -74,4 +75,29 @@ test('a walker beside the main flight cannot see or walk under the moving treads
       assert.ok(mapped.contact.obstructed(outside,inside),String([side,x]))
     }
   }finally{mapped.dispose()}
+})
+
+test('off-camera treads resume at the current clock on the first visible frame',()=>{
+  const make=()=>createEscalator({run:18,rise:7,width:3,quality:'light'})
+  const bank=make(),reference=make(),eye=new PerspectiveCamera(55,1,.1,500)
+  const withEscalatorView=createEscalatorView(eye)
+  const steps=bank.group.children.find(o=>o instanceof InstancedMesh)
+  const expected=reference.group.children.find(o=>o instanceof InstancedMesh)
+  try{
+    assert.ok(steps&&expected)
+    bank.group.position.set(100,0,-30)
+    const version=steps.instanceMatrix.version
+    withEscalatorView(()=>bank.update(200))
+    assert.equal(steps.instanceMatrix.version,version)
+    eye.position.x=109
+    withEscalatorView(()=>bank.update(301.25))
+    reference.update(301.25)
+    assert.ok(steps.instanceMatrix.version>version)
+    assert.deepEqual(steps.instanceMatrix.array,expected.instanceMatrix.array)
+    eye.position.x=0
+    withEscalatorView(()=>bank.update(302))
+    bank.update(303)
+    reference.update(303)
+    assert.deepEqual(steps.instanceMatrix.array,expected.instanceMatrix.array)
+  }finally{bank.dispose();reference.dispose()}
 })

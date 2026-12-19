@@ -481,3 +481,9 @@ The merged client at `188d0d44` passed the build, typecheck and [city audit](cit
 [The Aalto roof repair](https://github.com/emiliarepo/ratikka/pull/376) merged. In software WebGL with a pale background, all four views across both tracks and both platform ends showed zero gap pixels after the repair. Train clearance remained open through 4.84 m above rail.
 
 The owner prioritised overall performance before further expansion. In five alternating local Chromium runs per build, [on-demand bore construction](https://github.com/emiliarepo/ratikka/pull/378) reduced the median longest title frame gap from 4.52 to 1.05 seconds. Metro launch to the fourth interactive frame took 2.74 seconds versus 2.69 previously. These results isolate tunnel construction. Measure the combined release separately.
+
+### Metro animation during tram trips, 20 December
+
+Local Line 12 cab checks counted escalator instance writes over five frames after two seconds of driving from stop index 3 at noon. With the same 3,632-tile city and Metro metadata, both 15 and 60 Hz gave 8,218 writes per frame on `fecb0c47` and 7,729 with the eastern hall guard on `192f2aba`. Skipping off-camera treads reduced that to 414 on 12-0 and 5,454 on 12-1. Keilaniemi stayed inside the 12-1 camera frustum. Reflection redraws and walking still update all portal treads. These CPU counts exclude rendering and do not establish a frame-rate gain.
+
+Run the mapped bank and eastern rooms tests to compare the first visible tread positions with an unconditional update at the same clock.
