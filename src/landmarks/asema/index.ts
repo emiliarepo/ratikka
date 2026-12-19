@@ -3,7 +3,7 @@ import {atelier,PI,cos,sin,stone,shade,slate,seam,bronze,plinth,type Point3} fro
 import {lighting} from './light.js'
 import {clocks} from './clock.js'
 import {portal} from './portal.js'
-import {railFrontage} from './hall-frontage.js'
+import {hallBacking,railFrontage} from './hall-frontage.js'
 import {wings} from './wings.js'
 
 export const replacedIds=['b739621','b873275','b873276','b873277','b873278']
@@ -30,24 +30,14 @@ export function createAsema(openPublicHall=false){
       [p(i,0)[0],p(i,0)[1]+.067,1.58])
   }
   if(openPublicHall){
-    // The decorative original used an opaque plug behind the real
-    // south arch. Its side/rear skins, foundation and near roof return
-    // remain painted; only the walk-height leaf slots and concealed
-    // ceiling cap above the verified extant vault become open.
     const l=-10.94,r=10.94,y=1.39,h=12.76,a=-1.62,b=-37.33
-    let at=l
-    for(const leaf of railFrontage.leaves){
-      const x=leaf.x-railFrontage.archCenter,d=railFrontage.leafHalf
-      panel((at+x-d)/2,x-d-at,y,h,a,stone)
-      panel(x,2*d,y,4.15,a,stone)
-      panel(x,2*d,7.12,h,a,stone)
-      at=x+d
-    }
-    panel((at+r)/2,r-at,y,h,a,stone)
+    const {left,right,back}=railFrontage.stair
+    hallBacking(g,r,y,h,a,stone)
     panel(0,r-l,y,h,b,stone)
     face(stone,[l,y,b,.56],[l,y,a],[l,h,a],[l,h,b,.56])
     face(stone,[r,y,a],[r,y,b,.56],[r,h,b,.56],[r,h,a])
-    face(stone,[l,y,b,.58],[r,y,b,.58],[r,y,a,.82],[l,y,a,.82])
+    for(const [x0,x1,end] of [[l,left,a],[left,right,back],[right,r,a]] as const)
+      face(stone,[x0,y,b,.58],[x1,y,b,.58],[x1,y,end,.82],[x0,y,end,.82])
     face(stone,[l,h,-23.25],[r,h,-23.25],[r,h,b],[l,h,b])
   }else block(0,21.88,1.39,12.76,-1.62,-37.33,stone,true)
   for(const s of [-1,1])block(s*11.54,1.22,1.48,15.92,.17,-15,shade,true)
