@@ -1,3 +1,7 @@
+import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
+import {createHakaniemiMarket} from '../web/metro/east/hakaniemi-front.js'
+import type {Plan} from '../web/metro/access/passage.js'
+
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -73,4 +77,77 @@ test('corrected 16-stop service keeps trains and makes the old D entry unreachab
       mode:'walk',time:10,entrance:HAKANIEMI_D}),/does not serve the Metro platform/)
     assert.deepEqual(journey.save(),before,'reject without changing the walking session')
   }
+})
+
+test('D and E join through the shops, reverse on real treads and leave the street overhead intact',
+  {skip:!geometryDir},async()=>{
+    const {ground}=geometry(['0_-6','1_-6'])
+    for(const tier of ['light','high'] as const){
+      const hall=createHakaniemiMarket(tier)
+      try{
+        const t=ground.tiles.get('0_-6')!
+        const shell=await hall.fitTile(t)
+        assert.ok(shell.buildings.find(o=>o.id==='b741113')?.renderTri)
+        ground.passageContact=hall.streetMove
+        ground.passageSurface={surface:hall.streetSurface}
+        for(const offset of [-.36,.37]){
+          const x=238+offset,u=195.25+offset
+          const route:Plan[]=[[x,-1057],[x,-1065],[x,-1061],[x,-1077],[214,-1077],[200,-1066],
+            [u,-1066],[u,-1057],[u,-1061],[u,-1048],[205,-1048]]
+          const p={x,y:ground.surface(x,-1057).y,z:-1057}
+          for(const [a,b] of [...route,...route.reverse()]){
+            const n=Math.max(1,Math.ceil(Math.hypot(a-p.x,b-p.z)/.134))
+            const dx=(a-p.x)/n,dz=(b-p.z)/n
+            for(let i=0;i<n;i++){
+              const before=p.y
+              assert.ok(ground.move(p,dx,dz),JSON.stringify({p,a,b}))
+              assert.ok(Math.abs(before-p.y)<.2)
+            }
+            if(a===214)assert.ok(Math.abs(p.y+2.4)<.02)
+            if(a===205||a===x&&b===-1057)assert.ok(p.y>2.7)
+          }
+        }
+        assert.equal(hall.streetSurface(233,-1077,2.95),undefined)
+        assert.equal(hall.streetMove([238,-21,-1060],238,-1060.05),undefined)
+        const visitor={x:216,y:-2.4,z:-1077}
+        assert.equal(ground.move(visitor,0,-13),false)
+      }finally{hall.dispose()}
+    }
+  })
+
+test('E serves only the retail level by a through lift and two counter-running escalators',()=>{
+  const {contact,streetMove,dispose}=createHakaniemiMarket('light')
+  try{
+    function walk(at:Point,end:number){
+      const n=Math.ceil(Math.abs(at[2]-end)/.13),step=(end-at[2])/n
+      for(let i=0;i<n;i++){
+        const next=at[2]+step,y=streetMove(at,at[0],next)
+        assert.ok(typeof y==='number',JSON.stringify(at))
+        at[1]=y;at[2]=next
+      }
+    }
+    const p:Point=[201.23,2.95,-1050]
+    for(const level of [-2.4,2.95]){
+      walk(p,-1053.18)
+      assert.ok(contact.interaction?.(p,true)?.handled)
+      assert.equal(contact.canSave?.(p),false)
+      for(let j=0;j<480;j++){
+        const y=contact.advanceSupport!(p,1/60)!
+        assert.ok(Math.abs(y-p[1])<.025)
+        p[1]=y
+        if(j===240)assert.equal(streetMove(p,p[0]+.81,p[2]),false)
+      }
+      assert.equal(p[1],level)
+      walk(p,level<0?-1066:-1050)
+    }
+    for(const [x,sign] of [[197.36,1],[199.2,-1]]){
+      const at:Point=[x,2.95,-1050]
+      walk(at,-1056)
+      assert.equal(Math.sign(contact.carry!(at)!.z),sign)
+      walk(at,-1065)
+      assert.ok(Math.abs(at[1]+2.4)<.01)
+      walk(at,-1050)
+      assert.ok(Math.abs(at[1]-2.95)<.01)
+    }
+  }finally{dispose()}
 })
