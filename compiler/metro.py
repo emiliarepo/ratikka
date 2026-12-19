@@ -120,8 +120,8 @@ def seconds(time):
     return 3600*h + 60*m + s
 
 
-def timetable(feed, spec, tags, section):
-    monday = date.fromisoformat(spec['week'])
+def active_week(feed, week):
+    monday = date.fromisoformat(week)
     days = [(monday+timedelta(days=i)).isoformat() for i in range(7)]
     weekdays = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
     require(monday.weekday() == 0, 'start of week')
@@ -136,18 +136,16 @@ def timetable(feed, spec, tags, section):
         if day in days:
             dates = service[row['service_id']]
             (dates.add if row['exception_type'] == '1' else dates.discard)(day)
-    sv = {(r['field_name'], r['field_value']): r['translation'] for r in rows(feed, 'translations')
-          if r['language'] == 'sv' and r['field_name'] in ('stop_name', 'trip_headsign')}
-    stops = {r['stop_code']: r for r in rows(feed, 'stops') if r['vehicle_type'] == '1'}
-    calls = [[], []]
-    for station in spec['stations']:
-        for direction, w in enumerate(station['platforms']):
-            code = tags[w]['ref']
-            row = stops[code]
-            require(row['parent_station'] == station['id'] and row['stop_name'] == station['fi']
-                    and sv['stop_name', station['fi']] == station.get('feedSv', station['sv']), code)
-            calls[direction].append(dict(station=station['id'], stopId=row['stop_id'], code=code, side='left'))
-    calls[1].reverse()
+    return service
+
+
+def translations(feed):
+    return {(r['field_name'], r['field_value']): r['translation'] for r in rows(feed, 'translations')
+            if r['language'] == 'sv' and r['field_name'] in ('stop_name', 'trip_headsign')}
+
+
+def metro_runs(feed, week, sv):
+    service = active_week(feed, week)
     lines = {r['route_id']: r['route_short_name'] for r in rows(feed, 'routes')
              if r['route_id'] in ('31M1', '31M2') and r['route_type'] == '1'}
     trips = {r['trip_id']: r for r in rows(feed, 'trips')
@@ -164,10 +162,61 @@ def timetable(feed, spec, tags, section):
             tid = selected.get(line.partition(b',')[0])
             if tid is not None:
                 times[tid].append(next(csv.reader([line.decode()])))
-    runs = [[], []]
     for tid, trip in trips.items():
         direction = int(trip['direction_id'])
         route = sorted(times[tid], key=lambda row: int(row[4]))
+        require(route, tid)
+        fi = trip['trip_headsign']
+        arrivals = [seconds(r[1]) for r in route]
+        departures = [seconds(r[2]) for r in route]
+        for day in sorted(service[trip['service_id']]):
+            yield direction, route, dict(date=day, id=tid, line=lines[trip['route_id']], fi=fi,
+                                         sv=sv['trip_headsign', fi], arrivals=arrivals.copy(),
+                                         departures=departures.copy())
+
+
+def compile_patterns(feed, week):
+    """Group dated Metro runs by the full sequence of GTFS platforms."""
+    sv = translations(feed)
+    stops = {r['stop_id']: r for r in rows(feed, 'stops') if r['vehicle_type'] == '1'}
+    patterns = {}
+    for direction, route, run in metro_runs(feed, week, sv):
+        ids = tuple(r[3] for r in route)
+        if ids not in patterns:
+            calls = []
+            for stop_id in ids:
+                stop = stops[stop_id]
+                fi = stop['stop_name']
+                calls.append(dict(station=stop['parent_station'], stopId=stop_id, code=stop['stop_code'],
+                                  fi=fi, sv=sv['stop_name', fi]))
+            patterns[ids] = dict(direction=direction, calls=calls, runs=[])
+        pattern = patterns[ids]
+        require(pattern['direction'] == direction, run['id'])
+        pattern['runs'].append(run)
+    for pattern in patterns.values():
+        pattern['runs'].sort(key=run_order)
+    return patterns
+
+
+def run_order(run):
+    return run['date'], run['departures'][0], run['id']
+
+
+def timetable(feed, spec, tags, section):
+    sv = translations(feed)
+    stops = {r['stop_code']: r for r in rows(feed, 'stops') if r['vehicle_type'] == '1'}
+    calls = [[], []]
+    for station in spec['stations']:
+        for direction, w in enumerate(station['platforms']):
+            code = tags[w]['ref']
+            row = stops[code]
+            require(row['parent_station'] == station['id'] and row['stop_name'] == station['fi']
+                    and sv['stop_name', station['fi']] == station.get('feedSv', station['sv']), code)
+            calls[direction].append(dict(station=station['id'], stopId=row['stop_id'], code=code, side='left'))
+    calls[1].reverse()
+    runs = [[], []]
+    for direction, route, run in metro_runs(feed, spec['week'], sv):
+        tid = run['id']
         ids = [row[3] for row in route]
         expected = [c['stopId'] for c in calls[direction]]
         require(expected[0] in ids, tid)
@@ -176,16 +225,14 @@ def timetable(feed, spec, tags, section):
         controls = route[start:start+len(expected)]
         require(start > 0 and start+len(expected) < len(route)
                 and all(r[6:8] == ['0', '0'] for r in controls), f'non-through trip {tid}')
-        require(all(seconds(b[1])-seconds(a[2]) in LEG_SECONDS.get((a[3], b[3]), (60, 120))
-                    for a, b in zip(controls, controls[1:])), tid)
-        selected_calls = controls[section]
-        fi = trip['trip_headsign']
-        for day in sorted(service[trip['service_id']]):
-            runs[direction].append(dict(date=day, id=tid, line=lines[trip['route_id']], fi=fi,
-                                        sv=sv['trip_headsign', fi], arrivals=[seconds(r[1]) for r in selected_calls],
-                                        departures=[seconds(r[2]) for r in selected_calls]))
+        arrivals = run['arrivals'][start:start+len(expected)]
+        departures = run['departures'][start:start+len(expected)]
+        require(all(arrivals[i+1]-departures[i] in LEG_SECONDS.get(pair, (60, 120))
+                    for i, pair in enumerate(zip(expected, expected[1:]))), tid)
+        run.update(arrivals=arrivals[section], departures=departures[section])
+        runs[direction].append(run)
     for run in runs:
-        run.sort(key=lambda t: (t['date'], t['departures'][0], t['id']))
+        run.sort(key=run_order)
     return calls, runs
 
 
