@@ -1,6 +1,6 @@
 # Voices and recordings
 
-The game uses six local Piper voices. The speech package contains MP3s and a lookup index. Models, training data and synthesis tools stay outside the web build.
+Street encounters use local Piper voices. Stop announcements use the separate synthetic Supertonic 3 F1 voice, selected for Finnish and Swedish. The speech package contains MP3s and a lookup index. Models, training data and synthesis tools stay outside the web build.
 
 ## Make an audition
 
@@ -26,11 +26,11 @@ The [input ledger](../score/voices/sources.sha256) pins the model cards, weights
 - Swedish uses [NST](https://huggingface.co/rhasspy/piper-voices/blob/58a8b9408e89ae616f72cdef2df05ebce43aa58d/sv/sv_SE/nst/medium/MODEL_CARD). The [National Library of Norway](https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-17/) lists the Swedish speech corpus under CC0.
 - English uses Joe, Kristin, LJSpeech and Mike. See the [English voice cards](https://huggingface.co/rhasspy/piper-voices/tree/58a8b9408e89ae616f72cdef2df05ebce43aa58d/en/en_US) for the public-domain and CC0 corpora and training details.
 
-[Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md) and ONNX Runtime run locally. Recheck [commercial use guidance](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md), the cards and source terms before substituting a voice or distributing an engine. The previous Supertonic 3 recordings remain subject to [their original terms](https://huggingface.co/Supertone/supertonic-3/blob/3cadd1ee6394adea1bd021217a0e650ede09a323/LICENSE). Keep the original notice with those older editions. The replacement inventory contains none of those recordings.
+[Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md) and ONNX Runtime run locally. Recheck [commercial use guidance](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md), the cards and source terms before substituting a voice or distributing an engine. The previous Supertonic 3 recordings remain subject to [their original terms](https://huggingface.co/Supertone/supertonic-3/blob/3cadd1ee6394adea1bd021217a0e650ede09a323/LICENSE). Keep the original notice with those older editions. The current stop inventory uses a new independent F1 performance, subject to the same original model terms. It is not a recording or clone of the HSL PA speaker.
 
 ## Install the reviewed speech locally
 
-Ordinary builds need no speech inputs. To enable speech, restore the two private inventories and their listed MP3s under `.local/voices` and `.local/stops`. Run `python3 score/speech.py` from the repository root. It uses the Python standard library and never downloads or renders speech. It installs 186 [bilingual announcements](announcements.md) and 17 encounter lines. The game and trailers use the same masters. Keep the HSL credit and the adapted name records with the data release.
+Ordinary builds need no speech inputs. To enable speech, restore the two private inventories and their listed MP3s under `.local/voices` and `.local/stops`. Run `python3 score/speech.py` from the repository root. It uses the Python standard library and never downloads or renders speech. It installs 192 [bilingual announcements](announcements.md) and the existing encounter inventory. The game and trailers use the same masters. Keep the HSL credit and the adapted name records with the data release.
 
 The installer writes `web/audio/speech/index.json` last. Version 1 has `stops` and `voices` arrays. Look up a stop by platform code in `codes` and check its Finnish and Swedish labels. Use the row ID for the filename under `stops/` or `voices/`. Cue and duration are seconds. The package script checks source files and installed bytes against the [reviewed SHA-256 values](../score/speech.json) in the selected commit. A missing speech directory or a revision before the inventory omits speech. Partial installs fail. Move the entire generated directory outside the web root to disable speech.
 

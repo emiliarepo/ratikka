@@ -3,6 +3,7 @@ import argparse
 import gzip
 import json
 from pathlib import Path
+from urllib.parse import urlparse
 from browser import ROOT, OUT, chromium, serve
 from playwright.sync_api import sync_playwright
 
@@ -73,7 +74,7 @@ def exercise(browser, url, folder, keys, phone=False):
     page = browser.new_page(viewport=view,is_mobile=phone,has_touch=phone)
     errors, clips = [], []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('request', lambda r: clips.append(r.url.split('/')[-1]) if '/audio/speech/' in r.url and r.url.endswith('.mp3') else None)
+    page.on('request', lambda r: clips.append(urlparse(r.url).path.split('/')[-1]) if '/audio/speech/' in r.url and urlparse(r.url).path.endswith('.mp3') else None)
     page.add_init_script("""(()=>{
         localStorage.setItem('ratikka.v1.preferences',JSON.stringify({quality:0,volume:.68,effects:1,music:0,muted:false}))
         const create=AudioContext.prototype.createDynamicsCompressor
@@ -142,9 +143,9 @@ def exercise(browser, url, folder, keys, phone=False):
         ratikka.loading=true
         Object.assign(ratikka.settings,{muted:false,captions:false})
     }""")
-    with page.expect_request('**/speech/stops/*.mp3',timeout=6000) as playing:
+    with page.expect_request(lambda r: '/speech/stops/' in r.url and urlparse(r.url).path.endswith('.mp3'),timeout=6000) as playing:
         final=page.evaluate(START,[keys[0],60])
-    assert playing.value.url.endswith('/'+final['clip']+'.mp3')
+    assert urlparse(playing.value.url).path.endswith('/'+final['clip']+'.mp3')
     page.wait_for_function("""line=>{
         const tag=document.querySelector('#speech-caption')
         return tag.textContent===line && tag.hidden
