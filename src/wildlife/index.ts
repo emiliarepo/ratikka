@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {SIZE, type Ground} from '../core/spatial.js'
 import {seed} from '../life/kit.js'
-import {ALL_SPECIES, createWildlifeRigs, type AnimalRigDef, type PartDef, type Species} from './models.js'
+import {ALL_SPECIES, isBird, wildlife, createWildlifeRigs, type AnimalRigDef, type PartDef, type Species} from './models.js'
 
 export interface WildlifeThreat {
   x: number
@@ -73,34 +73,6 @@ const FOREST_KINDS = new Set(['trees', 'shrub'])
 const PARK_KINDS = new Set(['meadow', 'garden', 'gravel', 'soil'])
 const SQUARE_KINDS = new Set(['granite', 'setts', 'pavement', 'asphalt pavement'])
 const SHORE_KINDS = new Set(['quay', 'sand', 'rock', 'decking'])
-
-const IS_BIRD: Record<Species, boolean> = {
-  pigeon: true,
-  seagull: true,
-  duck: true,
-  crow: true,
-  goose: true,
-  squirrel: false,
-  hare: false,
-  fox: false,
-  roe_deer: false,
-  whitetail_buck: false,
-  whitetail_doe: false,
-}
-
-const MOVE_SPEED: Record<Species, number> = {
-  pigeon: 0.72,
-  seagull: 0.85,
-  duck: 0.68,
-  crow: 0.88,
-  goose: 0.78,
-  squirrel: 1.55,
-  hare: 1.85,
-  fox: 2.35,
-  roe_deer: 2.55,
-  whitetail_buck: 2.65,
-  whitetail_doe: 2.6,
-}
 
 const TILE_SIZE = SIZE
 const TAU = Math.PI * 2
@@ -289,7 +261,6 @@ export function sampleTileHabitats(
   return out
 }
 
-// Lightweight per-part InstancedMesh pool so all 11 articulated species render in minimal draw calls!
 interface PartBatch {
   mesh: THREE.InstancedMesh
   count: number
@@ -430,7 +401,7 @@ class WildlifeRenderer {
 
     // Compute body transform first
     let bodyY = 0, bodyRx = 0, bodyRz = 0
-    if (IS_BIRD[sp]) {
+    if (isBird(sp)) {
       if (flying) {
         const flap = Math.sin(t * TAU * 2)
         const flapCos = Math.cos(t * TAU * 2)
@@ -486,7 +457,7 @@ class WildlifeRenderer {
       let dz = 0
       let order: THREE.EulerOrder = 'XYZ'
 
-      if (IS_BIRD[sp]) {
+      if (isBird(sp)) {
         const stride = moving ? Math.sin(t * TAU * 2) : 0
         const peck = !moving && !flying && t > 0.62 && t < 0.88 ? Math.sin(((t - 0.62) / 0.26) * Math.PI) : 0
         if (part.name === 'head') {
@@ -637,7 +608,7 @@ export function createWildlife(ground: Ground) {
   }
 
   function pickWanderTarget(a: LiveAnimal, tickSeed: number) {
-    const rad = IS_BIRD[a.species] ? 5.5 : a.species === 'squirrel' || a.species === 'hare' ? 7.0 : 12.0
+    const rad = isBird(a.species) ? 5.5 : a.species === 'squirrel' || a.species === 'hare' ? 7.0 : 12.0
     for (let attempt = 0; attempt < 4; attempt++) {
       const ang = hash01(a.seed + tickSeed + attempt * 13) * TAU
       const dist = (0.35 + hash01(a.seed + tickSeed + attempt * 17 + 3) * 0.65) * rad
@@ -653,7 +624,7 @@ export function createWildlife(ground: Ground) {
   }
 
   function stepAnimal(a: LiveAnimal, dt: number, clock: number, threats: readonly WildlifeThreat[]) {
-    const bird = IS_BIRD[a.species]
+    const bird = isBird(a.species)
 
     // Check nearby trams or walking player for scattering / startling!
     if (a.state !== 'fly') {
@@ -749,7 +720,7 @@ export function createWildlife(ground: Ground) {
       return
     }
 
-    const baseSpeed = MOVE_SPEED[a.species]
+    const baseSpeed = wildlife[a.species].speed
     const speed = a.state === 'flee' ? baseSpeed * 1.65 : baseSpeed
     const step = Math.min(dist, speed * dt)
     const nx = a.x + (dx / dist) * step
