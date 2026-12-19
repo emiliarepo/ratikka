@@ -1,7 +1,45 @@
 import { mod, smooth, TAU } from '../../core/route.js';
+import { pluck } from './music.js';
 import { sides } from '../../life/kit.js';
 import type { Point } from '../stations/frame.js';
 import { type Performance, cherry, cream, ink, lake, leaf, orange, pulse } from './performance.js';
+
+export function kantele({ actor, time, look, close, box, line, oval, shadow, phase }: Performance) {
+  const { string, lift } = pluck(time);
+  const wood = 0x945026, birch = 0xe9b86c;
+  const height = (z: number) => 1.014 - 0.53 * (z - 0.29);
+  const bridge = (i: number): Point => [-0.416 + 0.064 * i, height(0.302 + i * 0.062) + 0.04, 0.302 + i * 0.062];
+  const pin = (i: number): Point => [0.358, height(0.341 + i * 0.022) + 0.04, 0.341 + i * 0.022];
+  const z = 0.315 + 0.048 * string;
+  if (!actor(0, 0, -0.307, -0.13, { coat: 0x314f61, scarf: cherry,
+    left: [-0.103, height(z) + 0.084 + lift * 0.045, z],
+    right: [0.19, 1.022 + 0.018 * Math.sin(phase(0.56)), 0.361 + 0.02 * string],
+    nod: 0.35 - 0.24 * close + 0.046 * Math.sin(phase(1.12)), look: 0.54 * look })) return;
+  shadow(0, 0.4, 0.603, 0.27);
+  for (const side of sides) {
+    for (const depth of [0.285, 0.511]) {
+      line(wood, [-0.356 * side, 0.017, depth], [0.309 * side, 0.779, depth], 0.051);
+    }
+    box(wood, 0.283 * side, 0.796, 0.4, 0.051, 0.078, 0.345);
+  }
+  box(ink, 0, 0.806, 0.405, 0.741, 0.047, 0.308);
+  const pitch = Math.atan(0.53);
+  for (let i = 0; i < 22; i++) {
+    const z = 0.267 + i * 0.0145, left = -0.489 + i * 0.014, right = 0.451 - 0.021 * Math.abs(i - 8);
+    const x = (left + right) / 2;
+    box(wood, x, height(z) - 0.056, z, right - left, 0.102, 0.018, 0, pitch);
+    box(i % 3 ? birch : 0xe4ac61, x, height(z), z, right - left, 0.014, 0.017, 0, pitch);
+  }
+  oval(wood, -0.021, height(0.403) + 0.01, 0.403, 0.137, 0.015, 0.137, 0, pitch);
+  oval(ink, -0.021, height(0.403) + 0.017, 0.403, 0.113, 0.014, 0.113, 0, pitch);
+  line(wood, pin(-0.4), pin(4.4), 0.045);
+  for (let i = 0; i < 5; i++) {
+    const [x, y, z] = bridge(i);
+    oval(ink, x, y, z, 0.023, 0.089, 0.024);
+    box(wood, x, y + 0.044, z, 0.053, 0.028, 0.022, 0, 0, i * 0.58);
+    line(cream, bridge(i), pin(i), 0.006);
+  }
+}
 
 export function violin({ phase, arrival, actor, oval, box, line, shadow, stand, look }: Performance) {
   const stroke = 0.247 + Math.sin(phase(1.28)) * (0.107 + 0.033 * arrival);

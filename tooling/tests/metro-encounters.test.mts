@@ -61,6 +61,26 @@ test('Changing the weather leaves the current performance in place until the nex
   scene.dispose();
 });
 
+test('Station routines follow the working day and the Helsinki seasons', () => {
+  const routines = new Set<string>();
+  for (const p of places) for (const season of ['spring', 'summer', 'autumn', 'winter']) {
+    for (let hour = 0; hour < 24; hour += 0.5) {
+      const act: string | null = programme(p, { hour, season, weather: 'clear' });
+      if (!act) continue;
+      routines.add(act);
+      if (act === 'paper') assert.ok(hour >= 5 && hour < 10);
+      if (act === 'cleaner' || act === 'sleepy') assert.ok(hour < 6 || hour >= 21);
+      if (act === 'student') assert.equal(season, 'spring');
+      if (act === 'chanterelles') assert.equal(season, 'autumn');
+      if (act === 'skates' || act === 'mittens' || act === 'gifts') assert.equal(season, 'winter');
+      if (act === 'berries' || act === 'iceCream') assert.equal(season, 'summer');
+      if (act === 'bike' || act === 'cleaner') assert.equal(p.direction, undefined);
+    }
+  }
+  for (const act of ['paper', 'cleaner', 'sleepy', 'student', 'chanterelles', 'skates', 'mittens', 'gifts',
+    'berries', 'iceCream', 'bike', 'inspector', 'wayfinding', 'welcome', 'bun', 'kantele']) assert.ok(routines.has(act), act);
+});
+
 test('Both detail levels fit every prop in its batch and reproduce the same motion after a seek', () => {
   const examples = new Map<Act, [Place, CrowdFrame]>();
   for (const p of places) {

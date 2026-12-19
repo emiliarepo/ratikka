@@ -229,7 +229,17 @@ The line 12 cab shows the strawberry and the troll’s red cap more clearly than
 
 ## Metro halls and platforms
 
-The line from Tapiola to Itäkeskus has 44 spots for 22 encounters. In the morning, a passenger pours coffee from a flask. At Aalto-yliopisto two people fold and throw a paper plane. A violinist changes tune as the train pulls in. A small choir sings from open songbooks.
+The line from Tapiola to Itäkeskus has 44 locations for 38 encounters. The older platform scenes, such as a guitar player or a pair taking a selfie, can still appear nearby.
+
+| When to look | What you might see |
+| --- | --- |
+| Morning | A passenger unfolds the paper. Another pours coffee from a thermos or bites into a korvapuusti. |
+| Day and evening | A ticket inspector checks a phone, two friends trace a route on a map, a cyclist holds a bike in the hall and someone waves a homemade welcome sign. |
+| From 21.00 until 06.00 | A cleaner mops the hall. A tired passenger nods off and wakes when a train pulls in. |
+| Spring and summer | A student waves Vappu streamers, balloons bob above the hall, a passenger offers a strawberry and someone catches a drip of ice cream. |
+| Autumn and winter | Look for a basket of chanterelles, a pair of skates, a returned mitten, gifts, crossed skis or a star lantern. Rain can bring out an umbrella. |
+| Performances | A violinist changes tune, a choir sings in three parts, a musician plays a five-string kantele, dancers rehearse, supporters lift their scarves, a juggler throws fruit and a footballer practises keep-ups. |
+| Other surprises | Watch for a paper plane, a wobbling stack of books, a houseplant, a model tram, a delivery robot, free buckets, a bouquet, a rolling suitcase, an instant photo, knitting and pinwheels. |
 
 The places in `src/metro/crowd/places.ts` share the service clock, season and weather with the street scenes. An encounter can be absent. Crossing the half-hour or changing the weather while you watch keeps the current performance or quiet visit. Walk away and return to see the next choice. Arrivals affect both the hall and the corresponding side of the platform.
 
