@@ -40,7 +40,11 @@ test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to 
       assert.equal(walk.person.y,north?-2.2:-1.1)
       if(path===2){
         if(north){
-          walk.walk([m(47,11.2),m(42.2,11.2)])
+          walk.walk([m(50,5.9),m(54.5,6),m(57.4,8.2)])
+          const alcove=walk.at()
+          walk.resume()
+          assert.deepEqual(walk.at(),alcove)
+          walk.walk([m(54.5,6),m(50,5.9),m(47,6),m(47,11.2),m(42.2,11.2)])
           for(let i=0;i<120;i++)walk.step({forward:1})
           const [u,v]=m(41.22,11.2)
           assert.ok(Math.hypot(walk.person.x-u,walk.person.z-v)<.4,'North service door must stop a walker')
@@ -49,6 +53,12 @@ test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to 
           const [sx,sz]=m(44.25,8.52)
           assert.ok(Math.hypot(walk.person.x-sx,walk.person.z-sz)<.4,'North vestibule glazing must stop a walker')
           walk.walk([m(45.2,7)])
+        }else{
+          walk.walk([m(47,11.3),m(35.1,11.3),m(35.1,9.81)])
+          for(let i=0;i<60;i++)walk.step({forward:1})
+          const [sx,sz]=m(35.1,9.31)
+          assert.ok(Math.hypot(walk.person.x-sx,walk.person.z-sz)<.4,'South lift return must stop a walker')
+          walk.walk([m(35.1,10.22),m(37,10.22)])
         }
         const detour=north?[m(45.2,7),m(45.2,13.8)]:[m(35.5,12)]
         walk.walk([m(37,6.65),...detour,m(28.1,14.4)])
@@ -57,9 +67,16 @@ test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to 
       }
       const lower:(Plan|number)[]=lift?[m(47,lowerD),m(44,lowerD),m(shaft,lowerD),22,m(shaft,lowerD),m(27,lowerD+.34),m(5.5,lowerD)]:
         [m(45,1.5),m(5.5,1.5)]
-      const lane=lift?lowerD:.3
+      const lane=lift?lowerD+(path===1?.43:-.43):.3
       walk.walk([...lower,m(4,lane),m(-2,lane)])
       assert.equal(walk.person.y,station.platform[0][1])
+      if(path===2){
+        walk.walk([m(-2,7.27),m(2.6,7.27)])
+        for(let i=0;i<60;i++)walk.step({forward:1})
+        const [x,z]=m(3.1,7.27)
+        assert.ok(Math.hypot(walk.person.x-x,walk.person.z-z)<.4,'The open platform leaves separate the two lift aisles')
+        walk.walk([m(2.4,7.27),m(2.4,lane)])
+      }
       walk.walk([m(4,lane),...lower.reverse(),...route.slice().reverse(),approach(door.threshold,1.6,lift?-.4:.4)])
       assert.deepEqual(walk.crossings,['in '+door.label,'out '+door.label])
     }
