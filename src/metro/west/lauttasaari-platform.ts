@@ -42,7 +42,7 @@ function paving({frame:{world,length,half},dots,group}:PlatformInterior){
     const d=half(x)-Math.abs(z)
     const lamp=Math.cos(Math.PI*(x-1)/2)**2
     const glow=Math.exp(-((d-1.4)**2)/3.03)
-    const l=.76+.079*Math.cos(x*.88+z*.63)+(.66+.48*lamp)*glow
+    const l=.82+.061*Math.cos(x*.88+z*.63)+(.39+.32*lamp)*glow
     const shadow=(xs:number[],w:number,h:number)=>Math.max(...xs.map(u=>
       Math.exp(-((Math.max(0,Math.abs(x-u)-w)/.44)**2+(Math.max(0,Math.abs(z)-h)/.48)**2))))
     return l*(1-.84*shadow(plinths,1.47,1.04)-.69*shadow(maps,.1,.49))
@@ -53,7 +53,7 @@ function paving({frame:{world,length,half},dots,group}:PlatformInterior){
     for(let j=0;j<bands.length+7;j++){
       const p=(x:number,k:number):Point=>[x,0,z(x,k)]
       const pts=[p(a,j),p(b,j),p(b,j+1),p(a,j+1)] as const
-      const color=j===1&&door?0x524749:j===2?0xffde55:j===7||j===9?0xf9f6ec:j===8&&s===-1?0x615965:j<6?0xd9d3c7:0xd3c6b8
+      const color=j===1&&door?0x484751:j===2?0xffdb51:j===7||j===9?0xf9f6ec:j===8&&s===-1?0x343448:j<6?0xd7d8d0:0xd2cbc0
       const batch=j===2?dots:floor
       batch.quad(...pts,color,pts.map(light),2*(b-a),.51)
     }
@@ -92,7 +92,7 @@ function flank({frame:{length,half},solid,rock,boards,sign}:PlatformInterior,s:n
     solid.quad(p(x-.047,2.81,-1.83),p(x+.047,2.81,-1.83),p(x+.047,2.81,.036),p(x-.047,2.81,.036),0xf3faff)
     solid.quad(p(x-.048,2.809,-1.83),p(x-.048,2.95,-1.83),p(x-.048,2.95,.036),p(x-.048,2.809,.036),0x4b4951)
   }
-  const panels=[[3.13,0x5d75bb],[3.56,0x869ded],[4.43,0x8798d6],[5.87,0x8789af],[ceiling,0x666782]]
+  const panels=[[3.13,0x5e71c0],[3.56,0x93aaff],[4.43,0x999fe8],[5.87,0x7d7bb6],[ceiling,0x56567a]]
   for(let i=0;i<32;i++){
     const x=i*length/32,u=(i+1)*length/32
     const glow=(x:number)=>.96+.12*Math.sin(x*.48)+.09*Math.cos(x*1.16)
@@ -114,7 +114,7 @@ function flank({frame:{length,half},solid,rock,boards,sign}:PlatformInterior,s:n
 
 function pendants({solid,rock,high,frame:{length,half}}:PlatformInterior){
   const p=(x:number,s:number):Point=>[x,ceiling,s*(half(x)-.17)]
-  rock.quad(p(0,-1),p(length,-1),p(length,1),p(0,1),0x181921,undefined,length/5,3)
+  rock.quad(p(0,-1),p(length,-1),p(length,1),p(0,1),0x101324,undefined,length/5,3)
   const box=solid.box.bind(solid)
   for(const s of sides){
     for(let i=0;i<7;i++)box(length/2,6.53,s*(i+.5)*.568,length,.19,.072,0x292a30)
@@ -130,17 +130,17 @@ function pendants({solid,rock,high,frame:{length,half}}:PlatformInterior){
   }
   const n=high?10:6
   for(const [x,h,d] of iceField(length)){
-    const z=d*.676,y=h-1.04,r=.171
+    const z=d*.76,y=h-.77+.16*Math.cos(x*.42-d*.73),r=.144
     const l=.5+.3*Math.sin(x*.34-z*.81)+.2*Math.cos(x*2.56+z)
     const rim=(k:number,t:number,u:number):Point=>[x+r*t*Math.cos(k*2*Math.PI/n),y+u,z+r*t*Math.sin(k*2*Math.PI/n)]
     for(let i=0;i<n;i++){
-      const shine=.31+1.34*Math.cos(2*Math.PI*i/n+.48)**10
-      solid.quad(rim(i,1,0),rim(i+1,1,0),rim(i+1,.32,.22),rim(i,.32,.22),0x696052,[shine,shine,.28,.35])
+      const shine=.12+.64*Math.cos(2*Math.PI*i/n+.48)**10
+      solid.quad(rim(i,1,0),rim(i+1,1,0),rim(i+1,.32,.22),rim(i,.32,.22),0x585666,[shine,shine,.28,.35])
       solid.quad(rim(i,.32,.22),rim(i+1,.32,.22),rim(i+1,.24,.31),rim(i,.24,.31),0x49443e)
       solid.quad(rim(i,1,0),rim(i+1,1,0),rim(i+1,.91,-.017),rim(i,.91,-.017),0xaf9571)
-      solid.quad(rim(i,.91,-.017),rim(i+1,.91,-.017),[x,y-.025,z],[x,y-.025,z],0xfff5dc,[.43+l,.43+l,.74+l,.74+l])
+      solid.quad(rim(i,.91,-.017),rim(i+1,.91,-.017),[x,y-.025,z],[x,y-.025,z],0xfff9e8,[.8+l,.8+l,1.3+l,1.3+l])
     }
-    const rail=Math.round(z/.568-.5)*.568+.284
+    const rail=Math.max(-6.5,Math.min(6.5,Math.round(z/.568-.5)))*.568+.284
     for(const [u,v] of [[.009,0],[0,.009]])solid.quad([x-u,y+.31,z-v],[x+u,y+.31,z+v],[x+u,6.58,rail+v],[x-u,6.58,rail-v],0x363339)
   }
 }
@@ -166,14 +166,17 @@ function end({frame:{length,half},solid}:PlatformInterior,s:number){
       }
     }
   }
-  panel(-gateHalf,gateHalf,5.23,ceiling,0x252731)
+  panel(-gateHalf,gateHalf,5.23,ceiling,0x1a2530,0,0x0d1521)
+  for(let i=-9;i<=9;i++)panel(i*.61,i*.61+.035,5.23,ceiling,0x090d14,.034)
+  for(const z of [-2.84,0,2.84])panel(z-.047,z+.047,5.23,ceiling,0x515565,.044)
+  panel(-gateHalf,gateHalf,5.23,5.33,0x757887,.044)
 }
 
 function fixtures({solid,block,frame:{world},group,line,station}:PlatformInterior){
   const grid=grille(),mesh=new Batch(world,grid),box=solid.box.bind(solid)
   for(const [index,x] of plinths.entries()){
     const emergency=index===1||index===4
-    for(const s of sides)for(let i=-2;i<=2;i++)block(x+i*.58,s*(emergency?.42:.62),.74)
+    for(const s of sides)for(let i=-2;i<=2;i++)block(x+i*.54,s*(emergency?.42:.69),.76)
     box(x,0,0,2.88,.124,1.61,0x737172)
     box(x,.124,0,2.92,2.73,1.64,0x35333c)
     box(x,2.438,0,3.01,.094,1.74,0xffefce)
@@ -182,12 +185,29 @@ function fixtures({solid,block,frame:{world},group,line,station}:PlatformInterio
       const cross=(u:number,y:number,d=.84):Point=>[x+u,y,s*d]
       const cap=(u:number,y:number,d=1.483):Point=>[x+s*d,y,u]
       for(const [a,b,l,h] of [[.123,1,.43,.83],[1.018,1.93,.78,1],[1.948,2.433,1,1.75],[2.58,2.862,1.06,.66]]){
-        mesh.quad(cross(-1.48,a),cross(1.48,a),cross(1.48,b),cross(-1.48,b),steel,[l,l,h,h],6,2*(b-a))
-        mesh.quad(cap(-.845,a),cap(.845,a),cap(.845,b),cap(-.845,b),steel,[l,l,h,h],3.4,2*(b-a))
+        const lit=!emergency&&a>1&&a<2
+        mesh.quad(cross(-1.48,a),cross(1.48,a),cross(1.48,b),cross(-1.48,b),
+          lit?0xfff7e6:0x93929a,lit?[2.52,2.21,1.47,1.67]:[l,l,h,h],6,2*(b-a))
+        mesh.quad(cap(-.845,a),cap(.845,a),cap(.845,b),cap(-.845,b),0x8c8d95,[l,l,h,h],3.4,2*(b-a))
       }
       for(const h of [1,1.93,2.852]){
         box(x,h,.841*s,2.96,.019,.035,0xadb2b8)
         box(x+s*1.483,h,0,.03,.019,1.69,0xbec5ce)
+      }
+      for(const d of [-.79,.79]){
+        box(x+s*1.472,.124,d,.046,2.31,.043,0x979595)
+        for(const y of [.975,1.95])box(x+s*1.505,y,d,.02,.08,.063,0xd4d3d5)
+      }
+      for(const d of [-.523,.523]){
+        box(x+s*1.494,1.07,d,.024,1.24,.028,0xa7a8a9)
+        box(x+s*1.515,1.74,d,.024,.054,.084,0xd7d5d4)
+      }
+      if(index===0||index===plinths.length-1||emergency){
+        box(x+1.505*s,2.505,.515,.058,.322,.505,0xd51d28)
+        box(x+1.544*s,2.547,.618,.024,.173,.077,0xffece6)
+        box(x+1.544*s,2.728,.618,.024,.023,.092,0xffece6)
+        for(let j=0;j<5;j++)box(x+1.544*s,2.57,.344+.035*j,.025,.166,.019,0xffece6)
+        box(x+1.544*s,2.528,.515,.024,.28,.009,0xffece6)
       }
       if(emergency){
         box(x+1.49*s,.119,0,.096,2.257,.458,0x862326)
@@ -200,24 +220,30 @@ function fixtures({solid,block,frame:{world},group,line,station}:PlatformInterio
       const bin=(j:number,h:number):Point=>[x+s*1.695+.196*Math.sin(j*Math.PI/8),h,.21*Math.cos(j*Math.PI/8)]
       for(let j=0;j<16;j++){
         const gloss=.41+.68*Math.cos(j*.58)**6
-        solid.quad(bin(j,.254),bin(j+1,.254),bin(j+1,.927),bin(j,.927),steel,[gloss*.77,gloss*.77,gloss,gloss])
+        solid.quad(bin(j,.254),bin(j+1,.254),bin(j+1,.927),bin(j,.927),steel,[gloss*.4,gloss*.4,gloss,gloss])
+        for(let i=0;i<5;i++){
+          const y=.326+i*.107
+          const slot=(k:number,h:number):Point=>[x+s*1.695+.201*Math.sin(k*Math.PI/8),h,.215*Math.cos(k*Math.PI/8)]
+          solid.quad(slot(j,y),slot(j+.44,y),slot(j+.44,y+.067),slot(j,y+.067),0x474440)
+        }
         solid.quad(bin(j,.927),bin(j+1,.927),cap(0,.927,1.695),cap(0,.927,1.695),ink)
       }
       block(x+s*1.625,0,.305)
       for(const u of [-.98,.98])box(x+u,.293,s*1.062,.154,.091,.53,steel)
       const seat=[[.89,.887],[.51,.984],[.438,1.054],[.446,1.428],[.398,1.448]]
-      for(let i=-2;i<=2;i++){
-        const at=(u:number,j:number)=>cross(.556*i+u,seat[j][0],seat[j][1])
+      for(const i of [-1.5,-.5,.5,1.5]){
+        const at=(u:number,j:number)=>cross(.634*i+u,seat[j][0],seat[j][1])
         for(let j=1;j<seat.length;j++){
           const [a,b,c,d]=[at(-.253,j-1),at(.253,j-1),at(.253,j),at(-.253,j)]
           mesh.quad(a,b,c,d,0x4b4d56,[.79,.79,1.13,1.13],2,4*Math.hypot(a[1]-d[1],a[2]-d[2]))
           for(const k of sides)solid.quad(at(.253*k,j-1),at(.269*k,j-1),at(.269*k,j),at(.253*k,j),ink)
         }
-        box(x+.556*i,.36,1.132*s,.068,.071,.584,ink)
+        box(x+.634*i,.36,1.132*s,.068,.071,.584,ink)
+        box(x+.634*i,.399,1.439*s,.533,.052,.025,ink)
       }
-      for(const i of [-1.5,1.5]){
-        box(x+.556*i,.43,1.323*s,.037,.19,.042,ink)
-        box(x+.556*i,.615,1.158*s,.037,.037,.369,ink)
+      for(const i of [-1,1]){
+        box(x+.634*i,.43,1.323*s,.037,.19,.042,ink)
+        box(x+.634*i,.615,1.158*s,.037,.037,.369,ink)
       }
     }
   }
