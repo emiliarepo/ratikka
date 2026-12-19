@@ -180,6 +180,7 @@ import {Group,Scene} from 'three'
 import {fitItisGroupPlan,itisStageMouthProbe,itisWalkGroups,itisLiftGroups} from '../web/metro/itakeskus/world-groups.js'
 import {localWalk} from '../web/metro/itakeskus/layout.js'
 import {buildItisHalls} from '../web/metro/itakeskus/halls.js'
+import {buildItisInterchange} from '../web/metro/itakeskus/surface.js'
 import {buildItisPlatforms} from '../web/metro/itakeskus/platform.js'
 import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
 import {stationStep} from '../web/metro/access/walk-surface.js'
@@ -655,4 +656,21 @@ test('exact original Ground supports the public raised forecourt route to B and 
     if(prev)Object.defineProperty(globalThis,'document',prev)
     else Reflect.deleteProperty(globalThis,'document')
   }
+})
+
+test('the canopy posts and benches leave room beside the centre of each public approach',()=>{
+  const group=new Group(),dispose=buildItisInterchange(group,true,false)
+  try{
+    const mesh=eastMeshProbe(group)
+    for(const door of ['A','B','C','D'] as const){
+      const path=itisStreetRoute(door)
+      for(let i=1;i<path.length;i++){
+        const [x,y,z]=path[i-1],[u,h,v]=path[i],length=Math.hypot(u-x,v-z)
+        for(const offset of [-.25,0,.25]){
+          const a=offset*(v-z)/length,b=offset*(x-u)/length
+          assert.ok(!mesh.body(w(x+a,y,z+b),w(u+a,h,v+b)),door+' '+mesh.debug())
+        }
+      }
+    }
+  }finally{dispose()}
 })

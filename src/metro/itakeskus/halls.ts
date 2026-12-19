@@ -1,5 +1,6 @@
 import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
+import {stationName,metroRed,exitBoard,signSymbol} from '../stations/wayfinding.js'
 import {paint,terrazzo} from '../stations/finishes.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {createLiftCar} from '../access/lift-car.js'
@@ -14,7 +15,8 @@ type Zone=keyof typeof footprints
 const zones=['west','east','mall'] as const
 const bankList=Object.values(banks)
 const y=streetY
-const directions=[[-11.06,4,1,-1],[-11.01,17.4,2,-1],[88.38,.68,1,1],[84.74,19.77,2,1]] as const
+const ticketMachines=[[-36.83,6.1],[-36.83,14.18],[97.65,-1.69]]
+const directions=[[-10.87,7.36,1,-1],[-10.87,14.61,2,-1],[88.38,.68,4,1],[84.74,19.77,5,1]] as const
 
 export function windowBatch(){
   const data:number[]=[],tints:number[]=[]
@@ -74,11 +76,16 @@ function floor(b:Batch,z:Zone){
       const lo=xs[i-1],hi=xs[i],near=zs[j-1],far=zs[j]
       const x=(lo+hi)*.5,t=(near+far)*.5
       if(holes.some(([u,v,f,n])=>u<x&&x<v&&f<t&&t<n))continue
-      const tint=z==='mall'?0xcac6bd:0xd9d3c7
+      const tint=z==='mall'?0xbebab1:0xd0c8b7
       paving(b,y,lo,hi,near,far,tint,.49,(x,t)=>{
-        const sun=Math.max(0,1-(t-l)/(r-l)*1.5)
+        const edge=Math.min(r-t,t-l),sun=Math.max(0,1-edge*.21)
         const bars=Math.cos((x-t*.55)*Math.PI/2.48)**16
-        return .72+.086*Math.sin(x*.45+t*.28)+sun*(.95-bars*.93)+.19*Math.sin(t*1.3)**8
+        const vestibule=z==='west'&&x<-29
+        const beam=Math.cos((x-.48*t+5)*.51)**30
+        const skylight=z==='west'&&x>-20&&x<-9?beam:0
+        const post=Math.min(1,lifts.reduce((g,p)=>Math.min(g,Math.hypot(x-p.x,t-p.z)*.57),1))
+        return (.89+.086*Math.sin(x*.45+t*.28)+sun*(.95-bars*.93)+.19*Math.sin(t*1.3)**8+
+          .88*skylight)*(vestibule?.82:1)*(.51+.49*post)*(.61+.39*Math.min(1,edge*2))
       })
       b.box(x,y-.23,t,hi-lo,.223,far-near,0x948f82)
     }
@@ -89,8 +96,8 @@ export function paving(b:Batch,y:number,a:number,e:number,l:number,r:number,tone
   const n=Math.ceil((e-a)/pitch),m=Math.ceil((r-l)/pitch)
   b.quad([a,y-.006,l],[e,y-.006,l],[e,y-.006,r],[a,y-.006,r],0x77766c)
   for(let i=0;i<n;i++)for(let j=0;j<m;j++){
-    const u=a+i*(e-a)/n+.006,v=a+(i+1)*(e-a)/n-.006
-    const f=l+j*(r-l)/m+.006,t=l+(j+1)*(r-l)/m-.006
+    const u=a+i*(e-a)/n+.002,v=a+(i+1)*(e-a)/n-.002
+    const f=l+j*(r-l)/m+.002,t=l+(j+1)*(r-l)/m-.002
     if(v<=u||t<=f)continue
     const grain=.966+.066*Math.cos(i*162+j*95)
     const at=(x:number,z:number)=>grain*(light?.(x,z)??1)
@@ -137,13 +144,13 @@ function facade(b:Batch,g:Windows,zone:Zone){
         stud(lo,y,wallTop,.12);stud(hi,y,wallTop,.12)
         continue
       }
-      const n=Math.ceil((hi-lo)/2.58)
+      const n=Math.ceil((hi-lo)/(zone==='west'?1.68:2.29))
       for(let j=0;j<n;j++){
         const s=lo+(hi-lo)*j/n,t=lo+(hi-lo)*(j+1)/n
         // Western hall has alternating enamel service panels among the
         // larger clear panes. Itis-side link retains its blank mall wall.
         const mallWall=zone==='mall'&&a[1]===itisMallSides.mallZ&&e[1]===itisMallSides.mallZ
-        const opaque=zone==='west'&&(i===1||i===2&&j<7||i===7&&(j<2||j>5))
+        const opaque=zone==='west'&&(i===1||i===2&&j<11||i===7&&(j<3||j>9)||i===3||i===11)
         if(mallWall){
           panel(s,t,y,y+.12,0x6d6960)
           panel(s,t,y+.12,y+1.79,white)
@@ -158,11 +165,20 @@ function facade(b:Batch,g:Windows,zone:Zone){
         panel(s,t,sill+.04,sill+.097,trim)
         panel(s,t,wallTop-.087,wallTop,zone==='west'?red:trim)
         if(opaque){
-          panel(s,t,sill,wallTop-.079,(j%3===0?0xab3429:red))
-          for(let h=sill;h<wallTop;h+=.61)panel(s,t,h,h+.038,trim,.012)
+          for(let h=sill;h<wallTop-.08;h+=.482){
+            const hi=Math.min(wallTop-.078,h+.482)
+            const c=h>1.3+y?0xb63028:0x9a1f21
+            panel(s,t,h,hi,c)
+            for(const k of [-1,1]){
+              panel(s,t,h,h+.042,trim,k*.012)
+              panel(s,t,h+.042,h+.055,0xdc6553,k*.012)
+            }
+          }
         }else{
           g.add(at(s,sill),at(t,sill),at(t,wallTop-.061),at(s,wallTop-.061),zone==='mall'?0x6b899f:i%2===0?0x91aebb:0x98b7bf)
           panel(s,t,y+1.69,y+1.765,trim)
+          panel(s,t,y+1.765,y+1.778,silver,.012)
+          g.add(at(s,sill+.16),at(t,y+1.287),at(t,y+1.48),at(s,sill+.353),0xb9c9d6)
           panel(s,t,y+.26,y+.32,iron,.015)
         }
         stud(s,y,wallTop,.1)
@@ -172,7 +188,7 @@ function facade(b:Batch,g:Windows,zone:Zone){
   }
 }
 
-function truss(b:Batch,a:Point,c:Point,r:number,color:number) {
+export function truss(b:Batch,a:Point,c:Point,r:number,color:number) {
   const x=c[0]-a[0],z=c[2]-a[2],m=Math.hypot(x,z)||1
   const dx=-z/m*r,dz=x/m*r
   const p=(s:Point,k:number,h:number):Point=>[s[0]+dx*k,s[1]+h,s[2]+dz*k]
@@ -210,6 +226,7 @@ function roof(b:Batch,g:Windows,zone:Zone,high:boolean){
       b.quad([a,strip-.009,f],[e,strip-.009,f],[e,strip-.009,f+.011],[a,strip-.009,f+.011],0xada99c)
     for(let x=a+.44;x<e;x+=3.02){
       b.box(x,strip-.21,c,.079,.185,r-l,0xc0baac)
+      for(const t of [l+.079,r-.079])b.box(x,y+.021,t,.105,3.073,.106,0x625e58)
       for(const k of [-1,1]){
         // Two triangular roof brace bays read from either direction, set
         // next to (not inside) the existing transverse structural beam.
@@ -228,9 +245,26 @@ function roof(b:Batch,g:Windows,zone:Zone,high:boolean){
   const z=(l+r)/2,half=(r-l)/2
   const skin=y+4.18,outer=y+3.26,inset=zone==='west'?2.08:1.04
   const core=half-inset,beam=zone==='west'?red:iron
-  b.quad([a,skin,z-core],[e,skin,z-core],[e,skin,z+core],[a,skin,z+core],0xa6a198,[.82,.91,1.06,1.12])
+  const openings=zone==='west'?[-25.05,-10.51]:[]
+  const edges=[a,e,...openings,...openings.map(x=>x+1.62)].sort((a,b)=>a-b)
+  for(let i=1;i<edges.length;i++){
+    const u=edges[i-1],v=edges[i]
+    const corners:[Point,Point,Point,Point]=[[u,skin,z-core],[v,skin,z-core],[v,skin,z+core],[u,skin,z+core]]
+    if(openings.includes(u)){
+      g.add(...corners,0xa0bdd7)
+      for(const x of [u,v])b.box(x,skin-.242,z,.122,.276,core*2,trim)
+      for(let t=z-core+.93;t<z+core;t+=1.17)b.box((v+u)/2,skin-.042,t,v-u,.088,.058,trim)
+    }else{
+      b.quad(...corners,0xbab4a8,[.77,.91,1.06,.88])
+      if(high)for(let f=z-core+.12;f<z+core;f+=.105){
+        b.quad([u,skin-.012,f],[v,skin-.012,f],[v,skin-.012,f+.011],[u,skin-.012,f+.011],0x777268)
+      }
+    }
+  }
   for(const k of [-1,1]){
     g.add([a,outer,z+k*half],[e,outer,z+k*half],[e,skin,z+k*core],[a,skin,z+k*core],0x7d9bac)
+    b.box((a+e)/2,skin-.101,z+k*core,e-a,.163,.157,beam)
+    b.box((a+e)/2,outer-.123,z+k*half,e-a,.158,.15,beam)
     b.quad([a,outer-.055,z+k*half],[e,outer-.055,z+k*half],[e,outer+.085,z+k*half],
       [a,outer+.085,z+k*half],beam)
   }
@@ -265,8 +299,12 @@ function roof(b:Batch,g:Windows,zone:Zone,high:boolean){
     }
   }
   for(const d of west?[-5.28,0,5.28]:[-1.28,1.28])b.box((a+e)/2,skin-.21,z+d,e-a,.13,.119,0xd1cabc)
-  if(high)for(let f=z-core+.12;f<z+core;f+=.105){
-    b.quad([a,skin-.012,f],[e,skin-.012,f],[e,skin-.012,f+.011],[a,skin-.012,f+.011],0x848278)
+  if(west)for(const d of [-3.61,3.61]){
+    for(let i=0;i<4;i++)b.box(-34.21,skin-.24,z+d+.092*i,12,.084,.086,i%2?0x8e8477:0xb8b1a3)
+    for(const x of [-36.17,-32.74]){
+      b.box(x,skin-.46,z+d,.72,.44,.74,0x928d82)
+      for(let i=0;i<9;i++)b.box(x-.29+.073*i,skin-.479,z+d,.035,.035,.62,trim)
+    }
   }
 }
 
@@ -281,10 +319,12 @@ function belt(f:Bank){
   const dir=Math.sign(f.bottom-f.top)
   const w=f.steps?f.half/2:f.half,z=f.steps?f.z-w:f.z
   const edge=(x:number)=>section([x,z],[dir,0],w)
-  return passage(edge(f.top),edge(f.bottom),y,platformY,{lanes:f.lanes===3?[-1,-1,1]:[-1]})
+  return passage(edge(f.top),edge(f.bottom),y,platformY,{
+    lanes:f.lanes===3?[-1,-1,1]:[-1],skirt:f.zone==='east'?'metal':'glass',
+  })
 }
 
-function stair(b:Batch,f:Bank){
+function stair(b:Batch,slab:Batch,f:Bank){
   const d=Math.abs(f.top-f.bottom),sgn=Math.sign(f.bottom-f.top)
   const low=Math.min(f.top,f.bottom),hi=Math.max(f.top,f.bottom)
   const e=f.zone==='east'?73.98:f.zone==='mall'?69.68:low
@@ -302,21 +342,42 @@ function stair(b:Batch,f:Bank){
     const A:Point=[f.top,y-.071,z],B:Point=[f.bottom,platformY+.04,z]
     const below=(q:Point):Point=>[q[0],q[1]-.31,q[2]]
     b.quad(A,B,below(B),below(A),rough,[1.08,.87,.62,.74])
-    b.box((f.top+f.bottom)/2,y-.68,z,hi-low,.656,.17,rough)
+    const outer=z+.082*k
+    slab.box((f.top+f.bottom)/2,y-1.248,z,hi-low,1.202,.157,0x948677)
+    for(let i=0;i<d;i+=.237){
+      const h=y-1.211
+      b.box(low+i,h,outer,.012,1.148,.012,0x786f60)
+    }
     b.box((f.top+f.bottom)/2,y-.035,z,hi-low,.054,.21,0xc3b7a3)
     if(k>0&&f.steps){
       truss(b,[f.top,y+.88,z-k*.13],[f.bottom,platformY+.88,z-k*.13],.034,silver)
       for(let s=.075;s<1;s+=.128)b.box(f.top+(f.bottom-f.top)*s,y-s*(y-platformY),z-k*.13,.045,.9,.047,silver)
     }
   }
+  const soffit=(x:number,h:number,k:number):Point=>[x,h-.41,f.z+k*f.half]
+  slab.quad(soffit(f.top,y,1),soffit(f.top,y,-1),soffit(f.bottom,platformY,-1),soffit(f.bottom,platformY,1),0x756e63)
+  const run=f.steps?f.half:2*f.half,axis=f.z-f.half+run/2
+  for(const [x,h,k] of [[f.bottom,platformY,sgn],[f.top,y,-sgn]]){
+    b.box(x+k*.379,h+.001,axis,.751,.005,run-.05,0x443f3c)
+    for(let i=0;i<14;i++)b.box(x+k*(.045+i*.05),h+.006,axis,.018,.004,run-.096,0x5f5a53)
+    if(f.steps)b.box(x+k*.379,h+.001,f.z+f.half/2,.751,.006,f.half-.02,0x978c7a)
+    if(f.zone==='mall')for(const v of [-1,1]){
+      const t=axis+v*(f.half-.057)
+      b.box(x+.374*k,h+.005,t,.081,.876,.082,silver)
+      b.box(x+.37*k,h+.887,t,.088,.079,.094,0x9b2623)
+    }
+  }
   if(f.steps){
+    const edgeZ=f.z+f.half+.022
+    const base=platformY+.019
+    slab.quad([f.bottom,base,edgeZ],[f.top,base,edgeZ],[f.top,y+.604,edgeZ],
+      [f.bottom,base+.618,edgeZ],0xa4917d,[.56,.42,.83,1.05])
+    truss(b,[f.bottom,base+.618,edgeZ],[f.top,y+.604,edgeZ],.044,0xbfb39f)
     const cw=f.half,z=f.z+f.half/2
     const count=Math.ceil((y-platformY)/.155)
-    const edge=(x:number,h:number,k:number):Point=>[x,h-.31,z+k*cw/2]
-    b.quad(edge(f.top,y,1),edge(f.top,y,-1),edge(f.bottom,platformY,-1),edge(f.bottom,platformY,1),0x6a655b)
     for(let i=0;i<count;i++){
       const x=f.top+(i+.5)*sgn*d/count,h=y-(i+1)*(y-platformY)/count
-      b.box(x,h-.23,z,d/count,.232,cw,i%4===0?0x8e877d:0x9f9688)
+      slab.box(x,h-.23,z,d/count,.232,cw,i%4===0?0x7d746a:0x8f8475)
       b.box(x-sgn*d/count*.39,h+.004,z,.019,.016,cw-.07,0xd3c5a5)
     }
   }
@@ -395,24 +456,45 @@ function fixtures(b:Batch,g:Windows){
   for(let i=0;i<=6;i++)b.box(-8.98,y+.93,6.15+i*1.72,.092,3.21,.076,trim)
   for(const h of [2.78,3.56])b.box(-8.98,y+h,11.31,.08,.102,10.4,trim)
   for(const z of [6.57,16.04]){
-    b.box(-9.44,y,z,.72,1.02,.58,steel)
-    b.box(-9.78,y+.78,z,.093,.162,.49,ink)
-    b.box(-9.44,y+1.016,z,.76,.062,.61,0xdedbc8)
+    const arc=(t:number,d:number):Point=>[-9.44+.364*Math.sin(t),y+.817+.412*Math.cos(t),z+d]
+    b.box(-9.44,y,z,.72,.816,.58,steel)
+    b.box(-9.44,y+.015,z,.736,.075,.601,iron)
+    b.box(-9.806,y+.274,z,.029,.404,.37,0xccc9b8)
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/12-Math.PI/2,e=a+Math.PI/12
+      b.quad(arc(a,-.291),arc(e,-.291),arc(e,.291),arc(a,.291),i<2?ink:0xc2c5bd,
+        [.56+.55*Math.cos(a),.52+.58*Math.cos(e),.59+.59*Math.cos(e),.63+.59*Math.cos(a)])
+      for(const d of [-.29,.29])b.quad(arc(a,d),arc(e,d),[-9.44,y+.817,z+d],[-9.44,y+.817,z+d],steel)
+    }
   }
+  b.box(-9.519,y+1.094,11.31,.064,.629,1.027,0x554841)
+  b.box(-9.56,y+1.123,11.31,.04,.554,.98,0xe3dbc7)
+  for(let j=0;j<8;j++)b.box(-9.59,y+1.179+.052*j,11.179,.012,.016,.438-.045*(j%3),0x6d7074)
+  for(const z of [11.252,11.618])b.box(-9.586,y+1.196,z+.091,.013,.384,.134,0x3089a7)
   for(let i=0;i<3;i++){
     const z=10.89+i*.4
     b.box(-9.42,y,z,.47,.29,.386,iron)
     b.box(-9.44,y+.29,z,.34,.79,.31,i===1?0x297abe:0xe9a331)
     for(let j=0;j<6;j++)b.box(-9.617,y+.42+j*.101,z,.026,.041,.32,0xdddfd1)
   }
-  for(const [x,z] of [[-36.83,6.1],[-36.83,14.18],[97.65,-1.69]]){
+  for(const [x,z] of ticketMachines){
     b.box(x,y,z,.69,1.83,.77,steel)
     b.box(x+.36,y+.66,z,.057,1.16,.71,0x0080be)
     b.box(x+.41,y+1.06,z,.057,.43,.48,ink)
     b.box(x+.45,y+1.093,z,.023,.34,.42,0x99d5ee)
     for(const h of [.72,.88])b.box(x+.424,y+h,z,.05,.058,.24,iron)
   }
+  for(const z of [8.52,10.06]){
+    b.box(-33.99,y+2.294,z,.132,.812,1.536,0x171922)
+    b.box(-33.99,y+3.1,z,.073,1.07,.064,iron)
+  }
   for(const z of [5.53,14.78]){
+    b.box(-34.53,y+.009,z+(z>10?-.79:.79),3.12,.01,1.174,0x302f2c)
+    for(const k of [-1,1]){
+      const x=-34.53+k*1.319
+      b.box(x,y+.107,z,.039,2.185,.044,silver)
+      b.box(x,y+.827,z+(z>10?-.089:.089),.054,.824,.057,silver)
+    }
     b.box(-34.51,y+2.39,z,8.48,.67,.15,red)
     for(const x of [-38.45,-36.18,-32.84,-30.33])b.box(x,y,z,.13,2.4,.15,steel)
     b.box(-34.51,y+2.32,z,8.48,.067,.24,warm)
@@ -423,6 +505,19 @@ function fixtures(b:Batch,g:Windows){
     b.box(-29.43,y+.18,z,.189,2.34,.768,red)
   }
   b.box(-29.42,y+2.46,10.56,.161,.68,8.83,trim)
+  for(const h of [2.351,3.147])b.box(-29.42,y+h,10.56,.178,.1,8.91,red)
+  for(const z of [6.61,10.53,14.54])b.box(-29.42,y+3.25,z,.118,.92,.116,trim)
+  for(const z of [7.08,11.33]){
+    const x=-29.295,h=y+2.803
+    b.box(x,h,z,.112,.279,.589,trim)
+    b.box(x+.069,h+.013,z,.043,.251,.562,0x04c186)
+    const p=(u:number,v:number):Point=>[x+.096,h+v,z+u]
+    b.quad(p(.103,.04),p(.129,.04),p(.129,.213),p(.103,.213),white)
+    for(const k of [-1,1])b.quad(p(.117,.216),p(.109+k*.073,.137),p(.124+k*.073,.109),p(.124,.183),white)
+    b.box(x+.102,h+.116,z-.127,.023,.045,.099,white)
+    b.box(x+.102,h+.17,z-.112,.023,.042,.044,white)
+    for(const k of [-1,1])b.quad(p(-.127,.128),p(-.127+k*.082,.026),p(-.088+k*.082,.031),p(-.096,.125),white)
+  }
   for(const z of [7.64,13.43]){
     b.box(-30.17,y+.007,z,.35,.009,3.54,0xc0ad81)
     for(let i=0;i<28;i++)b.box(-30.17,y+.016,z-1.67+i*.123,.293,.013,.024,0xf6d379)
@@ -460,6 +555,16 @@ function fixtures(b:Batch,g:Windows){
     for(const h of [.12,1.12,2.19,2.54])b.box(rear-.108,y+h,z,.061,.041,1.75,0xc0c0b4)
     for(const k of [-1,1]){
       const h=k>0?y:platformY
+      const u=x+k*(liftDepth+.107)
+      for(const sign of [-1,1]){
+        const v=z+sign*.872
+        b.box(u,h,v,.121,2.677,.078,trim)
+        b.box(u+k*.061,h+.021,v,.018,2.627,.052,0xb6b9b8)
+      }
+      b.box(u,h+2.218,z,.114,.064,1.785,0x41403a)
+      b.box(u+k*.046,h+2.267,z,.113,.029,1.745,0xf7eed4)
+      b.box(u,h+2.651,z,.161,.119,1.842,0x414648)
+      b.box(u+k*.037,h+2.301,z,.113,.353,1.605,trim)
       for(let j=-5;j<=5;j++)b.box(x+k*1.39,h+.006,z+.1*j,.32,.013,.041,0xe1bb64)
     }
   }
@@ -470,14 +575,12 @@ function wayfinding(group:Group){
   for(const {x,z} of lifts)for(const k of [-1,1]){
     const h=k>0?y:platformY
     if(k<0)s.face([x-liftDepth-.15,z],[1,0],y+1.54,1.54,.34,'lift')
-    s.face([x+k*(liftDepth+.119),z],[-k,0],h+2.326,1.48,.32,'lift')
+    s.face([x+k*(liftDepth+.208),z],[-k,0],h+2.326,1.48,.32,'lift')
   }
   for(const [z,k,letter,stops] of [[5.61,-1,'A','21–32'],[14.7,1,'B','11–19, 41–42']] as const){
     s.face([-34.51,z],[0,k],y+2.478,5.6,.46,[letter,'Laiturit '+stops,'Plattformar '+stops,'↑'])
     s.face([-34.51,z+k*.397],[0,-k],y+2.48,6.22,.47,{letter,fascia:true})
   }
-  s.face([-29.33,8.43],[-1,0],y+2.51,4.21,.55,['A','Laiturit 21–32','Plattformar 21–32','→'])
-  s.face([-29.33,12.68],[-1,0],y+2.51,4.21,.55,['B','Laiturit 11–19, 41–42','Plattformar 11–19, 41–42','←'])
   s.face([-29.509,10.56],[1,0],y+2.51,8.31,.55,'name')
   for(const [x,z] of directions){
     const k=x<0?1:-1
@@ -486,34 +589,95 @@ function wayfinding(group:Group){
   }
   s.face([105.53,.96],[-1,0],y+2.58,3.01,.429,{letter:'C',fascia:true})
   s.face([104.99,.96],[1,0],y+2.58,3.01,.429,['C','Tallinnanaukio','Revalsplan','↑'])
-  s.hanging([-22.32,10.56],[1,0],y,4.26,'platform',['A B','Bussit ja raitiovaunu','Bussar och spårvagn','↑'],4.04)
   s.hanging([99.05,1.52],[-1,0],y,3.45,'platform',['C','Tallinnanaukio','Revalsplan','↑'],4.04)
   s.hanging([99.05,20.06],[-1,0],y,3.45,'platform',['D','Tallinnanaukio','Revalsplan','↑'],3.17)
   const art=b.finish(group),signs=s.finish(group)
   return ()=>{art();signs()}
 }
 
+function printHall(group:Group){
+  const map=paint(1024,1536,c=>{
+    for(const [i,west] of [false,true].entries()){
+      const y=i*196
+      c.fillStyle=metroRed;c.fillRect(0,y,1024,98)
+      c.textBaseline='middle';c.textAlign='left';c.fillStyle='#fff'
+      c.font='bold 64px Arial';c.fillText('Itäkeskus',12,y+52,286)
+      c.font='64px Arial';c.fillText('Östra centrum',322,y+52,409)
+      exitBoard(c,y+98,98,west?['A','Laiturit 21–32','Plattformar 21–32']:['B','Laiturit 11–19, 41–42','Plattformar 11–19, 41–42'],
+        west?'→':'←',west?201:0,823)
+      signSymbol(c,'bus',west?100:825,y+98,98,98)
+      signSymbol(c,west?'M':'trunk',west?0:925,y+98,98,98)
+    }
+    const ink='#143580',paper='#fbfcf1'
+    c.fillStyle='#ffce2e';c.fillRect(0,392,1024,160)
+    c.fillStyle=ink;c.fillRect(0,392,300,160)
+    c.textAlign='center';c.textBaseline='middle'
+    c.fillStyle=paper;c.font='bold 142px Arial'
+    c.fillText('R',150,481)
+    c.font='bold 124px Arial';c.fillText('kioski',639,482,663)
+    c.fillStyle=paper;c.fillRect(0,552,1024,148)
+    c.fillStyle='#007abc';c.font='bold 99px Arial';c.fillText('Liput  Biljetter',512,628,937)
+    c.fillStyle='#122961';c.fillRect(0,700,1024,512)
+    c.textAlign='left'
+    for(const [i,[line,destination,stand]] of [
+      ['15','Keilaniemi   Kägeludden','31–32'],['54','Pitäjänmäki   Sockenbacka','25'],
+      ['80','Herttoniemi   Hertonäs','15'],['82','Herttoniemi   Hertonäs','15'],
+      ['92','Myllypuro   Kvarnbäcken','12'],['94','Kontulankaari   Gårdsbackabågen','22'],
+      ['95','Keinutie   Gungvägen','22'],['97','Mellunmäki   Mellungsbacka','16'],
+      ['500','Munkkivuori   Munkshöjden','13'],['554','Westendinasema   Westendstationen','25'],
+    ].entries()){
+      const y=700+51*i
+      c.fillStyle=i===0?'#089b8b':i===8?'#ef601c':'#1079bb'
+      c.fillRect(0,y,117,49)
+      c.font='bold 40px Arial';c.fillStyle=paper;c.fillText(line,21,y+28)
+      c.font='38px Arial';c.fillText(destination,138,y+28,653);c.fillText(stand,850,y+28)
+    }
+    c.fillStyle='#087ab7';c.fillRect(0,1212,1024,324)
+    c.textAlign='center';c.fillStyle=paper;c.font='bold 122px Arial'
+    c.fillText('HSL   HRT',512,1316)
+    for(const [i,label] of ['AB','BC','ABC','ABCD'].entries()){
+      c.fillStyle=paper;c.fillRect(12+i*254,1422,233,96)
+      c.fillStyle=ink;c.font='bold 69px Arial';c.fillText(label,129+i*254,1477)
+    }
+  })
+  const b=new Batch(itisWorld,map)
+  function face(x:number,z:number,base:number,w:number,h:number,top:number,n:number){
+    const l=z+w*.5,r=z-w*.5
+    b.quad([x,base,l],[x,base,r],[x,base+h,r],[x,base+h,l],0xffffff,undefined,1,(n-2)/1536,1-(top+n-1)/1536)
+  }
+  face(-29.318,12.68,y+2.49,4.21,.6,0,196)
+  face(-29.318,8.43,y+2.49,4.21,.6,196,196)
+  face(-42.615,9.79,y+2.416,3.54,.532,392,160)
+  for(const [x,z] of ticketMachines){
+    face(x+.401,z,y+1.654,.67,.113,552,148)
+    face(x+.47,z,y+1.126,.434,.269,1212,324)
+  }
+  for(const z of [8.52,10.06])face(-33.91,z,y+2.32,1.49,.764,700,512)
+  const dispose=b.finish(group)
+  return ()=>{dispose();map.dispose()}
+}
+
 function drawSigns(group:Group){
-  const rows=[
-    'Itäkeskus  ·  Östra centrum',
-    'Keskusta / Centrum',
-    'Vuosaari / Nordsjö    Mellunmäki / Mellungsbacka',
-    'Tallinnanaukio / Revalsplan'
-  ]
-  const map=paint(1024,512,a=>rows.forEach((t,i)=>{
-    a.fillStyle='#bd241b';a.fillRect(0,128*i,1024,73)
-    a.fillStyle='#fff9ea';a.font='bold 54px system-ui';a.fillText(i?'↑':'M',12,128*i+53)
-    a.font='bold 45px system-ui';a.fillText(t,82,128*i+52,933)
-    a.fillStyle='#fff9ea';a.fillRect(0,128*i+73,1024,55)
-    a.fillStyle='#2e5865';a.font='bold 32px system-ui'
-    a.fillText(['Metro   /   Tunnelbana','M1   Kivenlahti / Stensvik   ·   M2   Tapiola / Hagalund',
-      'M1   Vuosaari / Nordsjö   ·   M2   Mellunmäki / Mellungsbacka',
-      'Ulos D   /   Utgång D'][i],19,128*i+111,986)
-  }))
+  const rows=6,h=144
+  const map=paint(1024,rows*h,a=>{
+    stationName(a,0,85,'Itäkeskus','Östra centrum')
+    exitBoard(a,85,59,['','Metro','Tunnelbana'],'↑')
+    exitBoard(a,3*h,h,['D','Tallinnanaukio','Revalsplan'],'↑')
+    for(const i of [1,2,4,5]){
+      const v=i*h,west=i===1||i===4,right=i===2
+      stationName(a,v,77,'Itäkeskus','Östra centrum')
+      a.fillStyle='#fffcf2';a.fillRect(0,v+77,1024,67)
+      signSymbol(a,i>=4?'↑':west?'←':'→',right?957:0,v+77,67,67)
+      a.textAlign=right?'right':'left';a.textBaseline='middle'
+      a.fillStyle='#15314b';a.font='bold 34px Arial'
+      a.fillText(west?'Kivenlahti / Tapiola':'Vuosaari / Mellunmäki',right?938:85,v+95,875)
+      a.font='31px Arial';a.fillText(west?'Stensvik / Hagalund':'Nordsjö / Mellungsbacka',right?938:85,v+128,875)
+    }
+  })
   const b=new Batch(itisWorld,map)
   function sign(p:Point,q:Point,row:number,h=.41){
-    const from=1-(row+1)/4+.002
-    b.quad(p,q,[q[0],q[1]+h,q[2]],[p[0],p[1]+h,p[2]],0xffffff,undefined,1,.246,from)
+    const from=1-(row+1)/rows+.001
+    b.quad(p,q,[q[0],q[1]+h,q[2]],[p[0],p[1]+h,p[2]],0xffffff,undefined,1,1/rows-.002,from)
   }
   // D at the street remains lettered; the guide repeats the metro name
   // without D on the inward ticket-hall face. Read each side independently.
@@ -608,11 +772,12 @@ export function buildItisHalls(group:Group,quality:Quality){
   plazaScreen(b,g,high)
   fixtures(b,g)
   kiosk(b,high)
-  bankList.forEach(f=>stair(b,f))
+  bankList.forEach(f=>stair(b,slab,f))
   const equipment=transport(group,quality)
   const info=wayfinding(equipment.local)
+  const printed=typeof document==='undefined'?()=>{}:printHall(group)
   const signs=typeof document==='undefined'?()=>{}:drawSigns(group)
   const solid=b.finish(group),glass=g.finish(group),flooring=finish?slab.finish(group):undefined
   const {contact,dynamic,update}=equipment
-  return {contact,dynamic,update,dispose(){solid();glass();flooring?.();finish?.dispose();info();signs();equipment.dispose()}}
+  return {contact,dynamic,update,dispose(){solid();glass();flooring?.();finish?.dispose();info();signs();printed();equipment.dispose()}}
 }
