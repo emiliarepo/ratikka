@@ -11,9 +11,9 @@ Keep reference images outside Git. Model the station from the evidence and respe
 
 ## Urheilupuisto / Idrottsparken
 
-The [HSL station map dated 14 August 2023](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/urheilupuisto_865x1180_14082023_2kpl.pdf) shows A and B at the same western ticket hall and C at the eastern end. Trace the lift and escalator routes separately at each end. The [operator’s station page](https://www.lansimetro.fi/asemat/urheilupuisto/) confirms access from both ends. Check [HSL’s journey planner](https://reittiopas.hsl.fi/terminaalit/HSL%3A2000104) for changes before fitting street doors.
+The [HSL station map dated 11 August 2025](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/urheilupuisto_865x1180_11082025.pdf) shows A and B at the same western ticket hall and C at the eastern end. Trace the lift and escalator routes separately at each end. The [operator’s station page](https://www.lansimetro.fi/asemat/urheilupuisto/) confirms access from both ends. Check [HSL’s journey planner](https://reittiopas.hsl.fi/terminaalit/HSL%3A2000104) for changes before fitting street doors.
 
-Use the [Länsimetro photo album](https://www.flickr.com/photos/lansimetro/sets/72177720307619042/) alongside the diagram.
+Use the [Länsimetro photo album](https://www.flickr.com/photos/lansimetro/sets/72177720307619042/) and the [HKP architects’ gallery](https://hkp.fi/?project=urheilupuiston-metroasema) alongside the diagram.
 
 | View | Details to compare |
 | --- | --- |
