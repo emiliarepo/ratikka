@@ -28,9 +28,9 @@ function paving({group,frame:{length,world,half},maps,high,solid}:PlatformInteri
     const crossing=(bell((x-22)/7)+bell((x-84)/6))*.27
     const wall=x<west||x>east?z<0?coreHalf:liftNose(x):undefined
     const shadow=wall?bell((Math.abs(z)-wall)/.54):0
-    const entrance=x<14?bell((x-west)/2.32):bell((x-east)/2.04)
-    const shade=entrance*(Math.abs(z)<coreHalf?.32:.09)
-    const landing=.66*bell((x-west+.5)/3.2)*bell(z/4.5)
+    const entrance=bell((x-west)/2.32)+bell((x-east)/2.04)
+    const shade=entrance*(Math.abs(z)<coreHalf?.18:.09)
+    const landing=1.09*bell((x-west-.28)/3.4)*bell(z/4.3)
     return (l+crossing+gleam+landing)*(1-.77*shadow)*(1-shade)
   }
   for(const k of sides){
@@ -339,6 +339,7 @@ function healthEntrance(room:PlatformInterior,print:PrintPanel){
     b.box((front+west)/2,3.025,k*(cheek+shoulder)/2,outer,.028,shoulder-cheek,iron)
     b.box(west+.079,2.87,k*(side+.12),.43,.6,.24,black)
     b.box(west+.041,3.036,k*(cheek+.111),.144,.434,.33,black)
+    b.box(west+.85,3.036,k*(cheek+.167),1.324,.425,.296,black)
     b.box(front-.21,3.036,k*cheek,.426,.435,.035,black)
     const lip=front-inner
     casing(room,k>0?lip:west-.18,k*side,-k*(lip-west+.18),0,print)
@@ -349,28 +350,28 @@ function healthEntrance(room:PlatformInterior,print:PrintPanel){
     for(const i of [-1,1])b.box(start+i*.209,.028,z-k*.046,.009,.649,.008,0x514f50)
     occupied(room,west,front,Math.min(k*cheek,k*shoulder),Math.max(k*cheek,k*shoulder))
   }
-  for(let j=0;j<32;j++){
-    const point=(n:number,top:boolean):Point=>[west+.015,top?3.45+1.98*Math.sqrt(1-(n/16-1)**4):3.43,cheek*(n/16-1)]
-    b.quad(point(j,false),point(j+1,false),point(j+1,true),point(j,true),black)
-  }
+  b.box(west+.36,.003,0,.33,.005,6.53,0xe2dccc)
+  for(const x of [west+.199,west+.525])b.box(x,.005,0,.015,.006,6.56,0xcead63)
   for(const z of [-3.36,-1.7,1.7,3.36]){
     b.box(west+.853,3.698,z,1.69,.048,.048,black)
     b.box(west+.45,3.44,z,.058,.88,.058,black)
   }
   const soffit=west+1.77
-  b.box(west+.79,3.476,0,1.96,.081,9.64,0xaba9a4)
-  b.box(soffit,3.492,0,.043,.053,9.667,0xd3cfc6)
-  b.box(soffit-.099,3.556,0,.1,.699,7.23,0x080c10)
-  print('health',[soffit-.042,3.569,.922],[soffit-.042,3.569,-3.598],.671)
-  for(const k of sides)b.box(soffit-.044,3.56,k*3.602,.02,.683,.016,0x1e1f21)
-  for(let j=-54;j<=54;j++)b.box(west+.79,3.449,j*.088,1.94,.027,.072,0xe5e2db)
+  b.box(west+.79,3.476,0,1.96,.081,10.5,0x93918e)
+  b.box(soffit,3.492,0,.043,.053,10.527,0xd3cfc6)
+  b.box(soffit-.099,3.556,-1.371,.1,.734,4.866,0x080c10)
+  for(const z of [-3.61,.87])b.box(soffit-.484,3.935,z,.856,.026,.026,black)
+  print('health',[soffit-.042,3.569,1.018],[soffit-.042,3.569,-3.762],.71)
+  for(const z of [-3.777,1.034])b.box(soffit-.044,3.56,z,.02,.722,.016,0x1e1f21)
+  for(let j=-59;j<=59;j++)b.box(west+.79,3.449,j*.088,1.94,.027,.072,0xe5e2db)
+  for(let i=0;i<19;i++)b.box(west+.79+(i-9)*.103,3.447,0,.01,.004,10.47,0x9c9b9b)
   for(const d of [-2.18,0,2.18]){
     b.box(west-.069,3.056,d,.062,.237,.449,iron)
     b.box(west-.069,3.293,d,.031,.17,.036,steel)
     print('exitDown',[west-.034,3.068,d+.211],[west-.034,3.068,d-.211],.211)
   }
   for(let j=-2;j<=2;j++)for(const x of [west+.36,west+1.44]){
-    const z=j*2.113
+    const z=j*2.24
     for(let i=0;i<16;i++){
       const lamp=(r:number,i:number,y:number):Point=>[x+r*Math.cos(i*Math.PI/8),y,z+r*Math.sin(i*Math.PI/8)]
       b.quad(lamp(.119,i,3.443),lamp(.119,i+1,3.443),lamp(.089,i+1,3.441),lamp(.089,i,3.441),steel)

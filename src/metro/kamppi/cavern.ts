@@ -41,6 +41,10 @@ function crossing(x:number){
   return lip+3.45*Math.sqrt(Math.max(0,1-(1-1.42*t)**2))
 }
 
+function healthArch(z:number){
+  return 3.04+2.55*Math.sqrt(Math.max(0,1-(z/6)**4))+.054*Math.sin(z*1.53)*Math.cos(.73*z)
+}
+
 function vaultHeight(x:number,z:number,inner:number,across=cut(x)){
   const w=Math.abs(z),spring=inner-1.42*arcade(x)
   const v=Math.max(0,Math.min(1,(w-spring)/(outer-spring)))
@@ -49,7 +53,13 @@ function vaultHeight(x:number,z:number,inner:number,across=cut(x)){
   const shoulder=Math.max(0,1-Math.abs(barrel-cross))
   const raw=Math.max(barrel,cross)+.24*shoulder*shoulder*Math.min(1,Math.max(0,(Math.min(barrel,cross)-lip)*2))
   const ripple=.092*Math.sin(x*1.95+z)*Math.cos(1.7*z)+.039*Math.sin(4.5*x-3.1*z)+.11*Math.sin(.63*x+.54*z)
-  return raw+ripple*Math.min(1,(raw-lip)*2)
+  const h=raw+ripple*Math.min(1,(raw-lip)*2)
+  if(across&&x>=west&&x<west+3.8&&w<=inner){
+    const t=Math.max(0,1-(x-west)/3.8)
+    const blend=Math.min(1,(inner-w)/2.8)
+    return h+(healthArch(z)-h)*t*t*blend
+  }
+  return h
 }
 
 const clusters=[30.44,78.35,88.36].flatMap(x=>[-6.4,-3.16,0,3.16,6.4].map(z=>[x+.56*Math.sin(z+x),z]))
@@ -153,7 +163,8 @@ export function cavern(room:PlatformInterior){
       return sum+(r>6?0:.65*Math.exp(-r*.9)-1.33*Math.exp(-r*4.45))
     },0)
     const spots=1.33*(pulse((x-coreEnd-1.7)/2.35)+pulse((x-coreStart+1.7)/2.35))*(.54+.46*Math.cos(z*1.36)**6)
-    return Math.max(.09,.49+.062*Math.sin(.54*x+.61*z)+.092*Math.sin(z*1.6-x*.8)**2+.28*pulse((Math.abs(z)-10)/2)
+    const opening=1-.96*pulse((x-west)/2.05)*pulse(z/7.6)
+    return opening*Math.max(.09,.49+.062*Math.sin(.54*x+.61*z)+.092*Math.sin(z*1.6-x*.8)**2+.28*pulse((Math.abs(z)-10)/2)
       +spots+crown+.58*pulse((x-east)/2)*pulse(z/3))*(1-.76*pulse((Math.abs(z)-19.45)/3.43))*(1-.66*pulse(y-lip))
   }
   for(const k of [-1,1]){
@@ -184,10 +195,11 @@ export function cavern(room:PlatformInterior){
             const f=(z:number):Point=>[x,4.15,z]
             ends.quad(p,q,f(q[2]),f(p[2]),0xa29483,[.34,.34,.18,.18])
           }else if(across&&(x===west||x===east)){
-            const at=(z:number):Point=>[x,x===west&&Math.abs(z)<4.8?3.48:vaultHeight(x,z,inner,false),z]
+            const at=(z:number):Point=>[x,x===west&&Math.abs(z)<6?Math.min(3.43,healthArch(z)):vaultHeight(x,z,inner,false),z]
             if(j<0||p[1]!==at(p[2])[1]||q[1]!==at(q[2])[1]){
               const d=(z:number)=>.56+.42*pulse((Math.abs(z)-9.8)/2)
-              ends.quad(p,q,at(q[2]),at(p[2]),0xbcb2a2,[d(p[2]),d(q[2]),.49,.49])
+              if(x===west&&Math.abs(p[2])<=6)solid.quad(p,q,at(q[2]),at(p[2]),0x0d0e13,[.29,.29,1,1])
+              else ends.quad(p,q,at(q[2]),at(p[2]),0xbcb2a2,[d(p[2]),d(q[2]),.49,.49])
             }
           }
         }
