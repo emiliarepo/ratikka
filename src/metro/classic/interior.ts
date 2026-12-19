@@ -7,11 +7,11 @@ import {sides,chrome,rubber,charcoal} from './body.js'
 const shell=0xff4b19, lining=0xefe9e1, trim=0x99928a
 
 export function saloon({box,rod,strip}:Batch,stock:ClassicStock,doors:number[],end:number){
-  const modern=stock==='M200',start=stockGeometry(stock).cab.partitionZ
+  const modern=stock==='M200',rows=classicRows(stock),start=stockGeometry(stock).cab.partitionZ
   const centre=(start+end)/2,length=end-start
   box(0x625e58,0,1.076,centre,3.015,.048,length,'glow')
   box(modern?0xedece7:0xd9bfae,0,3.295,centre,3.03,.061,length,'glow')
-  for(let n=-17;n<=17;n++)box(0x757270,n*.029,1.101,centre,.009,.001,length,'glow')
+  if(!modern)for(let n=-17;n<=17;n++)box(0x757270,n*.029,1.101,centre,.009,.001,length,'glow')
   for(const z of doors){
     box(0x868179,0,1.102,z,3.142,.004,1.48,'glow')
     for(let n=-12;n<=12;n++)box(0x605e58,0,1.105,z+n*.055,3.022,.002,.023,'glow')
@@ -20,7 +20,8 @@ export function saloon({box,rod,strip}:Batch,stock:ClassicStock,doors:number[],e
     const support=(a:Point,b:Point,r=.019)=>rod(chrome,a,b,r,'glow',6)
     const lamp=side*1.01
     box(trim,lamp,3.236,centre,.304,.071,length,'glow')
-    box(0xfffef5,lamp,3.193,centre,.226,.025,length-.032,'glow')
+    box(modern?0xfef5dc:0xf8fdff,lamp,3.193,centre,modern?.271:.226,.025,length-.032,'glow')
+    box(0x72695f,side*.742,3.24,centre,.026,.068,length,'glow')
     box(lining,side*1.329,3.217,centre,.356,.108,length,'glow')
     support([side*.541,3.077,start],[side*.541,3.077,end],.022)
     for(let z=start+.96;z<end;z+=1.46){
@@ -29,6 +30,8 @@ export function saloon({box,rod,strip}:Batch,stock:ClassicStock,doors:number[],e
     }
     for(const z of doors){
       box(lining,side*1.322,3.112,z,.375,.148,1.715,'glow')
+      const overhead=(y:number):Point[]=>sides.map(a=>[side*1.132,y,z+side*a*.762])
+      strip(0xffffff,overhead(3.045),overhead(3.179),'print',[112/768,0,1,.25])
       for(const dir of sides){
         const dz=z+dir*.762
         box(trim,side*1.461,2.073,dz,.064,1.894,.04,'glow')
@@ -43,13 +46,13 @@ export function saloon({box,rod,strip}:Batch,stock:ClassicStock,doors:number[],e
       box(charcoal,side*1.254,2.676,screen,.414,.601,.062,'glow')
       for(const dir of sides){
         const line=(y:number):Point[]=>sides.map(a=>[side*1.254+dir*a*.177,y,screen+dir*.034])
-        strip(0xffffff,line(2.786),line(2.932),'print',[0,312/512,1,1])
-        strip(0xffffff,line(2.422),line(2.786),'print',[0,0,1,.25])
+        strip(0xffffff,line(2.422),line(2.932),'print',[0,0,95/768,.25])
       }
     }
-    for(const [j,{z,dir}] of classicRows(stock).entries()){
+    for(const [j,{z,dir}] of rows.entries()){
       const x=side*.959,w=modern?.921:.952
-      box(0x838182,x,1.303,z,.764,.397,.38,'glow')
+      box(modern?0x737776:0x716e67,x,1.303,z,.764,.397,.38,'glow')
+      if(!modern)for(let i=-3;i<=3;i++)box(0x393834,side*.575,1.267,z+i*.034,.012,.203,.012,'glow')
       box(0x554e49,x,1.389,z,w-.027,.108,.445,'glow')
       const contour=[
         [-.245,.84],[-.273,1.00],[-.267,1.04],[-.228,1.055],[-.193,1.02],
