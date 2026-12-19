@@ -1,5 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {Raycaster,Vector3} from 'three'
+import {createBores} from '../web/metro/bore/index.js'
 import {MetroJourney} from '../web/metro/journey.js'
 import {Dispatch} from '../web/metro/dispatch.js'
 import {shift,week} from '../web/metro/service.js'
@@ -104,4 +106,37 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
   j.advance(2,{brake:1})
   assert.equal(j.train!.doors,1)
   resume()
+})
+
+test('Tapiola switch clearances include both edges of an M300 on approach, turnaround and departure',{skip:!geometryDir},()=>{
+  const {data,service}=geometry([]),pocket=service.tapiola!
+  const bore=createBores(data.directions,data.stations,'light',data.tapiolaPocket)
+  const {times}=pocket.duties[0],ray=new Raycaster()
+  try{
+    bore.group.updateMatrixWorld(true)
+    for(const [t,marks] of [
+      [times[0],[107,149,179,197,214,258,335,395,442,484]],
+      [times[3],[-42,0,45,103,170,195,225,249,262,349]],
+    ] as const){
+      const path=pocket.frame(pocket.duties[0],t,0).path!
+      for(const s of marks){
+        const p=path.pose(s)
+        bore.update(p)
+        const meshes=bore.group.children.filter(g=>g.visible)
+        for(const offset of [-1.6,0,1.6]){
+          const at=new Vector3(p.x-offset*p.tz,p.y+.32,p.z+offset*p.tx)
+          const where=`leg ${t} · ${s} m · offset ${offset}`
+          ray.set(at,new Vector3(0,1,0))
+          ray.far=9
+          assert(ray.intersectObjects(meshes)[0]?.distance>=3.36,'ceiling at '+where)
+          ray.set(at,new Vector3(0,-1,0))
+          ray.far=1.1
+          assert(ray.intersectObjects(meshes).length,'floor at '+where)
+          ray.set(at.add(new Vector3(0,1.9,0)),new Vector3(p.tx,0,p.tz))
+          ray.far=1.4
+          assert.equal(ray.intersectObjects(meshes).length,0,'obstacle at '+where)
+        }
+      }
+    }
+  }finally{bore.dispose()}
 })
