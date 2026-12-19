@@ -242,6 +242,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const qaFlags=new URLSearchParams(location.search)
   const admission=nativeStreetAdmission(location,{revision:cityRevision,appSource:metroSource},
     nativeStreetPair(metro),publicStreet?.contract,metro?.stations??[])
+  const westernRide=admission.mode==='qa'&&qaFlags.get('west')==='matinkyla'
   const restrictedNativeMetro=!!publicStreet
   const local=!restrictedNativeMetro&&admission.mode==='qa'
   const artwork={vuorikatuCover:!!vuorikatuLegacyCover(paths.kaisa)}
@@ -446,6 +447,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.45)
   await nextPaint()
   const details=decorate(city,fronts)
+  // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
+  if(westernRide){
+    if(!metro||!exactManifest)throw Error('Matinkylä needs the verified trunk')
+    const {westernTracks}=await import('../metro/west-extension.js')
+    const response=await fetch('./matinkyla.json',{redirect:'error'})
+    if(!response.ok)throw Error('Missing local Matinkylä supplement')
+    Object.assign(metro,await westernTracks(metro,await response.arrayBuffer()))
+  }
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
   const weatherFX=showers(scene,sky)
@@ -828,7 +837,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const itisDPilot=!!exactManifest&&!!city.east&&localItisDPreview(cityRevision,location.hostname,location.search)
   const lauttisJointPilot=local&&!!exactManifest&&localLauttisJointNative(cityRevision,location.hostname,location.search)
   const itisWestSharedPilot=signedItisWest||itisAPilot&&itisBPilot&&localItisWestSharedPreview(cityRevision,location.hostname,location.search)
-  const nativeRoomCheckpointQuarantine=quarantineNativeRoomSaves(cityRevision,location.hostname,location.search,{
+  const nativeRoomCheckpointQuarantine=westernRide||quarantineNativeRoomSaves(cityRevision,location.hostname,location.search,{
     localItisWest:itisWestSharedPilot,
     kulosaari:kulosaariNative?(localCorridor||local?'local':'public'):undefined,
   })

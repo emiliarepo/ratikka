@@ -107,3 +107,36 @@ test('surface pins use the exact packed street approaches and bearings',{skip:!e
     assert.equal(row.sv,data.stations.find(s=>s.id===station)?.sv)
   }
 })
+
+import {westernTracks} from '../web/metro/west-extension.js'
+import {readReleasedEastService} from '../web/metro/data.js'
+import {metroService} from '../web/metro/service.js'
+const supplement=process.env.METRO_WEST_FILE
+test('Matinkylä keeps both eastern branches and ends westbound M2 at Tapiola',{skip:!supplement},async()=>{
+  const base=JSON.parse(gunzipSync(readFileSync('.local/geometry20/metro.rc')).toString())
+  const trunk=readReleasedEastService(base,base.releaseWorld,'0'.repeat(64))
+  const bytes=Uint8Array.from(readFileSync(supplement!))
+  const data={...trunk,...await westernTracks(trunk,bytes.buffer)}
+  assert.equal(trunk.stations.length,16)
+  assert.equal(data.stations.length,19)
+  const [east,west]=data.directions
+  const fromWest=east.trips.filter(t=>t.departures.length===19&&t.line==='M2')
+  assert.equal(fromWest.length,67)
+  assert.ok(fromWest.every(t=>t.fi==='Mellunmäki'))
+  assert.ok(fromWest.some(t=>t.date==='2026-12-14'&&t.departures[0]===22*3600+180))
+  assert.equal(west.trips.filter(t=>t.fi==='Kivenlahti'&&t.line==='M1'&&t.departures.length===19).length,1043)
+  assert.equal(west.trips.filter(t=>t.fi==='Tapiola'&&t.line==='M2'&&t.departures.length===16).length,876)
+  const {services}=metroLayer(data,[],()=>true)
+  const service=metroService(data)
+  for(const s of services){
+    assert.equal(s.stops.length,s.key==='M2-1'?16:19)
+    assert.equal(s.destination,s.id===0?'Itäkeskus':s.line==='M2'?'Tapiola':'Matinkylä')
+    for(let i=0;i<s.stops.length-1;i++){
+      const slot=service.routes[s.id].next(i,43200,undefined,s.line)
+      assert.equal(slot.trip.line,s.line)
+      assert.ok(slot.run.first<=i&&i<slot.run.last)
+    }
+  }
+  bytes[0]^=1
+  await assert.rejects(westernTracks(trunk,bytes.buffer),/Unrecognised/)
+})

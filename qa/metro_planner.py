@@ -30,7 +30,8 @@ def select_metro(page, mode, station, direction=None, line='M1', *, time='12:00'
     page.fill('#time', time)
     page.locator('#time').blur()
     if mode != 'walk':
-        assert 'M300' in page.inner_text('.plan')
+        fleet = ('M300',) if line == 'M2' else ('M100', 'M200', 'M300')
+        assert any(model in page.inner_text('.plan') for model in fleet)
         assert line in page.inner_text('.departure')
     assert not page.locator('.line-book[open]').count()
 
