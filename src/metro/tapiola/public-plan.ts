@@ -4,7 +4,7 @@ import type {Point} from '../stations/frame.js'
 import {hApproachThreshold} from './h-approach.js'
 import {H_HALL_Y,H_PLATFORM_Y,H_POINT,lowerHRoute,upperHRoute,tapiolaH} from './h-route.js'
 import {hShaftCentre,hShaftWorld,hShaftYaw} from './h-shaft-optics.js'
-import {bankWidth,galleryYaw,mitredSections,tapiolaPlan,type Gallery} from './layout.js'
+import {bankWidth,islandLift,islandLobby,mitredSections,tapiolaPlan,type Gallery} from './layout.js'
 
 const T=1,L=H_HALL_Y,M=H_PLATFORM_Y,one=H_POINT[1],two=12.8
 export const publicProfile={platform:M,hall:L,westHalf:-9,terminal:T}
@@ -27,8 +27,8 @@ export function outside({point:[x,y,z],outward}:StreetThreshold,d:number):Point{
 }
 
 function lift(name:string,cx:number,cz:number,levels:[number,number],upperSide:1|-1,
-              destinations:[string,string],yaw=0,intermediate?:{y:number;label:string}){
-  const stops=(intermediate?[...levels,intermediate.y]:levels).map((y,i)=>({y,side:i===0?upperSide:-upperSide}))
+              destinations:[string,string],yaw=0,intermediate?:{y:number;label:string;upperSide?:boolean}){
+  const stops=(intermediate?[...levels,intermediate.y]:levels).map((y,i)=>({y,side:i===0||i===2&&intermediate?.upperSide?upperSide:-upperSide}))
   return {cx,cz,levels,upperSide,stops,intermediate,travel:Math.max(4,(levels[0]-levels[1])/2),name,cab:name,hint:'Tapiola · Hagalund',
     destinations,yaw,depth:1.18,width:.99,door:.75}
 }
@@ -36,18 +36,50 @@ export const eastLiftSpan=2.44
 const [gx,,gz]=hShaftWorld(-eastLiftSpan,L,0)
 const [hx,,hz]=hShaftCentre
 export const baySevenStairs=passage(section([-7782,-629],[0,1],1.45),section([-7782,-615],[0,1],1.45),one,T)
+const westEnd:Plan=[-7931.257,-573.674]
+export const islandAxis=unit(westEnd,[-7844.505,-597.633])
+export const island=(s:number,d:number)=>add(add(westEnd,islandAxis,s),normal(islandAxis),d)
+const liftYaw=Math.atan2(-islandAxis[0],-islandAxis[1])
+const westCars=islandLift.west.map((d,i)=>lift('Länsi · Väst '+(i+1),...island(islandLift.inset,d),[T,M],1,
+  ['T · A · 1–7','M · Laituri / Plattform'],liftYaw,{y:L,label:'L · Lippuhalli / Biljetthall',upperSide:true}))
+
 export const publicLifts=[
   lift('Helmakuja',hx,hz,[one,L],1,['1 · H','L · Lippuhalli / Biljetthall'],hShaftYaw,{y:T,label:'T · G · 10–11'}),
   lift('Itätuulenkuja',gx,gz,[T,L],1,['G · 10–11','L · Lippuhalli / Biljetthall'],hShaftYaw),
-  lift('AINOA',-7946,-585,[T,L],-1,['A · 1–7','L · Lippuhalli / Biljetthall']),
-  lift('Länsi · Väst',-7923,-574.4,[L,M],1,['L · A–D','M · Laituri / Plattform'],galleryYaw),
-  lift('Itä · Öst',-7851.97,-594.02,[L,M],1,['L · E–I','M · Laituri / Plattform'],galleryYaw),
+  ...westCars,
+  lift('Itä · Öst',...island(90-islandLift.inset,islandLift.east[0]),[L,M],-1,['L · E–I','M · Laituri / Plattform'],liftYaw),
   lift('Sammonsilta',-7949,-589,[two,T],1,['2 · B','A · 1–7']),
   lift('Merituulentori',-7952,-520,[one,T],-1,['1 · F I','G · 10–11']),
   lift('Tuulikinsilta',-7812,-620,[one,T],-1,['1 · C D','A · 1–7']),
   lift('Heikintori',-7958,-588,[one,T],1,['1 · E','A · 1–7']),
   lift('Tuulikinsilta · 7',-7786,-621,[one,T],-1,['1 · Tuulikinsilta','T · 7']),
 ]
+
+export const hallRail={length:1.16,offset:2.658}
+export const hallHeads=[{s:-8.97,k:1,d:-3.21},{s:101.54,k:-1,d:3.89}] as const
+export function islandLocal(p:Plan):Plan{
+  const u=p[0]-westEnd[0],v=p[1]-westEnd[1]
+  return [u*islandAxis[0]+v*islandAxis[1],v*islandAxis[0]-u*islandAxis[1]]
+}
+
+export function hallObstacle(p:Plan){
+  const [x,z]=islandLocal(p)
+  if(x>103.54&&x<105.85&&z< -7.46&&z> -8.12||x>=105.65&&x<107.05&&z> -8.12&&z< -6.79)return true
+  if(x>107.857&&x<108.54&&z> -7.705&&z< -1.997)return true
+  if(x> -21.54&&x< -20.83&&z>2.91&&z<8.65||x> -13.1&&x< -12.44&&z>4.38&&z<8.61)return true
+  return hallHeads.some(({s,k,d})=>{
+    const a=(s-x)*k
+    return a>-.24&&a<.78&&Math.abs(z-d)<1.073||
+      a>-.21&&a<hallRail.length+.22&&Math.abs(Math.abs(z-islandLobby.axis)-hallRail.offset)<.24
+  })
+}
+
+export function islandWall(p:Plan){
+  const [x,z]=islandLocal(p)
+  if(x<-.1||x>90.1||z< -8.3||z>islandLobby.axis-islandLobby.half+.21||Math.min(x,90-x)>islandLift.front+.2)return false
+  const cars=x<45?islandLift.west:islandLift.east
+  return !cars.some(centre=>Math.abs(z-centre)<.711)
+}
 
 export function eastHallFront(name:string,y:number){
   return y===L&&(name==='Helmakuja'||name==='Itätuulenkuja')
@@ -62,19 +94,42 @@ export function fareLines(rooms:Gallery[]){
   return rooms.filter(r=>r.kind==='west'||r.kind==='east').map(r=>{
     const west=r.kind==='west'
     const [[x,y,z],[a,,b]]=r.waypoints.slice(1)
-    const axis=unit([x,z],[a,b]),side=normal(axis)
-    const middle=add([x,z],axis,west?4.6:18)
+    const axis:Plan=west?unit([x,z],[a,b]):[-islandAxis[0],-islandAxis[1]],side=normal(axis)
+    const middle=west?add([x,z],axis,4.6):island(hallHeads[1].s+1.6,islandLobby.axis)
     const at=(d:number,s=0)=>point(add(add(middle,side,d),axis,s),y)
     return {middle,axis,side,at,west}
   })
 }
+export function eastPassage(rooms:Gallery[]){
+  const {waypoints:[,a,b],half}=rooms.find(r=>r.kind==='east')!
+  const start:Plan=[a[0],a[2]],end:Plan=[b[0],b[2]]
+  const axis=unit(start,end),side=normal(axis),setback=3.46
+  const middle=add(start,axis,setback)
+  const at=(d:number,h:number,s=0)=>point(add(add(middle,side,d),axis,s),L+h)
+  return {at,axis,side,middle,half,setback,width:2.08,length:Math.hypot(b[0]-a[0],b[2]-a[2])-setback}
+}
+
 export const eastScreen={middle:[-7823.90,-566.38] as Plan,axis:unit([0,0],[.266,.964])}
 
 export function publicPlan(){
   const plan=tapiolaPlan(publicProfile)
   const gallery=plan.rooms.find(r=>r.kind==='overlook')!
   gallery.half=1.76
-  gallery.waypoints=gallery.waypoints.map(([x,y,z])=>[x+.129,y,z+.483])
+  const at=(s:number,d:number,y=L)=>point(island(s,d),y)
+  gallery.waypoints=[at(-17,10.38),at(101.55,10.38)]
+  const west=plan.banks.find(b=>b.id==='westLower')!,east=plan.banks.find(b=>b.id==='eastLower')!
+  west.low=at(5.09,islandLobby.axis,M)
+  west.high=at(hallHeads[0].s,islandLobby.axis)
+  east.low=at(84.96,islandLobby.axis,M)
+  east.high=at(hallHeads[1].s,islandLobby.axis)
+  const rise=plan.banks.find(b=>b.id==='westUpper')!
+  rise.high=at(-4.4,-9.36,T)
+  const westHall=plan.rooms.find(r=>r.kind==='west')!,eastHall=plan.rooms.find(r=>r.kind==='east')!
+  westHall.waypoints=[gallery.waypoints[0],at(-16.87,islandLobby.axis),west.high]
+  westHall.half=4.26
+  eastHall.waypoints=[at(104.9,-7.95),at(104.9,10.38),...eastHall.waypoints.slice(2)]
+  plan.rooms.find(r=>r.id==='eastLowerApron')!.waypoints=[east.high,at(103.2,islandLobby.axis)]
+  plan.rooms.find(r=>r.id==='terminalWest')!.waypoints.pop()
   function room(id:string,y:number,half:number,path:Plan[],kind:Gallery['kind']='vestibule'){
     plan.rooms.push({id,waypoints:path.map(p=>point(p,y)),half,kind,source:[]})
   }
@@ -101,10 +156,9 @@ export function publicPlan(){
     [-7890,-562],[-7884,-565],[-7884,-589],[-7877,-605]])
   room('bus west',T,2.75,[[-7943.389,-589.016],[-7946,-589.68],[-7947.35,-590.95],[-7949,-592],[-7958,-592],[-7962,-592],[-7962,-581],[-7957,-581]])
   room('bus north',T,3.2,[[-7943.389,-589.016],[-7935,-592],[-7853,-613],[-7812,-616]])
-  room('AINOA lift',T,1.6,[[-7943.389,-589.016],[-7946,-588],[-7946,-585]])
-  room('west lift',L,1.54,[[-7946,-585],[-7946,-572]])
-  for(const {cx,cz,name,yaw,levels} of publicLifts)if(levels[1]===M)
-    room(name,L,1.62,[[cx,cz],[cx+Math.sin(yaw)*4.3,cz+Math.cos(yaw)*4.3]])
+  room('AINOA lift',T,2.45,[island(-2,-15),island(-3.05,-5.08),island(islandLift.inset,-5.08)])
+  room('west lift',L,2.47,[island(-16.87,-5.08),island(islandLift.inset,-5.08)])
+  room('island east lift',L,2.72,[island(90-islandLift.inset,-5.3),island(103.5,-5.3)])
   room('H terminal lift',T,1.52,[...lowerHRoute.slice(0,3).map(([x,,z]):Plan=>[x,z]),[-7842.8,-548.609],[-7844,-548.609]])
   const facade=(u:number,v:number):Plan=>{
     const [x,,z]=hShaftWorld(u,L,v)

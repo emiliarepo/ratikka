@@ -1,8 +1,9 @@
 import {add,normal,point,sample,type Plan} from '../access/passage.js'
 import type {Batch,Point} from '../stations/frame.js'
 import {approaches} from './street.js'
+import {bankWidth,islandLobby} from './layout.js'
 import {board} from './boards.js'
-import {eastHallFront,eastLiftSpan,publicLifts,publicDoors} from './public-plan.js'
+import {eastHallFront,eastLiftSpan,publicLifts,publicDoors,publicProfile} from './public-plan.js'
 
 const metal=0x9ca5aa,ink=0x32353a
 
@@ -46,6 +47,7 @@ export function liftSurrounds(solid:Batch,labels:Batch,ceiling:Batch){
       }
     }
     for(const {y,side:k} of stops){
+      if(y===publicProfile.platform)continue
       if(eastHallFront(name,y)){
         const frame=(u:number,a:number,v=0)=>p(u,y+a,-depth-.148-v)
         const panel=(a:number,b:number,l:number,h:number,c:number,v=0)=>
@@ -65,7 +67,7 @@ export function liftSurrounds(solid:Batch,labels:Batch,ceiling:Batch){
         board(labels,frame(1.086,2.426,.008),frame(-1.086,2.426,.008),.399,'hallLift')
         continue
       }
-      if(intermediate){
+      if(name==='Helmakuja'){
         const h=y+2.252,v=k>0?4.08:-3.46
         const plate=k>0?'helma':'terminal'
         const left=.34+k*.87,right=.34-k*.87
@@ -178,7 +180,93 @@ export function streetRails(solid:Batch,screen:Batch){
   }
 }
 
-export function ainoa(art:Batch,p:(u:number,h:number)=>Point){
+export function islandEntrance(plain:Batch,glass:Batch,lights:Batch,signs:Batch,window:Batch,
+    p:(s:number,h:number,d:number)=>Point,west:boolean,roof:number){
+  const front=-islandLobby.depth,edge=islandLobby.half,inner=bankWidth(3)/2+.065
+  const head=(a:number,b:number,l:number,h:number,s:number,colour:number,batch=plain,light?:number[])=>{
+    batch.quad(p(s,l,a),p(s,l,b),p(s,h,b),p(s,h,a),colour,light)
+  }
+  const ceiling=(a:number,b:number,x:number,z:number,h:number,colour:number,batch=plain)=>{
+    batch.quad(p(a,h,x),p(b,h,x),p(b,h,z),p(a,h,z),colour)
+  }
+  const strip=(a:number,b:number,l:number,h:number,d:number,colour:number,batch=plain,light?:number[])=>{
+    batch.quad(p(a,l,d),p(b,l,d),p(b,h,d),p(a,h,d),colour,light)
+  }
+  const veneer=0xa3a5a3
+  const rail=0x343538
+  const frost=0x919a9f
+  const high=roof-.11
+  ceiling(front,0,-inner,inner,roof,0xf3eeee,lights)
+  for(const k of [-1,1]){
+    const left=inner*k,outer=edge*k
+    strip(front,0,0,.108,left,ink)
+    strip(front,0,.108,high,left,0xc2c4b8,plain,[.36,.62,.77,.94])
+    strip(front,0,high,roof,left,0x151515)
+    for(const s of [-1.12,-2.61])strip(s,s+.014,.102,high,left-.006*k,0x8b8b88)
+    ceiling(front+.18,0,(inner-.28)*k,(inner-.18)*k,roof-.054,0xf7fff4)
+    for(const s of [front+.62,front+1.89,front+3.16]){
+      for(const d of [.32,1.24])ceiling(s,s+.06,d*k,(d+.46)*k,roof-.04,0xf9fcf8)
+    }
+    const a=front+.92
+    strip(a,-.08,.055,2.38,left-.031*k,0x404044,plain,[.22,.13,.51,.28])
+    for(let i=0;i<5;i++){
+      const s=a+i*(-a-.08)/5
+      strip(s,s+.035,0,2.41,left-.053*k,0x8e9091)
+      strip(s+.036,s+.056,.03,2.38,left-.055*k,0x393e3d)
+    }
+    const end=5.1
+    for(let i=0;i<6;i++){
+      const a=front+i*(end-front)/6,b=a+(end-front)/6
+      strip(a,b,0,.11,outer,ink)
+      strip(a,b,.11,2.7,outer,veneer,plain,[.45,.52,.76,.62])
+      strip(a,b,3.22,roof,outer,0xbec1bf,plain,[.57,.61,.8,.71])
+      strip(a,a+.012,.11,roof,outer+.005*k,0x595c5c)
+    }
+    const panel=(a:number,b:number,d:number,colour:number)=>strip(front,end,a,b,outer+k*d,colour)
+    panel(2.648,3.296,.014,ink)
+    panel(2.692,2.974,.025,0xf9fcff)
+    panel(2.974,3.248,.025,0xe1121f)
+    const start=k<0?front:end,finish=k<0?end:front
+    board(signs,p(start,2.692,outer+.032*k),p(finish,2.692,outer+.032*k),.556,west?'westSide':'eastSide')
+    head(left,outer,0,roof,front,veneer,plain,[.51,.65,.81,.62])
+    head(2.368*k,outer,3.24,roof,front-.017,0xababab,plain,[.76,.7,.62,.75])
+    head(2.369*k,2.42*k,3.24,roof,front-.023,0x494949)
+    for(const h of [.11,2.632,5.6,8.14])head((h>3?2.395:2.656)*k,outer,h,h+.018,front-.03,0x525354)
+  }
+  head(-edge,edge,roof-.397,roof,front-.026,veneer)
+  head(-2.39,2.39,3.21,roof-.39,front+.075,0x32583f,window)
+  for(const x of [-1.19,0,1.19])head(x-.009,x+.009,3.21,roof-.39,front+.059,0x525254)
+  head(-2.39,2.39,5.593,5.668,front+.039,0x282b2e)
+  head(-2.39,2.39,5.653,5.669,front+.028,frost)
+  if(west)ainoa(plain,(u,h)=>p(front+.034,h,u))
+  for(const x of [-2.594,-.875,.875,2.594]){
+    head(x-.102,x+.102,0,2.47,front,rail)
+    head(x-.09,x-.073,0,2.47,front-.008,metal)
+    for(const k of [-1,1]){
+      const d=x+.102*k
+      strip(front,front+.92,0,2.47,d,0x57595b,plain,[.26,.51,.88,.61])
+      strip(front+.059,front+.798,.097,2.36,d+.006*k,0x809593,glass)
+      for(const a of [front+.063,front+.793])strip(a,a+.033,.01,2.41,d+.013*k,0x242528)
+      strip(front+.351,front+.378,.82,1.59,d+.045*k,metal)
+    }
+  }
+  for(const k of [-1,0,1]){
+    const d=k*1.75
+    ceiling(front,front+.92,d-.767,d+.767,2.423,0x5d6162)
+    ceiling(front+.017,front+.14,d-.631,d+.631,2.411,0xfcfff7)
+    for(const x of [-.51,.51])ceiling(front-3.85,front-.42,d+x-.01,d+x+.01,.008,0xb3b6a8)
+  }
+  ceiling(front-.49,front-.1,-2.649,2.649,.009,0xcac6b9)
+  for(let i=-38;i<=38;i++)for(let j=0;j<4;j++){
+    const s=front-.454+j*.096
+    ceiling(s,s+.03,i*.068-.014,i*.068+.014,.012,0x94948c)
+  }
+  head(-inner,inner,2.42,2.75,front,0x545459,plain,[.56,.82,1.33,.81])
+  head(-edge-.03,edge+.03,2.648,3.294,front-.072,0x171719)
+  board(signs,p(front-.078,2.692,-edge),p(front-.078,2.692,edge),.556,west?'west':'east')
+}
+
+function ainoa(art:Batch,p:(u:number,h:number)=>Point){
   function stroke(u:number,y:number,v:number,h:number){
     const norm=.034/Math.hypot(u-v,y-h),x=(h-y)*norm,z=(u-v)*norm
     const a=(u:number,h:number)=>p(u,3.431+h)

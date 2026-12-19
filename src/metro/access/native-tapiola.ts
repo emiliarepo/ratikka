@@ -6,6 +6,7 @@ import {tapiolaHFactory,tapiolaHReviewDoor} from '../tapiola/h-native-factory.js
 import {baySevenStairs,publicDoors} from '../tapiola/public-plan.js'
 import {approaches,streetSurface,nearTerrainFragment,seaCut,fitTile} from '../tapiola/street.js'
 import {passageFinish} from './passage-finish.js'
+import {tapiolaHallScreens} from '../tapiola/ticket-hall.js'
 import {publicWalk} from '../tapiola/public-walk.js'
 import type {StreetPortal} from './street-portal.js'
 
@@ -31,8 +32,8 @@ export const TAPIOLA_GROUP:NativeStreetFactoryGroup & {doors:typeof TAPIOLA_DOOR
       ['','Tuulikinsilta','Tuulikkibron','↑'],'platform',3.42)
     releases.push(finish.disposeWith(group))
     releases.push(art.finish(group),signs.finish(group))
-    const shared:Pick<StreetPortal,'contact'|'contains'|'blocksNativePlatformAt'|'streetSurface'|'fitTile'|'nearTerrainFragment'|'seaCut'|'dispose'|'roomName'>={
-      ...walk,roomName:'Tapiola · Hagalund',
+    const shared:Pick<StreetPortal,'contact'|'contains'|'blocksNativePlatformAt'|'streetSurface'|'fitTile'|'nearTerrainFragment'|'seaCut'|'dispose'|'roomName'|'departureScreens'>={
+      ...walk,roomName:'Tapiola · Hagalund',departureScreens:tapiolaHallScreens,
       contact:{...walk.contact,floor(from,x,z){
         if(atHelma([x,from[1],z])&&atHelma(from))return helma.floor(from,x,z)
         return walk.contact.floor(from,x,z)

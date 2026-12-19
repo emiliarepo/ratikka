@@ -8,7 +8,7 @@ import {add,sample,type Plan} from '../web/metro/access/passage.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {bankWidth} from '../web/metro/tapiola/layout.js'
 import {createTapiola} from '../web/metro/tapiola/index.js'
-import {publicLifts,publicPlan,publicProfile} from '../web/metro/tapiola/public-plan.js'
+import {eastPassage,publicLifts,publicPlan,publicProfile} from '../web/metro/tapiola/public-plan.js'
 import {approaches} from '../web/metro/tapiola/street.js'
 import {hShaftWorld} from '../web/metro/tapiola/h-shaft-optics.js'
 import {helmakujaDeck} from '../web/metro/tapiola/h-deck.js'
@@ -16,13 +16,25 @@ import {isTapiolaH,upperHRoute,lowerHRoute} from '../web/metro/tapiola/h-route.j
 import {attachTapiolaHStageOwner} from '../web/metro/tapiola/h-native-factory.js'
 import type {Point} from '../web/metro/stations/frame.js'
 
-test('Tapiola lift doors share the east wall and the island fronts follow the platform',()=>{
-  const [helma,g,,west,east]=publicLifts
+test('The two through lifts at A and the east lift face down the north aisle behind the first steps',()=>{
+  const {platform,hall,terminal}=publicProfile
+  const [helma,g]=publicLifts
   assert.equal(helma.yaw,g.yaw)
   assert.ok(Math.abs((helma.cx-g.cx)*Math.sin(helma.yaw)+(helma.cz-g.cz)*Math.cos(helma.yaw))<.001)
-  for(const car of [west,east]){
-    const [a,b]=publicPlan().rooms.find(r=>r.kind==='overlook')!.waypoints
-    assert.ok(Math.abs((b[0]-a[0])*Math.sin(car.yaw)+(b[2]-a[2])*Math.cos(car.yaw))<.01)
+  const cars=publicLifts.filter(c=>c.levels[1]===platform)
+  assert.equal(cars.length,3)
+  for(const [id,count] of [['westLower',2],['eastLower',1]] as const){
+    const {low:[a,,b],high:[x,,z]}=banks.find(r=>r.id===id)!
+    const run=Math.hypot(x-a,z-b),c=(x-a)/run,s=(z-b)/run
+    const bank=cars.filter(car=>Math.hypot(car.cx-a,car.cz-b)<12)
+    assert.equal(bank.length,count,id)
+    for(const car of bank){
+      const offset=(car.cz-b)*c-(car.cx-a)*s
+      assert.ok((id==='westLower'?offset:-offset)>bankWidth(3)/2+car.width,id+' north aisle')
+      assert.ok((car.cx-a)*c+(car.cz-b)*s-car.depth>1.5,id+' clear approach')
+      assert.ok(car.upperSide*(c*Math.sin(car.yaw)+s*Math.cos(car.yaw))>.999,id+' aligned')
+      assert.deepEqual(car.stops.map(r=>r.y).sort((a,b)=>a-b),count===2?[platform,hall,terminal]:[platform,hall])
+    }
   }
 })
 
@@ -30,21 +42,23 @@ const banks=publicPlan().banks
 function down(name:string):Plan[]{
   const {low:[a,,b],high:[x,,z],lanes}=banks.find(v=>v.id===name)!
   const theta=Math.atan2(z-b,x-a),s=Math.sin(theta),c=Math.cos(theta),side=lanes===2?-.9:-1.75
-  return [[x+.62*c-side*s,z+.62*s+side*c],[a-.62*c-side*s,b-.62*s+side*c]]
+  const level=name==='eastLower'||name==='westLower'?4.84:.62
+  return [[x+.62*c-side*s,z+.62*s+side*c],[a-level*c-side*s,b-level*s+side*c]]
 }
 const xz=([x,,z]:Point):Plan=>[x,z]
 const west:Plan[]=[[-7943,-589],[-7932.848,-587.045],...down('westUpper'),[-7969,-573],[-7967,-566],
-  ...down('westUpper2'),[-7944,-572],...down('westLower'),[-7923,-577]]
+  ...down('westUpper2'),[-7944,-572],...down('westLower'),[-7917.672,-577.073]]
 const mall:Plan[]=[...down('Heikintori'),[-7962,-581],[-7962,-592],[-7949,-592],...west]
 const square:Plan[]=[[-7958,-549],[-7958,-576],[-7940,-576],[-7940,-581],...mall]
 const north:Plan[]=[[-7802,-625],[-7802,-595],[-7825,-595],...down('Tuulikki'),[-7853,-613],[-7935,-592],...west]
-const east:Plan[]=[...down('eastLower'),[-7854,-600]]
-const fromBay10:Plan[]=[[-7879,-548],...down('eastUpper'),[-7823,-562],[-7832,-596],[-7832,-603],...east]
+const east:Plan[]=[...down('eastLower'),[-7855.413,-595.814]]
+const fromBay10:Plan[]=[[-7879,-548],...down('eastUpper'),[-7823,-562],[-7829.82,-596.74],[-7831.68,-601.779],...east]
+const fromHelmakuja=[...upperHRoute.slice(1).map(xz),16,...lowerHRoute.slice(0,7).map(xz)]
 const paths:Record<string,(Plan|number)[]>={
   A:west,B:[[-7949,-585.76],...down('Sammon'),[-7930,-581],...mall],
   C:north,D:[[-7852,-625],...north],E:square,F:[[-7952,-525],[-7952,-549],...square],
   G:[[-7843,-546],[-7844,-548],[-7875,-547.6],...fromBay10],
-  H:[...upperHRoute.slice(1).map(xz),16,...lowerHRoute.slice(0,10).map(xz),...east],
+  H:[...fromHelmakuja,[-7829.82,-596.74],[-7831.68,-601.779],...east],
   I:[[-7949,-518],[-7949,-526],[-7952,-526],[-7952,-549],...square],
 }
 
@@ -60,6 +74,24 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
   layers.landmarks.add(tapiolaRoom.group)
   assert.ok(attachTapiolaHStageOwner(h,scene,data,{ground,layers,tapiola,tapiolaRoom}))
   scene.updateMatrixWorld(true)
+  const screens=h.departureScreens??[]
+  assert.equal(screens.filter(s=>s.amber).length,2)
+  const buses=screens.filter(s=>s.connections)
+  assert.equal(buses.filter(s=>s.wall).length,1)
+  const pair=buses.filter(s=>!s.wall)
+  assert.equal(pair.length,2)
+  assert.deepEqual(pair.map(b=>b.connections?.[0][2]),['Laituri 1 · Plattform 1','Laituri 11 · Plattform 11'])
+  for(const {at:[x,y,z],width,bearing,wall} of screens){
+    const c=Math.cos(bearing),s=Math.sin(bearing)
+    for(const k of wall?[1]:[-1,1]){
+      const eye=new Vector3(x-s*k*2.85,publicProfile.hall+1.62,z+c*k*2.85)
+      for(const d of [-.42,0,.42]){
+        const to=new Vector3(x+c*d*width-s*k*.17,y+width*.28,z+s*d*width+c*k*.17).sub(eye)
+        const ray=new Raycaster(eye,to.clone().normalize(),0,to.length())
+        assert.equal(ray.intersectObject(scene,true).length,0,'obscured departure board at '+[x,z,d])
+      }
+    }
+  }
   for(const {threshold,label} of doors){
     const {point:[x,y,z],outward,halfWidth}=threshold,c=Math.cos(outward),s=Math.sin(outward)
     const limit=halfWidth-.22
@@ -78,6 +110,12 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
     const panel=ray.intersectObject(tapiolaRoom.group,true)[0]?.object
     assert.ok(panel instanceof Mesh&&!Array.isArray(panel.material))
     assert.equal(panel.material.transparent,window,'gallery glazing above the platform at '+t)
+  }
+  const fire=eastPassage(tapiolaRoom.plan.rooms)
+  for(const d of [-2.57,-1.55,-.58,0,.58,1.55,2.57]){
+    const eye=new Vector3(...fire.at(d,1.62,1.54))
+    const ray=new Raycaster(eye,new Vector3(-fire.axis[0],0,-fire.axis[1]),0,3.08)
+    assert.equal(ray.intersectObject(tapiolaRoom.group,true).length>0,d===0||Math.abs(d)>2,'fire door at '+d)
   }
   const atTurn=new Vector3(-7943,publicProfile.hall+1.62,-566)
   const underBank=new Raycaster(atTurn,new Vector3(-1,-.12,-.3).normalize(),0,9)
@@ -144,11 +182,11 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
     }
   }
   const alternatives:Record<string,(Plan|number)[]>={
-    A:[[-7943,-589],[-7946,-588],[-7946,-585],12,[-7946,-585],[-7946,-572],[-7946,-565],
-      [-7923,-571.5],[-7923,-574.4],7,[-7923,-574.4],[-7923,-576.4],[-7921.6,-577]],
+    A:[[-7943,-589],[-7935.839,-582.783],[-7935.773,-576.504],[-7932.805,-577.324],16,
+      [-7932.805,-577.324],[-7927.481,-578.794],[-7921.87,-581.018]],
     G:[[-7843,-546],[-7844,-548],[-7847.36,-547.8],[-7847.92,-549.79],12,[-7847.92,-549.79],
-      [-7848.47,-552.1],...lowerHRoute.slice(1,8).map(xz),[-7850.99,-590.27],[-7851.97,-594.02],7,
-      [-7851.97,-594.02],[-7852.63,-596.55],[-7856,-597]],
+      [-7848.47,-552.1],...lowerHRoute.slice(1,7).map(xz),[-7829.82,-596.74],[-7832.46,-606.48],
+      [-7842.06,-603.807],[-7845.415,-602.881],7,[-7845.415,-602.881],[-7850.731,-601.412],[-7855.551,-600.081]],
     I:[[-7949,-518],[-7949,-525],[-7901,-541.3],[-7901,-557],[-7896,-557],...down('AINOA south'),
       [-7896,-534],[-7894,-534],[-7881.954,-548.333],...fromBay10],
   }
@@ -159,6 +197,46 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
     w.walk([...path].reverse())
     w.go(approach(door.threshold,1.6,offset))
     assert.deepEqual(w.crossings,['in '+label,'out '+label])
+  }
+  for(const offset of [-.54,.48]){
+    const acrossHall=start(h,offset,offset<0?0:1)
+    const at=(t:number,u:number):Plan=>{
+      const p=new Vector3(...westEnd).addScaledVector(along,t).addScaledVector(across,u)
+      return [p.x,p.z]
+    }
+    const d=offset*2
+    const eastSide=[...fromHelmakuja,xz(fire.at(d,0,2.4)),xz(fire.at(d,0,-1.2)),
+      at(1.026,offset),at(.98,offset),at(.51,offset)]
+    const westSide=[at(.02,offset),at(0,offset),at(0,8.54),[-7944,-572] as Plan,...down('westLower')]
+    acrossHall.walk(eastSide)
+    assert.equal(acrossHall.person.y,publicProfile.hall)
+    acrossHall.resume()
+    acrossHall.walk(westSide)
+    assert.equal(acrossHall.person.y,publicProfile.platform)
+    acrossHall.walk([...westSide].reverse())
+    acrossHall.walk([...eastSide].reverse())
+    acrossHall.go(approach(h.threshold,1.6,offset))
+    assert.deepEqual(acrossHall.crossings,['in H','out H'])
+  }
+  const entranceA=doors.find(d=>d.label==='A')!
+  for(const car of publicLifts.filter(c=>c.intermediate?.upperSide)){
+    const {cx,cz,yaw}=car,s=Math.sin(yaw),c=Math.cos(yaw)
+    const at=(d:number,offset=0):Plan=>[cx+d*s+offset*c,cz+d*c-offset*s]
+    const w=start(entranceA,.36,0)
+    const fromA:Plan[]=[[-7943,-589],[-7935.839,-582.783],at(3.1)]
+    w.walk([...fromA,at(0,-.4),16,at(0,-.4),at(3.1)])
+    assert.equal(w.person.y,publicProfile.hall)
+    const hall:Plan[]=[[-7942.827,-575.914],[-7941.354,-570.563],[-7946.686,-569.06]]
+    w.walk(hall)
+    w.resume()
+    w.walk([...hall].reverse())
+    w.walk([at(3.1),at(0,-.4),16,at(0,-.4),at(-4.2),[-7921.87,-581.018]])
+    assert.equal(w.person.y,publicProfile.platform)
+    w.resume()
+    w.walk([at(-4.2),at(0),16,at(0),...[...fromA].reverse()])
+    assert.equal(w.person.y,publicProfile.terminal)
+    w.go(approach(entranceA.threshold,1.6,.36))
+    assert.deepEqual(w.crossings,['in A','out A'])
   }
   const bridge=doors.find(d=>d.label==='C')!
   for(const via of [
