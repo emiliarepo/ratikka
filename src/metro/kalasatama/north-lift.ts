@@ -53,12 +53,20 @@ function createKalaLift(bank:Side,{world,local,levels}:Setup){
   framing(glass,v,grade+2.30,top-.062,-.018)
   steelwork.box(door,grade+2.20,v,.068,.16,1.64,steel)
   steelwork.box(door,top+2.20,v,.068,.16,1.64,steel)
+  for(let i=0;i<5;i++)steelwork.box(back,grade+.85+i*1.94,v,.063,.078,1.55,0x7d8f93)
   for(const d of [v-side,v+side]){
     for(let i=1;i<6;i++)steelwork.box(u,grade+i*1.94,d,1.56,.058,.068,0x8e9ca1)
     steelwork.box(back-.13,grade,d,.056,top-grade+2.36,.063,dark)
+    steelwork.box(u+.45,grade,d,.035,top-grade+2.43,.052,0xb0bfbe)
+    for(let i=0;i<5;i++){
+      const y=grade+1.39+i*1.94
+      steelwork.box(u+.418,y,d,.25,.115,.083,steel)
+      steelwork.box(u+.418,y+.033,d,.183,.034,.09,0x122b35)
+    }
   }
   for(const y of levels){
     steelwork.box(door-.025,y+2.287,v,.064,.416,1.51,dark)
+    steelwork.box(door-.029,y+2.686,v,.104,.033,1.568,0xb6c1c4)
     steelwork.box(door-.074,y+2.28,v,.102,.049,1.47,0xfff3ce)
     for(const s of [-1,1]){
       const z=v+s*.657
@@ -74,6 +82,13 @@ function createKalaLift(bank:Side,{world,local,levels}:Setup){
   carSolid.box(u,2.268,v,1.57,.056,1.555,0x6c797c)
   framing(carGlass,v,.17,2.22,back-door-.06)
   carSolid.box(back-.077,.88,v,.048,.046,1.37,steel)
+  carSolid.box(back-.091,.925,v,.045,.022,1.37,0xc7d7d2)
+  carSolid.box(back-.084,.035,v,.027,.127,1.416,0x6a7472)
+  carSolid.box(back-.12,2.086,v,.047,.142,1.424,0xbfc6bf)
+  for(const z of [v-.53,v+.53]){
+    carSolid.box(u,2.218,z,1.29,.032,.107,0xfff6de)
+    carSolid.box(back-.089,.125,z,.039,2.08,.044,0xb7c0ba)
+  }
   carSolid.box(back-.087,.96,v-.38,.056,.31,.13,dark)
   for(const y of [1.04,1.17])carSolid.box(back-.121,y,v-.38,.029,.043,.044,0xc3d4d2)
   for(const d of [v-.735,v+.735]){
@@ -113,6 +128,7 @@ function createKalaLift(bank:Side,{world,local,levels}:Setup){
     steelwork.box(door-.067,y-.020,v,.21,.021,1.26,0x9fa7a3)
     for(let z=v-.52;z<=v+.52;z+=.103)steelwork.box(door-.45,y+.004,z,.22,.014,.031,amber)
     steelwork.box(door-.064,y+.87,v+.725,.078,.28,.106,dark)
+    for(const h of [.895,1.118])steelwork.box(door-.106,y+h,v+.725,.01,.021,.081,0xc6c7ba)
     const light=new Batch(world)
     light.box(door-.11,y+.996,v+.725,.035,.041,.042,0x70e4c0)
     releases.push(light.finish(group))
@@ -124,7 +140,7 @@ function createKalaLift(bank:Side,{world,local,levels}:Setup){
       p.fillStyle='#155582';p.fillRect(0,0,118,120);p.fillStyle='#fff';p.font='bold 65px sans-serif'
       p.fillText(i===0?'↓':'↑',28,82);p.fillStyle='#212a30';p.font='bold 35px sans-serif'
       p.fillText('Hissi / Hiss',137,49);p.font='bold 25px sans-serif'
-      p.fillText(i===0?'A · Katutaso / Gatplan':(south?'Itään / Österut':'Keskusta / Centrum'),137,88)
+      p.fillText(i===0?'A · Katutaso / Gatplan':(south?'1   Itään / Österut':'2   Keskusta / Centrum'),137,88)
       const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace
       const sign=new Batch(world,t),s=door-.063,d0=v-.66,d1=v+.66,h=y+2.377
       sign.quad([s,h,d0],[s,h,d1],[s,h+.31,d1],[s,h+.31,d0],0xffffff)

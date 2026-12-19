@@ -1,61 +1,77 @@
-import {exitBoard,stationName} from '../stations/wayfinding.js'
+import {exitBoard,platformStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {paint,terrazzo} from '../stations/finishes.js'
 import {rediLight} from '../east/platforms.js'
 import {Group,Vector3,type Object3D,type Scene} from 'three'
 import {Batch,type Point,type Obstacle} from '../stations/frame.js'
 
-const ink=0x202c34,steel=0x71838a,oak=0xdba870
+const ink=0x202c34,steel=0x71838a,oak=0xd6a675
 const white=[2,2,2,2]
 type Canvas=CanvasRenderingContext2D
 
 function paving(c:Canvas){
   const {stone,noise}=terrazzo()
-  c.fillStyle='#777978'
+  c.fillStyle='#65625b'
   c.fillRect(0,0,800,1000)
   for(let j=0;j<20;j++)for(let i=-1;i<8;i++){
-    const v=Math.floor(177+noise()*10+(j===17?-38:j>=18?20:0))
-    c.fillStyle=`rgb(${v},${v-1},${v-5})`
-    c.fillRect(i*100+j%2*50,50*j,99,49)
+    const v=Math.floor(169+noise()*13+(j===17?-38:j>=18?18:0))
+    c.fillStyle=`rgb(${v},${v-1},${v-6})`
+    c.fillRect(i*100+j%2*50,50*j,98.8,48.9)
   }
-  c.fillStyle='#f9c042'
+  c.fillStyle='#f6b634'
   c.fillRect(0,830,800,20)
-  c.fillStyle='#6b6660'
+  for(let i=0;i<800;i+=5){
+    c.fillStyle='#60401740'
+    c.fillRect(i,831,1.3,18)
+  }
+  c.fillStyle='#5e5654'
   c.fillRect(0,994,800,6)
-  c.globalAlpha=.38
+  c.globalAlpha=.29
   c.drawImage(stone.image,0,0,800,1000)
   c.globalAlpha=1
   stone.dispose()
   const shade=c.createLinearGradient(0,0,0,1000)
-  shade.addColorStop(0,'#1c202873')
-  shade.addColorStop(.35,'#1c202800')
-  shade.addColorStop(.8,'#1c202810')
-  shade.addColorStop(1,'#1c202842')
+  shade.addColorStop(0,'#1c2028bc')
+  shade.addColorStop(.26,'#1c202839')
+  shade.addColorStop(.46,'#fffada11')
+  shade.addColorStop(.8,'#1c202806')
+  shade.addColorStop(1,'#1c20283b')
   c.fillStyle=shade
   c.fillRect(0,0,800,1000)
+  for(const x of [-400,400,1200]){
+    const pool=c.createRadialGradient(x,510,8,x,510,434)
+    pool.addColorStop(0,'#fff8df55')
+    pool.addColorStop(.44,'#fff6dd23')
+    pool.addColorStop(1,'#fff6dd00')
+    c.fillStyle=pool
+    c.fillRect(0,0,800,1000)
+  }
 }
 
 function lattice(c:Canvas){
-  const g=c.createLinearGradient(0,0,12,16)
-  g.addColorStop(0,'#25272a')
-  g.addColorStop(.74,'#b3ada5')
-  g.addColorStop(1,'#696764')
+  const g=c.createLinearGradient(3,3,14,14)
+  g.addColorStop(0,'#332f2c')
+  g.addColorStop(.7,'#8e8a85')
+  g.addColorStop(1,'#5b5956')
   for(let i=0;i<32;i++)for(let j=0;j<32;j++){
     c.save()
     c.translate(i*16,j*16)
     c.fillStyle=g
     c.fillRect(0,0,16,16)
+    c.fillStyle='#251f1e'
+    c.fillRect(1,1,13,6)
+    c.fillRect(1,6,6,8)
     c.fillStyle='#d3cbc6'
-    c.fillRect(0,0,16,1)
-    c.fillRect(0,0,1,16)
+    c.fillRect(0,0,16,1.75)
+    c.fillRect(0,0,1.75,16)
     c.restore()
   }
   for(const p of [0,256]){
-    c.fillStyle='#484546'
-    c.fillRect(p,0,4,512)
-    c.fillRect(0,p,512,4)
+    c.fillStyle='#332f2e'
+    c.fillRect(p,0,6,512)
+    c.fillRect(0,p,512,6)
     c.fillStyle='#c1bcb4'
-    c.fillRect(p,0,2,512)
-    c.fillRect(0,p,512,2)
+    c.fillRect(p,0,3,512)
+    c.fillRect(0,p,512,3)
   }
 }
 
@@ -76,26 +92,27 @@ function ballast(c:Canvas){
 }
 
 function glazing(c:Canvas){
-  c.fillStyle='#f4f4ed'
+  c.fillStyle='#fffcf2'
   c.fillRect(0,0,512,512)
-  c.fillStyle='#b8c8cc'
+  c.fillStyle='#adbdc0'
   for(let i=0;i<512;i+=8)c.fillRect(i,0,1.4,512)
   for(let i=0;i<512;i+=128){
     c.fillStyle='#929fa1'
     c.fillRect(i,0,4,512)
-    c.fillRect(0,i,512,3)
+    if(i===0||i===384)c.fillRect(0,i,512,3)
     c.fillStyle='#fff'
     c.fillRect(i+4,0,2,512)
   }
 }
 
-const rows=['name','east','west','street','stairs','C','D','east track','west track','emergency','danger'] as const
+const rows=['name','east','west','street','stairs','C','D','east track','west track','emergency','danger','south','north','stop','access','north AB','north mall','south AB','south mall'] as const
 type Plate=typeof rows[number]
 function signs(c:Canvas,extended:boolean){
   c.textBaseline='middle'
   rows.forEach((row,i)=>{
     const y=i*128
     const text=(s:string,x:number,dy:number,f:string,w:number,col='white')=>{
+      c.textBaseline=row==='east'||row==='west'?'middle':'alphabetic'
       c.textAlign='left'
       c.font=f+' Arial'
       c.fillStyle=col
@@ -107,42 +124,72 @@ function signs(c:Canvas,extended:boolean){
     }
     const blue='#017bbc',black='#1e2732'
     if(row==='name')return stationName(c,y,128,'Kalasatama','Fiskehamnen')
-    if(row==='C'||row==='D')return exitBoard(c,y,128,[row,'REDI',row==='C'?'Sköne':'Stadi'],'↓')
-    if(row==='stairs'||row==='street')return exitBoard(c,y,128,[extended?'A B':'A','Hermannin rantatie','Hermanstads strandväg'],row==='street'?'↑':'↓')
-    const east=row.startsWith('east')
-    const fi=east?'Vuosaari   Mellunmäki':'Kivenlahti   Tapiola'
-    const sv=east?'Nordsjö   Mellungsbacka':'Stensvik   Hagalund'
-    if(row==='emergency'){
-      rect(0,0,1024,128,'#05724d')
+    if(row==='C'||row==='D')return exitBoard(c,y,128,[row,'REDI',row==='C'?'Sköne':'Stadi',['bus']],'↓',0,1024,128,'escalator')
+    const ab=extended?'A B':'A'
+    if(row==='stairs'||row==='street')return exitBoard(c,y,128,[ab,'Hermannin rantatie','Hermanstads strandväg'],row==='street'?'↑':'↓',0,1024,128,extended)
+    if(row.startsWith('north')||row.startsWith('south')){
+      const north=row.startsWith('north')
+      const left=[ab,'Hermannin rantatie','Hermanstads strandväg',['tram']] as const
+      const right=[north?'C':'D','REDI',north?'Sköne':'Stadi',['bus']] as const
+      stationName(c,y,64,'Kalasatama','Fiskehamnen',1024,16.7,true)
+      if(row.endsWith('AB'))exitBoard(c,y+64,64,left,north?'→':'←',0,1024,62,true)
+      else if(row.endsWith('mall'))exitBoard(c,y+64,64,right,north?'←':'→',0,1024,62,true)
+      else platformStrip(c,y+64,64,left,right,!north,1024,8.35)
+      return
+    }
+    if(row==='access'){
+      rect(0,0,1024,128,'#f8f6ec')
+      signSymbol(c,'↓',0,y,128)
+      signSymbol(c,'escape',132,y,128)
+      text('Hätäuloskäynti',300,56,'bold 48px',675,black)
+      text('Nödutgång',300,111,'46px',675,black)
+      return
+    }
+    if(row==='stop'){
+      rect(0,0,1024,128,'#f8f6ec')
+      signSymbol(c,'↓',0,y,512,56)
+      rect(512,0,512,56,'#bf2218')
       c.save()
-      c.scale(4,1)
-      text('↑',16,61,'bold 120px',92)
-      rect(137,20,91,90,'white')
-      text('↪',139,63,'bold 110px',90,'#05724d')
+      c.scale(8,1)
+      text('STOP',67,41,'bold 28px',57)
+      for(const [j,s] of ['Hätäpysäytys','Nödstopp','Emergency stop'].entries())
+        text(s,6,77+j*22,'bold 15px',113,black)
       c.restore()
+      return
+    }
+    const east=row.startsWith('east')
+    const fi=east?'Vuosaari / Mellunmäki':'Tapiola / Kivenlahti'
+    const sv=east?'Nordsjö / Mellungsbacka':'Hagalund / Stensvik'
+    if(row==='emergency'){
+      signSymbol(c,'escapeUp',0,y,512,128)
+      signSymbol(c,'escape',512,y,512,128)
       return
     }
     if(row==='danger'){
       rect(0,0,1024,128,'#f8f6ec')
-      text('Pääsy kielletty',58,36,'bold 48px',692,black)
-      text('Tillträde förbjudet',58,96,'40px',692,black)
-      text('⚡',816,64,'bold 102px',152,'#bf3319')
+      text('Pääsy kielletty',58,56,'bold 45px',692,black)
+      text('Tillträde förbjudet',58,108,'40px',692,black)
+      c.save()
+      c.translate(879,y+63)
+      c.scale(2,1)
+      c.strokeStyle='#c12422'
+      c.lineWidth=7
+      c.beginPath();c.arc(0,0,50,0,Math.PI*2);c.stroke()
+      c.beginPath();c.moveTo(-35,35);c.lineTo(35,-35);c.stroke()
+      c.restore()
       return
     }
     if(row.endsWith('track')){
-      rect(0,0,1024,65,'#d71c1d')
-      rect(0,65,1024,63,'#f7f8f6')
-      text('Kalasatama',240,35,'bold 53px',253)
-      text('Fiskehamnen',509,35,'53px',275)
-      text(fi,708,82,'bold 26px',232,black)
-      text(sv,708,112,'26px',232,black)
-      rect(961,65,63,63,blue)
-      text('→',967,91,'bold 53px',54)
+      stationName(c,y,64,'Kalasatama','Fiskehamnen',1024,35,true)
+      rect(0,64,1024,64,'#efeee9')
+      text(fi,839,90,'bold 24px',141,black)
+      text(sv,839,116,'24px',141,black)
+      signSymbol(c,'→',993,y+64,31,64)
       return
     }
     rect(0,0,1024,128,'#f7f9fa')
     rect(0,0,132,128,blue)
-    text(east?'2':'1',34,68,'bold 105px',72)
+    text(east?'1':'2',34,68,'bold 105px',72)
     text(east?'Itäkeskus':'Keskusta',157,39,'bold 56px',351,black)
     text(east?'Östra centrum':'Centrum',157,97,'49px',351,black)
     text(fi,540,39,'bold 56px',465,black)
@@ -157,7 +204,7 @@ function eastEnclosure(art:Batch,bed:Batch,high:boolean){
     bed.quad([51,12.064,rail-1.42],[207,12.064,rail-1.42],[207,12.064,rail+1.42],[51,12.064,rail+1.42],
       0x79716c,undefined,61,1)
     const outer=mid+5.04*s
-    box(50.77,13.21,outer+s*.61,.41,4.52,1.42,0x353942)
+    box(50.77,13.21,outer+s*.98,.41,4.52,.68,0x353942)
     box(50.64,17.42,outer+s*1.63,.18,.33,3.54,0x303641)
     box(129,12.68,outer-s*.36,156,.079,.12,0x9ea5a8)
     box(129,16.75,outer-s*.34,156,.11,.14,0x4b5357)
@@ -168,13 +215,16 @@ function eastEnclosure(art:Batch,bed:Batch,high:boolean){
       art.quad(p(a,12.05),p(b,12.05),p(b,16.74),p(a,16.74),0x48515a,[.25,.25,.98,.62])
       art.quad(p(a,16.74),p(b,16.74),p(b,17.62),p(a,17.62),0x20262d,[.56,.5,1,1])
       art.quad(p(a,17.62),p(b,17.62),[b,17.86,mid],[a,17.86,mid],0x293442,[1,.91,.52,.57])
-      box(x,12.04,z-s*.08,.14,5.25,.17,0x687078)
+      if(!high)box(x,12.04,z-s*.08,.14,5.25,.17,0x687078)
       const n=high?2:1
       for(let j=0;j<n;j++){
         const u=a+j*6/n
-        const ha:Point=[u,16.57,z-s*.21],hb:Point=[u,17.39,z-s*.84],hc:Point=[u,17.66,mid]
+        const ha:Point=[u,16.57,z-s*.21],hb:Point=[u,17.18,z-s*.84],hc:Point=[u,17.35,mid]
         const up=([x,y,z]:Point):Point=>[x,y+.22,z]
         art.quad(ha,hb,up(hb),up(ha),0x7d8a95,[.34,.66,.54,.32])
+        const shift=([x,y,z]:Point):Point=>[x+.12,y,z]
+        art.quad(ha,hb,shift(hb),shift(ha),0x5d686e)
+        art.quad(hb,hc,shift(hc),shift(hb),0x586673)
         art.quad(hb,hc,up(hc),up(hb),0x667784,[.64,.45,.4,.59])
         box(u,12.02,z-s*.155,.134,4.72,.126,0x656f73)
       }
@@ -219,18 +269,19 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
   const grid=extended?sheet(512,512,lattice):undefined,stone=extended?sheet(512,512,ballast):undefined
   const roof=extended?sheet(512,512,glazing):undefined
   const wire=extended?sheet(384,384,c=>{
-    c.fillStyle='#242728'
+    c.fillStyle='#181b1c'
     for(let i=0;i<384;i+=16)c.fillRect(i,0,2,384)
-    for(let i=0;i<384;i+=64)c.fillRect(0,i,384,3)
+    for(let i=0;i<384;i+=32)c.fillRect(0,i,384,2)
   }):undefined
   const local=(p:Point)=>p
-  const solid=new Batch(local),letters=new Batch(local,atlas),deck=new Batch(local,floor)
+  const solid=new Batch(local),letters=new Batch(local,atlas)
+  const deck=new Batch(local,floor,undefined,([x,,z])=>[(x+77)/4,z> -14?(z+10.42)/4.95:(-17.63-z)/4.92])
   const grate=new Batch(local,grid),bed=new Batch(local,stone),glass=new Batch(local,roof),net=new Batch(local,wire)
   const box=solid.box.bind(solid)
   function label(x:number,z:number,dx:number,dz:number,y:number,width:number,h:number,plate:Plate){
     const row=rows.indexOf(plate)
     const p=(u:number,v:number):Point=>[x+dx*u*width,y+h*v,z+dz*u*width]
-    letters.quad(p(-.5,0),p(.5,0),p(.5,1),p(-.5,1),0xffffff,[1.34,1.34,1.34,1.34],
+    letters.quad(p(-.5,0),p(.5,0),p(.5,1),p(-.5,1),0xffffff,plate.endsWith('track')?[.71,.73,.92,.89]:[1,1,1,1],
       1,.98/rows.length,1-(row+.99)/rows.length)
   }
   function block(u:number,v:number,radius:number){
@@ -248,15 +299,20 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
   if(extended){
     eastEnclosure(solid,bed,quality==='high')
     const mid=-14.03
-    net.quad([-77,12.12,mid],[50,12.12,mid],[50,14.87,mid],[-77,14.87,mid],0xffffff,undefined,127,2.75)
-    for(let x=-77;x<51;x+=2.8){
-      if(x>20)box(x,12.05,mid,.064,2.82,.072,ink)
-      else box(x,14.87,mid,.064,.63,.072,ink)
-    }
-    for(const y of [12.4,13.21,14.18,14.85])box(-13.5,y,mid,127,.03,.046,ink)
+    net.quad([-77,12.12,mid],[50,12.12,mid],[50,14.01,mid],[-77,14.01,mid],0xffffff,undefined,127,1.89)
+    for(let x=21;x<51;x+=2.8)box(x,12.05,mid,.064,1.95,.072,ink)
+    for(const y of [12.4,13.21,14.01])box(-13.5,y,mid,127,.03,.046,ink)
     for(const x of [-63,-40,-12,13,39]){
-      box(x,14.39,mid,11.24,.75,.092,ink)
-      for(const side of [1,-1])label(x,mid+side*.053,side,0,14.405,11.20,.72,side>0?'east track':'west track')
+      for(const d of [-5.64,5.64]){
+        box(x+d,12.04,mid,.063,3.14,.078,ink)
+        box(x+d,12.11,mid,.113,.17,.126,steel)
+      }
+      box(x,14.46,mid,11.22,.658,.092,ink)
+      for(const side of [1,-1])label(x,mid+side*.053,side,0,14.476,11.18,.626,side>0?'east track':'west track')
+    }
+    for(let x=-66;x<=47;x+=16){
+      box(x,12.59,mid,.49,.21,.067,ink)
+      for(const side of [1,-1])label(x,mid+side*.039,side,0,12.6,.47,.19,'danger')
     }
     box(-13,17.1,mid,128,.15,.23,ink)
     for(const s of [-1,1]){
@@ -274,32 +330,48 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
         0xffffff,[.26,.41,.42,.3],50,1)
       bed.quad([-77,11.914,rail-side*1.41],[51,11.914,rail-side*1.41],[51,11.914,-14.03],[-77,11.914,-14.03],
         0x574842,undefined,50,.21)
-      box(-13,11.91,v(.19),128,1.19,.31,0x514b47)
-      box(-13,13.1,v(.21),128,.197,.42,0xaaa69c)
       for(let x=-76;x<51;x+=1.92){
         box(x,12.08,rail-side*1.35,.116,.34,.1,0x604633)
         box(x,12.1,rail-side*1.14,.11,.08,.42,ink)
       }
       box(-13,12.336,rail-side*1.39,128,.094,.16,0x986125)
+      if(quality==='high')for(let j=246;j<443;j++){
+        const x=207-(j+.5)*.64
+        for(const z of [rail-.76,rail+.76]){
+          box(x,12.085,z,.171,.025,.31,0x413c34)
+          for(const d of [-.091,.091])box(x,12.11,z+d,.077,.037,.058,0x564738)
+        }
+      }
       const lip=v(.56)
       box(-13,17.07,lip,128,.23,.09,0x343b40)
       box(-13,17.135,v(3.82),128,.25,.16,0x26373e)
       for(let i=0;i<32;i++){
         const a=-77+i*4,b=a+4,x=a+2
         const pane=(u:number,d:number,h:number):Point=>[u,h,v(d)]
-        const lit=i<24?1:.56
+        const lit=i<24?1:.72
+        const glow=1.04+.18*Math.cos(2.06*i)
+        for(const d of [-3.32,-2.36,-1.4,-.44])box(a,17.114,v(d+.47),.03,.024,.91,0x675f5a)
         grate.quad(pane(a,-3.50,17.14),pane(b,-3.50,17.14),pane(b,.54,17.14),pane(a,.54,17.14),
-          0xffffff,[.61,.62,lit*.48,lit*.52],2,2)
+          0xffffff,[.69,.75,lit*glow,lit*.91],1.5,1.5)
         glass.quad(pane(a,.52,17.74),pane(b,.52,17.74),pane(b,4.92,17.74),pane(a,4.92,17.74),
-          0xffffff,[1.15*lit,1.10*lit,.84*lit,.77*lit],1,1)
-        box(x,17.35,v(2.67),.097,.21,4.31,0xe3e2d9)
+          0xffffff,[lit*1.54,lit*1.4,lit*1.15,lit*.98],1,1)
+        box(x,17.35,v(2.67),.097,.21,4.31,0xf3f1e9)
         box(x,17.1,v(3.82),4,.08,.28,0x41525b)
+        box(x,17.23,v(2.23),.065,.16,3.38,0x37484e)
         box(a,17.11,v(2.65),.14,.19,4.31,0x465660)
+        box(a,17.28,v(2.65),.065,.45,4.31,0xdddacf)
         for(const t of [-1,1]){
           const p=(k:number,h:number):Point=>[x+k*t,h,v(2.23+k*t*.42)]
           solid.quad(p(0,16.75),p(0,16.79),p(2,17.24),p(2,17.20),0x6a7778)
           solid.quad(pane(x,1.99,17.39),pane(x,2.08,17.39),pane(x+t*2,t*1.52+2.08,17.39),
             pane(x+t*2,t*1.52+1.99,17.39),0x47616d)
+        }
+        if(quality==='high'&&i%4===3){
+          const z=v(.82)
+          box(x-.46,16.98,z,.31,.069,.72,steel)
+          round(x-.46,z,16.77,17,.133,.088,0xd4d8d5)
+          round(x-.46,z,16.69,16.77,.061,.126,0x181e29)
+          round(x-.46,z,16.69,16.69,.061,0,ink)
         }
         const z=v(2.23)
         round(x,z,16.53,16.72,.208,.31,0x858583)
@@ -308,36 +380,43 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
         round(x,z,16.84,16.84,.36,0,steel)
         round(x,z,16.53,16.53,.125,.208,0x67696a)
         round(x,z,16.529,16.529,.01,.126,0xffffff)
-        if(i%2||a===35)continue
+        if(i%2||a===35||a===-29)continue
         const d=v(3.43)
-        round(a,d,13.3,13.54,.18,.18,0xc1bcb5)
-        round(a,d,13.54,17.19,.147,.147,0x384f59)
+        round(a,d,13.306,13.334,.24,.221,0xb0aaa2)
+        round(a,d,13.334,13.54,.159,.159,0xaea9a3)
+        round(a,d,13.54,17.19,.147,.147,0x293f47)
         round(a,d,17.06,17.20,.184,.184,steel)
         if(quality==='high'){
-          box(a+.22,13.31,d,.05,3.8,.05,0xb9c0c1)
+          round(a+.22,d,13.31,17.16,.025,.025,0xb9c0c1)
+          box(a+.17,17.105,v(3.62),.138,.064,.43,steel)
           for(const h of [13.52,14.76,16.7])box(a+.17,h,d,.122,.042,.062,steel)
         }
         block(a,d,.19)
       }
-      for(const a of [-50,-15,17.4]){
-        const z=v(3.4)
-        box(a,13.3,z,.43,.075,.46,ink)
-        box(a,13.375,z,.48,.67,.5,steel)
-        box(a,14.045,z,.48,.13,.495,ink)
-        box(a,14.175,z,.51,.055,.515,steel)
-        for(let i=-3;i<=3;i++)box(a+i*.062,13.41,z-side*.255,.019,.585,.011,0xb4bdbe)
-        block(a,z,.32)
+      for(const a of [-53,-13,19]){
+        const z=v(3.43)
+        for(const d of [-1,1]){
+          const u=a+d*.293
+          round(u,z,13.93,14.21,.118,.141,0xc0c1be)
+          round(u,z,14.21,14.21,.14,.12,0xe1e0df)
+          round(u,z,14.17,14.21,.114,.12,0x36393a)
+          round(u,z,14.17,14.17,.114,0,ink)
+          block(u,z,.13)
+        }
+        box(a+.32,15.77,z,.101,.63,.54,ink)
+        box(a+.32,16.39,z,.048,.8,.046,ink)
+        for(const d of [1,-1])label(a+.32+d*.054,z,0,-d,15.79,.511,.59,'stop')
+        box(a,14.42,z-side*.161,.184,.284,.085,0x973330)
+        box(a,14.49,z-side*.215,.122,.125,.054,0xe04831)
       }
       for(const x of [-57,-17,9,39]){
         box(x,16,v(3.3),.115,.34,.67,ink)
         box(x,16.34,v(3.3),.05,1.06,.05,ink)
-        for(const d of [1,-1]){
-          label(x+d*.061,v(3.3),0,-d,16.01,.651,.318,'emergency')
-        }
+        for(const d of [1,-1])label(x+d*.061,v(3.3),0,-d,16.01,.651,.318,'emergency')
       }
-      for(const [a,b] of [[-77,-31],[-21,20],[20,33.42],[36.58,50]]){
+      for(const [a,b] of [[-77,-31],[-21,20]]){
         const d=v(side>0?4.83:4.49)
-        net.quad([a,13.36,d],[b,13.36,d],[b,14.41,d],[a,14.41,d],0xdfe6eb,undefined,b-a,1)
+        net.quad([a,13.36,d],[b,13.36,d],[b,14.41,d],[a,14.41,d],0xf3f0e2,undefined,b-a,1.8)
         for(const y of [13.35,14.45])box((a+b)/2,y,d,b-a,.066,.094,steel)
       }
       for(const x of [-55,-33,-17,9,29,45]){
@@ -346,13 +425,32 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
         for(let j=0;j<7;j++)box(x+(j-3)*.024,13.314,d,.01,.002,.148,ink)
       }
       const z=v(3.66)
-      box(50.36,13.3,z,.32,4.43,2.46,0x7d5342)
-      for(let j=0;j<15;j++)box(50.19,13.36+j*.29,z,.04,.016,2.46,0x472a24)
+      box(50.36,13.3,z,.32,4.43,2.52,0x845d4b)
+      for(let j=0;j<17;j++){
+        box(50.19,13.36+j*.26,z,.027,.014,2.52,0x472a24)
+        if(quality==='high')for(const dz of [-.84,0,.84])box(50.18,13.47+j*.26,z+dz,.032,.016,.023,steel)
+      }
+      box(50.09,13.31,v(2.29),.23,4.03,.21,steel)
+      box(50.14,16.72,v(1.48),.17,.23,1.58,0x353942)
+      for(const h of [15.91,16.36])box(50.034,h,v(2.14),.12,.192,.15,0xfff5e1)
       box(49.94,13.94,v(1.42),.074,.44,1.67,steel)
       label(49.898,v(1.42),0,1,13.966,1.6,.39,'danger')
+      for(const d of [1.71,2.08])box(49.98,16.79,v(d),.075,.63,.075,ink)
+      box(49.98,16.34,v(1.88),.51,.49,.54,steel)
+      box(49.71,16.42,v(1.88),.044,.32,.32,ink)
+      box(-75.48,13.3,v(2.36),.12,3,2.03,0x283c42)
+      for(const d of [1.92,2.8]){
+        box(-75.414,13.41,v(d),.023,2.28,.815,0x435f63)
+        box(-75.38,14.32,v(d),.04,.062,.81,steel)
+        box(-75.36,14.26,v(d+Math.sign(2.36-d)*.32),.041,.51,.041,steel)
+      }
+      label(-75.40,v(2.36),0,-1,15.83,1.92,.319,'access')
+      for(const x of [20.1,50.09])box(x,13.3,v(4.81),.115,4.4,.15,steel)
     }
-    const surface=(a:number,b:number,l:number,r:number)=>deck.quad([a,13.3,l],[b,13.3,l],
-      [b,13.3,r],[a,13.3,r],0xffffff,undefined,(b-a)/4)
+    function surface(a:number,b:number,l:number,r:number){
+      const light=(x:number)=>extended?.75+(x+77)*.0014:1
+      deck.quad([a,13.3,l],[b,13.3,l],[b,13.3,r],[a,13.3,r],0xffffff,[light(a),light(b),light(b),light(a)])
+    }
     if(streetA&&side<0){
       surface(-77,-30.56,edge,back)
       surface(-30.56,-22.95,edge,-20.80)
@@ -380,25 +478,29 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
     for(const d of [.34,2.56,rear])box(50,13.3,v(d),.07,1.18,.07,steel)
     for(let i=0;i<6;i++)block(50,v(.34+i*.8),.28)
     for(const x of [-65,-41,-9,15,23,40]){
-      const z=v(4.07)
-      const h=extended?15.7:14.75
-      box(x,h,z,6.65,.82,.1,ink)
-      label(x,z-side*.055,-side,0,h+.033,6.53,.75,'name')
-      for(const d of [-2.9,2.9])box(x+d,extended?h+.82:13.3,z,.075,extended?1.18:1.45,.075,steel)
+      const z=v(4.08),h=extended?15.7:14.75,w=extended?4.18:6.65,H=extended?.52:.82
+      box(x,h,z,w,H,.087,ink)
+      const strip:Plate=side>0?
+        x< -25?'south AB':x>35?'south mall':'south':
+        x< -25?'north AB':x>35?'north mall':'north'
+      label(x,z-side*.049,-side,0,h+.016,w-.043,H-.032,extended?strip:'name')
+      for(const d of [-1,1])box(x+d*(w/2-.23),h+H,z,.037,17.51-h-H,.042,steel)
+      const d=v(3.86)
       if(extended){
-        const a=x-2.37,b=x+2.37
         const p=(u:number,h:number):Point=>[u,13.304,v(h)]
-        solid.quad(p(a,3.31),p(b,3.31),p(b,4.15),p(a,4.15),0x706c63,[1.36,1.36,.71,.71])
-        box(x,13.67,v(3.84),3.7,.056,.065,ink)
+        solid.quad(p(x-2,3.4),p(x+2,3.4),p(x+2,4.16),p(x-2,4.16),0x6d6963,[1.22,1.19,.63,.68])
       }
-      for(let i=-6;i<=6;i++)block(x+i*.5,z,.29)
-      for(const d of [-1.52,0,1.52]){
-        box(x+d,13.3,v(3.83),.09,.4,.46,steel)
-        if(quality==='high')box(x+d,13.78,v(3.84),.055,.15,.37,ink)
+      box(x,13.609,d,3.61,.075,.105,ink)
+      for(const u of [-1.52,0,1.52]){
+        box(x+u,13.304,d,.14,.317,.113,steel)
+        box(x+u,13.59,d,.087,.11,.44,ink)
       }
-      for(let i=0;i<4;i++)box(x,13.7,v(3.59+i*.13),3.72,.07,.117,oak)
-      for(let i=0;i<3;i++)box(x,13.83+i*.123,v(4),3.72,.106,.06,oak)
-      for(let i=-3;i<=3;i++)block(x+i*.5,v(3.78),.39)
+      for(let i=-3;i<=3;i++){
+        const u=x+i*.523
+        for(let j=0;j<4;j++)box(u,13.717-j*.008,v(3.61+j*.118),.509,.047,.111,oak)
+        for(let j=0;j<3;j++)box(u,13.77+j*.132,v(4.018+j*.037),.51,.123,.052,oak)
+        block(u,d,.359)
+      }
     }
     // A lands beside the pavilion, between the two seating bays.
     const exit=side>0?-24.574:-24.45
@@ -420,11 +522,12 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
     label(exit,v(3.9),-side,0,15.55,3.32,.52,'street')
     for(let i=-3;i<=3;i++)block(exit+i*.5,v(4),.27)
     }
-    for(const x of extended?[exit,35]:[-55,exit,4,29]){
-      for(const d of [1.01,3.75])box(x,16.56,v(d),.04,1.33,.04,steel)
-      box(x,15.96,v(2.38),.15,.62,3.38,ink)
-      box(x,15.93,v(2.38),.13,.03,3.24,0xfff1cc)
-      for(const dir of [-1,1])label(x+dir*.08,v(2.38),0,-dir,16,3.28,.54,x===exit?'stairs':x===35?side>0?'D':'C':side>0?'east':'west')
+    for(const x of extended?[exit+1.91,33.24]:[-55,exit,4,29]){
+      const h=extended?16.23:15.96
+      for(const d of [1.01,3.75])box(x,h+.49,v(d),.04,17.74-h-.49,.04,steel)
+      box(x,h,v(2.38),.15,.49,3.02,ink)
+      box(x,h-.03,v(2.38),.13,.03,2.94,0xfff1cc)
+      for(const dir of [-1,1])label(x+dir*.08,v(2.38),0,-dir,h+.025,2.948,.433,extended?x<0?'stairs':side>0?'D':'C':x===exit?'stairs':side>0?'east':'west')
     }
   }
   const release=[solid,letters,deck].map(batch=>batch.finish(group))
