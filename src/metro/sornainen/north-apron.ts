@@ -1,9 +1,10 @@
 import {paint,signPanels,terrazzo} from '../stations/finishes.js'
+import {polished} from '../central/university-finishes.js'
 import {stationName} from '../stations/wayfinding.js'
 import {contactShadows} from '../kamppi/materials.js'
 import {add,dist,dot,mix,normal,point,section as rim,sub,unit} from '../access/passage.js'
 import {Group} from 'three'
-import {Batch,stationFrame,type Point,type Station} from '../stations/frame.js'
+import {Batch,stationFrame,stationRoom,type Point,type Station} from '../stations/frame.js'
 import type {StationContact} from '../access/walk-surface.js'
 
 export const longTop=[804.85,-1992.72] as const
@@ -29,20 +30,45 @@ function span(a:Band,b:Band):Floor{
 }
 const issued=new WeakMap<object,Station>()
 
+export function warningStuds(group:Group,y:number){
+  const map=typeof document==='undefined'?undefined:paint(256,128,c=>{
+    for(let i=32;i<256;i+=64)for(let j=32;j<128;j+=64){
+      for(const [h,r,colour] of [[3,21,'#514c48'],[0,19,'#ebdfcc'],[1,16,'#bbb8ad']] as const){
+        c.fillStyle=colour
+        c.beginPath()
+        c.arc(i,j+h,r,0,Math.PI*2)
+        c.fill()
+      }
+    }
+  })
+  const studs=new Batch(p=>p,map)
+  return {lay(a:XZ,b:XZ,start:number,rows:number){
+    const n=normal(unit(a,b)),end=start+.072*rows,p=(u:XZ,t:number)=>point(add(u,n,t),y)
+    studs.quad(p(a,start),p(b,start),p(b,end),p(a,end),0xeeeeec,undefined,Math.round(dist(a,b)/.081)/4,rows/2)
+  },finish(){
+    const dispose=map?studs.finish(group,.91):undefined
+    return ()=>{dispose?.();map?.dispose()}
+  }}
+}
+
 export function stationBins(group:Group,y:number,a:XZ,b:XZ,t:number){
   const edge=unit(a,b),out=normal(edge),corner=add(mix(a,b,t),out,-.36)
   const sort=new Batch(([d,h,v])=>point(add(add(corner,edge,d),out,v),y+h)),shade=contactShadows(p=>p)
   for(const x of [-.314,.314]){
     const cap=(i:number,v:number)=>[x+.299*Math.cos(i*Math.PI/14),1.01+.275*Math.sin(i*Math.PI/14),v] as Point
     sort.box(x,.005,0,.556,.086,.525,0x202633)
-    sort.box(x,.091,0,.598,.92,.544,0xf3f1e7)
+    sort.box(x,.091,0,.598,.92,.544,0xdddcd5)
     for(let i=0;i<14;i++){
-      sort.quad(cap(i,-.272),cap(i+1,-.272),cap(i+1,.272),cap(i,.272),0xd6d4c8)
-      for(const v of [-.272,.272])sort.quad(cap(i,v),cap(i+1,v),[x,1.009,v],[x,1.009,v],0xe8e5d8)
+      sort.quad(cap(i,-.272),cap(i+1,-.272),cap(i+1,.272),cap(i,.272),0xbdb9ac)
+      for(const v of [-.272,.272])sort.quad(cap(i,v),cap(i+1,v),[x,1.009,v],[x,1.009,v],0xd1cdc0)
     }
     sort.box(x,.95,-.283,.47,.108,.028,0x202633)
-    sort.box(x,.6,-.283,.412,.03,.021,0x4c4946)
-    sort.box(x,.548,-.283,.285,.017,.021,0x666560)
+    for(const dir of [-1,1]){
+      const at=(d:number,h:number)=>[x+.30*dir,h,d] as Point
+      sort.quad(at(-.234,.137),at(.234,.137),at(.234,.891),at(-.234,.891),0xd7d5cb,[.43,.57,.88,.86])
+      sort.quad(at(-.21,.713),at(.21,.713),at(.21,.738),at(-.21,.738),0x474440)
+    }
+    for(const v of [.596,.643,.69,.737])sort.box(x,v,-.283,v===.596?.28:.455,.019,.021,0x4c4946)
     for(let i=0;i<3;i++){
       const angle=i*2*Math.PI/3
       const mark=(d:number,r:number)=>[x+d*Math.cos(angle)+r*Math.sin(angle),.355+r*Math.cos(angle)-d*Math.sin(angle),-.283] as Point
@@ -51,7 +77,7 @@ export function stationBins(group:Group,y:number,a:XZ,b:XZ,t:number){
       sort.quad(mark(.026,.036),mark(.094,.082),mark(.026,.124),mark(.026,.036),tint)
     }
     const [u,v]=add(corner,edge,x)
-    shade.shadow(u,v,y+.011,.74,.57)
+    shade.shadow(u,v,y+.011,.94,.71)
   }
   const solid=sort.finish(group),shadow=shade.finish(group)
   return {blocked(p:XZ){
@@ -62,7 +88,17 @@ export function stationBins(group:Group,y:number,a:XZ,b:XZ,t:number){
 
 export function bankPosts(art:Batch,comb:XZ,axis:XZ,y:number){
   const posts=[-bankHalf,-bankHalf/3,bankHalf/3,bankHalf].map(v=>add(add(comb,axis,.32),normal(axis),v))
-  for(const [x,z] of posts){
+  for(const [i,[x,z]] of posts.entries()){
+    if(i>0&&i<posts.length-1){
+      const offset=normal(axis)
+      const curve=(a:number,l:number)=>point(add(add([x,z],axis,-.51+.28*Math.sin(a)),offset,l),y+.63+.277*Math.cos(a))
+      for(let j=0;j<20;j++){
+        const a=j*Math.PI/20,b=(j+1)*Math.PI/20
+        const gloss=(t:number)=>.22+.16*Math.cos(t*7)+1.4*Math.cos(3*t-.58)**12
+        for(const [l,r,c] of [[-.105,-.099,0x444543],[-.099,.099,0xdedbcf],[.099,.105,0x444543]])
+          art.quad(curve(a,l),curve(a,r),curve(b,r),curve(b,l),c,[gloss(a),gloss(a),gloss(b),gloss(b)])
+      }
+    }
     const p=(a:number,h:number,r:number):Point=>[x+Math.sin(a)*r,y+h,z+Math.cos(a)*r]
     for(let i=0;i<14;i++){
       const a=i*Math.PI/7,b=(i+1)*Math.PI/7
@@ -81,22 +117,23 @@ export function bankPosts(art:Batch,comb:XZ,axis:XZ,y:number){
 export function createSornainenNorthApron(station:Station){
   if(station.id!=='1000106'||station.platform.length!==perimeter.length||station.platform.some((p,i)=>
     p.length!==3||p.some((a,k)=>a!==perimeter[i][k])))return
-  const {world,local,length}=stationFrame(station),y=station.platform[0][1]
+  const {world,local,length,half}=stationRoom(station).frame,y=station.platform[0][1]
   const section=(u:number,v:number):XZ=>{const [x,,z]=world([u,0,v]);return [x,z]}
   const comb=section(length+10.2,0),axis=unit(longTop,comb)
   const [left,right]=rim(comb,axis,bankHalf)
   const apron=rim(comb,axis,lobbyWidth)
-  const lip=(u:number):Band=>({a:section(u,0),left:section(u,-width),right:section(u,width)})
+  const lip=(u:number,w=width):Band=>({a:section(u,0),left:section(u,-w),right:section(u,w)})
   const sill:Band={a:comb,left:apron[0],right:apron[1]},mouth=lip(length)
   const inset=(t:number,d:number):Band=>{
     const a=mix(sill.left,mouth.left,t),b=mix(sill.right,mouth.right,t),across=unit(a,b)
     return {a:mix(a,b,.5),left:add(a,across,d),right:add(b,across,-d)}
   }
   const bands=[sill,inset(.24,0),inset(.32,.85),inset(.73,.85),mouth]
-  // Contact overlaps the island's 0.55 m rim guard. Only the island draws the overlap.
-  const inner=lip(length-.74)
+  const overlap=stationFrame(station).length-.74
+  const rimGuard=(u:number)=>lip(u,half(u)-.45)
+  const deck=span(rimGuard(length-.55),rimGuard(overlap))
   const rows=bands.slice(1).map((b,i)=>span(bands[i],b))
-  const support=[...rows,span(mouth,inner)]
+  const support=[...rows,span(mouth,lip(length-.55-radius))]
   if(support.some(p=>p.some((a,i)=>side(a,p[(i+1)%4],...p[(i+2)%4])<=1e-6)))return
   const raw=(x:number,z:number)=>support.some(p=>interior(p,x,z,0))
   const between=(end:Band,x:number,z:number,pad=0)=>{
@@ -115,14 +152,14 @@ export function createSornainenNorthApron(station:Station){
   group.name='Sörnäinen · escalator landing'
   const art=new Batch(p=>p),atPost=bankPosts(art,comb,axis,y)
   const recycling=stationBins(group,y,bands[3].right,bands[2].right,.226)
-  const supports=(x:number,z:number)=>raw(x,z)&&spokes.every(([a,b])=>raw(x+a,z+b)||
-    acrossEnd(sill,mouth.a,x+a,z+b)||acrossEnd(inner,mouth.a,x+a,z+b))
+  const supports=(x:number,z:number)=>interior(deck,x,z,0)||raw(x,z)&&spokes.every(([a,b])=>
+    raw(x+a,z+b)||acrossEnd(sill,mouth.a,x+a,z+b))
   const canStand=(x:number,z:number)=>supports(x,z)&&!recycling.blocked([x,z])&&!atPost([x,z])
   const owns=(p:Point)=>Math.abs(p[1]-y)<=.028&&canStand(p[0],p[2])
   const approachesIsland=(p:Point)=>{
     if(Math.abs(p[1]-y)>.028)return false
     const [u,,v]=local(p)
-    return u<length-.715&&u>length-1.01&&Math.abs(v)<width-radius
+    return u<overlap+.025&&u>overlap-.27&&Math.abs(v)<=half(u)-.45
   }
   const contact:StationContact={
     floor(at,x,z){
@@ -142,8 +179,12 @@ export function createSornainenNorthApron(station:Station){
   }
   const pt=(p:XZ,r:number):Point=>[p[0],y+r,p[1]]
   const granite=typeof document==='undefined'?undefined:terrazzo().stone
-  const slabs=new Batch(p=>p,granite,undefined,([x,,z])=>[(x+z*.55)/3.12,(z-x*.55)/3.12])
-  const dark=0x454344,stone=0xb6b1a2,yellow=0xe09c18,soffit=0x16151a,white=0xfffdf6
+  const across=normal(axis)
+  const slabs=new Batch(p=>p,granite,undefined,([x,,z])=>{
+    const d=sub([x,z],comb)
+    return [dot(d,axis)/1.93,dot(d,across)/1.93]
+  })
+  const dark=0x403b36,stone=0xaba091,yellow=0xf49b08,soffit=0x15141a,white=0xfffdf6
   const bloom=typeof document==='undefined'?undefined:paint(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64)
     radial.addColorStop(0,'#fff')
@@ -152,7 +193,7 @@ export function createSornainenNorthApron(station:Station){
     c.fillStyle=radial
     c.fillRect(0,0,128,128)
   })
-  const reflections=new Batch(p=>p,bloom)
+  const reflections=new Batch(p=>p,bloom),tactile=warningStuds(group,y+.005)
   const qu=(a:XZ,b:XZ,c:XZ,d:XZ,h:number,color:number,light?:number[])=>
     art.quad(pt(a,h),pt(b,h),pt(c,h),pt(d,h),color,light)
   const prints=signPanels<'name'|'day'|'dusk'>((c,kind,h)=>{
@@ -184,30 +225,30 @@ export function createSornainenNorthApron(station:Station){
     const lo=(d:Band,t:number)=>mix(d.left,d.right,t)
     const distance=Math.hypot(a.a[0]-b.a[0],a.a[1]-b.a[1]),n=10
     const at=(s:number,t:number)=>mix(lo(a,t),lo(b,t),s)
-    const glint=(s:number,t:number,w:number,h:number,c:number,elevation=.008)=>{
+    const glint=(s:number,t:number,w:number,h:number,c:number,elevation:number)=>{
       reflections.quad(pt(at(s-h,t-w),elevation),pt(at(s-h,t+w),elevation),
         pt(at(s+h,t+w),elevation),pt(at(s+h,t-w),elevation),c)
     }
     for(const [j,lane] of bankLanes.entries()){
       const t=.5-(j-1)*bankHalf/(3*width),tint=lane===1?0xff5843:0x2bfabe
-      glint(.42,t,.052,.42,tint)
-      glint(.135,t,.074,.105,tint,head-.388)
+      glint(.105,t,.069,.069,tint,head-.378)
+      glint(.199,t,.069,.069,tint,head-.378)
       const glow=(x:number,h:number)=>pt(add(add(comb,axis,.402),normal(axis),(j-1)*bankHalf*2/3+x),h)
       reflections.quad(glow(-.613,1.91),glow(.613,1.91),glow(.613,3.07),glow(-.613,3.07),tint)
-      glint(.083,t,.069,.083,white)
+      for(const x of [-.132,.132])
+        reflections.quad(glow(x-.26,2.23),glow(x+.26,2.23),glow(x+.26,2.75),glow(x-.26,2.75),tint,[2,2,2,2])
     }
-    for(const t of [.18,.36,.5,.64,.82])glint(.44,t,.066,.46,white)
     const floor=(u:number,v:number,l:number,r:number,c:number,before:number,after:number)=>{
       const p=(s:number,t:number)=>pt(mix(lo(a,t),lo(b,t),s),0)
       slabs.quad(p(u,l),p(u,r),p(v,r),p(v,l),c,[before,after,after*.90,before*.87])
     }
     for(let j=0;j<n;j++){
       const x=j/n,z=(j+1)/n,t=x+.182/n
-      const light=.98+.13*Math.cos(j*1.7)
-      const inset=j>2
+      const light=.89+.11*Math.cos(j*1.7)
+      const inset=j>0
       for(const [l,r,g,h] of [[0,.09,.43,.75],[.09,.5,.75,1.31],[.5,.91,1.31,.75],[.91,1,.75,.43]]){
         floor(t,z,l,r,stone,g*light,h*light)
-        floor(x,t,l,r,(l===0||r===1)&&inset?stone:0x554b45,g*light,h*light)
+        floor(x,t,l,r,(l===0||r===1)&&inset?stone:0x5e574c,g*light,h*light)
       }
     }
     qu(a.left,b.left,b.right,a.right,head,soffit)
@@ -223,6 +264,10 @@ export function createSornainenNorthApron(station:Station){
           const [l,r]=side==='left'?[t+.48,t+.02]:[t+.02,t+.48]
           prints.face(q(l,.74,.032),q(r,.74,.032),1.69,t?'dusk':'day')
           wall(t+.01,t+.49,2.44,2.474,0x353639)
+          wall(t+.017,t+.483,.706,.72,0xa9aea9)
+          const light=t?0xffbe7b:0x69beff
+          const spill=(u:number,z:number)=>q(u,.007,z)
+          reflections.quad(spill(t,0),spill(t+.5,0),spill(t+.5,1.56),spill(t,1.56),light,[.74,.74,.14,.14])
         }
         continue
       }
@@ -232,8 +277,8 @@ export function createSornainenNorthApron(station:Station){
       }
       wall(0,1,0,.39,dark)
       wall(0,1,.39,.45,0x73706c)
-      wall(0,1,2.25,2.47,0xe5e2df)
-      wall(0,1,2.47,2.72,0xd42119)
+      wall(0,1,2.25,2.47,0xd8d1c7)
+      wall(0,1,2.47,2.72,0xc41c10)
       wall(0,1,2.72,head,soffit)
       const panels=Math.max(1,Math.round(length/1.45))
       for(let j=0;j<panels;j++){
@@ -241,13 +286,20 @@ export function createSornainenNorthApron(station:Station){
         wall(end,(j+1)/panels,.45,2.25,dark)
         for(let r=0;r<3;r++){
           const h=.45+r*.6
-          const tint=.31+.071*r+.16*Math.sin(2.15*j)
+          const tint=.22+.051*r+.10*Math.sin(2.15*j)
           wall(start,end,h,h+.47,yellow,[tint,tint+.08,tint+.26,tint+.23])
           wall(start,end,h+.47,h+.568,yellow,[tint+.23,tint+.26,tint+.45,tint+.33])
           wall(start,end,h+.568,h+.587,0xffcb51,[tint+.42,tint+.52,tint+.24,tint+.19])
           wall(start,end,h+.587,h+.592,0xb46a12)
           wall(start,end,h+.592,h+.6,soffit)
         }
+        const mid=(start+end)/2
+        for(const [h,colour] of [[2.34,side==='left'?0x0af9a8:0xff5d39],[1.87,0xffdb94]]){
+          const d=h===2.34?.082:.25
+          reflections.quad(q(start,h-d,.008),q(end,h-d,.008),q(end,h+d,.008),q(start,h+d,.008),colour)
+        }
+        if(j%2===0)art.quad(q(mid-.019,1.29,.005),q(mid+.019,1.29,.005),q(mid+.019,1.39,.005),q(mid-.019,1.39,.005),
+          0x99701e,[.21,.38,.77,.61])
       }
     }
     const panels=Math.max(1,Math.round(distance/1.94))
@@ -278,14 +330,33 @@ export function createSornainenNorthApron(station:Station){
       strip(t-.002,t+.033,0,1,lo-.03,0xaba08f)
       strip(t+.01,t+.021,.094,.906,lo-.045,white)
     }
-    for(let j=0;j<52;j++){
-      const q=.075+j*.0164
-      strip(.32,.366,q,q+.007,.004,0xcac1b2)
+    tactile.lay(at(.328,.104),at(.328,.896),0,5)
+    for(const s of [.058,.121,.178])strip(s,s+.006,.016,.984,.003,0xa59981)
+    for(const offset of [2.4,5.25,5.79,8.7,12.6,13.14,16.4]){
+      const x=length-offset
+      qu(section(x,-13.7),section(x,13.7),section(x+.21,13.7),section(x+.21,-13.7),.004,0x68676a)
     }
     art.quad(pt(a.left,2.97),pt(a.right,2.97),pt(a.right,head),pt(a.left,head),soffit)
   }
   drawLanding(sill,mouth)
-  const release=[prints.finish(group),recycling.dispose,slabs.finish(group),art.finish(group),reflections.finish(group,.21)]
+  const polish=polished(slabs,group,[...axis],`
+    vec2 p = vMapUv*1.93;
+    float grain = texture2D(map,vMapUv).g;
+    vec2 ray = eyeRay.xz/max(-eyeRay.y,.09);
+    vec2 hit = p+ray*(3.28+(grain-.72)*.75);
+    float strip = 1.-smoothstep(.06,.68,abs(mod(hit.x-.52+1.02,2.04)-1.02));
+    float reach = smoothstep(-1.,1.,hit.x)*(1.-smoothstep(3.,4.7,abs(hit.y)));
+    vec2 signal = (p+ray*(2.49+.42*(grain-.72)))-vec2(.36,0.);
+    vec3 lamps = vec3(.115,.102,.091)*strip*reach;
+    for(int i=-1;i<=1;i++){
+      vec2 d = (signal-vec2(0.,1.60*float(i)))*vec2(.39,1.04);
+      lamps += (i==1?vec3(.31,.038,.027):vec3(.025,.206,.113))*(1.-smoothstep(.05,.96,length(d)));
+    }
+    float falloff = .41+.59*smoothstep(.04,1.95,p.x);
+    outgoingLight *= falloff*(.83+.17*smoothstep(.0,.18,abs(fract(p.y*.59)-.5)));
+    outgoingLight += lamps*(.42+.64*grain)*pow(1.-abs(normalize(eyeRay).y),1.6);
+  `)
+  const release=[prints.finish(group),recycling.dispose,tactile.finish(),polish,art.finish(group),reflections.finish(group,.32)]
   const result=Object.freeze({group,contact,headroom:head-.035,wallHalf:width,
     floorY:y,stations:[comb,mouth.a],sections:rows,toeSection:Object.freeze({left,right}),contains:owns,canStand,supports,
     bodyFoot:(u:number,v:number)=>world([u,0,v]),

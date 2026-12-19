@@ -6,12 +6,42 @@ import {sourceSornainenADoor as a,sourceSornainenDoors} from '../web/metro/acces
 import {createSornainenABank} from '../web/metro/sornainen/a-bank.js'
 import {createSornainenNorthApron} from '../web/metro/sornainen/north-apron.js'
 import {kurviPassages} from '../web/metro/sornainen/kurvi.js'
+import {boreDrawPlan} from '../web/metro/bore/index.js'
+import {M300_WIDTH,m300CarFrame} from '../web/metro/m300/geometry.js'
+import {stationFrame,stationRoom} from '../web/metro/stations/frame.js'
 import {elevation} from '../web/core/spatial.js'
 import {bankLift} from '../web/metro/access/inclined-lift.js'
 import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {add,normal,sample,passage,type Passage,type Plan} from '../web/metro/access/passage.js'
 
 const side=(s:Passage,t:number,v:number)=>add(sample(s,t,.5),normal(s.axis),v)
+
+test('Both bores meet the 135 m Kurvi island and the passing M300 clears its edge',{skip:!geometryDir},()=>{
+  const {data,service}=geometry([])
+  const station=data.stations.find(s=>s.id===a.station)!
+  const packed=stationFrame(station),{frame}=stationRoom(station)
+  assert.ok(Math.abs(frame.length-135)<.001)
+  assert.ok(Math.abs(packed.length-120)<.001)
+  const plan=boreDrawPlan(data.directions,data.stations)
+  for(const direction of [0,1] as const){
+    const row=plan.find(p=>p.hall===station.id&&p.direction===direction&&(direction?p.entry:p.exit))
+    const end=direction?row?.entry:row?.exit
+    assert.ok(end)
+    const side=direction?-1:1,corner=frame.world([frame.length,0,side*frame.half(frame.length)])
+    assert.ok(new Vector3(...end.point(1.1,0)).distanceTo(new Vector3(...corner))<.001)
+    const route=service.routes[direction],mid=new Vector3(),forward=new Vector3(),out=new Vector3(),up=new Vector3()
+    for(let d=-27;d<=12;d+=.25){
+      m300CarFrame(route,end.s+d*side,0,mid,forward,out,up)
+      for(const longitudinal of [-11,0,11]){
+        const edge=mid.clone().addScaledVector(forward,longitudinal).addScaledVector(out,-M300_WIDTH/2)
+        const [u]=frame.local([edge.x,edge.y,edge.z])
+        if(u<packed.length-.1||u>=frame.length-.001)continue
+        const rim=new Vector3(...frame.world([u,0,side*frame.half(u)]))
+        assert.ok(edge.sub(rim).dot(out)>.05)
+      }
+    }
+  }
+})
 
 test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{skip:!geometryDir},async t=>{
   const city=geometry(['4_-11']),{ground,data}=city
@@ -29,9 +59,11 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
   t.after(()=>model.dispose())
   const walkFrom=walkingRoom(city,doors,undefined,model.obstacles)
   const [foot,mouth]=apron.stations
+  const {frame}=stationRoom(station)
   assert.ok(Math.hypot(mouth[0]-foot[0],mouth[1]-foot[1])<12)
   assert.ok(apron.wallHalf>=4)
   const steps=room.stairFit[2],belt=room.stairFit[12],stairsC=kurviPassages(room.hall,ground).sections[6]
+  assert.ok(belt.len<56)
   assert.ok(apron.canStand(...side(belt,1+.32/belt.len,0)))
   for(const [v,clear] of [[-2.4,false],[-.8,false],[.8,false],[2.4,false],[-.45,true],[.45,true]] as const){
     const [x,z]=side(belt,-.32/belt.len,v)
@@ -57,9 +89,9 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
     const bank=d.label==='B'&&offset!==0
       ?[side(belt,-5.78/belt.len,u),side(belt,-3.18/belt.len,u),side(belt,.97/belt.len,u),77,side(belt,1-.97/belt.len,u),side(belt,1+1.4/belt.len,u)]
       :[side(belt,-1.92/belt.len,offset),side(belt,1+1/belt.len,offset)]
-    const target=(h:number):Plan=>{const [x,,z]=apron.bodyFoot(h,offset);return [x,z]}
+    const target=(h:number,v=offset):Plan=>{const [x,,z]=apron.bodyFoot(h,v);return [x,z]}
     const toHall=[outside(-.41),...through[d.label],...shared]
-    const toPlatform=[...bank,...apron.stations.slice(1,-1),target(118),target(114)]
+    const toPlatform=[...bank,target(133),target(118),target(114)]
     w.walk([outside(-.41),outside(.45),...toHall])
     const resume=()=>{
       const before={...w.person}
@@ -74,7 +106,16 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
       resume()
       for(let i=0;i<70*60;i++)w.step()
       assert.equal(w.person.y,apron.floorY)
-      w.walk([side(belt,1+1/belt.len,1.6),target(118),target(114)])
+      w.walk([side(belt,1+1/belt.len,1.6),target(133)])
+      for(const s of [-1,1]){
+        const edge=(x:number,inset:number)=>target(x,s*(frame.half(x)-inset))
+        w.walk([edge(133,1.6),edge(131,.77)])
+        resume()
+        assert.ok(!apron.canStand(...edge(131,.4)))
+        assert.ok(!apron.canStand(...edge(134.55,1.6)))
+        w.walk([edge(118,.77),edge(116,2.1),edge(127,2.1),target(127)])
+      }
+      w.walk([target(118),target(114)])
     }else w.walk(toPlatform)
     assert.equal(w.person.y,station.platform[0][1])
     assert.ok(!room.contains(w.at()))
