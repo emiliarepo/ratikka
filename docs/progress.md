@@ -471,3 +471,13 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 ### Metro extension service patterns, 20 December
 
 The first expansion step covers all eight remaining western stations and both three-station eastern branches. The [service inventory](metro-sources.md#full-service-patterns) reproduced all 3,838 dated trips in the pinned city's existing corridor, including platform order, times and destinations. New track grades, entrances and city tiles still need verification before passengers can use the extensions.
+
+### Full-city audit after the shared surface repair, 20 December
+
+The merged client at `188d0d44` passed the build, typecheck and [city audit](city-quality.md) against the pinned 3,632-tile city. All 6,812 seams and 396 Tripla support and clearance samples passed. The audit flagged 2,524 wall candidates and 336 path candidates for review. These counts do not establish defects or improvement over an earlier city. There was no comparison report.
+
+### Aalto roof and startup checks, 20 December
+
+[The Aalto roof repair](https://github.com/emiliarepo/ratikka/pull/376) merged. In software WebGL with a pale background, all four views across both tracks and both platform ends showed zero gap pixels after the repair. Train clearance remained open through 4.84 m above rail.
+
+The owner prioritised overall performance before further expansion. In five alternating local Chromium runs per build, [on-demand bore construction](https://github.com/emiliarepo/ratikka/pull/378) reduced the median longest title frame gap from 4.52 to 1.05 seconds. Metro launch to the fourth interactive frame took 2.74 seconds versus 2.69 previously. These results isolate tunnel construction. Measure the combined release separately.

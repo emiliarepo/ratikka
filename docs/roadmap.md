@@ -4,14 +4,14 @@
 
 Updated 20 December 2026 against [2.0.1](../CHANGELOG.md). See [known issues](issues.md) for reproductions and [progress](progress.md) for completed work.
 
+**Performance comes first.** Compare cold and warm starts through the first successful menu action, then test Continue and the first Metro entry. Profile normal Line 12 driving in both directions, enclosed Metro rides and the transition to daylight. Record frame gaps, memory and visible work at the same camera poses and settings. Keep street exits seamless without loading screens. Use release metadata without `?qa` for startup measurements.
+
 1. **Prevent flicker across the game.** Run the [depth checks](solid.md) across ordinary stops, landmarks, vehicles and Metro entrances. Fix shared mesh builders first. Keep Central rails, both sides of the Elielinaukio 5 planters and REDI as regressions. Check grazing angles and shadow shimmer separately from depth ties.
 2. **City geometry.** Start at [Helsinki Central and Postitalo](issues.md#terrain-and-building-support). Trace false curves and raised ground through the source, compiler and packed tiles. Repair recurring causes automatically. Preserve real curves, slopes, entrances, passages and platform levels. Report ambiguous cases with the feature ID, tile, coordinates and evidence.
 3. **Metro neighbourhoods.** Audit the streets around Tapiola, Aalto-yliopisto, Keilaniemi, Herttoniemi, Siilitie and Itäkeskus first. Compare all 16 stations with neighbouring tiles loaded. Check both street and platform levels, especially where paths cross bridges, buildings or other paths. Include ordinary blocks outside station entrances.
 4. **Building variety.** Choose façades from recorded building use. Distinguish homes, offices, shops, public buildings and industrial halls at tram speed and on foot. Keep authored landmarks and a stable fallback for missing or conflicting data. Compare similar footprints with different uses and check that openings still fit.
 5. **Citywide repairs.** Recount [foundation, path and surface defects](city-quality.md) on the pinned city. Prioritize broken journeys, unsupported buildings along lines 11, 12 and 13, then remaining surface overlaps and paving seams. Compare each repair with an unaffected example and a fresh build.
 6. **Journey checks.** Finish [Metro transfers and controls](issues.md#metro-section) and the [Line 9 traffic replays](issues.md#map-and-movement). Protect Line 12 in both directions at 15 and 60 Hz.
-
-**Initial loading time.** Build tunnel sections near the player first. Keep surface entrances and collision ready while distant interiors load. Measure cold and warm starts through responsive menu frames with release metadata and without `?qa`. Preserve Continue and the reduced memory peak on phones.
 
 **Metro expansion is underway.** Use the [full service patterns](metro-sources.md#full-service-patterns) to check the western extension and both eastern branches. Verify terrain and rail profiles before selecting the first playable section. The [I/P Ring Rail Line](#expansion-after-the-current-tram-network) follows the Metro.
 
