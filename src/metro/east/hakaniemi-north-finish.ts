@@ -2,7 +2,7 @@ import {ClampToEdgeWrapping,Float32BufferAttribute,Mesh,type Group} from 'three'
 import type {concourseSigns} from '../access/concourse-signs.js'
 import {paint} from '../stations/finishes.js'
 import {clockHands} from './kurvi-bank.js'
-import {hakaniemiNorthCrossHall as crossHall,hakaniemiNorthHall as hall,type hakaniemiNorthFlightFit} from './hakaniemi-north-fit.js'
+import {hakaniemiNorthCrossHall as crossHall,hakaniemiNorthHall as hall,northWindow,type hakaniemiNorthFlightFit} from './hakaniemi-north-fit.js'
 import {hakaniemiWindows} from './hakaniemi-market-finish.js'
 import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {Batch,type Point} from '../stations/frame.js'
@@ -131,7 +131,7 @@ export function hallFrontage(q:Batch,windows:Batch,a:XY,b:XY,inward:XY,y:number,
     quad(lo,hi,2.82,3.70,.034,rust,[.72,.89,1.11,1.03])
   }
   if(lyyraWindow(index))return
-  if(index===12||index===14){
+  if(index===10||index===12){
     windows.quad(t(0,.12,.021),t(1,.12,.021),t(1,2.45,.021),t(0,2.45,.021),0xd6e9d8,[.48,.46,.99,.97])
     if(Math.floor(a[0])!==Math.floor(b[0]))quad(0,.112,.12,2.45,.026,0x272b2d)
     quad(0,1,2.45,2.51,.051,0x252327)
@@ -215,12 +215,13 @@ export function lyyraClocks(group:Group,q:Batch,y:number){
 
 export function bankSoffit(q:Batch,roof:Batch,fit:ReturnType<typeof hakaniemiNorthFlightFit>,d:number,
                            end:number,clearance:number,high:boolean){
-  const top=fit.level(0)+3.704,base=fit.level(end)+clearance,r=1.27
+  const crown=fit.level(0)+3.704,base=fit.level(end)+clearance,r=1.27
+  const top=(s:number)=>crown-.098*s
   const p=(s:number,w:number,y:number):Point=>{
     const [x,,z]=fit.frame(s,w)
     return [x,y,z]
   }
-  roof.quad(p(0,-d,top),p(end,-d,top),p(end,d,top),p(0,d,top),0xfffcf5)
+  roof.quad(p(0,-d,crown),p(end,-d,top(end)),p(end,d,top(end)),p(0,d,crown),0xfffcf5)
   function lining(length:number,wall:(s:number,h:number,inset:number)=>Point){
     const n=Math.ceil(length/(high?.066:.136))
     for(let k=0;k<n;k++){
@@ -231,13 +232,21 @@ export function bankSoffit(q:Batch,roof:Batch,fit:ReturnType<typeof hakaniemiNor
     }
   }
   for(const side of [-1,1]){
-    lining(end,(s,h,inset)=>p(s,side*(d-inset),fit.level(s)+(top-fit.level(s))*h))
+    lining(end,(s,h,inset)=>p(s,side*(d-inset),fit.level(s)+(top(s)-fit.level(s))*h))
     const w=side*(d-.27)
-    q.quad(p(0,w,top-.011),p(end,w,top-.011),p(end,side*d,top-.011),p(0,side*d,top-.011),0x242226)
-    lining(Math.PI*r/2,(s,h,inset)=>p(end-r+(r-inset)*Math.sin(s/r),
-      side*(d-r+(r-inset)*Math.cos(s/r)),base+h*(top-base)))
+    q.quad(p(0,w,crown-.011),p(end,w,top(end)-.011),p(end,side*d,top(end)-.011),p(0,side*d,crown-.011),0x242226)
+    for(let i=0;i<7;i++){
+      const s=.45+i*1.04
+      const [x,,z]=p(s,side*(d-.40),0)
+      q.box(x,top(s)-.142,z,.158,.17,.15,0x262524)
+      q.box(x,top(s)-.15,z,.106,.019,.106,0xfff7dc)
+    }
+    lining(Math.PI*r/2,(s,h,inset)=>{
+      const u=end-r+(r-inset)*Math.sin(s/r)
+      return p(u,side*(d-r+(r-inset)*Math.cos(s/r)),base+h*(top(u)-base))
+    })
   }
-  lining((d-r)*2,(s,h,inset)=>p(end-inset,s-d+r,base+h*(top-base)))
+  lining((d-r)*2,(s,h,inset)=>p(end-inset,s-d+r,base+h*(top(end-inset)-base)))
 }
 
 interface Panel {
@@ -378,13 +387,6 @@ export function northFittings(q:Batch,y:number){
     box(x,y,-1281.27,.077,1.54,.062,steel)
     box(x,y+1.36,-1281.313,.054,.065,.028,offset<0?0xff4034:0x28ffa5)
   }
-  for(const s of [-1,1]){
-    for(let i=0;i<7;i++){
-      const z=-1283+i*1.04
-      box(mid+s*3.23+.042*i,y+3.606,z,.158,.17,.15,graphite)
-      box(mid+s*3.23+.042*i,y+3.597,z,.106,.019,.106,0xfff7dc)
-    }
-  }
 }
 
 export function crossGallery(q:Batch,y:number,signs:ReturnType<typeof concourseSigns>){
@@ -461,7 +463,7 @@ export function northGlazing(q:Batch,{facade,glass}:ReturnType<typeof northFinis
   const {point:[x,y,z],outward,halfWidth:w}=door,s=Math.sin(outward),c=Math.cos(outward)
   const at=(u:number,h:number,d:number):Point=>[x+u*c+d*s,y+h,z+u*s-d*c]
   const round=letter==='A'
-  const depth=(u:number)=>round?.75-.56*Math.max(0,Math.abs(u)-.56)**2/(1+Math.abs(u)):.418+.028*Math.max(0,-u)
+  const depth=(u:number)=>round?Math.max(.21,.75-.56*Math.max(0,Math.abs(u)-.56)**2/(1+Math.abs(u))):.418+.028*Math.max(0,-u)
   const head=round?.79:.596,post=door.post
   const pole=at(-.63,3.59,1.14)
   const [u,h,v]=pole
@@ -515,8 +517,11 @@ export function northGlazing(q:Batch,{facade,glass}:ReturnType<typeof northFinis
       q.quad(p(angle,0),p(angle+Math.PI/6,0),p(angle+Math.PI/6,2.41),p(angle,2.41),0xa2a19b,[glow*.76,glow,glow*1.17,glow])
     }
     const a=k*w,b=k*(w+.048)
-    glass.quad(at(a,.023,.097),at(b,.023,post+.092),at(b,2.33,post+.092),at(a,2.33,.097),0x5b7276,[.2,.43,.75,.93])
-    for(const h of [.031,1.027,2.277])q.quad(at(a,h,.053),at(b,h,post+.107),at(b,h+.064,post+.107),at(a,h+.064,.053),0x272d30)
+    glass.quad(at(a,.023,-.18),at(b,.023,post+.092),at(b,2.33,post+.092),at(a,2.33,-.18),0x5b7276,[.2,.43,.75,.93])
+    for(const h of [.031,1.027,2.277])q.quad(at(a,h,-.18),at(b,h,post+.107),at(b,h+.064,post+.107),at(a,h+.064,-.18),0x272d30)
+    const jamb=k*(w+.18)
+    q.quad(at(a,0,0),at(jamb,0,0),at(jamb,2.35,0),at(a,2.35,0),steel,[.51,.44,.84,.93])
+    q.quad(at(a,0,-.18),at(a,0,0),at(a,2.35,0),at(a,2.35,-.18),0x2d3539)
     q.quad(at(a,.804,post-.04),at(a,.804,post+.017),at(a,1.322,post+.017),at(a,1.322,post-.04),0xd6d2c8)
     const edge=k*(w+.017)
     const base=at(edge,.07,post+.091)
@@ -528,11 +533,23 @@ export function northGlazing(q:Batch,{facade,glass}:ReturnType<typeof northFinis
     q.quad(at(a,.013,.087),at(b,.013,post+.08),at(b,.09,post+.08),at(a,.09,.087),steel)
   }
   const corner=round?left:right,dir=round?1:-1
-  const turn=(d:number,h:number):Point=>round?[197.45-.05*d,y+h,-1271.54-d]:[215.225-.051*d,y+h,-1270.16-d]
+  const turn=(d:number,h:number):Point=>xz(northWindow(letter,d),y+h)
   q.quad(turn(0,-.17),at(corner,-.17,depth(corner)),at(corner,6,depth(corner)),turn(0,6),0x21292e)
   for(let i=0;i<9;i++){
     const a=i*.68,b=(i+1)*.68
-    facade.quad(turn(a,-.135),turn(b,-.135),turn(b,6.12),turn(a,6.12),0xffffff,[.23,.33,.84,1])
+    const window=i>=3&&i<6
+    facade.quad(turn(a,window?2.35:-.135),turn(b,window?2.35:-.135),turn(b,6.12),turn(a,6.12),0xffffff,[.23,.33,.84,1])
+    if(window){
+      q.quad(turn(a,-.135),turn(b,-.135),turn(b,.45),turn(a,.45),steel,[.36,.41,.8,.91])
+      glass.quad(turn(a,.45),turn(b,.45),turn(b,2.35),turn(a,2.35),0x6da5b3)
+      const [x,t,z]=turn(a+.34,2.35)
+      q.box(x-dir*.11,t,z,.32,1.09,.697,0x2c363d)
+      for(const h of [.41,1.52,2.31]){
+        const [u,t,v]=turn(a+.34,h)
+        q.box(u,t,v,.133,.066,.70,steel)
+        if(h===1.52)q.box(u-.046*dir,t-.012,v,.046,.017,.70,0xfffcf4)
+      }
+    }
     for(const y of [.09,1.91,2.35,2.984,4.89]){
       const p=(d:number,h:number):Point=>{
         const [u,v,w]=turn(d,h)
