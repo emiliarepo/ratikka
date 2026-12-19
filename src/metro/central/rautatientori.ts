@@ -387,13 +387,12 @@ export function interior(room:PlatformInterior){
   floor(room,surface,axis)
   cavern(room,surface,exit+vestibule.front)
   cores(room,surface,axis)
-  for(const [x,z] of vestibule.frames){
-    const [u,,d]=room.frame.local(centralBankWorld([x,0,z]))
-    barrier(room.block,[u,d],[u+vestibule.leaf,d],.068)
-  }
-  for(const side of sides){
-    const [x,,z]=room.frame.local(centralBankWorld([-3.23,0,side*5.28]))
-    room.block(x,z,.074)
+  for(const {x,z,u,v,length} of vestibule.frames){
+    const post=(s:number):Plan=>{
+      const [a,,b]=room.frame.local(centralBankWorld([x+s*u,0,z+s*v]))
+      return [a,b]
+    }
+    barrier(room.block,post(0),post(length),.068)
   }
   return surface.finish()
 }

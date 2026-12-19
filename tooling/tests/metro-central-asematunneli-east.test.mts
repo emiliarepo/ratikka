@@ -319,7 +319,14 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
           const lane=offset<0?.9:2.7
           w.walk([deck(82,11),deck(39,11),flight(-10,lane),flight(top,lane)])
           assert.ok(Math.abs(w.person.y+4.2)<.05)
-          w.walk([flight(top,-lane),flight(-10,-lane),deck(39,-11),deck(84.32,-11),
+          const side=-5.64+offset/2
+          w.walk([flight(top,-lane),flight(-10,-lane),flight(-8.1,-7.2),
+            flight(side,-7.2),flight(side,-5.76)])
+          const [x,z]=flight(-5.09,-5.76)
+          assert.equal(w.j.move({...w.person},x-w.person.x,z-w.person.z),false,'open leaf between side doors')
+          w.walk([flight(side,-4.21),flight(-5,-4.21),flight(-5,4.21),flight(side,4.21),
+            flight(side,7.2),flight(-4.12+offset,7.2),
+            flight(-4.12+offset,-7.2),flight(-8.1,-7.2),deck(39,-11),deck(84.32,-11),
             deck(84.32,11),deck(82,11)])
           assert.ok(Math.abs(w.person.y-height)<.05)
         }
