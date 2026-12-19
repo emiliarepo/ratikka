@@ -65,10 +65,16 @@ export function createSiiliLiftView(levels:SiiliLevels){
   }
   fixed.box(x1+.083,y0+doorHeight-.006,c.z,.165,.118,streetHalf*4+.19,steel)
   fixed.box(hallX,y1+doorHeight-.006,z1+.083,hallHalf*4+.19,.118,.165,steel)
+  for(const [x,y,z,street] of [[x1+.139,y0,c.z,true],[hallX,y1,z1+.139,false]] as const){
+    const sill=(h:number,width:number,depth:number,tint:number)=>
+      fixed.box(x,y+h,z,street?depth:width,.021,street?width:depth,tint)
+    sill(-.012,street?1.06:hallHalf*2,.124,steel)
+    sill(2.205,.87,.111,0xfffadb)
+  }
   fixed.box(x1+.112,y0+1.018,c.z+.764,.043,.188,.132,jamb)
   fixed.box(hallX+.725,y1+1.018,z1+.111,.132,.188,.043,jamb)
   for(const [x,y,z,street] of [[x1+.137,y0+1.105,c.z+.764,true],[hallX+.725,y1+1.105,z1+.137,false]] as const){
-    fixed.box(x,y,z,street?.014:.057,.065,street?.057:.014,0x9dbcad)
+    fixed.box(x,y,z,street?.014:.057,.065,street?.057:.014,0x8de4c8)
   }
   // Flush moving tray. Its top is the exact same datum used by the carried eye.
   const inside=new Batch((p)=>p)
@@ -87,7 +93,17 @@ export function createSiiliLiftView(levels:SiiliLevels){
     inside.box(mx,u,z0+.045,dx-.1,.021,.009,0x596668)
   }
   inside.box(mx,1.027,z0+.056,dx-.29,1.024,.016,0x445556)
-  inside.box(mx,1.053,z0+.07,dx-.337,.971,.017,0xadc2c4)
+  const mirror=(s:number,y:number):Point=>[mx+s*(dx-.337)/2,y,z0+.079]
+  inside.quad(mirror(-1,1.053),mirror(1,1.053),mirror(1,2.024),mirror(-1,2.024),
+    [0x768690,0x596567,0xadc2c4,0xc0e2e7])
+  for(const d of [-.61,-.32,.16,.51]){
+    inside.box(x0+.046,.12,mz+d,.006,2.24,.006,0x5d686a)
+  }
+  for(const d of [-.5,-.17,.17,.5]){
+    inside.box(mx+d,.798,z0+.075,.048,.077,.08,0x576567)
+  }
+  inside.box(x0+.086,.845,mz,.013,.013,dz-.11,0xf6fff9)
+  inside.box(mx,.845,z0+.087,dx-.11,.013,.012,0xf6fff9)
   inside.box(x1-.027,doorHeight,mz,.04,.22,dz,steel)
   inside.box(mx,doorHeight,z1-.027,dx,.22,.04,steel)
   inside.box(x0+.051,.44,mz+.32,.019,1.42,.34,0x697474)
@@ -103,15 +119,18 @@ export function createSiiliLiftView(levels:SiiliLevels){
     const street=new Group(),hall=new Group()
     for(const [which,g,half] of [['street',street,streetHalf],['hall',hall,hallHalf]] as const){
       const b=new Batch((p:Point)=>p)
-      if(which==='street'){
-        b.box(0,0,0,.057,doorHeight+.013,half+.01,0x909a98)
-        b.box(.03,.16,0,.013,doorHeight-.31,half-.078,steel)
-        b.box(.038,.64,0,.01,1.25,half-.245,0x98a39f)
-      }else{
-        b.box(0,0,0,half+.01,doorHeight+.013,.057,0x909a98)
-        b.box(0,.16,.03,half-.078,doorHeight-.31,.013,steel)
-        b.box(0,.64,.038,half-.197,1.25,.01,0x98a39f)
+      const streetSide=which==='street'
+      const face=(u:number,y:number,d:number):Point=>streetSide?[d,y,u]:[u,y,d]
+      const recess=(width:number,y:number,h:number,d:number,tint:number,light:number[])=>{
+        const w=width/2
+        b.quad(face(-w,y,d),face(w,y,d),face(w,y+h,d),face(-w,y+h,d),tint,light)
       }
+      if(streetSide)b.box(0,0,0,.057,doorHeight+.013,half+.01,jamb)
+      else b.box(0,0,0,half+.01,doorHeight+.013,.057,jamb)
+      recess(half-.018,.04,doorHeight-.07,.031,0xbdc1c2,[.28,.6,1.3,.75])
+      recess(half-.15,.485,1.459,.034,0x354549,[.52,.68,1.1,.9])
+      recess(half-.178,.499,1.43,.037,0x809699,[.31,.45,.89,1.15])
+      recess(half-.18,1.56,.36,.04,0xd3e3ed,[.28,.36,.62,.51])
       cleanups.push(b.finish(g))
       group.add(g)
     }

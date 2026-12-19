@@ -6,11 +6,13 @@ import {Mesh,MeshBasicMaterial,Scene} from 'three'
 import {readMetro} from '../web/metro/data.js'
 import {metroService,week} from '../web/metro/service.js'
 import {stationFrame} from '../web/metro/stations/frame.js'
+import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 import {createDisplays,departures} from '../web/metro/displays/index.js'
 
 const path=process.env.METRO_FILE??'web/city/metro.rc'
-const packed={skip:!existsSync(path)}
-const service=()=>metroService(readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString())))
+const released=geometryDir&&!process.env.METRO_FILE
+const packed={skip:!released&&!existsSync(path)}
+const service=()=>released?geometry([]).service:metroService(readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString())))
 
 test('each platform keeps the delayed departure through its exact instant, including overnight',packed,()=>{
   for(const route of service().routes){
@@ -39,7 +41,7 @@ test('each platform keeps the delayed departure through its exact instant, inclu
   }
 })
 
-test('one suspended board per track, shared faces, cached repaints and complete release',packed,t=>{
+test('suspended boards per track, shared faces, cached repaints and complete release',packed,t=>{
   const data=service(),scene=new Scene()
   const context={scale(){},fillRect(){},fillText(){},arc(){},beginPath(){},fill(){},stroke(){},moveTo(){},lineTo(){}}
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
@@ -57,23 +59,34 @@ test('one suspended board per track, shared faces, cached repaints and complete 
     assert.equal(toward>0?'left':'right',stop.side)
     const board=boards.find(b=>b.name===station.fi+'/'+route.id)!
     const [cx,cy,cz]=frame.centre,eye={x:cx,y:cy+1.6,z:cz}
+    const [ex,,ez]=frame.world([frame.length/2,0,1])
+    const trackSide=Math.sign((pose.x-cx)*(ex-cx)+(pose.z-cz)*(ez-cz))
     const time=route.runs[0].calls[i].depart
     displays.update(eye,time)
     assert.equal(boards.filter(b=>b.visible).length,2)
     assert.equal(board.children.length,2)
+    const compact=station.id==='1000110'||station.id==='1000108'
     for(const mesh of board.children){
       assert.ok(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial)
       const pos=mesh.geometry.getAttribute('position')
       for(let j=0;j<pos.count;j++){
         const [x,y,z]=frame.local([pos.getX(j),pos.getY(j),pos.getZ(j)])
         assert.ok(y>=2.399&&y<=(deck?4.591:3.841))
-        assert.ok(Math.abs(z)<frame.half(x)-(deck?.74:1.7))
-        if(!deck)assert.ok(Math.sign(z)===Math.sign(frame.local([pose.x,pose.y,pose.z])[2]))
+        assert.ok(Math.abs(z)<frame.half(x)-(compact?.25:deck?.74:1.7))
+        if(!deck)assert.ok(Math.sign(z)===trackSide)
       }
       mesh.geometry.addEventListener('dispose',()=>disposed++)
       mesh.material.addEventListener('dispose',()=>disposed++)
       const map=mesh.material.map
       if(map){
+        if(compact){
+          assert.equal(pos.count,4*2*4)
+          for(let j=0;j<pos.count;j+=4){
+            const width=Math.hypot(pos.getX(j)-pos.getX(j+1),pos.getZ(j)-pos.getZ(j+1))
+            const height=pos.getY(j+2)-pos.getY(j)
+            assert.ok(width>1.75&&Math.abs(width/height-4)<.005,station.fi)
+          }
+        }
         map.addEventListener('dispose',()=>disposed++)
         const before=map.version
         displays.update(eye,time-.1)

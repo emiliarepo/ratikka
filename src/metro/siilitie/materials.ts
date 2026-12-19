@@ -1,4 +1,4 @@
-import {exitBoard,hallStrip,stationName} from '../stations/wayfinding.js'
+import {hallStrip,signSymbol} from '../stations/wayfinding.js'
 import {paint as draw} from '../stations/finishes.js'
 
 export function siiliMaterialMaps(){
@@ -8,22 +8,22 @@ export function siiliMaterialMaps(){
   const floor=draw(512,512,c=>{
     c.fillStyle='#585957';c.fillRect(0,0,512,512)
     for(let i=0;i<8;i++)for(let j=-1;j<5;j++){
-      const n=163+Math.round(next()*10)
+      const n=163+Math.round(next()*13)
       const x=128*j+i%2*64,y=i*64
       c.fillStyle=tone(n,-2,-8);c.fillRect(x+.7,y+.6,126.6,62.8)
       c.fillStyle=tone(n+7,-2,-8);c.fillRect(x+.7,y+.6,126.6,.7)
     }
-    for(let i=0;i<14000;i++){
+    for(let i=0;i<24000;i++){
       const n=88+Math.round(next()*110)
-      c.fillStyle=tone(n,-3,-9);c.globalAlpha=.16
+      c.fillStyle=tone(n,-3,-9);c.globalAlpha=.24
       c.fillRect(next()*512,next()*512,next()*1.8+1,1.05)
     }
   })
   const soffit=draw(512,512,c=>{
     c.fillStyle='#33271e';c.fillRect(0,0,512,512)
     for(let i=0;i<4;i++)for(let j=0;j<4;j++){
-      const n=166+Math.round(next()*11),x=i*128+.65,y=j*128+.7
-      c.fillStyle=tone(n,-40,-74);c.fillRect(x,y,126.6,126.7)
+      const n=174+Math.round(next()*8),x=i*128+.65,y=j*128+.7
+      c.fillStyle=tone(n,-43,-78);c.fillRect(x,y,127.1,127.1)
       for(let k=0;k<110;k++){
         c.fillStyle=tone(n+Math.round(next()*22-10),-40,-74);c.globalAlpha=.15
         c.fillRect(x+next()*50,y+next()*125,30+next()*44,.4+next()*.42)
@@ -56,35 +56,43 @@ export function siiliMaterialMaps(){
     }
   })
   const rock=draw(512,512,c=>{
-    c.fillStyle='#777568';c.fillRect(0,0,512,512)
-    for(let i=0;i<12000;i++){
-      const value=65+Math.round(next()*99),x=next()*512,y=next()*512
-      c.fillStyle=tone(value,-2,-7);c.globalAlpha=.51
-      c.fillRect(x,y,2+next()*11,.8+next()*3.2)
-    }
-    for(let i=0;i<190;i++){
-      const x=next()*512,y=next()*512,n=35+Math.round(next()*67)
-      c.globalAlpha=.48
-      c.strokeStyle=tone(n,-1,-3);c.lineWidth=.6+next()*2.9
-      c.beginPath();c.moveTo(x,y);c.lineTo(x-15+next()*40,y+next()*44);c.lineTo(x-40+next()*44,y+next()*66);c.stroke()
+    c.fillStyle='#484345';c.fillRect(0,0,512,512)
+    for(const scale of [92,38,12,4]){
+      for(let j=0;j<620000/(scale*scale);j++){
+        const x=next()*512,y=next()*512,v=Math.round(32+next()*138)
+        const r=scale*(.48+next()),dy=r*(.45+next())
+        c.fillStyle=tone(v,-4,-10);c.globalAlpha=scale>20?.81:.34
+        c.beginPath();c.moveTo(x,y);c.lineTo(x+r*.51,y+dy)
+        c.lineTo(x+r,y+dy*.68);c.lineTo(x+r*.53,y-r*.56);c.closePath();c.fill()
+        c.strokeStyle=j%4?'#211e25':'#e4d7ba';c.lineWidth=r*.066;c.stroke()
+      }
     }
   })
-  const screen=draw(384,192,c=>{
-    for(const y of [0,48,96,144]){
-      const shine=c.createLinearGradient(0,y,0,y+25)
-      shine.addColorStop(0,'#ece8dc')
-      shine.addColorStop(.24,'#919699')
-      shine.addColorStop(1,'#646869')
-      c.fillStyle=shine;c.fillRect(0,y,384,26)
-    }
-    const steel=c.createLinearGradient(0,0,85,0)
-    steel.addColorStop(0,'#222325');steel.addColorStop(.31,'#64666b')
-    steel.addColorStop(.67,'#999a95');steel.addColorStop(1,'#383d40')
-    c.fillStyle=steel;c.fillRect(0,0,85,192)
+  const screen=draw(192,96,c=>{
+    const shine=c.createLinearGradient(0,0,0,48)
+    shine.addColorStop(0,'#eef4ff')
+    shine.addColorStop(.24,'#c7cdd3')
+    shine.addColorStop(1,'#858d92')
+    c.fillStyle=shine;c.fillRect(0,0,192,48)
+  })
+  const web=draw(128,96,c=>{
+    const steel=c.createLinearGradient(0,0,128,0)
+    steel.addColorStop(0,'#161c21');steel.addColorStop(.2,'#30353a')
+    steel.addColorStop(.83,'#626566');steel.addColorStop(1,'#20252a')
+    c.fillStyle=steel;c.fillRect(0,0,128,96)
     c.globalCompositeOperation='destination-out'
-    for(const y of [48,144]){
-      c.beginPath();c.arc(42,y,34,0,2*Math.PI);c.fill()
-    }
+    c.beginPath();c.arc(64,48,38,0,2*Math.PI);c.fill()
+  })
+  const pane=draw(128,512,c=>{
+    const finish=c.createLinearGradient(0,0,0,512)
+    for(const [at,tone] of [[0,'#1c222bab'],[.2,'#43362e9a'],[.28,'#422a1e98'],[.34,'#d7eaff44'],
+      [.56,'#acb8ca18'],[.58,'#c5ecff4a'],[.61,'#8e9da945'],[.98,'#4346537e']] as const)
+      finish.addColorStop(at,tone)
+    c.fillStyle=finish;c.fillRect(0,0,128,512)
+    c.fillStyle='#f6fdff50';c.fillRect(1,0,1.8,512)
+    c.fillStyle='#00000054';c.fillRect(124,0,4,512)
+    c.fillStyle='#e3f3ff26'
+    for(const x of [6,109,119])c.fillRect(x,0,x===109?8:2,512)
   })
   const info=draw(512,768,c=>{
     c.fillStyle='#b93123';c.fillRect(0,0,512,768)
@@ -103,35 +111,79 @@ export function siiliMaterialMaps(){
     c.font='bold 26px Arial';c.fillText('Laituri    Plattform    Platform',23,730)
   })
   const signs=[
-    null,null,
-    ['B     ↕   Hissi   Hiss   Lift','#126ba3','#fff'],
-    ['1    Itään  Österut   →','#182a57','#eff2ff'],
-    ['2    Keskustaan  Mot centrum   ←','#182a57','#eff2ff'],
+    ['A   Ulos   Ut   Exit','#007db9','#ffffff'],null,null,null,null,
     ['Liput  Biljetter  Tickets','#f8f9fa','#18588e'],
-    ['←   Itään  Österut    1','#182a57','#eff2ff'],
-    ['Keskustaan  Mot centrum   →    2','#182a57','#eff2ff'],
+    ['M   Laiturille    Till plattformen   ↑','#155c85','#ffffff'],
+    ['Sammutin    Brandsläckare','#be251f','#ffffff'],
     ['←  1 Itään · Österut      2 Keskustaan · Mot centrum  →','#182a57','#eff2ff'],
     null,null,null,
-    ['↑     Ulos    Ut   Exit','#1a774b','#fff'],
+    ['↑  ↗','#1a774b','#fff'],
     ['R-kioski','#ffde32','#1c4496'],
     ['HSL   HRT','#f5f2e7','#17619a'],
     ['WC     ♿︎','#1573a9','#fff'],
     ['↓    Pyörät   Cyklar','#1d475c','#ffda47'],
+    ['B   Hissi   Hiss   Lift','#007db9','#ffffff'],
   ] as const
   const atlas=draw(1024,128*signs.length,c=>{
     for(const [i,entry] of signs.entries()){
       if(!entry){
-        if(i===0)stationName(c,0,128,'Siilitie','Igelkottsvägen')
-        else if(i===1)exitBoard(c,128,128,['A','Siilitie','Igelkottsvägen'],'↑')
-        else hallStrip(c,i*128,128,'Siilitie','Igelkottsvägen',i===9?'A':i===10?'B':undefined)
+        if(i===1){
+          c.fillStyle='#f5f7fb';c.fillRect(0,128,1024,128)
+          const line=['Kamppi','Rautatientori','Helsingin yliopisto','Hakaniemi','Sörnäinen','Kalasatama','Kulosaari','Herttoniemi','Siilitie','Itäkeskus']
+          c.fillStyle='#e24428';c.fillRect(36,190,951,6)
+          c.textAlign='center';c.textBaseline='middle'
+          for(const [j,name] of line.entries()){
+            const x=55+j*101
+            c.fillStyle=j===8?'#d82d20':'#263239'
+            c.font=j===8?'bold 26px Arial':'19px Arial'
+            c.fillText(name,x,j%2?222:163,108)
+            c.beginPath();c.arc(x,193,j===8?11:6,0,Math.PI*2);c.fill()
+            c.fillStyle='white';c.fillRect(x-3,190,6,6)
+          }
+        }else if(i===2){
+          c.fillStyle='#07699c';c.fillRect(0,256,1024,128)
+          signSymbol(c,'lift',0,256,128,128);signSymbol(c,'access',130,256,128,128)
+          c.fillStyle='#fff';c.font='bold 80px Arial';c.textAlign='left';c.fillText('B    Hissi   Hiss   Lift',286,323,715)
+        }else if(i===3||i===4||i===11){
+          const y=i*128
+          hallStrip(c,y,128,'Siilitie','Igelkottsvägen')
+          c.fillStyle='#f8fcff';c.fillRect(0,y+64,1024,64)
+          const right=i===3,start=right?829:0
+          signSymbol(c,i===11?'↑':right?'→':'←',start,y+64,63,64)
+          signSymbol(c,'lift',start+65,y+64,63,64);signSymbol(c,'access',start+130,y+64,63,64)
+          c.fillStyle='#22303f';c.textAlign=right?'right':'left';c.font='bold 31px Arial'
+          c.fillText('Ulos A–B',right?817:210,y+81)
+          c.font='25px Arial';c.fillText('Ut   Exit',right?817:210,y+111)
+        }else{
+          const y=i*128
+          c.save()
+          c.translate(58,0);c.scale(966/1024,1)
+          hallStrip(c,y,128,'Siilitie','Igelkottsvägen',i===9?'A':'B')
+          c.restore()
+          signSymbol(c,'M',0,y,58,64)
+          c.fillStyle='#f8fcff';c.fillRect(0,y+64,58,64)
+          if(i===10)signSymbol(c,'lift',903,y+64,53,64)
+        }
         continue
       }
       const [text,bg,fg]=entry
       c.fillStyle=bg;c.fillRect(0,128*i,1024,128)
-      c.textBaseline='middle'
+      c.textBaseline='middle';c.textAlign='center'
       c.font='600 80px system-ui, sans-serif';c.fillStyle=fg
-      c.textAlign='center';c.fillText(text,512,i*128+65,946)
+      if(i===12){
+        const y=i*128
+        c.fillStyle='#fff';c.fillRect(580,y+15,295,99)
+        c.fillStyle='#1a774b';c.fillRect(595,y+22,221,92)
+        c.save();c.translate(55,y);c.scale(4.5,1)
+        c.fillStyle='#fff';c.font='bold 120px Arial';c.fillText('↑',47,57)
+        c.beginPath();c.arc(138,36,9,0,Math.PI*2);c.fill()
+        c.strokeStyle='#fff';c.lineWidth=7;c.beginPath();c.moveTo(117,98)
+        c.lineTo(133,67);c.lineTo(150,90);c.lineTo(161,90);c.moveTo(133,67)
+        c.lineTo(136,47);c.lineTo(124,48);c.lineTo(118,62);c.moveTo(136,47);c.lineTo(150,65);c.stroke()
+        c.restore();continue
+      }
+      c.fillText(text,512,i*128+65,946)
     }
   })
-  return {floor,soffit,gabion,rock,screen,atlas,info,signRows:signs.length}
+  return {floor,soffit,gabion,rock,screen,web,pane,atlas,info,signRows:signs.length}
 }
