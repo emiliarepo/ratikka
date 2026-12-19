@@ -26,6 +26,9 @@ type Exit=readonly [letters:string,fi:string,sv:string,connections?:readonly Con
 type Paint=CanvasRenderingContext2D
 const paper='#f9fbff',ink='#101419'
 const destinations:Record<string,readonly [Exit,Exit?]>={
+  '2000104':[['A, B','Jousenpuisto','Bågparken',['bus']],['C','Urheilupuisto','Idrottsparken']],
+  '2000105':[['A-C','Niitty','Niitty'],['A-C','Niitty','Niitty']],
+  '2000106':[['D, E','Suomenlahdentie','Finnviksvägen'],['A-C','Iso Omena','Iso Omena',['bus']]],
   '2000102':[['B','Tietotie','Datavägen'],['A','Otaniementie','Otnäsvägen',['trunk','bus']]],
   '2000101':[['B, G','Keilaranta','Kägelstranden',['tram']],['A, F','Keilasatama','Kägelhamnen']],
   '1000119':[['A','Sotkatie','Dykandsvägen']],
